@@ -8,6 +8,8 @@
 import { buildRounds, blanketParams, type Line, type RoundStyleId } from '../../blanket';
 import { stitchParam, type ParamSet } from '../../params';
 import { estimateYarnFromCounts } from '../../yarn';
+import { solveTarget } from '../design';
+import type { MotifSpec } from '../spec';
 import { SIDES_OF, type MotifBand, type MotifColor, type MotifDesign, type MotifShapeKind } from '../types';
 
 export const SAMPLE_PREFIX = 'sample:';
@@ -134,6 +136,22 @@ export function sampleMatching(style: 'solid-square' | 'granny-square' | 'mitred
   return id ? { ...best!, id } : best!;
 }
 
+/**
+ * A filler solved by the motif generator (core/motif) to meet `to` stitch for stitch: the same
+ * stitches per side and the side length as close as the rounds allow (the hexagon's triangle and
+ * square for 3.6.3.6 / 3.4.6.4 layouts).
+ */
+export function sampleFitted(shape: 'triangle' | 'square', to: MotifDesign, P: ParamSet, id: string, title: string): MotifDesign {
+  const spec: MotifSpec = {
+    v: 1, shape, title, colorPlan: { kind: 'centre-rings-edge' }, palette: COLORS.slice(0, 5),
+    layers: [{ kind: 'solid-start', params: shape === 'triangle' ? { per: 3 } : { per: 2 } }, { kind: 'solid' }, { kind: 'edge', params: { st: to.edge.stitch === 'sc' || to.edge.stitch === 'hdc' ? to.edge.stitch : 'dc' } }],
+    target: { stitchesPerSide: to.edge.stitchesPerSide, sideMm: to.edge.sideMm },
+  };
+  const d = solveTarget(spec, P);
+  const { extras: _e, target: _t, pattern: _p, ...plain } = d as typeof d & { pattern?: unknown };
+  return { ...plain, id, title: `${title} (sample)` };
+}
+
 let cache: { key: string; list: MotifDesign[] } | undefined;
 
 /** The built-in samples for a param set (default: worsted). Stable ids. */
@@ -149,7 +167,8 @@ export function sampleMotifs(paramsId = 'worsted-4_5.0mm'): MotifDesign[] {
     oct,
     { ...sampleMatching('mitred-square', oct.edge.sideMm, P, `${SAMPLE_PREFIX}small-square`), title: 'Small square to fit the octagon (sample)' },
     sampleTriangle(4, P, `${SAMPLE_PREFIX}triangle`),
-    { ...sampleMatching('triangle', hex.edge.sideMm, P, `${SAMPLE_PREFIX}triangle-small`), title: 'Triangle to fit the hexagon (sample)' },
+    sampleFitted('triangle', hex, P, `${SAMPLE_PREFIX}triangle-small`, 'Triangle to fit the hexagon'),
+    sampleFitted('square', hex, P, `${SAMPLE_PREFIX}square-hex`, 'Square to fit the hexagon'),
     sampleFromRounds('circle', 4, P, `${SAMPLE_PREFIX}circle`, 'Circle (sample)'),
   ];
   cache = { key: paramsId, list };

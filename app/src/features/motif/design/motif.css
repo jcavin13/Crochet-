@@ -1,0 +1,74 @@
+/* Motif designer (prefix mo-); the layer list and results reuse the doily designer's dz- styles */
+.mo-page { --mo-hole: var(--surface); }
+.mo-tabs { margin-bottom: var(--s-3); }
+.mo-split { align-items: start; }
+.mo-row { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
+.mo-shapes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--s-1); }
+.mo-shape {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 62px; padding: var(--s-1) 0;
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--ink-2); font: inherit; font-size: var(--text-xs); cursor: pointer;
+}
+.mo-shape[aria-checked="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); font-weight: 600; }
+@media (max-width: 420px) { .mo-shapes { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.mo-repeats { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1); }
+.mo-repeats .dz-toggle { min-height: 32px; padding: 0 var(--s-2); }
+
+.mo-presets-card { padding: var(--s-3) var(--s-4); }
+.mo-presets-card > summary { cursor: pointer; min-height: var(--tap); display: flex; align-items: center; gap: var(--s-1); }
+.mo-presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: var(--s-2); margin-top: var(--s-2); }
+.mo-preset { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: var(--s-2) var(--s-1); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--ink); font: inherit; font-size: var(--text-xs); text-align: center; cursor: pointer; }
+.mo-preset:hover { border-color: var(--border-strong); }
+.mo-preset[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.mo-preset__art { width: 64px; height: 64px; display: grid; place-items: center; color: var(--ink-3); }
+.mo-preset__name { line-height: 1.2; }
+
+.mo-thumb { flex: none; border-radius: 8px; background: var(--surface-2); }
+.mo-rounds .dz-round__row { padding-right: var(--s-2); }
+.mo-dot-wrap { position: relative; flex: none; }
+.mo-dot { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--surface); box-shadow: 0 0 0 1px var(--border-strong); cursor: pointer; padding: 0; font: inherit; color: var(--ink-2); }
+@media (pointer: coarse) { .mo-dot { width: 34px; height: 34px; } }
+.mo-dot-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 10; display: flex; gap: 6px; padding: 6px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius); box-shadow: var(--shadow-2); }
+.mo-dot--plan { background: var(--surface-2); }
+
+.mo-add { display: flex; flex-direction: column; gap: var(--s-2); border-top: 1px solid var(--border); padding-top: var(--s-3); margin-top: var(--s-2); }
+.mo-sub { margin-top: var(--s-2); }
+.mo-sugs { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-1); }
+.mo-sug { width: 100%; display: flex; align-items: center; gap: var(--s-2); padding: var(--s-1) var(--s-2); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: pointer; min-height: var(--tap); }
+.mo-sug:hover { border-color: var(--accent); }
+.mo-sug svg { flex: none; }
+.mo-sug__text { display: flex; flex-direction: column; min-width: 0; }
+.mo-sug__name { display: flex; gap: var(--s-2); align-items: center; flex-wrap: wrap; font-weight: 600; font-size: var(--text-sm); }
+
+.mo-target { display: flex; align-items: flex-end; gap: var(--s-2); flex-wrap: wrap; }
+.mo-target .ui-field { flex: 1 1 110px; min-width: 0; }
+.mo-target .mo-grow { flex: 3 1 180px; }
+.mo-note { margin: 0; padding: var(--s-2) var(--s-3); border-radius: var(--radius); background: var(--info-soft, var(--surface-2)); }
+
+.mo-palette { display: flex; flex-direction: column; gap: var(--s-1); }
+.mo-swatch { display: grid; grid-template-columns: 40px 1.4em minmax(0, 1fr) auto; align-items: center; gap: var(--s-2); }
+.mo-swatch input[type="color"] { width: 40px; height: 34px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); padding: 2px; background: var(--surface); }
+.mo-swatch__key { font-weight: 700; color: var(--ink-2); }
+.mo-swatch__name { min-height: 34px; }
+.mo-palettes { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.mo-palette-btn { display: flex; height: 26px; border: 1px solid var(--border-strong); border-radius: 999px; overflow: hidden; padding: 0; cursor: pointer; background: none; }
+.mo-palette-btn span { width: 16px; height: 100%; }
+.mo-plans { flex-wrap: wrap; }
+.mo-plans .ui-seg__opt { flex: 1 1 auto; }
+
+.mo-hero__art { display: grid; place-items: center; padding: var(--s-2); }
+.mo-hero__art .mo-art { width: min(520px, 100%); height: auto; aspect-ratio: 1; }
+.mo-hero__chart { min-height: 360px; display: grid; }
+.mo-edge { margin: var(--s-2) 0 0; font-size: var(--text-sm); line-height: 1.5; }
+.mo-peek { display: block; max-width: 520px; height: auto; margin: 0 auto; }
+.mo-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; }
+.mo-part > summary { cursor: pointer; padding: var(--s-2) 0; }
+.mo-sim { height: 360px; }
+.mo-mine { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-1); }
+.mo-mine__item { display: flex; align-items: center; gap: var(--s-1); border: 1px solid var(--border); border-radius: var(--radius); padding: 2px var(--s-1); }
+.mo-mine__item[data-current="true"] { border-color: var(--accent); }
+.mo-mine__open { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--s-2); background: none; border: 0; padding: 0; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
+.mo-mini { display: none; }
+@media (max-width: 899px) {
+  .mo-mini { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-2) var(--s-3); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+  .mo-mini__text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+}

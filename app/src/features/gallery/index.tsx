@@ -16,6 +16,7 @@ const TOOL_TEXT: Record<string, string> = {
   snowflake: 'Six-pointed (or 5, 8, 12) thread snowflakes with picot, trefoil and fern arms — checked by how they block, with a pin-out template to print.',
   counter: 'For the sofa: one big button, the instruction you are on in large type, and your place remembered on this device.',
   blanket: 'Blankets sized from your gauge: a body in rows with a border fitted to every side, or squares, circles and hexagons in the round — striped, coloured round by round, with yarn per colour.',
+  motifs: 'Granny squares, hexagons, triangles, octagons and circles designed round by round — every round solved to lie flat, the edge solved to join your other motifs stitch for stitch — then laid out into a blanket, scarf or bunting.',
   amigurumi: 'Spheres, cones and custom profiles turned into round-by-round counts for your gauge.',
 };
 

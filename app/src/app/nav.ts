@@ -24,6 +24,7 @@ export const NAV: NavItem[] = [
   { key: 'designer', path: '/designer?kind=doily', label: 'Designer', icon: 'sparkle', blurb: 'Generate doily patterns from a few choices' },
   { key: 'snowflake', path: '/designer?kind=snowflake', label: 'Snowflakes', icon: 'sparkle', blurb: 'Pointed lace snowflakes with a printable blocking template' },
   { key: 'blanket', path: '/blanket', label: 'Blankets', icon: 'grid', blurb: 'Blanket design studio: rows with a fitted border, in the round, motifs' },
+  { key: 'motifs', path: '/motifs', label: 'Motifs', icon: 'grid', blurb: 'Design a granny square, hexagon or other motif, then lay it out into a blanket' },
   { key: 'counter', path: '/counter', label: 'Counter', icon: 'counter', takesPattern: true, primary: true, blurb: 'Big-button row counter that follows the pattern' },
   { key: 'amigurumi', path: '/amigurumi', label: 'Amigurumi', icon: 'ami', blurb: 'Shapes of revolution and gauge maths' },
   { key: 'about', path: '/about', label: 'About & settings', short: 'About', icon: 'info', blurb: 'What this is; your data; settings' },

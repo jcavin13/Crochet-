@@ -234,3 +234,8 @@
   body.ml-printing .ml-code { max-height: none; overflow: visible; background: none; padding: 0; }
   body.ml-printing .ml-preview__zoom { display: none; }
 }
+/* phones: the zoom buttons sit in a strip under the preview, not over its bottom-right motifs */
+@media (max-width: 759px) {
+  .ml-preview { padding-bottom: 48px; }
+  .ml-preview__zoom { flex-direction: row; bottom: 4px; right: 50%; transform: translateX(50%); }
+}

@@ -433,6 +433,46 @@ export const ROUTES = [
       { name: 'blanket-design', path: '/blanket?demo=moss-throw', wait: '.bk-controls', only: 'phone', prepare: ready },
     ];
   })(),
+  // motif designer, design tab: presets loaded with #/motifs?preset=<id> (&view=chart for the symbol chart)
+  ...(() => {
+    const ready = async (page) => { await page.locator('.mo-art:visible, .ch-svg:visible').first().waitFor({ timeout: 30_000 }); await page.waitForTimeout(700); };
+    const toPreview = async (page) => { const t = page.getByRole('tab', { name: /Preview/ }); if (await t.isVisible().catch(() => false)) { await t.click(); await page.waitForTimeout(300); } };
+    const to = (sel) => async (page) => { await page.locator(sel).first().evaluate((el) => { el.scrollIntoView({ block: 'start' }); window.scrollBy(0, -72); }); await page.waitForTimeout(300); };
+    const M = (q) => `/motifs?${q}`;
+    return [
+      { name: 'motif-design', path: M('preset=classic-granny'), wait: '.mo-shapes', prepare: ready },
+      { name: 'motif-presets', path: M('preset=sunburst-square'), wait: '.mo-shapes', only: 'desktop', prepare: async (page) => { await ready(page); await page.locator('.mo-presets-card summary').click(); await page.waitForTimeout(3500); await to('.mo-presets-card')(page); } },
+      { name: 'motif-hexagon', path: M('preset=solid-hexagon'), wait: '.mo-shapes', only: 'desktop', prepare: ready },
+      { name: 'motif-sunburst', path: M('preset=sunburst-square'), wait: '.mo-shapes', only: 'desktop', prepare: ready },
+      { name: 'motif-triangle', path: M('preset=granny-triangle'), wait: '.mo-shapes', only: 'desktop', prepare: ready },
+      { name: 'motif-octagon', path: M('preset=octagon'), wait: '.mo-shapes', only: 'desktop', prepare: async (page) => { await ready(page); await to('.mo-peekcard')(page); } },
+      { name: 'motif-chart', path: M('preset=classic-granny&view=chart'), wait: '.mo-shapes', only: 'desktop', prepare: async (page) => { await page.waitForSelector('.ch-svg', { timeout: 30_000 }); await page.waitForTimeout(700); } },
+      {
+        name: 'motif-edge', path: M('preset=solid-granny'), wait: '.mo-shapes', only: 'desktop',
+        prepare: async (page) => {
+          await ready(page);
+          const f = page.getByLabel('Stitches per side');
+          await f.fill('21');
+          await page.getByRole('button', { name: 'Solve' }).click();
+          await page.waitForSelector('.mo-note', { timeout: 30_000 });
+          await page.waitForTimeout(800);
+          await to('.mo-target')(page);
+        },
+      },
+      { name: 'motif-peek', path: M('preset=classic-granny'), wait: '.mo-shapes', only: 'phone', prepare: async (page) => { await ready(page); await toPreview(page); await to('.mo-peekcard')(page); } },
+      {
+        name: 'motif-half', path: M('preset=solid-hexagon'), wait: '.mo-shapes', only: 'desktop',
+        prepare: async (page) => {
+          await ready(page);
+          await page.getByRole('button', { name: 'Make them' }).click();
+          await page.waitForSelector('.mo-part');
+          await page.locator('.mo-part summary').first().click();
+          await page.waitForTimeout(300);
+          await to('.mo-part')(page);
+        },
+      },
+    ];
+  })(),
   // motif designer, layout tab: example projects loaded with &demo=<id> (features/motif/layout/demos.ts)
   ...(() => {
     const ready = async (page) => { await page.waitForSelector('.ml-preview__svg', { timeout: 30_000, state: 'attached' }); await page.waitForTimeout(900); };

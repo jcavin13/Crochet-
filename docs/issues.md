@@ -1,6 +1,6 @@
 # Open issues and decisions
 
-A running list, kept by the build. Newest state as of 2026-11-27. Closed items move to the bottom.
+A running list, kept by the build. Newest state as of 2026-12-03. Closed items move to the bottom.
 See also `docs/review.md` (independent review of Phase 1), `docs/decisions.md` (decisions already
 made) and `docs/roadmap.md` (planned phases).
 
@@ -11,6 +11,7 @@ made) and `docs/roadmap.md` (planned phases).
 | D1 | **Licence for the code.** There is no LICENSE file; the repository is public. Until one is added, others can read the code but not legally reuse it. | Choosing a licence is the owner's call. | `docs/decisions.md` 21 |
 | D2 | **Change the general flatness rule?** It overstates the radius by 6–17 % when several stitches share one chain loop. Fixed only in the snowflake sizing so far. Changing it changes what the doily designer and the flatness band call "flat". | Affects every doily, the lab mirror and the golden reference files. | `docs/flatness_radius_note.md` |
 | D3 | **Should a square with plain `2 sc in next st` corners count as a polygon?** The corner detector is conservative and rejects it, so such squares (including the studio's own mitred square in its last round) are judged, charted and simulated as circles. | Loosening the detector risks treating ordinary increases in doilies as corners. | `spec/flatness.md` v0.2, `app/src/core/flatness/corners.ts` |
+| D6 | **Loosen the corner detector for small motifs?** It needs two cornered rounds with side stitches, so a 2-round polygon or a 3-round granny square is judged as a circle (reads "ruffles"); it also reads V-stitches on a side as extra corners, and drops a counting turning chain from its corner group. The motif generator works around all three. | Same trade-off as D3: a looser detector may mistake doily increases for corners; it also feeds the chart and the sim. | `app/src/core/flatness/corners.ts`, `app/src/core/motif/README.md` |
 | D4 | **Vintage public-domain corpus.** Not gathered: the build environment blocks gutenberg.org and archive.org. Needs those two hosts allowed for the environment. | Needs a network-settings change only the owner can make. | `data/README.md` section B |
 | D5 | **Where `next st` starts after a join.** Today it is the stitch the join went into; many crocheters read "sl st in next st" as the one after. | A notation-semantics change that would alter existing patterns' graphs. | `docs/decisions.md` 15 |
 
@@ -35,6 +36,17 @@ made) and `docs/roadmap.md` (planned phases).
 - **B4** — The studio's results panel does not list the 3D per-region verdict (body / sides / corners); the embedded 3D view shows it as one line. API: `regionShape()` / `SimView` `onStatus → status.regions`.
 - **B5** — Preview polish: borders look thin at blanket scale; shell and picot edges are drawn straight; granny-square preview is plain nested bands.
 - **B6** — The moss-stitch *swatch* puckers at its sides in 3D (the 6-row swatch's own edge fit is −12 %); the full blanket fits.
+
+### Motif designer
+- **M1** — Joins and the border round a joined layout are instructions and estimates in words, not compiled or simulated (the notation cannot join pieces). Colours are annotations (B2).
+- **M2** — 10 of 300 random motifs are not flat in every round (4 two-round polygons — see D6 — and 1 triangle with a cluster row, each in two yarns).
+- **M3** — Octagons can only take about 1.6 dc of growth per corner per round: granny, lace-arch, crunch, moss, V-stitch and picot-edge rounds cannot lie flat on one and are not offered there.
+- **M4** — Half and quarter motifs (half hexagon, half-square triangle, half octagon, quarter square) are worked in rows: circle centres and V-stitch rounds fall back to solid rows; they carry the parent's flatness verdict; triangles and pentagons have no half. They are shown as text in the Design tab and as a clipped whole motif in the layout preview.
+- **M5** — Layered (3D) petals are not expressible (need working into an earlier round).
+- **M6** — Layout preview: texture hints are faint (granny squares read as nested bands); long assembly lists repeat per row.
+- **M7** — Design tab on a phone: a long scroll to reach the rounds list; yarn-and-hook choice sits inside the Size & edge panel; circle edges are 12-fold so an sc edge after dc rounds is solved to hdc.
+- **M8** — A V-stitch round is never last and never twice in a row (detector workaround, D6).
+- **M9** — Compiler oddity found by the generator: a chain written separately right after `ch 3 (counts as dc)` is read as part of the turning chain; merged "in each of next 2 ch-1 sps" re-targets a space meant to be passed over. Worked around in the generator, not fixed in the compiler.
 
 ### Chart
 - **C1** — Ripple rows are drawn flat rather than as zigzags.

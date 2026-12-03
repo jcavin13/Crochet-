@@ -56,7 +56,9 @@ describe('motif presets', () => {
     const d = designMotif(MOTIF_PRESETS.find((p) => p.id === 'classic-granny')!.spec, W);
     expect(d.text).toContain('Rnd 1: ch 4, join to form ring, ch 3 (counts as dc), 2 dc in ring, *ch 2, 3 dc in ring* x3, ch 2, join.');
     expect(d.text).toContain('Rnd 3: sl st in next 2 sts, sl st in next ch-2 sp, ch 3 (counts as dc), (2 dc, ch 2, 3 dc) in same sp, ch 1, 3 dc in next ch-1 sp, ch 1, *(3 dc, ch 2, 3 dc) in next ch-2 sp, ch 1, 3 dc in next ch-1 sp, ch 1* x3, join.');
-    expect(d.edge).toMatchObject({ sides: 4, stitchesPerSide: 15, cornerKind: 'ch-sp', cornerChains: 2, stitch: 'dc' });
+    expect(d.edge).toMatchObject({ sides: 4, stitchesPerSide: 15, cornerKind: 'ch-sp', cornerChains: 2, stitch: 'dc', hasChainSpaces: true, spacesPerSide: 4 });
+    expect(d.edge.lastRoundText).toMatch(/^Rnd 5: /);
+    expect(designMotif(MOTIF_PRESETS.find((p) => p.id === 'solid-granny')!.spec, W).edge.hasChainSpaces).toBe(false);
     // colour comments in the blanket studio's format
     expect(d.text).toMatch(/^colors: A Butter #f6d98b; B Apricot #f3a96b; C Coral #e76f51; D Berry #a23e6b$/m);
     expect(d.text).toMatch(/^# Rnd 2: colour B \(Apricot\)$/m);
@@ -171,6 +173,11 @@ describe('edges and families', () => {
       expect(full.length).toBe(part === 'half' ? SIDES_OF[d.shape] / 2 : 1);
       for (const f of full) expect(f.stitches, `${id} ${part}: ${h.warnings.join(' | ')}`).toBe(d.edge.stitchesPerSide);
       expect(h.edge.parts!.some((p) => p.kind === 'cut')).toBe(true);
+      // what the layout planner reads: the full sides' blocked length is the parent's, the part names its parent
+      expect(h.edge.sideMm).toBe(d.edge.sideMm);
+      for (const f of full) expect(Math.abs(f.lengthMm - d.edge.sideMm)).toBeLessThan(1e-9);
+      expect(h.parentTitle).toBe(d.title);
+      expect(h.edge.lastRoundText).toMatch(/^Row \d+:/);
     }
     expect(partialMotif(designMotif(MOTIF_PRESETS.find((p) => p.id === 'granny-triangle')!.spec, W), 'half', W)).toBeNull();
   }, 60_000);

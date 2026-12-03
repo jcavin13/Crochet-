@@ -236,7 +236,7 @@ export function partialMotif(design: MotifDesign, part: Part, P: ParamSet): Desi
   void stitchParam;
   const result: DesignResult = {
     title, shape: design.shape, text, pattern,
-    edge: { ...design.edge, sides: s, stitchesPerSide: full[0] ?? 0, parts, lastRoundText: lines.filter((l) => /^Row \d+:/.test(l)).pop() },
+    edge: { ...design.edge, stitchesPerSide: full[0] ?? 0, parts, lastRoundText: lines.filter((l) => /^Row \d+:/.test(l)).pop() },
     bands, colors: palette.filter((c) => used.has(c.key)), yarnByColor,
     stitches: pattern ? pattern.graph.nodes.filter((x) => x.type !== 'slst').length : 0,
     flat: design.flat, warnings, paramsId: P.id, spec: { ...spec, part } as unknown, part, parentTitle: design.title,
