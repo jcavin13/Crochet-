@@ -1,0 +1,89 @@
+/**
+ * "Surprise me" for motifs: a seeded sampler over shapes, centres, shaping rounds, body layers and
+ * edges, tilted by the lacy ↔ solid slider. Everything numeric is left to the flatness solver.
+ * Deterministic: the same seed and constraints always give the same spec.
+ */
+import { prng } from '../generate/random';
+import { MOTIF_PALETTES } from './colors';
+import { LAYERS } from './layers';
+import type { ColorPlanKind, LayerKind, MotifLayer, MotifSpec } from './spec';
+import { SIDES_OF, type MotifShapeKind } from './types';
+
+export interface MotifConstraints {
+  shape?: MotifShapeKind | MotifShapeKind[];
+  /** Total rounds [min, max] (default [4, 7]). */
+  rounds?: [number, number];
+  /** 0 solid … 1 lacy (default 0.5). */
+  lacy?: number;
+  /** Number of colours [min, max] (default [2, 5]). */
+  colors?: [number, number];
+  /** Wanted size across, cm (solved by the target solver). */
+  acrossCm?: number;
+}
+
+const SHAPES: MotifShapeKind[] = ['square', 'square', 'hexagon', 'hexagon', 'triangle', 'octagon', 'circle', 'pentagon'];
+
+type W = Partial<Record<LayerKind, number>>;
+function pick<T extends string>(rnd: () => number, w: Partial<Record<T, number>>): T {
+  const e = Object.entries(w).filter(([, v]) => (v as number) > 0) as [T, number][];
+  const total = e.reduce((a, [, v]) => a + v, 0);
+  let x = rnd() * total;
+  for (const [k, v] of e) { x -= v; if (x <= 0) return k; }
+  return e[e.length - 1][0];
+}
+const int = (rnd: () => number, lo: number, hi: number) => lo + Math.floor(rnd() * (hi - lo + 1));
+
+export function randomMotif(seed: number, c: MotifConstraints = {}): MotifSpec {
+  const rnd = prng(seed * 7 + 3);
+  const shapes = Array.isArray(c.shape) ? c.shape : c.shape ? [c.shape] : SHAPES;
+  const shape = shapes[int(rnd, 0, shapes.length - 1)];
+  const n = SIDES_OF[shape];
+  const lacy = c.lacy ?? 0.5;
+  const [rLo, rHi] = c.rounds ?? [4, 7];
+  const R = Math.max(2, int(rnd, Math.max(2, rLo), Math.max(rLo, rHi)));
+  // layers that cannot be made flat on this polygon (LayerInfo.sides) are left out
+  const fits = (k: LayerKind) => !n || !LAYERS[k].sides || LAYERS[k].sides!.includes(n);
+  const tilt = (w: W, lacyKinds: LayerKind[]): W => Object.fromEntries(Object.entries(w).map(([k, v]) => [k, fits(k as LayerKind) ? (v as number) * (lacyKinds.includes(k as LayerKind) ? 0.3 + 1.4 * lacy : 0.3 + 1.4 * (1 - lacy)) : 0])) as W;
+  const layers: MotifLayer[] = [];
+  let m: number;
+  if (!n) {
+    m = [6, 8, 12][int(rnd, 0, 2)];
+    layers.push({ kind: 'ring', params: { st: rnd() < 0.7 ? 'dc' : 'hdc' } });
+    while (layers.length < R - 1) layers.push({ kind: pick(rnd, tilt({ band: 3, spokes: 1, clusters: 1, puffs: 0.7, loops: 1, popcorns: 0.5, wheel: 0.5 }, ['spokes', 'loops', 'wheel', 'clusters', 'puffs'])) });
+    if (R > 1) layers.push({ kind: pick(rnd, { edge: 3, 'edge-picot': 1, 'edge-shell': 0.7 }) });
+  } else {
+    const ks = [1, 2, 3, 4].filter((k) => k * n <= 16);
+    m = n * ks[int(rnd, 0, ks.length - 1)];
+    // with three rounds or fewer a granny start has only one round with sides: the checker could not see the polygon
+    const path = R <= 3 ? 'solid' : pick(rnd, { granny: fits('granny') ? 3 : 0, solid: 2.5, centre: 3 } as Record<string, number>);
+    if (path === 'granny') layers.push({ kind: 'granny-start' });
+    else if (path === 'solid') layers.push({ kind: 'solid-start' });
+    else {
+      layers.push({ kind: 'ring', params: { st: 'dc' } });
+      const centres = R >= 6 ? int(rnd, 0, 2) : R >= 5 ? int(rnd, 0, 1) : 0;
+      for (let i = 0; i < centres; i++) layers.push({ kind: pick(rnd, tilt({ band: 2, spokes: 1, starburst: 1, clusters: 1, popcorns: 0.6, puffs: 0.6, wheel: 0.6 }, ['spokes', 'starburst', 'clusters', 'wheel', 'puffs'])) });
+      layers.push({ kind: pick(rnd, tilt({ 'shape-granny': 2, 'shape-graded': 1.5, 'shape-pins': 1.5, 'shape-clusters': 0.7 }, ['shape-granny', 'shape-clusters'])) });
+    }
+    const bodyW: W = path === 'granny'
+      ? { granny: 4, solid: 1, lace: 0.5, 'cluster-row': 0.5, mesh: 0.5 }
+      : { solid: 3, granny: 1.5, ridge: 1, crunch: 1, moss: 1, mesh: 0.8, 'cluster-row': 0.7, 'puff-row': 0.5, 'bobble-row': 0.5, lace: 0.6, shells: 0.5, vstitch: 0.4 };
+    const lacyKinds: LayerKind[] = ['granny', 'lace', 'mesh', 'moss', 'cluster-row', 'puff-row', 'shells', 'vstitch'];
+    let prevHidden = false;
+    while (layers.length < R - 1) {
+      let k = pick(rnd, tilt(bodyW, lacyKinds));
+      // the corner detector cannot see the corners of a V-stitch round: never two in a row, never last
+      if (k === 'vstitch' && (prevHidden || layers.length === R - 2)) k = 'solid';
+      prevHidden = k === 'vstitch';
+      layers.push({ kind: k });
+    }
+    if (layers.length < R) layers.push({ kind: pick(rnd, { edge: 4, 'edge-granny': fits('edge-granny') && layers.some((l) => l.kind === 'granny') ? 1.5 : 0, 'edge-picot': fits('edge-picot') ? 0.6 : 0, 'edge-shell': 0.4 }) });
+  }
+  const [cLo, cHi] = c.colors ?? [2, 5];
+  const pal = MOTIF_PALETTES[int(rnd, 0, MOTIF_PALETTES.length - 1)];
+  const k = Math.min(pal.colors.length, int(rnd, cLo, cHi));
+  const plan = pick(rnd, { each: 2, 'centre-rings-edge': 2, random: 1, gradient: 1, single: 0.5 } as Record<ColorPlanKind, number>);
+  return {
+    v: 1, shape, repeats: m, layers, lacy, seed, palette: pal.colors.slice(0, k), colorPlan: { kind: plan, seed },
+    ...(c.acrossCm ? { target: { acrossMm: c.acrossCm * 10 } } : {}),
+  };
+}

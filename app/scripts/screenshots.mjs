@@ -433,6 +433,19 @@ export const ROUTES = [
       { name: 'blanket-design', path: '/blanket?demo=moss-throw', wait: '.bk-controls', only: 'phone', prepare: ready },
     ];
   })(),
+  // motif designer, layout tab: example projects loaded with &demo=<id> (features/motif/layout/demos.ts)
+  ...(() => {
+    const ready = async (page) => { await page.waitForSelector('.ml-preview__svg', { timeout: 30_000, state: 'attached' }); await page.waitForTimeout(900); };
+    const L = (q) => `/motifs?tab=layout&${q}`;
+    return [
+      { name: 'motif-layout', path: L('demo=granny-throw'), wait: '.ml', prepare: ready },
+      { name: 'motif-layout-hex', path: L('demo=hex'), wait: '.ml', only: 'desktop', prepare: ready },
+      { name: 'motif-layout-octagon', path: L('demo=octagon&step=1'), wait: '.ml', only: 'desktop', prepare: ready },
+      { name: 'motif-layout-bunting', path: L('demo=bunting&step=2'), wait: '.ml', only: 'desktop', prepare: ready },
+      { name: 'motif-layout-join', path: L('demo=jayg&step=3&overlay=order,arrows'), wait: '.ml', only: 'desktop', prepare: ready },
+      { name: 'motif-layout-sheet', path: L('demo=granny-throw&sheet=1'), wait: '.ml-sheet', only: 'desktop', fullPage: true, prepare: ready },
+    ];
+  })(),
   // yarn estimates: editor card (expanded), calibration dialog, counter "yarn left" + ball heads-up, my yarns, amigurumi
   ...(() => {
     const checkTab = async (page) => { const t = page.getByRole('tab', { name: /Check/ }); if (await t.isVisible().catch(() => false)) await t.click(); };

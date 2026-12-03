@@ -51,7 +51,7 @@ function bestPeriod(runs: Seg[], minP: number, maxP: number, eq: (a: Seg, b: Seg
 }
 
 /** Level 1: periodic stretches of 2–3 runs become "(a, b) xN" groups (repeated until none left). */
-function groupRepeats(runs: Seg[]): Seg[] {
+export function groupRepeats(runs: Seg[]): Seg[] {
   let cur = runs;
   for (let guard = 0; guard < 50; guard++) {
     const b = bestPeriod(cur, 2, 3, sameSeg);

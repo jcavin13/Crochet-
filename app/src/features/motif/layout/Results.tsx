@@ -1,0 +1,209 @@
+// Results: the numbers (size, pieces, stitches, time), the "make this many" checklist (ticked
+// while making, persisted), yarn per colour (YarnPanel), and the printable project sheet.
+import { useMemo, useRef } from 'react';
+import { paramSetById, type ParamSet } from '@/core/params';
+import { ballsNeeded, formatLength, formatMass } from '@/core/yarn';
+import { hoursText, projectText, type LayoutPlan } from '@/core/motif/layout';
+import { YarnPanel } from '@/features/yarn/YarnPanel';
+import { useSettings } from '@/store';
+import { Badge, Button, Card, Icon, IconButton, Slider, toast } from '@/ui';
+import { LayoutPreview, exportPng, exportSvg, type PreviewHandle } from './LayoutPreview';
+import { MotifGlyph } from './MotifGlyph';
+
+const fmt = (mm: number, units: 'cm' | 'in', d = 0) => (units === 'cm' ? `${(mm / 10).toFixed(d)} cm` : `${(mm / 25.4).toFixed(d)} in`);
+
+export function Stat({ k, v, hint }: { k: string; v: string; hint?: string }) {
+  return (
+    <div className="ml-stat" title={hint}>
+      <span className="ml-stat__k">{k}</span>
+      <span className="ml-stat__v">{v}</span>
+      {hint && <span className="ml-stat__h">{hint}</span>}
+    </div>
+  );
+}
+
+export function Stats({ plan, setPace }: { plan: LayoutPlan; setPace: (n: number) => void }) {
+  const u = plan.spec.units;
+  const eq = plan.totals.motifEquivalents;
+  return (
+    <>
+      <div className="ml-stats">
+        <Stat k="Finished" v={`${fmt(plan.size.widthMm, u)} × ${fmt(plan.size.heightMm, u)}`} hint={plan.size.targetMm ? `target ${fmt(plan.size.targetMm.w, u)} × ${fmt(plan.size.targetMm.h, u)}` : plan.size.borderMm ? `incl. ${fmt(plan.size.borderMm, u, 1)} border` : 'joined, blocked'} />
+        <Stat k="Pieces" v={String(plan.totals.pieces)} hint={Math.abs(eq - plan.totals.pieces) > 0.01 ? `${eq.toFixed(1)} motifs' worth` : `${plan.totals.rows.length} kind${plan.totals.rows.length === 1 ? '' : 's'}`} />
+        <Stat k="Stitches" v={plan.totals.stitches.toLocaleString('en')} hint="motifs, joins and border" />
+        <Stat k="Time" v={`≈ ${hoursText(plan.totals.minutes.total)}`} hint={`at ${plan.spec.pace} sts/min · joins ${hoursText(plan.totals.minutes.joins)}`} />
+      </div>
+      <Slider label="My speed" min={5} max={60} value={plan.spec.pace} onChange={setPace} format={(v) => `${v} stitches a minute`} hint="Used for the time estimate only." />
+    </>
+  );
+}
+
+export function Checklist({ plan, ticks, setTick, resetTicks }: { plan: LayoutPlan; ticks: Record<string, number>; setTick: (id: string, n: number) => void; resetTicks: () => void }) {
+  const total = plan.totals.pieces;
+  const done = plan.totals.rows.reduce((a, r) => a + Math.min(r.count, ticks[r.id] ?? 0), 0);
+  return (
+    <Card className="ml-card">
+      <div className="ml-card__head">
+        <span className="ml-label">Make</span>
+        <span className="small muted">{done} of {total} made</span>
+        <span className="spacer" />
+        {done > 0 && <Button size="sm" variant="ghost" onClick={resetTicks}>Reset</Button>}
+      </div>
+      <div className="ml-progress" aria-hidden="true"><span style={{ width: `${total ? (100 * done) / total : 0}%` }} /></div>
+      <ul className="ml-make">
+        {plan.totals.rows.map((r) => {
+          const d = plan.designs[r.design];
+          const n = Math.min(r.count, ticks[r.id] ?? 0);
+          return (
+            <li key={r.id} className="ml-make__row" data-done={n >= r.count || undefined}>
+              {d && <MotifGlyph design={d} colors={r.colors} size={40} />}
+              <span className="ml-make__what">
+                <span><b>{r.count} ×</b> {r.designTitle}{r.partLabel ? <> — <i>{r.partLabel.toLowerCase()}</i></> : ''}</span>
+                <span className="small muted">{r.colorwayName} · {formatLength(r.metersEach)} each</span>
+              </span>
+              <span className="ml-make__count">
+                <IconButton icon="chevron-left" label={`One fewer made: ${r.designTitle}, ${r.colorwayName}`} disabled={n <= 0} onClick={() => setTick(r.id, n - 1)} />
+                <span className="ml-make__n" aria-label={`${n} of ${r.count} made`}>{n}/{r.count}</span>
+                <IconButton icon={n >= r.count ? 'check' : 'plus'} label={`One more made: ${r.designTitle}, ${r.colorwayName}`} disabled={n >= r.count} onClick={() => setTick(r.id, n + 1)} />
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
+  );
+}
+
+export function YarnCard({ plan, params }: { plan: LayoutPlan; params: ParamSet }) {
+  const labels = useMemo(() => Object.fromEntries(Object.values(plan.colors).map((c) => [c.key, { label: c.name, css: c.hex }])), [plan.colors]);
+  return (
+    <Card className="ml-card">
+      <YarnPanel estimate={plan.yarn} params={params} title="Yarn per colour" colorLabels={labels} />
+      <p className="small muted ml-p">Motifs {formatLength(plan.totals.meters.motifs)} · joins {formatLength(plan.totals.meters.joins)} · border {formatLength(plan.totals.meters.border)}. Per-colour figures come from each motif's own yarn × how many you make, through the colourways.</p>
+    </Card>
+  );
+}
+
+function download(name: string, blob: Blob) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+
+export function useExport(plan: LayoutPlan, preview: React.RefObject<PreviewHandle | null>) {
+  const slug = plan.spec.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'layout';
+  return {
+    svg: () => { const s = preview.current?.svg(); if (s) download(`${slug}.svg`, new Blob([exportSvg(s, plan)], { type: 'image/svg+xml' })); },
+    png: async () => { const s = preview.current?.svg(); if (!s) return; const b = await exportPng(s, plan); if (b) download(`${slug}.png`, b); else toast('Could not render the PNG', { tone: 'error' }); },
+    copy: () => navigator.clipboard.writeText(projectText(plan, { yarnUnits: useSettings.getState().yarnUnits as 'metric' | 'imperial' })).then(() => toast('Project copied as text'), () => toast('Copy failed', { tone: 'error' })),
+  };
+}
+
+export function print() {
+  document.body.classList.add('ml-printing');
+  window.print();
+  setTimeout(() => document.body.classList.remove('ml-printing'), 500);
+}
+
+/** One printable page: preview, counts, yarn, the motif patterns, joining and border. */
+export function ProjectSheet({ plan, onClose }: { plan: LayoutPlan; onClose: () => void }) {
+  const ref = useRef<PreviewHandle>(null);
+  const ex = useExport(plan, ref);
+  const u = plan.spec.units;
+  const y = plan.yarn;
+  const ry = y.yarn!;
+  const yu = (useSettings((s) => s.yarnUnits) ?? 'metric') as 'metric' | 'imperial';
+  const used = [...new Set(plan.totals.rows.map((r) => r.design))].map((id) => plan.designs[id]).filter(Boolean);
+  const j = plan.joining;
+  return (
+    <div className="ml-sheet-wrap">
+      <div className="ml-sheet__bar">
+        <Button icon="chevron-left" onClick={onClose}>Back to the planner</Button>
+        <span className="spacer" />
+        <Button icon="copy" onClick={ex.copy}>Copy as text</Button>
+        <Button icon="download" onClick={ex.png}>PNG</Button>
+        <Button icon="download" onClick={ex.svg}>SVG</Button>
+        <Button variant="primary" onClick={print}>Print</Button>
+      </div>
+      <article className="ml-sheet" aria-label="Project sheet">
+        <header className="ml-sheet__head">
+          <div>
+            <span className="ml-label">Motif project</span>
+            <h2 className="ml-sheet__title">{plan.spec.name}</h2>
+            <p className="small">{plan.tiling.name}{plan.region.kind === 'rect' ? `, ${plan.region.cols} × ${plan.region.rows}` : `, ${plan.region.kind} of ${plan.region.n}`} · <b>{fmt(plan.size.widthMm, u, 1)} × {fmt(plan.size.heightMm, u, 1)}</b> finished · {plan.totals.pieces} pieces · ≈ {hoursText(plan.totals.minutes.total)}</p>
+          </div>
+          <Badge tone={y.status === 'calibrated' ? 'ok' : 'outline'}>yarn: {y.status}</Badge>
+        </header>
+        <div className="ml-sheet__grid">
+          <div className="ml-sheet__pic">
+            <LayoutPreview ref={ref} plan={plan} overlay={{ order: true, arrows: false, seams: false, clashes: false }} interactive={false} />
+            <p className="small muted">Numbers: {j.assembly.kind === 'jayg' ? 'the order to make and join them (join as you go)' : 'the assembly order'}.</p>
+          </div>
+          <div className="ml-sheet__side">
+            <h3>Make</h3>
+            <table className="ml-table">
+              <tbody>
+                {plan.totals.rows.map((r) => (
+                  <tr key={r.id}>
+                    <td className="ml-table__box">☐</td>
+                    <td><MotifGlyph design={plan.designs[r.design]} colors={r.colors} size={26} /></td>
+                    <td><b>{r.count}</b> × {r.designTitle.replace(/ \(sample\)$/, '')}{r.partLabel ? ` (${r.partLabel.toLowerCase()})` : ''}<br /><span className="muted small">{r.colorwayName}</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <h3>Yarn <span className="small muted">({ry.label}, ±{Math.round((ry.band.high - 1) * 100)} %)</span></h3>
+            <table className="ml-table">
+              <tbody>
+                {Object.entries(y.byColor ?? {}).sort((a, b) => b[1].meters - a[1].meters).map(([k, a]) => {
+                  const c = plan.colors[k];
+                  const b = ballsNeeded((a.grams ?? 0) * (1 + ry.allowance), ry.ballGrams);
+                  return (
+                    <tr key={k}>
+                      <td><i className="ml-dot" style={{ background: c?.hex }} /></td>
+                      <td>{c?.name ?? k}</td>
+                      <td className="ml-num">{formatLength(a.meters, yu)}</td>
+                      <td className="ml-num">{formatMass(a.grams ?? 0, yu)}</td>
+                      <td className="ml-num"><b>{b.balls}</b> ball{b.balls === 1 ? '' : 's'}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            <p className="small muted">Balls of {formatMass(ry.ballGrams, yu)} with {Math.round(ry.allowance * 100)} % allowance. Total {formatLength(y.net.meters, yu)}.</p>
+          </div>
+        </div>
+        <section className="ml-sheet__sec">
+          <h3>Motif pattern{used.length > 1 ? 's' : ''}</h3>
+          {used.map((d) => (
+            <div key={d.id} className="ml-sheet__motif">
+              <b>{d.title}</b> <span className="small muted">{fmt(2 * d.edge.apothemMm, u, 1)} across · {d.edge.stitchesPerSide} {d.edge.stitch} per side</span>
+              <pre className="ml-code">{d.text.split('\n').filter((l) => l.trim() && !/^(title|colors):/i.test(l)).join('\n')}</pre>
+            </div>
+          ))}
+        </section>
+        <section className="ml-sheet__sec">
+          <h3>Joining: {j.method.name}</h3>
+          <p className="small">{j.seams} seams, {(j.seamMm / 1000).toFixed(1)} m in all{j.pointJoins ? `, ${j.pointJoins} touch points` : ''}; joining colour {plan.colors[plan.spec.join.color]?.name ?? plan.spec.join.color}; about {Math.round(j.cost.meters * plan.spec.copies)} m of yarn.</p>
+          {j.perSeam.map((s) => <p key={s.label} className="small"><b>{s.label}:</b> {s.text}</p>)}
+          {j.jaygRounds.map((r) => <p key={r.design + r.sides} className="small"><b>Last round, {r.sides} joined side{r.sides > 1 ? 's' : ''}:</b> {r.text}</p>)}
+          <ol className="ml-steps small ml-steps--cols">{j.assembly.steps.map((s, i) => <li key={i}>{s}</li>)}</ol>
+        </section>
+        {plan.border.enabled && (
+          <section className="ml-sheet__sec">
+            <h3>Border <span className="small muted">(estimate)</span></h3>
+            {plan.border.text.map((t, i) => <p key={i} className="small">{t}</p>)}
+          </section>
+        )}
+        <footer className="ml-sheet__foot small muted">
+          <Icon name="info" size={14} /> Joins and the border are written in words: the notation cannot join motifs, so they are not compiled or checked. Yarn is a {y.status} estimate. {plan.warnings.concat(plan.notes).join(' ')}
+        </footer>
+      </article>
+    </div>
+  );
+}
+
+export { paramSetById };

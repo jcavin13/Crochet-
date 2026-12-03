@@ -26,6 +26,12 @@ export interface MotifEdge {
   sideMm: number;
   apothemMm: number;
   circumradiusMm: number;
+  /**
+   * ADDED (motif generator) — half / quarter motifs only: the outline's sides in working order,
+   * each a full edge (joins to a whole motif stitch for stitch: `stitches` equals the parent's
+   * stitchesPerSide) or the straight cut edge (row ends; `stitches` = rows along it).
+   */
+  parts?: { kind: 'full' | 'cut'; stitches: number; lengthMm: number }[];
 }
 
 /** One round as a coloured band, for schematic previews (centre outward). */
@@ -70,6 +76,42 @@ export interface MotifDesign {
   /** Generator input, opaque to consumers, so a saved motif can be re-opened and edited. */
   spec?: unknown;
   seed?: number;
+  /** ADDED — 'whole' (default when absent), or a half / quarter motif for straightening a layout's edges (worked in rows). */
+  part?: 'whole' | 'half' | 'quarter';
+  /** ADDED — half / quarter motifs: id or title of the motif they are cut from. */
+  parentTitle?: string;
+  /** ADDED — per round, centre outward (index = pattern.graph.rounds index): what it is and how it checks. */
+  rounds?: MotifRoundInfo[];
+  /** ADDED — saved motifs: when stored (ms since epoch). */
+  savedAt?: number;
+}
+
+/** ADDED — one round of a generated motif, for layer lists and previews. */
+export interface MotifRoundInfo {
+  index: number;
+  /** Layer kind (core/motif LAYERS key), e.g. 'granny', 'solid', 'ring'. */
+  kind: string;
+  stage: 'centre' | 'shape' | 'body' | 'edge';
+  /** Index into the spec's layers; −1 for a round the generator added. */
+  source: number;
+  auto?: boolean;
+  autoReason?: string;
+  params: Record<string, number | string>;
+  colorKey: string;
+  /** The round's notation line ("Rnd 3: …"). */
+  text: string;
+  class: 'flat' | 'cup' | 'ruffle' | 'n/a';
+  /** Nominal excess against the rule that judged it (polygon or circle). */
+  e: number;
+  /** Flat only with loose chain loops. */
+  loose: boolean;
+  message: string;
+  shape: 'circle' | 'polygon';
+  stitches: number;
+  /** Across (flat to flat) after this round, mm. */
+  acrossMm: number;
+  /** Stitches per side after this round (polygon rounds; [total] for circle rounds). */
+  perSide: number[];
 }
 
 /** Same design, different colours: maps each of the design's colour keys to a colour. */

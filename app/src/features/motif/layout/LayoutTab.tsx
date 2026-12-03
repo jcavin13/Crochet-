@@ -1,18 +1,317 @@
 /**
- * CONTRACT STUB — the layout planner tab of the motif designer: arrange saved / current motifs
- * into a project (tiling, colourways, counts, yarn, joining). Replaced by the real
- * implementation; the page shell embeds it only through these props.
+ * The layout planner tab of the motif designer: arrange the current, saved and sample motifs
+ * into a project — tiling, region, designs per slot kind, colourways and their placement,
+ * joining and border — with a to-scale preview, counts, yarn per colour, time, and a printable
+ * project sheet. The page shell embeds it only through these props.
+ *
+ * URL (optional): ?demo=<id> loads an example project; &step=<n> opens a step; &sheet=1 shows
+ * the project sheet; &overlay=order,arrows,seams turns overlays on; &w=<cm>&h=<cm> sets the
+ * finished size (the blanket studio links here with its size).
  */
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import type { MotifDesign } from '@/core/motif/types';
+import { blanketParams } from '@/core/blanket';
+import { paramSetById } from '@/core/params';
+import { prng } from '@/core/generate/random';
+import { PALETTES } from '@/core/blanket';
+import {
+  COLORWAY_GENS, DEFAULT_SPEC, generateColorways, planLayout, sampleMotifs, suggestLayouts,
+  type LayoutSpec, type PlacementRule,
+} from '@/core/motif/layout';
+import { useMotifs } from '../useMotifs';
+import { Badge, Button, Card, ConfirmDialog, Icon, IconButton, Input, Menu, SegmentedControl, Toggle } from '@/ui';
+import { usePlanner } from './usePlanner';
+import { LayoutPreview, type Overlay, type PreviewHandle } from './LayoutPreview';
+import { BorderStep, ColoursStep, JoiningStep, MotifsStep, ProjectStep, type Brush, type MotifEditRequest, type Tool, type TrayItem } from './steps';
+import { Checklist, ProjectSheet, Stats, YarnCard, useExport } from './Results';
+import { MotifGlyph } from './MotifGlyph';
+import { LAYOUT_DEMO_BY_ID } from './demos';
+import './layout.css';
+
+export type { MotifEditRequest } from './steps';
 
 export interface LayoutTabProps {
   /** The motif currently open in the Design tab, if any (offered first in the motif picker). */
   current?: MotifDesign;
-  /** Ask the shell to open a motif in the Design tab. */
-  onEditMotif?: (design: MotifDesign) => void;
+  /**
+   * Ask the shell to open a motif in the Design tab. `request` (optional) asks it to re-solve the
+   * motif's edge to a side length / stitch count so it fits its neighbours in the layout.
+   */
+  onEditMotif?: (design: MotifDesign, request?: MotifEditRequest) => void;
 }
 
-export function LayoutTab(_props: LayoutTabProps) {
-  return <div>Layout planner pending.</div>;
+const DEFAULT_PARAMS = 'worsted-4_5.0mm';
+
+export function LayoutTab({ current, onEditMotif }: LayoutTabProps) {
+  const planner = usePlanner();
+  const saved = useMotifs();
+  const [sp, setSp] = useSearchParams();
+  const { spec, commit } = planner;
+
+  // motifs: the open one, the saved ones, then the samples
+  const tray = useMemo<TrayItem[]>(() => {
+    const out: TrayItem[] = [];
+    const seen = new Set<string>();
+    if (current) { const d = current.id ? current : { ...current, id: 'current' }; out.push({ design: d, source: 'current' }); seen.add(d.id!); }
+    for (const d of saved.motifs) if (d.id && !seen.has(d.id)) { out.push({ design: d, source: 'saved' }); seen.add(d.id); }
+    for (const d of sampleMotifs(DEFAULT_PARAMS)) if (!seen.has(d.id!)) out.push({ design: d, source: 'sample' });
+    return out;
+  }, [current, saved.motifs]);
+  const designs = useMemo(() => tray.map((t) => t.design), [tray]);
+  const mainId = Object.values(spec.kinds)[0]?.designs[0]?.id;
+  const paramsId = designs.find((d) => d.id === mainId)?.paramsId ?? DEFAULT_PARAMS;
+  const params = useMemo(() => paramSetById(paramsId) ?? blanketParams(DEFAULT_PARAMS), [paramsId]);
+  const plan = useMemo(() => planLayout(spec, designs, params), [spec, designs, params]);
+
+  const [tool, setTool] = useState<Tool>('inspect');
+  const [brush, setBrush] = useState<Brush>({});
+  const [overlay, setOverlayState] = useState<Overlay>({ order: false, arrows: false, seams: false, clashes: true });
+  const setOverlay = (o: Partial<Overlay>) => setOverlayState((x) => ({ ...x, ...o }));
+  const [photo, setPhoto] = useState(false);
+  const [selected, setSelected] = useState<number | undefined>();
+  const [sheet, setSheet] = useState(false);
+  const [confirmDel, setConfirmDel] = useState(false);
+  const preview = useRef<PreviewHandle>(null);
+  const ex = useExport(plan, preview);
+
+  // URL: demo / step / sheet / overlay
+  useEffect(() => {
+    if (!planner.hydrated) return;
+    const demo = sp.get('demo');
+    const d = demo ? LAYOUT_DEMO_BY_ID[demo] : undefined;
+    const step = sp.get('step');
+    if (d) planner.projects.load(`lp-demo-${d.id}`, d.spec(), step !== null ? +step : d.step ?? 0);
+    else if (step !== null) planner.setStep(+step);
+    const w = Number(sp.get('w')), h = Number(sp.get('h'));
+    if (!d && w > 0 && h > 0) planner.commit((x) => ({ ...x, region: { kind: 'size', widthCm: w, heightCm: h } }));
+    if (sp.get('sheet') === '1') setSheet(true);
+    const ov = sp.get('overlay');
+    if (ov) setOverlay({ order: ov.includes('order'), arrows: ov.includes('arrows'), seams: ov.includes('seams') });
+    if (demo || step !== null || sp.get('sheet') || ov || w || h) {
+      const next = new URLSearchParams(sp);
+      for (const k of ['demo', 'step', 'sheet', 'overlay', 'w', 'h']) next.delete(k);
+      setSp(next, { replace: true });
+    }
+  }, [planner.hydrated]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // keyboard undo / redo
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) planner.redo(); else planner.undo(); }
+      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); planner.redo(); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [planner.undo, planner.redo]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const useOfDesign = (id?: string) => Object.values(spec.kinds).flatMap((a) => a.designs).find((u) => u.id === id);
+  const onSlot = useCallback((slot: number, long: boolean) => {
+    const s = plan.slots[slot];
+    if (!s) return;
+    if (tool === 'mask' || (long && tool === 'inspect' && s.off)) {
+      commit((x) => ({ ...x, mask: x.mask.includes(s.key) ? x.mask.filter((k) => k !== s.key) : [...x.mask, s.key] }));
+      return;
+    }
+    if (s.off) return;
+    const pl = plan.placements[slot];
+    if (tool === 'paint' || long) {
+      if (brush.design || brush.colorway) {
+        commit((x) => ({ ...x, paint: { ...x.paint, [s.key]: { design: brush.design !== pl?.design ? brush.design : undefined, colorway: brush.colorway } } }));
+      } else {
+        // no brush: cycle the slot's colourway
+        const cws = useOfDesign(pl?.design)?.colorways ?? [];
+        if (cws.length > 1) {
+          const i = cws.findIndex((c) => c.id === pl?.colorway);
+          commit((x) => ({ ...x, paint: { ...x.paint, [s.key]: { colorway: cws[(i + 1) % cws.length].id } } }));
+        }
+      }
+      return;
+    }
+    setSelected((cur) => (cur === slot ? undefined : slot));
+  }, [plan, tool, brush, commit]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const surprise = () => {
+    const seed = spec.placement.seed + 1;
+    const r = prng(seed * 977 + 5);
+    const pick = <T,>(a: T[]) => a[Math.floor(r() * a.length)];
+    const sug = suggestLayouts(designs.filter((d) => d.part !== 'half' && d.part !== 'quarter' && (d.shape !== 'circle' || r() < 0.3))).filter((x) => x.score > 0).slice(0, 8);
+    const s0 = sug.length ? pick(sug) : undefined;
+    const p = pick(PALETTES);
+    const palette = p.colors.map((c, i) => ({ key: 'ABCDEFGH'[i], name: c.name, hex: c.hex }));
+    const outer = r() < 0.7 ? palette[r() < 0.5 ? 0 : palette.length - 1].key : undefined;
+    const kinds: LayoutSpec['kinds'] = {};
+    for (const [k, a] of Object.entries(s0?.kinds ?? spec.kinds)) {
+      kinds[k] = {
+        ...a, designs: a.designs.map((u) => {
+          const d = designs.find((x) => x.id === u.id);
+          return d ? { ...u, colorways: generateColorways(d, palette, { kind: pick(COLORWAY_GENS).kind, count: 3 + Math.floor(r() * 4), seed: Math.floor(r() * 1e6), outer }) } : u;
+        }),
+      };
+    }
+    const rule = pick<PlacementRule>(['no-adjacent', 'no-adjacent', 'diagonal', 'rings', 'gradient-centre', 'mirror', 'checkerboard']);
+    commit((x) => ({
+      ...x, tiling: s0?.tiling ?? x.tiling, region: s0 ? (x.region.kind === 'size' ? x.region : s0.region) : x.region, options: s0?.options ?? x.options,
+      kinds, palette, placement: { rule, seed, dither: true }, paint: {}, mask: [], join: { ...x.join, color: outer ?? palette[0].key },
+      border: { ...x.border, rounds: x.border.rounds.map((b, i) => ({ ...b, color: i % 2 ? palette[2]?.key ?? 'A' : outer ?? palette[0].key })) },
+    }));
+  };
+
+  if (!planner.hydrated) return <div className="shell-loading" role="progressbar" aria-label="Loading"><span /></div>;
+
+  if (sheet) return <div className="ml ml--sheet"><ProjectSheet plan={plan} onClose={() => setSheet(false)} /></div>;
+
+  const units = spec.units;
+  const fmt = (mm: number, d = 0) => (units === 'cm' ? `${(mm / 10).toFixed(d)} cm` : `${(mm / 25.4).toFixed(d)} in`);
+  const steps = [
+    { title: 'Project', sub: `${plan.tiling.name} · ${fmt(plan.size.widthMm)} × ${fmt(plan.size.heightMm)}`, body: <ProjectStep spec={spec} commit={commit} plan={plan} designs={designs} tool={tool} setTool={setTool} /> },
+    { title: 'Motifs', sub: `${[...new Set(plan.totals.rows.map((r) => r.designTitle.replace(/ \(sample\)$/, '')))].join(' + ') || 'none yet'}${plan.compat.ok ? '' : ' · check the edges'}`, warn: !plan.compat.ok, body: <MotifsStep spec={spec} commit={commit} plan={plan} tray={tray} onEditMotif={onEditMotif} /> },
+    { title: 'Colours', sub: `${Object.keys(plan.yarn.byColor ?? {}).length} colours · ${new Set(plan.totals.rows.map((r) => r.colorway)).size} colourways`, body: <ColoursStep spec={spec} commit={commit} plan={plan} brush={brush} setBrush={setBrush} tool={tool} setTool={setTool} /> },
+    { title: 'Joining', sub: `${plan.joining.method.name}${plan.joining.seams ? ` · ${plan.joining.seams} seams` : ''}`, body: <JoiningStep spec={spec} commit={commit} plan={plan} overlay={overlay} setOverlay={setOverlay} /> },
+    { title: 'Border', sub: plan.border.enabled ? `${plan.border.rounds.length} rounds · ${fmt(plan.border.widthMm, 1)}` : 'none', body: <BorderStep spec={spec} commit={commit} plan={plan} /> },
+  ];
+  const sel = selected !== undefined ? plan.slots[selected] : undefined;
+  const selPl = sel ? plan.placements[sel.id] : undefined;
+  const legend = Object.entries(plan.yarn.byColor ?? {}).sort((a, b) => b[1].meters - a[1].meters).map(([k]) => plan.colors[k]).filter(Boolean);
+
+  return (
+    <div className="ml">
+      <div className="ml-bar">
+        <select className="ui-select ml-bar__proj" aria-label="Project" value={planner.project.id} onChange={(e) => planner.projects.select(e.target.value)}>
+          {planner.projects.list.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+        <Menu label="Project" items={[
+          { label: 'New project', icon: 'plus', onSelect: () => planner.projects.create({ ...DEFAULT_SPEC, palette: spec.palette }) },
+          { label: 'Duplicate', icon: 'copy', onSelect: planner.projects.duplicate },
+          { label: 'Project sheet', icon: 'library', onSelect: () => setSheet(true) },
+          'separator',
+          { label: 'Delete project', icon: 'trash', danger: true, onSelect: () => setConfirmDel(true) },
+        ]} />
+        <Button size="sm" icon="sparkle" onClick={surprise}>Surprise me</Button>
+        <span className="spacer" />
+        <div className="ml-undo" role="group" aria-label="History">
+          <IconButton icon="chevron-left" label="Undo" disabled={!planner.canUndo} onClick={planner.undo} />
+          <IconButton icon="chevron-right" label="Redo" disabled={!planner.canRedo} onClick={planner.redo} />
+        </div>
+      </div>
+
+      <section className="ml-hero" aria-label="Layout preview">
+        <Card className="ml-hero__card">
+          <LayoutPreview ref={preview} plan={plan} overlay={overlay} photo={photo} selected={selected} showOff={tool === 'mask' || spec.mask.length > 0} onSlot={onSlot} className="ml-hero__preview" />
+          <div className="ml-hero__bar">
+            <SegmentedControl<Tool> label="Tap does" className="ml-tool" value={tool} onChange={(t) => { setTool(t); setSelected(undefined); }}
+              options={[{ value: 'inspect', label: 'Select' }, { value: 'paint', label: 'Paint' }, { value: 'mask', label: 'Shape' }]} />
+            <Toggle label="Order" checked={overlay.order} onChange={(order) => setOverlay({ order })} />
+            <Toggle label="Photo" checked={photo} onChange={setPhoto} />
+            <span className="spacer" />
+            <Menu label="Export" trigger={<Button size="sm" icon="download">Export</Button>} items={[
+              { label: 'PNG image', icon: 'download', onSelect: ex.png },
+              { label: 'SVG drawing', icon: 'download', onSelect: ex.svg },
+              { label: 'Copy as text', icon: 'copy', onSelect: ex.copy },
+              { label: 'Project sheet (print)', icon: 'library', onSelect: () => setSheet(true) },
+            ]} />
+          </div>
+          <div className="ml-hero__cap">
+            <span><b>{fmt(plan.size.widthMm, 1)} × {fmt(plan.size.heightMm, 1)}</b> finished, to scale · {plan.totals.pieces} pieces</span>
+            <span className="ml-legend">{legend.slice(0, 8).map((c) => <span key={c.key}><i style={{ background: c.hex }} />{c.name}</span>)}</span>
+          </div>
+          {tool !== 'inspect' && (
+            <p className="small ml-hint"><Icon name="info" size={14} /> {tool === 'mask' ? 'Tap motifs to switch them off (and on again): shaped throws, holes, steps.' : brush.colorway || brush.design ? 'Tap motifs to paint them with the chosen colourway.' : 'Tap a motif to cycle its colourway (or pick a colourway in Colours as the brush).'}</p>
+          )}
+          {sel && selPl && tool === 'inspect' && (
+            <SlotInspector plan={plan} slot={sel.id} onClose={() => setSelected(undefined)}
+              setPaint={(p) => commit((x) => ({ ...x, paint: p ? { ...x.paint, [sel.key]: p } : Object.fromEntries(Object.entries(x.paint).filter(([k]) => k !== sel.key)) }))}
+              switchOff={() => { commit((x) => ({ ...x, mask: [...x.mask, sel.key] })); setSelected(undefined); }} />
+          )}
+        </Card>
+      </section>
+
+      <section className="ml-steps-col" aria-label="Plan">
+        <div className="ml-steps-inner">
+          {steps.map((s, i) => (
+            <details key={s.title} className="ml-step ui-card" open={planner.step === i || undefined} onToggle={(e) => { if ((e.target as HTMLDetailsElement).open && planner.step !== i) planner.setStep(i); }}>
+              <summary className="ml-step__head">
+                <span className="ml-step__num">{i + 1}</span>
+                <span className="ml-step__text"><span className="ml-step__title">{s.title}</span><span className="ml-step__sub">{s.sub}</span></span>
+                {s.warn && <Badge tone="warning">check</Badge>}
+                <Icon name="chevron-right" className="ml-step__chev" />
+              </summary>
+              <div className="ml-step__body">{s.body}</div>
+            </details>
+          ))}
+        </div>
+      </section>
+
+      <section className="ml-results" aria-label="Results">
+        {(plan.warnings.length > 0 || plan.notes.length > 0) && (
+          <Card className="ml-card">
+            {plan.warnings.length > 0 && <ul className="ml-warn">{plan.warnings.map((w, i) => <li key={i}><Icon name="alert" size={16} /> <span>{w}</span></li>)}</ul>}
+            {plan.notes.length > 0 && <ul className="ml-notes small">{plan.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>}
+          </Card>
+        )}
+        <Card className="ml-card"><Stats plan={plan} setPace={(pace) => commit((x) => ({ ...x, pace }))} /></Card>
+        <Checklist plan={plan} ticks={planner.ticks} setTick={planner.setTick} resetTicks={planner.resetTicks} />
+        <YarnCard plan={plan} params={params} />
+        <Card className="ml-card ml-sheetcta">
+          <div>
+            <span className="ml-label">Project sheet</span>
+            <p className="small muted ml-p">One printable page: the layout with its assembly order, what to make, yarn to buy, the motif patterns, joining and border.</p>
+          </div>
+          <div className="row">
+            <Button variant="primary" icon="library" onClick={() => setSheet(true)}>Open the sheet</Button>
+            <Button icon="copy" onClick={ex.copy}>Copy as text</Button>
+          </div>
+        </Card>
+        <label className="ui-field ml-rename">
+          <span className="ui-field__label"><span>Project name</span></span>
+          <Input value={spec.name} onChange={(e) => planner.projects.rename(e.target.value)} />
+        </label>
+      </section>
+      <ConfirmDialog open={confirmDel} title="Delete this project?" body={`"${spec.name}" and its checklist will be removed from this device.`} confirmLabel="Delete" danger
+        onConfirm={() => planner.projects.remove(planner.project.id)} onClose={() => setConfirmDel(false)} />
+    </div>
+  );
 }
 export default LayoutTab;
+
+function SlotInspector({ plan, slot, onClose, setPaint, switchOff }: { plan: LayoutPlan; slot: number; onClose: () => void; setPaint: (p?: { design?: string; colorway?: string }) => void; switchOff: () => void }) {
+  const s = plan.slots[slot];
+  const pl = plan.placements[slot]!;
+  const kindDesigns = Object.entries(plan.spec.kinds).filter(([k]) => k === s.base || k === s.kind).flatMap(([, a]) => a.designs).filter((u) => plan.designs[u.id]);
+  const d = pl.design ? plan.designs[pl.design] : undefined;
+  const use = kindDesigns.find((u) => u.id === pl.design);
+  const order = plan.joining.assembly.order[slot];
+  return (
+    <div className="ml-insp" role="dialog" aria-label="Motif in this slot">
+      <div className="ml-insp__head">
+        <b>{s.part === 'full' ? 'Motif' : 'Part motif'}{order ? ` ${order}` : ''}</b>
+        <span className="small muted">{d?.title ?? 'empty'} · {pl.colorway ? use?.colorways.find((c) => c.id === pl.colorway)?.name : 'as designed'}{pl.painted ? ' · painted' : ''}</span>
+        <span className="spacer" />
+        <IconButton icon="close" label="Close" onClick={onClose} />
+      </div>
+      {kindDesigns.length > 1 && (
+        <div className="ml-chips">
+          {kindDesigns.map((u) => <button key={u.id} type="button" className="ml-chip" aria-pressed={u.id === pl.design} onClick={() => setPaint({ design: u.id })}><MotifGlyph design={plan.designs[u.id]} size={22} />{plan.designs[u.id].title.replace(/ \(sample\)$/, '')}</button>)}
+        </div>
+      )}
+      {d && use && use.colorways.length > 1 && (
+        <div className="ml-insp__cws">
+          {use.colorways.map((c) => (
+            <button key={c.id} type="button" className="ml-cw" aria-pressed={c.id === pl.colorway} onClick={() => setPaint({ design: pl.painted ? plan.spec.paint[s.key]?.design : undefined, colorway: c.id })}>
+              <MotifGlyph design={d} colors={Object.fromEntries(Object.entries(c.map).map(([k, v]) => [k, plan.colors[v]]))} size={36} />
+              <span className="ml-cw__name">{c.name.replace('Colourway ', '#')}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="row">
+        {pl.painted && <Button size="sm" variant="ghost" onClick={() => setPaint(undefined)}>Back to the rule</Button>}
+        <Button size="sm" variant="ghost" onClick={switchOff}>Switch this slot off</Button>
+      </div>
+    </div>
+  );
+}
+
+type LayoutPlan = ReturnType<typeof planLayout>;

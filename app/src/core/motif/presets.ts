@@ -1,0 +1,98 @@
+/**
+ * Preset motifs as data: traditional, generic motifs (no published designer's pattern). Layers
+ * left on auto are solved for flatness when the preset is generated.
+ */
+import { MOTIF_PALETTES } from './colors';
+import type { MotifSpec } from './spec';
+
+export interface MotifPreset {
+  id: string;
+  label: string;
+  blurb: string;
+  spec: MotifSpec;
+  /** A preset meant to fill between others (the octagon's small square): solve it against this preset's edge. */
+  fillerFor?: string;
+}
+
+const pal = (id: string, k = 4) => (MOTIF_PALETTES.find((p) => p.id === id) ?? MOTIF_PALETTES[0]).colors.slice(0, k);
+
+export const MOTIF_PRESETS: MotifPreset[] = [
+  {
+    id: 'classic-granny', label: 'Classic granny square', blurb: '3-dc groups in a chain ring, (3 dc, ch 2, 3 dc) corners, one more group per side each round.',
+    spec: { v: 1, shape: 'square', title: 'Classic granny square', palette: pal('sunset'), colorPlan: { kind: 'each' },
+      layers: [{ kind: 'granny-start', params: { ring: 'chain', size: 3, ch: 2 } }, { kind: 'granny' }, { kind: 'granny' }, { kind: 'granny' }, { kind: 'granny' }] },
+  },
+  {
+    id: 'solid-granny', label: 'Solid granny square', blurb: 'A granny start, then solid dc rounds with chain-space corners and a plain sc edge.',
+    spec: { v: 1, shape: 'square', title: 'Solid granny square', palette: pal('oat'), colorPlan: { kind: 'centre-rings-edge' },
+      layers: [{ kind: 'granny-start', params: { ring: 'chain' } }, { kind: 'solid' }, { kind: 'solid' }, { kind: 'solid' }, { kind: 'edge' }] },
+  },
+  {
+    id: 'sunburst-square', label: 'Sunburst granny square', blurb: 'Sixteen dc, 2-dc then 3-dc clusters, squared off with granny groups.',
+    spec: { v: 1, shape: 'square', repeats: 16, title: 'Sunburst granny square', palette: pal('sunset', 5), colorPlan: { kind: 'each' },
+      layers: [{ kind: 'ring', params: { st: 'dc' } }, { kind: 'starburst' }, { kind: 'starburst' }, { kind: 'shape-granny' }, { kind: 'granny' }, { kind: 'edge' }] },
+  },
+  {
+    id: 'circle-in-square', label: 'Circle in a square', blurb: 'A solid dc circle, a graded squaring round (sc mid-side to tr at the corners), then square rounds.',
+    spec: { v: 1, shape: 'square', repeats: 12, title: 'Circle in a square', palette: pal('sea'), colorPlan: { kind: 'centre-rings-edge' },
+      layers: [{ kind: 'ring', params: { st: 'dc' } }, { kind: 'band', params: { st: 'dc' } }, { kind: 'band', params: { st: 'dc' } }, { kind: 'shape-graded' }, { kind: 'solid' }, { kind: 'edge' }] },
+  },
+  {
+    id: 'granny-hexagon', label: 'Granny hexagon', blurb: 'Six granny groups in the ring, granny rounds with (3 dc, ch 2, 3 dc) corners.',
+    spec: { v: 1, shape: 'hexagon', title: 'Granny hexagon', palette: pal('nursery', 5), colorPlan: { kind: 'each' },
+      layers: [{ kind: 'granny-start', params: { size: 3 } }, { kind: 'granny' }, { kind: 'granny' }, { kind: 'granny' }] },
+  },
+  {
+    id: 'solid-hexagon', label: 'Solid hexagon', blurb: 'Twelve dc in a magic ring, solid dc rounds with chain-space corners, a plain edge.',
+    spec: { v: 1, shape: 'hexagon', title: 'Solid hexagon', palette: pal('oat'), colorPlan: { kind: 'centre-rings-edge' },
+      layers: [{ kind: 'solid-start', params: { st: 'dc', per: 2 } }, { kind: 'solid' }, { kind: 'solid' }, { kind: 'solid' }, { kind: 'edge' }] },
+  },
+  {
+    id: 'flower-hexagon', label: 'Flower in a hexagon', blurb: 'A six-petal flower (spokes, then rounded petals), framed by granny corners.',
+    spec: { v: 1, shape: 'hexagon', repeats: 6, title: 'Flower hexagon', palette: [...pal('sunset', 2), ...pal('oat', 3).slice(1)], colorPlan: { kind: 'centre-rings-edge' },
+      layers: [{ kind: 'spokes', params: { st: 'dc', ch: 4 } }, { kind: 'flower' }, { kind: 'loops' }, { kind: 'shape-granny' }, { kind: 'granny' }, { kind: 'edge' }] },
+  },
+  {
+    id: 'wagon-wheel-hexagon', label: 'Wagon-wheel hexagon', blurb: 'A dc hub, a wheel of dc and ch 1, clusters in the spokes, then granny corners.',
+    spec: { v: 1, shape: 'hexagon', repeats: 12, title: 'Wagon-wheel hexagon', palette: pal('sea', 4), colorPlan: { kind: 'each' },
+      layers: [{ kind: 'ring', params: { st: 'dc' } }, { kind: 'wheel' }, { kind: 'clusters' }, { kind: 'shape-granny' }, { kind: 'edge' }] },
+  },
+  {
+    id: 'granny-triangle', label: 'Granny triangle', blurb: 'Three granny groups in the ring; big corners for the sharp points.',
+    spec: { v: 1, shape: 'triangle', title: 'Granny triangle', palette: pal('rainbow', 4), colorPlan: { kind: 'each' },
+      layers: [{ kind: 'granny-start' }, { kind: 'granny' }, { kind: 'granny' }, { kind: 'granny' }] },
+  },
+  {
+    id: 'solid-triangle', label: 'Solid triangle', blurb: 'Solid dc rounds with generous corners and a plain sc edge.',
+    spec: { v: 1, shape: 'triangle', title: 'Solid triangle', palette: pal('mono'), colorPlan: { kind: 'centre-rings-edge' },
+      layers: [{ kind: 'solid-start', params: { per: 3 } }, { kind: 'solid' }, { kind: 'solid' }, { kind: 'solid' }, { kind: 'edge' }] },
+  },
+  {
+    id: 'octagon', label: 'Octagon', blurb: 'A dc centre opened into eight corners; tiles with small squares between.',
+    spec: { v: 1, shape: 'octagon', repeats: 8, title: 'Octagon', palette: pal('oat', 5), colorPlan: { kind: 'centre-rings-edge' },
+      layers: [{ kind: 'ring', params: { st: 'dc' } }, { kind: 'shape-pins' }, { kind: 'solid' }, { kind: 'solid' }, { kind: 'solid' }, { kind: 'edge' }] },
+  },
+  {
+    id: 'octagon-square', label: 'Small square (octagon filler)', blurb: 'The small square that fills between octagons: solved so its sides match the octagon\'s stitch for stitch.',
+    fillerFor: 'octagon',
+    spec: { v: 1, shape: 'square', title: 'Small square for octagons', palette: pal('oat', 5), colorPlan: { kind: 'single' },
+      layers: [{ kind: 'solid-start', params: { per: 2 } }, { kind: 'solid' }, { kind: 'edge' }] },
+  },
+  {
+    id: 'coaster', label: 'Simple circle / coaster', blurb: 'Flat dc rounds with the increases spread, a firm edge.',
+    spec: { v: 1, shape: 'circle', repeats: 12, title: 'Circle coaster', palette: pal('sea'), colorPlan: { kind: 'gradient' },
+      layers: [{ kind: 'ring', params: { st: 'dc' } }, { kind: 'band' }, { kind: 'band' }, { kind: 'band' }, { kind: 'edge' }] },
+  },
+  {
+    id: 'popcorn-square', label: 'Popcorn-flower square', blurb: 'A ring of popcorn petals, squared with granny corners.',
+    spec: { v: 1, shape: 'square', repeats: 8, title: 'Popcorn flower square', palette: [...pal('sunset', 1), ...pal('nursery', 4)], colorPlan: { kind: 'centre-rings-edge' },
+      layers: [{ kind: 'ring', params: { st: 'dc' } }, { kind: 'popcorns' }, { kind: 'shape-granny' }, { kind: 'granny' }, { kind: 'edge' }] },
+  },
+  {
+    id: 'lacy-square', label: 'Lacy square', blurb: 'A granny start, a round of chain arches, moss stitch, a plain edge.',
+    spec: { v: 1, shape: 'square', title: 'Lacy square', palette: pal('mono', 3), colorPlan: { kind: 'single' },
+      layers: [{ kind: 'granny-start', params: { ring: 'chain' } }, { kind: 'granny' }, { kind: 'lace' }, { kind: 'moss' }, { kind: 'edge' }] },
+  },
+];
+
+export const presetById = (id: string) => MOTIF_PRESETS.find((p) => p.id === id);

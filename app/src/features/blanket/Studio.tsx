@@ -371,6 +371,9 @@ function MotifStep({ spec, edit }: { spec: BlanketSpec; edit: Edit }) {
   const set = (p: Partial<typeof m>) => edit({ motif: { ...m, ...p } });
   return (
     <div className="stack">
+      <Link className="bk-sugg" to={`/motifs?tab=layout&w=${Math.round(spec.size.widthCm)}&h=${Math.round(spec.size.heightCm)}`}>
+        <b>Plan a motif blanket in the Motif designer →</b> <span className="muted">any tiling (hexagons with half hexagons, octagons + squares, triangles…), several motifs and colourways, joining order and border.</span>
+      </Link>
       <Chips label="Motif" value={m.style} onChange={(style) => set({ style })}
         options={[{ value: 'granny-square', label: 'Granny square' }, { value: 'solid-square', label: 'Solid square' }, { value: 'hexagon', label: 'Hexagon' }]} />
       <Slider label="Rounds per motif" min={2} max={12} value={m.rounds} onChange={(rounds) => set({ rounds })} />
