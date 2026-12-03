@@ -32,6 +32,12 @@ export interface MotifEdge {
    * stitchesPerSide) or the straight cut edge (row ends; `stitches` = rows along it).
    */
   parts?: { kind: 'full' | 'cut'; stitches: number; lengthMm: number }[];
+  /** ADDED — the last round has chain spaces along its sides (a granny-style edge: join group to group / into the spaces). */
+  hasChainSpaces?: boolean;
+  /** ADDED — chain spaces along ONE side of the last round (corner spaces excluded). */
+  spacesPerSide?: number;
+  /** ADDED — the last round's (or row's) instruction line, as written in `text` ("Rnd 5: …"). */
+  lastRoundText?: string;
 }
 
 /** One round as a coloured band, for schematic previews (centre outward). */

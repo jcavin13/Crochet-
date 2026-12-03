@@ -503,6 +503,13 @@ function finishDesign(spec: MotifSpec, params: ParamSet, plan: MotifPlan, extraW
     sides: n, stitchesPerSide: perSide[0] ?? 0, cornerKind, ...(cornerChains ? { cornerChains } : {}), stitch: edgeStitch,
     sideMm, apothemMm: apothem, circumradiusMm,
   };
+  if (last) {
+    const nx = last.cand.round.next;
+    const sideSpaces = nx.filter((t) => t.kind === 'sp' && !t.corner).length;
+    edge.hasChainSpaces = sideSpaces > 0;
+    edge.spacesPerSide = n ? Math.round(sideSpaces / n) : sideSpaces;
+  }
+  edge.lastRoundText = roundLines[roundLines.length - 1];
 
   // ---- bands
   const bands: MotifBand[] = [];

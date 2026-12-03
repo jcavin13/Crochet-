@@ -57,12 +57,14 @@ export function edgeWords(e: MotifEdge): string {
 
 /** The last round's text of a design (for JAYG rewrites), if it can be found. */
 export function lastRoundText(d: MotifDesign): string {
+  if (d.edge.lastRoundText) return d.edge.lastRoundText;
   const lines = d.text.split('\n').map((l) => l.trim()).filter((l) => /^(rnd|round|r)\s*\d+/i.test(l));
   return lines[lines.length - 1] ?? '';
 }
 
 /** Edge with chain spaces along the sides (granny-like), from the last round's text. */
 export function spacedEdge(d: MotifDesign): boolean {
+  if (d.edge.hasChainSpaces !== undefined) return d.edge.hasChainSpaces;
   const t = lastRoundText(d);
   return /ch-1 sp|ch 1,|\(ch 1/.test(t) || d.bands[d.bands.length - 1]?.texture === 'cluster' || d.bands[d.bands.length - 1]?.texture === 'lace';
 }
