@@ -23,12 +23,12 @@ scan are transcribed.
 
 | # | Book as printed | Author / editor | Publisher, place | Year (evidence) | PDF pages | IA identifier | Contents (crochet) | Transcribed | Notes |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 | *Beeton's Book of Needlework, consisting of descriptions and instructions, illustrated by six hundred engravings* | [Isabella Mary Beeton]; preface signed "S. O. B." | Ward, Lock, and Tyler, Warwick House, Paternoster Row, London | 1870 (title page undated; preface dated "Paternoster Row, 1870") | 628 | `krl00402947` | tatting, crochet (stitch chapter, borders, insertions, ten "D'Oyleys in imitation of point lace" made of small round motifs sewn together), knitting, netting, embroidery, point lace | **18** (7 + 6 in batch 2 + 5 in batch 3) | the d'oyleys as wholes are sewn assemblies; their individual round motifs are complete crochet pieces |
+| 1 | *Beeton's Book of Needlework, consisting of descriptions and instructions, illustrated by six hundred engravings* | [Isabella Mary Beeton]; preface signed "S. O. B." | Ward, Lock, and Tyler, Warwick House, Paternoster Row, London | 1870 (title page undated; preface dated "Paternoster Row, 1870") | 628 | `krl00402947` | tatting, crochet (stitch chapter, borders, insertions, ten "D'Oyleys in imitation of point lace" made of small round motifs sewn together), knitting, netting, embroidery, point lace | **20** (7 + 6 in batch 2 + 5 in batch 3 + 2 in batch 4) | the d'oyleys as wholes are sewn assemblies; their individual round motifs are complete crochet pieces |
 | 2 | *Clark's Crochet Book. A collection of unique and useful designs with full working instructions* | Mrs. Leroy A. Clark | Miller-Clark Designing Company, St. Joseph, Mo. | 1915 ("Copyrighted 1915"; LC stamp JUN 14 1915) | 48 | `clarkscrochetboo00clar` | yokes, filet, braid-and-crochet doilies, centerpieces of joined wheels, coaster doilies, edgings | **1** (batch 3) | candidates work into the round below (No. 221 "1tr over tr" after a covering round), into single chains of a 306-chain ring (No. 210), or are joined wheels/braid |
-| 3 | *Crochet Series* Nos. 1-5 (No. 1 *How to Crochet*; 2 *Twine Crochet Work*; 3 *Miscellaneous Designs for Crochet Work*; 4 *Fine Designs for Lace Edgings, Insertions*; 5 *Maltese or Hair-Pin Crochet Work*) | Marie Louise Kerzman (compiler and editor) | Henry Bristow, 296 Fulton St., Brooklyn, N.Y. | 1883 ("Entered according to Act of Congress, in the year 1883", in each number) | 180 | `crochetseriesno101kerz` (also printed on the scan's digitization page) | squares, rosettes, tidies, bedspread squares, edgings, hairpin | **1** | Rosette No. VI works rounds 6-7 into the back loops of round 3; Rosette No. VII is built on medallion braid |
+| 3 | *Crochet Series* Nos. 1-5 (No. 1 *How to Crochet*; 2 *Twine Crochet Work*; 3 *Miscellaneous Designs for Crochet Work*; 4 *Fine Designs for Lace Edgings, Insertions*; 5 *Maltese or Hair-Pin Crochet Work*) | Marie Louise Kerzman (compiler and editor) | Henry Bristow, 296 Fulton St., Brooklyn, N.Y. | 1883 ("Entered according to Act of Congress, in the year 1883", in each number) | 180 | `crochetseriesno101kerz` (also printed on the scan's digitization page) | squares, rosettes, tidies, bedspread squares, edgings, hairpin | **2** (1 + Rosette No. VI in batch 4) | Rosette No. VI works rounds 6-7 into the back loops of round 3 (transcribed in batch 4); Rosette No. VII is built on medallion braid |
 | 4 | *Designs and Instructions for Irish Crochet Lace* | (none; publisher) | T. Buettner & Co., Inc., Chicago and New York | 1910 ("Copyright 1910") | 44 | `designsinstructi00buet` | Irish crochet motifs over padding cord, joined on a ground | 0 | skipped: padding cords, motifs joined on a mesh ground (not expressible) |
 | 5 | *Encyclopedia of Needlework*, English edition | Thérèse de Dillmont | Th. de Dillmont, Dornach, Alsace (copy with the label of Thomas Hunter, Newcastle-on-Tyne) | undated; c. 1890 (pencilled shelf mark "D54 E 1890"); prices in Sh./Fr./Mk. and "Dornach, Alsace" place it before 1918; Dillmont d. 1890 | 592 | `encyclopediaofne00dill` (also printed on the digitization page) | crochet chapter: stitches, laces, stars and squares joined into collars and chair-backs, Tunisian crochet, a coloured star | **1** | most round pieces are built over a mould or padding thread, worked partly to and fro, or joined with bars between pieces |
-| 6 | *Instructions for Crochet Work. Illustrated* (cover: *A Lady's Book on Crochet Work*) | ed. Mrs. Livetta White | Western Lace Manufacturing Co., 218 State Street, Chicago | 1888 ("Copyright: 1888"; title page "1888") | 130 | `instructionsforc00whit` | mats, tidies, wheels, edgings, garments | **3** (batch 2: 1 single piece, 1 project; batch 3: 1) | No. 21 mat: a second layer of leaves worked into the holes of an earlier round; No. 21 XX tidy: fullness laid in plaits; wheel of tidy No. 19 (the OCR reads the caption as "No. 111"; the page image shows No. 19): round 4 into the leaf tops (picots), transcribed in batch 3 |
+| 6 | *Instructions for Crochet Work. Illustrated* (cover: *A Lady's Book on Crochet Work*) | ed. Mrs. Livetta White | Western Lace Manufacturing Co., 218 State Street, Chicago | 1888 ("Copyright: 1888"; title page "1888") | 130 | `instructionsforc00whit` | mats, tidies, wheels, edgings, garments | **5** (batch 2: 1 single piece, 1 project; batch 3: 1; batch 4: 2) | No. 21 mat: a second layer of leaves worked into the holes of an earlier round; No. 21 XX tidy: fullness laid in plaits; wheel of tidy No. 19 (the OCR reads the caption as "No. 111"; the page image shows No. 19): round 4 into the leaf tops (picots), transcribed in batch 3 |
 | 7 | *My Crochet Sampler* | Miss Lambert | D. M. Peyser, 58 John-St. and 363 Broadway, New-York (printed by Leavitt, Trow & Co.) | 1847 (title page) | 168 | `mycrochetsampler00lambiala` | colour-charted covers, bags, purses, caps; star-shaped bag bottoms | **1** | the only round pieces are increasing discs (bag bottoms, caps, purses) |
 | 8 | *Old and New Designs in Crochet Work*, Book No. 8 | Sophie T. LaCroix | St. Louis Fancy Work Co. ("Copyrighted and Published by") | **not confirmed**: no date found in the scan; the owner's label "1900" could not be verified; the series list on p. 5 names eleven books | 40 | `oldnewdesignsi00lacr` | edgings, medallions, centerpieces with rose medallions, mats | 0 | **skipped for provenance**: the edition year cannot be established from the scan, so pre-1929 publication is not confirmed |
 | 9 | *The Priscilla Crochet Book; a selection of useful articles from the Modern Priscilla with several new designs never before published* | ed. Lola Burks Hettich | The Priscilla Publishing Company, 85 Broad Street, Boston | 1908 ("Copyright, 1908"; LC stamp FEB 17 1908) | 60 | `priscillacrochet00hett` | wool garments for women and babies (shawls, hoods, sacks, bootees), star and knot stitch | 0 | no doilies or round lace; round items are caps and hoods in star/knot stitch |
@@ -51,6 +51,10 @@ Insertions*: cover and advertisement only).
 Batch 3 (2026-12-04) added **7** single pieces from 3 books (1870, 1888, 1915), all pieces whose
 blocker notation 3.13 lifted (earlier-round targets, picots and single chains as targets). Total now
 **29** files from 7 books.
+
+Batch 4 (2026-12-04) added **5** single pieces from 3 books (1870, 1883, 1888): the leaf and point
+motifs whose blocker was K5 (the other side of a chain made in an earlier round, notation 3.13), and
+one wheel that needed nothing new. Total now **34** files from 7 books.
 
 ## Transcribed patterns
 
@@ -95,6 +99,16 @@ Batch 3 (notation 3.13):
 | `vintage-beeton-antimacassar-circle-8.cro` | Beeton 1870, No. 276, one circle | 270, 272 (292-294) | `in 1st ch of ring`, `tr in next picot`, `dc in 6th ch of same sp` | UK |
 | `vintage-clark-coaster-doily-11.cro` | Clark 1915, No. 221 | 13, photo 14 (15-16) | `sk next st of Rnd 2`, `dc in next st of Rnd 2`, `sl st in next st of Rnd 4`, a round of slip stitches and loops | US (translated) |
 | `vintage-white-wheel-12.cro` | Instructions for Crochet Work 1888, tidy No. 19, one wheel | 15 (21) | `sc in next picot`, `sk next picot`, `dc in each ch of next ch-7 sp` | US |
+
+Batch 4 (3.13 `other side of next N ch`):
+
+| File | Book | Page (PDF) | 3.13 forms used | Terms in file |
+|---|---|---|---|---|
+| `vintage-kerzman-leaf-rosette-8.cro` | Kerzman, Crochet Series No. 3, 1883, No. VI Rosette | 21-23 (81-83) | `in other side of next N ch` (of the round just finished and `of Rnd 4/6`), `sk other side of next N ch of Rnd N`, `sc in blo of next ch-1 sp of Rnd 3`, `first ch-1 sp of Rnd 3`, `middle ch of next ch-3 sp`, `ch 4 (loop)` | US |
+| `vintage-white-mat-leaves-8.cro` | Instructions for Crochet Work 1888, No. 21 Mat, rows 1-10 | 7-8 (13-14) | `in other side of next 9 ch`, `sk next ch-1 sp of Rnd 2`, `sl st in next ch-1 sp of Rnd 4/6`, round of slip stitches and chain loops, `in 3rd ch of same sp` | US |
+| `vintage-beeton-doyley-cone-star-7.cro` | Beeton 1870, D'Oyley No. 5, No. 4 | 249-251 (271-273) | `in other side of next ch`, `miss other side of next N ch`, `in 3rd ch of ring`, `ch 4 (loop)` | UK |
+| `vintage-beeton-doyley-point-star-6.cro` | Beeton 1870, D'Oyley No. 9, No. 1 | 260, engraving 261 (282-283) | `in other side of next ch`, `miss other side of next N ch`, `dc in each ch of next ch-3 sp` | UK |
+| `vintage-white-fringe-wheel-20.cro` | Instructions for Crochet Work 1888, No. 24 x Fringe Tidy, one wheel | 86-87 (92-93) | none (picots on a dc only) | US |
 
 Rounds, stitch counts, symmetry and techniques are in the table in `data/README.md` section B.
 
@@ -321,3 +335,30 @@ it (to be re-read in a later batch: no other blocker was recorded for them); No.
 No. 21 Mat stay blocked by J1 / other gaps. Of the 13 V2 entries listed as lifted by 3.13, 4 were
 transcribed (plus 2 V8/V3 entries: No. 276, the No. 19 wheel); the "other side of a chain made in
 an earlier round" (K5) was the main remaining blocker for the old rosettes when batch 3 was judged.
+
+## Candidate ledger, batch 4 (2026-12-04)
+
+Batch 4 re-read the pieces the batch 3 ledger lists as lifted by K5 (`NOTATION_FEEDBACK.md`, K5:
+notation 3.13 "The other side of a chain made in an earlier round"), then the neighbours that use
+the same construction (a point made on a chain from the hook, finished along the chain's other side
+in a later round). Every pattern was read from the page image (Kerzman 200-400 dpi, Beeton 400-600
+dpi, 1888 book 150-200 dpi) and its engraving or photograph checked. Problems met are in
+`NOTATION_FEEDBACK.md`, "Vintage transcription, batch 4" (L1-L5).
+
+| Book | Piece | Status |
+|---|---|---|
+| Kerzman 1883 | No. VI Rosette (Series No. 3, pp. 21-23) | transcribed: `vintage-kerzman-leaf-rosette-8.cro` (Round 6 offset by one space so that Round 8 can take front and back points alternately; Round 7's last leaf left half-finished as printed; Round 8's sc "in the cl.ch.st." anchored in the point chain, L1; Round 11's "1 s.c. in the d.c. last worked" left out, L2) |
+| Instructions for Crochet Work 1888 | No. 21 Mat (printed pp. 7-8) | transcribed, rows 1-10 (the centre wheel): `vintage-white-mat-leaves-8.cro`. The K5 blocker is lifted; the "sl st back down" the batch 3 ledger named is into the back loops of the previous row's half leaf (an ordinary target), not the current round. Row 8's opening counting chain written as a dc (L3). Border skipped: Row 4 repeats over 3 holes on the 64 holes of Row 3; Rows 5-8 work between stitches, "on opposite side of one double" and in twisted stitches (L4) |
+| Beeton 1870 | D'Oyley No. 5, No. 4 | transcribed: `vintage-beeton-doyley-cone-star-7.cro` (both copies identified in engraving 266; "Work the other side of the point to correspond" read as the mirror, up the chain's other side) |
+| | D'Oyley No. 5, No. 5 | skipped, underdetermined: Round 3 sets the four points 5, 5, 5 and 9 stitches apart ("at the end of the round work 4 more double crochet") and Round 4 adds a stalk ("7 chain, 1 double crochet into each of the 7") two stitches beyond the 4th point, so it is a spray rather than a round motif; Round 4 "1 double crochet, 3 chain, miss 1 loop, repeat all round the 4 points" does not say whether the missed point chain and Round 3's missed stitch count as loops, so where the dc fall round the points cannot be fixed; the motif cannot be picked out with certainty in engraving 266 |
+| | D'Oyley No. 9, No. 1 | transcribed: `vintage-beeton-doyley-point-star-6.cro` (centre of engraving 270; "beginning on the 1st of the 10" read as the 1st of the 10 chains from the base, up the chain's other side; it was "blocked V9" in batch 2, which K5/3.13 lifts) |
+| | No. 247 Stars in Crochet, one star | blocked / skipped: each of the six branches is a small piece with two or three rounds of its own, worked before the next branch is begun (one leaf on a 22-chain closed "so as to form a circle"); the notation has no rounds inside a round, so a star would be one long round written along both sides of its own chains with several readings; besides, the centre says "You have thus formed 8 rays" where its instructions make 6 (the chain and 5 trebles, matching the six branches), the 2nd leaf's 3rd round says "repeat from * twice more" with no * printed, its "work in double crochet as far as the point" gives no count (V6), the second joining round needs "1 double in the 1 double coming just before the 3 purl" (L2), and the stars are joined "by a few stitches, as seen in the illustration" (J1) |
+| Instructions for Crochet Work 1888 | No. 24 x Fringe Tidy, one wheel (printed pp. 86-87) | transcribed: `vintage-white-fringe-wheel-20.cro` (batch 3's "Wheel tidy (printed p. 87), rows 1-3 (PDF p. 91) not read": rows 1-3 are on printed p. 86, PDF p. 92; the book uses "Chain 3, d. c. in first stitch" for 1 dc in Row 4 and 2 dc in Row 5, each row read to its stated count, 60 and 80) |
+| | No. 24 x Fringe Tidy: joining rosettes and border | blocked J3: each joining rosette is joined to the leaves of four wheels ("s. c. to leaf on the wheel"), the border is chained across the joined wheels |
+| | Table Mats, Set of Five Pieces (printed pp. 85-86) | skipped: one to three No. 21 centres joined lengthwise ("slip stitch 10 stitches of one to the other"), with the No. 21 border (L4); a single rosette would repeat `vintage-white-mat-leaves-8` with a different outer round |
+
+Counts, batch 4: **9 judged; 5 transcribed, 2 blocked (No. 247: rounds inside a round, original
+inconsistent, J1; Fringe Tidy joins: J3), 2 skipped (D'Oyley 5 No. 5 underdetermined; Table Mats
+an assembly of an already transcribed centre).** Of the five K5 entries of batch 3, three are now
+transcribed (Kerzman No. VI, 1888 No. 21 centre, D'Oyley 5 No. 4), D'Oyley 5 No. 5 is skipped and
+No. 247 stays blocked; D'Oyley 9 No. 1 (batch 2, V9) was lifted by the same form.

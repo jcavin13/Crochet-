@@ -969,3 +969,16 @@ function borderRounds(graph: Graph, params: ParamSet, nominal: number): Map<numb
 }
 
 export { roundFeatures, roundTypeOf, type RoundType, type RoundFeatures } from './roundtype';
+
+/**
+ * The verdict a person reads for a round (spec/flatness.md v0.4 §"Outcome"): "flat", "flat after
+ * blocking", "flat (packed)" (stitches must sit tight on the chain), "flat (loose loops)" (the chain
+ * loops must sag), "ruffle", "cup" — or "n/a".
+ */
+export type VerdictLabel = 'flat' | 'flat after blocking' | 'flat (packed)' | 'flat (loose loops)' | 'ruffle' | 'cup' | 'n/a';
+export function verdictLabel(r: Pick<RoundFlatness, 'class' | 'slackOnly' | 'afterBlocking' | 'fit'>): VerdictLabel {
+  if (r.class !== 'flat') return r.class;
+  if (r.afterBlocking) return 'flat after blocking';
+  if (r.slackOnly) return r.fit?.packed ? 'flat (packed)' : 'flat (loose loops)';
+  return 'flat';
+}

@@ -559,3 +559,91 @@ five look like their engravings or photo. The simulation survey passes for all s
 picot` ("join to the picot of the previous petal"), `2nd last picot`, `last ch-5 sp`; with `first
 picot` / `first sp` of this round (3.3) a last petal can be joined to the first. Example:
 `spec/fixtures/extra/earlier/joined_petals.cro`.
+
+# Vintage transcription, batch 4 (2026-12-04)
+
+Five pieces (`VINTAGE_NOTES.md`, batch 4 table and ledger), four of them on the forms 3.13 added for
+K5: `in other side of next N ch` / `sk other side of next N ch` (Kerzman No. VI, 1888 No. 21 mat,
+Beeton D'Oyley 5 No. 4, D'Oyley 9 No. 1), `of Rnd N` with `blo`, `first ch-1 sp of Rnd 3`, and a
+round of slip stitches and chain loops (1888 No. 21 Row 7). All of those worked as specified. The
+items below are what was still missing or met on the way. Repros checked with
+`npx tsx scripts/check.ts` on 2026-12-04.
+
+## L1. A slip stitch as a target (Kerzman No. VI, Round 8)
+
+"1 s.c. in the cl.ch.st. which has been worked in the point of the next leaf": slip stitches are
+never targets (3.3), not even of an earlier round, and there is no unit for them.
+
+```
+title: l1
+terms: US
+Rnd 1: ch 6, join to form ring, ch 1, 8 sc in ring, join. (8)
+Rnd 2: *sc in next st, ch 6, sc in 2nd ch from hook, sc in next 4 ch, sc in next st* x4, join. (28)
+Rnd 3: *sc in other side of next 5 ch, sl st in other side of next ch, sk next st, sc in next 5 sts, sc in next st* x4. (44)
+Rnd 4: *ch 5, sc in next sl st of Rnd 3* x4, join.
+```
+
+→ `6:18 error E_NO_TARGET Rnd 4: needs a sl st to work into but Rnd 3 has none.` Worked round by
+anchoring the sc in the point chain the slip stitch was worked into (`sk other side of next 10 ch
+of Rnd 4, sc in other side of next ch of Rnd 4`), the same place but a different node. A
+`next sl st of Rnd N` unit (slip stitches of that round as entries of its list only when named,
+like picots in 3.13) would say it as printed.
+
+## L2. A stitch into a stitch made earlier in the same round (Kerzman No. VI, Round 11)
+
+"3 p., consisting of 5 ch.st. and 1 s.c. in the first of them. Make 1 s.c. in the d.c. last
+worked": the sc gathers the three picots onto the dc just made. `last picot` / `last sp` exist
+(3.13) but not `last dc` / `last st`; the parser reads `last` as a project side place.
+
+```
+title: l2
+terms: US
+Rnd 1: ch 6, join to form ring, ch 1, 8 sc in ring, join. (8)
+Rnd 2: *dc in next st, ch-5 picot, ch-5 picot, ch-5 picot, sc in last dc, ch 3* x8, join.
+```
+
+→ `4:73 error E_SYNTAX expected "of it" (or "of Motif 1") — "last …" names a place along another
+piece's side but found ","`. Worked round by leaving the sc out (noted in the file). Beeton No. 247
+has the same "1 double in the 1 double coming just before the 3 purl".
+
+## L3. A counting chain cannot open a round worked on a round of only slip stitches and loops (1888 No. 21, Row 8)
+
+Row 7 is slip stitches and 6-chain loops (3.4); Row 8 opens "ch. 4 d. c. into second stitch" (the
+counting chain rises at the join). The round below has no stitch target, so the turning chain has
+no base:
+
+```
+title: l3
+terms: US
+Rnd 1: ch 6, join to form ring, ch 1, 12 sc in ring, join. (12)
+Rnd 2: *sl st in next st, ch 6, sk next 2 sts* x4, join. (4 ch-6 sps)
+Rnd 3: ch 4 (counts as dc, ch 1), dc in 3rd ch of next ch-6 sp, *ch 1, dc in 5th ch of same sp, ch 1, dc in 1st ch of next ch-6 sp, ch 1, dc in 3rd ch of same sp* x3, ch 1, dc in 5th ch of same sp, ch 1, join. (12 dc)
+```
+
+→ `5:8 error E_NO_TARGET Rnd 3: needs a stitch to work into but Rnd 2 has none.` 3.4's base rule
+could fall back to the round's join slip stitch (where the hook is), or to the first chain of the
+first loop. Worked round by writing a dc into the 1st chain instead of the counting chain.
+
+## L4. Still not expressible (no change since batch 3)
+
+* Between two stitches (K6): the 1888 No. 21 border, Row 5 "3 times s. c. between the 3 and 1
+  double of preceding row", Row 6 "1 d. c. between the s. c. and d. c.", Row 7 "1 d. c. between
+  every treble"; Row 7 also has a "twisted" dc ("setting the needle in at the left of double of
+  preceding row, then back to the right of it"), a stitch with two insertion points.
+* Joins (J1, J3): Beeton No. 247 stars ("Join the stars by a few stitches"), the 1888 Fringe Tidy
+  (wheels joined by 3 leaves, a filler rosette joined to 8 leaves of 4 wheels).
+
+## L5. App behaviour met (not notation)
+
+* Chart (K8 still open): the hook-worked leaves of `vintage-kerzman-leaf-rosette-8` (Rounds 4-7) are
+  drawn as long radial spikes, as in `vintage-beeton-doyley-star-petals-8`; in
+  `vintage-beeton-doyley-point-star-6` the 36 fans of Round 5, which edge the six points, are laid out
+  as one wide outer ring of spikes instead of following the points. `vintage-beeton-doyley-cone-star-7`,
+  `vintage-white-mat-leaves-8` and `vintage-white-fringe-wheel-20` look like their engravings / photograph.
+* Blocking (`blockFlat`): `vintage-kerzman-leaf-rosette-8` → "Rnd 5 folds over itself even when pinned
+  out" and `vintage-white-fringe-wheel-20` → "Rnd 1 folds over itself" (24 sc in an 8-chain ring under
+  12 dc / 60 sc / 60 dc / 80 dc rounds; 24 sc in the ring alone blocks flat). Both are flat pieces in
+  print; the counts are the book's. The other three block flat.
+* Mining (`src/core/mine`): `vintage-white-mat-leaves-8`'s reconstruction matches technique on 2 of 10
+  rounds, below the test's floor of ceil(10 / 4) = 3 (`mine.test.ts`, "every vintage piece compiles as a
+  reconstruction"): the designer has no two-tier leaf round.

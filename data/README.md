@@ -80,8 +80,8 @@ worked designs.
 
 ### Status
 
-**29 files from 7 books (1847-1915)** are transcribed (table below): 13 in batch 1, 9 in batch 2
-and 7 in batch 3 (2026-12-04, the pieces notation 3.13 unblocked), of which 2 are multi-piece **projects** (`corpus/projects/vintage-*.cro`, spec/project.md). The environment still
+**34 files from 7 books (1847-1915)** are transcribed (table below): 13 in batch 1, 9 in batch 2,
+7 in batch 3 (2026-12-04, the pieces notation 3.13 unblocked) and 5 in batch 4 (2026-12-04, leaves and points finished along the other side of their chain), of which 2 are multi-piece **projects** (`corpus/projects/vintage-*.cro`, spec/project.md). The environment still
 cannot reach `archive.org` or `gutenberg.org`; on 2026-12-04 the repository owner supplied 15
 Internet Archive scans (PDF with OCR text) directly. **The PDFs themselves are not in this
 repository** (about 151 MB, and not needed): each transcription has its verbatim source text in
@@ -92,7 +92,7 @@ image (rendered at 150-300 dpi), not only from the OCR layer.
 `corpus/VINTAGE_NOTES.md` holds the bibliographic data verified from each scan (title page, verso,
 preface, imprint; Internet Archive identifier from the PDF metadata and the scan's digitization
 page), the public-domain basis, each book's own stitch definitions and the UK/US mapping used, why
-books or pieces were skipped (38 candidates, with reasons), and which two books' edition years could
+books or pieces were skipped (with reasons, batch by batch), and which two books' edition years could
 not be confirmed (*Old and New Designs in Crochet Work*, *Priscilla Edgings and Insertions*: not
 used). What real vintage patterns needed that the notation lacks is ranked in
 `corpus/NOTATION_FEEDBACK.md`, section "Vintage transcription".
@@ -153,7 +153,7 @@ These rules are strict; every file is audited against them.
 
 ### Vintage patterns
 
-All 29 compile with 0 errors and 0 warnings (`npx tsx scripts/check.ts`); the 27 single pieces are
+All 34 compile with 0 errors and 0 warnings (`npx tsx scripts/check.ts`); the 32 single pieces are
 included in `src/core/notation/corpus.test.ts`, the 2 projects in the project tests (see
 `corpus/NOTATION_FEEDBACK.md`, batch 2, J5). "Final" is the stitch count of the last round (chain spaces and
 picots not counted). Sym. = order of rotational symmetry of the outer rounds.
@@ -187,6 +187,11 @@ picots not counted). Sym. = order of rotational symmetry of the outer rounds.
 | `vintage-beeton-antimacassar-circle-8.cro` | Crochet Antimacassar No. 276: one circle | Beeton | 1870 | 8 | 120 | 8 | longs into each chain of a 4-chain ring, picot round, longs into the picots, petals into single chains of 12-chain loops (3.13) | UK | medium |
 | `vintage-clark-coaster-doily-11.cro` | No. 221. Coaster Doily | Mrs. L. A. Clark, *Clark's Crochet Book*, St. Joseph, Mo. | 1915 | 8 | 22 | 11 | bar rounds covered by sc rounds, next bars "over" the bars below (3.13 `of Rnd N`), slip-stitch loop mesh | US (translated) | medium |
 | `vintage-white-wheel-12.cro` | Wheel from the tidy No. 19 | *Instructions for Crochet Work* | 1888 | 7 | 48 | 12 then 24 | V rounds, leaves of three ch-4 picots, sc into the leaf tops (3.13 picots), dc into each chain of 7-chain loops (3.13 single chains) | US | medium |
+| `vintage-kerzman-leaf-rosette-8.cro` | No. VI. Rosette | Kerzman, *Crochet Series* No. 3 | 1883 | 11 | 20 dc + 19 sc (60 picots) | 8 (16 leaves), 20 edge; graph C1 (printed: last leaf half-finished, ch 1 + dc closing loop) | two tiers of 8 leaves on 11-chains, finished up the other side of the chain (3.13 `other side of next N ch`), second tier in the back loops of Rnd 3 behind the first, point-to-point loops, 120-bar round, V's, trefoils of ch-5 picots | US | medium |
+| `vintage-white-mat-leaves-8.cro` | No. 21. Crochet Mat: centre wheel (border not transcribed) | *Instructions for Crochet Work* | 1888 | 10 | 48 (24 leaves) | 8; graph C1 (printed ch-1 first spaces, Rows 8-9) | half leaves on 10-chains completed "up opposite side of chain" with sl sts down in back loops (3.13), second tier in the skipped holes of Rnd 2, slip-stitch-and-loop round point to point, V's, leaves of three ch-4 picots | US | medium |
+| `vintage-beeton-doyley-cone-star-7.cro` | D'Oyley No. 5, No. 4 | Beeton | 1870 | 4 | 42 (+ 42 loops) | 7 | 7 points on 8-chains (dc, tr, dtr), edged with 4-chain loops up the other side of each chain and down its stitches (3.13) | UK | medium |
+| `vintage-beeton-doyley-point-star-6.cro` | D'Oyley No. 9, No. 1 | Beeton | 1870 | 5 | 252 | 6 (12 inside) | 12-tr wheel, 6 points on 11-chains, 5-chain loops round each point (3.13 `other side`), (dc, 5 tr, dc) scallops | UK | medium |
+| `vintage-white-fringe-wheel-20.cro` | 24 x. Fringe Tidy: one wheel | *Instructions for Crochet Work* | 1888 | 7 | 40 (20 leaves) | 20 (4 whole piece); graph C1 (printed ch-2 first spaces, Rows 2 and 6) | sc and dc rounds with increases, dc and ch-1 mesh, leaves of three ch-4 picots | US | medium |
 | `projects/vintage-white-tidy-four-squares.cro` | No. 19x. Tidy (border not transcribed) | *Instructions for Crochet Work* | 1888 | 4 x 9 | 4 x 152 + 300 seam sts | assembly D4; each square D1 (the printed ch-5 corner) | **project**: 4 squares, `assembly: grid 2 x 2`, slip-stitch seams; dc square with growing sides, tr groups, dtr fans; `ch 5 (loop)`, arc corners | US | medium |
 | `projects/vintage-priscilla-square-medallion-strip.cro` | Figure 93. Doily: one row of six square medallions | Priscilla C&D | 1915 | 6 x 4 | 6 x 56 + 20 join sl sts | medallion D4 (8 then 4); strip D1 (detected) | **project**: 6 medallions joined in working with explicit joins (`along side … of …`, two per side + both corner loops) | US (translated) | medium |
 
