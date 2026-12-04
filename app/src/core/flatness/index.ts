@@ -227,24 +227,60 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
   // with scallops) and the radius of its loops; per chain space the top radius of its round, its
   // chain length and the gap it spans
   const outl = new Map<number, Outline>(), loop4 = new Map<number, number>();
+  /** per round, the radius of its stitch tops (v0.4 rho; a polygon round: its v0.3 rho) */
+  const top4 = new Map<number, number>();
   const spInfo = new Map<number, { top: number; L: number; d: number }>();
   /** rounds whose stitch tops are packed tighter than their width (R3) */
   const packedTops = new Set<number>();
 
   const spaceOfChain = new Map<number, number>();
   for (const s of graph.spaces) if (s.kind === 'chsp') for (const c of s.chains) spaceOfChain.set(c, s.id);
+  /** chain node -> the chain ring it belongs to (a stitch "in 3rd ch of ring" is on the ring) */
+  const ringOfChain = new Map<number, number>();
+  for (const s of graph.spaces) if (s.kind === 'ring') for (const c of s.chains) ringOfChain.set(c, s.id);
   const W = (n: Node) => stitchParam(params, n.countsAs ?? n.type).width;
+  /**
+   * R5 points (v0.4.1): a point is a chain worked back along in its own round. Per node of a point
+   * — its chains, and the stitches that stand radially on it (worked back along the chain, along
+   * its other side, or on those stitches' tops) — the point it belongs to (its chain run's first
+   * chain) and how far out along it the node sits (the point's base radius plus the chains to it).
+   */
+  const pointOf = new Map<number, number>(), pointR = new Map<number, number>();
+  /** a chain worked from the hook (not a chain space, ring or turning chain): a point's spine */
+  const plainChain = (t: Node) => t.type === 'ch' && !chspOf.has(t.id) && !ringOfChain.has(t.id) && !t.countsAs && t.role !== 'tch';
+  /**
+   * R4 scallops followed: per scalloped round, the fan (index) each of its stitch tops inside a
+   * fan belongs to (not a fan's first or last stitch: those are its valleys)
+   */
+  const fanTops = new Map<number, Map<number, number>>();
 
   /** v0.4 circle rule for one round (spec/flatness.md v0.4, "The circle rule, recalibrated"). */
   function circleFit(ri: number, st: Node[], magicStart: boolean) {
     // R5 points: stitches worked back along a chain of their own round stand radially, off the course
+    // (a chain of a ring is the ring, R2; a counting turning chain is a stitch)
     const radial = new Set<number>();
     if (!magicStart) {
       for (const n of st) {
         const a = n.into[0];
-        if (a && 'node' in a) { const t = graph.nodes[a.node]; if (t && t.round === ri && t.type === 'ch' && !chspOf.has(t.id)) radial.add(n.id); }
+        if (a && 'node' in a) { const t = graph.nodes[a.node]; if (t && t.round === ri && plainChain(t)) radial.add(n.id); }
       }
     }
+    // R5 (v0.4.1) a point finished in a later round: stitches worked along the other side of an
+    // earlier round's point chain, or on the tops of a point's stitches, stand radially too — when the
+    // round puts two or more stitches on that point (it works along it). One stitch on a point joins
+    // it: it is on the course, out at the place of the point it is worked into (a leaf's tip).
+    const onPoint = new Map<number, number>(), perPoint = new Map<number, number>();
+    for (const n of st) {
+      if (radial.has(n.id)) continue;
+      const a = n.into[0];
+      if (!a || !('node' in a)) continue;
+      const t = graph.nodes[a.node];
+      if (!t || t.round === ri || !pointOf.has(t.id)) continue;
+      if (t.type === 'ch' ? a.part !== 'base' : !!a.part) continue;
+      onPoint.set(n.id, t.id);
+      perPoint.set(pointOf.get(t.id)!, (perPoint.get(pointOf.get(t.id)!) ?? 0) + 1);
+    }
+    for (const [id, t] of onPoint) if ((perPoint.get(pointOf.get(t)!) ?? 0) >= 2) radial.add(id);
     const st4 = st.filter((n) => !radial.has(n.id));
     const sumW = st4.reduce((a, n) => a + W(n), 0);
     const h = mean(st4.map((n) => heightOf(params, n)));
@@ -258,6 +294,8 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
       const a = n.into[0];
       if (!a) return false;
       if ('space' in a) return true;
+      // (v0.4.1) a stitch worked into one chain of a chain space or ring sits on that chain too
+      if (!a.part && (spaceOfChain.has(a.node) || ringOfChain.has(a.node))) return true;
       const t = graph.nodes[a.node];
       return !!t && t.round !== ri && packedTops.has(t.round) && stitchCounting(t) && perPlace.get(anchorId(a)) === 1;
     };
@@ -275,15 +313,24 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
       return spaceOfChain.get(a.node);
     };
     for (const n of st4) { const s = spOfLeg(n); if (s !== undefined) mIn.set(s, (mIn.get(s) ?? 0) + 1); }
-    const ring = st4.length > 0 && st4.every((n) => { const a = n.into[0]; return !!a && 'space' in a && graph.spaces[a.space]?.kind === 'ring'; });
+    /** the chain ring a stitch is worked into (the ring, or one of its chains), if any */
+    const ringOf = (n: Node): number | undefined => {
+      const a = n.into[0];
+      if (!a) return undefined;
+      if ('space' in a) return graph.spaces[a.space]?.kind === 'ring' ? a.space : undefined;
+      return a.part ? undefined : ringOfChain.get(a.node);
+    };
+    const ring = st4.length > 0 && st4.every((n) => ringOf(n) !== undefined);
     let rho: number, base: number, need: number, kind: CircleFit['kind'] = 'plain';
     /** the scalloped round whose stitch tops most of this round is worked into, and the share */
     const onTops = new Map<number, number>();
+    /** per scalloped round worked on: the fans whose tops (inside the fan) this round works into */
+    const followed = new Map<number, Set<number>>();
     if (magicStart || ring) {
       // R2 a round worked into a ring (or the first round of a piece): the stitches sit on the ring
       // and lean or fan out — a magic ring opens to any size; a chain ring can be pulled closed to
       // chain_slack_min of its length but not opened beyond it
-      const sp = ring ? graph.spaces[(st4[0].into[0] as { space: number }).space] : undefined;
+      const sp = ring ? graph.spaces[ringOf(st4[0])!] : undefined;
       const r0 = sp ? (sp.chains.length * wch) / TAU : 0;
       const magic = !sp || sp.chains.length === 0;
       const lo = magic ? h : slack * r0 + h, hi = magic ? Infinity : r0 + h;
@@ -304,9 +351,19 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
         if ('space' in a) { const sp = graph.spaces[a.space]; const b = sp?.kind === 'ring' ? (sp.chains.length * wch) / TAU : loop4.get(sp?.round ?? -1); if (b !== undefined) bases.push(b); continue; }
         const t = graph.nodes[a.node];
         if (!t || t.round === ri) continue;
-        if (t.type === 'ch' || t.type === 'picot') { const b = loop4.get(t.round); if (b !== undefined) bases.push(b); continue; }
+        // a stitch joining a point sits where it is worked into the point (R5, v0.4.1)
+        if (onPoint.has(n.id)) { bases.push(pointR.get(t.id)!); continue; }
+        if (ringOfChain.has(t.id) && !a.part) { bases.push((graph.spaces[ringOfChain.get(t.id)!].chains.length * wch) / TAU); continue; }
+        // (v0.4.1) a picot is a small loop closed at the top of its round's stitches: a stitch worked
+        // through it sits there, not out on the round's chain loops
+        if (t.type === 'picot') { const b = top4.get(t.round) ?? loop4.get(t.round); if (b !== undefined) bases.push(b); continue; }
+        if (t.type === 'ch') { const b = loop4.get(t.round); if (b !== undefined) bases.push(b); continue; }
         const o = outl.get(t.round);
-        if (o) { bases.push(o.Rc); onTops.set(t.round, (onTops.get(t.round) ?? 0) + 1); }
+        if (o) {
+          bases.push(o.Rc); onTops.set(t.round, (onTops.get(t.round) ?? 0) + 1);
+          const f = fanTops.get(t.round)?.get(t.id);
+          if (f !== undefined) { let fs = followed.get(t.round); if (!fs) followed.set(t.round, (fs = new Set())); fs.add(f); }
+        }
       }
       base = bases.length ? mean(bases) : loopPrev4;
       rho = base + h;
@@ -314,7 +371,11 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
       need = TAU * rho;
       for (const [j, cnt] of onTops) {
         const o = outl.get(j)!;
-        if (o.n) need += (cnt / st4.length) * (grownLength(o, h) - TAU * (o.Rc + h));
+        // (v0.4.1) only the scallops the round follows — works into tops inside them; a chain that
+        // passes over a whole scallop spans its chord, not its arc
+        const ft = fanTops.get(j);
+        const share = ft?.size ? (followed.get(j)?.size ?? 0) / o.n : 1;
+        if (o.n) need += (cnt / st4.length) * share * (grownLength(o, h) - TAU * (o.Rc + h));
       }
     }
     // R3 chain loops: between chain_slack_min (sagging) and their length (taut); a loop longer than
@@ -352,6 +413,9 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
         needMax = Math.max(need, other + cap);
         if (needMax > need * (1 + 1e-9) && chord > 0) {
           kind = 'scallop';
+          const tops = new Map<number, number>();
+          fans.forEach((g, f) => { for (let q = 1; q + 1 < g.length; q++) tops.set(g[q].id, f); });
+          fanTops.set(ri, tops);
           const T = Math.min(Math.max(c, need), needMax);
           scallop = { Rc: rho, n: fans.length, chord, ell: (T - other) / fans.length, other };
         }
@@ -369,9 +433,40 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
     else if (kind !== 'ring' && kind !== 'points' && onTops.size === 1) {
       const [j, cnt] = [...onTops][0];
       const p = outl.get(j)!;
-      if (p.n && cnt >= 0.8 * st4.length) o = grow(p, h);
+      if (p.n && cnt >= 0.8 * st4.length) {
+        o = grow(p, h);
+        // the grown scallops are this round's: its stitches on a fan's inside tops carry that fan
+        const pt = fanTops.get(j);
+        if (pt?.size) {
+          const tops = new Map<number, number>();
+          for (const n of st4) { const a = n.into[0]; if (a && 'node' in a && !a.part && pt.has(a.node)) tops.set(n.id, pt.get(a.node)!); }
+          fanTops.set(ri, tops);
+        }
+      }
     }
     outl.set(ri, o);
+    // R5 (v0.4.1) the points this round makes or finishes: each chain run worked back along gets its
+    // chains' places (from the run's first chain, at this round's stitch tops), and every radial
+    // stitch the place of what it stands on
+    if (radial.size) {
+      const R = graph.rounds[ri];
+      let runStart = -1;
+      const runs: number[][] = [];
+      for (let id = R.first; id >= 0 && id <= R.last; id++) {
+        const m = graph.nodes[id];
+        if (plainChain(m)) { if (runStart < 0) { runStart = id; runs.push([]); } runs[runs.length - 1].push(id); } else runStart = -1;
+      }
+      const anchored = new Set<number>();
+      for (const id of radial) { const a = graph.nodes[id].into[0]; if (a && 'node' in a && graph.nodes[a.node].round === ri) anchored.add(a.node); }
+      for (const run of runs) {
+        if (!run.some((c) => anchored.has(c))) continue;
+        run.forEach((c, i) => { pointOf.set(c, run[0]); pointR.set(c, rho + (i + 0.5) * wch); });
+      }
+      for (const id of [...radial].sort((x, y) => x - y)) {
+        const a = graph.nodes[id].into[0] as { node: number };
+        if (pointOf.has(a.node)) { pointOf.set(id, pointOf.get(a.node)!); pointR.set(id, pointR.get(a.node)!); }
+      }
+    }
     if (packW > 0 && c > needMax * (1 + tol) && cMin / needMax - 1 <= tolB) packedTops.add(ri);
     const top = o.Rc;
     const L = own.length ? mean(Ls) : 0;
@@ -603,6 +698,7 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
     // the v0.4 track: a polygon round hands on the v0.3 radii (polygons do not return to circles)
     if (!fit) outl.set(round.index, { Rc: rho, n: 0, chord: 0, ell: 0, other: TAU * rho });
     loop4.set(round.index, fit ? fit.loop : rho + rise);
+    top4.set(round.index, fit ? fit.fit.rho : rho);
     loopPrev4 = fit ? fit.loop : rho + rise;
     countPrev = round.stitchCount;
     // rho / r stay the circle rule's (the chart's radii and the sim read them); a polygon keeps its own apothem track
