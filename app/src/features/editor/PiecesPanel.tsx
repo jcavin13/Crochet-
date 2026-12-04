@@ -137,7 +137,7 @@ export function PiecesPanel({ pattern, params, onJump, recordId }: { pattern: Pa
           </ul>
         </div>
       )}
-      <p className="ed-pieces__note muted">Chart opens the assembled chart on that piece (its joins drawn, the neighbours ghosted); 3D shows one piece at a time for now.</p>
+      <p className="ed-pieces__note muted">Chart opens the assembled chart on that piece (its joins drawn, the neighbours ghosted); 3D opens that piece on its own (the header's 3D shows the whole assembly).</p>
     </div>
   );
 }

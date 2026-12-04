@@ -299,6 +299,97 @@ N5) and the network takes its rest lengths from it:
   circle-to-square still cups (0.37; 0.69 on N1): its squaring round sits between the N1 circle
   below and the n-gon above, which this layout does not reconcile.
 
+## Multi-piece patterns ("projects", spec/project.md §5): N11–N16, P10–P11
+
+Only graphs with `graph.pieces` are affected (`crolab/project.py`, `app/src/core/sim/project.ts`,
+`projectGrow.ts`, `projectReport.ts`, line by line); every single-piece pattern builds exactly the
+network it did (`export_network --check` and the app's parity tests; the new code paths start with
+`if graph.pieces`). Pinned by `spec/fixtures/extra/projects/<name>.network.json` (full spring
+list + a placement record) and `<name>.lab.json` (the project report), lab vs app. The lab ports
+the core's piece queries (`crolab.graph`: `pieces`, `piece_of_node`, `yarn_prev`, `yarn_next`,
+`is_join`, `piece_view` / `piece_graph` — `core/project/pieces.ts`, checked equal on every fixture).
+
+* **N11 — no yarn across pieces.** Every course, course-bend and "previous/next along the yarn"
+  link uses `yarnPrev` / `yarnNext`: P4's previous node, the border's springs, turning-chain columns
+  (`tchColumns` with yarn links), the viewer's yarn segments and picot bases. Nothing links the last
+  node of a piece to the first of the next. (Inside a piece every `i ± 1` is unchanged: pieces are
+  built on their standalone graphs, N12.)
+* **N12 — per-piece networks.** Each piece (role `piece`) gets the network of `pieceGraph(piece)`
+  (the definition as written: a join slip stitch that took the place of a chain is that chain
+  again) — circle, polygon, rows, half-motif, spine rules all apply to the piece alone — mapped to
+  global ids (magic-ring particles by their space). A motif inside a project has exactly the springs
+  of the same motif alone (tested on every project fixture and corpus project).
+* **N13 — join-as-you-go.** A join slip stitch keeps the springs of the chain it replaced (slack
+  chain yarn); its anchor in the neighbour is a wale spring of the slip stitch's own
+  height h_slst (1.3 mm worsted), attached by physics.md's chain-space rule counting that space's
+  own occupants (every node of any piece anchored in it, so a corner shared by several joins — and
+  the border round worked into it — spreads them along its chains). Two-sided: a tension-only
+  join let the joined hexagons of the filler fixture slide over each other at no cost (the
+  out-of-plane buckling two-sided joins first caused came from unlevelled pieces, fixed by P11).
+  A join worked
+  after a stitch of a solid side (not in the piece view) gets tension-only course springs to its
+  yarn neighbours. **No shear or bend spring crosses a piece boundary**: a seam is a free hinge
+  (the network has no bending stiffness across it), as a joined motif blanket is.
+* **N14 — seams** (role `seam`). Each seam stitch: two wale springs, one per piece, of the stitch's
+  height (sc 6.175 mm / sl st 1.3 mm; sewn seams `tag: sewn`: SEWN_FRACTION·w_sc = 0.2·w_sc,
+  1.3 mm worsted — the thread pulls the edges together); a **tension-only base tie** between its two
+  anchors of h_slst (its base loop goes through both edges; without it an sc seam let the edges
+  drift 2h = 12 mm apart at zero cost); the seam's yarn: tension-only course springs whose rest
+  length is the spacing of the edge points they join (mean of the two pieces' reference distances),
+  i.e. a straight line along the shared side. No bends. P10 puts a seam stitch at the mean of its
+  anchors plus its wale rest length along +z: the sc seam stands as a ridge.
+* **N15 — the border** (role `border`): N9 round the assembly. The pieces' reference layouts are put
+  into one frame (`assemblyReference`: each piece by the rigid fit of its joined sides corner to
+  corner onto the pieces placed before it, else its join points, else its `place`). The outline's
+  vertices are the pieces' corners (their last outline round's polygon vertices, clustered within
+  2·w_ch where pieces meet) whose interior angles add up to < 179° (outward: fanned, h·tan(θ/2)
+  extension) or > 181° (inward: a negative extension, the corner gathers); 180° is a straight
+  junction, 360° interior. The border's first-round corner at a vertex is the place there it works
+  most stitches into (a piece's corner target or a join stitch); later border rounds carry their
+  corners by `cornerTargets`. Springs: physics.md §3 with yarnPrev on the border's nodes, rest
+  lengths from the layout as in N9 (`applyBorderOutline`). Signed extensions leave every convex
+  (single-piece) polygon unchanged. Inward corners are implemented but no reference has one.
+* **N16 — half motifs** (rows from a magic ring, `shape: half hexagon`; the piece graph carries no
+  shape, so detection is structural: every round a row, the first row's stitches in a magic ring,
+  m − 1 ≥ 1 chain spaces in it): the first row is half a regular 2m-gon whose side is the row's own
+  length between two corners, the ring at the centre; every later row the mitred offset of the
+  row below by its mean height, the ends sliding along the cut; corner groups on N10's corner
+  sections (corner entry + fan 2h·tan(θ/2)), sides and ends linear between. Wale / shear / wale-bend
+  / jog / ring-spoke rest lengths from the layout; course springs keep the widths. Before N16 the
+  half-hexagon filler cupped alone (A 0.58) and gaped 9 mm at its seams.
+* **P11 — placement.** Pieces in working order. A piece is grown alone in its own frame (its
+  standalone network, P0–P9, the perturbation P6 with its local ids — so every copy of a motif grows
+  identically and identical copies are grown once), rounds only, then **levelled** (rotation of its
+  least-variance direction, n_z ≥ 0, to +z: a standalone granny grows tilted by up to 47 mm and
+  placing it as grown folded the assembly), then placed rigidly: at `place` when given (page mm,
+  y down → sim y up; side k = corner k → k + 1, corner 1 the first corner target in the round, faces
+  90° − (k − 1)·360°/n + rot on the page; a piece whose corners run clockwise is turned over; its
+  position then corrected by the mean offset of its join points onto their partners already
+  placed — the layout's spacing is estimated from stitch widths, 30 % off the sim's size for granny
+  hexagons, and the 20 mm gap that left was closed by the filler's seams pulling the hexagons into
+  each other), else by
+  the least-squares rigid fit of its join points onto their partners already placed (turning over
+  when that fits better by a factor 2), else as grown / to the right of what is placed. Then
+  everything placed is relaxed (gtol_round); seam and border rounds are placed round by round on the
+  project network (P10, P9 round the assembly) and relaxed; a final pass follows.
+* **Blocking** (viewer): a project with a border pins the border's outer round to its reference
+  (outlinePins); without one, the assembly's outline points — every outer corner and the middle
+  of every free side of the boundary pieces (`assemblyPerimeter`) — at their positions in the
+  assembly frame (`projectPins`, TS only: the lab has no perimeter walk).
+
+**Project report** (`regions.project_report`, `projectReport`): each piece's class by physics.md §5
+on its own nodes in the assembled relaxed state (rows, seams and the border by the PCA axis); the
+whole assembly by the PCA axis (`usesPcaAxis` is true for projects); per join (each pair of joined
+pieces): gap = mean stretch of the join slip stitches beyond h_slst (seams: anchor distance beyond
+the base tie) / w̄; wave = RMS out-of-plane offset of the two edges about a parabola along each
+edge, in the plane of the two pieces, / w̄ (a long bow of the free hinge is not a pucker);
+strain = |strain of side a − strain of side b|, each side's corner-to-corner length (else its
+edge path) against its own layout — a join forces its two sides to one length, so a mismatch shows
+as the longer side gathered and the shorter stretched. Verdict: gapes when gap > 0.25, else puckers
+when wave > 0.4 or strain > 0.08, else flat (calibrated: matched joins ≤ 0.051 strain, ≤ 0.32 wave;
+a 12.8 % mismatch 0.12–0.16 strain). The border by the region report round the assembly; overall
+flat when every piece, join and border region is flat.
+
 ## Per-region shape (rows, borders, polygons)
 
 physics.md §5 assumes rounds round an axis. For a piece with an outline both sims add

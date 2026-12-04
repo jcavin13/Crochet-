@@ -4,7 +4,7 @@
  "class": "flat",
  "A": 0.0977,
  "W": 0.0992,
- "Rg": 31.4451,
+ "Rg": 31.4446,
  "n_nodes": 256,
  "energy": 0.221,
  "overall": "flat",
@@ -31,8 +31,8 @@
    "seam": -1,
    "verdict": "flat",
    "gap": 0.0,
-   "wave": 0.0125,
-   "strain": 0.0542,
+   "wave": 0.0124,
+   "strain": 0.0549,
    "mismatch": 0.0
   }
  ]

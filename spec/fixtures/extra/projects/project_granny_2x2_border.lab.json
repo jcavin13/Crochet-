@@ -2,47 +2,47 @@
  "name": "project_granny_2x2_border",
  "source": "compiled",
  "class": "flat",
- "A": 0.1523,
- "W": 0.1771,
- "Rg": 67.7795,
+ "A": 0.1585,
+ "W": 0.1512,
+ "Rg": 68.7498,
  "n_nodes": 747,
- "energy": 0.4471,
+ "energy": 0.4467,
  "overall": "not flat",
  "pieces": [
   {
    "name": "Motif 1",
    "role": "piece",
    "class": "flat",
-   "A": 0.1877,
-   "W": 0.156
+   "A": 0.221,
+   "W": 0.1778
   },
   {
    "name": "Motif 2",
    "role": "piece",
    "class": "flat",
-   "A": 0.0923,
-   "W": 0.1583
+   "A": 0.0973,
+   "W": 0.1529
   },
   {
    "name": "Motif 3",
    "role": "piece",
    "class": "flat",
-   "A": 0.014,
-   "W": 0.2344
+   "A": 0.0556,
+   "W": 0.1933
   },
   {
    "name": "Motif 4",
    "role": "piece",
-   "class": "flat",
-   "A": 0.1824,
-   "W": 0.1911
+   "class": "ruffle",
+   "A": 0.2828,
+   "W": 0.4132
   },
   {
    "name": "Border",
    "role": "border",
    "class": "flat",
-   "A": 0.0056,
-   "W": 0.1336
+   "A": 0.0045,
+   "W": 0.1163
   }
  ],
  "joins": [
@@ -51,9 +51,9 @@
    "b": 1,
    "seam": -1,
    "verdict": "flat",
-   "gap": 0.0001,
-   "wave": 0.0799,
-   "strain": 0.0011,
+   "gap": 0.0002,
+   "wave": 0.0459,
+   "strain": 0.0062,
    "mismatch": 0.0
   },
   {
@@ -62,8 +62,8 @@
    "seam": -1,
    "verdict": "flat",
    "gap": 0.0002,
-   "wave": 0.2049,
-   "strain": 0.0133,
+   "wave": 0.2436,
+   "strain": 0.0036,
    "mismatch": 0.0
   },
   {
@@ -72,8 +72,8 @@
    "seam": -1,
    "verdict": "flat",
    "gap": 0.0,
-   "wave": 0.0548,
-   "strain": 0.0264,
+   "wave": 0.1606,
+   "strain": 0.0064,
    "mismatch": 0.0
   },
   {
@@ -82,25 +82,25 @@
    "seam": -1,
    "verdict": "flat",
    "gap": 0.0002,
-   "wave": 0.0164,
-   "strain": 0.0179,
+   "wave": 0.1394,
+   "strain": 0.0175,
    "mismatch": 0.0
   }
  ],
  "regions": {
   "kind": "polygon",
-  "overall": "not flat",
+  "overall": "flat",
   "body": {
-   "class": "curling",
-   "curl": 0.103
+   "class": "flat",
+   "curl": 0.091
   },
   "sides": [
    {
     "index": 0,
     "label": "Side 1",
     "class": "flat",
-    "wave": 0.8499,
-    "pull": 0.0865,
+    "wave": 0.596,
+    "pull": 0.0436,
     "excess": 0.0052,
     "nodes": 27
    },
@@ -108,17 +108,17 @@
     "index": 1,
     "label": "Side 2",
     "class": "flat",
-    "wave": 1.5671,
-    "pull": 0.175,
-    "excess": 0.0051,
+    "wave": 1.2983,
+    "pull": 0.1217,
+    "excess": 0.0052,
     "nodes": 27
    },
    {
     "index": 2,
     "label": "Side 3",
     "class": "flat",
-    "wave": 0.7779,
-    "pull": 0.0641,
+    "wave": 1.1447,
+    "pull": 0.0757,
     "excess": 0.0052,
     "nodes": 27
    },
@@ -126,8 +126,8 @@
     "index": 3,
     "label": "Side 4",
     "class": "flat",
-    "wave": 1.4841,
-    "pull": 0.2282,
+    "wave": 1.2979,
+    "pull": 0.1711,
     "excess": 0.0054,
     "nodes": 27
    }
@@ -137,36 +137,36 @@
     "index": 0,
     "label": "Corner 1",
     "class": "flat",
-    "lift": 1.3927,
-    "wave": 0.2157,
-    "perCorner": -0.0002,
+    "lift": 0.3782,
+    "wave": 0.2014,
+    "perCorner": -0.0004,
     "nodes": 3
    },
    {
     "index": 1,
     "label": "Corner 2",
     "class": "flat",
-    "lift": 0.1656,
-    "wave": 0.1416,
-    "perCorner": 0.002,
+    "lift": 0.4525,
+    "wave": 0.1347,
+    "perCorner": 0.0013,
     "nodes": 3
    },
    {
     "index": 2,
     "label": "Corner 3",
     "class": "flat",
-    "lift": 1.2929,
-    "wave": 0.3619,
-    "perCorner": 0.0029,
+    "lift": 1.2311,
+    "wave": 0.3337,
+    "perCorner": 0.0014,
     "nodes": 3
    },
    {
     "index": 3,
     "label": "Corner 4",
     "class": "flat",
-    "lift": 0.2652,
-    "wave": 0.3191,
-    "perCorner": 0.0018,
+    "lift": 0.2382,
+    "wave": 0.0577,
+    "perCorner": 0.0016,
     "nodes": 3
    }
   ]

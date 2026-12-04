@@ -45,6 +45,7 @@ export function createDriver(o: DriverOptions) {
         metric: st.done ? metricOf(sim) : undefined,
         block: st.done ? sim.block() : undefined,
         regions: st.done ? sim.regions() : undefined,
+        project: st.done && !sim.block() ? sim.project() : undefined,
         converged: st.done ? sim.converged() : undefined,
       });
     }

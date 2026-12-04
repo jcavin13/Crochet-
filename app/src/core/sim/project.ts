@@ -354,7 +354,7 @@ export function buildProjectNetwork(g: Graph, params: ParamSet, cfg: SimConfig =
         if (b !== undefined) push(i, b, Lc(i, b), kc * Math.min(sCourse[i], sCourse[b]), 0, 1);
       }
       for (const p of other) {
-        push(i, p, h[i], kw * sWale[i], 1, 1);
+        push(i, p, h[i], kw * sWale[i], 1, 0);
         if (!anchors[i].includes(p)) anchors[i].push(p);
       }
     }

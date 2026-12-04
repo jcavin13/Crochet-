@@ -2,9 +2,9 @@
  "name": "project_hex_halves",
  "source": "compiled",
  "class": "flat",
- "A": 0.1011,
- "W": 0.0668,
- "Rg": 54.0205,
+ "A": 0.1463,
+ "W": 0.0598,
+ "Rg": 52.5547,
  "n_nodes": 467,
  "energy": 0.7189,
  "overall": "not flat",
@@ -13,36 +13,36 @@
    "name": "Motif 1",
    "role": "piece",
    "class": "flat",
-   "A": 0.0108,
-   "W": 0.0559
+   "A": 0.0147,
+   "W": 0.0339
   },
   {
    "name": "Motif 2",
    "role": "piece",
    "class": "flat",
-   "A": 0.0246,
-   "W": 0.069
+   "A": 0.0345,
+   "W": 0.0482
   },
   {
    "name": "Filler",
    "role": "piece",
    "class": "flat",
-   "A": 0.0552,
-   "W": 0.1612
+   "A": 0.1255,
+   "W": 0.1373
   },
   {
    "name": "Seam 1",
    "role": "seam",
    "class": "flat",
    "A": 0.0,
-   "W": 0.1301
+   "W": 0.1484
   },
   {
    "name": "Seam 2",
    "role": "seam",
    "class": "flat",
    "A": 0.0,
-   "W": 0.1598
+   "W": 0.148
   }
  ],
  "joins": [
@@ -52,8 +52,8 @@
    "seam": -1,
    "verdict": "flat",
    "gap": 0.0,
-   "wave": 0.0011,
-   "strain": 0.0117,
+   "wave": 0.027,
+   "strain": 0.0677,
    "mismatch": 0.0
   },
   {
@@ -62,18 +62,18 @@
    "seam": 3,
    "verdict": "puckers",
    "gap": 0.0,
-   "wave": 0.5934,
-   "strain": 0.0554,
+   "wave": 0.4991,
+   "strain": 0.0828,
    "mismatch": -0.0949
   },
   {
    "a": 0,
    "b": 2,
    "seam": 4,
-   "verdict": "flat",
+   "verdict": "puckers",
    "gap": 0.0103,
-   "wave": 0.2751,
-   "strain": 0.0175,
+   "wave": 0.4112,
+   "strain": 0.0318,
    "mismatch": 0.0097
   }
  ]

@@ -116,11 +116,6 @@ function planeTransform(net: Network, pn: PieceNet, Y: Float64Array, X: Float64A
   const ids: number[] = [];
   for (let l = 0; l < nl; l++) if (placed(Y, l)) ids.push(l);
   const zOf = (flip: boolean) => npMean(ids.map((l) => (flip ? -Y[3 * l + 2] : Y[3 * l + 2])));
-  if (P.place) {
-    const C = pn.corners?.map((c) => cornerPoint(xs(Y), ys(Y), c.local)) ?? null;
-    const T = placeRigid(C, [npMean(ids.map((l) => Y[3 * l])), npMean(ids.map((l) => Y[3 * l + 1]))], P.place);
-    return { ...T, tz: -zOf(T.flip) };
-  }
   const A: [number, number][] = [], B: [number, number][] = [];
   const za: number[] = [], zb: number[] = [];
   const g = net.graph;
@@ -140,6 +135,17 @@ function planeTransform(net: Network, pn: PieceNet, Y: Float64Array, X: Float64A
     const [a, b] = net.anchors[i];
     if (pr.pieceOf[a] === P.id && pr.pieceOf[b] !== P.id) pair(a, b);
     else if (pr.pieceOf[b] === P.id && pr.pieceOf[a] !== P.id) pair(b, a);
+  }
+  if (P.place) {
+    // `place` gives the orientation (which side faces where) and the position; when the piece has
+    // join points into pieces already placed, the position is corrected by them (the layout's
+    // spacing is an estimate from stitch widths: for granny hexagons 30 % off the sim's size)
+    const C = pn.corners?.map((c) => cornerPoint(xs(Y), ys(Y), c.local)) ?? null;
+    const T = placeRigid(C, [npMean(ids.map((l) => Y[3 * l])), npMean(ids.map((l) => Y[3 * l + 1]))], P.place);
+    if (!A.length) return { ...T, tz: -zOf(T.flip) };
+    const M = A.map((a) => applyRigid(T, a[0], a[1]));
+    const dx = npMean(B.map((b, k) => b[0] - M[k][0])), dy = npMean(B.map((b, k) => b[1] - M[k][1]));
+    return { ...T, tx: T.tx + dx, ty: T.ty + dy, tz: npMean(zb) - npMean(za.map((z) => (T.flip ? -z : z))) };
   }
   if (A.length >= 2) {
     const T = fitRigid(A, B, true);

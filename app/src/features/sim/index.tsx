@@ -12,7 +12,7 @@ import {
 } from '@/ui';
 import { SimView, usePalette, type ColorBy, type SimStatus } from './SimView';
 import { closedShapeNote, explainDisagreement, regionsSentence } from './explain';
-import { roundColor, toCss, type Palette } from './topology';
+import { pieceColor, roundColor, toCss, type Palette } from './topology';
 import './sim.css';
 
 type Prefs = { colorBy: ColorBy; paramsId: string };
@@ -61,6 +61,12 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
   const params = ((prefs.paramsId && paramSetById(prefs.paramsId)) || auto.selected) as unknown as ParamSet;
   const nRounds = pattern.graph.rounds.length;
   const [round, setRound] = useState(nRounds - 1);
+  // a project (several pieces): the progress slider steps through the pieces (the blanket assembles
+  // piece by piece); each step shows everything up to that piece's last round
+  const pieceSteps = useMemo(() => (pattern.graph.pieces ?? []).filter((p) => p.firstNode >= 0), [pattern.graph]);
+  const isProject = pieceSteps.length > 0;
+  const pieceStep = isProject ? Math.max(0, pieceSteps.findIndex((p) => round <= p.lastRound)) : 0;
+  const [focusJoin, setFocusJoin] = useState<number | null>(null);
   const [blocked, setBlocked] = useState(false);
   const [table, setTable] = useState(false);
   const [playing, setPlaying] = useState(false);
@@ -74,20 +80,29 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
   const ruleName = analyticRound?.shape === 'polygon' ? 'Corner rule' : analyticRound?.shape === 'border' ? 'Edge fit' : analyticRound?.shape === 'rows' ? 'Rows' : 'Count rule';
   const ready = status?.phase === 'ready' && status.shownRound === round;
 
-  // play: step through the rounds, waiting for each one to be solved
+  // play: step through the rounds (a project: the pieces), waiting for each one to be solved
   useEffect(() => {
     if (!playing) return;
     if (!ready) return;
     if (round >= nRounds - 1) { setPlaying(false); return; }
-    const t = setTimeout(() => setRound((r) => Math.min(nRounds - 1, r + 1)), 450);
+    const t = setTimeout(() => setRound((r) => {
+      if (!isProject) return Math.min(nRounds - 1, r + 1);
+      const k = pieceSteps.findIndex((p) => r <= p.lastRound);
+      return pieceSteps[Math.min(pieceSteps.length - 1, k + 1)].lastRound;
+    }), 450);
     return () => clearTimeout(t);
-  }, [playing, ready, round, nRounds]);
+  }, [playing, ready, round, nRounds, isProject, pieceSteps]);
   const play = () => {
     if (playing) { setPlaying(false); return; }
-    if (round >= nRounds - 1) setRound(0);
+    if (round >= nRounds - 1) setRound(isProject ? pieceSteps[0].lastRound : 0);
     setBlocked(false);
     setPlaying(true);
   };
+  const proj = status?.project;
+  const focusNodes = useMemo(() => {
+    const J = focusJoin !== null ? proj?.joins[focusJoin] : undefined;
+    return J ? [...J.nodes, ...J.edgeA, ...J.edgeB] : undefined;
+  }, [focusJoin, proj]);
 
   const m = status?.metric;
   const blk = status?.block;
@@ -113,20 +128,57 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
             <span className="spacer" />
             <IconButton icon="cube" label="Reset view" onClick={() => setResetKey((k) => k + 1)} />
           </div>
-          <SimView pattern={pattern} params={params} uptoRound={round} blocked={blocked} colorBy={prefs.colorBy}
-            onStatus={onStatus} resetViewKey={resetKey} table={table} />
+          <SimView pattern={pattern} params={params} uptoRound={round} blocked={blocked} colorBy={prefs.colorBy === 'piece' && !isProject ? 'round' : prefs.colorBy}
+            onStatus={onStatus} resetViewKey={resetKey} table={table} focusNodes={focusNodes} />
           <div className="sim-roundbar">
             <Button className="sim-play" variant={playing ? 'default' : 'primary'} onClick={play} aria-pressed={playing}
               disabled={nRounds < 2}>{playing ? 'Pause' : 'Play'}</Button>
-            <Slider label="Show up to" min={0} max={Math.max(0, nRounds - 1)} value={round}
-              onChange={(v) => { setPlaying(false); setRound(v); }}
-              format={(v) => `${pattern.graph.rounds[v]?.label ?? v + 1} (${v + 1} of ${nRounds})`} />
+            {isProject ? (
+              <Slider label="Assemble up to" min={0} max={pieceSteps.length - 1} value={pieceStep}
+                onChange={(v) => { setPlaying(false); setFocusJoin(null); setRound(pieceSteps[v].lastRound); }}
+                format={(v) => `${pieceSteps[v]?.name ?? ''} (${v + 1} of ${pieceSteps.length})`} />
+            ) : (
+              <Slider label="Show up to" min={0} max={Math.max(0, nRounds - 1)} value={round}
+                onChange={(v) => { setPlaying(false); setRound(v); }}
+                format={(v) => `${pattern.graph.rounds[v]?.label ?? v + 1} (${v + 1} of ${nRounds})`} />
+            )}
           </div>
           <Legend by={prefs.colorBy} nRounds={nRounds} palette={palette} scale={status?.strainScale ?? 0.1} yarn={pattern.meta.palette}
+            pieces={isProject ? pattern.graph.pieces!.map((p) => p.name) : undefined}
             border={pattern.graph.rounds.some((r, i) => r.kind === 'round' && pattern.graph.rounds[i - 1]?.kind === 'row')} />
         </div>
 
         <aside className="sim-side">
+          {isProject && (
+            <Card className="sim-project">
+              <h2 className="ui-card__title">Assembly</h2>
+              {proj ? (
+                <>
+                  <p className="sim-explain">
+                    <ShapeBadge shape={proj.overall === 'flat' ? 'flat' : 'ruffle'}>{proj.overall === 'flat' ? 'lies flat' : 'not flat'}</ShapeBadge>{' '}
+                    {proj.pieces.filter((p) => p.role === 'piece').length} pieces · {proj.pieces.filter((p) => p.role === 'piece' && p.metric.class === 'flat').length} lie flat
+                    {' · '}{proj.joins.filter((j) => j.verdict === 'flat').length} of {proj.joins.length} joins flat
+                  </p>
+                  {proj.joins.length > 0 && <h3 className="sim-subtitle small">Joins and seams — tap one to show it</h3>}
+                  <ul className="sim-joins">
+                    {proj.joins.map((j, k) => (
+                      <li key={k}>
+                        <button type="button" className="sim-join" aria-pressed={focusJoin === k} data-verdict={j.verdict}
+                          onClick={() => setFocusJoin(focusJoin === k ? null : k)}>
+                          <ShapeBadge shape={j.verdict === 'flat' ? 'flat' : j.verdict === 'puckers' ? 'cup' : 'ruffle'}>{j.verdict === 'flat' ? 'flat' : j.verdict}</ShapeBadge>
+                          <span>{j.message}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  {proj.pieces.some((p) => p.metric.class !== 'flat') && (
+                    <p className="small muted">Not flat: {proj.pieces.filter((p) => p.metric.class !== 'flat').map((p) => `${p.name} (${p.metric.class})`).join(', ')}.</p>
+                  )}
+                  {proj.border && <p className="small muted">Border: {regionsSentence(proj.border)}</p>}
+                </>
+              ) : <p className="small muted">Assembling…</p>}
+            </Card>
+          )}
           <Card>
             <h2 className="ui-card__title">Shape</h2>
             <dl className="sim-shape">
@@ -188,6 +240,7 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
               <option value="strain">By strain (stretched / compressed)</option>
               <option value="flatness">By flatness check of each round</option>
               {pattern.graph.nodes.some((n) => n.color !== undefined) && <option value="yarn">By yarn colour</option>}
+              {isProject && <option value="piece">By piece</option>}
             </Select>
             <Select label="Yarn & hook" value={prefs.paramsId} onChange={(e) => setPrefs({ ...prefs, paramsId: e.target.value })}>
               <option value="">Auto ({auto.selected.label})</option>
@@ -239,7 +292,17 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
 const fmtPct = (x: number) => `${x < 0.1 ? (x * 100).toFixed(1) : Math.round(x * 100)} %`;
 const pct = (x: number) => `${x >= 0 ? '+' : '−'}${Math.abs(x * 100).toFixed(1)} % length`;
 
-function Legend({ by, nRounds, palette, scale, border, yarn }: { by: ColorBy; nRounds: number; palette: Palette; scale: number; border?: boolean; yarn?: { key: string; name: string; hex?: string }[] }) {
+function Legend({ by, nRounds, palette, scale, border, yarn, pieces }: { by: ColorBy; nRounds: number; palette: Palette; scale: number; border?: boolean; yarn?: { key: string; name: string; hex?: string }[]; pieces?: string[] }) {
+  const joins = pieces ? <li><span className="sim-swatch" style={{ background: toCss(palette.join) }} />joins and seams</li> : null;
+  if (by === 'piece' && pieces) {
+    return (
+      <ul className="sim-legend" aria-label="Legend">
+        {pieces.slice(0, 12).map((n, k) => <li key={k}><span className="sim-swatch" style={{ background: toCss(pieceColor(k, palette)) }} />{n}</li>)}
+        {pieces.length > 12 && <li>…</li>}
+        {joins}
+      </ul>
+    );
+  }
   if (by === 'yarn' && yarn?.length) {
     return (
       <ul className="sim-legend" aria-label="Legend">
@@ -270,6 +333,7 @@ function Legend({ by, nRounds, palette, scale, border, yarn }: { by: ColorBy; nR
       <li><span className="sim-swatch" style={{ background: toCss(roundColor(1, nRounds, palette)) }} />even rounds</li>
       {border && <li><span className="sim-swatch" style={{ background: toCss(roundColor(0, nRounds, palette, true)) }} />border rounds</li>}
       <li><span className="sim-swatch" style={{ background: toCss(palette.chain) }} />chain loops, slip stitches</li>
+      {joins}
     </ul>
   );
 }

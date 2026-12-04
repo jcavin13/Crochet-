@@ -7,7 +7,7 @@ N11  no yarn across pieces (graph.yarn_prev / yarn_next everywhere);
 N12  every piece (role "piece") gets the network of its standalone graph (graph.piece_graph), mapped
      to global ids: a motif inside a project has exactly the springs of the same motif alone;
 N13  a join-as-you-go slip stitch keeps the springs of the chain it replaced; its anchor in the
-     neighbour is a tension-only wale spring of the slip stitch's own height (chain-space rule over
+     neighbour is a (two-sided) wale spring of the slip stitch's own height (chain-space rule over
      the space's own occupants); a join after a stitch of a solid side gets tension-only course
      springs to its yarn neighbours; no shear / bend spring crosses a piece boundary;
 N14  seam stitches: two wale springs (the stitch's height; sewn: SEWN_FRACTION * w_sc), tension-only
@@ -362,7 +362,7 @@ def build_project_network(pattern: dict, params, cfg: dict, build):
                 if b is not None:
                     push(i, b, Lc(i, b), kc * min(s_course[i], s_course[b]), 0, 1)
             for p in other:
-                push(i, p, h[i], kw * s_wale[i], 1, 1)
+                push(i, p, h[i], kw * s_wale[i], 1, 0)
                 if p not in anchors[i]:
                     anchors[i].append(p)
 
@@ -860,11 +860,6 @@ def _plane_transform(net, pn: PieceNet, Y: np.ndarray, X: np.ndarray) -> Rigid:
 
     def z_of(flip):
         return _np_mean([(-Y[l, 2] if flip else Y[l, 2]) for l in ids])
-    if P.get("place"):
-        C = [corner_point(Y[:, 0], Y[:, 1], c["local"]) for c in pn.corners] if pn.corners else None
-        T = place_rigid(C, (_np_mean([Y[l, 0] for l in ids]), _np_mean([Y[l, 1] for l in ids])), P["place"])
-        T.tz = -z_of(T.flip)
-        return T
     A, B, za, zb = [], [], [], []
 
     def pair(mine, theirs):
@@ -897,6 +892,18 @@ def _plane_transform(net, pn: PieceNet, Y: np.ndarray, X: np.ndarray) -> Rigid:
             pair(a, b)
         elif pr.piece_of[b] == P["id"] and pr.piece_of[a] != P["id"]:
             pair(b, a)
+    if P.get("place"):
+        # place: orientation and position; the position corrected by the joins into placed pieces
+        C = [corner_point(Y[:, 0], Y[:, 1], c["local"]) for c in pn.corners] if pn.corners else None
+        T = place_rigid(C, (_np_mean([Y[l, 0] for l in ids]), _np_mean([Y[l, 1] for l in ids])), P["place"])
+        if not A:
+            T.tz = -z_of(T.flip)
+            return T
+        M = [apply_rigid(T, a[0], a[1]) for a in A]
+        T.tx += _np_mean([b[0] - m[0] for b, m in zip(B, M)])
+        T.ty += _np_mean([b[1] - m[1] for b, m in zip(B, M)])
+        T.tz = _np_mean(zb) - _np_mean([(-z if T.flip else z) for z in za])
+        return T
     if len(A) >= 2:
         T = fit_rigid(A, B, True)
         T.tz = _np_mean(zb) - _np_mean([(-z if T.flip else z) for z in za])

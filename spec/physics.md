@@ -13,6 +13,12 @@
 > the centre take their rest lengths from a planar reference layout (N8–N10, placement P9), and
 > are reported per region (body / sides / corners) besides the §5 metric (pieces with rows use the
 > PCA axis).
+> Multi-piece patterns (`graph.pieces`, spec/project.md §5) follow N11–N16 and P10–P11 there: no
+> yarn spring across a piece boundary, each piece's network built on the piece alone, join and seam
+> anchors as wale springs (join slip stitches of the slip stitch's height, seam
+> stitches of their own height with a base tie, sewn seams short), the border laid out round the
+> assembly's outline, pieces grown alone, levelled and placed by `place` or their joins, and a
+> per-piece / per-join shape report.
 > Both sims implement the amended model; `tau_flat` is 0.25.
 
 Two simulators exist: the research one in `lab/` (Python, reference) and the real-time one in

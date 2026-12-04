@@ -167,7 +167,7 @@ function EditorView({ cur, onNew, newDialog }: { cur: ReturnType<typeof useCurre
             {cur.pattern?.graph.pieces ? (
               <>
                 <Link className={buttonClass('default', 'sm')} to={patternHref('chart', cur.id!)} title="The assembled chart: every piece placed, joins and seams drawn"><Icon name="chart" size={18} />Chart</Link>
-                <Button size="sm" icon="cube" title="The assembled view is coming next: opens Motif 1 on its own" onClick={() => { openPiece(cur.pattern!, 0, 'sim', navigate); toast('Assembled view coming next — showing the first piece.'); }}>3D</Button>
+                <Link className={buttonClass('default', 'sm')} to={patternHref('sim', cur.id!)} title="The assembled 3D view: every piece grown, placed and joined"><Icon name="cube" size={18} />3D</Link>
               </>
             ) : (
               <>

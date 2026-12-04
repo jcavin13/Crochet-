@@ -3,8 +3,8 @@
  "source": "compiled",
  "class": "flat",
  "A": 0.0011,
- "W": 0.0031,
- "Rg": 69.5325,
+ "W": 0.0035,
+ "Rg": 69.5326,
  "n_nodes": 531,
  "energy": 0.2514,
  "overall": "flat",
@@ -14,7 +14,7 @@
    "role": "piece",
    "class": "flat",
    "A": 0.0011,
-   "W": 0.0052
+   "W": 0.0057
   },
   {
    "name": "Motif 2",
@@ -28,7 +28,7 @@
    "role": "piece",
    "class": "flat",
    "A": 0.0011,
-   "W": 0.0052
+   "W": 0.0056
   }
  ],
  "joins": [
@@ -38,8 +38,8 @@
    "seam": -1,
    "verdict": "flat",
    "gap": 0.0,
-   "wave": 0.0322,
-   "strain": 0.0137,
+   "wave": 0.0376,
+   "strain": 0.0058,
    "mismatch": 0.0
   },
   {
@@ -48,8 +48,8 @@
    "seam": -1,
    "verdict": "flat",
    "gap": 0.0,
-   "wave": 0.0323,
-   "strain": 0.0144,
+   "wave": 0.0757,
+   "strain": 0.0117,
    "mismatch": 0.0
   },
   {
@@ -59,7 +59,7 @@
    "verdict": "flat",
    "gap": 0.0,
    "wave": 0.0341,
-   "strain": 0.0095,
+   "strain": 0.0073,
    "mismatch": 0.0
   }
  ]

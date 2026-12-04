@@ -78,13 +78,13 @@ export function buildTopology(net: Network): Topology {
   const wbar = n ? wsum / n : 1;
 
   // projects: piece per node, join nodes (join-as-you-go slip stitches, seam stitches, sewn seams)
-  const pr = net.project;
+  const proj = net.project;
   const piece = new Int32Array(n);
-  if (pr) for (let i = 0; i < n; i++) piece[i] = pr.pieceOf[i];
+  if (proj) for (let i = 0; i < n; i++) piece[i] = proj.pieceOf[i];
   const joinNode = new Uint8Array(n);
-  if (pr) {
-    for (const i of pr.joinNodes) joinNode[i] = 1;
-    for (let i = 0; i < n; i++) if (pr.seam[i]) joinNode[i] = g.nodes[i].tag === 'sewn' ? 3 : 2;
+  if (proj) {
+    for (const i of proj.joinNodes) joinNode[i] = 1;
+    for (let i = 0; i < n; i++) if (proj.seam[i]) joinNode[i] = g.nodes[i].tag === 'sewn' ? 3 : 2;
   }
   const stitches: Parameters<typeof segs>[0] = [];
   for (let i = 0; i < n; i++) {
@@ -100,7 +100,7 @@ export function buildTopology(net: Network): Topology {
   const yarn: Parameters<typeof segs>[0] = [];
   const isPicot = (i: number) => g.nodes[i].type === 'picot';
   // a sewn seam's thread zigzags: from the second edge of one stitch to the first edge of the next
-  if (pr) for (let i = 0; i < n; i++) {
+  if (proj) for (let i = 0; i < n; i++) {
     if (joinNode[i] !== 3) continue;
     const q = yarnPrev(g, i);
     if (q === undefined || joinNode[q] !== 3 || net.anchors[q].length < 2 || !net.anchors[i].length) continue;
@@ -140,7 +140,7 @@ export function buildTopology(net: Network): Topology {
   const border = Uint8Array.from(g.rounds.map((_, r) => (net.outline?.roundKind[r] === 'border' ? 1 : 0)));
   return {
     nNodes: n, nParticles: P, nRounds: g.rounds.length, border, stitches: segs(stitches), yarn: segs(yarn), nodeRadius, nodeRound, wbar, picots, wch,
-    piece, nPieces: pr ? pr.pieces.length : 1, joinNode,
+    piece, nPieces: proj ? proj.pieces.length : 1, joinNode,
   };
 }
 

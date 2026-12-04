@@ -114,12 +114,13 @@ def project_record(name: str, pattern: dict) -> dict:
 
 #: projects whose lab record is not expected to come out flat everywhere, with the reason
 PROJECTS_KNOWN: dict[str, str] = {
-    "project_granny_2x2_border": "at the reference tolerances the hinged, bordered 2x2 drifts into a shallow curl (region body curl "
-                                 "0.103 against 0.1, border sides wave) at the energy of the flat state (0.4471 both): a zero-energy "
-                                 "mode of the free hinges, not a count error; every piece, join, side and corner verdict is flat",
-    "project_hex_halves": "the seam Motif 2 - Filler ripples (wave 0.59 against 0.4, strain 0.06): the N16 half-hexagon layout and "
-                          "the N10 hexagon place a side's points differently, so the seam pairs them at different places along "
-                          "the side; the analytic join fit says fit. Every piece, and the other two joins, are flat",
+    "project_granny_2x2_border": "at the reference tolerances the hinged, bordered 2x2 settles with Motif 4 rippled (ruffle, A 0.28 "
+                                 "W 0.41) at the energy of the flat state (0.447 both ways, the fast solve is flat everywhere): a "
+                                 "zero-energy mode of the free hinges; every join, border side and corner, and the body, are flat",
+    "project_hex_halves": "the filler's two seams pucker (wave 0.4-0.6, strain up to 0.1) and pull the two hexagons ~20 mm into each "
+                          "other (centre distance 96 mm before the filler, 77 mm after): the seams pair the filler's points with the "
+                          "hexagons' one to one and the N16 half layout places them differently from N10; the analytic join fit "
+                          "says fit. Every piece, and the hexagons' join, are flat",
 }
 
 
