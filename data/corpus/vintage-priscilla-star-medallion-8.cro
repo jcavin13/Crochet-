@@ -1,0 +1,20 @@
+# Vintage transcription (public domain). Verbatim source: sources/vintage-priscilla-star-medallion-8.txt
+title: Star medallion from Doily Fig. 88 (Priscilla Centrepieces and Doilies)
+terms: US
+yarn: Number 70 crochet cotton
+hook: No. 14 crochet needle (steel)
+params: thread-10_1.5mm
+source: The Priscilla Crochet Book: Centrepieces and Doilies, ed. Belle Robinson, Priscilla Publishing Co., Boston, 1915, p. 44, Figure 88 (Internet Archive priscillacrochet01robi, PDF p. 46)
+license: Public domain (published 1915)
+notes: The doily is seven of these eight-rayed star medallions joined round a linen centre; only the medallion (rounds 1-10, "This completes one medallion") is transcribed. The joining of the medallions while working round 10 and the outer and inner edges are omitted because the notation cannot join pieces or work round a linen centre. Terminology (book's "Explanation of Stitches"): d = US sc, t = US dc, dt = US tr; "group of 3 dt (combined or Cluny sts)" = tr3tog. Translated to US names. Choices: (1) Rnd 1 "Ch 10 ... join with sl in 5th st of ch": the first 5 chains stand for the first dt, written ch 10 (counts as tr, ch 5). (2) Rnd 4 begins "Ch 5, 2 dt ... working off 3 together": the ch 5 is the first leg of a beginning cluster, which the notation cannot express (NOTATION_FEEDBACK item 7); written as a non-counting ch 5 followed by a full tr3tog over the first 3 stitches, so the beginning group has one extra leg against the original. Groups over 3 sts with 1 missed: 64/4 = 16. (3) "Sl over 2 d" / "Sl over 2 t" (Rnds 6, 9, 10) are two slip stitches moving off the joining stitch; written "sk next st, sl st in next 2 sts" because in the notation "next st" after a join is the join stitch itself (NOTATION_FEEDBACK item 4). This centres the groups as the original intends: Rnd 6 makes 12 t over d 3-14 of each 16, Rnd 9 makes 8 t over the middle 8 of 12, Rnd 10 4 t over the middle 4 of 8. (4) "d on next ch" = sc in the next ch-5 sp; the last t of each group are passed over by "next ch-5 sp" and so are left unworked, as in the original. Arithmetic: 8 rays; 64; 64; 16 groups; 128; 8 x 12 = 96 t; 96 t + 8 d; 96 t + 16 d; 64 t + 24 d; 32 t + 32 d with 40 loops; the original is consistent. confidence: high
+Rnd 1: ch 8, join to form ring, ch 10 (counts as tr, ch 5), *tr in ring, ch 5* x7, join. (8 tr, 8 ch-5 sps)
+Rnd 2: *8 sc in next ch-5 sp* x8, join. (64 sc)
+Rnd 3: ch 3 (counts as dc), dc in next 63 sts, join. (64 dc)
+Rnd 4: ch 5 (does not count as st), tr3tog, ch 6, *sk next st, tr3tog, ch 6* x15, sk next st, join. (16 tr, 16 ch-6 sps)
+Rnd 5: *8 sc in next ch-6 sp* x16, join. (128 sc)
+Rnd 6: sk next st, sl st in next 2 sts, ch 3 (counts as dc), dc in next 11 sts, ch 5, sk 4 sts, *dc in next 12 sts, ch 5, sk 4 sts* x6, dc in next 12 sts, ch 5, join. (96 dc, 8 ch-5 sps)
+Rnd 7: ch 3 (counts as dc), dc in next 11 sts, ch 5, sc in next ch-5 sp, ch 5, *dc in next 12 sts, ch 5, sc in next ch-5 sp, ch 5* x7, join. (96 dc, 8 sc, 16 ch-5 sps)
+Rnd 8: ch 3 (counts as dc), dc in next 11 sts, ch 5, sc in next ch-5 sp, ch 5, sc in next ch-5 sp, ch 5, *dc in next 12 sts, ch 5, sc in next ch-5 sp, ch 5, sc in next ch-5 sp, ch 5* x7, join. (96 dc, 16 sc, 24 ch-5 sps)
+Rnd 9: sk next st, sl st in next 2 sts, ch 3 (counts as dc), dc in next 7 sts, *ch 5, sc in next ch-5 sp* x3, ch 5, *sk 2 sts, dc in next 8 sts, ch 5, sc in next ch-5 sp, ch 5, sc in next ch-5 sp, ch 5, sc in next ch-5 sp, ch 5* x7, join. (64 dc, 24 sc, 32 ch-5 sps)
+Rnd 10: sk next st, sl st in next 2 sts, ch 3 (counts as dc), dc in next 3 sts, *ch 5, sc in next ch-5 sp* x4, ch 5, *sk 2 sts, dc in next 4 sts, ch 5, sc in next ch-5 sp, ch 5, sc in next ch-5 sp, ch 5, sc in next ch-5 sp, ch 5, sc in next ch-5 sp, ch 5* x7, join. (32 dc, 32 sc, 40 ch-5 sps)
+Fasten off.

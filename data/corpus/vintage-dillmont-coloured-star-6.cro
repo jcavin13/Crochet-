@@ -1,0 +1,23 @@
+# Vintage transcription (public domain). Verbatim source: sources/vintage-dillmont-coloured-star-6.txt
+title: Coloured star worked into a light ground (Dillmont, Encyclopedia of Needlework)
+terms: UK
+yarn: not stated for this design (crochet cotton or wool; "used in the making of purses, cap-crowns and mats for lamps")
+hook: not stated
+params: thread-10_1.5mm
+colors: A Light; B Dark
+source: Thérèse de Dillmont, Encyclopedia of Needlework, English edition, Dornach (Alsace), undated (c. 1890), p. 241, "Coloured star worked into a light ground" (fig. 443 in the text, Fig. 423 in the caption) (Internet Archive encyclopediaofne00dill, PDF p. 249)
+license: Public domain (published c. 1890, before 1918)
+notes: A solid six-pointed star in two colours, worked in plain stitch in the round. Terminology (the book's pp. 223-224): "single stitch" = slip stitch, "plain stitch" = UK dc (US sc). Kept in UK terms. The work is tapestry crochet: the colour not in use is carried; the notation records only which colour each stitch is in (spec 3.10), not the carried strand. The original is a description, not a stitch-by-stitch pattern, so this transcription fixes a reading of it. Choices: (1) "2 plain on each of the 3 chain" of the ring: written 6 dc in ring. (2) "Proceed ... until you have 6 or 8 dark stitches": 6 chosen (Rnd 7); the 8-stitch version would add two rounds each way. (3) Increases: in every row, 2 stitches into the last light stitch before each dark run; while the star grows the second of these is dark (one dark stitch more); while it shrinks both are light. This keeps 6 increases per round (6, 12, 18 ... 72), as "increasing regularly" requires. (4) Decreasing the dark by one: the first dark stitch after the light run is worked in light. The original does not say which edge of the dark run moves, so the star's arms are skewed (as in the engraving, whose arms curve). (5) Rounds are worked as a continuous spiral (no joining is mentioned); each repeat begins with an explicit "change to B", which records nothing when the yarn is already B. The original gives no count after the foundation; counts are computed. confidence: low (the original describes the method, not the stitches)
+Rnd 1 (A): ch 3, ss in first ch to form ring, 6 dc in ring. (6)
+Rnd 2: *change to B, dc in next st, change to A, dc in same st* x6. (12)
+Rnd 3: *change to B, dc in next st, change to A, dc in next st, change to B, dc in same st* x6. (18)
+Rnd 4: *change to B, dc in next st, change to A, dc in next st, change to B, dc in same st, dc in next st* x6. (24)
+Rnd 5: *change to B, dc in next st, change to A, dc in next st, change to B, dc in same st, dc in next 2 sts* x6. (30)
+Rnd 6: *change to B, dc in next st, change to A, dc in next st, change to B, dc in same st, dc in next 3 sts* x6. (36)
+Rnd 7: *change to B, dc in next st, change to A, dc in next st, change to B, dc in same st, dc in next 4 sts* x6. (42)
+Rnd 8: *change to B, dc in next st, change to A, dc in next st, dc in same st, dc in next st, change to B, dc in next 4 sts* x6. (48)
+Rnd 9: *change to B, dc in next st, change to A, dc in next 3 sts, dc in same st, dc in next st, change to B, dc in next 3 sts* x6. (54)
+Rnd 10: *change to B, dc in next st, change to A, dc in next 5 sts, dc in same st, dc in next st, change to B, dc in next 2 sts* x6. (60)
+Rnd 11: *change to B, dc in next st, change to A, dc in next 7 sts, dc in same st, dc in next st, change to B, dc in next st* x6. (66)
+Rnd 12: *change to B, dc in next st, change to A, dc in next 9 sts, dc in same st, dc in next st* x6. (72)
+Fasten off.

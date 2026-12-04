@@ -38,6 +38,12 @@ export interface SymbolSpec {
   loop?: LoopMod;
   /** puff: loops; picot: chains */
   size?: number;
+  /**
+   * A seam stitch of a multi-piece pattern (spec/project.md 4): an sc / sl st worked through both
+   * pieces (drawn on the seam line with a leg into each), or a sewn stitch (whip stitch, mattress:
+   * a short oblique tick across the seam line).
+   */
+  seam?: 'sc' | 'slst' | 'sewn';
 }
 
 export interface ChartNode {
@@ -167,6 +173,91 @@ export interface ChartLayout {
    * worked round it (`rect` = the body's rectangle, rounds `from`… are border rounds).
    */
   shape?: { kind: 'polygon'; n: number; from: number } | { kind: 'stadium'; from: number } | { kind: 'border'; from: number; rect: Pt[] };
+  /**
+   * A multi-piece pattern (spec/project.md): every piece laid out by the single-piece layout in its
+   * own frame and placed on the page (assembly.ts). Node ids and round indices are global; nodes
+   * and rounds are in page coordinates. Absent for a single-piece pattern.
+   */
+  project?: ChartAssembly;
+}
+
+/** Rigid placement of a piece's own layout on the page: chart units; `rot` radians, clockwise on the page (SVG rotate). */
+export interface PiecePlacement { x: number; y: number; rot: number }
+
+export interface ChartPieceSide {
+  /** 1-based side number (core/project sides) */
+  index: number;
+  /** from its first corner to its second (working order), page coordinates */
+  a: Pt;
+  b: Pt;
+  /** joined to side `toSide` of piece `to` */
+  joined?: { to: number; toSide: number; method: string };
+}
+
+export interface ChartPiece {
+  id: number;
+  name: string;
+  role: 'piece' | 'seam' | 'border';
+  def?: string;
+  /** 1-based position among the pieces (role 'piece') in working order */
+  order: number;
+  /** The piece's own chart (its `pieceGraph`, local ids and coordinates; a half / quarter motif redrawn as a fan). Shared between identical copies. */
+  local?: ChartLayout;
+  /** local → page */
+  place: PiecePlacement;
+  /** How the placement was found: the first piece, solved from a join, from `Piece.place`, or set aside (no join, no place). */
+  placedBy: 'origin' | 'join' | 'place' | 'aside';
+  /** The piece's outline (page coordinates, counter-clockwise on the page), a little outside its last round. */
+  outline: Pt[];
+  sides: ChartPieceSide[];
+  /** circles: the 12 touch points (page coordinates) */
+  points?: Pt[];
+  center: Pt;
+  bounds: Bounds;
+  shape: 'polygon' | 'circle' | 'rows' | 'fan' | 'none';
+  n: number;
+  /** Round outlines of the piece in local coordinates (the low-zoom glyph): global round index and path. */
+  edges: { round: number; d: string }[];
+}
+
+/** A join stitch drawn on the seam line, with a tie to what it works into in the neighbour. */
+export interface ChartJoinMark {
+  /** the join node (global id) */
+  id: number;
+  /** the piece that made it and the piece it works into */
+  piece: number;
+  to: number;
+  at: Pt;
+  /** where it works into the neighbour (the tie's end) */
+  target: Pt;
+  kind: 'jayg' | 'point';
+}
+
+/** A joined side pair: the seam line between two pieces (join-as-you-go or a separate seam). */
+export interface ChartSeamLine {
+  a: number; sideA: number;
+  b: number; sideB: number;
+  /** ends of the seam line, page coordinates */
+  p0: Pt; p1: Pt;
+  method: string;
+  /** the seam piece (separate-yarn seams) */
+  seam?: number;
+  /** the join / seam stitches on it (global ids) */
+  nodes: number[];
+}
+
+export interface ChartAssembly {
+  pieces: ChartPiece[];
+  joins: ChartJoinMark[];
+  seams: ChartSeamLine[];
+  /** the assembly's outline (page coordinates) when the perimeter closes, else [] */
+  outline: Pt[];
+  /** Border rounds: the course of each round round the outline (page path) and its height above it. */
+  border?: { piece: number; rounds: { round: number; h: number; d: string }[] };
+  /** chart units per mm of `Piece.place` (from the solved placement) */
+  placeScale: number;
+  /** placement problems: inconsistent loops, pieces that disagree with their `place` */
+  problems: string[];
 }
 
 export interface LayoutOptions {
