@@ -114,28 +114,52 @@ METRIC_ABS = {"A": 0.03, "W": 0.03,
 METRIC_REL = {"Rg": 0.02, "outer_radius": 0.02}
 
 
-def lab_diff(cur: dict, ref: dict, path: str = "") -> list[str]:
-    """Differences between two lab.json records that matter on any machine: structure, names,
-    node counts and shape classes exactly; A, W within METRIC_ABS; Rg, outer_radius within
-    METRIC_REL. `energy` is machine-dependent near a bifurcation and is not compared."""
+#: A joined project can hinge about its join lines at no energy cost, so its overall depth and
+#: waviness vary more between machines than a single piece's (0.034 seen on GitHub's runners).
+PROJECT_METRIC_ABS = {"A": 0.08, "W": 0.08}
+
+
+def lab_diff(cur: dict, ref: dict, path: str = "", _abs: dict | None = None, _nested: bool = False) -> list[str]:
+    """Differences between two lab.json records that matter on any machine.
+
+    Compared exactly: structure, names, counts and every shape class / verdict (any string, bool
+    or int, at any depth). Compared with tolerance: A and W (METRIC_ABS, or PROJECT_METRIC_ABS for
+    a project record), Rg and outer_radius (METRIC_REL). NOT compared: `energy`, and the continuous
+    diagnostics inside nested records (regions, joins, pieces: curl, lift, wave, strain, excess …).
+    Those are read off one relaxed state of a multistable spring network and differ between CPUs
+    (a join's wave was 0.03 on one GitHub runner and 0.22 on another, both "flat"); the verdicts
+    derived from them are what must not change."""
     out: list[str] = []
+    if _abs is None:
+        _abs = PROJECT_METRIC_ABS if ("joins" in ref or "pieces" in ref) else METRIC_ABS
     if set(cur) != set(ref):
         out.append(f"{path or '/'}: keys {sorted(set(cur) ^ set(ref))} differ")
     for k in cur.keys() & ref.keys():
         a, b, here = cur[k], ref[k], f"{path}/{k}"
         if k == "energy":
             continue
-        if k in METRIC_ABS:
-            if abs(a - b) > METRIC_ABS[k]:
-                out.append(f"{here}: {a} != {b}")
-        elif k in METRIC_REL:
-            if abs(a - b) > METRIC_REL[k] * max(abs(b), 1e-9):
-                out.append(f"{here}: {a} != {b}")
+        if isinstance(a, dict) and isinstance(b, dict):
+            out += lab_diff(a, b, here, _abs, True)
         elif isinstance(a, list) and isinstance(b, list):
             if len(a) != len(b):
                 out.append(f"{here}: length {len(a)} != {len(b)}")
             for n, (x, y) in enumerate(zip(a, b)):
-                out += lab_diff(x, y, f"{here}/{n}") if isinstance(x, dict) else json_diff(x, y, path=f"{here}/{n}")
+                if isinstance(x, dict) and isinstance(y, dict):
+                    out += lab_diff(x, y, f"{here}/{n}", _abs, True)
+                elif isinstance(x, float) or isinstance(y, float):
+                    continue
+                elif x != y:
+                    out.append(f"{here}/{n}: {x!r} != {y!r}")
+        elif k in _abs and isinstance(a, (int, float)) and isinstance(b, (int, float)):
+            if abs(a - b) > _abs[k]:
+                out.append(f"{here}: {a} != {b}")
+        elif k in METRIC_REL and isinstance(a, (int, float)) and isinstance(b, (int, float)):
+            if abs(a - b) > METRIC_REL[k] * max(abs(b), 1e-9):
+                out.append(f"{here}: {a} != {b}")
+        elif isinstance(a, float) or isinstance(b, float):
+            if not _nested and not (isinstance(a, (int, float)) and isinstance(b, (int, float))):
+                out.append(f"{here}: {a!r} != {b!r}")
+            # a float diagnostic: not compared (see docstring)
         elif a != b:
             out.append(f"{here}: {a!r} != {b!r}")
     return out

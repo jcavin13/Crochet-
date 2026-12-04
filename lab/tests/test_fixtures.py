@@ -73,6 +73,34 @@ def test_lab_diff_tolerance():
     assert lab_diff(dict(ref, per_round=[{"round": 0, "class": "flat", "W": 0.5}]), ref)
 
 
+def test_lab_diff_nested_verdicts_exact_diagnostics_free():
+    """Nested records (regions, joins): verdicts exact, continuous diagnostics not compared; a
+    project record (has "joins") gets the wider A / W tolerance. Seen on GitHub's runners: a
+    join's wave 0.03 on one machine and 0.22 on another, both "flat"."""
+    ref = {"class": "flat", "A": 0.15, "n_nodes": 10,
+           "joins": [{"a": 1, "b": 2, "class": "flat", "wave": 0.03, "strain": 0.01}],
+           "regions": {"overall": "flat", "body": {"class": "flat", "curl": 0.05}, "sides": [{"label": "Top", "class": "flat", "wave": 0.1}]}}
+    import copy
+    other = copy.deepcopy(ref)
+    other["A"] = 0.19
+    other["joins"][0]["wave"] = 0.22
+    other["regions"]["body"]["curl"] = 0.09
+    other["regions"]["sides"][0]["wave"] = 0.3
+    assert lab_diff(other, ref) == []
+    worse = copy.deepcopy(other)
+    worse["joins"][0]["class"] = "puckers"
+    assert lab_diff(worse, ref)
+    worse = copy.deepcopy(other)
+    worse["regions"]["sides"][0]["class"] = "waves"
+    assert lab_diff(worse, ref)
+    worse = copy.deepcopy(other)
+    worse["A"] = 0.30
+    assert lab_diff(worse, ref)
+    worse = copy.deepcopy(other)
+    worse["joins"].append(dict(worse["joins"][0]))
+    assert lab_diff(worse, ref)
+
+
 def test_json_diff_tolerance():
     ref = {"class": "flat", "A": 0.1234, "n_nodes": 10, "per_round": [{"class": "cup", "W": 0.5}]}
     assert json_diff(dict(ref, A=0.1235), ref) == []
