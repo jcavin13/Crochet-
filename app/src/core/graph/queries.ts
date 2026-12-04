@@ -3,6 +3,7 @@
  * All functions are pure and work on any schema-valid graph (not only compiler output).
  */
 import { nameOf } from '../notation/vocab';
+import { describeJoin } from '../project/describe';
 import { anchorId, borderListsCached, nodeCounts, targetsOfGraphRound, type Entry } from './targets';
 import type { AnchorPart, Graph, Node, Space, Terms } from './types';
 
@@ -158,6 +159,7 @@ function entryAnchorOf(e: Entry) {
     case 'space': return { space: e.space };
     case 'rowEnd': return { node: e.node, part: 'side' as const };
     case 'base': return { node: e.node, part: 'base' as const };
+    case 'join': return { node: e.node };
   }
 }
 
@@ -221,6 +223,11 @@ export function describeNode(graph: Graph, id: number, opts: QueryOptions = {}):
     return `ch${groupSuffix()}`;
   }
   if (n.type === 'picot') return `picot (ch ${n.chains ?? 3})`;
+  // a join (spec/project.md): "sl st in corner space of Motif 4", "sc (sc seam): Motif 1 side 2 + Motif 2 side 4 (3 of 15)"
+  if (graph.pieces) {
+    const j = describeJoin(graph, id, terms);
+    if (j) return j;
+  }
   const name = stitchKey(n, { terms }) ?? nameOf(n.type, terms);
   const loop = n.loop === 'flo' || n.loop === 'blo' ? ` ${n.loop}` : '';
   const anchors = anchorsOf(graph, id);
@@ -254,4 +261,55 @@ export function describeNode(graph: Graph, id: number, opts: QueryOptions = {}):
     }
   }
   return s;
+}
+
+/* ------------------------------------------------------------------ colours (notation.md 3.10) */
+
+/** A stretch of nodes worked in one colour (working order; `color` undefined = default yarn). */
+export interface ColorRun { color?: string; first: number; last: number }
+
+const runCache = new WeakMap<Graph, ColorRun[]>();
+
+/**
+ * The colour runs of a graph: maximal stretches of nodes in one working colour, in working order.
+ * A graph without colour changes is one run with `color` undefined (the default yarn).
+ */
+export function colorRuns(graph: Graph): ColorRun[] {
+  const hit = runCache.get(graph);
+  if (hit) return hit;
+  const out: ColorRun[] = [];
+  const nodes = graph.nodes;
+  // projects: every piece starts a new yarn, in the default yarn unless it says otherwise
+  const starts = new Set((graph.pieces ?? []).map((p) => p.firstNode));
+  for (let i = 0; i < nodes.length; i++) {
+    const c = nodes[i].color;
+    const last = out[out.length - 1];
+    if (!last || (c !== undefined && c !== last.color) || (starts.has(i) && i > 0 && (c ?? undefined) !== last.color)) out.push({ ...(c !== undefined ? { color: c } : {}), first: i, last: i });
+    else last.last = i;
+  }
+  runCache.set(graph, out);
+  return out;
+}
+
+/** Working colour of node `id` (a palette key), or undefined for the default yarn. */
+export function colorOf(graph: Graph, id: number): string | undefined {
+  const runs = colorRuns(graph);
+  let lo = 0, hi = runs.length - 1;
+  while (lo <= hi) {
+    const m = (lo + hi) >> 1;
+    if (runs[m].last < id) lo = m + 1;
+    else if (runs[m].first > id) hi = m - 1;
+    else return runs[m].color;
+  }
+  return undefined;
+}
+
+/** Does the graph record any colour change? */
+export function hasColors(graph: Graph): boolean {
+  return graph.nodes.some((n) => n.color !== undefined);
+}
+
+/** Colour of every round: the colour its first node is worked in (undefined: default yarn). */
+export function roundColors(graph: Graph): (string | undefined)[] {
+  return graph.rounds.map((r) => (r.first >= 0 ? colorOf(graph, r.first) : undefined));
 }

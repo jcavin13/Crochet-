@@ -3,11 +3,12 @@
  * Pure function of (graph, params); no simulation.
  */
 import type { Graph, Node } from '../graph';
-import { stitchCounting } from '../graph';
+import { stitchCounting } from '../graph/queries';
 import { simConfig, stitchParam, heightOf, type ParamSet } from '../params';
 import { cornerGroups, detectPolygon, detectStadiumRectangle, borderCornerGroups, type PolygonInfo } from './corners';
 import { polygonCheck, polygonCornerGrowth, edgeFit, fitRowEnds, ruleText, type EdgeClass, type PolygonInput } from './polygon';
 import { borderListsCached, nodeCounts, anchorId, type Entry } from '../graph/targets';
+import { projectFlatness, type BorderFit, type JoinFit, type PieceFlatness } from './joinfit';
 
 export type ShapeClass = 'flat' | 'cup' | 'ruffle';
 export type RoundClass = ShapeClass | 'n/a';
@@ -18,9 +19,11 @@ export type RoundClass = ShapeClass | 'n/a';
  */
 export type RoundShape = 'circle' | 'polygon' | 'border' | 'rows';
 
-export { cornerGroups, detectPolygon, detectStadium, detectStadiumRectangle, borderCornerGroups } from './corners';
-export type { PolygonInfo } from './corners';
+export { cornerGroups, detectPolygon, detectStadium, detectStadiumRectangle, borderCornerGroups, shapeVerdict, guidedPolygon } from './corners';
+export type { PolygonInfo, ShapeVerdict, GuidedResult } from './corners';
 export * from './polygon';
+export { JOIN_FIT_OK, JOIN_FIT_EASE, fitVerdict, sideLengthMm } from './joinfit';
+export type { JoinFit, JoinFitVerdict, PieceFlatness, BorderFit, BorderCornerFit, ProjectFlatness } from './joinfit';
 
 /** A round's corner group, described for a crocheter, and the group the rule asks for. */
 export interface CornerEdit {
@@ -46,6 +49,12 @@ export interface PolygonDetail {
   sideIncrease: number;
   /** the first polygon round after circle rounds (a circle-to-square's squaring round) */
   transition: boolean;
+  /**
+   * A plain round: its corners grew by less than half of what this round asks for (an
+   * alternate-round scheme, spec/flatness.md "Windows"). Its cup bound is widened by its own
+   * requirement — the next round's corners catch up; the running total stays the judge.
+   */
+  plain?: boolean;
   corner?: CornerEdit;
 }
 
@@ -137,6 +146,20 @@ export interface FlatnessReport {
   applicable: boolean;
   /** The polygon the piece was detected as (worked from the centre), if any. */
   polygon: PolygonInfo | null;
+  /**
+   * Which outline the piece is judged as, and why: a polygon / rectangle the pattern declares
+   * (`shape:`, guided detection) or the detector found, or a circle (declared `shape: circle`, or
+   * the default). Borders and rows: 'border' / 'rows'.
+   */
+  rule: { shape: 'polygon' | 'circle' | 'border' | 'rows'; name: string; source: 'declared' | 'detected' | 'default' };
+  /**
+   * Projects (graph.pieces, spec/project.md 5) — additive. `rounds` then holds every piece's
+   * rounds (global round indices, labels "Motif 3, Rnd 5"); per piece reports, join fits and the
+   * border's first round here. Absent for a single-piece graph.
+   */
+  pieces?: PieceFlatness[];
+  joinFit?: JoinFit[];
+  border?: BorderFit;
 }
 export interface FlatnessOptions { tol?: number; chainSlackMin?: number; chainNominal?: number }
 
@@ -149,6 +172,7 @@ export const CLOSING_E = 0.5;
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
 
 export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOptions = {}): FlatnessReport {
+  if (graph.pieces?.length) return projectFlatness(graph, params, opts, analyzeFlatness);
   const tol = opts.tol ?? simConfig.flatness.tol;
   const slack = opts.chainSlackMin ?? simConfig.flatness.chain_slack_min;
   const nominal = opts.chainNominal ?? simConfig.flatness.chain_nominal;
@@ -275,8 +299,19 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
     }
 
     const eMax = cMax / need - 1, eMin = cMin / need - 1, e = c / need - 1;
+    // a plain round of an alternate-round scheme (no corner groups that stand out, and the round
+    // grew by less than half of its own requirement): it may lag by that requirement — the next
+    // round's corners catch up
+    // (only where that decides the verdict, so every other round reads exactly as before)
+    let cupTol = tolK;
+    // declared polygons only (guided detection): an undeclared piece is judged exactly as before
+    const noCornerInc = !!poly?.declared && (!poly.groups.has(round.index) || !!poly.plain?.includes(round.index));
+    if (polygon && noCornerInc && !polygon.transition && !baseRound && Number.isFinite(needPrev) && polygon.need > needPrev && eMax < -tolK) {
+      const own = polygon.need - needPrev;
+      if (c - cPrev < 0.5 * own && eMax >= -(tolK + own / polygon.need)) { polygon.plain = true; cupTol = tolK + own / polygon.need; }
+    }
     let cls: ShapeClass = 'flat', off = 0;
-    if (eMax < -tolK) { cls = 'cup'; off = (cMax - need) / wBar; }
+    if (eMax < -cupTol) { cls = 'cup'; off = (cMax - need) / wBar; }
     else if (eMin > tolK) { cls = 'ruffle'; off = (cMin - need) / wBar; }
     const nominalOff = (c - need) / wBar;
     let g: number;
@@ -284,12 +319,12 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
       const nP = poly!.n;
       g = k === 1 || top === aTopPrev ? NaN : (c - cPrev) / (2 * nP * Math.tan(Math.PI / nP) * (top - aTopPrev)) - 1;
     } else g = k === 1 || rho === rhoPrev ? NaN : (c - cPrev) / (TAU * (rho - rhoPrev)) - 1;
-    const slackOnly = cls === 'flat' && Math.abs(e) > tolK;
+    const slackOnly = cls === 'flat' && (e > tolK || e < -cupTol);
     const closing = cls === 'cup' && (decreasing || eMax < -CLOSING_E);
     let message: string;
     if (cls === 'flat') {
       const n = Math.round(nominalOff);
-      const shapeNote = polygon ? `${polygon.transition ? 'squaring round, judged against the ' : ''}${poly!.stadium ? 'rectangle' : shapeName(polygon.n)}` : '';
+      const shapeNote = polygon ? `${polygon.transition ? 'squaring round, judged against the ' : ''}${poly!.stadium ? 'rectangle' : shapeName(polygon.n)}${polygon.plain ? '; a plain round — the corners catch up next round' : ''}` : '';
       if (slackOnly && e > CLOSING_E) {
         message = `${round.label} lies flat only if its chain loops take up the slack (${pct(e)} at nominal loop length) — expect long, floppy loops.`;
       } else if (slackOnly && e > 0) {
@@ -346,7 +381,12 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
   const real = out.filter((r) => r.class !== 'n/a');
   const dev = (r: RoundFlatness) => (r.class === 'cup' ? -r.eMax : r.class === 'ruffle' ? r.eMin : 0);
   const bad = real.filter((r) => r.class !== 'flat').sort((a, b) => dev(b) - dev(a));
-  return { rounds: out, final: real.length ? real[real.length - 1].class : 'n/a', worst: bad[0] ?? null, applicable: real.length > 0, polygon: poly };
+  const rule: FlatnessReport['rule'] = poly
+    ? { shape: 'polygon', name: poly.stadium ? 'rectangle' : shapeName(poly.n), source: poly.declared ? 'declared' : 'detected' }
+    : borders.size ? { shape: 'border', name: 'border', source: 'detected' }
+      : !inRound ? { shape: 'rows', name: 'rows', source: 'default' }
+        : { shape: 'circle', name: 'circle', source: graph.shape?.n === 0 ? 'declared' : 'default' };
+  return { rounds: out, final: real.length ? real[real.length - 1].class : 'n/a', worst: bad[0] ?? null, applicable: real.length > 0, polygon: poly, rule };
 }
 
 const SHAPE_NAMES: Record<number, string> = { 3: 'triangle', 4: 'square', 5: 'pentagon', 6: 'hexagon', 7: 'heptagon', 8: 'octagon' };
@@ -455,6 +495,7 @@ function borderRounds(graph: Graph, params: ParamSet, nominal: number): Map<numb
       if (e.kind === 'stitch') return W(graph.nodes[e.node]);
       if (e.kind === 'space') return spaceW.get(e.space) ?? graph.spaces[e.space].chains.length * (edge ? colW(lastRow) : wch);
       if (e.kind === 'base') return colW(firstRow);
+      if (e.kind === 'join') return 0;
       return rowH(e.row);
     };
     const at = new Map(list.map((e, i) => [entryKey(e), i] as [string, number]));

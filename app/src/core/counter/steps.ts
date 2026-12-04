@@ -11,7 +11,9 @@
  *
  * Pure and deterministic; no DOM.
  */
-import { anchorsOf, roundSummary, stitchCounting } from '../graph/queries';
+import { anchorsOf, colorOf, describeNode, roundSummary, stitchCounting } from '../graph/queries';
+import { isJoin, joinTargets } from '../project/pieces';
+import { pieceHeader, sameAsOf } from '../project/describe';
 import type { Graph, Node, Pattern, SrcSpan, Terms } from '../graph/types';
 import type { Item, PatternAst, RoundAst, Span } from '../notation/ast';
 import { parse } from '../notation/parser';
@@ -47,6 +49,17 @@ export interface Step {
   repeatSrc?: SrcSpan;
   /** Last step of its round. */
   endsRound: boolean;
+  /** Working colour (palette key) of the step's first node, when the pattern records colours (notation.md 3.10). */
+  color?: string;
+  /** Projects (spec/project.md 5): index into graph.pieces. */
+  piece?: number;
+  /** Projects: the step is a join — the pieces it joins into ("Motif 1"). */
+  join?: string[];
+  /**
+   * The yarn changes in this step: "change to B (Sage)" — at its first node (or, for a round
+   * step, somewhere inside it: `at` is the node). Absent where the colour carries on.
+   */
+  colorChange?: { key: string; name: string; hex?: string; at: number; text: string };
 }
 
 export interface RoundInfo {
@@ -73,6 +86,25 @@ export interface StepList {
   nodeCount: number;
   /** true when step texts came from the notation AST */
   fromNotation: boolean;
+  /** Projects (spec/project.md 5): one entry per piece, in working order. */
+  pieces?: PieceSteps[];
+}
+
+/** A piece of a project, as the counter shows it. */
+export interface PieceSteps {
+  id: number;
+  name: string;
+  role: string;
+  /** "Motif 5 of 12 — Square, joined on sides 1 and 4 (to …)" */
+  header: string;
+  /** step index range (inclusive); -1 when the piece has no nodes */
+  firstStep: number;
+  lastStep: number;
+  /** an earlier identical copy (same definition and colourway): "same as Motif 1, but joined on side 4 to Motif 1" */
+  sameAs?: number;
+  sameAsText?: string;
+  /** step indices of its join stitches */
+  joinSteps: number[];
 }
 
 export interface StepOptions {
@@ -174,7 +206,7 @@ function indexUnits(ast: PatternAst, terms: Terms): { units: Map<string, Unit>; 
       else if (prev) prev.suffix.push(txt);
     });
   };
-  for (const r of ast.rounds) visit(r.items, undefined, false);
+  for (const r of astRounds(ast)) visit(r.items, undefined, false);
   for (const u of new Set(units.values())) {
     texts.set(u, [...u.prefix, printItem(u.item, terms), ...u.suffix].join(', '));
   }
@@ -197,8 +229,16 @@ function singleText(u: Unit, terms: Terms): string {
 
 function roundOfAstLine(ast: PatternAst): Map<number, RoundAst> {
   const m = new Map<number, RoundAst>();
-  for (const r of ast.rounds) m.set(r.label.span.line, r);
+  for (const r of astRounds(ast)) m.set(r.label.span.line, r);
   return m;
+}
+
+/** Every round of a pattern AST: a project's piece definitions and borders included. */
+export function astRounds(ast: PatternAst): RoundAst[] {
+  if (!ast.project) return ast.rounds;
+  const out = ast.rounds.slice();
+  for (const s of ast.project.sections) if (s.kind === 'piece' || s.kind === 'border') out.push(...s.rounds);
+  return out;
 }
 
 function describeInto(graph: Graph, n: Node, terms: Terms): string | undefined {
@@ -367,7 +407,73 @@ export function buildSteps(pattern: Pattern, opts: StepOptions = {}): StepList {
     return info;
   });
 
-  return { granularity, terms, steps, rounds, stepOfNode, countPrefix, nodeCount: N, fromNotation: !!idx };
+  // colour changes (notation.md 3.10): the working colour of every step, and the step where the yarn changes
+  if (graph.nodes.some((n) => n.color !== undefined)) {
+    const pal = pattern.meta?.palette ?? [];
+    for (const st of steps) {
+      st.color = colorOf(graph, st.first);
+      for (let i = st.first; i <= st.last; i++) {
+        const c = graph.nodes[i].color;
+        if (c === undefined) continue;
+        const e = pal.find((x) => x.key === c);
+        const name = e?.name && e.name !== c ? e.name : '';
+        st.colorChange = { key: c, name: name || c, ...(e?.hex ? { hex: e.hex } : {}), at: i, text: `change to ${c}${name ? ` (${name})` : ''}` };
+        break;
+      }
+    }
+  }
+  const out: StepList = { granularity, terms, steps, rounds, stepOfNode, countPrefix, nodeCount: N, fromNotation: !!idx };
+  if (graph.pieces) out.pieces = projectSteps(graph, steps, stepOfNode, terms);
+  return out;
+}
+
+/** Projects: piece of every step, join steps described with the neighbour, a header per piece. */
+function projectSteps(graph: Graph, steps: Step[], stepOfNode: Int32Array, terms: Terms): PieceSteps[] {
+  const pieces = graph.pieces!;
+  for (const st of steps) {
+    st.piece = graph.rounds[st.round]?.piece ?? 0;
+    const ids: number[] = [];
+    for (let i = st.first; i <= st.last; i++) ids.push(i);
+    const joins = ids.filter((i) => isJoin(graph, i));
+    if (joins.length && joins.length === ids.length) {
+      st.text = joins.map((i) => describeNode(graph, i, { terms })).join(', then ');
+      st.join = [...new Set(joins.flatMap((i) => joinTargets(graph, i)).map((p) => pieces[p]?.name ?? ''))];
+      delete st.into;
+    } else if (joins.length) {
+      st.join = [...new Set(joins.flatMap((i) => joinTargets(graph, i)).map((p) => pieces[p]?.name ?? ''))];
+    }
+  }
+  // a notation item split by a join (a corner "(3 dc, ch 2, 3 dc)" round a join slip stitch): its
+  // parts say what they make, not the definition's whole item
+  steps.forEach((st, k) => {
+    if (st.join || !st.src) return;
+    const near = [steps[k - 1], steps[k + 1]].some((o) => o?.join && o.round === st.round && o.src && graph.nodes[o.first].src && (steps[k - 1] === o ? steps[k - 2] : steps[k + 2])?.src?.line === st.src!.line && (steps[k - 1] === o ? steps[k - 2] : steps[k + 2])?.src?.col === st.src!.col);
+    if (!near) return;
+    const ids: number[] = [];
+    for (let i = st.first; i <= st.last; i++) ids.push(i);
+    // "next" or "same": the anchors already worked earlier in the round (the part after the join
+    // goes on in the same space)
+    const used = new Set<string>();
+    const R = graph.rounds[st.round];
+    for (let i = R.first; i < st.first; i++) for (let k = 0; k < graph.nodes[i].into.length; k++) { const key = anchorKey(graph.nodes[i], k); if (key) used.add(key); }
+    st.text = graphStepText(graph, ids, terms, used);
+  });
+  return pieces.map((P) => {
+    const first = P.firstNode >= 0 ? stepOfNode[P.firstNode] : -1;
+    const last = P.firstNode >= 0 ? stepOfNode[P.lastNode] : -1;
+    const ps: PieceSteps = { id: P.id, name: P.name, role: P.role, header: pieceHeader(graph, P.id), firstStep: first, lastStep: last, joinSteps: [] };
+    if (first >= 0) for (let k = first; k <= last; k++) if (steps[k].join) ps.joinSteps.push(k);
+    const same = sameAsOf(graph, P.id);
+    if (same !== undefined) {
+      ps.sameAs = same;
+      const js = P.joins ?? [];
+      const diff = js.length
+        ? `, but joined as you go on its last round: ${js.map((j) => (j.point !== undefined ? `point ${j.point} to point ${j.toPoint} of ${pieces[j.to].name}` : `side ${j.side} to side ${j.toSide} of ${pieces[j.to].name}`)).join(' and ')}`
+        : ' (not joined)';
+      ps.sameAsText = `Same as ${pieces[same].name}${diff}.`;
+    }
+    return ps;
+  });
 }
 
 function roundPlain(graph: Graph, r: number, terms: Terms): string {

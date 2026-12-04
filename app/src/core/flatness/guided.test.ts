@@ -1,0 +1,174 @@
+// Declared shape (notation.md 3.11, spec/flatness.md "Declared shape" and "Windows"): guided corner
+// detection when the pattern says how many corners it has; undeclared pieces are judged exactly as
+// before (the 7 fixtures' golden files, the corpus and every generator's property test assert that).
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { analyzeFlatness, detectPolygon, shapeVerdict } from './index';
+import { detectPolygonUnguided } from './corners';
+import { paramsFor } from '../params';
+import { compilePattern } from '../notation';
+import { layoutChart } from '../chart';
+
+const extra = fileURLToPath(new URL('../../../../spec/fixtures/extra/', import.meta.url));
+const corpus = fileURLToPath(new URL('../../../../data/corpus/', import.meta.url));
+
+const compile = (text: string) => {
+  const r = compilePattern(text);
+  if (!r.pattern) throw new Error(r.diagnostics.map((d) => d.message).join('\n'));
+  return r;
+};
+
+const CASES: Record<string, string> = {
+  'two-round square': `Rnd 1: mr, ch 1, 8 sc in ring, join. (8)
+Rnd 2: ch 1, *sc in next st, 3 sc in next st* x4, join. (16)`,
+  'three-round granny square': readFileSync(extra + 'granny_square_3.cro', 'utf8').replace(/^[a-z-]+:.*\n/gm, ''),
+  'mitred square with 2-sc corners last': `Rnd 1: mr, ch 1, 8 sc in ring, join. (8)
+Rnd 2: ch 1, (sc in next st, 3 sc in next st) x4, join. (16)
+Rnd 3: ch 1, sc in next 2 sts, (3 sc in next st, sc in next 3 sts) x3, 3 sc in next st, sc in next st, join. (24)
+Rnd 4: ch 1, sc in next 3 sts, (2 sc in next st, sc in next 5 sts) x3, 2 sc in next st, sc in next 2 sts, join. (28)`,
+  'V-stitch sides, V round last': `Rnd 1: mr, ch 3 (counts as dc), 15 dc in ring, join. (16)
+Rnd 2: ch 3 (counts as dc), (dc, ch 2, 2 dc) in same st, *dc in next 3 sts, (2 dc, ch 2, 2 dc) in next st* x3, dc in next 3 sts, join. (28)
+Rnd 3: sl st in next st, sl st in next ch-2 sp, ch 3 (counts as dc), (dc, ch 2, 2 dc) in same sp, *sk next st, (dc, ch 1, dc) in next st, sk next st, (dc, ch 1, dc) in next st, sk next st, (dc, ch 1, dc) in next st, sk next st, (2 dc, ch 2, 2 dc) in next ch-2 sp* x3, sk next st, (dc, ch 1, dc) in next st, sk next st, (dc, ch 1, dc) in next st, sk next st, join.`,
+  'hexagon, counting turning chain at a corner': `Rnd 1: ch 6, join to form ring, ch 3 (counts as dc), dc in ring, ch 2, *2 dc in ring, ch 2* x5, join. (12)
+Rnd 2: sl st in next st, sl st in next ch-2 sp, ch 5 (counts as dc, ch 2), dc in same sp, *ch 1, (dc, ch 2, dc) in next ch-2 sp* x5, ch 1, join. (12)
+Rnd 3: sl st in next ch-2 sp, ch 5 (counts as dc, ch 2), dc in same sp, *2 dc in next ch-1 sp, (dc, ch 2, dc) in next ch-2 sp* x5, 2 dc in next ch-1 sp, join. (24)`,
+};
+const N: Record<string, [number, string, number[]]> = {
+  'two-round square': [4, 'square', [1]],
+  'three-round granny square': [4, 'square', [1, 2]],
+  'mitred square with 2-sc corners last': [4, 'square', [1, 2, 3]],
+  'V-stitch sides, V round last': [4, 'square', [1, 2]],
+  'hexagon, counting turning chain at a corner': [6, 'hexagon', [1, 2]],
+};
+
+describe('guided detection (a declared shape)', () => {
+  for (const [name, body] of Object.entries(CASES)) {
+    const [n, word, rounds] = N[name];
+    it(`${name}: undeclared the detector rejects it; declared "shape: ${word}" it is a ${n}-gon in every cornered round`, () => {
+      const plain = compile(`title: t\n\n${body}\n`).pattern!;
+      expect(detectPolygon(plain.graph)).toBeNull();
+      const r = compile(`title: t\nshape: ${word}\n\n${body}\n`);
+      const p = r.pattern!;
+      expect(r.diagnostics.filter((d) => d.code === 'W_SHAPE')).toEqual([]);
+      expect(p.graph.shape).toEqual({ n });
+      const info = detectPolygon(p.graph)!;
+      expect(info).toMatchObject({ n, from: 1, declared: true });
+      expect([...info.groups.keys()]).toEqual(rounds);
+      for (const ids of info.groups.values()) expect(ids.length).toBe(n);
+      const f = analyzeFlatness(p.graph, paramsFor(p));
+      expect(f.rule).toEqual({ shape: 'polygon', name: word, source: 'declared' });
+      expect(f.rounds[f.rounds.length - 1].shape).toBe('polygon');
+      expect(shapeVerdict(p.graph)).toMatchObject({ shape: 'polygon', n, source: 'declared' });
+    });
+  }
+
+  it('a counting turning chain belongs to the corner group it starts', () => {
+    const p = compile(`title: t\nshape: hexagon\n\n${CASES['hexagon, counting turning chain at a corner']}\n`).pattern!;
+    const first = detectPolygon(p.graph)!.groups.get(1)![0];
+    expect(p.graph.nodes[first[0]].countsAs).toBe('dc');
+    expect(first.length).toBe(2);
+  });
+
+  it('V-stitches along a side are not corners when the corner groups are bigger', () => {
+    const p = compile(`title: t\nshape: square\n\n${CASES['V-stitch sides, V round last']}\n`).pattern!;
+    for (const ids of detectPolygon(p.graph)!.groups.get(2)!) expect(ids.length).toBe(4);
+  });
+
+  it('a wrong declaration is a clear diagnostic and the piece is judged as before', () => {
+    const r = compilePattern(`title: t\nshape: square\n\nRnd 1: mr, ch 1, 6 sc in ring, join. (6)\nRnd 2: ch 1, *sc in next st, 2 sc in next st* x3, join. (9)\nRnd 3: ch 1, *sc in next 2 sts, 3 sc in next st* x3, join. (15)\nRnd 4: ch 1, sc in next 3 sts, *3 sc in next st, sc in next 4 sts* x2, 3 sc in next st, sc in next st, join. (21)\n`);
+    const hex = compilePattern(`title: t\nshape: square\n\n${CASES['hexagon, counting turning chain at a corner']}\n`);
+    const w = hex.diagnostics.find((d) => d.code === 'W_SHAPE')!;
+    expect(w.message).toMatch(/^declared square but the rounds repeat 6 times/);
+    expect(w.line).toBe(2);
+    expect(shapeVerdict(hex.pattern!.graph)).toMatchObject({ problem: 'declared square but the rounds repeat 6 times', source: 'default' });
+    expect(detectPolygon(hex.pattern!.graph)).toEqual(detectPolygonUnguided(hex.pattern!.graph));
+    expect(r.diagnostics.filter((d) => d.code === 'W_SHAPE').map((d) => d.message)[0]).toMatch(/declared square but the rounds repeat 3 times/);
+  });
+
+  it('shape: circle forces the circle rule (the corpus granny square becomes a circle)', () => {
+    const text = readFileSync(corpus + 'granny-square-motif.cro', 'utf8');
+    expect(detectPolygon(compile(text).pattern!.graph)).not.toBeNull();
+    const p = compile(text.replace(/^title:/m, 'shape: circle\ntitle:')).pattern!;
+    expect(detectPolygon(p.graph)).toBeNull();
+    const f = analyzeFlatness(p.graph, paramsFor(p));
+    expect(f.rule).toEqual({ shape: 'circle', name: 'circle', source: 'declared' });
+    expect(f.rounds.every((r) => r.shape === 'circle')).toBe(true);
+  });
+
+  it('shape-from names the first polygon round (circle to square)', () => {
+    const body = `Rnd 1: mr, ch 3 (does not count as st), 12 dc in ring, join. (12)
+Rnd 2: ch 3 (does not count as st), 2 dc in each of next 12 sts, join. (24)
+Rnd 3: ch 3 (does not count as st), (dc in next st, 2 dc in next st) x12, join. (36)
+Rnd 4: ch 4 (does not count as st), *(2 tr, ch 2, 2 tr) in next st, dc in next 2 sts, hdc in next st, sc in next 2 sts, hdc in next st, dc in next 2 sts* x4, join. (48)`;
+    const p = compile(`title: t\nshape: square\nshape-from: Rnd 4\n\n${body}\n`).pattern!;
+    expect(p.meta).toMatchObject({ shape: 'square', shapeFrom: 'Rnd 4' });
+    expect(p.graph.shape).toEqual({ n: 4, from: 3 });
+    expect(detectPolygon(p.graph)).toMatchObject({ n: 4, from: 3 });
+    const bad = compilePattern(`title: t\nshape: square\nshape-from: Rnd 9\n\n${body}\n`);
+    expect(bad.diagnostics.find((d) => d.code === 'W_SHAPE')?.message).toMatch(/no round "Rnd 9"/);
+    expect(compilePattern(`title: t\nshape: blob\n\n${body}\n`).diagnostics.find((d) => d.code === 'E_SYNTAX')?.message).toMatch(/shape must be one of/);
+  });
+
+  it('an undeclared piece with corner-like structure gets a hint, a doily does not', () => {
+    const p = compile(`title: t\n\n${CASES['three-round granny square']}\n`).pattern!;
+    expect(shapeVerdict(p.graph)).toMatchObject({ shape: 'circle', source: 'default', suggest: { n: 4, name: 'square' } });
+    for (const f of ['petal-doily-12', 'spiderweb-doily-10', 'wheel-mesh-centrepiece-8']) {
+      const d = compile(readFileSync(corpus + f + '.cro', 'utf8')).pattern!;
+      expect(shapeVerdict(d.graph).suggest, f).toBeUndefined();
+    }
+  });
+});
+
+describe('alternate-round corners on a declared octagon (the plain-round window)', () => {
+  const text = readFileSync(extra + 'granny_octagon.cro', 'utf8');
+  it('the plain round has no corner groups; its corners are carried by the chart', () => {
+    const p = compile(text).pattern!;
+    const info = detectPolygon(p.graph)!;
+    expect(info.n).toBe(8);
+    expect(info.groups.has(2)).toBe(false);
+    const f = analyzeFlatness(p.graph, paramsFor(p));
+    expect(f.rounds.every((r) => r.class === 'flat')).toBe(true);
+    // the chart lays every round out on the octagon
+    const lay = layoutChart(p.graph, paramsFor(p));
+    expect(lay.shape).toMatchObject({ kind: 'polygon', n: 8, from: 1 });
+  });
+  it('a plain round that lags by one round of corner growth is flat; two in a row cup', () => {
+    // dc octagon: corners every other round
+    const r1 = 'Rnd 1: mr, ch 3 (does not count as st), 16 dc in ring, join. (16)';
+    const r2 = 'Rnd 2: ch 3 (does not count as st), *(dc, ch 1, dc) in next st, dc in next st* x8, join. (24 sts, 8 ch-1 sps)';
+    const plain = (k: number, side: number) => `Rnd ${k}: ch 3 (does not count as st), dc in next st, *dc in next ch-1 sp, dc in next ${side} sts* x7, dc in next ch-1 sp, dc in next ${side - 1} sts, join. (${8 * (side + 1)})`;
+    const p = compile(`title: t\nshape: octagon\nshape-from: Rnd 2\n\n${r1}\n${r2}\n${plain(3, 2)}\n`).pattern!;
+    const f = analyzeFlatness(p.graph, paramsFor(p));
+    expect(f.rounds[2].class).toBe('flat');
+    expect(f.rounds[2].polygon?.plain).toBe(true);
+    expect(f.rounds[2].message).toMatch(/plain round/);
+    const q = compile(`title: t\nshape: octagon\nshape-from: Rnd 2\n\n${r1}\n${r2}\n${plain(3, 2)}\n${plain(4, 3).replace(/dc in next ch-1 sp/g, 'dc in next st')}\n`.replace(/Rnd 4: ch 3 \(does not count as st\), dc in next st, \*dc in next st, dc in next 3 sts\* x7, dc in next st, dc in next 2 sts, join\. \(32\)/, 'Rnd 4: ch 3 (does not count as st), dc in each st around, join. (24)')).pattern!;
+    expect(analyzeFlatness(q.graph, paramsFor(q)).rounds[3].class).toBe('cup');
+  });
+});
+
+describe('guided detection on the extra references (the same table as lab/tests/test_outline.py GUIDED)', () => {
+  // n, first polygon round, first node of each corner group per round — the lab's detect_polygon
+  // asserts the identical values on the same graph files, so the two detectors cannot drift apart
+  const GUIDED: Record<string, [number, number, Record<number, number[]>]> = {
+    granny_square_3: [4, 1, { 1: [33, 42, 51, 60], 2: [75, 88, 101, 114] }],
+    granny_octagon: [8, 1, { 1: [48, 55, 62, 69, 76, 83, 90, 97] }],
+  };
+  const load = (name: string) => JSON.parse(readFileSync(extra + `${name}.graph.json`, 'utf8'));
+  for (const [name, [n, from, groups]] of Object.entries(GUIDED)) {
+    it(name, () => {
+      const p = load(name);
+      const info = detectPolygon(p.graph)!;
+      expect([info.n, info.from]).toEqual([n, from]);
+      expect(Object.fromEntries([...info.groups].map(([k, v]) => [k, v.map((ids) => ids[0])]))).toEqual(groups);
+      const { shape: _s, ...plain } = p.graph;
+      expect(detectPolygonUnguided(plain)).toBeNull();
+    });
+  }
+  it('mitred_square: the 2-sc corners of Rnd 6 are corners', () => {
+    const info = detectPolygon(load('mitred_square').graph)!;
+    expect([info.n, info.from, [...info.groups.keys()].sort()]).toEqual([4, 1, [1, 2, 3, 4, 5, 6]]);
+    expect(info.groups.get(5)!.map((ids) => ids.length)).toEqual([2, 2, 2, 2]);
+  });
+});

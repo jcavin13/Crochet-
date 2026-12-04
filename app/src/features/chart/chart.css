@@ -237,3 +237,65 @@
   border: 1px dashed var(--border-strong);
 }
 .ch-toobig p { margin: 0; color: var(--ink-2); }
+
+/* yarn colours (notation.md 3.10): a soft halo of the yarn colour under each symbol */
+.ch-yarn path { fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-opacity: 0.9; }
+.ch-legend-yarn { list-style: none; margin: var(--s-2) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-3); }
+.ch-legend-yarn li { display: inline-flex; align-items: center; gap: var(--s-1); font-size: var(--fs-sm, 0.875rem); }
+.ch-yarnchip { display: inline-block; width: 1.1em; height: 0.8em; border-radius: 3px; border: 1px solid var(--ink-3, #7a6e5f); }
+
+/* ---------------------------------------------------------------- assembled chart (ProjectChart.tsx) */
+.pc-outline { fill: none; stroke: var(--ink-3); stroke-width: 0.03; stroke-dasharray: 0.14 0.12; opacity: 0.55; }
+.pc-outline.is-current { stroke: var(--accent); stroke-width: 0.06; stroke-dasharray: none; opacity: 0.8; }
+.pc-view.is-lod .pc-outline { stroke-dasharray: none; stroke: var(--ink-2); stroke-width: 0.08; opacity: 0.8; }
+.pc-edge { fill: none; stroke: var(--ink-3); stroke-width: 0.22; stroke-linejoin: round; opacity: 0.95; }
+.pc-course { fill: none; stroke: var(--ink-3); stroke-width: 0.03; opacity: 0.45; }
+.pc-view.is-lod .pc-course { stroke-width: 0.22; opacity: 0.8; }
+.pc-seam { fill: none; stroke: var(--ink-3); stroke-width: 0.05; stroke-linecap: round; opacity: 0.6; }
+.pc-seam.is-jayg { stroke-dasharray: 0.2 0.14; }
+.pc-seam.pc-seam--fit, .pc-seam.pc-seam--ease, .pc-seam.pc-seam--pucker { stroke-width: 0.14; opacity: 0.55; stroke-dasharray: none; }
+.pc-ties { fill: none; stroke: var(--ink); stroke-width: 0.05; stroke-linecap: round; opacity: 0.75; }
+.pc-lodjoins circle { fill: var(--ink); }
+.pc-ghostsym { opacity: 0.25; }
+.pc-ghostpiece { opacity: 0.35; }
+.pc-names circle { fill: var(--surface); stroke: var(--ink-2); stroke-width: 0.04; opacity: 0.9; }
+.pc-names text { fill: var(--ink); font-family: var(--font-body); font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+.pc-names.is-lod circle { stroke-width: 0.08; }
+.pc-spot { fill: none; stroke: var(--accent); stroke-width: 0.06; stroke-dasharray: 0.12 0.1; }
+.pc-symaxis { stroke: var(--indigo); stroke-width: 0.12; stroke-dasharray: 0.6 0.35; opacity: 0.75; }
+.pc-symcentre { fill: var(--indigo); opacity: 0.6; }
+.pc-viewbar select {
+  min-height: 32px; max-width: 9.5rem; padding: 0 var(--s-2); border: 0; border-radius: 999px; background: none;
+  color: var(--ink-2); font: inherit; font-size: var(--text-sm); cursor: pointer;
+}
+.pc-viewbar select.is-on { background: var(--ink); color: var(--surface); font-weight: 600; }
+.pc-tipacts { display: flex; gap: var(--s-2); margin-top: var(--s-1); opacity: 1 !important; }
+.ch-tip.pc-tip--pinned { pointer-events: auto; }
+.pc-tipacts button {
+  pointer-events: auto; min-height: 30px; padding: 0 var(--s-2); border-radius: 999px; border: 1px solid color-mix(in srgb, var(--surface) 50%, transparent);
+  background: none; color: var(--surface); font: inherit; font-size: var(--text-xs); cursor: pointer;
+}
+.pc-piecenote {
+  position: absolute; left: var(--s-2); top: var(--s-2); max-width: 58%; margin: 0; padding: 2px var(--s-2);
+  border-radius: var(--radius-sm); background: color-mix(in srgb, var(--surface) 90%, transparent);
+  font-size: var(--text-xs); line-height: 1.3; color: var(--ink-2); pointer-events: none; display: flex; flex-direction: column;
+}
+.pc-piecenote strong { color: var(--ink); font-size: var(--text-sm); }
+.pc-minimap { position: absolute; right: var(--s-2); top: var(--s-2); width: min(22%, 100px); }
+.pc-map { display: block; height: auto; background: color-mix(in srgb, var(--surface) 92%, transparent); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); }
+.pc-map__piece { fill: var(--bg); stroke: var(--ink-3); cursor: pointer; }
+.pc-map__piece.is-neighbour { fill: var(--surface-2, var(--bg)); }
+.pc-map__piece.is-current { fill: var(--accent-soft); stroke: var(--accent); }
+.pc-map__side { stroke: var(--accent); stroke-linecap: round; }
+.pc-map__num { fill: var(--ink-3); font-family: var(--font-body); font-weight: 600; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.pc-map__num.is-current { fill: var(--ink); }
+.ch-page.is-print .pc-ghostsym, .ch-page.is-print .pc-ghostpiece { opacity: 0.1; }
+.ch-pieces { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s-1); }
+.ch-pieces button {
+  min-height: 32px; padding: 0 var(--s-2); border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface);
+  color: var(--ink); font: inherit; font-size: var(--text-sm); cursor: pointer; text-align: left;
+}
+.ch-pieces button[aria-pressed='true'] { background: var(--ink); color: var(--surface); }
+.ch-pieces button[aria-pressed='true'] .muted { color: inherit; opacity: 0.8; }
+.ch-subh { font-size: var(--text-sm); margin: var(--s-3) 0 var(--s-1); }
+.ch-problems { margin: var(--s-1) 0 0; padding-left: var(--s-4); color: var(--warning-ink, var(--ink-2)); }

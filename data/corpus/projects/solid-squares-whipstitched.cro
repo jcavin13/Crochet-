@@ -1,0 +1,19 @@
+# Original project pattern: a small throw of six solid squares, sewn with whip stitch.
+title: Solid squares throw (2 x 3, whip stitched)
+terms: US
+yarn: worsted-4
+hook: 5.0mm
+params: worsted-4_5.0mm
+source: original (written for this project, 2026)
+license: CC0-1.0
+colors: A Oatmeal #e9dfcc; B Charcoal #4a4a48
+notes: Six solid squares (dc rounds with ch-2 corners and a plain sc edge), made separately and then sewn in long seams with a tapestry needle in the contrast colour: first the seams between the rows, then those between the columns. Whip stitch takes about three times the seam length in yarn.
+
+piece Square:
+shape: square
+Rnd 1 (A): ch 4, join to form ring, ch 3 (counts as dc), 2 dc in ring, ch 2, *3 dc in ring, ch 2* x3, join. (12 dc, 4 ch-2 sps)
+Rnd 2 (A): ch 3 (counts as dc), dc in next 2 sts, (2 dc, ch 2, 2 dc) in next ch-2 sp, *dc in next 3 sts, (2 dc, ch 2, 2 dc) in next ch-2 sp* x3, join. (28 dc, 4 ch-2 sps)
+Rnd 3 (A): ch 3 (counts as dc), dc in next 4 sts, (2 dc, ch 2, 2 dc) in next ch-2 sp, *dc in next 7 sts, (2 dc, ch 2, 2 dc) in next ch-2 sp* x3, dc in next 2 sts, join. (44 dc, 4 ch-2 sps)
+Rnd 4 (A): ch 1, sc in same st, sc in next 6 sts, 3 sc in next ch-2 sp, *sc in next 11 sts, 3 sc in next ch-2 sp* x3, sc in next 4 sts, join. Fasten off. (56 sc)
+
+assembly: grid 2 x 3 of Square; seams whip stitch (B).

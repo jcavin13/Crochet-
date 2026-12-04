@@ -10,3 +10,4 @@ export type { KV } from './kv';
 export type { PatternRecord, PatternOrigin } from './types';
 export { useMyYarns, useYarnChoice, addYarn, updateYarn, removeYarn, newYarnId, yarnStore, MY_YARNS_KEY, choiceKey } from './yarns';
 export type { MyYarn, YarnCalibration, YarnChoice, YarnSwatchRecord } from './yarns';
+export { MY_MOTIFS_KEY, newMotifId, slimMotif, upsertMotif, removeMotif, validMotifs, motifStore } from './motifs';

@@ -25,11 +25,21 @@ export function stitchName(s: Stitch, terms: Terms, legsOverride?: number): stri
     case 'cl': return `${legsOverride ?? s.legs}-${plainName(s.base, terms)} cl`;
     case 'puff': return 'puff';
     case 'pc': return s.legs === 5 ? 'pc' : `${s.legs}-${plainName('dc', terms)} pc`;
-    default: return plainName(s.t, terms);
+    default: {
+      const nm = plainName(s.t, terms);
+      if (s.loop === 'fp' || s.loop === 'bp') return `${s.loop}${nm}`;
+      return s.loop === 'blo' ? `${nm} blo` : nm;
+    }
   }
 }
 
-const isTall = (s: Stitch): s is { t: 'dc' | 'tr' | 'dtr' } => s.t === 'dc' || s.t === 'tr' || s.t === 'dtr';
+/** Worked around the post of the stitch below (`fpdc around next st`) rather than into it. */
+export const isPost = (s: Stitch | HookStitch | undefined) => !!s && 'loop' in s && (s.loop === 'fp' || s.loop === 'bp');
+
+/** A plain tall stitch: started with a counting turning chain. A post or back-loop stitch is not (the
+ * chain would count as a plain stitch and break the round's repeat), so its round starts with a
+ * chain that does not count and the stitch itself worked into the first stitch. */
+const isTall = (s: Stitch): s is { t: 'dc' | 'tr' | 'dtr' } => (s.t === 'dc' || s.t === 'tr' || s.t === 'dtr') && !('loop' in s && s.loop);
 
 /** English ordinal for "4th ch from hook". */
 export function ordinal(n: number): string {
@@ -43,7 +53,7 @@ export function entryOf(s: Stitch): Entry {
     case 'cl': return { kind: 'st', type: s.base, cluster: true };
     case 'puff': return { kind: 'st', type: 'puff' };
     case 'pc': return { kind: 'st', type: 'popcorn' };
-    default: return { kind: 'st', type: s.t };
+    default: return s.loop ? { kind: 'st', type: s.t, loop: s.loop } : { kind: 'st', type: s.t };
   }
 }
 
@@ -116,13 +126,13 @@ class Writer {
     return it.n === 1 ? this.name(it.s) : `${it.n} ${this.name(it.s)}`;
   }
   items(items: Item[], where: string): string {
-    if (items.length === 1 && items[0].k === 'st') return `${this.item(items[0])} in ${where}`;
+    if (items.length === 1 && items[0].k === 'st') return `${this.item(items[0])} ${isPost(items[0].s) ? 'around' : 'in'} ${where}`;
     return `(${items.map((i) => this.item(i)).join(', ')}) in ${where}`;
   }
   op(o: Op): string {
     switch (o.k) {
       case 'into': return this.items(o.items, this.place(o.place));
-      case 'each': this.lastKind = 'st'; return o.count === 1 ? `${this.name(o.s)} in next st` : `${this.name(o.s)} in next ${o.count} sts`;
+      case 'each': { this.lastKind = 'st'; const pre = isPost(o.s) ? 'around' : 'in'; return o.count === 1 ? `${this.name(o.s)} ${pre} next st` : `${this.name(o.s)} ${pre} next ${o.count} sts`; }
       case 'ch': return `ch ${o.n}`;
       case 'picot': return o.n === 3 ? 'picot' : `ch-${o.n} picot`;
       case 'skipSt': return `${this.sk()} ${o.n} st${o.n === 1 ? '' : 's'}`;
@@ -174,7 +184,9 @@ class Writer {
       pieces.push(fuse ? `ch ${h + fuse} (counts as ${nm}, ch ${fuse})` : `ch ${h} (counts as ${nm})`);
     } else if (s.t === 'cl') {
       pieces.push(`ch ${TCH[s.base] - 1}`);
-      pieces.push(`${stitchName(s, this.terms, s.legs - 1)} in ${where}`);
+      // the chain stands in for the first leg; a 2-leg cluster is worked whole after the chain
+      // (one leg fewer would be a "1-dc cl", which is no cluster: G_CLUSTER)
+      pieces.push(`${stitchName(s, this.terms, s.legs - 1 >= 2 ? s.legs - 1 : s.legs)} in ${where}`);
       remaining = first.n > 1 ? [{ k: 'st', s, n: first.n - 1 }, ...items.slice(1)] : items.slice(1);
     } else {
       const lead = s.t === 'sc' ? 1 : s.t === 'hdc' || s.t === 'puff' ? 2 : 3;
@@ -185,7 +197,7 @@ class Writer {
     // stitch goes back into the group's place and not into the chain worked last
     if (items.some((it) => it.k === 'hook' || it.k === 'along') || (items.some((it) => it.k === 'picot') && items.some((it) => it.k === 'ch'))) {
       if (remaining.length) pieces.push(this.items(remaining, where));
-      if (eachRest) pieces.push(eachRest === 1 ? `${this.name(s)} in next st` : `${this.name(s)} in next ${eachRest} sts`);
+      if (eachRest) pieces.push(eachRest === 1 ? `${this.name(s)} ${isPost(s) ? 'around' : 'in'} next st` : `${this.name(s)} ${isPost(s) ? 'around' : 'in'} next ${eachRest} sts`);
       return { pieces, used };
     }
     // the rest of the first group, in the same place; chains between its stitches written out
@@ -195,7 +207,7 @@ class Writer {
       if (it.k === 'ch') { flush(); pieces.push(`ch ${it.n}`); } else run.push(it);
     }
     flush();
-    if (eachRest) pieces.push(eachRest === 1 ? `${this.name(s)} in next st` : `${this.name(s)} in next ${eachRest} sts`);
+    if (eachRest) pieces.push(eachRest === 1 ? `${this.name(s)} ${isPost(s) ? 'around' : 'in'} next st` : `${this.name(s)} ${isPost(s) ? 'around' : 'in'} next ${eachRest} sts`);
     return { pieces, used };
   }
 }

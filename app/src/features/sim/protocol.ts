@@ -2,7 +2,7 @@
 // on the main thread when Workers are unavailable (client.ts).
 import type { Graph } from '@/core/graph';
 import type { ParamSet, SimConfig } from '@/core/params';
-import type { BlockPin, BlockSummary, RegionReport, StepResult } from '@/core/sim';
+import type { BlockPin, BlockSummary, ProjectReport, RegionReport, StepResult } from '@/core/sim';
 
 export interface MetricSummary {
   class: 'flat' | 'cup' | 'ruffle';
@@ -28,6 +28,8 @@ export interface SimFrame {
   block?: BlockSummary;
   /** Per-region shape of a piece with rows / a border / polygon rounds (relaxed, full piece). */
   regions?: RegionReport;
+  /** A project: each piece's shape, each join's verdict, the border's regions (pieces shown so far). */
+  project?: ProjectReport;
   /** ms spent in step() for this frame. */
   ms: number;
   /** Did the shown state settle to the solver tolerance (sent when solved)? */

@@ -1,0 +1,118 @@
+{
+ "name": "granny_square_3",
+ "source": "compiled",
+ "class": "flat",
+ "A": 0.0572,
+ "W": 0.1,
+ "Rg": 31.1607,
+ "outer_radius": 39.6376,
+ "n_nodes": 128,
+ "energy": 0.1105,
+ "per_round": [
+  {
+   "round": 0,
+   "class": "ruffle",
+   "A": 0.0,
+   "W": 0.2633,
+   "Rg": 12.07
+  },
+  {
+   "round": 1,
+   "class": "flat",
+   "A": 0.0684,
+   "W": 0.1456,
+   "Rg": 21.2343
+  },
+  {
+   "round": 2,
+   "class": "flat",
+   "A": 0.0573,
+   "W": 0.0999,
+   "Rg": 31.1677
+  }
+ ],
+ "regions": {
+  "kind": "polygon",
+  "overall": "flat",
+  "body": {
+   "class": "flat",
+   "curl": 0.0726
+  },
+  "sides": [
+   {
+    "index": 0,
+    "label": "Side 1",
+    "class": "flat",
+    "wave": 0.0203,
+    "pull": 0.1258,
+    "excess": 0.0,
+    "nodes": 7
+   },
+   {
+    "index": 1,
+    "label": "Side 2",
+    "class": "flat",
+    "wave": 0.0148,
+    "pull": 0.0653,
+    "excess": 0.0,
+    "nodes": 7
+   },
+   {
+    "index": 2,
+    "label": "Side 3",
+    "class": "flat",
+    "wave": 0.0202,
+    "pull": 0.0822,
+    "excess": 0.0,
+    "nodes": 7
+   },
+   {
+    "index": 3,
+    "label": "Side 4",
+    "class": "flat",
+    "wave": 0.0376,
+    "pull": 0.2283,
+    "excess": 0.0,
+    "nodes": 7
+   }
+  ],
+  "corners": [
+   {
+    "index": 0,
+    "label": "Corner 1",
+    "class": "flat",
+    "lift": 0.0173,
+    "wave": 0.0508,
+    "perCorner": -0.1296,
+    "nodes": 4
+   },
+   {
+    "index": 1,
+    "label": "Corner 2",
+    "class": "flat",
+    "lift": 0.0001,
+    "wave": 0.0064,
+    "perCorner": -0.0314,
+    "nodes": 4
+   },
+   {
+    "index": 2,
+    "label": "Corner 3",
+    "class": "flat",
+    "lift": 0.0084,
+    "wave": 0.0256,
+    "perCorner": -0.0314,
+    "nodes": 4
+   },
+   {
+    "index": 3,
+    "label": "Corner 4",
+    "class": "flat",
+    "lift": 0.0029,
+    "wave": 0.0107,
+    "perCorner": -0.0314,
+    "nodes": 4
+   }
+  ]
+ }
+}

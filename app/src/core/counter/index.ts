@@ -10,14 +10,14 @@
  *   tally reducers for the pattern-free "+1" counters
  */
 export {
-  buildSteps, patternAst, stepAt, positionOf, positionText, roundExpectation, GRANULARITIES,
+  buildSteps, patternAst, stepAt, positionOf, positionText, roundExpectation, GRANULARITIES, astRounds,
 } from './steps';
-export type { Granularity, Step, StepList, RoundInfo, StepOptions, Position, Expectation } from './steps';
+export type { Granularity, Step, StepList, RoundInfo, StepOptions, Position, Expectation, PieceSteps } from './steps';
 export { roundRepeats, findPeriod } from './repeats';
 export type { RepeatPos, RoundRepeats } from './repeats';
 export {
   newProgress, moveTo, next, prev, jumpToRound, jumpToNode, setGranularity, reset, undo, setNote,
-  reconcile, pace, hashText, patternHash, HISTORY_LIMIT,
+  reconcile, pace, hashText, patternHash, HISTORY_LIMIT, jumpToPiece, pieceProgress,
 } from './progress';
 export type { CounterProgress, RoundTime, Reconciled, Pace } from './progress';
 export { printItem, printRound, nodeText, graphStepText } from './text';

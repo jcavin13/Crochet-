@@ -1,0 +1,83 @@
+{
+ "name": "project_granny_2x2_jayg",
+ "source": "compiled",
+ "class": "flat",
+ "A": 0.0313,
+ "W": 0.0525,
+ "Rg": 59.4327,
+ "n_nodes": 512,
+ "energy": 0.442,
+ "overall": "flat",
+ "pieces": [
+  {
+   "name": "Motif 1",
+   "role": "piece",
+   "class": "flat",
+   "A": 0.008,
+   "W": 0.0234
+  },
+  {
+   "name": "Motif 2",
+   "role": "piece",
+   "class": "flat",
+   "A": 0.008,
+   "W": 0.0233
+  },
+  {
+   "name": "Motif 3",
+   "role": "piece",
+   "class": "flat",
+   "A": 0.008,
+   "W": 0.0233
+  },
+  {
+   "name": "Motif 4",
+   "role": "piece",
+   "class": "flat",
+   "A": 0.008,
+   "W": 0.0233
+  }
+ ],
+ "joins": [
+  {
+   "a": 0,
+   "b": 1,
+   "seam": -1,
+   "verdict": "flat",
+   "gap": 0.0,
+   "wave": 0.0079,
+   "strain": 0.0273,
+   "mismatch": 0.0
+  },
+  {
+   "a": 1,
+   "b": 2,
+   "seam": -1,
+   "verdict": "flat",
+   "gap": 0.0,
+   "wave": 0.0073,
+   "strain": 0.0263,
+   "mismatch": 0.0
+  },
+  {
+   "a": 0,
+   "b": 3,
+   "seam": -1,
+   "verdict": "flat",
+   "gap": 0.0,
+   "wave": 0.0105,
+   "strain": 0.0036,
+   "mismatch": 0.0
+  },
+  {
+   "a": 2,
+   "b": 3,
+   "seam": -1,
+   "verdict": "flat",
+   "gap": 0.0,
+   "wave": 0.0178,
+   "strain": 0.0172,
+   "mismatch": 0.0
+  }
+ ]
+}

@@ -3,7 +3,8 @@
  * symbol (`data-sym="<key>"`, `data-node="<id>"`), round labels, the flatness band and a legend.
  * Pure string building — renders the same outside the app.
  */
-import type { Terms } from '../graph';
+import type { Graph, Pattern, Terms } from '../graph';
+import { colorOf, hasColors } from '../graph/queries';
 import { framePath } from './frames';
 import { boundsUpto } from './layout';
 import { glyph, legendEntries, magicRingGlyph, sampleGlyph, type SymbolOptions } from './symbols';
@@ -44,6 +45,50 @@ export const DEFAULT_COLORS: ChartColors = {
   flatSoft: '#d4ede4', cupSoft: '#d6e6f3', ruffleSoft: '#f7e0cf',
 };
 
+/**
+ * Yarn colours of a chart (notation.md 3.10): every symbol gets a soft halo in the colour it is
+ * worked in, under its ink stroke (the symbol stays legible on any yarn colour, in light and dark
+ * themes and in print), and the legend lists the colours.
+ */
+export interface YarnColors {
+  colorOf: (nodeId: number) => string | undefined;
+  palette: { key: string; name: string; hex?: string }[];
+}
+
+/** Halo colour of a palette entry without a hex value. */
+export const YARN_FALLBACK = '#b9b2a6';
+
+/** The yarn colours of a pattern, or undefined when it records no colour change. */
+export function yarnColorsOf(p: Pick<Pattern, 'graph' | 'meta'>): YarnColors | undefined {
+  const g: Graph = p.graph;
+  if (!hasColors(g)) return undefined;
+  const palette = p.meta.palette ?? [];
+  const keys = new Set<string>();
+  for (const n of g.nodes) if (n.color !== undefined) keys.add(n.color);
+  const pal = [...palette.filter((e) => keys.has(e.key)), ...[...keys].filter((k) => !palette.some((e) => e.key === k)).map((k) => ({ key: k, name: k }))];
+  return { colorOf: (id) => colorOf(g, id), palette: pal };
+}
+
+/**
+ * Halo paths, one per colour: the glyph outlines of the nodes worked in that colour (rounds
+ * 0..upto; `inside` filters a wedge view), to be stroked wide in the yarn colour under the symbols.
+ */
+export function yarnHalos(layout: ChartLayout, yarn: YarnColors, glyphOf: (id: number) => { stroke: string; fill: string }, upto = Infinity, inside?: ArrayLike<number>): { key: string; hex: string; d: string }[] {
+  const by = new Map<string, string[]>();
+  for (const n of layout.nodes) {
+    if (n.round > upto || (inside && inside[n.id] === 0)) continue;
+    const k = yarn.colorOf(n.id);
+    if (k === undefined) continue;
+    const g = glyphOf(n.id);
+    const d = `${g.stroke}${g.fill}`;
+    if (!d) continue;
+    let l = by.get(k);
+    if (!l) { l = []; by.set(k, l); }
+    l.push(d);
+  }
+  return [...by].map(([key, ds]) => ({ key, hex: yarn.palette.find((e) => e.key === key)?.hex ?? YARN_FALLBACK, d: ds.join('') }));
+}
+
 export interface SvgOptions {
   colors?: ChartColors;
   symbols?: SymbolOptions;
@@ -62,6 +107,8 @@ export interface SvgOptions {
   wedge?: WedgeView | null;
   /** In the wedge view: draw the rest faintly (default) or leave it out (default in mono). */
   ghost?: boolean;
+  /** Yarn colours (`yarnColorsOf(pattern)`): a halo per symbol in its colour and a colour legend. */
+  yarn?: YarnColors;
 }
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -197,7 +244,10 @@ export function chartToSvg(full: ChartLayout, o: SvgOptions = {}): string {
   const borderLines = anyBorder && entries.length ? wrapWords(`R1, R2… ${BORDER_NOTE}`, Math.max(20, Math.floor((chartW - 2) / 0.22))) : [];
   const pointedRows = (entries.length ? keyLines.length + 0.4 : 0) + (borderLines.length ? borderLines.length + 0.3 : 0);
   const titleH = (o.title ? 1.4 : 0) + (W8 ? 0.9 : 0);
-  const legendH = entries.length ? 1.0 + rowsN * 1.5 + flatRows * 1.2 + pointedRows * 0.7 : 0;
+  const yarn = o.yarn && !o.mono ? o.yarn : undefined;
+  const yarnCols = Math.max(1, Math.floor(chartW / 4.5));
+  const yarnRows = yarn && entries.length ? Math.ceil(yarn.palette.length / yarnCols) : 0;
+  const legendH = entries.length ? 1.0 + rowsN * 1.5 + flatRows * 1.2 + pointedRows * 0.7 + yarnRows * 0.8 + (yarnRows ? 0.3 : 0) : 0;
   const W = chartW, Hh = chartH + titleH + legendH;
   const x0 = b.minX, y0 = b.minY - titleH;
   const out: string[] = [];
@@ -259,6 +309,13 @@ export function chartToSvg(full: ChartLayout, o: SvgOptions = {}): string {
     const g = magicRingGlyph(layout.ring.r);
     out.push(`<g class="sym" data-sym="mr"><path d="${g.stroke}"/></g>`);
   }
+  if (yarn) {
+    // yarn colours: a soft halo under every symbol, one path per colour
+    const byId = new Map(layout.nodes.map((n) => [n.id, n] as [number, typeof n]));
+    for (const h of yarnHalos(layout, yarn, (id) => glyph(byId.get(id)!, o.symbols), upto, W8 && !ghost ? W8.inside : undefined)) {
+      out.push(`<path data-color="${esc(h.key)}" d="${h.d}" fill="none" stroke="${h.hex}" stroke-width="0.34" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.9"/>`);
+    }
+  }
   for (const n of layout.nodes) {
     if (n.round > upto) continue;
     const lvl = W8 ? W8.inside[n.id] : 2;
@@ -292,6 +349,16 @@ export function chartToSvg(full: ChartLayout, o: SvgOptions = {}): string {
       out.push(`<text class="lg" x="${f(cx + 0.7)}" y="${f(cy + 0.15)}"><tspan font-weight="600">${esc(e.abbr)}</tspan><tspan class="n" dx="0.25">${esc(e.name)}</tspan></text>`);
     });
     y += rowsN * 1.5 + 0.6;
+    if (yarn) {
+      const colW2 = W / yarnCols;
+      yarn.palette.forEach((e, i) => {
+        const x = x0 + 0.6 + (i % yarnCols) * colW2;
+        const yy = y + Math.floor(i / yarnCols) * 0.8;
+        out.push(`<rect data-yarn="${esc(e.key)}" x="${f(x)}" y="${f(yy)}" width="0.6" height="0.45" rx="0.08" fill="${e.hex ?? YARN_FALLBACK}" stroke="${C.ink3}" stroke-width="0.03"/>`);
+        out.push(`<text class="lg" x="${f(x + 0.8)}" y="${f(yy + 0.35)}"><tspan font-weight="600">${esc(e.key)}</tspan><tspan class="n" dx="0.25">${esc(e.name)}</tspan></text>`);
+      });
+      y += yarnRows * 0.8 + 0.3;
+    }
     if (showFlat) {
       const keys: [string, string, string][] = [['flat', C.flatSoft, 'lies flat'], ['cup', C.cupSoft, 'cups (too few stitches)'], ['ruffle', C.ruffleSoft, 'ruffles (too many)']];
       if (anyLoose) keys.splice(1, 0, ['loose', C.flatSoft, 'flat (loose loops)']);

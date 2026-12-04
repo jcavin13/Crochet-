@@ -1,5 +1,8 @@
 /** Chart export (browser): standalone SVG with resolved theme colours, PNG via canvas. */
-import { chartToSvg, DEFAULT_COLORS, type ChartColors, type ChartLayout, type SvgOptions } from '@/core/chart';
+import { assemblyToSvg, chartToSvg, DEFAULT_COLORS, type AssemblyView, type ChartColors, type ChartLayout, type SeamFit, type SvgOptions } from '@/core/chart';
+
+/** Export options; `assembly` applies to a multi-piece pattern's assembled chart (the view shown). */
+export type ExportOptions = SvgOptions & { assembly?: { view?: AssemblyView; fit?: SeamFit; showOrder?: boolean } };
 import { downloadFile, slugify } from '@/store/io';
 
 /** The live theme tokens, resolved to colour values (so the file renders outside the app). */
@@ -16,16 +19,23 @@ export function readChartColors(): ChartColors {
   };
 }
 
-export function chartSvgString(layout: ChartLayout, opts: SvgOptions): string {
-  return `<?xml version="1.0" encoding="UTF-8"?>\n${chartToSvg(layout, { colors: readChartColors(), ...opts })}\n`;
+export function chartSvgString(layout: ChartLayout, opts: ExportOptions): string {
+  if (layout.project) {
+    const { assembly, wedge: _w, ghost: _g, ...rest } = opts;
+    void _w; void _g;
+    return `<?xml version="1.0" encoding="UTF-8"?>\n${assemblyToSvg(layout, { colors: readChartColors(), ...rest, view: assembly?.view, fit: assembly?.fit, showOrder: assembly?.showOrder })}\n`;
+  }
+  const { assembly: _a, ...single } = opts;
+  void _a;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n${chartToSvg(layout, { colors: readChartColors(), ...single })}\n`;
 }
 
-export function downloadChartSvg(layout: ChartLayout, opts: SvgOptions, title: string) {
+export function downloadChartSvg(layout: ChartLayout, opts: ExportOptions, title: string) {
   downloadFile({ name: `${slugify(title) || 'chart'}-chart.svg`, mime: 'image/svg+xml', content: chartSvgString(layout, opts) });
 }
 
 /** Rasterise the standalone SVG at `ratio`× (capped at 8192 px a side) and download a PNG. */
-export async function downloadChartPng(layout: ChartLayout, opts: SvgOptions, title: string, ratio = 2.5): Promise<void> {
+export async function downloadChartPng(layout: ChartLayout, opts: ExportOptions, title: string, ratio = 2.5): Promise<void> {
   const svg = chartSvgString(layout, opts);
   const w = Number(/width="(\d+)"/.exec(svg)?.[1] ?? 1000), h = Number(/height="(\d+)"/.exec(svg)?.[1] ?? 1000);
   const k = Math.min(ratio, 8192 / Math.max(w, h));

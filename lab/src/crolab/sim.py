@@ -48,6 +48,7 @@ from dataclasses import dataclass, field
 import numpy as np
 from scipy.optimize import minimize
 
+from .graph import yarn_prev
 from .network import Network, build_network
 from .params import StitchParams, load_sim_config
 
@@ -150,6 +151,7 @@ class _Placer:
     def __init__(self, net: Network, cfg: dict):
         self.net = net
         self.g = net.graph
+        self.gd = net.graph.pattern["graph"]
         self.cfg = cfg
         self.X = np.full((net.n_particles, 3), np.nan)
         self.pairs = {}
@@ -251,7 +253,7 @@ class _Placer:
 
     def p9_placed(self, i: int) -> bool:
         o = self.net.outline
-        return bool(o is not None and o.has[i] and o.round_kind[self.g.nodes[i]["round"]] in ("foundation", "row", "border", "polygon"))
+        return bool(o is not None and o.has[i] and o.round_kind[self.g.nodes[i]["round"]] in ("foundation", "row", "border", "polygon", "half"))
 
     def wale_len(self, i: int, p: int) -> float:
         return self.pairs.get((i, p), float(self.net.height[i]))
@@ -279,14 +281,20 @@ class _Placer:
                 X[i] = c + R * np.array([math.cos(th), math.sin(th), 0.0])
         by_p3: dict[int, tuple] = {}
         o = net.outline
-        p9 = o is not None and o.round_kind[r] in ("foundation", "row", "border", "polygon")
+        p9 = o is not None and o.round_kind[r] in ("foundation", "row", "border", "polygon", "half")
         fr = self.outline_frame() if p9 else None
         for i in ids:
             if i in self.ring_chain:
                 continue
             A = net.anchor_particles[i]
             b9 = self.outline_base(i) if (p9 and o.has[i]) else -1
-            if b9 >= 0:
+            pr = getattr(net, "project", None)
+            if pr is not None and pr.seam[i] and A and all(not np.isnan(X[a, 0]) for a in A):
+                # P10: a seam stitch at the mean of its anchors, its wale rest length above them (a ridge)
+                base = X[A].mean(axis=0)
+                Lw = float(np.mean([self.wale_len(i, a) for a in A]))
+                X[i] = base + Lw * np.array([0.0, 0.0, 1.0])
+            elif b9 >= 0:
                 # P9: in the reference layout, in the fitted plane of the piece when the fit is
                 # planar, else relative to a placed reference particle (SPEC_NOTES P9)
                 e1, e2, c, q, planar = fr
@@ -323,16 +331,18 @@ class _Placer:
                 X[i] = base + Lw * u
                 by_p3[i] = tuple(A)
             else:
-                # P4
-                if i == 0 or np.isnan(X[i - 1, 0]):
+                # P4 (the previous node along the yarn, never across a piece boundary: SPEC_NOTES N11)
+                i1 = yarn_prev(self.gd, i)
+                if i1 is None or np.isnan(X[i1, 0]):
                     X[i] = np.zeros(3) if i == 0 else self.centroid()
                 else:
                     d = np.array([1.0, 0.0, 0.0])
-                    if i >= 2 and not np.isnan(X[i - 2, 0]):
-                        dd, nd = _unit(X[i - 1] - X[i - 2])
+                    i2 = yarn_prev(self.gd, i1)
+                    if i2 is not None and not np.isnan(X[i2, 0]):
+                        dd, nd = _unit(X[i1] - X[i2])
                         if nd > 1e-9:
                             d = dd
-                    X[i] = X[i - 1] + 0.5 * (net.width[i - 1] + net.width[i]) * d
+                    X[i] = X[i1] + 0.5 * (net.width[i1] + net.width[i]) * d
             new.append(i)
         # P5 spread runs sharing the same anchors
         k = 0
@@ -484,6 +494,16 @@ def simulate(pattern: dict, params: StitchParams | None = None, upto_round: int 
     cfg = config or load_sim_config()
     net = network or build_network(pattern, params, cfg)
     g = net.graph
+    if getattr(net, "project", None) is not None:
+        # a project: pieces grown alone, placed, joined (SPEC_NOTES P10-P11)
+        from .project import simulate_project
+        Xf, E, ok, snaps, iters = simulate_project(net, cfg, gtol_round, gtol_final, upto_round)
+        mask = ~np.isnan(Xf[:, 0])
+        strain = np.full(net.m, np.nan)
+        both = mask[net.i] & mask[net.j]
+        strain[both] = np.linalg.norm(Xf[net.i[both]] - Xf[net.j[both]], axis=1) / net.L[both] - 1.0
+        return SimResult(positions=Xf, energy=E, converged=ok, strain=strain, network=net, snapshots=snaps if snapshots else [],
+                         rounds_done=len(snaps), seconds=time.perf_counter() - t0, iterations=iters)
     R = len(g.rounds) if upto_round is None else min(upto_round + 1, len(g.rounds))
     pl = _Placer(net, cfg)
     snaps: list[np.ndarray] = []

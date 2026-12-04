@@ -11,7 +11,7 @@ import { useLibrary } from '@/store/library';
 import { forkTitle } from '@/store/text';
 import { useSettings } from '@/store/settings';
 import { NotationEditor, type NotationEditorHandle } from './NotationEditor';
-import { parse, print } from '@/core/notation';
+import { migrateColorComments, parse, print } from '@/core/notation';
 import { compile, stripSrc, type Terms } from '@/core/graph';
 import { DiagnosticsList, RoundsTable, type Hint } from './Panels';
 import { FlatnessCard } from './FlatnessCard';
@@ -19,6 +19,7 @@ import { useStitchParams } from '@/app';
 import type { ParamSet } from '@/core/params';
 import { SymmetryPanel, useSymmetry } from '@/features/symmetry/SymmetryPanel';
 import { NewPatternDialog } from './NewPatternDialog';
+import { PiecesPanel, openPiece } from './PiecesPanel';
 import { YarnPanel } from '@/features/yarn/YarnPanel';
 import './editor.css';
 
@@ -61,6 +62,7 @@ function EditorView({ cur, onNew, newDialog }: { cur: ReturnType<typeof useCurre
   const rec = cur.record!;
   const { selected } = useStitchParams(cur.pattern);
   const params = selected as unknown as ParamSet;
+  // a project: each piece's symmetry and the arrangement's (core/symmetry assembly.ts)
   const sym = useSymmetry(cur.pattern);
   // undo stack for applied fixes (texts before each fix); survives the fork of a built-in
   const [undo, setUndo] = useState<{ text: string; label: string }[]>([]);
@@ -89,6 +91,13 @@ function EditorView({ cur, onNew, newDialog }: { cur: ReturnType<typeof useCurre
     onChange(last.text);
     toast('Fix undone');
   }, [undo, onChange]);
+
+  // legacy colour comments ("# Rnd 3: colour B (Sage)", notation.md 3.10): offer to make them real changes
+  const legacyColors = useMemo(() => {
+    if (cur.readOnly || !/^\s*#.*colou?r\s+[A-Z]/im.test(cur.text) || !/^\s*colou?rs\s*:/im.test(cur.text)) return null;
+    const m = migrateColorComments(cur.text);
+    return m.migrated > 0 ? m : null;
+  }, [cur.text, cur.readOnly]);
 
   // symmetry defects as hints in the Problems list, positioned by the nodes' source spans
   const hints = useMemo<Hint[]>(() => {
@@ -143,7 +152,9 @@ function EditorView({ cur, onNew, newDialog }: { cur: ReturnType<typeof useCurre
         <div className="ed-head__title">
           <div className="ed-head__kicker">Editor</div>
           <h1>{rec.title}</h1>
-          <div className="row ed-head__status">{status}{check}{rounds && <span className="muted small">{rounds.length} rounds · {rounds[rounds.length - 1]?.stitchCount ?? 0} sts in the last</span>}</div>
+          <div className="row ed-head__status">{status}{check}{rounds && (cur.pattern?.graph.pieces
+            ? <span className="muted small">{cur.pattern.graph.pieces.length} pieces · {cur.pattern.graph.nodes.length} stitches and chains</span>
+            : <span className="muted small">{rounds.length} rounds · {rounds[rounds.length - 1]?.stitchCount ?? 0} sts in the last</span>)}</div>
         </div>
         <div className="ed-head__actions">
           <SegmentedControl
@@ -153,8 +164,17 @@ function EditorView({ cur, onNew, newDialog }: { cur: ReturnType<typeof useCurre
             options={[{ value: 'US', label: 'US', title: 'US terms (sc, dc…)' }, { value: 'UK', label: 'UK', title: 'UK terms (dc, tr…)' }]}
           />
           <div className="ed-open" role="group" aria-label="Open this pattern in">
-            <Link className={buttonClass('default', 'sm')} to={patternHref('chart', cur.id!)}><Icon name="chart" size={18} />Chart</Link>
-            <Link className={buttonClass('default', 'sm')} to={patternHref('sim', cur.id!)}><Icon name="cube" size={18} />3D</Link>
+            {cur.pattern?.graph.pieces ? (
+              <>
+                <Link className={buttonClass('default', 'sm')} to={patternHref('chart', cur.id!)} title="The assembled chart: every piece placed, joins and seams drawn"><Icon name="chart" size={18} />Chart</Link>
+                <Link className={buttonClass('default', 'sm')} to={patternHref('sim', cur.id!)} title="The assembled 3D view: every piece grown, placed and joined"><Icon name="cube" size={18} />3D</Link>
+              </>
+            ) : (
+              <>
+                <Link className={buttonClass('default', 'sm')} to={patternHref('chart', cur.id!)}><Icon name="chart" size={18} />Chart</Link>
+                <Link className={buttonClass('default', 'sm')} to={patternHref('sim', cur.id!)}><Icon name="cube" size={18} />3D</Link>
+              </>
+            )}
             <Link className={buttonClass('default', 'sm')} to={patternHref('counter', cur.id!)}><Icon name="counter" size={18} />Counter</Link>
           </div>
           <Menu
@@ -206,7 +226,19 @@ function EditorView({ cur, onNew, newDialog }: { cur: ReturnType<typeof useCurre
                 <Card>
                   <h2 className="ed-side__title">Problems</h2>
                   <DiagnosticsList diagnostics={cur.diagnostics.filter((d) => d.code !== 'I_NO_COMPILER')} onJump={jump} compilerReady={compilerAvailable} hints={hints} />
+                  {legacyColors && (
+                    <div className="ed-flat__hint" role="note">
+                      <span>{legacyColors.migrated} colour {legacyColors.migrated === 1 ? 'change is' : 'changes are'} written as comments, so the chart, counter and yarn estimate do not see {legacyColors.migrated === 1 ? 'it' : 'them'}.</span>
+                      <Button size="sm" icon="check" onClick={() => applyFix(legacyColors.text, 'colour comments made colour changes')}>Make them colour changes</Button>
+                    </div>
+                  )}
                 </Card>
+                {cur.pattern?.graph.pieces && (
+                  <Card>
+                    <h2 className="ed-side__title">Pieces</h2>
+                    <PiecesPanel pattern={cur.pattern} params={params} recordId={cur.id ?? undefined} onJump={(line) => jump({ line, col: 1 })} />
+                  </Card>
+                )}
                 <Card>
                   <h2 className="ed-side__title">Stitch counts</h2>
                   {cur.pattern ? (

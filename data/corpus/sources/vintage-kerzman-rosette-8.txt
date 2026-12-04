@@ -1,0 +1,27 @@
+Title:      Nos. XI-XII.—Bedspread. Square for Bedspread, Pillow-Sham or Tidy: the rosette ("Each rosette is worked as follows")
+Book:       Crochet Series, No. 3: Miscellaneous Designs for Crochet Work, Illustrated (bound in the Internet Archive item "Crochet series. No. 1-5")
+Author:     Marie Louise Kerzman (compiler and editor)
+Year:       1883 ("Entered according to Act of Congress, in the year 1883, by Henry Bristow")
+Publisher:  Henry Bristow, 296 Fulton St., Brooklyn, N. Y.
+Section:    No. 3, printed page 38 (PDF page 98); pattern begins on printed page 36 (PDF page 96)
+Source:     Internet Archive scan, identifier crochetseriesno101kerz (https://archive.org/details/crochetseriesno101kerz; also printed on the scan's "Digitized by the Internet Archive in 2011 with funding from The Library of Congress" page), supplied as a PDF by the repository owner; the PDF is not redistributed here
+Retrieved:  2026-12-04 (read from the owner-supplied PDF; OCR corrected against the page image rendered at 170 dpi)
+Public domain: published 1883 (before 1929)
+---
+Each rosette is worked as follows: Make a chain of 4. Join with 1 cl.ch.st.
+
+First round.—2 s.c. in every ch.st.
+
+Second round.—2 s.c. around every s.c. of the last round.
+
+Third round.—8 ch.st., the first 3 will serve as the first d.c. Alternate 7 times: 1 d.c. around the second st. of the last round; 5 ch.st. Finally, 1 cl.ch.st. in the third of the first 3 ch.st. of this round.
+
+Fourth round.—* 3 ch.st.; 1 d.c. in the middle one of the next 5 ch. st. of the last round. 1 cluster of 3 picots. (The picot is made in 5 ch.st.; 1 s.c. in the last worked d.c.)
+
+Make 3 ch.st.; 1 s.c. around the next d.c. Repeat 7 times from *
+
+Fasten the thread and break it.
+
+[The edging round the four leaves, which joins the rosettes to the leaves and the squares to each other, follows and is not transcribed.]
+
+From the same number, "Description of Terms used in Crochet" and "Abbreviations used in directions" (printed pp. 3-4, PDF pp. 63-64): Close Chain Stitch.—Insert the hook in the loop of preceding row, and draw cotton through it and the loop on the needle at the same time. Single Crochet.—Pass the hook through a loop of the last row, bring cotton through, throw cotton around the needle and pass it through the two loops on the needle. Double Crochet.—Throw cotton once around the needle, pass the hook through a loop of the preceding row, bring cotton through then take cotton up and bring it through two loops twice. [...] ch. st. Chain Stitch. cl. ch. st. Close Chain Stitch. s. c. Single Crochet. d. c. Double Crochet. [...] p. Picot.

@@ -13,8 +13,9 @@ import { describeNode } from '@/core/graph';
 import { paramsFor, type ParamSet } from '@/core/params';
 import {
   bandPath, boundsUpto, buildHitIndex, cornerView, edgePath, glyph, hitTest, hullPath, layoutChart, magicRingGlyph, roundAt, symbolRoom, wedgeNote, wedgeView,
-  POINTED_NOTE, type ChartLayout, type ScGlyph, type SymbolSet, type WedgeView,
+  POINTED_NOTE, yarnHalos, type AssemblyView, type ChartLayout, type ScGlyph, type SeamFit, type SymbolSet, type WedgeView, type YarnColors,
 } from '@/core/chart';
+import { ProjectChart } from './ProjectChart';
 import { analyzeSymmetry, type SymmetryReport } from '@/core/symmetry';
 import { useSettings } from '@/store/settings';
 import './chart.css';
@@ -67,6 +68,18 @@ export interface ChartViewProps {
   onViewChange?: (v: ChartViewMode) => void;
   /** Hide the Whole / One arm buttons. Default false. */
   hideViewControls?: boolean;
+  /** Yarn colours (`yarnColorsOf(pattern)`): each symbol on a soft halo of the colour it is worked in. */
+  yarn?: YarnColors | null;
+  // ---- multi-piece patterns (ProjectChart.tsx): the assembled chart
+  /** Whole assembly, one piece, or a join detail. Controlled when given. */
+  assemblyView?: AssemblyView;
+  onAssemblyViewChange?: (v: AssemblyView) => void;
+  /** Assembly order numbers on the pieces. */
+  showOrder?: boolean;
+  /** Join fit per joined side pair: seam lines coloured fit / ease / pucker. */
+  seamFit?: SeamFit;
+  /** The "you are here" mini map in the one-piece view. Default true. */
+  miniMap?: boolean;
 }
 
 export type ChartViewMode = 'all' | 'arm';
@@ -158,7 +171,25 @@ type View = { k: number; x: number; y: number };
 export function ChartView(props: ChartViewProps) {
   const n = props.pattern.graph.nodes.length;
   if (!props.layout && n > MAX_CHART_NODES) return <ChartTooBig nodes={n} className={props.className} style={props.style} />;
+  if (props.pattern.graph.pieces?.length) return <ProjectChartHost {...props} />;
   return <ChartViewInner {...props} />;
+}
+
+/** A multi-piece pattern: the assembled chart (ProjectChart.tsx). */
+function ProjectChartHost(props: ChartViewProps) {
+  const settingsTerms = useSettings((s) => s.terms);
+  const params = props.params ?? paramsFor(props.pattern);
+  const computed = useChartLayout(props.pattern, params);
+  const layout = props.layout?.project ? props.layout : computed;
+  return (
+    <ProjectChart
+      pattern={props.pattern} layout={layout} showFlatness={props.showFlatness} uptoRound={props.uptoRound} highlightNode={props.highlightNode}
+      dimAfter={props.dimAfter} onNodeClick={props.onNodeClick} className={props.className} style={props.style} showLabels={props.showLabels}
+      symbolSet={props.symbolSet} scGlyph={props.scGlyph} terms={props.terms ?? settingsTerms} ariaLabel={props.ariaLabel} yarn={props.yarn}
+      emphasisNodes={props.emphasisNodes} view={props.assemblyView} onViewChange={props.onAssemblyViewChange} hideViewControls={props.hideViewControls}
+      showOrder={props.showOrder} symmetryOverlay={props.symmetryOverlay} fit={props.seamFit} miniMap={props.miniMap}
+    />
+  );
 }
 
 export function ChartTooBig({ nodes, className, style }: { nodes: number; className?: string; style?: React.CSSProperties }) {
@@ -176,7 +207,7 @@ export function ChartTooBig({ nodes, className, style }: { nodes: number; classN
 function ChartViewInner(props: ChartViewProps) {
   const {
     pattern, showFlatness = true, uptoRound, highlightNode, dimAfter, onNodeClick, className, style,
-    showLabels = true, symbolSet = 'cyc', scGlyph = 'x', onRoundClick, symmetryOverlay, emphasisNodes, hideViewControls,
+    showLabels = true, symbolSet = 'cyc', scGlyph = 'x', onRoundClick, symmetryOverlay, emphasisNodes, hideViewControls, yarn,
   } = props;
   const settingsTerms = useSettings((s) => s.terms);
   const terms = props.terms ?? settingsTerms;
@@ -239,6 +270,10 @@ function ChartViewInner(props: ChartViewProps) {
     for (const n of layout.nodes) { const g = glyph(n, o); stroke[n.id] = g.stroke; fill[n.id] = g.fill; }
     return { stroke, fill };
   }, [layout, symbolSet, scGlyph, markK]);
+
+  // yarn colours: one halo path per colour under the symbols
+  const halos = useMemo(() => (yarn ? yarnHalos(layout, yarn, (id) => ({ stroke: glyphs.stroke[id] ?? '', fill: glyphs.fill[id] ?? '' }), upto, W8?.inside) : []),
+    [yarn, layout, glyphs, upto, W8]);
 
   const chunks = useMemo(() => {
     const out: { round: number; from: number; to: number }[] = [];
@@ -492,6 +527,11 @@ function ChartViewInner(props: ChartViewProps) {
               {symGeo.axes.map((l, i) => <line key={`a${i}`} className="ch-symov__axis" x1={0} y1={0} x2={l.x} y2={l.y} />)}
             </g>
           )}
+          {halos.length > 0 && (
+            <g className="ch-yarn" aria-hidden="true" style={{ strokeWidth: 0.34 * strokeK }}>
+              {halos.map((h) => <path key={h.key} data-color={h.key} d={h.d} stroke={h.hex} />)}
+            </g>
+          )}
           {ring && <path className="ch-ring" d={ring.stroke} />}
           {chunks.map((c) => {
             if (c.round > upto) return null;
@@ -567,7 +607,7 @@ function wedgeHull(h: { x: number; y: number }[], half: number): string {
 }
 
 /** Lines and the shaded repeat of a symmetry overlay, in chart coordinates (centre at 0,0). */
-function symmetryGeometry(layout: ChartLayout, sym: SymmetryReport | null | undefined, upto: number) {
+export function symmetryGeometry(layout: ChartLayout, sym: SymmetryReport | null | undefined, upto: number) {
   const f = sym?.frame;
   if (!sym || !f || layout.mode !== 'radial' || sym.order < 1 || !f.elementNodes.length) return null;
   const L = f.elementNodes.length;

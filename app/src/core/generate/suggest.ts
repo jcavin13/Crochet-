@@ -12,9 +12,10 @@
  */
 import type { ParamSet } from '../params';
 import { simConfig } from '../params';
-import { planDoily, MAX_SYMMETRY, type Plan } from './generate';
+import { planDoily, transitionFor, MAX_SYMMETRY, type Plan } from './generate';
 import { MOTIFS, MOTIF_ORDER, spaceSlots } from './motifs';
 import { GRAMMAR } from './random';
+import { MANDALA_CENTRES, MANDALA_CONTINUATIONS, MANDALA_EDGES, MANDALA_GRAMMAR, MANDALA_ORDER } from './mandala/suggest';
 import type { DoilySpec, Entry, MotifId, RoundSpec } from './types';
 
 export interface PreviewRound {
@@ -87,7 +88,10 @@ function describeOuter(plan: Plan): { text: string; loops?: number; stitches: nu
 
 function evaluate(spec: DoilySpec, params: ParamSet, add: RoundSpec[], base: Plan, opts: SuggestOptions) {
   const sp: DoilySpec = { ...spec, rounds: [...spec.rounds, ...add] };
-  const plan = planDoily(sp, params);
+  // a mandala keeps the rounds already solved (all but the outer one, which may change once it
+  // sees the new neighbour) and plans only the new ones: long mandalas stay quick to suggest for
+  const keep = spec.mode === 'mandala' ? spec.rounds.length - 1 : 0;
+  const plan = keep >= 1 ? planDoily(sp, params, { prefix: { plan: base, layers: keep } }) : planDoily(sp, params);
   const first = plan.planned.findIndex((p) => p.source >= spec.rounds.length);
   const added = first < 0 ? [] : plan.planned.slice(first);
   const prevR = base.planned[base.planned.length - 1]?.pred.r ?? 0;
@@ -116,13 +120,14 @@ function targetCost(diameterMm: number, opts: SuggestOptions): number {
 /** Ranked suggestions for the round(s) to add next. */
 export function suggestNext(spec: DoilySpec, params: ParamSet, opts: SuggestOptions = {}): Suggestions {
   const base = planDoily(spec, params);
+  const mandala = spec.mode === 'mandala';
   const outer = describeOuter(base);
   const last = base.planned[base.planned.length - 1];
   const tol = simConfig.flatness.tol;
   const order = `keeps ${last?.reps ?? spec.symmetry}-fold`;
 
   if (!spec.rounds.length || !last) {
-    const centres: { label: string; params: RoundSpec['params']; why: string }[] = [
+    const centres: { label: string; params: RoundSpec['params']; why: string }[] = mandala ? MANDALA_CENTRES : [
       { label: 'Solid dc centre', params: { style: 'solid', st: 'dc' }, why: 'a closed disc to build on' },
       { label: 'Spoked centre', params: { style: 'spoked', st: 'dc' }, why: 'spokes with chain spaces — lace from round 2' },
       { label: 'Solid sc centre', params: { style: 'solid', st: 'sc' }, why: 'a small, firm start' },
@@ -141,21 +146,21 @@ export function suggestNext(spec: DoilySpec, params: ParamSet, opts: SuggestOpti
   // ---- single motifs
   const lastTwo = spec.rounds.slice(-2).map((r) => r.motif);
   const motifs: Suggestion[] = [];
-  for (const id of MOTIF_ORDER) {
+  for (const id of mandala ? MANDALA_ORDER : MOTIF_ORDER) {
     if (id === 'centre') continue;
     const m = MOTIFS[id];
     const kind = last.iface.kind;
-    const tr: MotifId | undefined = m.accepts.includes(kind) ? undefined : kind === 'solid' ? 'mesh' : 'filler';
+    const tr: MotifId | undefined = transitionFor(id, last.iface, spec.mode) ?? undefined;
     const add: RoundSpec[] = tr ? [{ motif: tr }, { motif: id }] : [{ motif: id }];
     const ev = evaluate(spec, params, add, base, opts);
     if (!ev.added.length || !ev.added.some((p) => p.motif === id)) continue;
     const fits = tr
-      ? `needs ${tr === 'mesh' ? 'chain loops' : 'stitches'} to work into — a ${tr === 'mesh' ? 'chain-loop mesh' : 'straightening'} round goes first`
+      ? `needs ${tr === 'mesh' || tr === 'moss' ? 'chain spaces' : 'stitches'} to work into — a ${tr === 'mesh' ? 'chain-loop mesh' : tr === 'moss' ? 'moss' : 'straightening'} round goes first`
       : kind === 'lace'
         ? `fits your ch-${outer.loops} loops`
         : `works into your ${outer.stitches} stitches`;
     const edge = m.texture === 'edge' ? '; a finishing edge' : '';
-    const grammar = GRAMMAR[last.motif]?.[id] ?? 0;
+    const grammar = (mandala ? MANDALA_GRAMMAR[last.motif]?.[id] : GRAMMAR[last.motif]?.[id]) ?? 0;
     const flatWord = ev.flat ? (Math.abs(ev.e) <= tol ? '' : ' (loose loops)') : '; will not lie flat here';
     const score = (ev.flat ? 0 : 10) + 2 * Math.abs(ev.e) + (tr ? 0.6 : 0) + targetCost(ev.diameterMm, opts)
       + (lastTwo.length === 2 && lastTwo.every((x) => x === id) ? 0.8 : 0) + (m.texture === 'edge' ? 0.3 : 0) - 0.08 * grammar;
@@ -168,7 +173,7 @@ export function suggestNext(spec: DoilySpec, params: ParamSet, opts: SuggestOpti
   motifs.sort((a, b) => a.score - b.score || a.id.localeCompare(b.id));
 
   // ---- finishing edges
-  const edges: { label: string; add: RoundSpec[]; why: string }[] = [
+  const edges: { label: string; add: RoundSpec[]; why: string }[] = mandala ? MANDALA_EDGES : [
     { label: 'Picot edge', add: [{ motif: 'picot' }], why: 'the classic finish: sc and a picot in every loop' },
     { label: 'Scalloped edge', add: [{ motif: 'fans', params: { form: 'scallop' } }], why: 'graduated scallops, a soft rounded rim' },
     { label: 'Shells + picots', add: [{ motif: 'fans', params: { form: 'shell' } }, { motif: 'picot' }], why: 'shell fans, then picots on top — a richer border' },
@@ -186,7 +191,9 @@ export function suggestNext(spec: DoilySpec, params: ParamSet, opts: SuggestOpti
 
   // ---- next three rounds, three styles
   const lace = last.iface.kind === 'lace';
-  const styles: { style: Suggestion['style'] & string; label: string; why: string; options: RoundSpec[][] }[] = [
+  const styles: { style: Suggestion['style'] & string; label: string; why: string; options: RoundSpec[][] }[] = mandala
+    ? MANDALA_CONTINUATIONS.map((c) => ({ style: c.style, label: c.label, why: c.why, options: lace ? c.lace : c.solid }))
+    : [
     {
       style: 'lacy', label: 'Lacy', why: 'open loops that keep the doily light',
       options: lace

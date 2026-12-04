@@ -47,7 +47,38 @@ const EXPECTED: Record<string, string> = {
   'teaching-ruffle-shell-doily': 'C12',
   'uk-terms-wheel-16': 'D16',
   'wheel-mesh-centrepiece-8': 'C8',
+  // vintage (public domain, 1847–1915; detected values recorded as they are)
+  'vintage-beeton-doyley-rosette-11': 'C11',
+  // genuine: the 4-fold centre (Rnds 1–4, 24 → 68 sts) ends in a 34-mesh edge with 17 loops; 17 is odd → C1
+  'vintage-beeton-doyley-rosette-4': 'C1',
+  // genuine, as the notes say: 6-fold to Rnd 4, then 39 loops round 156 sts (39 = 3 · 13) → C3
+  'vintage-beeton-doyley-rosette-6': 'C3',
+  'vintage-beeton-doyley-rosette-8': 'C8',
+  // genuine: 14 → 21 sts (7-fold), Rnd 3's 9 increases over 21 (editorial spread), a 6-fold body,
+  // 16 points in Rnd 10 — 7, 6 and 16 have no common repeat; "16" names the star's points
+  'vintage-beeton-doyley-star-16': 'C1',
+  'vintage-beeton-doyley-trefoil-3': 'C3',
+  'vintage-beeton-doyley-wheel-10': 'D10',
+  'vintage-dillmont-coloured-star-6': 'C6',
+  'vintage-kerzman-rosette-8': 'C8',
+  'vintage-lambert-star-bottom-7': 'C7',
+  // printer's error kept (Rnd 2 "Ch 5" where every other space is ch 3, notes item 1) and the
+  // printed round starts of Rnds 3 and 5 ("Ch 3, 3 t over first ch": the counting ch 3 stands on the
+  // join, beside the space the others fill with 4 t) are reported as defects; even without them the
+  // 10/20-fold centre and the 16 points of Rnd 6 on would only share a 2-fold repeat
+  'vintage-priscilla-irish-doily-16': 'C1',
+  // genuine: 15-fold to Rnd 14 (240 sts), then 48 ch-12 loops (48 = 3 · 16) → C3
+  'vintage-priscilla-plate-doily-15': 'C3',
+  'vintage-priscilla-star-medallion-8': 'C8',
 };
+
+/** Files whose name's "-N" is not the order of the whole piece (see EXPECTED). */
+const NAME_ORDER_EXCEPTIONS = [
+  'picot-coaster-24', 'solid-centre-lace-border-24', 'vintage-beeton-doyley-rosette-4', 'vintage-beeton-doyley-rosette-6',
+  'vintage-beeton-doyley-star-16', 'vintage-priscilla-irish-doily-16', 'vintage-priscilla-plate-doily-15',
+];
+/** Defects the analysis reports in corpus files (faithful copies of the original, see EXPECTED). */
+const EXPECTED_DEFECTS: Record<string, number> = { 'vintage-priscilla-irish-doily-16': 3 };
 
 describe('analyzeSymmetry on fixtures and corpus', () => {
   const files = [
@@ -67,10 +98,10 @@ describe('analyzeSymmetry on fixtures and corpus', () => {
       expect(report.summary[0]).toMatch(/^Whole piece/);
       // the name's "-N" is the order of the piece, except where documented above
       const m = /-(\d+)$/.exec(name);
-      if (m && !['picot-coaster-24', 'solid-centre-lace-border-24'].includes(name)) {
+      if (m && !NAME_ORDER_EXCEPTIONS.includes(name)) {
         expect(report.order).toBe(Number(m[1]));
       }
-      expect(report.defects).toEqual([]);
+      expect(report.defects.length).toBe(EXPECTED_DEFECTS[name] ?? 0);
     });
   }
 
@@ -203,5 +234,80 @@ describe('spirals and rows', () => {
     const { report } = analyze('title: r\nFoundation: ch 11.\nRow 1: sc in 2nd ch from hook, sc in each ch across. (10)\nRow 2: ch 1, sc in each st across. (10)\n');
     expect(report.applicable).toBe(false);
     expect(report.group).toBe('C1');
+  });
+});
+
+describe('analyzeSymmetry on multi-piece patterns (projects)', () => {
+  const PROJ = `${FIX}extra/projects/`;
+  const proj = (n: string) => readFileSync(`${PROJ}${n}.cro`, 'utf8');
+  const granny = proj('project_granny_2x2_jayg');
+  const hexDef = proj('project_hex_3_jayg').replace(/make Motif[\s\S]*$/, '');
+  const group = (text: string) => analyze(text).report;
+
+  it('each definition: the group of the definition worked on its own (joins do not break it)', () => {
+    for (const f of readdirSync(PROJ).filter((x) => x.endsWith('.cro'))) {
+      const text = readFileSync(PROJ + f, 'utf8');
+      const r = group(text);
+      expect(r.pieces, f).toBeTruthy();
+      // the definition compiled as a single-piece pattern
+      for (const e of r.pieces!) {
+        const lines = text.split('\n');
+        const at = lines.indexOf(`piece ${e.def}:`);
+        if (at < 0) continue;
+        let end = at + 1;
+        while (end < lines.length && !/^(piece |make |assembly:|seam|border)/.test(lines[end])) end++;
+        if (lines.slice(at + 1, end).some((l) => /\balong side\b/.test(l))) continue; // explicit joins: not a pattern on its own
+        const head = text.split(/^piece /m)[0].replace(/^join:.*$/m, '');
+        const body = lines.slice(at + 1, end).filter((l) => !/^shape:\s*(half|quarter)/.test(l)).join('\n');
+        const single = analyze(`${head}\n${body}\n`).report;
+        expect(e.group, `${f} ${e.def}`).toBe(single.applicable ? single.group : 'rows');
+      }
+    }
+  });
+  it('grids, strips and honeycombs built with `assembly:` have the groups of their layouts', () => {
+    const cases: [string, string][] = [
+      ['grid 2 x 2', 'D4'], ['grid 3 x 3', 'D4'], ['grid 3 x 4', 'D2'], ['grid 4 x 1', 'D2'], ['grid 1 x 1', 'D4'],
+    ];
+    for (const [g, want] of cases) expect(group(granny.replace('grid 2 x 2', g)).assembly!.group, g).toBe(want);
+    expect(group(granny.replace('grid 2 x 2 of Square, joined as you go.', 'grid 3 x 3 of Square; seams sc (C).')).group).toBe('D4');
+    expect(group(`${hexDef}assembly: honeycomb 3 x 2 of Hexagon, joined as you go.\n`).group).toBe('D1');
+    expect(group(`${hexDef}assembly: honeycomb 1 x 1 of Hexagon, joined as you go.\n`).group).toBe('D6');
+    // three hexagons round a point: 3-fold; the different colourway of Motif 2 leaves one mirror
+    const tri = group(proj('project_hex_3_jayg')).assembly!;
+    expect(tri.group).toBe('D3');
+    expect(tri.colorGroup).toBe('D1');
+  });
+  it('colourways: a checkerboard keeps D4 and repeats diagonally; a stray colourway is reported', () => {
+    const corpus = group(readFileSync(`${CORPUS}projects/granny-blanket-3x3-jayg.cro`, 'utf8')).assembly!;
+    expect(corpus.colorGroup).toBe('D4');
+    expect(corpus.colorPeriods!.every((p) => Math.abs(p.across) === 1 && Math.abs(p.down) === 1)).toBe(true);
+    // a 4 x 4 grid of make lines (placed by the planner's `place`), every motif plain but one
+    const makes: string[] = [];
+    const places: string[] = [];
+    for (let i = 0; i < 16; i++) {
+      const c = i % 4, r = Math.floor(i / 4);
+      makes.push(`make Motif ${i + 1}: Square${i === 9 ? ', colours A=B B=A' : ''}.`);
+      places.push(`Motif ${i + 1} at ${c * 80},${r * 80}`);
+    }
+    const t = `${granny.replace(/assembly:.*$/m, '')}\n${makes.join('\n')}\nassembly: place ${places.join('; ')}.\n`;
+    const r = group(t);
+    expect(r.assembly!.group).toBe('D4');
+    // (Motif 10 sits on the anti-diagonal: that mirror survives)
+    expect(r.assembly!.colorGroup).toBe('D1');
+    expect(r.defects.map((d) => d.message)).toContain('Motif 10 breaks the colourway pattern (the others repeat regularly).');
+  });
+  it('a piece that touches a neighbour without being joined to it is a defect', () => {
+    const t = granny.replace('assembly: grid 2 x 2 of Square, joined as you go.', [
+      'make Motif 1: Square.', 'make Motif 2: Square, joining side 4 to side 2 of Motif 1.',
+      'make Motif 3: Square, joining side 1 to side 3 of Motif 2.', 'make Motif 4: Square, joining side 2 to side 4 of Motif 3.',
+      'assembly: place Motif 1 at 0,80; Motif 2 at 80,80; Motif 3 at 80,0; Motif 4 at 0,0.',
+    ].join('\n'));
+    const r = group(t);
+    expect(r.defects.map((d) => d.message)).toContain('Motif 4 is not joined on side 1 to Motif 1, though they touch there.');
+  });
+  it('a single-piece report has no project fields', () => {
+    const r = analyze(fixture('simple_doily')).report;
+    expect(r.pieces).toBeUndefined();
+    expect(r.assembly).toBeUndefined();
   });
 });

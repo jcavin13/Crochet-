@@ -130,3 +130,17 @@ and re-read when the theme changes (`useSettings((s) => s.theme)` plus `prefers-
 * Screenshots: add your routes to `ROUTES` in `app/scripts/screenshots.mjs`, then
   `npm run build && node scripts/screenshots.mjs <name>`; output in `docs/screenshots/`.
 * Unit tests: `*.test.ts(x)` next to the code (vitest, node environment — no DOM).
+
+## Motif projects (`features/motif/layout`)
+
+The layout planner's Results are built on the compiled project (`core/motif/layout` emit.ts +
+compiled.ts), run off the main thread by `useProjectCheck` (`project.worker.ts`; a 8 × 10 granny
+throw is ≈ 24 000 nodes, ≈ 0.5 s with the checks): the verified badge (`CheckBanner`, errors
+tappable to their motifs), checked numbers and yarn (`CheckedNumbers`), the pattern
+(`PatternCard`: definitions, how each motif joins, seams, border, full notation; copy / .cro /
+print / save / open in Editor, Chart, 3D, Counter), the assembled chart and 3D (`ProjectViews`,
+whole or labelled patch), and the join fit per seam on the preview (`LayoutPreview fit`). The
+Design tab's "Try a 2 × 2 join" (`design/TryJoin.tsx`) compiles four copies on the main thread
+(tiny). The blanket studio's motif mode compiles the same kind of project in its worker
+(`features/blanket/withProject.ts` → `core/blanket/motifProject.ts`).
+

@@ -54,6 +54,7 @@ class Network:
     spines: list = field(default_factory=list)  # crolab.spine.Spine per spine (SPEC_NOTES N5)
     pointed_loops: list = field(default_factory=list)  # crolab.spine.PointedLoop (SPEC_NOTES N6)
     outline: object = None  # crolab.outline.Outline: rows / borders / polygons (SPEC_NOTES N8-N10)
+    project: object = None  # crolab.project.ProjectNet: multi-piece patterns (SPEC_NOTES N11-N15)
 
     @property
     def m(self) -> int:
@@ -360,9 +361,13 @@ DEFAULT_VARIANT = "metric"
 def build_network(pattern: dict, params: StitchParams | None = None, config: dict | None = None,
                   variant: str = DEFAULT_VARIANT) -> Network:
     assert variant in VARIANTS, variant
-    g = Graph(pattern)
     params = params or select_set(pattern)
     cfg = config or load_sim_config()
+    if pattern["graph"].get("pieces"):
+        # a project: the pieces' own networks + join, seam and border springs (SPEC_NOTES N11-N15)
+        from .project import build_project_network
+        return build_project_network(pattern, params, cfg, build_network)
+    g = Graph(pattern)
     n = g.n
     types = [nd["type"] for nd in g.nodes]
     eff = [g.effective_type(i) for i in range(n)]

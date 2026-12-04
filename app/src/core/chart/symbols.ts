@@ -125,6 +125,7 @@ export function glyph(n: ChartNode, o: SymbolOptions = {}): Glyph {
   const set = o.set ?? 'cyc';
   const K = o.scale ?? 1;
   const T: Pt = { x: n.x, y: n.y };
+  if (n.symbol.seam) return seamGlyph(n, o, K);
   switch (n.kind) {
     case 'chain':
     case 'tch':
@@ -133,10 +134,12 @@ export function glyph(n: ChartNode, o: SymbolOptions = {}): Glyph {
       const k = Math.min(1, n.scale ?? 1);
       return { stroke: ellipse(T, SYM.chRx * k * K, SYM.chRy * Math.max(0.8, k) * K, n.rot), fill: '' };
     }
-    case 'slst':
+    case 'slst': {
+      const J = n.joinMark ? 1.5 : 1;
       return set === 'jis'
-        ? { stroke: '', fill: ellipse(T, 0.13 * K, 0.072 * K, n.rot) }
-        : { stroke: '', fill: circle(T, SYM.dot * K) };
+        ? { stroke: '', fill: ellipse(T, 0.13 * K * J, 0.072 * K * J, n.rot) }
+        : { stroke: '', fill: circle(T, SYM.dot * K * J) };
+    }
     case 'picot': {
       const out = { x: Math.cos(n.rot), y: Math.sin(n.rot) };
       const chains = n.symbol.size ?? 3;
@@ -275,6 +278,37 @@ function stitchGlyph(n: ChartNode, o: SymbolOptions, K = 1): Glyph {
   return { stroke, fill };
 }
 
+/**
+ * A seam stitch of a multi-piece pattern (spec/project.md 4), on the seam line with a leg into
+ * each piece: an sc seam's ×, a sl st seam's dot, both with thin legs to the two stitches they
+ * join; a sewn stitch (whip stitch, mattress) as a short oblique tick across the seam line, so a
+ * sewn seam reads as a row of slanted ticks.
+ */
+function seamGlyph(n: ChartNode, o: SymbolOptions, K = 1): Glyph {
+  const T: Pt = { x: n.x, y: n.y };
+  const a = n.legs[0] ?? add(T, { x: Math.cos(n.rot), y: Math.sin(n.rot) }, -0.45);
+  const b = n.legs[1] ?? add(T, { x: Math.cos(n.rot), y: Math.sin(n.rot) }, 0.45);
+  const d = norm(sub(b, a));
+  const q = perpOf(d);
+  const kind = n.symbol.seam;
+  if (kind === 'sewn') {
+    const h = Math.max(0.28, len(sub(b, a)) / 2 + 0.12);
+    return { stroke: line(add(add(T, d, -h), q, -0.2 * Math.min(K, 1.4)), add(add(T, d, h), q, 0.2 * Math.min(K, 1.4))), fill: '' };
+  }
+  const r = kind === 'sc' ? 0.15 * Math.min(K, 1.4) : SYM.dot * K;
+  let stroke = '';
+  const la = len(sub(T, a)), lb = len(sub(b, T));
+  if (la > r + 0.12) stroke += line(add(a, d, 0.06), add(T, d, -(r + 0.04)));
+  if (lb > r + 0.12) stroke += line(add(T, d, r + 0.04), add(b, d, -0.06));
+  if (kind === 'sc') {
+    const k = r * 0.7071;
+    if ((o.sc ?? 'x') === 'plus') stroke += line({ x: T.x - r, y: T.y }, { x: T.x + r, y: T.y }) + line({ x: T.x, y: T.y - r }, { x: T.x, y: T.y + r });
+    else stroke += line({ x: T.x - k, y: T.y - k }, { x: T.x + k, y: T.y + k }) + line({ x: T.x - k, y: T.y + k }, { x: T.x + k, y: T.y - k });
+    return { stroke, fill: '' };
+  }
+  return { stroke, fill: circle(T, r) };
+}
+
 function smallX(c: Pt, d: Pt, K = 1): string {
   const q = perpOf(d);
   const a = 0.11 * Math.min(K, 1.4);
@@ -312,6 +346,8 @@ export interface LegendEntry {
 export function legendName(spec: SymbolSpec, terms: Terms): { abbr: string; name: string } {
   const full = terms === 'UK' ? FULL_UK : FULL_US;
   const nm = (t: StitchType) => nameOf(t, terms);
+  if (spec.seam === 'sewn') return { abbr: 'sewn seam', name: 'whip stitch / mattress stitch, sewn with a needle (one tick per stitch)' };
+  if (spec.seam) return { abbr: `${nm(spec.seam === 'sc' ? 'sc' : 'slst')} seam`, name: `${spec.seam === 'sc' ? full.sc : 'slip stitch'} worked through both pieces (seam)` };
   switch (spec.base) {
     case 'ch': return { abbr: 'ch', name: 'chain' };
     case 'slst': return { abbr: nm('slst'), name: 'slip stitch' };
@@ -363,6 +399,12 @@ export function legendEntries(layout: ChartLayout, terms: Terms = 'US', upto?: n
  */
 export function sampleGlyph(spec: SymbolSpec, o: SymbolOptions = {}, heightUnits = 1.9): Glyph {
   if (spec.key === 'mr') return magicRingGlyph(0.45);
+  if (spec.seam) {
+    return glyph({
+      id: 0, round: 0, kind: 'stitch', type: spec.base, symbol: spec, x: 0, y: 0, rot: 0,
+      legs: [{ x: -0.6, y: 0 }, { x: 0.6, y: 0 }], cx: 0, cy: 0, s: 0, course: true, r: 0,
+    }, o);
+  }
   const h = spec.base === 'sc' ? 0.95 : spec.base === 'hdc' ? 1.3 : spec.base === 'tr' ? 2.2 : spec.base === 'dtr' ? 2.5 : heightUnits;
   const top = { x: 0, y: -h / 2 - 0.1 };
   const bottom = h / 2 + 0.1;

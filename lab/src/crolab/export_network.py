@@ -43,8 +43,18 @@ TINY = SPEC_DIR / "examples" / "tiny.graph.json"
 EXTRA_DIR = FIXTURES_DIR / "extra"
 
 
+#: multi-piece projects (spec/project.md; compiled by the app's `npm run fixtures`), scanned
+#: deliberately in their own folder: their references pin SPEC_NOTES N11-N16 / P10-P11, with the
+#: full spring list and a project placement record (`project_placement_record`)
+PROJECTS_DIR = EXTRA_DIR / "projects"
+
+
 def extra_sources() -> list[tuple[str, Path]]:
     return [(p.name[: -len(".graph.json")], p) for p in sorted(EXTRA_DIR.glob("*.graph.json"))]
+
+
+def project_sources() -> list[tuple[str, Path]]:
+    return [(p.name[: -len(".graph.json")], p) for p in sorted(PROJECTS_DIR.glob("*.graph.json"))]
 
 
 def sources() -> list[tuple[str, Path]]:
@@ -141,10 +151,97 @@ def all_records() -> dict[str, dict]:
         rec = record(name, pat, full=True)
         rec["placement"] = placement_record(pat)
         out[name] = rec
+    for name, p in project_sources():
+        pat = G.load(p)
+        rec = record(name, pat, full=True)
+        rec["project_placement"] = project_placement_record(pat)
+        out[name] = rec
     return out
 
 
+def all_patterns() -> dict[str, dict]:
+    """Every pattern that has a reference network file, by name."""
+    out = {name: G.load(p) for name, p in sources()}
+    out.update({name: G.load(p) for name, p in extra_sources()})
+    out.update({name: G.load(p) for name, p in project_sources()})
+    return out
+
+
+def _rows_to_array(rows) -> np.ndarray:
+    return np.array([[np.nan] * 3 if r is None else r for r in rows], dtype=float)
+
+
+def _moved(after_ref: dict, X: np.ndarray, tol: float = 1e-5) -> list[str]:
+    return [k for k, v in after_ref.items() if max(abs(float(X[int(k)][c]) - v[c]) for c in range(3)) > tol]
+
+
+def placement_replay_diff(pattern: dict, ref: dict) -> list[str]:
+    """Is the committed placement record still what the placement code produces?
+
+    The stored "before" state is a RELAXED state, and relaxation lands a few 1e-3 mm apart on
+    different CPUs (the spring network is multistable; seen on GitHub's runners), so re-simulating
+    it and comparing the placed nodes fails on some machines. Placement itself is a deterministic
+    function of "before": replay it from the STORED "before" and compare with the stored "after".
+    This is exactly what the TypeScript parity test does with the same file."""
+    from .params import load_sim_config
+    from .sim import _Placer
+    out: list[str] = []
+    cfg = load_sim_config()
+    if "placement" in ref:
+        rec = ref["placement"]
+        net = build_network(pattern, None, cfg)
+        pl = _Placer(net, cfg)
+        pl.X = _rows_to_array(rec["before"])
+        new = pl.place_round(int(rec["round"]))
+        if {str(i) for i in new} != set(rec["after"]):
+            out.append("placement: nodes differ")
+        else:
+            bad = _moved(rec["after"], pl.X)
+            if bad:
+                out.append(f"placement: {len(bad)} nodes moved (first {bad[0]})")
+    if "project_placement" in ref:
+        from .project import piece_transform, place_piece
+        rec = ref["project_placement"]
+        net = build_network(pattern, None, cfg)
+        if "piece" in rec:
+            part = rec["piece"]
+            pn = net.project.nets[int(part["piece"])]
+            X = _rows_to_array(part["before"])
+            Y = _rows_to_array(part["local"])
+            T = piece_transform(net, pn, Y, X)
+            placed = place_piece(net, pn, Y, X, T)
+            if {str(q) for q in placed} != set(part["after"]):
+                out.append("project_placement.piece: nodes differ")
+            else:
+                bad = _moved(part["after"], X)
+                if bad:
+                    out.append(f"project_placement.piece: {len(bad)} nodes moved (first {bad[0]})")
+        if "round" in rec:
+            part = rec["round"]
+            pl = _Placer(net, cfg)
+            pl.X = _rows_to_array(part["before"])
+            new = pl.place_round(int(part["round"]))
+            if {str(q) for q in new} != set(part["after"]):
+                out.append("project_placement.round: nodes differ")
+            else:
+                bad = _moved(part["after"], pl.X)
+                if bad:
+                    out.append(f"project_placement.round: {len(bad)} nodes moved (first {bad[0]})")
+    return out
+
+
+def reference_diff(name: str, pattern: dict, ref: dict) -> list[str]:
+    """Differences between a committed reference file and what the current code produces:
+    the spring network is rebuilt and compared (it does not depend on any relaxation); the
+    placement records are replayed from their stored inputs (see placement_replay_diff)."""
+    cur = record(name, pattern, full="springs" in ref)
+    static = {k: v for k, v in ref.items() if k not in ("placement", "project_placement")}
+    return network_diff(cur, static) + placement_replay_diff(pattern, ref)
+
+
 def path_for(name: str) -> Path:
+    if any(n == name for n, _ in project_sources()):
+        return PROJECTS_DIR / f"{name}.network.json"
     if any(n == name for n, _ in extra_sources()):
         return EXTRA_DIR / f"{name}.network.json"
     return FIXTURES_DIR / f"{name}.network.json"
@@ -173,6 +270,40 @@ def placement_record(pattern: dict) -> dict:
     return {"round": R - 1,
             "before": [None if np.isnan(row[0]) else [rd(v) for v in row] for row in before],
             "after": {str(i): [rd(v) for v in pl.X[i]] for i in new}}
+
+
+def project_placement_record(pattern: dict) -> dict:
+    """Placement check of a project (SPEC_NOTES P10-P11) for the TypeScript sim. The lab grows the
+    project (gtol 1e-6 per step) and records (a) for the last piece (role "piece"): the positions
+    before it ("before", NaN rows as null), the piece grown alone in its own frame ("local", its
+    standalone particle order) and its particles right after the rigid placement ("after", global
+    {id: [x, y, z]}); (b) for the first seam or border round, if any: "before" and "after" of
+    placeRound (P9 round the assembly, P10). The app test runs its own pieceTransform / placePiece
+    and placeRound on the same inputs and compares within 1e-6."""
+    from .params import load_sim_config
+    from .project import simulate_project
+    cfg = load_sim_config()
+    net = build_network(pattern, None, cfg)
+    trace: dict = {}
+    simulate_project(net, cfg, 1e-6, 1e-6, trace=trace)
+    rd = lambda v: round(float(v), 9)  # noqa: E731
+
+    def rows(X):
+        return [None if np.isnan(row[0]) else [rd(v) for v in row] for row in X]
+    out: dict = {}
+    pieces = trace.get("pieces", {})
+    if pieces:
+        k = max(pieces)
+        before, Y, T, after = pieces[k]
+        out["piece"] = {"piece": int(k), "before": rows(before), "local": rows(Y),
+                        "after": {str(q): [rd(v) for v in x] for q, x in sorted(after.items())}}
+    rounds = trace.get("rounds", {})
+    if rounds:
+        r = min(rounds)
+        before, after = rounds[r]
+        out["round"] = {"round": int(r), "before": rows(before),
+                        "after": {str(q): [rd(v) for v in x] for q, x in sorted(after.items())}}
+    return out
 
 
 def debug_dump(name: str) -> dict:
@@ -213,19 +344,28 @@ def main(argv=None) -> int:
         return 0
     bad = 0
     total = 0
+    if a.check:
+        # The spring network is rebuilt and compared numerically (TypeScript parity tolerances,
+        # docs/review.md R11); placement records are replayed from their stored inputs, because
+        # re-simulating the relaxed "before" state is CPU-dependent (see placement_replay_diff).
+        for name, pat in all_patterns().items():
+            p = path_for(name)
+            if not p.exists():
+                print(f"{name:28s} STALE: missing")
+                bad += 1
+                continue
+            ref = json.loads(p.read_text(encoding="utf-8"))
+            diff = reference_diff(name, pat, ref)
+            bad += bool(diff)
+            print(f"{name:28s} {'ok' if not diff else 'STALE: ' + '; '.join(diff[:3])}")
+        return 1 if bad else 0
     for name, rec in all_records().items():
         text = dumps(rec)
         total += len(text)
         p = path_for(name)
         kind = "full" if "springs" in rec else "summary"
-        if a.check:
-            # numeric comparison (TypeScript parity tolerances), not bytes: docs/review.md R11
-            cur = p.read_text(encoding="utf-8") if p.exists() else None
-            diff = network_diff(rec, json.loads(cur)) if cur is not None else ["missing"]
-            ok = not diff
-            bad += not ok
-            state = ("ok" if cur == text else "ok (within tolerance)") if ok else "STALE: " + "; ".join(diff[:3])
-            print(f"{name:20s} {kind:8s} {rec['n_springs']:6d} springs  {state}")
+        if False:
+            pass
         else:
             p.write_text(text, encoding="utf-8")
             print(f"{name:20s} {kind:8s} {rec['n_springs']:6d} springs  {len(text):8d} B")

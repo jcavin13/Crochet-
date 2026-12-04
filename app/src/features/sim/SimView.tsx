@@ -10,13 +10,15 @@ import { Component, Suspense, lazy, useEffect, useMemo, useState, type ReactNode
 import type { Pattern } from '@/core/graph';
 import { analyzeFlatness, type RoundClass } from '@/core/flatness';
 import { paramsFor, type ParamSet } from '@/core/params';
-import { outlinePins, type BlockPin, type BlockSummary, type Network, type RegionReport, type SimPhase } from '@/core/sim';
+import { outlinePins, projectPins, type BlockPin, type BlockSummary, type Network, type ProjectReport, type RegionReport, type SimPhase } from '@/core/sim';
 import { useSettings } from '@/store';
 import { SegmentedControl, ShapeBadge, Slider } from '@/ui';
 import type { MetricSummary } from './protocol';
 import { regionsSentence } from './explain';
 import { SvgView } from './SvgView';
-import { buildTopology, readPalette, rotationToY, strainScale, type ColorBy, type ColorInputs, type Palette } from './topology';
+import { buildTopology, hexRgb, readPalette, rotationToY, strainScale, type ColorBy, type ColorInputs, type Palette } from './topology';
+import { colorOf, hasColors } from '@/core/graph';
+import { roundProgressLabel } from '@/core/project';
 import { useSimulation, type SimMode } from './useSimulation';
 import './sim.css';
 
@@ -45,6 +47,8 @@ export interface SimStatus {
    * rounds — core/sim `regionShape` of the relaxed full piece; undefined for other pieces.
    */
   regions?: RegionReport;
+  /** A project (several pieces): pieces' shapes, join verdicts, the border (core/sim projectReport). */
+  project?: ProjectReport;
 }
 
 /**
@@ -69,6 +73,8 @@ export interface SimViewProps {
   blocked?: boolean;
   /** Node to emphasise. */
   highlightNode?: number;
+  /** Nodes to emphasise together (a tapped join of a project); the rest is dimmed. */
+  focusNodes?: number[];
   /** Show the built-in controls (round slider, relaxed/blocked toggle). Default false: bare canvas. */
   controls?: boolean;
   className?: string;
@@ -160,7 +166,7 @@ export function usePalette(): Palette {
 const fmt = (x: number) => x.toFixed(2);
 
 export function SimView(props: SimViewProps) {
-  const { pattern, controls = false, className, style, highlightNode, colorBy = 'round', onStatus, resetViewKey, forceSvg } = props;
+  const { pattern, controls = false, className, style, highlightNode, colorBy = 'round', onStatus, resetViewKey, forceSvg, focusNodes } = props;
   const params = props.params ?? paramsFor(pattern);
   const nRounds = pattern.graph.rounds.length;
   // built-in controls own their state, seeded from the props
@@ -195,8 +201,9 @@ export function SimView(props: SimViewProps) {
   const [elevation, setElevation] = useState(55);
   // a flat piece with an outline (rows, a border, a polygon) is shown from straight above
   // (an outlined piece that waves or puckers somewhere: from an angle, so the waves show)
-  const outlined = !!network?.outline;
-  const regionsFlat = frame?.regions ? frame.regions.overall === 'flat' : true;
+  // a flat assembly of pieces is shown from straight above too
+  const outlined = !!network?.outline || !!network?.project;
+  const regionsFlat = frame?.regions ? frame.regions.overall === 'flat' : frame?.project ? frame.project.assembly.class === 'flat' : true;
   useEffect(() => {
     if (fm && frame && frame.step.shownRound === nRounds - 1) setElevation(fm.class === 'flat' ? (outlined ? (regionsFlat ? 88 : 38) : 58) : 28);
   }, [fm, frame, nRounds, outlined, regionsFlat]);
@@ -205,7 +212,19 @@ export function SimView(props: SimViewProps) {
   const [strain, setStrain] = useState<Float32Array | undefined>(undefined);
   useEffect(() => { if (frame?.strain) setStrain(frame.strain); }, [frame]);
   const sScale = useMemo(() => strainScale(strain, network?.slack), [strain, network]);
-  const colors = useMemo<ColorInputs>(() => ({ by: colorBy, palette, strain: colorBy === 'strain' ? strain : undefined, roundClass, strainScale: sScale, border: topology?.border }), [colorBy, palette, strain, roundClass, sScale, topology]);
+  // yarn colours (notation.md 3.10): each node in the colour it is worked in
+  const yarn = useMemo(() => {
+    if (colorBy !== 'yarn' || !hasColors(pattern.graph)) return undefined;
+    const pal = pattern.meta.palette ?? [];
+    const rgb = new Map(pal.map((e) => [e.key, hexRgb(e.hex)] as const));
+    return pattern.graph.nodes.map((n) => { const k = colorOf(pattern.graph, n.id); return k ? rgb.get(k) ?? null : null; });
+  }, [colorBy, pattern]);
+  const focusKey = focusNodes?.join(',') ?? '';
+  const focus = useMemo(() => (focusKey ? new Set(focusKey.split(',').map(Number)) : undefined), [focusKey]);
+  const colors = useMemo<ColorInputs>(() => ({
+    by: colorBy, palette, strain: colorBy === 'strain' ? strain : undefined, roundClass, strainScale: sScale, border: topology?.border, yarn,
+    piece: topology?.piece, focus,
+  }), [colorBy, palette, strain, roundClass, sScale, topology, yarn, focus]);
 
   const done = !!frame?.step.done;
   const phase: SimStatus['phase'] = error ? 'error' : frame ? frame.step.phase : 'starting';
@@ -214,13 +233,14 @@ export function SimView(props: SimViewProps) {
       phase, nRounds, roundsGrown: frame?.step.roundsGrown ?? 0, shownRound: frame?.step.shownRound ?? upto,
       metric: frame?.metric, block: frame?.block, error: error ?? undefined, mode, renderer: useGl ? 'webgl' : 'svg',
       nNodes: network?.nNodes ?? 0, accuracy: frame?.accuracy, converged: frame?.converged, strainScale: sScale, regions: frame?.regions,
+      project: frame?.project,
     });
-  }, [phase, frame?.step.roundsGrown, frame?.step.shownRound, frame?.metric, frame?.block, frame?.converged, frame?.regions, error, mode, useGl, nRounds, upto, network, onStatus, sScale]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [phase, frame?.step.roundsGrown, frame?.step.shownRound, frame?.metric, frame?.block, frame?.converged, frame?.regions, frame?.project, error, mode, useGl, nRounds, upto, network, onStatus, sScale]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fitKey = `${network ? network.nNodes : 0}|${resetViewKey ?? ''}|${blocked}|${done ? 'done' : 'live'}|${axis.join(',')}|${elev}`;
   const positions = frame?.positions ?? null;
   // a piece with an outline blocks to its reference outline (core/sim createSim); draw that outline
-  const autoPins = useMemo(() => (network && !props.pins?.length ? outlinePins(network) : null), [network, props.pins]);
+  const autoPins = useMemo(() => (network && !props.pins?.length ? (network.project ? projectPins(network) : outlinePins(network)) : null), [network, props.pins]);
   const pinsShown = props.pins?.length ? props.pins : autoPins;
   const overlaySegs = useMemo(() => props.overlay ?? (autoPins && network ? outlineOverlay(network) : null), [props.overlay, autoPins, network]);
   const overlay3 = useMemo(() => (blocked && done && positions && overlaySegs?.length && pinsShown?.length ? overlayToPiece(pinsShown, positions, overlaySegs) : null), [blocked, done, positions, overlaySegs, pinsShown]);
@@ -250,7 +270,7 @@ export function SimView(props: SimViewProps) {
         {solving && (
           <div className="sim-busy" role="status" aria-live="polite">
             <span className="sim-busy__spin" aria-hidden="true" />
-            {label} {frame && phase === 'growing' ? `round ${Math.min(frame.step.roundsGrown + 1, nRounds)} of ${nRounds}` : ''}
+            {label} {frame && phase === 'growing' ? roundProgressLabel(pattern.graph, Math.min(frame.step.roundsGrown, nRounds - 1)) : ''}
           </div>
         )}
       </div>
@@ -258,7 +278,7 @@ export function SimView(props: SimViewProps) {
         <div className="sim-controls">
           {nRounds > 1 && (
             <Slider label="Rounds" min={0} max={nRounds - 1} value={ownRound} onChange={setOwnRound}
-              format={(v) => `${pattern.graph.rounds[v]?.label ?? v + 1} of ${nRounds}`} />
+              format={(v) => roundProgressLabel(pattern.graph, v)} />
           )}
           <div className="sim-controls__row">
             <SegmentedControl label="Boundary" value={ownBlocked ? 'blocked' : 'relaxed'} onChange={(v) => setOwnBlocked(v === 'blocked')}

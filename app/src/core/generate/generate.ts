@@ -42,6 +42,8 @@ export function halveEntries(entries: Entry[]): Entry[] | null {
 }
 /** Candidates of a round re-scored by how well the next round can follow them. */
 const LOOKAHEAD = 10;
+/** Dense mandala rounds have fewer distinct good choices (and many more rounds): a shorter list. */
+const MANDALA_LOOKAHEAD = 10;
 
 interface Planned {
   motif: MotifId;
@@ -90,13 +92,15 @@ function ifaceOf(entries: Iface['entries']): Iface {
 }
 
 /** The transition a motif needs on this interface, if any. */
-function transitionFor(motif: MotifId, iface: Iface): MotifId | null {
+export function transitionFor(motif: MotifId, iface: Iface, mode: DoilySpec['mode'] = 'doily'): MotifId | null {
   const m = MOTIFS[motif];
   if (m.accepts.includes(iface.kind)) return null;
   if (iface.kind === 'ring') return 'centre';
-  if (iface.kind === 'solid') return 'mesh';
+  // a mandala opens solid fabric with a dense moss round (`sc, ch 1`), a doily with a chain-loop mesh
+  if (iface.kind === 'solid') return mode === 'mandala' ? 'moss' : 'mesh';
   return 'filler';
 }
+const OPENER_WORDS: Partial<Record<MotifId, string>> = { mesh: 'chain-loop mesh', moss: 'moss (sc, ch 1)' };
 
 export interface SolveOptions {
   /** Restrict to the first k user rounds (used by the random sampler to grow designs). */
@@ -113,8 +117,20 @@ const missed = (p: Planned) => p.pred.cls !== (p.aim === 'cup' ? 'cup' : p.aim);
  * backtrack: re-plan with the 2nd…6th choice at the round before it (or at it, or two before) and
  * keep the plan with the fewest missed rounds. Exposed for the random sampler and tests.
  */
-export function planDoily(spec: DoilySpec, params: ParamSet): Plan {
-  let best = planOnce(spec, params, new Map());
+export interface PlanOptions {
+  /** false: the greedy plan only (no backtracking on a missed round). */
+  backtrack?: boolean;
+  /**
+   * Keep the rounds a plan of the same spec's first `prefixLayers` layers made, and plan only the
+   * layers after them (used by the mandala suggestions: try a round on top of a long mandala
+   * without re-solving all of it).
+   */
+  prefix?: { plan: Plan; layers: number };
+}
+
+export function planDoily(spec: DoilySpec, params: ParamSet, opts: PlanOptions = {}): Plan {
+  let best = planOnce(spec, params, new Map(), opts.prefix);
+  if (opts.backtrack === false) return best;
   const bad = (pl: Plan) => pl.planned.filter(missed).length;
   const better = (a: Plan, b: Plan) => bad(a) < bad(b) || (bad(a) === bad(b) && a.score < b.score - 1e-9);
   for (let tries = 0; tries < 3 && bad(best) > 0; tries++) {
@@ -125,7 +141,7 @@ export function planDoily(spec: DoilySpec, params: ParamSet): Plan {
       for (let r = 1; r <= 5; r++) {
         const ov = new Map(best.overrides);
         ov.set(step, r);
-        const cand = planOnce(spec, params, ov);
+        const cand = planOnce(spec, params, ov, opts.prefix);
         if (better(cand, best)) { best = cand; improved = true; }
       }
       if (improved) break;
@@ -135,7 +151,7 @@ export function planDoily(spec: DoilySpec, params: ParamSet): Plan {
   return best;
 }
 
-function planOnce(spec: DoilySpec, params: ParamSet, overrides: Map<number, number>): Plan {
+function planOnce(spec: DoilySpec, params: ParamSet, overrides: Map<number, number>, prefix?: PlanOptions['prefix']): Plan {
   const n = Math.round(Math.min(MAX_SYMMETRY, Math.max(MIN_SYMMETRY, spec.symmetry)));
   const warnings: string[] = [];
   if (n !== spec.symmetry) warnings.push(`Symmetry ${spec.symmetry} is outside ${MIN_SYMMETRY}–${MAX_SYMMETRY}; using ${n}.`);
@@ -162,7 +178,10 @@ function planOnce(spec: DoilySpec, params: ParamSet, overrides: Map<number, numb
   /** Every candidate of a round, scored (lower is better). */
   const scoreAll = (rs: RoundSpec, aim: GeneratedRound['aim'], ifc: Iface, st: FlatState, index: number, prev?: { motif: MotifId; params: RoundParams }): Scored[] => {
     const n = reps;
-    const ctx: MotifCtx = { prev: ifc, repeats: n, index, heights, lacy, prevMotif: prev?.motif, prevParams: prev?.params, params };
+    const ctx: MotifCtx = {
+      prev: ifc, repeats: n, index, heights, lacy, prevMotif: prev?.motif, prevParams: prev?.params, params,
+      ...(spec.mode === 'mandala' ? { mandala: true, r: target.shape === 'flat' ? st.r : undefined } : {}),
+    };
     const out: Scored[] = [];
     for (const c of MOTIFS[rs.motif].candidates(ctx, rs.params ?? {})) {
       const entries = sectorEntries(c.ops);
@@ -195,14 +214,14 @@ function planOnce(spec: DoilySpec, params: ParamSet, overrides: Map<number, numb
     const ranked: { cand: Scored; comb: number }[] = [];
     const seen = new Set<string>();
     for (const cand of list) {
-      if (seen.size >= LOOKAHEAD) break;
+      if (seen.size >= (spec.mode === 'mandala' ? MANDALA_LOOKAHEAD : LOOKAHEAD)) break;
       const key = JSON.stringify(cand.entries) + cand.p.r.toFixed(3);
       if (seen.has(key)) continue;
       seen.add(key);
       let comb = cand.s;
       if (nxt) {
         const ifc = ifaceOf(cand.entries);
-        const tr = transitionFor(nxt.rs.motif, ifc);
+        const tr = transitionFor(nxt.rs.motif, ifc, spec.mode);
         const look = tr ? { motif: tr } : nxt.rs;
         const nl = scoreAll(look, tr ? 'flat' : nxt.aim, ifc, cand.p.next, planned.length + 1, { motif: rs.motif, params: cand.c.params });
         comb += nl.length ? nl[0].s : 100;
@@ -225,7 +244,18 @@ function planOnce(spec: DoilySpec, params: ParamSet, overrides: Map<number, numb
 
   let pendingDouble = false;
   const limit = spec.rounds.length ? total : 1;
-  for (let i = 0; i < limit; i++) {
+  let from = 0;
+  if (prefix && prefix.layers > 0 && prefix.layers <= total) {
+    const kept = prefix.plan.planned.filter((p) => p.source < prefix.layers);
+    const last = kept[kept.length - 1];
+    // only a contiguous prefix (the kept rounds come first in the plan)
+    if (last && kept.every((p, k) => prefix.plan.planned[k] === p)) {
+      planned.push(...kept);
+      iface = last.iface; state = last.pred.next; ringChains = prefix.plan.ringChains; reps = last.reps;
+      from = prefix.layers;
+    }
+  }
+  for (let i = from; i < limit; i++) {
     const rs = user[i];
     if (!MOTIFS[rs.motif]) { warnings.push(`Round ${i + 1}: unknown motif "${rs.motif}" — skipped.`); continue; }
     if (i > 0 && rs.motif === 'centre') { warnings.push(`Round ${i + 1}: a centre can only start the doily — skipped.`); continue; }
@@ -235,16 +265,18 @@ function planOnce(spec: DoilySpec, params: ParamSet, overrides: Map<number, numb
       else if (reps * 2 > MAX_REPEATS) warnings.push(`Round ${i + 1}: doubling would make ${reps * 2} repeats (at most ${MAX_REPEATS}).`);
       else { iface = ifaceOf(half); reps *= 2; pendingDouble = true; }
     }
-    const tr = transitionFor(rs.motif, iface);
+    const tr = transitionFor(rs.motif, iface, spec.mode);
     if (tr) {
-      place({ motif: tr }, true, i, tr === 'mesh' ? 'spaces' : tr === 'filler' ? 'stitches' : undefined);
-      if (tr !== 'centre') warnings.push(`${MOTIFS[rs.motif].label} needs ${tr === 'mesh' ? 'chain spaces' : 'stitches'} to work into, so a ${tr === 'mesh' ? 'chain-loop mesh' : 'straightening'} round was added before it.`);
+      const opens = tr === 'mesh' || tr === 'moss';
+      place({ motif: tr }, true, i, opens ? 'spaces' : tr === 'filler' ? 'stitches' : undefined);
+      if (tr !== 'centre') warnings.push(`${MOTIFS[rs.motif].label} needs ${opens ? 'chain spaces' : 'stitches'} to work into, so a ${opens ? OPENER_WORDS[tr] : 'straightening'} round was added before it.`);
     }
     if (place(rs, false, i)) continue;
     // no candidate fits this interface (e.g. alternating motifs on an odd number of spaces):
-    // open the fabric with a mesh round and try again
-    if (place({ motif: 'mesh' }, true, i, 'fit') && place(rs, false, i)) {
-      warnings.push(`${MOTIFS[rs.motif].label} did not fit the round below, so a chain-loop mesh round was added before it.`);
+    // open the fabric with a mesh round (a moss round in a mandala) and try again
+    const opener: MotifId = spec.mode === 'mandala' ? 'moss' : 'mesh';
+    if (place({ motif: opener }, true, i, 'fit') && place(rs, false, i)) {
+      warnings.push(`${MOTIFS[rs.motif].label} did not fit the round below, so a ${OPENER_WORDS[opener]} round was added before it.`);
       continue;
     }
     warnings.push(`Round ${i + 1} (${MOTIFS[rs.motif].label}): no way to work it here with these settings — skipped.`);
@@ -262,13 +294,30 @@ export function yarnOf(pattern: Pattern, params: ParamSet): { meters: number; gr
   return { meters: est.net.meters, grams: est.net.grams ?? 0 };
 }
 
-export function generateDoily(spec: DoilySpec, params: ParamSet): GenerateResult {
-  const terms = spec.terms ?? 'US';
-  const { planned, warnings, ringChains } = planDoily(spec, params);
-  const n = Math.round(Math.min(MAX_SYMMETRY, Math.max(MIN_SYMMETRY, spec.symmetry)));
-  const title = spec.title?.trim() || defaultTitle({ ...spec, symmetry: n });
+/**
+ * How a kind built on the doily engine writes its pattern (the mandala designer): its own header
+ * lines and a colour key per round, written on the round's label (`Rnd 3 (B):`, notation.md 3.10).
+ */
+export interface WriteHooks {
+  /** A plan already made for this spec (saves planning twice). */
+  plan?: Plan;
+  /** The header lines (everything before the blank line); replaces the doily header. */
+  header?: (ctx: { title: string; n: number; planned: Planned[] }) => string[];
+  /** Colour key the round starts in (written only where it changes), or undefined. */
+  roundColor?: (planIndex: number) => string | undefined;
+  /** Title when the spec has none. */
+  title?: (spec: DoilySpec, n: number) => string;
+}
 
-  const lines: string[] = [];
+export function generateDoily(spec: DoilySpec, params: ParamSet, hooks: WriteHooks = {}): GenerateResult {
+  const terms = spec.terms ?? 'US';
+  const plan = hooks.plan ?? planDoily(spec, params);
+  const { planned, ringChains } = plan;
+  const warnings = [...plan.warnings];
+  const n = Math.round(Math.min(MAX_SYMMETRY, Math.max(MIN_SYMMETRY, spec.symmetry)));
+  const title = spec.title?.trim() || (hooks.title ? hooks.title(spec, n) : defaultTitle({ ...spec, symmetry: n }));
+
+  let lines: string[] = [];
   lines.push('# Generated by the doily designer. Edit freely: it is ordinary notation.');
   lines.push(`title: ${title}`);
   lines.push(`terms: ${terms}`);
@@ -280,16 +329,21 @@ export function generateDoily(spec: DoilySpec, params: ParamSet): GenerateResult
     ? ` Intended shape: ${spec.target.shape === 'ruffle' ? 'ruffled edge' : 'bowl'} (last ${Math.max(1, spec.target.rounds ?? 2)} rounds deliberately ${spec.target.shape === 'ruffle' ? 'over' : 'under'}).`
     : ' Intended shape: flat.';
   lines.push(`notes: ${spec.notes ? spec.notes + ' ' : ''}${planned.map((p) => MOTIFS[p.motif].label.toLowerCase()).join(', ')}.${shapeNote}`);
+  if (hooks.header) lines = hooks.header({ title, n, planned });
   lines.push('');
 
   const roundLines: string[] = [];
+  let colorNow: string | undefined;
   planned.forEach((p, i) => {
     const body = writeRound({
       sector: p.cand.ops, repeats: p.reps, terms, prevLead: p.prevLead,
       ring: i === 0 ? { chains: ringChains } : undefined, fastenOff: i === planned.length - 1,
     });
     const count = countAnnotation(p.entries, p.reps, terms, picotCount(p.cand.ops));
-    roundLines.push(`Rnd ${i + 1}: ${body}. ${count}`);
+    const key = hooks.roundColor?.(i);
+    const label = key !== undefined && key !== colorNow ? `Rnd ${i + 1} (${key})` : `Rnd ${i + 1}`;
+    if (key !== undefined) colorNow = key;
+    roundLines.push(`${label}: ${body}. ${count}`);
   });
   const text = [...lines, ...roundLines].join('\n') + '\n';
 

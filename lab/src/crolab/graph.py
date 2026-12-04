@@ -136,3 +136,270 @@ def iter_fixture_names() -> Iterable[str]:
 
 def dumps(obj: Any) -> str:
     return json.dumps(obj, indent=1, ensure_ascii=False) + "\n"
+
+
+# ------------------------------------------------------------------------------------------
+# Multi-piece patterns ("projects", spec/project.md): a port of the piece queries of
+# app/src/core/project/pieces.ts (piecesOf, pieceOfNode, yarnPrev, yarnNext, isJoin, pieceView).
+# Every function also works on a single-piece graph, which is one implicit piece (id 0).
+# ------------------------------------------------------------------------------------------
+def _graph_dict(g) -> dict:
+    return g.pattern["graph"] if isinstance(g, Graph) else g
+
+
+def pieces(g) -> list[dict]:
+    """`piecesOf`: the pieces; a single-piece graph is one implicit piece covering everything."""
+    gd = _graph_dict(g)
+    if gd.get("pieces"):
+        return gd["pieces"]
+    n = len(gd["nodes"])
+    return [{"id": 0, "name": "Piece", "role": "piece", "firstRound": 0, "lastRound": len(gd["rounds"]) - 1,
+             "firstNode": 0 if n else -1, "lastNode": n - 1}]
+
+
+def is_project(g) -> bool:
+    return bool(_graph_dict(g).get("pieces"))
+
+
+def piece_of_round(g, r: int) -> int:
+    gd = _graph_dict(g)
+    return gd["rounds"][r].get("piece", 0) if 0 <= r < len(gd["rounds"]) else 0
+
+
+def piece_of_node(g, i: int) -> int:
+    """`pieceOfNode`."""
+    gd = _graph_dict(g)
+    return piece_of_round(gd, gd["nodes"][i]["round"]) if 0 <= i < len(gd["nodes"]) else 0
+
+
+def piece_of_anchor(g, a: dict) -> int:
+    gd = _graph_dict(g)
+    if "node" in a:
+        return piece_of_node(gd, a["node"])
+    return piece_of_round(gd, gd["spaces"][a["space"]]["round"])
+
+
+def yarn_prev(g, i: int):
+    """`yarnPrev`: the previous node along the yarn, None at the start of a piece."""
+    gd = _graph_dict(g)
+    if i <= 0 or i >= len(gd["nodes"]):
+        return None
+    if not gd.get("pieces"):
+        return i - 1
+    return i - 1 if piece_of_node(gd, i) == piece_of_node(gd, i - 1) else None
+
+
+def yarn_next(g, i: int):
+    """`yarnNext`: the next node along the yarn, None at the end of a piece."""
+    gd = _graph_dict(g)
+    if i < 0 or i + 1 >= len(gd["nodes"]):
+        return None
+    if not gd.get("pieces"):
+        return i + 1
+    return i + 1 if piece_of_node(gd, i) == piece_of_node(gd, i + 1) else None
+
+
+def is_join(g, i: int) -> bool:
+    """`isJoin`: some anchor of node i lies in another piece."""
+    gd = _graph_dict(g)
+    if not gd.get("pieces"):
+        return False
+    p = piece_of_node(gd, i)
+    return any(piece_of_anchor(gd, a) != p for a in gd["nodes"][i]["into"])
+
+
+def _node_counts(n: dict) -> bool:
+    """core/graph/targets `nodeCounts` (crolab.borders.node_counts)."""
+    from .borders import node_counts
+    return node_counts(n)
+
+
+def piece_view(g, piece_id: int) -> dict:
+    """`pieceView` (core/project/pieces.ts buildView, line by line): one piece as a standalone graph
+    with local ids. Returns {"graph", "nodes" (local -> global), "spaces" (local space -> global
+    anchor), "rounds" (local -> global), "local" (global -> local)}."""
+    gd = _graph_dict(g)
+    cache = _VIEWS.setdefault(id(gd), (gd, {}))[1]
+    if piece_id in cache:
+        return cache[piece_id]
+    v = _build_view(gd, piece_id)
+    cache[piece_id] = v
+    return v
+
+
+_VIEWS: dict = {}
+
+
+def _build_view(gd: dict, piece_id: int) -> dict:
+    ps = pieces(gd)
+    P = ps[piece_id] if 0 <= piece_id < len(ps) else None
+    nodes_g, spaces_g, rounds_g = gd["nodes"], gd["spaces"], gd["rounds"]
+    if not gd.get("pieces") or P is None:
+        ids = [n["id"] for n in nodes_g]
+        return {"graph": gd, "nodes": ids, "spaces": [{"space": s["id"]} for s in spaces_g],
+                "rounds": [r["index"] for r in rounds_g], "local": {i: i for i in ids}}
+    r0, n0 = P["firstRound"], P["firstNode"]
+    local: dict[int, int] = {}
+    gnodes: list[int] = []
+    if n0 >= 0:
+        for i in range(n0, P["lastNode"] + 1):
+            local[i] = len(gnodes)
+            gnodes.append(i)
+
+    def in_piece(a):
+        return piece_of_anchor(gd, a) == piece_id
+
+    def is_join_node(gid):
+        n = nodes_g[gid]
+        return len(n["into"]) > 0 and not any(in_piece(a) for a in n["into"])
+
+    def plain_ch(gid):
+        return 0 <= gid < len(nodes_g) and nodes_g[gid]["type"] == "ch" and not nodes_g[gid].get("role")
+
+    converted: set[int] = set()
+    dropped: set[int] = set()
+    for gid in gnodes:
+        if not is_join_node(gid):
+            continue
+        n = nodes_g[gid]
+        if P["role"] != "piece":
+            converted.add(gid)
+            continue
+        # the compiler records what the join slip stitch did (node.joinAt; core/project/pieces.ts)
+        if n.get("joinAt"):
+            (converted if n["joinAt"] == "chain" else dropped).add(gid)
+            continue
+        a = b = gid
+        while a - 1 >= P["firstNode"] and is_join_node(a - 1) and nodes_g[a - 1]["round"] == n["round"]:
+            a -= 1
+        while b + 1 <= P["lastNode"] and is_join_node(b + 1) and nodes_g[b + 1]["round"] == n["round"]:
+            b += 1
+
+        def same_round(x):
+            return 0 <= x < len(nodes_g) and nodes_g[x]["round"] == n["round"]
+        chain_next = (a - 1 >= P["firstNode"] and same_round(a - 1) and plain_ch(a - 1)) or \
+                     (b + 1 <= P["lastNode"] and same_round(b + 1) and plain_ch(b + 1))
+        if any("space" in x for x in n["into"]) or chain_next:
+            converted.add(gid)
+        else:
+            dropped.add(gid)
+    for gid in dropped:
+        local.pop(gid, None)
+    if dropped:
+        gnodes = []
+        local = {}
+        if n0 >= 0:
+            for i in range(n0, P["lastNode"] + 1):
+                if i not in dropped:
+                    local[i] = len(gnodes)
+                    gnodes.append(i)
+    rebuilt = {nodes_g[gid]["round"] for gid in converted} | {nodes_g[gid]["round"] for gid in dropped}
+    space_local: dict[int, int] = {}
+    spaces: list[dict] = []
+    space_global: list[dict] = []
+    for s in spaces_g:
+        if piece_of_round(gd, s["round"]) != piece_id or s["round"] in rebuilt:
+            continue
+        space_local[s["id"]] = len(spaces)
+        space_global.append({"space": s["id"]})
+        spaces.append({"id": len(spaces), "kind": s["kind"], "round": s["round"] - r0, "chains": [local[c] for c in s["chains"]]})
+
+    def map_anchor(a):
+        if "node" in a:
+            l = local.get(a["node"])
+            if l is None:
+                return None
+            return {"node": l, "part": a["part"]} if a.get("part") else {"node": l}
+        l = space_local.get(a["space"])
+        return None if l is None else {"space": l}
+    nodes: list[dict] = []
+    for gid in gnodes:
+        n = nodes_g[gid]
+        nid = len(nodes)
+        if gid in converted:
+            out = {"id": nid, "type": "ch", "round": n["round"] - r0, "into": []}
+            if n.get("color") is not None:
+                out["color"] = n["color"]
+            if n.get("src"):
+                out["src"] = n["src"]
+            nodes.append(out)
+            continue
+        into = [m for m in (map_anchor(a) for a in n["into"]) if m is not None]
+        out = dict(n)
+        out.update(id=nid, round=n["round"] - r0, into=into)
+        if out.get("tag") == "sewn":
+            del out["tag"]
+        nodes.append(out)
+    for gr in sorted(rebuilt):
+        R = rounds_g[gr]
+        if R["first"] < 0:
+            continue
+        run: list[int] = []
+
+        def flush():
+            if not run:
+                return
+            first_real = next((gnodes[l] for l in run if gnodes[l] not in converted), None)
+            anchor = {"node": gnodes[run[0]]}
+            if first_real is not None:
+                gs = next((s for s in spaces_g if s["round"] == gr and first_real in s["chains"]), None)
+                if gs is not None:
+                    anchor = {"space": gs["id"]}
+            spaces.append({"id": len(spaces), "kind": "chsp", "round": gr - r0, "chains": list(run)})
+            space_global.append(anchor)
+            run.clear()
+        ring_chains = {c for s in spaces_g if s["round"] == gr and s["kind"] == "ring" for c in s["chains"]}
+        for gi in range(R["first"], R["last"] + 1):
+            l = local.get(gi)
+            if l is None:
+                continue
+            nd = nodes[l]
+            if nd["type"] == "ch" and not nd.get("role") and gi not in ring_chains:
+                run.append(l)
+            else:
+                flush()
+        flush()
+        for s in spaces_g:
+            if s["round"] == gr and s["kind"] == "ring":
+                space_local[s["id"]] = len(spaces)
+                space_global.append({"space": s["id"]})
+                spaces.append({"id": len(spaces), "kind": "ring", "round": gr - r0, "chains": [local[c] for c in s["chains"]]})
+
+    def first_local(R):
+        for gi in range(R["first"], R["last"] + 1) if R["first"] >= 0 else []:
+            if gi in local:
+                return local[gi]
+        return -1
+
+    def last_local(R):
+        for gi in range(R["last"], R["first"] - 1, -1) if R["first"] >= 0 else []:
+            if gi in local:
+                return local[gi]
+        return -1
+    rounds: list[dict] = []
+    for R in rounds_g[r0:P["lastRound"] + 1]:
+        o = dict(R)
+        o.update(index=R["index"] - r0, first=first_local(R), last=last_local(R))
+        o.pop("piece", None)
+        cnt = 0
+        if o["first"] >= 0:
+            for k in range(o["first"], o["last"] + 1):
+                if _node_counts(nodes[k]):
+                    cnt += 1
+        o["stitchCount"] = cnt
+        rounds.append(o)
+    graph = {"nodes": nodes, "spaces": spaces, "rounds": rounds}
+    sh = P.get("shape")
+    if sh and not sh.get("part"):
+        s2 = {"n": sh["n"]}
+        if sh.get("rect"):
+            s2["rect"] = True
+        if sh.get("from") is not None:
+            s2["from"] = sh["from"] - r0
+        graph["shape"] = s2
+    return {"graph": graph, "nodes": gnodes, "spaces": space_global, "rounds": [r0 + i for i in range(len(rounds))], "local": local}
+
+
+def piece_graph(g, piece_id: int) -> dict:
+    """`pieceGraph`: the piece as a standalone graph dict."""
+    return piece_view(g, piece_id)["graph"]

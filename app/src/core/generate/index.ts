@@ -7,7 +7,8 @@
  *   MOTIFS / MOTIF_ORDER / motifInfo(id)               (the motif library, for UIs)
  */
 export type * from './types';
-export { generateDoily, planDoily, defaultTitle, MIN_SYMMETRY, MAX_SYMMETRY } from './generate';
+export { generateDoily, planDoily, defaultTitle, transitionFor, MIN_SYMMETRY, MAX_SYMMETRY } from './generate';
+export type { WriteHooks, PlanOptions } from './generate';
 export { randomSpec, surprise, prng } from './random';
 export type { RandomConstraints } from './random';
 export { PRESETS } from './presets';

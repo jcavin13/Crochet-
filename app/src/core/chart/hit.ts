@@ -2,6 +2,20 @@
 import { frameHeight } from './frames';
 import { outlineRadius } from './layout';
 import type { ChartLayout } from './types';
+import { unplacePt } from './assembly';
+import { insidePolygon } from './assemblyView';
+
+/** Assembled chart: the round of the piece under the point (in the piece's own frame). */
+function assemblyRoundAt(layout: ChartLayout, x: number, y: number, upto?: number): number {
+  for (const P of layout.project!.pieces) {
+    if (!P.local || P.outline.length < 3 || !insidePolygon({ x, y }, P.outline)) continue;
+    const q = unplacePt(P.place, { x, y });
+    const k = roundAt(P.local, q.x, q.y);
+    const g = k < 0 ? -1 : P.firstRound + k;
+    return upto !== undefined && g > upto ? -1 : g;
+  }
+  return -1;
+}
 
 export interface HitIndex {
   layout: ChartLayout;
@@ -52,6 +66,7 @@ export function hitTest(ix: HitIndex, x: number, y: number, maxDist = 0.55, upto
 
 /** Round whose band contains the point (radial: by radius; rows: by height); −1 if outside. */
 export function roundAt(layout: ChartLayout, x: number, y: number, upto?: number): number {
+  if (layout.project) return assemblyRoundAt(layout, x, y, upto);
   const h0 = layout.mode === 'radial' ? Math.hypot(x, y) : -y;
   // a body in rows with a border round it: rows only over the body, border rounds round it
   const body = layout.shape?.kind === 'border' ? layout.shape.rect : null;

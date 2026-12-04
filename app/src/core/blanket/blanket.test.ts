@@ -10,6 +10,10 @@ import {
   randomBlanket, colorRuns, STRIPE_KINDS, ROW_END_RULES, type BlanketSpec, type StripePlan,
 } from './index';
 import { rowRanges, writeSegs } from './write';
+import { colorOf } from '../graph';
+import { estimateYarn } from '../yarn';
+import { analyzeFlatness } from '../flatness';
+import { paramsFor } from '../params';
 import { buildRect } from './rect';
 
 /** Same keys as the yarn estimator (spec/yarn.md): node → 'ch' / 'turning ch' / 'sl st' / 'sc' / 'dc3tog' / '5-dc cl'… */
@@ -253,7 +257,8 @@ describe('determinism and writing', () => {
     const us = designBlanket(spec({ size: { widthCm: 40, heightCm: 40 } }));
     const uk = designBlanket(spec({ size: { widthCm: 40, heightCm: 40 }, terms: 'UK' }));
     expect(uk.text).toMatch(/^terms: UK$/m);
-    expect(uk.text).toMatch(/# Rows 1-12: colour A/);
+    expect(uk.text).toMatch(/^Foundation \(A\): /m);
+    expect(uk.text).toMatch(/^Rows 13-23 \(odd\) \(B\): /m);
     const strip = (p: Pattern) => JSON.parse(JSON.stringify(p.graph, (k, v) => (k === 'src' ? undefined : v)));
     expect(strip(clean(uk.text))).toEqual(strip(clean(us.text)));
   });
@@ -266,5 +271,44 @@ describe('determinism and writing', () => {
     const seg = (key: string, p: string) => ({ key, n: 1, phrase: (n: number) => (n === 1 ? p : `${p} x${n}`) });
     const s = [seg('a', 'A'), seg('b', 'B'), seg('a', 'A'), seg('b', 'B'), seg('a', 'A'), seg('b', 'B')];
     expect(writeSegs(s)).toBe('(A, B) x3');
+  });
+});
+
+describe('colour changes in the graph (notation.md 3.10)', () => {
+  it('every round starts in its planned colour; yarn per colour from the graph = the per-round annotation totals', () => {
+    const P = paramSetById('worsted-4_5.0mm')!;
+    const specs: BlanketSpec[] = [
+      { ...DEFAULT_SPEC, size: { widthCm: 40, heightCm: 40 } },
+      ...ROUND_STYLES.map((st) => ({ ...DEFAULT_SPEC, construction: 'round' as const, size: { widthCm: 50, heightCm: 60 }, round: { style: st.id, textures: st.defaultTextures, corner: 'auto' as const }, stripes: { kind: 'even' as const, rows: 2, colors: ['A', 'B', 'C'] } })),
+    ];
+    for (const sp of specs) {
+      const d = designBlanket(sp);
+      const pat = d.pattern!;
+      expect(pat, sp.round.style).toBeTruthy();
+      const g = pat.graph;
+      g.rounds.forEach((R, i) => { if (R.first >= 0) expect(colorOf(g, R.first), `${sp.construction}/${sp.round.style} ${R.label}`).toBe(d.roundColors[i]); });
+      const fromGraph = estimateYarn(pat, P).byColor!;
+      const byRound = estimateYarn(pat, P, { colorOfRound: (k) => d.roundColors[k] }).byColor!;
+      expect(Object.keys(fromGraph).sort()).toEqual(Object.keys(byRound).sort());
+      for (const [k, a] of Object.entries(byRound)) expect(Math.abs(fromGraph[k].meters - a.meters)).toBeLessThan(1e-9);
+      expect(d.text).not.toMatch(/^# (Rows?|Rnds?) [\d-]+: colour/m);
+    }
+  });
+  it('in-the-round styles declare their shape', () => {
+    const shapeOf = (style: string) => designBlanket({ ...DEFAULT_SPEC, construction: 'round', size: { widthCm: 50, heightCm: 50 }, round: { style: style as never, textures: [], corner: 'auto' } });
+    expect(shapeOf('mitred-square').text).toMatch(/^shape: square$/m);
+    expect(shapeOf('rect-round').text).toMatch(/^shape: rectangle$/m);
+    expect(shapeOf('hexagon').pattern!.graph.shape).toEqual({ n: 6 });
+    // the motif of a motif blanket declares its shape too, and is judged as that polygon (declared)
+    for (const style of ['granny-square', 'solid-square', 'mitred-square', 'hexagon'] as const) {
+      const m = designBlanket({ ...DEFAULT_SPEC, construction: 'motif', size: { widthCm: 60, heightCm: 60 }, motif: { ...DEFAULT_SPEC.motif, style } });
+      expect(m.text, style).toMatch(new RegExp(`^shape: ${style === 'hexagon' ? 'hexagon' : 'square'}$`, 'm'));
+      const f = analyzeFlatness(m.pattern!.graph, paramsFor(m.pattern!));
+      expect(f.rule, style).toMatchObject({ shape: 'polygon', source: 'declared' });
+      expect(f.rounds.every((r) => r.class === 'flat'), style).toBe(true);
+    }
+    const cts = shapeOf('circle-to-square');
+    expect(cts.text).toMatch(/^shape-from: Rnd \d+$/m);
+    expect(cts.pattern!.graph.shape!.from).toBeGreaterThan(2);
   });
 });

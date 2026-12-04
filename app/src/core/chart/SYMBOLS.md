@@ -28,6 +28,9 @@ Publications that use the symbols should credit "Source: Craft Yarn Council www.
 | FP / BP | a hook at the foot of the stem, curling to one side for FP and to the other for BP | CYC post-stitch hooks (the side the hook curls to is a drawing convention; **unverified** against the CYC artwork) |
 | Magic ring | a circle with a short tail at the centre | CYC "adjustable ring" |
 | Chain ring | its chains as ovals on a circle, the joining slip stitch as a dot | — |
+| Join-as-you-go slip stitch (multi-piece pattern) | the slip-stitch dot, a little larger, **on the seam line** between the two pieces, with a short tie to the stitch or space it works into in the neighbour; several meeting at a corner are fanned out towards their targets | the dot is the CYC slip stitch; its place is where the join is made |
+| sc seam / sl st seam | the sc's × (or the sl st's dot) on the seam line, a thin leg into each of the two stitches it joins (legend "sc seam" / "sl st seam") | worked through both pieces |
+| Sewn seam (whip stitch, mattress; `tag: 'sewn'`) | a short oblique tick across the seam line per stitch, so the seam reads as a row of slanted ticks (legend "sewn seam") | not a crochet stitch: sewn with a needle |
 
 Shells, V-stitches and increases are **not separate symbols**: their stitches fan out from the
 shared anchor because the layout spreads stitches worked into one place symmetrically round it.
@@ -80,3 +83,12 @@ regenerated from the rotated positions, so an sc's × stays upright). The repeat
 in full ink, its neighbours in the wedge (the previous bridge, stitches on the wedge's edges) in
 half-tone, the rest ghosted. The Chart page and the designer's Chart tab open on it for pointed
 pieces on narrow screens; SVG / PNG export follows the view shown.
+
+## Multi-piece patterns (assembled chart)
+
+A project (spec/project.md) is charted piece by piece (`assembly.ts`): every motif in its own frame
+by the single-piece rules above, placed so that its joined sides meet; seams, join stitches and
+the border round the assembled outline are drawn with the symbols in the table. At low zoom the
+app draws each piece as its rounds' outlines in their yarn colours (the symbols appear when zoomed
+in); the round numbers restart in each piece, the pieces carry their numbers (or, as an option,
+the order they are made in), and the border rounds are numbered B1, B2…

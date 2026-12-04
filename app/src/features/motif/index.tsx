@@ -1,0 +1,120 @@
+// Motif designer page (#/motifs): Design | Layout tabs (?tab=layout). The shell owns the working
+// design (persisted, versioned), generates it, and hands it to both tabs; the Layout tab can send a
+// motif back to the Design tab, with a request to re-solve its edge so it joins its neighbours.
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { Page, PageHeader, Tabs, toast } from '@/ui';
+import { usePersistentState } from '@/store';
+import { paramSetById, paramsFile } from '@/core/params';
+import { designMotif, matchEdge, MOTIF_PRESETS, type DesignResult, type MotifDesign } from '@/core/motif';
+import { LayoutTab, type MotifEditRequest } from './layout/LayoutTab';
+import { DesignTab } from './design/DesignTab';
+import { STATE_KEY, bakeTarget, cleanSpec, initialState, migrateState, type MotifUiState } from './design/state';
+import { useMotifs } from './useMotifs';
+import { TextureSheet } from './draw/TextureSheet';
+import '@/features/designer/designer.css';
+import './design/motif.css';
+
+type Tab = 'design' | 'layout';
+
+export function useMotifDesign(state: MotifUiState): { design: DesignResult; stale: boolean; params: ReturnType<typeof paramSetById> & object } {
+  const deferred = useDeferredValue(state);
+  const params = useMemo(() => paramSetById(deferred.paramsId) ?? paramSetById(paramsFile.default_set) ?? paramsFile.sets[0], [deferred.paramsId]);
+  const design = useMemo(() => {
+    try { return designMotif(deferred.spec, params); } catch (e) {
+      console.warn('[motif] design failed', e);
+      const d = designMotif(initialState.spec, params);
+      d.warnings.unshift(`This design could not be made (${(e as Error).message}); showing the classic granny square instead.`);
+      return d;
+    }
+  }, [deferred.spec, params]);
+  return { design, stale: deferred !== state, params };
+}
+
+export default function MotifPage() {
+  const [sp, setSp] = useSearchParams();
+  const tab: Tab = sp.get('tab') === 'layout' ? 'layout' : 'design';
+  const setTab = useCallback((t: Tab) => {
+    setSp((p) => { const q = new URLSearchParams(p); if (t === 'design') q.delete('tab'); else q.set('tab', t); return q; });
+    window.scrollTo({ top: 0 });
+  }, [setSp]);
+  const [raw, setRaw, hydrated] = usePersistentState<unknown>(STATE_KEY, initialState);
+  const state = useMemo(() => migrateState(raw), [raw]);
+  const setState = useCallback((s: MotifUiState | ((p: MotifUiState) => MotifUiState)) => setRaw((p: unknown) => (typeof s === 'function' ? s(migrateState(p)) : s)), [setRaw]);
+  const { design, stale, params } = useMotifDesign(state);
+  // ?preset=<id> (links, screenshots) loads a preset; &view=chart shows the symbol chart
+  useEffect(() => {
+    if (!hydrated) return;
+    const id = sp.get('preset'), view = sp.get('view');
+    if (!id && !view) return;
+    const p = id ? MOTIF_PRESETS.find((x) => x.id === id) : undefined;
+    setState((s) => ({ ...s, ...(p ? { spec: p.spec, presetId: p.id, editingId: undefined, targetNote: undefined } : {}), ...(view === 'chart' || view === 'art' ? { view } : {}) }));
+    setSp((q) => { const n = new URLSearchParams(q); n.delete('preset'); n.delete('view'); return n; }, { replace: true });
+  }, [hydrated, sp, setSp, setState]);
+
+  const current = useMemo<MotifDesign>(() => ({ ...design, id: state.editingId ?? 'current' }), [design, state.editingId]);
+
+  const saved = useMotifs();
+  /** "Use in a layout →": the motif is saved first (a project refers to saved motifs by id), then the Layout tab puts it in the first slot kind it fits. */
+  const [useReq, setUseReq] = useState<{ id: string; n: number } | undefined>();
+  const onUseInLayout = useCallback(async () => {
+    let id = state.editingId;
+    if (!id) {
+      const rec = await saved.save({ ...design, spec: state.spec });
+      id = rec.id!;
+      setState((s) => ({ ...s, editingId: id }));
+      toast(`Saved “${design.title}” to My motifs so the project can keep it`);
+    }
+    setUseReq({ id, n: Date.now() });
+    setTab('layout');
+  }, [state.editingId, state.spec, design, saved, setState, setTab]);
+
+  const onEditMotif = useCallback((d: MotifDesign, req?: MotifEditRequest, project?: string) => {
+    let spec = cleanSpec(d.spec);
+    let note: string | undefined;
+    if (!spec) {
+      const preset = MOTIF_PRESETS.find((p) => p.spec.shape === d.shape) ?? MOTIF_PRESETS[0];
+      spec = preset.spec;
+      toast(`“${d.title}” is a sample, not a motif made here — opened the ${preset.label.toLowerCase()} instead.`);
+    }
+    if (req) {
+      try {
+        const P = paramSetById(d.paramsId) ?? params;
+        const m = matchEdge({ ...design, spec } as MotifDesign, { stitchesPerSide: req.stitchesPerSide, sideMm: req.matchSideMm }, P);
+        spec = bakeTarget(spec, m);
+        note = `Re-solved to ${req.stitchesPerSide} stitches per side so it joins ${req.matchTo}${req.reason ? ` (${req.reason})` : ''}: ${m.target.message}`;
+      } catch (e) { note = `Could not re-solve the edge: ${(e as Error).message}`; }
+    }
+    setState((s) => ({
+      ...s, spec: spec!, presetId: undefined, editingId: d.id && !d.id.startsWith('sample') && d.id !== 'current' ? d.id : s.editingId, targetNote: note,
+      paramsId: paramSetById(d.paramsId) ? d.paramsId : s.paramsId, returnTo: project ? { tab: 'layout', project } : undefined,
+    }));
+    setTab('design');
+  }, [design, params, setState, setTab]);
+
+  /** Back from a round trip: the edited motif is written to My motifs (the project refers to it there), then the Layout tab. */
+  const onBackToLayout = useCallback(async () => {
+    if (state.editingId) {
+      await saved.save({ ...design, id: state.editingId, spec: state.spec });
+      toast(`Updated “${design.title}” in My motifs — the layout uses the new edge`);
+    }
+    setState((s) => ({ ...s, returnTo: undefined }));
+    setTab('layout');
+  }, [state.editingId, state.spec, design, saved, setState, setTab]);
+
+  if (sp.get('sheet') === 'textures') return <Page wide className="mo-page"><TextureSheet /></Page>;
+
+  return (
+    <Page wide className="dz-page mo-page">
+      <PageHeader
+        kicker="Motifs"
+        title="Motif designer"
+        description="Design one motif — granny square, hexagon, triangle, octagon, circle — round by round, every round solved to lie flat; then lay copies out into a blanket, scarf or bunting."
+      />
+      <Tabs<Tab> className="mo-tabs" label="Motif designer" value={tab} onChange={setTab} tabs={[{ id: 'design', label: 'Design' }, { id: 'layout', label: 'Layout' }]} />
+      {tab === 'design'
+        ? <DesignTab state={state} setState={setState} hydrated={hydrated} design={design} stale={stale} params={params} onUseInLayout={() => void onUseInLayout()} onBackToLayout={() => void onBackToLayout()} />
+        : <LayoutTab current={current} onEditMotif={onEditMotif} useRequest={useReq} onUsed={() => setUseReq(undefined)} />}
+    </Page>
+  );
+}

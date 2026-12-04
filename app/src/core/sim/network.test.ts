@@ -130,6 +130,8 @@ describe('rows, borders and polygons (SPEC_NOTES N8–N10, P9)', () => {
   it('no canonical fixture or snowflake reference has an outline layout, so their networks are what they were', () => {
     for (const n of names.filter((x) => x !== 'blanket_border')) {
       const pat = loadGraph(n);
+      // the declared-shape references (notation.md 3.11) are laid out as their polygons
+      if (pat.graph.shape) { expect(buildNetwork(pat, paramsFor(pat)).outline?.K, n).toBe(pat.graph.shape.n); continue; }
       expect(buildNetwork(pat, paramsFor(pat)).outline, n).toBeNull();
     }
   });

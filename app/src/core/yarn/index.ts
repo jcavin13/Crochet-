@@ -2,7 +2,7 @@
  * Yarn requirement estimates (spec/yarn.md). Pure; no DOM.
  *
  *   estimateYarn(pattern, params, { yarn, colorOfRound, uptoRound }) → totals, per round, by
- *     stitch, by colour, notes
+ *     stitch, by colour (from the graph's colour changes, or colorOfRound), notes
  *   estimateYarnFromCounts(counts, params, { yarn })  — for pieces too large to compile
  *   remainingYarn(pattern, params, nodeIndex, opts)   — what is still to be worked (counter)
  *   resolveYarn / yarnDefaultsFor / calibrationFromSwatch(es) / units helpers
@@ -100,11 +100,40 @@ export interface YarnEstimate {
   ballBreaks?: BallBreak[];
   /** Number of stitches (graph nodes) counted. */
   stitches?: number;
+  /**
+   * Projects (spec/project.md 5) — additive, absent for a single-piece pattern. Net metres per
+   * piece (by piece name), per definition ("Square" → all its copies), for the seams (crocheted
+   * and sewn) and for the border. Sewn seams (whip stitch, mattress) are not stitch-modelled:
+   * their yarn is the seam length × SEWN_FACTOR (whip stitch 3, mattress 2.5; one sc width of seam
+   * per sewn stitch), as the layout planner estimates sewn joins.
+   */
+  byPiece?: Record<string, number>;
+  byDef?: Record<string, number>;
+  seams?: number;
+  border?: number;
+}
+
+/** Yarn of a sewn seam per mm of seam (spec/project.md 5): whip stitch 3 ×, mattress 2.5 ×. */
+export const SEWN_FACTOR: Record<string, number> = { 'whip stitch': 3, mattress: 2.5 };
+
+/** Net length (m) of a node of a project: sewn seam stitches by the length rule, others by the stitch model. */
+export function projectNodeMeters(graph: Graph, id: number, params: ParamSet, yarn: ResolvedYarn): number {
+  const n = graph.nodes[id];
+  if (n.tag === 'sewn') {
+    const piece = graph.pieces?.[graph.rounds[n.round]?.piece ?? -1];
+    const f = SEWN_FACTOR[piece?.joins?.[0]?.method ?? ''] ?? 3;
+    return (f * (params.stitches.sc?.width ?? 6)) / 1000;
+  }
+  return nodeLengthMm(n, params, yarn) / 1000;
 }
 
 export interface YarnOptions {
   yarn?: YarnSpec;
-  /** Colour key per round index (for stripes); rounds not listed use 'main'. */
+  /**
+   * Colour key per round index; overrides the graph's own colour changes (node `color`,
+   * notation.md 3.10), which `byColor` follows by default. Nodes before the first change (or of a
+   * round mapped to '') count as 'main'.
+   */
   colorOfRound?: (round: number) => string;
   /** Estimate only rounds 0..uptoRound. */
   uptoRound?: number;
@@ -203,6 +232,7 @@ export function nodeFromKey(key: string): NodeLike | undefined {
 /** Per-node net lengths (m) of a graph, in working order. */
 export function nodeLengths(graph: Graph, params: ParamSet, yarn: ResolvedYarn): Float64Array {
   const out = new Float64Array(graph.nodes.length);
+  if (graph.pieces) { for (let i = 0; i < graph.nodes.length; i++) out[i] = projectNodeMeters(graph, i, params, yarn); return out; }
   for (let i = 0; i < graph.nodes.length; i++) out[i] = nodeLengthMm(graph.nodes[i], params, yarn) / 1000;
   return out;
 }
@@ -250,9 +280,23 @@ export function estimateYarn(pattern: Pattern, params: ParamSet, opts: YarnOptio
   let net = 0;
   let count = 0;
   let posts = 0;
+  // per colour: from the graph's colour changes (notation.md 3.10) unless colorOfRound overrides
+  const fromGraph = !opts.colorOfRound && g.nodes.some((n) => n.color !== undefined);
+  let cur: string | undefined;
+  const pieces = g.pieces;
+  const byPiece: Record<string, number> = {}, byDef: Record<string, number> = {};
+  let seams = 0, border = 0;
   for (const n of g.nodes) {
     if (n.round > upto) continue;
-    const L = nodeLengthMm(n, params, yarn) / 1000;
+    const P = pieces?.[g.rounds[n.round]?.piece ?? -1];
+    if (P && n.id === P.firstNode) cur = undefined; // a piece starts a new yarn
+    const L = P ? projectNodeMeters(g, n.id, params, yarn) : nodeLengthMm(n, params, yarn) / 1000;
+    if (P) {
+      byPiece[P.name] = (byPiece[P.name] ?? 0) + L;
+      if (P.role === 'seam') seams += L;
+      else if (P.role === 'border') border += L;
+      else byDef[P.def ?? P.name] = (byDef[P.def ?? P.name] ?? 0) + L;
+    }
     lengths.push(L);
     net += L;
     count++;
@@ -260,8 +304,12 @@ export function estimateYarn(pattern: Pattern, params: ParamSet, opts: YarnOptio
     perRoundM[n.round] += L;
     const k = yarnKey(n);
     byStitch[k] = (byStitch[k] ?? 0) + L;
+    if (n.color !== undefined) cur = n.color;
     if (opts.colorOfRound) {
       const c = opts.colorOfRound(n.round) || 'main';
+      byColorM[c] = (byColorM[c] ?? 0) + L;
+    } else if (fromGraph) {
+      const c = cur ?? 'main';
       byColorM[c] = (byColorM[c] ?? 0) + L;
     }
   }
@@ -280,7 +328,11 @@ export function estimateYarn(pattern: Pattern, params: ParamSet, opts: YarnOptio
     perRound, byStitch, notes, status: yarn.status, yarn, stitches: count,
     ballBreaks: ballBreaksOf(subset, lengths, (yarn.ballGrams * yarn.metersPer100g) / 100),
   };
-  if (opts.colorOfRound) est.byColor = Object.fromEntries(Object.entries(byColorM).map(([c, m]) => [c, yarnAmount(m, yarn)]));
+  if (opts.colorOfRound || fromGraph) est.byColor = Object.fromEntries(Object.entries(byColorM).map(([c, m]) => [c, yarnAmount(m, yarn)]));
+  if (pieces) {
+    Object.assign(est, { byPiece, byDef, seams, border });
+    if (g.nodes.some((n) => n.tag === 'sewn')) est.notes.push('Sewn seams are estimated from their length (whip stitch 3 ×, mattress 2.5 × the seam length), not stitch by stitch.');
+  }
   return est;
 }
 
@@ -331,6 +383,8 @@ export interface RemainingYarn {
   fraction: number;
   /** Next point where a full ball of the chosen size runs out (counted from a full first ball). */
   nextBreak?: BallBreak & { metersUntil: number };
+  /** Per colour (the graph's colour changes, notation.md 3.10): net metres still to work; absent without colours. */
+  byColor?: Record<string, number>;
   yarn: ResolvedYarn;
 }
 
@@ -345,7 +399,19 @@ export function remainingYarn(pattern: Pattern, params: ParamSet, nodeIndex: num
 export function remainingFromLengths(graph: Graph, L: ArrayLike<number>, nodeIndex: number, yarn: ResolvedYarn): RemainingYarn {
   const i0 = Math.max(0, Math.min(nodeIndex, L.length));
   let done = 0, all = 0;
-  for (let i = 0; i < L.length; i++) { all += L[i]; if (i < i0) done += L[i]; }
+  const colored = graph.nodes.some((n) => n.color !== undefined);
+  const byColor: Record<string, number> = {};
+  let cur: string | undefined;
+  for (let i = 0; i < L.length; i++) {
+    all += L[i];
+    if (i < i0) done += L[i];
+    if (colored) {
+      const c = graph.nodes[i]?.color;
+      if (c !== undefined) cur = c;
+      const key = cur ?? 'main';
+      byColor[key] = (byColor[key] ?? 0) + (i >= i0 ? L[i] : 0);
+    }
+  }
   const rest = all - done;
   const ballM = (yarn.ballGrams * yarn.metersPer100g) / 100;
   const nb = ballBreaksOf(graph, L, ballM).find((b) => b.nodeIndex >= i0);
@@ -353,7 +419,7 @@ export function remainingFromLengths(graph: Graph, L: ArrayLike<number>, nodeInd
   if (nb) nextBreak = { ...nb, metersUntil: Math.max(0, (nb.ball - 1) * ballM - done) };
   return {
     net: yarnAmount(rest, yarn), total: yarnAmount(rest * (1 + yarn.allowance), yarn),
-    doneMeters: done, fraction: all > 0 ? done / all : 0, nextBreak, yarn,
+    doneMeters: done, fraction: all > 0 ? done / all : 0, nextBreak, yarn, ...(colored ? { byColor } : {}),
   };
 }
 

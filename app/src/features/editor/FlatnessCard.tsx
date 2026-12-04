@@ -7,7 +7,8 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import type { Pattern } from '@/core/graph';
-import { analyzeFlatness, type RoundFlatness } from '@/core/flatness';
+import { analyzeFlatness, shapeVerdict, type RoundFlatness } from '@/core/flatness';
+import { setHeader } from '@/core/notation';
 import type { ParamSet } from '@/core/params';
 import type { SymmetryReport } from '@/core/symmetry';
 import { cornerAdvice, fixAll, isCornered, needsFix, suggestCountsForRound, suggestRoundFixes, type FixSuggestion } from '@/core/assist';
@@ -35,6 +36,8 @@ export function FlatnessCard({ pattern, text, params, symmetry, busy, onApply, o
   onJump: (line: number) => void;
 }) {
   const flat = useMemo(() => analyzeFlatness(pattern.graph, params), [pattern.graph, params]);
+  // no declaration and the detector unsure: "This looks like a square — mark it as one"
+  const verdict = useMemo(() => (pattern.graph.shape ? null : shapeVerdict(pattern.graph)), [pattern.graph]);
   const [open, setOpen] = useState<number | null>(null);
   const [calc, setCalc] = useState<number | null>(null);
   const [fixes, setFixes] = useState<{ round: number; text: string; list: FixSuggestion[] } | null>(null);
@@ -44,9 +47,11 @@ export function FlatnessCard({ pattern, text, params, symmetry, busy, onApply, o
   if (!flat.applicable) {
     return <p className="muted small" style={{ margin: 0 }}>Worked in rows — the flatness check and its fixes apply to pieces worked in the round and to borders worked round rows.</p>;
   }
+  const how = flat.rule.source === 'declared' ? 'declared' : flat.rule.source === 'detected' ? 'detected' : '';
   const shapeNote = flat.polygon
-    ? `Judged as a ${flat.polygon.stadium ? 'rectangle' : SHAPE_WORD[flat.polygon.n] ?? `${flat.polygon.n}-gon`} from ${pattern.graph.rounds[flat.polygon.from]?.label ?? 'its first cornered round'} on: the corners carry the increases (polygon rule), the rounds before by the circle rule.`
-    : flat.rounds.some((r) => r.shape === 'border') ? 'Rows are not judged; the border rounds by the edge fit (each side) and the polygon rule (each corner).' : 'Analytic check — rounds treated as circles.';
+    ? `Judged as a ${flat.polygon.stadium ? 'rectangle' : SHAPE_WORD[flat.polygon.n] ?? `${flat.polygon.n}-gon`} (${how}) from ${pattern.graph.rounds[flat.polygon.from]?.label ?? 'its first cornered round'} on: the corners carry the increases (polygon rule), the rounds before by the circle rule.`
+    : flat.rounds.some((r) => r.shape === 'border') ? 'Rows are not judged; the border rounds by the edge fit (each side) and the polygon rule (each corner).'
+      : `Judged as a circle${how === 'declared' ? ' (declared)' : ''} — every round by the circle rule.`;
   const bad = flat.rounds.filter((r) => needsFix(r));
   const suggest = (round: number) => {
     setOpen(round);
@@ -81,6 +86,19 @@ export function FlatnessCard({ pattern, text, params, symmetry, busy, onApply, o
           {bad.length > 0 && <Button size="sm" icon="sparkle" onClick={doFixAll} disabled={busy || working !== null}>{working === 'all' ? 'Fixing…' : 'Fix all rounds'}</Button>}
         </div>
       </div>
+      <p className="ed-flat__rule small" data-rule={flat.rule.source}>
+        <Icon name="info" size={14} /> {flat.polygon
+          ? <>Judged as a <b>{flat.rule.name}</b> ({flat.rule.source})</>
+          : flat.rule.shape === 'border' ? <>Judged as a <b>border</b> round the rows</> : <>Judged as a <b>circle</b>{flat.rule.source === 'declared' ? ' (declared)' : ''}</>}
+      </p>
+      {verdict?.suggest && (
+        <div className="ed-flat__hint" role="note">
+          <span>This looks like a {verdict.suggest.name}, but the corner check is not sure, so it is judged as a circle — mark it as one.</span>
+          <Button size="sm" icon="check" disabled={busy} onClick={() => onApply(setHeader(text, 'shape', verdict.suggest!.name), `marked as a ${verdict.suggest!.name}`)}>
+            Mark it as a {verdict.suggest.name}
+          </Button>
+        </div>
+      )}
       <ul className="ed-flat__list">
         {flat.rounds.map((r) => {
           const needs = needsFix(r);

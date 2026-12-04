@@ -75,6 +75,8 @@ def classify_result(res, config: dict | None = None, upto: int | None = None) ->
 def uses_pca_axis(g) -> bool:
     """A piece made in rows has no axis its rounds march along: the PCA axis (the normal of a flat
     piece) instead of the round-centroid axis (TypeScript `usesPcaAxis`)."""
+    if g.pattern["graph"].get("pieces"):
+        return True  # a project: pieces side by side (SPEC_NOTES N16)
     return any(r["kind"] == "row" for r in g.rounds)
 
 

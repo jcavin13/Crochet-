@@ -51,7 +51,7 @@ function bestPeriod(runs: Seg[], minP: number, maxP: number, eq: (a: Seg, b: Seg
 }
 
 /** Level 1: periodic stretches of 2–3 runs become "(a, b) xN" groups (repeated until none left). */
-function groupRepeats(runs: Seg[]): Seg[] {
+export function groupRepeats(runs: Seg[]): Seg[] {
   let cur = runs;
   for (let guard = 0; guard < 50; guard++) {
     const b = bestPeriod(cur, 2, 3, sameSeg);
@@ -105,26 +105,31 @@ export interface RowLine {
   text: string;
   /** count annotation, e.g. "(40)" — part of the identity of a line */
   count: string;
-  /** comment lines to put before this row (colour changes), already without '#' */
+  /** comment lines to put before this row (notes), already without '#' */
   comments?: string[];
+  /** the row starts a new colour (palette key): written on its label, "Rows 13-18 (B):" (notation.md 3.10) */
+  color?: string;
 }
 
 /**
  * Lines for consecutive rows. Identical rows become a range ("Rows 3-120: …"); a stretch that
  * alternates between two instructions becomes an odd/even pair ("Rows 2-120 (even): …" and
- * "Rows 3-121 (odd): …"). A row with comments always starts a new block.
+ * "Rows 3-121 (odd): …"). A row with comments or a colour change always starts a new block; the
+ * colour goes on the block's first label ("Rows 13-18 (B):").
  */
 export function rowRanges(rows: RowLine[], word: 'Row' | 'Rnd'): string[] {
   const out: string[] = [];
   const plural = word === 'Row' ? 'Rows' : 'Rnds';
   const body = (r: RowLine) => `${r.text}.${r.count ? ` ${r.count}` : ''}`;
   let i = 0;
+  const starts = (r: RowLine) => !!(r.comments && r.comments.length) || r.color !== undefined;
   while (i < rows.length) {
     for (const c of rows[i].comments ?? []) out.push(`# ${c}`);
-    // block: rows i..j-1 with no comments inside (after the first)
+    // block: rows i..j-1 with no comments or colour change inside (after the first)
     let j = i + 1;
-    while (j < rows.length && !(rows[j].comments && rows[j].comments!.length)) j++;
+    while (j < rows.length && !starts(rows[j])) j++;
     const block = rows.slice(i, j);
+    const first = out.length;
     let k = 0;
     while (k < block.length) {
       const a = block[k];
@@ -153,6 +158,8 @@ export function rowRanges(rows: RowLine[], word: 'Row' | 'Rnd'): string[] {
       out.push(`${word} ${a.n}: ${body(a)}`);
       k++;
     }
+    const col = rows[i].color;
+    if (col !== undefined && out.length > first) out[first] = out[first].replace(/^([^:]*?):/, `$1 (${col}):`);
     i = j;
   }
   return out;

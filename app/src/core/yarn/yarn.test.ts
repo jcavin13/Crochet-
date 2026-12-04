@@ -280,3 +280,23 @@ describe('spec/yarn_golden.json (shared with lab/tests/test_yarn.py)', () => {
     }
   });
 });
+
+describe('per colour from the graph (notation.md 3.10)', () => {
+  const p = compilePattern('title: t\ncolors: A Oatmeal #e9dfcc; B Sage #a3b18a\n\nRnd 1: mr, ch 1, 8 sc in ring, join. (8)\nRnd 2 (A): ch 1, 2 sc in each st around, join. (16)\nRnd 3 (B): ch 1, sc in each st around, join. (16)\n').pattern!;
+  const P = paramsFor(p);
+  it('byColor follows the colour changes by default; colorOfRound overrides; nodes before the first change are "main"', () => {
+    const g = estimateYarn(p, P);
+    expect(Object.keys(g.byColor!).sort()).toEqual(['A', 'B', 'main']);
+    const sum = Object.values(g.byColor!).reduce((a, x) => a + x.meters, 0);
+    expect(Math.abs(sum - g.net.meters)).toBeLessThan(1e-9);
+    const r = estimateYarn(p, P, { colorOfRound: (k) => (k === 2 ? 'B' : k === 1 ? 'A' : 'main') });
+    for (const k of ['A', 'B', 'main']) expect(Math.abs(r.byColor![k].meters - g.byColor![k].meters)).toBeLessThan(1e-9);
+    expect(Object.keys(estimateYarn(p, P, { colorOfRound: () => 'Z' }).byColor!)).toEqual(['Z']);
+  });
+  it('remainingYarn splits what is left by colour', () => {
+    const left = remainingYarn(p, P, p.graph.rounds[2].first);
+    expect(Object.keys(left.byColor!).sort()).toEqual(['A', 'B', 'main']);
+    expect(left.byColor!.A).toBe(0);
+    expect(Math.abs(left.byColor!.B - left.net.meters)).toBeLessThan(1e-9);
+  });
+});

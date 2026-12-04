@@ -24,7 +24,11 @@
         "author": {"type": "string"},
         "year": {"type": "string"},
         "notes": {"type": "string"},
-        "colors": {"type": "string", "description": "Optional colour plan as written in the notation (colors: header), e.g. \"A Oatmeal #e8dcc8; B Sage #9caf88\". Colour changes are annotations; the graph does not model them yet."},
+        "colors": {"type": "string", "description": "Optional colour plan as written in the notation (colors: header), e.g. \"A Oatmeal #e8dcc8; B Sage #9caf88\". Colour changes are node `color` keys (notation.md 3.10); `palette` is this header read as a list."},
+        "palette": {"type": "array", "description": "Optional (notation.md 3.10): the colors: header as a palette, when it has the form \"KEY name [#hex]; …\". Node `color` values are its keys.", "items": {"type": "object", "required": ["key", "name"], "additionalProperties": false, "properties": {
+          "key": {"type": "string", "pattern": "^[A-Z][A-Z0-9]{0,3}$"}, "name": {"type": "string"}, "hex": {"type": "string", "pattern": "^#[0-9a-f]{6}$"}}}},
+        "shape": {"type": "string", "description": "Optional (notation.md 3.11): the shape: header as written (circle, triangle, square, pentagon, hexagon, octagon, rectangle, polygon N). The resolved declaration is graph.shape."},
+        "shapeFrom": {"type": "string", "description": "Optional (notation.md 3.11): the shape-from: header as written, e.g. \"Rnd 4\"."},
         "extra": {"type": "object", "additionalProperties": {"type": "string"}}
       }
     },
@@ -36,7 +40,12 @@
       "properties": {
         "nodes": {"type": "array", "items": {"$ref": "#/$defs/node"}},
         "spaces": {"type": "array", "items": {"$ref": "#/$defs/space"}},
-        "rounds": {"type": "array", "items": {"$ref": "#/$defs/round"}}
+        "rounds": {"type": "array", "items": {"$ref": "#/$defs/round"}},
+        "shape": {"type": "object", "required": ["n"], "additionalProperties": false,
+          "description": "Optional (notation.md 3.11): the declared outline, from the shape: / shape-from: headers. n = 0: a circle (the corner detector is not consulted); n >= 3: an n-gon whose corners the detector finds in guided mode; rect: a rectangle (four corners, not evenly spaced); from: index of the first polygon round (graph.rounds).",
+          "properties": {"n": {"type": "integer", "minimum": 0, "maximum": 12}, "rect": {"type": "boolean"}, "from": {"type": "integer", "minimum": 0}}},
+        "pieces": {"type": "array", "items": {"$ref": "#/$defs/piece"},
+          "description": "Optional (spec/project.md 1): the pieces of a multi-piece pattern in working order; absent = one piece. Node i follows node i-1 along the yarn only when both are in the same piece. Anchors may point into earlier pieces (joins)."}
       }
     }
   },
@@ -64,7 +73,8 @@
         "loop": {"enum": ["flo", "blo", "fp", "bp"], "description": "Omitted = both loops."},
         "role": {"enum": ["tch"], "description": "tch: chain belonging to a turning chain (not part of a chain space, not part of the round's course)."},
         "countsAs": {"$ref": "#/$defs/stitchType", "description": "On the top chain of a turning chain that counts as a stitch. That chain's `into` holds the base it stands on."},
-        "tag": {"enum": ["cluster"]},
+        "tag": {"enum": ["cluster", "sewn"], "description": "cluster: a cluster (dcNtog in one place). sewn (spec/project.md): a sewn seam stitch (whip stitch, mattress), stored as a slst node with two anchors."},
+        "joinAt": {"enum": ["chain", "stitch"], "description": "spec/project.md 4: on a join-as-you-go slip stitch, what it did to its own round — chain: it took the place of a chain (pieceGraph turns it back into that chain); stitch: it was added right after a stitch (pieceGraph drops it)."},
         "legs": {"type": "integer", "minimum": 1, "description": "popcorn: number of dc inside (default 5)."},
         "loops": {"type": "integer", "minimum": 1, "description": "puff: number of loops (default 3)."},
         "chains": {"type": "integer", "minimum": 1, "description": "picot: number of chains (default 3)."},
@@ -73,6 +83,7 @@
           "properties": {"kind": {"enum": ["inc", "shell", "v"]}, "id": {"type": "integer", "minimum": 0}},
           "description": "Nodes produced by one compound (inc / shell / V-stitch) share a group id (unique per pattern)."
         },
+        "color": {"type": "string", "description": "Optional (notation.md 3.10): the working colour (a meta.palette key) from this node on, in working order. Stored only where the colour changes; a node without it is in the colour of the nearest earlier node that has one, or in the default yarn."},
         "src": {
           "type": "object", "required": ["line", "col"], "additionalProperties": false,
           "properties": {"line": {"type": "integer"}, "col": {"type": "integer"}, "endLine": {"type": "integer"}, "endCol": {"type": "integer"}},
@@ -105,7 +116,35 @@
         "last": {"type": "integer", "description": "id of the last node of the round (inclusive); -1 if empty"},
         "stitchCount": {"type": "integer", "minimum": 0, "description": "number of stitch-counting nodes (notation.md 3.8)"},
         "declaredCount": {"type": "integer", "minimum": 0},
-        "src": {"type": "object", "required": ["line"], "additionalProperties": false, "properties": {"line": {"type": "integer"}, "endLine": {"type": "integer"}}}
+        "src": {"type": "object", "required": ["line"], "additionalProperties": false, "properties": {"line": {"type": "integer"}, "endLine": {"type": "integer"}}},
+        "piece": {"type": "integer", "minimum": 0, "description": "Optional (spec/project.md 1): index into graph.pieces."}
+      }
+    },
+    "piece": {
+      "type": "object",
+      "required": ["id", "name", "role", "firstRound", "lastRound", "firstNode", "lastNode"],
+      "additionalProperties": false,
+      "description": "spec/project.md 1: one piece of a multi-piece pattern. Ranges are inclusive and contiguous, in working order.",
+      "properties": {
+        "id": {"type": "integer", "minimum": 0},
+        "name": {"type": "string"},
+        "role": {"enum": ["piece", "seam", "border"]},
+        "def": {"type": "string", "description": "name of the definition (piece Name:) this piece is a copy of"},
+        "firstRound": {"type": "integer", "minimum": 0},
+        "lastRound": {"type": "integer", "minimum": 0},
+        "firstNode": {"type": "integer", "minimum": -1},
+        "lastNode": {"type": "integer", "minimum": -1},
+        "place": {"type": "object", "required": ["x", "y", "rot"], "additionalProperties": false, "description": "layout hint: mm, x right, y down the page; rot degrees clockwise on the page",
+          "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "rot": {"type": "number"}}},
+        "colors": {"type": "object", "additionalProperties": {"type": "string"}, "description": "colourway: definition colour key -> palette key"},
+        "shape": {"type": "object", "required": ["n"], "additionalProperties": false, "description": "the piece's declared outline (as graph.shape; from is a global round index; part: a half / quarter motif worked in rows, cut from an n-gon)",
+          "properties": {"n": {"type": "integer", "minimum": 0, "maximum": 12}, "rect": {"type": "boolean"}, "from": {"type": "integer", "minimum": 0}, "part": {"enum": ["half", "quarter"]}}},
+        "joins": {"type": "array", "description": "joined side pairs: side `side` of piece `piece` to side `toSide` of piece `to`",
+          "items": {"type": "object", "required": ["piece", "side", "to", "toSide", "method"], "additionalProperties": false, "properties": {
+            "piece": {"type": "integer", "minimum": 0}, "side": {"type": "integer", "minimum": 1}, "to": {"type": "integer", "minimum": 0}, "toSide": {"type": "integer", "minimum": 1},
+            "method": {"enum": ["as you go", "sc seam", "sl st seam", "whip stitch", "mattress"]},
+            "point": {"type": "integer", "minimum": 1}, "toPoint": {"type": "integer", "minimum": 1},
+            "blo": {"type": "boolean"}, "easing": {"type": "boolean"}}}}
       }
     }
   }

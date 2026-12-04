@@ -1,0 +1,34 @@
+# Original project pattern: a nine-square granny baby blanket, joined as you go, with a border.
+title: Granny square baby blanket (3 x 3, join as you go)
+terms: US
+yarn: worsted-4
+hook: 5.0mm
+params: worsted-4_5.0mm
+source: original (written for this project, 2026)
+license: CC0-1.0
+colors: A Cream #f2ead8; B Sage #a3b18a; C Clay #c97b5a; D Mustard #d9a441
+join: as you go
+notes: Nine five-round granny squares. Square 1 is worked completely; every later square is joined to the squares already made while working its last round (spec/project.md: each ch-1 space of a joined side becomes a sl st into the neighbour, each ch-2 corner "ch 1, sl st"), then two border rounds go round the whole blanket. Squares 2, 4, 6 and 8 swap the two centre colours.
+
+piece Square:
+shape: square
+Rnd 1 (B): ch 4, join to form ring, ch 3 (counts as dc), 2 dc in ring, ch 2, *3 dc in ring, ch 2* x3, join. (12 dc, 4 ch-2 sps)
+Rnd 2 (C): sl st in next 2 sts, sl st in next ch-2 sp, ch 3 (counts as dc), (2 dc, ch 2, 3 dc) in same sp, ch 1, *(3 dc, ch 2, 3 dc) in next ch-2 sp, ch 1* x3, join. (24 dc, 4 ch-2 sps, 4 ch-1 sps)
+Rnd 3 (D): sl st in next 2 sts, sl st in next ch-2 sp, ch 3 (counts as dc), (2 dc, ch 2, 3 dc) in same sp, ch 1, 3 dc in next ch-1 sp, ch 1, *(3 dc, ch 2, 3 dc) in next ch-2 sp, ch 1, 3 dc in next ch-1 sp, ch 1* x3, join. (36 dc, 4 ch-2 sps, 8 ch-1 sps)
+Rnd 4 (A): sl st in next 2 sts, sl st in next ch-2 sp, ch 3 (counts as dc), (2 dc, ch 2, 3 dc) in same sp, ch 1, (3 dc in next ch-1 sp, ch 1) x2, *(3 dc, ch 2, 3 dc) in next ch-2 sp, ch 1, (3 dc in next ch-1 sp, ch 1) x2* x3, join. (48 dc, 4 ch-2 sps, 12 ch-1 sps)
+Rnd 5 (A): sl st in next 2 sts, sl st in next ch-2 sp, ch 3 (counts as dc), (2 dc, ch 2, 3 dc) in same sp, ch 1, (3 dc in next ch-1 sp, ch 1) x3, *(3 dc, ch 2, 3 dc) in next ch-2 sp, ch 1, (3 dc in next ch-1 sp, ch 1) x3* x3, join. Fasten off. (60 dc, 4 ch-2 sps, 16 ch-1 sps)
+
+make Motif 1: Square.
+make Motif 2: Square, colours B=C C=B, joining side 4 to side 2 of Motif 1.
+make Motif 3: Square, joining side 4 to side 2 of Motif 2.
+make Motif 4: Square, colours B=C C=B, joining side 1 to side 3 of Motif 3.
+make Motif 5: Square, joining side 1 to side 3 of Motif 2 and side 2 to side 4 of Motif 4.
+make Motif 6: Square, colours B=C C=B, joining side 1 to side 3 of Motif 1 and side 2 to side 4 of Motif 5.
+make Motif 7: Square, joining side 1 to side 3 of Motif 6.
+make Motif 8: Square, colours B=C C=B, joining side 1 to side 3 of Motif 5 and side 4 to side 2 of Motif 7.
+make Motif 9: Square, joining side 1 to side 3 of Motif 4 and side 4 to side 2 of Motif 8.
+assembly: place Motif 1 at 0,240; Motif 2 at 120,240; Motif 3 at 240,240; Motif 4 at 240,120; Motif 5 at 120,120; Motif 6 at 0,120; Motif 7 at 0,0; Motif 8 at 120,0; Motif 9 at 240,0.
+
+border (B):
+Rnd 1: *3 sc in corner, sc in each st and sp across to corner* x4, join.
+Rnd 2: ch 1, sc in same st, *3 sc in corner, sc in each st across to corner* x4, join. Fasten off.

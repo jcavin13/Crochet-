@@ -17,7 +17,7 @@ export { validateGraph, validatePattern, isValidGraph } from './validate';
 export type { GraphIssue, GraphIssueCode, ValidateOptions } from './validate';
 export {
   stitchCounting, roundNodes, targetsOfRound, spaceNodesInto, anchorsOf, childrenOf, roundSummary,
-  describeNode, stitchKey,
+  describeNode, stitchKey, colorOf, colorRuns, hasColors, roundColors,
 } from './queries';
-export type { Children, Entry, QueryOptions, ResolvedAnchor, RoundSummary } from './queries';
+export type { Children, ColorRun, Entry, QueryOptions, ResolvedAnchor, RoundSummary } from './queries';
 export { stableJson, stripSrc } from './json';

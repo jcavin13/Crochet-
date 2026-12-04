@@ -35,7 +35,7 @@ import { borderLists, type Entry } from '../graph/targets';
 import { cornerGroups, detectPolygon } from '../flatness/corners';
 import { dcos, dsin, npMean } from './detmath';
 
-export type OutlineKind = 'foundation' | 'row' | 'border' | 'polygon' | 'polybase';
+export type OutlineKind = 'foundation' | 'row' | 'border' | 'polygon' | 'polybase' | 'halfbase' | 'half';
 type P2 = [number, number];
 
 /** Convex polygon with arc-length parametrisation from vertex 0. */
@@ -46,6 +46,8 @@ export interface Poly {
   P: number;
   t: P2[];
   n: P2[];
+  /** orientation: +1 counter-clockwise (positive area), −1 clockwise */
+  sgn: number;
 }
 
 export interface OutlineCorner { key: string; vertex: number; nodes: number[] }
@@ -124,7 +126,7 @@ export function makePoly(V: P2[]): Poly {
     t.push(tj);
     n.push(A2 > 0 ? [tj[1], -tj[0]] : [-tj[1], tj[0]]);
   }
-  return { V, L, cum, P: s, t, n };
+  return { V, L, cum, P: s, t, n, sgn: A2 > 0 ? 1 : -1 };
 }
 
 /** S taken into [0, P). */
@@ -165,13 +167,18 @@ export function locate(poly: Poly, p: P2): number {
   return S;
 }
 
-/** Corner extension e_j = h·tan(θ_j/2) at every vertex (θ_j = turning angle at vertex j). */
+/**
+ * Corner extension e_j = h·tan(θ_j/2) at every vertex (θ_j = turning angle at vertex j); negative
+ * at an inward (reflex) vertex of an assembly's outline (SPEC_NOTES N13), where the offset edges
+ * are shorter. A convex polygon (every single piece) has the same values as before.
+ */
 function extensions(poly: Poly, h: number): number[] {
   const K = poly.V.length;
   const e: number[] = [];
   for (let j = 0; j < K; j++) {
     const a = poly.t[(j + K - 1) % K], b = poly.t[j];
-    const cr = Math.abs(a[0] * b[1] - a[1] * b[0]);
+    const c0 = a[0] * b[1] - a[1] * b[0];
+    const cr = c0 * poly.sgn < 0 ? -Math.abs(c0) : Math.abs(c0);
     const dt = a[0] * b[0] + a[1] * b[1];
     e.push(1 + dt > 1e-12 ? (h * cr) / (1 + dt) : 0);
   }
@@ -214,8 +221,8 @@ function counts(g: Graph, i: number): boolean {
   if (n.role === 'tch') return false;
   return !NON_COUNTING.has(n.type);
 }
-const keyOf = (a: Anchor): string => ('space' in a ? `s${a.space}` : a.part ? `n${a.node}:${a.part}` : `n${a.node}`);
-function entryKey(e: Entry): string {
+export const keyOf = (a: Anchor): string => ('space' in a ? `s${a.space}` : a.part ? `n${a.node}:${a.part}` : `n${a.node}`);
+export function entryKey(e: Entry): string {
   if (e.kind === 'space') return `s${e.space}`;
   if (e.kind === 'rowEnd') return `n${e.node}:side`;
   if (e.kind === 'base') return `n${e.node}:base`;
@@ -260,8 +267,8 @@ function entryShare(g: Graph, key: string, sh: Map<number, Share>, P: number): S
 // ---------------------------------------------------------------------------------------------
 // build
 // ---------------------------------------------------------------------------------------------
-interface Share { lo: number; hi: number }
-interface Acc { A: number; B: number; R: number }
+export interface Share { lo: number; hi: number }
+export interface Acc { A: number; B: number; R: number }
 
 export function buildOutline(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h: ArrayLike<number>, chainNominal: number, tol: number): Outline | null {
   const out = buildLayout(g, wEff, w, h, chainNominal, tol);
@@ -281,19 +288,30 @@ export function buildOutline(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<num
  * summed width rest lengths). Without it, the 15.6 mm of yarn of a dc row's `ch 3` over a 12.35 mm
  * row bulges out of the fabric at every row end.
  */
-function tchColumns(g: Graph, out: Outline, w: ArrayLike<number>, h: ArrayLike<number>) {
+/**
+ * Yarn neighbours for `tchColumns` on a project graph (SPEC_NOTES N11: no yarn across pieces), and
+ * the nodes it may lay out (a project's border). Omitted: i − 1 / i + 1 and every node, as before.
+ */
+export interface YarnLinks { prev: (i: number) => number | undefined; next: (i: number) => number | undefined; only?: (i: number) => boolean }
+
+export function tchColumns(g: Graph, out: Outline, w: ArrayLike<number>, h: ArrayLike<number>, yarn?: YarnLinks) {
   const n = g.nodes.length;
+  const prevOf = (i: number): number => (yarn ? yarn.prev(i) ?? -1 : i - 1);
+  const nextOf = (i: number): number => (yarn ? yarn.next(i) ?? n : i + 1);
+  const only = yarn?.only;
   // a joining slip stitch of an outline round lies on the stitch it is worked into
   for (let i = 0; i < n; i++) {
     const nd = g.nodes[i];
     const k = out.roundKind[nd.round];
+    if (only && !only(i)) continue;
     if (nd.type !== 'slst' || out.has[i] || !(k === 'border' || k === 'polygon') || nd.into.length !== 1) continue;
     const a = nd.into[0];
     if (!('node' in a) || a.part || !out.has[a.node] || g.nodes[a.node].round !== nd.round) continue;
     // on the stitch it joins, its height away towards the stitch before it
     let ux = 0, uy = 0;
-    if (i > 0 && out.has[i - 1]) {
-      const dx = out.qx[i - 1] - out.qx[a.node], dy = out.qy[i - 1] - out.qy[a.node];
+    const ip = prevOf(i);
+    if (ip >= 0 && out.has[ip]) {
+      const dx = out.qx[ip] - out.qx[a.node], dy = out.qy[ip] - out.qy[a.node];
       const dd = hyp2(dx, dy);
       if (dd > 0) { const f = Math.min(h[i], dd) / dd; ux = f * dx; uy = f * dy; }
     }
@@ -302,10 +320,10 @@ function tchColumns(g: Graph, out: Outline, w: ArrayLike<number>, h: ArrayLike<n
   const tch = (i: number) => g.nodes[i].type === 'ch' && g.nodes[i].role === 'tch' && !g.nodes[i].countsAs;
   let i = 0;
   while (i < n) {
-    if (!tch(i)) { i++; continue; }
+    if (!tch(i) || (only && !only(i))) { i++; continue; }
     let j = i;
-    while (j + 1 < n && tch(j + 1)) j++;
-    const a = i - 1, b = j + 1;
+    while (j + 1 < n && tch(j + 1) && nextOf(j) === j + 1) j++;
+    const a = prevOf(i), b = nextOf(j);
     if (a >= 0 && b < n && out.has[a] && out.has[b] && !out.has[i] && g.nodes[b].round >= g.nodes[a].round && g.nodes[b].round <= g.nodes[a].round + 1) {
       const D = hyp2(out.qx[b] - out.qx[a], out.qy[b] - out.qy[a]);
       let S = 0;
@@ -328,13 +346,18 @@ function tchColumns(g: Graph, out: Outline, w: ArrayLike<number>, h: ArrayLike<n
   }
 }
 
-function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h: ArrayLike<number>, chainNominal: number, tol: number): Outline | null {
-  const n = g.nodes.length, nR = g.rounds.length;
-  const out: Outline = {
+/** An outline with no layout yet (n nodes, nR rounds). */
+export function emptyOutline(n: number, nR: number): Outline {
+  return {
     qx: new Float64Array(n).fill(NaN), qy: new Float64Array(n).fill(NaN), has: new Uint8Array(n), c: new Float64Array(n),
     S: new Float64Array(n).fill(NaN), roundKind: new Array(nR).fill(null), courses: new Map(), region: new Uint8Array(n),
     regionIndex: new Int16Array(n).fill(-1), body: null, base: null, K: 0, span: [], colScale: new Float64Array(n), lam: new Float64Array(n).fill(1),
   };
+}
+
+function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h: ArrayLike<number>, chainNominal: number, tol: number): Outline | null {
+  const n = g.nodes.length, nR = g.rounds.length;
+  const out = emptyOutline(n, nR);
   // course contributions: counting nodes w_X, chains of a chain space of their round chain_nominal·w_ch
   const chsp = new Map<number, number>();
   for (const s of g.spaces) if (s.kind === 'chsp') for (const ch of s.chains) chsp.set(ch, s.round);
@@ -463,6 +486,9 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
     return out;
   }
 
+  // ---------------- half polygons in rows from a ring (N16) ----------------
+  if (halfLayout(g, out, h)) return out;
+
   // ---------------- polygons from the centre (N10) ----------------
   const runs = polygonRuns(g, out.c, h);
   if (!runs) return null;
@@ -533,7 +559,7 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
  * One outline round: offset the previous curve, find the corner groups, map the round's nodes.
  * Returns null (and leaves the round alone) when the corners cannot be matched to the vertices.
  */
-function outlineRound(
+export function outlineRound(
   g: Graph, out: Outline, r: number, kind: 'border' | 'polygon', keys: string[], prev: Poly, shares: Map<number, Share>, K: number,
   h: ArrayLike<number>, hb: number, tol: number, acc: Map<string, Acc>,
 ): { poly: Poly; shares: Map<number, Share> } | null {
@@ -582,8 +608,10 @@ function outlineRound(
     const cv = poly.cum[v];
     const a = cv + wrapc(project(prev, poly, e, sh[q].lo, false) - cv, P);
     const b = cv + wrapc(project(prev, poly, e, sh[q].hi, true) - cv, P);
-    secA.push(Math.min(cv - e[v], a, b));
-    secB.push(Math.max(cv + e[v], a, b));
+    // an inward (reflex) vertex has no fan: its section is the projected share (it gathers)
+    const ev = Math.max(e[v], 0);
+    secA.push(Math.min(cv - ev, a, b));
+    secB.push(Math.max(cv + ev, a, b));
   }
   // corner segments in own coordinate: the whole group, or — for a group with a chain space inside
   // it (the next round's corner, cornerTargets) — its core centred on that space, no longer than the
@@ -702,7 +730,8 @@ export function polygonRuns(g: Graph, c: ArrayLike<number>, h?: ArrayLike<number
   /** the round's corner groups: the detector's, else carried from the round below (cornerTargets' rule) */
   const groupsOf = (k: number): number[][] | null => {
     if (groupsAt.has(k)) return groupsAt.get(k)!;
-    let gs: number[][] | null = info.groups.get(k) ?? cornerGroups(g, k);
+    // a declared shape (guided detection): only its own corners; a round without them is carried
+    let gs: number[][] | null = info.groups.get(k) ?? (info.declared ? [] : cornerGroups(g, k));
     if (gs.length !== n) {
       gs = null;
       const prev = k > 0 && k - 1 >= info.from ? groupsOf(k - 1) : null;
@@ -775,4 +804,179 @@ export function outlinePins(net: { nNodes: number; graph: Graph; outline: Outlin
     ids.push(...[...set].sort((a, b) => a - b));
   }
   return ids.map((i) => ({ node: i, x: o.qx[i], y: o.qy[i] }));
+}
+
+// ---------------------------------------------------------------------------------------------
+// half polygons worked in rows from a ring (N16)
+// ---------------------------------------------------------------------------------------------
+/**
+ * SPEC_NOTES N16 — a half motif (`shape: half hexagon`: rows turned back and forth from a magic
+ * ring, its corners at the chain spaces of each row): every round is a row; the first row's
+ * counting stitches are worked into a magic ring and it has m − 1 ≥ 1 chain spaces between its
+ * stitch groups. Its reference: the first row is half of a regular 2m-gon (m sides, the cut along
+ * the diameter y = 0) of its own course length, its chain spaces' centres at the vertices, the ring
+ * at the centre; each later row is the mitred outward offset of the row below by its mean height,
+ * its two ends sliding along the cut; its corner groups (stitches worked into the corners of the
+ * row below) are centred on the vertices by their inner chain space, everything else spread
+ * linearly by its own course coordinate between corners and ends (a turned row runs the other
+ * way). Q = that point + (h_i − h̄) along the edge's outward normal. Rest lengths of wales, shears,
+ * wale bends, jogs and the ring spokes come from Q (applyOutline); course springs keep the widths.
+ */
+function halfLayout(g: Graph, out: Outline, h: ArrayLike<number>): boolean {
+  const nR = g.rounds.length;
+  if (nR < 2 || g.shape || !g.rounds.every((r) => r.kind === 'row')) return false;
+  const ring = (a: Anchor) => 'space' in a && g.spaces[a.space].kind === 'ring' && g.spaces[a.space].chains.length === 0;
+  const ids0 = roundIds(g, 0);
+  const st0 = ids0.filter((i) => counts(g, i));
+  if (!st0.length || !st0.every((i) => g.nodes[i].into.length > 0 && g.nodes[i].into.every(ring))) return false;
+  const sp0 = g.spaces.filter((sp) => sp.kind === 'chsp' && sp.round === 0 && sp.chains.length > 0);
+  const m = sp0.length + 1;
+  if (m < 2) return false;
+  // own course coordinates of a row in working order
+  const own = (r: number) => {
+    const ids = roundIds(g, r);
+    const x = new Map<number, number>();
+    let C = 0;
+    for (const i of ids) { x.set(i, C + 0.5 * out.c[i]); C += out.c[i]; }
+    return { ids, x, C };
+  };
+  const spaceCentre = (sp: { chains: number[] }, x: Map<number, number>) =>
+    0.5 * (x.get(sp.chains[0])! - 0.5 * out.c[sp.chains[0]] + x.get(sp.chains[sp.chains.length - 1])! + 0.5 * out.c[sp.chains[sp.chains.length - 1]]);
+  // polyline helpers (open): vertices V[0..m]
+  type Line = P2[];
+  const placeOn = (V: Line, cs: number[], C: number, x: number, dir: number, hi: number, hb: number, counting: boolean): [number, number, number] => {
+    // own coordinate → (edge, fraction): knots 0, corner centres, C ↦ vertices 0..m (or m..0)
+    const knots = [0, ...cs, C];
+    let k = 0;
+    while (k < knots.length - 2 && x > knots[k + 1]) k++;
+    const f = knots[k + 1] > knots[k] ? Math.min(Math.max((x - knots[k]) / (knots[k + 1] - knots[k]), 0), 1) : 0.5;
+    const a = dir > 0 ? V[k] : V[m - k], b = dir > 0 ? V[k + 1] : V[m - k - 1];
+    const px = a[0] + f * (b[0] - a[0]), py = a[1] + f * (b[1] - a[1]);
+    // outward normal of the edge (away from the centre)
+    const ex = b[0] - a[0], ey = b[1] - a[1], L = Math.sqrt(ex * ex + ey * ey) || 1;
+    let nx = ey / L, ny = -ex / L;
+    if (nx * (px) + ny * (py) < 0) { nx = -nx; ny = -ny; }
+    const dh = counting ? hi - hb : 0;
+    return [px + dh * nx, py + dh * ny, k];
+  };
+  const cornerLen = (key: string): number => key.startsWith('s')
+    ? g.spaces[Number(key.slice(1))].chains.reduce((a, ch) => a + out.c[ch], 0) : out.c[Number(key.slice(1))];
+  // row 0: half of a regular 2m-gon whose side is the row's own length between two corners (its
+  // ends stop at the cut: they lack the half corners a full round would have there)
+  const r0 = own(0);
+  if (!(r0.C > 0)) return false;
+  sp0.sort((a, b) => a.chains[0] - b.chains[0]);
+  let keys = sp0.map((sp) => `s${sp.id}`);
+  const cs0 = sp0.map((sp) => spaceCentre(sp, r0.x));
+  const inner: number[] = [];
+  for (let q = 1; q < cs0.length; q++) inner.push(cs0[q] - cs0[q - 1]);
+  const s0 = inner.length ? npMean(inner) : r0.C / m;
+  const R0 = s0 / (2 * dsin(Math.PI / (2 * m)));
+  let V: Line = [];
+  for (let j = 0; j <= m; j++) V.push([R0 * dcos((Math.PI * j) / m), R0 * dsin((Math.PI * j) / m)]);
+  for (const i of r0.ids) {
+    if (!(out.c[i] > 0)) continue;
+    const q = placeOn(V, cs0, r0.C, r0.x.get(i)!, 1, h[i], 0, false);
+    out.qx[i] = q[0]; out.qy[i] = q[1]; out.has[i] = 1; out.region[i] = 1;
+  }
+  out.roundKind[0] = 'halfbase';
+  let order = keys.slice();  // corner keys in arc order (end 0 → end m)
+  for (let r = 1; r < nR; r++) {
+    const R = own(r);
+    if (!(R.C > 0)) break;
+    // corner groups: the row's counting nodes worked into the corners below, in working order
+    const groups: { key: string; nodes: number[] }[] = [];
+    for (const i of R.ids) {
+      if (!counts(g, i)) continue;
+      const k = g.nodes[i].into.map(keyOf).find((x) => order.includes(x));
+      if (k === undefined) continue;
+      const gp = groups.find((x) => x.key === k);
+      if (gp) gp.nodes.push(i); else groups.push({ key: k, nodes: [i] });
+    }
+    if (groups.length !== m - 1) break;
+    const dir = order.indexOf(groups[0].key) === 0 ? 1 : -1;
+    if (groups.some((gp, q) => order.indexOf(gp.key) !== (dir > 0 ? q : m - 2 - q))) break;
+    // the corner's centre: its inner chain space, else its middle stitch
+    const cs: number[] = [];
+    const next: string[] = [];
+    for (const gp of groups) {
+      const lo = gp.nodes[0], hiN = gp.nodes[gp.nodes.length - 1];
+      const inside = g.spaces.filter((sp) => sp.kind === 'chsp' && sp.round === r && sp.chains.length > 0 && sp.chains[0] > lo && sp.chains[sp.chains.length - 1] < hiN);
+      if (inside.length) { const sp = inside[Math.floor((inside.length - 1) / 2)]; cs.push(spaceCentre(sp, R.x)); next.push(`s${sp.id}`); }
+      else { const mid = gp.nodes[Math.floor(gp.nodes.length / 2)]; cs.push(R.x.get(mid)!); next.push(`n${mid}`); }
+    }
+    // the offset polyline: interior vertices mitred, the ends on the cut (y = 0)
+    const hb = npMean(R.ids.filter((i) => counts(g, i)).map((i) => h[i]));
+    if (!(hb > 0)) break;
+    const nrm: P2[] = [];
+    for (let j = 0; j < m; j++) {
+      const a = V[j], b = V[j + 1];
+      const ex = b[0] - a[0], ey = b[1] - a[1], L = Math.sqrt(ex * ex + ey * ey) || 1;
+      let nx = ey / L, ny = -ex / L;
+      if (nx * (a[0] + b[0]) + ny * (a[1] + b[1]) < 0) { nx = -nx; ny = -ny; }
+      nrm.push([nx, ny]);
+    }
+    const W: Line = [];
+    for (let j = 0; j <= m; j++) {
+      if (j === 0 || j === m) {
+        // the offset edge meets the cut line y = 0
+        const e = j === 0 ? 0 : m - 1;
+        const a = V[e], b = V[e + 1], nn = nrm[e];
+        const pa: P2 = [a[0] + hb * nn[0], a[1] + hb * nn[1]], pb: P2 = [b[0] + hb * nn[0], b[1] + hb * nn[1]];
+        const dy = pb[1] - pa[1];
+        const t = Math.abs(dy) > 1e-12 ? -pa[1] / dy : 0;
+        W.push([pa[0] + t * (pb[0] - pa[0]), 0]);
+      } else {
+        const a = nrm[j - 1], b = nrm[j];
+        const d = 1 + a[0] * b[0] + a[1] * b[1];
+        W.push([V[j][0] + (hb * (a[0] + b[0])) / d, V[j][1] + (hb * (a[1] + b[1])) / d]);
+      }
+    }
+    // N10's corner sections on the new polyline: corner q (vertex q + 1 in arc order) gets the
+    // corner entry's length below plus its fan 2·h·tan(θ/2), centred on the vertex; its group's core
+    // (centred on its inner chain space, no longer than the section) maps onto it, the stitches
+    // between onto the straight runs between sections, the ends onto the end edges
+    const cum: number[] = [0];
+    for (let j = 0; j < m; j++) cum.push(cum[j] + Math.hypot(W[j + 1][0] - W[j][0], W[j + 1][1] - W[j][1]));
+    const Ltot = cum[m];
+    const knotsOwn: number[] = [0], knotsArc: number[] = [dir > 0 ? 0 : Ltot];
+    for (let q = 0; q < groups.length; q++) {
+      const arcIdx = order.indexOf(groups[q].key);          // corner index in arc order
+      const j = arcIdx + 1;                                 // its vertex
+      const a = nrm[j - 1], b = nrm[j];
+      const cr = Math.abs(a[0] * b[1] - a[1] * b[0]), dt = a[0] * b[0] + a[1] * b[1];
+      const e = 1 + dt > 1e-12 ? (hb * cr) / (1 + dt) : 0;
+      const prevLen = cornerLen(order[arcIdx]);
+      const need = prevLen + 2 * e;
+      const gp = groups[q];
+      const g0 = R.x.get(gp.nodes[0])! - 0.5 * out.c[gp.nodes[0]], g1 = R.x.get(gp.nodes[gp.nodes.length - 1])! + 0.5 * out.c[gp.nodes[gp.nodes.length - 1]];
+      let c0 = g0, c1 = g1;
+      if (g1 - g0 > need) { c0 = Math.min(Math.max(cs[q] - 0.5 * need, g0), g1 - need); c1 = c0 + need; }
+      knotsOwn.push(c0, c1);
+      knotsArc.push(cum[j] - dir * 0.5 * need, cum[j] + dir * 0.5 * need);
+    }
+    knotsOwn.push(R.C); knotsArc.push(dir > 0 ? Ltot : 0);
+    const arcOf = (x: number): number => {
+      let k = 0;
+      while (k < knotsOwn.length - 2 && x > knotsOwn[k + 1]) k++;
+      const f = knotsOwn[k + 1] > knotsOwn[k] ? Math.min(Math.max((x - knotsOwn[k]) / (knotsOwn[k + 1] - knotsOwn[k]), 0), 1) : 0.5;
+      return knotsArc[k] + f * (knotsArc[k + 1] - knotsArc[k]);
+    };
+    for (const i of R.ids) {
+      if (!(out.c[i] > 0)) continue;
+      const S = Math.min(Math.max(arcOf(R.x.get(i)!), 0), Ltot);
+      let j = 0;
+      while (j < m - 1 && S > cum[j + 1]) j++;
+      const f = cum[j + 1] > cum[j] ? (S - cum[j]) / (cum[j + 1] - cum[j]) : 0;
+      const px = W[j][0] + f * (W[j + 1][0] - W[j][0]), py = W[j][1] + f * (W[j + 1][1] - W[j][1]);
+      const dh = counts(g, i) ? h[i] - hb : 0;
+      out.qx[i] = px + dh * nrm[j][0]; out.qy[i] = py + dh * nrm[j][1]; out.has[i] = 1; out.region[i] = 1;
+    }
+    out.roundKind[r] = 'half';
+    V = W;
+    // corner keys for the next row, in arc order
+    order = dir > 0 ? next : next.slice().reverse();
+    keys = order;
+  }
+  return out.roundKind[1] === 'half';
 }

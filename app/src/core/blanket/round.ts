@@ -67,6 +67,8 @@ export interface RoundsBuild {
   heightMm: number;
   rounds: number;
   notes: string[];
+  /** the first polygon round's number (circle-to-square: the squaring round), for `shape-from:` */
+  polyFrom?: number;
 }
 
 const TEX_ST: Record<string, StType> = { sc: 'sc', hdc: 'hdc', dc: 'dc', 'sc-blo': 'sc', granny: 'dc' };
@@ -269,7 +271,7 @@ export function buildRounds(i: RoundsInput): RoundsBuild {
     checks.push({ label: `Rnd ${lines.length}`, perCorner: 0, perSide: 0, class: 'flat', message: `Rnd ${lines.length} squares the circle: graded stitches (sc at the middle of each side up to ${cornerSt} at the corners) — not judged by the polygon rule; block it square.` });
     notes.push(`The squaring round grades the stitch height from sc at the middle of each side to ${cornerSt} at the corners, so the tops lie on a square.`);
     const rest = squareOn(i, sq.next, base * 2, lines.length, max);
-    return { lines: [...lines, ...rest.lines], polygon: [...checks, ...rest.checks], widthMm: rest.across, heightMm: rest.across, rounds: lines.length + rest.lines.length, notes };
+    return { lines: [...lines, ...rest.lines], polygon: [...checks, ...rest.checks], widthMm: rest.across, heightMm: rest.across, rounds: lines.length + rest.lines.length, notes, polyFrom: lines.length };
   }
 
   if (style.id === 'rect-round') {

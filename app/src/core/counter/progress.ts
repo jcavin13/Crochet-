@@ -25,8 +25,14 @@ export interface CounterProgress {
   roundTimes: Record<number, RoundTime>;
   /** per-round notes */
   notes: Record<number, string>;
-  /** where the pointer is, by round + node offset (to survive pattern edits) */
-  anchor: { round: number; offset: number; label: string };
+  /**
+   * where the pointer is, by round + node offset (to survive pattern edits); in a project also by
+   * piece name + round within the piece (spec/project.md 5), so an edit that adds or removes pieces
+   * before it keeps the place
+   */
+  anchor: { round: number; offset: number; label: string; piece?: string; pieceRound?: number };
+  /** projects: per piece name, when it was started and finished (pieces done) */
+  pieceTimes?: Record<string, RoundTime>;
 }
 
 export const HISTORY_LIMIT = 200;
@@ -54,7 +60,25 @@ function anchorFor(graph: Graph, nodeIndex: number): CounterProgress['anchor'] {
   const id = Math.min(nodeIndex, N - 1);
   const r = graph.nodes[id].round;
   const R = graph.rounds[r];
+  const P = graph.pieces?.[R.piece ?? -1];
+  if (P) return { round: r, offset: nodeIndex - R.first, label: `${P.name}, ${R.label}`, piece: P.name, pieceRound: r - P.firstRound };
   return { round: r, offset: nodeIndex - R.first, label: R.label };
+}
+
+/** Move the pointer to the start of piece `pieceId` (projects). */
+export function jumpToPiece(p: CounterProgress, graph: Graph, pieceId: number, now: number): CounterProgress {
+  const P = graph.pieces?.[pieceId];
+  if (!P || P.firstNode < 0) return p;
+  return moveTo(p, graph, P.firstNode, now);
+}
+
+/** Projects: done / total stitches of each piece at the pointer. */
+export function pieceProgress(graph: Graph, nodeIndex: number): { piece: number; name: string; done: number; total: number; finished: boolean }[] {
+  return (graph.pieces ?? []).map((P) => {
+    const total = P.firstNode < 0 ? 0 : P.lastNode - P.firstNode + 1;
+    const done = P.firstNode < 0 ? 0 : Math.max(0, Math.min(total, nodeIndex - P.firstNode));
+    return { piece: P.id, name: P.name, done, total, finished: done >= total };
+  });
 }
 
 export function newProgress(patternId: string, pattern: Pattern, now: number, granularity: Granularity = 'group'): CounterProgress {
@@ -88,6 +112,14 @@ export function next(p: CounterProgress, list: StepList, graph: Graph, now: numb
     roundTimes[r] = { ...roundTimes[r], end: now };
     const nr = moved.nodeIndex < graph.nodes.length ? graph.nodes[moved.nodeIndex].round : undefined;
     if (nr !== undefined && roundTimes[nr]?.start === undefined) roundTimes[nr] = { ...roundTimes[nr], start: now };
+  }
+  // projects: piece started / finished
+  const P = graph.pieces?.[graph.rounds[r]?.piece ?? -1];
+  if (P) {
+    const pieceTimes = { ...(p.pieceTimes ?? {}) };
+    if (pieceTimes[P.name]?.start === undefined) pieceTimes[P.name] = { ...pieceTimes[P.name], start: now };
+    if (step.last >= P.lastNode) pieceTimes[P.name] = { ...pieceTimes[P.name], end: now };
+    return { ...moved, roundTimes, pieceTimes };
   }
   return { ...moved, roundTimes };
 }
@@ -156,7 +188,13 @@ export function reconcile(p: CounterProgress, pattern: Pattern, now: number): Re
   const hash = patternHash(pattern);
   const N = graph.nodes.length;
   if (p.textHash === hash && p.nodeCount === N && p.nodeIndex <= N) return { progress: p, changed: false };
-  const { round, offset, label } = p.anchor;
+  const { offset, label } = p.anchor;
+  let round = p.anchor.round;
+  // a project: find the round by piece name first
+  if (p.anchor.piece && graph.pieces) {
+    const P = graph.pieces.find((q) => q.name === p.anchor.piece);
+    if (P && p.anchor.pieceRound !== undefined && P.firstRound + p.anchor.pieceRound <= P.lastRound) round = P.firstRound + p.anchor.pieceRound;
+  }
   const R = graph.rounds[round];
   let nodeIndex: number;
   let message: string;

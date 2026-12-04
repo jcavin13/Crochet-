@@ -13,9 +13,11 @@ const TOOL_TEXT: Record<string, string> = {
   chart: 'The same pattern drawn as a radial symbol chart, the way doily charts are printed, with a per-round flatness check: will this round lie flat, cup or ruffle?',
   sim: 'A physics preview: the stitches become springs and the piece relaxes into its 3D shape, relaxed or blocked.',
   designer: 'Build a doily layer by layer with suggestions for what fits next; chain lengths, stitch counts and increases are solved so every round lies flat.',
+  mandala: 'Mandalas in DK or worsted cotton: ridges, crunch, moss, popcorns, front-post ribs and one-round petals, a colour per round from a palette — every round solved to lie flat, with yarn per colour.',
   snowflake: 'Six-pointed (or 5, 8, 12) thread snowflakes with picot, trefoil and fern arms — checked by how they block, with a pin-out template to print.',
   counter: 'For the sofa: one big button, the instruction you are on in large type, and your place remembered on this device.',
   blanket: 'Blankets sized from your gauge: a body in rows with a border fitted to every side, or squares, circles and hexagons in the round — striped, coloured round by round, with yarn per colour.',
+  motifs: 'Granny squares, hexagons, triangles, octagons and circles designed round by round — every round solved to lie flat, the edge solved to join your other motifs stitch for stitch — then laid out into a blanket, scarf or bunting.',
   amigurumi: 'Spheres, cones and custom profiles turned into round-by-round counts for your gauge.',
 };
 

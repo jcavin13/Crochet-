@@ -16,6 +16,7 @@ import { hyp, sq } from './lbfgs';
 import { dsin, npMean } from './detmath';
 import { armBases, findPointedLoops, findSpines, type PointedLoop, type Spine } from './spine';
 import { buildOutline, type Outline } from './outline';
+import { buildProjectNetwork, type ProjectNet } from './project';
 
 export const COURSE = 0, WALE = 1, SHEAR = 2, BEND_COURSE = 3, BEND_WALE = 4;
 export type SpringKind = 0 | 1 | 2 | 3 | 4;
@@ -50,8 +51,14 @@ export interface Network {
   spines: Spine[];
   /** Pointed loops (`ch ≥ 4, picot, ch ≥ 4` off one stitch, nothing worked into them), SPEC_NOTES N6. */
   pointedLoops: PointedLoop[];
-  /** Planar reference layout of rows, borders and polygon rounds (SPEC_NOTES N8–N10), or null. */
+  /**
+   * Planar reference layout of rows, borders and polygon rounds (SPEC_NOTES N8–N10), or null. For a
+   * project: the border's layout round the assembly (N15), with the pieces' layouts in the assembly
+   * frame; null without a border.
+   */
   outline: Outline | null;
+  /** Multi-piece patterns (graph.pieces): the pieces' own networks, joins, seams (SPEC_NOTES N11–N15). */
+  project?: ProjectNet;
 }
 
 /** Plain-object view of the springs (for tests and debugging). */
@@ -360,6 +367,8 @@ export function circleChord(arc: number, R: number | undefined): number {
 export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: SimConfig = defaultConfig): Network {
   const g: Graph = 'graph' in input ? input.graph : input;
   const cfg = config;
+  // a project (several pieces, real joins): the pieces' own networks + join, seam and border springs
+  if (g.pieces && g.pieces.length) return buildProjectNetwork(g, params, cfg, buildNetwork);
   const n = g.nodes.length;
   const types = g.nodes.map((nd) => nd.type as string);
   const eff = g.nodes.map(effectiveType);
@@ -542,7 +551,7 @@ function applyOutline(o: Outline, round: number[], counting: boolean[], chsp: Ui
     if (t === WALE || t === SHEAR || t === BEND_WALE) {
       if (counting[a] && has(a) && has(b) && !(o.colScale[b] > 0)) gL[idx] = dist(a, b);
       // the base round of a polygon worked into a magic ring: spokes to the n-gon's centre
-      else if (t === WALE && b >= n && counting[a] && has(a) && o.roundKind[round[a]] === 'polybase') gL[idx] = hyp(o.qx[a], o.qy[a]);
+      else if (t === WALE && b >= n && counting[a] && has(a) && (o.roundKind[round[a]] === 'polybase' || o.roundKind[round[a]] === 'halfbase')) gL[idx] = hyp(o.qx[a], o.qy[a]);
       continue;
     }
     // course and course bend: a < b, b − a ∈ {1, 2}

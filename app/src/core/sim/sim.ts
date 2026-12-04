@@ -12,7 +12,10 @@ import { networkMetric, type ShapeMetric } from './metrics';
 import { buildNetwork, type Network } from './network';
 import { outlinePins } from './outline';
 import { regionShape, type RegionReport } from './regions';
-import { Grower } from './solve';
+import { restOnTable } from './rest';
+import { projectReport, type ProjectReport } from './projectReport';
+import { projectPins } from './projectPins';
+import { makeGrower } from './solve';
 
 export interface CreateSimOptions {
   config?: SimConfig;
@@ -44,6 +47,12 @@ export interface CreateSimOptions {
 }
 
 export const AUTO_REFERENCE_MAX_NODES = 600;
+/**
+ * Projects (several pieces) always use the fast tolerances in 'auto' (a 2 × 2 granny blanket: under a
+ * second; 12 motifs a few seconds), and are refused above this many nodes with a message that
+ * suggests simulating a representative patch.
+ */
+export const PROJECT_MAX_NODES = 4000;
 export const FAST_TOLERANCES = { gtolRound: 1e-4, gtolFinal: 1e-5 } as const;
 
 export type SimPhase = 'growing' | 'relaxing' | 'blocking' | 'ready';
@@ -98,6 +107,11 @@ export interface SimHandle {
    * rounds, or until solved.
    */
   regions(): RegionReport | undefined;
+  /**
+   * A project's shape report (projectReport.ts): each piece's class, each join's verdict, the
+   * border's regions — for the shown relaxed state (pieces made so far); undefined otherwise.
+   */
+  project(): ProjectReport | undefined;
   /** Blocking summary of the shown round (undefined unless blocked and solved). */
   block(): BlockSummary | undefined;
   /** Per-spring strain |d|/L − 1 of the shown state (NaN where not made). */
@@ -107,18 +121,24 @@ export interface SimHandle {
 
 export function createSim(input: Pattern | Graph, params: ParamSet, opts: CreateSimOptions = {}): SimHandle {
   const cfg = opts.config ?? defaultConfig;
+  const g0: Graph = 'graph' in input ? input.graph : input;
+  if (g0.pieces?.length && g0.nodes.length > PROJECT_MAX_NODES) {
+    throw new Error(`This project has ${g0.nodes.length} stitches; the 3D view assembles up to ${PROJECT_MAX_NODES}. `
+      + 'Simulate a representative patch instead (for a blanket: the 3 × 3 corner with its border).');
+  }
   const net = opts.network ?? buildNetwork(input, params, cfg);
   const nRounds = net.graph.rounds.length;
   const want = opts.accuracy ?? 'auto';
-  const accuracy: 'reference' | 'fast' = want === 'auto' ? (net.nNodes <= AUTO_REFERENCE_MAX_NODES ? 'reference' : 'fast') : want;
+  const accuracy: 'reference' | 'fast' = want === 'auto' ? (!net.project && net.nNodes <= AUTO_REFERENCE_MAX_NODES ? 'reference' : 'fast') : want;
   const tol = accuracy === 'fast' ? FAST_TOLERANCES : { gtolRound: 1e-6, gtolFinal: 1e-8 };
-  const grower = new Grower(net, cfg, { gtolRound: opts.gtolRound ?? tol.gtolRound, gtolFinal: opts.gtolFinal ?? tol.gtolFinal, table: !!opts.table });
+  const grower = makeGrower(net, cfg, { gtolRound: opts.gtolRound ?? tol.gtolRound, gtolFinal: opts.gtolFinal ?? tol.gtolFinal, table: !!opts.table });
   const positions = new Float32Array(3 * net.nParticles).fill(NaN);
   let target = clampRound(opts.uptoRound ?? nRounds - 1);
   let blocked = !!opts.blocked;
   const blockCache = new Map<number, BlockResult>();
   const metricCache = new Map<number, ShapeMetric>();
   let regionCache: RegionReport | null | undefined;
+  const projectCache = new Map<number, ProjectReport | null>();
   let blockJob: { round: number; setup: BlockSetup } | null = null;
   let shown: Float64Array | null = null;
   let lastEnergy = 0;
@@ -164,7 +184,8 @@ export function createSim(input: Pattern | Graph, params: ParamSet, opts: Create
       // table mode: block from the flat grown state (the snapshot of an earlier round is flat too)
       const start = opts.table && target === nRounds - 1 && grower.planar ? grower.planar : X;
       // a piece with an outline (rows, border, polygon) blocks to its reference outline by default
-      const pins = target === nRounds - 1 ? (opts.pins ?? (net.outline ? outlinePins(net) ?? undefined : undefined)) : undefined;
+      const pins = target === nRounds - 1
+        ? (opts.pins ?? (net.project ? projectPins(net) ?? undefined : net.outline ? outlinePins(net) ?? undefined : undefined)) : undefined;
       // pinned blocking is a picture for the viewer: a looser tolerance (it converges in a second)
       blockJob = { round: target, setup: setupBlock(net, start, cfg, pins?.length ? 1e-6 : 1e-8, pins) };
     }
@@ -203,11 +224,20 @@ export function createSim(input: Pattern | Graph, params: ParamSet, opts: Create
       return m;
     },
     regions() {
-      if (!net.outline || target !== nRounds - 1) return undefined;
+      if (!net.outline || net.project || target !== nRounds - 1) return undefined;
       const X = relaxedState(target);
       if (!X) return undefined;
       if (regionCache === undefined) regionCache = regionShape(net, X);
       return regionCache ?? undefined;
+    },
+    project() {
+      if (!net.project) return undefined;
+      const X = relaxedState(target);
+      if (!X) return undefined;
+      // P12: the pieces of an assembly are judged resting on a table (its free hinges lie down); in
+      // table mode the state shown already rests on one
+      if (!projectCache.has(target)) projectCache.set(target, projectReport(net, X, cfg, opts.table ? undefined : restOnTable(net, X, { gtol: opts.gtolFinal ?? tol.gtolFinal })));
+      return projectCache.get(target) ?? undefined;
     },
     block() {
       if (!blocked) return undefined;

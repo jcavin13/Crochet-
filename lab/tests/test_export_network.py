@@ -6,18 +6,20 @@ import json
 import pytest
 
 from crolab.compare import network_diff
-from crolab.export_network import all_records, dumps, fnv1a, path_for, summary
+from crolab.export_network import all_patterns, dumps, fnv1a, path_for, reference_diff, summary
 
-RECORDS = all_records()
+PATTERNS = all_patterns()
 
 
-@pytest.mark.parametrize("name", sorted(RECORDS))
+@pytest.mark.parametrize("name", sorted(PATTERNS))
 def test_network_reference_current(name):
     p = path_for(name)
     assert p.exists(), f"missing {p}; run python -m crolab.export_network"
-    # numeric comparison with the TypeScript parity tolerances, not bytes: a last-bit libm
-    # difference on another machine must not fail CI (docs/review.md R11)
-    diff = network_diff(RECORDS[name], json.loads(p.read_text(encoding="utf-8")))
+    # Springs: rebuilt and compared numerically with the TypeScript parity tolerances, not bytes
+    # (docs/review.md R11). Placement records: replayed from their STORED inputs — re-simulating
+    # the relaxed input state is CPU-dependent and failed on one GitHub runner while passing on
+    # another for the same commit.
+    diff = reference_diff(name, PATTERNS[name], json.loads(p.read_text(encoding="utf-8")))
     assert not diff, f"{p.name} is stale: " + "; ".join(diff[:5])
 
 
@@ -35,15 +37,27 @@ def test_network_diff_tolerance():
 
 
 def test_reference_covers_tiny_and_fixtures():
-    assert "tiny" in RECORDS and "springs" in RECORDS["tiny"]
-    assert sum("springs" in r for r in RECORDS.values()) >= 4
-    for rec in RECORDS.values():
+    """Structure of the committed files themselves (no simulation needed)."""
+    recs = {name: json.loads(path_for(name).read_text(encoding="utf-8")) for name in PATTERNS}
+    assert "tiny" in recs and "springs" in recs["tiny"]
+    assert sum("springs" in r for r in recs.values()) >= 4
+    for rec in recs.values():
         assert rec["n_springs"] == sum(rec["counts"].values())
         if "springs" in rec:
             rows = rec["springs"]
             assert rows == sorted(rows, key=lambda r: (r[0], r[1]))
             assert all(r[0] < r[1] for r in rows)
             assert json.loads(dumps(rec)) == rec
+
+
+def test_placement_replay_detects_a_changed_record():
+    """The replay check is not vacuous: nudging a stored placed node is reported."""
+    name = next(n for n in sorted(PATTERNS) if "placement" in json.loads(path_for(n).read_text(encoding="utf-8")))
+    ref = json.loads(path_for(name).read_text(encoding="utf-8"))
+    assert reference_diff(name, PATTERNS[name], ref) == []
+    k = next(iter(ref["placement"]["after"]))
+    ref["placement"]["after"][k][0] += 0.01
+    assert any("placement" in d for d in reference_diff(name, PATTERNS[name], ref))
 
 
 def test_summary_checksum_stable():

@@ -9,7 +9,8 @@ data/
   README.md                      this file
   corpus/<slug>.cro              patterns in notation v0.1 (bundled by the app as data/corpus/*.cro)
   corpus/NOTATION_FEEDBACK.md    gaps in notation v0.1 found while writing these patterns
-  corpus/sources/<slug>.txt      (future) verbatim source text for each vintage transcription
+  corpus/sources/vintage-*.txt   verbatim source text for each vintage transcription
+  corpus/VINTAGE_NOTES.md        provenance of the vintage source books, terminology, candidates
   synthetic/swatches/            synthetic swatch photos + ground truth (see below)
 ```
 
@@ -17,14 +18,14 @@ The app bundles every `data/corpus/*.cro`, so **all patterns stay flat in `data/
 no subfolders for `.cro` files. Original and vintage patterns are told apart by:
 
 * the `source:` header: `original (written for this project, 2026)` vs the bibliographic source;
-* the filename: future vintage transcriptions get a **`vintage-` prefix**
+* the filename: vintage transcriptions have a **`vintage-` prefix**
   (`vintage-dillmont-star-medallion.cro`). Original patterns have no prefix.
 
 ---
 
 ## A. Original project patterns (CC0)
 
-Because the public-domain sources could not be reached (section B), the patterns below were
+While the public-domain sources could not be reached (section B), the patterns below were
 **designed new for this project** on 2026-11-27. They are not transcriptions or reconstructions of
 any published pattern, vintage or modern. All are released under **CC0-1.0**. Every file:
 
@@ -71,20 +72,29 @@ Do not base an "original" on a published pattern.
 
 ---
 
-## B. Public-domain vintage corpus: not yet gathered (network-blocked)
+## B. Public-domain vintage corpus (gathered 2026-12-04)
 
-Vintage crochet patterns worked in the round (doilies, mats, medallions, rosettes, wheels),
+Vintage crochet patterns worked in the round (doilies, mats, medallions, rosettes, wheels, stars),
 transcribed into the project notation so the tools can be tested against real, historically
 worked designs.
 
 ### Status
 
-**No vintage pattern has been transcribed yet.** The first gathering pass (2026-11-27) could not
-reach any allowed source: the session's network policy blocks `www.gutenberg.org` and
-`archive.org` (proxy: "no rule or network setting allows this host"). Patterns were deliberately
-*not* reconstructed from memory, because a transcription must be checkable against a verbatim
-source. Once those hosts are allowed, follow "How to add a pattern" below. Section A's original
-patterns stand in until then.
+**13 patterns from 5 books (1847-1915)** are transcribed (table below). The environment still
+cannot reach `archive.org` or `gutenberg.org`; on 2026-12-04 the repository owner supplied 15
+Internet Archive scans (PDF with OCR text) directly. **The PDFs themselves are not in this
+repository** (about 151 MB, and not needed): each transcription has its verbatim source text in
+`corpus/sources/vintage-<slug>.txt`, which cites the Internet Archive identifier, the printed and
+PDF page, and says that the scan was supplied by the owner. Every pattern was read from the page
+image (rendered at 150-300 dpi), not only from the OCR layer.
+
+`corpus/VINTAGE_NOTES.md` holds the bibliographic data verified from each scan (title page, verso,
+preface, imprint; Internet Archive identifier from the PDF metadata and the scan's digitization
+page), the public-domain basis, each book's own stitch definitions and the UK/US mapping used, why
+books or pieces were skipped (38 candidates, with reasons), and which two books' edition years could
+not be confirmed (*Old and New Designs in Crochet Work*, *Priscilla Edgings and Insertions*: not
+used). What real vintage patterns needed that the notation lacks is ranked in
+`corpus/NOTATION_FEEDBACK.md`, section "Vintage transcription".
 
 ### Licensing rules
 
@@ -94,72 +104,77 @@ These rules are strict; every file is audited against them.
    * Works first published **before 1929** (public domain in the US), taken from
      * Project Gutenberg (the e-text is itself public domain; record the ebook number and URL),
      * Internet Archive scans of public-domain works (record the item identifier and page),
+       including scans supplied directly by the repository owner (record that, and the identifier),
      * Wikimedia Commons / Wikisource, only where the page states an explicit free licence,
      * the Antique Pattern Library **only after checking that item's stated licence**: many APL
        scans are CC BY-NC-SA even though the underlying work is PD. Prefer the same work from
        Gutenberg/IA; if APL is used, record its licence exactly and what was taken from it.
+   * The edition year must be confirmed **from the scan itself**; a later reprint may only be
+     used for what was demonstrably in the pre-1929 original.
 2. **Not allowed**: Ravelry, Pinterest, Etsy, Instagram, designer blogs, any modern copyrighted
    pattern, modern "reworked" versions of vintage patterns, or any site whose terms or
    `robots.txt` forbid automated retrieval. **If in doubt, leave it out.**
 3. **Verbatim or nothing.** Every vintage `.cro` must have a `sources/<slug>.txt` holding the
-   original instructions verbatim, with a header: book title, author, year, publisher,
-   page/section, URL read, date retrieved. Nothing may be reconstructed from memory.
+   original instructions verbatim (OCR corrected against the page image; `[illegible]` and
+   `[sic: ...]` marked), with a header: book title, author, year, publisher, page/section, source
+   (identifier and URL), date retrieved. Nothing may be reconstructed from memory.
 4. The `.cro` header carries `license: Public domain (published <year>)` and `source:` (book,
    author, year, page).
 5. `MANIFEST.csv` lists every file in `data/` with columns
    `path,title,source_title,author,year,source_url,license,date_retrieved,purpose,notes`.
-
-### How the corpus is gathered
-
-1. Locate a pre-1929 book with in-the-round patterns on Project Gutenberg or Internet Archive
-   (candidates: de Dillmont, *Encyclopedia of Needlework*, 1886; *Beeton's Book of Needlework*,
-   1870; Riego de la Branchardière's crochet books; *The Priscilla Crochet Book*, 1912; Mary Card's
-   books; pre-1929 thread-company booklets on IA).
-2. Read the actual text (record the exact URL), and copy one pattern verbatim into
-   `corpus/sources/<slug>.txt`.
-3. Read the book's own stitch definitions and fix the terminology mapping (UK vs US; pre-1900
-   authors vary).
-4. Transcribe (below), hand-check every round's arithmetic, run the checker.
+6. The source PDFs are **not** committed (size, and they add nothing the verbatim text does not).
 
 ### How to add a pattern
 
-1. Pick a slug with the **`vintage-` prefix** (`lowercase-with-hyphens`), e.g.
-   `vintage-dillmont-star-medallion`. The `.cro` goes directly in `data/corpus/`, next to the
-   original patterns, because the app bundles `data/corpus/*.cro`.
-2. Write `corpus/sources/<slug>.txt`:
-   ```
-   Title:      <pattern title as printed>
-   Book:       <book title>
-   Author:     <author>
-   Year:       <year of first publication>
-   Publisher:  <publisher>
-   Section:    <page / chapter / figure number>
-   URL:        <exact URL read>
-   Retrieved:  <YYYY-MM-DD>
-   ---
-   <verbatim instructions for this pattern only>
-   ```
-3. Write `corpus/<slug>.cro` with header lines `title`, `terms` (`UK` keeping original names, or
-   `US` with the translation stated in `notes:`), `source`, `license`, `notes` (terminology
-   mapping, ambiguities resolved, omitted parts, and `confidence: high|medium|low`).
-   * Use `Rnd N:` lines and give explicit counts `( … )` at the end of each round.
-   * Vintage "loop of 5 chain" = `ch-5 sp`; use `*…* xN`; resolve "repeat from *" against counts,
-     and say in `notes:` how each ambiguous repeat was read (the notation cannot record it yet:
-     NOTATION_FEEDBACK.md item 3).
-   * If something cannot be expressed in v0.1 (joined motifs, working into earlier rounds or
-     into picots, padding cords, bullion/roll stitches, stitches above dtr, colour changes),
-     prefer another pattern, or transcribe only the expressible rounds and say exactly what was
-     omitted. See `corpus/NOTATION_FEEDBACK.md` for the known gaps.
-4. Run `cd app && npx tsx scripts/check.ts ../data/corpus/<slug>.cro`. Fix transcription errors to
+1. Pick a slug with the **`vintage-` prefix** (`lowercase-with-hyphens`). The `.cro` goes directly
+   in `data/corpus/`, next to the original patterns, because the app bundles `data/corpus/*.cro`.
+2. Read the book's own stitch definitions and fix the terminology mapping (UK vs US; pre-1900
+   authors vary; see `corpus/VINTAGE_NOTES.md`).
+3. Write `corpus/sources/<slug>.txt` (header as in rule 3, then `---`, then the verbatim text of
+   that pattern only).
+4. Write `corpus/<slug>.cro` with header lines `title`, `terms` (`UK` keeping original names, or
+   `US` with the translation stated in `notes:`), `yarn`, `hook`, `params`, `source`, `license`,
+   `notes` (terminology mapping, every ambiguity and how it was resolved, what was omitted, whether
+   the original is inconsistent, and `confidence: high|medium|low`).
+   * Use `Rnd N:` lines and give explicit counts `( ... )` at the end of each round.
+   * Vintage "loop of 5 chain" = `ch-5 sp`; use `*...* xN`; resolve "repeat from *" against the
+     stitch arithmetic and say in `notes:` how each ambiguous repeat was read.
+   * Rounds that open with chains ("* ch 5, d in next loop") must be written stitch-first
+     (rotated), or the chains become a turning chain; "Sl over 2 t" is written
+     `sk next st, sl st in next 2 sts` (NOTATION_FEEDBACK V4, V5).
+   * If something cannot be expressed (joined motifs, working into earlier rounds or into picots,
+     padding cords, bullion/roll stitches, stitches above dtr), prefer another pattern, or
+     transcribe only the expressible rounds and say exactly what was omitted.
+5. Run `cd app && npx tsx scripts/check.ts ../data/corpus/<slug>.cro`. Fix transcription errors to
    be faithful to the original; if the original is itself inconsistent, say so in `notes:`
    rather than "fixing" the pattern silently.
-5. Add two rows to `MANIFEST.csv` (the `.cro` and the `.txt`) and a row to the table below.
+6. Add two rows to `MANIFEST.csv` (the `.cro` and the `.txt`) and a row to the table below.
 
 ### Vintage patterns
 
-| Title | Source | Year | Rounds | Techniques | Confidence |
-|---|---|---|---|---|---|
-| *(none yet: sources blocked, see Status)* | | | | | |
+All 13 compile with 0 errors and 0 warnings (`npx tsx scripts/check.ts`) and are included in
+`src/core/notation/corpus.test.ts`. "Final" is the stitch count of the last round (chain spaces and
+picots not counted). Sym. = order of rotational symmetry of the outer rounds.
+
+| File | Original title | Book | Year | Rnds | Final | Sym. | Techniques | Terms | Confidence |
+|---|---|---|---|---|---|---|---|---|---|
+| `vintage-lambert-star-bottom-7.cro` | A Diagonal-striped Bag, with Star-shaped Bottom (bottom and vandyke border) | Miss Lambert, *My Crochet Sampler*, New York | 1847 | 21 | 126 | 7 (21 border) | solid spiral disc, "seam stitch" increases in 7 raised lines, two-colour vandyke (3.10) | UK | medium |
+| `vintage-beeton-doyley-rosette-11.cro` | D'Oyley No. 4, No. 6 | *Beeton's Book of Needlework*, London | 1870 | 7 | 88 | 11 | spiral dc rounds, "long" bars with chain loops, picot shells | UK | medium |
+| `vintage-beeton-doyley-rosette-6.cro` | D'Oyley No. 5, Pattern No. 1 | Beeton | 1870 | 6 | 195 | 6 then 39 | chain loops filled with dc; original inconsistent (round 1) | UK | medium |
+| `vintage-beeton-doyley-rosette-4.cro` | D'Oyley No. 5, No. 3 | Beeton | 1870 | 6 | 51 | 4 then 17 | ch-5 picots, 13-chain scallops, long-and-chain mesh, (dc, ch 5, dc) loops | UK | medium |
+| `vintage-beeton-doyley-rosette-8.cro` | D'Oyley No. 2, Pattern No. 1 | Beeton | 1870 | 12 | 168 | 8 | spiral dc, offset picot rounds, 11- and 17-chain scallops | UK | high |
+| `vintage-beeton-doyley-trefoil-3.cro` | D'Oyley No. 2, No. 2 | Beeton | 1870 | 6 | 24 | 3 then 24 | long (treble) fans, bar mesh, ch-5 loop edge | UK | medium |
+| `vintage-beeton-doyley-wheel-10.cro` | D'Oyley No. 5, No. 9 | Beeton | 1870 | 4 | 70 | 10 | 20-long ring, 9- and 7-chain loops, (dc, long, 3 double long, long, dc) petals | UK | medium |
+| `vintage-beeton-doyley-star-16.cro` | D'Oyley No. 6, Pattern No. 1 (rounds 1-10) | Beeton | 1870 | 10 | 112 | 6 then 16 | picot rounds, 11- and 15-chain loops, points worked on chains "from the hook" inside a round; round 11 dropped | UK | medium |
+| `vintage-kerzman-rosette-8.cro` | Square for Bedspread Nos. XI-XII: the rosette | M. L. Kerzman, *Crochet Series* No. 3, Brooklyn | 1883 | 4 | 16 | 8 | dc and chain loops, clusters of three picots | US | high |
+| `vintage-dillmont-coloured-star-6.cro` | Coloured star worked into a light ground | Th. de Dillmont, *Encyclopedia of Needlework*, Dornach | c. 1890 | 12 | 72 | 6 | solid plain-stitch circle, tapestry colour changes every stitch (3.10) | UK | low |
+| `vintage-priscilla-irish-doily-16.cro` | Figure 3. Irish Crochet Doily | *Priscilla Crochet Book: Centrepieces and Doilies*, Boston | 1915 | 13 | 64 | 10, 20, then 16 | dc spokes, picot-chain arches (ch-5 picots), dc fans, decreasing sc groups into a loop mesh, picot edge | US (translated) | medium |
+| `vintage-priscilla-plate-doily-15.cro` | Figure 42. Plate Doily | Priscilla C&D | 1915 | 20 | 48 | 15 then 48 | dc wheel of 15 growing groups, narrowing points with ch-4/ch-5 bars, solid 240-dc round, ch-12 loop mesh | US (translated) | medium |
+| `vintage-priscilla-star-medallion-8.cro` | Figure 88. Doily: the medallion (rounds 1-10) | Priscilla C&D | 1915 | 10 | 64 | 8 | tr spokes, solid rounds, tr3tog ("Cluny") groups, 12-dc rays narrowing to points with ch-5 loops | US (translated) | high |
+
+Terms: `UK` files keep the book's own names (Beeton "long" = treble, "double long" = double treble,
+an inference stated in each file); `US (translated)` files translate the Priscilla names (d = sc,
+t = dc, dt = tr) and say so in `notes`.
 
 ---
 

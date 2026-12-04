@@ -22,9 +22,11 @@ export type StitchType = 'ch' | 'slst' | 'sc' | 'hdc' | 'dc' | 'tr' | 'dtr' | 'p
 export type Anchor = { node: number } | { space: number };
 export type GraphNode = {
   id: number; type: StitchType; round: number; into: Anchor[];
-  loop?: 'flo' | 'blo' | 'fp' | 'bp'; role?: 'tch'; countsAs?: StitchType; tag?: 'cluster';
+  loop?: 'flo' | 'blo' | 'fp' | 'bp'; role?: 'tch'; countsAs?: StitchType; tag?: 'cluster' | 'sewn';
   legs?: number; loops?: number; chains?: number;
   group?: { kind: 'inc' | 'shell' | 'v'; id: number };
+  /** working colour from this node on (notation.md 3.10) */
+  color?: string;
   src?: { line: number; col: number; endLine?: number; endCol?: number };
 };
 export type GraphSpace = { id: number; kind: 'chsp' | 'ring'; round: number; chains: number[] };
@@ -33,6 +35,8 @@ export type GraphRound = {
   joined?: boolean; turned?: boolean; first: number; last: number;
   stitchCount: number; declaredCount?: number;
   src?: { line: number; endLine?: number };
+  /** projects (spec/project.md): index into graph.pieces */
+  piece?: number;
 };
 export type Pattern = {
   format: 'crochet-pattern';
@@ -40,9 +44,10 @@ export type Pattern = {
   meta: {
     title: string; terms?: 'US' | 'UK'; yarn?: string; hook?: string; params?: string; source?: string;
     license?: string; author?: string; year?: string; notes?: string; extra?: Record<string, string>;
+    colors?: string; palette?: { key: string; name: string; hex?: string }[]; shape?: string; shapeFrom?: string;
   };
   notation?: string;
-  graph: { nodes: GraphNode[]; spaces: GraphSpace[]; rounds: GraphRound[] };
+  graph: { nodes: GraphNode[]; spaces: GraphSpace[]; rounds: GraphRound[]; shape?: { n: number; rect?: boolean; from?: number }; pieces?: import('@/core/graph').Piece[] };
 };
 
 export type CompileResult = { pattern?: Pattern; diagnostics: Diagnostic[] };

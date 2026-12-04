@@ -1,0 +1,163 @@
+/* Motif designer (prefix mo-); the layer list and results reuse the doily designer's dz- styles */
+.mo-page { --mo-hole: var(--surface); }
+.mo-tabs { margin-bottom: var(--s-3); }
+.mo-split { align-items: start; }
+.mo-row { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
+.mo-shapes { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--s-1); }
+.mo-shape {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 62px; padding: var(--s-1) 0;
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--ink-2); font: inherit; font-size: var(--text-xs); cursor: pointer;
+}
+.mo-shape[aria-checked="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); font-weight: 600; }
+@media (max-width: 420px) { .mo-shapes { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.mo-repeats { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1); }
+.mo-repeats .dz-toggle { min-height: 32px; padding: 0 var(--s-2); }
+
+.mo-presets-card { padding: var(--s-3) var(--s-4); }
+.mo-presets-card > summary { cursor: pointer; min-height: var(--tap); display: flex; align-items: center; gap: var(--s-1); }
+.mo-presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: var(--s-2); margin-top: var(--s-2); }
+.mo-preset { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: var(--s-2) var(--s-1); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--ink); font: inherit; font-size: var(--text-xs); text-align: center; cursor: pointer; }
+.mo-preset:hover { border-color: var(--border-strong); }
+.mo-preset[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.mo-preset__art { width: 64px; height: 64px; display: grid; place-items: center; color: var(--ink-3); }
+.mo-preset__name { line-height: 1.2; }
+
+.mo-thumb { flex: none; border-radius: 8px; background: var(--surface-2); }
+.mo-rounds .dz-round__row { padding-right: var(--s-2); }
+.mo-dot-wrap { position: relative; flex: none; }
+.mo-dot { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--surface); box-shadow: 0 0 0 1px var(--border-strong); cursor: pointer; padding: 0; font: inherit; color: var(--ink-2); }
+@media (pointer: coarse) { .mo-dot { width: 34px; height: 34px; } }
+.mo-dot-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 10; display: flex; gap: 6px; padding: 6px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius); box-shadow: var(--shadow-2); }
+.mo-dot--plan { background: var(--surface-2); }
+
+.mo-add { display: flex; flex-direction: column; gap: var(--s-2); border-top: 1px solid var(--border); padding-top: var(--s-3); margin-top: var(--s-2); }
+.mo-sub { margin-top: var(--s-2); }
+.mo-sugs { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-1); }
+.mo-sug { width: 100%; display: flex; align-items: center; gap: var(--s-2); padding: var(--s-1) var(--s-2); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: pointer; min-height: var(--tap); }
+.mo-sug:hover { border-color: var(--accent); }
+.mo-sug svg { flex: none; }
+.mo-sug__text { display: flex; flex-direction: column; min-width: 0; }
+.mo-sug__name { display: flex; gap: var(--s-2); align-items: center; flex-wrap: wrap; font-weight: 600; font-size: var(--text-sm); }
+
+.mo-target { display: flex; align-items: flex-end; gap: var(--s-2); flex-wrap: wrap; }
+.mo-target .ui-field { flex: 1 1 110px; min-width: 0; }
+.mo-target .mo-grow { flex: 3 1 180px; }
+.mo-note { margin: 0; padding: var(--s-2) var(--s-3); border-radius: var(--radius); background: var(--info-soft, var(--surface-2)); }
+
+.mo-palette { display: flex; flex-direction: column; gap: var(--s-1); }
+.mo-swatch { display: grid; grid-template-columns: 40px 1.4em minmax(0, 1fr) auto; align-items: center; gap: var(--s-2); }
+.mo-swatch input[type="color"] { width: 40px; height: 34px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); padding: 2px; background: var(--surface); }
+.mo-swatch__key { font-weight: 700; color: var(--ink-2); }
+.mo-swatch__name { min-height: 34px; }
+.mo-palettes { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.mo-palette-btn { display: flex; height: 26px; border: 1px solid var(--border-strong); border-radius: 999px; overflow: hidden; padding: 0; cursor: pointer; background: none; }
+.mo-palette-btn span { width: 16px; height: 100%; }
+.mo-plans { flex-wrap: wrap; }
+.mo-plans .ui-seg__opt { flex: 1 1 auto; }
+
+.mo-hero__art { display: grid; place-items: center; padding: var(--s-2); }
+.mo-hero__art .mo-art { width: min(520px, 100%); height: auto; aspect-ratio: 1; }
+.mo-hero__chart { min-height: 360px; display: grid; }
+.mo-edge { margin: var(--s-2) 0 0; font-size: var(--text-sm); line-height: 1.5; }
+.mo-peek { display: block; max-width: 520px; height: auto; margin: 0 auto; }
+.mo-actions { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; }
+.mo-sim { height: 360px; }
+.mo-mine { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-1); }
+.mo-mine__item { display: flex; align-items: center; gap: var(--s-1); border: 1px solid var(--border); border-radius: var(--radius); padding: 2px var(--s-1); }
+.mo-mine__item[data-current="true"] { border-color: var(--accent); }
+.mo-mine__open { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--s-2); background: none; border: 0; padding: 0; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
+
+/* ---- compact top: sticky mini preview (phones), shape / presets / surprise toolbar ---- */
+.mo-controls { gap: var(--s-3); }
+.mo-mini { display: none; }
+@media (max-width: 899px) {
+  .mo-mini {
+    display: flex; align-items: center; gap: var(--s-2);
+    position: sticky; top: 0; z-index: 12;
+    margin: 0 calc(-1 * var(--s-1)); padding: var(--s-1) var(--s-2);
+    border: 1px solid var(--border); border-radius: var(--radius-lg);
+    background: var(--surface); box-shadow: var(--shadow-1, 0 1px 2px rgb(0 0 0 / 0.06));
+  }
+  .mo-mini__art { flex: none; display: grid; place-items: center; width: 56px; height: 56px; padding: 0; border: 0; background: none; cursor: pointer; border-radius: var(--radius-sm); }
+  .mo-mini__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .mo-mini__title { font-size: var(--text-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mo-mini__meta { display: flex; align-items: center; gap: var(--s-2); font-size: var(--text-xs); color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .mo-mini .ui-btn { flex: none; min-height: var(--tap); }
+}
+@media (max-width: 759px) {
+  .mo-mini { top: calc(var(--topbar-h) + var(--safe-top)); border-top-left-radius: 0; border-top-right-radius: 0; box-shadow: 0 -10px 0 var(--bg), 0 4px 10px rgb(0 0 0 / 0.08); }
+  /* the page header is long on a phone: keep the title, drop the blurb */
+  .mo-page .ui-pagehead__desc { display: none; }
+  .mo-page .ui-pagehead { margin-bottom: var(--s-1); }
+  .mo-page .ui-pagehead__title { font-size: var(--text-2xl, 1.75rem); }
+  .mo-tabs { margin-bottom: var(--s-2); }
+  .mo-split .ui-split__tabs .ui-tabs__tab, .mo-split .ui-split__tabs [role="tab"] { min-height: var(--tap); padding-top: 0; padding-bottom: 0; }
+}
+.mo-head { display: flex; align-items: center; gap: var(--s-1); flex-wrap: wrap; }
+.mo-head__btn {
+  display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 0 var(--s-3);
+  border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; font-size: var(--text-sm); font-weight: 600; cursor: pointer;
+}
+.mo-head__btn:hover { border-color: var(--accent); }
+.mo-head__btn--accent { background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff); }
+.mo-head__btn--accent:hover { filter: brightness(1.06); }
+.mo-head__caret { color: var(--ink-3); font-size: 0.9em; }
+@media (max-width: 420px) { .mo-head__btn { padding: 0 var(--s-2); } .mo-head .dz-undo { margin-left: auto; } }
+.mo-sheet .mo-shapes { margin-bottom: var(--s-3); }
+.mo-sheet .mo-presets { margin-top: 0; }
+.mo-sheet { width: min(720px, 100vw); }
+
+.mo-back { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; padding: var(--s-2) var(--s-3); border: 1px solid var(--accent); border-radius: var(--radius); background: var(--accent-soft); color: var(--ink); }
+.mo-back > span { flex: 1 1 200px; min-width: 0; }
+
+/* half and quarter motifs: drawn, with their pattern folded away */
+.mo-part { display: flex; flex-direction: column; gap: var(--s-2); padding-top: var(--s-2); border-top: 1px solid var(--border); }
+.mo-part__head { display: flex; align-items: center; gap: var(--s-3); }
+.mo-part__art { flex: none; border-radius: var(--radius); background: var(--surface-2); }
+.mo-part__text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.mo-part__pattern > summary { cursor: pointer; min-height: var(--tap); display: flex; align-items: center; font-weight: 600; font-size: var(--text-sm); }
+
+/* touch targets ≥ 44 px on phones and tablets */
+.mo-dot { position: relative; }
+.mo-dot::after { content: ""; position: absolute; inset: -8px; }
+@media (pointer: coarse) {
+  .mo-repeats .dz-toggle, .mo-page .dz-alt, .mo-page .dz-auto-toggle, .mo-page .dz-chip, .mo-page .dz-toggle { min-height: var(--tap); }
+  .mo-swatch input[type="color"], .mo-swatch__name { height: var(--tap); min-height: var(--tap); }
+  .mo-palette-btn { height: var(--tap); }
+  .mo-page .dz-round__main { min-height: 60px; }
+}
+
+/* the texture reference sheet (#/motifs?sheet=textures) */
+.mo-texsheet { display: flex; flex-direction: column; gap: var(--s-3); }
+.mo-texsheet__grid { border-collapse: collapse; }
+.mo-texsheet__grid th, .mo-texsheet__grid td { padding: 4px 10px; text-align: left; font-size: var(--text-sm); vertical-align: middle; }
+.mo-texsheet__grid td { background: var(--surface); }
+.mo-texsheet__row { display: flex; flex-wrap: wrap; gap: var(--s-3); }
+.mo-texsheet__row figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 160px; font-size: var(--text-xs); text-align: center; }
+
+/* the rounds list, compact on phones: one line of name + badge + size, one line of numbers */
+.mo-round__cm { display: none; font-size: var(--text-xs); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+@media (max-width: 599px) {
+  .mo-rounds-hint { display: none; }
+  .mo-rounds-card { padding: var(--s-2); }
+  .mo-rounds .dz-round__row { padding: 0 var(--s-1); gap: var(--s-1); }
+  .mo-rounds .dz-round__main { min-height: 56px; padding: 6px 0; }
+  .mo-rounds .dz-round__side { display: none; }
+  .mo-round__cm { display: inline; margin-left: auto; order: 9; flex: none; white-space: nowrap; }
+  .mo-rounds .dz-round__top { flex-wrap: nowrap; gap: var(--s-1); }
+  .mo-rounds .dz-round__name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .mo-rounds .dz-round__sum { white-space: nowrap; }
+  .mo-rounds .mo-thumb { width: 44px; height: 44px; }
+  .mo-head { flex-wrap: nowrap; }
+  .mo-head__btn { padding: 0 12px; }
+}
+@media (max-width: 380px) { .mo-wide { display: none; } }
+
+/* "Try a 2 × 2 join" (TryJoin.tsx) */
+.mo-tryjoin { display: grid; gap: 8px; }
+.mo-tryjoin__badge { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0; font-weight: 600; }
+.mo-tryjoin__err { margin: 0; padding: 6px 8px; border-radius: 8px; background: var(--error-soft); overflow-wrap: anywhere; }
+.mo-tryjoin__chart { height: min(62vh, 460px); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.mo-tryjoin__chart > * { height: 100%; }
+.mo-tryjoin__rnd { font-family: var(--mono, ui-monospace, monospace); font-size: 0.78rem; overflow-wrap: anywhere; }
+.dz-results > .ui-button { justify-self: start; }

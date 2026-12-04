@@ -12,6 +12,10 @@
  *    Circles (increases spread or staggered, two per place), doilies (no sides between the groups)
  *    and snowflakes (the last round is arms) stay circles.
  *  - `detectStadium(graph)`: a piece worked round both sides of a foundation chain.
+ *  - Guided mode (`graph.shape`, the `shape:` header, notation.md 3.11): told n, the detector finds
+ *    the n corners of every round as the best n-fold placement of the round's increase mass
+ *    (`guidedPolygon`); `shape: circle` turns detection off. Without a declaration the rules above
+ *    apply unchanged.
  */
 import type { Anchor, Graph, Node } from '../graph';
 import { anchorId, borderListsCached, nodeCounts } from '../graph/targets';
@@ -24,6 +28,13 @@ export interface PolygonInfo {
   groups: Map<number, number[][]>;
   /** a rectangle worked round a foundation chain (`detectStadiumRectangle`), not a regular n-gon */
   stadium?: boolean;
+  /** found in guided mode, from the pattern's `shape:` declaration */
+  declared?: boolean;
+  /**
+   * Guided mode: rounds whose corners do not stand out by increase mass (they continue the round
+   * below's corners but grow no more than the sides) — plain rounds of an alternate-round scheme.
+   */
+  plain?: number[];
 }
 
 /** One anchor shared by every leg of a node (a cluster in one place counts), or null. */
@@ -106,6 +117,16 @@ export function detectStadium(g: Graph): boolean {
 
 /** Polygon worked from the centre, or null (see the module comment). */
 export function detectPolygon(g: Graph): PolygonInfo | null {
+  if (g.shape) {
+    if (g.shape.n < 3 || g.shape.rect || detectStadium(g)) return null;
+    const v = guidedPolygon(g, g.shape.n, { from: g.shape.from });
+    return v.info ?? detectPolygonUnguided(g);
+  }
+  return detectPolygonUnguided(g);
+}
+
+/** The detector without a declaration (the rules of the module comment). */
+export function detectPolygonUnguided(g: Graph): PolygonInfo | null {
   const rounds = g.rounds;
   if (rounds.length < 3 || rounds.some((r) => r.kind === 'row')) return null;
   if (detectStadium(g)) return null;
@@ -174,6 +195,16 @@ export function borderCornerGroups(g: Graph): Map<number, number[][]> {
  * the chart draws stadiums from the chain.
  */
 export function detectStadiumRectangle(g: Graph): PolygonInfo | null {
+  if (g.shape) {
+    if (g.shape.n === 0 || !(g.shape.rect || (g.shape.n === 4 && detectStadium(g)))) return null;
+    const v = guidedPolygon(g, 4, { from: g.shape.from, even: false });
+    if (v.info) return { ...v.info, stadium: detectStadium(g) || undefined };
+    return detectStadiumRectangleUnguided(g);
+  }
+  return detectStadiumRectangleUnguided(g);
+}
+
+function detectStadiumRectangleUnguided(g: Graph): PolygonInfo | null {
   if (!detectStadium(g)) return null;
   const rounds = g.rounds;
   const four = (k: number): number[][] | null => {
@@ -193,4 +224,255 @@ export function detectStadiumRectangle(g: Graph): PolygonInfo | null {
   const groups = new Map<number, number[][]>();
   for (const k of ks) groups.set(k, per[k]!);
   return { n: 4, from: ks[0], groups, stadium: true };
+}
+
+
+/* --------------------------------------------------------------------------------------------
+ * Guided mode (notation.md 3.11, spec/flatness.md "Declared shape"): the pattern says how many
+ * corners it has; the detector only has to find them.
+ *
+ * Per round, the *places* are the stitches worked into one place (a stitch or a chain space of
+ * the round below; not the ring), a counting turning chain included in the place it stands on
+ * (the group it starts). A place's increase mass is (stitches − 1) + the chains of the round's
+ * chain spaces inside it: 2 sc in a stitch 1, 3 sc 2, a V-stitch (dc, ch 1, dc) 2, a granny corner
+ * (3 dc, ch 2, 3 dc) 7. A place of mass ≥ 1 worked into the corner of the round below (into a
+ * stitch of its corner group or the chain space inside it; after a round without corners, into
+ * what that round worked into its corners) continues the corner and ranks above any other place.
+ * The round's corners are its n highest-ranked places when they stand out (the n-th ranks above
+ * the (n+1)-th; a tie means the round's increases repeat more often than n times).
+ * The n corners must be evenly spaced (the gap rule of `evenWithSides`; not for a rectangle).
+ * A round without such n corners has none (a plain round of an alternate-round octagon): its
+ * corners are carried from the round below.
+ *
+ * The polygon starts at `from` (shape-from:), else at the first round whose n corners stand out on
+ * their own (strictly, without continuity), else round 1. The declaration does not fit when fewer
+ * than a third of the rounds from there on have their n corners (`guidedAccepts`): `problem` then
+ * says what the rounds do ("declared square but the rounds repeat 6 times").
+ * ------------------------------------------------------------------------------------------ */
+
+export interface GuidedPlace { key: string; ids: number[]; mass: number; pos: number; cont: boolean }
+
+/** The counting nodes of round k (not slip stitches), a counting turning chain included. */
+function countingIds(g: Graph, k: number): number[] {
+  const R = g.rounds[k];
+  const out: number[] = [];
+  if (!R || R.first < 0) return out;
+  for (let id = R.first; id <= R.last; id++) { const n = g.nodes[id]; if (nodeCounts(n) && n.type !== 'slst') out.push(id); }
+  return out;
+}
+
+/** Places of round k (see above), in working order; `corner` = anchor keys that continue a corner. */
+export function guidedPlaces(g: Graph, k: number, corner: Set<string> | null): { places: GuidedPlace[]; total: number } {
+  const ids = countingIds(g, k);
+  const at = new Map(ids.map((id, i) => [id, i] as [number, number]));
+  const by = new Map<string, number[]>();
+  const order: string[] = [];
+  for (const id of ids) {
+    const a = soleAnchor(g.nodes[id]);
+    if (!a) continue;
+    if ('space' in a) { if (g.spaces[a.space]?.kind === 'ring') continue; }
+    else if (g.nodes[a.node]?.round === k) continue;
+    const key = anchorId(a);
+    let l = by.get(key);
+    if (!l) { l = []; by.set(key, l); order.push(key); }
+    l.push(id);
+  }
+  const chsp = new Set<number>();
+  for (const s of g.spaces) if (s.round === k && s.kind === 'chsp') for (const c of s.chains) chsp.add(c);
+  const places = order.map((key) => {
+    const l = by.get(key)!;
+    const lo = l[0], hi = l[l.length - 1];
+    let inside = 0;
+    for (let id = lo + 1; id < hi; id++) if (chsp.has(id)) inside++;
+    const mass = l.length - 1 + inside;
+    return { key, ids: l, mass, pos: ((at.get(lo) ?? 0) + (at.get(hi) ?? 0)) / 2, cont: mass >= 1 && !!corner && corner.has(key) };
+  });
+  return { places, total: ids.length };
+}
+
+/** Largest deviation of the gaps between sorted positions from total/n (Infinity for fewer than n). */
+function gapError(pos: number[], total: number, n: number): number {
+  if (pos.length !== n) return Infinity;
+  const p = [...pos].sort((a, b) => a - b);
+  const want = total / n;
+  let worst = 0;
+  for (let j = 0; j < n; j++) {
+    const gap = j + 1 < n ? p[j + 1] - p[j] : p[0] + total - p[n - 1];
+    worst = Math.max(worst, Math.abs(gap - want));
+  }
+  return worst;
+}
+
+const evenOk = (pos: number[], total: number, n: number) => gapError(pos, total, n) <= Math.max(1.5, 0.3 * (total / n));
+
+/**
+ * The n corners of one round (place lists in working order), or null. `strict`: only when they
+ * stand out without continuing the round below's corners (used to find where the polygon starts).
+ */
+export function guidedRound(g: Graph, k: number, n: number, corner: Set<string> | null, opts: { strict?: boolean; even?: boolean } = {}): GuidedPlace[] | null {
+  const { places, total } = guidedPlaces(g, k, corner);
+  const cand = places.filter((p) => p.mass >= 1);
+  if (cand.length < n || !total) return null;
+  const score = (p: GuidedPlace) => p.mass + (p.cont ? 1000 : 0);
+  const ranked = [...cand].sort((a, b) => score(b) - score(a) || a.pos - b.pos);
+  const sN = score(ranked[n - 1]);
+  const next = ranked[n] ? score(ranked[n]) : -Infinity;
+  const even = opts.even !== false;
+  // the n corners must stand out: a tie at the n-th place is not a corner (a round whose increases
+  // repeat more often than n times is not an n-gon's round)
+  if (!(sN > next)) return null;
+  const chosen = ranked.slice(0, n);
+  if (opts.strict && chosen.some((p) => p.cont)) return null;
+  if (even && !evenOk(chosen.map((p) => p.pos), total, n)) return null;
+  return [...chosen].sort((a, b) => a.ids[0] - b.ids[0]);
+}
+
+/** Anchor keys that continue the corners of round k into round k+1: its groups' nodes and the chain spaces inside them. */
+function cornerKeysOf(g: Graph, k: number, groups: GuidedPlace[]): Set<string> {
+  const out = new Set<string>();
+  for (const p of groups) {
+    const lo = p.ids[0], hi = p.ids[p.ids.length - 1];
+    for (let id = lo; id <= hi; id++) out.add(`n${id}`);
+    for (const s of g.spaces) if (s.round === k && s.kind === 'chsp' && s.chains.length && s.chains[0] > lo && s.chains[s.chains.length - 1] < hi) out.add(`s${s.id}`);
+  }
+  return out;
+}
+
+/** Corner keys carried through a round without corners: what it worked into the corners below. */
+function carryKeys(g: Graph, k: number, prev: Set<string>): Set<string> {
+  const out = new Set<string>();
+  const R = g.rounds[k];
+  if (!R || R.first < 0) return out;
+  for (let id = R.first; id <= R.last; id++) {
+    const node = g.nodes[id];
+    if (!nodeCounts(node) || node.type === 'slst') continue;
+    if (node.into.some((a) => prev.has(anchorId(a)))) out.add(`n${id}`);
+  }
+  return out;
+}
+
+/**
+ * A declaration fits when its n corners are found in at least a third of the rounds from the
+ * polygon's first on (an alternate-round scheme finds them in about half: its plain rounds have
+ * none); a wrong one finds them in almost none.
+ */
+export const guidedAccepts = (found: number, span: number) => found >= 1 && 3 * found >= span;
+
+export interface GuidedResult {
+  info: PolygonInfo | null;
+  /** the declaration does not fit the stitches: what they do instead */
+  problem?: string;
+  /** rounds (from the polygon's first on) that have their n corners / that have none */
+  found: number[];
+  missing: number[];
+}
+
+/** Natural repeat of round k: the number of places sharing the round's largest increase mass, if they are evenly spaced. */
+function naturalFold(g: Graph, k: number): number {
+  const { places, total } = guidedPlaces(g, k, null);
+  let max = 0;
+  for (const p of places) max = Math.max(max, p.mass);
+  if (max < 1) return 0;
+  const top = places.filter((p) => p.mass === max);
+  return top.length >= 3 && evenOk(top.map((p) => p.pos), total, top.length) ? top.length : 0;
+}
+
+/** Guided detection for a declared n-gon (see above). */
+export function guidedPolygon(g: Graph, n: number, opts: { from?: number; even?: boolean } = {}): GuidedResult {
+  const rounds = g.rounds;
+  const even = opts.even !== false;
+  const word = n === 4 && !even ? 'rectangle' : (SHAPE_WORDS[n] ?? `${n}-gon`);
+  const none = (problem?: string): GuidedResult => ({ info: null, found: [], missing: [], ...(problem ? { problem } : {}) });
+  if (rounds.length < 2 || rounds.some((r) => r.kind === 'row')) return none(rounds.some((r) => r.kind === 'row') ? `declared ${word} but the piece is worked in rows` : undefined);
+  const isRound = (k: number) => k >= 1 && rounds[k].kind === 'round' && rounds[k].first >= 0;
+  let from = opts.from !== undefined && opts.from >= 1 ? opts.from : -1;
+  if (from < 0) {
+    for (let k = 1; k < rounds.length && from < 0; k++) if (isRound(k) && guidedRound(g, k, n, null, { strict: true, even })) from = k;
+  }
+  if (from < 0) from = rounds.findIndex((_r, k) => isRound(k));
+  if (from < 0) return none();
+  const groups = new Map<number, number[][]>();
+  const found: number[] = [], missing: number[] = [], plain: number[] = [];
+  let corner: Set<string> | null = null;
+  for (let k = from; k < rounds.length; k++) {
+    if (!isRound(k)) { corner = null; continue; }
+    const gs = guidedRound(g, k, n, corner, { even });
+    if (gs) {
+      groups.set(k, gs.map((p) => p.ids));
+      found.push(k);
+      const inG = new Set(gs.map((p) => p.key));
+      const sideMax = Math.max(0, ...guidedPlaces(g, k, null).places.filter((p) => !inG.has(p.key)).map((p) => p.mass));
+      if (Math.min(...gs.map((p) => p.mass)) <= sideMax) plain.push(k);
+      corner = cornerKeysOf(g, k, gs);
+    } else {
+      missing.push(k);
+      corner = corner ? carryKeys(g, k, corner) : null;
+    }
+  }
+  const span = found.length + missing.length;
+  if (!guidedAccepts(found.length, span)) {
+    const folds = new Map<number, number>();
+    for (let k = from; k < rounds.length; k++) if (isRound(k)) { const f = naturalFold(g, k); if (f) folds.set(f, (folds.get(f) ?? 0) + 1); }
+    const top = [...folds].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0];
+    const what = top && top[0] !== n ? `the rounds repeat ${top[0]} times` : `no ${n} corners stand out in most rounds`;
+    return { info: null, found, missing, problem: `declared ${word} but ${what}` };
+  }
+  return { info: { n, from, groups, declared: true, ...(plain.length ? { plain } : {}) }, found, missing };
+}
+
+const SHAPE_WORDS: Record<number, string> = { 3: 'triangle', 4: 'square', 5: 'pentagon', 6: 'hexagon', 7: 'heptagon', 8: 'octagon' };
+
+/** Which rule judges the piece and why (for the flatness card and the editor's hint). */
+export interface ShapeVerdict {
+  /** 'polygon' (an n-gon or a rectangle) or 'circle' */
+  shape: 'polygon' | 'circle';
+  n: number;
+  /** "square", "hexagon", "rectangle", "circle" */
+  name: string;
+  /** declared by the pattern (`shape:`), found by the detector, or the default circle rule */
+  source: 'declared' | 'detected' | 'default';
+  /** the declaration does not fit (see GuidedResult.problem) */
+  problem?: string;
+  /** no declaration, not detected, but it looks like an n-gon: the shape to suggest */
+  suggest?: { n: number; name: string };
+}
+
+/**
+ * The shape the flatness rule will use, with its source; for an undeclared piece the detector
+ * rejects, `suggest` names the n-gon it looks like: n corner groups (three or more stitches or a
+ * chain space in one place) in some round, and guided detection with that n succeeds.
+ */
+export function shapeVerdict(g: Graph): ShapeVerdict {
+  const inRound = g.rounds.some((r) => r.kind === 'round') && !g.rounds.some((r) => r.kind === 'row');
+  const decl = g.shape;
+  if (decl) {
+    if (decl.n === 0) return { shape: 'circle', n: 0, name: 'circle', source: 'declared' };
+    const rect = !!decl.rect || (decl.n === 4 && detectStadium(g));
+    const v = guidedPolygon(g, rect ? 4 : decl.n, { from: decl.from, even: !rect });
+    const name = decl.rect ? 'rectangle' : SHAPE_WORDS[decl.n] ?? `${decl.n}-gon`;
+    if (v.info) return { shape: 'polygon', n: decl.n, name, source: 'declared' };
+    const fall = inRound ? detectPolygonUnguided(g) ?? detectStadiumRectangleUnguided(g) : null;
+    return fall
+      ? { shape: 'polygon', n: fall.n, name: fall.stadium ? 'rectangle' : SHAPE_WORDS[fall.n] ?? `${fall.n}-gon`, source: 'detected', problem: v.problem }
+      : { shape: 'circle', n: 0, name: 'circle', source: 'default', problem: v.problem };
+  }
+  const p = inRound ? detectPolygonUnguided(g) ?? detectStadiumRectangleUnguided(g) : null;
+  if (p) return { shape: 'polygon', n: p.n, name: p.stadium ? 'rectangle' : SHAPE_WORDS[p.n] ?? `${p.n}-gon`, source: 'detected' };
+  const out: ShapeVerdict = { shape: 'circle', n: 0, name: 'circle', source: 'default' };
+  if (!inRound || g.rounds.length < 2) return out;
+  // corner-like structure: some round has 3–8 corner groups (the unguided detector's groups)
+  const tally = new Map<number, number>();
+  for (let k = 1; k < g.rounds.length; k++) {
+    if (g.rounds[k].kind !== 'round') continue;
+    const c = cornerGroups(g, k).length;
+    if (c >= 3 && c <= 8) tally.set(c, (tally.get(c) ?? 0) + 1);
+  }
+  const stadium = detectStadium(g);
+  for (const [c] of [...tally].sort((a, b) => b[1] - a[1] || a[0] - b[0])) {
+    if (stadium && c !== 4) continue;
+    const v = guidedPolygon(g, c, { even: !stadium });
+    const last = g.rounds.length - 1;
+    if (v.info && v.found.includes(last)) return { ...out, suggest: { n: c, name: stadium ? 'rectangle' : SHAPE_WORDS[c] ?? `${c}-gon` } };
+  }
+  return out;
 }

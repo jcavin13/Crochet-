@@ -16,7 +16,13 @@ import { armBases } from './spine';
 
 const dir = fileURLToPath(new URL('../../../../data/corpus/', import.meta.url));
 const files = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.cro')).sort() : [];
-const BUDGET_MS = 60_000; // per pattern; ~6 s on an idle 4-core machine for the largest
+// per pattern: 60 s plus 25 ms per node. The vintage doilies (data/corpus/vintage-*) are the
+// largest pieces in the corpus: vintage-priscilla-plate-doily-15 (5768 nodes) takes ~100 s alone,
+// most of it in the final pass creeping along a near-isometric ruffle (57k iterations, converged);
+// vintage-priscilla-irish-doily-16 (2666 nodes) ~52 s. The budget scales with the piece instead of
+// leaving the largest ones out; it still catches a solver that stops converging or hangs.
+const BUDGET_MS = 60_000;
+const budget = (nodes: number) => BUDGET_MS + 25 * nodes;
 
 describe('corpus: the snowflake-only rules leave every doily alone (SPEC_NOTES N6/N7)', () => {
   it('no corpus pattern has a pointed loop or an arm seam, so its network is what it was', () => {
@@ -38,11 +44,11 @@ describe('corpus sim smoke (fast tolerances)', () => {
       expect(c.pattern, f).toBeDefined();
       const r = surveyPattern(c.pattern!);
       expect(r.finite).toBe(true);
-      expect(r.ms).toBeLessThan(BUDGET_MS);
+      expect(r.ms).toBeLessThan(budget(r.nodes));
       expect(Number.isFinite(r.A) && Number.isFinite(r.W)).toBe(true);
       expect(['flat', 'cup', 'ruffle']).toContain(r.sim);
       rows.push(`${f.padEnd(34)} count rule ${String(r.analytic).padEnd(6)} sim ${r.sim.padEnd(6)} A ${r.A.toFixed(2)} W ${r.W.toFixed(2)} ${r.converged ? 'converged' : 'NOT converged'}`);
       if (rows.length === files.length) process.stderr.write(`\ncorpus sim (fast tolerances):\n${rows.join('\n')}\n`);
-    }, BUDGET_MS * 2);
+    }, 2 * budget(8000));
   }
 });

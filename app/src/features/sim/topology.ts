@@ -2,8 +2,9 @@
 // Pure (no three.js) so the SVG fallback and the WebGL scene share it.
 import type { Network } from '@/core/sim';
 import type { RoundClass } from '@/core/flatness';
+import { yarnPrev } from '@/core/project';
 
-export type ColorBy = 'round' | 'strain' | 'flatness';
+export type ColorBy = 'round' | 'strain' | 'flatness' | 'yarn' | 'piece';
 
 export interface Segments {
   /** particle indices of the two ends (a → b; for stitches a = anchor, b = the stitch top) */
@@ -16,6 +17,11 @@ export interface Segments {
   spring: Int32Array;
   /** 1 = slack chain yarn (chain-space loop) or turning chain / slip stitch (drawn thinner, muted) */
   light: Uint8Array;
+  /**
+   * Joins of a project: 1 = a join-as-you-go slip stitch into its neighbour, 2 = a crocheted seam
+   * stitch (sc / sl st seam: a ridge), 3 = a sewn seam's thread (whip stitch, mattress); 0 otherwise.
+   */
+  join: Uint8Array;
   count: number;
 }
 
@@ -42,13 +48,18 @@ export interface Topology {
   picots: { node: Int32Array; base: Int32Array; chains: Uint8Array; round: Int32Array; count: number };
   /** Chain width (picot loop size). */
   wch: number;
+  /** Projects: piece index per node (0 for a single piece), number of pieces, join node kind (Segments.join). */
+  piece: Int32Array;
+  nPieces: number;
+  joinNode: Uint8Array;
 }
 
-function segs(list: { a: number; b: number; r: number; round: number; spring: number; light: number }[]): Segments {
+function segs(list: { a: number; b: number; r: number; round: number; spring: number; light: number; join?: number }[]): Segments {
   return {
     a: Int32Array.from(list, (s) => s.a), b: Int32Array.from(list, (s) => s.b),
     radius: Float32Array.from(list, (s) => s.r), round: Int32Array.from(list, (s) => s.round),
     spring: Int32Array.from(list, (s) => s.spring), light: Uint8Array.from(list, (s) => s.light),
+    join: Uint8Array.from(list, (s) => s.join ?? 0),
     count: list.length,
   };
 }
@@ -66,22 +77,45 @@ export function buildTopology(net: Network): Topology {
   for (let i = 0; i < n; i++) wsum += net.width[i];
   const wbar = n ? wsum / n : 1;
 
+  // projects: piece per node, join nodes (join-as-you-go slip stitches, seam stitches, sewn seams)
+  const proj = net.project;
+  const piece = new Int32Array(n);
+  if (proj) for (let i = 0; i < n; i++) piece[i] = proj.pieceOf[i];
+  const joinNode = new Uint8Array(n);
+  if (proj) {
+    for (const i of proj.joinNodes) joinNode[i] = 1;
+    for (let i = 0; i < n; i++) if (proj.seam[i]) joinNode[i] = g.nodes[i].tag === 'sewn' ? 3 : 2;
+  }
   const stitches: Parameters<typeof segs>[0] = [];
   for (let i = 0; i < n; i++) {
     const nd = g.nodes[i];
     const thin = nd.type === 'slst' || nd.type === 'ch';
     for (const p of net.anchors[i]) {
-      stitches.push({ a: p, b: i, r: (thin ? 0.09 : 0.16) * Math.min(net.width[i], wbar * 1.5), round: nd.round, spring: springOf(i, p), light: thin ? 1 : 0 });
+      const cross = joinNode[i] && p < n && piece[p] !== piece[i] ? joinNode[i] : joinNode[i] >= 2 ? joinNode[i] : 0;
+      // a seam stitch stands as a ridge (thick), a sewn seam is a thin thread, a join slip stitch a short bead link
+      const r = cross === 2 ? 0.2 * wbar : cross === 3 ? 0.06 * wbar : (thin ? 0.09 : 0.16) * Math.min(net.width[i], wbar * 1.5);
+      stitches.push({ a: p, b: i, r, round: nd.round, spring: springOf(i, p), light: thin && !cross ? 1 : 0, join: cross });
     }
   }
   const yarn: Parameters<typeof segs>[0] = [];
   const isPicot = (i: number) => g.nodes[i].type === 'picot';
+  // a sewn seam's thread zigzags: from the second edge of one stitch to the first edge of the next
+  if (proj) for (let i = 0; i < n; i++) {
+    if (joinNode[i] !== 3) continue;
+    const q = yarnPrev(g, i);
+    if (q === undefined || joinNode[q] !== 3 || net.anchors[q].length < 2 || !net.anchors[i].length) continue;
+    yarn.push({ a: net.anchors[q][1], b: net.anchors[i][0], r: 0.06 * wbar, round: g.nodes[i].round, spring: -1, light: 0, join: 3 });
+  }
   for (let i = 1; i < n; i++) {
     const nd = g.nodes[i];
     if (isPicot(i)) continue;
-    // the yarn runs past picots: from the last node before a run of picots to the node after it
-    let a = i - 1;
-    while (a > 0 && isPicot(a)) a--;
+    // the yarn runs past picots: from the last node before a run of picots to the node after it;
+    // never across a piece boundary (spec/project.md: every piece starts a new yarn)
+    const prev = (k: number) => yarnPrev(g, k) ?? -1;
+    let a = prev(i);
+    if (a < 0) continue;
+    while (a > 0 && isPicot(a) && prev(a) >= 0) a = prev(a);
+    if (joinNode[i] === 3) continue;   // a sewn seam's thread is drawn as its zigzag
     if (isPicot(a) || g.nodes[a].round !== nd.round && a !== i - 1) continue;
     const light = chsp[i] || chsp[a] || nd.role === 'tch' || g.nodes[a].role === 'tch' ? 1 : 0;
     yarn.push({ a, b: i, r: (light ? 0.075 : 0.1) * wbar, round: nd.round, spring: springOf(a, i), light });
@@ -89,9 +123,9 @@ export function buildTopology(net: Network): Topology {
   const pn: number[] = [], pb: number[] = [], pc: number[] = [], pr: number[] = [];
   for (let i = 1; i < n; i++) {
     if (!isPicot(i)) continue;
-    let b = i - 1;
-    while (b > 0 && isPicot(b)) b--;
-    if (isPicot(b)) continue;
+    let b = yarnPrev(g, i) ?? -1;
+    while (b > 0 && isPicot(b)) b = yarnPrev(g, b) ?? -1;
+    if (b < 0 || isPicot(b)) continue;
     pn.push(i); pb.push(b); pc.push(Math.max(2, Math.min(12, g.nodes[i].chains ?? 3))); pr.push(g.nodes[i].round);
   }
   const picots = { node: Int32Array.from(pn), base: Int32Array.from(pb), chains: Uint8Array.from(pc), round: Int32Array.from(pr), count: pn.length };
@@ -100,11 +134,14 @@ export function buildTopology(net: Network): Topology {
   const nodeRound = new Int32Array(n);
   for (let i = 0; i < n; i++) {
     const t = g.nodes[i].type;
-    nodeRadius[i] = t === 'picot' ? 0 : (t === 'ch' || t === 'slst' ? 0.12 : 0.2) * Math.min(net.width[i], wbar * 1.5);
+    nodeRadius[i] = t === 'picot' ? 0 : joinNode[i] === 1 ? 0.24 * wbar : (t === 'ch' || t === 'slst' ? 0.12 : 0.2) * Math.min(net.width[i], wbar * 1.5);
     nodeRound[i] = g.nodes[i].round;
   }
   const border = Uint8Array.from(g.rounds.map((_, r) => (net.outline?.roundKind[r] === 'border' ? 1 : 0)));
-  return { nNodes: n, nParticles: P, nRounds: g.rounds.length, border, stitches: segs(stitches), yarn: segs(yarn), nodeRadius, nodeRound, wbar, picots, wch };
+  return {
+    nNodes: n, nParticles: P, nRounds: g.rounds.length, border, stitches: segs(stitches), yarn: segs(yarn), nodeRadius, nodeRound, wbar, picots, wch,
+    piece, nPieces: proj ? proj.pieces.length : 1, joinNode,
+  };
 }
 
 /** Segments per drawn picot loop. */
@@ -163,6 +200,8 @@ export interface Palette {
   borderA: RGB; borderB: RGB;
   flat: RGB; cup: RGB; ruffle: RGB; tension: RGB; compression: RGB; neutral: RGB;
   highlight: RGB; bg: RGB; dark: boolean;
+  /** joins of a project: join slip stitches and seams */
+  join: RGB;
 }
 
 export function parseColor(css: string, fallback: RGB = [0.5, 0.5, 0.5]): RGB {
@@ -205,6 +244,7 @@ export function readPalette(el: Element = document.documentElement): Palette {
     compression: v('--shape-cup', [0, 0.4, 0.64]),
     neutral: mix(ink, bg, 0.55),
     highlight: v('--warning', [0.54, 0.35, 0]),
+    join: dark ? [0.95, 0.9, 0.8] : mix(ink, [0.2, 0.2, 0.25], 0.3),
     bg,
     dark,
   };
@@ -235,6 +275,35 @@ export interface ColorInputs {
   strainScale?: number;
   /** per round: 1 = border round (Topology.border) */
   border?: Uint8Array;
+  /** 'yarn': per node, the colour of the yarn it is worked in (notation.md 3.10); null = default yarn */
+  yarn?: (RGB | null)[];
+  /** 'piece': piece per node (Topology.piece) */
+  piece?: Int32Array;
+  /** emphasise these nodes (a tapped join): the rest is dimmed */
+  focus?: Set<number>;
+}
+
+/** Distinct colours for pieces (tint by piece). */
+const PIECE_HUES: RGB[] = [
+  [0.80, 0.42, 0.30], [0.30, 0.52, 0.72], [0.45, 0.62, 0.35], [0.78, 0.62, 0.22],
+  [0.58, 0.40, 0.68], [0.25, 0.62, 0.62], [0.82, 0.48, 0.58], [0.55, 0.50, 0.40],
+];
+export function pieceColor(k: number, p: Palette): RGB {
+  const c = PIECE_HUES[((k % PIECE_HUES.length) + PIECE_HUES.length) % PIECE_HUES.length];
+  return p.dark ? mix(c, [1, 1, 1], 0.15) : c;
+}
+
+function focusMix(col: RGB, inFocus: boolean, c: ColorInputs): RGB {
+  if (!c.focus) return col;
+  return inFocus ? mix(col, c.palette.highlight, 0.75) : mix(col, c.palette.bg, 0.6);
+}
+
+/** "#a3b18a" → RGB in 0..1 (null for anything else). */
+export function hexRgb(hex: string | undefined): RGB | null {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex ?? '');
+  if (!m) return null;
+  const v = parseInt(m[1], 16);
+  return [((v >> 16) & 255) / 255, ((v >> 8) & 255) / 255, (v & 255) / 255];
 }
 
 export function roundColor(r: number, nRounds: number, p: Palette, border = false): RGB {
@@ -245,7 +314,13 @@ export function roundColor(r: number, nRounds: number, p: Palette, border = fals
 }
 
 export function segmentColor(s: Segments, k: number, nRounds: number, c: ColorInputs, yarn: boolean): RGB {
+  const f = c.focus;
+  return focusMix(segmentColor0(s, k, nRounds, c, yarn), !!f && (f.has(s.a[k]) || f.has(s.b[k])), c);
+}
+
+function segmentColor0(s: Segments, k: number, nRounds: number, c: ColorInputs, yarn: boolean): RGB {
   const p = c.palette;
+  if (s.join[k] && c.by !== 'strain') return s.join[k] === 3 ? mix(p.join, p.ink, 0.5) : p.join;
   if (c.by === 'strain') {
     const q = s.spring[k];
     const e = q >= 0 && c.strain ? c.strain[q] : NaN;
@@ -254,9 +329,14 @@ export function segmentColor(s: Segments, k: number, nRounds: number, c: ColorIn
     return t >= 0 ? mix(p.neutral, p.tension, t) : mix(p.neutral, p.compression, -t);
   }
   let col: RGB;
-  if (c.by === 'flatness') {
+  if (c.by === 'yarn' && c.yarn) {
+    const i = s.b[k] < c.yarn.length ? s.b[k] : s.a[k];
+    col = c.yarn[i] ?? p.muted;
+  } else if (c.by === 'flatness') {
     const cls = c.roundClass?.[s.round[k]];
     col = cls === 'flat' ? p.flat : cls === 'cup' ? p.cup : cls === 'ruffle' ? p.ruffle : p.muted;
+  } else if (c.by === 'piece' && c.piece) {
+    col = pieceColor(c.piece[s.b[k] < c.piece.length ? s.b[k] : s.a[k]], p);
   } else col = roundColor(s.round[k], nRounds, p, c.border?.[s.round[k]] === 1);
   if (s.light[k]) col = mix(col, p.chain, 0.55);
   else if (yarn) col = mix(col, p.ink, 0.25);
@@ -264,8 +344,15 @@ export function segmentColor(s: Segments, k: number, nRounds: number, c: ColorIn
 }
 
 export function nodeColor(t: Topology, i: number, c: ColorInputs): RGB {
+  return focusMix(nodeColor0(t, i, c), !!c.focus?.has(i), c);
+}
+
+function nodeColor0(t: Topology, i: number, c: ColorInputs): RGB {
   const p = c.palette;
+  if (t.joinNode[i] && c.by !== 'strain') return p.join;
   if (c.by === 'strain') return p.neutral;
+  if (c.by === 'piece') return mix(pieceColor(t.piece[i], p), p.ink, 0.12);
+  if (c.by === 'yarn' && c.yarn) return mix(c.yarn[i] ?? p.muted, p.ink, 0.12);
   if (c.by === 'flatness') {
     const cls = c.roundClass?.[t.nodeRound[i]];
     return cls === 'flat' ? p.flat : cls === 'cup' ? p.cup : cls === 'ruffle' ? p.ruffle : p.muted;

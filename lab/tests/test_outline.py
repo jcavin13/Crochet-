@@ -31,8 +31,12 @@ def _bb():
 def test_no_reference_but_blanket_border_has_an_outline():
     for name, p in sources() + extra_sources():
         net = build_network(G.load(p))
+        shape = net.graph.pattern["graph"].get("shape")
         if name == "blanket_border":
             assert net.outline is not None and net.outline.K == 4
+        elif shape:
+            # declared-shape references (notation.md 3.11): laid out as their polygon
+            assert net.outline is not None and net.outline.K == shape["n"], name
         else:
             assert net.outline is None, name
 
@@ -110,3 +114,32 @@ def test_region_shape_is_none_without_an_outline():
     res = simulate(pat, gtol_round=1e-4, gtol_final=1e-5)
     assert region_shape(res.network, res.positions) is None
     assert classify_result(res)["axis_kind"] == "rounds" or classify_result(res)["class"] == "flat"
+
+
+GUIDED = {
+    # declared-shape references (notation.md 3.11): n, first polygon round, first node of each corner
+    # group per round — the same table app/src/core/flatness/guided.test.ts asserts for corners.ts
+    "granny_square_3": (4, 1, {1: [33, 42, 51, 60], 2: [75, 88, 101, 114]}),
+    "granny_octagon": (8, 1, {1: [48, 55, 62, 69, 76, 83, 90, 97]}),
+}
+
+
+@pytest.mark.parametrize("name", sorted(GUIDED))
+def test_guided_detection_matches_typescript(name):
+    from crolab.outline import detect_polygon, detect_polygon_unguided
+    g = G.Graph(G.load(EXTRA / f"{name}.graph.json"))
+    n, frm, groups = detect_polygon(g)
+    want = GUIDED[name]
+    assert (n, frm) == want[:2]
+    assert {k: [ids[0] for ids in v] for k, v in groups.items()} == want[2]
+    # without the declaration the detector is the old, conservative one
+    g.pattern["graph"] = {k: v for k, v in g.pattern["graph"].items() if k != "shape"}
+    assert detect_polygon_unguided(g) is None
+
+
+def test_guided_mitred_square_sees_the_two_sc_corners():
+    from crolab.outline import detect_polygon
+    g = G.Graph(G.load(EXTRA / "mitred_square.graph.json"))
+    n, frm, groups = detect_polygon(g)
+    assert (n, frm) == (4, 1) and sorted(groups) == [1, 2, 3, 4, 5, 6]
+    assert [len(ids) for ids in groups[5]] == [2, 2, 2, 2]

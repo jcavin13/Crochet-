@@ -67,6 +67,7 @@ import { analyzeSymmetry } from '../symmetry';
 import { borderCornerGroups, detectPolygon, detectStadium } from '../flatness/corners';
 import { offsetFrame, regularCore, type FrameSpec, type OffsetFrame } from './frames';
 import { solveOrdered } from './solve';
+import { layoutProject } from './assembly';
 import { symbolOf } from './symbols';
 import type { Bounds, ChartArm, ChartLayout, ChartNode, ChartNodeKind, ChartRound, ChartSpace, LayoutOptions, Pt } from './types';
 
@@ -119,6 +120,8 @@ const rowFrame: Frame = {
 const mod = (a: number, m: number) => ((a % m) + m) % m;
 
 export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions = {}): ChartLayout {
+  // a multi-piece pattern: each piece laid out on its own and placed (assembly.ts)
+  if (graph.pieces && graph.pieces.length) return layoutProject(graph, params, opts);
   const N = graph.nodes.length;
   const mode = opts.mode ?? (graph.rounds.some((r) => r.kind === 'row') ? 'rows' : 'radial');
   const radial = mode === 'radial';
