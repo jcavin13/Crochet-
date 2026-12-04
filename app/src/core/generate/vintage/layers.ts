@@ -40,6 +40,8 @@ const covered: Motif = {
     { key: 'ch', label: 'Loop length', values: range(3, 17), format: fmtCh },
     { key: 'fill', label: 'Stitches over each loop', values: range(3, 24), format: (v) => `${v} sts` },
     { key: 'st', label: 'Covered with', values: ['sc', 'dc'] },
+    { key: 'form', label: 'Cover', values: ['solid', 'fan'], format: (v) => (v === 'fan' ? 'a fan: sc at the ends, dc in the middle' : 'one stitch all over') },
+    { key: 'ends', label: 'sc at each end of a fan', values: [1, 2, 3] },
     { key: 'anchor', label: 'Anchor stitch', values: [0, 1], format: yesNo('worked over too', 'skipped') },
     { key: 'crest', label: 'Picot crest', values: [0, 1], format: yesNo('a third round with a picot on each crest', 'no crest round') },
     { key: 'picot', label: 'Picot', values: [3, 4, 5], format: (v) => `ch-${v}` },
@@ -70,9 +72,25 @@ const covered: Motif = {
             if (r) out.push({ params: { ch: L, per }, ops: r.ops, cost: lcost + r.cost });
           }
         } else {
-          const m = loopsOf(ctx.prev.entries).length;
-          const r = anchorOps(ctx.prev, { m, group: () => [st(P('sc'))], chain: L });
-          if (r) out.push({ params: { ch: L, per: m }, ops: r.ops, cost: lcost + r.cost });
+          // on lace: an anchor in every loop, or only in the longest loops of each repeat
+          const slots = loopsOf(ctx.prev.entries);
+          const top = Math.max(...slots.map((x) => x.len));
+          const longest = slots.filter((x) => x.len === top).length;
+          for (const m of vals(fixed, 'per', [...new Set([slots.length, longest])]).map(Number)) {
+            if (m === slots.length) {
+              const r = anchorOps(ctx.prev, { m, group: () => [st(P('sc'))], chain: L });
+              if (r) out.push({ params: { ch: L, per: m }, ops: r.ops, cost: lcost + r.cost });
+            } else if (m === longest) {
+              const ops: Op[] = [];
+              for (const sl of slots) {
+                if (sl.len === top) ops.push({ k: 'into', place: { to: 'sp', len: sl.len }, items: [st(P('sc'))] }, { k: 'ch', n: L });
+                else ops.push({ k: 'skipSp', len: sl.len });
+              }
+              const { trailing } = spaceSlots(ctx.prev.entries);
+              if (trailing > 0 && ops[ops.length - 1].k !== 'ch') ops.push({ k: 'skipSt', n: trailing });
+              out.push({ params: { ch: L, per: m }, ops, cost: lcost + 0.2 });
+            }
+          }
         }
       }
       return out;
@@ -80,12 +98,21 @@ const covered: Motif = {
     if (step === 1) {
       const L = firstSpLen(ctx.prev.entries);
       if (!L) return out;
-      for (const h of vals(fixed, 'st', allowedHeights(ctx, ['sc', 'dc'])).map(H)) {
-        for (const anchor of vals(fixed, 'anchor', [0, 1]).map(Number)) {
-          for (const q of vals(fixed, 'fill', range(Math.max(2, Math.ceil(L / 2)), L + 7)).map(Number)) {
-            const ops = bandOps(ctx.prev, () => (anchor ? [st(P(h))] : 'skip'), () => [st(P(h), q)]);
-            // the corpus covers a ch-L loop with about L + 4 sc (Beeton) — preferred among flat choices
-            out.push({ params: { st: h, anchor, fill: q }, ops, cost: 0.03 * Math.abs(q + anchor - (L + 4)) + (h === 'sc' ? 0 : 0.05) });
+      for (const form of vals(fixed, 'form', ['solid', 'fan'])) {
+        for (const h of vals(fixed, 'st', form === 'fan' ? ['dc'] : allowedHeights(ctx, ['sc', 'dc'])).map(H)) {
+          for (const e of form === 'fan' ? vals(fixed, 'ends', [1, 2, 3]).map(Number) : [0]) {
+            for (const anchor of vals(fixed, 'anchor', [0, 1]).map(Number)) {
+              for (const q of vals(fixed, 'fill', range(Math.max(2, Math.ceil(L / 2)), L + 7)).map(Number)) {
+                if (form === 'fan' && q - 2 * e < 1) continue;
+                const cover: Item[] = form === 'fan' ? [st(P('sc'), e), st(P(h), q - 2 * e), st(P('sc'), e)] : [st(P(h), q)];
+                const ops = bandOps(ctx.prev, () => (anchor ? [st(P(h === 'dc' && form === 'fan' ? 'sc' : h))] : 'skip'), () => cover);
+                // the corpus covers a ch-L loop with about L + 4 sc (Beeton) — preferred among flat choices
+                out.push({
+                  params: { st: h, form, ...(form === 'fan' ? { ends: e } : {}), anchor, fill: q }, ops,
+                  cost: 0.03 * Math.abs(q + anchor - (L + 4)) + (h === 'sc' ? 0 : 0.05) + (form === 'fan' ? 0.08 : 0),
+                });
+              }
+            }
           }
         }
       }
@@ -167,7 +194,7 @@ const wedges: Motif = {
     { key: 'width', label: 'First wedge', values: range(3, 16), format: (v) => `${v} sts` },
     { key: 'ch', label: 'Loop length', values: range(3, 8), format: fmtCh },
     { key: 'taper', label: 'Narrowing per round', values: [0, 1, 2, 4], format: (v) => (num(v) ? `${v} fewer per round` : 'none') },
-    { key: 'rounds', label: 'Rounds', values: [2, 3, 4, 5] },
+    { key: 'rounds', label: 'Rounds', values: [1, 2, 3, 4, 5], format: (v) => (num(v) === 1 ? '1 (blocks and bars only)' : String(v)) },
   ],
   credit: { book: 'The Priscilla Crochet Book: Centrepieces and Doilies', year: 1915, piece: 'Star medallion from Doily Fig. 88', slug: 'vintage-priscilla-star-medallion-8', rounds: 'Rnds 6–10', also: ['vintage-priscilla-irish-doily-16'] },
   span: (f) => num(f.rounds, 3),
@@ -179,12 +206,12 @@ const wedges: Motif = {
       for (const h of vals(fixed, 'st', allowedHeights(ctx, ['sc', 'dc'])).map(H)) {
         for (const W of vals(fixed, 'width', range(3, Math.min(16, a - 1))).map(Number)) {
           const g = a - W;
-          if (g < 1 || g > 8) continue;
+          if (g < 0 || g > 8 || (g === 0 && !('width' in fixed))) continue;
           // room to narrow over the rounds still to come
           if (W < 2 && !('taper' in fixed)) continue;
           if ('taper' in fixed && W - num(fixed.taper) * (span - 1) < 1) continue;
           for (const L of vals(fixed, 'ch', range(3, 8)).map(Number)) {
-            const ops: Op[] = [{ k: 'each', s: P(h), count: W }, { k: 'ch', n: L }, { k: 'skipSt', n: g }];
+            const ops: Op[] = [{ k: 'each', s: P(h), count: W }, { k: 'ch', n: L }, ...(g ? [{ k: 'skipSt' as const, n: g }] : [])];
             out.push({ params: { st: h, width: W, ch: L }, ops, cost: 0.03 * Math.abs(g - 3) + 0.02 * Math.abs(L - 5) });
           }
         }

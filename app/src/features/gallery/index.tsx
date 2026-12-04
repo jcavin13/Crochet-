@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { Badge, Card, Icon, Page, Section, ShapeBadge, buttonClass } from '@/ui';
-import { builtinById, corpus, fixtures, type BuiltinRecord } from '@/app/builtins';
+import { builtinById, corpus, fixtures, vintage, type BuiltinRecord } from '@/app/builtins';
 import { patternHref } from '@/app/hooks';
 import { NAV } from '@/app/nav';
 import { PatternGlyph } from '@/app/PatternGlyph';
@@ -19,6 +19,8 @@ const TOOL_TEXT: Record<string, string> = {
   blanket: 'Blankets sized from your gauge: a body in rows with a border fitted to every side, or squares, circles and hexagons in the round — striped, coloured round by round, with yarn per colour.',
   motifs: 'Granny squares, hexagons, triangles, octagons and circles designed round by round — every round solved to lie flat, the edge solved to join your other motifs stitch for stitch — then laid out into a blanket, scarf or bunting.',
   amigurumi: 'Spheres, cones and custom profiles turned into round-by-round counts for your gauge.',
+  vintage: 'Public-domain doilies, rosettes and stars from 1847–1915, transcribed with their original text — chart them, count them, or design something like them.',
+  techniques: 'The techniques of those vintage patterns, found by analysing every round: where each comes from, and the ones the designer learned as new layers.',
 };
 
 export default function GalleryPage() {
@@ -67,10 +69,19 @@ export default function GalleryPage() {
         </div>
       </Section>
 
+      {vintage.length > 0 && (
+        <Section title="Vintage collection" actions={<Link className={buttonClass('default', 'sm')} to="/vintage">All {vintage.length} vintage patterns <Icon name="chevron-right" size={16} /></Link>}>
+          <p className="muted small gal-vintage-note">Public domain, 1847–1915: Beeton, Lambert, Kerzman, Dillmont, Priscilla and more, transcribed from scans supplied by the owner (the scans are not included), each with its verbatim source text.</p>
+          <div className="gal-patterns">
+            {vintage.slice(0, 6).map((p) => <PatternCard key={p.id} p={p} vintageLink />)}
+          </div>
+        </Section>
+      )}
+
       <Section title="From the corpus">
         {corpus.length ? (
           <div className="gal-patterns">
-            {corpus.map((p) => <PatternCard key={p.id} p={p} />)}
+            {corpus.filter((p) => !p.slug.startsWith('vintage-')).map((p) => <PatternCard key={p.id} p={p} />)}
           </div>
         ) : (
           <Card className="gal-corpus-empty">
@@ -84,12 +95,12 @@ export default function GalleryPage() {
   );
 }
 
-function PatternCard({ p }: { p: BuiltinRecord }) {
+function PatternCard({ p, vintageLink }: { p: BuiltinRecord; vintageLink?: boolean }) {
   const { counts, h } = useMemo(() => ({ counts: declaredCounts(p.text), h: readHeaders(p.text) }), [p.text]);
   const last = [...counts].reverse().find((n) => n != null);
   return (
     <Card flush interactive className="gal-card">
-      <Link to={patternHref('editor', p.id)} className="gal-card__top">
+      <Link to={vintageLink ? `/vintage/${p.slug}` : patternHref('editor', p.id)} className="gal-card__top">
         <span className="gal-card__glyph"><PatternGlyph text={p.text} size={108} /></span>
         <span className="gal-card__head">
           <span className="gal-card__title">{p.title}</span>

@@ -1,0 +1,11 @@
+# Guided detection reference (spec/flatness.md "Declared shape", arc corners): a square whose
+# Rnd 2 turns its corners with bare chain arcs (no stitch group in the corner, as vintage squares
+# do: "dc in next 3 sts, ch 5"), and whose Rnd 3 corners, (dc, ch 1, dc) in each arc, weigh no more
+# than the 3-dc fans along its sides: only continuity from the arcs tells them apart.
+# Shared with lab/tests/test_outline.py GUIDED; the graph is checked against this file by
+# app/src/core/flatness/guided.test.ts.
+title: Arc-corner square (guided detection reference)
+shape: square
+Rnd 1: ch 4, join to form ring, ch 3 (counts as dc), 11 dc in ring, join. (12)
+Rnd 2: ch 3 (counts as dc), dc in next 2 sts, ch 5, *dc in next 3 sts, ch 5* x3, join. (12 dc, 4 ch-5 sps)
+Rnd 3: ch 3 (counts as dc), 3 dc in next st, dc in next st, (dc, ch 1, dc) in next ch-5 sp, *dc in next st, 3 dc in next st, dc in next st, (dc, ch 1, dc) in next ch-5 sp* x3, join. (28 dc, 4 ch-1 sps)

@@ -6,13 +6,17 @@
  * pattern → analytic final class vs sim class, A, W, converged. Review R1/R12/R22: the
  * disagreement between the count rule and the sim is documented with numbers, not hidden.
  * Nothing is tuned here (tau_flat and the tolerances come from spec/sim_config.json).
+ * The blocking columns (spec/physics.md §7): the piece blocked from its reference embedding with the
+ * pins a blocker uses, its blocking verdict, the stretch it needs and the pin-out size.
  *
  * --check: exit 1 if the committed report's table rows differ from a fresh run (timings ignored).
  */
 import { readdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { compilePattern } from '../src/core/notation/index';
-import { FAST_TOLERANCES, surveyPattern, type SurveyRow } from '../src/core/sim/index';
+import { FAST_TOLERANCES, blockFlat, buildNetwork, referenceUsable, surveyPattern, type SurveyRow } from '../src/core/sim/index';
+import { paramsFor } from '../src/core/params/index';
+import { now } from '../src/core/sim/lbfgs';
 import { simConfig } from '../src/core/params/index';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -30,12 +34,14 @@ const word = (r: SurveyRow) => `${r.analytic}${r.analyticSlackOnly ? ' (loose lo
 
 const lines: string[] = [];
 const stats = { n: 0, agree: 0, unconverged: 0, flatN: 0, flatAgree: 0, totalMs: 0 };
+const bstats = { vintage: 0, vintageOk: 0, flatOk: 0, firm: 0, wont: 0, n: 0, maxMs: 0 };
+const wontList: string[] = [];
 const disagreements: string[] = [];
 for (const s of sets) {
   const files = existsSync(s.dir) ? readdirSync(s.dir).filter((f) => f.endsWith('.cro')).sort() : [];
   lines.push('', `## ${s.title}`, '',
-    '| pattern | nodes | count rule (final round) | e nominal | sim | A | W | agree | converged | unsettled rounds | time |',
-    '|---|---:|---|---:|---|---:|---:|:---:|:---:|---:|---:|');
+    '| pattern | nodes | count rule (final round) | e nominal | sim | A | W | agree | converged | unsettled rounds | blocking verdict | needs stretch | pinned to | pins | time (sim / blocking) |',
+    '|---|---:|---|---:|---|---:|---:|:---:|:---:|---:|---|---:|---:|---:|---:|');
   for (const f of files) {
     const c = compilePattern(readFileSync(s.dir + f, 'utf8'));
     if (!c.pattern) { lines.push(`| ${f} | — | does not compile | | | | | | | | |`); continue; }
@@ -47,7 +53,23 @@ for (const s of sets) {
       if (!agree) disagreements.push(`${f.replace(/\.cro$/, '')} (count rule ${word(r)}, sim ${r.sim})`);
     }
     stats.totalMs += r.ms;
-    lines.push(`| ${f.replace(/\.cro$/, '')} | ${r.nodes} | ${word(r)} | ${pct(r.analyticE)} | ${r.sim} | ${f2(r.A)} | ${f2(r.W)} | ${agree ? 'yes' : '**no**'} | ${r.converged ? 'yes' : '**no**'} | ${r.roundsUnsettled} | ${(r.ms / 1000).toFixed(1)} s |`);
+    // blocking from the reference embedding (physics.md §7)
+    const net = buildNetwork(c.pattern, paramsFor(c.pattern), simConfig);
+    let bcols = '— | | | ';
+    let bms = 0;
+    if (referenceUsable(net)) {
+      const t0 = now();
+      const b = blockFlat(net, { config: simConfig });
+      bms = now() - t0;
+      const name = f.replace(/\.cro$/, '');
+      bcols = `${b.verdict === 'will not block flat' ? '**will not block flat**' : b.verdict} | ${Math.round(b.needed * 100)} % | ${b.s === null ? '—' : `${Math.round(b.s * 100)} %`} | ${b.pins.length} | `;
+      if (s.prefix === 'data/corpus/') {
+        bstats.n++; bstats.maxMs = Math.max(bstats.maxMs, bms);
+        if (b.verdict === 'blocks flat') bstats.flatOk++; else if (b.verdict === 'firm pinning') bstats.firm++; else { bstats.wont++; wontList.push(`${name} (${b.message})`); }
+        if (name.startsWith('vintage-')) { bstats.vintage++; if (b.verdict !== 'will not block flat') bstats.vintageOk++; }
+      }
+    }
+    lines.push(`| ${f.replace(/\.cro$/, '')} | ${r.nodes} | ${word(r)} | ${pct(r.analyticE)} | ${r.sim} | ${f2(r.A)} | ${f2(r.W)} | ${agree ? 'yes' : '**no**'} | ${r.converged ? 'yes' : '**no**'} | ${r.roundsUnsettled} | ${bcols}${(r.ms / 1000).toFixed(1)} s / ${(bms / 1000).toFixed(1)} s |`);
     process.stderr.write(`${f}: ${r.analytic} vs ${r.sim} (A ${f2(r.A)} W ${f2(r.W)}, ${r.converged ? 'converged' : 'NOT converged'}, ${(r.ms / 1000).toFixed(1)} s)\n`);
   }
 }
@@ -65,12 +87,20 @@ const head = [
     `${stats.unconverged} did not reach the fast tolerance within the iteration caps ("converged" below is relative to the fast tolerance; at the reference tolerances, review R12 found 5 of 16 hit the caps).` +
     (disagreements.length ? ` Disagreements: ${disagreements.join('; ')}.` : ''),
   '',
+  '**Blocking (new, spec/physics.md §7).** ' +
+    `Blocked from its reference embedding (the chart-like planar layout) with the pins a blocker uses, ${bstats.n} corpus patterns: ${bstats.flatOk} block flat, ${bstats.firm} block flat with firm pinning, ${bstats.wont} will not block flat. ` +
+    `${bstats.vintageOk} of the ${bstats.vintage} vintage doilies (all made and blocked flat) come out "blocks flat" or "firm pinning". ` +
+    `Thresholds from spec/sim_config.json (blocking: compression_tol ${(simConfig as unknown as { blocking: { compression_tol: number; t1: number; t2: number } }).blocking.compression_tol}, t1 ${(simConfig as unknown as { blocking: { t1: number } }).blocking.t1}, t2 ${(simConfig as unknown as { blocking: { t2: number } }).blocking.t2}); slowest blocking solve ${(bstats.maxMs / 1000).toFixed(1)} s.` +
+    (wontList.length ? ` Will not block flat: ${wontList.join('; ')}.` : ''),
+  '',
+  '"needs stretch": max(how far the edge is pinned out beyond the size at which nothing is compressed, the largest stretch of a round\'s fabric) — what the blocker has to pull; "pinned to": the pin-out size relative to the reference embedding (the flatness rule\'s radii, which overstate lace by 6–17 %, docs/flatness_radius_note.md, so 85 % — the smallest size tried — is common). The free 3D columns (sim, A, W) are kept so the comparison is visible: they are a tendency, not a verdict.',
+  '',
   'How to read it: the two models have different sensitivity. The sim reacts to mismatches of a few percent, the count rule tolerates ±10 %, and the sim has no stuffing, gravity or self-collision. A strongly ruffled short piece can score A ≥ W and be classed a cup (review R1). The 3D view therefore presents its class as a tendency, not a verdict, and marks unconverged or fast solves as approximate. "loose loops": the count rule calls the round flat only because its chain loops may sag or stretch (flatness.md). "closed form": a round closes the shape (amigurumi-style); the unstuffed sim relaxes it like an empty bag.',
   '',
   'Timings are from the machine that generated the file and vary with load.',
 ];
 const text = [...head, ...lines, ''].join('\n');
-const strip = (t: string) => t.split('\n').filter((l) => l.startsWith('| ') && !l.startsWith('| pattern')).map((l) => l.replace(/\| [\d.]+ s \|$/, '|')).join('\n');
+const strip = (t: string) => t.split('\n').filter((l) => l.startsWith('| ') && !l.startsWith('| pattern')).map((l) => l.replace(/\| [^|]* \|$/, '|')).join('\n');
 if (check) {
   const old = existsSync(out) ? readFileSync(out, 'utf8') : '';
   if (strip(old) !== strip(text)) { console.error('docs/sim_corpus_report.md is out of date: run npm run sim:corpus'); process.exit(1); }

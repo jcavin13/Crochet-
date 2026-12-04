@@ -415,7 +415,23 @@ describe('piece queries', () => {
 describe('data/corpus/projects', () => {
   const dir = new URL('../../../../data/corpus/projects/', import.meta.url);
   const files = readdirSync(dir).filter((f) => f.endsWith('.cro'));
-  it('has 4 project patterns', () => expect(files.length).toBe(4));
+  // properties of whatever the folder holds (its count grows with every transcription batch)
+  it('every file is a multi-piece project whose declared shapes are its pieces\' shapes', () => {
+    expect(files.length).toBeGreaterThan(0);
+    for (const f of files) {
+      const r = compilePattern(readFileSync(new URL(f, dir), 'utf8'));
+      expect(r.ast!.project, f).toBeDefined();
+      const g = r.pattern!.graph;
+      const made = g.pieces!.filter((P) => P.role === 'piece');
+      expect(made.length, f).toBeGreaterThanOrEqual(2);
+      expect(new Set(made.map((P) => P.name)).size, f).toBe(made.length);
+      for (const P of made) {
+        // a declared polygon is never read as a circle (or another polygon) without a W_SHAPE —
+        // and the files compile without warnings (below), so it is that polygon
+        if (P.shape && P.shape.n >= 3 && !P.shape.part) expect(sidesOf(g, P.id), `${f}: ${P.name}`).toMatchObject({ shape: 'polygon', n: P.shape.n });
+      }
+    }
+  });
   for (const f of files) {
     it(`${f} compiles with no errors or warnings, validates and round-trips`, () => {
       const text = readFileSync(new URL(f, dir), 'utf8');

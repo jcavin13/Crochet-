@@ -57,3 +57,4 @@
 .gal-card__actions a + a { border-left: 1px solid var(--border); }
 .gal-card__actions a:hover { background: var(--surface-2); color: var(--accent); }
 .gal-corpus-empty { background: var(--surface-2); box-shadow: none; border-style: dashed; }
+.gal-vintage-note { margin: 0 0 var(--s-3); max-width: 90ch; }

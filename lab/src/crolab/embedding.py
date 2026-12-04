@@ -286,7 +286,8 @@ def _frame(o: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
 
 def _harmonic_fill(net: Network, inc: np.ndarray, P: np.ndarray, placed: np.ndarray) -> list:
     """E5: unplaced included particles by the harmonic solve over springs (weights k / L) with the
-    placed ones fixed. Particles with no path to a placed one go to the centroid of the placed ones."""
+    placed ones fixed, plus eps (x - c0) with eps = 1e-9 x the largest weight and c0 the centroid of
+    the placed particles, so parts with no path to a placed one are drawn to c0."""
     N = net.n_particles
     free = [p for p in range(N) if inc[p] and not placed[p]]
     if not free:
@@ -318,9 +319,12 @@ def _harmonic_fill(net: Network, inc: np.ndarray, P: np.ndarray, placed: np.ndar
                 vals.append(-w)
             else:
                 rhs[qx] += w * P[y]
-    iso = diag <= 0
-    diag[iso] = 1.0
-    rhs[iso] = c0
+    # a tiny pull towards the centroid of the placed particles keeps parts with no path to them
+    # (and isolated particles) well defined: eps = 1e-9 x the largest weight
+    eps = 1e-9 * (max(vals_w) if (vals_w := [abs(v) for v in vals] + list(diag)) else 1.0)
+    eps = eps if eps > 0 else 1e-9
+    diag += eps
+    rhs += eps * c0
     rows += list(range(m))
     cols += list(range(m))
     vals += list(diag)
@@ -596,7 +600,7 @@ def select_pins(net: Network, emb: Embedding, mode: str = "auto", config: dict |
     spacing = float(cfg.get("pin_spacing", 25.0))
     band = float(cfg.get("pin_point_band", 0.35))
     smooth = float(cfg.get("smooth_relief", 0.04))
-    deep = float(cfg.get("deep_relief", 0.12))
+    deep = float(cfg.get("deep_relief", 0.35))
     bins = int(cfg.get("boundary_bins", 1440))
     P = emb.P
     cx, cy = emb.centre
@@ -668,8 +672,8 @@ def select_pins(net: Network, emb: Embedding, mode: str = "auto", config: dict |
     if not done:
         # smooth edge: evenly spaced pins
         rbar = sum(rr) / len(rr)
-        npins = int(min(64, max(8, round(TAU * rbar / spacing))))
-        k0 = int(np.argmax(rr))
+        npins = int(min(64, max(8, math.floor(TAU * rbar / spacing + 0.5))))
+        k0 = next(k for k in range(len(rr)) if rr[k] >= rmax - eps)   # first outermost (ties within eps)
         step = TAU / npins
         ks = []
         for q in range(npins):

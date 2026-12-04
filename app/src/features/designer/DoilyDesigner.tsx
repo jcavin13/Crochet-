@@ -20,6 +20,7 @@ import { RedoIcon, UndoIcon } from './icons';
 import { YarnPanel } from '@/features/yarn/YarnPanel';
 import { useDesignYarn } from './yarn';
 import { clampSym, compute, resolveUnlocked, shareCode, toLayers, type DesignerState, type Layer, type Mode } from './state';
+import { AFTER, AfterSource, VintagePresets, VintageRandom, notifyLater, useCatalogue, useVintageEntry } from './vintage';
 
 const HEIGHTS: Height[] = ['sc', 'hdc', 'dc', 'tr'];
 type Design = Pick<DesignerState, 'symmetry' | 'rounds'>;
@@ -98,8 +99,19 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
     return () => window.removeEventListener('keydown', onKey);
   }, [doUndo, doRedo]);
 
+  const cat = useCatalogue();
   const deferred = useDeferredValue(state);
-  const { spec, result, params } = useMemo(() => compute(deferred), [deferred]);
+  const { spec, result, params } = useMemo(() => compute(deferred, cat), [deferred, cat]);
+  // entry points from the Vintage collection and the Techniques view (?after=, ?like=, ?add=…)
+  const applyEntry = useCallback((c: { state?: Partial<DesignerState>; layers?: Layer[]; append?: Layer[]; message?: string }) => {
+    const s = stateRef.current;
+    const rounds = c.layers ?? (c.append ? [...s.rounds, ...c.append] : undefined);
+    const { symmetry, ...extra } = c.state ?? {};
+    commit({ ...(rounds ? { rounds } : {}), ...(symmetry ? { symmetry } : {}) }, extra);
+    if (c.append) setSelected(s.rounds.length + c.append.length - 1);
+    notifyLater(c.message);
+  }, [commit]);
+  useVintageEntry(cat, applyEntry);
   const plan = useMemo(() => planDoily(spec, params), [spec, params]);
   const stale = deferred !== state;
   const { actions } = useSaveOpen(result.text);
@@ -125,7 +137,8 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
     </div>
   );
 
-  const n = clampSym(state.symmetry);
+  const seedPicks = state.mode === 'random' && (state.random.anySymmetry || !!state.random.vintage || !!state.random.like);
+  const n = seedPicks ? spec.symmetry : clampSym(state.symmetry);
   const orders = compatibleOrders(n);
   const lockedCount = state.rounds.filter((r) => r.locked).length;
 
@@ -143,7 +156,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
         <div className="dz-sym">
           <div>
             <div className="dz-label">Repeats around</div>
-            <div className="small muted">{state.mode === 'random' && state.random.anySymmetry ? 'chosen by the seed' : `${n}-fold symmetry: every round is ${n} identical repeats`}</div>
+            <div className="small muted">{seedPicks ? `${n}-fold, chosen by the seed${state.random.vintage || state.random.like ? ' from the vintage pieces' : ''}` : `${n}-fold symmetry: every round is ${n} identical repeats`}</div>
           </div>
           <div className="dz-stepper" role="group" aria-label="Symmetry order">
             <IconButton icon="chevron-left" label="Fewer repeats" disabled={state.symmetry <= 3} onClick={() => commit({ symmetry: clampSym(state.symmetry - 1) })} />
@@ -203,6 +216,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
             <Button variant="primary" icon="sparkle" onClick={() => patchRandom({ seed: Math.floor(Math.random() * 1_000_000) })}>Surprise me</Button>
           </div>
           <p className="small muted dz-share">Share: <code>{shareCode(state, spec)}</code></p>
+          <VintageRandom cat={cat} state={state} patch={patchRandom} />
           <Slider label="Fewest rounds" min={3} max={16} value={state.random.roundsMin} onChange={(v) => patchRandom({ roundsMin: v, roundsMax: Math.max(v, state.random.roundsMax) })} />
           <Slider label="Most rounds" min={3} max={16} value={state.random.roundsMax} onChange={(v) => patchRandom({ roundsMax: v, roundsMin: Math.min(v, state.random.roundsMin) })} />
           <Toggle label="Let the seed choose the symmetry" checked={state.random.anySymmetry} onChange={(v) => patchRandom({ anySymmetry: v })} />
@@ -231,6 +245,12 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
             </button>
           ))}
           <p className="small muted">Picking a preset loads it into <button type="button" className="dz-link" onClick={() => patch({ mode: 'guided' })}>Build</button>, where every round can be changed.</p>
+          <VintagePresets
+            cat={cat} presetId={state.presetId}
+            onPick={(p) => commit({ symmetry: p.recon!.spec.symmetry, rounds: p.recon!.spec.rounds as Layer[] }, {
+              presetId: AFTER + p.slug, title: p.recon!.spec.title ?? '', target: { shape: 'flat' },
+            })}
+          />
         </div>
       )}
 
@@ -301,6 +321,8 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
         <Stat k="Diameter" v={cm(result.stats.diameterMm)} hint={state.targetCm ? `target ${state.targetCm} cm · ${params.label}` : params.label} />
         <Stat k="Yarn" v={yarn.value} hint={yarn.hint} />
       </div>
+
+      {state.mode !== 'random' && state.presetId?.startsWith(AFTER) && <AfterSource cat={cat} slug={state.presetId.slice(AFTER.length)} made={result.pattern} />}
 
       <Card flush className="dz-chart">
         {result.pattern

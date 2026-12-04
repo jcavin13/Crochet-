@@ -149,13 +149,32 @@ each round (`guidedPolygon` in `corners.ts`, mirrored by `guided_polygon` in
   round has no corners), and they are evenly spaced (the gap rule above; not for a rectangle).
   So plain `2 sc` corners, chain-space corners, 2-round polygons, 3-round granny squares and
   V-stitch rounds (whose V's along a side are lighter than the corners) are all recognised.
+* **Arc corners.** A round with no corners by increase mass may turn its corners with **bare
+  chain arcs** — vintage squares do: "dc in next 3 sts, ch 5" (1888 tidy, 8th row), "ch 8, miss
+  one mesh" (Priscilla Fig. 93). The round's *free arcs* are its chain spaces that stand alone,
+  not inside a place (not between a place's first and last stitch); an arc's position is between
+  the counting stitches either side of it (k − ½ after the k-th), its weight is its chains. The
+  free arcs are the round's corners when the n longest are **strictly longer than every other free
+  arc and than every place's increase mass** (ch-5 arcs among ch-3 arcs; ch-8 arcs among 5-dc
+  groups of mass 4) and evenly spaced (the gap rule; not for a rectangle). The corner group is the
+  arc's chains; the **corner target is the arc** (its chain space; spec/project.md 2), and the
+  stitches either side of it are side targets of the two sides that meet there. The next round
+  continues such a corner by working into the arc or one of its chains (continuity, above), so a
+  `(dtr, ch 3, dtr)` worked into each arc is the corner even where the side fans are heavier.
+  Arc corners exist in guided mode only: the unguided rules are unchanged (mirrored by the lab's
+  `guided_arcs`; the motif solver's `guidedMirror` does not model them: a designed motif is
+  re-checked with the real detector).
 * **Start.** `shape-from:` names the polygon's first round; else it is the first round whose n
   corners stand out on their own (without continuity); else round 1.
 * **Acceptance.** The declaration fits when at least a third of the rounds from the start on have
   their n corners (an alternate-round octagon finds them in about half). A round without corners
   keeps the corner positions of the round below (chart, sim). A declaration that does not fit is
   warning `W_SHAPE` with what the rounds do instead ("declared square but the rounds repeat 6
-  times"), and the piece is judged as if undeclared.
+  times"), and the piece is judged as if undeclared — unless the unguided rules find the declared
+  shape itself: then the declaration is borne out (no warning, `source: declared`; with a
+  `shape-from:` naming a round where its corners do not stand out, `W_SHAPE` says so and
+  `shapeVerdict(g).fromMismatch` is the round the corners start at). Pieces of a project get the
+  same `W_SHAPE` (notation.md 3.11).
 * `shape: circle`: no polygon; every round by the circle rule. `shape: rectangle`: four corners,
   not evenly spaced (a rectangle in the round, `detectStadiumRectangle`).
 * `FlatnessReport.rule = {shape, name, source}` says which rule judged the piece and why:
@@ -193,7 +212,7 @@ bound is unchanged, and every other round (and every undeclared piece) reads exa
   "(3 dc, ch 2) ×4 in ring") is judged against the n-gon from the centre, P = 2·n·ρ_1·tan(π/n);
 * loops: the chain spaces along the sides stand out like the circle rule's arc rise (chord
   d = max(0, P − Σ stitch widths − corner chains) / side spaces); the chain spaces inside the
-  corner groups are the corners themselves and add no rise.
+  corner groups, and arc corners, are the corners themselves and add no rise.
 
 **Classification**: e_min, e_max, e = C^min / P − 1, C^max / P − 1, C / P − 1 (the circle rule's chain
 compliance band), against **tol_k = max(tol, n·w̄ / P)** — ±10 %, or ±1 stitch per corner,

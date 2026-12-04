@@ -23,24 +23,26 @@ export interface Scene3DProps {
   onContextLost?: () => void;
   /** Faint line segments (piece coordinates, 6 numbers each), e.g. the blocking template. */
   overlay?: Float32Array | null;
+  /** Pin marks (line segments in world coordinates), drawn on top. */
+  marks?: Float32Array | null;
 }
 
-function Overlay({ segs, rotation, color }: { segs: Float32Array; rotation: number[]; color: [number, number, number] }) {
+function Overlay({ segs, rotation, color, opacity = 0.45, lift = -0.05, order = -1 }: { segs: Float32Array; rotation: number[]; color: [number, number, number]; opacity?: number; lift?: number; order?: number }) {
   const invalidate = useThree((s) => s.invalidate);
   const geom = useMemo(() => {
     const R = rotation, out = new Float32Array(segs.length);
     for (let q = 0; q < segs.length; q += 3) {
       const x = segs[q], y = segs[q + 1], z = segs[q + 2];
-      out[q] = R[0] * x + R[1] * y + R[2] * z; out[q + 1] = R[3] * x + R[4] * y + R[5] * z - 0.05; out[q + 2] = R[6] * x + R[7] * y + R[8] * z;
+      out[q] = R[0] * x + R[1] * y + R[2] * z; out[q + 1] = R[3] * x + R[4] * y + R[5] * z + lift; out[q + 2] = R[6] * x + R[7] * y + R[8] * z;
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(out, 3));
     return g;
-  }, [segs, rotation]);
+  }, [segs, rotation, lift]);
   useEffect(() => { invalidate(); return () => geom.dispose(); }, [geom, invalidate]);
   return (
-    <lineSegments geometry={geom} renderOrder={-1}>
-      <lineBasicMaterial color={new THREE.Color().setRGB(color[0], color[1], color[2], THREE.SRGBColorSpace)} transparent opacity={0.45} depthWrite={false} />
+    <lineSegments geometry={geom} renderOrder={order}>
+      <lineBasicMaterial color={new THREE.Color().setRGB(color[0], color[1], color[2], THREE.SRGBColorSpace)} transparent opacity={opacity} depthWrite={false} depthTest={order < 0} />
     </lineSegments>
   );
 }
@@ -291,6 +293,7 @@ export default function Scene3D(props: Scene3DProps) {
       <directionalLight position={[40, 80, 60]} intensity={palette.dark ? 1.4 : 1.6} />
       <directionalLight position={[-60, -20, -40]} intensity={0.35} />
       {props.overlay && <Overlay segs={props.overlay} rotation={props.rotation} color={props.colors.palette.flat} />}
+      {props.marks && <Overlay segs={props.marks} rotation={props.rotation} color={props.colors.palette.highlight} opacity={1} lift={0.3} order={2} />}
       <Piece topology={props.topology} positions={props.positions} rotation={props.rotation} colors={props.colors} highlightNode={props.highlightNode} />
       <CameraRig topology={props.topology} positions={props.positions} rotation={props.rotation} fitKey={props.fitKey} autoFit={props.autoFit} elevation={props.elevation} />
       <Controls damping={!reduced} />

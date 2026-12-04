@@ -10,11 +10,11 @@ import { Component, Suspense, lazy, useEffect, useMemo, useState, type ReactNode
 import type { Pattern } from '@/core/graph';
 import { analyzeFlatness, type RoundClass } from '@/core/flatness';
 import { paramsFor, type ParamSet } from '@/core/params';
-import { outlinePins, projectPins, type BlockPin, type BlockSummary, type Network, type ProjectReport, type RegionReport, type SimPhase } from '@/core/sim';
+import { outlinePins, projectPins, type BlockPin, type BlockSummary, type Network, type PinMode, type ProjectReport, type RegionReport, type SimPhase } from '@/core/sim';
 import { useSettings } from '@/store';
 import { SegmentedControl, ShapeBadge, Slider } from '@/ui';
 import type { MetricSummary } from './protocol';
-import { regionsSentence } from './explain';
+import { flatIntended, MODE_TEXT, regionsSentence, VERDICT_WORD, type SimMode as ViewMode } from './explain';
 import { SvgView } from './SvgView';
 import { buildTopology, hexRgb, readPalette, rotationToY, strainScale, type ColorBy, type ColorInputs, type Palette } from './topology';
 import { colorOf, hasColors } from '@/core/graph';
@@ -100,6 +100,21 @@ export interface SimViewProps {
    * faintly under the blocked piece, placed by the same rigid fit as the pins. Shown when blocked.
    */
   overlay?: number[][];
+  /** Which pins a blocker uses when no explicit pins are given (core/sim PinMode). Default 'auto'. */
+  pinMode?: PinMode;
+  /** Draw the pins of the blocked state. Default true. */
+  showPins?: boolean;
+}
+
+/** Pin marks: a small cross and a short pin shaft at every pinned node (plane z = 0), as line segments. */
+export function pinMarks(nodes: number[], positions: ArrayLike<number>, size: number): Float32Array {
+  const out: number[] = [];
+  for (const p of nodes) {
+    const x = positions[3 * p], y = positions[3 * p + 1], z = positions[3 * p + 2];
+    if (!Number.isFinite(x)) continue;
+    out.push(x - size, y, z, x + size, y, z, x, y - size, z, x, y + size, z, x, y, z, x, y, z + 2 * size);
+  }
+  return Float32Array.from(out);
 }
 
 /**
@@ -171,13 +186,19 @@ export function SimView(props: SimViewProps) {
   const nRounds = pattern.graph.rounds.length;
   // built-in controls own their state, seeded from the props
   const [ownRound, setOwnRound] = useState<number>(props.uptoRound ?? nRounds - 1);
-  const [ownBlocked, setOwnBlocked] = useState<boolean>(!!props.blocked);
+  // built-in controls: a piece meant to lie flat opens Blocked, anything else Free (unless the props say)
+  const intended = useMemo(() => {
+    try { return flatIntended(pattern.graph, analyzeFlatness(pattern.graph, params), params.id); } catch { return false; }
+  }, [pattern.graph, params]);
+  const propMode: ViewMode | undefined = props.blocked !== undefined || props.table !== undefined ? (props.blocked ? 'blocked' : props.table ? 'table' : 'free') : undefined;
+  const [ownMode, setOwnMode] = useState<ViewMode>(propMode ?? (intended ? 'blocked' : 'free'));
   useEffect(() => { setOwnRound(props.uptoRound ?? nRounds - 1); }, [props.uptoRound, nRounds]);
-  useEffect(() => { setOwnBlocked(!!props.blocked); }, [props.blocked]);
+  useEffect(() => { setOwnMode(propMode ?? (intended ? 'blocked' : 'free')); }, [propMode, intended]);
   const upto = Math.max(0, Math.min(nRounds - 1, controls ? ownRound : (props.uptoRound ?? nRounds - 1)));
-  const blocked = controls ? ownBlocked : !!props.blocked;
+  const blocked = controls ? ownMode === 'blocked' : !!props.blocked;
+  const table = controls ? ownMode === 'table' : !!props.table;
 
-  const { network, error, frame, mode } = useSimulation(pattern, params, upto, blocked, { table: props.table, pins: props.pins });
+  const { network, error, frame, mode } = useSimulation(pattern, params, upto, blocked, { table, pins: props.pins, pinMode: props.pinMode });
   const topology = useMemo(() => (network ? buildTopology(network) : null), [network]);
   const palette = usePalette();
   const [glFailed, setGlFailed] = useState(false);
@@ -194,8 +215,8 @@ export function SimView(props: SimViewProps) {
   useEffect(() => {
     // on a table the table's normal (+z) is up; the shape metric's axis of a piece that lies flat
     // can point anywhere in its plane
-    if (fm && frame && frame.step.shownRound === nRounds - 1 && !blocked && !props.table) setAxis(fm.axis);
-  }, [fm, frame, nRounds, blocked, props.table]);
+    if (fm && frame && frame.step.shownRound === nRounds - 1 && !blocked && !table) setAxis(fm.axis);
+  }, [fm, frame, nRounds, blocked, table]);
   const rotation = useMemo(() => rotationToY(axis), [axis]);
   // flat pieces (and blocked ones) are best seen from well above, 3D shapes from the side
   const [elevation, setElevation] = useState(55);
@@ -207,7 +228,7 @@ export function SimView(props: SimViewProps) {
   useEffect(() => {
     if (fm && frame && frame.step.shownRound === nRounds - 1) setElevation(fm.class === 'flat' ? (outlined ? (regionsFlat ? 88 : 38) : 58) : 28);
   }, [fm, frame, nRounds, outlined, regionsFlat]);
-  const elev = blocked ? 86 : props.table ? 80 : elevation;
+  const elev = blocked ? 86 : table ? 80 : elevation;
 
   const [strain, setStrain] = useState<Float32Array | undefined>(undefined);
   useEffect(() => { if (frame?.strain) setStrain(frame.strain); }, [frame]);
@@ -240,11 +261,16 @@ export function SimView(props: SimViewProps) {
   const fitKey = `${network ? network.nNodes : 0}|${resetViewKey ?? ''}|${blocked}|${done ? 'done' : 'live'}|${axis.join(',')}|${elev}`;
   const positions = frame?.positions ?? null;
   // a piece with an outline blocks to its reference outline (core/sim createSim); draw that outline
-  const autoPins = useMemo(() => (network && !props.pins?.length ? (network.project ? projectPins(network) : outlinePins(network)) : null), [network, props.pins]);
+  // legacy blocking of outline pieces and projects (when not blocked from the reference): their reference outline
+  const autoPins = useMemo(() => (network && !props.pins?.length && !frame?.block?.flat ? (network.project ? projectPins(network) : outlinePins(network)) : null), [network, props.pins, frame?.block?.flat]);
   const pinsShown = props.pins?.length ? props.pins : autoPins;
   const overlaySegs = useMemo(() => props.overlay ?? (autoPins && network ? outlineOverlay(network) : null), [props.overlay, autoPins, network]);
   const overlay3 = useMemo(() => (blocked && done && positions && overlaySegs?.length && pinsShown?.length ? overlayToPiece(pinsShown, positions, overlaySegs) : null), [blocked, done, positions, overlaySegs, pinsShown]);
-  const svg = topology && <SvgView topology={topology} positions={positions} rotation={rotation} colors={colors} highlightNode={highlightNode} elevation={elev} overlay={overlay3} />;
+  // the pins of a blocked state from the reference (physics.md §7.2)
+  const pinNodes = blocked && done && props.showPins !== false ? frame?.block?.flat?.pins.map((p) => p.node) : undefined;
+  const markSize = useMemo(() => (network ? 0.9 * Array.from(network.width).reduce((a, b) => a + b, 0) / Math.max(1, network.nNodes) : 1), [network]);
+  const marks = useMemo(() => (pinNodes?.length && positions ? pinMarks(pinNodes, positions, markSize) : null), [pinNodes, positions, markSize]);
+  const svg = topology && <SvgView topology={topology} positions={positions} rotation={rotation} colors={colors} highlightNode={highlightNode} elevation={elev} overlay={overlay3} marks={marks} />;
   const solving = !error && !done;
   const prog = frame?.step.progress;
   const label = phase === 'blocking' ? `Pinning out…${prog !== undefined ? ` ${Math.round(prog * 100)} %` : ''}` : phase === 'relaxing' ? 'Relaxing…' : 'Solving…';
@@ -259,7 +285,7 @@ export function SimView(props: SimViewProps) {
             <GlBoundary fallback={svg} onError={() => setGlFailed(true)}>
               <Suspense fallback={svg}>
                 <Scene3D topology={topology} positions={positions} rotation={rotation} colors={colors} highlightNode={highlightNode}
-                  fitKey={fitKey} autoFit elevation={elev} onContextLost={() => setGlFailed(true)} overlay={overlay3} />
+                  fitKey={fitKey} autoFit elevation={elev} onContextLost={() => setGlFailed(true)} overlay={overlay3} marks={marks} />
               </Suspense>
             </GlBoundary>
           ) : svg
@@ -281,21 +307,27 @@ export function SimView(props: SimViewProps) {
               format={(v) => roundProgressLabel(pattern.graph, v)} />
           )}
           <div className="sim-controls__row">
-            <SegmentedControl label="Boundary" value={ownBlocked ? 'blocked' : 'relaxed'} onChange={(v) => setOwnBlocked(v === 'blocked')}
-              options={[{ value: 'relaxed', label: 'Relaxed' }, { value: 'blocked', label: 'Blocked' }]} />
-            {frame?.metric && !ownBlocked && frame.regions && (
+            <SegmentedControl<ViewMode> label="Show" value={ownMode} onChange={setOwnMode}
+              options={[{ value: 'blocked', label: 'Blocked', title: MODE_TEXT.blocked }, { value: 'table', label: 'On a table', title: MODE_TEXT.table }, { value: 'free', label: 'Free', title: MODE_TEXT.free }]} />
+            {ownMode === 'blocked' && frame?.block?.flat && (
+              <span className="sim-readout small" data-verdict={frame.block.flat.verdict}>
+                <ShapeBadge shape={frame.block.flat.verdict === 'blocks flat' ? 'flat' : frame.block.flat.verdict === 'firm pinning' ? 'cup' : 'ruffle'}>{VERDICT_WORD[frame.block.flat.verdict]}</ShapeBadge> {frame.block.flat.message}
+              </span>
+            )}
+            {frame?.metric && ownMode === 'free' && frame.regions && (
               <span className="sim-readout small" data-regions={frame.regions.overall}>
                 <ShapeBadge shape={frame.regions.overall === 'flat' ? 'flat' : 'ruffle'}>{frame.regions.overall === 'flat' ? 'lies flat' : 'not flat'}</ShapeBadge> {regionsSentence(frame.regions)}
               </span>
             )}
-            {frame?.metric && !ownBlocked && !frame.regions && (
+            {frame?.metric && ownMode === 'free' && !frame.regions && (
               <span className="sim-readout small">
                 <ShapeBadge shape={frame.metric.class}>{`tends to ${frame.metric.class === 'flat' ? 'lie flat' : frame.metric.class}`}</ShapeBadge> A {fmt(frame.metric.A)} · W {fmt(frame.metric.W)}
                 {(frame.converged === false || frame.accuracy === 'fast') && <> · <em>{frame.converged === false ? 'approximate — did not fully settle' : 'approximate (fast solve)'}</em></>}
               </span>
             )}
-            {ownBlocked && frame?.block && <span className="sim-readout small">{frame.block.message}</span>}
+            {ownMode === 'blocked' && frame?.block && !frame.block.flat && <span className="sim-readout small">{frame.block.message}</span>}
           </div>
+          <p className="sim-mode-note small muted">{MODE_TEXT[ownMode]}</p>
         </div>
       )}
     </div>

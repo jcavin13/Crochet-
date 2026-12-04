@@ -3,7 +3,7 @@
 // one-line reason; edgings to finish; and "suggest the next 3 rounds" in three styles.
 import { useEffect, useState } from 'react';
 import { Badge, Button, ShapeBadge } from '@/ui';
-import { suggestNext, type DoilySpec, type Suggestion, type Suggestions as Sug } from '@/core/generate';
+import { suggestNext, VINTAGE_ORDER, MOTIFS, type DoilySpec, type MotifId, type Suggestion, type Suggestions as Sug } from '@/core/generate';
 import type { ParamSet } from '@/core/params';
 import { DoilyThumb } from './Thumbs';
 import type { Layer } from './state';
@@ -12,12 +12,12 @@ const cm = (mm: number) => `${(mm / 10).toFixed(1)} cm`;
 const pct = (x: number) => (Math.round(Math.abs(x) * 100) === 0 ? '±0 %' : `${x >= 0 ? '+' : '−'}${Math.round(Math.abs(x) * 100)} %`);
 
 /** Compute suggestions off the click path (they solve ~20 candidate doilies). */
-function useSuggestions(spec: DoilySpec, params: ParamSet, targetCm: number, on: boolean): Sug | null {
-  const key = on ? JSON.stringify([spec.symmetry, spec.rounds, spec.style, spec.target, params.id, targetCm]) : '';
+function useSuggestions(spec: DoilySpec, params: ParamSet, targetCm: number, on: boolean, motifs?: MotifId[]): Sug | null {
+  const key = on ? JSON.stringify([spec.symmetry, spec.rounds, spec.style, spec.target, params.id, targetCm, motifs ?? null]) : '';
   const [state, setState] = useState<{ key: string; value: Sug } | null>(null);
   useEffect(() => {
     if (!on || state?.key === key) return;
-    const t = setTimeout(() => setState({ key, value: suggestNext(spec, params, { targetCm: targetCm || undefined }) }), 30);
+    const t = setTimeout(() => setState({ key, value: suggestNext(spec, params, { targetCm: targetCm || undefined, ...(motifs ? { motifs, motifsOnly: true } : {}) }) }), 30);
     return () => clearTimeout(t);
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   return state?.key === key ? state.value : null;
@@ -47,6 +47,8 @@ export function SuggestionsPanel({
   spec, params, targetCm, open, onAdd, onClose,
 }: { spec: DoilySpec; params: ParamSet; targetCm: number; open: boolean; onAdd: (layers: Layer[], label: string) => void; onClose: () => void }) {
   const sug = useSuggestions(spec, params, targetCm, open);
+  const [vin, setVin] = useState(false);
+  const vsug = useSuggestions(spec, params, targetCm, open && vin && spec.rounds.length > 0, VINTAGE_ORDER as unknown as MotifId[]);
   const [more, setMore] = useState(false);
   const [three, setThree] = useState(false);
   if (!open) return null;
@@ -73,6 +75,19 @@ export function SuggestionsPanel({
             <>
               <div className="dz-label dz-sug__section">Finish it</div>
               <ol className="dz-suglist">{sug.finish.map((s) => <Card key={s.id} s={s} compact onAdd={(l) => add(l, `finish: ${s.label}`)} />)}</ol>
+            </>
+          )}
+          {spec.rounds.length > 0 && (
+            <>
+              <div className="dz-sug__section dz-sug__row">
+                <span className="dz-label">Vintage techniques</span>
+                <Button size="sm" onClick={() => setVin(!vin)}>{vin ? 'Hide' : 'Try the vintage layers'}</Button>
+              </div>
+              {vin && (!vsug ? <p className="small muted dz-thinking" role="status">Trying the vintage layers on your doily…</p> : (
+                <ol className="dz-suglist" aria-label="Vintage layers that fit now">
+                  {vsug.motifs.map((s) => <Card key={s.id} s={{ ...s, reason: `${s.reason} · after ${MOTIFS[s.add[s.add.length - 1].motif].credit?.book ?? ''}, ${MOTIFS[s.add[s.add.length - 1].motif].credit?.year ?? ''}` }} compact onAdd={(l) => add(l, `add ${s.label}`)} />)}
+                </ol>
+              ))}
             </>
           )}
           {sug.continuations.length > 0 && (

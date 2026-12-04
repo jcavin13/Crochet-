@@ -59,6 +59,8 @@ export interface Network {
   outline: Outline | null;
   /** Multi-piece patterns (graph.pieces): the pieces' own networks, joins, seams (SPEC_NOTES N11–N15). */
   project?: ProjectNet;
+  /** The reference geometry's courses (N1), single pieces only (used by embedding.ts). */
+  course?: CourseGroups;
 }
 
 /** Plain-object view of the springs (for tests and debugging). */
@@ -172,8 +174,10 @@ export function resolveAnchorParticles(g: Graph, spaceParticle: Map<number, numb
 // reference ("prescribed metric") geometry — SPEC_NOTES N1
 // ---------------------------------------------------------------------------------------------
 /** Course key: round r → r; chain ring of space s → nRounds + s. */
-interface CourseGroups {
+export interface CourseGroups {
   group: Int32Array;
+  /** per node: nominal course contribution c_j (N1) */
+  c: Float64Array;
   isRing: (key: number) => boolean;
   u: Float64Array;
   C: Map<number, number>;
@@ -254,7 +258,7 @@ function courseGroups(g: Graph, w: Float64Array, wEff: Float64Array, h: Float64A
       Cnode[i] += TAU * (row.r - row.rho);
     }
   }
-  return { group, isRing, u, C, closed, rhoG, Cnode };
+  return { group, c, isRing, u, C, closed, rhoG, Cnode };
 }
 
 function geodesicRadii(g: Graph, C: Map<number, number>, h: Float64Array, closed: Map<number, boolean>,
@@ -534,7 +538,7 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
   return {
     nNodes: n, nParticles, m, I, J, L, k: K, kind, slack, springs,
     particleRound: Int32Array.from(prounds), virtualSpace, spaceParticle, anchors,
-    width: w, height: h, graph: g, params, spines, pointedLoops, outline,
+    width: w, height: h, graph: g, params, spines, pointedLoops, outline, course: cg,
   };
 }
 

@@ -1,0 +1,324 @@
+/**
+ * "After …" reconstructions: a vintage piece rebuilt from designer layers, as closely as the
+ * layers allow, and an honest comparison of the result with the source, round by round (same
+ * signature = exact; same technique, other numbers; or a different technique).
+ *
+ *   reconstruct(piece)        → { spec, layers (which source rounds each layer stands for), notes }
+ *   compareReconstruction()   → per source round: exact / technique / different / missing
+ *
+ * The rules read the mined round signatures (signature.ts); numbers are pinned (`params`, and
+ * `key@j` for one round of a multi-round layer) so the solver reproduces the source where it can.
+ */
+import { compilePattern } from '../notation';
+import { buildSequences } from '../symmetry';
+import { generateDoily } from '../generate/generate';
+import { MAX_SYMMETRY, MIN_SYMMETRY } from '../generate/generate';
+import type { DoilySpec, Height, RoundParams, RoundSpec, GenerateResult } from '../generate/types';
+import type { ParamSet } from '../params';
+import { roundSignature, plainOf, type GItem, type Token } from './signature';
+import type { MinedPattern, MinedPiece, MinedRound } from './corpus';
+
+export interface LayerFrom { spec: RoundSpec; from: number; to: number; how: 'exact' | 'approx' }
+export interface Reconstruction {
+  slug: string;
+  spec: DoilySpec;
+  layers: LayerFrom[];
+  /** What the reconstruction cannot do, in words. */
+  notes: string[];
+}
+
+export type Match = 'exact' | 'technique' | 'different' | 'missing';
+export interface RoundMatch { label: string; source: string; made?: string; match: Match }
+export interface Comparison {
+  rounds: RoundMatch[];
+  /** Rounds the designer added that are not in the source (transitions). */
+  added: number;
+  exact: number;
+  technique: number;
+  total: number;
+  /** Generator / compiler warnings worth showing. */
+  warnings: string[];
+}
+
+/* ------------------------------------------------------------------ helpers */
+
+const H = (base: string): Height => {
+  const p = plainOf(base);
+  return (p === 'sc' || p === 'hdc' || p === 'dc' || p === 'tr' ? p : p === 'dtr' || p === 'trtr' ? 'tr' : 'dc') as Height;
+};
+const groups = (u: Token[]) => u.filter((t): t is Extract<Token, { t: 'G' }> => t.t === 'G');
+const runs = (u: Token[]) => u.filter((t): t is Extract<Token, { t: 'E' }> => t.t === 'E');
+const chains = (u: Token[]) => u.filter((t): t is Extract<Token, { t: 'C' }> => t.t === 'C');
+const firstBase = (u: Token[]) => {
+  for (const t of u) {
+    if (t.t === 'E') return t.base;
+    if (t.t === 'G') { const s = t.items.find((i): i is Extract<GItem, { k: 'st' }> => i.k === 'st'); if (s) return s.base; }
+  }
+  return 'sc';
+};
+const stitchesIn = (t: Extract<Token, { t: 'G' }>) => t.items.reduce((a, i) => a + (i.k === 'st' ? i.n : 0), 0);
+const isLoops = (r: MinedRound) => /^(E\[S\]@st|G\[S\]@sp|G\[S\]@ring) ch$/.test(r.key);
+const isFill = (r: MinedRound | undefined) => !!r && (/^FILL\[(S|T)\]$/.test(r.key) || (r.key === 'FILL[ST]' && fanEnds(r) > 0));
+/** A fan cover (e sc, dc…, e sc) in one loop: e, or 0 when the fill is not that shape. */
+function fanEnds(r: MinedRound): number {
+  const g = groups(r.unit)[0];
+  if (!g || groups(r.unit).length !== 1) return 0;
+  const sts = g.items.filter((i): i is Extract<GItem, { k: 'st' }> => i.k === 'st');
+  if (sts.length !== 3 || plainOf(sts[0].base) !== 'sc' || plainOf(sts[2].base) !== 'sc' || sts[0].n !== sts[2].n || plainOf(sts[1].base) !== 'dc') return 0;
+  return sts[0].n;
+}
+const isCrest = (r: MinedRound | undefined) => !!r && r.key === 'E[S*]@st p';
+const isSpoke = (r: MinedRound | undefined) => !!r && /^(E\[T\]@st|G\[T\]@sp) ch$/.test(r.key);
+const isArch = (r: MinedRound | undefined) => !!r && r.key === 'G[S*,p,S*]@sp ch';
+
+/** The symmetry order the designer works at: the piece's order if usable, else the order most rounds allow. */
+export function symmetryFor(piece: MinedPiece): number {
+  // the order most rounds' repeats divide into, larger orders favoured (√n): a 16-fold doily whose
+  // second round happens to have 20 repeats is worked 16-fold, not 4-fold
+  let best = -1, bestN = 6;
+  // the designer cannot have fewer repeats than its symmetry (it can only double outwards): no
+  // more than the fewest repeats of a clean lace round
+  const lace = piece.rounds.filter((r) => !/^(SOLID|RING|FILL)\[/.test(r.key) && r.coverage === 1).map((r) => r.repeats);
+  const maxN = Math.max(MIN_SYMMETRY, Math.min(MAX_SYMMETRY, ...lace));
+  for (let n = maxN; n >= MIN_SYMMETRY; n--) {
+    const ok = piece.rounds.filter((r) => (r.key.startsWith('RING') ? r.stitches % n === 0 : r.repeats % n === 0)).length;
+    const score = ok * Math.sqrt(n) + (n === piece.order ? 0.5 : 0);
+    if (score > best + 1e-9) { best = score; bestN = n; }
+  }
+  return bestN;
+}
+
+/* ------------------------------------------------------------------ rules */
+
+export function reconstruct(pattern: MinedPattern): Reconstruction | null {
+  const piece = pattern.pieces[0];
+  if (!piece || !piece.rounds.length || pattern.project) return null;
+  const rs = piece.rounds;
+  const n = symmetryFor(piece);
+  const layers: LayerFrom[] = [];
+  const notes: string[] = [];
+  const per = (r: MinedRound, mult = 1): RoundParams => (r.repeats % n === 0 ? { per: (r.repeats / n) * mult } : {});
+  const perNote = (r: MinedRound) => { if (r.repeats % n) notes.push(`${r.label}: ${r.repeats} repeats around do not divide into ${n}; the designer spreads its own count.`); };
+  const push = (spec: RoundSpec, from: number, to: number, how: LayerFrom['how'] = 'exact') => layers.push({ spec, from, to, how });
+
+  let i = 0;
+  while (i < rs.length) {
+    const r = rs[i], u = r.unit, nx = rs[i + 1], nx2 = rs[i + 2];
+    const L = chains(u)[0]?.n ?? 0;
+    // ---- centre
+    if (i === 0 && r.key.startsWith('RING')) {
+      const h = H(firstBase(u));
+      const params: RoundParams = { style: 'solid', st: h, ...(r.stitches % n === 0 ? { per: r.stitches / n } : {}), ...(piece.ringChains ? { ring: 'chain', ringCh: piece.ringChains } : { ring: 'mr' }) };
+      if (r.stitches % n) notes.push(`${r.label}: ${r.stitches} stitches into the ring do not divide into ${n}.`);
+      push({ motif: 'centre', params }, 0, 0);
+      i++; continue;
+    }
+    // ---- covered arches: loops, then each loop worked over (optionally a picot crest)
+    if (isLoops(r) && isFill(nx) && (i > 0 || r.key === 'G[S]@ring ch')) {
+      const fill = nx!.unit;
+      const g = groups(fill)[0];
+      const fan = nx!.key === 'FILL[ST]' ? fanEnds(nx!) : 0;
+      const params: RoundParams = {
+        ch: L, ...per(r), st: fan ? 'dc' : H(firstBase(fill)), form: fan ? 'fan' : 'solid', ...(fan ? { ends: fan } : {}),
+        anchor: runs(fill).length ? 1 : 0, fill: g ? stitchesIn(g) : 0,
+        ...(i === 0 && piece.ringChains ? { ringCh: piece.ringChains } : {}),
+      };
+      perNote(r);
+      let to = i + 1;
+      if (isCrest(nx2)) { params.crest = 1; params.picot = (nx2!.unit.find((t) => t.t === 'P') as { n: number } | undefined)?.n ?? 3; to = i + 2; }
+      push({ motif: 'covered', params }, i, to);
+      i = to + 1; continue;
+    }
+    if (i === 0) {
+      // a ring start the rules above did not take: a spoked centre
+      const h = H(firstBase(u));
+      const g = groups(u)[0];
+      const params: RoundParams = { style: 'spoked', st: h, ...(L ? { ch: L } : {}), ...(g && r.repeats % n === 0 ? { per: r.repeats / n } : {}), ...(piece.ringChains ? { ring: 'chain', ringCh: piece.ringChains } : { ring: 'mr' }) };
+      const exact = /^G\[[ST]\]@ring ch$/.test(r.key);
+      if (!exact) notes.push(`${r.label}: ${r.words} — started as a spoked ring (the designer's centres put one stitch, or a solid ring, between chains).`);
+      push({ motif: 'centre', params }, 0, 0, exact ? 'exact' : 'approx');
+      i++; continue;
+    }
+    // ---- deep net: three or more rounds of loops on loops
+    if (isLoops(r)) {
+      let k = 1;
+      while (i + k < rs.length && k < 6 && rs[i + k].key === 'G[S]@sp ch') k++;
+      if (k >= 3) {
+        const params: RoundParams = { ch: L, ...per(r), rounds: k };
+        for (let j = 1; j < k; j++) params[`grow@${j}`] = (chains(rs[i + j].unit)[0]?.n ?? L) - (chains(rs[i + j - 1].unit)[0]?.n ?? L);
+        perNote(r);
+        push({ motif: 'net', params }, i, i + k - 1);
+        i += k; continue;
+      }
+    }
+    // ---- star-point wedges: blocks, then blocks with a growing net
+    if (/^E\[[ST]\*\]@st ch$/.test(r.key) && nx && /^E\[[ST]\*\]@st ch (G\[S\]@sp ch|\(G\[S\]@sp ch\)\+)$/.test(nx.key)) {
+      const W = (rr: MinedRound) => runs(rr.unit)[0]?.n ?? 0;
+      let k = 1;
+      while (i + k < rs.length && k < 5 && /^E\[[ST]\*?\]@st ch (G\[S\]@sp ch|\(G\[S\]@sp ch\)\+)$/.test(rs[i + k].key)) k++;
+      const params: RoundParams = { st: H(firstBase(u)) === 'sc' ? 'sc' : 'dc', width: W(r), ch: L, rounds: k };
+      for (let j = 1; j < k; j++) params[`taper@${j}`] = W(rs[i + j - 1]) - W(rs[i + j]);
+      push({ motif: 'wedges', params }, i, i + k - 1);
+      i += k; continue;
+    }
+    // ---- widening wedges: groups in loops, Vs over the gaps, closed solid
+    if (/^G\[T\*\]@sp ch$/.test(r.key) && nx && /^E\[T\*\]@st G\[T,c,T\]@sp$/.test(nx.key)) {
+      let k = 1;
+      while (i + k < rs.length && /^E\[T\*\]@st G\[T,c,T\]@sp$/.test(rs[i + k].key)) k++;
+      const closing = isFill(rs[i + k]) ? 1 : 0;
+      const g = groups(u)[0];
+      const params: RoundParams = { st: H(firstBase(u)), size: g ? stitchesIn(g) : 5, ch: L, ...per(r), gap: 'v', rounds: Math.min(4, k + closing) };
+      if (closing) { const cg = groups(rs[i + k].unit)[0]; if (cg) params.close = stitchesIn(cg); }
+      push({ motif: 'widen', params }, i, i + k - 1 + closing);
+      i += k + closing; continue;
+    }
+    // ---- web & picot arches
+    if (isSpoke(r) && isArch(nx)) {
+      const pairs = isSpoke(nx2) && isArch(rs[i + 3]) ? 2 : 1;
+      const params: RoundParams = { st: H(firstBase(u)), pairs, ...per(r) };
+      for (let j = 0; j < 2 * pairs; j++) {
+        const rr = rs[i + j];
+        if (j % 2 === 0) params[`ch@${j}`] = chains(rr.unit)[0]?.n ?? 5;
+        else {
+          const g = groups(rr.unit)[0];
+          params[`fill@${j}`] = g ? Math.floor(stitchesIn(g) / 2) : 3;
+          params[`bar@${j}`] = chains(rr.unit)[0]?.n ?? 4;
+          params.picot = (g?.items.find((x) => x.k === 'picot') as { n: number } | undefined)?.n ?? 3;
+        }
+      }
+      push({ motif: 'webarches', params }, i, i + 2 * pairs - 1);
+      i += 2 * pairs; continue;
+    }
+    // ---- one round each
+    const one = single(r, rs[i - 1], n, notes);
+    push(one.spec, i, i, one.how);
+    i++;
+  }
+  const spec: DoilySpec = {
+    symmetry: n, rounds: layers.map((l) => l.spec), terms: pattern.terms === 'UK' ? 'UK' : 'US',
+    title: `After ${pattern.short}`,
+    notes: `A reconstruction, by the designer's layers, of ${pattern.credit} (corpus: ${pattern.slug}); not the original pattern.`,
+  };
+  return { slug: pattern.slug, spec, layers, notes };
+}
+
+function single(r: MinedRound, prev: MinedRound | undefined, n: number, notes: string[]): { spec: RoundSpec; how: LayerFrom['how'] } {
+  const u = r.unit;
+  const L = chains(u)[0]?.n ?? 0;
+  const h = H(firstBase(u));
+  const per: RoundParams = r.repeats % n === 0 ? { per: r.repeats / n } : {};
+  const approx = (spec: RoundSpec, why: string) => { notes.push(`${r.label}: ${r.words} — ${why}.`); return { spec, how: 'approx' as const }; };
+  const k = r.key;
+  if (/^SOLID\[/.test(k)) {
+    const inc = prev && /^(SOLID|RING|FILL)\[/.test(prev.key) ? (r.stitches - prev.stitches) / n : NaN;
+    if (k.endsWith('+colour')) notes.push(`${r.label}: worked in two colours; the doily designer has one colour (the Mandala mode has a colour per round).`);
+    return Number.isInteger(inc) && inc >= 0 ? { spec: { motif: 'solid', params: { st: h, inc } }, how: 'exact' } : approx({ motif: 'solid', params: { st: h } }, 'a solid band with the increases the solver chooses');
+  }
+  if (/^FILL\[ST\]/.test(k)) {
+    const g = groups(u)[0];
+    return { spec: { motif: 'fans', params: { form: 'scallop', size: g ? stitchesIn(g) : 7, ch: 0 } }, how: 'approx' };
+  }
+  if (/^FILL\[/.test(k)) {
+    const prevCh = prev ? chains(prev.unit).reduce((a, c) => a + c.n, 0) * prev.repeats : 0;
+    const prevSt = prev?.stitches ?? 0;
+    const f = prevCh ? Math.round(((r.stitches - prevSt) / prevCh) * 100) / 100 : 1;
+    return approx({ motif: 'solid', params: { st: h, fill: f } }, 'a solid band over the loops (the designer\'s band also works into the stitches between)');
+  }
+  if (k === 'E[S]@st ch' || k === 'G[S]@sp ch') return { spec: { motif: 'mesh', params: { ch: L, ...per } }, how: 'exact' };
+  if (isSpoke(r)) return { spec: { motif: 'spokes', params: { st: h, ch: L, ...per } }, how: 'exact' };
+  if (k === 'G[T,c,T]@sp ch' || k === 'G[T,c,T]@st ch') {
+    const g = groups(u)[0];
+    const inner = (g?.items.find((x) => x.k === 'ch') as { n: number } | undefined)?.n ?? 1;
+    return { spec: { motif: 'vstitch', params: { gap: inner, ch: L, ...per } }, how: 'exact' };
+  }
+  if (k === 'G[T*]@sp ch' || k === 'G[T*]@sp') {
+    const g = groups(u)[0];
+    return { spec: { motif: 'shells', params: { size: g ? stitchesIn(g) : 5, gap: 0, ch: L, alt: 0, ...per } }, how: 'exact' };
+  }
+  if (k === 'G[S*,p,S*]@sp ch') {
+    const g = groups(u)[0]!;
+    const p = (g.items.find((x) => x.k === 'picot') as { n: number } | undefined)?.n ?? 3;
+    return { spec: { motif: 'picot', params: { fill: Math.floor(stitchesIn(g) / 2), picot: p, ch: L, ...per } }, how: 'exact' };
+  }
+  if (k === 'E[S*]@st p') {
+    const p = (u.find((t) => t.t === 'P') as { n: number } | undefined)?.n ?? 3;
+    return { spec: { motif: 'picot', params: { picot: p, ch: 0, ...per } }, how: 'exact' };
+  }
+  if (/\(ch p\)\+|ch p ch/.test(k)) {
+    const pics = u.filter((t) => t.t === 'P') as { n: number }[];
+    const anchors = Math.max(1, u.filter((t) => t.t === 'G' || t.t === 'E').length);
+    const cs = chains(u).map((c) => c.n);
+    const a = Math.min(...cs), mid = Math.max(...cs) > a ? Math.max(...cs) : 0;
+    // one sc per loop: the loops around are the round's stitches
+    const perAll: RoundParams = r.stitches % n === 0 ? { per: r.stitches / n } : {};
+    return { spec: { motif: 'picotloops', params: { picots: pics.length / anchors, ch: a, mid, picot: pics[0]?.n ?? 5, ...perAll } }, how: 'exact' };
+  }
+  if (/G\[T\]@sp (\(p\)\+|p p p)/.test(k)) {
+    const pics = u.filter((t) => t.t === 'P') as { n: number }[];
+    return { spec: { motif: 'trefoil', params: { st: H(firstBase(groups(u).length ? [groups(u)[0]] : u)), picots: pics.length, picot: pics[0]?.n ?? 5, ch: L || 3 } }, how: 'exact' };
+  }
+  if (/@own/.test(k)) {
+    const g = groups(u).find((x) => x.into === 'own');
+    const ch = (g?.items.find((x) => x.k === 'ch') as { n: number } | undefined)?.n ?? 7;
+    const tall = g?.items.some((x) => x.k === 'st' && /^(tr|dtr)/.test(plainOf(x.base))) ? 'tr' : 'dc';
+    return { spec: { motif: 'points', params: { ch, tall, ...per } }, how: 'exact' };
+  }
+  if (/^E\[tog\]@st ch$/.test(k)) {
+    const e = runs(u)[0];
+    const m = /^([a-z]+)(\d+)tog/.exec(e.base);
+    return { spec: { motif: 'gathered', params: { base: m?.[1] === 'tr' || m?.[1] === 'dtr' ? 'tr' : 'dc', legs: Number(m?.[2] ?? 3), ch: L, ...per } }, how: 'exact' };
+  }
+  if (/^G\[S,c,S\]@sp ch (G\[S\]@sp ch|\(G\[S\]@sp ch\)\+)$/.test(k)) {
+    const g = groups(u)[0];
+    const point = (g?.items.find((x) => x.k === 'ch') as { n: number } | undefined)?.n ?? 5;
+    return { spec: { motif: 'pointmesh', params: { point, bar: L || 1, every: groups(u).length } }, how: 'exact' };
+  }
+  if (/^E\[[ST]\*\]@st ch$/.test(k)) return { spec: { motif: 'wedges', params: { st: h === 'sc' ? 'sc' : 'dc', width: runs(u)[0]?.n ?? 5, ch: L, rounds: 1 } }, how: 'exact' };
+  if (r.family === 'loops' || r.family === 'mesh-variant') return approx({ motif: 'mesh', params: { ...(L ? { ch: L } : {}) } }, 'a plain chain-loop mesh');
+  if (r.family === 'shells') return approx({ motif: 'shells' }, 'shells chosen by the solver');
+  if (r.family === 'picot-loops' || r.family === 'picot-arches' || r.family === 'picot-band') return approx({ motif: 'picot' }, 'a picot edge');
+  if (r.family === 'clusters') return approx({ motif: 'clusters' }, 'a round of clusters');
+  if (r.family === 'fans') return approx({ motif: 'fans', params: { form: 'scallop' } }, 'scallops');
+  return approx({ motif: prev && /^(SOLID|RING|FILL)/.test(prev.key) ? 'mesh' : 'solid' }, 'no designer layer makes this round; a plain round stands in');
+}
+
+/* ------------------------------------------------------------------ comparison */
+
+export function compareReconstruction(rec: Reconstruction, piece: MinedPiece, params: ParamSet, result?: GenerateResult): Comparison {
+  const r = result ?? generateDoily(rec.spec, params);
+  const out: RoundMatch[] = [];
+  const warnings = r.warnings.filter((w) => /skipped|could not|Compiler/.test(w));
+  if (!r.pattern) return { rounds: piece.rounds.map((x) => ({ label: x.label, source: x.words, match: 'missing' as const })), added: 0, exact: 0, technique: 0, total: piece.rounds.length, warnings };
+  const g = r.pattern.graph;
+  const seqs = buildSequences(g);
+  const made = r.rounds.map((gr, i) => ({ gr, sig: roundSignature(g, i, seqs) }));
+  let added = 0;
+  rec.layers.forEach((layer, li) => {
+    const mine = made.filter((m) => m.gr.source === li && !m.gr.auto);
+    added += made.filter((m) => m.gr.source === li && m.gr.auto).length;
+    for (let k = layer.from; k <= layer.to; k++) {
+      const src = piece.rounds[k];
+      const m = mine[k - layer.from];
+      if (!m?.sig) { out.push({ label: src.label, source: src.words, match: 'missing' }); continue; }
+      // colour is not a stitch structure: the same round in one colour is the same technique
+      const same = m.sig.key === src.key || m.sig.key === src.key.replace(/\+colour$/, '');
+      const exact = same && m.sig.key === src.key && m.sig.repeats === src.repeats && JSON.stringify(m.sig.numbers) === JSON.stringify(src.numbers);
+      out.push({ label: src.label, source: src.words, made: m.sig.words, match: exact ? 'exact' : same ? 'technique' : 'different' });
+    }
+  });
+  return {
+    rounds: out, added, warnings,
+    exact: out.filter((x) => x.match === 'exact').length,
+    technique: out.filter((x) => x.match === 'exact' || x.match === 'technique').length,
+    total: out.length,
+  };
+}
+
+/** Mine one pattern text's first piece without the rest of the corpus (for tests and the app). */
+export function sourceSignatures(text: string) {
+  const c = compilePattern(text);
+  if (!c.pattern) return [];
+  const g = c.pattern.graph;
+  const s = buildSequences(g);
+  return g.rounds.map((_, i) => roundSignature(g, i, s));
+}

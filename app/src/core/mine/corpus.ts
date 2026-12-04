@@ -180,13 +180,19 @@ export function minePattern(file: CorpusFile): MinedPattern {
   const params = paramsOf(file.text, c.pattern) ?? paramsFor(c.pattern);
   if (g.pieces?.length) {
     base.project = true;
-    const seen = new Set<string>();
+    // each piece definition once — and a definition that is stitch for stitch another one (a
+    // second medallion defined only for its colours) is not counted again
+    const seen = new Set<string>(), prints = new Set<string>();
     for (const p of piecesOf(g)) {
       if (p.role !== 'piece' || p.firstNode < 0) continue;
       const def = p.def ?? p.name;
       if (seen.has(def)) continue;
       seen.add(def);
-      base.pieces.push(minePiece(pieceGraph(g, p.id), params, def));
+      const mined = minePiece(pieceGraph(g, p.id), params, def);
+      const print = JSON.stringify(mined.rounds.map((r) => [r.key, r.numbers, r.repeats]));
+      if (prints.has(print)) continue;
+      prints.add(print);
+      base.pieces.push(mined);
     }
     return base;
   }

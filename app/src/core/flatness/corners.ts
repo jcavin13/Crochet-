@@ -250,7 +250,11 @@ function detectStadiumRectangleUnguided(g: Graph): PolygonInfo | null {
  * says what the rounds do ("declared square but the rounds repeat 6 times").
  * ------------------------------------------------------------------------------------------ */
 
-export interface GuidedPlace { key: string; ids: number[]; mass: number; pos: number; cont: boolean }
+export interface GuidedPlace {
+  key: string; ids: number[]; mass: number; pos: number; cont: boolean;
+  /** an arc corner (below): the chain space that is the corner; `ids` are its chains */
+  arc?: number;
+}
 
 /** The counting nodes of round k (not slip stitches), a counting turning chain included. */
 function countingIds(g: Graph, k: number): number[] {
@@ -306,31 +310,76 @@ function gapError(pos: number[], total: number, n: number): number {
 const evenOk = (pos: number[], total: number, n: number) => gapError(pos, total, n) <= Math.max(1.5, 0.3 * (total / n));
 
 /**
+ * Arc corners of round k (guided mode only, when the round has no corners by increase mass): a
+ * vintage square often turns its corner with a bare chain arc between two side stitches ("dc in
+ * next 3 sts, ch 5", "ch 8, miss one mesh") — no stitch group worked into one place. The round's
+ * free arcs are its chain spaces that stand alone, not inside a place (between its first and last
+ * stitch); an arc's position is between the counting stitches either side of it. The arcs are the
+ * round's n corners when the n longest are strictly longer than every other free arc and than
+ * every place's increase mass (`ch 5` arcs among `ch 3` arcs, `ch 8` arcs among 5-dc groups),
+ * and evenly spaced (not for a rectangle). The corner target is the arc (its chain space).
+ */
+export function guidedArcs(g: Graph, k: number, n: number, places: GuidedPlace[], total: number, even: boolean): GuidedPlace[] | null {
+  const R = g.rounds[k];
+  if (!R || R.first < 0 || !total) return null;
+  const spans = places.filter((p) => p.ids.length >= 2).map((p) => [p.ids[0], p.ids[p.ids.length - 1]] as [number, number]);
+  const ids = countingIds(g, k);
+  const arcs: GuidedPlace[] = [];
+  for (const sp of g.spaces) {
+    if (sp.round !== k || sp.kind !== 'chsp' || !sp.chains.length) continue;
+    const lo = sp.chains[0], hi = sp.chains[sp.chains.length - 1];
+    if (spans.some(([a, b]) => lo > a && hi < b)) continue; // inside a place: part of a group
+    let before = 0;
+    for (const id of ids) if (id < lo) before++;
+    arcs.push({ key: `s${sp.id}`, ids: sp.chains.slice(), mass: sp.chains.length, pos: before - 0.5, cont: false, arc: sp.id });
+  }
+  if (arcs.length < n) return null;
+  const ranked = [...arcs].sort((a, b) => b.mass - a.mass || a.pos - b.pos);
+  const mN = ranked[n - 1].mass;
+  const next = ranked[n] ? ranked[n].mass : -Infinity;
+  const placeMax = Math.max(0, ...places.map((p) => p.mass));
+  if (!(mN > next) || !(mN > placeMax)) return null;
+  const chosen = ranked.slice(0, n);
+  if (even && !evenOk(chosen.map((p) => p.pos), total, n)) return null;
+  return [...chosen].sort((a, b) => a.ids[0] - b.ids[0]);
+}
+
+/**
  * The n corners of one round (place lists in working order), or null. `strict`: only when they
  * stand out without continuing the round below's corners (used to find where the polygon starts).
  */
 export function guidedRound(g: Graph, k: number, n: number, corner: Set<string> | null, opts: { strict?: boolean; even?: boolean } = {}): GuidedPlace[] | null {
   const { places, total } = guidedPlaces(g, k, corner);
-  const cand = places.filter((p) => p.mass >= 1);
-  if (cand.length < n || !total) return null;
-  const score = (p: GuidedPlace) => p.mass + (p.cont ? 1000 : 0);
-  const ranked = [...cand].sort((a, b) => score(b) - score(a) || a.pos - b.pos);
-  const sN = score(ranked[n - 1]);
-  const next = ranked[n] ? score(ranked[n]) : -Infinity;
   const even = opts.even !== false;
-  // the n corners must stand out: a tie at the n-th place is not a corner (a round whose increases
-  // repeat more often than n times is not an n-gon's round)
-  if (!(sN > next)) return null;
-  const chosen = ranked.slice(0, n);
-  if (opts.strict && chosen.some((p) => p.cont)) return null;
-  if (even && !evenOk(chosen.map((p) => p.pos), total, n)) return null;
-  return [...chosen].sort((a, b) => a.ids[0] - b.ids[0]);
+  const byMass = (): GuidedPlace[] | null => {
+    const cand = places.filter((p) => p.mass >= 1);
+    if (cand.length < n || !total) return null;
+    const score = (p: GuidedPlace) => p.mass + (p.cont ? 1000 : 0);
+    const ranked = [...cand].sort((a, b) => score(b) - score(a) || a.pos - b.pos);
+    const sN = score(ranked[n - 1]);
+    const next = ranked[n] ? score(ranked[n]) : -Infinity;
+    // the n corners must stand out: a tie at the n-th place is not a corner (a round whose increases
+    // repeat more often than n times is not an n-gon's round)
+    if (!(sN > next)) return null;
+    const chosen = ranked.slice(0, n);
+    if (opts.strict && chosen.some((p) => p.cont)) return null;
+    if (even && !evenOk(chosen.map((p) => p.pos), total, n)) return null;
+    return [...chosen].sort((a, b) => a.ids[0] - b.ids[0]);
+  };
+  // no corners by increase mass: the round may turn its corners with bare chain arcs
+  return byMass() ?? guidedArcs(g, k, n, places, total, even);
 }
 
 /** Anchor keys that continue the corners of round k into round k+1: its groups' nodes and the chain spaces inside them. */
 function cornerKeysOf(g: Graph, k: number, groups: GuidedPlace[]): Set<string> {
   const out = new Set<string>();
   for (const p of groups) {
+    if (p.arc !== undefined) {
+      // an arc corner: the next round continues it by working into the arc or one of its chains
+      out.add(`s${p.arc}`);
+      for (const id of p.ids) out.add(`n${id}`);
+      continue;
+    }
     const lo = p.ids[0], hi = p.ids[p.ids.length - 1];
     for (let id = lo; id <= hi; id++) out.add(`n${id}`);
     for (const s of g.spaces) if (s.round === k && s.kind === 'chsp' && s.chains.length && s.chains[0] > lo && s.chains[s.chains.length - 1] < hi) out.add(`s${s.id}`);
@@ -433,6 +482,11 @@ export interface ShapeVerdict {
   source: 'declared' | 'detected' | 'default';
   /** the declaration does not fit (see GuidedResult.problem) */
   problem?: string;
+  /**
+   * The declared shape is found, but not from the round `shape-from:` names: the first round of
+   * the polygon its corner groups make (the piece is judged from there).
+   */
+  fromMismatch?: number;
   /** no declaration, not detected, but it looks like an n-gon: the shape to suggest */
   suggest?: { n: number; name: string };
 }
@@ -452,8 +506,22 @@ export function shapeVerdict(g: Graph): ShapeVerdict {
     const name = decl.rect ? 'rectangle' : SHAPE_WORDS[decl.n] ?? `${decl.n}-gon`;
     if (v.info) return { shape: 'polygon', n: decl.n, name, source: 'declared' };
     const fall = inRound ? detectPolygonUnguided(g) ?? detectStadiumRectangleUnguided(g) : null;
+    // the rules for an undeclared piece find the declared shape itself: the declaration is borne
+    // out (detectPolygon falls back to those corners), so there is nothing to warn about — a
+    // warning that says "declared square … judged as a square" would contradict itself
+    const fallName = fall ? (fall.stadium ? 'rectangle' : SHAPE_WORDS[fall.n] ?? `${fall.n}-gon`) : '';
+    if (fall && fallName === name) {
+      // a shape-from: that names a round where the corners do not stand out: the piece is still the
+      // declared shape, from the round its corner groups start at
+      if (decl.from !== undefined && decl.from !== fall.from) {
+        const at = (k: number) => g.rounds[k]?.label ?? `round ${k + 1}`;
+        return { shape: 'polygon', n: decl.n, name, source: 'declared', fromMismatch: fall.from,
+          problem: `declared ${name} from ${at(decl.from)} (shape-from:), but from there ${(v.problem ?? '').replace(/^declared .*? but /, '')}; its corner groups make it a ${name} from ${at(fall.from)}` };
+      }
+      return { shape: 'polygon', n: decl.n, name, source: 'declared' };
+    }
     return fall
-      ? { shape: 'polygon', n: fall.n, name: fall.stadium ? 'rectangle' : SHAPE_WORDS[fall.n] ?? `${fall.n}-gon`, source: 'detected', problem: v.problem }
+      ? { shape: 'polygon', n: fall.n, name: fallName, source: 'detected', problem: v.problem }
       : { shape: 'circle', n: 0, name: 'circle', source: 'default', problem: v.problem };
   }
   const p = inRound ? detectPolygonUnguided(g) ?? detectStadiumRectangleUnguided(g) : null;
@@ -475,4 +543,17 @@ export function shapeVerdict(g: Graph): ShapeVerdict {
     if (v.info && v.found.includes(last)) return { ...out, suggest: { n: c, name: stadium ? 'rectangle' : SHAPE_WORDS[c] ?? `${c}-gon` } };
   }
   return out;
+}
+
+/**
+ * The W_SHAPE message for a declared shape the stitches do not bear out (notation.md 3.11), or
+ * undefined when it fits — the same text for a single-piece file and for a piece definition of a
+ * project (spec/project.md): a declared shape is never dropped silently.
+ */
+export function shapeWarning(g: Graph): string | undefined {
+  if (!g.shape) return undefined;
+  const v = shapeVerdict(g);
+  if (!v.problem) return undefined;
+  if (v.fromMismatch !== undefined) return `${v.problem}, so the flatness check, chart and 3D view judge it as a ${v.name} from ${g.rounds[v.fromMismatch]?.label ?? 'there'} — check the shape-from: header.`;
+  return `${v.problem}, so the flatness check, chart and 3D view judge it as ${v.shape === 'circle' ? 'a circle' : `a ${v.name} (detected)`} — check the corners or the shape: header.`;
 }

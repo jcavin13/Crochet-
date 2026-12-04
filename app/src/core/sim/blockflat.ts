@@ -1,0 +1,386 @@
+/**
+ * Blocking from the reference embedding (spec/physics.md §7; port of `crolab.blocking.block_flat`).
+ *
+ * Start from the reference embedding (embedding.ts) — not from the crumpled free relaxation — pin
+ * what a blocker pins (selectPins), and search the smallest pin-out size s at which no round's fabric
+ * is compressed beyond `compression_tol`; each solve relaxes the piece in the plane with the pins
+ * fixed (L-BFGS on the same spring network; tension-only chains stay tension-only). The blocking
+ * verdict (`blocks flat` / `firm pinning` / `will not block flat`) and per-round strains come from
+ * the state at that size. Resumable (`run(deadline)`) so the viewer never blocks.
+ */
+import { simConfig as defaultConfig, type SimConfig } from '../params';
+import { Lbfgs, now as clock, springEnergy, type SpringSet } from './lbfgs';
+import { COURSE, WALE, countsAsStitch, type Network } from './network';
+import { blockingConfig, pinTargets, referenceEmbedding, segCross, selectPins, travelNodes, type Embedding, type PinMode, type Pins } from './embedding';
+
+export type FlatVerdict = 'blocks flat' | 'firm pinning' | 'will not block flat';
+export type FlatReason = '' | 'ruffle' | 'folds' | 'stretch' | 'cup';
+
+export interface RoundStrain {
+  round: number;
+  /** length-weighted strain of the round's fabric course (null: nothing to measure) */
+  course: number | null;
+  /** of its stitches' wales */
+  wale: number | null;
+  /** of its chain loops (tension-only; for information) */
+  loops: number | null;
+  /** judged by the verdict (rounds worked into a ring are reported, not judged) */
+  judged: boolean;
+}
+
+export interface FlatSolve { s: number; compression: number; stretch: number; iters: number; converged: boolean; ms: number }
+
+export interface FlatBlockResult {
+  verdict: FlatVerdict;
+  reason: FlatReason;
+  message: string;
+  /** pin-out size relative to the reference embedding (null: still compressed at s_max) */
+  s: number | null;
+  /** max(s − 1, largest round course stretch at s): what the blocker has to stretch */
+  needed: number;
+  neededRound: number;
+  stretch: number; stretchRound: number;
+  compression: number; compressionRound: number;
+  rounds: RoundStrain[];
+  /** [3 nParticles] blocked positions (z = 0; NaN: not made) */
+  positions: Float64Array;
+  /** pins at the shown size: node and target (x, y) */
+  pins: { node: number; x: number; y: number }[];
+  pinMode: PinMode;
+  repeats: number;
+  symmetric: boolean;
+  valleys: boolean;
+  solves: FlatSolve[];
+  converged: boolean;
+  ms: number;
+  /** per round: [crossing pairs, segments] of its fabric course in the shown state */
+  crossings: Map<number, [number, number]>;
+  embedding: Embedding;
+}
+
+/** Rounds whose counting stitches are all worked into a ring (reported, not judged; physics.md §7.3). */
+export function ringRounds(net: Network): Set<number> {
+  const g = net.graph;
+  const out = new Set<number>();
+  g.rounds.forEach((rd, r) => {
+    const st: number[] = [];
+    for (let i = rd.first; i >= 0 && i <= rd.last; i++) if (countsAsStitch(g.nodes[i])) st.push(i);
+    if (st.length && st.every((i) => g.nodes[i].into.some((a) => 'space' in a && g.spaces[a.space].kind === 'ring'))) out.add(r);
+  });
+  return out;
+}
+
+/** Per round strains of positions Y ([2N] in-plane), crolab.blocking.round_strains. */
+export function roundStrains(net: Network, Y: ArrayLike<number>, inc: Uint8Array, stride = 2): Map<number, { course: number | null; wale: number | null; loops: number | null }> {
+  const g = net.graph, n = net.nNodes;
+  const trav = travelNodes(g);
+  const acc = new Map<number, number[]>();
+  for (let q = 0; q < net.m; q++) {
+    const a = net.I[q], b = net.J[q];
+    if (!(inc[a] && inc[b])) continue;
+    const t = net.kind[q];
+    let r: number, slot: number;
+    if (t === COURSE) {
+      if (a >= n || b >= n || trav.has(a) || trav.has(b)) continue;
+      if (!net.slack[q] && !(countsAsStitch(g.nodes[a]) && countsAsStitch(g.nodes[b]))) continue;
+      r = g.nodes[a].round;
+      if (g.nodes[b].round !== r) continue;
+      slot = net.slack[q] ? 4 : 0;
+    } else if (t === WALE) {
+      const node = b < n ? b : a;
+      if (node >= n || !countsAsStitch(g.nodes[node])) continue;
+      r = g.nodes[node].round;
+      slot = 2;
+    } else continue;
+    const dx = Y[stride * a] - Y[stride * b], dy = Y[stride * a + 1] - Y[stride * b + 1];
+    const d = Math.sqrt(dx * dx + dy * dy);
+    if (!acc.has(r)) acc.set(r, [0, 0, 0, 0, 0, 0]);
+    const e = acc.get(r)!;
+    e[slot] += d; e[slot + 1] += net.L[q];
+  }
+  const out = new Map<number, { course: number | null; wale: number | null; loops: number | null }>();
+  for (const r of [...acc.keys()].sort((x, y) => x - y)) {
+    const e = acc.get(r)!;
+    out.set(r, { course: e[1] > 0 ? e[0] / e[1] - 1 : null, wale: e[3] > 0 ? e[2] / e[3] - 1 : null, loops: e[5] > 0 ? e[4] / e[5] - 1 : null });
+  }
+  return out;
+}
+
+/** Crossing pairs among each round's fabric course segments (crolab.blocking.course_crossings). */
+export function courseCrossings(net: Network, Y: ArrayLike<number>, inc: Uint8Array, stride = 2): Map<number, [number, number]> {
+  const g = net.graph, n = net.nNodes;
+  const trav = travelNodes(g);
+  const byRound = new Map<number, [number, number][]>();
+  for (let q = 0; q < net.m; q++) {
+    if (net.kind[q] !== COURSE) continue;
+    const a = net.I[q], b = net.J[q];
+    if (a >= n || b >= n || !(inc[a] && inc[b]) || trav.has(a) || trav.has(b) || net.slack[q]) continue;
+    if (!(countsAsStitch(g.nodes[a]) && countsAsStitch(g.nodes[b]))) continue;
+    const r = g.nodes[a].round;
+    if (g.nodes[b].round !== r) continue;
+    if (!byRound.has(r)) byRound.set(r, []);
+    byRound.get(r)!.push([a, b]);
+  }
+  const X = (i: number) => Y[stride * i], Yy = (i: number) => Y[stride * i + 1];
+  const out = new Map<number, [number, number]>();
+  for (const r of [...byRound.keys()].sort((x, y) => x - y)) {
+    const segs = byRound.get(r)!;
+    let cell = 0;
+    for (const [a, b] of segs) cell = Math.max(cell, Math.sqrt((X(a) - X(b)) ** 2 + (Yy(a) - Yy(b)) ** 2));
+    if (!(cell > 0)) cell = 1;
+    const grid = new Map<string, number[]>();
+    segs.forEach(([a, b], k) => {
+      const x0 = Math.min(X(a), X(b)), x1 = Math.max(X(a), X(b)), y0 = Math.min(Yy(a), Yy(b)), y1 = Math.max(Yy(a), Yy(b));
+      for (let gx = Math.floor(x0 / cell); gx <= Math.floor(x1 / cell); gx++) {
+        for (let gy = Math.floor(y0 / cell); gy <= Math.floor(y1 / cell); gy++) {
+          const key = `${gx},${gy}`;
+          if (!grid.has(key)) grid.set(key, []);
+          grid.get(key)!.push(k);
+        }
+      }
+    });
+    const seen = new Set<number>();
+    const M = segs.length;
+    let bad = 0;
+    for (const ks of grid.values()) {
+      for (let u = 0; u < ks.length; u++) {
+        for (let v = u + 1; v < ks.length; v++) {
+          const k1 = Math.min(ks[u], ks[v]), k2 = Math.max(ks[u], ks[v]);
+          const key = k1 * M + k2;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          const [a, b] = segs[k1], [c, d] = segs[k2];
+          if (new Set([a, b, c, d]).size < 4) continue;
+          if (segCross(X(a), Yy(a), X(b), Yy(b), X(c), Yy(c), X(d), Yy(d))) bad++;
+        }
+      }
+    }
+    out.set(r, [bad, segs.length]);
+  }
+  return out;
+}
+
+interface SolveRec {
+  s: number;
+  Y: Float64Array;           // [2N]
+  converged: boolean;
+  iters: number;
+  ms: number;
+  rounds: Map<number, { course: number | null; wale: number | null; loops: number | null }>;
+  compression: [number, number];
+  stretch: [number, number];
+}
+
+function worst(rs: Map<number, { course: number | null }>, skip: Set<number>, sign: 1 | -1): [number, number] {
+  let w = 0, wr = -1;
+  for (const [r, v] of rs) {
+    if (skip.has(r) || v.course === null) continue;
+    const x = sign * v.course;
+    if (x > w) { w = x; wr = r; }
+  }
+  return [w, wr];
+}
+
+export interface FlatBlockOptions {
+  uptoRound?: number;
+  mode?: PinMode;
+  config?: SimConfig;
+}
+
+export interface FlatBlockJob {
+  /** Work until done or the deadline (ms, performance clock). */
+  run(deadline?: number): 'running' | 'done';
+  /** Fraction of the planned solves done, 0…1. */
+  progress(): number;
+  /** [3 nParticles] positions of the current iterate (z = 0). */
+  positions(): Float64Array;
+  /** The result once done. */
+  result(): FlatBlockResult | null;
+  readonly embedding: Embedding;
+  readonly pins: Pins;
+}
+
+/** Prepare the blocked solve from the reference embedding (crolab.blocking.block_flat). */
+export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatBlockJob {
+  const t0 = clock();
+  const config = opts.config ?? defaultConfig;
+  const bc = blockingConfig(config);
+  const mode = opts.mode ?? 'auto';
+  const N = net.nParticles;
+  const emb = referenceEmbedding(net, opts.uptoRound, config);
+  const inc = new Uint8Array(N);
+  for (let p = 0; p < N; p++) inc[p] = Number.isNaN(emb.P[2 * p]) ? 0 : 1;
+  const pins = selectPins(net, emb, mode, config);
+  const nodes = pins.nodes;
+  const c = emb.centre;
+  const T = pinTargets(pins, emb.P, c);
+  const pinned = new Uint8Array(N);
+  for (const i of nodes) pinned[i] = 1;
+  const skip = ringRounds(net);
+  // springs among included particles
+  const sel: number[] = [];
+  for (let q = 0; q < net.m; q++) if (inc[net.I[q]] && inc[net.J[q]]) sel.push(q);
+  const springs: SpringSet = {
+    n: N, m: sel.length,
+    I: Int32Array.from(sel, (q) => net.I[q]), J: Int32Array.from(sel, (q) => net.J[q]),
+    L: Float64Array.from(sel, (q) => net.L[q]), kL: Float64Array.from(sel, (q) => net.k[q] / net.L[q]),
+    slack: Uint8Array.from(sel, (q) => net.slack[q]),
+  };
+  const free: number[] = [];
+  for (let p = 0; p < N; p++) if (inc[p] && !pinned[p]) free.push(p);
+  const Y3 = new Float64Array(3 * N), G3 = new Float64Array(3 * N);
+  let base = new Float64Array(2 * N);   // the fixed coordinates (pins) and start
+  const load = (x: Float64Array) => {
+    for (let p = 0; p < N; p++) { Y3[3 * p] = base[2 * p]; Y3[3 * p + 1] = base[2 * p + 1]; Y3[3 * p + 2] = 0; }
+    free.forEach((p, q) => { Y3[3 * p] = x[2 * q]; Y3[3 * p + 1] = x[2 * q + 1]; });
+  };
+  const fg = (x: Float64Array, g: Float64Array) => {
+    load(x);
+    const E = springEnergy(springs, Y3, G3);
+    free.forEach((p, q) => { g[2 * q] = G3[3 * p]; g[2 * q + 1] = G3[3 * p + 1]; });
+    return E;
+  };
+
+  const solves: SolveRec[] = [];
+  const tol = bc.compression_tol, sLo = bc.s_min, sHi = bc.s_max;
+  let cur: { s: number; opt: Lbfgs; t: number; then: (r: SolveRec) => void } | null = null;
+  let finished: FlatBlockResult | null = null;
+  // the planned number of solves (for progress): 2 + search steps
+  const planned = 2 + bc.search_steps;
+
+  const startSolve = (s: number, start: Float64Array | null, sStart: number, then: (r: SolveRec) => void) => {
+    base = new Float64Array(2 * N);
+    for (let p = 0; p < N; p++) {
+      if (!inc[p]) continue;
+      const src = start ?? emb.P;
+      const f = start ? s / sStart : s;
+      base[2 * p] = c[0] + (src[2 * p] - c[0]) * f;
+      base[2 * p + 1] = c[1] + (src[2 * p + 1] - c[1]) * f;
+    }
+    nodes.forEach((i, k) => { base[2 * i] = c[0] + (T[2 * k] - c[0]) * s; base[2 * i + 1] = c[1] + (T[2 * k + 1] - c[1]) * s; });
+    const x0 = new Float64Array(2 * free.length);
+    free.forEach((p, q) => { x0[2 * q] = base[2 * p]; x0[2 * q + 1] = base[2 * p + 1]; });
+    cur = { s, opt: new Lbfgs(fg, x0, { gtol: bc.gtol, maxIter: 20000 }), t: clock(), then };
+  };
+  const finishSolve = () => {
+    const { s, opt, t, then } = cur!;
+    cur = null;
+    const Y = Float64Array.from(base);
+    free.forEach((p, q) => { Y[2 * p] = opt.x[2 * q]; Y[2 * p + 1] = opt.x[2 * q + 1]; });
+    const rounds = roundStrains(net, Y, inc);
+    const rec: SolveRec = {
+      s, Y, converged: opt.status === 'converged' || opt.gnorm <= 10 * bc.gtol, iters: opt.iter, ms: clock() - t,
+      rounds, compression: worst(rounds, skip, -1), stretch: worst(rounds, skip, 1),
+    };
+    solves.push(rec);
+    then(rec);
+  };
+
+  let best: SolveRec | null = null;
+  let r1: SolveRec | null = null;
+  const bisect = (lo: number, hi: number, near: SolveRec, left: number) => {
+    if (left <= 0) { finalize(); return; }
+    const mid = 0.5 * (lo + hi);
+    startSolve(mid, near.Y, near.s, (rm) => {
+      if (rm.compression[0] <= tol) { best = rm; bisect(lo, mid, rm, left - 1); } else bisect(mid, hi, near, left - 1);
+    });
+  };
+  const finalize = () => { finished = verdictOf(); };
+  startSolve(1, null, 1, (rec) => {
+    r1 = rec;
+    if (rec.compression[0] <= tol) {
+      best = rec;
+      startSolve(sLo, rec.Y, 1, (rlo) => {
+        if (rlo.compression[0] <= tol) { best = rlo; finalize(); } else bisect(sLo, 1, rec, bc.search_steps);
+      });
+    } else {
+      startSolve(sHi, rec.Y, 1, (rhi) => {
+        if (rhi.compression[0] > tol) { best = null; finalize(); } else { best = rhi; bisect(1, sHi, rhi, bc.search_steps); }
+      });
+    }
+  });
+
+  function verdictOf(): FlatBlockResult {
+    const g = net.graph;
+    const b = best as SolveRec | null;
+    const shown = b ?? solves[solves.length - 1];
+    const cross = courseCrossings(net, shown.Y, inc);
+    const folds: number[] = [];
+    for (const [r, [k, m]] of cross) if (m && k / m > bc.fold_tol) folds.push(r);
+    const lab = (r: number) => (r >= 0 ? g.rounds[r].label : 'The piece');
+    const pct = (x: number) => Math.round(x * 100);
+    let needed = 0, needRound = -1;
+    let verdict: FlatVerdict, reason: FlatReason, message: string;
+    if (!b) {
+      const [comp, wr] = shown.compression;
+      verdict = 'will not block flat'; reason = 'ruffle';
+      message = `${lab(wr)} stays ${pct(comp)} % too full even when pinned out ${pct(sHi - 1)} % larger: it would ruffle.`;
+    } else {
+      const [st, wr] = shown.stretch;
+      const edge = shown.s - 1;
+      if (edge >= st) { needed = Math.max(0, edge); needRound = r1!.compression[1]; } else { needed = st; needRound = wr; }
+      if (folds.length) {
+        let fr = folds[0];
+        for (const r of folds) { const [k, m] = cross.get(r)!, [k0, m0] = cross.get(fr)!; if (k / m > k0 / m0) fr = r; }
+        verdict = 'will not block flat'; reason = 'folds';
+        message = `${lab(fr)} folds over itself even when pinned out: it would ruffle.`;
+      } else if (needed > bc.t2) {
+        verdict = 'will not block flat';
+        reason = edge >= st ? 'stretch' : 'cup';
+        message = edge >= st
+          ? `The edge would have to be pinned out ${pct(needed)} % beyond its natural size (${lab(needRound)} is too full).`
+          : `${lab(needRound)} would have to stretch ${pct(needed)} % to lie flat: it would cup.`;
+      } else if (needed > bc.t1) {
+        verdict = 'firm pinning'; reason = 'stretch';
+        message = edge >= st
+          ? `Blocks flat with firm pinning: pin the edge out ${pct(needed)} % (${lab(needRound)} is full).`
+          : `Blocks flat with firm pinning: ${lab(needRound)} stretches ${pct(needed)} %.`;
+      } else { verdict = 'blocks flat'; reason = ''; message = 'Blocks flat.'; }
+    }
+    const positions = new Float64Array(3 * N).fill(NaN);
+    for (let p = 0; p < N; p++) if (inc[p]) { positions[3 * p] = shown.Y[2 * p]; positions[3 * p + 1] = shown.Y[2 * p + 1]; positions[3 * p + 2] = 0; }
+    const s = b ? b.s : shown.s;
+    return {
+      verdict, reason, message, s: b ? b.s : null, needed, neededRound: needRound,
+      stretch: shown.stretch[0], stretchRound: shown.stretch[1], compression: shown.compression[0], compressionRound: shown.compression[1],
+      rounds: [...shown.rounds].map(([round, v]) => ({ round, ...v, judged: !skip.has(round) })),
+      positions,
+      pins: nodes.map((node, k) => ({ node, x: c[0] + (T[2 * k] - c[0]) * s, y: c[1] + (T[2 * k + 1] - c[1]) * s })),
+      pinMode: mode, repeats: pins.repeats, symmetric: pins.symmetric, valleys: pins.valleys,
+      solves: solves.map((r) => ({ s: r.s, compression: r.compression[0], stretch: r.stretch[0], iters: r.iters, converged: r.converged, ms: r.ms })),
+      converged: shown.converged, ms: clock() - t0, crossings: cross, embedding: emb,
+    };
+  }
+
+  return {
+    embedding: emb,
+    pins,
+    run(deadline = Infinity) {
+      while (!finished) {
+        if (!cur) break;
+        const st = cur.opt.run(deadline);
+        if (st === 'running') return 'running';
+        finishSolve();
+        if (deadline !== Infinity && clock() >= deadline && !finished) return 'running';
+      }
+      return 'done';
+    },
+    progress() { return finished ? 1 : Math.min(0.95, solves.length / planned); },
+    positions() {
+      const out = new Float64Array(3 * N).fill(NaN);
+      if (finished) return (finished as FlatBlockResult).positions;
+      const src = Float64Array.from(base);
+      if (cur) free.forEach((p, q) => { src[2 * p] = cur!.opt.x[2 * q]; src[2 * p + 1] = cur!.opt.x[2 * q + 1]; });
+      for (let p = 0; p < N; p++) if (inc[p]) { out[3 * p] = src[2 * p]; out[3 * p + 1] = src[2 * p + 1]; out[3 * p + 2] = 0; }
+      return out;
+    },
+    result() { return finished; },
+  };
+}
+
+/** Blocked solve from the reference embedding, synchronously. */
+export function blockFlat(net: Network, opts: FlatBlockOptions = {}): FlatBlockResult {
+  const job = setupFlatBlock(net, opts);
+  job.run();
+  return job.result()!;
+}

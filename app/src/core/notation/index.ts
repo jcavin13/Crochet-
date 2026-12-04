@@ -7,7 +7,7 @@
  *   formatDiagnostic(d, file?)  → "file:line:col severity CODE message"
  */
 import { compile } from '../graph/compile';
-import { shapeVerdict } from '../flatness/corners';
+import { shapeWarning } from '../flatness/corners';
 import type { Diagnostic, Pattern } from '../graph/types';
 import type { PatternAst } from './ast';
 import { parse } from './parser';
@@ -38,13 +38,11 @@ export function compilePattern(text: string): CompilePatternResult {
   const p = parse(text);
   const c = compile(p.ast, { notation: text });
   // a shape: declaration the stitches do not bear out (notation.md 3.11): say so at the header
+  // (a project's piece definitions get the same warning in core/project/compile.ts)
   if (c.pattern?.graph.shape) {
-    const v = shapeVerdict(c.pattern.graph);
+    const message = shapeWarning(c.pattern.graph);
     const h = p.ast.headers.find((x) => x.key === 'shape');
-    if (v.problem && h) {
-      c.diagnostics.push({ severity: 'warning', code: 'W_SHAPE', ...h.span,
-        message: `${v.problem}, so the flatness check, chart and 3D view judge it as ${v.shape === 'circle' ? 'a circle' : `a ${v.name} (detected)`} — check the corners or the shape: header.` });
-    }
+    if (message && h) c.diagnostics.push({ severity: 'warning', code: 'W_SHAPE', ...h.span, message });
   }
   const diagnostics = sortDiagnostics([...p.diagnostics, ...c.diagnostics]);
   const hasError = diagnostics.some((d) => d.severity === 'error');

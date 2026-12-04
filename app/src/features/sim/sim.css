@@ -102,3 +102,14 @@
 .sim-join > span { flex: 1; min-width: 0; }
 .sim-subtitle { margin: 0.5rem 0 0; font-weight: 600; }
 .sim-join > :first-child { flex: none; width: auto; }
+
+/* blocking from the reference (physics.md §7) */
+.sim-mode-note { margin: 0.35rem 0 0; }
+.sim-verdict--big { font-size: 1.05rem; margin: 0 0 0.25rem; }
+.sim-check { display: flex; align-items: center; gap: 0.4rem; margin-top: 0.5rem; }
+.sim-roundstrain { list-style: none; margin: 0.5rem 0; padding: 0; display: grid; gap: 0.2rem; }
+.sim-roundstrain li { display: grid; grid-template-columns: 4.5rem 4rem 1fr; gap: 0.5rem; align-items: center; }
+.sim-roundstrain__bar { height: 0.45rem; background: var(--surface-2, rgba(127, 127, 127, 0.15)); border-radius: 0.25rem; overflow: hidden; }
+.sim-roundstrain__bar > span { display: block; height: 100%; }
+.sim-roundstrain li[data-sign='compressed'] .sim-roundstrain__bar > span { background: var(--shape-ruffle); }
+.sim-roundstrain li[data-sign='stretched'] .sim-roundstrain__bar > span { background: var(--shape-cup); }

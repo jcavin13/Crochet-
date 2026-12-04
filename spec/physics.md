@@ -104,6 +104,9 @@ R_g within `agree_rg_rel`, A and W within `agree_abs` (absolute) of the lab refe
 
 ## 6. Blocking (lace)
 
+> The viewer's Blocked mode now uses §7 (blocking from the reference embedding). §6 is kept as
+> `block()` / `crolab.blocking.block` and as `createSim({fromReference: false})`.
+
 "Blocked" is a different set of boundary conditions on the same network, not different physics:
 all particles are constrained to the plane through c normal to n, the nodes of the outermost
 round are pinned at `block_stretch` × their relaxed distance from the axis (angles preserved),
@@ -114,3 +117,85 @@ that much cannot be blocked flat.
 Extension (both sims, SPEC_NOTES "Viewer-only options"): blocking may instead take explicit pins
 `{node, x, y}` (e.g. a snowflake's blocking template), aligned to the piece by a rigid motion; the
 pinned nodes are fixed and the rest relaxes in-plane. Without pins the rule above applies unchanged.
+
+## 7. Blocking from the reference embedding (both sims; the viewer's Blocked mode)
+
+§6 blocks the *free relaxed* state, so a lace piece inherits the crumple of its free solve (user
+report 2026-12-04; `docs/blocking_research.md`). §7 is a second, separately named blocked solve on
+the **same network**; §6 and its verdict are unchanged (`block()`), and nothing here touches
+`simulate()`, the shape metric or the fixture agreement. Implemented in `crolab/embedding.py` +
+`crolab/blocking.py block_flat` and `app/src/core/sim/embedding.ts` + `blockflat.ts`; pinned by
+`spec/fixtures/extra/blocking/*.blocking.json` (embedding within 1e-6, the same pins, the same
+verdict; relaxed numbers are not compared across machines).
+
+### 7.1 Reference embedding (a planar start)
+
+Rules E1–E6 (`crolab/embedding.py` docstring, normative):
+
+* **E1** pieces with an outline layout (N8–N10, N16): every node at its reference position Q.
+* **E2** circular pieces: every closed course is a circle — round r at the flatness rule's radius
+  ρ_r (spec/flatness.md), a chain ring at C/2π; node i at angle φ_g + σ_g·2π·u_i (u the N1 course
+  coordinate); σ_g, φ_g fitted to the angles of the first already-placed anchor (in another course)
+  of each node: σ = −1 when the wrapped angle steps between consecutive anchors sum negative, φ the
+  circular mean of θ_a − σ·2π·u_i.
+* **E3** radial deviation dev: a node inherits the mean dev of its placed anchors in other courses;
+  the chains of a chain space of its own round lie at r_r + dev with dev interpolated between the
+  loop's two end nodes plus rise·(π/2·sin πt − 1) (rise = r_r − ρ_r, t = (k + ½)/m); a picot adds its
+  reach (chains·w_ch/2) to the last non-picot node's dev; a turning-chain run stands as a column from
+  ρ_{r−1} to the node after it.
+* **E4** spines (N5) and pointed loops (N6) by their own layouts from their base, u = radial.
+* **E5** magic-ring particles at the centre; every remaining particle by the harmonic (Tutte /
+  force-density) solve over all springs with weights k/L, the placed ones fixed, plus a 1e-9 pull to
+  the centroid of the placed ones (an exact sparse solve in the lab, conjugate gradients to 1e-14 in
+  the app).
+* **E6** projects: the assembled reference (N15) and the border's layout; the rest by E5. (The viewer
+  uses §7 for a project only when ≥ 90 % of its nodes have a reference position; otherwise §6.)
+
+Fold-free check (`embedding_issues`): no two course segments of one course cross (spines and pointed
+loops left out); every stitch-counting node of a circular piece lies at least as far from the centre
+as the mean of its anchors. Holds on every fixture and corpus pattern except Rnd 1 of the granny
+square and the hexagon motif (a turning chain across the first segment, from E5).
+
+### 7.2 Pins
+
+From the reference embedding (`select_pins`): circular pieces — the outermost round's nodes without
+travel stitches; its structural repeat count n (the largest n for which the round's stitch signatures
+repeat with period L/n, ≤ 5 % mismatches, reduced to ≤ 64); the *points* are the nodes at the offset
+within the repeat with the largest mean radius, the *valleys* at the smallest; targets exactly
+symmetric: angle θ0 + q·sgn·2π/n at the mean radius (θ0 the circular mean). Valleys are pinned in mode
+`valleys`, or in `auto` when (r_points − r_valleys)/r_points > `deep_relief`. Outline pieces and
+projects: the boundary (outermost node per angular sector), its local radial maxima in the top
+`pin_point_band` of the relief (corners; symmetric when that moves none by > 5 % of r_max), valleys
+as above, and blocking wires — extra boundary pins every `pin_spacing` mm. A smooth edge (relief <
+`smooth_relief`): max(8, min(64, round(2πr/spacing))) evenly spaced pins. Mode `every`: every local
+radial maximum (every loop and picot) where it is.
+
+### 7.3 Solve and verdict
+
+For a pin-out scale s: pins at c + s·(T − c), every other included particle starts at c + s·(E − c)
+(c the centre, E the embedding), relaxed in the plane (2 dof, L-BFGS, gtol `blocking.gtol`;
+tension-only springs as in §4). Per round: the length-weighted strain Σ|d|/ΣL − 1 of its fabric
+course (non-slack course springs between two stitch-counting nodes of the round, travel stitches out)
+and of its stitches' wales; rounds whose stitches are all worked into a ring are reported, not judged
+(their stitches slide on the ring, a compliance the network lacks). Compression C(s) = the largest
+judged round course compression; stretch S(s) = the largest judged round course stretch.
+
+s* = the smallest s in [`s_min`, `s_max`] with C(s) ≤ `compression_tol` (s = 1 first; then s_min,
+or s_max; then `search_steps` bisection steps, each warm-started). needed = max(s* − 1, S(s*)).
+
+* **will not block flat** — C(s_max) > compression_tol ("Rnd k stays N % too full even when pinned
+  out: it would ruffle"); or more than `fold_tol` of a round's fabric course segments cross in the
+  pinned state ("folds over itself"); or needed > `t2` ("would have to stretch N %: it would cup", or
+  "the edge would have to be pinned out N %");
+* **firm pinning** — t1 < needed ≤ t2;
+* **blocks flat** — otherwise.
+
+Thresholds in `sim_config.json` `blocking` (compression_tol 0.10 = the count rule's tol; t1 0.10,
+t2 0.20, fold_tol 0.20, deep_relief 0.35 — the last three were set after looking at the corpus:
+`docs/sim_corpus_report.md`, decision 39).
+
+### 7.4 On a table (viewer only, TypeScript only)
+
+The reference embedding of the shown rounds, lifted by the deterministic ½·perturb_eps·w̄·(1 +
+sin(2.399963(p+1))), relaxed in 3D with the table energy of `table.ts` (weight 0.002 per particle,
+one-sided penalty, table at −1e-3). Never used by `simulate()` or any verdict.

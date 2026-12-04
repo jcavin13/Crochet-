@@ -15,6 +15,7 @@
     "screenshots": "node scripts/screenshots.mjs",
     "icons": "node scripts/icons.mjs",
     "sim:corpus": "tsx scripts/sim-corpus.ts",
+    "mine:corpus": "tsx scripts/mine-corpus.ts",
     "offline:check": "node scripts/offline-check.mjs",
     "snowflake:3d-check": "node scripts/snowflake-3d-check.mjs"
   },

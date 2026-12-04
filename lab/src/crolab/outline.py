@@ -881,8 +881,7 @@ def _even_ok(pos, total, n) -> bool:
     return _gap_error(pos, total, n) <= max(1.5, 0.3 * (total / n))
 
 
-def guided_round(g: Graph, k: int, n: int, corner, strict=False, even=True):
-    places, total = guided_places(g, k, corner)
+def _guided_by_mass(places, total, n, strict, even):
     cand = [p for p in places if p["mass"] >= 1]
     if len(cand) < n or not total:
         return None
@@ -901,9 +900,52 @@ def guided_round(g: Graph, k: int, n: int, corner, strict=False, even=True):
     return sorted(chosen, key=lambda p: p["ids"][0])
 
 
+def guided_arcs(g: Graph, k: int, n: int, places, total, even=True):
+    """Arc corners (corners.ts `guidedArcs`): the round's free chain arcs (not inside a place); the n
+    longest when strictly longer than every other free arc and every place's mass, evenly spaced."""
+    R = g.rounds[k] if 0 <= k < len(g.rounds) else None
+    if R is None or R["first"] < 0 or not total:
+        return None
+    spans = [(p["ids"][0], p["ids"][-1]) for p in places if len(p["ids"]) >= 2]
+    ids = _counting_ids(g, k)
+    arcs = []
+    for sp in g.spaces:
+        if sp["round"] != k or sp["kind"] != "chsp" or not sp["chains"]:
+            continue
+        lo, hi = sp["chains"][0], sp["chains"][-1]
+        if any(lo > a and hi < b for a, b in spans):
+            continue
+        before = sum(1 for i in ids if i < lo)
+        arcs.append({"key": f"s{sp['id']}", "ids": list(sp["chains"]), "mass": len(sp["chains"]),
+                     "pos": before - 0.5, "cont": False, "arc": sp["id"]})
+    if len(arcs) < n:
+        return None
+    ranked = sorted(arcs, key=lambda p: (-p["mass"], p["pos"]))
+    m_n = ranked[n - 1]["mass"]
+    nxt = ranked[n]["mass"] if len(ranked) > n else -math.inf
+    place_max = max([0] + [p["mass"] for p in places])
+    if not (m_n > nxt and m_n > place_max):
+        return None
+    chosen = ranked[:n]
+    if even and not _even_ok([p["pos"] for p in chosen], total, n):
+        return None
+    return sorted(chosen, key=lambda p: p["ids"][0])
+
+
+def guided_round(g: Graph, k: int, n: int, corner, strict=False, even=True):
+    places, total = guided_places(g, k, corner)
+    got = _guided_by_mass(places, total, n, strict, even)
+    # no corners by increase mass: the round may turn its corners with bare chain arcs
+    return got if got else guided_arcs(g, k, n, places, total, even)
+
+
 def _corner_keys_of(g: Graph, k: int, groups) -> set:
     out = set()
     for p in groups:
+        if p.get("arc") is not None:
+            out.add(f"s{p['arc']}")
+            out.update(f"n{i}" for i in p["ids"])
+            continue
         lo, hi = p["ids"][0], p["ids"][-1]
         for i in range(lo, hi + 1):
             out.add(f"n{i}")
@@ -1021,7 +1063,13 @@ def polygon_runs(g: Graph, c=None, h=None):
 
     def keys_of(k):
         gs = groups_of(k)
-        return [anchor_key(g.nodes[ids[0]]["into"][0]) for ids in gs] if gs else None
+        if not gs:
+            return None
+        # a corner group's first node with a leg (a group can start with a chain or a join stitch)
+        firsts = [next((i for i in ids if g.nodes[i]["into"]), None) for ids in gs]
+        if any(i is None for i in firsts):
+            return None
+        return [anchor_key(g.nodes[i]["into"][0]) for i in firsts]
     first = frm
     while first < nR and (first < 1 or (h is not None and not even_heights(g, first, h)) or not keys_of(first)):
         first += 1

@@ -59,6 +59,47 @@ describe('printer', () => {
     );
   });
 
+  // Every parenthetical note the parser accepts on `ch` must survive the printer: `(loop)` once
+  // printed as a bare "ch 5", which recompiled as a turning chain (one ch-5 sp short).
+  describe('notes on ch round-trip (US and UK)', () => {
+    const base = 'Rnd 1: mr, 12 sc in ring, join. (12)\n';
+    const loopRound = (note: string) => `Rnd 2: ch 5 ${note}, sk next st, *sc in next st, ch 5, sk next st* x5, sc in next st, join. (6 sc, 6 ch-5 sps)`;
+    const LOOP = ['(loop)', '(lp)', '(arch)', '(ch-5 sp)', '(ch-5 space)', '(ch-5 loop)', '(ch-5 lp)', '(ch-5 arch)', '(ch 5 sp)', '(ch 5 loop)', '(chain 5 loop)', '(chain-5 sp)', '(a ch-5 sp)', '(a ch-5 loop)', '(the loop)'];
+    const COUNTS: [string, string][] = [
+      ['(counts as dc)', 'Rnd 2: ch 3 (counts as dc), dc in next 11 sts, join. (12)'],
+      ['(counts as first dc)', 'Rnd 2: ch 3 (counts as first dc), dc in next 11 sts, join. (12)'],
+      ['(count as dc)', 'Rnd 2: ch 3 (count as dc), dc in next 11 sts, join. (12)'],
+      ['(counts as dc here and throughout)', 'Rnd 2: ch 3 (counts as dc here and throughout), dc in next 11 sts, join. (12)'],
+      ['(counts as dc, ch 2)', 'Rnd 2: ch 5 (counts as dc, ch 2), *dc in next st, ch 2* x11, join. (12 dc, 12 ch-2 sps)'],
+      ['(counts as dc + ch 2)', 'Rnd 2: ch 5 (counts as dc + ch 2), *dc in next st, ch 2* x11, join. (12 dc, 12 ch-2 sps)'],
+      ['(counts as first dc, ch 1)', 'Rnd 2: ch 4 (counts as first dc, ch 1), *dc in next st, ch 1* x11, join. (12 dc, 12 ch-1 sps)'],
+      ['(does not count as st)', 'Rnd 2: ch 3 (does not count as st), dc in each st around, join. (12)'],
+      ['(does not count as stitch)', 'Rnd 2: ch 3 (does not count as stitch), dc in each st around, join. (12)'],
+      ['(does not count as a stitch)', 'Rnd 2: ch 3 (does not count as a stitch), dc in each st around, join. (12)'],
+    ];
+    const cases: [string, string, (s: string) => void][] = [
+      ...LOOP.map((n) => [n, base + loopRound(n), (s: string) => expect(s).toMatch(/^Rnd 2: ch 5 \(loop\), /m)] as [string, string, (s: string) => void]),
+      ...COUNTS.map(([n, r]) => [n, base + r, (s: string) => expect(s).toMatch(/^Rnd 2: ch \d \((counts as|does not count)/m)] as [string, string, (s: string) => void]),
+    ];
+    it.each(cases)('ch … %s', (note, text, printed) => {
+      const r = compilePattern(text);
+      expect(r.diagnostics.filter((d) => d.severity !== 'info'), note).toEqual([]);
+      const g = stripSrc(r.pattern!).graph;
+      for (const terms of ['US', 'UK'] as const) {
+        const out = print(r.ast!, { terms });
+        printed(out);
+        const again = compilePattern(out);
+        expect(again.diagnostics.filter((d) => d.severity !== 'info'), out).toEqual([]);
+        expect(stripSrc(again.pattern!).graph, out).toEqual(g);
+        expect(print(again.ast!, { terms })).toBe(out);
+      }
+    });
+    it('the loop note keeps the opening chains a chain space (the bug report repro)', () => {
+      const out = print(parse(base + loopRound('(loop)')).ast, { terms: 'UK' });
+      expect(out).toContain('Rnd 2: ch 5 (loop), miss 1 st, *dc in next st, ch 5, miss 1 st* x5, dc in next st, join. (6 dc, 6 ch-5 sps)');
+    });
+  });
+
   it('replaces an existing terms header and keeps the other headers', () => {
     const out = print(parse('title: X\nterms: US\nhook: 4mm\nRnd 1: mr, 6 sc in ring.').ast, { terms: 'UK' });
     expect(out).toBe('title: X\nterms: UK\nhook: 4mm\n\nRnd 1: mr, 6 dc in ring.\n');

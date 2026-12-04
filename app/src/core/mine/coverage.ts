@@ -103,6 +103,7 @@ export function coverageOf(t: Pick<Technique, 'key' | 'ranges'>, keys: DesignerK
   // in solid rounds a group is a run of stitches, as long as the round is wide: not a limit of the motif
   if (!/^(SOLID|RING)\[/.test(t.key) && outside(t.ranges.group, ex.group)) gaps.push(`${fmt(t.ranges.group!)} stitches per group; the motifs make ${ex.group ? fmt(ex.group) : 'none'}`);
   if (outside(t.ranges.picot, ex.picot)) gaps.push(`ch-${fmt(t.ranges.picot!)} picots; the motifs make ${ex.picot ? `ch-${fmt(ex.picot)}` : 'none'}`);
+  if (t.key.endsWith('+colour')) gaps.push('the colour changes inside the round: the doily designer works in one colour, the Mandala mode changes colour only between rounds');
   return gaps.length ? { status: 'partly', by, layers, gap: gaps.join('; ') } : { status: 'yes', by, layers };
 }
 

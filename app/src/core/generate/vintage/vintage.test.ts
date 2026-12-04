@@ -148,3 +148,15 @@ describe('vintage layers compile and solve flat on auto', () => {
     expect(r.text).toMatch(/notes: .*covered arches after Beeton's Book of Needlework, 1870, D'Oyley No\. 5, Pattern No\. 1/);
   });
 });
+
+describe('vintage layers in the suggestions', () => {
+  it('offers the vintage layers that fit, each solved flat', async () => {
+    const { suggestNext } = await import('..');
+    const spec: DoilySpec = { symmetry: 8, rounds: [{ motif: 'centre', params: { style: 'solid', st: 'dc' } }, { motif: 'solid' }, { motif: 'solid' }, { motif: 'solid' }] };
+    const s = suggestNext(spec, ps, { motifs: [...VINTAGE_ORDER], motifsOnly: true });
+    expect(s.finish).toEqual([]);
+    const ids = s.motifs.map((m) => m.add[m.add.length - 1].motif);
+    for (const id of ['covered', 'wedges', 'points', 'gathered']) expect(ids).toContain(id);
+    expect(s.motifs.filter((m) => m.flat).length).toBeGreaterThanOrEqual(4);
+  });
+});

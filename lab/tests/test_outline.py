@@ -121,6 +121,10 @@ GUIDED = {
     # group per round — the same table app/src/core/flatness/guided.test.ts asserts for corners.ts
     "granny_square_3": (4, 1, {1: [33, 42, 51, 60], 2: [75, 88, 101, 114]}),
     "granny_octagon": (8, 1, {1: [48, 55, 62, 69, 76, 83, 90, 97]}),
+    # arc corners (a bare chain arc is the corner): Rnd 2's ch-5 arcs, then Rnd 3's (dc, ch 1, dc)
+    # by continuity from them; Fig. 93's medallion: four ch-8 arcs among tying 5-dc groups
+    "guided/arc_corner_square": (4, 1, {1: [25, 33, 41, 49], 2: [62, 70, 78, 86]}),
+    "guided/arc_corner_medallion": (4, 3, {3: [180, 202, 224, 246]}),
 }
 
 

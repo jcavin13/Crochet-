@@ -7,7 +7,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Badge, Button, IconButton, Select, ShapeBadge } from '@/ui';
 import {
-  MOTIFS, MOTIF_ORDER, explainRound, fixesFor, flatBudget, halveEntries, plainSentence,
+  MOTIFS, MOTIF_ORDER, VINTAGE_ORDER, explainRound, fixesFor, flatBudget, halveEntries, plainSentence,
   type GenerateResult, type GeneratedRound, type MotifId, type ParamValue, type Plan,
 } from '@/core/generate';
 import type { ParamSet } from '@/core/params';
@@ -18,6 +18,7 @@ import {
   duplicateLayer, insertLayer, lockLayer, moveLayer, removeLayer, unlockLayer, type Layer,
 } from './state';
 import { LockIcon } from './icons';
+import { creditLine } from './vintage';
 
 export const pct = (x: number) => (Math.round(Math.abs(x) * 100) === 0 ? '±0 %' : `${x >= 0 ? '+' : '−'}${Math.round(Math.abs(x) * 100)} %`);
 const cm = (mm: number) => `${(mm / 10).toFixed(1)} cm`;
@@ -111,13 +112,15 @@ export function LayerBuilder({ layers, spec, plan, result, params, selected, onS
                 <NumDisc r={main} color={main ? roundColor?.(main) : undefined} open={picking === i} label={`Round ${main?.number ?? i + 1}`}
                   onClick={swatchPicker ? () => setPicking(picking === i ? null : i) : undefined} />
                 <button type="button" className="dz-round__main" onClick={() => onSelect(isOpen ? null : i)} aria-expanded={isOpen} aria-label={`Round ${main?.number ?? i + 1}: ${MOTIFS[ly.motif].label}`}>
-                  {main && <RoundGlyph entries={main.entries} repeats={main.repeats} tone={main.class === 'flat' && !main.slackOnly ? 'flat' : 'off'} />}
+                  {main && <RoundGlyph entries={(outs.filter((r) => !r.auto).pop() ?? main).entries} repeats={main.repeats} tone={main.class === 'flat' && !main.slackOnly ? 'flat' : 'off'} />}
                   <span className="dz-round__text">
                     <span className="dz-round__top">
                       <span className="dz-round__name">{MOTIFS[ly.motif].label}</span>
                       {main && <Badges r={main} />}
                       {ly.locked && <Badge tone="outline"><LockIcon size={12} /> locked</Badge>}
                       {main?.doubled && <Badge tone="info">×2 repeats</Badge>}
+                      {main?.span && main.span > 1 && <Badge tone="info">{outs.filter((r) => !r.auto).length} rounds</Badge>}
+                      {MOTIFS[ly.motif].credit && <Badge tone="outline" title={`After ${MOTIFS[ly.motif].credit!.book}, ${MOTIFS[ly.motif].credit!.year}`}>{MOTIFS[ly.motif].credit!.year}</Badge>}
                     </span>
                     <span className="dz-round__sum">
                       {main ? <>{plainSentence(main.motif, main.params, main.repeats)}{anyAuto ? <span className="dz-why"> — chosen to lie flat</span> : <span className="dz-why"> — your numbers</span>}</> : 'could not be placed'}
@@ -173,6 +176,7 @@ function LayerDetail({
   return (
     <div className="dz-params">
       <p className="dz-blurb">{m.blurb}</p>
+      {creditLine(ly.motif)}
       <div className="dz-detail__tools" role="group" aria-label={`Round ${main.number} tools`}>
         <IconButton icon="chevron-left" className="dz-up" label="Move inwards" disabled={i < 2} onClick={() => { onChange(moveLayer(layers, i, -1), 'move round'); onSelect(i - 1); }} />
         <IconButton icon="chevron-right" className="dz-down" label="Move outwards" disabled={i < 1 || i >= layers.length - 1} onClick={() => { onChange(moveLayer(layers, i, 1), 'move round'); onSelect(i + 1); }} />
@@ -190,7 +194,12 @@ function LayerDetail({
       </div>
       {i > 0 && (
         <Select label={order === MOTIF_ORDER ? 'Motif' : 'Round'} value={ly.motif} onChange={(e) => set({ ...keepColor(ly), motif: e.target.value as MotifId, locked: false }, 'change motif')}>
-          {order.filter((id) => id !== 'centre').map((id) => <option key={id} value={id}>{MOTIFS[id].label}</option>)}
+          {order === MOTIF_ORDER ? (
+            <>
+              <optgroup label="Doily motifs">{order.filter((id) => id !== 'centre').map((id) => <option key={id} value={id}>{MOTIFS[id].label}</option>)}</optgroup>
+              <optgroup label="Vintage techniques (1847–1915)">{VINTAGE_ORDER.map((id) => <option key={id} value={id}>{MOTIFS[id].label} — after {MOTIFS[id].credit!.book.replace(/^The /, '').split(/[:(]/)[0].trim()}</option>)}</optgroup>
+            </>
+          ) : order.filter((id) => id !== 'centre').map((id) => <option key={id} value={id}>{MOTIFS[id].label}</option>)}
         </Select>
       )}
 

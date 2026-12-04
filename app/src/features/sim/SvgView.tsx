@@ -15,9 +15,10 @@ export interface SvgViewProps {
   elevation?: number;
   /** Faint line segments in piece coordinates (6 numbers each), e.g. the blocking template. */
   overlay?: Float32Array | null;
+  marks?: Float32Array | null;
 }
 
-export function SvgView({ topology: t, positions, rotation: R, colors, highlightNode, yaw = 0.35, elevation = 35, overlay }: SvgViewProps) {
+export function SvgView({ topology: t, positions, rotation: R, colors, highlightNode, yaw = 0.35, elevation = 35, overlay, marks }: SvgViewProps) {
   const drawing = useMemo(() => {
     if (!positions) return null;
     const b = boundsOf(positions, t.nParticles, R);
@@ -73,24 +74,30 @@ export function SvgView({ topology: t, positions, rotation: R, colors, highlight
     }
     const hl = highlightNode !== undefined ? P[highlightNode] ?? null : null;
     const over: [number, number, number, number][] = [];
-    if (overlay) {
-      const pj = (o: number): [number, number] => {
-        let X = R[0] * overlay[o] + R[1] * overlay[o + 1] + R[2] * overlay[o + 2] - b.c[0];
-        const Y = R[3] * overlay[o] + R[4] * overlay[o + 1] + R[5] * overlay[o + 2] - b.c[1];
-        let Z = R[6] * overlay[o] + R[7] * overlay[o + 1] + R[8] * overlay[o + 2] - b.c[2];
-        [X, Z] = [cy * X + sy * Z, -sy * X + cy * Z];
-        return [X, -(Y * ce - Z * se)];
+    const mk: [number, number, number, number][] = [];
+    if (overlay || marks) {
+      const segs = (arr: Float32Array, out: [number, number, number, number][]) => {
+        const pjA = (o: number): [number, number] => {
+          let X = R[0] * arr[o] + R[1] * arr[o + 1] + R[2] * arr[o + 2] - b.c[0];
+          const Y = R[3] * arr[o] + R[4] * arr[o + 1] + R[5] * arr[o + 2] - b.c[1];
+          let Z = R[6] * arr[o] + R[7] * arr[o + 1] + R[8] * arr[o + 2] - b.c[2];
+          [X, Z] = [cy * X + sy * Z, -sy * X + cy * Z];
+          return [X, -(Y * ce - Z * se)];
+        };
+        for (let q = 0; q < arr.length; q += 6) { const A = pjA(q), B = pjA(q + 3); out.push([A[0], A[1], B[0], B[1]]); }
       };
-      for (let q = 0; q < overlay.length; q += 6) { const A = pj(q), B = pj(q + 3); over.push([A[0], A[1], B[0], B[1]]); }
+      if (overlay) segs(overlay, over);
+      if (marks) segs(marks, mk);
     }
-    return { lines, dots, r: b.r, hl, over };
-  }, [positions, t, R, colors, highlightNode, yaw, elevation, overlay]);
+    return { lines, dots, r: b.r, hl, over, mk };
+  }, [positions, t, R, colors, highlightNode, yaw, elevation, overlay, marks]);
 
   if (!drawing) return <div className="sim-svg sim-svg--empty" />;
   const pad = drawing.r * 1.08;
   return (
     <svg className="sim-svg" viewBox={`${-pad} ${-pad} ${2 * pad} ${2 * pad}`} role="img" aria-label="Flat projection of the simulated piece" preserveAspectRatio="xMidYMid meet">
       {drawing.over.map((l, k) => <line key={`o${k}`} x1={l[0]} y1={l[1]} x2={l[2]} y2={l[3]} stroke={toCss(colors.palette.flat)} strokeOpacity={0.45} strokeWidth={t.wbar * 0.12} />)}
+      {drawing.mk.map((l, k) => <line key={`m${k}`} x1={l[0]} y1={l[1]} x2={l[2]} y2={l[3]} stroke={toCss(colors.palette.highlight)} strokeWidth={t.wbar * 0.2} />)}
       {drawing.lines.map((l, k) => (
         <line key={k} x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} stroke={l.c} strokeWidth={l.w} strokeLinecap="round" />
       ))}

@@ -171,7 +171,8 @@ def blocking_config(config: dict | None = None) -> dict:
     b.setdefault("s_max", 1.35)
     b.setdefault("compression_tol", 0.10)
     b.setdefault("t1", 0.10)
-    b.setdefault("t2", 0.25)
+    b.setdefault("t2", 0.20)
+    b.setdefault("fold_tol", 0.20)
     b.setdefault("search_steps", 6)
     b.setdefault("gtol", 1e-5)
     return b
@@ -244,6 +245,18 @@ def round_strains(net, Y: np.ndarray, inc: np.ndarray) -> dict[int, dict]:
         out[r] = {"course": e[0] / e[1] - 1 if e[1] > 0 else None,
                   "wale": e[2] / e[3] - 1 if e[3] > 0 else None,
                   "loops": e[4] / e[5] - 1 if e[5] > 0 else None}
+    return out
+
+
+def ring_rounds(g) -> set:
+    """Rounds whose stitch-counting nodes are all worked into a ring (a magic ring or a chain ring):
+    their stitches are worked over the ring and slide along it, a compliance the spring network does
+    not have, so they are reported but not judged (physics.md §7.3)."""
+    out = set()
+    for r in range(len(g.rounds)):
+        st = g.stitch_nodes(r)
+        if st and all(any("space" in a and g.spaces[a["space"]]["kind"] == "ring" for a in g.nodes[i]["into"]) for i in st):
+            out.add(r)
     return out
 
 
@@ -345,14 +358,16 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
     pinned = np.zeros(net.n_particles, bool)
     pinned[nodes] = True
     solves = []
+    skip = ring_rounds(net.graph)
 
     def solve(s: float, start: np.ndarray | None, s_start: float):
         X0 = c + (Z - c) * s if start is None else c + (start - c) * (s / s_start)
         X0[nodes] = c + (T - c) * s
         Y, E, ok, it = solve_pinned(net, X0, inc, pinned, bc["gtol"])
         rs = round_strains(net, Y, inc)
+        judged = {r: v for r, v in rs.items() if r not in skip}
         rec = {"s": s, "Y": Y, "E": E, "converged": ok, "iters": it, "rounds": rs,
-               "compression": _compression(rs), "stretch": _stretch(rs)}
+               "compression": _compression(judged), "stretch": _stretch(judged)}
         solves.append(rec)
         return rec
 
@@ -389,30 +404,37 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
                 else:
                     lo = mid
     g = net.graph
-    fold_tol = bc.get("fold_tol", 0.02)
-    shown0 = best if best is not None else solves[-1]
-    cross = course_crossings(net, shown0["Y"], inc)
-    folds = {r: c_ for r, c_ in cross.items() if c_[1] and c_[0] / c_[1] > fold_tol}
-    if folds:
-        wr = max(folds, key=lambda r: (folds[r][0] / folds[r][1], -r))
-        verdict, reason, shown = "will not block flat", "folds", shown0
-        message = f"{g.rounds[wr]['label']} folds over itself even when pinned out: it would ruffle."
-    elif best is None:
-        last = solves[-1]
-        comp, wr = last["compression"]
-        verdict = "will not block flat"
-        reason = "ruffle"
-        shown = last
-        message = f"{g.rounds[wr]['label']} stays {round(comp * 100)} % too full even when pinned out {round((hi_s - 1) * 100)} % larger: it would ruffle."
+    shown = best if best is not None else solves[-1]
+    cross = course_crossings(net, shown["Y"], inc)
+    folds = {r: c_ for r, c_ in cross.items() if c_[1] and c_[0] / c_[1] > bc["fold_tol"]}
+    lab = lambda r: g.rounds[r]["label"] if r >= 0 else "The piece"  # noqa: E731
+    needed, need_round = 0.0, -1
+    if best is None:
+        comp, wr = shown["compression"]
+        verdict, reason = "will not block flat", "ruffle"
+        message = (f"{lab(wr)} stays {round(comp * 100)} % too full even when pinned out "
+                   f"{round((hi_s - 1) * 100)} % larger: it would ruffle.")
     else:
-        st, wr = best["stretch"]
-        shown = best
-        if st > bc["t2"]:
-            verdict, reason = "will not block flat", "cup"
-            message = f"{g.rounds[wr]['label']} would have to stretch {round(st * 100)} % to lie flat: it would cup."
-        elif st > bc["t1"]:
+        st, wr = shown["stretch"]
+        edge = shown["s"] - 1.0
+        if edge >= st:
+            needed, need_round = max(0.0, edge), r1["compression"][1]
+        else:
+            needed, need_round = st, wr
+        if folds:
+            fr = max(folds, key=lambda r: (folds[r][0] / folds[r][1], -r))
+            verdict, reason = "will not block flat", "folds"
+            message = f"{lab(fr)} folds over itself even when pinned out: it would ruffle."
+        elif needed > bc["t2"]:
+            verdict = "will not block flat"
+            reason = "stretch" if edge >= st else "cup"
+            message = (f"The edge would have to be pinned out {round(needed * 100)} % beyond its natural size "
+                       f"({lab(need_round)} is too full)." if edge >= st else
+                       f"{lab(need_round)} would have to stretch {round(needed * 100)} % to lie flat: it would cup.")
+        elif needed > bc["t1"]:
             verdict, reason = "firm pinning", "stretch"
-            message = f"Blocks flat with firm pinning: {g.rounds[wr]['label']} stretches {round(st * 100)} %."
+            message = (f"Blocks flat with firm pinning: pin the edge out {round(needed * 100)} % ({lab(need_round)} is full)."
+                       if edge >= st else f"Blocks flat with firm pinning: {lab(need_round)} stretches {round(needed * 100)} %.")
         else:
             verdict, reason = "blocks flat", ""
             message = "Blocks flat."
@@ -426,5 +448,5 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
         "pin_targets": c + (T - c) * shown["s"],
         "solves": [(r["s"], r["compression"][0], r["stretch"][0], r["iters"], r["converged"]) for r in solves],
         "converged": shown["converged"], "seconds": time.perf_counter() - t0,
-        "crossings": cross,
+        "crossings": cross, "needed": needed, "needed_round": need_round,
     }
