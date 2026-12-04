@@ -287,7 +287,8 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
       const r0 = sp ? (sp.chains.length * wch) / TAU : 0;
       const magic = !sp || sp.chains.length === 0;
       const lo = magic ? h : slack * r0 + h, hi = magic ? Infinity : r0 + h;
-      rho = Math.min(hi, Math.max(lo, sumW / TAU));
+      // the course it would like (stitches and chain spokes at nominal), as far as the ring allows
+      rho = Math.min(hi, Math.max(lo, (sumW + nCh4 * wch * nominal) / TAU));
       base = rho - h;
       need = TAU * rho;
       kind = 'ring';

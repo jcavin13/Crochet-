@@ -10,7 +10,8 @@
  *   other CC0 / fixtures designed flat (not physically verified: secondary evidence).
  * The 7 newest vintage files (batch 3) are the hold-out set: the rule was calibrated on the other 20
  * and evaluated on these without re-tuning (docs/flatness_recalibration.md). Hold-out rows are
- * printed only with --holdout.
+ * printed only with --holdout. Vintage files added after the calibration (batch 4 onwards) are a
+ * second unseen set, "later", also evaluated without re-tuning.
  * Confounds: vintage text may contain transcription choices, and "blocked flat" is not "lies flat
  * unblocked". Writes nothing; prints markdown.
  */
@@ -25,6 +26,14 @@ export const HOLDOUT = new Set([
   'vintage-beeton-doyley-star-petals-8', 'vintage-beeton-doyley-loop-rose-5', 'vintage-beeton-doyley-layered-rose-6',
   'vintage-beeton-doyley-mesh-wheel-8', 'vintage-beeton-antimacassar-circle-8', 'vintage-clark-coaster-doily-11', 'vintage-white-wheel-12',
 ]);
+/** The 20 vintage files the rule was calibrated on (the corpus as of the D2 recalibration, minus the hold-out). */
+export const CALIBRATION = new Set([
+  'vintage-beeton-doyley-fan-rosette-6', 'vintage-beeton-doyley-flower-4', 'vintage-beeton-doyley-petal-5', 'vintage-beeton-doyley-petal-rosette-6',
+  'vintage-beeton-doyley-picot-rosette-6', 'vintage-beeton-doyley-rosette-11', 'vintage-beeton-doyley-rosette-4', 'vintage-beeton-doyley-rosette-6',
+  'vintage-beeton-doyley-rosette-8', 'vintage-beeton-doyley-star-16', 'vintage-beeton-doyley-trefoil-3', 'vintage-beeton-doyley-wheel-10',
+  'vintage-beeton-doyley-wheel-24', 'vintage-dillmont-coloured-star-6', 'vintage-kerzman-rosette-8', 'vintage-lambert-star-bottom-7',
+  'vintage-priscilla-irish-doily-16', 'vintage-priscilla-plate-doily-15', 'vintage-priscilla-star-medallion-8', 'vintage-white-cosy-rosette-8',
+]);
 /** Teaching pieces: the rounds (numbers in their labels) that are truly non-flat, per their notes. */
 const TEACHING: Record<string, { bad: number[]; kind: 'ruffle' | 'cup' }> = {
   'teaching-ruffle-shell-doily': { bad: [5, 6], kind: 'ruffle' },
@@ -37,7 +46,7 @@ const TEACHING: Record<string, { bad: number[]; kind: 'ruffle' | 'cup' }> = {
 type Verdict = 'flat' | 'flat after blocking' | 'ruffle' | 'cup';
 interface Judged { cls: Verdict; e: number; eMin: number; eMax: number; loose: boolean; ok: boolean }
 export interface CalRow {
-  file: string; set: 'vintage' | 'holdout' | 'teaching' | 'cc0'; round: string; type: string;
+  file: string; set: 'vintage' | 'holdout' | 'later' | 'teaching' | 'cc0'; round: string; type: string;
   truth: 'flat' | 'ruffle' | 'cup'; v3: Judged; v4: Judged;
 }
 
@@ -58,7 +67,7 @@ export function calibrationRows(): CalRow[] {
     if (!p || p.graph.pieces?.length) continue;
     const v3 = analyzeFlatness(p.graph, paramsFor(p), { rule: 'v0.3' });
     const v4 = analyzeFlatness(p.graph, paramsFor(p));
-    const set: CalRow['set'] = name.startsWith('vintage-') ? (HOLDOUT.has(name) ? 'holdout' : 'vintage') : TEACHING[name] ? 'teaching' : 'cc0';
+    const set: CalRow['set'] = name.startsWith('vintage-') ? (HOLDOUT.has(name) ? 'holdout' : CALIBRATION.has(name) ? 'vintage' : 'later') : TEACHING[name] ? 'teaching' : 'cc0';
     v4.rounds.forEach((r, i) => {
       if (r.class === 'n/a' || r.shape !== 'circle') return;
       const num = Number(/(\d+)/.exec(r.label)?.[1] ?? r.round + 1);
@@ -81,14 +90,14 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     console.log('| set | piece | round | type | v0.3 | e (v0.3) | v0.4 | e_min / e_max (v0.4) | truth |');
     console.log('|---|---|---|---|---|---:|---|---:|---|');
     for (const r of rows) {
-      if (r.set === 'holdout' && !showHold) continue;
+      if ((r.set === 'holdout' || r.set === 'later') && !showHold) continue;
       if (r.set === 'cc0') continue;
       const mark = (j: Judged) => `${short(j.cls)}${j.loose ? ' (loose)' : ''}${j.ok ? '' : ' ✗'}`;
       console.log(`| ${r.set} | ${r.file.replace(/^vintage-/, '')} | ${r.round} | ${r.type} | ${mark(r.v3)} | ${pct(r.v3.e)} | ${mark(r.v4)} | ${pct(r.v4.eMin)} / ${pct(r.v4.eMax)} | ${r.truth} |`);
     }
     console.log('');
   }
-  const sets = ['vintage', ...(showHold ? ['holdout'] : []), 'teaching', 'cc0'];
+  const sets = ['vintage', ...(showHold ? ['holdout', 'later'] : []), 'teaching', 'cc0'];
   const types = [...new Set(rows.map((r) => r.type))].sort();
   console.log('| set | round type | rounds | wrong v0.3 | wrong v0.4 | v0.4: flat / after blocking / ruffle / cup |');
   console.log('|---|---|---:|---:|---:|---|');
