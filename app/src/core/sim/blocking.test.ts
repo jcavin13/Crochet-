@@ -331,13 +331,19 @@ describe('leaves (spec/physics.md §7.1 E4b): the second side mirrors the first,
       }
     }
     expect(checked).toBe(7 * 4);   // per point: 2 up the other side of the chain, 2 down its stitches (the tip apart)
-    // the edge is pinned at the seven points: the stitch worked into each tip chain
+    // the edge is pinned at the seven points: one pin by each point's tip (the loop over it)
     const pins = selectPins(net, emb);
     expect(pins.repeats).toBe(7);
-    const tips = new Set(net.spines.flatMap((sp) => sp.tip));
     const points = pins.groups[0][0];
     expect(points).toHaveLength(7);
-    for (const i of points) expect(g.nodes[i].into.some((a) => 'node' in a && tips.has(a.node))).toBe(true);
+    const near = new Set<number>();
+    for (const i of points) {
+      net.spines.forEach((sp, k) => {
+        const t = sp.tip[0];
+        if (Math.hypot(P[2 * i] - P[2 * t], P[2 * i + 1] - P[2 * t + 1]) < 6) near.add(k);
+      });
+    }
+    expect(near.size).toBe(7);
   });
   it('point star: the fans round the points repeat six times (not 36), the points are pinned', () => {
     const pat = compile('vintage-beeton-doyley-point-star-6.cro')!;

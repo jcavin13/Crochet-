@@ -1078,7 +1078,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         const m = spaceSt[osp].length, j = posInSpace[osp].get(it.rep) ?? 1;
         // (over the middle of the loop: the scallops of neighbouring loops keep apart)
         const qm = (nCh + 1) / 2;
-        const qf = Math.min(nCh, Math.max(1, qm + ((j * (nCh + 1)) / (m + 1) - qm) * 0.85));
+        const qf = Math.min(nCh, Math.max(1, qm + ((j * (nCh + 1)) / (m + 1) - qm) * 0.75));
         const q0 = Math.floor(qf), q1 = Math.min(nCh, q0 + 1), f = qf - q0;
         const c0 = sp.chains[q0 - 1], c1 = sp.chains[q1 - 1];
         const leg = { x: X[c0] + (X[c1] - X[c0]) * f, y: Y[c0] + (Y[c1] - Y[c0]) * f };

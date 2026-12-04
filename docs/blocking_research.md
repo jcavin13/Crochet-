@@ -335,3 +335,65 @@ wheel-10 1.0 → 4.8 %, Irish 6.8 → 7.5 %, plate unchanged (its outer loops ar
 No verdict changed, but it does not generalise (it worsens every piece it touches and pins a loop a
 blocker cannot reach under its fan), so it was left out. A softer rosette-8 needs the flatness
 recalibration (Rnd 3's radius) now in progress elsewhere, not a pin rule.
+
+## 9. Fourth pass (2026-12-04): leaves — chain spines worked on both sides (E4b)
+
+### Why the five failed
+
+- **cone-star-7 Rnd 4, point-star-6 Rnd 4, kerzman-leaf-rosette-8 Rnds 5/7/8, white-mat-leaves-8
+  Rnds 4/6** ("stitches inside what they are worked into"). Each of these rounds makes a *leaf*: a
+  chain spine is made outward, stitches go down one side of it, round its tip and back up the other
+  side ("working in other side of ch"). E4 laid the spine out in its frame, but the second-side
+  stitches went at their round's circle angle (E1 `u`), so they landed on the wrong side of — often
+  inside — the spine they are worked into; later rounds worked into the leaf (a tip, the base) were
+  inherited a circle radius and crossed back over it. The checker was right: those embeddings fold.
+- **white-fringe-wheel-20, "Rnd 1 folds over itself"**: Rnd 1 is 24 sc in a ch-8 ring. Those stitches
+  are a ring round (crowded round a centre, reported but not judged), yet the §7.3 fold count
+  (course crossings > fold_tol) still counted them: 30 % of its course segments cross once squeezed
+  to the ring. The embedding is unchanged and fold-free; the fold rule now skips ring rounds, as
+  everything else in the verdict already did.
+
+### The rule (spec/physics.md §7 E4b)
+
+A spine is a *leaf* when a later stitch is worked into its stem or tip (other side or a later round).
+A leaf is laid out as a leaf: spine straight outward from its base (E4 frame), first-side stitches on
+one side at stitch height, the other-side stitches mirrored onto the other side (same height along
+the chain, normal pointing away), the stitches round the tip fanned (Δ = min(w/h, π/m)), and later
+rounds worked into the leaf placed outside it (along the anchor's outward normal). Chain loops of a
+leaf round whose foot moved are drawn straight, then bowed outward (halved until they stop crossing
+the round's course). Stitches of the same round not on a leaf are turned to the angle of their
+anchors, keeping their radius, so the circle stays consistent with the leaves. Deviations from a
+leaf propagate outward (E3) from the leaf's real radius. Pins: the repeat signature tells a leaf
+stitch (`B` into a leaf base, feet either side in leaf pieces), so repeats are the leaves and points
+are the leaf tips. Spine return stitches are left out of the E2L "behind" test. TS and lab agree
+(max |Δ| 1.4e-13 mm on all six leaf patterns).
+
+### Verdicts (same blocked solve, thresholds unchanged)
+
+| piece | before | after |
+|---|---|---|
+| cone-star-7 | blocks flat 0.4 %, s 0.88, embedding folds Rnd 4 | **blocks flat 1.1 %**, s 0.85, rep 7, 14 pins (7 at leaf tips), fold-free |
+| point-star-6 | blocks flat 1.2 %, s 0.955, rep 36 / 36 pins, folds Rnd 4 | **blocks flat 1.5 %**, s 0.85, rep 6, 12 pins, fold-free |
+| kerzman-leaf-rosette-8 | will not block flat (Rnd 5 folds 14.8 %, s 1.15) | **blocks flat 9.2 %**, s 0.87, fold-free — knife-edge (t1 10 %), not a fixture |
+| white-mat-leaves-8 | blocks flat 1.7 %, s 0.90, folds Rnds 4/6 | **blocks flat 1.2 %**, s 0.85, rep 24, fold-free |
+| white-fringe-wheel-20 | will not block flat (Rnd 1 folds 30 %) | **blocks flat 0.0 %**, s 0.90 (embedding unchanged) |
+
+Perturbing the flatness tolerance, chain_nominal and the solver gtol changed none of these. New
+fixtures: `vintage_cone_star_7`, `vintage_mat_leaves_8` (spec/fixtures/extra/blocking). The only
+other pattern whose embedding changed is `spec/fixtures/extra/earlier/pointed_leaves` (it has
+two-sided spines): firm 15.9 % → blocks flat 5.7 %. Hash of reference embedding + pins of every
+other pattern in data/corpus and spec/fixtures: identical; every other verdict unchanged.
+
+### What remains
+
+- **Wale rest lengths into leaves.** The network takes wale rest lengths from the reference cell
+  (course circles), so a wale into the other side of a spine or onto a return stitch gets 1–4× the
+  stitch height (L/h up to 4.27 point-star, 4.15 Kerzman). Blocked, the mat and Kerzman centres look
+  tangled because those wales are slack. Trial with those wales set to the stitch height: Kerzman
+  blocks flat, crossing 11.3 % (was 12.1 %), leaves clearly radiate. The fix is in the network
+  (`core/sim/network.ts`, `crolab/network.py`), not done here.
+- Lace pinned at s_min 0.85 leaves slack chains that crumple the centres (cone, point star).
+- pointed_leaves: its trailing sl st makes the round length not a multiple of the repeat, so pins fall
+  back to 8 evenly spaced (pre-existing).
+
+Sheet: `docs/feedback/2026-12-04-blocked-leaves-before-after.jpg`.
