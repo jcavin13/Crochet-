@@ -165,6 +165,8 @@ interface RoundState {
   otherSide?: Map<number, OtherSide>;
   /** the list index a counting turning chain took as its base (3.4) */
   tchBase?: number;
+  /** the round opened by skipping a stitch of an earlier round (`sk next st of Rnd 2`, 3.13) */
+  earlierSkip?: Anchor;
   /** > 0 while resolving a place in an earlier round (the fields above are that round's) */
   inEarlier?: number;
   /** that round's index */
@@ -1836,6 +1838,8 @@ class Compiler {
     // (a round with no targets at all — after "Foundation: ch 8, join to form ring." — stands on
     // the most recent ring)
     if (c.lastUsed) baseA = c.lastUsed;
+    // "sk next st of Rnd 2, ch 3 (counts as dc), …": the chain stands over the stitch it replaces
+    else if (c.earlierSkip) baseA = c.earlierSkip;
     else if (c.ringThisRound !== undefined) baseA = { space: c.ringThisRound };
     else if (this.lastRing !== undefined && c.targets.length === 0) baseA = { space: this.lastRing };
     else {
@@ -1871,10 +1875,13 @@ class Compiler {
       for (let k = 0; k < it.n; k++) this.take(it.unit, it.span, false);
       return;
     }
+    let last: Anchor | undefined;
     this.withCursor(this.earlierCursor(idx), () => {
-      for (let k = 0; k < it.n; k++) this.take(it.unit, it.span, false);
+      for (let k = 0; k < it.n; k++) last = this.take(it.unit, it.span, false);
     });
     c.usedEarlier = true;
+    // before anything is worked: a counting turning chain made next stands over it (3.4)
+    if (c.lastUsed === undefined && this.nodes.length === c.start) c.earlierSkip = last;
   }
 
   /**
