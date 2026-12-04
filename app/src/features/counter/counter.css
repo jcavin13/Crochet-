@@ -286,3 +286,19 @@
 .ctr-piecehead__title { margin: 0; font-weight: 600; font-size: .95rem; line-height: 1.3; }
 .ctr-piecehead__same { margin: 2px 0 0; font-size: .82rem; opacity: .8; line-height: 1.3; }
 .ctr-join { display: inline-flex; align-items: center; gap: 6px; margin: 0 auto 4px; padding: 3px 10px; border-radius: 999px; background: var(--accent-soft, rgba(201,123,90,.16)); font-size: .9rem; }
+
+/* phones: with the mini chart open, the tap zone and the controls still fit above the tab bar */
+@media (max-width: 899px) {
+  .ctr-screen[data-chart] .ctr-minichart { height: min(26vh, 220px); }
+  .ctr-screen[data-chart] .ctr-tap { min-height: 150px; padding: var(--s-2) var(--s-3); gap: var(--s-1); }
+  .ctr-screen[data-chart] .ctr-now { height: 5.4rem; }
+  .ctr-screen[data-chart] .ctr-now__text.is-xl { font-size: 2.4rem; }
+  .ctr-screen[data-chart] .ctr-now__text.is-lg { font-size: 2rem; }
+  .ctr-screen[data-chart] .ctr-now__text.is-md { font-size: 1.6rem; }
+  .ctr-screen[data-chart] .ctr-prev, .ctr-screen[data-chart] .ctr-hint { display: none; }
+  .ctr-screen[data-chart] .ctr-now__meta { min-height: 0; }
+  .ctr-screen[data-chart] .ctr-yarn { display: none; }
+}
+/* the round button is a real tap target */
+.ctr-roundbtn { min-height: 40px; align-items: center; }
+@media (pointer: coarse) { .ctr-roundbtn { min-height: var(--tap); } }

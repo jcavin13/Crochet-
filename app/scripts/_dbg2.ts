@@ -1,0 +1,14 @@
+import { readFileSync } from 'node:fs';
+import { compilePattern } from '../src/core/notation/index';
+import { buildNetwork } from '../src/core/sim/index';
+import { paramsFor, simConfig } from '../src/core/params/index';
+const root = new URL('../../', import.meta.url).pathname;
+const pat = compilePattern(readFileSync(root + 'data/corpus/' + process.argv[2] + '.cro', 'utf8')).pattern!;
+const net = buildNetwork(pat, paramsFor(pat), simConfig);
+const cg = net.course!;
+for (let i = 80; i < 100; i++) console.log(i, cg.group[i], cg.u[i].toFixed(4), cg.c[i], cg.closed.get(cg.group[i]));
+console.log(net.pointedLoops.length, net.spines.length);
+import { referenceEmbedding } from '../src/core/sim/embedding';
+(globalThis as any).FANBUMP = 1; (globalThis as any).DBG = 1;
+const emb = referenceEmbedding(net, undefined, simConfig);
+for (const i of [80, 84, 85, 86, 90, 91, 96, 97, 98, 101, 180, 181, 185, 190]) console.log(i, net.graph.nodes[i].round, Math.hypot(emb.P[2*i], emb.P[2*i+1]).toFixed(2), (Math.atan2(emb.P[2*i+1], emb.P[2*i])*180/Math.PI).toFixed(1));

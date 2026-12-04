@@ -13,6 +13,7 @@ import { Badge, Button, Icon, IconButton, Input, SegmentedControl, Slider, Toggl
 import { MotifGlyph } from './MotifGlyph';
 import type { CheckState } from './projectCheck';
 import { TilingIcon } from './TilingIcon';
+import { compressSteps } from './compressSteps';
 
 export type Commit = (next: LayoutSpec | ((prev: LayoutSpec) => LayoutSpec)) => void;
 export type Tool = 'inspect' | 'paint' | 'mask';
@@ -111,12 +112,12 @@ export function ProjectStep({ spec, commit, plan, designs, tool, setTool }: { sp
       )}
       {spec.region.kind === 'rect' && (
         <div className="ml-two">
-          <Slider label={t.id === 'bunting' ? 'Pennants' : 'Across'} min={1} max={t.id === 'bunting' ? 30 : 40} value={spec.region.cols} onChange={(cols) => edit({ region: { ...(spec.region as { kind: 'rect'; cols: number; rows: number }), cols } })} />
-          {t.id !== 'bunting' && t.id !== 'rows' && <Slider label="Down" min={1} max={40} value={spec.region.rows} onChange={(rows) => edit({ region: { ...(spec.region as { kind: 'rect'; cols: number; rows: number }), rows } })} />}
+          <Stepper label={t.id === 'bunting' ? 'Pennants' : 'Across'} min={1} max={t.id === 'bunting' ? 30 : 40} value={spec.region.cols} onChange={(cols) => edit({ region: { ...(spec.region as { kind: 'rect'; cols: number; rows: number }), cols } })} />
+          {t.id !== 'bunting' && t.id !== 'rows' && <Stepper label="Down" min={1} max={40} value={spec.region.rows} onChange={(rows) => edit({ region: { ...(spec.region as { kind: 'rect'; cols: number; rows: number }), rows } })} />}
         </div>
       )}
       {(spec.region.kind === 'hex' || spec.region.kind === 'diamond') && (
-        <Slider label={spec.region.kind === 'hex' ? 'Rings round the centre' : 'Motifs per side'} min={1} max={12} value={spec.region.n} onChange={(n) => edit({ region: { kind: (spec.region as { kind: 'hex' | 'diamond' }).kind, n } })} />
+        <Stepper label={spec.region.kind === 'hex' ? 'Rings round the centre' : 'Motifs per side'} min={1} max={12} value={spec.region.n} onChange={(n) => edit({ region: { kind: (spec.region as { kind: 'hex' | 'diamond' }).kind, n } })} />
       )}
       {spec.region.kind === 'size' && (
         <>
@@ -534,6 +535,25 @@ function ColorwayEditor({ kind, design, spec, commit, plan, brush, setBrush }: {
   );
 }
 
+/**
+ * A count with − / + buttons (and a slider for big jumps): a 1–40 slider alone is too coarse to
+ * hit "3" with a thumb on a phone.
+ */
+function Stepper({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (v: number) => void }) {
+  const set = (v: number) => onChange(Math.max(min, Math.min(max, Math.round(v))));
+  return (
+    <div className="ml-stepper">
+      <div className="ml-stepper__row">
+        <span className="ml-stepper__label">{label}</span>
+        <button type="button" className="ui-btn ml-stepper__btn" aria-label={`${label}: one fewer`} disabled={value <= min} onClick={() => set(value - 1)}>−</button>
+        <span className="ml-stepper__value" aria-live="polite">{value}</span>
+        <button type="button" className="ui-btn ml-stepper__btn" aria-label={`${label}: one more`} disabled={value >= max} onClick={() => set(value + 1)}>+</button>
+      </div>
+      <input type="range" className="ui-slider" aria-label={label} min={min} max={max} value={value} style={{ '--pct': `${((value - min) / (max - min)) * 100}%` } as React.CSSProperties} onChange={(e) => set(Number(e.target.value))} />
+    </div>
+  );
+}
+
 /* ------------------------------------------------------------------ 4. joining */
 
 export function JoiningStep({ spec, commit, plan, overlay, setOverlay }: { spec: LayoutSpec; commit: Commit; plan: LayoutPlan; overlay: { order: boolean; arrows: boolean; seams: boolean }; setOverlay: (o: Partial<{ order: boolean; arrows: boolean; seams: boolean }>) => void }) {
@@ -542,7 +562,7 @@ export function JoiningStep({ spec, commit, plan, overlay, setOverlay }: { spec:
   const methods = JOIN_METHODS.filter((m) => (plan.tiling.id === 'bunting' ? m.kind === 'cord' || m.kind === 'none' : m.kind !== 'cord'));
   const [all, setAll] = useState(false);
   const steps = j.assembly.steps;
-  const summary = j.assembly.summary ?? steps;
+  const summary = compressSteps(j.assembly.summary ?? steps);
   const compressed = summary.length < steps.length;
   return (
     <div className="stack">

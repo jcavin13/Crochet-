@@ -172,6 +172,43 @@ export function glyph(n: ChartNode, o: SymbolOptions = {}): Glyph {
   }
 }
 
+/**
+ * Level-of-detail glyph, for a crowded chart shown small (a big mandala on a phone): stems without
+ * hatches or caps (a tog's legs still meet at its top), chains as short strokes along the course,
+ * sl sts as small dots — the rounds' structure reads; the symbols come back when zoomed in.
+ */
+export function lodGlyph(n: ChartNode, o: SymbolOptions = {}): Glyph {
+  if (n.symbol.seam) return glyph(n, o);
+  const T: Pt = { x: n.x, y: n.y };
+  const u = { x: Math.cos(n.rot), y: Math.sin(n.rot) };
+  switch (n.kind) {
+    case 'chain':
+    case 'tch':
+    case 'ringch': {
+      const k = 0.22 * Math.min(1, n.scale ?? 1);
+      return { stroke: line(add(T, u, -k), add(T, u, k)), fill: '' };
+    }
+    case 'slst':
+      return { stroke: '', fill: circle(T, SYM.dot * (n.joinMark ? 1.2 : 0.8)) };
+    case 'picot':
+      return { stroke: circle(add(T, u, 0.13 * (n.scale ?? 1)), 0.1 * (n.scale ?? 1)), fill: '' };
+    default: {
+      const legs = n.legs.length ? n.legs : [add(T, u, -0.6)];
+      if (n.symbol.base === 'sc' && n.symbol.legs === 1) {
+        const d = norm(sub(T, legs[0]));
+        return { stroke: line(add(T, d, -0.32), T), fill: '' };
+      }
+      let stroke = '';
+      for (const p of legs) stroke += line(add(p, norm(sub(T, p)), SYM.gap * 1.5), T);
+      // the top bar: the round's tops read as a ring
+      const m = legs.reduce((a, p) => ({ x: a.x + p.x / legs.length, y: a.y + p.y / legs.length }), { x: 0, y: 0 });
+      const q = perpOf(norm(sub(T, m)));
+      stroke += line(add(T, q, -0.16), add(T, q, 0.16));
+      return { stroke, fill: '' };
+    }
+  }
+}
+
 function stitchGlyph(n: ChartNode, o: SymbolOptions, K = 1): Glyph {
   const set = o.set ?? 'cyc';
   const sp = n.symbol;

@@ -12,7 +12,7 @@ import type { Pattern, Terms } from '@/core/graph';
 import { describeNode } from '@/core/graph';
 import { paramsFor, type ParamSet } from '@/core/params';
 import {
-  bandPath, boundsUpto, buildHitIndex, cornerView, edgePath, glyph, hitTest, hullPath, layoutChart, magicRingGlyph, roundAt, symbolRoom, wedgeNote, wedgeView,
+  bandPath, boundsUpto, buildHitIndex, cornerView, edgePath, glyph, hitTest, lodGlyph, hullPath, layoutChart, magicRingGlyph, roundAt, symbolRoom, wedgeNote, wedgeView,
   POINTED_NOTE, yarnHalos, type AssemblyView, type ChartLayout, type ScGlyph, type SeamFit, type SymbolSet, type WedgeView, type YarnColors,
 } from '@/core/chart';
 import { ProjectChart } from './ProjectChart';
@@ -86,6 +86,9 @@ export type ChartViewMode = 'all' | 'arm';
 
 /** Symbols are drawn at least this many screen pixels per chart unit (one sc wide), room permitting. */
 const MIN_PX_PER_UNIT = 22;
+/** Below this many screen pixels per chart unit a crowded chart (≥ LOD_NODES) is drawn in plain strokes until zoomed in. */
+const LOD_PX = 9;
+const LOD_NODES = 700;
 /** On screens narrower than this a pointed chart opens on one arm, a bordered piece on its corner. */
 const NARROW_PX = 600;
 /** A bordered piece of at least this many stitches opens on its corner detail on a narrow screen. */
@@ -258,7 +261,9 @@ function ChartViewInner(props: ChartViewProps) {
   }, [W8, layout, upto, barStrip]);
   const fitPx = box.w > 0 ? Math.min(box.w / (vb0.maxX - vb0.minX), box.h > 0 ? box.h / (vb0.maxY - vb0.minY) : Infinity) : 0;
   const want = fitPx > 0 ? MIN_PX_PER_UNIT / (fitPx * zoomQ) : 1;
-  const markK = Math.round(Math.max(1, Math.min(room, want)) * 10) / 10;
+  // level of detail: a crowded chart shown small draws plain stems and chain strokes (lodGlyph)
+  const lod = !W8 && fitPx > 0 && fitPx * zoomQ < LOD_PX && layout.nodes.length >= LOD_NODES;
+  const markK = lod ? 1 : Math.round(Math.max(1, Math.min(room, want)) * 10) / 10;
   // lines thicken a little more than the marks grow (thicker strokes do not collide)
   const strokeK = Math.round(Math.max(1, Math.min(1.5, want)) * 10) / 10;
 
@@ -267,9 +272,10 @@ function ChartViewInner(props: ChartViewProps) {
     const o = { set: symbolSet, sc: scGlyph, scale: markK };
     const stroke: string[] = new Array(layout.nodes.length);
     const fill: string[] = new Array(layout.nodes.length);
-    for (const n of layout.nodes) { const g = glyph(n, o); stroke[n.id] = g.stroke; fill[n.id] = g.fill; }
+    const draw = lod ? lodGlyph : glyph;
+    for (const n of layout.nodes) { const g = draw(n, o); stroke[n.id] = g.stroke; fill[n.id] = g.fill; }
     return { stroke, fill };
-  }, [layout, symbolSet, scGlyph, markK]);
+  }, [layout, symbolSet, scGlyph, markK, lod]);
 
   // yarn colours: one halo path per colour under the symbols
   const halos = useMemo(() => (yarn ? yarnHalos(layout, yarn, (id) => ({ stroke: glyphs.stroke[id] ?? '', fill: glyphs.fill[id] ?? '' }), upto, W8?.inside) : []),
@@ -528,7 +534,7 @@ function ChartViewInner(props: ChartViewProps) {
             </g>
           )}
           {halos.length > 0 && (
-            <g className="ch-yarn" aria-hidden="true" style={{ strokeWidth: 0.34 * strokeK }}>
+            <g className="ch-yarn" aria-hidden="true" style={{ strokeWidth: (lod ? 0.22 : 0.34) * strokeK }}>
               {halos.map((h) => <path key={h.key} data-color={h.key} d={h.d} stroke={h.hex} />)}
             </g>
           )}

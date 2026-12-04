@@ -8,10 +8,10 @@
  *   hitTest(index, x, y)               → nearest node (pointer / tap)
  */
 export type * from './types';
-export { layoutChart, boundsUpto, outlineRadius, DIM } from './layout';
+export { layoutChart, boundsUpto, outlineRadius, waveZ, DIM } from './layout';
 export { solveOrdered } from './solve';
 export {
-  glyph, symbolOf, hatchesOf, legendEntries, legendName, sampleGlyph, magicRingGlyph, SYM,
+  glyph, lodGlyph, symbolOf, hatchesOf, legendEntries, legendName, sampleGlyph, magicRingGlyph, SYM,
 } from './symbols';
 export type { SymbolOptions, SymbolSet, ScGlyph, Glyph, LegendEntry } from './symbols';
 export { chartToSvg, yarnColorsOf, yarnHalos, YARN_FALLBACK, DEFAULT_COLORS, BORDER_NOTE, POINTED_NOTE, POINTED_KEY, wedgeNote, roundBandPath, bandPath, edgePath, outlinePath, hullPath, roundEdge } from './svg';

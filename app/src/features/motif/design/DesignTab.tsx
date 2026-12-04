@@ -139,6 +139,14 @@ export function DesignTab({ state, setState, design, stale, params, onUseInLayou
         </button>
       </div>
 
+      {/* yarn and hook: every size follows from it, so it has its own line at the top (M7) */}
+      <label className="mo-yarnrow">
+        <span className="mo-yarnrow__label"><Icon name="hook" size={18} /><span>Yarn<span className="mo-wide"> &amp; hook</span></span></span>
+        <select className="ui-select mo-yarnrow__select" value={state.paramsId} onChange={(e) => setState((s) => ({ ...s, paramsId: e.target.value }))}>
+          {paramsFile.sets.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+        </select>
+      </label>
+
       <Card className="dz-card mo-rounds-card">
         <div className="dz-card__head">
           <span className="dz-label">Rounds</span>
@@ -153,11 +161,17 @@ export function DesignTab({ state, setState, design, stale, params, onUseInLayou
         <AddRounds spec={spec} params={params} onAdd={(s) => { setLayers(insertLayer(spec.layers, s.at, s.add)); setSelected(s.at + s.add.length - 1); }} />
       </Card>
 
-      <SizeYarn state={state} design={design} saved={saved.motifs} params={params} onApply={(next, note) => commit(next, { targetNote: note || undefined })} onParams={(paramsId) => setState((s) => ({ ...s, paramsId }))} />
+      <Fold id="size" title="Size" sub={`${cm(across)} across${n ? ` · ${design.edge.stitchesPerSide} ${design.edge.stitch} per side` : ''}`}>
+        <SizeYarn state={state} design={design} saved={saved.motifs} params={params} onApply={(next, note) => commit(next, { targetNote: note || undefined })} />
+      </Fold>
 
-      <EdgeCard state={state} design={design} params={params} saved={saved.motifs} onApply={(next, note) => commit(next, { targetNote: note || undefined })} />
+      <Fold id="edge" title="Edge" sub={(() => { const l = spec.layers[spec.layers.length - 1]; return l && LAYERS[l.kind].stage === 'edge' ? LAYERS[l.kind].label : 'no edge round'; })()}>
+        <EdgeCard state={state} design={design} params={params} saved={saved.motifs} onApply={(next, note) => commit(next, { targetNote: note || undefined })} />
+      </Fold>
 
-      <Colours spec={spec} design={design} onChange={(next) => commit(next)} />
+      <Fold id="colours" title="Colours" sub={<span className="mo-fold__dots">{palette.map((c) => <i key={c.key} style={{ background: c.hex }} />)}<span>{COLOR_PLANS.find((p) => p.kind === (spec.colorPlan?.kind ?? 'each'))?.name}</span></span>}>
+        <Colours spec={spec} design={design} onChange={(next) => commit(next)} />
+      </Fold>
 
       <Dialog open={sheet === 'shape'} onClose={() => setSheet(null)} title="Shape" sheet className="mo-sheet">
         <div className="mo-shapes" role="radiogroup" aria-label="Shape">
@@ -284,6 +298,27 @@ function printText(title: string, text: string) {
   w.document.write(`<title>${title.replace(/</g, '&lt;')}</title><pre style="white-space:pre-wrap;font:12pt/1.45 ui-monospace,monospace">${text.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</pre>`);
   w.document.close();
   w.print();
+}
+
+/* ------------------------------------------------------------------ folding sections */
+
+const foldOpen: Record<string, boolean> = {};
+/**
+ * A card that folds to one line (its title and the current value) — closed by default on phones so
+ * the rounds stay near the top, open on wide screens. The choice is kept while the page is open.
+ */
+function Fold({ id, title, sub, children }: { id: string; title: string; sub?: ReactNode; children: ReactNode }) {
+  const [open, setOpen] = useState(() => foldOpen[id] ?? (typeof window !== 'undefined' && window.innerWidth >= 900));
+  return (
+    <details className="ui-card dz-card mo-fold" open={open} onToggle={(e) => { const o = (e.currentTarget as HTMLDetailsElement).open; foldOpen[id] = o; if (o !== open) setOpen(o); }}>
+      <summary className="mo-fold__head">
+        <span className="mo-fold__title">{title}</span>
+        {sub && <span className="mo-fold__sub">{sub}</span>}
+        <Icon name="chevron-right" size={18} className="mo-fold__chev" />
+      </summary>
+      <div className="mo-fold__body">{children}</div>
+    </details>
+  );
 }
 
 /* ------------------------------------------------------------------ presets */
@@ -532,19 +567,15 @@ function useSolve(state: MotifUiState, design: DesignResult, params: ParamSet, o
   return { busy, solve };
 }
 
-/** Size & yarn: the yarn and hook first (every size follows from it), then a target size or stitch count. */
-function SizeYarn({ state, design, params, onApply, onParams }: { state: MotifUiState; design: DesignResult; saved: MotifDesign[]; params: ParamSet; onApply: (s: MotifSpec, note: string) => void; onParams: (id: string) => void }) {
+/** Size: a target size or stitch count (the yarn and hook are chosen at the top of the tab). */
+function SizeYarn({ state, design, params, onApply }: { state: MotifUiState; design: DesignResult; saved: MotifDesign[]; params: ParamSet; onApply: (s: MotifSpec, note: string) => void }) {
   const n = SIDES_OF[state.spec.shape];
   const [acrossCm, setAcross] = useState('');
   const [sps, setSps] = useState('');
   const { busy, solve } = useSolve(state, design, params, onApply);
   return (
-    <Card className="dz-card stack">
-      <div className="dz-label">Size &amp; yarn</div>
-      <label className="ui-field"><span className="ui-field__label"><span>Yarn and hook</span></span>
-        <select className="ui-select" value={state.paramsId} onChange={(e) => onParams(e.target.value)}>
-          {paramsFile.sets.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
-        </select></label>
+    <div className="stack">
+      <p className="small muted mo-p">Type a size across or a stitch count per side and Solve: the rounds are re-solved for this yarn and hook to match.</p>
       <div className="mo-target">
         <label className="ui-field"><span className="ui-field__label"><span>Across (cm)</span></span>
           <Input inputMode="decimal" placeholder={(2 * design.edge.apothemMm / 10).toFixed(1)} value={acrossCm} onChange={(e) => setAcross(e.target.value)} /></label>
@@ -553,7 +584,7 @@ function SizeYarn({ state, design, params, onApply, onParams }: { state: MotifUi
         <Button variant="primary" disabled={busy || (!Number(acrossCm) && !Number(sps))} onClick={() => solve({ ...(Number(acrossCm) ? { acrossMm: Number(acrossCm) * 10 } : {}), ...(Number(sps) ? { stitchesPerSide: Number(sps) } : {}) }, 'Size')}>{busy ? 'Solving…' : 'Solve'}</Button>
       </div>
       {state.targetNote && !state.returnTo && <p className="mo-note small">{state.targetNote}</p>}
-    </Card>
+    </div>
   );
 }
 
@@ -567,8 +598,7 @@ function EdgeCard({ state, design, params, saved, onApply }: { state: MotifUiSta
   const edgeKinds = (['edge', 'edge-granny', 'edge-picot', 'edge-shell'] as const).filter((k) => (n ? LAYERS[k].polygon && (!LAYERS[k].sides || LAYERS[k].sides!.includes(n)) : LAYERS[k].circle));
   const others = [...saved.filter((m) => m.id !== state.editingId).map((m) => ({ id: m.id!, label: `${m.title} (mine)`, d: m })), ...MOTIF_PRESETS.map((p) => ({ id: `preset:${p.id}`, label: p.label, d: undefined as MotifDesign | undefined, spec: p.spec }))];
   return (
-    <Card className="dz-card stack">
-      <div className="dz-label">Edge</div>
+    <div className="stack">
       <label className="ui-field"><span className="ui-field__label"><span>Edge round</span></span>
         <select className="ui-select" value={last && LAYERS[last.kind].stage === 'edge' ? last.kind : ''} onChange={(e) => {
           const k = e.target.value as MotifLayer['kind'];
@@ -593,7 +623,7 @@ function EdgeCard({ state, design, params, saved, onApply }: { state: MotifUiSta
         </div>
       )}
       <EdgeReadout design={design} />
-    </Card>
+    </div>
   );
 }
 
@@ -603,8 +633,7 @@ function Colours({ spec, design, onChange }: { spec: MotifSpec; design: DesignRe
   const palette = spec.palette?.length ? spec.palette : MOTIF_PALETTES[0].colors.slice(0, 4);
   const setPal = (p: MotifColor[]) => onChange({ ...spec, palette: p.map((c, i) => ({ ...c, key: 'ABCDEFGH'[i] })) });
   return (
-    <Card className="dz-card stack">
-      <div className="dz-label">Colours</div>
+    <div className="stack">
       <div className="mo-palette">
         {palette.map((c, i) => (
           <span key={c.key} className="mo-swatch">
@@ -627,7 +656,7 @@ function Colours({ spec, design, onChange }: { spec: MotifSpec; design: DesignRe
         onChange={(kind) => onChange({ ...spec, colorPlan: { kind, seed: kind === 'random' ? Math.floor(Math.random() * 1e6) : spec.colorPlan?.seed }, layers: spec.layers.map((l) => ({ ...l, color: undefined })) })}
         options={COLOR_PLANS.map((p) => ({ value: p.kind, label: p.name, title: p.blurb }))} />
       <div className="mo-yarn small muted">{Object.entries(design.yarnByColor).map(([k, m]) => `${k} ≈ ${m.toFixed(1)} m`).join(' · ')} per motif</div>
-    </Card>
+    </div>
   );
 }
 

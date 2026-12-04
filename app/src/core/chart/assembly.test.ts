@@ -9,7 +9,7 @@ import { compilePattern } from '../notation';
 import { paramsFor } from '../params';
 import { pieceGraph, pieceView } from '../project';
 import { layoutChart } from './layout';
-import { placePt } from './assembly';
+import { placePt, SEAM_CLEAR } from './assembly';
 import { assemblyToSvg, insidePolygon, joinSpots, pieceFocus } from './assemblyView';
 import { roundAt } from './hit';
 import { glyph, legendEntries } from './symbols';
@@ -142,6 +142,9 @@ describe('assembled chart: every project fixture and corpus project', () => {
             const g = L.nodes[v.nodes[l]];
             if (g.joinMark) return; // a join stitch moves onto the seam line
             const q = placePt(P.place, n);
+            // a chain reaching (or crossing, by up to 0.6) a seam line is moved back to its own
+            // side, SEAM_CLEAR from the line (at a corner, off two seams)
+            if (g.kind === 'chain' && Math.hypot(g.x - q.x, g.y - q.y) <= Math.SQRT2 * (SEAM_CLEAR + 0.6) + 1e-6) return;
             expect(g.x).toBeCloseTo(q.x, 6);
             expect(g.y).toBeCloseTo(q.y, 6);
           });

@@ -2,7 +2,7 @@
 // border — drawn from the design's own rows/rounds (heights, colours) and finished size.
 import { useMemo } from 'react';
 import type { BlanketDesign, BlanketSpec, PaletteColor, ThumbKind } from '@/core/blanket';
-import { STITCH_BY_ID } from '@/core/blanket';
+import { BORDERS, STITCH_BY_ID } from '@/core/blanket';
 
 const colorOf = (palette: PaletteColor[], key: string) => palette.find((c) => c.key === key)?.hex ?? '#ccc';
 
@@ -62,7 +62,7 @@ export function BlanketPreview({ design, spec, className, label }: { design: Bla
   const pad = Math.max(W, H) * 0.03;
   const content = useMemo(() => draw(design, spec), [design, spec]);
   return (
-    <svg className={className} viewBox={`${-pad} ${-pad} ${W + 2 * pad} ${H + 2 * pad}`} role="img" aria-label={label ?? `Colour preview, ${design.size.achieved.widthCm} by ${design.size.achieved.heightCm} cm`} preserveAspectRatio="xMidYMid meet">
+    <svg data-widened={content.widened || undefined} className={className} viewBox={`${-pad} ${-pad} ${W + 2 * pad} ${H + 2 * pad}`} role="img" aria-label={label ?? `Colour preview, ${design.size.achieved.widthCm} by ${design.size.achieved.heightCm} cm`} preserveAspectRatio="xMidYMid meet">
       <defs>
         <filter id="bk-shadow" x="-5%" y="-5%" width="110%" height="110%"><feDropShadow dx="0" dy={Math.max(W, H) * 0.004} stdDeviation={Math.max(W, H) * 0.006} floodOpacity="0.25" /></filter>
         {content.defs}
@@ -72,7 +72,7 @@ export function BlanketPreview({ design, spec, className, label }: { design: Bla
   );
 }
 
-function draw(d: BlanketDesign, spec: BlanketSpec): { defs: React.ReactNode; body: React.ReactNode } {
+function draw(d: BlanketDesign, spec: BlanketSpec): { defs: React.ReactNode; body: React.ReactNode; widened?: boolean } {
   const W = d.size.achieved.widthCm * 10;
   const H = d.size.achieved.heightCm * 10;
   const pal = spec.palette;
@@ -80,19 +80,36 @@ function draw(d: BlanketDesign, spec: BlanketSpec): { defs: React.ReactNode; bod
     const pat = STITCH_BY_ID[spec.body.pattern];
     const border = d.lines.filter((l) => l.section === 'border');
     const rows = d.lines.filter((l) => l.label === 'Row');
-    const bw = border.reduce((a, l) => a + l.height, 0);
+    // border rounds are a few mm in a blanket a metre and more across: each is drawn at least
+    // ~0.6 % of the blanket (a few pixels on a phone) so a border reads as rounds (issue B5);
+    // the caption says when that widens it
+    const minBand = Math.max(W, H) * 0.006;
+    const last = border[border.length - 1];
+    const edging = last ? BORDERS.find((b) => b.name === last.note)?.kind : undefined;
+    const scalloped = edging === 'shell' || edging === 'picot' || edging === 'ruffle';
+    // an edging needs a little more room to show its shells / picots
+    const hv = border.map((l, i) => Math.max(l.height, minBand * (scalloped && i === border.length - 1 ? 1.8 : 1)));
+    const bw = hv.reduce((a, h) => a + h, 0);
     const bodyW = W - 2 * bw, bodyH = H - 2 * bw;
     const rowH = rows.length ? bodyH / rows.length : bodyH;
     const colW = d.size.body ? bodyW / d.size.body.columns : 5;
     const out: React.ReactNode[] = [];
-    // border rounds: outermost first
+    // border rounds: outermost first; the last round's edging (shells, picots, ruffle) drawn as such
     let inset = bw;
-    const rects: { x: number; y: number; w: number; h: number; c: string }[] = [];
-    for (const l of border) {
-      inset -= l.height;
-      rects.push({ x: inset, y: inset, w: W - 2 * inset, h: H - 2 * inset, c: colorOf(pal, l.color) });
-    }
-    rects.reverse().forEach((r, i) => out.push(<rect key={`b${i}`} x={r.x} y={r.y} width={r.w} height={r.h} rx={Math.min(W, H) * 0.004} fill={r.c} />));
+    const rects: { x: number; y: number; w: number; h: number; c: string; hv: number }[] = [];
+    border.forEach((l, i) => {
+      inset -= hv[i];
+      rects.push({ x: inset, y: inset, w: W - 2 * inset, h: H - 2 * inset, c: colorOf(pal, l.color), hv: hv[i] });
+    });
+    const sepW = Math.max(0.5, minBand * 0.1);
+    rects.reverse().forEach((r, i) => {
+      const outer = i === 0;
+      if (outer && scalloped) {
+        out.push(<path key={`b${i}`} d={edgingPath(W, H, edging as 'shell' | 'picot' | 'ruffle', r.hv, colW)} fill={r.c} stroke="#000" strokeOpacity="0.2" strokeWidth={sepW} strokeLinejoin="round" />);
+      } else out.push(<rect key={`b${i}`} x={r.x} y={r.y} width={r.w} height={r.h} rx={Math.min(W, H) * 0.004} fill={r.c} />);
+    });
+    // a fine line between border rounds (and round the body), so same-coloured rounds still count
+    rects.slice(1).forEach((r, i) => out.push(<rect key={`sep${i}`} x={r.x} y={r.y} width={r.w} height={r.h} fill="none" stroke="#000" strokeOpacity="0.16" strokeWidth={sepW} />));
     const ripple = pat?.id === 'ripple';
     rows.forEach((l, i) => {
       const y = bw + bodyH - (i + 1) * rowH;
@@ -110,7 +127,8 @@ function draw(d: BlanketDesign, spec: BlanketSpec): { defs: React.ReactNode; bod
       out.push(<path key="wave-t" d={wave(bw, 1)} fill="none" stroke="#000" strokeOpacity="0.2" strokeWidth={Math.max(1, colW * 0.4)} />);
       out.push(<path key="wave-b" d={wave(bw + bodyH, -1)} fill="none" stroke="#000" strokeOpacity="0.2" strokeWidth={Math.max(1, colW * 0.4)} />);
     }
-    return { defs: pat ? <Texture id="bk-tex" kind={pat.thumb} colW={colW} rowH={rowH} /> : null, body: out };
+    if (border.length) out.push(<rect key="sep-body" x={bw} y={bw} width={bodyW} height={bodyH} fill="none" stroke="#000" strokeOpacity="0.16" strokeWidth={sepW} />);
+    return { defs: pat ? <Texture id="bk-tex" kind={pat.thumb} colW={colW} rowH={rowH} /> : null, body: out, widened: bw > 1.15 * border.reduce((a, l) => a + l.height, 0) + 1e-9 };
   }
   if (spec.construction === 'motif' && d.motif) {
     const m = d.motif;
@@ -122,6 +140,7 @@ function draw(d: BlanketDesign, spec: BlanketSpec): { defs: React.ReactNode; bod
     const scale = a / 2 / (radii[radii.length - 1] || 1);
     const cells: React.ReactNode[] = [];
     const joinC = colorOf(pal, m.joinColor);
+    const granny = m.shape === 'square' && spec.motif.style === 'granny-square';
     m.grid.forEach((row, i) => row.forEach((cw, j) => {
       const colours = m.colorways[cw]?.rounds ?? [];
       let cx: number, cy: number;
@@ -133,10 +152,19 @@ function draw(d: BlanketDesign, spec: BlanketSpec): { defs: React.ReactNode; bod
           {shapes.map((s, k) => (m.shape === 'square'
             ? <rect key={k} x={-s.rr} y={-s.rr} width={2 * s.rr} height={2 * s.rr} fill={s.c} stroke={k === 0 ? joinC : 'none'} strokeWidth={a * 0.012} />
             : <polygon key={k} points={polygon(6, s.rr, Math.PI / 6)} fill={s.c} stroke={k === 0 ? joinC : 'none'} strokeWidth={a * 0.012} />))}
+          {granny && <use href="#bk-granny" />}
         </g>,
       );
     }));
-    return { defs: null, body: cells };
+    // granny squares: the chain spaces between the clusters and at the corners, drawn once and reused
+    const gr: React.ReactNode[] = [];
+    if (granny) radii.forEach((rr, k) => {
+      const rIn = (k ? radii[k - 1] : 0) * scale, rOut = rr * scale, t = rOut - rIn, mid = (rIn + rOut) / 2;
+      if (k === 0 || mid <= t) return;
+      const side = 2 * mid, groups = Math.max(1, Math.round(side / (t * 1.6))), period = side / groups, gap = Math.min(period * 0.22, t * 0.45);
+      gr.push(<rect key={k} x={-mid} y={-mid} width={side} height={side} fill="none" stroke="#000" strokeOpacity="0.28" strokeWidth={t * 0.62} strokeDasharray={`${gap} ${period - gap}`} strokeDashoffset={gap / 2} />);
+    });
+    return { defs: granny ? <g id="bk-granny">{gr}</g> : null, body: cells };
   }
   // in the round: nested shapes from the round heights, scaled to the finished size
   const style = spec.round.style;
@@ -167,6 +195,21 @@ function draw(d: BlanketDesign, spec: BlanketSpec): { defs: React.ReactNode; bod
       out.push(<rect key={key} x={cx - b.r} y={cy - b.r} width={2 * b.r} height={2 * b.r} rx={b.r * 0.015} fill={b.c} />);
     }
   });
+  // a giant granny square: the chain spaces between the 3-dc groups, and the corner spaces, as
+  // short dark dashes along each round — not plain nested bands (B5)
+  if (style === 'granny-square') {
+    bands.forEach((b, i) => {
+      const rIn = i ? bands[i - 1].r : 0;
+      const t = b.r - rIn;
+      const m = (b.r + rIn) / 2;
+      if (m <= t) return;
+      const side = 2 * m;
+      const groups = Math.max(1, Math.round(side / (t * 1.6)));
+      const period = side / groups, gap = Math.min(period * 0.22, t * 0.45);
+      out.push(<rect key={`g${i}`} x={cx - m} y={cy - m} width={side} height={side} fill="none" stroke="#000" strokeOpacity="0.28" strokeWidth={t * 0.62}
+        strokeDasharray={`${gap} ${period - gap}`} strokeDashoffset={gap / 2} />);
+    });
+  }
   return { defs: null, body: out };
 }
 
@@ -180,4 +223,48 @@ function scallop(cx: number, cy: number, r: number, n: number): string {
     p += `${i ? '' : `M${x0} ${y0}`}Q${xm} ${ym} ${x1} ${y1}`;
   }
   return `${p}Z`;
+}
+
+/**
+ * The outline of a blanket whose last border round is an edging: the round's band with its outer
+ * edge drawn as shells (scallops), picots (small points) or a ruffle, round all four sides (B5).
+ * `band`: the round's drawn width; `st`: one stitch's width (mm).
+ */
+export function edgingPath(W: number, H: number, kind: 'shell' | 'picot' | 'ruffle', band: number, st: number): string {
+  const amp = band * (kind === 'picot' ? 0.6 : 0.55); // how far the bumps stand out from the band
+  const period = Math.max(band * 0.9, st * (kind === 'shell' ? 6 : kind === 'picot' ? 3 : 2));
+  const f = (x: number) => x.toFixed(2);
+  // clockwise from the top-left corner of the base line: [start, end, outward normal]
+  const sides: [number, number, number, number, number, number][] = [
+    [amp, amp, W - amp, amp, 0, -1],
+    [W - amp, amp, W - amp, H - amp, 1, 0],
+    [W - amp, H - amp, amp, H - amp, 0, 1],
+    [amp, H - amp, amp, amp, -1, 0],
+  ];
+  let p = `M${f(amp)} ${f(amp)}`;
+  for (const [x0, y0, x1, y1, nx, ny] of sides) {
+    const L = Math.hypot(x1 - x0, y1 - y0);
+    const n = Math.max(2, Math.round(L / period));
+    const ux = (x1 - x0) / L, uy = (y1 - y0) / L, sg = L / n;
+    for (let k = 0; k < n; k++) {
+      const ax = x0 + ux * sg * k, ay = y0 + uy * sg * k;
+      const mx = ax + ux * sg / 2, my = ay + uy * sg / 2;
+      if (kind === 'picot') {
+        const w = Math.min(sg * 0.42, amp * 1.4);
+        p += `L${f(mx - ux * w / 2)} ${f(my - uy * w / 2)}Q${f(mx + nx * amp * 2.2)} ${f(my + ny * amp * 2.2)} ${f(mx + ux * w / 2)} ${f(my + uy * w / 2)}L${f(ax + ux * sg)} ${f(ay + uy * sg)}`;
+      } else {
+        p += `Q${f(mx + nx * amp * 2)} ${f(my + ny * amp * 2)} ${f(ax + ux * sg)} ${f(ay + uy * sg)}`;
+      }
+    }
+  }
+  return `${p}Z`;
+}
+
+/** True when the preview draws the border rounds wider than to scale (see draw()). */
+export function borderWidened(d: BlanketDesign): boolean {
+  const minBand = Math.max(d.size.achieved.widthCm, d.size.achieved.heightCm) * 10 * 0.006;
+  const border = d.lines.filter((l) => l.section === 'border');
+  const real = border.reduce((a, l) => a + l.height, 0);
+  const drawn = border.reduce((a, l) => a + Math.max(l.height, minBand), 0); // (edgings get a little more; this is the lower bound)
+  return border.length > 0 && drawn > 1.15 * real;
 }

@@ -90,6 +90,16 @@ export function LayoutTab({ current, onEditMotif: onEditMotifRaw, useRequest, on
   const [sheet, setSheet] = useState(false);
   const [confirmDel, setConfirmDel] = useState(false);
   const preview = useRef<PreviewHandle>(null);
+  const heroRef = useRef<HTMLElement>(null);
+  const [heroInView, setHeroInView] = useState(true);
+  useEffect(() => {
+    const el = heroRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    // "in view" while a useful part of the drawing is on screen
+    const io = new IntersectionObserver(([e]) => setHeroInView(e.isIntersecting), { rootMargin: '-35% 0px -35% 0px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [planner.hydrated, sheet]);
   const [welcomeDone, setWelcomeDone] = usePersistentState('motif:layout-welcome', false);
   const ex = useExport(plan, preview);
 
@@ -297,23 +307,14 @@ export function LayoutTab({ current, onEditMotif: onEditMotifRaw, useRequest, on
         </Card>
       )}
 
-      <section className="ml-hero" aria-label="Layout preview">
+      <section className="ml-hero" aria-label="Layout preview" ref={heroRef}>
         <Card className="ml-hero__card">
-          <LayoutPreview ref={preview} plan={plan} overlay={overlay} photo={photo} selected={selected} flash={flash?.slot} showOff={tool === 'mask' || spec.mask.length > 0} onSlot={onSlot} autoZoom={tool === 'inspect'} className="ml-hero__preview" fit={showFit && !photo ? fit : undefined} />
-          {sel && selPl && tool === 'inspect' && (
-            <SlotInspector key={sel.id} plan={plan} slot={sel.id} onClose={() => setSelected(undefined)}
-              onEdit={onEditMotif ? (d) => onEditMotif(d) : undefined}
-              setPaint={(p) => commit((x) => ({ ...x, paint: p ? { ...x.paint, [sel.key]: p } : Object.fromEntries(Object.entries(x.paint).filter(([k]) => k !== sel.key)) }))}
-              switchOff={() => { commit((x) => ({ ...x, mask: [...x.mask, sel.key] })); setSelected(undefined); }} />
-          )}
-          <div className="ml-hero__bar">
+          {/* the tools sit above the drawing and stay in view while it is on screen (phones: sticky) */}
+          <div className="ml-hero__tools" role="toolbar" aria-label="Layout tools">
             <SegmentedControl<Tool> label="Tap does" className="ml-tool" value={tool} onChange={(t) => { setTool(t); setSelected(undefined); }}
               options={[{ value: 'inspect', label: 'Select' }, { value: 'paint', label: 'Paint' }, { value: 'mask', label: 'Shape' }]} />
-            <Toggle label="Order" checked={overlay.order} onChange={(order) => setOverlay({ order })} />
-            <Toggle label="Photo" checked={photo} onChange={setPhoto} />
-            <Toggle label="Join fit" checked={showFit} onChange={setShowFit} />
             <span className="spacer" />
-            <Menu label="Export" trigger={<Button size="sm" icon="download">Export</Button>} items={[
+            <Menu label="Export" trigger={<Button size="sm" icon="download" className="ml-export">Export</Button>} items={[
               { label: 'PNG image', icon: 'download', onSelect: ex.png },
               { label: 'SVG drawing', icon: 'download', onSelect: ex.svg },
               { label: 'Copy as text', icon: 'copy', onSelect: ex.copy },
@@ -323,11 +324,22 @@ export function LayoutTab({ current, onEditMotif: onEditMotifRaw, useRequest, on
           {tool !== 'inspect' && (
             <p className="small ml-hint" role="status" aria-live="polite" data-flash={flash ? true : undefined}>
               <Icon name={flash ? 'check' : 'info'} size={14} />
-              {flash ? flash.text : tool === 'mask' ? 'Shape mode: tap motifs to switch them off (and on again) — shaped throws, holes, steps.' : brush.colorway || brush.design ? `Paint mode: tap motifs to paint them with ${brushLabel}.` : 'Paint mode: each tap cycles the motif’s colourway (or pick a colourway in Colours as the brush).'}
-              <span className="spacer" />
+              <span className="ml-hint__text">{flash ? flash.text : tool === 'mask' ? 'Shape mode: tap motifs to switch them off (and on again) — shaped throws, holes, steps.' : brush.colorway || brush.design ? `Paint mode: tap motifs to paint them with ${brushLabel}.` : 'Paint mode: each tap cycles the motif’s colourway (or pick a colourway in Colours as the brush).'}</span>
               <Button size="sm" variant="primary" onClick={() => setTool('inspect')}>Done</Button>
             </p>
           )}
+          <LayoutPreview ref={preview} plan={plan} overlay={overlay} photo={photo} selected={selected} flash={flash?.slot} showOff={tool === 'mask' || spec.mask.length > 0} onSlot={onSlot} autoZoom={tool === 'inspect'} className="ml-hero__preview" fit={showFit && !photo ? fit : undefined} />
+          {sel && selPl && tool === 'inspect' && (
+            <SlotInspector key={sel.id} plan={plan} slot={sel.id} onClose={() => setSelected(undefined)}
+              onEdit={onEditMotif ? (d) => onEditMotif(d) : undefined}
+              setPaint={(p) => commit((x) => ({ ...x, paint: p ? { ...x.paint, [sel.key]: p } : Object.fromEntries(Object.entries(x.paint).filter(([k]) => k !== sel.key)) }))}
+              switchOff={() => { commit((x) => ({ ...x, mask: [...x.mask, sel.key] })); setSelected(undefined); }} />
+          )}
+          <div className="ml-hero__bar" role="group" aria-label="Show on the drawing">
+            <Toggle label="Order" checked={overlay.order} onChange={(order) => setOverlay({ order })} />
+            <Toggle label="Photo" checked={photo} onChange={setPhoto} />
+            <Toggle label="Join fit" checked={showFit} onChange={setShowFit} />
+          </div>
           {tool === 'inspect' && !sel && <p className="small muted ml-hint">Tap a motif to see what it is, change its colourway or edit it; pinch or use + to zoom.</p>}
           <div className="ml-hero__cap">
             <span><b>{fmt(plan.size.widthMm, 1)} × {fmt(plan.size.heightMm, 1)}</b> finished, to scale · {plan.totals.pieces} pieces</span>
@@ -337,6 +349,14 @@ export function LayoutTab({ current, onEditMotif: onEditMotifRaw, useRequest, on
           </div>
         </Card>
       </section>
+      {/* painting or shaping while the drawing is scrolled away (phones): a floating way back */}
+      {tool !== 'inspect' && !heroInView && (
+        <div className="ml-float" role="status">
+          <span className="ml-float__text">{tool === 'mask' ? 'Shaping' : 'Painting'} is on</span>
+          <Button size="sm" variant="primary" icon="grid" onClick={() => { const el = heroRef.current; if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 64, behavior: 'smooth' }); }}>Show the layout</Button>
+          <Button size="sm" onClick={() => setTool('inspect')}>Done</Button>
+        </div>
+      )}
 
       <section className="ml-steps-col" aria-label="Plan">
         <div className="ml-steps-inner">

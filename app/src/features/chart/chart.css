@@ -254,7 +254,7 @@
 .pc-seam { fill: none; stroke: var(--ink-3); stroke-width: 0.05; stroke-linecap: round; opacity: 0.6; }
 .pc-seam.is-jayg { stroke-dasharray: 0.2 0.14; }
 .pc-seam.pc-seam--fit, .pc-seam.pc-seam--ease, .pc-seam.pc-seam--pucker { stroke-width: 0.14; opacity: 0.55; stroke-dasharray: none; }
-.pc-ties { fill: none; stroke: var(--ink); stroke-width: 0.05; stroke-linecap: round; opacity: 0.75; }
+.pc-ties { fill: none; stroke: var(--ink); stroke-width: 0.055; stroke-linecap: round; opacity: 0.9; }
 .pc-lodjoins circle { fill: var(--ink); }
 .pc-ghostsym { opacity: 0.25; }
 .pc-ghostpiece { opacity: 0.35; }

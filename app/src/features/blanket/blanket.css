@@ -186,3 +186,10 @@
 .bk-guide { margin: 4px 0 0; padding-left: 1.2em; display: grid; gap: 6px; }
 .bk-guide__rnd { margin: 2px 0 0; font-family: var(--mono, ui-monospace, monospace); font-size: 0.75rem; overflow-wrap: anywhere; }
 .bk-project-note + .bk-sugg { display: block; margin-top: 10px; }
+
+/* 3D shape per region (B4) */
+.bk-regions__cta { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
+.bk-regions__cta > p { flex: 1 1 14rem; }
+.bk-regions__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.bk-regions__list li { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; font-size: var(--text-sm); }
+.bk-regions__list li > span:nth-child(2) { font-weight: 600; }

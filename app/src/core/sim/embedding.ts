@@ -72,6 +72,7 @@ export function referenceEmbedding(net: Network, uptoRound?: number, config: Sim
     kind = 'outline';
     const o = net.outline;
     for (let i = 0; i < n; i++) if (inc[i] && o.has[i]) put(i, o.qx[i], o.qy[i]);
+    standingLoops(net, inc, P, placed);
   } else {
     circleLayout(net, inc, P, placed, config);
     for (const p of net.virtualSpace.keys()) if (inc[p]) put(p, 0, 0);
@@ -150,6 +151,8 @@ function circleLayout(net: Network, inc: Uint8Array, P: Float64Array, placed: Ui
       const r = key;
       const row = rows.get(r);
       const rise = row ? Math.max(0, row.r - row.rho) : 0;
+      const th = (i: number) => phi + sigma * TAU * cg.u[i];
+      // E3a chain loops of this round: taut between their feet (length fit, physics.md §7.1)
       for (const sp of g.spaces) {
         if (sp.kind !== 'chsp' || sp.round !== r || !sp.chains.length) continue;
         const ch = sp.chains.filter((c) => nodeset.has(c));
@@ -158,12 +161,43 @@ function circleLayout(net: Network, inc: Uint8Array, P: Float64Array, placed: Ui
         const da = nodeset.has(a) ? dev[a] : 0;
         const db = nodeset.has(b) ? dev[b] : da;
         const m = sp.chains.length;
+        if (!nodeset.has(a) || !nodeset.has(b)) {
+          // a foot in another course (a spiral's last loop): the flatness rule's rise arc
+          sp.chains.forEach((c, k) => {
+            if (!nodeset.has(c)) return;
+            const t = (k + 0.5) / m;
+            dev[c] = da + (db - da) * t + rise * ((Math.PI / 2) * Math.sin(Math.PI * t) - 1);
+            rc.set(c, rise);
+          });
+          continue;
+        }
+        const chain = [a, ...sp.chains, b];
+        const Ra = R0 + (rc.get(a) ?? 0) + da, Rb = R0 + (rc.get(b) ?? 0) + db;
+        const ts = chain.map((_, k) => (k === 0 ? 0 : k === m + 1 ? 1 : (k - 0.5) / m));
+        const ths = chain.map((x) => th(x));
+        const rad = (B: number, k: number) => Ra + (Rb - Ra) * ts[k] + B * Math.sin(Math.PI * ts[k]);
+        const B = fitBump(restOf(net, chain, wCh), (B) => polyLen(chain.length, (k) => rad(B, k), (k) => ths[k]));
         sp.chains.forEach((c, k) => {
           if (!nodeset.has(c)) return;
-          const t = (k + 0.5) / m;
-          dev[c] = da + (db - da) * t + rise * ((Math.PI / 2) * Math.sin(Math.PI * t) - 1);
+          dev[c] = rad(B, k + 1) - R0 - rise;
           rc.set(c, rise);
         });
+      }
+      // E3b a fan — a run of stitches whose first legs go into one chain space — that is longer than its
+      // place on the circle stands as a scallop: its radius raised by H·sin(π(k + ½)/m), H the length fit
+      let k0 = 0;
+      while (k0 < nodes.length) {
+        const s0 = fanSpace(net, nodes[k0]);
+        let k1 = k0 + 1;
+        if (s0 >= 0) while (k1 < nodes.length && fanSpace(net, nodes[k1]) === s0) k1++;
+        const run = nodes.slice(k0, k1);
+        k0 = k1;
+        if (s0 < 0 || run.length < 3) continue;
+        const m = run.length;
+        const base = run.map((i) => R0 + (rc.get(i) ?? 0) + dev[i]);
+        const ths = run.map((i) => th(i));
+        const H = fitBump(restOf(net, run, wCh), (H) => polyLen(m, (k) => base[k] + H * Math.sin(Math.PI * (k + 0.5) / m), (k) => ths[k]));
+        run.forEach((i, k) => { dev[i] += H * Math.sin(Math.PI * (k + 0.5) / m); });
       }
       let last = -1;
       for (const i of nodes) {
@@ -229,6 +263,119 @@ function circleLayout(net: Network, inc: Uint8Array, P: Float64Array, placed: Ui
       }
     }
   }
+}
+
+function standingLoops(net: Network, inc: Uint8Array, P: Float64Array, placed: Uint8Array) {
+  const g = net.graph, n = net.nNodes;
+  const wCh = net.params.stitches.ch?.width ?? 1;
+  let cx = 0, cy = 0, k = 0;
+  for (let i = 0; i < n; i++) if (inc[i] && placed[i]) { cx += P[2 * i]; cy += P[2 * i + 1]; k++; }
+  if (!k) return;
+  cx /= k; cy /= k;
+  const ok = (i: number) => i >= 0 && i < n && inc[i] && placed[i];
+  for (const sp of g.spaces) {
+    if (sp.kind !== 'chsp' || !sp.chains.length) continue;
+    const a = sp.chains[0] - 1, b = sp.chains[sp.chains.length - 1] + 1;
+    if (!ok(a) || !ok(b) || !sp.chains.every(ok)) continue;
+    const fa = g.nodes[a].into[0], fb = g.nodes[b].into[0];
+    if (!fa || !fb) continue;
+    if (!(('space' in fa && 'space' in fb && fa.space === fb.space) || ('node' in fa && 'node' in fb && fa.node === fb.node))) continue;
+    const ox = (P[2 * a] + P[2 * b]) / 2, oy = (P[2 * a + 1] + P[2 * b + 1]) / 2;
+    let ux = ox - cx, uy = oy - cy;
+    const hu = Math.sqrt(ux * ux + uy * uy);
+    if (!(hu > 1e-9)) continue;
+    ux /= hu; uy /= hu;
+    const vx = -uy, vy = ux;
+    const sg = (P[2 * b] - P[2 * a]) * vx + (P[2 * b + 1] - P[2 * a + 1]) * vy < 0 ? -1 : 1;
+    const m = sp.chains.length;
+    const rho = restOf(net, [a, ...sp.chains, b], wCh) / TAU;
+    const qx = ox + rho * ux, qy = oy + rho * uy;
+    sp.chains.forEach((c, q) => {
+      const psi = (TAU * (q + 1)) / (m + 1);
+      P[2 * c] = qx - rho * Math.cos(psi) * ux - sg * rho * Math.sin(psi) * vx;
+      P[2 * c + 1] = qy - rho * Math.cos(psi) * uy - sg * rho * Math.sin(psi) * vy;
+    });
+    let last = -1;
+    for (let i = 0; i < n; i++) {
+      if (!ok(i)) continue;
+      const nd = g.nodes[i];
+      const f = nd.into[0];
+      if (countsAsStitch(nd) && f && 'space' in f && f.space === sp.id) {
+        let px = 0, py = 0, h = 0, kk = 0;
+        for (const x of net.anchors[i]) if (ok(x)) { px += P[2 * x]; py += P[2 * x + 1]; h += waleRest(net, i, x) ?? net.height[i]; kk++; }
+        if (!kk) { last = -1; continue; }
+        px /= kk; py /= kk; h /= kk;
+        let dx = px - qx, dy = py - qy;
+        const d = Math.sqrt(dx * dx + dy * dy) || 1;
+        dx /= d; dy /= d;
+        P[2 * i] = px + h * dx; P[2 * i + 1] = py + h * dy;
+        last = i;
+      } else if (nd.type === 'picot' && last >= 0 && i === last + 1) {
+        const dx = P[2 * last] - qx, dy = P[2 * last + 1] - qy;
+        const d = Math.sqrt(dx * dx + dy * dy) || 1;
+        const reach = ((nd.chains ?? 3) * wCh) / 2;
+        P[2 * i] = P[2 * last] + (reach * dx) / d; P[2 * i + 1] = P[2 * last + 1] + (reach * dy) / d;
+        last = i;
+      } else last = -1;
+    }
+  }
+}
+
+/** Sum of the course rest lengths between consecutive nodes of seq (a missing spring: one chain width). */
+function restOf(net: Network, seq: number[], wCh: number): number {
+  let A = 0;
+  for (let k = 1; k < seq.length; k++) A += courseRest(net, seq[k - 1], seq[k]) ?? wCh;
+  return A;
+}
+
+const courseRestCache: WeakMap<Network, Map<number, number>> = new WeakMap();
+function courseRest(net: Network, a: number, b: number): number | undefined {
+  let m = courseRestCache.get(net);
+  if (!m) {
+    m = new Map();
+    for (let q = 0; q < net.m; q++) if (net.kind[q] === 0) m.set(net.I[q] * net.nParticles + net.J[q], net.L[q]);
+    courseRestCache.set(net, m);
+  }
+  return m.get(Math.min(a, b) * net.nParticles + Math.max(a, b));
+}
+
+function waleRest(net: Network, a: number, b: number): number | undefined {
+  let m = waleRestCache.get(net);
+  if (!m) {
+    m = new Map();
+    for (let q = 0; q < net.m; q++) if (net.kind[q] === 1) m.set(net.I[q] * net.nParticles + net.J[q], net.L[q]);
+    waleRestCache.set(net, m);
+  }
+  return m.get(Math.min(a, b) * net.nParticles + Math.max(a, b));
+}
+const waleRestCache: WeakMap<Network, Map<number, number>> = new WeakMap();
+
+/** Length of the polyline through (R(k), θ(k)), k = 0..m−1. */
+function polyLen(m: number, R: (k: number) => number, th: (k: number) => number): number {
+  let L = 0, px = 0, py = 0;
+  for (let k = 0; k < m; k++) {
+    const x = R(k) * Math.cos(th(k)), y = R(k) * Math.sin(th(k));
+    if (k) L += Math.sqrt((x - px) * (x - px) + (y - py) * (y - py));
+    px = x; py = y;
+  }
+  return L;
+}
+
+/** The bump height B in [0, A/2] at which len(B) = A (60 bisection steps; 0 when len(0) ≥ A). */
+function fitBump(A: number, len: (B: number) => number): number {
+  if (!(len(0) < A)) return 0;
+  let lo = 0, hi = A / 2;
+  if (len(hi) <= A) return hi;
+  for (let it = 0; it < 60; it++) { const mid = 0.5 * (lo + hi); if (len(mid) < A) lo = mid; else hi = mid; }
+  return 0.5 * (lo + hi);
+}
+
+/** The chain space a counting stitch's first leg is worked into (−1: none, a ring, or not a stitch). */
+function fanSpace(net: Network, i: number): number {
+  const nd = net.graph.nodes[i];
+  if (!countsAsStitch(nd) || !nd.into.length) return -1;
+  const a = nd.into[0];
+  return 'space' in a && net.graph.spaces[a.space].kind === 'chsp' ? a.space : -1;
 }
 
 function frame(o: [number, number]): [[number, number], [number, number]] {
@@ -541,6 +688,8 @@ function plateauPick(vals: number[], eps: number, wantMax: boolean): number {
 export interface BlockingConfig {
   pin_spacing: number; pin_point_band: number; smooth_relief: number; deep_relief: number; boundary_bins: number;
   s_min: number; s_max: number; compression_tol: number; t1: number; t2: number; fold_tol: number; search_steps: number; gtol: number;
+  /** the pins are taut when they pull outward with this strain of a chain each (natural size, §7.3) */
+  taut_strain: number;
 }
 
 export function blockingConfig(config: SimConfig = defaultConfig): BlockingConfig {
@@ -550,6 +699,7 @@ export function blockingConfig(config: SimConfig = defaultConfig): BlockingConfi
     deep_relief: b.deep_relief ?? 0.35, boundary_bins: b.boundary_bins ?? 1440,
     s_min: b.s_min ?? 0.85, s_max: b.s_max ?? 1.35, compression_tol: b.compression_tol ?? 0.10, t1: b.t1 ?? 0.10, t2: b.t2 ?? 0.20,
     fold_tol: b.fold_tol ?? 0.20, search_steps: b.search_steps ?? 6, gtol: b.gtol ?? 1e-5,
+    taut_strain: b.taut_strain ?? 0.02,
   };
 }
 

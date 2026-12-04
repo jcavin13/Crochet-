@@ -10,6 +10,7 @@ import { useSettings } from '@/store';
 import { Badge, Button, Card, Icon, IconButton, Slider, toast } from '@/ui';
 import { LayoutPreview, exportPng, exportSvg, type PreviewHandle } from './LayoutPreview';
 import { MotifGlyph } from './MotifGlyph';
+import { compressSteps } from './compressSteps';
 
 const fmt = (mm: number, units: 'cm' | 'in', d = 0) => (units === 'cm' ? `${(mm / 10).toFixed(d)} cm` : `${(mm / 25.4).toFixed(d)} in`);
 
@@ -196,7 +197,7 @@ export function ProjectSheet({ plan, onClose, check }: { plan: LayoutPlan; onClo
             ? check!.guide.map((g, i) => <p key={i} className="small"><b>{g.label}</b> ({g.names}){g.text ? <>: <span className="ml-sheet__rnd">{g.text}</span></> : '.'}</p>)
             : j.jaygRounds.map((r) => <p key={r.design + r.sides} className="small"><b>Last round, {r.sides} joined side{r.sides > 1 ? 's' : ''}:</b> {r.text}</p>)}
           {ok && check!.emit.fallbacks.map((f, i) => <p key={`f${i}`} className="small"><b>Not checked ({f.what}):</b> {f.why}</p>)}
-          <ol className="ml-steps small">{(j.assembly.summary ?? j.assembly.steps).map((s, i) => <li key={i}>{s}</li>)}</ol>
+          <ol className="ml-steps small">{compressSteps(j.assembly.summary ?? j.assembly.steps).map((s, i) => <li key={i}>{s}</li>)}</ol>
           <p className="small muted">The numbers on the layout are the order, motif by motif.</p>
         </section>
         {plan.border.enabled && (

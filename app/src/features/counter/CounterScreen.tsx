@@ -7,7 +7,7 @@ import {
   Button, ConfirmDialog, Dialog, EmptyState, Icon, Menu, SegmentedControl, buttonClass, toast,
 } from '@/ui';
 import {
-  buildSteps, jumpToNode, jumpToRound, newProgress, next as nextStep, pace, patternAst, patternHash, positionOf,
+  buildSteps, jumpToNode, jumpToRound, newProgress, next as nextStep, patternAst, patternHash, positionOf,
   positionText, prev as prevStep, reconcile, reset as resetProgress, roundExpectation, setGranularity, setNote,
   stepAt, undo as undoProgress, type CounterProgress, type Granularity, type Step, type StepList,
 } from '@/core/counter';
@@ -16,7 +16,7 @@ import { ChartView } from '@/features/chart/ChartView';
 import { yarnColorsOf, YARN_FALLBACK } from '@/core/chart';
 import { click, useKeys, useReducedMotion, useTapSwipe, useWakeLock, vibrate, vibrateSupported } from './device';
 import { NotationLine } from './NotationLine';
-import { DEFAULT_PREFS, PREFS_KEY, progressKey, writeIndexEntry, type CounterPrefs } from './persist';
+import { DEFAULT_PREFS, PREFS_KEY, checkpointKey, progressKey, writeIndexEntry, type CounterPrefs, type SavedCheckpoint } from './persist';
 import { CtrIcon } from './icons';
 import type { ParamSet } from '@/core/params';
 import { formatLength, formatMass, formatRange, nodeLengths, remainingFromLengths, resolveYarn } from '@/core/yarn';
@@ -57,6 +57,28 @@ function Ring({ fraction, children, label }: { fraction: number; children: React
       <span className="ctr-ring__text">{children}</span>
     </div>
   );
+}
+
+/** Slower than this per stitch is real crochet; faster is tapping through (testing, catching up). */
+const MIN_MS_PER_NODE = 800;
+
+/**
+ * Time left in the current round from the pace of earlier rounds — only rounds that were actually
+ * crocheted (not tapped through in a few seconds) count, and none is shown before one such round
+ * exists (review N7: "< 1 min left" showed before any timing data).
+ */
+function roundTimeLeft(p: CounterProgress, graph: Pattern['graph'], nodeIndex: number): number | undefined {
+  const rates: number[] = [];
+  for (const [k, t] of Object.entries(p.roundTimes)) {
+    const R = graph.rounds[Number(k)];
+    if (!R || R.first < 0 || t.start === undefined || t.end === undefined || t.end <= t.start) continue;
+    const r = (t.end - t.start) / (R.last - R.first + 1);
+    if (r >= MIN_MS_PER_NODE) rates.push(r);
+  }
+  if (!rates.length || nodeIndex >= graph.nodes.length) return undefined;
+  rates.sort((a, b) => a - b);
+  const R = graph.rounds[graph.nodes[nodeIndex].round];
+  return R ? (R.last + 1 - nodeIndex) * rates[Math.floor(rates.length / 2)] : undefined;
 }
 
 /** Source lines of round r (1-based, inclusive). */
@@ -124,7 +146,13 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
   const step: Step | undefined = list.steps[si];
   const pos = positionOf(list, graph, nodeIndex);
   const finished = pos.finished;
-  const [checkpoint, setCheckpoint] = useState<number | null>(null);
+  // the end-of-round prompt, stored so a reload at a checkpoint still asks to count (I4); it only
+  // applies while the pointer is still where that round's last tap left it
+  const [savedCp, setSavedCp] = usePersistentState<SavedCheckpoint | null>(checkpointKey(id), null);
+  const checkpoint = p && savedCp && savedCp.hash === hash && savedCp.nodeIndex === p.nodeIndex && graph.rounds[savedCp.round] ? savedCp.round : null;
+  const setCheckpoint = useCallback((cp: { round: number; nodeIndex: number } | null) => {
+    setSavedCp((cur) => (cp ? { ...cp, hash } : cur === null ? cur : null));
+  }, [setSavedCp, hash]);
   const wake = useWakeLock(P.wake);
 
   // yarn still to work from here (the panel's yarn choice for this weight is shared)
@@ -173,7 +201,7 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
     update((s) => nextStep(s, list, graph, Date.now()));
     if (step.endsRound) {
       feedback('round');
-      if (step.last + 1 < N) setCheckpoint(step.round);
+      if (step.last + 1 < N) setCheckpoint({ round: step.round, nodeIndex: step.last + 1 });
     } else feedback('tick');
   };
   const goBack = () => {
@@ -219,7 +247,7 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
   const shownDone = checkpoint !== null ? R.stitchCount : pos.done;
   const curRound = step?.round ?? pos.round;
   const expectation = checkpoint !== null ? roundExpectation(graph, checkpoint, terms) : undefined;
-  const pc = p ? pace(p, graph) : undefined;
+  const left = p && !finished ? roundTimeLeft(p, graph, nodeIndex) : undefined;
   const note = p?.notes[curRound];
   const lines = roundLines(pattern, curRound);
   const inStepDone = step && nodeIndex > step.first ? nodeIndex - step.first : 0;
@@ -265,7 +293,7 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
   ];
 
   return (
-    <div className="ctr-screen" data-reduced={reduced || undefined}>
+    <div className="ctr-screen" data-reduced={reduced || undefined} data-chart={P.chartOpen || undefined}>
       <div className="ctr-main">
         <header className="ctr-bar">
           <Link to="/counter" className="ctr-iconlink" aria-label="All counters"><Icon name="chevron-left" size={22} /></Link>
@@ -320,7 +348,7 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
             </div>
             <div className="ctr-piece__label">
               {Math.round(pos.pieceFraction * 100)}% of the {pieces ? `project · piece ${(pieceIx ?? 0) + 1} of ${pieces.length}` : 'piece'}
-              {pc?.roundRemainingMs !== undefined && !finished && checkpoint === null && <> · {fmtDuration(pc.roundRemainingMs).startsWith('<') ? '' : '~'}{fmtDuration(pc.roundRemainingMs)} left in round</>}
+              {left !== undefined && checkpoint === null && <> · {left < 60000 ? 'under a minute' : `~${fmtDuration(left)}`} left in round</>}
             </div>
             {!finished && (
               <div className="ctr-yarn" title={`Likely ${formatRange(yarnLeft.net.metersLow, yarnLeft.net.metersHigh, yChoice.units)} (${yarnRes.status} estimate)`}>

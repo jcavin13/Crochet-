@@ -1,6 +1,6 @@
 /** Pointer hit testing on a chart layout (uniform grid over glyph centres). Pure. */
 import { frameHeight } from './frames';
-import { outlineRadius } from './layout';
+import { outlineRadius, waveZ } from './layout';
 import type { ChartLayout } from './types';
 import { unplacePt } from './assembly';
 import { insidePolygon } from './assemblyView';
@@ -67,7 +67,7 @@ export function hitTest(ix: HitIndex, x: number, y: number, maxDist = 0.55, upto
 /** Round whose band contains the point (radial: by radius; rows: by height); −1 if outside. */
 export function roundAt(layout: ChartLayout, x: number, y: number, upto?: number): number {
   if (layout.project) return assemblyRoundAt(layout, x, y, upto);
-  const h0 = layout.mode === 'radial' ? Math.hypot(x, y) : -y;
+  const h0 = layout.mode === 'radial' ? Math.hypot(x, y) : -(layout.wave ? y + waveZ(layout.wave, x) : y);
   // a body in rows with a border round it: rows only over the body, border rounds round it
   const body = layout.shape?.kind === 'border' ? layout.shape.rect : null;
   const inBody = !body || (x >= Math.min(...body.map((p) => p.x)) && x <= Math.max(...body.map((p) => p.x)));

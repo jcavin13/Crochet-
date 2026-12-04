@@ -3,7 +3,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  Badge, Button, Card, Icon, IconButton, Input, Menu, Page, PageHeader, SegmentedControl, Slider, SplitPane, Toggle, buttonClass, toast,
+  Badge, Button, Card, Icon, IconButton, Input, Menu, Page, PageHeader, SegmentedControl, ShapeBadge, Slider, SplitPane, Toggle, buttonClass, toast,
 } from '@/ui';
 import { patternHref } from '@/app';
 import { useLibrary } from '@/store';
@@ -21,8 +21,10 @@ import {
 } from './state';
 import { useDesign } from './useDesign';
 import { DEMOS } from './demos';
-import { BlanketPreview } from './Preview';
+import { BlanketPreview, borderWidened } from './Preview';
 import { CornerCloseUp, StitchThumb } from './Thumbs';
+import type { SimStatus } from '@/features/sim/SimView';
+import type { RegionReport } from '@/core/sim';
 
 const SimView = lazy(() => import('@/features/sim/SimView').then((m) => ({ default: m.SimView })));
 
@@ -631,6 +633,19 @@ function Results({ design, spec, state, patch, edit, pending, openCounter }: {
 }) {
   const units = state.units;
   const estimate = useMemo(() => perColourEstimate(design), [design]);
+  // the 3D view's per-region verdict (body / sides / corners), read from its status (B4)
+  const [sim, setSim] = useState<{ regions?: RegionReport; phase?: string; approx?: boolean } | undefined>();
+  // "Check in 3D" asks the view for the relaxed (free) state, where the regions are judged; the
+  // view's own Blocked / On a table / Free control still works
+  const [relaxed, setRelaxed] = useState(false);
+  const onSimStatus = useCallback((st: SimStatus) => {
+    setSim((cur) => {
+      const regions = st.regions ?? st.project?.border ?? undefined;
+      const next = { regions, phase: st.phase, approx: st.converged === false || st.accuracy === 'fast' };
+      return cur && cur.regions === next.regions && cur.phase === next.phase && cur.approx === next.approx ? cur : next;
+    });
+  }, []);
+  useEffect(() => { setSim(undefined); }, [design]);
   const colorLabels = useMemo(() => Object.fromEntries(spec.palette.map((c) => [c.key, { label: `${c.key} · ${c.name}`, css: c.hex }])), [spec.palette]);
   const hours = design.timeMin / 60;
   const shown = design.warnings.filter((w) => !w.startsWith('Pattern check'));
@@ -645,7 +660,7 @@ function Results({ design, spec, state, patch, edit, pending, openCounter }: {
       <Card className="bk-hero">
         <BlanketPreview design={design} spec={spec} className="bk-hero__svg" />
         <div className="bk-hero__cap">
-          <span><b>{fmtLen(design.size.achieved.widthCm, units, 1)} × {fmtLen(design.size.achieved.heightCm, units, 1)}</b> finished, drawn to scale</span>
+          <span><b>{fmtLen(design.size.achieved.widthCm, units, 1)} × {fmtLen(design.size.achieved.heightCm, units, 1)}</b> finished, drawn to scale{spec.construction === 'rect' && borderWidened(design) ? ' (border rounds drawn a little wider so you can see them)' : ''}</span>
           <span className="bk-legend">
             {spec.palette.filter((c) => design.counts.byColor[c.key]).map((c) => <span key={c.key}><i style={{ background: c.hex }} />{c.name}</span>)}
           </span>
@@ -667,6 +682,8 @@ function Results({ design, spec, state, patch, edit, pending, openCounter }: {
           <ul className="bk-notes">{design.checks.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>
         </Card>
       )}
+
+      <RegionsCard sim={sim} on={state.showSim} onShow={() => { setRelaxed(true); patch({ showSim: true }); }} whole={!!design.project?.view && !design.project.viewPatch} />
 
       {design.motif && (
         <Card className="bk-card">
@@ -733,11 +750,58 @@ function Results({ design, spec, state, patch, edit, pending, openCounter }: {
         {design.project?.view && <p className="small"><Badge tone={design.project.viewPatch ? 'info' : 'ok'}>{design.project.viewPatch ? 'patch' : 'whole blanket'}</Badge> The chart and 3D show the motifs joined: {design.project.viewPatch ? 'the corner of the blanket (a patch of the compiled project)' : 'the whole compiled project'}.</p>}
         {(design.project?.view ?? design.swatch) && state.showChart && <div className="bk-chart"><ChartView pattern={design.project?.view ?? design.swatch!} params={design.params} showFlatness={spec.construction !== 'rect'} /></div>}
         {(design.project?.view ?? design.swatch) && state.showSim && (
-          <div className="bk-sim"><Suspense fallback={<p className="small muted">Loading the 3D view…</p>}><SimView pattern={design.project?.view ?? design.swatch!} params={design.params} controls /></Suspense></div>
+          <div className="bk-sim"><Suspense fallback={<p className="small muted">Loading the 3D view…</p>}><SimView pattern={design.project?.view ?? design.swatch!} params={design.params} controls onStatus={onSimStatus} {...(relaxed ? { blocked: false } : {})} /></Suspense></div>
         )}
         {(state.showChart || state.showSim) && <pre className="bk-code bk-code bk-swatch-text">{design.swatchText}</pre>}
       </Card>
     </div>
+  );
+}
+
+/** "+3", "−0.5", "±0" (no "−0.0"). */
+const signed = (x: number, d: number) => { const t = Math.abs(x).toFixed(d); return Number(t) === 0 ? '±0' : `${x > 0 ? '+' : '−'}${t}`; };
+const SIDE_WORD: Record<string, string> = { flat: 'flat', waves: 'waves', puckers: 'puckers' };
+const CORNER_WORD: Record<string, string> = { flat: 'flat', cup: 'cups', ruffle: 'ruffles' };
+
+/**
+ * The 3D view's verdict per region — body, each side, each corner (core/sim regionShape, via the
+ * SimView status) — listed in the results, not only as one line inside the 3D view (issue B4).
+ */
+function RegionsCard({ sim, on, onShow, whole }: { sim?: { regions?: RegionReport | null; phase?: string; approx?: boolean }; on: boolean; onShow: () => void; whole: boolean }) {
+  const r = sim?.regions;
+  const badge = (cls: string) => (cls === 'flat' ? 'flat' : cls === 'waves' || cls === 'ruffle' ? 'ruffle' : 'cup') as 'flat' | 'cup' | 'ruffle';
+  return (
+    <Card className="bk-card bk-regions">
+      <div className="bk-card__head">
+        <span className="bk-label">Shape in 3D, by region</span>
+        {r && <ShapeBadge shape={r.overall === 'flat' ? 'flat' : 'ruffle'}>{r.overall === 'flat' ? 'lies flat' : 'not flat'}</ShapeBadge>}
+        {r && sim?.approx && <Badge tone="outline">approximate</Badge>}
+      </div>
+      {!on && (
+        <div className="bk-regions__cta">
+          <p className="small muted bk-p">The 3D view relaxes the {whole ? 'blanket' : 'swatch'} and judges the body, each side and each corner on its own — a tendency, not a verdict.</p>
+          <Button size="sm" icon="cube" onClick={onShow}>Check in 3D</Button>
+        </div>
+      )}
+      {on && !r && (
+        <div className="bk-regions__cta">
+          <p className="small muted bk-p">{sim?.phase === 'ready' || sim?.phase === 'error' ? 'No per-region verdict for the state shown: the regions are judged on the relaxed piece (“Free” in the 3D view below); a piece without sides and corners has none.' : 'Solving the 3D view…'}</p>
+          {sim?.phase === 'ready' && <Button size="sm" icon="cube" onClick={onShow}>Judge it relaxed</Button>}
+        </div>
+      )}
+      {r && (
+        <ul className="bk-regions__list">
+          <li><ShapeBadge shape={r.body.class === 'flat' ? 'flat' : 'cup'}>{r.body.class === 'flat' ? 'flat' : 'curls'}</ShapeBadge><span>{r.kind === 'rows' ? 'Body (the rows)' : 'Body'}</span></li>
+          {r.sides.map((sd) => (
+            <li key={`s${sd.index}`}><ShapeBadge shape={badge(sd.class)}>{SIDE_WORD[sd.class] ?? sd.class}</ShapeBadge><span>{sd.label}</span><span className="small muted">{signed(sd.excess * 100, 0)} % edge length</span></li>
+          ))}
+          {r.corners.map((c) => (
+            <li key={`c${c.index}`}><ShapeBadge shape={badge(c.class)}>{CORNER_WORD[c.class] ?? c.class}</ShapeBadge><span>{c.label} corner</span><span className="small muted">{signed(c.perCorner, 1)} st</span></li>
+          ))}
+        </ul>
+      )}
+      {r && <p className="small muted bk-p">From the 3D view of the {whole ? 'whole blanket' : 'swatch'} (relaxed): a second model with its own sensitivity — the edge and corner checks in the Border step are the count rule.</p>}
+    </Card>
   );
 }
 

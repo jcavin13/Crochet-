@@ -181,6 +181,12 @@ export interface ChartLayout {
    * and rounds are in page coordinates. Absent for a single-piece pattern.
    */
   project?: ChartAssembly;
+  /**
+   * Rows of a ripple (chevron): the rows are drawn as zigzags — every point of the rows layout moved
+   * up by z(x), piecewise linear through (x[i], z[i]), constant beyond the ends (layout.ts
+   * `waveZ`). Heights (`r`, `r0` of the rounds) are before the shear.
+   */
+  wave?: { x: number[]; z: number[] };
 }
 
 /** Rigid placement of a piece's own layout on the page: chart units; `rot` radians, clockwise on the page (SVG rotate). */
