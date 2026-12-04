@@ -46,6 +46,8 @@ export interface Poly {
   P: number;
   t: P2[];
   n: P2[];
+  /** orientation: +1 counter-clockwise (positive area), −1 clockwise */
+  sgn: number;
 }
 
 export interface OutlineCorner { key: string; vertex: number; nodes: number[] }
@@ -124,7 +126,7 @@ export function makePoly(V: P2[]): Poly {
     t.push(tj);
     n.push(A2 > 0 ? [tj[1], -tj[0]] : [-tj[1], tj[0]]);
   }
-  return { V, L, cum, P: s, t, n };
+  return { V, L, cum, P: s, t, n, sgn: A2 > 0 ? 1 : -1 };
 }
 
 /** S taken into [0, P). */
@@ -165,13 +167,18 @@ export function locate(poly: Poly, p: P2): number {
   return S;
 }
 
-/** Corner extension e_j = h·tan(θ_j/2) at every vertex (θ_j = turning angle at vertex j). */
+/**
+ * Corner extension e_j = h·tan(θ_j/2) at every vertex (θ_j = turning angle at vertex j); negative
+ * at an inward (reflex) vertex of an assembly's outline (SPEC_NOTES N13), where the offset edges
+ * are shorter. A convex polygon (every single piece) has the same values as before.
+ */
 function extensions(poly: Poly, h: number): number[] {
   const K = poly.V.length;
   const e: number[] = [];
   for (let j = 0; j < K; j++) {
     const a = poly.t[(j + K - 1) % K], b = poly.t[j];
-    const cr = Math.abs(a[0] * b[1] - a[1] * b[0]);
+    const c0 = a[0] * b[1] - a[1] * b[0];
+    const cr = c0 * poly.sgn < 0 ? -Math.abs(c0) : Math.abs(c0);
     const dt = a[0] * b[0] + a[1] * b[1];
     e.push(1 + dt > 1e-12 ? (h * cr) / (1 + dt) : 0);
   }
@@ -214,8 +221,8 @@ function counts(g: Graph, i: number): boolean {
   if (n.role === 'tch') return false;
   return !NON_COUNTING.has(n.type);
 }
-const keyOf = (a: Anchor): string => ('space' in a ? `s${a.space}` : a.part ? `n${a.node}:${a.part}` : `n${a.node}`);
-function entryKey(e: Entry): string {
+export const keyOf = (a: Anchor): string => ('space' in a ? `s${a.space}` : a.part ? `n${a.node}:${a.part}` : `n${a.node}`);
+export function entryKey(e: Entry): string {
   if (e.kind === 'space') return `s${e.space}`;
   if (e.kind === 'rowEnd') return `n${e.node}:side`;
   if (e.kind === 'base') return `n${e.node}:base`;
@@ -260,8 +267,8 @@ function entryShare(g: Graph, key: string, sh: Map<number, Share>, P: number): S
 // ---------------------------------------------------------------------------------------------
 // build
 // ---------------------------------------------------------------------------------------------
-interface Share { lo: number; hi: number }
-interface Acc { A: number; B: number; R: number }
+export interface Share { lo: number; hi: number }
+export interface Acc { A: number; B: number; R: number }
 
 export function buildOutline(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h: ArrayLike<number>, chainNominal: number, tol: number): Outline | null {
   const out = buildLayout(g, wEff, w, h, chainNominal, tol);
@@ -281,19 +288,30 @@ export function buildOutline(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<num
  * summed width rest lengths). Without it, the 15.6 mm of yarn of a dc row's `ch 3` over a 12.35 mm
  * row bulges out of the fabric at every row end.
  */
-function tchColumns(g: Graph, out: Outline, w: ArrayLike<number>, h: ArrayLike<number>) {
+/**
+ * Yarn neighbours for `tchColumns` on a project graph (SPEC_NOTES N11: no yarn across pieces), and
+ * the nodes it may lay out (a project's border). Omitted: i − 1 / i + 1 and every node, as before.
+ */
+export interface YarnLinks { prev: (i: number) => number | undefined; next: (i: number) => number | undefined; only?: (i: number) => boolean }
+
+export function tchColumns(g: Graph, out: Outline, w: ArrayLike<number>, h: ArrayLike<number>, yarn?: YarnLinks) {
   const n = g.nodes.length;
+  const prevOf = (i: number): number => (yarn ? yarn.prev(i) ?? -1 : i - 1);
+  const nextOf = (i: number): number => (yarn ? yarn.next(i) ?? n : i + 1);
+  const only = yarn?.only;
   // a joining slip stitch of an outline round lies on the stitch it is worked into
   for (let i = 0; i < n; i++) {
     const nd = g.nodes[i];
     const k = out.roundKind[nd.round];
+    if (only && !only(i)) continue;
     if (nd.type !== 'slst' || out.has[i] || !(k === 'border' || k === 'polygon') || nd.into.length !== 1) continue;
     const a = nd.into[0];
     if (!('node' in a) || a.part || !out.has[a.node] || g.nodes[a.node].round !== nd.round) continue;
     // on the stitch it joins, its height away towards the stitch before it
     let ux = 0, uy = 0;
-    if (i > 0 && out.has[i - 1]) {
-      const dx = out.qx[i - 1] - out.qx[a.node], dy = out.qy[i - 1] - out.qy[a.node];
+    const ip = prevOf(i);
+    if (ip >= 0 && out.has[ip]) {
+      const dx = out.qx[ip] - out.qx[a.node], dy = out.qy[ip] - out.qy[a.node];
       const dd = hyp2(dx, dy);
       if (dd > 0) { const f = Math.min(h[i], dd) / dd; ux = f * dx; uy = f * dy; }
     }
@@ -302,10 +320,10 @@ function tchColumns(g: Graph, out: Outline, w: ArrayLike<number>, h: ArrayLike<n
   const tch = (i: number) => g.nodes[i].type === 'ch' && g.nodes[i].role === 'tch' && !g.nodes[i].countsAs;
   let i = 0;
   while (i < n) {
-    if (!tch(i)) { i++; continue; }
+    if (!tch(i) || (only && !only(i))) { i++; continue; }
     let j = i;
-    while (j + 1 < n && tch(j + 1)) j++;
-    const a = i - 1, b = j + 1;
+    while (j + 1 < n && tch(j + 1) && nextOf(j) === j + 1) j++;
+    const a = prevOf(i), b = nextOf(j);
     if (a >= 0 && b < n && out.has[a] && out.has[b] && !out.has[i] && g.nodes[b].round >= g.nodes[a].round && g.nodes[b].round <= g.nodes[a].round + 1) {
       const D = hyp2(out.qx[b] - out.qx[a], out.qy[b] - out.qy[a]);
       let S = 0;
@@ -328,13 +346,18 @@ function tchColumns(g: Graph, out: Outline, w: ArrayLike<number>, h: ArrayLike<n
   }
 }
 
-function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h: ArrayLike<number>, chainNominal: number, tol: number): Outline | null {
-  const n = g.nodes.length, nR = g.rounds.length;
-  const out: Outline = {
+/** An outline with no layout yet (n nodes, nR rounds). */
+export function emptyOutline(n: number, nR: number): Outline {
+  return {
     qx: new Float64Array(n).fill(NaN), qy: new Float64Array(n).fill(NaN), has: new Uint8Array(n), c: new Float64Array(n),
     S: new Float64Array(n).fill(NaN), roundKind: new Array(nR).fill(null), courses: new Map(), region: new Uint8Array(n),
     regionIndex: new Int16Array(n).fill(-1), body: null, base: null, K: 0, span: [], colScale: new Float64Array(n), lam: new Float64Array(n).fill(1),
   };
+}
+
+function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h: ArrayLike<number>, chainNominal: number, tol: number): Outline | null {
+  const n = g.nodes.length, nR = g.rounds.length;
+  const out = emptyOutline(n, nR);
   // course contributions: counting nodes w_X, chains of a chain space of their round chain_nominal·w_ch
   const chsp = new Map<number, number>();
   for (const s of g.spaces) if (s.kind === 'chsp') for (const ch of s.chains) chsp.set(ch, s.round);
@@ -533,7 +556,7 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
  * One outline round: offset the previous curve, find the corner groups, map the round's nodes.
  * Returns null (and leaves the round alone) when the corners cannot be matched to the vertices.
  */
-function outlineRound(
+export function outlineRound(
   g: Graph, out: Outline, r: number, kind: 'border' | 'polygon', keys: string[], prev: Poly, shares: Map<number, Share>, K: number,
   h: ArrayLike<number>, hb: number, tol: number, acc: Map<string, Acc>,
 ): { poly: Poly; shares: Map<number, Share> } | null {
@@ -582,8 +605,10 @@ function outlineRound(
     const cv = poly.cum[v];
     const a = cv + wrapc(project(prev, poly, e, sh[q].lo, false) - cv, P);
     const b = cv + wrapc(project(prev, poly, e, sh[q].hi, true) - cv, P);
-    secA.push(Math.min(cv - e[v], a, b));
-    secB.push(Math.max(cv + e[v], a, b));
+    // an inward (reflex) vertex has no fan: its section is the projected share (it gathers)
+    const ev = Math.max(e[v], 0);
+    secA.push(Math.min(cv - ev, a, b));
+    secB.push(Math.max(cv + ev, a, b));
   }
   // corner segments in own coordinate: the whole group, or — for a group with a chain space inside
   // it (the next round's corner, cornerTargets) — its core centred on that space, no longer than the
