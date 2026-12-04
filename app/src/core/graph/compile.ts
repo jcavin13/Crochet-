@@ -854,7 +854,8 @@ class Compiler {
       run.fate = 'ring';
     } else if (run.addressed) {
       run.fate = 'plain';
-      if (run.hookSkip) {
+      if (run.hookSkip && (run.tchCandidate || process.env.K4X)) {
+        if (process.env.K4Y && run.tchCandidate) console.error("TCHHOOK", c.label);
         for (const id of run.nodes.slice(run.nodes.length - run.hookSkip)) this.nodes[id].role = 'tch';
       }
     } else if (run.tchCandidate) {
