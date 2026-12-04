@@ -12,7 +12,7 @@ import type { Pattern, Terms } from '@/core/graph';
 import { describeNode } from '@/core/graph';
 import { paramsFor, type ParamSet } from '@/core/params';
 import {
-  bandPath, boundsUpto, buildHitIndex, cornerView, edgePath, glyph, hitTest, lodGlyph, hullPath, layoutChart, magicRingGlyph, roundAt, symbolRoom, wedgeNote, wedgeView,
+  bandPath, behindDashed, behindLoopPaths, boundsUpto, buildHitIndex, cornerView, edgePath, glyph, hitTest, lodGlyph, hullPath, layoutChart, magicRingGlyph, roundAt, symbolRoom, wedgeNote, wedgeView,
   POINTED_NOTE, yarnHalos, type AssemblyView, type ChartLayout, type ScGlyph, type SeamFit, type SymbolSet, type WedgeView, type YarnColors,
 } from '@/core/chart';
 import { ProjectChart } from './ProjectChart';
@@ -272,23 +272,31 @@ function ChartViewInner(props: ChartViewProps) {
     const o = { set: symbolSet, sc: scGlyph, scale: markK };
     const stroke: string[] = new Array(layout.nodes.length);
     const fill: string[] = new Array(layout.nodes.length);
+    // (the stems of a round worked behind are drawn dashed)
+    const dash: string[] | undefined = layout.rounds.some((r) => r.behind) ? new Array(layout.nodes.length).fill('') : undefined;
     const draw = lod ? lodGlyph : glyph;
-    for (const n of layout.nodes) { const g = draw(n, o); stroke[n.id] = g.stroke; fill[n.id] = g.fill; }
-    return { stroke, fill };
+    for (const n of layout.nodes) {
+      const g = draw(n, o);
+      if (dash && n.behind && behindDashed(n)) { dash[n.id] = g.stroke; stroke[n.id] = ''; } else stroke[n.id] = g.stroke;
+      fill[n.id] = g.fill;
+    }
+    return { stroke, fill, dash };
   }, [layout, symbolSet, scGlyph, markK, lod]);
 
   // yarn colours: one halo path per colour under the symbols
-  const halos = useMemo(() => (yarn ? yarnHalos(layout, yarn, (id) => ({ stroke: glyphs.stroke[id] ?? '', fill: glyphs.fill[id] ?? '' }), upto, W8?.inside) : []),
+  const halos = useMemo(() => (yarn ? yarnHalos(layout, yarn, (id) => ({ stroke: (glyphs.stroke[id] ?? '') + (glyphs.dash?.[id] ?? ''), fill: glyphs.fill[id] ?? '' }), upto, W8?.inside) : []),
     [yarn, layout, glyphs, upto, W8]);
 
   const chunks = useMemo(() => {
-    const out: { round: number; from: number; to: number }[] = [];
+    const out: { round: number; from: number; to: number; behind: boolean }[] = [];
     for (const r of layout.rounds) {
       if (r.first < 0) continue;
-      for (let a = r.first; a <= r.last; a += CHUNK) out.push({ round: r.index, from: a, to: Math.min(r.last, a + CHUNK - 1) });
+      for (let a = r.first; a <= r.last; a += CHUNK) out.push({ round: r.index, from: a, to: Math.min(r.last, a + CHUNK - 1), behind: !!r.behind });
     }
-    return out;
+    // a round worked behind is drawn first, under the rest
+    return out.some((c) => c.behind) ? [...out.filter((c) => c.behind), ...out.filter((c) => !c.behind)] : out;
   }, [layout]);
+  const behindLoops = useMemo(() => behindLoopPaths(layout, upto), [layout, upto]);
 
   const bands = useMemo(() => {
     if (layout.mode !== 'radial') {
@@ -539,6 +547,7 @@ function ChartViewInner(props: ChartViewProps) {
             </g>
           )}
           {ring && <path className="ch-ring" d={ring.stroke} />}
+          {behindLoops && <path className="ch-behind-loops" d={behindLoops} />}
           {chunks.map((c) => {
             if (c.round > upto) return null;
             const state = cut === undefined || c.to <= cut ? 'done' : c.from > cut ? 'todo' : 'split';
@@ -547,6 +556,8 @@ function ChartViewInner(props: ChartViewProps) {
                 key={c.from}
                 stroke={glyphs.stroke}
                 fill={glyphs.fill}
+                dash={glyphs.dash}
+                behind={c.behind}
                 from={c.from}
                 to={c.to}
                 alt={c.round % 2 === 1}
@@ -645,36 +656,42 @@ export function symmetryGeometry(layout: ChartLayout, sym: SymmetryReport | null
   return { sectors, axes, wedge };
 }
 
-const Chunk = memo(function Chunk({ stroke, fill, from, to, alt, state, cut, level }: {
+const Chunk = memo(function Chunk({ stroke, fill, dash, from, to, alt, behind, state, cut, level }: {
   stroke: string[]; fill: string[]; from: number; to: number; alt: boolean; state: 'done' | 'todo' | 'split'; cut: number;
+  /** Strokes drawn dashed (the stems of a round worked behind). */
+  dash?: string[];
+  /** A round worked behind (notation.md 3.13): drawn as a layer behind, lighter. */
+  behind?: boolean;
   /** One-repeat view: 2 = the repeat, 1 = context (half-tone), 0 = ghosted. */
   level?: Uint8Array;
 }) {
   const part = (a: number, b: number, cls: string, key: string) => {
     if (!level) {
-      let s = '', f = '';
-      for (let i = a; i <= b; i++) { s += stroke[i]; f += fill[i]; }
+      let s = '', f = '', d = '';
+      for (let i = a; i <= b; i++) { s += stroke[i]; f += fill[i]; if (dash) d += dash[i] ?? ''; }
       return (
         <g key={key} className={cls}>
           {s && <path d={s} />}
+          {d && <path className="d" d={d} />}
           {f && <path className="f" d={f} />}
         </g>
       );
     }
-    const S = ['', '', ''], F = ['', '', ''];
-    for (let i = a; i <= b; i++) { const l = level[i] ?? 0; S[l] += stroke[i]; F[l] += fill[i]; }
+    const S = ['', '', ''], F = ['', '', ''], D = ['', '', ''];
+    for (let i = a; i <= b; i++) { const l = level[i] ?? 0; S[l] += stroke[i]; F[l] += fill[i]; if (dash) D[l] += dash[i] ?? ''; }
     return (
       <g key={key} className={cls}>
-        {[2, 1, 0].map((l) => (S[l] || F[l]) && (
+        {[2, 1, 0].map((l) => (S[l] || F[l] || D[l]) && (
           <g key={l} className={l === 2 ? undefined : l === 1 ? 'ch-ctx' : 'ch-ghost'}>
             {S[l] && <path d={S[l]} />}
+            {D[l] && <path className="d" d={D[l]} />}
             {F[l] && <path className="f" d={F[l]} />}
           </g>
         ))}
       </g>
     );
   };
-  const base = `ch-sym${alt ? ' ch-alt' : ''}`;
+  const base = `ch-sym${alt ? ' ch-alt' : ''}${behind ? ' ch-behind' : ''}`;
   if (state === 'split') {
     return <>{part(from, cut, base, 'a')}{cut < to && part(cut + 1, to, `${base} ch-dim`, 'b')}</>;
   }

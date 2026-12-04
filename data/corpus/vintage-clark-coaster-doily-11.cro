@@ -1,0 +1,17 @@
+# Vintage transcription (public domain). Verbatim source: sources/vintage-clark-coaster-doily-11.txt
+title: No. 221. Coaster Doily (Clark's Crochet Book)
+terms: US
+yarn: not stated
+hook: not stated
+params: thread-10_1.5mm
+source: Mrs. Leroy A. Clark, Clark's Crochet Book, Miller-Clark Designing Company, St. Joseph, Mo., 1915, p. 13 (photograph p. 14), No. 221 Coaster Doily (Internet Archive clarkscrochetboo00clar, PDF pp. 15-16)
+license: Public domain (published 1915)
+notes: A complete small doily. Two bar rounds are each covered by a round of doubles worked into the chain spaces, and the next bars stand "over" the bars underneath ("1tr over tr"), so Rounds 4 and 6 work into the round before the covering round, the earlier-round targets of notation 3.13 (`dc in next st of Rnd 2`); blocked before 3.13 (VINTAGE_NOTES, V2). Terminology (book's "Key to Terms Used in This Book", PDF p. 4): d = double = US sc, tr = treble = US dc, sl-st = slip stitch; translated to US names. The book's rows 1 and 2 each hold two rounds (bars, then "3d under each 2ch" / "6d under 4ch" after a join), written here as separate rounds: the book's 1st Row = Rnds 2-3, 2nd Row = Rnds 4-5, 3rd-5th Rows = Rnds 6-8. Choices: (1) 1st Row "Ch6, miss 1st, 1tr in next st (ch2, miss 1, 1tr in next st) ten times, ch2, join": taken literally the opening ch 6 plus 11 tr would need 24 stitches on the 22-d ring; the counts the book itself relies on (11 bars and 11 ch-2: "(Ch4, 1tr over tr) 10 times, ch4" and "(6d under 4ch) 11 times") give 11 bars with ch 2 between them on every second double, written ch 5 (counts as dc, ch 2) for the first bar. (2) 2nd Row begins with the "ch3" that ends the 1st Row, standing over the first tr; it is written as a dc worked into that first bar of Rnd 2 (the notation cannot skip a stitch of an earlier round, NOTATION_FEEDBACK batch 3), the other ten "over tr" in order. (3) 3rd Row "join between 3rd and 4th d": the notation cannot work between two stitches, so the slip stitch goes into the 4th of the 6 d over each loop (half a stitch off); "join on tr": into the next bar of Rnd 4, under the covering doubles. The round is written starting at the first bar instead of at the join of Rnd 5; the loops are the same. Every chain run of this round is marked (loop) because a round of slip stitches has no stitch after which chains stop being a turning chain. (4) 3rd and 4th Rows end "Sl-st to center of 5ch" / "6ch" to start the next round in the middle of a loop; Rnds 7 and 8 are written starting with the double in the first loop instead (travel slip stitches left out), the loops are the same. Arithmetic: 22; 11 dc + 11 ch-2; 33; 11 dc + 11 ch-4; 66; 22 ch-5; 22 sc + 22 ch-6; 22 sc + 22 ch-6. The photograph (11 bars under each covered ring, 22 + 22 loops) agrees. confidence: medium
+Rnd 1: ch 10, join to form ring, 22 sc in ring, join. (22)
+Rnd 2: ch 5 (counts as dc, ch 2), sk next st, *dc in next st, ch 2, sk next st* x10, join. (11 dc, 11 ch-2 sps)
+Rnd 3: *3 sc in next ch-2 sp* x11, join. (33)
+Rnd 4: *dc in next st of Rnd 2, ch 4* x11, join. (11 dc, 11 ch-4 sps)
+Rnd 5: *6 sc in next ch-4 sp* x11, join. (66)
+Rnd 6: *sl st in next st of Rnd 4, ch 5 (loop), sk next 3 sts, sl st in next st, ch 5 (loop), sk next 2 sts* x11, join with sl st in first st of Rnd 4. (22 ch-5 sps)
+Rnd 7: *sc in next ch-5 sp, ch 6* x22, join. (22 sc, 22 ch-6 sps)
+Rnd 8: *sc in next ch-6 sp, ch 6* x22, join, fasten off. (22 sc, 22 ch-6 sps)

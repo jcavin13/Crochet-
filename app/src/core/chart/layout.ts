@@ -68,7 +68,7 @@ import { borderCornerGroups, detectPolygon, detectStadium, detectStadiumRectangl
 import { offsetFrame, regularCore, type FrameSpec, type OffsetFrame } from './frames';
 import { solveOrdered } from './solve';
 import { layoutProject } from './assembly';
-import { symbolOf } from './symbols';
+import { spikeSymbol, symbolOf } from './symbols';
 import type { Bounds, ChartArm, ChartLayout, ChartNode, ChartNodeKind, ChartRound, ChartSpace, LayoutOptions, Pt } from './types';
 
 const TAU = Math.PI * 2;
@@ -188,6 +188,14 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
   const legs: Pt[][] = Array.from({ length: N }, () => []);
   const armRole: ChartNode['arm'][] = new Array(N);
   const gScale = new Float64Array(N).fill(1);
+  // worked into an earlier round (notation.md 3.13): a spike stitch / a node of a round worked behind
+  const spikeOf = new Uint8Array(N), behindOf = new Uint8Array(N);
+  /** the last round with nodes before the one being laid out (−1 before the first) */
+  let lastWorked = -1;
+  /** radial: the furthest round so far that is not a layer behind (a band starts there after one) */
+  let frontTop = 0;
+  /** radial: the furthest anything of those rounds reaches (a layer behind's loops pass out beyond it) */
+  let frontOuter = 0;
   // chain length along an arm (spines are laid out at their real length, not on the round's circle)
   const pitch = Math.min(0.9, Math.max(0.55, stitchParam(params, 'ch').width / unit || DIM.chainPitch));
 
@@ -253,6 +261,13 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         return { x, y, ramp: 0, resolved: false };
       }
       if (!placed[t]) return null;
+      if (graph.nodes[t].type === 'picot') {
+        // worked into a picot (notation.md 3.13): on the picot's loop, at its far end (symbols.ts
+        // draws an arm's picot as a pointed loop 2.9 radii long, an ordinary one as a ring)
+        const rl = picotRadius(graph.nodes[t]) * gScale[t];
+        const e = gScale[t] > 1 ? rl * 2.9 * 0.85 : rl * 2;
+        return { x: X[t] + Math.cos(ROT[t]) * e, y: Y[t] + Math.sin(ROT[t]) * e, ramp: ramp[t], resolved: true };
+      }
       if (rect) {
         // a row end: beside the row, at its mid-height, on the body's edge; the unused loop of a
         // foundation chain: just under the chain (so it belongs to the bottom side)
@@ -390,7 +405,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         index: k, label: R.label, short: shortLabel(R.label), kind: R.kind, r: 0, r0: 0, rOuter: 0.2,
         dir: 1, joined: !!R.joined, labelAt: { x: x0 - 0.9, y: 0 }, first, last, bounds: b, flat: fl, spiral: 0, s0: start, frame: rect,
       });
-      prevTop = 0; prevDir = 1;
+      prevTop = 0; prevDir = 1; lastWorked = k;
       continue;
     }
     if (isBorder && !rect) {
@@ -494,6 +509,9 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       });
     }
 
+    // a round worked onto the arms of a pointed round (into the picots at their tips): it joins the
+    // tips, so it is judged by blocking too (no flatness radius, no band)
+    const afterPointed = circular && !!roundsOut.length && !!roundsOut[roundsOut.length - 1].pointed;
     // --- arms: chain spines worked back along, long chain loops with a picot at the top
     const arms: ArmInfo[] = circular && anyPlacedBefore ? detectArms(graph, k, first, last, kids.nodes, hub) : [];
     const armAt = new Int32Array(last - first + 1).fill(-1);
@@ -523,7 +541,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     };
     for (const id of ids) {
       const n = graph.nodes[id];
-      if (n.type === 'ch' && n.role === 'tch') {
+      if (n.type === 'ch' && n.role === 'tch' && !(armAt[id - first] >= 0 && arms[armAt[id - first]].tipCh?.includes(id))) {
         kind[id] = 'tch';
         (run ??= []).push(id);
         if (n.countsAs) flushRun(true);
@@ -625,9 +643,27 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       if (!cnt) return { h: prevTop, inh: 0, maxH: prevTop };
       return { h: sh / cnt, inh: si / cnt, maxH };
     };
-    let natSum = 0;
-    for (const it of stItems) { const n = graph.nodes[it.rep]; const b = legH(n); natSum += b.h - b.inh + hOf(n); }
+    // Stitches worked into an earlier round than the one just finished (notation.md 3.13): a round
+    // worked only so (behind petals, into the free loops of a FLO round) is a layer of its own — at
+    // the height it is worked to, drawn behind; a spike among ordinary stitches stands as tall as its
+    // neighbours, its stem reaching down to the earlier round.
+    const deep = new Set<number>();
+    if (!isBorder && !isStad && lastWorked >= 1) {
+      for (const it of stItems) {
+        const nd = graph.nodes[it.rep];
+        if (nd.into.length && nd.into.every((a) => deepAnchor(graph, a, lastWorked))) deep.add(it.rep);
+      }
+    }
+    const behind = circular && deep.size > 0 && stItems.every((it) => deep.has(it.rep) || !graph.nodes[it.rep].into.length) && !arms.length;
+    let natSum = 0, anchorSum = 0;
+    for (const it of stItems) {
+      const n = graph.nodes[it.rep]; const b = legH(n);
+      anchorSum += b.h;
+      natSum += (deep.has(it.rep) && !behind ? prevTop : b.h) - b.inh + hOf(n);
+    }
     const meanNat = stItems.length ? natSum / stItems.length : prevTop + 0.5;
+    /** a layer behind: the mean height of what it is worked into */
+    const anchorTop = stItems.length ? anchorSum / stItems.length : prevTop;
     let rho: number;
     if (isPoly) {
       // a polygon of inradius h has a course κ·2πh long
@@ -650,7 +686,9 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     } else if (radial) {
       // a pointed round's arms stand off the circle: its flatness radius (which counts every chain of
       // the arms as circumference) does not apply
-      rho = Math.max(meanNat, prevTop + minGap, totalLin / (TAU * fill), arms.length ? 0 : flatTarget(k) / unit);
+      rho = behind
+        ? Math.max(meanNat, totalLin / (TAU * fill))
+        : Math.max(meanNat, prevTop + minGap, totalLin / (TAU * fill), arms.length || afterPointed ? 0 : flatTarget(k) / unit);
     } else {
       rho = Math.max(meanNat, prevTop + minGap);
     }
@@ -810,7 +848,9 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     // (not round 1 into a ring, already spread evenly by width — sharing there left the slack at the
     // seam; not a pointed round: its stitches sit on their anchors and the chains between the arms
     // are drawn as arcs between them, whatever their place on the circle)
-    if (circular && n > 2 && !arms.length && !central) {
+    // (nor a round worked behind: its stitches stand on what they are worked into — spread, a layered
+    // rose's layers would turn a little more each layer — and its loops are arcs between them)
+    if (circular && n > 2 && !arms.length && !central && !behind) {
       // Spread a closed round round its circle: share most of the free circumference among the
       // gaps (less between stitches worked into the same place, so fans stay fans); the anchors
       // decide the rest.
@@ -926,8 +966,13 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       const rp = rampOf(s);
       // (a polygon / border / stadium round: tops level — one line per stitch height along a side,
       // as charts draw them; the legs reach down to wherever they are worked)
-      let top = squaring ? rho : (OF && Number.isFinite(baseLevel) ? baseLevel : base - inh) + hOf(nd) * kappa + rp;
+      // (a spike: as tall as its neighbours, from the round just finished; a stitch worked into a
+      // picot: on the picot, its own height above it)
+      const spike = deep.has(it.rep) && !behind;
+      const onPicot = nd.into.some((a) => 'node' in a && graph.nodes[a.node]?.type === 'picot');
+      let top = squaring ? rho : (OF && Number.isFinite(baseLevel) ? baseLevel : spike ? prevTop - inh : base - inh) + hOf(nd) * (onPicot ? 1 : kappa) + rp;
       top = Math.max(top, (pts.length ? maxH : prevTop) + 0.45);
+      if (spike) spikeOf[it.rep] = 1;
       const [tx, ty] = F.pos(s, top);
       if (!pts.length) { const [bx, by] = F.pos(s, prevTop); pts.push({ x: bx, y: by }); }
       const mx = pts.reduce((a, p) => a + p.x, 0) / pts.length, my = pts.reduce((a, p) => a + p.y, 0) / pts.length;
@@ -998,7 +1043,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
      * their chain, picots as side branches at ±50° (alternating sides), a chain branch worked back
      * along as a nested spine.
      */
-    const placeSpine = (chains: number[], tip: number[], from: number, to: number, O: Pt, u: Pt, v: Pt, s: number, g0: number) => {
+    const placeSpine = (chains: number[], tip: number[], from: number, to: number, O: Pt, u: Pt, v: Pt, s: number, g0: number, tipCh: number[] = [], tipPic: number[] = [], branch = false) => {
       const sv = -u.y * v.x + u.x * v.y >= 0 ? 1 : -1; // rotating u by +sv·a turns it towards v
       const P = chains.map((_, j) => addV(O, u, g0 + (j + 0.5) * pitch));
       const E = addV(O, u, g0 + chains.length * pitch);
@@ -1006,8 +1051,27 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       chains.forEach((c, j) => { place(c, P[j].x, P[j].y, angOf(u)); kind[c] = 'chain'; S[c] = s; armRole[c] = 'spine'; });
       let jCur = chains.length - 1, side = 0, tipLoop = false, id = from;
       const b0 = from <= to ? graph.nodes[from] : undefined;
-      if (tip.length && b0) {
-        if (b0.type === 'slst' || b0.type === 'sc') {
+      if (tipPic.length || tipCh.length) {
+        // closed by a picot at the tip (notation.md 3.13): the chains beyond the last one worked
+        // back into go on along the spine, the picot stands on its end pointing out along the arm
+        // (drawn as the plain round picot loop: a pointed frond in line with the spine reads as a chain)
+        const ext = [...tip, ...tipCh];
+        ext.forEach((c, j) => {
+          const p = addV(O, u, g0 + (chains.length + j + 0.5) * pitch);
+          place(c, p.x, p.y, angOf(u)); kind[c] = 'chain'; S[c] = s; armRole[c] = 'tip';
+        });
+        const T0 = addV(O, u, g0 + (chains.length + ext.length) * pitch + 0.02);
+        tipPic.forEach((pc, i) => {
+          const w = rotV(u, (i - (tipPic.length - 1) / 2) * 0.6);
+          place(pc, T0.x, T0.y, angOf(w)); kind[pc] = 'picot'; S[pc] = s; armRole[pc] = 'tip';
+        });
+      } else if (tip.length && b0) {
+        if (branch && tip.length === 1 && b0.type === 'sc') {
+          // a branch's chain skipped at the hook ("ch 4, sc in 2nd ch from hook"): charted in line,
+          // at the end of the branch, not as a loop
+          const p = addV(E, u, pitch * 0.5);
+          place(tip[0], p.x, p.y, angOf(u)); kind[tip[0]] = 'chain'; S[tip[0]] = s; armRole[tip[0]] = 'tip';
+        } else if (b0.type === 'slst' || b0.type === 'sc') {
           loopChains(tip, E, u, v, s, 'tip');
           tipLoop = true;
         } else {
@@ -1093,7 +1157,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
             // a chain branch worked back along: a spine of its own at the branch angle
             const end = armEnd(graph, kids.nodes, k, id, e, to);
             const jm = workedMax(graph, id, e, e + 1, end);
-            placeSpine(run.slice(0, jm + 1), run.slice(jm + 1), e + 1, end, addV(base, v, sg * 0.12), w, wv, s, 0.12);
+            placeSpine(run.slice(0, jm + 1), run.slice(jm + 1), e + 1, end, addV(base, v, sg * 0.12), w, wv, s, 0.12, [], [], true);
             for (let c = id; c <= end; c++) if (armRole[c] === 'spine') armRole[c] = 'branch';
             id = end + 1;
           } else {
@@ -1150,7 +1214,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       const r0 = nb ? rb / nb : rho;
       if (A.kind === 'spine') {
         const O = { x: u.x * r0, y: u.y * r0 };
-        placeSpine(A.spine, A.tip, A.first + A.spine.length + A.tip.length, A.last, O, u, v, s, 0.14);
+        placeSpine(A.spine, A.tip, A.first + A.spine.length + A.tip.length + (A.tipCh?.length ?? 0) + (A.tipPicots?.length ?? 0), A.last, O, u, v, s, 0.14, A.tipCh, A.tipPicots);
       } else {
         const P0 = endpoint(A.a[0] - 1, first, last, true);
         const Q0 = endpoint(A.b[A.b.length - 1] + 1, first, last, false);
@@ -1299,7 +1363,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
           const anchored = !isArmBase(i - 1, -1) || !isArmBase(j + 1, 1);
           arc = bridgeArc(P, Q, runIds.length, anchored ? 0.12 : 0.4);
           bridges.push({ ids: runIds, anchored, pin: (arc as ReturnType<typeof bridgeArc>).pin });
-        } else arc = chainArc(F, closed, P, Q, runIds.length, S[runIds[0]], dir);
+        } else arc = chainArc(F, closed, P, Q, runIds.length, S[runIds[0]], dir, behind && circular ? frontTop + 0.5 : undefined);
         // chains closer than their length: smaller ovals, so they do not overlap
         const shrink = arc.step !== undefined ? Math.max(0.6, Math.min(1, arc.step / (2 * SYM_CH_RX + 0.06))) : 1;
         runIds.forEach((id, q) => { const c = arc.pts[q]; place(id, c.x, c.y, c.rot); ramp[id] = rampOf(S[id]); if (shrink < 1) gScale[id] = shrink; });
@@ -1346,11 +1410,14 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     for (const id of ids) if (placed[id]) rOuter = Math.max(rOuter, H[id] + (kind[id] === 'picot' ? 0.5 * gScale[id] * (gScale[id] > 1 ? 1.4 : 1) : 0.2));
     for (const sp of spacesOut) if (sp.round === k) rOuter = Math.max(rOuter, sp.apex);
     const rMean = rc ? rs / rc : (ids.filter((id) => placed[id]).reduce((a, id) => a + H[id], 0) / Math.max(1, ids.filter((id) => placed[id]).length)) || rho;
-    const r0band = isBorder && k === borderStart ? 0 : roundsOut.length ? roundsOut[roundsOut.length - 1].r : 0;
+    // (a layer behind has no band of its own; the round after it starts where the front layer ends)
+    const prevOut = roundsOut.length ? roundsOut[roundsOut.length - 1] : undefined;
+    const r0band = isBorder && k === borderStart ? 0 : afterPointed || behind ? rMean : prevOut?.behind ? Math.max(frontTop, prevOut.r) : prevOut ? prevOut.r : 0;
+    if (behind) for (const id of ids) behindOf[id] = 1;
     // label just before the first course symbol, half-way up the round
     let labelAt: Pt;
     if (closed) {
-      const mid = Math.max(0.45, (prevTop + rMean) / 2);
+      const mid = Math.max(0.45, ((behind ? anchorTop : prevTop) + rMean) / 2);
       const [x, y] = F.pos(s0 - dir * lenC(0.62, Math.max(mid, 0.5)), mid);
       labelAt = { x, y };
     } else {
@@ -1366,9 +1433,12 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       ...(OF ? { frame: OF.spec } : {}),
       ...(isBorder ? { border: true } : {}),
       ...(armsOut.length ? { pointed: true, outline: outlineOf(ids, rMean), arms: armsOut, hull: hullOf(armsOut, bridges, dir) } : {}),
+      ...(behind ? { behind: true } : {}),
     });
     prevTop = rMean;
     prevDir = dir;
+    lastWorked = k;
+    if (!behind) { frontTop = Math.max(frontTop, rMean); frontOuter = Math.max(frontOuter, rOuter, rMean); }
   }
 
   // a body in rows with a border: the row numbers go in the margin outside the border (left / right
@@ -1436,11 +1506,13 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       cx = X[id] + Math.cos(ROT[id]) * rl; cy = Y[id] + Math.sin(ROT[id]) * rl;
     }
     const out: ChartNode = {
-      id, round: nd.round, kind: k, type: nd.type, symbol: symbolOf(nd), x: X[id], y: Y[id], rot: ROT[id],
+      id, round: nd.round, kind: k, type: nd.type, symbol: spikeOf[id] ? spikeSymbol(symbolOf(nd)) : symbolOf(nd), x: X[id], y: Y[id], rot: ROT[id],
       legs: k === 'stitch' || (k === 'tch' && nd.countsAs) ? legs[id] : [], cx, cy, s: S[id], course: !!course[id], r: H[id],
     };
     if (role[id]) out.role = role[id];
     if (fan[id]) out.fan = true;
+    if (spikeOf[id]) out.spike = true;
+    if (behindOf[id]) out.behind = true;
     if (armRole[id]) out.arm = armRole[id];
     if (gScale[id] !== 1) out.scale = gScale[id];
     return out;
@@ -1652,7 +1724,7 @@ function shortLabel(label: string): string {
  * Bulging along the outward direction rather than the chord normal keeps the two loops on either
  * side of a stitch sitting in a valley from crossing. Returns chain centres + tangent angles.
  */
-function chainArc(F: Frame, radial: boolean, P: Pt, Q: Pt, n: number, sHint: number, _dir: number) {
+function chainArc(F: Frame, radial: boolean, P: Pt, Q: Pt, n: number, sHint: number, _dir: number, reach?: number) {
   const L = n * DIM.chainPitch + 2 * DIM.chainEndPad;
   const dx = Q.x - P.x, dy = Q.y - P.y;
   const c = Math.hypot(dx, dy);
@@ -1694,6 +1766,17 @@ function chainArc(F: Frame, radial: boolean, P: Pt, Q: Pt, n: number, sHint: num
     while (lengthOf(hi) < L && hi < 1e4) hi *= 2;
     for (let it = 0; it < 20; it++) { const mid = (lo + hi) / 2; if (lengthOf(mid) < L) lo = mid; else hi = mid; }
     h = hi; sm = sample(h);
+  }
+  if (reach !== undefined) {
+    // a chain loop of a round worked behind (notation.md 3.13): drawn passing behind the front
+    // layer and out beyond it, where the next round is worked into it
+    const apexOf = (q: { pts: Pt[] }) => q.pts.reduce((a, p) => Math.max(a, F.height(p.x, p.y)), 0);
+    if (apexOf(sm) < reach) {
+      let lo = h, hi = Math.max(2 * h, 1);
+      while (apexOf(sample(hi)) < reach && hi < 1e4) hi *= 2;
+      for (let it = 0; it < 24; it++) { const mid = (lo + hi) / 2; if (apexOf(sample(mid)) < reach) lo = mid; else hi = mid; }
+      h = hi; sm = sample(h);
+    }
   }
   const total = sm.cum[M];
   const pad = Math.min(DIM.chainEndPad, total * 0.18);
@@ -1816,6 +1899,9 @@ interface ArmInfo {
   a: number[];
   picots: number[];
   b: number[];
+  /** spine closed by a picot at its tip: the chain(s) skipped at the hook and the tip picot(s) */
+  tipCh?: number[];
+  tipPicots?: number[];
 }
 
 const plainCh = (g: Graph, id: number, hub: Uint8Array) => { const n = g.nodes[id]; return n.type === 'ch' && n.role !== 'tch' && !hub[id]; };
@@ -1833,6 +1919,19 @@ function armEnd(g: Graph, kids: number[][], k: number, c0: number, c1: number, l
     }
   }
   return end;
+}
+
+/**
+ * An anchor in a round before `prev` (the round just finished): worked into an earlier round
+ * (notation.md 3.13). Row ends and the other side of a foundation chain (borders) are not.
+ */
+function deepAnchor(g: Graph, a: Graph['nodes'][number]['into'][number], prev: number): boolean {
+  if ('node' in a) {
+    const t = g.nodes[a.node];
+    return !!t && !a.part && t.round >= 0 && t.round < prev;
+  }
+  const sp = g.spaces[a.space];
+  return !!sp && sp.kind !== 'ring' && sp.round < prev;
 }
 
 /** Highest index (0-based within c0..c1) of the run's chains that nodes from..to are worked into. */
@@ -1866,6 +1965,27 @@ function detectArms(g: Graph, k: number, first: number, last: number, kids: numb
       out.push({ kind: 'spine', first: id, last: end, spine: run.slice(0, jm + 1), tip: run.slice(jm + 1), a: [], picots: [], b: [] });
       id = end + 1;
       continue;
+    }
+    {
+      // a spine closed by a picot at its tip (notation.md 3.13: "ch 9, ch-3 picot, sl st in 2nd ch
+      // from hook"): the chains, the chain skipped at the hook (a turning chain), the tip picot(s),
+      // then a stitch worked back into the run; or a petal worked on its own chain at the start of
+      // a round ("ch 6, sc in 2nd ch from hook, …"), the chain skipped at the hook a turning chain
+      let p = e + 1;
+      const tipCh: number[] = [], pics: number[] = [];
+      while (p <= last && g.nodes[p].type === 'ch' && g.nodes[p].role === 'tch' && !hub[p]) tipCh.push(p++);
+      while (p <= last && g.nodes[p].type === 'picot') pics.push(p++);
+      const b0 = p <= last ? g.nodes[p].into[0] : undefined;
+      if ((pics.length || tipCh.length) && b0 && 'node' in b0 && b0.node >= id && b0.node <= e) {
+        const end = armEnd(g, kids, k, id, p - 1, last);
+        const jm = workedMax(g, id, e, p, end);
+        out.push({
+          kind: 'spine', first: id, last: end, spine: run.slice(0, jm + 1), tip: run.slice(jm + 1), a: [], picots: [], b: [],
+          tipCh, tipPicots: pics,
+        });
+        id = end + 1;
+        continue;
+      }
     }
     if (run.length >= LOOP_MIN) {
       let p = e + 1;

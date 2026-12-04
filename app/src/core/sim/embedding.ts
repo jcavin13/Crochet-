@@ -74,7 +74,6 @@ export function referenceEmbedding(net: Network, uptoRound?: number, config: Sim
     kind = 'outline';
     const o = net.outline;
     for (let i = 0; i < n; i++) if (inc[i] && o.has[i]) put(i, o.qx[i], o.qy[i]);
-    standingLoops(net, inc, P, placed);
   } else {
     circleLayout(net, inc, P, placed, config);
     for (const p of net.virtualSpace.keys()) if (inc[p]) put(p, 0, 0);
@@ -263,65 +262,6 @@ function circleLayout(net: Network, inc: Uint8Array, P: Float64Array, placed: Ui
           P[2 * x] = o[0] + s_ * u[0] + sg * t_ * v[0]; P[2 * x + 1] = o[1] + s_ * u[1] + sg * t_ * v[1]; placed[x] = 1;
         }
       }
-    }
-  }
-}
-
-/** A standing loop has at least this many chains (shorter ones are corners: granny `(3 dc, ch 2, 3 dc)`). */
-const STANDING_MIN = 7;
-
-function standingLoops(net: Network, inc: Uint8Array, P: Float64Array, placed: Uint8Array) {
-  const g = net.graph, n = net.nNodes;
-  const wCh = net.params.stitches.ch?.width ?? 1;
-  let cx = 0, cy = 0, k = 0;
-  for (let i = 0; i < n; i++) if (inc[i] && placed[i]) { cx += P[2 * i]; cy += P[2 * i + 1]; k++; }
-  if (!k) return;
-  cx /= k; cy /= k;
-  const ok = (i: number) => i >= 0 && i < n && inc[i] && placed[i];
-  for (const sp of g.spaces) {
-    if (sp.kind !== 'chsp' || sp.chains.length < STANDING_MIN) continue;
-    const a = sp.chains[0] - 1, b = sp.chains[sp.chains.length - 1] + 1;
-    if (!ok(a) || !ok(b) || !sp.chains.every(ok)) continue;
-    const fa = g.nodes[a].into[0], fb = g.nodes[b].into[0];
-    if (!fa || !fb) continue;
-    if (!(('space' in fa && 'space' in fb && fa.space === fb.space) || ('node' in fa && 'node' in fb && fa.node === fb.node))) continue;
-    const ox = (P[2 * a] + P[2 * b]) / 2, oy = (P[2 * a + 1] + P[2 * b + 1]) / 2;
-    let ux = ox - cx, uy = oy - cy;
-    const hu = Math.sqrt(ux * ux + uy * uy);
-    if (!(hu > 1e-9)) continue;
-    ux /= hu; uy /= hu;
-    const vx = -uy, vy = ux;
-    const sg = (P[2 * b] - P[2 * a]) * vx + (P[2 * b + 1] - P[2 * a + 1]) * vy < 0 ? -1 : 1;
-    const m = sp.chains.length;
-    const rho = restOf(net, [a, ...sp.chains, b], wCh) / TAU;
-    const qx = ox + rho * ux, qy = oy + rho * uy;
-    sp.chains.forEach((c, q) => {
-      const psi = (TAU * (q + 1)) / (m + 1);
-      P[2 * c] = qx - rho * Math.cos(psi) * ux - sg * rho * Math.sin(psi) * vx;
-      P[2 * c + 1] = qy - rho * Math.cos(psi) * uy - sg * rho * Math.sin(psi) * vy;
-    });
-    let last = -1;
-    for (let i = 0; i < n; i++) {
-      if (!ok(i)) continue;
-      const nd = g.nodes[i];
-      const f = nd.into[0];
-      if (countsAsStitch(nd) && f && 'space' in f && f.space === sp.id) {
-        let px = 0, py = 0, h = 0, kk = 0;
-        for (const x of net.anchors[i]) if (ok(x)) { px += P[2 * x]; py += P[2 * x + 1]; h += waleRest(net, i, x) ?? net.height[i]; kk++; }
-        if (!kk) { last = -1; continue; }
-        px /= kk; py /= kk; h /= kk;
-        let dx = px - qx, dy = py - qy;
-        const d = Math.sqrt(dx * dx + dy * dy) || 1;
-        dx /= d; dy /= d;
-        P[2 * i] = px + h * dx; P[2 * i + 1] = py + h * dy;
-        last = i;
-      } else if (nd.type === 'picot' && last >= 0 && i === last + 1) {
-        const dx = P[2 * last] - qx, dy = P[2 * last + 1] - qy;
-        const d = Math.sqrt(dx * dx + dy * dy) || 1;
-        const reach = ((nd.chains ?? 3) * wCh) / 2;
-        P[2 * i] = P[2 * last] + (reach * dx) / d; P[2 * i + 1] = P[2 * last + 1] + (reach * dy) / d;
-        last = i;
-      } else last = -1;
     }
   }
 }

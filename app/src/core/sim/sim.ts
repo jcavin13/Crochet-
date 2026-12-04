@@ -9,7 +9,7 @@ import { simConfig as defaultConfig, type ParamSet, type SimConfig } from '../pa
 import { hyp, now } from './lbfgs';
 import { setupBlock, type BlockPin, type BlockResult, type BlockSetup, type PinStretch } from './blocking';
 import { networkMetric, type ShapeMetric } from './metrics';
-import { buildNetwork, type Network } from './network';
+import { buildNetwork, countsAsStitch, type Network } from './network';
 import { outlinePins } from './outline';
 import { regionShape, type RegionReport } from './regions';
 import { restOnTable } from './rest';
@@ -17,7 +17,7 @@ import { projectReport, type ProjectReport } from './projectReport';
 import { projectPins } from './projectPins';
 import { GOLDEN, makeGrower } from './solve';
 import { setupFlatBlock, type FlatBlockJob, type FlatBlockResult, type RoundStrain, type FlatVerdict, type FlatReason } from './blockflat';
-import { referenceEmbedding, type PinMode } from './embedding';
+import { referenceEmbedding, travelNodes, type PinMode } from './embedding';
 import { Lbfgs, springEnergy, type SpringSet } from './lbfgs';
 import { addTableEnergy } from './table';
 import { dsin, npMean } from './detmath';
@@ -72,6 +72,9 @@ export interface FlatBlockSummary {
   neededRound: number;
   /** pin-out size relative to the reference embedding (null: still too full at the largest size tried) */
   s: number | null;
+  /** natural size (pins taut), relative to the reference embedding; naturalBound 'min': at most this */
+  natural: number;
+  naturalBound: 'min' | 'ref' | null;
   rounds: RoundStrain[];
   /** pinned nodes and their targets (plane coordinates) */
   pins: { node: number; x: number; y: number }[];
@@ -83,11 +86,23 @@ export interface FlatBlockSummary {
   ms: number;
 }
 
-/** Can this network block / rest from the reference embedding? Single pieces always; projects when nearly every node has an assembled reference position. */
+/**
+ * Can this network block / rest from the reference embedding? Single pieces always; projects when at
+ * least 90 % of their nodes have an assembled reference position (N15), belong to a piece with none
+ * (laid out by its own reference embedding and put in place by its joins, physics.md §7.1 E6), or are
+ * slip stitches, chains or travel stitches (filled by E5: join slip stitches, turning chains).
+ */
 export function referenceUsable(net: Network): boolean {
-  if (!net.project) return true;
+  const pr = net.project;
+  if (!pr) return true;
+  const trav = travelNodes(net.graph);
+  const withQ = new Set<number>();
+  for (let i = 0; i < net.nNodes; i++) if (pr.hasQ[i]) withQ.add(pr.pieceOf[i]);
   let k = 0;
-  for (let i = 0; i < net.nNodes; i++) if (net.project.hasQ[i] || net.outline?.has[i]) k++;
+  for (let i = 0; i < net.nNodes; i++) {
+    const P = pr.pieceOf[i];
+    if (pr.hasQ[i] || net.outline?.has[i] || (P >= 0 && pr.nets[P] && !withQ.has(P)) || !countsAsStitch(net.graph.nodes[i]) || trav.has(i)) k++;
+  }
   return k >= 0.9 * net.nNodes;
 }
 
@@ -382,7 +397,7 @@ function flatSummary(net: Network, f: FlatBlockResult): BlockSummary {
     buckleFraction: nCourse ? nBuckle / nCourse : 0, compressedFraction: nSolid ? nComp / nSolid : 0, converged: f.converged,
     pinCount: f.pins.length, pinNodes: f.pins.map((p) => p.node),
     flat: {
-      verdict: f.verdict, reason: f.reason, message: f.message, needed: f.needed, neededRound: f.neededRound, s: f.s, rounds: f.rounds,
+      verdict: f.verdict, reason: f.reason, message: f.message, needed: f.needed, neededRound: f.neededRound, s: f.s, natural: f.natural, naturalBound: f.naturalBound, rounds: f.rounds,
       pins: f.pins, pinMode: f.pinMode, repeats: f.repeats, symmetric: f.symmetric, valleys: f.valleys, solves: f.solves.length, ms: f.ms,
     },
   };

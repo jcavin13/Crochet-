@@ -8,7 +8,7 @@ import { colorOf, hasColors } from '../graph/queries';
 import { framePath } from './frames';
 import { boundsUpto } from './layout';
 import { glyph, legendEntries, magicRingGlyph, sampleGlyph, type SymbolOptions } from './symbols';
-import type { ChartLayout, ChartRound } from './types';
+import type { ChartLayout, ChartNode, ChartRound } from './types';
 import type { WedgeView } from './wedge';
 
 const TAU = Math.PI * 2;
@@ -109,6 +109,19 @@ export interface SvgOptions {
   ghost?: boolean;
   /** Yarn colours (`yarnColorsOf(pattern)`): a halo per symbol in its colour and a colour legend. */
   yarn?: YarnColors;
+}
+
+/** Path data of the chain loops of the rounds worked behind (rounds 0..upto), '' if none. */
+export function behindLoopPaths(layout: ChartLayout, upto = Infinity): string {
+  if (!layout.rounds.some((r) => r.behind)) return '';
+  let d = '';
+  for (const sp of layout.spaces) if (sp.kind === 'chsp' && sp.round <= upto && layout.rounds[sp.round]?.behind) d += sp.d;
+  return d;
+}
+
+/** A node of a round worked behind whose glyph has a stem (drawn dashed; chains, dots and a plain sc's cross are only drawn lighter). */
+export function behindDashed(n: ChartNode): boolean {
+  return n.kind === 'stitch' && !(n.symbol.base === 'sc' && n.symbol.legs === 1 && !n.fan);
 }
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -256,6 +269,7 @@ export function chartToSvg(full: ChartLayout, o: SvgOptions = {}): string {
 .sym path{fill:none;stroke:${C.ink};stroke-width:0.065;stroke-linecap:round;stroke-linejoin:round}
 .sym path.f{fill:${C.ink};stroke:none}
 .alt path{stroke:${C.alt}}.alt path.f{fill:${C.alt};stroke:none}
+.bh{opacity:0.5}.bh.dash path{stroke-dasharray:0.14 0.09}
 .lbl{font:600 0.42px system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;fill:${C.ink2};text-anchor:middle;dominant-baseline:central;paint-order:stroke;stroke:${C.bg};stroke-width:0.14px}
 .ttl{font:600 0.7px Georgia,serif;fill:${C.ink}}
 .lg{font:0.42px system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;fill:${C.ink}}
@@ -316,13 +330,22 @@ export function chartToSvg(full: ChartLayout, o: SvgOptions = {}): string {
       out.push(`<path data-color="${esc(h.key)}" d="${h.d}" fill="none" stroke="${h.hex}" stroke-width="0.34" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.9"/>`);
     }
   }
-  for (const n of layout.nodes) {
+  // the chain loops of a round worked behind: their course drawn faintly, so a loop that passes
+  // behind the front layer reads as one loop
+  const behindLoops = behindLoopPaths(layout, upto);
+  if (behindLoops) out.push(`<path data-behind="1" d="${behindLoops}" fill="none" stroke="${C.ink3}" stroke-opacity="0.45" stroke-width="0.03" stroke-dasharray="0.1 0.1" stroke-linecap="round"/>`);
+  // (a layer behind is drawn first, under the rest)
+  const anyBehind = layout.rounds.some((r) => r.behind);
+  const order = anyBehind ? [...layout.nodes.filter((n) => n.behind), ...layout.nodes.filter((n) => !n.behind)] : layout.nodes;
+  for (const n of order) {
     if (n.round > upto) continue;
     const lvl = W8 ? W8.inside[n.id] : 2;
     if (lvl === 0 && !ghost) continue;
     const g = glyph(n, o.symbols);
     const alt = !o.mono && n.round % 2 === 1 ? ' alt' : '';
-    out.push(`<g class="sym${alt}" data-sym="${esc(n.symbol.key)}" data-node="${n.id}"${lvl === 2 ? '' : ` opacity="${lvl === 1 ? 0.4 : 0.12}"`}>${g.stroke ? `<path d="${g.stroke}"/>` : ''}${g.fill ? `<path class="f" d="${g.fill}"/>` : ''}</g>`);
+    // a round worked behind (notation.md 3.13): a layer behind — lighter, its stems dashed
+    const bh = n.behind ? (behindDashed(n) ? ' bh dash' : ' bh') : '';
+    out.push(`<g class="sym${alt}${bh}" data-sym="${esc(n.symbol.key)}" data-node="${n.id}"${lvl === 2 ? '' : ` opacity="${lvl === 1 ? 0.4 : 0.12}"`}>${g.stroke ? `<path d="${g.stroke}"/>` : ''}${g.fill ? `<path class="f" d="${g.fill}"/>` : ''}</g>`);
   }
   if (showLabels) {
     if (W8) {

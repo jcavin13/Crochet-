@@ -1,0 +1,19 @@
+Title:      No. 19 (tidy of wheels): one wheel
+Book:       Instructions for Crochet Work. Illustrated (cover: A Lady's Book on Crochet Work)
+Author:     Mrs. Livetta White (editor)
+Year:       1888 ("Copyright: 1888"; title page "1888")
+Publisher:  Western Lace Manufacturing Co., 218 State Street, Chicago
+Section:    printed p. 15 (PDF p. 21), "No. 19." (the OCR layer reads the caption as "No. 111"; the page image shows "No. 19.")
+Source:     Internet Archive scan, identifier instructionsforc00whit (https://archive.org/details/instructionsforc00whit), supplied as a PDF by the repository owner; the PDF is not redistributed here
+Retrieved:  2026-12-04 (read from the owner-supplied PDF; OCR corrected against the page image rendered at 300 dpi)
+Public domain: published 1888 (before 1929)
+---
+No. 19.
+Make 8 ch. join in a ring.
+1st Row: Ch. 3 d. c. 24 times into ring, join to top of 3d chain.
+2d Row: Ch. 5 d. c. into same stitch, * ch. 1 d. c. into second stitch, ch. 1 d. c. into same stitch. Repeat from * until you have 12 v shaped holes.
+3d Row: Ch. 2 * d. c. into first v shaped hole, ch. 4 s. c. into top of double crochet below first stitch of 4 chain, ch. 4 s. c. into same place, ch. 4 s. c. into same place, ch. 2 s. c. under chain between v shaped holes. Repeat from * all around.
+4th Row: Ch. 7 s. c. into top of each leaf all around wheel.
+5th Row: Ch. 3 d. c. into each stitch of chain all around.
+6th Row: Ch. 5 d. c. into same stitch, ch. 3 d. c. into 4th stitch, * ch. 2 d. c. into same stitch, ch. 3 d. c. into 4. Repeat from * until you have 24 v shaped holes.
+7th Row: ch. 2 d. c. into first v shaped hole ch. 4. This row is same as 3d row, and finishes the wheel. Each wheel is joined together by 3 little leaves on last row while making little leaves, and are joined so as to leave 12 little leaves in centers on each wheel for center joinings. The center joinings are made same as 1st, 2d and 3d row of wheel and joined by little leaves while making.

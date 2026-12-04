@@ -159,3 +159,93 @@ What this does **not** fix: the free 3D sim (still the classifier, unchanged) an
 count rule (still calls several real doilies "ruffle"); the blocking verdict's evidence is thin
 (section 6 of `docs/sim_corpus_report.md`), and the hyperbolic plane (28 % needed) sits close to
 the 20 % line that the vintage rosette-8 (18 %) sits below.
+
+## 7. Second pass (2026-12-04): crossing fans, "pinned to 85 %", projects
+
+User feedback P6–P8 on the §7 blocked view. Measured with the TypeScript solver on the whole corpus
+(numbers from one machine; relaxed states differ slightly between CPUs).
+
+### P6 Fans overlapping, rosette-8 as a straight-edged star — root causes
+
+1. **Fans drawn on the flatness circle.** E2 drew every round at the flatness rule's radius ρ_r.
+   A full fan (rosette-8 Rnd 6, 9, 12: `(dc, ch 1) × n` into one loop) carries 47–64 % more stitch
+   length than that circle, so the reference start squeezed it 33–41 % and the stitches crossed
+   when it was pinned. Now **E3b** stands such a run up as a scallop whose arc length equals its
+   rest length (one bisection per fan).
+2. **Chain loops drawn by rise, not by length.** A loop hung as the flatness rule's rise arc,
+   unrelated to its chain count, so long loops started slack or overstretched. Now **E3a**: a taut
+   bump between its two feet, fitted to its rest length.
+3. **The star shape is a pull-out, not a start problem.** Rosette-8's Rnd 3 is marginally too full
+   (count rule +16 %; ~10–11 % compression in the plane against `compression_tol` 0.10), so the
+   search must pull past the size where the pins are taut; every outer ch-17 loop then goes straight
+   between pins. With the new start it is pinned to 103 % (was 118 %): needed 12 % (was 18 %), still
+   *firm pinning*. The remaining straightness is real for this pattern at this tolerance; a softer
+   look would need a different compression tolerance for interior rounds (decision D2 keeps the
+   analytic rule as it is; not changed).
+4. **Picot rosette = hexagon.** `detectPolygon` (core/graph) takes the Beeton picot rosette's
+   6-fold repeat for a hexagon, so it gets the N10 polygon metric and an outline (E1) layout; its
+   standing `(dc, ch 11, dc)` loops then lie flat along the "edges" and cross 18.8 % of Rnd 4 (fold
+   line 20 %). A trial rule that stood those loops up (E1b) made it fold (22.9 %) because it fights
+   the polygon metric the rest lengths come from, so it was dropped. Fixing the detection (graph
+   layer) is the real cure; the piece is kept out of the reference fixtures because one more
+   crossing pair flips its verdict.
+
+Max course crossing per round after pinning (fold line 20 %):
+
+| piece | before | after |
+|---|---|---|
+| Beeton rosette-8 | 5.4 % Rnd 10 (s 1.18) | 6.3 % Rnd 10 (s 1.03) |
+| Beeton petal-rosette-6 | 5.6 % Rnd 6 | 1.5 % Rnd 4 |
+| Beeton picot-rosette-6 | 14.6 % Rnd 4 (s 0.85) | 18.8 % Rnd 4 (s 0.94) — open, see 4 |
+| Beeton star-16 | 3.4 % Rnd 3 | 3.4 % Rnd 3 |
+| Beeton rosette-6 | 8.4 % | 3.9 % |
+| Beeton trefoil-3 | 8.5 % | 4.2 % |
+| Beeton petal-5 | 6.7 % | 5.6 % |
+| Priscilla star-medallion-8 | 9.5 % | 9.5 % |
+
+### P7 "Pinned to 85 %" — root cause and change
+
+The old search took the smallest s in [0.85, 1.35] with no round compressed by more than 10 %. In
+the plane a course that bulges or zigzags hides its compression, so nearly every piece — even the
+solid sc circle — came out at s_min = 0.85, i.e. pinned 15 % *inside* its drawing, and lace
+crumpled. The flatness verdict rule (D2) is unchanged; what changed is which size is shown:
+
+* **Natural size** (§7.3): the smallest s at which the pins are taut — they pull outward with at
+  least the force that stretches a chain by `taut_strain` = 0.02 (computed from dE/ds through the pin
+  targets). s* = the natural size unless a round is still compressed there, then the smallest
+  larger s that is not.
+* Solid pieces now pin at their drawn size: flat sc circle 1.005, flat dc circle 0.998, granny
+  square 1.016, hexagon 1.011. Lace: simple doily 0.955, sunburst 0.974, spiderweb 0.869.
+* Lace whose natural size is below 0.85 still stops at s_min (star-16, flower-4, rosette-6, Irish
+  doily, star-medallion: with s_min 0.6 their natural sizes are 0.76–0.81, so the reference still
+  overstates them by up to ~25 %: spines and bridging chains drawn stretched). Lowering s_min was
+  tried and loosened the cone / cup verdicts (cone 47 % → 15 %), so s_min stays 0.85; the readout
+  now says so honestly: "pinned out to 85 % of the chart size, the smallest tried; it comes taut
+  smaller still", or "… ; taut at 92 %" when s* lies above the natural size.
+
+### P8 Projects
+
+Projects used §7 only when ≥ 90 % of nodes had an assembled reference position (N15), so projects
+of circles or undetected motifs fell back to §6. Now **E6b** draws such a piece by its own reference
+embedding and places it rigidly on its joins, and usability counts nodes covered by E6b, slip
+stitches/chains and travel nodes too.
+
+| project | before | after |
+|---|---|---|
+| circle-trio-coasters | §6 (0 % ref) | §7 blocks flat 1 %, s 1.005 |
+| Priscilla square-medallion strip | §6 (0 % ref) | §7 blocks flat 3 %, s 1.033 |
+| granny-blanket 3×3 | §7 92 % | §7 blocks flat 1 % |
+| hexagon-honeycomb cushion | §7 93 % | §7 firm 14 % |
+| solid-squares whipstitched | §7 will not (25 % cross) | §7 blocks flat 2 % |
+| white tidy four squares | §6 (55 %) | §6 — open: its assembled reference turns the squares 45° and its seams span gaps (project assembly, not blocking) |
+
+### Verdicts (after; before in brackets where changed)
+
+The 13 original vintage doilies: rosette-11 blocks 8 %, rosette-4 5 %, rosette-6 1 %, rosette-8
+firm 12 % (18 %), star-16 5 % (4 %), trefoil-3 2 %, wheel-10 blocks 1 % (firm 10 %), Dillmont star
+2 %, Kerzman rosette 0 %, Lambert star firm 11 % (13 %), Irish doily 7 %, plate doily 1 %,
+star-medallion 2 %. The other single-piece vintage doilies of the earlier corpus all block flat
+(fan-rosette 1 %, flower-4 0 %, petal-5 2 %, petal-rosette 0 %, picot-rosette 1 %, wheel-24 0 %,
+cosy 0 %). Unchanged: cup basket will not (61 %), ruffle shell doily will not (folds, 42 %),
+hyperbolic plane will not (28 %, s 1.28), cone will not (47 %), sphere will not. No threshold moved;
+one new constant, `blocking.taut_strain` 0.02.

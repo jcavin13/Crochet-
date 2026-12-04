@@ -139,17 +139,28 @@ Rules E1–E6 (`crolab/embedding.py` docstring, normative):
   of each node: σ = −1 when the wrapped angle steps between consecutive anchors sum negative, φ the
   circular mean of θ_a − σ·2π·u_i.
 * **E3** radial deviation dev: a node inherits the mean dev of its placed anchors in other courses;
-  the chains of a chain space of its own round lie at r_r + dev with dev interpolated between the
-  loop's two end nodes plus rise·(π/2·sin πt − 1) (rise = r_r − ρ_r, t = (k + ½)/m); a picot adds its
-  reach (chains·w_ch/2) to the last non-picot node's dev; a turning-chain run stands as a column from
-  ρ_{r−1} to the node after it.
+  then per round **E3a** the chains of a chain loop of its own round hang between the loop's two end
+  nodes as a *taut* bump R_a + (R_b − R_a)t + B·sin πt (t = (k − ½)/m), B fitted (bisection) so the
+  polyline end–chains–end is as long as its course rest lengths, not the flatness rule's rise (a
+  loop whose end is in another course, a spiral's last one, keeps rise·(π/2·sin πt − 1), rise =
+  r_r − ρ_r); **E3b** a fan — ≥ 3 consecutive stitches whose first legs go into one chain space —
+  stands as a scallop dev += H·sin(π(k + ½)/m), H fitted the same way (0 when the run's arc is
+  already as long as its rest length); a picot adds its reach (chains·w_ch/2) to the last non-picot
+  node's dev; a turning-chain run stands as a column from ρ_{r−1} to the node after it. (Before E3a/b
+  the rounds were drawn at the flatness rule's circumference, so a full fan — Beeton rosette-8 Rnd 6,
+  9, 12: 47–64 % more stitch length than its circle — was squeezed 33–41 % in the start and its
+  stitches crossed when pinned; `docs/blocking_research.md` §P6.)
 * **E4** spines (N5) and pointed loops (N6) by their own layouts from their base, u = radial.
 * **E5** magic-ring particles at the centre; every remaining particle by the harmonic (Tutte /
   force-density) solve over all springs with weights k/L, the placed ones fixed, plus a 1e-9 pull to
   the centroid of the placed ones (an exact sparse solve in the lab, conjugate gradients to 1e-14 in
   the app).
-* **E6** projects: the assembled reference (N15) and the border's layout; the rest by E5. (The viewer
-  uses §7 for a project only when ≥ 90 % of its nodes have a reference position; otherwise §6.)
+* **E6** projects: the assembled reference (N15) and the border's layout; **E6b** a piece with no
+  reference position at all (a circle, a motif whose outline is not detected) by its own reference
+  embedding, moved rigidly onto its joins (≥ 2 join pairs: least-squares fit; 1: turned to face away
+  from the other piece; none: its `place`, else 20 mm right of the rest); the rest by E5. (The
+  viewer uses §7 for a project when ≥ 90 % of its nodes are *covered*: a reference position, or in
+  a piece placed by E6b, or not counting (slip stitches, chains) or travel; otherwise §6.)
 
 Fold-free check (`embedding_issues`): no two course segments of one course cross (spines and pointed
 loops left out); every stitch-counting node of a circular piece lies at least as far from the centre
@@ -180,8 +191,20 @@ and of its stitches' wales; rounds whose stitches are all worked into a ring are
 (their stitches slide on the ring, a compliance the network lacks). Compression C(s) = the largest
 judged round course compression; stretch S(s) = the largest judged round course stretch.
 
-s* = the smallest s in [`s_min`, `s_max`] with C(s) ≤ `compression_tol` (s = 1 first; then s_min,
-or s_max; then `search_steps` bisection steps, each warm-started). needed = max(s* − 1, S(s*)).
+Natural size and s*. The *pin pull* f(s) = (dE/ds)/Σ|T − c| (E the network energy of the relaxed
+state, the derivative through the pin targets: Σ_pins ∂E/∂x_p·(T_p − c)) is the mean outward force
+a pin holds; the pins are *taut* when f ≥ k_course·stiffness(ch)·`taut_strain` (the force that
+stretches a chain by taut_strain = 0.02). The natural size s_n = the smallest s in [`s_min`,
+`s_max`] at which they are taut: solve s = 1; if taut, solve s_min (taut there: s_n = s_min, bound
+"min") else bisect down; if not taut at 1, solve s_max (still not taut: s_n = 1, bound "ref") else
+bisect up; `search_steps` warm-started steps each. Then s* = s_n when C(s_n) ≤ `compression_tol`;
+else the smallest s in (s_n, `s_max`] with C(s) ≤ compression_tol (s_max first — still compressed:
+no s*, "will not block flat" — then `search_steps` bisection steps). needed = max(s* − 1, S(s*)).
+(Before 2026-12-04 the search took the smallest s with C ≤ tol, which for nearly every piece was
+s_min = 0.85: in the plane a bulging course hides its compression, so lace was shown pinned 15 %
+inside its natural size and crumpled; `docs/blocking_research.md` §P7.) The readout states s* as a
+share of the chart size and where the pins come taut ("pinned out to 103 % of the chart size; taut
+at ≤ 85 %"; "… the smallest tried; it comes taut smaller still" when s* = s_n = s_min).
 
 * **will not block flat** — C(s_max) > compression_tol ("Rnd k stays N % too full even when pinned
   out: it would ruffle"); or more than `fold_tol` of a round's fabric course segments cross in the
@@ -191,7 +214,8 @@ or s_max; then `search_steps` bisection steps, each warm-started). needed = max(
 * **blocks flat** — otherwise.
 
 Thresholds in `sim_config.json` `blocking` (compression_tol 0.10 = the count rule's tol; t1 0.10,
-t2 0.20, fold_tol 0.20, deep_relief 0.35 — the last three were set after looking at the corpus:
+t2 0.20, fold_tol 0.20, deep_relief 0.35, taut_strain 0.02 — fold_tol,
+deep_relief and t1/t2 were set after looking at the corpus:
 `docs/sim_corpus_report.md`, decision 39).
 
 ### 7.4 On a table (viewer only, TypeScript only)

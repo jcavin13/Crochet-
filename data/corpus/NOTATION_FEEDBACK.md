@@ -443,3 +443,96 @@ Vintage ledger (`VINTAGE_NOTES.md`, both batches) — candidates whose recorded 
   that wrote "2 dc into each loop" of a chain ring as `N dc in ring` can now be made faithful.
 * **Branches back to the spine**: Beeton No. 247 Stars in Crochet (one star; the arrangement stays
   J1).
+
+# Vintage transcription, batch 3 (2026-12-04)
+
+Seven pieces that notation 3.13 unblocked (`VINTAGE_NOTES.md`, batch 3 table and ledger). Four of
+them depend on 3.13: `dc in next st of Rnd N` (Beeton D'Oyley 5 Nos. 2 and 6, D'Oyley 1 No. 2,
+Clark No. 221), `tr in next picot` / `sc in next picot` / `sk next picot` (Beeton No. 276, 1888
+No. 19 wheel), `in 1st ch of ring`, `dc in 6th ch of same sp`, `dc in each ch of next ch-7 sp`
+(No. 276, No. 19 wheel). Repros below were checked with `npx tsx scripts/check.ts` on 2026-12-04.
+
+## K1. `sk next st of Rnd N` is a syntax error (bug)
+
+3.13 says skips take a round reference, but the parser stops at `of`:
+
+```
+title: k1
+terms: US
+Rnd 1: ch 4, join to form ring, ch 3 (counts as dc), 11 dc in ring, join. (12)
+Rnd 2: ch 1, sc in each st around, join. (12)
+Rnd 3: ch 3 (counts as dc), sk next st of Rnd 1, *ch 2, dc in next st of Rnd 1* x10, ch 2, join. (11 dc)
+```
+
+→ `5:40 error E_SYNTAX expected "," before the next item but found "of"`. Worked round in Clark
+No. 221 by rotating the round so it starts with the earlier-round stitch.
+
+## K2. `same sp` after slip stitches into chains of that space means the last chain (bug or gap)
+
+Beeton's "slip stitch into 3 loops of the 9 chain, 5 long into the same 9 chain" (D'Oyley 1 No. 1):
+
+```
+title: k2
+terms: UK
+Rnd 1: ch 8, ss in first ch to form ring, *dc in ring, ch 9* x8, ss in first st.
+Rnd 2: ss in 1st ch of next ch-9 sp, ss in next 2 ch, 5 tr in same ch-9 sp, *5 tr in next ch-9 sp* x7, ss in first st.
+```
+
+The 5 tr go into chain #12 (the third chain), not round the loop; `same ch-9 sp` should mean the
+space the chains belong to. Worked round by leaving the travel stitches out.
+
+## K3. In a round of slip stitches and chains every chain run is a turning chain (gap)
+
+Clark No. 221 Round 6 ("sl-st ... ch 5 ... sl-st ...") has no tall stitch, so each `ch 5` is read
+as a turning chain and the round makes no spaces; a plain `join` then has no first stitch:
+
+```
+title: k3
+terms: US
+Rnd 1: ch 4, join to form ring, ch 1, 12 sc in ring, join. (12)
+Rnd 2: *sl st in next st, ch 5, sk next 2 sts* x4, join. (4 ch-5 sps)
+```
+
+→ `E_NO_TARGET "first stitch" — this round has no stitch yet`; with `sl st in first st of Rnd 1`
+instead of `join` → `E_COUNT_MISMATCH ... makes 0 ch-5 sps`. Worked round with `ch 5 (loop)` on
+every run and `join with sl st in first st of Rnd 4`. A chain run that is followed by more
+stitches in the same round (here the next sl st) should not be a turning chain.
+
+## K4. Only the first chain-from-hook run of a round gets its skipped chain marked `tch` (bug)
+
+```
+title: k4
+terms: US
+Rnd 1: ch 8, join to form ring, ch 1, 8 sc in ring, join. (8)
+Rnd 2: *ch 4, sc in 2nd ch from hook, sc in next 2 ch, sc in next st* x8, join. (32)
+```
+
+Node dump: in the first petal the skipped chain has `role: tch`, in petals 2-8 it has none, so the
+eight petals are not alike and the symmetry panel reports "C1, no repeat" for
+`vintage-beeton-doyley-star-petals-8.cro` (petals worked from the hook in Rounds 2, 4, 6, 8).
+
+## K5. The other side of a chain made in an earlier round (blocked 5 in batch 3)
+
+Leaves and points made on a chain in one round and finished down the other side in a later
+round: Kerzman No. VI Rosette Round 5 ("1 s.c. in the first 10 of the next 11 ch.st. of the last
+round"), 1888 No. 21 Mat ("d. c. up opposite side of chain"), Beeton D'Oyley 5 Nos. 4 and 5, No.
+247 Stars. 3.13 reaches stitches of an earlier round and the chains of a space, but not the
+unworked side (bottom loops) of a chain run. Wanted: `sc in other side of next 10 ch of Rnd 4` or
+the same with a named chain.
+
+## K6. Between two stitches (Clark No. 221)
+
+"1 sl-st between 3rd and 4th d" (Round 6) still has no form (V9); placed in the 4th sc.
+
+## K7. Smaller points
+
+* Ledger note: the 1888 wheel the 3.13 list calls "No. 111" is No. 19 (OCR misreading of the
+  caption).
+
+## K8. Charts of hook-worked petals and layered tiers (app, not notation)
+
+All seven render in the chart view. Two read badly against the engravings: in
+`vintage-beeton-doyley-star-petals-8` the petals worked from the hook are drawn as long radial
+spikes, and in `vintage-beeton-doyley-layered-rose-6` the six tiers of petals overlap in a spiral
+instead of lying in rings behind one another (the loop rounds sit behind the petals). The other
+five look like their engravings or photo. The simulation survey passes for all seven.

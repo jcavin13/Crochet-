@@ -23,10 +23,20 @@ E2  Circular pieces (no outline): every closed course (a round worked in the rou
     angle steps between consecutive pairs (node order) are negative, else +1;
     phi_g = atan2(sum sin(theta_a - sigma 2 pi u_i), sum cos(...)). No pair: sigma = 1, phi = 0.
 E3  Radial deviation dev (the shape of the edge, in mm): a node with real anchor particles placed in
-    other courses inherits the mean dev of those anchors; the chains of a chain space of its own
-    round lie between the two nodes either side of the loop, dev interpolated linearly between
-    theirs plus the loop's rise  (r_r - rho_r) * pi/2 * sin(pi t),  t = (k + 1/2)/m for chain k of
-    m; a picot takes the dev of the last non-picot node before it in its course plus its reach
+    other courses inherits the mean dev of those anchors. Then, per round, in this order:
+E3a chain loops: the chains of a chain space of its own round whose two end nodes a, b (the nodes
+    either side of the loop) are in the course hang between them as a taut bump: chain k (1..m) at
+    radius  R(B, k) = R_a + (R_b - R_a) t_k + B sin(pi t_k),  t_k = (k - 1/2)/m  (t = 0 at a, 1 at b),
+    R_x = R_g + rise_x + dev_x, with B the length fit of the loop: the bump height in [0, A/2] at
+    which the polyline a, chains, b (at their angles theta) is as long as A = the sum of its course
+    rest lengths (a missing spring: one chain width); 60 bisection steps; B = 0 when the straight
+    polyline is already as long. The chains get rise = r_r - rho_r and dev = R(B, k) - R_g - rise.
+    A loop with an end node in another course (a spiral's last loop) keeps the flatness rule's arc:
+    dev interpolated linearly between the ends' plus  rise (pi/2 sin(pi t) - 1),  t = (k + 1/2)/m.
+E3b fans: a run of >= 3 consecutive nodes of the course whose first legs go into the same chain
+    space (counting stitches) stands as a scallop: dev_k += H sin(pi (k + 1/2)/m), H the length fit
+    of the run's polyline to its course rest length (as E3a, from the run's radii so far).
+    A picot takes the dev of the last non-picot node before it in its course plus its reach
     (chains * w_ch / 2); the chains of a turning chain (not a counts-as top) stand as a column:
     chain k of a run of m at radius  R_lo + (R_g + dev_next - R_lo) * k / (m + 1),  R_lo = rho of the
     round before (0 for the first), dev_next the dev of the node after the run. Everything else: 0.
@@ -36,7 +46,15 @@ E5  Magic-ring particles go to the centre (circular pieces). Every particle stil
     by the harmonic ("Tutte" / force-density) solve with the placed ones fixed: x_p = sum_q w x_q /
     sum_q w over the springs p-q between included particles, w = k / L (an exact sparse solve).
 E6  Projects: the assembled reference (pieces' layouts in the assembly frame, N15) and the border's
-    layout where they exist; every other node filled by E5.
+    layout where they exist.
+E6b A piece of a project none of whose nodes has a reference position (a circle, a motif whose
+    outline is not detected) is drawn by its own reference embedding (E1-E5 on the piece's network)
+    and put in place rigidly by its join points: pairs (piece-local position of the joining node, or
+    of the nearest earlier node of the piece with one; placed anchor in another piece). >= 2 pairs:
+    the least-squares rigid fit (no reflection); 1 pair: translated onto it and turned so that the
+    join point faces away from the other piece's centroid; none: the piece's `place` if any, else
+    20 mm to the right of everything placed (centred on its mean height). Pieces in piece order.
+    Every node still unplaced is filled by E5.
 """
 from __future__ import annotations
 
@@ -110,6 +128,7 @@ def reference_embedding(net: Network, upto_round: int | None = None) -> Embeddin
                 if inc[i] and not placed[i] and o.has[i]:
                     P[i] = (o.qx[i], o.qy[i])
                     placed[i] = True
+        _project_piece_layouts(net, inc, P, placed)
     elif net.outline is not None:
         kind = "outline"
         o = net.outline
@@ -117,7 +136,6 @@ def reference_embedding(net: Network, upto_round: int | None = None) -> Embeddin
             if inc[i] and o.has[i]:
                 P[i] = (o.qx[i], o.qy[i])
                 placed[i] = True
-        _standing_loops(net, inc, P, placed)
     else:
         _circle_layout(net, inc, P, placed)
         for p in net.virtual_space:
@@ -382,80 +400,72 @@ def _fan_space(net: Network, i: int) -> int:
     return int(a["space"]) if "space" in a and g.spaces[a["space"]]["kind"] == "chsp" else -1
 
 
-STANDING_MIN = 7   # a standing loop has at least this many chains (shorter: corners, granny `(3 dc, ch 2, 3 dc)`)
+def _project_piece_layouts(net: Network, inc: np.ndarray, P: np.ndarray, placed: np.ndarray) -> None:
+    """E6b: pieces of a project without an assembled reference, by their own reference embedding put
+    in place by their join points (TypeScript `projectPieceLayouts`; module docstring)."""
+    from .project import Rigid, apply_rigid, fit_rigid, place_rigid
+    pr, n = net.project, net.n_nodes
+    for pn in pr.nets:
+        if pn is None:
+            continue
+        ids = pn.view["nodes"]
+        if any(pr.has_q[gid] for gid in ids):
+            continue
+        E = reference_embedding(pn.net).P
+        local = pn.view["local"]
 
-
-def _standing_loops(net: Network, inc: np.ndarray, P: np.ndarray, placed: np.ndarray) -> None:
-    """E1b standing loops of an outline piece (see the module docstring)."""
-    g, n = net.graph, net.n_nodes
-    w_ch = float(net.params.width("ch"))
-    ids = [i for i in range(n) if inc[i] and placed[i]]
-    if not ids:
-        return
-    cx = sum(P[i, 0] for i in ids) / len(ids)
-    cy = sum(P[i, 1] for i in ids) / len(ids)
-
-    def ok(i: int) -> bool:
-        return 0 <= i < n and bool(inc[i]) and bool(placed[i])
-    for sp in g.spaces:
-        if sp["kind"] != "chsp" or len(sp["chains"]) < STANDING_MIN:
-            continue
-        a, b = sp["chains"][0] - 1, sp["chains"][-1] + 1
-        if not ok(a) or not ok(b) or not all(ok(c) for c in sp["chains"]):
-            continue
-        fa = g.nodes[a]["into"][0] if g.nodes[a]["into"] else None
-        fb = g.nodes[b]["into"][0] if g.nodes[b]["into"] else None
-        if not fa or not fb:
-            continue
-        if not (("space" in fa and "space" in fb and fa["space"] == fb["space"]) or ("node" in fa and "node" in fb and fa["node"] == fb["node"])):
-            continue
-        ox, oy = (P[a, 0] + P[b, 0]) / 2, (P[a, 1] + P[b, 1]) / 2
-        ux, uy = ox - cx, oy - cy
-        hu = math.sqrt(ux * ux + uy * uy)
-        if not hu > 1e-9:
-            continue
-        ux, uy = ux / hu, uy / hu
-        vx, vy = -uy, ux
-        sg = -1.0 if (P[b, 0] - P[a, 0]) * vx + (P[b, 1] - P[a, 1]) * vy < 0 else 1.0
-        m = len(sp["chains"])
-        rho = _rest_of(net, [a] + list(sp["chains"]) + [b], w_ch) / TAU
-        qx, qy = ox + rho * ux, oy + rho * uy
-        for q, c in enumerate(sp["chains"]):
-            psi = TAU * (q + 1) / (m + 1)
-            P[c, 0] = qx - rho * math.cos(psi) * ux - sg * rho * math.sin(psi) * vx
-            P[c, 1] = qy - rho * math.cos(psi) * uy - sg * rho * math.sin(psi) * vy
-        last = -1
-        for i in range(n):
-            if not ok(i):
+        def loc(l: int):
+            return None if np.isnan(E[l, 0]) else (float(E[l, 0]), float(E[l, 1]))
+        piece = pr.pieces[pn.piece]
+        A, B, other = [], [], []
+        for i in range(piece["firstNode"], piece["lastNode"] + 1):
+            j = i
+            while j >= piece["firstNode"] and j not in local:
+                j -= 1
+            if j < piece["firstNode"]:
                 continue
-            nd = g.nodes[i]
-            f = nd["into"][0] if nd["into"] else None
-            if g.counts_as_stitch(i) and f and "space" in f and f["space"] == sp["id"]:
-                px = py = h = 0.0
-                kk = 0
-                for x in net.anchor_particles[i]:
-                    if ok(x):
-                        px += P[x, 0]
-                        py += P[x, 1]
-                        L = _wale_rest(net, i, x)
-                        h += float(net.height[i]) if L is None else L
-                        kk += 1
-                if not kk:
-                    last = -1
+            q = loc(local[j])
+            if q is None:
+                continue
+            for p in net.anchor_particles[i]:
+                if p >= n or pr.piece_of[p] == pn.piece or not placed[p] or not inc[p]:
                     continue
-                px, py, h = px / kk, py / kk, h / kk
-                dx, dy = px - qx, py - qy
-                d = math.sqrt(dx * dx + dy * dy) or 1.0
-                P[i, 0], P[i, 1] = px + h * dx / d, py + h * dy / d
-                last = i
-            elif nd["type"] == "picot" and last >= 0 and i == last + 1:
-                dx, dy = P[last, 0] - qx, P[last, 1] - qy
-                d = math.sqrt(dx * dx + dy * dy) or 1.0
-                reach = nd.get("chains", 3) * w_ch / 2
-                P[i, 0], P[i, 1] = P[last, 0] + reach * dx / d, P[last, 1] + reach * dy / d
-                last = i
+                A.append(q)
+                B.append((float(P[p, 0]), float(P[p, 1])))
+                other.append(int(pr.piece_of[p]))
+        pts = [loc(l) for l in range(len(ids))]
+        pts = [q for q in pts if q is not None]
+        if not pts:
+            continue
+        cx = sum(q[0] for q in pts) / len(pts)
+        cy = sum(q[1] for q in pts) / len(pts)
+        if len(A) >= 2:
+            T = fit_rigid(A, B, False)
+        elif len(A) == 1:
+            on = [p for p in range(n) if placed[p] and inc[p] and pr.piece_of[p] == other[0]]
+            ox = sum(P[p, 0] for p in on) / (len(on) or 1)
+            oy = sum(P[p, 1] for p in on) / (len(on) or 1)
+            a0 = math.atan2(A[0][1] - cy, A[0][0] - cx)
+            a1 = math.atan2(oy - B[0][1], ox - B[0][0])
+            c, sn = math.cos(a1 - a0), math.sin(a1 - a0)
+            T = Rigid(c, sn, B[0][0] - (c * A[0][0] - sn * A[0][1]), B[0][1] - (sn * A[0][0] + c * A[0][1]), False, 0.0)
+        elif piece.get("place"):
+            T = place_rigid(None, (cx, cy), piece["place"])
+        else:
+            on = [p for p in range(n) if placed[p] and inc[p]]
+            if on:
+                xmax = max(P[p, 0] for p in on)
+                ymid = sum(P[p, 1] for p in on) / len(on)
+                xmin = min(q[0] for q in pts)
+                T = Rigid(1.0, 0.0, float(xmax - xmin + 20), float(ymid - cy), False, 0.0)
             else:
-                last = -1
+                T = Rigid()
+        for l, gid in enumerate(ids):
+            q = loc(l)
+            if q is None or not inc[gid] or placed[gid]:
+                continue
+            P[gid] = apply_rigid(T, q[0], q[1])
+            placed[gid] = True
 
 
 def _frame(o: np.ndarray) -> tuple[np.ndarray, np.ndarray]:

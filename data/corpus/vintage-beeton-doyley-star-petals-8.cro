@@ -1,0 +1,20 @@
+# Vintage transcription (public domain). Verbatim source: sources/vintage-beeton-doyley-star-petals-8.txt
+title: D'Oyley No. 5, pattern No. 2: eight-point star of petals in four tiers (Beeton's Book of Needlework)
+terms: UK
+yarn: Walter Evans and Co.'s Boar's Head cotton No. 20
+hook: not stated
+params: thread-10_1.5mm
+source: Beeton's Book of Needlework, Ward, Lock, and Tyler, London, 1870, pp. 249-250, D'Oyley No. 5 (illustration 266), pattern No. 2 (Internet Archive krl00402947, PDF pp. 271-272)
+license: Public domain (published 1870)
+notes: One of the motifs sewn together into D'Oyley No. 5 ("Two of these patterns will be required"); transcribed alone as a complete 10-round piece. Four tiers of eight pointed petals: each petal is worked on its own chain from the hook ("6 chain, miss the 1st, then work into successive loops ..."), and every odd round goes back behind the petals into the double crochet of the odd round before ("1 double crochet into the 1 in 1st round"), so it uses the earlier-round targets of notation 3.13 (`dc in next st of Rnd 1`) and petals worked from the hook inside a round. Terminology: Beeton's own "Crochet Instructions" (pp. 185-192) name the stitches slip stitch, double stitch, long double, treble, long treble and double long treble, but the d'oyley patterns use the older English names "single crochet", "double crochet", "long" and "double long". Read as: single crochet = slip stitch (ss), double crochet = UK dc (US sc), long = UK treble (US dc; the Victorian "long stitch"), double long = UK double treble (US tr). The patterns never define "long" or "double long"; the reading follows the 1840s-1870s English usage and is an inference, not a definition found in the book (as in every Beeton file of the corpus). Kept in UK terms (dc, tr, dtr, ss, miss). The book gives no instruction for ending rounds, so the rounds are worked as an unjoined spiral, as written, and only the last round is closed with ss. Choices: (1) Round 1 "1 double crochet, 5 chain, repeat 7 times more" after uniting the ring: dc in ring. (2) Round 2 "1 double crochet into the 1 double crochet in 1st round": Round 1 is the round just finished, so this is the next dc of Round 1; the 5-chain loops of Round 1 are left empty, as written (they lie under the petals). (3) Round 8 is printed without its closing "1 double crochet into the 6 chain, repeat"; it is read like Rounds 2, 4 and 6 (each petal anchored in the next loop of the round below, eight petals), and "Round 10: Same as 8th" likewise. (4) "Round 9: Same as 7th": Round 7 goes into the dc of Round 5; Round 9 is read as going into the dc of Round 7, as every odd round goes into the odd round before it (the literal alternative, a second loop on the dc of Round 5, would leave the loops of Round 7 under nothing). Petal heights grow with the rounds as printed: 2 dc + 3 tr (Round 2), 2 dc + 3 tr + 1 dtr (Rounds 4, 6), 2 dc + 3 tr + 2 dtr (Rounds 8, 10). Arithmetic: 8 dc + 8 ch-5; 48; 8 + 8 ch-5; 56; 8 + 8 ch-5; 56; 8 + 8 ch-6; 64; 8 + 8 ch-6; 64. The original is consistent apart from the shortened Round 8. confidence: medium
+Rnd 1: ch 8, ss in first ch to form ring, *dc in ring, ch 5* x8. (8 dc, 8 ch-5 sps)
+Rnd 2: *ch 6, dc in 2nd ch from hook, dc in next ch, tr in next 3 ch, dc in next st* x8. (48)
+Rnd 3: *dc in next st of Rnd 1, ch 5* x8. (8 dc, 8 ch-5 sps)
+Rnd 4: *ch 7, dc in 2nd ch from hook, dc in next ch, tr in next 3 ch, dtr in next ch, dc in next ch-5 sp* x8. (56)
+Rnd 5: *dc in next st of Rnd 3, ch 5* x8. (8 dc, 8 ch-5 sps)
+Rnd 6: *ch 7, dc in 2nd ch from hook, dc in next ch, tr in next 3 ch, dtr in next ch, dc in next ch-5 sp* x8. (56)
+Rnd 7: *dc in next st of Rnd 5, ch 6* x8. (8 dc, 8 ch-6 sps)
+Rnd 8: *ch 8, dc in 2nd ch from hook, dc in next ch, tr in next 3 ch, dtr in next 2 ch, dc in next ch-6 sp* x8. (64)
+Rnd 9: *dc in next st of Rnd 7, ch 6* x8. (8 dc, 8 ch-6 sps)
+Rnd 10: *ch 8, dc in 2nd ch from hook, dc in next ch, tr in next 3 ch, dtr in next 2 ch, dc in next ch-6 sp* x8, ss in first st. (64)
+Fasten off.

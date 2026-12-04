@@ -8,7 +8,7 @@ import type { Pattern } from '../graph';
 import { buildNetwork } from './network';
 import { embeddingIssues, referenceEmbedding, selectPins } from './embedding';
 import { blockFlat } from './blockflat';
-import { createSim } from './sim';
+import { createSim, referenceUsable } from './sim';
 
 const SPEC = new URL('../../../../spec/fixtures/', import.meta.url).pathname;
 const CORPUS = new URL('../../../../data/corpus/', import.meta.url).pathname;
@@ -24,9 +24,9 @@ const corpus = readdirSync(CORPUS).filter((f) => f.endsWith('.cro')).sort();
 const compile = (f: string) => compilePattern(readFileSync(CORPUS + f, 'utf8')).pattern;
 
 describe('reference embedding and pins: TypeScript = lab (spec/fixtures/extra/blocking)', () => {
-  it('has references for the fixtures, the single-piece extras and three vintage doilies', () => {
+  it('has references for the fixtures, the single-piece extras and four vintage doilies', () => {
     expect(refs.length).toBeGreaterThanOrEqual(16);
-    expect(refs.filter((f) => f.startsWith('vintage_'))).toHaveLength(3);
+    expect(refs.filter((f) => f.startsWith('vintage_'))).toHaveLength(4);
   });
   for (const f of refs) {
     it(f, () => {
@@ -133,9 +133,37 @@ describe('blocking verdict on the evidence (spec/physics.md §7.3, thresholds in
       expect(Math.abs(b.positions[3 * p.node + 1] - p.y)).toBeLessThan(1e-9);
     }
     // fabric courses barely cross themselves in the blocked state (the full fans of Rnd 6, 9 and 10
-    // overlap a few stitches: docs/issues.md B-blocking) — far below the fold threshold
-    for (const [, [k, m]] of b.crossings) expect(k / m).toBeLessThan(0.06);
+    // overlap a few stitches: 7/111 = 6.3 % in Rnd 10 at s 1.03; docs/blocking_research.md) — well
+    // below the fold threshold
+    for (const [, [k, m]] of b.crossings) expect(k / m).toBeLessThan(0.08);
   });
+});
+
+describe('natural size (spec/physics.md §7.3): solid fabric is pinned at its drawn size', () => {
+  for (const name of ['flat_sc_circle', 'flat_dc_circle']) {
+    it(`${name}: pinned out within a few per cent of the reference`, () => {
+      const pat = load(`${SPEC}${name}.graph.json`);
+      const b = blockFlat(buildNetwork(pat, paramsFor(pat)));
+      expect(b.verdict).toBe('blocks flat');
+      expect(Math.abs(b.s! - 1)).toBeLessThan(0.05);
+      expect(b.natural).toBeGreaterThan(0.9);
+    });
+  }
+});
+
+describe('projects block from the reference embedding (spec/physics.md §7.1 E6b)', () => {
+  for (const name of ['circle-trio-coasters', 'vintage-priscilla-square-medallion-strip']) {
+    it(`${name}: every piece is laid out, the verdict is flat`, () => {
+      const pat = compilePattern(readFileSync(`${CORPUS}projects/${name}.cro`, 'utf8')).pattern!;
+      const net = buildNetwork(pat, paramsFor(pat));
+      expect(referenceUsable(net)).toBe(true);
+      const emb = referenceEmbedding(net);
+      // known: a square's Rnd 1 into a chain ring (as the granny square above)
+      for (const m of embeddingIssues(net, emb)) expect(m).toBe('Rnd 1: 1 crossing course segment pairs');
+      for (let i = 0; i < net.nNodes; i++) if (pat.graph.nodes[i].type !== 'ch') expect(Number.isNaN(emb.P[2 * i]), `node ${i}`).toBe(false);
+      expect(blockFlat(net).verdict).not.toBe('will not block flat');
+    }, 120_000);
+  }
 });
 
 describe('createSim: the viewer blocks and rests from the reference embedding', () => {

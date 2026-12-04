@@ -196,7 +196,7 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
                     <p className="small muted">
                       {blk.flat.pins.length} pins{blk.flat.repeats ? ` at the ${blk.flat.repeats} points${blk.flat.valleys ? ' and the valleys between them' : ''}${blk.flat.pins.length > blk.flat.repeats * (blk.flat.valleys ? 2 : 1) ? ' and along the sides' : ''}` : ' evenly round the edge'}{blk.flat.symmetric ? ', placed symmetrically' : ''}.
                       {' '}Needs {Math.round(blk.flat.needed * 100)} % stretch to block
-                      {blk.flat.s !== null ? ` (pinned out to ${Math.round(blk.flat.s * 100)} % of the chart size)` : ''}.
+                      {blk.flat.s !== null ? ` (${pinnedOut(blk.flat.s, blk.flat.natural, blk.flat.naturalBound)})` : ''}.
                     </p>
                     <RoundStrains rounds={blk.flat.rounds} labels={pattern.graph.rounds.map((r) => r.label)} />
                   </>
@@ -379,4 +379,16 @@ function Legend({ by, nRounds, palette, scale, border, yarn, pieces }: { by: Col
       {joins}
     </ul>
   );
+}
+
+/** The pin-out readout (physics.md §7.3): size relative to the chart's reference layout and where the pins come taut. */
+export function pinnedOut(s: number, natural: number, bound: 'min' | 'ref' | null): string {
+  const p = (x: number) => `${Math.round(x * 100)} %`;
+  if (bound === 'ref') return `pinned out to ${p(s)} of the chart size; the pins never pull`;
+  if (Math.abs(s - natural) < 1e-9) {
+    return bound === 'min'
+      ? `pinned out to ${p(s)} of the chart size, the smallest tried; it comes taut smaller still`
+      : `pinned out to ${p(s)} of the chart size, where the pins come taut`;
+  }
+  return `pinned out to ${p(s)} of the chart size; taut at ${bound === 'min' ? '≤ ' : ''}${p(natural)}`;
 }

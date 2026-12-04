@@ -1,0 +1,23 @@
+# Vintage transcription (public domain). Verbatim source: sources/vintage-beeton-doyley-layered-rose-6.txt
+title: D'Oyley No. 1, pattern No. 2: six-petal layered rose in six tiers (Beeton's Book of Needlework)
+terms: UK
+yarn: Walter Evans and Co.'s Boar's Head cotton No. 20
+hook: not stated
+params: thread-10_1.5mm
+source: Beeton's Book of Needlework, Ward, Lock, and Tyler, London, 1870, pp. 231-232, D'Oyley No. 1 (illustration 262), pattern No. 2 (Internet Archive krl00402947, PDF pp. 253-254)
+license: Public domain (published 1870)
+notes: One of the motifs sewn together into D'Oyley No. 1 ("Work 3 patterns of No. 2"); transcribed alone as a complete 13-round piece. A Victorian layered rose: six tiers of six petals, every tier worked on chain loops anchored behind the petals in the double crochet of the loop round before ("1 double crochet over the double crochet in 1st round", "over the 1 in 3rd round", ...), the earlier-round targets of notation 3.13 (`dc in next st of Rnd 1`); blocked before 3.13 (VINTAGE_NOTES batch 2, V2). Terminology: Beeton's own "Crochet Instructions" (pp. 185-192) name the stitches slip stitch, double stitch, long double, treble, long treble and double long treble, but the d'oyley patterns use the older English names "single crochet", "double crochet", "long" and "double long". Read as: single crochet = slip stitch (ss), double crochet = UK dc (US sc), long = UK treble (US dc; the Victorian "long stitch"), double long = UK double treble (US tr). The patterns never define "long" or "double long"; the reading follows the 1840s-1870s English usage and is an inference, not a definition found in the book (as in every Beeton file of the corpus). Kept in UK terms (dc, tr, dtr, ss, miss). The book gives no instruction for ending rounds, so the rounds are worked as an unjoined spiral, as written, and only the last round is closed with ss. Choices: (1) Round 1 "* 1 double crochet, 4 chain, repeat from * 5 times more" after uniting the ring: dc in ring, 6 in all. (2) "Repeat" with no count in Rounds 2-13 is resolved by the 6 loops of Round 1. (3) "over the double crochet in Nth round" = into that dc (the new dc stands on it, behind the petals). (4) Round 13, the last, is a round of 14-chain loops like Round 11, as printed (no petals follow). Arithmetic: 6 dc + 6 ch-4; 36; 6 + 6 ch-6; 48; 6 + 6 ch-8; 60; 6 + 6 ch-10; 72; 6 + 6 ch-12; 84; 6 + 6 ch-14; 96; 6 + 6 ch-14. The original is consistent. confidence: high
+Rnd 1: ch 6, ss in first ch to form ring, *dc in ring, ch 4* x6. (6 dc, 6 ch-4 sps)
+Rnd 2: *(dc, 4 tr, dc) in next ch-4 sp* x6. (36)
+Rnd 3: *dc in next st of Rnd 1, ch 6* x6. (6 dc, 6 ch-6 sps)
+Rnd 4: *(dc, 6 tr, dc) in next ch-6 sp* x6. (48)
+Rnd 5: *dc in next st of Rnd 3, ch 8* x6. (6 dc, 6 ch-8 sps)
+Rnd 6: *(dc, 8 tr, dc) in next ch-8 sp* x6. (60)
+Rnd 7: *dc in next st of Rnd 5, ch 10* x6. (6 dc, 6 ch-10 sps)
+Rnd 8: *(dc, 10 tr, dc) in next ch-10 sp* x6. (72)
+Rnd 9: *dc in next st of Rnd 7, ch 12* x6. (6 dc, 6 ch-12 sps)
+Rnd 10: *(dc, 12 tr, dc) in next ch-12 sp* x6. (84)
+Rnd 11: *dc in next st of Rnd 9, ch 14* x6. (6 dc, 6 ch-14 sps)
+Rnd 12: *(dc, 14 tr, dc) in next ch-14 sp* x6. (96)
+Rnd 13: *dc in next st of Rnd 11, ch 14* x6, ss in first st. (6 dc, 6 ch-14 sps)
+Fasten off.
