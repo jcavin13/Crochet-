@@ -36,7 +36,10 @@ export function stitchName(s: Stitch, terms: Terms, legsOverride?: number): stri
 /** Worked around the post of the stitch below (`fpdc around next st`) rather than into it. */
 export const isPost = (s: Stitch | HookStitch | undefined) => !!s && 'loop' in s && (s.loop === 'fp' || s.loop === 'bp');
 
-const isTall = (s: Stitch): s is { t: 'dc' | 'tr' | 'dtr'; loop?: 'blo' } => (s.t === 'dc' || s.t === 'tr' || s.t === 'dtr') && !('loop' in s && (s.loop === 'fp' || s.loop === 'bp'));
+/** A plain tall stitch: started with a counting turning chain. A post or back-loop stitch is not (the
+ * chain would count as a plain stitch and break the round's repeat), so its round starts with a
+ * chain that does not count and the stitch itself worked into the first stitch. */
+const isTall = (s: Stitch): s is { t: 'dc' | 'tr' | 'dtr' } => (s.t === 'dc' || s.t === 'tr' || s.t === 'dtr') && !('loop' in s && s.loop);
 
 /** English ordinal for "4th ch from hook". */
 export function ordinal(n: number): string {

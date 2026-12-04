@@ -33,15 +33,15 @@ function preset(id: string, label: string, blurb: string, o: {
 
 export const MANDALA_PRESETS: MandalaPreset[] = [
   preset('sunburst', 'Sunburst', 'Clusters radiating from a dc centre, granny rounds between solid bands, a shell edge.', {
-    symmetry: 12, paletteId: 'bright', plan: { kind: 'cycle' }, sizeCm: 30, title: 'Sunburst mandala',
+    symmetry: 12, paletteId: 'bright', plan: { kind: 'cycle' }, sizeCm: 28, title: 'Sunburst mandala',
     rounds: [
-      centre(), R('clusters', { legs: 3, ch: 1 }), R('granny', { size: 3, ch: 1 }), R('filler', { st: 'hdc' }),
-      R('solid', { st: 'dc' }), R('popcorns', { kind: 'puff', ch: 1 }), R('filler', { st: 'sc' }), R('solid', { st: 'dc' }),
-      R('granny', { size: 3, ch: 1 }), R('filler', { st: 'hdc' }), R('fans', { form: 'shell' }),
+      centre(), R('clusters', { legs: 3 }), R('granny', { size: 3 }), R('filler', { st: 'hdc' }),
+      R('solid', { st: 'dc' }), R('popcorns', { kind: 'puff' }), R('filler', { st: 'sc' }), R('solid', { st: 'dc' }),
+      R('granny', { size: 3 }), R('filler', { st: 'hdc' }), R('fans', { form: 'shell' }),
     ],
   }),
   preset('ripple-rings', 'Ripple rings', 'Solid bands separated by back-loop ridges and a crunch round — rings of colour with a raised line between them.', {
-    symmetry: 8, paletteId: 'desert', plan: { kind: 'bands', band: 2 }, sizeCm: 30, title: 'Ripple rings mandala',
+    symmetry: 8, paletteId: 'desert', plan: { kind: 'bands', band: 2 }, sizeCm: 22, title: 'Ripple rings mandala',
     rounds: [
       centre('hdc'), R('solid', { st: 'hdc' }), R('ridge', { st: 'sc' }), R('solid', { st: 'dc' }), R('ridge', { st: 'sc' }),
       R('crunch', { tall: 'dc' }), R('solid', { st: 'hdc' }), R('ridge', { st: 'sc' }), R('solid', { st: 'dc' }), R('ridge', { st: 'hdc' }),
@@ -49,7 +49,7 @@ export const MANDALA_PRESETS: MandalaPreset[] = [
     ],
   }),
   preset('petal-wheel', 'Petal wheel', 'Two rings of one-round petals on solid bands, finished with pointed petals.', {
-    symmetry: 8, paletteId: 'rose', plan: { kind: 'gradient' }, sizeCm: 28, title: 'Petal wheel mandala',
+    symmetry: 8, paletteId: 'rose', plan: { kind: 'gradient' }, sizeCm: 26, title: 'Petal wheel mandala',
     rounds: [
       centre(), R('solid', { st: 'dc' }), R('scallops', { form: 'round' }), R('filler', { st: 'sc' }), R('solid', { st: 'hdc' }),
       R('solid', { st: 'dc' }), R('scallops', { form: 'round' }), R('filler', { st: 'sc' }), R('solid', { st: 'dc' }),
@@ -66,18 +66,18 @@ export const MANDALA_PRESETS: MandalaPreset[] = [
     ],
   }),
   preset('granny-mandala', 'Granny mandala', 'Granny clusters round after round from a cluster centre, a straightening round and a picot rim.', {
-    symmetry: 6, paletteId: 'boho', plan: { kind: 'cycle' }, sizeCm: 30, title: 'Granny mandala',
+    symmetry: 6, paletteId: 'boho', plan: { kind: 'cycle' }, sizeCm: 25, title: 'Granny mandala',
     rounds: [
-      centre(), R('granny', { size: 3, ch: 1 }), R('granny', { size: 3, ch: 1 }), R('granny', { size: 3, ch: 1 }),
-      R('granny', { size: 3, ch: 1 }), R('granny', { size: 3, ch: 1 }), R('granny', { size: 3, ch: 1 }),
+      centre(), R('granny'), R('granny'), R('granny', { size: 3 }),
+      R('granny', { size: 3 }), R('granny', { size: 3 }), R('granny', { size: 3 }),
       R('filler', { st: 'hdc' }), R('solid', { st: 'dc' }), R('picot', { picot: 3 }),
     ],
   }),
-  preset('starburst', 'Starburst', 'Popcorns, then a solid band where the repeats double from 8 to 16, V-stitch rays and pointed petals.', {
-    symmetry: 8, paletteId: 'bright', plan: { kind: 'random', seed: 11 }, sizeCm: 34, title: 'Starburst mandala',
+  preset('starburst', 'Starburst', 'Popcorns, then a solid band where the repeats double from 8 to 16, a shell band, crunch texture and pointed petals.', {
+    symmetry: 8, paletteId: 'bright', plan: { kind: 'random', seed: 11 }, sizeCm: 27, title: 'Starburst mandala',
     rounds: [
-      centre(), R('solid', { st: 'dc' }), R('popcorns', { kind: 'pc', ch: 1 }), R('filler', { st: 'sc' }), R('solid', { st: 'dc' }),
-      R('ridge', { st: 'sc' }), R('solid', { st: 'dc' }, { double: true }), R('vstitch', { gap: 1 }), R('filler', { st: 'hdc' }),
+      centre(), R('solid', { st: 'dc' }), R('popcorns', { kind: 'pc' }), R('filler', { st: 'sc' }), R('solid', { st: 'dc' }),
+      R('ridge', { st: 'sc' }), R('solid', { st: 'dc' }, { double: true }), R('shells', { alt: 1, gap: 0, ch: 0 }),
       R('crunch', { tall: 'dc' }), R('solid', { st: 'hdc' }), R('scallops', { form: 'pointed' }),
     ],
   }),
@@ -90,22 +90,22 @@ export const MANDALA_PRESETS: MandalaPreset[] = [
     ],
   }),
   preset('popcorn-garden', 'Popcorn garden', 'Popcorns set into dc bands, a ring of bobbles and a moss band — a bumpy, tactile mandala.', {
-    symmetry: 6, paletteId: 'boho', plan: { kind: 'bands', band: 3 }, sizeCm: 30, title: 'Popcorn garden mandala',
+    symmetry: 6, paletteId: 'boho', plan: { kind: 'bands', band: 3 }, sizeCm: 29, title: 'Popcorn garden mandala',
     rounds: [
       centre(), R('solid', { st: 'dc' }), R('accent', { kind: 'pc', st: 'dc' }), R('solid', { st: 'hdc' }), R('accent', { kind: 'pc', st: 'dc' }),
-      R('solid', { st: 'hdc' }), R('popcorns', { kind: 'bobble', ch: 1 }), R('filler', { st: 'sc' }), R('moss', { ch: 1 }), R('moss', { ch: 1 }),
+      R('solid', { st: 'hdc' }), R('popcorns', { kind: 'bobble' }), R('filler', { st: 'sc' }), R('moss', undefined), R('moss', undefined),
       R('filler', { st: 'sc' }), R('accent', { kind: 'puff', st: 'dc' }), R('solid', { st: 'hdc' }), R('fans', { form: 'shell' }),
     ],
   }),
   preset('moss-medallion', 'Moss medallion', 'Linen-stitch bands between ridges in a two-colour scheme — flat, woven-looking and quick.', {
-    symmetry: 8, paletteId: 'navy-cream', plan: { kind: 'bands', band: 2 }, sizeCm: 26, title: 'Moss medallion',
+    symmetry: 8, paletteId: 'navy-cream', plan: { kind: 'bands', band: 2 }, sizeCm: 23, title: 'Moss medallion',
     rounds: [
-      centre('hdc'), R('solid', { st: 'hdc' }), R('moss', { ch: 1 }), R('moss', { ch: 1 }), R('filler', { st: 'sc' }), R('ridge', { st: 'sc' }),
-      R('moss', { ch: 1 }), R('moss', { ch: 1 }), R('moss', { ch: 1 }), R('filler', { st: 'sc' }), R('ridge', { st: 'hdc' }), R('rim'),
+      centre('hdc'), R('solid', { st: 'hdc' }), R('solid', { st: 'dc' }), R('moss', undefined), R('moss', undefined), R('filler', { st: 'sc' }), R('ridge', { st: 'sc' }),
+      R('moss', undefined), R('moss', undefined), R('moss', undefined), R('filler', { st: 'sc' }), R('ridge', { st: 'hdc' }), R('rim'),
     ],
   }),
-  preset('simple-coaster', 'Simple coaster', 'Five quick rounds in cotton: dc, a crunch round, a ridge and a picot edge.', {
-    symmetry: 6, paletteId: 'red-white', plan: { kind: 'cycle' }, sizeCm: 11, title: 'Simple coaster mandala', paramsId: 'dk-3_4.0mm',
+  preset('simple-coaster', 'Simple coaster', 'Five quick rounds in DK cotton (about 8 cm): dc, a crunch round, a ridge and a picot edge.', {
+    symmetry: 6, paletteId: 'red-white', plan: { kind: 'cycle' }, sizeCm: 8, title: 'Simple coaster mandala', paramsId: 'dk-3_4.0mm',
     rounds: [centre(), R('solid', { st: 'dc' }), R('crunch', { tall: 'dc' }), R('ridge', { st: 'sc' }), R('picot', { picot: 3 })],
   }),
 ];

@@ -378,13 +378,13 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
   );
 }
 
-function overallShape(r: GenerateResult): 'flat' | 'cup' | 'ruffle' {
+export function overallShape(r: GenerateResult): 'flat' | 'cup' | 'ruffle' {
   const bad = r.rounds.filter((x) => x.class === 'cup' || x.class === 'ruffle');
   if (!bad.length) return 'flat';
   return bad[bad.length - 1].class as 'cup' | 'ruffle';
 }
 
-function FlatTable({ result, onPick }: { result: GenerateResult; onPick: (i: number) => void }) {
+export function FlatTable({ result, onPick, colors }: { result: GenerateResult; onPick: (i: number) => void; colors?: (string | undefined)[] }) {
   const [showAll, setShowAll] = useState(false);
   const rows = showAll || result.rounds.length <= 12 ? result.rounds : result.rounds.slice(-8);
   return (
@@ -394,7 +394,7 @@ function FlatTable({ result, onPick }: { result: GenerateResult; onPick: (i: num
         <tbody>
           {rows.map((r) => (
             <tr key={r.number} onClick={() => onPick(r.number - 1)} className="dz-row-pick">
-              <td>{r.number}</td>
+              <td>{colors?.[r.number - 1] && <i className="dz-dot" style={{ background: colors[r.number - 1] }} aria-hidden="true" />}{r.number}</td>
               <td>
                 <span className="dz-motif">{MOTIFS[r.motif].label}{r.auto ? <Badge tone="outline">added</Badge> : null}</span>
                 <span className="dz-motif__sum">{paramSummary(r)}</span>

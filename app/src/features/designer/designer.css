@@ -131,7 +131,7 @@
 .dz-aim { display: block; font-size: var(--text-xs); color: var(--ink-3); margin-top: 2px; white-space: nowrap; }
 
 /* kind switch */
-.dz-kind { margin: 0 0 var(--s-3); display: flex; width: min(100%, 340px); }
+.dz-kind { margin: 0 0 var(--s-3); display: flex; width: min(100%, 440px); }
 .dz-kind .ui-seg__opt { flex: 1 1 0; min-height: 40px; padding-inline: var(--s-3); white-space: nowrap; }
 
 /* thumbnails */

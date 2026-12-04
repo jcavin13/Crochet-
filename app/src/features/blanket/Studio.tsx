@@ -361,7 +361,7 @@ function RoundStep({ spec, edit }: { spec: BlanketSpec; edit: Edit }) {
           <p className="small muted bk-p">Corner groups follow the {st.sides === 4 ? 'square' : st.sides === 6 ? 'hexagon' : 'octagon'} rule: each round must add {st.sides === 4 ? '8' : st.sides === 6 ? '6.93' : '6.63'} × its height of edge, all of it at the corners.</p>
         </div>
       )}
-      {st.id === 'mandala' && <Toggle label="Lace edge (chain arcs + picot scallops)" checked={spec.round.lace ?? true} onChange={(lace) => edit({ round: { ...spec.round, lace } })} />}
+      {st.id === 'mandala' && <><Toggle label="Lace edge (chain arcs + picot scallops)" checked={spec.round.lace ?? true} onChange={(lace) => edit({ round: { ...spec.round, lace } })} /><p className="small muted bk-p">For textured rounds (ridges, popcorns, ribs, petals) and a colour per round, use the <Link to="/designer?kind=mandala">mandala designer</Link>.</p></>}
     </div>
   );
 }

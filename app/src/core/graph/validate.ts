@@ -28,7 +28,11 @@ export type GraphIssueCode =
   | 'G_COUNTS_AS'
   | 'G_GROUP'
   | 'G_COLOR'
-  | 'G_SHAPE';
+  | 'G_SHAPE'
+  /** spec/project.md 1: piece ranges, roles, round.piece */
+  | 'G_PIECE'
+  /** spec/project.md 1: a join or seam node whose anchors are not where its piece needs them */
+  | 'G_JOIN';
 
 export interface GraphIssue {
   severity: 'error' | 'warning';
@@ -134,6 +138,34 @@ export function validateGraph(g: Graph, opts: ValidateOptions = {}): GraphIssue[
     });
   });
 
+  // pieces (spec/project.md 1): contiguous, ordered ranges; round.piece agrees
+  const pieces = g.pieces;
+  const pieceOfRound = (r: number) => (pieces ? rounds[r]?.piece ?? -1 : 0);
+  if (pieces !== undefined) {
+    if (!Array.isArray(pieces) || !pieces.length) add({ severity: 'error', code: 'G_PIECE', message: 'graph.pieces must be a non-empty array when present' });
+    else {
+      let nextRound = 0, nextNode = 0;
+      pieces.forEach((P, i) => {
+        if (P.id !== i) add({ severity: 'error', code: 'G_PIECE', message: `pieces[${i}].id is ${P.id}, expected ${i}` });
+        if (!['piece', 'seam', 'border'].includes(P.role)) add({ severity: 'error', code: 'G_PIECE', message: `${P.name}: unknown role ${JSON.stringify(P.role)}` });
+        if (P.firstRound !== nextRound || P.lastRound < P.firstRound) add({ severity: 'error', code: 'G_PIECE', message: `${P.name}: rounds ${P.firstRound}–${P.lastRound}, expected to start at ${nextRound} (pieces must be contiguous and in order)` });
+        nextRound = P.lastRound + 1;
+        if (P.firstNode >= 0) {
+          if (P.firstNode !== nextNode || P.lastNode < P.firstNode) add({ severity: 'error', code: 'G_PIECE', message: `${P.name}: nodes ${P.firstNode}–${P.lastNode}, expected to start at ${nextNode}` });
+          nextNode = P.lastNode + 1;
+        }
+        for (let r = P.firstRound; r <= P.lastRound && r < rounds.length; r++) {
+          if (rounds[r].piece !== i) add({ severity: 'error', code: 'G_PIECE', message: `${rounds[r].label} (round ${r}) lies in ${P.name} but says piece ${rounds[r].piece}`, round: r });
+        }
+        for (const j of P.joins ?? []) {
+          if (!(j.piece >= 0 && j.piece < pieces.length && j.to >= 0 && j.to < pieces.length)) add({ severity: 'error', code: 'G_PIECE', message: `${P.name}: a join names a piece that does not exist` });
+        }
+      });
+      if (nextRound !== rounds.length) add({ severity: 'error', code: 'G_PIECE', message: `pieces cover rounds 0..${nextRound - 1} but there are ${rounds.length} rounds` });
+      if (nextNode !== nodes.length) add({ severity: 'error', code: 'G_PIECE', message: `pieces cover nodes 0..${nextNode - 1} but there are ${nodes.length} nodes` });
+    }
+  } else if (rounds.some((r) => r.piece !== undefined)) add({ severity: 'error', code: 'G_PIECE', message: 'rounds name pieces but graph.pieces is missing' });
+
   if (g.shape !== undefined) {
     const sh = g.shape;
     if (!sh || typeof sh.n !== 'number' || !(sh.n === 0 || (sh.n >= 3 && sh.n <= 12))) add({ severity: 'error', code: 'G_SHAPE', message: `graph.shape.n must be 0 (circle) or 3–12, not ${JSON.stringify(sh?.n)}` });
@@ -159,7 +191,28 @@ export function validateGraph(g: Graph, opts: ValidateOptions = {}): GraphIssue[
       if (into.some((a) => JSON.stringify(a) !== k0)) add({ severity: 'warning', code: 'G_CLUSTER', message: `cluster ${id}: legs go into different places`, node: id });
     }
     const R = rounds[n.round];
+    // joins (spec/project.md 1): anchors in other pieces; a seam stitch has anchors in exactly two pieces
+    const own = pieceOfRound(n.round);
+    const anchorPiece = (a: (typeof into)[number]) => ('node' in a ? (nodes[a.node] ? pieceOfRound(nodes[a.node].round) : -1) : spaces[a.space] ? pieceOfRound(spaces[a.space].round) : -1);
+    const cross = pieces ? into.filter((a) => anchorPiece(a) !== own) : [];
+    if (pieces && into.length) {
+      const role = pieces[own]?.role;
+      if (role === 'seam') {
+        const ps = new Set(into.map(anchorPiece));
+        if (ps.size !== 2 || ps.has(own)) add({ severity: 'error', code: 'G_JOIN', message: `seam stitch ${id} must have anchors in exactly two other pieces`, node: id });
+      }
+      for (const a of cross) {
+        const p = anchorPiece(a);
+        if (p > own) add({ severity: 'error', code: 'G_ANCHOR_FORWARD', message: `node ${id} is worked into piece ${p}, which is made later`, node: id });
+        else if (p >= 0 && pieces[p]?.role !== 'piece') add({ severity: 'warning', code: 'G_JOIN', message: `node ${id} is worked into ${pieces[p]?.name}, a ${pieces[p]?.role} (joins work into motifs)`, node: id });
+      }
+    }
     for (const a of into) {
+      if (cross.includes(a)) {
+        // a join: no round rule (the anchor lies in another piece); it still points backwards
+        if ('node' in a ? !nodes[a.node] || a.node >= id : !spaces[a.space]) add({ severity: 'error', code: 'G_ANCHOR_RANGE', message: `node ${id} has a join anchor that does not exist or points forwards`, node: id });
+        continue;
+      }
       if ('node' in a) {
         const t = nodes[a.node];
         if (!t) { add({ severity: 'error', code: 'G_ANCHOR_RANGE', message: `node ${id} is worked into node ${a.node}, which does not exist`, node: id }); continue; }

@@ -119,6 +119,8 @@ interface RoundState {
   /** an error (reported or suppressed) happened in this round */
   unreliable: boolean;
   fastenReported: boolean;
+  /** a join plan changed this round (its chain spaces differ from the definition's: not re-checked) */
+  planned?: boolean;
 }
 
 interface Slot {
@@ -226,6 +228,37 @@ class Compiler {
       }
     }
     this.ext = undefined;
+  }
+
+  /**
+   * A round made of given nodes (a seam, spec/project.md 4): no target list, no notation items.
+   * `color`: the yarn the round is worked in.
+   */
+  syntheticRound(label: string, kind: RoundKind, span: Span, nodes: Omit<Node, 'id' | 'round'>[], color?: string): void {
+    const index = this.rounds.length;
+    const shown = (this.ctx?.prefix ?? '') + label;
+    const ast: RoundAst = { label: { kind: kind === 'foundation' ? 'foundation' : kind, word: label, from: 1, to: 1, range: false, span }, items: [], span };
+    this.cur = {
+      index, label: shown, kind, ast, targets: [], cursor: 0, used: [], workedSpaceLens: new Set(), start: this.nodes.length,
+      madeStitch: false, turned: false, suppress: false, unreliable: false, fastenReported: false, chainsWorked: [],
+      perimeter: false, hasCorners: false, hasBase: false, passedOver: [],
+    };
+    const R: Round = { index, label, kind, joined: false, turned: false, first: -1, last: -1, stitchCount: 0 };
+    this.rounds.push(R);
+    if (color !== undefined) this.pendingColor = color;
+    try {
+      for (const n of nodes) this.pushNode(n, span);
+    } catch (e) {
+      if (!(e instanceof TargetError)) throw e;
+      this.err(e.code, e.msg, e.span);
+    }
+    const first = this.cur.start, last = this.nodes.length - 1;
+    if (last >= first) { R.first = first; R.last = last; }
+    let count = 0;
+    for (let id = first; id <= last; id++) if (nodeCounts(this.nodes[id])) count++;
+    R.stitchCount = count;
+    R.src = { line: span.line, endLine: span.endLine };
+    if (this.ctx) R.piece = this.ctx.index;
   }
 
   /** Finish nodes for output (schema key order). */
@@ -612,6 +645,8 @@ class Compiler {
           anyTyped = true;
           break;
         case 'spaces':
+          // join as you go turned some chains into join slip stitches; the definition was checked on its own
+          if (c.planned) continue;
           actual = spacesHere.filter((s) => u.chains === undefined || s.chains.length === u.chains).length;
           break;
         case 'group': {
@@ -651,6 +686,7 @@ class Compiler {
       const items = plan.chains.get(this.defPos);
       if (items) {
         this.defPos++;
+        c.planned = true;
         this.inject(items);
         return this.nodes[this.nodes.length - 1];
       }
@@ -688,7 +724,7 @@ class Compiler {
     if (plan) {
       const after = plan.after.get(this.defPos);
       this.defPos++;
-      if (after) this.inject(after);
+      if (after) { c.planned = true; this.inject(after); }
     }
     return node;
   }

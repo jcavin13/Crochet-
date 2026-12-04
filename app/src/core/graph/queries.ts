@@ -3,6 +3,7 @@
  * All functions are pure and work on any schema-valid graph (not only compiler output).
  */
 import { nameOf } from '../notation/vocab';
+import { describeJoin } from '../project/describe';
 import { anchorId, borderListsCached, nodeCounts, targetsOfGraphRound, type Entry } from './targets';
 import type { AnchorPart, Graph, Node, Space, Terms } from './types';
 
@@ -158,6 +159,7 @@ function entryAnchorOf(e: Entry) {
     case 'space': return { space: e.space };
     case 'rowEnd': return { node: e.node, part: 'side' as const };
     case 'base': return { node: e.node, part: 'base' as const };
+    case 'join': return { node: e.node };
   }
 }
 
@@ -221,6 +223,11 @@ export function describeNode(graph: Graph, id: number, opts: QueryOptions = {}):
     return `ch${groupSuffix()}`;
   }
   if (n.type === 'picot') return `picot (ch ${n.chains ?? 3})`;
+  // a join (spec/project.md): "sl st in corner space of Motif 4", "sc (sc seam): Motif 1 side 2 + Motif 2 side 4 (3 of 15)"
+  if (graph.pieces) {
+    const j = describeJoin(graph, id, terms);
+    if (j) return j;
+  }
   const name = stitchKey(n, { terms }) ?? nameOf(n.type, terms);
   const loop = n.loop === 'flo' || n.loop === 'blo' ? ` ${n.loop}` : '';
   const anchors = anchorsOf(graph, id);

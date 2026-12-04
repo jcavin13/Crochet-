@@ -12,6 +12,7 @@ import type {
   CountAnn, CountPart, Extent, Item, PatternAst, Place, RoundAst, StitchSpec, Target, Times, Unit,
 } from './ast';
 import { nameOf, skipWord } from './vocab';
+import { joinMethodText, parseJoinMethod } from './project';
 
 export interface PrintOptions {
   terms?: Terms;
@@ -27,6 +28,9 @@ export function print(ast: PatternAst, opts: PrintOptions = {}): string {
       if (sawTerms) continue;
       sawTerms = true;
       lines.push(`terms: ${terms}`);
+    } else if (h.key === 'join' && ast.project) {
+      const m = parseJoinMethod(h.value, ast.terms);
+      lines.push(`join: ${m ? joinMethodText(m, terms) : h.value}`);
     } else {
       lines.push(`${h.key}: ${h.value}`);
     }
@@ -37,7 +41,55 @@ export function print(ast: PatternAst, opts: PrintOptions = {}): string {
   }
   if (lines.length) lines.push('');
   for (const r of ast.rounds) lines.push(P.round(r));
+  if (ast.project) {
+    const same = terms === ast.terms;
+    for (const sec of ast.project.sections) {
+      if (lines.length && lines[lines.length - 1] !== '') lines.push('');
+      switch (sec.kind) {
+        case 'piece':
+          lines.push(`piece ${sec.name}:`);
+          for (const h of sec.headers) lines.push(`${h.key}: ${h.value}`);
+          for (const r of sec.rounds) lines.push(P.round(r));
+          break;
+        case 'border':
+          lines.push(`border${sec.color ? ` (${sec.color.key})` : ''}:`);
+          for (const r of sec.rounds) lines.push(P.round(r));
+          break;
+        case 'make': {
+          let s = `make ${sec.count !== undefined ? `${sec.count} ` : ''}${sec.name}: ${sec.def}`;
+          if (sec.colours?.length) s += `, colours ${sec.colours.map((c) => `${c.from}=${c.to}`).join(' ')}`;
+          if (sec.joins.length) {
+            s += ', joining ' + sec.joins.map((j) => `${j.point ? 'point' : 'side'} ${j.side} to ${j.to.point ? 'point' : 'side'} ${j.to.side} of ${j.to.piece}`).join(' and ');
+          }
+          if (sec.easing) s += ', easing';
+          lines.push(`${s}.`);
+          break;
+        }
+        case 'seam': {
+          let s = `seam${sec.color ? ` (${sec.color.key})` : ''}: side ${sec.a.side} of ${sec.a.piece} to side ${sec.b.side} of ${sec.b.piece}`;
+          if (sec.method) s += `, with ${joinMethodText(sec.method, terms)}`;
+          if (sec.blo) s += ', blo';
+          if (sec.easing) s += ', easing';
+          lines.push(`${s}.`);
+          break;
+        }
+        case 'assembly':
+          lines.push(`assembly: ${same ? sec.text : assemblyText(sec, terms)}.`);
+          break;
+      }
+    }
+  }
   return lines.join('\n') + '\n';
+}
+
+/** Canonical text of an assembly line (after "assembly: "). */
+export function assemblyText(a: import('./ast').AssemblyAst, terms: Terms = 'US'): string {
+  if (a.form === 'place') return `place ${(a.places ?? []).map((p) => `${p.piece} at ${p.x},${p.y}${p.rot !== undefined ? `,${p.rot}` : ''}`).join('; ')}`;
+  let s = a.form === 'strip' ? `strip ${a.cols} of ${a.def}` : `${a.form} ${a.cols} x ${a.rows} of ${a.def}`;
+  if (a.prefix) s += ` as ${a.prefix}`;
+  if (a.join?.kind === 'jayg') s += ', joined as you go';
+  else if (a.join?.kind === 'seam') s += `; seams ${joinMethodText(a.join.method, terms).replace(/ seam$/, '')}${a.join.color ? ` (${a.join.color})` : ''}${a.join.blo ? ' blo' : ''}`;
+  return s;
 }
 
 class Printer {
@@ -65,6 +117,8 @@ class Printer {
 
   item(it: Item): string {
     switch (it.kind) {
+      case 'along':
+        return `along ${it.point ? 'point' : 'side'} ${it.side} of ${it.piece}`;
       case 'stitch': {
         let s = it.count !== undefined && it.count !== 1 ? `${it.count} ` : '';
         s += this.stitchName(it.spec);
@@ -140,7 +194,8 @@ class Printer {
   }
 
   target(t: Target): string {
-    return `${t.prep} ${t.loop ? `${t.loop} of ` : ''}${this.place(t.place)}`;
+    const of = t.of ? (t.of.kind === 'it' ? ' of it' : ` of ${t.of.name}`) : '';
+    return `${t.prep} ${t.loop ? `${t.loop} of ` : ''}${this.place(t.place)}${of}`;
   }
 
   place(p: Place): string {
@@ -166,6 +221,10 @@ class Printer {
       }
       case 'fromHook':
         return `${ordinal(p.ordinal)} ch from hook`;
+      case 'nth':
+        return `${ordinal(p.n)} ${this.unit(p.unit, 1)}`;
+      case 'last':
+        return `last ${this.unit(p.unit, 1)}`;
     }
   }
 
@@ -190,6 +249,12 @@ class Printer {
         return pl ? 'row ends' : 'row end';
       case 'corner':
         return pl ? 'corners' : 'corner';
+      case 'innerCorner':
+        return pl ? 'inner corners' : 'inner corner';
+      case 'join':
+        return pl ? 'joins' : 'join';
+      case 'all':
+        return pl ? 'sts and sps' : 'st and sp';
     }
   }
 

@@ -4,7 +4,7 @@
 // value chosen and the runner-up values with their flatness ("ch 4 → −6 % · ch 5 → +1 % ✓"), a
 // one-tap fix when an override breaks flatness, the stitch budget a flat next round needs, and
 // "double the repeats from here".
-import { useMemo } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Badge, Button, IconButton, Select, ShapeBadge } from '@/ui';
 import {
   MOTIFS, MOTIF_ORDER, explainRound, fixesFor, flatBudget, halveEntries, plainSentence,
@@ -53,9 +53,33 @@ export interface LayerBuilderProps {
   /** Net yarn per graph round, metres (core/yarn, the user's yarn): "this round ≈ 1.2 m". */
   yarnPerRound?: number[];
   yarnUnits?: YarnUnits;
+  /** Rounds offered in a layer's round menu (default: the doily motifs). */
+  order?: MotifId[];
+  /** Round inserted by "insert a round after this one" (default: a chain-loop mesh). */
+  insertMotif?: MotifId;
+  /**
+   * Colour of a generated round (mandala mode): shown as the round's number disc, prominently;
+   * with `swatchPicker` the disc is a button that opens the picker under the layer.
+   */
+  roundColor?: (round: GeneratedRound) => { hex: string; ink: string; name: string } | undefined;
+  swatchPicker?: (layer: number, close: () => void) => ReactNode;
 }
 
-export function LayerBuilder({ layers, spec, plan, result, params, selected, onSelect, onChange, onAdd, yarnPerRound, yarnUnits = 'metric' }: LayerBuilderProps) {
+function NumDisc({ r, color, onClick, open, label }: { r?: GeneratedRound; color?: { hex: string; ink: string; name: string }; onClick?: () => void; open?: boolean; label?: string }) {
+  const style = color ? { background: color.hex, color: color.ink } : undefined;
+  if (onClick) {
+    return (
+      <button type="button" className="dz-num dz-num--swatch" style={style} onClick={onClick} aria-expanded={open}
+        aria-label={`${label ?? 'Round'} colour: ${color?.name ?? 'none'} — change`} title={color ? `${color.name} — tap to change` : undefined}>
+        {r?.number ?? '–'}
+      </button>
+    );
+  }
+  return <span className="dz-num" data-colored={!!color} style={style} aria-hidden="true" title={color?.name}>{r?.number ?? '–'}</span>;
+}
+
+export function LayerBuilder({ layers, spec, plan, result, params, selected, onSelect, onChange, onAdd, yarnPerRound, yarnUnits = 'metric', order, insertMotif, roundColor, swatchPicker }: LayerBuilderProps) {
+  const [picking, setPicking] = useState<number | null>(null);
   const made = (i: number) => result.rounds.filter((r) => r.source === i);
   /** yarn of a layer: its main round and the rounds added for it */
   const layerYarn = (outs: GeneratedRound[]) => {
@@ -77,14 +101,15 @@ export function LayerBuilder({ layers, spec, plan, result, params, selected, onS
             <li key={i} className="dz-round" data-open={isOpen} data-locked={!!ly.locked}>
               {autos.map((a) => (
                 <div key={a.number} className="dz-auto" title="Added automatically so the next motif has something to work into">
-                  <span className="dz-num">{a.number}</span>
+                  <NumDisc r={a} color={roundColor?.(a)} />
                   <RoundGlyph entries={a.entries} repeats={a.repeats} tone={a.class === 'flat' ? 'flat' : 'off'} size={44} />
                   <span>{MOTIFS[a.motif].label} <span className="muted">— added: {MOTIFS[ly.motif].label.toLowerCase()} {REASON[a.autoReason ?? 'spaces']}</span></span>
                   <Badges r={a} />
                 </div>
               ))}
               <div className="dz-round__row">
-                <span className="dz-num" aria-hidden="true">{main?.number ?? '–'}</span>
+                <NumDisc r={main} color={main ? roundColor?.(main) : undefined} open={picking === i} label={`Round ${main?.number ?? i + 1}`}
+                  onClick={swatchPicker ? () => setPicking(picking === i ? null : i) : undefined} />
                 <button type="button" className="dz-round__main" onClick={() => onSelect(isOpen ? null : i)} aria-expanded={isOpen} aria-label={`Round ${main?.number ?? i + 1}: ${MOTIFS[ly.motif].label}`}>
                   {main && <RoundGlyph entries={main.entries} repeats={main.repeats} tone={main.class === 'flat' && !main.slackOnly ? 'flat' : 'off'} />}
                   <span className="dz-round__text">
@@ -106,9 +131,11 @@ export function LayerBuilder({ layers, spec, plan, result, params, selected, onS
                   )}
                 </button>
               </div>
+              {picking === i && swatchPicker && <div className="dz-swatchpick">{swatchPicker(i, () => setPicking(null))}</div>}
               {isOpen && main && (
                 <LayerDetail
                   i={i} layers={layers} spec={spec} plan={plan} result={result} main={main} params={params} onChange={onChange} onSelect={onSelect}
+                  order={order} insertMotif={insertMotif}
                 />
               )}
             </li>
@@ -120,9 +147,15 @@ export function LayerBuilder({ layers, spec, plan, result, params, selected, onS
   );
 }
 
+/** A mandala layer's hand-tapped colour survives edits of its numbers and round. */
+const keepColor = (ly: Layer): { color?: string } => {
+  const c = (ly as Layer & { color?: string }).color;
+  return c ? { color: c } : {};
+};
+
 function LayerDetail({
-  i, layers, spec, plan, result, main, params, onChange, onSelect,
-}: { i: number; layers: Layer[]; spec: DoilySpec; plan: Plan; result: GenerateResult; main: GeneratedRound; params: ParamSet; onChange: LayerBuilderProps['onChange']; onSelect: LayerBuilderProps['onSelect'] }) {
+  i, layers, spec, plan, result, main, params, onChange, onSelect, order = MOTIF_ORDER, insertMotif = 'mesh',
+}: { i: number; layers: Layer[]; spec: DoilySpec; plan: Plan; result: GenerateResult; main: GeneratedRound; params: ParamSet; onChange: LayerBuilderProps['onChange']; onSelect: LayerBuilderProps['onSelect']; order?: MotifId[]; insertMotif?: MotifId }) {
   const ly = layers[i];
   const m = MOTIFS[ly.motif];
   const planIndex = main.number - 1;
@@ -144,7 +177,7 @@ function LayerDetail({
         <IconButton icon="chevron-left" className="dz-up" label="Move inwards" disabled={i < 2} onClick={() => { onChange(moveLayer(layers, i, -1), 'move round'); onSelect(i - 1); }} />
         <IconButton icon="chevron-right" className="dz-down" label="Move outwards" disabled={i < 1 || i >= layers.length - 1} onClick={() => { onChange(moveLayer(layers, i, 1), 'move round'); onSelect(i + 1); }} />
         <IconButton icon="copy" label="Duplicate this round" disabled={i < 1} onClick={() => { onChange(duplicateLayer(layers, i), 'duplicate round'); onSelect(i + 1); }} />
-        <IconButton icon="plus" label="Insert a mesh round after this one" onClick={() => { onChange(insertLayer(layers, i + 1, [{ motif: 'mesh' }]), 'insert round'); onSelect(i + 1); }} />
+        <IconButton icon="plus" label={`Insert a ${MOTIFS[insertMotif].label.toLowerCase()} after this one`} onClick={() => { onChange(insertLayer(layers, i + 1, [{ motif: insertMotif }]), 'insert round'); onSelect(i + 1); }} />
         <button
           type="button" className="dz-lock" aria-pressed={!!ly.locked}
           onClick={() => onChange(ly.locked ? unlockLayer(layers, i) : lockLayer(layers, i, main.params), ly.locked ? 'unlock' : 'lock')}
@@ -156,8 +189,8 @@ function LayerDetail({
         <IconButton icon="trash" label="Remove this round" disabled={i === 0 && layers.length > 1} onClick={() => { onChange(removeLayer(layers, i), 'remove round'); onSelect(null); }} />
       </div>
       {i > 0 && (
-        <Select label="Motif" value={ly.motif} onChange={(e) => set({ motif: e.target.value as MotifId, locked: false }, 'change motif')}>
-          {MOTIF_ORDER.filter((id) => id !== 'centre').map((id) => <option key={id} value={id}>{MOTIFS[id].label}</option>)}
+        <Select label={order === MOTIF_ORDER ? 'Motif' : 'Round'} value={ly.motif} onChange={(e) => set({ ...keepColor(ly), motif: e.target.value as MotifId, locked: false }, 'change motif')}>
+          {order.filter((id) => id !== 'centre').map((id) => <option key={id} value={id}>{MOTIFS[id].label}</option>)}
         </Select>
       )}
 
@@ -204,7 +237,7 @@ function LayerDetail({
             <span className="small">{main.message}</span>
             {fixes.map((f) => (
               <Button key={f.key} size="sm" variant="primary" onClick={() => {
-                if (f.value === 'auto') set({ motif: ly.motif, ...(ly.double ? { double: true } : {}) }, 'fix');
+                if (f.value === 'auto') set({ ...keepColor(ly), motif: ly.motif, ...(ly.double ? { double: true } : {}) }, 'fix');
                 else setParam(f.key, f.value);
               }}>{f.text} ({pct(f.e)})</Button>
             ))}
@@ -226,7 +259,7 @@ function LayerDetail({
         </label>
       )}
       {Object.keys(ly.params ?? {}).length > 0 && !ly.locked && (
-        <Button size="sm" variant="ghost" onClick={() => set({ motif: ly.motif, ...(ly.double ? { double: true } : {}) }, 'reset to auto')}>Put every number back on auto</Button>
+        <Button size="sm" variant="ghost" onClick={() => set({ ...keepColor(ly), motif: ly.motif, ...(ly.double ? { double: true } : {}) }, 'reset to auto')}>Put every number back on auto</Button>
       )}
     </div>
   );

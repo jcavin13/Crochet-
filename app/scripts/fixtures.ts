@@ -6,7 +6,8 @@
  * spec/examples/tiny.cro is compiled too but NOT written over the hand-made tiny.graph.json:
  * it is compared (ignoring `src` and `notation`); a mismatch writes the compiled copy to a temp dir.
  * spec/fixtures/extra/*.cro (references that are not canonical fixtures, e.g. a snowflake for the
- * spine rules of lab/SPEC_NOTES.md N5) are compiled to <name>.graph.json next to them, graph only.
+ * spine rules of lab/SPEC_NOTES.md N5) are compiled to <name>.graph.json next to them, graph only;
+ * so are the multi-piece projects in spec/fixtures/extra/projects/*.cro (spec/project.md).
  * Options: --check  (do not write; exit 1 if any graph file is missing or stale — for CI).
  */
 import { mkdtempSync, readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs';
@@ -79,6 +80,19 @@ if (existsSync(extraDir)) {
     if (!pattern) continue;
     writeOrCheck(join(extraDir, f.replace(/\.cro$/, '.graph.json')), stableJson(pattern),
       `${pattern.graph.nodes.length} nodes, ${pattern.graph.rounds.length} rounds (extra reference)`);
+  }
+}
+
+// multi-piece projects (spec/project.md): spec/fixtures/extra/projects/*.cro → <name>.graph.json, graph
+// only. A subdirectory on purpose: the lab's extra-reference scan (export_network, fixtures) reads
+// spec/fixtures/extra/*.graph.json only and has no project support yet.
+const projectsDir = join(extraDir, 'projects');
+if (existsSync(projectsDir)) {
+  for (const f of readdirSync(projectsDir).filter((x) => x.endsWith('.cro')).sort()) {
+    const pattern = compileFile(join(projectsDir, f));
+    if (!pattern) continue;
+    writeOrCheck(join(projectsDir, f.replace(/\.cro$/, '.graph.json')), stableJson(pattern),
+      `${pattern.graph.nodes.length} nodes, ${pattern.graph.pieces?.length ?? 1} pieces (project)`);
   }
 }
 

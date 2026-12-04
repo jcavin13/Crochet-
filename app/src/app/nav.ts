@@ -23,6 +23,7 @@ export const NAV: NavItem[] = [
   { key: 'sim', path: '/sim', label: '3D view', short: '3D', icon: 'cube', takesPattern: true, blurb: 'Physics preview: will it lie flat, cup or ruffle?' },
   { key: 'designer', path: '/designer?kind=doily', label: 'Designer', icon: 'sparkle', blurb: 'Generate doily patterns from a few choices' },
   { key: 'snowflake', path: '/designer?kind=snowflake', label: 'Snowflakes', icon: 'sparkle', blurb: 'Pointed lace snowflakes with a printable blocking template' },
+  { key: 'mandala', path: '/designer?kind=mandala', label: 'Mandalas', icon: 'sparkle', blurb: 'Textured mandalas in a colour per round, solved to lie flat' },
   { key: 'blanket', path: '/blanket', label: 'Blankets', icon: 'grid', blurb: 'Blanket design studio: rows with a fitted border, in the round, motifs' },
   { key: 'motifs', path: '/motifs', label: 'Motifs', icon: 'grid', blurb: 'Design a granny square, hexagon or other motif, then lay it out into a blanket' },
   { key: 'counter', path: '/counter', label: 'Counter', icon: 'counter', takesPattern: true, primary: true, blurb: 'Big-button row counter that follows the pattern' },

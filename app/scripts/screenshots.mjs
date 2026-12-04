@@ -256,6 +256,72 @@ export const ROUTES = [
       await page.waitForTimeout(400);
     },
   },
+  // mandala mode of the designer (#/designer?kind=mandala): layer builder with round colours, presets
+  // in colour (ring preview + chart), a relief-spoke chart, palette / colour plan, surprise-me variations
+  ...(() => {
+    const M = '/designer?kind=mandala';
+    const toPane = async (page, sel) => { await page.locator(sel).first().evaluate(scrollToInPane); await page.waitForTimeout(400); };
+    const preview = async (page) => {
+      const tab = page.getByRole('tab', { name: 'Preview & pattern' });
+      if (await tab.isVisible().catch(() => false)) { await tab.click(); await page.waitForTimeout(400); }
+    };
+    const preset = (label) => async (page) => {
+      await page.getByRole('radio', { name: 'Presets' }).click();
+      await page.waitForSelector('.mz-preset .mz-rings', { timeout: 30_000 });
+      await page.locator('.mz-preset', { hasText: label }).click();
+      await page.waitForTimeout(1200);
+    };
+    const chart = async (page) => {
+      await preview(page);
+      await page.getByRole('radio', { name: 'Chart' }).click();
+      await page.waitForSelector('.mz-hero .ch-svg', { timeout: 20_000 });
+      await page.waitForTimeout(600);
+      await page.evaluate(() => window.scrollTo(0, 0));
+    };
+    const rings = async (page) => { await preview(page); await page.waitForSelector('.mz-hero__rings .mz-rings'); await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(300); };
+    return [
+      { name: 'mandala', path: M, wait: '.dz-rounds .dz-num' },
+      { name: 'mandala-layer', path: M, wait: '.dz-rounds', only: 'phone', prepare: async (page) => {
+        await page.locator('.dz-round__main').nth(5).click();
+        await page.waitForSelector('.dz-sizing .dz-alt');
+        await toPane(page, '.dz-round[data-open="true"]');
+      } },
+      { name: 'mandala-presets', path: M, wait: '.dz-controls', only: 'desktop', prepare: async (page) => {
+        await page.getByRole('radio', { name: 'Presets' }).click();
+        await page.waitForSelector('.mz-preset:last-of-type .mz-rings', { timeout: 30_000 });
+        await page.waitForTimeout(500);
+      } },
+      ...['Sunburst', 'Petal wheel', 'Popcorn garden', 'Granny mandala', 'Starburst'].map((label) => ({
+        name: `mandala-preset-${label.toLowerCase().replace(/ /g, '-')}`, path: M, wait: '.dz-controls', only: label === 'Sunburst' || label === 'Petal wheel' ? undefined : 'desktop',
+        prepare: async (page) => { await preset(label)(page); await rings(page); },
+      })),
+      { name: 'mandala-preset-sunburst-chart', path: M, wait: '.dz-controls', only: 'desktop', prepare: async (page) => { await preset('Sunburst')(page); await chart(page); } },
+      { name: 'mandala-chart', path: M, wait: '.dz-controls', only: 'desktop', prepare: async (page) => { await preset('Ribbed spokes')(page); await chart(page); } },
+      { name: 'mandala-relief', path: M, wait: '.dz-controls', prepare: async (page) => { await preset('Ribbed spokes')(page); await rings(page); } },
+      { name: 'mandala-colours', path: M, wait: '.mz-colours', only: 'phone', prepare: async (page) => { await toPane(page, '.mz-colours'); } },
+      { name: 'mandala-colours', path: M, wait: '.mz-colours', only: 'desktop', prepare: async (page) => { await toPane(page, '.mz-colours'); } },
+      { name: 'mandala-swatch', path: M, wait: '.dz-num--swatch', only: 'phone', prepare: async (page) => {
+        await page.locator('.dz-num--swatch').nth(3).click();
+        await page.waitForSelector('.mz-pick');
+        await toPane(page, '.dz-swatchpick');
+      } },
+      { name: 'mandala-surprise', path: M, wait: '.dz-controls', prepare: async (page) => {
+        await page.getByRole('radio', { name: 'Surprise me' }).click();
+        await page.waitForSelector('.mz-vars li:nth-child(6) .mz-rings', { timeout: 60_000 });
+        await page.waitForTimeout(800);
+        await toPane(page, '.mz-vars');
+      } },
+      { name: 'mandala-surprise-preview', path: M, wait: '.dz-controls', only: 'desktop', prepare: async (page) => {
+        await page.getByRole('radio', { name: 'Surprise me' }).click();
+        await page.waitForSelector('.mz-vars li:nth-child(6) .mz-rings', { timeout: 60_000 });
+        await page.locator('.mz-var').nth(2).click();
+        await page.waitForTimeout(2500);
+        await page.evaluate(() => window.scrollTo(0, 0));
+      } },
+      { name: 'mandala-dark', path: M, wait: '.dz-rounds .dz-num', scheme: 'dark' },
+      { name: 'mandala-dark-chart', path: M, wait: '.dz-controls', scheme: 'dark', only: 'desktop', prepare: async (page) => { await preset('Popcorn garden')(page); await chart(page); } },
+    ];
+  })(),
   {
     name: 'snowflake', path: '/designer?kind=snowflake&view=preview', wait: '.sf-stage .sf-preview',
     prepare: async (page) => { await page.locator('.sf-tabs').evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - (window.innerWidth < 900 ? 72 : 8))); await page.waitForTimeout(300); },

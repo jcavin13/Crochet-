@@ -1,0 +1,122 @@
+// Mandala mode state (persisted as 'designer:mandala'), its migration, and how it becomes a spec.
+import {
+  DEFAULT_MANDALA_PALETTE, MANDALA_PRESETS, generateMandala, planMandala, randomMandala,
+  type MandalaColor, type MandalaColorPlan, type MandalaResult, type MandalaRound, type MandalaSpec,
+} from '@/core/generate/mandala';
+import type { Plan, ShapeTarget } from '@/core/generate';
+import { paramSetById, paramsFile, type ParamSet } from '@/core/params';
+import type { Mode } from '../state';
+
+/** A layer of the mandala stack: a round spec, its hand-tapped colour, and the lock flag. */
+export interface MandalaLayer extends MandalaRound {
+  locked?: boolean;
+}
+
+export interface MandalaState {
+  v: 1;
+  mode: Mode;
+  symmetry: number;
+  rounds: MandalaLayer[];
+  palette: MandalaColor[];
+  /** The ready palette the colours came from (undefined once edited). */
+  paletteId?: string;
+  colorPlan: MandalaColorPlan;
+  paramsId: string;
+  /** Wanted diameter, cm: "surprise me" sizes to it; the layer builder shows how far off it is. */
+  targetCm: number;
+  target: ShapeTarget;
+  terms: 'US' | 'UK';
+  title: string;
+  /** "Surprise me" seed and whether the seed chooses the symmetry. */
+  seed: number;
+  anySymmetry: boolean;
+  presetId?: string;
+}
+
+const first = MANDALA_PRESETS.find((p) => p.id === 'ripple-rings') ?? MANDALA_PRESETS[0];
+
+export const initialMandala: MandalaState = {
+  v: 1,
+  mode: 'guided',
+  symmetry: first.spec.symmetry,
+  rounds: first.spec.rounds,
+  palette: first.spec.palette,
+  paletteId: 'desert',
+  colorPlan: first.spec.colorPlan,
+  paramsId: first.paramsId,
+  targetCm: first.sizeCm,
+  target: { shape: 'flat' },
+  terms: 'US',
+  title: '',
+  seed: 7,
+  anySymmetry: false,
+  presetId: first.id,
+};
+
+export const MANDALA_ORDERS = [6, 8, 12, 16];
+const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
+const HEX = /^#[0-9a-f]{6}$/i;
+
+/** Any saved value → a valid state (damaged fields fall back one by one; never throws). */
+export function migrateMandala(saved: unknown): MandalaState {
+  if (!isObj(saved) || saved.v !== 1) return initialMandala;
+  const s = saved as Partial<MandalaState> & Record<string, unknown>;
+  const num = (x: unknown, d: number) => (typeof x === 'number' && Number.isFinite(x) ? x : d);
+  const palette = Array.isArray(s.palette) && s.palette.length && s.palette.every((c) => isObj(c) && typeof c.key === 'string' && typeof c.name === 'string' && typeof c.hex === 'string' && HEX.test(c.hex))
+    ? (s.palette as MandalaColor[]) : initialMandala.palette;
+  const rounds = Array.isArray(s.rounds) && s.rounds.length && s.rounds.every((r) => isObj(r) && typeof r.motif === 'string') ? (s.rounds as MandalaLayer[]) : initialMandala.rounds;
+  const plan = isObj(s.colorPlan) && typeof s.colorPlan.kind === 'string' ? (s.colorPlan as MandalaColorPlan) : initialMandala.colorPlan;
+  return {
+    v: 1,
+    mode: s.mode === 'random' || s.mode === 'presets' || s.mode === 'guided' ? s.mode : 'guided',
+    symmetry: Math.min(24, Math.max(3, Math.round(num(s.symmetry, initialMandala.symmetry)))),
+    rounds,
+    palette,
+    paletteId: typeof s.paletteId === 'string' ? s.paletteId : undefined,
+    colorPlan: plan,
+    paramsId: typeof s.paramsId === 'string' && paramSetById(s.paramsId) ? s.paramsId : initialMandala.paramsId,
+    targetCm: Math.min(60, Math.max(0, num(s.targetCm, initialMandala.targetCm))),
+    target: isObj(s.target) && (s.target.shape === 'flat' || s.target.shape === 'bowl') ? (s.target as ShapeTarget) : initialMandala.target,
+    terms: s.terms === 'UK' ? 'UK' : 'US',
+    title: typeof s.title === 'string' ? s.title : '',
+    seed: Math.max(0, Math.round(num(s.seed, initialMandala.seed))),
+    anySymmetry: s.anySymmetry === true,
+    presetId: typeof s.presetId === 'string' ? s.presetId : undefined,
+  };
+}
+
+export function mandalaParams(state: Pick<MandalaState, 'paramsId'>): ParamSet {
+  return paramSetById(state.paramsId) ?? paramSetById('worsted-4_5.0mm') ?? paramSetById(paramsFile.default_set) ?? paramsFile.sets[0];
+}
+
+const strip = (rounds: MandalaLayer[]): MandalaRound[] => rounds.map(({ locked: _l, ...r }) => r);
+
+/** The spec of the layer stack (build / presets). */
+export function layersSpec(state: MandalaState): MandalaSpec {
+  return {
+    symmetry: state.symmetry, rounds: strip(state.rounds), palette: state.palette, colorPlan: state.colorPlan,
+    target: state.target, terms: state.terms, title: state.title || undefined, style: { lacy: 0.15 },
+  };
+}
+
+/** The "surprise me" draw for the state's seed and size (colours from the state's palette and plan). */
+export function surpriseSpec(state: MandalaState): MandalaSpec {
+  const params = mandalaParams(state);
+  const spec = randomMandala(state.seed, {
+    symmetry: state.anySymmetry ? MANDALA_ORDERS : state.symmetry, sizeCm: state.targetCm || 30, params, target: state.target, terms: state.terms,
+    colorPlan: state.colorPlan,
+  });
+  return { ...spec, palette: state.palette, colorPlan: state.colorPlan, title: state.title || undefined };
+}
+
+export function computeMandala(spec: MandalaSpec, params: ParamSet): { result: MandalaResult; plan: Plan } {
+  const plan = planMandala(spec, params);
+  return { result: generateMandala(spec, params, plan), plan };
+}
+
+/** Surprise / preset spec → editable layers (preferences become fixed choices). */
+export function toMandalaLayers(spec: MandalaSpec): MandalaLayer[] {
+  return spec.rounds.map((r) => ({ motif: r.motif, params: { ...(r.prefer ?? {}), ...(r.params ?? {}) }, ...(r.double ? { double: true } : {}), ...(r.color ? { color: r.color } : {}) }));
+}
+
+export { DEFAULT_MANDALA_PALETTE };

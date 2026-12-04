@@ -7,7 +7,7 @@ import { SNOWFLAKE_PRESETS, type SnowflakeSpec } from '@/core/generate/snowflake
 import { paramSetById, paramsFile, type ParamSet } from '@/core/params';
 
 export type Mode = 'guided' | 'random' | 'presets';
-export type Kind = 'doily' | 'snowflake';
+export type Kind = 'doily' | 'snowflake' | 'mandala';
 
 export interface RandomSettings {
   seed: number;
@@ -80,7 +80,7 @@ export function migrateState(saved: unknown): DesignerState {
   const random = isObj(s.random) ? { ...initialState.random, ...(s.random as Partial<RandomSettings>) } : initialState.random;
   const out: DesignerState = {
     v: 2,
-    kind: s.v === 2 && (s.kind === 'snowflake' || s.kind === 'doily') ? s.kind : 'doily',
+    kind: s.v === 2 && (s.kind === 'snowflake' || s.kind === 'doily' || s.kind === 'mandala') ? s.kind : 'doily',
     mode: s.mode === 'random' || s.mode === 'presets' || s.mode === 'guided' ? s.mode : 'guided',
     symmetry: clampSym(num(s.symmetry, initialState.symmetry)),
     rounds: okRounds(s.rounds) ? (s.rounds as Layer[]) : initialState.rounds,
@@ -167,7 +167,11 @@ export function unlockLayer(rounds: Layer[], i: number): Layer[] {
 }
 /** "Re-solve all unlocked layers": every number of an unlocked layer goes back on auto. */
 export function resolveUnlocked(rounds: Layer[]): Layer[] {
-  return rounds.map((r) => (r.locked ? r : { motif: r.motif, ...(r.double ? { double: true } : {}) }));
+  return rounds.map((r) => {
+    if (r.locked) return r;
+    const color = (r as Layer & { color?: string }).color;
+    return { motif: r.motif, ...(r.double ? { double: true } : {}), ...(color ? { color } : {}) };
+  });
 }
 export function moveLayer(rounds: Layer[], i: number, d: number): Layer[] {
   const j = i + d;

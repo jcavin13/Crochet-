@@ -8,6 +8,7 @@ import { simConfig, stitchParam, heightOf, type ParamSet } from '../params';
 import { cornerGroups, detectPolygon, detectStadiumRectangle, borderCornerGroups, type PolygonInfo } from './corners';
 import { polygonCheck, polygonCornerGrowth, edgeFit, fitRowEnds, ruleText, type EdgeClass, type PolygonInput } from './polygon';
 import { borderListsCached, nodeCounts, anchorId, type Entry } from '../graph/targets';
+import { projectFlatness, type BorderFit, type JoinFit, type PieceFlatness } from './joinfit';
 
 export type ShapeClass = 'flat' | 'cup' | 'ruffle';
 export type RoundClass = ShapeClass | 'n/a';
@@ -21,6 +22,8 @@ export type RoundShape = 'circle' | 'polygon' | 'border' | 'rows';
 export { cornerGroups, detectPolygon, detectStadium, detectStadiumRectangle, borderCornerGroups, shapeVerdict, guidedPolygon } from './corners';
 export type { PolygonInfo, ShapeVerdict, GuidedResult } from './corners';
 export * from './polygon';
+export { JOIN_FIT_OK, JOIN_FIT_EASE, fitVerdict, sideLengthMm } from './joinfit';
+export type { JoinFit, JoinFitVerdict, PieceFlatness, BorderFit, BorderCornerFit, ProjectFlatness } from './joinfit';
 
 /** A round's corner group, described for a crocheter, and the group the rule asks for. */
 export interface CornerEdit {
@@ -149,6 +152,14 @@ export interface FlatnessReport {
    * the default). Borders and rows: 'border' / 'rows'.
    */
   rule: { shape: 'polygon' | 'circle' | 'border' | 'rows'; name: string; source: 'declared' | 'detected' | 'default' };
+  /**
+   * Projects (graph.pieces, spec/project.md 5) — additive. `rounds` then holds every piece's
+   * rounds (global round indices, labels "Motif 3, Rnd 5"); per piece reports, join fits and the
+   * border's first round here. Absent for a single-piece graph.
+   */
+  pieces?: PieceFlatness[];
+  joinFit?: JoinFit[];
+  border?: BorderFit;
 }
 export interface FlatnessOptions { tol?: number; chainSlackMin?: number; chainNominal?: number }
 
@@ -161,6 +172,7 @@ export const CLOSING_E = 0.5;
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
 
 export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOptions = {}): FlatnessReport {
+  if (graph.pieces?.length) return projectFlatness(graph, params, opts, analyzeFlatness);
   const tol = opts.tol ?? simConfig.flatness.tol;
   const slack = opts.chainSlackMin ?? simConfig.flatness.chain_slack_min;
   const nominal = opts.chainNominal ?? simConfig.flatness.chain_nominal;
@@ -483,6 +495,7 @@ function borderRounds(graph: Graph, params: ParamSet, nominal: number): Map<numb
       if (e.kind === 'stitch') return W(graph.nodes[e.node]);
       if (e.kind === 'space') return spaceW.get(e.space) ?? graph.spaces[e.space].chains.length * (edge ? colW(lastRow) : wch);
       if (e.kind === 'base') return colW(firstRow);
+      if (e.kind === 'join') return 0;
       return rowH(e.row);
     };
     const at = new Map(list.map((e, i) => [entryKey(e), i] as [string, number]));

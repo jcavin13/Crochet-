@@ -47,8 +47,7 @@ export interface CompatReport {
   ok: boolean;
 }
 
-export const TOL_OK = 0.04;
-export const TOL_EASE = 0.1;
+import { JOIN_FIT_OK as TOL_OK, JOIN_FIT_EASE as TOL_EASE } from '../../flatness/joinfit'; export { TOL_OK, TOL_EASE };
 
 const cm = (mm: number) => `${(mm / 10).toFixed(1)} cm`;
 const rank: Record<CompatVerdict, number> = { ok: 0, points: 1, ease: 2, mismatch: 3, shape: 4 };
