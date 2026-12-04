@@ -15,6 +15,9 @@ Springs are sorted by (i, j) with i < j; L and k are rounded to 1e-6 (`round(x, 
 0/1. `checksum` is an FNV-1a-32 hash over the text "i,j,L,k,kind,slack;" of every spring with
 L and k printed with exactly 6 decimals; `pairs_hash` the same over "i,j,kind,slack;" only.
 
+Leaf references: every graph in spec/fixtures/extra/blocking whose network has a leaf (SPEC_NOTES N17)
+gets its full spring list in spec/fixtures/extra/blocking/<name>.network.json (no placement record).
+
 Options: --check (compare only, numerically with the tolerances of the TypeScript parity test;
 exit 1 if a file is stale), --debug NAME (write lab growth dumps for NAME to stdout as JSON:
 initial positions per round, per-round energies and the final metric; used when comparing the two
@@ -55,6 +58,22 @@ def extra_sources() -> list[tuple[str, Path]]:
 
 def project_sources() -> list[tuple[str, Path]]:
     return [(p.name[: -len(".graph.json")], p) for p in sorted(PROJECTS_DIR.glob("*.graph.json"))]
+
+
+#: vintage pieces with leaves (spines a later round works into on their other side), copied into
+#: spec/fixtures/extra/blocking for the blocking references: their full spring lists pin SPEC_NOTES
+#: N17 (leaf layout, wale = stitch height, leaf nodes off the course circle), lab vs app
+BLOCKING_DIR = EXTRA_DIR / "blocking"
+
+
+def leaf_sources() -> list[tuple[str, Path]]:
+    from .spine import find_leaves
+    out = []
+    for p in sorted(BLOCKING_DIR.glob("*.graph.json")):
+        net = build_network(G.load(p))
+        if find_leaves(net.graph, net.spines, net.width, net.height)[0]:
+            out.append((p.name[: -len(".graph.json")], p))
+    return out
 
 
 def sources() -> list[tuple[str, Path]]:
@@ -156,6 +175,8 @@ def all_records() -> dict[str, dict]:
         rec = record(name, pat, full=True)
         rec["project_placement"] = project_placement_record(pat)
         out[name] = rec
+    for name, p in leaf_sources():
+        out[name] = record(name, G.load(p), full=True)
     return out
 
 
@@ -164,6 +185,7 @@ def all_patterns() -> dict[str, dict]:
     out = {name: G.load(p) for name, p in sources()}
     out.update({name: G.load(p) for name, p in extra_sources()})
     out.update({name: G.load(p) for name, p in project_sources()})
+    out.update({name: G.load(p) for name, p in leaf_sources()})
     return out
 
 
@@ -240,6 +262,8 @@ def reference_diff(name: str, pattern: dict, ref: dict) -> list[str]:
 
 
 def path_for(name: str) -> Path:
+    if any(n == name for n, _ in leaf_sources()):
+        return BLOCKING_DIR / f"{name}.network.json"
     if any(n == name for n, _ in project_sources()):
         return PROJECTS_DIR / f"{name}.network.json"
     if any(n == name for n, _ in extra_sources()):

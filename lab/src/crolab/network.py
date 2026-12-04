@@ -27,7 +27,7 @@ import numpy as np
 
 from .graph import Graph
 from .params import StitchParams, load_sim_config, select_set
-from .spine import arm_bases, find_pointed_loops, find_spines
+from .spine import arm_bases, find_leaves, find_pointed_loops, find_spines
 
 COURSE, WALE, SHEAR, BEND_COURSE, BEND_WALE = range(5)
 KIND_NAMES = ("course", "wale", "shear", "bend_course", "bend_wale")
@@ -153,7 +153,7 @@ class CourseGroups:
 
 
 def course_groups(g: Graph, w: np.ndarray, w_eff: np.ndarray, h: np.ndarray, cfg: dict,
-                  params: StitchParams | None = None) -> CourseGroups:
+                  params: StitchParams | None = None, standing: set[int] | None = None) -> CourseGroups:
     cn = cfg.get("flatness", {}).get("chain_nominal", 0.85)
     # lace rounds: chain spaces take up the length the round needs, within their compliance band
     # [chain_slack_min, 1] (flatness.md); chains of a round with a loop rise sit further out.
@@ -190,6 +190,8 @@ def course_groups(g: Graph, w: np.ndarray, w_eff: np.ndarray, h: np.ndarray, cfg
             continue
         r = nd["round"]
         groups.append(("round", r))
+        if standing and i in standing:
+            continue   # N17: a leaf's own nodes stand out from its base, off the circle
         if g.counts_as_stitch(i):
             c[i] = w_eff[i]
         elif i in g.chain_space and g.spaces[g.chain_space[i]]["kind"] == "chsp" \
@@ -416,7 +418,15 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
     for sp in g.spaces:
         if sp["kind"] == "chsp":
             chsp_chain[sp["chains"]] = True
-    cg = course_groups(g, w, w_eff, h, cfg, params)
+    # N5 spines and N17 leaves (a spine a later round works into on the other side of its chains)
+    spines = find_spines(g, w, h, params.width("ch")) if metric else []
+    leaves, leaf_legs = find_leaves(g, spines, w, h) if metric else ([], {})
+
+    def leaf_leg(i: int, p: int) -> bool:
+        # N17: a leg into the other side of a leaf chain, into a leaf's return stitch or into its base
+        return p in leaf_legs.get(i, ())
+    standing = {v for lf in leaves for v in spines[lf.spine].pos}
+    cg = course_groups(g, w, w_eff, h, cfg, params, standing)
     ref = Reference(g, anchors, cg, n) if metric else None
     G = cg.group
 
@@ -433,6 +443,8 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
         for p in anchors[i]:
             if p in virtual_space:
                 L = max(h[i], ring_len.get(p, 0.0))
+            elif leaf_leg(i, p):
+                L = h[i]   # N17: it stands on the chain / the stitch
             else:
                 L = ref.cell(i, p, h[i]) if (metric and ref.has(i, p)) else h[i]
             gen.append((i, p, L, kw * s_wale[i], WALE))
@@ -444,7 +456,7 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
                 continue  # a stitch worked into a slack loop does not shear against it (N4)
             for nb in (a - 1, a + 1):
                 if 0 <= nb < n and prounds[nb] == prounds[a] and nb != i and not (metric and (tch_chain[nb] or chsp_chain[nb])):
-                    if metric and ref.has(i, a) and G[nb] == G[a]:
+                    if metric and ref.has(i, a) and G[nb] == G[a] and not leaf_leg(i, a):
                         L = ref.cell(i, nb, h[i])
                     else:
                         L = math.hypot(h[i], Lc(a, nb))
@@ -489,7 +501,6 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
     # N5: spines (chains with stitches worked back along them) are doubled cords: every spring
     # between two nodes of one spine takes its rest length from the spine's flat reference layout,
     # and the course bends along the stem and along the return row get course stiffness
-    spines = find_spines(g, w, h, params.width("ch")) if metric else []
     if spines:
         owner: dict[int, int] = {}
         stem: set[int] = set()
@@ -510,6 +521,29 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
                 trip = (lo, lo + 1, lo + 2)
                 if all(v in stem for v in trip) or all(v in ret for v in trip):
                     k = kc * min(s_course[v] for v in trip)
+            gen[idx] = (a, b, L, k, t)
+
+    # N17: a leaf is a strip of fabric on both sides of its midrib: every spring between two nodes
+    # of one leaf (its spine, base and leaf stitches) takes its rest length from the leaf layout, and
+    # course bends along a run of leaf stitches get course stiffness, as along the return row (N5)
+    if leaves:
+        lown: dict[int, int] = {}
+        stitch_of: dict[int, int] = {}
+        for li, lf in enumerate(leaves):
+            for v in lf.pos:
+                lown[v] = li
+            for v in lf.stitches:
+                stitch_of[v] = li
+        for idx, (a, b, L, k, t) in enumerate(gen):
+            la, lb = lown.get(a), lown.get(b)
+            if la is None or la != lb:
+                continue
+            pa, pb = leaves[la].pos[a], leaves[la].pos[b]
+            L = math.hypot(pa[0] - pb[0], pa[1] - pb[1])
+            if t == BEND_COURSE:
+                lo = min(a, b)
+                if all(stitch_of.get(v) == la for v in (lo, lo + 1, lo + 2)):
+                    k = kc * min(s_course[v] for v in (lo, lo + 1, lo + 2))
             gen[idx] = (a, b, L, k, t)
 
     # N6: pointed loops are starched open loops: every spring between two nodes of one loop (feet

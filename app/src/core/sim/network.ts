@@ -1,5 +1,5 @@
 /**
- * The spring network of spec/physics.md §1–3 as amended by lab/SPEC_NOTES.md (C1–C5, N1–N7):
+ * The spring network of spec/physics.md §1–3 as amended by lab/SPEC_NOTES.md (C1–C5, N1–N10, N17):
  * a line-by-line port of `lab/src/crolab/network.py` (`variant="metric"`).
  *
  * Particle indexing (C5): particle i < nNodes is node i (the top of the stitch); particles
@@ -194,7 +194,8 @@ function mean(xs: ArrayLike<number>): number {
   return xs.length ? s / xs.length : NaN;
 }
 
-function courseGroups(g: Graph, w: Float64Array, wEff: Float64Array, h: Float64Array, cfg: SimConfig, params: ParamSet): CourseGroups {
+function courseGroups(g: Graph, w: Float64Array, wEff: Float64Array, h: Float64Array, cfg: SimConfig, params: ParamSet,
+  standing: Set<number> = new Set()): CourseGroups {
   const n = g.nodes.length;
   const nR = g.rounds.length;
   const cn = cfg.flatness?.chain_nominal ?? 0.85;
@@ -230,6 +231,7 @@ function courseGroups(g: Graph, w: Float64Array, wEff: Float64Array, h: Float64A
     if (ringChain.has(i)) { group[i] = nR + ringChain.get(i)!; c[i] = w[i]; continue; }
     const r = nd.round;
     group[i] = r;
+    if (standing.has(i)) continue;   // N17: a leaf's own nodes stand out from its base, off the circle
     if (countsAsStitch(nd)) c[i] = wEff[i];
     else if (chainSpace.has(i) && g.spaces[chainSpace.get(i)!].kind === 'chsp' && g.spaces[chainSpace.get(i)!].round === r) {
       c[i] = (chainFrac.has(r) ? chainFrac.get(r)! : cn) * w[i];
@@ -406,16 +408,17 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
   const tchChain = g.nodes.map((nd) => nd.role === 'tch' && !nd.countsAs);
   const chspChain = new Uint8Array(n);
   for (const sp of g.spaces) if (sp.kind === 'chsp') for (const ch of sp.chains) chspChain[ch] = 1;
-  const cg = courseGroups(g, w, wEff, h, cfg, params);
-  const ref = new Reference(g, anchors, cg, n);
-  const G = cg.group;
-  const seam = (a: number, b: number) => counting[a] && counting[b] && G[a] !== G[b] && ref.has(b, a);
-
   // N5 spines and N17 leaves (a spine a later round works into on the other side of its chains)
   const spines = findSpines(g, w, h, param(params, 'ch', 'width'));
   const lv = findLeaves(g, spines, w, h);
-  // N17: a leg into the other side of a leaf chain or into a leaf's return stitch
+  // N17: a leg into the other side of a leaf chain, into a leaf's return stitch or into its base
   const leafLeg = (i: number, p: number) => lv.leafLegs.get(i)?.has(p) === true;
+  const standing = new Set<number>();
+  for (const lf of lv.leaves) for (const v of spines[lf.spine].pos.keys()) standing.add(v);
+  const cg = courseGroups(g, w, wEff, h, cfg, params, standing);
+  const ref = new Reference(g, anchors, cg, n);
+  const G = cg.group;
+  const seam = (a: number, b: number) => counting[a] && counting[b] && G[a] !== G[b] && ref.has(b, a);
 
   const gi: number[] = [], gj: number[] = [], gL: number[] = [], gk: number[] = [], gt: number[] = [];
   const push = (a: number, b: number, L: number, k: number, t: number) => { gi.push(a); gj.push(b); gL.push(L); gk.push(k); gt.push(t); };

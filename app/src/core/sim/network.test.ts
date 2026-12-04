@@ -7,7 +7,7 @@ import type { Pattern } from '../graph';
 import { paramsFor, simConfig } from '../params';
 import { Placer } from './solve';
 import { buildNetwork, KIND_NAMES, seamSlipStitches, springsOf, type Network } from './network';
-import { armBases } from './spine';
+import { armBases, findLeaves } from './spine';
 
 const spec = fileURLToPath(new URL('../../../../spec/', import.meta.url));
 const fixtures = spec + 'fixtures/';
@@ -35,8 +35,11 @@ function rows(net: Network): Row[] {
 
 const extra = fixtures + 'extra/';
 const extraNames = existsSync(extra) ? readdirSync(extra).filter((f) => f.endsWith('.network.json')).map((f) => f.slice(0, -'.network.json'.length)) : [];
-const names = [...readdirSync(fixtures).filter((f) => f.endsWith('.network.json')).map((f) => f.slice(0, -'.network.json'.length)), ...extraNames];
-const dirOf = (name: string) => (extraNames.includes(name) ? extra : fixtures);
+// leaf references (SPEC_NOTES N17): vintage pieces with leaves among the blocking references
+const leafDir = extra + 'blocking/';
+const leafNames = existsSync(leafDir) ? readdirSync(leafDir).filter((f) => f.endsWith('.network.json')).map((f) => f.slice(0, -'.network.json'.length)) : [];
+const names = [...readdirSync(fixtures).filter((f) => f.endsWith('.network.json')).map((f) => f.slice(0, -'.network.json'.length)), ...extraNames, ...leafNames];
+const dirOf = (name: string) => (extraNames.includes(name) ? extra : leafNames.includes(name) ? leafDir : fixtures);
 
 function loadGraph(name: string): Pattern {
   const p = name === 'tiny' ? spec + 'examples/tiny.graph.json' : dirOf(name) + name + '.graph.json';
@@ -95,7 +98,7 @@ describe('spines, pointed loops and arm seams (SPEC_NOTES N5–N7, P7–P8)', ()
   it('the snowflake references are covered, and no canonical fixture has a spine, a pointed loop or an arm seam', () => {
     expect(extraNames).toContain('snowflake_fern');
     expect(extraNames).toContain('snowflake_lacy');
-    for (const n of names.filter((x) => !extraNames.includes(x))) {
+    for (const n of names.filter((x) => !extraNames.includes(x) && !leafNames.includes(x))) {
       const pat = loadGraph(n);
       const net = buildNetwork(pat, paramsFor(pat));
       expect(net.spines, n).toEqual([]);
@@ -144,4 +147,50 @@ describe('rows, borders and polygons (SPEC_NOTES N8–N10, P9)', () => {
     expect([...o.courses.keys()]).toEqual([6, 7, 8]);
     expect(o.body).not.toBeNull();
   });
+});
+
+describe('leaves: spines worked on both sides (SPEC_NOTES N17)', () => {
+  it('the leaf references are covered; no canonical fixture or snowflake reference has a leaf', () => {
+    expect(leafNames).toEqual(expect.arrayContaining(['vintage_cone_star_7', 'vintage_mat_leaves_8']));
+    for (const n of names.filter((x) => !leafNames.includes(x))) {
+      const pat = loadGraph(n);
+      const net = buildNetwork(pat, paramsFor(pat));
+      expect(findLeaves(pat.graph, net.spines, net.width, net.height).leaves, n).toEqual([]);
+    }
+  });
+  for (const name of leafNames) {
+    it(`${name}: a stitch on a leaf stands its height on it, and the leaf takes no room on the round's circle`, () => {
+      const pat = loadGraph(name);
+      const net = buildNetwork(pat, paramsFor(pat));
+      const g = pat.graph;
+      const lv = findLeaves(g, net.spines, net.width, net.height);
+      expect(lv.leaves.length).toBeGreaterThan(0);
+      const pair = new Map<string, number>();
+      for (let q = 0; q < net.m; q++) pair.set(`${net.I[q]},${net.J[q]},${net.kind[q]}`, net.L[q]);
+      let n = 0;
+      for (const [i, legs] of lv.leafLegs) {
+        for (const p of legs) {
+          if (net.anchors[i].length !== 1) continue;           // several legs: the mean of the layout
+          const L = pair.get(`${Math.min(i, p)},${Math.max(i, p)},1`);
+          expect(L, `${i}→${p}`).toBeCloseTo(net.height[i], 12);
+          n++;
+        }
+      }
+      expect(n).toBeGreaterThan(10);
+      // the second side mirrors the first: a stitch on the other side of a stem chain sits at (s, −h)
+      for (const lf of lv.leaves) {
+        const sp = net.spines[lf.spine];
+        for (const x of lf.stitches) {
+          const into = g.nodes[x].into;
+          if (into.length === 1 && 'node' in into[0] && into[0].part === 'base' && sp.stem.includes(into[0].node)) {
+            const [s, t] = lf.pos.get(x)!;
+            if (x > 0 && into[0].node === (g.nodes[x - 1].into[0] as { node?: number })?.node) continue;   // a fan
+            expect(s).toBeCloseTo(sp.pos.get(into[0].node)![0], 12);
+            expect(t).toBeCloseTo(-net.height[x], 12);
+          }
+        }
+        for (const v of sp.pos.keys()) expect(net.course!.c[v]).toBe(0);
+      }
+    });
+  }
 });

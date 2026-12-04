@@ -299,6 +299,55 @@ N5) and the network takes its rest lengths from it:
   circle-to-square still cups (0.37; 0.69 on N1): its squaring round sits between the N1 circle
   below and the n-gon above, which this layout does not reconcile.
 
+**N17 — leaves: a spine worked on both sides is a strip of fabric on both sides of its midrib.**
+(Only patterns with *leaves*: every network without one is byte-identical, checked by hashing the
+network of every pattern in `data/corpus/**` and `spec/fixtures/**`; `spec/fixtures/extra/blocking/
+vintage_cone_star_7` and `vintage_mat_leaves_8` pin the rule, full spring lists, lab vs app.)
+A leaf (`ch 11, sc in 2nd ch from hook, hdc, dc × 8` then, in the next round, `dc in other side of
+next 8 ch, …, sl st in other side of next ch, sc in next 10 sts`) was measured by N1 as if all its
+nodes lay on round circles: its stem chains and return stitches took their widths of the round's
+circumference, and a stitch on the other side of a chain or on a return stitch got the cell between
+two circles — wale rest lengths of 1–4.3× the stitch height (Kerzman leaf rosette up to 4.15, point
+star 4.27), shears to match. Blocked, those wales were slack and the leaves tangled.
+
+* *Definitions* (`find_leaves` / `findLeaves`, identical; the network side of physics.md §7 E4b). A
+  *leaf* is a spine (N5) some node of a later round works into on the other side of a stem or tip
+  chain (`{node, part: "base"}`, notation.md §3.13). A *leaf stitch* of it is a node of a later round
+  whose legs (at least one, none into a space) all go into that leaf: the other side of a stem or tip
+  chain, a return stitch (any loop), or its base (a plain leg). A *leaf leg* is any such leg of a
+  later-round node, and also a plain leg into a stitch of the leaf's round worked into its base (a
+  spiral round closing on it).
+* *Layout* (the N5 frame, base at the origin): a leaf stitch stands its height h out from its anchors
+  along their outward normals — the other side of a stem chain (0, −1), a tip chain away from the
+  last stem chain ((s − s_q, t)/|·|, (1, 0) when that is 0), a return stitch (0, sgn t), the base
+  (0, −1) — at the mean over its legs; a run of consecutive nodes of one round on the same anchors is
+  fanned, the j-th of m turned by (j − (m − 1)/2)·Δ, Δ = min(w/h, π/m). So the second side mirrors the
+  first (return stitches stand at (s, h_i), N5), stitches worked back down the first side stand on
+  top of it (s, t_ret + h), and the leaf is a strip on both sides of the midrib. These are exactly
+  E4b's positions in the leaf frame (base excepted, E4b uses where the base is drawn), so the
+  reference embedding leaves the springs inside a leaf unstrained (shears to a neighbour off the
+  layout, e.g. the stitch closing a leaf, are not).
+* *Springs*: every spring between two nodes of one leaf (spine, base, leaf stitches) takes its rest
+  length from the layout — wale h (one leg), shear √(h² + pitch²) to the next chain or stitch along
+  the leaf, course between leaf stitches the chain pitch (a second side worked "in each ch" is
+  as long as the chain, like the return row, not its stitches' widths), course bends straight; course
+  bends whose three nodes are leaf stitches of the leaf get k_course·min(s) (like the return row, N5).
+  A wale along any other leaf leg is h_i; a shear of such a leg to a neighbour off the layout is the
+  rectangle √(h_i² + L_course(a, a±1)²) (physics.md §3). No spring is added or removed; slack flags
+  are unchanged.
+* *Course coordinate*: a leaf's own nodes (stem, tip, return stitches, picots: its N5 layout) take no
+  length of their round's course (c_j = 0 in N1): they stand out radially from their base, so the
+  round's circle is its other stitches only, as E4b (a) draws it. Without this the stitches the round
+  makes between its leaves, and every wale onto them, got cells as if a whole leaf's length of circle
+  lay between neighbours (point star Rnd 4 onto Rnd 3: 2.5 h; Kerzman Rnd 4 onto Rnd 3's spaces
+  1.6 h).
+* Result (TypeScript blocking, one machine; verdicts unchanged, no threshold moved): Kerzman leaf
+  rosette needed 9.2 % → 6.4 %, s 0.87 → 0.98, worst judged crossing 12.1 % (Rnd 7) → 2.5 % (Rnd 5);
+  cone star 1.1 % at s 0.85 (the minimum) → 0.7 % at its natural 0.88, no crossings; point star 1.5 %
+  at 0.85 → 0.8 % at its natural 0.97, 13.5 % → 8.4 % (Rnd 5); white mat 1.2 % at 0.85 (unchanged
+  numbers, leaves now radiate); pointed_leaves 5.7 % → 1.4 %, 14.7 % → 2.9 %. Largest wale L/h into
+  a leaf: 4.27 → 1.00.
+
 ## Multi-piece patterns ("projects", spec/project.md §5): N11–N16, P10–P12
 
 Only graphs with `graph.pieces` are affected (`crolab/project.py`, `app/src/core/sim/project.ts`,
