@@ -126,6 +126,11 @@ interface RoundState {
   loopBase?: Anchor;
   /** a node other than ch / sl st has been made in this round */
   madeStitch: boolean;
+  /**
+   * The round is made only of slip stitches and chains, in two or more chain runs: every chain run
+   * is a chain loop of the round, none a turning chain (notation.md 3.4).
+   */
+  slipLoops?: boolean;
   ringThisRound?: number;
   openRun?: ChainRun;
   /** `part: 'base'`: walking the unused loops (other side) of a chain */
@@ -144,6 +149,8 @@ interface RoundState {
   earlier?: Map<number, EarlierCursor>;
   /** some target of an earlier round was worked into */
   usedEarlier?: boolean;
+  /** the list index a counting turning chain took as its base (3.4) */
+  tchBase?: number;
   /** > 0 while resolving a place in an earlier round (the fields above are that round's) */
   inEarlier?: number;
   /** that round's index */
@@ -542,6 +549,7 @@ class Compiler {
       perimeter, hasCorners, hasBase: targets.some((e) => e.kind === 'base'), passedOver: [],
     };
     if (picots) this.cur.picots = true;
+    if (kind !== 'foundation' && slipChainRuns(ast.items) >= 2) this.cur.slipLoops = true;
     const R: Round = {
       index, label: canon, kind, joined: false, turned, first: -1, last: -1, stitchCount: 0,
     };
@@ -610,7 +618,9 @@ class Compiler {
     const c = this.cur;
     if (c.suppress || c.unreliable) return;
     // a round worked only into an earlier round (behind the petals, 3.13) leaves the last one alone
-    if (c.usedEarlier && c.used.length === 0 && c.cursor === 0) return;
+    // (a counting turning chain may stand on its first stitch: "ch 3 (counts as dc), sk next st of Rnd 1, …")
+    const onlyBase = c.tchBase !== undefined && c.used.length === 1 && c.used[0] === c.tchBase && c.cursor === c.tchBase + 1;
+    if (c.usedEarlier && ((c.used.length === 0 && c.cursor === 0) || onlyBase)) return;
     if (c.passedOver.length) {
       this.diag('warning', 'W_UNWORKED',
         `${c.label}: ${this.entriesText(c.passedOver)} of ${c.prevLabel} ${c.passedOver.length === 1 ? 'is' : 'are'} passed over without being worked${this.sidesText(c.passedOver)} — expected each to be worked into or skipped with "${skipWord(this.ast.terms)}".`,
@@ -798,7 +808,7 @@ class Compiler {
       if (!c.openRun) {
         c.openRun = {
           nodes: [], round: c.index, closed: false, addressed: false,
-          tchCandidate: !c.madeStitch && c.kind !== 'foundation',
+          tchCandidate: !c.madeStitch && c.kind !== 'foundation' && !c.slipLoops,
         };
         this.lastChainRun = c.openRun;
       }
@@ -844,7 +854,7 @@ class Compiler {
       run.fate = 'ring';
     } else if (run.addressed) {
       run.fate = 'plain';
-      if (run.tchCandidate && run.hookSkip) {
+      if (run.hookSkip) {
         for (const id of run.nodes.slice(run.nodes.length - run.hookSkip)) this.nodes[id].role = 'tch';
       }
     } else if (run.tchCandidate) {
@@ -1236,6 +1246,14 @@ class Compiler {
         return one(a);
       }
       case 'same': {
+        // "ss in next 2 ch of the loop, 5 tr in same sp": the space those chains belong to (3.13)
+        if (c.lastUsed && p.unit.kind === 'space' && 'node' in c.lastUsed && !c.lastUsed.part && this.nodes[c.lastUsed.node].type === 'ch') {
+          const sp = this.spaceOfChain(c.lastUsed.node);
+          if (sp !== undefined && (p.unit.chains === undefined || this.spaces[sp].chains.length === p.unit.chains)) {
+            c.lastUsed = { space: sp };
+            return one(c.lastUsed);
+          }
+        }
         if (c.lastUsed) return one(c.lastUsed);
         return one(this.take(p.unit.kind === 'space' ? p.unit : { kind: 'st' }, t.span));
       }
@@ -1384,6 +1402,12 @@ class Compiler {
     return a;
   }
 
+  /** The chain space (or chain ring) chain `id` belongs to. */
+  spaceOfChain(id: number): number | undefined {
+    for (let k = this.spaces.length - 1; k >= 0; k--) if (this.spaces[k].chains.includes(id)) return k;
+    return undefined;
+  }
+
   /** `3rd ch of next ch-5 sp`, `middle ch of next sp`, `each ch of ring`. */
   resolveChainOf(t: Target, which: number | 'middle' | 'each', into: Anchor[]): { slots: Anchor[]; single: boolean } {
     const c = this.cur;
@@ -1391,8 +1415,7 @@ class Compiler {
     let sp: number | undefined;
     if (p.of.kind === 'same' && c.lastUsed && 'node' in c.lastUsed) {
       // "same sp" after working into one of its chains
-      const id = c.lastUsed.node;
-      sp = this.spaces.find((s) => s.chains.includes(id))?.id;
+      sp = this.spaceOfChain(c.lastUsed.node);
     }
     if (sp === undefined) {
       const inner: Target = { ...t };
@@ -1667,7 +1690,7 @@ class Compiler {
     const c = this.cur;
     const ca = it.countsAs;
     if (!ca || ca.kind === 'notCount') {
-      if (it.loop && !c.openRun && !c.madeStitch && c.loopBase === undefined) {
+      if ((it.loop || c.slipLoops) && !c.openRun && !c.madeStitch && c.loopBase === undefined) {
         const base = this.yarnBase(c);
         if (base) c.loopBase = base;
       }
@@ -1685,7 +1708,10 @@ class Compiler {
     if (c.lastUsed) baseA = c.lastUsed;
     else if (c.ringThisRound !== undefined) baseA = { space: c.ringThisRound };
     else if (this.lastRing !== undefined && c.targets.length === 0) baseA = { space: this.lastRing };
-    else baseA = this.take({ kind: 'st' }, it.span);
+    else {
+      baseA = this.take({ kind: 'st' }, it.span);
+      if (!c.inEarlier) c.tchBase = c.used[c.used.length - 1];
+    }
     c.lastUsed = baseA;
     // a chain run already open in mid-round is closed first (the turning chain stands on its own)
     if (c.openRun && !c.openRun.tchCandidate) this.closeRun();
@@ -1700,7 +1726,18 @@ class Compiler {
   }
 
   compileSkip(it: SkipItem): void {
-    for (let k = 0; k < it.n; k++) this.take(it.unit, it.span, false);
+    const c = this.cur;
+    // `sk next st of Rnd 1`: on that round's own cursor (notation.md 3.13); the round just
+    // finished is the ordinary cursor
+    const idx = it.round?.kind === 'of' ? this.roundOf(it.round, it.span) : c.index - 1;
+    if (idx === c.index - 1 || c.inEarlier) {
+      for (let k = 0; k < it.n; k++) this.take(it.unit, it.span, false);
+      return;
+    }
+    this.withCursor(this.earlierCursor(idx), () => {
+      for (let k = 0; k < it.n; k++) this.take(it.unit, it.span, false);
+    });
+    c.usedEarlier = true;
   }
 
   /**
@@ -1848,7 +1885,7 @@ class Compiler {
           else if (!inSlot) out.push({ u: { kind: 'st' } });
           break;
         case 'skip':
-          out.push({ u: it.unit });
+          out.push(it.round ? { u: it.unit, ref: it.round } : { u: it.unit });
           break;
         case 'group':
           if (it.target) out.push(...this.targetRequests(it.target));
@@ -1876,6 +1913,49 @@ class Compiler {
 }
 
 const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
+
+/**
+ * A round made only of slip stitches and chains (joins, skips, colour changes aside): the number of
+ * its chain runs, counting a repeat's runs at least twice; 0 when the round makes any other
+ * stitch, a counting chain or a ring (notation.md 3.4: such a round's chain runs are loops).
+ */
+function slipChainRuns(items: Item[]): number {
+  let runs = 0;
+  let inRun = false;
+  const walk = (xs: Item[], mult: number): boolean => {
+    for (const it of xs) {
+      switch (it.kind) {
+        case 'chain':
+          if (it.countsAs?.kind === 'counts') return false;
+          if (!inRun) runs += mult;
+          inRun = true;
+          continue;
+        case 'stitch':
+          if (it.spec.kind !== 'basic' || it.spec.type !== 'slst') return false;
+          break;
+        case 'join': case 'skip': case 'color': case 'fasten': case 'turn':
+          if (it.kind === 'skip' || it.kind === 'color') continue; // they do not end a chain run
+          break;
+        case 'group': {
+          const times = it.times?.kind === 'n' ? it.times.n : it.times ? 2 : 1;
+          if (!walk(it.items, mult * Math.min(times, 2))) return false;
+          continue;
+        }
+        case 'repeat': {
+          const times = it.times.kind === 'n' ? it.times.n : 2;
+          inRun = false;
+          if (!walk(it.items, mult * Math.min(times, 2))) return false;
+          continue;
+        }
+        default:
+          return false;
+      }
+      inRun = false;
+    }
+    return true;
+  };
+  return walk(items, 1) ? runs : 0;
+}
 
 /** Does any item work into (or skip) a picot? Such a round sees picots in its target lists (3.13). */
 function itemsUsePicots(items: Item[]): boolean {

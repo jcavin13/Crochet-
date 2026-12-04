@@ -9,7 +9,7 @@ import type { Diagnostic, DiagnosticCode, Severity, Terms } from '../graph/types
 import type {
   BorderAst, PieceDefAst, ProjectAst, ProjectSection,
   BaseType, ChainItem, ColorItem, CountAnn, CountPart, CountUnit, CountsAs, Extent, GroupItem, HeaderAst, Item,
-  LoopModAst, PaletteEntry, PatternAst, Place, RepeatItem, RoundAst, RoundLabel, Span, StitchItem, StitchSpec,
+  LoopModAst, PaletteEntry, PatternAst, Place, RepeatItem, RoundAst, RoundLabel, SkipItem, Span, StitchItem, StitchSpec,
   Target, Times, Unit,
 } from './ast';
 import { colorLabel, COLOR_KEY_RE, paletteKey, parsePalette, parseShape, parseShapeFrom } from './headers';
