@@ -68,6 +68,7 @@ export function SymmetryPanel(props: SymmetryPanelProps) {
   const r = props.report ?? computed!;
   const [open, setOpen] = useState(!compact);
 
+  if (r.pieces) return <ProjectSymmetry r={r} compact={compact} className={className} onSelectNodes={onSelectNodes} showLabel={showLabel} />;
   if (!r.applicable) {
     return (
       <div className={`sy-panel${className ? ` ${className}` : ''}`}>
@@ -147,3 +148,58 @@ export function SymmetryPanel(props: SymmetryPanelProps) {
   );
 }
 export default SymmetryPanel;
+
+/** A multi-piece pattern: each definition's group, the arrangement's (with and without colour), defects. */
+function ProjectSymmetry({ r, compact, className, onSelectNodes, showLabel }: {
+  r: SymmetryReport; compact: boolean; className?: string; onSelectNodes?: (nodes: number[]) => void; showLabel: string;
+}) {
+  const A = r.assembly;
+  const [open, setOpen] = useState(!compact);
+  const colour = A && A.colorGroup !== A.group;
+  const head = (
+    <div className="sy-head">
+      <SymmetryGlyph order={r.order} mirror={r.mirror} size={compact ? 26 : 34} />
+      <div className="sy-head__text">
+        <Badge tone={r.defects.length ? 'warning' : r.order > 1 ? 'accent' : 'outline'} className="sy-badge">
+          Layout {A ? (colour ? `${A.group} · ${A.colorGroup} with colours` : A.group) : r.group}
+        </Badge>
+        <span className="sy-head__line">{(r.pieces ?? []).map((e) => e.text).join(' · ')}</span>
+      </div>
+    </div>
+  );
+  return (
+    <div className={`sy-panel sy-project${compact ? ' is-compact' : ''}${className ? ` ${className}` : ''}`}>
+      {compact ? (
+        <button type="button" className="sy-toggle" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+          {head}<span className="sy-chev" aria-hidden="true">{open ? '▴' : '▾'}</span>
+        </button>
+      ) : head}
+      {r.defects.length > 0 && (
+        <ul className="sy-defects" aria-label="Symmetry defects">
+          {r.defects.map((d, i) => (
+            <li key={i}>
+              <Icon name="alert" size={16} />
+              <span className="sy-defects__msg">{d.message}</span>
+              {onSelectNodes && d.nodes.length > 0 && <Button size="sm" variant="ghost" onClick={() => onSelectNodes(d.nodes)}>{showLabel}</Button>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {open && (
+        <ul className="sy-notes" aria-label="Symmetry of the pieces and the layout">
+          {(r.pieces ?? []).map((e) => (
+            <li key={e.def}>
+              <strong>{e.def}</strong>: {e.group === 'rows' ? 'worked in rows' : `${e.group}${e.order > 1 ? ` (${e.order}-fold${e.mirror ? ', mirror' : ''})` : ''}`}
+              {e.pieces.length > 1 ? ` — ${e.pieces.length} copies, joins do not change it` : ''}
+              {e.variants?.length ? `; ${e.variants.length} cop${e.variants.length === 1 ? 'y differs' : 'ies differ'}` : ''}
+            </li>
+          ))}
+          {A?.text.filter((t) => !A.defects.some((d) => d.message === t)).map((t, i) => <li key={`a${i}`}>{t}</li>)}
+          {A?.periods && A.periods.length > 0 && (
+            <li>Tiling repeats every {A.periods.map((p) => [p.across ? `${Math.abs(p.across)} across` : '', p.down ? `${Math.abs(p.down)} ${p.down > 0 ? 'down' : 'up'}` : ''].filter(Boolean).join(', ')).join(' and ')} (motifs).</li>
+          )}
+        </ul>
+      )}
+    </div>
+  );
+}

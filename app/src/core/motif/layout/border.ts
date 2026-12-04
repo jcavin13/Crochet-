@@ -84,7 +84,7 @@ export function planBorder(rounds: { kind: BorderRoundKind; color: string }[], e
   const w = stitchParam(P, 'sc').width;
   const empty: BorderPlan = { enabled: false, perimeterMm: 0, loops: 0, sideStitches: 0, seams: 0, corners: [], rounds: [], widthMm: 0, meters: 0, byColor: {}, stitches: 0, text: [], notes: [] };
   const list = rounds.length ? rounds : [{ kind: 'sc' as const, color: 'A' }];
-  const notes: string[] = ['Estimate only: the assembled piece is not one stitch graph (the joins cannot be written in the notation), so the border is counted from the motif edges, not compiled.'];
+  const notes: string[] = ['The planning estimate, counted from the motif edges. The compiled border (Results → Pattern) works the real outline of the joined project, corner by corner.'];
   let perimeter = 0, side = 0, seams = 0, loopsN = 0;
   const groups = new Map<number, number>();
   let loops: OutlineLoop[] = [];

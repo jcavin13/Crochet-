@@ -551,7 +551,7 @@ function applyOutline(o: Outline, round: number[], counting: boolean[], chsp: Ui
     if (t === WALE || t === SHEAR || t === BEND_WALE) {
       if (counting[a] && has(a) && has(b) && !(o.colScale[b] > 0)) gL[idx] = dist(a, b);
       // the base round of a polygon worked into a magic ring: spokes to the n-gon's centre
-      else if (t === WALE && b >= n && counting[a] && has(a) && o.roundKind[round[a]] === 'polybase') gL[idx] = hyp(o.qx[a], o.qy[a]);
+      else if (t === WALE && b >= n && counting[a] && has(a) && (o.roundKind[round[a]] === 'polybase' || o.roundKind[round[a]] === 'halfbase')) gL[idx] = hyp(o.qx[a], o.qy[a]);
       continue;
     }
     // course and course bend: a < b, b − a ∈ {1, 2}

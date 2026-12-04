@@ -23,6 +23,7 @@ import { colorName, colorRuns, colorsHeader, paletteFrom, PALETTES, planStripes,
 import { buildRect, keysOf, type BorderSpec, type Line } from './rect';
 import { buildRounds, ROUND_STYLE_BY_ID, type RoundStyleId } from './round';
 import { planMotifs, type MotifPlan, type MotifSpec } from './motifs';
+import type { MotifProject } from './motifProject';
 import { BLANKET_SIZES, SIZE_BY_ID } from './sizes';
 import { NOT_EXPRESSIBLE, STITCH_BY_ID, STITCH_PATTERNS } from './stitches';
 import { rowRanges, type RowLine } from './write';
@@ -60,6 +61,11 @@ export interface BlanketSection {
 export interface BlanketDesign {
   /** the full written pattern (valid notation, colour comments included) */
   text: string;
+  /**
+   * Motif construction: the blanket as a real multi-piece project (core/blanket/motifProject.ts,
+   * filled in by the studio's worker) — the written pattern, counts and yarn come from it.
+   */
+  project?: MotifProject;
   /** compiled full pattern, when it is under the node cap */
   pattern?: Pattern;
   /** the representative swatch: text and compiled pattern */

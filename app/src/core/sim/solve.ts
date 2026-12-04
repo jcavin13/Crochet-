@@ -156,7 +156,7 @@ export class Placer {
     }
     const byP3 = new Map<number, string>();
     const o = net.outline;
-    const p9 = !!o && (o.roundKind[r] === 'foundation' || o.roundKind[r] === 'row' || o.roundKind[r] === 'border' || o.roundKind[r] === 'polygon');
+    const p9 = !!o && (o.roundKind[r] === 'foundation' || o.roundKind[r] === 'row' || o.roundKind[r] === 'border' || o.roundKind[r] === 'polygon' || o.roundKind[r] === 'half');
     const fr = p9 ? this.outlineFrame() : null;
     const [e1, e2] = fr ? [fr.e1, fr.e2] : [Z, Z];
     for (const i of ids) {
@@ -364,7 +364,7 @@ export class Placer {
     const o = this.net.outline;
     if (!o || !o.has[i]) return false;
     const k = o.roundKind[this.g.nodes[i].round];
-    return k === 'foundation' || k === 'row' || k === 'border' || k === 'polygon';
+    return k === 'foundation' || k === 'row' || k === 'border' || k === 'polygon' || k === 'half';
   }
 
   private placeLoops(r: number, ids: number[]) {

@@ -9,7 +9,7 @@ import { patternHref } from '@/app';
 import { useLibrary } from '@/store';
 import { ChartView } from '@/features/chart/ChartView';
 import { YarnPanel } from '@/features/yarn/YarnPanel';
-import { estimateYarnFromCounts, type YarnEstimate } from '@/core/yarn';
+import { estimateYarnFromCounts, resolveYarn, yarnAmount, type YarnEstimate } from '@/core/yarn';
 import {
   BLANKET_SIZES, BORDERS, BORDER_PRESETS, MOTIF_JOINS, MOTIF_LAYOUTS, NOT_EXPRESSIBLE, PALETTES, ROUND_STYLES, ROUND_STYLE_BY_ID,
   ROW_END_RULES, SIZE_NOTE, STITCH_BY_ID, STITCH_PATTERNS, STRIPE_KINDS, KEYS, blanketParamSets, bordersFor, planStripes,
@@ -130,9 +130,12 @@ export function Studio({ state, setState }: { state: BlanketState; setState: (s:
 
 /* ------------------------------------------------------------------ save / open */
 
+/** The text to save / open: a motif blanket's compiled project, else the written pattern. */
+const patternText = (d?: BlanketDesign) => (d?.project?.status === 'ok' ? d.project.text : d?.text ?? '');
+
 function useSaveOpen(design?: BlanketDesign) {
   const navigate = useNavigate();
-  const text = design?.text ?? '';
+  const text = patternText(design);
   const saved = useRef<{ text: string; id: string } | null>(null);
   const ensureSaved = () => {
     const lib = useLibrary.getState();
@@ -148,7 +151,7 @@ function useSaveOpen(design?: BlanketDesign) {
     const id = ensureSaved();
     toast('Saved to My patterns', { action: { label: 'Open', onClick: () => navigate(patternHref('editor', id)) } });
   };
-  const tooBig = !design || design.compiled !== 'full' || design.counts.nodes > COUNTER_MAX;
+  const tooBig = !design || (design.project?.status === 'ok' ? !!design.project.scaled || (design.project.totals?.nodes ?? 0) > COUNTER_MAX : design.compiled !== 'full' || design.counts.nodes > COUNTER_MAX);
   const openCounter = () => {
     if (!design) return;
     if (tooBig) {
@@ -205,7 +208,7 @@ function ShapeStep({ spec, edit }: { spec: BlanketSpec; edit: Edit }) {
           <p className="small muted bk-p">{ROUND_STYLE_BY_ID[spec.round.style].blurb}</p>
         </div>
       )}
-      {spec.construction === 'motif' && <p className="small muted bk-p">A grid of squares or hexagons in several colourways. The motif is a real, checked pattern; the joins are described in words (the notation cannot join motifs yet).</p>}
+      {spec.construction === 'motif' && <p className="small muted bk-p">A grid of squares or hexagons in several colourways, written as one project: every motif, its colourway and its joins (join as you go, sc seams or whip stitch) compiled and checked.</p>}
       <details className="small">
         <summary className="muted">Start from an example</summary>
         <div className="bk-chips bk-examples">
@@ -601,6 +604,18 @@ function BorderStep({ spec, edit, design }: { spec: BlanketSpec; edit: Edit; des
 /* ------------------------------------------------------------------ results */
 
 function perColourEstimate(design: BlanketDesign): YarnEstimate | undefined {
+  const t = design.project?.status === 'ok' ? design.project.totals : undefined;
+  if (t) {
+    // the compiled project: every motif stitch, join stitch and seam, through the colourways
+    const ry = resolveYarn(design.params);
+    const byColor = Object.fromEntries(Object.entries(t.byColor).map(([k, m]) => [k === 'main' ? design.motif?.joinColor ?? k : k, yarnAmount(m, ry)]));
+    return {
+      total: yarnAmount(t.meters.total * (1 + ry.allowance), ry), net: yarnAmount(t.meters.total, ry), perRound: [],
+      byStitch: Object.fromEntries(Object.entries({ motifs: t.meters.motifs, seams: t.meters.seams }).filter(([, m]) => m > 0)),
+      byColor, status: ry.status, yarn: ry, stitches: t.nodes,
+      notes: [`From the compiled project: ${t.pieces} motifs${t.seams ? ` and ${t.seams} seams` : ' with their join stitches'}${design.project!.scaled ? ' (scaled exactly from a representative patch)' : ''}.`, `Allowance of ${Math.round(ry.allowance * 100)} % on top.`],
+    };
+  }
   try {
     const total = estimateYarnFromCounts(design.counts.keys, design.params);
     const byColor: Record<string, YarnEstimate['net']> = {};
@@ -639,7 +654,9 @@ function Results({ design, spec, state, patch, edit, pending, openCounter }: {
 
       <div className="bk-stats">
         <Stat k="Finished" v={`${fmtLen(design.size.achieved.widthCm, units)} × ${fmtLen(design.size.achieved.heightCm, units)}`} hint={`target ${fmtLen(design.size.target.widthCm, units)} × ${fmtLen(design.size.target.heightCm, units)}`} />
-        <Stat k="Stitches" v={design.counts.stitches.toLocaleString('en')} hint={`${design.counts.nodes.toLocaleString('en')} with chains & sl sts`} />
+        {design.project?.status === 'ok' && design.project.totals
+          ? <Stat k="Stitches" v={design.project.totals.stitches.toLocaleString('en')} hint={`${design.project.totals.nodes.toLocaleString('en')} with chains, sl sts and ${design.project.totals.joinStitches.toLocaleString('en')} join stitches (compiled)`} />
+          : <Stat k="Stitches" v={design.counts.stitches.toLocaleString('en')} hint={`${design.counts.nodes.toLocaleString('en')} with chains & sl sts`} />}
         <Stat k={spec.construction === 'rect' ? 'Rows + rounds' : spec.construction === 'motif' ? 'Motifs' : 'Rounds'} v={spec.construction === 'rect' ? `${design.counts.rows} + ${design.counts.rounds}` : spec.construction === 'motif' ? String(spec.motif.cols * spec.motif.rows) : String(design.counts.rounds)} />
         <Stat k="Time" v={hours < 1 ? `${Math.round(design.timeMin)} min` : `≈ ${hours < 10 ? hours.toFixed(1) : Math.round(hours)} h`} hint={`at ${spec.spm ?? 20} sts/min (a guess — set yours below)`} />
       </div>
@@ -666,7 +683,10 @@ function Results({ design, spec, state, patch, edit, pending, openCounter }: {
               ))}
             </tbody>
           </table>
-          <p className="small muted">{MOTIF_JOINS.find((j) => j.id === spec.motif.join)?.text}</p>
+          {design.project
+            ? <MotifProjectNote project={design.project} />
+            : <p className="small muted">{MOTIF_JOINS.find((j) => j.id === spec.motif.join)?.text}</p>}
+          <Link className="bk-sugg" to={`/motifs?tab=layout&w=${Math.round(spec.size.widthCm)}&h=${Math.round(spec.size.heightCm)}`}><b>More in the Motif designer →</b> <span className="muted">other tilings, several motifs, a border round the blanket, the join fit per seam.</span></Link>
         </Card>
       )}
 
@@ -678,12 +698,15 @@ function Results({ design, spec, state, patch, edit, pending, openCounter }: {
       <Card className="bk-card bk-print">
         <div className="bk-card__head">
           <span className="bk-label">Written pattern</span>
-          <span className="small muted">{design.compiled === 'full' ? `checked: compiles to ${design.counts.nodes.toLocaleString('en')} stitches, 0 errors` : 'full text; checked on a swatch (too big to compile whole)'}</span>
+          <span className="small muted">{design.project?.status === 'ok' ? `the whole blanket as one project: ${design.project.totals?.nodes.toLocaleString('en')} stitches incl. joins, 0 errors${design.project.scaled ? ' (checked on exact patches)' : ''}` : design.compiled === 'full' ? `checked: compiles to ${design.counts.nodes.toLocaleString('en')} stitches, 0 errors` : 'full text; checked on a swatch (too big to compile whole)'}</span>
           <span className="spacer" />
           <SegmentedControl<'US' | 'UK'> label="Terms" value={spec.terms ?? 'US'} onChange={(terms) => edit({ terms })} options={[{ value: 'US', label: 'US' }, { value: 'UK', label: 'UK' }]} />
-          <Button size="sm" icon="copy" onClick={() => navigator.clipboard.writeText(design.text).then(() => toast('Pattern copied'), () => toast('Copy failed', { tone: 'error' }))}>Copy</Button>
+          <Button size="sm" icon="copy" onClick={() => navigator.clipboard.writeText(patternText(design)).then(() => toast('Pattern copied'), () => toast('Copy failed', { tone: 'error' }))}>Copy</Button>
           <Button size="sm" onClick={print}>Print</Button>
         </div>
+        {design.project?.status === 'ok' ? (
+          <pre className="bk-code bk-code bk-project" tabIndex={0} aria-label="Project pattern">{design.project.text}</pre>
+        ) : <>
         <pre className="bk-code bk-code" tabIndex={0} aria-label="Pattern header">{design.sections[0]?.text}</pre>
         {sections.map((s, i) => (
           <details key={i} className="bk-section" open={i < 2 || undefined}>
@@ -691,6 +714,7 @@ function Results({ design, spec, state, patch, edit, pending, openCounter }: {
             <pre className="bk-code bk-code" tabIndex={0}>{s.text}</pre>
           </details>
         ))}
+        </>}
         <div className="row bk-open">
           <Button size="sm" icon="counter" onClick={openCounter}>Count it</Button>
           <span className="small muted">{design.compiled !== 'full' || design.counts.nodes > COUNTER_MAX ? 'Too big for the stitch-by-stitch counter (it compiles the whole pattern on this device): use the tally counter for rows and repeats.' : 'Opens the stitch-by-stitch counter.'}</span>
@@ -706,12 +730,30 @@ function Results({ design, spec, state, patch, edit, pending, openCounter }: {
           <Toggle label="3D" checked={state.showSim} onChange={(v) => patch({ showSim: v })} />
         </div>
         <p className="small muted">{design.swatchNote} The chart and the 3D view are for checking structure on a small piece; colours are not shown there.</p>
-        {design.swatch && state.showChart && <div className="bk-chart"><ChartView pattern={design.swatch} params={design.params} showFlatness={spec.construction !== 'rect'} /></div>}
-        {design.swatch && state.showSim && (
-          <div className="bk-sim"><Suspense fallback={<p className="small muted">Loading the 3D view…</p>}><SimView pattern={design.swatch} params={design.params} controls /></Suspense></div>
+        {design.project?.view && <p className="small"><Badge tone={design.project.viewPatch ? 'info' : 'ok'}>{design.project.viewPatch ? 'patch' : 'whole blanket'}</Badge> The chart and 3D show the motifs joined: {design.project.viewPatch ? 'the corner of the blanket (a patch of the compiled project)' : 'the whole compiled project'}.</p>}
+        {(design.project?.view ?? design.swatch) && state.showChart && <div className="bk-chart"><ChartView pattern={design.project?.view ?? design.swatch!} params={design.params} showFlatness={spec.construction !== 'rect'} /></div>}
+        {(design.project?.view ?? design.swatch) && state.showSim && (
+          <div className="bk-sim"><Suspense fallback={<p className="small muted">Loading the 3D view…</p>}><SimView pattern={design.project?.view ?? design.swatch!} params={design.params} controls /></Suspense></div>
         )}
         {(state.showChart || state.showSim) && <pre className="bk-code bk-code bk-swatch-text">{design.swatchText}</pre>}
       </Card>
+    </div>
+  );
+}
+
+/** A motif blanket's compiled project: the verified badge and how each motif joins. */
+function MotifProjectNote({ project }: { project: NonNullable<BlanketDesign['project']> }) {
+  return (
+    <div className="bk-project-note">
+      <p className="small"><Badge tone={project.tone === 'ok' ? 'ok' : project.tone === 'error' ? 'error' : 'warning'}>{project.tone === 'ok' ? 'Verified' : 'Check'}</Badge> {project.badge}</p>
+      {project.errors.map((e, i) => <p key={i} className="small bk-warn">{e}</p>)}
+      {project.words.map((e, i) => <p key={`w${i}`} className="small muted">Not checked — {e}</p>)}
+      {project.guide.length > 0 && (
+        <details className="small">
+          <summary>How each motif joins</summary>
+          <ol className="bk-guide">{project.guide.map((g, i) => <li key={i}><b>{g.label}</b> <span className="muted">({g.names})</span>{g.text && <p className="bk-guide__rnd">{g.text}</p>}</li>)}</ol>
+        </details>
+      )}
     </div>
   );
 }

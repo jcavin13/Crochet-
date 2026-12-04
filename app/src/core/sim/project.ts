@@ -49,8 +49,12 @@ export const SEWN_FRACTION = 0.2;
 
 type P2 = [number, number];
 
-/** A 2D rigid motion (optionally turned over: y → −y, z → −z first), then rotation and translation. */
-export interface Rigid { c: number; s: number; tx: number; ty: number; flip: boolean; tz: number }
+/**
+ * A rigid motion of a piece into the sim plane: optionally levelled first (`pre`: 3D rotation R
+ * about the point o, x → o + R(x − o)), turned over (y → −y, z → −z), rotated in the plane and
+ * translated.
+ */
+export interface Rigid { c: number; s: number; tx: number; ty: number; flip: boolean; tz: number; pre?: { R: number[]; o: [number, number, number] } }
 export const IDENTITY: Rigid = { c: 1, s: 0, tx: 0, ty: 0, flip: false, tz: 0 };
 
 export function applyRigid(T: Rigid, x: number, y: number): P2 {
@@ -350,7 +354,7 @@ export function buildProjectNetwork(g: Graph, params: ParamSet, cfg: SimConfig =
         if (b !== undefined) push(i, b, Lc(i, b), kc * Math.min(sCourse[i], sCourse[b]), 0, 1);
       }
       for (const p of other) {
-        push(i, p, h[i], kw * sWale[i], 1, 0);
+        push(i, p, h[i], kw * sWale[i], 1, 1);
         if (!anchors[i].includes(p)) anchors[i].push(p);
       }
     }
@@ -369,6 +373,7 @@ export function buildProjectNetwork(g: Graph, params: ParamSet, cfg: SimConfig =
   // N14: seams
   const seam = new Uint8Array(n);
   const wSc = par('sc', 'width');
+  const hSlst = par('slst', 'height');
   for (const P of pieces) {
     if (P.role !== 'seam' || P.firstNode < 0) continue;
     for (let i = P.firstNode; i <= P.lastNode; i++) {
@@ -377,6 +382,9 @@ export function buildProjectNetwork(g: Graph, params: ParamSet, cfg: SimConfig =
       const nd = g.nodes[i];
       const L = nd.tag === 'sewn' ? SEWN_FRACTION * wSc : h[i];
       for (const p of anchors[i]) push(i, p, L, kw * sWale[i], 1, 0);
+      // the seam stitch's base loop goes through both edges: a tension-only tie between its two
+      // anchors, the base of a slip stitch long (N14)
+      if (anchors[i].length >= 2 && anchors[i][0] < n && anchors[i][1] < n) push(anchors[i][0], anchors[i][1], hSlst, kw * sWale[i], 1, 1);
       const a = prev(i);
       if (a === undefined) continue;
       const ds: number[] = [];
@@ -621,6 +629,13 @@ export function sideJoins(pieces: Piece[], id: number): { side: number; other: n
     }
   }
   return out;
+}
+
+/** Rest length of a seam stitch's base tie (N14): the height of a slip stitch. */
+export function seamBase(net: Network, i: number): number {
+  void i;
+  const p = net.params.stitches.slst;
+  return p ? p.height : 1;
 }
 
 export function cornerPoint(X: ArrayLike<number>, Y: ArrayLike<number>, ids: number[]): P2 {

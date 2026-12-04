@@ -1,7 +1,8 @@
 // Runs designBlanket in a Web Worker (latest request wins), with a synchronous fallback when
 // workers are unavailable. The page never blocks on a big blanket.
 import { useEffect, useRef, useState } from 'react';
-import { designBlanket, type BlanketDesign, type BlanketSpec } from '@/core/blanket';
+import type { BlanketDesign, BlanketSpec } from '@/core/blanket';
+import { designWithProject } from './withProject';
 import type { DesignReply, DesignRequest } from './blanket.worker';
 
 export function useDesign(spec: BlanketSpec): { design?: BlanketDesign; pending: boolean; error?: string } {
@@ -36,7 +37,7 @@ export function useDesign(spec: BlanketSpec): { design?: BlanketDesign; pending:
         w.postMessage({ id, spec: JSON.parse(key) } satisfies DesignRequest);
       } else {
         try {
-          const design = designBlanket(JSON.parse(key));
+          const design = designWithProject(JSON.parse(key));
           if (id === seq.current) setState({ design, pending: false });
         } catch (err) {
           if (id === seq.current) setState((s) => ({ ...s, pending: false, error: err instanceof Error ? err.message : String(err) }));

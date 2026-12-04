@@ -24,6 +24,8 @@ import { analyzeFlatness, sideLengthMm, type BorderFit, type JoinFit } from '../
 import { stitchParam, type ParamSet } from '../../params';
 import { assemblyPerimeter, joinsOf, piecesOf, sidesOf, type Perimeter } from '../../project';
 import { projectNodeMeters, resolveYarn } from '../../yarn';
+import { buildSteps } from '../../counter';
+import { numberRanges } from './join';
 import { BORDER_BY_KIND } from './border';
 import { emitProject, type EmitOptions, type EmitResult } from './emit';
 import type { LayoutPlan } from './plan';
@@ -84,7 +86,23 @@ export interface ProjectCheck {
   /** join fit per joined side pair, by slot */
   joinFit: { a: number; b: number; verdict: JoinFit['verdict']; message: string; diff: number }[];
   border: { compiled: boolean; why?: string; lines: string[]; words: string[]; fit?: BorderFit; policy?: RunPolicy[] };
+  /** how each motif joins, by situation, with the real last round from the compiled project */
+  guide: JoinSituation[];
   ms: { emit: number; compile: number; analyse: number; total: number };
+}
+
+export interface JoinSituation {
+  /** "Motif 1, the first motif" / "Joined on one side" … */
+  label: string;
+  count: number;
+  /** "Motifs 2–3, 6, 9" */
+  names: string;
+  /** joined sides (as you go) */
+  sides: number;
+  /** the motif the text is taken from */
+  example: string;
+  /** the last round as worked by `example` (counter step text, joins named) */
+  text: string;
 }
 
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
@@ -396,9 +414,11 @@ function compile(text: string): { pattern?: Pattern; diagnostics: Diagnostic[] }
 function mismatchesOf(plan: LayoutPlan, emit: EmitResult, errors: Diagnostic[]): ProjectMismatch[] {
   const slotOf = new Map(emit.names.map((n, i) => [n, i] as [string | undefined, number]));
   return errors.filter((d) => d.code === 'E_JOIN_MISMATCH').map((d) => {
-    const a = d.piece ? slotOf.get(d.piece) : undefined;
-    const other = /of (Motif \d+)/.exec(d.message.replace(/^[^:]*: /, ''))?.[1] ?? /(?:side \d+ of |to side \d+ of )(Motif \d+)/.exec(d.message)?.[1];
-    const b = other ? slotOf.get(other) : undefined;
+    // "Motif 5, joining side 3 to side 2 of Motif 3: …" or "Seam 2 (side 6 of Motif 1 to side 3 of Motif 4): …"
+    const head = d.message.split(': ')[0];
+    const named = [...head.matchAll(/Motif \d+/g)].map((x) => x[0]);
+    const who = [...new Set([...(d.piece && slotOf.has(d.piece) ? [d.piece] : []), ...named])];
+    const a = who[0] ? slotOf.get(who[0]) : undefined, b = who[1] ? slotOf.get(who[1]) : undefined;
     const m: ProjectMismatch = { message: d.message, ...(d.piece ? { piece: d.piece } : {}) };
     if (a !== undefined) { m.a = a; m.designA = plan.placements[a]?.design; }
     if (b !== undefined) { m.b = b; m.designB = plan.placements[b]?.design; }
@@ -425,7 +445,7 @@ export function checkProject(plan: LayoutPlan, opts: CheckOptions): ProjectCheck
   const tEmit = now() - t0;
   const res: ProjectCheck = {
     emit, text: emit.text, status: 'empty', diagnostics: [], errors: [], mismatches: [], scaled: false, viewPatch: false, joinFit: [],
-    border: { compiled: false, why: emit.borderWhy, lines: [], words: [] }, ms: { emit: tEmit, compile: 0, analyse: 0, total: 0 },
+    border: { compiled: false, why: emit.borderWhy, lines: [], words: [] }, guide: [], ms: { emit: tEmit, compile: 0, analyse: 0, total: 0 },
   };
   if (!emit.order.length) { res.ms.total = now() - t0; return res; }
   // estimated size: definitions compiled alone (cached) × copies
@@ -504,6 +524,7 @@ export function checkProject(plan: LayoutPlan, opts: CheckOptions): ProjectCheck
     res.scaled = true;
     res.totals = scaleTotals(plan, emit, base.pattern.graph, measureText, borderGraph, P);
   }
+  res.guide = joinGuide(emit, full ? finalPattern! : base.pattern);
   // views
   if (full && finalPattern!.graph.nodes.length <= VIEW_BUDGET) { res.view = finalPattern; }
   else {
@@ -516,20 +537,30 @@ export function checkProject(plan: LayoutPlan, opts: CheckOptions): ProjectCheck
     }
     if (vc.pattern) { res.view = vc.pattern; res.viewPatch = true; res.viewSlots = vs; }
   }
-  // flatness: join fit per joined side pair (on the viewed project), the border's first round
+  // flatness: join fit per joined side pair — it depends only on the two definitions and sides,
+  // so a verdict found on the analysed graph holds for every join of the same kind
   if (!opts.noFlatness) {
     const slotOf = new Map(emit.names.map((n, i) => [n, i] as [string | undefined, number]));
-    const fg = res.view?.graph ?? finalPattern?.graph;
+    const fg = full ? finalPattern!.graph : res.view?.graph;
     if (fg) {
       const rep = analyzeFlatness(fg, P);
       const ps = piecesOf(fg);
+      const kind = (a: number, sa: number, b: number, sb: number) => { const x = `${emit.defOf[a]}:${sa}`, y = `${emit.defOf[b]}:${sb}`; return x < y ? `${x}|${y}` : `${y}|${x}`; };
+      const byKind = new Map<string, { verdict: JoinFit['verdict']; message: string; diff: number }>();
       for (const j of rep.joinFit ?? []) {
         const a = slotOf.get(ps[j.a.piece]?.name), b = slotOf.get(ps[j.b.piece]?.name);
-        if (a !== undefined && b !== undefined) res.joinFit.push({ a, b, verdict: j.verdict, message: j.message, diff: j.diff });
+        if (a === undefined || b === undefined) continue;
+        const k = kind(a, j.a.side, b, j.b.side);
+        if (!byKind.has(k)) byKind.set(k, { verdict: j.verdict, message: j.message, diff: j.diff });
       }
-      if (res.border.compiled && !res.viewPatch) res.border.fit = rep.border;
+      for (const j of emit.joins) {
+        if (j.kind === 'words' || j.kind === 'point') continue;
+        const v = byKind.get(kind(j.a, j.sideA, j.b, j.sideB));
+        if (v) res.joinFit.push({ a: j.a, b: j.b, ...v });
+      }
+      if (res.border.compiled && full) res.border.fit = rep.border;
     }
-    if (res.border.compiled && res.viewPatch && borderGraph) res.border.fit = analyzeFlatness(borderGraph, P).border;
+    if (res.border.compiled && !full && borderGraph) res.border.fit = analyzeFlatness(borderGraph, P).border;
   }
   res.ms.analyse = now() - ta;
   res.ms.total = now() - t0;
@@ -599,6 +630,45 @@ export function scaleTotals(plan: LayoutPlan, emit: EmitResult, patch: Graph, _t
   }
   t.meters.total = t.meters.motifs + t.meters.seams + t.meters.border;
   return t;
+}
+
+/** Motifs grouped by how they join (as you go: the sides joined), each with its real last round. */
+export function joinGuide(emit: EmitResult, pattern: Pattern): JoinSituation[] {
+  const g = pattern.graph;
+  const ps = piecesOf(g);
+  const idOf = new Map(ps.map((p) => [p.name, p.id] as [string, number]));
+  const groups = new Map<string, { sides: number; slots: number[] }>();
+  for (const s of emit.order) {
+    const own = emit.joins.filter((j) => j.a === s && (j.kind === 'jayg' || j.kind === 'point')).length;
+    const k = `${emit.defOf[s]}|${own}`;
+    (groups.get(k) ?? groups.set(k, { sides: own, slots: [] }).get(k)!).slots.push(s);
+  }
+  let steps: ReturnType<typeof buildSteps> | undefined;
+  const lastRound = (name: string): string => {
+    const id = idOf.get(name);
+    if (id === undefined) return '';
+    try { steps = steps ?? buildSteps(pattern, { granularity: 'group' }); } catch { return ''; }
+    const r = ps[id].lastRound;
+    const label = g.rounds[r]?.label ?? 'Last round';
+    const parts = steps.steps.filter((st) => st.round === r).map((st) => st.text);
+    return `${label}: ${parts.join(', ')}.`;
+  };
+  const defs = new Set(emit.defs.map((d) => d.name));
+  const many = defs.size > 1;
+  const num = (s: number) => Number(/\d+/.exec(emit.names[s] ?? '')?.[0] ?? 0);
+  const words = ['work it as written', 'join one side on the last round', 'join two sides on the last round', 'join three sides on the last round', 'join four sides on the last round'];
+  return [...groups.entries()].sort((a, b) => a[1].sides - b[1].sides || emit.order.indexOf(a[1].slots[0]) - emit.order.indexOf(b[1].slots[0])).map(([k, v]) => {
+    const def = k.split('|')[0];
+    const ex = v.slots[v.slots.length > 1 && v.sides === 0 ? 0 : 0];
+    const first = emit.order[0] === ex && v.slots.length === 1;
+    const who = first ? `${emit.names[ex]}, the first motif` : `${many ? `${def}: ` : ''}${v.slots.length === 1 ? emit.names[ex] : `${v.slots.length} motifs`}`;
+    const what = v.sides <= 4 ? words[v.sides] : `join ${v.sides} sides on the last round`;
+    return {
+      label: `${who}${many && first ? ` (${def})` : ''}: ${what}`, count: v.slots.length, sides: v.sides, example: emit.names[ex]!,
+      names: `Motif${v.slots.length > 1 ? 's' : ''} ${numberRanges(v.slots.map(num))}`,
+      text: v.sides ? lastRound(emit.names[ex]!) : '',
+    };
+  });
 }
 
 /** A short verdict for a check ("Joins checked: 31 seams, 465 join stitches — all sides match"). */

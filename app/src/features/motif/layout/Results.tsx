@@ -3,7 +3,8 @@
 import { useMemo, useRef } from 'react';
 import { paramSetById, type ParamSet } from '@/core/params';
 import { ballsNeeded, formatLength, formatMass } from '@/core/yarn';
-import { hoursText, projectText, type LayoutPlan } from '@/core/motif/layout';
+import { checkBadge, hoursText, projectText, type LayoutPlan } from '@/core/motif/layout';
+import type { WireCheck } from './projectCheck';
 import { YarnPanel } from '@/features/yarn/YarnPanel';
 import { useSettings } from '@/store';
 import { Badge, Button, Card, Icon, IconButton, Slider, toast } from '@/ui';
@@ -22,15 +23,16 @@ export function Stat({ k, v, hint }: { k: string; v: string; hint?: string }) {
   );
 }
 
-export function Stats({ plan, setPace }: { plan: LayoutPlan; setPace: (n: number) => void }) {
+export function Stats({ plan, setPace, checked }: { plan: LayoutPlan; setPace: (n: number) => void; checked?: { nodes: number; scaled: boolean } }) {
   const u = plan.spec.units;
+  const copies = Math.max(1, plan.spec.copies || 1);
   const eq = plan.totals.motifEquivalents;
   return (
     <>
       <div className="ml-stats">
         <Stat k="Finished" v={`${fmt(plan.size.widthMm, u)} × ${fmt(plan.size.heightMm, u)}`} hint={plan.size.targetMm ? `target ${fmt(plan.size.targetMm.w, u)} × ${fmt(plan.size.targetMm.h, u)}` : plan.size.borderMm ? `incl. ${fmt(plan.size.borderMm, u, 1)} border` : 'joined, blocked'} />
         <Stat k="Pieces" v={String(plan.totals.pieces)} hint={Math.abs(eq - plan.totals.pieces) > 0.01 ? `${eq.toFixed(1)} motifs' worth` : `${plan.totals.rows.length} kind${plan.totals.rows.length === 1 ? '' : 's'}`} />
-        <Stat k="Stitches" v={plan.totals.stitches.toLocaleString('en')} hint="motifs, joins and border" />
+        <Stat k="Stitches" v={(checked ? checked.nodes * copies : plan.totals.stitches).toLocaleString('en')} hint={checked ? `compiled${checked.scaled ? ' (scaled from patches)' : ''}: motifs, joins, border` : 'estimate: motifs, joins and border'} />
         <Stat k="Time" v={`≈ ${hoursText(plan.totals.minutes.total)}`} hint={`at ${plan.spec.pace} sts/min · joins ${hoursText(plan.totals.minutes.joins)}`} />
       </div>
       <Slider label="My speed" min={5} max={60} value={plan.spec.pace} onChange={setPace} format={(v) => `${v} stitches a minute`} hint="Used for the time estimate only." />
@@ -109,7 +111,8 @@ export function print() {
 }
 
 /** One printable page: preview, counts, yarn, the motif patterns, joining and border. */
-export function ProjectSheet({ plan, onClose }: { plan: LayoutPlan; onClose: () => void }) {
+export function ProjectSheet({ plan, onClose, check }: { plan: LayoutPlan; onClose: () => void; check?: WireCheck }) {
+  const ok = check?.status === 'ok';
   const ref = useRef<PreviewHandle>(null);
   const ex = useExport(plan, ref);
   const u = plan.spec.units;
@@ -189,18 +192,23 @@ export function ProjectSheet({ plan, onClose }: { plan: LayoutPlan; onClose: () 
           <h3>Joining: {j.method.name}</h3>
           <p className="small">{j.seams} seams, {(j.seamMm / 1000).toFixed(1)} m in all{j.pointJoins ? `, ${j.pointJoins} touch points` : ''}; joining colour {plan.colors[plan.spec.join.color]?.name ?? plan.spec.join.color}; about {Math.round(j.cost.meters * plan.spec.copies)} m of yarn.</p>
           {j.perSeam.map((s) => <p key={s.label} className="small"><b>{s.label}:</b> {s.text}</p>)}
-          {j.jaygRounds.map((r) => <p key={r.design + r.sides} className="small"><b>Last round, {r.sides} joined side{r.sides > 1 ? 's' : ''}:</b> {r.text}</p>)}
+          {ok && check!.guide.length > 0
+            ? check!.guide.map((g, i) => <p key={i} className="small"><b>{g.label}</b> ({g.names}){g.text ? <>: <span className="ml-sheet__rnd">{g.text}</span></> : '.'}</p>)
+            : j.jaygRounds.map((r) => <p key={r.design + r.sides} className="small"><b>Last round, {r.sides} joined side{r.sides > 1 ? 's' : ''}:</b> {r.text}</p>)}
+          {ok && check!.emit.fallbacks.map((f, i) => <p key={`f${i}`} className="small"><b>Not checked ({f.what}):</b> {f.why}</p>)}
           <ol className="ml-steps small">{(j.assembly.summary ?? j.assembly.steps).map((s, i) => <li key={i}>{s}</li>)}</ol>
           <p className="small muted">The numbers on the layout are the order, motif by motif.</p>
         </section>
         {plan.border.enabled && (
           <section className="ml-sheet__sec">
-            <h3>Border <span className="small muted">(estimate)</span></h3>
-            {plan.border.text.map((t, i) => <p key={i} className="small">{t}</p>)}
+            <h3>Border <span className="small muted">({ok && check!.border.compiled ? 'compiled' : 'estimate'})</span></h3>
+            {ok && check!.border.compiled
+              ? <>{check!.border.lines.map((t, i) => <p key={i} className="small ml-sheet__rnd">{t}</p>)}{check!.border.words.map((t, i) => <p key={`w${i}`} className="small">{t}</p>)}</>
+              : plan.border.text.map((t, i) => <p key={i} className="small">{t}</p>)}
           </section>
         )}
         <footer className="ml-sheet__foot small muted">
-          <Icon name="info" size={14} /> Joins and the border are written in words: the notation cannot join motifs, so they are not compiled or checked. Yarn is a {y.status} estimate. {plan.warnings.concat(plan.notes).join(' ')}
+          <Icon name="info" size={14} /> {ok ? `${checkBadge(check as never).text}. The joins and the border above are taken from the compiled project; copy or download the full notation from the planner.` : 'Joins and the border are written in words here (the project did not compile yet), so they are not checked.'} Yarn is a {y.status} estimate. {plan.warnings.concat(plan.notes).join(' ')}
         </footer>
       </article>
     </div>

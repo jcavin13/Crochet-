@@ -134,10 +134,12 @@ export function glyph(n: ChartNode, o: SymbolOptions = {}): Glyph {
       const k = Math.min(1, n.scale ?? 1);
       return { stroke: ellipse(T, SYM.chRx * k * K, SYM.chRy * Math.max(0.8, k) * K, n.rot), fill: '' };
     }
-    case 'slst':
+    case 'slst': {
+      const J = n.joinMark ? 1.5 : 1;
       return set === 'jis'
-        ? { stroke: '', fill: ellipse(T, 0.13 * K, 0.072 * K, n.rot) }
-        : { stroke: '', fill: circle(T, SYM.dot * K) };
+        ? { stroke: '', fill: ellipse(T, 0.13 * K * J, 0.072 * K * J, n.rot) }
+        : { stroke: '', fill: circle(T, SYM.dot * K * J) };
+    }
     case 'picot': {
       const out = { x: Math.cos(n.rot), y: Math.sin(n.rot) };
       const chains = n.symbol.size ?? 3;

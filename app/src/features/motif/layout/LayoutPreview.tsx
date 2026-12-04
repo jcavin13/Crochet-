@@ -45,7 +45,9 @@ export const LayoutPreview = forwardRef<PreviewHandle, {
   lod?: Lod;
   /** briefly ring this slot (paint / shape feedback) */
   flash?: number;
-}>(function LayoutPreview({ plan, overlay, photo, selected, showOff, className, label, onSlot, interactive = true, autoZoom, lod: fixedLod, flash }, ref) {
+  /** join fit per joined pair "a|b" (slots, a < b) from the compiled project: seam lines coloured fit / ease / pucker / not checked */
+  fit?: Map<string, 'fit' | 'ease' | 'pucker' | 'words' | 'error'>;
+}>(function LayoutPreview({ plan, overlay, photo, selected, showOff, className, label, onSlot, interactive = true, autoZoom, lod: fixedLod, flash, fit }, ref) {
   const svgRef = useRef<SVGSVGElement>(null);
   const bw = plan.border.enabled ? plan.border.widthMm : 0;
   const pad = Math.max(plan.view.w, plan.view.h) * (plan.tiling.id === 'bunting' ? 0.06 : 0.025) + bw;
@@ -229,7 +231,7 @@ export const LayoutPreview = forwardRef<PreviewHandle, {
     else s.start = { vb };
   };
 
-  const content = useMemo(() => drawPlan(plan, overlay, !!showOff, selected, lod, minW), [plan, overlay, showOff, selected, lod, minW]);
+  const content = useMemo(() => drawPlan(plan, overlay, !!showOff, selected, lod, minW, fit), [plan, overlay, showOff, selected, lod, minW, fit]);
   const scale = Math.max(plan.view.w, plan.view.h);
   return (
     <div className={`ml-preview ${className ?? ''}`} data-zoomed={zoomed || undefined} data-lod={lod}>
@@ -277,7 +279,7 @@ export const LayoutPreview = forwardRef<PreviewHandle, {
   );
 });
 
-function drawPlan(plan: LayoutPlan, overlay: Overlay, showOff: boolean, selected: number | undefined, lod: Lod, minW: number) {
+function drawPlan(plan: LayoutPlan, overlay: Overlay, showOff: boolean, selected: number | undefined, lod: Lod, minW: number, fit?: Map<string, 'fit' | 'ease' | 'pucker' | 'words' | 'error'>) {
   const defs: React.ReactNode[] = [];
   const ids = new Map<string, string>();
   const colorsOf = (design: string, cw: string | undefined) => {
@@ -360,6 +362,16 @@ function drawPlan(plan: LayoutPlan, overlay: Overlay, showOff: boolean, selected
       if (plan.slots[c.a].off || plan.slots[c.b].off) continue;
       if (c.type === 'side') overlays.push(<line key={`s${c.a}-${c.b}-${c.sideA}`} x1={c.p[0]} y1={c.p[1]} x2={c.q[0]} y2={c.q[1]} className="ml-ov-seam" strokeWidth={sizeRef * 0.04} />);
       else if (c.type === 'point') overlays.push(<circle key={`p${c.a}-${c.b}`} cx={c.p[0]} cy={c.p[1]} r={sizeRef * 0.05} className="ml-ov-point" />);
+    }
+  }
+  if (fit && fit.size) {
+    // the compiled project's join fit, on the planner's own seams
+    for (const c of plan.contacts) {
+      if (plan.slots[c.a].off || plan.slots[c.b].off) continue;
+      const v = fit.get(`${Math.min(c.a, c.b)}|${Math.max(c.a, c.b)}`);
+      if (!v) continue;
+      if (c.type === 'point') overlays.push(<circle key={`fp${c.a}-${c.b}`} cx={c.p[0]} cy={c.p[1]} r={sizeRef * 0.06} className={`ml-ov-fit is-${v}`} />);
+      else overlays.push(<line key={`f${c.a}-${c.b}-${c.sideA}`} x1={c.p[0]} y1={c.p[1]} x2={c.q[0]} y2={c.q[1]} className={`ml-ov-fit is-${v}`} strokeWidth={sizeRef * (v === 'fit' ? 0.035 : 0.06)} />);
     }
   }
   if (overlay.clashes) {

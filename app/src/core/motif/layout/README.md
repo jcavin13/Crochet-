@@ -9,7 +9,8 @@ planLayout(spec, designs, params, yarn?) → {
 }
 TILINGS, PROJECT_TEMPLATES, JOIN_METHODS, BORDER_ROUNDS, COLORWAY_GENS
 suggestLayouts(designs, { widthCm?, heightCm? }), applyTemplate(template, spec, designs)
-generateColorways(design, palette, gen), projectText(plan), sampleMotifs(paramsId)
+generateColorways(design, palette, gen), projectText(plan) (the sheet as text), sampleMotifs(paramsId)
+emitProject(plan) → the project notation; checkProject(plan, { params }) → compiled check (compiled.ts)
 migrateSpec / migratePlanner (versioned state), historyOf / record / undo / redo
 ```
 
@@ -79,10 +80,57 @@ joins / border, allowance and nominal/calibrated status from `resolveYarn`) that
 accepts. Σ colours = motifs + joins + border is tested. Time = stitches ÷ pace (sewn joins at
 half pace).
 
-## Joining (`join.ts`) and border (`border.ts`) — estimates in words
+## The compiled project (`emit.ts`, `compiled.ts`)
 
-The notation cannot join pieces (docs/issues.md B1), so **nothing here is compiled, checked or
-simulated**. Seam instructions are generated from the edges (`stitchesPerSide`, `stitch`,
+The plan is written as a real multi-piece pattern (spec/project.md) and compiled; the Results are
+built on it.
+
+* `emitProject(plan, { easing?, only?, noColorways? }) → EmitResult` — pure, deterministic. One
+  `piece` definition per design (its rounds, colour comments upgraded to `Rnd 3 (B):`, `shape:`
+  declared; half motifs as row pieces `shape: half hexagon`), one `make` line per slot in the
+  planner's assembly order (names `Motif N` = the numbers on the preview) with its colourway remap
+  (`colours A=C …`, design key → palette key) and, for join as you go, its joins to motifs
+  already made; or all `make` lines then `seam (K):` lines grouped into long continuous lines
+  (`# Seam line 3 of 8`); then `assembly: place Motif N at x,y,rot; …` (mm, the motif's centre as
+  drawn, rot clockwise). The grid / honeycomb sugar is never used: it starts bottom-left and
+  places by stitch widths, so it never reproduces the planner's order and places (tested).
+* Side numbering (`sideMap`): the planner's slot polygons run clockwise on the page; core sides
+  run counter-clockwise with side 1 facing down at rot 0. Side 1 is the poly side facing most
+  nearly down (rot = its normal − 90°); a half motif's side 1 is the full side after its cut edge
+  (counter-clockwise), its cut edge is side n/2 + 1; circles join at touch points (point k faces
+  90° − (k − 1)·30° at rot 0). Tested for every tiling: every poly side ↔ core side round trip,
+  the core normal (from `place.rot`) equals the poly normal, and the two sides of every emitted
+  join have the same midpoint and opposite normals.
+* Methods: whip back/both loops → `whip stitch[, blo]`, mattress, slip-stitch → `sl st seam`,
+  sc ridge → `sc seam`, JAYG → `as you go`. Flat braid, chain cord and "not joined" have no
+  compiled form: in words, labelled "not checked", with the reason (`fallbacks`), as are partial
+  sides (brick, shifted free rows), quarter / unsupported part slots, circle contacts between
+  touch points (circle-square fillers at 45°), and half slots without a half design.
+* JAYG order: the planner's serpentine order, with two workarounds for core/project — half motifs
+  (worked in rows: only side 1 can join as you go) are made before their neighbours, which join
+  into them (two halves meeting: an sc seam); and motifs with stitch corners are made before
+  motifs with chain-space corners (a stitch-corner motif joined into a chain-space corner keeps a
+  phantom chain in `pieceGraph`, so a third motif joining its next side finds one target too many).
+* `checkProject(plan, { params, easing?, mode? })` — emit, compile (E_JOIN_MISMATCH → `status:
+  'mismatch'`, mapped to the slots and designs), the border, totals, views, join fit, the guide.
+  Border: round 1 over the compiled outline (`assemblyPerimeter`): `N sc in corner` by the corner
+  rule, `sc in inner corner`, straight runs `sc in each st [and sp] across to corner` (per run,
+  the better by the edge fit), runs along row ends counted explicitly; then one correction from
+  `analyzeFlatness(...).border` (row-end rate, ± stitches spread over the run). Later sc / hdc /
+  dc rounds: corner groups by the rule; shell / picot rounds stay in words.
+* Scale: a project over `FULL_BUDGET` (30 000 nodes, estimated from the definitions) is checked on
+  patches: the shortest make-order prefix holding every situation (definition × the sides it
+  joins as it goes, with its neighbours' definitions) and every kind of seam — totals summed per
+  situation, per definition colour key remapped per motif; the frame (motifs with a corner on the
+  outline + the first motif's neighbours) for the border; the ~9 motifs nearest the first for the
+  views. Tested equal to the whole compile (nodes, stitches, join stitches, seams, metres per
+  colour, border) on projects small enough for both.
+* `joinGuide`: motifs grouped by how many sides they join, each with its real last round from
+  the counter's step text (`buildSteps`, group granularity).
+
+## Joining (`join.ts`) and border (`border.ts`) — the planning estimate in words
+
+The planner's quick estimate, and the fallback for what has no compiled form. Seam instructions are generated from the edges (`stitchesPerSide`, `stitch`,
 `cornerKind`): whip stitch (back / both loops), mattress, slip-stitch, sc ridge, flat braid,
 join-as-you-go, chain cord, not joined. Join yarn: crochet joins from stitch counts through
 `estimateYarnFromCounts`; sewn seams as 2.5–3.5 × the seam length; plus tails per continuous
@@ -103,6 +151,8 @@ side round 1 is 2(c+r)(n+2)+4 (tested). Shell and picot rounds are rounded to th
 * Geometry is ideal (regular polygons at the blocked size); real motifs stretch, and easing is
   only reported, not modelled.
 * Part motifs (half hexagons, setting triangles) are estimated as fractions unless a half design
-  is assigned.
-* Circle layouts' borders are estimated from the convex hull.
-* The border and joins are words and counts, not patterns that compile.
+  is assigned (`sample:granny-hexagon-half` is one).
+* Circle layouts' borders are estimated from the convex hull (core/project borders need straight
+  sides).
+* The words-and-counts joins and border remain as the estimate shown while the check runs, and
+  for what does not compile (above).

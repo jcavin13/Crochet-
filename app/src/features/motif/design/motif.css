@@ -152,3 +152,12 @@
   .mo-head__btn { padding: 0 12px; }
 }
 @media (max-width: 380px) { .mo-wide { display: none; } }
+
+/* "Try a 2 × 2 join" (TryJoin.tsx) */
+.mo-tryjoin { display: grid; gap: 8px; }
+.mo-tryjoin__badge { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0; font-weight: 600; }
+.mo-tryjoin__err { margin: 0; padding: 6px 8px; border-radius: 8px; background: var(--error-soft); overflow-wrap: anywhere; }
+.mo-tryjoin__chart { height: min(62vh, 460px); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.mo-tryjoin__chart > * { height: 100%; }
+.mo-tryjoin__rnd { font-family: var(--mono, ui-monospace, monospace); font-size: 0.78rem; overflow-wrap: anywhere; }
+.dz-results > .ui-button { justify-self: start; }

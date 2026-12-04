@@ -1,9 +1,9 @@
 /**
- * Motif blankets — planning only. A grid of N × M squares or hexagons, each one compiled from an
- * in-the-round style; colourways assigned to the cells (random, checkerboard, diagonal,
- * gradient); totals per colourway, finished size with the joins, and yarn per colour = per-motif
- * yarn × count. Joining is described in words: notation v0.1 cannot join motifs (notation.md 5),
- * so the joins are not part of any stitch graph.
+ * Motif blankets: a grid of N × M squares or hexagons, each one compiled from an in-the-round
+ * style; colourways assigned to the cells (random, checkerboard, diagonal, gradient); totals per
+ * colourway, finished size with the joins, and closed-form yarn per colour. The whole blanket —
+ * motifs, colourways and real joins — is written and compiled as a multi-piece project by
+ * motifProject.ts (spec/project.md); the counts here are the quick estimate before that.
  */
 import { stitchParam, type ParamSet } from '../params';
 import { prng } from '../generate/random';
@@ -34,8 +34,8 @@ export const MOTIF_LAYOUTS: { id: MotifLayout; name: string }[] = [
 
 export const MOTIF_JOINS: { id: MotifJoin; name: string; text: string }[] = [
   { id: 'whip', name: 'Whip stitch', text: 'Place two motifs right sides together and whip stitch through the back loops of the edge stitches with a tapestry needle, corner to corner. Flat, almost invisible seams.' },
-  { id: 'sc', name: 'Single crochet join', text: 'Hold two motifs wrong sides together and work sc through both edges, matching stitch for stitch (1 sc in each corner ch of each). Makes a raised ridge on the right side — a feature in a contrasting colour.' },
-  { id: 'jaygo', name: 'Join as you go', text: 'Work the last round of each new motif normally until a joining point, then replace the middle chain of a corner or side space by a sl st into the matching space of the finished neighbour. No sewing afterwards. (Described in words only: the notation cannot express working into another motif yet.)' },
+  { id: 'sc', name: 'Single crochet join', text: 'Hold two motifs wrong sides together and work sc through both edges, matching stitch for stitch (1 sc in each corner ch of each). Makes a raised ridge on the right side — a feature in a contrasting colour. Compiled as sc seams.' },
+  { id: 'jaygo', name: 'Join as you go', text: 'Work the last round of each new motif normally until a joining point, then replace the middle chain of a corner or side space by a sl st into the matching space of the finished neighbour. No sewing afterwards. Compiled: each join slip stitch is in the pattern, worked into the finished motif.' },
 ];
 
 export interface Colourway {
@@ -153,7 +153,7 @@ export function planMotifs(spec: MotifSpec, P: ParamSet, keys: string[]): MotifP
   keysByColor[joinColor] = addKeys(keysByColor[joinColor] ?? {}, joinKeys);
   const notes = [
     `${spec.cols * spec.rows} motifs of ${lines.length} rounds, ${(across / 10).toFixed(1)} cm across each.`,
-    'Joins are described in words only: notation v0.1 cannot express working into another motif, so they are not in any stitch graph; their yarn is an estimate from the seam length.',
+    'The whole blanket — motifs, colourways and joins — is compiled as one project (see the written pattern); the motif alone is shown as the swatch.',
   ];
   return {
     lines, acrossMm: across, shape, colorways, grid, totals, widthMm, heightMm, seamMm, joinKeys, joinColor,

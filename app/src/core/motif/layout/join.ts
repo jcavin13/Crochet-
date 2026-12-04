@@ -1,7 +1,7 @@
 /**
- * Joining plans, in words and numbers. The notation (v0.1) cannot join pieces — a join works
- * into two finished motifs, which no stitch graph here can express — so nothing below is
- * compiled or simulated: instructions are generated from the motifs' edges (MotifEdge), yarn is
+ * Joining plans, in words and numbers — the planner's quick estimate and the fallback for joins
+ * with no compiled form (flat braid, chain cord, partial sides). The compiled joins come from
+ * the project notation (emit.ts, compiled.ts). Below: instructions are generated from the motifs' edges (MotifEdge), yarn is
  * estimated from join stitch counts (core/yarn) or as a multiple of the seam length for sewn
  * seams, and the assembly order is a plan on the layout graph.
  */
@@ -42,7 +42,7 @@ export const JOIN_METHODS: JoinMethodDef[] = [
 ];
 export const JOIN_BY_ID = Object.fromEntries(JOIN_METHODS.map((j) => [j.id, j])) as Record<JoinMethodId, JoinMethodDef>;
 
-export const NOTATION_NOTE = 'Joins are written in words only: the notation cannot work into two finished motifs, so no join is compiled, checked or simulated.';
+export const NOTATION_NOTE = 'The joins below are the planning estimate in words. The project itself is written in the notation and compiled (Results → Pattern): join as you go, sc seam, sl st seam, whip stitch and mattress are real stitches there, checked side against side; flat braid, chain cord and "not joined" stay in words, not checked.';
 
 /* ------------------------------------------------------------------ edges in words */
 

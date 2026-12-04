@@ -43,8 +43,18 @@ TINY = SPEC_DIR / "examples" / "tiny.graph.json"
 EXTRA_DIR = FIXTURES_DIR / "extra"
 
 
+#: multi-piece projects (spec/project.md; compiled by the app's `npm run fixtures`), scanned
+#: deliberately in their own folder: their references pin SPEC_NOTES N11-N16 / P10-P11, with the
+#: full spring list and a project placement record (`project_placement_record`)
+PROJECTS_DIR = EXTRA_DIR / "projects"
+
+
 def extra_sources() -> list[tuple[str, Path]]:
     return [(p.name[: -len(".graph.json")], p) for p in sorted(EXTRA_DIR.glob("*.graph.json"))]
+
+
+def project_sources() -> list[tuple[str, Path]]:
+    return [(p.name[: -len(".graph.json")], p) for p in sorted(PROJECTS_DIR.glob("*.graph.json"))]
 
 
 def sources() -> list[tuple[str, Path]]:
@@ -141,10 +151,17 @@ def all_records() -> dict[str, dict]:
         rec = record(name, pat, full=True)
         rec["placement"] = placement_record(pat)
         out[name] = rec
+    for name, p in project_sources():
+        pat = G.load(p)
+        rec = record(name, pat, full=True)
+        rec["project_placement"] = project_placement_record(pat)
+        out[name] = rec
     return out
 
 
 def path_for(name: str) -> Path:
+    if any(n == name for n, _ in project_sources()):
+        return PROJECTS_DIR / f"{name}.network.json"
     if any(n == name for n, _ in extra_sources()):
         return EXTRA_DIR / f"{name}.network.json"
     return FIXTURES_DIR / f"{name}.network.json"
@@ -173,6 +190,40 @@ def placement_record(pattern: dict) -> dict:
     return {"round": R - 1,
             "before": [None if np.isnan(row[0]) else [rd(v) for v in row] for row in before],
             "after": {str(i): [rd(v) for v in pl.X[i]] for i in new}}
+
+
+def project_placement_record(pattern: dict) -> dict:
+    """Placement check of a project (SPEC_NOTES P10-P11) for the TypeScript sim. The lab grows the
+    project (gtol 1e-6 per step) and records (a) for the last piece (role "piece"): the positions
+    before it ("before", NaN rows as null), the piece grown alone in its own frame ("local", its
+    standalone particle order) and its particles right after the rigid placement ("after", global
+    {id: [x, y, z]}); (b) for the first seam or border round, if any: "before" and "after" of
+    placeRound (P9 round the assembly, P10). The app test runs its own pieceTransform / placePiece
+    and placeRound on the same inputs and compares within 1e-6."""
+    from .params import load_sim_config
+    from .project import simulate_project
+    cfg = load_sim_config()
+    net = build_network(pattern, None, cfg)
+    trace: dict = {}
+    simulate_project(net, cfg, 1e-6, 1e-6, trace=trace)
+    rd = lambda v: round(float(v), 9)  # noqa: E731
+
+    def rows(X):
+        return [None if np.isnan(row[0]) else [rd(v) for v in row] for row in X]
+    out: dict = {}
+    pieces = trace.get("pieces", {})
+    if pieces:
+        k = max(pieces)
+        before, Y, T, after = pieces[k]
+        out["piece"] = {"piece": int(k), "before": rows(before), "local": rows(Y),
+                        "after": {str(q): [rd(v) for v in x] for q, x in sorted(after.items())}}
+    rounds = trace.get("rounds", {})
+    if rounds:
+        r = min(rounds)
+        before, after = rounds[r]
+        out["round"] = {"round": int(r), "before": rows(before),
+                        "after": {str(q): [rd(v) for v in x] for q, x in sorted(after.items())}}
+    return out
 
 
 def debug_dump(name: str) -> dict:

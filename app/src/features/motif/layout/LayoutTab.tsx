@@ -27,6 +27,8 @@ import { usePlanner } from './usePlanner';
 import { LayoutPreview, type Overlay, type PreviewHandle } from './LayoutPreview';
 import { BorderStep, ColoursStep, JoiningStep, MotifsStep, ProjectStep, type Brush, type MotifEditRequest, type Tool, type TrayItem } from './steps';
 import { Checklist, ProjectSheet, Stats, YarnCard, useExport } from './Results';
+import { CheckBanner, CheckedNumbers, PatternCard, ProjectViews, fitMap } from './ProjectResults';
+import { useProjectCheck } from './projectCheck';
 import { MotifGlyph } from './MotifGlyph';
 import { LAYOUT_DEMO_BY_ID } from './demos';
 import './layout.css';
@@ -72,6 +74,10 @@ export function LayoutTab({ current, onEditMotif: onEditMotifRaw, useRequest, on
   const paramsId = designs.find((d) => d.id === mainId)?.paramsId ?? DEFAULT_PARAMS;
   const params = useMemo(() => paramSetById(paramsId) ?? blanketParams(DEFAULT_PARAMS), [paramsId]);
   const plan = useMemo(() => planLayout(spec, designs, params), [spec, designs, params]);
+  // the project compiled (off the main thread): joins checked, real stitches, yarn, border
+  const checked = useProjectCheck(spec, designs, params, plan, planner.hydrated);
+  const fit = useMemo(() => fitMap(checked.check), [checked.check]);
+  const [showFit, setShowFit] = useState(true);
 
   const [tool, setTool] = useState<Tool>('inspect');
   const [brush, setBrush] = useState<Brush>({});
@@ -154,6 +160,16 @@ export function LayoutTab({ current, onEditMotif: onEditMotifRaw, useRequest, on
   }, [planner.undo, planner.redo]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const useOfDesign = (id?: string) => Object.values(spec.kinds).flatMap((a) => a.designs).find((u) => u.id === id);
+  /** a checked error or fallback tapped: show its motifs */
+  const showSlots = useCallback((slots: number[]) => {
+    const s = slots.find((x) => plan.slots[x] && !plan.slots[x].off);
+    if (s === undefined) return;
+    setTool('inspect');
+    setSelected(s);
+    setFlash({ slot: s, text: slots.length > 1 ? `Motifs ${slots.map((x) => plan.joining.assembly.order[x] || '?').slice(0, 6).join(', ')}` : `Motif ${plan.joining.assembly.order[s] || ''}`, n: Date.now() });
+    preview.current?.focus(s);
+    document.querySelector('.ml-hero')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [plan]);
   const onSlot = useCallback((slot: number, long: boolean) => {
     const s = plan.slots[slot];
     if (!s) return;
@@ -213,13 +229,13 @@ export function LayoutTab({ current, onEditMotif: onEditMotifRaw, useRequest, on
 
   if (!planner.hydrated) return <div className="shell-loading" role="progressbar" aria-label="Loading"><span /></div>;
 
-  if (sheet) return <div className="ml ml--sheet"><ProjectSheet plan={plan} onClose={() => setSheet(false)} /></div>;
+  if (sheet) return <div className="ml ml--sheet"><ProjectSheet plan={plan} check={checked.check} onClose={() => setSheet(false)} /></div>;
 
   const units = spec.units;
   const fmt = (mm: number, d = 0) => (units === 'cm' ? `${(mm / 10).toFixed(d)} cm` : `${(mm / 25.4).toFixed(d)} in`);
   const steps = [
     { title: 'Project', sub: `${plan.tiling.name} · ${fmt(plan.size.widthMm)} × ${fmt(plan.size.heightMm)}`, body: <ProjectStep spec={spec} commit={commit} plan={plan} designs={designs} tool={tool} setTool={setTool} /> },
-    { title: 'Motifs', sub: `${[...new Set(plan.totals.rows.map((r) => r.designTitle.replace(/ \(sample\)$/, '')))].join(' + ') || 'none yet'}${plan.compat.ok ? '' : ' · check the edges'}`, warn: !plan.compat.ok, body: <MotifsStep spec={spec} commit={commit} plan={plan} tray={tray} onEditMotif={onEditMotif} /> },
+    { title: 'Motifs', sub: `${[...new Set(plan.totals.rows.map((r) => r.designTitle.replace(/ \(sample\)$/, '')))].join(' + ') || 'none yet'}${checked.check?.status === 'mismatch' ? ' · sides do not match' : plan.compat.ok ? '' : ' · check the edges'}`, warn: !plan.compat.ok || checked.check?.status === 'mismatch', body: <MotifsStep spec={spec} commit={commit} plan={plan} tray={tray} onEditMotif={onEditMotif} check={checked} onSlots={showSlots} /> },
     { title: 'Colours', sub: `${Object.keys(plan.yarn.byColor ?? {}).length} colours · ${new Set(plan.totals.rows.map((r) => r.colorway)).size} colourways`, body: <ColoursStep spec={spec} commit={commit} plan={plan} brush={brush} setBrush={setBrush} tool={tool} setTool={setTool} /> },
     { title: 'Joining', sub: `${plan.joining.method.name}${plan.joining.seams ? ` · ${plan.joining.seams} seams` : ''}`, body: <JoiningStep spec={spec} commit={commit} plan={plan} overlay={overlay} setOverlay={setOverlay} /> },
     { title: 'Border', sub: plan.border.enabled ? `${plan.border.rounds.length} rounds · ${fmt(plan.border.widthMm, 1)}` : 'none', body: <BorderStep spec={spec} commit={commit} plan={plan} /> },
@@ -283,7 +299,7 @@ export function LayoutTab({ current, onEditMotif: onEditMotifRaw, useRequest, on
 
       <section className="ml-hero" aria-label="Layout preview">
         <Card className="ml-hero__card">
-          <LayoutPreview ref={preview} plan={plan} overlay={overlay} photo={photo} selected={selected} flash={flash?.slot} showOff={tool === 'mask' || spec.mask.length > 0} onSlot={onSlot} autoZoom={tool === 'inspect'} className="ml-hero__preview" />
+          <LayoutPreview ref={preview} plan={plan} overlay={overlay} photo={photo} selected={selected} flash={flash?.slot} showOff={tool === 'mask' || spec.mask.length > 0} onSlot={onSlot} autoZoom={tool === 'inspect'} className="ml-hero__preview" fit={showFit && !photo ? fit : undefined} />
           {sel && selPl && tool === 'inspect' && (
             <SlotInspector key={sel.id} plan={plan} slot={sel.id} onClose={() => setSelected(undefined)}
               onEdit={onEditMotif ? (d) => onEditMotif(d) : undefined}
@@ -295,6 +311,7 @@ export function LayoutTab({ current, onEditMotif: onEditMotifRaw, useRequest, on
               options={[{ value: 'inspect', label: 'Select' }, { value: 'paint', label: 'Paint' }, { value: 'mask', label: 'Shape' }]} />
             <Toggle label="Order" checked={overlay.order} onChange={(order) => setOverlay({ order })} />
             <Toggle label="Photo" checked={photo} onChange={setPhoto} />
+            <Toggle label="Join fit" checked={showFit} onChange={setShowFit} />
             <span className="spacer" />
             <Menu label="Export" trigger={<Button size="sm" icon="download">Export</Button>} items={[
               { label: 'PNG image', icon: 'download', onSelect: ex.png },
@@ -344,9 +361,12 @@ export function LayoutTab({ current, onEditMotif: onEditMotifRaw, useRequest, on
             {plan.notes.length > 0 && <ul className="ml-notes small">{plan.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>}
           </Card>
         )}
-        <Card className="ml-card"><Stats plan={plan} setPace={(pace) => commit((x) => ({ ...x, pace }))} /></Card>
+        <Card className="ml-card ml-verified"><CheckBanner state={checked} plan={plan} onSlots={showSlots} /></Card>
+        <Card className="ml-card"><Stats plan={plan} setPace={(pace) => commit((x) => ({ ...x, pace }))} checked={checked.check?.status === 'ok' && checked.check.totals ? { nodes: checked.check.totals.nodes, scaled: checked.check.scaled } : undefined} /></Card>
         <Checklist plan={plan} ticks={planner.ticks} setTick={planner.setTick} resetTicks={planner.resetTicks} />
-        <YarnCard plan={plan} params={params} />
+        {checked.check?.status === 'ok' ? <CheckedNumbers state={checked} plan={plan} params={params} /> : <YarnCard plan={plan} params={params} />}
+        <PatternCard state={checked} plan={plan} />
+        <ProjectViews state={checked} params={params} plan={plan} />
         <Card className="ml-card ml-sheetcta">
           <div>
             <span className="ml-label">Project sheet</span>

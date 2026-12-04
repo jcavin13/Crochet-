@@ -237,7 +237,10 @@ function localPiece(g: Graph, P: Piece, view: PieceView, S: PieceSides, L0: Char
   let points: Pt[] | undefined;
   if (part && L0.mode === 'rows') {
     shape = 'fan'; n = P.shape!.n || 6;
-    outline = fanOutline(n, part, (last?.r ?? 1) + EDGE_PAD);
+    // (rows' chains stand above the row's top: the outline clears the highest)
+    let hmax = last?.r ?? 1;
+    if (last) for (let id = last.first; id <= last.last; id++) hmax = Math.max(hmax, -L0.nodes[id].y);
+    outline = fanOutline(n, part, hmax + 0.15);
     vertexOfCorner = cornerPos.map((p) => (p ? nearestVertex(outline, p, outline.length - 1) : -1));
   } else if (S.shape === 'polygon' && L.mode === 'radial') {
     shape = 'polygon'; n = S.n;
@@ -712,7 +715,7 @@ export function layoutProject(graph: Graph, params: ParamSet, opts: LayoutOption
       const rot = line ? ang(sub(line.p1, line.p0)) : ang(sub(target, own));
       nodes[gid] = {
         id: gid, round: g0.round, kind: 'slst', type: g0.type, symbol: symbolOf(g0), x: at.x, y: at.y, rot,
-        legs: [], cx: at.x, cy: at.y, s: 0, course: false, r: 0, role: 'join',
+        legs: [], cx: at.x, cy: at.y, s: 0, course: false, r: 0, role: 'join', joinMark: true,
       };
       joins.push({ id: gid, piece: id, to, at, target, kind: point ? 'point' : 'jayg' });
       line?.nodes.push(gid);

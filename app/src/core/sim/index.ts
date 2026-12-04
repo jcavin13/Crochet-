@@ -9,6 +9,7 @@
  *   block(network, X, config?)                   → BlockResult (physics.md §6, with a verdict)
  *   regionShape(network, X)                      → per-region shape of rows / borders / polygons (or null)
  *   networkMetric(network, X)                    → shapeMetric with the row-piece axis rule
+ *   projectReport(network, X)                    → a project's pieces, join verdicts, border (SPEC_NOTES N11–N16)
  */
 export {
   buildNetwork, springsOf, countsAsStitch, COURSE, WALE, SHEAR, BEND_COURSE, BEND_WALE, KIND_NAMES,
@@ -30,7 +31,13 @@ export type { RegionReport, RegionSide, RegionCorner, SideClass, CornerClass } f
 export type { Spine } from './spine';
 export { addTableEnergy, TABLE_GRAVITY, TABLE_STIFFNESS } from './table';
 export type { TableOptions } from './table';
-export { createSim, FAST_TOLERANCES, AUTO_REFERENCE_MAX_NODES } from './sim';
+export { createSim, FAST_TOLERANCES, AUTO_REFERENCE_MAX_NODES, PROJECT_MAX_NODES } from './sim';
+export { buildProjectNetwork, SEWN_FRACTION, pieceCorners, placeRigid, fitRigid } from './project';
+export type { ProjectNet, ProjectJoin, PieceNet, PieceCorner, Rigid } from './project';
+export { ProjectGrower, pieceTransform, placePiece } from './projectGrow';
+export { projectReport, joinReport, JOIN_TAU } from './projectReport';
+export type { ProjectReport, JoinReport, JoinVerdict, PieceShape } from './projectReport';
+export { projectPins } from './projectPins';
 export { surveyPattern } from './survey';
 export type { SurveyRow, SurveyOptions } from './survey';
 export type { SimHandle, StepResult, SimPhase, BlockSummary, CreateSimOptions } from './sim';

@@ -51,7 +51,7 @@ def network_diff(cur: dict, ref: dict) -> list[str]:
     5e-3 (the index-weighted sums). Pairs, kinds, slack flags, counts and `pairs_hash` are exact.
     The summary `checksum` hashes the rounded text of L and k, so it is informational only."""
     out: list[str] = []
-    skip = {"springs", "summary", "placement"}
+    skip = {"springs", "summary", "placement", "project_placement"}
     if set(cur) != set(ref):
         out.append(f"keys {sorted(set(cur) ^ set(ref))} differ")
     for k in (cur.keys() & ref.keys()) - skip:
@@ -65,6 +65,20 @@ def network_diff(cur: dict, ref: dict) -> list[str]:
             bad = [k for k in a if max(abs(x - y) for x, y in zip(a[k], b[k])) > 1e-5]
             if bad:
                 out.append(f"placement: {len(bad)} nodes moved (first {bad[0]})")
+    if "project_placement" in cur and "project_placement" in ref:
+        for part in ("piece", "round"):
+            a, b = cur["project_placement"].get(part), ref["project_placement"].get(part)
+            if (a is None) != (b is None):
+                out.append(f"project_placement.{part}: missing")
+                continue
+            if a is None:
+                continue
+            if set(a["after"]) != set(b["after"]):
+                out.append(f"project_placement.{part}: nodes differ")
+                continue
+            bad = [k for k in a["after"] if max(abs(x - y) for x, y in zip(a["after"][k], b["after"][k])) > 1e-5]
+            if bad:
+                out.append(f"project_placement.{part}: {len(bad)} nodes moved (first {bad[0]})")
     if "springs" in cur and "springs" in ref:
         a, b = cur["springs"], ref["springs"]
         if len(a) != len(b):
@@ -94,7 +108,9 @@ def network_diff(cur: dict, ref: dict) -> list[str]:
 #: the cross-sim agreement tolerance (sim_config agree_abs = 0.12) and far from any class change.
 METRIC_ABS = {"A": 0.03, "W": 0.03,
               # per-region report of outline extras (crolab.regions): classes exact, measures loose
-              "curl": 0.03, "wave": 0.1, "pull": 0.03, "excess": 0.02, "lift": 0.1, "perCorner": 0.3}
+              "curl": 0.03, "wave": 0.1, "pull": 0.03, "excess": 0.02, "lift": 0.1, "perCorner": 0.3,
+              # project records (crolab.regions.project_report): verdicts exact, measures loose
+              "gap": 0.05, "strain": 0.03, "mismatch": 0.005}
 METRIC_REL = {"Rg": 0.02, "outer_radius": 0.02}
 
 

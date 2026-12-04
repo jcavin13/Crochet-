@@ -8,7 +8,9 @@
 import { buildRounds, blanketParams, type Line, type RoundStyleId } from '../../blanket';
 import { stitchParam, type ParamSet } from '../../params';
 import { estimateYarnFromCounts } from '../../yarn';
-import { solveTarget } from '../design';
+import { designMotif, solveTarget } from '../design';
+import { partialMotif } from '../family';
+import { MOTIF_PRESETS } from '../presets';
 import type { MotifSpec } from '../spec';
 import { SIDES_OF, type MotifBand, type MotifColor, type MotifDesign, type MotifShapeKind } from '../types';
 
@@ -152,6 +154,28 @@ export function sampleFitted(shape: 'triangle' | 'square', to: MotifDesign, P: P
   return { ...plain, id, title: `${title} (sample)` };
 }
 
+/**
+ * A granny hexagon from the motif generator and its half (worked in rows from a ring), so a
+ * honeycomb can be straightened with real half motifs that compile and join.
+ */
+function grannyHexagonPair(P: ParamSet): MotifDesign[] {
+  try {
+    const preset = MOTIF_PRESETS.find((p) => p.id === 'granny-hexagon');
+    if (!preset) return [];
+    const whole = designMotif(preset.spec, P);
+    const half = partialMotif(whole, 'half', P);
+    const strip = (d: MotifDesign, id: string, title: string, extra: Partial<MotifDesign> = {}): MotifDesign => {
+      const { pattern: _p, ...rest } = d as MotifDesign & { extras?: unknown; target?: unknown };
+      delete (rest as { extras?: unknown }).extras;
+      delete (rest as { target?: unknown }).target;
+      return { ...rest, id, title, ...extra };
+    };
+    const out = [strip(whole, `${SAMPLE_PREFIX}granny-hexagon`, 'Granny hexagon (sample)')];
+    if (half) out.push(strip(half, `${SAMPLE_PREFIX}granny-hexagon-half`, 'Half granny hexagon (sample)', { part: 'half', parentTitle: `${SAMPLE_PREFIX}granny-hexagon` }));
+    return out;
+  } catch { return []; }
+}
+
 let cache: { key: string; list: MotifDesign[] } | undefined;
 
 /** The built-in samples for a param set (default: worsted). Stable ids. */
@@ -170,6 +194,7 @@ export function sampleMotifs(paramsId = 'worsted-4_5.0mm'): MotifDesign[] {
     sampleFitted('triangle', hex, P, `${SAMPLE_PREFIX}triangle-small`, 'Triangle to fit the hexagon'),
     sampleFitted('square', hex, P, `${SAMPLE_PREFIX}square-hex`, 'Square to fit the hexagon'),
     sampleFromRounds('circle', 4, P, `${SAMPLE_PREFIX}circle`, 'Circle (sample)'),
+    ...grannyHexagonPair(P),
   ];
   cache = { key: paramsId, list };
   return list;

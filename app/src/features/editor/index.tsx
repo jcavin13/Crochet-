@@ -62,8 +62,8 @@ function EditorView({ cur, onNew, newDialog }: { cur: ReturnType<typeof useCurre
   const rec = cur.record!;
   const { selected } = useStitchParams(cur.pattern);
   const params = selected as unknown as ParamSet;
-  // symmetry is a single-piece analysis: for a project it would mix the pieces' rounds (spec/project.md 5)
-  const sym = useSymmetry(cur.pattern?.graph.pieces ? undefined : cur.pattern);
+  // a project: each piece's symmetry and the arrangement's (core/symmetry assembly.ts)
+  const sym = useSymmetry(cur.pattern);
   // undo stack for applied fixes (texts before each fix); survives the fork of a built-in
   const [undo, setUndo] = useState<{ text: string; label: string }[]>([]);
 
@@ -166,7 +166,7 @@ function EditorView({ cur, onNew, newDialog }: { cur: ReturnType<typeof useCurre
           <div className="ed-open" role="group" aria-label="Open this pattern in">
             {cur.pattern?.graph.pieces ? (
               <>
-                <Button size="sm" icon="chart" title="The assembled view is coming next: opens Motif 1 on its own (pick another piece in the Pieces panel)" onClick={() => { openPiece(cur.pattern!, 0, 'chart', navigate); toast('Assembled view coming next — showing the first piece.'); }}>Chart</Button>
+                <Link className={buttonClass('default', 'sm')} to={patternHref('chart', cur.id!)} title="The assembled chart: every piece placed, joins and seams drawn"><Icon name="chart" size={18} />Chart</Link>
                 <Button size="sm" icon="cube" title="The assembled view is coming next: opens Motif 1 on its own" onClick={() => { openPiece(cur.pattern!, 0, 'sim', navigate); toast('Assembled view coming next — showing the first piece.'); }}>3D</Button>
               </>
             ) : (
@@ -236,7 +236,7 @@ function EditorView({ cur, onNew, newDialog }: { cur: ReturnType<typeof useCurre
                 {cur.pattern?.graph.pieces && (
                   <Card>
                     <h2 className="ed-side__title">Pieces</h2>
-                    <PiecesPanel pattern={cur.pattern} params={params} onJump={(line) => jump({ line, col: 1 })} />
+                    <PiecesPanel pattern={cur.pattern} params={params} recordId={cur.id ?? undefined} onJump={(line) => jump({ line, col: 1 })} />
                   </Card>
                 )}
                 <Card>

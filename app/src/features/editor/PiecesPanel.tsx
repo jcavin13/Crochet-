@@ -80,7 +80,7 @@ function MiniMap({ graph, current, onPick }: { graph: Graph; current: number; on
   );
 }
 
-export function PiecesPanel({ pattern, params, onJump }: { pattern: Pattern; params: ParamSet; onJump: (line: number) => void }) {
+export function PiecesPanel({ pattern, params, onJump, recordId }: { pattern: Pattern; params: ParamSet; onJump: (line: number) => void; recordId?: string }) {
   const graph = pattern.graph;
   const navigate = useNavigate();
   const [current, setCurrent] = useState(0);
@@ -113,7 +113,7 @@ export function PiecesPanel({ pattern, params, onJump }: { pattern: Pattern; par
             <span className="ed-pieces__actions">
               {r.role === 'piece' && (
                 <>
-                  <Button size="sm" onClick={() => openPiece(pattern, r.id, 'chart', navigate)} aria-label={`Open ${r.name} in the chart`}>Chart</Button>
+                  <Button size="sm" onClick={() => (recordId ? navigate(`${patternHref('chart', recordId)}?piece=${r.id}`) : openPiece(pattern, r.id, 'chart', navigate))} aria-label={`Open ${r.name} in the chart`}>Chart</Button>
                   <Button size="sm" onClick={() => openPiece(pattern, r.id, 'sim', navigate)} aria-label={`Open ${r.name} in 3D`}>3D</Button>
                 </>
               )}
@@ -137,7 +137,7 @@ export function PiecesPanel({ pattern, params, onJump }: { pattern: Pattern; par
           </ul>
         </div>
       )}
-      <p className="ed-pieces__note muted">The chart and 3D views show one piece at a time for now — the assembled view is coming next.</p>
+      <p className="ed-pieces__note muted">Chart opens the assembled chart on that piece (its joins drawn, the neighbours ghosted); 3D shows one piece at a time for now.</p>
     </div>
   );
 }

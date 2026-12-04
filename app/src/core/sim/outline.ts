@@ -35,7 +35,7 @@ import { borderLists, type Entry } from '../graph/targets';
 import { cornerGroups, detectPolygon } from '../flatness/corners';
 import { dcos, dsin, npMean } from './detmath';
 
-export type OutlineKind = 'foundation' | 'row' | 'border' | 'polygon' | 'polybase';
+export type OutlineKind = 'foundation' | 'row' | 'border' | 'polygon' | 'polybase' | 'halfbase' | 'half';
 type P2 = [number, number];
 
 /** Convex polygon with arc-length parametrisation from vertex 0. */
@@ -486,6 +486,9 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
     return out;
   }
 
+  // ---------------- half polygons in rows from a ring (N16) ----------------
+  if (halfLayout(g, out, h)) return out;
+
   // ---------------- polygons from the centre (N10) ----------------
   const runs = polygonRuns(g, out.c, h);
   if (!runs) return null;
@@ -801,4 +804,179 @@ export function outlinePins(net: { nNodes: number; graph: Graph; outline: Outlin
     ids.push(...[...set].sort((a, b) => a - b));
   }
   return ids.map((i) => ({ node: i, x: o.qx[i], y: o.qy[i] }));
+}
+
+// ---------------------------------------------------------------------------------------------
+// half polygons worked in rows from a ring (N16)
+// ---------------------------------------------------------------------------------------------
+/**
+ * SPEC_NOTES N16 — a half motif (`shape: half hexagon`: rows turned back and forth from a magic
+ * ring, its corners at the chain spaces of each row): every round is a row; the first row's
+ * counting stitches are worked into a magic ring and it has m − 1 ≥ 1 chain spaces between its
+ * stitch groups. Its reference: the first row is half of a regular 2m-gon (m sides, the cut along
+ * the diameter y = 0) of its own course length, its chain spaces' centres at the vertices, the ring
+ * at the centre; each later row is the mitred outward offset of the row below by its mean height,
+ * its two ends sliding along the cut; its corner groups (stitches worked into the corners of the
+ * row below) are centred on the vertices by their inner chain space, everything else spread
+ * linearly by its own course coordinate between corners and ends (a turned row runs the other
+ * way). Q = that point + (h_i − h̄) along the edge's outward normal. Rest lengths of wales, shears,
+ * wale bends, jogs and the ring spokes come from Q (applyOutline); course springs keep the widths.
+ */
+function halfLayout(g: Graph, out: Outline, h: ArrayLike<number>): boolean {
+  const nR = g.rounds.length;
+  if (nR < 2 || g.shape || !g.rounds.every((r) => r.kind === 'row')) return false;
+  const ring = (a: Anchor) => 'space' in a && g.spaces[a.space].kind === 'ring' && g.spaces[a.space].chains.length === 0;
+  const ids0 = roundIds(g, 0);
+  const st0 = ids0.filter((i) => counts(g, i));
+  if (!st0.length || !st0.every((i) => g.nodes[i].into.length > 0 && g.nodes[i].into.every(ring))) return false;
+  const sp0 = g.spaces.filter((sp) => sp.kind === 'chsp' && sp.round === 0 && sp.chains.length > 0);
+  const m = sp0.length + 1;
+  if (m < 2) return false;
+  // own course coordinates of a row in working order
+  const own = (r: number) => {
+    const ids = roundIds(g, r);
+    const x = new Map<number, number>();
+    let C = 0;
+    for (const i of ids) { x.set(i, C + 0.5 * out.c[i]); C += out.c[i]; }
+    return { ids, x, C };
+  };
+  const spaceCentre = (sp: { chains: number[] }, x: Map<number, number>) =>
+    0.5 * (x.get(sp.chains[0])! - 0.5 * out.c[sp.chains[0]] + x.get(sp.chains[sp.chains.length - 1])! + 0.5 * out.c[sp.chains[sp.chains.length - 1]]);
+  // polyline helpers (open): vertices V[0..m]
+  type Line = P2[];
+  const placeOn = (V: Line, cs: number[], C: number, x: number, dir: number, hi: number, hb: number, counting: boolean): [number, number, number] => {
+    // own coordinate → (edge, fraction): knots 0, corner centres, C ↦ vertices 0..m (or m..0)
+    const knots = [0, ...cs, C];
+    let k = 0;
+    while (k < knots.length - 2 && x > knots[k + 1]) k++;
+    const f = knots[k + 1] > knots[k] ? Math.min(Math.max((x - knots[k]) / (knots[k + 1] - knots[k]), 0), 1) : 0.5;
+    const a = dir > 0 ? V[k] : V[m - k], b = dir > 0 ? V[k + 1] : V[m - k - 1];
+    const px = a[0] + f * (b[0] - a[0]), py = a[1] + f * (b[1] - a[1]);
+    // outward normal of the edge (away from the centre)
+    const ex = b[0] - a[0], ey = b[1] - a[1], L = Math.sqrt(ex * ex + ey * ey) || 1;
+    let nx = ey / L, ny = -ex / L;
+    if (nx * (px) + ny * (py) < 0) { nx = -nx; ny = -ny; }
+    const dh = counting ? hi - hb : 0;
+    return [px + dh * nx, py + dh * ny, k];
+  };
+  const cornerLen = (key: string): number => key.startsWith('s')
+    ? g.spaces[Number(key.slice(1))].chains.reduce((a, ch) => a + out.c[ch], 0) : out.c[Number(key.slice(1))];
+  // row 0: half of a regular 2m-gon whose side is the row's own length between two corners (its
+  // ends stop at the cut: they lack the half corners a full round would have there)
+  const r0 = own(0);
+  if (!(r0.C > 0)) return false;
+  sp0.sort((a, b) => a.chains[0] - b.chains[0]);
+  let keys = sp0.map((sp) => `s${sp.id}`);
+  const cs0 = sp0.map((sp) => spaceCentre(sp, r0.x));
+  const inner: number[] = [];
+  for (let q = 1; q < cs0.length; q++) inner.push(cs0[q] - cs0[q - 1]);
+  const s0 = inner.length ? npMean(inner) : r0.C / m;
+  const R0 = s0 / (2 * dsin(Math.PI / (2 * m)));
+  let V: Line = [];
+  for (let j = 0; j <= m; j++) V.push([R0 * dcos((Math.PI * j) / m), R0 * dsin((Math.PI * j) / m)]);
+  for (const i of r0.ids) {
+    if (!(out.c[i] > 0)) continue;
+    const q = placeOn(V, cs0, r0.C, r0.x.get(i)!, 1, h[i], 0, false);
+    out.qx[i] = q[0]; out.qy[i] = q[1]; out.has[i] = 1; out.region[i] = 1;
+  }
+  out.roundKind[0] = 'halfbase';
+  let order = keys.slice();  // corner keys in arc order (end 0 → end m)
+  for (let r = 1; r < nR; r++) {
+    const R = own(r);
+    if (!(R.C > 0)) break;
+    // corner groups: the row's counting nodes worked into the corners below, in working order
+    const groups: { key: string; nodes: number[] }[] = [];
+    for (const i of R.ids) {
+      if (!counts(g, i)) continue;
+      const k = g.nodes[i].into.map(keyOf).find((x) => order.includes(x));
+      if (k === undefined) continue;
+      const gp = groups.find((x) => x.key === k);
+      if (gp) gp.nodes.push(i); else groups.push({ key: k, nodes: [i] });
+    }
+    if (groups.length !== m - 1) break;
+    const dir = order.indexOf(groups[0].key) === 0 ? 1 : -1;
+    if (groups.some((gp, q) => order.indexOf(gp.key) !== (dir > 0 ? q : m - 2 - q))) break;
+    // the corner's centre: its inner chain space, else its middle stitch
+    const cs: number[] = [];
+    const next: string[] = [];
+    for (const gp of groups) {
+      const lo = gp.nodes[0], hiN = gp.nodes[gp.nodes.length - 1];
+      const inside = g.spaces.filter((sp) => sp.kind === 'chsp' && sp.round === r && sp.chains.length > 0 && sp.chains[0] > lo && sp.chains[sp.chains.length - 1] < hiN);
+      if (inside.length) { const sp = inside[Math.floor((inside.length - 1) / 2)]; cs.push(spaceCentre(sp, R.x)); next.push(`s${sp.id}`); }
+      else { const mid = gp.nodes[Math.floor(gp.nodes.length / 2)]; cs.push(R.x.get(mid)!); next.push(`n${mid}`); }
+    }
+    // the offset polyline: interior vertices mitred, the ends on the cut (y = 0)
+    const hb = npMean(R.ids.filter((i) => counts(g, i)).map((i) => h[i]));
+    if (!(hb > 0)) break;
+    const nrm: P2[] = [];
+    for (let j = 0; j < m; j++) {
+      const a = V[j], b = V[j + 1];
+      const ex = b[0] - a[0], ey = b[1] - a[1], L = Math.sqrt(ex * ex + ey * ey) || 1;
+      let nx = ey / L, ny = -ex / L;
+      if (nx * (a[0] + b[0]) + ny * (a[1] + b[1]) < 0) { nx = -nx; ny = -ny; }
+      nrm.push([nx, ny]);
+    }
+    const W: Line = [];
+    for (let j = 0; j <= m; j++) {
+      if (j === 0 || j === m) {
+        // the offset edge meets the cut line y = 0
+        const e = j === 0 ? 0 : m - 1;
+        const a = V[e], b = V[e + 1], nn = nrm[e];
+        const pa: P2 = [a[0] + hb * nn[0], a[1] + hb * nn[1]], pb: P2 = [b[0] + hb * nn[0], b[1] + hb * nn[1]];
+        const dy = pb[1] - pa[1];
+        const t = Math.abs(dy) > 1e-12 ? -pa[1] / dy : 0;
+        W.push([pa[0] + t * (pb[0] - pa[0]), 0]);
+      } else {
+        const a = nrm[j - 1], b = nrm[j];
+        const d = 1 + a[0] * b[0] + a[1] * b[1];
+        W.push([V[j][0] + (hb * (a[0] + b[0])) / d, V[j][1] + (hb * (a[1] + b[1])) / d]);
+      }
+    }
+    // N10's corner sections on the new polyline: corner q (vertex q + 1 in arc order) gets the
+    // corner entry's length below plus its fan 2·h·tan(θ/2), centred on the vertex; its group's core
+    // (centred on its inner chain space, no longer than the section) maps onto it, the stitches
+    // between onto the straight runs between sections, the ends onto the end edges
+    const cum: number[] = [0];
+    for (let j = 0; j < m; j++) cum.push(cum[j] + Math.hypot(W[j + 1][0] - W[j][0], W[j + 1][1] - W[j][1]));
+    const Ltot = cum[m];
+    const knotsOwn: number[] = [0], knotsArc: number[] = [dir > 0 ? 0 : Ltot];
+    for (let q = 0; q < groups.length; q++) {
+      const arcIdx = order.indexOf(groups[q].key);          // corner index in arc order
+      const j = arcIdx + 1;                                 // its vertex
+      const a = nrm[j - 1], b = nrm[j];
+      const cr = Math.abs(a[0] * b[1] - a[1] * b[0]), dt = a[0] * b[0] + a[1] * b[1];
+      const e = 1 + dt > 1e-12 ? (hb * cr) / (1 + dt) : 0;
+      const prevLen = cornerLen(order[arcIdx]);
+      const need = prevLen + 2 * e;
+      const gp = groups[q];
+      const g0 = R.x.get(gp.nodes[0])! - 0.5 * out.c[gp.nodes[0]], g1 = R.x.get(gp.nodes[gp.nodes.length - 1])! + 0.5 * out.c[gp.nodes[gp.nodes.length - 1]];
+      let c0 = g0, c1 = g1;
+      if (g1 - g0 > need) { c0 = Math.min(Math.max(cs[q] - 0.5 * need, g0), g1 - need); c1 = c0 + need; }
+      knotsOwn.push(c0, c1);
+      knotsArc.push(cum[j] - dir * 0.5 * need, cum[j] + dir * 0.5 * need);
+    }
+    knotsOwn.push(R.C); knotsArc.push(dir > 0 ? Ltot : 0);
+    const arcOf = (x: number): number => {
+      let k = 0;
+      while (k < knotsOwn.length - 2 && x > knotsOwn[k + 1]) k++;
+      const f = knotsOwn[k + 1] > knotsOwn[k] ? Math.min(Math.max((x - knotsOwn[k]) / (knotsOwn[k + 1] - knotsOwn[k]), 0), 1) : 0.5;
+      return knotsArc[k] + f * (knotsArc[k + 1] - knotsArc[k]);
+    };
+    for (const i of R.ids) {
+      if (!(out.c[i] > 0)) continue;
+      const S = Math.min(Math.max(arcOf(R.x.get(i)!), 0), Ltot);
+      let j = 0;
+      while (j < m - 1 && S > cum[j + 1]) j++;
+      const f = cum[j + 1] > cum[j] ? (S - cum[j]) / (cum[j + 1] - cum[j]) : 0;
+      const px = W[j][0] + f * (W[j + 1][0] - W[j][0]), py = W[j][1] + f * (W[j + 1][1] - W[j][1]);
+      const dh = counts(g, i) ? h[i] - hb : 0;
+      out.qx[i] = px + dh * nrm[j][0]; out.qy[i] = py + dh * nrm[j][1]; out.has[i] = 1; out.region[i] = 1;
+    }
+    out.roundKind[r] = 'half';
+    V = W;
+    // corner keys for the next row, in arc order
+    order = dir > 0 ? next : next.slice().reverse();
+    keys = order;
+  }
+  return out.roundKind[1] === 'half';
 }

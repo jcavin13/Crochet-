@@ -3,7 +3,8 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { PatternPicker, patternHref, useCurrentPattern, useStitchParams } from '@/app';
 import { analyzeFlatness } from '@/core/flatness';
 import type { ParamSet } from '@/core/params';
-import { yarnColorsOf, type ScGlyph, type SymbolSet } from '@/core/chart';
+import { assemblyPoses, joinSpots, seamKey, yarnColorsOf, type AssemblyView, type ScGlyph, type SeamFit, type SymbolSet } from '@/core/chart';
+import { analyzeSymmetry } from '@/core/symmetry';
 import { usePersistentState, useSettings } from '@/store';
 import {
   Badge, Button, Card, EmptyState, Icon, Page, PageHeader, SegmentedControl, ShapeBadge, Slider, Toggle, buttonClass, toast,
@@ -15,8 +16,8 @@ import { SymmetryPanel, useSymmetry } from '@/features/symmetry/SymmetryPanel';
 import { swatchFromQuery } from './swatch';
 import './chart.css';
 
-type Prefs = { flatness: boolean; labels: boolean; set: SymbolSet; sc: ScGlyph; print: boolean; symmetry: boolean; colors: boolean };
-const DEFAULT_PREFS: Prefs = { flatness: true, labels: true, set: 'cyc', sc: 'x', print: false, symmetry: false, colors: true };
+type Prefs = { flatness: boolean; labels: boolean; set: SymbolSet; sc: ScGlyph; print: boolean; symmetry: boolean; colors: boolean; order: boolean };
+const DEFAULT_PREFS: Prefs = { flatness: true, labels: true, set: 'cyc', sc: 'x', print: false, symmetry: false, colors: true, order: false };
 
 export default function ChartPage() {
   const [query] = useSearchParams();
@@ -85,6 +86,13 @@ function PatternChartPage() {
   return <ChartScreen key={cur.id} id={cur.id!} pattern={cur.pattern} title={cur.record.title} />;
 }
 
+/** `?piece=N` (Pieces panel → Chart) or `?view=join` opens the assembled chart on that view. */
+function initialAssemblyView(query: URLSearchParams): AssemblyView {
+  const p = query.get('piece');
+  if (p !== null && /^\d+$/.test(p)) return { kind: 'piece', piece: Number(p) };
+  return { kind: 'all' };
+}
+
 function ChartScreen({ id, pattern, title, fixedParams }: {
   /** '' for a pattern that is not in the library (a blanket swatch): no Editor / Counter links. */
   id: string; pattern: NonNullable<ReturnType<typeof useCurrentPattern>['pattern']>; title: string; fixedParams?: ParamSet;
@@ -92,6 +100,10 @@ function ChartScreen({ id, pattern, title, fixedParams }: {
   const { selected } = useStitchParams(pattern);
   const params = fixedParams ?? (selected as unknown as ParamSet);
   const layout = useChartLayout(pattern, params);
+  const project = layout.project;
+  const [query] = useSearchParams();
+  const [aView, setAView] = useState<AssemblyView>(() => initialAssemblyView(query));
+  useEffect(() => { setAView(initialAssemblyView(query)); }, [query]);
   const flat = useMemo(() => analyzeFlatness(pattern.graph, params), [pattern.graph, params]);
   const terms = useSettings((s) => s.terms);
   const setSettings = useSettings((s) => s.set);
@@ -102,7 +114,11 @@ function ChartScreen({ id, pattern, title, fixedParams }: {
   const [upto, setUpto] = useState(rounds.length - 1);
   useEffect(() => { setUpto(rounds.length - 1); }, [rounds.length]);
   const showFlat = prefs.flatness && !prefs.print;
-  const sym = useSymmetry(pattern);
+  const symSingle = useSymmetry(project ? undefined : pattern);
+  // a project: the arrangement's symmetry from the chart's own placement (axes drawn on it)
+  const symProject = useMemo(() => (project ? analyzeSymmetry(pattern.graph, { poses: assemblyPoses(layout) }) : undefined), [project, pattern.graph, layout]);
+  const sym = symProject ?? symSingle;
+  const seamFit = useMemo<SeamFit | undefined>(() => (flat.joinFit ? new Map(flat.joinFit.map((j) => [seamKey(j.a.piece, j.a.side, j.b.piece, j.b.side), j.verdict])) : undefined), [flat]);
   const [emphasis, setEmphasis] = useState<number[]>([]);
   useEffect(() => { setEmphasis([]); }, [pattern]);
   // whole piece or one repeat wedge (one arm of a snowflake, the corner of a border): starts on it
@@ -111,12 +127,19 @@ function ChartScreen({ id, pattern, title, fixedParams }: {
   const [view, setView] = useState<ChartViewMode>(() => (typeof window !== 'undefined' && preferWedge(layout, window.innerWidth) ? 'arm' : 'all'));
   const armView = view === 'arm' && !!wedge;
   const showSym = prefs.symmetry && !prefs.print && layout.mode === 'radial' && !!sym?.applicable && !armView;
+  const spots = useMemo(() => (project ? joinSpots(layout) : []), [project, layout]);
   // yarn colours (notation.md 3.10): on by default when the pattern has any
   const yarnAll = useMemo(() => yarnColorsOf(pattern), [pattern]);
   const yarn = yarnAll && prefs.colors && !prefs.print ? yarnAll : undefined;
   const svgOpts = {
     symbols: { set: prefs.set, sc: prefs.sc }, showFlatness: showFlat, showLabels: prefs.labels, uptoRound: upto,
     title, terms, mono: prefs.print, wedge: armView ? wedge : null, yarn,
+    ...(project ? { assembly: { view: aView, fit: seamFit, showOrder: prefs.order } } : {}),
+  };
+  const roundLabel = (v: number) => {
+    const R = rounds[v];
+    const P = R && pattern.graph.pieces?.[R.piece ?? -1];
+    return P ? `${P.name}, ${R.label}` : R?.label ?? '';
   };
   const armWord = wedge?.kind === 'arm' ? 'one arm' : wedge?.kind === 'corner' ? 'the corner detail' : 'one repeat';
   const border = layout.rounds.some((r) => r.border);
@@ -172,7 +195,7 @@ function ChartScreen({ id, pattern, title, fixedParams }: {
                 min={0}
                 max={Math.max(0, rounds.length - 1)}
                 onChange={setUpto}
-                format={(v) => `${rounds[v]?.label ?? ''} of ${rounds.length}`}
+                format={(v) => (project ? `${roundLabel(v)} (${v + 1} of ${rounds.length})` : `${rounds[v]?.label ?? ''} of ${rounds.length}`)}
               />
             </div>
           </div>
@@ -193,11 +216,21 @@ function ChartScreen({ id, pattern, title, fixedParams }: {
                 view={view}
                 onViewChange={setView}
                 yarn={yarn}
+                assemblyView={aView}
+                onAssemblyViewChange={setAView}
+                showOrder={prefs.order}
+                seamFit={seamFit}
               />
             </Card>
             <p className="muted small" style={{ margin: 'var(--s-2) 0 0' }}>
               {nodeCount} stitches and chains shown · drag to pan, pinch or scroll to zoom, double-tap to reset · tap a symbol for what it is
+              {project ? ' · zoom in for the symbols; tap a piece or a join stitch for its own view' : ''}
             </p>
+            {project && project.problems.length > 0 && (
+              <ul className="ch-problems small" aria-label="Placement notes">
+                {project.problems.map((m, i) => <li key={i}>{m}</li>)}
+              </ul>
+            )}
             {showSym && sym && (
               <p className="ch-symkey small" aria-label="Symmetry overlay key">
                 <span className="ch-symkey__wedge" aria-hidden="true" /> one repeat (the unit worked {sym.order}×)
@@ -216,12 +249,13 @@ function ChartScreen({ id, pattern, title, fixedParams }: {
               <Toggle label="Round numbers" checked={prefs.labels} onChange={(v) => set({ labels: v })} />
               <Toggle label="Colours" checked={!!yarnAll && prefs.colors} onChange={(v) => set({ colors: v })} disabled={!yarnAll || prefs.print} />
               <Toggle label="Symmetry" checked={prefs.symmetry} onChange={(v) => set({ symmetry: v })} disabled={layout.mode !== 'radial' || prefs.print || !sym?.applicable} />
-              <Toggle
+              {project && <Toggle label="Assembly order numbers" checked={prefs.order} onChange={(v) => set({ order: v })} />}
+              {!project && <Toggle
                 label={wedge?.kind === 'corner' ? 'Corner detail' : wedge?.kind === 'arm' ? `One arm (×${wedge.order})` : wedge ? `One repeat (×${wedge.order})` : 'One repeat'}
                 checked={armView}
                 onChange={(v) => setView(v ? 'arm' : 'all')}
                 disabled={!wedge}
-              />
+              />}
               <Toggle label="Print-friendly" checked={prefs.print} onChange={(v) => set({ print: v })} />
             </div>
             <div className="ch-segs">
@@ -254,6 +288,41 @@ function ChartScreen({ id, pattern, title, fixedParams }: {
               />
             </div>
           </Card>
+          {project && (
+            <Card>
+              <h2>Pieces</h2>
+              <ul className="ch-pieces">
+                <li><button type="button" aria-pressed={aView.kind === 'all'} onClick={() => setAView({ kind: 'all' })}>Whole assembly</button></li>
+                {project.pieces.filter((P) => P.role !== 'piece' ? false : true).map((P) => (
+                  <li key={P.id}>
+                    <button type="button" aria-pressed={aView.kind === 'piece' && aView.piece === P.id} onClick={() => setAView({ kind: 'piece', piece: P.id })}>
+                      {P.name}{P.def && P.def !== P.name ? <span className="muted"> · {P.def}</span> : null}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {spots.length > 0 && (
+                <>
+                  <h3 className="ch-subh">Join details</h3>
+                  <ul className="ch-pieces">
+                    {spots.slice(0, 12).map((sp, i) => (
+                      <li key={i}><button type="button" aria-pressed={aView.kind === 'join' && Math.hypot(aView.at.x - sp.at.x, aView.at.y - sp.at.y) < 0.01} onClick={() => setAView({ kind: 'join', at: sp.at, label: sp.label })}>{sp.label}</button></li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              {flat.joinFit && flat.joinFit.length > 0 && (
+                <>
+                  <h3 className="ch-subh">Join fit (drawn on the seam lines)</h3>
+                  <ul className="ch-report">
+                    {flat.joinFit.map((j, i) => (
+                      <li key={i}><Badge tone={j.verdict === 'fit' ? 'ok' : j.verdict === 'ease' ? 'warning' : 'error'}>{j.verdict}</Badge><span>{j.message}</span></li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </Card>
+          )}
           <Card className="ch-symcard">
             <h2>Symmetry</h2>
             <SymmetryPanel
@@ -323,7 +392,9 @@ function ChartScreen({ id, pattern, title, fixedParams }: {
               <Button size="sm" onClick={print}>Print…</Button>
             </div>
             <p className="muted small" style={{ margin: 'var(--s-2) 0 0' }}>
-              {armView
+              {project
+                ? <>Exports the view shown — {aView.kind === 'all' ? 'the whole assembly' : aView.kind === 'piece' ? `${project.pieces[aView.piece]?.name} with its joins` : 'the join detail'} — with its legend. </>
+                : armView
                 ? wedge!.kind === 'corner'
                   ? <>Exports the corner detail enlarged (all four corners are worked alike), with its legend. Switch to Whole to export the whole piece.</>
                   : <>Exports {armWord} of {wedge!.order} enlarged (“work it ×{wedge!.order}”), with its legend. Switch to Whole to export the whole piece.</>

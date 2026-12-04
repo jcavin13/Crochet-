@@ -47,3 +47,19 @@ symmetry panel and problems list, and the flatness assistant (which must not low
 * Rows → `applicable: false`. Foundation-chain ovals are analysed as rings and come out low-order.
 * Defect search tries the orders suggested by neighbouring rounds only, and accepts at most
   max(1, n/6) stray stretches, so a heavily mangled round is reported as simply low-order.
+
+## Multi-piece patterns (assembly.ts)
+
+`analyzeSymmetry(projectGraph, { poses? })` adds `pieces` (per definition: its first copy cut out
+with `pieceGraph` — join slip stitches are the chains they replace again, so joining does not
+change a motif's own group; copies that differ are listed) and `assembly` (the arrangement: each
+piece as its outline shape — n-gon D_n, half / quarter motif D1, circle any rotation — at its
+place, labelled by its stitches and optionally its colourway; rotation order of 6/4/3/2 about the
+centre, mirror axes every 7.5° and through the pieces' centres; `group` ignoring colour and
+`colorGroup` with it; translation `periods` / `colorPeriods` in motifs across / down). Places:
+`Piece.place`, else the chart's (`poses`, `assemblyPoses(layout)`), else solved from the joins with
+core/project's side convention (`solvePlaces`). Defects: a piece touching a neighbour across a side
+without being joined to it (only when most touching pairs are joined), a colourway that breaks an
+otherwise periodic arrangement. The top-level `order` / `mirror` / `group` of a project are the
+arrangement's; `rounds` are the first piece's (global round indices), `defects` the pieces' own
+(once per definition, global node ids) plus the arrangement's.

@@ -87,7 +87,7 @@ export function pieceFocus(layout: ChartLayout, pieceId: number, reach = 2.4): {
 }
 
 /** Places worth a join detail: meetings of three or more pieces (corners), then the middle of each seam. */
-export function joinSpots(layout: ChartLayout): { at: Pt; pieces: number[]; kind: 'corner' | 'seam'; label: string }[] {
+export function joinSpots(layout: ChartLayout): { at: Pt; pieces: number[]; kind: 'corner' | 'seam'; label: string; short: string }[] {
   const A = layout.project;
   if (!A) return [];
   const pts: { at: Pt; pieces: Set<number> }[] = [];
@@ -97,14 +97,17 @@ export function joinSpots(layout: ChartLayout): { at: Pt; pieces: number[]; kind
     hit.pieces.add(s.a); hit.pieces.add(s.b);
   }
   const name = (id: number) => A.pieces[id]?.name ?? '';
+  const num = (id: number) => /(\d+)\s*$/.exec(name(id))?.[1] ?? name(id);
   const corners = pts.filter((q) => q.pieces.size >= 3).map((q) => ({
     at: q.at, pieces: [...q.pieces].sort((a, b) => a - b), kind: 'corner' as const,
     label: `Corner where ${[...q.pieces].sort((a, b) => a - b).map(name).join(', ')} meet`,
+    short: `Corner ${[...q.pieces].sort((a, b) => a - b).map(num).join('·')}`,
   }));
   corners.sort((a, b) => b.pieces.length - a.pieces.length);
   const seams = A.seams.map((s) => ({
     at: { x: (s.p0.x + s.p1.x) / 2, y: (s.p0.y + s.p1.y) / 2 }, pieces: [s.a, s.b], kind: 'seam' as const,
     label: `${name(s.a)} side ${s.sideA} – ${name(s.b)} side ${s.sideB} (${s.method})`,
+    short: `Seam ${num(s.a)}–${num(s.b)}`,
   }));
   return [...corners, ...seams];
 }
@@ -320,4 +323,28 @@ export function assemblyToSvg(layout: ChartLayout, o: AssemblySvgOptions = {}): 
   }
   out.push('</svg>');
   return out.join('\n');
+}
+
+/**
+ * The pieces' poses on the chart (centre in chart units, orientation in degrees clockwise on the
+ * page: 0 = side 1 facing down for a polygon, the axis vertical for a half / quarter motif), for
+ * the arrangement symmetry (`analyzeSymmetry(graph, { poses })`).
+ */
+export function assemblyPoses(layout: ChartLayout): Map<number, { x: number; y: number; phi: number }> {
+  const out = new Map<number, { x: number; y: number; phi: number }>();
+  for (const P of layout.project?.pieces ?? []) {
+    if (P.role !== 'piece') continue;
+    let phi = (P.place.rot * 180) / Math.PI;
+    const s1 = P.sides.find((s) => s.index === 1);
+    if (P.shape === 'polygon' && s1) {
+      const m = { x: (s1.a.x + s1.b.x) / 2 - P.center.x, y: (s1.a.y + s1.b.y) / 2 - P.center.y };
+      phi = (Math.atan2(m.y, m.x) * 180) / Math.PI - 90;
+    } else if (P.shape === 'fan') {
+      // the fan's axis: from its ring (the local origin) through its centre, pointing up at phi 0
+      const d = { x: P.center.x - P.place.x, y: P.center.y - P.place.y };
+      phi = (Math.atan2(d.y, d.x) * 180) / Math.PI + 90;
+    }
+    out.set(P.id, { x: P.center.x, y: P.center.y, phi: ((phi % 360) + 360) % 360 });
+  }
+  return out;
 }

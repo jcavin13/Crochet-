@@ -76,6 +76,8 @@ export interface ChartNode {
   arm?: 'spine' | 'tip' | 'back' | 'branch' | 'loop';
   /** Glyph size factor (picots on arms are drawn as larger loops). Default 1. */
   scale?: number;
+  /** A join-as-you-go slip stitch of a multi-piece pattern, drawn on the seam line (a larger dot). */
+  joinMark?: boolean;
 }
 
 export interface ChartSpace {

@@ -11,6 +11,7 @@ import {
 } from '@/core/motif/layout';
 import { Badge, Button, Icon, IconButton, Input, SegmentedControl, Slider, Toggle } from '@/ui';
 import { MotifGlyph } from './MotifGlyph';
+import type { CheckState } from './projectCheck';
 import { TilingIcon } from './TilingIcon';
 
 export type Commit = (next: LayoutSpec | ((prev: LayoutSpec) => LayoutSpec)) => void;
@@ -205,7 +206,7 @@ function RowsEditor({ spec, edit }: { spec: LayoutSpec; edit: (p: Partial<Layout
 
 export interface TrayItem { design: MotifDesign; source: 'current' | 'saved' | 'sample' | 'kept' }
 
-export function MotifsStep({ spec, commit, plan, tray, onEditMotif }: { spec: LayoutSpec; commit: Commit; plan: LayoutPlan; tray: TrayItem[]; onEditMotif?: (d: MotifDesign, req?: MotifEditRequest) => void }) {
+export function MotifsStep({ spec, commit, plan, tray, onEditMotif, check, onSlots }: { spec: LayoutSpec; commit: Commit; plan: LayoutPlan; tray: TrayItem[]; onEditMotif?: (d: MotifDesign, req?: MotifEditRequest) => void; check?: CheckState; onSlots?: (slots: number[]) => void }) {
   const kinds = plan.kinds;
   const [active, setActive] = useState<string>(plan.mainKind);
   const activeDef = kinds.find((k) => k.id === active) ?? kinds[0];
@@ -305,6 +306,62 @@ export function MotifsStep({ spec, commit, plan, tray, onEditMotif }: { spec: La
         })}
       </div>
       <CompatList plan={plan} tray={tray} onEditMotif={onEditMotif} replace={(from, to) => { for (const k of Object.keys(spec.kinds).concat(plan.kinds.map((x) => x.id))) replaceIn(k, from, to); }} />
+      {check && <CompiledCompat plan={plan} spec={spec} commit={commit} check={check} onEditMotif={onEditMotif} onSlots={onSlots} />}
+    </div>
+  );
+}
+
+/**
+ * The compiled check of the joins (core/project): a side that does not offer the same join points
+ * as its neighbour is a compile error (E_JOIN_MISMATCH) — shown as a verdict with the re-solve fix,
+ * and "easing" (≤ 10 %) as an explicit, labelled choice.
+ */
+function CompiledCompat({ plan, spec, commit, check, onEditMotif, onSlots }: { plan: LayoutPlan; spec: LayoutSpec; commit: Commit; check: CheckState; onEditMotif?: (d: MotifDesign, req?: MotifEditRequest) => void; onSlots?: (slots: number[]) => void }) {
+  const c = check.check;
+  const easing = !!spec.join.easing;
+  const setEasing = (v: boolean) => commit((s) => ({ ...s, join: { ...s.join, easing: v || undefined } }));
+  if (!c) return <p className="small muted ml-p">{check.error ? `Could not check the joins: ${check.error}` : 'Checking the joins stitch for stitch…'}</p>;
+  // one row per pair of designs
+  const rows = new Map<string, { a?: string; b?: string; slots: number[]; message: string; n: number }>();
+  for (const m of c.mismatches) {
+    const k = [m.designA, m.designB].sort().join('|');
+    const r = rows.get(k) ?? rows.set(k, { a: m.designA, b: m.designB, slots: [], message: m.message, n: 0 }).get(k)!;
+    r.n++;
+    for (const s of [m.a, m.b]) if (s !== undefined && !r.slots.includes(s)) r.slots.push(s);
+  }
+  return (
+    <div className="ml-compat" aria-label="Joins checked stitch for stitch">
+      <span className="ml-label">Joins checked stitch for stitch</span>
+      {c.status === 'ok' && <div className="ml-compat__row is-ok"><Badge tone="ok">compiles</Badge><span className="small">Every joined side offers the same join points as its neighbour{easing ? ' (easing on: up to 10 % eased in)' : ''} — {c.emit.joins.filter((j) => j.kind !== 'words').length} joins compiled.</span></div>}
+      {[...rows.values()].map((r, i) => {
+        const A = plan.designs[r.a ?? ''], B = plan.designs[r.b ?? ''];
+        // re-solve the second design to the first one's stitches per side (the compiler's own fix)
+        const fixOf = (X?: MotifDesign, Y?: MotifDesign) => (X && Y && X.id !== Y.id ? { design: Y, to: X } : undefined);
+        // change the design that can be changed (a sample is fixed)
+        const fix = [fixOf(A, B), fixOf(B, A)].find((f) => f && !isSample(f.design)) ?? fixOf(A, B);
+        const want = /re-solve [^,]*? to (\d+)/.exec(r.message);
+        return (
+          <div key={i} className="ml-compat__row is-mismatch">
+            <Badge tone="error">sides differ</Badge>
+            <div className="ml-compat__body">
+              <button type="button" className="ml-check__err" onClick={() => onSlots?.(r.slots)}><span className="small">{r.message.replace(/^[^:]*: /, '')}</span></button>
+              <span className="small muted">{r.n} join{r.n === 1 ? '' : 's'} like this — the project will not compile until they match.</span>
+              <div className="row ml-compat__fix">
+                {fix && onEditMotif && !isSample(fix.design) && (
+                  <Button size="sm" variant="primary" icon="edit" onClick={() => onEditMotif(fix.design, { matchSideMm: fix.to.edge.sideMm, stitchesPerSide: fix.to.edge.stitchesPerSide, matchTo: fix.to.id!, reason: `the compiled join needs ${want?.[1] ?? fix.to.edge.stitchesPerSide} join points per side` })}>Re-solve {fix.design.title.replace(/ \(sample\)$/, '')} to {fix.to.edge.stitchesPerSide} sts per side</Button>
+                )}
+                {fix && isSample(fix.design) && <span className="small muted">Samples are fixed: design a {fix.design.shape} with {fix.to.edge.stitchesPerSide} sts per side in the Design tab.</span>}
+              </div>
+            </div>
+          </div>
+        );
+      })}
+      {(c.status === 'mismatch' || easing) && (
+        <label className="ml-easing">
+          <Toggle label="Ease the difference in (easing, up to 10 %)" checked={easing} onChange={setEasing} />
+          <span className="small muted">Writes “, easing” on every join: where the counts differ by at most 10 %, some stitches of the shorter side take two of the longer. A deliberate choice — the seam is not stitch for stitch.</span>
+        </label>
+      )}
     </div>
   );
 }

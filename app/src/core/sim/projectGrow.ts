@@ -18,6 +18,7 @@ import { applyRigid, cornerPoint, fitRigid, placeRigid, IDENTITY, type PieceNet,
 import { Grower, Placer, gather, scatter, subProblem, GOLDEN, type GrowPhase, type SubProblem } from './solve';
 import { addTableEnergy, type TableOptions } from './table';
 import { dsin, npMean } from './detmath';
+import { eigSym3 } from './metrics';
 import { yarnNext, yarnPrev } from '../project/pieces';
 
 type Step = { k: 'piece'; piece: number } | { k: 'round'; r: number };
@@ -57,7 +58,57 @@ interface Grown { Y: Float64Array; snaps: Float64Array[]; conv: boolean[]; energ
  * over when that fits better by a factor 2), else as grown (nothing placed yet) or to the right of
  * what is placed. z: the piece's mean height 0 (place) or the partners' mean height (joins).
  */
-export function pieceTransform(net: Network, pn: PieceNet, Y: Float64Array, X: Float64Array): Rigid {
+/**
+ * Levelling of a piece grown alone (P11): the rotation taking the least-variance direction of its
+ * node particles (oriented with n_z ≥ 0) to +z, about their centroid (Rodrigues; identity when it
+ * is already level).
+ */
+export function levelOf(Y: Float64Array, nNodes: number): { R: number[]; o: [number, number, number] } {
+  const ids: number[] = [];
+  for (let i = 0; i < nNodes; i++) if (!Number.isNaN(Y[3 * i])) ids.push(i);
+  const o: [number, number, number] = [npMean(ids.map((i) => Y[3 * i])), npMean(ids.map((i) => Y[3 * i + 1])), npMean(ids.map((i) => Y[3 * i + 2]))];
+  const C = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+  for (const i of ids) {
+    const d = [Y[3 * i] - o[0], Y[3 * i + 1] - o[1], Y[3 * i + 2] - o[2]];
+    for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) C[a][b] += d[a] * d[b];
+  }
+  let nv = eigSym3(C).vectors[0];
+  if (nv[2] < 0) nv = nv.map((x) => -x);
+  const v = [nv[1], -nv[0], 0];          // n × z
+  const s2 = v[0] * v[0] + v[1] * v[1];
+  const c = nv[2];
+  if (!(s2 > 1e-24)) return { R: [1, 0, 0, 0, 1, 0, 0, 0, 1], o };
+  const f = (1 - c) / s2;
+  // R = I + [v]x + f [v]x^2, [v]x = [[0, -v2, v1], [v2, 0, -v0], [-v1, v0, 0]] with v2 = 0
+  const R = [
+    1 - f * v[1] * v[1], f * v[0] * v[1], v[1],
+    f * v[0] * v[1], 1 - f * v[0] * v[0], -v[0],
+    -v[1], v[0], 1 - f * s2,
+  ];
+  return { R, o };
+}
+
+/** Y levelled by `pre` (a copy). */
+export function levelled(Y: Float64Array, pre: { R: number[]; o: [number, number, number] }): Float64Array {
+  const out = new Float64Array(Y.length);
+  const { R, o } = pre;
+  for (let p = 0; p < Y.length / 3; p++) {
+    if (Number.isNaN(Y[3 * p])) { out[3 * p] = NaN; out[3 * p + 1] = NaN; out[3 * p + 2] = NaN; continue; }
+    const d0 = Y[3 * p] - o[0], d1 = Y[3 * p + 1] - o[1], d2 = Y[3 * p + 2] - o[2];
+    out[3 * p] = o[0] + R[0] * d0 + R[1] * d1 + R[2] * d2;
+    out[3 * p + 1] = o[1] + R[3] * d0 + R[4] * d1 + R[5] * d2;
+    out[3 * p + 2] = o[2] + R[6] * d0 + R[7] * d1 + R[8] * d2;
+  }
+  return out;
+}
+
+export function pieceTransform(net: Network, pn: PieceNet, Y0: Float64Array, X: Float64Array): Rigid {
+  const pre = levelOf(Y0, pn.net.nNodes);
+  const Y = levelled(Y0, pre);
+  return { ...planeTransform(net, pn, Y, X), pre };
+}
+
+function planeTransform(net: Network, pn: PieceNet, Y: Float64Array, X: Float64Array): Rigid {
   const pr = net.project!;
   const P = pr.pieces[pn.piece];
   const nl = pn.net.nNodes;
@@ -107,8 +158,9 @@ function xs(Y: Float64Array): Float64Array { const o = new Float64Array(Y.length
 function ys(Y: Float64Array): Float64Array { const o = new Float64Array(Y.length / 3); for (let i = 0; i < o.length; i++) o[i] = Y[3 * i + 1]; return o; }
 
 /** Write a piece grown alone into X by the rigid motion T (its dropped join nodes on the stitch before them). */
-export function placePiece(net: Network, pn: PieceNet, Y: Float64Array, X: Float64Array, T: Rigid): number[] {
+export function placePiece(net: Network, pn: PieceNet, Y0: Float64Array, X: Float64Array, T: Rigid): number[] {
   const out: number[] = [];
+  const Y = T.pre ? levelled(Y0, T.pre) : Y0;
   for (let p = 0; p < pn.net.nParticles; p++) {
     if (Number.isNaN(Y[3 * p])) continue;
     const q = pn.toGlobal[p];

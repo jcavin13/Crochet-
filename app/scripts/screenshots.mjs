@@ -582,6 +582,66 @@ export const ROUTES = [
       { name: 'motif-layout-sheet', path: L('demo=granny-throw&sheet=1'), wait: '.ml-sheet', only: 'desktop', fullPage: true, prepare: ready },
     ];
   })(),
+  // the motif planner on the compiled project (core/motif/layout emit.ts + compiled.ts): the verified
+  // badge, a mismatch with its fix, the real pattern, the assembled chart / 3D, honeycomb with half
+  // hexagons and a border, "Try a 2 × 2 join", the counter on a join step, the blanket studio's motifs
+  ...(() => {
+    const L = (q) => `/motifs?tab=layout&${q}`;
+    const checked = async (page) => { await page.waitForSelector('.ml-preview__svg', { timeout: 30_000, state: 'attached' }); await page.waitForSelector('.ml-check__head', { timeout: 60_000 }); await page.waitForTimeout(900); };
+    const to = (sel) => async (page) => { await page.locator(sel).first().evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 70)); await page.waitForTimeout(400); };
+    const sw = async (page, name) => { await page.locator('.ml-views').getByRole('switch', { name, exact: true }).check({ force: true }); };
+    return [
+      { name: 'motif-project-results', path: L('demo=granny-3x3'), wait: '.ml', prepare: async (page) => { await checked(page); await to('.ml-verified')(page); } },
+      {
+        name: 'motif-project-mismatch', path: '/motifs?preset=circle-in-square', wait: '.mo-head', only: 'desktop',
+        prepare: async (page) => {
+          await page.waitForTimeout(1500);
+          await page.goto(page.url().replace(/#.*$/, `#${L('demo=mismatch&step=1')}`));
+          await checked(page);
+          await page.waitForSelector('.ml-compat__row.is-mismatch', { timeout: 30_000 });
+          await page.locator('.ml-compat__row.is-mismatch').first().evaluate((el) => el.scrollIntoView({ block: 'center' }));
+          await page.waitForTimeout(400);
+        },
+      },
+      { name: 'motif-project-pattern', path: L('demo=granny-3x3'), wait: '.ml', only: 'desktop', prepare: async (page) => { await checked(page); await to('.ml-pattern')(page); } },
+      { name: 'motif-project-chart', path: L('demo=granny-3x3'), wait: '.ml', only: 'desktop', prepare: async (page) => { await checked(page); await sw(page, 'Chart'); await page.waitForSelector('.ml-chartbox .ch-svg', { timeout: 30_000 }); await to('.ml-views')(page); await page.waitForTimeout(800); } },
+      { name: 'motif-project-3d', path: L('demo=granny-3x3'), wait: '.ml', only: 'desktop', prepare: async (page) => { await checked(page); await sw(page, '3D'); await page.waitForTimeout(10_000); await to('.ml-views')(page); } },
+      { name: 'motif-project-hex', path: L('demo=hex-halves'), wait: '.ml', only: 'desktop', prepare: async (page) => { await checked(page); await to('.ml-hero')(page); } },
+      { name: 'motif-project-hex-border', path: L('demo=hex-halves'), wait: '.ml', only: 'desktop', prepare: async (page) => { await checked(page); await page.locator('.ml-pattern__sec summary', { hasText: 'Border' }).first().evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 70)); await page.waitForTimeout(400); } },
+      {
+        name: 'motif-try-join', path: '/motifs?preset=classic-granny', wait: '.mo-head', only: 'phone',
+        prepare: async (page) => {
+          await page.waitForTimeout(1200);
+          const t = page.getByRole('tab', { name: /Preview/ });
+          if (await t.isVisible().catch(() => false)) { await t.click(); await page.waitForTimeout(300); }
+          await page.getByRole('button', { name: 'Try a 2 × 2 join' }).click();
+          await page.waitForSelector('.mo-tryjoin .ch-svg', { timeout: 30_000 });
+          await to('.mo-tryjoin')(page);
+          await page.waitForTimeout(600);
+        },
+      },
+      {
+        name: 'motif-project-counter', path: L('demo=granny-3x4'), wait: '.ml', only: 'phone',
+        prepare: async (page) => {
+          await checked(page);
+          await to('.ml-pattern')(page);
+          await page.locator('.ml-pattern').getByRole('button', { name: 'Open in…' }).click();
+          await page.getByRole('menuitem', { name: 'Counter' }).click();
+          await page.waitForSelector('.ctr-tap', { timeout: 30_000 });
+          for (let i = 0; i < 800 && !(await page.$('.ctr-join')); i++) await page.keyboard.press('ArrowRight');
+          await page.waitForTimeout(400);
+        },
+      },
+      {
+        name: 'blanket-motif-project', path: '/blanket?demo=motifs', wait: '.bk-controls', only: 'desktop',
+        prepare: async (page) => {
+          await page.waitForSelector('.bk-project-note', { timeout: 60_000 });
+          await page.locator('.bk-project-note').evaluate(scrollToInPane);
+          await page.waitForTimeout(600);
+        },
+      },
+    ];
+  })(),
   // yarn estimates: editor card (expanded), calibration dialog, counter "yarn left" + ball heads-up, my yarns, amigurumi
   ...(() => {
     const checkTab = async (page) => { const t = page.getByRole('tab', { name: /Check/ }); if (await t.isVisible().catch(() => false)) await t.click(); };

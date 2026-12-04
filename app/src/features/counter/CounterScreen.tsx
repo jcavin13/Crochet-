@@ -12,7 +12,6 @@ import {
   stepAt, undo as undoProgress, type CounterProgress, type Granularity, type Step, type StepList,
 } from '@/core/counter';
 import type { Pattern } from '@/core/graph';
-import { pieceView } from '@/core/project';
 import { ChartView } from '@/features/chart/ChartView';
 import { yarnColorsOf, YARN_FALLBACK } from '@/core/chart';
 import { click, useKeys, useReducedMotion, useTapSwipe, useWakeLock, vibrate, vibrateSupported } from './device';
@@ -144,9 +143,9 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
   const pieceIx = pieces ? (graph.rounds[step?.round ?? pos.round]?.piece ?? 0) : undefined;
   const pieceInfo = pieceIx !== undefined ? list.pieces?.[pieceIx] : undefined;
   const rl = (r: number) => { const Rr = graph.rounds[r]; const Pc = pieces?.[Rr?.piece ?? -1]; return Pc ? `${Pc.name} · ${Rr.label}` : Rr?.label ?? ''; };
-  // the chart of a project shows the current piece (the assembled view comes with the chart's project support)
-  const view = useMemo(() => (pieces && pieceIx !== undefined ? pieceView(graph, pieceIx) : undefined), [graph, pieces, pieceIx]);
-  const chartPattern = useMemo(() => (view ? { ...pattern, graph: view.graph } : pattern), [pattern, view]);
+  // the chart of a project: the assembled chart on the current piece — its joins drawn, the
+  // neighbours' edges ghosted, a "you are here" map of the assembly (features/chart ProjectChart)
+  const assemblyView = useMemo(() => (pieces && pieceIx !== undefined ? { kind: 'piece' as const, piece: pieceIx } : undefined), [pieces, pieceIx]);
 
   // keep the "continue" index up to date
   useEffect(() => {
@@ -226,18 +225,19 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
   const inStepDone = step && nodeIndex > step.first ? nodeIndex - step.first : 0;
   const nextLabel = nextS && nextS.round !== step?.round ? `${rl(nextS.round)}: ` : '';
   const highlightGlobal = Math.min(nodeIndex, N - 1);
-  const toLocal = (gid: number) => (view ? view.local.get(gid) ?? view.local.get(view.nodes[0]) ?? 0 : gid);
-  const highlightNode = toLocal(highlightGlobal);
+  const highlightNode = highlightGlobal;
   const repeat = step?.repeat;
   const notationText = pattern.notation ?? '';
 
   const chart = (big: boolean) => (
     <ChartView
-      pattern={chartPattern}
+      pattern={pattern}
       highlightNode={highlightNode}
+      assemblyView={assemblyView}
+      hideViewControls={!!assemblyView}
       dimAfter
-      uptoRound={big ? undefined : view ? Math.min(curRound + 1 - (pieces![pieceIx!].firstRound), view.graph.rounds.length - 1) : Math.min(curRound + 1, graph.rounds.length - 1)}
-      onNodeClick={(nid) => { const g = view ? view.nodes[nid] : nid; if (g !== undefined && g !== nodeIndex) setJumpTarget(g); }}
+      uptoRound={big ? undefined : Math.min(curRound + 1, graph.rounds.length - 1)}
+      onNodeClick={(nid) => { if (nid !== nodeIndex) setJumpTarget(nid); }}
       className="ctr-chart__view"
       yarn={yarnColors}
     />

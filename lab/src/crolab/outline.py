@@ -34,6 +34,7 @@ class Poly:
     P: float
     t: list
     n: list
+    sgn: int = 1  # orientation: +1 counter-clockwise (positive area), -1 clockwise
 
 
 def make_poly(V: list) -> Poly:
@@ -54,7 +55,7 @@ def make_poly(V: list) -> Poly:
         tj = (dx / ln, dy / ln) if ln > 0 else (1.0, 0.0)
         t.append(tj)
         nn.append((tj[1], -tj[0]) if A2 > 0 else (-tj[1], tj[0]))
-    return Poly(V, L, cum, s, t, nn)
+    return Poly(V, L, cum, s, t, nn, 1 if A2 > 0 else -1)
 
 
 def _norm(poly: Poly, S: float) -> float:
@@ -100,11 +101,14 @@ def locate(poly: Poly, p) -> float:
 
 
 def _extensions(poly: Poly, h: float) -> list:
+    """Corner extension h tan(theta/2) per vertex; negative at an inward (reflex) vertex of an
+    assembly's outline (SPEC_NOTES N15). Convex polygons: unchanged."""
     K = len(poly.V)
     e = []
     for j in range(K):
         a, b = poly.t[(j + K - 1) % K], poly.t[j]
-        cr = abs(a[0] * b[1] - a[1] * b[0])
+        c0 = a[0] * b[1] - a[1] * b[0]
+        cr = -abs(c0) if c0 * poly.sgn < 0 else abs(c0)
         dt = a[0] * b[0] + a[1] * b[1]
         e.append(h * cr / (1 + dt) if 1 + dt > 1e-12 else 0.0)
     return e
@@ -203,11 +207,38 @@ def build_outline(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
     return out
 
 
-def _tch_columns(g: Graph, out: Outline, w, h) -> None:
+def empty_outline(n: int, nR: int) -> Outline:
+    """An outline with no layout yet (TypeScript `emptyOutline`)."""
+    return Outline(qx=np.full(n, np.nan), qy=np.full(n, np.nan), has=np.zeros(n, np.uint8), c=np.zeros(n),
+                   S=np.full(n, np.nan), round_kind=[None] * nR, region=np.zeros(n, np.uint8),
+                   region_index=np.full(n, -1, np.int16), col_scale=np.zeros(n), lam=np.ones(n))
+
+
+def _tch_columns(g: Graph, out: Outline, w, h, yarn=None) -> None:
+    """`yarn`: (prev, next, only) for a project graph (SPEC_NOTES N11): yarn neighbours and the nodes
+    it may lay out; None: i - 1 / i + 1 and every node, as before (TypeScript `tchColumns`)."""
     n = g.n
+    if yarn is None:
+        def prev_of(i):
+            return i - 1
+
+        def next_of(i):
+            return i + 1
+        only = None
+    else:
+        def prev_of(i):
+            p = yarn[0](i)
+            return -1 if p is None else p
+
+        def next_of(i):
+            p = yarn[1](i)
+            return n if p is None else p
+        only = yarn[2]
     for i in range(n):
         nd = g.nodes[i]
         k = out.round_kind[nd["round"]]
+        if only is not None and not only(i):
+            continue
         if nd["type"] != "slst" or out.has[i] or k not in ("border", "polygon") or len(nd["into"]) != 1:
             continue
         a = nd["into"][0]
@@ -215,8 +246,9 @@ def _tch_columns(g: Graph, out: Outline, w, h) -> None:
             continue
         p = a["node"]
         ux = uy = 0.0
-        if i > 0 and out.has[i - 1]:
-            dx, dy = out.qx[i - 1] - out.qx[p], out.qy[i - 1] - out.qy[p]
+        ip = prev_of(i)
+        if ip >= 0 and out.has[ip]:
+            dx, dy = out.qx[ip] - out.qx[p], out.qy[ip] - out.qy[p]
             dd = math.sqrt(dx * dx + dy * dy)
             if dd > 0:
                 f = min(float(h[i]), dd) / dd
@@ -230,13 +262,13 @@ def _tch_columns(g: Graph, out: Outline, w, h) -> None:
         return nd["type"] == "ch" and nd.get("role") == "tch" and not nd.get("countsAs")
     i = 0
     while i < n:
-        if not tch(i):
+        if not tch(i) or (only is not None and not only(i)):
             i += 1
             continue
         j = i
-        while j + 1 < n and tch(j + 1):
+        while j + 1 < n and tch(j + 1) and next_of(j) == j + 1:
             j += 1
-        a, b = i - 1, j + 1
+        a, b = prev_of(i), next_of(j)
         if (a >= 0 and b < n and out.has[a] and out.has[b] and not out.has[i]
                 and g.nodes[a]["round"] <= g.nodes[b]["round"] <= g.nodes[a]["round"] + 1):
             D = math.sqrt((out.qx[b] - out.qx[a]) ** 2 + (out.qy[b] - out.qy[a]) ** 2)
@@ -259,9 +291,7 @@ def _tch_columns(g: Graph, out: Outline, w, h) -> None:
 
 def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Outline | None:
     n, nR = g.n, len(g.rounds)
-    out = Outline(qx=np.full(n, np.nan), qy=np.full(n, np.nan), has=np.zeros(n, np.uint8), c=np.zeros(n),
-                  S=np.full(n, np.nan), round_kind=[None] * nR, region=np.zeros(n, np.uint8),
-                  region_index=np.full(n, -1, np.int16), col_scale=np.zeros(n), lam=np.ones(n))
+    out = empty_outline(n, nR)
     chsp = {}
     for s in g.spaces:
         if s["kind"] == "chsp":
@@ -404,12 +434,16 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
             r += 1
         r = r0
         while r < nR and r in corner_keys:
-            res = _outline_round(g, out, r, "border", corner_keys[r], prev, shares, K, h, hbar(r), tol, acc)
+            res = outline_round(g, out, r, "border", corner_keys[r], prev, shares, K, h, hbar(r), tol, acc)
             if res is None:
                 break
             prev, shares = res
             r += 1
         out.K = K
+        return out
+
+    # ---------------- half polygons in rows from a ring (N16) ----------------
+    if _half_layout(g, out, h):
         return out
 
     # ---------------- polygons from the centre (N10) ----------------
@@ -470,7 +504,7 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
             out.region[i] = 1
     prev = O
     for r in range(first, last_r + 1):
-        res = _outline_round(g, out, r, "polygon", corners[r], prev, shares, nc, h, hbar(r), tol, acc)
+        res = outline_round(g, out, r, "polygon", corners[r], prev, shares, nc, h, hbar(r), tol, acc)
         if res is None:
             break
         prev, shares = res
@@ -480,7 +514,7 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
     return out
 
 
-def _outline_round(g: Graph, out: Outline, r: int, kind: str, keys: list, prev: Poly, shares: dict, K: int,
+def outline_round(g: Graph, out: Outline, r: int, kind: str, keys: list, prev: Poly, shares: dict, K: int,
                    h, hb: float, tol: float, acc: dict):
     if len(keys) != K or not hb > 0:
         return None
@@ -535,8 +569,10 @@ def _outline_round(g: Graph, out: Outline, r: int, kind: str, keys: list, prev: 
         cv = poly.cum[v]
         a = cv + _wrapc(_project(prev, poly, e, sh[q][0], False) - cv, P)
         b = cv + _wrapc(_project(prev, poly, e, sh[q][1], True) - cv, P)
-        secA.append(min(cv - e[v], a, b))
-        secB.append(max(cv + e[v], a, b))
+        # an inward (reflex) vertex has no fan: its section is the projected share (it gathers)
+        ev = max(e[v], 0.0)
+        secA.append(min(cv - ev, a, b))
+        secB.append(max(cv + ev, a, b))
     k_in = {i: k for k, i in enumerate(order)}
     core = []
     for q in range(K):
@@ -1022,7 +1058,7 @@ def apply_outline(o: Outline, rounds, counting, chsp, Lc, gen: list, n: int) -> 
         if t in (WALE, SHEAR, BEND_WALE):
             if counting[a] and has(a) and has(b) and not o.col_scale[b] > 0:
                 L = dist(a, b)
-            elif t == WALE and b >= n and counting[a] and has(a) and o.round_kind[rounds[a]] == "polybase":
+            elif t == WALE and b >= n and counting[a] and has(a) and o.round_kind[rounds[a]] in ("polybase", "halfbase"):
                 L = math.sqrt(o.qx[a] ** 2 + o.qy[a] ** 2)
             gen[idx] = (a, b, L, k, t)
             continue
@@ -1065,3 +1101,180 @@ def apply_outline(o: Outline, rounds, counting, chsp, Lc, gen: list, n: int) -> 
         else:
             continue
         gen[idx] = (a, b, L, k, t)
+
+
+# ------------------------------------------------------------------------------------------
+# half polygons worked in rows from a ring (N16): TypeScript `halfLayout`, line by line
+# ------------------------------------------------------------------------------------------
+def _half_layout(g: Graph, out: Outline, h) -> bool:
+    nR = len(g.rounds)
+    if nR < 2 or g.pattern["graph"].get("shape") or not all(r["kind"] == "row" for r in g.rounds):
+        return False
+
+    def ring(a):
+        return "space" in a and g.spaces[a["space"]]["kind"] == "ring" and not g.spaces[a["space"]]["chains"]
+    ids0 = _round_ids(g, 0)
+    st0 = [i for i in ids0 if _counts(g, i)]
+    if not st0 or not all(g.nodes[i]["into"] and all(ring(a) for a in g.nodes[i]["into"]) for i in st0):
+        return False
+    sp0 = [sp for sp in g.spaces if sp["kind"] == "chsp" and sp["round"] == 0 and sp["chains"]]
+    m = len(sp0) + 1
+    if m < 2:
+        return False
+
+    def own(r):
+        ids = _round_ids(g, r)
+        x = {}
+        C = 0.0
+        for i in ids:
+            x[i] = C + 0.5 * out.c[i]
+            C += out.c[i]
+        return ids, x, C
+
+    def space_centre(sp, x):
+        a, b = sp["chains"][0], sp["chains"][-1]
+        return 0.5 * (x[a] - 0.5 * out.c[a] + x[b] + 0.5 * out.c[b])
+
+    def place_on(V, cs, C, x, d, hi, hb, counting):
+        knots = [0.0] + list(cs) + [C]
+        k = 0
+        while k < len(knots) - 2 and x > knots[k + 1]:
+            k += 1
+        f = min(max((x - knots[k]) / (knots[k + 1] - knots[k]), 0.0), 1.0) if knots[k + 1] > knots[k] else 0.5
+        a, b = (V[k], V[k + 1]) if d > 0 else (V[m - k], V[m - k - 1])
+        px, py = a[0] + f * (b[0] - a[0]), a[1] + f * (b[1] - a[1])
+        ex, ey = b[0] - a[0], b[1] - a[1]
+        L = math.sqrt(ex * ex + ey * ey) or 1.0
+        nx, ny = ey / L, -ex / L
+        if nx * px + ny * py < 0:
+            nx, ny = -nx, -ny
+        dh = hi - hb if counting else 0.0
+        return px + dh * nx, py + dh * ny
+
+    def corner_len(key):
+        if key.startswith("s"):
+            return float(sum(out.c[ch] for ch in g.spaces[int(key[1:])]["chains"]))
+        return float(out.c[int(key[1:])])
+    ids_r0, x0, C0 = own(0)
+    if not C0 > 0:
+        return False
+    sp0.sort(key=lambda sp: sp["chains"][0])
+    cs0 = [space_centre(sp, x0) for sp in sp0]
+    inner = [cs0[q] - cs0[q - 1] for q in range(1, len(cs0))]
+    s0 = float(np.mean(inner)) if inner else C0 / m
+    R0 = s0 / (2 * math.sin(math.pi / (2 * m)))
+    V = [(R0 * math.cos(math.pi * j / m), R0 * math.sin(math.pi * j / m)) for j in range(m + 1)]
+    for i in ids_r0:
+        if not out.c[i] > 0:
+            continue
+        q = place_on(V, cs0, C0, x0[i], 1, h[i], 0.0, False)
+        out.qx[i], out.qy[i], out.has[i], out.region[i] = q[0], q[1], 1, 1
+    out.round_kind[0] = "halfbase"
+    order = [f"s{sp['id']}" for sp in sp0]
+    for r in range(1, nR):
+        ids, x, C = own(r)
+        if not C > 0:
+            break
+        groups: list = []
+        for i in ids:
+            if not _counts(g, i):
+                continue
+            k = next((anchor_key(a) for a in g.nodes[i]["into"] if anchor_key(a) in order), None)
+            if k is None:
+                continue
+            gp = next((gg for gg in groups if gg[0] == k), None)
+            if gp is not None:
+                gp[1].append(i)
+            else:
+                groups.append((k, [i]))
+        if len(groups) != m - 1:
+            break
+        d = 1 if order.index(groups[0][0]) == 0 else -1
+        if any(order.index(gp[0]) != (q if d > 0 else m - 2 - q) for q, gp in enumerate(groups)):
+            break
+        cs, nxt = [], []
+        for key, nodes in groups:
+            lo, hi_n = nodes[0], nodes[-1]
+            inside = [sp for sp in g.spaces if sp["kind"] == "chsp" and sp["round"] == r and sp["chains"]
+                      and sp["chains"][0] > lo and sp["chains"][-1] < hi_n]
+            if inside:
+                sp = inside[(len(inside) - 1) // 2]
+                cs.append(space_centre(sp, x))
+                nxt.append(f"s{sp['id']}")
+            else:
+                mid = nodes[len(nodes) // 2]
+                cs.append(x[mid])
+                nxt.append(f"n{mid}")
+        st = [h[i] for i in ids if _counts(g, i)]
+        hb = float(np.mean(st)) if st else 0.0
+        if not hb > 0:
+            break
+        nrm = []
+        for j in range(m):
+            a, b = V[j], V[j + 1]
+            ex, ey = b[0] - a[0], b[1] - a[1]
+            L = math.sqrt(ex * ex + ey * ey) or 1.0
+            nx, ny = ey / L, -ex / L
+            if nx * (a[0] + b[0]) + ny * (a[1] + b[1]) < 0:
+                nx, ny = -nx, -ny
+            nrm.append((nx, ny))
+        W = []
+        for j in range(m + 1):
+            if j == 0 or j == m:
+                e = 0 if j == 0 else m - 1
+                a, b, nn = V[e], V[e + 1], nrm[e]
+                pa = (a[0] + hb * nn[0], a[1] + hb * nn[1])
+                pb = (b[0] + hb * nn[0], b[1] + hb * nn[1])
+                dy = pb[1] - pa[1]
+                t = -pa[1] / dy if abs(dy) > 1e-12 else 0.0
+                W.append((pa[0] + t * (pb[0] - pa[0]), 0.0))
+            else:
+                a, b = nrm[j - 1], nrm[j]
+                dd = 1 + a[0] * b[0] + a[1] * b[1]
+                W.append((V[j][0] + hb * (a[0] + b[0]) / dd, V[j][1] + hb * (a[1] + b[1]) / dd))
+        cum = [0.0]
+        for j in range(m):
+            cum.append(cum[j] + math.hypot(W[j + 1][0] - W[j][0], W[j + 1][1] - W[j][1]))
+        Ltot = cum[m]
+        k_own, k_arc = [0.0], [0.0 if d > 0 else Ltot]
+        for q, (key, nodes) in enumerate(groups):
+            arc_idx = order.index(key)
+            j = arc_idx + 1
+            a, b = nrm[j - 1], nrm[j]
+            cr = abs(a[0] * b[1] - a[1] * b[0])
+            dt = a[0] * b[0] + a[1] * b[1]
+            e = hb * cr / (1 + dt) if 1 + dt > 1e-12 else 0.0
+            need = corner_len(order[arc_idx]) + 2 * e
+            g0 = x[nodes[0]] - 0.5 * out.c[nodes[0]]
+            g1 = x[nodes[-1]] + 0.5 * out.c[nodes[-1]]
+            c0, c1 = g0, g1
+            if g1 - g0 > need:
+                c0 = min(max(cs[q] - 0.5 * need, g0), g1 - need)
+                c1 = c0 + need
+            k_own += [c0, c1]
+            k_arc += [cum[j] - d * 0.5 * need, cum[j] + d * 0.5 * need]
+        k_own.append(C)
+        k_arc.append(Ltot if d > 0 else 0.0)
+
+        def arc_of(xx):
+            k = 0
+            while k < len(k_own) - 2 and xx > k_own[k + 1]:
+                k += 1
+            f = min(max((xx - k_own[k]) / (k_own[k + 1] - k_own[k]), 0.0), 1.0) if k_own[k + 1] > k_own[k] else 0.5
+            return k_arc[k] + f * (k_arc[k + 1] - k_arc[k])
+        for i in ids:
+            if not out.c[i] > 0:
+                continue
+            S = min(max(arc_of(x[i]), 0.0), Ltot)
+            j = 0
+            while j < m - 1 and S > cum[j + 1]:
+                j += 1
+            f = (S - cum[j]) / (cum[j + 1] - cum[j]) if cum[j + 1] > cum[j] else 0.0
+            px = W[j][0] + f * (W[j + 1][0] - W[j][0])
+            py = W[j][1] + f * (W[j + 1][1] - W[j][1])
+            dh = h[i] - hb if _counts(g, i) else 0.0
+            out.qx[i], out.qy[i], out.has[i], out.region[i] = px + dh * nrm[j][0], py + dh * nrm[j][1], 1, 1
+        out.round_kind[r] = "half"
+        V = W
+        order = nxt if d > 0 else nxt[::-1]
+    return out.round_kind[1] == "half"

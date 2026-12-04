@@ -9,6 +9,11 @@
  */
 import type { Graph } from '../graph';
 import { buildSequences, type Elem, type RoundSeq } from './sequence';
+import { analyzeArrangement, pieceSymmetries, type AssemblySymmetry, type PieceSymmetryEntry, type PiecePose } from './assembly';
+import { piecesOf, pieceView } from '../project/pieces';
+
+export { analyzeArrangement, pieceSymmetries, solvePlaces } from './assembly';
+export type { AssemblySymmetry, AssemblyDefect, PieceSymmetryEntry, PiecePose } from './assembly';
 
 export type { Elem, Leg, RoundSeq } from './sequence';
 export { buildSequences } from './sequence';
@@ -70,6 +75,19 @@ export interface SymmetryReport {
   applicable: boolean;
   /** Drawing frame for chart overlays (absent when not applicable). */
   frame?: SymmetryFrame;
+  /**
+   * Multi-piece patterns (spec/project.md): the symmetry of each definition (its first copy cut
+   * out with `pieceGraph`, joins read as the chains they replace) and of the arrangement. Then
+   * `order` / `mirror` / `group` are the arrangement's (ignoring colour), `rounds` the first
+   * piece's, `defects` the pieces' (global node ids) — absent for a single-piece pattern.
+   */
+  pieces?: PieceSymmetryEntry[];
+  assembly?: AssemblySymmetry;
+}
+
+export interface SymmetryOptions {
+  /** Placements of a project's pieces (e.g. the chart's solved ones); default `Piece.place`, else solved from the joins. */
+  poses?: Map<number, PiecePose>;
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -292,7 +310,51 @@ function describeDiff(seg: Tok[], ref: Tok[], humanSeg: string[], humanRef: stri
 
 // ---------------------------------------------------------------- main
 
-export function analyzeSymmetry(graph: Graph): SymmetryReport {
+export function analyzeSymmetry(graph: Graph, opts: SymmetryOptions = {}): SymmetryReport {
+  if (graph.pieces && graph.pieces.length) return analyzeProject(graph, opts);
+  return analyzeSingle(graph);
+}
+
+/** A multi-piece pattern: each definition on its own, and the arrangement (assembly.ts). */
+function analyzeProject(graph: Graph, opts: SymmetryOptions): SymmetryReport {
+  const singles = new Map<Graph, SymmetryReport>();
+  const one = (g: Graph) => { let r = singles.get(g); if (!r) { r = analyzeSingle(g); singles.set(g, r); } return r; };
+  const pieces = pieceSymmetries(graph, one);
+  const assembly = analyzeArrangement(graph, opts.poses);
+  const all = piecesOf(graph);
+  // the pieces' own defects, once per definition, on its first copy (global ids)
+  const defects: SymmetryDefect[] = [];
+  let rounds: RoundSymmetry[] = [];
+  for (const e of pieces) {
+    const id = e.pieces[0];
+    const v = pieceView(graph, id);
+    const r = one(v.graph);
+    const P = all[id];
+    const mapped = r.rounds.map((x) => ({
+      ...x, round: v.rounds[x.round] ?? x.round, label: `${P.name}, ${x.label}`,
+      defects: x.defects.map((d) => ({ ...d, round: v.rounds[d.round] ?? d.round, nodes: d.nodes.map((n) => v.nodes[n]), message: `${e.def}, ${d.message}` })),
+    }));
+    if (!rounds.length) rounds = mapped;
+    for (const x of mapped) defects.push(...x.defects);
+  }
+  for (const d of assembly?.defects ?? []) {
+    const P = all[d.piece];
+    const R = graph.rounds[P.lastRound];
+    const nodes: number[] = [];
+    for (let k = R?.first ?? -1; k >= 0 && k <= R.last; k++) nodes.push(k);
+    defects.push({ round: P.lastRound, nodes, message: d.message });
+  }
+  const order = assembly?.order ?? 1, mirror = assembly?.mirror ?? false;
+  const summary = [
+    `Pieces: ${pieces.map((e) => e.text).join('; ')}.`,
+    ...(assembly?.text ?? []),
+    ...pieces.flatMap((e) => (e.variants ?? []).map((x) => `${all[x.piece].name} differs from the other copies of ${e.def}: ${x.group}.`)),
+    ...defects.filter((d) => !assembly?.defects.some((a) => a.message === d.message)).map((d) => d.message),
+  ];
+  return { order, mirror, group: `${mirror ? 'D' : 'C'}${order}`, rounds, defects, summary, applicable: true, pieces, ...(assembly ? { assembly } : {}) };
+}
+
+function analyzeSingle(graph: Graph): SymmetryReport {
   const S = buildSequences(graph);
   if (!S.applicable) {
     return {

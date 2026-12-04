@@ -127,12 +127,14 @@ export function shapeMetric(X: ArrayLike<number>, nodeRounds: ArrayLike<number>,
  * side, so the round-centroid axis would lie in the fabric (SPEC_NOTES "Shape metric": row pieces
  * use the PCA axis, the normal of a flat piece). Every other piece: physics.md §5 unchanged.
  */
-export function usesPcaAxis(g: { rounds: { kind: string }[] }): boolean {
+export function usesPcaAxis(g: { rounds: { kind: string }[]; pieces?: unknown[] }): boolean {
+  // a project: its pieces lie side by side (SPEC_NOTES N16)
+  if (g.pieces && g.pieces.length) return true;
   return g.rounds.some((r) => r.kind === 'row');
 }
 
 /** shapeMetric of the real particles of a network's positions (axis rule as above). */
-export function networkMetric(net: { nNodes: number; particleRound: Int32Array; graph: { rounds: { kind: string }[] } }, X: ArrayLike<number>, config: SimConfig = defaultConfig): ShapeMetric {
+export function networkMetric(net: { nNodes: number; particleRound: Int32Array; graph: { rounds: { kind: string }[]; pieces?: unknown[] } }, X: ArrayLike<number>, config: SimConfig = defaultConfig): ShapeMetric {
   const Xs = 'subarray' in X ? (X as Float64Array).subarray(0, 3 * net.nNodes) : X;
   return shapeMetric(Xs, net.particleRound.subarray(0, net.nNodes), config, { pca: usesPcaAxis(net.graph) });
 }

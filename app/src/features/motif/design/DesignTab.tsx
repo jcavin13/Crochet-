@@ -20,6 +20,7 @@ import { useSaveOpen, copyText } from '@/features/designer/DoilyDesigner';
 import { historyOf, record, redo, sync, undo, type History } from '@/features/designer/history';
 import { RedoIcon, UndoIcon, LockIcon } from '@/features/designer/icons';
 import { useMotifs } from '../useMotifs';
+import { TryJoin } from './TryJoin';
 import { CornerThumb, MotifArt, Peek, ShapeGlyph } from './MotifArt';
 import {
   bakeTarget, changeShape, cleanSpec, duplicateLayer, insertLayer, lockLayer, moveLayer, removeLayer, setLayerColor, setLayerParam, unlockLayer, type MotifUiState,
@@ -212,6 +213,8 @@ export function DesignTab({ state, setState, design, stale, params, onUseInLayou
         <Button size="sm" icon="cube" onClick={() => open('sim')}>3D</Button>
         <Button size="sm" icon="counter" onClick={() => open('counter')}>Counter</Button>
       </div>
+
+      <TryJoin design={design} params={params} />
 
       <Card className="dz-card">
         <div className="dz-card__head"><span className="dz-label">Flatness</span><span className="small muted">{flatCount} of {design.rounds?.length ?? 0} rounds lie flat · circle rule for the centre, {n ? `${SHAPE_LABEL[spec.shape].toLowerCase()} rule from the corners on` : 'all rounds'}</span></div>

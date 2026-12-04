@@ -65,6 +65,46 @@ export const LAYOUT_DEMOS: { id: string; name: string; spec: () => LayoutSpec; s
       border: { enabled: true, rounds: [{ kind: 'sc', color: 'E' }, { kind: 'shell', color: 'B' }] },
     }),
   },
+  {
+    id: 'granny-3x3', name: '3 × 3 granny squares, joined as you go, with a border',
+    spec: () => ({
+      ...DEFAULT_SPEC, name: 'Granny 3 × 3 (join as you go)', region: { kind: 'rect', cols: 3, rows: 3 }, palette: DEFAULT_PALETTE,
+      kinds: { A: { designs: [{ id: 'sample:granny', weight: 1, colorways: cws('sample:granny', DEFAULT_PALETTE, { kind: 'rotate', count: 3, seed: 2, outer: 'E', colors: ['A', 'B', 'C', 'D'] }) }], blocks: 'checkerboard' } },
+      placement: { rule: 'no-adjacent', seed: 3 }, join: { method: 'jayg', color: 'E' },
+      border: { enabled: true, rounds: [{ kind: 'sc', color: 'E' }, { kind: 'sc', color: 'F' }] },
+    }),
+  },
+  {
+    id: 'granny-3x4', name: '3 × 4 granny squares, joined as you go, with a border',
+    spec: () => ({
+      ...DEFAULT_SPEC, name: 'Granny 3 × 4 (join as you go)', region: { kind: 'rect', cols: 3, rows: 4 }, palette: DEFAULT_PALETTE,
+      kinds: { A: { designs: [{ id: 'sample:granny', weight: 1, colorways: cws('sample:granny', DEFAULT_PALETTE, { kind: 'rotate', count: 3, seed: 2, outer: 'E', colors: ['A', 'B', 'C', 'D'] }) }], blocks: 'checkerboard' } },
+      placement: { rule: 'no-adjacent', seed: 3 }, join: { method: 'jayg', color: 'E' },
+      border: { enabled: true, rounds: [{ kind: 'sc', color: 'E' }, { kind: 'sc', color: 'F' }] },
+    }),
+  },
+  {
+    id: 'hex-halves', name: 'Granny hexagons with half hexagons and a border',
+    spec: () => ({
+      ...DEFAULT_SPEC, name: 'Honeycomb with half hexagons', tiling: 'hex-pointy', region: { kind: 'rect', cols: 4, rows: 4 }, options: { straighten: true }, palette: SEA,
+      kinds: {
+        A: { designs: [{ id: 'sample:granny-hexagon', weight: 1, colorways: cws('sample:granny-hexagon', SEA, { kind: 'shuffle', count: 4, seed: 5, outer: 'E', colors: ['A', 'B', 'C', 'D', 'F'] }) }], blocks: 'checkerboard' },
+        'A/half': { designs: [{ id: 'sample:granny-hexagon-half', weight: 1, colorways: [] }], blocks: 'checkerboard' },
+      },
+      placement: { rule: 'no-adjacent', seed: 4 }, join: { method: 'jayg', color: 'E' },
+      border: { enabled: true, rounds: [{ kind: 'sc', color: 'E' }, { kind: 'sc', color: 'D' }] },
+    }),
+  },
+  {
+    // two squares whose sides do not offer the same join points: a compile error with its fix
+    id: 'mismatch', name: 'Two squares that do not join stitch for stitch', step: 1,
+    spec: () => ({
+      ...DEFAULT_SPEC, name: 'Mixed squares (check the joins)', region: { kind: 'rect', cols: 3, rows: 2 }, palette: DEFAULT_PALETTE,
+      kinds: { A: { designs: [{ id: 'sample:granny', weight: 1, colorways: [] }, { id: 'current', weight: 1, colorways: [] }], blocks: 'checkerboard' } },
+      placement: { rule: 'no-adjacent', seed: 1 }, join: { method: 'sc-ridge', color: 'E' },
+      border: { enabled: true, rounds: [{ kind: 'sc', color: 'E' }] },
+    }),
+  },
 ];
 
 export const LAYOUT_DEMO_BY_ID = Object.fromEntries(LAYOUT_DEMOS.map((d) => [d.id, d]));
