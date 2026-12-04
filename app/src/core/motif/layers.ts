@@ -739,7 +739,7 @@ export function polygonCandidates(kind: LayerKind, ctx: Ctx, fixed: LayerParams)
       }
       case 'vstitch': {
         const gap = num(g.gap, 1);
-        items.push({ params: g, corner: cornerItems(String(g.corner), P_('dc')), main: 'dc', side: anchoredSide(() => [st(P_('dc')), { ch: gap }, st(P_('dc'))], 0, num(g.every, 2)), cost: cornerCost(String(g.corner)) });
+        items.push({ params: g, corner: cornerItems(String(g.corner), P_('dc')), main: 'dc', side: anchoredSide(() => [st(P_('dc')), { ch: gap }, st(P_('dc'))], 0, num(g.every, 2), 0, { spaceStride: num(g.every, 2) - 1 }), cost: cornerCost(String(g.corner)) });
         break;
       }
       case 'shells': case 'edge-shell': {
