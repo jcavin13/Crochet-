@@ -210,7 +210,8 @@ function computeSides(graph: Graph, pieceId: number): PieceSides {
   if (!list.length) return empty;
   const declaredCircle = P.shape && P.shape.n === 0;
   const info = declaredCircle ? null : detectPolygon(g);
-  const groups = info?.groups.get(last);
+  let groups = info?.groups.get(last);
+  if (info && !groups) groups = carriedCorners(g, info.groups, info.n, last) ?? undefined;
   if (info && groups && groups.length === info.n) {
     const at = groups.map((ids) => cornerTarget(g, last, ids, list)).filter((k) => k >= 0).sort((a, b) => a - b);
     if (at.length === info.n) {
@@ -224,6 +225,39 @@ function computeSides(graph: Graph, pieceId: number): PieceSides {
   const m = entries.length;
   const points = Array.from({ length: CIRCLE_POINTS }, (_, k) => Math.round((k * m) / CIRCLE_POINTS) % m);
   return { piece: pieceId, shape: 'circle', n: 0, sides: [makeSide(1, entries, 'round', graph, chainsOf(list))], angles: [], round, points, name: 'circle' };
+}
+
+/**
+ * Corners of a round without corner groups (a plain edge round "sc in each st, sc in the corner
+ * sp"): carried up from the last round that has them — each corner of round k is what round k+1
+ * worked into round k's corner target (its chain space or middle stitch).
+ */
+function carriedCorners(g: Graph, groups: Map<number, number[][]>, n: number, last: number): number[][] | null {
+  let k = -1;
+  for (const [r, gs] of groups) if (r < last && gs.length === n && r > k) k = r;
+  if (k < 0) return null;
+  let cur = groups.get(k)!;
+  for (let r = k; r < last; r++) {
+    const R = g.rounds[r];
+    const list = buildTargets(g.nodes, g.spaces, r, R.first, R.last);
+    const keys = cur.map((ids) => {
+      const t = cornerTarget(g, r, ids, list);
+      return t >= 0 ? (list[t].kind === 'space' ? `s${(list[t] as { space: number }).space}` : `n${(list[t] as { node: number }).node}`) : '';
+    });
+    const N = g.rounds[r + 1];
+    const next: number[][] = keys.map(() => []);
+    for (let id = N.first; id >= 0 && id <= N.last; id++) {
+      const node = g.nodes[id];
+      if (node.type === 'slst' || node.type === 'ch' || !node.into.length) continue;
+      const a = node.into[0];
+      const key = 'space' in a ? `s${a.space}` : `n${a.node}`;
+      const j = keys.indexOf(key);
+      if (j >= 0) next[j].push(id);
+    }
+    if (next.some((x) => !x.length)) return null;
+    cur = next;
+  }
+  return cur;
 }
 
 /** The facing list of a side: its targets in reverse, so that facing index i meets the other side's target i. */

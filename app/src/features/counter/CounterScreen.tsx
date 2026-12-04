@@ -12,6 +12,7 @@ import {
   stepAt, undo as undoProgress, type CounterProgress, type Granularity, type Step, type StepList,
 } from '@/core/counter';
 import type { Pattern } from '@/core/graph';
+import { pieceView } from '@/core/project';
 import { ChartView } from '@/features/chart/ChartView';
 import { yarnColorsOf, YARN_FALLBACK } from '@/core/chart';
 import { click, useKeys, useReducedMotion, useTapSwipe, useWakeLock, vibrate, vibrateSupported } from './device';
@@ -138,13 +139,21 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
   const yarnHeadsUp = !finished && yarnLeft.nextBreak && (yarnLeft.nextBreak.metersUntil <= 0.15 * ballM || yarnLeft.nextBreak.round <= pos.round + 1)
     ? yarnLeft.nextBreak : undefined;
 
+  // projects (spec/project.md 5): the piece the pointer is in
+  const pieces = graph.pieces;
+  const pieceIx = pieces ? (graph.rounds[step?.round ?? pos.round]?.piece ?? 0) : undefined;
+  const pieceInfo = pieceIx !== undefined ? list.pieces?.[pieceIx] : undefined;
+  const rl = (r: number) => { const Rr = graph.rounds[r]; const Pc = pieces?.[Rr?.piece ?? -1]; return Pc ? `${Pc.name} · ${Rr.label}` : Rr?.label ?? ''; };
+  // the chart of a project shows the current piece (the assembled view comes with the chart's project support)
+  const view = useMemo(() => (pieces && pieceIx !== undefined ? pieceView(graph, pieceIx) : undefined), [graph, pieces, pieceIx]);
+  const chartPattern = useMemo(() => (view ? { ...pattern, graph: view.graph } : pattern), [pattern, view]);
+
   // keep the "continue" index up to date
   useEffect(() => {
     if (!p) return;
-    const R = graph.rounds[pos.round];
     void writeIndexEntry({
       id, title, fraction: pos.pieceFraction, finished,
-      where: finished ? 'Finished' : `${R?.label ?? ''} · ${pos.done} / ${pos.total}`,
+      where: finished ? 'Finished' : `${rl(pos.round)} · ${pos.done} / ${pos.total}`,
       updatedAt: p.updatedAt,
     });
   }, [p?.nodeIndex, p?.updatedAt, title]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -185,7 +194,7 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
   const jumpRound = (r: number) => {
     setCheckpoint(null);
     update((s) => jumpToRound(s, graph, r, Date.now()));
-    toast(`Jumped to ${graph.rounds[r].label}`, { action: { label: 'Undo', onClick: () => update((s) => undoProgress(s, graph, Date.now())) } });
+    toast(`Jumped to ${rl(r)}`, { action: { label: 'Undo', onClick: () => update((s) => undoProgress(s, graph, Date.now())) } });
   };
 
   const tap = useTapSwipe(goNext, (dir) => (dir < 0 ? goNext() : goBack()));
@@ -215,18 +224,20 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
   const note = p?.notes[curRound];
   const lines = roundLines(pattern, curRound);
   const inStepDone = step && nodeIndex > step.first ? nodeIndex - step.first : 0;
-  const nextLabel = nextS && nextS.round !== step?.round ? `${graph.rounds[nextS.round].label}: ` : '';
-  const highlightNode = Math.min(nodeIndex, N - 1);
+  const nextLabel = nextS && nextS.round !== step?.round ? `${rl(nextS.round)}: ` : '';
+  const highlightGlobal = Math.min(nodeIndex, N - 1);
+  const toLocal = (gid: number) => (view ? view.local.get(gid) ?? view.local.get(view.nodes[0]) ?? 0 : gid);
+  const highlightNode = toLocal(highlightGlobal);
   const repeat = step?.repeat;
   const notationText = pattern.notation ?? '';
 
   const chart = (big: boolean) => (
     <ChartView
-      pattern={pattern}
+      pattern={chartPattern}
       highlightNode={highlightNode}
       dimAfter
-      uptoRound={big ? undefined : Math.min(curRound + 1, graph.rounds.length - 1)}
-      onNodeClick={(nid) => { if (nid !== nodeIndex) setJumpTarget(nid); }}
+      uptoRound={big ? undefined : view ? Math.min(curRound + 1 - (pieces![pieceIx!].firstRound), view.graph.rounds.length - 1) : Math.min(curRound + 1, graph.rounds.length - 1)}
+      onNodeClick={(nid) => { const g = view ? view.nodes[nid] : nid; if (g !== undefined && g !== nodeIndex) setJumpTarget(g); }}
       className="ctr-chart__view"
       yarn={yarnColors}
     />
@@ -242,7 +253,7 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
   const wakeLabel = wake === 'unsupported' ? 'Keep screen on (not supported in this browser)' : wake === 'on' ? 'Screen stays on (tap to allow sleep)' : wake === 'denied' ? 'Keep screen on (the browser refused; tap to retry)' : 'Keep screen on';
 
   const menuItems = [
-    { label: 'Jump to round…', icon: 'grid' as const, onSelect: () => setRoundsOpen(true) },
+    { label: pieces ? 'Jump to piece or round…' : 'Jump to round…', icon: 'grid' as const, onSelect: () => setRoundsOpen(true) },
     { label: note ? `Edit note for ${graph.rounds[curRound]?.label}` : `Add a note to ${graph.rounds[curRound]?.label}`, icon: 'edit' as const, onSelect: () => setNoteOpen(true) },
     'separator' as const,
     { label: `Terms: ${terms} (switch to ${terms === 'US' ? 'UK' : 'US'})`, icon: 'auto' as const, onSelect: () => useSettings.getState().set({ terms: terms === 'US' ? 'UK' : 'US' }) },
@@ -283,6 +294,12 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
           <Menu label="Counter options" items={menuItems} />
         </header>
 
+        {pieceInfo && !finished && (
+          <section className="ctr-piecehead" aria-label="Piece">
+            <p className="ctr-piecehead__title">{pieceInfo.header}</p>
+            {pieceInfo.sameAsText && <p className="ctr-piecehead__same">{pieceInfo.sameAsText}</p>}
+          </section>
+        )}
         <section className="ctr-progress" aria-label="Progress">
           <Ring fraction={checkpoint !== null ? 1 : pos.total ? pos.done / pos.total : pos.nodeFraction} label={`${R?.label ?? ''} progress`}>
             <b>{shownDone}</b><small>/{R?.stitchCount ?? 0}</small>
@@ -290,7 +307,7 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
           <div className="ctr-progress__text">
             <button type="button" className="ctr-roundbtn" onClick={() => setRoundsOpen(true)} aria-label={`${R?.label}, change round`}>
               <span className="ctr-roundbtn__label">{finished ? 'Finished' : R?.label}</span>
-              <span className="ctr-roundbtn__of">of {graph.rounds.length}</span>
+              <span className="ctr-roundbtn__of">of {pieces && R ? pieces[R.piece ?? 0].lastRound - pieces[R.piece ?? 0].firstRound + 1 : graph.rounds.length}</span>
               <Icon name="chevron-right" size={16} />
             </button>
             <div className="ctr-meta">
@@ -302,7 +319,7 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
               <span style={{ width: `${pos.pieceFraction * 100}%` }} />
             </div>
             <div className="ctr-piece__label">
-              {Math.round(pos.pieceFraction * 100)}% of the piece
+              {Math.round(pos.pieceFraction * 100)}% of the {pieces ? `project · piece ${(pieceIx ?? 0) + 1} of ${pieces.length}` : 'piece'}
               {pc?.roundRemainingMs !== undefined && !finished && checkpoint === null && <> · {fmtDuration(pc.roundRemainingMs).startsWith('<') ? '' : '~'}{fmtDuration(pc.roundRemainingMs)} left in round</>}
             </div>
             {!finished && (
@@ -356,16 +373,22 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
             </div>
           ) : checkpoint !== null && expectation ? (
             <div className="ctr-check" aria-live="polite">
-              <p className="ctr-check__kicker"><Icon name="check" size={18} /> {graph.rounds[checkpoint].label} done</p>
+              <p className="ctr-check__kicker"><Icon name="check" size={18} /> {rl(checkpoint)} done</p>
+              {pieces && graph.rounds[checkpoint + 1] && graph.rounds[checkpoint + 1].piece !== graph.rounds[checkpoint].piece && (
+                <p className="ctr-check__turn">{pieces[graph.rounds[checkpoint].piece ?? 0].name} is finished — fasten off. Next: {list.pieces?.[graph.rounds[checkpoint + 1].piece ?? 0]?.header}.</p>
+              )}
               <p className="ctr-check__title">Count your stitches</p>
               <p className="ctr-check__body">{expectation.text}.</p>
               {graph.rounds[checkpoint + 1]?.turned && <p className="ctr-check__turn">Turn your work.</p>}
               {p?.notes[checkpoint + 1] && <p className="ctr-check__note">Note for {graph.rounds[checkpoint + 1].label}: {p.notes[checkpoint + 1]}</p>}
-              <p className="ctr-hint">Tap to start {graph.rounds[checkpoint + 1]?.label ?? 'the next round'}</p>
+              <p className="ctr-hint">Tap to start {graph.rounds[checkpoint + 1] ? rl(checkpoint + 1) : 'the next round'}</p>
             </div>
           ) : (
             <>
-              <p className="ctr-prev" aria-hidden="true">{prevS ? (prevS.round !== step?.round ? `${graph.rounds[prevS.round].label}: ${prevS.text}` : prevS.text) : ' '}</p>
+              <p className="ctr-prev" aria-hidden="true">{prevS ? (prevS.round !== step?.round ? `${rl(prevS.round)}: ${prevS.text}` : prevS.text) : ' '}</p>
+              {step?.join && granularity !== 'round' && (
+                <p className="ctr-join" role="status"><Icon name="hook" size={16} /><span>Join to <b>{step.join.join(' and ')}</b></span></p>
+              )}
               {change && (
                 <p className="ctr-change" role="status">
                   <i style={{ background: change.hex ?? YARN_FALLBACK }} aria-hidden="true" />
@@ -428,7 +451,7 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
             return (
               <li key={r}>
                 <button type="button" className="ctr-rounds__btn" aria-current={cur || undefined} onClick={() => { setRoundsOpen(false); if (!cur) jumpRound(r); }} disabled={Rr.first < 0}>
-                  <span className="ctr-rounds__label">{Rr.label}</span>
+                  <span className="ctr-rounds__label">{rl(r)}</span>
                   <span className="ctr-rounds__count">{Rr.stitchCount} sts</span>
                   {p?.notes[r] && <Icon name="edit" size={14} aria-label="has a note" />}
                   <span className="ctr-rounds__state">{cur ? 'here' : done ? <Icon name="check" size={16} aria-label="done" /> : ''}</span>
@@ -473,7 +496,8 @@ function JumpBody({ list, graph, id }: { list: StepList; graph: Pattern; id: num
   const s = list.steps[list.stepOfNode[id]];
   const R = graph.graph.rounds[graph.graph.nodes[id]?.round ?? 0];
   if (!s || !R) return null;
-  return <p>Continue from <b>{R.label}</b>, {positionText(s)}: <b>{s.text}</b>. Undo brings you back.</p>;
+  const Pc = graph.graph.pieces?.[R.piece ?? -1];
+  return <p>Continue from <b>{Pc ? `${Pc.name}, ` : ''}{R.label}</b>, {positionText(s)}: <b>{s.text}</b>. Undo brings you back.</p>;
 }
 
 function NoteEditor({ value, onSave, rows = 3 }: { value: string; onSave: (t: string) => void; rows?: number }) {

@@ -45,7 +45,7 @@ function isWordChar(ch: string): boolean {
  * Tokenize `text`, which starts at (line, col) of the source (col is 1-based).
  * Tokens never span lines; callers tokenize line by line and concatenate.
  */
-export function tokenize(text: string, line: number, col: number): Token[] {
+export function tokenize(text: string, line: number, col: number, opts: { keepArticles?: boolean } = {}): Token[] {
   const out: Token[] = [];
   let i = 0;
   const mk = (kind: TokKind, t: string, low: string, start: number, end: number, value?: number): Token => ({
@@ -61,7 +61,7 @@ export function tokenize(text: string, line: number, col: number): Token[] {
       let j = i;
       while (j < text.length && isWordChar(text[j])) j++;
       const w = text.slice(i, j);
-      pushWord(out, w, i, mk);
+      pushWord(out, w, i, mk, !!opts.keepArticles);
       i = j;
       continue;
     }
@@ -76,6 +76,7 @@ function pushWord(
   w: string,
   start: number,
   mk: (kind: TokKind, t: string, low: string, s: number, e: number, v?: number) => Token,
+  keepArticles = false,
 ): void {
   const low = w.toLowerCase();
   let m: RegExpExecArray | null;
@@ -92,7 +93,7 @@ function pushWord(
   if ((m = /^(\d+)([a-z].*)$/.exec(low))) {
     const n = m[1].length;
     out.push(mk('int', w.slice(0, n), m[1], start, start + n, parseInt(m[1], 10)));
-    pushWord(out, w.slice(n), start + n, mk);
+    pushWord(out, w.slice(n), start + n, mk, keepArticles);
     return;
   }
   if (low in ORDINAL_WORDS && low !== 'first') {
@@ -100,7 +101,7 @@ function pushWord(
     return;
   }
   // "change to A", "with A", "join A", "colour A": the colour key A, not the article (notation.md 3.10)
-  if (ARTICLES.has(low)) {
+  if (ARTICLES.has(low) && !keepArticles) {
     const prev = out[out.length - 1];
     if (w === 'A' && prev && prev.kind === 'word' && ['to', 'with', 'colour', 'color', 'join'].includes(prev.low)) out.push(mk('word', w, low, start, start + w.length));
     return;

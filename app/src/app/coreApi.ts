@@ -35,6 +35,8 @@ export type GraphRound = {
   joined?: boolean; turned?: boolean; first: number; last: number;
   stitchCount: number; declaredCount?: number;
   src?: { line: number; endLine?: number };
+  /** projects (spec/project.md): index into graph.pieces */
+  piece?: number;
 };
 export type Pattern = {
   format: 'crochet-pattern';
@@ -45,7 +47,7 @@ export type Pattern = {
     colors?: string; palette?: { key: string; name: string; hex?: string }[]; shape?: string; shapeFrom?: string;
   };
   notation?: string;
-  graph: { nodes: GraphNode[]; spaces: GraphSpace[]; rounds: GraphRound[]; shape?: { n: number; rect?: boolean; from?: number } };
+  graph: { nodes: GraphNode[]; spaces: GraphSpace[]; rounds: GraphRound[]; shape?: { n: number; rect?: boolean; from?: number }; pieces?: import('@/core/graph').Piece[] };
 };
 
 export type CompileResult = { pattern?: Pattern; diagnostics: Diagnostic[] };

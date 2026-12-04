@@ -280,7 +280,8 @@ export const ROUTES = [
     };
     const rings = async (page) => { await preview(page); await page.waitForSelector('.mz-hero__rings .mz-rings'); await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(300); };
     return [
-      { name: 'mandala', path: M, wait: '.dz-rounds .dz-num' },
+      // phone: the layer list (each round's colour on its number disc); desktop: list + ring preview
+      { name: 'mandala', path: M, wait: '.dz-rounds .dz-num', prepare: async (page) => { if ((page.viewportSize()?.width ?? 1280) < 900) await toPane(page, '.dz-rounds'); } },
       { name: 'mandala-layer', path: M, wait: '.dz-rounds', only: 'phone', prepare: async (page) => {
         await page.locator('.dz-round__main').nth(5).click();
         await page.waitForSelector('.dz-sizing .dz-alt');
@@ -290,6 +291,7 @@ export const ROUTES = [
         await page.getByRole('radio', { name: 'Presets' }).click();
         await page.waitForSelector('.mz-preset:last-of-type .mz-rings', { timeout: 30_000 });
         await page.waitForTimeout(500);
+        await toPane(page, '.mz-presets');
       } },
       ...['Sunburst', 'Petal wheel', 'Popcorn garden', 'Granny mandala', 'Starburst'].map((label) => ({
         name: `mandala-preset-${label.toLowerCase().replace(/ /g, '-')}`, path: M, wait: '.dz-controls', only: label === 'Sunburst' || label === 'Petal wheel' ? undefined : 'desktop',

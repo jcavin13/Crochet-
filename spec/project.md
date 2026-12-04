@@ -1,6 +1,7 @@
 # Multi-piece patterns ("projects") and real joins — design, v0.1
 
-Status: design contract for the implementation. Where this document and `notation.md` disagree
+Status: implemented (v0.1, core: graph, notation, compiler, joins, counts, yarn, counter, flatness).
+Chart, simulators and planner support follow. Previously: design contract for the implementation. Where this document and `notation.md` disagree
 once implemented, fix one and record it in `docs/decisions.md`.
 
 ## Why
@@ -19,106 +20,206 @@ or space of an earlier piece.
   ```
   Piece { id, name, role: "piece" | "seam" | "border",
           def?: string,                 // name of the definition this is a copy of
-          firstRound, lastRound, firstNode, lastNode,   // inclusive; contiguous
-          place?: { x, y, rot },        // optional layout hint, mm and degrees, from the assembly
-          colors?: Record<string,string> }   // colour-key remap of this copy (def key → palette key)
+          firstRound, lastRound, firstNode, lastNode,   // inclusive; contiguous (firstNode = lastNode = -1: no nodes)
+          place?: { x, y, rot },        // layout hint: mm, x right, y DOWN the page; rot degrees clockwise on the page
+          colors?: Record<string,string>,  // colour-key remap of this copy (def key → palette key)
+          shape?: { n, rect?, from?, part? },  // the definition's declared outline (from: global round index; part: half / quarter)
+          joins?: PieceJoin[] }         // the side pairs this piece joins (below)
+  PieceJoin { piece, side, to, toSide, method, point?, toPoint?, blo?, easing? }
+            // side `side` of piece `piece` is joined to side `toSide` of piece `to`; method:
+            // "as you go" | "sc seam" | "sl st seam" | "whip stitch" | "mattress"
   ```
+  `joins` was added during implementation (decision): the planner, chart and counter need the
+  joined side pairs, and deriving them from anchors needs the side analysis. A join-as-you-go
+  piece lists the sides of its own last round it joined to earlier pieces; a seam piece lists the
+  two sides it sews; hand-written explicit joins are recognised after compiling (the sides the
+  join stitches sit on).
 * `round.piece?: number` (index into `graph.pieces`).
 * **Order.** Pieces appear in the order they are worked; within a piece nodes are in yarn order
   as today. Node *i* follows node *i−1* along the yarn **only if both are in the same piece**:
-  every piece starts a new yarn (or a rejoined one). Consumers must not create a yarn link
-  across a piece boundary.
+  every piece starts a new yarn (or a rejoined one), in the default colour unless it changes.
+  Consumers must not create a yarn link across a piece boundary (`yarnPrev`).
 * **Join.** A node is a *join* when at least one of its anchors is in another piece (derived;
   `isJoin(graph, id)`). A join-as-you-go slip stitch has one anchor, in the neighbour. A seam
   stitch has two anchors, one in each of the two pieces it joins (like a decrease across pieces).
 * Sewn seams (whip stitch, mattress) are not crochet stitches: they are `slst` nodes with
   `tag: "sewn"` (new tag value) so counts, yarn and charts can tell them apart.
 * Anchors still point backwards (to an earlier node / space, now possibly in an earlier piece).
-* Limits: the compiler's node cap applies to the whole project.
+* The validator checks: piece ranges contiguous and in order, `round.piece` agrees (`G_PIECE`); a
+  seam stitch has anchors in exactly two other pieces, joins work into earlier motifs (`G_JOIN`,
+  `G_ANCHOR_FORWARD`); no round rule for join anchors.
+* Limits: the compiler's node cap (50 000) applies to the whole project; past it the message
+  suggests a representative patch.
 
 ## 2. Sides and corners of a piece
 
 Joins and borders speak about **sides**. A piece with a polygon shape (declared `shape:` or
 detected, `flatness.md`) has sides 1..n on its **last round**: side *k* runs from corner *k* to
 corner *k+1* in working order, where corner 1 is the first corner at or after the start of the
-last round. A side's targets are, in order: the first corner (its space or middle stitch), the
-stitches and spaces between, the second corner. A circle has one side (the whole round). A piece
-worked in rows has four sides: last row (1), row ends (2), foundation (3), row ends (4) — the
-perimeter order of notation.md §3.9. Half and quarter motifs name their sides the same way; a
-cut edge is a side like any other.
+last round. A side's targets are, in order: the first corner, the stitches and spaces between,
+the second corner — so a corner belongs to the two sides that meet there. A corner target is the
+chain space inside the corner group (the middle one if several), else its middle stitch (the
+later of two) — the rule of border corners (notation.md 3.9). A last round without corner groups
+(a plain sc edge round) carries the corners up from the round below: its corner is what it worked
+into the corner below.
+
+A circle has one side (the whole round) and **12 touch points**, every 30°: point *k* is the
+target at index round((k−1)·m/12) of its last round (*m* targets), point 1 at its start; joins
+between circles name points (`joining point 7 to point 1 of Circle 1`).
+
+A piece worked in rows has the perimeter of notation.md §3.9 — last row (turned), row ends,
+foundation, row ends — with corners at the two ends of the top and of the bottom: a rectangle has
+four sides, last row (1), row ends (2), foundation (3), row ends (4). Half and quarter motifs
+(`shape: half hexagon`, `half square`, `half octagon`, `quarter square`, worked in rows from a
+ring) also have the corner groups of their last row as corners; their cut edge (the row ends,
+meeting at the ring) is a side like any other (a quarter square's cut edge turns at the ring:
+two sides). Interior angles (for borders): regular n-gon 180(n−2)/n; rectangle 90°; a half
+n-gon's vertices along the top as the n-gon's, its cut ends half of that; a quarter square 45°,
+45°, 90° at the ring.
 
 When side *a* of piece X is joined to side *b* of piece Y the two sides face each other, so
-target *i* of one meets target *m−1−i* of the other. The sides must offer the same number of
-join points for the chosen method: otherwise `E_JOIN_MISMATCH` ("side 2 of Motif 4 has 15
-stitches, side 4 of Motif 3 has 17").
+target *i* of one meets target *m−1−i* of the other (`facing(side)` lists side *b* reversed:
+facing index *i* meets target *i* of side *a*). The sides must offer the same number of join
+points for the chosen method (§4): otherwise `E_JOIN_MISMATCH` ("side 2 of Motif 4 (Square) has
+15 stitches, side 4 of Motif 3 has 17 — …; re-solve Square to 17 stitches per side, or add
+", easing" …").
 
-## 3. Notation
+## 3. Notation (as implemented)
 
 ```
-join: as you go            # default join method for `joining …` (see 4); also: sc seam, sl st seam, whip stitch, mattress
+title: Motif blanket
+colors: A Cream #f2ead8; B Sage #a3b18a; C Clay #c97b5a
+join: as you go            # default method (as you go | sc seam | sl st seam | whip stitch | mattress); seams default to sc seam
 
-piece Square:              # a definition; its rounds follow, until the next piece / make / seam / border / assembly line
-shape: square              # headers may appear inside a definition (shape, colors additions)
-Rnd 1: …
+piece Square:              # a definition; its headers and rounds follow, until the next project line
+shape: square              # piece headers: shape (also half hexagon / half square / half octagon / quarter square),
+Rnd 1 (A): …               #   shape-from, colors (palette additions), notes
 Rnd 5: …
 
 make Motif 1: Square.                                   # an instance, worked exactly as defined
 make Motif 2: Square, joining side 4 to side 2 of Motif 1.
 make Motif 3: Square, colours A=C B=A, joining side 4 to side 2 of Motif 2 and side 1 to side 3 of Motif 9.
 make 2 Corner: Triangle.                                 # "make N name: Def" → name 1 … name N, no joins
+make Motif 4: Square, joining side 4 to side 2 of Motif 3, easing.   # ≤ 10 % difference eased in
+make Circle 2: Circle, joining point 7 to point 1 of Circle 1.
 
-seam: side 2 of Motif 1 to side 4 of Motif 2.            # a separate-yarn seam, using the `join:` method or `, with sc seam`
+seam: side 2 of Motif 1 to side 4 of Motif 2.            # a separate-yarn seam, method: `join:` header (unless as you go) else sc seam
 seam (B): side 3 of Motif 1 to side 1 of Motif 5, with whip stitch.
+seam: side 1 of A to side 3 of B, with sl st seam, blo, easing.
 
-assembly: grid 3 x 4 of Square, joined as you go.        # sugar: expands to make-lines in serpentine order
-assembly: grid 3 x 4 of Square; seams sc (B).            # make all, then horizontal and vertical seams
+assembly: grid 3 x 4 of Square, joined as you go.        # sugar: expands to make lines (below)
+assembly: grid 3 x 4 of Square as Block; seams sc (B).   # make all ("Block 1" …), then horizontal, then vertical seams
 assembly: honeycomb 5 x 4 of Hexagon, joined as you go.
+assembly: strip 6 of Square, joined as you go.
+assembly: place Motif 1 at 0,0; Motif 2 at 76.5,0; Motif 3 at 0,76.5,90.   # layout hints, mm (y down), degrees
 
 border (C):                # rounds worked round the assembled piece
-Rnd 1: *sc in each st and sp across to corner, 3 sc in corner* x4, join. (…)
-Rnd 2: …
+Rnd 1: *3 sc in corner, sc in each st and sp across to corner* x4, join. (112)
+Rnd 2: ch 1, sc in same st, *3 sc in corner, sc in each st across to corner* x4, join. (120)
 ```
 
-* A file with no `piece` / `make` / `assembly` line is a single-piece pattern, exactly as today.
-* A `piece` definition is not itself made; only `make` (or `assembly`) creates pieces. A file may
-  also just list pieces as consecutive anonymous sections separated by `fasten off` + a new
-  `piece Name:` — each then is made once, in order, with no `make` line needed.
-* `colours A=C B=A` remaps the definition's colour keys for that copy (colourways).
-* `joining side a to side b of P` applies the pattern's join-as-you-go method to the LAST round of
-  the piece being made, along side *a* (rule in 4). Several joins are combined with `and`.
-* **Explicit joins** for hand-written patterns: inside a round, `along side 2 of Motif 1` sets a
-  cursor on that side (walking it in the facing direction), after which places may end in
-  `of it` / `of Motif 1`: `ch 1, sl st in next sp of it, ch 1`. The high-level forms compile to
-  exactly these.
-* `border:` rounds work the assembly's **perimeter**: the free (unjoined) sides of the boundary
-  pieces in order, starting from the first free side of the first piece. `corner` is an outward
-  corner of the assembly's outline; `inner corner` an inward one (honeycomb edges); where two
-  pieces meet along a straight edge, both pieces' corner spaces and the join are ordinary targets
-  (unit `join` for the join itself: `sc in next join`). `across to corner` works as in §3.9.
-* Counts, colours, `change to`, repeats and ranges work inside any piece.
-* Round labels restart in each piece. Diagnostics name the piece ("Motif 3, Rnd 5, …").
+* A file with no `piece` / `make` / `seam` / `assembly` / `border` line is a single-piece
+  pattern, exactly as today (byte-identical graphs). Project lines are recognised at the start of
+  a line, before headers: `piece Name:` (nothing after the colon), `make …:`, `seam[ (K)]:`,
+  `assembly:`, `border[ (K)]:` (nothing after the colon). Make / seam / assembly lines may wrap
+  onto continuation lines. In those lines articles are kept (a piece may be called `A`).
+* A `piece` definition is not itself made; only `make` (or `assembly`) creates pieces. A file
+  with **no** make / assembly line makes every definition once, in order, named after it (the
+  hand-written form: `piece Motif 1:` … `piece Motif 2:` …). Rounds before the first `piece` /
+  `border` line of a project are `E_SYNTAX`.
+* `colours A=C B=A` (also `colors`) remaps the definition's colour keys for that copy.
+* `joining side a to side b of P` applies join-as-you-go to the LAST round of the piece being
+  made, along its side *a* into side *b* of P (rule in 4). Several joins are combined with `and`;
+  `, easing` applies to all of them. Pieces worked in rows can only join their last row (side 1)
+  as they go; other sides take a seam.
+* **Explicit joins** for hand-written patterns: inside a round, `along side 2 of Motif 1` (or
+  `along point 3 of Circle 1`) sets the join cursor on that side, in facing order (the facing
+  list: the neighbour's side reversed, so its first entry meets the new piece's side's first
+  corner). Places may then end in `of it` / `of Motif 1`:
+  `next <unit>` (walks the list), `each <unit>`, `first <unit>`, `last <unit>`, `Nth <unit>`
+  (`3rd sp of it`: the 3rd space along the side), `same <unit>`; units `st`, `sp` (`ch-sp`),
+  `row end`, `corner` (the side's two ends). `ch 1, sl st in first corner of it, …`. The
+  high-level `joining …` compiles **through the same code path**: the compiler replaces the
+  definition's chains / adds after its stitches exactly the items `along side b of P, sl st in
+  <Nth unit | first corner | last corner> of it` (ordinals rather than `next`, because a joined
+  side may wrap round the start of the round), so a hand-written round and the `joining …` form
+  give identical stitches (tested). Without pieces, `along` is `E_NO_ASSEMBLY`.
+* `border:` rounds work the assembly's **perimeter** (§5 of core/project/README, perimeter.ts):
+  the free (unjoined) sides of the pieces in order, starting from the first free side of the
+  first piece. At each vertex the pieces' interior angles are added: under 180° an outward
+  `corner`, 180° a straight junction, over 180° an `inner corner` (honeycomb edges). Where the
+  walk crosses from one piece to the next, both pieces' corner targets are ordinary targets and
+  the stitch joining them is a `join` target between them (`sc in next join`); at an outward /
+  inward corner made by two pieces that join target is the corner. `across to corner` stops at
+  the next corner of either kind (§3.9); `st and sp` (`sc in each st and sp across to corner`)
+  is any target. Later border rounds keep their corners as in §3.9 (inner corners stay inner).
+  A border needs straight-sided pieces (`E_NO_ASSEMBLY` for circles, or with no pieces).
+* Counts, colours, `change to`, repeats and ranges work inside any piece. A copy's last round
+  changed by join-as-you-go is not re-checked against chain-space counts (`(4 ch-2 sps)`), only
+  stitches: the definition was checked on its own.
+* Round labels restart in each piece. Diagnostics name the piece ("Motif 3, Rnd 5: …", and
+  `diagnostic.piece`); an error inside a definition is reported once, for the definition
+  ("Square, Rnd 3: …"), not once per copy.
+* Diagnostics: `E_JOIN_MISMATCH` (both counts + a fix), `E_UNKNOWN_PIECE` (no such piece or
+  definition, with the list), `E_UNKNOWN_SIDE` (side number out of range; a circle joined by
+  sides; `of it` before `along`), `E_SIDE_JOINED_TWICE`, `E_JOIN_ORDER` (joining a piece made
+  later), `W_PIECE_UNJOINED` (warning; info when nothing in the file is joined), `E_NO_ASSEMBLY`
+  (border without pieces / round circles / an outline that does not close; `along` in a
+  single-piece file), `E_SYNTAX` for malformed project lines and the node cap.
+
+**Assembly sugar.** Side directions: with rot = 0, side 1 faces down the page and sides follow
+counter-clockwise on the page (side k of an n-gon faces 90° − (k−1)·360°/n, y down). `grid C x R`:
+columns left to right, rows bottom to top, made in serpentine order (row 0 left→right, row 1
+right→left…); join as you go: each motif joins its left / right neighbour already made (side 4 to
+side 2 / side 2 to side 4) and the one below (side 1 to side 3); seams: all motifs, then the
+horizontal seams (bottom up, side 3 of the lower to side 1 of the upper), then the vertical ones
+(side 2 of the left to side 4 of the right). `honeycomb C x R` (flat-topped hexagons, odd columns
+half a hexagon higher): row by row, left to right, each joining every neighbour already made
+(below 1↔4, lower left 6↔3, upper left 5↔2, lower right 2↔5). `strip N`: each joins side 2 + n/2
+to the previous one's side 2. Names `Motif 1…` (or `as Block`). Places: grid x = c·s,
+y = (R−1−r)·s; honeycomb x = 1.5·c·s, y = (R−1−r)·√3·s − (c odd ? √3/2·s : 0); s = the
+definition's side length from the stitch widths.
+
+**The general form the layout planner emits** (any tiling): one `piece` definition per motif
+design (half / quarter motifs as row pieces), one `make` line per slot — name, definition,
+colourway (`colours …`), and, for join-as-you-go, the sides joined to slots made earlier — or
+`seam:` lines for sewn / crocheted seams, plus one `assembly: place …` line with every slot's
+`x,y,rot`. The sugar above expands to exactly that.
 
 ## 4. Join methods (rules that expand to graph nodes)
 
 | Method | What is made | Rule |
 |---|---|---|
-| `as you go` (slip-stitch JAYG) | in the new piece's last round, one `slst` per join point, anchored in the neighbour | every chain space on the joined side, corners included: of its *k* chains work ⌊k/2⌋, slip stitch into the matching space of the neighbour, then the remaining ⌈k/2⌉−1 (a ch-1 space becomes the slip stitch alone; a ch-2 corner becomes `ch 1, sl st in corner of neighbour, ch 1` minus one chain … exact arithmetic documented in the implementation). A side with no chain spaces joins after every stitch into the matching stitch top. A corner between two joined sides joins once into each neighbour. |
-| `sc seam` / `sl st seam` | a `seam` piece: one `sc` / `slst` per matched pair, two anchors (one per piece), through both loops (`blo` optional) | every stitch and every chain of the side, corners included |
-| `whip stitch` / `mattress` | a `seam` piece of `slst` nodes tagged `sewn`, two anchors each | as above |
+| `as you go` (slip-stitch JAYG) | in the new piece's last round, `slst` join stitches anchored in the neighbour | join points: both corners always; then, if the side has chain spaces between its corners, each of those spaces (j-th ↔ j-th in facing order), else each stitch between the corners (j-th ↔ j-th). A **chain space** of *k* chains with *j* joins (j = 2 only at a corner between two joined sides; the side that ends there joins first): the *j* slip stitches take the place of min(j, k) chains; of the c = k − min(j, k) chains left, ⌈c/2⌉ are worked before them and ⌊c/2⌋ after. ch-1 → `sl st`; ch-2 → `ch 1, sl st`; ch-3 → `ch 1, sl st, ch 1`; ch-5 → `ch 2, sl st, ch 2`; a ch-2 corner between two joined sides → `sl st, sl st`. A **stitch** join point (solid side, stitch corner): a slip stitch right after it. Each slip stitch works into the neighbour's matching target — its space (or, if an earlier join split it, the part before that join's slip stitch; a space made only of a join slip stitch: that slip stitch, "into the existing join"), or its stitch top. Per joined side: 2 + (interior spaces or interior stitches) join stitches (`jaygCount`); the last round's stitch count is unchanged and its chains drop by Σ min(j, k) over its joined spaces. |
+| `sc seam` / `sl st seam` | a `seam` piece: one row ("Seam") of one `sc` / `slst` per matched pair, two anchors (one per piece), through both loops (`blo` optional) | every stitch and every chain of the side, corners included (a corner split by a join counts its chains and the join slip stitch); point i of side a ↔ point i of side b's facing list |
+| `whip stitch` / `mattress` | a `seam` piece ("Seam (sewn)") of `slst` nodes tagged `sewn`, two anchors each | as above |
+| points (circles) | one join-as-you-go slip stitch, after the new circle's point target, into the neighbour's point target | `joining point a to point b of P` |
 
-Assemblies choose an order (serpentine rows for grids, strips for honeycombs) and, for seams,
+Mismatched counts are `E_JOIN_MISMATCH`, unless the join says `easing` and the counts differ by at
+most 10 % of the larger: then point i of the side with more points meets point
+round(i·(n_short − 1)/(n_long − 1)) of the other (some points of the shorter side take two).
+
+Assemblies choose an order (serpentine rows for grids, row strips for honeycombs) and, for seams,
 long continuous seams (all horizontal, then all vertical).
 
 ## 5. What each tool does with a project
 
 * **Validator / diagnostics**: per piece as today, plus join mismatches, unknown pieces or sides,
-  a side joined twice, pieces never joined (info), border counts.
+  a side joined twice, pieces never joined (warning / info), border counts. *(implemented)*
 * **Counts & yarn**: per piece, per definition ("12 × Square"), per colour (through colourways),
-  seams and border separately.
-* **Counter**: steps through pieces in order ("Motif 5 of 12 — Square, joined on sides 1 and 4"),
-  join stitches are steps ("sl st in corner space of Motif 4").
-* **Flatness**: each piece by its own rule; a **join fit** check per joined side (blocked side
-  lengths within tolerance, else "the seam will pucker"); the border by the border rules.
+  seams and border separately (`estimateYarn` → `byPiece`, `byDef`, `seams`, `border`). Sewn
+  seams by length: seam length (one sc width per sewn stitch) × 3 (whip stitch) / × 2.5
+  (mattress), the layout planner's factors. *(implemented)*
+* **Counter**: steps through pieces in order ("Motif 5 (5 of 12) — Square, joined on sides 1 and
+  4 (to …)"), join stitches are steps ("sl st in corner space of Motif 4", `step.join`), a later
+  identical copy says "Same as Motif 1, but joined as you go on its last round: side 4 to side 2
+  of Motif 1", progress remembers the piece (`anchor.piece`, `pieceTimes`). *(implemented)*
+* **Flatness**: each piece by its own rule (on `pieceGraph`); a **join fit** check per joined side
+  pair (blocked side lengths — polygon sides from the last round's apothem, sides of row pieces
+  from the stitch widths, like with like — within 4 % fit, 4–10 % ease, beyond "the seam will
+  pucker"; the thresholds the layout planner uses, `core/flatness/joinfit.ts`); the border's first
+  round by the edge fit per straight run and the corner rule per outward corner; inward corners
+  need a decrease of 2·h·tan(θ/2) per round. *(implemented)*
 * **Chart**: each piece laid out by its own layout and placed by `place` (or by solving the
   joins); joins drawn as slip-stitch dots / seam ticks between the pieces; border round the
   outline; a "one piece" view and the whole assembly.

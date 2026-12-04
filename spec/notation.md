@@ -1,4 +1,4 @@
-# Crochet notation (`.cro`) — grammar and semantics, v0.1 (+ border extension 3.9, colour changes 3.10, declared shape 3.11)
+# Crochet notation (`.cro`) — grammar and semantics, v0.1 (+ border extension 3.9, colour changes 3.10, declared shape 3.11, multi-piece patterns 3.12)
 
 This is the text notation the editor, corpus and fixtures use. It is deliberately close to how
 patterns are written in English (US terms by default) but is strict enough to compile
@@ -425,6 +425,38 @@ shape").
   piece is then judged as if undeclared.
 * Without a `shape:` header nothing changes: the conservative detector decides, as before.
 
+### 3.12 Multi-piece patterns ("projects")
+
+A file with `piece Name:`, `make …`, `seam …`, `assembly: …` or `border:` lines is a multi-piece
+pattern: motifs, copies of them, joins (join-as-you-go, seams), a border round the assembly. The
+full rules — graph additions (`graph.pieces`, `round.piece`, `tag: "sewn"`), sides and corners,
+join methods and their chain arithmetic, the perimeter a border works, diagnostics — are in
+**`spec/project.md`**; the API is `app/src/core/project/README.md`. Grammar additions:
+
+```
+project     = { header } , { projectline | piecedef | border } ;
+piecedef    = "piece" , NAME , ":" , NEWLINE , { header } , round , { round } ;
+make        = "make" , [ INT ] , NAME , ":" , NAME , { "," , ( colours | joining | "easing" ) } , [ "." ] ;
+colours     = ( "colours" | "colors" ) , KEY , "=" , KEY , { KEY , "=" , KEY } ;
+joining     = "joining" , joinpart , { "and" , joinpart } ;
+joinpart    = ( "side" | "point" ) , INT , "to" , ( "side" | "point" ) , INT , "of" , NAME ;
+seam        = "seam" , [ "(" , KEY , ")" ] , ":" , sideref , "to" , sideref , { "," , ( "with" , METHOD | "blo" | "easing" ) } ;
+sideref     = "side" , INT , "of" , NAME ;
+assembly    = "assembly" , ":" , ( ( "grid" | "honeycomb" ) , INT , "x" , INT | "strip" , INT ) , "of" , NAME , [ "as" , NAME ] ,
+              [ "," , "joined as you go" | ";" , "seams" , METHOD , [ "(" , KEY , ")" ] , [ "blo" ] ]
+            | "assembly" , ":" , "place" , NAME , "at" , NUM , "," , NUM , [ "," , NUM ] , { ";" , NAME , "at" , … } ;
+border      = "border" , [ "(" , KEY , ")" ] , ":" , NEWLINE , round , { round } ;
+METHOD      = "as you go" | "sc seam" | "sl st seam" | "whip stitch" | "mattress" ;   (* UK: "dc seam", "ss seam" *)
+(* in rounds *)
+item       += "along" , ( "side" | "point" ) , INT , "of" , NAME ;
+target     += … , [ "of" , ( "it" | NAME ) ] ;
+place      += ORDINAL , unit   (* "3rd sp of it" *) | "last" , unit ;
+unit       += "inner" , "corner" | "join" | "st and sp" | "sp and st" ;
+```
+
+The `join:` header names the default seam method. A file without project lines is a single-piece
+pattern and compiles exactly as before.
+
 ## 4. Diagnostics
 
 Every diagnostic has `severity` (`error` | `warning` | `info`), `code`, `message`, and a source
@@ -441,6 +473,8 @@ Rnd 5, line 11 col 18: "next ch-3 sp" — the next space is a ch-5 sp (no ch-3 s
 Codes: `E_SYNTAX`, `E_UNKNOWN_STITCH`, `E_UNCLOSED_REPEAT`, `E_UNCLOSED_GROUP`, `E_ROUND_NUMBER`,
 `E_NO_TARGET`, `E_NO_SPACE`, `E_SPACE_LENGTH`, `E_NO_RING`, `E_NO_CHAIN`, `E_REPEAT_UNEVEN`,
 `E_COUNT_MISMATCH`, `E_AFTER_FASTEN_OFF`, `E_UNKNOWN_COLOR` (3.10), `W_UNWORKED`, `W_UNKNOWN_HEADER`,
+`E_JOIN_MISMATCH`, `E_UNKNOWN_PIECE`, `E_UNKNOWN_SIDE`, `E_SIDE_JOINED_TWICE`, `E_JOIN_ORDER`,
+`W_PIECE_UNJOINED`, `E_NO_ASSEMBLY` (3.12, spec/project.md),
 `W_SHAPE` (3.11), `I_COUNT_UNVERIFIED`,
 `I_REDUNDANT_TURN`, `I_UNWORKED_TCH`. A pattern that grows past 50 000 nodes (e.g. a mistyped
 `ch 200000`) is `E_SYNTAX`: the largest crochet object on record has about 25 500 stitches, and a
@@ -476,5 +510,5 @@ These refine the sections above (full list: `app/src/core/notation/SPEC_NOTES.md
 
 Carrying several yarns at once (tapestry crochet, fair isle) and where a colour is joined or
 fastened off (a change is recorded per node, 3.10), working into rounds other than the previous one (spike
-stitches, overlay crochet), joining motifs, short rows, Tunisian crochet, beads. The graph format
+stitches, overlay crochet), joining motifs other than on whole sides of their last round (3.12), short rows, Tunisian crochet, beads. The graph format
 has room for these (`into` may point at any node) but the notation does not express them yet.

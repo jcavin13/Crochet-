@@ -280,3 +280,9 @@
 .ctr-change i { width: 1.3em; height: 1.3em; }
 .ctr-yarn__colours { display: flex; flex-wrap: wrap; gap: 0.25em 0.8em; margin-top: 0.15em; }
 .ctr-yarn__colours span { display: inline-flex; align-items: center; gap: 0.3em; }
+
+/* projects (spec/project.md 5): the piece being worked, join steps */
+.ctr-piecehead { margin: 0 0 6px; padding: 6px 10px; border-radius: 10px; background: var(--surface-2, rgba(127,127,127,.08)); }
+.ctr-piecehead__title { margin: 0; font-weight: 600; font-size: .95rem; line-height: 1.3; }
+.ctr-piecehead__same { margin: 2px 0 0; font-size: .82rem; opacity: .8; line-height: 1.3; }
+.ctr-join { display: inline-flex; align-items: center; gap: 6px; margin: 0 auto 4px; padding: 3px 10px; border-radius: 999px; background: var(--accent-soft, rgba(201,123,90,.16)); font-size: .9rem; }

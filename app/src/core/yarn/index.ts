@@ -100,6 +100,31 @@ export interface YarnEstimate {
   ballBreaks?: BallBreak[];
   /** Number of stitches (graph nodes) counted. */
   stitches?: number;
+  /**
+   * Projects (spec/project.md 5) — additive, absent for a single-piece pattern. Net metres per
+   * piece (by piece name), per definition ("Square" → all its copies), for the seams (crocheted
+   * and sewn) and for the border. Sewn seams (whip stitch, mattress) are not stitch-modelled:
+   * their yarn is the seam length × SEWN_FACTOR (whip stitch 3, mattress 2.5; one sc width of seam
+   * per sewn stitch), as the layout planner estimates sewn joins.
+   */
+  byPiece?: Record<string, number>;
+  byDef?: Record<string, number>;
+  seams?: number;
+  border?: number;
+}
+
+/** Yarn of a sewn seam per mm of seam (spec/project.md 5): whip stitch 3 ×, mattress 2.5 ×. */
+export const SEWN_FACTOR: Record<string, number> = { 'whip stitch': 3, mattress: 2.5 };
+
+/** Net length (m) of a node of a project: sewn seam stitches by the length rule, others by the stitch model. */
+export function projectNodeMeters(graph: Graph, id: number, params: ParamSet, yarn: ResolvedYarn): number {
+  const n = graph.nodes[id];
+  if (n.tag === 'sewn') {
+    const piece = graph.pieces?.[graph.rounds[n.round]?.piece ?? -1];
+    const f = SEWN_FACTOR[piece?.joins?.[0]?.method ?? ''] ?? 3;
+    return (f * (params.stitches.sc?.width ?? 6)) / 1000;
+  }
+  return nodeLengthMm(n, params, yarn) / 1000;
 }
 
 export interface YarnOptions {
@@ -207,6 +232,7 @@ export function nodeFromKey(key: string): NodeLike | undefined {
 /** Per-node net lengths (m) of a graph, in working order. */
 export function nodeLengths(graph: Graph, params: ParamSet, yarn: ResolvedYarn): Float64Array {
   const out = new Float64Array(graph.nodes.length);
+  if (graph.pieces) { for (let i = 0; i < graph.nodes.length; i++) out[i] = projectNodeMeters(graph, i, params, yarn); return out; }
   for (let i = 0; i < graph.nodes.length; i++) out[i] = nodeLengthMm(graph.nodes[i], params, yarn) / 1000;
   return out;
 }
@@ -257,9 +283,20 @@ export function estimateYarn(pattern: Pattern, params: ParamSet, opts: YarnOptio
   // per colour: from the graph's colour changes (notation.md 3.10) unless colorOfRound overrides
   const fromGraph = !opts.colorOfRound && g.nodes.some((n) => n.color !== undefined);
   let cur: string | undefined;
+  const pieces = g.pieces;
+  const byPiece: Record<string, number> = {}, byDef: Record<string, number> = {};
+  let seams = 0, border = 0;
   for (const n of g.nodes) {
     if (n.round > upto) continue;
-    const L = nodeLengthMm(n, params, yarn) / 1000;
+    const P = pieces?.[g.rounds[n.round]?.piece ?? -1];
+    if (P && n.id === P.firstNode) cur = undefined; // a piece starts a new yarn
+    const L = P ? projectNodeMeters(g, n.id, params, yarn) : nodeLengthMm(n, params, yarn) / 1000;
+    if (P) {
+      byPiece[P.name] = (byPiece[P.name] ?? 0) + L;
+      if (P.role === 'seam') seams += L;
+      else if (P.role === 'border') border += L;
+      else byDef[P.def ?? P.name] = (byDef[P.def ?? P.name] ?? 0) + L;
+    }
     lengths.push(L);
     net += L;
     count++;
@@ -292,6 +329,10 @@ export function estimateYarn(pattern: Pattern, params: ParamSet, opts: YarnOptio
     ballBreaks: ballBreaksOf(subset, lengths, (yarn.ballGrams * yarn.metersPer100g) / 100),
   };
   if (opts.colorOfRound || fromGraph) est.byColor = Object.fromEntries(Object.entries(byColorM).map(([c, m]) => [c, yarnAmount(m, yarn)]));
+  if (pieces) {
+    Object.assign(est, { byPiece, byDef, seams, border });
+    if (g.nodes.some((n) => n.tag === 'sewn')) est.notes.push('Sewn seams are estimated from their length (whip stitch 3 ×, mattress 2.5 × the seam length), not stitch by stitch.');
+  }
   return est;
 }
 

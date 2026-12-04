@@ -19,6 +19,7 @@ import { useStitchParams } from '@/app';
 import type { ParamSet } from '@/core/params';
 import { SymmetryPanel, useSymmetry } from '@/features/symmetry/SymmetryPanel';
 import { NewPatternDialog } from './NewPatternDialog';
+import { PiecesPanel, openPiece } from './PiecesPanel';
 import { YarnPanel } from '@/features/yarn/YarnPanel';
 import './editor.css';
 
@@ -150,7 +151,9 @@ function EditorView({ cur, onNew, newDialog }: { cur: ReturnType<typeof useCurre
         <div className="ed-head__title">
           <div className="ed-head__kicker">Editor</div>
           <h1>{rec.title}</h1>
-          <div className="row ed-head__status">{status}{check}{rounds && <span className="muted small">{rounds.length} rounds · {rounds[rounds.length - 1]?.stitchCount ?? 0} sts in the last</span>}</div>
+          <div className="row ed-head__status">{status}{check}{rounds && (cur.pattern?.graph.pieces
+            ? <span className="muted small">{cur.pattern.graph.pieces.length} pieces · {cur.pattern.graph.nodes.length} stitches and chains</span>
+            : <span className="muted small">{rounds.length} rounds · {rounds[rounds.length - 1]?.stitchCount ?? 0} sts in the last</span>)}</div>
         </div>
         <div className="ed-head__actions">
           <SegmentedControl
@@ -160,8 +163,17 @@ function EditorView({ cur, onNew, newDialog }: { cur: ReturnType<typeof useCurre
             options={[{ value: 'US', label: 'US', title: 'US terms (sc, dc…)' }, { value: 'UK', label: 'UK', title: 'UK terms (dc, tr…)' }]}
           />
           <div className="ed-open" role="group" aria-label="Open this pattern in">
-            <Link className={buttonClass('default', 'sm')} to={patternHref('chart', cur.id!)}><Icon name="chart" size={18} />Chart</Link>
-            <Link className={buttonClass('default', 'sm')} to={patternHref('sim', cur.id!)}><Icon name="cube" size={18} />3D</Link>
+            {cur.pattern?.graph.pieces ? (
+              <>
+                <Button size="sm" icon="chart" title="The assembled view is coming next: opens Motif 1 on its own (pick another piece in the Pieces panel)" onClick={() => { openPiece(cur.pattern!, 0, 'chart', navigate); toast('Assembled view coming next — showing the first piece.'); }}>Chart</Button>
+                <Button size="sm" icon="cube" title="The assembled view is coming next: opens Motif 1 on its own" onClick={() => { openPiece(cur.pattern!, 0, 'sim', navigate); toast('Assembled view coming next — showing the first piece.'); }}>3D</Button>
+              </>
+            ) : (
+              <>
+                <Link className={buttonClass('default', 'sm')} to={patternHref('chart', cur.id!)}><Icon name="chart" size={18} />Chart</Link>
+                <Link className={buttonClass('default', 'sm')} to={patternHref('sim', cur.id!)}><Icon name="cube" size={18} />3D</Link>
+              </>
+            )}
             <Link className={buttonClass('default', 'sm')} to={patternHref('counter', cur.id!)}><Icon name="counter" size={18} />Counter</Link>
           </div>
           <Menu
@@ -220,6 +232,12 @@ function EditorView({ cur, onNew, newDialog }: { cur: ReturnType<typeof useCurre
                     </div>
                   )}
                 </Card>
+                {cur.pattern?.graph.pieces && (
+                  <Card>
+                    <h2 className="ed-side__title">Pieces</h2>
+                    <PiecesPanel pattern={cur.pattern} params={params} onJump={(line) => jump({ line, col: 1 })} />
+                  </Card>
+                )}
                 <Card>
                   <h2 className="ed-side__title">Stitch counts</h2>
                   {cur.pattern ? (

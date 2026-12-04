@@ -279,10 +279,12 @@ export function colorRuns(graph: Graph): ColorRun[] {
   if (hit) return hit;
   const out: ColorRun[] = [];
   const nodes = graph.nodes;
+  // projects: every piece starts a new yarn, in the default yarn unless it says otherwise
+  const starts = new Set((graph.pieces ?? []).map((p) => p.firstNode));
   for (let i = 0; i < nodes.length; i++) {
     const c = nodes[i].color;
     const last = out[out.length - 1];
-    if (!last || (c !== undefined && c !== last.color)) out.push({ ...(c !== undefined ? { color: c } : {}), first: i, last: i });
+    if (!last || (c !== undefined && c !== last.color) || (starts.has(i) && i > 0 && (c ?? undefined) !== last.color)) out.push({ ...(c !== undefined ? { color: c } : {}), first: i, last: i });
     else last.last = i;
   }
   runCache.set(graph, out);

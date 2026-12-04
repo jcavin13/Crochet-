@@ -116,8 +116,8 @@ export const RingPreview = memo(function RingPreview({ rounds, size = 280, upto,
           {d.ridge && <path d={d.ridge} stroke={d.ink} strokeWidth={Math.max(0.5, d.w * 1.6)} strokeOpacity={0.8} fill="none" />}
           {d.holes && <path d={d.holes} fill={d.ink} fillOpacity={0.55} />}
           {d.bumps && <path d={d.bumps} fill={d.hi} stroke={d.ink} strokeWidth={Math.max(0.25, d.w)} strokeOpacity={0.7} />}
-          {d.posts && <path d={d.posts} stroke={d.ink} strokeWidth={Math.max(0.9, d.w * 3.2)} strokeLinecap="round" fill="none" />}
-          {d.posts && <path d={d.posts} stroke={d.hi} strokeWidth={Math.max(0.45, d.w * 1.5)} strokeLinecap="round" fill="none" />}
+          {d.posts && <path d={d.posts} stroke={d.ink} strokeWidth={Math.max(1.3, d.w * 4.2)} strokeLinecap="round" fill="none" />}
+          {d.posts && <path d={d.posts} stroke={d.hi} strokeWidth={Math.max(0.6, d.w * 2)} strokeLinecap="round" fill="none" />}
         </g>
       ))}
     </svg>

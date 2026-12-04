@@ -76,7 +76,7 @@ export function parse(text: string): ParseResult {
         owner = b;
       } else {
         owner = undefined;
-        const st = { kind: pl.kind, tokens: tokenize(line.slice(pl.restStart), lineNo, pl.restStart + 1), span: lineSpan, at: sections.length, text: line.slice(pl.restStart) } as StepLine;
+        const st = { kind: pl.kind, tokens: tokenize(line.slice(pl.restStart), lineNo, pl.restStart + 1, { keepArticles: true }), span: lineSpan, at: sections.length, text: line.slice(pl.restStart) } as StepLine;
         const pc = (pl as { color?: { key: string; start: number; end: number } }).color;
         if (pl.kind === 'seam' && pc) st.color = { key: pc.key, span: { line: lineNo, col: pc.start + 1, endLine: lineNo, endCol: pc.end + 1 } };
         steps.push(st);
@@ -119,7 +119,7 @@ export function parse(text: string): ParseResult {
       return;
     }
     if (step) {
-      step.tokens.push(...tokenize(line, lineNo, 1));
+      step.tokens.push(...tokenize(line, lineNo, 1, { keepArticles: true }));
       step.text += ' ' + line.trim();
       step.span = { ...step.span, endLine: lineNo, endCol: line.trimEnd().length + 1 };
       return;

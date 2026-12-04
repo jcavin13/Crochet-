@@ -1,0 +1,18 @@
+# Original project pattern: a cushion front of six granny hexagons in a honeycomb, joined as you go.
+title: Honeycomb cushion front (6 granny hexagons)
+terms: US
+yarn: dk-3
+hook: 4.0mm
+params: dk-3_4.0mm
+source: original (written for this project, 2026)
+license: CC0-1.0
+colors: A Linen #ede4d3; B Teal #4f8a8b; C Rose #d98f8f
+notes: Six three-round granny hexagons in a 3 x 2 honeycomb (flat-topped hexagons, the middle column half a hexagon higher), each joined to the hexagons already made on its last round. The two-colour centres alternate through the colourways.
+
+piece Hexagon:
+shape: hexagon
+Rnd 1 (B): mr, ch 3 (counts as dc), 2 dc in ring, ch 2, *3 dc in ring, ch 2* x5, join. (18 dc, 6 ch-2 sps)
+Rnd 2 (A): sl st in next 2 sts, sl st in next ch-2 sp, ch 3 (counts as dc), (2 dc, ch 2, 3 dc) in same sp, ch 1, *(3 dc, ch 2, 3 dc) in next ch-2 sp, ch 1* x5, join. (36 dc, 6 ch-2 sps, 6 ch-1 sps)
+Rnd 3 (A): sl st in next 2 sts, sl st in next ch-2 sp, ch 3 (counts as dc), (2 dc, ch 2, 3 dc) in same sp, ch 1, 3 dc in next ch-1 sp, ch 1, *(3 dc, ch 2, 3 dc) in next ch-2 sp, ch 1, 3 dc in next ch-1 sp, ch 1* x5, join. Fasten off. (54 dc, 6 ch-2 sps, 12 ch-1 sps)
+
+assembly: honeycomb 3 x 2 of Hexagon, joined as you go.

@@ -270,3 +270,27 @@ down to `chain_slack_min` plus the arc rise make lace rounds hard to fail; `slac
 instead of hiding it. The physics sim is a second model with a different sensitivity (it reacts to
 mismatches of a few percent and has no stuffing, gravity or collision) — a tendency, not a verdict;
 `docs/sim_corpus_report.md` lists where the two disagree.
+
+## Joins and borders of a project (spec/project.md 5)
+
+A multi-piece pattern is judged piece by piece and then at its joins (`core/flatness/joinfit.ts`;
+`analyzeFlatness` returns `pieces`, `joinFit` and `border` for a graph with `pieces`; its `rounds`
+are every piece's rounds with global indices, labelled "Motif 3, Rnd 5").
+
+* **Each piece** by its own rule (circle, polygon, border, rows), on the piece cut out of the
+  project (`pieceGraph`: join slip stitches that replaced a chain read as that chain again).
+* **Join fit**, per joined side pair: the blocked length of each side — for two polygons
+  2·a·tan(π/n) from each piece's last-round apothem a (the polygon rule's apothem); otherwise
+  both sides from the widths along them (stitch widths, chain widths, row-end heights, corners
+  half) — and their relative difference d = |A − B| / max(A, B):
+  d ≤ 4 % **fit**; 4 % < d ≤ 10 % **ease** (ease the longer side in while joining); d > 10 %
+  **pucker** ("the seam will pucker — re-solve one motif so its side matches"). The same
+  thresholds as the layout planner's compatibility check (`JOIN_FIT_OK`, `JOIN_FIT_EASE`;
+  `core/motif/layout/compat.ts` imports them).
+* **Border**, first round, on the assembly's perimeter: each straight run between corners by the
+  edge fit (stitches placed × stitch width against the run's length, ±tolerance: fits / wavy /
+  puckered); each outward corner turning by θ (θ = 180° − the pieces' interior angles there) needs
+  its corner group to grow 2·h·tan(θ/2) per round of height h, i.e. 1 + 2·h·tan(θ/2)/w stitches
+  (a 90° corner of sc: about 3); an inward corner (θ = the angles − 180°) is that much **shorter**
+  each round and needs a decrease (sc2tog / sc3tog over the inner corner and its join), else it
+  ruffles. Later border rounds: by the §3.9 border rules.

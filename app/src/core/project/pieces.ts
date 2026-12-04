@@ -181,14 +181,34 @@ function buildView(graph: Graph, pieceId: number): PieceView {
   const spaces: Space[] = [];
   const spaceGlobal: Anchor[] = [];
   const nodes: Node[] = [];
+  // join nodes (worked only into other pieces): a join slip stitch that took the place of a chain
+  // (it works into a space, or sits next to chains of its own round) becomes that chain again;
+  // one worked after a stitch of a solid side (into a stitch, between stitches) is dropped
   const converted = new Set<number>();
+  const dropped = new Set<number>();
+  const isJoinNode = (gid: number) => { const n = graph.nodes[gid]; return n.into.length > 0 && !n.into.some(inPiece); };
+  const plainCh = (gid: number) => graph.nodes[gid]?.type === 'ch' && !graph.nodes[gid].role;
   for (const gid of gnodes) {
+    if (!isJoinNode(gid)) continue;
     const n = graph.nodes[gid];
-    const into = n.into.filter(inPiece);
-    if (n.into.length && !into.length) converted.add(gid);
+    if (P.role !== 'piece') { converted.add(gid); continue; }
+    // the run of join nodes this one belongs to (two at a corner between two joined sides)
+    let a = gid, b = gid;
+    while (a - 1 >= P.firstNode && isJoinNode(a - 1) && graph.nodes[a - 1].round === n.round) a--;
+    while (b + 1 <= P.lastNode && isJoinNode(b + 1) && graph.nodes[b + 1].round === n.round) b++;
+    const sameRound = (x: number) => graph.nodes[x]?.round === n.round;
+    const chainNext = (a - 1 >= P.firstNode && sameRound(a - 1) && plainCh(a - 1)) || (b + 1 <= P.lastNode && sameRound(b + 1) && plainCh(b + 1));
+    if (n.into.some((x) => 'space' in x) || chainNext) converted.add(gid);
+    else dropped.add(gid);
+  }
+  for (const gid of dropped) { local.delete(gid); }
+  if (dropped.size) {
+    gnodes.length = 0;
+    if (n0 >= 0) for (let id = n0; id <= P.lastNode; id++) if (!dropped.has(id)) { local.set(id, gnodes.length); gnodes.push(id); }
   }
   const rebuilt = new Set<number>(); // global rounds whose chain spaces are rebuilt
   for (const gid of converted) rebuilt.add(graph.nodes[gid].round);
+  for (const gid of dropped) rebuilt.add(graph.nodes[gid].round);
   for (const s of graph.spaces) {
     if (pieceOfRound(graph, s.round) !== pieceId || rebuilt.has(s.round)) continue;
     spaceLocal.set(s.id, spaces.length);
@@ -241,7 +261,8 @@ function buildView(graph: Graph, pieceId: number): PieceView {
     // chains closed into a ring stay as they were; turning chains are not spaces
     const ringChains = new Set(graph.spaces.filter((s) => s.round === gr && s.kind === 'ring').flatMap((s) => s.chains));
     for (let g = R.first; g <= R.last; g++) {
-      const l = local.get(g)!;
+      const l = local.get(g);
+      if (l === undefined) continue; // a dropped join
       const nd = nodes[l];
       if (nd.type === 'ch' && !nd.role && !ringChains.has(g)) run.push(l);
       else flush();
@@ -255,8 +276,10 @@ function buildView(graph: Graph, pieceId: number): PieceView {
   }
   // anchors into rebuilt spaces (a later round of the same piece working into a joined round is
   // out of scope in v0.1) — map through the rebuilt list where possible
+  const firstLocal = (R: Round) => { for (let g = R.first; g >= 0 && g <= R.last; g++) { const l = local.get(g); if (l !== undefined) return l; } return -1; };
+  const lastLocal = (R: Round) => { for (let g = R.last; g >= 0 && g >= R.first; g--) { const l = local.get(g); if (l !== undefined) return l; } return -1; };
   const rounds: Round[] = graph.rounds.slice(r0, P.lastRound + 1).map((R) => {
-    const o: Round = { ...R, index: R.index - r0, first: R.first >= 0 ? local.get(R.first)! : -1, last: R.last >= 0 ? local.get(R.last)! : -1 };
+    const o: Round = { ...R, index: R.index - r0, first: firstLocal(R), last: lastLocal(R) };
     delete o.piece;
     let count = 0;
     if (o.first >= 0) for (let k = o.first; k <= o.last; k++) if (nodeCounts(nodes[k])) count++;
