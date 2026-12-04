@@ -118,7 +118,7 @@ def test_region_shape_is_none_without_an_outline():
 
 GUIDED = {
     # declared-shape references (notation.md 3.11): n, first polygon round, first node of each corner
-    # group per round — the same values app/src/core/flatness/polygon.test.ts asserts for corners.ts
+    # group per round — the same table app/src/core/flatness/guided.test.ts asserts for corners.ts
     "granny_square_3": (4, 1, {1: [33, 42, 51, 60], 2: [75, 88, 101, 114]}),
     "granny_octagon": (8, 1, {1: [48, 55, 62, 69, 76, 83, 90, 97]}),
 }

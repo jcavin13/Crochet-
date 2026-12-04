@@ -153,4 +153,26 @@ throughout)` / `(… throughout)`; `puff st`, `slip st`, `N-dc bobble`, `magic l
 33. **Odd/even ranges** (`Rows 2-120 (even):`) are interleaved with the neighbouring odd/even labels
     of the same kind by row number; numbering is checked per block.
 34. **`colors:`** is a known header (`meta.colors`), so colour plans written by generators do not
-    raise `W_UNKNOWN_HEADER`. The graph still has no colour (notation.md 5).
+    raise `W_UNKNOWN_HEADER`. Since 3.10 it is also read as a palette (`meta.palette`), and a `#`
+    that starts a hex colour in that line is part of the value (before, `meta.colors` was cut at
+    the first `#`: "A Oatmeal").
+35. **Colour changes (3.10)** are a pending colour applied to the next node made (`node.color`
+    only where the colour actually changes). A label colour (`Rnd 3 (B):`) is pending from the
+    start of the round, before its first node (a turning chain included). After `change to`,
+    `with`, `colour`, `color` any word followed by a separator is read as a key (and checked
+    against the palette, `E_UNKNOWN_COLOR`); after `join` only an upper-case key (`A`, `MC`), so
+    `join`, `join with sl st`, `join to form ring` are unchanged. The lexer keeps an upper-case `A`
+    after `to`, `with`, `colour`, `color`, `join` (elsewhere `a` is an article). A label like
+    `Row 2 (RS):` is read as a colour label and is `E_UNKNOWN_COLOR` ("RS") — before 3.10 it was
+    not a label at all.
+36. **Declared shape (3.11)**: `graph.shape` is set from `shape:`; `shape-from: Rnd N` resolves to
+    the index of the round labelled `Rnd N` worked in the round. The W_SHAPE "declaration does not
+    fit" warning is added by `compilePattern` (it needs the flatness module's `shapeVerdict`), not
+    by `compile`.
+37. **Issue M9 (re-checked)**: `ch 3 (counts as dc), ch 1, …` and `ch 4 (counts as dc, ch 1), …`
+    compile to the same graph, and `sc in each of next 2 ch-1 sps` to the same graph as two `sc in
+    next ch-1 sp` — and did so before 3.10 as well (the v0.1 compiler gives identical graphs for
+    the generator's repros, `app/scratch`-style checks against commit 914f025). The oddities are
+    not reproducible in the compiler; the generator's guard against merging (`solo`) is gone, its
+    fused `ch 4 (counts as dc, ch 1)` stays as the usual style. Pinned in `colors.test.ts`;
+    notation.md 3.3 / 3.4 now say so explicitly.

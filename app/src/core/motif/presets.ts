@@ -73,6 +73,11 @@ export const MOTIF_PRESETS: MotifPreset[] = [
       layers: [{ kind: 'ring', params: { st: 'dc' } }, { kind: 'shape-pins' }, { kind: 'solid' }, { kind: 'solid' }, { kind: 'solid' }, { kind: 'edge' }] },
   },
   {
+    id: 'granny-octagon', label: 'Granny octagon', blurb: 'Granny clusters on eight sides — the corners increase every other round, so it lies flat.',
+    spec: { v: 1, shape: 'octagon', repeats: 8, title: 'Granny octagon', palette: pal('sunset', 4), colorPlan: { kind: 'centre-rings-edge' },
+      layers: [{ kind: 'granny-start' }, { kind: 'granny' }, { kind: 'granny' }, { kind: 'granny' }, { kind: 'granny' }, { kind: 'edge-granny' }] },
+  },
+  {
     id: 'octagon-square', label: 'Small square (octagon filler)', blurb: 'The small square that fills between octagons: solved so its sides match the octagon\'s stitch for stitch.',
     fillerFor: 'octagon',
     spec: { v: 1, shape: 'square', title: 'Small square for octagons', palette: pal('oat', 5), colorPlan: { kind: 'single' },

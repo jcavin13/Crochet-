@@ -380,6 +380,7 @@ export function designBlanket(spec: BlanketSpec, params?: ParamSet, opts: Design
     const cw = motif.colorways[0];
     lines = motif.lines.map((l, i) => ({ ...l, color: cw.rounds[i] ?? cw.rounds[0] }));
     swatchLines = lines;
+    shapeLines = [`shape: ${motif.shape}`];
     achieved = { widthCm: fmtCm(motif.widthMm), heightCm: fmtCm(motif.heightMm) };
     notes.push(...motif.notes);
     title = spec.title || `${sizeName} motif blanket (${spec.motif.cols} x ${spec.motif.rows} ${motif.shape === 'hexagon' ? 'hexagons' : 'squares'})`;

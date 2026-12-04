@@ -147,3 +147,28 @@ describe('alternate-round corners on a declared octagon (the plain-round window)
     expect(analyzeFlatness(q.graph, paramsFor(q)).rounds[3].class).toBe('cup');
   });
 });
+
+describe('guided detection on the extra references (the same table as lab/tests/test_outline.py GUIDED)', () => {
+  // n, first polygon round, first node of each corner group per round — the lab's detect_polygon
+  // asserts the identical values on the same graph files, so the two detectors cannot drift apart
+  const GUIDED: Record<string, [number, number, Record<number, number[]>]> = {
+    granny_square_3: [4, 1, { 1: [33, 42, 51, 60], 2: [75, 88, 101, 114] }],
+    granny_octagon: [8, 1, { 1: [48, 55, 62, 69, 76, 83, 90, 97] }],
+  };
+  const load = (name: string) => JSON.parse(readFileSync(extra + `${name}.graph.json`, 'utf8'));
+  for (const [name, [n, from, groups]] of Object.entries(GUIDED)) {
+    it(name, () => {
+      const p = load(name);
+      const info = detectPolygon(p.graph)!;
+      expect([info.n, info.from]).toEqual([n, from]);
+      expect(Object.fromEntries([...info.groups].map(([k, v]) => [k, v.map((ids) => ids[0])]))).toEqual(groups);
+      const { shape: _s, ...plain } = p.graph;
+      expect(detectPolygonUnguided(plain)).toBeNull();
+    });
+  }
+  it('mitred_square: the 2-sc corners of Rnd 6 are corners', () => {
+    const info = detectPolygon(load('mitred_square').graph)!;
+    expect([info.n, info.from, [...info.groups.keys()].sort()]).toEqual([4, 1, [1, 2, 3, 4, 5, 6]]);
+    expect(info.groups.get(5)!.map((ids) => ids.length)).toEqual([2, 2, 2, 2]);
+  });
+});

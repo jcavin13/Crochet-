@@ -7,7 +7,7 @@ import {
   designMotif, explainLayer, fillerFor, fixesFor, matchEdge, MOTIF_PRESETS, partialMotif, planMotif, randomMotif, suggestNextLayer, suggestNextRounds, SIDES_OF,
   type DesignResult, type MotifSpec,
 } from '.';
-import { opsToNodes } from './layers';
+import { LAYERS, opsToNodes } from './layers';
 import { detectMirror } from './predict';
 
 const W = paramSetById('worsted-4_5.0mm')!;
@@ -270,5 +270,21 @@ describe('explain and suggest', () => {
     const three = suggestNextRounds(spec, W);
     expect(three.length).toBe(3);
     expect(three[0].add.length).toBe(3);
+  });
+});
+
+describe('octagons: corners every other round (issue M3)', () => {
+  it('suggestions on a granny octagon offer granny, moss, V-stitch, crunch and arch rounds, flat, and the layer says so in plain words', () => {
+    const spec: MotifSpec = { v: 1, shape: 'octagon', repeats: 8, layers: [{ kind: 'granny-start' }, { kind: 'granny' }, { kind: 'granny' }] };
+    const s = suggestNextLayer(spec, W, { limit: 40 });
+    const kinds = new Set(s.map((x) => x.add[0].kind));
+    for (const k of ['granny', 'moss', 'vstitch', 'crunch', 'lace']) expect(kinds.has(k as never), k).toBe(true);
+    expect(s.filter((x) => ['granny', 'moss', 'vstitch', 'crunch', 'lace'].includes(x.add[0].kind)).some((x) => x.flat)).toBe(true);
+    expect(LAYERS.granny.blurb).toMatch(/every other round/);
+    const d = designMotif(MOTIF_PRESETS.find((p) => p.id === 'granny-octagon')!.spec, W);
+    expect(d.flat).toBe(true);
+    expect(d.text).toMatch(/^shape: octagon$/m);
+    expect(d.extras.flatness!.rule).toEqual({ shape: 'polygon', name: 'octagon', source: 'declared' });
+    expect(d.extras.plan.rounds.filter((r) => r.cand.plainRound).length).toBeGreaterThan(0);
   });
 });

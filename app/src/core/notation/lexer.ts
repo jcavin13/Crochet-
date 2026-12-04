@@ -146,7 +146,9 @@ export function matchLabel(line: string): LabelMatch | undefined {
       start: m[1].length, end: m[0].length, labelEnd: m[0].replace(/\s*:$/, '').length,
     };
     if (m[5]) out.parity = m[5].toLowerCase() as 'odd' | 'even';
-    const key = m[7] ?? m[9];
+    // "(RS)" / "(WS)" after a label mark the right / wrong side of the work, not a colour.
+    const rawKey = m[7] ?? m[9];
+    const key = rawKey && /^(RS|WS)$/i.test(rawKey) ? undefined : rawKey;
     if (key) {
       // position of the key: after everything before it in the match
       const pre = m[0].length - m[0].slice(m[0].lastIndexOf(key)).length;

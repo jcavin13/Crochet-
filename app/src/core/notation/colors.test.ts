@@ -145,3 +145,14 @@ describe('generated patterns', () => {
     }
   });
 });
+
+import { compilePattern as compileForSide } from './index';
+describe('side markers on round labels', () => {
+  it('reads (RS) / (WS) as side markers, not colours', () => {
+    const text = 'Foundation: ch 5.\nRow 1 (RS): sc in 2nd ch from hook, sc in each ch across. (4)\nRow 2 (WS): ch 1, sc in each st across. (4)\n';
+    const r = compileForSide(text);
+    expect(r.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+    expect(r.pattern!.graph.nodes.some((n) => (n as { color?: string }).color)).toBe(false);
+  });
+});
+

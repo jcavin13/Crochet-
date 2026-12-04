@@ -12,6 +12,8 @@ import {
 import { rowRanges, writeSegs } from './write';
 import { colorOf } from '../graph';
 import { estimateYarn } from '../yarn';
+import { analyzeFlatness } from '../flatness';
+import { paramsFor } from '../params';
 import { buildRect } from './rect';
 
 /** Same keys as the yarn estimator (spec/yarn.md): node → 'ch' / 'turning ch' / 'sl st' / 'sc' / 'dc3tog' / '5-dc cl'… */
@@ -297,6 +299,14 @@ describe('colour changes in the graph (notation.md 3.10)', () => {
     expect(shapeOf('mitred-square').text).toMatch(/^shape: square$/m);
     expect(shapeOf('rect-round').text).toMatch(/^shape: rectangle$/m);
     expect(shapeOf('hexagon').pattern!.graph.shape).toEqual({ n: 6 });
+    // the motif of a motif blanket declares its shape too, and is judged as that polygon (declared)
+    for (const style of ['granny-square', 'solid-square', 'mitred-square', 'hexagon'] as const) {
+      const m = designBlanket({ ...DEFAULT_SPEC, construction: 'motif', size: { widthCm: 60, heightCm: 60 }, motif: { ...DEFAULT_SPEC.motif, style } });
+      expect(m.text, style).toMatch(new RegExp(`^shape: ${style === 'hexagon' ? 'hexagon' : 'square'}$`, 'm'));
+      const f = analyzeFlatness(m.pattern!.graph, paramsFor(m.pattern!));
+      expect(f.rule, style).toMatchObject({ shape: 'polygon', source: 'declared' });
+      expect(f.rounds.every((r) => r.class === 'flat'), style).toBe(true);
+    }
     const cts = shapeOf('circle-to-square');
     expect(cts.text).toMatch(/^shape-from: Rnd \d+$/m);
     expect(cts.pattern!.graph.shape!.from).toBeGreaterThan(2);

@@ -278,7 +278,8 @@ export function predictStep(f: RoundFacts, s: TrackState, P: ParamSet, poly?: { 
   // the plain-round window (core/flatness/index.ts): no corner groups that stand out, grew by less
   // than half its own requirement, and only where it decides the verdict
   let cupTol = tolK, window = false;
-  const noCornerInc = isPoly && (poly!.guided ? !gm || gm.plain : !(poly!.groupsOk && f.cornerCount === poly!.n));
+  // (declared polygons only: the unguided path is judged exactly as before)
+  const noCornerInc = isPoly && !!poly!.guided && (!gm || gm.plain);
   if (noCornerInc && !transition && !base && Number.isFinite(s.needPrev) && need > s.needPrev && eMax < -tolK) {
     const own = need - s.needPrev;
     if (c - s.cPrev < 0.5 * own && eMax >= -(tolK + own / need)) { cupTol = tolK + own / need; window = true; }

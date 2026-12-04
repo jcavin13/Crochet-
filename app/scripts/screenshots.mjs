@@ -11,6 +11,7 @@ import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { SIM_BLANKET_ROUTES } from './sim-blanket-shots.mjs';
+import { COLOUR_ROUTES } from './colour-shots.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -205,6 +206,8 @@ export const ROUTES = [
       ...SIM_BLANKET_ROUTES,
     ];
   })(),
+  // colour changes and the declared shape (notation.md 3.10, 3.11)
+  ...COLOUR_ROUTES,
   { name: 'designer', path: '/designer', wait: '.dz-controls' },
   {
     name: 'designer-random',
@@ -453,6 +456,8 @@ export const ROUTES = [
       { name: 'motif-sunburst', path: M('preset=sunburst-square'), wait: '.mo-head', only: 'desktop', prepare: ready },
       { name: 'motif-triangle', path: M('preset=granny-triangle'), wait: '.mo-head', only: 'desktop', prepare: ready },
       { name: 'motif-octagon', path: M('preset=octagon'), wait: '.mo-head', only: 'desktop', prepare: async (page) => { await ready(page); await to('.mo-peekcard')(page); } },
+      // octagon with granny rounds whose corners increase every other round (issue M3), judged flat
+      { name: 'motif-octagon-granny', path: M('preset=granny-octagon'), wait: '.mo-head', only: 'desktop', prepare: ready },
       { name: 'motif-chart', path: M('preset=classic-granny&view=chart'), wait: '.mo-head', only: 'desktop', prepare: async (page) => { await page.waitForSelector('.ch-svg', { timeout: 30_000 }); await page.waitForTimeout(700); } },
       {
         name: 'motif-edge', path: M('preset=solid-granny'), wait: '.mo-head', only: 'desktop',

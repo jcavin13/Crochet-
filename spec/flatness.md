@@ -1,4 +1,4 @@
-# Analytic flatness check, v0.2
+# Analytic flatness check, v0.3 (v0.2 + declared shape and plain rounds)
 
 A fast, closed-form prediction per round — no simulation — of whether a piece worked in the
 round lies flat, cups (too few stitches: positive curvature) or ruffles (too many: negative
@@ -14,7 +14,9 @@ Three rules, chosen per round from the graph alone (`RoundFlatness.shape`):
 | `border` | rounds worked round a piece made in rows (notation.md 3.9) | edge fit per side + corner rule per corner ("Borders") |
 | `rows` | rows, foundation chains | none (`n/a`: no centre) |
 
-**TypeScript only for now.** The polygon and border rules are implemented in `app/src/core/flatness`
+**TypeScript only for now.** (The lab ports the corner detector, unguided and guided, for the
+sim's reference layout — `lab/src/crolab/outline.py` — but not the polygon flatness rule.)
+The polygon and border rules are implemented in `app/src/core/flatness`
 (`index.ts`, `corners.ts`, `polygon.ts`) only; the lab's Python mirror (`lab/src/crolab/flatness.py`)
 implements the circle rule and is pinned on the 7 fixtures, none of which has corners or rows —
 so for them every round is `circle` (or `rows`) and their golden files are unchanged. The lab
@@ -109,7 +111,9 @@ call every flat square a ruffle; squares, hexagons and octagons worked from the 
 by this rule instead: each round adds **2·n·Δa·tan(π/n)** of perimeter, all of it at the corners
 (Gauss–Bonnet: a flat polygon's corners carry all its turning; the sides only move outward).
 
-**Detection** (`detectPolygon`, `app/src/core/flatness/corners.ts` — the one detector, also used by
+**Detection.** A piece that declares its outline (`shape:`, notation.md 3.11) is detected in
+guided mode (below, "Declared shape"); a piece without a declaration by the conservative rules of
+this paragraph, exactly as in v0.2. **Unguided detection** (`detectPolygon`, `app/src/core/flatness/corners.ts` — the one detector, also used by
 the chart to draw polygons): the corner groups of a round are the stitches worked into one place
 around a chain space ("(3 dc, ch 2, 3 dc) in next ch-2 sp", "(cl, ch 3, cl)") or, when a round has
 none, its largest groups of three or more stitches in one place ("3 sc in next st") when every
@@ -124,6 +128,55 @@ Circles (increases spread, two per place), doilies (no sides between the groups)
 `granny-square-motif` and `hexagon-motif-6` is (asserted in `polygon.test.ts`). A rectangle
 worked round both sides of a foundation chain with four corner groups in its rounds
 (`detectStadiumRectangle`, sides of unequal length) is judged by the same rule with n = 4.
+
+### Declared shape (guided detection, v0.3)
+
+`shape: square` (notation.md 3.11) tells the detector n; it then only has to find the n corners of
+each round (`guidedPolygon` in `corners.ts`, mirrored by `guided_polygon` in
+`lab/src/crolab/outline.py` for the sim's reference layout, and by `guidedMirror` in
+`app/src/core/motif/predict.ts` for the motif solver):
+
+* **Places.** Per round, the stitch-counting nodes worked into one place (a stitch or a chain
+  space of the round below; not the ring), a counting turning chain included in the place it
+  stands on — so a counting turning chain belongs to the corner group it starts. A place's
+  **increase mass** = (stitches − 1) + the chains of the round's chain spaces inside it: `2 sc in
+  next st` 1, `3 sc` 2, a V-stitch `(dc, ch 1, dc)` 2, a granny corner `(3 dc, ch 2, 3 dc)` 7.
+* **Continuity.** A place of mass ≥ 1 worked into the corner of the round below (into a stitch of
+  its corner group or the chain space inside it; after a round without corners, into what that
+  round worked into the corners below it) continues the corner and ranks above every other place.
+* **The corners** of a round are its n highest-ranked places when they stand out: the n-th ranks
+  strictly above the (n+1)-th (a tie means the increases repeat more often than n times — then the
+  round has no corners), and they are evenly spaced (the gap rule above; not for a rectangle).
+  So plain `2 sc` corners, chain-space corners, 2-round polygons, 3-round granny squares and
+  V-stitch rounds (whose V's along a side are lighter than the corners) are all recognised.
+* **Start.** `shape-from:` names the polygon's first round; else it is the first round whose n
+  corners stand out on their own (without continuity); else round 1.
+* **Acceptance.** The declaration fits when at least a third of the rounds from the start on have
+  their n corners (an alternate-round octagon finds them in about half). A round without corners
+  keeps the corner positions of the round below (chart, sim). A declaration that does not fit is
+  warning `W_SHAPE` with what the rounds do instead ("declared square but the rounds repeat 6
+  times"), and the piece is judged as if undeclared.
+* `shape: circle`: no polygon; every round by the circle rule. `shape: rectangle`: four corners,
+  not evenly spaced (a rectangle in the round, `detectStadiumRectangle`).
+* `FlatnessReport.rule = {shape, name, source}` says which rule judged the piece and why:
+  `source` is `declared`, `detected` (the unguided detector) or `default` (the circle rule).
+* An undeclared piece that the unguided detector rejects but that has 3–8 corner groups in some
+  round and passes guided detection with that n (its last round included) gets `shapeVerdict(g)
+  .suggest` — the editor's "This looks like a square — mark it as one" hint.
+
+### Plain rounds ("Windows": alternate-round corners, v0.3; declared polygons only)
+
+An octagon needs only 2·tan(π/8) ≈ 0.83 × the round height of new edge per corner per round — less
+than one granny, moss, V-stitch, crunch or arch corner adds — so such octagons increase their
+corners **every other round** and work the rounds between as **plain rounds** (the corner worked
+like the side). P is accumulated, so the running total is what is judged; a plain round lags by
+its own share until the next corner round catches up. For a **declared** polygon, a round whose
+corners do not stand out (no guided corners, or corners no heavier than its side places) and
+whose course grew by less than half of its own requirement (C_k − C_{k−1} < ½(P_k − P_{k−1})) gets
+its cup bound widened by that requirement: cup only if e_max < −(tol_k + (P_k − P_{k−1}) / P_k).
+Such a round is flat with `polygon.plain = true` ("Rnd 3 lies flat (octagon; a plain round — the
+corners catch up next round)"). Two plain rounds in a row lag by two shares and cup; the ruffle
+bound is unchanged, and every other round (and every undeclared piece) reads exactly as in v0.2.
 
 **Need.** From the polygon's first round `from` on (the circle rule before it):
 

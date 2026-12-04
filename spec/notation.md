@@ -1,4 +1,4 @@
-# Crochet notation (`.cro`) — grammar and semantics, v0.1 (+ border extension, 3.9)
+# Crochet notation (`.cro`) — grammar and semantics, v0.1 (+ border extension 3.9, colour changes 3.10, declared shape 3.11)
 
 This is the text notation the editor, corpus and fixtures use. It is deliberately close to how
 patterns are written in English (US terms by default) but is strict enough to compile
@@ -26,14 +26,18 @@ Rnd 3: *sc, inc* x6. (18)
 
 * **Header lines** `key: value` come before the first round line. Keys are free-form identifiers;
   known keys: `title`, `terms`, `yarn`, `hook`, `source`, `license`, `author`, `year`, `notes`,
-  `params` (id of a parameter set in `stitch_params.json`), `colors` (a colour plan as text, e.g.
-  `colors: A Oatmeal #e9dfcc; B Sage #a3b18a` — kept in `meta.colors`; colour changes themselves
-  are not part of the graph, section 5). Unknown keys are kept in `meta.extra`.
+  `params` (id of a parameter set in `stitch_params.json`), `colors` (the palette, e.g.
+  `colors: A Oatmeal #e9dfcc; B Sage #a3b18a` — kept as written in `meta.colors` and read as a
+  palette into `meta.palette`; colour changes are part of the graph, 3.10; in this header a `#`
+  that starts a hex colour is not a comment), `shape` and `shape-from` (the declared outline,
+  3.11). Unknown keys are kept in `meta.extra`.
 * **Round lines** start with a label and a colon:
   `Rnd N:` | `Round N:` | `R N:` | `Row N:` | `Foundation:` (alias `Start:`, `Setup:`; this is
   round 0 and may appear only first).
   * A range label `Rnds 6-10:` (also `Rnd 6-10:`, `Rows 2-5:`) repeats the instruction once per
     round in the range.
+  * A label may name the colour its round starts in: `Rnd 3 (B):`, `Rnd 3 in B:`,
+    `Rows 13-18 (B):`, `Rows 2-120 (even) (B):`, `Foundation (A):` (3.10).
   * An **odd/even range** `Rows 2-120 (even):` / `Rows 3-121 (odd):` repeats the instruction on the
     rows of that parity only. Consecutive odd/even labels of the same kind form one block whose rows
     are worked in number order (2, 3, 4, …), each from its own label — the usual way to write a
@@ -56,12 +60,15 @@ Rnd 3: *sc, inc* x6. (18)
 pattern     = { header } , round , { round } ;
 header      = KEY , ":" , TEXT , NEWLINE ;
 round       = label , ":" , sequence , [ count ] , [ SEP ] , [ fasten , [ SEP ] ] ;
-label       = ( "Rnd" | "Round" | "R" | "Row" | "Rnds" | "Rounds" | "Rows" ) , INT , [ "-" , INT , [ "(" , ( "odd" | "even" ) , ")" ] ]
-            | "Foundation" | "Start" | "Setup" ;
+label       = ( ( "Rnd" | "Round" | "R" | "Row" | "Rnds" | "Rounds" | "Rows" ) , INT , [ "-" , INT , [ "(" , ( "odd" | "even" ) , ")" ] ]
+              | "Foundation" | "Start" | "Setup" ) , [ labelcolor ] ;
+labelcolor  = "(" , KEY , ")" | "in" , KEY ;                                      (* 3.10 *)
 
 sequence    = item , { SEP , item } , [ SEP ] ;
 SEP         = "," | ";" | "." ;
-item        = repeat | group | stitch | chain | skip | join | ring | turn | fasten | otherside ;
+item        = repeat | group | stitch | chain | skip | join | ring | turn | fasten | otherside | color ;
+color       = ( "change" , "to" | "with" | "join" | "colour" | "color" ) , KEY ;     (* 3.10 *)
+KEY         = a key of the colors: header (A, B, MC, CC1 …) ;
 otherside   = "working" , ( "along" | "across" | "in" | "on" | "into" ) ,
               ( [ "opposite" | "other" | "back" | "bottom" ] , "side" | "unused" , "loops" ) ,
               "of" , [ "foundation" ] , ( "ch" | "chain" ) ;                    (* 3.9 *)
@@ -183,6 +190,11 @@ join stitch itself (4a).
   stitch targets). `next ch-3 sp` moves to the next space *of 3 chains*, passing over spaces of
   other lengths; only when no ch-3 sp is left but some other space is, it is error
   `E_SPACE_LENGTH` ("the next space is a ch-5 sp").
+* A counted place, `st in next N <unit>` / `st in each of next N <unit>`, takes the next N targets
+  of that unit in order, exactly as N separate `st in next <unit>` items would: it passes over
+  targets of other units (stitches, spaces of other lengths) but never over a target of its own
+  unit, and a target passed over earlier in the round is not taken again
+  (`sc in each of next 2 ch-1 sps` = `sc in next ch-1 sp, sc in next ch-1 sp`).
 * `same st` / `same sp` is the target most recently used in this round (does not move the cursor).
   At the start of a joined round, before any target has been used, `same st` is the first stitch
   target (the one the join landed in) and it becomes consumed.
@@ -224,6 +236,9 @@ Spaces are first-class graph entities (`graph.spaces`).
     `stitches.json`: sc 1, hdc 2, dc 3, tr 4, dtr 5) are the turning chain as above; the remaining
     chains form an ordinary chain space.
   * Without a counts-as note, the turning chain does not count and consumes nothing.
+  * A chain item written separately right after a counting turning chain is an ordinary chain:
+    `ch 3 (counts as dc), ch 1, …` compiles to the same graph as `ch 4 (counts as dc, ch 1), …`
+    (the ch 1 forms a chain space; the turning chain is only the first h chains).
 * **Rings.** `mr` creates a ring space with no chains (`kind: "ring"`). `ch N, join to form ring`
   adds a slip stitch into the first of those chains and creates a ring space whose `chains` are the
   N chains. Stitches worked `in ring` have a space anchor.
@@ -344,6 +359,72 @@ Not covered by the extension: starting a border by going down a side first ("do 
 "sc evenly along the side" without a count, `to last st`, and corners inside pieces worked in the
 round from the centre (a granny square's corners are addressed as `next ch-2 sp`).
 
+### 3.10 Colour changes
+
+A pattern in several colours lists them in the `colors:` header and says where the yarn changes.
+
+**Palette.** `colors: A Oatmeal #e9dfcc; B Sage #a3b18a; C Clay #c97b5a` (the blanket studio's and
+motif designer's form; also `A=Oatmeal #E8DCC8, B=Sage #9CAF88` or `MC: cream; CC1: rose`): entries
+separated by `;` (or `,` when there is no `;`), each a **key** — an upper-case letter followed by
+up to three letters or digits (`A`, `B`, `MC`, `CC1`) — a name and an optional hex colour (`#rgb`
+is widened to `#rrggbb`, hex is stored lower case). A repeated key keeps its first entry. The
+header is kept as written in `meta.colors` and, when every entry has this form, read into
+`meta.palette` (`[{key, name, hex?}]`); free text (`colors: white and pink`) stays text and has no
+palette. In this header line a `#` followed by a hex colour is part of the value, not a comment.
+
+**Changes.** The working colour changes from the **next node made** on:
+
+| written | meaning |
+|---|---|
+| `change to B` | the next stitch (or chain) and everything after it is in B |
+| `with B`, `join B`, `colour B`, `color B` | the same (`join B` needs the key written as a key: `join`, `join with sl st`, `join to form ring` keep their meaning) |
+| `Rnd 3 (B):`, `Rnd 3 in B:` | the round starts in B (before its first node); on a range label (`Rnds 3-6 (B):`) each round of the range starts in B |
+| `Foundation (A):` | the foundation chain is in A |
+
+Keys match the palette case-insensitively and are stored as the palette spells them. A key the
+header does not list — or any key when there is no `colors:` header — is `E_UNKNOWN_COLOR` at the
+key ("unknown colour "Q" — the colors: header lists A (Oatmeal), B (Sage), C (Clay)."). Changes
+work inside repeats and groups (`*change to B, sc in next st, change to C, sc in next st* x4`).
+Nodes before the first change are in the **default yarn** (no key). A change to the colour
+already being worked records nothing.
+
+**Graph.** A node may carry `color` (a palette key): the working colour **from this node on**, in
+working order. It is stored only on the node where the colour changes, so a graph without colour
+changes is byte-identical to before. `colorOf(graph, id)` resolves a node's colour,
+`colorRuns(graph)` lists the maximal runs `{color?, first, last}`, `roundColors(graph)` the colour
+each round starts in (`app/src/core/graph/queries.ts`). The validator checks every `color` against
+`meta.palette` (`G_COLOR`).
+
+**Printing.** The printer writes the forms as read (`change to B`, `with B`, `Rnd 3 (B):`, `Rnd 3
+in B:`); US/UK conversion leaves them alone.
+
+**Legacy comments.** Before 3.10 the generators wrote colours as comments (`# Rnd 3: colour B
+(Sage)`, `# Rows 13-18: colour A (Oatmeal)`). Such comments are still comments (the graph has no
+colours). `migrateColorComments(text)` (`app/src/core/notation/migrate.ts`) upgrades them: each
+becomes a label colour on the round where it starts (`Rnd 3 (B):`), splitting a range label when
+the colour starts inside it; a comment it cannot place is kept and listed.
+
+### 3.11 Declared shape
+
+`shape: square` says what outline the piece is worked to; the corner check, the chart and the 3D
+view then look for exactly that many corners instead of guessing (spec/flatness.md "Declared
+shape").
+
+* `shape:` — `circle`, `triangle`, `square`, `pentagon`, `hexagon`, `heptagon`, `octagon`,
+  `rectangle`, or `polygon N` (also `N-gon`, 3 ≤ N ≤ 12). Anything else is `E_SYNTAX`.
+* `shape-from: Rnd N` — the first round of the polygon (circle-to-square: the squaring round).
+  Without it the start is found from the stitches. It needs a `shape:` header (`W_SHAPE`
+  otherwise), and must name a round worked in the round (`W_SHAPE` "the pattern has no round "Rnd
+  9"…", and the start is found from the stitches).
+* The headers are kept as written (`meta.shape`, `meta.shapeFrom`) and resolved into
+  `graph.shape = {n, rect?, from?}` (n = 0 for a circle; `from` = index into `graph.rounds`).
+* `shape: circle` turns corner detection off: every round is judged by the circle rule.
+* A declaration the stitches do not bear out is warning `W_SHAPE` at the header, saying what the
+  rounds do instead ("declared square but the rounds repeat 6 times, so the flatness check, chart
+  and 3D view judge it as a hexagon (detected) — check the corners or the shape: header."); the
+  piece is then judged as if undeclared.
+* Without a `shape:` header nothing changes: the conservative detector decides, as before.
+
 ## 4. Diagnostics
 
 Every diagnostic has `severity` (`error` | `warning` | `info`), `code`, `message`, and a source
@@ -359,7 +440,8 @@ Rnd 5, line 11 col 18: "next ch-3 sp" — the next space is a ch-5 sp (no ch-3 s
 
 Codes: `E_SYNTAX`, `E_UNKNOWN_STITCH`, `E_UNCLOSED_REPEAT`, `E_UNCLOSED_GROUP`, `E_ROUND_NUMBER`,
 `E_NO_TARGET`, `E_NO_SPACE`, `E_SPACE_LENGTH`, `E_NO_RING`, `E_NO_CHAIN`, `E_REPEAT_UNEVEN`,
-`E_COUNT_MISMATCH`, `E_AFTER_FASTEN_OFF`, `W_UNWORKED`, `W_UNKNOWN_HEADER`, `I_COUNT_UNVERIFIED`,
+`E_COUNT_MISMATCH`, `E_AFTER_FASTEN_OFF`, `E_UNKNOWN_COLOR` (3.10), `W_UNWORKED`, `W_UNKNOWN_HEADER`,
+`W_SHAPE` (3.11), `I_COUNT_UNVERIFIED`,
 `I_REDUNDANT_TURN`, `I_UNWORKED_TCH`. A pattern that grows past 50 000 nodes (e.g. a mistyped
 `ch 200000`) is `E_SYNTAX`: the largest crochet object on record has about 25 500 stitches, and a
 graph that size would freeze the chart and the 3D view. The compiler recovers per round where it can so that several errors are
@@ -392,7 +474,7 @@ These refine the sections above (full list: `app/src/core/notation/SPEC_NOTES.md
 
 ## 5. Out of scope for v0.1
 
-Colour changes and multiple yarns (a `colors:` header and `#` comments can describe a colour plan,
-but the graph does not record it), working into rounds other than the previous one (spike
+Carrying several yarns at once (tapestry crochet, fair isle) and where a colour is joined or
+fastened off (a change is recorded per node, 3.10), working into rounds other than the previous one (spike
 stitches, overlay crochet), joining motifs, short rows, Tunisian crochet, beads. The graph format
 has room for these (`into` may point at any node) but the notation does not express them yet.

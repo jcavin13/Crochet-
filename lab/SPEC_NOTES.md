@@ -258,7 +258,20 @@ N5) and the network takes its rest lengths from it:
   the round below the run is a regular n-gon of its own course length, its corner entries' centres
   at the vertices (its course springs follow the n-gon's chords, its magic-ring spokes the n-gon's
   centre). Detected in the corpus: the granny square and the hexagon motif. The generated mitred
-  square ends with a 2-sc-corner round, which the detector does not call a polygon: it keeps N1.
+  square ends with a 2-sc-corner round, which the unguided detector does not call a polygon: it
+  keeps N1 unless it declares its shape (below).
+  *Declared shape* (notation.md 3.11, spec/flatness.md v0.3 "Declared shape"): when the graph has
+  `graph.shape` (n ≥ 3), `detect_polygon` runs the guided detector (`guided_polygon`, a line-for-line
+  port of corners.ts `guidedPolygon`; `problem` texts are not ported). In a declared piece a round
+  without its n guided corners does not fall back to the unguided `corner_groups`: it carries the
+  corners of the round below, so the plain rounds of an alternate-round octagon keep the corner
+  positions. Undeclared graphs (every canonical fixture, the corpus) are laid out exactly as
+  before. References: `spec/fixtures/extra/granny_square_3` (3-round granny square),
+  `mitred_square` (2-sc corners in Rnd 6), `granny_octagon` (plain rounds 3–4); their
+  network.json pins the layout lab vs app and `tests/test_outline.py` / `guided.test.ts` assert
+  the same corner table. `mitred_square`'s region report shows a slight body curl (~0.155 against
+  0.15; `fixtures.REGIONS_KNOWN`), as every 6–8-round sc mitred square does here with or without
+  the declaration; its overall class is flat.
 * *N1 chain fraction*: rows and border rounds are left out of N1's circle-rule chain fraction in
   both sims (core/flatness now reports rho = 0 for border rounds; the lab's flatness mirror has no
   border rule).

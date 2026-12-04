@@ -39,8 +39,10 @@ warning says why.
 Every layer enumerates candidates over its free parameters (corner group `(a st, ch c, a st)` /
 `k sts in corner`, chains between, group size, stitches per chain, ±1 per side, stitch height…).
 `predict.ts` scores each with the closed forms of `core/flatness` — the same state handed round
-to round, and a mirror of the corner detector (`detectMirror`), so a candidate is judged by the
-rule that will judge the compiled motif. Score: within tolerance flatness counts little (0.3 at
+to round, and a mirror of the corner detector — guided (`guidedMirror`, what judges every polygon
+motif now that the text declares `shape:` / `shape-from:`, notation.md 3.11) and unguided
+(`detectMirror`, the fallback when the guided detector would not accept the plan) — so a candidate
+is judged by the rule that will judge the compiled motif. A circle motif declares `shape: circle`. Score: within tolerance flatness counts little (0.3 at
 the edge of tolerance) so the usual stitches and classic corners win; moving a parameter off its
 usual value costs its `dcost`; loose-loop and off-flat candidates rank after every flat one. The
 generator then compiles the text and checks it with the real `analyzeFlatness`, `detectPolygon`
@@ -66,27 +68,35 @@ round plus a cut stitch at each end); then one row per polygon round of the whol
 outermost stitch — so every full side gains what a side of the whole motif gains per round. The
 last rows are solved so the full edges end with the parent's stitches per side.
 
+**Colours** are part of the graph (notation.md 3.10): the `colors:` header (the blanket studio's
+format) and a colour label where a colour starts (`Rnd 3 (B):`, `Row 2 (C):`); `bands[].colorKey`
+is the colour each round starts in (= `colorOf` of its first node) and `yarnByColor` comes from
+the graph (`estimateYarn` without `colorOfRound`). `bands[].kind` (the layer id of the round, or
+of the row for half / quarter motifs, which carry `rounds` too) and `bands[].stitches`, and
+`edge.parts[].angleDeg` (direction of each side's outward normal, layout convention), are set by
+the generator.
+
 ## What cannot be expressed (notation v0.1)
 
 * layered 3D petals (working into an earlier round), spike stitches;
-* colour changes in the graph — colours are a `colors:` header and `# Rnd 3: colour B (Sage)`
-  comments (the blanket studio's format), and `yarnByColor` from `estimateYarn(colorOfRound)`;
 * joining motifs (join-as-you-go, seams) — the layout planner describes joins in words;
 * the centre of a half / quarter motif: rows cannot go round a ring, so a centre made of circle
   rounds is replaced by solid rows (the warnings say so); V-stitch rounds become solid rows.
 
 ## Limits (measured)
 
-* The corner detector needs two cornered rounds with sides: a 2-round polygon (and a 3-round one
-  starting with a granny ring) is judged as a circle and usually reads "ruffles". The planner
-  warns; `randomMotif` avoids granny starts below 4 rounds.
-* The detector leaves a counting turning chain out of its corner group, so a round that starts
-  `ch 4 (counts as dc, ch 1), dc in same sp` (corner `(dc, ch 1, dc)`) loses that corner; the
-  engine then starts that round with a non-counting chain instead of slip-stitch travel.
-* Granny, arch, crunch, moss and V-stitch rounds add far more than an octagon's corners can take
-  (an octagon needs ≈ 1.6 dc of growth per corner per round): `LayerInfo.sides` lists the shapes a
-  layer suits; random designs and suggestions keep to it.
-* V-stitch sides put a chain inside a group, which the detector reads as corners: such a round is
-  never last and never two in a row.
+* Every polygon motif declares its shape, so the checker finds its corners in guided mode: 2-round
+  polygons and 3-round granny starts are recognised (`randomMotif` offers granny starts at any
+  size), a counting turning chain belongs to the corner it starts (rounds start with slip-stitch
+  travel again), and V-stitch rounds may be last or repeated. Property test: 300 / 300 random
+  motifs flat in every round, the predictor agreeing with the checker on every round; 2 of them (a
+  plan the guided detector would not accept) fall back to the unguided detector and are judged
+  as circles.
+* Octagons: granny, moss, V-stitch, crunch, lace-arch and the plain / granny edges add more than
+  an octagon's corner takes in one round (≈ 0.83 × the round height per corner), so on an octagon
+  they offer **plain rounds** — the corner worked like the side, "corners increase every other
+  round" — and the solver alternates them with corner rounds (`LayerInfo.alternate`,
+  `params.corners: 'every' | 'plain'`; spec/flatness.md "Plain rounds"). Octagon property test:
+  ≥ 95 % flat (158 / 162 at the time of writing).
 * Rows are not judged by the flatness rule (no centre); half motifs inherit the parent's verdict.
 * Performance: a motif plans and compiles in 20–150 ms; a target solve 0.1–1 s.

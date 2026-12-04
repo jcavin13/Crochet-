@@ -11,7 +11,7 @@ import { useLibrary } from '@/store/library';
 import { forkTitle } from '@/store/text';
 import { useSettings } from '@/store/settings';
 import { NotationEditor, type NotationEditorHandle } from './NotationEditor';
-import { parse, print } from '@/core/notation';
+import { migrateColorComments, parse, print } from '@/core/notation';
 import { compile, stripSrc, type Terms } from '@/core/graph';
 import { DiagnosticsList, RoundsTable, type Hint } from './Panels';
 import { FlatnessCard } from './FlatnessCard';
@@ -89,6 +89,13 @@ function EditorView({ cur, onNew, newDialog }: { cur: ReturnType<typeof useCurre
     onChange(last.text);
     toast('Fix undone');
   }, [undo, onChange]);
+
+  // legacy colour comments ("# Rnd 3: colour B (Sage)", notation.md 3.10): offer to make them real changes
+  const legacyColors = useMemo(() => {
+    if (cur.readOnly || !/^\s*#.*colou?r\s+[A-Z]/im.test(cur.text) || !/^\s*colou?rs\s*:/im.test(cur.text)) return null;
+    const m = migrateColorComments(cur.text);
+    return m.migrated > 0 ? m : null;
+  }, [cur.text, cur.readOnly]);
 
   // symmetry defects as hints in the Problems list, positioned by the nodes' source spans
   const hints = useMemo<Hint[]>(() => {
@@ -206,6 +213,12 @@ function EditorView({ cur, onNew, newDialog }: { cur: ReturnType<typeof useCurre
                 <Card>
                   <h2 className="ed-side__title">Problems</h2>
                   <DiagnosticsList diagnostics={cur.diagnostics.filter((d) => d.code !== 'I_NO_COMPILER')} onJump={jump} compilerReady={compilerAvailable} hints={hints} />
+                  {legacyColors && (
+                    <div className="ed-flat__hint" role="note">
+                      <span>{legacyColors.migrated} colour {legacyColors.migrated === 1 ? 'change is' : 'changes are'} written as comments, so the chart, counter and yarn estimate do not see {legacyColors.migrated === 1 ? 'it' : 'them'}.</span>
+                      <Button size="sm" icon="check" onClick={() => applyFix(legacyColors.text, 'colour comments made colour changes')}>Make them colour changes</Button>
+                    </div>
+                  )}
                 </Card>
                 <Card>
                   <h2 className="ed-side__title">Stitch counts</h2>

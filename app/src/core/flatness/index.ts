@@ -292,7 +292,8 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
     // round's corners catch up
     // (only where that decides the verdict, so every other round reads exactly as before)
     let cupTol = tolK;
-    const noCornerInc = !!poly && (!poly.groups.has(round.index) || !!poly.plain?.includes(round.index));
+    // declared polygons only (guided detection): an undeclared piece is judged exactly as before
+    const noCornerInc = !!poly?.declared && (!poly.groups.has(round.index) || !!poly.plain?.includes(round.index));
     if (polygon && noCornerInc && !polygon.transition && !baseRound && Number.isFinite(needPrev) && polygon.need > needPrev && eMax < -tolK) {
       const own = polygon.need - needPrev;
       if (c - cPrev < 0.5 * own && eMax >= -(tolK + own / polygon.need)) { polygon.plain = true; cupTol = tolK + own / polygon.need; }

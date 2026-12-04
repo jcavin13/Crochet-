@@ -1,6 +1,6 @@
 # Open issues and decisions
 
-A running list, kept by the build. Newest state as of 2026-12-03. Closed items move to the bottom.
+A running list, kept by the build. Newest state as of 2026-12-04. Closed items move to the bottom.
 See also `docs/review.md` (independent review of Phase 1), `docs/decisions.md` (decisions already
 made) and `docs/roadmap.md` (planned phases).
 
@@ -10,8 +10,7 @@ made) and `docs/roadmap.md` (planned phases).
 |---|---|---|---|
 | D1 | **Licence for the code.** There is no LICENSE file; the repository is public. Until one is added, others can read the code but not legally reuse it. | Choosing a licence is the owner's call. | `docs/decisions.md` 21 |
 | D2 | **Change the general flatness rule?** It overstates the radius by 6–17 % when several stitches share one chain loop. Fixed only in the snowflake sizing so far. Changing it changes what the doily designer and the flatness band call "flat". | Affects every doily, the lab mirror and the golden reference files. | `docs/flatness_radius_note.md` |
-| D3 | **Should a square with plain `2 sc in next st` corners count as a polygon?** The corner detector is conservative and rejects it, so such squares (including the studio's own mitred square in its last round) are judged, charted and simulated as circles. | Loosening the detector risks treating ordinary increases in doilies as corners. | `spec/flatness.md` v0.2, `app/src/core/flatness/corners.ts` |
-| D6 | **Loosen the corner detector for small motifs?** It needs two cornered rounds with side stitches, so a 2-round polygon or a 3-round granny square is judged as a circle (reads "ruffles"); it also reads V-stitches on a side as extra corners, and drops a counting turning chain from its corner group. The motif generator works around all three. | Same trade-off as D3: a looser detector may mistake doily increases for corners; it also feeds the chart and the sim. | `app/src/core/flatness/corners.ts`, `app/src/core/motif/README.md` |
+| D7 | **Real joins: patterns as multi-piece projects?** Join-as-you-go, seams and borders round a joined piece are currently instructions in words. Making them checkable means a project of several pieces with join stitches between them: graph format, compiler, chart and both sims change. | The largest change since the original build; scope and priority are the owner's call. | `app/src/core/motif/layout/README.md` |
 | D4 | **Vintage public-domain corpus.** Not gathered: the build environment blocks gutenberg.org and archive.org. Needs those two hosts allowed for the environment. | Needs a network-settings change only the owner can make. | `data/README.md` section B |
 | D5 | **Where `next st` starts after a join.** Today it is the stitch the join went into; many crocheters read "sl st in next st" as the one after. | A notation-semantics change that would alter existing patterns' graphs. | `docs/decisions.md` 15 |
 
@@ -31,22 +30,23 @@ made) and `docs/roadmap.md` (planned phases).
 
 ### Blankets
 - **B1** — Not expressible in the notation: corner-to-corner (C2C), crab stitch (reverse sc), motif joins (described in words only).
-- **B2** — Colours are annotations beside the pattern, not part of the stitch graph.
 - **B3** — Above 50 000 stitches only a swatch is compiled and charted (size, counts and yarn stay exact). The stitch-by-stitch counter is offered up to 20 000 stitches.
 - **B4** — The studio's results panel does not list the 3D per-region verdict (body / sides / corners); the embedded 3D view shows it as one line. API: `regionShape()` / `SimView` `onStatus → status.regions`.
 - **B5** — Preview polish: borders look thin at blanket scale; shell and picot edges are drawn straight; granny-square preview is plain nested bands.
 - **B6** — The moss-stitch *swatch* puckers at its sides in 3D (the 6-row swatch's own edge fit is −12 %); the full blanket fits.
 
 ### Motif designer
-- **M1** — Joins and the border round a joined layout are instructions and estimates in words, not compiled or simulated (the notation cannot join pieces). Colours are annotations (B2).
-- **M2** — 10 of 300 random motifs are not flat in every round (4 two-round polygons — see D6 — and 1 triangle with a cluster row, each in two yarns).
-- **M3** — Octagons can only take about 1.6 dc of growth per corner per round: granny, lace-arch, crunch, moss, V-stitch and picot-edge rounds cannot lie flat on one and are not offered there.
+- **M1** — Joins and the border round a joined layout are instructions and estimates in words, not compiled or simulated (the notation cannot join pieces). Making joins real means patterns as multi-piece projects — a large change, waiting on D7.
 - **M4** — Half and quarter motifs (half hexagon, half-square triangle, half octagon, quarter square) are worked in rows: circle centres and V-stitch rounds fall back to solid rows; they carry the parent's flatness verdict; triangles and pentagons have no half. They are shown as text in the Design tab and as a clipped whole motif in the layout preview.
 - **M5** — Layered (3D) petals are not expressible (need working into an earlier round).
 - **M6** — Layout preview: texture hints are faint (granny squares read as nested bands); long assembly lists repeat per row.
 - **M7** — Design tab on a phone: a long scroll to reach the rounds list; yarn-and-hook choice sits inside the Size & edge panel; circle edges are 12-fold so an sc edge after dc rounds is solved to hdc.
-- **M8** — A V-stitch round is never last and never twice in a row (detector workaround, D6).
-- **M9** — Compiler oddity found by the generator: a chain written separately right after `ch 3 (counts as dc)` is read as part of the turning chain; merged "in each of next 2 ch-1 sps" re-targets a space meant to be passed over. Worked around in the generator, not fixed in the compiler.
+
+- **M10** — Generated granny octagons are flat by the numbers but crochet oddly ("3 dc in next st" mid-cluster, a lone dc wedged in, a corner worked into a cluster's middle stitch). Needs a designer's eye.
+- **M11** — 4 of 162 octagon motifs with alternate-round corners are not flat; one random octagon design is judged as a circle because the guided check rejects its plan.
+- **M12** — The guided corner check is lenient: it accepts a declared shape when corners are found in a third of the rounds.
+- **M13** — Counter shows a colour change as a banner on the step where the yarn changes, not as a step of its own (a separate step would shift saved progress).
+- **M14** — Motif drawing: lace arches are heavy at full size; mesh and granny are hard to tell apart at 40 px; the Layout tab's Select/Paint/Shape toolbar is below the fold on a phone.
 
 ### Chart
 - **C1** — Ripple rows are drawn flat rather than as zigzags.
@@ -57,7 +57,7 @@ made) and `docs/roadmap.md` (planned phases).
 
 ### 3D / physics
 - **P1** — The 3D view is a tendency, not a verdict: weak bending resistance makes it over-sensitive; it disagrees with the count rule on 4 of 16 corpus patterns (`docs/sim_corpus_report.md`). `tau_flat` was tuned on the fixtures.
-- **P2** — Circle-to-square still reads as cupping (A 0.37); the generated mitred square ruffles (see D3); a 22 cm hexagon can settle in a shallow fold.
+- **P2** — Circle-to-square still reads as cupping in 3D (A 0.31 at 40 cm, 0.29 at 60 cm; declaring the shape does not help — the squaring round is the problem). Rectangle-in-the-round reads "cup" (A 1.94): it gets no polygon reference layout. A 22 cm hexagon can settle in a shallow fold. The generated mitred square is now flat (A 0.02).
 - **P3** — No self-collision, gravity (except the optional "resting on a table" view) or stuffing: the sphere relaxes like an empty bag.
 - **P4** — Cross-machine: shape numbers differ by a few 1e-3 between CPUs; sphere and hyperbolic-plane agreement between the two sims is fragile (several stable states).
 
@@ -68,6 +68,7 @@ made) and `docs/roadmap.md` (planned phases).
 - **F4** — The fix assistant inherits F1 and can suggest a shorter chain than a designer would choose.
 
 ### Data, docs, infrastructure
+- **I6** — `app/scratch/` holds 21 leftover debugging files (144 KB) committed by an interrupted agent. A later agent was denied permission to delete them; left in place for the owner to remove or approve removal.
 - **I1** — Stitch parameters are nominal; no real swatch measured; the swatch photo tool is validated on synthetic photos only.
 - **I2** — Literature review: citations checked through search metadata; DOIs not resolved live. Unconfirmed items listed at the end of the review.
 - **I3** — `docs/screenshots/` is about 46 MB; the per-preset snowflake matrix is git-ignored and regenerated on demand.
@@ -75,6 +76,14 @@ made) and `docs/roadmap.md` (planned phases).
 - **I5** — Stiffness fitting is a stub (needs load tests).
 
 ## Closed
+
+- D3 / D6 (loosen the corner detector?) → resolved without loosening: an optional `shape:` header turns on guided corner detection; undeclared patterns behave exactly as before. Small motifs, 2-sc corners and V-stitch sides are recognised when declared; the Editor offers "mark it as a square". Motif flat rate 290/300 → 300/300.
+- B2 / M1 (colours were annotations) → colour changes are part of the notation and the stitch graph (`change to B`, `Rnd 3 (B):`); chart, counter, yarn-per-colour and the editor use them; old colour comments can be upgraded in one tap.
+- M3 (octagons could not take granny, moss, V-stitch…) → corners increase every other round; the polygon rule accepts plain rounds on declared polygons; 158/162 such octagons flat.
+- M8 (V-stitch rounds restricted) → restriction removed with the declared shape.
+- M9 (two compiler oddities) → not reproducible in the compiler; the spec wording was clarified and the generator's workaround removed.
+- M4 / M6 / M7 → half and quarter motifs are drawn; ten distinct textures; phone Design tab shows the rounds list without scrolling; assembly lists compressed.
+- `Row 2 (RS):` was read as a colour label → (RS)/(WS) are side markers again.
 
 - Snowflake 3D view was a tangle (user screenshot, `docs/feedback/`): arms modelled as two cords of different lengths → now one stiff cord; pinned to template; top-down view.
 - Blocking template too large on three presets (15–26 % stretch) → all presets ≤ 11 %.
