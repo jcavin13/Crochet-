@@ -197,7 +197,17 @@ class Printer {
 
   target(t: Target): string {
     const of = t.of ? (t.of.kind === 'it' ? ' of it' : ` of ${t.of.name}`) : '';
-    return `${t.prep} ${t.loop ? `${t.loop} of ` : ''}${this.place(t.place)}${of}`;
+    // an earlier round (notation.md 3.13)
+    const r = t.round;
+    const ref = !r ? '' : r.kind === 'of' ? ` of ${r.row ? 'Row' : 'Rnd'} ${r.n}` : ` ${r.n} ${r.row ? 'row' : 'rnd'}${r.n === 1 ? '' : 's'} below`;
+    const w = t.chain;
+    const ch = w === undefined ? '' : `${w === 'each' ? 'each' : w === 'middle' ? 'middle' : ordinal(w)} ch of `;
+    // "each st of Row 1 across": the extent after the round
+    const p = t.place;
+    if (r && p.kind === 'each' && p.extent) {
+      return `${t.prep} ${t.loop ? `${t.loop} of ` : ''}${ch}${this.place({ ...p, extent: undefined })}${of}${ref} ${extentText(p.extent)}`;
+    }
+    return `${t.prep} ${t.loop ? `${t.loop} of ` : ''}${ch}${this.place(t.place)}${of}${ref}`;
   }
 
   place(p: Place): string {
@@ -257,6 +267,10 @@ class Printer {
         return pl ? 'joins' : 'join';
       case 'all':
         return pl ? 'sts and sps' : 'st and sp';
+      case 'picot': {
+        const w = pl ? 'picots' : 'picot';
+        return u.chains !== undefined ? `ch-${u.chains} ${w}` : w;
+      }
     }
   }
 
@@ -270,6 +284,7 @@ class Printer {
       case 'st':
         return p.text === '' ? `${p.n}` : `${p.n} sts`;
       case 'type':
+        if (u.type === 'picot' && u.chains !== undefined) return `${p.n} ch-${u.chains} picot`;
         return `${p.n} ${u.type === 'popcorn' ? 'pc' : this.n(u.type)}`;
       case 'cl':
         return `${p.n} cl`;

@@ -52,7 +52,12 @@ export type Unit =
   /** The join between two pieces on an assembly's outline (spec/project.md 3): `sc in next join`. */
   | { kind: 'join' }
   /** `st and sp` / `sp and st`: any target, stitch or space (spec/project.md 3, border rounds). */
-  | { kind: 'all' };
+  | { kind: 'all' }
+  /**
+   * A picot of the round worked into (notation.md 3.13): `sc in next picot`, `join to next ch-5
+   * picot`, `sc in each picot around`. `chains` set for `ch-N picot`.
+   */
+  | { kind: 'picot'; chains?: number };
 
 export type Place =
   | { kind: 'ring' }
@@ -70,6 +75,18 @@ export type Place =
   /** `last corner of it` (explicit joins): the last target of that unit along the side. */
   | { kind: 'last'; unit: Unit };
 
+/**
+ * Working into a round other than the one just finished (notation.md 3.13):
+ *  - `of`: `sc in next st of Rnd 2` — the place is found in that round's target list, with a cursor
+ *    of its own (layered petals, free loops left by a FLO/BLO round);
+ *  - `below`: `sc in next st 2 rnds below` — a spike: the place is found in the round just finished
+ *    as usual (and consumed there), then the stitch goes down into what that target was worked
+ *    into, n − 1 rounds further down.
+ */
+export type RoundRef =
+  | { kind: 'of'; row: boolean; n: number; span: Span }
+  | { kind: 'below'; row: boolean; n: number; span: Span };
+
 /** `… of it` / `… of Motif 1` after a place (spec/project.md 3): the place is on the side chosen by `along`. */
 export type PlaceOf = { kind: 'it' } | { kind: 'piece'; name: string; span: Span };
 
@@ -79,6 +96,14 @@ export interface Target {
   place: Place;
   /** explicit joins (spec/project.md 3): the place lies on another piece's side */
   of?: PlaceOf;
+  /** the place lies in an earlier round (notation.md 3.13) */
+  round?: RoundRef;
+  /**
+   * One chain (or every chain) of the space or chain ring the place names (notation.md 3.13):
+   * `3rd ch of next ch-5 sp`, `middle ch of next ch-7 sp`, `each ch of ring`. The place is then
+   * `next` / `same` / `first` with a space unit, or `ring`.
+   */
+  chain?: number | 'middle' | 'each';
   span: Span;
 }
 
@@ -208,7 +233,7 @@ export interface CountPart {
 
 export type CountUnit =
   | { kind: 'st' }
-  | { kind: 'type'; type: BaseType | 'slst' | 'puff' | 'popcorn' | 'picot' | 'ch' }
+  | { kind: 'type'; type: BaseType | 'slst' | 'puff' | 'popcorn' | 'picot' | 'ch'; /** `6 ch-5 picots` (notation.md 3.13) */ chains?: number }
   | { kind: 'cl' }
   | { kind: 'spaces'; chains?: number }
   | { kind: 'group'; group: 'shell' | 'v' }

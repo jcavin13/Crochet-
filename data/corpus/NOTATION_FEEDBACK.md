@@ -406,3 +406,40 @@ prints "chain 5" at one corner where the other three have "chain 3" (kept as pri
   (Beeton D'Oyley 6, No. 4, Round 3) or with "a stitch of double crochet into the 1 chain" before
   the petal (D'Oyley 9, No. 3, Round 4) were rotated (V4/V9 "spiral starting at an offset", still
   open).
+
+---
+
+# Notation 3.13: what was added for the items above (2026-12-04)
+
+`spec/notation.md` 3.13 (additive; every corpus file and fixture compiles to the same graph as
+before). Examples: `spec/fixtures/extra/earlier/*.cro` (original designs, CC0), pinned by
+`app/src/core/notation/earlier.test.ts`.
+
+| Item | Now written as | Status |
+|---|---|---|
+| 1, V2 earlier round | `sc in next st of Rnd 1`, `sc in blo of next st of Rnd 6`, `(sc, ch 3, sc) in next ch-5 sp of Rnd 3`, `*sc in next sc of Rnd 3, ch 5* x8` (own cursor per earlier round; the round just finished is left alone and not warned) | done |
+| 1 spike / relief | `sc in next st 2 rows below`, `fpdc around next st 3 rnds below` (uses up the next stitch, then goes down what it was worked into) | done |
+| 2, V8 picots | `sc in next picot`, `sc in next ch-5 picot`, `sc in each picot around`, `join to next picot`, `sk next picot`; count `(6 ch-5 picots)` (item 6) | done (picots of the round worked into, or of an earlier round with `of Rnd N`) |
+| V3 single chains | `dc in 3rd ch of next ch-5 sp`, `sc in middle ch of next ch-7 sp`, `2 sc in each ch of ring` (chain ring), then `next ch` goes on along the same space or ring | done |
+| snowflake branches (issue S4) | `ch 9, ch-3 picot, sl st in 2nd ch from hook, sl st in next 2 ch, ch 4, sc in 2nd ch from hook, sc in next 2 ch, sl st in next 3 ch` — after the branch the cursor goes on down the spine; a round after the arms can work into the tip picots | done |
+| 5 taller stitches (trtr) | — | deferred: not automatic from a shared table. A new type needs `spec/stitches.json`, `stitch_params.json` (4 sets), `pattern.schema.json` stitchType, `yarn_defaults.json`, the chart symbols (`app/src/core/chart/symbols.ts`), the app yarn model (`app/src/core/yarn/model.ts`) and the lab's own tables (`lab/src/crolab/yarn.py` TCH/SIMPLE/TOGGABLE, `builders.py` STITCH_TCH) |
+
+Still open from the lists above: picots and chain loops of the *current* round ("join to the picot
+of the previous petal"), between two stitches (V9), the other side of a chain made in an earlier
+round (V9, Beeton D'Oyley 5 No. 4 and 9 No. 1), beginning clusters (7), smoothing slip stitch (8).
+
+Vintage ledger (`VINTAGE_NOTES.md`, both batches) — candidates whose recorded blocker 3.13 lifts:
+
+* **V2 earlier round — 13 entries**: batch 1 Beeton D'Oyley 5 Nos. 2 and 6, Lady's Crochet-Book
+  Rose Antimacassar (the rose; its joins stay V1), Kerzman No. VI Rosette, 1888 No. 21 Mat, Clark
+  No. 221; batch 2 Beeton D'Oyley 1 No. 2, No. 250 Daisy couvrette, Kerzman No. IX (one square,
+  "d.c. in relief" = `… rows below`), Priscilla Figs. 57-60 (4; still V6 "Continue with …").
+  About 9 become transcribable.
+* **V8 picot — 6 entries**: Priscilla Fig. 13, Fig. 98 (after its Fig. 97 wheel), 1888 No. 111
+  wheel and the wheel tidy's wheel (single motifs; their joins stay V1/J3), Beeton No. 276 (one
+  circle; sewing stays J2), Fig. 36 (one wheel; picot-to-picot joins between wheels stay open).
+* **V3 single chains — 3 entries**: Clark No. 210 (`tr in 1st ch of ring, tr in next 30 ch, …`),
+  Clark No. 240; Priscilla Fig. 56 stays blocked by its two-place dt (V9). The ten transcriptions
+  that wrote "2 dc into each loop" of a chain ring as `N dc in ring` can now be made faithful.
+* **Branches back to the spine**: Beeton No. 247 Stars in Crochet (one star; the arrangement stays
+  J1).

@@ -187,3 +187,18 @@ throughout)` / `(… throughout)`; `puff st`, `slip st`, `N-dc bobble`, `magic l
   `Nth <unit>` and `last <unit>` need it.
 * A copy's last round changed by join-as-you-go skips chain-space count checks (the definition's
   own compile checked them); stitch counts are still checked.
+
+## Earlier rounds, picots, single chains (notation.md 3.13)
+
+32. **Picot entries only where asked.** A round's target lists include picots only when the round
+    itself works into or skips a picot (`itemsUsePicots`). Every other round sees the lists exactly
+    as before, so positions (closing-arc rule, W_UNWORKED) of existing patterns are unchanged.
+33. **`of Rnd N` swaps the cursor.** The compiler resolves the place with the round's cursor fields
+    replaced by that round's own cursor (`withCursor`), so every unit and extent works unchanged;
+    `same st` afterwards is the place just used, wherever it was. The round just finished named
+    explicitly is the ordinary cursor, except for `first`.
+34. **Spine stack.** `Nth ch from hook` on a new chain run of the round, while the chain cursor has
+    chains left, pushes that cursor; it is popped when the branch is used up, and dropped as soon as
+    the round takes a target from its list again. A run closed by a picot and then addressed from
+    the hook (`ch 9, ch-3 picot, sl st in 2nd ch from hook`) was a chain space before; now it is a
+    plain chain (no corpus file or fixture had this).

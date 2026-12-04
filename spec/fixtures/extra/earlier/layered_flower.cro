@@ -1,0 +1,16 @@
+# Notation 3.13 example (original design, CC0): a two-layer flower. The petals of Rnd 2 are worked
+# in the front loops of Rnd 1; Rnd 3 goes behind them into the free back loops of Rnd 1, and Rnd 5
+# behind the second layer into the sc of Rnd 3.
+title: Layered flower
+terms: US
+yarn: dk-3
+hook: 4.0mm
+source: original (notation.md 3.13 example)
+license: CC0-1.0
+
+Rnd 1: mr, ch 1, 8 sc in ring, join. (8)
+Rnd 2: *(sc, ch 2, dc, ch 2, sc) in flo of next st* x8, join. (24 sts, 16 ch-2 sps)
+Rnd 3: *sc in blo of next st of Rnd 1, ch 4* x8, join. (8 sc, 8 ch-4 sps)
+Rnd 4: *(sc, hdc, 3 dc, hdc, sc) in next ch-4 sp* x8, join. (56)
+Rnd 5: *sc in next sc of Rnd 3, ch 5* x8, join. (8 sc, 8 ch-5 sps)
+Rnd 6: *(sc, hdc, 5 dc, hdc, sc) in next ch-5 sp* x8, join, fasten off. (72)

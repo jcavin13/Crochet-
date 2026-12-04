@@ -52,7 +52,7 @@
   "$defs": {
     "stitchType": {"enum": ["ch", "slst", "sc", "hdc", "dc", "tr", "dtr", "puff", "popcorn", "picot"]},
     "anchor": {
-      "description": "What one leg of a stitch is worked into: exactly one of node (a stitch top or an individual chain; optionally a row end or the unused loops of a chain, see part) or space (chain space / ring).",
+      "description": "What one leg of a stitch is worked into: exactly one of node (a stitch top, an individual chain or a picot; optionally a row end or the unused loops of a chain, see part) or space (chain space / ring). Usually in the previous round; notation.md 3.13 also anchors in earlier rounds (layered petals, free loops, spike stitches).",
       "oneOf": [
         {"type": "object", "required": ["node"], "additionalProperties": false, "properties": {
           "node": {"type": "integer", "minimum": 0},

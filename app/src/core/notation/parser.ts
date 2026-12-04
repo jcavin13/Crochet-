@@ -543,6 +543,7 @@ class RoundParser {
     if (/^(puff|puffs|puff sts|puff st|puff stitches)$/.test(s)) return { kind: 'type', type: 'puff' };
     if (/^(pc|pcs|popcorn|popcorns|pop|pops)$/.test(s)) return { kind: 'type', type: 'popcorn' };
     if (/^(picot|picots|p|ps)$/.test(s)) return { kind: 'type', type: 'picot' };
+    if ((m = /^ch-?\s?(\d+)[- ](picot|picots)$/.exec(s))) return { kind: 'type', type: 'picot', chains: parseInt(m[1], 10) };
     if (/^(shell|shells)$/.test(s)) return { kind: 'group', group: 'shell' };
     if (/^(v-?\s?sts?|vsts?|v-stitch(es)?|vs)$/.test(s)) return { kind: 'group', group: 'v' };
     if (/^(sl st|sl sts|slip sts?)$/.test(s)) return { kind: 'type', type: 'slst' };
@@ -1128,6 +1129,7 @@ class RoundParser {
       if (this.isWord(this.peek(), 'of')) this.i++;
     }
     let place: Place;
+    this.chainOf = undefined;
     if (loop && (!this.peek() || this.isSep(this.peek()))) {
       place = { kind: 'next', unit: { kind: 'st' } }; // "sc in blo" == "sc in blo of next st"
     } else {
@@ -1135,8 +1137,21 @@ class RoundParser {
     }
     const target: Target = { prep, place, span: this.spanFrom(start) };
     if (loop) target.loop = loop;
+    if (this.chainOf !== undefined) target.chain = this.chainOf;
+    this.chainOf = undefined;
+    // an earlier round (notation.md 3.13): "… of Rnd 2" / "… 2 rnds below"
+    const ref = place.kind === 'fromHook' || place.kind === 'topOf' ? undefined : this.tryRoundRef();
+    if (ref) {
+      target.round = ref;
+      // "sc in each st of Row 1 across": the extent may follow the round
+      if (place.kind === 'each' && !place.extent) {
+        const ext = this.tryExtent();
+        if (ext) place.extent = ext;
+      }
+      if (place.kind === 'nth' || place.kind === 'last') this.fail(`"of it" (or "of Motif 1") — "${place.kind === 'last' ? 'last' : ordinal(place.n)} …" names a place along another piece's side`);
+      if (ref.kind === 'below' && place.kind === 'ring') this.fail('a stitch or space after "in" — a ring has nothing below it');
     // explicit joins (spec/project.md 3): "sl st in next sp of it" / "… of Motif 1"
-    if (this.isWord(this.peek(), 'of') && place.kind !== 'ring' && place.kind !== 'fromHook' && place.kind !== 'topOf') {
+    } else if (this.isWord(this.peek(), 'of') && place.kind !== 'ring' && place.kind !== 'fromHook' && place.kind !== 'topOf') {
       this.i++;
       if (this.isWord(this.peek(), 'it')) { this.i++; target.of = { kind: 'it' }; }
       else {
@@ -1151,8 +1166,68 @@ class RoundParser {
     return target;
   }
 
+  /** Round words for "of Rnd 2" / "2 rnds below" (notation.md 3.13): true = rows, false = rounds. */
+  private roundWord(t: Token | undefined, plural: boolean): boolean | undefined {
+    if (!t || t.kind !== 'word') return undefined;
+    const sing = ['rnd', 'round', 'row', 'r'];
+    const pl = ['rnds', 'rounds', 'rows'];
+    if (!(plural ? [...sing, ...pl] : sing).includes(t.low) || t.low === 'r' && plural) return undefined;
+    return t.low.startsWith('row');
+  }
+
+  /** `of Rnd 2` / `of Row 3` / `2 rnds below` / `3 rows below` after a place (notation.md 3.13). */
+  private tryRoundRef(): Target['round'] {
+    const start = this.i;
+    if (this.isWord(this.peek(), 'of') && this.isInt(this.peek(2))) {
+      const row = this.roundWord(this.peek(1), false);
+      if (row !== undefined) {
+        const n = this.peek(2)!.value!;
+        this.i += 3;
+        return { kind: 'of', row, n, span: this.spanFrom(start) };
+      }
+    }
+    if (this.isInt(this.peek()) && this.isWord(this.peek(2), 'below')) {
+      const row = this.roundWord(this.peek(1), true);
+      if (row !== undefined) {
+        const n = this.peek()!.value!;
+        this.i += 3;
+        if (n < 1) {
+          this.err('E_SYNTAX', `"${n} ${row ? 'rows' : 'rnds'} below" — expected at least 1 (1 = the ${row ? 'row' : 'round'} just finished, 2 = the one below it).`, this.spanFrom(start));
+          throw new ParseError();
+        }
+        return { kind: 'below', row, n, span: this.spanFrom(start) };
+      }
+    }
+    return undefined;
+  }
+
+  /**
+   * After a `ch` unit: `… of next ch-5 sp` / `… of ring` makes the place one chain (or each chain)
+   * of that space (notation.md 3.13). Called with the cursor on "of".
+   */
+  private tryChainOf(which: number | 'middle' | 'each'): Place | undefined {
+    if (!this.isWord(this.peek(), 'of') || !this.isWord(this.peek(1), 'next', 'same', 'first', 'ring')) return undefined;
+    this.i++;
+    const inner = this.parsePlace(false);
+    const ok = inner.kind === 'ring' ||
+      ((inner.kind === 'next' || inner.kind === 'same' || inner.kind === 'first') && inner.unit.kind === 'space' && (inner.kind !== 'next' || (inner.n ?? 1) === 1));
+    if (!ok) this.fail('a chain space or ring after "ch of", as in "dc in 3rd ch of next ch-5 sp" or "sc in each ch of ring"');
+    this.chainOf = which;
+    return inner;
+  }
+
+  /** set by tryChainOf for the target being parsed: the place is one chain (or each chain) of it */
+  private chainOf?: number | 'middle' | 'each';
+
   private parsePlace(forJoin: boolean): Place {
     const t = this.peek();
+    // "middle ch of next ch-7 sp" (notation.md 3.13)
+    if (this.isWord(t, 'middle', 'center', 'centre') && this.isWord(this.peek(1), 'ch', 'chain') && this.isWord(this.peek(2), 'of')) {
+      this.i += 2;
+      const p = this.tryChainOf('middle');
+      if (p) return p;
+      this.fail('a chain space or ring after "middle ch of", as in "sc in middle ch of next ch-5 sp"');
+    }
     if (!t) this.fail('where to work, as in "in next st" or "in ring"');
     if (this.isWord(t, 'ring')) { this.i++; return { kind: 'ring' }; }
     if (this.isWord(t, 'same')) {
@@ -1193,6 +1268,10 @@ class RoundParser {
       if (this.isInt(this.peek())) { n = this.peek()!.value!; this.i++; }
       const u = this.tryUnit();
       if (!u || u.kind === 'any') this.fail('"st", "sp" or "ch" after "each"');
+      if (u!.kind === 'ch' && n === undefined) {
+        const p = this.tryChainOf('each');
+        if (p) return p;
+      }
       const place: Place = { kind: 'each', unit: u! };
       if (n !== undefined) place.n = n;
       const ext = this.tryExtent();
@@ -1205,6 +1284,14 @@ class RoundParser {
       if (this.isWord(this.peek(), 'ch', 'chain') && this.isWord(this.peek(1), 'from') && this.isWord(this.peek(2), 'hook')) {
         this.i += 3;
         return { kind: 'fromHook', ordinal: ord };
+      }
+      // "3rd ch of next ch-5 sp" (notation.md 3.13)
+      if (this.isWord(this.peek(), 'ch', 'chain') && this.isWord(this.peek(1), 'of')) {
+        const save0 = this.i;
+        this.i++;
+        const p = this.tryChainOf(ord);
+        if (p) return p;
+        this.i = save0;
       }
       // "3rd sp of it" (explicit joins, spec/project.md 3)
       const save = this.i;
@@ -1322,10 +1409,16 @@ class RoundParser {
       return { kind: 'all' };
     }
     if (SPACE_WORDS.has(w)) { this.i++; return { kind: 'space', word: w.startsWith('l') ? 'loop' : 'sp' }; }
+    // picots as targets (notation.md 3.13): "next picot", "next ch-5 picot", "each picot around"
+    if (w === 'picot' || w === 'picots') { this.i++; return { kind: 'picot' }; }
     if (CH_WORDS.has(w)) {
       const t1 = this.peek(1);
       const t2 = this.peek(2);
       const t3 = this.peek(3);
+      if (this.isPunct(t1, '-') && this.isInt(t2) && this.isWord(t3, 'picot', 'picots')) {
+        this.i += 4;
+        return { kind: 'picot', chains: t2!.value! };
+      }
       if (this.isPunct(t1, '-') && this.isInt(t2) && this.isSpaceWord(t3)) {
         this.i += 4;
         return { kind: 'space', chains: t2!.value!, word: t3!.low.startsWith('l') ? 'loop' : 'sp' };

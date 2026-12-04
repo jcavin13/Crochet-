@@ -1,0 +1,16 @@
+# Notation 3.13 example (original design, CC0): a flat swatch with spike stitches worked into the
+# rows two and three rows below.
+title: Spike stripes swatch
+terms: US
+yarn: worsted-4
+hook: 5.0mm
+source: original (notation.md 3.13 example)
+license: CC0-1.0
+
+Foundation: ch 11.
+Row 1: sc in 2nd ch from hook, sc in each ch across. (10)
+Row 2: ch 1, sc in each st across. (10)
+Row 3: ch 1, *sc in next st, sc in next st 2 rows below* x5. (10)
+Row 4: ch 1, sc in each st across. (10)
+Row 5: ch 1, *sc in next st 3 rows below, sc in next st* x5. (10)
+Row 6: ch 1, sc in each st across, fasten off. (10)

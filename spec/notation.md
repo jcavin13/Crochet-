@@ -1,4 +1,4 @@
-# Crochet notation (`.cro`) — grammar and semantics, v0.1 (+ border extension 3.9, colour changes 3.10, declared shape 3.11, multi-piece patterns 3.12)
+# Crochet notation (`.cro`) — grammar and semantics, v0.1 (+ border extension 3.9, colour changes 3.10, declared shape 3.11, multi-piece patterns 3.12, earlier rounds, picots and single chains as targets 3.13)
 
 This is the text notation the editor, corpus and fixtures use. It is deliberately close to how
 patterns are written in English (US terms by default) but is strict enough to compile
@@ -489,6 +489,88 @@ chain      += "ch" , INT , "(" , [ "a" ] , ( "loop" | "lp" | "arch" | "ch-" , IN
 The `join:` header names the default seam method. A file without project lines is a single-piece
 pattern and compiles exactly as before.
 
+### 3.13 Earlier rounds, picots and single chains as targets (extension to v0.1)
+
+Layered petals, free loops left by a FLO/BLO round, spike stitches, "sc in picot" and "dc in the
+3rd ch of the loop" all work into something other than the next entry of the round just finished.
+Every form below is a **suffix or prefix of a place**, so it works wherever a place does (stitches,
+groups, decreases, joins, skips, repeats `…* around`). A file that uses none of them compiles
+exactly as before.
+
+```
+target     += … , [ roundref ] ;
+roundref    = "of" , ( "Rnd" | "Round" | "R" | "Row" ) , INT              (* of Rnd 2: that round's own cursor *)
+            | INT , ( "rnd" | "rnds" | "round" | "rounds" | "row" | "rows" ) , "below" ;   (* spike *)
+place      += ( ORDINAL | "middle" | "center" | "centre" | "each" ) , "ch" , "of" , chplace ;
+chplace     = "ring" | ( "next" | "same" | "first" ) , [ "ch" , "-" , INT ] , ( "sp" | "loop" | … ) ;
+unit       += [ "ch" , "-" , INT ] , ( "picot" | "picots" ) ;
+countunit  += "ch" , "-" , INT , ( "picot" | "picots" ) ;
+```
+
+**An earlier round: `… of Rnd N`.** `sc in next st of Rnd 1`, `sc in blo of next st of Rnd 6`,
+`(sc, ch 3, sc) in next ch-5 sp of Rnd 3`, `*sc in next sc of Rnd 3, ch 5* x8`. The place is looked
+up in the target list of round N (stitches and chain spaces, 3.3), with a **cursor of its own** for
+this round: it starts before the first entry of round N, in this round's direction (the list is
+walked backwards after an odd number of turns since round N), and every unit, `next`, `each … around`,
+`same`, `sk`, works on it as on the ordinary cursor. The ordinary cursor into the round just finished
+does not move. `Rnd N` / `Row N` names a round of this piece made before this one (a `Rnd` when
+both kinds have that number, the most recent one); naming this round or a later one is
+`E_NO_TARGET` ("that is this round"; "Rnd 5 has not been worked before Rnd 3"). Naming the round
+just finished is the same as leaving the suffix out, except for `first`: `first st of Rnd 2` /
+`first picot of Rnd 2` / `first ch of Rnd 2` is the first one of that round in its working order
+(without the suffix, `first st` is this round's, 3.3). `same st` afterwards means the place just used,
+in whichever round it was. Typical uses:
+
+* layered (Irish-rose) petals: `Rnd 2: *(sc, ch 2, dc, ch 2, sc) in flo of next st* x8, join.`
+  then `Rnd 3: *sc in blo of next st of Rnd 1, ch 4* x8, join.` — behind the petals, into the free
+  back loops of Rnd 1 (the `blo` goes on the new stitch's `loop`, as in 3.1);
+* Victorian "1 double crochet over the double crochet in 1st round": `sc in next st of Rnd 1`.
+
+A round that works **only** into earlier rounds is not warned for leaving the round just finished
+unworked (`W_UNWORKED`); stitches of round N that it leaves are never warned about.
+
+**A spike: `… N rnds below`.** `sc in next st 2 rows below` finds the place in the round just
+finished exactly as `sc in next st` would (and uses it up there: the stitch hides it), then goes
+down into what that target was worked into, N − 1 times (its first leg, or the base of a counting
+turning chain). `1 rnd below` is the ordinary place. Going down from a chain space, a ring, a chain
+or a picot (which have nothing under them) is `E_NO_TARGET` ("use fewer rows").
+
+**Picots as targets.** In a round that works into a picot (`sc in next picot`, `sc in each picot
+around`, `join to next picot`, `sk next ch-5 picot`, `dc in picot` = `in next picot`), the picots of
+the round(s) it works into are entries of their target lists, in working order, like spaces:
+`next picot` passes over stitches and spaces, `next st` and `next sp` pass over picots,
+`next ch-5 picot` passes over picots of other lengths. Picots still do not count as stitches (3.3,
+3.8); in other rounds the lists are exactly as before. The anchor is `{node: p}`, the picot node. At
+the end of such a round, picots left after the cursor are counted by `W_UNWORKED` like stitches.
+Count annotations accept `ch-N picot(s)` (`(6 ch-5 picots)`) besides `picot(s)`.
+
+**One chain of a space or chain ring.** `dc in 3rd ch of next ch-5 sp`, `sc in middle ch of next
+ch-7 sp` (the middle one; of an even number, the later of the two middle ones),
+`sl st in 2nd ch of same sp`, `2 sc in each ch of ring` (a ring made with `ch N, join to form ring`;
+a magic ring has no chains: `E_NO_CHAIN`). The space is found as `next sp` / `same sp` would find it
+(it is used up on the cursor); the chains are counted in this round's direction; the anchor is the
+chain node. Afterwards `next ch` goes on along the same space. Too few chains is `E_NO_CHAIN`.
+
+**Back to a chain spine after a branch.** Within a round, `Nth ch from hook` on a new chain while
+the chains of an earlier one (the *spine*) are not yet all worked keeps the spine: when the
+branch's chains are used up, `next ch` / `each ch across` go on down the spine where they left off.
+So a snowflake arm with a side branch reads as worked:
+`ch 9, ch-3 picot, sl st in 2nd ch from hook, sl st in next 2 ch, ch 4, sc in 2nd ch from hook,
+sc in next 2 ch, sl st in next 3 ch, …` (the last `sl st`s are on the spine). Working into the
+target list again (`sc in next st`) ends the spine. A chain run closed by a picot at its tip and then
+addressed from the hook is a plain chain, not a chain space.
+
+**Graph.** No new fields: anchors are `{node}` / `{space}` as before, pointing at a node or space of
+an earlier round, at a picot node, or at a chain of a chain space. An anchor more than one round
+back is legal; the validator keeps warning about it (`G_ANCHOR_ROUND`, a warning), since generators
+rarely mean it. `describeNode` adds the round ("sc blo in sc of Rnd 1").
+
+**Not covered.** Working into a picot or a chain loop of the *current* round ("join to the picot of
+the previous petal"), between two stitches ("d between 5th and 6th t"), the other side of a chain
+made in an earlier round, and stitches taller than dtr (trtr = UK quadruple treble: a new stitch
+type in `stitches.json`, `stitch_params.json`, the chart symbols, the yarn model and the lab's
+tables; see `data/corpus/NOTATION_FEEDBACK.md` item 5).
+
 ## 4. Diagnostics
 
 Every diagnostic has `severity` (`error` | `warning` | `info`), `code`, `message`, and a source
@@ -541,6 +623,6 @@ These refine the sections above (full list: `app/src/core/notation/SPEC_NOTES.md
 ## 5. Out of scope for v0.1
 
 Carrying several yarns at once (tapestry crochet, fair isle) and where a colour is joined or
-fastened off (a change is recorded per node, 3.10), working into rounds other than the previous one (spike
-stitches, overlay crochet), joining motifs other than on whole sides of their last round (3.12), short rows, Tunisian crochet, beads. The graph format
-has room for these (`into` may point at any node) but the notation does not express them yet.
+fastened off (a change is recorded per node, 3.10), working into picots or chain loops of the current round
+and between two stitches (3.13 covers earlier rounds, spikes, picots and single chains of the round before), joining motifs other than on whole sides of their last round (3.12), short rows, Tunisian crochet, beads, stitches taller than dtr. The graph format
+has room for most of these (`into` may point at any node) but the notation does not express them yet.

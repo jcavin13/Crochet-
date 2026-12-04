@@ -160,6 +160,7 @@ function entryAnchorOf(e: Entry) {
     case 'rowEnd': return { node: e.node, part: 'side' as const };
     case 'base': return { node: e.node, part: 'base' as const };
     case 'join': return { node: e.node };
+    case 'picot': return { node: e.node };
   }
 }
 
@@ -234,7 +235,11 @@ export function describeNode(graph: Graph, id: number, opts: QueryOptions = {}):
   const describe = (a: ResolvedAnchor) => {
     if (a.kind === 'node' && a.part === 'side') return `row end of ${graph.rounds[a.node.round]?.label ?? 'a row'}`;
     if (a.kind === 'node' && a.part === 'base') return 'unused loop of foundation ch';
-    return a.kind === 'space' ? describeSpace(a.space) : describeTargetNode(graph, n, a.node, terms);
+    const text = a.kind === 'space' ? describeSpace(a.space) : describeTargetNode(graph, n, a.node, terms);
+    // an earlier round (notation.md 3.13): "sc blo in sc of Rnd 1"
+    const r = a.kind === 'space' ? a.space.round : a.node.round;
+    const own = graph.rounds[n.round], there = graph.rounds[r];
+    return r < n.round - 1 && there && (own?.piece ?? 0) === (there.piece ?? 0) ? `${text} of ${there.label}` : text;
   };
   // a corner of a border round: "sc in corner (2 of 3)"
   const corner = cornerOf(graph, n);

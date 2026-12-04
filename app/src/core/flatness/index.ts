@@ -497,7 +497,7 @@ function borderRounds(graph: Graph, params: ParamSet, nominal: number): Map<numb
       if (e.kind === 'stitch') return W(graph.nodes[e.node]);
       if (e.kind === 'space') return spaceW.get(e.space) ?? graph.spaces[e.space].chains.length * (edge ? colW(lastRow) : wch);
       if (e.kind === 'base') return colW(firstRow);
-      if (e.kind === 'join') return 0;
+      if (e.kind === 'join' || e.kind === 'picot') return 0;
       return rowH(e.row);
     };
     const at = new Map(list.map((e, i) => [entryKey(e), i] as [string, number]));
