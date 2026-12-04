@@ -153,7 +153,9 @@ Rules E1–E6 (`crolab/embedding.py` docstring, normative):
 * **E2L** layered pieces (rounds worked *behind*, notation.md §3.13: Irish-rose tiers, "1 dc into the
   dc of the 1st round"). Round r ≥ 2 is *behind* when it has counting stitches worked into something
   and every one of them is worked only into rounds before r − 1 (a node anchor that is not a `part`,
-  or a chain space that is not a ring; the chart's `behind` rounds, from the graph alone:
+  or a chain space that is not a ring; a stitch worked back along a chain of round r itself — a
+  spine's return stitch — is left out of the test, so a round of leaves standing on round r − 3 is
+  behind: Kerzman's Rosette No. VI Rnd 6; the chart's `behind` rounds, from the graph alone:
   `core/sim/layers.ts`, `crolab.embedding.round_layers`). A behind round starts a new *tier*; tier(r)
   = the number of behind rounds ≤ r (a spike among ordinary stitches starts none). A behind round is
   drawn where it is worked: its circle at R0 = the mean over its stitches of (radius of the mean of
@@ -167,6 +169,30 @@ Rules E1–E6 (`crolab/embedding.py` docstring, normative):
   is drawn with the round of its first stem chain (a petal opening a spiral round has its base, the
   stitch before its chain, in the round before — before 2026-12-04 it was drawn with that round and
   then overwritten, all its chains on one point).
+* **E4b** leaves (notation.md §3.13 "other side of next N ch of Rnd k"). A spine some node of a later
+  round works into on the other side of its stem or tip chains (`{node, part: "base"}`) is a *leaf*:
+  its stem is the midrib, its return stitches (+t in the N5 frame: the side the round runs to) the
+  first side, the other side of its chains the second side (−t). (a) The round that makes leaves
+  takes no room on its circle for them: its course coordinate is recomputed over its other nodes
+  only (their course rest lengths, normalised to the circle), so the stitch closing a leaf follows its
+  base. (b) In a later round, a node every leg of which goes into one leaf — the other side of a stem
+  chain (outward normal (0, −1) in the leaf frame), of a tip chain (away from the last stem chain),
+  a return stitch (away from the midrib), or the stitch the leaf stands on / a stitch of the leaf's
+  round worked into that one (where it is drawn, normal (0, −1)) — stands its height out from its
+  anchors along their normals, in the leaf frame: the second side mirrors the first. A run of
+  consecutive nodes worked into the same place (`3 sc in other side of next ch` round the tip) is
+  fanned, normals turned by (j − (m − 1)/2)·Δ, Δ = min(w/h, π/m). The round's other non-chain nodes
+  keep their radius and turn to the angle of the mean of their anchors. Its chain loops with such a
+  foot are drawn straight between their feet (the course neighbours, cyclic), then loop by loop as an
+  E3a taut bump to the outside of the course (right of the working direction for σ = +1), the bump
+  halved (≤ 8 times, then straight) while it crosses another course segment of the round. (c) A node
+  of a later round worked into a node drawn on a leaf (a leaf's own nodes, the nodes of (b) and their
+  loops) inherits, for that anchor, dev = |x_a| + h_i − R0 (it stands its height outside where the
+  anchor is drawn, not the anchor's dev on its own circle); a node with no anchor in another course
+  whose anchors drawn before it in its own course carry such a deviation takes theirs (`dc in first
+  st` closing a round). Pieces without a leaf are drawn exactly as before. (Before: the second side
+  was drawn on the round's circle, inside the leaf, and every stitch worked into a leaf "inside what
+  it is worked into"; `docs/blocking_research.md` §9.)
 * **E5** magic-ring particles at the centre; every remaining particle by the harmonic (Tutte /
   force-density) solve over all springs with weights k/L, the placed ones fixed, plus a 1e-9 pull to
   the centroid of the placed ones (an exact sparse solve in the lab, conjugate gradients to 1e-14 in
@@ -188,8 +214,8 @@ Rules E1–E6 (`crolab/embedding.py` docstring, normative):
   round the outline follows (before: by none, so the piece kept the outline's own turn, 45° off).
 
 Fold-free check (`embedding_issues`): no two course segments of one course cross (spines and pointed
-loops left out); every stitch-counting node of a circular piece lies at least as far from the centre
-as the mean of its anchors. Holds on every fixture and corpus pattern except Rnd 1 of the granny
+loops left out; the second side of a leaf is in its round's course and counted); every stitch-counting
+node of a circular piece lies at least as far from the centre as the mean of its anchors. Holds on every fixture and corpus pattern except Rnd 1 of the granny
 square and the hexagon motif (a turning chain across the first segment, from E5).
 
 ### 7.2 Pins
@@ -198,7 +224,10 @@ From the reference embedding (`select_pins`): circular pieces — the *pinned ro
 travel stitches (the last round made; in a layered piece (E2L) the round whose non-travel nodes reach
 furthest from the centre on average, ties the later: a blocker pins the outermost tier, wherever in the
 working order it was made, and the tiers inside it are held by it, not pinned); its structural repeat count n (the largest n for which the round's stitch signatures
-repeat with period L/n, ≤ 5 % mismatches, reduced to ≤ 64); the *points* are the nodes at the offset
+repeat with period L/n, ≤ 5 % mismatches, reduced to ≤ 64; a leg is S into a space, B into the other
+side of a chain, N into a node; in a piece with leaves (E4b) a stitch whose first leg goes into a chain
+space also carries the legs of the space's two feet, so the loops up a leaf, over its tip and between
+leaves differ and the points are the leaf tips); the *points* are the nodes at the offset
 within the repeat with the largest mean radius, the *valleys* at the smallest; targets exactly
 symmetric: angle θ0 + q·sgn·2π/n at the mean radius (θ0 the circular mean). Valleys are pinned in mode
 `valleys`, or in `auto` when (r_points − r_valleys)/r_points > `deep_relief` and, in a layered piece,
@@ -237,8 +266,10 @@ share of the chart size and where the pins come taut ("pinned out to 103 % of th
 at ≤ 85 %"; "… the smallest tried; it comes taut smaller still" when s* = s_n = s_min).
 
 * **will not block flat** — C(s_max) > compression_tol ("Rnd k stays N % too full even when pinned
-  out: it would ruffle"); or more than `fold_tol` of a round's fabric course segments cross in the
-  pinned state ("folds over itself"); or needed > `t2` ("would have to stretch N %: it would cup", or
+  out: it would ruffle"); or more than `fold_tol` of a judged round's fabric course segments cross in
+  the pinned state ("folds over itself"; a round worked into a ring is not judged here either: 24 sc
+  in a ch-8 ring bunch on it, a compliance the network lacks — the White fringe wheel's Rnd 1, 30 %
+  crossed, was reported as a fold before 2026-12-04); or needed > `t2` ("would have to stretch N %: it would cup", or
   "the edge would have to be pinned out N %");
 * **firm pinning** — t1 < needed ≤ t2;
 * **blocks flat** — otherwise.

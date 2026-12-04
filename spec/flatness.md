@@ -1,4 +1,4 @@
-# Analytic flatness check, v0.3 (v0.2 + declared shape and plain rounds)
+# Analytic flatness check, v0.4 (v0.3 + the circle rule recalibrated on vintage doilies)
 
 A fast, closed-form prediction per round — no simulation — of whether a piece worked in the
 round lies flat, cups (too few stitches: positive curvature) or ruffles (too many: negative
@@ -18,9 +18,17 @@ Three rules, chosen per round from the graph alone (`RoundFlatness.shape`):
 sim's reference layout — `lab/src/crolab/outline.py` — but not the polygon flatness rule.)
 The polygon and border rules are implemented in `app/src/core/flatness`
 (`index.ts`, `corners.ts`, `polygon.ts`) only; the lab's Python mirror (`lab/src/crolab/flatness.py`)
-implements the circle rule and is pinned on the 7 fixtures, none of which has corners or rows —
-so for them every round is `circle` (or `rows`) and their golden files are unchanged. The lab
-mirror of the polygon and border rules is pending.
+implements the circle rule (v0.4, and v0.3 with `rule="v0.3"`) and is pinned on the 7 fixtures,
+none of which has corners or rows — so for them every round is `circle` (or `rows`). The lab
+mirror of the polygon and border rules is pending (issues F2).
+
+**v0.4 in one paragraph.** v0.3 compared every round with a circle of radius "the radius handed on
+plus the round's height". On real blocked doilies that was wrong on 70 of 155 calibration rounds,
+almost all false ruffles. v0.4 keeps the comparison (course against the circumference it has to
+fill) but measures that circumference from what each stitch is actually worked into, lets
+stitches on a chain or ring pack, lets fans scallop, leaves radial points alone, and gives a
+round that is only a little too full a third outcome, **flat after blocking**. Section "The circle
+rule, v0.4" below; the v0.3 definitions that follow stay the reference for `rho` and `r`.
 
 ## Idea
 
@@ -64,6 +72,79 @@ fabric C^min = C^max = Σw and this reduces to "N_k versus 2πρ_k / w" — abou
 g_k = (C_k − C_{k−1}) / (2π·(ρ_k − ρ_{k−1})) − 1, which says whether *this round's increases* are
 right for flat regardless of earlier rounds (g = −1: a tube; g = −0.5: a 60° cone).
 
+## The circle rule, v0.4 (decision D2)
+
+Polygon and border rounds are judged exactly as before. Every other round worked round a centre
+is judged by the rules R1–R6 below (`analyzeFlatness(graph, params)`; `{ rule: 'v0.3' }` gives the
+previous rule, which the designer's predictor still mirrors). Constants in `sim_config.json →
+flatness`: `tol` 0.10, `chain_slack_min` 0.3, `chain_nominal` 0.85 (unchanged), **`pack_min` 0.6**
+and **`block_tol` 0.20** (new).
+
+**What does not change.** `rho`, `r`, `cMin`, `cMax`, `c` and `g` keep their v0.3 definitions
+(above): the sim network, the embedding and the blocking reference read them as radii and course
+bands, and they are not verdicts. What v0.4 changes is `class`, `eMin`, `eMax`, `e`,
+`stitchesOff`, `stitchesNominal`, `slackOnly` and `message` of circle rounds; it adds
+`afterBlocking` and `fit` (`CircleFit`: base, rho, need, needMax, top, kind, packed).
+
+* **R1 — the base is what the stitches are worked into.** Each stitch sits on its anchor: the
+  stitch-top outline of the round it is worked into (any earlier round, not only the one below);
+  a chain loop at the loop's radius; a chain or picot node at its round's loop radius; a ring at
+  the ring's radius. The round's base is the mean over its stitches; ρ = base + h̄, need = 2πρ.
+  A loop of chain length L over a gap d holds one stitch at the apex of a V (½√(L² − d²), the
+  v0.3 rise); m ≥ 2 stitches spread along it hold it as a circular arc and sit at their mean
+  height on that arc (`loopRise(L, d, m)` — docs/flatness_radius_note.md: 5 stitches on a ch-7
+  loop sit about a third lower).
+* **R2 — rounds worked into a ring** (and the first round of a piece). The stitches sit on the
+  ring and fan out: ρ₁ = Σ(widths + chain spokes at nominal)/2π, clamped to what the ring allows —
+  a magic ring opens to any size (≥ h̄); a chain ring of radius r₀ closes to `chain_slack_min`·r₀
+  but does not open past r₀ (ρ₁ ∈ [slack·r₀ + h̄, r₀ + h̄]).
+* **R3 — packing and loops.** Stitches worked into a chain space or a ring sit on the chain and can
+  be pushed together to `pack_min` of their width (C_min); so can stitches worked one into each
+  stitch of a round that is itself packed (`packedTops`). A chain loop contributes between
+  min(`chain_slack_min`·L, d) — a loop longer than its gap stands out as an arc and need give
+  the course no more than the gap — and L (taut). A round flat only by packing is **flat** (packing
+  stitches on a chain is ordinary crochet; message "lies flat with its stitches pushed together on
+  the chain"); a round flat only by loop slack is still `slackOnly` ("flat (loose loops)").
+* **R4 — scallops.** A round with at least two fans (3 or more stitches into one place) holding
+  ≥ 2/3 of its stitches may bulge each fan into an arc over its share of the circle — at most a
+  half circle and at most the fan's height (`arcLength(chord, min(chord/2, h))`) — or, for a fan
+  worked over a chain loop that stands out, round that loop's arc (L + h·`loopTurn(L, d)`). That
+  gives needMax ≥ need; the round is flat for any course in [need, needMax] (e = 0 there). The
+  scalloped outline is handed on: a round worked (≥ 80 %) on the tops of a scalloped round needs
+  that outline grown by its height (the circle part scales; a scallop keeps the length it has
+  beyond a half circle — petal sides — and its tip flattens to an arc of radius R + h).
+* **R5 — points.** Stitches worked back along a chain of their own round (not a chain space)
+  stand radially, off the course: the round is flat by construction (e = 0) — "makes points that
+  stand off the edge — they are shaped when the piece is blocked".
+* **R6 — three outcomes.** `cup` if e_max < −tol (unchanged; no blocking band on the cup side —
+  the teaching basket's Rnd 7 at −14 % and the sphere's Rnd 6 at −16 % must stay cups). On the
+  full side: e_min ≤ tol **flat**; tol < e_min ≤ `block_tol` **flat after blocking**
+  (`class: 'flat'`, `afterBlocking: true`: "lies flat after blocking: about N stitches over flat
+  (+X %) — pin it out a little larger to take up the fullness"); e_min > `block_tol` **ruffle**.
+  `block_tol` is the blocking verdict's firm-pinning range (`blocking.t2`).
+
+`verdictLabel(r)` gives the words the UI shows: `flat`, `flat after blocking`, `flat (packed)`,
+`flat (loose loops)`, `ruffle`, `cup`, `n/a`. `roundTypeOf(graph, r)` (`roundtype.ts`) names the
+round's structure for the calibration table and is not used by the verdict.
+
+**Rationale and evidence** (docs/flatness_recalibration.md). Calibration set: 20 vintage pieces
+(155 circle rounds), every round "works after blocking"; true non-flat: the teaching ruffle and
+cup and the fixtures hyperbolic plane, sc cone and sc sphere (29 rounds). v0.3: 70 / 155 vintage
+rounds wrong. v0.4: 4 / 155, every true non-flat round still caught, the 126 CC0 rounds flat.
+Hold-out (7 pieces, 63 rounds, evaluated without re-tuning): 34 → 4 wrong. Margins: the passing
+vintage round closest to ruffling is +15 % against +20 %; closest to cupping −9 % against −10 %;
+the true ruffle closest to passing +28 %; the true cup closest to passing −14 %.
+
+**Set after looking at the data** (so the hold-out, not the calibration set, is the evidence for
+them): `pack_min` 0.6 (from the ring rounds); the asymmetric band (no cup-side band); `block_tol`
+0.20 = `blocking.t2`, itself set after looking (blocking P5). The structure of R1–R5 is physical
+(anchors, rings, arcs, half circles); its constants are those of v0.3.
+
+**Known gaps of v0.4.** Rounds worked along the other side of the previous round's point chains
+(leaves made in two rounds) are not yet recognised as radial (later vintage files, kerzman-leaf,
+white-mat-leaves); stitches worked into picots or single chains of an earlier round
+(beeton-antimacassar); one ring with a very long chain ring (white-fringe-wheel Rnd 1).
+
 ### Flags and messages
 
 The classification and the numeric fields above (`class`, `eMin`, `eMax`, `e`, `rho`, `r`,
@@ -86,6 +167,10 @@ Messages the UI uses (one per round, the first that applies):
 | case | message |
 |---|---|
 | flat, \|e\| ≤ tol | `Rnd 7 lies flat.` or, when round(stitchesNominal) ≠ 0, `Rnd 7 lies flat (+3 sts, within tolerance).` |
+| flat, points (v0.4 R5) | `Rnd 5 makes points that stand off the edge — they are shaped when the piece is blocked, not by this count.` |
+| flat, afterBlocking (v0.4 R6) | `Rnd 9 lies flat after blocking: about 5 stitches over flat (+13%) — pin it out a little larger to take up the fullness.` |
+| flat, packed (v0.4 R3) | `Rnd 1 lies flat with its stitches pushed together on the chain (+18% at full stitch width).` |
+| flat, scallop (v0.4 R4), c > need·(1 + tol) | `Rnd 7 lies flat: its fans scallop the edge (+44% over a smooth circle).` |
 | flat, slackOnly, e > 50 % | `Rnd 4 lies flat only if its chain loops take up the slack (+123% at nominal loop length) — expect long, floppy loops.` |
 | flat, slackOnly, tol < e ≤ 50 % | `Rnd 4 lies flat only if its chain loops sag a little (+14% at nominal loop length).` |
 | flat, slackOnly, e < −tol | `Rnd 6 lies flat only if its chain loops are pulled taut (−22% at nominal loop length) — expect tight, strained loops.` |
@@ -100,7 +185,7 @@ crocheter can still see it.
 ### Golden file
 
 `npm run fixtures` (app) writes `spec/fixtures/<name>.flatness.json` — every round's `class`,
-`e_min`, `e_max`, `e`, `rho`, `r` (6 decimals) from this implementation; the lab's
+`e_min`, `e_max`, `e` (v0.4), `rho`, `r` (v0.3 radii, unchanged) (6 decimals) from this implementation; the lab's
 `test_flatness_matches_typescript_golden` pins the Python mirror to it.
 
 ## Polygons (TypeScript only)
@@ -285,8 +370,9 @@ are — never a circle-style rewrite), and says what the rule implies (`cornerAd
 ## Known approximations
 
 Polygon and border rounds are judged by the rules above (TypeScript only); other non-circular
-rounds (ovals worked round a chain, pointed rounds) are treated as circles; scalloped rounds use a mean height;
-tall stitches are assumed upright; blocking tolerance is not modelled beyond `tol`. Chain slack
+rounds (ovals worked round a chain, pointed rounds) are treated as circles; scallops are modelled by
+R4 (circle arcs, at most half circles); tall stitches are assumed upright; blocking is modelled only
+as the `block_tol` band of R6 (the blocking verdict, spec/blocking, is the real model). Chain slack
 down to `chain_slack_min` plus the arc rise make lace rounds hard to fail; `slackOnly` says so
 instead of hiding it. The physics sim is a second model with a different sensitivity (it reacts to
 mismatches of a few percent and has no stuffing, gravity or collision) — a tendency, not a verdict;

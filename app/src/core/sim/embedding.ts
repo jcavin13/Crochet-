@@ -16,6 +16,7 @@ import { simConfig as defaultConfig, type SimConfig } from '../params';
 import { countsAsStitch, roundNodeIds, type Network } from './network';
 import { applyRigid, fitRigid, placeRigid, type Rigid } from './project';
 import { roundLayers } from './layers';
+import type { Spine } from './spine';
 
 const TAU = 2 * Math.PI;
 
@@ -118,6 +119,11 @@ function circleLayout(net: Network, inc: Uint8Array, P: Float64Array, placed: Ui
   const shift = new Map<number, number>();
   const rhoL = (r: number) => rho(r) - (shift.get(lay.layer[r]) ?? 0);
   const behindBase = new Map<number, number>();
+  // E4b leaves: spines a later round works into on the other side of their chains
+  const leaves = findLeaves(net);
+  const leafFrame = new Map<number, LeafFrame>();
+  const onLeaf = new Set<number>();   // drawn on a leaf (E4b): later rounds stand out from where they are
+  const leafy = new Set<number>();    // radial deviation inherited from a leaf
 
   for (const key of order) {
     const nodes = members.get(key)!.filter((i) => inc[i]);
@@ -137,12 +143,14 @@ function circleLayout(net: Network, inc: Uint8Array, P: Float64Array, placed: Ui
       if (k) { R0 = sR / k; behindBase.set(key, sB / k); shift.set(lay.layer[key], rho(key) - R0); }
     }
     if (!(C > 0 && R0 > 0)) continue;
+    // E4b: a round's leaves stand on their bases, they take no room on its circle
+    const uOf = isRound(key) && leaves.spine.size ? leafCourse(net, leaves, nodes) : (i: number) => cg.u[i];
     // E2 orientation from the anchors in other courses
     const pairs: [number, number][] = [];
     for (const i of nodes) {
       for (const a of net.anchors[i]) {
         if (a < n && placed[a] && cg.group[a] !== key) {
-          if (Math.sqrt(P[2 * a] * P[2 * a] + P[2 * a + 1] * P[2 * a + 1]) > 1e-9) pairs.push([cg.u[i], Math.atan2(P[2 * a + 1], P[2 * a])]);
+          if (Math.sqrt(P[2 * a] * P[2 * a] + P[2 * a + 1] * P[2 * a + 1]) > 1e-9) pairs.push([uOf(i), Math.atan2(P[2 * a + 1], P[2 * a])]);
           break;
         }
       }
@@ -164,14 +172,25 @@ function circleLayout(net: Network, inc: Uint8Array, P: Float64Array, placed: Ui
     const rc = new Map<number, number>();
     for (const i of nodes) {
       const ds: number[] = [];
-      for (const a of net.anchors[i]) if (a < n && placed[a] && cg.group[a] !== key) ds.push(dev[a]);
+      for (const a of net.anchors[i]) {
+        if (!(a < n && placed[a] && cg.group[a] !== key)) continue;
+        // E4b: a node worked into a leaf stands its height out from where that is drawn
+        ds.push(onLeaf.has(a) ? Math.sqrt(P[2 * a] * P[2 * a] + P[2 * a + 1] * P[2 * a + 1]) + net.height[i] - R0 : dev[a]);
+        if (onLeaf.has(a) || leafy.has(a)) leafy.add(i);
+      }
+      if (!ds.length) {
+        // … and the deviation a leaf gives carries outward: a node with no anchor in another course
+        // takes that of its anchors drawn before it in its own (`dc in first st`)
+        for (const a of net.anchors[i]) if (a < i && nodeset.has(a) && leafy.has(a)) ds.push(dev[a]);
+        if (ds.length) leafy.add(i);
+      }
       dev[i] = ds.length ? mean(ds) : 0;
     }
     if (isRound(key)) {
       const r = key;
       const row = rows.get(r);
       const rise = row ? Math.max(0, row.r - row.rho) : 0;
-      const th = (i: number) => phi + sigma * TAU * cg.u[i];
+      const th = (i: number) => phi + sigma * TAU * uOf(i);
       // E3a chain loops of this round: taut between their feet (length fit, physics.md §7.1)
       for (const sp of g.spaces) {
         if (sp.kind !== 'chsp' || sp.round !== r || !sp.chains.length) continue;
@@ -254,10 +273,12 @@ function circleLayout(net: Network, inc: Uint8Array, P: Float64Array, placed: Ui
       }
     }
     for (const i of nodes) {
-      const th = phi + sigma * TAU * cg.u[i];
+      const th = phi + sigma * TAU * uOf(i);
       const Ri = R.get(i)!;
       P[2 * i] = Ri * Math.cos(th); P[2 * i + 1] = Ri * Math.sin(th); placed[i] = 1;
     }
+    // E4b stitches worked into a leaf: outside it in the leaf's frame; their chain loops between them
+    if (isRound(key) && leaves.spine.size) leafRound(net, leaves, leafFrame, nodes, nodeset, key, R0, sigma, dev, P, placed, wCh, onLeaf);
     // E4 spines and pointed loops of this round
     if (isRound(key)) {
       for (const sp of spinesOf.get(key) ?? []) {
@@ -268,6 +289,12 @@ function circleLayout(net: Network, inc: Uint8Array, P: Float64Array, placed: Ui
           if (!inc[x]) continue;
           const [s_, t_] = sp.pos.get(x)!;
           P[2 * x] = o[0] + s_ * u[0] + t_ * v[0]; P[2 * x + 1] = o[1] + s_ * u[1] + t_ * v[1]; placed[x] = 1;
+        }
+        const k = leaves.index.get(sp);
+        if (k !== undefined) {
+          // a leaf: its frame, and its nodes' radial deviation (later rounds inherit it, E3)
+          leafFrame.set(k, { o, u, v });
+          for (const x of sp.nodes) if (inc[x]) { dev[x] = Math.sqrt(P[2 * x] * P[2 * x] + P[2 * x + 1] * P[2 * x + 1]) - R0; onLeaf.add(x); }
         }
       }
       for (const pl of loopsOf.get(key) ?? []) {
@@ -343,6 +370,269 @@ function projectPieceLayouts(net: Network, inc: Uint8Array, P: Float64Array, pla
       P[2 * gid] = x; P[2 * gid + 1] = y; placed[gid] = 1;
     });
   }
+}
+
+// ---------------------------------------------------------------------------------------------
+// E4b leaves (physics.md §7.1): a spine (N5) whose chains a later round works into on their other
+// side (`{node, part: "base"}`, notation.md §3.13) is a leaf: its stem is the midrib, its return
+// stitches the first side (+t in the spine frame), the stitches on the other side of its chains the
+// second side (−t), mirrored.
+// ---------------------------------------------------------------------------------------------
+interface LeafFrame { o: [number, number]; u: [number, number]; v: [number, number] }
+interface Leaves {
+  /** leaf spines, by index */
+  spine: Map<number, Spine>;
+  index: Map<Spine, number>;
+  /** stem and tip chain → its leaf */
+  chain: Map<number, number>;
+  /** return stitch → its leaf */
+  ret: Map<number, number>;
+  /** the stitch a leaf stands on (and a stitch of its round worked into that one) → the leaf */
+  base: Map<number, number>;
+}
+
+function findLeaves(net: Network): Leaves {
+  const g = net.graph;
+  const owner = new Map<number, number>();
+  net.spines.forEach((sp, k) => { for (const c of sp.stem) owner.set(c, k); for (const c of sp.tip) owner.set(c, k); });
+  const out: Leaves = { spine: new Map(), index: new Map(), chain: new Map(), ret: new Map(), base: new Map() };
+  if (!owner.size) return out;
+  for (const nd of g.nodes) {
+    for (const a of nd.into) {
+      if (!('node' in a) || a.part !== 'base') continue;
+      const k = owner.get(a.node);
+      if (k !== undefined && nd.round > g.nodes[a.node].round) out.spine.set(k, net.spines[k]);
+    }
+  }
+  for (const [k, sp] of out.spine) {
+    out.index.set(sp, k);
+    for (const c of sp.stem) out.chain.set(c, k);
+    for (const c of sp.tip) out.chain.set(c, k);
+    for (const r of sp.ret) out.ret.set(r, k);
+    out.base.set(sp.base, k);
+  }
+  // a stitch of the leaf's round worked into the stitch it stands on (a spiral round closing on it)
+  for (const nd of g.nodes) {
+    if (out.chain.has(nd.id) || out.ret.has(nd.id) || out.base.has(nd.id)) continue;
+    for (const a of nd.into) {
+      const k = 'node' in a && !a.part ? out.base.get(a.node) : undefined;
+      if (k !== undefined && out.spine.get(k)!.base !== nd.id && nd.round === g.nodes[out.spine.get(k)!.stem[0]].round) { out.base.set(nd.id, k); break; }
+    }
+  }
+  return out;
+}
+
+/**
+ * E4b course coordinate of a round that makes leaves: the leaves' own nodes (stem, tip, return
+ * stitches) take no length of the round's circle, so the stitch after a leaf (`sc in next sp` closing
+ * it) follows its base. The other nodes keep their course rest lengths (a missing spring, or a leaf
+ * between: the mean of the two widths); a leaf node takes the coordinate of the node before it.
+ * Rounds without a leaf keep the N1 coordinate.
+ */
+function leafCourse(net: Network, lv: Leaves, nodes: number[]): (i: number) => number {
+  const cg = net.course!;
+  const own = new Set<number>();
+  for (const sp of lv.spine.values()) for (const x of sp.nodes) own.add(x);
+  if (!nodes.some((i) => own.has(i))) return (i) => cg.u[i];
+  const kept = nodes.filter((i) => !own.has(i));
+  if (kept.length < 2) return (i) => cg.u[i];
+  const step = (a: number, b: number) => (b === a + 1 ? courseRest(net, a, b) : undefined) ?? 0.5 * (net.width[a] + net.width[b]);
+  const cum = [0];
+  for (let k = 1; k < kept.length; k++) cum.push(cum[k - 1] + step(kept[k - 1], kept[k]));
+  const total = cum[kept.length - 1] + step(kept[kept.length - 1], kept[0]);
+  const u = new Map<number, number>();
+  const u0 = cg.u[kept[0]];
+  kept.forEach((i, k) => u.set(i, u0 + cum[k] / total));
+  let last = u0;
+  for (const i of nodes) { if (u.has(i)) last = u.get(i)!; else u.set(i, last); }
+  return (i) => u.get(i) ?? cg.u[i];
+}
+
+/**
+ * The leaf a node is worked into and, per anchor, the anchor's position and outward normal in the
+ * leaf frame (s along the midrib, t sideways): the other side of a stem chain (0, −1); a tip chain
+ * away from the last stem chain (+s for a straight tip); a return stitch away from the midrib
+ * (0, sgn t). Null unless every leg goes into one leaf in one of these ways (and none into a space).
+ */
+function leafAnchors(g: Graph, lv: Leaves, i: number, frames: Map<number, LeafFrame>, P: Float64Array): { k: number; at: [number, number, number, number, number][] } | null {
+  const nd = g.nodes[i];
+  if (!nd.into.length) return null;
+  let k = -1;
+  const at: [number, number, number, number, number][] = [];
+  for (const a of nd.into) {
+    if (!('node' in a)) return null;
+    const c = a.node;
+    let kk: number | undefined, nx = 0, ny = 0, base = false;
+    if (a.part === 'base' && (kk = lv.chain.get(c)) !== undefined) {
+      const sp = lv.spine.get(kk)!;
+      const [s, t] = sp.pos.get(c)!;
+      if (sp.stem.includes(c)) { nx = 0; ny = -1; } else {
+        const [sq] = sp.pos.get(sp.stem[sp.stem.length - 1])!;
+        const h = Math.sqrt((s - sq) * (s - sq) + t * t);
+        if (h > 1e-9) { nx = (s - sq) / h; ny = t / h; } else { nx = 1; ny = 0; }
+      }
+    } else if ((kk = lv.ret.get(c)) !== undefined) {
+      const t = lv.spine.get(kk)!.pos.get(c)![1];
+      nx = 0; ny = t < 0 ? -1 : 1;
+    } else if (!a.part && (kk = lv.base.get(c)) !== undefined) {
+      nx = 0; ny = -1;   // the stitch the leaf stands on: beside it, on the second side
+      base = true;
+    } else return null;
+    if (k >= 0 && kk !== k) return null;
+    if (nd.round <= g.nodes[lv.spine.get(kk)!.stem[0]].round) return null;
+    k = kk;
+    let [s, t] = lv.spine.get(kk)!.pos.get(c) ?? [0, 0];
+    if (base) {
+      // where it is drawn, in the leaf frame
+      const fr = frames.get(kk);
+      if (!fr) return null;
+      const dx = P[2 * c] - fr.o[0], dy = P[2 * c + 1] - fr.o[1];
+      s = dx * fr.u[0] + dy * fr.u[1]; t = dx * fr.v[0] + dy * fr.v[1];
+    }
+    at.push([c, s, t, nx, ny]);
+  }
+  return { k, at };
+}
+
+/**
+ * E4b for one round: every node worked into a leaf (leafAnchors) stands its height out from its
+ * anchors along their outward normal, in the leaf frame (the mean over its legs); a run of consecutive
+ * nodes worked into the same place (`3 sc in other side of next ch` at the tip) is fanned, its normals
+ * turned by (j − (m − 1)/2)·Δ, Δ = min(w/h, π/m), from the second side towards the first. The round's
+ * other non-chain nodes keep their radius but turn to the angle of the mean of their anchors in other
+ * courses. A chain loop of the round (a chain space; its feet the course neighbours, cyclic) with a
+ * foot so placed or turned is drawn straight, then, loop by loop, as a taut bump (E3a's length fit)
+ * to the outside of the course (right of the working direction for σ = +1), its height halved (at most
+ * 8 times, then 0) while it crosses another course segment of the round. All these nodes take the
+ * radial deviation of where they are drawn and are *on a leaf* (later rounds stand out from them, E3).
+ */
+function leafRound(net: Network, lv: Leaves, frames: Map<number, LeafFrame>, nodes: number[], nodeset: Set<number>, key: number,
+  R0: number, sigma: number, dev: Float64Array, P: Float64Array, placed: Uint8Array, wCh: number, onLeaf: Set<number>) {
+  const g = net.graph;
+  const nrm = new Map<number, [number, number]>();   // leaf-placed node → its outward normal (global)
+  let q = 0;
+  while (q < nodes.length) {
+    const i = nodes[q];
+    const la = leafAnchors(g, lv, i, frames, P);
+    if (!la || !frames.has(la.k)) { q++; continue; }
+    const sig = la.at.map((x) => x[0]).join(',');
+    const run = [i];
+    while (q + run.length < nodes.length) {
+      const j = nodes[q + run.length];
+      const lj = leafAnchors(g, lv, j, frames, P);
+      if (!lj || lj.k !== la.k || lj.at.map((x) => x[0]).join(',') !== sig) break;
+      run.push(j);
+    }
+    const { o, u, v } = frames.get(la.k)!;
+    const m = run.length;
+    run.forEach((x, jx) => {
+      const h = net.height[x];
+      const d = m > 1 ? Math.min(h > 0 ? net.width[x] / h : Math.PI / m, Math.PI / m) : 0;
+      const a = (jx - (m - 1) / 2) * d;
+      const ca = Math.cos(a), sa = Math.sin(a);
+      let ls = 0, lt = 0, ns = 0, nt = 0;
+      for (const [, s, t, nx, ny] of la.at) {
+        const rx = ca * nx - sa * ny, ry = sa * nx + ca * ny;
+        ls += s + h * rx; lt += t + h * ry; ns += rx; nt += ry;
+      }
+      ls /= la.at.length; lt /= la.at.length;
+      P[2 * x] = o[0] + ls * u[0] + lt * v[0]; P[2 * x + 1] = o[1] + ls * u[1] + lt * v[1]; placed[x] = 1;
+      const gx = ns * u[0] + nt * v[0], gy = ns * u[1] + nt * v[1], gn = Math.sqrt(gx * gx + gy * gy);
+      nrm.set(x, gn > 1e-12 ? [gx / gn, gy / gn] : [u[0], u[1]]);
+    });
+    q += m;
+  }
+  if (!nrm.size) return;
+  // the round's other stitches turn to the angle of what they are worked into (their circle's angle
+  // is the round's course coordinate, which the leaves' edges no longer follow)
+  const turned: number[] = [];
+  for (const i of nodes) {
+    if (nrm.has(i) || g.nodes[i].type === 'ch') continue;
+    let ax = 0, ay = 0, k = 0;
+    for (const a of net.anchors[i]) if (a < net.nNodes && placed[a] && !nodeset.has(a)) { ax += P[2 * a]; ay += P[2 * a + 1]; k++; }
+    if (!k || ax * ax + ay * ay <= 1e-18) continue;
+    const r = Math.sqrt(P[2 * i] * P[2 * i] + P[2 * i + 1] * P[2 * i + 1]), t = Math.atan2(ay, ax);
+    P[2 * i] = r * Math.cos(t); P[2 * i + 1] = r * Math.sin(t);
+    turned.push(i);
+  }
+  const radial = (x: number): [number, number] => {
+    const r = Math.sqrt(P[2 * x] * P[2 * x] + P[2 * x + 1] * P[2 * x + 1]);
+    return r > 1e-9 ? [P[2 * x] / r, P[2 * x + 1] / r] : [0, 0];
+  };
+  const moved = [...nrm.keys()];
+  const turnedSet = new Set(turned);
+  // the round's chain loops with a foot on a leaf (feet: the course neighbours, cyclic), first straight
+  const pos = new Map<number, number>();
+  nodes.forEach((x, k) => pos.set(x, k));
+  const loops: { chains: number[]; a: number; b: number; ts: number[]; mx: number; my: number }[] = [];
+  for (const sp of g.spaces) {
+    if (sp.kind !== 'chsp' || sp.round !== key || !sp.chains.length || !sp.chains.every((c) => nodeset.has(c))) continue;
+    const ka = pos.get(sp.chains[0])!, kb = pos.get(sp.chains[sp.chains.length - 1])!;
+    if (kb - ka !== sp.chains.length - 1) continue;
+    const a = nodes[(ka - 1 + nodes.length) % nodes.length], b = nodes[(kb + 1) % nodes.length];
+    if (a === b || !placed[a] || !placed[b] || !(nrm.has(a) || nrm.has(b) || turnedSet.has(a) || turnedSet.has(b))) continue;
+    const ax = P[2 * a], ay = P[2 * a + 1], dx = P[2 * b] - ax, dy = P[2 * b + 1] - ay;
+    const L = Math.sqrt(dx * dx + dy * dy);
+    let mx: number, my: number;
+    if (L > 1e-9) { mx = (sigma * dy) / L; my = (-sigma * dx) / L; }   // the outside of the course
+    else {
+      const na = nrm.get(a) ?? radial(a), nb = nrm.get(b) ?? radial(b);
+      const sx = na[0] + nb[0], sy = na[1] + nb[1], sn = Math.sqrt(sx * sx + sy * sy);
+      [mx, my] = sn > 1e-9 ? [sx / sn, sy / sn] : radial(a);
+    }
+    const m = sp.chains.length;
+    const ts = [0, ...sp.chains.map((_, k) => (k + 0.5) / m), 1];
+    loops.push({ chains: sp.chains, a, b, ts, mx, my });
+  }
+  const hang = (lp: typeof loops[number], B: number) => {
+    const ax = P[2 * lp.a], ay = P[2 * lp.a + 1], dx = P[2 * lp.b] - ax, dy = P[2 * lp.b + 1] - ay;
+    lp.chains.forEach((c, k) => {
+      const t = lp.ts[k + 1], f = B * Math.sin(Math.PI * t);
+      P[2 * c] = ax + dx * t + f * lp.mx; P[2 * c + 1] = ay + dy * t + f * lp.my; placed[c] = 1;
+    });
+  };
+  for (const lp of loops) { hang(lp, 0); moved.push(...lp.chains); }
+  // then each standing as a taut bump (E3a's length fit), lowered (halved, at most 8 times, then
+  // straight) while it crosses another course segment of the round
+  const arm = new Set<number>();
+  for (const sp of net.spines) for (const x of sp.pos.keys()) arm.add(x);
+  for (const pl of net.pointedLoops) for (const x of pl.pos.keys()) arm.add(x);
+  const course = nodes.filter((x) => !arm.has(x) && placed[x]);
+  const crosses = (lp: typeof loops[number]) => {
+    const mine = [lp.a, ...lp.chains, lp.b];
+    const own = new Set(mine);
+    for (let k = 0; k < course.length; k++) {
+      const c = course[k], d = course[(k + 1) % course.length];
+      if (own.has(c) && own.has(d)) continue;
+      for (let j = 0; j + 1 < mine.length; j++) {
+        const e = mine[j], f = mine[j + 1];
+        if (c === e || c === f || d === e || d === f) continue;
+        if (segCross(P[2 * e], P[2 * e + 1], P[2 * f], P[2 * f + 1], P[2 * c], P[2 * c + 1], P[2 * d], P[2 * d + 1])) return true;
+      }
+    }
+    return false;
+  };
+  for (const lp of loops) {
+    const ax = P[2 * lp.a], ay = P[2 * lp.a + 1], dx = P[2 * lp.b] - ax, dy = P[2 * lp.b + 1] - ay;
+    const seq = [lp.a, ...lp.chains, lp.b];
+    let B = fitBump(restOf(net, seq, wCh), (B) => {
+      let s = 0, px = ax, py = ay;
+      for (let k = 1; k < lp.ts.length; k++) {
+        const t = lp.ts[k], f = B * Math.sin(Math.PI * t);
+        const x = ax + dx * t + f * lp.mx, y = ay + dy * t + f * lp.my;
+        s += Math.sqrt((x - px) * (x - px) + (y - py) * (y - py));
+        px = x; py = y;
+      }
+      return s;
+    });
+    for (let it = 0; it <= 8 && B > 0; it++) {
+      hang(lp, B);
+      if (!crosses(lp)) break;
+      B = it < 8 ? B / 2 : 0;
+      if (B === 0) hang(lp, 0);
+    }
+  }
+  for (const x of moved) { dev[x] = Math.sqrt(P[2 * x] * P[2 * x] + P[2 * x + 1] * P[2 * x + 1]) - R0; onLeaf.add(x); }
 }
 
 /** Sum of the course rest lengths between consecutive nodes of seq (a missing spring: one chain width). */
@@ -690,11 +980,19 @@ export function repeatStructure(net: Network, emb: Embedding): { seq: number[]; 
   while (seq.length && g.nodes[seq[seq.length - 1]].type === 'slst') seq.pop();
   const sig: string[] = [];
   let prev: string | null = null;
+  const legsOf = (j: number) => (g.nodes[j]?.into ?? []).map((a) => ('space' in a ? 'S' : a.part === 'base' ? 'B' : 'N')).join('');
+  // a piece with leaves (E4b): a stitch in a chain space also records how the space's two feet are
+  // worked (up a leaf's second side, B; down its first, N), so fans along a leaf and between leaves differ
+  const leafy = findLeaves(net).spine.size > 0;
   for (const i of seq) {
     const nd = g.nodes[i];
     const a0 = nd.into[0];
     const f = a0 === undefined ? null : 'space' in a0 ? `s${a0.space}` : `n${a0.node}`;
-    const legs = nd.into.map((a) => ('space' in a ? 'S' : 'N')).join('');
+    let legs = legsOf(i);
+    if (leafy && a0 !== undefined && 'space' in a0) {
+      const ch = g.spaces[a0.space].chains;
+      if (ch.length) legs += `(${legsOf(ch[0] - 1)},${legsOf(ch[ch.length - 1] + 1)})`;
+    }
     sig.push(`${nd.countsAs ?? nd.type}:${legs}:${nd.chains ?? ''}:${f !== null && f === prev ? 1 : 0}`);
     prev = f;
   }

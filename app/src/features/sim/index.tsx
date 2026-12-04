@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { PatternPicker, patternHref, useCurrentPattern, useStitchParams } from '@/app';
 import type { Pattern } from '@/core/graph';
-import { analyzeFlatness, type RoundClass } from '@/core/flatness';
+import { analyzeFlatness, verdictLabel, type RoundClass } from '@/core/flatness';
 import { paramSetById, paramsFile, simConfig, type ParamSet } from '@/core/params';
 import { usePersistentState } from '@/store';
 import {
@@ -234,7 +234,7 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
               <dt>{ruleName}</dt>
               <dd>
                 {analyticRound && analyticRound.class !== 'n/a'
-                  ? <><ShapeBadge shape={analyticRound.class}>{analyticRound.slackOnly ? 'flat (loose loops)' : undefined}</ShapeBadge>{analyticRound.shape === 'circle' && <span className="small">{pct(analyticRound.e)}</span>}</>
+                  ? <><ShapeBadge shape={analyticRound.class}>{analyticRound.class === 'flat' && verdictLabel(analyticRound) !== 'flat' ? verdictLabel(analyticRound) : undefined}</ShapeBadge>{analyticRound.shape === 'circle' && <span className="small">{pct(analyticRound.e)}</span>}</>
                   : <Badge>n/a</Badge>}
               </dd>
               {m && <><dt>Size</dt><dd className="small">Rg {(m.Rg / 10).toFixed(1)} cm · edge radius {(m.outer_radius / 10).toFixed(1)} cm</dd></>}
@@ -271,7 +271,7 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
               </p>
             )}
             {closedNote && <p className="sim-explain muted">{closedNote}</p>}
-            {analyticRound && analyticRound.class !== 'n/a' && (analyticRound.class !== 'flat' || analyticRound.slackOnly || analyticRound.shape !== 'circle') && (
+            {analyticRound && analyticRound.class !== 'n/a' && (analyticRound.class !== 'flat' || analyticRound.slackOnly || analyticRound.afterBlocking || analyticRound.shape !== 'circle') && (
               <p className="sim-explain muted">{analyticRound.message}</p>
             )}
           </Card>

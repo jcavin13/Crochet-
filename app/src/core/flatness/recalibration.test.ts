@@ -1,0 +1,102 @@
+// The recalibrated circle rule (spec/flatness.md v0.4, decision D2): verdicts and structure only
+// (no float diagnostics asserted exactly). The calibration table itself is
+// `npx tsx scripts/flatness-calibration.ts` (docs/flatness_recalibration.md).
+import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { analyzeFlatness, loopRise, roundTypeOf, verdictLabel, type FlatnessReport } from './index';
+import { paramsFor, simConfig } from '../params';
+import { compilePattern } from '../notation';
+
+const root = fileURLToPath(new URL('../../../../', import.meta.url));
+const compile = (text: string) => {
+  const r = compilePattern(text);
+  if (!r.pattern) throw new Error(r.diagnostics.map((d) => d.message).join('\n'));
+  return r.pattern;
+};
+const both = (text: string): [FlatnessReport, FlatnessReport] => {
+  const p = compile(text);
+  return [analyzeFlatness(p.graph, paramsFor(p), { rule: 'v0.3' }), analyzeFlatness(p.graph, paramsFor(p))];
+};
+/** A textbook sc circle (+6 a round) to `rounds` rounds, then `last` as the next round. */
+const sc = (rounds: number, last = '') => {
+  const out = ['Rnd 1: mr, 6 sc in ring, join. (6)', 'Rnd 2: ch 1, 2 sc in each st around, join. (12)'];
+  for (let k = 3; k <= rounds; k++) out.push(`Rnd ${k}: ch 1, *sc in next ${k - 2} sts, 2 sc in next st* x6, join. (${6 * k})`);
+  if (last) out.push(`Rnd ${rounds + 1}: ${last}`);
+  return out.join('\n');
+};
+
+describe('v0.4 keeps the radii the sim reads', () => {
+  it('rho, r, cMin, cMax, c and g are the v0.3 ones on every fixture', () => {
+    for (const name of ['flat_sc_circle', 'flat_dc_circle', 'hyperbolic_plane', 'sc_cone', 'sc_sphere', 'chain_space_motif', 'simple_doily']) {
+      const [a, b] = both(readFileSync(`${root}spec/fixtures/${name}.cro`, 'utf8'));
+      b.rounds.forEach((r, i) => {
+        for (const k of ['rho', 'r', 'cMin', 'cMax', 'c'] as const) expect(r[k], `${name} ${r.label} ${k}`).toBe(a.rounds[i][k]);
+      });
+    }
+  });
+});
+
+describe('three outcomes: flat, flat after blocking, ruffle / cup', () => {
+  it('a solid sc round a little too full lies flat after blocking; much too full still ruffles', () => {
+    const mild = both(sc(7, 'ch 1, *sc in next 5 sts, 2 sc in next st, 2 sc in next st* x6, join. (54)'))[1].rounds[7];
+    expect(mild.class).toBe('flat');
+    expect(mild.afterBlocking).toBe(true);
+    expect(verdictLabel(mild)).toBe('flat after blocking');
+    expect(mild.message).toMatch(/lies flat after blocking/);
+    const [old, strong] = both(sc(7, 'ch 1, *sc in next 4 sts, 2 sc in next st, 2 sc in next st, 2 sc in next st* x6, join. (60)'));
+    expect(strong.rounds[7].class).toBe('ruffle');
+    expect(strong.rounds[7].afterBlocking).toBe(false);
+    expect(old.rounds[7].class).toBe('ruffle');
+  });
+
+  it('the cup side has no blocking band: a round short by more than tol still cups', () => {
+    const r = both(sc(6, 'ch 1, sc in each st around, join. (36)'))[1].rounds[6];
+    expect(r.class).toBe('cup');
+    expect(r.afterBlocking).toBe(false);
+  });
+
+  it('the teaching ruffle and cup and the fixtures hyperbolic plane, cone and sphere are still caught', () => {
+    const cases: [string, number[], 'ruffle' | 'cup'][] = [
+      ['data/corpus/teaching-ruffle-shell-doily.cro', [5, 6], 'ruffle'],
+      ['data/corpus/teaching-cup-basket.cro', [7, 8, 9, 10, 11, 12, 13], 'cup'],
+      ['spec/fixtures/hyperbolic_plane.cro', [3, 4, 5, 6], 'ruffle'],
+      ['spec/fixtures/sc_cone.cro', [2, 3, 4, 5, 6, 7, 8], 'cup'],
+    ];
+    for (const [file, bad, kind] of cases) {
+      const f = both(readFileSync(root + file, 'utf8'))[1];
+      for (const r of f.rounds) {
+        const n = Number(/(\d+)/.exec(r.label)?.[1]);
+        if (bad.includes(n)) expect(r.class, `${file} ${r.label}`).toBe(kind);
+      }
+    }
+  });
+});
+
+describe('the physical corrections', () => {
+  it('a round worked into a chain ring is judged against the ring it can close on, not a fixed circle', () => {
+    // 12 dc into a ch-12 ring: v0.3 called it a ruffle, the stitches simply pack on the ring
+    const [a, b] = both('Rnd 1: ch 12, join to form ring, ch 3 (counts as dc), 23 dc in ring, join. (24)\nRnd 2: ch 3 (counts as dc), dc in each st around, join. (24)');
+    expect(roundTypeOf(compile('Rnd 1: ch 12, join to form ring, ch 3 (counts as dc), 23 dc in ring, join. (24)').graph, 0)).toBe('ring');
+    expect(b.rounds[0].class).toBe('flat');
+    expect(b.rounds[0].fit?.kind).toBe('ring');
+    expect(a.rounds[0].rho).toBe(b.rounds[0].rho);
+  });
+
+  it('stitches spread along a loop sit lower on it than one stitch pulling it into a V', () => {
+    expect(loopRise(7, 3, 1)).toBeCloseTo(0.5 * Math.sqrt(40), 9);
+    expect(loopRise(7, 3, 5)).toBeLessThan(loopRise(7, 3, 1));
+    expect(loopRise(3, 7, 5)).toBe(0);
+  });
+
+  it('a fan edge scallops: 5-dc shells in every 4th stitch lie flat as scallops', () => {
+    const text = sc(6, 'ch 1, sc in same st, *sk 1 st, 5 dc in next st, sk 1 st, sc in next st* x8, sk 1 st, 5 dc in next st, sk 1 st, join. (54)');
+    const r = both(text)[1].rounds[6];
+    expect(r.class).toBe('flat');
+    expect(r.fit?.kind).toBe('scallop');
+  });
+
+  it('the blocking band is the blocking verdict\'s firm-pinning range', () => {
+    expect(simConfig.flatness.block_tol).toBe(simConfig.blocking.t2);
+  });
+});

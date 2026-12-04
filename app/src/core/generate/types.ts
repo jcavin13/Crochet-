@@ -210,6 +210,8 @@ export interface GeneratedRound {
   eMin: number;
   /** Flat only thanks to chain compliance (flatness.md "flat (loose loops)"). */
   slackOnly?: boolean;
+  /** Lies flat after blocking (flatness.md v0.4: a little too full, taken up by pinning out). */
+  afterBlocking?: boolean;
   eMax: number;
   class: RoundClass;
   /** What the solver aimed for. */

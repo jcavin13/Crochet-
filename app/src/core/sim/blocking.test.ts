@@ -25,9 +25,9 @@ const corpus = readdirSync(CORPUS).filter((f) => f.endsWith('.cro')).sort();
 const compile = (f: string) => compilePattern(readFileSync(CORPUS + f, 'utf8')).pattern;
 
 describe('reference embedding and pins: TypeScript = lab (spec/fixtures/extra/blocking)', () => {
-  it('has references for the fixtures, the single-piece extras and six vintage doilies (two layered)', () => {
-    expect(refs.length).toBeGreaterThanOrEqual(18);
-    expect(refs.filter((f) => f.startsWith('vintage_'))).toHaveLength(6);
+  it('has references for the fixtures, the single-piece extras and eight vintage doilies (two layered, two with leaves)', () => {
+    expect(refs.length).toBeGreaterThanOrEqual(20);
+    expect(refs.filter((f) => f.startsWith('vintage_'))).toHaveLength(8);
   });
   for (const f of refs) {
     it(f, () => {
@@ -113,6 +113,21 @@ describe('blocking verdict on the evidence (spec/physics.md §7.3, thresholds in
     'vintage-white-wheel-12',
   ];
   for (const name of LAYERED_VINTAGE) {
+    it(`${name} blocks flat (or with firm pinning)`, () => {
+      const pat = compile(`${name}.cro`);
+      expect(pat).toBeTruthy();
+      const b = blockFlat(buildNetwork(pat!, paramsFor(pat!)));
+      expect(b.verdict, b.message).not.toBe('will not block flat');
+    }, 120_000);
+  }
+  // leaves worked up the other side of their chain (notation.md 3.13, physics.md §7.1 E4b) and a wheel
+  // whose first round is 24 sc in a ch-8 ring (a ring round is not judged, folds included): made and
+  // blocked flat in 1870–1888 (docs/blocking_research.md §9)
+  const LEAF_VINTAGE = [
+    'vintage-beeton-doyley-cone-star-7', 'vintage-beeton-doyley-point-star-6', 'vintage-kerzman-leaf-rosette-8',
+    'vintage-white-mat-leaves-8', 'vintage-white-fringe-wheel-20',
+  ];
+  for (const name of LEAF_VINTAGE) {
     it(`${name} blocks flat (or with firm pinning)`, () => {
       const pat = compile(`${name}.cro`);
       expect(pat).toBeTruthy();
@@ -285,6 +300,56 @@ describe('layered pieces (spec/physics.md §7.1 E2L, §7.2)', () => {
     expect(Math.hypot(emb.P[2 * (r9 + 2)] - emb.P[2 * (r9 + 6)], emb.P[2 * (r9 + 2) + 1] - emb.P[2 * (r9 + 6) + 1])).toBeGreaterThan(1);
   });
   it('a piece with no round worked behind is one tier (pins unchanged)', () => {
+    const pat = load(`${BLOCKING}vintage_rosette_8.graph.json`);
+    expect(roundLayers(pat.graph).count).toBe(1);
+  });
+});
+
+describe('leaves (spec/physics.md §7.1 E4b): the second side mirrors the first, the tips are pinned', () => {
+  it('cone star: stitches up the other side of a point stand on the far side of its chain from the stitches down it', () => {
+    const pat = load(`${BLOCKING}vintage_cone_star_7.graph.json`);
+    const g = pat.graph;
+    const net = buildNetwork(pat, paramsFor(pat));
+    const emb = referenceEmbedding(net);
+    expect(embeddingIssues(net, emb)).toEqual([]);
+    const P = emb.P;
+    const side = (sp: (typeof net.spines)[number], i: number) => {
+      // signed distance from the midrib (base → last stem chain)
+      const o = sp.base, q = sp.stem[sp.stem.length - 1];
+      const ux = P[2 * q] - P[2 * o], uy = P[2 * q + 1] - P[2 * o + 1];
+      return (ux * (P[2 * i + 1] - P[2 * o + 1]) - uy * (P[2 * i] - P[2 * o])) / Math.hypot(ux, uy);
+    };
+    let checked = 0;
+    for (const sp of net.spines) {
+      const stem = new Set(sp.stem), ret = new Set(sp.ret);
+      for (const nd of g.nodes) {
+        if (nd.round <= g.nodes[sp.stem[0]].round || !nd.into.length) continue;
+        const a = nd.into[0];
+        if (!('node' in a)) continue;
+        if (a.part === 'base' && stem.has(a.node)) { expect(side(sp, nd.id)).toBeLessThan(-1); checked++; }
+        else if (ret.has(a.node)) { expect(side(sp, nd.id)).toBeGreaterThan(1); checked++; }
+      }
+    }
+    expect(checked).toBe(7 * 4);   // per point: 2 up the other side of the chain, 2 down its stitches (the tip apart)
+    // the edge is pinned at the seven points: the stitch worked into each tip chain
+    const pins = selectPins(net, emb);
+    expect(pins.repeats).toBe(7);
+    const tips = new Set(net.spines.flatMap((sp) => sp.tip));
+    const points = pins.groups[0][0];
+    expect(points).toHaveLength(7);
+    for (const i of points) expect(g.nodes[i].into.some((a) => 'node' in a && tips.has(a.node))).toBe(true);
+  });
+  it('point star: the fans round the points repeat six times (not 36), the points are pinned', () => {
+    const pat = compile('vintage-beeton-doyley-point-star-6.cro')!;
+    const net = buildNetwork(pat, paramsFor(pat));
+    const emb = referenceEmbedding(net);
+    expect(selectPins(net, emb).repeats).toBe(6);
+  });
+  it('a round of leaves standing on round r − 3 is behind (Kerzman Rnd 6: the second tier)', () => {
+    const pat = compile('vintage-kerzman-leaf-rosette-8.cro')!;
+    expect(roundLayers(pat.graph).behind.flatMap((b, r) => (b ? [r] : []))).toEqual([5]);
+  });
+  it('a piece without leaves keeps its pins and layers (no part: base into a spine)', () => {
     const pat = load(`${BLOCKING}vintage_rosette_8.graph.json`);
     expect(roundLayers(pat.graph).count).toBe(1);
   });

@@ -48,6 +48,17 @@ E2L Layered pieces: round r >= 2 is *behind* when it has counting stitches worke
 E4  Spines (N5) and pointed loops (N6) are laid out from their base like growth placement P7 / P8,
     with u = unit(x_base) (the centre is the origin), v = z x u. A spine is drawn with the round of
     its first stem chain (a petal opening a spiral round has its base in the round before).
+E4b Leaves (notation 3.13 "other side of next N ch of Rnd k"): a spine some node of a later round
+    works into on the other side of its stem / tip chains ({node, part: "base"}) is a leaf; its return
+    stitches are its first side (+t), the other side of its chains its second side (-t). The round
+    making leaves takes no room on its circle for them (`_leaf_course`: course coordinate over its
+    other nodes). In a later round a node all of whose legs go into one leaf (`_leaf_anchors`) stands
+    its height out from its anchors along their outward normals in the leaf frame (second side
+    mirrored; a run into one place fanned by (j - (m-1)/2) min(w/h, pi/m)); the round's other non-chain
+    nodes turn to their anchors' angle; its chain loops with such a foot hang straight, then as E3a
+    bumps to the outside of the course, halved while they cross the round's course (`_leaf_round`).
+    A later node worked into a node drawn on a leaf inherits dev = |x_a| + h_i - R0 for it; a node
+    with no anchor in another course takes the leaf-derived dev of its earlier anchors in its own.
 E5  Magic-ring particles go to the centre (circular pieces). Every particle still unplaced is filled
     by the harmonic ("Tutte" / force-density) solve with the placed ones fixed: x_p = sum_q w x_q /
     sum_q w over the springs p-q between included particles, w = k / L (an exact sparse solve).
@@ -113,8 +124,9 @@ def round_layers(g) -> tuple[list[bool], list[int]]:
     """Tiers of a layered circular piece (E2L; TypeScript `roundLayers`, core/sim/layers.ts): round r
     (r >= 2) is *behind* when it has counting stitches worked into something and every such stitch is
     worked only into earlier rounds than the one just finished (a node anchor, not a `part`, of a
-    round < r - 1, or a chain space, not a ring, of a round < r - 1). layer[r] = the number of behind
-    rounds <= r. Returns (behind, layer)."""
+    round < r - 1, or a chain space, not a ring, of a round < r - 1); stitches worked back along a
+    chain of the round itself (a spine's return stitches) are left out of the test. layer[r] = the
+    number of behind rounds <= r. Returns (behind, layer)."""
     behind, layer = [], []
     L = 0
     for r, rd in enumerate(g.rounds):
@@ -125,6 +137,10 @@ def round_layers(g) -> tuple[list[bool], list[int]]:
                 nd = g.nodes[i]
                 i += 1
                 if not g.counts_as_stitch(nd["id"]) or not nd["into"]:
+                    continue
+                # a return stitch on a chain of this round (a spine, N5) is not worked into anything earlier
+                if all("node" in a and 0 <= a["node"] < len(g.nodes) and g.nodes[a["node"]]["round"] == r
+                       and g.nodes[a["node"]]["type"] == "ch" for a in nd["into"]):
                     continue
                 any_ = True
                 for a in nd["into"]:
@@ -233,6 +249,11 @@ def _circle_layout(net: Network, inc: np.ndarray, P: np.ndarray, placed: np.ndar
 
     def rho_l(r: int) -> float:
         return rho(r) - shift.get(layer[r], 0.0)
+    # E4b leaves: spines a later round works into on the other side of their chains
+    leaves = _find_leaves(net)
+    leaf_frame: dict = {}
+    on_leaf: set = set()   # drawn on a leaf (E4b): later rounds stand out from where they are
+    leafy: set = set()     # radial deviation inherited from a leaf
 
     for key in order:
         nodes = [i for i in members[key] if inc[i]]
@@ -262,13 +283,15 @@ def _circle_layout(net: Network, inc: np.ndarray, P: np.ndarray, placed: np.ndar
                     shift[layer[key[1]]] = rho(key[1]) - R0
         if not (C > 0 and R0 > 0):
             continue
+        # E4b: a round's leaves stand on their bases, they take no room on its circle
+        u_of = _leaf_course(net, leaves, nodes) if key[0] == "round" and leaves["spine"] else (lambda i: float(cg.u[i]))
         # E2 orientation from the anchors in other courses
         pairs = []
         for i in nodes:
             for a in net.anchor_particles[i]:
                 if a < n and placed[a] and cg.group[a] != key:
                     if math.hypot(P[a, 0], P[a, 1]) > 1e-9:
-                        pairs.append((float(cg.u[i]), math.atan2(P[a, 1], P[a, 0])))
+                        pairs.append((u_of(i), math.atan2(P[a, 1], P[a, 0])))
                     break
         sigma, phi = 1.0, 0.0
         if pairs:
@@ -285,15 +308,28 @@ def _circle_layout(net: Network, inc: np.ndarray, P: np.ndarray, placed: np.ndar
         nodeset = set(nodes)
         rc: dict[int, float] = {}
         for i in nodes:
-            ds = [dev[a] for a in net.anchor_particles[i] if a < n and placed[a] and cg.group[a] != key]
-            dev[i] = float(np.mean(ds)) if ds else 0.0
+            ds = []
+            for a in net.anchor_particles[i]:
+                if not (a < n and placed[a] and cg.group[a] != key):
+                    continue
+                # E4b: a node worked into a leaf stands its height out from where that is drawn
+                ds.append(math.sqrt(P[a, 0] * P[a, 0] + P[a, 1] * P[a, 1]) + float(net.height[i]) - R0 if a in on_leaf else float(dev[a]))
+                if a in on_leaf or a in leafy:
+                    leafy.add(i)
+            if not ds:
+                # ... and the deviation a leaf gives carries outward: a node with no anchor in another
+                # course takes that of its anchors drawn before it in its own (`dc in first st`)
+                ds = [float(dev[a]) for a in net.anchor_particles[i] if a < i and a in nodeset and a in leafy]
+                if ds:
+                    leafy.add(i)
+            dev[i] = _mean(ds) if ds else 0.0
         if key[0] == "round":
             r = key[1]
             row = rows.get(r)
             rise = max(0.0, float(row["r"]) - float(row["rho"])) if row is not None else 0.0
 
             def th(i: int) -> float:
-                return phi + sigma * TAU * float(cg.u[i])
+                return phi + sigma * TAU * u_of(i)
             # E3a chain loops of this round: taut between their feet (length fit)
             for sp in g.spaces:
                 if sp["kind"] != "chsp" or sp["round"] != r or not sp["chains"]:
@@ -383,9 +419,12 @@ def _circle_layout(net: Network, inc: np.ndarray, P: np.ndarray, placed: np.ndar
                 else:
                     k += 1
         for i in nodes:
-            th = phi + sigma * TAU * float(cg.u[i])
+            th = phi + sigma * TAU * u_of(i)
             P[i] = (R[i] * math.cos(th), R[i] * math.sin(th))
             placed[i] = True
+        # E4b stitches worked into a leaf: outside it in the leaf's frame; their chain loops between them
+        if key[0] == "round" and leaves["spine"]:
+            _leaf_round(net, leaves, leaf_frame, nodes, nodeset, key[1], R0, sigma, dev, P, placed, w_ch, on_leaf)
         # E4 spines and pointed loops of this round
         if key[0] == "round":
             for sp in spines_of.get(key[1], []):
@@ -398,6 +437,14 @@ def _circle_layout(net: Network, inc: np.ndarray, P: np.ndarray, placed: np.ndar
                         s_, t_ = sp.pos[x]
                         P[x] = o + s_ * u + t_ * v
                         placed[x] = True
+                k = leaves["index"].get(id(sp))
+                if k is not None:
+                    # a leaf: its frame, and its nodes' radial deviation (later rounds inherit it, E3)
+                    leaf_frame[k] = (o, u, v)
+                    for x in sp.nodes:
+                        if inc[x]:
+                            dev[x] = math.sqrt(P[x, 0] * P[x, 0] + P[x, 1] * P[x, 1]) - R0
+                            on_leaf.add(x)
             for pl in loops_of.get(key[1], []):
                 if not (placed[pl.base] and placed[pl.close]):
                     continue
@@ -409,6 +456,285 @@ def _circle_layout(net: Network, inc: np.ndarray, P: np.ndarray, placed: np.ndar
                         s_, t_ = pl.pos[x]
                         P[x] = o + s_ * u + sg * t_ * v
                         placed[x] = True
+
+
+# ------------------------------------------------------------------------------------------
+# E4b leaves (physics.md §7.1): a spine (N5) whose chains a later round works into on their other
+# side ({node, part: "base"}, notation.md §3.13) is a leaf: its stem is the midrib, its return
+# stitches the first side (+t in the spine frame), the stitches on the other side of its chains the
+# second side (-t), mirrored. TypeScript `findLeaves`, `leafCourse`, `leafAnchors`, `leafRound`.
+# ------------------------------------------------------------------------------------------
+def _find_leaves(net: Network) -> dict:
+    g = net.graph
+    owner: dict[int, int] = {}
+    for k, sp in enumerate(net.spines):
+        for c in sp.stem:
+            owner[c] = k
+        for c in sp.tip:
+            owner[c] = k
+    out = {"spine": {}, "index": {}, "chain": {}, "ret": {}, "base": {}}
+    if not owner:
+        return out
+    for nd in g.nodes:
+        for a in nd["into"]:
+            if "node" not in a or a.get("part") != "base":
+                continue
+            k = owner.get(a["node"])
+            if k is not None and nd["round"] > g.nodes[a["node"]]["round"]:
+                out["spine"][k] = net.spines[k]
+    for k, sp in out["spine"].items():
+        out["index"][id(sp)] = k
+        for c in sp.stem:
+            out["chain"][c] = k
+        for c in sp.tip:
+            out["chain"][c] = k
+        for r in sp.ret:
+            out["ret"][r] = k
+        out["base"][sp.base] = k
+    # a stitch of the leaf's round worked into the stitch it stands on (a spiral round closing on it)
+    for nd in g.nodes:
+        i = nd["id"]
+        if i in out["chain"] or i in out["ret"] or i in out["base"]:
+            continue
+        for a in nd["into"]:
+            k = out["base"].get(a["node"]) if "node" in a and not a.get("part") else None
+            if k is not None and out["spine"][k].base != i and nd["round"] == g.nodes[out["spine"][k].stem[0]]["round"]:
+                out["base"][i] = k
+                break
+    return out
+
+
+def _leaf_course(net: Network, lv: dict, nodes: list):
+    """E4b course coordinate of a round that makes leaves: the leaves' own nodes take no length of the
+    round's circle; the other nodes keep their course rest lengths (a missing spring, or a leaf
+    between: the mean of the two widths); a leaf node takes the coordinate of the node before it."""
+    cg = net.course
+    own = {x for sp in lv["spine"].values() for x in sp.pos}
+    if not any(i in own for i in nodes):
+        return lambda i: float(cg.u[i])
+    kept = [i for i in nodes if i not in own]
+    if len(kept) < 2:
+        return lambda i: float(cg.u[i])
+
+    def step(a: int, b: int) -> float:
+        L = _course_rest(net, a, b) if b == a + 1 else None
+        return L if L is not None else 0.5 * (float(net.width[a]) + float(net.width[b]))
+    cum = [0.0]
+    for k in range(1, len(kept)):
+        cum.append(cum[k - 1] + step(kept[k - 1], kept[k]))
+    total = cum[-1] + step(kept[-1], kept[0])
+    u0 = float(cg.u[kept[0]])
+    u = {i: u0 + cum[k] / total for k, i in enumerate(kept)}
+    last = u0
+    for i in nodes:
+        if i in u:
+            last = u[i]
+        else:
+            u[i] = last
+    return lambda i: u[i] if i in u else float(cg.u[i])
+
+
+def _leaf_anchors(g, lv: dict, i: int, frames: dict, P: np.ndarray):
+    """The leaf node i is worked into and, per leg, (anchor, s, t, nx, ny): its position and outward
+    normal in the leaf frame (other side of a stem chain (0, -1); a tip chain away from the last stem
+    chain; a return stitch away from the midrib; the stitch the leaf stands on: where it is drawn,
+    (0, -1)). None unless every leg goes into one leaf in one of these ways."""
+    nd = g.nodes[i]
+    if not nd["into"]:
+        return None
+    k = -1
+    at = []
+    for a in nd["into"]:
+        if "node" not in a:
+            return None
+        c = a["node"]
+        base = False
+        if a.get("part") == "base" and c in lv["chain"]:
+            kk = lv["chain"][c]
+            sp = lv["spine"][kk]
+            s, t = sp.pos[c]
+            if c in sp.stem:
+                nx, ny = 0.0, -1.0
+            else:
+                sq = sp.pos[sp.stem[-1]][0]
+                h = math.sqrt((s - sq) * (s - sq) + t * t)
+                nx, ny = ((s - sq) / h, t / h) if h > 1e-9 else (1.0, 0.0)
+        elif c in lv["ret"]:
+            kk = lv["ret"][c]
+            t = lv["spine"][kk].pos[c][1]
+            nx, ny = 0.0, (-1.0 if t < 0 else 1.0)
+        elif not a.get("part") and c in lv["base"]:
+            kk = lv["base"][c]
+            nx, ny = 0.0, -1.0   # the stitch the leaf stands on: beside it, on the second side
+            base = True
+        else:
+            return None
+        if k >= 0 and kk != k:
+            return None
+        if nd["round"] <= g.nodes[lv["spine"][kk].stem[0]]["round"]:
+            return None
+        k = kk
+        s, t = lv["spine"][kk].pos.get(c, (0.0, 0.0))
+        if base:
+            if kk not in frames:
+                return None
+            o, u, v = frames[kk]
+            dx, dy = P[c, 0] - o[0], P[c, 1] - o[1]
+            s, t = dx * u[0] + dy * u[1], dx * v[0] + dy * v[1]
+        at.append((c, float(s), float(t), nx, ny))
+    return k, at
+
+
+def _leaf_round(net: Network, lv: dict, frames: dict, nodes: list, nodeset: set, r: int, R0: float, sigma: float,
+                dev: np.ndarray, P: np.ndarray, placed: np.ndarray, w_ch: float, on_leaf: set) -> None:
+    """E4b for one round (physics.md §7.1; TypeScript `leafRound`)."""
+    g = net.graph
+    nrm: dict[int, tuple] = {}
+    q = 0
+    while q < len(nodes):
+        i = nodes[q]
+        la = _leaf_anchors(g, lv, i, frames, P)
+        if la is None or la[0] not in frames:
+            q += 1
+            continue
+        kl, at = la
+        sig = [x[0] for x in at]
+        run = [i]
+        while q + len(run) < len(nodes):
+            lj = _leaf_anchors(g, lv, nodes[q + len(run)], frames, P)
+            if lj is None or lj[0] != kl or [x[0] for x in lj[1]] != sig:
+                break
+            run.append(nodes[q + len(run)])
+        o, u, v = frames[kl]
+        m = len(run)
+        for jx, x in enumerate(run):
+            h = float(net.height[x])
+            d = min(float(net.width[x]) / h if h > 0 else math.pi / m, math.pi / m) if m > 1 else 0.0
+            ang = (jx - (m - 1) / 2) * d
+            ca, sa = math.cos(ang), math.sin(ang)
+            ls = lt = ns = nt = 0.0
+            for _, s, t, nx, ny in at:
+                rx, ry = ca * nx - sa * ny, sa * nx + ca * ny
+                ls += s + h * rx
+                lt += t + h * ry
+                ns += rx
+                nt += ry
+            ls /= len(at)
+            lt /= len(at)
+            P[x] = (o[0] + ls * u[0] + lt * v[0], o[1] + ls * u[1] + lt * v[1])
+            placed[x] = True
+            gx, gy = ns * u[0] + nt * v[0], ns * u[1] + nt * v[1]
+            gn = math.sqrt(gx * gx + gy * gy)
+            nrm[x] = (gx / gn, gy / gn) if gn > 1e-12 else (float(u[0]), float(u[1]))
+        q += m
+    if not nrm:
+        return
+    # the round's other stitches turn to the angle of what they are worked into
+    turned = set()
+    for i in nodes:
+        if i in nrm or g.nodes[i]["type"] == "ch":
+            continue
+        ax = ay = 0.0
+        kk = 0
+        for a in net.anchor_particles[i]:
+            if a < net.n_nodes and placed[a] and a not in nodeset:
+                ax += P[a, 0]
+                ay += P[a, 1]
+                kk += 1
+        if not kk or ax * ax + ay * ay <= 1e-18:
+            continue
+        rr, t = math.sqrt(P[i, 0] * P[i, 0] + P[i, 1] * P[i, 1]), math.atan2(ay, ax)
+        P[i] = (rr * math.cos(t), rr * math.sin(t))
+        turned.add(i)
+
+    def radial(x: int) -> tuple:
+        rr = math.sqrt(P[x, 0] * P[x, 0] + P[x, 1] * P[x, 1])
+        return (P[x, 0] / rr, P[x, 1] / rr) if rr > 1e-9 else (0.0, 0.0)
+    moved = list(nrm)
+    # the round's chain loops with a foot placed or turned (feet: the course neighbours, cyclic), first straight
+    pos = {x: k for k, x in enumerate(nodes)}
+    loops = []
+    for sp in g.spaces:
+        if sp["kind"] != "chsp" or sp["round"] != r or not sp["chains"] or not all(c in nodeset for c in sp["chains"]):
+            continue
+        ka, kb = pos[sp["chains"][0]], pos[sp["chains"][-1]]
+        if kb - ka != len(sp["chains"]) - 1:
+            continue
+        a, b = nodes[(ka - 1) % len(nodes)], nodes[(kb + 1) % len(nodes)]
+        if a == b or not placed[a] or not placed[b] or not (a in nrm or b in nrm or a in turned or b in turned):
+            continue
+        ax, ay = P[a, 0], P[a, 1]
+        dx, dy = P[b, 0] - ax, P[b, 1] - ay
+        L = math.sqrt(dx * dx + dy * dy)
+        if L > 1e-9:
+            mx, my = sigma * dy / L, -sigma * dx / L   # the outside of the course
+        else:
+            na, nb = nrm.get(a) or radial(a), nrm.get(b) or radial(b)
+            sx, sy = na[0] + nb[0], na[1] + nb[1]
+            sn = math.sqrt(sx * sx + sy * sy)
+            mx, my = (sx / sn, sy / sn) if sn > 1e-9 else radial(a)
+        m = len(sp["chains"])
+        ts = [0.0] + [(k + 0.5) / m for k in range(m)] + [1.0]
+        loops.append((list(sp["chains"]), a, b, ts, float(mx), float(my)))
+
+    def hang(lp, B: float) -> None:
+        chains, a, b, ts, mx, my = lp
+        ax, ay = P[a, 0], P[a, 1]
+        dx, dy = P[b, 0] - ax, P[b, 1] - ay
+        for k, c in enumerate(chains):
+            t = ts[k + 1]
+            f = B * math.sin(math.pi * t)
+            P[c] = (ax + dx * t + f * mx, ay + dy * t + f * my)
+            placed[c] = True
+    for lp in loops:
+        hang(lp, 0.0)
+        moved.extend(lp[0])
+    # then each as a taut bump (E3a's length fit), halved (at most 8 times, then straight) while it
+    # crosses another course segment of the round
+    arm = {x for sp in net.spines for x in sp.pos} | {x for pl in net.pointed_loops for x in pl.pos}
+    course = [x for x in nodes if x not in arm and placed[x]]
+
+    def crosses(lp) -> bool:
+        mine = [lp[1]] + lp[0] + [lp[2]]
+        own = set(mine)
+        for k in range(len(course)):
+            c, d = course[k], course[(k + 1) % len(course)]
+            if c in own and d in own:
+                continue
+            for j in range(len(mine) - 1):
+                e, f = mine[j], mine[j + 1]
+                if c == e or c == f or d == e or d == f:
+                    continue
+                if _seg_cross(P[e], P[f], P[c], P[d]):
+                    return True
+        return False
+    for lp in loops:
+        chains, a, b, ts, mx, my = lp
+        ax, ay = P[a, 0], P[a, 1]
+        dx, dy = P[b, 0] - ax, P[b, 1] - ay
+
+        def length(B: float, ts=ts, ax=ax, ay=ay, dx=dx, dy=dy, mx=mx, my=my) -> float:
+            s, px, py = 0.0, ax, ay
+            for k in range(1, len(ts)):
+                t = ts[k]
+                f = B * math.sin(math.pi * t)
+                x, y = ax + dx * t + f * mx, ay + dy * t + f * my
+                s += math.sqrt((x - px) * (x - px) + (y - py) * (y - py))
+                px, py = x, y
+            return s
+        B = _fit_bump(_rest_of(net, [a] + chains + [b], w_ch), length)
+        it = 0
+        while it <= 8 and B > 0:
+            hang(lp, B)
+            if not crosses(lp):
+                break
+            B = B / 2 if it < 8 else 0.0
+            if B == 0:
+                hang(lp, 0.0)
+            it += 1
+    for x in moved:
+        dev[x] = math.sqrt(P[x, 0] * P[x, 0] + P[x, 1] * P[x, 1]) - R0
+        on_leaf.add(x)
 
 
 def _mean(xs: list) -> float:
@@ -812,7 +1138,9 @@ REPEAT_MAX = 64
 def repeat_structure(net: Network, emb: Embedding) -> tuple[list[int], int]:
     """Structural repeats of the outermost round: (seq, n). seq = the round's nodes without its travel
     stitches and trailing slip stitches; each is written as a signature (type or counts-as type, its
-    legs into spaces / nodes, picot chains, and whether its first anchor is the previous node's);
+    legs into spaces / nodes / the other side of a chain (S / N / B; in a piece with leaves a stitch
+    in a chain space adds the legs of the space's two feet), picot chains, and whether its first
+    anchor is the previous node's);
     n = the largest divisor of L = len(seq) for which the signatures shifted by L / n differ in at
     most 5 % of places (1 if none), then reduced to its largest divisor not above REPEAT_MAX."""
     g, P = net.graph, emb.P
@@ -826,11 +1154,21 @@ def repeat_structure(net: Network, emb: Embedding) -> tuple[list[int], int]:
         seq.pop()
     sig = []
     prev = None
+
+    def legs_of(j: int) -> str:
+        into = g.nodes[j]["into"] if 0 <= j < len(g.nodes) else []
+        return "".join("S" if "space" in a else "B" if a.get("part") == "base" else "N" for a in into)
+    # a piece with leaves (E4b): a stitch in a chain space also records how the space's two feet are worked
+    leafy = bool(_find_leaves(net)["spine"])
     for i in seq:
         nd = g.nodes[i]
         a0 = nd["into"][0] if nd["into"] else None
         f = None if a0 is None else (("s", a0["space"]) if "space" in a0 else ("n", a0["node"]))
-        legs = "".join("S" if "space" in a else "N" for a in nd["into"])
+        legs = legs_of(i)
+        if leafy and a0 is not None and "space" in a0:
+            ch = g.spaces[a0["space"]]["chains"]
+            if ch:
+                legs += f"({legs_of(ch[0] - 1)},{legs_of(ch[-1] + 1)})"
         sig.append(f"{nd.get('countsAs') or nd['type']}:{legs}:{nd.get('chains', '')}:{int(f is not None and f == prev)}")
         prev = f
     L = len(sig)

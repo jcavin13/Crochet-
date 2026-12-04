@@ -348,7 +348,9 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
     const shown = b ?? solves[solves.length - 1];
     const cross = courseCrossings(net, shown.Y, inc);
     const folds: number[] = [];
-    for (const [r, [k, m]] of cross) if (m && k / m > bc.fold_tol) folds.push(r);
+    // a round worked into a ring is reported, not judged (its stitches slide on the ring): its
+    // crossings neither (24 sc in a ch-8 ring bunch on it; the network has no such compliance)
+    for (const [r, [k, m]] of cross) if (m && k / m > bc.fold_tol && !skip.has(r)) folds.push(r);
     const lab = (r: number) => (r >= 0 ? g.rounds[r].label : 'The piece');
     const pct = (x: number) => Math.round(x * 100);
     let needed = 0, needRound = -1;

@@ -90,7 +90,7 @@ export const DIM = {
   hubR: 0.3,
 } as const;
 
-type ItemKind = 'st' | 'tch' | 'tchLoose' | 'ch' | 'join' | 'picot' | 'arm';
+type ItemKind = 'st' | 'tch' | 'tchLoose' | 'ch' | 'join' | 'picot' | 'arm' | 'leaf';
 interface Item { ids: number[]; rep: number; kind: ItemKind; half: number; w: number; t: number }
 
 interface Frame {
@@ -196,8 +196,28 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
   let frontTop = 0;
   /** radial: the furthest anything of those rounds reaches (a layer behind's loops pass out beyond it) */
   let frontOuter = 0;
+  /** radial: layers behind drawn so far whose loops carry petals (an Irish rose's tiers) */
+  let petalTiers = 0;
+  /** radial: the spine arms laid out so far, angle and radial span (stacked tiers are moved apart) */
+  const tierTips: { a: number; r0: number; r1: number }[] = [];
+  /** rounds with arms moved off an earlier tier's spoke */
+  const stackedRounds = new Set<number>();
   // chain length along an arm (spines are laid out at their real length, not on the round's circle)
   const pitch = Math.min(0.9, Math.max(0.55, stitchParam(params, 'ch').width / unit || DIM.chainPitch));
+
+  // Leaves (notation.md 3.13: a chain spine worked up its other side in a later round, "sc in
+  // other side of next 9 ch"): the arm's frame is kept, so the other side stands mirrored on the
+  // spine, the tip fans round its chain and later rounds follow the leaf's outline.
+  const leaves: { s: number; u: Pt; v: Pt; behind: boolean }[] = [];
+  /** leaf of a node (the arm's nodes and everything worked onto them later), −1 if none */
+  const leafOf = new Int32Array(N).fill(-1);
+  /** outward normal of a chain lying along an outline (a leaf's side, a petal's loop): NaN if none */
+  const NX = new Float64Array(N).fill(NaN), NY = new Float64Array(N).fill(NaN);
+  /** the way the outline runs on at a stitch worked round a leaf (the loops either side of it part there) */
+  const TRX = new Float64Array(N).fill(NaN), TRY = new Float64Array(N).fill(NaN);
+  /** a chain worked into from its other side (its unused bottom loop) */
+  const baseKid = new Uint8Array(N);
+  for (const nd of graph.nodes) for (const a of nd.into) if ('node' in a && a.part === 'base' && a.node >= 0 && a.node < N) baseKid[a.node] = 1;
 
   const place = (id: number, x: number, y: number, rot: number, tx = x, ty = y) => {
     X[id] = x; Y[id] = y; TX[id] = tx; TY[id] = ty; ROT[id] = rot; placed[id] = 1;
@@ -517,7 +537,61 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     const armAt = new Int32Array(last - first + 1).fill(-1);
     const armItem: number[] = arms.map(() => -1);
     arms.forEach((a, i) => { for (let id = a.first; id <= a.last; id++) armAt[id - first] = i; });
+    // --- work onto a leaf of an earlier round (up its other side, round its tip chain, down the
+    // stitches of its first side): each run on one leaf is a group, laid out on the leaf, taking one
+    // place on the course at the leaf's angle (the chains and picots between its stitches with it)
+    const groups: { leaf: number; first: number; last: number }[] = [];
+    const grpAt = new Int32Array(last - first + 1).fill(-1);
+    if (circular && leaves.length) {
+      const attached = (id: number): number => {
+        const nd = graph.nodes[id];
+        if (nd.type === 'ch' || nd.type === 'picot' || !nd.into.length) return -1;
+        let lf = -1;
+        for (const a of nd.into) {
+          if (!('node' in a)) {
+            // a loop worked round the leaf in an earlier round (the chain at a leaf's tip), joined
+            // into (a fan worked in it stands on the loop instead, below)
+            const sp = graph.spaces[a.space];
+            if (!sp || sp.kind === 'ring' || sp.round >= k || !sp.chains.length || kids.spaces[a.space].length > 2) return -1;
+            const l0 = leafOf[sp.chains[0]];
+            if (l0 < 0 || (lf >= 0 && l0 !== lf) || !sp.chains.every((c) => leafOf[c] === l0 && Number.isFinite(NX[c]))) return -1;
+            lf = l0;
+            continue;
+          }
+          if (a.node < 0 || a.node >= first || leafOf[a.node] < 0) return -1;
+          const t = graph.nodes[a.node];
+          // a chain from its other side (a spine or tip chain), a stitch on its top
+          if (t.type === 'ch' ? a.part !== 'base' || (armRole[a.node] !== 'spine' && armRole[a.node] !== 'tip') : !!a.part || t.type === 'picot') return -1;
+          if (lf >= 0 && leafOf[a.node] !== lf) return -1;
+          lf = leafOf[a.node];
+        }
+        return lf;
+      };
+      let cur = -1;
+      for (let id = first; id <= last; id++) {
+        if (armAt[id - first] >= 0) { cur = -1; continue; }
+        const lf = attached(id);
+        if (lf >= 0) {
+          if (cur >= 0 && groups[cur].leaf === lf) {
+            for (let x = groups[cur].last + 1; x <= id; x++) grpAt[x - first] = cur;
+            groups[cur].last = id;
+          } else {
+            groups.push({ leaf: lf, first: id, last: id });
+            cur = groups.length - 1;
+            grpAt[id - first] = cur;
+          }
+          continue;
+        }
+        const nd = graph.nodes[id];
+        // (chains and picots may lie between two stitches of the group)
+        if ((nd.type === 'ch' && nd.role !== 'tch') || nd.type === 'picot') continue;
+        cur = -1;
+      }
+    }
+    const grpItem: number[] = groups.map(() => -1);
 
+    /** a pointed round: an arm before its first anchored stitch is placed across the seam */
+    const seamArm = circular && arms.length > 0;
     // --- classify + build items
     const items: Item[] = [];
     const itemOf = new Int32Array(last - first + 1).fill(-1);
@@ -541,6 +615,17 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     };
     for (const id of ids) {
       const n = graph.nodes[id];
+      const gi = grpAt[id - first];
+      if (gi >= 0) {
+        flushRun(false);
+        // a group on a leaf: one place on the course, at the leaf's angle
+        if (grpItem[gi] < 0) {
+          items.push({ ids: [id], rep: id, kind: 'leaf', half: 0.34, w: 1, t: leaves[groups[gi].leaf].s });
+          grpItem[gi] = items.length - 1;
+        }
+        itemOf[id - first] = grpItem[gi];
+        continue;
+      }
       if (n.type === 'ch' && n.role === 'tch' && !(armAt[id - first] >= 0 && arms[armAt[id - first]].tipCh?.includes(id))) {
         kind[id] = 'tch';
         (run ??= []).push(id);
@@ -624,7 +709,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       const n = graph.nodes[it.rep];
       for (let l = 0; l < n.into.length; l++) { const p = legPoint(n, l, undefined); if (p?.resolved) resolvedLegs++; }
     }
-    const central = resolvedLegs === 0;
+    const central = resolvedLegs === 0 && !groups.length;
 
     // a round of chains only (foundation chain): chains are the base of the next row, space them like stitches
     if (!items.some((it) => it.kind !== 'ch' && it.kind !== 'tchLoose')) for (const it of items) if (it.kind === 'ch') it.half = DIM.stHalf;
@@ -654,7 +739,18 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         if (nd.into.length && nd.into.every((a) => deepAnchor(graph, a, lastWorked))) deep.add(it.rep);
       }
     }
-    const behind = circular && deep.size > 0 && stItems.every((it) => deep.has(it.rep) || !graph.nodes[it.rep].into.length) && !arms.length;
+    // (a tier of leaves worked behind the last, into an earlier round — its arms on stitches worked
+    // only so — is a layer behind too; so is a round that completes leaves of a layer behind)
+    const leafArm = (A: ArmInfo) => A.kind === 'spine' && [...A.spine, ...A.tip].some((c) => baseKid[c]);
+    const allDeep = deep.size > 0 && stItems.every((it) => deep.has(it.rep) || !graph.nodes[it.rep].into.length);
+    const behindLeaves = groups.length > 0 && !arms.length && ids.every((id) => {
+      const nd = graph.nodes[id];
+      if (nd.type === 'ch' || nd.type === 'picot' || !nd.into.length) return true;
+      const gi = grpAt[id - first];
+      if (gi >= 0) return leaves[groups[gi].leaf].behind;
+      return nd.into.every((a) => 'node' in a && a.node >= 0 && a.node < first && !!behindOf[a.node]);
+    });
+    const behind = circular && ((allDeep && (!arms.length || arms.every(leafArm))) || behindLeaves);
     let natSum = 0, anchorSum = 0;
     for (const it of stItems) {
       const n = graph.nodes[it.rep]; const b = legH(n);
@@ -803,6 +899,15 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       } else {
         const f0 = fins[0], fL = fins[fins.length - 1];
         for (let i = 0; i < f0; i++) items[i].t = items[f0].t - dir * toC(cum[f0] - cum[i]);
+        // (a pointed round that opens with an arm — a petal worked on its own chain first: the arm
+        // between the round's last stitch and its first, across the seam, like its siblings)
+        if (closed && seamArm && f0 > 0 && fL > f0 && items.slice(0, f0).some((it) => it.kind === 'arm')) {
+          const tA = items[fL].t - dir * TAU, cA = cum[fL] - c;
+          for (let i = 0; i < f0; i++) {
+            const f = (cum[i] - cA) / Math.max(1e-9, cum[f0] - cA);
+            items[i].t = tA + (items[f0].t - tA) * f;
+          }
+        }
         for (let q = 0; q + 1 < fins.length; q++) {
           const a = fins[q], b = fins[q + 1];
           for (let i = a + 1; i < b; i++) {
@@ -951,9 +1056,42 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       }
       if (cb) baseLevel = sb / cb;
     }
+    /** The space of a stitch worked into a loop that lies along an outline (a leaf's side, a petal's loop), or −1. */
+    const outlineSp = (nd: Node): number => {
+      const a = nd.into[0];
+      if (nd.into.length !== 1 || !a || 'node' in a) return -1;
+      const sp = graph.spaces[a.space];
+      if (!sp || sp.kind === 'ring' || !sp.chains.length) return -1;
+      return sp.chains.every((c) => placed[c] && Number.isFinite(NX[c])) ? sp.id : -1;
+    };
+    let outlined = false;
+    /** stitches of this round laid out off its course (on an outline) */
+    const offC = new Uint8Array(last - first + 1);
     for (const it of items) {
       if (it.kind !== 'st' && it.kind !== 'tch') continue;
       const nd = graph.nodes[it.rep];
+      const osp = it.kind === 'st' && circular ? outlineSp(nd) : -1;
+      if (osp >= 0) {
+        // on a loop along an outline: at its own place on the loop (a fan in it spreads along it, as
+        // a scallop), standing square to the loop on its outer side, its own height
+        const sp = graph.spaces[osp], nCh = sp.chains.length;
+        const m = spaceSt[osp].length, j = posInSpace[osp].get(it.rep) ?? 1;
+        // (over the middle of the loop: the scallops of neighbouring loops keep apart)
+        const qm = (nCh + 1) / 2;
+        const qf = Math.min(nCh, Math.max(1, qm + ((j * (nCh + 1)) / (m + 1) - qm) * 0.85));
+        const q0 = Math.floor(qf), q1 = Math.min(nCh, q0 + 1), f = qf - q0;
+        const c0 = sp.chains[q0 - 1], c1 = sp.chains[q1 - 1];
+        const leg = { x: X[c0] + (X[c1] - X[c0]) * f, y: Y[c0] + (Y[c1] - Y[c0]) * f };
+        let nx = NX[c0] + (NX[c1] - NX[c0]) * f, ny = NY[c0] + (NY[c1] - NY[c0]) * f;
+        const nl = Math.hypot(nx, ny) || 1;
+        nx /= nl; ny /= nl;
+        const h = Math.max(0.6, hOf(nd));
+        legs[it.rep] = [leg];
+        offC[it.rep - first] = 1;
+        place(it.rep, leg.x + nx * h, leg.y + ny * h, Math.atan2(ny, nx));
+        outlined = true;
+        continue;
+      }
       const s = S[it.rep];
       const pts: Pt[] = [];
       let sh = 0, si = 0, maxH = 0;
@@ -1024,6 +1162,10 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     }
     // --- arms, straight out along the radius at their base angle
     const armsOut: ChartArm[] = [];
+    /** Direction of a leaf's stitch on the side `w` of its spine (along `u`): leaning towards the tip. */
+    const leanOut = (u: Pt, w: Pt): Pt => ({ x: w.x * Math.cos(LEAF_LEAN) + u.x * Math.sin(LEAF_LEAN), y: w.y * Math.cos(LEAF_LEAN) + u.y * Math.sin(LEAF_LEAN) });
+    /** Length of a stitch worked back along a spine (beside its chain, square to it). */
+    const legLen = (nd: Node) => Math.min(1.3, Math.max(0.62, 0.62 + 0.4 * (hOf(nd) - 1)));
     const rotV = (p: Pt, a: number): Pt => ({ x: p.x * Math.cos(a) - p.y * Math.sin(a), y: p.x * Math.sin(a) + p.y * Math.cos(a) });
     const angOf = (p: Pt) => Math.atan2(p.y, p.x);
     const addV = (a: Pt, b: Pt, t: number): Pt => ({ x: a.x + b.x * t, y: a.y + b.y * t });
@@ -1046,7 +1188,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
      * their chain, picots as side branches at ±50° (alternating sides), a chain branch worked back
      * along as a nested spine.
      */
-    const placeSpine = (chains: number[], tip: number[], from: number, to: number, O: Pt, u: Pt, v: Pt, s: number, g0: number, tipCh: number[] = [], tipPic: number[] = [], branch = false) => {
+    const placeSpine = (chains: number[], tip: number[], from: number, to: number, O: Pt, u: Pt, v: Pt, s: number, g0: number, tipCh: number[] = [], tipPic: number[] = [], branch = false, leaf = false) => {
       const sv = -u.y * v.x + u.x * v.y >= 0 ? 1 : -1; // rotating u by +sv·a turns it towards v
       const P = chains.map((_, j) => addV(O, u, g0 + (j + 0.5) * pitch));
       const E = addV(O, u, g0 + chains.length * pitch);
@@ -1069,11 +1211,14 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
           place(pc, T0.x, T0.y, angOf(w)); kind[pc] = 'picot'; S[pc] = s; armRole[pc] = 'tip';
         });
       } else if (tip.length && b0) {
-        if (branch && tip.length === 1 && b0.type === 'sc') {
+        if ((branch && tip.length === 1 && b0.type === 'sc') || leaf) {
           // a branch's chain skipped at the hook ("ch 4, sc in 2nd ch from hook"): charted in line,
-          // at the end of the branch, not as a loop
-          const p = addV(E, u, pitch * 0.5);
-          place(tip[0], p.x, p.y, angOf(u)); kind[tip[0]] = 'chain'; S[tip[0]] = s; armRole[tip[0]] = 'tip';
+          // at the end of the branch, not as a loop; so are a leaf's (its other side is worked up to
+          // it and round it)
+          tip.forEach((c, i) => {
+            const p = addV(E, u, pitch * (i + 0.5));
+            place(c, p.x, p.y, angOf(u)); kind[c] = 'chain'; S[c] = s; armRole[c] = 'tip';
+          });
         } else if (b0.type === 'slst' || b0.type === 'sc') {
           loopChains(tip, E, u, v, s, 'tip');
           tipLoop = true;
@@ -1189,6 +1334,21 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         const j = a && 'node' in a ? jOf.get(a.node) : undefined;
         if (j !== undefined) jCur = j;
         const Pj = jCur >= 0 ? P[jCur] : O;
+        if (j !== undefined && a && 'node' in a && a.part === 'base') {
+          // up the other side of the spine in the same round: mirrored, on the −v side
+          if (nd.type === 'slst') {
+            const q = addV(Pj, v, -0.2);
+            place(id, q.x, q.y, angOf(u)); kind[id] = 'slst';
+          } else {
+            const w = leanOut(u, { x: -v.x, y: -v.y });
+            const q = addV(Pj, w, legLen(nd));
+            legs[id] = nd.into.map(() => ({ x: Pj.x, y: Pj.y }));
+            place(id, q.x, q.y, angOf(w)); kind[id] = 'stitch';
+          }
+          S[id] = s; armRole[id] = 'side';
+          id++;
+          continue;
+        }
         if (nd.type === 'slst') {
           // beside its chain, on the side away from the frond at that place
           const sd = jCur >= 0 ? slSide(jCur) : 1;
@@ -1196,28 +1356,69 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
           const q = addV(addV(Pj, v, sd * 0.2), u, pairHere ? 0.06 : 0);
           place(id, q.x, q.y, angOf(u)); kind[id] = 'slst';
         } else {
-          const L = Math.min(1.3, Math.max(0.62, 0.62 + 0.4 * (hOf(nd) - 1)));
-          const q = addV(Pj, v, L);
+          // (a leaf's stitches lean towards its tip, as a leaf is drawn)
+          const w = leaf ? leanOut(u, v) : v;
+          const q = addV(Pj, w, legLen(nd));
           legs[id] = nd.into.map(() => ({ x: Pj.x, y: Pj.y }));
-          place(id, q.x, q.y, angOf(v)); kind[id] = 'stitch';
+          place(id, q.x, q.y, angOf(w)); kind[id] = 'stitch';
         }
         S[id] = s; armRole[id] = 'back';
         id++;
       }
     };
-    arms.forEach((A, ai) => {
+    const roundTips: { a: number; r0: number; r1: number }[] = [];
+    // base of each arm: the tops of the stitches either side of it (the group's opening and closing sc)
+    const armBase = arms.map((_, ai) => {
       const ii = armItem[ai];
-      const s = S[items[ii].rep];
-      const u = { x: Math.cos(s), y: -Math.sin(s) };
-      const v = { x: -dir * Math.sin(s), y: -dir * Math.cos(s) };
-      // base: the tops of the stitches either side of the arm (the group's opening and closing sc)
       let rb = 0, nb = 0;
       for (let j = ii - 1; j >= 0; j--) if (items[j].kind === 'st' || items[j].kind === 'tch') { rb += H[items[j].rep]; nb++; break; }
       for (let j = ii + 1; j < items.length; j++) if (items[j].kind === 'st' || items[j].kind === 'tch') { rb += H[items[j].rep]; nb++; break; }
-      const r0 = nb ? rb / nb : rho;
+      return nb ? rb / nb : rho;
+    });
+    // Stacked tiers (petals worked on the loops of a layer behind, D'Oyley No. 5 No. 2): a round
+    // whose arms stand on the spokes of the arms of an earlier tier that they overlap is moved a
+    // little round (all its arms alike), to the side with more room; it lies behind the tier in
+    // front and is drawn as a layer behind
+    let shift = 0;
+    if (tierTips.length && arms.length) {
+      const spacing = TAU / arms.length, step = 0.24 * spacing;
+      const span = (ai: number) => {
+        const A = arms[ai];
+        return { r0: armBase[ai], r1: armBase[ai] + 0.14 + (A.spine.length + A.tip.length + 0.5) * pitch };
+      };
+      const dist = (ai: number, a: number) => {
+        const sp = span(ai);
+        return tierTips.reduce((m, p) => (p.r1 > sp.r0 && p.r0 < sp.r1 ? Math.min(m, Math.abs(mod(p.a - a + Math.PI, TAU) - Math.PI)) : m), Infinity);
+      };
+      const spines = arms.map((A, ai) => (A.kind === 'spine' ? ai : -1)).filter((ai) => ai >= 0);
+      const score = (d: number) => spines.reduce((m, ai) => Math.min(m, dist(ai, S[items[armItem[ai]].rep] + d)), Infinity);
+      const stackedN = spines.filter((ai) => dist(ai, S[items[armItem[ai]].rep]) < 0.25 * spacing).length;
+      if (spines.length && stackedN * 2 >= spines.length) {
+        let best = -1;
+        for (const b of [1, -1, 2, -2]) {
+          const sc = score(dir * b * step);
+          if (sc > best + 1e-9) { best = sc; shift = dir * b * step; }
+        }
+        stackedRounds.add(k);
+      }
+    }
+    arms.forEach((A, ai) => {
+      const ii = armItem[ai];
+      const r0 = armBase[ai];
+      const stacked = shift !== 0 && A.kind === 'spine';
+      const s = S[items[ii].rep] + (stacked ? shift : 0);
+      const u = { x: Math.cos(s), y: -Math.sin(s) };
+      const v = { x: -dir * Math.sin(s), y: -dir * Math.cos(s) };
       if (A.kind === 'spine') {
         const O = { x: u.x * r0, y: u.y * r0 };
-        placeSpine(A.spine, A.tip, A.first + A.spine.length + A.tip.length + (A.tipCh?.length ?? 0) + (A.tipPicots?.length ?? 0), A.last, O, u, v, s, 0.14, A.tipCh, A.tipPicots);
+        roundTips.push({ a: s, r0, r1: r0 + 0.14 + (A.spine.length + A.tip.length + 0.5) * pitch });
+        const isLeaf = leafArm(A) && !A.tipCh?.length && !A.tipPicots?.length;
+        placeSpine(A.spine, A.tip, A.first + A.spine.length + A.tip.length + (A.tipCh?.length ?? 0) + (A.tipPicots?.length ?? 0), A.last, O, u, v, s, 0.14, A.tipCh, A.tipPicots, false, isLeaf);
+        if (stacked) for (let id = A.first; id <= A.last; id++) behindOf[id] = 1;
+        if (isLeaf) {
+          leaves.push({ s, u, v, behind: behind || stacked });
+          for (let id = A.first; id <= A.last; id++) leafOf[id] = leaves.length - 1;
+        }
       } else {
         const P0 = endpoint(A.a[0] - 1, first, last, true);
         const Q0 = endpoint(A.b[A.b.length - 1] + 1, first, last, false);
@@ -1249,6 +1450,109 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       });
     });
 
+    // --- groups worked onto a leaf: on its outline (other side mirrored, tip fanned, the first
+    // side's stitches carried on outward), the chains between them as loops along it
+    const dirOf = (id: number): Pt => ({ x: Math.cos(ROT[id]), y: Math.sin(ROT[id]) });
+    /** A loop's end at a stitch worked round a leaf: a little along the outline (sg +1: the loop after it, −1: before). */
+    const partAt = (id: number, p: Pt, sg: number): Pt => (id >= 0 && id < N && Number.isFinite(TRX[id]) ? { x: p.x + sg * LOOP_PART * TRX[id], y: p.y + sg * LOOP_PART * TRY[id] } : p);
+    groups.forEach((G) => {
+      const lf = leaves[G.leaf];
+      const { u, v } = lf;
+      // (a single stitch on a leaf — a joining round taking the leaf's tip — is not part of its
+      // outline: what is worked on it later follows its own round)
+      let nSt = 0;
+      for (let x = G.first; x <= G.last; x++) if (graph.nodes[x].type !== 'ch' && graph.nodes[x].type !== 'picot') nSt++;
+      const own = nSt > 1 ? G.leaf : -1;
+      /** the turn from −v round the tip to +v (the way a leaf's outline is worked) */
+      const turn = (d: Pt): Pt => {
+        const du = d.x * u.x + d.y * u.y, dv = d.x * v.x + d.y * v.y;
+        return { x: du * v.x - dv * u.x, y: du * v.y - dv * u.y };
+      };
+      let i = G.first;
+      while (i <= G.last) {
+        const nd = graph.nodes[i];
+        if (nd.type === 'ch' || nd.type === 'picot') { i++; continue; }
+        // stitches worked into the same place fan round it
+        const a0 = nd.into[0];
+        const key = (a: typeof a0) => ('node' in a ? a.node : -1 - a.space);
+        let e = i;
+        while (e + 1 <= G.last && graph.nodes[e + 1].type !== 'ch' && graph.nodes[e + 1].type !== 'picot' && key(graph.nodes[e + 1].into[0]) === key(a0)) e++;
+        const t = 'node' in a0 ? a0.node : -1, tn = t >= 0 ? graph.nodes[t] : undefined;
+        const tip = tn?.type === 'ch' && armRole[t] === 'tip';
+        let d: Pt;
+        if (!tn) {
+          // a loop round the leaf: square to it, outward
+          const ch = graph.spaces[(a0 as { space: number }).space].chains;
+          let nx = 0, ny = 0;
+          for (const c of ch) { nx += NX[c]; ny += NY[c]; }
+          const l = Math.hypot(nx, ny) || 1;
+          d = { x: nx / l, y: ny / l };
+        } else d = tn.type === 'ch' ? (tip ? u : leanOut(u, { x: -v.x, y: -v.y })) : dirOf(t);
+        const w = turn(d);
+        const m = e - i + 1, step = tip ? Math.min(0.7, 2 / m) : 0.45;
+        for (let q = 0; q < m; q++) {
+          const id = i + q, n2 = graph.nodes[id];
+          const b = (q - (m - 1) / 2) * step;
+          const dq = { x: d.x * Math.cos(b) + w.x * Math.sin(b), y: d.y * Math.cos(b) + w.y * Math.sin(b) };
+          // (a decrease over two places: its legs on both)
+          const pts = n2.into.map((a, l): Pt => {
+            if (!('node' in a)) { const p = legPoint(n2, l, undefined); return p ? { x: p.x, y: p.y } : { x: 0, y: 0 }; }
+            const tt = a.node;
+            return graph.nodes[tt].type === 'ch' ? { x: X[tt], y: Y[tt] } : { x: TX[tt], y: TY[tt] };
+          });
+          const mx = pts.reduce((acc, p) => acc + p.x, 0) / pts.length, my = pts.reduce((acc, p) => acc + p.y, 0) / pts.length;
+          if (n2.type === 'slst') {
+            const q2 = addV({ x: mx, y: my }, dq, tip ? 0.16 : 0.2);
+            place(id, q2.x, q2.y, angOf(dq)); kind[id] = 'slst';
+          } else {
+            const q2 = addV({ x: mx, y: my }, dq, legLen(n2));
+            legs[id] = pts;
+            place(id, q2.x, q2.y, angOf(dq)); kind[id] = 'stitch';
+          }
+          S[id] = lf.s; armRole[id] = tn?.type === 'ch' && !tip ? 'side' : 'edge'; leafOf[id] = own;
+          const tq = turn(dq), tl = Math.hypot(tq.x, tq.y) || 1;
+          TRX[id] = tq.x / tl; TRY[id] = tq.y / tl;
+        }
+        i = e + 1;
+      }
+      // chains between them: loops along the leaf, bulging outward (picots on the stitch before)
+      i = G.first;
+      while (i <= G.last) {
+        const nd = graph.nodes[i];
+        if (nd.type === 'picot') {
+          let p = i - 1;
+          while (p > G.first && graph.nodes[p].type === 'ch') p--;
+          const d = dirOf(p);
+          place(i, TX[p], TY[p], angOf(d)); kind[i] = 'picot'; S[i] = lf.s; armRole[i] = 'edge'; leafOf[i] = own;
+          i++;
+          continue;
+        }
+        if (nd.type !== 'ch') { i++; continue; }
+        let e = i;
+        while (e + 1 <= G.last && graph.nodes[e + 1].type === 'ch') e++;
+        const run: number[] = [];
+        for (let c = i; c <= e; c++) run.push(c);
+        const P = partAt(i - 1, endpoint(i - 1, first, last, true), 1), Q = partAt(e + 1, endpoint(e + 1, first, last, false), -1);
+        const dp = dirOf(i - 1), dq = dirOf(e + 1);
+        let ox = dp.x + dq.x, oy = dp.y + dq.y;
+        const ol = Math.hypot(ox, oy);
+        if (ol < 1e-6) { ox = u.x; oy = u.y; } else { ox /= ol; oy /= ol; }
+        const arc = chainArc(F, closed, P, Q, run.length, lf.s, dir, undefined, { x: ox, y: oy });
+        run.forEach((c, q) => {
+          const p = arc.pts[q];
+          place(c, p.x, p.y, p.rot); kind[c] = 'chain'; S[c] = lf.s; armRole[c] = 'edge'; leafOf[c] = own;
+          // its outward normal (the side the loop bulges to): stitches worked into the loop stand on it
+          let nx = -Math.sin(p.rot), ny = Math.cos(p.rot);
+          if (nx * ox + ny * oy < 0) { nx = -nx; ny = -ny; }
+          NX[c] = nx; NY[c] = ny;
+        });
+        const sp = chainSpace[i];
+        if (sp >= 0) spacesOut.push({ id: sp, round: k, kind: 'chsp', d: arc.d, apex: arc.apex });
+        i = e + 1;
+      }
+    });
+
+    tierTips.push(...roundTips);
     // base height for loose turning chains: the anchor of the next stitch
     const nextStBase = (i: number): number => {
       for (let j = i + 1; j < items.length; j++) {
@@ -1334,7 +1638,12 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       return at(j + step).kind === 'arm' || at(j - step).kind === 'arm';
     };
     const bridges: { ids: number[]; anchored: boolean; pin: Pt }[] = [];
-    const pureChain = !items.some((it) => it.kind === 'st' || it.kind === 'tch' || it.kind === 'tchLoose');
+    // (a layer behind whose loops carry petals, or lie free at the edge: drawn as petal loops)
+    const loopsOf = items.filter((it) => it.kind === 'ch' && chainSpace[it.rep] >= 0).map((it) => chainSpace[it.rep]);
+    const petalRound = behind && circular && loopsOf.length > 0
+      && (loopsOf.some((sp) => spaceSt[sp].length >= 3) || (petalTiers > 0 && loopsOf.every((sp) => !kids.spaces[sp].length)));
+    if (petalRound) petalTiers++;
+    const pureChain = !items.some((it) => it.kind === 'st' || it.kind === 'tch' || it.kind === 'tchLoose' || it.kind === 'leaf');
     let i = 0;
     while (i < items.length) {
       if (items[i].kind !== 'ch') { i++; continue; }
@@ -1348,10 +1657,11 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
           place(id, x, y, tangentRot(F, x, y, S[id], closed));
         }
       } else {
-        const P = endpoint(runIds[0] - 1, first, last, true);
-        const Q = endpoint(runIds[runIds.length - 1] + 1, first, last, false);
+        const P = partAt(runIds[0] - 1, endpoint(runIds[0] - 1, first, last, true), 1);
+        const Q = partAt(runIds[runIds.length - 1] + 1, endpoint(runIds[runIds.length - 1] + 1, first, last, false), -1);
         // a pointed round's chains between the arms are valley bridges: drawn pinned out (a V to a pin), not a scallop
         let arc: { pts: { x: number; y: number; rot: number }[]; d: string; apex: number; step?: number };
+        let petal = false;
         const grp = cornerOfNode.get(runIds[0]);
         if (isPoly && grp && grp.length === runIds.length && grp[0] === runIds[0] && graph.nodes[grp[0]].type === 'ch' && !graph.nodes[grp[0]].countsAs) {
           // an arc corner of a polygon round (a bare chain arc that turns the corner, corners.ts
@@ -1367,13 +1677,35 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
           const anchored = !isArmBase(i - 1, -1) || !isArmBase(j + 1, 1);
           arc = bridgeArc(P, Q, runIds.length, anchored ? 0.12 : 0.4);
           bridges.push({ ids: runIds, anchored, pin: (arc as ReturnType<typeof bridgeArc>).pin });
+        } else if (behind && circular && sp0 >= 0 && (spaceSt[sp0].length >= 3 || !kids.spaces[sp0].length) && petalRound && graph.spaces[sp0].chains.length === runIds.length) {
+          // a loop of a layer behind that a later round fills with a petal (a fan, a shell, a tier
+          // of an Irish rose): it rises behind the front layer and runs round just outside it,
+          // concentric, so the petal worked on it stands as a scallop beyond the petals in front
+          arc = petalArc(P, Q, runIds.length, frontOuter + 0.3, dir);
+          petal = true;
         } else arc = chainArc(F, closed, P, Q, runIds.length, S[runIds[0]], dir, behind && circular ? frontTop + 0.5 : undefined);
         // chains closer than their length: smaller ovals, so they do not overlap
         const shrink = arc.step !== undefined ? Math.max(0.6, Math.min(1, arc.step / (2 * SYM_CH_RX + 0.06))) : 1;
-        runIds.forEach((id, q) => { const c = arc.pts[q]; place(id, c.x, c.y, c.rot); ramp[id] = rampOf(S[id]); if (shrink < 1) gScale[id] = shrink; });
+        runIds.forEach((id, q) => {
+          const c = arc.pts[q];
+          place(id, c.x, c.y, c.rot); ramp[id] = rampOf(S[id]); if (shrink < 1) gScale[id] = shrink;
+          // (a petal's loop: the petal stands on it, square to it, outward)
+          if (petal) { const l = Math.hypot(c.x, c.y) || 1; NX[id] = c.x / l; NY[id] = c.y / l; }
+        });
         if (sp0 >= 0) spacesOut.push({ id: sp0, round: k, kind: 'chsp', d: arc.d, apex: arc.apex });
       }
       i = j + 1;
+    }
+    // a join into a stitch laid out off the course (on a leaf, on an outline): between that stitch
+    // and the last thing worked before the join
+    for (const it of items) {
+      if (it.kind !== 'join') continue;
+      const a0 = graph.nodes[it.rep].into[0];
+      const t = a0 && 'node' in a0 ? a0.node : -1;
+      const p = it.rep - 1;
+      if (t < first || t > last || !(grpAt[t - first] >= 0 || offC[t - first]) || p < first || !placed[p] || p === t) continue;
+      const x = (X[p] + X[t]) / 2, y = (Y[p] + Y[t]) / 2;
+      place(it.rep, x, y, tangentRot(F, x, y, S[it.rep], closed));
     }
 
     function endpoint(id: number, a: number, b: number, before: boolean): Pt {
@@ -1437,6 +1769,8 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       ...(OF ? { frame: OF.spec } : {}),
       ...(isBorder ? { border: true } : {}),
       ...(armsOut.length ? { pointed: true, outline: outlineOf(ids, rMean), arms: armsOut, hull: hullOf(armsOut, bridges, dir) } : {}),
+      // (worked round the leaves of a pointed round, or on its outline: its band is that outline)
+      ...(!armsOut.length && (groups.length || outlined) ? { pointed: true, outline: outlineOf(ids, rMean) } : {}),
       ...(behind ? { behind: true } : {}),
     });
     prevTop = rMean;
@@ -1490,6 +1824,14 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       r.labelAt = { x: left ? xL - out - 0.8 : xR + out + 0.8, y: r.labelAt.y };
       growPt(r.bounds, r.labelAt.x, r.labelAt.y, 0.4);
     }
+  }
+
+  // stacked tiers: only the outermost pointed round is pinned out to its outline (the tiers behind
+  // it are moved off their spokes; their outlines would only cross it)
+  if (stackedRounds.size) {
+    let lastPointed = -1;
+    for (const r of roundsOut) if (r.pointed && r.arms) lastPointed = r.index;
+    for (const k of stackedRounds) if (k !== lastPointed && roundsOut[k]?.hull) roundsOut[k].hull = [];
   }
 
   // unplaced nodes (should not happen for valid graphs): park them at the centre
@@ -1728,12 +2070,13 @@ function shortLabel(label: string): string {
  * Bulging along the outward direction rather than the chord normal keeps the two loops on either
  * side of a stitch sitting in a valley from crossing. Returns chain centres + tangent angles.
  */
-function chainArc(F: Frame, radial: boolean, P: Pt, Q: Pt, n: number, sHint: number, _dir: number, reach?: number) {
+function chainArc(F: Frame, radial: boolean, P: Pt, Q: Pt, n: number, sHint: number, _dir: number, reach?: number, outDir?: Pt) {
   const L = n * DIM.chainPitch + 2 * DIM.chainEndPad;
   const dx = Q.x - P.x, dy = Q.y - P.y;
   const c = Math.hypot(dx, dy);
   const mx = (P.x + Q.x) / 2, my = (P.y + Q.y) / 2;
-  const [ox, oy] = radial ? F.out(mx, my, sHint) : [0, -1];
+  // (a loop along an outline, a leaf's side: bulging the way given)
+  const [ox, oy] = outDir ? [outDir.x, outDir.y] : radial ? F.out(mx, my, sHint) : [0, -1];
   const ux = c > 1e-9 ? dx / c : -oy, uy = c > 1e-9 ? dy / c : ox;
   const arm = Math.max(c / 3, 0.18);
   const ctrl = (h: number) => ({
@@ -1848,6 +2191,31 @@ function bridgeArc(P: Pt, Q: Pt, n: number, maxRise: number, at0?: Pt) {
   return { pts: out, d, apex, pin: { x: pin.x, y: pin.y }, step };
 }
 
+/**
+ * A petal loop of a layer behind (from P to Q, both near the centre, holding `n` chains): up from P
+ * to radius `R` (at least; further when the chains need the room), round at that radius in the
+ * working direction, and back down to Q. The chains lie on the round part, where the petal is
+ * worked; the rest of the loop is hidden behind the front layer.
+ */
+function petalArc(P: Pt, Q: Pt, n: number, R0: number, dir: number) {
+  const aP = Math.atan2(-P.y, P.x), aQ = Math.atan2(-Q.y, Q.x);
+  let span = mod(dir * (aQ - aP), TAU);
+  if (span < 1e-3) span = TAU;
+  const pad = 0.12 * span / Math.max(1, n);
+  const R = Math.max(R0, Math.hypot(P.x, P.y) + 0.3, Math.hypot(Q.x, Q.y) + 0.3, (n * DIM.chainPitch * 0.9) / Math.max(0.2, span - 2 * pad));
+  const at = (a: number): Pt => ({ x: R * Math.cos(a), y: -R * Math.sin(a) });
+  const pts: { x: number; y: number; rot: number }[] = [];
+  for (let q = 0; q < n; q++) {
+    const a = aP + dir * (pad + ((q + 0.5) / n) * (span - 2 * pad));
+    const p = at(a);
+    pts.push({ x: p.x, y: p.y, rot: Math.atan2(-dir * Math.cos(a), -dir * Math.sin(a)) });
+  }
+  const A = at(aP), B = at(aP + dir * span);
+  const large = span > Math.PI ? 1 : 0, sweep = dir > 0 ? 0 : 1;
+  const d = `M${r3(P.x)} ${r3(P.y)}L${r3(A.x)} ${r3(A.y)}A${r3(R)} ${r3(R)} 0 ${large} ${sweep} ${r3(B.x)} ${r3(B.y)}L${r3(Q.x)} ${r3(Q.y)}`;
+  return { pts, d, apex: R };
+}
+
 function circlePath(cx: number, cy: number, r: number): string {
   const f = (v: number) => (Math.round(v * 1000) / 1000).toString();
   return `M${f(cx - r)} ${f(cy)}a${f(r)} ${f(r)} 0 1 0 ${f(2 * r)} 0a${f(r)} ${f(r)} 0 1 0 ${f(-2 * r)} 0Z`;
@@ -1879,6 +2247,10 @@ export function boundsUpto(layout: ChartLayout, upto?: number, pad = 0.6): Bound
 /** Branch picots leave the spine at ±50°, side picots of a trefoil tip at ±88° (beside the tip loop). */
 const BRANCH = (50 * Math.PI) / 180;
 const TIP_BRANCH = (88 * Math.PI) / 180;
+/** How far a leaf's stitches lean from square to the spine towards its tip. */
+const LEAF_LEAN = 0.3;
+/** How far apart the two loops worked either side of a stitch on a leaf's outline leave it. */
+const LOOP_PART = 0.15;
 /** Half-angle of the opening at the bottom of a tip loop (where it closes on the spine). */
 const LOOP_GAP = 0.5;
 /** Picots on arms are drawn as larger loops (they are the fronds of the arm). */

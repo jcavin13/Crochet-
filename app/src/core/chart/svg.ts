@@ -109,6 +109,8 @@ export interface SvgOptions {
   ghost?: boolean;
   /** Yarn colours (`yarnColorsOf(pattern)`): a halo per symbol in its colour and a colour legend. */
   yarn?: YarnColors;
+  /** Draw the layers behind (rounds worked behind, tiers behind the one in front). Default true. */
+  behind?: boolean;
 }
 
 /** Path data of the chain loops of the rounds worked behind (rounds 0..upto), '' if none. */
@@ -332,11 +334,12 @@ export function chartToSvg(full: ChartLayout, o: SvgOptions = {}): string {
   }
   // the chain loops of a round worked behind: their course drawn faintly, so a loop that passes
   // behind the front layer reads as one loop
-  const behindLoops = behindLoopPaths(layout, upto);
+  const showBehind = o.behind ?? true;
+  const behindLoops = showBehind ? behindLoopPaths(layout, upto) : '';
   if (behindLoops) out.push(`<path data-behind="1" d="${behindLoops}" fill="none" stroke="${C.ink3}" stroke-opacity="0.45" stroke-width="0.03" stroke-dasharray="0.1 0.1" stroke-linecap="round"/>`);
   // (a layer behind is drawn first, under the rest)
-  const anyBehind = layout.rounds.some((r) => r.behind);
-  const order = anyBehind ? [...layout.nodes.filter((n) => n.behind), ...layout.nodes.filter((n) => !n.behind)] : layout.nodes;
+  const anyBehind = layout.nodes.some((n) => n.behind);
+  const order = anyBehind ? [...(showBehind ? layout.nodes.filter((n) => n.behind) : []), ...layout.nodes.filter((n) => !n.behind)] : layout.nodes;
   for (const n of order) {
     if (n.round > upto) continue;
     const lvl = W8 ? W8.inside[n.id] : 2;

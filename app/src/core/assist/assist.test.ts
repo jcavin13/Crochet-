@@ -24,7 +24,7 @@ function flatness(text: string) {
 }
 
 describe('teaching patterns', () => {
-  it('ruffled shell edge: Rnd 5 → shells in every 4th stitch (and Rnd 6 re-balanced), all flat after fix-all', () => {
+  it('ruffled shell edge: Rnd 5 → shells in every 4th stitch (and Rnd 6 re-balanced), all flat after fix-all (Rnd 6 after blocking)', () => {
     const text = corpus('teaching-ruffle-shell-doily');
     const params = check(text).params;
     const rs = suggestRoundFixes(text, 4, params);
@@ -38,11 +38,14 @@ describe('teaching patterns', () => {
     expect(check(best.text).errors).toEqual([]);
     expect(flatness(best.text).rounds[4].class).toBe('flat');
 
+    // v0.4: once Rnd 5 is fixed, Rnd 6 (+12 %) lies flat after blocking, so fix-all stops there
     const all = fixAll(text, params);
-    expect(all.steps.map((s) => s.round)).toEqual([4, 5]);
+    expect(all.steps.map((s) => s.round)).toEqual([4]);
     expect(all.remaining).toEqual([]);
     expect(check(all.text).errors).toEqual([]);
-    expect(flatness(all.text).rounds.every((r) => r.class === 'flat' && !r.slackOnly)).toBe(true);
+    const after = flatness(all.text).rounds;
+    expect(after.every((r) => r.class === 'flat' && !r.slackOnly)).toBe(true);
+    expect(after[5].afterBlocking).toBe(true);
     expect(analyzeSymmetry(check(all.text).r.pattern!.graph).order).toBe(12);
   });
 
@@ -76,7 +79,13 @@ describe('teaching patterns', () => {
 
 describe('textbook fixes', () => {
   it('a flat sc circle with one over-increased round → the textbook *6 sc, inc* x6', () => {
-    const text = fixture('flat_sc_circle').replace('Rnd 8: *6 sc, inc* x6. (48)', 'Rnd 8: *5 sc, inc, inc* x6. (54)');
+    // v0.4: six extra stitches (+12 %) lie flat after blocking; twelve (+25 %) ruffle
+    const mild = flatness(fixture('flat_sc_circle').replace('Rnd 8: *6 sc, inc* x6. (48)', 'Rnd 8: *5 sc, inc, inc* x6. (54)')).rounds[7];
+    expect(mild.class).toBe('flat');
+    expect(mild.afterBlocking).toBe(true);
+    expect(needsFix(mild)).toBe(false);
+    expect(needsFix(mild, true)).toBe(true);
+    const text = fixture('flat_sc_circle').replace('Rnd 8: *6 sc, inc* x6. (48)', 'Rnd 8: *4 sc, inc, inc, inc* x6. (60)');
     const params = check(text).params;
     const f = flatness(text);
     expect(f.rounds[7].class).toBe('ruffle');
@@ -96,7 +105,11 @@ describe('textbook fixes', () => {
   it('a lace round with over-long loops → a shorter chain in each repeat', () => {
     const text = fixture('chain_space_motif').replace(/Rnd 4:.*$/m, 'Rnd 4: sl st in next ch-5 sp, ch 1, (sc, ch 3, sc) in same sp, ch 11, *(sc, ch 3, sc) in next ch-5 sp, ch 11* x7, join, fasten off. (16 sc, 8 ch-3 sps, 8 ch-11 sps)');
     const f = flatness(text);
-    expect(needsFix(f.rounds[3])).toBe(true);
+    // flat only with loose loops: not a fault by default (v0.4 — vintage lace is full of them), but
+    // the assistant still makes it truly flat when asked for this round
+    expect(f.rounds[3].slackOnly).toBe(true);
+    expect(needsFix(f.rounds[3])).toBe(false);
+    expect(needsFix(f.rounds[3], true)).toBe(true);
     const s = suggestRoundFixes(text, 3, check(text).params);
     expect(s.length).toBeGreaterThan(0);
     const chain = s.find((x) => /change ch 11 → ch \d+ in each repeat/.test(x.change));

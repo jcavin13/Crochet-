@@ -68,6 +68,11 @@ export interface ChartViewProps {
   onViewChange?: (v: ChartViewMode) => void;
   /** Hide the Whole / One arm buttons. Default false. */
   hideViewControls?: boolean;
+  /**
+   * Draw the layers behind (rounds worked behind the last one, tiers of leaves or petals behind
+   * the tier in front, notation.md 3.13). Default true; false shows the front layer alone.
+   */
+  showBehind?: boolean;
   /** Yarn colours (`yarnColorsOf(pattern)`): each symbol on a soft halo of the colour it is worked in. */
   yarn?: YarnColors | null;
   // ---- multi-piece patterns (ProjectChart.tsx): the assembled chart
@@ -211,6 +216,7 @@ function ChartViewInner(props: ChartViewProps) {
   const {
     pattern, showFlatness = true, uptoRound, highlightNode, dimAfter, onNodeClick, className, style,
     showLabels = true, symbolSet = 'cyc', scGlyph = 'x', onRoundClick, symmetryOverlay, emphasisNodes, hideViewControls, yarn,
+    showBehind = true,
   } = props;
   const settingsTerms = useSettings((s) => s.terms);
   const terms = props.terms ?? settingsTerms;
@@ -273,7 +279,7 @@ function ChartViewInner(props: ChartViewProps) {
     const stroke: string[] = new Array(layout.nodes.length);
     const fill: string[] = new Array(layout.nodes.length);
     // (the stems of a round worked behind are drawn dashed)
-    const dash: string[] | undefined = layout.rounds.some((r) => r.behind) ? new Array(layout.nodes.length).fill('') : undefined;
+    const dash: string[] | undefined = layout.nodes.some((n) => n.behind) ? new Array(layout.nodes.length).fill('') : undefined;
     const draw = lod ? lodGlyph : glyph;
     for (const n of layout.nodes) {
       const g = draw(n, o);
@@ -289,14 +295,23 @@ function ChartViewInner(props: ChartViewProps) {
 
   const chunks = useMemo(() => {
     const out: { round: number; from: number; to: number; behind: boolean }[] = [];
+    const N = layout.nodes;
     for (const r of layout.rounds) {
       if (r.first < 0) continue;
-      for (let a = r.first; a <= r.last; a += CHUNK) out.push({ round: r.index, from: a, to: Math.min(r.last, a + CHUNK - 1), behind: !!r.behind });
+      // (split where the layer changes: a tier of a round can lie behind the one in front)
+      let a = r.first;
+      while (a <= r.last) {
+        const bh = !!N[a]?.behind;
+        let b = a;
+        while (b + 1 <= r.last && b + 1 - a < CHUNK && !!N[b + 1]?.behind === bh) b++;
+        out.push({ round: r.index, from: a, to: b, behind: bh });
+        a = b + 1;
+      }
     }
     // a round worked behind is drawn first, under the rest
     return out.some((c) => c.behind) ? [...out.filter((c) => c.behind), ...out.filter((c) => !c.behind)] : out;
   }, [layout]);
-  const behindLoops = useMemo(() => behindLoopPaths(layout, upto), [layout, upto]);
+  const behindLoops = useMemo(() => (showBehind ? behindLoopPaths(layout, upto) : ''), [layout, upto, showBehind]);
 
   const bands = useMemo(() => {
     if (layout.mode !== 'radial') {
@@ -549,7 +564,7 @@ function ChartViewInner(props: ChartViewProps) {
           {ring && <path className="ch-ring" d={ring.stroke} />}
           {behindLoops && <path className="ch-behind-loops" d={behindLoops} />}
           {chunks.map((c) => {
-            if (c.round > upto) return null;
+            if (c.round > upto || (c.behind && !showBehind)) return null;
             const state = cut === undefined || c.to <= cut ? 'done' : c.from > cut ? 'todo' : 'split';
             return (
               <Chunk

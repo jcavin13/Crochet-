@@ -431,7 +431,8 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
     g = net.graph
     shown = best if best is not None else solves[-1]
     cross = course_crossings(net, shown["Y"], inc)
-    folds = {r: c_ for r, c_ in cross.items() if c_[1] and c_[0] / c_[1] > bc["fold_tol"]}
+    # a round worked into a ring is reported, not judged (its stitches slide on the ring): its crossings neither
+    folds = {r: c_ for r, c_ in cross.items() if c_[1] and c_[0] / c_[1] > bc["fold_tol"] and r not in skip}
     lab = lambda r: g.rounds[r]["label"] if r >= 0 else "The piece"  # noqa: E731
     needed, need_round = 0.0, -1
     if best is None:

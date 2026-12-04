@@ -133,3 +133,11 @@ On double-pointed this moves Rnd 3 from 19.0 to about 17.9 mm (sim at the taut l
 changes the flatness of every chain-space round, so `simple_doily.flatness.json` and
 `chain_space_motif.flatness.json` (and the designer's flat-rate statistics) would have to be
 re-pinned; the spring model's N1 chain fraction uses ρ_k and r_k − ρ_k and would follow. Not done.
+
+**Update 2026-12-04 (decision 43, `spec/flatness.md` v0.4).** Proposals 2 and 3 are now part of
+the flatness **verdict**: each stitch is placed by the loop it is worked into, m ≥ 2 stitches at
+their mean height on the loop held as a circular arc (`loopRise(L, d, m)`; the arc rather than the
+equal-turning polygon), and the base is the mean over stitches, i.e. per loop weighted by m.
+Proposal 1 (chord gap) is not. The radii the sim and the template read — `rho` and `r` — are
+deliberately unchanged (v0.3), so the spring model, the embedding and the snowflake template are
+not affected; the golden files changed only in `class` / `e_min` / `e_max` / `e`.

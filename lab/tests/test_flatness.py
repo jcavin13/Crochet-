@@ -75,3 +75,29 @@ def test_golden_record_shape():
     rec = golden_record("sc_cone", B.builder_for_fixture("sc_cone"))
     assert rec["name"] == "sc_cone" and len(rec["rounds"]) == 8
     assert set(rec["rounds"][0]) == {"round", "class", "e_min", "e_max", "e", "rho", "r"}
+
+
+def test_v04_keeps_radii_and_adds_blocking_band():
+    """spec/flatness.md v0.4: rho / r / C_min / C_max keep their v0.3 meaning (the sim network and
+    the embedding read them); a solid round a little too full (tol … block_tol) lies flat after
+    blocking, beyond block_tol it ruffles."""
+    for name in ALL:
+        p = fixture_pattern(name)[0]
+        a, b = analyse(p, rule="v0.3")["rounds"], analyse(p)["rounds"]
+        for x, y in zip(a, b):
+            for k in ("rho", "r", "C_min", "C_max", "C"):
+                assert x[k] == pytest.approx(y[k], rel=1e-12, abs=1e-12), (name, x["label"], k)
+    mild = analyse(B.sc_rounds([6, 12, 18, 24, 30, 36, 42, 54]))["rounds"][-1]
+    assert mild["class"] == "flat" and mild["after_blocking"]
+    assert "lies flat after blocking" in mild["message"]
+    strong = analyse(B.sc_rounds([6, 12, 18, 24, 30, 36, 42, 60]))["rounds"][-1]
+    assert strong["class"] == "ruffle" and not strong["after_blocking"]
+    assert analyse(B.sc_rounds([6, 12, 18, 24, 30, 36, 42, 54]), rule="v0.3")["rounds"][-1]["class"] == "ruffle"
+
+
+def test_loop_geometry_helpers():
+    from crolab.flatness import arc_length, loop_rise, loop_turn
+    assert arc_length(2.0, 1.0) == pytest.approx(math.pi)          # a half circle
+    assert loop_turn(1.0, 2.0) == 0.0                              # taut
+    assert loop_rise(5.0, 3.0, 1) == pytest.approx(2.0)            # the V of v0.3
+    assert 0 < loop_rise(7.0, 3.0, 5) < loop_rise(7.0, 3.0, 1)     # spread stitches sit lower

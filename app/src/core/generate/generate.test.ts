@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { compilePattern } from '../notation';
 import { estimateYarn } from '../yarn';
 import { analyzeFlatness } from '../flatness';
-import { paramSetById, paramsFile } from '../params';
+import { paramSetById, paramsFile, simConfig } from '../params';
 import {
   generateDoily, MOTIFS, MOTIF_ORDER, PRESETS, randomSpec, type DoilySpec, type GenerateResult, type MotifId, type RoundSpec,
 } from './index';
@@ -127,7 +127,13 @@ describe('target shapes', () => {
           expectValid(r, spec, `${shape} ${n} ${bi}`);
           const want = shape === 'ruffle' ? 'ruffle' : 'cup';
           const last2 = r.rounds.slice(-2);
-          for (const x of last2) expect(x.class, x.message).toBe(want);
+          for (const x of last2) {
+            // v0.4: fullness carried by fans or chain loops scallops the edge (it blocks out flat)
+            // instead of ruffling it — the lace bodies may miss a ruffle aim, but only with a warning;
+            // solid fabric (body 1) really ruffles
+            if (want === 'ruffle' && bi !== 1 && x.class !== 'ruffle') expect(r.warnings.join(' '), x.message).toContain(`Rnd ${x.number} was meant to ruffle`);
+            else expect(x.class, x.message).toBe(want);
+          }
           for (const x of r.rounds.slice(0, -2)) expect(x.class, x.message).toBe('flat');
         });
       });
@@ -274,19 +280,26 @@ describe('flat aims are not met by absurd chains (review R4)', () => {
     }
   });
   it('random designs: flat-aimed rounds are within tol at nominal loop length (rare exceptions are warned)', () => {
-    let flatAimed = 0, slack = 0;
+    let flatAimed = 0, slack = 0, slack3 = 0;
     for (let seed = 1; seed <= 60; seed++) {
       const r = generateDoily(randomSpec(seed, { rounds: [4, 12] }), THREAD);
-      for (const x of r.rounds) {
-        if (x.aim !== 'flat' || x.class !== 'flat') continue;
+      const v3 = analyzeFlatness(r.pattern!.graph, THREAD, { rule: 'v0.3' });
+      r.rounds.forEach((x, i) => {
+        if (x.aim !== 'flat' || x.class !== 'flat') return;
         flatAimed++;
-        if (x.slackOnly) {
+        if (v3.rounds[i].slackOnly) slack3++;
+        if (x.slackOnly || x.afterBlocking) {
           slack++;
           expect(r.warnings.join('\n')).toContain(x.message);
+          // v0.4 seats stitches spread along a loop lower on it (R1), so a few lace rounds read
+          // "loops sag a little" — never by more than the blocking range
+          if (!v3.rounds[i].slackOnly) expect(x.e).toBeLessThanOrEqual(simConfig.flatness.block_tol);
         }
-      }
+      });
     }
     expect(flatAimed).toBeGreaterThan(300);
-    expect(slack / flatAimed).toBeLessThan(0.01);
+    // the designer itself did not loosen: by the rule it designs to (v0.3) exceptions stay rare
+    expect(slack3 / flatAimed).toBeLessThan(0.01);
+    expect(slack / flatAimed).toBeLessThan(0.05);
   });
 });

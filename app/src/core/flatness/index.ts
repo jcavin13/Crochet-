@@ -534,7 +534,10 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
       const nP = poly!.n;
       g = k === 1 || top === aTopPrev ? NaN : (c - cPrev) / (2 * nP * Math.tan(Math.PI / nP) * (top - aTopPrev)) - 1;
     } else g = k === 1 || rho === rhoPrev ? NaN : (c - cPrev) / (TAU * (rho - rhoPrev)) - 1;
-    const slackOnly = cls === 'flat' && !afterBlocking && fit?.fit.kind !== 'points' && (e > tolK || e < -cupTol);
+    // R3: stitches pushed together on the chain they are worked into is ordinary crochet (rings and
+    // covered loops always bunch), so a round flat only that way is flat, not "loose"
+    const packedFlat = cls === 'flat' && !afterBlocking && !!fit?.fit.packed && e > tolK;
+    const slackOnly = cls === 'flat' && !afterBlocking && !packedFlat && fit?.fit.kind !== 'points' && (e > tolK || e < -cupTol);
     const closing = cls === 'cup' && (decreasing || eMax < -CLOSING_E);
     let message: string;
     if (cls === 'flat') {
@@ -545,8 +548,8 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
       } else if (afterBlocking) {
         const q = sts(Math.max(1, Math.round(Math.abs(off))));
         message = `${round.label} lies flat after blocking: about ${q} over flat (${pct(eMin)}) — pin it out a little larger to take up the fullness.`;
-      } else if (slackOnly && fit?.fit.packed) {
-        message = `${round.label} lies flat only if its stitches are packed tight on the chain (${pct(e)} at full stitch width).`;
+      } else if (packedFlat) {
+        message = `${round.label} lies flat with its stitches pushed together on the chain (${pct(e)} at full stitch width).`;
       } else if (slackOnly && e > CLOSING_E) {
         message = `${round.label} lies flat only if its chain loops take up the slack (${pct(e)} at nominal loop length) — expect long, floppy loops.`;
       } else if (slackOnly && e > 0) {
@@ -976,9 +979,9 @@ export { roundFeatures, roundTypeOf, type RoundType, type RoundFeatures } from '
  * loops must sag), "ruffle", "cup" — or "n/a".
  */
 export type VerdictLabel = 'flat' | 'flat after blocking' | 'flat (packed)' | 'flat (loose loops)' | 'ruffle' | 'cup' | 'n/a';
-export function verdictLabel(r: Pick<RoundFlatness, 'class' | 'slackOnly' | 'afterBlocking' | 'fit'>): VerdictLabel {
+export function verdictLabel(r: Pick<RoundFlatness, 'class' | 'slackOnly' | 'afterBlocking' | 'fit' | 'e'>): VerdictLabel {
   if (r.class !== 'flat') return r.class;
   if (r.afterBlocking) return 'flat after blocking';
-  if (r.slackOnly) return r.fit?.packed ? 'flat (packed)' : 'flat (loose loops)';
-  return 'flat';
+  if (r.slackOnly) return 'flat (loose loops)';
+  return r.fit?.packed && r.e > simConfig.flatness.tol ? 'flat (packed)' : 'flat';
 }

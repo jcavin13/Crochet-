@@ -10,7 +10,7 @@
  *   updateCountAnnotations(text)           → rewrite "(N …)" counts to what the rounds make
  */
 import type { Diagnostic, Graph } from '../graph';
-import { analyzeFlatness, borderCornerGroups, cornerGroups, detectPolygon, detectStadiumRectangle, type FlatnessReport, type RoundClass, type RoundFlatness } from '../flatness';
+import { analyzeFlatness, borderCornerGroups, cornerGroups, detectPolygon, detectStadiumRectangle, verdictLabel, type FlatnessReport, type RoundClass, type RoundFlatness } from '../flatness';
 import { nodeCounts } from '../graph/targets';
 import type { BaseType, PatternAst } from '../notation';
 import { compilePattern, parse } from '../notation';
@@ -357,8 +357,8 @@ const pct = (x: number) => `${x >= 0 ? '+' : '−'}${Math.round(Math.abs(x) * 10
 
 function outcomeText(r: RoundFlatness): string {
   if (r.class === 'flat' && r.afterBlocking) return `lies flat after blocking (${pct(r.e)})`;
+  if (r.class === 'flat' && verdictLabel(r) === 'flat (packed)') return `lies flat, stitches pushed together on the chain (${pct(r.e)} at full width)`;
   if (r.class === 'flat' && !r.slackOnly) return `lies flat (${pct(r.e)})`;
-  if (r.class === 'flat' && r.fit?.packed) return `flat with the stitches packed tight (${pct(r.e)} at full width)`;
   if (r.class === 'flat') return `flat with loose loops (${pct(r.e)} at nominal loop length)`;
   return r.class === 'cup' ? `still cups, less (${pct(r.eMax)})` : `still ruffles, less (${pct(r.eMin)})`;
 }

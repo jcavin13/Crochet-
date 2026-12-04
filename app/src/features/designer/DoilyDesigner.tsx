@@ -421,7 +421,7 @@ export function FlatTable({ result, onPick, colors }: { result: GenerateResult; 
                 <span className="dz-motif">{MOTIFS[r.motif].label}{r.auto ? <Badge tone="outline">added</Badge> : null}</span>
                 <span className="dz-motif__sum">{paramSummary(r)}</span>
               </td>
-              <td>{r.class === 'n/a' ? '—' : r.slackOnly ? <ShapeBadge shape="flat">flat (loose loops)</ShapeBadge> : <ShapeBadge shape={r.class} />}{r.aim !== 'flat' && <span className="dz-aim">aimed: {r.aim === 'cup' ? 'cup' : 'ruffle'}</span>}</td>
+              <td>{r.class === 'n/a' ? '—' : r.afterBlocking ? <ShapeBadge shape="flat">flat after blocking</ShapeBadge> : r.slackOnly ? <ShapeBadge shape="flat">flat (loose loops)</ShapeBadge> : <ShapeBadge shape={r.class} />}{r.aim !== 'flat' && <span className="dz-aim">aimed: {r.aim === 'cup' ? 'cup' : 'ruffle'}</span>}</td>
               <td className="dz-num-col" title={`flat window ${pct(r.eMin)} … ${pct(r.eMax)}`}>{pct(r.e)}</td>
               <td className="dz-num-col">{cm(2 * r.r)}</td>
             </tr>

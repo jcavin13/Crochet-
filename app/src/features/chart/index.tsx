@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { PatternPicker, patternHref, useCurrentPattern, useStitchParams } from '@/app';
-import { analyzeFlatness } from '@/core/flatness';
+import { analyzeFlatness, verdictLabel } from '@/core/flatness';
 import type { ParamSet } from '@/core/params';
 import { assemblyPoses, joinSpots, seamKey, yarnColorsOf, type AssemblyView, type ScGlyph, type SeamFit, type SymbolSet } from '@/core/chart';
 import { analyzeSymmetry } from '@/core/symmetry';
@@ -16,8 +16,8 @@ import { SymmetryPanel, useSymmetry } from '@/features/symmetry/SymmetryPanel';
 import { swatchFromQuery } from './swatch';
 import './chart.css';
 
-type Prefs = { flatness: boolean; labels: boolean; set: SymbolSet; sc: ScGlyph; print: boolean; symmetry: boolean; colors: boolean; order: boolean };
-const DEFAULT_PREFS: Prefs = { flatness: true, labels: true, set: 'cyc', sc: 'x', print: false, symmetry: false, colors: true, order: false };
+type Prefs = { flatness: boolean; labels: boolean; set: SymbolSet; sc: ScGlyph; print: boolean; symmetry: boolean; colors: boolean; order: boolean; behind: boolean };
+const DEFAULT_PREFS: Prefs = { flatness: true, labels: true, set: 'cyc', sc: 'x', print: false, symmetry: false, colors: true, order: false, behind: true };
 
 export default function ChartPage() {
   const [query] = useSearchParams();
@@ -131,7 +131,11 @@ function ChartScreen({ id, pattern, title, fixedParams }: {
   // yarn colours (notation.md 3.10): on by default when the pattern has any
   const yarnAll = useMemo(() => yarnColorsOf(pattern), [pattern]);
   const yarn = yarnAll && prefs.colors && !prefs.print ? yarnAll : undefined;
+  // layers behind (rounds worked behind, tiers of leaves or petals behind the one in front)
+  const hasBehind = useMemo(() => layout.nodes.some((n) => n.behind), [layout]);
+  const showBehind = prefs.behind || !hasBehind;
   const svgOpts = {
+    behind: showBehind,
     symbols: { set: prefs.set, sc: prefs.sc }, showFlatness: showFlat, showLabels: prefs.labels, uptoRound: upto,
     title, terms, mono: prefs.print, wedge: armView ? wedge : null, yarn,
     ...(project ? { assembly: { view: aView, fit: seamFit, showOrder: prefs.order } } : {}),
@@ -220,6 +224,7 @@ function ChartScreen({ id, pattern, title, fixedParams }: {
                 onAssemblyViewChange={setAView}
                 showOrder={prefs.order}
                 seamFit={seamFit}
+                showBehind={showBehind}
               />
             </Card>
             <p className="muted small" style={{ margin: 'var(--s-2) 0 0' }}>
@@ -248,6 +253,7 @@ function ChartScreen({ id, pattern, title, fixedParams }: {
               <Toggle label="Flatness band" checked={prefs.flatness} onChange={(v) => set({ flatness: v })} disabled={(layout.mode !== 'radial' && !border) || prefs.print} />
               <Toggle label="Round numbers" checked={prefs.labels} onChange={(v) => set({ labels: v })} />
               <Toggle label="Colours" checked={!!yarnAll && prefs.colors} onChange={(v) => set({ colors: v })} disabled={!yarnAll || prefs.print} />
+              <Toggle label="Layers behind" checked={hasBehind && prefs.behind} onChange={(v) => set({ behind: v })} disabled={!hasBehind} />
               <Toggle label="Symmetry" checked={prefs.symmetry} onChange={(v) => set({ symmetry: v })} disabled={layout.mode !== 'radial' || prefs.print || !sym?.applicable} />
               {project && <Toggle label="Assembly order numbers" checked={prefs.order} onChange={(v) => set({ order: v })} />}
               {!project && <Toggle
@@ -371,7 +377,7 @@ function ChartScreen({ id, pattern, title, fixedParams }: {
                       <button type="button" onClick={() => setUpto(r.round)} aria-label={`Show up to ${r.label}`}>
                         {pointed.has(r.round) ? <Badge tone="outline">Pointed</Badge>
                           : r.class === 'n/a' ? <Badge tone="outline">n/a</Badge>
-                          : r.slackOnly ? <ShapeBadge shape="flat">flat (loose loops)</ShapeBadge>
+                          : r.class === 'flat' && verdictLabel(r) !== 'flat' ? <ShapeBadge shape="flat">{verdictLabel(r)}</ShapeBadge>
                           : <ShapeBadge shape={r.class} />}
                         <span>{pointed.has(r.round) ? `${r.label}: pointed round — judged by blocking: its arms are stiffened and pinned out to the dashed star (tips and valleys), not laid on a circle.` : border && r.shape === 'rows' ? 'Foundation and rows: worked in rows — not judged (no centre).' : r.message}</span>
                       </button>

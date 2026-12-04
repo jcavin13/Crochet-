@@ -36,6 +36,7 @@ export function paramSummary(r: Pick<GeneratedRound, 'motif' | 'params' | 'repea
 
 function Badges({ r }: { r: GeneratedRound }) {
   if (r.class === 'n/a') return null;
+  if (r.afterBlocking) return <ShapeBadge shape="flat">flat after blocking</ShapeBadge>;
   if (r.slackOnly) return <ShapeBadge shape="flat">flat (loose loops)</ShapeBadge>;
   return <ShapeBadge shape={r.class} />;
 }

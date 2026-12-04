@@ -74,8 +74,12 @@ export interface ChartNode {
   fan?: boolean;
   /** For picots: the base point is (x, y); `rot` points outward. */
   role?: 'join' | 'ringjoin' | 'travel';
-  /** Part of a radial arm (a chain spine worked back along, or a pointed chain loop): its place on the arm. */
-  arm?: 'spine' | 'tip' | 'back' | 'branch' | 'loop';
+  /**
+   * Part of a radial arm (a chain spine worked back along, or a pointed chain loop): its place on the
+   * arm. A leaf (a spine worked up its other side too, notation.md 3.13): `side` for the stitches of
+   * its other side (mirrored), `edge` for what a later round works round the leaf (on its outline).
+   */
+  arm?: 'spine' | 'tip' | 'back' | 'branch' | 'loop' | 'side' | 'edge';
   /** Glyph size factor (picots on arms are drawn as larger loops). Default 1. */
   scale?: number;
   /** A join-as-you-go slip stitch of a multi-piece pattern, drawn on the seam line (a larger dot). */
