@@ -8,7 +8,8 @@
  *
  *   score = shapeCost + 0.1 · styleCost
  *   shapeCost (aim flat)   = |e| (+5 if |e| > tol: flat only with loose loops)   if flat, else 10 + distance
- *   shapeCost (aim ruffle) = |eMin − (tol + amount)|     (+10 unless it ruffles)
+ *   shapeCost (aim ruffle) = |eMin − (block_tol + amount)| (+10 unless it ruffles past block_tol:
+ *                            a round only up to block_tol too full lies flat after blocking — v0.4)
  *   shapeCost (aim cup)    = |eMax + (tol + amount)|     (+10 unless it cups)
  *
  * Then the text is compiled with the real compiler and checked with the real analyzeFlatness;
@@ -100,7 +101,10 @@ export function defaultTitle(spec: DoilySpec): string {
 
 function scoreOf(pred: Prediction, aim: GeneratedRound['aim'], amount: number): number {
   const tol = simConfig.flatness.tol;
-  if (aim === 'ruffle') return Math.abs(pred.eMin - (tol + amount)) + (pred.cls === 'ruffle' ? 0 : 10);
+  if (aim === 'ruffle') {
+    const tolB = simConfig.flatness.block_tol;
+    return Math.abs(pred.eMin - (tolB + amount)) + (pred.cls === 'ruffle' && pred.eMin > tolB ? 0 : 10);
+  }
   if (aim === 'cup') return Math.abs(pred.eMax + (tol + amount)) + (pred.cls === 'cup' ? 0 : 10);
   // flat only by chain compliance (nominal |e| beyond tol, the band reaching back inside it) means
   // long, floppy or strained loops: rank it after every truly flat candidate (review R4)

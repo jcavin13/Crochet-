@@ -174,7 +174,9 @@ describe('solver and predictor', () => {
       const spec = randomSpec(seed, { rounds: [6, 12] }, { raw: true });
       const plan = planDoily(spec, THREAD);
       const r = generateDoily(spec, THREAD);
-      const real = analyzeFlatness(r.pattern!.graph, THREAD);
+      // the predictor mirrors the v0.3 circle rule (the solver's design target, from the sector
+      // entries alone); v0.4's corrections need the compiled graph (spec/flatness.md v0.4)
+      const real = analyzeFlatness(r.pattern!.graph, THREAD, { rule: 'v0.3' });
       plan.planned.forEach((p, i) => {
         expect(real.rounds[i].e).toBeCloseTo(p.pred.e, 9);
         expect(real.rounds[i].eMin).toBeCloseTo(p.pred.eMin, 9);

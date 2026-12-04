@@ -9,8 +9,8 @@
  *   * a picot; a plain chain that is neither a space nor a turning chain (foundation chains).
  * Left out, because they are artefacts of where a round starts and not part of the fabric's
  * symmetry: turning chains that do not count, slip stitches that travel at the start of a round
- * (in a round with other stitches: in a round of chain loops and slip stitches only, the slip
- * stitches are the loops' anchors and are kept),
+ * (with `slipLoopAnchors`, the symmetry analysis's view: only in a round with other stitches — in a
+ * round of chain loops and slip stitches only, the slip stitches are the loops' anchors and are kept),
  * the join (and any slip stitch into the round's own stitches or into a slip stitch — the join of a
  * round that opened with a chain loop), and the chains of a chain ring.
  */
@@ -75,7 +75,12 @@ function stitchBase(n: Node, extraLegs = 0): { base: string; human: string } {
   return { base, human };
 }
 
-export function buildSequences(graph: Graph): Sequences {
+export interface SequenceOptions {
+  /** Keep the slip stitches of a round made only of chain loops and slip stitches (its anchors). */
+  slipLoopAnchors?: boolean;
+}
+
+export function buildSequences(graph: Graph, opts: SequenceOptions = {}): Sequences {
   const rounds: RoundSeq[] = [];
   const where = new Map<number, [number, number]>();
   const applicable = graph.rounds.length > 0 && !graph.rounds.some((r) => r.kind === 'row');
@@ -97,7 +102,7 @@ export function buildSequences(graph: Graph): Sequences {
     if (R.first >= 0) {
       // A round of chain loops slip-stitched down ("*ch 5, sl st in next st*") has no other stitch:
       // its slip stitches are its anchors, not travel to where the round starts.
-      let started = true;
+      let started = !!opts.slipLoopAnchors;
       for (let id = R.first; id <= R.last && started; id++) {
         const n = graph.nodes[id];
         if (!ringChains.has(id) && n.type !== 'ch' && n.type !== 'slst') started = false;

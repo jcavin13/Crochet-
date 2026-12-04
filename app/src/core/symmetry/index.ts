@@ -362,7 +362,7 @@ function analyzeProject(graph: Graph, opts: SymmetryOptions): SymmetryReport {
 }
 
 function analyzeSingle(graph: Graph): SymmetryReport {
-  const S = buildSequences(graph);
+  const S = buildSequences(graph, { slipLoopAnchors: true });
   if (!S.applicable) {
     return {
       order: 1, mirror: false, group: 'C1', rounds: [], defects: [], applicable: false,
