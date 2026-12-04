@@ -323,6 +323,7 @@ describe('compiler: vintage transcription (V10)', () => {
       // into the node the round's first chain was made from: the join of the round below
       expect(j.into).toEqual([{ node: g.rounds[k].first - 1 }]);
       expect(g.nodes[g.rounds[k].first - 1]).toMatchObject({ type: 'slst', round: k - 1 });
+      expect(g.rounds[k].joined).toBe(true); // a joined round (not a spiral) for the chart and counter
     }
     // leading slip stitches move the base; an explicit target is kept
     const moved = compilePattern(text.replace('Rnd 3: ch 5 (loop), *sc in next ch-5 sp, ch 5* x5, sc in next ch-5 sp, sk next st, join. (6 sc, 6 ch-5 sps)', 'Rnd 3: sl st in next 2 ch, ch 5 (loop), *sc in next ch-5 sp, ch 5* x5, join. (5 sc, 6 ch-5 sps)')).pattern!.graph;

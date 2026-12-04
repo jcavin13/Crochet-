@@ -64,7 +64,12 @@ describe('printer', () => {
   describe('notes on ch round-trip (US and UK)', () => {
     const base = 'Rnd 1: mr, 12 sc in ring, join. (12)\n';
     const loopRound = (note: string) => `Rnd 2: ch 5 ${note}, sk next st, *sc in next st, ch 5, sk next st* x5, sc in next st, join. (6 sc, 6 ch-5 sps)`;
-    const LOOP = ['(loop)', '(lp)', '(arch)', '(ch-5 sp)', '(ch-5 space)', '(ch-5 loop)', '(ch-5 lp)', '(ch-5 arch)', '(ch 5 sp)', '(ch 5 loop)', '(chain 5 loop)', '(chain-5 sp)', '(a ch-5 sp)', '(a ch-5 loop)', '(the loop)'];
+    // every form parser.ts `finishChain` accepts: a bare loop word, or ch-N / ch N / chain N /
+    // chain-N + loop | lp | sp | space | arch (articles are dropped by the lexer)
+    const LOOP = [
+      '(loop)', '(lp)', '(arch)', '(a loop)', '(the loop)', '(a ch-5 sp)', '(a ch-5 loop)',
+      ...['ch-5', 'ch 5', 'chain 5', 'chain-5'].flatMap((c) => ['loop', 'lp', 'sp', 'space', 'arch'].map((w) => `(${c} ${w})`)),
+    ];
     const COUNTS: [string, string][] = [
       ['(counts as dc)', 'Rnd 2: ch 3 (counts as dc), dc in next 11 sts, join. (12)'],
       ['(counts as first dc)', 'Rnd 2: ch 3 (counts as first dc), dc in next 11 sts, join. (12)'],

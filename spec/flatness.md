@@ -125,7 +125,9 @@ missing in a row) from the first cornered one on; earlier rounds made of corner 
 the polygon (a granny square's round 2). Pieces worked in rows and stadiums are never polygons.
 Circles (increases spread, two per place), doilies (no sides between the groups) and snowflakes
 (the last round is arms) are not detected: none of the 7 fixtures and no corpus pattern except
-`granny-square-motif` and `hexagon-motif-6` is (asserted in `polygon.test.ts`). A rectangle
+`granny-square-motif` and `hexagon-motif-6` is (asserted in `polygon.test.ts`) — and
+`vintage-beeton-doyley-picot-rosette-6` (batch 2), a six-petal rosette whose petal groups with
+sides between meet the rule's letter (recorded, an open question). A rectangle
 worked round both sides of a foundation chain with four corner groups in its rounds
 (`detectStadiumRectangle`, sides of unequal length) is judged by the same rule with n = 4.
 
