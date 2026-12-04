@@ -249,3 +249,89 @@ star-medallion 2 %. The other single-piece vintage doilies of the earlier corpus
 cosy 0 %). Unchanged: cup basket will not (61 %), ruffle shell doily will not (folds, 42 %),
 hyperbolic plane will not (28 %, s 1.28), cone will not (47 %), sphere will not. No threshold moved;
 one new constant, `blocking.taut_strain` 0.02.
+
+## 8. Third pass (2026-12-04): layered pieces, the White tidy, rosette-8's straight edges
+
+Measured with the TypeScript solver (one machine; relaxed numbers differ slightly between CPUs).
+
+### P9 Layered pieces (Irish-rose tiers worked behind, notation.md §3.13) — root causes
+
+1. **Behind rounds drawn outside the tier in front of them.** E2 put every round at the flatness
+   rule's ρ_r, which stacks rounds outward in working order. A round worked *behind* ("1 dc into the
+   dc of the 1st round") stands on Rnd 1, but was drawn outside Rnd 2's petals (Beeton star-petals-8
+   Rnd 3: drawn at 14.3 mm, its anchors at ~5 mm: wales 13–34 % stretched in the pinned state), and
+   every later tier with it — the whole rose drawn ~2× too large, so the pins at s_min = 0.85 of
+   that size stretched the outer tier (star-petals Rnd 10 35 %, "would cup"; loop-rose Rnd 10 19 %).
+   Now **E2L** (physics.md §7.1): a behind round starts a tier and stands on what it is worked into
+   (mean anchor radius + wale rest), its tier moved in with it; tiers overlap in the plane.
+2. **The first petal of a spiral round was collapsed.** A spine that opens a round (`ch 8, dc in 2nd
+   ch from hook …` right after the previous round's last loop) has its base in the round before; E4
+   drew it with that round and the round's own circle then overwrote its chains, all at one point
+   (the 49 % crossing reported for star-petals came from that petal's fan of stitches). Spines are
+   now drawn with the round of their first stem chain.
+3. **Pins on the outer tier, not under the inner ones.** In a layered piece the pinned round is the
+   one reaching furthest (not necessarily the last made: layered-rose-6 ends with a loop round behind
+   its last petals), and `auto` valleys are not pinned when they lie inside the reach of a tier in
+   front (star-petals: the outer petals' bases lie under the third tier's petals; pinning them there
+   pulled the bases out and stretched the outer petals).
+4. **Fold metric.** Crossings are counted per round (a round's own fabric course), so always within
+   one tier; overlap between tiers is never counted. Unchanged — the fold reports came from 1 and 2.
+
+The seven new vintage pieces (verdict, needed, s, worst round crossing; fold line 20 %, t1 10 %):
+
+| piece | before | after |
+|---|---|---|
+| Beeton star-petals-8 (4 tiers, petals from the hook) | will not — Rnd 10 stretch 35 % (cup), s 0.85, cross 10 % Rnd 6 (brief: 49 % with an earlier file) | blocks flat 4.7 %, s 0.85 (taut smaller), 8 pins, cross 7.1 % Rnd 8 |
+| Beeton loop-rose-5 (4 tiers of loops) | firm 19 % (Rnd 10), s 0.85, smooth-edge pins | blocks flat 2.7 %, s 1.03 (natural), 5 pins, cross 0 |
+| Beeton layered-rose-6 (6 tiers) | blocks flat 0.2 %, s 0.85, 11 smooth-edge pins | blocks flat 0.4 %, s 0.90 (natural), 6 pins, cross 8.6 % Rnd 2 |
+| Clark coaster-doily-11 (Rnd 4 behind) | blocks flat 0.0 %, cross 4.8 % | blocks flat 0.0 %, s 0.87, cross 9.5 % Rnd 1 |
+| Beeton mesh-wheel-8 | blocks flat 0.8 % | unchanged (no behind round) |
+| Beeton antimacassar circle-8 | blocks flat 0.3 %, cross 8.8 % | unchanged |
+| White wheel-12 | blocks flat 0.0 % | unchanged |
+
+All seven were made and blocked; all now block flat with ≥ 5 points of margin on every threshold,
+so all seven are in the explicit vintage list of `blocking.test.ts`. Star-petals-8 and loop-rose-5
+are blocking references (`spec/fixtures/extra/blocking/vintage_star_petals_8`, `vintage_loop_rose_5`;
+TS = lab within 1e-13). Every other corpus verdict is unchanged (20 older vintage doilies flat or
+firm; teaching cup 61 %, ruffle folds 42 %, hyperbolic 28 %, cone 47 %, sphere: will not). No
+threshold or constant moved.
+
+### P10 White tidy (four squares, sl st seams) — root cause
+
+The square's polygon outline (N10) stops at Rnd 7: Rnd 8 chains over each corner (`ch 5`) instead of
+working into it, so the corner rule finds no corner group there and Rnd 8–9 have no layout. Hence
+(a) `pieceCorners` (the last round's corners) was null, and `placeRigid` without corners only
+translates: the square kept the outline's own turn, a vertex on +x — 45° off its `place`; (b) Rnd
+8–9 and the seams had no reference position (54.9 % of nodes; 80.1 % covered < 90 %), the pieces
+were drawn at Rnd 7's size at the grid pitch of Rnd 9 (2 × 51 mm), and the seams spanned ~20 mm
+gaps. The fix is in the sim's assembly (`core/sim/project.ts`, `crolab/project.py`; core/project's
+places are unchanged): a piece is oriented at its place by the corners of the last polygon round its
+outline follows (`PieceNet.orient`), and **E6c** draws the rounds past the outline outward from it
+in the piece's frame (`outerLayout`), so the join points fit the pieces (squares 0.5–1° off the
+place, seams closed: anchor pairs within ~1 mm) and the seams lie midway. Reference positions
+99.2 %, covered 100 % → §7: **blocks flat 0.8 %**, s 0.85. Hash of the assembled reference, network
+and reference embedding of every other project (`data/corpus/projects`, `spec/fixtures/extra/projects`):
+identical before/after. The viewer now shows a project above PROJECT_MAX_NODES (4000; the tidy has
+5304 nodes) blocked from its reference (no growth); the free state still asks for a patch.
+
+| project | after |
+|---|---|
+| circle-trio-coasters | blocks flat 0.5 %, s 1.005 |
+| Priscilla square-medallion strip | blocks flat 3.3 %, s 1.033 |
+| granny-blanket 3×3 | blocks flat 1.3 %, s 1.011 |
+| solid-squares whipstitched | blocks flat 2.2 %, s 1.022 |
+| hexagon-honeycomb cushion | firm 14 %, s 1.14 |
+| White tidy four squares | blocks flat 0.8 %, s 0.85 (was §6) |
+
+### P11 Rosette-8's straight edges: loop midpoint pins tried, not adopted
+
+Rosette-8's scallops are already pinned at their midpoints: the point of each repeat is the middle of
+the Rnd 12 fan over the ch-17 loop. The straight edges come from the pull-out past the natural size
+(s 1.03 against natural ≤ 0.85, forced by Rnd 3's ~10 % compression), not from a missing pin.
+Pinning the outermost chain loops (Rnd 11's ch-17, under the fans) at their middle chains too, as a
+trial: rosette-8 then needs s 1.11 (from 1.03), and the pinned loop middle makes a notch with the fan
+tip spiking out (Rnd 12 tip 54 mm vs 50) — more star-like, not less; star-16 needed 4.5 → 6.7 %,
+wheel-10 1.0 → 4.8 %, Irish 6.8 → 7.5 %, plate unchanged (its outer loops are already the points).
+No verdict changed, but it does not generalise (it worsens every piece it touches and pins a loop a
+blocker cannot reach under its fan), so it was left out. A softer rosette-8 needs the flatness
+recalibration (Rnd 3's radius) now in progress elsewhere, not a pin rule.

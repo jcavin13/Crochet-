@@ -18,7 +18,6 @@ import { applyRigid, fitRigid, placeRigid, type Rigid } from './project';
 import { roundLayers } from './layers';
 
 const TAU = 2 * Math.PI;
-type P2 = [number, number];
 
 /** a wrapped to [−π, π). */
 export function wrapAngle(a: number): number { return a - TAU * Math.floor(a / TAU + 0.5); }
@@ -72,7 +71,6 @@ export function referenceEmbedding(net: Network, uptoRound?: number, config: Sim
     const o = net.outline;
     if (o) for (let i = 0; i < n; i++) if (inc[i] && !placed[i] && o.has[i]) put(i, o.qx[i], o.qy[i]);
     projectPieceLayouts(net, inc, P, placed, config);
-    projectOuterRounds(net, inc, P, placed);
   } else if (net.outline) {
     kind = 'outline';
     const o = net.outline;
@@ -344,99 +342,6 @@ function projectPieceLayouts(net: Network, inc: Uint8Array, P: Float64Array, pla
       const [x, y] = applyRigid(T, q[0], q[1]);
       P[2 * gid] = x; P[2 * gid + 1] = y; placed[gid] = 1;
     });
-  }
-}
-
-/**
- * E6c: the first round of a piece the outline does not follow, after its last polygon round (lace
- * rounds past the polygon whose corner is chained over: the White tidy's Rnd 8–9), or -1. Its rounds
- * from there on are drawn outward by projectOuterRounds.
- */
-export function outerFrom(pn: { net: Network; ref: unknown }): number {
-  const o = pn.net.outline;
-  if (!o || !pn.ref) return -1;
-  let k = -1;
-  for (const [r, c] of o.courses) if (c.kind === 'polygon' && r > k) k = r;
-  return k >= 0 && k + 1 < pn.net.graph.rounds.length ? k + 1 : -1;
-}
-
-/**
- * E6c (projects): rounds of a placed polygon piece past its outline, round by round in the piece's
- * own frame: a stitch whose anchors are all drawn stands its wale rest length (mean over the anchors)
- * out from their mean (the foot), along the outward normal of the outline's last polygon at the
- * nearest point (beyond a corner: away from the corner); the round's other nodes (chains, picots,
- * stitches whose anchors are not drawn) evenly between the drawn ones before and after them in the
- * round (cyclic). Then put into the assembly by the piece's rigid motion; nodes already placed keep
- * their positions.
- */
-function projectOuterRounds(net: Network, inc: Uint8Array, P: Float64Array, placed: Uint8Array) {
-  const pr = net.project!;
-  for (const pn of pr.nets) {
-    if (!pn || !pn.ref) continue;
-    const r0 = outerFrom(pn);
-    if (r0 < 0) continue;
-    const o = pn.net.outline!, g = pn.net.graph, nl = pn.net.nNodes;
-    const V = o.courses.get(r0 - 1)!.poly.V, K = V.length;
-    let cx = 0, cy = 0;
-    for (const v of V) { cx += v[0]; cy += v[1]; }
-    cx /= K; cy /= K;
-    const nrm: P2[] = [];
-    for (let q = 0; q < K; q++) {
-      const a = V[q], b = V[(q + 1) % K];
-      let nx = b[1] - a[1], ny = -(b[0] - a[0]);
-      const l = Math.sqrt(nx * nx + ny * ny) || 1;
-      nx /= l; ny /= l;
-      if (nx * (0.5 * (a[0] + b[0]) - cx) + ny * (0.5 * (a[1] + b[1]) - cy) < 0) { nx = -nx; ny = -ny; }
-      nrm.push([nx, ny]);
-    }
-    const outward = (x: number, y: number): P2 => {
-      let best = Infinity, bq = 0, bt = 0, inside = true;
-      for (let q = 0; q < K; q++) {
-        const a = V[q], b = V[(q + 1) % K];
-        if ((x - a[0]) * nrm[q][0] + (y - a[1]) * nrm[q][1] > 0) inside = false;
-        const ex = b[0] - a[0], ey = b[1] - a[1];
-        const t = Math.min(1, Math.max(0, ((x - a[0]) * ex + (y - a[1]) * ey) / (ex * ex + ey * ey || 1)));
-        const d = (x - a[0] - t * ex) ** 2 + (y - a[1] - t * ey) ** 2;
-        if (d < best) { best = d; bq = q; bt = t; }
-      }
-      if (!inside && (bt <= 0 || bt >= 1)) {
-        const v = V[bt <= 0 ? bq : (bq + 1) % K];
-        const dx = x - v[0], dy = y - v[1], l = Math.sqrt(dx * dx + dy * dy);
-        if (l > 1e-9) return [dx / l, dy / l];
-      }
-      return nrm[bq];
-    };
-    const X = new Float64Array(2 * nl).fill(NaN);
-    for (let l = 0; l < nl; l++) if (o.has[l]) { X[2 * l] = o.qx[l]; X[2 * l + 1] = o.qy[l]; }
-    for (let r = r0; r < g.rounds.length; r++) {
-      const ids = roundNodeIds(g, r);
-      for (const l of ids) {
-        const A = pn.net.anchors[l].filter((a) => a < nl);
-        if (!A.length || A.some((a) => Number.isNaN(X[2 * a]))) continue;
-        const fx = mean(A.map((a) => X[2 * a])), fy = mean(A.map((a) => X[2 * a + 1]));
-        const hw = mean(A.map((a) => waleRest(pn.net, l, a) ?? pn.net.height[l]));
-        const [ux, uy] = outward(fx, fy);
-        X[2 * l] = fx + hw * ux; X[2 * l + 1] = fy + hw * uy;
-      }
-      const m = ids.length;
-      const have: number[] = [];
-      ids.forEach((l, k) => { if (!Number.isNaN(X[2 * l])) have.push(k); });
-      if (!have.length) break;
-      for (let q = 0; q < have.length; q++) {
-        const a = have[q], b = q + 1 < have.length ? have[q + 1] : have[0] + m;
-        const la = ids[a], lb = ids[b % m];
-        for (let k = a + 1; k < b; k++) {
-          const t = (k - a) / (b - a), l = ids[k % m];
-          X[2 * l] = X[2 * la] + t * (X[2 * lb] - X[2 * la]); X[2 * l + 1] = X[2 * la + 1] + t * (X[2 * lb + 1] - X[2 * la + 1]);
-        }
-      }
-    }
-    for (let l = 0; l < nl; l++) {
-      const gid = pn.view.nodes[l];
-      if (o.has[l] || Number.isNaN(X[2 * l]) || !inc[gid] || placed[gid]) continue;
-      const [x, y] = applyRigid(pn.ref, X[2 * l], X[2 * l + 1]);
-      P[2 * gid] = x; P[2 * gid + 1] = y; placed[gid] = 1;
-    }
   }
 }
 

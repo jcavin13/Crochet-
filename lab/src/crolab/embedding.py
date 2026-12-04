@@ -40,8 +40,14 @@ E3b fans: a run of >= 3 consecutive nodes of the course whose first legs go into
     (chains * w_ch / 2); the chains of a turning chain (not a counts-as top) stand as a column:
     chain k of a run of m at radius  R_lo + (R_g + dev_next - R_lo) * k / (m + 1),  R_lo = rho of the
     round before (0 for the first), dev_next the dev of the node after the run. Everything else: 0.
+E2L Layered pieces: round r >= 2 is *behind* when it has counting stitches worked into something and
+    every one of them is worked only into rounds before r - 1 (`round_layers`); it starts a tier.
+    A behind round's circle is at R0 = mean over its stitches of (radius of the mean of their placed
+    anchors + their mean wale rest), not rho_r; every later round of its tier at rho_r - (rho_b - R0_b);
+    its turning-chain columns rise from the mean anchor radius. Tiers overlap in the plane.
 E4  Spines (N5) and pointed loops (N6) are laid out from their base like growth placement P7 / P8,
-    with u = unit(x_base) (the centre is the origin), v = z x u.
+    with u = unit(x_base) (the centre is the origin), v = z x u. A spine is drawn with the round of
+    its first stem chain (a petal opening a spiral round has its base in the round before).
 E5  Magic-ring particles go to the centre (circular pieces). Every particle still unplaced is filled
     by the harmonic ("Tutte" / force-density) solve with the placed ones fixed: x_p = sum_q w x_q /
     sum_q w over the springs p-q between included particles, w = k / L (an exact sparse solve).
@@ -55,6 +61,13 @@ E6b A piece of a project none of whose nodes has a reference position (a circle,
     join point faces away from the other piece's centroid; none: the piece's `place` if any, else
     20 mm to the right of everything placed (centred on its mean height). Pieces in piece order.
     Every node still unplaced is filled by E5.
+E6c A polygon piece whose outline stops below its last round has those rounds drawn outward from it
+    before it is placed (`crolab.project.outer_layout`), and is oriented at its `place` by the corners
+    of the last polygon round the outline follows (spec/physics.md §7.1).
+
+Pins (`select_pins`, physics.md §7.2): circular pieces are pinned on `pin_round` (the last round; in
+a layered piece the round reaching furthest on average); `auto` valleys of a layered piece only
+outside the `front_reach` of the tiers in front.
 """
 from __future__ import annotations
 
@@ -167,7 +180,6 @@ def reference_embedding(net: Network, upto_round: int | None = None) -> Embeddin
                     P[i] = (o.qx[i], o.qy[i])
                     placed[i] = True
         _project_piece_layouts(net, inc, P, placed)
-        _project_outer_rounds(net, inc, P, placed)
     elif net.outline is not None:
         kind = "outline"
         o = net.outline
@@ -537,99 +549,6 @@ def _project_piece_layouts(net: Network, inc: np.ndarray, P: np.ndarray, placed:
             if q is None or not inc[gid] or placed[gid]:
                 continue
             P[gid] = apply_rigid(T, q[0], q[1])
-            placed[gid] = True
-
-
-def outer_from(pn) -> int:
-    """E6c: the first round of a placed piece the outline does not follow, after its last polygon
-    round (lace past the polygon whose corner is chained over), or -1 (TypeScript `outerFrom`)."""
-    o = pn.net.outline
-    if o is None or pn.ref is None:
-        return -1
-    ks = [r for r, c in o.courses.items() if c.kind == "polygon"]
-    k = max(ks) if ks else -1
-    return k + 1 if k >= 0 and k + 1 < len(pn.net.graph.rounds) else -1
-
-
-def _project_outer_rounds(net: Network, inc: np.ndarray, P: np.ndarray, placed: np.ndarray) -> None:
-    """E6c (TypeScript `projectOuterRounds`): the rounds of a placed polygon piece past its outline,
-    round by round in the piece's frame: a stitch whose anchors are all drawn stands its mean wale
-    rest length out from their mean along the outward normal of the outline's last polygon at the
-    nearest point (beyond a corner: away from the corner); the round's other nodes evenly between the
-    drawn ones around them (cyclic); then moved by the piece's rigid motion."""
-    from .project import apply_rigid
-    pr = net.project
-    for pn in pr.nets:
-        if pn is None or pn.ref is None:
-            continue
-        r0 = outer_from(pn)
-        if r0 < 0:
-            continue
-        o, g, nl = pn.net.outline, pn.net.graph, pn.net.n_nodes
-        V = [(float(v[0]), float(v[1])) for v in o.courses[r0 - 1].poly.V]
-        K = len(V)
-        cx = sum(v[0] for v in V) / K
-        cy = sum(v[1] for v in V) / K
-        nrm = []
-        for q in range(K):
-            a, b = V[q], V[(q + 1) % K]
-            nx, ny = b[1] - a[1], -(b[0] - a[0])
-            ln = math.sqrt(nx * nx + ny * ny) or 1.0
-            nx, ny = nx / ln, ny / ln
-            if nx * (0.5 * (a[0] + b[0]) - cx) + ny * (0.5 * (a[1] + b[1]) - cy) < 0:
-                nx, ny = -nx, -ny
-            nrm.append((nx, ny))
-
-        def outward(x: float, y: float):
-            best, bq, bt, inside = math.inf, 0, 0.0, True
-            for q in range(K):
-                a, b = V[q], V[(q + 1) % K]
-                if (x - a[0]) * nrm[q][0] + (y - a[1]) * nrm[q][1] > 0:
-                    inside = False
-                ex, ey = b[0] - a[0], b[1] - a[1]
-                t = min(1.0, max(0.0, ((x - a[0]) * ex + (y - a[1]) * ey) / ((ex * ex + ey * ey) or 1.0)))
-                d = (x - a[0] - t * ex) ** 2 + (y - a[1] - t * ey) ** 2
-                if d < best:
-                    best, bq, bt = d, q, t
-            if not inside and (bt <= 0 or bt >= 1):
-                v = V[bq if bt <= 0 else (bq + 1) % K]
-                dx, dy = x - v[0], y - v[1]
-                ln = math.sqrt(dx * dx + dy * dy)
-                if ln > 1e-9:
-                    return (dx / ln, dy / ln)
-            return nrm[bq]
-        X = np.full((nl, 2), np.nan)
-        for l in range(nl):
-            if o.has[l]:
-                X[l] = (o.qx[l], o.qy[l])
-        for r in range(r0, len(g.rounds)):
-            ids = g.round_nodes(r)
-            for l in ids:
-                A = [a for a in pn.net.anchor_particles[l] if a < nl]
-                if not A or any(np.isnan(X[a, 0]) for a in A):
-                    continue
-                fx = _mean([float(X[a, 0]) for a in A])
-                fy = _mean([float(X[a, 1]) for a in A])
-                hw = _mean([_wale_rest(pn.net, l, a) if _wale_rest(pn.net, l, a) is not None else float(pn.net.height[l]) for a in A])
-                ux, uy = outward(fx, fy)
-                X[l] = (fx + hw * ux, fy + hw * uy)
-            m = len(ids)
-            have = [k for k, l in enumerate(ids) if not np.isnan(X[l, 0])]
-            if not have:
-                break
-            for q in range(len(have)):
-                a = have[q]
-                b = have[q + 1] if q + 1 < len(have) else have[0] + m
-                la, lb = ids[a], ids[b % m]
-                for k in range(a + 1, b):
-                    t = (k - a) / (b - a)
-                    l = ids[k % m]
-                    X[l] = (X[la, 0] + t * (X[lb, 0] - X[la, 0]), X[la, 1] + t * (X[lb, 1] - X[la, 1]))
-        for l in range(nl):
-            gid = int(pn.view["nodes"][l])
-            if o.has[l] or np.isnan(X[l, 0]) or not inc[gid] or placed[gid]:
-                continue
-            P[gid] = apply_rigid(pn.ref, float(X[l, 0]), float(X[l, 1]))
             placed[gid] = True
 
 

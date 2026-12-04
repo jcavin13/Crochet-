@@ -150,7 +150,23 @@ Rules E1–E6 (`crolab/embedding.py` docstring, normative):
   the rounds were drawn at the flatness rule's circumference, so a full fan — Beeton rosette-8 Rnd 6,
   9, 12: 47–64 % more stitch length than its circle — was squeezed 33–41 % in the start and its
   stitches crossed when pinned; `docs/blocking_research.md` §P6.)
-* **E4** spines (N5) and pointed loops (N6) by their own layouts from their base, u = radial.
+* **E2L** layered pieces (rounds worked *behind*, notation.md §3.13: Irish-rose tiers, "1 dc into the
+  dc of the 1st round"). Round r ≥ 2 is *behind* when it has counting stitches worked into something
+  and every one of them is worked only into rounds before r − 1 (a node anchor that is not a `part`,
+  or a chain space that is not a ring; the chart's `behind` rounds, from the graph alone:
+  `core/sim/layers.ts`, `crolab.embedding.round_layers`). A behind round starts a new *tier*; tier(r)
+  = the number of behind rounds ≤ r (a spike among ordinary stitches starts none). A behind round is
+  drawn where it is worked: its circle at R0 = the mean over its stitches of (radius of the mean of
+  their placed anchors + their mean wale rest length), not at ρ_r; every later round of the same tier
+  at ρ_r − (ρ_b − R0_b) (b the tier's behind round: the whole tier moved in with it); its turning-chain
+  columns rise from the mean anchor radius. E3a/E3b then hang its loops and fans as usual. Tiers are
+  drawn **overlapping in the plane** (no z offset: the blocked solve is planar and the viewer draws
+  them in one plane): a later tier's petals lie behind an earlier tier's, and segments of different
+  tiers may cross. A piece with no behind round is one tier, drawn exactly as before.
+* **E4** spines (N5) and pointed loops (N6) by their own layouts from their base, u = radial; a spine
+  is drawn with the round of its first stem chain (a petal opening a spiral round has its base, the
+  stitch before its chain, in the round before — before 2026-12-04 it was drawn with that round and
+  then overwritten, all its chains on one point).
 * **E5** magic-ring particles at the centre; every remaining particle by the harmonic (Tutte /
   force-density) solve over all springs with weights k/L, the placed ones fixed, plus a 1e-9 pull to
   the centroid of the placed ones (an exact sparse solve in the lab, conjugate gradients to 1e-14 in
@@ -161,6 +177,15 @@ Rules E1–E6 (`crolab/embedding.py` docstring, normative):
   from the other piece; none: its `place`, else 20 mm right of the rest); the rest by E5. (The
   viewer uses §7 for a project when ≥ 90 % of its nodes are *covered*: a reference position, or in
   a piece placed by E6b, or not counting (slip stitches, chains) or travel; otherwise §6.)
+  **E6c** a polygon piece whose outline (N10) stops below its last round — lace rounds past the
+  polygon whose corner is chained over rather than worked into (the White tidy's Rnd 8–9) — has those
+  rounds drawn outward in its own frame before it is placed (`outerLayout` / `outer_layout`): round by
+  round, a stitch whose anchors are all drawn stands its mean wale rest length out from their mean,
+  along the outward normal of the outline's last polygon at the nearest point (beyond a corner: away
+  from the corner); the round's other nodes evenly between the drawn ones before and after them
+  (cyclic). These positions join the assembled reference (so its join points fit the pieces together
+  and its seam stitches lie midway); `place` orients such a piece by the corners of the last polygon
+  round the outline follows (before: by none, so the piece kept the outline's own turn, 45° off).
 
 Fold-free check (`embedding_issues`): no two course segments of one course cross (spines and pointed
 loops left out); every stitch-counting node of a circular piece lies at least as far from the centre
@@ -169,12 +194,17 @@ square and the hexagon motif (a turning chain across the first segment, from E5)
 
 ### 7.2 Pins
 
-From the reference embedding (`select_pins`): circular pieces — the outermost round's nodes without
-travel stitches; its structural repeat count n (the largest n for which the round's stitch signatures
+From the reference embedding (`select_pins`): circular pieces — the *pinned round*'s nodes without
+travel stitches (the last round made; in a layered piece (E2L) the round whose non-travel nodes reach
+furthest from the centre on average, ties the later: a blocker pins the outermost tier, wherever in the
+working order it was made, and the tiers inside it are held by it, not pinned); its structural repeat count n (the largest n for which the round's stitch signatures
 repeat with period L/n, ≤ 5 % mismatches, reduced to ≤ 64); the *points* are the nodes at the offset
 within the repeat with the largest mean radius, the *valleys* at the smallest; targets exactly
 symmetric: angle θ0 + q·sgn·2π/n at the mean radius (θ0 the circular mean). Valleys are pinned in mode
-`valleys`, or in `auto` when (r_points − r_valleys)/r_points > `deep_relief`. Outline pieces and
+`valleys`, or in `auto` when (r_points − r_valleys)/r_points > `deep_relief` and, in a layered piece,
+r_valleys ≥ the *front reach* (the largest radius of any node of a lower tier than the pinned round's):
+valleys inside it lie under a tier in front, where no pin can go (Beeton star-petals-8: the bases of
+the outer petals lie under the third tier's petals). Outline pieces and
 projects: the boundary (outermost node per angular sector), its local radial maxima in the top
 `pin_point_band` of the relief (corners; symmetric when that moves none by > 5 % of r_max), valleys
 as above, and blocking wires — extra boundary pins every `pin_spacing` mm. A smooth edge (relief <
@@ -212,6 +242,13 @@ at ≤ 85 %"; "… the smallest tried; it comes taut smaller still" when s* = s_
   "the edge would have to be pinned out N %");
 * **firm pinning** — t1 < needed ≤ t2;
 * **blocks flat** — otherwise.
+
+Layers and the fold metric: the crossings counted are those among one round's own fabric course
+segments, so they are always within one tier; segments of different tiers (E2L) crossing — a petal
+of tier 2 lying over a loop of tier 1 — are overlap, never a fold, and are not counted. Within a tier
+a round's crossings count as for any piece. (The per-round count is unchanged; what E2L changes is
+that a behind round is no longer drawn outside the tier in front of it, so the solve no longer has to
+pull it in through that tier.)
 
 Thresholds in `sim_config.json` `blocking` (compression_tol 0.10 = the count rule's tol; t1 0.10,
 t2 0.20, fold_tol 0.20, deep_relief 0.35, taut_strain 0.02 — fold_tol,

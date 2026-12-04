@@ -6,7 +6,8 @@ import { compilePattern } from '../notation';
 import { paramsFor } from '../params';
 import type { Pattern } from '../graph';
 import { buildNetwork } from './network';
-import { embeddingIssues, referenceEmbedding, selectPins } from './embedding';
+import { embeddingIssues, frontReach, pinRound, referenceEmbedding, selectPins } from './embedding';
+import { roundLayers } from './layers';
 import { blockFlat } from './blockflat';
 import { createSim, referenceUsable } from './sim';
 
@@ -24,9 +25,9 @@ const corpus = readdirSync(CORPUS).filter((f) => f.endsWith('.cro')).sort();
 const compile = (f: string) => compilePattern(readFileSync(CORPUS + f, 'utf8')).pattern;
 
 describe('reference embedding and pins: TypeScript = lab (spec/fixtures/extra/blocking)', () => {
-  it('has references for the fixtures, the single-piece extras and four vintage doilies', () => {
-    expect(refs.length).toBeGreaterThanOrEqual(16);
-    expect(refs.filter((f) => f.startsWith('vintage_'))).toHaveLength(4);
+  it('has references for the fixtures, the single-piece extras and six vintage doilies (two layered)', () => {
+    expect(refs.length).toBeGreaterThanOrEqual(18);
+    expect(refs.filter((f) => f.startsWith('vintage_'))).toHaveLength(6);
   });
   for (const f of refs) {
     it(f, () => {
@@ -103,6 +104,22 @@ describe('blocking verdict on the evidence (spec/physics.md §7.3, thresholds in
       expect(b.verdict, b.message).not.toBe('will not block flat');
     }, 120_000);
   }
+  // layered and lace doilies added 2026-12 (Irish-rose tiers worked behind, notation.md 3.13): made and
+  // blocked flat in 1870–1888; all block flat from the layered reference (physics.md §7.1 E2L), needed
+  // ≤ 5 %, no round near the fold line (docs/blocking_research.md §8)
+  const LAYERED_VINTAGE = [
+    'vintage-beeton-doyley-star-petals-8', 'vintage-beeton-doyley-loop-rose-5', 'vintage-beeton-doyley-layered-rose-6',
+    'vintage-beeton-doyley-mesh-wheel-8', 'vintage-beeton-antimacassar-circle-8', 'vintage-clark-coaster-doily-11',
+    'vintage-white-wheel-12',
+  ];
+  for (const name of LAYERED_VINTAGE) {
+    it(`${name} blocks flat (or with firm pinning)`, () => {
+      const pat = compile(`${name}.cro`);
+      expect(pat).toBeTruthy();
+      const b = blockFlat(buildNetwork(pat!, paramsFor(pat!)));
+      expect(b.verdict, b.message).not.toBe('will not block flat');
+    }, 120_000);
+  }
   for (const name of ['teaching-ruffle-shell-doily', 'teaching-cup-basket']) {
     it(`${name} will not block flat`, () => {
       const pat = compile(`${name}.cro`)!;
@@ -166,6 +183,41 @@ describe('projects block from the reference embedding (spec/physics.md §7.1 E6b
   }
 });
 
+describe('White tidy: lace rounds past the polygon outline (spec/physics.md §7.1 E6c)', () => {
+  it('the squares face their places, Rnd 8–9 are drawn, the seams close; §7 is used and it blocks', () => {
+    const pat = compilePattern(readFileSync(`${CORPUS}projects/vintage-white-tidy-four-squares.cro`, 'utf8')).pattern!;
+    const net = buildNetwork(pat, paramsFor(pat));
+    const pr = net.project!;
+    let has = 0;
+    for (let i = 0; i < net.nNodes; i++) has += pr.hasQ[i];
+    expect(has / net.nNodes).toBeGreaterThan(0.95);   // was 55 %: Rnd 8–9 and the seams had no position
+    expect(referenceUsable(net)).toBe(true);
+    for (const pn of pr.nets) {
+      if (!pn) continue;
+      expect(pn.outer?.from).toBe(7);
+      // side k's outward normal faces 90° − (k − 1)·90° on the page (y down): −90°, 0°, 90°, 180° here (y up)
+      const V = pn.orient!.map((c) => [pn.ref!.c * c.vertex![0] - pn.ref!.s * c.vertex![1], pn.ref!.s * c.vertex![0] + pn.ref!.c * c.vertex![1]]);
+      const cx = V.reduce((a, v) => a + v[0], 0) / 4, cy = V.reduce((a, v) => a + v[1], 0) / 4;
+      [-90, 0, 90, 180].forEach((want, k) => {
+        const m = [(V[k][0] + V[(k + 1) % 4][0]) / 2 - cx, (V[k][1] + V[(k + 1) % 4][1]) / 2 - cy];
+        const d = ((Math.atan2(m[1], m[0]) * 180) / Math.PI - want + 540) % 360 - 180;
+        expect(Math.abs(d)).toBeLessThan(3);
+      });
+    }
+    // seam stitches join anchors that the reference puts next to each other
+    const gaps: number[] = [];
+    for (let i = 0; i < net.nNodes; i++) {
+      if (!pr.seam[i]) continue;
+      const [a, b] = net.anchors[i];
+      if (a < net.nNodes && b < net.nNodes && pr.hasQ[a] && pr.hasQ[b]) gaps.push(Math.hypot(pr.qx[a] - pr.qx[b], pr.qy[a] - pr.qy[b]));
+    }
+    gaps.sort((x, y) => x - y);
+    expect(gaps.length).toBeGreaterThan(200);
+    expect(gaps[Math.floor(gaps.length / 2)]).toBeLessThan(3);   // the seams close (a corner chord may stay open)
+    expect(blockFlat(net).verdict).not.toBe('will not block flat');
+  }, 120_000);
+});
+
 describe('createSim: the viewer blocks and rests from the reference embedding', () => {
   it('blocked: no growth, the blocking verdict, pins drawn', () => {
     const pat = load(`${BLOCKING}vintage_star_16.graph.json`);
@@ -204,5 +256,36 @@ describe('createSim: the viewer blocks and rests from the reference embedding', 
     for (let k = 0; k < 4000 && !sim.step(50).done; k++);
     expect(sim.block()?.flat).toBeUndefined();
     expect(sim.block()?.verdict).toBe('easy');
+  });
+});
+
+describe('layered pieces (spec/physics.md §7.1 E2L, §7.2)', () => {
+  it('rounds worked behind start tiers; each stands on what it is worked into; the outer tier is pinned at its points', () => {
+    const pat = load(`${BLOCKING}vintage_star_petals_8.graph.json`);
+    const lay = roundLayers(pat.graph);
+    expect(lay.behind.flatMap((b, r) => (b ? [r] : []))).toEqual([2, 4, 6, 8]);
+    expect(lay.layer).toEqual([0, 0, 1, 1, 2, 2, 3, 3, 4, 4]);
+    const net = buildNetwork(pat, paramsFor(pat));
+    const emb = referenceEmbedding(net);
+    expect(embeddingIssues(net, emb)).toEqual([]);
+    expect(pinRound(net, emb)).toBe(9);
+    const pins = selectPins(net, emb);
+    expect(pins.repeats).toBe(8);
+    expect(pins.valleys).toBe(false);   // the valleys of the outer tier lie under the tier in front
+    expect(frontReach(net, emb)).toBeGreaterThan(0);
+    const g = pat.graph;
+    const rad = (r: number) => {
+      const ids = [];
+      for (let i = g.rounds[r].first; i <= g.rounds[r].last; i++) if (!['ch', 'slst', 'picot'].includes(g.nodes[i].type)) ids.push(i);
+      return ids.reduce((a, i) => a + Math.hypot(emb.P[2 * i], emb.P[2 * i + 1]), 0) / ids.length;
+    };
+    for (const r of [2, 4, 6, 8]) expect(rad(r)).toBeLessThan(rad(r - 1));
+    // the first petal of a spiral round opens the round (its base is the round before): drawn as a petal
+    const r9 = g.rounds[9].first;
+    expect(Math.hypot(emb.P[2 * (r9 + 2)] - emb.P[2 * (r9 + 6)], emb.P[2 * (r9 + 2) + 1] - emb.P[2 * (r9 + 6) + 1])).toBeGreaterThan(1);
+  });
+  it('a piece with no round worked behind is one tier (pins unchanged)', () => {
+    const pat = load(`${BLOCKING}vintage_rosette_8.graph.json`);
+    expect(roundLayers(pat.graph).count).toBe(1);
   });
 });

@@ -17,7 +17,7 @@ import { projectReport, type ProjectReport } from './projectReport';
 import { projectPins } from './projectPins';
 import { GOLDEN, makeGrower } from './solve';
 import { setupFlatBlock, type FlatBlockJob, type FlatBlockResult, type RoundStrain, type FlatVerdict, type FlatReason } from './blockflat';
-import { outerFrom, referenceEmbedding, travelNodes, type PinMode } from './embedding';
+import { referenceEmbedding, travelNodes, type PinMode } from './embedding';
 import { Lbfgs, springEnergy, type SpringSet } from './lbfgs';
 import { addTableEnergy } from './table';
 import { dsin, npMean } from './detmath';
@@ -98,26 +98,10 @@ export function referenceUsable(net: Network): boolean {
   const trav = travelNodes(net.graph);
   const withQ = new Set<number>();
   for (let i = 0; i < net.nNodes; i++) if (pr.hasQ[i]) withQ.add(pr.pieceOf[i]);
-  // E6c: the rounds of a placed piece past its outline are drawn outward from it
-  const outer = new Uint8Array(net.nNodes);
-  for (const pn of pr.nets) {
-    const r0 = pn ? outerFrom(pn) : -1;
-    if (r0 < 0) continue;
-    pn!.view.nodes.forEach((gid, l) => { if (pn!.net.graph.nodes[l].round >= r0) outer[gid] = 1; });
-  }
-  const covered = new Uint8Array(net.nNodes);
-  for (let i = 0; i < net.nNodes; i++) {
-    const P = pr.pieceOf[i];
-    if (pr.hasQ[i] || net.outline?.has[i] || outer[i] || (P >= 0 && pr.nets[P] && !withQ.has(P)) || !countsAsStitch(net.graph.nodes[i]) || trav.has(i)) covered[i] = 1;
-  }
-  // a seam stitch lies between the two edges it joins: covered when they are
   let k = 0;
   for (let i = 0; i < net.nNodes; i++) {
-    if (!covered[i] && pr.seam[i]) {
-      const A = net.anchors[i].filter((a) => a < net.nNodes);
-      if (A.length && A.every((a) => covered[a])) covered[i] = 1;
-    }
-    k += covered[i];
+    const P = pr.pieceOf[i];
+    if (pr.hasQ[i] || net.outline?.has[i] || (P >= 0 && pr.nets[P] && !withQ.has(P)) || !countsAsStitch(net.graph.nodes[i]) || trav.has(i)) k++;
   }
   return k >= 0.9 * net.nNodes;
 }
@@ -202,16 +186,19 @@ export interface SimHandle {
 export function createSim(input: Pattern | Graph, params: ParamSet, opts: CreateSimOptions = {}): SimHandle {
   const cfg = opts.config ?? defaultConfig;
   const g0: Graph = 'graph' in input ? input.graph : input;
-  if (g0.pieces?.length && g0.nodes.length > PROJECT_MAX_NODES) {
-    throw new Error(`This project has ${g0.nodes.length} stitches; the 3D view assembles up to ${PROJECT_MAX_NODES}. `
-      + 'Simulate a representative patch instead (for a blanket: the 3 × 3 corner with its border).');
-  }
+  // a large project is not assembled (grown) in the viewer; blocked from its reference embedding
+  // (physics.md §7) it needs no growth, so it is shown blocked
+  const oversize = !!g0.pieces?.length && g0.nodes.length > PROJECT_MAX_NODES;
+  const tooBig = () => new Error(`This project has ${g0.nodes.length} stitches; the 3D view assembles up to ${PROJECT_MAX_NODES}. `
+    + 'Simulate a representative patch instead (for a blanket: the 3 × 3 corner with its border).');
+  if (oversize && (!opts.blocked || opts.fromReference === false || opts.pins?.length)) throw tooBig();
   const net = opts.network ?? buildNetwork(input, params, cfg);
   const nRounds = net.graph.rounds.length;
   const want = opts.accuracy ?? 'auto';
   const accuracy: 'reference' | 'fast' = want === 'auto' ? (!net.project && net.nNodes <= AUTO_REFERENCE_MAX_NODES ? 'reference' : 'fast') : want;
   const tol = accuracy === 'fast' ? FAST_TOLERANCES : { gtolRound: 1e-6, gtolFinal: 1e-8 };
   const useRef = opts.fromReference !== false && referenceUsable(net);
+  if (oversize && !useRef) throw tooBig();
   // the grower runs only for the free state (and, without the reference, for the legacy table and blocked states)
   const grower = makeGrower(net, cfg, { gtolRound: opts.gtolRound ?? tol.gtolRound, gtolFinal: opts.gtolFinal ?? tol.gtolFinal, table: !!opts.table && !useRef });
   const tableRef = !!opts.table && useRef;
@@ -287,6 +274,7 @@ export function createSim(input: Pattern | Graph, params: ParamSet, opts: Create
       tableJob = null;
       return res(true, 'ready');
     }
+    if (oversize && !(blocked && useRef)) throw tooBig();
     // 1. grow until the target round's relaxed state exists (not needed when blocking from the reference)
     let X = blocked && useRef ? reference3(target) : relaxedState(target);
     if (!X) {

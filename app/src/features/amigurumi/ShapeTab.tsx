@@ -4,7 +4,7 @@ import { Badge, Button, Card, SegmentedControl, Select, Slider, SplitPane, Toggl
 import { useCompiled, useStitchParams } from '@/app';
 import { usePersistentState } from '@/store';
 import {
-  PRESETS, amigurumiGauge, endStyles, presetById, presetProfile, realiseAt, revolve, scaleProfile, profileBounds, startCountFor,
+  PRESETS, amigurumiGauge, classifyRounds, endStyles, presetById, presetProfile, realiseAt, revolve, scaleProfile, profileBounds, startCountFor,
   type AmiGaugeSpec, type AmiStitch, type EndStyle, type Profile, type ProfilePoint, type RevolveResult,
 } from '@/core/amigurumi';
 import { paramSetById, paramsFile } from '@/core/params';
@@ -305,14 +305,21 @@ function RoundTable({ result, onHover }: { result: RevolveResult; onHover: (n: n
   );
 }
 
+const TEXTBOOK = [6, 12, 18, 24, 30, 30, 30, 30, 30, 30, 24, 18, 12, 6];
+
 function SphereNote({ result }: { result: RevolveResult }) {
   const counts = result.rounds.map((r) => r.count);
+  const words = (secs: ReturnType<typeof classifyRounds>) => secs.slice(1).map((s) => `${s.title} (Rnds ${s.from}–${s.to})`).join(' → ');
+  const tb = classifyRounds(TEXTBOOK.map((c, i) => ({ n: i + 1, count: c, change: i ? c - TEXTBOOK[i - 1] : c })), 6);
   return (
     <Card className="ami-note">
       <h2 className="ui-card__title">Compared with the textbook ball</h2>
       <p className="small">
         Textbook (fixture <span className="mono">sc_sphere</span>): <span className="mono">6, 12, 18, 24, 30 ×6, 24, 18, 12, 6</span> — 14 rounds, 300 sts.<br />
         This sphere: <span className="mono">{counts.join(', ')}</span> — {counts.length} rounds, {result.totalStitches} sts.
+      </p>
+      <p className="small">
+        In shape words — textbook: {words(tb)}. This sphere: {words(result.sections)}.
       </p>
       <p className="small muted">
         The textbook ball grows at the flat-disc rate (+6 a round) to its equator, works even, and closes the same way:

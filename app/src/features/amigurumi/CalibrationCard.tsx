@@ -95,7 +95,7 @@ export function CalibrationCard({ inputs, onChange, gauge, nominal, stitch, resu
         <summary>What calibration buys</summary>
         <div className="stack">
           <p className="small">
-            A round that adds +d stitches makes a cone whose sides are α off the axis, with sin α = d ÷ {f1(gauge.flatRate)}
+            A round that adds +d stitches makes a cone whose sides are α off the axis, with sin α = d ÷ {f1(gauge.flatRate)}{' '}
             (the flat rate). If the real height ÷ width is off by 10 %, the same counts give a different shape:
           </p>
           <ul className="small ami-cal__band">
