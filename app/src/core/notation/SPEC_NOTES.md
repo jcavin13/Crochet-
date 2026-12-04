@@ -176,3 +176,14 @@ throughout)` / `(… throughout)`; `puff st`, `slip st`, `N-dc bobble`, `magic l
     not reproducible in the compiler; the generator's guard against merging (`solo`) is gone, its
     fused `ch 4 (counts as dc, ch 1)` stays as the usual style. Pinned in `colors.test.ts`;
     notation.md 3.3 / 3.4 now say so explicitly.
+
+## Projects (spec/project.md, notation.md 3.12)
+
+* Project lines are recognised before header lines (`seam:`, `assembly:`, `border:` would
+  otherwise be headers); `join:` is a project header only in a file with project lines (in a
+  single-piece file it stays an unknown header, as before).
+* Make / seam / assembly lines are tokenized with articles kept (a piece may be called `A`).
+* `of it` / `of <piece>` is read after any place except `ring`, `top of …`, `Nth ch from hook`;
+  `Nth <unit>` and `last <unit>` need it.
+* A copy's last round changed by join-as-you-go skips chain-space count checks (the definition's
+  own compile checked them); stitch counts are still checked.

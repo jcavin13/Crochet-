@@ -86,3 +86,12 @@ only applied to patterns of the same weight category. Lab: `lab/swatch/PROTOCOL.
   the same m/100 g differ.
 * Post stitches (+20 %), popcorn closing and the magic ring are guesses or ignored.
 * Ball breaks assume a full first ball and no allowance consumed before that point.
+
+## Projects (multi-piece patterns, spec/project.md)
+
+`estimateYarn` on a graph with `pieces` adds `byPiece` (piece name → net m), `byDef` (definition
+→ net m over all its copies), `seams` and `border` (net m); Σ byPiece = net. `byColor` follows
+each copy's colourway (the compiler writes remapped keys on the nodes) and every piece starts in
+the default yarn. Sewn seams (`tag: "sewn"`, whip stitch / mattress) are not stitch-modelled:
+each sewn stitch counts one sc width of seam, × `SEWN_FACTOR` (whip stitch 3, mattress 2.5 —
+the layout planner's factors). `nodeLengths` / `remainingYarn` use the same rule.

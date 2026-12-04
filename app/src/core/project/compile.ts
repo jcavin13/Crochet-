@@ -404,6 +404,7 @@ export function compileProject(ast: PatternAst, opts: CompileOptions = {}): Comp
     for (const p of motifs) {
       if (linked.has(p.id)) continue;
       const st = steps.find((s) => s.kind === 'make' && s.name === p.name) as { ast: MakeAst } | undefined;
+      if (st?.ast.joins.length) continue; // its joins failed: already reported
       add(any ? 'warning' : 'info', 'W_PIECE_UNJOINED', any
         ? `${p.name} is not joined to any other piece — add "joining side N to side M of …" to its make line, or a "seam:" line.`
         : `${p.name}: the pieces are not joined to each other (separate pieces, e.g. a set of coasters).`, st ? st.ast.nameSpan : { line: 1, col: 1, endLine: 1, endCol: 1 }, p.name);

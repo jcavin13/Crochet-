@@ -434,3 +434,38 @@ describe('data/corpus/projects', () => {
     expect(big.graph.pieces!.length).toBe(80);
   });
 });
+
+/* ------------------------------------------------------------------ counter */
+
+describe('counter through a project', () => {
+  const p = compile(fixture('project_granny_2x2_jayg'));
+  it('piece headers, join steps naming the neighbour, identical copies collapsed', () => {
+    const L = buildSteps(p);
+    expect(L.pieces!.map((x) => x.header)).toEqual([
+      'Motif 1 (1 of 4) — Square',
+      'Motif 2 (2 of 4) — Square, joined on side 4 (to Motif 1 side 2)',
+      'Motif 3 (3 of 4) — Square, joined on side 1 (to Motif 2 side 3)',
+      'Motif 4 (4 of 4) — Square, joined on sides 1 and 2 (to Motif 1 side 3, Motif 3 side 4)',
+    ]);
+    expect(L.pieces![3].sameAsText).toBe('Same as Motif 1, but joined as you go on its last round: side 1 to side 3 of Motif 1 and side 2 to side 4 of Motif 3.');
+    const js = L.pieces![1].joinSteps.map((k) => L.steps[k]);
+    expect(js.length).toBe(4);
+    expect(js[0].text).toBe('sl st in corner space of Motif 1');
+    expect(js.every((s) => s.join?.[0] === 'Motif 1' && s.piece === 1)).toBe(true);
+    // steps never span two pieces
+    for (const s of L.steps) expect(p.graph.rounds[p.graph.nodes[s.first].round].piece).toBe(p.graph.rounds[p.graph.nodes[s.last].round].piece);
+  });
+  it('progress is remembered by piece', async () => {
+    const { newProgress, next, reconcile, pieceProgress } = await import('../counter');
+    const L = buildSteps(p);
+    let pr = newProgress('x', p, 0);
+    for (let k = 0; k < L.pieces![1].firstStep + 3; k++) pr = next(pr, L, p.graph, k);
+    expect(pr.anchor.piece).toBe('Motif 2');
+    expect(pr.pieceTimes!['Motif 1'].end).toBeDefined();
+    expect(pieceProgress(p.graph, pr.nodeIndex)[0].finished).toBe(true);
+    // the pattern changes before Motif 2 (Motif 1 gets a comment line): the place is kept by piece
+    const edited = compile(fixture('project_granny_2x2_jayg').replace('assembly:', '# a note\nassembly:'));
+    const r = reconcile(pr, edited, 99);
+    expect(r.progress.anchor.piece).toBe('Motif 2');
+  });
+});

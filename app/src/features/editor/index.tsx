@@ -62,7 +62,8 @@ function EditorView({ cur, onNew, newDialog }: { cur: ReturnType<typeof useCurre
   const rec = cur.record!;
   const { selected } = useStitchParams(cur.pattern);
   const params = selected as unknown as ParamSet;
-  const sym = useSymmetry(cur.pattern);
+  // symmetry is a single-piece analysis: for a project it would mix the pieces' rounds (spec/project.md 5)
+  const sym = useSymmetry(cur.pattern?.graph.pieces ? undefined : cur.pattern);
   // undo stack for applied fixes (texts before each fix); survives the fork of a built-in
   const [undo, setUndo] = useState<{ text: string; label: string }[]>([]);
 

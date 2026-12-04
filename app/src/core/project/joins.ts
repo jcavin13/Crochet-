@@ -196,5 +196,6 @@ export function mismatchMessage(mm: JoinMismatch, xName: string, nbName: string,
   if (mm.reason) return `${xName} ${mm.reason} (${nbName}) — join these sides with a seam instead (e.g. "seam: … with sc seam"), or change one motif's last round.`;
   const fix = hintDef ? `re-solve ${hintDef} to ${mm.countNb} ${mm.unit} per side` : 'make the two sides match';
   const ease = easingAllowed(mm.countX, mm.countNb) ? `, or add ", easing" to ease the difference in` : '';
-  return `${xName} has ${mm.countX} ${mm.unit}, ${nbName} has ${mm.countNb} — the sides must offer the same number of join points; ${fix}${ease}.`;
+  const unit = (n: number) => (n === 1 ? mm.unit.replace(/^stitches and chains$/, 'stitch or chain').replace(/spaces$/, 'space').replace(/^stitches$/, 'stitch') : mm.unit);
+  return `${xName} has ${mm.countX} ${unit(mm.countX)}, ${nbName} has ${mm.countNb} — the sides must offer the same number of join points; ${fix}${ease}.`;
 }

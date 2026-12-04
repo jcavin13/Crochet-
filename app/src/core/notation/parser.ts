@@ -170,7 +170,7 @@ export function parse(text: string): ParseResult {
         `unknown header "${h.key}" — kept in meta.extra. Known headers: ${[...KNOWN_HEADERS].join(', ')}.`, h.span);
     }
   }
-  // headers inside a piece definition (spec/project.md 3): shape, shape-from, colors (additions), points, notes
+  // headers inside a piece definition (spec/project.md 3): shape, shape-from, colors (additions), notes
   for (const sec of sections) {
     if (sec.kind !== 'piece') continue;
     const shaped = sec.headers.some((h) => h.key === 'shape');
@@ -187,10 +187,8 @@ export function parse(text: string): ParseResult {
       } else if (h.key === 'shape-from') {
         if (parseShapeFrom(h.value) === undefined) add('error', 'E_SYNTAX', `shape-from must name a round, as in "shape-from: Rnd 4", but found "${h.value}".`, h.span);
         else if (!shaped) add('warning', 'W_SHAPE', `shape-from says where the polygon starts but "piece ${sec.name}" has no "shape:" header — add e.g. "shape: square".`, h.span);
-      } else if (h.key === 'points') {
-        if (!/^\s*\d+\s*$/.test(h.value) || +h.value < 1) add('error', 'E_SYNTAX', `points: must be a number of touch points (e.g. "points: 6") but found "${h.value}".`, h.span);
       } else if (!['notes', 'title', 'source', 'author'].includes(h.key)) {
-        add('warning', 'W_UNKNOWN_HEADER', `unknown header "${h.key}" inside "piece ${sec.name}" — a piece may have shape, shape-from, colors, points and notes headers; project headers (title, yarn, hook…) go at the top of the file.`, h.span);
+        add('warning', 'W_UNKNOWN_HEADER', `unknown header "${h.key}" inside "piece ${sec.name}" — a piece may have shape, shape-from, colors and notes headers; project headers (title, yarn, hook…) go at the top of the file.`, h.span);
       }
     }
   }
