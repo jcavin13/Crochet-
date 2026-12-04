@@ -917,7 +917,10 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       for (let j = i + 1; j < items.length; j++) if (items[j].kind !== 'join') { b = j; break; }
       const sa = a >= 0 ? S[items[a].rep] : NaN;
       const a0 = graph.nodes[it.rep].into[0];
-      const tgt = a0 && 'node' in a0 && graph.nodes[a0.node]?.round === k ? S[a0.node] : NaN;
+      // (joined into a stitch of an arm — a petal worked on its own chain at the round's start —
+      // the arm's place on the course: its nodes are laid out along it later)
+      const inArm = a0 && 'node' in a0 && a0.node >= first && a0.node <= last ? armAt[a0.node - first] : -1;
+      const tgt = a0 && 'node' in a0 && graph.nodes[a0.node]?.round === k ? S[inArm >= 0 ? items[armItem[inArm]].rep : a0.node] : NaN;
       const sb = b >= 0 ? S[items[b].rep] : Number.isFinite(tgt) ? tgt + (closed ? dir * TAU : 0) : solveItems.length ? S[solveItems[0].rep] + (closed ? dir * TAU : dir * 0.6) : NaN;
       let v = Number.isFinite(sa) && Number.isFinite(sb) ? (sa + sb) / 2 : Number.isFinite(sa) ? sa + dir * 0.3 : Number.isFinite(sb) ? sb - dir * 0.3 : it.t;
       // radial: the join's dot sits just before the top of the stitch it joins into (the seam), not
@@ -1270,7 +1273,8 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         const nd = graph.nodes[it.rep];
         const a = nd.into[0];
         const t = a && 'node' in a ? a.node : -1;
-        const h = t >= 0 && placed[t] ? H[t] : rho;
+        const arm = t >= first && t <= last && armAt[t - first] >= 0 ? armsOut.find((A) => t >= A.first && t <= A.last) : undefined;
+        const h = arm ? arm.r0 : t >= 0 && placed[t] ? H[t] : rho;
         const s = S[it.rep];
         const [x, y] = F.pos(s, h - (closed ? 0.04 : 0.1));
         place(it.rep, x, y, tangentRot(F, x, y, s, closed));
