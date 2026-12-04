@@ -1,4 +1,4 @@
-# Analytic flatness check, v0.4 (v0.3 + the circle rule recalibrated on vintage doilies)
+# Analytic flatness check, v0.4.1 (v0.3 + the circle rule recalibrated on vintage doilies; v0.4.1: points finished later, single chains, picots, followed scallops)
 
 A fast, closed-form prediction per round — no simulation — of whether a piece worked in the
 round lies flat, cups (too few stitches: positive curvature) or ruffles (too many: negative
@@ -88,17 +88,23 @@ bands, and they are not verdicts. What v0.4 changes is `class`, `eMin`, `eMax`, 
 
 * **R1 — the base is what the stitches are worked into.** Each stitch sits on its anchor: the
   stitch-top outline of the round it is worked into (any earlier round, not only the one below);
-  a chain loop at the loop's radius; a chain or picot node at its round's loop radius; a ring at
-  the ring's radius. The round's base is the mean over its stitches; ρ = base + h̄, need = 2πρ.
+  a chain loop at the loop's radius (also a stitch worked into one chain of the loop, "dc in 3rd ch
+  of next sp"); a chain node at its round's loop radius; a ring, or one chain of a chain ring
+  ("tr in 2nd ch of ring"), at the ring's radius. *v0.4.1:* a **picot** at its round's stitch-top
+  radius (ρ of that round): a picot is a small loop closed at the top of the stitches, and a
+  stitch worked through it sits there, not out on the round's chain loops (`loop4`). A stitch
+  joining a **point** sits out on the point (R5). The round's base is the mean over its stitches; ρ = base + h̄, need = 2πρ.
   A loop of chain length L over a gap d holds one stitch at the apex of a V (½√(L² − d²), the
   v0.3 rise); m ≥ 2 stitches spread along it hold it as a circular arc and sit at their mean
   height on that arc (`loopRise(L, d, m)` — docs/flatness_radius_note.md: 5 stitches on a ch-7
   loop sit about a third lower).
-* **R2 — rounds worked into a ring** (and the first round of a piece). The stitches sit on the
-  ring and fan out: ρ₁ = Σ(widths + chain spokes at nominal)/2π, clamped to what the ring allows —
+* **R2 — rounds worked into a ring** (and the first round of a piece) — into the ring or into its
+  single chains (*v0.4.1*; "(tr, ch 1, tr, ch 1) in each ch of a ch-4 ring" is a ring round, not
+  stitches worked back along a chain, R5). The stitches sit on the ring and fan out: ρ₁ = Σ(widths + chain spokes at nominal)/2π, clamped to what the ring allows —
   a magic ring opens to any size (≥ h̄); a chain ring of radius r₀ closes to `chain_slack_min`·r₀
   but does not open past r₀ (ρ₁ ∈ [slack·r₀ + h̄, r₀ + h̄]).
-* **R3 — packing and loops.** Stitches worked into a chain space or a ring sit on the chain and can
+* **R3 — packing and loops.** Stitches worked into a chain space or a ring — or, *v0.4.1*, into one
+  of its chains ("dc in each ch of next ch-7 sp") — sit on the chain and can
   be pushed together to `pack_min` of their width (C_min); so can stitches worked one into each
   stitch of a round that is itself packed (`packedTops`). A chain loop contributes between
   min(`chain_slack_min`·L, d) — a loop longer than its gap stands out as an arc and need give
@@ -113,9 +119,24 @@ bands, and they are not verdicts. What v0.4 changes is `class`, `eMin`, `eMax`, 
   scalloped outline is handed on: a round worked (≥ 80 %) on the tops of a scalloped round needs
   that outline grown by its height (the circle part scales; a scallop keeps the length it has
   beyond a half circle — petal sides — and its tip flattens to an arc of radius R + h).
-* **R5 — points.** Stitches worked back along a chain of their own round (not a chain space)
-  stand radially, off the course: the round is flat by construction (e = 0) — "makes points that
-  stand off the edge — they are shaped when the piece is blocked".
+  *v0.4.1:* only for the scallops it **follows** — works into a top inside the scallop (not only its
+  first or last stitch, the valleys): a round that works into the valleys and passes over whole
+  scallops with chains ("tr in next st, ch 9, miss next 8 sts") spans their chords, so its need
+  takes the scallops' extra length in proportion (followed scallops / scallops). A grown outline's
+  scallops are the round's stitches on the fans' inside tops.
+* **R5 — points.** Stitches worked back along a chain of their own round (not a chain space, not
+  a chain of a ring, not a turning chain) stand radially, off the course: the round is flat by
+  construction (e = 0) — "makes points that stand off the edge — they are shaped when the piece is
+  blocked". *v0.4.1 — points finished later:* the point is the chain run worked back along (its
+  chains from the base, where the run starts, to the tip) with the stitches standing on it; its
+  chain i (from the base) is at ρ + (i − ½)·w_ch of the round that made it, a stitch on it at the
+  place of what it stands on. A later round's stitches worked along the **other side** of a
+  point's chain (`{node, part: "base"}`, notation.md 3.13) or on the **tops of a point's
+  stitches** are part of the point when the round puts two or more on it — the second half of a
+  leaf made in two rounds (Kerzman's leaf rosette Rnd 5/7, White's mat Rnd 4/6) or a round worked
+  up one side of a point and down the other (Beeton's point star and cone star Rnd 4): radial, flat
+  by construction. **One** stitch on a point (a sc in each leaf's tip chain, Kerzman Rnd 8) joins it:
+  it is on the course, with its base out where it is worked into the point.
 * **R6 — three outcomes.** `cup` if e_max < −tol (unchanged; no blocking band on the cup side —
   the teaching basket's Rnd 7 at −14 % and the sphere's Rnd 6 at −16 % must stay cups). On the
   full side: e_min ≤ tol **flat**; tol < e_min ≤ `block_tol` **flat after blocking**
@@ -140,10 +161,18 @@ them): `pack_min` 0.6 (from the ring rounds); the asymmetric band (no cup-side b
 0.20 = `blocking.t2`, itself set after looking (blocking P5). The structure of R1–R5 is physical
 (anchors, rings, arcs, half circles); its constants are those of v0.3.
 
-**Known gaps of v0.4.** Rounds worked along the other side of the previous round's point chains
-(leaves made in two rounds) are not yet recognised as radial (later vintage files, kerzman-leaf,
-white-mat-leaves); stitches worked into picots or single chains of an earlier round
-(beeton-antimacassar); one ring with a very long chain ring (white-fringe-wheel Rnd 1).
+**v0.4.1** (same constants, no threshold moved) closes three classes v0.4 left open — leaves made
+in two rounds, stitches into picots or single chains of an earlier round, "dc in each ch of sp"
+rounds — with the R1, R2, R3, R4 and R5 additions marked *v0.4.1* above. Calibration 4 → 4 wrong
+(of 159 rounds: the picot rosette's 4 rounds are now circle rounds, all flat), hold-out 4 → 0,
+batch 4 9 → 2, every true non-flat round still caught, margins unchanged. The hold-out and batch-4
+files have now been looked at and are no longer blind evidence (docs/flatness_recalibration.md).
+
+**Known gaps of v0.4.1.** One ring with a very long chain ring (white-fringe-wheel Rnd 1, +24 %)
+and its Rnd 5 (+33 %, a tall increase round after a 5-sc-per-space round); trefoil-3 Rnd 3–4,
+white-cosy Rnd 4, rosette-8 Rnd 3 (+20.4 %); a round of slip stitches and chains only (no
+counting stitch) takes its base from the round before, not from what its slip stitches join
+(white-mat Rnd 7 joins the leaf tips).
 
 ### Flags and messages
 

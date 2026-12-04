@@ -189,6 +189,18 @@ export function reconstruct(pattern: MinedPattern): Reconstruction | null {
       push({ motif: 'webarches', params }, i, i + 2 * pairs - 1);
       i += 2 * pairs; continue;
     }
+    // ---- leaves made in two rounds: a point chain worked back from the hook, then the next round
+    // up its other side (and down the first half). The designer's chain points are the first half;
+    // nothing in the designer works along the base side of a chain, so the pair is one points layer
+    // and the second round has no made round of its own (it compares as missing). A round that a
+    // designer layer does make (loops up one side of each point and down the other: a mesh) keeps it.
+    if (/@own/.test(r.key) && nx && nx.leaf === r.index && single(nx, r, n, []).how === 'approx') {
+      const one = single(r, rs[i - 1], n, notes);
+      const pch = (groups(u).find((g) => g.into === 'own')?.items.find((x) => x.k === 'ch') as { n: number } | undefined)?.n;
+      notes.push(`${r.label}–${nx.label}: a leaf made in two rounds (${r.label} works back along a ${pch ?? ''}-chain, ${nx.label} finishes it up the chain's other side); the designer's chain points make the first half only, as single points.`);
+      push(one.spec, i, i + 1, 'approx');
+      i += 2; continue;
+    }
     // ---- one round each
     const one = single(r, rs[i - 1], n, notes);
     push(one.spec, i, i, one.how);

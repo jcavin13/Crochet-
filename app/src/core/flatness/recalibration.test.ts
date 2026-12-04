@@ -96,6 +96,34 @@ describe('the physical corrections', () => {
     expect(r.fit?.kind).toBe('scallop');
   });
 
+  it('v0.4.1 R5: a leaf finished in a later round (along the other side of its chain, on its stitches) is radial; one stitch at its tip sits out at the tip', () => {
+    const at = (name: string) => both(readFileSync(`${root}data/corpus/${name}.cro`, 'utf8'))[1].rounds;
+    const mat = at('vintage-white-mat-leaves-8');
+    for (const k of [2, 3, 4, 5]) { expect(mat[k].fit?.kind, mat[k].label).toBe('points'); expect(mat[k].class).toBe('flat'); }
+    const kz = at('vintage-kerzman-leaf-rosette-8');
+    for (const k of [3, 4, 5, 6]) { expect(kz[k].fit?.kind, kz[k].label).toBe('points'); expect(kz[k].class).toBe('flat'); }
+    // Rnd 8 joins the leaf tips (one sc in each tip chain): its base is out at the tips, not at the
+    // leaves' feet
+    expect(kz[7].fit!.base).toBeGreaterThan(kz[4].fit!.rho + 10 * 1.5);
+    for (const r of kz) expect(r.class, r.message).toBe('flat');
+  });
+
+  it('v0.4.1: single chains of a ring are the ring; stitches on single chains of a loop pack; a picot sits at its round\'s tops; chains over a whole scallop span its chord', () => {
+    const at = (name: string) => both(readFileSync(`${root}data/corpus/${name}.cro`, 'utf8'))[1].rounds;
+    const am = at('vintage-beeton-antimacassar-circle-8');
+    expect(am[0].fit?.kind).toBe('ring'); // (tr, ch 1, tr, ch 1) in each ch of a ch-4 ring
+    for (const r of am) expect(r.class, r.message).toBe('flat');
+    // Rnd 5 works only into the valleys between Rnd 4's fans: its loops span the scallops' chords
+    expect(am[4].fit!.need).toBeLessThan(am[3].fit!.needMax);
+    // Rnd 7 is worked into Rnd 6's picots: at Rnd 6's stitch tops
+    expect(am[6].fit!.base).toBeCloseTo(am[5].fit!.rho, 9);
+    const ww = at('vintage-white-wheel-12');
+    // Rnd 5 "dc in each ch of next ch-7 sp": the stitches sit on the chains and pack
+    expect(ww[4].class).toBe('flat');
+    expect(ww[4].eMin).toBeLessThan(ww[4].e);
+    for (const r of ww) expect(r.class, r.message).toBe('flat');
+  });
+
   it('the blocking band is the blocking verdict\'s firm-pinning range', () => {
     expect(simConfig.flatness.block_tol).toBe(simConfig.blocking.t2);
   });

@@ -148,6 +148,21 @@ describe('"after …" reconstructions', () => {
       expect(cmp.technique, p.slug).toBeGreaterThanOrEqual(Math.ceil(cmp.total / 4));
     }
   });
+  it('a leaf made in two rounds is one points layer (the second side has no designer layer); loops round points keep theirs', () => {
+    const mat = vin.find((x) => x.slug === 'vintage-white-mat-leaves-8')!;
+    const rs = mat.pieces[0].rounds;
+    expect(rs.filter((r) => r.leaf !== undefined).map((r) => [r.label, rs.find((q) => q.index === r.leaf)!.label]))
+      .toEqual([['Rnd 4', 'Rnd 3'], ['Rnd 6', 'Rnd 5']]);
+    const rec = reconstruct(mat)!;
+    const leaves = rec.layers.filter((l) => l.spec.motif === 'points');
+    expect(leaves.map((l) => [l.from, l.to])).toEqual([[2, 3], [4, 5]]);
+    expect(rec.notes.filter((t) => /a leaf made in two rounds/.test(t))).toHaveLength(2);
+    const cmp = compareReconstruction(rec, mat.pieces[0], ps);
+    expect(cmp.rounds.filter((x) => x.match === 'missing').map((x) => x.label)).toEqual(['Rnd 4', 'Rnd 6']);
+    // Beeton's cone star: Rnd 4 is loops up one side of each point and down the other — a mesh layer makes it
+    const cone = reconstruct(vin.find((x) => x.slug === 'vintage-beeton-doyley-cone-star-7')!)!;
+    expect(cone.layers.map((l) => l.spec.motif)).toEqual(['covered', 'points', 'mesh']);
+  });
 });
 
 describe('vintage sampler', () => {

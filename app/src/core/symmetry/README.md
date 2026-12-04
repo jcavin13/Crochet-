@@ -35,7 +35,13 @@ symmetry panel and problems list, and the flatness assistant (which must not low
    ("one repeat has ch 4 where the others have ch 5"; an item between n whole repeats: "there is
    1 extra item (sc) between two repeats", which the rounds above see taken out). The whole
    piece's order stays the strict one (an extra stitch makes it C1); the defect says how near it
-   is. The repaired labels are what the next
+   is. The word length is L/n rounded, or — when one repeat is cut short or runs long by up to a
+   whole repeat less one item (a last repeat that stops where the round began) — the length whose
+   n − 1 copies cover all but that one stretch, so such a round is reported at the order of the
+   rounds round it. A stretch of another length is described by what lies between its common start
+   and end with a good copy: "one repeat lacks 11 items (11 sc)", "one repeat has ch 1, dc where
+   the others have ch 3", "1 extra item (sc)"; its stitch numbers run across the round's start
+   when it does ("near stitches 149–157 and 1"). The repaired labels are what the next
    round sees, so a typo is reported once, not again in the round above it.
 6. **Frame** for drawing: n sector boundaries on the outermost round's elements (through a
    mirror axis when dihedral, so sector 0 is one repeat bounded by mirrors) and 2n mirror

@@ -107,6 +107,7 @@ def analyse(pattern: dict, params: StitchParams | None = None, config: dict | No
         if not fit:
             fit_of.outl[rd["index"]] = _Outline(rho, 0, 0.0, 0.0, TAU * rho)
         fit_of.loop4[rd["index"]] = fit["loop"] if fit else rho + rise
+        fit_of.top4[rd["index"]] = fit["fit"]["rho"] if fit else rho
         fit_of.loop_prev = fit_of.loop4[rd["index"]]
         r_prev, rho_prev, c_prev = rho + rise, rho, c
     real = [r for r in out if r["class"] != "n/a"]
@@ -225,6 +226,13 @@ class _CircleFit:
         self.pack, self.tol, self.tol_b, self.chsp_of = pack, tol, tol_b, chsp_of
         self.outl: dict[int, _Outline] = {}
         self.loop4: dict[int, float] = {}
+        self.top4: dict[int, float] = {}
+        # chain node -> its chain ring; R5 points (v0.4.1): node -> its point and its place on it;
+        # R4: per scalloped round, its stitch tops inside a fan -> the fan
+        self.ring_of_chain = {c: sp["id"] for sp in g.spaces if sp["kind"] == "ring" for c in sp["chains"]}
+        self.point_of: dict[int, int] = {}
+        self.point_r: dict[int, float] = {}
+        self.fan_tops: dict[int, dict[int, int]] = {}
         self.sp_info: dict[int, dict] = {}
         self.packed_tops: set[int] = set()
         self.loop_prev = 0.0
@@ -234,6 +242,11 @@ class _CircleFit:
 
     def H(self, i: int) -> float:
         return self.params.height(self.g.effective_type(i))
+
+    def plain_chain(self, t: dict) -> bool:
+        """A chain worked from the hook (not a chain space, ring or turning chain): a point's spine."""
+        return (t["type"] == "ch" and t["id"] not in self.chsp_of and t["id"] not in self.ring_of_chain
+                and not t.get("countsAs") and t.get("role") != "tch")
 
     def loop_radius(self, s: int, m: int) -> float:
         info = self.sp_info.get(s)
@@ -246,15 +259,38 @@ class _CircleFit:
         g, nodes, spaces, wch = self.g, self.g.nodes, self.g.spaces, self.wch
         slack, nominal, pack, tol, tol_b = self.slack, self.nominal, self.pack, self.tol, self.tol_b
         first = lambda i: nodes[i]["into"][0] if nodes[i]["into"] else None  # noqa: E731
-        # R5 points: stitches worked back along a chain of their own round stand radially
+        # R5 points: stitches worked back along a chain of their own round stand radially (a chain of
+        # a ring is the ring; a counting turning chain is a stitch)
         radial = set()
         if not magic_start:
             for i in st:
                 a = first(i)
                 if a is not None and "node" in a:
                     t = nodes[a["node"]]
-                    if t["round"] == ri and t["type"] == "ch" and t["id"] not in self.chsp_of:
+                    if t["round"] == ri and self.plain_chain(t):
                         radial.add(i)
+        # R5 (v0.4.1) a point finished in a later round: along the other side of its chain or on its
+        # stitches' tops, two or more stitches of the round on one point stand radially; one stitch
+        # joins the point and sits on the course where it is worked into the point
+        on_point: dict[int, int] = {}
+        per_point: dict[int, int] = {}
+        for i in st:
+            if i in radial:
+                continue
+            a = first(i)
+            if a is None or "node" not in a:
+                continue
+            t = nodes[a["node"]]
+            if t["round"] == ri or t["id"] not in self.point_of:
+                continue
+            if (a.get("part") != "base") if t["type"] == "ch" else bool(a.get("part")):
+                continue
+            on_point[i] = t["id"]
+            key = self.point_of[t["id"]]
+            per_point[key] = per_point.get(key, 0) + 1
+        for i, t in on_point.items():
+            if per_point.get(self.point_of[t], 0) >= 2:
+                radial.add(i)
         st4 = [i for i in st if i not in radial]
         sum_w = sum(self.W(i) for i in st4)
         h = _mean(self.H(i) for i in st4)
@@ -270,6 +306,9 @@ class _CircleFit:
             if a is None:
                 return False
             if "space" in a:
+                return True
+            # (v0.4.1) a stitch worked into one chain of a chain space or ring sits on that chain too
+            if not a.get("part") and (a["node"] in self.chsp_of or a["node"] in self.ring_of_chain):
                 return True
             t = nodes[a["node"]]
             return (t["round"] != ri and t["round"] in self.packed_tops and g.counts_as_stitch(t["id"])
@@ -291,13 +330,21 @@ class _CircleFit:
             s = sp_of_leg(i)
             if s is not None:
                 m_in[s] = m_in.get(s, 0) + 1
-        ring = bool(st4) and all(first(i) is not None and "space" in first(i) and spaces[first(i)["space"]]["kind"] == "ring" for i in st4)
+        def ring_of(i):
+            a = first(i)
+            if a is None:
+                return None
+            if "space" in a:
+                return a["space"] if spaces[a["space"]]["kind"] == "ring" else None
+            return None if a.get("part") else self.ring_of_chain.get(a["node"])
+        ring = bool(st4) and all(ring_of(i) is not None for i in st4)
         kind = "plain"
         on_tops: dict[int, int] = {}
+        followed: dict[int, set] = {}
         if magic_start or ring:
             # R2 a round worked into a ring: a magic ring opens to any size; a chain ring between
             # chain_slack_min of its length and its length
-            sp = spaces[first(st4[0])["space"]] if ring else None
+            sp = spaces[ring_of(st4[0])] if ring else None
             r0 = len(sp["chains"]) * wch / TAU if sp else 0.0
             magic = sp is None or len(sp["chains"]) == 0
             lo, hi = (h, math.inf) if magic else (slack * r0 + h, r0 + h)
@@ -327,7 +374,19 @@ class _CircleFit:
                 t = nodes[a["node"]]
                 if t["round"] == ri:
                     continue
-                if t["type"] in ("ch", "picot"):
+                if i in on_point:
+                    bases.append(self.point_r[t["id"]])
+                    continue
+                if t["id"] in self.ring_of_chain and not a.get("part"):
+                    bases.append(len(spaces[self.ring_of_chain[t["id"]]]["chains"]) * wch / TAU)
+                    continue
+                if t["type"] == "picot":
+                    # (v0.4.1) a picot is closed at the top of its round's stitches
+                    b = self.top4.get(t["round"], self.loop4.get(t["round"]))
+                    if b is not None:
+                        bases.append(b)
+                    continue
+                if t["type"] == "ch":
                     b = self.loop4.get(t["round"])
                     if b is not None:
                         bases.append(b)
@@ -336,13 +395,18 @@ class _CircleFit:
                 if o is not None:
                     bases.append(o.Rc)
                     on_tops[t["round"]] = on_tops.get(t["round"], 0) + 1
+                    f = self.fan_tops.get(t["round"], {}).get(t["id"])
+                    if f is not None:
+                        followed.setdefault(t["round"], set()).add(f)
             base = _mean(bases) if bases else self.loop_prev
             rho = base + h
             need = TAU * rho
             for j, cnt in on_tops.items():
                 o = self.outl[j]
+                # (v0.4.1) only the scallops the round follows (works into tops inside them)
                 if o.n:
-                    need += (cnt / len(st4)) * (_grown_length(o, h) - TAU * (o.Rc + h))
+                    share = len(followed.get(j, ())) / o.n if self.fan_tops.get(j) else 1.0
+                    need += (cnt / len(st4)) * share * (_grown_length(o, h) - TAU * (o.Rc + h))
         d = max(0.0, need - sum_w) / len(own) if own else 0.0
         c_max, c = sum_w + n_ch4 * wch, sum_w + n_ch4 * wch * nominal
         c_min_loops = sum(min(slack * L, max(d, 0.0)) for L in Ls)
@@ -380,6 +444,7 @@ class _CircleFit:
                 need_max = max(need, other + cap)
                 if need_max > need * (1 + 1e-9) and chord > 0:
                     kind = "scallop"
+                    self.fan_tops[ri] = {gr[q]: f for f, gr in enumerate(fans) for q in range(1, len(gr) - 1)}
                     T = min(max(c, need), need_max)
                     scallop = _Outline(rho, len(fans), chord, (T - other) / len(fans), other)
         if radial:
@@ -395,7 +460,39 @@ class _CircleFit:
             p = self.outl[j]
             if p.n and cnt >= 0.8 * len(st4):
                 o = _grow(p, h)
+                pt = self.fan_tops.get(j)
+                if pt:
+                    tops = {}
+                    for i in st4:
+                        a = first(i)
+                        if a is not None and "node" in a and not a.get("part") and a["node"] in pt:
+                            tops[i] = pt[a["node"]]
+                    self.fan_tops[ri] = tops
         self.outl[ri] = o
+        if radial:
+            # R5 (v0.4.1) the points this round makes or finishes: chain runs worked back along, and
+            # each radial stitch the place of what it stands on
+            R = g.rounds[ri]
+            runs: list[list[int]] = []
+            prev_plain = False
+            for nid in range(R["first"], R["last"] + 1) if R["first"] >= 0 else ():
+                if self.plain_chain(nodes[nid]):
+                    if not prev_plain:
+                        runs.append([])
+                    runs[-1].append(nid)
+                    prev_plain = True
+                else:
+                    prev_plain = False
+            anchored = {first(i)["node"] for i in radial if nodes[first(i)["node"]]["round"] == ri}
+            for run in runs:
+                if any(c in anchored for c in run):
+                    for q, c in enumerate(run):
+                        self.point_of[c] = run[0]
+                        self.point_r[c] = rho + (q + 0.5) * wch
+            for i in sorted(radial):
+                a = first(i)["node"]
+                if a in self.point_of:
+                    self.point_of[i], self.point_r[i] = self.point_of[a], self.point_r[a]
         if pack_w > 0 and c > need_max * (1 + tol) and c_min / need_max - 1 <= tol_b:
             self.packed_tops.add(ri)
         L = _mean(Ls) if own else 0.0

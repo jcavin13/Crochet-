@@ -101,3 +101,18 @@ def test_loop_geometry_helpers():
     assert loop_turn(1.0, 2.0) == 0.0                              # taut
     assert loop_rise(5.0, 3.0, 1) == pytest.approx(2.0)            # the V of v0.3
     assert 0 < loop_rise(7.0, 3.0, 5) < loop_rise(7.0, 3.0, 1)     # spread stitches sit lower
+
+
+def test_v041_points_finished_later_and_ring_chains():
+    """spec/flatness.md v0.4.1 (R5, R2): a leaf made in two rounds — the second worked along the
+    other side of the first's point chains (White's Mat No. 21, Rnd 4 and 6) — stands radially, flat
+    by construction; stitches worked into single chains of a chain ring are on the ring (Beeton's
+    cone star, Rnd 1). Same kinds as app/src/core/flatness (recalibration.test.ts)."""
+    blocking = G.FIXTURES_DIR / "extra" / "blocking"
+    mat = analyse(G.load(blocking / "vintage_mat_leaves_8.graph.json"))["rounds"]
+    assert [r["fit"]["kind"] for r in mat] == ["ring", "plain", "points", "points", "points", "points",
+                                               "plain", "plain", "plain", "plain"]
+    assert all(r["class"] == "flat" for r in mat)
+    cone = analyse(G.load(blocking / "vintage_cone_star_7.graph.json"))["rounds"]
+    assert [r["fit"]["kind"] for r in cone] == ["ring", "scallop", "points", "points"]
+    assert all(r["class"] == "flat" for r in cone)

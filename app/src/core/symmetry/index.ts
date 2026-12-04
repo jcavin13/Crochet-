@@ -285,6 +285,25 @@ function fmt(h: string[]): string {
   return runs.map(([x, k]) => (k > 1 ? `${k} ${x}` : x)).join(', ');
 }
 
+/**
+ * Lengths of the common start and the common end of two token runs (not overlapping): by whole
+ * token (stitch, targets, advance), or — when that leaves a change rather than items only added or
+ * only missing — by stitch alone if that does (a short last repeat whose first stitch moved).
+ */
+function commonEnds(seg: Tok[], ref: Tok[]): [number, number] {
+  const full = ends(seg.map((x) => String(x.id)), ref.map((x) => String(x.id)));
+  if (full[0] + full[1] === Math.min(seg.length, ref.length)) return full;
+  const base = ends(seg.map((x) => x.parts.base), ref.map((x) => x.parts.base));
+  return base[0] + base[1] === Math.min(seg.length, ref.length) ? base : full;
+}
+function ends(A: string[], B: string[]): [number, number] {
+  let a = 0;
+  while (a < A.length && a < B.length && A[a] === B[a]) a++;
+  let z = 0;
+  while (z < A.length - a && z < B.length - a && A[A.length - 1 - z] === B[B.length - 1 - z]) z++;
+  return [a, z];
+}
+
 function describeDiff(seg: Tok[], ref: Tok[], humanSeg: string[], humanRef: string[]): string {
   if (seg.length === ref.length) {
     for (let i = 0; i < seg.length; i++) {
@@ -310,6 +329,14 @@ function describeDiff(seg: Tok[], ref: Tok[], humanSeg: string[], humanRef: stri
     }
     return 'one repeat is worked differently';
   }
+  // what differs between the common start and the common end (by stitch): "ch 1, dc where the
+  // others have ch 3", "lacks 11 items (11 sc)", "1 extra item (sc)"
+  const [a, z] = commonEnds(seg, ref);
+  const A = seg, B = ref;
+  const sm = humanSeg.slice(a, A.length - z), rm = humanRef.slice(a, B.length - z);
+  if (!rm.length && sm.length) return `one repeat has ${sm.length} extra item${sm.length > 1 ? 's' : ''} (${fmt(sm)})`;
+  if (!sm.length && rm.length) return `one repeat lacks ${rm.length} item${rm.length > 1 ? 's' : ''} (${fmt(rm)})`;
+  if (sm.length + rm.length <= 8) return `one repeat has ${fmt(sm)} where the others have ${fmt(rm)}`;
   return seg.length > ref.length
     ? `one repeat has ${seg.length - ref.length} extra item${seg.length - ref.length > 1 ? 's' : ''} (${fmt(humanSeg)} where the others have ${fmt(humanRef)})`
     : `one repeat is short by ${ref.length - seg.length} item${ref.length - seg.length > 1 ? 's' : ''} (${fmt(humanSeg)} where the others have ${fmt(humanRef)})`;
@@ -452,19 +479,34 @@ function analyzeSingle(graph: Graph): SymmetryReport {
       for (const n of divisorsDesc(top)) {
         if (found || n <= Math.max(ownT, 1) || n < 2 || tried.has(n) || ownT % n === 0) continue;
         tried.add(n);
-        const p = Math.round(L / n);
-        if (p < 1 || Math.abs(L - n * p) > Math.max(2, Math.floor(p / 2))) continue;
-        const b = blocks(t, p);
-        if (!b) continue;
         const maxBad = Math.max(1, Math.floor(n / 6));
-        const badLen = b.bad.reduce((a, x) => a + x.len, 0);
-        if (b.bad.length === 0 || b.bad.length > maxBad || b.good < n - 2 * maxBad || badLen > b.bad.length * (2 * p + 2)) continue;
+        // the repeat length: L / n rounded, else (one repeat cut short or run long by up to a whole
+        // repeat less one item — a last repeat that stops where the round began) the nearest length
+        // whose n copies cover all but one stretch
+        const p0 = Math.round(L / n);
+        const lengths = [p0];
+        for (let d = 1; d <= p0; d++) for (const q of [p0 + d, p0 - d]) if (q >= 2 && Math.abs(n * q - L) < q) lengths.push(q);
+        let p = 0, b: BlockResult | null = null, badLen = 0;
+        for (const q of lengths) {
+          if (q < 1 || (q === p0 && Math.abs(L - n * q) > Math.max(2, Math.floor(q / 2)))) continue;
+          const bq = blocks(t, q);
+          if (!bq) continue;
+          const bl = bq.bad.reduce((a, x) => a + x.len, 0);
+          // p0: a few stray stretches; another length: exactly one stretch shorter or longer than a repeat
+          const ok = q === p0
+            ? !(bq.bad.length === 0 || bq.bad.length > maxBad || bq.good < n - 2 * maxBad || bl > bq.bad.length * (2 * q + 2))
+            : bq.bad.length === 1 && bq.good === n - 1 && bl === L - (n - 1) * q && bl !== q;
+          if (ok) { p = q; b = bq; badLen = bl; break; }
+        }
+        if (!b) continue;
         const el = S.rounds[r].elems;
         // only surplus: n whole copies and a few items between them (an extra stitch, not a changed one)
         const surplus = b.good === n && badLen === L - n * p && b.bad.every((x) => x.len < p);
         const nodes: number[] = [];
         let msgs: string[] = [];
         let stA = Infinity, stB = -Infinity;
+        /** a single stray stretch: its stitch numbers in working order (it may run across the round's start) */
+        let numbersInOrder: number[] = [];
         // stitch numbers within the round
         const stitchNo = new Map<number, number>();
         let k = 0;
@@ -477,9 +519,18 @@ function analyzeSingle(graph: Graph): SymmetryReport {
             const o = mod(seg.start - b.wordStart, p);
             const diff = idx.filter((i, j) => toks[i].id !== toks[(b.wordStart + ((o + j) % p)) % L].id);
             if (diff.length) hit = diff;
+          } else if (!surplus) {
+            // a repeat cut short or run long: the items between its common start and end with a
+            // good copy (when items are only missing: the whole short repeat)
+            const o = mod(seg.start - b.wordStart, p);
+            const ref = Array.from({ length: p }, (_, j) => toks[(b.wordStart + ((o + j) % p)) % L]);
+            const [a, z] = commonEnds(idx.map((i) => toks[i]), ref);
+            const mid = idx.slice(a, seg.len - z);
+            hit = mid.length ? mid : idx;
           }
           hit.forEach((i) => nodes.push(...el[i].nodes));
           const numbers = hit.map((i) => stitchNo.get(i)).filter((x): x is number => x !== undefined);
+          if (b.bad.length === 1) numbersInOrder = numbers;
           if (!numbers.length) {
             // a space only: name the stitches either side
             const a0 = hit[0], a1 = hit[hit.length - 1];
@@ -507,13 +558,20 @@ function analyzeSingle(graph: Graph): SymmetryReport {
             refH = Array.from({ length: p }, (_, j) => refHuman[(o + j) % p]);
             // repair labels for the next round's view
             idx.forEach((i, j) => { if (refT[j].parts.base !== toks[i].parts.base) repaired[r][i] = refT[j].parts.base; });
-          } else if (seg.len < p && seg.len > 0) {
-            segToks = idx.map((i) => toks[i]); segHuman = idx.map((i) => el[i].human);
+          } else if (seg.len > 0) {
+            // a repeat cut short or run long: compared with the copy aligned at its start
+            const o = mod(seg.start - goodStart, p);
+            refT = Array.from({ length: p }, (_, j) => refToks[(o + j) % p]);
+            refH = Array.from({ length: p }, (_, j) => refHuman[(o + j) % p]);
           }
           msgs.push(describeDiff(segToks, refT, segHuman, refH));
         }
         msgs = [...new Set(msgs)];
-        const where = Number.isFinite(stA) ? (stA === stB ? ` near stitch ${stA}` : ` near stitches ${stA}–${stB}`) : '';
+        const span = (x: number, y: number) => (x === y ? `${x}` : `${x}–${y}`);
+        const wrapAt = numbersInOrder.findIndex((x, i) => i > 0 && x < numbersInOrder[i - 1]);
+        const where = !Number.isFinite(stA) ? ''
+          : wrapAt > 0 ? ` near stitches ${span(numbersInOrder[0], numbersInOrder[wrapAt - 1])} and ${span(numbersInOrder[wrapAt], numbersInOrder[numbersInOrder.length - 1])}`
+            : stA === stB ? ` near stitch ${stA}` : ` near stitches ${stA}–${stB}`;
         const label = S.rounds[r].label;
         found = {
           round: S.rounds[r].round, nodes: [...new Set(nodes)].sort((a, b2) => a - b2), order: n,
