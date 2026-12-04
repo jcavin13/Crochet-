@@ -454,6 +454,8 @@ No. 19 wheel), `in 1st ch of ring`, `dc in 6th ch of same sp`, `dc in each ch of
 
 ## K1. `sk next st of Rnd N` is a syntax error (bug)
 
+**Resolved (notation.md 3.13, "Skips").** `sk next st of Rnd 1` (any skip, `sk next 2 sts of Rnd 3`, `sk next ch-5 sp of Rnd 2`) skips on that round's own cursor; the repro compiles cleanly. A round that opens with such a skip stands a counting chain made next on the stitch skipped (3.4): `sk next st of Rnd 2, ch 3 (counts as dc), …`. Clark No. 221 Rounds 4 and 6 are now written as printed (`vintage-clark-coaster-doily-11.cro`).
+
 3.13 says skips take a round reference, but the parser stops at `of`:
 
 ```
@@ -469,6 +471,8 @@ No. 221 by rotating the round so it starts with the earlier-round stitch.
 
 ## K2. `same sp` after slip stitches into chains of that space means the last chain (bug or gap)
 
+**Resolved (notation.md 3.13).** After stitches into single chains of a space, `same sp` / `same ch-9 sp` is that space; the 5 tr of the repro go round the loop. `vintage-beeton-doyley-mesh-wheel-8.cro` Round 2 now has its three travel slip stitches.
+
 Beeton's "slip stitch into 3 loops of the 9 chain, 5 long into the same 9 chain" (D'Oyley 1 No. 1):
 
 ```
@@ -482,6 +486,8 @@ The 5 tr go into chain #12 (the third chain), not round the loop; `same ch-9 sp`
 space the chains belong to. Worked round by leaving the travel stitches out.
 
 ## K3. In a round of slip stitches and chains every chain run is a turning chain (gap)
+
+**Resolved (notation.md 3.4, "A round of slip stitches and chains").** A round made only of slip stitches and chains with two or more chain runs is a round of chain loops (as if every run were `(loop)`), and a plain `join` closes it at the base of its first loop. The repro gives 4 ch-5 sps, joined; Clark No. 221 Round 6 no longer needs `(loop)` notes. A slip-stitch round with one chain run (`ch 1, sl st in each st around`) keeps its turning chain.
 
 Clark No. 221 Round 6 ("sl-st ... ch 5 ... sl-st ...") has no tall stitch, so each `ch 5` is read
 as a turning chain and the round makes no spaces; a plain `join` then has no first stitch:
@@ -500,6 +506,8 @@ stitches in the same round (here the next sl st) should not be a turning chain.
 
 ## K4. Only the first chain-from-hook run of a round gets its skipped chain marked `tch` (bug)
 
+**Resolved (notation.md 4a).** A chain worked back from the hook in a round worked onto another one is plain to its tip in every repeat; only a foundation chain (made in the round before, or opening the piece's first round) keeps its skipped chains as a turning chain. Marking every tip instead would have changed four existing graphs with lab references (star-16, snowflake_fern); this way only `vintage-beeton-doyley-star-petals-8` changed (the first petal of each petal round), and its symmetry report reads C8.
+
 ```
 title: k4
 terms: US
@@ -513,6 +521,8 @@ eight petals are not alike and the symmetry panel reports "C1, no repeat" for
 
 ## K5. The other side of a chain made in an earlier round (blocked 5 in batch 3)
 
+**Resolved (notation.md 3.13, "The other side of a chain made in an earlier round").** `sc in other side of next 10 ch of Rnd 4`, `sk other side of next ch of Rnd 4`, `sc in other side of each ch across` (the rest of that chain); without `of Rnd N`, the round just finished. Chains are walked base to tip, run by run; anchors `{node, part: "base"}`. The five blocked candidates are lifted (not yet transcribed; `VINTAGE_NOTES.md`, batch 3 ledger).
+
 Leaves and points made on a chain in one round and finished down the other side in a later
 round: Kerzman No. VI Rosette Round 5 ("1 s.c. in the first 10 of the next 11 ch.st. of the last
 round"), 1888 No. 21 Mat ("d. c. up opposite side of chain"), Beeton D'Oyley 5 Nos. 4 and 5, No.
@@ -522,17 +532,30 @@ the same with a named chain.
 
 ## K6. Between two stitches (Clark No. 221)
 
+**Deferred (designed in `app/src/core/notation/SPEC_NOTES.md`, item 48).** The anchor model (`{node}` / `{space}`, `part` side | base) has no place for the gap between two stitches, and two anchors mean two legs. A clean form needs a new anchor part (`{node: a, part: "gap"}`, the gap after `a`) that the chart, the yarn model, the simulation and the lab would all have to place; Clark No. 221 keeps the slip stitch in the 4th d.
+
 "1 sl-st between 3rd and 4th d" (Round 6) still has no form (V9); placed in the 4th sc.
 
 ## K7. Smaller points
+
+**Done.** The ledger names the wheel No. 19.
 
 * Ledger note: the 1888 wheel the 3.13 list calls "No. 111" is No. 19 (OCR misreading of the
   caption).
 
 ## K8. Charts of hook-worked petals and layered tiers (app, not notation)
 
+**Open (chart, not notation).** Not changed here. Since K4 the hook-worked tips of `vintage-beeton-doyley-star-petals-8` are plain chains in every petal, as in `vintage-beeton-doyley-star-16`; the chart should be re-checked.
+
 All seven render in the chart view. Two read badly against the engravings: in
 `vintage-beeton-doyley-star-petals-8` the petals worked from the hook are drawn as long radial
 spikes, and in `vintage-beeton-doyley-layered-rose-6` the six tiers of petals overlap in a spiral
 instead of lying in rings behind one another (the loop rounds sit behind the petals). The other
 five look like their engravings or photo. The simulation survey passes for all seven.
+
+### Picots and loops made earlier in the same round (deferred in 3.13)
+
+**Resolved (notation.md 3.13, "Picots and chain loops made earlier in this round").** `sl st in last
+picot` ("join to the picot of the previous petal"), `2nd last picot`, `last ch-5 sp`; with `first
+picot` / `first sp` of this round (3.3) a last petal can be joined to the first. Example:
+`spec/fixtures/extra/earlier/joined_petals.cro`.

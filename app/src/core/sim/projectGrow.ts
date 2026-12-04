@@ -140,7 +140,7 @@ function planeTransform(net: Network, pn: PieceNet, Y: Float64Array, X: Float64A
     // `place` gives the orientation (which side faces where) and the position; when the piece has
     // join points into pieces already placed, the position is corrected by them (the layout's
     // spacing is an estimate from stitch widths: for granny hexagons 30 % off the sim's size)
-    const C = pn.corners?.map((c) => cornerPoint(xs(Y), ys(Y), c.local)) ?? null;
+    const C = (pn.orient ?? pn.corners)?.map((c) => cornerPoint(xs(Y), ys(Y), c.local)) ?? null;
     const T = placeRigid(C, [npMean(ids.map((l) => Y[3 * l])), npMean(ids.map((l) => Y[3 * l + 1]))], P.place);
     if (!A.length) return { ...T, tz: -zOf(T.flip) };
     const M = A.map((a) => applyRigid(T, a[0], a[1]));

@@ -17,7 +17,7 @@ import { projectReport, type ProjectReport } from './projectReport';
 import { projectPins } from './projectPins';
 import { GOLDEN, makeGrower } from './solve';
 import { setupFlatBlock, type FlatBlockJob, type FlatBlockResult, type RoundStrain, type FlatVerdict, type FlatReason } from './blockflat';
-import { referenceEmbedding, travelNodes, type PinMode } from './embedding';
+import { outerFrom, referenceEmbedding, travelNodes, type PinMode } from './embedding';
 import { Lbfgs, springEnergy, type SpringSet } from './lbfgs';
 import { addTableEnergy } from './table';
 import { dsin, npMean } from './detmath';
@@ -98,10 +98,26 @@ export function referenceUsable(net: Network): boolean {
   const trav = travelNodes(net.graph);
   const withQ = new Set<number>();
   for (let i = 0; i < net.nNodes; i++) if (pr.hasQ[i]) withQ.add(pr.pieceOf[i]);
-  let k = 0;
+  // E6c: the rounds of a placed piece past its outline are drawn outward from it
+  const outer = new Uint8Array(net.nNodes);
+  for (const pn of pr.nets) {
+    const r0 = pn ? outerFrom(pn) : -1;
+    if (r0 < 0) continue;
+    pn!.view.nodes.forEach((gid, l) => { if (pn!.net.graph.nodes[l].round >= r0) outer[gid] = 1; });
+  }
+  const covered = new Uint8Array(net.nNodes);
   for (let i = 0; i < net.nNodes; i++) {
     const P = pr.pieceOf[i];
-    if (pr.hasQ[i] || net.outline?.has[i] || (P >= 0 && pr.nets[P] && !withQ.has(P)) || !countsAsStitch(net.graph.nodes[i]) || trav.has(i)) k++;
+    if (pr.hasQ[i] || net.outline?.has[i] || outer[i] || (P >= 0 && pr.nets[P] && !withQ.has(P)) || !countsAsStitch(net.graph.nodes[i]) || trav.has(i)) covered[i] = 1;
+  }
+  // a seam stitch lies between the two edges it joins: covered when they are
+  let k = 0;
+  for (let i = 0; i < net.nNodes; i++) {
+    if (!covered[i] && pr.seam[i]) {
+      const A = net.anchors[i].filter((a) => a < net.nNodes);
+      if (A.length && A.every((a) => covered[a])) covered[i] = 1;
+    }
+    k += covered[i];
   }
   return k >= 0.9 * net.nNodes;
 }

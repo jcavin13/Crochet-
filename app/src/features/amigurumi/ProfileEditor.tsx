@@ -2,7 +2,7 @@
 // point, select a point to remove it or make it a corner. Shows the mirror axis and the mirrored
 // silhouette, a 1 cm grid, dimensions, and the realised profile with one tick per round.
 import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
-import type { ProfilePoint, RevolveResult, RoundKind } from '@/core/amigurumi';
+import type { Profile, ProfilePoint, RevolveResult, RoundKind } from '@/core/amigurumi';
 import { sampleProfile } from '@/core/amigurumi';
 
 export const KIND_COLOR: Record<RoundKind, string> = {
@@ -12,6 +12,9 @@ export const KIND_COLOR: Record<RoundKind, string> = {
 interface Props {
   points: ProfilePoint[];
   smooth: boolean;
+  ends?: Profile['ends'];
+  /** Extra realised profiles drawn faintly (e.g. the same counts at ±10 % h/w). */
+  bands?: { r: number; z: number }[][];
   onChange: (pts: ProfilePoint[]) => void;
   result?: RevolveResult;
   snap: boolean;
@@ -23,7 +26,7 @@ interface Props {
 const pathOf = (pts: { r: number; z: number }[], mirror = false) =>
   pts.map((p, i) => `${i ? 'L' : 'M'}${(mirror ? -p.r : p.r).toFixed(2)},${(-p.z).toFixed(2)}`).join('');
 
-export function ProfileEditor({ points, smooth, onChange, result, snap, selected, onSelect, highlightRound }: Props) {
+export function ProfileEditor({ points, smooth, ends, bands, onChange, result, snap, selected, onSelect, highlightRound }: Props) {
   const svg = useRef<SVGSVGElement>(null);
   const drag = useRef<{ i: number; id: number; moved: boolean } | null>(null);
   const [hover, setHover] = useState<number | null>(null);
@@ -42,7 +45,7 @@ export function ProfileEditor({ points, smooth, onChange, result, snap, selected
   const W = f.x1 - f.x0, H = f.z1 - f.z0;
   const unit = Math.max(W, H) / 100; // ~1% of the view, for stroke widths and handles
 
-  const target = useMemo(() => sampleProfile({ points, smooth }).pts, [points, smooth]);
+  const target = useMemo(() => sampleProfile({ points, smooth, ends }).pts, [points, smooth, ends]);
 
   const toData = (e: { clientX: number; clientY: number }) => {
     const el = svg.current!;
@@ -153,14 +156,12 @@ export function ProfileEditor({ points, smooth, onChange, result, snap, selected
         </g>
       )}
 
-      {/* target curve: wide invisible stroke to tap-to-add */}
-      <path d={pathOf(target)} className="ami-target-hit" strokeWidth={unit * 5} onPointerDown={(e) => { e.stopPropagation(); addAt(e); }} />
-      <path d={pathOf(target)} className="ami-target" strokeWidth={unit * 0.6} />
-
+      {bands?.map((bp, j) => <path key={`band${j}`} d={pathOf(bp)} className="ami-band" strokeWidth={unit * 0.45} strokeDasharray={`${unit * 1.4} ${unit * 1}`} />)}
       {/* realised profile with a tick per round */}
       {realised.length > 1 && (
         <g>
-          <path d={pathOf(realised)} className="ami-realised" strokeWidth={unit * 0.7} />
+          {/* wide and translucent under the drawn line, so both stay visible where they coincide */}
+          <path d={pathOf(realised)} className="ami-realised" strokeWidth={unit * 2.2} />
           {result!.rounds.map((r) => (
             <circle
               key={r.n}
@@ -176,6 +177,10 @@ export function ProfileEditor({ points, smooth, onChange, result, snap, selected
           ))}
         </g>
       )}
+
+      {/* target curve: wide invisible stroke to tap-to-add */}
+      <path d={pathOf(target)} className="ami-target-hit" strokeWidth={unit * 5} onPointerDown={(e) => { e.stopPropagation(); addAt(e); }} />
+      <path d={pathOf(target)} className="ami-target" strokeWidth={unit * 0.45} />
 
       {/* control points */}
       {points.map((p, i) => (

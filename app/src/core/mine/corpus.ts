@@ -39,6 +39,12 @@ export interface MinedRound {
   eMin: number;
   eMax: number;
   slackOnly: boolean;
+  /**
+   * The round (0-based index within the piece) every stitch of this round is worked into, when that
+   * is an earlier round than the one just before: a tier of loops worked behind the petals of the
+   * round before (`dc in next st of Rnd 3`, notation.md 3.13). Absent for ordinary rounds.
+   */
+  behind?: number;
 }
 
 export interface MinedPiece { name: string; rounds: MinedRound[]; ringChains: number; order: number; group: string }
@@ -158,9 +164,33 @@ function minePiece(g: Graph, params: ParamSet, name: string): MinedPiece {
       numbers: s.numbers, unit: s.unit, features: featuresOf(s.unit), heights: s.heights, stitches: s.stitches,
       cls: f?.class ?? 'n/a', e: f?.e ?? 0, eMin: f?.eMin ?? 0, eMax: f?.eMax ?? 0, slackOnly: !!f?.slackOnly,
     });
+    const behind = behindOf(g, r);
+    if (behind !== undefined) rounds[rounds.length - 1].behind = behind;
   }
   const ring = g.spaces.find((sp) => sp.kind === 'ring');
   return { name, rounds, ringChains: ring ? ring.chains.length : 0, order: sym.order, group: sym.group };
+}
+
+/**
+ * The earlier round all of round r's stitches are worked into, when it is not round r − 1 (a tier
+ * worked behind the round before, notation.md 3.13); undefined otherwise. Anchors into the round's
+ * own chains (points worked back from the hook) and joins do not decide it.
+ */
+function behindOf(g: Graph, r: number): number | undefined {
+  const R = g.rounds[r];
+  if (!R || R.first < 0) return undefined;
+  const into = new Set<number>();
+  for (let id = R.first; id <= R.last; id++) {
+    const n = g.nodes[id];
+    if (n.type === 'slst' || n.type === 'ch' || n.type === 'picot') continue;
+    for (const a of n.into) {
+      const ar = 'node' in a ? g.nodes[a.node]?.round : g.spaces[a.space]?.round;
+      if (ar !== undefined && ar !== r) into.add(ar);
+    }
+  }
+  if (into.size !== 1) return undefined;
+  const k = [...into][0];
+  return k < r - 1 ? k : undefined;
 }
 
 export function minePattern(file: CorpusFile): MinedPattern {

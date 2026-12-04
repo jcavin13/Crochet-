@@ -4,13 +4,52 @@
  *
  * A profile is a list of control points. With `smooth` (default) the curve is a centripetal
  * Catmull–Rom spline through the points; points flagged `corner` (and every point when
- * `smooth: false`) are sharp. At an end point that lies on the axis (r = 0) the spline uses the
- * point's mirror image across the axis as its ghost neighbour, so the curve meets the axis at a
- * right angle — as any smooth surface of revolution must (no cone tip at a pole).
+ * `smooth: false`) are sharp.
+ *
+ * An end point that lies on the axis (r = 0) is a TIP, and each tip is either
+ *   - 'rounded': the meridian meets the axis at a right angle, as any smooth surface of revolution
+ *     must (a pole: a dome, a ball). The spline uses the point's mirror image across the axis as
+ *     its ghost neighbour; a polyline gets a short cubic fillet over the first part of its end span.
+ *   - 'pointed': a true cone tip — the meridian leaves the axis at the angle of its end span.
+ * Default (`ends` unset): rounded for smooth profiles, pointed for polylines (see `endStyles`).
  */
 
 export interface ProfilePoint { r: number; z: number; corner?: boolean }
-export interface Profile { points: ProfilePoint[]; smooth?: boolean }
+export type EndStyle = 'pointed' | 'rounded';
+export interface Profile {
+  points: ProfilePoint[];
+  smooth?: boolean;
+  /** How a profile end on the axis is shaped; unset = the default for `smooth` (see `endStyles`). */
+  ends?: { start?: EndStyle; end?: EndStyle };
+}
+
+/** Resolved tip style of each end (meaningful only where that end lies on the axis). */
+export function endStyles(profile: Profile): { start: EndStyle; end: EndStyle } {
+  const def: EndStyle = profile.smooth !== false ? 'rounded' : 'pointed';
+  return { start: profile.ends?.start ?? def, end: profile.ends?.end ?? def };
+}
+
+/** Fraction of a polyline end span that a rounded tip blends (and never more than this many mm). */
+const FILLET_FRACTION = 0.35;
+
+/** Cubic Bézier from the tip a (tangent along +r) into the span a→b, ending tangent to it. */
+function fillet(a: P, b: P, n: number): { pts: P[]; q: P } {
+  const L = dist(a, b);
+  const t = FILLET_FRACTION * L;
+  const u = { r: (b.r - a.r) / L, z: (b.z - a.z) / L };
+  const q = { r: a.r + u.r * t, z: a.z + u.z * t };
+  const k = 0.55 * t;
+  const c1 = { r: a.r + k, z: a.z }, c2 = { r: q.r - u.r * k, z: q.z - u.z * k };
+  const pts: P[] = [];
+  for (let i = 1; i <= n; i++) {
+    const s = i / n, m = 1 - s;
+    pts.push({
+      r: m * m * m * a.r + 3 * m * m * s * c1.r + 3 * m * s * s * c2.r + s * s * s * q.r,
+      z: m * m * m * a.z + 3 * m * m * s * c1.z + 3 * m * s * s * c2.z + s * s * s * q.z,
+    });
+  }
+  return { pts, q };
+}
 
 export interface SamplePoint { r: number; z: number; s: number }
 export interface SampledProfile {
@@ -47,22 +86,38 @@ export function sampleProfile(profile: Profile, perSpan = 40): SampledProfile {
   const raw = profile.points.filter((p, i, a) => i === 0 || dist(p, a[i - 1]) > 1e-9);
   if (raw.length === 0) return { pts: [{ r: 0, z: 0, s: 0 }], length: 0, corners: [] };
   const smooth = profile.smooth !== false;
+  const styles = endStyles(profile);
   const last = raw.length - 1;
+  const onAxis = (p: P) => p.r <= AXIS_EPS;
   const sharp = (i: number) => i === 0 || i === last || !smooth || !!raw[i].corner;
   const out: P[] = [{ r: raw[0].r, z: raw[0].z }];
   const sharpIdx: number[] = []; // indices into `out` of interior sharp points
   for (let i = 0; i < last; i++) {
     const p1 = raw[i], p2 = raw[i + 1];
     if (!smooth) {
-      out.push({ r: p2.r, z: p2.z });
+      // rounded tips on a polyline: a fillet that leaves the axis square, then the straight span
+      const roundStart = i === 0 && styles.start === 'rounded' && onAxis(p1);
+      const roundEnd = i + 1 === last && styles.end === 'rounded' && onAxis(p2);
+      if (roundStart && roundEnd && last === 1) {
+        // one span between two tips: fillet both halves
+        const f1 = fillet(p1, p2, 16), f2 = fillet(p2, p1, 16);
+        out.push(...f1.pts, ...f2.pts.reverse(), { r: p2.r, z: p2.z });
+      } else if (roundStart) {
+        out.push(...fillet(p1, p2, 16).pts, { r: p2.r, z: p2.z });
+      } else if (roundEnd) {
+        const f = fillet(p2, p1, 16);
+        out.push(...f.pts.reverse(), { r: p2.r, z: p2.z });
+      } else {
+        out.push({ r: p2.r, z: p2.z });
+      }
     } else {
-      const ghost = (end: P, nb: P | undefined, profileEnd: boolean): P => {
+      const ghost = (end: P, nb: P | undefined, profileEnd: EndStyle | null): P => {
         if (!nb) return end;
-        if (profileEnd && end.r <= AXIS_EPS) return { r: -nb.r, z: nb.z }; // mirror across the axis
-        return { r: 2 * end.r - nb.r, z: 2 * end.z - nb.z };                 // linear extrapolation
+        if (profileEnd === 'rounded' && onAxis(end)) return { r: -nb.r, z: nb.z }; // mirror: meets the axis square
+        return { r: 2 * end.r - nb.r, z: 2 * end.z - nb.z };                        // linear extrapolation
       };
-      const p0 = sharp(i) ? ghost(p1, p2, i === 0) : raw[i - 1];
-      const p3 = sharp(i + 1) ? ghost(p2, p1, i + 1 === last) : raw[i + 2];
+      const p0 = sharp(i) ? ghost(p1, p2, i === 0 ? styles.start : null) : raw[i - 1];
+      const p3 = sharp(i + 1) ? ghost(p2, p1, i + 1 === last ? styles.end : null) : raw[i + 2];
       out.push(...catmullRom(p0, p1, p2, p3, perSpan));
     }
     if (i + 1 < last && sharp(i + 1)) sharpIdx.push(out.length - 1);
@@ -157,7 +212,7 @@ export const PRESETS: ProfilePreset[] = [
   {
     id: 'cone', label: 'Cone', height: 100,
     description: 'From the tip down to an open base (a gnome hat, a carrot). Like the sc cone fixture.',
-    profile: { points: [{ r: 0, z: 100 }, { r: 30, z: 0 }], smooth: false },
+    profile: { points: [{ r: 0, z: 100 }, { r: 30, z: 0 }], smooth: false, ends: { start: 'pointed' } },
   },
   {
     id: 'cylinder', label: 'Cylinder with flat base', height: 80,

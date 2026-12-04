@@ -4,8 +4,8 @@ import { Badge, Button, Card, SegmentedControl, Select, Slider, SplitPane, Toggl
 import { useCompiled, useStitchParams } from '@/app';
 import { usePersistentState } from '@/store';
 import {
-  PRESETS, presetById, presetProfile, revolve, scaleProfile, profileBounds, startCountFor,
-  type AmiStitch, type ProfilePoint, type RevolveResult,
+  PRESETS, amigurumiGauge, endStyles, presetById, presetProfile, realiseAt, revolve, scaleProfile, profileBounds, startCountFor,
+  type AmiGaugeSpec, type AmiStitch, type EndStyle, type Profile, type ProfilePoint, type RevolveResult,
 } from '@/core/amigurumi';
 import { paramSetById, paramsFile } from '@/core/params';
 import type { SimViewProps } from '@/features/sim/SimView';
@@ -13,6 +13,8 @@ import { KIND_COLOR, ProfileEditor } from './ProfileEditor';
 import { LathePreview } from './LathePreview';
 import { PatternOutput } from './PatternOutput';
 import { YarnPanel } from '@/features/yarn/YarnPanel';
+import { CalibrationCard, type GaugeInputs } from './CalibrationCard';
+import { ScheduleCard } from './ScheduleCard';
 
 const SimView = lazy(() => import('@/features/sim/SimView')) as React.LazyExoticComponent<(p: SimViewProps) => React.ReactNode>;
 
@@ -21,17 +23,25 @@ interface ShapeState {
   custom: boolean;
   points: ProfilePoint[];
   smooth: boolean;
+  /** Tip style of each end on the axis; unset = the default for `smooth`. */
+  ends?: Profile['ends'];
   stitch: AmiStitch;
   paramsId: string; // '' = the app setting
   stagger: boolean;
   repeat: boolean;
   crisp: boolean;
   snap: boolean;
+  gauge?: GaugeInputs;
 }
 
-const fromPreset = (id: string, height?: number): Pick<ShapeState, 'preset' | 'custom' | 'points' | 'smooth'> => {
+const GAUGE0: GaugeInputs = { mode: 'nominal', sts5: 0, rnds5: 0, flat: 0, tubeSts: 0, tubeCm: 0, band: false };
+const specOf = (g: GaugeInputs): AmiGaugeSpec => g.mode === 'sample'
+  ? { mode: 'sample', stitchesPer5cm: g.sts5, roundsPer5cm: g.rnds5 }
+  : g.mode === 'checks' ? { mode: 'checks', flatPerRound: g.flat, tubeStitches: g.tubeSts, tubeCm: g.tubeCm } : { mode: 'nominal' };
+
+const fromPreset = (id: string, height?: number): Pick<ShapeState, 'preset' | 'custom' | 'points' | 'smooth' | 'ends'> => {
   const p = presetProfile(id, height);
-  return { preset: id, custom: false, points: p.points, smooth: p.smooth !== false };
+  return { preset: id, custom: false, points: p.points, smooth: p.smooth !== false, ends: p.ends };
 };
 const INITIAL: ShapeState = { ...fromPreset('sphere'), stitch: 'sc', paramsId: '', stagger: true, repeat: false, crisp: true, snap: true };
 
@@ -43,7 +53,15 @@ export function ShapeTab() {
   const { selectedId: appParamsId } = useStitchParams();
   const appParams = paramSetById(appParamsId) ?? paramsFile.sets[0];
   const sets = paramsFile.sets;
-  const params = (st.paramsId && paramSetById(st.paramsId)) || appParams;
+  const baseParams = (st.paramsId && paramSetById(st.paramsId)) || appParams;
+  const gIn = st.gauge ?? GAUGE0;
+  const nominalGauge = useMemo(() => amigurumiGauge(baseParams, st.stitch, { mode: 'nominal' }), [baseParams, st.stitch]);
+  const gauge = useMemo(() => amigurumiGauge(baseParams, st.stitch, specOf(gIn)), [baseParams, st.stitch, gIn]);
+  const params = gauge.params;
+  const profile: Profile = { points: st.points, smooth: st.smooth, ends: st.ends };
+  const tipStyles = endStyles(profile);
+  const onAxis = (p?: ProfilePoint) => !!p && p.r < 0.5;
+  const setTip = (which: 'start' | 'end', v: EndStyle) => set({ ends: { ...st.ends, [which]: v }, custom: true });
   const [sel, setSel] = useState<number | null>(null);
   const [hl, setHl] = useState<number | null>(null);
   const [simOn, setSimOn] = useState(false);
@@ -54,13 +72,20 @@ export function ShapeTab() {
   const result = useMemo<RevolveResult | null>(() => {
     try {
       return revolve({
-        profile: { points: pts, smooth: st.smooth }, params, stitch: st.stitch, stagger: st.stagger,
+        profile: { points: pts, smooth: st.smooth, ends: st.ends }, params, stitch: st.stitch, stagger: st.stagger,
         crispCorners: st.crisp, repeat: st.repeat ? startCountFor(params, st.stitch) : 1, title,
       });
     } catch {
       return null;
     }
-  }, [pts, st.smooth, params, st.stitch, st.stagger, st.crisp, st.repeat, title]);
+  }, [pts, st.smooth, st.ends, params, st.stitch, st.stagger, st.crisp, st.repeat, title]);
+  // the same counts if the true height ÷ width is 10 % lower / higher than assumed
+  const bands = useMemo(() => {
+    if (!result) return null;
+    const lo = realiseAt(result, result.w, result.h * 0.9), hi = realiseAt(result, result.w, result.h * 1.1);
+    const H = (p: { z: number }[]) => Math.max(...p.map((q) => q.z)) - Math.min(...p.map((q) => q.z));
+    return { lo, hi, heights: { low: H(lo), high: H(hi) } };
+  }, [result]);
 
   const b = profileBounds(st.points);
   const heightMm = b.zMax - b.zMin;
@@ -98,7 +123,7 @@ export function ShapeTab() {
               options={[{ value: 'sc', label: 'sc' }, { value: 'hdc', label: 'hdc' }, { value: 'dc', label: 'dc' }]} />
           </div>
           <Select label="Yarn and hook" value={st.paramsId} onChange={(e) => set({ paramsId: e.target.value })}
-            hint={`${st.stitch} ${params.stitches[st.stitch].width.toFixed(1)} × ${params.stitches[st.stitch].height.toFixed(1)} mm`}>
+            hint={`${st.stitch} ${params.stitches[st.stitch].width.toFixed(1)} × ${params.stitches[st.stitch].height.toFixed(1)} mm${gauge.measured ? ' (your gauge)' : ' (nominal)'}`}>
             <option value="">App setting ({appParams.label})</option>
             {sets.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
           </Select>
@@ -119,17 +144,37 @@ export function ShapeTab() {
           <Toggle label="Smooth" checked={st.smooth} onChange={(v) => set({ smooth: v, custom: true })} />
           {st.custom && <Button size="sm" variant="ghost" onClick={() => { set(fromPreset(st.preset)); setSel(null); }}>Reset</Button>}
         </div>
-        <ProfileEditor points={st.points} smooth={st.smooth} onChange={updatePoints} result={result ?? undefined}
-          snap={st.snap} selected={sel} onSelect={setSel} highlightRound={hl} />
+        <ProfileEditor points={st.points} smooth={st.smooth} ends={st.ends} onChange={updatePoints} result={result ?? undefined}
+          snap={st.snap} selected={sel} onSelect={setSel} highlightRound={hl}
+          bands={gIn.band && bands ? [bands.lo, bands.hi] : undefined} />
+        {(onAxis(st.points[0]) || onAxis(st.points[st.points.length - 1])) && (
+          <div className="ami-tips">
+            {(['start', 'end'] as const).map((which) => {
+              const p = which === 'start' ? st.points[0] : st.points[st.points.length - 1];
+              if (!onAxis(p)) return null;
+              return (
+                <div key={which} className="ami-tips__row">
+                  <span className="small">{which === 'start' ? 'Tip where you start (Rnd 1)' : 'Tip where you finish'}</span>
+                  <SegmentedControl<EndStyle> label={which === 'start' ? 'Start tip' : 'End tip'} value={tipStyles[which]} onChange={(v) => setTip(which, v)}
+                    options={[{ value: 'pointed', label: 'Pointed', title: 'A cone tip: the outline leaves the axis at an angle' }, { value: 'rounded', label: 'Rounded', title: 'A pole: the outline meets the axis square, like a ball' }]} />
+                </div>
+              );
+            })}
+          </div>
+        )}
         <div className="ami-legend small">
-          <span><i className="ami-swatch ami-swatch--target" /> drawn profile</span>
+          <span><i className="ami-swatch ami-swatch--target" /> drawn</span>
           <span><i className="ami-swatch ami-swatch--real" /> what the counts make</span>
+          {gIn.band && <span><i className="ami-swatch ami-swatch--band" /> ±10 % h/w</span>}
           <span><i className="ami-dot" style={{ background: KIND_COLOR.inc }} /> inc</span>
           <span><i className="ami-dot" style={{ background: KIND_COLOR.dec }} /> dec</span>
           <span><i className="ami-dot" style={{ background: KIND_COLOR.even }} /> even</span>
         </div>
         <p className="small muted ami-editor-help">Drag the points. Tap the curve to add a point; select one to remove it or make it a corner (arrow keys nudge it). The dashed line is the axis the profile is turned around.</p>
       </Card>
+
+      <CalibrationCard inputs={gIn} onChange={(patch) => set({ gauge: { ...gIn, ...patch } })} gauge={gauge} nominal={nominalGauge}
+        stitch={st.stitch} result={result} band={bands?.heights ?? null} />
 
       <Card>
         <div className="stack">
@@ -165,6 +210,8 @@ export function ShapeTab() {
         </div>
         <CountStrip result={result} onHover={setHl} />
       </Card>
+
+      <ScheduleCard result={result} onHover={setHl} />
 
       <Card className="ami-yarn">
         {compiled.pattern && !compiled.pending

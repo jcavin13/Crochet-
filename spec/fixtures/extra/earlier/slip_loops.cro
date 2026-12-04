@@ -1,0 +1,16 @@
+# Notation 3.13 example (original design, CC0): a covered ring of bars. Rnd 3 stands its bars on
+# Rnd 1 behind the sc of Rnd 2 (the first chain rises over the stitch it replaces); Rnd 4 is a round
+# of slip stitches and chain loops only; Rnd 5 slips up into the first loop before its first fan.
+title: Slip-stitch loops
+terms: US
+yarn: thread-10
+hook: 1.5mm
+params: thread-10_1.5mm
+source: original (notation.md 3.13 example)
+license: CC0-1.0
+
+Rnd 1: ch 8, join to form ring, ch 3 (counts as dc), 23 dc in ring, join. (24)
+Rnd 2: ch 1, sc in each st around, join. (24)
+Rnd 3: sk next st of Rnd 1, ch 3 (counts as dc), ch 2, sk next st of Rnd 1, *dc in next st of Rnd 1, ch 2, sk next st of Rnd 1* x11, join. (12 dc, 12 ch-2 sps)
+Rnd 4: *sl st in next ch-2 sp, ch 4* x12, join. (12 ch-4 sps)
+Rnd 5: sl st in 1st ch of next ch-4 sp, sl st in next ch, 5 dc in same sp, *5 dc in next ch-4 sp* x11, join, fasten off. (60)

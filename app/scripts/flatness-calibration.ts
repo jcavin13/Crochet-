@@ -1,30 +1,31 @@
 /**
- * npx tsx scripts/flatness-calibration.ts [--md] [--split]
+ * npx tsx scripts/flatness-calibration.ts [--rows] [--holdout]
  *
- * Calibration table for the analytic flatness rule (spec/flatness.md, decision D2): every round of
- * every single-piece corpus pattern and of the canonical fixtures, with the rule's verdict, its
- * nominal mismatch, the round's type and the ground truth:
+ * Calibration table for the analytic flatness rule (spec/flatness.md v0.4, decision D2): every
+ * circle round of every single-piece corpus pattern and of the canonical fixtures, judged by the
+ * previous rule (v0.3) and the recalibrated one (v0.4), with the round's type and the ground truth:
  *   vintage-*            "works in practice (after blocking)" — real pieces made and blocked flat;
  *   teaching pieces      the CC0 teaching ruffle / cup and the fixtures hyperbolic plane, cone and
  *                        sphere: the rounds their notes say ruffle / cup are true non-flat;
  *   other CC0 / fixtures designed flat (not physically verified: secondary evidence).
  * The 7 newest vintage files (batch 3) are the hold-out set: the rule was calibrated on the other 20
- * and evaluated on these without re-tuning (docs/flatness_recalibration.md).
- * Confound: vintage text may contain transcription choices, and "blocked flat" is not "lies flat
- * unblocked". Writes nothing; prints the table (markdown with --md) and a summary.
+ * and evaluated on these without re-tuning (docs/flatness_recalibration.md). Hold-out rows are
+ * printed only with --holdout.
+ * Confounds: vintage text may contain transcription choices, and "blocked flat" is not "lies flat
+ * unblocked". Writes nothing; prints markdown.
  */
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { compilePattern } from '../src/core/notation/index';
 import { analyzeFlatness, roundTypeOf, type RoundFlatness } from '../src/core/flatness/index';
-import { paramsFor } from '../src/core/params/index';
+import { paramsFor, simConfig } from '../src/core/params/index';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 export const HOLDOUT = new Set([
   'vintage-beeton-doyley-star-petals-8', 'vintage-beeton-doyley-loop-rose-5', 'vintage-beeton-doyley-layered-rose-6',
   'vintage-beeton-doyley-mesh-wheel-8', 'vintage-beeton-antimacassar-circle-8', 'vintage-clark-coaster-doily-11', 'vintage-white-wheel-12',
 ]);
-/** Teaching pieces: the rounds (1-based labels) that are truly non-flat, per their notes. */
+/** Teaching pieces: the rounds (numbers in their labels) that are truly non-flat, per their notes. */
 const TEACHING: Record<string, { bad: number[]; kind: 'ruffle' | 'cup' }> = {
   'teaching-ruffle-shell-doily': { bad: [5, 6], kind: 'ruffle' },
   'teaching-cup-basket': { bad: [7, 8, 9, 10, 11, 12, 13], kind: 'cup' },
@@ -33,10 +34,17 @@ const TEACHING: Record<string, { bad: number[]; kind: 'ruffle' | 'cup' }> = {
   sc_sphere: { bad: [6, 7, 8, 9, 10, 11, 12, 13, 14], kind: 'cup' },
 };
 
+type Verdict = 'flat' | 'flat after blocking' | 'ruffle' | 'cup';
+interface Judged { cls: Verdict; e: number; eMin: number; eMax: number; loose: boolean; ok: boolean }
 export interface CalRow {
-  file: string; set: 'vintage' | 'holdout' | 'teaching' | 'cc0'; round: string; n: number;
-  type: string; cls: string; e: number; eMin: number; eMax: number; slackOnly: boolean;
-  truth: 'flat' | 'ruffle' | 'cup'; ok: boolean;
+  file: string; set: 'vintage' | 'holdout' | 'teaching' | 'cc0'; round: string; type: string;
+  truth: 'flat' | 'ruffle' | 'cup'; v3: Judged; v4: Judged;
+}
+
+const verdictOf = (r: RoundFlatness): Verdict => (r.afterBlocking ? 'flat after blocking' : (r.class as Verdict));
+function judged(r: RoundFlatness, truth: CalRow['truth']): Judged {
+  const cls = verdictOf(r);
+  return { cls, e: r.e, eMin: r.eMin, eMax: r.eMax, loose: r.slackOnly, ok: truth === 'flat' ? cls === 'flat' || cls === 'flat after blocking' : cls === truth };
 }
 
 export function calibrationRows(): CalRow[] {
@@ -48,54 +56,63 @@ export function calibrationRows(): CalRow[] {
     if (!existsSync(path)) continue;
     const p = compilePattern(readFileSync(path, 'utf8')).pattern;
     if (!p || p.graph.pieces?.length) continue;
-    const rep = analyzeFlatness(p.graph, paramsFor(p));
+    const v3 = analyzeFlatness(p.graph, paramsFor(p), { rule: 'v0.3' });
+    const v4 = analyzeFlatness(p.graph, paramsFor(p));
     const set: CalRow['set'] = name.startsWith('vintage-') ? (HOLDOUT.has(name) ? 'holdout' : 'vintage') : TEACHING[name] ? 'teaching' : 'cc0';
-    for (const r of rep.rounds) {
-      if (r.class === 'n/a' || r.shape !== 'circle') continue;
+    v4.rounds.forEach((r, i) => {
+      if (r.class === 'n/a' || r.shape !== 'circle') return;
       const num = Number(/(\d+)/.exec(r.label)?.[1] ?? r.round + 1);
       const t = TEACHING[name];
       const truth: CalRow['truth'] = t && t.bad.includes(num) ? t.kind : 'flat';
-      const cls = verdictClass(r);
-      rows.push({
-        file: name, set, round: r.label, n: num, type: roundTypeOf(p.graph, r.round), cls, e: r.e, eMin: r.eMin, eMax: r.eMax, slackOnly: r.slackOnly,
-        truth, ok: truth === 'flat' ? cls !== 'ruffle' && cls !== 'cup' : cls === truth,
-      });
-    }
+      rows.push({ file: name, set, round: r.label, type: roundTypeOf(p.graph, r.round), truth, v3: judged(v3.rounds[i], truth), v4: judged(r, truth) });
+    });
   }
   return rows;
 }
 
-/** flat / flat after blocking / ruffle / cup (v0.4 `verdict`; v0.3 has class only). */
-function verdictClass(r: RoundFlatness): string {
-  const v = (r as RoundFlatness & { verdict?: string }).verdict;
-  return v ?? r.class;
-}
-
-const pct = (x: number) => `${x >= 0 ? '+' : '−'}${Math.abs(Math.round(x * 100))}%`;
+const pct = (x: number) => `${x >= 0 ? '+' : '−'}${Math.abs(Math.round(x * 100))} %`;
+const short = (v: Verdict) => (v === 'flat after blocking' ? 'after blocking' : v);
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const rows = calibrationRows();
-  const md = process.argv.includes('--md');
+  const tol = simConfig.flatness.tol, tolB = simConfig.flatness.block_tol;
+  const showHold = process.argv.includes('--holdout');
   if (process.argv.includes('--rows')) {
-    for (const r of rows) console.log([r.set, r.file, r.round, r.type, r.cls, pct(r.e), pct(r.eMin), pct(r.eMax), r.slackOnly ? 'loose' : '', r.truth, r.ok ? '' : 'WRONG'].join('\t'));
+    console.log('| set | piece | round | type | v0.3 | e (v0.3) | v0.4 | e_min / e_max (v0.4) | truth |');
+    console.log('|---|---|---|---|---|---:|---|---:|---|');
+    for (const r of rows) {
+      if (r.set === 'holdout' && !showHold) continue;
+      if (r.set === 'cc0') continue;
+      const mark = (j: Judged) => `${short(j.cls)}${j.loose ? ' (loose)' : ''}${j.ok ? '' : ' ✗'}`;
+      console.log(`| ${r.set} | ${r.file.replace(/^vintage-/, '')} | ${r.round} | ${r.type} | ${mark(r.v3)} | ${pct(r.v3.e)} | ${mark(r.v4)} | ${pct(r.v4.eMin)} / ${pct(r.v4.eMax)} | ${r.truth} |`);
+    }
+    console.log('');
   }
-  const sets = ['vintage', 'holdout', 'teaching', 'cc0'] as const;
+  const sets = ['vintage', ...(showHold ? ['holdout'] : []), 'teaching', 'cc0'];
   const types = [...new Set(rows.map((r) => r.type))].sort();
-  const line = (cells: (string | number)[]) => (md ? `| ${cells.join(' | ')} |` : cells.join('\t'));
-  console.log(line(['set', 'type', 'rounds', 'flat', 'after blocking', 'ruffle', 'cup', 'wrong']));
-  if (md) console.log('|---|---|---:|---:|---:|---:|---:|---:|');
+  console.log('| set | round type | rounds | wrong v0.3 | wrong v0.4 | v0.4: flat / after blocking / ruffle / cup |');
+  console.log('|---|---|---:|---:|---:|---|');
   for (const s of sets) {
     for (const t of [...types, '(all)']) {
       const xs = rows.filter((r) => r.set === s && (t === '(all)' || r.type === t));
       if (!xs.length) continue;
-      const c = (k: string) => xs.filter((r) => r.cls === k).length;
-      console.log(line([s, t, xs.length, c('flat'), c('flat after blocking'), c('ruffle'), c('cup'), xs.filter((r) => !r.ok).length]));
+      const c = (k: Verdict) => xs.filter((r) => r.v4.cls === k).length;
+      const b = t === '(all)' ? '**' : '';
+      console.log(`| ${b}${s}${b} | ${b}${t}${b} | ${xs.length} | ${xs.filter((r) => !r.v3.ok).length} | ${xs.filter((r) => !r.v4.ok).length} | ${c('flat')} / ${c('flat after blocking')} / ${c('ruffle')} / ${c('cup')} |`);
     }
   }
-  // margins
-  const vin = rows.filter((r) => r.set === 'vintage' || r.set === 'holdout');
-  const worstV = [...vin].sort((a, b) => b.eMin - a.eMin)[0];
-  const teach = rows.filter((r) => r.set === 'teaching' && r.truth === 'ruffle').sort((a, b) => a.eMin - b.eMin)[0];
-  console.log(`closest vintage round to ruffle: ${worstV.file} ${worstV.round} (${worstV.type}) eMin ${pct(worstV.eMin)} → ${worstV.cls}`);
-  console.log(`closest true ruffle to passing: ${teach.file} ${teach.round} eMin ${pct(teach.eMin)} → ${teach.cls}`);
+  console.log('');
+  // margins (v0.4): the passing vintage round closest to failing on each side; the true non-flat
+  // teaching round closest to passing on each side
+  const ms = showHold ? ['vintage', 'holdout'] : ['vintage'];
+  const vin = rows.filter((r) => ms.includes(r.set) && r.v4.ok);
+  const nearRuffle = [...vin].sort((a, b) => b.v4.eMin - a.v4.eMin)[0];
+  const nearCup = [...vin].sort((a, b) => a.v4.eMax - b.v4.eMax)[0];
+  const tr = rows.filter((r) => r.set === 'teaching' && r.truth === 'ruffle').sort((a, b) => a.v4.eMin - b.v4.eMin)[0];
+  const tc = rows.filter((r) => r.set === 'teaching' && r.truth === 'cup').sort((a, b) => b.v4.eMax - a.v4.eMax)[0];
+  const line = (what: string, r: CalRow, x: number, lim: number) => console.log(`- ${what}: ${r.file} ${r.round} (${r.type}) ${pct(x)} against ${pct(lim)} → ${r.v4.cls} (margin ${Math.abs(Math.round((x - lim) * 100))} points)`);
+  line('passing vintage round closest to ruffle', nearRuffle, nearRuffle.v4.eMin, tolB);
+  line('passing vintage round closest to cup', nearCup, nearCup.v4.eMax, -tol);
+  line('true ruffle closest to passing', tr, tr.v4.eMin, tolB);
+  line('true cup closest to passing', tc, tc.v4.eMax, -tol);
 }

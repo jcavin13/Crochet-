@@ -126,7 +126,9 @@ describe('revolve: shape', () => {
   it('realised profile stays within one round height of gentle targets (worsted sc)', () => {
     for (const id of ['sphere', 'egg', 'bowl', 'bead', 'pear', 'cone', 'mushroom']) {
       const r = revolve({ profile: presetProfile(id), params: worsted });
-      expect(r.maxDistance, id).toBeLessThan(r.h);
+      // within about a round: a closed end lands on a whole number of rounds, so the realised piece
+      // can be up to half a round longer or shorter along the meridian than drawn
+      expect(r.maxDistance, id).toBeLessThan(1.25 * r.h);
       expect(r.dims.heightMm / r.targetDims.heightMm, id).toBeGreaterThan(0.85);
       expect(r.dims.heightMm / r.targetDims.heightMm, id).toBeLessThan(1.15);
       expect(r.dims.diameterMm / r.targetDims.diameterMm, id).toBeCloseTo(1, 1);
@@ -157,7 +159,7 @@ describe('revolve: shape', () => {
 
   it('flat disc base is flat, sphere cups (analyzeFlatness)', () => {
     const disc = revolve({ profile: { points: [{ r: 0, z: 0 }, { r: 60, z: 0 }], smooth: false }, params: worsted });
-    expect(disc.rounds.map((x) => x.count)).toEqual([6, 12, 18, 24, 30, 36, 42, 48, 54, 58]);
+    expect(disc.rounds.map((x) => x.count)).toEqual([6, 12, 18, 24, 30, 36, 42, 48, 54, 60]); // last round follows the end tangent, no short squeezed step
     const f = analyzeFlatness(compileClean(disc.text).graph, worsted);
     expect(f.rounds.every((x) => x.class === 'flat')).toBe(true);
     const base = revolve({ profile: presetProfile('cylinder'), params: worsted });

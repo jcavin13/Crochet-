@@ -206,7 +206,13 @@ function single(r: MinedRound, prev: MinedRound | undefined, n: number, notes: s
   const u = r.unit;
   const L = chains(u)[0]?.n ?? 0;
   const h = H(firstBase(u));
-  const per: RoundParams = r.repeats % n === 0 ? { per: r.repeats / n } : {};
+  // A tier worked behind the round before (into an earlier round, notation.md 3.13: layered
+  // petals) is anchored on that earlier round, so its count per repeat says nothing about the round
+  // the designer will work it on: the designer stacks every round on the one before, so the loops
+  // go on top of the petals, spread by the designer.
+  const behind = r.behind !== undefined && prev !== undefined;
+  if (behind) notes.push(`${r.label}: worked behind the round before, into the stitches of an earlier round (a layered tier); the designer works it on top of the round before, with its own number of anchors.`);
+  const per: RoundParams = r.repeats % n === 0 && !behind ? { per: r.repeats / n } : {};
   const approx = (spec: RoundSpec, why: string) => { notes.push(`${r.label}: ${r.words} — ${why}.`); return { spec, how: 'approx' as const }; };
   const k = r.key;
   if (/^SOLID\[/.test(k)) {

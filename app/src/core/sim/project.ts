@@ -78,6 +78,12 @@ export interface PieceNet {
   toGlobal: Int32Array;
   /** the piece's corners (polygon pieces with an outline), in side order (corner 1 first) */
   corners: PieceCorner[] | null;
+  /**
+   * the corners that orient the piece at its `place` (P11): `corners`, or — when the outline stops
+   * below the last round (lace rounds past the polygon: a corner chained over, not worked into) — the
+   * corners of the last round the outline follows (pieceCorners with `orient`)
+   */
+  orient?: PieceCorner[] | null;
   /** the rigid motion of the piece's reference layout into the assembly frame (null: no layout) */
   ref: Rigid | null;
 }
@@ -229,10 +235,17 @@ export function placeRigid(corners: P2[] | null, centre: P2, place: { x: number;
  * target's position in the round (corner 1 = the first at or after the start of the round), so
  * side k runs from corner k to corner k + 1 as in spec/project.md §2.
  */
-export function pieceCorners(view: PieceView, net: Network): PieceCorner[] | null {
+export function pieceCorners(view: PieceView, net: Network, orient = false): PieceCorner[] | null {
   const o = net.outline;
   const g = view.graph;
-  const last = g.rounds.length - 1;
+  let last = g.rounds.length - 1;
+  // orient: the last polygon round the outline follows (a lace round past it keeps its corners in
+  // that round's order: rounds start where the round below started)
+  if (orient && o && o.courses.get(last)?.kind !== 'polygon') {
+    let k = -1;
+    for (const [r, c] of o.courses) if (c.kind === 'polygon' && r > k) k = r;
+    if (k >= 0) last = k;
+  }
   const course = o?.courses.get(last);
   if (!o || !course || course.kind !== 'polygon') return null;
   const K = course.corners.length;
@@ -339,7 +352,8 @@ export function buildProjectNetwork(g: Graph, params: ParamSet, cfg: SimConfig =
     }
     for (let s = 0; s < net.m; s++) push(toGlobal[net.I[s]], toGlobal[net.J[s]], net.L[s], net.k[s], net.kind[s], net.slack[s]);
     for (let l = 0; l < net.nNodes; l++) anchors[view.nodes[l]] = net.anchors[l].map((p) => toGlobal[p]);
-    nets[P.id] = { piece: P.id, view, net, toGlobal, corners: pieceCorners(view, net), ref: null };
+    const corners = pieceCorners(view, net);
+    nets[P.id] = { piece: P.id, view, net, toGlobal, corners, orient: corners ?? pieceCorners(view, net, true), ref: null };
     // N13: join-as-you-go nodes of this piece
     for (let i = P.firstNode; i <= P.lastNode; i++) {
       const nd = g.nodes[i];
@@ -591,7 +605,7 @@ export function assemblyReference(g: Graph, pieces: Piece[], nets: (PieceNet | n
     let T: Rigid;
     if (A.length >= 2) T = fitRigid(A, B, false);
     else if (P.place) {
-      const C = pn.corners?.map((c) => cornerPoint(o.qx, o.qy, c.local)) ?? null;
+      const C = (pn.orient ?? pn.corners)?.map((c) => cornerPoint(o.qx, o.qy, c.local)) ?? null;
       T = placeRigid(C, [npMean(pts.map((p) => p[0])), npMean(pts.map((p) => p[1]))], P.place);
     } else if (!done.size) T = IDENTITY;
     else {

@@ -187,3 +187,75 @@ describe('back to a chain spine after a branch', () => {
     expect(p.graph.spaces.filter((s) => s.round === 1)).toEqual([]);
   });
 });
+
+describe('vintage batch 3 (NOTATION_FEEDBACK K1-K5)', () => {
+  const ring12 = 'Rnd 1: ch 4, join to form ring, ch 3 (counts as dc), 11 dc in ring, join. (12)\nRnd 2: ch 1, sc in each st around, join. (12)';
+
+  it('K1: sk next st of Rnd N skips on that round\'s own cursor', () => {
+    const p = ok(`${ring12}\nRnd 3: ch 3 (counts as dc), sk next st of Rnd 1, *ch 2, dc in next st of Rnd 1* x10, ch 2, join. (11 dc)`);
+    const r1 = nodesOf(p, 'Rnd 1').filter((n) => n.type === 'dc' || n.countsAs).map((n) => n.id);
+    const dc3 = nodesOf(p, 'Rnd 3').filter((n) => n.type === 'dc');
+    expect(dc3.map((n) => (n.into[0] as { node: number }).node)).toEqual(r1.slice(1, 11));
+    // skipping an earlier stitch first: the counting chain stands over it
+    const q = ok(`${ring12}\nRnd 3: sk next st of Rnd 1, ch 3 (counts as dc), *ch 2, sk next st of Rnd 1, dc in next st of Rnd 1* x5, ch 2, join. (6 dc)`);
+    expect(nodesOf(q, 'Rnd 3').find((n) => n.countsAs)!.into).toEqual([{ node: r1[0] }]);
+    expect(print(parse('Rnd 1: mr, 6 sc in ring.\nRnd 2: sc in each st around.\nRnd 3: sk next 2 sts of Rnd 1, sc in next st of Rnd 1.').ast, { terms: 'US' })).toMatch(/sk 2 sts of Rnd 1/);
+    expect(errs(`${ring12}\nRnd 3: sk next st 2 rnds below.`)[0].code).toBe('E_SYNTAX');
+  });
+
+  it('K2: same sp after stitches into chains of that space is the space', () => {
+    const p = ok('terms: UK\nRnd 1: ch 8, ss in first ch to form ring, *dc in ring, ch 9* x8, ss in first st.\nRnd 2: ss in 1st ch of next ch-9 sp, ss in next 2 ch, 5 tr in same ch-9 sp, *5 tr in next ch-9 sp* x7, ss in first st.');
+    const sp = p.graph.spaces.filter((s) => s.round === 0 && s.kind === 'chsp');
+    const r2 = nodesOf(p, 'Rnd 2');
+    expect(r2.slice(0, 3).map((n) => n.into)).toEqual(sp[0].chains.slice(0, 3).map((c) => [{ node: c }]));
+    expect(r2.slice(3, 8).every((n) => JSON.stringify(n.into) === JSON.stringify([{ space: sp[0].id }]))).toBe(true);
+    // same st after a chain still means that chain
+    const q = ok('Rnd 1: mr, ch 1, (sc, ch 5) in ring x4, join. (4 sc, 4 ch-5 sps)\nRnd 2: sc in 3rd ch of next ch-5 sp, sc in same st, sc in each ch-5 sp around, join. (5)');
+    expect(nodesOf(q, 'Rnd 2')[1].into).toEqual(nodesOf(q, 'Rnd 2')[0].into);
+  });
+
+  it('K3: a round of slip stitches and chains makes chain loops, joined where it began', () => {
+    const p = ok('Rnd 1: ch 4, join to form ring, ch 1, 12 sc in ring, join. (12)\nRnd 2: *sl st in next st, ch 5, sk next 2 sts* x4, join. (4 ch-5 sps)');
+    const r2 = nodesOf(p, 'Rnd 2');
+    expect(r2.some((n) => n.role === 'tch')).toBe(false);
+    expect(p.graph.rounds[1].joined).toBe(true);
+    expect(r2[r2.length - 1].into).toEqual([{ node: r2[0].id }]);
+    // one chain run stays a turning chain (a finishing round of slip stitches)
+    const q = ok('Rnd 1: mr, 6 sc in ring. (6)\nRnd 2: ch 1, sl st in each st around.');
+    expect(nodesOf(q, 'Rnd 2')[0].role).toBe('tch');
+  });
+
+  it('K4: every petal worked back from the hook is plain to its tip, the first one too', () => {
+    const p = ok('Rnd 1: ch 8, join to form ring, ch 1, 8 sc in ring, join. (8)\nRnd 2: *ch 4, sc in 2nd ch from hook, sc in next 2 ch, sc in next st* x8, join. (32)');
+    expect(nodesOf(p, 'Rnd 2').some((n) => n.role === 'tch')).toBe(false);
+    // a foundation chain keeps its skipped chain as the turning chain
+    expect(ok('Row 1: ch 5, sc in 2nd ch from hook, sc in each ch across. (4)').graph.nodes[4].role).toBe('tch');
+  });
+
+  it('K5: the other side of chains made in an earlier round, base to tip', () => {
+    const base = 'Rnd 1: ch 6, join to form ring, ch 1, 6 sc in ring, join. (6)\nRnd 2: *sc in next st, ch 5, sc in 2nd ch from hook, sc in next 3 ch, sc in next st* x3, join. (18)';
+    const p = ok(`${base}\nRnd 3: *sc in next st, sc in other side of next 4 ch, 3 sc in other side of next ch, sc in next 4 sts, sc in next st* x3, join. (39)`);
+    const leaf = nodesOf(p, 'Rnd 2').filter((n) => n.type === 'ch' && !n.role).map((n) => n.id);
+    const r3 = nodesOf(p, 'Rnd 3');
+    expect(r3.slice(1, 8).map((n) => n.into[0])).toEqual([0, 1, 2, 3, 4, 4, 4].map((k) => ({ node: leaf[k], part: 'base' })));
+    // of an earlier round, with `sk other side of …` and `each ch across` (the rest of that chain)
+    const q = ok(`${base}\nRnd 3: ch 1, sc in each st around, join. (18)\nRnd 4: *sc in other side of next 2 ch of Rnd 2, sk other side of next ch of Rnd 2, sc in other side of each ch of Rnd 2 across* x3, sl st in first st. (12)`);
+    const r4 = nodesOf(q, 'Rnd 4').filter((n) => n.type === 'sc');
+    const leafQ = nodesOf(q, 'Rnd 2').filter((n) => n.type === 'ch' && !n.role).map((n) => n.id);
+    expect(r4.map((n) => (n.into[0] as { node: number }).node)).toEqual(leafQ.filter((_, k) => k % 5 !== 2));
+    const out = print(parse(`${base}\nRnd 3: sc in other side of next 4 ch, sk other side of next ch, sc in other side of each ch of Rnd 2 across.`).ast, { terms: 'UK' });
+    expect(out).toMatch(/dc in other side of next 4 chs, miss other side of 1 ch, dc in other side of each ch of Rnd 2 across/);
+    expect(errs(`${base}\nRnd 3: sc in other side of next 20 ch.`)[0].code).toBe('E_NO_CHAIN');
+    expect(errs(`${base}\nRnd 3: sc in other side of next st.`)[0].code).toBe('E_SYNTAX');
+  });
+
+  it('picots and chain loops made earlier in this round: last picot, 2nd last ch-N sp', () => {
+    const p = ok('Rnd 1: ch 6, join to form ring, ch 1, 12 sc in ring, join. (12)\nRnd 2: *sc in next st, ch 3, picot, ch 3, sk next st* x2, sl st in last picot, sl st in 2nd last picot, sc in 2nd last ch-3 sp, sc in each st around. (11)');
+    const pic = nodesOf(p, 'Rnd 2').filter((n) => n.type === 'picot').map((n) => n.id);
+    const sl = nodesOf(p, 'Rnd 2').filter((n) => n.type === 'slst');
+    expect(sl.map((n) => n.into)).toEqual([[{ node: pic[1] }], [{ node: pic[0] }]]);
+    const sps = p.graph.spaces.filter((s) => s.round === 1);
+    expect(nodesOf(p, 'Rnd 2').filter((n) => n.type === 'sc')[2].into).toEqual([{ space: sps[sps.length - 2].id }]);
+    expect(errs('Rnd 1: mr, 6 sc in ring. (6)\nRnd 2: sc in next st, sl st in last picot.')[0].message).toMatch(/no picots/);
+  });
+});

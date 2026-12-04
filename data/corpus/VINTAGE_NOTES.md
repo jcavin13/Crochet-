@@ -91,9 +91,9 @@ Batch 3 (notation 3.13):
 | `vintage-beeton-doyley-star-petals-8.cro` | Beeton 1870, D'Oyley No. 5, No. 2 | 249-250 (271-272) | `dc in next st of Rnd 1/3/5/7` | UK |
 | `vintage-beeton-doyley-loop-rose-5.cro` | Beeton 1870, D'Oyley No. 5, No. 6 | 249, 251-252 (271, 273-274) | `dc in next st of Rnd 1/3/5/7` | UK |
 | `vintage-beeton-doyley-layered-rose-6.cro` | Beeton 1870, D'Oyley No. 1, No. 2 | 231-232 (253-254) | `dc in next st of Rnd 1/3/.../11` | UK |
-| `vintage-beeton-doyley-mesh-wheel-8.cro` | Beeton 1870, D'Oyley No. 1, No. 1 | 231 (253) | none (judged alongside No. 2; plain v0.1) | UK |
+| `vintage-beeton-doyley-mesh-wheel-8.cro` | Beeton 1870, D'Oyley No. 1, No. 1 | 231 (253) | `ss in 1st ch of next ch-9 sp`, then `same ch-9 sp` (the loop) | UK |
 | `vintage-beeton-antimacassar-circle-8.cro` | Beeton 1870, No. 276, one circle | 270, 272 (292-294) | `in 1st ch of ring`, `tr in next picot`, `dc in 6th ch of same sp` | UK |
-| `vintage-clark-coaster-doily-11.cro` | Clark 1915, No. 221 | 13, photo 14 (15-16) | `dc in next st of Rnd 2`, `sl st in next st of Rnd 4` | US (translated) |
+| `vintage-clark-coaster-doily-11.cro` | Clark 1915, No. 221 | 13, photo 14 (15-16) | `sk next st of Rnd 2`, `dc in next st of Rnd 2`, `sl st in next st of Rnd 4`, a round of slip stitches and loops | US (translated) |
 | `vintage-white-wheel-12.cro` | Instructions for Crochet Work 1888, tidy No. 19, one wheel | 15 (21) | `sc in next picot`, `sk next picot`, `dc in each ch of next ch-7 sp` | US |
 
 Rounds, stitch counts, symmetry and techniques are in the table in `data/README.md` section B.
@@ -294,20 +294,20 @@ V3, branches), plus one neighbour on the same page. Problems met are in `NOTATIO
 | Beeton 1870 | D'Oyley No. 5, No. 2 | transcribed: `vintage-beeton-doyley-star-petals-8.cro` (Round 8's closing dc, omitted in print, supplied; "Round 9 same as 7th" read as worked into Round 7) |
 | | D'Oyley No. 5, No. 6 | transcribed: `vintage-beeton-doyley-loop-rose-5.cro` ("repeat till 5 double crochet are done" stops at the 5th dc) |
 | | D'Oyley No. 1, No. 2 | transcribed: `vintage-beeton-doyley-layered-rose-6.cro` |
-| | D'Oyley No. 1, No. 1 | transcribed: `vintage-beeton-doyley-mesh-wheel-8.cro` (Round 1's extra dc kept as printed; Round 2's three travel ss into the loop left out, K2) |
+| | D'Oyley No. 1, No. 1 | transcribed: `vintage-beeton-doyley-mesh-wheel-8.cro` (Round 1's extra dc kept as printed; Round 2's three travel ss into the loop, left out at first because of K2, restored after the fix) |
 | | No. 276 Antimacassar, one circle | transcribed: `vintage-beeton-antimacassar-circle-8.cro` (the sewing stays J2) |
-| | D'Oyley No. 5, Nos. 4 and 5 | blocked K5: worked along the other side of a chain made in an earlier round |
+| | D'Oyley No. 5, Nos. 4 and 5 | blocked K5 (worked along the other side of a chain made in an earlier round); K5 since lifted (notation 3.13 `other side of next N ch of Rnd N`), not yet transcribed: candidate for batch 4 |
 | | No. 250 Daisy couvrette | skipped: petals are slip-stitch stems worked round both sides in the same round; Round 1 count ambiguous; Round 3 "1 double crochet at the back of each" has no stated place |
-| | No. 247 Stars in Crochet | blocked: each branch has rounds of its own and works back down the other side (K5); stars joined (J1) |
-| Clark 1915 | No. 221 Coaster doily | transcribed: `vintage-clark-coaster-doily-11.cro` (opening "Ch6" read as ch 5 = dc + ch 2 to give 11 bars and 11 ch-2 sps; "between 3rd and 4th d" placed in the 4th sc, K6; travel sl sts left out) |
+| | No. 247 Stars in Crochet | blocked: each branch has rounds of its own and works back down the other side (K5, since lifted); stars joined (J1, still blocks the whole) |
+| Clark 1915 | No. 221 Coaster doily | transcribed: `vintage-clark-coaster-doily-11.cro` (opening "Ch6" read as ch 5 = dc + ch 2 to give 11 bars and 11 ch-2 sps; "between 3rd and 4th d" placed in the 4th sc, K6, deferred; travel sl sts left out; after K1 and K3 were fixed, Round 4's "ch3 … over tr" and Round 6's start at the join are written as printed, no longer rotated or marked `(loop)`) |
 | | No. 210 | skipped: "Continue in like manner until fifteen rows" (V6); 9 repeats do not fill the 306-chain ring (33 vs 34 per repeat); linen centre (V7) |
 | | No. 240 Lily doily | blocked V7 (linen centre); 6th-row ending unclear; 7th row "make 6 groups of triple p over each lily" (V6) |
 | Instructions for Crochet Work 1888 | Wheel of tidy No. 19 (OCR caption "No. 111") | transcribed: `vintage-white-wheel-12.cro` (Round 2 first space ch 2, others ch 1, as printed) |
-| | No. 21 Mat (printed p. 7) | blocked K5: "d. c. up opposite side of chain"; also sl st back down the current round; border with "T" and twisted stitches |
+| | No. 21 Mat (printed p. 7) | blocked K5: "d. c. up opposite side of chain" (K5 since lifted); still blocked: sl st back down the current round; border with "T" and twisted stitches |
 | | Trimming No. 24 rosette (printed pp. 109-110) | skipped, original inconsistent: "every 4th stitch go twice"; Round 6's repeat does not divide the round |
 | | Round Piano Stool Tidy | skipped V6 |
 | | Wheel tidy, one wheel (printed p. 87) | not finished: rows 4-7 read (60 dc, 80, ch-1 mesh, leaves of 4-chain loops); no 3.13 form needed after all (the leaves of row 7 are worked into the stitch at the top of a double, not a picot), rows 1-3 (PDF p. 91) not read; candidate for a later batch |
-| Kerzman 1883 | No. VI Rosette (Series No. 3, pp. 21-23) | blocked K5: Round 5 "8 d.c.; 1 h.d.c.; 1 s.c. in the first 10 of the next 11 ch.st. of the last round" works the other side of the Round 4 leaf chains |
+| Kerzman 1883 | No. VI Rosette (Series No. 3, pp. 21-23) | blocked K5: Round 5 "8 d.c.; 1 h.d.c.; 1 s.c. in the first 10 of the next 11 ch.st. of the last round" works the other side of the Round 4 leaf chains; K5 since lifted (`sc in other side of next 10 ch of Rnd 4`), not yet transcribed: candidate for batch 4 |
 | Priscilla C&D 1915 | Figure 13 | blocked V7: built on braid |
 | | Figure 97 wheel (and Fig. 98, Fig. 36 which use it) | skipped: the spokes are worked to and fro |
 | | Figures 56, 57 | blocked V9 (dt joined in two places) / V6 |
@@ -315,6 +315,9 @@ V3, branches), plus one neighbour on the same page. Problems met are in `NOTATIO
 
 Counts, batch 3 (pieces named together counted singly): **23 judged; 7 transcribed, 9 blocked (K5
 5, V7 2, V9/V6 2), 6 skipped (2 original inconsistent, 1 V6, 1 V6 plus a count that does not add
-up, 1 worked to and fro, 1 same-round stems), 1 not finished.** Of the 13 V2 entries listed as
-lifted by 3.13, 4 were transcribed (plus 2 V8/V3 entries: No. 276, the No. 19 wheel); the "other side of a
-chain made in an earlier round" (K5) is now the main remaining blocker for the old rosettes.
+up, 1 worked to and fro, 1 same-round stems), 1 not finished.** After the batch-3 fixes (K1-K5,
+`NOTATION_FEEDBACK.md`) the K5 blocker is lifted: D'Oyley 5 Nos. 4 and 5 and Kerzman No. VI are no longer blocked by
+it (to be re-read in a later batch: no other blocker was recorded for them); No. 247 and the 1888
+No. 21 Mat stay blocked by J1 / other gaps. Of the 13 V2 entries listed as lifted by 3.13, 4 were
+transcribed (plus 2 V8/V3 entries: No. 276, the No. 19 wheel); the "other side of a chain made in
+an earlier round" (K5) was the main remaining blocker for the old rosettes when batch 3 was judged.

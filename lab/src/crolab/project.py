@@ -60,6 +60,9 @@ class PieceNet:
     to_global: np.ndarray
     corners: list | None
     ref: Rigid | None = None
+    #: corners that orient the piece at its `place` (P11): `corners`, or the last polygon round the
+    #: outline follows when it stops below the last round (TypeScript `PieceNet.orient`)
+    orient: list | None = None
 
 
 @dataclass
@@ -204,12 +207,17 @@ def _counts(nd: dict) -> bool:
     return nd["type"] not in NON_COUNTING
 
 
-def piece_corners(view: dict, net) -> list | None:
+def piece_corners(view: dict, net, orient: bool = False) -> list | None:
     """TypeScript `pieceCorners`: the corner groups of the last outline round, their targets, sorted
-    by the target's position (corner 1 first). Each: {key, local, vertex, angle}."""
+    by the target's position (corner 1 first). Each: {key, local, vertex, angle}. orient: when the
+    last round is not an outline polygon round, the last polygon round the outline follows."""
     o = net.outline
     g = view["graph"]
     last = len(g["rounds"]) - 1
+    if orient and o is not None and (o.courses.get(last) is None or o.courses.get(last).kind != "polygon"):
+        ks = [r for r, c in o.courses.items() if c.kind == "polygon"]
+        if ks:
+            last = max(ks)
     course = o.courses.get(last) if o is not None else None
     if course is None or course.kind != "polygon":
         return None
@@ -341,7 +349,9 @@ def build_project_network(pattern: dict, params, cfg: dict, build):
             push(to_global[a], to_global[b], L, k, t, 1 if sl else 0)
         for l in range(net.n_nodes):
             anchors[view["nodes"][l]] = [int(to_global[p]) for p in net.anchor_particles[l]]
-        nets[P["id"]] = PieceNet(P["id"], view, net, to_global, piece_corners(view, net))
+        corners = piece_corners(view, net)
+        nets[P["id"]] = PieceNet(P["id"], view, net, to_global, corners,
+                                 orient=corners if corners is not None else piece_corners(view, net, True))
         for i in range(P["firstNode"], P["lastNode"] + 1):
             nd = nodes[i]
             other = []
@@ -597,7 +607,8 @@ def assembly_reference(gd: dict, pieces: list, nets: list, glob: list, piece_of,
         if len(A) >= 2:
             T = fit_rigid(A, B, False)
         elif P.get("place"):
-            C = [corner_point(o.qx, o.qy, c["local"]) for c in pn.corners] if pn.corners else None
+            cs = pn.orient if pn.orient is not None else pn.corners
+            C = [corner_point(o.qx, o.qy, c["local"]) for c in cs] if cs else None
             T = place_rigid(C, (_np_mean([p[0] for p in pts]), _np_mean([p[1] for p in pts])), P["place"])
         elif not done:
             T = Rigid()
@@ -894,7 +905,8 @@ def _plane_transform(net, pn: PieceNet, Y: np.ndarray, X: np.ndarray) -> Rigid:
             pair(b, a)
     if P.get("place"):
         # place: orientation and position; the position corrected by the joins into placed pieces
-        C = [corner_point(Y[:, 0], Y[:, 1], c["local"]) for c in pn.corners] if pn.corners else None
+        cs = pn.orient if pn.orient is not None else pn.corners
+        C = [corner_point(Y[:, 0], Y[:, 1], c["local"]) for c in cs] if cs else None
         T = place_rigid(C, (_np_mean([Y[l, 0] for l in ids]), _np_mean([Y[l, 1] for l in ids])), P["place"])
         if not A:
             T.tz = -z_of(T.flip)

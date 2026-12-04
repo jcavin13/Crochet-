@@ -96,6 +96,44 @@ def travel_nodes(g) -> set:
     return out
 
 
+def round_layers(g) -> tuple[list[bool], list[int]]:
+    """Tiers of a layered circular piece (E2L; TypeScript `roundLayers`, core/sim/layers.ts): round r
+    (r >= 2) is *behind* when it has counting stitches worked into something and every such stitch is
+    worked only into earlier rounds than the one just finished (a node anchor, not a `part`, of a
+    round < r - 1, or a chain space, not a ring, of a round < r - 1). layer[r] = the number of behind
+    rounds <= r. Returns (behind, layer)."""
+    behind, layer = [], []
+    L = 0
+    for r, rd in enumerate(g.rounds):
+        any_, all_ = False, True
+        if r >= 2:
+            i = rd["first"]
+            while 0 <= i <= rd["last"]:
+                nd = g.nodes[i]
+                i += 1
+                if not g.counts_as_stitch(nd["id"]) or not nd["into"]:
+                    continue
+                any_ = True
+                for a in nd["into"]:
+                    if "node" in a:
+                        t = g.nodes[a["node"]] if 0 <= a["node"] < len(g.nodes) else None
+                        ok = t is not None and not a.get("part") and 0 <= t["round"] < r - 1
+                    else:
+                        sp = g.spaces[a["space"]]
+                        ok = sp["kind"] != "ring" and sp["round"] < r - 1
+                    if not ok:
+                        all_ = False
+                        break
+                if not all_:
+                    break
+        b = r >= 2 and any_ and all_
+        if b:
+            L += 1
+        behind.append(b)
+        layer.append(L)
+    return behind, layer
+
+
 def _included(net: Network, upto_round: int | None) -> np.ndarray:
     pr = net.particle_round
     if upto_round is None:
@@ -129,6 +167,7 @@ def reference_embedding(net: Network, upto_round: int | None = None) -> Embeddin
                     P[i] = (o.qx[i], o.qy[i])
                     placed[i] = True
         _project_piece_layouts(net, inc, P, placed)
+        _project_outer_rounds(net, inc, P, placed)
     elif net.outline is not None:
         kind = "outline"
         o = net.outline
@@ -164,7 +203,8 @@ def _circle_layout(net: Network, inc: np.ndarray, P: np.ndarray, placed: np.ndar
         members[k].append(i)
     spines_of: dict[int, list] = {}
     for sp in net.spines:
-        spines_of.setdefault(g.nodes[sp.base]["round"], []).append(sp)
+        # a spine opening a spiral round has its base in the round before: keyed by its first stem chain
+        spines_of.setdefault(g.nodes[sp.stem[0]]["round"], []).append(sp)
     loops_of: dict[int, list] = {}
     for pl in net.pointed_loops:
         loops_of.setdefault(g.nodes[pl.base]["round"], []).append(pl)
@@ -174,6 +214,13 @@ def _circle_layout(net: Network, inc: np.ndarray, P: np.ndarray, placed: np.ndar
     def rho(r: int) -> float:
         row = rows.get(r)
         return float(row["rho"]) if row is not None else 0.0
+    # E2L tiers: a round worked behind stands on what it is worked into; its tier is moved in with it
+    behind, layer = round_layers(g)
+    shift: dict[int, float] = {}
+    behind_base: dict[int, float] = {}
+
+    def rho_l(r: int) -> float:
+        return rho(r) - shift.get(layer[r], 0.0)
 
     for key in order:
         nodes = [i for i in members[key] if inc[i]]
@@ -183,7 +230,24 @@ def _circle_layout(net: Network, inc: np.ndarray, P: np.ndarray, placed: np.ndar
         if key[0] == "ring":
             R0 = C / TAU
         else:
-            R0 = rho(key[1])
+            R0 = rho_l(key[1])
+            if behind[key[1]]:
+                # E2L: the mean over its stitches of (radius of what it is worked into + its wale rest)
+                sR, sB, kk = 0.0, 0.0, 0
+                for i in nodes:
+                    if not g.counts_as_stitch(i):
+                        continue
+                    A = [a for a in net.anchor_particles[i] if a < n and placed[a]]
+                    if not A:
+                        continue
+                    ra = _mean([math.hypot(P[a, 0], P[a, 1]) for a in A])
+                    sB += ra
+                    sR += ra + _mean([_wale_rest(net, i, a) or 0.0 for a in A])
+                    kk += 1
+                if kk:
+                    R0 = sR / kk
+                    behind_base[key[1]] = sB / kk
+                    shift[layer[key[1]]] = rho(key[1]) - R0
         if not (C > 0 and R0 > 0):
             continue
         # E2 orientation from the anchors in other courses
@@ -283,7 +347,7 @@ def _circle_layout(net: Network, inc: np.ndarray, P: np.ndarray, placed: np.ndar
             R[i] = R0 + rc.get(i, 0.0) + dev[i]
         if key[0] == "round":
             r = key[1]
-            R_lo = rho(r - 1) if r >= 1 else 0.0
+            R_lo = behind_base[r] if r in behind_base else (rho_l(r - 1) if r >= 1 else 0.0)
             k = 0
             while k < len(nodes):
                 i = nodes[k]
@@ -333,6 +397,14 @@ def _circle_layout(net: Network, inc: np.ndarray, P: np.ndarray, placed: np.ndar
                         s_, t_ = pl.pos[x]
                         P[x] = o + s_ * u + sg * t_ * v
                         placed[x] = True
+
+
+def _mean(xs: list) -> float:
+    """Mean summed left to right (as the TypeScript port)."""
+    s = 0.0
+    for x in xs:
+        s += x
+    return s / len(xs)
 
 
 def _spring_rest(net: Network, kind: int) -> dict:
@@ -465,6 +537,99 @@ def _project_piece_layouts(net: Network, inc: np.ndarray, P: np.ndarray, placed:
             if q is None or not inc[gid] or placed[gid]:
                 continue
             P[gid] = apply_rigid(T, q[0], q[1])
+            placed[gid] = True
+
+
+def outer_from(pn) -> int:
+    """E6c: the first round of a placed piece the outline does not follow, after its last polygon
+    round (lace past the polygon whose corner is chained over), or -1 (TypeScript `outerFrom`)."""
+    o = pn.net.outline
+    if o is None or pn.ref is None:
+        return -1
+    ks = [r for r, c in o.courses.items() if c.kind == "polygon"]
+    k = max(ks) if ks else -1
+    return k + 1 if k >= 0 and k + 1 < len(pn.net.graph.rounds) else -1
+
+
+def _project_outer_rounds(net: Network, inc: np.ndarray, P: np.ndarray, placed: np.ndarray) -> None:
+    """E6c (TypeScript `projectOuterRounds`): the rounds of a placed polygon piece past its outline,
+    round by round in the piece's frame: a stitch whose anchors are all drawn stands its mean wale
+    rest length out from their mean along the outward normal of the outline's last polygon at the
+    nearest point (beyond a corner: away from the corner); the round's other nodes evenly between the
+    drawn ones around them (cyclic); then moved by the piece's rigid motion."""
+    from .project import apply_rigid
+    pr = net.project
+    for pn in pr.nets:
+        if pn is None or pn.ref is None:
+            continue
+        r0 = outer_from(pn)
+        if r0 < 0:
+            continue
+        o, g, nl = pn.net.outline, pn.net.graph, pn.net.n_nodes
+        V = [(float(v[0]), float(v[1])) for v in o.courses[r0 - 1].poly.V]
+        K = len(V)
+        cx = sum(v[0] for v in V) / K
+        cy = sum(v[1] for v in V) / K
+        nrm = []
+        for q in range(K):
+            a, b = V[q], V[(q + 1) % K]
+            nx, ny = b[1] - a[1], -(b[0] - a[0])
+            ln = math.sqrt(nx * nx + ny * ny) or 1.0
+            nx, ny = nx / ln, ny / ln
+            if nx * (0.5 * (a[0] + b[0]) - cx) + ny * (0.5 * (a[1] + b[1]) - cy) < 0:
+                nx, ny = -nx, -ny
+            nrm.append((nx, ny))
+
+        def outward(x: float, y: float):
+            best, bq, bt, inside = math.inf, 0, 0.0, True
+            for q in range(K):
+                a, b = V[q], V[(q + 1) % K]
+                if (x - a[0]) * nrm[q][0] + (y - a[1]) * nrm[q][1] > 0:
+                    inside = False
+                ex, ey = b[0] - a[0], b[1] - a[1]
+                t = min(1.0, max(0.0, ((x - a[0]) * ex + (y - a[1]) * ey) / ((ex * ex + ey * ey) or 1.0)))
+                d = (x - a[0] - t * ex) ** 2 + (y - a[1] - t * ey) ** 2
+                if d < best:
+                    best, bq, bt = d, q, t
+            if not inside and (bt <= 0 or bt >= 1):
+                v = V[bq if bt <= 0 else (bq + 1) % K]
+                dx, dy = x - v[0], y - v[1]
+                ln = math.sqrt(dx * dx + dy * dy)
+                if ln > 1e-9:
+                    return (dx / ln, dy / ln)
+            return nrm[bq]
+        X = np.full((nl, 2), np.nan)
+        for l in range(nl):
+            if o.has[l]:
+                X[l] = (o.qx[l], o.qy[l])
+        for r in range(r0, len(g.rounds)):
+            ids = g.round_nodes(r)
+            for l in ids:
+                A = [a for a in pn.net.anchor_particles[l] if a < nl]
+                if not A or any(np.isnan(X[a, 0]) for a in A):
+                    continue
+                fx = _mean([float(X[a, 0]) for a in A])
+                fy = _mean([float(X[a, 1]) for a in A])
+                hw = _mean([_wale_rest(pn.net, l, a) if _wale_rest(pn.net, l, a) is not None else float(pn.net.height[l]) for a in A])
+                ux, uy = outward(fx, fy)
+                X[l] = (fx + hw * ux, fy + hw * uy)
+            m = len(ids)
+            have = [k for k, l in enumerate(ids) if not np.isnan(X[l, 0])]
+            if not have:
+                break
+            for q in range(len(have)):
+                a = have[q]
+                b = have[q + 1] if q + 1 < len(have) else have[0] + m
+                la, lb = ids[a], ids[b % m]
+                for k in range(a + 1, b):
+                    t = (k - a) / (b - a)
+                    l = ids[k % m]
+                    X[l] = (X[la, 0] + t * (X[lb, 0] - X[la, 0]), X[la, 1] + t * (X[lb, 1] - X[la, 1]))
+        for l in range(nl):
+            gid = int(pn.view["nodes"][l])
+            if o.has[l] or np.isnan(X[l, 0]) or not inc[gid] or placed[gid]:
+                continue
+            P[gid] = apply_rigid(pn.ref, float(X[l, 0]), float(X[l, 1]))
             placed[gid] = True
 
 
@@ -664,14 +829,58 @@ def boundary_nodes(net: Network, emb: Embedding, max_bins: int = 1440) -> list[i
     return [best[b][1] for b in sorted(best)]
 
 
+def pin_round(net: Network, emb: Embedding) -> int:
+    """The round a circular piece is pinned by: the last round made; in a layered piece (E2L) the
+    round whose non-travel nodes reach furthest from the centre on average (ties: the later)."""
+    P, g = emb.P, net.graph
+    ids = [i for i in range(net.n_nodes) if not np.isnan(P[i, 0])]
+    if not ids:
+        return -1
+    last = max(g.nodes[i]["round"] for i in ids)
+    behind, _ = round_layers(g)
+    if not any(behind[r] for r in range(last + 1)):
+        return last
+    trav = travel_nodes(g)
+    cx, cy = emb.centre
+    best, best_r = last, -math.inf
+    for r in range(last + 1):
+        s, k = 0.0, 0
+        for i in g.round_nodes(r):
+            if np.isnan(P[i, 0]) or i in trav:
+                continue
+            s += math.sqrt((P[i, 0] - cx) ** 2 + (P[i, 1] - cy) ** 2)
+            k += 1
+        if k and s / k >= best_r:
+            best_r, best = s / k, r
+    return best
+
+
+def front_reach(net: Network, emb: Embedding) -> float:
+    """E2L: the largest radius of a node of a round of a lower tier than the pinned round's (0 when
+    the piece is not layered). Valleys inside it lie under a front tier: `auto` does not pin them."""
+    P, g = emb.P, net.graph
+    pr = pin_round(net, emb)
+    if pr < 0:
+        return 0.0
+    _, layer = round_layers(g)
+    cx, cy = emb.centre
+    reach = 0.0
+    for i in range(net.n_nodes):
+        if np.isnan(P[i, 0]) or layer[g.nodes[i]["round"]] >= layer[pr]:
+            continue
+        reach = max(reach, math.sqrt((P[i, 0] - cx) ** 2 + (P[i, 1] - cy) ** 2))
+    return reach
+
+
 def outer_round_nodes(net: Network, emb: Embedding) -> list[int]:
-    """Circular pieces: the nodes of the outermost (last made) round except its travel stitches
-    (leading slip stitches, turning chains), ordered by angle about the centre (ties: id)."""
+    """Circular pieces: the nodes of the pinned round (`pin_round`: the last made, or in a layered
+    piece the one reaching furthest) except its travel stitches (leading slip stitches, turning
+    chains), ordered by angle about the centre (ties: id)."""
     P, n, g = emb.P, net.n_nodes, net.graph
     ids = [i for i in range(n) if not np.isnan(P[i, 0])]
     if not ids:
         return []
-    last = max(g.nodes[i]["round"] for i in ids)
+    last = pin_round(net, emb)
     cx, cy = emb.centre
     trav = travel_nodes(g)
     out = [i for i in ids if g.nodes[i]["round"] == last and i not in trav and math.hypot(P[i, 0] - cx, P[i, 1] - cy) > 1e-9]
@@ -691,7 +900,7 @@ def repeat_structure(net: Network, emb: Embedding) -> tuple[list[int], int]:
     ids = [i for i in range(net.n_nodes) if not np.isnan(P[i, 0])]
     if not ids:
         return [], 1
-    last = max(g.nodes[i]["round"] for i in ids)
+    last = pin_round(net, emb)
     trav = travel_nodes(g)
     seq = [i for i in g.round_nodes(last) if i not in trav and not np.isnan(P[i, 0])]
     while seq and g.nodes[seq[-1]]["type"] == "slst":
@@ -831,7 +1040,7 @@ def select_pins(net: Network, emb: Embedding, mode: str = "auto", config: dict |
             repeats, sym, done = n, True, True
             rp = sum(rad(i) for i in points) / n
             rv = sum(rad(i) for i in valleys) / n
-            if jv != jp and (mode == "valleys" or (mode == "auto" and (rp - rv) / rp > deep)):
+            if jv != jp and (mode == "valleys" or (mode == "auto" and (rp - rv) / rp > deep and rv >= front_reach(net, emb))):
                 use_valleys = True
                 groups.append((valleys, sgn))
     elif emb.kind != "circle" and relief >= smooth:

@@ -128,7 +128,15 @@ export interface RoundFlatness {
    * absurd deficit. Numeric fields are unchanged.
    */
   closing: boolean;
+  /**
+   * v0.4: the round lies flat only after blocking — it is too full by more than tol but at most
+   * block_tol (the blocking verdict's firm-pinning range): pinned out a little larger, the
+   * fullness goes. `class` is 'flat'; `stitchesOff` says how many stitches over.
+   */
+  afterBlocking: boolean;
   message: string;
+  /** v0.4 circle rule detail (circle rounds only) */
+  fit?: CircleFit;
   /** Which rule judged the round (additive; the numeric fields above are relative to that rule's need). */
   shape: RoundShape;
   /** shape 'polygon': the n-gon rule's detail */
@@ -161,7 +169,32 @@ export interface FlatnessReport {
   joinFit?: JoinFit[];
   border?: BorderFit;
 }
-export interface FlatnessOptions { tol?: number; chainSlackMin?: number; chainNominal?: number }
+/**
+ * v0.4 detail of a circle round (spec/flatness.md v0.4): the radii and lengths the verdict uses.
+ * `rho` / `r` of the round stay the v0.3 drawing radii (the chart's and the sims' reference).
+ */
+export interface CircleFit {
+  /** mean radius of what the round's stitches are worked into (stitch tops, loops, a ring), mm */
+  base: number;
+  /** stitch-top radius base + h̄ (a round worked into a ring: where its tops can sit), mm */
+  rho: number;
+  /** course a flat round needs here: 2π·rho, mm */
+  need: number;
+  /** the most it can take flat: need, or more when its fans scallop the edge, mm */
+  needMax: number;
+  /** radius handed on to stitches worked into this round's stitch tops (a scalloped edge: its length / 2π), mm */
+  top: number;
+  /** the round's kind for the rule: a round worked into a ring, a fan round that scallops, a round of points, or plain */
+  kind: 'ring' | 'scallop' | 'points' | 'plain';
+  /** flat only because its stitches may be packed tight on a chain (pack_min) */
+  packed: boolean;
+}
+export interface FlatnessOptions {
+  tol?: number; chainSlackMin?: number; chainNominal?: number;
+  /** 'v0.3': the previous rule, unchanged (the designers' solvers predict it; spec/flatness.md v0.3). Default v0.4. */
+  rule?: 'v0.3' | 'v0.4';
+  packMin?: number; blockTol?: number;
+}
 
 const TAU = 2 * Math.PI;
 /**
@@ -187,8 +220,175 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
   const poly = inRound ? detectPolygon(graph) ?? detectStadiumRectangle(graph) : null;
   const borders = inRound ? new Map<number, RoundFlatness>() : borderRounds(graph, params, nominal);
 
+  const legacy = opts.rule === 'v0.3';
+  const pack = opts.packMin ?? simConfig.flatness.pack_min;
+  const tolB = Math.max(tol, opts.blockTol ?? simConfig.flatness.block_tol);
+  // v0.4 track (circle rounds): per round the outline of its stitch tops (a circle, or a circle
+  // with scallops) and the radius of its loops; per chain space the top radius of its round, its
+  // chain length and the gap it spans
+  const outl = new Map<number, Outline>(), loop4 = new Map<number, number>();
+  const spInfo = new Map<number, { top: number; L: number; d: number }>();
+  /** rounds whose stitch tops are packed tighter than their width (R3) */
+  const packedTops = new Set<number>();
+
+  const spaceOfChain = new Map<number, number>();
+  for (const s of graph.spaces) if (s.kind === 'chsp') for (const c of s.chains) spaceOfChain.set(c, s.id);
+  const W = (n: Node) => stitchParam(params, n.countsAs ?? n.type).width;
+
+  /** v0.4 circle rule for one round (spec/flatness.md v0.4, "The circle rule, recalibrated"). */
+  function circleFit(ri: number, st: Node[], magicStart: boolean) {
+    // R5 points: stitches worked back along a chain of their own round stand radially, off the course
+    const radial = new Set<number>();
+    if (!magicStart) {
+      for (const n of st) {
+        const a = n.into[0];
+        if (a && 'node' in a) { const t = graph.nodes[a.node]; if (t && t.round === ri && t.type === 'ch' && !chspOf.has(t.id)) radial.add(n.id); }
+      }
+    }
+    const st4 = st.filter((n) => !radial.has(n.id));
+    const sumW = st4.reduce((a, n) => a + W(n), 0);
+    const h = mean(st4.map((n) => heightOf(params, n)));
+    // R3 stitches worked into a chain space or a ring sit on the chain, not on stitch tops: they
+    // can be pushed together along it, down to pack_min of their width
+    // — and so can stitches worked one into each of such packed stitches (not increases: two
+    // stitches in one packed stitch have to spread)
+    const perPlace = new Map<string, number>();
+    for (const n of st) { const a = n.into[0]; if (a) perPlace.set(anchorId(a), (perPlace.get(anchorId(a)) ?? 0) + 1); }
+    const spaceLeg = (n: Node) => {
+      const a = n.into[0];
+      if (!a) return false;
+      if ('space' in a) return true;
+      const t = graph.nodes[a.node];
+      return !!t && t.round !== ri && packedTops.has(t.round) && stitchCounting(t) && perPlace.get(anchorId(a)) === 1;
+    };
+    const packW = st4.filter(spaceLeg).reduce((a, n) => a + W(n), 0);
+    // the round's own chain spaces
+    const own = graph.spaces.filter((s) => s.kind === 'chsp' && s.round === ri && s.chains.length);
+    const Ls = own.map((s) => s.chains.length * wch);
+    const nCh4 = own.reduce((a, s) => a + s.chains.length, 0);
+    // stitches of this round in each chain space of the rounds below (several share one loop)
+    const mIn = new Map<number, number>();
+    const spOfLeg = (n: Node): number | undefined => {
+      const a = n.into[0];
+      if (!a) return undefined;
+      if ('space' in a) return graph.spaces[a.space]?.kind === 'chsp' ? a.space : undefined;
+      return spaceOfChain.get(a.node);
+    };
+    for (const n of st4) { const s = spOfLeg(n); if (s !== undefined) mIn.set(s, (mIn.get(s) ?? 0) + 1); }
+    const ring = st4.length > 0 && st4.every((n) => { const a = n.into[0]; return !!a && 'space' in a && graph.spaces[a.space]?.kind === 'ring'; });
+    let rho: number, base: number, need: number, kind: CircleFit['kind'] = 'plain';
+    /** the scalloped round whose stitch tops most of this round is worked into, and the share */
+    const onTops = new Map<number, number>();
+    if (magicStart || ring) {
+      // R2 a round worked into a ring (or the first round of a piece): the stitches sit on the ring
+      // and lean or fan out — a magic ring opens to any size; a chain ring can be pulled closed to
+      // chain_slack_min of its length but not opened beyond it
+      const sp = ring ? graph.spaces[(st4[0].into[0] as { space: number }).space] : undefined;
+      const r0 = sp ? (sp.chains.length * wch) / TAU : 0;
+      const magic = !sp || sp.chains.length === 0;
+      const lo = magic ? h : slack * r0 + h, hi = magic ? Infinity : r0 + h;
+      rho = Math.min(hi, Math.max(lo, sumW / TAU));
+      base = rho - h;
+      need = TAU * rho;
+      kind = 'ring';
+    } else {
+      // R1 what each stitch is worked into: a stitch top of round j sits on that round's outline,
+      // a chain loop at its loop radius for the number of stitches sharing it, a ring at its radius
+      const bases: number[] = [];
+      for (const n of st4) {
+        const a = n.into[0];
+        if (!a) continue;
+        const s = spOfLeg(n);
+        if (s !== undefined) { const b = loopRadius(s, mIn.get(s) ?? 1); if (Number.isFinite(b)) { bases.push(b); continue; } }
+        if ('space' in a) { const sp = graph.spaces[a.space]; const b = sp?.kind === 'ring' ? (sp.chains.length * wch) / TAU : loop4.get(sp?.round ?? -1); if (b !== undefined) bases.push(b); continue; }
+        const t = graph.nodes[a.node];
+        if (!t || t.round === ri) continue;
+        if (t.type === 'ch' || t.type === 'picot') { const b = loop4.get(t.round); if (b !== undefined) bases.push(b); continue; }
+        const o = outl.get(t.round);
+        if (o) { bases.push(o.Rc); onTops.set(t.round, (onTops.get(t.round) ?? 0) + 1); }
+      }
+      base = bases.length ? mean(bases) : loopPrev4;
+      rho = base + h;
+      // R4 worked on top of a scalloped edge: the round needs that edge grown by its height
+      need = TAU * rho;
+      for (const [j, cnt] of onTops) {
+        const o = outl.get(j)!;
+        if (o.n) need += (cnt / st4.length) * (grownLength(o, h) - TAU * (o.Rc + h));
+      }
+    }
+    // R3 chain loops: between chain_slack_min (sagging) and their length (taut); a loop longer than
+    // the gap it spans stands out as an arc, so it never has to give the course more than that gap
+    const d = own.length ? Math.max(0, need - sumW) / own.length : 0;
+    const cMax = sumW + nCh4 * wch, c = sumW + nCh4 * wch * nominal;
+    const cMinLoops = Ls.reduce((a, L) => a + Math.min(slack * L, Math.max(d, 0)), 0);
+    const cMinNoPack = sumW + cMinLoops;
+    const cMin = cMinNoPack - (1 - pack) * packW;
+    // R4 scallops: a round whose stitches are mostly in fans (3 or more into one place) can bulge
+    // each fan into an arc over its share of the circle (at most a half circle, at most a stitch
+    // high) — or, a fan worked over a chain loop, round the loop's own arc
+    let needMax = need, scallop: Outline | undefined;
+    if (!ring && !magicStart && st4.length) {
+      const groups = new Map<string, Node[]>();
+      for (const n of st4) { const a = n.into[0]; if (!a) continue; const key = anchorId(a); const l = groups.get(key) ?? []; l.push(n); groups.set(key, l); }
+      const fans = [...groups.values()].filter((g) => g.length >= 3);
+      const inFans = fans.reduce((a, g) => a + g.length, 0);
+      if (fans.length >= 2 && inFans * 3 >= 2 * st4.length) {
+        let G = 0;
+        for (const g of fans) {
+          G += g.reduce((a, n) => a + W(n), 0);
+          for (let id = g[0].id; id <= g[g.length - 1].id; id++) if (graph.nodes[id].type === 'ch' && chspOf.has(id)) G += wch * nominal;
+        }
+        const other = c - G;
+        const chord = Math.max(0, need - other) / fans.length;
+        let cap = 0;
+        for (const g of fans) {
+          const hF = mean(g.map((n) => heightOf(params, n)));
+          let capG = arcLength(chord, Math.min(chord / 2, hF));
+          const s = spOfLeg(g[0]), info = s !== undefined ? spInfo.get(s) : undefined;
+          if (info && info.L > info.d) capG = Math.max(capG, info.L + hF * loopTurn(info.L, info.d));
+          cap += capG;
+        }
+        needMax = Math.max(need, other + cap);
+        if (needMax > need * (1 + 1e-9) && chord > 0) {
+          kind = 'scallop';
+          const T = Math.min(Math.max(c, need), needMax);
+          scallop = { Rc: rho, n: fans.length, chord, ell: (T - other) / fans.length, other };
+        }
+      }
+    }
+    if (radial.size) kind = 'points';
+    const eMax = cMax / need - 1, eMin = cMin / needMax - 1;
+    const e = c < need ? c / need - 1 : c > needMax ? c / needMax - 1 : 0;
+    const packed = cMin / needMax - 1 <= tol && cMinNoPack / needMax - 1 > tol;
+    // handed on: the outline of the stitch tops — scallops of its own; or, when (nearly) all of it
+    // is worked on the tops of a scalloped round, that round's scallops grown by its height; else a
+    // circle of the length it needs
+    let o: Outline = { Rc: need / TAU, n: 0, chord: 0, ell: 0, other: need };
+    if (scallop) o = scallop;
+    else if (kind !== 'ring' && kind !== 'points' && onTops.size === 1) {
+      const [j, cnt] = [...onTops][0];
+      const p = outl.get(j)!;
+      if (p.n && cnt >= 0.8 * st4.length) o = grow(p, h);
+    }
+    outl.set(ri, o);
+    if (packW > 0 && c > needMax * (1 + tol) && cMin / needMax - 1 <= tolB) packedTops.add(ri);
+    const top = o.Rc;
+    const L = own.length ? mean(Ls) : 0;
+    const loop = rho + (L > d ? 0.5 * Math.sqrt(L * L - d * d) : 0);
+    for (const s of own) spInfo.set(s.id, { top: rho, L: s.chains.length * wch, d });
+    const wBar = st4.length ? sumW / st4.length : wch;
+    return { eMin, eMax, e, c, cMin, cMax, wBar, loop, fit: { base, rho, need, needMax, top, kind, packed } as CircleFit };
+  }
+  /** where the stitches worked into chain space `s` sit: m of them spread along the loop (spec v0.4 R1) */
+  function loopRadius(s: number, m: number): number {
+    const info = spInfo.get(s);
+    if (!info) return loop4.get(graph.spaces[s]?.round ?? -1) ?? NaN;
+    return info.top + loopRise(info.L, info.d, m);
+  }
+
   const out: RoundFlatness[] = [];
   let rPrev = firstRing ? (firstRing.chains.length * wch) / TAU : 0;
+  let loopPrev4 = rPrev;
   let rhoPrev = rPrev, cPrev = 0, k = 0, countPrev = -1;
   // the polygon's own track: apothem handed on, and the previous round's stitch-top apothem
   let aPrev = NaN, aTopPrev = NaN, needPrev = NaN;
@@ -205,7 +405,7 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
     for (const n of nodes) if (n.type === 'ch' && chspOf.has(n.id)) { nCh++; spaceIds.add(chspOf.get(n.id)!); }
     const base: RoundFlatness = {
       round: round.index, label: round.label, class: 'n/a', eMin: 0, eMax: 0, e: 0, stitchesOff: 0,
-      rho: rhoPrev, r: rPrev, g: NaN, cMin: 0, cMax: 0, c: 0, stitchesNominal: 0, slackOnly: false, closing: false, message: `${round.label}: not worked in the round — flatness does not apply.`,
+      rho: rhoPrev, r: rPrev, g: NaN, cMin: 0, cMax: 0, c: 0, stitchesNominal: 0, slackOnly: false, closing: false, afterBlocking: false, message: `${round.label}: not worked in the round — flatness does not apply.`,
       shape: round.kind === 'round' ? 'circle' : 'rows',
     };
     if (!inRound || round.kind !== 'round' || (st.length === 0 && nCh === 0)) { out.push(base); continue; }
@@ -300,7 +500,7 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
       polygon = { n: nP, apothem: a, need, perCorner: 0, sideIncrease: sideInc, transition };
     }
 
-    const eMax = cMax / need - 1, eMin = cMin / need - 1, e = c / need - 1;
+    let eMax = cMax / need - 1, eMin = cMin / need - 1, e = c / need - 1;
     // a plain round of an alternate-round scheme (no corner groups that stand out, and the round
     // grew by less than half of its own requirement): it may lag by that requirement — the next
     // round's corners catch up
@@ -312,22 +512,41 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
       const own = polygon.need - needPrev;
       if (c - cPrev < 0.5 * own && eMax >= -(tolK + own / polygon.need)) { polygon.plain = true; cupTol = tolK + own / polygon.need; }
     }
-    let cls: ShapeClass = 'flat', off = 0;
-    if (eMax < -cupTol) { cls = 'cup'; off = (cMax - need) / wBar; }
+    // ---- v0.4 circle rule (spec/flatness.md v0.4): what the round is worked into, rings, packed
+    // stitches, scallops, points and the blocking band. Polygon rounds and rule 'v0.3' read as before.
+    const fit = !legacy && !polygon ? circleFit(round.index, st, magicStart) : undefined;
+    let cls: ShapeClass = 'flat', off = 0, afterBlocking = false;
+    let nominalOff = (c - need) / wBar;
+    if (fit) {
+      ({ eMin, eMax, e } = fit);
+      // R6: cup beyond ±tol (unchanged); too full by tol … block_tol lies flat after blocking (pinned
+      // out a little larger — the blocking verdict's firm-pinning range), beyond it ruffles
+      if (fit.fit.kind === 'points') { eMin = eMax = e = 0; /* flat by construction: the points stand off the edge */ }
+      else if (eMax < -tol) { cls = 'cup'; off = (fit.cMax - fit.fit.need) / fit.wBar; }
+      else if (eMin > tolB) { cls = 'ruffle'; off = (fit.cMin - fit.fit.needMax) / fit.wBar; }
+      else if (eMin > tol) { afterBlocking = true; off = (fit.cMin - fit.fit.needMax) / fit.wBar; }
+      nominalOff = fit.fit.kind === 'points' ? 0 : fit.c < fit.fit.need ? (fit.c - fit.fit.need) / fit.wBar : fit.c > fit.fit.needMax ? (fit.c - fit.fit.needMax) / fit.wBar : 0;
+    } else if (eMax < -cupTol) { cls = 'cup'; off = (cMax - need) / wBar; }
     else if (eMin > tolK) { cls = 'ruffle'; off = (cMin - need) / wBar; }
-    const nominalOff = (c - need) / wBar;
     let g: number;
     if (isPoly) {
       const nP = poly!.n;
       g = k === 1 || top === aTopPrev ? NaN : (c - cPrev) / (2 * nP * Math.tan(Math.PI / nP) * (top - aTopPrev)) - 1;
     } else g = k === 1 || rho === rhoPrev ? NaN : (c - cPrev) / (TAU * (rho - rhoPrev)) - 1;
-    const slackOnly = cls === 'flat' && (e > tolK || e < -cupTol);
+    const slackOnly = cls === 'flat' && !afterBlocking && fit?.fit.kind !== 'points' && (e > tolK || e < -cupTol);
     const closing = cls === 'cup' && (decreasing || eMax < -CLOSING_E);
     let message: string;
     if (cls === 'flat') {
       const n = Math.round(nominalOff);
       const shapeNote = polygon ? `${polygon.transition ? 'squaring round, judged against the ' : ''}${poly!.stadium ? 'rectangle' : shapeName(polygon.n)}${polygon.plain ? '; a plain round — the corners catch up next round' : ''}` : '';
-      if (slackOnly && e > CLOSING_E) {
+      if (fit?.fit.kind === 'points') {
+        message = `${round.label} makes points that stand off the edge — they are shaped when the piece is blocked, not by this count.`;
+      } else if (afterBlocking) {
+        const q = sts(Math.max(1, Math.round(Math.abs(off))));
+        message = `${round.label} lies flat after blocking: about ${q} over flat (${pct(eMin)}) — pin it out a little larger to take up the fullness.`;
+      } else if (slackOnly && fit?.fit.packed) {
+        message = `${round.label} lies flat only if its stitches are packed tight on the chain (${pct(e)} at full stitch width).`;
+      } else if (slackOnly && e > CLOSING_E) {
         message = `${round.label} lies flat only if its chain loops take up the slack (${pct(e)} at nominal loop length) — expect long, floppy loops.`;
       } else if (slackOnly && e > 0) {
         message = `${round.label} lies flat only if its chain loops sag a little (${pct(e)} at nominal loop length).`;
@@ -335,6 +554,8 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
         message = `${round.label} lies flat only if its chain loops are pulled taut (${pct(e)} at nominal loop length) — expect tight, strained loops.`;
       } else if (polygon) {
         message = n === 0 ? `${round.label} lies flat (${shapeNote}).` : `${round.label} lies flat (${shapeNote}; ${n > 0 ? '+' : '−'}${Math.abs(n)} sts, within tolerance).`;
+      } else if (fit?.fit.kind === 'scallop' && fit.c > fit.fit.need * (1 + tol)) {
+        message = `${round.label} lies flat: its fans scallop the edge (${pct(fit.c / fit.fit.need - 1)} over a smooth circle).`;
       } else {
         message = n === 0 ? `${round.label} lies flat.` : `${round.label} lies flat (${n > 0 ? '+' : '−'}${Math.abs(n)} sts, within tolerance).`;
       }
@@ -372,8 +593,13 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
     }
     out.push({
       round: round.index, label: round.label, class: cls, eMin, eMax, e, stitchesOff: off, rho, r: rho + rise, g, cMin, cMax, c,
-      stitchesNominal: nominalOff, slackOnly, closing, message, shape: polygon ? 'polygon' : 'circle', ...(polygon ? { polygon } : {}),
+      stitchesNominal: nominalOff, slackOnly, closing, afterBlocking, message, shape: polygon ? 'polygon' : 'circle', ...(polygon ? { polygon } : {}),
+      ...(fit ? { fit: fit.fit } : {}),
     });
+    // the v0.4 track: a polygon round hands on the v0.3 radii (polygons do not return to circles)
+    if (!fit) outl.set(round.index, { Rc: rho, n: 0, chord: 0, ell: 0, other: TAU * rho });
+    loop4.set(round.index, fit ? fit.loop : rho + rise);
+    loopPrev4 = fit ? fit.loop : rho + rise;
     countPrev = round.stitchCount;
     // rho / r stay the circle rule's (the chart's radii and the sim read them); a polygon keeps its own apothem track
     rPrev = rho + rise; rhoPrev = rho; cPrev = c;
@@ -389,6 +615,81 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
       : !inRound ? { shape: 'rows', name: 'rows', source: 'default' }
         : { shape: 'circle', name: 'circle', source: graph.shape?.n === 0 ? 'declared' : 'default' };
   return { rounds: out, final: real.length ? real[real.length - 1].class : 'n/a', worst: bad[0] ?? null, applicable: real.length > 0, polygon: poly, rule };
+}
+
+/**
+ * The outline of a round's stitch tops (v0.4): a circle of radius Rc whose course is `other` plus
+ * n scallops, each an arc of length `ell` over a chord `chord` (n = 0: a plain circle).
+ */
+interface Outline { Rc: number; n: number; chord: number; ell: number; other: number }
+
+/**
+ * The same outline grown outward by h (the next round's stitches on its tops): the circle part
+ * scales with the radius; each scallop keeps any length beyond a half circle (a petal's sides) and
+ * its tip flattens — an arc over the grown chord with its radius grown by h (neighbouring
+ * scallops meet at their cusps).
+ */
+function grow(o: Outline, h: number): Outline {
+  if (!o.n || o.Rc <= 0) return { Rc: o.Rc + h, n: 0, chord: 0, ell: 0, other: TAU * (o.Rc + h) };
+  const f = (o.Rc + h) / o.Rc, c2 = o.chord * f;
+  const semi = (Math.PI * o.chord) / 2;
+  let ell2: number;
+  if (o.ell >= semi) ell2 = o.ell - semi + arcOfRadius(c2, o.chord / 2 + h);
+  else {
+    // the scallop's radius from its chord and length (a minor arc)
+    let lo = 1e-9, hi = Math.PI;
+    for (let i = 0; i < 60; i++) { const m = 0.5 * (lo + hi); if ((m / 2) / Math.sin(m / 2) < o.ell / o.chord) lo = m; else hi = m; }
+    const R = o.ell / (0.5 * (lo + hi));
+    ell2 = arcOfRadius(c2, R + h);
+  }
+  return { Rc: o.Rc + h, n: o.n, chord: c2, ell: Math.max(c2, ell2), other: o.other * f };
+}
+const grownLength = (o: Outline, h: number) => { const g = grow(o, h); return g.other + g.n * g.ell; };
+/** the minor arc of radius R over chord c */
+function arcOfRadius(c: number, R: number): number {
+  if (R <= c / 2) return (Math.PI * c) / 2;
+  return 2 * R * Math.asin(c / (2 * R));
+}
+
+/** Length of a circular arc over chord c with sagitta s (0 ≤ s ≤ c/2). */
+export function arcLength(c: number, s: number): number {
+  if (c <= 0) return 0;
+  if (s <= 1e-12) return c;
+  const R = (c * c / 4 + s * s) / (2 * s);
+  return 2 * R * Math.asin(Math.min(1, c / (2 * R)));
+}
+
+/**
+ * How far the stitches worked into a chain loop stand out beyond the loop's feet (spec v0.4 R1):
+ * a loop of chain length L over a gap d. One stitch pulls it into a V (apex ½√(L² − d²), the v0.3
+ * rise); m ≥ 2 stitches spread along it hold it as a circular arc, and they sit at their mean height
+ * on that arc — lower than the V apex (docs/flatness_radius_note.md: 5 stitches on a ch-7 loop sit
+ * a third lower).
+ */
+/** Turning angle of a chain loop of length L hung as a circular arc over a gap d (0 when taut). */
+export function loopTurn(L: number, d: number): number {
+  if (L <= d) return 0;
+  if (d <= 1e-9) return 2 * Math.PI;
+  let lo = 1e-9, hi = 2 * Math.PI - 1e-9;
+  for (let i = 0; i < 60; i++) { const mid = 0.5 * (lo + hi); if ((mid / 2) / Math.sin(mid / 2) < L / d) lo = mid; else hi = mid; }
+  return 0.5 * (lo + hi);
+}
+
+export function loopRise(L: number, d: number, m: number): number {
+  if (L <= d) return 0;
+  if (m <= 1) return 0.5 * Math.sqrt(L * L - d * d);
+  // arc of length L over chord d: L/d = (θ/2)/sin(θ/2), θ in (0, 2π)
+  let theta: number;
+  if (d <= 1e-9) theta = 2 * Math.PI - 1e-6;
+  else {
+    let lo = 1e-9, hi = 2 * Math.PI - 1e-9;
+    for (let i = 0; i < 60; i++) { const mid = 0.5 * (lo + hi); if ((mid / 2) / Math.sin(mid / 2) < L / d) lo = mid; else hi = mid; }
+    theta = 0.5 * (lo + hi);
+  }
+  const R = L / theta;
+  let sum = 0;
+  for (let i = 0; i < m; i++) { const phi = -theta / 2 + (theta * (i + 0.5)) / m; sum += R * (Math.cos(phi) - Math.cos(theta / 2)); }
+  return sum / m;
 }
 
 const SHAPE_NAMES: Record<number, string> = { 3: 'triangle', 4: 'square', 5: 'pentagon', 6: 'hexagon', 7: 'heptagon', 8: 'octagon' };
@@ -659,7 +960,7 @@ function borderRounds(graph: Graph, params: ParamSet, nominal: number): Map<numb
     const e = worst ? worst.rel : 0;
     out.set(r, {
       round: r, label: R.label, class: cls, eMin: e, eMax: e, e, stitchesOff: worst ? worst.off : 0, rho: 0, r: 0, g: NaN,
-      cMin: course, cMax: course, c: course, stitchesNominal: worst ? worst.off : 0, slackOnly: false, closing: false, message, shape: 'border',
+      cMin: course, cMax: course, c: course, stitchesNominal: worst ? worst.off : 0, slackOnly: false, closing: false, afterBlocking: false, message, shape: 'border',
       border: { edge, sides: sidesOut, corners: cornerOut, perCorner: pc.perCorner, perSide, cornerClass: pc.class, cornerMessage, ...(ce ? { corner: ce } : {}) },
     });
   }

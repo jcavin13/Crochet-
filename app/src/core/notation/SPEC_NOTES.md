@@ -202,3 +202,57 @@ throughout)` / `(… throughout)`; `puff st`, `slip st`, `N-dc bobble`, `magic l
     the round takes a target from its list again. A run closed by a picot and then addressed from
     the hook (`ch 9, ch-3 picot, sl st in 2nd ch from hook`) was a chain space before; now it is a
     plain chain (no corpus file or fixture had this).
+
+## Vintage batch 3 follow-up (NOTATION_FEEDBACK K1-K6; notation.md 3.4, 3.13, 4a)
+
+42. **`sk … of Rnd N`.** A skip takes a round reference and skips on that round's cursor
+    (`withCursor`), like any place. `N rnds below` after a skip is `E_SYNTAX`. A round that opens with
+    such a skip (nothing made, nothing used yet) remembers the stitch skipped (`earlierSkip`): a
+    counting turning chain made next stands on it, so "ch 3, 1 tr over each tr" written
+    `sk next st of Rnd 2, ch 3 (counts as dc), …` keeps the round's symmetry. When the counting
+    chain comes first, its base is the first stitch of the round just finished as before, and that
+    single list entry (`tchBase`) does not count against a round that otherwise works only into
+    earlier rounds (no `W_UNWORKED`).
+43. **`same sp` after chains of a space** resolves to the space the last-used chain belongs to
+    (chain spaces and chain rings), when the unit is a space unit and its length (if given) is that
+    space's. `same st` / `same ch` and the `… ch of same sp` form are unchanged. No corpus file or
+    fixture used `same sp` after a chain, so no graph changed.
+44. **Slip-stitch loop rounds (`slipLoops`).** Decided before the round is compiled, from its
+    items: no stitch item other than `sl st`, no counting chain, picot, ring or `along`, and at
+    least two chain runs (adjacent chain items are one run; a run inside a repeat or a repeated
+    group counts twice). Every chain run is then a loop (`tchCandidate` false), and the first loop
+    sets `loopBase` exactly like `ch N (loop)`, so a plain `join` closes the round at the base of
+    its first loop. A look-ahead rather than a fix-up at the end of the round, so spaces are made
+    in working order. No existing file had such a round without `(loop)` notes (graphs identical).
+45. **Hook-worked chains of a round worked onto another are plain to the tip.** Before, the
+    chains skipped at the hook end of a chain run were marked `tch` when the run opened its round
+    (`tchCandidate`), so `*ch 4, sc in 2nd ch from hook, …* x8` marked the tip of the first petal
+    only (K4). Marking every tip would have changed `vintage-beeton-doyley-star-16`,
+    `spec/fixtures/extra/blocking/vintage_star_16`, `extra/snowflake_fern` (both with lab
+    references: `*.blocking.json`, `snowflake_fern.network.json`) and `extra/earlier/branched_snowflake`,
+    whose mid-round tips are plain. So the rule went the other way: only a foundation chain keeps
+    its skipped chains as a turning chain — one made in the round before (`fromHook`, unchanged) or
+    one that opens the piece's first round (`Row 1: ch 11, sc in 2nd ch from hook`, `Rnd 1: ch 2,
+    6 sc in 2nd ch from hook`; `prevLabel` undefined). The only graph that changed is
+    `vintage-beeton-doyley-star-petals-8` (its first petal of Rounds 2, 4, 6, 8, 10 lost the `tch`
+    on its tip chain; the symmetry report now reads C8).
+46. **Other side of an earlier round's chains (`OtherSide` cursor).** Built on first use per
+    round: the round's plain chains (type ch, no role, no countsAs, in no space or ring), grouped
+    in runs of consecutive ids (a picot at the tip does not split a run), runs and chains in
+    creation order, all reversed when this round runs against that round. `each ch [across]`
+    takes the rest of the current run. Skips with `other side of` use the same cursor. A repeat's
+    progress check counts these cursors. Anchors reuse `part: "base"` (no schema change beyond the
+    description).
+47. **`last picot` / `Nth last ch-N sp`** (no `of it`): looked up backwards among this round's
+    picot nodes / closed chain spaces. Excluded from `itemsUsePicots`, so target lists are as before.
+    Previously `last <unit>` without `of it` was `E_SYNTAX`; it still is for other units.
+48. **Between two stitches (K6, deferred).** "1 sl-st between 3rd and 4th d", "d between 5th and 6th
+    t" put the hook into the gap between two stitches of the round below. Anchors are `{node}` /
+    `{space}` with `part` side | base: none names a gap, and two anchors (`into: [a, b]`) mean two
+    legs (a decrease). A clean fit needs a new part, e.g. `{node: a, part: "gap"}` = the gap after
+    stitch `a` in its round's working order (between `a` and the next stitch target), written
+    `sl st between next 2 sts` (consumes the first, the second stays next) or `sl st between 3rd
+    and 4th sts of next group` style counting. Every consumer (chart placement, the yarn model and
+    simulation, the lab's network export) would have to place a gap anchor half-way between the two
+    stitches; those modules are outside the notation package, so the form is deferred: the
+    transcription keeps the stitch-after-the-gap placement (half a stitch off).
