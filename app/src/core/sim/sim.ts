@@ -12,7 +12,7 @@ import { networkMetric, type ShapeMetric } from './metrics';
 import { buildNetwork, type Network } from './network';
 import { outlinePins } from './outline';
 import { regionShape, type RegionReport } from './regions';
-import { Grower } from './solve';
+import { makeGrower } from './solve';
 
 export interface CreateSimOptions {
   config?: SimConfig;
@@ -112,7 +112,7 @@ export function createSim(input: Pattern | Graph, params: ParamSet, opts: Create
   const want = opts.accuracy ?? 'auto';
   const accuracy: 'reference' | 'fast' = want === 'auto' ? (net.nNodes <= AUTO_REFERENCE_MAX_NODES ? 'reference' : 'fast') : want;
   const tol = accuracy === 'fast' ? FAST_TOLERANCES : { gtolRound: 1e-6, gtolFinal: 1e-8 };
-  const grower = new Grower(net, cfg, { gtolRound: opts.gtolRound ?? tol.gtolRound, gtolFinal: opts.gtolFinal ?? tol.gtolFinal, table: !!opts.table });
+  const grower = makeGrower(net, cfg, { gtolRound: opts.gtolRound ?? tol.gtolRound, gtolFinal: opts.gtolFinal ?? tol.gtolFinal, table: !!opts.table });
   const positions = new Float32Array(3 * net.nParticles).fill(NaN);
   let target = clampRound(opts.uptoRound ?? nRounds - 1);
   let blocked = !!opts.blocked;

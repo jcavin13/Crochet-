@@ -63,7 +63,7 @@ export function migrateSpec(x: unknown): LayoutSpec {
     palette, kinds: Object.keys(kinds).length ? kinds : d.kinds,
     placement: { rule: RULES.includes(pl.rule as PlacementRule) ? (pl.rule as PlacementRule) : d.placement.rule, seed: num(pl.seed, d.placement.seed), dither: pl.dither !== false },
     paint: isObj(s.paint) ? (s.paint as LayoutSpec['paint']) : {},
-    join: { method: join.method, color: typeof join.color === 'string' ? join.color : d.join.color },
+    join: { method: join.method, color: typeof join.color === 'string' ? join.color : d.join.color, ...((join as { easing?: unknown }).easing === true ? { easing: true } : {}) },
     border, pace: Math.max(1, num(s.pace, d.pace)), copies: Math.max(1, Math.round(num(s.copies, 1))), units: s.units === 'in' ? 'in' : 'cm',
   };
 }

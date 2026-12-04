@@ -49,7 +49,8 @@ export interface LayoutSpec {
   placement: { rule: PlacementRule; seed: number; dither?: boolean };
   /** manual paint per slot key */
   paint: Record<string, { design?: string; colorway?: string }>;
-  join: { method: JoinMethodId; color: string };
+  /** easing: ease up to 10 % difference in while joining (an explicit, labelled choice; compiled as `, easing`) */
+  join: { method: JoinMethodId; color: string; easing?: boolean };
   border: { enabled: boolean; rounds: { kind: BorderRoundKind; color: string }[] };
   /** stitches per minute, for the time estimate */
   pace: number;

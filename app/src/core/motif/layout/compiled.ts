@@ -103,6 +103,9 @@ export function cornerStitches(angle: number, st: 'sc' | 'hdc' | 'dc', P: ParamS
 
 interface Vertex { at: number; kind: 'corner' | 'inner'; angle: number }
 
+/** Corrections from the edge fit: row ends per row end, and stitches more / fewer, per run (run k follows corner k). */
+export interface BorderAdjust { rates?: Map<number, number>; extra?: Map<number, number> }
+
 /** The perimeter's flagged corners, in entry order. */
 function cornersOf(per: Perimeter): Vertex[] {
   return per.vertices.filter((v) => v.kind !== 'straight').map((v) => ({ at: v.at, kind: v.kind as 'corner' | 'inner', angle: v.angle })).sort((a, b) => a.at - b.at);
@@ -126,9 +129,64 @@ function compress(items: string[]): string {
  * later sc / hdc / dc rounds work the round before with their own corner groups. Shell and
  * picot rounds have no corner-aware compiled form here: they stay in words.
  */
-export function borderLines(per: Perimeter, rounds: { kind: BorderRoundKind; color: string }[], P: ParamSet, policy: RunPolicy | RunPolicy[]): { lines: string[]; words: string[]; head: string } {
+export function borderLines(per: Perimeter, rounds: { kind: BorderRoundKind; color: string }[], P: ParamSet, policy: RunPolicy | RunPolicy[], graph?: Graph, adjust?: BorderAdjust): { lines: string[]; words: string[]; head: string; rowEnds: Map<number, { n: number; r: number }>; explicitRuns: Set<number> } {
+  const rowEnds = new Map<number, { n: number; r: number }>();
+  const explicitRuns = new Set<number>();
   const corners = cornersOf(per);
+  const L = per.entries.length;
   const pol = (k: number): RunPolicy => (Array.isArray(policy) ? policy[(k + corners.length) % Math.max(1, corners.length)] ?? 'st' : policy);
+  const last = corners.length - 1;
+  /**
+   * A run counted explicitly: along row ends (a half motif's cut edge, by the rows' height) or
+   * when the edge fit asked for `extra` stitches more (+) or fewer (−), spread evenly.
+   */
+  const explicit = (k: number): string | undefined => {
+    if (!graph || !corners.length) return undefined;
+    const key = k < 0 ? last : k;
+    const from = k < 0 ? 0 : corners[k].at + 1;
+    const to = k < 0 ? corners[0].at : k + 1 < corners.length ? corners[k + 1].at : L;
+    const es = per.entries.slice(from, to);
+    // the cyclic run split round the start: the extra goes on the longer part
+    const otherLen = k < 0 ? L - corners[last].at - 1 : k === last && corners[0].at > 0 ? corners[0].at : -1;
+    const extra = otherLen >= 0 && otherLen > es.length ? 0 : adjust?.extra?.get(key) ?? 0;
+    const hasRowEnds = es.some((e) => e.kind === 'rowEnd');
+    if (!hasRowEnds && !extra) return undefined;
+    explicitRuns.add(key);
+    const w = stitchParam(P, 'sc').width;
+    const sp = pol(key) === 'st-sp' ? 1 : 0;
+    const counts: number[] = es.map((e) => (e.kind === 'stitch' || e.kind === 'base' ? 1 : e.kind === 'rowEnd' ? -1 : sp));
+    // row ends: r stitches each on average, whole numbers spread evenly (2, 1, 2, 1 … for 1.5)
+    const reIdx = es.map((e, i) => (e.kind === 'rowEnd' ? i : -1)).filter((i) => i >= 0);
+    if (reIdx.length) {
+      const nd = graph.nodes[(es[reIdx[0]] as { node: number }).node];
+      const r = Math.max(0.5, adjust?.rates?.get(key) ?? stitchParam(P, (nd?.countsAs ?? nd?.type ?? 'sc') as 'sc').height / w);
+      const re = rowEnds.get(key) ?? { n: 0, r };
+      re.n += reIdx.length;
+      rowEnds.set(key, re);
+      reIdx.forEach((i, q) => { counts[i] = Math.round((q + 1) * r) - Math.round(q * r); });
+    }
+    // extra stitches: on stitch entries, evenly spread
+    const stIdx = es.map((e, i) => (e.kind === 'stitch' || e.kind === 'base' ? i : -1)).filter((i) => i >= 0);
+    if (extra && stIdx.length) {
+      const m = Math.min(Math.abs(extra), stIdx.length);
+      for (let q = 0; q < m; q++) counts[stIdx[Math.floor(((q + 0.5) * stIdx.length) / m)]] += Math.sign(extra);
+    }
+    const unit = (e: (typeof es)[number]) => (e.kind === 'base' ? 'st' : e.kind === 'stitch' ? 'st' : e.kind === 'space' ? 'sp' : e.kind === 'join' ? 'join' : 'row end');
+    const items: string[] = [];
+    let i = 0;
+    while (i < es.length) {
+      const u = unit(es[i]), c = counts[i];
+      let j = i;
+      while (j < es.length && unit(es[j]) === u && counts[j] === c) j++;
+      const n = j - i;
+      const pl = (x: string) => (x === 'row end' ? 'row ends' : `${x}s`);
+      if (c === 0) items.push(n === 1 ? `sk next ${u}` : `sk next ${n} ${pl(u)}`);
+      else if (c === 1) items.push(n === 1 ? `sc in next ${u}` : u === 'st' ? `sc in next ${n} sts` : `sc in each of next ${n} ${pl(u)}`);
+      else items.push(n === 1 ? `${c} sc in next ${u}` : `${c} sc in each of next ${n} ${pl(u)}`);
+      i = j;
+    }
+    return compress(items);
+  };
   const lines: string[] = [];
   const words: string[] = [];
   const first = rounds[0]?.color;
@@ -141,7 +199,7 @@ export function borderLines(per: Perimeter, rounds: { kind: BorderRoundKind; col
     if (words.length) return; // nothing compiled after a round in words
     const st = def.st as 'sc' | 'hdc' | 'dc';
     const label = `Rnd ${i + 1}${i > 0 && r.color !== first ? ` (${r.color})` : ''}`;
-    const run = (k: number) => (i === 0 ? (pol(k) === 'st' ? `sc in each st across to corner` : `sc in each st and sp across to corner`) : `${ST[st]} in each st across to corner`);
+    const run = (k: number) => (i === 0 ? explicit(k) ?? (pol(k) === 'st' ? `sc in each st across to corner` : `sc in each st and sp across to corner`) : `${ST[st]} in each st across to corner`);
     const group = (v: Vertex) => {
       if (v.kind === 'inner') return `${ST[i === 0 ? 'sc' : st]} in inner corner`;
       const n = cornerStitches(v.angle, i === 0 ? 'sc' : st, P);
@@ -152,12 +210,13 @@ export function borderLines(per: Perimeter, rounds: { kind: BorderRoundKind; col
       body = compress(corners.map((v, k) => `${group(v)}, ${run(k)}`));
     } else {
       // a run up to the first corner (the end of the last run), then each corner and the run after it
-      body = [run(-1), compress(corners.map((v, k) => `${group(v)}, ${run(k)}`))].filter(Boolean).join(', ');
+      const lead = i === 0 ? explicit(-1) ?? run(-1) : run(-1);
+      body = [lead, compress(corners.map((v, k) => `${group(v)}, ${run(k)}`))].filter(Boolean).join(', ');
     }
     const start = i === 0 ? '' : `${START[st]}, `;
     lines.push(`${label}: ${start}${body}, join.${i === rounds.length - 1 ? ' Fasten off.' : ''}`);
   });
-  return { lines, words, head: `border (${first ?? 'A'}):` };
+  return { lines, words, head: `border (${first ?? 'A'}):`, rowEnds, explicitRuns };
 }
 
 /** Estimated stitches off (signed) per run of the first border round under a policy (nominal widths); run k follows corner k. */
@@ -209,14 +268,18 @@ export function measurePieces(graph: Graph, P: ParamSet): PieceStats[] {
     }
     out.push(s);
   }
-  for (const g of joinsOf(graph)) for (const id of g.nodes) { const p = graph.rounds[graph.nodes[id].round]?.piece; if (p !== undefined) out[p].joinNodes++; }
+  const ps = piecesOf(graph);
+  for (const g of joinsOf(graph)) {
+    if (ps[g.a]?.role === 'border' || ps[g.b]?.role === 'border') continue; // the border works into the motifs: not a join
+    for (const id of g.nodes) { const p = graph.rounds[graph.nodes[id].round]?.piece; if (p !== undefined && ps[p]?.role !== 'border') out[p].joinNodes++; }
+  }
   return out;
 }
 
 function totalsOf(graph: Graph, P: ParamSet, emit: EmitResult): ProjectTotals {
   const stats = measurePieces(graph, P);
   const pieces = piecesOf(graph);
-  const t: ProjectTotals = { nodes: graph.nodes.length, stitches: 0, joinStitches: 0, joins: joinsOf(graph).length, seams: 0, pieces: 0, meters: { motifs: 0, seams: 0, border: 0, total: 0 }, byColor: {}, byDef: {} };
+  const t: ProjectTotals = { nodes: graph.nodes.length, stitches: 0, joinStitches: 0, joins: joinsOf(graph).filter((g) => pieces[g.a]?.role === 'piece' && pieces[g.b]?.role === 'piece').length, seams: 0, pieces: 0, meters: { motifs: 0, seams: 0, border: 0, total: 0 }, byColor: {}, byDef: {} };
   const designOfDef = new Map(emit.defs.map((d) => [d.name, d.design]));
   pieces.forEach((p, i) => {
     const s = stats[i];
@@ -265,12 +328,28 @@ export function measurePatch(emit: EmitResult): number[] {
   return emit.order.slice(0, Math.max(k, Math.min(emit.order.length, 4)));
 }
 
-/** The motifs with a free side (the frame a border is worked round). */
+/**
+ * The frame a border is worked round: every motif with a corner on the outline (a motif that
+ * touches it only at a vertex counts too: the perimeter walk turns through it), plus the first
+ * motif's neighbours (the walk starts at the first motif's first free side, which must stay an
+ * outer one).
+ */
 export function framePatch(plan: LayoutPlan, emit: EmitResult): number[] {
-  const joined = new Map<number, number>();
-  for (const j of emit.joins) if (j.kind !== 'words') { joined.set(j.a, (joined.get(j.a) ?? 0) + 1); joined.set(j.b, (joined.get(j.b) ?? 0) + 1); }
-  return emit.order.filter((s) => { const m = emit.maps[s]; return !m || m.n === 0 || (joined.get(s) ?? 0) < m.n; });
-  void plan;
+  const pts = new Set<string>();
+  const key = (x: number, y: number) => `${Math.round(x)},${Math.round(y)}`;
+  for (const loop of plan.outline) for (const [x, y] of loop) for (const dx of [-1, 0, 1]) for (const dy of [-1, 0, 1]) pts.add(key(x + dx * 0.6, y + dy * 0.6));
+  const inText = new Set(emit.order);
+  const keep = new Set<number>();
+  for (const s of emit.order) {
+    const sl = plan.slots[s];
+    if (!sl.outline.length || sl.outline.some(([x, y]) => pts.has(key(x, y)))) keep.add(s);
+  }
+  const first = emit.order[0];
+  for (const c of plan.contacts) {
+    if (c.a === first && inText.has(c.b)) keep.add(c.b);
+    if (c.b === first && inText.has(c.a)) keep.add(c.a);
+  }
+  return emit.order.filter((s) => keep.has(s));
 }
 
 /** About `n` motifs nearest the first one made (a corner), for the chart, 3D and counter preview. */
@@ -301,6 +380,8 @@ export interface CheckOptions {
   mode?: 'auto' | 'full' | 'patch';
   /** skip the flatness analysis (faster; joinFit and border fit left empty) */
   noFlatness?: boolean;
+  /** do not correct the border counts from the edge fit (one compile less) */
+  noSolve?: boolean;
   /** border round-1 policy (default: the better estimate per run) */
   policy?: RunPolicy;
 }
@@ -326,20 +407,20 @@ function mismatchesOf(plan: LayoutPlan, emit: EmitResult, errors: Diagnostic[]):
 }
 
 /** Append the border to a text, solved over its compiled outline. */
-function withBorder(plan: LayoutPlan, text: string, graph: Graph, P: ParamSet, policy?: RunPolicy | RunPolicy[]): { text: string; lines: string[]; words: string[]; policy: RunPolicy[]; why?: string } {
+function withBorder(plan: LayoutPlan, text: string, graph: Graph, P: ParamSet, policy?: RunPolicy | RunPolicy[], adjust?: BorderAdjust): { text: string; lines: string[]; words: string[]; policy: RunPolicy[]; why?: string; rowEnds?: Map<number, { n: number; r: number }> } {
   const per = assemblyPerimeter(graph);
   if (per.problems.length) return { text, lines: [], words: [], policy: [], why: per.problems.join(' ') };
   const pol: RunPolicy[] = Array.isArray(policy) ? policy : policy ? cornersOf(per).map(() => policy) : runPolicies(graph, per, P);
-  const b = borderLines(per, plan.spec.border.rounds, P, pol);
+  const b = borderLines(per, plan.spec.border.rounds, P, pol, graph, adjust);
   if (!b.lines.length) return { text, lines: [], words: b.words, policy: pol, why: 'the border rounds have no compiled form' };
-  return { text: `${text}\n${b.head}\n${b.lines.join('\n')}\n`, lines: b.lines, words: b.words, policy: pol };
+  return { text: `${text}\n${b.head}\n${b.lines.join('\n')}\n`, lines: b.lines, words: b.words, policy: pol, rowEnds: b.rowEnds };
 }
 
 /** Emit, compile and check a planned project. */
 export function checkProject(plan: LayoutPlan, opts: CheckOptions): ProjectCheck {
   const t0 = now();
   const P = opts.params;
-  const eo: EmitOptions = { easing: opts.easing };
+  const eo: EmitOptions = { easing: opts.easing ?? plan.spec.join.easing };
   const emit = emitProject(plan, eo);
   const tEmit = now() - t0;
   const res: ProjectCheck = {
@@ -380,10 +461,30 @@ export function checkProject(plan: LayoutPlan, opts: CheckOptions): ProjectCheck
       if (fr.pattern) { g = fr.pattern.graph; text = frame.text; } else res.border.why = 'the frame of edge motifs did not compile';
     }
     if (!res.border.why) {
-      const b = withBorder(plan, text, g, P, opts.policy);
+      let b = withBorder(plan, text, g, P, opts.policy);
+      let c0: ReturnType<typeof compile> | undefined;
+      if (!b.why && !opts.noSolve) {
+        // solve the counts: one correction from the edge fit of each run of the first round
+        c0 = compile(b.text);
+        const fit = c0.pattern && !c0.diagnostics.some((d) => d.severity === 'error') ? analyzeFlatness(c0.pattern.graph, P).border : undefined;
+        if (fit) {
+          const rates = new Map<number, number>(), extra = new Map<number, number>();
+          fit.runs.forEach((run, k) => {
+            if (Math.abs(run.off) < 1 || run.class === 'ok') return;
+            const re = b.rowEnds?.get(k);
+            if (re?.n) rates.set(k, re.r - run.off / re.n);
+            else extra.set(k, -Math.round(run.off));
+          });
+          if (rates.size || extra.size) {
+            const b2 = withBorder(plan, text, g, P, b.policy, { rates, extra });
+            const c2 = b2.why ? undefined : compile(b2.text);
+            if (c2?.pattern && !c2.diagnostics.some((d) => d.severity === 'error')) { b = b2; c0 = c2; }
+          }
+        }
+      }
       if (b.why) res.border.why = b.why;
       else {
-        const c = compile(b.text);
+        const c = c0 ?? compile(b.text);
         const errs = c.diagnostics.filter((d) => d.severity === 'error');
         if (c.pattern && !errs.length) {
           res.border = { compiled: true, lines: b.lines, words: b.words, policy: b.policy };

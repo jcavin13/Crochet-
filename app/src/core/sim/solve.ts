@@ -14,6 +14,8 @@ import { Lbfgs, springEnergy, now, type SpringSet } from './lbfgs';
 import { buildNetwork, nodesInSpace, roundNodeIds, WALE, type Network } from './network';
 import { dcos, dsin, npMean, npSum } from './detmath';
 import { addTableEnergy, type TableOptions } from './table';
+import { yarnPrev } from '../project/pieces';
+import { ProjectGrower, type GrowerLike } from './projectGrow';
 
 export const GOLDEN = 2.399963;
 
@@ -161,7 +163,14 @@ export class Placer {
       if (this.ringChain.has(i)) continue;
       const A = net.anchors[i];
       const b9 = p9 && o!.has[i] ? this.outlineBase(i, r) : -1;
-      if (b9 >= 0) {
+      if (net.project?.seam[i] && A.length && A.every((a) => isPlaced(X, a))) {
+        // P10: a seam stitch at the mean of its two anchors, its wale rest length above them (a ridge)
+        let base: V3 = [0, 0, 0];
+        for (const a of A) base = add(base, get(X, a));
+        base = div(base, A.length);
+        const Lw = npMean(A.map((a) => this.waleLen(i, a)));
+        set(X, i, add(base, scale(Z, Lw)));
+      } else if (b9 >= 0) {
         // P9: in the reference layout — in the fitted plane of the piece when the fit is planar,
         // else relative to a placed reference particle (SPEC_NOTES P9)
         if (fr!.planar) set(X, i, add(fr!.c, add(scale(e1, o!.qx[i] - fr!.q[0]), scale(e2, o!.qy[i] - fr!.q[1]))));
@@ -196,15 +205,17 @@ export class Placer {
         set(X, i, add(base, scale(u, Lw)));
         byP3.set(i, A.join(','));
       } else {
-        // P4
-        if (i === 0 || !isPlaced(X, i - 1)) set(X, i, i === 0 ? [0, 0, 0] : this.centroid());
+        // P4 (the previous node along the yarn: never across a piece boundary, SPEC_NOTES N11)
+        const i1 = yarnPrev(g, i);
+        if (i1 === undefined || !isPlaced(X, i1)) set(X, i, i === 0 ? [0, 0, 0] : this.centroid());
         else {
           let d: V3 = [1, 0, 0];
-          if (i >= 2 && isPlaced(X, i - 2)) {
-            const [dd, nd] = unit(sub(get(X, i - 1), get(X, i - 2)));
+          const i2 = yarnPrev(g, i1);
+          if (i2 !== undefined && isPlaced(X, i2)) {
+            const [dd, nd] = unit(sub(get(X, i1), get(X, i2)));
             if (nd > 1e-9) d = dd;
           }
-          set(X, i, add(get(X, i - 1), scale(d, 0.5 * (net.width[i - 1] + net.width[i]))));
+          set(X, i, add(get(X, i1), scale(d, 0.5 * (net.width[i1] + net.width[i]))));
         }
       }
       added.push(i);
@@ -489,8 +500,11 @@ export class Grower {
   planar: Float64Array | null = null;
   /** Table mode: stop after the planar growth (no release onto the table). */
   planarOnly = false;
+  /** Stop after the rounds (no final pass): a project's piece grown alone (P11). */
+  private readonly roundsOnly: boolean;
 
-  constructor(readonly net: Network, cfg: SimConfig, opts: { uptoRound?: number; gtolRound?: number; gtolFinal?: number; maxIter?: number; maxIterFinal?: number; table?: boolean | TableOptions } = {}) {
+  constructor(readonly net: Network, cfg: SimConfig, opts: { uptoRound?: number; gtolRound?: number; gtolFinal?: number; maxIter?: number; maxIterFinal?: number; table?: boolean | TableOptions; roundsOnly?: boolean } = {}) {
+    this.roundsOnly = !!opts.roundsOnly;
     this.placer = new Placer(net, cfg);
     this.cfg = cfg;
     if (opts.table) this.placer.radialFromRoundCentroid = true;
@@ -555,7 +569,7 @@ export class Grower {
         this.snapshots.push(Float64Array.from(this.placer.X));
         this.roundEnergies.push(opt.f);
         this.roundConverged.push(st === 'converged' || opt.gnorm <= 10 * this.gtolRound);
-        if (this.round >= this.lastRound) this.phase = 'final';
+        if (this.round >= this.lastRound) this.phase = this.roundsOnly ? 'done' : 'final';
       } else if (this.phase === 'final') {
         this.converged = st === 'converged' || opt.gnorm <= 10 * this.gtolFinal;
         if (this.table) { this.planar = Float64Array.from(this.placer.X); this.phase = this.planarOnly ? 'done' : 'release'; }
@@ -570,12 +584,17 @@ export class Grower {
   }
 }
 
+/** The grower of a network: a project's (P11) or a single piece's. */
+export function makeGrower(net: Network, cfg: SimConfig, opts: { uptoRound?: number; gtolRound?: number; gtolFinal?: number; maxIter?: number; maxIterFinal?: number; table?: boolean | TableOptions } = {}): GrowerLike {
+  return net.project ? new ProjectGrower(net, cfg, opts) : new Grower(net, cfg, opts);
+}
+
 /** Grow and relax the whole piece synchronously (crolab.sim.simulate). */
 export function simulate(input: Pattern | Graph, params: ParamSet, opts: SolveOptions = {}): SimResult {
   const t0 = now();
   const cfg = opts.config ?? defaultConfig;
   const net = opts.network ?? buildNetwork(input, params, cfg);
-  const gr = new Grower(net, cfg, opts);
+  const gr = makeGrower(net, cfg, opts);
   gr.advance();
   return {
     network: net, positions: gr.X, energy: gr.energy, converged: gr.converged, roundsConverged: gr.roundConverged, snapshots: gr.snapshots,

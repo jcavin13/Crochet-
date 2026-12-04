@@ -872,6 +872,7 @@ export function layoutProject(graph: Graph, params: ParamSet, opts: LayoutOption
       id: P.id, name: P.name, role: P.role, order: order.indexOf(P.id) + 1, place: pl, placedBy: placedBy.get(P.id) ?? 'aside',
       outline: outlineP, sides, center, bounds: Number.isFinite(b.minX) ? b : { minX: center.x, minY: center.y, maxX: center.x, maxY: center.y },
       shape: lp?.shape ?? 'none', n: lp?.n ?? 0,
+      firstRound: P.firstRound, lastRound: P.lastRound, firstNode: P.firstNode, lastNode: P.lastNode,
       edges: lp ? lp.edges.map((d, k) => ({ round: P.firstRound + k, d })).filter((e) => e.d) : [],
     };
     if (P.def) out.def = P.def;

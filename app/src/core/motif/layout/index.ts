@@ -20,4 +20,6 @@ export * from './templates';
 export * from './samples';
 export * from './state';
 export * from './sheet';
+export * from './emit';
+export * from './compiled';
 export type { Slot, LayoutContact, Placement } from './model';

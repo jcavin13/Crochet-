@@ -25,3 +25,8 @@ export type { ChartColors, SvgOptions, YarnColors } from './svg';
 export { buildHitIndex, hitTest, roundAt } from './hit';
 export type { HitIndex } from './hit';
 export { symbolRoom } from './room';
+export { layoutProject, placePt, unplacePt, placeTransform, fanLayout, mirrorLayout, EDGE_PAD, SEAM_GAP } from './assembly';
+export {
+  assemblyToSvg, assemblyViewBounds, pieceFocus, pieceAt, pieceOfChartNode, joinSpots, spotBounds, copiesNote, fitColor, seamKey, pieceBands, insidePolygon,
+} from './assemblyView';
+export type { AssemblyView, AssemblySvgOptions, SeamFit } from './assemblyView';

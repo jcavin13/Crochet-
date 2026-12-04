@@ -548,15 +548,30 @@ export function assemblyReference(g: Graph, pieces: Piece[], nets: (PieceNet | n
       const q = local(mine);
       if (q) { A.push(q); B.push([ref.qx[theirs], ref.qy[theirs]]); }
     };
-    for (let i = P.firstNode; i <= P.lastNode; i++) {
-      const own = pn.view.local.has(i) ? i : yarnPrev(g, i) ?? i;
-      for (const p of glob[i]) if (p < n && pieceOf[p] !== P.id) pair(own, p);
+    // joined sides corner to corner: side a of P (corners a, a + 1) faces side b of Q reversed
+    for (const j of sideJoins(pieces, P.id)) {
+      const qn = nets[j.other];
+      if (!done.has(j.other) || !qn?.ref || !pn.corners || !qn.corners) continue;
+      const na = pn.corners.length, nb = qn.corners.length;
+      if (j.side < 1 || j.side > na || j.otherSide < 1 || j.otherSide > nb) continue;
+      const a0 = pn.corners[j.side - 1].vertex, a1 = pn.corners[j.side % na].vertex;
+      const b0 = qn.corners[j.otherSide - 1].vertex, b1 = qn.corners[j.otherSide % nb].vertex;
+      if (!a0 || !a1 || !b0 || !b1) continue;
+      A.push(a0, a1);
+      B.push(applyRigid(qn.ref, b1[0], b1[1]), applyRigid(qn.ref, b0[0], b0[1]));
     }
-    for (let i = 0; i < n; i++) {
-      if (!seam[i] || glob[i].length < 2) continue;
-      const [a, b] = glob[i];
-      if (pieceOf[a] === P.id && pieceOf[b] !== P.id) pair(a, b);
-      else if (pieceOf[b] === P.id && pieceOf[a] !== P.id) pair(b, a);
+    // else the join points themselves
+    if (A.length < 2) {
+      for (let i = P.firstNode; i <= P.lastNode; i++) {
+        const own = pn.view.local.has(i) ? i : yarnPrev(g, i) ?? i;
+        for (const p of glob[i]) if (p < n && pieceOf[p] !== P.id) pair(own, p);
+      }
+      for (let i = 0; i < n; i++) {
+        if (!seam[i] || glob[i].length < 2) continue;
+        const [a, b] = glob[i];
+        if (pieceOf[a] === P.id && pieceOf[b] !== P.id) pair(a, b);
+        else if (pieceOf[b] === P.id && pieceOf[a] !== P.id) pair(b, a);
+      }
     }
     const o = pn.net.outline;
     const pts: P2[] = [];
@@ -591,6 +606,21 @@ export function assemblyReference(g: Graph, pieces: Piece[], nets: (PieceNet | n
     ref.qx[i] = npMean(ps.map((p) => ref.qx[p])); ref.qy[i] = npMean(ps.map((p) => ref.qy[p])); ref.has[i] = 1;
   }
   return ref;
+}
+
+/** The joined side pairs of piece `id` (its own join-as-you-go joins, and seams naming it), from `piece.joins`. */
+export function sideJoins(pieces: Piece[], id: number): { side: number; other: number; otherSide: number }[] {
+  const out: { side: number; other: number; otherSide: number }[] = [];
+  for (const Q of pieces) {
+    for (const j of Q.joins ?? []) {
+      if (j.point !== undefined) continue;
+      if (Q.role === 'seam' || Q.id === id) {
+        if (j.piece === id) out.push({ side: j.side, other: j.to, otherSide: j.toSide });
+        else if (j.to === id) out.push({ side: j.toSide, other: j.piece, otherSide: j.side });
+      }
+    }
+  }
+  return out;
 }
 
 export function cornerPoint(X: ArrayLike<number>, Y: ArrayLike<number>, ids: number[]): P2 {

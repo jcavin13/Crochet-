@@ -216,6 +216,11 @@ export interface ChartPiece {
   bounds: Bounds;
   shape: 'polygon' | 'circle' | 'rows' | 'fan' | 'none';
   n: number;
+  /** the piece's global rounds and nodes (inclusive; −1 when it has none) */
+  firstRound: number;
+  lastRound: number;
+  firstNode: number;
+  lastNode: number;
   /** Round outlines of the piece in local coordinates (the low-zoom glyph): global round index and path. */
   edges: { round: number; d: string }[];
 }
