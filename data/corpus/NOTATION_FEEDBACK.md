@@ -295,3 +295,114 @@ was expressible only because "picot ch" there is a chain loop with picots on it.
 3. `trtr` (UK triple treble) still compiles to US dtr, so nothing taller is available (item 5);
    no transcribed pattern needed it, but Priscilla's "lt" (thread over three times) and "qt" and
    Dillmont's quadruple to septuple trebles would.
+
+---
+
+# Vintage transcription, batch 2 (2026-12-04)
+
+Gathered while adding 9 more `vintage-*` files (7 single pieces, 2 projects in
+`data/corpus/projects/`) now that multi-piece patterns exist (spec/project.md). 97 pieces were
+judged in 6 books; the ledger with every status is in `VINTAGE_NOTES.md` ("Candidate ledger, batch
+2"). Every example was checked with `app/scripts/check.ts` on 2026-12-04.
+
+## What still blocks vintage patterns, ranked (pieces blocked in batch 2)
+
+| Rank | Gap | Pieces | Original sentence |
+|---|---|---|---|
+| 1 | J1 joins that are only drawn (free arrangements) | 11 | Beeton, all ten d'oyleys: "When all these pieces are done, join them as shown in the engraving, sewing them firmly together"; Stars in Crochet: "Join the stars by a few stitches, as seen in the illustration" |
+| 2 | V7 non-crochet base (linen, braid, cord, a winding) | 8 | Kerzman fringe: "Wind the thread 20 times around a knitting needle ... Work 31 t. around the winding"; Priscilla Fig. 88: "linen centre about 3 1/2 inches" |
+| 2 | V6 description instead of instructions | 8 | Fig. 81: "d over each st, widening enough to keep work perfectly flat"; Clark No. 200: "Sometimes putting 2 doubles in one st, so there will be 38d in 5th row" |
+| 4 | V2 working into an earlier round | 7 | Beeton D'Oyley 1, No. 2: "Round 3: 1 double crochet over the double crochet in 1st round"; Daisy couvrette: "Work at the back of the last row, behind the petals"; Fig. 57: "d joined (over 9 ch) in t of 5th round" |
+| 5 | V9 other side of chains made in an earlier round | 5 | Beeton D'Oyley 5, No. 4: points "8 chain, miss the 1st, and work into successive loops ...", then Round 4 "work the other side of the point to correspond" |
+| 6 | V8 into a picot | 3 | Beeton No. 276: "1 long stitch into the loop formed with the 5 chain"; Fig. 36: "2 picots of one wheel to 2 picots on the next wheel" |
+| 7 | J3 joins along part of a side, or several join points to one neighbour | 2 | Fig. 88: "join to first medallion ... repeat the 2 ch, joining alternately to the 5 ch loops until the last loops before the next rays are joined"; 1888 wheel tidy: "these wheels are joined together by the 3 leaves on last row", the filler "s. c. to leaf on the wheel" eight times round 4 wheels |
+| 8 | J2 circles sewn at touch points; touch points every 30° only | 1 (+1 variant) | Beeton No. 276: "120 circles sewn together like the engraving"; "If a round couvrette is wished ... sew 8 circles round the centre one" (8 neighbours = 45°, not a multiple of 30°) |
+| 9 | V3 single chains | 1 | Clark No. 240: "Chain 204. Ch6, miss 2, tr in 3rd st" |
+
+Joins themselves are no longer the main blocker: of the batch-1 "V1" candidates, the ones that join
+whole sides were transcribable (1888 No. 19x, four squares "slip stitch together"; Fig. 93 one row).
+What stops the rest is J1 (no stated geometry), J3 (part of a side) and J2 (sewing at points).
+
+## J4. The vintage join-as-you-go is not the notation's rule (Fig. 93)
+
+Fig. 93 joins a new square medallion along a solid side of 14 trebles with **two** slip stitches,
+and keeps all eight chains of each corner loop: "Ch 4, join with sl to middle of 8 ch on first
+medallion, ch 4, miss one mesh, 5 t over next mesh, join to corresponding st on first medallion,
+4 t over next mesh, join to corresponding st ..., 5 t over next mesh, ch 4, join with sl to middle
+of 8 ch". The high-level `joining side a to side b of P` would join after every one of the 14
+stitches and replace a corner chain by the slip stitch (spec/project.md 4). So every joined copy
+had to be written out as its own `piece` with explicit joins (`along side 1 of Medallion 1, sl st
+in 3rd sp of it, …, sl st in 33rd st of it, …`), six full definitions for six identical motifs.
+Suggestions: (a) a join pattern on the `make` line, e.g. `joining side 3 to side 1 of Medallion 1
+(at corners and after the 5th and 9th st)`, or a `join: every 5th st` style option; (b) corner
+joins that keep the chains (`ch 4, sl st, ch 4` in an 8-chain loop) as an option of the rule.
+Not expressible either, but not the notation's fault: the text never says what happens at a corner
+where two joined sides meet, so only a strip (each medallion joined on one side) is faithful.
+
+## J5. Compiler and checker behaviour met (minimal repros, checked 2026-12-04)
+
+1. **A square whose corners are bare chain arcs is read as a circle, silently inside a project.**
+   Fig. 93's corners are "ch 8, miss one mesh" (no stitch group in the corner):
+   ```
+   title: r
+   piece Square:
+   shape: square
+   Rnd 1: ch 4, join to form ring, ch 3 (counts as dc), 11 dc in ring, join. (12)
+   Rnd 2: ch 3 (counts as dc), dc in next 2 sts, ch 5, *dc in next 3 sts, ch 5* x3, join. (12 dc, 4 ch-5 sps)
+   assembly: grid 2 x 1 of Square, joined as you go.
+   → error E_SYNTAX assembly: a grid needs squares (or rectangles), but Square is a circle.
+   ```
+   As a single-piece file the same rounds give `W_SHAPE` ("no 4 corners stand out"), but inside a
+   `piece` definition joined with explicit `along side … of …` joins there is no diagnostic at all:
+   the declared shape is dropped and the piece has one side and 12 touch points. Fig. 93 is
+   therefore written without `shape:` and its explicit joins count places along the neighbour's
+   whole last round ("33rd st of it"). The chart then lays the medallions out as circles, and
+   `src/core/chart/assembly.test.ts` ("join stitches lie on the shared edge") fails for
+   `projects/vintage-priscilla-square-medallion-strip.cro` (a join stitch ends 22 mm from its
+   target). Suggestion: a corner may be a chain arc that spans a missed space (the arc's middle as
+   corner target), at least when `shape:` is declared.
+2. **Corners are lost through a round whose corners are bare chains.** In 1888 No. 19x the 8th
+   row goes "Around the corner chain 5" (no stitch in the corner space) and the 9th row puts
+   (dtr, ch 3, dtr) in that chain. With `shape: square` alone the grid assembly says "Square is a
+   circle"; with `shape-from: Rnd 9` the project compiles cleanly, but the definition compiled on
+   its own then warns: `W_SHAPE declared square but the rounds repeat 24 times, so the flatness
+   check, chart and 3D view judge it as a square (detected)`: a warning that contradicts itself.
+   (A small square with the same structure, `ch 5` bare corners then `(2 dc, ch 3, 2 dc)` corner
+   groups, is detected correctly, so the trigger is probably the 24 fans of the last round.)
+3. **The printer drops the `(loop)` note**, so `ch 5 (loop)` round-trips to a turning chain:
+   ```
+   Rnd 1: mr, 12 sc in ring, join. (12)
+   Rnd 2: ch 5 (loop), sk next st, *sc in next st, ch 5, sk next st* x5, sc in next st, join. (6 sc, 6 ch-5 sps)
+   print(ast, {terms: 'UK'}) → "Rnd 2: ch 5, miss 1 st, *dc in next st, ch 5, miss 1 st* x5, …"
+   → recompiled: E_COUNT_MISMATCH Rnd 2: pattern says 6 ch-5 sps but the round makes 5 ch-5 sps.
+   ```
+   `src/core/project/project.test.ts` (corpus projects round-trip) fails on
+   `projects/vintage-white-tidy-four-squares.cro` for this reason (its 9th row opens with
+   "Chain 5, double treble crochet into the next hole"). The single-piece corpus test would fail
+   the same way for any `data/corpus/*.cro` that used `(loop)`.
+4. `src/core/project/project.test.ts` asserts "has 4 project patterns"; with the two vintage
+   projects there are 6.
+5. `ch 5 (loop)` at the start of a round followed by `join` closes the round with a slip stitch
+   into the round's first *stitch* (the first dtr, after the loop), not into the base of the
+   loop: the opening loop then hangs from the previous round's join and the closing slip stitch
+   spans one more group than the crocheter's. Same stitches and counts; the anchor differs.
+
+## J6. Originals that are internally inconsistent (batch 2)
+
+Not notation gaps; listed so nobody "fixes" them silently. Beeton D'Oyley 1, No. 11 (Round 3 "miss
+2 loops" over 20 stitches); D'Oyley 4, No. 5 (Round 4 "miss 3 loops" over 51); D'Oyley 7, No. 1
+(Round 5 "miss 2 loops" over 88); D'Oyley 9, No. 2 (Round 2 makes 32 on 30); Priscilla Fig. 79A
+(Round 11 "miss 2, t over next" over 242, and Fig. 79B built on it); 1888 No. 19x border (its 1st
+row makes groups of 3 trebles, its 2nd row needs runs of 5 stitches), and the same tidy's 2d row
+prints "chain 5" at one corner where the other three have "chain 3" (kept as printed in the file).
+
+## J7. Smaller points
+
+* **A new rule worked as hoped**: `ch N (loop)` let 1888 No. 19x's 9th row open exactly as printed;
+  colour changes per round (`Rnd 2 (B):`) carried the three-shade 1888 cosy rosette.
+* Batch-1's 13 rotated rounds were **not** rewritten to `ch N (loop)` in this batch: given item J5.3
+  (the printer drops the note) the rewrite would break the corpus round-trip test.
+* Spiral rounds that should begin "into the 2 chain" of a round whose first space is a 4-chain
+  (Beeton D'Oyley 6, No. 4, Round 3) or with "a stitch of double crochet into the 1 chain" before
+  the petal (D'Oyley 9, No. 3, Round 4) were rotated (V4/V9 "spiral starting at an offset", still
+  open).

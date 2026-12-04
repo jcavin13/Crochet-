@@ -63,6 +63,27 @@ interface Planned {
   /** Index into spec.rounds of the user round this was made for (transitions: the round they serve). */
   source: number;
   autoReason?: GeneratedRound['autoReason'];
+  /** Multi-round layers: this round's index within the layer and the layer's number of rounds. */
+  step?: number;
+  span?: number;
+}
+
+/** The fixed parameters of round `step` of a layer: the shared ones, with `key@step` pins applied. */
+export function stepParams(params: RoundParams | undefined, step = 0): RoundParams {
+  const out: RoundParams = {};
+  if (!params) return out;
+  for (const [k, v] of Object.entries(params)) if (!k.includes('@')) out[k] = v;
+  for (const [k, v] of Object.entries(params)) {
+    const at = k.indexOf('@');
+    if (at > 0 && Number(k.slice(at + 1)) === step) out[k.slice(0, at)] = v;
+  }
+  return out;
+}
+
+/** Rounds a layer makes (1 for a single-round motif). */
+export function spanOf(rs: RoundSpec): number {
+  const m = MOTIFS[rs.motif];
+  return Math.max(1, m?.span ? m.span(rs.params ?? {}) : 1);
 }
 
 const NUMBER_WORDS = ['', '', '', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve',
@@ -176,17 +197,20 @@ function planOnce(spec: DoilySpec, params: ParamSet, overrides: Map<number, numb
     offRounds && total - 1 - userIndex < offRounds && !auto ? (target.shape === 'ruffle' ? 'ruffle' : 'cup') : 'flat';
 
   /** Every candidate of a round, scored (lower is better). */
-  const scoreAll = (rs: RoundSpec, aim: GeneratedRound['aim'], ifc: Iface, st: FlatState, index: number, prev?: { motif: MotifId; params: RoundParams }): Scored[] => {
+  const scoreAll = (rs: RoundSpec, aim: GeneratedRound['aim'], ifc: Iface, st: FlatState, index: number, prev?: { motif: MotifId; params: RoundParams }, step = 0, span = 1): Scored[] => {
     const n = reps;
     const ctx: MotifCtx = {
       prev: ifc, repeats: n, index, heights, lacy, prevMotif: prev?.motif, prevParams: prev?.params, params,
       ...(spec.mode === 'mandala' ? { mandala: true, r: target.shape === 'flat' ? st.r : undefined } : {}),
+      ...(span > 1 ? { step, span } : {}),
     };
     const out: Scored[] = [];
-    for (const c of MOTIFS[rs.motif].candidates(ctx, rs.params ?? {})) {
+    const motif = MOTIFS[rs.motif];
+    for (const c of motif.candidates(ctx, stepParams(rs.params, step))) {
       const entries = sectorEntries(c.ops);
       if (!entries.some((e) => e.kind === 'st')) continue;
-      const p = predictRound(entries, n, index === 0 ? startState(params, c.ringChains ?? 0) : st, params);
+      const judged = motif.flatEntries ? motif.flatEntries(entries, c.ops) : entries;
+      const p = predictRound(judged, n, index === 0 ? startState(params, c.ringChains ?? 0) : st, params);
       let pref = 0;
       for (const [k, v] of Object.entries(rs.prefer ?? {})) if (k in c.params && c.params[k] !== v) pref += 1;
       out.push({ c, p, s: scoreOf(p, aim, amount) + 0.1 * (c.cost + pref), entries });
@@ -195,22 +219,23 @@ function planOnce(spec: DoilySpec, params: ParamSet, overrides: Map<number, numb
   };
 
   /** The round that will follow this one (for the one-step lookahead). */
-  const following = (userIndex: number, auto: boolean): { rs: RoundSpec; aim: GeneratedRound['aim'] } | undefined => {
+  const following = (userIndex: number, auto: boolean, step = 0, span = 1): { rs: RoundSpec; aim: GeneratedRound['aim']; step: number; span: number } | undefined => {
+    if (!auto && step + 1 < span) return { rs: user[userIndex], aim: aimFor(userIndex, false), step: step + 1, span };
     for (let j = auto ? userIndex : userIndex + 1; j < total; j++) {
       const r = user[j];
-      if (MOTIFS[r.motif] && r.motif !== 'centre') return { rs: r, aim: aimFor(j, false) };
+      if (MOTIFS[r.motif] && r.motif !== 'centre') return { rs: r, aim: aimFor(j, false), step: 0, span: spanOf(r) };
     }
     return undefined;
   };
 
-  const place = (rs: RoundSpec, auto: boolean, userIndex: number, autoReason?: GeneratedRound['autoReason']): boolean => {
+  const place = (rs: RoundSpec, auto: boolean, userIndex: number, autoReason?: GeneratedRound['autoReason'], step = 0, span = 1): boolean => {
     const aim = aimFor(userIndex, auto);
     const prev = planned[planned.length - 1];
-    const list = scoreAll(rs, aim, iface, state, planned.length, prev);
+    const list = scoreAll(rs, aim, iface, state, planned.length, prev, step, span);
     if (!list.length) return false;
     // one-step lookahead: among the best few distinct candidates, rank by own score plus the best
     // score the next round can reach on top of it
-    const nxt = following(userIndex, auto);
+    const nxt = following(userIndex, auto, step, span);
     const ranked: { cand: Scored; comb: number }[] = [];
     const seen = new Set<string>();
     for (const cand of list) {
@@ -221,9 +246,9 @@ function planOnce(spec: DoilySpec, params: ParamSet, overrides: Map<number, numb
       let comb = cand.s;
       if (nxt) {
         const ifc = ifaceOf(cand.entries);
-        const tr = transitionFor(nxt.rs.motif, ifc, spec.mode);
+        const tr = nxt.step === 0 ? transitionFor(nxt.rs.motif, ifc, spec.mode) : null;
         const look = tr ? { motif: tr } : nxt.rs;
-        const nl = scoreAll(look, tr ? 'flat' : nxt.aim, ifc, cand.p.next, planned.length + 1, { motif: rs.motif, params: cand.c.params });
+        const nl = scoreAll(look, tr ? 'flat' : nxt.aim, ifc, cand.p.next, planned.length + 1, { motif: rs.motif, params: cand.c.params }, tr ? 0 : nxt.step, tr ? 1 : nxt.span);
         comb += nl.length ? nl[0].s : 100;
       }
       ranked.push({ cand, comb });
@@ -237,7 +262,7 @@ function planOnce(spec: DoilySpec, params: ParamSet, overrides: Map<number, numb
     const before = state;
     iface = ifaceOf(best.entries);
     state = best.p.next;
-    planned.push({ motif: rs.motif, params: best.c.params, auto, cand: best.c, pred: best.p, entries: best.entries, iface, aim, prevLead: lead, source: userIndex, autoReason, reps, before: planned.length === 0 ? startState(params, best.c.ringChains ?? 0) : before, doubled: pendingDouble || undefined });
+    planned.push({ motif: rs.motif, params: best.c.params, auto, cand: best.c, pred: best.p, entries: best.entries, iface, aim, prevLead: lead, source: userIndex, autoReason, reps, before: planned.length === 0 ? startState(params, best.c.ringChains ?? 0) : before, doubled: pendingDouble || undefined, ...(span > 1 ? { step, span } : {}) });
     pendingDouble = false;
     return true;
   };
@@ -271,12 +296,23 @@ function planOnce(spec: DoilySpec, params: ParamSet, overrides: Map<number, numb
       place({ motif: tr }, true, i, opens ? 'spaces' : tr === 'filler' ? 'stitches' : undefined);
       if (tr !== 'centre') warnings.push(`${MOTIFS[rs.motif].label} needs ${opens ? 'chain spaces' : 'stitches'} to work into, so a ${opens ? OPENER_WORDS[tr] : 'straightening'} round was added before it.`);
     }
-    if (place(rs, false, i)) continue;
+    const span = spanOf(rs);
+    const rest = () => {
+      // the further rounds of a multi-round layer
+      for (let step = 1; step < span; step++) {
+        if (!place(rs, false, i, undefined, step, span)) {
+          warnings.push(`${MOTIFS[rs.motif].label}: round ${step + 1} of ${span} could not be worked on the one before — the layer stops after ${step}.`);
+          break;
+        }
+      }
+    };
+    if (place(rs, false, i, undefined, 0, span)) { rest(); continue; }
     // no candidate fits this interface (e.g. alternating motifs on an odd number of spaces):
     // open the fabric with a mesh round (a moss round in a mandala) and try again
     const opener: MotifId = spec.mode === 'mandala' ? 'moss' : 'mesh';
-    if (place({ motif: opener }, true, i, 'fit') && place(rs, false, i)) {
+    if (place({ motif: opener }, true, i, 'fit') && place(rs, false, i, undefined, 0, span)) {
       warnings.push(`${MOTIFS[rs.motif].label} did not fit the round below, so a ${OPENER_WORDS[opener]} round was added before it.`);
+      rest();
       continue;
     }
     warnings.push(`Round ${i + 1} (${MOTIFS[rs.motif].label}): no way to work it here with these settings — skipped.`);
@@ -328,7 +364,10 @@ export function generateDoily(spec: DoilySpec, params: ParamSet, hooks: WriteHoo
   const shapeNote = spec.target && spec.target.shape !== 'flat'
     ? ` Intended shape: ${spec.target.shape === 'ruffle' ? 'ruffled edge' : 'bowl'} (last ${Math.max(1, spec.target.rounds ?? 2)} rounds deliberately ${spec.target.shape === 'ruffle' ? 'over' : 'under'}).`
     : ' Intended shape: flat.';
-  lines.push(`notes: ${spec.notes ? spec.notes + ' ' : ''}${planned.map((p) => MOTIFS[p.motif].label.toLowerCase()).join(', ')}.${shapeNote}`);
+  const credits = [...new Set(planned.map((p) => p.motif))].map((m) => MOTIFS[m]).filter((m) => m.credit)
+    .map((m) => `${m.label.toLowerCase()} after ${m.credit!.book}, ${m.credit!.year}, ${m.credit!.piece}`);
+  const creditNote = credits.length ? ` Vintage techniques: ${credits.join('; ')}.` : '';
+  lines.push(`notes: ${spec.notes ? spec.notes + ' ' : ''}${planned.map((p) => MOTIFS[p.motif].label.toLowerCase()).join(', ')}.${shapeNote}${creditNote}`);
   if (hooks.header) lines = hooks.header({ title, n, planned });
   lines.push('');
 
@@ -356,7 +395,8 @@ export function generateDoily(spec: DoilySpec, params: ParamSet, hooks: WriteHoo
   const flatness = pattern ? analyzeFlatness(pattern.graph, params) : undefined;
 
   const rounds: GeneratedRound[] = planned.map((p, i) => {
-    const f = flatness?.rounds[i];
+    // a pointed round (points pinned out when blocking) is judged by the solver's own measure
+    const f = MOTIFS[p.motif].judge === 'pointed' ? undefined : flatness?.rounds[i];
     const gr = pattern?.graph.rounds[i];
     return {
       number: i + 1, motif: p.motif, params: p.params, auto: p.auto || undefined, autoReason: p.autoReason, source: p.source,
@@ -364,9 +404,12 @@ export function generateDoily(spec: DoilySpec, params: ParamSet, hooks: WriteHoo
       class: f?.class ?? p.pred.cls, aim: p.aim, slackOnly: f?.slackOnly || undefined,
       stitches: gr?.stitchCount ?? p.entries.filter((e) => e.kind === 'st').length * p.reps,
       spaces: p.entries.filter((e) => e.kind === 'sp').length * p.reps,
-      message: f?.message ?? '',
+      message: f?.message ?? (MOTIFS[p.motif].judge === 'pointed'
+        ? `Rnd ${i + 1}: pointed round — the points are pinned out when blocking; judged by the chain between anchors (${p.pred.e >= 0 ? '+' : '−'}${Math.abs(Math.round(p.pred.e * 100))} %).`
+        : ''),
       text: roundLines[i],
       repeats: p.reps, entries: p.entries, rho: f?.rho ?? p.pred.rho, r: f?.r ?? p.pred.r, doubled: p.doubled,
+      ...(p.span ? { step: p.step, span: p.span } : {}),
     };
   });
   for (const r of rounds) {

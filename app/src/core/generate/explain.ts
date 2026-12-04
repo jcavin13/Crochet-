@@ -12,7 +12,7 @@
  * agree with the flatness check of the compiled pattern.
  */
 import { simConfig, stitchParam, type ParamSet } from '../params';
-import { planDoily, type Plan } from './generate';
+import { planDoily, stepParams, type Plan } from './generate';
 import { sectorEntries } from './emit';
 import { MOTIFS, type MotifCtx } from './motifs';
 import { predictRound, startState, type FlatState, type Prediction } from './predict';
@@ -76,6 +76,7 @@ function contextOf(spec: DoilySpec, params: ParamSet, plan: Plan, i: number): { 
   const ctx: MotifCtx = {
     prev: prevIface, repeats: p.reps, index: i, heights, lacy: spec.style?.lacy ?? 0.5,
     prevMotif: prev?.motif, prevParams: prev?.params, params,
+    ...(p.span ? { step: p.step ?? 0, span: p.span } : {}),
   };
   return { ctx, state: p.before };
 }
@@ -87,8 +88,10 @@ function bestPerValue(spec: DoilySpec, params: ParamSet, plan: Plan, i: number, 
   const out = new Map<string, { value: ParamValue; pred: Prediction; score: number }>();
   for (const c of MOTIFS[p.motif].candidates(ctx, fixed)) {
     if (!(key in c.params)) continue;
-    const entries = sectorEntries(c.ops);
-    if (!entries.some((e) => e.kind === 'st')) continue;
+    const entries0 = sectorEntries(c.ops);
+    if (!entries0.some((e) => e.kind === 'st')) continue;
+    const m = MOTIFS[p.motif];
+    const entries = m.flatEntries ? m.flatEntries(entries0, c.ops) : entries0;
     const st = i === 0 ? startState(params, c.ringChains ?? 0) : state;
     const pred = predictRound(entries, p.reps, st, params);
     const score = shapeScore(pred) + 0.01 * c.cost;
@@ -101,7 +104,7 @@ function bestPerValue(spec: DoilySpec, params: ParamSet, plan: Plan, i: number, 
 
 const userParams = (spec: DoilySpec, plan: Plan, i: number): RoundParams => {
   const p = plan.planned[i];
-  return p.auto ? {} : spec.rounds[p.source]?.params ?? {};
+  return p.auto ? {} : stepParams(spec.rounds[p.source]?.params, p.step ?? 0);
 };
 
 /** Why the solver chose each parameter of planned round `planIndex`. */
@@ -158,6 +161,17 @@ export function plainSentence(motif: string, prm: RoundParams, reps: number): st
     case 'scallops': return `${n('size')}-stitch ${n('form') === 'pointed' ? 'pointed' : 'rounded'} petals${Number(n('ch')) ? `, ch ${n('ch')} between` : ''}, ${Number(n('per')) * reps} around`;
     case 'granny': return `${n('size')}-dc groups, ch ${n('ch')} between, ${Number(n('per')) * reps} around`;
     case 'rim': return 'inc' in prm && prm.inc !== undefined ? `sc in every stitch, ${n('inc')} increase${Number(n('inc')) === 1 ? '' : 's'} per repeat` : `sc, ${n('fill')} per chain into the loops`;
+    // vintage layers (one sentence for the layer; multi-round layers describe their first round's numbers)
+    case 'covered': return 'fill' in prm ? `${n('fill')} ${n('st')} over each loop${Number(n('anchor')) ? ' and its anchor' : ''}` : 'picot' in prm && !('ch' in prm) ? `sc with a ch-${n('picot')} picot on every crest` : `ch ${n('ch')} loops, ${Number(n('per')) * reps} around, then covered`;
+    case 'net': return 'grow' in prm && !('ch' in prm) ? `sc in each loop, loops ${Number(n('grow')) === 0 ? 'the same length' : `${Number(n('grow')) > 0 ? '+' : '−'}${Math.abs(Number(n('grow')))} ch`}` : `ch ${n('ch')} loops, ${Number(n('per')) * reps} around`;
+    case 'wedges': return 'width' in prm ? `${n('width')}-${n('st')} wedges with ch ${n('ch')} loops between, ${reps} points` : `wedges ${Number(n('taper')) ? `narrowed by ${n('taper')}` : 'kept'}, one more loop between`;
+    case 'widen': return 'size' in prm ? `${n('size')} ${n('st')} in each loop, ch ${n('ch')} between` : 'close' in prm ? `closed with ${n('close')} in each gap` : 'widened with a V over each gap';
+    case 'picotloops': return `sc, ${n('picots')} ch-${n('picot')} picot${Number(n('picots')) === 1 ? '' : 's'} on ch ${n('ch')}${Number(n('mid')) ? ` (ch ${n('mid')} in the middle)` : ''}, ${Number(n('per')) * reps} loops`;
+    case 'trefoil': return `${n('st')} in each loop with ${n('picots')} ch-${n('picot')} picots, ch ${n('ch')} each side`;
+    case 'points': return `ch-${n('ch')} points up to ${n('tall')}, ${Number(n('per')) * reps} around`;
+    case 'gathered': return `${n('base')}${n('legs')}tog, ch ${n('ch')} — ${Number(n('per')) * reps} clusters`;
+    case 'webarches': return 'fill' in prm ? `(${n('fill')} sc, ch-${n('picot')} picot, ${n('fill')} sc) over each chain, ch ${n('bar')} between` : `${n('st')} spokes with ch ${n('ch')}, ${Number(n('per')) * reps} around`;
+    case 'pointmesh': return `ch-${n('point')} point in every ${Number(n('every')) === 2 ? 'second' : 'third'} loop, ch ${n('bar')} bars`;
     case 'solid': case 'filler': case 'accent':
       return 'inc' in prm && prm.inc !== undefined
         ? `${n('st')} in every stitch, ${n('inc')} increase${Number(n('inc')) === 1 ? '' : 's'} per repeat${motif === 'accent' ? `, ${n('per')} ${n('kind')} per repeat` : ''}`
@@ -197,7 +211,7 @@ export function fixesFor(spec: DoilySpec, params: ParamSet, planIndex: number, p
   if (Object.keys(user).length) {
     // everything back on auto
     const sp: DoilySpec = { ...spec, rounds: spec.rounds.map((r, j) => (j === p.source ? { ...r, params: {} } : r)) };
-    const alt = planDoily(sp, params).planned.find((q) => q.source === p.source && !q.auto);
+    const alt = planDoily(sp, params).planned.find((q) => q.source === p.source && !q.auto && (q.step ?? 0) === (p.step ?? 0));
     if (alt && alt.pred.cls === 'flat' && Math.abs(alt.pred.e) <= tol()) {
       fixes.push({ key: '*', label: 'all', value: 'auto', text: 'Fix: put every number of this round back on auto', e: alt.pred.e, score: 4 });
     }

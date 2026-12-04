@@ -1,0 +1,32 @@
+Title:      No. 19x. Tidy (four squares slip-stitched together; the border is quoted but not transcribed)
+Book:       Instructions for Crochet Work. Illustrated (cover: A Lady's Book on Crochet Work)
+Author:     Mrs. Livetta White (editor)
+Year:       1888 ("Copyright: 1888"; title page "1888")
+Publisher:  Western Lace Manufacturing Co., 218 State Street, Chicago
+Section:    printed pp. 33-34 (PDF pp. 39-40), "No. 19x. Tidy"
+Source:     Internet Archive scan, identifier instructionsforc00whit (https://archive.org/details/instructionsforc00whit), supplied as a PDF by the repository owner; the PDF is not redistributed here
+Retrieved:  2026-12-04 (read from the owner-supplied PDF; OCR corrected against the page image rendered at 150 and 300 dpi)
+Public domain: published 1888 (before 1929)
+---
+No. 19x.
+TIDY.
+
+1st Row: Chain 4, join in a ring; chain 3, d. c. three times in ring; chain 3 d. c. 4 times in ring; chain 3, d. c. 4 times in ring; chain 3 d. c. 4 times into ring; chain 3 and join.
+
+2d Row: * Chain 3, d. c. into the first stitch, d. c. into each stitch on the preceding row; d. c. three times under the 3 chain on corner; chain 3, d. c. three times under the same 3 chain; d. c. into each stitch on preceding row; fill three in at corner; chain 5 [sic: every other corner, here and in the 9th row, has 3 chain], fill three in at same corner; d. c. into each stitch of preceding row, fill three in at corner; chain 3, fill three in at same corner; d. c. into each stitch of preceding row, fill three in at corner; chain 3, fill three in at same corner and join. Repeat from *, crochet around until you have 7 rows from center.
+
+8th Row: Join the thread in at corner, chain 4, treble crochet into next stitch, t. c. into next stitch, t. c. into next stitch; chain 3, t. c. into third stitch, t. c. into the next three stitches, making 4 trebles and 3 chains between. Around the corner chain 5 stitches, join.
+
+9th Row: Chain 5, double treble crochet into the next hole of 3 chain, 6 times. Double treble 6 times into the next hole. Repeat all around, at the corner you d. t. crochet into the corner; chain 3, d. t. crochet into same place. Make four squares, slip stitch together making a square tidy.
+
+BORDER.
+
+1st Row: Draw the thread in at corner on chain of 3, make 4 chains, treble crochet into same stitch twice; chain 4, t. c. into the three first stitches of the 6 d. t. crochet; * chain 4, t. c. into the three stitches between the 6 d. treble crochets; chain 4 and repeat from *. Join.
+
+2d Row: Chain 3, d. c. into same stitch 4 times; chain 5, s. c. into the next five stitches; * chain 5, d. c. into the 5th stitch 5 times; chain 5, s. c. into the next five stitches; chain 5 and repeat from *. Join.
+
+3d Row: Chain 4, treble crochet 5 times over the 5, d. c. on preceding row; *. Chain 7, make 3 s. c. over the 5. s. c. on preceding row; chain 7, make 5 trebles over the 5, d. c. on preceding row; chain 7 and repeat from *, join.
+
+4th Row: Make 1 s. c. over the 3, s. c. on preceding row; *. Chain 8, double treble crochet into the first stitch of trebles on preceding row; chain 4, s. c. back into the first stitch of chain, d. t. crochet into next stitch; chain 4, s. c. back into the 1st stitch of 4 chain, d. t. crochet into next stitch; chain 4, s. c. back into the first stitch of chain, d. t. crochet into next stitch; chain 4, s. c. back into the 1st stitch of chain, d. t. crochet into the last stitch of trebles on preceding row; chain 8, s. c. into stitch over the 3 s. c. on preceding row; chain 8 and repeat from *.
+
+[From the book's "Description of Terms Used in Crochet" (PDF pp. 11-12): Single Crochet (s. c.) = US sc; Double Crochet (d. c.) = US dc; Treble (t.) = cotton twice round = US tr; Double Double Crochet (d. d. c.) = cotton three times round = US dtr; Slip Stitch "is used in joining". The "double treble" of this pattern is not defined; read as US dtr, see the .cro notes.]

@@ -70,6 +70,16 @@ const EXPECTED: Record<string, string> = {
   // genuine: 15-fold to Rnd 14 (240 sts), then 48 ch-12 loops (48 = 3 · 16) → C3
   'vintage-priscilla-plate-doily-15': 'C3',
   'vintage-priscilla-star-medallion-8': 'C8',
+  // vintage batch 2 (2026-12-04; detected values recorded as they are)
+  'vintage-beeton-doyley-fan-rosette-6': 'D6',
+  'vintage-beeton-doyley-flower-4': 'D4',
+  'vintage-beeton-doyley-petal-5': 'D5',
+  // spiral rounds whose loops are anchored on the first dc of each petal: rotation without mirror
+  'vintage-beeton-doyley-petal-rosette-6': 'C6',
+  'vintage-beeton-doyley-picot-rosette-6': 'D6',
+  // 24 dtr with a chain after each, then 24-fold to the end; spiral rounds: no mirror
+  'vintage-beeton-doyley-wheel-24': 'C24',
+  'vintage-white-cosy-rosette-8': 'C8',
 };
 
 /** Files whose name's "-N" is not the order of the whole piece (see EXPECTED). */
