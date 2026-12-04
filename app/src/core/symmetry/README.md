@@ -10,7 +10,8 @@ symmetry panel and problems list, and the flatness assistant (which must not low
    (`ch 5` → `sp5`), every picot. Each stitch carries its anchors as *(round, element index,
    offset in a space)* plus the structural label of what it is worked into (`dc`, `sp5`, `ring`).
    Left out as artefacts of where a round starts: turning chains that do not count (a counting
-   one *is* its stitch, standing on its base), slip stitches before the first stitch (travel),
+   one *is* its stitch, standing on its base), slip stitches before the first stitch (travel; a round of chain loops and slip stitches
+   only keeps its slip stitches, the loops' anchors),
    slip stitches into the round's own stitches (the join), the chains of a chain ring.
    A beginning cluster (`ch 3, 2-dc cl in same sp`) is read as the full cluster when that is
    what the round's other clusters are.
@@ -26,11 +27,21 @@ symmetry panel and problems list, and the flatness assistant (which must not low
    that centre must be one of the round below's valid centres (kept modulo L/n, the reflection
    classes). Whole piece → `D_n`, else `C_n`.
 5. **Defects** ("almost symmetric"): for each round, the intended order is the piece's order
-   below it (or the next round's own order). The round's tokens (label + target labels + how far
+   below it (or the next round's own order; when the stray item also breaks the next round's
+   anchors, the own order of the first round above that repeats). The round's tokens (label + target labels + how far
    each leg advances) are covered greedily with copies of its most frequent length-p word
    (p = round(L/n)); one or a few stray stretches (a substitution, an extra or missing item, a
    displaced increase) are reported with their node ids, stitch numbers and a diff in words
-   ("one repeat has ch 4 where the others have ch 5"). The repaired labels are what the next
+   ("one repeat has ch 4 where the others have ch 5"; an item between n whole repeats: "there is
+   1 extra item (sc) between two repeats", which the rounds above see taken out). The whole
+   piece's order stays the strict one (an extra stitch makes it C1); the defect says how near it
+   is. The word length is L/n rounded, or — when one repeat is cut short or runs long by up to a
+   whole repeat less one item (a last repeat that stops where the round began) — the length whose
+   n − 1 copies cover all but that one stretch, so such a round is reported at the order of the
+   rounds round it. A stretch of another length is described by what lies between its common start
+   and end with a good copy: "one repeat lacks 11 items (11 sc)", "one repeat has ch 1, dc where
+   the others have ch 3", "1 extra item (sc)"; its stitch numbers run across the round's start
+   when it does ("near stitches 149–157 and 1"). The repaired labels are what the next
    round sees, so a typo is reported once, not again in the round above it.
 6. **Frame** for drawing: n sector boundaries on the outermost round's elements (through a
    mirror axis when dihedral, so sector 0 is one repeat bounded by mirrors) and 2n mirror

@@ -34,6 +34,8 @@ export interface FrameSpec {
   core: Pt[];
   /** Height of the core itself (0 for a border or a stadium; the inradius for a polygon from the centre). */
   a: number;
+  /** The rows' wave (a border round a ripple body): the course is moved up by z(x) as the rows are (layout.ts). */
+  wave?: { x: number[]; z: number[] };
 }
 
 export interface Frame {
@@ -215,7 +217,33 @@ export function framePath(spec: FrameSpec, h: number, digits = 3): string {
       pts.push(`${f(p.x + Math.cos(t) * o)} ${f(-(p.y + Math.sin(t) * o))}`);
     }
   }
+  if (spec.wave) {
+    // sheared with the rows: straight sides subdivided so they follow the zigzag
+    const P = pts.map((q) => q.split(' ').map(Number));
+    const dense: string[] = [];
+    for (let i = 0; i < P.length; i++) {
+      const [ax, ay] = P[i], [bx, by] = P[(i + 1) % P.length];
+      const m = Math.max(1, Math.ceil(Math.abs(bx - ax) / 0.3));
+      for (let j = 0; j < m; j++) {
+        const x = ax + ((bx - ax) * j) / m, y = ay + ((by - ay) * j) / m;
+        dense.push(`${f(x)} ${f(y - zOf(spec.wave, x))}`);
+      }
+    }
+    return `M${dense.join('L')}Z`;
+  }
   return `M${pts.join('L')}Z`;
+}
+
+/** z(x) of a wave (piecewise linear, constant beyond its ends). */
+function zOf(w: { x: number[]; z: number[] }, x: number): number {
+  const X = w.x, Z = w.z, m = X.length;
+  if (!m) return 0;
+  if (x <= X[0]) return Z[0];
+  if (x >= X[m - 1]) return Z[m - 1];
+  let i = 1;
+  while (i < m - 1 && X[i] < x) i++;
+  const t = (x - X[i - 1]) / (X[i] - X[i - 1] || 1);
+  return Z[i - 1] + (Z[i] - Z[i - 1]) * t;
 }
 
 function norm(p: { x: number; y: number }, q: { x: number; y: number }) {
@@ -233,5 +261,5 @@ export function frameOf(spec: FrameSpec): OffsetFrame {
 
 /** Height of the point (x, y) in the frame (its distance from the core, plus the core's own height). */
 export function frameHeight(spec: FrameSpec, x: number, y: number): number {
-  return frameOf(spec).height(x, y);
+  return frameOf(spec).height(x, spec.wave ? y + zOf(spec.wave, x) : y);
 }

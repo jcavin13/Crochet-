@@ -463,7 +463,7 @@ export function ProjectChart(props: ProjectChartProps) {
               {halos.map((h) => <path key={h.key} data-color={h.key} d={h.d} stroke={h.hex} />)}
             </g>
           )}
-          {!lod && ties && <path className="pc-ties" d={ties} />}
+          {!lod && ties && <path className="pc-ties" d={ties} style={{ strokeWidth: Math.round(0.055 * strokeK * 1000) / 1000 }} />}
           {!lod && glyphs && chunks.map((c) => {
             if (c.round > upto || (cull && !overlaps(c.box, cull))) return null;
             if (level) { let any = false; for (let i = c.from; i <= c.to && !any; i++) if (level[i]) any = true; if (!any) return null; }

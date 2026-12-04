@@ -1,0 +1,17 @@
+# Vintage transcription (public domain). Verbatim source: sources/vintage-beeton-doyley-mesh-wheel-8.txt
+title: D'Oyley No. 1, pattern No. 1: eight-fan wheel with a loop-mesh edge (Beeton's Book of Needlework)
+terms: UK
+yarn: Walter Evans and Co.'s Boar's Head cotton No. 20
+hook: not stated
+params: thread-10_1.5mm
+source: Beeton's Book of Needlework, Ward, Lock, and Tyler, London, 1870, p. 231, D'Oyley No. 1 (illustration 262), pattern No. 1 (Internet Archive krl00402947, PDF p. 253)
+license: Public domain (published 1870)
+notes: One of the motifs sewn together into D'Oyley No. 1; transcribed alone as a complete 7-round piece. Terminology: Beeton's own "Crochet Instructions" (pp. 185-192) name the stitches slip stitch, double stitch, long double, treble, long treble and double long treble, but the d'oyley patterns use the older English names "single crochet", "double crochet", "long" and "double long". Read as: single crochet = slip stitch (ss), double crochet = UK dc (US sc), long = UK treble (US dc; the Victorian "long stitch"), double long = UK double treble (US tr). The patterns never define "long" or "double long"; the reading follows the 1840s-1870s English usage and is an inference, not a definition found in the book (as in every Beeton file of the corpus). Kept in UK terms (dc, tr, dtr, ss, miss). Joins: Round 1 is united to its first stitch as printed; later rounds have no join and are worked as an unjoined spiral, the last closed with ss. Choices: (1) Round 1 "* 1 double crochet, 9 chain, repeat from * 7 times more, 1 double crochet, unite it to the 1st stitch" is kept literally: 8 dc with 9-chain loops, a 9th dc in the ring next to the first, then ss into the first dc (9 dc, 8 loops); the extra dc only closes the ring of loops and nothing later works into it. (2) Round 2 begins "3 single crochet up the 3 1st of the chain in last row" (slip stitches along the first 3 chains of the first loop, to start the fan above them): ss in the 1st, 2nd and 3rd chains of the first loop, then the first fan "into the loop of 9 chain" is worked into that same loop (`5 tr in same ch-9 sp`: after stitches into chains of a loop, "same sp" is the loop they belong to, notation 3.13; before that fix the travel stitches had to be left out, NOTATION_FEEDBACK batch 3, K2). (3) "Repeat" with no count is resolved by the 8 loops of Round 1; Round 5 "1 double crochet, 5 chain, miss 1 loop, repeat" over 88 dc gives 44 loops. Arithmetic: 9 dc + 8 ch-9; 40 tr + 8 ch-1; 8 tr + 8 ch-9; 88; 44 dc + 44 ch-5; 44 + 44 ch-5; 44 + 44 ch-5. Consistent apart from the extra dc of Round 1. confidence: medium
+Rnd 1: ch 8, ss in first ch to form ring, *dc in ring, ch 9* x8, dc in ring, ss in first st. (9 dc, 8 ch-9 sps)
+Rnd 2: ss in 1st ch of next ch-9 sp, ss in next 2 ch, 5 tr in same ch-9 sp, ch 1, *5 tr in next ch-9 sp, ch 1* x7. (40 tr, 8 ch-1 sps)
+Rnd 3: *tr in next ch-1 sp, ch 9* x8. (8 tr, 8 ch-9 sps)
+Rnd 4: *11 dc in next ch-9 sp* x8. (88)
+Rnd 5: *dc in next st, ch 5, miss next st* x44. (44 dc, 44 ch-5 sps)
+Rnd 6: *dc in next ch-5 sp, ch 5* x44. (44 dc, 44 ch-5 sps)
+Rnd 7: *dc in next ch-5 sp, ch 5* x44, ss in first st. (44 dc, 44 ch-5 sps)
+Fasten off.

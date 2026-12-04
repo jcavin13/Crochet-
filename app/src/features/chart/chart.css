@@ -30,6 +30,10 @@
 .ch-alt path { stroke: var(--indigo); }
 .ch-alt path.f { fill: var(--indigo); stroke: none; }
 .ch-dim { opacity: 0.22; }
+/* a round worked behind (notation.md 3.13): a layer behind — lighter, stems dashed, its loops' course faint */
+.ch-behind { opacity: 0.5; }
+.ch-sym path.d { stroke-dasharray: 0.14 0.09; }
+.ch-behind-loops { fill: none; stroke: var(--ink-3, #8a8275); stroke-opacity: 0.45; stroke-width: 0.03; stroke-dasharray: 0.1 0.1; stroke-linecap: round; }
 .ch-ring { fill: none; stroke: var(--ink); stroke-width: 0.065; stroke-linecap: round; }
 
 .ch-band--alt { fill: var(--bg); opacity: 0.7; }
@@ -254,7 +258,7 @@
 .pc-seam { fill: none; stroke: var(--ink-3); stroke-width: 0.05; stroke-linecap: round; opacity: 0.6; }
 .pc-seam.is-jayg { stroke-dasharray: 0.2 0.14; }
 .pc-seam.pc-seam--fit, .pc-seam.pc-seam--ease, .pc-seam.pc-seam--pucker { stroke-width: 0.14; opacity: 0.55; stroke-dasharray: none; }
-.pc-ties { fill: none; stroke: var(--ink); stroke-width: 0.05; stroke-linecap: round; opacity: 0.75; }
+.pc-ties { fill: none; stroke: var(--ink); stroke-width: 0.055; stroke-linecap: round; opacity: 0.9; }
 .pc-lodjoins circle { fill: var(--ink); }
 .pc-ghostsym { opacity: 0.25; }
 .pc-ghostpiece { opacity: 0.35; }

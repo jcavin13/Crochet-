@@ -10,6 +10,7 @@
  * regenerated from the rotated positions, so an sc's × stays upright).
  */
 import type { Bounds, ChartLayout, ChartNode, ChartRound, Pt } from './types';
+import { waveZ } from './layout';
 
 const TAU = Math.PI * 2;
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -214,9 +215,11 @@ export function cornerView(layout: ChartLayout, o: { pad?: number } = {}): Wedge
   const right = row1 ? row1.labelAt.x > (xL + xR) / 2 : true;
   const wIn = Math.min(7.5, Math.max(3, (xR - xL) * 0.45));
   const hIn = Math.min(7, Math.max(3, (yB - yT) * 0.6));
+  // (a ripple's rows are drawn as zigzags: the corner moves with them)
+  const dz = layout.wave ? waveZ(layout.wave, right ? xR : xL) : 0;
   const box: Bounds = right
-    ? { minX: xR - wIn, maxX: xR + out + 0.3, minY: yB - hIn, maxY: yB + out + 0.3 }
-    : { minX: xL - out - 0.3, maxX: xL + wIn, minY: yB - hIn, maxY: yB + out + 0.3 };
+    ? { minX: xR - wIn, maxX: xR + out + 0.3, minY: yB - dz - hIn, maxY: yB - dz + out + 0.3 }
+    : { minX: xL - out - 0.3, maxX: xL + wIn, minY: yB - dz - hIn, maxY: yB - dz + out + 0.3 };
   const N = layout.nodes.length;
   const inside = new Uint8Array(N);
   const tol = 0.6;
@@ -236,7 +239,7 @@ export function cornerView(layout: ChartLayout, o: { pad?: number } = {}): Wedge
   // border rounds: numbered along the bottom side at the box's inner edge, half-way up each round
   for (const r of layout.rounds) {
     if (r.first < 0 || !r.border) continue;
-    labels.push({ x: right ? box.minX - 0.5 : box.maxX + 0.5, y: yB + (r.r0 + r.r) / 2, text: r.short });
+    labels.push({ x: right ? box.minX - 0.5 : box.maxX + 0.5, y: yB - dz + (r.r0 + r.r) / 2, text: r.short });
   }
   const pad = o.pad ?? 0.5;
   const b: Bounds = { minX: box.minX - pad, minY: box.minY - pad, maxX: box.maxX + pad, maxY: box.maxY + pad };

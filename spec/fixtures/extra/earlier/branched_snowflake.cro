@@ -1,0 +1,13 @@
+# Notation 3.13 example (original design, CC0): a six-arm snowflake whose arms have side branches
+# worked from the hook; after each branch the arm goes on down its chain spine. The round after
+# the arms is worked into the picots at the arm tips.
+title: Branched snowflake
+terms: US
+yarn: thread-10
+hook: 1.5mm
+source: original (notation.md 3.13 example)
+license: CC0-1.0
+
+Rnd 1: ch 6, join to form ring, ch 1, 12 sc in ring, join. (12)
+Rnd 2: *sc in next st, ch 9, ch-3 picot, sl st in 2nd ch from hook, sl st in next 2 ch, ch 4, sc in 2nd ch from hook, sc in next 2 ch, sl st in next 3 ch, ch 4, sc in 2nd ch from hook, sc in next 2 ch, sl st in next 2 ch, sc in next st* x6, join. (48 sts, 6 picot)
+Rnd 3: *sc in next picot, ch 9* x6, join, fasten off. (6 sc, 6 ch-9 sps)

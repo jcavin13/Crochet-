@@ -9,8 +9,9 @@
  *  - `detectPolygon(graph)`: a piece worked from the centre is drawn as a polygon when its corners
  *    are unambiguous: n corner groups (3 ≤ n ≤ 8), evenly spaced, in at least two rounds, with
  *    sides between them, in the last round and in most rounds from the first cornered one on.
- *    Circles (increases spread or staggered, two per place), doilies (no sides between the groups)
- *    and snowflakes (the last round is arms) stay circles.
+ *    Circles (increases spread or staggered, two per place), doilies (no sides between the groups),
+ *    snowflakes (the last round is arms) and rosettes of loops (groups round, or worked into, a
+ *    chain loop of `LOOP_CHAINS` or more: "(dc, ch 11, dc)" petals) stay circles.
  *  - `detectStadium(graph)`: a piece worked round both sides of a foundation chain.
  *  - Guided mode (`graph.shape`, the `shape:` header, notation.md 3.11): told n, the detector finds
  *    the n corners of every round as the best n-fold placement of the round's increase mass
@@ -115,6 +116,29 @@ export function detectStadium(g: Graph): boolean {
   return false;
 }
 
+/**
+ * A chain space this long inside a corner group, or under it, makes the group a loop (a rosette's
+ * petal), not a corner: real corners hold at most ch 5 across the corpus and the generators.
+ */
+export const LOOP_CHAINS = 7;
+
+/** Some corner group of round k has a chain space of ≥ LOOP_CHAINS chains inside it or is worked into one. */
+function loopGroups(g: Graph, k: number, cg: number[][]): boolean {
+  const long = g.spaces.filter((s) => s.kind === 'chsp' && s.chains.length >= LOOP_CHAINS);
+  if (!long.length) return false;
+  const longIds = new Set(long.map((s) => s.id));
+  const longChain = new Set(long.flatMap((s) => s.chains));
+  for (const ids of cg) {
+    const lo = ids[0], hi = ids[ids.length - 1];
+    if (long.some((s) => s.round === k && s.chains[0] > lo && s.chains[s.chains.length - 1] < hi)) return true;
+    for (const id of ids) {
+      const a = soleAnchor(g.nodes[id]);
+      if (a && ('space' in a ? longIds.has(a.space) : longChain.has(a.node))) return true;
+    }
+  }
+  return false;
+}
+
 /** Polygon worked from the centre, or null (see the module comment). */
 export function detectPolygon(g: Graph): PolygonInfo | null {
   if (g.shape) {
@@ -133,7 +157,7 @@ export function detectPolygonUnguided(g: Graph): PolygonInfo | null {
   const per: (number[][] | null)[] = rounds.map((R, k) => {
     if (k === 0 || R.first < 0 || R.kind !== 'round') return null;
     const cg = cornerGroups(g, k);
-    if (cg.length < 3 || cg.length > 8) return null;
+    if (cg.length < 3 || cg.length > 8 || loopGroups(g, k, cg)) return null;
     return evenWithSides(g, k, cg) ? cg : null;
   });
   const last = rounds.length - 1;

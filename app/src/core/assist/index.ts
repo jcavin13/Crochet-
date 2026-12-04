@@ -10,7 +10,7 @@
  *   updateCountAnnotations(text)           → rewrite "(N …)" counts to what the rounds make
  */
 import type { Diagnostic, Graph } from '../graph';
-import { analyzeFlatness, borderCornerGroups, cornerGroups, detectPolygon, detectStadiumRectangle, type FlatnessReport, type RoundClass, type RoundFlatness } from '../flatness';
+import { analyzeFlatness, borderCornerGroups, cornerGroups, detectPolygon, detectStadiumRectangle, verdictLabel, type FlatnessReport, type RoundClass, type RoundFlatness } from '../flatness';
 import { nodeCounts } from '../graph/targets';
 import type { BaseType, PatternAst } from '../notation';
 import { compilePattern, parse } from '../notation';
@@ -33,6 +33,8 @@ export interface FixOutcome {
   eMin: number;
   eMax: number;
   slackOnly: boolean;
+  /** Lies flat after blocking (v0.4: a little too full, within what pinning out takes up). */
+  afterBlocking: boolean;
   message: string;
 }
 
@@ -139,15 +141,25 @@ function keepsCorners(before: Graph, after: Graph, g: number, shape: RoundFlatne
 export interface AssistOptions {
   /** Suggestions per round (default 4). */
   max?: number;
-  /** Also try to make "flat only with loose loops" rounds truly flat (default true). */
+  /**
+   * Also try to make rounds that are flat only with loose loops / packed stitches, or only after
+   * blocking, flat as worked (default false: real doilies blocked flat are full of such rounds —
+   * spec/flatness.md v0.4 — so they are not faults; asked for one round they are still tried).
+   */
   loose?: boolean;
 }
 
-/** Does this round need the assistant: cup / ruffle, or flat only thanks to loose loops? */
-export function needsFix(r: RoundFlatness, loose = true): boolean {
+/**
+ * Does this round need the assistant: cup / ruffle — or, with `loose`, also a round that is flat only
+ * with loose loops / packed stitches or only after blocking?
+ */
+export function needsFix(r: RoundFlatness, loose = false): boolean {
   if (r.class === 'n/a') return false;
-  return r.class !== 'flat' || (loose && r.slackOnly);
+  return r.class !== 'flat' || (loose && (r.slackOnly || !!r.afterBlocking));
 }
+
+/** 0 lies flat as worked, 1 flat with loose loops / packed / after blocking, 2 cup or ruffle. */
+const rankOf = (r: RoundFlatness) => (r.class !== 'flat' ? 2 : r.slackOnly || r.afterBlocking ? 1 : 0);
 
 // ------------------------------------------------------------------------------------------------
 
@@ -334,8 +346,8 @@ function evaluate(c: Ctx, g: number, d: Draft, before: RoundFlatness): Evaluated
   const res = analyzeFlatness(graph, c.params).rounds[g];
   if (!res || res.class === 'n/a') return null;
   const dev = (r: RoundFlatness) => Math.abs(r.e);
-  const rank = res.class === 'flat' && !res.slackOnly ? 0 : res.class === 'flat' ? 1 : 2;
-  const beforeRank = before.class === 'flat' && !before.slackOnly ? 0 : before.class === 'flat' ? 1 : 2;
+  const rank = rankOf(res);
+  const beforeRank = rankOf(before);
   if (rank > beforeRank || (rank === beforeRank && dev(res) >= dev(before) - 0.02)) return null;
   const score = rank * 10 + Math.abs(res.e) * 10 + d.size * 0.25 + adjusted.length * 0.4 + (attention.length ? (hardBreak ? 40 : 4) : 0);
   return { draft: d, text: t, graph, adjusted, attention, details, attnRounds, res, rank, score };
@@ -344,6 +356,8 @@ function evaluate(c: Ctx, g: number, d: Draft, before: RoundFlatness): Evaluated
 const pct = (x: number) => `${x >= 0 ? '+' : '−'}${Math.round(Math.abs(x) * 100)}%`;
 
 function outcomeText(r: RoundFlatness): string {
+  if (r.class === 'flat' && r.afterBlocking) return `lies flat after blocking (${pct(r.e)})`;
+  if (r.class === 'flat' && verdictLabel(r) === 'flat (packed)') return `lies flat, stitches pushed together on the chain (${pct(r.e)} at full width)`;
   if (r.class === 'flat' && !r.slackOnly) return `lies flat (${pct(r.e)})`;
   if (r.class === 'flat') return `flat with loose loops (${pct(r.e)} at nominal loop length)`;
   return r.class === 'cup' ? `still cups, less (${pct(r.eMax)})` : `still ruffles, less (${pct(r.eMin)})`;
@@ -388,7 +402,7 @@ function finalize(c: Ctx, g: number, ev: Evaluated): FixSuggestion | null {
   return {
     round: g, roundLabel: R.label, change, label: makeLabel(R.label, change, ev.adjusted, outcomeText(ev.res), ev.attention),
     text, base: c.text, diff: makeDiff(c.text, text),
-    result: { class: ev.res.class, e: ev.res.e, eMin: ev.res.eMin, eMax: ev.res.eMax, slackOnly: ev.res.slackOnly, message: ev.res.message },
+    result: { class: ev.res.class, e: ev.res.e, eMin: ev.res.eMin, eMax: ev.res.eMax, slackOnly: ev.res.slackOnly, afterBlocking: !!ev.res.afterBlocking, message: ev.res.message },
     adjusted: ev.adjusted, attention: ev.attention, attentionDetails: ev.details, countsUpdated, compiles: !!final.pattern, order, size: ev.draft.size, score: ev.score,
   };
 }
@@ -435,7 +449,7 @@ export function suggestRoundFixes(text: string, round: number, params: ParamSet,
 export function suggestFixes(text: string, params: ParamSet, opts: AssistOptions = {}): RoundFixes[] {
   const c = prepare(text, params);
   if (!c) return [];
-  return c.flat.rounds.filter((r) => needsFix(r, opts.loose ?? true)).map((r) => {
+  return c.flat.rounds.filter((r) => needsFix(r, opts.loose ?? false)).map((r) => {
     const advice = cornerAdvice(r);
     return { round: r.round, label: r.label, flatness: r, suggestions: roundSuggestions(c, r.round, opts), ...(advice ? { advice } : {}) };
   });
@@ -469,7 +483,7 @@ export function fixAll(text: string, params: ParamSet, opts: AssistOptions = {})
   const warnBefore = new Set(compilePattern(text).diagnostics.filter((d) => d.severity === 'warning').map((d) => d.message));
   for (let g = 0; g < c.graph.rounds.length; g++) {
     const r = c.flat.rounds[g];
-    if (!r || !needsFix(r, opts.loose ?? true)) continue;
+    if (!r || !needsFix(r, opts.loose ?? false)) continue;
     const s = roundSuggestions(c, g, { ...opts, max: 3 }).find((x) => x.compiles && x.result.class === 'flat');
     if (!s) continue;
     const rep = repairUnworked(s.text, params);
@@ -488,7 +502,7 @@ export function fixAll(text: string, params: ParamSet, opts: AssistOptions = {})
     c = next;
   }
   const warnings = compilePattern(t).diagnostics.filter((d) => d.severity === 'warning' && !warnBefore.has(d.message)).map((d) => d.message);
-  return { text: t, steps, remaining: c.flat.rounds.filter((r) => needsFix(r, opts.loose ?? true)), warnings };
+  return { text: t, steps, remaining: c.flat.rounds.filter((r) => needsFix(r, opts.loose ?? false)), warnings };
 }
 
 // ------------------------------------------------------------------ "what should this round be"

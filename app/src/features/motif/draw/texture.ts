@@ -161,8 +161,10 @@ export function bandMarks(band: BandGeom, lod: Lod, minW = 0.3): Marks {
     case 'granny': {
       // per side: half a corner group, k groups, half a corner group; a gap (chain space) between
       // each, a big hole in each corner. The gaps are what makes a granny read as a granny.
-      const p = Math.max(minPitch * 1.6, t * 1.9);
-      const gapW = Math.max(minW * 1.5, p * 0.12), gapH = t * 0.7;
+      // small drawings (hatch): fewer, wider gaps cut right across the band, so it reads as separate
+      // blocks of colour (the clusters) — not as a row of small holes like mesh (issue M14)
+      const p = full ? Math.max(minPitch * 1.6, t * 1.9) : Math.max(minPitch * 2.1, t * 2.2);
+      const gapW = full ? Math.max(minW * 1.5, p * 0.12) : Math.max(minW * 2, p * 0.17), gapH = t * (full ? 0.7 : 0.96);
       if (!n) {
         const pts = along(0, rm, p);
         const c = pts.length;
@@ -230,8 +232,11 @@ export function bandMarks(band: BandGeom, lod: Lod, minW = 0.3): Marks {
       const s = Math.max(minW * 1.8, t * 0.36);
       for (const p of along(n, rm, Math.max(s + minW * 1.6, s * 1.55))) H.push(quad(p, p.x, p.y, s, s));
       for (const c of cornersOf(n, rm)) H.push(quad({ ...c }, c.x, c.y, s, s));
-      // the grid's row lines: a thin line along each edge of the row of holes
-      if (full) { D.push(outlinePath(n, rm - s * 0.75)); D.push(outlinePath(n, rm + s * 0.75)); darkW = Math.max(minW * 0.7, t * 0.03); }
+      // the grid's row lines: a thin line along each edge of the row of holes — drawn on small
+      // drawings too, where the "ladder" (rails and many small holes) is what tells mesh from granny
+      const rail = Math.min(s * 0.75, t * 0.46);
+      D.push(outlinePath(n, rm - rail)); D.push(outlinePath(n, rm + rail));
+      darkW = full ? Math.max(minW * 0.7, t * 0.03) : Math.max(minW * 0.85, t * 0.04);
       break;
     }
     case 'v': {
@@ -283,10 +288,15 @@ export function bandMarks(band: BandGeom, lod: Lod, minW = 0.3): Marks {
         const bx = p.x - p.nx * t * 0.32, by = p.y - p.ny * t * 0.32;
         const ax = bx - p.tx * half, ay = by - p.ty * half, cx = bx + p.tx * half, cy = by + p.ty * half;
         const tx = bx + p.nx * t * 0.95, ty = by + p.ny * t * 0.95;
-        H.push(`M${f2(ax)} ${f2(ay)}Q${f2(tx)} ${f2(ty)} ${f2(cx)} ${f2(cy)}Z`);
-        if (full) D.push(`M${f2(ax)} ${f2(ay)}Q${f2(tx)} ${f2(ty)} ${f2(cx)} ${f2(cy)}`);
+        if (full) {
+          // full size: the arch is a chain loop — a light crescent of hole under a thin arch line,
+          // not a solid dark scallop (issue M14: arches were heavy at full size)
+          const ix = bx + p.nx * t * 0.62, iy = by + p.ny * t * 0.62;
+          H.push(`M${f2(ax)} ${f2(ay)}Q${f2(tx)} ${f2(ty)} ${f2(cx)} ${f2(cy)}Q${f2(ix)} ${f2(iy)} ${f2(ax)} ${f2(ay)}Z`);
+          D.push(`M${f2(ax)} ${f2(ay)}Q${f2(tx)} ${f2(ty)} ${f2(cx)} ${f2(cy)}`);
+        } else H.push(`M${f2(ax)} ${f2(ay)}Q${f2(tx)} ${f2(ty)} ${f2(cx)} ${f2(cy)}Z`);
       }
-      darkW = Math.max(minW, t * 0.06);
+      darkW = Math.max(minW, t * (full ? 0.04 : 0.06));
       break;
     }
   }

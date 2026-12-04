@@ -175,7 +175,26 @@ def blocking_config(config: dict | None = None) -> dict:
     b.setdefault("fold_tol", 0.20)
     b.setdefault("search_steps", 6)
     b.setdefault("gtol", 1e-5)
+    b.setdefault("taut_strain", 0.02)
     return b
+
+
+def pin_pull(net, Y: np.ndarray, inc: np.ndarray, nodes: list, T: np.ndarray, c: np.ndarray) -> float:
+    """Mean outward pull of the pins (physics.md §7.3): dE/ds = sum over pins of dE/dx_pin . (T - c),
+    divided by the sum of the pins' distances |T - c| from the centre."""
+    if not nodes:
+        return 0.0
+    N = net.n_particles
+    both = inc[net.i] & inc[net.j]
+    I, J, L, k, sl = net.i[both], net.j[both], net.L[both], net.k[both], net.slack[both]
+    Z = np.zeros((N, 3))
+    Z[:, :2] = np.where(np.isnan(Y), 0.0, Y)
+    _, g = energy_and_grad(Z.ravel(), I, J, L, k / L, N, sl)
+    g = g.reshape(N, 3)
+    arm = T - c
+    dEds = float(np.sum(g[nodes, 0] * arm[:, 0] + g[nodes, 1] * arm[:, 1]))
+    tot = float(np.sum(np.hypot(arm[:, 0], arm[:, 1])))
+    return dEds / tot if tot > 0 else 0.0
 
 
 def solve_pinned(net, X0: np.ndarray, inc: np.ndarray, pinned: np.ndarray, gtol: float, maxiter: int = 20000):
@@ -367,46 +386,53 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
         rs = round_strains(net, Y, inc)
         judged = {r: v for r, v in rs.items() if r not in skip}
         rec = {"s": s, "Y": Y, "E": E, "converged": ok, "iters": it, "rounds": rs,
-               "compression": _compression(judged), "stretch": _stretch(judged)}
+               "compression": _compression(judged), "stretch": _stretch(judged),
+               "pull": pin_pull(net, Y, inc, nodes, T, c)}
         solves.append(rec)
         return rec
 
     tol = bc["compression_tol"]
     lo_s, hi_s = bc["s_min"], bc["s_max"]
+    # the pins are taut when each pulls outward with the force that stretches a chain by taut_strain
+    f_taut = float(load_sim_config()["k_course"] if config is None else config["k_course"]) * \
+        float(net.params.stiffness("ch")) * bc["taut_strain"]
+
+    def taut(r) -> bool:
+        return r["pull"] >= f_taut
+
+    def bisect(lo: float, hi: dict, ok) -> dict:
+        """The smallest tested s in (lo, hi.s] for which ok holds (search_steps halvings, each
+        warm-started from the nearest s where it holds)."""
+        for _ in range(bc["search_steps"]):
+            mid = 0.5 * (lo + hi["s"])
+            rm = solve(mid, hi["Y"], hi["s"])
+            if ok(rm):
+                hi = rm
+            else:
+                lo = mid
+        return hi
+
+    # 1. the natural size: the smallest s in [s_min, s_max] at which the pins are taut
     r1 = solve(1.0, None, 1.0)
-    if r1["compression"][0] <= tol:
-        best = r1
-        hi, lo = 1.0, lo_s
+    if taut(r1):
         rlo = solve(lo_s, r1["Y"], 1.0)
-        if rlo["compression"][0] <= tol:
-            best = rlo
-        else:
-            near = r1
-            for _ in range(bc["search_steps"]):
-                mid = 0.5 * (lo + hi)
-                rm = solve(mid, near["Y"], near["s"])
-                if rm["compression"][0] <= tol:
-                    hi, best, near = mid, rm, rm
-                else:
-                    lo = mid
+        natural = rlo if taut(rlo) else bisect(lo_s, r1, taut)
     else:
         rhi = solve(hi_s, r1["Y"], 1.0)
-        if rhi["compression"][0] > tol:
-            best = None
-        else:
-            best = rhi
-            lo, hi, near = 1.0, hi_s, rhi
-            for _ in range(bc["search_steps"]):
-                mid = 0.5 * (lo + hi)
-                rm = solve(mid, near["Y"], near["s"])
-                if rm["compression"][0] <= tol:
-                    hi, best, near = mid, rm, rm
-                else:
-                    lo = mid
+        natural = bisect(1.0, rhi, taut) if taut(rhi) else r1   # never taut: the reference size
+    # 2. the pin-out size s* >= the natural size at which no judged round is compressed beyond tol
+    if natural["compression"][0] <= tol:
+        best = natural
+    elif natural["s"] >= hi_s:
+        best = None
+    else:
+        rhi = solve(hi_s, natural["Y"], natural["s"])
+        best = None if rhi["compression"][0] > tol else bisect(natural["s"], rhi, lambda r: r["compression"][0] <= tol)
     g = net.graph
     shown = best if best is not None else solves[-1]
     cross = course_crossings(net, shown["Y"], inc)
-    folds = {r: c_ for r, c_ in cross.items() if c_[1] and c_[0] / c_[1] > bc["fold_tol"]}
+    # a round worked into a ring is reported, not judged (its stitches slide on the ring): its crossings neither
+    folds = {r: c_ for r, c_ in cross.items() if c_[1] and c_[0] / c_[1] > bc["fold_tol"] and r not in skip}
     lab = lambda r: g.rounds[r]["label"] if r >= 0 else "The piece"  # noqa: E731
     needed, need_round = 0.0, -1
     if best is None:
@@ -448,5 +474,5 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
         "pin_targets": c + (T - c) * shown["s"],
         "solves": [(r["s"], r["compression"][0], r["stretch"][0], r["iters"], r["converged"]) for r in solves],
         "converged": shown["converged"], "seconds": time.perf_counter() - t0,
-        "crossings": cross, "needed": needed, "needed_round": need_round,
+        "crossings": cross, "needed": needed, "needed_round": need_round, "natural": natural["s"],
     }

@@ -120,7 +120,9 @@ export const PRESETS: Preset[] = [
   {
     id: 'ruffle-rim',
     label: 'Ruffled rim',
-    blurb: 'A flat lace centre whose last two rounds are deliberately over-full, so the edge waves.',
+    // the over-full rounds are solid: extra fullness in fans or chain loops scallops the edge and
+    // blocks out flat (spec/flatness.md v0.4), only solid fabric really waves
+    blurb: 'A flat lace centre whose last two rounds are solid and deliberately over-full, so the edge waves.',
     spec: {
       symmetry: 12, title: 'Ruffled rim doily', target: { shape: 'ruffle', rounds: 2, amount: 0.15 },
       rounds: [
@@ -130,7 +132,8 @@ export const PRESETS: Preset[] = [
         { motif: 'shells', params: { alt: 1 } },
         { motif: 'mesh' },
         { motif: 'shells', params: { alt: 0, gap: 0 } },
-        { motif: 'fans', params: { form: 'scallop' } },
+        { motif: 'solid', params: { st: 'dc' } },
+        { motif: 'solid', params: { st: 'dc' } },
       ],
     },
   },

@@ -80,15 +80,55 @@ const EXPECTED: Record<string, string> = {
   // 24 dtr with a chain after each, then 24-fold to the end; spiral rounds: no mirror
   'vintage-beeton-doyley-wheel-24': 'C24',
   'vintage-white-cosy-rosette-8': 'C8',
+  // vintage batch 3 (2026-12-04; each checked against its printed source)
+  // Rnd 5 "1 long into the 1st double crochet" of each 9-st scallop: the loops hang off-centre → no mirror
+  'vintage-beeton-antimacassar-circle-8': 'C8',
+  'vintage-beeton-doyley-layered-rose-6': 'D6',
+  'vintage-beeton-doyley-loop-rose-5': 'D5',
+  // genuine, as printed and noted (choice 1): Round 1 "dc, 9 ch × 8, 1 dc, unite" leaves a 9th dc
+  // between two loops — reported as "Rnd 1 is 8-fold except near stitch 9: there is 1 extra item";
+  // the rest is 8-fold (Rnds 3–7 repeat 8 / 44 times)
+  'vintage-beeton-doyley-mesh-wheel-8': 'C1',
+  // each petal is worked back along its own chain and anchored at its far end: chiral, no mirror
+  'vintage-beeton-doyley-star-petals-8': 'C8',
+  // the printed piece is D11 ("join between 3rd and 4th d"), but the notation cannot work between
+  // two stitches (notation 3.13 "Not covered") and the file joins into the 4th of the 6 sc, half a
+  // stitch off-centre (notes choice 3): the graph is rotation-only
+  'vintage-clark-coaster-doily-11': 'C11',
+  // genuine, as printed and noted (choice 2): Rnd 2 opens "Ch. 5 d. c. into same stitch" (a ch-2 V)
+  // where the other eleven V's have ch 1 — reported as "Rnd 2 is 12-fold except near stitches 1–2"
+  'vintage-white-wheel-12': 'C1',
+  // vintage batch 4 (2026-12-04; each checked against its printed source)
+  // 7 points, each worked back along its own chain and finished up its other side: chiral, no mirror
+  'vintage-beeton-doyley-cone-star-7': 'C7',
+  // 12-fold centre (12 tr, 48 dc), then 6 points worked back along their chains: chiral → C6
+  'vintage-beeton-doyley-point-star-6': 'C6',
+  // genuine, as printed and noted (choices 5, 8, 9): 8-fold leaves to Rnd 9, but Rnd 7 "stops at
+  // the point of the last leaf" (its 11 sc down that leaf are not worked: "one repeat lacks 11
+  // items"), Rnd 10 closes its last loop with "ch 1, dc" (20 V's: 4-fold with the 8 leaves) and
+  // Rnd 11 ends in a slip stitch where its other repeats have sc — near-symmetry C4, strictly C1
+  'vintage-kerzman-leaf-rosette-8': 'C1',
+  // genuine, as printed and noted (choice 1): Rows 2 and 6 open "Chain 5" (dc + ch 2) where their
+  // repeats have ch 3 / ch 1; without them the 12-fold centre and the 20 leaves share a 4-fold repeat
+  'vintage-white-fringe-wheel-20': 'C1',
+  // genuine, as printed and noted (choices 6, 7): Row 8's opening "ch. 4" leaves a ch-1 space where
+  // the others are ch 2, and Row 9's first V "ch. 4 d. c. into same stitch" has ch 1 where the
+  // others have ch 2; otherwise 8-fold (two tiers of 8 leaves, 24 little leaves)
+  'vintage-white-mat-leaves-8': 'C1',
 };
 
 /** Files whose name's "-N" is not the order of the whole piece (see EXPECTED). */
 const NAME_ORDER_EXCEPTIONS = [
   'picot-coaster-24', 'solid-centre-lace-border-24', 'vintage-beeton-doyley-rosette-4', 'vintage-beeton-doyley-rosette-6',
   'vintage-beeton-doyley-star-16', 'vintage-priscilla-irish-doily-16', 'vintage-priscilla-plate-doily-15',
+  'vintage-beeton-doyley-mesh-wheel-8', 'vintage-white-wheel-12',
+  'vintage-kerzman-leaf-rosette-8', 'vintage-white-fringe-wheel-20', 'vintage-white-mat-leaves-8',
 ];
 /** Defects the analysis reports in corpus files (faithful copies of the original, see EXPECTED). */
-const EXPECTED_DEFECTS: Record<string, number> = { 'vintage-priscilla-irish-doily-16': 3 };
+const EXPECTED_DEFECTS: Record<string, number> = {
+  'vintage-priscilla-irish-doily-16': 3, 'vintage-beeton-doyley-mesh-wheel-8': 1, 'vintage-white-wheel-12': 1,
+  'vintage-kerzman-leaf-rosette-8': 3, 'vintage-white-fringe-wheel-20': 2, 'vintage-white-mat-leaves-8': 2,
+};
 
 describe('analyzeSymmetry on fixtures and corpus', () => {
   const files = [
@@ -130,6 +170,52 @@ describe('analyzeSymmetry on fixtures and corpus', () => {
     expect(sun.defects[0].round).toBe(7);
     expect(sun.defects[0].order).toBe(20);
     expect(sun.rounds[7].nearOrder).toBe(20);
+  });
+
+  it('reports the printed irregularities of the two vintage wheels as near-symmetry defects', () => {
+    const mesh = analyze(readFileSync(`${CORPUS}vintage-beeton-doyley-mesh-wheel-8.cro`, 'utf8')).report;
+    expect(mesh.defects.map((d) => d.message)).toEqual(['Rnd 1 is 8-fold except near stitch 9: there is 1 extra item (sc) between two repeats.']);
+    expect(mesh.rounds[0].nearOrder).toBe(8);
+    expect(mesh.rounds.slice(2).map((r) => r.order)).toEqual([8, 8, 44, 44, 44]);
+    const white = analyze(readFileSync(`${CORPUS}vintage-white-wheel-12.cro`, 'utf8')).report;
+    expect(white.defects.map((d) => d.message)).toEqual(['Rnd 2 is 12-fold except near stitches 1–2: one repeat has ch 2 where the others have ch 1.']);
+    // a last repeat cut short is reported at the order of the rounds round it, with what it lacks
+    // (not as a 2-fold round with a 150-item diff)
+    const leaf = analyze(readFileSync(`${CORPUS}vintage-kerzman-leaf-rosette-8.cro`, 'utf8')).report;
+    expect(leaf.defects.map((d) => d.message)).toEqual([
+      'Rnd 7 is 8-fold except near stitches 149–157 and 1: one repeat lacks 11 items (11 sc).',
+      'Rnd 10 is 4-fold except near stitch 41: one repeat has ch 1, dc where the others have ch 3.',
+      'Rnd 11 is 4-fold except near stitches 39 and 1: one repeat has sl st where the others have sc.',
+    ]);
+    const mat = analyze(readFileSync(`${CORPUS}vintage-white-mat-leaves-8.cro`, 'utf8')).report;
+    expect(mat.defects.map((d) => d.message)).toEqual([
+      'Rnd 8 is 8-fold except near stitches 1–2: one repeat has ch 1 where the others have ch 2.',
+      'Rnd 9 is 8-fold except near stitches 1–2: one repeat has ch 1 where the others have ch 2.',
+    ]);
+    const fringe = analyze(readFileSync(`${CORPUS}vintage-white-fringe-wheel-20.cro`, 'utf8')).report;
+    expect(fringe.defects.map((d) => d.message)).toEqual([
+      'Rnd 2 is 12-fold except near stitches 1–2: one repeat has ch 2 where the others have ch 3.',
+      'Rnd 6 is 4-fold except near stitches 1–2: one repeat has ch 2 where the others have ch 1.',
+    ]);
+  });
+
+  it('an extra stitch between two repeats is reported once (the round above is not blamed for its shift)', () => {
+    const { report } = analyze('title: t\nRnd 1: ch 6, join to form ring, *sc in ring, ch 5* x8, sc in ring, join. (9 sc, 8 ch-5 sps)\nRnd 2: *5 dc in next ch-5 sp, ch 1* x8, join. (40 dc, 8 ch-1 sps)\nRnd 3: *sc in next ch-1 sp, ch 7* x8, join.\n');
+    expect(report.defects).toHaveLength(1);
+    expect(report.defects[0].round).toBe(0);
+    expect(report.defects[0].order).toBe(8);
+    expect(report.defects[0].message).toBe('Rnd 1 is 8-fold except near stitch 9: there is 1 extra item (sc) between two repeats.');
+  });
+
+  it('a round of chain loops and slip stitches only keeps its slip stitches as anchors', () => {
+    // half a stitch off-centre (notes choice 3): rotation survives, the mirror does not
+    const coaster = analyze(readFileSync(`${CORPUS}vintage-clark-coaster-doily-11.cro`, 'utf8')).report;
+    expect(coaster.rounds[5].order).toBe(11);
+    expect(coaster.rounds[5].elements).toBe(44);
+    // the same round joined into the 3rd and 4th of each 6 alternately would be centred: the mirror is back
+    const centred = readFileSync(`${CORPUS}vintage-clark-coaster-doily-11.cro`, 'utf8').replace(/^Rnd 6:.*$/m,
+      'Rnd 6: sk next st of Rnd 4, *ch 5, sk next 2 sts, sl st in next st, sl st in next st, ch 5, sl st in next st of Rnd 4, sk next 2 sts* x10, ch 5, sk next 2 sts, sl st in next st, sl st in next st, ch 5, sl st in first st of Rnd 4. (22 ch-5 sps)');
+    expect(analyze(centred).report.group).toBe('D11');
   });
 
   it('reports per-round own and cumulative orders (bobble coaster: 12 → 6)', () => {
@@ -220,7 +306,8 @@ describe('defects: almost-symmetric rounds', () => {
     expect(hdc.defects[0].message).toBe('Rnd 8 is 6-fold except near stitches 23–24: one repeat has hdc where the others have sc.');
     const extra = analyze(fixture('flat_sc_circle').replace(/Rnd 8:.*$/m, 'Rnd 8: *6 sc, inc* x2, 5 sc, inc, inc, *6 sc, inc* x3.')).report;
     expect(extra.defects[0].order).toBe(6);
-    expect(extra.defects[0].message).toMatch(/^Rnd 8 is 6-fold except near stitches 18–26: one repeat has 1 extra item/);
+    // (the stray stitch itself: the second stitch of the inc that is not in the other repeats)
+    expect(extra.defects[0].message).toMatch(/^Rnd 8 is 6-fold except near stitch 2[3-6]: one repeat has 1 extra item \(sc\)\.$/);
     const moved = analyze(fixture('flat_sc_circle').replace(/Rnd 4:.*$/m, 'Rnd 4: *2 sc, inc* x2, sc, inc, 3 sc, inc, *2 sc, inc* x2.')).report;
     expect(moved.defects).toHaveLength(1);
     expect(moved.defects[0].round).toBe(3);

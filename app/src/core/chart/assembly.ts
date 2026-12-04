@@ -44,6 +44,8 @@ import type {
 const TAU = Math.PI * 2;
 /** The outline of a piece lies this far outside its last round's stitch tops (chart units). */
 export const EDGE_PAD = 0.3;
+/** Clearance of a piece's chains from a seam line (half a chain oval and a little). */
+export const SEAM_CLEAR = 0.3;
 /** Room between two pieces joined by a separate seam (the seam's stitches sit in it): core/project's. */
 export { SEAM_GAP } from '../project/layout';
 const gapOf = (method: string) => SEAM_GAP[method] ?? 0.7;
@@ -527,6 +529,29 @@ export function layoutProject(graph: Graph, params: ParamSet, opts: LayoutOption
     const t = Math.max(0, Math.min(1, ((p.x - l.p0.x) * d.x + (p.y - l.p0.y) * d.y) / L2));
     return { x: l.p0.x + d.x * t, y: l.p0.y + d.y * t };
   };
+  // chains of a piece that reach the seam line (a corner's chains either side of a join, which
+  // bulge round the corner): kept on their own side, clear of the neighbour across the join
+  for (const l of seams) {
+    const d = sub(l.p1, l.p0), L = len(d);
+    if (L < 1e-6) continue;
+    const u = { x: d.x / L, y: d.y / L }, nrm = { x: -u.y, y: u.x };
+    for (const pi of [l.a, l.b]) {
+      const v = views.get(pi);
+      if (!v) continue;
+      const c = centreOf(pi);
+      const side = Math.sign((c.x - l.p0.x) * nrm.x + (c.y - l.p0.y) * nrm.y) || 1;
+      for (const gid of v.nodes) {
+        const nd = nodes[gid];
+        if (!nd || nd.kind !== 'chain') continue;
+        const t = (nd.x - l.p0.x) * u.x + (nd.y - l.p0.y) * u.y;
+        if (t < -SEAM_CLEAR || t > L + SEAM_CLEAR) continue;
+        const sd = side * ((nd.x - l.p0.x) * nrm.x + (nd.y - l.p0.y) * nrm.y);
+        if (sd >= SEAM_CLEAR || sd < -0.6) continue;
+        const k = side * (SEAM_CLEAR - sd);
+        nd.x += nrm.x * k; nd.y += nrm.y * k; nd.cx += nrm.x * k; nd.cy += nrm.y * k;
+      }
+    }
+  }
 
   // 5. join-as-you-go slip stitches: on the seam line, a tie to the target
   const joins: ChartJoinMark[] = [];

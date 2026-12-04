@@ -28,6 +28,8 @@ export type Entry = (
    * stitch (a join-as-you-go slip stitch or a seam's end stitch)
    */
   | { kind: 'join'; node: number }
+  /** a picot, worked into as a target (notation.md 3.13); only in lists built `withPicots` */
+  | { kind: 'picot'; node: number }
 ) & {
   corner?: boolean;
   side?: number;
@@ -41,12 +43,16 @@ export function nodeCounts(n: Node): boolean {
   return typeCounts(n.type);
 }
 
-/** Target list of round `r` in that round's working order. */
-export function buildTargets(nodes: readonly Node[], spaces: readonly Space[], r: number, first: number, last: number): Entry[] {
+/**
+ * Target list of round `r` in that round's working order. `withPicots`: the round's picots are
+ * targets too (a round that works into picots, notation.md 3.13); without it the list is as in v0.1.
+ */
+export function buildTargets(nodes: readonly Node[], spaces: readonly Space[], r: number, first: number, last: number, withPicots = false): Entry[] {
   const items: { pos: number; e: Entry }[] = [];
   if (first >= 0) {
     for (let id = first; id <= last; id++) {
       if (nodeCounts(nodes[id])) items.push({ pos: id, e: { kind: 'stitch', node: id } });
+      else if (withPicots && nodes[id].type === 'picot') items.push({ pos: id, e: { kind: 'picot', node: id } });
     }
   }
   for (const s of spaces) {
@@ -81,7 +87,9 @@ export function entryMatches(e: Entry, unit: Unit, nodes: readonly Node[], space
     case 'join':
       return e.kind === 'join';
     case 'all':
-      return true;
+      return e.kind !== 'picot';
+    case 'picot':
+      return e.kind === 'picot' && (unit.chains === undefined || (nodes[e.node].chains ?? 3) === unit.chains);
     case 'stname': {
       if (e.kind !== 'stitch') return false;
       const n = nodes[e.node];
@@ -105,6 +113,7 @@ export function entryAnchor(e: Entry): Anchor {
     case 'rowEnd': return { node: e.node, part: 'side' };
     case 'base': return { node: e.node, part: 'base' };
     case 'join': return { node: e.node };
+    case 'picot': return { node: e.node };
   }
 }
 
@@ -292,5 +301,7 @@ export function unitNoun(unit: Unit, usName: (t: string) => string): string {
       return 'join';
     case 'all':
       return 'stitch or space';
+    case 'picot':
+      return unit.chains !== undefined ? `ch-${unit.chains} picot` : 'picot';
   }
 }

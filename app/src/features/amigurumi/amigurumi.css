@@ -32,7 +32,8 @@
 .ami-mirror { fill: none; stroke: var(--ink-3); opacity: 0.35; }
 .ami-target { fill: none; stroke: var(--ink); stroke-linejoin: round; stroke-linecap: round; pointer-events: none; }
 .ami-target-hit { fill: none; stroke: transparent; cursor: copy; touch-action: none; }
-.ami-realised { fill: none; stroke: var(--accent); stroke-linejoin: round; opacity: 0.85; pointer-events: none; }
+.ami-realised { fill: none; stroke: var(--accent); stroke-linejoin: round; stroke-linecap: round; opacity: 0.45; pointer-events: none; }
+.ami-band { fill: none; stroke: var(--indigo); opacity: 0.7; pointer-events: none; }
 .ami-dim line { stroke: var(--ink-3); }
 .ami-dim text { fill: var(--ink-2); font-family: var(--font-body); }
 .ami-handle { cursor: grab; touch-action: none; }
@@ -44,7 +45,8 @@
 .ami-legend { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-4); padding: var(--s-2) var(--s-3) 0; color: var(--ink-2); }
 .ami-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .ami-swatch { display: inline-block; width: 18px; height: 0; border-top: 2px solid var(--ink); }
-.ami-swatch--real { border-top: 3px solid var(--accent); }
+.ami-swatch--real { border-top: 6px solid color-mix(in srgb, var(--accent) 45%, transparent); }
+.ami-swatch--band { border-top: 2px dashed var(--indigo); }
 .ami-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
 .ami-editor-help { margin: var(--s-2) var(--s-3) var(--s-3); }
 
@@ -116,3 +118,17 @@
 .ami-details > summary { cursor: pointer; font-weight: 600; min-height: var(--tap); display: flex; align-items: center; color: var(--accent); }
 .ami-details[open] > summary { margin-bottom: var(--s-2); }
 .ami-yarnline { margin-top: var(--s-2); }
+
+/* ---- tips, gauge, schedule */
+.ami-tips { display: grid; gap: var(--s-2); padding: var(--s-2) var(--s-3) 0; }
+.ami-tips__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2); }
+.ami-cal { display: flex; flex-direction: column; gap: var(--s-3); }
+.ami-cal .ui-card__title { margin: 0; }
+.ami-cal p { margin: 0; }
+.ami-cal__head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
+.ami-cal__checks { margin: 0; padding-left: 1.2em; display: grid; gap: var(--s-2); }
+.ami-cal__band { margin: 0; padding-left: 1.2em; display: grid; gap: var(--s-1); }
+.ami-schedule__list { list-style: none; margin: 0 0 var(--s-3); padding: 0; display: grid; gap: var(--s-2); }
+.ami-schedule__list li { display: grid; grid-template-columns: 6.5em minmax(0, 1fr); gap: var(--s-2); font-size: var(--text-sm); align-items: baseline; }
+.ami-schedule__rnds { color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ami-schedule p { margin: 0; }

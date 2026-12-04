@@ -161,3 +161,31 @@
 .mo-tryjoin__chart > * { height: 100%; }
 .mo-tryjoin__rnd { font-family: var(--mono, ui-monospace, monospace); font-size: 0.78rem; overflow-wrap: anywhere; }
 .dz-results > .ui-button { justify-self: start; }
+
+/* ---- M7: yarn & hook on its own line under the toolbar; Size / Edge / Colours fold to one line */
+.mo-yarnrow { display: flex; align-items: center; gap: var(--s-2); padding: var(--s-1) var(--s-1) var(--s-1) var(--s-3); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.mo-yarnrow__label { display: inline-flex; align-items: center; gap: 6px; flex: none; font-size: var(--text-sm); font-weight: 600; color: var(--ink-2); }
+.mo-yarnrow__label svg { color: var(--accent); }
+.mo-yarnrow__select { flex: 1 1 auto; min-width: 0; min-height: var(--tap); }
+@media (max-width: 340px) { .mo-yarnrow__label > span { display: none; } }
+.mo-fold { padding: 0; }
+.mo-fold__head { list-style: none; display: flex; align-items: center; gap: var(--s-2); min-height: var(--tap); padding: var(--s-2) var(--s-3); cursor: pointer; }
+.mo-fold__head::-webkit-details-marker { display: none; }
+.mo-fold__title { font-weight: 700; flex: none; }
+.mo-fold__sub { flex: 1; min-width: 0; font-size: var(--text-sm); color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; display: inline-flex; justify-content: flex-end; align-items: center; gap: 4px; }
+.mo-fold__chev { flex: none; color: var(--ink-3); transition: transform var(--dur) var(--ease); }
+.mo-fold[open] .mo-fold__chev { transform: rotate(90deg); }
+.mo-fold__body { padding: var(--s-2) var(--s-3) var(--s-3); border-top: 1px solid var(--border); }
+.mo-fold__dots { display: inline-flex; align-items: center; gap: 3px; }
+.mo-fold__dots i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgb(0 0 0 / 0.15); }
+.mo-fold__dots span { margin-left: 4px; overflow: hidden; text-overflow: ellipsis; }
+.mo-p { margin: 0; }
+
+/* touch: every small button and segmented option on this page reaches 44 px */
+@media (pointer: coarse) {
+  .mo-page .ui-btn--sm, .mo-page .ui-seg__opt, .mo-page .dz-iconbtn { min-height: var(--tap); }
+  .mo-page .dz-iconbtn { min-width: var(--tap); }
+  .mo-page summary { min-height: var(--tap); }
+  .mo-dot { width: 40px; height: 40px; }
+}
+@media (max-width: 480px) { .mo-yarnrow .mo-wide { display: none; } }

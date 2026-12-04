@@ -23,8 +23,10 @@ def test_reference_record_is_current(name):
     assert diff(json.loads(path.read_text()), record(name, G.load(SRC[name]))) == []
 
 
-def test_three_vintage_references():
-    assert sorted(n for n in SRC if n.startswith("vintage_")) == ["vintage_kerzman_8", "vintage_rosette_8", "vintage_star_16"]
+def test_vintage_references():
+    assert sorted(n for n in SRC if n.startswith("vintage_")) == [
+        "vintage_cone_star_7", "vintage_kerzman_8", "vintage_loop_rose_5", "vintage_mat_leaves_8", "vintage_petal_rosette_6",
+        "vintage_rosette_8", "vintage_star_16", "vintage_star_petals_8"]
 
 
 @pytest.mark.parametrize("name", sorted(G.iter_fixture_names()))
@@ -42,7 +44,8 @@ def test_fixture_verdicts(name, want):
     assert block_flat(build_network(G.load(G.fixture_graph_path(name))))["verdict"] == want
 
 
-@pytest.mark.parametrize("name", ["vintage_kerzman_8", "vintage_rosette_8", "vintage_star_16"])
+@pytest.mark.parametrize("name", ["vintage_kerzman_8", "vintage_rosette_8", "vintage_star_16", "vintage_loop_rose_5",
+                                  "vintage_star_petals_8", "vintage_cone_star_7", "vintage_mat_leaves_8"])
 def test_vintage_doilies_block(name):
     """Real doilies that were made and blocked flat in 1870-1915."""
     res = block_flat(build_network(G.load(SRC[name])))
@@ -68,3 +71,64 @@ def test_partial_piece_pins_its_last_round():
     res = block_flat(net, upto_round=2)
     g = net.graph
     assert all(g.nodes[i]["round"] == 2 for i in res["pin_nodes"])
+
+
+def test_layered_tiers_and_pins():
+    """E2L (physics.md §7.1-7.2): a round worked behind starts a tier, stands on what it is worked
+    into, and the outermost tier is pinned at its points (its valleys lie under the tier in front)."""
+    from crolab.embedding import front_reach, pin_round, round_layers
+    net = build_network(G.load(SRC["vintage_star_petals_8"]))
+    behind, layer = round_layers(net.graph)
+    assert [r for r, b in enumerate(behind) if b] == [2, 4, 6, 8]
+    assert layer == [0, 0, 1, 1, 2, 2, 3, 3, 4, 4]
+    emb = reference_embedding(net)
+    assert embedding_issues(net, emb) == []
+    assert pin_round(net, emb) == 9
+    pins = select_pins(net, emb)
+    assert pins.repeats == 8 and not pins.valleys and front_reach(net, emb) > 0
+    # each behind round stands on its anchors: inside the petals of the round before it
+    g = net.graph
+    rad = lambda r: float(np.mean([math.hypot(*emb.P[i]) for i in g.round_nodes(r) if g.counts_as_stitch(i)]))
+    for r in (2, 4, 6, 8):
+        assert rad(r) < rad(r - 1)
+    # a piece without behind rounds is one tier
+    assert set(round_layers(build_network(G.load(SRC["vintage_rosette_8"])).graph)[1]) == {0}
+
+
+def test_leaves_second_side_mirrors_first():
+    """E4b (physics.md §7.1): stitches up the other side of a leaf's chain stand on the far side of its
+    midrib from the stitches down its return stitches; the edge is pinned by the seven points."""
+    net = build_network(G.load(SRC["vintage_cone_star_7"]))
+    g = net.graph
+    emb = reference_embedding(net)
+    assert embedding_issues(net, emb) == []
+    P = emb.P
+
+    def side(sp, i):
+        o, q = P[sp.base], P[sp.stem[-1]]
+        u = q - o
+        return float((u[0] * (P[i, 1] - o[1]) - u[1] * (P[i, 0] - o[0])) / math.hypot(*u))
+    checked = 0
+    for sp in net.spines:
+        stem, ret = set(sp.stem), set(sp.ret)
+        for nd in g.nodes:
+            if nd["round"] <= g.nodes[sp.stem[0]]["round"] or not nd["into"] or "node" not in nd["into"][0]:
+                continue
+            a = nd["into"][0]
+            if a.get("part") == "base" and a["node"] in stem:
+                assert side(sp, nd["id"]) < -1
+                checked += 1
+            elif a["node"] in ret:
+                assert side(sp, nd["id"]) > 1
+                checked += 1
+    assert checked == 7 * 4
+    pins = select_pins(net, emb)
+    assert pins.repeats == 7
+
+
+def test_leaf_round_standing_deep_is_behind():
+    """A round of leaves worked into round r - 3 (its return stitches on its own chains left out of the
+    test) starts a tier: the mat's second tier of leaves (Rnd 5)."""
+    from crolab.embedding import round_layers
+    behind, _ = round_layers(build_network(G.load(SRC["vintage_mat_leaves_8"])).graph)
+    assert [r for r, b in enumerate(behind) if b] == [4]

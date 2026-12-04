@@ -8,7 +8,7 @@ import { ConfirmDialog, IconButton, Page, PageHeader, Section, buttonClass } fro
 import { CounterScreen } from './CounterScreen';
 import { TallyScreen } from './Tally';
 import { CtrIcon } from './icons';
-import { INDEX_KEY, progressKey, removeIndexEntry, type CounterIndex } from './persist';
+import { INDEX_KEY, checkpointKey, progressKey, removeIndexEntry, type CounterIndex } from './persist';
 import './counter.css';
 
 export default function CounterPage() {
@@ -88,7 +88,7 @@ function Landing() {
         body="The saved position, round times and notes for this pattern are deleted from this device. The pattern itself stays."
         confirmLabel="Forget"
         danger
-        onConfirm={() => { if (forget) { void deletePersistent(progressKey(forget)); void removeIndexEntry(forget); } }}
+        onConfirm={() => { if (forget) { void deletePersistent(progressKey(forget)); void deletePersistent(checkpointKey(forget)); void removeIndexEntry(forget); } }}
         onClose={() => setForget(null)}
       />
     </Page>

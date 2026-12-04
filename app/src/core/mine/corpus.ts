@@ -39,6 +39,18 @@ export interface MinedRound {
   eMin: number;
   eMax: number;
   slackOnly: boolean;
+  /**
+   * The round (0-based index within the piece) every stitch of this round is worked into, when that
+   * is an earlier round than the one just before: a tier of loops worked behind the petals of the
+   * round before (`dc in next st of Rnd 3`, notation.md 3.13). Absent for ordinary rounds.
+   */
+  behind?: number;
+  /**
+   * The earlier round whose point chains this round works up the other side of (`in other side of
+   * next N ch`, notation.md 3.9): the second half of a leaf made in two rounds (a point chain
+   * worked back from the hook, then finished along its base side). Absent for ordinary rounds.
+   */
+  leaf?: number;
 }
 
 export interface MinedPiece { name: string; rounds: MinedRound[]; ringChains: number; order: number; group: string }
@@ -158,9 +170,65 @@ function minePiece(g: Graph, params: ParamSet, name: string): MinedPiece {
       numbers: s.numbers, unit: s.unit, features: featuresOf(s.unit), heights: s.heights, stitches: s.stitches,
       cls: f?.class ?? 'n/a', e: f?.e ?? 0, eMin: f?.eMin ?? 0, eMax: f?.eMax ?? 0, slackOnly: !!f?.slackOnly,
     });
+    const behind = behindOf(g, r);
+    if (behind !== undefined) rounds[rounds.length - 1].behind = behind;
+    const leaf = leafOf(g, r);
+    if (leaf !== undefined) rounds[rounds.length - 1].leaf = leaf;
   }
   const ring = g.spaces.find((sp) => sp.kind === 'ring');
   return { name, rounds, ringChains: ring ? ring.chains.length : 0, order: sym.order, group: sym.group };
+}
+
+/**
+ * The earlier round all of round r's stitches are worked into, when it is not round r − 1 (a tier
+ * worked behind the round before, notation.md 3.13); undefined otherwise. Anchors into the round's
+ * own chains (points worked back from the hook) and joins do not decide it.
+ */
+function behindOf(g: Graph, r: number): number | undefined {
+  const R = g.rounds[r];
+  if (!R || R.first < 0) return undefined;
+  const into = new Set<number>();
+  for (let id = R.first; id <= R.last; id++) {
+    const n = g.nodes[id];
+    if (n.type === 'slst' || n.type === 'ch' || n.type === 'picot') continue;
+    for (const a of n.into) {
+      const ar = 'node' in a ? g.nodes[a.node]?.round : g.spaces[a.space]?.round;
+      if (ar !== undefined && ar !== r) into.add(ar);
+    }
+  }
+  if (into.size !== 1) return undefined;
+  const k = [...into][0];
+  return k < r - 1 ? k : undefined;
+}
+
+/**
+ * The earlier round whose own chains round r's stitches are worked into on their other side (the
+ * chain's base loops, `part: "base"`), when those chains carry stitches worked back along them in
+ * their own round (point chains): r finishes leaves begun there. Undefined otherwise.
+ */
+function leafOf(g: Graph, r: number): number | undefined {
+  const R = g.rounds[r];
+  if (!R || R.first < 0) return undefined;
+  const counts = new Map<number, number>();
+  for (let id = R.first; id <= R.last; id++) {
+    const n = g.nodes[id];
+    if (n.type === 'ch' || n.type === 'picot') continue;
+    for (const a of n.into) {
+      if (!('node' in a) || a.part !== 'base') continue;
+      const c = g.nodes[a.node];
+      if (!c || c.type !== 'ch' || c.round >= r) continue;
+      counts.set(c.round, (counts.get(c.round) ?? 0) + 1);
+    }
+  }
+  let best: number | undefined, most = 0;
+  for (const [k, v] of counts) if (v > most) { most = v; best = k; }
+  if (best === undefined) return undefined;
+  // a point chain: stitches of its own round are worked back along it
+  const P = g.rounds[best];
+  for (let id = P.first; id <= P.last; id++) {
+    for (const a of g.nodes[id].into) if ('node' in a && !a.part && g.nodes[a.node]?.type === 'ch' && g.nodes[a.node].round === best && g.nodes[id].type !== 'ch') return best;
+  }
+  return undefined;
 }
 
 export function minePattern(file: CorpusFile): MinedPattern {

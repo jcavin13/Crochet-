@@ -1,0 +1,14 @@
+# Notation 3.13 example (original design, CC0): petals joined as they are made. Each petal of Rnd 3
+# is slip-stitched to the picot of the petal before it ("join to the picot of the previous petal"),
+# the last one to the first petal's picot too.
+title: Joined petals
+terms: US
+yarn: thread-10
+hook: 1.5mm
+params: thread-10_1.5mm
+source: original (notation.md 3.13 example)
+license: CC0-1.0
+
+Rnd 1: ch 6, join to form ring, ch 1, 12 sc in ring, join. (12)
+Rnd 2: ch 1, *sc in next st, ch 7, sk next st* x6, join. (6 sc, 6 ch-7 sps)
+Rnd 3: (3 sc, ch 3, picot, ch 3, 3 sc) in next ch-7 sp, *(3 sc, ch 2, sl st in last picot, ch 1, picot, ch 3, 3 sc) in next ch-7 sp* x4, (3 sc, ch 2, sl st in last picot, ch 1, picot, ch 1, sl st in first picot, ch 2, 3 sc) in next ch-7 sp, join, fasten off. (36 sc, 6 picot)

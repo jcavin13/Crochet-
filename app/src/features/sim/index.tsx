@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { PatternPicker, patternHref, useCurrentPattern, useStitchParams } from '@/app';
 import type { Pattern } from '@/core/graph';
-import { analyzeFlatness, type RoundClass } from '@/core/flatness';
+import { analyzeFlatness, verdictLabel, type RoundClass } from '@/core/flatness';
 import { paramSetById, paramsFile, simConfig, type ParamSet } from '@/core/params';
 import { usePersistentState } from '@/store';
 import {
@@ -196,7 +196,7 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
                     <p className="small muted">
                       {blk.flat.pins.length} pins{blk.flat.repeats ? ` at the ${blk.flat.repeats} points${blk.flat.valleys ? ' and the valleys between them' : ''}${blk.flat.pins.length > blk.flat.repeats * (blk.flat.valleys ? 2 : 1) ? ' and along the sides' : ''}` : ' evenly round the edge'}{blk.flat.symmetric ? ', placed symmetrically' : ''}.
                       {' '}Needs {Math.round(blk.flat.needed * 100)} % stretch to block
-                      {blk.flat.s !== null ? ` (pinned out to ${Math.round(blk.flat.s * 100)} % of the chart size)` : ''}.
+                      {blk.flat.s !== null ? ` (${pinnedOut(blk.flat.s, blk.flat.natural, blk.flat.naturalBound)})` : ''}.
                     </p>
                     <RoundStrains rounds={blk.flat.rounds} labels={pattern.graph.rounds.map((r) => r.label)} />
                   </>
@@ -234,7 +234,7 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
               <dt>{ruleName}</dt>
               <dd>
                 {analyticRound && analyticRound.class !== 'n/a'
-                  ? <><ShapeBadge shape={analyticRound.class}>{analyticRound.slackOnly ? 'flat (loose loops)' : undefined}</ShapeBadge>{analyticRound.shape === 'circle' && <span className="small">{pct(analyticRound.e)}</span>}</>
+                  ? <><ShapeBadge shape={analyticRound.class}>{analyticRound.class === 'flat' && verdictLabel(analyticRound) !== 'flat' ? verdictLabel(analyticRound) : undefined}</ShapeBadge>{analyticRound.shape === 'circle' && <span className="small">{pct(analyticRound.e)}</span>}</>
                   : <Badge>n/a</Badge>}
               </dd>
               {m && <><dt>Size</dt><dd className="small">Rg {(m.Rg / 10).toFixed(1)} cm · edge radius {(m.outer_radius / 10).toFixed(1)} cm</dd></>}
@@ -271,7 +271,7 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
               </p>
             )}
             {closedNote && <p className="sim-explain muted">{closedNote}</p>}
-            {analyticRound && analyticRound.class !== 'n/a' && (analyticRound.class !== 'flat' || analyticRound.slackOnly || analyticRound.shape !== 'circle') && (
+            {analyticRound && analyticRound.class !== 'n/a' && (analyticRound.class !== 'flat' || analyticRound.slackOnly || analyticRound.afterBlocking || analyticRound.shape !== 'circle') && (
               <p className="sim-explain muted">{analyticRound.message}</p>
             )}
           </Card>
@@ -379,4 +379,16 @@ function Legend({ by, nRounds, palette, scale, border, yarn, pieces }: { by: Col
       {joins}
     </ul>
   );
+}
+
+/** The pin-out readout (physics.md §7.3): size relative to the chart's reference layout and where the pins come taut. */
+export function pinnedOut(s: number, natural: number, bound: 'min' | 'ref' | null): string {
+  const p = (x: number) => `${Math.round(x * 100)} %`;
+  if (bound === 'ref') return `pinned out to ${p(s)} of the chart size; the pins never pull`;
+  if (Math.abs(s - natural) < 1e-9) {
+    return bound === 'min'
+      ? `pinned out to ${p(s)} of the chart size, the smallest tried; it comes taut smaller still`
+      : `pinned out to ${p(s)} of the chart size, where the pins come taut`;
+  }
+  return `pinned out to ${p(s)} of the chart size; taut at ${bound === 'min' ? '≤ ' : ''}${p(natural)}`;
 }

@@ -1,0 +1,26 @@
+Title:      No. VI.—Rosette
+Book:       Crochet Series, No. 3: Miscellaneous Designs for Crochet Work, Illustrated (bound in the Internet Archive item "Crochet series. No. 1-5")
+Author:     Marie Louise Kerzman (compiler and editor)
+Year:       1883 ("Entered according to Act of Congress, in the year 1883, by Henry Bristow")
+Publisher:  Henry Bristow, 296 Fulton St., Brooklyn, N. Y.
+Section:    No. 3, "Squares and Rosettes, Tidies, Pillow-Shams and Bedspreads", printed pp. 21-23 (PDF pp. 81-83); engraving on printed p. 21 (PDF p. 81)
+Source:     Internet Archive scan, identifier crochetseriesno101kerz (https://archive.org/details/crochetseriesno101kerz; also printed on the scan's digitization page), supplied as a PDF by the repository owner; the PDF is not redistributed here
+Retrieved:  2026-12-04 (read from the owner-supplied PDF; OCR corrected against the page image rendered at 200-400 dpi)
+Public domain: published 1883 (before 1929)
+---
+No. VI.—ROSETTE.
+
+Make a chain of 8; join with a cl.ch.st.
+First round.—16 s.c. around the circle, then 1 cl. ch.st. in the 1st s.c. of this round.
+Second round.—1 s.c. in every stitch of the preceding round; then 1 cl.ch.st. in the 1st s.c. of this round.
+Third round.—4 ch.st.; the first 3 will serve as 1 d.c. Alternate 1 d.c. in the next stitch of the last round, 1 ch.st., until the end of the circle is reached. Then 1 cl.ch.st. in the 3d of the first 3 ch.st. of this round.
+Fourth round.—Work through the front loops of the stitches; * 1 s.c. around the next ch.st. of the last round; 11 ch.st. Working back on them, miss 1 ch.st., and make 1 s.c., 1 h.d.c., 8 d.c. in the next 10 ch.st.; 1 s.c. around the next ch.st. of the last round.
+Repeat 7 times from *
+Fifth round.—* 8 d.c.; 1 h.d.c.; 1 s.c. in the first 10 of the next 11 ch.st. of the last round; 1 cl.ch.st. in the next stitch; 10 s.c. in the following 10 stitches; 1 s.c. around the upper loops of the next s.c.
+Repeat 7 times from *
+Sixth and seventh rounds.—Work like the 4th and 5th rounds; yet make the s.c. around the back loops [italic in print] of the 3d round, so that the leaves might meet. At the last repetition of the pattern, in the 7th round, work only up to the cl.ch.st. at the point of the last leaf.
+Eighth round.—Alternate 7 ch.st.; 1 s.c. in the cl.ch.st. which has been worked in the point of the next leaf; 6 ch.st.; 1 s.c. around the cl.ch.st. on the point of the next leaf.
+Ninth round.—Like the 3d round.
+Tenth round.—6 ch.st.; the 3 first will serve as 1 d.c.; 1 d.c. in the same stitch in which the last stitch of the last round has been worked.
+Alternate 19 times; 3 ch.st.; miss 5 st.; 2 d.c., separated by 3 ch.st. in the next stitch. Finish with 1 ch.st., 1 d.c. in the 3d of the first 3 ch.st. of this round.
+Eleventh round.—* 4 ch.st.; 1 d.c. in the middle one of the next 3 ch.st. of the last round; 3 p., consisting of 5 ch.st. and 1 s.c. in the first of them. Make 1 s.c. in the d.c. last worked, 4 ch.st.; 1 s.c. in the middle one of the next 3 ch.st. Repeat from *. In finishing, make 1 cl.ch.st. instead of the 1 s.c. in the last d.c. of the preceding round.

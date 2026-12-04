@@ -78,6 +78,14 @@ export interface PieceNet {
   toGlobal: Int32Array;
   /** the piece's corners (polygon pieces with an outline), in side order (corner 1 first) */
   corners: PieceCorner[] | null;
+  /**
+   * the corners that orient the piece at its `place` (P11): `corners`, or — when the outline stops
+   * below the last round (lace rounds past the polygon: a corner chained over, not worked into) — the
+   * corners of the last round the outline follows (pieceCorners with `orient`)
+   */
+  orient?: PieceCorner[] | null;
+  /** E6c: the piece's rounds past its outline, drawn outward from it (outerLayout), in its own frame */
+  outer?: { from: number; X: Float64Array } | null;
   /** the rigid motion of the piece's reference layout into the assembly frame (null: no layout) */
   ref: Rigid | null;
 }
@@ -229,10 +237,17 @@ export function placeRigid(corners: P2[] | null, centre: P2, place: { x: number;
  * target's position in the round (corner 1 = the first at or after the start of the round), so
  * side k runs from corner k to corner k + 1 as in spec/project.md §2.
  */
-export function pieceCorners(view: PieceView, net: Network): PieceCorner[] | null {
+export function pieceCorners(view: PieceView, net: Network, orient = false): PieceCorner[] | null {
   const o = net.outline;
   const g = view.graph;
-  const last = g.rounds.length - 1;
+  let last = g.rounds.length - 1;
+  // orient: the last polygon round the outline follows (a lace round past it keeps its corners in
+  // that round's order: rounds start where the round below started)
+  if (orient && o && o.courses.get(last)?.kind !== 'polygon') {
+    let k = -1;
+    for (const [r, c] of o.courses) if (c.kind === 'polygon' && r > k) k = r;
+    if (k >= 0) last = k;
+  }
   const course = o?.courses.get(last);
   if (!o || !course || course.kind !== 'polygon') return null;
   const K = course.corners.length;
@@ -339,7 +354,8 @@ export function buildProjectNetwork(g: Graph, params: ParamSet, cfg: SimConfig =
     }
     for (let s = 0; s < net.m; s++) push(toGlobal[net.I[s]], toGlobal[net.J[s]], net.L[s], net.k[s], net.kind[s], net.slack[s]);
     for (let l = 0; l < net.nNodes; l++) anchors[view.nodes[l]] = net.anchors[l].map((p) => toGlobal[p]);
-    nets[P.id] = { piece: P.id, view, net, toGlobal, corners: pieceCorners(view, net), ref: null };
+    const corners = pieceCorners(view, net);
+    nets[P.id] = { piece: P.id, view, net, toGlobal, corners, orient: corners ?? pieceCorners(view, net, true), outer: outerLayout(net), ref: null };
     // N13: join-as-you-go nodes of this piece
     for (let i = P.firstNode; i <= P.lastNode; i++) {
       const nd = g.nodes[i];
@@ -547,8 +563,10 @@ export function assemblyReference(g: Graph, pieces: Piece[], nets: (PieceNet | n
     const pn = nets[pieceOf[p]];
     const o = pn?.net.outline;
     const l = pn?.view.local.get(p);
-    if (!pn || !o || l === undefined || !o.has[l]) return null;
-    return [o.qx[l], o.qy[l]];
+    if (!pn || !o || l === undefined) return null;
+    if (o.has[l]) return [o.qx[l], o.qy[l]];
+    const X = pn.outer?.X;
+    return X && !Number.isNaN(X[2 * l]) ? [X[2 * l], X[2 * l + 1]] : null;
   };
   const done = new Set<number>();
   for (const P of pieces) {
@@ -591,7 +609,7 @@ export function assemblyReference(g: Graph, pieces: Piece[], nets: (PieceNet | n
     let T: Rigid;
     if (A.length >= 2) T = fitRigid(A, B, false);
     else if (P.place) {
-      const C = pn.corners?.map((c) => cornerPoint(o.qx, o.qy, c.local)) ?? null;
+      const C = (pn.orient ?? pn.corners)?.map((c) => cornerPoint(o.qx, o.qy, c.local)) ?? null;
       T = placeRigid(C, [npMean(pts.map((p) => p[0])), npMean(pts.map((p) => p[1]))], P.place);
     } else if (!done.size) T = IDENTITY;
     else {
@@ -602,10 +620,12 @@ export function assemblyReference(g: Graph, pieces: Piece[], nets: (PieceNet | n
       T = { c: 1, s: 0, tx: xmax - xmin + 20, ty: (k ? ymid / k : 0) - yc, flip: false, tz: 0 };
     }
     pn.ref = T;
+    const X = pn.outer?.X;
     for (let l = 0; l < pn.net.nNodes; l++) {
-      if (!o.has[l]) continue;
+      const own = o.has[l] ? true : X && !Number.isNaN(X[2 * l]) ? false : null;
+      if (own === null) continue;
       const gid = pn.view.nodes[l];
-      const p = applyRigid(T, o.qx[l], o.qy[l]);
+      const p = own ? applyRigid(T, o.qx[l], o.qy[l]) : applyRigid(T, X![2 * l], X![2 * l + 1]);
       ref.qx[gid] = p[0]; ref.qy[gid] = p[1]; ref.has[gid] = 1; ref.c[gid] = o.c[l];
     }
     done.add(P.id);
@@ -618,6 +638,86 @@ export function assemblyReference(g: Graph, pieces: Piece[], nets: (PieceNet | n
     ref.qx[i] = npMean(ps.map((p) => ref.qx[p])); ref.qy[i] = npMean(ps.map((p) => ref.qy[p])); ref.has[i] = 1;
   }
   return ref;
+}
+
+/**
+ * E6c (physics.md §7.1): a polygon piece whose outline stops below its last round (lace rounds past
+ * the polygon whose corner is chained over, not worked into: the White tidy's Rnd 8–9) has those
+ * rounds drawn outward from the outline, round by round in its own frame: a stitch whose anchors are
+ * all drawn stands its wale rest length (mean over its anchors) out from their mean (the foot), along
+ * the outward normal of the outline's last polygon at the nearest point (beyond a corner: away from
+ * the corner); the round's other nodes (chains, picots, stitches over undrawn anchors) evenly between
+ * the drawn nodes before and after them in the round (cyclic). Null when the outline reaches the last
+ * round (every other piece). `from` = the first such round; X = positions of those rounds' nodes.
+ */
+export function outerLayout(net: Network): { from: number; X: Float64Array } | null {
+  const o = net.outline, g = net.graph, nl = net.nNodes;
+  if (!o) return null;
+  let k = -1;
+  for (const [r, c] of o.courses) if (c.kind === 'polygon' && r > k) k = r;
+  if (k < 0 || k + 1 >= g.rounds.length) return null;
+  const V = o.courses.get(k)!.poly.V, K = V.length;
+  let cx = 0, cy = 0;
+  for (const v of V) { cx += v[0]; cy += v[1]; }
+  cx /= K; cy /= K;
+  const nrm: P2[] = [];
+  for (let q = 0; q < K; q++) {
+    const a = V[q], b = V[(q + 1) % K];
+    let nx = b[1] - a[1], ny = -(b[0] - a[0]);
+    const l = Math.sqrt(nx * nx + ny * ny) || 1;
+    nx /= l; ny /= l;
+    if (nx * (0.5 * (a[0] + b[0]) - cx) + ny * (0.5 * (a[1] + b[1]) - cy) < 0) { nx = -nx; ny = -ny; }
+    nrm.push([nx, ny]);
+  }
+  const outward = (x: number, y: number): P2 => {
+    let best = Infinity, bq = 0, bt = 0, inside = true;
+    for (let q = 0; q < K; q++) {
+      const a = V[q], b = V[(q + 1) % K];
+      if ((x - a[0]) * nrm[q][0] + (y - a[1]) * nrm[q][1] > 0) inside = false;
+      const ex = b[0] - a[0], ey = b[1] - a[1];
+      const t = Math.min(1, Math.max(0, ((x - a[0]) * ex + (y - a[1]) * ey) / (ex * ex + ey * ey || 1)));
+      const d = (x - a[0] - t * ex) ** 2 + (y - a[1] - t * ey) ** 2;
+      if (d < best) { best = d; bq = q; bt = t; }
+    }
+    if (!inside && (bt <= 0 || bt >= 1)) {
+      const v = V[bt <= 0 ? bq : (bq + 1) % K];
+      const dx = x - v[0], dy = y - v[1], l = Math.sqrt(dx * dx + dy * dy);
+      if (l > 1e-9) return [dx / l, dy / l];
+    }
+    return nrm[bq];
+  };
+  // wale rest lengths (kind 1 = WALE, network.ts)
+  const wale = new Map<number, number>();
+  for (let q = 0; q < net.m; q++) if (net.kind[q] === 1) wale.set(Math.min(net.I[q], net.J[q]) * net.nParticles + Math.max(net.I[q], net.J[q]), net.L[q]);
+  const X = new Float64Array(2 * nl).fill(NaN);
+  for (let l = 0; l < nl; l++) if (o.has[l]) { X[2 * l] = o.qx[l]; X[2 * l + 1] = o.qy[l]; }
+  for (let r = k + 1; r < g.rounds.length; r++) {
+    const rd = g.rounds[r];
+    const ids: number[] = [];
+    for (let i = rd.first; i >= 0 && i <= rd.last; i++) ids.push(i);
+    for (const l of ids) {
+      const A = net.anchors[l].filter((a) => a < nl);
+      if (!A.length || A.some((a) => Number.isNaN(X[2 * a]))) continue;
+      const fx = npMean(A.map((a) => X[2 * a])), fy = npMean(A.map((a) => X[2 * a + 1]));
+      const hw = npMean(A.map((a) => wale.get(Math.min(l, a) * net.nParticles + Math.max(l, a)) ?? net.height[l]));
+      const [ux, uy] = outward(fx, fy);
+      X[2 * l] = fx + hw * ux; X[2 * l + 1] = fy + hw * uy;
+    }
+    const m = ids.length;
+    const have: number[] = [];
+    ids.forEach((l, q) => { if (!Number.isNaN(X[2 * l])) have.push(q); });
+    if (!have.length) break;
+    for (let q = 0; q < have.length; q++) {
+      const a = have[q], b = q + 1 < have.length ? have[q + 1] : have[0] + m;
+      const la = ids[a], lb = ids[b % m];
+      for (let j = a + 1; j < b; j++) {
+        const t = (j - a) / (b - a), l = ids[j % m];
+        X[2 * l] = X[2 * la] + t * (X[2 * lb] - X[2 * la]); X[2 * l + 1] = X[2 * la + 1] + t * (X[2 * lb + 1] - X[2 * la + 1]);
+      }
+    }
+  }
+  for (let l = 0; l < nl; l++) if (o.has[l]) { X[2 * l] = NaN; X[2 * l + 1] = NaN; }
+  return { from: k + 1, X };
 }
 
 /** The joined side pairs of piece `id` (its own join-as-you-go joins, and seams naming it), from `piece.joins`. */

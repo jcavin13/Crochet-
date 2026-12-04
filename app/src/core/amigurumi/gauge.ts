@@ -309,3 +309,80 @@ export function convertGauge(i: ConvertInput): ConvertResult {
     + `${out.suggestedHookMm ? ` (${out.suggestedHookMm} mm)` : ''} — and swatch again: the effect of a hook change varies with yarn and hand, and row gauge may not follow.`;
   return out;
 }
+
+/* ------------------------------------------------------------------ amigurumi gauge (calibration) */
+
+/**
+ * The gauge the shape generator uses. Shape depends on the RATIO h/w only: a round that adds Δn
+ * stitches leaves the axis at the half-angle α with sin α = Δn·w / (2π·h). The size scales with w.
+ *
+ *  - 'nominal': the yarn preset's sc (or hdc/dc). Not measured; chosen so that the textbook flat
+ *    circle (+6 sc a round) is flat, i.e. h/w = 6/2π ≈ 0.95. How far a given crocheter's tight,
+ *    spiral, stuffed amigurumi fabric is from it is unknown — measure it.
+ *  - 'sample': stitches and rounds in 5 cm, measured on a small stuffed sample worked in the round
+ *    (a tube or ball at least 5 cm around), across the stitches and along the rounds.
+ *  - 'checks': the two classic checks. (1) A flat circle that lies flat when it adds +N a round
+ *    gives 2π·h/w = N, so h/w = N/2π. (2) A tube of K stitches that measures C cm around (worked in
+ *    the round, measured lightly stuffed or stretched over something the size of the filling) gives
+ *    w = C/K. Together: w, and h = w·N/2π.
+ */
+export type AmiGaugeSpec =
+  | { mode: 'nominal' }
+  | { mode: 'sample'; stitchesPer5cm: number; roundsPer5cm: number }
+  | { mode: 'checks'; flatPerRound: number; tubeStitches: number; tubeCm: number };
+
+export interface AmiGauge {
+  params: ParamSet;
+  /** Stitch width and round height (mm). */
+  w: number;
+  h: number;
+  /** h / w — the number that sets the shape. */
+  ratio: number;
+  /** Flat-circle rate 2π·h/w (stitches added per round by a flat circle). */
+  flatRate: number;
+  measured: boolean;
+  /** One line describing where the numbers come from. */
+  source: string;
+  /** Why it is invalid, if it is (the params then fall back to the base). */
+  error?: string;
+}
+
+export function amigurumiGauge(base: ParamSet, stitch: AmiStitch, spec: AmiGaugeSpec): AmiGauge {
+  const p = stitchParam(base, stitch);
+  const nominal = (error?: string): AmiGauge => ({
+    params: base, w: p.width, h: p.height, ratio: p.height / p.width, flatRate: (TAU * p.height) / p.width, measured: false,
+    source: `nominal ${stitch} for ${base.label} (not measured)`, error,
+  });
+  if (spec.mode === 'nominal') return nominal();
+  let w: number, h: number, source: string;
+  if (spec.mode === 'sample') {
+    if (!(spec.stitchesPer5cm > 0 && spec.roundsPer5cm > 0)) return nominal('Enter stitches and rounds in 5 cm (both above zero).');
+    w = 50 / spec.stitchesPer5cm; h = 50 / spec.roundsPer5cm;
+    source = `measured sample: ${fmt(spec.stitchesPer5cm)} sts × ${fmt(spec.roundsPer5cm)} rnds in 5 cm`;
+  } else {
+    if (!(spec.flatPerRound > 0 && spec.tubeStitches > 0 && spec.tubeCm > 0)) return nominal('Enter the flat-circle increase and the tube stitches and circumference (all above zero).');
+    w = (spec.tubeCm * 10) / spec.tubeStitches;
+    h = (w * spec.flatPerRound) / TAU;
+    source = `checks: flat circle +${fmt(spec.flatPerRound)}/rnd, tube ${spec.tubeStitches} sts = ${fmt(spec.tubeCm)} cm`;
+  }
+  const params = { ...paramsFromGauge({ stitches: 100 / w, rows: 100 / h }, stitch, base, base.hook_mm), id: 'amigurumi-gauge', label: `My amigurumi gauge (${source})`, provenance: `Entered by the user: ${source}.` };
+  return { params, w, h, ratio: h / w, flatRate: (TAU * h) / w, measured: true, source };
+}
+
+/** Cone half-angle (degrees from the axis) made by +d stitches a round; null if d exceeds the flat rate. */
+export function coneHalfAngleDeg(perRound: number, w: number, h: number): number | null {
+  const s = Math.abs(perRound) * w / (TAU * h);
+  return s > 1 + 1e-9 ? null : (Math.asin(Math.min(1, s)) * 180) / Math.PI;
+}
+
+/**
+ * What an error in h/w does to a cone of +d a round: the half-angle if the true ratio is the
+ * assumed one ×(1 − pct/100) and ×(1 + pct/100). null = flatter than flat (the fabric ruffles).
+ */
+export function coneAngleBand(perRound: number, w: number, h: number, pct = 10): { nominal: number | null; lowRatio: number | null; highRatio: number | null } {
+  return {
+    nominal: coneHalfAngleDeg(perRound, w, h),
+    lowRatio: coneHalfAngleDeg(perRound, w, h * (1 - pct / 100)),
+    highRatio: coneHalfAngleDeg(perRound, w, h * (1 + pct / 100)),
+  };
+}

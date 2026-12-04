@@ -44,6 +44,8 @@ export interface SymbolSpec {
    * a short oblique tick across the seam line).
    */
   seam?: 'sc' | 'slst' | 'sewn';
+  /** A spike (notation.md 3.13): worked into a round below the last one; drawn elongated. Key `<key>:spike`. */
+  spike?: boolean;
 }
 
 export interface ChartNode {
@@ -72,12 +74,23 @@ export interface ChartNode {
   fan?: boolean;
   /** For picots: the base point is (x, y); `rot` points outward. */
   role?: 'join' | 'ringjoin' | 'travel';
-  /** Part of a radial arm (a chain spine worked back along, or a pointed chain loop): its place on the arm. */
-  arm?: 'spine' | 'tip' | 'back' | 'branch' | 'loop';
+  /**
+   * Part of a radial arm (a chain spine worked back along, or a pointed chain loop): its place on the
+   * arm. A leaf (a spine worked up its other side too, notation.md 3.13): `side` for the stitches of
+   * its other side (mirrored), `edge` for what a later round works round the leaf (on its outline).
+   */
+  arm?: 'spine' | 'tip' | 'back' | 'branch' | 'loop' | 'side' | 'edge';
   /** Glyph size factor (picots on arms are drawn as larger loops). Default 1. */
   scale?: number;
   /** A join-as-you-go slip stitch of a multi-piece pattern, drawn on the seam line (a larger dot). */
   joinMark?: boolean;
+  /**
+   * A spike (notation.md 3.13, "sc in next st 2 rows below"): it stands as tall as the stitches
+   * beside it and its leg reaches down to the earlier round it is worked into (an elongated symbol).
+   */
+  spike?: boolean;
+  /** Part of a round worked behind the last one (into an earlier round only): drawn as a layer behind (lighter, dashed). */
+  behind?: boolean;
 }
 
 export interface ChartSpace {
@@ -133,6 +146,11 @@ export interface ChartRound {
   frame?: FrameSpec;
   /** A border round worked round a body in rows (notation.md 3.9). */
   border?: boolean;
+  /**
+   * Radial: a round worked only into rounds before the last one (notation.md 3.13 — behind petals,
+   * into free loops): laid out at the height it is worked to and drawn as a layer behind. No band.
+   */
+  behind?: boolean;
   /** Pointed rounds: the arms (base angle, base radius and tip radius) in working order. */
   arms?: ChartArm[];
   /**
@@ -181,6 +199,12 @@ export interface ChartLayout {
    * and rounds are in page coordinates. Absent for a single-piece pattern.
    */
   project?: ChartAssembly;
+  /**
+   * Rows of a ripple (chevron): the rows are drawn as zigzags — every point of the rows layout moved
+   * up by z(x), piecewise linear through (x[i], z[i]), constant beyond the ends (layout.ts
+   * `waveZ`). Heights (`r`, `r0` of the rounds) are before the shear.
+   */
+  wave?: { x: number[]; z: number[] };
 }
 
 /** Rigid placement of a piece's own layout on the page: chart units; `rot` radians, clockwise on the page (SVG rotate). */

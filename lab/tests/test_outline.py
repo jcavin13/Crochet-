@@ -147,3 +147,65 @@ def test_guided_mitred_square_sees_the_two_sc_corners():
     n, frm, groups = detect_polygon(g)
     assert (n, frm) == (4, 1) and sorted(groups) == [1, 2, 3, 4, 5, 6]
     assert [len(ids) for ids in groups[5]] == [2, 2, 2, 2]
+
+
+def _loop_rosette(loop: int) -> G.Graph:
+    """A ch-6 ring; Rnd 1 *tr in ring, ch 4* x6; Rnd 2 *(dc, ch `loop`, dc) in next ch-4 sp, 3 dc in
+    next tr* x6; Rnd 3 *(dc, ch 2, dc) in next ch-`loop` sp, sk next st, dc in next 3 sts, sk next
+    st* x6 (graph built by hand: the shape of Beeton's picot rosette, D'Oyley No. 6)."""
+    nodes, spaces, rounds = [], [], []
+
+    def node(typ, rnd, into=()):
+        nodes.append({"id": len(nodes), "type": typ, "round": rnd, "into": list(into)})
+        return len(nodes) - 1
+
+    def space(kind, rnd, chains):
+        spaces.append({"id": len(spaces), "kind": kind, "round": rnd, "chains": chains})
+        return len(spaces) - 1
+
+    def rnd(k, body):
+        first = len(nodes)
+        body()
+        rounds.append({"index": k, "label": f"Rnd {k}", "kind": "round", "first": first, "last": len(nodes) - 1})
+
+    ring = []
+    rnd(0, lambda: ring.extend(node("ch", 0) for _ in range(6)))
+    space("ring", 0, ring)
+    sp1, tr1, sp2, st2 = [], [], [], []
+
+    def r1():
+        for _ in range(6):
+            tr1.append(node("tr", 1, [{"space": 0}]))
+            sp1.append(space("chsp", 1, [node("ch", 1) for _ in range(4)]))
+
+    def r2():
+        for j in range(6):
+            st2.append(node("dc", 2, [{"space": sp1[j]}]))
+            sp2.append(space("chsp", 2, [node("ch", 2) for _ in range(loop)]))
+            st2.append(node("dc", 2, [{"space": sp1[j]}]))
+            st2.extend(node("dc", 2, [{"node": tr1[(j + 1) % 6]}]) for _ in range(3))
+
+    def r3():
+        for j in range(6):
+            node("dc", 3, [{"space": sp2[j]}])
+            space("chsp", 3, [node("ch", 3) for _ in range(2)])
+            node("dc", 3, [{"space": sp2[j]}])
+            for q in (2, 3, 4):
+                node("dc", 3, [{"node": st2[5 * j + q]}])
+
+    rnd(1, r1)
+    rnd(2, r2)
+    rnd(3, r3)
+    return G.Graph({"graph": {"nodes": nodes, "spaces": spaces, "rounds": rounds}})
+
+
+def test_rosette_of_loops_is_not_a_polygon():
+    # corners.ts `loopGroups` (spec/flatness.md "Polygons", detection): a corner group round, or
+    # worked into, a chain loop of LOOP_CHAINS or more is a petal, not a corner
+    from crolab.outline import LOOP_CHAINS, detect_polygon_unguided
+    assert LOOP_CHAINS == 7
+    n, frm, groups = detect_polygon_unguided(_loop_rosette(3))
+    assert (n, frm, sorted(groups)) == (6, 2, [2, 3])
+    assert detect_polygon_unguided(_loop_rosette(LOOP_CHAINS - 1)) is not None
+    assert detect_polygon_unguided(_loop_rosette(LOOP_CHAINS)) is None
+    assert detect_polygon_unguided(_loop_rosette(11)) is None

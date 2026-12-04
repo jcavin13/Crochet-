@@ -267,7 +267,7 @@ export function assemblyToSvg(layout: ChartLayout, o: AssemblySvgOptions = {}): 
     if (!n || n.round > upto || (level && !level[J.id])) continue;
     ties.push(`M${f(J.at.x)} ${f(J.at.y)}L${f(J.target.x)} ${f(J.target.y)}`);
   }
-  if (ties.length) out.push(`<path data-ties="1" d="${ties.join('')}" stroke="${C.ink}" stroke-width="0.035" stroke-opacity="0.7" fill="none" stroke-linecap="round"/>`);
+  if (ties.length) out.push(`<path data-ties="1" d="${ties.join('')}" stroke="${C.ink}" stroke-width="0.055" stroke-opacity="0.9" fill="none" stroke-linecap="round"/>`);
   for (const n of layout.nodes) {
     if (n.round > upto) continue;
     const lvl = level ? level[n.id] : 2;

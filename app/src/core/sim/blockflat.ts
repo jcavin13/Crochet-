@@ -36,6 +36,14 @@ export interface FlatBlockResult {
   message: string;
   /** pin-out size relative to the reference embedding (null: still compressed at s_max) */
   s: number | null;
+  /**
+   * natural size: the smallest pin-out size at which the pins are taut (pull outward with the force
+   * that stretches a chain by taut_strain), relative to the reference embedding; `naturalBound`: it is
+   * the end of the range searched (min: taut already at s_min — the natural size may be smaller;
+   * ref: never taut up to s_max, the reference size is used)
+   */
+  natural: number;
+  naturalBound: 'min' | 'ref' | null;
   /** max(s − 1, largest round course stretch at s): what the blocker has to stretch */
   needed: number;
   neededRound: number;
@@ -169,6 +177,8 @@ interface SolveRec {
   rounds: Map<number, { course: number | null; wale: number | null; loops: number | null }>;
   compression: [number, number];
   stretch: [number, number];
+  /** mean outward pull of the pins (dE/ds over the sum of the pins' distances from the centre) */
+  pull: number;
 }
 
 function worst(rs: Map<number, { course: number | null }>, skip: Set<number>, sign: 1 | -1): [number, number] {
@@ -246,7 +256,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
   let cur: { s: number; opt: Lbfgs; t: number; then: (r: SolveRec) => void } | null = null;
   let finished: FlatBlockResult | null = null;
   // the planned number of solves (for progress): 2 + search steps
-  const planned = 2 + bc.search_steps;
+  const planned = 3 + 2 * bc.search_steps;
 
   const startSolve = (s: number, start: Float64Array | null, sStart: number, then: (r: SolveRec) => void) => {
     base = new Float64Array(2 * N);
@@ -262,15 +272,22 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
     free.forEach((p, q) => { x0[2 * q] = base[2 * p]; x0[2 * q + 1] = base[2 * p + 1]; });
     cur = { s, opt: new Lbfgs(fg, x0, { gtol: bc.gtol, maxIter: 20000 }), t: clock(), then };
   };
+  let pinArm = 0;
+  nodes.forEach((_, k) => { pinArm += Math.sqrt((T[2 * k] - c[0]) ** 2 + (T[2 * k + 1] - c[1]) ** 2); });
   const finishSolve = () => {
     const { s, opt, t, then } = cur!;
     cur = null;
+    // the pins' pull: dE/ds = sum over pins of dE/dx_pin . (T - c)
+    fg(opt.x, new Float64Array(opt.x.length));
+    let dEds = 0;
+    nodes.forEach((i, k) => { dEds += G3[3 * i] * (T[2 * k] - c[0]) + G3[3 * i + 1] * (T[2 * k + 1] - c[1]); });
+    const pull = pinArm > 0 ? dEds / pinArm : 0;
     const Y = Float64Array.from(base);
     free.forEach((p, q) => { Y[2 * p] = opt.x[2 * q]; Y[2 * p + 1] = opt.x[2 * q + 1]; });
     const rounds = roundStrains(net, Y, inc);
     const rec: SolveRec = {
       s, Y, converged: opt.status === 'converged' || opt.gnorm <= 10 * bc.gtol, iters: opt.iter, ms: clock() - t,
-      rounds, compression: worst(rounds, skip, -1), stretch: worst(rounds, skip, 1),
+      rounds, compression: worst(rounds, skip, -1), stretch: worst(rounds, skip, 1), pull,
     };
     solves.push(rec);
     then(rec);
@@ -278,26 +295,51 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
 
   let best: SolveRec | null = null;
   let r1: SolveRec | null = null;
-  const bisect = (lo: number, hi: number, near: SolveRec, left: number) => {
-    if (left <= 0) { finalize(); return; }
-    const mid = 0.5 * (lo + hi);
-    startSolve(mid, near.Y, near.s, (rm) => {
-      if (rm.compression[0] <= tol) { best = rm; bisect(lo, mid, rm, left - 1); } else bisect(mid, hi, near, left - 1);
-    });
+  let natural: SolveRec | null = null;
+  // the pins are taut when each pulls outward with the force that stretches a chain by taut_strain
+  const fTaut = config.k_course * (net.params.stitches.ch?.stiffness ?? 1) * bc.taut_strain;
+  const taut = (r: SolveRec) => r.pull >= fTaut;
+  // 1. the natural size: the smallest s in [s_min, s_max] at which the pins are taut
+  //    (bisection on the pull, warm-started from the nearest taut solve)
+  const findNatural = (then: () => void) => {
+    const bisectNat = (lo: number, hi: SolveRec, left: number) => {
+      if (left <= 0) { natural = hi; then(); return; }
+      const mid = 0.5 * (lo + hi.s);
+      startSolve(mid, hi.Y, hi.s, (rm) => { if (taut(rm)) bisectNat(lo, rm, left - 1); else bisectNat(mid, hi, left - 1); });
+    };
+    const rec = r1!;
+    if (taut(rec)) {
+      startSolve(sLo, rec.Y, 1, (rlo) => { if (taut(rlo)) { natural = rlo; then(); } else bisectNat(sLo, rec, bc.search_steps); });
+    } else {
+      startSolve(sHi, rec.Y, 1, (rhi) => {
+        if (!taut(rhi)) { natural = rec; then(); return; }   // never taut: the reference size
+        // smallest taut s in (1, s_max]
+        const up = (lo: number, hi: SolveRec, left: number) => {
+          if (left <= 0) { natural = hi; then(); return; }
+          const mid = 0.5 * (lo + hi.s);
+          startSolve(mid, hi.Y, hi.s, (rm) => { if (taut(rm)) up(lo, rm, left - 1); else up(mid, hi, left - 1); });
+        };
+        up(1, rhi, bc.search_steps);
+      });
+    }
+  };
+  // 2. the pin-out size s* >= the natural size at which no judged round is compressed beyond tol
+  const bisect = (lo: number, hi: SolveRec, left: number) => {
+    if (left <= 0) { best = hi; finalize(); return; }
+    const mid = 0.5 * (lo + hi.s);
+    startSolve(mid, hi.Y, hi.s, (rm) => { if (rm.compression[0] <= tol) bisect(lo, rm, left - 1); else bisect(mid, hi, left - 1); });
   };
   const finalize = () => { finished = verdictOf(); };
   startSolve(1, null, 1, (rec) => {
     r1 = rec;
-    if (rec.compression[0] <= tol) {
-      best = rec;
-      startSolve(sLo, rec.Y, 1, (rlo) => {
-        if (rlo.compression[0] <= tol) { best = rlo; finalize(); } else bisect(sLo, 1, rec, bc.search_steps);
+    findNatural(() => {
+      const nat = natural!;
+      if (nat.compression[0] <= tol) { best = nat; finalize(); return; }
+      if (nat.s >= sHi) { best = null; finalize(); return; }
+      startSolve(sHi, nat.Y, nat.s, (rhi) => {
+        if (rhi.compression[0] > tol) { best = null; finalize(); } else bisect(nat.s, rhi, bc.search_steps);
       });
-    } else {
-      startSolve(sHi, rec.Y, 1, (rhi) => {
-        if (rhi.compression[0] > tol) { best = null; finalize(); } else { best = rhi; bisect(1, sHi, rhi, bc.search_steps); }
-      });
-    }
+    });
   });
 
   function verdictOf(): FlatBlockResult {
@@ -306,7 +348,9 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
     const shown = b ?? solves[solves.length - 1];
     const cross = courseCrossings(net, shown.Y, inc);
     const folds: number[] = [];
-    for (const [r, [k, m]] of cross) if (m && k / m > bc.fold_tol) folds.push(r);
+    // a round worked into a ring is reported, not judged (its stitches slide on the ring): its
+    // crossings neither (24 sc in a ch-8 ring bunch on it; the network has no such compliance)
+    for (const [r, [k, m]] of cross) if (m && k / m > bc.fold_tol && !skip.has(r)) folds.push(r);
     const lab = (r: number) => (r >= 0 ? g.rounds[r].label : 'The piece');
     const pct = (x: number) => Math.round(x * 100);
     let needed = 0, needRound = -1;
@@ -342,6 +386,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
     const s = b ? b.s : shown.s;
     return {
       verdict, reason, message, s: b ? b.s : null, needed, neededRound: needRound,
+      natural: natural!.s, naturalBound: natural!.s <= sLo ? 'min' : !taut(natural!) ? 'ref' : null,
       stretch: shown.stretch[0], stretchRound: shown.stretch[1], compression: shown.compression[0], compressionRound: shown.compression[1],
       rounds: [...shown.rounds].map(([round, v]) => ({ round, ...v, judged: !skip.has(round) })),
       positions,

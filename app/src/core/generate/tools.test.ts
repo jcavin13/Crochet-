@@ -66,7 +66,9 @@ describe('automatic sizing, explained', () => {
   it('the chosen value is among the alternatives and its number matches the real check', () => {
     const plan = planDoily(classic, THREAD);
     const r = generateDoily(classic, THREAD);
-    const real = analyzeFlatness(r.pattern!.graph, THREAD);
+    // the alternatives' numbers are the predictor's, which mirrors the v0.3 circle rule (the
+    // solver's design target); v0.4 corrections need the compiled graph
+    const real = analyzeFlatness(r.pattern!.graph, THREAD, { rule: 'v0.3' });
     for (let i = 0; i < plan.planned.length; i++) {
       const ex = explainRound(classic, THREAD, i, plan)!;
       expect(ex.sentence.length).toBeGreaterThan(5);

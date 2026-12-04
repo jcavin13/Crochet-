@@ -14,7 +14,9 @@
   "flatness": {
     "tol": 0.1,
     "chain_slack_min": 0.3,
-    "chain_nominal": 0.85
+    "chain_nominal": 0.85,
+    "pack_min": 0.6,
+    "block_tol": 0.2
   },
   "blocking": {
     "pin_spacing": 25.0,
@@ -29,6 +31,7 @@
     "compression_tol": 0.1,
     "t1": 0.1,
     "t2": 0.2,
-    "fold_tol": 0.2
+    "fold_tol": 0.2,
+    "taut_strain": 0.02
   }
 }

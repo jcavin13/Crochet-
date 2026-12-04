@@ -7,7 +7,7 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import type { Pattern } from '@/core/graph';
-import { analyzeFlatness, shapeVerdict, type RoundFlatness } from '@/core/flatness';
+import { analyzeFlatness, shapeVerdict, verdictLabel, type RoundFlatness } from '@/core/flatness';
 import { setHeader } from '@/core/notation';
 import type { ParamSet } from '@/core/params';
 import type { SymmetryReport } from '@/core/symmetry';
@@ -19,7 +19,10 @@ const SHAPE_WORD: Record<number, string> = { 3: 'triangle', 4: 'square', 5: 'pen
 
 function RoundBadge({ r }: { r: RoundFlatness }) {
   if (r.class === 'n/a') return <Badge tone="outline">{r.shape === 'rows' ? 'rows' : 'n/a'}</Badge>;
-  if (r.slackOnly) return <ShapeBadge shape="flat">loose loops</ShapeBadge>;
+  const v = verdictLabel(r);
+  if (v === 'flat after blocking') return <ShapeBadge shape="flat">after blocking</ShapeBadge>;
+  if (v === 'flat (loose loops)') return <ShapeBadge shape="flat">loose loops</ShapeBadge>;
+  if (v === 'flat (packed)') return <ShapeBadge shape="flat">packed</ShapeBadge>;
   return <ShapeBadge shape={r.class} />;
 }
 
@@ -79,8 +82,8 @@ export function FlatnessCard({ pattern, text, params, symmetry, busy, onApply, o
     <div className="ed-flat">
       <div className="ed-flat__head">
         {bad.length === 0
-          ? <span className="ed-flat__ok"><Icon name="check" size={16} /> Every round lies flat.</span>
-          : <span>{bad.length} round{bad.length > 1 ? 's' : ''} {bad.length > 1 ? 'are' : 'is'} not flat{bad.some((r) => r.slackOnly) ? ' (or flat only with loose loops)' : ''}.</span>}
+          ? <span className="ed-flat__ok"><Icon name="check" size={16} /> Every round lies flat{flat.rounds.some((r) => r.afterBlocking) ? ' (some after blocking)' : ''}.</span>
+          : <span>{bad.length} round{bad.length > 1 ? 's' : ''} {bad.length > 1 ? 'are' : 'is'} not flat.</span>}
         <div className="ed-flat__actions">
           {onUndo && <Button size="sm" variant="ghost" onClick={onUndo} title={undoLabel ? `Undo: ${undoLabel}` : undefined}>Undo last fix</Button>}
           {bad.length > 0 && <Button size="sm" icon="sparkle" onClick={doFixAll} disabled={busy || working !== null}>{working === 'all' ? 'Fixing…' : 'Fix all rounds'}</Button>}
@@ -101,7 +104,9 @@ export function FlatnessCard({ pattern, text, params, symmetry, busy, onApply, o
       )}
       <ul className="ed-flat__list">
         {flat.rounds.map((r) => {
-          const needs = needsFix(r);
+          // a round flat only with loose loops or after blocking is not a fault (vintage lace is full
+          // of them), but its fixes are still offered on request
+          const needs = needsFix(r, true);
           const isOpen = open === r.round;
           const line = lineOf(r.round);
           return (
@@ -150,7 +155,7 @@ export function FlatnessCard({ pattern, text, params, symmetry, busy, onApply, o
 }
 
 function FixItem({ s, best, onApply, disabled }: { s: FixSuggestion; best: boolean; onApply: () => void; disabled: boolean }) {
-  const outcome = s.result.class === 'flat' && !s.result.slackOnly ? 'flat' : s.result.class === 'flat' ? 'loose' : s.result.class;
+  const outcome = s.result.class === 'flat' && s.result.afterBlocking ? 'blocking' : s.result.class === 'flat' && !s.result.slackOnly ? 'flat' : s.result.class === 'flat' ? 'loose' : s.result.class;
   return (
     <li className="ed-fix">
       <div className="ed-fix__top">
@@ -161,7 +166,7 @@ function FixItem({ s, best, onApply, disabled }: { s: FixSuggestion; best: boole
         <Button size="sm" variant={best ? 'primary' : 'default'} onClick={onApply} disabled={disabled}>Apply</Button>
       </div>
       <div className="ed-fix__result">
-        {outcome === 'flat' ? <ShapeBadge shape="flat">lies flat</ShapeBadge> : outcome === 'loose' ? <ShapeBadge shape="flat">loose loops</ShapeBadge> : <ShapeBadge shape={outcome as 'cup' | 'ruffle'}>still {outcome === 'cup' ? 'cups' : 'ruffles'}</ShapeBadge>}
+        {outcome === 'flat' ? <ShapeBadge shape="flat">lies flat</ShapeBadge> : outcome === 'blocking' ? <ShapeBadge shape="flat">flat after blocking</ShapeBadge> : outcome === 'loose' ? <ShapeBadge shape="flat">loose loops</ShapeBadge> : <ShapeBadge shape={outcome as 'cup' | 'ruffle'}>still {outcome === 'cup' ? 'cups' : 'ruffles'}</ShapeBadge>}
         <span className="muted small">{s.result.e >= 0 ? '+' : '−'}{Math.round(Math.abs(s.result.e) * 100)}% at nominal loop length{s.countsUpdated ? ` · ${s.countsUpdated} count${s.countsUpdated > 1 ? 's' : ''} updated` : ''}</span>
       </div>
       {s.attention.length > 0 && (

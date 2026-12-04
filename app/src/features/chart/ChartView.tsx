@@ -12,7 +12,7 @@ import type { Pattern, Terms } from '@/core/graph';
 import { describeNode } from '@/core/graph';
 import { paramsFor, type ParamSet } from '@/core/params';
 import {
-  bandPath, boundsUpto, buildHitIndex, cornerView, edgePath, glyph, hitTest, hullPath, layoutChart, magicRingGlyph, roundAt, symbolRoom, wedgeNote, wedgeView,
+  bandPath, behindDashed, behindLoopPaths, boundsUpto, buildHitIndex, cornerView, edgePath, glyph, hitTest, lodGlyph, hullPath, layoutChart, magicRingGlyph, roundAt, symbolRoom, wedgeNote, wedgeView,
   POINTED_NOTE, yarnHalos, type AssemblyView, type ChartLayout, type ScGlyph, type SeamFit, type SymbolSet, type WedgeView, type YarnColors,
 } from '@/core/chart';
 import { ProjectChart } from './ProjectChart';
@@ -68,6 +68,11 @@ export interface ChartViewProps {
   onViewChange?: (v: ChartViewMode) => void;
   /** Hide the Whole / One arm buttons. Default false. */
   hideViewControls?: boolean;
+  /**
+   * Draw the layers behind (rounds worked behind the last one, tiers of leaves or petals behind
+   * the tier in front, notation.md 3.13). Default true; false shows the front layer alone.
+   */
+  showBehind?: boolean;
   /** Yarn colours (`yarnColorsOf(pattern)`): each symbol on a soft halo of the colour it is worked in. */
   yarn?: YarnColors | null;
   // ---- multi-piece patterns (ProjectChart.tsx): the assembled chart
@@ -86,6 +91,9 @@ export type ChartViewMode = 'all' | 'arm';
 
 /** Symbols are drawn at least this many screen pixels per chart unit (one sc wide), room permitting. */
 const MIN_PX_PER_UNIT = 22;
+/** Below this many screen pixels per chart unit a crowded chart (≥ LOD_NODES) is drawn in plain strokes until zoomed in. */
+const LOD_PX = 9;
+const LOD_NODES = 700;
 /** On screens narrower than this a pointed chart opens on one arm, a bordered piece on its corner. */
 const NARROW_PX = 600;
 /** A bordered piece of at least this many stitches opens on its corner detail on a narrow screen. */
@@ -208,6 +216,7 @@ function ChartViewInner(props: ChartViewProps) {
   const {
     pattern, showFlatness = true, uptoRound, highlightNode, dimAfter, onNodeClick, className, style,
     showLabels = true, symbolSet = 'cyc', scGlyph = 'x', onRoundClick, symmetryOverlay, emphasisNodes, hideViewControls, yarn,
+    showBehind = true,
   } = props;
   const settingsTerms = useSettings((s) => s.terms);
   const terms = props.terms ?? settingsTerms;
@@ -258,7 +267,9 @@ function ChartViewInner(props: ChartViewProps) {
   }, [W8, layout, upto, barStrip]);
   const fitPx = box.w > 0 ? Math.min(box.w / (vb0.maxX - vb0.minX), box.h > 0 ? box.h / (vb0.maxY - vb0.minY) : Infinity) : 0;
   const want = fitPx > 0 ? MIN_PX_PER_UNIT / (fitPx * zoomQ) : 1;
-  const markK = Math.round(Math.max(1, Math.min(room, want)) * 10) / 10;
+  // level of detail: a crowded chart shown small draws plain stems and chain strokes (lodGlyph)
+  const lod = !W8 && fitPx > 0 && fitPx * zoomQ < LOD_PX && layout.nodes.length >= LOD_NODES;
+  const markK = lod ? 1 : Math.round(Math.max(1, Math.min(room, want)) * 10) / 10;
   // lines thicken a little more than the marks grow (thicker strokes do not collide)
   const strokeK = Math.round(Math.max(1, Math.min(1.5, want)) * 10) / 10;
 
@@ -267,22 +278,40 @@ function ChartViewInner(props: ChartViewProps) {
     const o = { set: symbolSet, sc: scGlyph, scale: markK };
     const stroke: string[] = new Array(layout.nodes.length);
     const fill: string[] = new Array(layout.nodes.length);
-    for (const n of layout.nodes) { const g = glyph(n, o); stroke[n.id] = g.stroke; fill[n.id] = g.fill; }
-    return { stroke, fill };
-  }, [layout, symbolSet, scGlyph, markK]);
+    // (the stems of a round worked behind are drawn dashed)
+    const dash: string[] | undefined = layout.nodes.some((n) => n.behind) ? new Array(layout.nodes.length).fill('') : undefined;
+    const draw = lod ? lodGlyph : glyph;
+    for (const n of layout.nodes) {
+      const g = draw(n, o);
+      if (dash && n.behind && behindDashed(n)) { dash[n.id] = g.stroke; stroke[n.id] = ''; } else stroke[n.id] = g.stroke;
+      fill[n.id] = g.fill;
+    }
+    return { stroke, fill, dash };
+  }, [layout, symbolSet, scGlyph, markK, lod]);
 
   // yarn colours: one halo path per colour under the symbols
-  const halos = useMemo(() => (yarn ? yarnHalos(layout, yarn, (id) => ({ stroke: glyphs.stroke[id] ?? '', fill: glyphs.fill[id] ?? '' }), upto, W8?.inside) : []),
+  const halos = useMemo(() => (yarn ? yarnHalos(layout, yarn, (id) => ({ stroke: (glyphs.stroke[id] ?? '') + (glyphs.dash?.[id] ?? ''), fill: glyphs.fill[id] ?? '' }), upto, W8?.inside) : []),
     [yarn, layout, glyphs, upto, W8]);
 
   const chunks = useMemo(() => {
-    const out: { round: number; from: number; to: number }[] = [];
+    const out: { round: number; from: number; to: number; behind: boolean }[] = [];
+    const N = layout.nodes;
     for (const r of layout.rounds) {
       if (r.first < 0) continue;
-      for (let a = r.first; a <= r.last; a += CHUNK) out.push({ round: r.index, from: a, to: Math.min(r.last, a + CHUNK - 1) });
+      // (split where the layer changes: a tier of a round can lie behind the one in front)
+      let a = r.first;
+      while (a <= r.last) {
+        const bh = !!N[a]?.behind;
+        let b = a;
+        while (b + 1 <= r.last && b + 1 - a < CHUNK && !!N[b + 1]?.behind === bh) b++;
+        out.push({ round: r.index, from: a, to: b, behind: bh });
+        a = b + 1;
+      }
     }
-    return out;
+    // a round worked behind is drawn first, under the rest
+    return out.some((c) => c.behind) ? [...out.filter((c) => c.behind), ...out.filter((c) => !c.behind)] : out;
   }, [layout]);
+  const behindLoops = useMemo(() => (showBehind ? behindLoopPaths(layout, upto) : ''), [layout, upto, showBehind]);
 
   const bands = useMemo(() => {
     if (layout.mode !== 'radial') {
@@ -528,19 +557,22 @@ function ChartViewInner(props: ChartViewProps) {
             </g>
           )}
           {halos.length > 0 && (
-            <g className="ch-yarn" aria-hidden="true" style={{ strokeWidth: 0.34 * strokeK }}>
+            <g className="ch-yarn" aria-hidden="true" style={{ strokeWidth: (lod ? 0.22 : 0.34) * strokeK }}>
               {halos.map((h) => <path key={h.key} data-color={h.key} d={h.d} stroke={h.hex} />)}
             </g>
           )}
           {ring && <path className="ch-ring" d={ring.stroke} />}
+          {behindLoops && <path className="ch-behind-loops" d={behindLoops} />}
           {chunks.map((c) => {
-            if (c.round > upto) return null;
+            if (c.round > upto || (c.behind && !showBehind)) return null;
             const state = cut === undefined || c.to <= cut ? 'done' : c.from > cut ? 'todo' : 'split';
             return (
               <Chunk
                 key={c.from}
                 stroke={glyphs.stroke}
                 fill={glyphs.fill}
+                dash={glyphs.dash}
+                behind={c.behind}
                 from={c.from}
                 to={c.to}
                 alt={c.round % 2 === 1}
@@ -639,36 +671,42 @@ export function symmetryGeometry(layout: ChartLayout, sym: SymmetryReport | null
   return { sectors, axes, wedge };
 }
 
-const Chunk = memo(function Chunk({ stroke, fill, from, to, alt, state, cut, level }: {
+const Chunk = memo(function Chunk({ stroke, fill, dash, from, to, alt, behind, state, cut, level }: {
   stroke: string[]; fill: string[]; from: number; to: number; alt: boolean; state: 'done' | 'todo' | 'split'; cut: number;
+  /** Strokes drawn dashed (the stems of a round worked behind). */
+  dash?: string[];
+  /** A round worked behind (notation.md 3.13): drawn as a layer behind, lighter. */
+  behind?: boolean;
   /** One-repeat view: 2 = the repeat, 1 = context (half-tone), 0 = ghosted. */
   level?: Uint8Array;
 }) {
   const part = (a: number, b: number, cls: string, key: string) => {
     if (!level) {
-      let s = '', f = '';
-      for (let i = a; i <= b; i++) { s += stroke[i]; f += fill[i]; }
+      let s = '', f = '', d = '';
+      for (let i = a; i <= b; i++) { s += stroke[i]; f += fill[i]; if (dash) d += dash[i] ?? ''; }
       return (
         <g key={key} className={cls}>
           {s && <path d={s} />}
+          {d && <path className="d" d={d} />}
           {f && <path className="f" d={f} />}
         </g>
       );
     }
-    const S = ['', '', ''], F = ['', '', ''];
-    for (let i = a; i <= b; i++) { const l = level[i] ?? 0; S[l] += stroke[i]; F[l] += fill[i]; }
+    const S = ['', '', ''], F = ['', '', ''], D = ['', '', ''];
+    for (let i = a; i <= b; i++) { const l = level[i] ?? 0; S[l] += stroke[i]; F[l] += fill[i]; if (dash) D[l] += dash[i] ?? ''; }
     return (
       <g key={key} className={cls}>
-        {[2, 1, 0].map((l) => (S[l] || F[l]) && (
+        {[2, 1, 0].map((l) => (S[l] || F[l] || D[l]) && (
           <g key={l} className={l === 2 ? undefined : l === 1 ? 'ch-ctx' : 'ch-ghost'}>
             {S[l] && <path d={S[l]} />}
+            {D[l] && <path className="d" d={D[l]} />}
             {F[l] && <path className="f" d={F[l]} />}
           </g>
         ))}
       </g>
     );
   };
-  const base = `ch-sym${alt ? ' ch-alt' : ''}`;
+  const base = `ch-sym${alt ? ' ch-alt' : ''}${behind ? ' ch-behind' : ''}`;
   if (state === 'split') {
     return <>{part(from, cut, base, 'a')}{cut < to && part(cut + 1, to, `${base} ch-dim`, 'b')}</>;
   }

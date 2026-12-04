@@ -9,7 +9,6 @@ made) and `docs/roadmap.md` (planned phases).
 | # | Decision | Why it is yours | Where to read more |
 |---|---|---|---|
 | D1 | **Licence for the code.** There is no LICENSE file; the repository is public. Until one is added, others can read the code but not legally reuse it. | Choosing a licence is the owner's call. | `docs/decisions.md` 21 |
-| D2 | **Change the general flatness rule?** It overstates the radius by 6–17 % when several stitches share one chain loop. Fixed only in the snowflake sizing so far. Changing it changes what the doily designer and the flatness band call "flat". | Affects every doily, the lab mirror and the golden reference files. | `docs/flatness_radius_note.md` |
 | D5 | **Where `next st` starts after a join.** Today it is the stitch the join went into; many crocheters read "sl st in next st" as the one after. | A notation-semantics change that would alter existing patterns' graphs. | `docs/decisions.md` 15 |
 
 ## Known issues
@@ -17,16 +16,16 @@ made) and `docs/roadmap.md` (planned phases).
 ### Evidence from the vintage doilies (read this first)
 - **V0 — Blocked view showed crumpled, self-intersecting blobs (user report 2026-12-04) → fixed.** The old Blocked mode projected the crumpled *free* 3D state onto a plane and pinned every edge stitch at its crumpled radius. Blocked and On a table now start from the pattern's reference embedding (a chart-like planar layout), pin what a blocker pins (the points, symmetric) and relax in the plane (`spec/physics.md` §7, `docs/blocking_research.md`). A new blocking verdict: all 20 vintage doilies come out "blocks flat" or "firm pinning"; the two teaching pieces, the hyperbolic plane, the cone and the sphere "will not block flat". Before/after: `docs/feedback/2026-12-04-blocking-before-after.png`.
 - **V1 — The 3D sim calls 0 of the 13 vintage doilies flat** (9 cup, 4 ruffle). These are real pieces that were made and blocked flat, so this is direct evidence that the free 3D sim's cup/ruffle classification is not trustworthy for lace. It agrees with the analytic rule on one doily. See `docs/sim_corpus_report.md`.
-- **V2 — The analytic flatness rule calls 9 of 13 flat** (4 of those only as "flat (loose loops)") **and 4 ruffle.** So the rule is wrong on about a third of real blocked doilies, in the direction of false alarms — the opposite of the "too lenient" worry in F1.
-- **V3 — Only 13 of 51 vintage candidates were expressible.** Blockers, by count (a pattern can have several): joining motifs 12 (9 of the 13 transcribed are single motifs cut out of joined pieces — real joins should recover some), starting on a non-crochet centre (linen, braid, mould, cord) 10, working into an earlier round 6, working into a picot 3, descriptions rather than instructions 3, working into single chains of a loop or ring 2, plus roll / knot / star stitches and plaits. Full list: `data/corpus/VINTAGE_NOTES.md`, `data/corpus/NOTATION_FEEDBACK.md`.
+- **V2 — Flatness rule on vintage rounds: 6 still wrong after the recalibration** (rosette-8 Rnd 3 at +20.4 % against +20 %; trefoil Rnd 3–4; cosy Rnd 4; fringe-wheel Rnd 1 and 5). No threshold was moved for them. The hold-out and batch-4 files have now been looked at and are no longer blind evidence; `pack_min` 0.6 and `block_tol` 0.2 were set after looking at data. Thin margin on the cup side (Dillmont Rnd 1 −9 % against −10 %).
+- **V3 — Vintage ledger: 32 single pieces + 2 projects transcribed.** Notation gaps still blocking candidates: stitches worked *between* two stitches (K6; design in `app/src/core/notation/SPEC_NOTES.md` item 48 — needs a new anchor part that chart, sim and lab must place); working into a slip stitch (L1); working into a stitch made earlier in the same round (L2); a counting chain opening a round on top of a slip-loop round (L3); rounds inside a branch (Beeton No. 247); joins to several pieces (J1); triple treble and taller (touches ~8 files). Each forced deviation is documented in the pattern notes and `data/corpus/NOTATION_FEEDBACK.md`.
 - **V4 — Provenance limits:** two books carry no date in the scan and were not used (*Old and New Designs in Crochet Work*, *Priscilla Edgings and Insertions*); Dillmont's date is inferred from a shelf mark and a pre-1918 imprint; Beeton's 1870 is the preface date; Beeton's "long" / "double long" are read as treble / double treble.
 
 ### Snowflakes
 - **S1** — 13 of 80 random designs over-stretch when pinned to their template (14–21 % in the loops under the arms; 7 are 5-pointers). Shown as "needs a look"; the template cannot predict them yet. The test threshold was lowered from 95 % to 80 % to match.
 - **S2** — Variations gallery takes about 2 s for 12 designs (each solves for its body shape).
 - **S3** — Valley chains pin with 15 % slack (an engineering margin), so they sag slightly instead of sitting taut.
-- **S4** — Notation limits: arm branches are picots only, arms must be the last round (cannot return to a chain spine after a branch; a picot cannot be worked into).
-- **S5** — Chart: on 5-point designs with valley anchors the valley chains read as two lobes; the one-arm view is tall and narrow for 12-point pieces.
+- **S4** — Snowflake *generator* still makes picot-only arm branches on the last round, although the notation can now express branched arms and working into picots (see `spec/fixtures/extra/earlier/branched_snowflake.cro`).
+- **S5** — Chart: the one-arm view is tall and narrow for 12-point pieces. (Valley-chain lobes on 5-pointers fixed.)
 
 ### Yarn estimates
 - **Y1** — The model is unvalidated against real yarn: nominal figures are about ±20 % until a swatch is weighed. The ±8 % / ±6 % calibrated bands are assumptions, not measured.
@@ -36,61 +35,69 @@ made) and `docs/roadmap.md` (planned phases).
 ### Blankets
 - **B1** — Not expressible in the notation: corner-to-corner (C2C), crab stitch (reverse sc), motif joins (described in words only).
 - **B3** — Above 50 000 stitches only a swatch is compiled and charted (size, counts and yarn stay exact). The stitch-by-stitch counter is offered up to 20 000 stitches.
-- **B4** — The studio's results panel does not list the 3D per-region verdict (body / sides / corners); the embedded 3D view shows it as one line. API: `regionShape()` / `SimView` `onStatus → status.regions`.
-- **B5** — Preview polish: borders look thin at blanket scale; shell and picot edges are drawn straight; granny-square preview is plain nested bands.
+- **B4** — The moss swatch shows "right side puckers" in the new per-region 3D card (same sensitivity as B6).
+- **B5** — Blanket previews use fixed SVG ids (`bk-tex`, `bk-shadow`, `bk-granny`), which would clash if two previews shared a page.
 - **B6** — The moss-stitch *swatch* puckers at its sides in 3D (the 6-row swatch's own edge fit is −12 %); the full blanket fits.
 
 ### Motif designer
 - **M1** — Joins are real for most layouts (see Closed). Still in words, labelled "not checked": flat braid, chain cord and unjoined layouts; brick and shifted rows (a side meeting two neighbours — partial-side joins are out of scope); seams between circles and the gap fillers of square-packed circles; shell and picot border rounds. Triangle-grid borders still pucker.
 - **M4** — Half and quarter motifs (half hexagon, half-square triangle, half octagon, quarter square) are worked in rows: circle centres and V-stitch rounds fall back to solid rows; they carry the parent's flatness verdict; triangles and pentagons have no half. They are shown as text in the Design tab and as a clipped whole motif in the layout preview.
-- **M5** — Layered (3D) petals are not expressible (need working into an earlier round).
-- **M6** — Layout preview: texture hints are faint (granny squares read as nested bands); long assembly lists repeat per row.
-- **M7** — Design tab on a phone: a long scroll to reach the rounds list; yarn-and-hook choice sits inside the Size & edge panel; circle edges are 12-fold so an sc edge after dc rounds is solved to hdc.
+- **M5** — Layered (3D) petals are expressible in the notation now, but the motif *designer* has no layered-petal or two-sided-leaf layer (technique mining reports those rounds as "missing").
+- **M6** — "Copy as text" on the project sheet still lists every row (the on-screen list folds repeats); a few guide labels are cut off ("Small square fit the…"); the phone back button does not close the full-screen project sheet.
+- **M7** — Motif thumbnails and Design tab were reworked for phones; the counter contact sheet has not been reviewed by the lead.
 
 - **M10** — Generated granny octagons are flat by the numbers but crochet oddly ("3 dc in next st" mid-cluster, a lone dc wedged in, a corner worked into a cluster's middle stitch). Needs a designer's eye.
 - **M11** — 4 of 162 octagon motifs with alternate-round corners are not flat; one random octagon design is judged as a circle because the guided check rejects its plan.
 - **M12** — The guided corner check is lenient: it accepts a declared shape when corners are found in a third of the rounds.
 - **M13** — Counter shows a colour change as a banner on the step where the yarn changes, not as a step of its own (a separate step would shift saved progress).
-- **M14** — Motif drawing: lace arches are heavy at full size; mesh and granny are hard to tell apart at 40 px; the Layout tab's Select/Paint/Shape toolbar is below the fold on a phone.
 
 ### Joined projects (multi-piece patterns)
 - **J1** — Joins are along whole sides of a piece's last round only; no joining mid-piece, no 3D assemblies (bags, garments, amigurumi limbs), no borders round circles.
-- **J2** — Still open after the joins bug-fix pass: the simulators place pieces by `place` plus a correction instead of the shared placement solver in `core/project`; relaxed motifs come out smaller than blocked ones, so in the fast sim 9 of 18 border sides of a honeycomb wave although the analytic edge fit is within tolerance; the sim's half-motif and hexagon layouts disagree by 6–12 % on a filler's sides (visible only with "resting on a table"); a hand-written slip stitch added after a corner stitch into a space is read as replacing a chain; brick and shifted-row layouts (partial-side joins) and seams between circles are not compiled.
+- **J2** — The simulators place pieces by `place` plus a correction instead of the shared placement solver in `core/project`.
 - **J3** — 3D: assembled projects always use the fast solve and are refused above 4000 stitches (simulate a patch); 20 motifs take about 15 s. Each piece's shape is judged with the assembly resting on a table (a joined blanket can hinge about its join lines at no energy cost); joins, border and the whole are judged free. The viewer opens Blocked (§6 for most projects, issue P8); the per-join verdicts are listed once the free state is solved.
-- **J4** — Chart: join ties are faint at whole-view zoom; granny corner chains slightly overlap the neighbour across a join.
-- **J5** — Mandala mode: the symbol chart is crowded on big mandalas (the ring preview is the better view); front-post stitches are treated as full-height dc by the flatness check; 2 of 224 random mandalas are not flat.
+- **J4** — Chart: in the low-detail mode for big projects join ties are not drawn (dots only); the granny's own corner ch-2 loops still touch.
+- **J5** — Mandala mode: front-post stitches are treated as full-height dc by the flatness check. (Crowded chart: simplified glyphs when zoomed out.)
 
 ### Chart
-- **C1** — Ripple rows are drawn flat rather than as zigzags.
-- **C2** — Border-round labels bunch up at the start corner; a 3-sc corner reads as a short diagonal at small sizes.
-- **C3** — Circle-to-square switches shape abruptly at the squaring round; rectangle-in-the-round is drawn as a stadium.
-- **C4** — Closing rounds of spheres read poorly (long decrease legs).
+- **C1** — Ripple chart: a few side stitches next to border corners have slightly long legs.
+- **C2** — Chart of layered pieces is busy: star-petal d'oyley (worst in the one-arm phone view) and the layered rose (a dense disc of rings). A "Layers behind" toggle hides the behind tiers.
+- **C3** — Chart: a picot after a dc sits beside it rather than on top; `joined_petals` picots look loose; Kerzman Rnd 11 seam oddity.
 - **C5** — "JIS" symbol style is unverified against the standard.
+
+### Amigurumi
+- **A1** — Gauge is nominal by default (flat-fabric sc); no tight, stuffed, in-the-round gauge has been measured. The new gauge card accepts a stuffed sample or two crocheted checks; the ±10 % band shown is an illustration, not a measured uncertainty.
+- **A2** — No stuffing/pressure model (design in `docs/amigurumi_notes.md`); surfaces of revolution only; increases spread evenly, not by curvature; ball caps are worked flat for the first rounds; closed ends can be half a round off the drawing; the 4-stitch minimum blunts sharp tips (the pattern says by how much).
 
 ### 3D / physics
 - **P5 — Blocking verdict: thin evidence, two thresholds set after looking.** `t2` (0.20) sits between vintage rosette-8 (needs 18 %) and the hyperbolic plane (21 % lab / 28 % app); `fold_tol` (0.20) between the vintage picot-rosette-6 (15 % of a round's segments cross) and the ruffle teaching doily (31 %); `deep_relief` 0.35 makes "auto" pin points only on most pieces. Rounds worked into a ring are not judged (rosette-11's 22 dc in a ch-11 ring are 38 % too full in the network). Needs real blocked measurements (I1).
-- **P6 — Full fans still overlap a few stitches when pinned** (rosette-8 Rnd 6/9/10: 1–6 % of segments cross) and rosette-8 is pinned out 18 % (its Rnd 3 is 16 % over by the count rule), so its Rnd 11 loops pull straight: the blocked rosette reads as an 8-point star with straight edges rather than round scallops. Star-16's points lean slightly (its Rnd 10 stitches lean in the reference).
-- **P7 — "Pinned to 85 %" is common**: the reference radii come from the flatness rule, which overstates lace by 6–17 % (D2); the search stops at s_min 0.85. Harmless for the verdict, but the "% of chart size" readout is not a measured size.
-- **P8 — Projects still block and rest the old way** (§6: grown, then pinned to the assembly outline) unless ≥ 90 % of their nodes have an assembled reference position; the 2 × 2 join-as-you-go granny fixture has 86 % (its join slip stitches and turning chains have none), so it uses §6 — its blocked view was already flat. Projects of circles have no assembled reference at all.
-- **P1** — The 3D view is a tendency, not a verdict: weak bending resistance makes it over-sensitive; it disagrees with the count rule on 4 of 16 corpus patterns (`docs/sim_corpus_report.md`). `tau_flat` was tuned on the fixtures.
+- **P6 — Blocked view still poor on some lace.** Rosette-8 blocks as a straight-edged star (its Rnd 3 is knife-edge over-full; midpoint pins were tried and made four doilies worse, see `docs/blocking_research.md` §8). Kerzman leaf rosette and the 1888 mat have tangled centres after relaxation: the spring network gives threads into the far side of a leaf spine lengths of 1–4.3× stitch height (fix identified, belongs in `core/sim/network.ts` + `lab/network.py`, **next up**). Cone- and point-star centres crumple slightly (slack chains at the 0.85 minimum). Picot rosette: no longer misdetected as a hexagon; blocked view not yet re-reviewed. Layered rose / loop rose block flat but read as a dense bundle.
+- **P7 — Lace still pins below the chart size**: solid pieces now pin at ~100 %, lace at 85–97 %, and five lace pieces would come taut at 76–81 % (the reference overstates them by up to ~25 %); the 0.85 minimum stays because lowering it loosened the cone verdict. The readout says so.
+- **P8 — Kerzman leaf rosette blocks flat at 9.2 % against the 10 % line** (left out of reference fixtures for cross-CPU stability). The solid "Ruffled rim" preset: the analytic rule says ruffle, the blocking sim says it blocks flat.
+- **P1** — The free 3D view is a tendency, not a verdict: after the corpus grew it agrees with the count rule on only 12 of 48 patterns (`docs/sim_corpus_report.md`); mostly vintage lace where the rule says flat and the free sim says ruffle. The blocking verdict is the one to trust for lace (44 block flat, 2 firm pinning, 2 will not).
 - **P2** — Circle-to-square still reads as cupping in 3D (A 0.31 at 40 cm, 0.29 at 60 cm; declaring the shape does not help — the squaring round is the problem). Rectangle-in-the-round reads "cup" (A 1.94): it gets no polygon reference layout. A 22 cm hexagon can settle in a shallow fold. The generated mitred square is now flat (A 0.02).
 - **P3** — No self-collision, gravity (except the optional "resting on a table" view) or stuffing: the sphere relaxes like an empty bag.
 - **P4** — Cross-machine: shape numbers differ by a few 1e-3 between CPUs; sphere and hyperbolic-plane agreement between the two sims is fragile (several stable states).
 
 ### Flatness check and assistant
-- **F1** — Lace check is lenient by construction: most lace rounds pass only as "flat (loose loops)".
-- **F2** — Polygon and border rules exist in the app only; the Python lab's flatness mirror has not been updated.
+- **F1** — Lace check still lenient by construction ("loose loops", "packed"); the generators still *design* to rule v0.3 (exceptions under 1 %), while verdicts shown use v0.4.1.
+- **F2** — Polygon and border flatness rules exist in the app only; the lab mirrors the circle rule (v0.4.1, golden parity) and polygon *detection*, not the polygon/border verdicts.
 - **F3** — Ovals and pointed rounds are still judged as circles.
-- **F4** — The fix assistant inherits F1 and can suggest a shorter chain than a designer would choose.
+- **F4** — Unguided polygon detection: three random generated motifs with `(sc, ch 7, sc)` arch corners are no longer auto-detected as polygons (declared-shape designs are unaffected).
 
 ### Data, docs, infrastructure
 - **I1** — Stitch parameters are nominal; no real swatch measured; the swatch photo tool is validated on synthetic photos only.
 - **I2** — Literature review: citations checked through search metadata; DOIs not resolved live. Unconfirmed items listed at the end of the review.
 - **I3** — `docs/screenshots/` is about 46 MB; the per-preset snowflake matrix is git-ignored and regenerated on demand.
-- **I4** — Counter: "< 1 min left" hint and reload-at-checkpoint prompt not done (review N7).
 - **I5** — Stiffness fitting is a stub (needs load tests).
 
 ## Closed
+- **D2 — flatness rule recalibrated (owner approved 2026-12-04)** → rule v0.4.1: rounds measured from what they are worked into, packing on chains/rings, scallops, points radial, new "flat after blocking" band (10–20 % over). Vintage rounds wrong: calibration 70 → 4 of 155, hold-out 34 → 0 of 63, batch 4 21 → 2 of 37; all 29 true ruffle/cup rounds still caught. See `docs/flatness_recalibration.md`, decisions 43–47.
+- Blocked view (batch of 2026-12-04): petal rosette crumpled, fans squeezed onto a circle, "pinned to 85 %" on solid pieces, projects on the old path, layered doilies judged as folds, white tidy refused by the viewer and squares turned 45°, leaf doilies and fringe wheel wrongly "will not block flat" → fixed (`spec/physics.md` §7 E2L, E3a/b, E4b, E6b/c; natural pinned size). All 32 vintage doilies block flat or with firm pinning; all 6 projects on the new path.
+- Notation §3.13: earlier-round targets, picot and single-chain targets, spine return, other side of an earlier chain, skips with round references, `last picot`, slip-loop rounds; transcription bugs K1–K5 → fixed. Vintage batches 3 and 4 (12 doilies) added.
+- Chart: ripple zigzags, circle-to-square blend, rectangles in the round, border labels, 3-sc corners, seam clearance and join ties, snowflake valley chains, sphere closing rounds, big-mandala glyphs, branches, behind layers, spikes, two-sided leaves, fans on loops → done.
+- Phone pass: motif Design tab and Layout toolbar (M7, M14), folded assembly lists, blanket per-region 3D card and preview (B4, B5), counter time-left hint and reload-at-checkpoint (I4) → done.
+- Amigurumi audit: maths confirmed on exact cases; open-edge last round, open start, cone-tip snapping and realised-shape drawing bugs → fixed; pointed/rounded tips, section labels, gauge card added.
+- Symmetry: extra stitch never detected; slip-loop rounds lost anchors; poor near-symmetry messages → fixed. Picot rosette misdetected as a hexagon → fixed (loops of 7+ chains are not corners).
 
 - Joins core, 13 of 14 downstream bugs fixed: side orientation for pieces worked in rows (the half-hexagon filler now lies flat, seams uncrossed); join-as-you-go on any last-row side of a half motif; quarter-square and half-octagon sides; stitch corner joined to a chain-space corner (`node.joinAt`); a corner is one seam point and the planner uses the compiler's own counts (3.6.3.6 and 3.4.6.4 now compile with every method); decreases over inner corners; honeycomb placement from blocked geometry; one placement solver for chart and symmetry; `W_JOIN_LOOP` for joins that cannot close; own-line `Fasten off.` after a range; a ring on the `Foundation:` line as turning-chain base; `ch N (loop)` for an opening chain loop; counter text for split groups; the `sunburst-square` preset; piece-aware 3D progress label; chart culling (80-motif zoom 1420 → 554 ms).
 

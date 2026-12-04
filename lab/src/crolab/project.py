@@ -60,6 +60,11 @@ class PieceNet:
     to_global: np.ndarray
     corners: list | None
     ref: Rigid | None = None
+    #: corners that orient the piece at its `place` (P11): `corners`, or the last polygon round the
+    #: outline follows when it stops below the last round (TypeScript `PieceNet.orient`)
+    orient: list | None = None
+    #: E6c: (first round, positions [n_nodes, 2]) of the rounds past the outline (`outer_layout`)
+    outer: tuple | None = None
 
 
 @dataclass
@@ -204,12 +209,17 @@ def _counts(nd: dict) -> bool:
     return nd["type"] not in NON_COUNTING
 
 
-def piece_corners(view: dict, net) -> list | None:
+def piece_corners(view: dict, net, orient: bool = False) -> list | None:
     """TypeScript `pieceCorners`: the corner groups of the last outline round, their targets, sorted
-    by the target's position (corner 1 first). Each: {key, local, vertex, angle}."""
+    by the target's position (corner 1 first). Each: {key, local, vertex, angle}. orient: when the
+    last round is not an outline polygon round, the last polygon round the outline follows."""
     o = net.outline
     g = view["graph"]
     last = len(g["rounds"]) - 1
+    if orient and o is not None and (o.courses.get(last) is None or o.courses.get(last).kind != "polygon"):
+        ks = [r for r, c in o.courses.items() if c.kind == "polygon"]
+        if ks:
+            last = max(ks)
     course = o.courses.get(last) if o is not None else None
     if course is None or course.kind != "polygon":
         return None
@@ -244,6 +254,91 @@ def piece_corners(view: dict, net) -> list | None:
 
 def corner_point(X, Y, ids) -> tuple[float, float]:
     return (_np_mean([X[i] for i in ids]), _np_mean([Y[i] for i in ids]))
+
+
+def outer_layout(net):
+    """E6c (TypeScript `outerLayout`, physics.md §7.1): a polygon piece whose outline stops below its
+    last round has those rounds drawn outward from the outline, round by round in its own frame: a
+    stitch whose anchors are all drawn stands its mean wale rest length out from their mean, along the
+    outward normal of the outline's last polygon at the nearest point (beyond a corner: away from
+    the corner); the round's other nodes evenly between the drawn ones around them (cyclic).
+    Returns (first round, positions [n_nodes, 2], NaN elsewhere) or None."""
+    from .network import WALE
+    o, g, nl = net.outline, net.graph, net.n_nodes
+    if o is None:
+        return None
+    ks = [r for r, c in o.courses.items() if c.kind == "polygon"]
+    k = max(ks) if ks else -1
+    if k < 0 or k + 1 >= len(g.rounds):
+        return None
+    V = [(float(v[0]), float(v[1])) for v in o.courses[k].poly.V]
+    K = len(V)
+    cx = sum(v[0] for v in V) / K
+    cy = sum(v[1] for v in V) / K
+    nrm = []
+    for q in range(K):
+        a, b = V[q], V[(q + 1) % K]
+        nx, ny = b[1] - a[1], -(b[0] - a[0])
+        ln = math.sqrt(nx * nx + ny * ny) or 1.0
+        nx, ny = nx / ln, ny / ln
+        if nx * (0.5 * (a[0] + b[0]) - cx) + ny * (0.5 * (a[1] + b[1]) - cy) < 0:
+            nx, ny = -nx, -ny
+        nrm.append((nx, ny))
+
+    def outward(x: float, y: float):
+        best, bq, bt, inside = math.inf, 0, 0.0, True
+        for q in range(K):
+            a, b = V[q], V[(q + 1) % K]
+            if (x - a[0]) * nrm[q][0] + (y - a[1]) * nrm[q][1] > 0:
+                inside = False
+            ex, ey = b[0] - a[0], b[1] - a[1]
+            t = min(1.0, max(0.0, ((x - a[0]) * ex + (y - a[1]) * ey) / ((ex * ex + ey * ey) or 1.0)))
+            d = (x - a[0] - t * ex) ** 2 + (y - a[1] - t * ey) ** 2
+            if d < best:
+                best, bq, bt = d, q, t
+        if not inside and (bt <= 0 or bt >= 1):
+            v = V[bq if bt <= 0 else (bq + 1) % K]
+            dx, dy = x - v[0], y - v[1]
+            ln = math.sqrt(dx * dx + dy * dy)
+            if ln > 1e-9:
+                return (dx / ln, dy / ln)
+        return nrm[bq]
+    wale = {}
+    for a, b, L, t in zip(net.i, net.j, net.L, net.kind):
+        if int(t) == WALE:
+            wale[(min(int(a), int(b)), max(int(a), int(b)))] = float(L)
+    X = np.full((nl, 2), np.nan)
+    for l in range(nl):
+        if o.has[l]:
+            X[l] = (o.qx[l], o.qy[l])
+    for r in range(k + 1, len(g.rounds)):
+        rd = g.rounds[r]
+        ids = list(range(rd["first"], rd["last"] + 1)) if rd["first"] >= 0 else []
+        for l in ids:
+            A = [a for a in net.anchor_particles[l] if a < nl]
+            if not A or any(np.isnan(X[a, 0]) for a in A):
+                continue
+            fx = _np_mean([float(X[a, 0]) for a in A])
+            fy = _np_mean([float(X[a, 1]) for a in A])
+            hw = _np_mean([wale.get((min(l, a), max(l, a)), float(net.height[l])) for a in A])
+            ux, uy = outward(fx, fy)
+            X[l] = (fx + hw * ux, fy + hw * uy)
+        m = len(ids)
+        have = [q for q, l in enumerate(ids) if not np.isnan(X[l, 0])]
+        if not have:
+            break
+        for q in range(len(have)):
+            a = have[q]
+            b = have[q + 1] if q + 1 < len(have) else have[0] + m
+            la, lb = ids[a], ids[b % m]
+            for j in range(a + 1, b):
+                t = (j - a) / (b - a)
+                l = ids[j % m]
+                X[l] = (X[la, 0] + t * (X[lb, 0] - X[la, 0]), X[la, 1] + t * (X[lb, 1] - X[la, 1]))
+    for l in range(nl):
+        if o.has[l]:
+            X[l] = (np.nan, np.nan)
+    return (k + 1, X)
 
 
 def side_joins(pieces: list, pid: int) -> list:
@@ -341,7 +436,10 @@ def build_project_network(pattern: dict, params, cfg: dict, build):
             push(to_global[a], to_global[b], L, k, t, 1 if sl else 0)
         for l in range(net.n_nodes):
             anchors[view["nodes"][l]] = [int(to_global[p]) for p in net.anchor_particles[l]]
-        nets[P["id"]] = PieceNet(P["id"], view, net, to_global, piece_corners(view, net))
+        corners = piece_corners(view, net)
+        nets[P["id"]] = PieceNet(P["id"], view, net, to_global, corners,
+                                 orient=corners if corners is not None else piece_corners(view, net, True),
+                                 outer=outer_layout(net))
         for i in range(P["firstNode"], P["lastNode"] + 1):
             nd = nodes[i]
             other = []
@@ -549,9 +647,13 @@ def assembly_reference(gd: dict, pieces: list, nets: list, glob: list, piece_of,
             return None
         o = pn.net.outline
         l = pn.view["local"].get(p)
-        if l is None or not o.has[l]:
+        if l is None:
             return None
-        return (float(o.qx[l]), float(o.qy[l]))
+        if o.has[l]:
+            return (float(o.qx[l]), float(o.qy[l]))
+        if pn.outer is not None and not np.isnan(pn.outer[1][l, 0]):
+            return (float(pn.outer[1][l, 0]), float(pn.outer[1][l, 1]))
+        return None
     done: set[int] = set()
     for P in pieces:
         pn = nets[P["id"]]
@@ -597,7 +699,8 @@ def assembly_reference(gd: dict, pieces: list, nets: list, glob: list, piece_of,
         if len(A) >= 2:
             T = fit_rigid(A, B, False)
         elif P.get("place"):
-            C = [corner_point(o.qx, o.qy, c["local"]) for c in pn.corners] if pn.corners else None
+            cs = pn.orient if pn.orient is not None else pn.corners
+            C = [corner_point(o.qx, o.qy, c["local"]) for c in cs] if cs else None
             T = place_rigid(C, (_np_mean([p[0] for p in pts]), _np_mean([p[1] for p in pts])), P["place"])
         elif not done:
             T = Rigid()
@@ -609,11 +712,16 @@ def assembly_reference(gd: dict, pieces: list, nets: list, glob: list, piece_of,
             yc = _np_mean([p[1] for p in pts])
             T = Rigid(1.0, 0.0, xmax - xmin + 20, ymid - yc, False, 0.0)
         pn.ref = T
+        X = pn.outer[1] if pn.outer is not None else None
         for l in range(pn.net.n_nodes):
-            if not o.has[l]:
+            if o.has[l]:
+                q = (float(o.qx[l]), float(o.qy[l]))
+            elif X is not None and not np.isnan(X[l, 0]):
+                q = (float(X[l, 0]), float(X[l, 1]))
+            else:
                 continue
             gid = pn.view["nodes"][l]
-            x, y = apply_rigid(T, float(o.qx[l]), float(o.qy[l]))
+            x, y = apply_rigid(T, q[0], q[1])
             ref["qx"][gid], ref["qy"][gid], ref["has"][gid], ref["c"][gid] = x, y, 1, o.c[l]
         done.add(P["id"])
     for i in range(n):
@@ -894,7 +1002,8 @@ def _plane_transform(net, pn: PieceNet, Y: np.ndarray, X: np.ndarray) -> Rigid:
             pair(b, a)
     if P.get("place"):
         # place: orientation and position; the position corrected by the joins into placed pieces
-        C = [corner_point(Y[:, 0], Y[:, 1], c["local"]) for c in pn.corners] if pn.corners else None
+        cs = pn.orient if pn.orient is not None else pn.corners
+        C = [corner_point(Y[:, 0], Y[:, 1], c["local"]) for c in cs] if cs else None
         T = place_rigid(C, (_np_mean([Y[l, 0] for l in ids]), _np_mean([Y[l, 1] for l in ids])), P["place"])
         if not A:
             T.tz = -z_of(T.flip)

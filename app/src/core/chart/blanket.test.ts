@@ -9,7 +9,7 @@ import { DEFAULT_SPEC, ROUND_STYLES, STITCH_PATTERNS, designBlanket, type Blanke
 import type { Graph } from '../graph';
 import { compilePattern } from '../notation';
 import { paramsFor } from '../params';
-import { borderCornerGroups, buildHitIndex, chartToSvg, cornerView, frameHeight, hitTest, layoutChart, roundAt, wedgeView, BORDER_NOTE } from './index';
+import { borderCornerGroups, buildHitIndex, chartToSvg, cornerView, frameHeight, hitTest, layoutChart, roundAt, waveZ, wedgeView, BORDER_NOTE } from './index';
 import type { ChartLayout, ChartNode } from './types';
 
 const rectSpec = (pattern: string, layers: string[]): BlanketSpec => ({
@@ -95,7 +95,9 @@ describe('rows with a border round them', () => {
       let checked = 0;
       for (const r of border) {
         for (let id = r.first; id <= r.last; id++) {
-          const m = L.nodes[id], n = g.nodes[id];
+          // (a ripple's rows and border are drawn as zigzags: judged before that shear)
+          const m0 = L.nodes[id], n = g.nodes[id];
+          const m = L.wave ? { ...m0, y: m0.y + waveZ(L.wave, m0.x), cy: m0.cy + waveZ(L.wave, m0.cx) } : m0;
           if (m.kind !== 'stitch') continue;
           const side = sides.get(id)!;
           const outX = m.cx < box.minX - tol || m.cx > box.maxX + tol, outY = m.cy < box.minY - tol || m.cy > box.maxY + tol;

@@ -3,6 +3,13 @@ import { loadPersistent, setPersistent } from '@/store';
 import type { Granularity } from '@/core/counter';
 
 export const progressKey = (id: string) => `counter:${id}`;
+/**
+ * The end-of-round "count your stitches" prompt, kept apart from the progress record (whose format
+ * is unchanged) so a reload at a checkpoint shows the prompt again (review N7 / issue I4).
+ */
+export const checkpointKey = (id: string) => `counter:checkpoint:${id}`;
+/** The round just finished, the position the pointer moved to, and the pattern it belongs to. */
+export interface SavedCheckpoint { round: number; nodeIndex: number; hash: string }
 export const INDEX_KEY = 'counter:index';
 export const PREFS_KEY = 'counter:prefs';
 export const TALLY_KEY = 'counter:tally';

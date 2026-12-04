@@ -8,7 +8,8 @@
  *
  *   score = shapeCost + 0.1 · styleCost
  *   shapeCost (aim flat)   = |e| (+5 if |e| > tol: flat only with loose loops)   if flat, else 10 + distance
- *   shapeCost (aim ruffle) = |eMin − (tol + amount)|     (+10 unless it ruffles)
+ *   shapeCost (aim ruffle) = |eMin − (block_tol + amount)| (+10 unless it ruffles past block_tol:
+ *                            a round only up to block_tol too full lies flat after blocking — v0.4)
  *   shapeCost (aim cup)    = |eMax + (tol + amount)|     (+10 unless it cups)
  *
  * Then the text is compiled with the real compiler and checked with the real analyzeFlatness;
@@ -100,7 +101,10 @@ export function defaultTitle(spec: DoilySpec): string {
 
 function scoreOf(pred: Prediction, aim: GeneratedRound['aim'], amount: number): number {
   const tol = simConfig.flatness.tol;
-  if (aim === 'ruffle') return Math.abs(pred.eMin - (tol + amount)) + (pred.cls === 'ruffle' ? 0 : 10);
+  if (aim === 'ruffle') {
+    const tolB = simConfig.flatness.block_tol;
+    return Math.abs(pred.eMin - (tolB + amount)) + (pred.cls === 'ruffle' && pred.eMin > tolB ? 0 : 10);
+  }
   if (aim === 'cup') return Math.abs(pred.eMax + (tol + amount)) + (pred.cls === 'cup' ? 0 : 10);
   // flat only by chain compliance (nominal |e| beyond tol, the band reaching back inside it) means
   // long, floppy or strained loops: rank it after every truly flat candidate (review R4)
@@ -401,7 +405,7 @@ export function generateDoily(spec: DoilySpec, params: ParamSet, hooks: WriteHoo
     return {
       number: i + 1, motif: p.motif, params: p.params, auto: p.auto || undefined, autoReason: p.autoReason, source: p.source,
       e: f?.e ?? p.pred.e, eMin: f?.eMin ?? p.pred.eMin, eMax: f?.eMax ?? p.pred.eMax,
-      class: f?.class ?? p.pred.cls, aim: p.aim, slackOnly: f?.slackOnly || undefined,
+      class: f?.class ?? p.pred.cls, aim: p.aim, slackOnly: f?.slackOnly || undefined, afterBlocking: f?.afterBlocking || undefined,
       stitches: gr?.stitchCount ?? p.entries.filter((e) => e.kind === 'st').length * p.reps,
       spaces: p.entries.filter((e) => e.kind === 'sp').length * p.reps,
       message: f?.message ?? (MOTIFS[p.motif].judge === 'pointed'
@@ -417,8 +421,8 @@ export function generateDoily(spec: DoilySpec, params: ParamSet, hooks: WriteHoo
     if (r.class !== want && r.class !== 'n/a') {
       warnings.push(r.aim === 'flat'
         ? `${r.message} (closest the ${MOTIFS[r.motif].label.toLowerCase()} motif gets with these settings).`
-        : `Rnd ${r.number} was meant to ${r.aim === 'ruffle' ? 'ruffle' : 'cup'} but is ${r.class}.`);
-    } else if (r.aim === 'flat' && r.slackOnly) {
+        : `Rnd ${r.number} was meant to ${r.aim === 'ruffle' ? 'ruffle' : 'cup'} but is ${r.afterBlocking ? 'flat after blocking' : r.class}${r.class === 'flat' && r.aim === 'ruffle' ? ' — its extra fullness scallops the edge or sits in the chain loops; solid rounds ruffle' : ''}.`);
+    } else if (r.aim === 'flat' && (r.slackOnly || r.afterBlocking)) {
       warnings.push(`${r.message} (closest the ${MOTIFS[r.motif].label.toLowerCase()} motif gets with these settings).`);
     }
   }
@@ -431,5 +435,16 @@ export function generateDoily(spec: DoilySpec, params: ParamSet, hooks: WriteHoo
     diameterMm: 2 * (last?.r ?? planned[planned.length - 1]?.pred.r ?? 0),
     ...(() => { const y = pattern ? yarnOf(pattern, params) : { meters: 0, grams: 0 }; return { yarnM: y.meters, yarnG: y.grams }; })(),
   };
-  return { text, pattern, flatness, rounds, warnings, stats, diagnostics };
+  const result: GenerateResult = { text, pattern, flatness, rounds, warnings, stats, diagnostics };
+  // The predictor sees a round as a smooth circle (v0.3); the real check (v0.4) knows that fans
+  // scallop the edge and stitches pack on chains, so a gentle "ruffle" may in fact lie flat (or
+  // flat after blocking). Ask for more fullness until the aimed rounds really ruffle (or give up
+  // and keep the closest, with its warning).
+  const amount = spec.target?.amount ?? 0.15;
+  const missedAim = (rs: GeneratedRound[]) => rs.filter((x) => x.aim === 'ruffle' && x.class !== 'ruffle' && x.class !== 'n/a').length;
+  if (!hooks.plan && spec.target?.shape === 'ruffle' && missedAim(rounds) > 0 && amount < 0.9) {
+    const again = generateDoily({ ...spec, target: { ...spec.target, amount: amount + 0.25 } }, params, hooks);
+    if (missedAim(again.rounds) < missedAim(rounds) && !again.diagnostics.some((d) => d.severity === 'error')) return again;
+  }
+  return result;
 }

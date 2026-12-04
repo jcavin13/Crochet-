@@ -298,3 +298,49 @@ circle.ml-ov-fit.is-words { fill: var(--ink-3); stroke: none; }
 .ml-compat__body { min-width: 0; }
 .ml-compat__fix { flex-wrap: wrap; min-width: 0; }
 .ml-compat__fix .ui-btn * { white-space: normal; }
+
+/* ---- phones (M14): the Select / Paint / Shape tools above the drawing, sticky while it is in view */
+.ml-hero__tools { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
+.ml-hero__tools .ml-tool { flex: 0 1 auto; }
+.ml-hint__text { flex: 1 1 12rem; min-width: 0; }
+@media (max-width: 979px) {
+  .ml-hero__tools {
+    position: sticky; top: 0; z-index: 6;
+    margin: calc(-1 * var(--s-2)) calc(-1 * var(--s-2)) 0; padding: var(--s-2);
+    background: var(--surface); border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .ml-hero__tools .ml-tool { flex: 1 1 auto; }
+  .ml-hero__tools .ml-tool .ui-seg__opt { flex: 1; min-width: 0; }
+}
+@media (max-width: 759px) {
+  .ml-hero__tools { top: calc(var(--topbar-h) + var(--safe-top)); }
+}
+.ml-float {
+  position: fixed; z-index: 30; left: 50%; transform: translateX(-50%);
+  bottom: calc(var(--tabbar-h, 64px) + var(--safe-bottom, 0px) + var(--s-2));
+  width: min(560px, calc(100vw - 2 * var(--s-3)));
+  display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap;
+  padding: var(--s-2) var(--s-2) var(--s-2) var(--s-3);
+  border: 1px solid var(--accent); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-2);
+}
+.ml-float__text { flex: 1 1 auto; min-width: 0; font-size: var(--text-sm); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ml-float { flex-wrap: nowrap; }
+.ml-float .ui-btn { flex: none; }
+@media (min-width: 760px) { .ml-float { bottom: var(--s-4); } }
+
+/* touch: the small buttons and chips of the planner reach 44 px */
+@media (pointer: coarse) {
+  .ml .ui-btn--sm, .ml .ui-seg__opt, .ml-chip, .ml-tray__edit, .ml-kind__name, .ml-palload, .ml-layer .ui-select, .ml-float .ui-btn { min-height: var(--tap); }
+  .ml-swatch input[type="color"] { height: var(--tap); }
+  .ml-details summary, .ml-pattern__sec > summary { min-height: var(--tap); display: flex; align-items: center; }
+}
+
+/* Across / Down counts: − n + with a slider underneath (a 1–40 slider alone is too coarse for a thumb). */
+.ml-stepper { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ml-stepper__row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.ml-stepper__label { flex: 1 0 100%; font-size: 0.9rem; color: var(--text-2, inherit); }
+.ml-stepper__value { flex: 1; }
+.ml-stepper__btn { min-width: var(--tap, 44px); min-height: var(--tap, 44px); padding: 0; font-size: 1.25rem; line-height: 1; }
+.ml-stepper__value { min-width: 2ch; text-align: center; font-variant-numeric: tabular-nums; font-weight: 600; }
+.ml-stepper .ui-slider { width: 100%; }
