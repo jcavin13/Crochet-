@@ -10,11 +10,15 @@ made) and `docs/roadmap.md` (planned phases).
 |---|---|---|---|
 | D1 | **Licence for the code.** There is no LICENSE file; the repository is public. Until one is added, others can read the code but not legally reuse it. | Choosing a licence is the owner's call. | `docs/decisions.md` 21 |
 | D2 | **Change the general flatness rule?** It overstates the radius by 6–17 % when several stitches share one chain loop. Fixed only in the snowflake sizing so far. Changing it changes what the doily designer and the flatness band call "flat". | Affects every doily, the lab mirror and the golden reference files. | `docs/flatness_radius_note.md` |
-| D7 | **Real joins: patterns as multi-piece projects?** Join-as-you-go, seams and borders round a joined piece are currently instructions in words. Making them checkable means a project of several pieces with join stitches between them: graph format, compiler, chart and both sims change. | The largest change since the original build; scope and priority are the owner's call. | `app/src/core/motif/layout/README.md` |
-| D4 | **Vintage public-domain corpus.** Not gathered: the build environment blocks gutenberg.org and archive.org. Needs those two hosts allowed for the environment. | Needs a network-settings change only the owner can make. | `data/README.md` section B |
 | D5 | **Where `next st` starts after a join.** Today it is the stitch the join went into; many crocheters read "sl st in next st" as the one after. | A notation-semantics change that would alter existing patterns' graphs. | `docs/decisions.md` 15 |
 
 ## Known issues
+
+### Evidence from the vintage doilies (read this first)
+- **V1 — The 3D sim calls 0 of the 13 vintage doilies flat** (9 cup, 4 ruffle). These are real pieces that were made and blocked flat, so this is direct evidence that the free 3D sim's cup/ruffle classification is not trustworthy for lace. It agrees with the analytic rule on one doily. See `docs/sim_corpus_report.md`.
+- **V2 — The analytic flatness rule calls 9 of 13 flat** (4 of those only as "flat (loose loops)") **and 4 ruffle.** So the rule is wrong on about a third of real blocked doilies, in the direction of false alarms — the opposite of the "too lenient" worry in F1.
+- **V3 — Only 13 of 51 vintage candidates were expressible.** Blockers, by count (a pattern can have several): joining motifs 12 (9 of the 13 transcribed are single motifs cut out of joined pieces — real joins should recover some), starting on a non-crochet centre (linen, braid, mould, cord) 10, working into an earlier round 6, working into a picot 3, descriptions rather than instructions 3, working into single chains of a loop or ring 2, plus roll / knot / star stitches and plaits. Full list: `data/corpus/VINTAGE_NOTES.md`, `data/corpus/NOTATION_FEEDBACK.md`.
+- **V4 — Provenance limits:** two books carry no date in the scan and were not used (*Old and New Designs in Crochet Work*, *Priscilla Edgings and Insertions*); Dillmont's date is inferred from a shelf mark and a pre-1918 imprint; Beeton's 1870 is the preface date; Beeton's "long" / "double long" are read as treble / double treble.
 
 ### Snowflakes
 - **S1** — 13 of 80 random designs over-stretch when pinned to their template (14–21 % in the loops under the arms; 7 are 5-pointers). Shown as "needs a look"; the template cannot predict them yet. The test threshold was lowered from 95 % to 80 % to match.
@@ -36,7 +40,7 @@ made) and `docs/roadmap.md` (planned phases).
 - **B6** — The moss-stitch *swatch* puckers at its sides in 3D (the 6-row swatch's own edge fit is −12 %); the full blanket fits.
 
 ### Motif designer
-- **M1** — Joins and the border round a joined layout are instructions and estimates in words, not compiled or simulated (the notation cannot join pieces). Making joins real means patterns as multi-piece projects — a large change, waiting on D7.
+- **M1** — Joins are real for most layouts (see Closed). Still in words, labelled "not checked": flat braid, chain cord and unjoined layouts; brick and shifted rows (a side meeting two neighbours — partial-side joins are out of scope); seams between circles and the gap fillers of square-packed circles; shell and picot border rounds. Triangle-grid borders still pucker.
 - **M4** — Half and quarter motifs (half hexagon, half-square triangle, half octagon, quarter square) are worked in rows: circle centres and V-stitch rounds fall back to solid rows; they carry the parent's flatness verdict; triangles and pentagons have no half. They are shown as text in the Design tab and as a clipped whole motif in the layout preview.
 - **M5** — Layered (3D) petals are not expressible (need working into an earlier round).
 - **M6** — Layout preview: texture hints are faint (granny squares read as nested bands); long assembly lists repeat per row.
@@ -47,6 +51,13 @@ made) and `docs/roadmap.md` (planned phases).
 - **M12** — The guided corner check is lenient: it accepts a declared shape when corners are found in a third of the rounds.
 - **M13** — Counter shows a colour change as a banner on the step where the yarn changes, not as a step of its own (a separate step would shift saved progress).
 - **M14** — Motif drawing: lace arches are heavy at full size; mesh and granny are hard to tell apart at 40 px; the Layout tab's Select/Paint/Shape toolbar is below the fold on a phone.
+
+### Joined projects (multi-piece patterns)
+- **J1** — Joins are along whole sides of a piece's last round only; no joining mid-piece, no 3D assemblies (bags, garments, amigurumi limbs), no borders round circles.
+- **J2** — Fourteen bugs found by the chart, sim and planner work are being fixed (reversed side numbering for pieces worked in rows; stitch corner joined to a chain-space corner; quarter-square and half-octagon sides; decreases over inner corners; seam counts vs the planner's verdict; honeycomb placement spacing; and others). This entry is updated when that work reports.
+- **J3** — 3D: assembled projects always use the fast solve and are refused above 4000 stitches (simulate a patch); 20 motifs take about 15 s. A joined blanket has a zero-energy hinge about its join lines, so at strict tolerances one motif can ripple at no cost.
+- **J4** — Chart: join ties are faint at whole-view zoom; granny corner chains slightly overlap the neighbour across a join.
+- **J5** — Mandala mode: the symbol chart is crowded on big mandalas (the ring preview is the better view); front-post stitches are treated as full-height dc by the flatness check; 2 of 224 random mandalas are not flat.
 
 ### Chart
 - **C1** — Ripple rows are drawn flat rather than as zigzags.
@@ -68,7 +79,6 @@ made) and `docs/roadmap.md` (planned phases).
 - **F4** — The fix assistant inherits F1 and can suggest a shorter chain than a designer would choose.
 
 ### Data, docs, infrastructure
-- **I6** — `app/scratch/` holds 21 leftover debugging files (144 KB) committed by an interrupted agent. A later agent was denied permission to delete them; left in place for the owner to remove or approve removal.
 - **I1** — Stitch parameters are nominal; no real swatch measured; the swatch photo tool is validated on synthetic photos only.
 - **I2** — Literature review: citations checked through search metadata; DOIs not resolved live. Unconfirmed items listed at the end of the review.
 - **I3** — `docs/screenshots/` is about 46 MB; the per-preset snowflake matrix is git-ignored and regenerated on demand.
@@ -76,6 +86,11 @@ made) and `docs/roadmap.md` (planned phases).
 - **I5** — Stiffness fitting is a stub (needs load tests).
 
 ## Closed
+
+- D4 (vintage corpus) → the owner uploaded 15 scanned books; 13 public-domain patterns (1847–1915) transcribed with verbatim sources and provenance (`data/corpus/vintage-*.cro`, `VINTAGE_NOTES.md`). The PDFs are not in the repository.
+- D7 / B1 (real joins) → patterns can be multi-piece projects in one stitch graph: join-as-you-go, sc / slip-stitch / whip-stitch / mattress seams, borders round a joined piece, colourways per copy; mismatched sides are compile errors. Charted (assembled, one piece, join detail), simulated (per-join verdicts), counted, and emitted by the motif planner and the blanket studio. Design: `spec/project.md`.
+- Mandala maker → a Mandala mode in the designer (same engine as doilies; textured rounds, colour per round).
+- I6 (`app/scratch/`) → removed with the owner's approval.
 
 - D3 / D6 (loosen the corner detector?) → resolved without loosening: an optional `shape:` header turns on guided corner detection; undeclared patterns behave exactly as before. Small motifs, 2-sc corners and V-stitch sides are recognised when declared; the Editor offers "mark it as a square". Motif flat rate 290/300 → 300/300.
 - B2 / M1 (colours were annotations) → colour changes are part of the notation and the stitch graph (`change to B`, `Rnd 3 (B):`); chart, counter, yarn-per-colour and the editor use them; old colour comments can be upgraded in one tap.
