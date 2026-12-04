@@ -183,9 +183,9 @@ describe('polygons from the centre (N10)', () => {
         expect(o, f).toBeNull();
       }
     }
-    // vintage-beeton-doyley-picot-rosette-6 (added 2026-12-04) is a hexagon to the shared corner
-    // detector; whether that is right is core/flatness's call (its polygon.test.ts flags it)
-    expect(polys).toEqual(['granny-square-motif.cro', 'hexagon-motif-6.cro', 'vintage-beeton-doyley-picot-rosette-6.cro']);
+    // (vintage-beeton-doyley-picot-rosette-6, a rosette of ch-11 loops, is a circle to the shared
+    // corner detector: core/flatness's polygon.test.ts)
+    expect(polys).toEqual(['granny-square-motif.cro', 'hexagon-motif-6.cro']);
   });
   // (the generated mitred square ends in a 2-sc-corner round, which core/flatness's detector does not call a polygon)
   const shapes: Record<string, number> = { 'granny-square': 4, 'solid-square': 4, hexagon: 6, octagon: 8 };

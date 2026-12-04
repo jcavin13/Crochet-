@@ -787,8 +787,33 @@ def detect_polygon(g: Graph):
     return detect_polygon_unguided(g)
 
 
+# a chain space this long inside a corner group, or under it, makes the group a loop (a rosette's
+# petal), not a corner (corners.ts `LOOP_CHAINS`)
+LOOP_CHAINS = 7
+
+
+def _loop_groups(g: Graph, k: int, cg: list) -> bool:
+    """Some corner group of round k has a chain space of >= LOOP_CHAINS chains inside it or is worked
+    into one (corners.ts `loopGroups`): a rosette of loops, not a polygon."""
+    long = [s for s in g.spaces if s["kind"] == "chsp" and len(s["chains"]) >= LOOP_CHAINS]
+    if not long:
+        return False
+    long_ids = {s["id"] for s in long}
+    long_chain = {c for s in long for c in s["chains"]}
+    for ids in cg:
+        lo, hi = ids[0], ids[-1]
+        if any(s["round"] == k and s["chains"][0] > lo and s["chains"][-1] < hi for s in long):
+            return True
+        for i in ids:
+            a = _sole_anchor(g.nodes[i])
+            if a is not None and (a["space"] in long_ids if "space" in a else a["node"] in long_chain):
+                return True
+    return False
+
+
 def detect_polygon_unguided(g: Graph):
-    """The detector without a declaration (corners.ts `detectPolygonUnguided`)."""
+    """The detector without a declaration (corners.ts `detectPolygonUnguided`): rosettes of loops
+    (`_loop_groups`) stay circles."""
     rounds = g.rounds
     if len(rounds) < 3 or any(r["kind"] == "row" for r in rounds):
         return None
@@ -800,7 +825,7 @@ def detect_polygon_unguided(g: Graph):
             per.append(None)
             continue
         cg = corner_groups(g, k)
-        per.append(cg if 3 <= len(cg) <= 8 and _even_with_sides(g, k, cg) else None)
+        per.append(cg if 3 <= len(cg) <= 8 and not _loop_groups(g, k, cg) and _even_with_sides(g, k, cg) else None)
     last = len(rounds) - 1
     n = len(per[last]) if per[last] else 0
     if not n:

@@ -66,11 +66,11 @@ describe('one corner detector (core/flatness/corners.ts), conservative', () => {
     }
   });
   it('no corpus pattern is a polygon except the granny square and the hexagon motif', () => {
-    // vintage-beeton-doyley-picot-rosette-6 (corpus batch 2, 2026-12-04) meets the unguided rule's
-    // letter — six (dc, ch 11, dc) / petal groups with "3 dc" / "ch 2, dc, ch 2" sides between, in
-    // its last two rounds — so it is recorded here as the detector reads it (core/sim's outline
-    // test agrees). Open question, not endorsed: its count rule says ruffle where the sim says flat.
-    const want: Record<string, number> = { 'granny-square-motif': 4, 'hexagon-motif-6': 6, 'vintage-beeton-doyley-picot-rosette-6': 6 };
+    // vintage-beeton-doyley-picot-rosette-6 (six (dc, ch 11, dc) loops, then a petal worked into
+    // each loop, "3 dc" / "ch 2, dc, ch 2" between) met the rule's letter until loop groups (a chain
+    // space of LOOP_CHAINS or more inside the group, or under it) stopped counting as corners: a
+    // rosette of loops stays a circle (lies flat by the circle rule; the blocking verdict agrees)
+    const want: Record<string, number> = { 'granny-square-motif': 4, 'hexagon-motif-6': 6 };
     for (const name of cro(corpus)) {
       const g = compile(readFileSync(corpus + name + '.cro', 'utf8')).graph;
       const p = detectPolygon(g);

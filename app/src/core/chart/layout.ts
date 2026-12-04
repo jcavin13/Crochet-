@@ -200,6 +200,8 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
   let petalTiers = 0;
   /** radial: the spine arms laid out so far, angle and radial span (stacked tiers are moved apart) */
   const tierTips: { a: number; r0: number; r1: number }[] = [];
+  /** some round so far has arms (points, leaves): a round worked round them follows their outline */
+  let armsSeen = false;
   /** rounds with arms moved off an earlier tier's spoke */
   const stackedRounds = new Set<number>();
   // chain length along an arm (spines are laid out at their real length, not on the round's circle)
@@ -1553,6 +1555,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     });
 
     tierTips.push(...roundTips);
+    if (armsOut.length) armsSeen = true;
     // base height for loose turning chains: the anchor of the next stitch
     const nextStBase = (i: number): number => {
       for (let j = i + 1; j < items.length; j++) {
@@ -1770,7 +1773,9 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       ...(isBorder ? { border: true } : {}),
       ...(armsOut.length ? { pointed: true, outline: outlineOf(ids, rMean), arms: armsOut, hull: hullOf(armsOut, bridges, dir) } : {}),
       // (worked round the leaves of a pointed round, or on its outline: its band is that outline)
-      ...(!armsOut.length && (groups.length || outlined) ? { pointed: true, outline: outlineOf(ids, rMean) } : {}),
+      // (worked round leaves or points: judged by blocking with them; a tier of petals on loops behind
+      // keeps its band and flatness check)
+      ...(!armsOut.length && (groups.length || (outlined && armsSeen)) ? { pointed: true, outline: outlineOf(ids, rMean) } : {}),
       ...(behind ? { behind: true } : {}),
     });
     prevTop = rMean;

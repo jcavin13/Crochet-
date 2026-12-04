@@ -209,10 +209,14 @@ them, appear in the last round, in at least two rounds and in most rounds (≥ 6
 missing in a row) from the first cornered one on; earlier rounds made of corner groups only start
 the polygon (a granny square's round 2). Pieces worked in rows and stadiums are never polygons.
 Circles (increases spread, two per place), doilies (no sides between the groups) and snowflakes
-(the last round is arms) are not detected: none of the 7 fixtures and no corpus pattern except
-`granny-square-motif` and `hexagon-motif-6` is (asserted in `polygon.test.ts`) — and
-`vintage-beeton-doyley-picot-rosette-6` (batch 2), a six-petal rosette whose petal groups with
-sides between meet the rule's letter (recorded, an open question). A rectangle
+(the last round is arms) are not detected; nor are **rosettes of loops**: a round one of whose
+corner groups has a chain space of `LOOP_CHAINS` = 7 or more chains inside it, or is worked into
+one ("(dc, ch 11, dc) in next sp", then a petal in each ch-11 loop), has no corners — a long loop
+is a petal, not a corner (`vintage-beeton-doyley-picot-rosette-6`, read as a hexagon before this
+rule, is a circle and lies flat by the circle rule). None of the 7 fixtures and no corpus pattern
+except `granny-square-motif` and `hexagon-motif-6` is a polygon (asserted in `polygon.test.ts`).
+The loop rule is unguided only: a declared shape (below) is found by its own rules, so a
+generated motif with `(sc, ch 7, sc)` arch corners (which declares its shape) is unaffected. A rectangle
 worked round both sides of a foundation chain with four corner groups in its rounds
 (`detectStadiumRectangle`, sides of unequal length) is judged by the same rule with n = 4.
 
