@@ -1,0 +1,24 @@
+# Vintage transcription (public domain). Verbatim source: sources/vintage-priscilla-irish-doily-16.txt
+title: Irish Crochet Doily (Priscilla Centrepieces and Doilies, Fig. 3)
+terms: US
+yarn: No. 40 crochet cotton
+hook: No. 10 crochet needle (steel)
+params: thread-10_1.5mm
+source: The Priscilla Crochet Book: Centrepieces and Doilies, ed. Belle Robinson, Priscilla Publishing Co., Boston, 1915, p. 5, Figure 3 (Internet Archive priscillacrochet01robi, PDF p. 7)
+license: Public domain (published 1915)
+notes: Terminology: the book's own "Explanation of Stitches" (p. 3) defines d (double) = US sc, t (treble) = US dc, dt = US tr, p = picot; sl = slip stitch; "join each round with sl" = join. Translated to US names. "Picot of 5" = ch-5 picot; the later bare "p" in Rnd 6 is read as the same picot of 5. Despite its title this is plain thread crochet (no padding cord, no motifs) and is fully expressible except as noted. Ambiguities and choices: (1) Rnd 2 begins "Ch 5" although every other space is ch 3 (Rnd 4 uses "Ch 6" for the same structure), so the first space of Rnd 2 is a ch-2; transcribed as printed, ch 5 (counts as dc, ch 2), and Rnd 3's "3 t over first ch" goes into that ch-2 sp. Probably a misprint for ch 6, but the original is followed. (2) Rnd 6 "d between 5th and 6th t of 5th round": the notation cannot place a stitch between two stitches, so the d is anchored in the 5th t (sk 4, sc in next); period 5 over 80 dc gives 16 repeats as printed. (3) Rnds 6, 7 and 13 begin with chains ("* Ch 2, ... d"; "* Ch 10, d"; "* ch 3, picot of 5, ch 3, d"); a chain at the start of a round is a turning chain in the notation, so these rounds are written rotated (the d first, the chains after); the stitches and loops are the same and the round closes on the same stitch. The original's "sl to middle of first picot ch" at the end of Rnd 6 is that travel and is not a separate instruction here. (4) Rnd 9 "Sl over 3 sts": 3 slip stitches starting on the joining stitch put the 7 d over the middle 7 of each 11-t group (2 t + the t over d + 2 t left under each ch 5, i.e. ch 5 spans 5 sts), which is what the arithmetic needs (16 x 12 = 192). (5) Rnd 12 is printed "* 1 d, ch 5, d, ch 5, d, ch 5, d, ch 5, d *": 5 d and 4 loops per repeat. Read as d in the middle d of the 3-d group, d in each of the 3 loops, and the 5th d in the first d of the next group, so the next repeat's "1 d" (middle d) follows without a chain; the round's "Sl over 1" puts the start on that first d. Written rotated (d in the first and middle d of each group, then the loops), which makes the same 80 d and 64 loops; the travelling slip stitch is not written. (6) Rnd 13 works into each of the 64 ch-5 loops. Arithmetic: 20, 10 spokes, 40, 20 spokes, 80, 16 picot points, 16 loops, 192, 112, 96, 80, 80 (64 loops), 64 picot loops; the original is consistent apart from item 1. confidence: medium (Rnds 1-11 high; Rnd 12 reading is an interpretation)
+
+Rnd 1: ch 8, join to form ring, ch 3 (counts as dc), 19 dc in ring, join. (20 dc)
+Rnd 2: ch 5 (counts as dc, ch 2), *sk next st, dc in next st, ch 3* x9, join. (10 dc, 9 ch-3 sps, 1 ch-2 sp)
+Rnd 3: ch 3 (counts as dc), 3 dc in next ch-2 sp, *4 dc in next ch-3 sp* x9, join. (40 dc)
+Rnd 4: ch 6 (counts as dc, ch 3), *sk next st, dc in next st, ch 3* x19, join. (20 dc, 20 ch-3 sps)
+Rnd 5: ch 3 (counts as dc), 3 dc in next ch-3 sp, *4 dc in next ch-3 sp* x19, join. (80 dc)
+Rnd 6: *sk 4 sts, sc in next st, ch 2, ch-5 picot, ch 2, ch-5 picot, ch 7, ch-5 picot, ch 2, ch-5 picot, ch 2* x16, join. (16 sc, 64 picot, 16 ch-7 sps, 64 ch-2 sps)
+Rnd 7: *sc in next ch-7 sp, ch 10* x16, join. (16 sc, 16 ch-10 sps)
+Rnd 8: ch 3 (counts as dc), *11 dc in next ch-10 sp, dc in next sc* x15, 11 dc in next ch-10 sp, join. (192 dc)
+Rnd 9: sl st in next 3 sts, *sc in next 7 sts, ch 5, sk 5 sts* x15, sc in next 7 sts, ch 5, join. (112 sc, 16 ch-5 sps)
+Rnd 10: sl st in next st, *sc in next 5 sts, ch 5, sk next st, sc in next ch-5 sp, ch 5, sk next st* x15, sc in next 5 sts, ch 5, sk next st, sc in next ch-5 sp, ch 5, join. (96 sc, 32 ch-5 sps)
+Rnd 11: sl st in next st, *sc in next 3 sts, ch 5, sk next st, sc in next ch-5 sp, ch 5, sc in next ch-5 sp, ch 5, sk next st* x15, sc in next 3 sts, ch 5, sk next st, sc in next ch-5 sp, ch 5, sc in next ch-5 sp, ch 5, join. (80 sc, 48 ch-5 sps)
+Rnd 12: *sc in next st, sc in next st, ch 5, sk next st, sc in next ch-5 sp, ch 5, sc in next ch-5 sp, ch 5, sc in next ch-5 sp, ch 5* x16, join. (80 sc, 64 ch-5 sps)
+Rnd 13: *sc in next ch-5 sp, ch 3, ch-5 picot, ch 3* x64, join. (64 sc, 64 picot, 128 ch-3 sps)
+Fasten off.

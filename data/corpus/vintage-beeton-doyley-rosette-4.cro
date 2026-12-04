@@ -1,0 +1,16 @@
+# Vintage transcription (public domain). Verbatim source: sources/vintage-beeton-doyley-rosette-4.txt
+title: D'Oyley No. 5, pattern No. 3: four-scallop rosette (Beeton's Book of Needlework)
+terms: UK
+yarn: Walter Evans and Co.'s Boar's Head cotton No. 20
+hook: not stated
+params: thread-10_1.5mm
+source: Beeton's Book of Needlework, Ward, Lock, and Tyler, London, 1870, pp. 250-251, D'Oyley No. 5 (illustration 266), pattern No. 3 (Internet Archive krl00402947, PDF pp. 272-273)
+license: Public domain (published 1870)
+notes: One of the motifs sewn together to make D'Oyley No. 5; transcribed alone as a complete 6-round rosette (4 picots, 4 large scallops, then a 34-mesh edge with 17 loops). Terminology: Beeton's own "Crochet Instructions" (pp. 185-192) name the stitches slip stitch, double stitch (= double crochet), long double, treble, long treble and double long treble, but the d'oyley patterns use the older English names "single crochet", "double crochet", "long" and "double long". Read as: single crochet = slip stitch (ss), double crochet = UK dc (US sc), long = UK treble (US dc; the Victorian "long stitch"), double long = UK double treble (US tr). Kept in UK terms (dc, tr, ss, miss). "N chain, 1 single crochet into the last double crochet" is a chain picot closed into the stitch just made, written ch-N picot. The book gives no instruction for ending rounds, so the rounds are worked as an unjoined spiral, as written, and only the last round is closed with ss. "Make a chain of N stitches, and unite it" then "into each loop" works into the chains of the ring; the notation cannot address single chains of a closed ring, so those stitches are worked "in ring" (same count). Round 1 "2 dc into 1 loop, 1 dc into the next" over the 16-chain ring is written as 8 repeats of (2 dc, 1 dc) in the ring: 24 dc. Round 2 "6 dc into successive loops, 5 chain, 1 single crochet into the last dc" = 6 dc and a ch-5 picot, 4 times. Round 3 "1 dc into the 3rd of the 6, 13 chain": miss 2, dc, ch 13, then the loop passes the last 3 dc and the picot. Round 5 "1 long and 1 chain alternately, missing 1 loop between each" over 68 dc: 34 long. Round 6 pairs the 34 chain spaces: 17 repeats. Arithmetic: 24, 24 + 4 picots, 4 loops, 68, 34 + 34 spaces, 51 dc + 17 loops; consistent. confidence: high
+Rnd 1: ch 16, ss in first ch to form ring, *2 dc in ring, dc in ring* x8. (24)
+Rnd 2: *dc in next 6 sts, ch-5 picot* x4. (24 dc, 4 picot)
+Rnd 3: *miss 2 sts, dc in next st, ch 13, miss 3 sts* x4. (4 dc, 4 ch-13 sps)
+Rnd 4: *17 dc in next ch-13 sp* x4. (68)
+Rnd 5: *tr in next st, ch 1, miss next st* x34. (34 tr, 34 ch-1 sps)
+Rnd 6: *dc in next ch-1 sp, ch 1, (dc, ch 5, dc) in next ch-1 sp, ch 1* x17, ss in first st. (51 dc, 17 ch-5 sps, 34 ch-1 sps)
+Fasten off.
