@@ -870,6 +870,8 @@ class RoundParser {
     let n = 1;
     let unit: Unit = { kind: 'st' };
     let sawSomething = false;
+    // "sk other side of next ch of Rnd 4" (notation.md 3.13)
+    const other = this.tryOtherSide();
     if (this.isWord(this.peek(), 'next')) { this.i++; sawSomething = true; }
     if (this.isInt(this.peek())) { n = this.peek()!.value!; this.i++; sawSomething = true; }
     const u = this.tryUnit();
@@ -877,6 +879,10 @@ class RoundParser {
     if (!sawSomething) this.fail('what to skip, as in "sk 2" or "sk next ch-3 sp"');
     if (unit.kind === 'any') this.fail('a stitch, space or chain to skip');
     const item: SkipItem = { kind: 'skip', n, unit, span: this.spanFrom(start) };
+    if (other) {
+      if (unit.kind !== 'ch') this.fail('"ch" after "sk other side of next …", as in "sk other side of next ch of Rnd 4"');
+      item.other = true;
+    }
     // "sk next st of Rnd 1": on that round's own cursor (notation.md 3.13)
     const ref = this.tryRoundRef();
     if (ref?.kind === 'below') {
@@ -1139,9 +1145,11 @@ class RoundParser {
       this.i++;
       if (this.isWord(this.peek(), 'of')) this.i++;
     }
+    // "sc in other side of next 10 ch of Rnd 4" (notation.md 3.13)
+    const other = this.tryOtherSide();
     let place: Place;
     this.chainOf = undefined;
-    if (loop && (!this.peek() || this.isSep(this.peek()))) {
+    if (loop && !other && (!this.peek() || this.isSep(this.peek()))) {
       place = { kind: 'next', unit: { kind: 'st' } }; // "sc in blo" == "sc in blo of next st"
     } else {
       place = this.parsePlace(forJoin);
@@ -1150,6 +1158,10 @@ class RoundParser {
     if (loop) target.loop = loop;
     if (this.chainOf !== undefined) target.chain = this.chainOf;
     this.chainOf = undefined;
+    if (other) {
+      target.other = true;
+      if (!this.otherSidePlace(place)) this.fail('"next ch", "next N ch", "each of next N ch" or "each ch across" after "other side of"');
+    }
     // an earlier round (notation.md 3.13): "… of Rnd 2" / "… 2 rnds below"
     const ref = place.kind === 'fromHook' || place.kind === 'topOf' ? undefined : this.tryRoundRef();
     if (ref) {
@@ -1159,7 +1171,8 @@ class RoundParser {
         const ext = this.tryExtent();
         if (ext) place.extent = ext;
       }
-      if (place.kind === 'nth' || place.kind === 'last') this.fail(`"of it" (or "of Motif 1") — "${place.kind === 'last' ? 'last' : ordinal(place.n)} …" names a place along another piece's side`);
+      if (place.kind === 'nth' || (place.kind === 'last' && !this.lastHere(place))) this.fail(`"of it" (or "of Motif 1") — "${place.kind === 'last' ? 'last' : ordinal(place.n)} …" names a place along another piece's side`);
+      if (ref.kind === 'of' && place.kind === 'last') this.fail(`"," — "last ${'…'}" names a picot or space made in this round; it takes no "of Rnd N"`);
       if (ref.kind === 'below' && place.kind === 'ring') this.fail('a stitch or space after "in" — a ring has nothing below it');
     // explicit joins (spec/project.md 3): "sl st in next sp of it" / "… of Motif 1"
     } else if (this.isWord(this.peek(), 'of') && place.kind !== 'ring' && place.kind !== 'fromHook' && place.kind !== 'topOf') {
@@ -1170,11 +1183,32 @@ class RoundParser {
         if (!nm) this.fail('"it" or the name of a piece after "of", as in "sl st in next sp of it"');
         target.of = { kind: 'piece', name: nm!.name, span: nm!.span };
       }
-    } else if (place.kind === 'nth' || place.kind === 'last') {
+    } else if (place.kind === 'nth' || (place.kind === 'last' && !this.lastHere(place))) {
       this.fail(`"of it" (or "of Motif 1") — "${place.kind === 'last' ? 'last' : ordinal(place.n)} ${'…'}" names a place along another piece's side`);
     }
     target.span = this.spanFrom(start);
     return target;
+  }
+
+  /** `other side of` / `opposite side of` (notation.md 3.13); consumes it. */
+  private tryOtherSide(): boolean {
+    if (this.isWord(this.peek(), 'other', 'opposite') && this.isWord(this.peek(1), 'side') && this.isWord(this.peek(2), 'of')) {
+      this.i += 3;
+      return true;
+    }
+    return false;
+  }
+
+  /** Places that may follow "other side of": chains taken in order (next / each of next N / each … across). */
+  private otherSidePlace(p: Place): boolean {
+    if (p.kind === 'next') return p.unit.kind === 'ch';
+    if (p.kind === 'each') return p.unit.kind === 'ch' && (p.n !== undefined || p.extent === undefined || p.extent === 'across');
+    return false;
+  }
+
+  /** `last picot` / `2nd last ch-5 sp` without "of it": a picot or chain space of this round (3.13). */
+  private lastHere(p: Extract<Place, { kind: 'last' }>): boolean {
+    return (p.unit.kind === 'picot' || p.unit.kind === 'space') && !this.isWord(this.peek(), 'of');
   }
 
   /** Round words for "of Rnd 2" / "2 rnds below" (notation.md 3.13): true = rows, false = rounds. */
@@ -1303,6 +1337,13 @@ class RoundParser {
         const p = this.tryChainOf(ord);
         if (p) return p;
         this.i = save0;
+      }
+      // "2nd last picot": the picot made the 2nd most recently in this round (notation.md 3.13)
+      if (this.isWord(this.peek(), 'last')) {
+        this.i++;
+        const u = this.tryUnit();
+        if (!u || (u.kind !== 'picot' && u.kind !== 'space')) this.fail(`"picot" or "sp" after "${t!.text} last"`);
+        return { kind: 'last', unit: u!, back: ord };
       }
       // "3rd sp of it" (explicit joins, spec/project.md 3)
       const save = this.i;

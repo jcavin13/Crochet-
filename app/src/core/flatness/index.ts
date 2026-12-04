@@ -666,3 +666,4 @@ function borderRounds(graph: Graph, params: ParamSet, nominal: number): Map<numb
   return out;
 }
 
+export { roundFeatures, roundTypeOf, type RoundType, type RoundFeatures } from './roundtype';

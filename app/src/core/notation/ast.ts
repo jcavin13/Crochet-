@@ -72,8 +72,12 @@ export type Place =
   | { kind: 'fromHook'; ordinal: number }
   /** `3rd sp of it` (spec/project.md 3, explicit joins): the Nth target of that unit along the side, counted in facing order. */
   | { kind: 'nth'; n: number; unit: Unit }
-  /** `last corner of it` (explicit joins): the last target of that unit along the side. */
-  | { kind: 'last'; unit: Unit };
+  /**
+   * `last corner of it` (explicit joins): the last target of that unit along the side. Without
+   * `of it`, `last picot` / `2nd last ch-5 sp` is the picot or chain space made most recently
+   * (`back`-th most recently) in this round (notation.md 3.13).
+   */
+  | { kind: 'last'; unit: Unit; back?: number };
 
 /**
  * Working into a round other than the one just finished (notation.md 3.13):
@@ -104,6 +108,11 @@ export interface Target {
    * `next` / `same` / `first` with a space unit, or `ring`.
    */
   chain?: number | 'middle' | 'each';
+  /**
+   * `other side of next 10 ch of Rnd 4` (notation.md 3.13): the unused bottom loops of plain chains
+   * of that round (default: the round just finished), walked in the order the chains were made.
+   */
+  other?: boolean;
   span: Span;
 }
 
@@ -154,6 +163,8 @@ export interface SkipItem {
   unit: Unit;
   /** `sk next st of Rnd 1`: skipped on that round's own cursor (notation.md 3.13) */
   round?: RoundRef;
+  /** `sk other side of next ch of Rnd 4` (notation.md 3.13) */
+  other?: boolean;
   span: Span;
 }
 

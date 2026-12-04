@@ -137,7 +137,7 @@ class Printer {
         return s;
       }
       case 'skip':
-        return `${skipWord(this.terms)} ${it.n} ${this.unit(it.unit, it.n)}${it.round?.kind === 'of' ? ` of ${it.round.row ? 'Row' : 'Rnd'} ${it.round.n}` : ''}`;
+        return `${skipWord(this.terms)} ${it.other ? 'other side of ' : ''}${it.n} ${this.unit(it.unit, it.n)}${it.round?.kind === 'of' ? ` of ${it.round.row ? 'Row' : 'Rnd'} ${it.round.n}` : ''}`;
       case 'join':
         return it.target ? `join with ${this.n('slst')} ${this.target(it.target)}` : 'join';
       case 'ringJoin':
@@ -205,9 +205,10 @@ class Printer {
     // "each st of Row 1 across": the extent after the round
     const p = t.place;
     if (r && p.kind === 'each' && p.extent) {
-      return `${t.prep} ${t.loop ? `${t.loop} of ` : ''}${ch}${this.place({ ...p, extent: undefined })}${of}${ref} ${extentText(p.extent)}`;
+      return `${t.prep} ${t.loop ? `${t.loop} of ` : ''}${t.other ? 'other side of ' : ''}${ch}${this.place({ ...p, extent: undefined })}${of}${ref} ${extentText(p.extent)}`;
     }
-    return `${t.prep} ${t.loop ? `${t.loop} of ` : ''}${ch}${this.place(t.place)}${of}${ref}`;
+    const side = t.other ? 'other side of ' : '';
+    return `${t.prep} ${t.loop ? `${t.loop} of ` : ''}${side}${ch}${this.place(t.place)}${of}${ref}`;
   }
 
   place(p: Place): string {
@@ -236,7 +237,7 @@ class Printer {
       case 'nth':
         return `${ordinal(p.n)} ${this.unit(p.unit, 1)}`;
       case 'last':
-        return `last ${this.unit(p.unit, 1)}`;
+        return `${p.back !== undefined && p.back !== 1 ? `${ordinal(p.back)} ` : ''}last ${this.unit(p.unit, 1)}`;
     }
   }
 

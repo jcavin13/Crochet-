@@ -10,9 +10,9 @@
  *      tch       — the run started before any stitch other than sl st in this round → every chain
  *                  gets role "tch", no space;
  *      plain     — foundation round chains, or chains addressed one by one ("2nd ch from hook");
- *                  for a foundation chain of the round before addressed from the hook, the skipped
- *                  chains at the hook end are the turning chain (fromHook); a run of this round
- *                  worked back from the hook stays plain, tip included;
+ *                  for a foundation chain (opening the piece's first round, or made in the round
+ *                  before) addressed from the hook, the skipped chains at the hook end are the
+ *                  turning chain; a petal / point worked from the hook stays plain, tip included;
  *      chsp      — anything else → a chain space.
  *    A counts-as chain (`ch 3 (counts as dc)`) closes its turning part immediately; any extra
  *    chains (`ch 5 (counts as dc, ch 2)`) start a new run.
@@ -101,7 +101,18 @@ interface EarlierCursor {
 }
 
 /** What a repeat body consumes: a unit, in the round just finished or (ref) in an earlier one. */
-interface Req { u: Unit; ref?: RoundRef }
+interface Req { u: Unit; ref?: RoundRef; other?: boolean }
+
+/** The other side of an earlier round's plain chains (`other side of next 10 ch of Rnd 4`, 3.13). */
+interface OtherSide {
+  index: number;
+  label: string;
+  /** chain ids, in this round's direction (runs in working order, each from base to tip) */
+  list: number[];
+  /** the chain run each entry belongs to */
+  runOf: number[];
+  pos: number;
+}
 
 interface RoundState {
   index: number;
@@ -150,6 +161,8 @@ interface RoundState {
   earlier?: Map<number, EarlierCursor>;
   /** some target of an earlier round was worked into */
   usedEarlier?: boolean;
+  /** cursors along the other side of earlier rounds' chains, by round index (3.13) */
+  otherSide?: Map<number, OtherSide>;
   /** the list index a counting turning chain took as its base (3.4) */
   tchBase?: number;
   /** > 0 while resolving a place in an earlier round (the fields above are that round's) */
@@ -854,12 +867,16 @@ class Compiler {
     if (asRing) {
       run.fate = 'ring';
     } else if (run.addressed) {
-      // a chain made in this round and worked back from the hook (a petal, a snowflake arm) is a
-      // plain chain all along, the chain(s) skipped at its tip included, wherever it stands in the
-      // round (4a; before, a run that opened the round had its tip marked as a turning chain, so the
-      // first petal differed from the others). Only a foundation chain of the round before has its
-      // skipped chains as a turning chain (fromHook).
+      // A chain worked back from the hook is plain. The chains skipped at the hook end are a
+      // turning chain only on a foundation chain: one that opens the first round of the piece
+      // ("Row 1: ch 11, sc in 2nd ch from hook") or the round before (fromHook). A chain worked
+      // from the hook in a round worked onto another (a petal, a point, a snowflake arm) is plain
+      // to its tip wherever it stands in the round (4a; before, such a chain that opened the round
+      // had its tip marked as a turning chain, so the first petal differed from the others).
       run.fate = 'plain';
+      if (run.tchCandidate && run.hookSkip && c.prevLabel === undefined) {
+        for (const id of run.nodes.slice(run.nodes.length - run.hookSkip)) this.nodes[id].role = 'tch';
+      }
     } else if (run.tchCandidate) {
       run.fate = 'tch';
       for (const id of run.nodes) this.nodes[id].role = 'tch';
@@ -1230,6 +1247,7 @@ class Compiler {
 
   /** Resolve a place to one or more slots. `single` = all stitches go into one place. */
   resolve(t: Target, into: Anchor[] = []): { slots: Anchor[]; single: boolean } {
+    if (t.other) return this.resolveOtherSide(t, into);
     if (t.round) return this.resolveRound(t, t.round, into);
     if (t.chain !== undefined) return this.resolveChainOf(t, t.chain, into);
     if (t.of) return this.resolveExt(t, into);
@@ -1267,8 +1285,10 @@ class Compiler {
         return one(this.first({ kind: 'st' }, t.span));
       case 'fromHook':
         return one(this.fromHook(p.ordinal, t.span));
-      case 'nth':
       case 'last':
+        if (p.unit.kind === 'picot' || p.unit.kind === 'space') return one(this.lastHere(p.unit, p.back ?? 1, t.span));
+      // falls through
+      case 'nth':
         throw new TargetError('E_SYNTAX', `"${p.kind === 'last' ? 'last' : ordinalWord(p.n)} ${this.noun(p.unit)}" names a place on another piece's side — end it with "of it" (after "along side N of <piece>").`, t.span);
 
       case 'next': {
@@ -1300,6 +1320,113 @@ class Compiler {
   }
 
   // ----- earlier rounds, chains of a space (notation.md 3.13) -----------------------------------
+
+  /**
+   * `last picot` / `2nd last ch-5 sp` (no `of it`): the picot or chain space made `back`-th most
+   * recently in this round ("join to the picot of the previous petal"). A chain run still open is
+   * not a space yet.
+   */
+  lastHere(u: Unit, back: number, span: Span): Anchor {
+    const c = this.cur;
+    const found: Anchor[] = [];
+    if (u.kind === 'picot') {
+      for (let id = this.nodes.length - 1; id >= c.start && found.length < back; id--) {
+        const n = this.nodes[id];
+        if (n.type === 'picot' && (u.chains === undefined || (n.chains ?? 3) === u.chains)) found.push({ node: id });
+      }
+    } else {
+      for (let k = this.spaces.length - 1; k >= 0 && found.length < back; k--) {
+        const sp = this.spaces[k];
+        if (sp.round !== c.index) break;
+        if (sp.kind === 'chsp' && entryMatches({ kind: 'space', space: k }, u, this.nodes, this.spaces)) found.push({ space: k });
+      }
+    }
+    if (found.length < back) {
+      throw new TargetError(u.kind === 'space' ? 'E_NO_SPACE' : 'E_NO_TARGET',
+        `"${back > 1 ? `${ordinal(back)} ` : ''}last ${this.noun(u)}" — this round has made ${found.length === 0 ? 'no' : `only ${found.length}`} ${this.noun(u)}${found.length === 1 ? '' : 's'} so far.`, span);
+    }
+    const a = found[back - 1];
+    c.lastUsed = a;
+    return a;
+  }
+
+  /** The cursor along the other side of round idx's plain chains (made on first use). */
+  otherSideCursor(idx: number): OtherSide {
+    const c = this.cur;
+    c.otherSide ??= new Map();
+    let k = c.otherSide.get(idx);
+    if (!k) {
+      const R = this.rounds[idx];
+      const inSpace = new Set<number>();
+      for (const sp of this.spaces) if (sp.round === idx) for (const id of sp.chains) inSpace.add(id);
+      const runs: number[][] = [];
+      let run: number[] | undefined;
+      for (let id = R.first; id >= 0 && id <= R.last; id++) {
+        const n = this.nodes[id];
+        const plain = n.type === 'ch' && !n.role && n.countsAs === undefined && !inSpace.has(id);
+        if (plain) {
+          if (!run) runs.push((run = []));
+          run.push(id);
+        } else if (n.type !== 'picot') run = undefined; // a picot at the tip does not split a chain
+      }
+      // walked in this round's direction: reversed after an odd number of turns since that round
+      let flips = c.turned ? 1 : 0;
+      for (let r = idx + 1; r < c.index; r++) if (this.rounds[r].turned) flips++;
+      if (flips % 2 === 1) { runs.reverse(); for (const x of runs) x.reverse(); }
+      const list: number[] = [], runOf: number[] = [];
+      runs.forEach((x, j) => { for (const id of x) { list.push(id); runOf.push(j); } });
+      k = { index: idx, label: (this.ctx?.prefix ?? '') + R.label, list, runOf, pos: 0 };
+      c.otherSide.set(idx, k);
+    }
+    return k;
+  }
+
+  /** The next chain along the other side of round idx's chains. */
+  takeOtherSide(k: OtherSide, span: Span): Anchor {
+    if (k.pos >= k.list.length) {
+      throw new TargetError('E_NO_CHAIN', k.list.length
+        ? `needs the other side of a chain of ${k.label} but none is left (it made ${k.list.length} plain chain${k.list.length === 1 ? '' : 's'}).`
+        : `"other side of … ch" but ${k.label} made no plain chain (only chains worked from the hook, or a foundation chain, have a free other side; a chain loop is worked round, not along).`, span);
+    }
+    const id = k.list[k.pos++];
+    return { node: id, part: 'base' };
+  }
+
+  /** The round an `other side of …` place names (default: the round just finished). */
+  otherSideRound(ref: RoundRef | undefined, span: Span): number {
+    const c = this.cur;
+    if (ref?.kind === 'of') return this.roundOf(ref, span);
+    if (c.index - 1 < this.pieceStart) {
+      throw new TargetError('E_NO_CHAIN', '"other side of … ch" needs a chain made in an earlier round — use "working along the other side of the chain" for a chain of this round.', span);
+    }
+    return c.index - 1;
+  }
+
+  /** `sc in other side of next 10 ch of Rnd 4` / `… each ch across` (notation.md 3.13). */
+  resolveOtherSide(t: Target, into: Anchor[]): { slots: Anchor[]; single: boolean } {
+    const c = this.cur;
+    const idx = this.otherSideRound(t.round, t.span);
+    const k = this.otherSideCursor(idx);
+    const p = t.place;
+    const from = into.length;
+    let single = false;
+    if (p.kind === 'next') {
+      const n = p.n ?? 1;
+      for (let j = 0; j < n; j++) into.push(this.takeOtherSide(k, t.span));
+      single = n === 1;
+    } else if (p.kind === 'each' && p.n !== undefined) {
+      for (let j = 0; j < p.n; j++) into.push(this.takeOtherSide(k, t.span));
+    } else {
+      // each ch (across): the rest of the chain the cursor is on (or the next one)
+      const a = this.takeOtherSide(k, t.span);
+      into.push(a);
+      const run = k.runOf[k.pos - 1];
+      while (k.pos < k.list.length && k.runOf[k.pos] === run) into.push(this.takeOtherSide(k, t.span));
+    }
+    if (idx !== c.index - 1) c.usedEarlier = true;
+    if (into.length > from) c.lastUsed = into[into.length - 1];
+    return { slots: into, single };
+  }
 
   /** `… of Rnd 2` / `… 2 rnds below`. */
   resolveRound(t: Target, ref: RoundRef, into: Anchor[]): { slots: Anchor[]; single: boolean } {
@@ -1730,6 +1857,13 @@ class Compiler {
 
   compileSkip(it: SkipItem): void {
     const c = this.cur;
+    if (it.other) {
+      const idx = this.otherSideRound(it.round, it.span);
+      const k = this.otherSideCursor(idx);
+      for (let j = 0; j < it.n; j++) this.takeOtherSide(k, it.span);
+      if (idx !== c.index - 1) c.usedEarlier = true;
+      return;
+    }
     // `sk next st of Rnd 1`: on that round's own cursor (notation.md 3.13); the round just
     // finished is the ordinary cursor
     const idx = it.round?.kind === 'of' ? this.roundOf(it.round, it.span) : c.index - 1;
@@ -1862,6 +1996,10 @@ class Compiler {
 
   /** Is there a target left for this request (in its own round's list, 3.13)? */
   reqRemaining(r: Req, limit?: number): boolean {
+    if (r.other) {
+      const k = this.otherSideCursor(this.otherSideRound(r.ref, this.cur.ast.span));
+      return k.pos < k.list.length;
+    }
     if (r.ref?.kind === 'of') {
       const c = this.cur;
       const idx = this.roundOf(r.ref, c.ast.span);
@@ -1874,6 +2012,7 @@ class Compiler {
   earlierProgress(): number {
     let n = 0;
     for (const k of this.cur.earlier?.values() ?? []) n += k.cursor + 1 + (k.chainCursor?.pos ?? 0);
+    for (const k of this.cur.otherSide?.values() ?? []) n += k.pos;
     return n;
   }
 
@@ -1888,7 +2027,7 @@ class Compiler {
           else if (!inSlot) out.push({ u: { kind: 'st' } });
           break;
         case 'skip':
-          out.push(it.round ? { u: it.unit, ref: it.round } : { u: it.unit });
+          out.push(it.other ? { u: it.unit, ref: it.round, other: true } : it.round ? { u: it.unit, ref: it.round } : { u: it.unit });
           break;
         case 'group':
           if (it.target) out.push(...this.targetRequests(it.target));
@@ -1905,6 +2044,7 @@ class Compiler {
   }
 
   targetRequests(t: Target): Req[] {
+    if (t.other) return [{ u: { kind: 'ch' }, ref: t.round, other: true }];
     return this.placeRequests(t.place).map((u) => (t.round ? { u, ref: t.round } : { u }));
   }
 
@@ -1963,7 +2103,8 @@ function slipChainRuns(items: Item[]): number {
 /** Does any item work into (or skip) a picot? Such a round sees picots in its target lists (3.13). */
 function itemsUsePicots(items: Item[]): boolean {
   const unitIs = (u: Unit | undefined) => u?.kind === 'picot';
-  const placeUses = (p: Place): boolean => 'unit' in p && unitIs(p.unit);
+  // (`last picot` is a picot of this round: the lists stay as they are)
+  const placeUses = (p: Place): boolean => 'unit' in p && p.kind !== 'last' && unitIs(p.unit);
   return items.some((it) => {
     switch (it.kind) {
       case 'stitch': case 'join': return !!it.target && placeUses(it.target.place);
