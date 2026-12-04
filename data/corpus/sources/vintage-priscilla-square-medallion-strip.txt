@@ -1,0 +1,17 @@
+Title:      Figure 93. Doily (square medallions joined in working; one row of six medallions transcribed)
+Book:       The Priscilla Crochet Book: Centrepieces and Doilies. A collection of beautiful pieces in which are many that are new and novel and many that are old and rare
+Author:     Belle Robinson (editor)
+Year:       1915
+Publisher:  The Priscilla Publishing Company, 85 Broad Street, Boston, Mass. (Copyright, 1915)
+Section:    printed page 45, right-hand column, foot (PDF page 47) and printed page 46, left-hand column (PDF page 48), "Figure 93. Doily"; photograph "Fig. 93" printed p. 44 (PDF p. 46), detail "Fig. 94"
+Source:     Internet Archive scan, identifier priscillacrochet01robi (https://archive.org/details/priscillacrochet01robi), supplied as a PDF by the repository owner; the PDF is not redistributed here
+Retrieved:  2026-12-04 (read from the owner-supplied PDF; OCR corrected against the page image rendered at 150 dpi)
+Public domain: published 1915 (United States, before 1929)
+---
+Figure 93. Doily.—This combination of square medallions is recommended for a variety of uses, since it can be made in any length or width. Its use for yokes, all-over laces, centrepieces, and doilies of any required size, insertion or edging will prove satisfactory. It works out beautifully in crochet cotton Nos. 70 and 100, and coarser threads are equally effective. Use a crochet needle to suit the size of cotton. (See cover design and page 48.)
+
+Each little square is made separately and joined to the others in working. The first square is made as follows: Ch 8, join with sl. 1st round—Ch 3 (as 1 t), 15 more t in the ring, join with sl to 3 ch. 2d round—Ch 4, 15 t (with 1 ch between) over 15 t below, join with sl in third of 4 ch. 3d round—Sl once into first ch, ch 8, 1 t over same ch, ch 5, * miss one mesh, 1 t in next mesh, ch 5, 1 t in same mesh, ch 5, * repeat from * to * around, join with sl in third of 8 ch. 4th round—Sl once on first ch, ch 3, 4 t over first mesh, 4 t over next mesh, 5 t over next mesh, ch 8, miss one mesh, * 5 t over next mesh, 4 t over next mesh, 5 t over next mesh, ch 8 *; repeat from * to * for the two remaining sides, join with sl and fasten thread.
+
+The next square is made in the same manner until the block of 14 t is finished on the third side of the last row of the square, then proceed as follows: Ch 4, join with sl to middle of 8 ch on first medallion, ch 4, miss one mesh, 5 t over next mesh, join to corresponding st on first medallion, 4 t over next mesh, join to corresponding st on first medallion, 5 t over next mesh, ch 4, join with sl to middle of 8 ch on first medallion, ch 4, sl to beginning of round (see detail, Fig. 94). Medallions may be joined to others on two, three, or four sides in the same way. Forty-eight medallions are joined in the doily, and 3 rounds of crocheting surround the whole. 1st round—(1 t, ch 1) over every other st, making 5 t with 1 ch between, in each corner. 2d round—(2 t, ch 2) over every other mesh, except at corners, where 2 t are worked in every mesh. 3d round—1 t in every st all around.
+
+[From the book's "Explanation of Stitches" (printed p. 3, PDF p. 5): "Double (d)" = US single crochet; "Treble (t)" = US double crochet; see data/corpus/VINTAGE_NOTES.md.]

@@ -60,6 +60,8 @@ export const GRAMMAR: Record<MotifId, W> = {
   picot: { mesh: 1 },
   // mandala rounds: the doily sampler never draws them (mandala/random.ts has its own grammar)
   ridge: {}, crunch: {}, moss: {}, relief: {}, popcorns: {}, scallops: {}, granny: {}, rim: {},
+  // vintage layers: drawn only by the vintage sampler (core/mine/vintage.ts)
+  covered: {}, net: {}, wedges: {}, widen: {}, picotloops: {}, trefoil: {}, points: {}, gathered: {}, webarches: {}, pointmesh: {},
 };
 
 function pick<T extends string>(rnd: () => number, w: Partial<Record<T, number>>): T {

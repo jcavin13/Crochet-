@@ -9,7 +9,8 @@
  *   * a picot; a plain chain that is neither a space nor a turning chain (foundation chains).
  * Left out, because they are artefacts of where a round starts and not part of the fabric's
  * symmetry: turning chains that do not count, slip stitches that travel at the start of a round,
- * the join (and any slip stitch into the round's own stitches), and the chains of a chain ring.
+ * the join (and any slip stitch into the round's own stitches or into a slip stitch — the join of a
+ * round that opened with a chain loop), and the chains of a chain ring.
  */
 import type { Graph, Node } from '../graph';
 import { stitchCounting } from '../graph';
@@ -97,8 +98,10 @@ export function buildSequences(graph: Graph): Sequences {
         const n = graph.nodes[id];
         if (ringChains.has(id)) continue;
         if (n.type === 'slst') {
-          // travel before the first stitch, joins and ring joins (anchored in this round)
-          const own = n.into.some((a) => 'node' in a && graph.nodes[a.node]?.round === R.index);
+          // travel before the first stitch, joins and ring joins (anchored in this round); a join
+          // into a slip stitch closes a round that opened with a chain loop at the loop's base, the
+          // join of the round below (notation.md 3.5)
+          const own = n.into.some((a) => 'node' in a && (graph.nodes[a.node]?.round === R.index || graph.nodes[a.node]?.type === 'slst'));
           if (!started || own) continue;
         }
         if (n.type === 'ch' && n.role === 'tch' && !n.countsAs) continue;

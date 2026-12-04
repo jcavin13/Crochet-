@@ -46,7 +46,7 @@ Actions*; after that every push to `main` publishes the app, which you can open 
 | **Editor**: notation → live validation with line/column diagnostics, stitch-count table, US ⇄ UK conversion | `#/editor` | works |
 | **Chart**: radial symbol chart (CYC-style symbols generated from stitch structure), pan/zoom, SVG/PNG export | `#/chart` | works; weak on cornered motifs and closing rounds of spheres |
 | **Flatness checker**: per-round flat / cup / ruffle with "about N stitches over flat", as a colour band on the chart | in Chart, Designer | works; analytic approximation (see below) |
-| **3D view**: spring simulation of the graph, round slider, relaxed vs blocked | `#/sim` | works; approximate physics, nominal parameters |
+| **3D view**: spring simulation of the graph, round slider; Blocked (pinned at its points from the chart layout, with a blocking verdict and stretch per round), On a table, Free | `#/sim` | works; approximate physics, nominal parameters |
 | **Doily designer**: layer-by-layer builder with thumbnails, undo/redo and locking; ranked "add a round" suggestions; every round auto-solved for flatness with the alternatives shown; seeded "surprise me"; output is ordinary notation | `#/designer` | works |
 | **Snowflake designer**: point count, centre / body / arm layers, arm editor (tips, branches, minor points), seeded variations gallery, printable pin-out blocking template; judged by how it blocks, not by the circle rule | `#/designer?kind=snowflake` | works; the Chart page still draws arm rounds on a circle (use the Preview tab) |
 | **Motif designer**: design one motif round by round (triangle, square, pentagon, hexagon, octagon, circle; corner groups solved to lie flat; size / stitches-per-side targets; matching fillers; half motifs), then lay copies out into a project (15 tilings, colourways, counts, yarn per colour, project sheet) written as a real multi-piece pattern with checked joins | `#/motifs` | works; brick layouts, braid joins and seams between circles stay in words |
@@ -122,7 +122,12 @@ Full grammar: [`spec/notation.md`](spec/notation.md).
   flat are now in the corpus: the 3D sim calls none of them flat (9 cup, 4 ruffle) and the
   analytic flatness rule calls 9 flat and 4 ruffle
   ([`docs/sim_corpus_report.md`](docs/sim_corpus_report.md)). Treat every lace verdict as
-  provisional until the models are calibrated against these pieces and real swatches.
+  provisional until the models are calibrated against these pieces and real swatches. The 3D view
+  now opens such pieces **Blocked**: pinned at their points from a chart-like starting layout, with
+  a separate *blocking verdict* (all 20 vintage doilies "block flat" or "firm pinning"; the teaching
+  ruffle and cup, the hyperbolic plane, cone and sphere "will not"), but two of its thresholds were
+  set after looking at the corpus ([`spec/physics.md`](spec/physics.md) §7,
+  [`docs/blocking_research.md`](docs/blocking_research.md)).
 * **Only 13 of 51 vintage candidates could be transcribed.** The rest need things the notation
   cannot say yet: motifs joined in ways beyond whole sides, a start on linen, braid or cord,
   working into an earlier round or into a picot.
@@ -160,7 +165,7 @@ Full grammar: [`spec/notation.md`](spec/notation.md).
   gravity, no stuffing — the sphere fixture relaxes like an empty bag, not a ball. The network resists stretching far more than bending, so the flat/non-flat
   threshold (`tau_flat`) was tuned on the fixtures — see `docs/decisions.md` 13–14 and
   `lab/SPEC_NOTES.md`. Read the 3D view as "which way will this go", not as a rendering.
-* *Blocking* is a boundary condition (pin the edge flat and stretched), not a change in the yarn.
+* *Blocking* is a boundary condition (pins at the points, the rest relaxed in the plane), not a change in the yarn.
 * *Chart*: a diagram, not a scale drawing; rounds are pushed apart for legibility.
 * *Amigurumi*: surfaces of revolution only; poles come out slightly flat; yarn estimates are rules of thumb.
 * *Designer*: 14 motifs; at very high symmetry orders a scalloped edge may not fit a repeat.

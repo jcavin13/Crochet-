@@ -5,6 +5,8 @@ import {
 } from '@/core/generate';
 import { SNOWFLAKE_PRESETS, type SnowflakeSpec } from '@/core/generate/snowflake';
 import { paramSetById, paramsFile, type ParamSet } from '@/core/params';
+import { moreLike, vintageSpec } from '@/core/mine/vintage';
+import type { Catalogue } from '@/core/mine/catalogue';
 
 export type Mode = 'guided' | 'random' | 'presets';
 export type Kind = 'doily' | 'snowflake' | 'mandala';
@@ -17,6 +19,12 @@ export interface RandomSettings {
   maxCm: number;
   /** Let the sampler choose the symmetry too. */
   anySymmetry: boolean;
+  /** Vintage style: sample from the priors mined from the 1847–1915 corpus. */
+  vintage?: boolean;
+  /** Vintage style restricted to one book's pieces (a key of the catalogue's per-book priors). */
+  book?: string;
+  /** "More like this": vary the reconstruction of this vintage piece (corpus slug). */
+  like?: string;
 }
 
 /** A layer of the stack: a round spec plus UI flags. */
@@ -108,11 +116,24 @@ export function paramsOf(state: Pick<DesignerState, 'paramsId'>): ParamSet {
 export const layerSpecs = (rounds: Layer[]): RoundSpec[] => rounds.map(({ locked: _l, ...r }) => r);
 
 /** The spec the page is showing (random mode samples it from the seed). */
-export function specOf(state: DesignerState): DoilySpec {
+/** The vintage priors to sample from: one book's, or every book's. */
+export function priorsOf(cat: Catalogue, book?: string) {
+  return (book && cat.priors.books[book]) || cat.priors.all;
+}
+
+export function specOf(state: DesignerState, cat?: Catalogue | null): DoilySpec {
   const style = { lacy: state.lacy, heights: state.heights };
   if (state.mode === 'random') {
     const r = state.random;
     const lo = Math.min(r.roundsMin, r.roundsMax), hi = Math.max(r.roundsMin, r.roundsMax);
+    if ((r.vintage || r.like) && cat) {
+      const params = paramsOf(state);
+      const base = r.like ? cat.patterns.find((p) => p.slug === r.like)?.recon?.spec : undefined;
+      const spec = base
+        ? moreLike(base, r.seed, priorsOf(cat, r.book), { params })
+        : vintageSpec(r.seed, priorsOf(cat, r.book), { params, rounds: [lo, hi], terms: state.terms });
+      return { ...spec, terms: state.terms, style, title: state.title || spec.title };
+    }
     const maxCm = state.targetCm || r.maxCm;
     const spec = randomSpec(r.seed, {
       symmetry: r.anySymmetry ? [5, 16] : clampSym(state.symmetry),
@@ -136,9 +157,9 @@ export function specOf(state: DesignerState): DoilySpec {
   };
 }
 
-export function compute(state: DesignerState): { spec: DoilySpec; result: GenerateResult; params: ParamSet } {
+export function compute(state: DesignerState, cat?: Catalogue | null): { spec: DoilySpec; result: GenerateResult; params: ParamSet } {
   const params = paramsOf(state);
-  const spec = specOf(state);
+  const spec = specOf(state, cat);
   return { spec, result: generateDoily(spec, params), params };
 }
 

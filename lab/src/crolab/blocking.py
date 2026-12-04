@@ -11,6 +11,7 @@ chain springs excluded: a slack loop is not compressed fabric).
 from __future__ import annotations
 
 import math
+import time
 
 import numpy as np
 from scipy.optimize import minimize
@@ -154,3 +155,298 @@ def block(res: SimResult, config: dict | None = None, gtol: float = 1e-8, pins=N
 def blocked(pattern: dict, params=None, config=None) -> tuple[SimResult, dict]:
     res = simulate(pattern, params=params, config=config)
     return res, block(res, config)
+
+
+# ------------------------------------------------------------------------------------------
+# blocking from the reference embedding (physics.md §7): pins a blocker would use, the stretch
+# search and the blocking verdict
+# ------------------------------------------------------------------------------------------
+VERDICTS = ("blocks flat", "firm pinning", "will not block flat")
+
+
+def blocking_config(config: dict | None = None) -> dict:
+    cfg = config or load_sim_config()
+    b = dict(cfg.get("blocking", {}))
+    b.setdefault("s_min", 0.85)
+    b.setdefault("s_max", 1.35)
+    b.setdefault("compression_tol", 0.10)
+    b.setdefault("t1", 0.10)
+    b.setdefault("t2", 0.20)
+    b.setdefault("fold_tol", 0.20)
+    b.setdefault("search_steps", 6)
+    b.setdefault("gtol", 1e-5)
+    return b
+
+
+def solve_pinned(net, X0: np.ndarray, inc: np.ndarray, pinned: np.ndarray, gtol: float, maxiter: int = 20000):
+    """In-plane relaxation (2 dof per particle) of the included particles with the pinned ones fixed:
+    L-BFGS on the spring energy (tension-only springs as in the free solve)."""
+    N = net.n_particles
+    both = inc[net.i] & inc[net.j]
+    I, J, L, k, sl = net.i[both], net.j[both], net.L[both], net.k[both], net.slack[both]
+    kL = k / L
+    free = np.nonzero(inc & ~pinned)[0]
+    P = np.where(np.isnan(X0), 0.0, X0)
+
+    def fun(x):
+        Q = P.copy()
+        Q[free] = x.reshape(-1, 2)
+        Y = np.zeros((N, 3))
+        Y[:, :2] = Q
+        E, g = energy_and_grad(Y.ravel(), I, J, L, kL, N, sl)
+        return E, g.reshape(N, 3)[free, :2].ravel()
+    r = minimize(fun, P[free].ravel(), jac=True, method="L-BFGS-B",
+                 options={"maxiter": maxiter, "maxcor": 20, "gtol": gtol, "ftol": 1e-15, "maxfun": 2 * maxiter})
+    out = X0.copy()
+    out[free] = r.x.reshape(-1, 2)
+    return out, float(r.fun), bool(r.success or float(np.max(np.abs(r.jac))) <= 10 * gtol), int(r.nit)
+
+
+def round_strains(net, Y: np.ndarray, inc: np.ndarray) -> dict[int, dict]:
+    """Per round (physics.md §7.3): length-weighted strain sum|d| / sum L - 1 of (a) its fabric's course
+    springs — non-slack course springs with both ends real nodes of the round, travel stitches left
+    out — and (b) its wales — wale springs from a stitch-counting node of the round to its anchors;
+    and (c) the course of its chain loops (slack course springs of the round), for information.
+    Rounds with nothing to measure are left out of (a) / (b)."""
+    from .embedding import travel_nodes
+    g, n = net.graph, net.n_nodes
+    trav = travel_nodes(g)
+    acc: dict[int, list] = {}
+    for q in range(net.m):
+        a, b = int(net.i[q]), int(net.j[q])
+        if not (inc[a] and inc[b]):
+            continue
+        t = int(net.kind[q])
+        d = math.hypot(Y[a, 0] - Y[b, 0], Y[a, 1] - Y[b, 1])
+        L = float(net.L[q])
+        if t == 0:
+            if a >= n or b >= n or a in trav or b in trav:
+                continue
+            if not net.slack[q] and not (g.counts_as_stitch(a) and g.counts_as_stitch(b)):
+                continue
+            r = g.nodes[a]["round"]
+            if g.nodes[b]["round"] != r:
+                continue
+            slot = 4 if net.slack[q] else 0
+        elif t == 1:
+            node = b if b < n else a
+            if node >= n or not g.counts_as_stitch(node):
+                continue
+            r = g.nodes[node]["round"]
+            slot = 2
+        else:
+            continue
+        e = acc.setdefault(r, [0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+        e[slot] += d
+        e[slot + 1] += L
+    out = {}
+    for r in sorted(acc):
+        e = acc[r]
+        out[r] = {"course": e[0] / e[1] - 1 if e[1] > 0 else None,
+                  "wale": e[2] / e[3] - 1 if e[3] > 0 else None,
+                  "loops": e[4] / e[5] - 1 if e[5] > 0 else None}
+    return out
+
+
+def ring_rounds(g) -> set:
+    """Rounds whose stitch-counting nodes are all worked into a ring (a magic ring or a chain ring):
+    their stitches are worked over the ring and slide along it, a compliance the spring network does
+    not have, so they are reported but not judged (physics.md §7.3)."""
+    out = set()
+    for r in range(len(g.rounds)):
+        st = g.stitch_nodes(r)
+        if st and all(any("space" in a and g.spaces[a["space"]]["kind"] == "ring" for a in g.nodes[i]["into"]) for i in st):
+            out.add(r)
+    return out
+
+
+def _compression(rs: dict) -> tuple[float, int]:
+    worst, wr = 0.0, -1
+    for r, v in rs.items():
+        for key in ("course",):
+            x = v[key]
+            if x is not None and -x > worst:
+                worst, wr = -x, r
+    return worst, wr
+
+
+def _stretch(rs: dict) -> tuple[float, int]:
+    worst, wr = 0.0, -1
+    for r, v in rs.items():
+        for key in ("course",):
+            x = v[key]
+            if x is not None and x > worst:
+                worst, wr = x, r
+    return worst, wr
+
+
+def course_crossings(net, Y: np.ndarray, inc: np.ndarray) -> dict[int, tuple[int, int]]:
+    """Per round: (number of crossing pairs among its fabric's course segments, number of segments).
+    Segments: the non-slack course springs between two stitch-counting nodes of the round. Two
+    segments sharing a node never cross. A uniform grid (cell = the longest segment) finds the
+    candidate pairs."""
+    from .embedding import _seg_cross, travel_nodes
+    g, n = net.graph, net.n_nodes
+    trav = travel_nodes(g)
+    by_round: dict[int, list[tuple[int, int]]] = {}
+    for q in range(net.m):
+        if int(net.kind[q]) != 0:
+            continue
+        a, b = int(net.i[q]), int(net.j[q])
+        if a >= n or b >= n or not (inc[a] and inc[b]) or a in trav or b in trav or net.slack[q]:
+            continue
+        if not (g.counts_as_stitch(a) and g.counts_as_stitch(b)):
+            continue
+        r = g.nodes[a]["round"]
+        if g.nodes[b]["round"] != r:
+            continue
+        by_round.setdefault(r, []).append((a, b))
+    out = {}
+    for r, segs in sorted(by_round.items()):
+        cell = max(math.hypot(Y[a, 0] - Y[b, 0], Y[a, 1] - Y[b, 1]) for a, b in segs) or 1.0
+        grid: dict[tuple[int, int], list[int]] = {}
+        for k, (a, b) in enumerate(segs):
+            x0, x1 = sorted((Y[a, 0], Y[b, 0]))
+            y0, y1 = sorted((Y[a, 1], Y[b, 1]))
+            for gx in range(int(math.floor(x0 / cell)), int(math.floor(x1 / cell)) + 1):
+                for gy in range(int(math.floor(y0 / cell)), int(math.floor(y1 / cell)) + 1):
+                    grid.setdefault((gx, gy), []).append(k)
+        seen = set()
+        bad = 0
+        for ks in grid.values():
+            for u in range(len(ks)):
+                for v in range(u + 1, len(ks)):
+                    k1, k2 = ks[u], ks[v]
+                    key = (k1, k2) if k1 < k2 else (k2, k1)
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    (a, b), (c, d) = segs[key[0]], segs[key[1]]
+                    if len({a, b, c, d}) < 4:
+                        continue
+                    if _seg_cross(Y[a], Y[b], Y[c], Y[d]):
+                        bad += 1
+        out[r] = (bad, len(segs))
+    return out
+
+
+def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: dict | None = None,
+               pins_override=None) -> dict:
+    """Blocking from the reference embedding (physics.md §7). Pins: `select_pins` (or `pins_override`,
+    a list [(node, x, y)] in the reference frame). For a stretch s the pins go to c + s (T - c), the
+    rest starts at c + s (E - c) and relaxes in the plane. s* = the smallest s in [s_min, s_max] at
+    which no round is compressed by more than `compression_tol` (bisection, `search_steps` halvings).
+    Verdict: `will not block flat` when compression remains at s_max (it would ruffle even pinned) or
+    when the largest round stretch at s* exceeds t2 (it would cup / strain the thread); `blocks flat`
+    when it is at most t1; else `firm pinning`."""
+    from .embedding import reference_embedding, select_pins
+    t0 = time.perf_counter()
+    bc = blocking_config(config)
+    emb = reference_embedding(net, upto_round)
+    inc = ~np.isnan(emb.P[:, 0])
+    Z = emb.P
+    c = np.array(emb.centre, float)
+    if pins_override is not None:
+        nodes = [int(p[0]) for p in pins_override]
+        T = np.array([[p[1], p[2]] for p in pins_override], float)
+        pins = None
+    else:
+        from .embedding import pin_targets
+        pins = select_pins(net, emb, mode, config)
+        nodes = pins.nodes
+        T = pin_targets(pins, Z, (float(c[0]), float(c[1])))
+    pinned = np.zeros(net.n_particles, bool)
+    pinned[nodes] = True
+    solves = []
+    skip = ring_rounds(net.graph)
+
+    def solve(s: float, start: np.ndarray | None, s_start: float):
+        X0 = c + (Z - c) * s if start is None else c + (start - c) * (s / s_start)
+        X0[nodes] = c + (T - c) * s
+        Y, E, ok, it = solve_pinned(net, X0, inc, pinned, bc["gtol"])
+        rs = round_strains(net, Y, inc)
+        judged = {r: v for r, v in rs.items() if r not in skip}
+        rec = {"s": s, "Y": Y, "E": E, "converged": ok, "iters": it, "rounds": rs,
+               "compression": _compression(judged), "stretch": _stretch(judged)}
+        solves.append(rec)
+        return rec
+
+    tol = bc["compression_tol"]
+    lo_s, hi_s = bc["s_min"], bc["s_max"]
+    r1 = solve(1.0, None, 1.0)
+    if r1["compression"][0] <= tol:
+        best = r1
+        hi, lo = 1.0, lo_s
+        rlo = solve(lo_s, r1["Y"], 1.0)
+        if rlo["compression"][0] <= tol:
+            best = rlo
+        else:
+            near = r1
+            for _ in range(bc["search_steps"]):
+                mid = 0.5 * (lo + hi)
+                rm = solve(mid, near["Y"], near["s"])
+                if rm["compression"][0] <= tol:
+                    hi, best, near = mid, rm, rm
+                else:
+                    lo = mid
+    else:
+        rhi = solve(hi_s, r1["Y"], 1.0)
+        if rhi["compression"][0] > tol:
+            best = None
+        else:
+            best = rhi
+            lo, hi, near = 1.0, hi_s, rhi
+            for _ in range(bc["search_steps"]):
+                mid = 0.5 * (lo + hi)
+                rm = solve(mid, near["Y"], near["s"])
+                if rm["compression"][0] <= tol:
+                    hi, best, near = mid, rm, rm
+                else:
+                    lo = mid
+    g = net.graph
+    shown = best if best is not None else solves[-1]
+    cross = course_crossings(net, shown["Y"], inc)
+    folds = {r: c_ for r, c_ in cross.items() if c_[1] and c_[0] / c_[1] > bc["fold_tol"]}
+    lab = lambda r: g.rounds[r]["label"] if r >= 0 else "The piece"  # noqa: E731
+    needed, need_round = 0.0, -1
+    if best is None:
+        comp, wr = shown["compression"]
+        verdict, reason = "will not block flat", "ruffle"
+        message = (f"{lab(wr)} stays {round(comp * 100)} % too full even when pinned out "
+                   f"{round((hi_s - 1) * 100)} % larger: it would ruffle.")
+    else:
+        st, wr = shown["stretch"]
+        edge = shown["s"] - 1.0
+        if edge >= st:
+            needed, need_round = max(0.0, edge), r1["compression"][1]
+        else:
+            needed, need_round = st, wr
+        if folds:
+            fr = max(folds, key=lambda r: (folds[r][0] / folds[r][1], -r))
+            verdict, reason = "will not block flat", "folds"
+            message = f"{lab(fr)} folds over itself even when pinned out: it would ruffle."
+        elif needed > bc["t2"]:
+            verdict = "will not block flat"
+            reason = "stretch" if edge >= st else "cup"
+            message = (f"The edge would have to be pinned out {round(needed * 100)} % beyond its natural size "
+                       f"({lab(need_round)} is too full)." if edge >= st else
+                       f"{lab(need_round)} would have to stretch {round(needed * 100)} % to lie flat: it would cup.")
+        elif needed > bc["t1"]:
+            verdict, reason = "firm pinning", "stretch"
+            message = (f"Blocks flat with firm pinning: pin the edge out {round(needed * 100)} % ({lab(need_round)} is full)."
+                       if edge >= st else f"Blocks flat with firm pinning: {lab(need_round)} stretches {round(needed * 100)} %.")
+        else:
+            verdict, reason = "blocks flat", ""
+            message = "Blocks flat."
+    Y = shown["Y"]
+    return {
+        "verdict": verdict, "reason": reason, "message": message,
+        "s": shown["s"] if best is not None else None,
+        "stretch": shown["stretch"][0], "stretch_round": shown["stretch"][1],
+        "compression": shown["compression"][0], "compression_round": shown["compression"][1],
+        "rounds": shown["rounds"], "positions": Y, "embedding": emb, "pins": pins, "pin_nodes": list(nodes),
+        "pin_targets": c + (T - c) * shown["s"],
+        "solves": [(r["s"], r["compression"][0], r["stretch"][0], r["iters"], r["converged"]) for r in solves],
+        "converged": shown["converged"], "seconds": time.perf_counter() - t0,
+        "crossings": cross, "needed": needed, "needed_round": need_round,
+    }

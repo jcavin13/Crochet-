@@ -28,6 +28,7 @@ import { blockedGeometry, type BlockedGeometry } from './geometry';
 import { circleGeo, regularPolygonGeo, SEAM_GAP, solvePlacements, type PieceGeo, type PlaceEdge } from './layout';
 import { pieceGraph } from './pieces';
 import { analyzeFlatness } from '../flatness';
+import { shapeWarning } from '../flatness/corners';
 import { buildPlan, isMismatch, jaygMatch, mismatchMessage, seamPairs, seamStitch, type PlannedJoin } from './joins';
 import { assemblyPerimeter } from './perimeter';
 import { facing, sidesOf, sideWords, type PieceSides } from './sides';
@@ -74,6 +75,19 @@ export function compileProject(ast: PatternAst, opts: CompileOptions = {}): Comp
 
   // ---- definitions
   const defs = new Map<string, DefInfo>();
+  /**
+   * A declared shape the stitches do not bear out: W_SHAPE at the definition's `shape:` header,
+   * once per definition, as for a single-piece file (notation.md 3.11) — never a silent circle. A
+   * definition that writes its own joins is checked on the first piece made from it.
+   */
+  const shapeChecked = new Set<DefInfo>();
+  const shapeCheck = (d: DefInfo, g: Graph) => {
+    if (shapeChecked.has(d)) return;
+    shapeChecked.add(d);
+    const h = d.ast.headers.find((x) => x.key === 'shape');
+    const message = h && g.shape ? shapeWarning(g) : undefined;
+    if (h && message) add('warning', 'W_SHAPE', message, h.span, d.ast.name);
+  };
   for (const sec of project.sections) {
     if (sec.kind !== 'piece') continue;
     if (defs.has(norm(sec.name))) { add('error', 'E_SYNTAX', `"piece ${sec.name}" is defined twice — give each definition its own name.`, sec.nameSpan, sec.name); continue; }
@@ -94,6 +108,7 @@ export function compileProject(ast: PatternAst, opts: CompileOptions = {}): Comp
         const shape = defShape(sec, g);
         if (shape) g.shape = shape;
         info.graph = g;
+        shapeCheck(info, g);
         // a half / quarter motif's sides need its declared part (graph.shape cannot say it): read
         // them on a one-piece project graph that carries the definition's shape
         info.sides = info.shape?.part
@@ -315,7 +330,10 @@ export function compileProject(ast: PatternAst, opts: CompileOptions = {}): Comp
       G.compileRounds(d.ast.rounds);
       finishPiece(P, firstRound, firstNode, before, d.keys);
       markJoins(P);
-      if (d.contextual) deriveJoins(P);
+      if (d.contextual) {
+        deriveJoins(P);
+        if (P.shape && !P.shape.part && P.firstNode >= 0) shapeCheck(d, pieceGraph(snapshot(), P.id));
+      }
     } else if (st.kind === 'seam') {
       const s = st.ast;
       const name = `Seam ${++seamNo}`;

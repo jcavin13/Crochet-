@@ -7,9 +7,28 @@
   "perturb_eps": 0.05,
   "axis_min": 0.25,
   "tau_flat": 0.25,
-  "agree_rg_rel": 0.10,
+  "agree_rg_rel": 0.1,
   "agree_abs": 0.12,
   "block_stretch": 1.05,
-  "block_buckle_strain": 0.10,
-  "flatness": {"tol": 0.10, "chain_slack_min": 0.30, "chain_nominal": 0.85}
+  "block_buckle_strain": 0.1,
+  "flatness": {
+    "tol": 0.1,
+    "chain_slack_min": 0.3,
+    "chain_nominal": 0.85
+  },
+  "blocking": {
+    "pin_spacing": 25.0,
+    "pin_point_band": 0.35,
+    "smooth_relief": 0.04,
+    "deep_relief": 0.35,
+    "boundary_bins": 1440,
+    "s_min": 0.85,
+    "s_max": 1.35,
+    "search_steps": 6,
+    "gtol": 1e-05,
+    "compression_tol": 0.1,
+    "t1": 0.1,
+    "t2": 0.2,
+    "fold_tol": 0.2
+  }
 }

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Badge, Button, ConfirmDialog, EmptyState, Icon, Input, Menu, Page, PageHeader, Section, ShapeBadge, toast } from '@/ui';
-import { builtins, type BuiltinRecord } from '@/app/builtins';
+import { builtins, isVintage, type BuiltinRecord } from '@/app/builtins';
 import { patternHref, useAllPatterns } from '@/app/hooks';
 import { PatternGlyph } from '@/app/PatternGlyph';
 import { exportPattern, importPatterns } from '@/app/patternActions';
@@ -30,12 +30,13 @@ const fmtDate = (t: number) => {
 export default function LibraryPage() {
   const { mine, hydrated } = useAllPatterns();
   const [q, setQ] = useState('');
+  const [only, setOnly] = useState<'all' | 'vintage'>(() => (new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('only') === 'vintage' ? 'vintage' : 'all'));
   const [newOpen, setNewOpen] = useState(false);
   const [toDelete, setToDelete] = useState<PatternRecord | null>(null);
   const navigate = useNavigate();
 
   const mineShown = useMemo(() => mine.filter((r) => matches(r, q)), [mine, q]);
-  const builtinShown = useMemo(() => builtins.filter((r) => matches(r, q)), [q]);
+  const builtinShown = useMemo(() => builtins.filter((r) => matches(r, q) && (only === 'all' || isVintage(r))), [q, only]);
 
   const onImport = async () => {
     const ids = await importPatterns();
@@ -81,7 +82,13 @@ export default function LibraryPage() {
         )}
       </Section>
 
-      <Section title={<>Built-in <span className="lib-count">{builtins.length}</span></>}>
+      <div className="lib-filter" role="group" aria-label="Show">
+        <button type="button" className="lib-chip" aria-pressed={only === 'all'} onClick={() => setOnly('all')}>All built-ins</button>
+        <button type="button" className="lib-chip" aria-pressed={only === 'vintage'} onClick={() => setOnly('vintage')}>Vintage 1847–1915 <span className="lib-count">{builtins.filter(isVintage).length}</span></button>
+        <Link to="/vintage" className="lib-filter__link">Vintage collection <Icon name="chevron-right" size={14} /></Link>
+      </div>
+
+      <Section title={<>{only === 'vintage' ? 'Vintage' : 'Built-in'} <span className="lib-count">{builtinShown.length}</span></>}>
         {builtinShown.length === 0 ? <p className="muted">No match for “{q}”.</p> : (
           <ul className="lib-list">
             {builtinShown.map((r) => <Row key={r.id} r={r} />)}
@@ -118,7 +125,7 @@ function Row({ r, onDelete }: { r: PatternRecord | BuiltinRecord; onDelete?: () 
         <span className="lib-row__text">
           <span className="lib-row__title">{r.title}</span>
           <span className="lib-row__meta">
-            <Badge tone={r.readOnly ? 'outline' : 'accent'}>{originLabel[r.origin]}</Badge>
+            <Badge tone={r.readOnly ? 'outline' : 'accent'}>{isVintage(r) ? `Vintage ${/\b1[6-9]\d\d\b/.exec(b.source ?? '')?.[0] ?? ''}`.trim() : originLabel[r.origin]}</Badge>
             {b.expectedShape && <ShapeBadge shape={b.expectedShape} />}
             {!r.readOnly && <span>Edited {fmtDate(r.updatedAt)}</span>}
             {r.graph && <Badge tone="info">graph only</Badge>}

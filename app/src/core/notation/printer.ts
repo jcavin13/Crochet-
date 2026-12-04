@@ -132,6 +132,8 @@ class Printer {
         const c = it.countsAs;
         if (c?.kind === 'counts') s += ` (counts as ${c.first ? 'first ' : ''}${this.n(c.type)}${c.extraCh ? `, ch ${c.extraCh}` : ''})`;
         else if (c?.kind === 'notCount') s += ' (does not count as st)';
+        // the note that makes these chains a loop of the round, not a turning chain (notation.md 3.4)
+        if (it.loop) s += ' (loop)';
         return s;
       }
       case 'skip':

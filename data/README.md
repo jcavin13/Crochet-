@@ -80,7 +80,8 @@ worked designs.
 
 ### Status
 
-**13 patterns from 5 books (1847-1915)** are transcribed (table below). The environment still
+**22 files from 6 books (1847-1915)** are transcribed (table below): 13 in batch 1 and 9 in batch 2
+(2026-12-04), of which 2 are multi-piece **projects** (`corpus/projects/vintage-*.cro`, spec/project.md). The environment still
 cannot reach `archive.org` or `gutenberg.org`; on 2026-12-04 the repository owner supplied 15
 Internet Archive scans (PDF with OCR text) directly. **The PDFs themselves are not in this
 repository** (about 151 MB, and not needed): each transcription has its verbatim source text in
@@ -152,8 +153,9 @@ These rules are strict; every file is audited against them.
 
 ### Vintage patterns
 
-All 13 compile with 0 errors and 0 warnings (`npx tsx scripts/check.ts`) and are included in
-`src/core/notation/corpus.test.ts`. "Final" is the stitch count of the last round (chain spaces and
+All 22 compile with 0 errors and 0 warnings (`npx tsx scripts/check.ts`); the 20 single pieces are
+included in `src/core/notation/corpus.test.ts`, the 2 projects in the project tests (see
+`corpus/NOTATION_FEEDBACK.md`, batch 2, J5). "Final" is the stitch count of the last round (chain spaces and
 picots not counted). Sym. = order of rotational symmetry of the outer rounds.
 
 | File | Original title | Book | Year | Rnds | Final | Sym. | Techniques | Terms | Confidence |
@@ -171,8 +173,18 @@ picots not counted). Sym. = order of rotational symmetry of the outer rounds.
 | `vintage-priscilla-irish-doily-16.cro` | Figure 3. Irish Crochet Doily | *Priscilla Crochet Book: Centrepieces and Doilies*, Boston | 1915 | 13 | 64 | 10, 20, then 16 | dc spokes, picot-chain arches (ch-5 picots), dc fans, decreasing sc groups into a loop mesh, picot edge | US (translated) | medium |
 | `vintage-priscilla-plate-doily-15.cro` | Figure 42. Plate Doily | Priscilla C&D | 1915 | 20 | 48 | 15 then 48 | dc wheel of 15 growing groups, narrowing points with ch-4/ch-5 bars, solid 240-dc round, ch-12 loop mesh | US (translated) | medium |
 | `vintage-priscilla-star-medallion-8.cro` | Figure 88. Doily: the medallion (rounds 1-10) | Priscilla C&D | 1915 | 10 | 64 | 8 | tr spokes, solid rounds, tr3tog ("Cluny") groups, 12-dc rays narrowing to points with ch-5 loops | US (translated) | high |
+| `vintage-beeton-doyley-wheel-24.cro` | D'Oyley No. 1, No. 10 | Beeton | 1870 | 4 | 24 | 24 | 24 double long with chains, dc pairs, long-and-chain mesh, ch-5 loop edge | UK | high |
+| `vintage-beeton-doyley-petal-rosette-6.cro` | D'Oyley No. 2, No. 6 | Beeton | 1870 | 6 | 90 | 6 | three tiers of petals on loops anchored in each petal's first dc | UK | high |
+| `vintage-beeton-doyley-flower-4.cro` | D'Oyley No. 6, No. 3 | Beeton | 1870 | 2 | 48 | 4 | four 11-chain petals filled with dc and three ch-5 picots each | UK | high |
+| `vintage-beeton-doyley-picot-rosette-6.cro` | D'Oyley No. 6, No. 4 | Beeton | 1870 | 4 | 78 | 6 | long-and-chain V's, 11-chain loops, picot trefoils (ch-5, ch-7, ch-5) | UK | high |
+| `vintage-beeton-doyley-fan-rosette-6.cro` | D'Oyley No. 8, No. 2 | Beeton | 1870 | 4 | 36 | 6 | three-long fans on 9-chain loops, (2 tr, ch 5, 2 tr) points, (dc, ch 3, dc) | UK | medium |
+| `vintage-beeton-doyley-petal-5.cro` | D'Oyley No. 9, No. 3 | Beeton | 1870 | 4 | 105 | 5 | five long petals on 17-chain loops, three ch-5 picots each | UK | high |
+| `vintage-white-cosy-rosette-8.cro` | Crochet Teapot-Cosy No. 17: the rosette | Mrs. L. White (ed.), *Instructions for Crochet Work*, Chicago | 1888 | 4 | 48 | 8 | (sc, ch 5, sc) loops in three shades of red, one colour per round (3.10) | US | medium |
+| `projects/vintage-white-tidy-four-squares.cro` | No. 19x. Tidy (border not transcribed) | *Instructions for Crochet Work* | 1888 | 4 x 9 | 4 x 152 + 300 seam sts | assembly D4; each square D1 (the printed ch-5 corner) | **project**: 4 squares, `assembly: grid 2 x 2`, slip-stitch seams; dc square with growing sides, tr groups, dtr fans; `ch 5 (loop)`, arc corners | US | medium |
+| `projects/vintage-priscilla-square-medallion-strip.cro` | Figure 93. Doily: one row of six square medallions | Priscilla C&D | 1915 | 6 x 4 | 6 x 56 + 20 join sl sts | medallion D4 (8 then 4); strip D1 (detected) | **project**: 6 medallions joined in working with explicit joins (`along side … of …`, two per side + both corner loops) | US (translated) | medium |
 
-Terms: `UK` files keep the book's own names (Beeton "long" = treble, "double long" = double treble,
+Projects (multi-piece patterns) live in `corpus/projects/`; "Rnds" is copies x rounds and "Final"
+is the last round of each piece plus the join or seam stitches. Terms: `UK` files keep the book's own names (Beeton "long" = treble, "double long" = double treble,
 an inference stated in each file); `US (translated)` files translate the Priscilla names (d = sc,
 t = dc, dt = tr) and say so in `notes`.
 

@@ -97,6 +97,12 @@ interface RoundState {
   /** id of the first node of this round */
   start: number;
   firstStitch?: number;
+  /**
+   * The round opens with a chain loop (`ch 5 (loop)` before any stitch, slip stitches aside): the
+   * loop's base, where the yarn stood when the round began. A plain `join` closes the round there
+   * (notation.md 3.5).
+   */
+  loopBase?: Anchor;
   /** a node other than ch / sl st has been made in this round */
   madeStitch: boolean;
   ringThisRound?: number;
@@ -534,6 +540,9 @@ class Compiler {
     if (lastNode && lastNode.type === 'slst' && lastNode.into.length === 1) {
       const a = lastNode.into[0];
       if ('node' in a && a.node >= first && nodeCounts(this.nodes[a.node])) R.joined = true;
+      // a round that opened with a chain loop, closed at the loop's base (3.5)
+      const b = this.cur.loopBase;
+      if (b && 'node' in a && 'node' in b && a.node === b.node) R.joined = true;
     }
     // after "fasten off" the round was never worked: a count check would only be a cascade
     if (ast.count && !this.cur.fastenReported) this.checkCount(ast.count, R);
@@ -1416,6 +1425,10 @@ class Compiler {
     const c = this.cur;
     const ca = it.countsAs;
     if (!ca || ca.kind === 'notCount') {
+      if (it.loop && !c.openRun && !c.madeStitch && c.loopBase === undefined) {
+        const base = this.yarnBase(c);
+        if (base) c.loopBase = base;
+      }
       for (let k = 0; k < it.n; k++) this.pushNode({ type: 'ch', into: [] }, it.span);
       // `ch 5 (loop)`: a chain loop of the round, never a turning chain (notation.md 3.4)
       if (it.loop && c.openRun) c.openRun.tchCandidate = false;
@@ -1448,11 +1461,27 @@ class Compiler {
     for (let k = 0; k < it.n; k++) this.take(it.unit, it.span, false);
   }
 
+  /**
+   * Where the yarn stands at the start of round c, before its first chain (only slip stitches made
+   * so far in the round): the last node made — the join slip stitch of the round below, the round's
+   * own last leading slip stitch, or (a spiral) the last stitch of the round below. Undefined when
+   * the round has made anything else, when nothing precedes it, or when that node is a chain.
+   */
+  yarnBase(c: RoundState): Anchor | undefined {
+    for (let id = c.start; id < this.nodes.length; id++) if (this.nodes[id].type !== 'slst') return undefined;
+    const prev = this.nodes[this.nodes.length - 1];
+    if (!prev || prev.type === 'ch' || prev.round < this.pieceStart) return undefined; // not another piece's yarn
+    return { node: prev.id };
+  }
+
   compileJoin(it: JoinItem): void {
     let a: Anchor;
     if (it.target) {
       const r = this.resolve(it.target);
       a = r.slots[0];
+    } else if (this.cur.loopBase) {
+      // a round that opens with a chain loop began at the loop's base: join closes it there (3.5)
+      a = this.cur.loopBase;
     } else {
       a = this.first({ kind: 'st' }, it.span);
     }

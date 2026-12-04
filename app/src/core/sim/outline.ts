@@ -755,7 +755,11 @@ export function polygonRuns(g: Graph, c: ArrayLike<number>, h?: ArrayLike<number
   };
   const keysOf = (k: number): string[] | null => {
     const groups = groupsOf(k);
-    return groups ? groups.map((ids) => keyOf(g.nodes[ids[0]].into[0])) : null;
+    if (!groups) return null;
+    // a corner group's first node with a leg (a group can start with a chain or a join stitch)
+    const firsts = groups.map((ids) => ids.find((i) => g.nodes[i].into.length));
+    if (firsts.some((i) => i === undefined)) return null;
+    return firsts.map((i) => keyOf(g.nodes[i!].into[0]));
   };
   let first = info.from;
   while (first < nR && (first < 1 || (h && !evenHeights(g, first, h)) || !keysOf(first))) first++;

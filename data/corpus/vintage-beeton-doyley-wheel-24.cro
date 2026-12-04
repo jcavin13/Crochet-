@@ -1,0 +1,14 @@
+# Vintage transcription (public domain). Verbatim source: sources/vintage-beeton-doyley-wheel-24.txt
+title: D'Oyley No. 1, pattern No. 10: twenty-four-spoke wheel (Beeton's Book of Needlework)
+terms: UK
+yarn: Walter Evans and Co.'s Boar's Head cotton No. 20
+hook: not stated
+params: thread-10_1.5mm
+source: Beeton's Book of Needlework, Ward, Lock, and Tyler, London, 1870, pp. 231, 235, D'Oyley No. 1 (illustration 262), pattern No. 10 (Internet Archive krl00402947, PDF pp. 253, 257)
+license: Public domain (published 1870)
+notes: One of the sixteen motifs sewn together into D'Oyley No. 1; transcribed alone as a complete 4-round wheel. Terminology: Beeton's own "Crochet Instructions" (pp. 185-192) name the stitches slip stitch, double stitch (= double crochet), long double, treble, long treble and double long treble, but the d'oyley patterns use the older English names "single crochet", "double crochet", "long" and "double long". Read as: single crochet = slip stitch (ss), double crochet = UK dc (US sc), long = UK treble (US dc; the Victorian "long stitch"), double long = UK double treble (US tr). The patterns never define "long" or "double long"; the reading follows the 1840s-1870s English usage of "long stitch" for the treble and is an inference, not a definition found in the book (if "long" meant the "long double" (= half treble) every "long" here would be one step shorter). Kept in UK terms (dc, tr, dtr, ss, miss). The book gives no instruction for ending rounds, so the rounds are worked as an unjoined spiral, as written, and only the last round is closed with ss. "Make a chain of N stitches, and unite it" then "into the circle" / "into 1 loop" works into the ring (or into single chains of it); the notation cannot address single chains of a closed ring, so those stitches are worked "in ring" (same count, anchored on the ring). Choices: (1) "24 double long, with 1 chain between each" is read as 24 chains (one after each double long, the last closing the round), matching the 24 groups of round 2. (2) Round 3 "1 long, 2 chain, miss 1 loop" puts a long into every second double crochet of round 2 (48 / 2 = 24). Arithmetic: 24 dtr + 24 ch-1, 48, 24 tr + 24 ch-2 loops, 24 dc + 24 ch-5 loops; the original is consistent. The assembly (the sixteen motifs sewn on a paper pattern "as shown in the engraving", then an edging worked into chains of several motifs) is not expressible: the arrangement is only drawn, the motifs are of different shapes and sizes and are sewn at irregular points. confidence: high
+Rnd 1: ch 8, ss in first ch to form ring, *dtr in ring, ch 1* x24. (24 dtr, 24 ch-1 sps)
+Rnd 2: *2 dc in next ch-1 sp* x24. (48)
+Rnd 3: *tr in next st, ch 2, miss next st* x24. (24 tr, 24 ch-2 sps)
+Rnd 4: *dc in next ch-2 sp, ch 5* x24, ss in first st. (24 dc, 24 ch-5 sps)
+Fasten off.

@@ -268,7 +268,9 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
       // spaces are the corners themselves (they make the polygon's points, not a rise of its edge)
       {
         const lo = new Map(groups.map((gr) => [gr[0], gr[gr.length - 1]] as [number, number]));
-        const inCornerSpan = (id: number) => { for (const [a, b] of lo) if (id > a && id < b) return true; return false; };
+        // (inclusive: an arc corner's group is its own chains — corners.ts `guidedArcs`; a stitch
+        // group never starts or ends with a chain of a space)
+        const inCornerSpan = (id: number) => { for (const [a, b] of lo) if (id >= a && id <= b) return true; return false; };
         const sideSp = new Set<number>();
         let sideCh = 0, cornerCh = 0;
         for (const n of nodes) {

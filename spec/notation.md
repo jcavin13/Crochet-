@@ -257,6 +257,16 @@ Spaces are first-class graph entities (`graph.spaces`).
 
 * `join` = `sl st in first st`. A round that ends with a join is a *joined* round
   (`rounds[i].joined = true`); otherwise it is a spiral round or a row.
+* **A round that opens with a chain loop** (`ch 5 (loop)` before any stitch of the round, slip
+  stitches aside, 3.4) begins at the loop's **base**: the node the yarn stands on when the loop is
+  started — the join slip stitch of the round below, else the round's own last leading slip stitch
+  (`sl st in next ch-5 sp, ch 5 (loop), …`), else (a spiral) the last stitch of the round below. A
+  plain `join` closes such a round where it began: `sl st` into that base node (not into the
+  round's first stitch, which lies after the loop), so the end of the last loop (or the last
+  stitch) and the start of the first loop share the base, as worked. `join with sl st in …` keeps
+  its own target. The first loop is an ordinary chain space of the round like its siblings, and
+  the join is left out of symmetry analysis like any other join (a slip stitch into a slip stitch
+  is a join artefact), so a round of n equal loops is n-fold.
 * The join slip stitch is not a stitch target and is not counted.
 * `fasten off` ends the pattern. It may stand inside the last round, after its count annotation,
   or on a line of its own (section 2). After it, only comments and header lines may follow; a
@@ -430,7 +440,16 @@ shape").
 * A declaration the stitches do not bear out is warning `W_SHAPE` at the header, saying what the
   rounds do instead ("declared square but the rounds repeat 6 times, so the flatness check, chart
   and 3D view judge it as a hexagon (detected) — check the corners or the shape: header."); the
-  piece is then judged as if undeclared.
+  piece is then judged as if undeclared. When the rules for an undeclared piece find the declared
+  shape itself, the declaration is borne out and there is no warning — except when `shape-from:`
+  names a round where the corners do not stand out, which says so consistently ("declared square
+  from Rnd 9 (shape-from:), but from there the rounds repeat 24 times; its corner groups make it a
+  square from Rnd 2, so … judge it as a square from Rnd 2 — check the shape-from: header."). A
+  warning never names the declared shape as the shape it falls back to.
+* A piece definition of a project (3.12) gets the same `W_SHAPE`, once, at its own `shape:`
+  header (`diagnostic.piece` = the definition; a definition that writes its own joins is checked
+  on the first piece made from it): a declared shape is never dropped silently in favour of a
+  circle.
 * Without a `shape:` header nothing changes: the conservative detector decides, as before.
 
 ### 3.12 Multi-piece patterns ("projects")

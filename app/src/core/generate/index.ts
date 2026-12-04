@@ -7,13 +7,13 @@
  *   MOTIFS / MOTIF_ORDER / motifInfo(id)               (the motif library, for UIs)
  */
 export type * from './types';
-export { generateDoily, planDoily, defaultTitle, transitionFor, MIN_SYMMETRY, MAX_SYMMETRY } from './generate';
+export { generateDoily, planDoily, defaultTitle, transitionFor, stepParams, spanOf, MIN_SYMMETRY, MAX_SYMMETRY } from './generate';
 export type { WriteHooks, PlanOptions } from './generate';
 export { randomSpec, surprise, prng } from './random';
 export type { RandomConstraints } from './random';
 export { PRESETS } from './presets';
 export type { Preset } from './presets';
-export { MOTIFS, MOTIF_ORDER, motifInfo } from './motifs';
+export { MOTIFS, MOTIF_ORDER, VINTAGE_ORDER, motifInfo } from './motifs';
 export { predictRound } from './predict';
 export { explainRound, fixesFor, flatBudget, plainSentence } from './explain';
 export type { ParamAlt, ParamExplain, Fix, RoundExplain, FlatBudget } from './explain';

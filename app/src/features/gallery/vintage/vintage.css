@@ -1,0 +1,84 @@
+/* Vintage collection, pattern page and Techniques view */
+.vin-page { --vin-paper: var(--surface-2); }
+.vin-prov { display: flex; gap: var(--s-3); align-items: flex-start; background: var(--surface-2); box-shadow: none; margin-bottom: var(--s-4); }
+.vin-prov p { margin: 0; font-size: var(--text-sm); color: var(--ink-2); max-width: 90ch; }
+.vin-prov svg { flex: none; color: var(--accent); margin-top: 2px; }
+
+.vin-filter { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-bottom: var(--s-4); align-items: center; }
+.vin-filter__sep { width: 1px; height: 24px; background: var(--border); margin: 0 var(--s-1); }
+.vin-chip {
+  min-height: 36px; padding: 0 var(--s-3); border-radius: 999px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--ink-2); font: inherit; font-size: var(--text-sm); font-weight: 600; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.vin-chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink, #fff); }
+.vin-chip__n { font-weight: 500; opacity: 0.75; }
+
+.vin-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: var(--s-3); }
+@media (max-width: 759px) { .vin-grid { grid-template-columns: 1fr; } }
+.vin-card { display: flex; flex-direction: column; }
+.vin-card__top { display: flex; gap: var(--s-3); padding: var(--s-3) var(--s-4); color: var(--ink); text-decoration: none; flex: 1; }
+.vin-card__top:hover { color: var(--ink); }
+.vin-card__head { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.vin-card__title { font-family: var(--font-display); font-weight: 600; font-size: var(--text-md); line-height: 1.25; }
+.vin-card__meta { font-size: var(--text-sm); color: var(--ink-3); font-style: italic; }
+.vin-card__note { font-size: var(--text-sm); color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.vin-card__badges { margin-top: 2px; }
+.vin-card__actions { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--border); }
+.vin-card__actions a, .vin-card__more a {
+  display: flex; align-items: center; justify-content: center; gap: 6px; min-height: var(--tap);
+  font-size: var(--text-sm); font-weight: 600; color: var(--ink-2); text-decoration: none;
+}
+.vin-card__actions a + a { border-left: 1px solid var(--border); }
+.vin-card__actions a:hover, .vin-card__more a:hover { background: var(--surface-2); color: var(--accent); }
+.vin-card__more { display: grid; grid-template-columns: 1fr 1.6fr; border-top: 1px solid var(--border); }
+.vin-card__more a + a { border-left: 1px solid var(--border); color: var(--accent); }
+
+.vin-thumb { flex: none; display: grid; place-items: center; border-radius: var(--radius); background: #fffcf5; overflow: hidden; border: 1px solid var(--border); }
+.vin-thumb img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.vin-thumb__wait { display: block; width: 60%; height: 60%; border-radius: 50%; border: 2px dashed var(--border-strong); opacity: 0.6; }
+
+.vin-back { display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-sm); font-weight: 600; margin: var(--s-2) 0; color: var(--ink-2); text-decoration: none; }
+.vin-detail__grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); gap: var(--s-4); align-items: start; }
+@media (max-width: 899px) { .vin-detail__grid { grid-template-columns: 1fr; } }
+.vin-detail__main { display: flex; flex-direction: column; gap: var(--s-3); min-width: 0; }
+.vin-detail__side { display: flex; flex-direction: column; gap: var(--s-3); min-width: 0; }
+.vin-detail__chart { height: min(60vh, 520px); min-height: 280px; overflow: hidden; }
+@media (max-width: 759px) { .vin-detail__chart { height: 300px; } }
+.vin-detail__chart > * { height: 100%; }
+.vin-source {
+  white-space: pre-wrap; word-break: break-word; font-family: var(--font-body); font-size: var(--text-sm); line-height: 1.55;
+  background: #fbf7ec; color: #2a241d; border: 1px solid var(--border); border-radius: var(--radius); padding: var(--s-4); margin: 0;
+  max-height: 70vh; overflow: auto;
+}
+.vin-choices { margin: 0; padding-left: 1.1em; font-size: var(--text-sm); color: var(--ink-2); display: flex; flex-direction: column; gap: 4px; }
+.vin-seq { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: var(--text-sm); }
+.vin-seq li { display: flex; gap: var(--s-2); align-items: baseline; }
+.vin-seq__n { flex: none; width: 1.8em; text-align: right; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.vin-seq__piece { font-weight: 700; margin-top: var(--s-2); }
+
+.vin-techs { list-style: none; margin: 0 0 var(--s-4); padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: var(--s-3); }
+@media (max-width: 759px) { .vin-techs { grid-template-columns: 1fr; } }
+.vin-tech { scroll-margin-top: 80px; }
+.vin-tech__card { display: flex; flex-direction: column; gap: var(--s-2); height: 100%; }
+.vin-tech--hit .vin-tech__card { outline: 2px solid var(--accent); }
+.vin-tech__head { display: flex; gap: var(--s-3); align-items: center; }
+.vin-tech__title { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.vin-tech__name { font-family: var(--font-display); font-weight: 600; font-size: var(--text-md); line-height: 1.25; }
+.vin-tech__desc { margin: 0; font-size: var(--text-sm); color: var(--ink-2); }
+.vin-tech__ex { margin: 0; font-size: var(--text-xs, 0.8rem); }
+.vin-tech__ex code { white-space: normal; word-break: break-word; }
+.vin-tech__from { margin: 0; color: var(--ink-2); }
+.vin-tech__from a { font-weight: 600; }
+.vin-tech__actions { margin-top: auto; justify-content: flex-end; }
+.vin-tech__card p.small.muted { margin: 0; }
+.vin-glyph { position: relative; flex: none; display: inline-grid; place-items: center; width: 76px; height: 48px; border-radius: var(--radius); background: var(--surface-2); }
+.vin-glyph__p { position: absolute; top: 2px; left: 0; right: 0; text-align: center; font-size: 10px; letter-spacing: 2px; color: var(--accent); }
+.vin-kind { display: inline-flex; align-items: center; gap: var(--s-2); margin-left: auto; }
+.vin-kind .ui-select { min-height: 36px; max-width: 70vw; }
+@media (max-width: 759px) { .vin-kind { margin-left: 0; } }
+/* on a phone the words come first: the original text above the chart */
+@media (max-width: 759px) {
+  .vin-detail__chart { order: 2; }
+  .vin-detail .ui-pagehead__actions { width: 100%; }
+}

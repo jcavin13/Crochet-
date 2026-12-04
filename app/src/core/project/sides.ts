@@ -5,7 +5,9 @@
  *    1..n on its last round: side k runs from corner k to corner k+1 in working order; corner 1 is
  *    the first corner group at or after the start of the last round. A corner target is the chain
  *    space inside the corner group (the middle one if several), else its middle stitch (the later
- *    of the two middle ones) — the rule of border corners (notation.md 3.9).
+ *    of the two middle ones) — the rule of border corners (notation.md 3.9). A corner that is a
+ *    bare chain arc between two sides (guided detection, spec/flatness.md) has the arc's chain
+ *    space as its target; the stitches either side of it are side targets.
  *  - A circle has one side: the whole last round. It also has 12 touch points (every 30°): point k
  *    is the target at index round((k − 1)·m / 12) of its last round (m targets), for joins at points.
  *  - A piece worked in rows has the perimeter of notation.md 3.9: last row (turned), row ends,
@@ -118,6 +120,9 @@ function toGlobal(v: PieceView, e: Entry): Entry {
 /** The corner target of a corner group of round k: its chain space (middle one), else its middle stitch. */
 function cornerTarget(g: Graph, k: number, ids: number[], list: Entry[]): number {
   const lo = ids[0], hi = ids[ids.length - 1];
+  // an arc corner (a bare chain arc between two sides, corners.ts `guidedArcs`): the arc itself
+  const arc = g.spaces.find((s) => s.round === k && s.kind === 'chsp' && s.chains.length === ids.length && s.chains[0] === lo && s.chains[s.chains.length - 1] === hi);
+  if (arc) return list.findIndex((e) => e.kind === 'space' && e.space === arc.id);
   const inside = g.spaces.filter((s) => s.round === k && s.kind === 'chsp' && s.chains.length > 0 && s.chains[0] > lo && s.chains[s.chains.length - 1] < hi);
   if (inside.length) {
     const sp = inside[Math.floor((inside.length - 1) / 2)].id;

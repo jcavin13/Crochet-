@@ -2,13 +2,16 @@
 // detection when the pattern says how many corners it has; undeclared pieces are judged exactly as
 // before (the 7 fixtures' golden files, the corpus and every generator's property test assert that).
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { analyzeFlatness, detectPolygon, shapeVerdict } from './index';
 import { detectPolygonUnguided } from './corners';
 import { paramsFor } from '../params';
 import { compilePattern } from '../notation';
 import { layoutChart } from '../chart';
+import { stableJson } from '../graph/json';
+import { sidesOf } from '../project';
+import { guidedPolygon } from './corners';
 
 const extra = fileURLToPath(new URL('../../../../spec/fixtures/extra/', import.meta.url));
 const corpus = fileURLToPath(new URL('../../../../data/corpus/', import.meta.url));
@@ -154,6 +157,11 @@ describe('guided detection on the extra references (the same table as lab/tests/
   const GUIDED: Record<string, [number, number, Record<number, number[]>]> = {
     granny_square_3: [4, 1, { 1: [33, 42, 51, 60], 2: [75, 88, 101, 114] }],
     granny_octagon: [8, 1, { 1: [48, 55, 62, 69, 76, 83, 90, 97] }],
+    // arc corners (a bare chain arc is the corner; its group is its chains): Rnd 2's ch-5 arcs,
+    // then Rnd 3's (dc, ch 1, dc) found by continuity from them (they tie with the side fans)
+    'guided/arc_corner_square': [4, 1, { 1: [25, 33, 41, 49], 2: [62, 70, 78, 86] }],
+    // Fig. 93's medallion: four ch-8 arcs among tying 5-dc groups
+    'guided/arc_corner_medallion': [4, 3, { 3: [180, 202, 224, 246] }],
   };
   const load = (name: string) => JSON.parse(readFileSync(extra + `${name}.graph.json`, 'utf8'));
   for (const [name, [n, from, groups]] of Object.entries(GUIDED)) {
@@ -166,9 +174,89 @@ describe('guided detection on the extra references (the same table as lab/tests/
       expect(detectPolygonUnguided(plain)).toBeNull();
     });
   }
+  it('the guided/ references are their .cro files compiled (no stale graph)', () => {
+    for (const name of Object.keys(GUIDED).filter((x) => x.startsWith('guided/'))) {
+      const p = compile(readFileSync(extra + `${name}.cro`, 'utf8')).pattern!;
+      expect(readFileSync(extra + `${name}.graph.json`, 'utf8'), name).toBe(stableJson(p));
+    }
+  });
   it('mitred_square: the 2-sc corners of Rnd 6 are corners', () => {
     const info = detectPolygon(load('mitred_square').graph)!;
     expect([info.n, info.from, [...info.groups.keys()].sort()]).toEqual([4, 1, [1, 2, 3, 4, 5, 6]]);
     expect(info.groups.get(5)!.map((ids) => ids.length)).toEqual([2, 2, 2, 2]);
+  });
+});
+
+describe('arc corners: a bare chain arc that turns a corner (vintage squares; guided mode only)', () => {
+  const r1 = 'Rnd 1: ch 4, join to form ring, ch 3 (counts as dc), 11 dc in ring, join. (12)';
+  const r2 = 'Rnd 2: ch 3 (counts as dc), dc in next 2 sts, ch 5, *dc in next 3 sts, ch 5* x3, join. (12 dc, 4 ch-5 sps)';
+  it('declared, the four ch-5 arcs are the corners; the corner target is the arc; undeclared nothing changes', () => {
+    const p = compile(`title: t\nshape: square\n\n${r1}\n${r2}\n`).pattern!;
+    const info = detectPolygon(p.graph)!;
+    expect(info).toMatchObject({ n: 4, from: 1, declared: true });
+    const arcs = p.graph.spaces.filter((x) => x.round === 1 && x.kind === 'chsp');
+    expect(info.groups.get(1)).toEqual(arcs.map((x) => x.chains));
+    const S = sidesOf(p.graph, 0);
+    expect(S).toMatchObject({ shape: 'polygon', n: 4 });
+    for (const side of S.sides) {
+      // corner, 3 dc, corner: the arcs are the corners, the stitches either side are side targets
+      expect(side.entries.map((e) => e.kind)).toEqual(['space', 'stitch', 'stitch', 'stitch', 'space']);
+      expect(arcs.map((x) => x.id)).toContain((side.entries[0] as { space: number }).space);
+    }
+    const plain = compile(`title: t\n\n${r1}\n${r2}\n`).pattern!;
+    expect(detectPolygon(plain.graph)).toBeNull();
+    expect(shapeVerdict(plain.graph).shape).toBe('circle');
+  });
+  it('the arcs must be the longest: a tie with another arc, or a heavier stitch group, is no corner', () => {
+    const tie = compilePattern(`title: t\nshape: square\n\n${r1}\nRnd 2: ch 3 (counts as dc), ch 5, dc in next 2 sts, ch 5, *dc in next 2 sts, ch 5* x4, dc in next st, join. (12 dc, 6 ch-5 sps)\n`);
+    expect(tie.pattern && detectPolygon(tie.pattern.graph)).toBeNull();
+    expect(tie.diagnostics.find((d) => d.code === 'W_SHAPE')).toBeTruthy();
+    const heavy = compile(`title: t\nshape: square\n\n${r1}\nRnd 2: ch 3 (counts as dc), dc in next st, 6 dc in next st, ch 5, *dc in next st, 6 dc in next st, dc in next st, ch 5* x3, join. (32 dc, 4 ch-5 sps)\n`).pattern!;
+    // the 6-dc fans (mass 5) are the corners by increase mass; the arcs are never consulted
+    expect(detectPolygon(heavy.graph)!.groups.get(1)!.map((ids) => ids.length)).toEqual([6, 6, 6, 6]);
+  });
+  it('corners carry through a round with arc corners: the 1888 tidy square with shape: square alone', () => {
+    const text = readFileSync(corpus + 'projects/vintage-white-tidy-four-squares.cro', 'utf8');
+    const rounds = text.split('\n').filter((l) => /^Rnd \d+:/.test(l));
+    const r = compilePattern(`title: t\nshape: square\n\n${rounds.join('\n')}\n`);
+    expect(r.diagnostics.filter((d) => d.severity !== 'info')).toEqual([]);
+    const g = r.pattern!.graph;
+    const v = guidedPolygon(g, 4);
+    expect(v.found).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    const info = detectPolygon(g)!;
+    expect(info.groups.get(7)!.map((ids) => ids.length)).toEqual([5, 5, 5, 5]); // Rnd 8: the ch-5 arcs
+    expect(info.groups.get(8)!.map((ids) => ids.length)).toEqual([2, 2, 2, 2]); // Rnd 9: (dtr, ch 3, dtr)
+    expect(sidesOf(g, 0)).toMatchObject({ shape: 'polygon', n: 4 });
+    // shape-from naming a round whose corners do not stand out: a consistent warning, not
+    // "declared square but … judged as a square (detected)"
+    const from9 = compilePattern(`title: t\nshape: square\nshape-from: Rnd 9\n\n${rounds.join('\n')}\n`);
+    const w = from9.diagnostics.filter((d) => d.code === 'W_SHAPE').map((d) => d.message);
+    expect(w).toEqual(['declared square from Rnd 9 (shape-from:), but from there the rounds repeat 24 times; its corner groups make it a square from Rnd 2, so the flatness check, chart and 3D view judge it as a square from Rnd 2 — check the shape-from: header.']);
+    expect(shapeVerdict(from9.pattern!.graph)).toMatchObject({ shape: 'polygon', n: 4, source: 'declared', fromMismatch: 1 });
+  });
+  it('a W_SHAPE warning never names the declared shape as what it falls back to', () => {
+    for (const f of readdirSync(corpus).filter((x) => x.endsWith('.cro'))) {
+      const r = compilePattern(readFileSync(corpus + f, 'utf8'));
+      for (const d of r.diagnostics.filter((x) => x.code === 'W_SHAPE')) {
+        const m = /^declared (\w+)/.exec(d.message);
+        if (m) expect(d.message, f).not.toContain(`judge it as a ${m[1]} (detected)`);
+      }
+    }
+  });
+  it('inside a project: the arc square joins in a grid; a declared shape that does not fit is W_SHAPE, as alone', () => {
+    const ok = compilePattern(`title: r\npiece Square:\nshape: square\n${r1}\n${r2}\nassembly: grid 2 x 1 of Square, joined as you go.\n`);
+    expect(ok.diagnostics.filter((d) => d.severity !== 'info')).toEqual([]);
+    expect(sidesOf(ok.pattern!.graph, 0)).toMatchObject({ shape: 'polygon', n: 4 });
+    const circle = 'Rnd 2: ch 3 (counts as dc), 2 dc in next st, *dc in next st, 2 dc in next st* x5, join. (18)';
+    const alone = compilePattern(`title: r\nshape: square\n${r1}\n${circle}\n`).diagnostics.find((d) => d.code === 'W_SHAPE')!;
+    const grid = compilePattern(`title: r\npiece Square:\nshape: square\n${r1}\n${circle}\nassembly: grid 2 x 1 of Square, joined as you go.\n`);
+    const w = grid.diagnostics.find((d) => d.code === 'W_SHAPE')!;
+    expect(w).toMatchObject({ severity: 'warning', message: alone.message, piece: 'Square', line: 3 });
+    expect(grid.diagnostics.find((d) => d.severity === 'error')?.message).toMatch(/a grid needs squares/);
+    // a definition that writes its own joins is checked on the piece made from it
+    const explicit = compilePattern(`title: r\npiece A:\n${r1}\n${circle}\npiece B:\nshape: square\n${r1}\nRnd 2: ch 3 (counts as dc), 2 dc in next st, along side 1 of A, sl st in 3rd st of it, *dc in next st, 2 dc in next st* x5, join. (18)\n`);
+    const we = explicit.diagnostics.filter((d) => d.code === 'W_SHAPE');
+    expect(we.map((d) => [d.piece, d.line])).toEqual([['B', 6]]);
+    expect(we[0].message).toMatch(/^declared square but .* judge it as a circle — check the corners or the shape: header\.$/);
   });
 });

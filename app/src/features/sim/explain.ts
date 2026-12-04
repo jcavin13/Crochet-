@@ -1,5 +1,6 @@
 // Wording of the 3D page's verdicts (kept apart from the page so it can be tested in node).
 import type { RoundClass } from '@/core/flatness';
+import type { Graph } from '@/core/graph';
 import { simConfig } from '@/core/params';
 
 /**
@@ -57,3 +58,30 @@ export function regionsSentence(rep: { overall: string; body: { class: string };
   const s = bad.join(' · ');
   return `${s.charAt(0).toUpperCase()}${s.slice(1)}; the rest lies flat.`;
 }
+
+
+/** The three things the 3D view can show. */
+export type SimMode = 'blocked' | 'table' | 'free';
+
+/**
+ * Is the piece meant to lie flat (so the viewer opens Blocked)? Not when any round closes the shape
+ * (amigurumi, spheres); yes for lace (chain spaces), thread, multi-piece projects, pieces worked in
+ * rows, and anything the count rule calls flat in its last round.
+ */
+export function flatIntended(graph: Graph, flat: { rounds: { closing?: boolean }[]; final: RoundClass }, paramsId?: string): boolean {
+  if (flat.rounds.some((r) => r.closing)) return false;
+  return graph.spaces.some((s) => s.kind === 'chsp') || !!paramsId?.startsWith('thread') || !!graph.pieces?.length
+    || graph.rounds.some((r) => r.kind === 'row') || flat.final === 'flat';
+}
+
+/** What each mode shows, in one plain sentence. */
+export const MODE_TEXT: Record<SimMode, string> = {
+  blocked: 'Blocked: pinned flat at its points, as you would on a blocking board — starts from the chart layout, not from a crumpled piece.',
+  table: 'On a table: laid out flat from the chart layout and let go under a light weight — loose loops relax, cups and ruffles lift.',
+  free: 'Free: grown round by round and let go in space, with nothing to hold it — a tendency, not a verdict; lace crumples here because thread has almost no stiffness.',
+};
+
+/** Words for the blocking verdict badge. */
+export const VERDICT_WORD: Record<'blocks flat' | 'firm pinning' | 'will not block flat', string> = {
+  'blocks flat': 'blocks flat', 'firm pinning': 'blocks flat with firm pinning', 'will not block flat': 'will not block flat',
+};

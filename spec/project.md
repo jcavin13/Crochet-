@@ -66,9 +66,14 @@ corner *k+1* in working order, where corner 1 is the first corner at or after th
 last round. A side's targets are, in order: the first corner, the stitches and spaces between,
 the second corner — so a corner belongs to the two sides that meet there. A corner target is the
 chain space inside the corner group (the middle one if several), else its middle stitch (the
-later of two) — the rule of border corners (notation.md 3.9). A last round without corner groups
-(a plain sc edge round) carries the corners up from the round below: its corner is what it worked
-into the corner below.
+later of two) — the rule of border corners (notation.md 3.9). A corner that is a bare chain arc
+between two sides (an *arc corner*, guided detection, flatness.md "Declared shape": "dc in next 3
+sts, ch 5", "ch 8, miss one mesh") has the arc itself as its corner target; the stitches either
+side of it are the last / first targets of the two sides that meet there. A last round without
+corner groups (a plain sc edge round) carries the corners up from the round below: its corner is
+what it worked into the corner below. A piece's declared `shape:` is what its sides are read
+from — in a project exactly as in a single-piece file; if the stitches do not bear it out, the
+definition gets `W_SHAPE` (notation.md 3.11) rather than silently becoming a circle.
 
 A circle has one side (the whole round) and **12 touch points**, every 30°: point *k* is the
 target at index round((k−1)·m/12) of its last round (*m* targets), point 1 at its start; joins

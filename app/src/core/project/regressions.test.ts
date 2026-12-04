@@ -21,7 +21,8 @@ import {
   facing, isJoin, pieceGraph, piecesOf, seamCount, seamPoints, sidesOf, roundProgressLabel,
 } from '.';
 import { blockedGeometry } from './geometry';
-import { solvePlaces } from '../symmetry';
+import { analyzeSymmetry, solvePlaces } from '../symmetry';
+import { analyzeFlatness } from '../flatness';
 
 const DIR = new URL('../../../../spec/fixtures/extra/projects/', import.meta.url);
 const CORPUS = new URL('../../../../data/corpus/projects/', import.meta.url);
@@ -307,6 +308,38 @@ describe('compiler: vintage transcription (V10)', () => {
     // without the note the opening chain is a turning chain, as before
     const plain = compilePattern('title: c\nRnd 1: mr, 12 sc in ring, join. (12)\nRnd 2: ch 5, sk next st, *sc in next st, ch 5, sk next st* x5, sc in next st, join.\n').pattern!.graph;
     expect(plain.nodes.filter((n) => n.role === 'tch').length).toBe(5);
+  });
+  it('a round that opens with a chain loop is joined at the loop\'s base, and analyses as symmetric', () => {
+    // notation.md 3.5: the round began on the join of the round below; join closes it there
+    const text = 'title: c\nRnd 1: mr, 12 sc in ring, join. (12)\nRnd 2: ch 5 (loop), sk next st, *sc in next st, ch 5, sk next st* x5, sc in next st, join. (6 sc, 6 ch-5 sps)\nRnd 3: ch 5 (loop), *sc in next ch-5 sp, ch 5* x5, sc in next ch-5 sp, sk next st, join. (6 sc, 6 ch-5 sps)\n';
+    const r = compilePattern(text);
+    expect(r.diagnostics.filter((d) => d.severity !== 'info')).toEqual([]);
+    const g = r.pattern!.graph;
+    expect(validateGraph(g).filter((i) => i.severity === 'error')).toEqual([]);
+    const joinOf = (k: number) => g.nodes[g.rounds[k].last];
+    for (const k of [1, 2]) {
+      const j = joinOf(k);
+      expect(j.type).toBe('slst');
+      // into the node the round's first chain was made from: the join of the round below
+      expect(j.into).toEqual([{ node: g.rounds[k].first - 1 }]);
+      expect(g.nodes[g.rounds[k].first - 1]).toMatchObject({ type: 'slst', round: k - 1 });
+      expect(g.rounds[k].joined).toBe(true); // a joined round (not a spiral) for the chart and counter
+    }
+    // leading slip stitches move the base; an explicit target is kept
+    const moved = compilePattern(text.replace('Rnd 3: ch 5 (loop), *sc in next ch-5 sp, ch 5* x5, sc in next ch-5 sp, sk next st, join. (6 sc, 6 ch-5 sps)', 'Rnd 3: sl st in next 2 ch, ch 5 (loop), *sc in next ch-5 sp, ch 5* x5, join. (5 sc, 6 ch-5 sps)')).pattern!.graph;
+    const R3 = moved.rounds[2];
+    expect(moved.nodes[R3.last].into).toEqual([{ node: R3.first + 1 }]);
+    const explicit = compilePattern(text.replace(/sc in next st, join\. \(6 sc/, 'sc in next st, join with sl st in first sc. (6 sc')).pattern!.graph;
+    expect(explicit.nodes[explicit.rounds[1].last].into).toEqual([{ node: explicit.nodes.find((n) => n.round === 1 && n.type === 'sc')!.id }]);
+    // the first loop is a chain space like its siblings; the round is 6-fold with mirrors, as written
+    expect(g.spaces.filter((s) => s.round === 1 && s.kind === 'chsp').map((s) => s.chains.length)).toEqual([5, 5, 5, 5, 5, 5]);
+    const sym = analyzeSymmetry(g);
+    expect(sym.rounds.map((x) => x.order)).toEqual([12, 6, 6]);
+    expect(sym.group).toBe('D6');
+    // the flatness check sees the same round as the one written with a non-counting ch 1 and a closing loop
+    const same = compilePattern('title: c\nRnd 1: mr, 12 sc in ring, join. (12)\nRnd 2: ch 1, sc in same st, *ch 5, sk next st, sc in next st* x5, ch 5, sk next st, join. (6 sc, 6 ch-5 sps)\n').pattern!;
+    const fl = (p: Pattern) => analyzeFlatness(p.graph, paramsFor(p)).rounds.map((x) => [x.class, x.e.toFixed(6)]);
+    expect(fl(r.pattern!).slice(0, 2)).toEqual(fl(same));
   });
 });
 

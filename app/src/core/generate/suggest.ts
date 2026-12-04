@@ -54,6 +54,10 @@ export interface Suggestion {
 export interface SuggestOptions {
   /** Wanted finished diameter (cm); suggestions that overshoot it rank lower. */
   targetCm?: number;
+  /** Motifs to try (default: the doily / mandala order). The vintage layers are offered this way. */
+  motifs?: MotifId[];
+  /** Only the single-motif list (no edgings or continuations). */
+  motifsOnly?: boolean;
 }
 
 export interface Suggestions {
@@ -146,7 +150,7 @@ export function suggestNext(spec: DoilySpec, params: ParamSet, opts: SuggestOpti
   // ---- single motifs
   const lastTwo = spec.rounds.slice(-2).map((r) => r.motif);
   const motifs: Suggestion[] = [];
-  for (const id of mandala ? MANDALA_ORDER : MOTIF_ORDER) {
+  for (const id of opts.motifs ?? (mandala ? MANDALA_ORDER : MOTIF_ORDER)) {
     if (id === 'centre') continue;
     const m = MOTIFS[id];
     const kind = last.iface.kind;
@@ -171,6 +175,7 @@ export function suggestNext(spec: DoilySpec, params: ParamSet, opts: SuggestOpti
     });
   }
   motifs.sort((a, b) => a.score - b.score || a.id.localeCompare(b.id));
+  if (opts.motifsOnly) return { motifs, finish: [], continuations: [], outer: outer.text };
 
   // ---- finishing edges
   const edges: { label: string; add: RoundSpec[]; why: string }[] = mandala ? MANDALA_EDGES : [

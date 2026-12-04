@@ -28,6 +28,10 @@ export interface MotifCtx {
    */
   r?: number;
   mandala?: boolean;
+  /** Multi-round layers: which of the layer's rounds is being made (0-based; absent = 0). */
+  step?: number;
+  /** Multi-round layers: how many rounds the layer has. */
+  span?: number;
 }
 
 export interface Candidate {
@@ -41,6 +45,10 @@ export interface Candidate {
 
 export interface Motif extends MotifInfo {
   candidates(ctx: MotifCtx, fixed: RoundParams): Candidate[];
+  /** Multi-round layers: the number of rounds the layer makes with these (fixed) parameters. */
+  span?(fixed: RoundParams): number;
+  /** Pointed rounds (`judge: 'pointed'`): the entries the solver judges flatness by. */
+  flatEntries?(entries: Entry[], ops: Op[]): Entry[];
 }
 
 /* ------------------------------------------------------------------ helpers */

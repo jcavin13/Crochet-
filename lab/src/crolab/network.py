@@ -55,6 +55,7 @@ class Network:
     pointed_loops: list = field(default_factory=list)  # crolab.spine.PointedLoop (SPEC_NOTES N6)
     outline: object = None  # crolab.outline.Outline: rows / borders / polygons (SPEC_NOTES N8-N10)
     project: object = None  # crolab.project.ProjectNet: multi-piece patterns (SPEC_NOTES N11-N15)
+    course: object = None   # CourseGroups of the reference geometry (N1); used by crolab.embedding
 
     @property
     def m(self) -> int:
@@ -148,6 +149,7 @@ class CourseGroups:
     closed: dict[tuple[str, int], bool]
     rho_g: dict[tuple[str, int], float]
     Cnode: np.ndarray = None   # per node: length of the reference circle it lies on
+    c: np.ndarray = None       # per node: nominal course contribution c_j
 
 
 def course_groups(g: Graph, w: np.ndarray, w_eff: np.ndarray, h: np.ndarray, cfg: dict,
@@ -213,7 +215,7 @@ def course_groups(g: Graph, w: np.ndarray, w_eff: np.ndarray, h: np.ndarray, cfg
         if c[i] > 0 and not g.counts_as_stitch(i) and groups[i][0] == "round" and r in fl_round:
             row = fl_round[r]
             Cn[i] += 2 * math.pi * (row["r"] - row["rho"])
-    return CourseGroups(groups, u, C, closed, rho_g, Cn)
+    return CourseGroups(groups, u, C, closed, rho_g, Cn, c)
 
 
 def geodesic_radii(g: Graph, groups, C, h, closed) -> dict:
@@ -557,5 +559,5 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
         particle_round=np.array(prounds, dtype=np.int64), virtual_space=virtual_space,
         space_particle=space_particle, anchor_particles=anchors, width=w, height=h, graph=g,
         params=params, slack=np.array([is_slack(a[0], a[1], a[4]) for a in arr], dtype=bool),
-        spines=spines, pointed_loops=pointed, outline=outline,
+        spines=spines, pointed_loops=pointed, outline=outline, course=cg,
     )

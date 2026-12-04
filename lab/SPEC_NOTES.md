@@ -456,6 +456,16 @@ result against it.
   warm-started; snapping them in one go let branch picots flip through the spine); the solve method
   is free (physics.md §4), the lab uses one L-BFGS run.
 
+## Blocking from the reference embedding (physics.md §7)
+
+Normative text in `spec/physics.md` §7 (rules E1–E6, pins, solve, verdict); `crolab/embedding.py`,
+`crolab/blocking.py block_flat`, `crolab/blocking_refs.py` (writes
+`spec/fixtures/extra/blocking/<name>.blocking.json` for every fixture, every single-piece extra and
+three vintage doilies copied into that folder; `--check`). No spring changes; `Network.course`
+(the N1 course groups, with their contributions `c`) is now kept on the network so the embedding can
+use it. One fix in the shared outline code found by the new vintage corpus: N10's corner keys take
+the first node of a corner group *with a leg* (a group may start with a chain), in both sims.
+
 ## Shape metric and config
 
 * **`sim_config.tau_flat`: 0.10 → 0.25.** The network has no bending stiffness against isometric

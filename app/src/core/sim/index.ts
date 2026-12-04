@@ -7,6 +7,8 @@
  *   createSim(graph, params, opts?)              → SimHandle (incremental: step(budgetMs), snapshots)
  *   shapeMetric(X, nodeRounds, config?)          → {class, A, W, Rg, outer_radius, axis, centroid}
  *   block(network, X, config?)                   → BlockResult (physics.md §6, with a verdict)
+ *   referenceEmbedding(network)                  → planar start (physics.md §7, = crolab.embedding)
+ *   blockFlat(network, opts?)                    → blocked from the reference, pins a blocker uses, blocking verdict (§7)
  *   regionShape(network, X)                      → per-region shape of rows / borders / polygons (or null)
  *   networkMetric(network, X)                    → shapeMetric with the row-piece axis rule
  *   projectReport(network, X)                    → a project's pieces, join verdicts, border (SPEC_NOTES N11–N16)
@@ -32,7 +34,15 @@ export type { Spine } from './spine';
 export { addTableEnergy, TABLE_GRAVITY, TABLE_STIFFNESS } from './table';
 export { restOnTable } from './rest';
 export type { TableOptions } from './table';
-export { createSim, FAST_TOLERANCES, AUTO_REFERENCE_MAX_NODES, PROJECT_MAX_NODES } from './sim';
+export { createSim, FAST_TOLERANCES, AUTO_REFERENCE_MAX_NODES, PROJECT_MAX_NODES, referenceUsable } from './sim';
+export type { FlatBlockSummary } from './sim';
+export {
+  referenceEmbedding, selectPins, pinTargets, embeddingIssues, boundaryNodes, outerRoundNodes, repeatStructure, travelNodes,
+  blockingConfig, PIN_MODES,
+} from './embedding';
+export type { Embedding, Pins, PinMode, BlockingConfig } from './embedding';
+export { blockFlat, setupFlatBlock, roundStrains, courseCrossings, ringRounds } from './blockflat';
+export type { FlatBlockResult, FlatVerdict, FlatReason, RoundStrain, FlatBlockJob } from './blockflat';
 export { buildProjectNetwork, SEWN_FRACTION, pieceCorners, placeRigid, fitRigid } from './project';
 export type { ProjectNet, ProjectJoin, PieceNet, PieceCorner, Rigid } from './project';
 export { ProjectGrower, pieceTransform, placePiece } from './projectGrow';

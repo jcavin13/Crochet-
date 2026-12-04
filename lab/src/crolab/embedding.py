@@ -1,0 +1,715 @@
+"""Reference embedding and pin selection (`spec/physics.md` §7; TypeScript `app/src/core/sim/embedding.ts`,
+line by line).
+
+The *reference embedding* is a deterministic planar drawing of a pattern built from the same
+intrinsic ("prescribed metric") geometry the spring network takes its rest lengths from
+(lab/SPEC_NOTES.md N1-N10). It is the start of the blocked and on-a-table solves, so they no longer
+inherit the crumple of the free 3D relaxation.
+
+  reference_embedding(net, upto_round=None) -> Embedding  (positions [n_particles, 2], NaN = not made)
+  select_pins(net, emb, mode, cfg) -> Pins                  (which nodes a blocker pins, and where)
+  embedding_issues(net, emb) -> list[str]                    (fold-free check: crossings, nesting)
+
+Rule (E1-E6):
+
+E1  Pieces with an outline layout (rows, borders, polygons, half motifs: N8-N10, N16): every node
+    with a reference position Q is put at Q; everything else is filled (E5).
+E2  Circular pieces (no outline): every closed course (a round worked in the round, a chain ring)
+    is drawn as a circle. Courses are taken in the order of their first node. A node i of course g
+    lies at angle  theta_i = phi_g + sigma_g * 2 pi u_i  (u_i the N1 course coordinate) and radius
+    R_g + dev_i, with R_g = C_g / 2 pi for a chain ring and the flatness rule's rho_r (spec/flatness.md)
+    for round r. Orientation: the first real, already placed anchor particle a of another course
+    of every node i of g gives pairs (u_i, theta_a); sigma_g = -1 if the summed signs of the wrapped
+    angle steps between consecutive pairs (node order) are negative, else +1;
+    phi_g = atan2(sum sin(theta_a - sigma 2 pi u_i), sum cos(...)). No pair: sigma = 1, phi = 0.
+E3  Radial deviation dev (the shape of the edge, in mm): a node with real anchor particles placed in
+    other courses inherits the mean dev of those anchors; the chains of a chain space of its own
+    round lie between the two nodes either side of the loop, dev interpolated linearly between
+    theirs plus the loop's rise  (r_r - rho_r) * pi/2 * sin(pi t),  t = (k + 1/2)/m for chain k of
+    m; a picot takes the dev of the last non-picot node before it in its course plus its reach
+    (chains * w_ch / 2); the chains of a turning chain (not a counts-as top) stand as a column:
+    chain k of a run of m at radius  R_lo + (R_g + dev_next - R_lo) * k / (m + 1),  R_lo = rho of the
+    round before (0 for the first), dev_next the dev of the node after the run. Everything else: 0.
+E4  Spines (N5) and pointed loops (N6) are laid out from their base like growth placement P7 / P8,
+    with u = unit(x_base) (the centre is the origin), v = z x u.
+E5  Magic-ring particles go to the centre (circular pieces). Every particle still unplaced is filled
+    by the harmonic ("Tutte" / force-density) solve with the placed ones fixed: x_p = sum_q w x_q /
+    sum_q w over the springs p-q between included particles, w = k / L (an exact sparse solve).
+E6  Projects: the assembled reference (pieces' layouts in the assembly frame, N15) and the border's
+    layout where they exist; every other node filled by E5.
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+
+import numpy as np
+
+from .network import COURSE, WALE, Network
+
+TAU = 2 * math.pi
+
+
+def wrap_angle(a: float) -> float:
+    """a wrapped to [-pi, pi)."""
+    return a - TAU * math.floor(a / TAU + 0.5)
+
+
+@dataclass
+class Embedding:
+    P: np.ndarray            # [n_particles, 2], NaN = not made / not included
+    centre: tuple            # (x, y): the piece's centre (origin for circular pieces)
+    kind: str                # "circle" | "outline" | "project"
+    filled: list = field(default_factory=list)   # particles placed by the harmonic fill (E5)
+
+
+def travel_nodes(g) -> set:
+    """A round's travel stitches: its leading slip stitches and turning chains, and every turning
+    chain that is not a counts-as top (not fabric, SPEC_NOTES N3)."""
+    out = set()
+    for rd in g.rounds:
+        i = rd["first"]
+        while 0 <= i <= rd["last"] and (g.nodes[i]["type"] == "slst" or (g.nodes[i].get("role") == "tch" and not g.nodes[i].get("countsAs"))):
+            out.add(i)
+            i += 1
+    for i, nd in enumerate(g.nodes):
+        if nd.get("role") == "tch" and not nd.get("countsAs"):
+            out.add(i)
+    return out
+
+
+def _included(net: Network, upto_round: int | None) -> np.ndarray:
+    pr = net.particle_round
+    if upto_round is None:
+        return np.ones(net.n_particles, bool)
+    return pr <= upto_round
+
+
+def _flatness_rows(net: Network) -> dict:
+    from .flatness import analyse
+    return {row["round"]: row for row in analyse(net.graph.pattern, net.params)["rounds"]}
+
+
+def reference_embedding(net: Network, upto_round: int | None = None) -> Embedding:
+    N, n = net.n_particles, net.n_nodes
+    inc = _included(net, upto_round)
+    P = np.full((N, 2), np.nan)
+    placed = np.zeros(N, bool)
+    kind = "circle"
+    centre = (0.0, 0.0)
+    if getattr(net, "project", None) is not None:
+        kind = "project"
+        pr = net.project
+        for i in range(n):
+            if inc[i] and pr.has_q[i]:
+                P[i] = (pr.qx[i], pr.qy[i])
+                placed[i] = True
+        o = net.outline
+        if o is not None:
+            for i in range(n):
+                if inc[i] and not placed[i] and o.has[i]:
+                    P[i] = (o.qx[i], o.qy[i])
+                    placed[i] = True
+    elif net.outline is not None:
+        kind = "outline"
+        o = net.outline
+        for i in range(n):
+            if inc[i] and o.has[i]:
+                P[i] = (o.qx[i], o.qy[i])
+                placed[i] = True
+    else:
+        _circle_layout(net, inc, P, placed)
+        for p in net.virtual_space:
+            if inc[p]:
+                P[p] = (0.0, 0.0)
+                placed[p] = True
+    filled = _harmonic_fill(net, inc, P, placed)
+    if kind != "circle":
+        real = [i for i in range(n) if inc[i] and not np.isnan(P[i, 0])]
+        if real:
+            centre = (float(np.mean(P[real, 0])), float(np.mean(P[real, 1])))
+    return Embedding(P=P, centre=centre, kind=kind, filled=filled)
+
+
+def _circle_layout(net: Network, inc: np.ndarray, P: np.ndarray, placed: np.ndarray) -> None:
+    g, n, cg = net.graph, net.n_nodes, net.course
+    rows = _flatness_rows(net)
+    w_ch = float(net.params.width("ch"))
+    order: list = []
+    members: dict = {}
+    for i in range(n):
+        k = cg.group[i]
+        if k not in members:
+            members[k] = []
+            order.append(k)
+        members[k].append(i)
+    spines_of: dict[int, list] = {}
+    for sp in net.spines:
+        spines_of.setdefault(g.nodes[sp.base]["round"], []).append(sp)
+    loops_of: dict[int, list] = {}
+    for pl in net.pointed_loops:
+        loops_of.setdefault(g.nodes[pl.base]["round"], []).append(pl)
+    dev = np.zeros(n)
+    ring_chain = {c for s in g.spaces if s["kind"] == "ring" for c in s["chains"]}
+
+    def rho(r: int) -> float:
+        row = rows.get(r)
+        return float(row["rho"]) if row is not None else 0.0
+
+    for key in order:
+        nodes = [i for i in members[key] if inc[i]]
+        if not nodes or not cg.closed.get(key):
+            continue
+        C = float(cg.C.get(key, 0.0))
+        if key[0] == "ring":
+            R0 = C / TAU
+        else:
+            R0 = rho(key[1])
+        if not (C > 0 and R0 > 0):
+            continue
+        # E2 orientation from the anchors in other courses
+        pairs = []
+        for i in nodes:
+            for a in net.anchor_particles[i]:
+                if a < n and placed[a] and cg.group[a] != key:
+                    if math.hypot(P[a, 0], P[a, 1]) > 1e-9:
+                        pairs.append((float(cg.u[i]), math.atan2(P[a, 1], P[a, 0])))
+                    break
+        sigma, phi = 1.0, 0.0
+        if pairs:
+            tot = 0
+            for k in range(1, len(pairs)):
+                d = wrap_angle(pairs[k][1] - pairs[k - 1][1])
+                if abs(d) > 1e-9:
+                    tot += 1 if d > 0 else -1
+            sigma = -1.0 if tot < 0 else 1.0
+            ss = sum(math.sin(t - sigma * TAU * u) for u, t in pairs)
+            cc = sum(math.cos(t - sigma * TAU * u) for u, t in pairs)
+            phi = math.atan2(ss, cc)
+        # E3 radial deviation
+        nodeset = set(nodes)
+        rc: dict[int, float] = {}
+        for i in nodes:
+            ds = [dev[a] for a in net.anchor_particles[i] if a < n and placed[a] and cg.group[a] != key]
+            dev[i] = float(np.mean(ds)) if ds else 0.0
+        if key[0] == "round":
+            r = key[1]
+            row = rows.get(r)
+            rise = max(0.0, float(row["r"]) - float(row["rho"])) if row is not None else 0.0
+            for sp in g.spaces:
+                if sp["kind"] != "chsp" or sp["round"] != r or not sp["chains"]:
+                    continue
+                ch = [c for c in sp["chains"] if c in nodeset]
+                if not ch or cg.c[ch[0]] <= 0:
+                    continue
+                a, b = sp["chains"][0] - 1, sp["chains"][-1] + 1
+                da = dev[a] if a in nodeset else 0.0
+                db = dev[b] if b in nodeset else da
+                m = len(sp["chains"])
+                for k, c in enumerate(sp["chains"]):
+                    if c not in nodeset:
+                        continue
+                    t = (k + 0.5) / m
+                    # relative to the loops' own circle r_r = rho_r + rise (spec/flatness.md arc rise):
+                    # the next round's rho starts from r_r
+                    dev[c] = da + (db - da) * t + rise * ((math.pi / 2) * math.sin(math.pi * t) - 1)
+                    rc[c] = rise
+            last = None
+            for i in nodes:
+                if g.nodes[i]["type"] == "picot":
+                    base = dev[last] if last is not None else 0.0
+                    dev[i] = base + g.nodes[i].get("chains", 3) * w_ch / 2
+                else:
+                    last = i
+        R = np.full(n, np.nan)
+        for i in nodes:
+            R[i] = R0 + rc.get(i, 0.0) + dev[i]
+        if key[0] == "round":
+            r = key[1]
+            R_lo = rho(r - 1) if r >= 1 else 0.0
+            k = 0
+            while k < len(nodes):
+                i = nodes[k]
+                nd = g.nodes[i]
+                if nd.get("role") == "tch" and not nd.get("countsAs") and i not in ring_chain:
+                    run = [i]
+                    while k + len(run) < len(nodes):
+                        j = nodes[k + len(run)]
+                        nj = g.nodes[j]
+                        if nj.get("role") == "tch" and not nj.get("countsAs") and j == run[-1] + 1:
+                            run.append(j)
+                        else:
+                            break
+                    nxt = run[-1] + 1
+                    d_next = dev[nxt] if nxt in nodeset else 0.0
+                    m = len(run)
+                    for q, j in enumerate(run, start=1):
+                        R[j] = R_lo + (R0 + d_next - R_lo) * q / (m + 1)
+                        dev[j] = R[j] - R0
+                    k += m
+                else:
+                    k += 1
+        for i in nodes:
+            th = phi + sigma * TAU * float(cg.u[i])
+            P[i] = (R[i] * math.cos(th), R[i] * math.sin(th))
+            placed[i] = True
+        # E4 spines and pointed loops of this round
+        if key[0] == "round":
+            for sp in spines_of.get(key[1], []):
+                if not placed[sp.base]:
+                    continue
+                o = P[sp.base].copy()
+                u, v = _frame(o)
+                for x in sp.nodes:
+                    if inc[x]:
+                        s_, t_ = sp.pos[x]
+                        P[x] = o + s_ * u + t_ * v
+                        placed[x] = True
+            for pl in loops_of.get(key[1], []):
+                if not (placed[pl.base] and placed[pl.close]):
+                    continue
+                o = P[pl.base].copy()
+                u, v = _frame(o)
+                sg = -1.0 if float(np.dot(P[pl.close] - o, v)) < 0 else 1.0
+                for x in pl.nodes:
+                    if inc[x]:
+                        s_, t_ = pl.pos[x]
+                        P[x] = o + s_ * u + sg * t_ * v
+                        placed[x] = True
+
+
+def _frame(o: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    h = math.hypot(o[0], o[1])
+    u = np.array([o[0] / h, o[1] / h]) if h > 1e-9 else np.array([1.0, 0.0])
+    return u, np.array([-u[1], u[0]])
+
+
+def _harmonic_fill(net: Network, inc: np.ndarray, P: np.ndarray, placed: np.ndarray) -> list:
+    """E5: unplaced included particles by the harmonic solve over springs (weights k / L) with the
+    placed ones fixed, plus eps (x - c0) with eps = 1e-9 x the largest weight and c0 the centroid of
+    the placed particles, so parts with no path to a placed one are drawn to c0."""
+    N = net.n_particles
+    free = [p for p in range(N) if inc[p] and not placed[p]]
+    if not free:
+        return []
+    fixed_pts = P[placed & inc]
+    c0 = fixed_pts.mean(axis=0) if len(fixed_pts) else np.zeros(2)
+    idx = -np.ones(N, dtype=np.int64)
+    for q, p in enumerate(free):
+        idx[p] = q
+    m = len(free)
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.linalg import spsolve
+    rows, cols, vals = [], [], []
+    diag = np.zeros(m)
+    rhs = np.zeros((m, 2))
+    for a, b, L, k in zip(net.i, net.j, net.L, net.k):
+        a, b = int(a), int(b)
+        if not (inc[a] and inc[b]):
+            continue
+        w = float(k) / float(L)
+        for x, y in ((a, b), (b, a)):
+            qx = idx[x]
+            if qx < 0:
+                continue
+            diag[qx] += w
+            if idx[y] >= 0:
+                rows.append(qx)
+                cols.append(int(idx[y]))
+                vals.append(-w)
+            else:
+                rhs[qx] += w * P[y]
+    # a tiny pull towards the centroid of the placed particles keeps parts with no path to them
+    # (and isolated particles) well defined: eps = 1e-9 x the largest weight
+    eps = 1e-9 * (max(vals_w) if (vals_w := [abs(v) for v in vals] + list(diag)) else 1.0)
+    eps = eps if eps > 0 else 1e-9
+    diag += eps
+    rhs += eps * c0
+    rows += list(range(m))
+    cols += list(range(m))
+    vals += list(diag)
+    A = coo_matrix((vals, (rows, cols)), shape=(m, m)).tocsc()
+    X = spsolve(A, rhs)
+    X = np.asarray(X).reshape(m, 2)
+    for q, p in enumerate(free):
+        P[p] = X[q]
+        placed[p] = True
+    return free
+
+
+# ------------------------------------------------------------------------------------------
+# fold-free check
+# ------------------------------------------------------------------------------------------
+def _seg_cross(p1, p2, p3, p4) -> bool:
+    def orient(a, b, c):
+        return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+    d1, d2 = orient(p3, p4, p1), orient(p3, p4, p2)
+    d3, d4 = orient(p1, p2, p3), orient(p1, p2, p4)
+    eps = 1e-9
+    return ((d1 > eps and d2 < -eps) or (d1 < -eps and d2 > eps)) and ((d3 > eps and d4 < -eps) or (d3 < -eps and d4 > eps))
+
+
+def embedding_issues(net: Network, emb: Embedding, upto_round: int | None = None) -> list[str]:
+    """Fold-free check of an embedding: (a) no two course segments of the same course cross
+    (segments between consecutive nodes of one course in working order, the closing segment
+    included for closed courses); (b) circular pieces: rounds nest — every stitch-counting node lies
+    at least as far from the centre as the mean of the real anchor particles it is worked into
+    (1e-6 mm)."""
+    g, n, P = net.graph, net.n_nodes, emb.P
+    out = []
+    R = len(g.rounds) if upto_round is None else min(len(g.rounds), upto_round + 1)
+    cg = net.course
+    groups: dict = {}
+    arm = {v for sp in net.spines for v in sp.pos} | {v for pl in net.pointed_loops for v in pl.pos}
+    for i in range(n):
+        if np.isnan(P[i, 0]) or g.nodes[i]["round"] >= R or i in arm:
+            continue
+        key = cg.group[i] if cg is not None else ("round", g.nodes[i]["round"])
+        groups.setdefault(key, []).append(i)
+    for key, ids in groups.items():
+        if len(ids) < 4:
+            continue
+        closed = bool(cg.closed.get(key)) if cg is not None else g.rounds[key[1]]["kind"] == "round"
+        segs = list(zip(ids[:-1], ids[1:]))
+        if closed:
+            segs.append((ids[-1], ids[0]))
+        A = np.array([P[a] for a, _ in segs])
+        B = np.array([P[b] for _, b in segs])
+        k = len(segs)
+        bad = 0
+        for s in range(k):
+            for t in range(s + 2, k):
+                if s == 0 and t == k - 1 and closed:
+                    continue
+                if _seg_cross(A[s], B[s], A[t], B[t]):
+                    bad += 1
+        if bad:
+            label = g.rounds[key[1]]["label"] if key[0] == "round" else f"ring {key[1]}"
+            out.append(f"{label}: {bad} crossing course segment pairs")
+    if emb.kind == "circle":
+        cx, cy = emb.centre
+        rad = lambda i: math.hypot(P[i, 0] - cx, P[i, 1] - cy)  # noqa: E731
+        bad_r: dict[int, int] = {}
+        for i in range(n):
+            if np.isnan(P[i, 0]) or not g.counts_as_stitch(i) or g.nodes[i]["round"] >= R:
+                continue
+            A_ = [a for a in net.anchor_particles[i] if a < n and not np.isnan(P[a, 0])]
+            if A_ and rad(i) < float(np.mean([rad(a) for a in A_])) - 1e-6:
+                r = g.nodes[i]["round"]
+                bad_r[r] = bad_r.get(r, 0) + 1
+        for r, k in sorted(bad_r.items()):
+            out.append(f"{g.rounds[r]['label']}: {k} stitches inside what they are worked into")
+    return out
+
+
+# ------------------------------------------------------------------------------------------
+# pin selection
+# ------------------------------------------------------------------------------------------
+PIN_MODES = ("auto", "points", "valleys", "every")
+
+
+@dataclass
+class Pins:
+    nodes: list            # pinned node ids
+    targets: np.ndarray    # [len(nodes), 2] targets in the reference embedding (scale 1)
+    centre: tuple
+    repeats: int           # number of points (0: evenly spaced pins on a smooth edge)
+    symmetric: bool
+    valleys: bool
+    boundary: list         # the boundary nodes the pins were chosen from, by angle
+    #: how targets are made from positions: (node list, sgn) groups made exactly symmetric
+    #: (sgn = +1 / -1: the direction the repeats run), or (node list, 0) at their own positions
+    groups: list = field(default_factory=list)
+
+
+def pin_targets(pins: Pins, Q: np.ndarray, centre: tuple) -> np.ndarray:
+    """Targets of the pins from positions Q (the reference embedding, or a relaxed flat state): a
+    symmetric group of m nodes goes to angles theta0 + q sgn 2 pi / m about `centre` at the mean
+    radius of its nodes (theta0 the circular mean of angle_q - q sgn 2 pi / m); other nodes stay
+    where they are in Q."""
+    cx, cy = centre
+    out = {}
+    for ids, sgn in pins.groups:
+        if sgn == 0:
+            for i in ids:
+                out[i] = (float(Q[i, 0]), float(Q[i, 1]))
+            continue
+        m = len(ids)
+        step = sgn * TAU / m
+        ss = sum(math.sin(math.atan2(Q[i, 1] - cy, Q[i, 0] - cx) - q * step) for q, i in enumerate(ids))
+        cc = sum(math.cos(math.atan2(Q[i, 1] - cy, Q[i, 0] - cx) - q * step) for q, i in enumerate(ids))
+        t0 = math.atan2(ss, cc)
+        R = sum(math.hypot(Q[i, 0] - cx, Q[i, 1] - cy) for i in ids) / m
+        for q, i in enumerate(ids):
+            out.setdefault(i, (cx + R * math.cos(t0 + q * step), cy + R * math.sin(t0 + q * step)))
+    return np.array([out[i] for i in pins.nodes], float).reshape(-1, 2)
+
+
+def boundary_nodes(net: Network, emb: Embedding, max_bins: int = 1440) -> list[int]:
+    """The outermost node in each of K equal angular sectors about the centre (ties: the lower id),
+    ordered by angle. K = floor(2 pi r_max / (1.5 w_med)) clamped to [12, max_bins], r_max the
+    largest distance of a node from the centre, w_med the median course width of the nodes: about
+    one sector per stitch and a half of the outermost edge."""
+    P, n = emb.P, net.n_nodes
+    cx, cy = emb.centre
+    ids = [i for i in range(n) if not np.isnan(P[i, 0])]
+    if not ids:
+        return []
+    rmax = max(math.hypot(P[i, 0] - cx, P[i, 1] - cy) for i in ids)
+    wmed = float(np.median(net.width[ids]))
+    bins = int(min(max_bins, max(12, math.floor(TAU * rmax / (1.5 * wmed))))) if wmed > 0 else max_bins
+    best: dict[int, tuple[float, int]] = {}
+    for i in range(n):
+        if np.isnan(P[i, 0]):
+            continue
+        dx, dy = P[i, 0] - cx, P[i, 1] - cy
+        r = math.hypot(dx, dy)
+        if r <= 1e-9:
+            continue
+        th = math.atan2(dy, dx)
+        b = min(bins - 1, int(math.floor((th + math.pi) / TAU * bins)))
+        cur = best.get(b)
+        if cur is None or r > cur[0]:
+            best[b] = (r, i)
+    return [best[b][1] for b in sorted(best)]
+
+
+def outer_round_nodes(net: Network, emb: Embedding) -> list[int]:
+    """Circular pieces: the nodes of the outermost (last made) round except its travel stitches
+    (leading slip stitches, turning chains), ordered by angle about the centre (ties: id)."""
+    P, n, g = emb.P, net.n_nodes, net.graph
+    ids = [i for i in range(n) if not np.isnan(P[i, 0])]
+    if not ids:
+        return []
+    last = max(g.nodes[i]["round"] for i in ids)
+    cx, cy = emb.centre
+    trav = travel_nodes(g)
+    out = [i for i in ids if g.nodes[i]["round"] == last and i not in trav and math.hypot(P[i, 0] - cx, P[i, 1] - cy) > 1e-9]
+    return sorted(out, key=lambda i: (math.atan2(P[i, 1] - cy, P[i, 0] - cx), i))
+
+
+REPEAT_MAX = 64
+
+
+def repeat_structure(net: Network, emb: Embedding) -> tuple[list[int], int]:
+    """Structural repeats of the outermost round: (seq, n). seq = the round's nodes without its travel
+    stitches and trailing slip stitches; each is written as a signature (type or counts-as type, its
+    legs into spaces / nodes, picot chains, and whether its first anchor is the previous node's);
+    n = the largest divisor of L = len(seq) for which the signatures shifted by L / n differ in at
+    most 5 % of places (1 if none), then reduced to its largest divisor not above REPEAT_MAX."""
+    g, P = net.graph, emb.P
+    ids = [i for i in range(net.n_nodes) if not np.isnan(P[i, 0])]
+    if not ids:
+        return [], 1
+    last = max(g.nodes[i]["round"] for i in ids)
+    trav = travel_nodes(g)
+    seq = [i for i in g.round_nodes(last) if i not in trav and not np.isnan(P[i, 0])]
+    while seq and g.nodes[seq[-1]]["type"] == "slst":
+        seq.pop()
+    sig = []
+    prev = None
+    for i in seq:
+        nd = g.nodes[i]
+        a0 = nd["into"][0] if nd["into"] else None
+        f = None if a0 is None else (("s", a0["space"]) if "space" in a0 else ("n", a0["node"]))
+        legs = "".join("S" if "space" in a else "N" for a in nd["into"])
+        sig.append(f"{nd.get('countsAs') or nd['type']}:{legs}:{nd.get('chains', '')}:{int(f is not None and f == prev)}")
+        prev = f
+    L = len(sig)
+    n_best = 1
+    for n in range(L, 1, -1):
+        if L % n:
+            continue
+        p = L // n
+        if sum(1 for k in range(L) if sig[k] != sig[(k + p) % L]) <= 0.05 * L:
+            n_best = n
+            break
+    while n_best > REPEAT_MAX:
+        n_best = next(d for d in range(REPEAT_MAX, 0, -1) if n_best % d == 0)
+    return seq, n_best
+
+
+def _extrema(r: list[float], eps: float, want_max: bool) -> list[int]:
+    """Cyclic local extrema of r: each plateau run (values within eps) bounded on both sides by
+    strictly lower (maxima) / higher (minima) values gives its middle index."""
+    m = len(r)
+    if m < 3:
+        return []
+    sgn = 1.0 if want_max else -1.0
+    v = [sgn * x for x in r]
+    # start at a position where the value changes, so no run wraps
+    start = 0
+    for k in range(m):
+        if abs(v[k] - v[k - 1]) > eps:
+            start = k
+            break
+    else:
+        return []
+    runs = []
+    k = 0
+    while k < m:
+        a = (start + k) % m
+        L = 1
+        while k + L < m and abs(v[(start + k + L) % m] - v[a]) <= eps:
+            L += 1
+        runs.append((a, L))
+        k += L
+    out = []
+    R = len(runs)
+    for q, (a, L) in enumerate(runs):
+        prev = v[runs[q - 1][0]]
+        nxt = v[runs[(q + 1) % R][0]]
+        if v[a] > prev and v[a] > nxt:
+            out.append((a + (L - 1) // 2) % m)
+    return sorted(out)
+
+
+def _plateau_pick(vals: list[float], eps: float, want_max: bool) -> int:
+    """Index of the extreme value of vals; on a tie (within eps) the middle of the first run of tied
+    indices."""
+    best = max(vals) if want_max else min(vals)
+    tied = [k for k, v in enumerate(vals) if abs(v - best) <= eps]
+    run = [tied[0]]
+    for k in tied[1:]:
+        if k == run[-1] + 1:
+            run.append(k)
+        else:
+            break
+    return run[(len(run) - 1) // 2]
+
+
+def select_pins(net: Network, emb: Embedding, mode: str = "auto", config: dict | None = None) -> Pins:
+    """Pins a blocker would put in (physics.md §7.2).
+
+    Circular pieces whose outermost round has n >= 3 structural repeats (`repeat_structure`, p = L / n
+    nodes each) and a relief (r_max - r_min) / r_max >= `smooth_relief` in the reference embedding:
+    the *points* are the nodes at the offset j in the repeat with the largest mean distance from the
+    centre over the n repeats, the *valleys* at the offset with the smallest; both are symmetric
+    groups (`pin_targets`). Valleys are pinned for mode "valleys", or in "auto" when
+    (r_points - r_valleys) / r_points > `deep_relief`. Mode "every": every local radial maximum of
+    the boundary (every loop and picot), each where it is.
+    Pieces with outlines and projects: the boundary (`boundary_nodes`), its local maxima within the
+    top `pin_point_band` of the relief (corners: a symmetric group when that moves none of them by
+    more than 5 % of r_max), the valleys between them as above (where they are), and blocking wires:
+    extra pins every `pin_spacing` mm along the boundary between them (where they are).
+    A smooth edge (relief below `smooth_relief`, or no points found): max(8, min(64, round(2 pi r /
+    spacing))) evenly spaced pins, the boundary node nearest each angle (a symmetric group when they
+    are all distinct)."""
+    from .params import load_sim_config
+    cfg = (config or load_sim_config()).get("blocking", {})
+    spacing = float(cfg.get("pin_spacing", 25.0))
+    band = float(cfg.get("pin_point_band", 0.35))
+    smooth = float(cfg.get("smooth_relief", 0.04))
+    deep = float(cfg.get("deep_relief", 0.35))
+    bins = int(cfg.get("boundary_bins", 1440))
+    P = emb.P
+    cx, cy = emb.centre
+    B = boundary_nodes(net, emb, bins) if emb.kind != "circle" else outer_round_nodes(net, emb)
+    empty = Pins([], np.zeros((0, 2)), emb.centre, 0, False, False, B, [])
+    if len(B) < 3:
+        return empty
+
+    def rad(i: int) -> float:
+        return math.hypot(P[i, 0] - cx, P[i, 1] - cy)
+
+    rr = [rad(i) for i in B]
+    th = [math.atan2(P[i, 1] - cy, P[i, 0] - cx) for i in B]
+    rmax, rmin = max(rr), min(rr)
+    eps = 1e-9 * rmax
+    relief = (rmax - rmin) / rmax
+    groups: list = []
+    repeats, sym, use_valleys = 0, False, False
+    done = False
+    if mode == "every" and relief >= smooth:
+        ks = _extrema(rr, eps, True)
+        if len(ks) >= 2:
+            groups.append(([B[k] for k in ks], 0))
+            repeats = len(ks)
+            done = True
+    elif emb.kind == "circle" and relief >= smooth:
+        seq, n = repeat_structure(net, emb)
+        if n >= 3:
+            p = len(seq) // n
+            mean_r = [sum(rad(seq[j + q * p]) for q in range(n)) / n for j in range(p)]
+            jp = _plateau_pick(mean_r, eps, True)
+            jv = _plateau_pick(mean_r, eps, False)
+            points = [seq[jp + q * p] for q in range(n)]
+            valleys = [seq[jv + q * p] for q in range(n)]
+            d = wrap_angle(math.atan2(P[points[1], 1] - cy, P[points[1], 0] - cx) - math.atan2(P[points[0], 1] - cy, P[points[0], 0] - cx))
+            sgn = -1.0 if d < 0 else 1.0
+            groups.append((points, sgn))
+            repeats, sym, done = n, True, True
+            rp = sum(rad(i) for i in points) / n
+            rv = sum(rad(i) for i in valleys) / n
+            if jv != jp and (mode == "valleys" or (mode == "auto" and (rp - rv) / rp > deep)):
+                use_valleys = True
+                groups.append((valleys, sgn))
+    elif emb.kind != "circle" and relief >= smooth:
+        maxima = _extrema(rr, eps, True)
+        cut = rmax - band * (rmax - rmin)
+        ks = [k for k in maxima if rr[k] >= cut]
+        if len(ks) >= 2:
+            repeats = len(ks)
+            corners = [B[k] for k in ks]
+            g0 = (corners, 0)
+            if len(ks) >= 3:
+                trial = Pins(corners, np.zeros((0, 2)), emb.centre, 0, False, False, B, [(corners, 1.0)])
+                st = pin_targets(trial, P, emb.centre)
+                if all(math.hypot(st[q, 0] - P[i, 0], st[q, 1] - P[i, 1]) <= 0.05 * rmax for q, i in enumerate(corners)):
+                    g0, sym = (corners, 1.0), True
+            groups.append(g0)
+            vs = []
+            for q in range(len(ks)):
+                a, b = ks[q], ks[(q + 1) % len(ks)]
+                span = [(a + d) % len(B) for d in range(1, ((b - a) % len(B)) or len(B))]
+                if span:
+                    vs.append(span[_plateau_pick([rr[k] for k in span], eps, False)])
+            rp = sum(rr[k] for k in ks) / len(ks)
+            if vs and (mode == "valleys" or (mode == "auto" and (rp - sum(rr[k] for k in vs) / len(vs)) / rp > deep)):
+                use_valleys = True
+                groups.append(([B[k] for k in vs if B[k] not in corners], 0))
+            done = True
+    if not done:
+        # smooth edge: evenly spaced pins
+        rbar = sum(rr) / len(rr)
+        npins = int(min(64, max(8, math.floor(TAU * rbar / spacing + 0.5))))
+        k0 = next(k for k in range(len(rr)) if rr[k] >= rmax - eps)   # first outermost (ties within eps)
+        step = TAU / npins
+        ks = []
+        for q in range(npins):
+            want = th[k0] + q * step
+            best = min(range(len(B)), key=lambda k: (abs(wrap_angle(th[k] - want)), k))
+            if best not in ks:
+                ks.append(best)
+        sym = len(ks) == npins
+        groups.append(([B[k] for k in ks], 1.0 if sym else 0))
+    nodes: list[int] = []
+    for ids, _ in groups:
+        for i in ids:
+            if i not in nodes:
+                nodes.append(i)
+    if emb.kind != "circle" and nodes:
+        # blocking wires: extra pins every `spacing` mm along the boundary between the chosen ones
+        pos = {i: k for k, i in enumerate(B)}
+        ks = sorted(pos[i] for i in nodes if i in pos)
+        extra = []
+        for q in range(len(ks)):
+            a, b = ks[q], ks[(q + 1) % len(ks)]
+            steps = ((b - a) % len(B)) or len(B)
+            path = [(a + d) % len(B) for d in range(steps + 1)]
+            seg = [0.0]
+            for x, y in zip(path[:-1], path[1:]):
+                seg.append(seg[-1] + math.hypot(P[B[y], 0] - P[B[x], 0], P[B[y], 1] - P[B[x], 1]))
+            total, last = seg[-1], 0.0
+            for d in range(1, len(path) - 1):
+                if seg[d] - last >= spacing and total - seg[d] >= spacing / 2:
+                    extra.append(B[path[d]])
+                    last = seg[d]
+        extra = [i for i in extra if i not in nodes]
+        if extra:
+            groups.append((extra, 0))
+            nodes += extra
+    pins = Pins(nodes=nodes, targets=np.zeros((0, 2)), centre=emb.centre, repeats=repeats, symmetric=sym,
+                valleys=use_valleys, boundary=B, groups=groups)
+    pins.targets = pin_targets(pins, P, emb.centre)
+    return pins

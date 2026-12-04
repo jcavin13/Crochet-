@@ -1,0 +1,22 @@
+# Vintage transcription (public domain). Verbatim source: sources/vintage-beeton-doyley-rosette-8.txt
+title: D'Oyley No. 2, Pattern No. 1: eight-scallop rosette (Beeton's Book of Needlework)
+terms: UK
+yarn: Walter Evans and Co.'s Boar's Head cotton No. 20
+hook: not stated
+params: thread-10_1.5mm
+source: Beeton's Book of Needlework, Ward, Lock, and Tyler, London, 1870, pp. 238-239, D'Oyley No. 2 (illustration 263), Pattern No. 1 (Internet Archive krl00402947, PDF pp. 260-261)
+license: Public domain (published 1870)
+notes: The centre rosette of D'Oyley No. 2, one of the motifs sewn together into the d'oyley; transcribed alone as a complete 12-round motif. Terminology: Beeton's own "Crochet Instructions" (pp. 185-192) name the stitches slip stitch, double stitch (= double crochet), long double, treble, long treble and double long treble, but the d'oyley patterns use the older English names "single crochet", "double crochet", "long" and "double long". Read as: single crochet = slip stitch (ss), double crochet = UK dc (US sc), long = UK treble (US dc; the Victorian "long stitch"), double long = UK double treble (US tr). The patterns never define "long" or "double long"; the reading follows the 1840s-1870s English usage of "long stitch" for the treble and is an inference, not a definition found in the book (the instructions chapter calls a stitch with the cotton wound twice a "long treble"; if "double long" meant that stitch the reading is unchanged, if "long" meant the "long double" (= half treble) every "long" here would be one step shorter). Kept in UK terms (dc, tr, ss, miss). "N chain, 1 single crochet into the last double crochet" is a chain picot closed into the stitch just made, written ch-N picot. The book gives no instruction for ending rounds, so the rounds are worked as an unjoined spiral, as written, and only the last round is closed with ss. "Make a chain of N stitches, and unite it" then "into each loop" works into the chains of the ring; the notation cannot address single chains of a closed ring, so those stitches are worked "in ring" (same count). Choices: (1) Rounds 7 and 10 begin "on the 5th of the 9" / "on the 8th of the 15" of the round below, so that the picots fall over the middle of the scallops; in a spiral the same stitches are made by starting at the round's first stitch and placing the picot after the 4th (7th) stitch of each group, which is how they are written; the stitches and picot positions are the same. (2) Rounds 8 and 11 put 1 dc in the centre stitch of each group between picots; written as a skip of 8 (14) stitches first, then the dc and the chain loop, the last loop closing the spiral; the stitch count per loop matches (9 and 15 stitches per loop). (3) Round 12 has no "repeat" but must go into every 17-chain loop; worked round all 8 and closed with ss. Arithmetic: 8, 16, 24, 24, 8 loops, 72, 72 + 8 picots, 8 loops, 120, 120 + 8 picots, 8 loops, 168; the original is consistent. confidence: high
+Rnd 1: ch 4, ss in first ch to form ring, 8 dc in ring. (8)
+Rnd 2: 2 dc in each st around. (16)
+Rnd 3: *dc in next st, 2 dc in next st* x8. (24)
+Rnd 4: dc in each st around. (24)
+Rnd 5: *dc in next st, ch 5, miss 2 sts* x8. (8 dc, 8 ch-5 sps)
+Rnd 6: *9 dc in next ch-5 sp* x8. (72)
+Rnd 7: *dc in next 4 sts, ch-5 picot, dc in next 5 sts* x8. (72 dc, 8 picot)
+Rnd 8: miss 8 sts, *dc in next st, ch 11, miss 8 sts* x7, dc in next st, ch 11. (8 dc, 8 ch-11 sps)
+Rnd 9: *15 dc in next ch-11 sp* x8. (120)
+Rnd 10: *dc in next 7 sts, ch-5 picot, dc in next 8 sts* x8. (120 dc, 8 picot)
+Rnd 11: miss 14 sts, *dc in next st, ch 17, miss 14 sts* x7, dc in next st, ch 17. (8 dc, 8 ch-17 sps)
+Rnd 12: *21 dc in next ch-17 sp* x8, ss in first st. (168)
+Fasten off.

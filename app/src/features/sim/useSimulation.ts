@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Pattern } from '@/core/graph';
 import { simConfig, type ParamSet } from '@/core/params';
-import { buildNetwork, type BlockPin, type Network } from '@/core/sim';
+import { buildNetwork, type BlockPin, type Network, type PinMode } from '@/core/sim';
 import { createDriver } from './driver';
 import type { FromWorker, SimFrame, ToWorker } from './protocol';
 
@@ -62,6 +62,8 @@ export interface SimulationOptions {
   table?: boolean;
   /** Explicit pins for the blocked state (see core/sim BlockPin). */
   pins?: BlockPin[];
+  /** Which pins a blocker uses when there are no explicit pins (core/sim PinMode). */
+  pinMode?: PinMode;
 }
 
 export function useSimulation(pattern: Pattern, params: ParamSet, uptoRound: number | undefined, blocked: boolean, opts: SimulationOptions = {}): SimulationState {
@@ -84,7 +86,7 @@ export function useSimulation(pattern: Pattern, params: ParamSet, uptoRound: num
   const latest = useRef({ upto, blocked });
   latest.current = { upto, blocked };
   const table = !!opts.table;
-  const pinsKey = opts.pins?.length ? JSON.stringify(opts.pins) : '';
+  const pinsKey = (opts.pins?.length ? JSON.stringify(opts.pins) : '') + (opts.pinMode && opts.pinMode !== 'auto' ? `|${opts.pinMode}` : '');
   const extra = useRef(opts);
   extra.current = opts;
 
@@ -110,7 +112,7 @@ export function useSimulation(pattern: Pattern, params: ParamSet, uptoRound: num
     };
     const init = (): ToWorker => ({
       type: 'init', job, graph, params, config: simConfig, uptoRound: latest.current.upto, blocked: latest.current.blocked,
-      table, pins: extra.current.pins?.length ? extra.current.pins : undefined,
+      table, pins: extra.current.pins?.length ? extra.current.pins : undefined, pinMode: extra.current.pinMode,
     });
     let client: Client | null = null;
     const fallback = () => {

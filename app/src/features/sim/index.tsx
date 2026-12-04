@@ -11,12 +11,13 @@ import {
   Badge, Button, Card, EmptyState, Icon, IconButton, Page, PageHeader, SegmentedControl, Select, ShapeBadge, Slider, buttonClass,
 } from '@/ui';
 import { SimView, usePalette, type ColorBy, type SimStatus } from './SimView';
-import { closedShapeNote, explainDisagreement, regionsSentence } from './explain';
+import { closedShapeNote, explainDisagreement, flatIntended, MODE_TEXT, regionsSentence, VERDICT_WORD, type SimMode } from './explain';
+import type { PinMode } from '@/core/sim';
 import { pieceColor, roundColor, toCss, type Palette } from './topology';
 import './sim.css';
 
-type Prefs = { colorBy: ColorBy; paramsId: string };
-const DEFAULT_PREFS: Prefs = { colorBy: 'round', paramsId: '' };
+type Prefs = { colorBy: ColorBy; paramsId: string; pinMode: PinMode; showPins: boolean };
+const DEFAULT_PREFS: Prefs = { colorBy: 'round', paramsId: '', pinMode: 'auto', showPins: true };
 
 export default function SimPage() {
   const cur = useCurrentPattern();
@@ -67,11 +68,14 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
   const isProject = pieceSteps.length > 0;
   const pieceStep = isProject ? Math.max(0, pieceSteps.findIndex((p) => round <= p.lastRound)) : 0;
   const [focusJoin, setFocusJoin] = useState<number | null>(null);
-  const [blocked, setBlocked] = useState(false);
-  // the view opens relaxed free; the verdict on each piece of an assembled project is taken resting
-  // on a table either way (core/sim sim.ts + rest.ts, lab/SPEC_NOTES.md P12: a joined blanket's free
-  // hinges about its join lines lie down), joins and seams on the state shown
-  const [table, setTable] = useState(false);
+  // a piece meant to lie flat opens Blocked (pinned out from its chart layout, physics.md §7); a 3D
+  // form opens Free. The verdict on each piece of an assembled project is taken resting on a table
+  // in Free (core/sim rest.ts, lab/SPEC_NOTES.md P12)
+  const flat0 = useMemo(() => analyzeFlatness(pattern.graph, params), [pattern.graph, params]);
+  const intended = useMemo(() => flatIntended(pattern.graph, flat0, params.id), [pattern.graph, flat0, params.id]);
+  const [mode, setMode] = useState<SimMode>(intended ? 'blocked' : 'free');
+  const blocked = mode === 'blocked';
+  const table = mode === 'table';
   const [playing, setPlaying] = useState(false);
   const [resetKey, setResetKey] = useState(0);
   const [status, setStatus] = useState<SimStatus | null>(null);
@@ -98,7 +102,6 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
   const play = () => {
     if (playing) { setPlaying(false); return; }
     if (round >= nRounds - 1) setRound(isProject ? pieceSteps[0].lastRound : 0);
-    setBlocked(false);
     setPlaying(true);
   };
   const proj = status?.project;
@@ -122,17 +125,15 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
       <div className="sim-layout">
         <div className="sim-main">
           <div className="sim-toolbar">
-            <SegmentedControl label="Boundary" value={blocked ? 'blocked' : 'relaxed'}
-              onChange={(v) => { setPlaying(false); setBlocked(v === 'blocked'); }}
-              options={[{ value: 'relaxed', label: 'Relaxed', title: 'Free in space' }, { value: 'blocked', label: 'Blocked', title: 'Pinned flat, edge stretched 5 %' }]} />
-            <SegmentedControl label="Support" value={table ? 'table' : 'free'}
-              onChange={(v) => { setPlaying(false); setTable(v === 'table'); }}
-              options={[{ value: 'free', label: 'Free', title: 'Relaxed in space (the shape check)' }, { value: 'table', label: 'On a table', title: 'Grown flat, then resting on a table under a light weight (a view for pieces meant to lie flat)' }]} />
+            <SegmentedControl<SimMode> label="Show" value={mode}
+              onChange={(v) => { setPlaying(false); setMode(v); }}
+              options={[{ value: 'blocked', label: 'Blocked', title: MODE_TEXT.blocked }, { value: 'table', label: 'On a table', title: MODE_TEXT.table }, { value: 'free', label: 'Free', title: MODE_TEXT.free }]} />
             <span className="spacer" />
             <IconButton icon="cube" label="Reset view" onClick={() => setResetKey((k) => k + 1)} />
           </div>
           <SimView pattern={pattern} params={params} uptoRound={round} blocked={blocked} colorBy={prefs.colorBy === 'piece' && !isProject ? 'round' : prefs.colorBy}
-            onStatus={onStatus} resetViewKey={resetKey} table={table} focusNodes={focusNodes} />
+            onStatus={onStatus} resetViewKey={resetKey} table={table} focusNodes={focusNodes} pinMode={prefs.pinMode} showPins={prefs.showPins} />
+          <p className="sim-mode-note small muted" data-testid="sim-mode-note">{MODE_TEXT[mode]}</p>
           <div className="sim-roundbar">
             <Button className="sim-play" variant={playing ? 'default' : 'primary'} onClick={play} aria-pressed={playing}
               disabled={nRounds < 2}>{playing ? 'Pause' : 'Play'}</Button>
@@ -182,14 +183,53 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
               ) : <p className="small muted">Assembling…</p>}
             </Card>
           )}
+          <Card className="sim-blocking">
+            <h2 className="ui-card__title">Blocking</h2>
+            {blocked ? (
+              blk ? (
+                blk.flat ? (
+                  <>
+                    <p className="sim-verdict sim-verdict--big" data-verdict={blk.flat.verdict} data-testid="sim-block-verdict">
+                      <ShapeBadge shape={blk.flat.verdict === 'blocks flat' ? 'flat' : blk.flat.verdict === 'firm pinning' ? 'cup' : 'ruffle'}>{VERDICT_WORD[blk.flat.verdict]}</ShapeBadge>
+                    </p>
+                    <p className="sim-explain">{blk.flat.message}</p>
+                    <p className="small muted">
+                      {blk.flat.pins.length} pins{blk.flat.repeats ? ` at the ${blk.flat.repeats} points${blk.flat.valleys ? ' and the valleys between them' : ''}${blk.flat.pins.length > blk.flat.repeats * (blk.flat.valleys ? 2 : 1) ? ' and along the sides' : ''}` : ' evenly round the edge'}{blk.flat.symmetric ? ', placed symmetrically' : ''}.
+                      {' '}Needs {Math.round(blk.flat.needed * 100)} % stretch to block
+                      {blk.flat.s !== null ? ` (pinned out to ${Math.round(blk.flat.s * 100)} % of the chart size)` : ''}.
+                    </p>
+                    <RoundStrains rounds={blk.flat.rounds} labels={pattern.graph.rounds.map((r) => r.label)} />
+                  </>
+                ) : (
+                  <>
+                    <p className="sim-verdict" data-verdict={blk.verdict}><Icon name={blk.verdict === 'impossible' ? 'alert' : 'check'} size={18} />{blk.message}</p>
+                    <p className="small muted">
+                      Mean strain {(blk.meanAbsStrain * 100).toFixed(1)} %, max {(blk.maxAbsStrain * 100).toFixed(0)} %;
+                      {' '}{(blk.buckleFraction * 100).toFixed(1)} % of the course compressed more than {(simConfig.block_buckle_strain * 100).toFixed(0)} %.
+                    </p>
+                  </>
+                )
+              ) : <p className="small muted">Pinning it out…</p>
+            ) : (
+              <p className="small muted">Switch to <strong>Blocked</strong> to pin the piece out at its points, from its chart layout, and see whether it can be blocked flat and how hard it has to be stretched.</p>
+            )}
+            <Select label="Pins" value={prefs.pinMode} onChange={(e) => setPrefs({ ...prefs, pinMode: e.target.value as PinMode })}>
+              <option value="auto">Auto (points; valleys too on a deep scallop)</option>
+              <option value="points">Points only</option>
+              <option value="valleys">Points and valleys</option>
+              <option value="every">Every loop and picot</option>
+            </Select>
+            <label className="sim-check small"><input type="checkbox" checked={prefs.showPins} onChange={(e) => setPrefs({ ...prefs, showPins: e.target.checked })} /> Show the pins</label>
+          </Card>
+
           <Card>
             <h2 className="ui-card__title">Shape</h2>
             <dl className="sim-shape">
-              <dt>Simulation</dt>
+              <dt>{table ? 'On a table' : 'Free 3D (tendency)'}</dt>
               <dd>
                 {m ? <><ShapeBadge shape={m.class}>{`tends to ${m.class === 'flat' ? 'lie flat' : m.class}`}</ShapeBadge><span className="small">A {m.A.toFixed(2)} · W {m.W.toFixed(2)}</span>
                   {approximate && <Badge tone="warning">{unsettled ? 'approximate — did not fully settle' : 'approximate (fast solve)'}</Badge>}</>
-                  : <span className="small muted">{status?.phase === 'error' ? 'failed' : 'solving…'}</span>}
+                  : <span className="small muted">{status?.phase === 'error' ? 'failed' : blocked ? 'switch to Free or On a table' : 'solving…'}</span>}
               </dd>
               <dt>{ruleName}</dt>
               <dd>
@@ -252,23 +292,6 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
           </Card>
 
           <Card>
-            <h2 className="ui-card__title">Blocking</h2>
-            {blocked ? (
-              blk ? (
-                <>
-                  <p className="sim-verdict" data-verdict={blk.verdict}><Icon name={blk.verdict === 'impossible' ? 'alert' : 'check'} size={18} />{blk.message}</p>
-                  <p className="small muted">
-                    Mean strain {(blk.meanAbsStrain * 100).toFixed(1)} %, max {(blk.maxAbsStrain * 100).toFixed(0)} %;
-                    {' '}{(blk.buckleFraction * 100).toFixed(1)} % of the course compressed more than {(simConfig.block_buckle_strain * 100).toFixed(0)} %.
-                  </p>
-                </>
-              ) : <p className="small muted">Pinning it out…</p>
-            ) : (
-              <p className="small muted">Switch to <strong>Blocked</strong> to pin the piece flat, with the edge stretched {Math.round((simConfig.block_stretch - 1) * 100)} %, and see whether it can be blocked.</p>
-            )}
-          </Card>
-
-          <Card>
             <h2 className="ui-card__title">How to read this</h2>
             <p className="small">Each stitch is a post from where it was worked to its top; the yarn runs through the tops. Thin grey arcs are chain loops. Drag to turn, pinch or scroll to zoom, two fingers to pan.</p>
             <ul className="sim-limits">
@@ -289,6 +312,23 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
         </aside>
       </div>
     </Page>
+  );
+}
+
+/** Per-round strain of the blocked piece: where it is too full (compressed) or stretched. */
+function RoundStrains({ rounds, labels }: { rounds: { round: number; course: number | null; wale: number | null; judged: boolean }[]; labels: string[] }) {
+  const shown = rounds.filter((r) => r.course !== null && Math.abs(r.course) >= 0.03);
+  if (!shown.length) return <p className="small muted">Every round lies at its own length when pinned (within 3 %).</p>;
+  return (
+    <ul className="sim-roundstrain small" aria-label="Strain per round when pinned">
+      {shown.map((r) => (
+        <li key={r.round} data-sign={r.course! < 0 ? 'compressed' : 'stretched'}>
+          <span>{labels[r.round] ?? `Rnd ${r.round + 1}`}</span>
+          <span className="sim-roundstrain__bar"><span style={{ width: `${Math.min(100, Math.abs(r.course!) * 400)}%` }} /></span>
+          <span>{r.course! < 0 ? `${Math.round(-r.course! * 100)} % too full` : `stretched ${Math.round(r.course! * 100)} %`}{r.judged ? '' : ' (round into the ring: not judged)'}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 

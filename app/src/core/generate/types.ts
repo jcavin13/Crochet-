@@ -59,7 +59,12 @@ export type Op =
    */
   | { k: 'hook'; s: HookStitch; nth: number }
   /** `sl st in next 5 ch`: continue along that chain run, away from the hook (back down a spine). */
-  | { k: 'along'; s: HookStitch; count: number };
+  | { k: 'along'; s: HookStitch; count: number }
+  /**
+   * `tr3tog`: one stitch worked off over the next `legs` stitches (a gathered cluster, a decrease).
+   * Leaves one stitch top for the next round.
+   */
+  | { k: 'tog'; s: 'dc' | 'tr'; legs: number };
 
 /* ------------------------------------------------------------------ interfaces */
 
@@ -81,7 +86,24 @@ export type MotifId =
   | 'centre' | 'solid' | 'accent' | 'filler' | 'spokes' | 'mesh' | 'arches' | 'clusters' | 'puffs'
   | 'vstitch' | 'shells' | 'petals' | 'fans' | 'picot'
   // mandala rounds (mandala/rounds.ts; not offered by the doily designer)
-  | 'ridge' | 'crunch' | 'moss' | 'relief' | 'popcorns' | 'scallops' | 'granny' | 'rim';
+  | 'ridge' | 'crunch' | 'moss' | 'relief' | 'popcorns' | 'scallops' | 'granny' | 'rim'
+  // vintage layers (vintage/layers.ts): techniques mined from the 1847–1915 corpus (core/mine)
+  | 'covered' | 'net' | 'wedges' | 'widen' | 'picotloops' | 'trefoil' | 'points' | 'gathered' | 'webarches' | 'pointmesh';
+
+/** Where a layer's technique comes from (a vintage pattern of the corpus). */
+export interface Credit {
+  /** "Beeton's Book of Needlework" */
+  book: string;
+  year: number;
+  /** "D'Oyley No. 5, Pattern No. 1" */
+  piece: string;
+  /** Corpus slug of the transcription (`data/corpus/<slug>.cro`). */
+  slug: string;
+  /** Rounds of the source the layer was taken from ("Rnds 1–6"). */
+  rounds: string;
+  /** Other places in the corpus the technique occurs (slugs). */
+  also?: string[];
+}
 
 export type ParamValue = number | string;
 /** Per-round parameters. A missing key means "auto" (chosen by the flatness solver). */
@@ -107,6 +129,13 @@ export interface MotifInfo {
   /** 'lacy' motifs make chain spaces; 'solid' ones close the fabric. Used by the density slider. */
   texture: 'lacy' | 'solid' | 'edge';
   params: ParamDef[];
+  /** A vintage layer: where the technique was found. */
+  credit?: Credit;
+  /**
+   * 'pointed': the round's points stand out from the circle and are pinned out when blocking; the
+   * solver judges it by the chain between anchors (`flatEntries`), not by every stitch.
+   */
+  judge?: 'pointed';
 }
 
 /* ------------------------------------------------------------------ specs and results */
@@ -130,7 +159,10 @@ export interface StyleSpec {
 
 export interface RoundSpec {
   motif: MotifId;
-  /** Fixed parameters; anything absent is chosen automatically. */
+  /**
+   * Fixed parameters; anything absent is chosen automatically. A multi-round layer applies them to
+   * all its rounds; `key@j` pins a value for its round j only (0-based), e.g. `ch@1: 7`.
+   */
   params?: RoundParams;
   /**
    * Double the repeats from this round outward (e.g. 6 → 12 points). Only possible where the round
@@ -196,6 +228,9 @@ export interface GeneratedRound {
   r: number;
   /** This round doubled the repeats. */
   doubled?: boolean;
+  /** Multi-round layers: which of the layer's rounds this is (0-based) and how many it has. */
+  step?: number;
+  span?: number;
 }
 
 export interface DoilyStats {

@@ -96,6 +96,19 @@ if (existsSync(projectsDir)) {
   }
 }
 
+// blocking references (spec/physics.md §7): real doilies copied from data/corpus into
+// spec/fixtures/extra/blocking/*.cro → <name>.graph.json, graph only (the lab's blocking_refs writes
+// <name>.blocking.json for these and for every fixture and single-piece extra)
+const blockingDir = join(extraDir, 'blocking');
+if (existsSync(blockingDir)) {
+  for (const f of readdirSync(blockingDir).filter((x) => x.endsWith('.cro')).sort()) {
+    const pattern = compileFile(join(blockingDir, f));
+    if (!pattern) continue;
+    writeOrCheck(join(blockingDir, f.replace(/\.cro$/, '.graph.json')), stableJson(pattern),
+      `${pattern.graph.nodes.length} nodes (blocking reference)`);
+  }
+}
+
 // tiny: compare against the hand-compiled reference
 const tinyPath = join(specDir, 'examples', 'tiny.cro');
 const tiny = compileFile(tinyPath);

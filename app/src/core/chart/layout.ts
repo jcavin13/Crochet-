@@ -389,7 +389,20 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         let cx = 0, cy = 0;
         for (const gr of poly!.groups.get(k) ?? []) {
           const nd = graph.nodes[gr[Math.floor(gr.length / 2)]];
-          const p = legPoint(nd, 0, undefined);
+          let p = legPoint(nd, 0, undefined);
+          if (!p && nd.type === 'ch' && !nd.countsAs) {
+            // an arc corner (a bare chain arc, corners.ts `guidedArcs`): over the middle of the
+            // anchors of the stitches either side of it
+            let lo = gr[0] - 1, hi = gr[gr.length - 1] + 1;
+            while (lo >= first && !graph.nodes[lo].into.length) lo--;
+            while (hi <= last && !graph.nodes[hi].into.length) hi++;
+            const pa = lo >= first ? legPoint(graph.nodes[lo], 0, undefined) : null;
+            const pb = hi <= last ? legPoint(graph.nodes[hi], 0, undefined) : null;
+            if (pa && pb) {
+              const la = Math.hypot(pa.x, pa.y) || 1, lb = Math.hypot(pb.x, pb.y) || 1;
+              p = { ...pa, x: pa.x / la + pb.x / lb, y: pa.y / la + pb.y / lb };
+            }
+          }
           if (!p) continue;
           const a = Math.atan2(-p.y, p.x) * n;
           cx += Math.cos(a); cy += Math.sin(a);
@@ -1194,7 +1207,17 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         const Q = endpoint(runIds[runIds.length - 1] + 1, first, last, false);
         // a pointed round's chains between the arms are valley bridges: drawn pinned out (a V to a pin), not a scallop
         let arc: { pts: { x: number; y: number; rot: number }[]; d: string; apex: number; step?: number };
-        if (arms.length && circular) {
+        const grp = cornerOfNode.get(runIds[0]);
+        if (isPoly && grp && grp.length === runIds.length && grp[0] === runIds[0] && graph.nodes[grp[0]].type === 'ch' && !graph.nodes[grp[0]].countsAs) {
+          // an arc corner of a polygon round (a bare chain arc that turns the corner, corners.ts
+          // `guidedArcs`): drawn turning the corner, pinned at the polygon's vertex at the round's top
+          const nP = poly!.n, mx = (P.x + Q.x) / 2, my = (P.y + Q.y) / 2;
+          const am = Math.atan2(-my, mx);
+          const j = Math.round(mod(am - polyPhase, TAU) / (TAU / nP)) % nP;
+          const t = polyPhase + (TAU * j) / nP, R = rho / Math.cos(Math.PI / nP);
+          const V = { x: R * Math.cos(t), y: -R * Math.sin(t) };
+          arc = bridgeArc(P, Q, runIds.length, Infinity, V);
+        } else if (arms.length && circular) {
           // from arm base to arm base: a V to its pin; to / from a valley anchor stitch: a shallow arc
           const anchored = !isArmBase(i - 1, -1) || !isArmBase(j + 1, 1);
           arc = bridgeArc(P, Q, runIds.length, anchored ? 0.34 : 0.4);
@@ -1218,6 +1241,18 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         }
         if (nd.type === 'picot') return { x: X[id], y: Y[id] };
         return { x: TX[id], y: TY[id] };
+      }
+      // a round that opens with a chain loop and is joined at the loop's base (notation.md 3.5):
+      // the first loop runs from the round's last course symbol across the seam, as its siblings
+      // run from the stitch before them (the end of the round wraps to its start, as below)
+      if (before && id === a - 1) {
+        const j = graph.nodes[b], a0 = j?.type === 'slst' ? j.into[0] : undefined;
+        if (a0 && 'node' in a0 && a0.node === id) {
+          for (let q = items.length - 1; q >= 0; q--) {
+            const it = items[q];
+            if (placed[it.rep] && it.kind !== 'ch' && it.kind !== 'join' && it.kind !== 'tchLoose') return { x: TX[it.rep], y: TY[it.rep] };
+          }
+        }
       }
       if (!before) {
         // end of the round: wrap to the round's first course symbol
@@ -1449,7 +1484,7 @@ function chainArc(F: Frame, radial: boolean, P: Pt, Q: Pt, n: number, sHint: num
  * the pin as far out as the chains reach (rise = ½·√(L² − d²)), the V's apex softened (a quadratic
  * through the pin). Chains evenly spaced along it, clear of the stitches at both ends.
  */
-function bridgeArc(P: Pt, Q: Pt, n: number, maxRise: number) {
+function bridgeArc(P: Pt, Q: Pt, n: number, maxRise: number, at0?: Pt) {
   const pad = 0.36;
   const L = n * DIM.chainPitch + 2 * pad;
   const mx = (P.x + Q.x) / 2, my = (P.y + Q.y) / 2;
@@ -1460,7 +1495,8 @@ function bridgeArc(P: Pt, Q: Pt, n: number, maxRise: number) {
   // (capped: a long bridge is drawn as a compact V with its chains closer together — the chart
   // shows the count, the Preview and the template the length)
   const rise = Math.min(maxRise * c, Math.max(0.1 * c, 0.5 * Math.sqrt(Math.max(0, L * L - c * c))));
-  const pin = { x: mx + ox * rise, y: my + oy * rise };
+  // (`at0`: a given pin — an arc corner of a polygon round pinned at the polygon's vertex)
+  const pin = at0 ? { x: at0.x, y: at0.y } : { x: mx + ox * rise, y: my + oy * rise };
   const C = { x: 2 * pin.x - mx, y: 2 * pin.y - my };
   const at = (t: number): Pt => {
     const u = 1 - t;

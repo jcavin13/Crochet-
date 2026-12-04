@@ -77,3 +77,18 @@ describe('layer operations', () => {
     expect(specOf({ ...initialState, rounds: locked }).rounds[3]).not.toHaveProperty('locked');
   });
 });
+
+describe('vintage style in the designer state', () => {
+  it('samples a vintage design from the catalogue priors, and "more like this" from a piece', async () => {
+    const { specOf, compute, initialState } = await import('./state');
+    const cat = (await import('@/core/mine/catalogue.json')).default as unknown as import('@/core/mine/catalogue').Catalogue;
+    const st = { ...initialState, mode: 'random' as const, random: { ...initialState.random, seed: 11, vintage: true } };
+    const a = specOf(st, cat);
+    expect(specOf(st, cat)).toEqual(a);
+    expect(compute(st, cat).result.diagnostics).toEqual([]);
+    const like = { ...st, random: { ...st.random, like: 'vintage-beeton-doyley-rosette-8' } };
+    expect(compute(like, cat).spec.rounds.some((r) => r.motif === 'covered')).toBe(true);
+    // without the catalogue (still loading) the ordinary sampler stands in
+    expect(specOf(st, null).rounds.length).toBeGreaterThan(2);
+  });
+});

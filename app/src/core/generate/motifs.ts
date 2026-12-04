@@ -20,6 +20,9 @@ import {
 } from './motifkit';
 
 import { MANDALA_MOTIFS } from './mandala/rounds';
+import { VINTAGE_MOTIFS, VINTAGE_ORDER } from './vintage/layers';
+
+export { VINTAGE_ORDER };
 
 export { anchorOps, bandOps, spaceSlots, spread } from './motifkit';
 export type { Candidate, Motif, MotifCtx } from './motifkit';
@@ -311,6 +314,8 @@ export const MOTIFS: Record<MotifId, Motif> = {
   centre, solid, accent, filler, spokes, mesh, arches, clusters, puffs, vstitch, shells, petals, fans, picot,
   // the mandala round library (dense, textured rounds; the doily designer does not offer them)
   ...MANDALA_MOTIFS,
+  // vintage layers mined from the 1847–1915 corpus (not drawn by the standard sampler)
+  ...VINTAGE_MOTIFS,
 };
 export const MOTIF_ORDER: MotifId[] = [
   'centre', 'solid', 'accent', 'spokes', 'mesh', 'arches', 'clusters', 'puffs', 'vstitch', 'shells', 'petals', 'fans', 'filler', 'picot',
@@ -318,6 +323,6 @@ export const MOTIF_ORDER: MotifId[] = [
 
 /** Plain info (no functions besides formatters) for the UI. */
 export function motifInfo(id: MotifId): MotifInfo {
-  const { candidates: _c, ...info } = MOTIFS[id];
+  const { candidates: _c, span: _s, flatEntries: _f, ...info } = MOTIFS[id];
   return info;
 }

@@ -94,6 +94,9 @@ export function sectorEntries(ops: Op[]): Entry[] {
     } else if (op.k === 'along') {
       chainRun = false;
       if (op.s.t !== 'slst') for (let i = 0; i < op.count; i++) out.push(entryOf(op.s as Stitch));
+    } else if (op.k === 'tog') {
+      out.push({ kind: 'st', type: op.s });
+      chainRun = false;
     }
   }
   return out;
@@ -139,6 +142,7 @@ class Writer {
       case 'skipSp': return `${this.sk()} next ch-${o.len} sp`;
       case 'hook': return `${this.hookName(o.s)} in ${ordinal(o.nth)} ch from hook`;
       case 'along': return o.count === 1 ? `${this.hookName(o.s)} in next ch` : `${this.hookName(o.s)} in next ${o.count} ch`;
+      case 'tog': this.lastKind = 'st'; return `${plainName(o.s, this.terms)}${o.legs}tog`;
     }
   }
 
@@ -146,11 +150,24 @@ class Writer {
    * The first op of a round, written with its turning-chain idiom. Returns the pieces and how many
    * ops (1 or 2: a following chain fused into `ch 5 (counts as dc, ch 2)`) it used.
    */
-  start(ops: Op[], prevLead: number): { pieces: string[]; used: number } {
+  start(ops: Op[], prevLead: number, travel = 0): { pieces: string[]; used: number } {
     const o = ops[0];
     const pieces: string[] = [];
     let where: string;
-    if (o.k === 'into' && o.place.to === 'sp') {
+    if (o.k === 'tog') {
+      // a gathered first stitch: a chain that does not count, then the decrease over the next stitches
+      this.lastKind = 'st';
+      if (travel) pieces.push(travel === 1 ? `${this.slst()} in next st` : `${this.slst()} in next ${travel} sts`);
+      pieces.push(`ch ${TCH[o.s]} (does not count as st)`, this.op(o));
+      return { pieces, used: 1 };
+    }
+    if (travel) {
+      // skip `travel` stitches at the start: slip-stitch across them and stand the first stitch on
+      // the next one (the corpus idiom "sk next st, sl st in next st, ch 3 (counts as dc)")
+      pieces.push(`${this.slst()} in next ${travel + 1} sts`);
+      this.lastKind = 'st';
+      where = 'same st';
+    } else if (o.k === 'into' && o.place.to === 'sp') {
       // travel: slip-stitch across the stitches before the first space, as the corpus does
       if (prevLead === 2) pieces.push(`${this.slst()} in next st`);
       else if (prevLead > 2) pieces.push(`${this.slst()} in next ${prevLead - 1} sts`);
@@ -167,6 +184,7 @@ class Writer {
     let items: Item[];
     let eachRest = 0;
     if (o.k === 'each') { items = [{ k: 'st', s: o.s, n: 1 }]; eachRest = o.count - 1; }
+    else if (o.k === 'into' && travel && o.place.to === 'st') items = o.items;
     else if (o.k === 'into') items = o.items;
     else throw new Error(`a round cannot start with "${o.k}"`);
     const first = items[0];
@@ -244,6 +262,56 @@ export function writeRound(opts: {
   const total = repeats * (sector.length / u);
   const parts: string[] = [];
   if (opts.ring) parts.push(opts.ring.chains ? `ch ${opts.ring.chains}, join to form ring` : 'mr');
+  // a repeat that skips stitches before a space: start at the space (the round travels to it) and
+  // skip at the end of the repeat instead
+  // a repeat that skips stitches or spaces before a space: start at that space (the round travels
+  // to it) and do the skipping at the end of the repeat instead — but not in the last repeat, whose
+  // skips are the travelled stitches and spaces
+  let moved = 0;
+  const travelSp: string[] = [];
+  {
+    let i = 0;
+    while (i < unit.length && (unit[i].k === 'skipSt' || unit[i].k === 'skipSp')) i++;
+    if (i > 0 && i < unit.length && unit[i].k === 'into' && (unit[i] as { place: Place }).place.to === 'sp') {
+      const lead = unit.splice(0, i);
+      for (const o of lead) if (o.k === 'skipSp') travelSp.push(`${terms === 'UK' ? 'ss' : 'sl st'} in next ch-${o.len} sp`);
+      unit.push(...lead);
+      moved = lead.length;
+    }
+  }
+
+  // a repeat that starts by skipping stitches (a wedge centred over the one below): travel across
+  // them with slip stitches, work the repeat from its first stitch, and leave the skip off the
+  // last repeat (it is the travelled stitches)
+  if (unit[0]?.k === 'skipSt' && unit.length > 1 && !(unit[1].k === 'into' && unit[1].place.to !== 'st')) {
+    const travel = unit[0].n;
+    const rot: Op[] = unit.slice(1);
+    const tail = rot[rot.length - 1];
+    if (tail.k === 'skipSt') rot[rot.length - 1] = { k: 'skipSt', n: tail.n + travel };
+    else rot.push({ k: 'skipSt', n: travel });
+    const trim = (ops: Op[]): Op[] => {
+      const o = ops.slice();
+      const l = o[o.length - 1];
+      if (l?.k === 'skipSt') { const n = l.n - travel; if (n > 0) o[o.length - 1] = { k: 'skipSt', n }; else o.pop(); }
+      return o;
+    };
+    const first = total === 1 ? trim(rot) : rot;
+    const { pieces, used } = W.start(first, 0, travel);
+    parts.push(...pieces);
+    for (const o of first.slice(used)) parts.push(W.op(o));
+    if (total >= 2) {
+      const R = new Writer(terms);
+      R.lastKind = W.lastKind;
+      const rep = rot.map((o) => R.op(o)).join(', ');
+      if (total > 2) parts.push(`*${rep}* x${total - 2}`);
+      const Lw = new Writer(terms);
+      Lw.lastKind = R.lastKind;
+      parts.push(...trim(rot).map((o) => Lw.op(o)));
+    }
+    parts.push('join');
+    if (opts.fastenOff) parts.push('fasten off');
+    return parts.join(', ');
+  }
 
   // "dc in each st around" / "2 dc in each st around" when the repeat is a single plain stitch op
   const single = unit.length === 1 ? unit[0] : undefined;
@@ -259,6 +327,23 @@ export function writeRound(opts: {
     const it = single.items[0];
     const { pieces } = W.start([{ k: 'into', place: { to: 'ring' }, items: [{ k: 'st', s: it.s, n: it.n * total }] }], 0);
     parts.push(...pieces);
+  } else if (travelSp.length) {
+    // travel: across the stitches before the first space, then through the skipped spaces
+    if (opts.prevLead === 2) parts.push(`${W.slst()} in next st`);
+    else if (opts.prevLead > 2) parts.push(`${W.slst()} in next ${opts.prevLead - 1} sts`);
+    parts.push(...travelSp);
+    const { pieces, used } = W.start(unit, 1);
+    parts.push(...pieces);
+    for (const o of unit.slice(used)) parts.push(W.op(o));
+    const R = new Writer(terms);
+    R.lastKind = W.lastKind;
+    const rep = unit.map((o) => R.op(o)).join(', ');
+    if (total > 2) parts.push(`*${rep}* x${total - 2}`);
+    if (total > 1) {
+      const Lw = new Writer(terms);
+      Lw.lastKind = R.lastKind;
+      parts.push(...unit.slice(0, unit.length - moved).map((o) => Lw.op(o)));
+    }
   } else {
     const { pieces, used } = W.start(unit, opts.prevLead);
     parts.push(...pieces);
@@ -267,7 +352,13 @@ export function writeRound(opts: {
     R.lastKind = W.lastKind;
     // inside the repeat "same" refers to what the repeat itself worked into
     const rep = unit.map((o) => R.op(o)).join(', ');
-    if (total > 1) parts.push(`*${rep}* x${total - 1}`);
+    if (moved && total > 1) {
+      if (total > 2) parts.push(`*${rep}* x${total - 2}`);
+      const last = unit.slice(0, unit.length - moved);
+      const Lw = new Writer(terms);
+      Lw.lastKind = R.lastKind;
+      parts.push(...last.map((o) => Lw.op(o)));
+    } else if (total > 1) parts.push(`*${rep}* x${total - 1}`);
   }
   parts.push('join');
   if (opts.fastenOff) parts.push('fasten off');

@@ -1,0 +1,12 @@
+# Guided detection reference (spec/flatness.md "Declared shape", arc corners): one square medallion
+# of Priscilla Doily Fig. 93 (1915; data/corpus/projects/vintage-priscilla-square-medallion-strip.cro).
+# Its last round turns each corner with a bare 8-chain arc over a missed mesh, between blocks of
+# 5, 4 and 5 dc whose 5-dc groups tie: the four 8-chain arcs are the corners.
+# Shared with lab/tests/test_outline.py GUIDED; the graph is checked against this file by
+# app/src/core/flatness/guided.test.ts.
+title: Square medallion, Fig. 93 (guided detection reference)
+shape: square
+Rnd 1: ch 8, join to form ring, ch 3 (counts as dc), 15 dc in ring, join. (16)
+Rnd 2: ch 4 (counts as dc, ch 1), *dc in next st, ch 1* x15, join. (16 dc, 16 ch-1 sps)
+Rnd 3: sl st in next ch-1 sp, ch 8 (counts as dc, ch 5), dc in same sp, ch 5, sk next ch-1 sp, *(dc, ch 5, dc) in next ch-1 sp, ch 5, sk next ch-1 sp* x7, join. (16 dc, 16 ch-5 sps)
+Rnd 4: sl st in next ch-5 sp, ch 3 (counts as dc), 4 dc in same sp, 4 dc in next ch-5 sp, 5 dc in next ch-5 sp, ch 8, sk next ch-5 sp, *5 dc in next ch-5 sp, 4 dc in next ch-5 sp, 5 dc in next ch-5 sp, ch 8, sk next ch-5 sp* x3, join. (56 dc, 4 ch-8 sps)
