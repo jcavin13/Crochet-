@@ -4,7 +4,7 @@
  * Stitch names are already translated to US terms in the AST (UK is a parse/print dialect), so the
  * compiler and the printer never look at dialect-specific spellings.
  */
-import type { Terms } from '../graph/types';
+import type { JoinMethod, Terms } from '../graph/types';
 
 export interface Span {
   line: number;
@@ -46,7 +46,13 @@ export type Unit =
    */
   | { kind: 'rowEnd' }
   /** A corner of a border round (notation.md 3.9): `3 sc in corner`, `(sc, ch 2, sc) in next corner`. */
-  | { kind: 'corner' };
+  | { kind: 'corner' }
+  /** An inward corner of an assembly's outline (spec/project.md 3): `sc3tog over inner corner`. */
+  | { kind: 'innerCorner' }
+  /** The join between two pieces on an assembly's outline (spec/project.md 3): `sc in next join`. */
+  | { kind: 'join' }
+  /** `st and sp` / `sp and st`: any target, stitch or space (spec/project.md 3, border rounds). */
+  | { kind: 'all' };
 
 export type Place =
   | { kind: 'ring' }
@@ -58,12 +64,21 @@ export type Place =
   /** each [of next n] unit [around|across|to end|across to corner] */
   | { kind: 'each'; n?: number; unit: Unit; extent?: Extent }
   /** Nth ch from hook */
-  | { kind: 'fromHook'; ordinal: number };
+  | { kind: 'fromHook'; ordinal: number }
+  /** `3rd sp of it` (spec/project.md 3, explicit joins): the Nth target of that unit along the side, counted in facing order. */
+  | { kind: 'nth'; n: number; unit: Unit }
+  /** `last corner of it` (explicit joins): the last target of that unit along the side. */
+  | { kind: 'last'; unit: Unit };
+
+/** `… of it` / `… of Motif 1` after a place (spec/project.md 3): the place is on the side chosen by `along`. */
+export type PlaceOf = { kind: 'it' } | { kind: 'piece'; name: string; span: Span };
 
 export interface Target {
   prep: 'in' | 'into' | 'around' | 'on' | 'over' | 'to';
   loop?: LoopModAst;
   place: Place;
+  /** explicit joins (spec/project.md 3): the place lies on another piece's side */
+  of?: PlaceOf;
   span: Span;
 }
 
@@ -155,7 +170,15 @@ export interface RepeatItem {
   openSpan: Span;
 }
 
+/**
+ * `along side 2 of Motif 1` (spec/project.md 3): the join cursor is set on that side of an earlier
+ * piece, walking it in the facing direction; later places may end in `of it` / `of Motif 1`.
+ * `point`: `along point 2 of Circle 1` (circles join at touch points).
+ */
+export interface AlongItem { kind: 'along'; piece: string; side: number; point?: boolean; pieceSpan: Span; sideSpan: Span; span: Span }
+
 export type Item =
+  | AlongItem
   | StitchItem
   | ChainItem
   | SkipItem
@@ -232,7 +255,116 @@ export interface PaletteEntry { key: string; name: string; hex?: string }
 export interface PatternAst {
   headers: HeaderAst[];
   terms: Terms;
+  /** Single-piece patterns: the rounds. In a project these are empty (rounds live in `project`). */
   rounds: RoundAst[];
   /** The `colors:` header read as a palette, when it has that form (notation.md 3.10). */
   palette?: PaletteEntry[];
+  /** Multi-piece pattern (spec/project.md 3): present when the file has a piece / make / seam / assembly / border line. */
+  project?: ProjectAst;
+}
+
+/* ------------------------------------------------------------------ projects (spec/project.md 3) */
+
+/** `piece Square:` and its own headers and rounds. */
+export interface PieceDefAst {
+  kind: 'piece';
+  name: string;
+  nameSpan: Span;
+  /** the `piece Name:` line */
+  span: Span;
+  /** headers inside the definition (shape, shape-from, colors additions, points, notes…) */
+  headers: HeaderAst[];
+  rounds: RoundAst[];
+}
+
+/** `side 2 of Motif 1` / `point 3 of Circle 1`. */
+export interface SideRefAst {
+  side: number;
+  piece: string;
+  point?: boolean;
+  sideSpan: Span;
+  pieceSpan: Span;
+  span: Span;
+}
+
+/** `side 4 to side 2 of Motif 1` in a make line. */
+export interface JoinClauseAst {
+  side: number;
+  point?: boolean;
+  sideSpan: Span;
+  to: SideRefAst;
+  span: Span;
+}
+
+/** `colours A=C B=A` */
+export interface ColourMapAst { from: string; to: string; span: Span }
+
+/** `make Motif 2: Square, colours A=C, joining side 4 to side 2 of Motif 1.` / `make 3 Corner: Triangle.` */
+export interface MakeAst {
+  kind: 'make';
+  /** `make N name: Def` → name 1 … name N */
+  count?: number;
+  name: string;
+  nameSpan: Span;
+  def: string;
+  defSpan: Span;
+  colours?: ColourMapAst[];
+  joins: JoinClauseAst[];
+  /** `, easing`: allow a difference of up to 10 % in join points */
+  easing?: boolean;
+  span: Span;
+}
+
+/** `seam (B): side 3 of Motif 1 to side 1 of Motif 5, with whip stitch, blo.` */
+export interface SeamAst {
+  kind: 'seam';
+  color?: { key: string; span: Span };
+  a: SideRefAst;
+  b: SideRefAst;
+  method?: JoinMethod;
+  methodSpan?: Span;
+  blo?: boolean;
+  easing?: boolean;
+  span: Span;
+}
+
+/** One `Motif 2 at 80,0,90` of `assembly: place …`. */
+export interface PlaceAst { piece: string; x: number; y: number; rot?: number; span: Span; pieceSpan: Span }
+
+/**
+ * `assembly:` sugar (spec/project.md 3): grid / honeycomb / strip of one definition, joined as you
+ * go or with seams; or `place …` (layout hints for pieces made by make lines).
+ */
+export interface AssemblyAst {
+  kind: 'assembly';
+  form: 'grid' | 'honeycomb' | 'strip' | 'place';
+  cols?: number;
+  rows?: number;
+  def?: string;
+  defSpan?: Span;
+  /** names of the motifs made (default "Motif") */
+  prefix?: string;
+  /** 'jayg': joined as you go; seam: a seam method; absent: the pieces are made but not joined */
+  join?: { kind: 'jayg' } | { kind: 'seam'; method: JoinMethod; color?: string; blo?: boolean };
+  places?: PlaceAst[];
+  /** the line as written, after "assembly:" (the printer keeps it) */
+  text: string;
+  span: Span;
+}
+
+/** `border (C):` and the rounds worked round the assembly. */
+export interface BorderAst {
+  kind: 'border';
+  color?: { key: string; span: Span };
+  rounds: RoundAst[];
+  span: Span;
+}
+
+export type ProjectSection = PieceDefAst | MakeAst | SeamAst | AssemblyAst | BorderAst;
+
+export interface ProjectAst {
+  /** every project line in file order */
+  sections: ProjectSection[];
+  /** the `join:` header (default join method for `joining …` / seams) */
+  join?: { method: JoinMethod; span: Span };
 }

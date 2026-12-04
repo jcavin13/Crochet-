@@ -1,0 +1,228 @@
+/**
+ * "Surprise me" for mandalas: a seeded round grammar, sized to a target diameter.
+ *
+ *   centre → plain round → 2–4 textured bands, each closed by a plain or ridge round
+ *          → a petal or shell band → a relief or cluster band → (more bands until the size is
+ *            reached) → edging
+ *
+ * Two heavy-texture rounds never touch: every textured round is followed by a plain or ridge
+ * round (a straightening round first when the texture left chain spaces). The number of rounds
+ * follows from the size: the sampler draws a long sequence, plans it, cuts it at the band where
+ * the planned diameter reaches the target (less the edging) and adds the edging. Repeats double
+ * once part-way out where a plain round allows it (8 → 16, 6 → 12). Deterministic per seed.
+ */
+import { paramSetById, paramsFile, type ParamSet } from '../../params';
+import { halveEntries, type Plan } from '../generate';
+import { prng } from '../random';
+import type { RoundParams, ShapeTarget } from '../types';
+import { MANDALA_PALETTES, paletteOf, recolourPlan } from './colors';
+import { planMandala } from './generate';
+import type { MandalaColorPlan, MandalaRound, MandalaSpec } from './types';
+
+export interface MandalaConstraints {
+  /** Fixed symmetry, or the orders to choose from (default 6, 8, 12). */
+  symmetry?: number | number[];
+  /** Wanted diameter, cm (default 30). */
+  sizeCm?: number;
+  /** Yarn and hook the size is planned for (default worsted). */
+  params?: ParamSet;
+  /** Palette (default: drawn from the ready palettes). */
+  paletteId?: string;
+  /** Colour plan (default: drawn). */
+  colorPlan?: MandalaColorPlan;
+  /** Double the repeats part-way out: 'auto' (seeded), 'never', 'always' (where possible). */
+  double?: 'auto' | 'never' | 'always';
+  target?: ShapeTarget;
+  terms?: 'US' | 'UK';
+}
+
+const DEFAULT_PARAMS = paramSetById('worsted-4_5.0mm') ?? paramSetById(paramsFile.default_set) ?? paramsFile.sets[0];
+
+type R = () => number;
+const int = (r: R, lo: number, hi: number) => lo + Math.floor(r() * (hi - lo + 1));
+const choose = <T>(r: R, xs: readonly T[]): T => xs[Math.floor(r() * xs.length)];
+const L = (motif: MandalaRound['motif'], prefer?: RoundParams, params?: RoundParams): MandalaRound =>
+  ({ motif, ...(prefer ? { prefer } : {}), ...(params ? { params } : {}) });
+
+/** Rounds that leave chain spaces (a solid-only round after them needs a straightening round). */
+const LEAVES_SPACES = new Set(['moss', 'popcorns', 'granny', 'vstitch', 'clusters', 'puffs', 'shells', 'mesh', 'spokes']);
+/** Heavy textures: never two in a row. */
+export const HEAVY = new Set(['crunch', 'moss', 'popcorns', 'accent', 'granny', 'vstitch', 'clusters', 'puffs', 'relief', 'scallops', 'shells']);
+/** Edging rounds. */
+export const EDGES = new Set(['picot', 'fans', 'rim']);
+
+const plain = (r: R): MandalaRound => (r() < 0.3 ? L('ridge', { st: choose(r, ['sc', 'hdc'] as const) }) : L('solid', { st: choose(r, ['sc', 'hdc', 'hdc', 'dc', 'dc'] as const) }));
+
+/** One textured band: the texture round(s), then what closes it. */
+function textureBand(r: R): MandalaRound[] {
+  const k = choose(r, ['crunch', 'moss', 'popcorns', 'accent', 'granny', 'vstitch', 'crunch', 'clusters', 'puffs'] as const);
+  switch (k) {
+    case 'crunch': return [L('crunch', { tall: choose(r, ['hdc', 'dc'] as const) }), plain(r)];
+    case 'moss': return [L('moss', { ch: 1 }), L('moss', { ch: 1 }), L('filler', { st: 'sc' }), plain(r)].slice(0, r() < 0.5 ? 3 : 4);
+    case 'popcorns': return [L('popcorns', { kind: choose(r, ['pc', 'bobble', 'puff'] as const), ch: 1 }), L('filler', { st: choose(r, ['sc', 'hdc'] as const) })];
+    case 'accent': return [L('accent', { kind: choose(r, ['pc', 'puff', 'bobble'] as const) }), plain(r)];
+    case 'granny': return [L('granny', { size: 3, ch: 1 }), ...(r() < 0.5 ? [L('granny', { size: 3, ch: 1 })] : []), L('filler', { st: 'hdc' })];
+    case 'vstitch': return [L('vstitch', { gap: 1 }), L('filler', { st: choose(r, ['sc', 'hdc'] as const) })];
+    case 'clusters': return [L('clusters', { legs: 3, ch: 1 }), L('filler', { st: 'hdc' })];
+    case 'puffs': return [L('puffs', { ch: 1 }), L('filler', { st: 'sc' })];
+  }
+}
+function petalBand(r: R): MandalaRound[] {
+  return r() < 0.55
+    ? [L('scallops', { form: 'round' }), L('filler', { st: 'sc' }), plain(r)]
+    : [L('shells', { alt: 1, gap: 0 }), L('filler', { st: 'hdc' })];
+}
+function reliefBand(r: R): MandalaRound[] {
+  if (r() < 0.55) {
+    const st = choose(r, ['hdc', 'dc', 'dc'] as const);
+    const per = choose(r, [1, 2, 2] as const);
+    const n = int(r, 2, 3);
+    return [L('relief', { st, post: 'dc', per }), ...Array.from({ length: n - 1 }, () => L('relief', { st, post: 'dc' })), plain(r)];
+  }
+  return r() < 0.5
+    ? [L('clusters', { legs: 3, ch: 1 }), L('filler', { st: 'hdc' })]
+    : [L('popcorns', { kind: 'pc', ch: 1 }), L('filler', { st: 'sc' })];
+}
+function edging(r: R): MandalaRound[] {
+  const k = r();
+  if (k < 0.3) return [L('picot', { picot: 3 })];
+  if (k < 0.55) return [L('fans', { form: 'shell' })];
+  if (k < 0.8) return [L('scallops', { form: 'pointed' })];
+  return [L('rim'), ...(r() < 0.5 ? [L('picot', { picot: 3 })] : [])];
+}
+
+/** Body blocks, in grammar order, long enough for any size. */
+function bodyBlocks(r: R): MandalaRound[][] {
+  const out: MandalaRound[][] = [[plain(r)]];
+  for (let cycle = 0; cycle < 6; cycle++) {
+    const nTex = int(r, 2, 4);
+    for (let i = 0; i < nTex; i++) out.push(textureBand(r));
+    out.push(petalBand(r));
+    out.push(reliefBand(r));
+  }
+  return out;
+}
+
+const diameterCm = (plan: Plan, upto = plan.planned.length - 1) => (2 * (plan.planned[upto]?.pred.r ?? 0)) / 10;
+
+/** Index (into layers) of the first layer of each planned round's source, by layer. */
+function lastPlannedOfLayer(plan: Plan, layer: number): number {
+  let k = -1;
+  plan.planned.forEach((p, i) => { if (p.source === layer) k = i; });
+  return k;
+}
+
+export interface SampleOptions {
+  /** One draw, no retry on a round that misses flat (the tests measure the solver with it). */
+  raw?: boolean;
+}
+
+/** A random mandala for `seed` under the constraints (deterministic). */
+export function randomMandala(seed: number, c: MandalaConstraints = {}, opts: SampleOptions = {}): MandalaSpec {
+  const params = c.params ?? DEFAULT_PARAMS;
+  let best: { spec: MandalaSpec; bad: number; miss: number } | null = null;
+  const rnd = prng((seed * 2246822519 + 7) >>> 0);
+  for (let attempt = 0; attempt < (opts.raw ? 1 : 4); attempt++) {
+    const { spec, plan } = sampleOnce(rnd, seed, c, params);
+    const bad = plan.planned.filter((p) => p.pred.cls !== (p.aim === 'cup' ? 'cup' : p.aim)).length;
+    const want = c.sizeCm ?? 30;
+    const miss = Math.abs(diameterCm(plan) - want) / want;
+    if (!best || bad < best.bad || (bad === best.bad && miss < best.miss - 0.02)) best = { spec, bad, miss };
+    if (bad === 0 && miss < 0.12) break;
+  }
+  return best!.spec;
+}
+
+function sampleOnce(r: R, seed: number, c: MandalaConstraints, params: ParamSet): { spec: MandalaSpec; plan: Plan } {
+  const syms = typeof c.symmetry === 'number' ? [c.symmetry] : c.symmetry?.length ? c.symmetry : [6, 8, 8, 12];
+  const n = choose(r, syms);
+  const want = Math.max(8, c.sizeCm ?? 30);
+  const pal = c.paletteId ? MANDALA_PALETTES.find((p) => p.id === c.paletteId) ?? MANDALA_PALETTES[0] : choose(r, MANDALA_PALETTES);
+  const palette = paletteOf(pal.colors);
+  const colorPlan = c.colorPlan ?? recolourPlan(int(r, 1, 1e6), palette.length).plan;
+  const centreSt = choose(r, ['dc', 'dc', 'hdc'] as const);
+  const centre: MandalaRound = { motif: 'centre', params: { style: 'solid', st: centreSt } };
+  const blocks = bodyBlocks(r);
+  const edge = edging(r);
+  const base: Omit<MandalaSpec, 'rounds'> = {
+    symmetry: n, palette, colorPlan, seed, terms: c.terms ?? 'US', target: c.target ?? { shape: 'flat' },
+    style: { lacy: 0.15, heights: ['sc', 'hdc', 'dc', 'tr'] },
+  };
+  // rough number of rounds: a mean round adds about one hdc height of radius
+  const hdc = params.stitches.hdc?.height ?? 8;
+  const roughRounds = Math.ceil((want * 10) / 2 / (hdc * 1.1));
+  let body: MandalaRound[] = [];
+  for (const b of blocks) { if (body.length >= roughRounds + 3) break; body.push(...b); }
+  let layers = [centre, ...body];
+  // the long draft is only measured (where the size is reached, where repeats can double): no backtracking
+  let plan = planMandala({ ...base, rounds: layers }, params, { backtrack: false });
+
+  // double the repeats once, on a plain round, where the round below splits in two
+  const dbl = c.double ?? 'auto';
+  if (dbl !== 'never' && n <= 8 && (dbl === 'always' || r() < 0.6)) {
+    for (let j = 2; j < layers.length; j++) {
+      const m = layers[j].motif;
+      if (m !== 'solid' && m !== 'ridge') continue;
+      const below = lastPlannedOfLayer(plan, j - 1);
+      const p = plan.planned[below];
+      if (!p || p.reps !== n) continue;
+      const perRep = p.entries.filter((e) => e.kind === 'st').length;
+      if (perRep < 10 || !halveEntries(p.entries)) continue;
+      // the draft's diameters barely change with doubled repeats: no re-plan needed for the cut
+      layers = layers.map((ly, k) => (k === j ? { ...ly, double: true } : ly));
+      break;
+    }
+  }
+
+  // cut where the size is reached (less about two rounds of edging), at a band boundary; a draft
+  // too short for the size is extended once
+  const edgeMm = 2 * 2 * (params.stitches.dc?.height ?? 12);
+  if (diameterCm(plan) * 10 < want * 10 - edgeMm) {
+    const more: MandalaRound[] = [];
+    for (const b of blocks.slice(blocks.findIndex((_, i) => blocks.slice(0, i + 1).flat().length > body.length))) { if (more.length > roughRounds / 2) break; more.push(...b); }
+    layers = [...layers, ...more];
+    plan = planMandala({ ...base, rounds: layers }, params, { backtrack: false });
+  }
+  let cut = layers.length;
+  for (let j = 1; j < layers.length; j++) {
+    const k = lastPlannedOfLayer(plan, j);
+    if (k >= 0 && diameterCm(plan, k) * 10 >= want * 10 - edgeMm) { cut = j + 1; break; }
+  }
+  // finish the band the cut falls in: stop after a plain / ridge / straightening round
+  while (cut < layers.length && !['solid', 'ridge', 'filler'].includes(layers[cut - 1].motif)) cut++;
+  layers = [...layers.slice(0, cut), ...edge];
+  const spec: MandalaSpec = { ...base, rounds: layers };
+  return { spec, plan: planMandala(spec, params) };
+}
+
+/* ------------------------------------------------------------------ bigger / smaller */
+
+/** Index of the first edging layer (the trailing run of edging rounds), or rounds.length. */
+export function edgeStart(rounds: MandalaRound[]): number {
+  let k = rounds.length;
+  while (k > 1 && (EDGES.has(rounds[k - 1].motif) || (k === rounds.length && rounds[k - 1].motif === 'scallops' && rounds[k - 1].params?.form === 'pointed'))) k--;
+  return k;
+}
+
+/** "Make it bigger": one more band before the edging (seeded), keeping the edging. */
+export function biggerMandala(spec: MandalaSpec, seed: number): MandalaSpec {
+  const r = prng((seed * 40503 + 17) >>> 0);
+  const k = edgeStart(spec.rounds);
+  const before = spec.rounds[k - 1]?.motif;
+  const band = (HEAVY.has(before ?? '') ? [plain(r), ...textureBand(r)] : textureBand(r)).slice(0, 3);
+  // a solid-only texture needs stitches: after a round that left spaces, straighten first
+  const add = LEAVES_SPACES.has(before ?? '') && !['moss', 'granny', 'popcorns', 'vstitch', 'clusters', 'puffs', 'shells', 'filler'].includes(band[0].motif)
+    ? [L('filler', { st: 'sc' }), ...band] : band;
+  const fresh = add.map(({ prefer, ...x }) => ({ ...x, params: { ...(prefer ?? {}), ...(x.params ?? {}) } }));
+  return { ...spec, rounds: [...spec.rounds.slice(0, k), ...fresh, ...spec.rounds.slice(k)] };
+}
+
+/** "Make it smaller": take the outermost band (up to two rounds) off before the edging. */
+export function smallerMandala(spec: MandalaSpec): MandalaSpec {
+  const k = edgeStart(spec.rounds);
+  const body = k - 1; // rounds after the centre
+  if (body <= 1) return spec;
+  const take = Math.min(body - 1, HEAVY.has(spec.rounds[k - 2]?.motif ?? '') || spec.rounds[k - 1]?.motif === 'filler' ? 2 : 1);
+  if (take <= 0) return spec;
+  return { ...spec, rounds: [...spec.rounds.slice(0, k - take), ...spec.rounds.slice(k)] };
+}

@@ -22,7 +22,7 @@ export type StitchType = 'ch' | 'slst' | 'sc' | 'hdc' | 'dc' | 'tr' | 'dtr' | 'p
 export type Anchor = { node: number } | { space: number };
 export type GraphNode = {
   id: number; type: StitchType; round: number; into: Anchor[];
-  loop?: 'flo' | 'blo' | 'fp' | 'bp'; role?: 'tch'; countsAs?: StitchType; tag?: 'cluster';
+  loop?: 'flo' | 'blo' | 'fp' | 'bp'; role?: 'tch'; countsAs?: StitchType; tag?: 'cluster' | 'sewn';
   legs?: number; loops?: number; chains?: number;
   group?: { kind: 'inc' | 'shell' | 'v'; id: number };
   /** working colour from this node on (notation.md 3.10) */

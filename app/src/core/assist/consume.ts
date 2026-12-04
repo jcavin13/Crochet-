@@ -19,7 +19,7 @@ function placeUse(it: Place): Use | null {
       return { st: n, sp: 0 };
     }
     case 'same': case 'first': case 'topOf': case 'ring': return ZERO;
-    case 'each': case 'fromHook': return null;
+    case 'each': case 'fromHook': case 'nth': case 'last': return null;
   }
 }
 

@@ -25,9 +25,10 @@
  *    then "suppressed": its target/count diagnostics are dropped because they would be cascades.
  */
 import type {
-  ChainItem, CountAnn, Extent, GroupItem, Item, JoinItem, PatternAst, Place, RepeatItem,
+  AlongItem, ChainItem, CountAnn, Extent, GroupItem, Item, JoinItem, PatternAst, Place, RepeatItem,
   RoundAst, SkipItem, Span, StitchItem, StitchSpec, Target, Unit,
 } from '../notation/ast';
+import { compileProject } from '../project/compile';
 import { KNOWN_HEADERS } from '../notation/parser';
 import { parseShape, parseShapeFrom } from '../notation/headers';
 import { nameOf, skipWord } from '../notation/vocab';
@@ -62,7 +63,7 @@ const TARGET_FAMILY = new Set<DiagnosticCode>([
  */
 export const MAX_NODES = 50000;
 
-class TargetError extends Error {
+export class TargetError extends Error {
   constructor(public code: DiagnosticCode, public msg: string, public span: Span) {
     super(msg);
   }
@@ -124,6 +125,43 @@ interface Slot {
   anchor: Anchor;
 }
 
+/**
+ * How one piece of a project is compiled (spec/project.md; set by core/project/compile.ts). The
+ * compiler keeps one node / space / round array for the whole project (global ids); a piece
+ * starts a new yarn: its first round sees no round before it (or `startTargets`, for a border).
+ */
+export interface PieceContext {
+  /** index into graph.pieces */
+  index: number;
+  /** "Motif 3, " — put before round labels in messages */
+  prefix: string;
+  /** a border's first round: the assembly's perimeter (entries with corners, inner corners and joins) */
+  startTargets?: Entry[];
+  /** what the first round is worked into, for messages ("the assembly's edge") */
+  startLabel?: string;
+  /** colourway of this copy: definition key → palette key */
+  colorMap?: Record<string, string>;
+  /** high-level join-as-you-go: what to do with the definition's nodes (by node id in the definition's own compile) */
+  plan?: JoinPlan;
+  /** `along side N of P`: the facing list of that side, or a TargetError */
+  sideOf?: (piece: string, side: number, point: boolean, span: Span) => ExtSide;
+}
+
+/** A side of an earlier piece chosen by `along` (entries in facing order, global ids). */
+export interface ExtSide { piece: number; name: string; side: number; point?: boolean; list: Entry[] }
+
+/**
+ * Join-as-you-go of a copy's last round (core/project/joins.ts builds it). Keys are node ids of the
+ * definition compiled on its own (0-based), which the copy reproduces node for node:
+ *  - chains: a chain of a joined chain space is replaced by `items` (the join slip stitches, as
+ *    explicit `along … / sl st in … of it` items) or dropped (`items` empty);
+ *  - after: items worked right after that node (a stitch of a solid side, a corner stitch).
+ */
+export interface JoinPlan {
+  chains: Map<number, Item[]>;
+  after: Map<number, Item[]>;
+}
+
 const canonLabel = (kind: RoundKind, n: number) => (kind === 'foundation' ? 'Foundation' : `${kind === 'row' ? 'Row' : 'Rnd'} ${n}`);
 
 class Compiler {
@@ -145,9 +183,53 @@ class Compiler {
   tooBig = false;
   /** round index → anchors of the corners of the list that round was worked into */
   cornerInput = new Map<number, Anchor[]>();
+  /** round index → anchor ids of the inner corners among them (assembly borders) */
+  cornerInner = new Map<number, Set<string>>();
   cur!: RoundState;
+  /** projects: the piece being compiled (undefined: a single-piece pattern) */
+  ctx?: PieceContext;
+  /** first round index of the current piece */
+  pieceStart = 0;
+  /** nodes the definition would have made so far in this piece (join plan bookkeeping) */
+  defPos = 0;
+  /** > 0 while compiling injected join items */
+  injecting = 0;
+  /** the side chosen by `along` (explicit joins) */
+  ext?: ExtSide & { cursor: number; last?: Entry };
 
-  constructor(private ast: PatternAst) {}
+  constructor(public ast: PatternAst) {}
+
+  /** Start a new piece (projects): a new yarn, no round before it. */
+  beginPiece(ctx: PieceContext): void {
+    this.ctx = ctx;
+    this.pieceStart = this.rounds.length;
+    this.defPos = 0;
+    this.lastRing = undefined;
+    this.lastChainRun = undefined;
+    this.fastened = false;
+    this.fastenSpan = undefined;
+    this.fastenRoundReported = false;
+    this.turnNext = false;
+    this.prevUnreliable = false;
+    this.color = undefined;
+    this.pendingColor = undefined;
+    this.ext = undefined;
+  }
+
+  /** Compile a piece's rounds (numbering checked per piece). */
+  compileRounds(rounds: RoundAst[]): void {
+    this.checkNumbering(rounds);
+    for (const block of this.blocks(rounds)) {
+      for (const { r, n } of block) {
+        if (this.tooBig) break;
+        this.compileRound(r, n);
+      }
+    }
+    this.ext = undefined;
+  }
+
+  /** Finish nodes for output (schema key order). */
+  outNodes(): Node[] { return this.nodes.map(canonicalNode); }
 
   // ----- diagnostics ---------------------------------------------------------------------------
 
@@ -171,13 +253,7 @@ class Compiler {
   // ----- top level -----------------------------------------------------------------------------
 
   run(opts: CompileOptions): CompileResult {
-    this.checkNumbering();
-    for (const block of this.blocks()) {
-      for (const { r, n } of block) {
-        if (this.tooBig) break;
-        this.compileRound(r, n);
-      }
-    }
+    this.compileRounds(this.ast.rounds);
     const diagnostics = this.diags;
     if (diagnostics.some((d) => d.severity === 'error')) return { diagnostics };
     const graph: Pattern['graph'] = { nodes: this.nodes.map(canonicalNode), spaces: this.spaces, rounds: this.rounds };
@@ -231,9 +307,8 @@ class Compiler {
    * The rounds in working order: one block per label, except that consecutive parity labels
    * ("Rows 2-120 (even):", "Rows 3-121 (odd):") form one block whose rows are interleaved by number.
    */
-  blocks(): { r: RoundAst; n: number }[][] {
+  blocks(rs: RoundAst[] = this.ast.rounds): { r: RoundAst; n: number }[][] {
     const out: { r: RoundAst; n: number }[][] = [];
-    const rs = this.ast.rounds;
     for (let i = 0; i < rs.length; i++) {
       const L = rs[i].label;
       if (!L.parity) {
@@ -255,9 +330,9 @@ class Compiler {
   }
 
   /** E_ROUND_NUMBER: numbers increase by one; Foundation only first; a Row↔Rnd switch may restart at 1. */
-  checkNumbering(): void {
+  checkNumbering(rs: RoundAst[] = this.ast.rounds): void {
     let prev: { kind: RoundKind; to: number } | undefined;
-    const rs = this.ast.rounds;
+    const P = this.ctx?.prefix ?? '';
     for (let i = 0; i < rs.length; i++) {
       const L0 = rs[i].label;
       if (!L0.parity) continue;
@@ -269,7 +344,7 @@ class Compiler {
         const want = L.parity === 'even' ? 0 : 1;
         if (L.from % 2 !== want || L.to % 2 !== want) {
           this.diags.push({ severity: 'error', code: 'E_ROUND_NUMBER', ...L.span,
-            message: `"${L.word} ${L.from}-${L.to} (${L.parity})" — both ends of an ${L.parity} range must be ${L.parity} numbers.` });
+            message: `${P}"${L.word} ${L.from}-${L.to} (${L.parity})" — both ends of an ${L.parity} range must be ${L.parity} numbers.` });
         }
         for (let n = L.from; n <= L.to; n += 2) nums.push(n);
       }
@@ -278,14 +353,14 @@ class Compiler {
       if (gap > 0) {
         const L = rs[i].label;
         this.diags.push({ severity: 'error', code: 'E_ROUND_NUMBER', ...L.span,
-          message: `the odd and even ranges starting here must together cover every ${L.kind === 'row' ? 'row' : 'round'} from ${nums[0]} to ${nums[nums.length - 1]} once, but ${nums[gap - 1] === nums[gap] ? `${nums[gap]} appears twice` : `${nums[gap - 1] + 1} is missing`}.` });
+          message: `${P}the odd and even ranges starting here must together cover every ${L.kind === 'row' ? 'row' : 'round'} from ${nums[0]} to ${nums[nums.length - 1]} once, but ${nums[gap - 1] === nums[gap] ? `${nums[gap]} appears twice` : `${nums[gap - 1] + 1} is missing`}.` });
       }
       i = j - 1;
     }
-    this.ast.rounds.forEach((r, i) => {
+    rs.forEach((r, i) => {
       const L = r.label;
       const add = (msg: string) =>
-        this.diags.push({ severity: 'error', code: 'E_ROUND_NUMBER', message: msg, ...L.span });
+        this.diags.push({ severity: 'error', code: 'E_ROUND_NUMBER', message: P + msg, ...L.span });
       if (L.parity) {
         // inside a parity block: only the block's first label is checked against the round before
         const first = i === 0 || !rs[i - 1].label.parity || rs[i - 1].label.kind !== L.kind;
@@ -322,8 +397,10 @@ class Compiler {
   compileRound(ast: RoundAst, n: number): void {
     const index = this.rounds.length;
     const kind = ast.label.kind;
-    const label = canonLabel(kind, n);
-    const prev = this.rounds[index - 1];
+    const canon = canonLabel(kind, n);
+    const P = this.ctx?.prefix ?? '';
+    const label = P + canon;
+    const prev = index > this.pieceStart ? this.rounds[index - 1] : undefined;
     const autoTurn = !!prev && prev.kind === 'row' && kind === 'row';
     // a round after rows goes round the piece, starting across the top of the last row (3.9)
     const perimeter = !!prev && prev.kind === 'row' && kind === 'round';
@@ -333,27 +410,30 @@ class Compiler {
     if (ast.items[0]?.kind === 'turn' && kind !== 'row') turned = true;
 
     let targets: Entry[];
-    if (!prev) targets = [];
+    if (!prev) targets = this.ctx?.startTargets ? this.ctx.startTargets.slice() : [];
     else if (perimeter) targets = perimeterTargets(this.nodes, this.spaces, this.rounds, index - 1);
     else {
       const corners = this.cornerInput.get(index - 1);
       targets = corners
-        ? cornerTargets(this.nodes, this.spaces, index - 1, prev, corners)
+        ? cornerTargets(this.nodes, this.spaces, index - 1, prev, corners, this.cornerInner.get(index - 1))
         : buildTargets(this.nodes, this.spaces, index - 1, prev.first, prev.last);
       if (turned) targets = targets.slice().reverse();
     }
     const hasCorners = targets.some((e) => e.corner);
-    if (hasCorners) this.cornerInput.set(index, targets.filter((e) => e.corner).map(entryAnchor));
+    if (hasCorners) {
+      this.cornerInput.set(index, targets.filter((e) => e.corner).map(entryAnchor));
+      if (targets.some((e) => e.inner)) this.cornerInner.set(index, new Set(targets.filter((e) => e.inner).map((e) => anchorId(entryAnchor(e)))));
+    }
 
     if (ast.label.color) this.pendingColor = ast.label.color.key;
     this.cur = {
-      index, label, kind, ast, prevLabel: prev?.label, targets, cursor: 0, used: [], workedSpaceLens: new Set(), start: this.nodes.length,
+      index, label, kind, ast, prevLabel: prev ? P + prev.label : (this.ctx?.startTargets ? this.ctx.startLabel : undefined), targets, cursor: 0, used: [], workedSpaceLens: new Set(), start: this.nodes.length,
       madeStitch: false, turned, suppress: !!ast.broken || this.prevUnreliable,
       unreliable: !!ast.broken, fastenReported: false, chainsWorked: [],
       perimeter, hasCorners, hasBase: targets.some((e) => e.kind === 'base'), passedOver: [],
     };
     const R: Round = {
-      index, label, kind, joined: false, turned, first: -1, last: -1, stitchCount: 0,
+      index, label: canon, kind, joined: false, turned, first: -1, last: -1, stitchCount: 0,
     };
     this.rounds.push(R);
 
@@ -397,6 +477,7 @@ class Compiler {
     if (ast.count && !this.cur.fastenReported) this.checkCount(ast.count, R);
     this.checkUnworked();
     R.src = { line: ast.span.line, endLine: ast.span.endLine };
+    if (this.ctx) R.piece = this.ctx.index;
     this.prevUnreliable = this.cur.unreliable;
   }
 
@@ -463,6 +544,7 @@ class Compiler {
     add(n('rowEnd'), 'row end', 'row ends');
     add(n('base'), 'foundation chain', 'foundation chains');
     add(n('space'), 'chain space', 'chain spaces');
+    add(n('join'), 'join', 'joins');
     return parts.join(' and ');
   }
 
@@ -563,15 +645,27 @@ class Compiler {
 
   pushNode(n: Omit<Node, 'id' | 'round'>, src: Span): Node {
     const c = this.cur;
+    const plan = this.injecting ? undefined : this.ctx?.plan;
+    // join-as-you-go (spec/project.md 4): a chain of a joined space is replaced by the join slip stitches
+    if (plan && n.type === 'ch' && !n.role && !n.countsAs) {
+      const items = plan.chains.get(this.defPos);
+      if (items) {
+        this.defPos++;
+        this.inject(items);
+        return this.nodes[this.nodes.length - 1];
+      }
+    }
     if (this.nodes.length >= MAX_NODES) {
       this.tooBig = true;
-      throw new TargetError('E_SYNTAX',
-        `the pattern grows past ${MAX_NODES.toLocaleString('en')} stitches here — check for a mistyped count (e.g. "ch 200000"); the app cannot chart or simulate a piece that large.`, src);
+      throw new TargetError('E_SYNTAX', this.ctx
+        ? `the project grows past ${MAX_NODES.toLocaleString('en')} stitches here — too large to chart or simulate as a whole; write a representative patch instead (e.g. the 3 × 3 corner of the assembly with its border) and scale the totals.`
+        : `the pattern grows past ${MAX_NODES.toLocaleString('en')} stitches here — check for a mistyped count (e.g. "ch 200000"); the app cannot chart or simulate a piece that large.`, src);
     }
     if (n.type !== 'ch') this.closeRun();
     const node = { id: this.nodes.length, round: c.index, ...n, src: toSrc(src) } as Node;
     if (this.pendingColor !== undefined) {
-      if (this.pendingColor !== this.color) { node.color = this.pendingColor; this.color = this.pendingColor; }
+      const key = this.ctx?.colorMap?.[this.pendingColor] ?? this.pendingColor;
+      if (key !== this.color) { node.color = key; this.color = key; }
       this.pendingColor = undefined;
     }
     this.nodes.push(node);
@@ -591,7 +685,22 @@ class Compiler {
       c.madeStitch = true;
       if (c.firstStitch === undefined) c.firstStitch = node.id;
     }
+    if (plan) {
+      const after = plan.after.get(this.defPos);
+      this.defPos++;
+      if (after) this.inject(after);
+    }
     return node;
+  }
+
+  /** Compile join items injected by a join plan (the same items an explicit join writes). */
+  inject(items: Item[]): void {
+    this.injecting++;
+    try {
+      for (const it of items) this.compileItem(it, undefined, false);
+    } finally {
+      this.injecting--;
+    }
   }
 
   /** Classify and close the open chain run (see file comment). */
@@ -645,6 +754,7 @@ class Compiler {
 
   compileItem(it: Item, slot: Slot | undefined, top: boolean): void {
     switch (it.kind) {
+      case 'along': return this.compileAlong(it);
       case 'stitch': return this.compileStitch(it, slot);
       case 'chain': return this.compileChain(it);
       case 'skip': return this.compileSkip(it);
@@ -669,6 +779,71 @@ class Compiler {
         return;
       case 'group': return this.compileGroup(it, slot);
       case 'repeat': return this.compileRepeat(it, slot);
+    }
+  }
+
+  /** `along side 2 of Motif 1` (spec/project.md 3): choose the side explicit joins work into. */
+  compileAlong(it: AlongItem): void {
+    if (!this.ctx?.sideOf) {
+      throw new TargetError('E_NO_ASSEMBLY',
+        `"along ${it.point ? 'point' : 'side'} ${it.side} of ${it.piece}" joins to another piece, but this pattern has only one piece — make the pieces with "piece Name:" / "make" lines first (spec/project.md).`, it.span);
+    }
+    const ext = this.ctx.sideOf(it.piece, it.side, !!it.point, it.span);
+    this.ext = { ...ext, cursor: 0 };
+  }
+
+  /** A place ending `of it` / `of Motif 1`: on the side chosen by `along` (explicit joins). */
+  resolveExt(t: Target, into: Anchor[]): { slots: Anchor[]; single: boolean } {
+    const ext = this.ext;
+    const of = t.of!;
+    if (!ext || (of.kind === 'piece' && norm(of.name) !== norm(ext.name))) {
+      const who = of.kind === 'piece' ? of.name : 'it';
+      throw new TargetError('E_UNKNOWN_SIDE',
+        of.kind === 'piece' && this.ctx?.sideOf
+          ? `"of ${who}" but no side of ${who} has been chosen in this round — write "along side N of ${who}" first.`
+          : `"of it" but no side of another piece has been chosen — write "along side N of <piece>" first.`, t.span);
+    }
+    const p = t.place;
+    const what = (u: Unit) => this.noun(u);
+    const where = `${ext.point ? 'point' : 'side'} ${ext.side} of ${ext.name}`;
+    const matches = (e: Entry, u: Unit) => entryMatches(e, u, this.nodes, this.spaces);
+    const use = (e: Entry) => { ext.last = e; into.push(entryAnchor(e)); };
+    const nextOf = (u: Unit) => {
+      for (let k = ext.cursor; k < ext.list.length; k++) if (matches(ext.list[k], u)) { ext.cursor = k + 1; return ext.list[k]; }
+      throw new TargetError('E_NO_TARGET', `needs a ${what(u)} on ${where} but none is left there (it has ${ext.list.filter((e) => matches(e, u)).length}).`, t.span);
+    };
+    switch (p.kind) {
+      case 'next': {
+        const n = p.n ?? 1;
+        for (let k = 0; k < n; k++) use(nextOf(p.unit));
+        return { slots: into, single: n === 1 };
+      }
+      case 'each': {
+        const n = p.n;
+        if (n !== undefined) for (let k = 0; k < n; k++) use(nextOf(p.unit));
+        else {
+          let any = false;
+          for (let k = ext.cursor; k < ext.list.length; k++) if (matches(ext.list[k], p.unit)) { use(ext.list[k]); ext.cursor = k + 1; any = true; }
+          if (!any) nextOf(p.unit);
+        }
+        return { slots: into, single: false };
+      }
+      case 'nth': case 'first': case 'last': {
+        const all = ext.list.filter((e) => matches(e, p.unit));
+        const k = p.kind === 'nth' ? p.n - 1 : p.kind === 'first' ? 0 : all.length - 1;
+        const e = all[k];
+        if (!e) {
+          throw new TargetError('E_NO_TARGET', `needs the ${p.kind === 'nth' ? ordinalWord(p.n) : p.kind} ${what(p.unit)} of ${where}, but that side has ${all.length} ${what(p.unit)}${all.length === 1 ? '' : 's'}.`, t.span);
+        }
+        use(e);
+        return { slots: into, single: true };
+      }
+      case 'same':
+        if (!ext.last) throw new TargetError('E_NO_TARGET', `"same ${what(p.unit)} of ${ext.name}" but nothing on ${where} has been worked into yet.`, t.span);
+        into.push(entryAnchor(ext.last));
+        return { slots: into, single: true };
+      default:
+        throw new TargetError('E_SYNTAX', `"… of ${of.kind === 'it' ? 'it' : of.name}" works with next / each / first / last / Nth places, as in "sl st in next sp of it".`, t.span);
     }
   }
 
@@ -740,7 +915,7 @@ class Compiler {
           // it unworked (warning); a row end or foundation chain passed over is a wrong unit.
           const passed = c.targets.slice(c.cursor, k).filter((x) => x.kind !== 'space');
           // (a corner that is a chain space is reached like any space: stitches before it are passed over)
-          if (u.kind === 'corner') { if (e.kind !== 'space') c.passedOver.push(...passed); }
+          if (u.kind === 'corner' || u.kind === 'innerCorner') { if (e.kind !== 'space') c.passedOver.push(...passed); }
           else {
             const wrong = passed.find((x) => x.kind === 'rowEnd' || x.kind === 'base');
             if (wrong) {
@@ -757,6 +932,11 @@ class Compiler {
         const a: Anchor = entryAnchor(e);
         if (setLast) c.lastUsed = a;
         return a;
+      }
+      if (c.hasCorners && e.corner && (u.kind === 'corner' || u.kind === 'innerCorner')) {
+        throw new TargetError('E_NO_TARGET', e.inner
+          ? `needs a corner but the next corner of ${c.prevLabel ?? 'the previous round'} is an inner (inward) corner — work it with "… in inner corner" (a decrease, spec/project.md 3).`
+          : `needs an inner corner but the next corner of ${c.prevLabel ?? 'the previous round'} is an outward corner — work it with "… in corner".`, span);
       }
       if (c.hasCorners && e.corner && u.kind !== 'corner') {
         throw new TargetError('E_NO_TARGET',
@@ -884,6 +1064,7 @@ class Compiler {
 
   /** Resolve a place to one or more slots. `single` = all stitches go into one place. */
   resolve(t: Target, into: Anchor[] = []): { slots: Anchor[]; single: boolean } {
+    if (t.of) return this.resolveExt(t, into);
     const c = this.cur;
     const p: Place = t.place;
     const one = (a: Anchor) => {
@@ -910,6 +1091,9 @@ class Compiler {
         return one(this.first({ kind: 'st' }, t.span));
       case 'fromHook':
         return one(this.fromHook(p.ordinal, t.span));
+      case 'nth':
+      case 'last':
+        throw new TargetError('E_SYNTAX', `"${p.kind === 'last' ? 'last' : ordinalWord(p.n)} ${this.noun(p.unit)}" names a place on another piece's side — end it with "of it" (after "along side N of <piece>").`, t.span);
       case 'next': {
         const n = p.n ?? 1;
         const slots = into;
@@ -1262,6 +1446,10 @@ class Compiler {
   }
 }
 
+const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
+
+function ordinalWord(n: number): string { return ordinal(n); }
+
 function ordinal(n: number): string {
   const s = n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th';
   return `${n}${s}`;
@@ -1288,8 +1476,14 @@ export function canonicalNode(n: Node): Node {
 }
 
 
-/** Compile an AST to a pattern. `pattern` is present only if there are no errors. */
+/**
+ * Compile an AST to a pattern. `pattern` is present only if there are no errors. A project AST
+ * (pieces, spec/project.md) is compiled by core/project/compile.ts.
+ */
 export function compile(ast: PatternAst, opts: CompileOptions = {}): CompileResult {
+  if (ast.project) return compileProject(ast, opts);
   return new Compiler(ast).run(opts);
 }
+
+export { Compiler };
 

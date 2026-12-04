@@ -7,6 +7,7 @@
  */
 import type { Diagnostic, DiagnosticCode, Severity, Terms } from '../graph/types';
 import type {
+  BorderAst, PieceDefAst, ProjectAst, ProjectSection,
   BaseType, ChainItem, ColorItem, CountAnn, CountPart, CountUnit, CountsAs, Extent, GroupItem, HeaderAst, Item,
   LoopModAst, PaletteEntry, PatternAst, Place, RepeatItem, RoundAst, RoundLabel, Span, StitchItem, StitchSpec,
   Target, Times, Unit,
@@ -14,6 +15,7 @@ import type {
 import { colorLabel, COLOR_KEY_RE, paletteKey, parsePalette, parseShape, parseShapeFrom } from './headers';
 import { matchHeader, matchLabel, stripComment, tokenize, type Token } from './lexer';
 import { baseFromWord, unknownStitchHint } from './vocab';
+import { JOIN_METHOD_WORDS, matchProjectLine, parseJoinMethod, StepParser } from './project';
 
 export interface ParseResult {
   ast: PatternAst;
@@ -29,6 +31,8 @@ interface Chunk {
   tokens: Token[];
   firstLine: number;
   lastLine: number;
+  /** projects: the piece definition or border the round belongs to */
+  owner?: PieceDefAst | BorderAst;
 }
 
 /** Parse a whole `.cro` file. Never throws. */
@@ -41,13 +45,47 @@ export function parse(text: string): ParseResult {
   const headers: HeaderAst[] = [];
   const chunks: Chunk[] = [];
   let cur: Chunk | undefined;
+  // projects (spec/project.md 3): sections in file order; rounds belong to the current piece / border
+  const sections: ProjectSection[] = [];
+  let owner: PieceDefAst | BorderAst | undefined;
+  type StepLine = { kind: 'make' | 'seam' | 'assembly'; tokens: Token[]; span: Span; at: number; text: string; color?: { key: string; span: Span } };
+  let step: StepLine | undefined;
+  const steps: StepLine[] = [];
+  let project = false;
 
   lines.forEach((rawLine, li) => {
     const lineNo = li + 1;
     const line = stripComment(rawLine);
     if (line.trim() === '') return;
     const label = matchLabel(line);
+    const pl = label ? undefined : matchProjectLine(line);
+    if (pl) {
+      project = true;
+      cur = undefined;
+      step = undefined;
+      const lineSpan: Span = { line: lineNo, col: pl.start + 1, endLine: lineNo, endCol: line.trimEnd().length + 1 };
+      if (pl.kind === 'piece') {
+        const d: PieceDefAst = { kind: 'piece', name: pl.name, nameSpan: { line: lineNo, col: pl.nameStart + 1, endLine: lineNo, endCol: pl.nameEnd + 1 }, span: lineSpan, headers: [], rounds: [] };
+        sections.push(d);
+        owner = d;
+      } else if (pl.kind === 'border') {
+        const b: BorderAst = { kind: 'border', rounds: [], span: lineSpan };
+        if (pl.color) b.color = { key: pl.color.key, span: { line: lineNo, col: pl.color.start + 1, endLine: lineNo, endCol: pl.color.end + 1 } };
+        if (pl.rest.trim()) add('error', 'E_SYNTAX', `expected the border's rounds on the lines after "border:" (like "Rnd 1: …") but found "${pl.rest.trim()}" on the same line.`, lineSpan);
+        sections.push(b);
+        owner = b;
+      } else {
+        owner = undefined;
+        const st = { kind: pl.kind, tokens: tokenize(line.slice(pl.restStart), lineNo, pl.restStart + 1), span: lineSpan, at: sections.length, text: line.slice(pl.restStart) } as StepLine;
+        const pc = (pl as { color?: { key: string; start: number; end: number } }).color;
+        if (pl.kind === 'seam' && pc) st.color = { key: pc.key, span: { line: lineNo, col: pc.start + 1, endLine: lineNo, endCol: pc.end + 1 } };
+        steps.push(st);
+        step = st;
+      }
+      return;
+    }
     if (label) {
+      step = undefined;
       const labelAst: RoundLabel = {
         kind: label.kind, word: label.word, from: label.from, to: label.to, range: label.range,
         span: { line: lineNo, col: label.start + 1, endLine: lineNo, endCol: label.labelEnd + 1 },
@@ -59,22 +97,31 @@ export function parse(text: string): ParseResult {
           span: { line: lineNo, col: label.color.start + 1, endLine: lineNo, endCol: label.color.end + 1 },
         };
       }
-      cur = { label: labelAst, tokens: tokenize(line.slice(label.end), lineNo, label.end + 1), firstLine: lineNo, lastLine: lineNo };
+      cur = { label: labelAst, tokens: tokenize(line.slice(label.end), lineNo, label.end + 1), firstLine: lineNo, lastLine: lineNo, owner };
       chunks.push(cur);
       return;
     }
     const header = matchHeader(line);
     if (header) {
-      headers.push({
+      const h: HeaderAst = {
         key: header.key, value: header.value,
         span: { line: lineNo, col: header.keyStart + 1, endLine: lineNo, endCol: line.trimEnd().length + 1 },
-      });
+      };
+      if (owner && owner.kind === 'piece') owner.headers.push(h);
+      else headers.push(h);
       cur = undefined;
+      step = undefined;
       return;
     }
     if (cur) {
       cur.tokens.push(...tokenize(line, lineNo, 1));
       cur.lastLine = lineNo;
+      return;
+    }
+    if (step) {
+      step.tokens.push(...tokenize(line, lineNo, 1));
+      step.text += ' ' + line.trim();
+      step.span = { ...step.span, endLine: lineNo, endCol: line.trimEnd().length + 1 };
       return;
     }
     // "Fasten off." on its own line after a header line that followed the rounds (notes: …):
@@ -95,13 +142,22 @@ export function parse(text: string): ParseResult {
   let terms: Terms = 'US';
   let palette: PaletteEntry[] | undefined;
   const hasShape = headers.some((h) => h.key === 'shape');
+  let joinHeader: ProjectAst['join'];
   for (const h of headers) {
     if (h.key === 'terms') {
       const v = h.value.trim().toUpperCase();
       if (v === 'US' || v === 'UK') terms = v;
       else add('error', 'E_SYNTAX', `terms must be "US" or "UK" but found "${h.value}".`, h.span);
-    } else if (h.key === 'colors') {
+    }
+  }
+  for (const h of headers) {
+    if (h.key === 'terms') continue;
+    if (h.key === 'colors') {
       palette = parsePalette(h.value);
+    } else if (project && h.key === 'join') {
+      const m = parseJoinMethod(h.value, terms);
+      if (m) joinHeader = { method: m, span: h.span };
+      else add('error', 'E_SYNTAX', `join: must name a join method (${JOIN_METHOD_WORDS}) but found "${h.value}".`, h.span);
     } else if (h.key === 'shape') {
       if (!parseShape(h.value)) {
         add('error', 'E_SYNTAX', `shape must be one of circle, triangle, square, pentagon, hexagon, octagon, rectangle or "polygon N" (3–12) but found "${h.value}".`, h.span);
@@ -112,6 +168,30 @@ export function parse(text: string): ParseResult {
     } else if (!KNOWN_HEADERS.has(h.key)) {
       add('warning', 'W_UNKNOWN_HEADER',
         `unknown header "${h.key}" — kept in meta.extra. Known headers: ${[...KNOWN_HEADERS].join(', ')}.`, h.span);
+    }
+  }
+  // headers inside a piece definition (spec/project.md 3): shape, shape-from, colors (additions), points, notes
+  for (const sec of sections) {
+    if (sec.kind !== 'piece') continue;
+    const shaped = sec.headers.some((h) => h.key === 'shape');
+    for (const h of sec.headers) {
+      if (h.key === 'colors') {
+        const more = parsePalette(h.value);
+        if (!more) add('warning', 'W_UNKNOWN_HEADER', `colors: inside "piece ${sec.name}" must list palette entries like "D Rose #d88"; free text is ignored here.`, h.span);
+        else {
+          palette = palette ?? [];
+          for (const e of more) if (!palette.some((x) => x.key === e.key)) palette.push(e);
+        }
+      } else if (h.key === 'shape') {
+        if (!parsePieceShape(h.value)) add('error', 'E_SYNTAX', `shape must be one of circle, triangle, square, pentagon, hexagon, octagon, rectangle, "polygon N", "half hexagon", "half square", "half octagon" or "quarter square" but found "${h.value}".`, h.span);
+      } else if (h.key === 'shape-from') {
+        if (parseShapeFrom(h.value) === undefined) add('error', 'E_SYNTAX', `shape-from must name a round, as in "shape-from: Rnd 4", but found "${h.value}".`, h.span);
+        else if (!shaped) add('warning', 'W_SHAPE', `shape-from says where the polygon starts but "piece ${sec.name}" has no "shape:" header — add e.g. "shape: square".`, h.span);
+      } else if (h.key === 'points') {
+        if (!/^\s*\d+\s*$/.test(h.value) || +h.value < 1) add('error', 'E_SYNTAX', `points: must be a number of touch points (e.g. "points: 6") but found "${h.value}".`, h.span);
+      } else if (!['notes', 'title', 'source', 'author'].includes(h.key)) {
+        add('warning', 'W_UNKNOWN_HEADER', `unknown header "${h.key}" inside "piece ${sec.name}" — a piece may have shape, shape-from, colors, points and notes headers; project headers (title, yarn, hook…) go at the top of the file.`, h.span);
+      }
     }
   }
 
@@ -145,9 +225,12 @@ export function parse(text: string): ParseResult {
       },
     };
     if (diags.slice(before).some((d) => d.severity === 'error')) r.broken = true;
-    rounds.push(r);
+    if (c.owner) c.owner.rounds.push(r);
+    else if (project) {
+      add('error', 'E_SYNTAX', `a pattern with several pieces needs a "piece Name:" (or "border:") line before its rounds — "${c.label.word} ${c.label.from}" belongs to no piece.`, c.label.span);
+    } else rounds.push(r);
   }
-  if (chunks.length === 0 && !diags.some((d) => d.severity === 'error')) {
+  if (!project && chunks.length === 0 && !diags.some((d) => d.severity === 'error')) {
     const last = Math.max(1, lines.length);
     add('error', 'E_SYNTAX', 'the pattern has no rounds — expected at least one line like "Rnd 1: mr, 6 sc in ring. (6)".',
       { line: last, col: 1, endLine: last, endCol: 1 });
@@ -155,7 +238,56 @@ export function parse(text: string): ParseResult {
 
   const ast: PatternAst = { headers, terms, rounds };
   if (palette) ast.palette = palette;
+  if (project) {
+    // make / seam / assembly lines, in file order among the pieces and borders
+    const parsed: { at: number; sec: ProjectSection }[] = [];
+    for (const st of steps) {
+      const sp = new StepParser(st.tokens, terms, diags, st.span);
+      let sec: ProjectSection | undefined;
+      if (st.kind === 'make') sec = sp.make(st.span);
+      else if (st.kind === 'seam') {
+        let color = st.color;
+        if (color) {
+          const k = colorKey(color.key, color.span);
+          color = k ? { key: k, span: color.span } : undefined;
+        }
+        sec = sp.seam(st.span, color);
+      } else sec = sp.assembly(st.span, st.text);
+      if (sec) parsed.push({ at: st.at, sec });
+    }
+    for (const sec of sections) if (sec.kind === 'border' && sec.color) {
+      const k = colorKey(sec.color.key, sec.color.span);
+      if (k) sec.color.key = k;
+      else delete sec.color;
+    }
+    const all: ProjectSection[] = [];
+    let k = 0;
+    sections.forEach((sec, i) => {
+      while (k < parsed.length && parsed[k].at <= i) all.push(parsed[k++].sec);
+      all.push(sec);
+    });
+    while (k < parsed.length) all.push(parsed[k++].sec);
+    ast.project = { sections: all };
+    if (joinHeader) ast.project.join = joinHeader;
+  }
   return { ast, diagnostics: diags };
+}
+
+/**
+ * A piece's `shape:` (spec/project.md 2): the shapes of notation.md 3.11, plus the half / quarter
+ * motifs worked in rows ("half hexagon", "half square", "half octagon", "quarter square").
+ */
+export function parsePieceShape(value: string): { n: number; rect?: boolean; part?: 'half' | 'quarter' } | undefined {
+  const m = /^\s*(half|quarter)\s+(.+?)\s*$/i.exec(value);
+  if (m) {
+    const s = parseShape(m[2]);
+    if (!s || s.n < 4 || s.n % 2 || s.rect) return undefined;
+    const part = m[1].toLowerCase() as 'half' | 'quarter';
+    if (part === 'quarter' && s.n !== 4) return undefined;
+    return { n: s.n, part };
+  }
+  const s = parseShape(value);
+  return s ? { n: s.n, ...(s.rect ? { rect: true } : {}) } : undefined;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -506,6 +638,9 @@ class RoundParser {
           break;
         case 'working':
           return this.parseOtherSide();
+        case 'along':
+          if (this.isWord(n1, 'side', 'point')) return this.parseAlong();
+          break;
         case 'counts':
         case 'does':
           break;
@@ -537,6 +672,40 @@ class RoundParser {
     if (!this.isWord(this.peek(), 'ch', 'chain', 'chs', 'chains')) this.fail('"chain" (the side of which chain)');
     this.i++;
     return { kind: 'otherSide', span: this.spanFrom(start) };
+  }
+
+  /** `along side 2 of Motif 1` / `along point 3 of Circle 1` (spec/project.md 3). */
+  private parseAlong(): Item {
+    const start = this.i;
+    this.i++; // along
+    const sideTok = this.peek()!;
+    const point = sideTok.low === 'point';
+    this.i++;
+    const nt = this.peek();
+    if (!this.isInt(nt)) this.fail(`the number of the ${point ? 'point' : 'side'}, as in "along side 2 of Motif 1"`);
+    this.i++;
+    const sideSpan = this.spanOf(sideTok, nt!);
+    if (!this.isWord(this.peek(), 'of')) this.fail('"of" and the piece, as in "along side 2 of Motif 1"');
+    this.i++;
+    const name = this.readName();
+    if (!name) this.fail('the name of a piece made earlier, as in "along side 2 of Motif 1"');
+    const item: Item = { kind: 'along', piece: name!.name, side: nt!.value!, sideSpan, pieceSpan: name!.span, span: this.spanFrom(start) };
+    if (point) item.point = true;
+    return item;
+  }
+
+  /** A piece name: the words and numbers up to the next separator or closer ("Motif 1", "Half hexagon 2"). */
+  private readName(): { name: string; span: Span } | undefined {
+    const start = this.i;
+    while (this.i < this.toks.length) {
+      const t = this.toks[this.i];
+      if (t.kind === 'punct' && t.low !== '-') break;
+      if (this.isRepFrom()) break;
+      this.i++;
+    }
+    if (this.i === start) return undefined;
+    const ts = this.toks.slice(start, this.i);
+    return { name: ts.map((t) => t.text).join(' ').replace(/ - /g, '-'), span: this.spanOf(ts[0], ts[ts.length - 1]) };
   }
 
   /**
@@ -905,7 +1074,7 @@ class RoundParser {
     const t = this.peek();
     if (!t) return false;
     if (t.kind === 'ordinal' || t.kind === 'int') return true;
-    if (this.isWord(t, 'flo', 'blo', 'ring', 'same', 'first', 'top', 'each', 'next', 'post')) return true;
+    if (this.isWord(t, 'flo', 'blo', 'ring', 'same', 'first', 'top', 'each', 'next', 'post', 'last')) return true;
     const save = this.i;
     const u = this.tryUnit();
     this.i = save;
@@ -930,6 +1099,19 @@ class RoundParser {
     }
     const target: Target = { prep, place, span: this.spanFrom(start) };
     if (loop) target.loop = loop;
+    // explicit joins (spec/project.md 3): "sl st in next sp of it" / "… of Motif 1"
+    if (this.isWord(this.peek(), 'of') && place.kind !== 'ring' && place.kind !== 'fromHook' && place.kind !== 'topOf') {
+      this.i++;
+      if (this.isWord(this.peek(), 'it')) { this.i++; target.of = { kind: 'it' }; }
+      else {
+        const nm = this.readName();
+        if (!nm) this.fail('"it" or the name of a piece after "of", as in "sl st in next sp of it"');
+        target.of = { kind: 'piece', name: nm!.name, span: nm!.span };
+      }
+    } else if (place.kind === 'nth' || place.kind === 'last') {
+      this.fail(`"of it" (or "of Motif 1") — "${place.kind === 'last' ? 'last' : ordinal(place.n)} ${'…'}" names a place along another piece's side`);
+    }
+    target.span = this.spanFrom(start);
     return target;
   }
 
@@ -988,7 +1170,18 @@ class RoundParser {
         this.i += 3;
         return { kind: 'fromHook', ordinal: ord };
       }
+      // "3rd sp of it" (explicit joins, spec/project.md 3)
+      const save = this.i;
+      const u = this.tryUnit();
+      if (u && u.kind !== 'any' && this.isWord(this.peek(), 'of')) return { kind: 'nth', n: ord, unit: u };
+      this.i = save;
       this.fail(`"ch from hook" after "${t!.text}"`);
+    }
+    if (this.isWord(t, 'last')) {
+      this.i++;
+      const u = this.tryUnit();
+      if (!u || u.kind === 'any') this.fail('"st", "sp" or "corner" after "last"');
+      return { kind: 'last', unit: u! };
     }
     let explicitNext = false;
     if (this.isWord(t, 'next')) { this.i++; explicitNext = true; }
@@ -1071,7 +1264,7 @@ class RoundParser {
     const t = this.peek();
     if (!t || t.kind !== 'word') return undefined;
     const w = t.low;
-    if (ST_WORDS.has(w)) { this.i++; return { kind: 'st' }; }
+    if (ST_WORDS.has(w) && !(this.isWord(this.peek(1), 'and') && SPACE_WORDS.has(this.peek(2)?.low ?? ''))) { this.i++; return { kind: 'st' }; }
     if (w === 'place' || w === 'places') { this.i++; return { kind: 'any' }; }
     // row end / row ends / row-end / end of row / ends of rows (notation.md 3.9)
     if (w === 'row' || w === 'rows') {
@@ -1084,6 +1277,14 @@ class RoundParser {
       return { kind: 'rowEnd' };
     }
     if (w === 'corner' || w === 'corners') { this.i++; return { kind: 'corner' }; }
+    // assembly borders (spec/project.md 3): "inner corner", "next join", "each st and sp"
+    if ((w === 'inner' || w === 'inward') && this.isWord(this.peek(1), 'corner', 'corners')) { this.i += 2; return { kind: 'innerCorner' }; }
+    if (w === 'join' || w === 'joins') { this.i++; return { kind: 'join' }; }
+    if ((ST_WORDS.has(w) || SPACE_WORDS.has(w)) && this.isWord(this.peek(1), 'and') &&
+        (ST_WORDS.has(this.peek(2)?.low ?? '') || SPACE_WORDS.has(this.peek(2)?.low ?? '')) && ST_WORDS.has(w) !== ST_WORDS.has(this.peek(2)!.low)) {
+      this.i += 3;
+      return { kind: 'all' };
+    }
     if (SPACE_WORDS.has(w)) { this.i++; return { kind: 'space', word: w.startsWith('l') ? 'loop' : 'sp' }; }
     if (CH_WORDS.has(w)) {
       const t1 = this.peek(1);
@@ -1250,4 +1451,9 @@ class RoundParser {
     }
     return { kind: 'repeat', items, times, form, span: this.spanFrom(start), openSpan };
   }
+}
+
+function ordinal(n: number): string {
+  const s = n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th';
+  return `${n}${s}`;
 }

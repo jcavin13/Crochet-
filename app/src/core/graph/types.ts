@@ -63,7 +63,12 @@ export interface Node {
   role?: 'tch';
   /** On the top chain of a turning chain that counts as a stitch. */
   countsAs?: StitchType;
-  tag?: 'cluster';
+  /**
+   * 'cluster': a cluster (dcNtog in one place). 'sewn': a sewn seam stitch (whip stitch, mattress;
+   * spec/project.md 1, 4) — a `slst` node that is not crocheted, so counts, yarn and charts can
+   * tell it apart.
+   */
+  tag?: 'cluster' | 'sewn';
   /** popcorn: number of dc inside (default 5). */
   legs?: number;
   /** puff: number of loops (default 3). */
@@ -109,6 +114,8 @@ export interface Round {
   stitchCount: number;
   declaredCount?: number;
   src?: { line: number; endLine?: number };
+  /** Index into graph.pieces (spec/project.md 1); absent in a single-piece pattern. */
+  piece?: number;
 }
 
 /**
@@ -125,6 +132,71 @@ export interface Graph {
   rounds: Round[];
   /** Optional: the declared outline (absent: the corner detector decides on its own). */
   shape?: ShapeDeclaration;
+  /**
+   * Optional (spec/project.md 1): the pieces of a multi-piece pattern, in working order. Absent:
+   * one piece (every single-piece pattern). Node i follows node i−1 along the yarn only when both
+   * lie in the same piece — use `yarnPrev(graph, id)` (core/project), never `id − 1`.
+   */
+  pieces?: Piece[];
+}
+
+/** What a piece is: a motif / panel, a separate-yarn seam joining two pieces, or a border round the assembly. */
+export type PieceRole = 'piece' | 'seam' | 'border';
+
+/**
+ * Join methods (spec/project.md 4): slip-stitch join-as-you-go, crocheted seams, sewn seams.
+ * 'point' is a join-as-you-go slip stitch at one touch point (circles).
+ */
+export type JoinMethod = 'as you go' | 'sc seam' | 'sl st seam' | 'whip stitch' | 'mattress';
+
+/**
+ * One joined side pair: side `side` of piece `piece` is joined to side `toSide` of piece `to`
+ * (1-based side numbers, spec/project.md 2). A join-as-you-go piece lists the sides of its own last
+ * round it joined to earlier pieces; a seam piece lists the two sides it sews together. For a
+ * circle (one side), `point`/`toPoint` name the touch points joined.
+ */
+export interface PieceJoin {
+  piece: number;
+  side: number;
+  to: number;
+  toSide: number;
+  method: JoinMethod;
+  /** circles: the touch point joined (1-based) on `piece` / on `to` */
+  point?: number;
+  toPoint?: number;
+  /** through the back loops only (seams) */
+  blo?: boolean;
+  /** an `easing` join: the two sides offer different numbers of join points (≤ 10 % apart) */
+  easing?: boolean;
+}
+
+/** Layout hint of a piece (spec/project.md 1, 3): position in mm (x right, y down the page) and rotation in degrees (clockwise on the page). */
+export interface PiecePlace { x: number; y: number; rot: number }
+
+/**
+ * A piece of a multi-piece pattern (spec/project.md 1). Ranges are inclusive and contiguous:
+ * pieces[i+1].firstRound = pieces[i].lastRound + 1, likewise for nodes.
+ */
+export interface Piece {
+  /** Equals the index in graph.pieces. */
+  id: number;
+  /** "Motif 3", "Seam 1", "Border" */
+  name: string;
+  role: PieceRole;
+  /** Name of the definition this piece is a copy of (`piece Square:`). */
+  def?: string;
+  firstRound: number;
+  lastRound: number;
+  /** -1 / -1 when the piece has no nodes */
+  firstNode: number;
+  lastNode: number;
+  place?: PiecePlace;
+  /** Colourway: the definition's colour key → the palette key this copy uses (`colours A=C B=A`). */
+  colors?: Record<string, string>;
+  /** The piece's declared outline (its definition's `shape:` / `shape-from:` headers; `from` is a global round index). */
+  shape?: ShapeDeclaration & { part?: 'half' | 'quarter' };
+  /** Sides this piece joins (join-as-you-go pieces, seams), see PieceJoin. */
+  joins?: PieceJoin[];
 }
 
 /** One colour of the palette (`colors:` header, notation.md 3.10). */
@@ -193,7 +265,21 @@ export type DiagnosticCode =
   | 'I_COUNT_UNVERIFIED'
   | 'I_REDUNDANT_TURN'
   /** Not in notation.md's list: the "info" for a trailing unworked turning chain in a row (3.3). */
-  | 'I_UNWORKED_TCH';
+  | 'I_UNWORKED_TCH'
+  /** spec/project.md: the two sides of a join offer different numbers of join points. */
+  | 'E_JOIN_MISMATCH'
+  /** spec/project.md: a piece / definition name that is not defined. */
+  | 'E_UNKNOWN_PIECE'
+  /** spec/project.md: a side number the piece does not have. */
+  | 'E_UNKNOWN_SIDE'
+  /** spec/project.md: a side that is already joined. */
+  | 'E_SIDE_JOINED_TWICE'
+  /** spec/project.md: joining to a piece that is made later. */
+  | 'E_JOIN_ORDER'
+  /** spec/project.md: a piece that is joined to nothing (info / warning). */
+  | 'W_PIECE_UNJOINED'
+  /** spec/project.md: a border (or a join) with no pieces to work round. */
+  | 'E_NO_ASSEMBLY';
 
 export interface Diagnostic {
   severity: Severity;
@@ -205,4 +291,6 @@ export interface Diagnostic {
   endCol: number;
   /** Graph round index (node.round) the diagnostic belongs to, when applicable. */
   round?: number;
+  /** Multi-piece patterns: the piece (or definition) the diagnostic belongs to, e.g. "Motif 3", "Square". */
+  piece?: string;
 }

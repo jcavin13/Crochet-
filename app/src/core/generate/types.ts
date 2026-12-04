@@ -16,8 +16,13 @@ export type Height = 'sc' | 'hdc' | 'dc' | 'tr';
 export type Plain = Height | 'dtr';
 
 /** A stitch the designer can emit. Clusters are `<legs>-<base> cl` (dcNtog with tag cluster). */
+/**
+ * `loop` (mandala rounds): 'fp' / 'bp' = worked around the post of the stitch below (relief),
+ * 'blo' = into the back loop only (a ridge). Absent = an ordinary stitch (every doily motif).
+ */
+export type Loop = 'fp' | 'bp' | 'blo';
 export type Stitch =
-  | { t: Plain }
+  | { t: Plain; loop?: Loop }
   | { t: 'cl'; base: 'dc' | 'tr'; legs: number }
   | { t: 'puff' }
   | { t: 'pc'; legs: number };
@@ -60,7 +65,7 @@ export type Op =
 
 /** One target a round leaves for the next (notation.md 3.3), per sector, in working order. */
 export type Entry =
-  | { kind: 'st'; type: Plain | 'puff' | 'popcorn'; cluster?: boolean }
+  | { kind: 'st'; type: Plain | 'puff' | 'popcorn'; cluster?: boolean; loop?: Loop }
   | { kind: 'sp'; len: number };
 
 export interface Iface {
@@ -74,7 +79,9 @@ export interface Iface {
 
 export type MotifId =
   | 'centre' | 'solid' | 'accent' | 'filler' | 'spokes' | 'mesh' | 'arches' | 'clusters' | 'puffs'
-  | 'vstitch' | 'shells' | 'petals' | 'fans' | 'picot';
+  | 'vstitch' | 'shells' | 'petals' | 'fans' | 'picot'
+  // mandala rounds (mandala/rounds.ts; not offered by the doily designer)
+  | 'ridge' | 'crunch' | 'moss' | 'relief' | 'popcorns' | 'scallops' | 'granny' | 'rim';
 
 export type ParamValue = number | string;
 /** Per-round parameters. A missing key means "auto" (chosen by the flatness solver). */
@@ -145,6 +152,11 @@ export interface DoilySpec {
   title?: string;
   /** Recorded in the header so a random design can be reproduced. */
   seed?: number;
+  /**
+   * 'mandala': dense mode — a solid round that needs chain spaces gets a moss round (`sc, ch 1`)
+   * first instead of a chain-loop mesh. Absent = doily.
+   */
+  mode?: 'doily' | 'mandala';
   /** Free text for the `notes:` header. */
   notes?: string;
 }

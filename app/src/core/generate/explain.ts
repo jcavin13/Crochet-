@@ -150,6 +150,14 @@ export function plainSentence(motif: string, prm: RoundParams, reps: number): st
     case 'petals': return `${n('base')}-cluster petals, ch ${n('gap')} inside, ch ${n('ch')} between`;
     case 'fans': return `${n('size')}-stitch ${n('form') === 'shell' ? 'shells' : 'scallops'}, ${Number(n('per')) * reps} around`;
     case 'picot': return `ch-${n('picot')} picots, ${n('fill')} sc each side, ch ${n('ch')} between`;
+    case 'ridge': return `${n('st')} in back loops, ${n('inc')} increases per repeat`;
+    case 'crunch': return `sc and ${n('tall')} alternating, ${n('inc')} increases per repeat`;
+    case 'moss': return `sc, ch ${n('ch')} — ${Number(n('per')) * reps} around`;
+    case 'relief': return `${n('st')} with fp${n('post')} ribs, ${Number(n('per')) * reps} around, ${n('inc')} increases per repeat`;
+    case 'popcorns': return `${({ pc: 'popcorns', bobble: 'bobbles', puff: 'puffs' } as Record<string, string>)[String(n('kind'))] ?? n('kind')}, ch ${n('ch')} between, ${Number(n('per')) * reps} around`;
+    case 'scallops': return `${n('size')}-stitch ${n('form') === 'pointed' ? 'pointed' : 'rounded'} petals${Number(n('ch')) ? `, ch ${n('ch')} between` : ''}, ${Number(n('per')) * reps} around`;
+    case 'granny': return `${n('size')}-dc groups, ch ${n('ch')} between, ${Number(n('per')) * reps} around`;
+    case 'rim': return 'inc' in prm && prm.inc !== undefined ? `sc in every stitch, ${n('inc')} increases per repeat` : `sc, ${n('fill')} per chain into the loops`;
     case 'solid': case 'filler': case 'accent':
       return 'inc' in prm && prm.inc !== undefined
         ? `${n('st')} in every stitch, ${n('inc')} increases per repeat${motif === 'accent' ? `, ${n('per')} ${n('kind')} per repeat` : ''}`

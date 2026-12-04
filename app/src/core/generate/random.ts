@@ -58,6 +58,8 @@ export const GRAMMAR: Record<MotifId, W> = {
   fans: { mesh: 2, solid: 1, filler: 0.5, spokes: 1 },
   filler: { mesh: 2, spokes: 1.5, shells: 1, solid: 1, accent: 1 },
   picot: { mesh: 1 },
+  // mandala rounds: the doily sampler never draws them (mandala/random.ts has its own grammar)
+  ridge: {}, crunch: {}, moss: {}, relief: {}, popcorns: {}, scallops: {}, granny: {}, rim: {},
 };
 
 function pick<T extends string>(rnd: () => number, w: Partial<Record<T, number>>): T {

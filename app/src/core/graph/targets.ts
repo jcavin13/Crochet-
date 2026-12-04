@@ -23,7 +23,17 @@ export type Entry = (
   | { kind: 'rowEnd'; node: number; row: number }
   /** an unused loop of the foundation chain */
   | { kind: 'base'; node: number }
-) & { corner?: boolean; side?: number };
+  /**
+   * the join between two pieces on an assembly's outline (spec/project.md 3): `node` is the join
+   * stitch (a join-as-you-go slip stitch or a seam's end stitch)
+   */
+  | { kind: 'join'; node: number }
+) & {
+  corner?: boolean;
+  side?: number;
+  /** an inward corner of an assembly's outline (also `corner`) */
+  inner?: boolean;
+};
 
 /** Does this node count as a stitch (and so is a target for the next round)? (3.3 / 3.8) */
 export function nodeCounts(n: Node): boolean {
@@ -65,7 +75,13 @@ export function entryMatches(e: Entry, unit: Unit, nodes: readonly Node[], space
     case 'rowEnd':
       return e.kind === 'rowEnd';
     case 'corner':
-      return !!e.corner;
+      return !!e.corner && !e.inner;
+    case 'innerCorner':
+      return !!e.inner;
+    case 'join':
+      return e.kind === 'join';
+    case 'all':
+      return true;
     case 'stname': {
       if (e.kind !== 'stitch') return false;
       const n = nodes[e.node];
@@ -88,6 +104,7 @@ export function entryAnchor(e: Entry): Anchor {
     case 'space': return { space: e.space };
     case 'rowEnd': return { node: e.node, part: 'side' };
     case 'base': return { node: e.node, part: 'base' };
+    case 'join': return { node: e.node };
   }
 }
 
@@ -182,7 +199,7 @@ export function perimeterTargets(nodes: readonly Node[], spaces: readonly Space[
  * Target list of round `r` (a border round) with its corners marked: one per corner the round
  * worked into (`inputCorners`, the anchors of the corners of the list round r worked).
  */
-export function cornerTargets(nodes: readonly Node[], spaces: readonly Space[], r: number, R: RoundLike, inputCorners: readonly Anchor[]): Entry[] {
+export function cornerTargets(nodes: readonly Node[], spaces: readonly Space[], r: number, R: RoundLike, inputCorners: readonly Anchor[], innerKeys?: ReadonlySet<string>): Entry[] {
   const list = buildTargets(nodes, spaces, r, R.first, R.last);
   if (R.first < 0) return list;
   const pos = new Map<string, number>();
@@ -198,7 +215,7 @@ export function cornerTargets(nodes: readonly Node[], spaces: readonly Space[], 
     const lo = group[0], hi = group[group.length - 1];
     const inside = spaces.filter((s) => s.round === r && s.kind === 'chsp' && s.chains.length > 0 && s.chains[0] > lo && s.chains[s.chains.length - 1] < hi);
     const k = inside.length ? pos.get(`s${inside[Math.floor((inside.length - 1) / 2)].id}`) : pos.get(`n${group[Math.floor(group.length / 2)]}`);
-    if (k !== undefined) list[k] = { ...list[k], corner: true };
+    if (k !== undefined) list[k] = innerKeys?.has(key) ? { ...list[k], corner: true, inner: true } : { ...list[k], corner: true };
   }
   return list;
 }
@@ -212,6 +229,8 @@ export function borderLists(g: Graph): Map<number, Entry[]> {
   for (let r = 1; r < g.rounds.length; r++) {
     const prev = g.rounds[r - 1];
     const R = g.rounds[r];
+    // a new piece starts a new yarn (spec/project.md 1): its first round is not worked round the piece before
+    if (R.piece !== prev.piece) continue;
     let list: Entry[] | undefined;
     if (prev.kind === 'row' && R.kind === 'round') {
       list = perimeterTargets(g.nodes, g.spaces, g.rounds, r - 1);
@@ -252,5 +271,11 @@ export function unitNoun(unit: Unit, usName: (t: string) => string): string {
       return 'row end';
     case 'corner':
       return 'corner';
+    case 'innerCorner':
+      return 'inner corner';
+    case 'join':
+      return 'join';
+    case 'all':
+      return 'stitch or space';
   }
 }
