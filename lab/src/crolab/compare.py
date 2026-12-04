@@ -106,11 +106,12 @@ def network_diff(cur: dict, ref: dict) -> list[str]:
 #: a spring network is multistable, so last-bit differences between CPUs / BLAS builds grow into
 #: differences of a few 1e-3 in A and W (seen on GitHub's runners). These bounds are well inside
 #: the cross-sim agreement tolerance (sim_config agree_abs = 0.12) and far from any class change.
-METRIC_ABS = {"A": 0.03, "W": 0.03,
-              # per-region report of outline extras (crolab.regions): classes exact, measures loose
-              "curl": 0.03, "wave": 0.1, "pull": 0.03, "excess": 0.02, "lift": 0.1, "perCorner": 0.3,
-              # project records (crolab.regions.project_report): verdicts exact, measures loose
-              "gap": 0.05, "strain": 0.03, "mismatch": 0.005}
+METRIC_ABS = {"A": 0.03, "W": 0.03}
+#: Continuous diagnostics of the per-region and per-join reports (crolab.regions): read off one
+#: relaxed state, they differ between CPUs by more than any useful tolerance (a border corner's
+#: lift was 0.02 on one GitHub runner and 0.29 on another; a side's wave 0.12 vs 0.25) while the
+#: verdicts derived from them stay the same. They are NOT compared; the classes are, exactly.
+DIAGNOSTICS = frozenset({"curl", "wave", "pull", "excess", "lift", "perCorner", "gap", "strain", "mismatch"})
 METRIC_REL = {"Rg": 0.02, "outer_radius": 0.02}
 
 
