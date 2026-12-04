@@ -199,5 +199,5 @@
   .bk-colchip { min-height: 40px; }
   .bk-swatch input[type="color"] { height: var(--tap); }
   .bk-page .ui-select, .bk-layer__opts .ui-select { min-height: var(--tap); }
-  .bk-page summary { padding-block: 11px; cursor: pointer; }
+  .bk-page summary, .bk-page .bk-section > summary { padding-block: 11px; cursor: pointer; }
 }

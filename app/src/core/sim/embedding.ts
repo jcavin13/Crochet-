@@ -14,6 +14,7 @@ import type { Graph } from '../graph';
 import { analyzeFlatness } from '../flatness';
 import { simConfig as defaultConfig, type SimConfig } from '../params';
 import { countsAsStitch, roundNodeIds, type Network } from './network';
+import { applyRigid, fitRigid, placeRigid, type Rigid } from './project';
 
 const TAU = 2 * Math.PI;
 
@@ -68,6 +69,7 @@ export function referenceEmbedding(net: Network, uptoRound?: number, config: Sim
     for (let i = 0; i < n; i++) if (inc[i] && pr.hasQ[i]) put(i, pr.qx[i], pr.qy[i]);
     const o = net.outline;
     if (o) for (let i = 0; i < n; i++) if (inc[i] && !placed[i] && o.has[i]) put(i, o.qx[i], o.qy[i]);
+    projectPieceLayouts(net, inc, P, placed, config);
   } else if (net.outline) {
     kind = 'outline';
     const o = net.outline;
@@ -321,6 +323,66 @@ function standingLoops(net: Network, inc: Uint8Array, P: Float64Array, placed: U
         last = i;
       } else last = -1;
     }
+  }
+}
+
+/**
+ * E6b pieces of a project without an assembled reference (circles, motifs whose outline is not
+ * detected): the piece's own reference embedding (E1–E5 on its standalone network), put into the
+ * assembly frame by its join points — each join node's (or, when the node is not in the piece's view,
+ * the nearest earlier node's) local position paired with the positions of its anchors in pieces
+ * already placed: two or more pairs → least-squares rigid fit; one pair → turned so that the join
+ * point faces away from the other piece's centroid and moved onto it; none → its `place`, else to the
+ * right of everything placed (20 mm gap). Pieces in order; nodes already placed keep their positions.
+ */
+function projectPieceLayouts(net: Network, inc: Uint8Array, P: Float64Array, placed: Uint8Array, config: SimConfig) {
+  const pr = net.project!;
+  const n = net.nNodes;
+  for (const pn of pr.nets) {
+    if (!pn) continue;
+    const ids = pn.view.nodes;
+    if (ids.some((gid) => pr.hasQ[gid])) continue;
+    const E = referenceEmbedding(pn.net, undefined, config).P;
+    const loc = (l: number): [number, number] | null => (Number.isNaN(E[2 * l]) ? null : [E[2 * l], E[2 * l + 1]]);
+    const piece = pr.pieces[pn.piece];
+    const A: [number, number][] = [], B: [number, number][] = [], other: number[] = [];
+    for (let i = piece.firstNode; i <= piece.lastNode; i++) {
+      let j = i;
+      while (j >= piece.firstNode && !pn.view.local.has(j)) j--;
+      if (j < piece.firstNode) continue;
+      const q = loc(pn.view.local.get(j)!);
+      if (!q) continue;
+      for (const p of net.anchors[i]) {
+        if (p >= n || pr.pieceOf[p] === pn.piece || !placed[p] || !inc[p]) continue;
+        A.push(q); B.push([P[2 * p], P[2 * p + 1]]); other.push(pr.pieceOf[p]);
+      }
+    }
+    let cx = 0, cy = 0, k = 0;
+    ids.forEach((_, l) => { const q = loc(l); if (q) { cx += q[0]; cy += q[1]; k++; } });
+    if (!k) continue;
+    cx /= k; cy /= k;
+    let T: Rigid;
+    if (A.length >= 2) T = fitRigid(A, B, false);
+    else if (A.length === 1) {
+      let ox = 0, oy = 0, m = 0;
+      for (let p = 0; p < n; p++) if (placed[p] && inc[p] && pr.pieceOf[p] === other[0]) { ox += P[2 * p]; oy += P[2 * p + 1]; m++; }
+      ox /= m || 1; oy /= m || 1;
+      const a0 = Math.atan2(A[0][1] - cy, A[0][0] - cx), a1 = Math.atan2(oy - B[0][1], ox - B[0][0]);
+      const c = Math.cos(a1 - a0), sn = Math.sin(a1 - a0);
+      T = { c, s: sn, tx: B[0][0] - (c * A[0][0] - sn * A[0][1]), ty: B[0][1] - (sn * A[0][0] + c * A[0][1]), flip: false, tz: 0 };
+    } else if (piece.place) T = placeRigid(null, [cx, cy], piece.place);
+    else {
+      let xmax = -Infinity, ymid = 0, m = 0, xmin = Infinity;
+      for (let p = 0; p < n; p++) if (placed[p] && inc[p]) { xmax = Math.max(xmax, P[2 * p]); ymid += P[2 * p + 1]; m++; }
+      ids.forEach((_, l) => { const q = loc(l); if (q) xmin = Math.min(xmin, q[0]); });
+      T = m ? { c: 1, s: 0, tx: xmax - xmin + 20, ty: ymid / m - cy, flip: false, tz: 0 } : { c: 1, s: 0, tx: 0, ty: 0, flip: false, tz: 0 };
+    }
+    ids.forEach((gid, l) => {
+      const q = loc(l);
+      if (!q || !inc[gid] || placed[gid]) return;
+      const [x, y] = applyRigid(T, q[0], q[1]);
+      P[2 * gid] = x; P[2 * gid + 1] = y; placed[gid] = 1;
+    });
   }
 }
 
