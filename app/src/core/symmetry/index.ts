@@ -192,18 +192,14 @@ function mirrorCentres(c: Ctx, r: number, p: number, okPrev: (q: number, cq: num
 interface Tok { id: number; parts: { base: string; tls: string; deltas: string } }
 
 /** Own-structure tokens: element label + (repaired) target labels + how far each leg advances. */
-function defectTokens(c: Ctx, r: number, repaired: string[][], removed: Set<number>[], intern: Interner): Tok[] {
+function defectTokens(c: Ctx, r: number, repaired: string[][], intern: Interner): Tok[] {
   const el = c.seqs[r].elems;
-  // positions as if the surplus items found in lower rounds were not there (an extra stitch in one
-  // repeat must not make the next round look displaced)
-  const at = (q: number, pos: number) => { let k = 0; for (const x of removed[q] ?? []) if (x < pos) k++; return pos - k; };
-  const len = (q: number) => c.L[q] - (removed[q]?.size ?? 0);
   const last = new Map<number, number>();
   // last leg position per round, cyclically: start from the final anchored element
   for (let i = el.length - 1; i >= 0; i--) {
     for (let k = el[i].legs.length - 1; k >= 0; k--) {
       const l = el[i].legs[k];
-      if (l.round >= 0 && l.pos >= 0 && !last.has(l.round)) last.set(l.round, at(l.round, l.pos));
+      if (l.round >= 0 && l.pos >= 0 && !last.has(l.round)) last.set(l.round, l.pos);
     }
   }
   return el.map((e) => {
@@ -213,11 +209,10 @@ function defectTokens(c: Ctx, r: number, repaired: string[][], removed: Set<numb
     }).join(',');
     const deltas = e.legs.map((l) => {
       if (l.round < 0 || l.pos < 0) return 'R';
-      const Lq = len(l.round);
-      const pos = at(l.round, l.pos);
+      const Lq = c.L[l.round];
       const prev = last.get(l.round);
-      last.set(l.round, pos);
-      return prev === undefined ? '?' : `${l.round === r - 1 ? '' : `q${l.round}:`}${mod(pos - prev, Lq)}`;
+      last.set(l.round, l.pos);
+      return prev === undefined ? '?' : `${l.round === r - 1 ? '' : `q${l.round}:`}${mod(l.pos - prev, Lq)}`;
     }).join(',');
     const parts = { base: e.base, tls, deltas };
     return { id: intern.id(`${parts.base}|${tls}|${deltas}`), parts };
@@ -278,13 +273,6 @@ function blocks(t: number[], p: number): BlockResult | null {
   return best2;
 }
 
-/** "dc, ch 1, dc, dc" → "dc, ch 1, 2 dc". */
-function fmt(h: string[]): string {
-  const runs: [string, number][] = [];
-  for (const x of h) { const last = runs[runs.length - 1]; if (last && last[0] === x) last[1]++; else runs.push([x, 1]); }
-  return runs.map(([x, k]) => (k > 1 ? `${k} ${x}` : x)).join(', ');
-}
-
 function describeDiff(seg: Tok[], ref: Tok[], humanSeg: string[], humanRef: string[]): string {
   if (seg.length === ref.length) {
     for (let i = 0; i < seg.length; i++) {
@@ -310,6 +298,11 @@ function describeDiff(seg: Tok[], ref: Tok[], humanSeg: string[], humanRef: stri
     }
     return 'one repeat is worked differently';
   }
+  const fmt = (h: string[]) => {
+    const runs: [string, number][] = [];
+    for (const x of h) { const last = runs[runs.length - 1]; if (last && last[0] === x) last[1]++; else runs.push([x, 1]); }
+    return runs.map(([x, k]) => (k > 1 ? `${k} ${x}` : x)).join(', ');
+  };
   return seg.length > ref.length
     ? `one repeat has ${seg.length - ref.length} extra item${seg.length - ref.length > 1 ? 's' : ''} (${fmt(humanSeg)} where the others have ${fmt(humanRef)})`
     : `one repeat is short by ${ref.length - seg.length} item${ref.length - seg.length > 1 ? 's' : ''} (${fmt(humanSeg)} where the others have ${fmt(humanRef)})`;
@@ -422,7 +415,6 @@ function analyzeSingle(graph: Graph): SymmetryReport {
 
   // ---- defects
   const repaired: string[][] = S.rounds.map((r) => r.elems.map((e) => e.base));
-  const removed: Set<number>[] = S.rounds.map(() => new Set<number>());
   const defects: SymmetryDefect[] = [];
   const near: (number | undefined)[] = new Array(nR).fill(undefined);
   const dIntern = new Interner();
@@ -430,15 +422,12 @@ function analyzeSingle(graph: Graph): SymmetryReport {
   for (let r = 0; r < nR; r++) {
     const L = c.L[r];
     if (!L) continue;
-    const toks = defectTokens(c, r, repaired, removed, dIntern);
+    const toks = defectTokens(c, r, repaired, dIntern);
     const t = toks.map((x) => x.id);
-    // the order this round "should" have: what the piece had below it, else the next round's own
-    // order — or, when a stray item here also breaks the next round's repeat (its anchors), the own
-    // order of the first round above that repeats at all
+    // the order this round "should" have: what the piece had below it, else the next round's own order
     const cands: number[] = [];
     if (cumBefore > 1) cands.push(cumBefore);
-    const above = own.findIndex((o, q) => q > r && c.L[q] > 0 && o > 1);
-    if (above === r + 1 || (above > r + 1 && cumBefore <= 1)) cands.push(gcd(own[above], cumBefore || own[above]));
+    if (r + 1 < nR && own[r + 1] > 1) cands.push(gcd(own[r + 1], cumBefore || own[r + 1]));
     let ownT = 1;
     for (const n of divisorsDesc(L)) {
       let ok = true;
@@ -460,8 +449,6 @@ function analyzeSingle(graph: Graph): SymmetryReport {
         const badLen = b.bad.reduce((a, x) => a + x.len, 0);
         if (b.bad.length === 0 || b.bad.length > maxBad || b.good < n - 2 * maxBad || badLen > b.bad.length * (2 * p + 2)) continue;
         const el = S.rounds[r].elems;
-        // only surplus: n whole copies and a few items between them (an extra stitch, not a changed one)
-        const surplus = b.good === n && badLen === L - n * p && b.bad.every((x) => x.len < p);
         const nodes: number[] = [];
         let msgs: string[] = [];
         let stA = Infinity, stB = -Infinity;
@@ -493,11 +480,6 @@ function analyzeSingle(graph: Graph): SymmetryReport {
           const refToks = Array.from({ length: p }, (_, j) => toks[(goodStart + j) % L]);
           const refHuman = Array.from({ length: p }, (_, j) => el[(goodStart + j) % L].human);
           // align the bad segment to the word when it is a substitution of a whole copy
-          if (surplus) {
-            idx.forEach((i) => removed[r].add(i));
-            msgs.push(`there ${seg.len > 1 ? 'are' : 'is'} ${seg.len} extra item${seg.len > 1 ? 's' : ''} (${fmt(idx.map((i) => el[i].human))}) between two repeats`);
-            continue;
-          }
           let segToks = idx.map((i) => toks[i]);
           let segHuman = idx.map((i) => el[i].human);
           let refT = refToks, refH = refHuman;
