@@ -734,8 +734,25 @@ def detect_stadium(g: Graph) -> bool:
     return False
 
 
+def _declared_shape(g: Graph):
+    """`graph.shape` (notation.md 3.11), the pattern's declared outline, or None."""
+    return (g.pattern.get("graph") or {}).get("shape")
+
+
 def detect_polygon(g: Graph):
-    """(n, from, groups) of a polygon worked from the centre, or None (corners.ts `detectPolygon`)."""
+    """(n, from, groups) of a polygon worked from the centre, or None (corners.ts `detectPolygon`).
+    With a declared shape (`graph.shape`): guided mode (`guided_polygon`), else the unguided rules."""
+    decl = _declared_shape(g)
+    if decl is not None:
+        if decl["n"] < 3 or decl.get("rect") or detect_stadium(g):
+            return None
+        res = guided_polygon(g, decl["n"], frm=decl.get("from"))
+        return res["info"] if res["info"] is not None else detect_polygon_unguided(g)
+    return detect_polygon_unguided(g)
+
+
+def detect_polygon_unguided(g: Graph):
+    """The detector without a declaration (corners.ts `detectPolygonUnguided`)."""
     rounds = g.rounds
     if len(rounds) < 3 or any(r["kind"] == "row" for r in rounds):
         return None
@@ -772,6 +789,151 @@ def detect_polygon(g: Graph):
     return n, frm, groups
 
 
+# ---- guided mode (corners.ts `guidedPlaces`, `guidedRound`, `guidedPolygon`) -----------------------
+def _counting_ids(g: Graph, k: int) -> list:
+    R = g.rounds[k] if 0 <= k < len(g.rounds) else None
+    if R is None or R["first"] < 0:
+        return []
+    return [i for i in range(R["first"], R["last"] + 1) if _node_counts(g.nodes[i]) and g.nodes[i]["type"] != "slst"]
+
+
+def guided_places(g: Graph, k: int, corner):
+    """Places of round k: (key, ids, mass, pos, cont) in working order, and the counting total."""
+    ids = _counting_ids(g, k)
+    at = {i: q for q, i in enumerate(ids)}
+    by: dict = {}
+    order: list = []
+    for i in ids:
+        a = _sole_anchor(g.nodes[i])
+        if a is None:
+            continue
+        if "space" in a:
+            if g.spaces[a["space"]]["kind"] == "ring":
+                continue
+        elif g.nodes[a["node"]]["round"] == k:
+            continue
+        key = anchor_key(a)
+        if key not in by:
+            by[key] = []
+            order.append(key)
+        by[key].append(i)
+    chsp = {c for s in g.spaces if s["round"] == k and s["kind"] == "chsp" for c in s["chains"]}
+    places = []
+    for key in order:
+        lst = by[key]
+        lo, hi = lst[0], lst[-1]
+        inside = sum(1 for i in range(lo + 1, hi) if i in chsp)
+        mass = len(lst) - 1 + inside
+        places.append({"key": key, "ids": lst, "mass": mass, "pos": (at.get(lo, 0) + at.get(hi, 0)) / 2,
+                       "cont": mass >= 1 and corner is not None and key in corner})
+    return places, len(ids)
+
+
+def _gap_error(pos, total, n) -> float:
+    if len(pos) != n:
+        return math.inf
+    p = sorted(pos)
+    want = total / n
+    worst = 0.0
+    for j in range(n):
+        gap = p[j + 1] - p[j] if j + 1 < n else p[0] + total - p[n - 1]
+        worst = max(worst, abs(gap - want))
+    return worst
+
+
+def _even_ok(pos, total, n) -> bool:
+    return _gap_error(pos, total, n) <= max(1.5, 0.3 * (total / n))
+
+
+def guided_round(g: Graph, k: int, n: int, corner, strict=False, even=True):
+    places, total = guided_places(g, k, corner)
+    cand = [p for p in places if p["mass"] >= 1]
+    if len(cand) < n or not total:
+        return None
+
+    def score(p):
+        return p["mass"] + (1000 if p["cont"] else 0)
+    ranked = sorted(cand, key=lambda p: (-score(p), p["pos"]))
+    nxt = score(ranked[n]) if len(ranked) > n else -math.inf
+    if not score(ranked[n - 1]) > nxt:
+        return None
+    chosen = ranked[:n]
+    if strict and any(p["cont"] for p in chosen):
+        return None
+    if even and not _even_ok([p["pos"] for p in chosen], total, n):
+        return None
+    return sorted(chosen, key=lambda p: p["ids"][0])
+
+
+def _corner_keys_of(g: Graph, k: int, groups) -> set:
+    out = set()
+    for p in groups:
+        lo, hi = p["ids"][0], p["ids"][-1]
+        for i in range(lo, hi + 1):
+            out.add(f"n{i}")
+        for s in g.spaces:
+            if s["round"] == k and s["kind"] == "chsp" and s["chains"] and s["chains"][0] > lo and s["chains"][-1] < hi:
+                out.add(f"s{s['id']}")
+    return out
+
+
+def _carry_keys(g: Graph, k: int, prev: set) -> set:
+    out = set()
+    R = g.rounds[k]
+    if R["first"] < 0:
+        return out
+    for i in range(R["first"], R["last"] + 1):
+        nd = g.nodes[i]
+        if not _node_counts(nd) or nd["type"] == "slst":
+            continue
+        if any(anchor_key(a) in prev for a in nd["into"]):
+            out.add(f"n{i}")
+    return out
+
+
+def guided_accepts(found: int, span: int) -> bool:
+    return found >= 1 and 3 * found >= span
+
+
+def guided_polygon(g: Graph, n: int, frm=None, even=True) -> dict:
+    """{info: (n, from, groups) | None, found, missing}: corners.ts `guidedPolygon` (problem text omitted)."""
+    rounds = g.rounds
+    none = {"info": None, "found": [], "missing": []}
+    if len(rounds) < 2 or any(r["kind"] == "row" for r in rounds):
+        return none
+
+    def is_round(k):
+        return k >= 1 and rounds[k]["kind"] == "round" and rounds[k]["first"] >= 0
+    start = frm if frm is not None and frm >= 1 else -1
+    if start < 0:
+        for k in range(1, len(rounds)):
+            if is_round(k) and guided_round(g, k, n, None, strict=True, even=even):
+                start = k
+                break
+    if start < 0:
+        start = next((k for k in range(len(rounds)) if is_round(k)), -1)
+    if start < 0:
+        return none
+    groups: dict = {}
+    found, missing = [], []
+    corner = None
+    for k in range(start, len(rounds)):
+        if not is_round(k):
+            corner = None
+            continue
+        gs = guided_round(g, k, n, corner, even=even)
+        if gs:
+            groups[k] = [p["ids"] for p in gs]
+            found.append(k)
+            corner = _corner_keys_of(g, k, gs)
+        else:
+            missing.append(k)
+            corner = _carry_keys(g, k, corner) if corner is not None else None
+    if not guided_accepts(len(found), len(found) + len(missing)):
+        return {"info": None, "found": found, "missing": missing}
+    return {"info": (n, start, groups), "found": found, "missing": missing}
+
+
 def even_heights(g: Graph, r: int, h) -> bool:
     lo, hi = math.inf, 0.0
     for i in _round_ids(g, r):
@@ -788,13 +950,16 @@ def polygon_runs(g: Graph, c=None, h=None):
     if info is None:
         return None
     n, frm, dgroups = info
+    decl = _declared_shape(g)
+    declared = decl is not None and guided_polygon(g, decl["n"], frm=decl.get("from"))["info"] is not None
     nR = len(g.rounds)
     cache: dict = {}
 
     def groups_of(k):
         if k in cache:
             return cache[k]
-        gs = dgroups.get(k) or corner_groups(g, k)
+        # a declared shape (guided detection): only its own corners; a round without them is carried
+        gs = dgroups.get(k) or ([] if declared else corner_groups(g, k))
         if len(gs) != n:
             gs = None
             prev = groups_of(k - 1) if k > 0 and k - 1 >= frm else None

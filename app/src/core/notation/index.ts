@@ -7,12 +7,17 @@
  *   formatDiagnostic(d, file?)  → "file:line:col severity CODE message"
  */
 import { compile } from '../graph/compile';
+import { shapeVerdict } from '../flatness/corners';
 import type { Diagnostic, Pattern } from '../graph/types';
 import type { PatternAst } from './ast';
 import { parse } from './parser';
 
 export type * from './ast';
 export { parse, KNOWN_HEADERS } from './parser';
+export { parsePalette, parseShape, parseShapeFrom, paletteKey, colorLabel, shapeWord, COLOR_KEY_RE, SHAPE_SIDES } from './headers';
+export type { ShapeDecl } from './headers';
+export { migrateColorComments, setHeader } from './migrate';
+export type { ColorMigration } from './migrate';
 export type { ParseResult } from './parser';
 export { print } from './printer';
 export type { PrintOptions } from './printer';
@@ -32,6 +37,15 @@ export interface CompilePatternResult {
 export function compilePattern(text: string): CompilePatternResult {
   const p = parse(text);
   const c = compile(p.ast, { notation: text });
+  // a shape: declaration the stitches do not bear out (notation.md 3.11): say so at the header
+  if (c.pattern?.graph.shape) {
+    const v = shapeVerdict(c.pattern.graph);
+    const h = p.ast.headers.find((x) => x.key === 'shape');
+    if (v.problem && h) {
+      c.diagnostics.push({ severity: 'warning', code: 'W_SHAPE', ...h.span,
+        message: `${v.problem}, so the flatness check, chart and 3D view judge it as ${v.shape === 'circle' ? 'a circle' : `a ${v.name} (detected)`} — check the corners or the shape: header.` });
+    }
+  }
   const diagnostics = sortDiagnostics([...p.diagnostics, ...c.diagnostics]);
   const hasError = diagnostics.some((d) => d.severity === 'error');
   return { pattern: hasError ? undefined : c.pattern, ast: p.ast, diagnostics };

@@ -13,6 +13,7 @@ import {
 } from '@/core/counter';
 import type { Pattern } from '@/core/graph';
 import { ChartView } from '@/features/chart/ChartView';
+import { yarnColorsOf, YARN_FALLBACK } from '@/core/chart';
 import { click, useKeys, useReducedMotion, useTapSwipe, useWakeLock, vibrate, vibrateSupported } from './device';
 import { NotationLine } from './NotationLine';
 import { DEFAULT_PREFS, PREFS_KEY, progressKey, writeIndexEntry, type CounterPrefs } from './persist';
@@ -131,6 +132,7 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
   const yChoice = useYarnFor(yParams);
   const yarnRes = useMemo(() => resolveYarn(yParams, yChoice.spec), [yParams, yChoice.spec]);
   const yarnLengths = useMemo(() => nodeLengths(graph, yParams, yarnRes), [graph, yParams, yarnRes]);
+  const yarnColors = useMemo(() => yarnColorsOf(pattern), [pattern]);
   const yarnLeft = useMemo(() => remainingFromLengths(graph, yarnLengths, nodeIndex, yarnRes), [graph, yarnLengths, nodeIndex, yarnRes]);
   const ballM = (yarnRes.ballGrams * yarnRes.metersPer100g) / 100;
   const yarnHeadsUp = !finished && yarnLeft.nextBreak && (yarnLeft.nextBreak.metersUntil <= 0.15 * ballM || yarnLeft.nextBreak.round <= pos.round + 1)
@@ -226,8 +228,16 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
       uptoRound={big ? undefined : Math.min(curRound + 1, graph.rounds.length - 1)}
       onNodeClick={(nid) => { if (nid !== nodeIndex) setJumpTarget(nid); }}
       className="ctr-chart__view"
+      yarn={yarnColors}
     />
   );
+
+  // colours (notation.md 3.10): the yarn of the current step, a change step, yarn left per colour
+  const palette = pattern.meta.palette ?? [];
+  const hexOf = (k?: string) => palette.find((e) => e.key === k)?.hex ?? YARN_FALLBACK;
+  const nameOf = (k?: string) => { const e = palette.find((x) => x.key === k); return e && e.name !== k ? `${k} ${e.name}` : k ?? ''; };
+  const curColor = step?.color;
+  const change = checkpoint === null ? step?.colorChange : undefined;
 
   const wakeLabel = wake === 'unsupported' ? 'Keep screen on (not supported in this browser)' : wake === 'on' ? 'Screen stays on (tap to allow sleep)' : wake === 'denied' ? 'Keep screen on (the browser refused; tap to retry)' : 'Keep screen on';
 
@@ -286,6 +296,7 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
             <div className="ctr-meta">
               <span>{finished ? 'all rounds done' : `${shownDone} / ${R?.stitchCount ?? 0} sts`}</span>
               {repeat && !finished && checkpoint === null && <span className="ctr-rep">repeat {repeat.index} of {repeat.total}</span>}
+              {curColor && !finished && <span className="ctr-colour" title={`Working in ${nameOf(curColor)}`}><i style={{ background: hexOf(curColor) }} aria-hidden="true" />{nameOf(curColor)}</span>}
             </div>
             <div className="ctr-piece" role="progressbar" aria-label="Whole piece" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pos.pieceFraction * 100)}>
               <span style={{ width: `${pos.pieceFraction * 100}%` }} />
@@ -297,6 +308,13 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
             {!finished && (
               <div className="ctr-yarn" title={`Likely ${formatRange(yarnLeft.net.metersLow, yarnLeft.net.metersHigh, yChoice.units)} (${yarnRes.status} estimate)`}>
                 Yarn left to work: ≈ {formatLength(yarnLeft.net.meters, yChoice.units)} <span>({formatMass(yarnLeft.net.grams!, yChoice.units)})</span>
+                {yarnLeft.byColor && (
+                  <span className="ctr-yarn__colours">
+                    {Object.entries(yarnLeft.byColor).filter(([, m]) => m > 0).map(([k, m]) => (
+                      <span key={k}><i style={{ background: hexOf(k) }} aria-hidden="true" />{k === 'main' ? 'main' : k} {formatLength(m, yChoice.units)}</span>
+                    ))}
+                  </span>
+                )}
               </div>
             )}
           </div>
@@ -348,6 +366,12 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
           ) : (
             <>
               <p className="ctr-prev" aria-hidden="true">{prevS ? (prevS.round !== step?.round ? `${graph.rounds[prevS.round].label}: ${prevS.text}` : prevS.text) : ' '}</p>
+              {change && (
+                <p className="ctr-change" role="status">
+                  <i style={{ background: change.hex ?? YARN_FALLBACK }} aria-hidden="true" />
+                  <span>Change to <b>{change.key}</b>{change.name !== change.key ? ` (${change.name})` : ''}{change.at > step!.first ? ' during this step' : ''}</span>
+                </p>
+              )}
               <div className="ctr-now">
                 <p className={`ctr-now__text ${sizeClass(step?.text ?? '')}`} aria-live="polite">{keepTogether(step?.text ?? '')}</p>
               </div>
@@ -356,7 +380,7 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
                 {step?.into && granularity !== 'round' && <span>into {step.into}</span>}
                 {inStepDone > 0 && step && <span className="ctr-partial">{inStepDone} of {step.last - step.first + 1} done</span>}
               </p>
-              <p className="ctr-next" aria-hidden="true"><span className="ctr-next__k">then</span> {nextS ? `${nextLabel}${nextS.text}` : 'finish'}</p>
+              <p className="ctr-next" aria-hidden="true"><span className="ctr-next__k">then</span> {nextS ? `${nextLabel}${nextS.colorChange ? `${nextS.colorChange.text}, ` : ''}${nextS.text}` : 'finish'}</p>
               <p className="ctr-hint">Tap anywhere · swipe ← next · swipe → back</p>
             </>
           )}

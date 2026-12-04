@@ -237,3 +237,9 @@
   border: 1px dashed var(--border-strong);
 }
 .ch-toobig p { margin: 0; color: var(--ink-2); }
+
+/* yarn colours (notation.md 3.10): a soft halo of the yarn colour under each symbol */
+.ch-yarn path { fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-opacity: 0.9; }
+.ch-legend-yarn { list-style: none; margin: var(--s-2) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-3); }
+.ch-legend-yarn li { display: inline-flex; align-items: center; gap: var(--s-1); font-size: var(--fs-sm, 0.875rem); }
+.ch-yarnchip { display: inline-block; width: 1.1em; height: 0.8em; border-radius: 3px; border: 1px solid var(--ink-3, #7a6e5f); }

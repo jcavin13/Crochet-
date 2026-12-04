@@ -117,29 +117,29 @@ export const LAYERS: Record<LayerKind, LayerInfo> = {
   'shape-clusters': { kind: 'shape-clusters', label: 'Cluster corners', blurb: '`(3-dc cl, ch 3, 3-dc cl)` corners with solid sides.', stage: 'shape', circle: false, polygon: true, texture: 'cluster',
     params: [H(['hdc', 'dc']), { key: 'corner', label: 'Corner', values: ['cl-2', 'cl-3', 'cl-4', 'cl-5'], format: fmtCorner('cl') }, D({ key: 'fill', label: 'Stitches per stitch', values: [1, 1.5, 2], format: (v) => `${v}×` }, 1, 0.2)] },
 
-  granny: { kind: 'granny', sides: [3, 4, 5, 6, 8], alternate: true, label: 'Granny clusters', blurb: '3-dc groups in the spaces, `(3 dc, ch 2, 3 dc)` corners — one more group per side each round.', stage: 'body', circle: false, polygon: true, texture: 'cluster',
+  granny: { kind: 'granny', sides: [3, 4, 5, 6, 8], alternate: true, label: 'Granny clusters', blurb: '3-dc groups in the spaces, `(3 dc, ch 2, 3 dc)` corners — one more group per side each round (on an octagon the corners increase every other round).', stage: 'body', circle: false, polygon: true, texture: 'cluster',
     params: [H(['hdc', 'dc', 'tr']), D({ key: 'size', label: 'Stitches per group', values: [2, 3, 4] }, 3, 0.6), D({ key: 'between', label: 'Chains between groups', values: [0, 1, 2], format: (v) => (v ? `ch ${v}` : 'none') }, 1, 0.3), D({ key: 'corner', label: 'Corner chains', values: [1, 2, 3, 4, 5], format: (v) => `ch ${v}` }, 2, 0.2), D({ key: 'per', label: 'Spaces per group', values: [1, 2, 3], format: (v) => (Number(v) === 1 ? 'a group in every space' : `a group in every ${v === 2 ? 'other' : 'third'} space`) }, 1, 0.3), CORNERS] },
   solid: { kind: 'solid', label: 'Solid', blurb: 'One stitch in every stitch, the increases in the corners.', stage: 'body', circle: false, polygon: true, texture: 'solid',
     params: [H(), { key: 'corner', label: 'Corner', values: [...CHSP, ...STC], format: fmtCorner('st') }, D({ key: 'fill', label: 'Stitches per chain', values: [0, 0.5, 1, 1.5, 2], format: (v) => `${v}×` }, 1, 0.2), D({ key: 'adj', label: 'Adjust per side', values: [-1, 0], format: (v) => (Number(v) ? `${v} per side (worked together)` : 'none') }, 0, 0.35)] },
   ridge: { kind: 'ridge', label: 'Back-loop ridge', blurb: 'Solid, worked in back loops: a ridge on the right side.', stage: 'body', circle: false, polygon: true, texture: 'ridge',
     params: [H(['sc', 'hdc', 'dc'], 'Stitch', 'sc'), { key: 'corner', label: 'Corner', values: [...CHSP, ...STC], format: fmtCorner('st') }, D({ key: 'fill', label: 'Stitches per chain', values: [0, 0.5, 1, 1.5, 2], format: (v) => `${v}×` }, 1, 0.2), D({ key: 'adj', label: 'Adjust per side', values: [-1, 0], format: (v) => (Number(v) ? `${v} per side (worked together)` : 'none') }, 0, 0.35)] },
-  crunch: { kind: 'crunch', sides: [3, 4, 5, 6, 8], alternate: true, label: 'Alternating texture', blurb: 'sc and a taller stitch alternating along the sides (crunch stitch).', stage: 'body', circle: false, polygon: true, texture: 'solid',
+  crunch: { kind: 'crunch', sides: [3, 4, 5, 6, 8], alternate: true, label: 'Alternating texture', blurb: 'sc and a taller stitch alternating along the sides (crunch stitch; on an octagon the corners increase every other round).', stage: 'body', circle: false, polygon: true, texture: 'solid',
     params: [D({ key: 'tall', label: 'Tall stitch', values: ['hdc', 'dc'] }, 'hdc'), { key: 'corner', label: 'Corner', values: CHSP, format: fmtCorner('hdc') }, D({ key: 'fill', label: 'Stitches per chain', values: [0, 1, 2], format: (v) => `${v}×` }, 1, 0.2), D({ key: 'adj', label: 'Adjust per side', values: [-1, 0], format: (v) => (Number(v) ? `${v} per side (worked together)` : 'none') }, 0, 0.35), CORNERS] },
-  moss: { kind: 'moss', sides: [3, 4, 5, 6, 8], alternate: true, label: 'Moss', blurb: '`sc, ch 1` with each sc in a ch-1 space — the linen / moss stitch.', stage: 'body', circle: false, polygon: true, texture: 'mesh',
+  moss: { kind: 'moss', sides: [3, 4, 5, 6, 8], alternate: true, label: 'Moss', blurb: '`sc, ch 1` with each sc in a ch-1 space — the linen / moss stitch (on an octagon the corners increase every other round).', stage: 'body', circle: false, polygon: true, texture: 'mesh',
     params: [{ key: 'corner', label: 'Corner', values: ['1-1', '1-2', '1-3', '2-2', '2-3', '3-3', '3-4'], format: fmtCorner('sc') }, D({ key: 'ch', label: 'Chains between', values: [1, 2], format: (v) => `ch ${v}` }, 1, 0.3), CORNERS] },
   mesh: { kind: 'mesh', label: 'Filet mesh', blurb: '`dc, ch 1, sk 1` — an open grid.', stage: 'body', circle: false, polygon: true, texture: 'mesh',
     params: [H(['dc', 'tr']), D({ key: 'ch', label: 'Chains between', values: [1, 2], format: (v) => `ch ${v}` }, 1, 0.2), { key: 'corner', label: 'Corner', values: ['1-1', '1-2', '1-3', '2-2', '2-3', '3-2', '3-3', '4-3'], format: fmtCorner('dc') }] },
-  vstitch: { kind: 'vstitch', sides: [3, 4, 5, 6, 8], alternate: true, label: 'V-stitches', blurb: '`(dc, ch 1, dc)` along the sides.', stage: 'body', circle: false, polygon: true, texture: 'lace', hidesCorners: true,
+  vstitch: { kind: 'vstitch', sides: [3, 4, 5, 6, 8], alternate: true, label: 'V-stitches', blurb: '`(dc, ch 1, dc)` along the sides (on an octagon the corners increase every other round).', stage: 'body', circle: false, polygon: true, texture: 'lace', hidesCorners: true,
     params: [D({ key: 'gap', label: 'Chains inside the V', values: [1, 2], format: (v) => `ch ${v} inside` }, 1, 0.2), { key: 'corner', label: 'Corner', values: ['1-1', '1-2', '2-2', '2-3', '3-2', '3-3', '4-3'], format: fmtCorner('dc') }, D({ key: 'every', label: 'A V every', values: [2, 3], format: (v) => `${v} sts` }, 2, 0.3), CORNERS] },
   shells: { kind: 'shells', label: 'Shells', blurb: 'Shells of dc with sc between along the sides.', stage: 'body', circle: false, polygon: true, texture: 'lace',
     params: [D({ key: 'size', label: 'dc per shell', values: [3, 5, 7], format: (v) => `${v} dc` }, 5, 0.2), { key: 'corner', label: 'Corner', values: ['1-1', '1-2', '2-2', '3-2', '3-3', '4-2', '4-3', '5-3'], format: fmtCorner('dc') }] },
   'cluster-row': { kind: 'cluster-row', label: 'Cluster row', blurb: '`3-dc cl, ch 1` along the sides.', stage: 'body', circle: false, polygon: true, texture: 'cluster',
-    params: [D({ key: 'ch', label: 'Chains between', values: [1, 2], format: (v) => `ch ${v}` }, 1, 0.2), { key: 'corner', label: 'Corner', values: ['cl-1', 'cl-2', 'cl-3', 'cl-4', 'cl-5', '1-1', '1-2', '2-2', '3-2', '3-3', '4-3'], format: fmtCorner('dc') }] },
+    params: [D({ key: 'ch', label: 'Chains between', values: [1, 2], format: (v) => `ch ${v}` }, 1, 0.2), { key: 'corner', label: 'Corner', values: ['cl-1', 'cl-2', 'cl-3', 'cl-4', 'cl-5', '1-1', '1-2', '2-2', '3-2', '3-3', '4-3', '5-3', '6-3', '7-3'], format: fmtCorner('dc') }] },
   'puff-row': { kind: 'puff-row', label: 'Puff row', blurb: '`puff, ch 1` along the sides.', stage: 'body', circle: false, polygon: true, texture: 'cluster',
     params: [D({ key: 'ch', label: 'Chains between', values: [1, 2], format: (v) => `ch ${v}` }, 1, 0.2), { key: 'corner', label: 'Corner', values: ['1-1', '1-2', '2-1', '2-2', '3-2', '3-3', '4-2', '4-3'], format: fmtCorner('dc') }] },
   'bobble-row': { kind: 'bobble-row', sides: [3, 4, 6], label: 'Bobble row', blurb: 'Bobbles set into a solid sc round.', stage: 'body', circle: false, polygon: true, texture: 'cluster',
     params: [D({ key: 'every', label: 'Bobble every', values: [2, 3, 4], format: (v) => `${v} sts` }, 3, 0.2), { key: 'corner', label: 'Corner', values: ['1-2', '2-2', '1-3', '2-3', 'k3', 'k5'], format: fmtCorner('sc') }] },
-  lace: { kind: 'lace', sides: [3, 4, 5, 6, 8], alternate: true, label: 'Lace arches', blurb: '`sc, ch 3` arches along the sides — a lace round.', stage: 'body', circle: false, polygon: true, texture: 'lace',
+  lace: { kind: 'lace', sides: [3, 4, 5, 6, 8], alternate: true, label: 'Lace arches', blurb: '`sc, ch 3` arches along the sides — a lace round (on an octagon the corners increase every other round).', stage: 'body', circle: false, polygon: true, texture: 'lace',
     params: [D({ key: 'ch', label: 'Arch', values: [3, 4, 5], format: (v) => `ch ${v}` }, 3, 0.1), { key: 'corner', label: 'Corner', values: ['1-3', '1-5', '1-7', '2-5', '2-7'], format: fmtCorner('sc') }, CORNERS] },
 
   edge: { kind: 'edge', alternate: true, label: 'Plain edge', blurb: 'sc, hdc or dc in every stitch with ch-2 or ch-1 corners — the best edge for joining.', stage: 'edge', circle: true, polygon: true, texture: 'solid', joinable: true,
@@ -451,8 +451,9 @@ export function buildPolyRound(prev: Tok[], P: ParamSet, corner0: MItem[], sideF
     if (j < n - 1) doActs(ix, progs[j]!.acts);
     else doActs(headLen < 0 ? ix : ix.slice(0, headLen), headLen < 0 ? progs[j]!.acts : progs[j]!.acts.slice(0, headLen));
   }
-  if (pendingSt) return null; // would leave stitches unworked at the end
   R.mark();
+  // stitches passed at the very end of the round are skipped in words (else they read as unworked)
+  for (let k = 0; k < pendingSt; k++) R.skip('st');
   // spaces passed at the very end of the round are skipped in words (else they read as unworked)
   for (const len of pendingSp) R.skip({ sp: len });
   R.join();

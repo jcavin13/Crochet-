@@ -702,7 +702,8 @@ export function polygonRuns(g: Graph, c: ArrayLike<number>, h?: ArrayLike<number
   /** the round's corner groups: the detector's, else carried from the round below (cornerTargets' rule) */
   const groupsOf = (k: number): number[][] | null => {
     if (groupsAt.has(k)) return groupsAt.get(k)!;
-    let gs: number[][] | null = info.groups.get(k) ?? cornerGroups(g, k);
+    // a declared shape (guided detection): only its own corners; a round without them is carried
+    let gs: number[][] | null = info.groups.get(k) ?? (info.declared ? [] : cornerGroups(g, k));
     if (gs.length !== n) {
       gs = null;
       const prev = k > 0 && k - 1 >= info.from ? groupsOf(k - 1) : null;

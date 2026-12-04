@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { compilePattern } from '../notation';
+import { colorOf } from '../graph';
 import { estimateYarn } from '../yarn';
 import { paramSetById } from '../params';
 import {
@@ -31,7 +32,19 @@ function checkMotif(d: DesignResult, label: string) {
   // colours partition the rounds, yarn per colour sums to the net estimate
   expect(d.bands.length).toBe(d.pattern!.graph.rounds.length);
   for (const b of d.bands) expect(d.colors.some((c) => c.key === b.colorKey)).toBe(true);
-  const net = estimateYarn(d.pattern!, W === paramSetById(d.paramsId) ? W : paramSetById(d.paramsId)!).net.meters;
+  const P0 = paramSetById(d.paramsId)!;
+  const net = estimateYarn(d.pattern!, P0).net.meters;
+  // colour changes are in the graph: every band starts in its colour, and the graph-derived yarn per
+  // colour equals the per-round annotation totals it replaced
+  const g = d.pattern!.graph;
+  for (const b of d.bands) {
+    const R = g.rounds[b.round];
+    if (d.colors.length > 1) expect(colorOf(g, R.first), `${label}: colour of ${b.label}`).toBe(b.colorKey);
+    expect(b.kind, `${label}: band kind`).toBeTruthy();
+    expect(b.stitches).toBe(R.stitchCount);
+  }
+  const byRound = estimateYarn(d.pattern!, P0, { colorOfRound: (k) => d.bands[k].colorKey }).byColor!;
+  for (const [k, a] of Object.entries(byRound)) expect(Math.abs((d.yarnByColor[k] ?? 0) - a.meters), `${label}: yarn ${k}`).toBeLessThan(1e-9);
   const sum = Object.values(d.yarnByColor).reduce((a, b) => a + b, 0);
   expect(Math.abs(sum - net)).toBeLessThan(1e-6 * Math.max(1, net));
   // the header the tools read
@@ -88,8 +101,37 @@ describe('random motifs (property)', () => {
     }
     // eslint-disable-next-line no-console
     console.log(`motif property: ${flat}/${total} flat in every round (${((100 * flat) / total).toFixed(1)}%), ${undetectable} polygons not recognised by the detector (≤ 3 rounds), predictor agrees on ${agree}/${rounds} rounds; not flat: ${notFlat.slice(0, 20).join(' ')}`);
-    expect(flat / total).toBeGreaterThan(0.9);
+    // the motifs declare their shape (guided corner detection, notation.md 3.11): ≥ 99 % flat
+    expect(flat / total).toBeGreaterThanOrEqual(0.99);
     expect(agree).toBe(rounds);
+  }, 120_000);
+
+  it('octagons with granny, moss, V-stitch, crunch and arch rounds (corners every other round): ≥ 95 % flat', () => {
+    const ALT = ['granny', 'moss', 'vstitch', 'crunch', 'lace', 'edge-granny'];
+    let flat = 0, total = 0, plainRounds = 0, agree = 0, rounds = 0;
+    const bad: string[] = [];
+    for (const P of [W, DK]) {
+      for (let seed = 1; seed <= 100; seed++) {
+        const spec = randomMotif(seed, { shape: 'octagon', rounds: [3, 8] });
+        if (!spec.layers.some((l) => ALT.includes(l.kind))) continue;
+        const d = designMotif(spec, P);
+        checkMotif(d, `octagon ${seed}/${P.id}`);
+        total++;
+        if (d.flat) flat++; else bad.push(`${seed}/${P.id}`);
+        plainRounds += d.extras.plan.rounds.filter((r) => r.cand.plainRound).length;
+        d.extras.flatness!.rounds.forEach((r, i) => { rounds++; if (r.class === 'n/a' || r.class === d.extras.plan.rounds[i].pred.cls) agree++; });
+      }
+    }
+    // eslint-disable-next-line no-console
+    console.log(`octagon property: ${flat}/${total} flat (${((100 * flat) / total).toFixed(1)}%), ${plainRounds} plain rounds; not flat: ${bad.join(' ')}`);
+    expect(flat / total).toBeGreaterThanOrEqual(0.95);
+    expect(plainRounds).toBeGreaterThan(total / 2);
+    expect(agree).toBe(rounds);
+    // the layer says so in plain words
+    const d = designMotif({ v: 1, shape: 'octagon', repeats: 8, layers: [{ kind: 'granny-start' }, { kind: 'granny' }, { kind: 'granny' }, { kind: 'granny' }] }, W);
+    const plain = d.rounds!.find((r) => r.params.corners === 'plain')!;
+    expect(plain).toBeTruthy();
+    expect(explainLayer(d.spec as MotifSpec, W, plain.index, d.extras.plan)!.sentence).toMatch(/corners increase every other round/);
   }, 120_000);
 
   it('is deterministic', () => {
@@ -188,6 +230,9 @@ describe('edges and families', () => {
       expect(h.edge.sideMm).toBe(d.edge.sideMm);
       for (const f of full) expect(Math.abs(f.lengthMm - d.edge.sideMm)).toBeLessThan(1e-9);
       expect(h.parentTitle).toBe(d.title);
+      expect(h.rounds?.length).toBe(h.pattern!.graph.rounds.length);
+      expect(h.bands.every((b) => !!b.kind && b.stitches === h.pattern!.graph.rounds[b.round].stitchCount)).toBe(true);
+      expect(h.edge.parts!.every((p) => Number.isFinite(p.angleDeg))).toBe(true);
       expect(h.edge.lastRoundText).toMatch(/^Row \d+( \([A-Z]\))?:/);
     }
     expect(partialMotif(designMotif(MOTIF_PRESETS.find((p) => p.id === 'granny-triangle')!.spec, W), 'half', W)).toBeNull();

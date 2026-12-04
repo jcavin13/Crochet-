@@ -31,7 +31,16 @@ export interface MotifEdge {
    * each a full edge (joins to a whole motif stitch for stitch: `stitches` equals the parent's
    * stitchesPerSide) or the straight cut edge (row ends; `stitches` = rows along it).
    */
-  parts?: { kind: 'full' | 'cut'; stitches: number; lengthMm: number }[];
+  parts?: {
+    kind: 'full' | 'cut'; stitches: number; lengthMm: number;
+    /**
+     * ADDED — direction of this side's outward normal in the motif's own frame, degrees, in the
+     * layout convention (vertex k at 90° + 180°/n + k·360°/n, y down): a half keeps vertices
+     * 0…n/2 (full sides 0…n/2−1, the cut from vertex n/2 back to vertex 0); a quarter square keeps
+     * the centre and vertices 0, 1 (cut centre→vertex 0, full side 0, cut vertex 1→centre).
+     */
+    angleDeg?: number;
+  }[];
   /** ADDED — the last round has chain spaces along its sides (a granny-style edge: join group to group / into the spaces). */
   hasChainSpaces?: boolean;
   /** ADDED — chain spaces along ONE side of the last round (corner spaces excluded). */
@@ -45,7 +54,7 @@ export interface MotifBand {
   /** Index into pattern.graph.rounds. */
   round: number;
   label: string;
-  /** Key into MotifDesign.colors. */
+  /** Key into MotifDesign.colors — the colour the round starts in (equal to the graph's colorOf of its first node). */
   colorKey: string;
   /** Band extent, as distance from the centre to the band's inner / outer edge measured to the SIDE (apothem), mm. */
   rInner: number;
@@ -54,6 +63,10 @@ export interface MotifBand {
   outline: 'circle' | 'polygon';
   /** Rough look, for texture hints in previews. */
   texture: 'solid' | 'lace' | 'cluster' | 'petal' | 'mesh' | 'ridge';
+  /** ADDED — the round's (row's) layer kind (core/motif LAYERS key: 'granny', 'solid', 'moss', 'vstitch'…). */
+  kind?: string;
+  /** ADDED — stitch-counting nodes of the round (row). */
+  stitches?: number;
 }
 
 export interface MotifColor { key: string; name: string; hex: string }
@@ -63,7 +76,7 @@ export interface MotifDesign {
   id?: string;
   title: string;
   shape: MotifShapeKind;
-  /** The notation text (compiles with zero errors/warnings). Colour changes are annotations, not graph. */
+  /** The notation text (compiles with zero errors/warnings). Colour changes are part of the graph ("Rnd 3 (B):", notation.md 3.10). */
   text: string;
   /** Compiled pattern (always present for a generated motif). */
   pattern?: Pattern;

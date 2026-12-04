@@ -27,7 +27,7 @@ type Colors = Record<string, MotifColor | undefined> | MotifColor[] | undefined;
 /** Look of a band: the round's layer kind when the design lists its rounds, else its coarse texture. */
 export function stitchyOf(d: DesignLike, i: number): Stitchy {
   const b = d.bands[i];
-  const kind = d.rounds?.[b.round]?.kind;
+  const kind = b.kind ?? d.rounds?.[b.round]?.kind;
   if (kind && STITCHY_OF_LAYER[kind]) return STITCHY_OF_LAYER[kind];
   switch (b.texture) {
     // samples and part motifs carry no per-round kinds: a 'cluster' round on a motif with chain-space
@@ -55,7 +55,7 @@ export function drawBands(d: DesignLike, colors?: Colors): DrawBand[] {
   const part = d.part === 'half' || d.part === 'quarter';
   return bands.map((b, i) => ({
     rInner: part && i === 0 ? 0 : b.rInner * k, rOuter: b.rOuter * k, n: b.outline === 'polygon' ? n : 0,
-    stitchy: d.bands.length ? stitchyOf(d, i) : 'solid', sts: d.rounds?.[b.round]?.stitches, hex: find(b.colorKey)?.hex ?? '#d9d4cb',
+    stitchy: d.bands.length ? stitchyOf(d, i) : 'solid', sts: b.stitches ?? d.rounds?.[b.round]?.stitches, hex: find(b.colorKey)?.hex ?? '#d9d4cb',
   }));
 }
 

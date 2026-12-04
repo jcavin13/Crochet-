@@ -95,7 +95,7 @@ class Printer {
       case 'fasten':
         return 'fasten off';
       case 'color':
-        return it.form === 'change' ? `change to ${it.key}` : it.form === 'colour' || it.form === 'color' ? `${it.form} ${it.key}` : `${it.form} ${it.key}`;
+        return it.form === 'change' ? `change to ${it.key}` : `${it.form} ${it.key}`;
       case 'group': {
         const close = it.bracket === '(' ? ')' : ']';
         let s = `${it.bracket}${this.items(it.items)}${close}`;

@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { compilePattern } from '../notation';
 import { paramsFor } from '../params';
-import { chartToSvg, glyph, hatchesOf, layoutChart, legendEntries, sampleGlyph, symbolOf } from './index';
+import { chartToSvg, glyph, hatchesOf, layoutChart, legendEntries, sampleGlyph, symbolOf, yarnColorsOf } from './index';
 
 const fixDir = fileURLToPath(new URL('../../../../spec/fixtures/', import.meta.url));
 const load = (f: string) => compilePattern(readFileSync(fixDir + f, 'utf8')).pattern!;
@@ -95,5 +95,35 @@ describe('symbols', () => {
     expect(uk.map((e) => e.abbr)).toEqual(['mr', 'ch', 'ss', 'dc']);
     expect(uk.find((e) => e.abbr === 'dc')!.name).toBe('double crochet');
     for (const n of L.nodes) expect(glyph(n).stroke + glyph(n).fill).not.toBe('');
+  });
+});
+
+describe('yarn colours (notation.md 3.10)', () => {
+  const text = `title: Four-colour granny
+colors: A Butter #f6d98b; B Apricot #f3a96b; C Coral #e76f51; D Berry #a23e6b
+shape: square
+
+Rnd 1 (A): ch 4, join to form ring, ch 3 (counts as dc), 2 dc in ring, ch 2, *3 dc in ring, ch 2* x3, join. (12)
+Rnd 2 (B): sl st in next 2 sts, sl st in next ch-2 sp, ch 3 (counts as dc), (2 dc, ch 2, 3 dc) in same sp, ch 1, *(3 dc, ch 2, 3 dc) in next ch-2 sp, ch 1* x3, join. (24)
+Rnd 3 (C): sl st in next 2 sts, sl st in next ch-2 sp, ch 3 (counts as dc), (2 dc, ch 2, 3 dc) in same sp, ch 1, 3 dc in next ch-1 sp, ch 1, *(3 dc, ch 2, 3 dc) in next ch-2 sp, ch 1, 3 dc in next ch-1 sp, ch 1* x3, join. (36)
+Rnd 4 (D): sl st in next 2 sts, sl st in next ch-2 sp, ch 3 (counts as dc), (2 dc, ch 2, 3 dc) in same sp, (ch 1, 3 dc in next ch-1 sp) x2, ch 1, *(3 dc, ch 2, 3 dc) in next ch-2 sp, (ch 1, 3 dc in next ch-1 sp) x2, ch 1* x3, join. (48)
+`;
+  const p = compilePattern(text).pattern!;
+  const L = layoutChart(p.graph, paramsFor(p));
+  it('draws a halo per colour in the yarn colours and lists them in the legend; symbols stay ink', () => {
+    const yarn = yarnColorsOf(p)!;
+    expect(yarn.palette.map((e) => e.key)).toEqual(['A', 'B', 'C', 'D']);
+    const svg = chartToSvg(L, { yarn });
+    for (const [k, hex] of [['A', '#f6d98b'], ['B', '#f3a96b'], ['C', '#e76f51'], ['D', '#a23e6b']]) {
+      expect(svg).toContain(`data-color="${k}"`);
+      expect(svg).toContain(`stroke="${hex}"`);
+      expect(svg).toMatch(new RegExp(`data-yarn="${k}"[^>]*fill="${hex}"`));
+    }
+    expect(count(svg, 'data-color=')).toBe(4);
+    // the symbols themselves are unchanged
+    expect(count(svg, 'data-node="')).toBe(p.graph.nodes.length);
+    // print and patterns without colours: no halos
+    expect(chartToSvg(L, { yarn, mono: true })).not.toContain('data-color=');
+    expect(yarnColorsOf(load('simple_doily.cro'))).toBeUndefined();
   });
 });

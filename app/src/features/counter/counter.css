@@ -272,3 +272,11 @@
   font-size: var(--text-sm); color: var(--ink);
 }
 .ctr-yarnwarn svg { flex: none; margin-top: 2px; color: var(--info); }
+
+/* colour changes (notation.md 3.10) */
+.ctr-colour { display: inline-flex; align-items: center; gap: 0.35em; }
+.ctr-colour i, .ctr-change i, .ctr-yarn__colours i { display: inline-block; width: 0.95em; height: 0.95em; border-radius: 50%; border: 1px solid var(--ink-3); flex: none; }
+.ctr-change { display: flex; align-items: center; justify-content: center; gap: 0.5em; margin: 0 auto var(--s-2); padding: var(--s-1) var(--s-3); border-radius: 999px; background: var(--surface-2, rgba(0,0,0,0.06)); border: 2px solid var(--ink-2); font-size: 1.15rem; font-weight: 600; width: fit-content; }
+.ctr-change i { width: 1.3em; height: 1.3em; }
+.ctr-yarn__colours { display: flex; flex-wrap: wrap; gap: 0.25em 0.8em; margin-top: 0.15em; }
+.ctr-yarn__colours span { display: inline-flex; align-items: center; gap: 0.3em; }

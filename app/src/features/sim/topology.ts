@@ -3,7 +3,7 @@
 import type { Network } from '@/core/sim';
 import type { RoundClass } from '@/core/flatness';
 
-export type ColorBy = 'round' | 'strain' | 'flatness';
+export type ColorBy = 'round' | 'strain' | 'flatness' | 'yarn';
 
 export interface Segments {
   /** particle indices of the two ends (a → b; for stitches a = anchor, b = the stitch top) */
@@ -235,6 +235,16 @@ export interface ColorInputs {
   strainScale?: number;
   /** per round: 1 = border round (Topology.border) */
   border?: Uint8Array;
+  /** 'yarn': per node, the colour of the yarn it is worked in (notation.md 3.10); null = default yarn */
+  yarn?: (RGB | null)[];
+}
+
+/** "#a3b18a" → RGB in 0..1 (null for anything else). */
+export function hexRgb(hex: string | undefined): RGB | null {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex ?? '');
+  if (!m) return null;
+  const v = parseInt(m[1], 16);
+  return [((v >> 16) & 255) / 255, ((v >> 8) & 255) / 255, (v & 255) / 255];
 }
 
 export function roundColor(r: number, nRounds: number, p: Palette, border = false): RGB {
@@ -254,7 +264,10 @@ export function segmentColor(s: Segments, k: number, nRounds: number, c: ColorIn
     return t >= 0 ? mix(p.neutral, p.tension, t) : mix(p.neutral, p.compression, -t);
   }
   let col: RGB;
-  if (c.by === 'flatness') {
+  if (c.by === 'yarn' && c.yarn) {
+    const i = s.b[k] < c.yarn.length ? s.b[k] : s.a[k];
+    col = c.yarn[i] ?? p.muted;
+  } else if (c.by === 'flatness') {
     const cls = c.roundClass?.[s.round[k]];
     col = cls === 'flat' ? p.flat : cls === 'cup' ? p.cup : cls === 'ruffle' ? p.ruffle : p.muted;
   } else col = roundColor(s.round[k], nRounds, p, c.border?.[s.round[k]] === 1);
@@ -266,6 +279,7 @@ export function segmentColor(s: Segments, k: number, nRounds: number, c: ColorIn
 export function nodeColor(t: Topology, i: number, c: ColorInputs): RGB {
   const p = c.palette;
   if (c.by === 'strain') return p.neutral;
+  if (c.by === 'yarn' && c.yarn) return mix(c.yarn[i] ?? p.muted, p.ink, 0.12);
   if (c.by === 'flatness') {
     const cls = c.roundClass?.[t.nodeRound[i]];
     return cls === 'flat' ? p.flat : cls === 'cup' ? p.cup : cls === 'ruffle' ? p.ruffle : p.muted;

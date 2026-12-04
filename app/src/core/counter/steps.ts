@@ -11,7 +11,7 @@
  *
  * Pure and deterministic; no DOM.
  */
-import { anchorsOf, roundSummary, stitchCounting } from '../graph/queries';
+import { anchorsOf, colorOf, roundSummary, stitchCounting } from '../graph/queries';
 import type { Graph, Node, Pattern, SrcSpan, Terms } from '../graph/types';
 import type { Item, PatternAst, RoundAst, Span } from '../notation/ast';
 import { parse } from '../notation/parser';
@@ -47,6 +47,13 @@ export interface Step {
   repeatSrc?: SrcSpan;
   /** Last step of its round. */
   endsRound: boolean;
+  /** Working colour (palette key) of the step's first node, when the pattern records colours (notation.md 3.10). */
+  color?: string;
+  /**
+   * The yarn changes in this step: "change to B (Sage)" — at its first node (or, for a round
+   * step, somewhere inside it: `at` is the node). Absent where the colour carries on.
+   */
+  colorChange?: { key: string; name: string; hex?: string; at: number; text: string };
 }
 
 export interface RoundInfo {
@@ -367,6 +374,21 @@ export function buildSteps(pattern: Pattern, opts: StepOptions = {}): StepList {
     return info;
   });
 
+  // colour changes (notation.md 3.10): the working colour of every step, and the step where the yarn changes
+  if (graph.nodes.some((n) => n.color !== undefined)) {
+    const pal = pattern.meta?.palette ?? [];
+    for (const st of steps) {
+      st.color = colorOf(graph, st.first);
+      for (let i = st.first; i <= st.last; i++) {
+        const c = graph.nodes[i].color;
+        if (c === undefined) continue;
+        const e = pal.find((x) => x.key === c);
+        const name = e?.name && e.name !== c ? e.name : '';
+        st.colorChange = { key: c, name: name || c, ...(e?.hex ? { hex: e.hex } : {}), at: i, text: `change to ${c}${name ? ` (${name})` : ''}` };
+        break;
+      }
+    }
+  }
   return { granularity, terms, steps, rounds, stepOfNode, countPrefix, nodeCount: N, fromNotation: !!idx };
 }
 

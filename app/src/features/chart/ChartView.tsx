@@ -13,7 +13,7 @@ import { describeNode } from '@/core/graph';
 import { paramsFor, type ParamSet } from '@/core/params';
 import {
   bandPath, boundsUpto, buildHitIndex, cornerView, edgePath, glyph, hitTest, hullPath, layoutChart, magicRingGlyph, roundAt, symbolRoom, wedgeNote, wedgeView,
-  POINTED_NOTE, type ChartLayout, type ScGlyph, type SymbolSet, type WedgeView,
+  POINTED_NOTE, yarnHalos, type ChartLayout, type ScGlyph, type SymbolSet, type WedgeView, type YarnColors,
 } from '@/core/chart';
 import { analyzeSymmetry, type SymmetryReport } from '@/core/symmetry';
 import { useSettings } from '@/store/settings';
@@ -67,6 +67,8 @@ export interface ChartViewProps {
   onViewChange?: (v: ChartViewMode) => void;
   /** Hide the Whole / One arm buttons. Default false. */
   hideViewControls?: boolean;
+  /** Yarn colours (`yarnColorsOf(pattern)`): each symbol on a soft halo of the colour it is worked in. */
+  yarn?: YarnColors | null;
 }
 
 export type ChartViewMode = 'all' | 'arm';
@@ -176,7 +178,7 @@ export function ChartTooBig({ nodes, className, style }: { nodes: number; classN
 function ChartViewInner(props: ChartViewProps) {
   const {
     pattern, showFlatness = true, uptoRound, highlightNode, dimAfter, onNodeClick, className, style,
-    showLabels = true, symbolSet = 'cyc', scGlyph = 'x', onRoundClick, symmetryOverlay, emphasisNodes, hideViewControls,
+    showLabels = true, symbolSet = 'cyc', scGlyph = 'x', onRoundClick, symmetryOverlay, emphasisNodes, hideViewControls, yarn,
   } = props;
   const settingsTerms = useSettings((s) => s.terms);
   const terms = props.terms ?? settingsTerms;
@@ -239,6 +241,10 @@ function ChartViewInner(props: ChartViewProps) {
     for (const n of layout.nodes) { const g = glyph(n, o); stroke[n.id] = g.stroke; fill[n.id] = g.fill; }
     return { stroke, fill };
   }, [layout, symbolSet, scGlyph, markK]);
+
+  // yarn colours: one halo path per colour under the symbols
+  const halos = useMemo(() => (yarn ? yarnHalos(layout, yarn, (id) => ({ stroke: glyphs.stroke[id] ?? '', fill: glyphs.fill[id] ?? '' }), upto, W8?.inside) : []),
+    [yarn, layout, glyphs, upto, W8]);
 
   const chunks = useMemo(() => {
     const out: { round: number; from: number; to: number }[] = [];
@@ -490,6 +496,11 @@ function ChartViewInner(props: ChartViewProps) {
               {symGeo.wedge && <path className="ch-symov__wedge" d={symGeo.wedge} />}
               {symGeo.sectors.map((l, i) => <line key={`s${i}`} className={`ch-symov__sector${i < 2 && symGeo.wedge ? ' is-edge' : ''}`} x1={0} y1={0} x2={l.x} y2={l.y} />)}
               {symGeo.axes.map((l, i) => <line key={`a${i}`} className="ch-symov__axis" x1={0} y1={0} x2={l.x} y2={l.y} />)}
+            </g>
+          )}
+          {halos.length > 0 && (
+            <g className="ch-yarn" aria-hidden="true" style={{ strokeWidth: 0.34 * strokeK }}>
+              {halos.map((h) => <path key={h.key} data-color={h.key} d={h.d} stroke={h.hex} />)}
             </g>
           )}
           {ring && <path className="ch-ring" d={ring.stroke} />}

@@ -16,7 +16,8 @@ import { SegmentedControl, ShapeBadge, Slider } from '@/ui';
 import type { MetricSummary } from './protocol';
 import { regionsSentence } from './explain';
 import { SvgView } from './SvgView';
-import { buildTopology, readPalette, rotationToY, strainScale, type ColorBy, type ColorInputs, type Palette } from './topology';
+import { buildTopology, hexRgb, readPalette, rotationToY, strainScale, type ColorBy, type ColorInputs, type Palette } from './topology';
+import { colorOf, hasColors } from '@/core/graph';
 import { useSimulation, type SimMode } from './useSimulation';
 import './sim.css';
 
@@ -205,7 +206,14 @@ export function SimView(props: SimViewProps) {
   const [strain, setStrain] = useState<Float32Array | undefined>(undefined);
   useEffect(() => { if (frame?.strain) setStrain(frame.strain); }, [frame]);
   const sScale = useMemo(() => strainScale(strain, network?.slack), [strain, network]);
-  const colors = useMemo<ColorInputs>(() => ({ by: colorBy, palette, strain: colorBy === 'strain' ? strain : undefined, roundClass, strainScale: sScale, border: topology?.border }), [colorBy, palette, strain, roundClass, sScale, topology]);
+  // yarn colours (notation.md 3.10): each node in the colour it is worked in
+  const yarn = useMemo(() => {
+    if (colorBy !== 'yarn' || !hasColors(pattern.graph)) return undefined;
+    const pal = pattern.meta.palette ?? [];
+    const rgb = new Map(pal.map((e) => [e.key, hexRgb(e.hex)] as const));
+    return pattern.graph.nodes.map((n) => { const k = colorOf(pattern.graph, n.id); return k ? rgb.get(k) ?? null : null; });
+  }, [colorBy, pattern]);
+  const colors = useMemo<ColorInputs>(() => ({ by: colorBy, palette, strain: colorBy === 'strain' ? strain : undefined, roundClass, strainScale: sScale, border: topology?.border, yarn }), [colorBy, palette, strain, roundClass, sScale, topology, yarn]);
 
   const done = !!frame?.step.done;
   const phase: SimStatus['phase'] = error ? 'error' : frame ? frame.step.phase : 'starting';

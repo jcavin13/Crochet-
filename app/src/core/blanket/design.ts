@@ -141,12 +141,13 @@ export const DEFAULT_SPEC: BlanketSpec = {
 
 const fmtCm = (mm: number) => +(mm / 10).toFixed(1);
 
-function header(spec: BlanketSpec, P: ParamSet, title: string, notes: string, used: Set<string>): string[] {
+function header(spec: BlanketSpec, P: ParamSet, title: string, notes: string, used: Set<string>, shape: string[] = []): string[] {
   const h = [`title: ${title}`, 'terms: US', `yarn: ${P.yarn_weight}`, `hook: ${hookLabel(P.hook_mm)}`];
   if (paramSetById(P.id)) h.push(`params: ${P.id}`);
   h.push('source: generated (blanket designer)', 'license: CC0-1.0');
   const colors = colorsHeader(spec.palette, used);
   if (colors && used.size > 1) h.push(`colors: ${colors}`);
+  h.push(...shape);
   h.push(`notes: ${notes}`);
   return h;
 }
@@ -155,6 +156,9 @@ function header(spec: BlanketSpec, P: ParamSet, title: string, notes: string, us
 function writeLines(lines: Line[], palette: PaletteColor[], fasten = true): { blocks: { section: Line['section'] | 'foundation'; text: string }[] } {
   const blocks: { section: Line['section'] | 'foundation'; text: string }[] = [];
   const multi = new Set(lines.map((l) => l.color)).size > 1;
+  void palette;
+  /** the colour being worked when a section starts */
+  const ctx: { color?: string } = {};
   let i = 0;
   while (i < lines.length) {
     const sec = lines[i].section;
@@ -166,24 +170,23 @@ function writeLines(lines: Line[], palette: PaletteColor[], fasten = true): { bl
     const rest = found ? chunk.slice(1) : chunk;
     const word = rest[0]?.label === 'Row' ? 'Row' : 'Rnd';
     const plural = word === 'Row' ? 'Rows' : 'Rnds';
-    // colour runs → comments at the first line of each run
-    const runs = colorRuns(rest.map((l) => l.color));
+    // colour changes are part of the graph (notation.md 3.10): the first label of each colour run
+    // carries its colour, "Rows 13-18 (B):"; a foundation chain starts in the first row's colour
+    const colorAt = new Map<number, string>();
+    if (multi) for (const r of colorRuns(rest.map((l) => l.color))) colorAt.set(r.from, r.color);
     const comments = new Map<number, string[]>();
-    if (multi) {
-      for (const r of runs) {
-        const a = rest[r.from].n, b = rest[r.to].n;
-        comments.set(r.from, [`${a === b ? `${word} ${a}` : `${plural} ${a}-${b}`}: ${colorName(palette, r.color)}`]);
-      }
-    }
     rest.forEach((l, k) => {
       if (l.note && l.section !== 'body') comments.set(k, [...(comments.get(k) ?? []), `${word} ${l.n}: ${l.note}`]);
     });
     if (found) {
-      if (multi && rest.length) out.push(...(comments.get(0) ?? []).map((c) => `# ${c}`));
-      if (multi && rest.length) comments.delete(0);
-      out.push(`Foundation: ${found.text}.`);
+      const c = multi && rest.length ? colorAt.get(0) : undefined;
+      out.push(`Foundation${c ? ` (${c})` : ''}: ${found.text}.`);
+      if (c !== undefined) colorAt.delete(0);
     }
-    const rows: RowLine[] = rest.map((l, k) => ({ n: l.n, text: l.text, count: l.count, comments: comments.get(k) }));
+    // a run that continues the colour already worked (from the previous section) needs no change
+    if (multi && rest.length && colorAt.get(0) === ctx.color) colorAt.delete(0);
+    if (rest.length) ctx.color = rest[rest.length - 1].color;
+    const rows: RowLine[] = rest.map((l, k) => ({ n: l.n, text: l.text, count: l.count, comments: comments.get(k), ...(colorAt.has(k) ? { color: colorAt.get(k)! } : {}) }));
     out.push(...rowRanges(rows, word));
     blocks.push({ section: found && !rest.length ? 'foundation' : sec, text: out.join('\n') });
     i = j;
@@ -193,7 +196,7 @@ function writeLines(lines: Line[], palette: PaletteColor[], fasten = true): { bl
     // A range line ("Rows 2-40: …") repeats its text for every row, so "fasten off" cannot ride on
     // it: split the piece's final row out of its range and fasten off there.
     const lines = b.text.split('\n');
-    const RANGE = /^(\s*)(Rows?|Rnds?|Rounds?)\s+(\d+)\s*-\s*(\d+)(\s*\((?:odd|even)\))?\s*:(.*)$/i;
+    const RANGE = /^(\s*)(Rows?|Rnds?|Rounds?)\s+(\d+)\s*-\s*(\d+)(\s*\((?:odd|even)\))?(\s*\([A-Z][A-Z0-9]*\))?\s*:(.*)$/i;
     let at = -1, last = -1;
     lines.forEach((l, k) => { const m = RANGE.exec(l); if (m && Number(m[4]) > last) { last = Number(m[4]); at = k; } });
     const tail = lines[lines.length - 1];
@@ -202,7 +205,7 @@ function writeLines(lines: Line[], palette: PaletteColor[], fasten = true): { bl
       b.text = `${b.text} Fasten off.`;
     } else {
       const m = RANGE.exec(lines[at])!;
-      const [, ind, word, lo, hi, parity = '', body] = m;
+      const [, ind, word, lo, hi, parity = '', col0 = '', body] = m;
       const single = /^rnd|^round/i.test(word) ? 'Rnd' : 'Row';
       const step = parity ? 2 : 1;
       const newHi = Number(hi) - step;
@@ -211,8 +214,8 @@ function writeLines(lines: Line[], palette: PaletteColor[], fasten = true): { bl
       const mateAt = parity ? [at - 1, at + 1].find((k) => { const q = RANGE.exec(lines[k] ?? ''); return !!q && !!q[5] && q[5] !== parity; }) ?? -1 : -1;
       let rest: string[];
       if (newHi > Number(lo) || mateAt < 0) {
-        const head = newHi > Number(lo) ? `${ind}${word} ${lo}-${newHi}${parity}:${body}`
-          : newHi === Number(lo) ? `${ind}${single} ${lo}:${body}` : null;
+        const head = newHi > Number(lo) ? `${ind}${word} ${lo}-${newHi}${parity}${col0}:${body}`
+          : newHi === Number(lo) ? `${ind}${single} ${lo}${col0}:${body}` : null;
         rest = lines.filter((_, k) => k !== at);
         if (head) rest.splice(at, 0, head);
       } else {
@@ -221,8 +224,11 @@ function writeLines(lines: Line[], palette: PaletteColor[], fasten = true): { bl
         const q = RANGE.exec(lines[mateAt])!;
         const singles: [number, string][] = [];
         for (let n = Number(lo); n <= newHi; n += 2) singles.push([n, `${ind}${single} ${n}:${body}`]);
-        for (let n = Number(q[3]); n <= Number(q[4]); n += 2) singles.push([n, `${q[1]}${single} ${n}:${q[6]}`]);
+        for (let n = Number(q[3]); n <= Number(q[4]); n += 2) singles.push([n, `${q[1]}${single} ${n}:${q[7]}`]);
         singles.sort((x, y) => x[0] - y[0]);
+        // the pair's colour change (on its first label) goes on its first row
+        const col = col0 || q[6] || '';
+        if (col && singles.length) singles[0][1] = singles[0][1].replace(/^(\s*\S+ \d+):/, `$1${col}:`);
         const first = Math.min(at, mateAt);
         rest = lines.filter((_, k) => k !== at && k !== mateAt);
         rest.splice(first, 0, ...singles.map((x) => x[1]));
@@ -294,6 +300,8 @@ export function designBlanket(spec: BlanketSpec, params?: ParamSet, opts: Design
   let notesLine: string;
   let motif: MotifPlan | undefined;
   let swatchNote: string;
+  /** the declared outline (notation.md 3.11): `shape:` (and `shape-from:`) header lines */
+  let shapeLines: string[] = [];
 
   if (spec.construction === 'rect') {
     const pat = STITCH_BY_ID[spec.body.pattern] ?? STITCH_PATTERNS[0];
@@ -334,7 +342,7 @@ export function designBlanket(spec: BlanketSpec, params?: ParamSet, opts: Design
     achieved = { widthCm: fmtCm(W * colW + 2 * built.borderMm), heightCm: fmtCm(N * rowH + 2 * built.borderMm) };
     bodyInfo = { widthCm: fmtCm(W * colW), heightCm: fmtCm(N * rowH), columns: W, rows: N };
     title = spec.title || `${sizeName} blanket in ${pat.name.toLowerCase()}`;
-    notesLine = `${sizeName}, ${achieved.widthCm} x ${achieved.heightCm} cm finished (target ${target.widthCm} x ${target.heightCm} cm). Body: ${pat.name}, ${W} sts (multiple of ${pat.multiple}${pat.plus ? ` + ${pat.plus}` : ''}) x ${N} rows${spec.border.enabled ? `; border ${built.borderMm >= 1 ? `${borderCm} cm` : ''} in ${lines.filter((l) => l.section === 'border').length} rounds` : ''}. Colour changes are written as comments; they are not part of the stitch graph.`;
+    notesLine = `${sizeName}, ${achieved.widthCm} x ${achieved.heightCm} cm finished (target ${target.widthCm} x ${target.heightCm} cm). Body: ${pat.name}, ${W} sts (multiple of ${pat.multiple}${pat.plus ? ` + ${pat.plus}` : ''}) x ${N} rows${spec.border.enabled ? `; border ${built.borderMm >= 1 ? `${borderCm} cm` : ''} in ${lines.filter((l) => l.section === 'border').length} rounds` : ''}. Colour changes are marked on the round labels, as in "Rnd 3 (B):".`;
     notes.push(pat.edge);
     if (pat.id === 'ripple') notes.push('Ripple: the sides are straight, the top and bottom edges are wavy — the border follows the waves.');
     // swatch: a few repeats × a few rows, same border
@@ -355,11 +363,13 @@ export function designBlanket(spec: BlanketSpec, params?: ParamSet, opts: Design
     let k = 0;
     lines = built.lines.map((l) => ({ ...l, color: roundColors[l.label === 'Rnd' ? k++ : 0] ?? roundColors[0] }));
     polygon = built.polygon;
+    shapeLines = [`shape: ${style.shape}`];
+    if (built.polyFrom !== undefined) shapeLines.push(`shape-from: Rnd ${built.polyFrom}`);
     achieved = { widthCm: fmtCm(built.widthMm), heightCm: fmtCm(built.heightMm) };
     if (style.squareOnly && target.heightCm !== target.widthCm) notes.push(`${style.name} blankets are as long as they are wide: worked to ${target.widthCm} cm across.`);
     notes.push(...built.notes);
     title = spec.title || `${sizeName} ${style.name.toLowerCase()} blanket`;
-    notesLine = `${sizeName}, ${achieved.widthCm} x ${achieved.heightCm} cm finished (target ${target.widthCm} x ${style.squareOnly ? target.widthCm : target.heightCm} cm). ${style.name}, ${rounds.length} rounds. Colour changes are written as comments; they are not part of the stitch graph.`;
+    notesLine = `${sizeName}, ${achieved.widthCm} x ${achieved.heightCm} cm finished (target ${target.widthCm} x ${style.squareOnly ? target.widthCm : target.heightCm} cm). ${style.name}, ${rounds.length} rounds. Colour changes are marked on the round labels, as in "Rnd 3 (B):".`;
     const sb = buildRounds({ ...input, maxRounds: Math.min(rounds.length, style.id === 'rect-round' ? 5 : 6) });
     let ks = 0;
     swatchLines = sb.lines.map((l) => ({ ...l, color: roundColors[l.label === 'Rnd' ? ks++ : 0] ?? roundColors[0] }));
@@ -373,7 +383,7 @@ export function designBlanket(spec: BlanketSpec, params?: ParamSet, opts: Design
     achieved = { widthCm: fmtCm(motif.widthMm), heightCm: fmtCm(motif.heightMm) };
     notes.push(...motif.notes);
     title = spec.title || `${sizeName} motif blanket (${spec.motif.cols} x ${spec.motif.rows} ${motif.shape === 'hexagon' ? 'hexagons' : 'squares'})`;
-    notesLine = `Motif for a ${spec.motif.cols} x ${spec.motif.rows} ${motif.shape} blanket, ${achieved.widthCm} x ${achieved.heightCm} cm with joins. Make ${spec.motif.cols * spec.motif.rows} motifs in ${motif.colorways.length} colourways; join them as described (joins are not in the stitch graph). Colour changes are written as comments.`;
+    notesLine = `Motif for a ${spec.motif.cols} x ${spec.motif.rows} ${motif.shape} blanket, ${achieved.widthCm} x ${achieved.heightCm} cm with joins. Make ${spec.motif.cols * spec.motif.rows} motifs in ${motif.colorways.length} colourways; join them as described (joins are not in the stitch graph). Colour changes are marked on the round labels.`;
     swatchNote = 'The motif itself (colourway 1).';
   }
 
@@ -385,7 +395,7 @@ export function designBlanket(spec: BlanketSpec, params?: ParamSet, opts: Design
     keysAll = Object.values(byColor).reduce((a, k) => addKeys(a, k), {} as Record<string, number>);
   }
   const used = new Set(lines.map((l) => l.color));
-  const text0 = [...header(spec, P, title, notesLine, motif ? new Set(motif.colorways.flatMap((c) => c.rounds)) : used), ''];
+  const text0 = [...header(spec, P, title, notesLine, motif ? new Set(motif.colorways.flatMap((c) => c.rounds)) : used, shapeLines), ''];
   const { blocks } = writeLines(lines, spec.palette);
   const sectionTitle: Record<string, string> = { body: 'Body', border: 'Border', rounds: 'Rounds', edge: 'Edge', foundation: 'Foundation' };
   const sections: BlanketSection[] = [{ kind: 'header', title: 'Header', text: text0.join('\n').trim() }];
@@ -404,7 +414,11 @@ export function designBlanket(spec: BlanketSpec, params?: ParamSet, opts: Design
 
   const swatchKeys = keysOf(swatchLines);
   const swatchBlocks = writeLines(swatchLines, spec.palette).blocks.map((b) => b.text).join('\n');
-  const swatchHeader = header(spec, P, `${title} — swatch`, swatchNote, new Set(swatchLines.map((l) => l.color)));
+  // the swatch declares the shape only when it reaches the polygon's first round
+  const sRounds = swatchLines.filter((l) => l.label === 'Rnd').length;
+  const fromLine = shapeLines.find((l) => /^shape-from: Rnd \d+$/.test(l));
+  const swShape = fromLine && Number(/\d+$/.exec(fromLine)![0]) > sRounds ? [] : shapeLines;
+  const swatchHeader = header(spec, P, `${title} — swatch`, swatchNote, new Set(swatchLines.map((l) => l.color)), swShape);
   let swatchText = [...swatchHeader, '', swatchBlocks].join('\n') + '\n';
   if (spec.terms === 'UK') swatchText = toUK(swatchText);
 

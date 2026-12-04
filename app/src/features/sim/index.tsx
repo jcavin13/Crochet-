@@ -122,7 +122,7 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
               onChange={(v) => { setPlaying(false); setRound(v); }}
               format={(v) => `${pattern.graph.rounds[v]?.label ?? v + 1} (${v + 1} of ${nRounds})`} />
           </div>
-          <Legend by={prefs.colorBy} nRounds={nRounds} palette={palette} scale={status?.strainScale ?? 0.1}
+          <Legend by={prefs.colorBy} nRounds={nRounds} palette={palette} scale={status?.strainScale ?? 0.1} yarn={pattern.meta.palette}
             border={pattern.graph.rounds.some((r, i) => r.kind === 'round' && pattern.graph.rounds[i - 1]?.kind === 'row')} />
         </div>
 
@@ -187,6 +187,7 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
               <option value="round">By round</option>
               <option value="strain">By strain (stretched / compressed)</option>
               <option value="flatness">By flatness check of each round</option>
+              {pattern.graph.nodes.some((n) => n.color !== undefined) && <option value="yarn">By yarn colour</option>}
             </Select>
             <Select label="Yarn & hook" value={prefs.paramsId} onChange={(e) => setPrefs({ ...prefs, paramsId: e.target.value })}>
               <option value="">Auto ({auto.selected.label})</option>
@@ -238,7 +239,14 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
 const fmtPct = (x: number) => `${x < 0.1 ? (x * 100).toFixed(1) : Math.round(x * 100)} %`;
 const pct = (x: number) => `${x >= 0 ? '+' : '−'}${Math.abs(x * 100).toFixed(1)} % length`;
 
-function Legend({ by, nRounds, palette, scale, border }: { by: ColorBy; nRounds: number; palette: Palette; scale: number; border?: boolean }) {
+function Legend({ by, nRounds, palette, scale, border, yarn }: { by: ColorBy; nRounds: number; palette: Palette; scale: number; border?: boolean; yarn?: { key: string; name: string; hex?: string }[] }) {
+  if (by === 'yarn' && yarn?.length) {
+    return (
+      <ul className="sim-legend" aria-label="Legend">
+        {yarn.map((e) => <li key={e.key}><span className="sim-swatch" style={{ background: e.hex ?? '#b9b2a6' }} />{e.key} {e.name}</li>)}
+      </ul>
+    );
+  }
   if (by === 'strain') {
     const grad = `linear-gradient(90deg, ${toCss(palette.compression)}, ${toCss(palette.neutral)}, ${toCss(palette.tension)})`;
     return (

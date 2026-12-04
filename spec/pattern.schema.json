@@ -24,7 +24,11 @@
         "author": {"type": "string"},
         "year": {"type": "string"},
         "notes": {"type": "string"},
-        "colors": {"type": "string", "description": "Optional colour plan as written in the notation (colors: header), e.g. \"A Oatmeal #e8dcc8; B Sage #9caf88\". Colour changes are annotations; the graph does not model them yet."},
+        "colors": {"type": "string", "description": "Optional colour plan as written in the notation (colors: header), e.g. \"A Oatmeal #e8dcc8; B Sage #9caf88\". Colour changes are node `color` keys (notation.md 3.10); `palette` is this header read as a list."},
+        "palette": {"type": "array", "description": "Optional (notation.md 3.10): the colors: header as a palette, when it has the form \"KEY name [#hex]; …\". Node `color` values are its keys.", "items": {"type": "object", "required": ["key", "name"], "additionalProperties": false, "properties": {
+          "key": {"type": "string", "pattern": "^[A-Z][A-Z0-9]{0,3}$"}, "name": {"type": "string"}, "hex": {"type": "string", "pattern": "^#[0-9a-f]{6}$"}}}},
+        "shape": {"type": "string", "description": "Optional (notation.md 3.11): the shape: header as written (circle, triangle, square, pentagon, hexagon, octagon, rectangle, polygon N). The resolved declaration is graph.shape."},
+        "shapeFrom": {"type": "string", "description": "Optional (notation.md 3.11): the shape-from: header as written, e.g. \"Rnd 4\"."},
         "extra": {"type": "object", "additionalProperties": {"type": "string"}}
       }
     },
@@ -36,7 +40,10 @@
       "properties": {
         "nodes": {"type": "array", "items": {"$ref": "#/$defs/node"}},
         "spaces": {"type": "array", "items": {"$ref": "#/$defs/space"}},
-        "rounds": {"type": "array", "items": {"$ref": "#/$defs/round"}}
+        "rounds": {"type": "array", "items": {"$ref": "#/$defs/round"}},
+        "shape": {"type": "object", "required": ["n"], "additionalProperties": false,
+          "description": "Optional (notation.md 3.11): the declared outline, from the shape: / shape-from: headers. n = 0: a circle (the corner detector is not consulted); n >= 3: an n-gon whose corners the detector finds in guided mode; rect: a rectangle (four corners, not evenly spaced); from: index of the first polygon round (graph.rounds).",
+          "properties": {"n": {"type": "integer", "minimum": 0, "maximum": 12}, "rect": {"type": "boolean"}, "from": {"type": "integer", "minimum": 0}}}
       }
     }
   },
@@ -73,6 +80,7 @@
           "properties": {"kind": {"enum": ["inc", "shell", "v"]}, "id": {"type": "integer", "minimum": 0}},
           "description": "Nodes produced by one compound (inc / shell / V-stitch) share a group id (unique per pattern)."
         },
+        "color": {"type": "string", "description": "Optional (notation.md 3.10): the working colour (a meta.palette key) from this node on, in working order. Stored only where the colour changes; a node without it is in the colour of the nearest earlier node that has one, or in the default yarn."},
         "src": {
           "type": "object", "required": ["line", "col"], "additionalProperties": false,
           "properties": {"line": {"type": "integer"}, "col": {"type": "integer"}, "endLine": {"type": "integer"}, "endCol": {"type": "integer"}},

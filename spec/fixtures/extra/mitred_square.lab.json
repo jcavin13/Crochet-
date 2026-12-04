@@ -1,0 +1,146 @@
+{
+ "name": "mitred_square",
+ "source": "compiled",
+ "class": "flat",
+ "A": 0.1168,
+ "W": 0.2016,
+ "Rg": 35.4723,
+ "outer_radius": 47.028,
+ "n_nodes": 230,
+ "energy": 0.0379,
+ "per_round": [
+  {
+   "round": 0,
+   "class": "flat",
+   "A": 0.0,
+   "W": 0.0568,
+   "Rg": 7.2291
+  },
+  {
+   "round": 1,
+   "class": "flat",
+   "A": 0.0621,
+   "W": 0.1604,
+   "Rg": 11.7391
+  },
+  {
+   "round": 2,
+   "class": "flat",
+   "A": 0.0239,
+   "W": 0.1904,
+   "Rg": 16.5732
+  },
+  {
+   "round": 3,
+   "class": "flat",
+   "A": 0.0529,
+   "W": 0.2045,
+   "Rg": 21.4135
+  },
+  {
+   "round": 4,
+   "class": "flat",
+   "A": 0.0887,
+   "W": 0.2084,
+   "Rg": 26.2707
+  },
+  {
+   "round": 5,
+   "class": "flat",
+   "A": 0.105,
+   "W": 0.2006,
+   "Rg": 30.6401
+  },
+  {
+   "round": 6,
+   "class": "flat",
+   "A": 0.1172,
+   "W": 0.2018,
+   "Rg": 35.4728
+  }
+ ],
+ "regions": {
+  "kind": "polygon",
+  "overall": "not flat",
+  "body": {
+   "class": "curling",
+   "curl": 0.1547
+  },
+  "sides": [
+   {
+    "index": 0,
+    "label": "Side 1",
+    "class": "flat",
+    "wave": 0.1065,
+    "pull": 0.0095,
+    "excess": 0.0002,
+    "nodes": 10
+   },
+   {
+    "index": 1,
+    "label": "Side 2",
+    "class": "flat",
+    "wave": 0.0455,
+    "pull": 0.0076,
+    "excess": 0.0012,
+    "nodes": 10
+   },
+   {
+    "index": 2,
+    "label": "Side 3",
+    "class": "flat",
+    "wave": 0.0952,
+    "pull": 0.0958,
+    "excess": 0.0017,
+    "nodes": 10
+   },
+   {
+    "index": 3,
+    "label": "Side 4",
+    "class": "flat",
+    "wave": 0.4244,
+    "pull": 0.1378,
+    "excess": 0.0007,
+    "nodes": 10
+   }
+  ],
+  "corners": [
+   {
+    "index": 0,
+    "label": "Corner 1",
+    "class": "flat",
+    "lift": 0.1409,
+    "wave": 0.1637,
+    "perCorner": 0.0034,
+    "nodes": 3
+   },
+   {
+    "index": 1,
+    "label": "Corner 2",
+    "class": "flat",
+    "lift": 0.0821,
+    "wave": 0.0957,
+    "perCorner": 0.0026,
+    "nodes": 3
+   },
+   {
+    "index": 2,
+    "label": "Corner 3",
+    "class": "flat",
+    "lift": 0.2112,
+    "wave": 0.0512,
+    "perCorner": 0.0241,
+    "nodes": 3
+   },
+   {
+    "index": 3,
+    "label": "Corner 4",
+    "class": "flat",
+    "lift": 0.4535,
+    "wave": 0.3234,
+    "perCorner": 0.0272,
+    "nodes": 3
+   }
+  ]
+ }
+}

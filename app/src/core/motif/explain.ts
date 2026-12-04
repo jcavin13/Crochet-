@@ -14,6 +14,7 @@
  * the compiled motif.
  */
 import type { ParamSet } from '../params';
+import { ALTERNATE_WORDS } from './layers';
 import { LAYERS, LAYER_ORDER, cornerLabel, type LayerInfo } from './layers';
 import { planMotif, scoreLayer, type MotifPlan, type PlannedRound, type Scored } from './design';
 import type { LayerKind, LayerParams, MotifLayer, MotifSpec, ParamValue } from './spec';
@@ -98,6 +99,10 @@ export function roundWords(r: PlannedRound, plan: MotifPlan): string {
   const corner = typeof p.corner === 'string' ? cornerLabel(p.corner, r.kind === 'shape-graded' || r.kind === 'shape-pins' ? String(p.cst ?? 'tr') : st) : undefined;
   const flat = r.pred.cls === 'flat' ? (r.pred.loose ? ' — flat only with loose loops' : ' — chosen to lie flat') : ` — ${r.pred.cls === 'cup' ? 'cups' : 'ruffles'} (${pct(r.pred.e)})`;
   const total = r.cand.round.stitches;
+  // a plain round of an alternate-round corner scheme (octagons): say so in plain words
+  if (r.cand.plainRound) {
+    return `plain round, no corner increase — ${ALTERNATE_WORDS} on an octagon${per !== undefined ? ` · ${per} sts per side` : ''}${flat}`;
+  }
   switch (r.kind) {
     case 'granny': case 'edge-granny': case 'shape-granny': {
       const c = r.kind === 'shape-granny' ? corner : `(${p.size} ${st}, ch ${p.corner}, ${p.size} ${st})`;

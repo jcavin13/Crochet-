@@ -23,6 +23,7 @@ import { MotifRound, type EngineRound, type Tok } from './engine';
 import { LAYERS, polygonCandidates, type Cand, type Ctx } from './layers';
 import { designMotif, planMotif, solveTarget, type DesignResult, type TargetResult } from './design';
 import { presetById } from './presets';
+import type { MotifEdge, MotifRoundInfo } from './types';
 import type { EdgeTarget, LayerKind, LayerParams, MotifLayer, MotifSpec } from './spec';
 import { SIDES_OF, type MotifBand, type MotifDesign, type MotifShapeKind } from './types';
 
@@ -194,7 +195,7 @@ export function partialMotif(design: MotifDesign, part: Part, P: ParamSet): Desi
   const pattern = compiled.pattern;
 
   // ---- edge, from the compiled graph: the last row split at its corner spaces / stitches
-  let parts: { kind: 'full' | 'cut'; stitches: number; lengthMm: number }[] = [];
+  let parts: NonNullable<MotifEdge['parts']> = [];
   let full = perSide(best.rows[best.rows.length - 1].next);
   if (pattern) {
     const g = pattern.graph;
@@ -225,7 +226,21 @@ export function partialMotif(design: MotifDesign, part: Part, P: ParamSet): Desi
   if (full.some((x) => x !== want)) warnings.push(`Full edges: ${full.join(', ')} stitches (the whole motif has ${want}).`);
   warnings.push('Rows are not judged by the flatness rule (it has no centre to measure from); the full sides follow the whole motif\'s counts round by round.');
 
-  const bands: MotifBand[] = design.bands.slice(-nRows).map((b, i) => ({ ...b, round: i, label: `Row ${i + 1}`, colorKey: colorOf[i] }));
+  const rowKinds: string[] = [start?.kind ?? 'solid-start', ...best.rows.map((r) => r.kind)];
+  const bands: MotifBand[] = rowsAll.map((_r, i) => design.bands[design.bands.length - nRows + i] ?? design.bands[0]).map((b, i) => ({
+    ...b, round: i, label: `Row ${i + 1}`, colorKey: colorOf[i], kind: rowKinds[i] ?? b.kind,
+    stitches: pattern?.graph.rounds[i]?.stitchCount ?? rowsAll[i]?.stitches,
+  }));
+  // directions of the outline's sides (layout convention, see MotifEdge.parts)
+  const vDeg = (k: number) => 90 + 180 / n + (360 * k) / n;
+  if (part === 'half') parts.forEach((p, i) => { p.angleDeg = p.kind === 'full' ? vDeg(i) + 180 / n : vDeg(0) - 90; });
+  else if (parts.length === 3) { parts[0].angleDeg = vDeg(0) - 90; parts[1].angleDeg = vDeg(0) + 180 / n; parts[2].angleDeg = vDeg(1) + 90; }
+  // per-row info, as for whole motifs
+  const rounds: MotifRoundInfo[] = rowsAll.map((r, i) => ({
+    index: i, kind: rowKinds[i] ?? 'solid', stage: i === 0 ? 'shape' : i === rowsAll.length - 1 ? 'edge' : 'body', source: -1, params: (i ? best.rows[i - 1].params : {}) as Record<string, number | string>,
+    colorKey: colorOf[i], text: lines.find((l) => l.startsWith(`Row ${i + 1}:`) || l.startsWith(`Row ${i + 1} (`)) ?? '', class: 'n/a', e: 0, loose: false,
+    message: 'Rows are not judged by the flatness rule.', shape: 'polygon', stitches: pattern?.graph.rounds[i]?.stitchCount ?? r.stitches, acrossMm: 2 * bands[i].rOuter, perSide: [],
+  }));
   let yarnByColor: Record<string, number> = {};
   if (pattern) {
     const est = estimateYarn(pattern, P, used.size > 1 ? {} : { colorOfRound: () => colorOf[0] });
@@ -238,7 +253,7 @@ export function partialMotif(design: MotifDesign, part: Part, P: ParamSet): Desi
     edge: { ...design.edge, stitchesPerSide: full[0] ?? 0, parts, lastRoundText: lines.filter((l) => /^Row \d+( \([A-Z][A-Z0-9]*\))?:/.test(l)).pop() },
     bands, colors: palette.filter((c) => used.has(c.key)), yarnByColor,
     stitches: pattern ? pattern.graph.nodes.filter((x) => x.type !== 'slst').length : 0,
-    flat: design.flat, warnings, paramsId: P.id, spec: { ...spec, part } as unknown, part, parentTitle: design.title,
+    flat: design.flat, warnings, paramsId: P.id, spec: { ...spec, part } as unknown, part, parentTitle: design.title, rounds,
     extras: { plan, diagnostics: compiled.diagnostics.filter((d) => d.severity !== 'info').map((d) => ({ severity: d.severity, code: d.code, message: d.message })), perSide: full },
   };
   return result;

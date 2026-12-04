@@ -275,3 +275,25 @@ describe('tally', () => {
     expect(t.active).toBe('c1');
   });
 });
+
+describe('colour changes (notation.md 3.10)', () => {
+  const text = `title: t\ncolors: A Oatmeal #e9dfcc; B Sage #a3b18a\n\nRnd 1 (A): mr, ch 1, 8 sc in ring, join. (8)\nRnd 2: ch 1, sc in next 4 sts, change to B, 2 sc in each of next 4 sts, join. (12)\nRnd 3 (A): ch 1, sc in each st around, join. (12)\n`;
+  const p = compilePattern(text).pattern!;
+  it('every step knows its colour, and the step where the yarn changes says "change to B (Sage)"', () => {
+    for (const g of GRANULARITIES) {
+      const L = buildSteps(p, { granularity: g });
+      const changes = L.steps.filter((s) => s.colorChange).map((s) => s.colorChange!.text);
+      expect(changes, g).toEqual(['change to A (Oatmeal)', 'change to B (Sage)', 'change to A (Oatmeal)']);
+      expect(L.steps.every((s) => s.color === 'A' || s.color === 'B'), g).toBe(true);
+    }
+    const items = buildSteps(p, { granularity: 'group' });
+    const b = items.steps.find((s) => s.colorChange?.key === 'B')!;
+    expect(b.text).toBe('2 sc in next st');
+    expect(b.colorChange).toMatchObject({ hex: '#a3b18a', at: b.first });
+    expect(items.steps[items.steps.indexOf(b) - 1].color).toBe('A');
+  });
+  it('patterns without colours have no colour fields', () => {
+    const L = buildSteps(compilePattern('title: t\nRnd 1: mr, 6 sc in ring. (6)\n').pattern!, { granularity: 'stitch' });
+    expect(L.steps.some((s) => s.color !== undefined || s.colorChange)).toBe(false);
+  });
+});

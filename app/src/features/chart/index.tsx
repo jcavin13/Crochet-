@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { PatternPicker, patternHref, useCurrentPattern, useStitchParams } from '@/app';
 import { analyzeFlatness } from '@/core/flatness';
 import type { ParamSet } from '@/core/params';
-import type { ScGlyph, SymbolSet } from '@/core/chart';
+import { yarnColorsOf, type ScGlyph, type SymbolSet } from '@/core/chart';
 import { usePersistentState, useSettings } from '@/store';
 import {
   Badge, Button, Card, EmptyState, Icon, Page, PageHeader, SegmentedControl, ShapeBadge, Slider, Toggle, buttonClass, toast,
@@ -15,8 +15,8 @@ import { SymmetryPanel, useSymmetry } from '@/features/symmetry/SymmetryPanel';
 import { swatchFromQuery } from './swatch';
 import './chart.css';
 
-type Prefs = { flatness: boolean; labels: boolean; set: SymbolSet; sc: ScGlyph; print: boolean; symmetry: boolean };
-const DEFAULT_PREFS: Prefs = { flatness: true, labels: true, set: 'cyc', sc: 'x', print: false, symmetry: false };
+type Prefs = { flatness: boolean; labels: boolean; set: SymbolSet; sc: ScGlyph; print: boolean; symmetry: boolean; colors: boolean };
+const DEFAULT_PREFS: Prefs = { flatness: true, labels: true, set: 'cyc', sc: 'x', print: false, symmetry: false, colors: true };
 
 export default function ChartPage() {
   const [query] = useSearchParams();
@@ -111,9 +111,12 @@ function ChartScreen({ id, pattern, title, fixedParams }: {
   const [view, setView] = useState<ChartViewMode>(() => (typeof window !== 'undefined' && preferWedge(layout, window.innerWidth) ? 'arm' : 'all'));
   const armView = view === 'arm' && !!wedge;
   const showSym = prefs.symmetry && !prefs.print && layout.mode === 'radial' && !!sym?.applicable && !armView;
+  // yarn colours (notation.md 3.10): on by default when the pattern has any
+  const yarnAll = useMemo(() => yarnColorsOf(pattern), [pattern]);
+  const yarn = yarnAll && prefs.colors && !prefs.print ? yarnAll : undefined;
   const svgOpts = {
     symbols: { set: prefs.set, sc: prefs.sc }, showFlatness: showFlat, showLabels: prefs.labels, uptoRound: upto,
-    title, terms, mono: prefs.print, wedge: armView ? wedge : null,
+    title, terms, mono: prefs.print, wedge: armView ? wedge : null, yarn,
   };
   const armWord = wedge?.kind === 'arm' ? 'one arm' : wedge?.kind === 'corner' ? 'the corner detail' : 'one repeat';
   const border = layout.rounds.some((r) => r.border);
@@ -189,6 +192,7 @@ function ChartScreen({ id, pattern, title, fixedParams }: {
                 emphasisNodes={prefs.print ? undefined : emphasis}
                 view={view}
                 onViewChange={setView}
+                yarn={yarn}
               />
             </Card>
             <p className="muted small" style={{ margin: 'var(--s-2) 0 0' }}>
@@ -210,6 +214,7 @@ function ChartScreen({ id, pattern, title, fixedParams }: {
             <div className="ch-toggles">
               <Toggle label="Flatness band" checked={prefs.flatness} onChange={(v) => set({ flatness: v })} disabled={(layout.mode !== 'radial' && !border) || prefs.print} />
               <Toggle label="Round numbers" checked={prefs.labels} onChange={(v) => set({ labels: v })} />
+              <Toggle label="Colours" checked={!!yarnAll && prefs.colors} onChange={(v) => set({ colors: v })} disabled={!yarnAll || prefs.print} />
               <Toggle label="Symmetry" checked={prefs.symmetry} onChange={(v) => set({ symmetry: v })} disabled={layout.mode !== 'radial' || prefs.print || !sym?.applicable} />
               <Toggle
                 label={wedge?.kind === 'corner' ? 'Corner detail' : wedge?.kind === 'arm' ? `One arm (×${wedge.order})` : wedge ? `One repeat (×${wedge.order})` : 'One repeat'}
@@ -260,7 +265,7 @@ function ChartScreen({ id, pattern, title, fixedParams }: {
           </Card>
           <Card>
             <h2>Legend</h2>
-            <ChartLegend layout={layout} terms={terms} symbolSet={prefs.set} scGlyph={prefs.sc} upto={upto} showFlatness={showFlat} />
+            <ChartLegend layout={layout} terms={terms} symbolSet={prefs.set} scGlyph={prefs.sc} upto={upto} showFlatness={showFlat} yarn={yarn} />
           </Card>
           <Card>
             <h2>Flatness by round</h2>

@@ -538,7 +538,7 @@ function finishDesign(spec: MotifSpec, params: ParamSet, plan: MotifPlan, extraW
     const f = flatness?.rounds[i];
     const outer = r.poly ? (f?.polygon?.apothem ?? r.pred.apothem ?? r.pred.rho) : (f?.rho ?? r.pred.rho);
     const rOut = Math.max(rIn + 0.5, outer);
-    bands.push({ round: i, label: `Rnd ${i + 1}`, colorKey: colorOf[i], rInner: rIn, rOuter: rOut, outline: r.poly || (n > 0 && i >= plan.polyFrom && plan.polyFrom >= 0) ? 'polygon' : 'circle', texture: LAYERS[r.kind].texture });
+    bands.push({ round: i, label: `Rnd ${i + 1}`, colorKey: colorOf[i], kind: r.kind, stitches: pattern?.graph.rounds[i]?.stitchCount ?? r.cand.round.stitches, rInner: rIn, rOuter: rOut, outline: r.poly || (n > 0 && i >= plan.polyFrom && plan.polyFrom >= 0) ? 'polygon' : 'circle', texture: LAYERS[r.kind].texture });
     rIn = rOut;
   });
 

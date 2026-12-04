@@ -130,7 +130,7 @@ export interface LabelMatch {
 }
 
 const LABEL_RE = /^(\s*)(rnds?|rounds?|r|rows?)\s*(\d+)(?:\s*(?:-|–|—|to)\s*(\d+)(?:\s*\(\s*(odd|even)\s*\))?)?(?:(\s*\(\s*)(?!(?:odd|even)\s*\))([A-Za-z][A-Za-z0-9]*)\s*\)|(\s+in\s+)([A-Za-z][A-Za-z0-9]*))?\s*:/i;
-const FOUNDATION_RE = /^(\s*)(foundation|start|setup)\s*:/i;
+const FOUNDATION_RE = /^(\s*)(foundation|start|setup)(?:(\s*\(\s*)([A-Za-z][A-Za-z0-9]*)\s*\)|(\s+in\s+)([A-Za-z][A-Za-z0-9]*))?\s*:/i;
 const HEADER_RE = /^(\s*)([A-Za-z][\w-]*)\s*:(.*)$/;
 
 export function matchLabel(line: string): LabelMatch | undefined {
@@ -157,10 +157,16 @@ export function matchLabel(line: string): LabelMatch | undefined {
   }
   m = FOUNDATION_RE.exec(line);
   if (m) {
-    return {
+    const out: LabelMatch = {
       kind: 'foundation', word: m[2], from: 0, to: 0, range: false,
-      start: m[1].length, end: m[0].length, labelEnd: m[0].replace(/\s*:$/, '').length,
+      start: m[1].length, end: m[0].length, labelEnd: m[1].length + m[2].length,
     };
+    const key = m[4] ?? m[6];
+    if (key) {
+      const pre = m[0].length - m[0].slice(m[0].lastIndexOf(key)).length;
+      out.color = { key, start: pre, end: pre + key.length };
+    }
+    return out;
   }
   return undefined;
 }

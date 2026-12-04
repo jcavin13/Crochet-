@@ -1,5 +1,6 @@
 import { Badge, Icon } from '@/ui';
 import type { Diagnostic, Pattern } from '@/app/coreApi';
+import { colorRuns } from '@/core/graph';
 
 const sevIcon = { error: 'error', warning: 'alert', info: 'info' } as const;
 const sevOrder = { error: 0, warning: 1, info: 2 } as const;
@@ -78,6 +79,18 @@ export function DiagnosticsList({ diagnostics, onJump, compilerReady, hints = []
 
 export function RoundsTable({ pattern, onJump }: { pattern: Pattern; onJump: (line: number) => void }) {
   const { rounds, spaces, nodes } = pattern.graph;
+  // the colours each round is worked in (notation.md 3.10), as chips
+  const pal = pattern.meta.palette ?? [];
+  const colorsOf = (r: (typeof rounds)[number]): string[] => {
+    if (r.first < 0) return [];
+    const out: string[] = [];
+    for (const run of colorRuns(pattern.graph)) {
+      if (run.last < r.first || run.first > r.last || run.color === undefined) continue;
+      if (!out.includes(run.color)) out.push(run.color);
+    }
+    return out;
+  };
+  const anyColor = nodes.some((n) => n.color !== undefined);
   const spacesByRound = new Map<number, number>();
   for (const s of spaces) if (s.kind === 'chsp') spacesByRound.set(s.round, (spacesByRound.get(s.round) ?? 0) + 1);
   return (
@@ -102,6 +115,11 @@ export function RoundsTable({ pattern, onJump }: { pattern: Pattern; onJump: (li
                 <th scope="row">
                   {r.src ? <button type="button" className="ed-linkbtn" onClick={(e) => { e.stopPropagation(); onJump(r.src!.line); }}>{r.label}</button> : r.label}
                   {r.joined === false && r.kind === 'round' && <span className="muted small"> spiral</span>}
+                  {anyColor && (
+                    <span className="ed-colors">
+                      {colorsOf(r).map((k) => { const e = pal.find((x) => x.key === k); return <i key={k} style={{ background: e?.hex ?? '#b9b2a6' }} title={`colour ${k}${e && e.name !== k ? ` (${e.name})` : ''}`} />; })}
+                    </span>
+                  )}
                 </th>
                 <td className="num"><strong>{r.stitchCount}</strong></td>
                 <td className="num muted col-change">{delta === undefined ? '' : delta > 0 ? `+${delta}` : delta === 0 ? '±0' : `−${-delta}`}</td>

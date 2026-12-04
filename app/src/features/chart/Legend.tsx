@@ -1,10 +1,12 @@
 /** Legend: the symbols used in the chart (rounds 0..upto) with US or UK names. */
 import { memo, useMemo } from 'react';
 import type { Terms } from '@/core/graph';
-import { BORDER_NOTE, legendEntries, sampleGlyph, type ChartLayout, type ScGlyph, type SymbolSet } from '@/core/chart';
+import { BORDER_NOTE, legendEntries, sampleGlyph, YARN_FALLBACK, type ChartLayout, type ScGlyph, type SymbolSet, type YarnColors } from '@/core/chart';
 
-export const ChartLegend = memo(function ChartLegend({ layout, terms, symbolSet = 'cyc', scGlyph = 'x', upto, showFlatness }: {
+export const ChartLegend = memo(function ChartLegend({ layout, terms, symbolSet = 'cyc', scGlyph = 'x', upto, showFlatness, yarn }: {
   layout: ChartLayout; terms: Terms; symbolSet?: SymbolSet; scGlyph?: ScGlyph; upto?: number; showFlatness?: boolean;
+  /** yarn colours shown on the chart: listed with their names */
+  yarn?: YarnColors;
 }) {
   const entries = useMemo(() => legendEntries(layout, terms, upto), [layout, terms, upto]);
   const loose = layout.rounds.some((r) => r.flat?.slackOnly && !r.pointed && (upto === undefined || r.index <= upto));
@@ -27,6 +29,13 @@ export const ChartLegend = memo(function ChartLegend({ layout, terms, symbolSet 
           );
         })}
       </ul>
+      {yarn && (
+        <ul className="ch-legend-yarn" aria-label="Yarn colours">
+          {yarn.palette.map((e) => (
+            <li key={e.key}><i className="ch-yarnchip" style={{ background: e.hex ?? YARN_FALLBACK }} aria-hidden="true" /><b>{e.key}</b> <span className="muted">{e.name}</span></li>
+          ))}
+        </ul>
+      )}
       {pointed && (
         <p className="ch-shapekey" aria-label="Pointed round">
           <span title="The arms stand off the circle (chain spines, pointed loops): such a round is stiffened and pinned out, so it is judged by how it blocks, not by the circle rule.">

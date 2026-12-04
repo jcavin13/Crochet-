@@ -178,6 +178,7 @@ describe('polygons from the centre (N10)', () => {
         const p = compile(readFileSync(d + f, 'utf8'));
         const o = buildNetwork(p, paramsFor(p)).outline;
         if (f === 'blanket_border.cro') { expect(o?.K, f).toBe(4); continue; }
+        if (p.graph.shape) { expect(o?.K, f).toBe(p.graph.shape.n); continue; }
         if (d === corpus && detectPolygon(p.graph)) { expect(o?.K, f).toBe(detectPolygon(p.graph)!.n); polys.push(f); continue; }
         expect(o, f).toBeNull();
       }
