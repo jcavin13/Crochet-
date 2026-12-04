@@ -23,8 +23,8 @@ def test_reference_record_is_current(name):
     assert diff(json.loads(path.read_text()), record(name, G.load(SRC[name]))) == []
 
 
-def test_three_vintage_references():
-    assert sorted(n for n in SRC if n.startswith("vintage_")) == ["vintage_kerzman_8", "vintage_rosette_8", "vintage_star_16"]
+def test_four_vintage_references():
+    assert sorted(n for n in SRC if n.startswith("vintage_")) == ["vintage_kerzman_8", "vintage_petal_rosette_6", "vintage_rosette_8", "vintage_star_16"]
 
 
 @pytest.mark.parametrize("name", sorted(G.iter_fixture_names()))

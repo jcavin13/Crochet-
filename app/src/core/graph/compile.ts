@@ -10,8 +10,9 @@
  *      tch       — the run started before any stitch other than sl st in this round → every chain
  *                  gets role "tch", no space;
  *      plain     — foundation round chains, or chains addressed one by one ("2nd ch from hook");
- *                  for a turning-chain run addressed from the hook, the skipped chains at the hook
- *                  end are the turning chain;
+ *                  for a foundation chain of the round before addressed from the hook, the skipped
+ *                  chains at the hook end are the turning chain (fromHook); a run of this round
+ *                  worked back from the hook stays plain, tip included;
  *      chsp      — anything else → a chain space.
  *    A counts-as chain (`ch 3 (counts as dc)`) closes its turning part immediately; any extra
  *    chains (`ch 5 (counts as dc, ch 2)`) start a new run.
@@ -853,11 +854,12 @@ class Compiler {
     if (asRing) {
       run.fate = 'ring';
     } else if (run.addressed) {
+      // a chain made in this round and worked back from the hook (a petal, a snowflake arm) is a
+      // plain chain all along, the chain(s) skipped at its tip included, wherever it stands in the
+      // round (4a; before, a run that opened the round had its tip marked as a turning chain, so the
+      // first petal differed from the others). Only a foundation chain of the round before has its
+      // skipped chains as a turning chain (fromHook).
       run.fate = 'plain';
-      if (run.hookSkip && (run.tchCandidate || process.env.K4X)) {
-        if (process.env.K4Y && run.tchCandidate) console.error("TCHHOOK", c.label);
-        for (const id of run.nodes.slice(run.nodes.length - run.hookSkip)) this.nodes[id].role = 'tch';
-      }
     } else if (run.tchCandidate) {
       run.fate = 'tch';
       for (const id of run.nodes) this.nodes[id].role = 'tch';
