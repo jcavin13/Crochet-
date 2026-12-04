@@ -193,3 +193,11 @@
 .bk-regions__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .bk-regions__list li { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; font-size: var(--text-sm); }
 .bk-regions__list li > span:nth-child(2) { font-weight: 600; }
+
+/* Phone pass: fingers, not cursors — every control in the studio at least 40–44 px tall. */
+@media (pointer: coarse) {
+  .bk-colchip { min-height: 40px; }
+  .bk-swatch input[type="color"] { height: var(--tap); }
+  .bk-page .ui-select, .bk-layer__opts .ui-select { min-height: var(--tap); }
+  .bk-page summary { padding-block: 11px; cursor: pointer; }
+}

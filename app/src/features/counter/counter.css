@@ -302,3 +302,10 @@
 /* the round button is a real tap target */
 .ctr-roundbtn { min-height: 40px; align-items: center; }
 @media (pointer: coarse) { .ctr-roundbtn { min-height: var(--tap); } }
+
+/* Short cards (a colour change or a join on a phone): keep the "then" and hint lines whole and let
+   the big current-step block give up the height instead of every line being squeezed and clipped. */
+.ctr-tap > .ctr-prev, .ctr-tap > .ctr-next, .ctr-tap > .ctr-now__meta, .ctr-tap > .ctr-hint,
+.ctr-tap > .ctr-change, .ctr-tap > .ctr-join { flex-shrink: 0; }
+.ctr-tap > .ctr-now { flex-shrink: 1; min-height: 3.6rem; }
+.ctr-tap { justify-content: safe center; }

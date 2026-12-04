@@ -36,6 +36,14 @@ export interface FlatBlockResult {
   message: string;
   /** pin-out size relative to the reference embedding (null: still compressed at s_max) */
   s: number | null;
+  /**
+   * natural size: the smallest pin-out size at which the pins are taut (pull outward with the force
+   * that stretches a chain by taut_strain), relative to the reference embedding; `naturalBound`: it is
+   * the end of the range searched (min: taut already at s_min — the natural size may be smaller;
+   * ref: never taut up to s_max, the reference size is used)
+   */
+  natural: number;
+  naturalBound: 'min' | 'ref' | null;
   /** max(s − 1, largest round course stretch at s): what the blocker has to stretch */
   needed: number;
   neededRound: number;
@@ -376,6 +384,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
     const s = b ? b.s : shown.s;
     return {
       verdict, reason, message, s: b ? b.s : null, needed, neededRound: needRound,
+      natural: natural!.s, naturalBound: natural!.s <= sLo ? 'min' : !taut(natural!) ? 'ref' : null,
       stretch: shown.stretch[0], stretchRound: shown.stretch[1], compression: shown.compression[0], compressionRound: shown.compression[1],
       rounds: [...shown.rounds].map(([round, v]) => ({ round, ...v, judged: !skip.has(round) })),
       positions,

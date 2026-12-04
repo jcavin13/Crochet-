@@ -265,6 +265,9 @@ function circleLayout(net: Network, inc: Uint8Array, P: Float64Array, placed: Ui
   }
 }
 
+/** A standing loop has at least this many chains (shorter ones are corners: granny `(3 dc, ch 2, 3 dc)`). */
+const STANDING_MIN = 7;
+
 function standingLoops(net: Network, inc: Uint8Array, P: Float64Array, placed: Uint8Array) {
   const g = net.graph, n = net.nNodes;
   const wCh = net.params.stitches.ch?.width ?? 1;
@@ -274,7 +277,7 @@ function standingLoops(net: Network, inc: Uint8Array, P: Float64Array, placed: U
   cx /= k; cy /= k;
   const ok = (i: number) => i >= 0 && i < n && inc[i] && placed[i];
   for (const sp of g.spaces) {
-    if (sp.kind !== 'chsp' || !sp.chains.length) continue;
+    if (sp.kind !== 'chsp' || sp.chains.length < STANDING_MIN) continue;
     const a = sp.chains[0] - 1, b = sp.chains[sp.chains.length - 1] + 1;
     if (!ok(a) || !ok(b) || !sp.chains.every(ok)) continue;
     const fa = g.nodes[a].into[0], fb = g.nodes[b].into[0];

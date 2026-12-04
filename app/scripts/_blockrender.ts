@@ -17,9 +17,9 @@ for (const nm of names) {
   const draw = (X: ArrayLike<number>, st: number, title: string, pins: boolean) => {
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     for (let p = 0; p < net.nParticles; p++) { const x = X[st * p], y = X[st * p + 1]; if (!Number.isFinite(x)) continue; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-    const S = 380 / Math.max(x1 - x0, y1 - y0);
+    const S = ((+(process.env.W ?? 400)) - 20) / Math.max(x1 - x0, y1 - y0);
     const tx = (x: number) => 10 + (x - x0) * S, ty = (y: number) => 30 + (y - y0) * S;
-    let s = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="420" style="background:#fff"><text x="8" y="18" font-size="12" font-family="sans-serif">${title}</text>`;
+    let s = `<svg xmlns="http://www.w3.org/2000/svg" width="${process.env.W ?? 400}" height="${process.env.W ? +process.env.W + 20 : 420}" style="background:#fff"><text x="8" y="18" font-size="12" font-family="sans-serif">${title}</text>`;
     for (let q = 0; q < net.m; q++) {
       const a = net.I[q], c = net.J[q];
       if (!Number.isFinite(X[st * a]) || !Number.isFinite(X[st * c])) continue;
@@ -34,4 +34,4 @@ for (const nm of names) {
   const label = `${f.split('/').pop()} ${mode ?? ''}: ${b.verdict}, need ${(b.needed * 100).toFixed(0)}%, s ${b.s?.toFixed(2)}, cross ${(cx * 100).toFixed(1)}%`;
   cells.push(draw(E, 2, 'reference: ' + f.split('/').pop(), false), draw(P, 3, label, true));
 }
-writeFileSync(out, `<html><body style="margin:0;display:grid;grid-template-columns:repeat(4,400px)">${cells.join('')}</body></html>`);
+writeFileSync(out, `<html><body style="margin:0;display:grid;grid-template-columns:repeat(4,${process.env.W ?? 400}px)">${cells.join('')}</body></html>`);

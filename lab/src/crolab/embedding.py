@@ -117,6 +117,7 @@ def reference_embedding(net: Network, upto_round: int | None = None) -> Embeddin
             if inc[i] and o.has[i]:
                 P[i] = (o.qx[i], o.qy[i])
                 placed[i] = True
+        _standing_loops(net, inc, P, placed)
     else:
         _circle_layout(net, inc, P, placed)
         for p in net.virtual_space:
@@ -196,6 +197,10 @@ def _circle_layout(net: Network, inc: np.ndarray, P: np.ndarray, placed: np.ndar
             r = key[1]
             row = rows.get(r)
             rise = max(0.0, float(row["r"]) - float(row["rho"])) if row is not None else 0.0
+
+            def th(i: int) -> float:
+                return phi + sigma * TAU * float(cg.u[i])
+            # E3a chain loops of this round: taut between their feet (length fit)
             for sp in g.spaces:
                 if sp["kind"] != "chsp" or sp["round"] != r or not sp["chains"]:
                     continue
@@ -206,19 +211,53 @@ def _circle_layout(net: Network, inc: np.ndarray, P: np.ndarray, placed: np.ndar
                 da = dev[a] if a in nodeset else 0.0
                 db = dev[b] if b in nodeset else da
                 m = len(sp["chains"])
+                if a not in nodeset or b not in nodeset:
+                    # a foot in another course (a spiral's last loop): the flatness rule's rise arc
+                    for k, c in enumerate(sp["chains"]):
+                        if c not in nodeset:
+                            continue
+                        t = (k + 0.5) / m
+                        dev[c] = da + (db - da) * t + rise * ((math.pi / 2) * math.sin(math.pi * t) - 1)
+                        rc[c] = rise
+                    continue
+                chain = [a] + list(sp["chains"]) + [b]
+                Ra, Rb = R0 + rc.get(a, 0.0) + da, R0 + rc.get(b, 0.0) + db
+                ts = [0.0 if k == 0 else 1.0 if k == m + 1 else (k - 0.5) / m for k in range(m + 2)]
+                ths = [th(x) for x in chain]
+
+                def rad(B: float, k: int, Ra=Ra, Rb=Rb, ts=ts) -> float:
+                    return Ra + (Rb - Ra) * ts[k] + B * math.sin(math.pi * ts[k])
+                B = _fit_bump(_rest_of(net, chain, w_ch),
+                              lambda B, ths=ths, rad=rad, L=len(chain): _poly_len(L, lambda k: rad(B, k), lambda k: ths[k]))
                 for k, c in enumerate(sp["chains"]):
                     if c not in nodeset:
                         continue
-                    t = (k + 0.5) / m
-                    # relative to the loops' own circle r_r = rho_r + rise (spec/flatness.md arc rise):
-                    # the next round's rho starts from r_r
-                    dev[c] = da + (db - da) * t + rise * ((math.pi / 2) * math.sin(math.pi * t) - 1)
+                    dev[c] = rad(B, k + 1) - R0 - rise
                     rc[c] = rise
+            # E3b fans standing as scallops (length fit)
+            k0 = 0
+            while k0 < len(nodes):
+                s0 = _fan_space(net, nodes[k0])
+                k1 = k0 + 1
+                if s0 >= 0:
+                    while k1 < len(nodes) and _fan_space(net, nodes[k1]) == s0:
+                        k1 += 1
+                run = nodes[k0:k1]
+                k0 = k1
+                if s0 < 0 or len(run) < 3:
+                    continue
+                m = len(run)
+                base = [R0 + rc.get(i, 0.0) + dev[i] for i in run]
+                ths = [th(i) for i in run]
+                H = _fit_bump(_rest_of(net, run, w_ch),
+                              lambda H, base=base, ths=ths, m=m: _poly_len(m, lambda k: base[k] + H * math.sin(math.pi * (k + 0.5) / m), lambda k: ths[k]))
+                for k, i in enumerate(run):
+                    dev[i] += H * math.sin(math.pi * (k + 0.5) / m)
             last = None
             for i in nodes:
                 if g.nodes[i]["type"] == "picot":
-                    base = dev[last] if last is not None else 0.0
-                    dev[i] = base + g.nodes[i].get("chains", 3) * w_ch / 2
+                    base_ = dev[last] if last is not None else 0.0
+                    dev[i] = base_ + g.nodes[i].get("chains", 3) * w_ch / 2
                 else:
                     last = i
         R = np.full(n, np.nan)
@@ -276,6 +315,147 @@ def _circle_layout(net: Network, inc: np.ndarray, P: np.ndarray, placed: np.ndar
                         s_, t_ = pl.pos[x]
                         P[x] = o + s_ * u + sg * t_ * v
                         placed[x] = True
+
+
+def _spring_rest(net: Network, kind: int) -> dict:
+    cache = net.__dict__.setdefault("_emb_rest", {})
+    if kind not in cache:
+        d = {}
+        for a, b, L, t in zip(net.i, net.j, net.L, net.kind):
+            if int(t) == kind:
+                d[(int(a), int(b))] = float(L)
+        cache[kind] = d
+    return cache[kind]
+
+
+def _course_rest(net: Network, a: int, b: int):
+    return _spring_rest(net, COURSE).get((min(a, b), max(a, b)))
+
+
+def _wale_rest(net: Network, a: int, b: int):
+    return _spring_rest(net, WALE).get((min(a, b), max(a, b)))
+
+
+def _rest_of(net: Network, seq: list, w_ch: float) -> float:
+    """Sum of the course rest lengths between consecutive nodes of seq (a missing spring: one chain width)."""
+    A = 0.0
+    for k in range(1, len(seq)):
+        L = _course_rest(net, seq[k - 1], seq[k])
+        A += w_ch if L is None else L
+    return A
+
+
+def _poly_len(m: int, R, th) -> float:
+    """Length of the polyline through (R(k), theta(k)), k = 0..m-1."""
+    L, px, py = 0.0, 0.0, 0.0
+    for k in range(m):
+        x, y = R(k) * math.cos(th(k)), R(k) * math.sin(th(k))
+        if k:
+            L += math.sqrt((x - px) * (x - px) + (y - py) * (y - py))
+        px, py = x, y
+    return L
+
+
+def _fit_bump(A: float, length) -> float:
+    """The bump height B in [0, A/2] at which length(B) = A (60 bisection steps; 0 when length(0) >= A)."""
+    if not (length(0.0) < A):
+        return 0.0
+    lo, hi = 0.0, A / 2
+    if length(hi) <= A:
+        return hi
+    for _ in range(60):
+        mid = 0.5 * (lo + hi)
+        if length(mid) < A:
+            lo = mid
+        else:
+            hi = mid
+    return 0.5 * (lo + hi)
+
+
+def _fan_space(net: Network, i: int) -> int:
+    """The chain space a counting stitch's first leg is worked into (-1: none, a ring, or not a stitch)."""
+    g = net.graph
+    nd = g.nodes[i]
+    if not g.counts_as_stitch(i) or not nd["into"]:
+        return -1
+    a = nd["into"][0]
+    return int(a["space"]) if "space" in a and g.spaces[a["space"]]["kind"] == "chsp" else -1
+
+
+STANDING_MIN = 7   # a standing loop has at least this many chains (shorter: corners, granny `(3 dc, ch 2, 3 dc)`)
+
+
+def _standing_loops(net: Network, inc: np.ndarray, P: np.ndarray, placed: np.ndarray) -> None:
+    """E1b standing loops of an outline piece (see the module docstring)."""
+    g, n = net.graph, net.n_nodes
+    w_ch = float(net.params.width("ch"))
+    ids = [i for i in range(n) if inc[i] and placed[i]]
+    if not ids:
+        return
+    cx = sum(P[i, 0] for i in ids) / len(ids)
+    cy = sum(P[i, 1] for i in ids) / len(ids)
+
+    def ok(i: int) -> bool:
+        return 0 <= i < n and bool(inc[i]) and bool(placed[i])
+    for sp in g.spaces:
+        if sp["kind"] != "chsp" or len(sp["chains"]) < STANDING_MIN:
+            continue
+        a, b = sp["chains"][0] - 1, sp["chains"][-1] + 1
+        if not ok(a) or not ok(b) or not all(ok(c) for c in sp["chains"]):
+            continue
+        fa = g.nodes[a]["into"][0] if g.nodes[a]["into"] else None
+        fb = g.nodes[b]["into"][0] if g.nodes[b]["into"] else None
+        if not fa or not fb:
+            continue
+        if not (("space" in fa and "space" in fb and fa["space"] == fb["space"]) or ("node" in fa and "node" in fb and fa["node"] == fb["node"])):
+            continue
+        ox, oy = (P[a, 0] + P[b, 0]) / 2, (P[a, 1] + P[b, 1]) / 2
+        ux, uy = ox - cx, oy - cy
+        hu = math.sqrt(ux * ux + uy * uy)
+        if not hu > 1e-9:
+            continue
+        ux, uy = ux / hu, uy / hu
+        vx, vy = -uy, ux
+        sg = -1.0 if (P[b, 0] - P[a, 0]) * vx + (P[b, 1] - P[a, 1]) * vy < 0 else 1.0
+        m = len(sp["chains"])
+        rho = _rest_of(net, [a] + list(sp["chains"]) + [b], w_ch) / TAU
+        qx, qy = ox + rho * ux, oy + rho * uy
+        for q, c in enumerate(sp["chains"]):
+            psi = TAU * (q + 1) / (m + 1)
+            P[c, 0] = qx - rho * math.cos(psi) * ux - sg * rho * math.sin(psi) * vx
+            P[c, 1] = qy - rho * math.cos(psi) * uy - sg * rho * math.sin(psi) * vy
+        last = -1
+        for i in range(n):
+            if not ok(i):
+                continue
+            nd = g.nodes[i]
+            f = nd["into"][0] if nd["into"] else None
+            if g.counts_as_stitch(i) and f and "space" in f and f["space"] == sp["id"]:
+                px = py = h = 0.0
+                kk = 0
+                for x in net.anchor_particles[i]:
+                    if ok(x):
+                        px += P[x, 0]
+                        py += P[x, 1]
+                        L = _wale_rest(net, i, x)
+                        h += float(net.height[i]) if L is None else L
+                        kk += 1
+                if not kk:
+                    last = -1
+                    continue
+                px, py, h = px / kk, py / kk, h / kk
+                dx, dy = px - qx, py - qy
+                d = math.sqrt(dx * dx + dy * dy) or 1.0
+                P[i, 0], P[i, 1] = px + h * dx / d, py + h * dy / d
+                last = i
+            elif nd["type"] == "picot" and last >= 0 and i == last + 1:
+                dx, dy = P[last, 0] - qx, P[last, 1] - qy
+                d = math.sqrt(dx * dx + dy * dy) or 1.0
+                reach = nd.get("chains", 3) * w_ch / 2
+                P[i, 0], P[i, 1] = P[last, 0] + reach * dx / d, P[last, 1] + reach * dy / d
+                last = i
+            else:
+                last = -1
 
 
 def _frame(o: np.ndarray) -> tuple[np.ndarray, np.ndarray]:

@@ -237,6 +237,13 @@ export function LayoutTab({ current, onEditMotif: onEditMotifRaw, useRequest, on
     }));
   };
 
+  // the sheet replaces the planner: open it at its top, and come back to where you were on close
+  const sheetScroll = useRef(0);
+  useEffect(() => {
+    if (sheet) { sheetScroll.current = window.scrollY; window.scrollTo(0, 0); }
+    else if (sheetScroll.current) { const y = sheetScroll.current; sheetScroll.current = 0; requestAnimationFrame(() => window.scrollTo(0, y)); }
+  }, [sheet]);
+
   if (!planner.hydrated) return <div className="shell-loading" role="progressbar" aria-label="Loading"><span /></div>;
 
   if (sheet) return <div className="ml ml--sheet"><ProjectSheet plan={plan} check={checked.check} onClose={() => setSheet(false)} /></div>;
