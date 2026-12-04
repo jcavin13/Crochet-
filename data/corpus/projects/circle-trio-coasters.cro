@@ -7,7 +7,7 @@ params: worsted-4_5.0mm
 source: original (written for this project, 2026)
 license: CC0-1.0
 colors: A Butter #f6d98b; B Coral #e76f51
-notes: Three flat sc circles. The second and third are joined as you go at single touch points on their last round (spec/project.md: a circle has 12 touch points, every 30 degrees from the start of its last round); the three meet like the leaves of a clover.
+notes: Three flat sc circles. The second and third are joined as you go at single touch points on their last round (spec/project.md: a circle has 12 touch points, every 30 degrees from the start of its last round); the three meet like the leaves of a clover. Three circles that all touch sit on an equilateral triangle, so each one's two touch points are 60 degrees (two points) apart: Circle 1 points 1 and 3, Circle 2 points 7 and 5, Circle 3 points 9 and 11.
 
 piece Circle:
 shape: circle
@@ -19,4 +19,4 @@ Rnd 5 (B): ch 1, *sc in next 3 sts, 2 sc in next st* x6, join. Fasten off. (30)
 
 make Circle 1: Circle.
 make Circle 2: Circle, colours A=B B=A, joining point 7 to point 1 of Circle 1.
-make Circle 3: Circle, joining point 9 to point 3 of Circle 1 and point 5 to point 11 of Circle 2.
+make Circle 3: Circle, joining point 9 to point 3 of Circle 1 and point 11 to point 5 of Circle 2.

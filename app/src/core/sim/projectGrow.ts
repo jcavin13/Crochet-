@@ -145,7 +145,7 @@ function planeTransform(net: Network, pn: PieceNet, Y: Float64Array, X: Float64A
     if (!A.length) return { ...T, tz: -zOf(T.flip) };
     const M = A.map((a) => applyRigid(T, a[0], a[1]));
     const dx = npMean(B.map((b, k) => b[0] - M[k][0])), dy = npMean(B.map((b, k) => b[1] - M[k][1]));
-    return { ...T, tx: T.tx + dx, ty: T.ty + dy, tz: npMean(zb) - npMean(za.map((z) => (T.flip ? -z : z))) };
+    return { ...T, tx: T.tx + dx, ty: T.ty + dy, tz: npMean(zb) - npMean(za.map((z) => (T.flip ? -z : z))), corr: Math.sqrt(dx * dx + dy * dy) };
   }
   if (A.length >= 2) {
     const T = fitRigid(A, B, true);
@@ -199,6 +199,8 @@ export class ProjectGrower implements GrowerLike {
   planarOnly = false;
   /** ms spent growing each piece (sub-growth + placement + relaxation), by piece index */
   readonly pieceMs: number[] = [];
+  /** P11: per piece placed at its `place` next to pieces already placed, the correction its join points made (mm) */
+  readonly placeCorrection: number[] = [];
   private readonly steps: Step[] = [];
   private si = 0;
   private opt: Lbfgs | null = null;
@@ -289,6 +291,7 @@ export class ProjectGrower implements GrowerLike {
             const pn = pr.nets[st.piece]!;
             const before = Float64Array.from(this.placer.X);
             const T = pieceTransform(this.net, pn, grown.Y, this.placer.X);
+            if (T.corr !== undefined) this.placeCorrection[st.piece] = T.corr;
             placePiece(this.net, pn, grown.Y, this.placer.X, T);
             this.pending = { piece: st.piece, before, T, grown };
             this.relax(this.gtolRound, this.maxIter);

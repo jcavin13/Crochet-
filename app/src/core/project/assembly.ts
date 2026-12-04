@@ -14,17 +14,19 @@
  *    one below (side 1 to side 3). With seams: all motifs first, then the horizontal seams
  *    (between rows, bottom up, left to right: side 3 of the lower to side 1 of the upper), then the
  *    vertical seams (between columns, left to right, bottom up: side 2 of the left to side 4 of
- *    the right). place: x = c·s, y = (R − 1 − r)·s (s = side length).
+ *    the right). place: x = c·2a, y = (R − 1 − r)·2a (a = the definition's blocked apothem,
+ *    geometry.ts: centres of pieces joined side to side are 2a apart).
  *  - `honeycomb C x R of Def` (hexagons, flat top): odd columns sit half a hexagon higher. Made row
  *    by row (r = 0… bottom up), each row left to right; each motif joins every neighbour already
  *    made: below (1 ↔ 4), lower left (6 ↔ 3), upper left (5 ↔ 2), lower right (2 ↔ 5).
- *    place: x = 1.5·c·s, y = (R − 1 − r)·√3·s − (c odd ? √3/2·s : 0).
+ *    place: x = 1.5·c·R, y = (R − 1 − r)·2a − (c odd ? a : 0) (R = circumradius).
  *  - `strip N of Def`: a row, each motif joined to the one before by its side 2 + n/2 to the
  *    previous one's side 2 (a square strip: side 4 to side 2).
  * Names: `Motif 1`… (or `as Block` → `Block 1`…), numbered in making order.
  */
 import type { AssemblyAst, JoinClauseAst, MakeAst, SeamAst, Span } from '../notation/ast';
 import type { PiecePlace } from '../graph/types';
+import type { BlockedGeometry } from './geometry';
 
 export interface Expanded {
   makes: MakeAst[];
@@ -34,8 +36,16 @@ export interface Expanded {
 
 const sideRef = (side: number, piece: string, span: Span) => ({ side, piece, sideSpan: span, pieceSpan: span, span });
 
-/** Expand grid / honeycomb / strip; `n` = sides of the definition's polygon, `s` = its side length (mm). */
-export function expandAssembly(a: AssemblyAst, n: number, s: number): Expanded {
+/**
+ * Expand grid / honeycomb / strip; `n` = sides of the definition's polygon, `geo` = its blocked
+ * geometry (geometry.ts: the flatness module's apothem; or a bare side length, mm).
+ */
+export function expandAssembly(a: AssemblyAst, n: number, geo: BlockedGeometry | number): Expanded {
+  const g: BlockedGeometry = typeof geo === 'number'
+    ? { n, side: geo, apothem: geo / (2 * Math.tan(Math.PI / Math.max(3, n))), circumradius: geo / (2 * Math.sin(Math.PI / Math.max(3, n))) }
+    : geo;
+  // two pieces joined side to side have their centres two apothems apart
+  const pitch = 2 * g.apothem;
   const span = a.span;
   const prefix = a.prefix ?? 'Motif';
   const C = a.cols ?? 1, R = a.rows ?? 1;
@@ -56,7 +66,6 @@ export function expandAssembly(a: AssemblyAst, n: number, s: number): Expanded {
     if (a.form === 'strip') { const e = 2, w = 2 + Math.floor(n / 2); return [[-1, 0, w, e], [1, 0, e, w]]; }
     return [[-1, 0, 4, 2], [1, 0, 2, 4], [0, -1, 1, 3], [0, 1, 3, 1]];
   };
-  const sq3 = Math.sqrt(3);
   for (const [c, r] of order) {
     const nm = at(c, r)!;
     const joins: JoinClauseAst[] = [];
@@ -70,12 +79,11 @@ export function expandAssembly(a: AssemblyAst, n: number, s: number): Expanded {
     made.add(`${c},${r}`);
     out.makes.push({ kind: 'make', name: nm, nameSpan: span, def: a.def!, defSpan: a.defSpan ?? span, joins, span });
     let place: PiecePlace;
-    if (a.form === 'honeycomb') place = { x: 1.5 * c * s, y: (R - 1 - r) * sq3 * s - (c % 2 ? (sq3 / 2) * s : 0), rot: 0 };
+    if (a.form === 'honeycomb') place = { x: 1.5 * c * g.circumradius, y: (R - 1 - r) * pitch - (c % 2 ? pitch / 2 : 0), rot: 0 };
     else if (a.form === 'strip') {
       const ang = ((90 - 360 / Math.max(3, n)) * Math.PI) / 180; // side 2's normal
-      const pitch = n >= 3 ? s / Math.tan(Math.PI / n) : s; // 2 × apothem
       place = { x: c * pitch * Math.cos(ang), y: c * pitch * Math.sin(ang), rot: 0 };
-    } else place = { x: c * s, y: (R - 1 - r) * s, rot: 0 };
+    } else place = { x: c * pitch, y: (R - 1 - r) * pitch, rot: 0 };
     out.places.set(nm, { x: round2(place.x), y: round2(place.y), rot: 0 });
   }
   if (a.join?.kind === 'seam') {

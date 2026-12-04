@@ -608,6 +608,10 @@ export const ROUTES = [
       { name: 'motif-project-3d', path: L('demo=granny-3x3'), wait: '.ml', only: 'desktop', prepare: async (page) => { await checked(page); await sw(page, '3D'); await page.waitForTimeout(10_000); await to('.ml-views')(page); } },
       { name: 'motif-project-hex', path: L('demo=hex-halves'), wait: '.ml', only: 'desktop', prepare: async (page) => { await checked(page); await to('.ml-hero')(page); } },
       { name: 'motif-project-hex-border', path: L('demo=hex-halves'), wait: '.ml', only: 'desktop', prepare: async (page) => { await checked(page); await page.locator('.ml-pattern__sec summary', { hasText: 'Border' }).first().evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 70)); await page.waitForTimeout(400); } },
+      // 3.6.3.6 seamed: hexagons' stitch corners and triangles' ch-2 corners meet one seam stitch each
+      { name: 'motif-project-trihex', path: L('demo=trihex-seamed'), wait: '.ml', only: 'desktop', prepare: async (page) => { await checked(page); await to('.ml-hero')(page); } },
+      // a honeycomb border: sc2tog / dc3tog over the inner corners
+      { name: 'motif-project-honeycomb-border', path: L('demo=honeycomb-border'), wait: '.ml', only: 'desktop', prepare: async (page) => { await checked(page); await page.locator('.ml-pattern__sec summary', { hasText: 'Border' }).first().evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 70)); await page.waitForTimeout(400); } },
       {
         name: 'motif-try-join', path: '/motifs?preset=classic-granny', wait: '.mo-head', only: 'phone',
         prepare: async (page) => {
@@ -629,6 +633,20 @@ export const ROUTES = [
           await page.getByRole('menuitem', { name: 'Counter' }).click();
           await page.waitForSelector('.ctr-tap', { timeout: 30_000 });
           for (let i = 0; i < 800 && !(await page.$('.ctr-join')); i++) await page.keyboard.press('ArrowRight');
+          await page.waitForTimeout(400);
+        },
+      },
+      {
+        // the counter on the part of a corner group split by a join: "(2 dc, ch 1) in same ch-2 sp"
+        name: 'motif-project-counter-split', path: L('demo=granny-3x4'), wait: '.ml', only: 'phone',
+        prepare: async (page) => {
+          await checked(page);
+          await to('.ml-pattern')(page);
+          await page.locator('.ml-pattern').getByRole('button', { name: 'Open in…' }).click();
+          await page.getByRole('menuitem', { name: 'Counter' }).click();
+          await page.waitForSelector('.ctr-tap', { timeout: 30_000 });
+          for (let i = 0; i < 800 && !(await page.$('.ctr-join')); i++) await page.keyboard.press('ArrowRight');
+          await page.keyboard.press('ArrowLeft');
           await page.waitForTimeout(400);
         },
       },

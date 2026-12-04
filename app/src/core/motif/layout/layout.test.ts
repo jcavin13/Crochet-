@@ -266,7 +266,10 @@ describe('compatibility', () => {
     const j = judge(byId('sample:granny'), byId('sample:solid'), ['A', 'B'], whip);
     expect(j.verdict).toBe('mismatch');
     expect(j.message).toMatch(/12\.5 cm.*10\.4 cm.*pucker/);
-    expect(j.fix).toMatchObject({ design: 'sample:solid', matchTo: 'sample:granny', stitchesPerSide: Math.round((15 * 124.8) / 104) });
+    // the re-solve target is the compiler's own count: a whip-stitched side offers 2 corners + every
+    // stitch and chain between (core/project seamCount) — granny 21, solid 17 → 15 + 4 stitches
+    expect(j.notes.join(' ')).toMatch(/21 join points .* 17 when seamed/);
+    expect(j.fix).toMatchObject({ design: 'sample:solid', matchTo: 'sample:granny', stitchesPerSide: 19 });
   });
   it('ease, ok and points verdicts', () => {
     expect(judge(fixture('a', 'square', 100), fixture('b', 'square', 93), ['A', 'B'], whip).verdict).toBe('ease');

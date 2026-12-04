@@ -64,3 +64,27 @@ because the question is shape, not drape; the same spring network specified once
 `spec/physics.md` and solved twice (L-BFGS reference in Python, real-time in TypeScript) so the
 interactive view is checkable; static site + PWA because Phase 1 has no backend and must run on a
 phone at the sofa.
+
+## Multi-piece patterns (projects)
+
+A pattern may consist of several pieces in one graph (`spec/project.md`): `graph.pieces`, global
+node ids, join stitches whose anchor is in another piece, seam and border pieces.
+
+* `core/graph/compile` hands any file with `piece` / `make` / `assembly` lines to
+  `core/project`'s `compileProject`, which runs one compiler across all pieces; high-level joins
+  compile through the same explicit join items a hand-written pattern uses.
+* `core/project`: sides and corners of a piece (`sides.ts`), join rules (`joins.ts`), assembly
+  expansion and perimeter, placement solver (`layout.ts`), blocked geometry (`geometry.ts`), and
+  `pieceGraph` / `pieceView` — how every single-piece tool runs on one piece of a project.
+  Consumers use `yarnPrev` / `yarnNext`, never `id − 1`: there is no yarn between pieces.
+* Per-piece logic: flatness (`core/flatness/joinfit.ts`: join fit per joined side), yarn
+  (`byPiece`, `byDef`, `seams`, `border`), counter (steps across pieces, join steps).
+* Chart: `core/chart/assembly.ts` (place pieces from the joins, draw joins / seams / border,
+  whole / piece / join views; glyphs culled outside the viewport). Symmetry: per definition and
+  for the arrangement (`core/symmetry/assembly.ts`).
+* Sims: `core/sim/project*.ts` and `lab/src/crolab/project.py` (identical, pinned by reference
+  networks in `spec/fixtures/extra/projects/`): per-piece networks, join and seam springs, border
+  round the outline, per-join verdicts; `core/sim/rest.ts` rests the assembly on a table.
+* Planners: `core/motif/layout/emit.ts` writes a layout as project notation; `compiled.ts` and
+  `edgecount.ts` build the planner's results and fit verdicts on the compiled project; large
+  projects are checked on a representative patch with totals scaled exactly.

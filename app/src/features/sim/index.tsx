@@ -68,6 +68,9 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
   const pieceStep = isProject ? Math.max(0, pieceSteps.findIndex((p) => round <= p.lastRound)) : 0;
   const [focusJoin, setFocusJoin] = useState<number | null>(null);
   const [blocked, setBlocked] = useState(false);
+  // the view opens relaxed free; the verdict on each piece of an assembled project is taken resting
+  // on a table either way (core/sim sim.ts + rest.ts, lab/SPEC_NOTES.md P12: a joined blanket's free
+  // hinges about its join lines lie down), joins and seams on the state shown
   const [table, setTable] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [resetKey, setResetKey] = useState(0);

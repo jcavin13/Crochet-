@@ -265,6 +265,10 @@ def _build_view(gd: dict, piece_id: int) -> dict:
         if P["role"] != "piece":
             converted.add(gid)
             continue
+        # the compiler records what the join slip stitch did (node.joinAt; core/project/pieces.ts)
+        if n.get("joinAt"):
+            (converted if n["joinAt"] == "chain" else dropped).add(gid)
+            continue
         a = b = gid
         while a - 1 >= P["firstNode"] and is_join_node(a - 1) and nodes_g[a - 1]["round"] == n["round"]:
             a -= 1

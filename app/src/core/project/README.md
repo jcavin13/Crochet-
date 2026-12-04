@@ -17,6 +17,9 @@ Everything here also works on a single-piece graph, which is one implicit piece 
 * `piece.joins: PieceJoin[]` — `{ piece, side, to, toSide, method, point?, toPoint?, blo?, easing? }`:
   side `side` of `piece` is joined to side `toSide` of `to`. A join-as-you-go piece lists the
   sides of its own last round it joined to earlier pieces; a seam piece lists the two sides it sews.
+* `node.joinAt: 'chain' | 'stitch'` — on a join-as-you-go slip stitch: it took the place of a
+  chain of its round (`pieceGraph` turns it back into that chain), or it was added after a stitch
+  (`pieceGraph` drops it). Recorded by the compiler; never guess from the anchor.
 * `piece.place: { x, y, rot }` — layout hint in mm, x right, **y down the page**, rot degrees
   clockwise on the page. With rot = 0, side 1 of an n-gon faces down the page and sides follow
   counter-clockwise on the page: side k's outward normal is at 90° − (k − 1)·360°/n (angles as
@@ -53,25 +56,29 @@ Everything here also works on a single-piece graph, which is one implicit piece 
 | `pieceView(graph, id): PieceView` | `{ graph, nodes (local→global), spaces (local→global anchor), rounds, local (global→local) }` |
 | `pieceGraph(graph, id): Graph` | the piece as a standalone single-piece graph (see below) |
 | `viewAnchorToGlobal(view, a)` | map a local anchor back |
-| `sidesOf(graph, id): PieceSides` | `{ shape: 'polygon'|'circle'|'rows'|'none', n, sides: Side[], angles, round, points?, name }`; cached per graph |
-| `facing(side): Entry[]` | the side's targets reversed: facing index i meets the other side's target i |
-| `seamPoints(graph, side): Anchor[]` | every stitch-like target and every chain of a side (what a seam works into) |
+| `sidesOf(graph, id): PieceSides` | `{ shape: 'polygon'|'circle'|'rows'|'none', n, sides: Side[], angles, round, points?, name, orientation }`; cached per graph |
+| `roundDirection(graph, r)` | +1 when round r is worked counter-clockwise seen from the right side (first round / row +1, each turned one flips) |
+| `facing(side, own = 1): Entry[]` | the side as a piece numbered `own` way round meets it: reversed when both number their sides the same way round, as it is otherwise; facing index i meets the other side's target i |
+| `seamPoints(graph, side): Anchor[]` | what a seam works into, along the side: each corner once (its space or stitch), every stitch-like target and every chain between |
 | `sideWords(side)` | "15 stitches and 4 chain spaces" |
 | `polygonAngle(n)` | interior angle of a regular n-gon (degrees) |
 | `jaygMatch(x, nb, { easing? })` | join points of a join-as-you-go side pair, or a `JoinMismatch` |
 | `jaygCount(side)` | closed form: join slip stitches one joined side makes (2 + interior spaces or stitches) |
-| `seamCount(graph, side)` / `seamPairs(graph, a, b, { easing? })` | seam stitches of a side / the matched anchor pairs |
+| `seamCount(graph, side)` / `seamPairs(graph, a, b, { easing? })` | seam stitches of a side (2 + interior stitches + interior chains; `seamCountOf`) / the matched anchor pairs |
 | `easeMap(n, m)`, `easingAllowed(a, b)` | the `easing` rule (≤ 10 %) |
 | `joinItems(...)`, `buildPlan(def, joins)` | the explicit join items / compiler join plan (used by compile.ts) |
 | `seamStitch(method, blo?)` | node type / tag / loop of a seam stitch |
 | `mismatchMessage(mm, x, nb, def?)` | the E_JOIN_MISMATCH text |
-| `expandAssembly(ast, n, sideMm)` | grid / honeycomb / strip → make + seam lines + places |
+| `expandAssembly(ast, n, geometry)` | grid / honeycomb / strip → make + seam lines + places (from the blocked geometry) |
+| `blockedGeometry(g, params, n)` (geometry.ts) | `{ n, side, apothem, circumradius }` of a single-piece graph's last round (the flatness module's apothem) |
+| `solvePlacements(input)` (layout.ts) | THE placement solver (chart, symmetry, `W_JOIN_LOOP`): pieces placed from their joins / places, faces tried, loops and place disagreements reported; `regularPolygonGeo`, `circleGeo`, `placeOnSide`, `placeOnPoint`, `SEAM_GAP` |
 | `assemblyPerimeter(graph): Perimeter` | `{ entries, vertices, sides, problems }`: the outline a border round works (corners, inner corners, joins) |
 | `joinedSides(graph)` | "piece:side" → the side it is joined to |
 | `compileProject(ast, opts)` | the project compiler (called by `graph.compile` when `ast.project` is set) |
 | `describeJoin(graph, id, terms?)` | "sl st in corner space of Motif 4", "sc (sc seam): Motif 1 side 2 + Motif 2 side 4 (3 of 15)" |
 | `pieceHeader(graph, id)` | "Motif 5 (5 of 12) — Square, joined on sides 1 and 4 (to …)" |
 | `pieceSummary(graph)` | per piece: stitches, nodes, rounds, joins in words, join nodes, sameAs |
+| `roundProgressLabel(graph, r)` | "Motif 3 of 9 · Rnd 2 of 5" (single piece: "Rnd 2 of 47") |
 | `sameAsOf(graph, id)` | the first earlier copy of the same definition and colourway |
 
 Also: `describeNode` (core/graph) describes join nodes; `analyzeFlatness` (core/flatness) returns
@@ -93,13 +100,19 @@ for (const J of joinsOf(g)) { /* J.nodes: the stitches that hold pieces J.a and 
 ## pieceGraph
 
 A piece cut out of the project, ids local. Anchors into other pieces are dropped. A join node
-(worked only into other pieces) that took the place of a chain — it works into a space or sits
-next to chains of its own round — becomes a plain chain again; one worked after a stitch of a
-solid side is dropped. The joined round's chain spaces are rebuilt as maximal chain runs, so a
+(worked only into other pieces) that took the place of a chain (`joinAt: 'chain'`) becomes a plain
+chain again; one added after a stitch (`joinAt: 'stitch'` — a solid side, or a stitch corner even
+when it works into the neighbour's corner space) is dropped. (Graphs without `joinAt`: the old
+guess — into a space or next to a chain of its round → chain.) The joined round's chain spaces are rebuilt as maximal chain runs, so a
 joined granny square's last round reads exactly as its definition. Seam pieces become a row of
 chains. `graph.shape` is the piece's declared shape (half / quarter motifs: none).
 
 ## Sides (sides.ts)
+
+Orientation: rounds number their sides counter-clockwise seen from the right side (+1, unless
+the last round is turned); rows along the perimeter, against the last row: clockwise (−1) when
+the last row is a right-side row. Joined sides pair i ↔ m − 1 − i when the two pieces number
+their sides the same way round, i ↔ i otherwise (`facing`).
 
 Polygons: corners of the last round from the declared / detected polygon (guided detection);
 a last round without corner groups (a plain sc edge) carries the corners up from the round
@@ -108,7 +121,11 @@ stitch. Side k runs corner k → corner k+1, both included; corner 1 is the firs
 start of the last round. Circles: one side, 12 touch points (every 30°, point 1 at the start of
 the last round). Rows: perimeter of notation.md 3.9 (top turned, row ends, foundation, row ends),
 corners at the ends of top and bottom; half / quarter motifs (`shape: half hexagon`) add the
-corner groups of the last row, their cut edge is a side (`kind: 'cut'`).
+vertices between their full sides (n/2 − 1 for a half n-gon, none for a quarter square: the last
+row's corner groups away from its cut ends, else carried up from the row below), their full sides
+are `kind: 'full'`, their cut edge (row ends) `kind: 'cut'` — a quarter square: 1 full + 2 cut.
+Join as you go works along any side on the last row (`top` / `full`); cut, row-end and
+foundation sides take a seam.
 
 ## Limits (v0.1)
 

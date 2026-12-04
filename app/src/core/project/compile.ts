@@ -24,6 +24,10 @@ import { parseShapeFrom } from '../notation/headers';
 import { paletteKey } from '../notation/headers';
 import { paramsFor, stitchParam } from '../params';
 import { expandAssembly } from './assembly';
+import { blockedGeometry, type BlockedGeometry } from './geometry';
+import { circleGeo, regularPolygonGeo, SEAM_GAP, solvePlacements, type PieceGeo, type PlaceEdge } from './layout';
+import { pieceGraph } from './pieces';
+import { analyzeFlatness } from '../flatness';
 import { buildPlan, isMismatch, jaygMatch, mismatchMessage, seamPairs, seamStitch, type PlannedJoin } from './joins';
 import { assemblyPerimeter } from './perimeter';
 import { facing, sidesOf, sideWords, type PieceSides } from './sides';
@@ -90,7 +94,11 @@ export function compileProject(ast: PatternAst, opts: CompileOptions = {}): Comp
         const shape = defShape(sec, g);
         if (shape) g.shape = shape;
         info.graph = g;
-        info.sides = sidesOf(g, 0);
+        // a half / quarter motif's sides need its declared part (graph.shape cannot say it): read
+        // them on a one-piece project graph that carries the definition's shape
+        info.sides = info.shape?.part
+          ? sidesOf({ ...g, pieces: [{ id: 0, name: sec.name, role: 'piece', firstRound: 0, lastRound: g.rounds.length - 1, firstNode: g.nodes.length ? 0 : -1, lastNode: g.nodes.length - 1, shape: info.shape }] }, 0)
+          : sidesOf(g, 0);
       }
     }
     defs.set(norm(sec.name), info);
@@ -100,17 +108,27 @@ export function compileProject(ast: PatternAst, opts: CompileOptions = {}): Comp
   const steps: Step[] = [];
   const placeLines: AssemblyAst[] = [];
   const hasMake = project.sections.some((s) => s.kind === 'make' || (s.kind === 'assembly' && s.form !== 'place'));
-  const sideLen = (d: DefInfo): number => {
+  /**
+   * The definition's blocked geometry (the flatness module's apothem of its last round): the sugar's
+   * places put joined sides where they meet. Fallback (no polygon apothem): the stitch widths along
+   * side 1 as the side length.
+   */
+  const geometryOf = (d: DefInfo): BlockedGeometry => {
+    const n = d.sides?.n ?? 4;
+    const geo = d.graph ? blockedGeometry(d.graph, params, n) : undefined;
+    if (geo) return geo;
     const side = d.sides?.sides[0];
-    if (!d.graph || !side) return 100;
     let mm = 0;
-    side.entries.forEach((e, i) => {
+    if (d.graph && side) side.entries.forEach((e, i) => {
       const half = i === 0 || i === side.entries.length - 1 ? 0.5 : 1;
       if (e.kind === 'space') mm += half * (d.graph!.spaces[e.space]?.chains.length ?? 1) * stitchParam(params, 'ch').width;
       else if (e.kind === 'stitch') mm += half * stitchParam(params, d.graph!.nodes[e.node].countsAs ?? d.graph!.nodes[e.node].type).width;
       else mm += half * stitchParam(params, 'sc').width;
     });
-    return mm;
+    else mm = 100;
+    const k = Math.max(3, n);
+    const apothem = mm / (2 * Math.tan(Math.PI / k));
+    return { n: k, side: mm, apothem, circumradius: apothem / Math.cos(Math.PI / k) };
   };
   for (const sec of project.sections) {
     if (sec.kind === 'piece') { if (!hasMake) steps.push({ kind: 'make', ast: { kind: 'make', name: sec.name, nameSpan: sec.nameSpan, def: sec.name, defSpan: sec.nameSpan, joins: [], span: sec.span }, name: sec.name }); }
@@ -133,7 +151,7 @@ export function compileProject(ast: PatternAst, opts: CompileOptions = {}): Comp
         if (!k) { add('error', 'E_UNKNOWN_COLOR', `assembly: unknown colour "${sec.join.color}" for the seams.`, sec.span); continue; }
         sec.join.color = k;
       }
-      const ex = expandAssembly(sec, n, sideLen(d));
+      const ex = expandAssembly(sec, n, geometryOf(d));
       for (const m of ex.makes) steps.push({ kind: 'make', ast: m, name: m.name, place: ex.places.get(m.name) });
       for (const s of ex.seams) steps.push({ kind: 'seam', ast: s });
     }
@@ -146,6 +164,7 @@ export function compileProject(ast: PatternAst, opts: CompileOptions = {}): Comp
   const allNames = new Set(steps.filter((s) => s.kind === 'make').map((s) => norm((s as { name: string }).name)));
   const sideCache = new Map<number, PieceSides>();
   const joinedSet = new Map<string, string>(); // "piece:side" → who joined it
+  const joinSpan = new Map<string, Span>(); // joinKey → the text that made the join
   const snapshot = (): Graph => ({ nodes: G.nodes, spaces: G.spaces, rounds: G.rounds, pieces: pieces.slice() });
   const sides = (id: number): PieceSides => {
     let s = sideCache.get(id);
@@ -240,14 +259,20 @@ export function compileProject(ast: PatternAst, opts: CompileOptions = {}): Comp
             if (joinedSet.has(key)) throw new TargetError('E_SIDE_JOINED_TWICE', `${where}: point ${j.side} of ${st.name} is already joined (${joinedSet.get(key)}).`, j.sideSpan);
             joinedSet.set(key, where);
             planned.push({ side: X.sides[0], piece: pieces[to].name, toSide: j.to.side, F: [f], pairs: [{ x: X.points[j.side - 1], f: 0 }], span: j.span, point: true });
-            joins.push({ piece: id, side: 1, to, toSide: 1, method: 'as you go', point: j.side, toPoint: j.to.side });
+            const pj: PieceJoin = { piece: id, side: 1, to, toSide: 1, method: 'as you go', point: j.side, toPoint: j.to.side };
+            joins.push(pj);
+            joinSpan.set(joinKey(pj), j.span);
             continue;
           }
           const X = d.sides;
           if (X.shape === 'circle') throw new TargetError('E_UNKNOWN_SIDE', `${where}: ${d.ast.name} is a circle — circles join at touch points: "joining point 4 to point 10 of ${j.to.piece}" (12 points, every 30°).`, j.sideSpan);
           if (j.side < 1 || j.side > X.sides.length) throw new TargetError('E_UNKNOWN_SIDE', `${where}: ${d.ast.name} (${X.name}) has ${X.sides.length} sides — there is no side ${j.side}.`, j.sideSpan);
-          if (X.shape === 'rows' && j.side !== 1) throw new TargetError('E_SYNTAX', `${where}: ${d.ast.name} is worked in rows — only its last row (side 1) can be joined as you go; join side ${j.side} with a seam.`, j.sideSpan);
           const xs = X.sides[j.side - 1];
+          if (X.shape === 'rows' && xs.kind !== 'top' && xs.kind !== 'full') {
+            const what = xs.kind === 'foundation' ? 'its foundation edge' : xs.kind === 'cut' ? 'its cut edge (the row ends)' : 'a row-end edge';
+            const along = X.sides.filter((x) => x.kind === 'top' || x.kind === 'full').map((x) => x.index);
+            throw new TargetError('E_SYNTAX', `${where}: side ${j.side} of ${d.ast.name} is ${what} — a piece worked in rows joins as you go only along its last row (side${along.length === 1 ? '' : 's'} ${along.join(', ')}); join side ${j.side} with a seam ("seam: side ${j.side} of ${st.name} to side ${j.to.side} of ${j.to.piece}").`, j.sideSpan);
+          }
           const ns = sideOfPiece(to, j.to.side, j.to.sideSpan, where);
           for (const [k, what] of [[`${id}:${j.side}`, `side ${j.side} of ${st.name}`], [`${to}:${j.to.side}`, `side ${j.to.side} of ${pieces[to].name}`]] as const) {
             if (joinedSet.has(k)) throw new TargetError('E_SIDE_JOINED_TWICE', `${where}: ${what} is already joined (${joinedSet.get(k)}) — a side can be joined only once.`, j.span);
@@ -258,10 +283,11 @@ export function compileProject(ast: PatternAst, opts: CompileOptions = {}): Comp
           }
           joinedSet.set(`${id}:${j.side}`, where);
           joinedSet.set(`${to}:${j.to.side}`, where);
-          planned.push({ side: xs, piece: pieces[to].name, toSide: j.to.side, F: facing(ns), pairs: mt.pairs, span: j.span });
+          planned.push({ side: xs, piece: pieces[to].name, toSide: j.to.side, F: facing(ns, X.orientation), pairs: mt.pairs, span: j.span });
           const pj: PieceJoin = { piece: id, side: j.side, to, toSide: j.to.side, method: 'as you go' };
           if (mt.eased) pj.easing = true;
           joins.push(pj);
+          joinSpan.set(joinKey(pj), j.span);
         } catch (e) { report(e, st.name); }
       }
       if (joins.length) P.joins = joins;
@@ -272,8 +298,10 @@ export function compileProject(ast: PatternAst, opts: CompileOptions = {}): Comp
         const to = findPiece(name, span, who);
         if (to === id) throw new TargetError('E_UNKNOWN_PIECE', `${who}: a piece cannot join itself.`, span);
         if (point) return { piece: to, name: pieces[to].name, side, point: true, list: [pointOf(to, side, span, who)] };
-        return { piece: to, name: pieces[to].name, side, list: facing(sideOfPiece(to, side, span, who)) };
+        return { piece: to, name: pieces[to].name, side, list: facing(sideOfPiece(to, side, span, who), own) };
       };
+      // which way round the new piece numbers its sides (its definition's, else from its rounds)
+      const own: 1 | -1 = d.sides?.orientation ?? astOrientation(d.ast);
       if (d.shape) {
         P.shape = { ...d.shape };
         const from = d.ast.headers.find((h) => h.key === 'shape-from');
@@ -286,6 +314,7 @@ export function compileProject(ast: PatternAst, opts: CompileOptions = {}): Comp
       G.beginPiece({ index: id, prefix: `${st.name}, `, ...(colorMap ? { colorMap } : {}), ...(plan ? { plan } : {}), sideOf });
       G.compileRounds(d.ast.rounds);
       finishPiece(P, firstRound, firstNode, before, d.keys);
+      markJoins(P);
       if (d.contextual) deriveJoins(P);
     } else if (st.kind === 'seam') {
       const s = st.ast;
@@ -321,6 +350,7 @@ export function compileProject(ast: PatternAst, opts: CompileOptions = {}): Comp
         if (s.blo) pj.blo = true;
         if (pr.eased) pj.easing = true;
         P.joins = [pj];
+        joinSpan.set(joinKey(pj), s.span);
         const firstRound = G.rounds.length, firstNode = G.nodes.length, before = G.diags.length;
         G.beginPiece({ index: id, prefix: `${name}, ` });
         G.syntheticRound(method === 'whip stitch' || method === 'mattress' ? 'Seam (sewn)' : 'Seam', 'row', s.span, nodes, s.color?.key);
@@ -340,6 +370,28 @@ export function compileProject(ast: PatternAst, opts: CompileOptions = {}): Comp
       if (!b.rounds.length) add('error', 'E_SYNTAX', 'border: no rounds — the border\'s rounds ("Rnd 1: …") follow the "border:" line.', b.span, name);
       G.compileRounds(b.rounds);
       finishPiece(P, firstRound, firstNode, before);
+    }
+  }
+
+  /**
+   * Hand-written join slip stitches (explicit `… of it` joins, no join plan) say what they did in
+   * `node.joinAt` too. The round as written is all there is, so the rule is the usual granny
+   * practice: a join slip stitch worked into a space of the neighbour, or next to a plain chain of
+   * its own round, took a chain's place ('chain'); one between stitches, into a stitch, was added
+   * after a stitch ('stitch'). (The join plan of `joining …` records exactly what it did.)
+   */
+  function markJoins(P: Piece) {
+    if (P.firstNode < 0) return;
+    const pieceOf = (a: { node: number } | { space: number }) => ('node' in a ? G.rounds[G.nodes[a.node].round]?.piece : G.rounds[G.spaces[a.space].round]?.piece);
+    const isJoinNode = (id: number) => { const n = G.nodes[id]; return !!n && id >= P.firstNode && id <= P.lastNode && n.into.length > 0 && n.into.every((a) => pieceOf(a) !== P.id); };
+    const plainCh = (id: number, round: number) => { const n = G.nodes[id]; return !!n && id >= P.firstNode && id <= P.lastNode && n.round === round && n.type === 'ch' && !n.role && !n.countsAs; };
+    for (let id = P.firstNode; id <= P.lastNode; id++) {
+      const n = G.nodes[id];
+      if (n.joinAt || !isJoinNode(id)) continue;
+      let a = id, b = id;
+      while (isJoinNode(a - 1) && G.nodes[a - 1].round === n.round) a--;
+      while (isJoinNode(b + 1) && G.nodes[b + 1].round === n.round) b++;
+      n.joinAt = n.into.some((x) => 'space' in x) || plainCh(a - 1, n.round) || plainCh(b + 1, n.round) ? 'chain' : 'stitch';
     }
   }
 
@@ -395,6 +447,11 @@ export function compileProject(ast: PatternAst, opts: CompileOptions = {}): Comp
     pieces[id].place = { x: p.x, y: p.y, rot: p.rot ?? 0 };
   }
 
+  // ---- join loops that cannot close (no layout hints to go by): W_JOIN_LOOP
+  if (!diags.some((d) => d.severity === 'error') && pieces.some((p) => p.role === 'piece' && !p.place)) {
+    for (const w of joinLoops(snapshot(), params)) add('warning', 'W_JOIN_LOOP', w.message, joinSpan.get(w.key) ?? { line: 1, col: 1, endLine: 1, endCol: 1 }, w.piece);
+  }
+
   // ---- pieces joined to nothing
   const motifs = pieces.filter((p) => p.role === 'piece');
   if (motifs.length > 1) {
@@ -427,9 +484,98 @@ export function compileProject(ast: PatternAst, opts: CompileOptions = {}): Comp
 
 class Silent extends Error {}
 
+const joinKey = (j: PieceJoin) => `${j.piece}:${j.point ?? j.side}|${j.to}:${j.toPoint ?? j.toSide}`;
+
+/**
+ * Join loops that cannot close (spec/project.md 3, `W_JOIN_LOOP`): the pieces placed from their
+ * joins by core/project's placement solver (layout.ts) — regular polygons at their blocked size
+ * (geometry.ts), circles at their last round's radius; pieces in rows are left out — and every join
+ * that did not place a piece checked against the placement. Each warning names the pieces of the loop.
+ */
+function joinLoops(graph: Graph, params: ReturnType<typeof paramsFor>): { key: string; piece: string; message: string }[] {
+  const pieces = graph.pieces ?? [];
+  const faces = new Map<number, PieceGeo[]>();
+  const wsc = stitchParam(params, 'sc').width || 1;
+  for (const P of pieces) {
+    if (P.role !== 'piece' || P.firstNode < 0) continue;
+    const S = sidesOf(graph, P.id);
+    const g = pieceGraph(graph, P.id);
+    if (S.shape === 'polygon') {
+      const geo = blockedGeometry(g, params, S.n);
+      if (geo) faces.set(P.id, [regularPolygonGeo(S.n, geo.apothem, S.orientation)]);
+    } else if (S.shape === 'circle') {
+      let r: number | undefined;
+      try { const rep = analyzeFlatness(g, params); r = rep.rounds[rep.rounds.length - 1]?.r; } catch { r = undefined; }
+      if (r && r > 0) faces.set(P.id, [circleGeo(r)]);
+    }
+  }
+  const edges: (PlaceEdge & { j: PieceJoin })[] = [];
+  for (const P of pieces) for (const j of P.joins ?? []) {
+    if (!faces.has(j.piece) || !faces.has(j.to)) continue;
+    const gap = (SEAM_GAP[j.method] ?? 0.7) * wsc;
+    edges.push(j.point !== undefined
+      ? { x: j.to, sx: 1, y: j.piece, sy: 1, gap, point: { x: j.toPoint ?? 1, y: j.point }, j }
+      : { x: j.to, sx: j.toSide, y: j.piece, sy: j.side, gap, j });
+  }
+  if (!edges.length) return [];
+  const order = pieces.filter((p) => faces.has(p.id)).map((p) => p.id);
+  const sol = solvePlacements({ order, faces, edges, tol: { abs: 0.6 * wsc, rel: 0.05, deg: 5 } });
+  // the loop: the path between the two pieces over the joins that placed them, and this join
+  const tree = new Map<number, { e: PlaceEdge; to: number }[]>();
+  for (const e of sol.used) {
+    (tree.get(e.x) ?? tree.set(e.x, []).get(e.x)!).push({ e, to: e.y });
+    (tree.get(e.y) ?? tree.set(e.y, []).get(e.y)!).push({ e, to: e.x });
+  }
+  const path = (a: number, b: number): number[] => {
+    const prev = new Map<number, number>([[a, -1]]);
+    const q = [a];
+    while (q.length) { const u = q.shift()!; for (const { to } of tree.get(u) ?? []) if (!prev.has(to)) { prev.set(to, u); q.push(to); } }
+    if (!prev.has(b)) return [a, b];
+    const out: number[] = [];
+    for (let u = b; u !== -1; u = prev.get(u)!) out.push(u);
+    return out.reverse();
+  };
+  const what = (j: PieceJoin, mine: boolean) => j.point !== undefined
+    ? `point ${mine ? j.point : j.toPoint} of ${pieces[mine ? j.piece : j.to].name}`
+    : `side ${mine ? j.side : j.toSide} of ${pieces[mine ? j.piece : j.to].name}`;
+  return sol.loops.map((l) => {
+    const e = l.edge as PlaceEdge & { j: PieceJoin };
+    const loop = path(e.x, e.y).map((id) => pieces[id].name);
+    const names = loop.length > 2 ? `${loop.slice(0, -1).join(', ')} and ${loop[loop.length - 1]}` : loop.join(' and ');
+    const point = e.j.point !== undefined;
+    return {
+      key: joinKey(e.j),
+      piece: pieces[e.j.piece].name,
+      message: `the joins of ${names} form a loop that cannot close: placed by their other joins, ${what(e.j, true)} lies ${Math.round(l.off)} mm${point ? '' : ` and ${Math.round(l.turn)}°`} from ${what(e.j, false)} — check the ${point ? 'point' : 'side'} numbers (${point ? 'a circle\'s 12 touch points are 30° apart; three circles that touch each other use points 60° apart on each' : 'spec/project.md 2'}), or give the pieces "assembly: place …" hints.`,
+    };
+  });
+}
+
 function sameAnchor(e: Entry, a: { node: number } | { space: number }): boolean {
   if ('space' in a) return e.kind === 'space' && e.space === a.space;
   return e.kind !== 'space' && e.node === a.node;
+}
+
+/**
+ * Which way round a definition numbers its sides, from its rounds alone (sides.ts `roundDirection`;
+ * used for a definition that writes its own joins and so is not compiled alone): rounds +1 unless
+ * turned an odd number of times; a piece ending in rows −1 when its last row is a right-side row.
+ */
+function astOrientation(def: PieceDefAst): 1 | -1 {
+  let dir: 1 | -1 = 1, started = false, prev: string | undefined, lastKind: string | undefined;
+  for (const r of def.rounds) {
+    const kind = r.label.kind;
+    if (kind === 'foundation') continue;
+    const count = r.label.parity ? Math.floor((Math.max(r.label.from, r.label.to) - r.label.from) / 2) + 1 : Math.max(r.label.from, r.label.to) - r.label.from + 1;
+    for (let k = 0; k < count; k++) {
+      const turned = (prev === 'row' && (kind === 'row' || kind === 'round')) || (kind === 'round' && r.items[0]?.kind === 'turn');
+      if (started && turned) dir = (-dir) as 1 | -1;
+      started = true;
+      prev = kind;
+    }
+    lastKind = kind;
+  }
+  return lastKind === 'row' ? ((-dir) as 1 | -1) : dir;
 }
 
 /** graph.rounds index (within the definition) of `Rnd num`. */

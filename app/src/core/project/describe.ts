@@ -120,3 +120,21 @@ export function pieceSummary(graph: Graph): PieceSummary[] {
     return s;
   });
 }
+
+/**
+ * Piece-aware progress through the rounds of a pattern, for viewers: "Motif 3 of 9 · Rnd 2 of 5"
+ * ("Seam 2 of 4 · Seam", "Border · Rnd 1 of 3"; a piece not numbered like the others: "Filler (3 of
+ * 3) · Row 2 of 3"); a single-piece pattern "Rnd 2 of 47".
+ */
+export function roundProgressLabel(graph: Graph, r: number): string {
+  const R = graph.rounds[Math.max(0, Math.min(graph.rounds.length - 1, r))];
+  if (!R) return '';
+  const P = graph.pieces?.[R.piece ?? 0];
+  if (!P) return `${R.label} of ${graph.rounds.length}`;
+  const same = graph.pieces!.filter((p) => p.role === P.role);
+  const stem = (name: string) => name.replace(/\s*\d+$/, '');
+  const numbered = /\s\d+$/.test(P.name) && same.every((p) => /\s\d+$/.test(p.name) && stem(p.name) === stem(P.name));
+  const head = same.length < 2 ? P.name : numbered ? `${P.name} of ${same.length}` : `${P.name} (${same.indexOf(P) + 1} of ${same.length})`;
+  const nRounds = P.lastRound - P.firstRound + 1;
+  return nRounds > 1 ? `${head} · ${R.label} of ${nRounds}` : `${head} · ${R.label}`;
+}

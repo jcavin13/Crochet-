@@ -2,8 +2,9 @@
  * Join rules (spec/project.md 4) as pure functions from two sides to join points / nodes.
  *
  * Join-as-you-go (slip stitch), on the LAST round of the piece being made, along its side a, into
- * side b of an earlier piece P. The two sides face each other: target i of a meets target m−1−i of
- * b, i.e. index i of b's facing list (`facing`). Join points:
+ * side b of an earlier piece P. The two sides face each other: index i of a meets index i of b's
+ * facing list (`facing`: b reversed when both pieces number their sides the same way round, as two
+ * motifs worked in rounds do). Join points:
  *   - both corners, always (corner ↔ corner);
  *   - a side with chain spaces between its corners ("spaced", a granny side): each of those spaces,
  *     the j-th of side a ↔ the j-th of side b (in facing order);
@@ -26,7 +27,8 @@
  * Σ over its joined spaces of min(j, k).
  *
  * Seams (a separate piece, worked after both pieces): one node per matched pair, two anchors (one
- * in each piece), along every stitch and every chain of the side, corners included (`seamPoints`):
+ * in each piece): one into each corner (a corner is one join point, whether it is a chain space or
+ * a stitch), then every stitch and every chain between the corners (`seamPoints`):
  * `sc seam` → sc, `sl st seam` → slst, `whip stitch` / `mattress` → slst tagged `sewn`; `blo`
  * through the back loops. Count per seam: the number of points of a side (`seamCount`).
  */
@@ -76,7 +78,7 @@ export const easingAllowed = (a: number, b: number) => Math.abs(a - b) <= 0.1 * 
 
 /** Match the join points of two sides for join-as-you-go (see the module comment). */
 export function jaygMatch(x: Side, nb: Side, opts: { easing?: boolean } = {}): JaygMatch | JoinMismatch {
-  const F = facing(nb);
+  const F = facing(nb, x.orientation);
   const spaced = x.spaced;
   const ix = interior(x.entries, spaced);
   const inb = interior(F, spaced);
@@ -99,15 +101,28 @@ export function jaygCount(x: Side): number {
   return 2 + (x.spaced ? x.interiorSpaces : x.interiorPoints);
 }
 
-/** Seam nodes along a side (closed form): every stitch-like target and every chain, corners included. */
+/**
+ * Seam stitches along a side (closed form, spec/project.md 4): one per corner (a corner is one join
+ * point, whatever it is made of) + every stitch-like target and every chain between the corners.
+ */
 export function seamCount(graph: Graph, side: Side): number {
   return seamPoints(graph, side).length;
+}
+
+/**
+ * The same count from a side's make-up alone (no graph): 2 corners + interior stitches + the
+ * chains of the interior spaces. The layout planner's compatibility check uses this (via
+ * `edgeJoinCount`) so that it and the compiler can never disagree.
+ */
+export function seamCountOf(interiorStitches: number, interiorChains: number): number {
+  return 2 + interiorStitches + interiorChains;
 }
 
 /** Pairs of a seam: point i of side a ↔ point i of side b's facing list (easing: the longer side sets the count). */
 export function seamPairs(graph: Graph, a: Side, b: Side, opts: { easing?: boolean } = {}): { pairs: [Anchor, Anchor][]; eased: boolean } | JoinMismatch {
   const pa = seamPoints(graph, a);
-  const pb = seamPoints(graph, b).reverse();
+  const pb = seamPoints(graph, b);
+  if (a.orientation === b.orientation) pb.reverse();
   if (pa.length === pb.length) return { pairs: pa.map((x, i) => [x, pb[i]]), eased: false };
   if (!opts.easing || !easingAllowed(pa.length, pb.length)) return { countX: pa.length, countNb: pb.length, unit: 'stitches and chains' };
   if (pa.length >= pb.length) { const m = easeMap(pa.length, pb.length); return { pairs: pa.map((x, i) => [x, pb[m[i]]]), eased: true }; }
@@ -154,14 +169,17 @@ export interface PlannedJoin {
  * The join plan of a copy's last round (graph/compile.ts JoinPlan) from its definition compiled on
  * its own (`def`, local ids) and its planned joins (sides in the definition's ids).
  */
-export function buildPlan(def: Graph, joins: PlannedJoin[]): { chains: Map<number, Item[]>; after: Map<number, Item[]> } {
+export function buildPlan(def: Graph, joins: PlannedJoin[]): { chains: Map<number, Item[]>; after: Map<number, Item[]>; used: Map<number, number> } {
   // per target of the new piece: the joins into it, the side ending there first
   const bySpace = new Map<number, { order: number; items: Item[] }[]>();
   const byNode = new Map<number, { order: number; items: Item[] }[]>();
   for (const j of joins) {
     for (const p of j.pairs) {
       const e = j.side.entries[p.x];
-      const order = p.x === j.side.entries.length - 1 ? 0 : 1;
+      // the side that ends at a shared corner in WORKING order joins first (a side running against
+      // its round's working order — the top of a piece in rows — ends there at its first entry)
+      const endsHere = j.side.against ? p.x === 0 : p.x === j.side.entries.length - 1;
+      const order = endsHere ? 0 : 1;
       const items = joinItems(j.piece, j.toSide, j.F, p.f, j.span, j.point);
       if (e.kind === 'space') (bySpace.get(e.space) ?? bySpace.set(e.space, []).get(e.space)!).push({ order, items });
       else if (e.kind === 'stitch' || e.kind === 'join') (byNode.get(e.node) ?? byNode.set(e.node, []).get(e.node)!).push({ order, items });
@@ -169,6 +187,7 @@ export function buildPlan(def: Graph, joins: PlannedJoin[]): { chains: Map<numbe
   }
   const chains = new Map<number, Item[]>();
   const after = new Map<number, Item[]>();
+  const usedBy = new Map<number, number>();
   for (const [sp, js] of bySpace) {
     js.sort((a, b) => a.order - b.order);
     const ch = def.spaces[sp].chains;
@@ -177,10 +196,11 @@ export function buildPlan(def: Graph, joins: PlannedJoin[]): { chains: Map<numbe
     const c = k - used;
     const before = Math.ceil(c / 2);
     chains.set(ch[before], js.flatMap((x) => x.items));
+    usedBy.set(ch[before], used);
     for (let t = before + 1; t < before + used; t++) chains.set(ch[t], []);
   }
   for (const [id, js] of byNode) { js.sort((a, b) => a.order - b.order); after.set(id, js.flatMap((x) => x.items)); }
-  return { chains, after };
+  return { chains, after, used: usedBy };
 }
 
 /** Node type / tag / loop of a seam stitch. */

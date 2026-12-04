@@ -98,9 +98,17 @@ function compress(graph: Graph, ids: number[], terms: Terms): string {
       i = j + 1;
       continue;
     }
-    if (n.type === 'picot') parts.push(n.chains && n.chains !== 3 ? `ch-${n.chains} picot` : 'picot');
-    else parts.push(stitchKey(n, { terms }) ?? nameOf(n.type, terms));
-    i++;
+    if (n.type === 'picot') { parts.push(n.chains && n.chains !== 3 ? `ch-${n.chains} picot` : 'picot'); i++; continue; }
+    // a run of the same stitch reads as the pattern writes it: "2 dc", not "dc, dc"
+    const key = stitchKey(n, { terms }) ?? nameOf(n.type, terms);
+    let j = i;
+    while (j + 1 < ids.length) {
+      const m = graph.nodes[ids[j + 1]];
+      if (m.type === 'ch' || m.type === 'picot' || (stitchKey(m, { terms }) ?? nameOf(m.type, terms)) !== key) break;
+      j++;
+    }
+    parts.push(j > i ? `${j - i + 1} ${key}` : key);
+    i = j + 1;
   }
   return parts.join(', ');
 }

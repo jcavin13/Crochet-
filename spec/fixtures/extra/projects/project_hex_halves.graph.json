@@ -23,7 +23,7 @@
    }
   ]
  },
- "notation": "# Two granny hexagons joined as you go, and a half hexagon filler (worked in rows from a magic\n# ring) sewn in below them with sc seams, so the bottom edge is straight (spec/project.md 2, 4).\ntitle: Hexagons with a half-hexagon filler\nterms: US\nyarn: worsted-4\nhook: 5.0mm\nparams: worsted-4_5.0mm\nsource: original (written for this project, 2026)\nlicense: CC0-1.0\ncolors: A Cream #f2ead8; B Rose #d98f8f\n\npiece Hexagon:\nshape: hexagon\nRnd 1 (B): mr, ch 3 (counts as dc), 2 dc in ring, ch 2, *3 dc in ring, ch 2* x5, join. (18 dc, 6 ch-2 sps)\nRnd 2 (A): sl st in next 2 sts, sl st in next ch-2 sp, ch 3 (counts as dc), (2 dc, ch 2, 3 dc) in same sp, ch 1, *(3 dc, ch 2, 3 dc) in next ch-2 sp, ch 1* x5, join. (36 dc, 6 ch-2 sps, 6 ch-1 sps)\nRnd 3 (A): sl st in next 2 sts, sl st in next ch-2 sp, ch 3 (counts as dc), (2 dc, ch 2, 3 dc) in same sp, ch 1, 3 dc in next ch-1 sp, ch 1, *(3 dc, ch 2, 3 dc) in next ch-2 sp, ch 1, 3 dc in next ch-1 sp, ch 1* x5, join. Fasten off. (54 dc, 6 ch-2 sps, 12 ch-1 sps)\n\npiece Half:\nshape: half hexagon\nRow 1 (B): mr, ch 3 (counts as dc), 2 dc in ring, ch 2, 3 dc in ring, ch 2, 3 dc in ring. (9 dc, 2 ch-2 sps)\nRow 2 (A): ch 3 (counts as dc), 2 dc in same st, ch 1, (3 dc, ch 2, 3 dc) in next ch-2 sp, ch 1, (3 dc, ch 2, 3 dc) in next ch-2 sp, ch 1, sk next 2 sts, 3 dc in next st. (18 dc, 2 ch-2 sps, 3 ch-1 sps)\nRow 3 (A): ch 3 (counts as dc), 3 dc in same st, ch 1, 3 dc in next ch-1 sp, ch 1, (3 dc, ch 2, 3 dc) in next ch-2 sp, ch 1, 3 dc in next ch-1 sp, ch 1, (3 dc, ch 2, 3 dc) in next ch-2 sp, ch 1, 3 dc in next ch-1 sp, ch 1, sk next 2 sts, 4 dc in next st. Fasten off. (29 dc, 2 ch-2 sps, 6 ch-1 sps)\n\nassembly: honeycomb 2 x 1 of Hexagon, joined as you go.\nmake Filler: Half.\nseam: side 2 of Filler to side 1 of Motif 2, with sc seam.\nseam: side 1 of Filler to side 2 of Motif 1, with sc seam, easing.\n",
+ "notation": "# Two granny hexagons joined as you go, and a half hexagon filler (worked in rows from a magic\n# ring) sewn in below them with sc seams, so the bottom edge is straight (spec/project.md 2, 4).\ntitle: Hexagons with a half-hexagon filler\nterms: US\nyarn: worsted-4\nhook: 5.0mm\nparams: worsted-4_5.0mm\nsource: original (written for this project, 2026)\nlicense: CC0-1.0\ncolors: A Cream #f2ead8; B Rose #d98f8f\n\npiece Hexagon:\nshape: hexagon\nRnd 1 (B): mr, ch 3 (counts as dc), 2 dc in ring, ch 2, *3 dc in ring, ch 2* x5, join. (18 dc, 6 ch-2 sps)\nRnd 2 (A): sl st in next 2 sts, sl st in next ch-2 sp, ch 3 (counts as dc), (2 dc, ch 2, 3 dc) in same sp, ch 1, *(3 dc, ch 2, 3 dc) in next ch-2 sp, ch 1* x5, join. (36 dc, 6 ch-2 sps, 6 ch-1 sps)\nRnd 3 (A): sl st in next 2 sts, sl st in next ch-2 sp, ch 3 (counts as dc), (2 dc, ch 2, 3 dc) in same sp, ch 1, 3 dc in next ch-1 sp, ch 1, *(3 dc, ch 2, 3 dc) in next ch-2 sp, ch 1, 3 dc in next ch-1 sp, ch 1* x5, join. Fasten off. (54 dc, 6 ch-2 sps, 12 ch-1 sps)\n\npiece Half:\nshape: half hexagon\nRow 1 (B): mr, ch 3 (counts as dc), 2 dc in ring, ch 2, 3 dc in ring, ch 2, 3 dc in ring. (9 dc, 2 ch-2 sps)\nRow 2 (A): ch 3 (counts as dc), 2 dc in same st, ch 1, (3 dc, ch 2, 3 dc) in next ch-2 sp, ch 1, (3 dc, ch 2, 3 dc) in next ch-2 sp, ch 1, sk next 2 sts, 3 dc in next st. (18 dc, 2 ch-2 sps, 3 ch-1 sps)\nRow 3 (A): ch 3 (counts as dc), 3 dc in same st, ch 1, 3 dc in next ch-1 sp, ch 1, (3 dc, ch 2, 3 dc) in next ch-2 sp, ch 1, 3 dc in next ch-1 sp, ch 1, (3 dc, ch 2, 3 dc) in next ch-2 sp, ch 1, 3 dc in next ch-1 sp, ch 1, sk next 2 sts, 4 dc in next st. Fasten off. (29 dc, 2 ch-2 sps, 6 ch-1 sps)\n\nassembly: honeycomb 2 x 1 of Hexagon, joined as you go.\nmake Filler: Half.\nseam: side 2 of Filler to side 1 of Motif 2, with sc seam.\nseam: side 1 of Filler to side 2 of Motif 1, with sc seam.\n",
  "graph": {
   "nodes": [
    {
@@ -4139,6 +4139,7 @@
       "space": 25
      }
     ],
+    "joinAt": "chain",
     "src": {
      "line": 24,
      "col": 1,
@@ -5103,6 +5104,7 @@
       "space": 28
      }
     ],
+    "joinAt": "chain",
     "src": {
      "line": 24,
      "col": 1,
@@ -5167,6 +5169,7 @@
       "space": 27
      }
     ],
+    "joinAt": "chain",
     "src": {
      "line": 24,
      "col": 1,
@@ -5231,6 +5234,7 @@
       "space": 26
      }
     ],
+    "joinAt": "chain",
     "src": {
      "line": 24,
      "col": 1,
@@ -6494,10 +6498,10 @@
     "round": 9,
     "into": [
      {
-      "node": 423
+      "space": 85
      },
      {
-      "node": 292
+      "space": 56
      }
     ],
     "src": {
@@ -6513,10 +6517,10 @@
     "round": 9,
     "into": [
      {
-      "node": 424
+      "node": 422
      },
      {
-      "node": 291
+      "node": 280
      }
     ],
     "src": {
@@ -6532,10 +6536,10 @@
     "round": 9,
     "into": [
      {
-      "node": 422
+      "node": 421
      },
      {
-      "node": 290
+      "node": 281
      }
     ],
     "src": {
@@ -6551,10 +6555,10 @@
     "round": 9,
     "into": [
      {
-      "node": 421
+      "node": 420
      },
      {
-      "node": 289
+      "node": 282
      }
     ],
     "src": {
@@ -6570,10 +6574,10 @@
     "round": 9,
     "into": [
      {
-      "node": 420
+      "node": 419
      },
      {
-      "node": 288
+      "node": 283
      }
     ],
     "src": {
@@ -6589,10 +6593,10 @@
     "round": 9,
     "into": [
      {
-      "node": 419
+      "node": 418
      },
      {
-      "node": 287
+      "node": 284
      }
     ],
     "src": {
@@ -6604,25 +6608,6 @@
    },
    {
     "id": 443,
-    "type": "sc",
-    "round": 9,
-    "into": [
-     {
-      "node": 418
-     },
-     {
-      "node": 286
-     }
-    ],
-    "src": {
-     "line": 26,
-     "col": 1,
-     "endLine": 26,
-     "endCol": 59
-    }
-   },
-   {
-    "id": 444,
     "type": "sc",
     "round": 9,
     "into": [
@@ -6641,7 +6626,7 @@
     }
    },
    {
-    "id": 445,
+    "id": 444,
     "type": "sc",
     "round": 9,
     "into": [
@@ -6649,7 +6634,26 @@
       "node": 416
      },
      {
-      "node": 284
+      "node": 286
+     }
+    ],
+    "src": {
+     "line": 26,
+     "col": 1,
+     "endLine": 26,
+     "endCol": 59
+    }
+   },
+   {
+    "id": 445,
+    "type": "sc",
+    "round": 9,
+    "into": [
+     {
+      "node": 415
+     },
+     {
+      "node": 287
      }
     ],
     "src": {
@@ -6665,10 +6669,10 @@
     "round": 9,
     "into": [
      {
-      "node": 415
+      "node": 414
      },
      {
-      "node": 283
+      "node": 288
      }
     ],
     "src": {
@@ -6684,10 +6688,10 @@
     "round": 9,
     "into": [
      {
-      "node": 414
+      "node": 413
      },
      {
-      "node": 282
+      "node": 289
      }
     ],
     "src": {
@@ -6703,10 +6707,10 @@
     "round": 9,
     "into": [
      {
-      "node": 413
+      "node": 412
      },
      {
-      "node": 281
+      "node": 290
      }
     ],
     "src": {
@@ -6722,10 +6726,10 @@
     "round": 9,
     "into": [
      {
-      "node": 412
+      "space": 82
      },
      {
-      "node": 280
+      "space": 59
      }
     ],
     "src": {
@@ -6738,276 +6742,29 @@
    {
     "id": 450,
     "type": "sc",
-    "round": 9,
-    "into": [
-     {
-      "node": 410
-     },
-     {
-      "node": 279
-     }
-    ],
-    "src": {
-     "line": 26,
-     "col": 1,
-     "endLine": 26,
-     "endCol": 59
-    }
-   },
-   {
-    "id": 451,
-    "type": "sc",
-    "round": 9,
-    "into": [
-     {
-      "node": 411
-     },
-     {
-      "node": 278
-     }
-    ],
-    "src": {
-     "line": 26,
-     "col": 1,
-     "endLine": 26,
-     "endCol": 59
-    }
-   },
-   {
-    "id": 452,
-    "type": "sc",
     "round": 10,
     "into": [
      {
       "node": 436
      },
      {
-      "node": 128
+      "space": 22
      }
     ],
     "src": {
      "line": 27,
      "col": 1,
      "endLine": 27,
-     "endCol": 67
+     "endCol": 59
     }
    },
    {
-    "id": 453,
+    "id": 451,
     "type": "sc",
     "round": 10,
     "into": [
      {
       "node": 435
-     },
-     {
-      "node": 127
-     }
-    ],
-    "src": {
-     "line": 27,
-     "col": 1,
-     "endLine": 27,
-     "endCol": 67
-    }
-   },
-   {
-    "id": 454,
-    "type": "sc",
-    "round": 10,
-    "into": [
-     {
-      "node": 434
-     },
-     {
-      "node": 126
-     }
-    ],
-    "src": {
-     "line": 27,
-     "col": 1,
-     "endLine": 27,
-     "endCol": 67
-    }
-   },
-   {
-    "id": 455,
-    "type": "sc",
-    "round": 10,
-    "into": [
-     {
-      "node": 433
-     },
-     {
-      "node": 125
-     }
-    ],
-    "src": {
-     "line": 27,
-     "col": 1,
-     "endLine": 27,
-     "endCol": 67
-    }
-   },
-   {
-    "id": 456,
-    "type": "sc",
-    "round": 10,
-    "into": [
-     {
-      "node": 432
-     },
-     {
-      "node": 124
-     }
-    ],
-    "src": {
-     "line": 27,
-     "col": 1,
-     "endLine": 27,
-     "endCol": 67
-    }
-   },
-   {
-    "id": 457,
-    "type": "sc",
-    "round": 10,
-    "into": [
-     {
-      "node": 431
-     },
-     {
-      "node": 123
-     }
-    ],
-    "src": {
-     "line": 27,
-     "col": 1,
-     "endLine": 27,
-     "endCol": 67
-    }
-   },
-   {
-    "id": 458,
-    "type": "sc",
-    "round": 10,
-    "into": [
-     {
-      "node": 430
-     },
-     {
-      "node": 122
-     }
-    ],
-    "src": {
-     "line": 27,
-     "col": 1,
-     "endLine": 27,
-     "endCol": 67
-    }
-   },
-   {
-    "id": 459,
-    "type": "sc",
-    "round": 10,
-    "into": [
-     {
-      "node": 429
-     },
-     {
-      "node": 121
-     }
-    ],
-    "src": {
-     "line": 27,
-     "col": 1,
-     "endLine": 27,
-     "endCol": 67
-    }
-   },
-   {
-    "id": 460,
-    "type": "sc",
-    "round": 10,
-    "into": [
-     {
-      "node": 429
-     },
-     {
-      "node": 120
-     }
-    ],
-    "src": {
-     "line": 27,
-     "col": 1,
-     "endLine": 27,
-     "endCol": 67
-    }
-   },
-   {
-    "id": 461,
-    "type": "sc",
-    "round": 10,
-    "into": [
-     {
-      "node": 428
-     },
-     {
-      "node": 119
-     }
-    ],
-    "src": {
-     "line": 27,
-     "col": 1,
-     "endLine": 27,
-     "endCol": 67
-    }
-   },
-   {
-    "id": 462,
-    "type": "sc",
-    "round": 10,
-    "into": [
-     {
-      "node": 427
-     },
-     {
-      "node": 118
-     }
-    ],
-    "src": {
-     "line": 27,
-     "col": 1,
-     "endLine": 27,
-     "endCol": 67
-    }
-   },
-   {
-    "id": 463,
-    "type": "sc",
-    "round": 10,
-    "into": [
-     {
-      "node": 426
-     },
-     {
-      "node": 117
-     }
-    ],
-    "src": {
-     "line": 27,
-     "col": 1,
-     "endLine": 27,
-     "endCol": 67
-    }
-   },
-   {
-    "id": 464,
-    "type": "sc",
-    "round": 10,
-    "into": [
-     {
-      "node": 425
      },
      {
       "node": 116
@@ -7017,45 +6774,216 @@
      "line": 27,
      "col": 1,
      "endLine": 27,
-     "endCol": 67
+     "endCol": 59
     }
    },
    {
-    "id": 465,
+    "id": 452,
     "type": "sc",
     "round": 10,
     "into": [
      {
-      "node": 423
+      "node": 434
      },
      {
-      "node": 115
+      "node": 117
      }
     ],
     "src": {
      "line": 27,
      "col": 1,
      "endLine": 27,
-     "endCol": 67
+     "endCol": 59
     }
    },
    {
-    "id": 466,
+    "id": 453,
     "type": "sc",
     "round": 10,
     "into": [
      {
-      "node": 424
+      "node": 433
      },
      {
-      "node": 114
+      "node": 118
      }
     ],
     "src": {
      "line": 27,
      "col": 1,
      "endLine": 27,
-     "endCol": 67
+     "endCol": 59
+    }
+   },
+   {
+    "id": 454,
+    "type": "sc",
+    "round": 10,
+    "into": [
+     {
+      "node": 432
+     },
+     {
+      "node": 119
+     }
+    ],
+    "src": {
+     "line": 27,
+     "col": 1,
+     "endLine": 27,
+     "endCol": 59
+    }
+   },
+   {
+    "id": 455,
+    "type": "sc",
+    "round": 10,
+    "into": [
+     {
+      "node": 431
+     },
+     {
+      "node": 120
+     }
+    ],
+    "src": {
+     "line": 27,
+     "col": 1,
+     "endLine": 27,
+     "endCol": 59
+    }
+   },
+   {
+    "id": 456,
+    "type": "sc",
+    "round": 10,
+    "into": [
+     {
+      "node": 430
+     },
+     {
+      "node": 121
+     }
+    ],
+    "src": {
+     "line": 27,
+     "col": 1,
+     "endLine": 27,
+     "endCol": 59
+    }
+   },
+   {
+    "id": 457,
+    "type": "sc",
+    "round": 10,
+    "into": [
+     {
+      "node": 429
+     },
+     {
+      "node": 122
+     }
+    ],
+    "src": {
+     "line": 27,
+     "col": 1,
+     "endLine": 27,
+     "endCol": 59
+    }
+   },
+   {
+    "id": 458,
+    "type": "sc",
+    "round": 10,
+    "into": [
+     {
+      "node": 428
+     },
+     {
+      "node": 123
+     }
+    ],
+    "src": {
+     "line": 27,
+     "col": 1,
+     "endLine": 27,
+     "endCol": 59
+    }
+   },
+   {
+    "id": 459,
+    "type": "sc",
+    "round": 10,
+    "into": [
+     {
+      "node": 427
+     },
+     {
+      "node": 124
+     }
+    ],
+    "src": {
+     "line": 27,
+     "col": 1,
+     "endLine": 27,
+     "endCol": 59
+    }
+   },
+   {
+    "id": 460,
+    "type": "sc",
+    "round": 10,
+    "into": [
+     {
+      "node": 426
+     },
+     {
+      "node": 125
+     }
+    ],
+    "src": {
+     "line": 27,
+     "col": 1,
+     "endLine": 27,
+     "endCol": 59
+    }
+   },
+   {
+    "id": 461,
+    "type": "sc",
+    "round": 10,
+    "into": [
+     {
+      "node": 425
+     },
+     {
+      "node": 126
+     }
+    ],
+    "src": {
+     "line": 27,
+     "col": 1,
+     "endLine": 27,
+     "endCol": 59
+    }
+   },
+   {
+    "id": 462,
+    "type": "sc",
+    "round": 10,
+    "into": [
+     {
+      "space": 85
+     },
+     {
+      "space": 25
+     }
+    ],
+    "src": {
+     "line": 27,
+     "col": 1,
+     "endLine": 27,
+     "endCol": 59
     }
    }
   ],
@@ -7951,8 +7879,8 @@
     "joined": false,
     "turned": false,
     "first": 437,
-    "last": 451,
-    "stitchCount": 15,
+    "last": 449,
+    "stitchCount": 13,
     "src": {
      "line": 26,
      "endLine": 26
@@ -7965,9 +7893,9 @@
     "kind": "row",
     "joined": false,
     "turned": false,
-    "first": 452,
-    "last": 466,
-    "stitchCount": 15,
+    "first": 450,
+    "last": 462,
+    "stitchCount": 13,
     "src": {
      "line": 27,
      "endLine": 27
@@ -8004,8 +7932,8 @@
     "firstNode": 177,
     "lastNode": 353,
     "place": {
-     "x": 115.05,
-     "y": -66.42,
+     "x": 91.77,
+     "y": -52.98,
      "rot": 0
     },
     "joins": [
@@ -8042,7 +7970,7 @@
     "firstRound": 9,
     "lastRound": 9,
     "firstNode": 437,
-    "lastNode": 451,
+    "lastNode": 449,
     "joins": [
      {
       "piece": 2,
@@ -8059,16 +7987,15 @@
     "role": "seam",
     "firstRound": 10,
     "lastRound": 10,
-    "firstNode": 452,
-    "lastNode": 466,
+    "firstNode": 450,
+    "lastNode": 462,
     "joins": [
      {
       "piece": 2,
       "side": 1,
       "to": 0,
       "toSide": 2,
-      "method": "sc seam",
-      "easing": true
+      "method": "sc seam"
      }
     ]
    }

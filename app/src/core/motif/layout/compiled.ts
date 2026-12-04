@@ -119,6 +119,22 @@ export function cornerStitches(angle: number, st: 'sc' | 'hdc' | 'dc', P: ParamS
   return Math.max(1, Math.round(1 + (2 * sp.height * Math.tan(Math.min(theta, 170 * Math.PI / 180) / 2)) / sp.width));
 }
 
+/**
+ * An inner (inward) corner of the border: a decrease over it (spec/project.md 3) of 2·h·tan(θ/2)
+ * per round (θ = the turn). Round 1 works the assembly's edge, whose inner corner is the join
+ * stitch between two pieces: `sc2tog over inner corner` (the last stitch of one side and the
+ * first of the next, the join skipped) takes ~1 stitch width in. Later rounds: `X3tog over inner
+ * corner` (before, corner, after: 2 fewer) when two or more widths must go, else one stitch in the
+ * inner corner.
+ */
+export function innerGroup(angle: number, st: 'sc' | 'hdc' | 'dc', first: boolean, P: ParamSet): string {
+  const sp = stitchParam(P, st);
+  const theta = Math.max(0, angle - 180) * (Math.PI / 180);
+  const d = Math.round((2 * sp.height * Math.tan(Math.min(theta, 170 * Math.PI / 180) / 2)) / sp.width);
+  if (first) return d >= 1 ? `${ST[st]}2tog over inner corner` : `${ST[st]} in inner corner`;
+  return d >= 2 ? `${ST[st]}3tog over inner corner` : `${ST[st]} in inner corner`;
+}
+
 interface Vertex { at: number; kind: 'corner' | 'inner'; angle: number }
 
 /** Corrections from the edge fit: row ends per row end, and stitches more / fewer, per run (run k follows corner k). */
@@ -161,9 +177,14 @@ export function borderLines(per: Perimeter, rounds: { kind: BorderRoundKind; col
   const explicit = (k: number): string | undefined => {
     if (!graph || !corners.length) return undefined;
     const key = k < 0 ? last : k;
-    const from = k < 0 ? 0 : corners[k].at + 1;
-    const to = k < 0 ? corners[0].at : k + 1 < corners.length ? corners[k + 1].at : L;
-    const es = per.entries.slice(from, to);
+    let from = k < 0 ? 0 : corners[k].at + 1;
+    let to = k < 0 ? corners[0].at : k + 1 < corners.length ? corners[k + 1].at : L;
+    // a decrease over an inner corner takes the last target before it and the first after it
+    const tog = (v: Vertex | undefined) => !!v && v.kind === 'inner' && innerGroup(v.angle, 'sc', true, P).includes('tog');
+    if (k >= 0 && tog(corners[k])) from++;
+    const endV = k < 0 ? corners[0] : k + 1 < corners.length ? corners[k + 1] : undefined;
+    if (tog(endV)) to--;
+    const es = per.entries.slice(from, Math.max(from, to));
     // the cyclic run split round the start: the extra goes on the longer part
     const otherLen = k < 0 ? L - corners[last].at - 1 : k === last && corners[0].at > 0 ? corners[0].at : -1;
     const extra = otherLen >= 0 && otherLen > es.length ? 0 : adjust?.extra?.get(key) ?? 0;
@@ -219,7 +240,7 @@ export function borderLines(per: Perimeter, rounds: { kind: BorderRoundKind; col
     const label = `Rnd ${i + 1}${i > 0 && r.color !== first ? ` (${r.color})` : ''}`;
     const run = (k: number) => (i === 0 ? explicit(k) ?? (pol(k) === 'st' ? `sc in each st across to corner` : `sc in each st and sp across to corner`) : `${ST[st]} in each st across to corner`);
     const group = (v: Vertex) => {
-      if (v.kind === 'inner') return `${ST[i === 0 ? 'sc' : st]} in inner corner`;
+      if (v.kind === 'inner') return innerGroup(v.angle, i === 0 ? 'sc' : st, i === 0, P);
       const n = cornerStitches(v.angle, i === 0 ? 'sc' : st, P);
       return n === 1 ? `${ST[i === 0 ? 'sc' : st]} in corner` : `${n} ${ST[i === 0 ? 'sc' : st]} in corner`;
     };

@@ -199,17 +199,30 @@ export function perimeterTargets(nodes: readonly Node[], spaces: readonly Space[
  * Target list of round `r` (a border round) with its corners marked: one per corner the round
  * worked into (`inputCorners`, the anchors of the corners of the list round r worked).
  */
-export function cornerTargets(nodes: readonly Node[], spaces: readonly Space[], r: number, R: RoundLike, inputCorners: readonly Anchor[], innerKeys?: ReadonlySet<string>): Entry[] {
+export function cornerTargets(nodes: readonly Node[], spaces: readonly Space[], r: number, R: RoundLike, inputCorners: readonly Anchor[], innerKeys?: ReadonlySet<string>, inputList?: readonly Entry[]): Entry[] {
   const list = buildTargets(nodes, spaces, r, R.first, R.last);
   if (R.first < 0) return list;
   const pos = new Map<string, number>();
   list.forEach((e, i) => pos.set(e.kind === 'space' ? `s${e.space}` : `n${(e as { node: number }).node}`, i));
+  const inputKeys = inputList?.map((e) => anchorId(entryAnchor(e)));
   for (const c of inputCorners) {
     const key = anchorId(c);
     const group: number[] = [];
     for (let id = R.first; id <= R.last; id++) {
       const n = nodes[id];
       if (nodeCounts(n) && n.into.some((a) => anchorId(a) === key)) group.push(id);
+    }
+    if (!group.length && inputKeys) {
+      // a corner nothing was worked into: a decrease over it (`sc2tog over inner corner`) took
+      // its legs from the targets on either side — that decrease carries the corner on
+      const k = inputKeys.indexOf(key);
+      const a = inputKeys[k - 1], b = inputKeys[k + 1];
+      if (k > 0 && a !== undefined && b !== undefined) {
+        for (let id = R.first; id <= R.last; id++) {
+          const n = nodes[id];
+          if (nodeCounts(n) && n.into.some((x) => anchorId(x) === a) && n.into.some((x) => anchorId(x) === b)) { group.push(id); break; }
+        }
+      }
     }
     if (!group.length) continue;
     const lo = group[0], hi = group[group.length - 1];
@@ -235,8 +248,10 @@ export function borderLists(g: Graph): Map<number, Entry[]> {
     if (prev.kind === 'row' && R.kind === 'round') {
       list = perimeterTargets(g.nodes, g.spaces, g.rounds, r - 1);
     } else if (out.has(r - 1)) {
-      const inCorners = out.get(r - 1)!.filter((e) => e.corner).map(entryAnchor);
-      list = cornerTargets(g.nodes, g.spaces, r - 1, prev, inCorners);
+      const input = out.get(r - 1)!;
+      const inCorners = input.filter((e) => e.corner).map(entryAnchor);
+      const inner = new Set(input.filter((e) => e.inner).map((e) => anchorId(entryAnchor(e))));
+      list = cornerTargets(g.nodes, g.spaces, r - 1, prev, inCorners, inner.size ? inner : undefined, input);
       if (R.turned) list = list.slice().reverse();
     }
     if (list && list.some((e) => e.corner)) out.set(r, list);

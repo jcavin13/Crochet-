@@ -54,8 +54,8 @@ made) and `docs/roadmap.md` (planned phases).
 
 ### Joined projects (multi-piece patterns)
 - **J1** — Joins are along whole sides of a piece's last round only; no joining mid-piece, no 3D assemblies (bags, garments, amigurumi limbs), no borders round circles.
-- **J2** — Fourteen bugs found by the chart, sim and planner work are being fixed (reversed side numbering for pieces worked in rows; stitch corner joined to a chain-space corner; quarter-square and half-octagon sides; decreases over inner corners; seam counts vs the planner's verdict; honeycomb placement spacing; and others). This entry is updated when that work reports.
-- **J3** — 3D: assembled projects always use the fast solve and are refused above 4000 stitches (simulate a patch); 20 motifs take about 15 s. A joined blanket has a zero-energy hinge about its join lines, so at strict tolerances one motif can ripple at no cost.
+- **J2** — Still open after the joins bug-fix pass: the simulators place pieces by `place` plus a correction instead of the shared placement solver in `core/project`; relaxed motifs come out smaller than blocked ones, so in the fast sim 9 of 18 border sides of a honeycomb wave although the analytic edge fit is within tolerance; the sim's half-motif and hexagon layouts disagree by 6–12 % on a filler's sides (visible only with "resting on a table"); a hand-written slip stitch added after a corner stitch into a space is read as replacing a chain; brick and shifted-row layouts (partial-side joins) and seams between circles are not compiled.
+- **J3** — 3D: assembled projects always use the fast solve and are refused above 4000 stitches (simulate a patch); 20 motifs take about 15 s. Each piece's shape is judged with the assembly resting on a table (a joined blanket can hinge about its join lines at no energy cost); joins, border and the whole are judged free. The viewer opens in the free state.
 - **J4** — Chart: join ties are faint at whole-view zoom; granny corner chains slightly overlap the neighbour across a join.
 - **J5** — Mandala mode: the symbol chart is crowded on big mandalas (the ring preview is the better view); front-post stitches are treated as full-height dc by the flatness check; 2 of 224 random mandalas are not flat.
 
@@ -86,6 +86,8 @@ made) and `docs/roadmap.md` (planned phases).
 - **I5** — Stiffness fitting is a stub (needs load tests).
 
 ## Closed
+
+- Joins core, 13 of 14 downstream bugs fixed: side orientation for pieces worked in rows (the half-hexagon filler now lies flat, seams uncrossed); join-as-you-go on any last-row side of a half motif; quarter-square and half-octagon sides; stitch corner joined to a chain-space corner (`node.joinAt`); a corner is one seam point and the planner uses the compiler's own counts (3.6.3.6 and 3.4.6.4 now compile with every method); decreases over inner corners; honeycomb placement from blocked geometry; one placement solver for chart and symmetry; `W_JOIN_LOOP` for joins that cannot close; own-line `Fasten off.` after a range; a ring on the `Foundation:` line as turning-chain base; `ch N (loop)` for an opening chain loop; counter text for split groups; the `sunburst-square` preset; piece-aware 3D progress label; chart culling (80-motif zoom 1420 → 554 ms).
 
 - D4 (vintage corpus) → the owner uploaded 15 scanned books; 13 public-domain patterns (1847–1915) transcribed with verbatim sources and provenance (`data/corpus/vintage-*.cro`, `VINTAGE_NOTES.md`). The PDFs are not in the repository.
 - D7 / B1 (real joins) → patterns can be multi-piece projects in one stitch graph: join-as-you-go, sc / slip-stitch / whip-stitch / mattress seams, borders round a joined piece, colourways per copy; mismatched sides are compile errors. Charted (assembled, one piece, join detail), simulated (per-join verdicts), counted, and emitted by the motif planner and the blanket studio. Design: `spec/project.md`.

@@ -15,13 +15,14 @@
  *  - Defects: a piece next to a neighbour (touching across one of its sides) but not joined to it,
  *    and a colourway that breaks an otherwise periodic arrangement.
  *
- * Placements: `Piece.place` (mm) when every piece has one, else solved from the joins with the
- * side convention of core/project (`solvePlaces`; regular polygons and circles only), or given by
- * the caller (the chart's solved placement).
+ * Placements: `Piece.place` (mm) when every piece has one, else solved from the joins by
+ * core/project's placement solver (`solvePlaces`: regular polygons and circles), or given by the
+ * caller (the chart's solved placement).
  */
 import type { Graph } from '../graph';
 import { piecesOf, pieceGraph, pieceView } from '../project/pieces';
 import { sidesOf } from '../project/sides';
+import { circleGeo, regularPolygonGeo, solvePlacements, type PieceGeo, type PlaceEdge } from '../project/layout';
 
 type Pt = { x: number; y: number };
 
@@ -74,51 +75,28 @@ const mod = (a: number, m: number) => ((a % m) + m) % m;
 const angDiff = (a: number, b: number, period: number) => { const d = mod(a - b, period); return Math.min(d, period - d); };
 
 /**
- * Placements of the pieces solved from the joins (regular polygons and circles), with core/project's
- * side convention: with rot = 0 side k of an n-gon faces 90° − (k − 1)·360°/n (page, y down).
- * Centres in units of the polygons' apothem-to-apothem distance (inradius 1 each).
- * TODO(core/project): this belongs next to `expandAssembly` as the inverse of `place`.
+ * Placements of the pieces solved from the joins (regular polygons and circles), by core/project's
+ * placement solver (`solvePlacements`, the one the chart uses) with core/project's side convention:
+ * with rot = 0 side k of an n-gon faces 90° − (k − 1)·360°/n (page, y down; clockwise-numbered
+ * pieces the other way round). Centres in units of the polygons' inradius (1 each).
  */
 export function solvePlaces(graph: Graph): Map<number, PiecePose> {
   const all = piecesOf(graph).filter((p) => p.role === 'piece');
   const out = new Map<number, PiecePose>();
   if (!all.length) return out;
-  const nOf = new Map(all.map((p) => [p.id, sidesOf(graph, p.id).n || p.shape?.n || 0]));
-  const normal = (p: number, k: number, phi: number) => {
-    const n = nOf.get(p) || 4;
-    return ((90 - ((k - 1) * 360) / n + phi) * Math.PI) / 180;
-  };
-  const edges: { x: number; sx: number; y: number; sy: number; point?: boolean }[] = [];
+  const faces = new Map<number, PieceGeo[]>();
+  for (const P of all) {
+    const S = sidesOf(graph, P.id);
+    const n = S.n || P.shape?.n || 0;
+    faces.set(P.id, [S.shape === 'circle' || n < 3 ? (S.shape === 'circle' ? circleGeo(1) : regularPolygonGeo(4, 1, S.orientation)) : regularPolygonGeo(n, 1, S.orientation)]);
+  }
+  const edges: PlaceEdge[] = [];
   for (const P of piecesOf(graph)) for (const j of P.joins ?? []) {
-    if (j.point === undefined) edges.push({ x: j.to, sx: j.toSide, y: j.piece, sy: j.side });
-    else edges.push({ x: j.to, sx: j.toPoint ?? 1, y: j.piece, sy: j.point, point: true });
+    if (j.point === undefined) edges.push({ x: j.to, sx: j.toSide, y: j.piece, sy: j.side, gap: 0 });
+    else edges.push({ x: j.to, sx: 1, y: j.piece, sy: 1, gap: 0, point: { x: j.toPoint ?? 1, y: j.point } });
   }
-  out.set(all[0].id, { x: 0, y: 0, phi: 0 });
-  const queue = [all[0].id];
-  while (queue.length) {
-    const id = queue.shift()!;
-    for (const e of edges) {
-      if (e.x !== id && e.y !== id) continue;
-      const other = e.x === id ? e.y : e.x;
-      if (out.has(other) || !nOf.has(other)) continue;
-      const fs = e.x === id ? e.sx : e.sy, ms = e.x === id ? e.sy : e.sx;
-      const F = out.get(id)!;
-      if (e.point) {
-        // circles: 12 touch points every 30°, counter-clockwise on the page from point 1 (at phi)
-        const a = ((90 - (fs - 1) * 30 + F.phi) * Math.PI) / 180;
-        const phi = mod((a * 180) / Math.PI + 180 - (90 - (ms - 1) * 30), 360);
-        out.set(other, { x: F.x + 2 * Math.cos(a), y: F.y + 2 * Math.sin(a), phi });
-        queue.push(other);
-        continue;
-      }
-      const a = normal(id, fs, F.phi);
-      const nm = nOf.get(other) || 4;
-      // the moving piece's side ms faces back: its normal = a + 180°
-      const phi = mod((a * 180) / Math.PI + 180 - (90 - ((ms - 1) * 360) / nm), 360);
-      out.set(other, { x: F.x + 2 * Math.cos(a), y: F.y + 2 * Math.sin(a), phi });
-      queue.push(other);
-    }
-  }
+  const sol = solvePlacements({ order: all.map((p) => p.id), faces, edges });
+  for (const [id, pl] of sol.place) out.set(id, { x: pl.x, y: pl.y, phi: mod((pl.rot * 180) / Math.PI, 360) });
   return out;
 }
 

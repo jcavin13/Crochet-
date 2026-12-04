@@ -1,6 +1,8 @@
 /**
  * The perimeter of an assembly (spec/project.md 3, "border:"): the free (unjoined) sides of the
- * pieces, walked in working order, starting with the first free side of the first piece.
+ * pieces, walked in working order, starting with the first free side (of the first piece that has
+ * one) that follows another free side of the same piece — the walk starts at an outward corner, so
+ * a decrease over an inner corner always has targets on both sides — else the first free side.
  *
  * At the end of a free side the walk turns round the vertex: the next side of the same piece if
  * it is free, else across the join to the neighbour's next side (side t of Q joined to side u of
@@ -57,13 +59,21 @@ export function assemblyPerimeter(graph: Graph): Perimeter {
   const joined = joinedSides(graph);
   const sides = new Map(pieces.map((p) => [p.id, sidesOf(graph, p.id)]));
   const out: Perimeter = { entries: [], vertices: [], sides: [], problems };
+  // the walk starts with a free side that follows another free side of the same piece (so the
+  // round starts and ends at an outward corner of one piece, never at a join — a decrease over an
+  // inner corner needs targets on both sides of it), else with the first free side
   let start: { piece: number; side: number } | undefined;
+  let fallback: { piece: number; side: number } | undefined;
   for (const p of pieces) {
     const S = sides.get(p.id)!;
     if (S.shape === 'circle' || S.shape === 'none') { problems.push(`${p.name} has no straight sides (${S.name}): a border round it needs touch-point geometry, which v0.1 does not have.`); continue; }
-    const free = S.sides.find((s) => !joined.has(`${p.id}:${s.index}`));
-    if (free && !start) start = { piece: p.id, side: free.index };
+    const isFree = (k: number) => !joined.has(`${p.id}:${k}`);
+    const free = S.sides.find((s) => isFree(s.index));
+    if (free && !fallback) fallback = { piece: p.id, side: free.index };
+    const after = S.sides.find((s) => isFree(s.index) && isFree(((s.index - 2 + S.sides.length) % S.sides.length) + 1));
+    if (after && !start) start = { piece: p.id, side: after.index };
   }
+  start = start ?? fallback;
   if (problems.length) return out;
   if (!start) { problems.push('every side of every piece is joined: there is no outline to work round.'); return out; }
   const nSides = (p: number) => sides.get(p)!.sides.length;

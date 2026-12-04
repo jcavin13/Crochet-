@@ -49,7 +49,9 @@ Actions*; after that every push to `main` publishes the app, which you can open 
 | **3D view**: spring simulation of the graph, round slider, relaxed vs blocked | `#/sim` | works; approximate physics, nominal parameters |
 | **Doily designer**: layer-by-layer builder with thumbnails, undo/redo and locking; ranked "add a round" suggestions; every round auto-solved for flatness with the alternatives shown; seeded "surprise me"; output is ordinary notation | `#/designer` | works |
 | **Snowflake designer**: point count, centre / body / arm layers, arm editor (tips, branches, minor points), seeded variations gallery, printable pin-out blocking template; judged by how it blocks, not by the circle rule | `#/designer?kind=snowflake` | works; the Chart page still draws arm rounds on a circle (use the Preview tab) |
-| **Motif designer**: design one motif round by round (triangle, square, pentagon, hexagon, octagon, circle; corner groups solved to lie flat; size / stitches-per-side targets; matching fillers; half motifs), then lay copies out into a project (15 tilings, colourways, counts, yarn per colour, joining instructions, project sheet) | `#/motifs` | works; joins and borders of a joined piece are estimates in words |
+| **Motif designer**: design one motif round by round (triangle, square, pentagon, hexagon, octagon, circle; corner groups solved to lie flat; size / stitches-per-side targets; matching fillers; half motifs), then lay copies out into a project (15 tilings, colourways, counts, yarn per colour, project sheet) written as a real multi-piece pattern with checked joins | `#/motifs` | works; brick layouts, braid joins and seams between circles stay in words |
+| **Joined projects**: a pattern can be several pieces in one stitch graph — join-as-you-go, sc / slip-stitch / whip-stitch / mattress seams, a border round the joined piece, colourways per copy; mismatched sides are errors. Assembled chart, 3D with a verdict per seam, counter across pieces | Editor, Chart, 3D, Counter | works; whole sides of a last round only ([`spec/project.md`](spec/project.md)) |
+| **Mandala mode**: textured rounds (ridges, crunch, moss, front-post ribs, popcorns, petals), a colour per round, palettes, presets | `#/designer?kind=mandala` | works; overlay and spike stitches are not expressible |
 | **Symmetry analysis**: rotation order and mirror symmetry per round and for the whole piece (e.g. "D12"), near-miss detection, sector overlay on the chart | in Chart, Editor, Designer | works |
 | **Flatness assistant**: ranked one-tap fixes for a non-flat round (chain length, stitches per group, increase spacing), "fix all", per-round stitch-budget calculator | in Editor | works; inherits the lenient lace rule |
 | **Row counter**: phone-first, steps through the graph by stitch / item / round, wake lock, persists locally | `#/counter` | works |
@@ -85,8 +87,12 @@ that compiled fixture graphs are not stale. Start at [`spec/README.md`](spec/REA
 ### data/ and docs/
 
 * [`data/corpus/`](data/corpus): 16 **original, CC0** lace patterns written for this project
-  (14 flat designs, plus one that ruffles and one that cups on purpose), all listed in
-  [`data/MANIFEST.csv`](data/MANIFEST.csv).
+  (14 flat designs, plus one that ruffles and one that cups on purpose); 13 **public-domain
+  vintage** patterns (1847–1915: Beeton, Lambert, Kerzman, Dillmont, Priscilla) transcribed from
+  scans supplied by the owner, each with its verbatim source text and provenance
+  ([`VINTAGE_NOTES.md`](data/corpus/VINTAGE_NOTES.md)); and a few multi-piece project patterns.
+  Everything is listed in [`data/MANIFEST.csv`](data/MANIFEST.csv). The scanned books themselves
+  are not in the repository.
 * [`docs/architecture.md`](docs/architecture.md), [`docs/decisions.md`](docs/decisions.md),
   [`docs/literature_review.md`](docs/literature_review.md), [`docs/roadmap.md`](docs/roadmap.md)
   (Phases 2–5), [`docs/review.md`](docs/review.md) (independent review of this build: 0 blockers,
@@ -112,10 +118,14 @@ Full grammar: [`spec/notation.md`](spec/notation.md).
 
 **Not done**
 
-* **The public-domain vintage corpus (10+ transcribed doilies) does not exist.** The build
-  environment's network policy blocked Project Gutenberg and the Internet Archive, and patterns
-  were deliberately not reconstructed from memory. The original CC0 patterns stand in as test
-  cases. `data/README.md` section B has the exact procedure to gather the vintage corpus later.
+* **The shape models fail on real lace.** Thirteen vintage doilies that were made and blocked
+  flat are now in the corpus: the 3D sim calls none of them flat (9 cup, 4 ruffle) and the
+  analytic flatness rule calls 9 flat and 4 ruffle
+  ([`docs/sim_corpus_report.md`](docs/sim_corpus_report.md)). Treat every lace verdict as
+  provisional until the models are calibrated against these pieces and real swatches.
+* **Only 13 of 51 vintage candidates could be transcribed.** The rest need things the notation
+  cannot say yet: motifs joined in ways beyond whole sides, a start on linen, braid or cord,
+  working into an earlier round or into a picot.
 * **No real swatch has been measured.** `spec/stitch_params.json` holds *nominal* values chosen so
   that the textbook flat circles (6 / 8 / 12 increases per round for sc / hdc / dc) are flat. Every
   size in mm or cm, and every flatness verdict near the threshold, inherits that. The swatch photo

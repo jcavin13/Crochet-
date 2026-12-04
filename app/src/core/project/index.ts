@@ -7,10 +7,10 @@ export {
   pieceRounds, pieceView, pieceGraph, viewAnchorToGlobal, pieceName,
 } from './pieces';
 export type { JoinGroup, PieceView } from './pieces';
-export { sidesOf, facing, seamPoints, sideWords, polygonAngle, CIRCLE_POINTS } from './sides';
+export { sidesOf, facing, seamPoints, sideWords, polygonAngle, roundDirection, CIRCLE_POINTS } from './sides';
 export type { Side, PieceSides } from './sides';
 export {
-  jaygMatch, jaygCount, seamCount, seamPairs, easeMap, easingAllowed, joinItems, buildPlan, seamStitch, mismatchMessage, isMismatch,
+  jaygMatch, jaygCount, seamCount, seamCountOf, seamPairs, easeMap, easingAllowed, joinItems, buildPlan, seamStitch, mismatchMessage, isMismatch,
 } from './joins';
 export type { JaygMatch, JoinMismatch, PlannedJoin } from './joins';
 export { expandAssembly } from './assembly';
@@ -18,5 +18,5 @@ export type { Expanded } from './assembly';
 export { assemblyPerimeter, joinedSides } from './perimeter';
 export type { Perimeter, PerimeterVertex } from './perimeter';
 export { compileProject } from './compile';
-export { describeJoin, pieceHeader, pieceSummary, sameAsOf } from './describe';
+export { describeJoin, pieceHeader, pieceSummary, sameAsOf, roundProgressLabel } from './describe';
 export type { PieceSummary } from './describe';

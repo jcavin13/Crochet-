@@ -13,22 +13,22 @@
    "name": "Motif 1",
    "role": "piece",
    "class": "flat",
-   "A": 0.0011,
-   "W": 0.0057
+   "A": 0.0,
+   "W": 0.0
   },
   {
    "name": "Motif 2",
    "role": "piece",
    "class": "flat",
-   "A": 0.0011,
-   "W": 0.0052
+   "A": 0.0,
+   "W": 0.0
   },
   {
    "name": "Motif 3",
    "role": "piece",
    "class": "flat",
-   "A": 0.0011,
-   "W": 0.0056
+   "A": 0.0,
+   "W": 0.0
   }
  ],
  "joins": [

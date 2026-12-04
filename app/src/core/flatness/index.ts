@@ -3,7 +3,7 @@
  * Pure function of (graph, params); no simulation.
  */
 import type { Graph, Node } from '../graph';
-import { stitchCounting } from '../graph';
+import { stitchCounting } from '../graph/queries';
 import { simConfig, stitchParam, heightOf, type ParamSet } from '../params';
 import { cornerGroups, detectPolygon, detectStadiumRectangle, borderCornerGroups, type PolygonInfo } from './corners';
 import { polygonCheck, polygonCornerGrowth, edgeFit, fitRowEnds, ruleText, type EdgeClass, type PolygonInput } from './polygon';

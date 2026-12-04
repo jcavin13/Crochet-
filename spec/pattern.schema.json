@@ -74,6 +74,7 @@
         "role": {"enum": ["tch"], "description": "tch: chain belonging to a turning chain (not part of a chain space, not part of the round's course)."},
         "countsAs": {"$ref": "#/$defs/stitchType", "description": "On the top chain of a turning chain that counts as a stitch. That chain's `into` holds the base it stands on."},
         "tag": {"enum": ["cluster", "sewn"], "description": "cluster: a cluster (dcNtog in one place). sewn (spec/project.md): a sewn seam stitch (whip stitch, mattress), stored as a slst node with two anchors."},
+        "joinAt": {"enum": ["chain", "stitch"], "description": "spec/project.md 4: on a join-as-you-go slip stitch, what it did to its own round — chain: it took the place of a chain (pieceGraph turns it back into that chain); stitch: it was added right after a stitch (pieceGraph drops it)."},
         "legs": {"type": "integer", "minimum": 1, "description": "popcorn: number of dc inside (default 5)."},
         "loops": {"type": "integer", "minimum": 1, "description": "puff: number of loops (default 3)."},
         "chains": {"type": "integer", "minimum": 1, "description": "picot: number of chains (default 3)."},

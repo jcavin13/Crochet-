@@ -365,8 +365,11 @@ make Circle 2: Circle, joining point 7 to point 1 of Circle 1.
     expect(y.seams).toBeCloseTo(((s.lastNode - s.firstNode + 1) * 3 * P.stitches.sc.width) / 1000, 6);
   });
   it('easing allows up to 10 %', () => {
-    const half = fixture('project_hex_halves');
-    expect(errorsOf(half.replace(', with sc seam, easing.', ', with sc seam.')).map((d) => d.code)).toEqual(['E_JOIN_MISMATCH']);
+    const rect = (name: string, n: number) => `piece ${name}:\nFoundation: ch ${n + 1}.\nRow 1: sc in 2nd ch from hook, sc in each ch across. (${n})\nRow 2: ch 1, sc in each st across. (${n})\n`;
+    const text = (flag: string) => `title: e\n\n${rect('A', 20)}\n${rect('B', 21)}\nmake A1: A.\nmake B1: B.\nseam: side 1 of A1 to side 1 of B1, with sc seam${flag}.\n`;
+    expect(errorsOf(text('')).map((d) => d.code)).toEqual(['E_JOIN_MISMATCH']);
+    expect(errorsOf(text(', easing'))).toEqual([]);
+    expect(errorsOf(text(', easing').replace(/ch 22/, 'ch 26').replace(/\(21\)/g, '(25)')).map((d) => d.code)).toEqual(['E_JOIN_MISMATCH']);
   });
 });
 

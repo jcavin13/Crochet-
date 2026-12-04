@@ -32,6 +32,7 @@ import { heightOf, stitchParam, type ParamSet } from '../params';
 import { piecesOf, pieceView, isJoin, yarnPrev, pieceOfAnchor, type PieceView } from '../project/pieces';
 import { sidesOf, type PieceSides } from '../project/sides';
 import { assemblyPerimeter } from '../project/perimeter';
+import { SEAM_GAP, solvePlacements, type PieceGeo, type PlaceEdge } from '../project/layout';
 import { framePath } from './frames';
 import { layoutChart } from './layout';
 import { solveOrdered } from './solve';
@@ -43,8 +44,8 @@ import type {
 const TAU = Math.PI * 2;
 /** The outline of a piece lies this far outside its last round's stitch tops (chart units). */
 export const EDGE_PAD = 0.3;
-/** Room between two pieces joined by a separate seam (the seam's stitches sit in it). */
-export const SEAM_GAP: Record<string, number> = { 'as you go': 0, 'sc seam': 0.9, 'sl st seam': 0.7, 'whip stitch': 0.55, mattress: 0.55 };
+/** Room between two pieces joined by a separate seam (the seam's stitches sit in it): core/project's. */
+export { SEAM_GAP } from '../project/layout';
 const gapOf = (method: string) => SEAM_GAP[method] ?? 0.7;
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -307,50 +308,10 @@ function localPiece(g: Graph, P: Piece, view: PieceView, S: PieceSides, L0: Char
 
 /* ------------------------------------------------------------------ placement */
 
-interface Edge {
-  /** the piece made earlier / named second in the join (`to`), and the one that joins it (`piece`) */
-  x: number; sx: number;
-  y: number; sy: number;
+interface Edge extends PlaceEdge {
   method: string;
-  point?: { x: number; y: number };
   seam?: number;
   join: PieceJoin;
-}
-
-/** Outward normal of the segment a→b of a piece with centre c. */
-function outwardNormal(a: Pt, b: Pt, c: Pt): Pt {
-  const d = unit(sub(b, a));
-  let nrm = { x: -d.y, y: d.x };
-  if ((mid(a, b).x - c.x) * nrm.x + (mid(a, b).y - c.y) * nrm.y < 0) nrm = { x: -nrm.x, y: -nrm.y };
-  return nrm;
-}
-
-/**
- * Placement of a moving piece whose side (local b0→b1) meets the fixed side (page a0→a1), facing,
- * `gap` apart: b0 on a1 and b1 on a0 when both pieces number their sides the same way round
- * (core/project's facing rule), b0 on a0 when the moving piece is seen from its other face —
- * whichever puts the moving piece beyond the fixed side.
- */
-function placeOnSide(a0: Pt, a1: Pt, fixedC: Pt, b0: Pt, b1: Pt, gap: number, movingC: Pt): PiecePlacement {
-  const nOut = outwardNormal(a0, a1, fixedC);
-  const target = add(mid(a0, a1), nOut, gap);
-  let best: PiecePlacement | undefined, bestD = -Infinity;
-  for (const rot of [ang(sub(a0, a1)) - ang(sub(b1, b0)), ang(sub(a1, a0)) - ang(sub(b1, b0))]) {
-    const mb = placePt({ x: 0, y: 0, rot }, mid(b0, b1));
-    const pl = { x: target.x - mb.x, y: target.y - mb.y, rot: wrap(rot) };
-    const c = placePt(pl, movingC);
-    const d = (c.x - target.x) * nOut.x + (c.y - target.y) * nOut.y;
-    if (d > bestD + 1e-9) { bestD = d; best = pl; }
-  }
-  return best!;
-}
-
-/** Placement of a circle touching the fixed piece at page point pa (fixed centre fc) with its local point qb. */
-function placeOnPoint(pa: Pt, fc: Pt, qb: Pt): PiecePlacement {
-  const u = unit(sub(pa, fc));
-  const rot = ang({ x: -u.x, y: -u.y }) - ang(qb);
-  const c = add(pa, u, len(qb));
-  return { x: c.x, y: c.y, rot: wrap(rot) };
 }
 
 /* ------------------------------------------------------------------ the course round an outline (border) */
@@ -483,162 +444,35 @@ export function layoutProject(graph: Graph, params: ParamSet, opts: LayoutOption
     if (lp.shape === 'fan' || lp.shape === 'rows') variants.set(P.id, [lp, localPiece(graph, P, v, S, L, true)]);
   }
 
-  // 2. placement
+  // 2. placement: the shared solver of core/project (layout.ts), with each piece's charted outline
   const edges: Edge[] = [];
   for (const P of all) for (const j of P.joins ?? []) {
     edges.push({
-      x: j.to, sx: j.toSide, y: j.piece, sy: j.side, method: j.method,
+      x: j.to, sx: j.toSide, y: j.piece, sy: j.side, method: j.method, gap: gapOf(j.method),
       ...(j.point !== undefined ? { point: { x: j.toPoint ?? 1, y: j.point } } : {}),
       ...(P.role === 'seam' ? { seam: P.id } : {}), join: j,
     });
   }
-  const place = new Map<number, PiecePlacement>();
-  const placedBy = new Map<number, ChartPiece['placedBy']>();
+  const order = all.filter((p) => p.role === 'piece' && locals.has(p.id)).map((p) => p.id);
+  const geoOf = (lp: LocalPiece): PieceGeo => ({ sides: lp.sides.filter((s) => lp.shape !== 'circle'), points: lp.points, centre: centroid(lp.outline), size: outlineSize(lp.outline), polygon: lp.shape === 'polygon' });
+  const faces = new Map<number, PieceGeo[]>();
+  for (const id of order) faces.set(id, (variants.get(id) ?? [locals.get(id)!]).map(geoOf));
+  const sol = solvePlacements({ order, faces, edges, place: (id) => all[id].place, unitsPerMm: 1 / mmPerUnit });
+  for (const [id, k] of sol.face) { const vs = variants.get(id); if (vs) locals.set(id, vs[k]); }
+  const place = sol.place;
+  const placedBy = sol.placedBy as Map<number, ChartPiece['placedBy']>;
+  const placeScale = sol.placeScale;
   const centreOf = (id: number) => { const lp = locals.get(id)!; return placePt(place.get(id)!, centroid(lp.outline)); };
   const sideOf = (id: number, k: number) => locals.get(id)?.sides.find((s) => s.index === k);
-  const convRot = (id: number): number => {
-    const lp = locals.get(id)!;
-    const rot = (((all[id].place?.rot ?? 0) * Math.PI) / 180);
-    if (lp.shape !== 'polygon') return rot;
-    const s1 = sideOf(id, 1);
-    if (!s1) return rot;
-    // side 1 faces down the page at rot 0 (core/project convention)
-    return wrap(Math.PI / 2 + rot - ang(mid(s1.a, s1.b)));
-  };
-  /** Where the edge puts its other piece, given that `from` is placed. */
-  const solve = (e: Edge, from: number): PiecePlacement | undefined => {
-    const fixed = from, moving = from === e.x ? e.y : e.x;
-    const fs = from === e.x ? e.sx : e.sy, ms = from === e.x ? e.sy : e.sx;
-    const PF = place.get(fixed)!;
-    const lf = locals.get(fixed), lm = locals.get(moving);
-    if (!lf || !lm) return undefined;
-    if (e.point) {
-      const fp = from === e.x ? e.point.x : e.point.y, mp = from === e.x ? e.point.y : e.point.x;
-      const pa = lf.points?.[fp - 1], qb = lm.points?.[mp - 1];
-      if (!pa || !qb) return undefined;
-      return placeOnPoint(placePt(PF, pa), centreOf(fixed), qb);
-    }
-    const a = sideOf(fixed, fs), b = sideOf(moving, ms);
-    if (!a || !b) return undefined;
-    return placeOnSide(placePt(PF, a.a), placePt(PF, a.b), centreOf(fixed), b.a, b.b, gapOf(e.method), centroid(lm.outline));
-  };
-  /** How far a join is from holding with the current placements (sc widths + a penalty per degree). */
-  const residual = (e: Edge): number => {
-    const want = solve(e, e.x);
-    const have = place.get(e.y);
-    if (!want || !have) return 0;
-    const lc = centroid(locals.get(e.y)!.outline);
-    return len(sub(placePt(want, lc), placePt(have, lc))) + Math.abs(wrap(want.rot - have.rot)) * 3;
-  };
-  const order = all.filter((p) => p.role === 'piece' && locals.has(p.id)).map((p) => p.id);
-  const queue: number[] = [];
-  if (order.length) {
-    const p0 = order[0];
-    place.set(p0, { x: 0, y: 0, rot: convRot(p0) });
-    placedBy.set(p0, 'origin');
-    queue.push(p0);
+  for (const id of sol.aside) problems.push(`${all[id].name} is not joined to the other pieces and has no place: drawn beside them.`);
+  for (const l of sol.loops) {
+    const e = l.edge as Edge;
+    problems.push(`${all[e.y].name} side ${e.sy} and ${all[e.x].name} side ${e.sx} do not meet when the pieces are placed by their other joins (${l.off.toFixed(1)} sc widths, ${Math.round(l.turn)}° apart): the joins form an inconsistent loop.`);
   }
-  const used = new Set<Edge>();
-  const bfs = () => {
-    while (queue.length) {
-      const id = queue.shift()!;
-      for (const e of edges) {
-        if (e.x !== id && e.y !== id) continue;
-        const other = e.x === id ? e.y : e.x;
-        if (place.has(other) || !locals.has(other)) continue;
-        let pl = solve(e, id);
-        if (!pl) continue;
-        const vs = variants.get(other);
-        if (vs) {
-          // the face that agrees best with the other joins to pieces already placed
-          let best = Infinity, bestV = vs[0], bestP = pl;
-          for (const v of vs) {
-            locals.set(other, v);
-            const q = solve(e, id);
-            if (!q) continue;
-            place.set(other, q);
-            let r = 0;
-            for (const e2 of edges) if (e2 !== e && (e2.x === other || e2.y === other) && place.has(e2.x) && place.has(e2.y)) r += residual(e2);
-            place.delete(other);
-            if (r < best - 1e-6) { best = r; bestV = v; bestP = q; }
-          }
-          locals.set(other, bestV);
-          pl = bestP;
-        }
-        place.set(other, pl); placedBy.set(other, 'join'); used.add(e);
-        queue.push(other);
-      }
-    }
-  };
-  bfs();
-  // scale between `place` (mm) and the chart, from joined pieces that have both
-  const ratios: number[] = [];
-  for (const e of used) {
-    const A = all[e.x].place, B = all[e.y].place;
-    if (!A || !B) continue;
-    const dp = Math.hypot(A.x - B.x, A.y - B.y);
-    if (dp > 1e-6) ratios.push(len(sub(centreOf(e.x), centreOf(e.y))) / dp);
-  }
-  ratios.sort((a, b) => a - b);
-  const placeScale = ratios.length ? ratios[Math.floor(ratios.length / 2)] : 1 / mmPerUnit;
-  // pieces no join reaches: by `place`, else set aside to the right
-  for (const id of order) {
-    if (place.has(id)) continue;
-    const pl = all[id].place;
-    const ref = order.find((q) => place.has(q) && all[q].place);
-    if (pl && ref !== undefined) {
-      const rp = all[ref].place!, rc = centreOf(ref);
-      const lc = centroid(locals.get(id)!.outline);
-      const rot = convRot(id);
-      const c = { x: rc.x + (pl.x - rp.x) * placeScale, y: rc.y + (pl.y - rp.y) * placeScale };
-      const off = placePt({ x: 0, y: 0, rot }, lc);
-      place.set(id, { x: c.x - off.x, y: c.y - off.y, rot });
-      placedBy.set(id, 'place');
-    } else {
-      const b = emptyB();
-      for (const q of order) if (place.has(q)) for (const p of locals.get(q)!.outline) grow(b, placePt(place.get(q)!, p));
-      const lb = emptyB();
-      const rot = convRot(id);
-      for (const p of locals.get(id)!.outline) grow(lb, placePt({ x: 0, y: 0, rot }, p));
-      const x0 = Number.isFinite(b.maxX) ? b.maxX + 1.5 - lb.minX : 0;
-      const y0 = Number.isFinite(b.minY) ? b.minY - lb.minY : 0;
-      place.set(id, { x: x0, y: y0, rot });
-      placedBy.set(id, 'aside');
-      if (order.length > 1) problems.push(`${all[id].name} is not joined to the other pieces and has no place: drawn beside them.`);
-    }
-    queue.push(id);
-    bfs();
-  }
-  // loops: joins not used for placing must agree with the placement
-  for (const e of edges) {
-    if (used.has(e) || !place.has(e.x) || !place.has(e.y)) continue;
-    const want = solve(e, e.x);
-    if (!want) continue;
-    const have = place.get(e.y)!;
-    const lc = centroid(locals.get(e.y)!.outline);
-    const off = len(sub(placePt(want, lc), placePt(have, lc)));
-    const dr = Math.abs(wrap(want.rot - have.rot));
-    if (off > 0.6 + 0.05 * outlineSize(locals.get(e.y)!.outline) || dr > (5 * Math.PI) / 180) {
-      problems.push(`${all[e.y].name} side ${e.sy} and ${all[e.x].name} side ${e.sx} do not meet when the pieces are placed by their other joins (${off.toFixed(1)} sc widths, ${Math.round((dr * 180) / Math.PI)}° apart): the joins form an inconsistent loop.`);
-    }
-  }
-  // the side convention against `place`: orientation, and the direction to each joined neighbour
-  for (const id of order) {
-    const pl = all[id].place;
-    if (!pl || placedBy.get(id) !== 'join') continue;
-    if (locals.get(id)!.shape === 'polygon') {
-      const d = Math.abs(wrap(place.get(id)!.rot - convRot(id)));
-      if (d > (4 * Math.PI) / 180) problems.push(`${all[id].name}: placed by its joins it is turned ${Math.round((d * 180) / Math.PI)}° from its place (rot ${pl.rot}°) — the side numbering and the placement disagree.`);
-    }
-  }
-  for (const e of used) {
-    const A = all[e.x].place, B = all[e.y].place;
-    if (!A || !B) continue;
-    const dp = { x: B.x - A.x, y: B.y - A.y };
-    if (len(dp) < 1e-6) continue;
-    const dc = sub(centreOf(e.y), centreOf(e.x));
-    const d = Math.abs(wrap(ang(dc) - ang(dp)));
-    if (d > (8 * Math.PI) / 180) problems.push(`${all[e.y].name} lies ${Math.round((d * 180) / Math.PI)}° off the direction its place gives from ${all[e.x].name} (joined side ${e.sy} to side ${e.sx}).`);
+  for (const t of sol.turned) problems.push(`${all[t.id].name}: placed by its joins it is turned ${t.deg}° from its place (rot ${all[t.id].place!.rot}°) — the side numbering and the placement disagree.`);
+  for (const o of sol.offDirection) {
+    const e = o.edge as Edge;
+    problems.push(`${all[e.y].name} lies ${o.deg}° off the direction its place gives from ${all[e.x].name} (joined side ${e.sy} to side ${e.sx}).`);
   }
 
   // 3. the pieces' nodes on the page

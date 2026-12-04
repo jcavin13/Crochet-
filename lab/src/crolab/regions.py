@@ -336,23 +336,26 @@ def join_report(net, X, J) -> dict:
             "strain": strain, "mismatch": mismatch}
 
 
-def project_report(net, X, config: dict | None = None) -> dict | None:
-    """Per piece shape, per join verdict, the border's regions, overall (TypeScript `projectReport`)."""
+def project_report(net, X, config: dict | None = None, rested=None) -> dict | None:
+    """Per piece shape, per join verdict, the border's regions, overall (TypeScript `projectReport`).
+    `rested` (SPEC_NOTES P12, project.rest_on_table): X laid on a table; when given, each piece's
+    class is judged on it, the joins, border and assembly on the free state X."""
     from .metrics import shape_metric
     pr = getattr(net, "project", None)
     if pr is None:
         return None
     X = np.asarray(X, float)
+    Xp = X if rested is None else np.asarray(rested, float)
     g = net.graph
     pieces = []
     for P in pr.pieces:
         if P["firstNode"] < 0:
             continue
-        ids = [i for i in range(P["firstNode"], P["lastNode"] + 1) if not np.isnan(X[i, 0])]
+        ids = [i for i in range(P["firstNode"], P["lastNode"] + 1) if not np.isnan(Xp[i, 0])]
         if not ids:
             continue
         pca = P["role"] != "piece" or any(r["kind"] == "row" for r in g.rounds[P["firstRound"]:P["lastRound"] + 1])
-        m = shape_metric(X[ids], net.particle_round[ids], config, pca=pca)
+        m = shape_metric(Xp[ids], net.particle_round[ids], config, pca=pca)
         pieces.append({"piece": P["id"], "name": P["name"], "role": P["role"], "class": m["class"], "A": m["A"], "W": m["W"], "Rg": m["Rg"]})
     joins = [join_report(net, X, J) for J in pr.joins if all(not np.isnan(X[i, 0]) for i in J.nodes)]
     border = None

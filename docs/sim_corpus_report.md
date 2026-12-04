@@ -15,34 +15,34 @@ Timings are from the machine that generated the file and vary with load.
 | pattern | nodes | count rule (final round) | e nominal | sim | A | W | agree | converged | unsettled rounds | time |
 |---|---:|---|---:|---|---:|---:|:---:|:---:|---:|---:|
 | bobble-flower-coaster-6 | 234 | flat | +3 % | flat | 0.00 | 0.01 | yes | yes | 0 | 0.2 s |
-| granny-square-motif | 292 | flat | −4 % | flat | 0.02 | 0.05 | yes | yes | 0 | 0.2 s |
-| hexagon-motif-6 | 312 | flat | +3 % | flat | 0.02 | 0.08 | yes | yes | 0 | 0.4 s |
-| petal-doily-12 | 2064 | flat (loose loops) | +38 % | flat | 0.01 | 0.03 | yes | yes | 0 | 2.1 s |
+| granny-square-motif | 292 | flat | −4 % | flat | 0.02 | 0.05 | yes | yes | 0 | 0.3 s |
+| hexagon-motif-6 | 312 | flat | +3 % | flat | 0.02 | 0.08 | yes | yes | 0 | 0.6 s |
+| petal-doily-12 | 2064 | flat (loose loops) | +38 % | flat | 0.01 | 0.03 | yes | yes | 0 | 2.3 s |
 | picot-coaster-24 | 116 | flat (loose loops) | +28 % | flat | 0.01 | 0.04 | yes | yes | 0 | 0.1 s |
 | popcorn-ridge-mat-8 | 292 | flat | −3 % | cup | 0.34 | 0.18 | **no** | yes | 0 | 0.3 s |
 | puff-star-coaster-5 | 167 | flat | −2 % | ruffle | 0.02 | 0.32 | **no** | yes | 0 | 0.3 s |
-| rep-from-star-rosette-8 | 512 | flat | −7 % | cup | 0.88 | 0.35 | **no** | yes | 0 | 4.1 s |
+| rep-from-star-rosette-8 | 512 | flat | −7 % | cup | 0.88 | 0.35 | **no** | yes | 0 | 4.5 s |
 | solid-centre-lace-border-24 | 977 | flat (loose loops) | +30 % | flat | 0.04 | 0.09 | yes | yes | 0 | 1.3 s |
-| spiderweb-doily-10 | 2136 | flat (loose loops) | +28 % | flat | 0.01 | 0.15 | yes | yes | 0 | 5.3 s |
+| spiderweb-doily-10 | 2136 | flat (loose loops) | +28 % | flat | 0.01 | 0.15 | yes | yes | 0 | 5.4 s |
 | spiral-sc-mat-fan-edge | 415 | flat | −1 % | flat | 0.02 | 0.10 | yes | yes | 0 | 0.7 s |
-| sunburst-dtr-doily-20 | 1333 | flat (loose loops) | +23 % | flat | 0.03 | 0.02 | yes | yes | 0 | 1.4 s |
-| teaching-cup-basket | 416 | cup (closed form) | −54 % | cup | 1.80 | 0.20 | yes | yes | 0 | 0.8 s |
-| teaching-ruffle-shell-doily | 474 | ruffle | +207 % | cup | 0.67 | 0.32 | **no** | yes | 0 | 1.1 s |
-| uk-terms-wheel-16 | 758 | flat | −8 % | flat | 0.18 | 0.14 | yes | yes | 0 | 1.2 s |
-| vintage-beeton-doyley-rosette-11 | 508 | ruffle (closed form) | +46 % | cup | 0.55 | 0.52 | **no** | yes | 0 | 0.6 s |
-| vintage-beeton-doyley-rosette-4 | 432 | flat (loose loops) (closed form) | +65 % | cup | 0.74 | 0.63 | **no** | yes | 0 | 0.8 s |
-| vintage-beeton-doyley-rosette-6 | 907 | ruffle | +116 % | ruffle | 0.10 | 0.66 | yes | yes | 0 | 3.4 s |
-| vintage-beeton-doyley-rosette-8 | 934 | ruffle | +47 % | cup | 0.58 | 0.54 | **no** | yes | 0 | 2.7 s |
-| vintage-beeton-doyley-star-16 | 748 | ruffle | +24 % | cup | 0.75 | 0.54 | **no** | yes | 0 | 3.6 s |
+| sunburst-dtr-doily-20 | 1333 | flat (loose loops) | +23 % | flat | 0.03 | 0.02 | yes | yes | 0 | 1.5 s |
+| teaching-cup-basket | 416 | cup (closed form) | −54 % | cup | 1.80 | 0.20 | yes | yes | 0 | 0.7 s |
+| teaching-ruffle-shell-doily | 474 | ruffle | +207 % | cup | 0.67 | 0.32 | **no** | yes | 0 | 1.0 s |
+| uk-terms-wheel-16 | 758 | flat | −8 % | flat | 0.18 | 0.14 | yes | yes | 0 | 1.4 s |
+| vintage-beeton-doyley-rosette-11 | 508 | ruffle (closed form) | +46 % | cup | 0.55 | 0.52 | **no** | yes | 0 | 0.5 s |
+| vintage-beeton-doyley-rosette-4 | 432 | flat (loose loops) (closed form) | +65 % | cup | 0.74 | 0.63 | **no** | yes | 0 | 1.0 s |
+| vintage-beeton-doyley-rosette-6 | 907 | ruffle | +116 % | ruffle | 0.10 | 0.66 | yes | yes | 0 | 3.8 s |
+| vintage-beeton-doyley-rosette-8 | 934 | ruffle | +47 % | cup | 0.58 | 0.54 | **no** | yes | 0 | 2.9 s |
+| vintage-beeton-doyley-star-16 | 748 | ruffle | +24 % | cup | 0.75 | 0.54 | **no** | yes | 0 | 3.8 s |
 | vintage-beeton-doyley-trefoil-3 | 429 | flat (loose loops) | +23 % | cup | 1.61 | 0.38 | **no** | yes | 0 | 0.4 s |
-| vintage-beeton-doyley-wheel-10 | 282 | flat | −2 % | ruffle | 0.21 | 0.31 | **no** | yes | 0 | 0.5 s |
+| vintage-beeton-doyley-wheel-10 | 282 | flat | −2 % | ruffle | 0.21 | 0.31 | **no** | yes | 0 | 0.6 s |
 | vintage-dillmont-coloured-star-6 | 472 | flat | −2 % | cup | 0.70 | 0.36 | **no** | yes | 0 | 0.3 s |
-| vintage-kerzman-rosette-8 | 171 | flat | +2 % | ruffle | 0.30 | 0.43 | **no** | yes | 0 | 0.1 s |
-| vintage-lambert-star-bottom-7 | 1709 | flat | −7 % | cup | 0.58 | 0.30 | **no** | yes | 0 | 6.4 s |
-| vintage-priscilla-irish-doily-16 | 2666 | flat (loose loops) | +56 % | ruffle | 0.09 | 0.26 | **no** | yes | 0 | 54.7 s |
-| vintage-priscilla-plate-doily-15 | 5768 | flat (loose loops) | +11 % | cup | 0.44 | 0.43 | **no** | yes | 0 | 100.2 s |
+| vintage-kerzman-rosette-8 | 171 | flat | +2 % | ruffle | 0.30 | 0.43 | **no** | yes | 0 | 0.2 s |
+| vintage-lambert-star-bottom-7 | 1709 | flat | −7 % | cup | 0.58 | 0.30 | **no** | yes | 0 | 6.6 s |
+| vintage-priscilla-irish-doily-16 | 2666 | flat (loose loops) | +56 % | ruffle | 0.09 | 0.26 | **no** | yes | 0 | 53.2 s |
+| vintage-priscilla-plate-doily-15 | 5768 | flat (loose loops) | +11 % | cup | 0.44 | 0.43 | **no** | yes | 0 | 102.1 s |
 | vintage-priscilla-star-medallion-8 | 1526 | flat | +4 % | cup | 0.79 | 0.59 | **no** | yes | 0 | 7.6 s |
-| wheel-mesh-centrepiece-8 | 2612 | flat (loose loops) | +12 % | flat | 0.07 | 0.14 | yes | yes | 0 | 5.0 s |
+| wheel-mesh-centrepiece-8 | 2612 | flat (loose loops) | +12 % | flat | 0.07 | 0.14 | yes | yes | 0 | 5.5 s |
 
 ## Fixtures (`spec/fixtures`), for reference
 
@@ -52,6 +52,6 @@ Timings are from the machine that generated the file and vary with load.
 | flat_dc_circle | 195 | flat | +0 % | flat | 0.08 | 0.07 | yes | yes | 0 | 0.2 s |
 | flat_sc_circle | 216 | flat | +0 % | flat | 0.01 | 0.05 | yes | yes | 0 | 0.1 s |
 | hyperbolic_plane | 213 | ruffle | +126 % | ruffle | 0.02 | 0.53 | yes | yes | 0 | 0.2 s |
-| sc_cone | 132 | cup | −43 % | cup | 1.55 | 0.08 | yes | yes | 0 | 0.0 s |
+| sc_cone | 132 | cup | −43 % | cup | 1.55 | 0.08 | yes | yes | 0 | 0.1 s |
 | sc_sphere | 300 | cup (closed form) | −93 % | cup | 1.49 | 0.25 | yes | yes | 0 | 0.2 s |
 | simple_doily | 396 | flat | −2 % | flat | 0.12 | 0.07 | yes | yes | 0 | 0.2 s |

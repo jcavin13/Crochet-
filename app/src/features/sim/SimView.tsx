@@ -18,6 +18,7 @@ import { regionsSentence } from './explain';
 import { SvgView } from './SvgView';
 import { buildTopology, hexRgb, readPalette, rotationToY, strainScale, type ColorBy, type ColorInputs, type Palette } from './topology';
 import { colorOf, hasColors } from '@/core/graph';
+import { roundProgressLabel } from '@/core/project';
 import { useSimulation, type SimMode } from './useSimulation';
 import './sim.css';
 
@@ -269,7 +270,7 @@ export function SimView(props: SimViewProps) {
         {solving && (
           <div className="sim-busy" role="status" aria-live="polite">
             <span className="sim-busy__spin" aria-hidden="true" />
-            {label} {frame && phase === 'growing' ? `round ${Math.min(frame.step.roundsGrown + 1, nRounds)} of ${nRounds}` : ''}
+            {label} {frame && phase === 'growing' ? roundProgressLabel(pattern.graph, Math.min(frame.step.roundsGrown, nRounds - 1)) : ''}
           </div>
         )}
       </div>
@@ -277,7 +278,7 @@ export function SimView(props: SimViewProps) {
         <div className="sim-controls">
           {nRounds > 1 && (
             <Slider label="Rounds" min={0} max={nRounds - 1} value={ownRound} onChange={setOwnRound}
-              format={(v) => `${pattern.graph.rounds[v]?.label ?? v + 1} of ${nRounds}`} />
+              format={(v) => roundProgressLabel(pattern.graph, v)} />
           )}
           <div className="sim-controls__row">
             <SegmentedControl label="Boundary" value={ownBlocked ? 'blocked' : 'relaxed'} onChange={(v) => setOwnBlocked(v === 'blocked')}

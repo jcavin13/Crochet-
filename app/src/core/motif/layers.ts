@@ -545,8 +545,9 @@ function writeFirst(R: MotifRound, f: { st: Stitch; n?: number }, rest: MItem[])
   }
   if (s.t === 'cl') {
     R.text(`ch ${s.base === 'tr' ? 3 : 2}`);
-    // a beginning cluster: one leg fewer, the chain stands in for it
-    R.same([{ st: { ...s, legs: s.legs - 1 } }]);
+    // a beginning cluster: one leg fewer, the chain stands in for it; a 2-leg cluster is worked
+    // whole after the chain (a "1-dc cl" is no cluster: G_CLUSTER)
+    R.same([{ st: s.legs - 1 >= 2 ? { ...s, legs: s.legs - 1 } : s }]);
     return more;
   }
   R.text(`ch ${s.t === 'sc' ? 1 : s.t === 'puff' ? 2 : 3}`);

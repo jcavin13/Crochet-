@@ -115,6 +115,11 @@ export interface ChainItem {
   kind: 'chain';
   n: number;
   countsAs?: CountsAs;
+  /**
+   * `ch 5 (loop)` / `ch 5 (ch-5 sp)`: these chains are a chain loop (a chain space of the round),
+   * never a turning chain — even when they open the round (notation.md 3.4).
+   */
+  loop?: boolean;
   span: Span;
 }
 
@@ -240,6 +245,11 @@ export interface RoundAst {
   span: Span;
   /** true if the parser reported an error inside this round (compiler suppresses cascades). */
   broken?: boolean;
+  /**
+   * A range label ("Rnds 2-3: …") followed by "Fasten off." on a line of its own: the piece is
+   * fastened off after the label's LAST round (not after each round of the range).
+   */
+  fastenAfter?: Span;
 }
 
 export interface HeaderAst {

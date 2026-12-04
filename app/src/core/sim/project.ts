@@ -54,7 +54,11 @@ type P2 = [number, number];
  * about the point o, x → o + R(x − o)), turned over (y → −y, z → −z), rotated in the plane and
  * translated.
  */
-export interface Rigid { c: number; s: number; tx: number; ty: number; flip: boolean; tz: number; pre?: { R: number[]; o: [number, number, number] } }
+export interface Rigid {
+  c: number; s: number; tx: number; ty: number; flip: boolean; tz: number; pre?: { R: number[]; o: [number, number, number] };
+  /** P11 `place`: how far (mm) the join points moved the piece from its place (the safety-net correction) */
+  corr?: number;
+}
 export const IDENTITY: Rigid = { c: 1, s: 0, tx: 0, ty: 0, flip: false, tz: 0 };
 
 export function applyRigid(T: Rigid, x: number, y: number): P2 {

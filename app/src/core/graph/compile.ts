@@ -162,6 +162,23 @@ export interface ExtSide { piece: number; name: string; side: number; point?: bo
 export interface JoinPlan {
   chains: Map<number, Item[]>;
   after: Map<number, Item[]>;
+  /** chains: how many chains of the space the items replace (their first slip stitches take those places; any more were added) */
+  used?: Map<number, number>;
+}
+
+/** Is this item a decrease worked over an inner corner (`sc3tog over inner corner`)? */
+function isInnerDecrease(it: Item | undefined): boolean {
+  if (!it) return false;
+  if (it.kind === 'group' || it.kind === 'repeat') return isInnerDecrease(it.items[0]);
+  if (it.kind !== 'stitch' || it.spec.kind !== 'tog' || it.spec.n < 2) return false;
+  const p = it.target?.place;
+  return !!p && p.kind === 'next' && (p.n ?? 1) === 1 && p.unit.kind === 'innerCorner';
+}
+
+/** The last round number a label covers ("Rnds 2-10 (even)" → 10). */
+function lastOfLabel(L: RoundAst['label']): number {
+  const to = Math.max(L.from, L.to);
+  return L.parity ? to - ((to - L.from) % 2) : to;
 }
 
 const canonLabel = (kind: RoundKind, n: number) => (kind === 'foundation' ? 'Foundation' : `${kind === 'row' ? 'Row' : 'Rnd'} ${n}`);
@@ -187,6 +204,8 @@ class Compiler {
   cornerInput = new Map<number, Anchor[]>();
   /** round index → anchor ids of the inner corners among them (assembly borders) */
   cornerInner = new Map<number, Set<string>>();
+  /** round index → the list with corners that round was worked into */
+  cornerList = new Map<number, Entry[]>();
   cur!: RoundState;
   /** projects: the piece being compiled (undefined: a single-piece pattern) */
   ctx?: PieceContext;
@@ -198,6 +217,10 @@ class Compiler {
   injecting = 0;
   /** the side chosen by `along` (explicit joins) */
   ext?: ExtSide & { cursor: number; last?: Entry };
+  /** the item worked after the one being compiled (lookahead for `sc3tog over inner corner`) */
+  peekNext?: Item;
+  /** the item that follows the list being compiled (repeats: the next repetition's first item) */
+  outerNext?: Item;
 
   constructor(public ast: PatternAst) {}
 
@@ -225,6 +248,11 @@ class Compiler {
       for (const { r, n } of block) {
         if (this.tooBig) break;
         this.compileRound(r, n);
+        // "Rnds 2-3: …" + "Fasten off." on its own line: fastened off after the label's last round
+        if (r.fastenAfter && n === lastOfLabel(r.label) && !this.fastened) {
+          this.fastened = true;
+          this.fastenSpan = r.fastenAfter;
+        }
       }
     }
     this.ext = undefined;
@@ -448,12 +476,13 @@ class Compiler {
     else {
       const corners = this.cornerInput.get(index - 1);
       targets = corners
-        ? cornerTargets(this.nodes, this.spaces, index - 1, prev, corners, this.cornerInner.get(index - 1))
+        ? cornerTargets(this.nodes, this.spaces, index - 1, prev, corners, this.cornerInner.get(index - 1), this.cornerList.get(index - 1))
         : buildTargets(this.nodes, this.spaces, index - 1, prev.first, prev.last);
       if (turned) targets = targets.slice().reverse();
     }
     const hasCorners = targets.some((e) => e.corner);
     if (hasCorners) {
+      this.cornerList.set(index, targets);
       this.cornerInput.set(index, targets.filter((e) => e.corner).map(entryAnchor));
       if (targets.some((e) => e.inner)) this.cornerInner.set(index, new Set(targets.filter((e) => e.inner).map((e) => anchorId(entryAnchor(e)))));
     }
@@ -685,9 +714,13 @@ class Compiler {
     if (plan && n.type === 'ch' && !n.role && !n.countsAs) {
       const items = plan.chains.get(this.defPos);
       if (items) {
+        const used = plan.used?.get(this.defPos) ?? 1;
         this.defPos++;
         c.planned = true;
+        const from = this.nodes.length;
         this.inject(items);
+        let k = 0;
+        for (let id = from; id < this.nodes.length; id++) if (this.nodes[id].type === 'slst') this.nodes[id].joinAt = k++ < used ? 'chain' : 'stitch';
         return this.nodes[this.nodes.length - 1];
       }
     }
@@ -724,7 +757,12 @@ class Compiler {
     if (plan) {
       const after = plan.after.get(this.defPos);
       this.defPos++;
-      if (after) { c.planned = true; this.inject(after); }
+      if (after) {
+        c.planned = true;
+        const from = this.nodes.length;
+        this.inject(after);
+        for (let id = from; id < this.nodes.length; id++) if (this.nodes[id].type === 'slst') this.nodes[id].joinAt = 'stitch';
+      }
     }
     return node;
   }
@@ -776,15 +814,25 @@ class Compiler {
    * target go there).
    */
   compileItems(items: Item[], slot: Slot | undefined, top = false): void {
-    for (const it of items) {
-      if (this.fastened) {
-        if (!this.cur.fastenReported) {
-          this.cur.fastenReported = true;
-          this.err('E_AFTER_FASTEN_OFF', `nothing may follow "fasten off" — found more instructions here.`, it.span);
+    const outer = this.outerNext;
+    try {
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        if (this.fastened) {
+          if (!this.cur.fastenReported) {
+            this.cur.fastenReported = true;
+            this.err('E_AFTER_FASTEN_OFF', `nothing may follow "fasten off" — found more instructions here.`, it.span);
+          }
+          return;
         }
-        return;
+        // the item worked after this one (a repeat's body: the next repetition, then what follows)
+        const next = i + 1 < items.length ? items[i + 1] : outer;
+        this.peekNext = next;
+        this.outerNext = next;
+        this.compileItem(it, slot, top);
       }
-      this.compileItem(it, slot, top);
+    } finally {
+      this.outerNext = outer;
     }
   }
 
@@ -1142,8 +1190,10 @@ class Compiler {
         if (p.n !== undefined) {
           for (let k = 0; k < p.n; k++) slots.push(this.take(p.unit, t.span));
         } else if (sided) {
-          // "across" / "across to corner" in a border round: to the end of this side (may be none)
-          const limit = this.sideLimit(t.span, 'across to corner');
+          // "across" / "across to corner" in a border round: to the end of this side (may be none);
+          // before a decrease over an inner corner, the last target of the side is left for it
+          let limit = this.sideLimit(t.span, 'across to corner');
+          if (c.targets[limit]?.inner && isInnerDecrease(this.peekNext) && limit - 1 >= c.cursor) limit--;
           while (this.hasRemaining(p.unit, limit)) slots.push(this.take(p.unit, t.span));
         } else {
           // nothing counted as remaining: take() either throws the right error or (for chains)
@@ -1259,8 +1309,12 @@ class Compiler {
           this.err('E_SYNTAX', `"${it.name}" works ${spec.n} stitches together but the target names ${p.n} — expected "in next ${spec.n} sts".`, it.target.span);
           return;
         }
-        const r = this.resolve(it.target);
-        legs = r.single ? Array.from({ length: spec.n }, () => r.slots[0]) : r.slots;
+        if (p.kind === 'next' && (p.n ?? 1) === 1 && p.unit.kind === 'innerCorner' && spec.n >= 2) {
+          legs = this.overInnerCorner(spec.n, it.target.span);
+        } else {
+          const r = this.resolve(it.target);
+          legs = r.single ? Array.from({ length: spec.n }, () => r.slots[0]) : r.slots;
+        }
       } else if (slot) {
         legs = Array.from({ length: spec.n }, () => slot.anchor);
       } else {
@@ -1272,6 +1326,40 @@ class Compiler {
       if (loop) n.loop = loop;
       this.pushNode(n, it.span);
     }
+  }
+
+  /**
+   * `sc2tog over inner corner` / `sc3tog …` (spec/project.md 3): a decrease across an inward corner
+   * of an assembly's outline takes its legs from the targets on either side of it — the last target
+   * of the side before (left unworked by the `across to corner` before it), the inner corner itself
+   * (the join; 3tog), and the first target after it. More legs: more targets after it.
+   */
+  overInnerCorner(n: number, span: Span): Anchor[] {
+    const c = this.cur;
+    let k = -1;
+    for (let q = c.cursor; q < c.targets.length; q++) {
+      if (c.targets[q].inner) { k = q; break; }
+      if (c.targets[q].corner) break;
+    }
+    if (k < 0) throw this.noTarget({ kind: 'innerCorner' }, span);
+    if (k - 1 < c.cursor) {
+      throw new TargetError('E_NO_TARGET',
+        `a decrease over the inner corner needs the target just before it, but that one has been worked already — work "… across to corner" right before the decrease (it then leaves that target for the decrease), or write "sc in inner corner".`, span);
+    }
+    const before = k - 1, picks: number[] = [before];
+    if (n >= 3) picks.push(k);
+    for (let q = k + 1; picks.length < n; q++) {
+      if (q >= c.targets.length || c.targets[q].corner) {
+        throw new TargetError('E_NO_TARGET', `a ${n}-leg decrease over the inner corner needs ${n - (n >= 3 ? 2 : 1)} target${n - (n >= 3 ? 2 : 1) === 1 ? '' : 's'} after it on the next side, but the side ends there.`, span);
+      }
+      picks.push(q);
+    }
+    for (let q = c.cursor; q <= picks[picks.length - 1]; q++) c.used.push(q);
+    c.cursor = picks[picks.length - 1] + 1;
+    const legs = picks.map((q) => entryAnchor(c.targets[q]));
+    for (const q of picks) { const e = c.targets[q]; if (e.kind === 'space') c.workedSpaceLens.add(this.spaces[e.space].chains.length); }
+    c.lastUsed = legs[legs.length - 1];
+    return legs;
   }
 
   /** One "unit" of a stitch spec into one anchor (inc = 2 nodes, shell = N nodes, V = 3 nodes). */
@@ -1329,14 +1417,19 @@ class Compiler {
     const ca = it.countsAs;
     if (!ca || ca.kind === 'notCount') {
       for (let k = 0; k < it.n; k++) this.pushNode({ type: 'ch', into: [] }, it.span);
+      // `ch 5 (loop)`: a chain loop of the round, never a turning chain (notation.md 3.4)
+      if (it.loop && c.openRun) c.openRun.tchCandidate = false;
       return;
     }
     const extra = ca.extraCh ?? 0;
     const h = Math.max(1, it.n - extra);
     // base: the target most recently used; else a ring made in this round; else the first stitch target
     let baseA: Anchor;
+    // (a round with no targets at all — after "Foundation: ch 8, join to form ring." — stands on
+    // the most recent ring)
     if (c.lastUsed) baseA = c.lastUsed;
     else if (c.ringThisRound !== undefined) baseA = { space: c.ringThisRound };
+    else if (this.lastRing !== undefined && c.targets.length === 0) baseA = { space: this.lastRing };
     else baseA = this.take({ kind: 'st' }, it.span);
     c.lastUsed = baseA;
     // a chain run already open in mid-round is closed first (the turning chain stands on its own)
@@ -1402,12 +1495,20 @@ class Compiler {
   }
 
   compileRepeat(it: RepeatItem, slot: Slot | undefined): void {
-    if (it.times.kind === 'n') {
-      for (let k = 0; k < it.times.n; k++) this.compileItems(it.items, slot);
-      return;
+    const after = this.outerNext;
+    try {
+      if (it.times.kind === 'n') {
+        for (let k = 0; k < it.times.n; k++) {
+          this.outerNext = k + 1 < it.times.n ? it.items[0] : after;
+          this.compileItems(it.items, slot);
+        }
+        return;
+      }
+      const reqs = this.requests(it.items, !!slot);
+      this.repeatUntilExhausted(() => { this.outerNext = it.items[0]; this.compileItems(it.items, slot); }, reqs, it.span, 'repeat', it.times.kind);
+    } finally {
+      this.outerNext = after;
     }
-    const reqs = this.requests(it.items, !!slot);
-    this.repeatUntilExhausted(() => this.compileItems(it.items, slot), reqs, it.span, 'repeat', it.times.kind);
   }
 
   /**
@@ -1502,6 +1603,7 @@ export function canonicalNode(n: Node): Node {
   if (n.role !== undefined) o.role = n.role;
   if (n.countsAs !== undefined) o.countsAs = n.countsAs;
   if (n.tag !== undefined) o.tag = n.tag;
+  if (n.joinAt !== undefined) o.joinAt = n.joinAt;
   if (n.legs !== undefined) o.legs = n.legs;
   if (n.loops !== undefined) o.loops = n.loops;
   if (n.chains !== undefined) o.chains = n.chains;

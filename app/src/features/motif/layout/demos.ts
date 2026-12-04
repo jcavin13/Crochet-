@@ -96,6 +96,29 @@ export const LAYOUT_DEMOS: { id: string; name: string; spec: () => LayoutSpec; s
     }),
   },
   {
+    // 3.6.3.6: hexagons (stitch corners) and triangles (ch-2 corners) seamed — a corner is one seam point
+    id: 'trihex-seamed', name: 'Hexagons and triangles (3.6.3.6), sc seams',
+    spec: () => ({
+      ...DEFAULT_SPEC, name: 'Trihexagonal throw (sc seams)', tiling: 'trihex', region: { kind: 'rect', cols: 3, rows: 3 }, palette: SUNSET,
+      kinds: {
+        H: { designs: [{ id: 'sample:hexagon', weight: 1, colorways: cws('sample:hexagon', SUNSET, { kind: 'rotate', count: 3, seed: 2, outer: 'E', colors: ['A', 'B', 'C', 'D'] }) }], blocks: 'checkerboard' },
+        T: { designs: [{ id: 'sample:triangle-small', weight: 1, colorways: [] }], blocks: 'checkerboard' },
+      },
+      placement: { rule: 'no-adjacent', seed: 2 }, join: { method: 'sc-ridge', color: 'E' },
+      border: { enabled: false, rounds: [] },
+    }),
+  },
+  {
+    // a honeycomb edge: outer corners increase, inner corners decrease (sc2tog / dc3tog over inner corner)
+    id: 'honeycomb-border', name: 'Honeycomb with a border (inner-corner decreases)',
+    spec: () => ({
+      ...DEFAULT_SPEC, name: 'Honeycomb with a border', tiling: 'hex-pointy', region: { kind: 'rect', cols: 3, rows: 2 }, palette: SEA,
+      kinds: { A: { designs: [{ id: 'sample:hexagon', weight: 1, colorways: cws('sample:hexagon', SEA, { kind: 'shuffle', count: 3, seed: 3, outer: 'E', colors: ['A', 'B', 'C', 'D'] }) }], blocks: 'checkerboard' } },
+      placement: { rule: 'no-adjacent', seed: 4 }, join: { method: 'jayg', color: 'E' },
+      border: { enabled: true, rounds: [{ kind: 'sc', color: 'E' }, { kind: 'dc', color: 'C' }, { kind: 'sc', color: 'E' }] },
+    }),
+  },
+  {
     // two squares whose sides do not offer the same join points: a compile error with its fix
     id: 'mismatch', name: 'Two squares that do not join stitch for stitch', step: 1,
     spec: () => ({

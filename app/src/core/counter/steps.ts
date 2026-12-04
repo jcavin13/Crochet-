@@ -451,7 +451,12 @@ function projectSteps(graph: Graph, steps: Step[], stepOfNode: Int32Array, terms
     if (!near) return;
     const ids: number[] = [];
     for (let i = st.first; i <= st.last; i++) ids.push(i);
-    st.text = graphStepText(graph, ids, terms, new Set());
+    // "next" or "same": the anchors already worked earlier in the round (the part after the join
+    // goes on in the same space)
+    const used = new Set<string>();
+    const R = graph.rounds[st.round];
+    for (let i = R.first; i < st.first; i++) for (let k = 0; k < graph.nodes[i].into.length; k++) { const key = anchorKey(graph.nodes[i], k); if (key) used.add(key); }
+    st.text = graphStepText(graph, ids, terms, used);
   });
   return pieces.map((P) => {
     const first = P.firstNode >= 0 ? stepOfNode[P.firstNode] : -1;

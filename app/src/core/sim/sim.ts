@@ -12,6 +12,7 @@ import { networkMetric, type ShapeMetric } from './metrics';
 import { buildNetwork, type Network } from './network';
 import { outlinePins } from './outline';
 import { regionShape, type RegionReport } from './regions';
+import { restOnTable } from './rest';
 import { projectReport, type ProjectReport } from './projectReport';
 import { projectPins } from './projectPins';
 import { makeGrower } from './solve';
@@ -233,7 +234,9 @@ export function createSim(input: Pattern | Graph, params: ParamSet, opts: Create
       if (!net.project) return undefined;
       const X = relaxedState(target);
       if (!X) return undefined;
-      if (!projectCache.has(target)) projectCache.set(target, projectReport(net, X, cfg));
+      // P12: the pieces of an assembly are judged resting on a table (its free hinges lie down); in
+      // table mode the state shown already rests on one
+      if (!projectCache.has(target)) projectCache.set(target, projectReport(net, X, cfg, opts.table ? undefined : restOnTable(net, X, { gtol: opts.gtolFinal ?? tol.gtolFinal })));
       return projectCache.get(target) ?? undefined;
     },
     block() {

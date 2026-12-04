@@ -3069,6 +3069,7 @@
       "space": 16
      }
     ],
+    "joinAt": "chain",
     "src": {
      "line": 27,
      "col": 28,
@@ -3649,6 +3650,7 @@
       "space": 19
      }
     ],
+    "joinAt": "chain",
     "src": {
      "line": 29,
      "col": 31,
@@ -3713,6 +3715,7 @@
       "space": 18
      }
     ],
+    "joinAt": "chain",
     "src": {
      "line": 30,
      "col": 3,
@@ -3777,6 +3780,7 @@
       "space": 17
      }
     ],
+    "joinAt": "chain",
     "src": {
      "line": 30,
      "col": 48,

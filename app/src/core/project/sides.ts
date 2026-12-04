@@ -15,10 +15,21 @@
  *    other (a quarter square's cut edge turns 90° at the ring: two sides).
  *
  * Each side lists its targets in working (perimeter) order, corners included at both ends and
- * flagged `corner`, with global ids. Facing sides meet target i ↔ m − 1 − i (`facing`).
+ * flagged `corner`, with global ids.
+ *
+ * Orientation (which way round the sides are numbered, seen from the piece's right side): a piece
+ * worked in rounds numbers its sides in the working order of its last round — counter-clockwise
+ * (+1) when that round is worked with the right side facing, as every round is unless turned. A
+ * piece worked in rows numbers them along its perimeter, which runs across the top AGAINST the last
+ * row (the way the next row would go): clockwise (−1) when the last row is a right-side row (Row 1,
+ * 3, 5 … of a piece whose rows are all turned), counter-clockwise when it is a wrong-side row. Rows
+ * and rounds are right-side from the first one on; every turned round / row flips the side facing.
+ * Two joined sides face each other with both pieces right side up: when the two pieces number their
+ * sides the same way round, target i of one meets target m − 1 − i of the other; when they number
+ * them opposite ways round, target i meets target i (`facing`).
  */
 import { detectPolygon, cornerGroups } from '../flatness/corners';
-import { buildTargets, entryAnchor, perimeterTargets, type Entry } from '../graph/targets';
+import { buildTargets, entryAnchor, nodeCounts, perimeterTargets, type Entry } from '../graph/targets';
 import type { Anchor, Graph } from '../graph/types';
 import { piecesOf, pieceView, viewAnchorToGlobal, type PieceView } from './pieces';
 
@@ -42,9 +53,13 @@ export interface Side {
   /**
    * For each entry that is a chain space: the global node ids of its chains as the piece was
    * worked — a corner split by a join-as-you-go slip stitch lists its chains and that slip stitch
-   * (which took the place of a chain). Seams work into these.
+   * (which took the place of a chain). Seams work into the chains of the spaces between the corners.
    */
   chainNodes: (number[] | undefined)[];
+  /** +1: the piece numbers its sides counter-clockwise seen from its right side; −1 clockwise (see the module comment) */
+  orientation: 1 | -1;
+  /** the entries run against the working order of the round they are on (the top of a piece in rows) */
+  against?: boolean;
 }
 
 export interface PieceSides {
@@ -62,6 +77,8 @@ export interface PieceSides {
   points?: number[];
   /** declared or detected outline in words ("square", "half hexagon", "rectangle", "circle") */
   name: string;
+  /** +1: sides numbered counter-clockwise seen from the right side, −1 clockwise (see the module comment) */
+  orientation: 1 | -1;
 }
 
 export const CIRCLE_POINTS = 12;
@@ -111,7 +128,7 @@ function cornerTarget(g: Graph, k: number, ids: number[], list: Entry[]): number
   return list.findIndex((e) => e.kind === 'stitch' && e.node === mid);
 }
 
-function makeSide(index: number, entries: Entry[], kind: Side['kind'], g: Graph | undefined, chainNodes: (number[] | undefined)[]): Side {
+function makeSide(index: number, entries: Entry[], kind: Side['kind'], g: Graph | undefined, chainNodes: (number[] | undefined)[], orientation: 1 | -1 = 1, against = false): Side {
   let interiorPoints = 0, interiorSpaces = 0, chains = 0;
   entries.forEach((e, i) => {
     const inner = i > 0 && i < entries.length - 1;
@@ -120,7 +137,26 @@ function makeSide(index: number, entries: Entry[], kind: Side['kind'], g: Graph 
       chains += g?.spaces[e.space]?.chains.length ?? 0;
     } else if (inner) interiorPoints++;
   });
-  return { index, entries, kind, interiorPoints, interiorSpaces, chains, spaced: interiorSpaces > 0, chainNodes };
+  const out: Side = { index, entries, kind, interiorPoints, interiorSpaces, chains, spaced: interiorSpaces > 0, chainNodes, orientation };
+  if (against) out.against = true;
+  return out;
+}
+
+/**
+ * Direction of round k's working order seen from the piece's right side: +1 counter-clockwise.
+ * The first round / row is right-side (+1); every turned round or row flips it (a round worked
+ * round rows is turned: it starts across the top the way the next row would go).
+ */
+export function roundDirection(g: Graph, k: number): 1 | -1 {
+  let dir: 1 | -1 = 1;
+  let started = false;
+  for (let r = 0; r <= k && r < g.rounds.length; r++) {
+    const R = g.rounds[r];
+    if (R.kind === 'foundation') continue;
+    if (started && R.turned) dir = (-dir) as 1 | -1;
+    started = true;
+  }
+  return dir;
 }
 
 /** Split a cyclic list at corner positions into sides (corner k at `at[k]`, both ends included). */
@@ -145,7 +181,7 @@ function splitCyclic(list: Entry[], at: number[]): Entry[][] {
 
 function computeSides(graph: Graph, pieceId: number): PieceSides {
   const P = piecesOf(graph)[pieceId];
-  const empty: PieceSides = { piece: pieceId, shape: 'none', n: 0, sides: [], angles: [], round: -1, name: 'none' };
+  const empty: PieceSides = { piece: pieceId, shape: 'none', n: 0, sides: [], angles: [], round: -1, name: 'none', orientation: 1 };
   if (!P || P.role !== 'piece' || P.firstNode < 0) return empty;
   const v = pieceView(graph, pieceId);
   const g = v.graph;
@@ -167,13 +203,14 @@ function computeSides(graph: Graph, pieceId: number): PieceSides {
     list.forEach((e, i) => { if (e.corner) corners.push(i); });
     const part = P.shape?.part;
     const n = P.shape?.n ?? 4;
+    const orientation = (-roundDirection(g, last)) as 1 | -1;
     if (part) {
-      // the corner groups of the last row are corners too (the outline's vertices along the top)
+      // the vertices along the top: a half n-gon has n/2 full sides (n/2 − 1 corners between them),
+      // a quarter square one (none); they are the last row's corner groups, else carried up from the
+      // nearest row below that has them (a plain sc edge row)
       const top = list.filter((e) => e.side === 0);
-      for (const ids of cornerGroups(g, last)) {
-        const k = cornerTarget(g, last, ids, top);
-        if (k > 0 && k < top.length - 1) corners.push(list.indexOf(top[k]));
-      }
+      const want = part === 'half' ? Math.max(0, Math.round(n / 2) - 1) : 0;
+      for (const k of partCorners(g, last, want, top)) corners.push(list.indexOf(top[k]));
       if (part === 'quarter') {
         // the cut edge turns at the ring: the row end of row 1 on the first side is a corner
         let k = -1;
@@ -190,7 +227,7 @@ function computeSides(graph: Graph, pieceId: number): PieceSides {
         ? (seg.slice(1, -1).every((e) => e.side === 0) ? 'full' : 'cut')
         : kinds.has(0) ? 'top' : kinds.has(2) ? 'foundation' : 'rowEnds';
       const entries = seg.map((e, j) => flag(glob(e), j === 0 || j === seg.length - 1));
-      return makeSide(i + 1, entries, kind, graph, chainsOf(seg));
+      return makeSide(i + 1, entries, kind, graph, chainsOf(seg), orientation, true);
     });
     // angles: a rectangle's corners are 90°; a half n-gon: the vertices along the top have the
     // n-gon's angle, the cut ends half of it; a quarter square: 45° at the ends, 90° at the ring
@@ -203,11 +240,12 @@ function computeSides(graph: Graph, pieceId: number): PieceSides {
       if (e.side === 0) return interior / 2;
       return 90; // the quarter's centre
     });
-    return { piece: pieceId, shape: 'rows', n: cs.length, sides, angles, round, name: part ? `${part} ${shapeName(n)}` : 'rectangle' };
+    return { piece: pieceId, shape: 'rows', n: cs.length, sides, angles, round, name: part ? `${part} ${shapeName(n)}` : 'rectangle', orientation };
   }
 
   const list = buildTargets(g.nodes, g.spaces, last, R.first, R.last);
   if (!list.length) return empty;
+  const orientation = roundDirection(g, last);
   const declaredCircle = P.shape && P.shape.n === 0;
   const info = declaredCircle ? null : detectPolygon(g);
   let groups = info?.groups.get(last);
@@ -216,15 +254,15 @@ function computeSides(graph: Graph, pieceId: number): PieceSides {
     const at = groups.map((ids) => cornerTarget(g, last, ids, list)).filter((k) => k >= 0).sort((a, b) => a - b);
     if (at.length === info.n) {
       const segs = splitCyclic(list, at);
-      const sides = segs.map((seg, i) => makeSide(i + 1, seg.map((e, j) => flag(glob(e), j === 0 || j === seg.length - 1)), 'side', graph, chainsOf(seg)));
-      return { piece: pieceId, shape: 'polygon', n: info.n, sides, angles: at.map(() => polygonAngle(info.n)), round, name: shapeName(info.n) };
+      const sides = segs.map((seg, i) => makeSide(i + 1, seg.map((e, j) => flag(glob(e), j === 0 || j === seg.length - 1)), 'side', graph, chainsOf(seg), orientation));
+      return { piece: pieceId, shape: 'polygon', n: info.n, sides, angles: at.map(() => polygonAngle(info.n)), round, name: shapeName(info.n), orientation };
     }
   }
   // a circle: one side, the whole round; 12 touch points
   const entries = list.map((e) => flag(glob(e), false));
   const m = entries.length;
   const points = Array.from({ length: CIRCLE_POINTS }, (_, k) => Math.round((k * m) / CIRCLE_POINTS) % m);
-  return { piece: pieceId, shape: 'circle', n: 0, sides: [makeSide(1, entries, 'round', graph, chainsOf(list))], angles: [], round, points, name: 'circle' };
+  return { piece: pieceId, shape: 'circle', n: 0, sides: [makeSide(1, entries, 'round', graph, chainsOf(list), orientation)], angles: [], round, points, name: 'circle', orientation };
 }
 
 /**
@@ -236,7 +274,12 @@ function carriedCorners(g: Graph, groups: Map<number, number[][]>, n: number, la
   let k = -1;
   for (const [r, gs] of groups) if (r < last && gs.length === n && r > k) k = r;
   if (k < 0) return null;
-  let cur = groups.get(k)!;
+  return carryUp(g, groups.get(k)!, k, last);
+}
+
+/** Carry corner groups of round k up to round `last` (each corner: what the next round worked into it). */
+function carryUp(g: Graph, start: number[][], k: number, last: number): number[][] | null {
+  let cur = start;
   for (let r = k; r < last; r++) {
     const R = g.rounds[r];
     const list = buildTargets(g.nodes, g.spaces, r, R.first, R.last);
@@ -260,17 +303,76 @@ function carriedCorners(g: Graph, groups: Map<number, number[][]>, n: number, la
   return cur;
 }
 
-/** The facing list of a side: its targets in reverse, so that facing index i meets the other side's target i. */
-export function facing(side: Side): Entry[] {
-  return side.entries.slice().reverse();
+/**
+ * Interior corners of the last row of a half / quarter motif (`want` of them, between its full
+ * sides), as indices into `top` (the last row's targets in perimeter order): the row's corner groups
+ * away from its two cut ends; a row without them (a plain sc edge) carries them up from the nearest
+ * row below that has `want` (each corner: what the next row worked into the corner target). More
+ * groups than wanted: those nearest the even split of the row.
+ */
+function partCorners(g: Graph, last: number, want: number, top: Entry[]): number[] {
+  if (want <= 0 || top.length < 3) return [];
+  const interiorGroups = (k: number): number[][] => {
+    const R = g.rounds[k];
+    const counting: number[] = [];
+    for (let id = R.first; id >= 0 && id <= R.last; id++) if (nodeCounts(g.nodes[id])) counting.push(id);
+    if (!counting.length) return [];
+    const ends = new Set([counting[0], counting[counting.length - 1]]);
+    const gs = cornerGroups(g, k).filter((ids) => !ids.some((id) => ends.has(id)));
+    if (gs.length <= want) return gs;
+    // too many: the `want` groups nearest the even split of the row
+    const pos = new Map(counting.map((id, i) => [id, i] as [number, number]));
+    const at = (ids: number[]) => ((pos.get(ids[0]) ?? 0) + (pos.get(ids[ids.length - 1]) ?? 0)) / 2;
+    const picked: number[][] = [];
+    for (let j = 1; j <= want; j++) {
+      const ideal = (j * (counting.length - 1)) / (want + 1);
+      let best: number[] | undefined, bd = Infinity;
+      for (const x of gs) { if (picked.includes(x)) continue; const d = Math.abs(at(x) - ideal); if (d < bd) { bd = d; best = x; } }
+      if (best) picked.push(best);
+    }
+    return picked.sort((a, b) => a[0] - b[0]);
+  };
+  let groups: number[][] | null = null;
+  for (let k = last; k >= 0 && !groups; k--) {
+    if (g.rounds[k].kind !== 'row') break;
+    const gs = interiorGroups(k);
+    if (gs.length === want) groups = k === last ? gs : carryUp(g, gs, k, last);
+  }
+  if (!groups) return [];
+  const out: number[] = [];
+  for (const ids of groups) {
+    const k = cornerTarget(g, last, ids, top);
+    if (k > 0 && k < top.length - 1) out.push(k);
+  }
+  return out;
 }
 
-/** A side's entries expanded for a seam: every stitch-like target once, every chain of a space once (corners included). */
+/**
+ * The facing list of side `nb` for a side of a piece numbered `own` way round (+1 counter-clockwise,
+ * −1 clockwise; module comment): facing index i meets the other side's target i. The two sides run
+ * opposite ways along the shared edge when both pieces number their sides the same way round (the
+ * list is `nb` reversed), the same way when they number them opposite ways round (`nb` as it is).
+ */
+export function facing(nb: Side, own: 1 | -1 = 1): Entry[] {
+  return nb.orientation === own ? nb.entries.slice().reverse() : nb.entries.slice();
+}
+
+/**
+ * A side's seam points in its own order (spec/project.md 4): each corner is ONE point (a seam
+ * stitch into the corner space, or the corner stitch — whatever the corner is made of), then every
+ * stitch-like target and every chain of a chain space between the corners. A space's chains are
+ * listed along the side: in working order, reversed on a side that runs against its round's
+ * working order (the top of a piece in rows).
+ */
 export function seamPoints(graph: Graph, side: Side): Anchor[] {
   const out: Anchor[] = [];
+  const last = side.entries.length - 1;
   side.entries.forEach((e, i) => {
-    if (e.kind === 'space') for (const c of side.chainNodes[i] ?? graph.spaces[e.space]?.chains ?? []) out.push({ node: c });
-    else out.push(entryAnchor(e));
+    if (e.kind === 'space' && i > 0 && i < last) {
+      const cs = (side.chainNodes[i] ?? graph.spaces[e.space]?.chains ?? []).slice();
+      if (side.against) cs.reverse();
+      for (const c of cs) out.push({ node: c });
+    } else out.push(entryAnchor(e));
   });
   return out;
 }

@@ -91,11 +91,14 @@ def outline_extras() -> list[tuple[str, object]]:
 
 
 def project_record(name: str, pattern: dict) -> dict:
-    """lab.json of a project (SPEC_NOTES N16): the whole assembly by the PCA axis, each piece's own
-    class, each join's verdict, the border's regions, overall; floats to 4 decimals."""
+    """lab.json of a project (SPEC_NOTES N16, P12): the whole assembly by the PCA axis, each piece's
+    own class (on the relaxed assembly rested on a table), each join's verdict, the border's
+    regions, overall; floats to 4 decimals."""
     from .regions import project_report
+    from .project import rest_on_table
     res = simulate(pattern)
-    rep = project_report(res.network, res.positions)
+    # P12: each piece of a joined assembly is judged resting on a table (its free hinges lie down)
+    rep = project_report(res.network, res.positions, rested=rest_on_table(res.network, res.positions))
     asm = rep["assembly"]
     rec = {"name": name, "source": "compiled", "class": asm["class"], "A": r4(asm["A"]), "W": r4(asm["W"]),
            "Rg": r4(asm["Rg"]), "n_nodes": res.network.n_nodes, "energy": r4(res.energy), "overall": rep["overall"],
@@ -114,13 +117,6 @@ def project_record(name: str, pattern: dict) -> dict:
 
 #: projects whose lab record is not expected to come out flat everywhere, with the reason
 PROJECTS_KNOWN: dict[str, str] = {
-    "project_granny_2x2_border": "at the reference tolerances the hinged, bordered 2x2 settles with Motif 4 rippled (ruffle, A 0.28 "
-                                 "W 0.41) at the energy of the flat state (0.447 both ways, the fast solve is flat everywhere): a "
-                                 "zero-energy mode of the free hinges; every join, border side and corner, and the body, are flat",
-    "project_hex_halves": "the filler's two seams pucker (wave 0.4-0.6, strain up to 0.1) and pull the two hexagons ~20 mm into each "
-                          "other (centre distance 96 mm before the filler, 77 mm after): the seams pair the filler's points with the "
-                          "hexagons' one to one and the N16 half layout places them differently from N10; the analytic join fit "
-                          "says fit. Every piece, and the hexagons' join, are flat",
 }
 
 

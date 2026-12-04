@@ -2,10 +2,10 @@
  "name": "project_granny_2x2_sc_seam",
  "source": "compiled",
  "class": "flat",
- "A": 0.1147,
- "W": 0.0577,
- "Rg": 56.465,
- "n_nodes": 572,
+ "A": 0.1137,
+ "W": 0.0559,
+ "Rg": 57.2715,
+ "n_nodes": 564,
  "energy": 0.442,
  "overall": "flat",
  "pieces": [
@@ -13,57 +13,57 @@
    "name": "Motif 1",
    "role": "piece",
    "class": "flat",
-   "A": 0.0644,
-   "W": 0.1052
+   "A": 0.0081,
+   "W": 0.0235
   },
   {
    "name": "Motif 2",
    "role": "piece",
    "class": "flat",
-   "A": 0.0555,
-   "W": 0.1043
+   "A": 0.0081,
+   "W": 0.0235
   },
   {
    "name": "Motif 3",
    "role": "piece",
    "class": "flat",
-   "A": 0.0543,
-   "W": 0.1036
+   "A": 0.0081,
+   "W": 0.0236
   },
   {
    "name": "Motif 4",
    "role": "piece",
    "class": "flat",
-   "A": 0.0566,
-   "W": 0.1017
+   "A": 0.0082,
+   "W": 0.0238
   },
   {
    "name": "Seam 1",
    "role": "seam",
    "class": "flat",
    "A": 0.0,
-   "W": 0.0064
+   "W": 0.0
   },
   {
    "name": "Seam 2",
    "role": "seam",
    "class": "flat",
    "A": 0.0,
-   "W": 0.0055
+   "W": 0.0
   },
   {
    "name": "Seam 3",
    "role": "seam",
    "class": "flat",
    "A": 0.0,
-   "W": 0.0155
+   "W": 0.0
   },
   {
    "name": "Seam 4",
    "role": "seam",
    "class": "flat",
    "A": 0.0,
-   "W": 0.009
+   "W": 0.0
   }
  ],
  "joins": [
@@ -73,8 +73,8 @@
    "seam": 4,
    "verdict": "flat",
    "gap": 0.0,
-   "wave": 0.0217,
-   "strain": 0.0004,
+   "wave": 0.015,
+   "strain": 0.0235,
    "mismatch": 0.0
   },
   {
@@ -83,8 +83,8 @@
    "seam": 5,
    "verdict": "flat",
    "gap": 0.0,
-   "wave": 0.0207,
-   "strain": 0.0053,
+   "wave": 0.0176,
+   "strain": 0.0418,
    "mismatch": 0.0
   },
   {
@@ -93,8 +93,8 @@
    "seam": 6,
    "verdict": "flat",
    "gap": 0.0,
-   "wave": 0.0717,
-   "strain": 0.0027,
+   "wave": 0.0602,
+   "strain": 0.0048,
    "mismatch": 0.0
   },
   {
@@ -103,8 +103,8 @@
    "seam": 7,
    "verdict": "flat",
    "gap": 0.0,
-   "wave": 0.0332,
-   "strain": 0.014,
+   "wave": 0.0349,
+   "strain": 0.01,
    "mismatch": 0.0
   }
  ]

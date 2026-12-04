@@ -10,7 +10,7 @@ import { blanketParams } from '../../blanket';
 import { compilePattern } from '../../notation';
 import { jaygCount, piecesOf, seamCount, sidesOf } from '../../project';
 import { designMotif } from '../design';
-import { partialMotif } from '../family';
+import { fillerFor, partialMotif } from '../family';
 import { MOTIF_PRESETS } from '../presets';
 import { SIDES_OF, type MotifDesign } from '../types';
 import {
@@ -61,8 +61,8 @@ describe('emitProject: every tiling × join method compiles (or falls back in wo
       const plan = planOf(specOf(tiling, c, r, method, extra));
       const e = emitProject(plan);
       const errs = errorsOf(e.text);
-      // seams count every stitch and chain: a hexagon's stitch corners against a filler's chain-space
-      // corners differ (planner: "they match" by length) — a compile error, never a silent join
+      // a mismatch would be a compile error, never a silent join (seams take one point per corner,
+      // so stitch corners and chain-space corners meet: the 3.6.3.6 and 3.4.6.4 tilings compile)
       if (errs.length) {
         expect(errs.every((d) => d.code === 'E_JOIN_MISMATCH')).toBe(true);
         expect(plan.kinds.length).toBeGreaterThan(1);
@@ -89,6 +89,34 @@ describe('emitProject: every tiling × join method compiles (or falls back in wo
   }
 });
 
+describe('half and quarter motifs compile for real (no fallback in words)', () => {
+  const pre = (id: string) => ({ ...designMotif(MOTIF_PRESETS.find((p) => p.id === id)!.spec, P), id } as MotifDesign);
+  const part = (d: MotifDesign, k: 'half' | 'quarter', id: string) => ({ ...partialMotif(d, k, P)!, id, part: k, parentTitle: d.id } as MotifDesign);
+  const gr = pre('classic-granny'), oc = pre('octagon'), hx = pre('granny-hexagon');
+  const sq = { ...fillerFor(oc, P)!, id: 'oc-sq' } as MotifDesign;
+  const cases: [TilingId, MotifDesign[], Record<string, string>][] = [
+    ['square-diamond', [gr, part(gr, 'half', 'gr-half'), part(gr, 'quarter', 'gr-quarter')], { A: 'classic-granny', 'A/half': 'gr-half', 'A/quarter': 'gr-quarter' }],
+    ['oct-square', [oc, sq, part(sq, 'half', 'sq-half'), part(sq, 'quarter', 'sq-quarter')], { O: 'octagon', S: 'oc-sq', 'S/half': 'sq-half', 'S/quarter': 'sq-quarter' }],
+    ['hex-pointy', [hx, part(hx, 'half', 'hx-half')], { A: 'granny-hexagon', 'A/half': 'hx-half' }],
+  ];
+  for (const [tiling, designs, kindIds] of cases) for (const method of ['jayg', 'sc-ridge', 'whip-blo'] as const) {
+    it(`${tiling} straightened · ${method}`, () => {
+      const spec: LayoutSpec = { ...DEFAULT_SPEC, tiling, region: { kind: 'rect', cols: 3, rows: 3 }, options: { straighten: true }, join: { method, color: 'E' }, kinds: Object.fromEntries(Object.entries(kindIds).map(([k, id]) => [k, { designs: [{ id, weight: 1, colorways: [] }], blocks: 'checkerboard' as const }])) };
+      const plan = planOf(spec, [...designs, ...samples]);
+      expect(plan.slots.some((x) => !x.off && x.part !== 'full')).toBe(true);
+      const e = emitProject(plan);
+      expect(e.fallbacks).toEqual([]);
+      expect(errorsOf(e.text)).toEqual([]);
+      accounted(plan, e);
+      // a part motif joins as you go along its full sides; only its cut edges take seams
+      if (method === 'jayg') for (const j of e.joins.filter((x) => x.kind === 'seam')) {
+        const cut = (slot: number, side: number) => plan.slots[slot].part === 'quarter' ? side !== 1 : plan.slots[slot].part === 'half' && side === e.maps[slot]!.n;
+        expect(cut(j.a, j.sideA) || cut(j.b, j.sideB)).toBe(true);
+      }
+    });
+  }
+});
+
 describe('side numbering and placement: the sides that meet face each other once placed', () => {
   for (const [tiling, c, r, extra] of TILES) {
     it(tiling + (extra?.region ? ' (hexagon region)' : ''), () => {
@@ -107,8 +135,8 @@ describe('side numbering and placement: the sides that meet face each other once
           const j = m.core(k);
           expect(m.poly(j)).toBe(k);
           const want = polyNormal(sl, k);
-          const got = coreNormal(SIDES_OF[sl.shape], j, pl.rot);
-          if (m.kind === 'half' && j === m.n) continue; // the cut edge is not a side of the whole n-gon
+          const got = coreNormal(SIDES_OF[sl.shape], j, pl.rot, m.cw);
+          if (m.kind === 'half' && (sl.part === 'quarter' ? j > 1 : j === m.n)) continue; // cut edges are not sides of the whole n-gon
           expect(Math.abs(((got - want + 540) % 360) - 180)).toBeLessThan(0.6);
         }
       }

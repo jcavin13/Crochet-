@@ -33,7 +33,12 @@ interface Chunk {
   lastLine: number;
   /** projects: the piece definition or border the round belongs to */
   owner?: PieceDefAst | BorderAst;
+  /** a "Fasten off." line of its own after a range label: fasten off after the label's LAST round */
+  fastenAfter?: Span;
 }
+
+/** Is this label a range of rounds ("Rnds 2-3", "Rows 2-10 (even)")? */
+const isRangeLabel = (L: RoundLabel) => L.range && Math.max(L.from, L.to) > L.from;
 
 /** Parse a whole `.cro` file. Never throws. */
 export function parse(text: string): ParseResult {
@@ -114,6 +119,13 @@ export function parse(text: string): ParseResult {
       return;
     }
     if (cur) {
+      // "Rnds 2-3: …" then "Fasten off." on its own line ends the piece after Rnd 3; it is not part
+      // of each round of the range (notation.md 2)
+      if (isRangeLabel(cur.label) && isFastenOffLine(line) && !cur.fastenAfter) {
+        const lead = line.length - line.trimStart().length;
+        cur.fastenAfter = { line: lineNo, col: lead + 1, endLine: lineNo, endCol: line.trimEnd().length + 1 };
+        return;
+      }
       cur.tokens.push(...tokenize(line, lineNo, 1));
       cur.lastLine = lineNo;
       return;
@@ -128,6 +140,11 @@ export function parse(text: string): ParseResult {
     // it still ends the last round.
     if (chunks.length > 0 && isFastenOffLine(line)) {
       const last = chunks[chunks.length - 1];
+      if (isRangeLabel(last.label)) {
+        const lead = line.length - line.trimStart().length;
+        if (!last.fastenAfter) last.fastenAfter = { line: lineNo, col: lead + 1, endLine: lineNo, endCol: line.trimEnd().length + 1 };
+        return;
+      }
       last.tokens.push(...tokenize(line, lineNo, 1));
       last.lastLine = lineNo;
       return;
@@ -223,6 +240,7 @@ export function parse(text: string): ParseResult {
       },
     };
     if (diags.slice(before).some((d) => d.severity === 'error')) r.broken = true;
+    if (c.fastenAfter) r.fastenAfter = c.fastenAfter;
     if (c.owner) c.owner.rounds.push(r);
     else if (project) {
       add('error', 'E_SYNTAX', `a pattern with several pieces needs a "piece Name:" (or "border:") line before its rounds — "${c.label.word} ${c.label.from}" belongs to no piece.`, c.label.span);
@@ -755,6 +773,26 @@ class RoundParser {
 
   private finishChain(start: number, n: number): ChainItem {
     const item: ChainItem = { kind: 'chain', n, span: this.spanFrom(start) };
+    // `ch 5 (loop)` / `ch 5 (a ch-5 sp)` / `ch 5 (ch-5 loop)`: a chain loop, not a turning chain (3.4)
+    if (this.isPunct(this.peek(), '(')) {
+      let k = 1;
+      let len: number | undefined;
+      if (this.isWord(this.peek(k), 'ch', 'chain')) {
+        k++;
+        if (this.isPunct(this.peek(k), '-')) k++;
+        if (this.isInt(this.peek(k))) { len = this.peek(k)!.value!; k++; }
+        else k = -1;
+      }
+      if (k > 0 && this.isWord(this.peek(k), 'loop', 'lp', 'sp', 'space', 'arch') && this.isPunct(this.peek(k + 1), ')') && (len !== undefined || this.isWord(this.peek(k), 'loop', 'lp', 'arch'))) {
+        if (len !== undefined && len !== n) {
+          this.err('E_SYNTAX', `"ch ${n} (ch-${len} …)" — the note names a ch-${len} loop but the instruction makes ${n} chain${n === 1 ? '' : 's'}; write "ch ${n} (loop)".`, this.spanFrom(start));
+        }
+        this.i += k + 2;
+        item.loop = true;
+        item.span = this.spanFrom(start);
+        return item;
+      }
+    }
     if (this.isPunct(this.peek(), '(') && this.isWord(this.peek(1), 'counts', 'does', 'count')) {
       item.countsAs = this.parseCountsAs();
       if (item.countsAs.kind === 'counts') {

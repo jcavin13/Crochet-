@@ -112,8 +112,10 @@ export function projectFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
     const A = sidesOf(graph, j.piece), B = sidesOf(graph, j.to);
     const sa = A.sides[j.side - 1], sb = B.sides[j.toSide - 1];
     if (!sa || !sb) continue;
-    // like with like: two polygons by their apothems, otherwise both by the widths along the sides
-    const nominal = A.shape !== 'polygon' || B.shape !== 'polygon';
+    // like with like: two polygons of the same kind by their apothems, otherwise both by the widths
+    // along the sides (a triangle's apothem track and a hexagon's are not alike: 3.6.3.6 sides of the
+    // same stitches read 13 % apart by apothem)
+    const nominal = A.shape !== 'polygon' || B.shape !== 'polygon' || A.n !== B.n;
     const a = sideLengthMm(graph, A, sa, repOf(j.piece), params, nominal), b = sideLengthMm(graph, B, sb, repOf(j.to), params, nominal);
     const { verdict, diff } = fitVerdict(a, b);
     const na = `side ${j.side} of ${pieces[j.piece].name}`, nb = `side ${j.toSide} of ${pieces[j.to].name}`;

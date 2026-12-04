@@ -201,18 +201,25 @@ export function joinReport(net: Network, X: ArrayLike<number>, J: ProjectJoin): 
   };
 }
 
-export function projectReport(net: Network, X: ArrayLike<number>, cfg: SimConfig = defaultConfig): ProjectReport | null {
+/**
+ * The report of a project in the relaxed state X. `rested` (P12, rest.ts `restOnTable`): the same
+ * state laid on a table — when given, each piece's class is judged on it (a joined assembly lies on
+ * something; a motif rippled about its free join lines at no energy cost lies down there), while
+ * the joins, the border and the whole assembly keep the free state's verdicts.
+ */
+export function projectReport(net: Network, X: ArrayLike<number>, cfg: SimConfig = defaultConfig, rested?: ArrayLike<number>): ProjectReport | null {
   const pr = net.project;
   if (!pr) return null;
   const g = net.graph;
   const pieces: PieceShape[] = [];
+  const Xp = rested ?? X;
   for (const P of pr.pieces) {
     if (P.firstNode < 0) continue;
     const ids: number[] = [];
-    for (let i = P.firstNode; i <= P.lastNode; i++) if (!Number.isNaN(X[3 * i])) ids.push(i);
+    for (let i = P.firstNode; i <= P.lastNode; i++) if (!Number.isNaN(Xp[3 * i])) ids.push(i);
     if (!ids.length) continue;
     const pca = P.role !== 'piece' || g.rounds.slice(P.firstRound, P.lastRound + 1).some((r) => r.kind === 'row');
-    pieces.push({ piece: P.id, name: P.name, role: P.role, metric: nodesMetric(net, X, ids, pca, cfg) });
+    pieces.push({ piece: P.id, name: P.name, role: P.role, metric: nodesMetric(net, Xp, ids, pca, cfg) });
   }
   const joins = pr.joins.filter((J) => J.nodes.every((i) => !Number.isNaN(X[3 * i]))).map((J) => joinReport(net, X, J));
   const border = net.outline && pr.border >= 0 && !Number.isNaN(X[3 * pr.pieces[pr.border].lastNode]) ? regionShape(net, X) : null;

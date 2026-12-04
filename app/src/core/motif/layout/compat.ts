@@ -1,13 +1,18 @@
 /**
  * Do the motifs that meet in a layout fit each other? For every pair of designs that share a
- * seam: side lengths (blocked, from MotifEdge.sideMm) must agree — within 4 % the seam lies
- * flat, up to 10 % it can be eased in while joining, beyond that it puckers or ruffles — and
- * for stitch-for-stitch joins the stitches per side should match. Corner kinds and circles
+ * seam: the join points of their sides, counted by the compiler's own functions (core/project
+ * `seamCount` / `jaygMatch`, via edgecount.ts) must agree — else the compiled join is
+ * E_JOIN_MISMATCH and the verdict says so (ease up to 10 %, else mismatch); then side lengths
+ * (blocked, from MotifEdge.sideMm) must agree — within 4 % the seam lies flat, up to 10 % it can
+ * be eased in while joining, beyond that it puckers or ruffles. Corner kinds and circles
  * vs polygons are reported too. Each mismatch carries a concrete fix the UI can hand to the
  * Design tab: "re-solve B to N stitches per side" (stitches scale with the side length).
  */
 import { SIDES_OF, type MotifDesign } from '../types';
 import type { JoinMethodDef } from './join';
+import { easingAllowed } from '../../project/joins';
+import { METHOD_MAP } from './emit';
+import { joinPointCounts } from './edgecount';
 import type { LayoutContact, Slot } from './model';
 
 export type CompatVerdict = 'ok' | 'ease' | 'mismatch' | 'points' | 'shape';
@@ -100,7 +105,13 @@ export function judge(A: MotifDesign, B: MotifDesign, kinds: [string, string], m
     return { ...base, diff: 0, verdict: 'points', message: `${A.title} and ${B.title} touch at points only: join at the touch points (or join as you go there); the gaps stay open.`, notes };
   }
   const diff = Math.abs(A.edge.sideMm - B.edge.sideMm) / Math.max(A.edge.sideMm, B.edge.sideMm);
-  const target = Math.max(1, Math.round((B.edge.stitchesPerSide * A.edge.sideMm) / Math.max(1, B.edge.sideMm)));
+  // join points as the compiler counts them (core/project seamCount / jaygMatch), when both designs compile
+  const compiled = METHOD_MAP[method.id]?.method;
+  const pts = compiled ? joinPointCounts(A, B, compiled === 'as you go' ? 'as you go' : 'seam') : undefined;
+  const ptsOff = pts ? pts.a - pts.b : 0;
+  const target = pts && ptsOff && pts.stitchUnit
+    ? Math.max(1, B.edge.stitchesPerSide + ptsOff)
+    : Math.max(1, Math.round((B.edge.stitchesPerSide * A.edge.sideMm) / Math.max(1, B.edge.sideMm)));
   if (method.stitchForStitch && A.edge.stitchesPerSide !== B.edge.stitchesPerSide) {
     notes.push(`${A.title} has ${A.edge.stitchesPerSide} ${A.edge.stitch} per side, ${B.title} ${B.edge.stitchesPerSide} ${B.edge.stitch}: a stitch-for-stitch join has to ease ${Math.abs(A.edge.stitchesPerSide - B.edge.stitchesPerSide)} stitch${Math.abs(A.edge.stitchesPerSide - B.edge.stitchesPerSide) === 1 ? '' : 'es'} in along each side.`);
   }
@@ -108,7 +119,21 @@ export function judge(A: MotifDesign, B: MotifDesign, kinds: [string, string], m
     notes.push(`Corners differ (${A.edge.cornerKind === 'ch-sp' ? `ch-${A.edge.cornerChains ?? 2} space` : 'corner stitch'} vs ${B.edge.cornerKind === 'ch-sp' ? `ch-${B.edge.cornerChains ?? 2} space` : 'corner stitch'}): join into the space and the stitch together.`);
   }
   if (SIDES_OF[A.shape] && SIDES_OF[B.shape] && A.edge.stitch !== B.edge.stitch) notes.push(`Edge stitches differ (${A.edge.stitch} vs ${B.edge.stitch}); fine for joining, but the seam heights differ.`);
-  const fix: MatchFix | undefined = diff > TOL_OK ? { design: B.id!, matchTo: A.id!, sideMm: A.edge.sideMm, stitchesPerSide: target, label: `Re-solve ${B.title} to ${target} stitches per side` } : undefined;
+  const fix: MatchFix | undefined = diff > TOL_OK || ptsOff ? { design: B.id!, matchTo: A.id!, sideMm: A.edge.sideMm, stitchesPerSide: target, label: `Re-solve ${B.title} to ${target} stitches per side` } : undefined;
+  if (pts && ptsOff) {
+    // the compiler would refuse this join (E_JOIN_MISMATCH) unless it is eased: never "they match"
+    const how = compiled === 'as you go' ? 'joined as you go' : `seamed (${compiled})`;
+    const ease = easingAllowed(pts.a, pts.b);
+    const said = `${A.title}'s side offers ${pts.a} join points (${pts.unit}), ${B.title}'s ${pts.b} when ${how}`;
+    if (diff <= TOL_EASE) {
+      return {
+        ...base, diff, fix, notes,
+        verdict: ease ? 'ease' : 'mismatch',
+        message: `${said}: ${ease ? `ease the difference in ("easing") or ${fix!.label.toLowerCase()}` : `${fix!.label.toLowerCase()} (or join them with another method)`}.`,
+      };
+    }
+    notes.push(`${said}.`);
+  }
   if (diff <= TOL_OK) {
     return { ...base, diff, verdict: notes.length && method.stitchForStitch && A.edge.stitchesPerSide !== B.edge.stitchesPerSide && Math.abs(A.edge.stitchesPerSide - B.edge.stitchesPerSide) > 2 ? 'ease' : 'ok', message: `${A.title} and ${B.title}: sides ${cm(A.edge.sideMm)} and ${cm(B.edge.sideMm)} — they match.`, notes };
   }

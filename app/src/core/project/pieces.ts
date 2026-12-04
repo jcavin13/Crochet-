@@ -144,9 +144,9 @@ const VIEWS = new WeakMap<Graph, Map<number, PieceView>>();
  * Extract one piece as a standalone single-piece graph with local ids (spec/project.md 1), so
  * single-piece tools (flatness, chart, 3D, symmetry, counts) can run on it. Cross-piece anchors
  * are dropped; a node worked only into other pieces (a join-as-you-go slip stitch) becomes a plain
- * chain — the slip stitch takes the place of a chain of the space it splits, so the last round
- * reads as the definition did — and the last round's chain spaces are rebuilt as the maximal
- * chain runs. Seam and border pieces work only into other pieces; their view is their nodes with
+ * chain again when it took the place of a chain (`node.joinAt === 'chain'`, recorded by the
+ * compiler), so the last round reads as the definition did, and is dropped when it was added after
+ * a stitch (`'stitch'`); the last round's chain spaces are rebuilt as the maximal chain runs. Seam and border pieces work only into other pieces; their view is their nodes with
  * the anchors in other pieces dropped (seam stitches become chains). Cached per graph.
  */
 export function pieceView(graph: Graph, pieceId: number): PieceView {
@@ -192,6 +192,9 @@ function buildView(graph: Graph, pieceId: number): PieceView {
     if (!isJoinNode(gid)) continue;
     const n = graph.nodes[gid];
     if (P.role !== 'piece') { converted.add(gid); continue; }
+    // the compiler records what the join slip stitch did (node.joinAt); graphs written before it
+    // are read by the old guess below
+    if (n.joinAt) { (n.joinAt === 'chain' ? converted : dropped).add(gid); continue; }
     // the run of join nodes this one belongs to (two at a corner between two joined sides)
     let a = gid, b = gid;
     while (a - 1 >= P.firstNode && isJoinNode(a - 1) && graph.nodes[a - 1].round === n.round) a--;

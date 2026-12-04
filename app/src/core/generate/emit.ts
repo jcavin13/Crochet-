@@ -184,7 +184,9 @@ class Writer {
       pieces.push(fuse ? `ch ${h + fuse} (counts as ${nm}, ch ${fuse})` : `ch ${h} (counts as ${nm})`);
     } else if (s.t === 'cl') {
       pieces.push(`ch ${TCH[s.base] - 1}`);
-      pieces.push(`${stitchName(s, this.terms, s.legs - 1)} in ${where}`);
+      // the chain stands in for the first leg; a 2-leg cluster is worked whole after the chain
+      // (one leg fewer would be a "1-dc cl", which is no cluster: G_CLUSTER)
+      pieces.push(`${stitchName(s, this.terms, s.legs - 1 >= 2 ? s.legs - 1 : s.legs)} in ${where}`);
       remaining = first.n > 1 ? [{ k: 'st', s, n: first.n - 1 }, ...items.slice(1)] : items.slice(1);
     } else {
       const lead = s.t === 'sc' ? 1 : s.t === 'hdc' || s.t === 'puff' ? 2 : 3;

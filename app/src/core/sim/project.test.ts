@@ -14,6 +14,7 @@ import { buildNetwork, springsOf, BEND_COURSE, COURSE, WALE } from './network';
 import { Placer, simulate } from './solve';
 import { pieceTransform, placePiece } from './projectGrow';
 import { projectReport } from './projectReport';
+import { restOnTable } from './rest';
 
 const spec = fileURLToPath(new URL('../../../../spec/', import.meta.url));
 const projDir = spec + 'fixtures/extra/projects/';
@@ -157,7 +158,8 @@ function report(pat: Pattern, opts = FAST) {
   const params = paramsFor(pat);
   const net = buildNetwork(pat, params);
   const r = simulate(pat, params, { network: net, ...opts });
-  return { net, r, rep: projectReport(net, r.positions)! };
+  // P12: its pieces are judged resting on a table (lab fixtures.project_record does the same)
+  return { net, r, rep: projectReport(net, r.positions, simConfig, restOnTable(net, r.positions, { gtol: opts.gtolFinal }))! };
 }
 
 describe('projects lie flat (fast tolerances)', () => {
@@ -170,13 +172,15 @@ describe('projects lie flat (fast tolerances)', () => {
       expect(rep.assembly.class).toBe('flat');
     }, 60_000);
   }
-  it('project_hex_halves: hexagons and the half-hexagon filler lie flat; the hexagons\' join is flat', () => {
+  it('project_hex_halves: hexagons and the half-hexagon filler lie flat, and so does every join and seam', () => {
     const { rep } = report(load('project_hex_halves'));
-    expect(rep.pieces.filter((p) => p.role === 'piece').every((p) => p.metric.class === 'flat')).toBe(true);
-    expect(rep.joins.find((j) => j.seam < 0)!.verdict).toBe('flat');
-    // known (lab fixtures.PROJECTS_KNOWN): the filler's seams pucker and pull the hexagons together —
-    // the half (N16) and full (N10) layouts place a side's points differently; the analytic fit says fit
+    expect(rep.pieces.every((p) => p.metric.class === 'flat'), JSON.stringify(rep.pieces.map((p) => p.metric.class))).toBe(true);
+    // the filler numbers its sides clockwise (its last row is a right-side row): its seams pair the
+    // hexagons' sides end to end the same way along the edge, so they neither pucker nor pull the
+    // hexagons into each other (core/project sides.ts orientation)
     expect(rep.joins.filter((j) => j.seam >= 0).length).toBe(2);
+    expect(rep.joins.map((j) => j.verdict)).toEqual(['flat', 'flat', 'flat']);
+    expect(rep.overall).toBe('flat');
   }, 60_000);
   it('project_granny_2x2_border: pieces, joins and the border\'s sides and corners flat', () => {
     const { rep, net } = report(load('project_granny_2x2_border'));
@@ -228,7 +232,7 @@ describe('determinism', () => {
 });
 
 describe('agreement with the lab record (reference tolerances)', () => {
-  for (const name of ['project_granny_2x2_jayg', 'project_hex_3_jayg', 'project_granny_2x2_sc_seam']) {
+  for (const name of ['project_granny_2x2_jayg', 'project_hex_3_jayg', 'project_granny_2x2_sc_seam', 'project_hex_halves', 'project_granny_2x2_border']) {
     it(name, () => {
       const lab = JSON.parse(readFileSync(projDir + name + '.lab.json', 'utf8'));
       const { rep } = report(load(name), { gtolRound: 1e-6, gtolFinal: 1e-8 });

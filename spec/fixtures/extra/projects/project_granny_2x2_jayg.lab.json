@@ -4,7 +4,7 @@
  "class": "flat",
  "A": 0.0313,
  "W": 0.0525,
- "Rg": 59.4294,
+ "Rg": 59.4327,
  "n_nodes": 512,
  "energy": 0.442,
  "overall": "flat",
@@ -13,29 +13,29 @@
    "name": "Motif 1",
    "role": "piece",
    "class": "flat",
-   "A": 0.0572,
-   "W": 0.1004
+   "A": 0.008,
+   "W": 0.0234
   },
   {
    "name": "Motif 2",
    "role": "piece",
    "class": "flat",
-   "A": 0.0566,
-   "W": 0.0999
+   "A": 0.008,
+   "W": 0.0233
   },
   {
    "name": "Motif 3",
    "role": "piece",
    "class": "flat",
-   "A": 0.0567,
-   "W": 0.1
+   "A": 0.008,
+   "W": 0.0233
   },
   {
    "name": "Motif 4",
    "role": "piece",
    "class": "flat",
-   "A": 0.0564,
-   "W": 0.1002
+   "A": 0.008,
+   "W": 0.0233
   }
  ],
  "joins": [
@@ -45,8 +45,8 @@
    "seam": -1,
    "verdict": "flat",
    "gap": 0.0,
-   "wave": 0.0078,
-   "strain": 0.0271,
+   "wave": 0.0079,
+   "strain": 0.0273,
    "mismatch": 0.0
   },
   {
@@ -65,7 +65,7 @@
    "seam": -1,
    "verdict": "flat",
    "gap": 0.0,
-   "wave": 0.0106,
+   "wave": 0.0105,
    "strain": 0.0036,
    "mismatch": 0.0
   },
@@ -75,8 +75,8 @@
    "seam": -1,
    "verdict": "flat",
    "gap": 0.0,
-   "wave": 0.0176,
-   "strain": 0.0171,
+   "wave": 0.0178,
+   "strain": 0.0172,
    "mismatch": 0.0
   }
  ]

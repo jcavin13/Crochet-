@@ -1027,3 +1027,51 @@ def simulate_project(net, cfg: dict, gtol_round: float = 1e-6, gtol_final: float
     iters += it
     pl.X[mask] = Xr[mask]
     return pl.X, E, ok, snaps, iters
+
+
+# ---------------------------------------------------------------------------------------------
+# P12 -- an assembled project resting on a table (TypeScript core/sim/rest.ts `restOnTable`)
+# ---------------------------------------------------------------------------------------------
+#: weight per particle (spring-force units) and the table's one-sided stiffness (app core/sim/table.ts)
+TABLE_GRAVITY = 0.002
+TABLE_STIFFNESS = 2.0
+
+
+def rest_on_table(net, X: np.ndarray, gtol: float = 1e-8, maxiter: int = 50000) -> np.ndarray:
+    """The relaxed assembly X laid on a table and relaxed again (SPEC_NOTES P12): levelled (its
+    nodes' least-variance direction to +z), the table plane at its lowest particle, a weak uniform
+    weight f per particle (energy f z) and the one-sided penalty 1/2 k_t min(0, z)^2 added to the
+    springs. Zero-energy hinge modes about the joins lie down; real cups and ruffles stay."""
+    from scipy.optimize import minimize
+    from .sim import energy_and_grad
+    Y = levelled(X, level_of(X, net.n_nodes))
+    ok = ~np.isnan(Y[:, 0])
+    if not ok.any():
+        return X.copy()
+    Y[ok, 2] -= float(np.min(Y[ok, 2]))
+    idx = np.nonzero(ok)[0]
+    remap = -np.ones(net.n_particles, dtype=np.int64)
+    remap[idx] = np.arange(len(idx))
+    both = ok[net.i] & ok[net.j]
+    I, J = remap[net.i[both]], remap[net.j[both]]
+    L, k = net.L[both], net.k[both]
+    kL = k / L
+    slack = net.slack[both]
+    m = len(idx)
+
+    def fun(x):
+        E, g = energy_and_grad(x, I, J, L, kL, m, slack)
+        z = x[2::3]
+        E += TABLE_GRAVITY * float(np.sum(z))
+        gz = np.full(m, TABLE_GRAVITY)
+        below = z < 0
+        E += 0.5 * TABLE_STIFFNESS * float(np.sum(z[below] ** 2))
+        gz[below] += TABLE_STIFFNESS * z[below]
+        g = g.copy()
+        g[2::3] += gz
+        return E, g
+    res = minimize(fun, Y[idx].ravel(), jac=True, method="L-BFGS-B",
+                   options={"maxiter": maxiter, "maxcor": 20, "gtol": gtol, "ftol": 1e-15, "maxfun": maxiter * 2})
+    out = Y.copy()
+    out[idx] = res.x.reshape(-1, 3)
+    return out

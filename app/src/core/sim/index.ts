@@ -30,6 +30,7 @@ export { regionShape, REGION_TAU, RECT_SIDE_LABELS, RECT_CORNER_LABELS } from '.
 export type { RegionReport, RegionSide, RegionCorner, SideClass, CornerClass } from './regions';
 export type { Spine } from './spine';
 export { addTableEnergy, TABLE_GRAVITY, TABLE_STIFFNESS } from './table';
+export { restOnTable } from './rest';
 export type { TableOptions } from './table';
 export { createSim, FAST_TOLERANCES, AUTO_REFERENCE_MAX_NODES, PROJECT_MAX_NODES } from './sim';
 export { buildProjectNetwork, SEWN_FRACTION, pieceCorners, placeRigid, fitRigid } from './project';

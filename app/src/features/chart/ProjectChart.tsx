@@ -4,7 +4,8 @@
  * `ChartView` when its layout has a `project`; embed it through ChartView's props.
  *
  * Views: the whole assembly (at low zoom each piece is drawn as its rounds' outlines in their
- * colours — the symbols appear when zoomed in, so a blanket of 80 motifs stays fast), one piece
+ * colours — the symbols appear when zoomed in, and then only for the pieces and chunks of nodes
+ * near the viewport, so a blanket of 80 motifs stays fast: scripts/chart-zoom-perf.mjs), one piece
  * (its chart with its joins, the neighbours' touching edges ghosted, a mini map of where it sits),
  * and a join detail (one seam or one meeting of corners, enlarged).
  */
@@ -54,10 +55,14 @@ export interface ProjectChartProps {
 }
 
 type View = { k: number; x: number; y: number };
+type Rect = { minX: number; minY: number; maxX: number; maxY: number };
+const overlaps = (a: Rect, b: Rect) => a.minX <= b.maxX && a.maxX >= b.minX && a.minY <= b.maxY && a.maxY >= b.minY;
 type Tip = { x: number; y: number; title: string; lines: string[]; pinned: boolean; piece?: number; join?: { x: number; y: number } };
 
 /** Below this many screen px per chart unit the pieces are drawn as outlines (level of detail). */
 const LOD_PX = 15;
+/** Zoomed in on a big assembly: the symbols appear once at most this many stitches are near the view. */
+const NODE_BUDGET = 6000;
 const MIN_PX_PER_UNIT = 22;
 const CHUNK = 120;
 
@@ -103,46 +108,73 @@ export function ProjectChart(props: ProjectChartProps) {
   const [zoomQ, setZoomQ] = useState(1);
   const fitPx = box.w > 0 ? Math.min(box.w / vbW, box.h > 0 ? box.h / vbH : Infinity) : 0;
   const pxPerUnit = fitPx * zoomQ;
-  const lod = fitPx > 0 && pxPerUnit < LOD_PX && view.kind === 'all';
+  const [cull, setCull] = useState<Rect | null>(null);
+  const chunks = useMemo(() => {
+    const out: { round: number; from: number; to: number; alt: boolean; box: Rect }[] = [];
+    for (const r of layout.rounds) {
+      if (r.first < 0) continue;
+      const P = A.pieces.find((q) => r.index >= q.firstRound && r.index <= q.lastRound);
+      const alt = !!P && P.role === 'piece' && (r.index - P.firstRound) % 2 === 1;
+      for (let a = r.first; a <= r.last; a += CHUNK) {
+        const to = Math.min(r.last, a + CHUNK - 1);
+        // the chunk's extent (symbols reach about a stitch beyond their node)
+        const box: Rect = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+        for (let id = a; id <= to; id++) { const n = layout.nodes[id]; if (!n) continue; box.minX = Math.min(box.minX, n.x, n.cx); box.maxX = Math.max(box.maxX, n.x, n.cx); box.minY = Math.min(box.minY, n.y, n.cy); box.maxY = Math.max(box.maxY, n.y, n.cy); }
+        box.minX -= 1.5; box.minY -= 1.5; box.maxX += 1.5; box.maxY += 1.5;
+        out.push({ round: r.index, from: a, to, alt, box });
+      }
+    }
+    return out;
+  }, [layout, A]);
+  // stitches that would be drawn at full detail (those near the viewport)
+  const nearNodes = useMemo(() => { let k = 0; for (const c of chunks) if (!cull || overlaps(c.box, cull)) k += c.to - c.from + 1; return k; }, [chunks, cull]);
+  // level of detail: outlines below LOD_PX, or while more stitches than NODE_BUDGET are in view
+  const lod = fitPx > 0 && view.kind === 'all' && (pxPerUnit < LOD_PX || nearNodes > NODE_BUDGET);
   const room = useMemo(() => symbolRoom(layout, level), [layout, level]);
   const want = fitPx > 0 ? MIN_PX_PER_UNIT / Math.max(pxPerUnit, 1e-6) : 1;
   const markK = Math.round(Math.max(1, Math.min(room, want)) * 10) / 10;
   const strokeK = Math.round(Math.max(1, Math.min(1.5, want)) * 10) / 10;
 
-  // ---- symbol path data (only when drawn: not at low zoom)
+
+  // ---- culling: zoomed in, only the chunks (and pieces) near the viewport are drawn at full detail.
+  // `cull` is the viewport padded by a quarter of its size each way; it moves only when the view leaves it.
+  const cullRef = useRef<Rect | null>(null);
+  const vbRef = useRef(vb);
+  vbRef.current = vb;
+
+  // ---- symbol path data (only when drawn: not at low zoom; only the chunks near the viewport)
   const glyphs = useMemo(() => {
     if (lod) return null;
     const o = { set: symbolSet, sc: scGlyph, scale: markK };
-    const stroke: string[] = new Array(layout.nodes.length);
-    const fill: string[] = new Array(layout.nodes.length);
-    for (const n of layout.nodes) {
-      if (level && !level[n.id]) { stroke[n.id] = ''; fill[n.id] = ''; continue; }
-      const g = glyph(n, o); stroke[n.id] = g.stroke; fill[n.id] = g.fill;
+    const stroke: string[] = new Array(layout.nodes.length).fill('');
+    const fill: string[] = new Array(layout.nodes.length).fill('');
+    for (const c of chunks) {
+      if (cull && !overlaps(c.box, cull)) continue;
+      for (let id = c.from; id <= c.to; id++) {
+        const n = layout.nodes[id];
+        if (!n || (level && !level[n.id])) continue;
+        const g = glyph(n, o); stroke[n.id] = g.stroke; fill[n.id] = g.fill;
+      }
     }
     return { stroke, fill };
-  }, [layout, symbolSet, scGlyph, markK, lod, level]);
+  }, [layout, symbolSet, scGlyph, markK, lod, level, chunks, cull]);
   const halos = useMemo(() => (yarn && glyphs
     ? yarnHalos(layout, yarn, (id) => ({ stroke: glyphs.stroke[id] ?? '', fill: glyphs.fill[id] ?? '' }), upto, level ? Uint8Array.from(level, (l) => (l === 2 ? 1 : 0)) : undefined)
     : []), [yarn, layout, glyphs, upto, level]);
-  const chunks = useMemo(() => {
-    const out: { round: number; from: number; to: number; alt: boolean }[] = [];
-    for (const r of layout.rounds) {
-      if (r.first < 0) continue;
-      const P = A.pieces.find((q) => r.index >= q.firstRound && r.index <= q.lastRound);
-      const alt = !!P && P.role === 'piece' && (r.index - P.firstRound) % 2 === 1;
-      for (let a = r.first; a <= r.last; a += CHUNK) out.push({ round: r.index, from: a, to: Math.min(r.last, a + CHUNK - 1), alt });
-    }
-    return out;
-  }, [layout, A]);
 
   // ---- per piece: bands (local frame), round outlines in their colours (low zoom)
   const palette = pattern.meta.palette ?? [];
   const hexOf = useCallback((k?: string) => (k ? palette.find((e) => e.key === k)?.hex ?? YARN_FALLBACK : undefined), [palette]);
-  const pieceDraw = useMemo(() => A.pieces.filter((P) => P.role === 'piece' && P.local).map((P) => ({
-    P,
-    bands: pieceBands(P, Infinity),
-    edges: P.edges.map((e) => ({ ...e, hex: hexOf(colorOf(graph, layout.rounds[e.round]?.first ?? -1)) })),
-  })), [A, graph, layout, hexOf]);
+  const pieceDraw = useMemo(() => A.pieces.filter((P) => P.role === 'piece' && P.local).map((P) => {
+    const box: Rect = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+    for (const p of P.outline) { box.minX = Math.min(box.minX, p.x); box.minY = Math.min(box.minY, p.y); box.maxX = Math.max(box.maxX, p.x); box.maxY = Math.max(box.maxY, p.y); }
+    return {
+      P,
+      box,
+      bands: pieceBands(P, Infinity),
+      edges: P.edges.map((e) => ({ ...e, hex: hexOf(colorOf(graph, layout.rounds[e.round]?.first ?? -1)) })),
+    };
+  }), [A, graph, layout, hexOf]);
 
   // ---- symmetry overlay: each piece's sectors / axes in its own frame, the arrangement's axes
   const symGeo = useMemo(() => {
@@ -180,6 +212,19 @@ export function ProjectChart(props: ProjectChartProps) {
   const applyView = useCallback(() => {
     const v = vw.current;
     gRef.current?.setAttribute('transform', `translate(${v.x} ${v.y}) scale(${v.k})`);
+    // culling: the chart area in view; redraw only when it leaves the padded area drawn
+    const b = vbRef.current;
+    if (v.k <= 1.05) { if (cullRef.current) { cullRef.current = null; setCull(null); } }
+    else {
+      const w = (b.maxX - b.minX) / v.k, h = (b.maxY - b.minY) / v.k;
+      const r: Rect = { minX: (b.minX - v.x) / v.k, minY: (b.minY - v.y) / v.k, maxX: (b.minX - v.x) / v.k + w, maxY: (b.minY - v.y) / v.k + h * 1.1 };
+      const c = cullRef.current;
+      if (!c || r.minX < c.minX || r.minY < c.minY || r.maxX > c.maxX || r.maxY > c.maxY || (c.maxX - c.minX) > 4 * w) {
+        const next = { minX: r.minX - w / 4, minY: r.minY - h / 4, maxX: r.maxX + w / 4, maxY: r.maxY + h / 4 };
+        cullRef.current = next;
+        setCull(next);
+      }
+    }
     const z = Math.abs(v.k - 1) > 1e-3 || Math.abs(v.x) > 1e-3 || Math.abs(v.y) > 1e-3;
     setZoomed((p) => (p === z ? p : z));
     const q = Math.pow(1.25, Math.round(Math.log(v.k) / Math.log(1.25)));
@@ -368,7 +413,7 @@ export function ProjectChart(props: ProjectChartProps) {
         onDoubleClick={() => { reset(); setTip(null); }}
       >
         <g ref={gRef}>
-          {pieceDraw.map(({ P, bands, edges }) => (!visiblePiece(P) ? null : (
+          {pieceDraw.map(({ P, bands, edges, box }) => (!visiblePiece(P) || (cull && !overlaps(box, cull)) ? null : (
             <g key={P.id} transform={placeTransform(P.place)} className={level && P.id !== curPiece?.id ? 'ch-ghost pc-ghostpiece' : undefined}>
               {!lod && bands.map((b) => {
                 if (b.round > upto) return null;
@@ -420,7 +465,7 @@ export function ProjectChart(props: ProjectChartProps) {
           )}
           {!lod && ties && <path className="pc-ties" d={ties} />}
           {!lod && glyphs && chunks.map((c) => {
-            if (c.round > upto) return null;
+            if (c.round > upto || (cull && !overlaps(c.box, cull))) return null;
             if (level) { let any = false; for (let i = c.from; i <= c.to && !any; i++) if (level[i]) any = true; if (!any) return null; }
             const state = cut === undefined || c.to <= cut ? 'done' : c.from > cut ? 'todo' : 'split';
             return <PChunk key={c.from} stroke={glyphs.stroke} fill={glyphs.fill} from={c.from} to={c.to} alt={c.alt} state={state} cut={state === 'split' ? cut! : -1} level={level} />;

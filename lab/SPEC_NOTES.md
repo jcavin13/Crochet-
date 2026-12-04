@@ -299,7 +299,7 @@ N5) and the network takes its rest lengths from it:
   circle-to-square still cups (0.37; 0.69 on N1): its squaring round sits between the N1 circle
   below and the n-gon above, which this layout does not reconcile.
 
-## Multi-piece patterns ("projects", spec/project.md §5): N11–N16, P10–P11
+## Multi-piece patterns ("projects", spec/project.md §5): N11–N16, P10–P12
 
 Only graphs with `graph.pieces` are affected (`crolab/project.py`, `app/src/core/sim/project.ts`,
 `projectGrow.ts`, `projectReport.ts`, line by line); every single-piece pattern builds exactly the
@@ -316,7 +316,8 @@ the core's piece queries (`crolab.graph`: `pieces`, `piece_of_node`, `yarn_prev`
   built on their standalone graphs, N12.)
 * **N12 — per-piece networks.** Each piece (role `piece`) gets the network of `pieceGraph(piece)`
   (the definition as written: a join slip stitch that took the place of a chain is that chain
-  again) — circle, polygon, rows, half-motif, spine rules all apply to the piece alone — mapped to
+  again, one added after a stitch is dropped — the compiler records which in `node.joinAt`;
+  graphs without it are read by the old guess) — circle, polygon, rows, half-motif, spine rules all apply to the piece alone — mapped to
   global ids (magic-ring particles by their space). A motif inside a project has exactly the springs
   of the same motif alone (tested on every project fixture and corpus project).
 * **N13 — join-as-you-go.** A join slip stitch keeps the springs of the chain it replaced (slack
@@ -356,7 +357,11 @@ the core's piece queries (`crolab.graph`: `pieces`, `piece_of_node`, `yarn_prev`
   row below by its mean height, the ends sliding along the cut; corner groups on N10's corner
   sections (corner entry + fan 2h·tan(θ/2)), sides and ends linear between. Wale / shear / wale-bend
   / jog / ring-spoke rest lengths from the layout; course springs keep the widths. Before N16 the
-  half-hexagon filler cupped alone (A 0.58) and gaped 9 mm at its seams.
+  half-hexagon filler cupped alone (A 0.58) and gaped 9 mm at its seams. Its seams used to pair the
+  wrong ends (core/project numbered a piece in rows as if it ran counter-clockwise; a half whose last
+  row is a right-side row numbers its sides clockwise, so its sides meet the hexagons' i ↔ i, not
+  i ↔ m − 1 − i) and pulled the hexagons ~20 mm into each other, puckering: with the orientation
+  fixed (spec/project.md 2) every piece, join and seam of the fixture is flat in both sims.
 * **P11 — placement.** Pieces in working order. A piece is grown alone in its own frame (its
   standalone network, P0–P9, the perturbation P6 with its local ids — so every copy of a motif grows
   identically and identical copies are grown once), rounds only, then **levelled** (rotation of its
@@ -365,9 +370,12 @@ the core's piece queries (`crolab.graph`: `pieces`, `piece_of_node`, `yarn_prev`
   y down → sim y up; side k = corner k → k + 1, corner 1 the first corner target in the round, faces
   90° − (k − 1)·360°/n + rot on the page; a piece whose corners run clockwise is turned over; its
   position then corrected by the mean offset of its join points onto their partners already
-  placed — the layout's spacing is estimated from stitch widths, 30 % off the sim's size for granny
-  hexagons, and the 20 mm gap that left was closed by the filler's seams pulling the hexagons into
-  each other), else by
+  placed — a safety net: the `assembly:` sugar now writes its places from the definition's blocked
+  geometry (core/project geometry.ts, the flatness module's apothem: centres 2a apart), so the
+  correction is what remains between the blocked size and the relaxed, grown size (fast solve:
+  granny hexagons 10.8 mm, was 37.7 mm with the stitch-width spacing; granny squares 6.6–10.1 mm,
+  was 5.0 mm — relaxed motifs come out a few per cent smaller than blocked ones; the grower records
+  it per piece, `ProjectGrower.placeCorrection`), else by
   the least-squares rigid fit of its join points onto their partners already placed (turning over
   when that fits better by a factor 2), else as grown / to the right of what is placed. Then
   everything placed is relaxed (gtol_round); seam and border rounds are placed round by round on the
@@ -377,8 +385,26 @@ the core's piece queries (`crolab.graph`: `pieces`, `piece_of_node`, `yarn_prev`
   of every free side of the boundary pieces (`assemblyPerimeter`) — at their positions in the
   assembly frame (`projectPins`, TS only: the lab has no perimeter walk).
 
+* **P12 — resting on a table (per-piece verdicts).** A joined assembly has no bending stiffness
+  across its joins (N13: free hinges), so at the reference tolerances the bordered 2 × 2 settled
+  with Motif 4 rippled (ruffle, A 0.28) at the energy of the flat state (0.447 both ways): a
+  zero-energy mode about the join lines, which no blanket lying on anything shows. Each piece's
+  class in the project report is therefore judged on the relaxed assembly laid on a table
+  (`rest_on_table` / `restOnTable`): levelled (the nodes' least-variance direction to +z, n_z ≥ 0),
+  the table plane at its lowest particle, a weight f = 0.002 per particle (energy f·z) and the
+  one-sided penalty ½·2·min(0, z)² added to the springs, relaxed again (L-BFGS, gtol of the final
+  pass). Floppy modes lie down; a genuine cup or ruffle still rises (flattening it stretches the
+  fabric, which the weight cannot pay for). The joins, the border's regions and the whole assembly
+  keep the free state's verdicts: on the table a seam's ridge is pressed flat, and the 6–12 % that
+  the N16 half layout and the N10 polygon layout differ on a half-hexagon filler's sides showed as
+  a 0.21 strain "pucker" where the free state lets the seam take it as a shallow wave (0.05–0.07).
+  The 3D viewer takes each piece's verdict the same way (sim.ts: `projectReport(net, X, cfg,
+  restOnTable(net, X))`) but still opens relaxed free: its "On a table" display (grown flat, then
+  released) presses the filler's seams flat too and shows that layout difference as a pucker
+  (12 % / 7 %), which the free state and the analytic join fit do not.
+
 **Project report** (`regions.project_report`, `projectReport`): each piece's class by physics.md §5
-on its own nodes in the assembled relaxed state (rows, seams and the border by the PCA axis); the
+on its own nodes in the assembled relaxed state rested on a table (P12; rows, seams and the border by the PCA axis); the
 whole assembly by the PCA axis (`usesPcaAxis` is true for projects); per join (each pair of joined
 pieces): gap = mean stretch of the join slip stitches beyond h_slst (seams: anchor distance beyond
 the base tie) / w̄; wave = RMS out-of-plane offset of the two edges about a parabola along each

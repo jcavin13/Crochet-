@@ -69,6 +69,12 @@ export interface Node {
    * tell it apart.
    */
   tag?: 'cluster' | 'sewn';
+  /**
+   * A join-as-you-go slip stitch (spec/project.md 4): what it did to its own round, recorded by the
+   * compiler — 'chain': it took the place of a chain of its round (`pieceGraph` turns it back into
+   * that chain); 'stitch': it was added right after a stitch (`pieceGraph` drops it).
+   */
+  joinAt?: 'chain' | 'stitch';
   /** popcorn: number of dc inside (default 5). */
   legs?: number;
   /** puff: number of loops (default 3). */
@@ -278,6 +284,8 @@ export type DiagnosticCode =
   | 'E_JOIN_ORDER'
   /** spec/project.md: a piece that is joined to nothing (info / warning). */
   | 'W_PIECE_UNJOINED'
+  /** spec/project.md: joins that form a loop the pieces cannot close geometrically (warning). */
+  | 'W_JOIN_LOOP'
   /** spec/project.md: a border (or a join) with no pieces to work round. */
   | 'E_NO_ASSEMBLY';
 

@@ -125,8 +125,9 @@ fasten off. A bare count such as `(6)` anywhere else in a round is `E_SYNTAX` ("
 
 A line that says only `Fasten off.` (or `Finish off.`, `FO.`, optionally "… and weave in ends") ends
 the last round, wherever it stands after the first round — on its own line, after the count, or
-after a header line such as `notes:` that follows the rounds. Before the first round it is
-`E_SYNTAX`. A round with no items (`Rnd 2: .` or `Rnd 2: (12)`) is `E_SYNTAX` ("the round has no
+after a header line such as `notes:` that follows the rounds. After a range label (`Rnds 2-3: …`
+then `Fasten off.` on its own line) it ends the piece after the range's LAST round — it is not part
+of each round of the range. Before the first round it is `E_SYNTAX`. A round with no items (`Rnd 2: .` or `Rnd 2: (12)`) is `E_SYNTAX` ("the round has no
 instructions").
 
 ## 3. Semantics
@@ -230,12 +231,19 @@ Spaces are first-class graph entities (`graph.spaces`).
     counts, as a target for the next round and as `first st`). It stands on a **base**: the target
     most recently used in this round, or — if none has been used — the first stitch target, which
     is thereby consumed. If the round has no targets yet used and a ring was created in this
-    round (`mr, ch 3 (counts as dc), 11 dc in ring`), the base is the ring. The base is stored as
-    the `into` of the top chain.
+    round (`mr, ch 3 (counts as dc), 11 dc in ring`), the base is the ring; if the round has no
+    targets at all (the round before made none: `Foundation: ch 8, join to form ring.` then
+    `Rnd 1: ch 3 (counts as dc), 15 dc in ring, join.`), the base is the most recent ring. The
+    base is stored as the `into` of the top chain.
   * `ch 5 (counts as dc, ch 2)`: the first h chains (h = `tch` height of the stitch in
     `stitches.json`: sc 1, hdc 2, dc 3, tr 4, dtr 5) are the turning chain as above; the remaining
     chains form an ordinary chain space.
   * Without a counts-as note, the turning chain does not count and consumes nothing.
+  * `ch 5 (loop)` — also `ch 5 (a ch-5 sp)`, `ch 5 (ch-5 loop)`, `(lp)`, `(arch)` — says these
+    chains are a chain loop of the round, not a turning chain, even when they open the round
+    (vintage "ch 5, sk 1, sc in next" rounds): they form a chain space like chains anywhere else
+    in the round. A ch-N in the note that differs from the chains made is `E_SYNTAX`. Without the
+    note nothing changes (an opening chain run is a turning chain).
   * A chain item written separately right after a counting turning chain is an ordinary chain:
     `ch 3 (counts as dc), ch 1, …` compiles to the same graph as `ch 4 (counts as dc, ch 1), …`
     (the ch 1 forms a chain space; the turning chain is only the first h chains).
@@ -452,6 +460,11 @@ item       += "along" , ( "side" | "point" ) , INT , "of" , NAME ;
 target     += … , [ "of" , ( "it" | NAME ) ] ;
 place      += ORDINAL , unit   (* "3rd sp of it" *) | "last" , unit ;
 unit       += "inner" , "corner" | "join" | "st and sp" | "sp and st" ;
+(* "sc2tog over inner corner" / "sc3tog over inner corner": a decrease across an inward corner of a
+   border takes its legs on either side of it — 3tog: the last target of one side, the inner corner
+   (the join), the first of the next; 2tog: the last and the first, the join skipped; the
+   "across to corner" before it leaves that last target for it (spec/project.md 3) *)
+chain      += "ch" , INT , "(" , [ "a" ] , ( "loop" | "lp" | "arch" | "ch-" , INT , ( "sp" | "loop" ) ) , ")" ;   (* 3.4 *)
 ```
 
 The `join:` header names the default seam method. A file without project lines is a single-piece
@@ -474,7 +487,7 @@ Codes: `E_SYNTAX`, `E_UNKNOWN_STITCH`, `E_UNCLOSED_REPEAT`, `E_UNCLOSED_GROUP`, 
 `E_NO_TARGET`, `E_NO_SPACE`, `E_SPACE_LENGTH`, `E_NO_RING`, `E_NO_CHAIN`, `E_REPEAT_UNEVEN`,
 `E_COUNT_MISMATCH`, `E_AFTER_FASTEN_OFF`, `E_UNKNOWN_COLOR` (3.10), `W_UNWORKED`, `W_UNKNOWN_HEADER`,
 `E_JOIN_MISMATCH`, `E_UNKNOWN_PIECE`, `E_UNKNOWN_SIDE`, `E_SIDE_JOINED_TWICE`, `E_JOIN_ORDER`,
-`W_PIECE_UNJOINED`, `E_NO_ASSEMBLY` (3.12, spec/project.md),
+`W_PIECE_UNJOINED`, `W_JOIN_LOOP`, `E_NO_ASSEMBLY` (3.12, spec/project.md),
 `W_SHAPE` (3.11), `I_COUNT_UNVERIFIED`,
 `I_REDUNDANT_TURN`, `I_UNWORKED_TCH`. A pattern that grows past 50 000 nodes (e.g. a mistyped
 `ch 200000`) is `E_SYNTAX`: the largest crochet object on record has about 25 500 stitches, and a
