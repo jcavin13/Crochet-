@@ -291,3 +291,156 @@ def arm_bases(g, loops: list[PointedLoop]) -> set[int]:
             out.add(i - 1)
         i = j + 1
     return out
+
+
+@dataclass
+class Leaf:
+    """A leaf (SPEC_NOTES N17): spine index, the spine's layout plus its base (origin) and its leaf
+    stitches (node -> (s, t)), and the leaf stitches in increasing id."""
+    spine: int
+    pos: dict[int, tuple[float, float]]
+    stitches: list[int] = field(default_factory=list)
+
+
+def find_leaves(g, spines: list[Spine], w, h) -> tuple[list[Leaf], dict[int, set[int]]]:
+    """Leaves and leaf stitches (SPEC_NOTES N17; TypeScript `findLeaves`, identical).
+
+    A *leaf* is a spine a later round works into on the other side of its stem or tip chains
+    ({node, part: "base"}). A *leaf stitch* is a node of a later round whose legs (at least one, none
+    into a space) all go into one leaf: the other side of a stem or tip chain, a return stitch, or the
+    leaf's base (a plain leg). It stands its height h out from its anchors along their outward
+    normals in the spine frame (other side of a stem chain (0, -1); a tip chain away from the last
+    stem chain; a return stitch (0, sgn t); the base, at the origin, (0, -1)), at the mean over its
+    legs; a run of consecutive nodes of one round on the same anchors is fanned: the j-th of m turned
+    by (j - (m - 1)/2) * min(w/h, pi/m). Returns (leaves, leaf legs): per node of a later round, the
+    anchors it works into a leaf by (those, and a plain leg into a stitch of the leaf's round worked
+    into its base)."""
+    owner: dict[int, int] = {}
+    for k, sp in enumerate(spines):
+        for c in sp.stem:
+            owner[c] = k
+        for c in sp.tip:
+            owner[c] = k
+    legs_out: dict[int, set[int]] = {}
+    if not owner:
+        return [], legs_out
+    is_leaf: set[int] = set()
+    for nd in g.nodes:
+        for a in nd["into"]:
+            if "node" not in a or a.get("part") != "base":
+                continue
+            k = owner.get(a["node"])
+            if k is not None and nd["round"] > g.nodes[a["node"]]["round"]:
+                is_leaf.add(k)
+    if not is_leaf:
+        return [], legs_out
+    ks = sorted(is_leaf)
+    chain: dict[int, int] = {}
+    ret: dict[int, int] = {}
+    base: dict[int, int] = {}
+    for k in ks:
+        for c in spines[k].stem:
+            chain[c] = k
+        for c in spines[k].tip:
+            chain[c] = k
+        for r in spines[k].ret:
+            ret[r] = k
+        base[spines[k].base] = k
+    near: dict[int, int] = {}
+    for nd in g.nodes:
+        i = nd["id"]
+        if i in chain or i in ret or i in base:
+            continue
+        for a in nd["into"]:
+            k = base.get(a["node"]) if "node" in a and not a.get("part") else None
+            if k is not None and nd["round"] == g.nodes[spines[k].stem[0]]["round"]:
+                near[i] = k
+                break
+
+    def round0(k: int) -> int:
+        return g.nodes[spines[k].stem[0]]["round"]
+
+    at: dict[int, tuple[int, list]] = {}
+    for nd in g.nodes:
+        i = nd["id"]
+        k = -1
+        ok = len(nd["into"]) > 0
+        legs = []
+        for a in nd["into"]:
+            if "node" not in a:
+                ok = False
+                continue
+            c = a["node"]
+            nx = ny = 0.0
+            if a.get("part") == "base" and c in chain:
+                kk = chain[c]
+                sp = spines[kk]
+                if c in sp.stem:
+                    nx, ny = 0.0, -1.0
+                else:
+                    s, t = sp.pos[c]
+                    sq = sp.pos[sp.stem[-1]][0]
+                    d = math.sqrt((s - sq) * (s - sq) + t * t)
+                    nx, ny = ((s - sq) / d, t / d) if d > 1e-9 else (1.0, 0.0)
+            elif c in ret:
+                kk = ret[c]
+                ny = -1.0 if spines[kk].pos[c][1] < 0 else 1.0
+            elif not a.get("part") and c in base:
+                kk = base[c]
+                ny = -1.0   # the stitch the leaf stands on: beside it, on the second side
+            elif not a.get("part") and c in near:
+                if nd["round"] > round0(near[c]):
+                    legs_out.setdefault(i, set()).add(c)
+                ok = False
+                continue
+            else:
+                ok = False
+                continue
+            if nd["round"] <= round0(kk):
+                ok = False
+                continue
+            legs_out.setdefault(i, set()).add(c)
+            if k >= 0 and kk != k:
+                ok = False
+            k = kk
+            s, t = spines[kk].pos.get(c, (0.0, 0.0))
+            legs.append((c, s, t, nx, ny))
+        if ok and k >= 0:
+            at[i] = (k, legs)
+    by_k: dict[int, Leaf] = {}
+    leaves: list[Leaf] = []
+    for k in ks:
+        lf = Leaf(spine=k, pos=dict(spines[k].pos))
+        lf.pos[spines[k].base] = (0.0, 0.0)
+        by_k[k] = lf
+        leaves.append(lf)
+    n = g.n
+    i = 0
+    while i < n:
+        li = at.get(i)
+        if li is None:
+            i += 1
+            continue
+        sig = [x[0] for x in li[1]]
+        run = [i]
+        while i + len(run) < n:
+            j = i + len(run)
+            lj = at.get(j)
+            if lj is None or lj[0] != li[0] or g.nodes[j]["round"] != g.nodes[i]["round"] or [x[0] for x in lj[1]] != sig:
+                break
+            run.append(j)
+        lf = by_k[li[0]]
+        m = len(run)
+        for jx, x in enumerate(run):
+            hx = float(h[x])
+            d = min(float(w[x]) / hx if hx > 0 else math.pi / m, math.pi / m) if m > 1 else 0.0
+            ang = (jx - (m - 1) / 2) * d
+            ca, sa = math.cos(ang), math.sin(ang)
+            ls = lt = 0.0
+            for (_, s, t, nx, ny) in li[1]:
+                ls += s + hx * (ca * nx - sa * ny)
+                lt += t + hx * (sa * nx + ca * ny)
+            lf.pos[x] = (ls / len(li[1]), lt / len(li[1]))
+            lf.stitches.append(x)
+        i += m
+    return leaves, legs_out

@@ -12,7 +12,9 @@
 > P0–P8 are made exact there. Rows, the border rounds worked round them and polygons worked from
 > the centre take their rest lengths from a planar reference layout (N8–N10, placement P9), and
 > are reported per region (body / sides / corners) besides the §5 metric (pieces with rows use the
-> PCA axis).
+> PCA axis). A spine worked on both sides (a *leaf*, notation.md §3.13 "other side of next N ch") is
+> a strip of fabric on both sides of its midrib: a stitch on the other side of its chain or back
+> along it stands its stitch height on it, and the leaf takes no room on its round's circle (N17).
 > Multi-piece patterns (`graph.pieces`, spec/project.md §5) follow N11–N16 and P10–P11 there: no
 > yarn spring across a piece boundary, each piece's network built on the piece alone, join and seam
 > anchors as wale springs (join slip stitches of the slip stitch's height, seam
@@ -169,7 +171,8 @@ Rules E1–E6 (`crolab/embedding.py` docstring, normative):
   is drawn with the round of its first stem chain (a petal opening a spiral round has its base, the
   stitch before its chain, in the round before — before 2026-12-04 it was drawn with that round and
   then overwritten, all its chains on one point).
-* **E4b** leaves (notation.md §3.13 "other side of next N ch of Rnd k"). A spine some node of a later
+* **E4b** leaves (notation.md §3.13 "other side of next N ch of Rnd k"; the network lays out the same
+  leaf, SPEC_NOTES N17, so the springs inside a leaf are unstrained here). A spine some node of a later
   round works into on the other side of its stem or tip chains (`{node, part: "base"}`) is a *leaf*:
   its stem is the midrib, its return stitches (+t in the N5 frame: the side the round runs to) the
   first side, the other side of its chains the second side (−t). (a) The round that makes leaves

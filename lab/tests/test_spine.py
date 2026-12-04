@@ -84,3 +84,47 @@ def test_align_pins_handles_rotation_and_mirror():
     cur = {i: np.array([co * x + si * y + 3, si * x - co * y - 1]) for i, x, y in pts}
     for nd, x, y in align_pins(pts, cur):
         assert [x, y] == pytest.approx(list(cur[nd]), abs=1e-9)
+
+
+# ---- N17: leaves (spines worked on both sides) -------------------------------------------------
+from crolab.spine import find_leaves  # noqa: E402
+
+LEAVES = FIXTURES_DIR / "extra" / "earlier" / "pointed_leaves.graph.json"
+
+
+def test_leaf_rest_lengths_pointed_leaves():
+    net = build_network(G.load(LEAVES))
+    g = net.graph
+    leaves, legs = find_leaves(g, net.spines, net.width, net.height)
+    assert len(leaves) == 6
+    pairs = net.pairs()
+    for lf in leaves:
+        sp = net.spines[lf.spine]
+        assert lf.pos[sp.base] == (0.0, 0.0)
+        # the leaf takes no room on its round's circle (N1 course contribution 0)
+        assert all(net.course.c[v] == 0 for v in sp.pos)
+        # second side: stitches on the other side of the stem chains at (s, -h); the three sc in the
+        # tip chain fanned round it at distance h, on distinct points
+        tip = [x for x in lf.stitches if any(a.get("part") == "base" and a["node"] in sp.tip for a in g.nodes[x]["into"])]
+        assert len(tip) == 3
+        c = sp.tip[0]
+        for x in tip:
+            d = math.hypot(lf.pos[x][0] - sp.pos[c][0], lf.pos[x][1] - sp.pos[c][1])
+            assert d == pytest.approx(net.height[x], abs=1e-12)
+        assert len({lf.pos[x] for x in tip}) == 3
+        for x in lf.stitches:
+            (a,) = g.nodes[x]["into"]
+            if a.get("part") == "base" and a["node"] in sp.stem:
+                assert lf.pos[x] == pytest.approx((sp.pos[a["node"]][0], -net.height[x]), abs=1e-12)
+            # every wale into a leaf is the stitch height
+            L, _, kind = pairs[(min(x, a["node"]), max(x, a["node"]))]
+            assert kind == 1 and L == pytest.approx(net.height[x], abs=1e-12)
+    assert set(legs) >= {x for lf in leaves for x in lf.stitches}
+
+
+@pytest.mark.parametrize("path", [FERN, FIXTURES_DIR / "extra" / "earlier" / "branched_snowflake.graph.json"]
+                         + [G.fixture_graph_path(n) for n in G.iter_fixture_names()])
+def test_no_leaves_without_a_second_side(path):
+    """Spines no later round works into on their other side are not leaves: N17 leaves them alone."""
+    net = build_network(G.load(path))
+    assert find_leaves(net.graph, net.spines, net.width, net.height) == ([], {})

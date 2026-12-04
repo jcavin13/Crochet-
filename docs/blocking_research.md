@@ -397,3 +397,96 @@ other pattern in data/corpus and spec/fixtures: identical; every other verdict u
   back to 8 evenly spaced (pre-existing).
 
 Sheet: `docs/feedback/2026-12-04-blocked-leaves-before-after.jpg`.
+
+## 10. Fifth pass (2026-12-04): leaf rest lengths in the network (SPEC_NOTES N17)
+
+Measured with the TypeScript solver (one machine; relaxed numbers differ slightly between CPUs).
+
+### Root cause
+
+E4b (§9) draws a leaf as a strip on both sides of its spine, but the spring network still measured
+the leaf with N1's round circles: (a) a stitch on the other side of a leaf chain, or worked back down
+the return stitches, got the cell between two circles as its wale — 1–4.3× its height (Kerzman 4.15,
+point star 4.27, white mat 2.41, cone star 2.52), with matching shears; (b) the leaf's own nodes
+(stem chains, return stitches) took their widths of the round's circumference, so the stitches the
+round makes *between* its leaves, and every wale onto them, were measured as if a leaf's length of
+circle lay between neighbours (point star Rnd 4 onto Rnd 3: 2.5 h; Kerzman Rnd 4 onto Rnd 3's spaces
+1.6 h; Kerzman's closing sc of Rnd 5/7: 2.6/4.1 h). Blocked, those springs were slack and the
+leaves tangled; at the same time the leaves pulled the pins in, so cone and point star stopped at
+s_min = 0.85 and their slack chains crumpled the centres.
+
+### The rule (N17)
+
+A leaf (a spine a later round works into on the other side of its chains) is laid out once, in the
+N5 frame, exactly as E4b draws it: the second side at (s, −h), stitches worked back down the first
+side on top of it at (s, t + h), stitches into a tip chain or the base along their normals, fans
+spread by E4b's Δ. Every spring between two nodes of one leaf takes its rest length from that
+layout (wale = stitch height, shear √(h² + pitch²), the second side's course = the chain pitch, as
+the return row); any other leg onto a leaf gets wale h and rectangle shears; course bends along a
+run of leaf stitches get course stiffness. The leaf's own nodes take no length of their round's
+course (N1 c = 0), as E4b (a) already drew it. TS and lab agree (springs: same pairs, max |ΔL|
+4.5e-14 mm on the five leaf patterns; reference embedding 1.4e-13 mm).
+
+### Networks changed (hash of nodes, springs, rest lengths, stiffness, slack over every pattern in
+`data/corpus/**` and `spec/fixtures/**`, 126 files): exactly the patterns with leaves —
+`vintage-beeton-doyley-cone-star-7`, `vintage-beeton-doyley-point-star-6`,
+`vintage-kerzman-leaf-rosette-8`, `vintage-white-mat-leaves-8` (and their copies
+`spec/fixtures/extra/blocking/vintage_cone_star_7`, `vintage_mat_leaves_8`), and
+`spec/fixtures/extra/earlier/pointed_leaves`. Every other network, the snowflake references
+(`snowflake_fern`, `snowflake_lacy`, `branched_snowflake`: spines, no leaves) included, is
+byte-identical; all committed `*.network.json` files are unchanged. New references:
+`spec/fixtures/extra/blocking/vintage_cone_star_7.network.json`, `vintage_mat_leaves_8.network.json`
+(full spring lists, written by `export_network`, checked by `--check` and network.test.ts). The
+reference embedding changed only for Kerzman (up to 3.8 mm: E4b's course coordinate reads the
+course rest lengths) and point star (0.02 mm); cone star and white mat embeddings and pins are
+unchanged (the two blocking records only changed their tolerant numbers).
+
+### Numbers (verdict, needed stretch, pin-out size s, worst judged course crossing; t1 10 %, fold 20 %)
+
+| piece | before | after |
+|---|---|---|
+| Kerzman leaf rosette 8 | blocks flat 9.2 %, s 0.87, 12.1 % (Rnd 7) | **blocks flat 6.4 %**, s 0.98 (natural), 2.5 % (Rnd 5) |
+| White mat leaves 8 | blocks flat 1.2 %, s 0.85 (min), 0 % | blocks flat 1.2 %, s 0.85 (min), 0 % |
+| Beeton cone star 7 | blocks flat 1.1 %, s 0.85 (min), 2.9 % | **blocks flat 0.7 %, s 0.88 (natural)**, 0 % |
+| Beeton point star 6 | blocks flat 1.5 %, s 0.85 (min), 13.5 % (Rnd 5) | **blocks flat 0.8 %, s 0.97 (natural)**, 8.4 % (Rnd 5) |
+| pointed_leaves (notation example) | blocks flat 5.7 %, s 0.85, 14.7 % | blocks flat 1.4 %, s 0.85, 2.9 % |
+
+Kerzman's needed stretch is Rnd 2's course (+6.4 %; the 16-sc round between the bunched ring round
+and the leaf tiers), not a leaf; margin to the 10 % line is now 3.6 points (was 0.8) — still under the
+5 points the reference fixtures ask for, so it stays out of them. The white mat's Rnd 1 (16 sc in a
+ch-6 ring, a ring round: reported, not judged) now shows 2 of 15 segments crossing (was 0).
+In the free 3D sim (P1, a tendency, not a verdict) the four corpus leaf pieces stay in disagreement
+with the count rule; Kerzman's free shape reads cup (A 0.69) instead of ruffle (A 0.50); agreement
+stays 12 of 48 (`docs/sim_corpus_report.md`, regenerated). Every other corpus and fixture verdict,
+needed stretch and s is unchanged (all 32 vintage single
+pieces flat or firm; teaching cup / ruffle / hyperbolic / cone / sphere: will not; projects as
+before). No threshold or constant moved.
+
+### "Slack chains at s 0.85" (cone star, point star)
+
+The same cause: with the leaves measured as strips, both now pin at their natural size (cone 0.88,
+point star 0.97) and their centres open (sheet). The white mat still stops at s_min: with s_min 0.6
+its natural size is 0.78 (0.775 before). What holds it out is the `ch 1` round each leaf point (Rnds
+4 and 6), stretched +22 % even at 0.78 (+53 % before N17): the leaf layout stands the last stitch on
+each side perpendicular to the midrib, ~2 h_dc ≈ 9 mm apart across the tip, where the chain joining
+them is ~4 mm; in the work those stitches lean in round the point. A tip rule (stitches next to the
+tip fanned like a run on one anchor) would cure it but moves the E4b embedding too; not done.
+
+### Picot rosette 6 (now a circle, not a hexagon)
+
+Network unchanged (no leaves). Blocked it is not a tangle: blocks flat 2.7 %, s 0.85 (min), no
+course crossings. It reads as six triangular fans round a hexagonal centre: Rnd 4's 12 dc + 3 picots
+over each `ch 11` loop of Rnd 3 lie as a sheared triangle (the loop pulled into a narrow V), all six
+turned the same way (a slight pinwheel), and Rnd 4's ch-2 spaces between the fans are 15 % slack
+(pinned at the minimum: the general P7 case, natural size below 0.85).
+
+### What still looks wrong (sheet `docs/feedback/2026-12-04-blocked-leaf-network-before-after.jpg`)
+
+- Kerzman: the two tiers of leaves overlap (correct: the back tier stands behind the front one) and
+  read as a dense disc; the 120-dc Rnd 9 is a stiff band with a visible gap inside it at a few leaf
+  tips; the centre ring round is bunched (not judged).
+- White mat: the leaves radiate but lean into a pinwheel and overlap their neighbours; the centre ring
+  round is bunched; pinned at 85 % (above).
+- Cone star: Rnd 2's five-dc groups zigzag between the leaf bases.
+- Point star: the Rnd 5 shells (7 stitches on a ch-5 loop) are still crowded in the valleys between
+  points — those wales are 1–2.3 h from N1's fan-on-loop cells (pre-existing, not a leaf rule).
