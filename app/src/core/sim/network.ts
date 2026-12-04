@@ -14,7 +14,7 @@ import { borderLists } from '../graph/targets';
 import { simConfig as defaultConfig, type ParamSet, type SimConfig } from '../params';
 import { hyp, sq } from './lbfgs';
 import { dsin, npMean } from './detmath';
-import { armBases, findPointedLoops, findSpines, type PointedLoop, type Spine } from './spine';
+import { armBases, findLeaves, findPointedLoops, findSpines, type PointedLoop, type Spine } from './spine';
 import { buildOutline, type Outline } from './outline';
 import { buildProjectNetwork, type ProjectNet } from './project';
 
@@ -411,6 +411,12 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
   const G = cg.group;
   const seam = (a: number, b: number) => counting[a] && counting[b] && G[a] !== G[b] && ref.has(b, a);
 
+  // N5 spines and N17 leaves (a spine a later round works into on the other side of its chains)
+  const spines = findSpines(g, w, h, param(params, 'ch', 'width'));
+  const lv = findLeaves(g, spines, w, h);
+  // N17: a leg into the other side of a leaf chain or into a leaf's return stitch
+  const leafLeg = (i: number, p: number) => lv.leafLegs.get(i)?.has(p) === true;
+
   const gi: number[] = [], gj: number[] = [], gL: number[] = [], gk: number[] = [], gt: number[] = [];
   const push = (a: number, b: number, L: number, k: number, t: number) => { gi.push(a); gj.push(b); gL.push(L); gk.push(k); gt.push(t); };
   const kc = cfg.k_course, kw = cfg.k_wale, ks = cfg.k_shear, kb = cfg.k_bend;
@@ -425,6 +431,7 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
     for (const p of anchors[i]) {
       let L: number;
       if (virtualSpace.has(p)) L = Math.max(h[i], ringLen.get(p) ?? 0);
+      else if (leafLeg(i, p)) L = h[i];                   // N17: it stands on the chain / the stitch
       else L = ref.has(i, p) ? ref.cell(i, p, h[i]) : h[i];
       push(i, p, L, kw * sWale[i], WALE);
     }
@@ -435,7 +442,7 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
       if (a >= n || chspChain[a]) continue;              // N4
       for (const nb of [a - 1, a + 1]) {
         if (nb >= 0 && nb < n && prounds[nb] === prounds[a] && nb !== i && !(tchChain[nb] || chspChain[nb])) {
-          const L = ref.has(i, a) && G[nb] === G[a] ? ref.cell(i, nb, h[i]) : hyp(h[i], Lc(a, nb));
+          const L = ref.has(i, a) && G[nb] === G[a] && !leafLeg(i, a) ? ref.cell(i, nb, h[i]) : hyp(h[i], Lc(a, nb));
           push(i, nb, L, ks * sWale[i], SHEAR);
         }
       }
@@ -470,7 +477,6 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
 
   // N5: every spring between two nodes of one spine takes its rest length from the spine's flat
   // reference layout; course bends along the stem and along the return row get course stiffness
-  const spines = findSpines(g, w, h, param(params, 'ch', 'width'));
   if (spines.length) {
     const owner = new Map<number, number>();
     const stem = new Set<number>(), ret = new Set<number>();
@@ -489,6 +495,30 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
         const lo = Math.min(a, b);
         const trip = [lo, lo + 1, lo + 2];
         if (trip.every((v) => stem.has(v)) || trip.every((v) => ret.has(v))) gk[idx] = kc * Math.min(sCourse[lo], sCourse[lo + 1], sCourse[lo + 2]);
+      }
+    }
+  }
+
+  // N17: a leaf is a strip of fabric on both sides of its midrib: every spring between two nodes of
+  // one leaf (its spine and its leaf stitches) takes its rest length from the leaf layout, and course
+  // bends along a run of leaf stitches get course stiffness, as along the return row (N5)
+  if (lv.leaves.length) {
+    const lown = new Map<number, number>();
+    const stitchOf = new Map<number, number>();
+    lv.leaves.forEach((lf, li) => {
+      for (const v of lf.pos.keys()) lown.set(v, li);
+      for (const v of lf.stitches) stitchOf.set(v, li);
+    });
+    for (let idx = 0; idx < gi.length; idx++) {
+      const a = gi[idx], b = gj[idx];
+      const la = lown.get(a), lb = lown.get(b);
+      if (la === undefined || la !== lb) continue;
+      const lf = lv.leaves[la];
+      const pa = lf.pos.get(a)!, pb = lf.pos.get(b)!;
+      gL[idx] = hyp(pa[0] - pb[0], pa[1] - pb[1]);
+      if (gt[idx] === BEND_COURSE) {
+        const lo = Math.min(a, b);
+        if (stitchOf.get(lo) === la && stitchOf.get(lo + 1) === la && stitchOf.get(lo + 2) === la) gk[idx] = kc * Math.min(sCourse[lo], sCourse[lo + 1], sCourse[lo + 2]);
       }
     }
   }

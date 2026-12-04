@@ -249,3 +249,146 @@ function layout(g: Graph, sp: Spine, h: ArrayLike<number>, wCh: number, Lc: (a: 
     run++;
   }
 }
+
+/**
+ * Leaves (lab/SPEC_NOTES.md N17; the network side of physics.md §7 E4b). A *leaf* is a spine (N5) a
+ * later round works into on the other side of its stem or tip chains (`{node, part: "base"}`,
+ * notation.md §3.13). A *leaf stitch* is a node of a later round than the leaf whose legs (at least
+ * one, none into a space) all go into that one leaf: into the other side of a stem or tip chain,
+ * into a return stitch, or into its base. Each leaf stitch stands its height h out from its anchors in the spine frame,
+ * along their outward normals — the other side of a stem chain (0, −1); a tip chain away from the
+ * last stem chain ((s − s_q, t)/|·|, (1, 0) when that is 0); a return stitch away from the midrib
+ * (0, sgn t); the stitch the leaf stands on (its base, at the origin; a plain leg) beside it on the
+ * second side (0, −1) — at the mean over its legs; a run of consecutive nodes of one round worked into the
+ * same anchors is fanned: the j-th of m has its normals turned by (j − (m − 1)/2)·Δ,
+ * Δ = min(w/h, π/m) (exactly E4b's placement in the leaf frame).
+ */
+export interface Leaf {
+  /** index of the leaf's spine in the spines list */
+  spine: number;
+  /** the spine's layout plus its leaf stitches, node → [s, t] */
+  pos: Map<number, [number, number]>;
+  /** leaf stitches in increasing id */
+  stitches: number[];
+}
+
+export interface Leaves {
+  leaves: Leaf[];
+  /** per node of a later round: the anchors (node ids) it works into a leaf by (other side of a leaf chain, or a leaf's return stitch) */
+  leafLegs: Map<number, Set<number>>;
+}
+
+export function findLeaves(g: Graph, spines: Spine[], w: ArrayLike<number>, h: ArrayLike<number>): Leaves {
+  const out: Leaves = { leaves: [], leafLegs: new Map() };
+  const owner = new Map<number, number>();
+  spines.forEach((sp, k) => { for (const c of sp.stem) owner.set(c, k); for (const c of sp.tip) owner.set(c, k); });
+  if (!owner.size) return out;
+  const isLeaf = new Set<number>();
+  for (const nd of g.nodes) {
+    for (const a of nd.into) {
+      if (!('node' in a) || a.part !== 'base') continue;
+      const k = owner.get(a.node);
+      if (k !== undefined && nd.round > g.nodes[a.node].round) isLeaf.add(k);
+    }
+  }
+  if (!isLeaf.size) return out;
+  const ks = [...isLeaf].sort((a, b) => a - b);
+  const chain = new Map<number, number>(), ret = new Map<number, number>(), base = new Map<number, number>();
+  for (const k of ks) {
+    for (const c of spines[k].stem) chain.set(c, k);
+    for (const c of spines[k].tip) chain.set(c, k);
+    for (const r of spines[k].ret) ret.set(r, k);
+    base.set(spines[k].base, k);
+  }
+  // a stitch of the leaf's round worked into its base (a spiral round closing on it) stands there too:
+  // a later stitch on it stands its height above it (wale h, rectangle shears), off the layout
+  const near = new Map<number, number>();
+  for (const nd of g.nodes) {
+    if (chain.has(nd.id) || ret.has(nd.id) || base.has(nd.id)) continue;
+    for (const a of nd.into) {
+      const k = 'node' in a && !a.part ? base.get(a.node) : undefined;
+      if (k !== undefined && nd.round === g.nodes[spines[k].stem[0]].round) { near.set(nd.id, k); break; }
+    }
+  }
+  const posOf = (k: number, c: number): [number, number] => spines[k].pos.get(c) ?? [0, 0];   // the base: the origin
+  const round0 = (k: number) => g.nodes[spines[k].stem[0]].round;
+  // per node: its leaf and, per leg, [anchor, s, t, nx, ny] in the spine frame (null: not a leaf stitch)
+  const at = new Map<number, { k: number; legs: [number, number, number, number, number][] }>();
+  for (const nd of g.nodes) {
+    const i = nd.id;
+    let k = -1, ok = nd.into.length > 0;
+    const legs: [number, number, number, number, number][] = [];
+    for (const a of nd.into) {
+      if (!('node' in a)) { ok = false; continue; }
+      const c = a.node;
+      let kk: number | undefined, nx = 0, ny = 0;
+      if (a.part === 'base' && (kk = chain.get(c)) !== undefined) {
+        const sp = spines[kk];
+        if (sp.stem.includes(c)) { nx = 0; ny = -1; } else {
+          const [s, t] = sp.pos.get(c)!;
+          const sq = sp.pos.get(sp.stem[sp.stem.length - 1])![0];
+          const d = Math.sqrt((s - sq) * (s - sq) + t * t);
+          if (d > 1e-9) { nx = (s - sq) / d; ny = t / d; } else { nx = 1; ny = 0; }
+        }
+      } else if ((kk = ret.get(c)) !== undefined) {
+        ny = spines[kk].pos.get(c)![1] < 0 ? -1 : 1;
+      } else if (!a.part && (kk = base.get(c)) !== undefined) {
+        ny = -1;   // the stitch the leaf stands on: beside it, on the second side
+      } else if (!a.part && (kk = near.get(c)) !== undefined) {
+        if (nd.round > round0(kk)) {
+          const ll = out.leafLegs.get(i) ?? new Set<number>();
+          ll.add(c);
+          out.leafLegs.set(i, ll);
+        }
+        ok = false; continue;
+      } else { ok = false; continue; }
+      if (nd.round <= round0(kk)) { ok = false; continue; }
+      const ll = out.leafLegs.get(i) ?? new Set<number>();
+      ll.add(c);
+      out.leafLegs.set(i, ll);
+      if (k >= 0 && kk !== k) ok = false;
+      k = kk;
+      const [s, t] = posOf(kk, c);
+      legs.push([c, s, t, nx, ny]);
+    }
+    if (ok && k >= 0) at.set(i, { k, legs });
+  }
+  const byK = new Map<number, Leaf>();
+  for (const k of ks) {
+    const lf: Leaf = { spine: k, pos: new Map(spines[k].pos), stitches: [] };
+    lf.pos.set(spines[k].base, [0, 0]);
+    byK.set(k, lf);
+    out.leaves.push(lf);
+  }
+  const sig = (i: number) => at.get(i)!.legs.map((x) => x[0]).join(',');
+  const n = g.nodes.length;
+  let i = 0;
+  while (i < n) {
+    const li = at.get(i);
+    if (!li) { i++; continue; }
+    const run = [i];
+    while (i + run.length < n) {
+      const j = i + run.length;
+      const lj = at.get(j);
+      if (!lj || lj.k !== li.k || g.nodes[j].round !== g.nodes[i].round || sig(j) !== sig(i)) break;
+      run.push(j);
+    }
+    const lf = byK.get(li.k)!;
+    const m = run.length;
+    run.forEach((x, jx) => {
+      const hx = h[x];
+      const d = m > 1 ? Math.min(hx > 0 ? w[x] / hx : Math.PI / m, Math.PI / m) : 0;
+      const ang = (jx - (m - 1) / 2) * d;
+      const ca = dcos(ang), sa = dsin(ang);
+      let ls = 0, lt = 0;
+      for (const [, s, t, nx, ny] of li.legs) {
+        ls += s + hx * (ca * nx - sa * ny);
+        lt += t + hx * (sa * nx + ca * ny);
+      }
+      lf.pos.set(x, [ls / li.legs.length, lt / li.legs.length]);
+      lf.stitches.push(x);
+    });
+    i += m;
+  }
+  return out;
+}
