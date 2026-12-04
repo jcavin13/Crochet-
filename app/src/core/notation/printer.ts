@@ -137,7 +137,7 @@ class Printer {
         return s;
       }
       case 'skip':
-        return `${skipWord(this.terms)} ${it.n} ${this.unit(it.unit, it.n)}`;
+        return `${skipWord(this.terms)} ${it.n} ${this.unit(it.unit, it.n)}${it.round?.kind === 'of' ? ` of ${it.round.row ? 'Row' : 'Rnd'} ${it.round.n}` : ''}`;
       case 'join':
         return it.target ? `join with ${this.n('slst')} ${this.target(it.target)}` : 'join';
       case 'ringJoin':

@@ -876,7 +876,18 @@ class RoundParser {
     if (u) { unit = u; sawSomething = true; }
     if (!sawSomething) this.fail('what to skip, as in "sk 2" or "sk next ch-3 sp"');
     if (unit.kind === 'any') this.fail('a stitch, space or chain to skip');
-    return { kind: 'skip', n, unit, span: this.spanFrom(start) };
+    const item: SkipItem = { kind: 'skip', n, unit, span: this.spanFrom(start) };
+    // "sk next st of Rnd 1": on that round's own cursor (notation.md 3.13)
+    const ref = this.tryRoundRef();
+    if (ref?.kind === 'below') {
+      this.err('E_SYNTAX', `a skip cannot go "${ref.n} ${ref.row ? 'rows' : 'rnds'} below" — name the round instead, as in "sk next st of Rnd 1".`, ref.span);
+      throw new ParseError();
+    }
+    if (ref) {
+      item.round = ref;
+      item.span = this.spanFrom(start);
+    }
+    return item;
   }
 
   /** ring-forming tail: "to form ring", "into ring", "to make ring". Returns tokens consumed or 0. */

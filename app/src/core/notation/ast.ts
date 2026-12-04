@@ -152,6 +152,8 @@ export interface SkipItem {
   kind: 'skip';
   n: number;
   unit: Unit;
+  /** `sk next st of Rnd 1`: skipped on that round's own cursor (notation.md 3.13) */
+  round?: RoundRef;
   span: Span;
 }
 
