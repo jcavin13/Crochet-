@@ -188,8 +188,10 @@ export interface AssemblyPlan {
   kind: 'rows-then-columns' | 'strips' | 'spiral' | 'jayg' | 'cord' | 'none';
   /** 1-based number per slot id (0 = not in the plan) */
   order: number[];
-  /** numbered steps in words */
+  /** numbered steps in words, one per row / motif (the detailed reference) */
   steps: string[];
+  /** the same, identical steps compressed ("Rows 1–10: …"), exceptions kept explicit */
+  summary: string[];
   jayg?: JaygEntry[];
   /** arrows for the overlay: from a finished neighbour to the motif joined to it */
   arrows: { from: number; to: number }[];
@@ -220,11 +222,12 @@ export function assemblyPlan(method: JoinMethodDef, slots: Slot[], contacts: Lay
     (nbrs.get(c.a) ?? nbrs.set(c.a, []).get(c.a)!).push({ to: c.b, side: c.sideA });
     (nbrs.get(c.b) ?? nbrs.set(c.b, []).get(c.b)!).push({ to: c.a, side: c.sideB });
   }
-  if (method.kind === 'none') return { kind: 'none', order, steps: ['The pieces are used separately: nothing to join.'], arrows: [] };
+  if (method.kind === 'none') { const steps = ['The pieces are used separately: nothing to join.']; return { kind: 'none', order, steps, summary: steps, arrows: [] }; }
   if (method.kind === 'cord') {
     const seq = active.slice().sort((a, b) => a.cx - b.cx);
     seq.forEach((s, i) => { order[s.id] = i + 1; });
-    return { kind: 'cord', order, arrows: [], steps: [`Make ${seq.length} pennants and weave in the ends.`, 'Chain 30 for the tie.', `Work along the top of pennant 1, then chain the gap, and repeat for pennants 2 to ${seq.length}, left to right.`, 'Chain 30 for the other tie; fasten off.'] };
+    const steps = [`Make ${seq.length} pennants and weave in the ends.`, 'Chain 30 for the tie.', `Work along the top of pennant 1, then chain the gap, and repeat for pennants 2 to ${seq.length}, left to right.`, 'Chain 30 for the other tie; fasten off.'];
+    return { kind: 'cord', order, arrows: [], steps, summary: steps };
   }
   if (method.kind === 'jayg') {
     // serpentine through the rows, always continuing with a motif that touches a finished one
@@ -258,7 +261,7 @@ export function assemblyPlan(method: JoinMethodDef, slots: Slot[], contacts: Lay
         ? `Motif ${e.n}: work it completely${e.n === 1 ? ' (the first motif)' : ' (starts a new piece)'}.`
         : `Motif ${e.n}: join on the last round along its ${sides.join(' and ')} side${sides.length > 1 ? 's' : ''} to motif${e.joins.length > 1 ? 's' : ''} ${[...new Set(e.joins.map((j) => order[j.to]))].join(', ')}.`;
     });
-    return { kind: 'jayg', order, steps, jayg: entries, arrows };
+    return { kind: 'jayg', order, steps, summary: jaygSummary(entries, slots), jayg: entries, arrows };
   }
   if (style === 'spiral') {
     const cx = active.reduce((a, s) => a + s.cx, 0) / Math.max(1, active.length), cy = active.reduce((a, s) => a + s.cy, 0) / Math.max(1, active.length);
@@ -269,22 +272,117 @@ export function assemblyPlan(method: JoinMethodDef, slots: Slot[], contacts: Lay
       const n = seq.filter((s) => s.ring === r);
       return r === rings[0] ? `Centre: motif${n.length > 1 ? 's' : ''} ${n.map((s) => order[s.id]).join(', ')}${n.length > 1 ? ', joined to each other' : ''}.` : `Ring ${r}: join motifs ${order[n[0].id]}–${order[n[n.length - 1].id]} round the piece, each to the ring inside it and to the motif before it.`;
     });
-    return { kind: 'spiral', order, steps, arrows: [] };
+    return { kind: 'spiral', order, steps, summary: steps, arrows: [] };
   }
   const rows = rowsOf(active);
   let k = 0;
   for (const r of rows) for (const s of r) order[s.id] = ++k;
   const steps: string[] = [];
   const word = style === 'strips' ? 'strip' : 'row';
+  const inRow = rows.map((r) => contacts.filter((c) => r.some((s) => s.id === c.a) && r.some((s) => s.id === c.b)).length);
   rows.forEach((r, i) => {
-    const inner = contacts.filter((c) => r.some((s) => s.id === c.a) && r.some((s) => s.id === c.b)).length;
-    steps.push(`Row ${i + 1}: join motifs ${order[r[0].id]}–${order[r[r.length - 1].id]} into a ${word}${inner ? ` (${inner} seam${inner === 1 ? '' : 's'})` : ''}.`);
+    const inner = inRow[i];
+    steps.push(`${cap(word)} ${i + 1}: join motifs ${order[r[0].id]}–${order[r[r.length - 1].id]} into a ${word}${inner ? ` (${inner} seam${inner === 1 ? '' : 's'})` : ''}.`);
   });
+  const between: number[] = [];
   for (let i = 1; i < rows.length; i++) {
-    const between = contacts.filter((c) => (rows[i - 1].some((s) => s.id === c.a) && rows[i].some((s) => s.id === c.b)) || (rows[i].some((s) => s.id === c.a) && rows[i - 1].some((s) => s.id === c.b))).length;
-    steps.push(`Join ${word} ${i + 1} to ${word} ${i}${between ? ` along one long ${style === 'strips' ? 'zig-zag ' : ''}seam (${between} motif side${between === 1 ? '' : 's'})` : ''}${method.kind === 'sewn' ? ', carrying the yarn across each corner junction' : ''}.`);
+    between.push(contacts.filter((c) => (rows[i - 1].some((s) => s.id === c.a) && rows[i].some((s) => s.id === c.b)) || (rows[i].some((s) => s.id === c.a) && rows[i - 1].some((s) => s.id === c.b))).length);
+    const b = between[i - 1];
+    steps.push(`Join ${word} ${i + 1} to ${word} ${i}${b ? ` along one long ${style === 'strips' ? 'zig-zag ' : ''}seam (${b} motif side${b === 1 ? '' : 's'})` : ''}${method.kind === 'sewn' ? ', carrying the yarn across each corner junction' : ''}.`);
   }
-  return { kind: style === 'strips' ? 'strips' : 'rows-then-columns', order, steps, arrows: [] };
+  // compressed: runs of identical rows, then runs of identical long seams
+  const summary: string[] = [];
+  for (const run of runs(rows.map((r, i) => `${r.length}|${inRow[i]}`))) {
+    const r = rows[run.from], inner = inRow[run.from];
+    const seams = inner ? ` (${inner} seam${inner === 1 ? '' : 's'}${run.to > run.from ? ` per ${word}` : ''})` : '';
+    const nums = `motifs ${order[rows[run.from][0].id]}–${order[rows[run.to][rows[run.to].length - 1].id]}`;
+    summary.push(run.to > run.from
+      ? `${cap(word)}s ${run.from + 1}–${run.to + 1}: join the ${r.length} motifs of each ${word} ${style === 'strips' ? 'end to end' : 'left to right'}${seams} — ${nums}.`
+      : `${cap(word)} ${run.from + 1}: join the ${r.length} motif${r.length === 1 ? '' : 's'} ${style === 'strips' ? 'end to end' : 'left to right'}${seams} — ${nums}.`);
+  }
+  for (const run of runs(between.map(String))) {
+    const b = between[run.from];
+    const what = b ? ` along one long ${style === 'strips' ? 'zig-zag ' : ''}seam${run.to > run.from ? ' each' : ''} (${b} motif side${b === 1 ? '' : 's'})` : '';
+    const carry = method.kind === 'sewn' ? ', carrying the yarn across each corner junction' : '';
+    summary.push(run.to > run.from
+      ? `Then join ${word} ${run.from + 2} to ${word} ${run.from + 1}, ${word} ${run.from + 3} to ${run.from + 2}${run.to > run.from + 1 ? `, … ${word} ${run.to + 2} to ${run.to + 1}` : ''}${what}${carry} — ${run.to - run.from + 1} long seams.`
+      : `Join ${word} ${run.from + 2} to ${word} ${run.from + 1}${what}${carry}.`);
+  }
+  return { kind: style === 'strips' ? 'strips' : 'rows-then-columns', order, steps, summary, arrows: [] };
+}
+
+const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
+
+/** Runs of equal consecutive keys. */
+function runs(keys: string[]): { from: number; to: number }[] {
+  const out: { from: number; to: number }[] = [];
+  keys.forEach((k, i) => { const last = out[out.length - 1]; if (last && keys[last.to] === k) last.to = i; else out.push({ from: i, to: i }); });
+  return out;
+}
+
+/** "2–8, 10, 12–14" (long lists cut short with a count). */
+export function numberRanges(nums: number[], max = 6): string {
+  const s = [...new Set(nums)].sort((a, b) => a - b);
+  const parts: string[] = [];
+  for (let i = 0; i < s.length; i++) {
+    let j = i;
+    while (j + 1 < s.length && s[j + 1] === s[j] + 1) j++;
+    parts.push(j > i ? `${s[i]}–${s[j]}` : String(s[i]));
+    i = j;
+  }
+  return parts.length > max ? `${parts.slice(0, max - 1).join(', ')}, … ${parts[parts.length - 1]}` : parts.join(', ');
+}
+
+/**
+ * JAYG steps grouped by how many sides each motif joins: the first motif (and any that start a
+ * new piece), first-row motifs (one side, to the motif before), the first motif of each later row
+ * (one side, to the row before), interior motifs (two or more sides) — with counts and numbers.
+ */
+function jaygSummary(entries: JaygEntry[], slots: Slot[]): string[] {
+  const out: string[] = [];
+  const by = new Map(slots.map((s) => [s.id, s]));
+  const firstRow = Math.min(...entries.map((e) => by.get(e.slot)?.row ?? 0));
+  const groups = new Map<string, { label: string; ns: number[]; sides: string[]; joins: number; variants: Map<string, number> }>();
+  for (const e of entries) {
+    const s = by.get(e.slot);
+    const sides = [...new Set(e.joins.map((j) => j.name))].sort();
+    const rowsOfJoins = new Set(e.joins.map((j) => by.get(j.to)?.row));
+    let label: string;
+    if (!e.joins.length) label = e.n === 1 ? 'first' : 'new';
+    else if (e.joins.length === 1 && s?.row === firstRow) label = 'row1';
+    else if (e.joins.length === 1 && !rowsOfJoins.has(s?.row)) label = 'rowstart';
+    else if (e.joins.length === 1) label = 'one';
+    else label = `many:${e.joins.length}`;
+    // interior motifs are one group whichever sides they join (serpentine rows alternate them)
+    const key = label.startsWith('many') ? label : `${label}|${sides.join('+')}`;
+    const g = groups.get(key) ?? { label, ns: [], sides, joins: e.joins.length, variants: new Map<string, number>() };
+    g.ns.push(e.n);
+    const v = sides.join(' and ');
+    g.variants.set(v, (g.variants.get(v) ?? 0) + 1);
+    groups.set(key, g);
+  }
+  const rank = (l: string) => (l === 'first' ? 0 : l === 'row1' ? 1 : l === 'rowstart' ? 2 : l === 'one' ? 3 : l.startsWith('many') ? 4 + Number(l.split(':')[1]) : 9);
+  const list = [...groups.values()].sort((a, b) => rank(a.label) - rank(b.label) || Math.min(...a.ns) - Math.min(...b.ns));
+  const side = (g: { sides: string[] }) => `${g.sides.join(' and ')} side${g.sides.length > 1 ? 's' : ''}`;
+  for (const g of list) {
+    const c = g.ns.length;
+    const nums = numberRanges(g.ns);
+    const who = c === 1 ? `Motif ${nums}` : `${c} motifs (${nums})`;
+    switch (g.label) {
+      case 'first': out.push(`Motif 1, the corner motif: work it completely.`); break;
+      case 'new': out.push(`${who}: work completely — each starts a new piece.`); break;
+      case 'row1': out.push(`First row — ${who}: join on the last round along the ${side(g)} to the motif before.`); break;
+      case 'rowstart': out.push(`First motif of each later row — ${who}: join along the ${side(g)} to the row before.`); break;
+      case 'one': out.push(`${who}: join along the ${side(g)} (1 side).`); break;
+      default: {
+        const vs = [...g.variants.entries()];
+        out.push(vs.length === 1
+          ? `Interior — ${who}: join along the ${vs[0][0]} sides (${g.joins} sides each).`
+          : `Interior — ${who}: join ${g.joins} sides each, to the motif before and the row before — ${vs.map(([k, c]) => `${k}: ${c}`).join('; ')}.`);
+      }
+    }
+  }
+  return out;
 }
 
 /* ------------------------------------------------------------------ JAYG last round */

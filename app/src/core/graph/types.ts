@@ -72,6 +72,13 @@ export interface Node {
   chains?: number;
   /** Nodes produced by one compound (inc / shell / V-stitch) share a group id. */
   group?: { kind: GroupKind; id: number };
+  /**
+   * Working colour (a `meta.palette` key) from this node on, in working order (notation.md 3.10).
+   * Stored only on the node where the colour changes: a node without `color` is in the colour of
+   * the nearest earlier node that has one, or in the default yarn if none has. `colorOf(graph, id)`
+   * resolves it.
+   */
+  color?: string;
   src?: SrcSpan;
 }
 
@@ -104,11 +111,24 @@ export interface Round {
   src?: { line: number; endLine?: number };
 }
 
+/**
+ * Declared outline of the piece (`shape:` / `shape-from:` headers, notation.md 3.11), resolved by
+ * the compiler. n = 0: a circle (the corner detector is not consulted); n ≥ 3: an n-gon, whose
+ * corners the detector finds in guided mode; rect: a rectangle (four corners, not evenly spaced);
+ * from: index of the first polygon round (graph.rounds), when `shape-from:` names one.
+ */
+export interface ShapeDeclaration { n: number; rect?: boolean; from?: number }
+
 export interface Graph {
   nodes: Node[];
   spaces: Space[];
   rounds: Round[];
+  /** Optional: the declared outline (absent: the corner detector decides on its own). */
+  shape?: ShapeDeclaration;
 }
+
+/** One colour of the palette (`colors:` header, notation.md 3.10). */
+export interface PaletteColorEntry { key: string; name: string; hex?: string }
 
 export interface Meta {
   title: string;
@@ -123,9 +143,15 @@ export interface Meta {
   notes?: string;
   /**
    * Colour plan as written by the pattern (`colors:` header), e.g. "A Oatmeal #e8dcc8; B Sage
-   * #9caf88". Colour changes are not part of the stitch graph yet (notation.md 5).
+   * #9caf88". Colour changes are node `color` keys (notation.md 3.10); `palette` is this header parsed.
    */
   colors?: string;
+  /** The `colors:` header read as a palette, when it has the form "A Oatmeal #e9dfcc; B Sage #a3b18a". */
+  palette?: PaletteColorEntry[];
+  /** `shape:` header as written ("square", "polygon 7", "circle"); see graph.shape. */
+  shape?: string;
+  /** `shape-from:` header as written ("Rnd 4"). */
+  shapeFrom?: string;
   extra?: Record<string, string>;
 }
 
@@ -160,6 +186,10 @@ export type DiagnosticCode =
   | 'E_AFTER_FASTEN_OFF'
   | 'W_UNWORKED'
   | 'W_UNKNOWN_HEADER'
+  /** A colour key the `colors:` header does not list (notation.md 3.10). */
+  | 'E_UNKNOWN_COLOR'
+  /** `shape:` / `shape-from:` that do not fit the piece (notation.md 3.11). */
+  | 'W_SHAPE'
   | 'I_COUNT_UNVERIFIED'
   | 'I_REDUNDANT_TURN'
   /** Not in notation.md's list: the "info" for a trailing unworked turning chain in a row (3.3). */

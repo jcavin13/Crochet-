@@ -53,6 +53,7 @@ class Printer {
     if (L.kind === 'foundation') label = 'Foundation';
     else if (L.range) label = `${L.kind === 'row' ? 'Rows' : 'Rnds'} ${L.from}-${L.to}${L.parity ? ` (${L.parity})` : ''}`;
     else label = `${L.kind === 'row' ? 'Row' : 'Rnd'} ${L.from}`;
+    if (L.color) label += L.color.form === 'in' ? ` in ${L.color.key}` : ` (${L.color.key})`;
     let s = `${label}: ${this.items(r.items)}.`;
     if (r.count) s += ` ${this.count(r.count)}`;
     return s;
@@ -93,6 +94,8 @@ class Printer {
         return 'working along the other side of the chain';
       case 'fasten':
         return 'fasten off';
+      case 'color':
+        return it.form === 'change' ? `change to ${it.key}` : it.form === 'colour' || it.form === 'color' ? `${it.form} ${it.key}` : `${it.form} ${it.key}`;
       case 'group': {
         const close = it.bracket === '(' ? ')' : ']';
         let s = `${it.bracket}${this.items(it.items)}${close}`;

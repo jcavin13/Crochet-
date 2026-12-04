@@ -49,7 +49,7 @@ export const MOTIF_PRESETS: MotifPreset[] = [
   },
   {
     id: 'flower-hexagon', label: 'Flower in a hexagon', blurb: 'A six-petal flower (spokes, then rounded petals), framed by granny corners.',
-    spec: { v: 1, shape: 'hexagon', repeats: 6, title: 'Flower hexagon', palette: [...pal('sunset', 2), ...pal('oat', 3).slice(1)], colorPlan: { kind: 'centre-rings-edge' },
+    spec: { v: 1, shape: 'hexagon', repeats: 6, title: 'Flower hexagon', palette: [...pal('sunset', 2), ...pal('oat', 3).slice(1)].map((c, i) => ({ ...c, key: 'ABCDEFGH'[i] })), colorPlan: { kind: 'centre-rings-edge' },
       layers: [{ kind: 'spokes', params: { st: 'dc', ch: 4 } }, { kind: 'flower' }, { kind: 'loops' }, { kind: 'shape-granny' }, { kind: 'granny' }, { kind: 'edge' }] },
   },
   {

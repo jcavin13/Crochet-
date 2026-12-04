@@ -190,7 +190,8 @@ export function ProjectSheet({ plan, onClose }: { plan: LayoutPlan; onClose: () 
           <p className="small">{j.seams} seams, {(j.seamMm / 1000).toFixed(1)} m in all{j.pointJoins ? `, ${j.pointJoins} touch points` : ''}; joining colour {plan.colors[plan.spec.join.color]?.name ?? plan.spec.join.color}; about {Math.round(j.cost.meters * plan.spec.copies)} m of yarn.</p>
           {j.perSeam.map((s) => <p key={s.label} className="small"><b>{s.label}:</b> {s.text}</p>)}
           {j.jaygRounds.map((r) => <p key={r.design + r.sides} className="small"><b>Last round, {r.sides} joined side{r.sides > 1 ? 's' : ''}:</b> {r.text}</p>)}
-          <ol className="ml-steps small ml-steps--cols">{j.assembly.steps.map((s, i) => <li key={i}>{s}</li>)}</ol>
+          <ol className="ml-steps small">{(j.assembly.summary ?? j.assembly.steps).map((s, i) => <li key={i}>{s}</li>)}</ol>
+          <p className="small muted">The numbers on the layout are the order, motif by motif.</p>
         </section>
         {plan.border.enabled && (
           <section className="ml-sheet__sec">

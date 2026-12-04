@@ -44,6 +44,8 @@ export interface NodeRec {
   countsAs?: string;
   /** index of the corner group (in working order) the node belongs to */
   group?: number;
+  /** a decrease over several stitches (its legs go into different places) */
+  tog?: boolean;
 }
 
 export interface EngineRound {
@@ -174,8 +176,7 @@ export class MotifRound {
   }
 
   /** `ms` into the next target matching `u`. */
-  private solo = 0;
-  into(u: Unit, ms: MItem[], opts: { solo?: boolean } = {}) {
+  into(u: Unit, ms: MItem[]) {
     let k: number;
     if (u === 'ring') k = -2;
     else { k = this.find(u); this.cur = k + 1; }
@@ -183,8 +184,9 @@ export class MotifRound {
     this.makeInto(ms, k);
     const [one, many] = unitWords(u);
     const head = itemsHead(ms);
-    // `solo`: never merged with the run before it (a space was passed in between)
-    const key = `into:${JSON.stringify(u)}:${JSON.stringify(ms)}${opts.solo ? `#${++this.solo}` : ''}`;
+    // consecutive identical places merge ("dc in each of next 2 ch-1 sps"): a counted "next N" takes
+    // the next N targets of that unit in order (notation.md 3.3), exactly as the separate items would
+    const key = `into:${JSON.stringify(u)}:${JSON.stringify(ms)}`;
     if (u === 'ring') { this.seg(key, () => `${head} in ring`, true); return; }
     const single = ms.length === 1 && 'st' in ms[0] && ms[0].st.t !== 'cl' && ms[0].st.t !== 'puff' && ms[0].st.t !== 'pc' ? ms[0] : undefined;
     this.seg(key, (n) => (single
@@ -214,7 +216,7 @@ export class MotifRound {
     for (let i = 0; i < n; i++) { last = this.find('st'); this.cur = last + 1; }
     this.lastUsed = last;
     this.made = true;
-    this.push({ kind: 'st', type, into: last });
+    this.push({ kind: 'st', type, into: last, tog: true });
     this.seg(`tog:${type}${n}`, () => `${type}${n}tog`, true);
   }
 

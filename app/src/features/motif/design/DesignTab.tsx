@@ -5,7 +5,7 @@
 // match another motif); colours; the live preview (drawn motif or symbol chart) with a 3 × 3 peek;
 // results (flatness, symmetry, yarn per colour, pattern, half / quarter motifs, 3D); save / open.
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Badge, Button, Card, Icon, IconButton, Input, SegmentedControl, ShapeBadge, SplitPane, Toggle, toast } from '@/ui';
+import { Badge, Button, Card, Dialog, Icon, IconButton, Input, SegmentedControl, ShapeBadge, SplitPane, Toggle, toast } from '@/ui';
 import { useLibrary } from '@/store';
 import { paramsFile, type ParamSet } from '@/core/params';
 import {
@@ -39,9 +39,11 @@ export interface DesignTabProps {
   stale: boolean;
   params: ParamSet;
   onUseInLayout: () => void;
+  /** after an edit asked for by the Layout tab: save and return there */
+  onBackToLayout: () => void;
 }
 
-export function DesignTab({ state, setState, design, stale, params, onUseInLayout }: DesignTabProps) {
+export function DesignTab({ state, setState, design, stale, params, onUseInLayout, onBackToLayout }: DesignTabProps) {
   const [pane, setPane] = useState('design');
   const [selected, setSelected] = useState<number | null>(null);
   const [hist, setHist] = useState<History<MotifSpec>>(() => historyOf(state.spec));
@@ -85,55 +87,61 @@ export function DesignTab({ state, setState, design, stale, params, onUseInLayou
   const allFlat = design.flat;
   const across = 2 * design.edge.apothemMm;
 
+  const flatShape = allFlat ? 'flat' : design.rounds?.some((r) => r.class === 'cup') ? 'cup' : 'ruffle';
   const summary = (
     <div className="dz-summary" aria-live="polite">
-      <ShapeBadge shape={allFlat ? 'flat' : design.rounds?.some((r) => r.class === 'cup') ? 'cup' : 'ruffle'}>{allFlat ? 'Lies flat' : 'Not flat'}</ShapeBadge>
+      <ShapeBadge shape={flatShape}>{allFlat ? 'Lies flat' : 'Not flat'}</ShapeBadge>
       <span>{design.rounds?.length ?? 0} rnds</span>
       <span>{cm(across)} across</span>
       {stale && <Badge>updating…</Badge>}
     </div>
   );
+  const [sheet, setSheet] = useState<'shape' | 'presets' | null>(null);
+  const toPreview = () => { setPane('result'); window.scrollTo({ top: 0 }); };
+  const surprise = () => {
+    const seed = Math.floor(Math.random() * 1_000_000);
+    commit(randomMotif(seed, { shape: spec.shape, rounds: [4, 7] }), { seed });
+    setSelected(null);
+  };
+  const backBanner = state.returnTo && (
+    <div className="mo-back" role="status">
+      <Icon name="grid" size={18} />
+      <span className="small">Editing for the layout <b>“{state.returnTo.project}”</b>{state.targetNote ? <> — {state.targetNote}</> : '. Change what you need, then go back: the layout uses the updated motif.'}</span>
+      <Button size="sm" variant="primary" icon="chevron-left" onClick={onBackToLayout}>Back to layout</Button>
+    </div>
+  );
 
   const controls = (
-    <div className="dz-controls">
-      <button type="button" className="mo-mini" onClick={() => { setPane('result'); window.scrollTo({ top: 0 }); }} aria-label="Show the preview">
-        <MotifArt design={design} palette={palette} size={96} />
-        <span className="mo-mini__text"><strong>{design.title}</strong>{summary}<span className="small muted">{design.edge.sides ? `${design.edge.stitchesPerSide} ${design.edge.stitch} per side` : `${design.edge.stitchesPerSide} sts round`}</span></span>
-      </button>
-      <Card className="dz-card stack">
-        <div className="mo-shapes" role="radiogroup" aria-label="Shape">
-          {MOTIF_SHAPES.map((s) => (
-            <button key={s} type="button" role="radio" aria-checked={spec.shape === s} className="mo-shape" onClick={() => { if (s !== spec.shape) { commit(changeShape(spec, s)); setSelected(null); } }}>
-              <ShapeGlyph shape={s} />
-              <span>{SHAPE_LABEL[s]}</span>
-            </button>
-          ))}
-        </div>
-        <div className="mo-row">
-          <Button variant="primary" icon="sparkle" onClick={() => {
-            const seed = Math.floor(Math.random() * 1_000_000);
-            commit(randomMotif(seed, { shape: spec.shape, rounds: [4, 7] }), { seed });
-            setSelected(null);
-          }}>Surprise me</Button>
-          <span className="small muted">a new {SHAPE_LABEL[spec.shape].toLowerCase()} from a random seed — every round still solved to lie flat</span>
-        </div>
-        {n > 0 && (
-          <div className="mo-repeats small">
-            <span className="muted">Centre repeats</span>
-            {compatibleRepeats(n, spec.repeats ?? 8).slice(0, 5).sort((a, b) => a - b).map((m) => (
-              <button key={m} type="button" className="dz-toggle" aria-pressed={plan.m === m} onClick={() => commit({ ...spec, repeats: m })}>{m}</button>
-            ))}
-            <span className="muted">(a multiple of {n}, so the centre shares out over the sides)</span>
-          </div>
-        )}
-      </Card>
+    <div className="dz-controls mo-controls">
+      {backBanner}
+      {/* phones: a compact, sticky preview of the motif above the rounds */}
+      <div className="mo-mini" role="group" aria-label="Current motif">
+        <button type="button" className="mo-mini__art" onClick={toPreview} aria-label="Show the preview">
+          <MotifArt design={design} palette={palette} size={56} />
+        </button>
+        <span className="mo-mini__text">
+          <strong className="mo-mini__title">{design.title}</strong>
+          <span className="mo-mini__meta"><ShapeBadge shape={flatShape}>{allFlat ? 'flat' : 'not flat'}</ShapeBadge><span>{cm(across)}</span><span className="muted">{design.edge.sides ? `${design.edge.stitchesPerSide} ${design.edge.stitch}/side` : `${design.edge.stitchesPerSide} sts`}</span>{stale && <span className="muted">…</span>}</span>
+        </span>
+        <Button size="sm" variant="primary" onClick={toPreview}>Preview</Button>
+      </div>
 
-      <PresetGallery current={state.presetId} params={params} onPick={(id) => { const p = MOTIF_PRESETS.find((x) => x.id === id)!; commit(p.spec, { presetId: id, editingId: undefined }); setSelected(null); }} />
+      <div className="mo-head" role="toolbar" aria-label="Motif">
+        <button type="button" className="mo-head__btn" onClick={() => setSheet('shape')} aria-haspopup="dialog">
+          <ShapeGlyph shape={spec.shape} size={22} /><span>{SHAPE_LABEL[spec.shape]}</span><span aria-hidden="true" className="mo-head__caret">▾</span>
+        </button>
+        <button type="button" className="mo-head__btn" onClick={() => setSheet('presets')} aria-haspopup="dialog">
+          <Icon name="library" size={18} /><span>Presets</span>
+        </button>
+        <button type="button" className="mo-head__btn mo-head__btn--accent" onClick={surprise} title={`A new ${SHAPE_LABEL[spec.shape].toLowerCase()} from a random seed — every round still solved to lie flat`}>
+          <Icon name="sparkle" size={18} /><span>Surprise</span><span className="mo-wide"> me</span>
+        </button>
+      </div>
 
-      <Card className="dz-card">
+      <Card className="dz-card mo-rounds-card">
         <div className="dz-card__head">
           <span className="dz-label">Rounds</span>
-          <span className="small muted">centre out · tap one for its numbers</span>
+          <span className="small muted mo-rounds-hint">centre out · tap a round for its settings</span>
           <span className="spacer" />
           <div className="dz-undo" role="group" aria-label="History">
             <button type="button" className="dz-iconbtn" onClick={doUndo} disabled={!hist.past.length} aria-label="Undo" title="Undo (Ctrl+Z)"><UndoIcon /></button>
@@ -144,19 +152,41 @@ export function DesignTab({ state, setState, design, stale, params, onUseInLayou
         <AddRounds spec={spec} params={params} onAdd={(s) => { setLayers(insertLayer(spec.layers, s.at, s.add)); setSelected(s.at + s.add.length - 1); }} />
       </Card>
 
-      <SizeEdge state={state} design={design} params={params} saved={saved.motifs} onApply={(next, note) => commit(next, { targetNote: note || undefined })} onParams={(paramsId) => setState((s) => ({ ...s, paramsId }))} />
+      <SizeYarn state={state} design={design} saved={saved.motifs} params={params} onApply={(next, note) => commit(next, { targetNote: note || undefined })} onParams={(paramsId) => setState((s) => ({ ...s, paramsId }))} />
+
+      <EdgeCard state={state} design={design} params={params} saved={saved.motifs} onApply={(next, note) => commit(next, { targetNote: note || undefined })} />
 
       <Colours spec={spec} design={design} onChange={(next) => commit(next)} />
 
-      <div className="dz-jump">
-        {summary}
-        <Button variant="primary" onClick={() => { setPane('result'); window.scrollTo({ top: 0 }); }}>Preview <Icon name="chevron-right" size={18} /></Button>
-      </div>
+      <Dialog open={sheet === 'shape'} onClose={() => setSheet(null)} title="Shape" sheet className="mo-sheet">
+        <div className="mo-shapes" role="radiogroup" aria-label="Shape">
+          {MOTIF_SHAPES.map((sh) => (
+            <button key={sh} type="button" role="radio" aria-checked={spec.shape === sh} className="mo-shape" onClick={() => { if (sh !== spec.shape) { commit(changeShape(spec, sh)); setSelected(null); } setSheet(null); }}>
+              <ShapeGlyph shape={sh} />
+              <span>{SHAPE_LABEL[sh]}</span>
+            </button>
+          ))}
+        </div>
+        {n > 0 && (
+          <div className="mo-repeats small">
+            <span className="muted">Centre repeats</span>
+            {compatibleRepeats(n, spec.repeats ?? 8).slice(0, 5).sort((a, b) => a - b).map((m) => (
+              <button key={m} type="button" className="dz-toggle" aria-pressed={plan.m === m} onClick={() => commit({ ...spec, repeats: m })}>{m}</button>
+            ))}
+            <span className="muted">a multiple of {n}, so the centre shares out over the sides</span>
+          </div>
+        )}
+        <p className="small muted">Changing the shape keeps your rounds where they fit and re-solves them for the new corners.</p>
+      </Dialog>
+      <Dialog open={sheet === 'presets'} onClose={() => setSheet(null)} title="Presets — traditional motifs to start from" sheet className="mo-sheet">
+        <PresetGallery open={sheet === 'presets'} current={state.presetId} params={params} onPick={(id) => { const p = MOTIF_PRESETS.find((x) => x.id === id)!; commit(p.spec, { presetId: id, editingId: undefined }); setSelected(null); setSheet(null); }} />
+      </Dialog>
     </div>
   );
 
   const results = (
     <div className="dz-results" data-stale={stale}>
+      {backBanner}
       <Card className="dz-card mo-hero">
         <div className="dz-card__head">
           <span className="dz-label">{design.title}</span>
@@ -174,7 +204,9 @@ export function DesignTab({ state, setState, design, stale, params, onUseInLayou
 
       <div className="mo-actions">
         <Button variant="primary" icon="library" onClick={() => void saveMotif()}>{state.editingId ? 'Update in my motifs' : 'Save to my motifs'}</Button>
-        <Button icon="grid" onClick={() => onUseInLayout()}>Use in a layout →</Button>
+        {state.returnTo
+          ? <Button icon="grid" onClick={onBackToLayout}>Back to layout</Button>
+          : <Button icon="grid" onClick={() => onUseInLayout()}>Use in a layout →</Button>}
         <Button size="sm" icon="edit" onClick={() => open('editor')}>Editor</Button>
         <Button size="sm" icon="chart" onClick={() => open('chart')}>Chart</Button>
         <Button size="sm" icon="cube" onClick={() => open('sim')}>3D</Button>
@@ -221,7 +253,7 @@ export function DesignTab({ state, setState, design, stale, params, onUseInLayou
         <pre className="dz-code" tabIndex={0} aria-label="Generated notation">{design.text}</pre>
       </Card>
 
-      <PartsCard design={design} params={params} />
+      <PartsCard design={design} params={params} palette={palette} />
 
       <SimCard design={design} params={params} />
 
@@ -254,10 +286,9 @@ function printText(title: string, text: string) {
 /* ------------------------------------------------------------------ presets */
 
 const presetCache = new Map<string, MotifDesign>();
-function PresetGallery({ current, params, onPick }: { current?: string; params: ParamSet; onPick: (id: string) => void }) {
+function PresetGallery({ open, current, params, onPick }: { open: boolean; current?: string; params: ParamSet; onPick: (id: string) => void }) {
   const [, force] = useState(0);
-  const [open, setOpen] = useState(false);
-  // thumbnails are made one at a time after the page is up
+  // thumbnails are made one at a time once the sheet is open
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
@@ -273,20 +304,17 @@ function PresetGallery({ current, params, onPick }: { current?: string; params: 
     return () => { cancelled = true; clearTimeout(t); };
   }, [open, params]);
   return (
-    <details className="dz-card ui-card mo-presets-card" open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
-      <summary className="dz-label">Presets <span className="small muted">— traditional motifs to start from</span></summary>
-      <div className="mo-presets">
-        {MOTIF_PRESETS.map((p) => {
-          const d = presetCache.get(`${p.id}|${params.id}`);
-          return (
-            <button key={p.id} type="button" className="mo-preset" aria-pressed={current === p.id} onClick={() => onPick(p.id)} title={p.blurb}>
-              <span className="mo-preset__art">{d ? <MotifArt design={d} size={64} hints={false} /> : <ShapeGlyph shape={p.spec.shape} size={40} />}</span>
-              <span className="mo-preset__name">{p.label}</span>
-            </button>
-          );
-        })}
-      </div>
-    </details>
+    <div className="mo-presets">
+      {MOTIF_PRESETS.map((p) => {
+        const d = presetCache.get(`${p.id}|${params.id}`);
+        return (
+          <button key={p.id} type="button" className="mo-preset" aria-pressed={current === p.id} onClick={() => onPick(p.id)} title={p.blurb}>
+            <span className="mo-preset__art">{d ? <MotifArt design={d} size={64} /> : <ShapeGlyph shape={p.spec.shape} size={40} />}</span>
+            <span className="mo-preset__name">{p.label}</span>
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -324,6 +352,7 @@ function LayerList({ design, spec, params, palette, selected, onSelect, onLayers
                 <span className="dz-round__text">
                   <span className="dz-round__top">
                     <span className="dz-round__name">{info.label}</span>
+                    {main && <span className="mo-round__cm">{cm(main.acrossMm)}</span>}
                     {main && (main.loose ? <ShapeBadge shape="flat">loose loops</ShapeBadge> : <ShapeBadge shape={main.class === 'n/a' ? 'flat' : main.class} />)}
                     {ly.locked && <Badge tone="outline"><LockIcon size={12} /> locked</Badge>}
                   </span>
@@ -370,7 +399,7 @@ function LayerDetail({ i, spec, params, design, roundIndex, onLayers, onSelect }
   const set = (key: string, v: number | string | undefined) => onLayers(setLayerParam(spec.layers, i, key, v));
   return (
     <div className="dz-params">
-      <p className="dz-blurb">{info.blurb}{info.sides && n && !info.sides.includes(n) ? ` It grows too fast for a ${n}-sided motif and will ruffle.` : ''}</p>
+      <p className="dz-blurb">{info.blurb.replace(/`/g, "")}{info.sides && n && !info.sides.includes(n) ? ` It grows too fast for a ${n}-sided motif and will ruffle.` : ''}</p>
       <div className="dz-detail__tools" role="group" aria-label="Round tools">
         <IconButton icon="chevron-left" className="dz-up" label="Move inwards" disabled={i < 1} onClick={() => { onLayers(moveLayer(spec.layers, i, -1)); onSelect(i - 1); }} />
         <IconButton icon="chevron-right" className="dz-down" label="Move outwards" disabled={i >= spec.layers.length - 1} onClick={() => { onLayers(moveLayer(spec.layers, i, 1)); onSelect(i + 1); }} />
@@ -485,29 +514,34 @@ function EdgeReadout({ design }: { design: MotifDesign }) {
   );
 }
 
-function SizeEdge({ state, design, params, saved, onApply, onParams }: { state: MotifUiState; design: DesignResult; params: ParamSet; saved: MotifDesign[]; onApply: (s: MotifSpec, note: string) => void; onParams: (id: string) => void }) {
-  const spec = state.spec;
-  const n = SIDES_OF[spec.shape];
-  const [acrossCm, setAcross] = useState('');
-  const [sps, setSps] = useState('');
-  const [match, setMatch] = useState('');
+function useSolve(state: MotifUiState, design: DesignResult, params: ParamSet, onApply: (s: MotifSpec, note: string) => void) {
   const [busy, setBusy] = useState(false);
-  const last = spec.layers[spec.layers.length - 1];
-  const edgeKinds = (['edge', 'edge-granny', 'edge-picot', 'edge-shell'] as const).filter((k) => (n ? LAYERS[k].polygon && (!LAYERS[k].sides || LAYERS[k].sides!.includes(n)) : LAYERS[k].circle));
   const solve = (target: { acrossMm?: number; stitchesPerSide?: number; sideMm?: number }, why: string) => {
     setBusy(true);
     setTimeout(() => {
       try {
-        const m = matchEdge({ ...design, spec }, target, params);
-        onApply(bakeTarget(spec, m), `${why}: ${m.target.message}`);
+        const m = matchEdge({ ...design, spec: state.spec }, target, params);
+        onApply(bakeTarget(state.spec, m), `${why}: ${m.target.message}`);
       } catch (e) { toast(`Could not solve: ${(e as Error).message}`, { tone: 'error' }); }
       setBusy(false);
     }, 10);
   };
-  const others = [...saved.filter((m) => m.id !== state.editingId).map((m) => ({ id: m.id!, label: `${m.title} (mine)`, d: m })), ...MOTIF_PRESETS.map((p) => ({ id: `preset:${p.id}`, label: p.label, d: undefined as MotifDesign | undefined, spec: p.spec }))];
+  return { busy, solve };
+}
+
+/** Size & yarn: the yarn and hook first (every size follows from it), then a target size or stitch count. */
+function SizeYarn({ state, design, params, onApply, onParams }: { state: MotifUiState; design: DesignResult; saved: MotifDesign[]; params: ParamSet; onApply: (s: MotifSpec, note: string) => void; onParams: (id: string) => void }) {
+  const n = SIDES_OF[state.spec.shape];
+  const [acrossCm, setAcross] = useState('');
+  const [sps, setSps] = useState('');
+  const { busy, solve } = useSolve(state, design, params, onApply);
   return (
     <Card className="dz-card stack">
-      <div className="dz-label">Size &amp; edge</div>
+      <div className="dz-label">Size &amp; yarn</div>
+      <label className="ui-field"><span className="ui-field__label"><span>Yarn and hook</span></span>
+        <select className="ui-select" value={state.paramsId} onChange={(e) => onParams(e.target.value)}>
+          {paramsFile.sets.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+        </select></label>
       <div className="mo-target">
         <label className="ui-field"><span className="ui-field__label"><span>Across (cm)</span></span>
           <Input inputMode="decimal" placeholder={(2 * design.edge.apothemMm / 10).toFixed(1)} value={acrossCm} onChange={(e) => setAcross(e.target.value)} /></label>
@@ -515,6 +549,32 @@ function SizeEdge({ state, design, params, saved, onApply, onParams }: { state: 
           <Input inputMode="numeric" placeholder={String(design.edge.stitchesPerSide)} value={sps} onChange={(e) => setSps(e.target.value.replace(/\D/g, ''))} /></label>}
         <Button variant="primary" disabled={busy || (!Number(acrossCm) && !Number(sps))} onClick={() => solve({ ...(Number(acrossCm) ? { acrossMm: Number(acrossCm) * 10 } : {}), ...(Number(sps) ? { stitchesPerSide: Number(sps) } : {}) }, 'Size')}>{busy ? 'Solving…' : 'Solve'}</Button>
       </div>
+      {state.targetNote && !state.returnTo && <p className="mo-note small">{state.targetNote}</p>}
+    </Card>
+  );
+}
+
+/** Edge: the last round, and matching another motif's edge stitch for stitch. */
+function EdgeCard({ state, design, params, saved, onApply }: { state: MotifUiState; design: DesignResult; params: ParamSet; saved: MotifDesign[]; onApply: (s: MotifSpec, note: string) => void }) {
+  const spec = state.spec;
+  const n = SIDES_OF[spec.shape];
+  const [match, setMatch] = useState('');
+  const { busy, solve } = useSolve(state, design, params, onApply);
+  const last = spec.layers[spec.layers.length - 1];
+  const edgeKinds = (['edge', 'edge-granny', 'edge-picot', 'edge-shell'] as const).filter((k) => (n ? LAYERS[k].polygon && (!LAYERS[k].sides || LAYERS[k].sides!.includes(n)) : LAYERS[k].circle));
+  const others = [...saved.filter((m) => m.id !== state.editingId).map((m) => ({ id: m.id!, label: `${m.title} (mine)`, d: m })), ...MOTIF_PRESETS.map((p) => ({ id: `preset:${p.id}`, label: p.label, d: undefined as MotifDesign | undefined, spec: p.spec }))];
+  return (
+    <Card className="dz-card stack">
+      <div className="dz-label">Edge</div>
+      <label className="ui-field"><span className="ui-field__label"><span>Edge round</span></span>
+        <select className="ui-select" value={last && LAYERS[last.kind].stage === 'edge' ? last.kind : ''} onChange={(e) => {
+          const k = e.target.value as MotifLayer['kind'];
+          const layers = last && LAYERS[last.kind].stage === 'edge' ? [...spec.layers.slice(0, -1), ...(k ? [{ kind: k, color: last.color }] : [])] : [...spec.layers, ...(k ? [{ kind: k }] : [])];
+          onApply({ ...spec, layers }, '');
+        }}>
+          <option value="">No edge round</option>
+          {edgeKinds.map((k) => <option key={k} value={k}>{LAYERS[k].label}{LAYERS[k].joinable ? ' — best for joining' : ' — decorative'}</option>)}
+        </select></label>
       {n > 0 && (
         <div className="mo-target">
           <label className="ui-field mo-grow"><span className="ui-field__label"><span>Match another motif</span></span>
@@ -526,23 +586,10 @@ function SizeEdge({ state, design, params, saved, onApply, onParams }: { state: 
             const o = others.find((x) => x.id === match)!;
             const other = o.d ?? designMotif((o as { spec: MotifSpec }).spec, params);
             solve({ stitchesPerSide: other.edge.stitchesPerSide, sideMm: other.edge.sideMm }, `Matched to ${other.title} (${other.edge.stitchesPerSide} per side)`);
-          }}>Match edge</Button>
+          }}>{busy ? 'Solving…' : 'Match edge'}</Button>
         </div>
       )}
-      {state.targetNote && <p className="mo-note small">{state.targetNote}</p>}
-      <label className="ui-field"><span className="ui-field__label"><span>Edge round</span></span>
-        <select className="ui-select" value={last && LAYERS[last.kind].stage === 'edge' ? last.kind : ''} onChange={(e) => {
-          const k = e.target.value as MotifLayer['kind'];
-          const layers = last && LAYERS[last.kind].stage === 'edge' ? [...spec.layers.slice(0, -1), ...(k ? [{ kind: k, color: last.color }] : [])] : [...spec.layers, ...(k ? [{ kind: k }] : [])];
-          onApply({ ...spec, layers }, '');
-        }}>
-          <option value="">No edge round</option>
-          {edgeKinds.map((k) => <option key={k} value={k}>{LAYERS[k].label}{LAYERS[k].joinable ? ' — best for joining' : ' — decorative'}</option>)}
-        </select></label>
-      <label className="ui-field"><span className="ui-field__label"><span>Yarn and hook</span></span>
-        <select className="ui-select" value={state.paramsId} onChange={(e) => onParams(e.target.value)}>
-          {paramsFile.sets.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
-        </select></label>
+      <EdgeReadout design={design} />
     </Card>
   );
 }
@@ -597,27 +644,47 @@ function PeekCard({ design, palette, params }: { design: DesignResult; palette: 
   );
 }
 
-function PartsCard({ design, params }: { design: DesignResult; params: ParamSet }) {
+function PartsCard({ design, params, palette }: { design: DesignResult; params: ParamSet; palette: MotifColor[] }) {
   const parts = partsFor(design.shape);
   const [made, setMade] = useState<{ part: Part; d: DesignResult | null }[] | null>(null);
-  useEffect(() => setMade(null), [design]);
+  // made in the background a moment after the design settles (≈ 50–300 ms each)
+  useEffect(() => {
+    setMade(null);
+    if (!parts.length) return;
+    const t = setTimeout(() => setMade(parts.map((p) => { try { return { part: p, d: partialMotif(design, p, params) }; } catch { return { part: p, d: null }; } })), 250);
+    return () => clearTimeout(t);
+  }, [design, params]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!parts.length) return null;
   return (
     <Card className="dz-card stack">
       <div className="dz-card__head">
         <span className="dz-label">Half and quarter motifs</span>
         <span className="small muted">worked in rows, to straighten the edges of a layout</span>
-        <span className="spacer" />
-        {!made && <Button size="sm" onClick={() => setMade(parts.map((p) => ({ part: p, d: partialMotif(design, p, params) })))}>Make them</Button>}
       </div>
-      {made?.map(({ part, d }) => d && (
-        <details key={part} className="mo-part">
-          <summary><strong>{d.title}</strong> <span className="small muted">— full edges {d.edge.parts?.filter((p) => p.kind === 'full').map((p) => p.stitches).join(' / ')} sts (whole motif {design.edge.stitchesPerSide}); {d.edge.parts?.filter((p) => p.kind === 'cut').length} cut edge{(d.edge.parts?.filter((p) => p.kind === 'cut').length ?? 0) > 1 ? 's' : ''}</span></summary>
-          {d.warnings.length > 0 && <ul className="dz-warn">{d.warnings.map((w, i) => <li key={i}><Icon name="alert" size={16} /> <span>{w}</span></li>)}</ul>}
-          <pre className="dz-code">{d.text}</pre>
-          <Button size="sm" icon="copy" onClick={() => copyText(d.text)}>Copy</Button>
-        </details>
-      ))}
+      {!made && <p className="small muted">Working out the rows…</p>}
+      {made?.map(({ part, d }) => {
+        if (!d) return <p key={part} className="small muted">No {part} motif for this design.</p>;
+        const full = d.edge.parts?.filter((p) => p.kind === 'full') ?? [];
+        const cuts = d.edge.parts?.filter((p) => p.kind === 'cut') ?? [];
+        return (
+          <div key={part} className="mo-part">
+            <div className="mo-part__head">
+              <MotifArt design={d} palette={palette} size={112} className="mo-part__art" title={`${d.title}: the straight cut edge with its row ends, the full sides, chevrons for the row direction`} />
+              <div className="mo-part__text">
+                <strong>{d.title}</strong>
+                <span className="small">{full.length} full side{full.length === 1 ? '' : 's'} of {[...new Set(full.map((p) => p.stitches))].join(' / ')} sts (the whole motif has {design.edge.stitchesPerSide}) · {cuts.length} straight cut edge{cuts.length === 1 ? '' : 's'} of {cuts.map((c) => `${c.stitches} row ends`).join(' and ')}</span>
+                <span className="small muted">Worked back and forth in {d.bands.length} rows from the middle of the cut edge, in the whole motif's colours.</span>
+              </div>
+            </div>
+            {d.warnings.length > 0 && <ul className="dz-warn">{d.warnings.map((w, i) => <li key={i}><Icon name="alert" size={16} /> <span>{w}</span></li>)}</ul>}
+            <details className="mo-part__pattern">
+              <summary>▸ Pattern ({d.bands.length} rows)</summary>
+              <pre className="dz-code">{d.text}</pre>
+              <Button size="sm" icon="copy" onClick={() => copyText(d.text)}>Copy</Button>
+            </details>
+          </div>
+        );
+      })}
     </Card>
   );
 }
@@ -643,7 +710,7 @@ function MyMotifs({ current, onOpen }: { current?: string; onOpen: (m: MotifDesi
         {motifs.map((m) => (
           <li key={m.id} className="mo-mine__item" data-current={m.id === current}>
             <button type="button" className="mo-mine__open" onClick={() => onOpen(m)}>
-              <MotifArt design={m} size={56} hints={false} />
+              <MotifArt design={m} size={56} />
               <span><strong>{m.title}</strong><span className="small muted"> · {m.edge.stitchesPerSide} sts per side · {cm(2 * m.edge.apothemMm)}</span></span>
             </button>
             <IconButton icon="copy" label="Duplicate" onClick={() => void save({ ...m, id: undefined, title: `${m.title} (copy)` })} />

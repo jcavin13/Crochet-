@@ -203,7 +203,7 @@ function RowsEditor({ spec, edit }: { spec: LayoutSpec; edit: (p: Partial<Layout
 
 /* ------------------------------------------------------------------ 2. motifs */
 
-export interface TrayItem { design: MotifDesign; source: 'current' | 'saved' | 'sample' }
+export interface TrayItem { design: MotifDesign; source: 'current' | 'saved' | 'sample' | 'kept' }
 
 export function MotifsStep({ spec, commit, plan, tray, onEditMotif }: { spec: LayoutSpec; commit: Commit; plan: LayoutPlan; tray: TrayItem[]; onEditMotif?: (d: MotifDesign, req?: MotifEditRequest) => void }) {
   const kinds = plan.kinds;
@@ -253,8 +253,10 @@ export function MotifsStep({ spec, commit, plan, tray, onEditMotif }: { spec: La
                 <span className="ml-tray__meta">{(2 * d.edge.apothemMm / 10).toFixed(1)} cm · {d.shape}</span>
                 {source === 'sample' && <Badge tone="outline">sample</Badge>}
                 {source === 'current' && <Badge tone="accent">open</Badge>}
+                {source === 'kept' && <Badge tone="warning">deleted — kept here</Badge>}
               </button>
-              {source !== 'sample' && onEditMotif && <button type="button" className="ml-tray__edit" onClick={() => onEditMotif(d)}>Edit</button>}
+              {source !== 'sample' && source !== 'kept' && onEditMotif && <button type="button" className="ml-tray__edit" onClick={() => onEditMotif(d)}>Edit</button>}
+              {source === 'kept' && onEditMotif && <button type="button" className="ml-tray__edit" onClick={() => onEditMotif({ ...d, id: undefined })} title="This motif was deleted from My motifs; the project kept a copy. Open it in the Design tab to save it again.">Restore</button>}
             </div>
           );
         })}
@@ -483,7 +485,8 @@ export function JoiningStep({ spec, commit, plan, overlay, setOverlay }: { spec:
   const methods = JOIN_METHODS.filter((m) => (plan.tiling.id === 'bunting' ? m.kind === 'cord' || m.kind === 'none' : m.kind !== 'cord'));
   const [all, setAll] = useState(false);
   const steps = j.assembly.steps;
-  const shown = all ? steps : steps.slice(0, 10);
+  const summary = j.assembly.summary ?? steps;
+  const compressed = summary.length < steps.length;
   return (
     <div className="stack">
       <Chips label="Join method" value={spec.join.method} onChange={(method) => edit({ join: { ...spec.join, method } })} options={methods.map((m) => ({ value: m.id, label: m.name, title: m.blurb }))} />
@@ -511,8 +514,12 @@ export function JoiningStep({ spec, commit, plan, overlay, setOverlay }: { spec:
       ))}
       <div className="ml-instr">
         <span className="ml-label">{j.assembly.kind === 'jayg' ? 'Join-as-you-go order' : j.assembly.kind === 'spiral' ? 'Assembly: spiral outward' : j.assembly.kind === 'strips' ? 'Assembly: strips first' : j.assembly.kind === 'rows-then-columns' ? 'Assembly: rows first, then the long seams' : 'Order'}</span>
-        <ol className="ml-steps small">{shown.map((s, i) => <li key={i}>{s}</li>)}</ol>
-        {steps.length > shown.length && <Button size="sm" variant="ghost" onClick={() => setAll(true)}>Show all {steps.length} steps</Button>}
+        <ol className="ml-steps small">{(all ? steps : summary).map((s, i) => <li key={i}>{s}</li>)}</ol>
+        <div className="row ml-steps__more">
+          {compressed && <Button size="sm" variant="ghost" onClick={() => setAll(!all)}>{all ? 'Show the short version' : `Show every step (${steps.length})`}</Button>}
+          {!overlay.order && <Button size="sm" variant="ghost" icon="grid" onClick={() => setOverlay({ order: true })}>Number the motifs on the preview</Button>}
+        </div>
+        {compressed && !all && <p className="small muted ml-p">The numbers on the preview are the detailed order: motif 1, 2, 3… in the order you join them.</p>}
       </div>
       {j.jaygRounds.length > 0 && (
         <div className="ml-instr">

@@ -54,8 +54,8 @@ export function randomMotif(seed: number, c: MotifConstraints = {}): MotifSpec {
   } else {
     const ks = [1, 2, 3, 4].filter((k) => k * n <= 16);
     m = n * ks[int(rnd, 0, ks.length - 1)];
-    // with three rounds or fewer a granny start has only one round with sides: the checker could not see the polygon
-    const path = R <= 3 ? 'solid' : pick(rnd, { granny: fits('granny') ? 3 : 0, solid: 2.5, centre: 3 } as Record<string, number>);
+    // (the motif declares its shape, so the checker sees a 2- or 3-round granny square's corners too)
+    const path = R <= 3 ? pick(rnd, { granny: fits('granny') ? 3 : 0, solid: 2.5 } as Record<string, number>) : pick(rnd, { granny: fits('granny') ? 3 : 0, solid: 2.5, centre: 3 } as Record<string, number>);
     if (path === 'granny') layers.push({ kind: 'granny-start' });
     else if (path === 'solid') layers.push({ kind: 'solid-start' });
     else {
@@ -68,14 +68,7 @@ export function randomMotif(seed: number, c: MotifConstraints = {}): MotifSpec {
       ? { granny: 4, solid: 1, lace: 0.5, 'cluster-row': 0.5, mesh: 0.5 }
       : { solid: 3, granny: 1.5, ridge: 1, crunch: 1, moss: 1, mesh: 0.8, 'cluster-row': 0.7, 'puff-row': 0.5, 'bobble-row': 0.5, lace: 0.6, shells: 0.5, vstitch: 0.4 };
     const lacyKinds: LayerKind[] = ['granny', 'lace', 'mesh', 'moss', 'cluster-row', 'puff-row', 'shells', 'vstitch'];
-    let prevHidden = false;
-    while (layers.length < R - 1) {
-      let k = pick(rnd, tilt(bodyW, lacyKinds));
-      // the corner detector cannot see the corners of a V-stitch round: never two in a row, never last
-      if (k === 'vstitch' && (prevHidden || layers.length === R - 2)) k = 'solid';
-      prevHidden = k === 'vstitch';
-      layers.push({ kind: k });
-    }
+    while (layers.length < R - 1) layers.push({ kind: pick(rnd, tilt(bodyW, lacyKinds)) });
     if (layers.length < R) layers.push({ kind: pick(rnd, { edge: 4, 'edge-granny': fits('edge-granny') && layers.some((l) => l.kind === 'granny') ? 1.5 : 0, 'edge-picot': fits('edge-picot') ? 0.6 : 0, 'edge-shell': 0.4 }) });
   }
   const [cLo, cHi] = c.colors ?? [2, 5];

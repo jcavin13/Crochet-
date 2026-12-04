@@ -1,7 +1,7 @@
 // Motif designer page (#/motifs): Design | Layout tabs (?tab=layout). The shell owns the working
 // design (persisted, versioned), generates it, and hands it to both tabs; the Layout tab can send a
 // motif back to the Design tab, with a request to re-solve its edge so it joins its neighbours.
-import { useCallback, useDeferredValue, useEffect, useMemo } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Page, PageHeader, Tabs, toast } from '@/ui';
 import { usePersistentState } from '@/store';
@@ -10,6 +10,8 @@ import { designMotif, matchEdge, MOTIF_PRESETS, type DesignResult, type MotifDes
 import { LayoutTab, type MotifEditRequest } from './layout/LayoutTab';
 import { DesignTab } from './design/DesignTab';
 import { STATE_KEY, bakeTarget, cleanSpec, initialState, migrateState, type MotifUiState } from './design/state';
+import { useMotifs } from './useMotifs';
+import { TextureSheet } from './draw/TextureSheet';
 import '@/features/designer/designer.css';
 import './design/motif.css';
 
@@ -52,7 +54,22 @@ export default function MotifPage() {
 
   const current = useMemo<MotifDesign>(() => ({ ...design, id: state.editingId ?? 'current' }), [design, state.editingId]);
 
-  const onEditMotif = useCallback((d: MotifDesign, req?: MotifEditRequest) => {
+  const saved = useMotifs();
+  /** "Use in a layout →": the motif is saved first (a project refers to saved motifs by id), then the Layout tab puts it in the first slot kind it fits. */
+  const [useReq, setUseReq] = useState<{ id: string; n: number } | undefined>();
+  const onUseInLayout = useCallback(async () => {
+    let id = state.editingId;
+    if (!id) {
+      const rec = await saved.save({ ...design, spec: state.spec });
+      id = rec.id!;
+      setState((s) => ({ ...s, editingId: id }));
+      toast(`Saved “${design.title}” to My motifs so the project can keep it`);
+    }
+    setUseReq({ id, n: Date.now() });
+    setTab('layout');
+  }, [state.editingId, state.spec, design, saved, setState, setTab]);
+
+  const onEditMotif = useCallback((d: MotifDesign, req?: MotifEditRequest, project?: string) => {
     let spec = cleanSpec(d.spec);
     let note: string | undefined;
     if (!spec) {
@@ -68,9 +85,24 @@ export default function MotifPage() {
         note = `Re-solved to ${req.stitchesPerSide} stitches per side so it joins ${req.matchTo}${req.reason ? ` (${req.reason})` : ''}: ${m.target.message}`;
       } catch (e) { note = `Could not re-solve the edge: ${(e as Error).message}`; }
     }
-    setState((s) => ({ ...s, spec: spec!, presetId: undefined, editingId: d.id && !d.id.startsWith('sample') && d.id !== 'current' ? d.id : s.editingId, targetNote: note, paramsId: paramSetById(d.paramsId) ? d.paramsId : s.paramsId }));
+    setState((s) => ({
+      ...s, spec: spec!, presetId: undefined, editingId: d.id && !d.id.startsWith('sample') && d.id !== 'current' ? d.id : s.editingId, targetNote: note,
+      paramsId: paramSetById(d.paramsId) ? d.paramsId : s.paramsId, returnTo: project ? { tab: 'layout', project } : undefined,
+    }));
     setTab('design');
   }, [design, params, setState, setTab]);
+
+  /** Back from a round trip: the edited motif is written to My motifs (the project refers to it there), then the Layout tab. */
+  const onBackToLayout = useCallback(async () => {
+    if (state.editingId) {
+      await saved.save({ ...design, id: state.editingId, spec: state.spec });
+      toast(`Updated “${design.title}” in My motifs — the layout uses the new edge`);
+    }
+    setState((s) => ({ ...s, returnTo: undefined }));
+    setTab('layout');
+  }, [state.editingId, state.spec, design, saved, setState, setTab]);
+
+  if (sp.get('sheet') === 'textures') return <Page wide className="mo-page"><TextureSheet /></Page>;
 
   return (
     <Page wide className="dz-page mo-page">
@@ -81,8 +113,8 @@ export default function MotifPage() {
       />
       <Tabs<Tab> className="mo-tabs" label="Motif designer" value={tab} onChange={setTab} tabs={[{ id: 'design', label: 'Design' }, { id: 'layout', label: 'Layout' }]} />
       {tab === 'design'
-        ? <DesignTab state={state} setState={setState} hydrated={hydrated} design={design} stale={stale} params={params} onUseInLayout={() => setTab('layout')} />
-        : <LayoutTab current={current} onEditMotif={onEditMotif} />}
+        ? <DesignTab state={state} setState={setState} hydrated={hydrated} design={design} stale={stale} params={params} onUseInLayout={() => void onUseInLayout()} onBackToLayout={() => void onBackToLayout()} />
+        : <LayoutTab current={current} onEditMotif={onEditMotif} useRequest={useReq} onUsed={() => setUseReq(undefined)} />}
     </Page>
   );
 }

@@ -128,6 +128,12 @@ export interface TurnItem { kind: 'turn'; span: Span }
  */
 export interface OtherSideItem { kind: 'otherSide'; span: Span }
 export interface FastenItem { kind: 'fasten'; span: Span }
+/**
+ * A colour change (notation.md 3.10): `change to B` (also `with B`, `join B`, `colour B` /
+ * `color B`). The working colour is B from the next node made on. `key` is the palette key as the
+ * `colors:` header spells it; `form` is how it was written (for printing).
+ */
+export interface ColorItem { kind: 'color'; key: string; form: 'change' | 'with' | 'join' | 'colour' | 'color'; span: Span }
 
 export interface GroupItem {
   kind: 'group';
@@ -159,6 +165,7 @@ export type Item =
   | TurnItem
   | OtherSideItem
   | FastenItem
+  | ColorItem
   | GroupItem
   | RepeatItem;
 
@@ -197,6 +204,8 @@ export interface RoundLabel {
    * of the other parity come from a neighbouring label ("Rows 3-121 (odd):"). notation.md 1.
    */
   parity?: 'odd' | 'even';
+  /** "Rnd 3 (B):" / "Rnd 3 in B:" — every round of the label starts in colour `key` (notation.md 3.10). */
+  color?: { key: string; form: 'paren' | 'in'; span: Span };
   span: Span;
 }
 
@@ -217,8 +226,13 @@ export interface HeaderAst {
   span: Span;
 }
 
+/** One colour of the `colors:` header (notation.md 3.10): "A Oatmeal #e9dfcc". */
+export interface PaletteEntry { key: string; name: string; hex?: string }
+
 export interface PatternAst {
   headers: HeaderAst[];
   terms: Terms;
   rounds: RoundAst[];
+  /** The `colors:` header read as a palette, when it has that form (notation.md 3.10). */
+  palette?: PaletteEntry[];
 }

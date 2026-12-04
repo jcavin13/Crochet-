@@ -47,7 +47,7 @@ export function projectText(plan: LayoutPlan, opts: { yarnUnits?: YarnUnits } = 
   L.push(`  ${j.seams} seams (${len(j.seamMm, u)} in all)${j.pointJoins ? `, ${j.pointJoins} touch points` : ''}, colour ${name(plan.spec.join.color)}.`);
   for (const s of j.perSeam) L.push(`  ${s.label} (×${s.count}): ${s.text}`);
   L.push('  Order:');
-  for (const [i, s] of j.assembly.steps.entries()) L.push(`   ${i + 1}. ${s}`);
+  for (const [i, s] of (j.assembly.summary ?? j.assembly.steps).entries()) L.push(`   ${i + 1}. ${s}`);
   for (const r of j.jaygRounds) L.push(`  ${r.title}, ${r.sides} joined side${r.sides > 1 ? 's' : ''}: ${r.text}`);
   for (const n of j.notes) L.push(`  Note: ${n}`);
   L.push('');

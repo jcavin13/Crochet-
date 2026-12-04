@@ -314,8 +314,28 @@ describe('joining', () => {
     expect(p.joining.seamLines).toBe(3 + 2);
     expect(p.joining.assembly.kind).toBe('rows-then-columns');
     expect(p.joining.assembly.steps.length).toBe(3 + 2);
+    // identical rows and long seams compressed
+    expect(p.joining.assembly.summary).toEqual([
+      'Rows 1–3: join the 4 motifs of each row left to right (3 seams per row) — motifs 1–12.',
+      'Then join row 2 to row 1, row 3 to 2 along one long seam each (4 motif sides) — 2 long seams.',
+    ]);
     expect(p.joining.cost.keys.sc).toBe(17 * (15 + 2));
     expect(p.joining.perSeam[0].text).toMatch(/each of the 15 dc along the side/);
+  });
+  it('compresses a 8 × 10 assembly list and groups JAYG motifs by joined sides', () => {
+    const p = planLayout({ ...DEFAULT_SPEC, region: { kind: 'rect', cols: 8, rows: 10 }, join: { method: 'sc-ridge', color: 'E' } }, samples, P);
+    expect(p.joining.assembly.steps.length).toBe(10 + 9);
+    expect(p.joining.assembly.summary.length).toBe(2);
+    expect(p.joining.assembly.summary[0]).toMatch(/^Rows 1–10: join the 8 motifs of each row left to right \(7 seams per row\)/);
+    const j = planLayout({ ...DEFAULT_SPEC, region: { kind: 'rect', cols: 6, rows: 7 }, join: { method: 'jayg', color: 'E' } }, samples, P);
+    const s = j.joining.assembly.summary;
+    expect(s[0]).toMatch(/^Motif 1, the corner motif/);
+    expect(s[1]).toMatch(/^First row — 5 motifs \(2–6\): join on the last round along the (left|right) side/);
+    expect(s.some((x) => /^First motif of each later row — 6 motifs/.test(x))).toBe(true);
+    // every motif is in exactly one group
+    const counted = s.reduce((a, x) => a + (x.startsWith('Motif 1,') ? 1 : Number(/(\d+) motifs/.exec(x)?.[1] ?? (/^.*Motif \d+/.test(x) ? 1 : 0))), 0);
+    expect(counted).toBe(42);
+    expect(s.length).toBeLessThanOrEqual(5);
   });
 });
 

@@ -255,3 +255,52 @@ export function describeNode(graph: Graph, id: number, opts: QueryOptions = {}):
   }
   return s;
 }
+
+/* ------------------------------------------------------------------ colours (notation.md 3.10) */
+
+/** A stretch of nodes worked in one colour (working order; `color` undefined = default yarn). */
+export interface ColorRun { color?: string; first: number; last: number }
+
+const runCache = new WeakMap<Graph, ColorRun[]>();
+
+/**
+ * The colour runs of a graph: maximal stretches of nodes in one working colour, in working order.
+ * A graph without colour changes is one run with `color` undefined (the default yarn).
+ */
+export function colorRuns(graph: Graph): ColorRun[] {
+  const hit = runCache.get(graph);
+  if (hit) return hit;
+  const out: ColorRun[] = [];
+  const nodes = graph.nodes;
+  for (let i = 0; i < nodes.length; i++) {
+    const c = nodes[i].color;
+    const last = out[out.length - 1];
+    if (!last || (c !== undefined && c !== last.color)) out.push({ ...(c !== undefined ? { color: c } : {}), first: i, last: i });
+    else last.last = i;
+  }
+  runCache.set(graph, out);
+  return out;
+}
+
+/** Working colour of node `id` (a palette key), or undefined for the default yarn. */
+export function colorOf(graph: Graph, id: number): string | undefined {
+  const runs = colorRuns(graph);
+  let lo = 0, hi = runs.length - 1;
+  while (lo <= hi) {
+    const m = (lo + hi) >> 1;
+    if (runs[m].last < id) lo = m + 1;
+    else if (runs[m].first > id) hi = m - 1;
+    else return runs[m].color;
+  }
+  return undefined;
+}
+
+/** Does the graph record any colour change? */
+export function hasColors(graph: Graph): boolean {
+  return graph.nodes.some((n) => n.color !== undefined);
+}
+
+/** Colour of every round: the colour its first node is worked in (undefined: default yarn). */
+export function roundColors(graph: Graph): (string | undefined)[] {
+  return graph.rounds.map((r) => (r.first >= 0 ? colorOf(graph, r.first) : undefined));
+}

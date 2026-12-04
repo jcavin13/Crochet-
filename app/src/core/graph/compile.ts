@@ -29,6 +29,7 @@ import type {
   RoundAst, SkipItem, Span, StitchItem, StitchSpec, Target, Unit,
 } from '../notation/ast';
 import { KNOWN_HEADERS } from '../notation/parser';
+import { parseShape, parseShapeFrom } from '../notation/headers';
 import { nameOf, skipWord } from '../notation/vocab';
 import {
   anchorId, buildTargets, cornerTargets, entryAnchor, entryMatches, nodeCounts, perimeterTargets, unitNoun, type Entry,
@@ -138,6 +139,9 @@ class Compiler {
   fastenRoundReported = false;
   turnNext = false;
   prevUnreliable = false;
+  /** working colour (palette key) of the last node made, and a change waiting for the next node (3.10) */
+  color?: string;
+  pendingColor?: string;
   tooBig = false;
   /** round index → anchors of the corners of the list that round was worked into */
   cornerInput = new Map<number, Anchor[]>();
@@ -176,7 +180,9 @@ class Compiler {
     }
     const diagnostics = this.diags;
     if (diagnostics.some((d) => d.severity === 'error')) return { diagnostics };
-    const graph = { nodes: this.nodes.map(canonicalNode), spaces: this.spaces, rounds: this.rounds };
+    const graph: Pattern['graph'] = { nodes: this.nodes.map(canonicalNode), spaces: this.spaces, rounds: this.rounds };
+    const shape = this.shape();
+    if (shape) graph.shape = shape;
     const pattern: Pattern = opts.notation !== undefined
       ? { format: 'crochet-pattern', version: '0.1', meta: this.meta(), notation: opts.notation, graph }
       : { format: 'crochet-pattern', version: '0.1', meta: this.meta(), graph };
@@ -195,7 +201,29 @@ class Compiler {
     for (const k of ['yarn', 'hook', 'params', 'source', 'license', 'author', 'year', 'notes', 'colors'] as const) {
       if (m[k] !== undefined) out[k] = m[k];
     }
+    if (this.ast.palette) out.palette = this.ast.palette.map((e) => ({ ...e }));
+    const raw = m as unknown as Record<string, string>;
+    if (raw.shape !== undefined) out.shape = raw.shape;
+    if (raw['shape-from'] !== undefined) out.shapeFrom = raw['shape-from'];
     if (Object.keys(extra).length) out.extra = extra;
+    return out;
+  }
+
+  /** graph.shape from the `shape:` / `shape-from:` headers (notation.md 3.11); W_SHAPE when shape-from names no round. */
+  shape(): Pattern['graph']['shape'] {
+    const h = this.ast.headers.find((x) => x.key === 'shape');
+    const decl = h ? parseShape(h.value) : undefined;
+    if (!decl) return undefined;
+    const out: NonNullable<Pattern['graph']['shape']> = { n: decl.n };
+    if (decl.rect) out.rect = true;
+    const f = this.ast.headers.find((x) => x.key === 'shape-from');
+    const num = f ? parseShapeFrom(f.value) : undefined;
+    if (f && num !== undefined) {
+      const idx = this.rounds.findIndex((r) => r.kind === 'round' && r.label === `Rnd ${num}`);
+      if (idx < 0) {
+        this.diags.push({ severity: 'warning', code: 'W_SHAPE', message: `shape-from: the pattern has no round "Rnd ${num}" worked in the round — the start of the polygon is found from the stitches instead.`, ...f.span });
+      } else if (decl.n >= 3) out.from = idx;
+    }
     return out;
   }
 
@@ -317,6 +345,7 @@ class Compiler {
     const hasCorners = targets.some((e) => e.corner);
     if (hasCorners) this.cornerInput.set(index, targets.filter((e) => e.corner).map(entryAnchor));
 
+    if (ast.label.color) this.pendingColor = ast.label.color.key;
     this.cur = {
       index, label, kind, ast, prevLabel: prev?.label, targets, cursor: 0, used: [], workedSpaceLens: new Set(), start: this.nodes.length,
       madeStitch: false, turned, suppress: !!ast.broken || this.prevUnreliable,
@@ -541,6 +570,10 @@ class Compiler {
     }
     if (n.type !== 'ch') this.closeRun();
     const node = { id: this.nodes.length, round: c.index, ...n, src: toSrc(src) } as Node;
+    if (this.pendingColor !== undefined) {
+      if (this.pendingColor !== this.color) { node.color = this.pendingColor; this.color = this.pendingColor; }
+      this.pendingColor = undefined;
+    }
     this.nodes.push(node);
     if (n.type === 'ch') {
       if (!c.openRun) {
@@ -630,6 +663,9 @@ class Compiler {
       case 'fasten':
         this.fastened = true;
         this.fastenSpan = it.span;
+        return;
+      case 'color':
+        this.pendingColor = it.key;
         return;
       case 'group': return this.compileGroup(it, slot);
       case 'repeat': return this.compileRepeat(it, slot);
@@ -1246,6 +1282,7 @@ export function canonicalNode(n: Node): Node {
   if (n.loops !== undefined) o.loops = n.loops;
   if (n.chains !== undefined) o.chains = n.chains;
   if (n.group !== undefined) o.group = n.group;
+  if (n.color !== undefined) o.color = n.color;
   if (n.src !== undefined) o.src = n.src;
   return o;
 }

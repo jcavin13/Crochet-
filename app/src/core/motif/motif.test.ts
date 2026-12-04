@@ -54,14 +54,18 @@ describe('motif presets', () => {
 
   it('the classic granny square is the classic', () => {
     const d = designMotif(MOTIF_PRESETS.find((p) => p.id === 'classic-granny')!.spec, W);
-    expect(d.text).toContain('Rnd 1: ch 4, join to form ring, ch 3 (counts as dc), 2 dc in ring, *ch 2, 3 dc in ring* x3, ch 2, join.');
-    expect(d.text).toContain('Rnd 3: sl st in next 2 sts, sl st in next ch-2 sp, ch 3 (counts as dc), (2 dc, ch 2, 3 dc) in same sp, ch 1, 3 dc in next ch-1 sp, ch 1, *(3 dc, ch 2, 3 dc) in next ch-2 sp, ch 1, 3 dc in next ch-1 sp, ch 1* x3, join.');
+    expect(d.text).toContain('Rnd 1 (A): ch 4, join to form ring, ch 3 (counts as dc), 2 dc in ring, *ch 2, 3 dc in ring* x3, ch 2, join.');
+    expect(d.text).toContain('Rnd 3 (C): sl st in next 2 sts, sl st in next ch-2 sp, ch 3 (counts as dc), (2 dc, ch 2, 3 dc) in same sp, ch 1, 3 dc in next ch-1 sp, ch 1, *(3 dc, ch 2, 3 dc) in next ch-2 sp, ch 1, 3 dc in next ch-1 sp, ch 1* x3, join.');
     expect(d.edge).toMatchObject({ sides: 4, stitchesPerSide: 15, cornerKind: 'ch-sp', cornerChains: 2, stitch: 'dc', hasChainSpaces: true, spacesPerSide: 4 });
-    expect(d.edge.lastRoundText).toMatch(/^Rnd 5: /);
+    expect(d.edge.lastRoundText).toMatch(/^Rnd 5 \(A\): /);
     expect(designMotif(MOTIF_PRESETS.find((p) => p.id === 'solid-granny')!.spec, W).edge.hasChainSpaces).toBe(false);
-    // colour comments in the blanket studio's format
+    // the blanket studio's colors: header; colour changes are real (notation.md 3.10); the shape is declared (3.11)
     expect(d.text).toMatch(/^colors: A Butter #f6d98b; B Apricot #f3a96b; C Coral #e76f51; D Berry #a23e6b$/m);
-    expect(d.text).toMatch(/^# Rnd 2: colour B \(Apricot\)$/m);
+    expect(d.text).toMatch(/^Rnd 2 \(B\): /m);
+    expect(d.text).not.toMatch(/^# Rnd/m);
+    expect(d.text).toMatch(/^shape: square\nshape-from: Rnd 2$/m);
+    expect(d.pattern!.graph.shape).toEqual({ n: 4, from: 1 });
+    expect(d.extras.flatness!.polygon!.declared).toBe(true);
   });
 });
 
@@ -107,9 +111,16 @@ describe('predictor mirrors the checker', () => {
   it('detector mirror and node records agree with core/flatness on the presets', () => {
     for (const p of MOTIF_PRESETS) {
       const d = designMotif(p.spec, W);
-      const det = detectMirror(d.extras.plan.rounds.map((r) => r.facts));
       const real = d.extras.flatness!.polygon;
-      expect(det?.from ?? -1, p.id).toBe(real?.from ?? -1);
+      if (d.extras.plan.guided) {
+        // the text declares the shape: the checker finds the corners in guided mode from the planned first round
+        expect(real?.declared, p.id).toBe(true);
+        expect(real?.from, p.id).toBe(d.extras.plan.polyFrom);
+        d.extras.plan.rounds.forEach((r, i) => { if (r.pred.guided && i > real!.from) expect(real!.groups.has(i), `${p.id} Rnd ${i + 1}`).toBe(r.pred.guided.found); });
+      } else {
+        const det = detectMirror(d.extras.plan.rounds.map((r) => r.facts));
+        expect(det?.from ?? -1, p.id).toBe(real?.from ?? -1);
+      }
       // centre rounds: doily ops → node records count the same stitches the compiler makes
       d.extras.plan.rounds.forEach((r, i) => {
         if (!r.cand.doily) return;
@@ -177,7 +188,7 @@ describe('edges and families', () => {
       expect(h.edge.sideMm).toBe(d.edge.sideMm);
       for (const f of full) expect(Math.abs(f.lengthMm - d.edge.sideMm)).toBeLessThan(1e-9);
       expect(h.parentTitle).toBe(d.title);
-      expect(h.edge.lastRoundText).toMatch(/^Row \d+:/);
+      expect(h.edge.lastRoundText).toMatch(/^Row \d+( \([A-Z]\))?:/);
     }
     expect(partialMotif(designMotif(MOTIF_PRESETS.find((p) => p.id === 'granny-triangle')!.spec, W), 'half', W)).toBeNull();
   }, 60_000);

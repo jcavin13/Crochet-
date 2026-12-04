@@ -7,10 +7,11 @@
  */
 import type { Diagnostic, DiagnosticCode, Severity, Terms } from '../graph/types';
 import type {
-  BaseType, ChainItem, CountAnn, CountPart, CountUnit, CountsAs, Extent, GroupItem, HeaderAst, Item,
-  LoopModAst, PatternAst, Place, RepeatItem, RoundAst, RoundLabel, Span, StitchItem, StitchSpec,
+  BaseType, ChainItem, ColorItem, CountAnn, CountPart, CountUnit, CountsAs, Extent, GroupItem, HeaderAst, Item,
+  LoopModAst, PaletteEntry, PatternAst, Place, RepeatItem, RoundAst, RoundLabel, Span, StitchItem, StitchSpec,
   Target, Times, Unit,
 } from './ast';
+import { colorLabel, COLOR_KEY_RE, paletteKey, parsePalette, parseShape, parseShapeFrom } from './headers';
 import { matchHeader, matchLabel, stripComment, tokenize, type Token } from './lexer';
 import { baseFromWord, unknownStitchHint } from './vocab';
 
@@ -20,7 +21,7 @@ export interface ParseResult {
 }
 
 export const KNOWN_HEADERS = new Set([
-  'title', 'terms', 'yarn', 'hook', 'source', 'license', 'author', 'year', 'notes', 'params', 'colors',
+  'title', 'terms', 'yarn', 'hook', 'source', 'license', 'author', 'year', 'notes', 'params', 'colors', 'shape', 'shape-from',
 ]);
 
 interface Chunk {
@@ -52,6 +53,12 @@ export function parse(text: string): ParseResult {
         span: { line: lineNo, col: label.start + 1, endLine: lineNo, endCol: label.labelEnd + 1 },
       };
       if (label.parity) labelAst.parity = label.parity;
+      if (label.color) {
+        labelAst.color = {
+          key: label.color.key, form: /\(\s*$/.test(line.slice(0, label.color.start)) ? 'paren' : 'in',
+          span: { line: lineNo, col: label.color.start + 1, endLine: lineNo, endCol: label.color.end + 1 },
+        };
+      }
       cur = { label: labelAst, tokens: tokenize(line.slice(label.end), lineNo, label.end + 1), firstLine: lineNo, lastLine: lineNo };
       chunks.push(cur);
       return;
@@ -86,21 +93,45 @@ export function parse(text: string): ParseResult {
 
   // Headers: terms first, since it decides how stitch names are read.
   let terms: Terms = 'US';
+  let palette: PaletteEntry[] | undefined;
+  const hasShape = headers.some((h) => h.key === 'shape');
   for (const h of headers) {
     if (h.key === 'terms') {
       const v = h.value.trim().toUpperCase();
       if (v === 'US' || v === 'UK') terms = v;
       else add('error', 'E_SYNTAX', `terms must be "US" or "UK" but found "${h.value}".`, h.span);
+    } else if (h.key === 'colors') {
+      palette = parsePalette(h.value);
+    } else if (h.key === 'shape') {
+      if (!parseShape(h.value)) {
+        add('error', 'E_SYNTAX', `shape must be one of circle, triangle, square, pentagon, hexagon, octagon, rectangle or "polygon N" (3–12) but found "${h.value}".`, h.span);
+      }
+    } else if (h.key === 'shape-from') {
+      if (parseShapeFrom(h.value) === undefined) add('error', 'E_SYNTAX', `shape-from must name a round, as in "shape-from: Rnd 4", but found "${h.value}".`, h.span);
+      else if (!hasShape) add('warning', 'W_SHAPE', `shape-from says where the polygon starts but there is no "shape:" header — add e.g. "shape: square".`, h.span);
     } else if (!KNOWN_HEADERS.has(h.key)) {
       add('warning', 'W_UNKNOWN_HEADER',
         `unknown header "${h.key}" — kept in meta.extra. Known headers: ${[...KNOWN_HEADERS].join(', ')}.`, h.span);
     }
   }
 
+  const colorKey = (key: string, span: Span): string | undefined => {
+    const k = paletteKey(palette, key);
+    if (k) return k;
+    add('error', 'E_UNKNOWN_COLOR', palette
+      ? `unknown colour "${key}" — the colors: header lists ${palette.map((e) => colorLabel(palette, e.key)).join(', ')}.`
+      : `colour "${key}" but there is no colors: header to say what it is — add a line like "colors: A Cream #f4f1ea; B Sage #a3b18a" before the rounds.`, span);
+    return undefined;
+  };
   const rounds: RoundAst[] = [];
   for (const c of chunks) {
     const before = diags.length;
-    const p = new RoundParser(c.tokens, terms, diags);
+    if (c.label.color) {
+      const k = colorKey(c.label.color.key, c.label.color.span);
+      if (k) c.label.color.key = k;
+      else delete c.label.color;
+    }
+    const p = new RoundParser(c.tokens, terms, diags, colorKey);
     const { items, count } = p.parseRound();
     const lastTok = c.tokens[c.tokens.length - 1];
     const r: RoundAst = {
@@ -122,7 +153,9 @@ export function parse(text: string): ParseResult {
       { line: last, col: 1, endLine: last, endCol: 1 });
   }
 
-  return { ast: { headers, terms, rounds }, diagnostics: diags };
+  const ast: PatternAst = { headers, terms, rounds };
+  if (palette) ast.palette = palette;
+  return { ast, diagnostics: diags };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -153,7 +186,8 @@ export function isFastenOffLine(line: string): boolean {
 
 class RoundParser {
   private i = 0;
-  constructor(private toks: Token[], private terms: Terms, private diags: Diagnostic[]) {}
+  constructor(private toks: Token[], private terms: Terms, private diags: Diagnostic[],
+    private colorKey: (key: string, span: Span) => string | undefined = () => undefined) {}
 
   // ----- token helpers -------------------------------------------------------------------------
 
@@ -427,7 +461,18 @@ class RoundParser {
         case 'miss':
           return this.parseSkip();
         case 'join':
+          if (this.isColorKeyAt(1, true)) return this.parseColor('join', 1);
           return this.parseJoin();
+        case 'change':
+          if (this.isWord(n1, 'to') && this.isColorKeyAt(2)) return this.parseColor('change', 2);
+          break;
+        case 'with':
+          if (this.isColorKeyAt(1)) return this.parseColor('with', 1);
+          break;
+        case 'colour':
+        case 'color':
+          if (this.isColorKeyAt(1)) return this.parseColor(t.low as 'colour' | 'color', 1);
+          break;
         case 'form':
           if (this.isWord(n1, 'ring')) {
             const start = this.i;
@@ -492,6 +537,29 @@ class RoundParser {
     if (!this.isWord(this.peek(), 'ch', 'chain', 'chs', 'chains')) this.fail('"chain" (the side of which chain)');
     this.i++;
     return { kind: 'otherSide', span: this.spanFrom(start) };
+  }
+
+  /**
+   * A colour key at offset k that ends the item ("change to B,", "with B", "join B."). After
+   * `join` the key must be written as a key (upper case: A, B, MC) so that "join with sl st" and
+   * friends keep their meaning.
+   */
+  private isColorKeyAt(k: number, strict = false): boolean {
+    const t = this.peek(k);
+    if (!t || t.kind !== 'word') return false;
+    if (strict && (!COLOR_KEY_RE.test(t.text) || ['with', 'to', 'into', 'in', 'on', 'form'].includes(t.low))) return false;
+    const after = this.peek(k + 1);
+    return !after || this.isSep(after) || this.isPunct(after, ')', ']', '*') || this.isRepFrom(k + 1);
+  }
+
+  /** `change to B` / `with B` / `join B` / `colour B` (notation.md 3.10). */
+  private parseColor(form: ColorItem['form'], keyAt: number): Item | null {
+    const start = this.i;
+    const keyTok = this.peek(keyAt)!;
+    this.i += keyAt + 1;
+    const key = this.colorKey(keyTok.text, this.tokSpan(keyTok));
+    if (!key) throw new ParseError();
+    return { kind: 'color', key, form, span: this.spanFrom(start) };
   }
 
   private isSpaceWord(t: Token | undefined): boolean {

@@ -2,7 +2,7 @@
  * Yarn requirement estimates (spec/yarn.md). Pure; no DOM.
  *
  *   estimateYarn(pattern, params, { yarn, colorOfRound, uptoRound }) → totals, per round, by
- *     stitch, by colour, notes
+ *     stitch, by colour (from the graph's colour changes, or colorOfRound), notes
  *   estimateYarnFromCounts(counts, params, { yarn })  — for pieces too large to compile
  *   remainingYarn(pattern, params, nodeIndex, opts)   — what is still to be worked (counter)
  *   resolveYarn / yarnDefaultsFor / calibrationFromSwatch(es) / units helpers
@@ -104,7 +104,11 @@ export interface YarnEstimate {
 
 export interface YarnOptions {
   yarn?: YarnSpec;
-  /** Colour key per round index (for stripes); rounds not listed use 'main'. */
+  /**
+   * Colour key per round index; overrides the graph's own colour changes (node `color`,
+   * notation.md 3.10), which `byColor` follows by default. Nodes before the first change (or of a
+   * round mapped to '') count as 'main'.
+   */
   colorOfRound?: (round: number) => string;
   /** Estimate only rounds 0..uptoRound. */
   uptoRound?: number;
@@ -250,6 +254,9 @@ export function estimateYarn(pattern: Pattern, params: ParamSet, opts: YarnOptio
   let net = 0;
   let count = 0;
   let posts = 0;
+  // per colour: from the graph's colour changes (notation.md 3.10) unless colorOfRound overrides
+  const fromGraph = !opts.colorOfRound && g.nodes.some((n) => n.color !== undefined);
+  let cur: string | undefined;
   for (const n of g.nodes) {
     if (n.round > upto) continue;
     const L = nodeLengthMm(n, params, yarn) / 1000;
@@ -260,8 +267,12 @@ export function estimateYarn(pattern: Pattern, params: ParamSet, opts: YarnOptio
     perRoundM[n.round] += L;
     const k = yarnKey(n);
     byStitch[k] = (byStitch[k] ?? 0) + L;
+    if (n.color !== undefined) cur = n.color;
     if (opts.colorOfRound) {
       const c = opts.colorOfRound(n.round) || 'main';
+      byColorM[c] = (byColorM[c] ?? 0) + L;
+    } else if (fromGraph) {
+      const c = cur ?? 'main';
       byColorM[c] = (byColorM[c] ?? 0) + L;
     }
   }
@@ -280,7 +291,7 @@ export function estimateYarn(pattern: Pattern, params: ParamSet, opts: YarnOptio
     perRound, byStitch, notes, status: yarn.status, yarn, stitches: count,
     ballBreaks: ballBreaksOf(subset, lengths, (yarn.ballGrams * yarn.metersPer100g) / 100),
   };
-  if (opts.colorOfRound) est.byColor = Object.fromEntries(Object.entries(byColorM).map(([c, m]) => [c, yarnAmount(m, yarn)]));
+  if (opts.colorOfRound || fromGraph) est.byColor = Object.fromEntries(Object.entries(byColorM).map(([c, m]) => [c, yarnAmount(m, yarn)]));
   return est;
 }
 
@@ -331,6 +342,8 @@ export interface RemainingYarn {
   fraction: number;
   /** Next point where a full ball of the chosen size runs out (counted from a full first ball). */
   nextBreak?: BallBreak & { metersUntil: number };
+  /** Per colour (the graph's colour changes, notation.md 3.10): net metres still to work; absent without colours. */
+  byColor?: Record<string, number>;
   yarn: ResolvedYarn;
 }
 
@@ -345,7 +358,19 @@ export function remainingYarn(pattern: Pattern, params: ParamSet, nodeIndex: num
 export function remainingFromLengths(graph: Graph, L: ArrayLike<number>, nodeIndex: number, yarn: ResolvedYarn): RemainingYarn {
   const i0 = Math.max(0, Math.min(nodeIndex, L.length));
   let done = 0, all = 0;
-  for (let i = 0; i < L.length; i++) { all += L[i]; if (i < i0) done += L[i]; }
+  const colored = graph.nodes.some((n) => n.color !== undefined);
+  const byColor: Record<string, number> = {};
+  let cur: string | undefined;
+  for (let i = 0; i < L.length; i++) {
+    all += L[i];
+    if (i < i0) done += L[i];
+    if (colored) {
+      const c = graph.nodes[i]?.color;
+      if (c !== undefined) cur = c;
+      const key = cur ?? 'main';
+      byColor[key] = (byColor[key] ?? 0) + (i >= i0 ? L[i] : 0);
+    }
+  }
   const rest = all - done;
   const ballM = (yarn.ballGrams * yarn.metersPer100g) / 100;
   const nb = ballBreaksOf(graph, L, ballM).find((b) => b.nodeIndex >= i0);
@@ -353,7 +378,7 @@ export function remainingFromLengths(graph: Graph, L: ArrayLike<number>, nodeInd
   if (nb) nextBreak = { ...nb, metersUntil: Math.max(0, (nb.ball - 1) * ballM - done) };
   return {
     net: yarnAmount(rest, yarn), total: yarnAmount(rest * (1 + yarn.allowance), yarn),
-    doneMeters: done, fraction: all > 0 ? done / all : 0, nextBreak, yarn,
+    doneMeters: done, fraction: all > 0 ? done / all : 0, nextBreak, yarn, ...(colored ? { byColor } : {}),
   };
 }
 

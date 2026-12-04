@@ -15,6 +15,8 @@ export interface MotifUiState {
   view: 'art' | 'chart';
   /** read-out of the last size / edge solve */
   targetNote?: string;
+  /** opened from the Layout tab (to edit or re-solve a motif there): offer "Back to layout" */
+  returnTo?: { tab: 'layout'; project: string };
 }
 
 const classic = MOTIF_PRESETS[0];
@@ -56,6 +58,7 @@ export function migrateState(saved: unknown): MotifUiState {
     seed: typeof saved.seed === 'number' && Number.isFinite(saved.seed) ? saved.seed : initialState.seed,
     view: saved.view === 'chart' ? 'chart' : 'art',
     targetNote: typeof saved.targetNote === 'string' ? saved.targetNote : undefined,
+    returnTo: isObj(saved.returnTo) && saved.returnTo.tab === 'layout' && typeof saved.returnTo.project === 'string' ? { tab: 'layout', project: saved.returnTo.project } : undefined,
   };
 }
 

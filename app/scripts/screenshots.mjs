@@ -440,15 +440,22 @@ export const ROUTES = [
     const to = (sel) => async (page) => { await page.locator(sel).first().evaluate((el) => { el.scrollIntoView({ block: 'start' }); window.scrollBy(0, -72); }); await page.waitForTimeout(300); };
     const M = (q) => `/motifs?${q}`;
     return [
-      { name: 'motif-design', path: M('preset=classic-granny'), wait: '.mo-shapes', prepare: ready },
-      { name: 'motif-presets', path: M('preset=sunburst-square'), wait: '.mo-shapes', only: 'desktop', prepare: async (page) => { await ready(page); await page.locator('.mo-presets-card summary').click(); await page.waitForTimeout(3500); await to('.mo-presets-card')(page); } },
-      { name: 'motif-hexagon', path: M('preset=solid-hexagon'), wait: '.mo-shapes', only: 'desktop', prepare: ready },
-      { name: 'motif-sunburst', path: M('preset=sunburst-square'), wait: '.mo-shapes', only: 'desktop', prepare: ready },
-      { name: 'motif-triangle', path: M('preset=granny-triangle'), wait: '.mo-shapes', only: 'desktop', prepare: ready },
-      { name: 'motif-octagon', path: M('preset=octagon'), wait: '.mo-shapes', only: 'desktop', prepare: async (page) => { await ready(page); await to('.mo-peekcard')(page); } },
-      { name: 'motif-chart', path: M('preset=classic-granny&view=chart'), wait: '.mo-shapes', only: 'desktop', prepare: async (page) => { await page.waitForSelector('.ch-svg', { timeout: 30_000 }); await page.waitForTimeout(700); } },
+      { name: 'motif-design', path: M('preset=classic-granny'), wait: '.mo-head', prepare: ready },
+      { name: 'motif-design-dark', path: M('preset=classic-granny'), wait: '.mo-head', scheme: 'dark', only: 'phone', prepare: ready },
       {
-        name: 'motif-edge', path: M('preset=solid-granny'), wait: '.mo-shapes', only: 'desktop',
+        name: 'motif-design-layer', path: M('preset=classic-granny'), wait: '.mo-head', only: 'phone',
+        prepare: async (page) => { await ready(page); await page.locator('.dz-round__main').nth(2).click(); await page.waitForTimeout(600); await to('.dz-round[data-open="true"]')(page); await page.evaluate(() => window.scrollBy(0, -90)); await page.waitForTimeout(200); },
+      },
+      { name: 'motif-presets', path: M('preset=sunburst-square'), wait: '.mo-head', only: 'desktop', prepare: async (page) => { await ready(page); await page.getByRole('button', { name: 'Presets' }).click(); await page.waitForTimeout(3500); } },
+      { name: 'motif-glyphs', path: M('sheet=textures'), wait: '.mo-texsheet', only: 'desktop', fullPage: true, prepare: async (page) => { await page.waitForSelector('.mo-texsheet__row figure', { timeout: 30_000 }); await page.waitForTimeout(800); } },
+      { name: 'motif-glyphs-dark', path: M('sheet=textures'), wait: '.mo-texsheet', only: 'desktop', scheme: 'dark', prepare: async (page) => { await page.waitForSelector('.mo-texsheet__row figure', { timeout: 30_000 }); await page.waitForTimeout(800); } },
+      { name: 'motif-hexagon', path: M('preset=solid-hexagon'), wait: '.mo-head', only: 'desktop', prepare: ready },
+      { name: 'motif-sunburst', path: M('preset=sunburst-square'), wait: '.mo-head', only: 'desktop', prepare: ready },
+      { name: 'motif-triangle', path: M('preset=granny-triangle'), wait: '.mo-head', only: 'desktop', prepare: ready },
+      { name: 'motif-octagon', path: M('preset=octagon'), wait: '.mo-head', only: 'desktop', prepare: async (page) => { await ready(page); await to('.mo-peekcard')(page); } },
+      { name: 'motif-chart', path: M('preset=classic-granny&view=chart'), wait: '.mo-head', only: 'desktop', prepare: async (page) => { await page.waitForSelector('.ch-svg', { timeout: 30_000 }); await page.waitForTimeout(700); } },
+      {
+        name: 'motif-edge', path: M('preset=solid-granny'), wait: '.mo-head', only: 'desktop',
         prepare: async (page) => {
           await ready(page);
           const f = page.getByLabel('Stitches per side');
@@ -459,17 +466,14 @@ export const ROUTES = [
           await to('.mo-target')(page);
         },
       },
-      { name: 'motif-peek', path: M('preset=classic-granny'), wait: '.mo-shapes', only: 'phone', prepare: async (page) => { await ready(page); await toPreview(page); await to('.mo-peekcard')(page); } },
+      { name: 'motif-peek', path: M('preset=classic-granny'), wait: '.mo-head', only: 'phone', prepare: async (page) => { await ready(page); await toPreview(page); await to('.mo-peekcard')(page); } },
       {
-        name: 'motif-half', path: M('preset=solid-hexagon'), wait: '.mo-shapes', only: 'desktop',
-        prepare: async (page) => {
-          await ready(page);
-          await page.getByRole('button', { name: 'Make them' }).click();
-          await page.waitForSelector('.mo-part');
-          await page.locator('.mo-part summary').first().click();
-          await page.waitForTimeout(300);
-          await to('.mo-part')(page);
-        },
+        name: 'motif-half', path: M('preset=solid-hexagon'), wait: '.mo-head', only: 'desktop',
+        prepare: async (page) => { await ready(page); await page.waitForSelector('.mo-part', { timeout: 30_000 }); await page.waitForTimeout(400); await to('.mo-part')(page); },
+      },
+      {
+        name: 'motif-half-square', path: M('preset=classic-granny'), wait: '.mo-head', only: 'desktop',
+        prepare: async (page) => { await ready(page); await page.waitForSelector('.mo-part', { timeout: 30_000 }); await page.waitForTimeout(400); await to('.mo-part')(page); },
       },
     ];
   })(),
@@ -479,10 +483,29 @@ export const ROUTES = [
     const L = (q) => `/motifs?tab=layout&${q}`;
     return [
       { name: 'motif-layout', path: L('demo=granny-throw'), wait: '.ml', prepare: ready },
+      { name: 'motif-layout-dark', path: L('demo=granny-throw'), wait: '.ml', scheme: 'dark', only: 'phone', prepare: ready },
+      { name: 'motif-layout-welcome', path: L(''), wait: '.ml', only: 'phone', prepare: async (page) => { await ready(page); await page.waitForSelector('.ml-welcome', { timeout: 10_000 }); await page.locator('.ml-welcome').evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 70)); await page.waitForTimeout(300); } },
+      {
+        name: 'motif-layout-zoom', path: L('demo=granny-throw'), wait: '.ml', only: 'phone',
+        prepare: async (page) => { await ready(page); for (let i = 0; i < 3; i++) { await page.getByRole('button', { name: 'Zoom in' }).click(); await page.waitForTimeout(250); } await page.waitForTimeout(600); },
+      },
+      {
+        name: 'motif-layout-select', path: L('demo=granny-throw'), wait: '.ml', only: 'phone',
+        prepare: async (page) => {
+          await ready(page);
+          const box = await page.locator('.ml-preview__svg').boundingBox();
+          await page.mouse.click(box.x + box.width * 0.42, box.y + box.height * 0.36);
+          await page.waitForSelector('.ml-insp', { timeout: 10_000 });
+          await page.waitForTimeout(500);
+          await page.locator('.ml-insp').evaluate((el) => { window.scrollTo(0, el.getBoundingClientRect().bottom + window.scrollY - window.innerHeight + 80); });
+          await page.waitForTimeout(300);
+        },
+      },
       { name: 'motif-layout-hex', path: L('demo=hex'), wait: '.ml', only: 'desktop', prepare: ready },
       { name: 'motif-layout-octagon', path: L('demo=octagon&step=1'), wait: '.ml', only: 'desktop', prepare: ready },
       { name: 'motif-layout-bunting', path: L('demo=bunting&step=2'), wait: '.ml', only: 'desktop', prepare: ready },
-      { name: 'motif-layout-join', path: L('demo=jayg&step=3&overlay=order,arrows'), wait: '.ml', only: 'desktop', prepare: ready },
+      { name: 'motif-layout-join', path: L('demo=jayg&step=3&overlay=order,arrows'), wait: '.ml', only: 'desktop', prepare: async (page) => { await ready(page); await page.locator('.ml-steps').first().evaluate((el) => el.scrollIntoView({ block: 'center' })); await page.waitForTimeout(400); } },
+      { name: 'motif-layout-rows', path: L('demo=granny-throw&step=3&overlay=order'), wait: '.ml', only: 'desktop', prepare: async (page) => { await ready(page); await page.locator('.ml-steps').first().evaluate((el) => el.scrollIntoView({ block: 'center' })); await page.waitForTimeout(400); } },
       { name: 'motif-layout-sheet', path: L('demo=granny-throw&sheet=1'), wait: '.ml-sheet', only: 'desktop', fullPage: true, prepare: ready },
     ];
   })(),

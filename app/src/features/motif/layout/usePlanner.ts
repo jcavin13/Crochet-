@@ -2,6 +2,7 @@
 // undo / redo, the made-so-far checklist and the open step.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePersistentState } from '@/store';
+import type { MotifDesign } from '@/core/motif/types';
 import {
   DEFAULT_SPEC, historyOf, initialPlanner, migratePlanner, newProject, record, redo, sync, undo,
   type History, type LayoutProject, type LayoutSpec, type PlannerState,
@@ -20,7 +21,8 @@ export function usePlanner() {
     if (hist.id !== project.id) setHist({ id: project.id, h: historyOf(project.spec) });
   }, [project.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const write = useCallback((f: (s: PlannerState) => PlannerState) => setRaw(f(stateRef.current)), [setRaw]);
+  // functional: several writes in one tick (a commit and a step change) must not overwrite each other
+  const write = useCallback((f: (s: PlannerState) => PlannerState) => setRaw((prev: PlannerState) => { const next = f(migratePlanner(prev)); stateRef.current = next; return next; }), [setRaw]);
   const putSpec = useCallback((spec: LayoutSpec) => write((s) => ({
     ...s, projects: s.projects.map((p) => (p.id === s.current ? { ...p, spec, name: spec.name, updated: Date.now() } : p)),
   })), [write]);
@@ -70,11 +72,16 @@ export function usePlanner() {
   })), [write]);
   const resetTicks = useCallback(() => write((s) => ({ ...s, projects: s.projects.map((p) => (p.id === s.current ? { ...p, ticks: {} } : p)) })), [write]);
   const setStep = useCallback((step: number) => write((s) => ({ ...s, step })), [write]);
+  /** Keep copies of these designs with the current project (see LayoutProject.designs). */
+  const keepDesigns = useCallback((ds: Record<string, MotifDesign>) => write((s) => ({
+    ...s, projects: s.projects.map((p) => (p.id === s.current ? { ...p, designs: { ...(p.designs ?? {}), ...ds } } : p)),
+  })), [write]);
+  const isFresh = project.id === 'lp-default' && !project.updated;
 
   return {
     hydrated, project, spec: project.spec, step: state.step, setStep, commit, edit,
     undo: doUndo, redo: doRedo, canUndo: hist.h.past.length > 0, canRedo: hist.h.future.length > 0,
-    projects, ticks: project.ticks, setTick, resetTicks,
+    projects, ticks: project.ticks, setTick, resetTicks, kept: project.designs ?? {}, keepDesigns, isFresh,
   };
 }
 

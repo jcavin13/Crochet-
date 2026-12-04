@@ -1,0 +1,14 @@
+import { Planner } from '../src/core/motif/design';
+import { paramSetById } from '../src/core/params';
+import { polygonCandidates } from '../src/core/motif/layers';
+const W = paramSetById('worsted-4_5.0mm')!;
+const pl = new Planner({ v: 1, shape: (process.argv[2] ?? 'octagon') as any, repeats: 16, layers: [] }, W);
+pl.add({ kind: 'granny-start', params: {}, source: 0 });
+pl.add({ kind: 'granny', params: {}, source: 1 });
+console.log(pl.list.map(t => (t.kind === 'sp' ? `sp${t.len}` : 'st') + (t.corner ? '*' : '')).join(' '));
+const { ctx } = pl.context('vstitch');
+console.log('firstPoly', ctx.firstPoly, 'n', ctx.n);
+const c = polygonCandidates('vstitch', ctx, {});
+console.log(c.length, c.slice(0, 3).map(x => x.round.text));
+const sc = pl.candidates({ kind: 'vstitch', params: {}, source: 2 });
+console.log(sc.slice(0, 5).map(x => [x.score.toFixed(2), x.pred.cls, JSON.stringify(x.pred.guided), x.cand.plainRound, x.cand.params]));

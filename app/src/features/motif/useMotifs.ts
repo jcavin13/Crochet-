@@ -8,7 +8,7 @@ import { useCallback, useMemo } from 'react';
 import type { MotifDesign } from '@/core/motif/types';
 import { compilePattern } from '@/core/notation';
 import { usePersistentState } from '@/store';
-import { MY_MOTIFS_KEY, removeMotif, upsertMotif, validMotifs } from '@/store/motifs';
+import { MY_MOTIFS_KEY, newMotifId, removeMotif, upsertMotif, validMotifs } from '@/store/motifs';
 
 export interface SavedMotifs {
   motifs: MotifDesign[];
@@ -33,9 +33,12 @@ export function useMotifs(): SavedMotifs {
   const [raw, setRaw, ready] = usePersistentState<MotifDesign[]>(MY_MOTIFS_KEY, []);
   const motifs = useMemo(() => validMotifs(raw).map(withPattern), [raw]);
   const save = useCallback(async (design: MotifDesign) => {
-    let saved: MotifDesign = design;
-    setRaw((list) => { const r = upsertMotif(validMotifs(list), design); saved = r.saved; return r.list; });
-    return withPattern(saved);
+    // the id and time are fixed here, so the caller gets the record at once (the state updater
+    // may run later) and every tab that reads `motif:mine` sees it on the next render
+    const now = Date.now();
+    const d = { ...design, id: design.id && design.id !== 'current' ? design.id : newMotifId() };
+    setRaw((list) => upsertMotif(validMotifs(list), d, now).list);
+    return withPattern(upsertMotif([], d, now).saved);
   }, [setRaw]);
   const remove = useCallback(async (id: string) => { setRaw((list) => removeMotif(validMotifs(list), id)); }, [setRaw]);
   return { motifs, ready, save, remove };

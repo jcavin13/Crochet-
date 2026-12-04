@@ -1,0 +1,10 @@
+import { readFileSync } from 'node:fs';
+import { compilePattern } from '../src/core/notation';
+import { analyzeFlatness } from '../src/core/flatness';
+import { paramsFor } from '../src/core/params';
+const base = JSON.parse(readFileSync(process.argv[2], 'utf8'));
+const id = process.argv[3];
+const b = base.find((x: any) => x.id === id);
+const r = compilePattern(b.text);
+const f = analyzeFlatness(r.pattern!.graph, paramsFor(r.pattern!));
+for (const x of f.rounds) console.log(x.label, x.class, x.slackOnly, x.polygon?.plain, x.message);

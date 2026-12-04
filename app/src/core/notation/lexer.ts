@@ -99,7 +99,12 @@ function pushWord(
     out.push(mk('ordinal', w, low, start, start + w.length, ORDINAL_WORDS[low]));
     return;
   }
-  if (ARTICLES.has(low)) return;
+  // "change to A", "with A", "join A", "colour A": the colour key A, not the article (notation.md 3.10)
+  if (ARTICLES.has(low)) {
+    const prev = out[out.length - 1];
+    if (w === 'A' && prev && prev.kind === 'word' && ['to', 'with', 'colour', 'color', 'join'].includes(prev.low)) out.push(mk('word', w, low, start, start + w.length));
+    return;
+  }
   out.push(mk('word', w, low, start, start + w.length));
 }
 
@@ -120,9 +125,11 @@ export interface LabelMatch {
   labelEnd: number;
   /** "Rows 2-120 (even):" — only the rows of that parity in the range (notation.md 1) */
   parity?: 'odd' | 'even';
+  /** "Rnd 3 (B):" / "Rnd 3 in B:" — the round is worked in colour B (notation.md 3.10); 0-based index of the key */
+  color?: { key: string; start: number; end: number };
 }
 
-const LABEL_RE = /^(\s*)(rnds?|rounds?|r|rows?)\s*(\d+)(?:\s*(?:-|–|—|to)\s*(\d+)(?:\s*\(\s*(odd|even)\s*\))?)?\s*:/i;
+const LABEL_RE = /^(\s*)(rnds?|rounds?|r|rows?)\s*(\d+)(?:\s*(?:-|–|—|to)\s*(\d+)(?:\s*\(\s*(odd|even)\s*\))?)?(?:(\s*\(\s*)(?!(?:odd|even)\s*\))([A-Za-z][A-Za-z0-9]*)\s*\)|(\s+in\s+)([A-Za-z][A-Za-z0-9]*))?\s*:/i;
 const FOUNDATION_RE = /^(\s*)(foundation|start|setup)\s*:/i;
 const HEADER_RE = /^(\s*)([A-Za-z][\w-]*)\s*:(.*)$/;
 
@@ -139,6 +146,13 @@ export function matchLabel(line: string): LabelMatch | undefined {
       start: m[1].length, end: m[0].length, labelEnd: m[0].replace(/\s*:$/, '').length,
     };
     if (m[5]) out.parity = m[5].toLowerCase() as 'odd' | 'even';
+    const key = m[7] ?? m[9];
+    if (key) {
+      // position of the key: after everything before it in the match
+      const pre = m[0].length - m[0].slice(m[0].lastIndexOf(key)).length;
+      out.color = { key, start: pre, end: pre + key.length };
+      out.labelEnd = m[0].slice(0, pre).replace(/\s*(\(\s*|\s+in\s+)$/i, '').length;
+    }
     return out;
   }
   m = FOUNDATION_RE.exec(line);
@@ -167,8 +181,17 @@ export function matchHeader(line: string): HeaderMatch | undefined {
   return { key: m[2].toLowerCase(), value: rest.trim(), keyStart: m[1].length, valueStart };
 }
 
-/** Remove a `#` comment (to end of line). */
+const COLORS_HEADER_RE = /^\s*colou?rs\s*:/i;
+const HEX_AT_RE = /^#(?:[0-9a-f]{6}|[0-9a-f]{3})(?![0-9a-z_])/i;
+
+/**
+ * Remove a `#` comment (to end of line). In a `colors:` header line a `#` that starts a hex colour
+ * (`#e9dfcc`, `#fff`) is part of the value, not a comment (notation.md 1, 3.10).
+ */
 export function stripComment(line: string): string {
-  const k = line.indexOf('#');
+  let k = line.indexOf('#');
+  if (k >= 0 && COLORS_HEADER_RE.test(line)) {
+    while (k >= 0 && HEX_AT_RE.test(line.slice(k))) k = line.indexOf('#', k + 1);
+  }
   return k < 0 ? line : line.slice(0, k);
 }

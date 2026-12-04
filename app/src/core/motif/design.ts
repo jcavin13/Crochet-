@@ -14,6 +14,7 @@
  */
 import { compilePattern } from '../notation';
 import { analyzeFlatness, type FlatnessReport } from '../flatness';
+import { guidedAccepts } from '../flatness/corners';
 import { analyzeSymmetry } from '../symmetry';
 import { estimateYarn } from '../yarn';
 import { paramSetById, stitchParam, type ParamSet } from '../params';
@@ -64,6 +65,8 @@ export interface MotifPlan {
   m: number;
   /** expected first polygon round (index), -1 for circles */
   polyFrom: number;
+  /** the checker finds the corners in guided mode (the text declares shape: and shape-from:) */
+  guided?: boolean;
 }
 
 const tolOf = () => 0.1;
@@ -102,9 +105,12 @@ export function scoreLayer(kind: LayerKind, fixed: LayerParams, o: SolveOpts): S
   for (const cand of cands) {
     const facts = roundFacts(cand.round.nodes, ctx.P, cand.round.ring);
     const track = ctx.index === 0 ? startTrack(ctx.P, cand.round.ring ?? 0) : o.track;
-    const poly = o.poly ? { ...o.poly, groupsOk: facts.cornerCount === o.poly.n } : undefined;
+    const poly = o.poly ? { ...o.poly, groupsOk: facts.cornerCount === o.poly.n, guided: { nodes: cand.round.nodes } } : undefined;
     const pred = predictStep(facts, track, ctx.P, poly);
-    out.push({ cand, facts, pred, score: motifScore(pred, cand, info, fixed, o.prefer) + (poly && !poly.groupsOk && !info.hidesCorners ? 3 : 0) });
+    // the checker should see the round's corners (guided detection, from the shape: header) —
+    // except on a plain round of an alternate-round scheme, which has none by design
+    const unseen = !!pred.guided && !pred.guided.found && !cand.plainRound;
+    out.push({ cand, facts, pred, score: motifScore(pred, cand, info, fixed, o.prefer) + (unseen ? 3 : 0) });
   }
   return out.sort((a, b) => a.score - b.score);
 }
@@ -221,7 +227,8 @@ export class Planner {
     const isPolyRound = n > 0 && info.stage !== 'centre';
     const shaping = isPolyRound && this.polyFrom < 0 && this.list.length > 0 && !this.list.some((t) => t.corner);
     const prev = shaping ? assignCorners(this.list, this.m, n) : this.list;
-    const ctx: Ctx = { prev, n: isPolyRound ? n : 0, m: this.m, P: this.P, heights: this.heights, lacy: this.lacy, index: this.rounds.length, prevStage: this.stage };
+    const firstPoly = isPolyRound && (this.polyFrom < 0 || this.polyFrom >= this.rounds.length);
+    const ctx: Ctx = { prev, n: isPolyRound ? n : 0, m: this.m, P: this.P, heights: this.heights, lacy: this.lacy, index: this.rounds.length, prevStage: this.stage, firstPoly };
     return { ctx, poly: isPolyRound ? { n, base: kind === 'granny-start' || undefined } : undefined, shaping };
   }
 
@@ -268,11 +275,19 @@ export class Planner {
     return false;
   }
 
-  /** The polygon the checker will see (corner detector mirror): predictions again with its first round. */
+  /**
+   * The polygon the checker will see. The motif declares its shape (`shape:` / `shape-from:`), so
+   * the checker finds the corners in guided mode from the planned first polygon round: it needs
+   * them in at least half the polygon rounds. Otherwise it falls back to the unguided detector
+   * (mirrored by detectMirror) and the predictions are made again with that.
+   */
   finalize(): MotifPlan {
     const n = this.n;
     let polyFrom = this.polyFrom;
     const warnings = [...this.warnings];
+    const polyRounds = this.rounds.filter((r, i) => r.poly && i >= polyFrom && !(r.base && i === 0));
+    const seen = polyRounds.filter((r) => r.pred.guided?.found).length;
+    if (n > 0 && polyFrom >= 0 && polyRounds.length && guidedAccepts(seen, polyRounds.length)) return { rounds: this.rounds, warnings, n, m: this.m, polyFrom, guided: true };
     if (n > 0) {
       const det = detectMirror(this.rounds.map((r) => r.facts));
       if (!det) {
@@ -283,12 +298,12 @@ export class Planner {
         polyFrom = -1;
       } else if (det.n !== n) {
         warnings.push(`The corner detector reads ${det.n} corners, not ${n}.`);
-      } else if (det.from !== polyFrom) {
+      } else {
         repredict(this.rounds, this.P, det.from, n);
         polyFrom = det.from;
       }
     }
-    return { rounds: this.rounds, warnings, n, m: this.m, polyFrom };
+    return { rounds: this.rounds, warnings, n, m: this.m, polyFrom, guided: false };
   }
 }
 
@@ -449,13 +464,18 @@ function finishDesign(spec: MotifSpec, params: ParamSet, plan: MotifPlan, extraW
   lines.push('license: CC0-1.0');
   const ch = colorsHeader(palette.map((c) => ({ ...c })), used);
   if (ch && used.size > 1) lines.push(`colors: ${ch}`);
-  lines.push(`notes: ${notesFor(spec, plan)} Colour changes are written as comments; they are not part of the stitch graph.`);
+  // the declared outline (notation.md 3.11): the checker then finds the corners in guided mode
+  if (n > 0 && plan.guided) {
+    lines.push(`shape: ${SHAPE_WORD[spec.shape]}`);
+    if (plan.polyFrom >= 1) lines.push(`shape-from: Rnd ${plan.polyFrom + 1}`);
+  } else if (n === 0) lines.push('shape: circle');
+  lines.push(`notes: ${notesFor(spec, plan)}`);
   lines.push('');
+  // colour changes are part of the graph (notation.md 3.10): "Rnd 3 (B):" where a colour starts
   const multi = used.size > 1;
-  const runs = colorRuns(colorOf);
-  const comment = new Map<number, string>();
-  if (multi) for (const r of runs) comment.set(r.from, `# ${r.from === r.to ? `Rnd ${r.from + 1}` : `Rnds ${r.from + 1}-${r.to + 1}`}: ${colorName(palette, r.color)}`);
-  roundLines.forEach((l, i) => { if (comment.has(i)) lines.push(comment.get(i)!); lines.push(l); });
+  const starts = new Set(multi ? colorRuns(colorOf).map((r) => r.from) : []);
+  const written = roundLines.map((l, i) => (starts.has(i) ? l.replace(/^Rnd (\d+):/, `Rnd $1 (${colorOf[i]}):`) : l));
+  lines.push(...written);
   let text = lines.join('\n') + '\n';
 
   // ---- compile and check
@@ -509,7 +529,7 @@ function finishDesign(spec: MotifSpec, params: ParamSet, plan: MotifPlan, extraW
     edge.hasChainSpaces = sideSpaces > 0;
     edge.spacesPerSide = n ? Math.round(sideSpaces / n) : sideSpaces;
   }
-  edge.lastRoundText = roundLines[roundLines.length - 1];
+  edge.lastRoundText = written[written.length - 1];
 
   // ---- bands
   const bands: MotifBand[] = [];
@@ -526,7 +546,8 @@ function finishDesign(spec: MotifSpec, params: ParamSet, plan: MotifPlan, extraW
   const colors = palette.filter((c) => used.has(c.key));
   let yarnByColor: Record<string, number> = {};
   if (pattern) {
-    const est = estimateYarn(pattern, P, { colorOfRound: (k) => colorOf[k] ?? colorOf[0] });
+    // per colour from the graph's colour changes (one colour: all of it in that colour)
+    const est = estimateYarn(pattern, P, multi ? {} : { colorOfRound: () => colorOf[0] });
     yarnByColor = Object.fromEntries(Object.entries(est.byColor ?? {}).map(([k, a]) => [k, a.meters]));
   }
   const stitches = pattern ? pattern.graph.nodes.filter((x) => x.type !== 'slst').length : 0;
@@ -536,7 +557,7 @@ function finishDesign(spec: MotifSpec, params: ParamSet, plan: MotifPlan, extraW
     const f = flatness?.rounds[i];
     return {
       index: i, kind: r.kind, stage: r.stage, source: r.source, auto: r.auto || undefined, autoReason: r.autoReason,
-      params: r.params, colorKey: colorOf[i], text: roundLines[i],
+      params: r.params, colorKey: colorOf[i], text: written[i],
       class: f ? f.class : r.pred.cls, e: f?.e ?? r.pred.e, loose: f ? f.slackOnly : r.pred.loose, message: f?.message ?? '',
       shape: f?.shape === 'polygon' ? 'polygon' : 'circle', stitches: pattern?.graph.rounds[i]?.stitchCount ?? r.cand.round.stitches,
       acrossMm: 2 * bands[i].rOuter, perSide: edgeFromList(r.cand.round.next, r.stage === 'centre' && n ? 0 : n),

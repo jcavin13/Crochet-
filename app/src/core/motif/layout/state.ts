@@ -2,7 +2,7 @@
  * Persisted planner state (versioned) — several saved projects, a checklist of made motifs per
  * project — plus undo/redo history and spec migration. Pure.
  */
-import type { MotifColor } from '../types';
+import type { MotifColor, MotifDesign } from '../types';
 import { BORDER_BY_KIND } from './border';
 import { JOIN_BY_ID } from './join';
 import { DEFAULT_SPEC, type LayoutSpec, type PlacementRule } from './spec';
@@ -15,6 +15,11 @@ export interface LayoutProject {
   /** made so far, per count-row id */
   ticks: Record<string, number>;
   updated: number;
+  /**
+   * Copies of the user's saved motifs this project uses (without the compiled pattern), so the
+   * project still opens if one is deleted from "my motifs". Keyed by design id.
+   */
+  designs?: Record<string, MotifDesign>;
 }
 
 export interface PlannerState {
@@ -73,6 +78,7 @@ export function migratePlanner(x: unknown): PlannerState {
     id: p.id as string, name: typeof p.name === 'string' ? p.name : 'Project', spec: migrateSpec(p.spec),
     ticks: isObj(p.ticks) ? Object.fromEntries(Object.entries(p.ticks).filter(([, v]) => typeof v === 'number')) as Record<string, number> : {},
     updated: num(p.updated, 0),
+    ...(isObj(p.designs) ? { designs: Object.fromEntries(Object.entries(p.designs).filter(([, d]) => isObj(d) && typeof d.shape === 'string' && isObj(d.edge) && Array.isArray(d.bands))) as Record<string, MotifDesign> } : {}),
   }));
   if (!projects.length) return initialPlanner;
   const current = typeof x.current === 'string' && projects.some((p) => p.id === x.current) ? x.current : projects[0].id;
