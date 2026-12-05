@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { generateDoily, PRESETS, randomSpec } from '../generate';
 import { compilePattern } from '../notation';
 import { paramSetById, paramsFile } from '../params';
-import { analyzeSymmetry, type SymmetryReport } from './index';
+import { analyzeSymmetry, buildSequences, type SymmetryReport } from './index';
 
 const FIX = fileURLToPath(new URL('../../../../spec/fixtures/', import.meta.url));
 const CORPUS = fileURLToPath(new URL('../../../../data/corpus/', import.meta.url));
@@ -91,10 +91,9 @@ const EXPECTED: Record<string, string> = {
   'vintage-beeton-doyley-mesh-wheel-8': 'C1',
   // each petal is worked back along its own chain and anchored at its far end: chiral, no mirror
   'vintage-beeton-doyley-star-petals-8': 'C8',
-  // the printed piece is D11 ("join between 3rd and 4th d"), but the notation cannot work between
-  // two stitches (notation 3.13 "Not covered") and the file joins into the 4th of the 6 sc, half a
-  // stitch off-centre (notes choice 3): the graph is rotation-only
-  'vintage-clark-coaster-doily-11': 'C11',
+  // the printed piece is D11: Rnd 6 "join between 3rd and 4th d" is a slip stitch into the gap
+  // between the 3rd and 4th of the 6 sc (notation 3.13, notes choice 3), the middle of the six
+  'vintage-clark-coaster-doily-11': 'D11',
   // genuine, as printed and noted (choice 2): Rnd 2 opens "Ch. 5 d. c. into same stitch" (a ch-2 V)
   // where the other eleven V's have ch 1 — reported as "Rnd 2 is 12-fold except near stitches 1–2"
   'vintage-white-wheel-12': 'C1',
@@ -209,14 +208,44 @@ describe('analyzeSymmetry on fixtures and corpus', () => {
   });
 
   it('a round of chain loops and slip stitches only keeps its slip stitches as anchors', () => {
-    // half a stitch off-centre (notes choice 3): rotation survives, the mirror does not
+    // joined between the 3rd and 4th of each 6 sc (notes choice 3): rotation and mirror
     const coaster = analyze(readFileSync(`${CORPUS}vintage-clark-coaster-doily-11.cro`, 'utf8')).report;
     expect(coaster.rounds[5].order).toBe(11);
     expect(coaster.rounds[5].elements).toBe(44);
-    // the same round joined into the 3rd and 4th of each 6 alternately would be centred: the mirror is back
+    expect(coaster.rounds[5].mirror).toBe(true);
+    // joined into the 4th sc instead, half a stitch off-centre: rotation survives, the mirror does not
+    const off = readFileSync(`${CORPUS}vintage-clark-coaster-doily-11.cro`, 'utf8').replace(/^Rnd 6:.*$/m,
+      'Rnd 6: sk next st of Rnd 4, *ch 5, sk next 3 sts, sl st in next st, ch 5, sl st in next st of Rnd 4, sk next 2 sts* x10, ch 5, sk next 3 sts, sl st in next st, ch 5, sk next 2 sts, sl st in first st of Rnd 4. (22 ch-5 sps)');
+    expect(analyze(off).report.group).toBe('C11');
+    // the same round joined into the 3rd and 4th of each 6 alternately is centred too
     const centred = readFileSync(`${CORPUS}vintage-clark-coaster-doily-11.cro`, 'utf8').replace(/^Rnd 6:.*$/m,
       'Rnd 6: sk next st of Rnd 4, *ch 5, sk next 2 sts, sl st in next st, sl st in next st, ch 5, sl st in next st of Rnd 4, sk next 2 sts* x10, ch 5, sk next 2 sts, sl st in next st, sl st in next st, ch 5, sl st in first st of Rnd 4. (22 ch-5 sps)');
     expect(analyze(centred).report.group).toBe('D11');
+  });
+
+  it('a stitch between two stitches mirrors about the gap, not about stitch a (notation 3.13)', () => {
+    const EARLIER = `${FIX}extra/earlier/`;
+    // eight loops slip-stitched into gaps of a dc ring, dc set between the petals: D8
+    const flower = analyze(readFileSync(`${EARLIER}gap_flower.cro`, 'utf8'));
+    expect(flower.report.group).toBe('D8');
+    const legs = buildSequences(flower.graph).rounds[3].elems.filter((e) => e.kind === 'st').map((e) => e.legs[0]);
+    expect(legs.every((l) => l.gap === 1)).toBe(true);
+    // the same dc worked into the stitch before the gap: a half-stitch shift breaks the mirror
+    const into = readFileSync(`${EARLIER}gap_flower.cro`, 'utf8').replace('Rnd 4: *sk next 6 sts, dc between next 2 sts, ch 3* x8', 'Rnd 4: *sk next 6 sts, dc in next st, sk next st, ch 3* x8');
+    expect(analyze(into).report.group).toBe('C8');
+    // a gap at the join (the last stitch and the first) is one element on, across the round's start
+    const ring = analyze('title: t\nRnd 1: ch 4, join to form ring, ch 3 (counts as dc), 7 dc in ring, join. (8)\nRnd 2: *ch 4, sl st between next 2 sts* x8. (8 ch-4 sps)\n');
+    expect(ring.report.group).toBe('D8');
+    const last = buildSequences(ring.graph, { slipLoopAnchors: true }).rounds[1].elems.filter((e) => e.kind === 'st').at(-1)!;
+    expect(last.legs[0]).toMatchObject({ pos: 7, gap: 1 });
+  });
+
+  it('a counting chain on a slip-loop round\'s join stands on the slip stitch the join is worked into (tall star: D6)', () => {
+    const { report, graph } = analyze(readFileSync(`${FIX}extra/earlier/tall_star.cro`, 'utf8'));
+    expect(report.group).toBe('D6');
+    expect(report.defects).toHaveLength(0);
+    const rnd3 = buildSequences(graph, { slipLoopAnchors: true }).rounds[2].elems;
+    expect(rnd3.filter((e) => e.base === 'trtr').map((e) => e.legs[0].tl)).toEqual(Array(6).fill('slst'));
   });
 
   it('reports per-round own and cumulative orders (bobble coaster: 12 → 6)', () => {
