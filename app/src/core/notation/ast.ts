@@ -103,9 +103,10 @@ export type Place =
   /**
    * `between next 2 sts` / `between 3rd and 4th dc` (prep `between`, notation.md 3.13): the gap
    * between the `n`-th and (`n`+1)-th next targets of a stitch unit; the first `n` are used up, the
-   * (`n`+1)-th stays next. `form` is how it was written (printing).
+   * (`n`+1)-th stays next. `form` is how it was written (printing); `same`: `between same st and
+   * next st` — the gap after the stitch just used (at the start of a round, the hook's stitch).
    */
-  | { kind: 'between'; n: number; unit: Unit; form: 'next' | 'ord' };
+  | { kind: 'between'; n: number; unit: Unit; form: 'next' | 'ord' | 'same' };
 
 /**
  * Working into a round other than the one just finished (notation.md 3.13):

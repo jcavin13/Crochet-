@@ -13,7 +13,7 @@
  * rounds (same predictor, a small beam search). The arm round is a pointed round: its bridge
  * chains are sized from the blocked geometry (geometry.ts), not from the circle rule.
  */
-import { compilePattern } from '../../notation';
+import { compilePattern, generatedNotation2 } from '../../notation';
 import { analyzeFlatness } from '../../flatness';
 import { simConfig, stitchParam, type ParamSet } from '../../params';
 import { countAnnotation, picotCount, sectorEntries, writeRound } from '../emit';
@@ -737,7 +737,10 @@ export function generateSnowflake(specIn: SnowflakeSpec, params: ParamSet): Snow
     });
     return `Rnd ${i + 1}: ${body}. ${countAnnotation(p.entries, spec.points, terms, picotCount(p.ops))}`;
   });
-  const text = [...lines, ...roundLines].join('\n') + '\n';
+  // notation 2 (notation.md 3.3): the same graph, `next st` after a join read as a crocheter reads it
+  const v2 = generatedNotation2([...lines, ...roundLines].join('\n') + '\n');
+  const text = v2.text;
+  for (let i = 0; i < roundLines.length; i++) roundLines[i] = v2.line(roundLines[i]);
 
   const compiled = compilePattern(text);
   const diagnostics = compiled.diagnostics.filter((d) => d.severity !== 'info').map((d) => ({ severity: d.severity, code: d.code, message: d.message }));

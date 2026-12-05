@@ -9,7 +9,7 @@
  * against compiled graphs; the full pattern is compiled only when it fits under the cap.
  * Deterministic: the same spec and params give the same result.
  */
-import { compilePattern } from '../notation';
+import { compilePattern, generatedNotation2 } from '../notation';
 import { parse, print } from '../notation';
 import { MAX_NODES } from '../graph/compile';
 import type { Diagnostic, Pattern } from '../graph/types';
@@ -479,7 +479,11 @@ export function designBlanket(spec: BlanketSpec, params?: ParamSet, opts: Design
     const joinText = `Join the motifs: ${spec.motif.join === 'whip' ? 'whip stitch' : spec.motif.join === 'sc' ? 'single crochet join' : 'join as you go'} (see the planner). Joins are not part of the stitch graph.`;
     sections.push({ kind: 'joining', title: 'Joining', text: joinText });
   }
-  let text = [...text0, ...bodyParts].join('\n').replace(/\n+$/, '\n');
+  // notation 2 (notation.md 3.3): the same graph, `next st` after a join read as a crocheter reads it
+  const v2 = generatedNotation2([...text0, ...bodyParts].join('\n').replace(/\n+$/, '\n'));
+  let text = v2.text;
+  sections[0].text = text.split('\n').slice(0, text0.length).join('\n').trim();
+  for (const s of sections.slice(1)) if (s.kind !== 'joining') s.text = s.text.split('\n').map(v2.line).join('\n');
   if (spec.terms === 'UK') text = toUK(text);
 
   const swatchKeys = keysOf(swatchLines);
@@ -489,7 +493,7 @@ export function designBlanket(spec: BlanketSpec, params?: ParamSet, opts: Design
   const fromLine = shapeLines.find((l) => /^shape-from: Rnd \d+$/.test(l));
   const swShape = fromLine && Number(/\d+$/.exec(fromLine)![0]) > sRounds ? [] : shapeLines;
   const swatchHeader = header(spec, P, `${title} — swatch`, swatchNote, colorsOf(swatchLines), swShape);
-  let swatchText = [...swatchHeader, '', swatchBlocks].join('\n') + '\n';
+  let swatchText = generatedNotation2([...swatchHeader, '', swatchBlocks].join('\n') + '\n').text;
   if (spec.terms === 'UK') swatchText = toUK(swatchText);
 
   const nodes = keysTotal(keysAll);
@@ -512,7 +516,7 @@ export function designBlanket(spec: BlanketSpec, params?: ParamSet, opts: Design
     swatch = s.pattern;
     if (borderedSwatchLines) {
       // C2C: the swatch with its border, compiled to check the border round the tiles
-      const t = [...header(spec, P, `${title} — swatch with border`, swatchNote, colorsOf(borderedSwatchLines)), '', writeLines(borderedSwatchLines, spec.palette).blocks.map((b) => b.text).join('\n')].join('\n') + '\n';
+      const t = generatedNotation2([...header(spec, P, `${title} — swatch with border`, swatchNote, colorsOf(borderedSwatchLines)), '', writeLines(borderedSwatchLines, spec.palette).blocks.map((b) => b.text).join('\n')].join('\n') + '\n').text;
       diagnostics.swatch = [...diagnostics.swatch, ...compilePattern(spec.terms === 'UK' ? toUK(t) : t).diagnostics];
     }
     if (compiled === 'none' && swatch) compiled = 'swatch';

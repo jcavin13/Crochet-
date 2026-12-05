@@ -24,7 +24,7 @@
  * free rows), part slots without a half / quarter design (or "part" slots), circle contacts between
  * touch points (12 points every 30° cannot reach 45°), and joins of the slots those leave out.
  */
-import { compilePattern, migrateColorComments } from '../../notation';
+import { compilePattern, migrateColorComments, toNotation2 } from '../../notation';
 import { sidesOf } from '../../project';
 import { SIDES_OF, type MotifColor, type MotifDesign } from '../types';
 import { paletteKeyOf } from './colorways';
@@ -225,12 +225,28 @@ function defName(title: string, used: Set<string>): string {
   return n;
 }
 
-const PIECE_HEADERS = /^(shape|shape-from)\s*:/i;
+const PIECE_HEADERS = /^(shape|shape-from|notation)\s*:/i;
+
+const V2 = new Map<string, string>();
+/**
+ * A design's text in notation 2 (the project is written in it, notation.md 3.3): a design saved
+ * before notation 2 is converted (same stitches; cached by text). One the converter cannot
+ * reword stays as it is — checkDefinition then reports what does not compile.
+ */
+function asNotation2(text: string): string {
+  let t = V2.get(text);
+  if (t === undefined) {
+    const r = toNotation2(text);
+    t = r.ok ? r.text : text;
+    V2.set(text, t);
+  }
+  return t;
+}
 const ROUND_LINE = /^(Rnds?|Rows?|Rounds?|Foundation)\b/i;
 
 /** A design's rounds as a `piece` block body (colour comments upgraded, headers dropped, shape declared). */
 export function pieceBody(d: MotifDesign, part: 'whole' | 'half' | 'quarter', slotShape?: string): string[] {
-  const text = migrateColorComments(d.text).text;
+  const text = migrateColorComments(asNotation2(d.text)).text;
   const out: string[] = [];
   const shape = part === 'half' ? `half ${slotShape ?? shapeOfHalf(d)}` : part === 'quarter' ? `quarter ${slotShape ?? 'square'}` : d.shape;
   out.push(`shape: ${shape}`);
@@ -261,7 +277,7 @@ export function checkDefinition(body: string[], expected: number): { sides: numb
   const keys = new Set<string>();
   for (const l of body) for (const m of l.matchAll(/\(([A-Z][A-Z0-9]{0,3})\)|\b(?:change to|with)\s+([A-Z][A-Z0-9]{0,3})\b/g)) keys.add(m[1] ?? m[2]);
   const colors = [...keys].map((k) => `${k} ${k} #888888`).join('; ');
-  const text = `title: check\n${colors ? `colors: ${colors}\n` : ''}\npiece Def:\n${body.join('\n')}\n\nmake Def 1: Def.\n`;
+  const text = `title: check\nnotation: 2\n${colors ? `colors: ${colors}\n` : ''}\npiece Def:\n${body.join('\n')}\n\nmake Def 1: Def.\n`;
   let out: { sides: number; nodes: number; why?: string; orientation?: 1 | -1 };
   try {
     const r = compilePattern(text);
@@ -435,6 +451,7 @@ export function emitProject(plan: LayoutPlan, opts: EmitOptions = {}): EmitResul
   const title = (opts.title ?? spec.name ?? 'Motif project').replace(/\n/g, ' ');
   L.push(`title: ${title}`);
   L.push('terms: US');
+  L.push('notation: 2');
   const main = plan.designs[Object.values(spec.kinds)[0]?.designs[0]?.id ?? ''] ?? Object.values(plan.designs)[0];
   if (main?.paramsId) L.push(`params: ${main.paramsId}`);
   L.push(`colors: ${palette.map((c) => `${c.key} ${c.name.replace(/[;#,=:]/g, ' ').replace(/\s+/g, ' ').trim() || c.key} ${/^#[0-9a-f]{6}$/i.test(c.hex) ? c.hex : '#888888'}`).join('; ')}`);

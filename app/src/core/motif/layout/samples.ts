@@ -6,6 +6,7 @@
  * the last round's perimeter; yarn per round from its stitch counts (core/yarn).
  */
 import { buildRounds, blanketParams, type Line, type RoundStyleId } from '../../blanket';
+import { generatedNotation2 } from '../../notation';
 import { stitchParam, type ParamSet } from '../../params';
 import { estimateYarnFromCounts } from '../../yarn';
 import { designMotif, solveTarget } from '../design';
@@ -57,14 +58,14 @@ function finish(o: {
   });
   const used = new Set(bands.map((b) => b.colorKey));
   const colors = COLORS.filter((c) => used.has(c.key));
-  const text = [
+  const text = generatedNotation2([
     `title: ${o.title}`,
     `colors: ${colors.map((c) => `${c.key} = ${c.name}`).join(', ')}`,
     '',
     ...o.lines.flatMap((l, i) => [`# Rnd ${i + 1}: colour ${keyOf(i, R)}`, `Rnd ${i + 1}: ${l.text}. ${l.count}`]),
     '',
     '# Fasten off and weave in the ends.',
-  ].join('\n');
+  ].join('\n')).text; // notation 2 (notation.md 3.3): the same stitches
   const sideMm = n === 0 ? Math.PI * o.across : o.across * Math.tan(Math.PI / n);
   return {
     id: o.id, title: o.title, shape: o.shape, text,

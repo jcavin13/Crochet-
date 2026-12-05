@@ -60,3 +60,6 @@ export function sortDiagnostics(ds: Diagnostic[]): Diagnostic[] {
 export function formatDiagnostic(d: Diagnostic, file?: string): string {
   return `${file ? `${file}:` : ''}${d.line}:${d.col} ${d.severity} ${d.code} ${d.message}`;
 }
+export { toNotation2, isNotation2, generatedNotation2 } from './convert';
+export type { Notation2Result, Notation2Options } from './convert';
+export { CURRENT_NOTATION, NOTATION_VERSIONS } from './parser';

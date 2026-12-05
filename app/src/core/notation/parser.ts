@@ -1461,7 +1461,7 @@ class RoundParser {
   private parseBetween(start: number): Target {
     const t = this.peek();
     let n: number;
-    let form: 'next' | 'ord';
+    let form: 'next' | 'ord' | 'same';
     const ordAt = (k: number): number | undefined => {
       const x = this.peek(k);
       if (x?.kind === 'ordinal') return x.value;
@@ -1475,6 +1475,15 @@ class RoundParser {
       this.i += 2;
       n = 1;
       form = 'next';
+    } else if (this.isWord(t, 'same')) {
+      // "between same st and next st": the gap after the stitch just used — at the start of a
+      // round, the stitch the hook sits on (notation 2: the join stitch, notation.md 3.3, 3.13)
+      this.i++;
+      this.tryUnit();
+      if (!this.isWord(this.peek(), 'and') || !this.isWord(this.peek(1), 'next')) this.fail('"and next st" after "between same st"');
+      this.i += 2;
+      n = 1;
+      form = 'same';
     } else if (ordAt(0) !== undefined && this.isWord(this.peek(1), 'and') && ordAt(2) !== undefined) {
       const a = ordAt(0)!, b = ordAt(2)!;
       if (b !== a + 1) {

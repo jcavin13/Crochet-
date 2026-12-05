@@ -15,7 +15,7 @@
  * Then the text is compiled with the real compiler and checked with the real analyzeFlatness;
  * what the result reports (per-round e and class) comes from those, not from the predictor.
  */
-import { compilePattern } from '../notation';
+import { compilePattern, generatedNotation2 } from '../notation';
 import { analyzeFlatness } from '../flatness';
 import { simConfig, stitchParam, type ParamSet } from '../params';
 import type { Pattern } from '../graph';
@@ -400,7 +400,10 @@ export function generateDoily(spec: DoilySpec, params: ParamSet, hooks: WriteHoo
     if (key !== undefined) colorNow = key;
     roundLines.push(`${label}: ${body}. ${count}`);
   });
-  const text = [...lines, ...roundLines].join('\n') + '\n';
+  // notation 2 (notation.md 3.3): the same graph, `next st` after a join read as a crocheter reads it
+  const v2 = generatedNotation2([...lines, ...roundLines].join('\n') + '\n');
+  const text = v2.text;
+  for (let i = 0; i < roundLines.length; i++) roundLines[i] = v2.line(roundLines[i]);
 
   const compiled = compilePattern(text);
   const diagnostics = compiled.diagnostics

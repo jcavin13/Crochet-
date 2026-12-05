@@ -12,7 +12,7 @@
  *      cornered rounds), compile it, and check it with the real analyzeFlatness, detectPolygon and
  *      analyzeSymmetry; count the edge from the compiled graph.
  */
-import { compilePattern } from '../notation';
+import { compilePattern, generatedNotation2 } from '../notation';
 import { analyzeFlatness, type FlatnessReport } from '../flatness';
 import { guidedAccepts } from '../flatness/corners';
 import { analyzeSymmetry } from '../symmetry';
@@ -557,7 +557,10 @@ function finishDesign(spec: MotifSpec, params: ParamSet, plan: MotifPlan, extraW
   const starts = new Set(multi ? colorRuns(colorOf).map((r) => r.from) : []);
   const written = roundLines.map((l, i) => (starts.has(i) ? l.replace(/^Rnd (\d+):/, `Rnd $1 (${colorOf[i]}):`) : l));
   lines.push(...written);
-  let text = lines.join('\n') + '\n';
+  // notation 2 (notation.md 3.3): the same graph, `next st` after a join read as a crocheter reads it
+  const v2 = generatedNotation2(lines.join('\n') + '\n');
+  let text = v2.text;
+  for (let i = 0; i < written.length; i++) written[i] = v2.line(written[i]);
 
   // ---- compile and check
   const compiled = compilePattern(text);

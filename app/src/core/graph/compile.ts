@@ -72,6 +72,8 @@ export interface HookEvent {
   asJoin?: boolean;
   /** the place is in a leg list: that leg's index */
   leg?: number;
+  /** an `each … across/around` place that took the join stitch: how many targets it took */
+  slots?: number;
 }
 
 export interface CompileResult {
@@ -971,7 +973,9 @@ class Compiler {
         return this.nodes[this.nodes.length - 1];
       }
     }
-    if (this.nodes.length >= MAX_NODES) {
+    // the converter's probe compile (toNotation2) also reads blankets past the cap: it only
+    // needs each round's first hook event, and a generated king-size blanket is legitimate text
+    if (this.nodes.length >= (this.probe ? MAX_NODES * 20 : MAX_NODES)) {
       this.tooBig = true;
       throw new TargetError('E_SYNTAX', this.ctx
         ? `the project grows past ${MAX_NODES.toLocaleString('en')} stitches here — too large to chart or simulate as a whole; write a representative patch instead (e.g. the 3 × 3 corner of the assembly with its border) and scale the totals.`
@@ -1408,7 +1412,9 @@ class Compiler {
 
   /**
    * End (exclusive) of the side the cursor is on: the next corner after the cursor. A corner the
-   * cursor stands on belongs to the side (it is worked as an ordinary stitch) — 3.9.
+   * cursor stands on belongs to the side (it is worked as an ordinary stitch) — 3.9. Notation 2:
+   * the round no longer starts on its join stitch, so a corner at the cursor is the corner the side
+   * runs to (`… across to corner` right before it works none) — 3.3.
    */
   sideLimit(span: Span, what: string): number {
     const c = this.cur;
@@ -1416,7 +1422,7 @@ class Compiler {
       throw new TargetError('E_NO_TARGET',
         `"${what}" but ${c.prevLabel ?? 'the previous round'} has no corners — corners exist only in a round worked around rows (a border) and in the rounds after it; use "across" or "around".`, span);
     }
-    for (let k = c.cursor + 1; k < c.targets.length; k++) if (c.targets[k].corner) return k;
+    for (let k = c.cursor + (this.ast.version === 2 ? 0 : 1); k < c.targets.length; k++) if (c.targets[k].corner) return k;
     return c.targets.length;
   }
 
@@ -1537,6 +1543,8 @@ class Compiler {
       }
       case 'each': {
         const slots = into;
+        const ev0 = this.probe && c.probeJ !== undefined ? this.probe.length : undefined;
+        const from0 = slots.length;
         const sided = p.extent === 'corner' || (p.extent === 'across' && c.hasCorners);
         if (p.n !== undefined) {
           for (let k = 0; k < p.n; k++) slots.push(this.take(p.unit, t.span));
@@ -1552,6 +1560,8 @@ class Compiler {
           if (!this.hasRemaining(p.unit)) slots.push(this.take(p.unit, t.span));
           while (this.hasRemaining(p.unit)) slots.push(this.take(p.unit, t.span));
         }
+        // hookProbe: how many targets the place took when it took the join stitch first
+        if (ev0 !== undefined && this.probe!.length > ev0) this.probe![this.probe!.length - 1].slots = slots.length - from0;
         return { slots, single: false };
       }
     }
@@ -1611,8 +1621,20 @@ class Compiler {
     if (c.perimeter || c.hasBase || c.hasCorners) {
       throw new TargetError('E_SYNTAX', '"between …" is not available in a border round (the round worked around rows and the rounds after it) — work into a stitch or a space instead.', span);
     }
-    for (let k = 1; k < p.n; k++) this.take(p.unit, span, false);
-    const first = this.take(p.unit, span, false);
+    let first: Anchor;
+    if (p.form === 'same') {
+      // `between same st and next st`: after the stitch just used, else the hook's stitch (3.3)
+      if (c.lastUsed) {
+        if (!('node' in c.lastUsed) || c.lastUsed.between !== undefined || c.lastUsed.part) throw new TargetError('E_NO_TARGET', '"between same st and next st" needs a stitch just worked into, not a space or a gap.', span);
+        first = c.lastUsed;
+      } else {
+        this.atHook();
+        first = this.take(p.unit, span, false);
+      }
+    } else {
+      for (let k = 1; k < p.n; k++) this.take(p.unit, span, false);
+      first = this.take(p.unit, span, false);
+    }
     const x = (first as { node: number }).node;
     const what = this.noun(p.unit);
     const isStop = (e: Entry) => e.kind === 'stitch' || e.kind === 'space';

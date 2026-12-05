@@ -183,6 +183,7 @@ export function partialMotif(design: MotifDesign, part: Part, P: ParamSet): Desi
   const ch = colorsHeader(palette, used);
   if (ch && used.size > 1) lines.push(`colors: ${ch}`);
   lines.push(`notes: A ${part} motif worked in rows, for straightening the edge of a layout of "${design.title}". Its full edges have ${want} stitches like the whole motif; the straight edge is the row ends.`);
+  lines.push('notation: 2'); // rows read the same in both notations (notation.md 3.3)
   lines.push('');
   // colour changes in the graph (notation.md 3.10): "Row 3 (B):" where a colour starts
   const starts = new Set(used.size > 1 ? colorRuns(colorOf).map((r) => r.from) : []);
