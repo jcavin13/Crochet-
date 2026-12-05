@@ -1,4 +1,4 @@
-# Crochet notation (`.cro`) — grammar and semantics, v0.1 (+ border extension 3.9, colour changes 3.10, declared shape 3.11, multi-piece patterns 3.12, earlier rounds, picots and single chains as targets 3.13, between two stitches and stitches of the same round 3.13)
+# Crochet notation (`.cro`) — grammar and semantics, v0.1 (+ border extension 3.9, colour changes 3.10, declared shape 3.11, multi-piece patterns 3.12, earlier rounds, picots and single chains as targets 3.13, between two stitches and stitches of the same round 3.13, reverse sc and corner-to-corner tiles 3.14)
 
 This is the text notation the editor, corpus and fixtures use. It is deliberately close to how
 patterns are written in English (US terms by default) but is strict enough to compile
@@ -140,6 +140,7 @@ The machine-readable vocabulary is `stitches.json`. Canonical (US) names and wha
 |---|---|
 | `ch N` | N chain nodes (`type: "ch"`), no anchors |
 | `sl st` (`slst`, `ss`) | `slst` node, 1 anchor |
+| `rsc`, `reverse sc`, `crab st`, `crab stitch` | one `rsc` node (reverse single crochet), 1 anchor; its round is `reversed` (3.14) |
 | `sc`, `hdc`, `dc`, `tr`, `dtr`, `trtr` (`ttr`), `qtr` (`quadtr`) | one node of that type, 1 anchor (`trtr`: triple treble, yarn over 4 times; `qtr`: quadruple treble, 5 times; their heights in `stitches.json` / `stitch_params.json` are nominal extrapolations, not measurements) |
 | `inc` (also `sc inc`), `hdc inc`, `dc inc`, `tr inc` | 2 stitches into the same target; nodes share `group {kind:"inc"}` |
 | `dec`, `invdec` | `sc2tog` |
@@ -154,7 +155,7 @@ The machine-readable vocabulary is `stitches.json`. Canonical (US) names and wha
 | `sc flo`, `flo sc`, `sc in blo of next st` | base node with `loop: "flo"` / `"blo"` |
 
 **UK terms.** With `terms: UK`, names are translated before anything else:
-`dc→sc`, `htr→hdc`, `tr→dc`, `dtr→tr`, `trtr`/`ttr→dtr`, `qtr`/`quadtr→trtr`, `quintr→qtr`, `ss→sl st`, `miss→sk`, and likewise inside
+`dc→sc`, `htr→hdc`, `tr→dc`, `dtr→tr`, `trtr`/`ttr→dtr`, `qtr`/`quadtr→trtr`, `quintr→qtr`, `rdc`/`reverse dc→rsc` (`crab st`, `crab stitch` in both), `ss→sl st`, `miss→sk`, and likewise inside
 compound names (`tr3tog`→`dc3tog`, `fptr`→`fpdc`, `3-tr cl`→`3-dc cl`). The graph always stores US types.
 
 ### 3.2 Counts and targets
@@ -264,6 +265,10 @@ Spaces are first-class graph entities (`graph.spaces`).
     that round, else the round's own last leading slip stitch — instead of being `E_NO_TARGET`:
     `Rnd 2: *sl st in next st, ch 6, sk next 2 sts* x4, join. (4 ch-6 sps)` then
     `Rnd 3: ch 4 (counts as dc, ch 1), dc in 3rd ch of next ch-6 sp, …`. Nothing is consumed.
+  * `ch 3 (counts as dc, sp)` — also `(counts as dc, ch-3 sp)`, `(counts as dc and sp)`,
+    `(counts as dc + ch-3 sp)` — is a counting turning chain that is **also** a chain space: the
+    corner-to-corner tile (3.14). A chain worked back from the hook can carry the same note
+    for its skipped chains: `dc in 4th ch from hook (skipped ch count as dc, sp)` (3.14).
   * A chain item written separately right after a counting turning chain is an ordinary chain:
     `ch 3 (counts as dc), ch 1, …` compiles to the same graph as `ch 4 (counts as dc, ch 1), …`
     (the ch 1 forms a chain space; the turning chain is only the first h chains).
@@ -322,6 +327,10 @@ cannot check yields info `I_COUNT_UNVERIFIED`.
 A border is worked in rounds around a piece made in rows: across the top, down a side into the
 **row ends**, along the bottom into the unused loops of the **foundation chain**, up the other
 side, with extra stitches at the four **corners**.
+
+A border's last round may be reverse sc (crab stitch, 3.14): `Rnd 3: ch 1, do not turn, *rsc in
+each st across to corner, 3 rsc in corner* x4, rsc in each st across, join.` — `in corner` and the
+corner lists work as in any border round, on the round below walked backwards.
 
 **The perimeter.** A `Rnd` that follows a `Row` does not see the last row's target list: it sees
 the perimeter of the piece, in working order from where the yarn is at the end of the last row
@@ -673,6 +682,83 @@ that does not know `between` reads the anchor as the top of stitch a, one half-s
 and `part` never come together; the validator checks that b is the counting node right after a in
 the same round (`G_ANCHOR_PART`). Places, cursors and counting are otherwise unchanged.
 `describeNode` says "sl st between dc and dc".
+
+### 3.14 Reverse single crochet and corner-to-corner tiles (extension to v0.1)
+
+Two blanket techniques (issue B1). Both are additive: no earlier pattern changes.
+
+**Reverse single crochet (crab stitch).** `rsc` — also `reverse sc`, `crab st`, `crab stitch`; UK
+`rdc`, `reverse dc`, `crab st`, `crab stitch` — is an sc worked backwards: without turning, the
+hook goes into the stitch to the right of the hook (right-handed; to the left for a left-handed
+crocheter) and the round travels from left to right. It is the size of an sc (`stitches.json`,
+`stitch_params.json`: turning chain 1, counts as a stitch), takes about 1.3 × the yarn of an sc
+(`yarn_defaults.json` — a guess until measured), and counts as sc in the flatness rule.
+
+```
+Rnd 5: ch 1, rsc in each st around, join. (48)
+Rnd 2: ch 1, do not turn, *rsc in each st across to corner, 3 rsc in corner* x4, rsc in each st across, join. (56)
+Row 12: ch 1, rsc in each st across. (20)
+```
+
+* **The round is `reversed`.** A round (or row) that makes an `rsc` gets `reversed: true` in the
+  graph (a separate flag; `turned` stays false). It walks the target list of the round below
+  backwards, exactly as a turned round would: its first target is the **last** stitch of the round
+  below (the one next to the join), then the one before it, and so on. But it is not turned: the
+  right side still faces, so side markers and row parity are those of an unturned round. `join`
+  slip-stitches into the first rsc of the round, as usual; the turning chain (`ch 1`) does not count.
+* **Rows.** `Row n: ch 1, rsc in each st across` is a row of reverse sc worked along the row below
+  without turning; the row before it must not end with `turn` (rows are turned automatically, so
+  write nothing). A `Rnd` of rsc that follows rows (the perimeter, 3.9) works the perimeter list in
+  its usual order. Border rounds (`rsc in corner`, `2 rsc in corner`, `rsc in each row end across`)
+  work as in 3.9 on the reversed list.
+* **`do not turn`** (also `don't turn`, `without turning`) makes nothing. It is accepted at the
+  start of a round of reverse sc (as above) and at the end of a round followed by one; anywhere
+  else it would contradict how the round is worked: a leading `do not turn` in a row or in a turned
+  round, or a trailing one followed by a turned row or round, is `E_SYNTAX`.
+* **First version, finishing edge only.** In a round of reverse sc every stitch that counts must
+  be `rsc` (chains, slip stitches, joins and picots may come with it): mixing in a forward stitch
+  (`sc`, `dc`, …) is `E_SYNTAX`. So are `turn` in a round of reverse sc, a round of reverse sc
+  after a round that ends with `turn`, and any round worked onto a round of reverse sc (crab stitch
+  is a finishing edge: make it the last round).
+* **Graph and consumers.** Nodes `type: "rsc"`, one anchor each. A consumer that places a round by
+  its working direction treats `reversed` like `turned` for the direction of travel along the
+  round below, and like an unturned round for which side faces. The counter's steps say "reverse sc
+  — work left to right" and the round opens with a banner.
+
+**Corner-to-corner (C2C) tiles.** A C2C tile is a ch-3 turning chain that counts as a dc and is
+**also** the chain space the next row's tile is worked into, plus 3 dc. Two notes say so:
+
+* `ch 3 (counts as dc, sp)` (also `(counts as dc, ch-3 sp)`, `(counts as dc and sp)`,
+  `(counts as dc + ch-3 sp)`): a counting turning chain as in 3.4, whose chains also form a chain
+  space (`kind: "chsp"`, `chains`: the same nodes). The chains keep `role: "tch"`, the last keeps
+  `countsAs`. A ch-N in the note that differs from the chains made, or extra chains with the space
+  note (`ch 5 (counts as dc, ch 2, sp)`), is `E_SYNTAX`. Mid-row (after `sl st in next ch-3 sp`)
+  the counting chain stands on the space it was slip-stitched into (the target most recently used,
+  3.4), so `3 dc in same sp` follows.
+* `dc in 4th ch from hook (skipped ch count as dc, sp)` (also `(skipped chs count as dc)`, `(sk
+  ch count as dc, ch-3 sp)`): the chains skipped at the hook end — normally plain chains mid-row
+  (4a) — are a counting turning chain standing on the chain worked into (their top: `countsAs`,
+  `into` that chain), and with `sp` also a chain space. The ordinal must be at least 2, a ch-N in
+  the note must equal the chains skipped, and the chains must be made in this row and be neither a
+  turning chain nor a space already; otherwise `E_SYNTAX`.
+* The validator accepts a turning chain listed in a chain space exactly when all of its chains are
+  `tch` and its last one counts (`G_SPACE` otherwise, as before).
+
+A 5 × 5 tile square (`spec/fixtures/extra/blanket2/c2c_square_5.cro`):
+
+```
+Row 1: ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next 2 ch. (1 ch-3 sp)
+Row 2: ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next 2 ch, sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp. (2 ch-3 sps)
+Rows 3-5: ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next 2 ch, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* across.
+Row 6: sl st in next 3 sts, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x4, sk next ch-3 sp. (4 ch-3 sps)
+…
+Row 9: sl st in next 3 sts, sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp, sk next ch-3 sp. (1 ch-3 sp) Fasten off.
+```
+
+Increase rows start a new tile at the hook end (`ch 6, dc in 4th ch from hook …`); decrease rows
+slip-stitch over the first tile (`sl st in next 3 sts`) and leave the last ch-3 sp unworked. Each
+row's stitch count is 4 × its tiles (the counting chain and 3 dc); `(N ch-3 sps)` counts the tiles.
+`describeNode` names the tile chain "ch 3 (counts as dc, ch-3 sp)".
 
 ## 4. Diagnostics## 4. Diagnostics
 

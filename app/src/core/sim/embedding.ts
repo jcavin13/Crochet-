@@ -843,7 +843,9 @@ export function embeddingIssues(net: Network, emb: Embedding, uptoRound?: number
     const badR = new Map<number, number>();
     for (let i = 0; i < n; i++) {
       if (Number.isNaN(P[2 * i]) || !countsAsStitch(g.nodes[i]) || g.nodes[i].round >= R) continue;
-      const A = net.anchors[i].filter((a) => a < n && !Number.isNaN(P[2 * a]));
+      // anchors of earlier rounds only: a stitch worked into one of its own round (`sc in last dc`
+      // closing a picot cluster) sits on that round's circle, not outside it
+      const A = net.anchors[i].filter((a) => a < n && !Number.isNaN(P[2 * a]) && g.nodes[a].round !== g.nodes[i].round);
       if (A.length && rad(i) < mean(A.map(rad)) - 1e-6) badR.set(g.nodes[i].round, (badR.get(g.nodes[i].round) ?? 0) + 1);
     }
     for (const [r, k] of [...badR].sort((a, b) => a[0] - b[0])) out.push(`${g.rounds[r].label}: ${k} stitches inside what they are worked into`);

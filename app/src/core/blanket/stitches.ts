@@ -230,15 +230,16 @@ export const STITCH_PATTERNS: StitchPattern[] = [
 export const STITCH_BY_ID: Record<string, StitchPattern> = Object.fromEntries(STITCH_PATTERNS.map((p) => [p.id, p]));
 
 /**
- * Patterns users ask for that the notation cannot express yet (issue B1): the reason, and how to
- * work them from written instructions. The studio shows these as "written instructions only — not
- * charted or checked": nothing here is compiled, charted, counted, simulated or yarn-estimated.
+ * Patterns the studio cannot generate yet (issue B1): the reason, and how to work them from
+ * written instructions. The studio shows these as "written instructions only — not charted or
+ * checked": nothing here is compiled, charted, counted, simulated or yarn-estimated.
+ * (Crab stitch used to be here: it is now the 'crab' border kind, a compiled reversed round.)
  */
-export const NOT_EXPRESSIBLE: { id: 'c2c' | 'crab'; name: string; why: string; how: string[] }[] = [
+export const NOT_EXPRESSIBLE: { id: 'c2c'; name: string; why: string; how: string[] }[] = [
   {
     id: 'c2c',
     name: 'Corner-to-corner (C2C)',
-    why: 'Each C2C tile is worked into the ch-3 turning chain of the tile beside it ("sl st in next ch-3 sp"). The notation treats a counting turning chain as a stitch, never also as a chain space, so a C2C graph cannot be written down yet.',
+    why: 'The notation can now write C2C down — a turning chain that counts as a dc and is also the tile\'s ch-3 space, "ch 3 (counts as dc, sp)", and the increase tile "ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next 2 ch" (notation.md 3.14; a compiled 5-tile square is in spec/fixtures/extra/blanket2/c2c_square_5.cro). The studio does not generate C2C blankets yet, so these instructions are not charted or checked.',
     how: [
       'Row 1: ch 6, dc in 4th ch from hook, dc in next 2 ch (1 tile). Turn.',
       'Increase rows: ch 6, dc in 4th ch from hook, dc in next 2 ch (new tile); *sl st in ch-3 sp of the next tile of the row below, ch 3, 3 dc in same sp* across. Turn. Each row has one tile more than the last.',
@@ -247,27 +248,10 @@ export const NOT_EXPRESSIBLE: { id: 'c2c' | 'crab'; name: string; why: string; h
       'Tile size: about 3 dc wide and as tall as a dc, at your gauge; for a square of side S cm make S ÷ (tile width) tiles each way. Count tiles by hand: the counter and the yarn estimate do not cover C2C.',
     ],
   },
-  {
-    id: 'crab',
-    name: 'Reverse single crochet (crab stitch) edging',
-    why: 'Crab stitch is sc worked backwards round the edge without turning. The stitch graph has no stitch "worked in the reverse direction", so it would compile as ordinary sc; the border library offers a plain sc edging instead.',
-    how: [
-      'After the last border round, do not turn; chain one. Working from left to right (right to left if you crochet left-handed): insert the hook in the next stitch to the right, yarn over, pull up a loop, yarn over and pull through both loops.',
-      'Work 1 reverse sc in each stitch round the edge, 1 or 2 in each corner stitch, then sl st in the first stitch to join. Fasten off.',
-      'It is a firm, rope-like edge that draws in slightly: work it loosely, and allow about 1.3 times the yarn of an sc round.',
-    ],
-  },
 ];
 
 /** Stitches in a pattern round from its count annotation ("(112)" / "(112 sts)"); undefined otherwise. */
 export function plainCount(count: string): number | undefined {
   const m = /^\(\s*(\d+)\s*(?:sts?|sc|hdc|dc)?\s*\)$/.exec(count.trim());
   return m ? Number(m[1]) : undefined;
-}
-
-/** A crab-stitch round written for this blanket's last round (written only; not compiled). */
-export function crabStitchRound(last: { label: string; n: number; count: string } | undefined): string {
-  const n = last ? plainCount(last.count) : undefined;
-  const next = last && last.label === 'Rnd' ? `Rnd ${last.n + 1}` : 'Last round';
-  return `${next} (crab stitch, written only): do not turn, ch 1, working from left to right, reverse sc in each st around${n ? ` (${n} reverse sc, 1 in each stitch of ${last!.label} ${last!.n})` : ''}, join with sl st in first st. Fasten off.`;
 }

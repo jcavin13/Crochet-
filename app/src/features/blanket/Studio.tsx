@@ -11,7 +11,7 @@ import { ChartView } from '@/features/chart/ChartView';
 import { YarnPanel } from '@/features/yarn/YarnPanel';
 import { estimateYarnFromCounts, resolveYarn, yarnAmount, type YarnEstimate } from '@/core/yarn';
 import {
-  BLANKET_SIZES, BORDERS, BORDER_PRESETS, MOTIF_JOINS, MOTIF_LAYOUTS, NOT_EXPRESSIBLE, crabStitchRound, PALETTES, ROUND_STYLES, ROUND_STYLE_BY_ID,
+  BLANKET_SIZES, BORDERS, BORDER_PRESETS, MOTIF_JOINS, MOTIF_LAYOUTS, NOT_EXPRESSIBLE, PALETTES, ROUND_STYLES, ROUND_STYLE_BY_ID,
   ROW_END_RULES, SIZE_NOTE, STITCH_BY_ID, STITCH_PATTERNS, STRIPE_KINDS, KEYS, blanketParamSets, bordersFor, planStripes,
   randomBlanket, ruleText, surpriseStripes, type BlanketDesign, type BlanketSpec, type BorderKind, type CornerStyle, type StripePlan,
 } from '@/core/blanket';
@@ -579,8 +579,8 @@ function BorderStep({ spec, edit, design }: { spec: BlanketSpec; edit: Edit; des
                     </div>
                   </div>
                   <div className="bk-layer__tools">
-                    <IconButton icon="chevron-left" className="bk-up" label="Move up" disabled={i === 0} onClick={() => setBorder({ layers: moveLayer(b.layers, i, -1) })} />
-                    <IconButton icon="chevron-right" className="bk-down" label="Move down" disabled={i === b.layers.length - 1} onClick={() => setBorder({ layers: moveLayer(b.layers, i, 1) })} />
+                    <IconButton icon="chevron-left" className="bk-up" label="Move up" disabled={i === 0 || l.kind === 'crab' || b.layers[i - 1].kind === 'crab'} onClick={() => setBorder({ layers: moveLayer(b.layers, i, -1) })} />
+                    <IconButton icon="chevron-right" className="bk-down" label="Move down" disabled={i === b.layers.length - 1 || l.kind === 'crab' || b.layers[i + 1].kind === 'crab'} onClick={() => setBorder({ layers: moveLayer(b.layers, i, 1) })} />
                     <IconButton icon="trash" label="Remove this round" onClick={() => setBorder({ layers: removeLayer(b.layers, i) })} />
                   </div>
                 </li>
@@ -590,7 +590,6 @@ function BorderStep({ spec, edit, design }: { spec: BlanketSpec; edit: Edit; des
           <div className="bk-chips">
             {BORDERS.map((d) => <button key={d.kind} type="button" className="bk-chip" onClick={() => setBorder({ layers: addLayer(b.layers, d.kind as BorderKind, keys[0]) })}>{d.name}</button>)}
           </div>
-          <WrittenOnly item={NOT_EXPRESSIBLE.find((x) => x.id === 'crab')!} round={design ? crabStitchRound([...design.lines].reverse().find((l) => l.section === 'border' || l.section === 'edge')) : undefined} />
           {design && (
             <div className="bk-checks">
               <div className="bk-checks__row">

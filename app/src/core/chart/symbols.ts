@@ -202,7 +202,7 @@ export function lodGlyph(n: ChartNode, o: SymbolOptions = {}): Glyph {
       return { stroke: circle(add(T, u, 0.13 * (n.scale ?? 1)), 0.1 * (n.scale ?? 1)), fill: '' };
     default: {
       const legs = n.legs.length ? n.legs : [add(T, u, -0.6)];
-      if (n.symbol.base === 'sc' && n.symbol.legs === 1) {
+      if ((n.symbol.base === 'sc' || n.symbol.base === 'rsc') && n.symbol.legs === 1) {
         const d = norm(sub(T, legs[0]));
         return { stroke: line(n.symbol.spike ? add(legs[0], d, -SPIKE_DIP) : add(T, d, -0.32), T), fill: '' };
       }
@@ -233,7 +233,7 @@ function stitchGlyph(n: ChartNode, o: SymbolOptions, K = 1): Glyph {
   const base = sp.base;
   const collapsed = gapped.every((p) => len(sub(p, gapped[0])) < 0.08);
 
-  if (base === 'sc' && sp.legs === 1) {
+  if ((base === 'sc' || base === 'rsc') && sp.legs === 1) {
     const C = add(T, dir, -Math.min(L / 2, 0.42));
     const a = Math.min(0.21, Math.max(0.12, L * 0.3)) * Math.min(K, Math.max(1, (L * 0.45) / 0.21));
     // worked into the same place as its neighbour (inc): join the fan to the anchor; a spike: its
@@ -247,6 +247,13 @@ function stitchGlyph(n: ChartNode, o: SymbolOptions, K = 1): Glyph {
       stroke += line({ x: C.x - a, y: C.y }, { x: C.x + a, y: C.y }) + line({ x: C.x, y: C.y - a }, { x: C.x, y: C.y + a });
     } else {
       stroke += line({ x: C.x - k, y: C.y - k }, { x: C.x + k, y: C.y + k }) + line({ x: C.x - k, y: C.y + k }, { x: C.x + k, y: C.y - k });
+    }
+    if (base === 'rsc') {
+      // reverse sc (crab stitch, notation.md 3.14): the sc cross with a small arc over it, its
+      // arrowhead pointing back along the round (no single CYC symbol; SYMBOLS.md)
+      const r0 = add(add(C, dir, a * 1.25), perp, a), r1 = add(add(C, dir, a * 1.25), perp, -a);
+      stroke += `M${P(r0)}Q${P(add(C, dir, a * 2.1))} ${P(r1)}`;
+      stroke += line(r1, add(add(r1, perp, a * 0.45), dir, a * 0.35)) + line(r1, add(add(r1, perp, a * 0.5), dir, -a * 0.25));
     }
   } else if (base === 'puff') {
     const m = Math.max(2, sp.size ?? 3);
@@ -376,11 +383,11 @@ export function magicRingGlyph(r: number): Glyph {
 
 const FULL_US: Record<string, string> = {
   sc: 'single crochet', hdc: 'half double crochet', dc: 'double crochet', tr: 'treble crochet', dtr: 'double treble crochet',
-  trtr: 'triple treble crochet', qtr: 'quadruple treble crochet',
+  trtr: 'triple treble crochet', qtr: 'quadruple treble crochet', rsc: 'reverse single crochet (crab stitch)',
 };
 const FULL_UK: Record<string, string> = {
   sc: 'double crochet', hdc: 'half treble crochet', dc: 'treble crochet', tr: 'double treble crochet', dtr: 'triple treble crochet',
-  trtr: 'quadruple treble crochet', qtr: 'quintuple treble crochet',
+  trtr: 'quadruple treble crochet', qtr: 'quintuple treble crochet', rsc: 'reverse double crochet (crab stitch)',
 };
 
 export interface LegendEntry {
@@ -424,7 +431,7 @@ export function legendName(spec: SymbolSpec, terms: Terms): { abbr: string; name
   return { abbr, name };
 }
 
-const ORDER = ['mr', 'ch', 'slst', 'sc', 'hdc', 'dc', 'tr', 'dtr', 'trtr', 'qtr', 'puff', 'popcorn', 'picot'];
+const ORDER = ['mr', 'ch', 'slst', 'sc', 'rsc', 'hdc', 'dc', 'tr', 'dtr', 'trtr', 'qtr', 'puff', 'popcorn', 'picot'];
 
 /** Symbols used in a layout (rounds 0..upto), in a stable order, with US/UK names. */
 export function legendEntries(layout: ChartLayout, terms: Terms = 'US', upto?: number): LegendEntry[] {
@@ -458,7 +465,7 @@ export function sampleGlyph(spec: SymbolSpec, o: SymbolOptions = {}, heightUnits
       legs: [{ x: -0.6, y: 0 }, { x: 0.6, y: 0 }], cx: 0, cy: 0, s: 0, course: true, r: 0,
     }, o);
   }
-  const h = spec.spike ? 2.3 : spec.base === 'sc' ? 0.95 : spec.base === 'hdc' ? 1.3 : spec.base === 'tr' ? 2.2 : spec.base === 'dtr' ? 2.5 : spec.base === 'trtr' ? 2.7 : spec.base === 'qtr' ? 2.9 : heightUnits;
+  const h = spec.spike ? 2.3 : spec.base === 'sc' || spec.base === 'rsc' ? 0.95 : spec.base === 'hdc' ? 1.3 : spec.base === 'tr' ? 2.2 : spec.base === 'dtr' ? 2.5 : spec.base === 'trtr' ? 2.7 : spec.base === 'qtr' ? 2.9 : heightUnits;
   const top = { x: 0, y: -h / 2 - 0.1 };
   const bottom = h / 2 + 0.1;
   const n: ChartNode = {

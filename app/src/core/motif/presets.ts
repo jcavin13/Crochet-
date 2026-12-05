@@ -98,6 +98,21 @@ export const MOTIF_PRESETS: MotifPreset[] = [
     spec: { v: 1, shape: 'square', title: 'Lacy square', palette: pal('mono', 3), colorPlan: { kind: 'single' },
       layers: [{ kind: 'granny-start', params: { ring: 'chain' } }, { kind: 'granny' }, { kind: 'lace' }, { kind: 'moss' }, { kind: 'edge' }] },
   },
+  {
+    id: 'rose-square', label: 'Layered rose square', blurb: 'Spokes, then a three-tier rose — each tier of petals on loops worked behind the one before — squared with graded corners.',
+    spec: { v: 1, shape: 'square', repeats: 8, title: 'Layered rose square', palette: [...pal('sunset', 2), ...pal('oat', 2)], colorPlan: { kind: 'centre-rings-edge' },
+      layers: [{ kind: 'ring', params: { st: 'dc' } }, { kind: 'spokes' }, { kind: 'rose', params: { petal: 'fan', tiers: 3 } }, { kind: 'shape-graded' }, { kind: 'solid' }, { kind: 'edge' }] },
+  },
+  {
+    id: 'rose-hexagon', label: 'Rose hexagon', blurb: 'Spokes and a three-tier rose of (sc, dc…, sc) petals on loops worked behind, framed by granny corners.',
+    spec: { v: 1, shape: 'hexagon', repeats: 6, title: 'Rose hexagon', palette: pal('nursery', 4), colorPlan: { kind: 'centre-rings-edge' },
+      layers: [{ kind: 'ring', params: { st: 'dc' } }, { kind: 'spokes' }, { kind: 'rose', params: { petal: 'fan', tiers: 3 } }, { kind: 'shape-granny' }, { kind: 'granny' }, { kind: 'edge' }] },
+  },
+  {
+    id: 'leaf-square', label: 'Leaf-ring square', blurb: 'Eight two-sided leaves on spokes with their tips joined, a round of loops, then graded corners.',
+    spec: { v: 1, shape: 'square', repeats: 8, title: 'Leaf-ring square', palette: pal('oat', 3), colorPlan: { kind: 'centre-rings-edge' },
+      layers: [{ kind: 'ring', params: { st: 'sc', per: 2 } }, { kind: 'spokes' }, { kind: 'leaves' }, { kind: 'loops' }, { kind: 'shape-graded' }, { kind: 'edge' }] },
+  },
 ];
 
 export const presetById = (id: string) => MOTIF_PRESETS.find((p) => p.id === id);

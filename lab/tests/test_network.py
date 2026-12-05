@@ -37,7 +37,7 @@ def test_ring_and_wales(net):
     L, k, t = spring(net, 4, 0)                # join slip stitch
     assert t == WALE and L == pytest.approx(1.3)
     assert spring(net, 17, 8)[2] == WALE
-    if net.slack.any():   # metric: reference cell, the two sc in one ch-1 sp lean apart
+    if net.slack.any():   # metric: reference cell, the two sc in one ch-1 sp lean apart (two are not a fan, N18)
         assert spring(net, 17, 8)[0] == pytest.approx(spring(net, 18, 8)[0]) and spring(net, 17, 8)[0] > 6.175
     else:
         assert spring(net, 17, 8)[0] == pytest.approx(6.175)

@@ -362,6 +362,10 @@ VARIANTS = ("spec", "metric")
 DEFAULT_VARIANT = "metric"
 
 
+#: N18: the fewest counting stitches in one chain space that make a fan standing on its loop
+FAN_ON_LOOP = 3
+
+
 def build_network(pattern: dict, params: StitchParams | None = None, config: dict | None = None,
                   variant: str = DEFAULT_VARIANT) -> Network:
     assert variant in VARIANTS, variant
@@ -426,6 +430,17 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
         # N17: a leg into the other side of a leaf chain, into a leaf's return stitch or into its base
         return p in leaf_legs.get(i, ())
     standing = {v for lf in leaves for v in spines[lf.spine].pos}
+    # N18: a fan on a chain loop -- at least FAN_ON_LOOP counting stitches worked into one chain space
+    # (into the space or a chain of it) -- stands on its chain
+    loop_of = np.full(n, -1, dtype=np.int64)
+    for k, sp in enumerate(g.spaces):
+        if sp["kind"] == "chsp":
+            loop_of[sp["chains"]] = k
+    on_loop: dict[int, int] = {}
+    for i in range(n):
+        if g.counts_as_stitch(i):
+            for k in {int(loop_of[p]) for p in anchors[i] if p < n and loop_of[p] >= 0}:
+                on_loop[k] = on_loop.get(k, 0) + 1
     cg = course_groups(g, w, w_eff, h, cfg, params, standing)
     ref = Reference(g, anchors, cg, n) if metric else None
     G = cg.group
@@ -445,8 +460,9 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
                 L = max(h[i], ring_len.get(p, 0.0))
             elif leaf_leg(i, p):
                 L = h[i]   # N17: it stands on the chain / the stitch
-            elif metric and p < n and chsp_chain[p] and g.counts_as_stitch(i):
-                L = h[i]   # N18: a stitch worked into a chain loop stands on its chain
+            elif (metric and p < n and loop_of[p] >= 0 and g.counts_as_stitch(i)
+                  and on_loop.get(int(loop_of[p]), 0) >= FAN_ON_LOOP):
+                L = h[i]   # N18: a stitch of a fan on a chain loop stands on its chain
             else:
                 L = ref.cell(i, p, h[i]) if (metric and ref.has(i, p)) else h[i]
             gen.append((i, p, L, kw * s_wale[i], WALE))

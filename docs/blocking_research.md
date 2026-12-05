@@ -490,3 +490,90 @@ turned the same way (a slight pinwheel), and Rnd 4's ch-2 spaces between the fan
 - Cone star: Rnd 2's five-dc groups zigzag between the leaf bases.
 - Point star: the Rnd 5 shells (7 stitches on a ch-5 loop) are still crowded in the valleys between
   points — those wales are 1–2.3 h from N1's fan-on-loop cells (pre-existing, not a leaf rule).
+
+## 11. Sixth pass (2026-12-05): absorbed fullness, the v0.4.1 floor, fans on loops (N18), leaf points
+
+Baseline: commit 12d704c's sim (`app/src/core/sim`, `features/sim`, the lab mirror) against the
+working tree, both on the current notation/graph (other streams change those concurrently), every
+pattern of `data/corpus/**` and `spec/fixtures/**` (93). **No verdict changed** (82 blocks flat, 7
+firm pinning, 6 will not: teaching cup, ruffle doily, hyperbolic plane, cone, sphere, picot_wheel);
+no threshold moved. Sheet: `docs/feedback/2026-12-05-blocked-round3-before-after.jpg`.
+
+### Rosette-8: the straight-edged star (absorbed fullness)
+
+Cause: Rnd 3 is +20.4 % over-full by the count rule (v0.4.1 "flat after blocking"), and its course
+compression in the plane hardly depends on s (11.1 % at 0.70, 10.1 % at 1.03, 9.6 % at 1.10). The
+search took the smallest s with C ≤ 0.10, 1.03, pulling the whole piece out 18 % beyond its natural
+size to shave one point off Rnd 3: the scalloped loops of the edge were drawn into straight spokes.
+The hyperbolic plane has the same flat response (C 10–12 %), but its edge is analytically ruffle
+(+126 %); rosette-8's edge (Rnd 12) is flat. Rule (physics.md §7.3): s* = s_n also when C(s_n) ≤ t2,
+the compressed round is not the pinned round, and the pinned round is not ruffle or flat-after-
+blocking; that fullness counts in needed (firm pinning, reason `full`). Rosette-8: firm 11.9 % at s
+1.03 → firm 10.9 % at 0.736. Its edge is no longer a straight star, but it is not yet a clean
+scalloped doily: at its natural size the fans and loops crowd and overlap (worst judged crossing
+6.3 → 8.5 %; the test bound is 0.6·fold_tol). It is pinned at its floor (bound "min").
+
+### P7: lace pinned at the 0.85 minimum (v0.4.1 floor)
+
+Swapping the E2 radii for `CircleFit.rho` (v0.4.1) was tried and rejected: it overshoots — mesh-wheel
+and wheel-mesh "will not" (s 1.31/1.30), rosette-6 and rosette-8 "will not" (27 %, 33 %), layered
+rose folds. Lowering s_min was rejected: lace natural sizes (0.61–0.85) overlap the cups' (0.57–0.65);
+s_min 0.6 lets the cone through at 15 % and picot_wheel goes firm; 0.4 makes the cup firm 18 %.
+Adopted: the bisection floor is s_min·min(1, ρ_fit/ρ_drawn) of the pinned round — the cups, cone,
+sphere and hyperbolic plane have ρ_fit = ρ_drawn (floor 0.85 as before), lace 0.62–0.82. Pieces that
+were clamped at 0.85 and now pin at their natural size: star-16 0.756, Irish 0.775, rosette-6 0.737,
+picot rosette 0.792, star medallion 0.821, cosy rosette 0.82, plate 0.844, petal-5 0.837, puff star
+0.842, white wheel 0.845, tall_star 0.749; still at their (lower) floor: antimacassar 0.739, flower-4
+0.574, mat-leaves fixture 0.737, joined_petals 0.67, gap_flower 0.764, pointed_leaves 0.764.
+
+### Fans on loops (SPEC_NOTES N18)
+
+N1 gave a stitch worked into a chain loop the cell to its chain on the loop's circle: wale L/h
+1.0–2.3 on the point star's Rnd 5 shells, 1.1–3.4 on the picot rosette's Rnd 4, 1.0–1.45 on
+rosette-8. Rule: a fan (≥ 3 counting stitches in one chain space) stands on its chain, wale h. With
+every stitch in a space (threshold 1 or 2) the random-snowflake template fit fell to 58/80 (the
+suite asks ≥ 64): their `(sc, ch 3, sc) in next sp` pairs reached shorter than the template; with 3
+it is unchanged. Results: point star natural 0.972 → 0.932 (8.4 % worst crossing unchanged), picot
+rosette 2.7 % at 0.85 (min) → 0.4 % at its natural 0.792, loop-rose 2.7 % at 1.027 → 0.3 % at
+0.984, layered rose worst crossing 8.6 → 5.1 %. Networks changed: 49 of 93 patterns (every one with
+such a fan); of the reference fixtures only `vintage_cone_star_7` (s 0.876 → 0.875).
+
+Tried and dropped (diff kept in the research notes, not in the tree): shear springs from a fan's
+stitches onto their loop's chains, as rectangles (√(h² + pitch²)) and as annular sectors. Visually
+the fans became proper strips and scallops (rosette-8 at 0.85 a scalloped flower, rosette-6's
+petals real), but the fold metric failed at the fan junctions and at small s — rosette-6 folds
+21.5–33.8 %, point star 25.5–27.7 %, flower-4 22.9 %, petal-5 and rosette-4 firm ~10.4 % — because
+fans that curl more than a half circle have nothing (no contact) to stop them overlapping.
+
+### Leaf points (tip rule, SPEC_NOTES N17, physics.md E4b)
+
+The leaf layout stood the last stitch of each side square at (s_q, ±h), ~9 mm apart, joined round
+the point by a 1.7 mm `ch 1`: blunt leaves, and the chain held the mat out. Now they lean in by φ,
+cos φ = W_tip/2h (79° on thread 10), in the network layout and E4b alike. Only the 1888 mat's 16
+leaves qualify in the corpus (the others' points are worked into or carry picots). Mat: 1.1 % at
+0.85 (min) → 1.7 % at its natural 0.746; leaves visibly pointed. Its worst judged crossing rose 6.7 →
+13.3 % (Rnd 1, the ring round, which is reported, not judged as a fold; the judged rounds' figures in
+the corpus report). Embedding and pins changed only for the mat (and its fixture) and the White tidy
+(its outline embedding reads the changed wale rest lengths).
+
+### Layers in the viewer
+
+Display only (`features/sim/topology.ts`): in the blocked state each E2L tier behind the front one
+is drawn half a mean stitch width further from the camera per tier, and the rounds a tier in front
+covers (mean radius inside the front tiers' extent) are faded 30 % per tier towards the background.
+The mat's second tier of leaves is faded, the border worked round both tiers is not; the layered
+rose's covered petal bases are faded, its outer petals are not.
+
+### What still looks wrong
+
+- Rosette-8: crowded and overlapping at its natural size (fans and loops pile up between the
+  pins); the edge reads as a rounded flower, not yet a crisp scalloped doily — needs fan shears
+  with a contact model.
+- Picot rosette: the six fans are narrower wedges (less sheared than before) but still lean the
+  same way (a slight pinwheel); without fan shears a 12-dc fan has nothing to spread it into a
+  half circle.
+- Point star: Rnd 5 shells still crowd the valleys (crossing 8.5 %, unchanged): N18 removed the
+  slack wales but the shells' spread is the same missing fan shear.
+- Mat: the centre ring round is bunched (not judged); the second-tier leaves lie partly over the
+  first (correct order, now faded).
+- Star-petals and loop-rose: the behind tiers are faded now, but the front tier is still dense.

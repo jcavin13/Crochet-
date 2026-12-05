@@ -72,6 +72,11 @@ export interface RoundInfo {
   line?: string;
   /** Period info for repeats in this round. */
   repeats?: { period: number; total: number };
+  /**
+   * A note to show before the round starts: for a round of reverse sc (notation.md 3.14), "Reverse sc
+   * (crab stitch): do not turn — work backwards, from left to right, along Rnd 1."
+   */
+  banner?: string;
 }
 
 export interface StepList {
@@ -136,7 +141,21 @@ interface Unit {
 
 const spanKey = (s: { line: number; col: number; endLine?: number; endCol?: number }) => `${s.line}:${s.col}-${s.endLine ?? s.line}:${s.endCol ?? s.col}`;
 
-const NO_NODES = new Set<Item['kind']>(['skip', 'turn', 'ring', 'fasten', 'otherSide']);
+const NO_NODES = new Set<Item['kind']>(['skip', 'turn', 'noTurn', 'ring', 'fasten', 'otherSide']);
+
+/** Step text of reverse sc (notation.md 3.14): which way to work. */
+export function reverseNote(terms: Terms): string {
+  return `${terms === 'US' ? 'reverse sc' : 'reverse dc'} — work left to right`;
+}
+
+/** Banner of a round of reverse sc (notation.md 3.14), or undefined. */
+export function reverseBanner(graph: Graph, r: number, terms: Terms): string | undefined {
+  const R = graph.rounds[r];
+  if (!R?.reversed) return undefined;
+  const below = r > 0 ? graph.rounds[r - 1]?.label : undefined;
+  const kw = R.kind === 'row' ? 'row' : 'round';
+  return `${terms === 'US' ? 'Reverse sc' : 'Reverse dc'} (crab stitch): do not turn — work this ${kw} backwards, from left to right${below ? `, along ${below}` : ''} (right-handed; left-handed: right to left).`;
+}
 
 /** Nodes one occurrence of an item makes, when it is a fixed number. */
 function nodesPerOccurrence(it: Item): number | undefined {
@@ -375,6 +394,8 @@ export function buildSteps(pattern: Pattern, opts: StepOptions = {}): StepList {
       text = graphStepText(graph, ids, terms, used);
       src = n0.src ? { ...n0.src } : undefined;
     }
+    // reverse sc (crab stitch, 3.14): say which way to work
+    if (granularity !== 'round' && ids.some((i) => graph.nodes[i].type === 'rsc')) text += ` (${reverseNote(terms)})`;
     for (const id of ids) for (let k = 0; k < graph.nodes[id].into.length; k++) { const key = anchorKey(graph.nodes[id], k); if (key) used.add(key); }
     const worked = ids.map((i) => graph.nodes[i]).find((n) => n.into.length > 0);
     const rep = repeatByRound[r];
@@ -404,6 +425,8 @@ export function buildSteps(pattern: Pattern, opts: StepOptions = {}): StepList {
     if (ra) info.line = printRound(ra, R.label, terms);
     const rep = repeatByRound[r];
     if (rep) info.repeats = { period: rep.period, total: rep.total };
+    const banner = reverseBanner(graph, r, terms);
+    if (banner) info.banner = banner;
     return info;
   });
 

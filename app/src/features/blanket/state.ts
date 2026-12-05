@@ -94,11 +94,19 @@ export function applyBorderPreset(spec: BlanketSpec, id: string): BlanketSpec {
 export function moveLayer(layers: BorderLayer[], i: number, d: number): BorderLayer[] {
   const j = i + d;
   if (j < 0 || j >= layers.length) return layers;
+  // a crab stitch round stays last (nothing can be worked onto a reversed round, notation.md 3.14)
+  if (layers[i].kind === 'crab' || layers[j].kind === 'crab') return layers;
   const next = layers.slice();
   [next[i], next[j]] = [next[j], next[i]];
   return next;
 }
-export const addLayer = (layers: BorderLayer[], kind: BorderKind, color?: string): BorderLayer[] => [...layers, { kind, color }];
+/** Add a border round at the end — before a crab stitch round, which stays last (only one). */
+export function addLayer(layers: BorderLayer[], kind: BorderKind, color?: string): BorderLayer[] {
+  const crab = layers.findIndex((l) => l.kind === 'crab');
+  if (kind === 'crab') return [...layers.filter((l) => l.kind !== 'crab'), { kind, color }];
+  if (crab < 0) return [...layers, { kind, color }];
+  return [...layers.slice(0, crab), { kind, color }, ...layers.slice(crab)];
+}
 export const removeLayer = (layers: BorderLayer[], i: number): BorderLayer[] => layers.filter((_, j) => j !== i);
 
 export function setPalette(spec: BlanketSpec, paletteId: string): BlanketSpec {

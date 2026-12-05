@@ -222,7 +222,7 @@ export function nodeFromKey(key: string): NodeLike | undefined {
   if (k === 'cl' || k === 'bobble') return { type: 'dc', into: legs(k === 'cl' ? 3 : 5), tag: 'cluster' };
   m = /^(fp|bp)?(\d+)-(sc|hdc|dc|tr|dtr|trtr|qtr) cl$/.exec(k);
   if (m) return { type: m[3] as NodeLike['type'], into: legs(+m[2]), tag: 'cluster', loop: (m[1] || undefined) as NodeLike['loop'] };
-  m = /^(fp|bp)?(sc|hdc|dc|tr|dtr|trtr|qtr)(?:(\d+)tog)?$/.exec(k);
+  m = /^(fp|bp)?(sc|hdc|dc|tr|dtr|trtr|qtr|rsc)(?:(\d+)tog)?$/.exec(k);
   if (m) return { type: m[2] as NodeLike['type'], into: legs(m[3] ? +m[3] : 1), loop: (m[1] || undefined) as NodeLike['loop'] };
   return undefined;
 }

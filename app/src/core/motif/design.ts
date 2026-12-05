@@ -114,7 +114,8 @@ export function scoreLayer(kind: LayerKind, fixed: LayerParams, o: SolveOpts): S
     const poly = o.poly ? { ...o.poly, groupsOk: facts.cornerCount === o.poly.n, guided: { nodes: cand.round.nodes } } : undefined;
     // rounds worked into earlier rounds, petals and the other side of chains: the doily layer's own
     // v0.4-lite prediction (the motif's node model sees only the round below)
-    const pred = multi && cand.doily ? multiPrediction(multi, ctx, cand, track) : predictStep(facts, track, ctx.P, poly);
+    const v03 = predictStep(facts, track, ctx.P, poly);
+    const pred = multi && cand.doily ? multiPrediction(multi, ctx, cand, track, v03) : v03;
     // the checker should see the round's corners (guided detection, from the shape: header) —
     // except on a plain round of an alternate-round scheme, which has none by design
     const unseen = !!pred.guided && !pred.guided.found && !cand.plainRound;
@@ -145,19 +146,19 @@ export function motifScore(pred: RoundPrediction, cand: Cand, info: (typeof LAYE
   return s + cand.cost + dev + pref;
 }
 
-/** A centre round of a rose / leaf layer, predicted the way the doily designer predicts it. */
-function multiPrediction(id: 'rose' | 'leaves', ctx: Ctx, cand: Cand, track: TrackState): RoundPrediction {
+/**
+ * A centre round of a rose / leaf layer: its verdict the way the doily designer predicts it (v0.4.1:
+ * petals scallop, leaves are points, loops behind are worked into an earlier round), its radii the
+ * v0.3 track (`v03`) — the polygon rule judges the rounds after it on that track.
+ */
+function multiPrediction(id: 'rose' | 'leaves', ctx: Ctx, cand: Cand, track: TrackState, v03: RoundPrediction): RoundPrediction {
   const d = cand.doily!;
   const dctx = { prev: sectorIface(ctx.prev, ctx.m), repeats: ctx.m, index: ctx.index, heights: ctx.heights, lacy: ctx.lacy, params: ctx.P, ...doilySteps(ctx) };
   const motif = MOTIFS[id];
   const pr = predictCandidate(motif, dctx as Parameters<typeof predictCandidate>[1], { params: cand.params, ops: d.ops, cost: cand.cost }, d.entries, { k: track.k, r: track.rPrev }, ctx.P);
   const tol = tolOf();
   const loose = pr.cls === 'flat' && Math.abs(pr.e) > tol && !motif.looseOk?.(ctx.step ?? 0, cand.params);
-  const c = 2 * Math.PI * pr.rho * (1 + pr.e);
-  return {
-    shape: 'circle', e: pr.e, eMin: pr.eMin, eMax: pr.eMax, cls: pr.cls, loose, tol, rho: pr.rho, r: pr.r, need: 2 * Math.PI * pr.rho, c, off: 0,
-    next: { ...track, k: track.k + 1, rPrev: pr.r, rhoPrev: pr.rho, cPrev: c, countPrev: d.entries.filter((e) => e.kind === 'st').length * ctx.m },
-  };
+  return { ...v03, e: pr.e, eMin: pr.eMin, eMax: pr.eMax, cls: pr.cls, loose, tol, off: 0, next: { ...v03.next, off: v03.next.rPrev - pr.r } };
 }
 
 export type Step = { kind: LayerKind; params: LayerParams; prefer?: LayerParams; source: number; auto?: boolean; autoReason?: string; step?: number; span?: number };
@@ -166,7 +167,9 @@ export type Step = { kind: LayerKind; params: LayerParams; prefer?: LayerParams;
 function stepsOf(step: Step): Step[] {
   const id = MULTI_ROUND[step.kind];
   if (!id) return [step];
-  const fixed = id === 'leaves' ? { join: 1, ...step.params } : step.params;
+  // leaves: their tips joined (the polygon works into those chains); a rose: no loops behind the last
+  // tier, so the shaping round works into the petals' stitches (loops there are too few to square)
+  const fixed = id === 'leaves' ? { join: 1, ...step.params } : { back: 0, ...step.params };
   const span = MOTIFS[id].span?.(fixed) ?? 1;
   return Array.from({ length: span }, (_, j) => ({ ...step, params: fixed, step: j, span }));
 }
@@ -297,8 +300,23 @@ export class Planner {
     else if (ctx.n > 0 && this.polyFrom < 0) this.polyFrom = index;
     this.list = best.cand.round.next;
     this.track = best.pred.next;
+    if (s.span && (s.step ?? 0) === s.span - 1) this.retrack();
     this.stage = info.stage;
     return true;
+  }
+
+  /**
+   * After the last round of a rose / leaf layer: the v0.3 radii the checker's polygon rule will use
+   * from the compiled rounds (the node model cannot follow stitches worked into earlier rounds or
+   * along the other side of a chain), keeping the v0.4.1 radius the next circle round is judged on.
+   */
+  retrack() {
+    const text = `params: ${this.P.id}\n` + this.rounds.map((r, i) => roundText(r, i, i === this.rounds.length - 1, this.rounds)).join('\n') + '\n';
+    const g = compilePattern(text).pattern?.graph;
+    const f = g ? analyzeFlatness(g, this.P).rounds[this.rounds.length - 1] : undefined;
+    if (!f || !(f.r > 0)) return;
+    const r04 = this.track.rPrev - (this.track.off ?? 0);
+    this.track = { ...this.track, rPrev: f.r, rhoPrev: f.rho, cPrev: f.c, off: f.r - r04 };
   }
 
   /** Place a step with the transitions a centre layer needs (ring, loops, a straightening round). */
@@ -353,7 +371,12 @@ export class Planner {
 export function planMotif(spec: MotifSpec, P: ParamSet, opts: { steps?: Step[] } = {}): MotifPlan {
   const pl = new Planner(spec, P);
   const steps = opts.steps ?? expand(spec, pl.n, pl.warnings);
-  for (const s of steps) pl.add(s);
+  // a rose / leaf layer that cannot start here is left out whole (its later rounds work into its first)
+  let dropped = -2;
+  for (const s of steps) {
+    if (s.span && s.source === dropped) continue;
+    if (!pl.add(s) && s.span) dropped = s.source;
+  }
   return pl.finalize();
 }
 
@@ -671,7 +694,8 @@ export function solveTarget(spec: MotifSpec, P: ParamSet): DesignResult & { targ
   const body = hasEdge ? base.slice(0, -1) : base;
   const edgeStep: Step = hasEdge ? lastStep : { kind: 'edge', params: {}, source: -1, auto: true, autoReason: 'added to reach the size' };
   // body rounds that may be repeated or left out: the outer body layers (not the centre / shaping)
-  const bodyIdx = body.map((s, i) => (LAYERS[s.kind].stage === 'body' || (n === 0 && i > 0) ? i : -1)).filter((i) => i >= 0);
+  // (never part of a rose / leaf layer: its rounds belong together)
+  const bodyIdx = body.map((s, i) => (!s.span && (LAYERS[s.kind].stage === 'body' || (n === 0 && i > 0)) ? i : -1)).filter((i) => i >= 0);
   const repeatStep: Step = bodyIdx.length ? { ...body[bodyIdx[bodyIdx.length - 1]], source: -1, auto: true, autoReason: 'repeated to reach the size' } : { kind: n ? 'solid' : 'band', params: {}, source: -1, auto: true, autoReason: 'added to reach the size' };
   const locked = (i: number) => body[i].source >= 0 && !!spec.layers[body[i].source]?.locked;
   const wantSide = t.sideMm ?? (t.acrossMm && n ? t.acrossMm * Math.tan(Math.PI / n) : undefined);

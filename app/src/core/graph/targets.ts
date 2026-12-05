@@ -295,7 +295,8 @@ export function borderLists(g: Graph): Map<number, Entry[]> {
       const inCorners = input.filter((e) => e.corner).map(entryAnchor);
       const inner = new Set(input.filter((e) => e.inner).map((e) => anchorId(entryAnchor(e))));
       list = cornerTargets(g.nodes, g.spaces, r - 1, prev, inCorners, inner.size ? inner : undefined, input);
-      if (R.turned) list = list.slice().reverse();
+      // a round of reverse sc walks its list backwards too, without turning (notation.md 3.14)
+      if (R.turned || R.reversed) list = list.slice().reverse();
     }
     if (list && list.some((e) => e.corner)) out.set(r, list);
   }

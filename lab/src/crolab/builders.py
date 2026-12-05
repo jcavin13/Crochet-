@@ -44,10 +44,15 @@ class PatternBuilder:
         self._group = 0
 
     # ---- rounds ------------------------------------------------------------------------
-    def begin(self, label: str, kind: str = "round", turned: bool = False) -> int:
+    def begin(self, label: str, kind: str = "round", turned: bool = False, reversed: bool = False) -> int:
+        """`reversed`: a round of reverse sc (crab stitch, notation.md 3.14) — walked backwards like a
+        turned round, but not turned (`turned` must stay False)."""
         assert self._round is None
+        assert not (turned and reversed), "a reversed (crab stitch) round is not turned"
         idx = len(self.rounds)
         self._round = {"index": idx, "label": label, "kind": kind, "turned": turned, "_first": len(self.nodes)}
+        if reversed:
+            self._round["reversed"] = True
         return idx
 
     @property
@@ -82,6 +87,10 @@ class PatternBuilder:
             "turned": rd["turned"], "first": first if ids else -1, "last": last if ids else -1,
             "stitchCount": sc,
         }
+        if rd.get("reversed"):
+            # schema key order: after "turned" (the compiler writes it only when true)
+            out = {k: out[k] for k in ("index", "label", "kind", "joined", "turned")} | {"reversed": True} | \
+                {k: out[k] for k in ("first", "last", "stitchCount")}
         if declared is not None:
             out["declaredCount"] = declared
         self.rounds.append(out)
@@ -225,6 +234,39 @@ def sc_rounds(counts: Sequence[int], title: str | None = None, params: str | Non
         b.begin(f"Rnd {k}")
         _work_round(b, prev, m, stitch, inc_group=(stitch == "sc"))
         b.end(declared=m)
+    return b.build()
+
+
+def crab_edged_sc_circle(counts: Sequence[int] = (6, 12, 18), params: str | None = None) -> dict:
+    """Joined sc rounds from a magic ring ("Rnd 1: mr, ch 1, 6 sc in ring, join." …, evenly spread
+    increases), finished with a round of reverse sc (crab stitch, notation.md 3.14): ch 1, one rsc in
+    each stitch of the last round walked backwards (its last stitch first), joined to the first rsc —
+    the round shape the app's compiler gives a crab round (tests/test_blanket2.py)."""
+    b = PatternBuilder(f"crab-edged sc circle {list(counts)}", params=params)
+    b.begin("Rnd 1")
+    ring = b.magic_ring()
+    b.tch(1)
+    first = b.st("sc", S(ring))
+    for _ in range(counts[0] - 1):
+        b.st("sc", S(ring))
+    b.node("slst", [N(first)])
+    b.end(joined=True, declared=counts[0])
+    for k, m in enumerate(counts[1:], start=2):
+        prev = b.targets(len(b.rounds) - 1)
+        b.begin(f"Rnd {k}")
+        b.tch(1)
+        f0 = len(b.nodes)
+        _work_round(b, prev, m, "sc")
+        b.node("slst", [N(f0)])
+        b.end(joined=True, declared=m)
+    prev = b.targets(len(b.rounds) - 1)
+    b.begin(f"Rnd {len(counts) + 1}", reversed=True)
+    b.tch(1)
+    f0 = len(b.nodes)
+    for t in reversed(prev):
+        b.st("rsc", N(t))
+    b.node("slst", [N(f0)])
+    b.end(joined=True, declared=len(prev))
     return b.build()
 
 

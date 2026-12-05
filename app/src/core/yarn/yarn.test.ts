@@ -61,8 +61,15 @@ describe('per-stitch model', () => {
     expect(L('3-dc cl')).toBeLessThan(3 * L('dc'));
     expect(L('puff 4-loop')).toBeGreaterThan(L('puff'));
   });
+  it('reverse sc (crab stitch, notation.md 3.14): 1.3 × an sc of the same size — a guess, not measured', () => {
+    for (const set of paramsFile.sets) expect(L('rsc', set) / L('sc', set)).toBeCloseTo(1.3, 12);
+    const p = compiled('Rnd 1: mr, 8 sc in ring, join. (8)\nRnd 2: ch 1, rsc in each st around, join. (8)');
+    expect(p.graph.nodes.filter((n) => n.type === 'rsc').length).toBe(8);
+    const e = estimateYarn(p, worsted);
+    expect(e.byStitch['rsc']).toBeCloseTo(8 * L('rsc') / 1000, 9);
+  });
   it('yarnKey ⇄ nodeFromKey round-trips', () => {
-    for (const k of ['ch', 'turning ch', 'sl st', 'sc', 'hdc', 'dc', 'tr', 'dtr', 'sc2tog', 'dc3tog', 'fpdc', 'bphdc', '3-dc cl', '5-hdc cl', 'puff', 'puff 4-loop', 'pc', 'pc 6-dc', 'picot', 'picot ch-5']) {
+    for (const k of ['ch', 'turning ch', 'sl st', 'sc', 'hdc', 'dc', 'tr', 'dtr', 'rsc', 'sc2tog', 'dc3tog', 'fpdc', 'bphdc', '3-dc cl', '5-hdc cl', 'puff', 'puff 4-loop', 'pc', 'pc 6-dc', 'picot', 'picot ch-5']) {
       expect(yarnKey(nodeFromKey(k)!)).toBe(k);
     }
     expect(nodeFromKey('nonsense')).toBeUndefined();

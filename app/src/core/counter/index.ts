@@ -11,6 +11,7 @@
  */
 export {
   buildSteps, patternAst, stepAt, positionOf, positionText, roundExpectation, GRANULARITIES, astRounds,
+  reverseNote, reverseBanner,
 } from './steps';
 export type { Granularity, Step, StepList, RoundInfo, StepOptions, Position, Expectation, PieceSteps } from './steps';
 export { roundRepeats, findPeriod } from './repeats';

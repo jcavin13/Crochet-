@@ -10,7 +10,7 @@
 export * from './design';
 export { BLANKET_SIZES, SIZE_BY_ID, SIZE_NOTE, cmToIn, inToCm } from './sizes';
 export type { BlanketSize } from './sizes';
-export { STITCH_PATTERNS, STITCH_BY_ID, crabStitchRound, plainCount } from './stitches';
+export { STITCH_PATTERNS, STITCH_BY_ID, plainCount } from './stitches';
 export type { StitchPattern, ThumbKind } from './stitches';
 export { BORDERS, BORDER_PRESETS, cornersOf, sideLengths } from './borders';
 export type { BorderKind, BorderLayer, BorderDef, CornerStyle } from './borders';

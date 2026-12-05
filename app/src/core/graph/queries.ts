@@ -111,6 +111,8 @@ export interface RoundSummary {
   declaredCount?: number;
   joined: boolean;
   turned: boolean;
+  /** a round of reverse sc, worked backwards without turning (notation.md 3.14); absent = false */
+  reversed?: boolean;
   nodes: number;
   /** count by stitchKey (turning chains omitted; a counting tch is listed as its stitch) */
   byType: Record<string, number>;
@@ -138,6 +140,7 @@ export function roundSummary(graph: Graph, r: number, opts: QueryOptions = {}): 
     joined: !!R?.joined, turned: !!R?.turned, nodes: roundNodes(graph, r).length, byType, spaces, rings,
   };
   if (R?.declaredCount !== undefined) out.declaredCount = R.declaredCount;
+  if (R?.reversed) out.reversed = true;
   return out;
 }
 
@@ -215,8 +218,11 @@ export function describeNode(graph: Graph, id: number, opts: QueryOptions = {}):
       let b = id;
       while (!graph.nodes[b].countsAs && b + 1 < graph.nodes.length && graph.nodes[b + 1].type === 'ch' && graph.nodes[b + 1].role === 'tch' && graph.nodes[b + 1].round === n.round) b++;
       const len = b - a + 1;
-      if (n.countsAs) return `ch ${len} (counts as ${nameOf(n.countsAs, terms)})`;
-      return `ch (turning ch, ${id - a + 1} of ${len})`;
+      // a counting turning chain that is also a chain space (`ch 3 (counts as dc, sp)`, notation.md 3.14)
+      const tsp = graph.spaces.find((s) => s.kind === 'chsp' && s.chains.includes(id));
+      const spNote = tsp ? `, ch-${tsp.chains.length} sp` : '';
+      if (n.countsAs) return `ch ${len} (counts as ${nameOf(n.countsAs, terms)}${spNote})`;
+      return `ch (turning ch, ${id - a + 1} of ${len}${spNote})`;
     }
     const sp = graph.spaces.find((s) => s.chains.includes(id));
     if (sp) {

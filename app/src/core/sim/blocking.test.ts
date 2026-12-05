@@ -3,7 +3,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { compilePattern } from '../notation';
-import { paramsFor } from '../params';
+import { paramsFor, simConfig } from '../params';
 import type { Pattern } from '../graph';
 import { buildNetwork } from './network';
 import { embeddingIssues, frontReach, pinRound, referenceEmbedding, selectPins } from './embedding';
@@ -164,10 +164,11 @@ describe('blocking verdict on the evidence (spec/physics.md §7.3, thresholds in
       expect(Math.abs(b.positions[3 * p.node] - p.x)).toBeLessThan(1e-9);
       expect(Math.abs(b.positions[3 * p.node + 1] - p.y)).toBeLessThan(1e-9);
     }
-    // fabric courses barely cross themselves in the blocked state (the full fans of Rnd 6, 9 and 10
-    // overlap a few stitches: 7/111 = 6.3 % in Rnd 10 at s 1.03; docs/blocking_research.md) — well
-    // below the fold threshold
-    for (const [, [k, m]] of b.crossings) expect(k / m).toBeLessThan(0.08);
+    // fabric courses barely cross themselves in the blocked state (the full fans overlap a few
+    // stitches: 7/111 = 6.3 % in Rnd 10 at s 1.03 before 2026-12-05; pinned at its natural size since
+    // (Rnd 3's fullness absorbed, physics.md §7.3) 6/71 = 8.5 %; docs/blocking_research.md §11) —
+    // well below the fold threshold
+    for (const [, [k, m]] of b.crossings) expect(k / m).toBeLessThan(0.6 * simConfig.blocking.fold_tol);
   });
 });
 

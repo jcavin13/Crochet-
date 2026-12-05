@@ -1009,7 +1009,10 @@ def embedding_issues(net: Network, emb: Embedding, upto_round: int | None = None
         for i in range(n):
             if np.isnan(P[i, 0]) or not g.counts_as_stitch(i) or g.nodes[i]["round"] >= R:
                 continue
-            A_ = [a for a in net.anchor_particles[i] if a < n and not np.isnan(P[a, 0])]
+            # anchors of earlier rounds only: a stitch worked into one of its own round (`sc in last
+            # dc` closing a picot cluster) sits on that round's circle, not outside it
+            A_ = [a for a in net.anchor_particles[i] if a < n and not np.isnan(P[a, 0])
+                  and g.nodes[a]["round"] != g.nodes[i]["round"]]
             if A_ and rad(i) < float(np.mean([rad(a) for a in A_])) - 1e-6:
                 r = g.nodes[i]["round"]
                 bad_r[r] = bad_r.get(r, 0) + 1

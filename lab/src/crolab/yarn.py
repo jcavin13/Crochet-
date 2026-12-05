@@ -306,6 +306,7 @@ GOLDEN_NODES = [
     {"type": "picot", "into": []}, {"type": "picot", "into": [], "chains": 5},
     {"type": "trtr", "into": [{"node": 0}]}, {"type": "qtr", "into": [{"node": 0}]},
     {"type": "trtr", "into": [{"node": 0}] * 2}, {"type": "qtr", "into": [{"node": 0}] * 3, "tag": "cluster"},
+    {"type": "rsc", "into": [{"node": 0}]},
 ]
 GOLDEN_YARNS = [None, {"metersPer100g": 220, "ballGrams": 50}, {"calibration": 1.15}, {"calibrationSplit": {"width": 0.9, "height": 1.2}, "allowance": 0.05}]
 GOLDEN_SWATCHES = [

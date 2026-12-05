@@ -284,3 +284,31 @@ throughout)` / `(… throughout)`; `puff st`, `slip st`, `N-dc bobble`, `magic l
     `yarn_defaults.json` (b = 2 + 2k/(k+1), events = 3 + 2k for k yarn-overs). All nominal
     extrapolations, not measurements. The app's yarn model and the lab now read tch and the
     simple-stitch list from the shared tables instead of their own copies.
+54. **Reverse sc rounds (3.14, B1).** `rsc` (US `rsc`/`reverse sc`, UK `rdc`/`reverse dc`, both
+    `crab st`/`crab stitch`; the AST keeps the spelling as `alias` for the printer). `scanReverse`
+    looks at a round's items before it is compiled: any `rsc` makes the round reversed. Internally
+    the compiler runs it as a turned round (`c.turned = true`: the cursor walks the reversed list,
+    the same code path), but the `Round` record says `turned: false, reversed: true` (the key is
+    written only when true, after `turned`, so older graphs are byte-identical). A round with no
+    previous round in its piece (a project border) reverses its start list. The perimeter round
+    (3.9) keeps its list. `targets.ts borderLists` treats `reversed` like `turned` for the corner
+    lists of the next border round (only for later consumers; nothing may be worked onto it yet).
+55. **Reverse sc errors.** All `E_SYNTAX`, checked once at the round start (`checkReverse`): a
+    round worked onto a reversed round (and that round is not compiled further), a counting
+    forward stitch in a reversed round (sl st, ch, joins and picots are fine), `turn` in it (then
+    `compileTurn` does nothing more), the previous round ending in `turn`, a leading `do not turn`
+    in a turned non-reversed round (rows: "rows are turned automatically"), a trailing `do not
+    turn` followed by a turned round. `do not turn` / `don't turn` / `without turning` is a
+    `noTurn` item: no nodes (counter `NO_NODES`), printed back as written.
+56. **Counting turning chain that is a space (C2C, 3.14).** `CountsAs.counts.space`: the counts-as
+    note takes `, sp`, `and sp`, `+ ch-3 sp`, `, ch-3 sp`, `space` (tried before and after the
+    `ch m` extra-chain branch, so `+ ch-3 sp` is not read as extra chains). With `space`,
+    `compileChain` adds a `chsp` over exactly the chains of that item (still `role: tch`, last one
+    `countsAs`). The validator's "space lists a turning chain" `G_SPACE` is waived when all the
+    space's chains are tch and the last counts.
+57. **Skipped-chain note (C2C increase tile).** `Nth ch from hook (skipped ch count as X[, sp])`
+    on the place (`skipped` on the fromHook AST place). The N−1 skipped chains become `tch`, the
+    top one `countsAs: X` with `into: [{node: the chain worked into}]` (the stitch it stands on),
+    plus a `chsp` with `sp`. Only for a chain made in this round (`E_SYNTAX` for a foundation chain
+    of an earlier round: its round would get the counting node) and not already tch or a space.
+    `describeNode` adds ", ch-N sp" to a tch that is also a space: "ch 3 (counts as dc, ch-3 sp)".

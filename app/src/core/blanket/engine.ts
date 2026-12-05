@@ -10,7 +10,8 @@
 import { stitchParam, type ParamSet } from '../params';
 import { intoNext, writeSegs, type Seg } from './write';
 
-export type StType = 'sc' | 'hdc' | 'dc' | 'tr' | 'dtr';
+/** 'rsc' (reverse sc, crab stitch) only in a crab edging round (borders.ts, notation.md 3.14). */
+export type StType = 'sc' | 'hdc' | 'dc' | 'tr' | 'dtr' | 'rsc';
 export const HEIGHT_ORDER: StType[] = ['sc', 'hdc', 'dc', 'tr', 'dtr'];
 
 /** One entry of a target list. */
@@ -202,14 +203,14 @@ export class RoundSim {
 
   /** Non-counting turning chain for rounds of `type`: "ch 1", "ch 2 (does not count as st)". */
   turning(type: StType) {
-    const n = { sc: 1, hdc: 2, dc: 3, tr: 4, dtr: 5 }[type];
+    const n = { sc: 1, hdc: 2, dc: 3, tr: 4, dtr: 5, rsc: 1 }[type];
     for (let i = 0; i < n; i++) this.push({ key: 'turning ch', counts: false, into: -1 });
     this.text(n === 1 ? 'ch 1' : `ch ${n} (does not count as st)`);
   }
 
   /** "ch 3 (counts as dc)": stands on the last target used, else takes the next stitch. */
   turningCounts(type: StType, extraCh = 0) {
-    const n = { sc: 1, hdc: 2, dc: 3, tr: 4, dtr: 5 }[type];
+    const n = { sc: 1, hdc: 2, dc: 3, tr: 4, dtr: 5, rsc: 1 }[type];
     let base = this.lastUsed;
     if (base < 0) {
       base = this.find('st');

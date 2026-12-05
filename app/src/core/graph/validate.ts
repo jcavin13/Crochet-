@@ -124,6 +124,10 @@ export function validateGraph(g: Graph, opts: ValidateOptions = {}): GraphIssue[
   // spaces
   const chainOwner = new Map<number, number>();
   spaces.forEach((s, i) => {
+    // a counting turning chain written `(counts as dc, sp)` is also a chain space (notation.md 3.14):
+    // all its chains are tch and the last one carries countsAs
+    const lastCh = nodes[s.chains[s.chains.length - 1]];
+    const tchSpace = s.kind === 'chsp' && s.chains.length > 0 && lastCh?.countsAs !== undefined && s.chains.every((c) => nodes[c]?.role === 'tch');
     if (s.round < 0 || s.round >= rounds.length) add({ severity: 'error', code: 'G_SPACE', message: `space ${i} has round ${s.round} out of range`, space: i });
     if (s.kind === 'chsp' && s.chains.length === 0) add({ severity: 'error', code: 'G_SPACE', message: `chain space ${i} has no chains`, space: i });
     s.chains.forEach((c, k) => {
@@ -131,7 +135,7 @@ export function validateGraph(g: Graph, opts: ValidateOptions = {}): GraphIssue[
       if (!n) { add({ severity: 'error', code: 'G_SPACE', message: `space ${i} lists chain ${c}, which does not exist`, space: i }); return; }
       if (n.type !== 'ch') add({ severity: 'error', code: 'G_SPACE', message: `space ${i} lists node ${c} (${n.type}), which is not a chain`, space: i, node: c });
       if (n.round !== s.round) add({ severity: 'error', code: 'G_SPACE', message: `space ${i} (round ${s.round}) lists chain ${c} of round ${n.round}`, space: i, node: c });
-      if (n.role === 'tch') add({ severity: 'error', code: 'G_SPACE', message: `space ${i} lists turning chain ${c}`, space: i, node: c });
+      if (n.role === 'tch' && !tchSpace) add({ severity: 'error', code: 'G_SPACE', message: `space ${i} lists turning chain ${c}`, space: i, node: c });
       if (k > 0 && c !== s.chains[k - 1] + 1) add({ severity: 'error', code: 'G_SPACE', message: `space ${i}: chains must be consecutive nodes in working order`, space: i });
       if (chainOwner.has(c)) add({ severity: 'error', code: 'G_SPACE', message: `chain ${c} belongs to spaces ${chainOwner.get(c)} and ${i}`, space: i, node: c });
       chainOwner.set(c, i);

@@ -154,11 +154,13 @@ describe('"after …" reconstructions', () => {
     expect(rs.filter((r) => r.leaf !== undefined).map((r) => [r.label, rs.find((q) => q.index === r.leaf)!.label]))
       .toEqual([['Rnd 4', 'Rnd 3'], ['Rnd 6', 'Rnd 5']]);
     const rec = reconstruct(mat)!;
-    const leaves = rec.layers.filter((l) => l.spec.motif === 'points');
-    expect(leaves.map((l) => [l.from, l.to])).toEqual([[2, 3], [4, 5]]);
-    expect(rec.notes.filter((t) => /a leaf made in two rounds/.test(t))).toHaveLength(2);
+    // the two-sided leaves layer (notation 3.13) makes both rings, each with its second side
+    const leaves = rec.layers.filter((l) => l.spec.motif === 'leaves');
+    expect(leaves.map((l) => [l.from, l.to, l.spec.params?.tiers])).toEqual([[2, 5, 2]]);
+    expect(rec.notes.filter((t) => /a leaf made in two rounds/.test(t))).toHaveLength(0);
     const cmp = compareReconstruction(rec, mat.pieces[0], ps);
-    expect(cmp.rounds.filter((x) => x.match === 'missing').map((x) => x.label)).toEqual(['Rnd 4', 'Rnd 6']);
+    expect(cmp.rounds.filter((x) => x.match === 'missing').map((x) => x.label)).toEqual([]);
+    expect(cmp.rounds.slice(2, 6).map((x) => x.match)).toEqual(['exact', 'exact', 'exact', 'exact']);
     // Beeton's cone star: Rnd 4 is loops up one side of each point and down the other — a mesh layer makes it
     const cone = reconstruct(vin.find((x) => x.slug === 'vintage-beeton-doyley-cone-star-7')!)!;
     expect(cone.layers.map((l) => l.spec.motif)).toEqual(['covered', 'points', 'mesh']);

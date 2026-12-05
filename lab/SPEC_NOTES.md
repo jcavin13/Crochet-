@@ -347,6 +347,32 @@ star 4.27), shears to match. Blocked, those wales were slack and the leaves tang
   at 0.85 → 0.8 % at its natural 0.97, 13.5 % → 8.4 % (Rnd 5); white mat 1.2 % at 0.85 (unchanged
   numbers, leaves now radiate); pointed_leaves 5.7 % → 1.4 %, 14.7 % → 2.9 %. Largest wale L/h into
   a leaf: 4.27 → 1.00.
+* *The point* (tip rule, 2026-12-05; `_lean_tip` / `leanTip` in the spine finder, identical). A leaf
+  whose tip loop closes on its first return stitch r (worked into the last stem chain q), with no
+  picots and nothing worked into its tip chains: r and the leaf stitches on q's other side lean in
+  round the point by φ, cos φ = min(1, W/2h_r), W the tip chains' total width — r at
+  (s_q + h_r sin φ, h_r cos φ) in the spine layout (so the N5 springs round the point take it too),
+  normals (sin φ, ∓cos φ) for legs into q's other side and into r (the layout above; E4b uses the
+  same), the tip chains on the segment q → r spaced by their rest lengths. `Spine.lean` = (r, sin φ,
+  cos φ). Before, both sides stood square at (s_q, ±h) and the chain joining their tops across the
+  point (Rnds 4 and 6 of the 1888 mat: `ch 1`, 1.7 mm) was pulled to 2h ≈ 9 mm: the leaves came out
+  blunt and held the mat out (φ = 79° on thread 10). Only the mat's 16 leaves lean in the corpus (the
+  cone star's, point star's and Kerzman's tips are worked into or carry picots); every other
+  network is unchanged (hashes, `docs/blocking_research.md` §11).
+
+**N18 — a fan on a chain loop stands on its chain.** (2026-12-05.) A counting stitch with a leg
+into a chain of a chain space (`dc in 3rd ch of next ch-5`, or `in next sp`, which the network
+anchors on a chain of it) takes wale rest length h along that leg, not N1's cell between the course
+circles, when at least `FAN_ON_LOOP` = 3 counting stitches are worked into that space (a fan or
+shell on a loop). N1 gave a fan's stitches the cell to wherever their chain lies on the loop's
+circle: wale L/h 1.0–2.3 on the point star's Rnd 5 shells (7 dc on a ch-5), 1.1–3.4 on the picot
+rosette's Rnd 4 (12 dc on a ch-11), 1.0–1.45 on rosette-8's fans. The threshold is from data: with
+every stitch in a space (threshold 1 or 2: the `(sc, ch 3, sc) in next sp` pairs of the generated
+snowflakes included) the snowflake suite's template fit fell from ≥ 64/80 to 58/80 (arms shorter
+than the template); with 3 it is unchanged. The loop's chains stay tension-only (N4); no spring is
+added or removed. Networks changed: every pattern with such a fan (list in
+`docs/blocking_research.md` §11; of the reference fixtures only `vintage_cone_star_7`); the shears
+onto those chains are unchanged (a fan-shear rule was tried and dropped, §11).
 
 ## Multi-piece patterns ("projects", spec/project.md §5): N11–N16, P10–P12
 

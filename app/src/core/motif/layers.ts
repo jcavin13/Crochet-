@@ -287,6 +287,11 @@ export function opsToNodes(ops: Op[], repeats: number, prev: Tok[]): NodeRec[] {
     for (const it of its) {
       if (it.k === 'ch') { for (let i = 0; i < it.n; i++) push({ kind: 'ch', into: -1, chain: made }); continue; }
       if (it.k === 'picot') { push({ kind: 'picot', into: -1 }); continue; }
+      // worked back along a chain from the hook (a leaf): stitches into this round's chains
+      if (it.k === 'hook' || it.k === 'along') {
+        if (it.s.t !== 'slst') for (let i = 0; i < (it.k === 'along' ? it.count : 1); i++) push({ kind: 'st', type: it.s.t === 'cl' ? it.s.base : it.s.t, into: -1 });
+        continue;
+      }
       if (it.k !== 'st') continue;
       made = true;
       const s = it.s;
@@ -312,6 +317,9 @@ export function opsToNodes(ops: Op[], repeats: number, prev: Tok[]): NodeRec[] {
         case 'picot': push({ kind: 'picot', into: -1 }); break;
         case 'skipSt': for (let i = 0; i < op.n; i++) find((t) => t.kind === 'st'); break;
         case 'skipSp': find((t) => t.kind === 'sp'); break;
+        case 'hook': case 'along': items([op], -1); break;
+        // along the other side of a chain (a leaf's second side, a join at its tip)
+        case 'other': if (op.s.t !== 'slst') for (let i = 0; i < op.count; i++) push({ kind: 'st', type: op.s.t === 'cl' ? op.s.base : op.s.t, into: -1 }); break;
         default: break;
       }
     }

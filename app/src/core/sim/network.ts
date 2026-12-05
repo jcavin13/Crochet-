@@ -370,6 +370,9 @@ export function circleChord(arc: number, R: number | undefined): number {
 // ---------------------------------------------------------------------------------------------
 // build
 // ---------------------------------------------------------------------------------------------
+/** N18: the fewest counting stitches in one chain space that make a fan standing on its loop. */
+export const FAN_ON_LOOP = 3;
+
 export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: SimConfig = defaultConfig): Network {
   const g: Graph = 'graph' in input ? input.graph : input;
   const cfg = config;
@@ -416,8 +419,18 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
   const standing = new Set<number>();
   for (const lf of lv.leaves) for (const v of spines[lf.spine].pos.keys()) standing.add(v);
   const cg = courseGroups(g, w, wEff, h, cfg, params, standing);
-  // a stitch worked into a chain loop (the space, or one chain of it) stands on its chain: wale h
-  const loopLeg = (i: number, p: number) => counting[i] && p < n && chspChain[p] === 1;
+  // N18: a fan on a chain loop — at least FAN_ON_LOOP counting stitches worked into one chain space
+  // (the space, or a chain of it) — stands on its chain: wale h
+  const loopOf = new Int32Array(n).fill(-1);
+  g.spaces.forEach((sp, k) => { if (sp.kind === 'chsp') for (const ch of sp.chains) loopOf[ch] = k; });
+  const onLoop = new Map<number, number>();
+  for (let i = 0; i < n; i++) {
+    if (!counting[i]) continue;
+    const ks = new Set<number>();
+    for (const p of anchors[i]) if (p < n && loopOf[p] >= 0) ks.add(loopOf[p]);
+    for (const k of ks) onLoop.set(k, (onLoop.get(k) ?? 0) + 1);
+  }
+  const loopLeg = (i: number, p: number) => counting[i] && p < n && loopOf[p] >= 0 && (onLoop.get(loopOf[p]) ?? 0) >= FAN_ON_LOOP;
   const ref = new Reference(g, anchors, cg, n);
   const G = cg.group;
   const seam = (a: number, b: number) => counting[a] && counting[b] && G[a] !== G[b] && ref.has(b, a);

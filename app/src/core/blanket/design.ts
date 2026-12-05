@@ -534,5 +534,5 @@ export function bordersFor(patternId: string): { id: string; name: string; why: 
   return out.filter((x, i, a) => a.findIndex((y) => y.id === x.id) === i).slice(0, 4);
 }
 
-/** Stitch patterns that cannot be expressed yet (C2C, crab stitch). */
+/** Stitch patterns the studio cannot generate yet (C2C); crab stitch is the 'crab' border kind. */
 export { NOT_EXPRESSIBLE, BORDER_BY_KIND };

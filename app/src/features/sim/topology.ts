@@ -293,7 +293,7 @@ export interface ColorInputs {
   piece?: Int32Array;
   /** emphasise these nodes (a tapped join): the rest is dimmed */
   focus?: Set<number>;
-  /** layered pieces: per round its tier (Topology.layer); rounds behind the front tier are faded */
+  /** layered pieces: per round, the tier of a round covered by a tier in front of it (coveredRounds), else 0: faded */
   layer?: Uint8Array;
 }
 
@@ -397,6 +397,47 @@ export function tierOffset(positions: Float32Array, t: Topology, rotation: numbe
     const L = t.particleLayer[p];
     if (!L) continue;
     out[3 * p] -= L * dz * ux; out[3 * p + 1] -= L * dz * uy; out[3 * p + 2] -= L * dz * uz;
+  }
+  return out;
+}
+
+/**
+ * Which rounds of a blocked layered piece are covered by a tier in front of them: per round its tier
+ * (Topology.layer) when its mean radius about the piece's centre (in the plane ⟂ to rotation's +Y)
+ * is less than the largest radius of the tiers in front of it, else 0 — the second tier of a mat's
+ * leaves is faded, the border worked round both tiers' points is not.
+ */
+export function coveredRounds(positions: Float32Array, t: Topology, rotation: number[]): Uint8Array {
+  const out = new Uint8Array(t.nRounds);
+  if (t.nLayers <= 1) return out;
+  const ux = rotation[3], uy = rotation[4], uz = rotation[5];
+  let cx = 0, cy = 0, cz = 0, m = 0;
+  for (let i = 0; i < t.nNodes; i++) {
+    const x = positions[3 * i];
+    if (!Number.isFinite(x)) continue;
+    cx += x; cy += positions[3 * i + 1]; cz += positions[3 * i + 2]; m++;
+  }
+  if (!m) return out;
+  cx /= m; cy /= m; cz /= m;
+  const sum = new Float64Array(t.nRounds), cnt = new Float64Array(t.nRounds);
+  const maxTier = new Float64Array(t.nLayers);
+  for (let i = 0; i < t.nNodes; i++) {
+    const x = positions[3 * i];
+    if (!Number.isFinite(x)) continue;
+    const dx = x - cx, dy = positions[3 * i + 1] - cy, dz = positions[3 * i + 2] - cz;
+    const along = dx * ux + dy * uy + dz * uz;
+    const r = Math.sqrt(Math.max(0, dx * dx + dy * dy + dz * dz - along * along));
+    const rd = t.nodeRound[i];
+    sum[rd] += r; cnt[rd]++;
+    const L = t.layer[rd];
+    if (r > maxTier[L]) maxTier[L] = r;
+  }
+  for (let rd = 0; rd < t.nRounds; rd++) {
+    const L = t.layer[rd];
+    if (!L || !cnt[rd]) continue;
+    let front = 0;
+    for (let k = 0; k < L; k++) front = Math.max(front, maxTier[k]);
+    if (sum[rd] / cnt[rd] < front) out[rd] = L;
   }
   return out;
 }

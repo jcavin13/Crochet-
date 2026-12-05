@@ -26,7 +26,7 @@
  *    then "suppressed": its target/count diagnostics are dropped because they would be cascades.
  */
 import type {
-  AlongItem, ChainItem, CountAnn, Extent, GroupItem, Item, JoinItem, PatternAst, Place, RepeatItem,
+  AlongItem, BaseType, ChainItem, CountAnn, Extent, GroupItem, Item, JoinItem, PatternAst, Place, RepeatItem,
   RoundAst, RoundRef, SkipItem, Span, StitchItem, StitchSpec, Target, Unit,
 } from '../notation/ast';
 import { compileProject } from '../project/compile';
@@ -179,6 +179,11 @@ interface RoundState {
   /** chains addressed one by one in this round, in order (for "working along the other side") */
   chainsWorked: number[];
   turned: boolean;
+  /**
+   * A round of reverse sc (notation.md 3.14): the list is walked as a turned round would walk it
+   * (`turned` is true here, for the cursor logic), but the work is not turned (`Round.turned` false).
+   */
+  reversed?: boolean;
   /** worked around rows: the target list is the perimeter (notation.md 3.9) */
   perimeter: boolean;
   /** the target list has corners (a border round) */
@@ -268,6 +273,8 @@ class Compiler {
   fastenSpan?: Span;
   fastenRoundReported = false;
   turnNext = false;
+  /** a trailing `do not turn` (3.14): the next round must not be turned */
+  noTurnNext?: Span;
   prevUnreliable = false;
   /** working colour (palette key) of the last node made, and a change waiting for the next node (3.10) */
   color?: string;
@@ -308,6 +315,7 @@ class Compiler {
     this.fastenSpan = undefined;
     this.fastenRoundReported = false;
     this.turnNext = false;
+    this.noTurnNext = undefined;
     this.prevUnreliable = false;
     this.color = undefined;
     this.pendingColor = undefined;
@@ -539,16 +547,26 @@ class Compiler {
     // a round after rows goes round the piece, starting across the top of the last row (3.9)
     const perimeter = !!prev && prev.kind === 'row' && kind === 'round';
     let turned = autoTurn || perimeter || this.turnNext;
+    const turnedBefore = this.turnNext;
     this.turnNext = false;
     // an explicit "turn" as the first item of a Rnd turns this round (in a Row it is redundant)
     if (ast.items[0]?.kind === 'turn' && kind !== 'row') turned = true;
+    // a round of reverse sc (crab stitch, notation.md 3.14): walked backwards — in the order a
+    // turned round walks the round below — but not turned
+    const rev = ast.broken ? undefined : scanReverse(ast.items);
+    const reversed = !!rev?.rsc;
+    const noTurnBefore = this.noTurnNext;
+    this.noTurnNext = undefined;
 
     // a round that works into picots (slip stitches) sees them in its target lists (notation.md 3.13)
     const picots = itemsUsePicots(ast.items);
     const slsts = itemsUseSlsts(ast.items);
+    if (reversed) turned = true;
     let targets: Entry[];
-    if (!prev) targets = this.ctx?.startTargets ? this.ctx.startTargets.slice() : [];
-    else if (perimeter) targets = perimeterTargets(this.nodes, this.spaces, this.rounds, index - 1);
+    if (!prev) {
+      targets = this.ctx?.startTargets ? this.ctx.startTargets.slice() : [];
+      if (reversed) targets.reverse();
+    } else if (perimeter) targets = perimeterTargets(this.nodes, this.spaces, this.rounds, index - 1);
     else {
       const corners = this.cornerInput.get(index - 1);
       targets = corners
@@ -574,10 +592,12 @@ class Compiler {
     if (picots) this.cur.picots = true;
     if (slsts) this.cur.slsts = true;
     if (kind !== 'foundation' && slipChainRuns(ast.items) >= 2) this.cur.slipLoops = true;
-    const R: Round = {
-      index, label: canon, kind, joined: false, turned, first: -1, last: -1, stitchCount: 0,
-    };
+    if (reversed) this.cur.reversed = true;
+    const R: Round = reversed
+      ? { index, label: canon, kind, joined: false, turned: false, reversed: true, first: -1, last: -1, stitchCount: 0 }
+      : { index, label: canon, kind, joined: false, turned, first: -1, last: -1, stitchCount: 0 };
     this.rounds.push(R);
+    this.checkReverse(ast, rev, prev, turnedBefore, noTurnBefore);
 
     if (this.fastened) {
       this.cur.fastenReported = true;
@@ -624,6 +644,60 @@ class Compiler {
     R.src = { line: ast.span.line, endLine: ast.span.endLine };
     if (this.ctx) R.piece = this.ctx.index;
     this.prevUnreliable = this.cur.unreliable;
+  }
+
+  /**
+   * The rules of reverse sc rounds and `do not turn` (notation.md 3.14), at the start of a round:
+   * nothing is worked onto a round of reverse sc; reverse sc is not mixed with forward stitches;
+   * a round of reverse sc is not turned; a trailing `do not turn` is followed by an unturned round.
+   */
+  checkReverse(ast: RoundAst, rev: ReverseScan | undefined, prev: Round | undefined, turnedBefore: boolean, noTurnBefore: Span | undefined): void {
+    const c = this.cur;
+    const kw = c.kind === 'row' ? 'row' : 'round';
+    if (prev?.reversed) {
+      this.diag('error', 'E_SYNTAX',
+        `${c.label} is worked onto ${c.prevLabel}, a ${prev.kind === 'row' ? 'row' : 'round'} of reverse sc (crab stitch) — crab stitch is a finishing edge, nothing is worked onto it; make it the last ${prev.kind === 'row' ? 'row' : 'round'} (notation.md 3.14).`,
+        ast.label.span, c.index);
+      c.suppress = true;
+    }
+    if (!rev) return;
+    if (rev.rsc && rev.forward) {
+      this.diag('error', 'E_SYNTAX',
+        `${c.label}: "${rev.forward.name}" in a ${kw} of reverse sc — reverse sc (crab stitch) is worked backwards and cannot be mixed with forward stitches in one ${kw}; work them in a ${kw} of their own (notation.md 3.14).`,
+        rev.forward.span, c.index);
+      c.suppress = true;
+    }
+    if (rev.rsc && rev.turn) {
+      this.diag('error', 'E_SYNTAX',
+        `${c.label}: "turn" in a ${kw} of reverse sc — crab stitch is worked without turning, along the round below from left to right (notation.md 3.14); remove "turn".`,
+        rev.turn, c.index);
+      c.suppress = true;
+    } else if (rev.rsc && turnedBefore) {
+      this.diag('error', 'E_SYNTAX',
+        `${c.label}: a ${kw} of reverse sc is worked without turning, but ${c.prevLabel} ends with "turn" — remove that "turn" (notation.md 3.14).`,
+        ast.label.span, c.index);
+      c.suppress = true;
+    }
+    // `do not turn` at the start of a round that is turned (a row, a round round rows, after "turn")
+    const lead = rev.leadingNoTurn;
+    if (lead && c.turned && !c.reversed) {
+      this.diag('error', 'E_SYNTAX', c.kind === 'row'
+        ? `${c.label}: "do not turn", but rows are turned automatically — only a row of reverse sc (crab stitch) is worked without turning (notation.md 3.14).`
+        : `${c.label}: "do not turn", but this round is turned (${c.perimeter ? `a round worked round rows starts across the top of ${c.prevLabel}, turned` : `${c.prevLabel} ends with "turn"`}) — only a round of reverse sc (crab stitch) is worked without turning there (notation.md 3.14).`,
+        lead, c.index);
+    }
+    if (noTurnBefore && c.turned && !c.reversed) {
+      this.diag('error', 'E_SYNTAX',
+        `${c.prevLabel ?? 'the round before'} ends with "do not turn", but ${c.label} is turned — ${c.kind === 'row' ? 'rows are turned automatically; ' : ''}only a ${kw} of reverse sc (crab stitch) is worked without turning (notation.md 3.14).`,
+        noTurnBefore, c.index);
+    }
+  }
+
+  /** `do not turn` (3.14): checked at the round start (leading) or by the next round (trailing). */
+  compileNoTurn(span: Span): void {
+    const c = this.cur;
+    if (!c.madeStitch) return; // leading (chains aside): checked by checkReverse
+    if (!c.reversed) this.noTurnNext = span;
   }
 
   /**
@@ -952,6 +1026,7 @@ class Compiler {
         return;
       }
       case 'turn': return this.compileTurn(it.span, top);
+      case 'noTurn': return this.compileNoTurn(it.span);
       case 'otherSide': return this.compileOtherSide(it.span);
       case 'fasten':
         this.fastened = true;
@@ -1032,6 +1107,7 @@ class Compiler {
 
   compileTurn(span: Span, _top: boolean): void {
     const c = this.cur;
+    if (c.reversed) return; // E_SYNTAX from checkReverse (3.14)
     if (c.kind === 'row') {
       this.diag('info', 'I_REDUNDANT_TURN', `${c.label}: "turn" is not needed — rows are turned automatically.`, span, c.index);
       return;
@@ -1298,7 +1374,7 @@ class Compiler {
         if (c.kind === 'row') return one(this.take({ kind: 'st' }, t.span));
         return one(this.first({ kind: 'st' }, t.span));
       case 'fromHook':
-        return one(this.fromHook(p.ordinal, t.span));
+        return one(this.fromHook(p.ordinal, t.span, p.skipped));
       case 'between':
         return one(this.between(p, t.span));
       case 'last':
@@ -1697,7 +1773,7 @@ class Compiler {
       `"first ${this.noun(u)}" — this round has no ${this.noun(u)} yet to join or work into.`, span);
   }
 
-  fromHook(ord: number, span: Span): Anchor {
+  fromHook(ord: number, span: Span, skipped?: { type: BaseType; space?: boolean }): Anchor {
     const c = this.cur;
     let run = c.openRun;
     if (!run) {
@@ -1725,6 +1801,22 @@ class Compiler {
     }
     run.addressed = true;
     run.hookSkip = ord - 1;
+    // `(skipped ch count as dc, sp)` (3.14): the chains skipped at the hook end are a counting
+    // turning chain standing on the chain worked into, and with `sp` also a chain space
+    if (skipped) {
+      if (run.round !== c.index) {
+        throw new TargetError('E_SYNTAX', `"(skipped ch count as …)" — the chain was made in ${this.rounds[run.round]?.label ?? 'an earlier round'}; the note works on a chain made in this ${c.kind === 'row' ? 'row' : 'round'} (start it with "ch ${len}, ${ordinal(ord)} ch from hook …").`, span);
+      }
+      const sk = run.nodes.slice(len - ord + 1);
+      if (sk.some((k) => this.nodes[k].countsAs !== undefined || this.spaceOfChain(k) !== undefined)) {
+        throw new TargetError('E_SYNTAX', `"(skipped ch count as …)" — those chains are already a turning chain or a space.`, span);
+      }
+      for (const k of sk) this.nodes[k].role = 'tch';
+      const top = this.nodes[sk[sk.length - 1]];
+      top.countsAs = skipped.type;
+      top.into = [{ node: id }];
+      if (skipped.space) this.spaces.push({ id: this.spaces.length, kind: 'chsp', round: c.index, chains: sk.slice() });
+    }
     if (run.closed) {
       // previous round's foundation chain: the skipped chains at the hook end are a turning chain
       for (const k of run.nodes.slice(len - ord + 1)) if (!this.nodes[k].role && run.fate === 'plain') this.nodes[k].role = 'tch';
@@ -1884,6 +1976,9 @@ class Compiler {
         base('dc', { group: g });
         return;
       }
+      case 'rsc':
+        base('rsc');
+        return;
       case 'picot':
       case 'tog':
         return; // handled by the caller
@@ -1926,12 +2021,19 @@ class Compiler {
     c.lastUsed = baseA;
     // a chain run already open in mid-round is closed first (the turning chain stands on its own)
     if (c.openRun && !c.openRun.tchCandidate) this.closeRun();
+    const from = this.nodes.length;
     for (let k = 0; k < h - 1; k++) this.pushNode({ type: 'ch', into: [], role: 'tch' }, it.span);
     this.pushNode({ type: 'ch', into: [baseA], role: 'tch', countsAs: ca.type }, it.span);
     const run = this.cur.openRun;
     if (run) {
       run.tchCandidate = true;
       this.closeRun();
+    }
+    // `(counts as dc, sp)`: the turning chain is also a chain space of the round (3.14)
+    if (ca.space) {
+      const chains: number[] = [];
+      for (let id = from; id < this.nodes.length; id++) chains.push(id);
+      this.spaces.push({ id: this.spaces.length, kind: 'chsp', round: c.index, chains });
     }
     for (let k = 0; k < extra; k++) this.pushNode({ type: 'ch', into: [] }, it.span);
   }
@@ -2146,6 +2248,50 @@ const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
  * its chain runs, counting a repeat's runs at least twice; 0 when the round makes any other
  * stitch, a counting chain or a ring (notation.md 3.4: such a round's chain runs are loops).
  */
+/** What a round's items say about reverse sc (notation.md 3.14), for checkReverse. */
+interface ReverseScan {
+  /** the round makes reverse sc */
+  rsc: boolean;
+  /** the first stitch that is not reverse sc, a slip stitch or a picot */
+  forward?: { name: string; span: Span };
+  /** span of a `turn` */
+  turn?: Span;
+  /** span of a `do not turn` before anything is made */
+  leadingNoTurn?: Span;
+}
+
+function scanReverse(items: Item[]): ReverseScan {
+  const out: ReverseScan = { rsc: false };
+  let made = false;
+  const walk = (xs: Item[]): void => {
+    for (const it of xs) {
+      switch (it.kind) {
+        case 'stitch':
+          made = true;
+          if (it.spec.kind === 'rsc') out.rsc = true;
+          else if (!(it.spec.kind === 'basic' && it.spec.type === 'slst') && it.spec.kind !== 'picot') out.forward ??= { name: it.name, span: it.span };
+          break;
+        case 'join': case 'ringJoin': case 'ring':
+          made = true;
+          break;
+        case 'turn':
+          out.turn ??= it.span;
+          break;
+        case 'noTurn':
+          if (!made) out.leadingNoTurn ??= it.span;
+          break;
+        case 'group': case 'repeat':
+          walk(it.items);
+          break;
+        default:
+          break;
+      }
+    }
+  };
+  walk(items);
+  return out;
+}
+
 function slipChainRuns(items: Item[]): number {
   let runs = 0;
   let inRun = false;
@@ -2160,7 +2306,7 @@ function slipChainRuns(items: Item[]): number {
         case 'stitch':
           if (it.spec.kind !== 'basic' || it.spec.type !== 'slst') return false;
           break;
-        case 'join': case 'skip': case 'color': case 'fasten': case 'turn':
+        case 'join': case 'skip': case 'color': case 'fasten': case 'turn': case 'noTurn':
           if (it.kind === 'skip' || it.kind === 'color') continue; // they do not end a chain run
           break;
         case 'group': {
