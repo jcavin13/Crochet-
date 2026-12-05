@@ -23,7 +23,7 @@ scan are transcribed.
 
 | # | Book as printed | Author / editor | Publisher, place | Year (evidence) | PDF pages | IA identifier | Contents (crochet) | Transcribed | Notes |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 | *Beeton's Book of Needlework, consisting of descriptions and instructions, illustrated by six hundred engravings* | [Isabella Mary Beeton]; preface signed "S. O. B." | Ward, Lock, and Tyler, Warwick House, Paternoster Row, London | 1870 (title page undated; preface dated "Paternoster Row, 1870") | 628 | `krl00402947` | tatting, crochet (stitch chapter, borders, insertions, ten "D'Oyleys in imitation of point lace" made of small round motifs sewn together), knitting, netting, embroidery, point lace | **21** (7 + 6 in batch 2 + 5 in batch 3 + 2 in batch 4 + 1 in batch 5) | the d'oyleys as wholes are sewn assemblies; their individual round motifs are complete crochet pieces |
+| 1 | *Beeton's Book of Needlework, consisting of descriptions and instructions, illustrated by six hundred engravings* | [Isabella Mary Beeton]; preface signed "S. O. B." | Ward, Lock, and Tyler, Warwick House, Paternoster Row, London | 1870 (title page undated; preface dated "Paternoster Row, 1870") | 628 | `krl00402947` | tatting, crochet (stitch chapter, borders, insertions, ten "D'Oyleys in imitation of point lace" made of small round motifs sewn together), knitting, netting, embroidery, point lace | **22** (7 + 6 in batch 2 + 5 in batch 3 + 2 in batch 4 + 1 in batch 5 + 1 in batch 6) | the d'oyleys as wholes are sewn assemblies; their individual round motifs are complete crochet pieces |
 | 2 | *Clark's Crochet Book. A collection of unique and useful designs with full working instructions* | Mrs. Leroy A. Clark | Miller-Clark Designing Company, St. Joseph, Mo. | 1915 ("Copyrighted 1915"; LC stamp JUN 14 1915) | 48 | `clarkscrochetboo00clar` | yokes, filet, braid-and-crochet doilies, centerpieces of joined wheels, coaster doilies, edgings | **2** (batch 3; No. 237 Belt in batch 5) | candidates work into the round below (No. 221 "1tr over tr" after a covering round), into single chains of a 306-chain ring (No. 210), or are joined wheels/braid |
 | 3 | *Crochet Series* Nos. 1-5 (No. 1 *How to Crochet*; 2 *Twine Crochet Work*; 3 *Miscellaneous Designs for Crochet Work*; 4 *Fine Designs for Lace Edgings, Insertions*; 5 *Maltese or Hair-Pin Crochet Work*) | Marie Louise Kerzman (compiler and editor) | Henry Bristow, 296 Fulton St., Brooklyn, N.Y. | 1883 ("Entered according to Act of Congress, in the year 1883", in each number) | 180 | `crochetseriesno101kerz` (also printed on the scan's digitization page) | squares, rosettes, tidies, bedspread squares, edgings, hairpin | **5** (1 + Rosette No. VI in batch 4 + 3 in batch 5: No. I Square, No. 16 Lace Edging, No. XII Shell Stitch) | Rosette No. VI works rounds 6-7 into the back loops of round 3 (transcribed in batch 4); Rosette No. VII is built on medallion braid |
 | 4 | *Designs and Instructions for Irish Crochet Lace* | (none; publisher) | T. Buettner & Co., Inc., Chicago and New York | 1910 ("Copyright 1910") | 44 | `designsinstructi00buet` | Irish crochet motifs over padding cord, joined on a ground | **1** (batch 5: Figure 26 rosette, rounds 1-4) | skipped: padding cords, motifs joined on a mesh ground (not expressible) |
@@ -153,10 +153,11 @@ Batch 6 (new books: Rundall 1915, Priscilla Tatting No. 2 1915):
 | File | Book | Page (PDF) | What is new | Terms in file |
 |---|---|---|---|---|
 | `vintage-rundall-point-medallion-8.cro` | Rundall 1915, Fig. 14 (one medallion of the doily) | no printed page (10) | eight 6-leg treble clusters each spread over 8 trebles (leg lists with skipped stitches), sc travelling to the middle of a loop, `sl st in 8th last sc`, triple-picot tips on `middle ch of next ch-9 sp` | US |
-| `vintage-rundall-fan-medallion-4.cro` | Rundall 1915, Fig. 19 | no printed page (11-12; photo 11) | four (6 dc, ch 3, 6 dc) fans each gathered into two tr clusters; a beginning cluster on a non-counting chain; picot-studded sc edge | US |
+| `vintage-rundall-fan-medallion-4.cro` | Rundall 1915, Fig. 19 | no printed page (11-12; photo 11) | four (6 dc, ch 3, 6 dc) fans each gathered into two tr clusters; a beginning cluster `ch 4 (counts as leg), tr5tog` (N8); a round opened with a loop and not joined, the next counting chain rising from its last sc (N7); picot-studded sc edge | US |
 | `vintage-priscilla-tatting-ball.cro` | Priscilla Tatting No. 2 1915, Balls (bag, Fig. 19) | 6 (14) | first closed, stuffed sphere: 10 → 20 sc, 3 plain rounds, skip-every-other decreases to 5 | US (translated) |
 | `vintage-priscilla-tatting-ornament.cro` | Priscilla Tatting No. 2 1915, Figure 29 jabot ornament | 10 (18) | the same ball with 5 plain rounds | US (translated) |
 | `vintage-priscilla-tatting-butterfly-body.cro` | Priscilla Tatting No. 2 1915, Figure 115 butterfly, body | 46-47 (54-55) | elongated stuffed body: head and body divided by a decrease round, rounds 1-9 (the "until closed" narrowing has no count) | US (translated) |
+| `vintage-beeton-clover-border.cro` | Beeton 1870, No. 252 Crochet Border | 220-221 (242-243) | a row of chain loops each closed on itself mid-row (`ch 10, ss in 6th ch from hook to form ring`, N1) worked into by the next row as clover-leaves of 13 trebles fastened to each other (`ss in 8th last tr`); unturned rows; purl edge (added 2026-12-05, after N1) | UK |
 
 Rounds, stitch counts, symmetry and techniques are in the table in `data/README.md` section B.
 
@@ -477,7 +478,7 @@ batch 5" (M1-M9).
 | | No. 12 Lace Edging (Series No. 4) | blocked M6: "1 s.c. ... draw together the last of the 3 s.c. first worked and the first of the 3 s.c. last worked" (a 2tog across two chain loops); row ends undetermined |
 | | No. 17 Lace Edging | blocked V7: circles of 29 s.c. worked over a foundation thread |
 | | No. 24 Lace Edging (row of rings) | blocked: rings "joined with a s.c." while half filled (V1) and the place of the 4th row is not clear |
-| | No. 25 Lace; No. 32 Lace | skipped: rings and fans built inside a row and returned to later ("1 sl.st. in the 6th of the 25 ch.st. already worked"): a ring made mid-row as a later target (M9) |
+| | No. 25 Lace; No. 32 Lace | skipped: rings and fans built inside a row and returned to later ("1 sl.st. in the 6th of the 25 ch.st. already worked"): a ring made mid-row as a later target (M9; expressible since 2026-12-05, N1, but not re-read in that pass: left for a later batch) |
 | | No. 31 Insertion | blocked: a centre strip worked "partly horizontally, partly vertically" whose edges are worked into its "points" (M9) |
 | | Nos. 1-4 Insertions | skipped: charts ("as is shown by the illustrations", V6); the one filet sample is the New Filet book's |
 | | No. V Rosette (Series No. 3) | blocked M6: Round 3 cluster with 2 legs in one stitch and 1 in the next |
@@ -498,9 +499,9 @@ batch 5" (M1-M9).
 | | Fig. 3 corner; the plates | skipped: the corner uses triangular meshes (dt with 4 tight chain, not in the notation); the plates are charts (V6; one filet sample was asked for) |
 | Beeton 1870 | No. 280 Crochet Rosette | transcribed: `vintage-beeton-point-rosette-11.cro` (needle wheel in the centre omitted, V7) |
 | | No. 281 Crochet Rosette (ring of 7 leaves) | blocked: "1 double in the upper part of the chain stitch before the last, 1 slip stitch in the lower part of the same stitch" (two parts of one chain as targets, M9) |
-| | No. 277 Crochet Insertion | blocked: two circles at a time on a foundation chain, the next pattern begun from the middle (rings made mid-row as later targets, M9) |
+| | No. 277 Crochet Insertion | the two circles are now expressible (`ch 16, join to form ring, ch 16, sl st in 16th ch from hook to form ring, 24 dc in ring just made, 24 dc in 2nd last ring`, N1); still not transcribed (re-read from the page image 2026-12-05): "work 10 chain scallops as follows: 3 double in the next 3 stitches, * 5 chain, 2 double in the next 2 stitches, repeat 8 times more, 3 double in the last 3 stitches" makes 9 scallops by its own sequence, not 10, and the next pattern is begun with "4 slip stitches between the 2 circles … leaving the cotton under the work and drawing it through the stitch upwards" (a travel under the work the notation cannot place); one pattern alone would be a faithful subset with an editorial 9-or-10 choice, left for a later batch |
 | | Nos. 278-279 Tobacco pouch star | skipped: "Work 4 rounds of double crochet, 2 stitches in each stitch" on a 3-chain ring (192 stitches: not the engraving) and colour rounds with no stitch counts (V6) |
-| | Nos. 244, 245, 251-253, 258, 260, 261 | skipped or blocked as before: 244 outer circle and star joined at the points (V1); 245 over curtain rings (V7); 252-253 borders worked lengthwise with a loop made by "sl st in 5th of these 10 ch" and 13 tr worked into it (M9); 258 leaf of two long trebles into chains cast off with the loop (M6); 260 cross-treble ground with darned figures (V7); 261 purl by a drawn-out loop and bell leaves cast off together (M8, M6) |
+| | Nos. 244, 245, 251-253, 258, 260, 261 | skipped or blocked as before: 244 outer circle and star joined at the points (V1); 245 over curtain rings (V7); 252 transcribed 2026-12-05 (`vintage-beeton-clover-border.cro`, below); 253 border worked lengthwise (not re-read); 258 leaf of two long trebles into chains cast off with the loop (M6); 260 cross-treble ground with darned figures (V7); 261 purl by a drawn-out loop and bell leaves cast off together (M8, M6) |
 | Priscilla Wool Crochet Book 1912 | Star stitch, Star stitch in circle, Knot stitch, Square Shawl, Ripple Shawl | not transcribed: star stitch and knot (Solomon's) stitch are not in the notation (M8); the items are garments and shawls without full counts |
 | Priscilla Crochet Book 1908; Priscilla C&D 1915 | star/knot stitch; roll stitch (C&D Fig. 52); knot stitch (Fig. 95) | not transcribed: not in the notation (M8); Fig. 52 is on linen (V7) |
 | Instructions for Crochet Work 1888; Lambert 1847; Priscilla Filet 1915 | (no new candidate read in batch 5) | — |
@@ -538,17 +539,17 @@ transcription, batch 6" (N7-N12). Codes N1-N6 are those of `docs/round_lace_surv
 | Book | Piece | Status |
 |---|---|---|
 | Rundall 1915 | Fig. 14 medallion (PDF 10) | transcribed: `vintage-rundall-point-medallion-8.cro` (which 2 of 8 trebles each cluster passes, and where Round 3's increases go, are editorial: N9) |
-| | Fig. 19 medallion (PDF 11-12) | transcribed: `vintage-rundall-fan-medallion-4.cro` (Round 2 rotated, N7; beginning cluster, N8) |
+| | Fig. 19 medallion (PDF 11-12) | transcribed: `vintage-rundall-fan-medallion-4.cro`; Round 2 restored to the printed order and Round 4's beginning cluster written as printed on 2026-12-05 (N7, N8 resolved, see below) |
 | | Fig. 12 star medallion (PDF 10) | skipped, underdetermined: Round 1 "Ch. 8, 8 d. c., ch. 3 between" and Round 3 "48 d. c." on 40 sc with no placement; the photograph (600 dpi) shows about 10 holes round the centre and cannot settle it (N10, V6) |
 | | Fig. 16 doily of Fig. 14 medallions; Fig. 17 | skipped: photographs only, no instructions printed (V6); the joining of the seven medallions is not described (J1) |
 | | Fig. 15 Piano scarf edge | skipped: Row 1 "ch. 7, r d. c." is illegible in the print; which rows of the insertion alternate is not said; the scallop is joined back to the insertion row by row |
 | | Fig. 18 | skipped: the mesh widths of the rows disagree and only "one extra open mesh" is given for rows 3-4, with no decrease rows (V6) |
 | | Figs. 2, 3, 4, 5, 6, 7, 8, 9, 10, 30, 31 (edgings) | skipped, underdetermined: one repeat or less; Figs. 3 and 8 end "continue", Fig. 4 "increase 2 d. c. in each row" with no end; an undefined "shell"; "ch. 2 between d. c. below" with no count (V6) |
-| | Fig. 21 | blocked N1: loops slip-stitched into the "2nd picot" and "4th picot" of a loop covered earlier in the same row |
-| | Figs. 22, 23 | Fig. 23 blocked N1 (a ring made mid-row, "half filled", finished later); Fig. 22 skipped: "2 s. c. in ch. 3 below" does not say which chain |
+| | Fig. 21 | N1 now expressible (`sl st in 2nd picot of last ch-9 sp`, notation 3.13), still skipped, underdetermined (re-read from the 300 dpi page image 2026-12-05): Row 1 "On chain make row open spaces as long as desired" (no mesh size), Row 2 is one unit with no repeat, "3 s. c. in 2 spaces" does not say how the 3 sc divide, "sl. st. back in s. c." and "1 sl. st. in 1st s. c." do not say which sc, and the picots' size and spacing among the 12 and 9 sc are not printed (V6). The form is shown by `spec/fixtures/extra/earlier/covered_loops.cro` |
+| | Figs. 22, 23 | Fig. 23: N1 now expressible (a ring made mid-row: `ch 16, sl st in 10th ch from hook to form ring`; "half filled" then finished later: `3 sc in 2nd last ring`), still skipped: one unit with no repeat, "sl. st. back in center of 1st ring" (which stitch of the ring) is not fixed (V6). Fig. 22 skipped: "2 s. c. in ch. 3 below" does not say which chain |
 | | Figs. 27, 33 (daisy) | blocked N2: drop-loop join ("hook out of ch., pull loop through top of last d. c."); Fig. 33's star of daisies is round linen (V7) |
 | | Fig. 20 Piano scarf edge | blocked N6: turned rows over 18 of a ring's 24 sc to make a point; medallions joined (V1) |
-| | Fig. 25; Fig. 28 | blocked: scallop worked into the insertion's row ends (N5); daisy made inside a row (N1) |
+| | Fig. 25; Fig. 28 | Fig. 25 blocked N5 (scallop worked into the insertion's row ends; also "make 5 rows", "make 6 points" with no stitches given, V6). Fig. 28: the ring "ch. 10, sl. st. back in 7th st." is now expressible (N1), still skipped: "2 loops", "1 s. c. in edge" and "make 6 points" are not defined (V6) |
 | | Figs. 1, 11, 13, 61, 63 | blocked V7: worked into linen (Figs. 11, 13 Hardanger crochet; Fig. 13 also N2) |
 | | Figs. 26, 40-44, 50-55 | blocked V7: on braid |
 | | Figs. 45-49, 56-60, 62 | photographs only (V6) |
@@ -565,3 +566,15 @@ Counts, batch 6: **about 45 Rundall figures and 3 Priscilla Tatting crochet piec
 transcribed (1 of them a faithful subset: the butterfly body, rounds 1-9), the rest blocked or skipped
 as listed.** New elements now in the corpus: spread tr clusters with skipped legs, a beginning cluster,
 picot tips in the middle chain of a loop, closed stuffed spheres and a two-part stuffed body.
+
+### Restored and unlocked, batch 6 (notation: rings and picots made earlier in the round, N7 counting chain, beginning cluster; 2026-12-05)
+
+When NOTATION_FEEDBACK N1, N7 and N8 were resolved (notation.md 3.4, 3.5, 3.13), one batch-6 file went
+back to the printed wording and one blocked Beeton border was transcribed. Every piece listed under
+N1 was re-read from its page image; those still skipped are underdetermined in print, not blocked by
+the notation (ledger above).
+
+| File | Was | Now |
+|---|---|---|
+| `vintage-rundall-fan-medallion-4.cro` | Rnd 2 rotated (`sk next 3 sts, sc in next st, *ch 7, …* x3, ch 7, join`); Rnd 4 `ch 4 (does not count as st), tr5tog, …, sk next st, join`; symmetry C1 with 2 defects | Rnd 2 as printed (`ch 7 (loop), sk next 3 sts, sc in next st, …`, no join), Rnd 3's "Ch. 3" rising from its last sc into the first loop (N7); Rnd 4 `ch 4 (counts as leg), tr5tog` (6 legs like the other clusters, N8); C1 with 1 defect (Rnd 3's counting chain stands on an sc) |
+| `vintage-beeton-clover-border.cro` (new) | Beeton No. 252 blocked (M9: "10 chain, 1 slip stitch in the 5th of these 10 stitches so as to form a loop", 13 trebles worked into it in the next row) | 7 rows, four clover-leaves: `ch 10, ss in 6th ch from hook to form ring` (N1), `(4 tr, ch 3, 5 tr, ch 3, 4 tr) in next ring`, the leaves fastened with `ss in 8th last tr`; rows not turned and the foundation length are editorial (noted) |

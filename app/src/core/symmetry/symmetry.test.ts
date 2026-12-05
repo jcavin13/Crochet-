@@ -132,6 +132,7 @@ const EXPECTED: Record<string, string> = {
   'vintage-kirchmaier-filet-insertion': 'C1',
   'vintage-kerzman-shell-stitch': 'C1',
   'vintage-dillmont-cluster-stitch': 'C1',
+  'vintage-beeton-clover-border': 'C1',
   // vintage batch 6 (2026-12-05; each checked against its printed source)
   // genuine, as printed and noted (choices 2, 5, 6): Rnd 2's "Ch. 4" counting chain stands on a tr where
   // the other groups are in the spaces, Rnd 5 opens with 4 sc travelling round the first 7-chain loop
@@ -151,7 +152,7 @@ const EXPECTED: Record<string, string> = {
 /** Pieces worked in rows: the analysis reports C1 and says it does not apply. */
 const ROW_PIECES = [
   'vintage-clark-popcorn-belt', 'vintage-kerzman-scallop-edging', 'vintage-kirchmaier-filet-insertion',
-  'vintage-kerzman-shell-stitch', 'vintage-dillmont-cluster-stitch',
+  'vintage-kerzman-shell-stitch', 'vintage-dillmont-cluster-stitch', 'vintage-beeton-clover-border',
 ];
 
 /** Files whose name's "-N" is not the order of the whole piece (see EXPECTED). */

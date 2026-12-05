@@ -1,0 +1,17 @@
+Title:      252.—Crochet Border
+Book:       Beeton's Book of Needlework, consisting of descriptions and instructions, illustrated by six hundred engravings
+Author:     [Isabella Mary Beeton, d. 1865; completed by others: preface signed "S. O. B." (Samuel Orchart Beeton)]
+Publisher:  Ward, Lock, and Tyler, Warwick House, Paternoster Row, London (title page undated; preface dated "Paternoster Row, 1870")
+Year:       1870
+Source:     Internet Archive scan, identifier krl00402947 (https://archive.org/details/krl00402947), supplied as a PDF by the repository owner; the PDF is not redistributed here
+Retrieved:  2026-12-05 (read from the page images rendered at 200 and 400 dpi, not from the OCR layer)
+Public domain: published 1870 (before 1929)
+Section:    "252.—Crochet Border", printed pp. 220-221 (PDF pp. 242-243), engraving 252 on p. 220, "Crochet Patterns" chapter
+---
+252.—Crochet Border.
+
+Material: Messrs. Walter Evans and Co.'s crochet cotton No. 12, 16, 24, or 40.
+
+This border is suitable for a great variety of purposes, according to the size of the cotton employed; in coarse cotton it will make a trimming for couvrettes and berceaunette covers; with fine cotton it can be used for children's clothes, small curtains, &c. Make a sufficiently long foundation chain, and work the 1st row: * 2 treble divided by 3 chain in the 1st foundation chain stitch, miss 3; repeat from *. 2nd row: * In the 1st scallop of the preceding row, 1 double, 5 treble, 1 double, then 1 chain, 1 purl (4 chain, 1 slip stitch in the 1st of the four), 1 chain, miss under these the next chain stitch scallop; repeat from *. 3rd row: 1 treble in the chain stitch on either side of the purl in the preceding row, 5 chain. 4th row: * 2 double divided by 7 chain in the two first treble of the preceding row (insert the needle underneath the upper parts of the stitch), 10 chain, 1 slip stitch in the 5th of these 10 stitches so as to form a loop, 4 chain; repeat from *. 5th row: * 1 slip in the middle stitch of the scallop formed by 7 chain in the preceding row, 4 treble, 3 chain, 5 treble, 3 chain, 4 treble, all these 13 stitches in the loop of the preceding row, so as to form a clover-leaf pattern; repeat from *, but fasten the 4th treble with a slip stitch on the 10th treble of the preceding figure. 6th row: In the first and last stitch of the 5 middle treble of the clover-leaf 1 double, 7 chain between. 7th row: * 1 double in the 2nd chain stitch of the scallop which is above the 5 middle treble of the clover-leaf, 2 chain, 1 purl (5 chain, 1 slip stitch in the 1st), 2 chain, 1 double in the next chain stitch of the same scallop, 2 chain, 1 purl, 2 chain, miss one chain of the scallop, 1 double, 2 chain, 1 purl, 2 chain, 1 double in the next chain stitch, 3 chain, 1 double in the middle stitch of the following scallop, 3 chain, repeat from *.
+
+[Complete as printed. Terminology (Beeton's "Crochet Instructions", pp. 185-192): double = UK dc (US sc); treble = UK tr (US dc); "purl" = picot.]

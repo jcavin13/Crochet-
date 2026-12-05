@@ -907,6 +907,8 @@ each with the printed wording, read from the page image, and a proposed form. Re
 
 ## N7. A counting chain on a round that opened with a chain loop and was not joined (Rundall Fig. 19)
 
+**Resolved 2026-12-05** (notation.md 3.4, 3.5; notation 2 only): see "Notation for batch 6" below.
+
 Printed: "Chain 10, join. 1st row: 20 s. c. in ring, join. 2nd row: ch. 7, 1 s. c. in 5th st., ch.
 7, 1 s. c. in 10th st., ch. 7, 1 s. c. in 15th st., ch. 7, 1 s. c. in 20th st. 3rd row: Ch. 3, 5 d.
 c., ch. 3, 6 d. c. in each ch. 7, join." Round 2 opens with a loop and ends on its 4th sc (no join),
@@ -934,6 +936,8 @@ written rotated (sc first, the loop last, closed by a join), which keeps the fou
 15th and 20th stitch but moves where the last loop runs (choice 1 in its notes).
 
 ## N8. Beginning cluster (item 7 again: Rundall Fig. 19, Round 4)
+
+**Resolved 2026-12-05** (notation.md 3.4: `ch 4 (counts as leg), tr5tog`): see "Notation for batch 6" below.
 
 "4th row: Ch. 4, 5 t. c., leave last loop of each st. on needle, draw thread through all loop [sic]":
 the 4-chain is the first leg of a 6-leg cluster. There is still no form for a beginning cluster; the
@@ -979,7 +983,8 @@ would state the printed wording exactly but compile to a guess, so it is not pro
 
 ## N11. Still blocked in Rundall (printed wording)
 
-* **N1, a ring or picot made earlier in the same row as a target.** Fig. 21: "ch. 9, sl. st. back in
+* **N1, a ring or picot made earlier in the same row as a target** (resolved 2026-12-05; the pieces
+  below were re-read and are still underdetermined in print, VINTAGE_NOTES batch 6 ledger). Fig. 21: "ch. 9, sl. st. back in
   s. c., 12 s. c., 5 picot in ch. 9, 3 s. c. in 2 spaces, ch. 9, sl. st. in 2nd picot, ch. 9, 1 sl.
   st. in 4th picot" (picots of a loop covered in the same row). Fig. 23: "ch. 16, sl. st. in 10th st.
   on chain, 3 s. c., picot, 3 s. c. in ring, ch. 9, sl. st. back in center of 1st ring, 12 s. c., 3
@@ -1016,3 +1021,107 @@ would state the printed wording exactly but compile to a guess, so it is not pro
   code, not changed here): when a round's closing join targets a stitch of the same round other than the
   first, treat the stitches before that target as leading travel (role `travel`, off the course), or end
   the closing loop's chain run short of them.
+
+# Notation for batch 6: what was added for N1, N7, N8, and designs for N2-N6 (2026-12-05)
+
+Added to `spec/notation.md` (3.4, 3.5, 3.13, grammar) with examples in
+`spec/fixtures/extra/earlier/` (`ring_round`, `covered_loops`, `cluster_fans`, pinned graphs) and
+tests in `app/src/core/notation/earlier.test.ts`. Compile hashes (graph + diagnostics) of every
+pre-existing `.cro`, their notation-2 conversions and every generator preset plus 50 seeds per
+designer are unchanged (SPEC_NOTES 75).
+
+## N1 (added). Rings and picots made earlier in the same round or row
+
+* `ch 12, sl st in 8th ch from hook to form ring` (also `join in 8th ch from hook to form ring`):
+  the last 8 chains are a ring, the 4 before them a stem (a chain run classified as any other).
+  `ch 8, join to form ring` after other work of the round closes a ring of all 8 chains there.
+* A ring closed on the round's course has `space.mid = true` (schema); a starting ring has none.
+* `in ring just made` (= `in ring`, the most recent ring), `last ring`, `2nd last ring`, `first
+  ring`; in a later round, rings are target entries when the round names them: `sc in next ring of
+  Rnd 2`, `sk next ring`.
+* Picots of a ring or space: `sl st in 2nd picot of last ch-9 sp`, `4th picot of 2nd last ch-9 sp`,
+  `last picot of ring just made`, `2nd picot of next ring of Rnd 2` (a picot belongs to the ring or
+  space its stitch was worked into; counted in the order made).
+* Unlocked: Beeton No. 252 (`vintage-beeton-clover-border.cro`, new). Re-read and still skipped as
+  underdetermined in print: Rundall Figs. 21, 23, 28; Beeton No. 277 (9 vs 10 scallops; travel
+  "under the work" to the next pattern). Kerzman Nos. 25, 32 not re-read in this pass.
+
+## N7 (added). Counting chain after a loop-opened, unjoined round (notation 2)
+
+When the round below opened with `ch N (loop)` and ended on a stitch without a join, its last stitch
+is treated as the join stitch J of 3.3.1: moved to the end of the list, used by a counting chain as
+its base; `next sp` first is the opening loop. A round whose opening loop rises from the join slip
+stitch of the round below no longer reports that join stitch as `W_UNWORKED`. Notation 1 unchanged.
+`vintage-rundall-fan-medallion-4` Round 2 is now written as printed.
+
+## N8 (added). Beginning cluster
+
+`ch 4 (counts as leg), tr5tog` (also `counts as 1 leg`, `first leg`, `one leg`): the chain stands on
+a base (as a counting chain) and is the first leg of the cluster made right after it; the cluster
+node's `into` starts with that base (6 anchors for `tr5tog`), counted once. Anything else after the
+chain is `E_SYNTAX`. `vintage-rundall-fan-medallion-4` Round 4 is now `ch 4 (counts as leg), tr5tog`
+(the trailing `sk next st` is gone: the base consumes the join stitch).
+
+## N2 (design, not added). Drop-loop join
+
+Printed: "ch. 9 (hook out of ch., pull loop through top of last d. c.)" (Rundall Figs. 27, 33), "ch. 7,
+hook out of loop, draw loop through 5th s. c." (Fig. 13). The loop is joined to a stitch without a
+slip stitch: no new loop is made, the working loop itself is pulled through. Why not added now: the
+graph has no node for it, and every consumer reads a join as a slip stitch (`slst` symbol in the
+chart, slip-stitch yarn and height in sim and flatness); a new node type or tag changes the schema,
+the stitch tables and all of those consumers, which other agents own at the moment. Proposed form and
+graph:
+
+* Text: `drop loop, pull through top of last dc` / `join with drop loop in top of last dc` / `ch 9,
+  drop loop and pull through 5th last sc` — a `join`-like item `drop` with any 3.13 target.
+* Graph: a `slst` node with `tag: "drop"` (schema enum `tag` gains `drop`), `into` = the target;
+  it is a join for counting and targets exactly like a slip stitch (not a stitch, not an entry).
+  `describeNode`: "drop-loop join into dc".
+* Consumers: chart draws a short connector (no slip-stitch dot); sim/flatness give it zero height and
+  zero yarn (the loop is pulled through, no stitch is made); symmetry treats it as a join; designers
+  never emit it. `stitches.json` / yarn tables would get a `drop` entry with height 0 and yarn 0.
+* Unlocks: Rundall Fig. 33 daisy (one daisy, if the petal count is settled: "make 2 more petals" after
+  2 printed gives 4, the photograph 5), Fig. 27 (still garbled "12th 4 s. c."), Fig. 13 on linen (V7).
+
+## N4 (design, not added). Knot stitch (Solomon's knot) and half knot stitch
+
+Printed (Maltese, 1915): rounds of "knot stitch" catching one hairpin loop each; "half kt. st.". The
+stitch is a long loop (length set by the worker, about 3/8 in. in Maltese work) locked by a single
+crochet worked into its back strand. Not added: a new stitch type needs `stitches.json` (height,
+yarn), the chart symbol table and sim geometry (a long, slack loop is not a post), which belong to
+other agents; and every printed use found so far is on a hairpin strip (N3), so the stitch alone
+unlocks no piece. Proposed: stitch name `knot` (alias `solomon`, `ks`; `half knot` = `hknot`), a
+length parameter `knot 10mm` / `(knot of 3/8 in)` stored on the node as `length` (mm), `into` like
+any stitch (a full knot stitch = two half knots, the second worked into the target). Height nominal
+= length; yarn = 2 × length + one sc. Chart: the standard knot symbol (an elongated loop with an
+sc mark). Sim: a slack edge of rest length = length.
+
+## N3 (design note only). Hairpin strip
+
+Not added; needs a strip object (a two-sided row of loops around a centre spine of sc) as a base,
+`take 24 loops on one needle` (gathered loops as one target), loop groups (`in next 3 loops tog`),
+and joining the strip ends. Proposed: a `Strip:` label like `Foundation:` making `loops: N` per side
+as target entries of kind `loop` on two sides (`along side A`), `next 3 loops tog` as one target
+(a list of anchors, as leg lists), and `join strip ends`. All Maltese pieces also need N4.
+
+## N5 (design, not added). Row ends of one side
+
+Printed: Rundall Fig. 25 (a scallop worked into the insertion's row ends), Kerzman No. 31. 3.9 works
+row ends only as part of a whole border round. Proposed: `sc in next row end of side 2` / `along
+row ends of left side` — a row-end list for one side of a block of rows (the side where the rows'
+first stitches lie, or the other), in row order, usable from any round or row after the block,
+with `sk next row end`. Graph unchanged (`{node, part: "end"}` as in 3.9). Not added now because the
+only printed piece needing it (Fig. 25) is also underdetermined ("make 5 rows", "make 6 points").
+
+## N6 (design, not added). Rows over part of a round
+
+Printed: Rundall Fig. 20 "24 s. c. in ring. 1st row: Ch. 7, 1 t. c., ch. 2 in 18 s. c., turn, 3 s. c.
+in each ch. 2, turn, 3 more rows of s. c., make 2 s. c. extra in center to form point". Already
+expressible in part: a `Row` after a `Rnd` works the round below as a row (its targets from the
+cursor), and `sk next 6 sts` can leave the rest. Missing: (a) a row that starts at a given stitch of
+the round and ends after N of them without `W_UNWORKED` for the rest (`Row 1: … across next 18
+sts`), (b) the round after the rows going round both the rows' ends and the unworked stitches
+(3.9-style perimeter of a partial block). Proposed: `across next N sts` as an extent, and `Rnd k:`
+after rows over part of a round working a perimeter that joins the row ends of both sides with the
+round's remaining stitches. Fig. 20's "2 s. c. extra in center" has no counts (V6), so nothing is
+unlocked yet.
