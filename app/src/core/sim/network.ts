@@ -806,6 +806,19 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
   // stitches, or cut and rejoined). The course springs across that step are slack, as long as the
   // step plus the arm's stem — not a short course pulling the base onto the tip.
   const travel = new Map<number, number>();
+  // the nodes of each mid ring of a round (its chains, cover and stem) and its stem's length
+  const ringOfMid = new Map<number, number>(), ringStem = new Map<number, number>();
+  {
+    const stalks = midRingStalks(g);
+    for (const [sid, cov] of midRingCovers(g)) {
+      const sp = g.spaces[sid];
+      if (g.rounds[sp.round]?.kind !== 'round') continue;
+      for (const v of [...sp.chains, ...cov]) ringOfMid.set(v, sid);
+      let L = 0;
+      for (let v = sp.chains[0] - 1; stalks.has(v); v--) { ringOfMid.set(v, sid); L += w[v]; }
+      ringStem.set(sid, L);
+    }
+  }
   for (let i = 1; i < n; i++) {
     if (g.nodes[i].round === g.nodes[i - 1].round || !counting[i] || !anchors[i].length) continue;
     const a = anchors[i][0];
@@ -815,6 +828,17 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
     for (const v of sp.stem) stem += w[v];
     travel.set(i, stem);
   }
+  // … and likewise a round that starts on a ring made mid-round in the round before (E4c: `ch 1, sc
+  // in 2nd picot of next ring`): up its stem, from the step into the round's first node
+  g.rounds.forEach((R, k) => {
+    if (k === 0 || !(R.first > 0) || R.kind !== 'round') return;
+    let i = R.first;
+    while (i <= R.last && !counting[i]) i++;
+    if (i > R.last || !anchors[i].length) return;
+    const rg = ringOfMid.get(anchors[i][0]);
+    if (rg === undefined || ringOfMid.get(R.first - 1) === rg || travel.has(R.first)) return;
+    travel.set(R.first, ringStem.get(rg) ?? 0);
+  });
   const travelOf = (lo: number, hi: number) => { for (let t = lo + 1; t <= hi; t++) if (travel.has(t)) return t; return -1; };
   if (travel.size) for (let idx = 0; idx < gi.length; idx++) {
     if (gt[idx] !== COURSE && gt[idx] !== BEND_COURSE) continue;
@@ -836,6 +860,11 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
     const cur = best.get(key);
     if (cur === undefined || gk[idx] > gk[cur]) best.set(key, idx);
   }
+  // a mid ring's stem and the chains back from it (E4c) bend stiffly enough to stand straight: their
+  // bend springs push as well as pull (their course springs stay tension-only), so a ring is held out
+  // on both, not left to swing on whichever goes slack
+  const stemOf = new Set<number>();
+  for (const v of midRingStalks(g)) if (g.rounds[g.nodes[v].round]?.kind === 'round') stemOf.add(v);
   const keep = [...best.values()].sort((x, y) => x - y);
   const m = keep.length;
   const I = new Int32Array(m), J = new Int32Array(m), L = new Float64Array(m), K = new Float64Array(m);
@@ -846,7 +875,8 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
     const lo = loopOwner.get(a);
     let col = c2c !== null && tileCol[a] >= 0;
     for (let q = a + 1; col && q <= b; q++) if (q >= n || tileCol[q] !== tileCol[a]) col = false;
-    if ((gt[idx] === COURSE || gt[idx] === BEND_COURSE) && rejoin.size && rejoinIn(a, b)) slack[s] = 1;
+    if (gt[idx] === BEND_COURSE && b - a === 2 && stemOf.has(a + 1)) slack[s] = 0;
+    else if ((gt[idx] === COURSE || gt[idx] === BEND_COURSE) && rejoin.size && rejoinIn(a, b)) slack[s] = 1;
     else if ((gt[idx] === COURSE || gt[idx] === BEND_COURSE) && travel.size && travelOf(a, b) >= 0) slack[s] = 1;
     else if ((gt[idx] === COURSE || gt[idx] === BEND_COURSE) && !(lo !== undefined && lo === loopOwner.get(b)) && !col) {
       for (let q = a; q <= b && q < n; q++) if (chspChain[q]) { slack[s] = 1; break; }

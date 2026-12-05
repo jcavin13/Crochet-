@@ -23,7 +23,10 @@
  *   stations   a station ring: a large popcorn disc at each station (4, 8, 12 … round the piece),
  *              optionally flanked by two small satellites, in a plain round
  *   tatring    the tatting ring round: a ring closed on its stitch and covered at once with sc and
- *              picots (notation 3.13, `… in last ch-8 sp`), rings of alternating sizes, chain arcs
+ *              picots (notation 3.13, `… in last ch-8 sp`), rings of alternating sizes, chain arcs;
+ *              `form: 'ring'` (version 2, asked for explicitly) writes a ring made mid-round
+ *              (notation 3.4/3.5, `… to form ring, … in ring just made`), optionally joined picot to
+ *              picot within a repeat (`sl st in last picot of 2nd last ring`)
  *   flames     a border of flames that all lean one way: sc rising to tr with a picot at the tip
  *
  * Flatness: the designers' rule (v0.3, issue F1); a tatting ring is judged by its anchor and arc.
@@ -608,7 +611,7 @@ export function ringCover(ch: number, picots: number): Item[] {
 }
 const tatring: Motif = {
   id: 'tatring', label: 'Tatting ring round', texture: 'lacy', accepts: ['solid', 'lace'], zone: 'Ring round', after: AFTER_TATTING,
-  blurb: 'The ring-and-chain round of tatting, in crochet: an sc, a chain ring closed on it and covered at once with sc and picots (`ch 8, sl st in same st, (3 sc, picot, 4 sc, picot, 3 sc) in last ch-8 sp`), then a chain arc to the next ring. Rings may alternate large and small.',
+  blurb: 'The ring-and-chain round of tatting, in crochet: an sc, a chain ring closed on it and covered at once with sc and picots (`ch 8, sl st in same st, (3 sc, picot, 4 sc, picot, 3 sc) in last ch-8 sp`), then a chain arc to the next ring. Rings may alternate large and small. Written as a ring made mid-round (`ch 8, sl st in 8th ch from hook to form ring, (…) in ring just made`), the rings of a repeat can be joined picot to picot (`sl st in last picot of 2nd last ring`).',
   params: [
     { key: 'ring', label: 'Ring', values: range(5, 12), format: (v) => `ch-${v} ring` },
     { key: 'picots', label: 'Picots on a ring', values: [1, 2, 3] },
@@ -688,7 +691,7 @@ const tatring: Motif = {
     }
     return out;
   },
-  sentence: (p, reps) => `${num(p.per) * reps * (num(p.alt) ? 2 : 1)} ch-${p.ring} rings covered with sc and ${p.picots} picot${num(p.picots) === 1 ? '' : 's'}, ch ${p.arc} arcs`,
+  sentence: (p, reps) => `${num(p.per) * reps * (num(p.alt) ? 2 : 1)} ch-${p.ring} rings ${p.form === 'ring' ? 'made mid-round, ' : ''}covered with sc and ${p.picots} picot${num(p.picots) === 1 ? '' : 's'}${p.form === 'ring' && num(p.join) ? ', the rings of each repeat joined picot to picot' : ''}, ch ${p.arc} arcs`,
 };
 
 /* ================================================================== flame border */

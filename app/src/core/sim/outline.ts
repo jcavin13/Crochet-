@@ -357,6 +357,60 @@ export function emptyOutline(n: number, nR: number): Outline {
   };
 }
 
+/**
+ * A circular arc of length L from A to B bulging away from the rows below (+y; a vertical chord: +x):
+ * its radius, and the point at fraction t of the way along it from A, at radius `rad` from its
+ * centre. L / d = (θ/2) / sin(θ/2) for its angle θ in (0, 2π) (80 bisection steps); A = B: a circle
+ * standing on A; L ≤ d: (nearly) the straight chord.
+ */
+export function arcFrame(ax: number, ay: number, bx: number, by: number, L: number): { R: number; at: (t: number, rad: number) => readonly [number, number] } {
+  const d = hyp2(bx - ax, by - ay);
+  const mx = 0.5 * (ax + bx), my = 0.5 * (ay + by);
+  let th = 2 * Math.PI - 1e-6;
+  if (d > 1e-9 && L > d) {
+    let lo = 1e-9, hi = 2 * Math.PI - 1e-9;
+    for (let it = 0; it < 80; it++) { const m = 0.5 * (lo + hi); if (m / 2 / dsin(m / 2) < L / d) lo = m; else hi = m; }
+    th = 0.5 * (lo + hi);
+  } else if (d > 1e-9) th = 1e-6;
+  const R = L / th;
+  let nx = d > 1e-9 ? -(by - ay) / d : 0, ny = d > 1e-9 ? (bx - ax) / d : 1;
+  if (ny < 0 || (ny === 0 && nx < 0)) { nx = -nx; ny = -ny; }
+  const ox = mx - nx * R * dcos(th / 2), oy = my - ny * R * dcos(th / 2);
+  const pa = Math.atan2(ay - oy, ax - ox);
+  const mid = Math.atan2(ny, nx);
+  const wrap = (x: number) => x - 2 * Math.PI * Math.floor(x / (2 * Math.PI) + 0.5);
+  const sg = wrap(mid - pa) >= 0 ? 1 : -1;
+  return { R, at: (t: number, rad: number) => [ox + rad * dcos(pa + sg * th * t), oy + rad * dsin(pa + sg * th * t)] as const };
+}
+
+/** A chain loop of course length L from A to B standing away from the rows below (+y): the arc of
+ * `arcFrame` while that is at most a half circle on AB; a longer one rises as a hairpin, two straight
+ * legs drawing in from A and B to a half circle half AB wide over them, so that it keeps between A
+ * and B instead of swelling over its neighbours (and two loops from one stitch part at their feet).
+ * `at(t)` is the point at fraction t of its length. */
+export function loopFrame(ax: number, ay: number, bx: number, by: number, L: number): (t: number) => readonly [number, number] {
+  const d = hyp2(bx - ax, by - ay);
+  if (!(d > 1e-9) || L <= 0.5 * Math.PI * d) { const { R, at } = arcFrame(ax, ay, bx, by, L); return (t) => at(t, R); }
+  const ux = (bx - ax) / d, uy = (by - ay) / d;
+  let nx = -uy, ny = ux;
+  if (ny < 0 || (Math.abs(ny) < 1e-12 && nx < 0)) { nx = -nx; ny = -ny; }
+  const r = 0.25 * d, leg = 0.5 * (L - Math.PI * r);
+  const H = Math.sqrt(Math.max(0, leg * leg - (0.5 * d - r) ** 2));
+  const mx = 0.5 * (ax + bx), my = 0.5 * (ay + by);
+  // the legs' tops, the half circle's ends
+  const a2x = mx - ux * r + nx * H, a2y = my - uy * r + ny * H;
+  const b2x = mx + ux * r + nx * H, b2y = my + uy * r + ny * H;
+  const cx = mx + nx * H, cy = my + ny * H;
+  const pa = Math.atan2(a2y - cy, a2x - cx), sg = ux * ny - uy * nx > 0 ? -1 : 1;
+  return (t) => {
+    const u = t * L;
+    if (u <= leg) { const f = u / leg; return [ax + f * (a2x - ax), ay + f * (a2y - ay)]; }
+    if (u >= L - leg) { const f = (L - u) / leg; return [bx + f * (b2x - bx), by + f * (b2y - by)]; }
+    const th = pa + sg * ((u - leg) / r);
+    return [cx + r * dcos(th), cy + r * dsin(th)];
+  };
+}
+
 function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h: ArrayLike<number>, chainNominal: number, tol: number): Outline | null {
   const n = g.nodes.length, nR = g.rounds.length;
   const out = emptyOutline(n, nR);
@@ -407,6 +461,9 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
       let up = 0;
       for (const q of stem) { up += w[q]; set(q, xm, y0 + up - 0.5 * w[q]); out.region[q] = 1; }
       ch.forEach((c, j) => { const th = -0.5 * Math.PI - f * (2 * Math.PI * j) / ch.length; set(c, xm + rr * dcos(th), y0 + up + rr + rr * dsin(th)); });
+      // the slip stitch closing it, into its first chain: just inside the ring there
+      const z0 = ch[ch.length - 1] + 1;
+      if (z0 < n && g.nodes[z0].type === 'slst' && g.nodes[z0].into.some((a) => 'node' in a && a.node === ch[0])) { set(z0, xm, y0 + up + 0.4 * rr); out.region[z0] = 1; }
       const sp = g.spaces.find((x) => x.chains[0] === ch[0])!;
       const cov = midRingCovers(g).get(sp.id) ?? [];
       const back: number[] = [];
@@ -433,26 +490,7 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
       let L = 0;
       for (const c of sp.chains) L += w[c];
       L += 0.5 * (w[a] + w[sp.chains[sp.chains.length - 1]]);
-      const d = hyp2(bx - ax, by - ay);
-      const mx = 0.5 * (ax + bx), my = 0.5 * (ay + by);
-      // the arc's angle θ: L / d = (θ/2) / sin(θ/2), θ in (0, 2π); a loop closed on its own start: a circle
-      let th = 2 * Math.PI - 1e-6;
-      if (d > 1e-9 && L > d) {
-        let lo = 1e-9, hi = 2 * Math.PI - 1e-9;
-        for (let it = 0; it < 80; it++) { const m = 0.5 * (lo + hi); if (m / 2 / dsin(m / 2) < L / d) lo = m; else hi = m; }
-        th = 0.5 * (lo + hi);
-      } else if (d > 1e-9) th = 1e-6;
-      const R = L / th;
-      // unit normal to the chord, away from the rows below (+y)
-      let nx = d > 1e-9 ? -(by - ay) / d : 0, ny = d > 1e-9 ? (bx - ax) / d : 1;
-      if (ny < 0 || (ny === 0 && nx < 0)) { nx = -nx; ny = -ny; }
-      const ox = mx - nx * R * dcos(th / 2), oy = my - ny * R * dcos(th / 2);
-      const pa = Math.atan2(ay - oy, ax - ox);
-      // sweep from A through the arc's middle (the +normal side) to B
-      const mid = Math.atan2(ny, nx);
-      const wrap = (x: number) => x - 2 * Math.PI * Math.floor(x / (2 * Math.PI) + 0.5);
-      const sg = wrap(mid - pa) >= 0 ? 1 : -1;
-      const at = (t: number, rad: number) => [ox + rad * dcos(pa + sg * th * t), oy + rad * dsin(pa + sg * th * t)] as const;
+      const { R, at } = arcFrame(ax, ay, bx, by, L);
       sp.chains.forEach((c, k) => { const [x, y] = at((k + 1) / (sp.chains.length + 1), R); set(c, x, y); out.region[c] = 1; });
       let W = 0;
       for (const v of lp.cover) W += w[v];
@@ -519,8 +557,97 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
     const lo = Math.min(...worked), hi = Math.max(...worked);
     const span: number[] = [];
     for (let i = lo; i <= hi; i++) if (g.nodes[i].type === 'ch') span.push(i);
+    // N8c: the non-counting nodes between two stitches of a row that hold chains of the row's own
+    // chain spaces (`dc in next st, ch 7, dc in next st`; `ch 2, ch-5 picot, ch 2`) span what lies
+    // between those stitches' legs in the row below, less half of each stitch. When that is shorter
+    // than the chains themselves, the chains stand up as an arc between the two stitches instead of
+    // lying along the row a stitch width each (N8's filet convention, kept where the chains fit:
+    // `ch 2, sk 2`): they take only that room of the row (none for a loop between adjacent or the
+    // same stitches), and after the row is laid out all those nodes are put on a loop of
+    // their course length from the one stitch to the other (`loopFrame`). In the first row, whose
+    // length sets the foundation's, only chains between stitches in the same or adjacent chains
+    // (`firstRoom`); not in a row worked only into spaces (N8b).
+    const standing = new Set<number>();
+    const extra = new Map<number, number>();
+    // the first row's stitches: into the same or the next chain of what it is worked on (`(tr, ch 3,
+    // tr) in next ch`), its chains between them span nothing; otherwise they are taken to fit
+    const firstRoom = (p: number, q: number) => {
+      const fa = (i: number) => g.nodes[i].into.find((a) => 'node' in a && !a.part && g.nodes[a.node].round === 0 && g.nodes[a.node].type === 'ch');
+      const a = fa(p), b = fa(q);
+      return a && b && 'node' in a && 'node' in b && Math.abs(a.node - b.node) <= 1 ? 0 : NaN;
+    };
+    const standingGaps = (ids: number[], r: number, first = false) => {
+      const res: { p: number; q: number; nodes: number[] }[] = [];
+      const ax = (i: number): P2 | null => {
+        for (const a of g.nodes[i].into) if ('node' in a && !a.part && course.has(a.node) && out.has[a.node]) return [out.qx[a.node], out.qy[a.node]];
+        return null;
+      };
+      const pos = new Map(ids.map((i, k) => [i, k] as [number, number]));
+      const halves: number[] = [];
+      let p = -1;
+      for (const i of ids) {
+        if (!counts(g, i)) continue;
+        if (p >= 0) {
+          const between = ids.slice(pos.get(p)! + 1, pos.get(i)!);
+          const ch = between.filter((x) => chsp.get(x) === r);
+      const room = first ? firstRoom(p, i) : (() => {
+            const xp = ax(p), xq = ax(i);
+            return xp && xq ? hyp2(xq[0] - xp[0], xq[1] - xp[1]) - 0.5 * (out.c[p] + out.c[i]) : NaN;
+          })();
+          const ring = between.filter((x) => stalk.has(x) || midRing.has(x));
+          if (ring.length && Number.isFinite(room) && between.every((x) => !counts(g, x))) {
+            // a mid ring between them hangs on its stem over what lies between their legs: the row
+            // keeps that room (at most its stem and back chains lying along it), the ring midway
+            let have = 0, mat = 0;
+            for (const x of between) { have += out.c[x]; if (stalk.has(x)) mat += w[x]; }
+            const e = Math.min(Math.max(0, room - have), mat);
+            if (e > 0) { extra.set(between[0], (extra.get(between[0]) ?? 0) + 0.5 * e); extra.set(i, (extra.get(i) ?? 0) + 0.5 * e); halves.push(0.5 * e); }
+          }
+          if (ch.length && !between.some((x) => midRing.has(x) || stalk.has(x) || onLoop.has(x))) {
+            if (Number.isFinite(room)) {
+              let Lch = 0;
+              for (const c of ch) Lch += w[c];
+              if (room < Lch) {
+                for (const c of ch) out.c[c] = Math.max(0, room) / ch.length;
+                for (const x of between) standing.add(x);
+                res.push({ p, q: i, nodes: between });
+              }
+            }
+          }
+        }
+        p = i;
+      }
+      // a mid ring after the row's last stitch (or before its first) as far out as the others are
+      // from the stitches beside them
+      if (halves.length && p >= 0) {
+        const tail = ids.slice(pos.get(p)! + 1);
+        if (tail.some((x) => stalk.has(x) || midRing.has(x))) extra.set(tail[0], (extra.get(tail[0]) ?? 0) + npMean(halves));
+        const first = ids.find((x) => counts(g, x));
+        if (first !== undefined && ids.slice(0, pos.get(first)!).some((x) => stalk.has(x) || midRing.has(x))) extra.set(first, (extra.get(first) ?? 0) + npMean(halves));
+      }
+      return res;
+    };
+    const gaps1 = standingGaps(rowIds(r1), r1, true);
     let C1 = 0;
     for (const i of rowIds(r1)) C1 += out.c[i];
+    // … and a first row whose loops stand leaves the foundation no shorter than its chains: what it
+    // lacks goes to where it skips chains (`sk next 3 ch`), by the chains skipped
+    if (gaps1.length) {
+      let Wf = 0;
+      for (let i = lo; i <= hi; i++) if (g.nodes[i].type === 'ch') Wf += w[i];
+      const fch = (i: number) => { const a = g.nodes[i].into.find((x) => 'node' in x && !x.part && g.nodes[x.node].round === 0 && g.nodes[x.node].type === 'ch'); return a && 'node' in a ? a.node : -1; };
+      const skips: [number, number][] = [];
+      let prev = -1;
+      for (const i of rowIds(r1)) {
+        if (!counts(g, i)) continue;
+        const a = fch(i), b = prev >= 0 ? fch(prev) : -1;
+        if (a >= 0 && b >= 0 && Math.abs(a - b) > 1) skips.push([i, Math.abs(a - b) - 1]);
+        prev = i;
+      }
+      let K = 0;
+      for (const [, k] of skips) K += k;
+      if (Wf > C1 && K > 0) { for (const [i, k] of skips) extra.set(i, (extra.get(i) ?? 0) + ((Wf - C1) * k) / K); C1 = Wf; }
+    }
     if (!(C1 > 0)) return null;
     const cs = C1 / span.length;
     span.forEach((i, k) => { out.c[i] = cs; set(i, cs * (k + 0.5), 0); });
@@ -544,11 +671,19 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
         else if (rl && rl.sp === a.space && g.spaces[a.space]?.mid && !ids.some((x) => x > rl.ids[rl.ids.length - 1] && x < i && counts(g, x))) {
           // stitches into one mid ring with only chains or slip stitches between them (a clover's
           // three leaves, `(4 tr, ch 3, 5 tr, ch 3, 4 tr) in next ring`) are one fan over it
-          for (const x of ids) if (x > rl.ids[rl.ids.length - 1] && x < i && out.c[x] > 0) rl.ids.push(x);
+          // (a slip stitch joining a leaf to the one before, `ss in 8th last tr`, on the arc there too)
+          for (const x of ids) if (x > rl.ids[rl.ids.length - 1] && x < i && (out.c[x] > 0 || g.nodes[x].type === 'slst')) rl.ids.push(x);
           rl.ids.push(i);
         } else runs.push({ sp: a.space, ids: [i] });
       }
       const done = new Set<number>();
+      // the centre of each mid ring's run (a clover's ring), to keep its neighbours' clear of it
+      const ringAt: number[] = [];
+      for (const run of runs) {
+        if (!g.spaces[run.sp]?.mid) continue;
+        const ch = (g.spaces[run.sp]?.chains ?? []).filter((c) => course.has(c));
+        if (ch.length) ringAt.push(npMean(ch.map((c) => out.qx[c])));
+      }
       for (const run of runs) {
         const ch = (g.spaces[run.sp]?.chains ?? []).filter((c) => course.has(c));
         if (!ch.length) continue;
@@ -558,11 +693,17 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
         let L = 0;
         for (const i of run.ids) L += out.c[i];
         const arc = run.ids.filter((i) => counts(g, i)).length >= 3 && L >= 1.5 * (xb - xa);
-        const R = Math.max(L / Math.PI, 0.5 * (xb - xa));
+        // round a mid ring (a loop standing on its stem) the stitches close further round it, all but
+        // its stem's sixth (a clover's leaves); no further out than halfway to the next ring's, where
+        // the leaves of two clovers meet (closer round it than their widths: crowded)
+        const mid = !!g.spaces[run.sp]?.mid;
+        let R = Math.max(L / (mid ? (5 / 3) * Math.PI : Math.PI), 0.5 * (xb - xa));
+        if (mid) for (const x of ringAt) if (Math.abs(x - xm) > 1e-9) R = Math.min(R, 0.45 * Math.abs(x - xm));
+        const k = mid ? Math.min(1, ((5 / 3) * Math.PI * R) / L) : 1;
         for (const i of run.ids) {
           const u = s[i] - (s[i0] - 0.5 * out.c[i0]);
           if (arc) {
-            const th = 0.5 * Math.PI + f * (0.5 * (L / R) - u / R);
+            const th = 0.5 * Math.PI + f * k * (0.5 * (L / R) - u / R);
             set(i, xm + R * dcos(th), ym + R * dsin(th));
           } else set(i, xm + f * (u - 0.5 * L), y0 + h[i]);
           done.add(i);
@@ -572,11 +713,24 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
       const at = ids.filter((i) => done.has(i));
       if (!at.length) return top;
       for (const i of ids) {
-        if (!(out.c[i] > 0)) continue;
-        out.region[i] = 1;
-        if (done.has(i)) continue;
+        if (done.has(i)) { out.region[i] = 1; continue; }
         let p = -1, q = -1;
         for (const j of at) { if (j < i) p = j; else if (q < 0) q = j; }
+        // a slip stitch between two runs (`ss in middle ch of next ch-7 sp` between two clovers):
+        // midway from the one run's end to the other's start
+        if (g.nodes[i].type === 'slst' && !(out.c[i] > 0) && p >= 0 && q >= 0) {
+          set(i, 0.5 * (out.qx[p] + out.qx[q]), 0.5 * (out.qy[p] + out.qy[q])); out.region[i] = 1; continue;
+        }
+        // … before the first run or after the last: a step on from its end, the way the run goes
+        if (g.nodes[i].type === 'slst' && !(out.c[i] > 0) && (p >= 0) !== (q >= 0)) {
+          const k = at.indexOf(p >= 0 ? p : q), o = at[p >= 0 ? k - 1 : k + 1];
+          if (o !== undefined) {
+            const e = at[k];
+            set(i, 2 * out.qx[e] - out.qx[o], 2 * out.qy[e] - out.qy[o]); out.region[i] = 1; continue;
+          }
+        }
+        if (!(out.c[i] > 0)) continue;
+        out.region[i] = 1;
         if (p >= 0 && q >= 0) {
           const t = (s[i] - s[p]) / (s[q] - s[p]);
           set(i, out.qx[p] + t * (out.qx[q] - out.qx[p]), y0 + hb);
@@ -589,9 +743,10 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
     };
     for (let r = r1; r <= last; r++) {
       const ids = rowIds(r);
+      const gaps = r > r1 ? standingGaps(ids, r) : gaps1;
       const s = new Float64Array(n);
       let cum = 0;
-      for (const i of ids) { s[i] = cum + 0.5 * out.c[i]; cum += out.c[i]; }
+      for (const i of ids) { cum += extra.get(i) ?? 0; s[i] = cum + 0.5 * out.c[i]; cum += out.c[i]; }
       // [stitch, anchor key, anchor x]: its legs into the row below; a row worked only into chain
       // spaces of the row below (a hook-end loop, M4) stands each space on its chains' mean
       const pairs: [number, number, number][] = [];
@@ -629,11 +784,23 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
           out.region[i] = 1;
         }
         ybase += hb;
+        let top = -Infinity;
+        for (const gp of gaps) {
+          if (!out.has[gp.p] || !out.has[gp.q]) continue;
+          const seq = [gp.p, ...gp.nodes, gp.q];
+          const cumL = [0];
+          for (let k = 1; k < seq.length; k++) cumL.push(cumL[k - 1] + 0.5 * (w[seq[k - 1]] + w[seq[k]]));
+          const L = cumL[cumL.length - 1];
+          const at = loopFrame(out.qx[gp.p], out.qy[gp.p], out.qx[gp.q], out.qy[gp.q], L);
+          gp.nodes.forEach((v, k) => { const [x, y] = at(cumL[k + 1] / L); set(v, x, y); out.region[v] = 1; top = Math.max(top, y); });
+        }
+        // the next row starts above the arcs
+        ybase = Math.max(ybase, top);
       }
       midRings(ids, f);
       closedRowLoops(r);
       out.roundKind[r] = 'row';
-      course = new Set(ids.filter((i) => out.c[i] > 0 || (onLoop.has(i) && out.has[i])));
+      course = new Set(ids.filter((i) => out.c[i] > 0 || ((onLoop.has(i) || standing.has(i)) && out.has[i])));
     }
     for (const i of span) out.region[i] = 1;
     // body rectangle

@@ -1375,7 +1375,28 @@ export function selectPins(net: Network, emb: Embedding, mode: PinMode = 'auto',
   const relief = (rmax - rmin) / rmax;
   const groups: [number[], number][] = [];
   let repeats = 0, sym = false, useValleys = false, done = false;
-  if (mode === 'every' && relief >= smooth) {
+  if (emb.kind === 'circle' && mode !== 'every') {
+    // an outer round worked only into rings made mid-round (`sc in 2nd picot of next ring`, E4c) is
+    // pinned at those joins, as a frame round at its spine tips: the joins are where a blocker pins
+    // (pulling each ring out on its stem), not the chain bars between them
+    const onRing = new Set<number>();
+    for (const [sid, cov] of midRingCovers(net.graph)) { for (const x of cov) onRing.add(x); for (const x of net.graph.spaces[sid].chains) onRing.add(x); }
+    const st = B.filter((i) => net.graph.nodes[i].type !== 'ch' && net.graph.nodes[i].type !== 'slst');
+    if (onRing.size && st.length >= 3 && st.every((i) => net.anchors[i].some((a) => onRing.has(a)))) {
+      const d = wrapAngle(ang(st[1]) - ang(st[0]));
+      const sgn = d < 0 ? -1 : 1;
+      groups.push([st, sgn]);
+      repeats = st.length; sym = true; done = true;
+      // … and at the rings' other picots, which a blocker pins out round each ring (the k-th picot
+      // of every ring together, when the rings are as many as the joins and alike)
+      const held = new Set(st.flatMap((i) => net.anchors[i]));
+      const per = [...midRingCovers(net.graph).values()].map((cov) => cov.filter((v) => net.graph.nodes[v].type === 'picot' && !held.has(v) && !Number.isNaN(P[2 * v])));
+      if (per.length === st.length && per.every((x) => x.length === per[0].length)) {
+        for (let k = 0; k < per[0].length; k++) groups.push([per.map((x) => x[k]), sgn]);
+      }
+    }
+  }
+  if (done) { /* pinned at the joins */ } else if (mode === 'every' && relief >= smooth) {
     const ks = extrema(rr, eps, true);
     if (ks.length >= 2) { groups.push([ks.map((k) => B[k]), 0]); repeats = ks.length; done = true; }
   } else if (emb.kind === 'circle' && relief >= smooth) {

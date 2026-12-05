@@ -119,14 +119,16 @@ export const DOILY_RECIPES: (Preset & { recipe: Recipe })[] = [
     rounds: [
       D('hub', { form: 'disc' }), D('tatring', { per: 1, alt: 0 }), D('mesh'), D('solid', { st: 'sc' }), D('solid', { st: 'sc' }, { regroup: 15 }),
       D('tatring', { per: 1, alt: 0 }), D('mesh'), D('solid', { st: 'sc' }), D('petalring', { form: 'trilobe', alt: 'none', per: 1 }),
-      D('tatring', { per: 2, alt: 0 }), D('picotloops'),
+      // ch-5 rings: ch-8 rings covered with 11 sc, two to a leaf, crowd the round and fold (blocking check)
+      D('tatring', { per: 2, alt: 0, ring: 5, arc: 3 }), D('picotloops'),
     ],
   }),
-  doily('annulus', 'Annulus on a plain centre', 'After Teneriffe Lace (1904). A large plain centre, a beading, a dotted trellis, a solid band, clover leaves alternating with small rings, and a picot edge. Adapted: the lattice of overlapping loops is rendered as the dotted trellis.', { n: 9, fit: 'adapted' }, {
+  doily('annulus', 'Annulus on a plain centre', 'After Teneriffe Lace (1904). A large plain centre, a beading, a dotted trellis, a solid band, clover leaves alternating with small rings (rings made mid-round), and a picot edge. Adapted: the lattice of overlapping loops is rendered as the dotted trellis.', { n: 9, fit: 'adapted' }, {
     symmetry: 12, title: 'Annulus on a plain centre',
     rounds: [
       D('hub', { form: 'disc' }), D('solid', { st: 'dc' }), D('solid', { st: 'dc' }), D('popcorns', { kind: 'puff' }), D('filler'),
-      D('trellis', { knot: 'pc', rounds: 2 }), D('solid', { st: 'sc' }), D('tatring', { alt: 1, picots: 3 }), D('picotloops'),
+      // the rings made mid-round (notation 3.4/3.5): closed on the anchor stitch they fold in the blocking check
+      D('trellis', { knot: 'pc', rounds: 2 }), D('solid', { st: 'sc' }), D('tatring', { alt: 1, picots: 3, form: 'ring' }), D('picotloops'),
     ],
   }),
   doily('sixteen-lobed', 'Sixteen-lobed', 'After Teneriffe Lace (1904). An eight-petal rosette, three knot rings doubling 8 → 16 → 32, a solid band, a zig-zag of sixteen points and sixteen popcorn stations as the lobes, with a loop edge. Adapted: the lobes are stations in the round, not separate small wheels.', { n: 10, fit: 'adapted' }, {
@@ -139,8 +141,10 @@ export const DOILY_RECIPES: (Preset & { recipe: Recipe })[] = [
   doily('graded-rings', 'Graded rings', 'After Teneriffe Lace (1904). A four-part hub, then open and solid rings alternating, the open ones narrowing outward: spokes, a trellis, a narrower trellis, loops, and small points at the edge — counts 4 → 8 → 16 → 32.', { n: 13, fit: 'as written' }, {
     symmetry: 4, title: 'Graded rings',
     rounds: [
-      D('hub', { form: 'parts' }), D('solid', { st: 'dc' }), D('rays', { rounds: 3 }, { regroup: 8 }), D('solid', { st: 'dc' }), D('trellis', { rounds: 2 }),
-      D('solid', { st: 'dc' }), D('trellis', { rounds: 2 }), D('solid', { st: 'sc' }), D('mesh'), D('gradpoints'),
+      // ch-5 bars on the rays (from ch 7 they pull the centre out, blocking check) and an hdc band
+      // after the narrower trellis (an sc band there is too short to block flat)
+      D('hub', { form: 'parts' }), D('solid', { st: 'dc' }), D('rays', { rounds: 3, ch: 5 }, { regroup: 8 }), D('solid', { st: 'dc' }), D('trellis', { rounds: 2 }),
+      D('solid', { st: 'dc' }), D('trellis', { rounds: 2 }), D('solid', { st: 'hdc' }), D('mesh'), D('gradpoints'),
     ],
   }),
   doily('leaning-wings', 'Leaning wings', 'After Teneriffe Lace (1904). A wheel, a knot ring, six wings all leaning the same way and tapering to a point, a woven band of three rounds, a net and a loop edge — rotation only, by design.', { n: 14, fit: 'as written' }, {

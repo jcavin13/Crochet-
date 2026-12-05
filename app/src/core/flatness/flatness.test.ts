@@ -66,6 +66,22 @@ describe('honest messages (review R4, R7)', () => {
     expect(s.worst!.message).not.toMatch(/stitches under flat/);
   });
 
+  it('a lace round whose count drops because it is mostly chain bars is judged by its length, not called closing', () => {
+    const lace = (rel: string) => {
+      const { pattern } = compilePattern(readFileSync(dir + rel, 'utf8'));
+      return analyzeFlatness(pattern!.graph, paramsFor(pattern));
+    };
+    // ring_round Rnd 3: 84 sts → 6 sc joined by ch 9 bars; cluster_fans Rnd 4: 40 dc → clusters and ch 4
+    for (const [rel, k] of [['extra/earlier/ring_round.cro', 2], ['extra/earlier/cluster_fans.cro', 3]] as const) {
+      const r = lace(rel).rounds[k];
+      expect(r.closing, r.message).toBe(false);
+      expect(r.message).not.toMatch(/closes the shape/);
+    }
+    // a solid decrease round still closes
+    const s = fixture('sc_sphere');
+    expect(s.rounds[s.rounds.length - 1].closing).toBe(true);
+  });
+
   it('a modest cup still gives the stitch count; a far-under tube says 3D form', () => {
     const cone = fixture('sc_cone');
     const last = cone.rounds[cone.rounds.length - 1];

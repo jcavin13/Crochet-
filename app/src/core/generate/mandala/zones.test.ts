@@ -135,16 +135,16 @@ describe('zone layers: compile, round-trip US/UK, counts, flat, intended symmetr
     expect(waveHeights('ramp', 4)).toEqual(['sc', 'hdc', 'dc', 'tr']);
   });
   it('the tatting ring round writes the ring made mid-round only when asked (form: ring), joined when asked', () => {
-    const at = (params: Record<string, string | number>) => generateDoily({ symmetry: 6, mirror: true, rounds: [R('hub', { form: 'disc' }), R('solid'), R('tatring', { per: 2, picots: 2, ...params }), R('mesh')] }, THREAD);
+    const at = (params: Record<string, string | number>) => generateDoily({ symmetry: 6, mirror: true, rounds: [R('hub', { form: 'disc' }), R('solid'), R('tatring', { per: 2, picots: 2, alt: 0, ...params }), R('mesh')] }, THREAD);
     const old = at({});
-    expect(old.text).toMatch(/sl st in same st, \(3 sc, picot, 3 sc, picot, 3 sc\) in last ch-\d+ sp/);
+    expect(old.text).toMatch(/sl st in same st, \(\d+ sc, picot, \d+ sc, picot, \d+ sc\) in last ch-\d+ sp/);
     expect(old.text).not.toMatch(/to form ring|ring just made/);
     expect(old.rounds.find((x) => x.motif === 'tatring')!.params.form).toBeUndefined();
     const ring = at({ form: 'ring' });
-    expect(ring.text).toMatch(/ch (\d+), sl st in \1th ch from hook to form ring, \(3 sc, picot, 3 sc, picot, 3 sc\) in ring just made/);
+    expect(ring.text).toMatch(/ch (\d+), sl st in \1th ch from hook to form ring, \(\d+ sc, picot, \d+ sc, picot, \d+ sc\) in ring just made/);
     expect(ring.text).not.toMatch(/last picot of/);
     const joined = at({ form: 'ring', join: 1 });
-    expect(joined.text).toMatch(/3 sc in ring just made, sl st in last picot of 2nd last ring, \(3 sc, picot, 3 sc\) in ring just made/);
+    expect(joined.text).toMatch(/\d+ sc in ring just made, sl st in last picot of 2nd last ring, \(\d+ sc, picot, \d+ sc\) in ring just made/);
     for (const r of [ring, joined]) {
       valid(r, r.text);
       const g = compilePattern(r.text).pattern!.graph;

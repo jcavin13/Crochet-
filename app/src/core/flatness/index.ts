@@ -567,7 +567,11 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
     };
     const rise = riseFor(TAU * rho);
     const wBar = st.length ? sumW / st.length : wch;
-    const decreasing = countPrev >= 0 && round.stitchCount < countPrev;
+    // closing: fewer stitches than the round before. Not for a lace round whose count drops because
+    // it is mostly chain bars (its chains at least as long as its stitches: `sc in picot, ch 9` x6
+    // over 84 sts, clusters joined by ch 4): it is judged by its length like any other round
+    const lace = nCh * wch * nominal >= sumW;
+    const decreasing = countPrev >= 0 && round.stitchCount < countPrev && !lace;
 
     // ---- which rule: the n-gon rule from the polygon's first cornered round on (not for a
     // round 1 worked into a magic ring, which is flat by construction)

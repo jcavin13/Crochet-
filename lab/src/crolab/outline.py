@@ -136,6 +136,75 @@ def _project(old: Poly, neu: Poly, e: list, S: float, end: bool) -> float:
     return neu.cum[j] + e[j] + u
 
 
+def arc_frame(ax, ay, bx, by, L):
+    """A circular arc of length L from A to B bulging away from the rows below (+y; a vertical
+    chord: +x); app/src/core/sim/outline.ts arcFrame. Returns (R, at(t, rad))."""
+    d = math.hypot(bx - ax, by - ay)
+    mx, my = 0.5 * (ax + bx), 0.5 * (ay + by)
+    th = 2 * math.pi - 1e-6
+    if d > 1e-9 and L > d:
+        lo_, hi_ = 1e-9, 2 * math.pi - 1e-9
+        for _ in range(80):
+            m = 0.5 * (lo_ + hi_)
+            if m / 2 / math.sin(m / 2) < L / d:
+                lo_ = m
+            else:
+                hi_ = m
+        th = 0.5 * (lo_ + hi_)
+    elif d > 1e-9:
+        th = 1e-6
+    R = L / th
+    if d > 1e-9:
+        nx, ny = -(by - ay) / d, (bx - ax) / d
+        if ny < 0 or (ny == 0 and nx < 0):
+            nx, ny = -nx, -ny
+    else:
+        nx, ny = 0.0, 1.0
+    ox, oy = mx - nx * R * math.cos(th / 2), my - ny * R * math.cos(th / 2)
+    pa = math.atan2(ay - oy, ax - ox)
+    mid = math.atan2(ny, nx)
+    dd = (mid - pa + math.pi) % (2 * math.pi) - math.pi
+    sg = 1.0 if dd >= 0 else -1.0
+
+    def at(t, rad):
+        return (ox + rad * math.cos(pa + sg * th * t), oy + rad * math.sin(pa + sg * th * t))
+    return R, at
+
+
+def loop_frame(ax, ay, bx, by, L):
+    """A chain loop of length L from A to B standing up (+y): `arc_frame` while at most a half
+    circle on AB, else a hairpin (legs drawing in to a half circle half AB wide); outline.ts loopFrame."""
+    d = math.hypot(bx - ax, by - ay)
+    if not d > 1e-9 or L <= 0.5 * math.pi * d:
+        R, at = arc_frame(ax, ay, bx, by, L)
+        return lambda t: at(t, R)
+    ux, uy = (bx - ax) / d, (by - ay) / d
+    nx, ny = -uy, ux
+    if ny < 0 or (abs(ny) < 1e-12 and nx < 0):
+        nx, ny = -nx, -ny
+    r = 0.25 * d
+    leg = 0.5 * (L - math.pi * r)
+    H = math.sqrt(max(0.0, leg * leg - (0.5 * d - r) ** 2))
+    mx, my = 0.5 * (ax + bx), 0.5 * (ay + by)
+    a2x, a2y = mx - ux * r + nx * H, my - uy * r + ny * H
+    b2x, b2y = mx + ux * r + nx * H, my + uy * r + ny * H
+    cx, cy = mx + nx * H, my + ny * H
+    pa = math.atan2(a2y - cy, a2x - cx)
+    sg = -1.0 if ux * ny - uy * nx > 0 else 1.0
+
+    def at(t):
+        u = t * L
+        if u <= leg:
+            f = u / leg
+            return (ax + f * (a2x - ax), ay + f * (a2y - ay))
+        if u >= L - leg:
+            f = (L - u) / leg
+            return (bx + f * (b2x - bx), by + f * (b2y - by))
+        th = pa + sg * ((u - leg) / r)
+        return (cx + r * math.cos(th), cy + r * math.sin(th))
+    return at
+
+
 def _counts(g: Graph, i: int) -> bool:
     return g.counts_as_stitch(i)
 
@@ -369,9 +438,76 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
                     out.c[i] = wr
         lo, hi = min(worked), max(worked)
         span = [i for i in range(lo, hi + 1) if g.nodes[i]["type"] == "ch"]
+        # N8c (outline.ts): chains of a row's own chain spaces between two of its stitches that span
+        # less than their own length between those stitches' legs (less half of each stitch) stand
+        # up as a loop between them (`loop_frame`) and take only that room of the row; in the first
+        # row only between stitches in the same or adjacent chains, the foundation then no shorter
+        # than its chains (the lack where the row skips chains). Mid rings are not modelled here.
+        standing = set()
+        extra = {}
+        course = set()
+
+        def first_room(p, q):
+            def fa(i):
+                return next((a["node"] for a in g.nodes[i]["into"] if "node" in a and not a.get("part")
+                             and g.nodes[a["node"]]["round"] == 0 and g.nodes[a["node"]]["type"] == "ch"), -1)
+            a, b = fa(p), fa(q)
+            return 0.0 if a >= 0 and b >= 0 and abs(a - b) <= 1 else math.nan
+
+        def standing_gaps(ids, r, first=False):
+            res = []
+
+            def ax(i):
+                for a in g.nodes[i]["into"]:
+                    if "node" in a and not a.get("part") and a["node"] in course and out.has[a["node"]]:
+                        return (out.qx[a["node"]], out.qy[a["node"]])
+                return None
+            pos = {i: k for k, i in enumerate(ids)}
+            p = -1
+            for i in ids:
+                if not _counts(g, i):
+                    continue
+                if p >= 0:
+                    between = ids[pos[p] + 1:pos[i]]
+                    ch = [x for x in between if chsp.get(x) == r]
+                    if first:
+                        room = first_room(p, i)
+                    else:
+                        xp, xq = ax(p), ax(i)
+                        room = math.hypot(xq[0] - xp[0], xq[1] - xp[1]) - 0.5 * (out.c[p] + out.c[i]) if xp and xq else math.nan
+                    if ch and math.isfinite(room):
+                        Lch = sum(float(w[c]) for c in ch)
+                        if room < Lch:
+                            for c in ch:
+                                out.c[c] = max(0.0, room) / len(ch)
+                            standing.update(between)
+                            res.append((p, i, between))
+                p = i
+            return res
+
+        gaps1 = standing_gaps(row_ids(r1), r1, True)
         C1 = 0.0
         for i in row_ids(r1):
             C1 += out.c[i]
+        if gaps1:
+            Wf = sum(float(w[i]) for i in range(lo, hi + 1) if g.nodes[i]["type"] == "ch")
+
+            def fch(i):
+                return next((a["node"] for a in g.nodes[i]["into"] if "node" in a and not a.get("part")
+                             and g.nodes[a["node"]]["round"] == 0 and g.nodes[a["node"]]["type"] == "ch"), -1)
+            skips, prev = [], -1
+            for i in row_ids(r1):
+                if not _counts(g, i):
+                    continue
+                a, b = fch(i), (fch(prev) if prev >= 0 else -1)
+                if a >= 0 and b >= 0 and abs(a - b) > 1:
+                    skips.append((i, abs(a - b) - 1))
+                prev = i
+            K = sum(k for _i, k in skips)
+            if Wf > C1 and K > 0:
+                for i, k in skips:
+                    extra[i] = extra.get(i, 0.0) + (Wf - C1) * k / K
+                C1 = Wf
         if not C1 > 0:
             return None
         cs = C1 / len(span)
@@ -381,7 +517,8 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
         out.span = span
         if own < 0:
             out.round_kind[0] = "foundation"
-        course = set(span)
+        course.clear()
+        course.update(span)
         f, ybase = 1.0, 0.0
 
         def space_row(ids, s, f, y0, hb):
@@ -450,9 +587,11 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
 
         for r in range(r1, last + 1):
             ids = row_ids(r)
+            gaps = standing_gaps(ids, r) if r > r1 else gaps1
             s = {}
             cum = 0.0
             for i in ids:
+                cum += extra.get(i, 0.0)
                 s[i] = cum + 0.5 * out.c[i]
                 cum += out.c[i]
             # (stitch, anchor key, anchor x): its legs into the row below; a row worked only into
@@ -497,8 +636,24 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
                     setq(i, x0 + f * s[i], ybase + (float(h[i]) if _counts(g, i) else hb))
                     out.region[i] = 1
                 ybase += hb
+                top = -math.inf
+                for p, q, nodes in gaps:
+                    if not out.has[p] or not out.has[q]:
+                        continue
+                    seq = [p, *nodes, q]
+                    cumL = [0.0]
+                    for k in range(1, len(seq)):
+                        cumL.append(cumL[-1] + 0.5 * (float(w[seq[k - 1]]) + float(w[seq[k]])))
+                    L = cumL[-1]
+                    at = loop_frame(out.qx[p], out.qy[p], out.qx[q], out.qy[q], L)
+                    for k, v in enumerate(nodes):
+                        x, y = at(cumL[k + 1] / L)
+                        setq(v, x, y)
+                        out.region[v] = 1
+                        top = max(top, y)
+                ybase = max(ybase, top)
             out.round_kind[r] = "row"
-            course = {i for i in ids if out.c[i] > 0}
+            course = {i for i in ids if out.c[i] > 0 or (i in standing and out.has[i])}
         for i in span:
             out.region[i] = 1
         xL, xR = math.inf, -math.inf
