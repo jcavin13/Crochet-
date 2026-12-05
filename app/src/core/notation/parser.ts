@@ -24,7 +24,13 @@ export interface ParseResult {
 
 export const KNOWN_HEADERS = new Set([
   'title', 'terms', 'yarn', 'hook', 'source', 'license', 'author', 'year', 'notes', 'params', 'colors', 'shape', 'shape-from',
+  'notation',
 ]);
+
+/** The notation versions a file may declare with `notation: N` (notation.md 1). */
+export const NOTATION_VERSIONS = [1, 2] as const;
+/** The version new patterns are written in (editor templates, generators). */
+export const CURRENT_NOTATION = 2;
 
 interface Chunk {
   label: RoundLabel;
@@ -160,7 +166,13 @@ export function parse(text: string): ParseResult {
   let palette: PaletteEntry[] | undefined;
   const hasShape = headers.some((h) => h.key === 'shape');
   let joinHeader: ProjectAst['join'];
+  let version: 2 | undefined;
   for (const h of headers) {
+    if (h.key === 'notation') {
+      const v = h.value.trim();
+      if (v === '2') version = 2;
+      else if (v !== '1') add('error', 'E_SYNTAX', `notation must be 1 or 2 but found "${h.value}" — "notation: 2" reads "next st" after a join as the stitch after the join stitch (notation.md 3.3); without the header a file is notation 1.`, h.span);
+    }
     if (h.key === 'terms') {
       const v = h.value.trim().toUpperCase();
       if (v === 'US' || v === 'UK') terms = v;
@@ -184,7 +196,7 @@ export function parse(text: string): ParseResult {
       else if (!hasShape) add('warning', 'W_SHAPE', `shape-from says where the polygon starts but there is no "shape:" header — add e.g. "shape: square".`, h.span);
     } else if (!KNOWN_HEADERS.has(h.key)) {
       add('warning', 'W_UNKNOWN_HEADER',
-        `unknown header "${h.key}" — kept in meta.extra. Known headers: ${[...KNOWN_HEADERS].join(', ')}.`, h.span);
+        `unknown header "${h.key}" — kept in meta.extra. Known headers: ${[...KNOWN_HEADERS].filter((k) => k !== 'notation').join(', ')}.`, h.span);
     }
   }
   // headers inside a piece definition (spec/project.md 3): shape, shape-from, colors (additions), notes
@@ -254,6 +266,7 @@ export function parse(text: string): ParseResult {
 
   const ast: PatternAst = { headers, terms, rounds };
   if (palette) ast.palette = palette;
+  if (version) ast.version = version;
   if (project) {
     // make / seam / assembly lines, in file order among the pieces and borders
     const parsed: { at: number; sec: ProjectSection }[] = [];

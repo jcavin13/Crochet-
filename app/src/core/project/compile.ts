@@ -98,7 +98,7 @@ export function compileProject(ast: PatternAst, opts: CompileOptions = {}): Comp
     if (decl) info.shape = { n: decl.n, ...(decl.rect ? { rect: true } : {}), ...(decl.part ? { part: decl.part } : {}) };
     if (!sec.rounds.length) { add('error', 'E_SYNTAX', `"piece ${sec.name}" has no rounds — its rounds ("Rnd 1: …") follow the "piece ${sec.name}:" line.`, sec.span, sec.name); info.ok = false; }
     else if (!contextual) {
-      const c = new Compiler({ headers: [], terms: ast.terms, rounds: sec.rounds, ...(ast.palette ? { palette: ast.palette } : {}) });
+      const c = new Compiler({ headers: [], terms: ast.terms, rounds: sec.rounds, ...(ast.palette ? { palette: ast.palette } : {}), ...(ast.version ? { version: ast.version } : {}) });
       c.beginPiece({ index: 0, prefix: `${sec.name}, ` });
       c.compileRounds(sec.rounds);
       for (const d of c.diags) { d.piece = sec.name; diags.push(d); info.keys.add(dkey(d)); }
@@ -174,6 +174,7 @@ export function compileProject(ast: PatternAst, opts: CompileOptions = {}): Comp
 
   // ---- compile the pieces
   const G = new Compiler(ast);
+  if (opts.hookProbe) G.probe = opts.hookProbe;
   const pieces: Piece[] = [];
   const byName = new Map<string, number>();
   const allNames = new Set(steps.filter((s) => s.kind === 'make').map((s) => norm((s as { name: string }).name)));

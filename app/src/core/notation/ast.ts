@@ -356,6 +356,12 @@ export interface PatternAst {
   palette?: PaletteEntry[];
   /** Multi-piece pattern (spec/project.md 3): present when the file has a piece / make / seam / assembly / border line. */
   project?: ProjectAst;
+  /**
+   * Notation version (notation.md 1, 3.3): 2 when the file has the header `notation: 2` — after a
+   * join the hook sits on the join stitch and the first `next st` is the stitch after it. Absent: a
+   * notation-1 file (the cursor of a joined round starts at the join stitch).
+   */
+  version?: 2;
 }
 
 /* ------------------------------------------------------------------ projects (spec/project.md 3) */
