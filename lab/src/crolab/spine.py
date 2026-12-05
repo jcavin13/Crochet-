@@ -205,6 +205,16 @@ def _layout(g, sp: Spine, w, h, w_ch: float, Lc) -> None:
             continue
         ss = [pos[a["node"]][0] for a in g.nodes[r]["into"] if a.get("node") in pos and a["node"] in sp.stem]
         pos[r] = (sum(ss) / len(ss), float(h[r]))
+    # a counting turning chain among the return stitches (`dc in 4th ch from hook (skipped ch count
+    # as dc)`) stands on the same chain as the first stitch: it is the column beside it, one course
+    # step further out towards the hook end, not on the same spot
+    for r in sp.ret:
+        if not g.nodes[r].get("countsAs") or r not in pos:
+            continue
+        for o in sp.ret:
+            if o != r and o in pos and abs(pos[o][0] - pos[r][0]) <= 1e-9 and not g.nodes[o].get("countsAs"):
+                pos[r] = (pos[r][0] + Lc(r, o), pos[r][1])
+                break
     # picots between the first and last return stitch, and straight after the last one
     lo, hi = sp.ret[0], sp.ret[-1]
     k = hi + 1

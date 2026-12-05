@@ -277,6 +277,11 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
   const nameOf = (k?: string) => { const e = palette.find((x) => x.key === k); return e && e.name !== k ? `${k} ${e.name}` : k ?? ''; };
   const curColor = step?.color;
   const change = checkpoint === null ? step?.colorChange : undefined;
+  // a round that opens with a banner (a round of reverse sc, notation.md 3.14): shown on the
+  // end-of-round check before it and on the round's first step
+  const curInfo = step ? list.rounds[step.round] : undefined;
+  const roundBanner = checkpoint === null && curInfo?.banner && si === curInfo.firstStep ? curInfo.banner : undefined;
+  const nextBanner = checkpoint !== null ? list.rounds[checkpoint + 1]?.banner : undefined;
 
   const wakeLabel = wake === 'unsupported' ? 'Keep screen on (not supported in this browser)' : wake === 'on' ? 'Screen stays on (tap to allow sleep)' : wake === 'denied' ? 'Keep screen on (the browser refused; tap to retry)' : 'Keep screen on';
 
@@ -408,6 +413,7 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
               <p className="ctr-check__title">Count your stitches</p>
               <p className="ctr-check__body">{expectation.text}.</p>
               {graph.rounds[checkpoint + 1]?.turned && <p className="ctr-check__turn">Turn your work.</p>}
+              {nextBanner && <p className="ctr-check__turn ctr-banner">{nextBanner}</p>}
               {p?.notes[checkpoint + 1] && <p className="ctr-check__note">Note for {graph.rounds[checkpoint + 1].label}: {p.notes[checkpoint + 1]}</p>}
               <p className="ctr-hint">Tap to start {graph.rounds[checkpoint + 1] ? rl(checkpoint + 1) : 'the next round'}</p>
             </div>
@@ -416,6 +422,9 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
               <p className="ctr-prev" aria-hidden="true">{prevS ? (prevS.round !== step?.round ? `${rl(prevS.round)}: ${prevS.text}` : prevS.text) : ' '}</p>
               {step?.join && granularity !== 'round' && (
                 <p className="ctr-join" role="status"><Icon name="hook" size={16} /><span>Join to <b>{step.join.join(' and ')}</b></span></p>
+              )}
+              {roundBanner && (
+                <p className="ctr-banner" role="status"><Icon name="hook" size={16} /><span>{roundBanner}</span></p>
               )}
               {change && (
                 <p className="ctr-change" role="status">

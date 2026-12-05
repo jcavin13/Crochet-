@@ -132,3 +132,20 @@ def test_leaf_round_standing_deep_is_behind():
     from crolab.embedding import round_layers
     behind, _ = round_layers(build_network(G.load(SRC["vintage_mat_leaves_8"])).graph)
     assert [r for r, b in enumerate(behind) if b] == [4]
+
+
+def test_rows_without_outline_are_drawn_e5():
+    """physics.md 7.1 E5: corner-to-corner (rows, no foundation line) is drawn by its rest lengths,
+    every node placed; block_flat then pins and blocks it from real positions."""
+    import math as _m
+    from pathlib import Path as _P
+    from crolab import graph as _G
+    from crolab.blocking import block_flat as _bf
+    from crolab.embedding import reference_embedding as _re
+    from crolab.network import build_network as _bn
+    net = _bn(_G.load(_P(__file__).resolve().parents[2] / "spec/fixtures/extra/blanket2/c2c_square_5.graph.json"))
+    emb = _re(net)
+    assert emb.kind == "outline"
+    assert all(_m.isfinite(float(x)) for x in emb.P[: net.n_nodes, 0])
+    r = _bf(net)
+    assert len(r["pin_nodes"]) >= 3 and r["verdict"] == "blocks flat"

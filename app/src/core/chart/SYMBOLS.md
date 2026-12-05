@@ -24,6 +24,7 @@ Publications that use the symbols should credit "Source: Craft Yarn Council www.
 | Cluster / bobble at an arm tip | the cluster stands on the spine's last chain pointing out along the arm; the chains skipped before it are its turning chain, stacked beside it in line with the spine | as a 3-dc cluster with its ch-3 is charted |
 | Valley bridge (pointed round) | the chains from arm base to arm base drawn as they are pinned out: a V to a pin on the bisector (the designer Preview's pin), apex softened; through a valley anchor sc when there is one. A long bridge is drawn as a compact V with its ovals closer together (and smaller), never overlapping | the chart shows the count; the Preview and template show the length |
 | Pointed round outline | no tint (a filled star reads as a flower): a faint dashed line through the arm tips and the valley pins — what the round is pinned out to | — |
+| Reverse sc (`rsc`, crab stitch) | the sc's `×` with a small arc over it and an arrowhead on the arc pointing back along the round (the direction the stitch is worked in); its round is `reversed` (notation.md 3.14), laid out walking the round below backwards but not turned | there is no single CYC symbol; Japanese charts draw the × with a curved arrow — this follows that idea (**unverified** against JIS) |
 | FLO / BLO | a small arc under the stem: FLO `⌣` (opening outward), BLO `⌢` (opening inward) | CYC front-/back-loop marks |
 | FP / BP | a hook at the foot of the stem, curling to one side for FP and to the other for BP | CYC post-stitch hooks (the side the hook curls to is a drawing convention; **unverified** against the CYC artwork) |
 | Magic ring | a circle with a short tail at the centre | CYC "adjustable ring" |
@@ -65,7 +66,7 @@ notes in `spec/stitches.json` (`jis` field), not the text of the standard.
 | ch, hdc, dc, tr, dtr, decreases, clusters | as CYC | same (stitches.json: "same") | stitches.json says "same"; unverified against JIS |
 
 Not implemented (no source found): JIS variants for increases drawn as joined V-shapes with a
-short base bar, and the Japanese "reverse sc" (crab stitch), which the notation does not have yet.
+short base bar. The reverse sc (crab stitch) is drawn the same in both sets (the table above).
 
 ## Legend names
 

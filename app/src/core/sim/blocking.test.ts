@@ -6,9 +6,9 @@ import { compilePattern } from '../notation';
 import { paramsFor, simConfig } from '../params';
 import type { Pattern } from '../graph';
 import { buildNetwork } from './network';
-import { embeddingIssues, frontReach, pinRound, referenceEmbedding, selectPins } from './embedding';
+import { embeddingIssues, frontReach, GEODESIC_MAX_NODES, pinRound, referenceEmbedding, selectPins } from './embedding';
 import { roundLayers } from './layers';
-import { blockFlat } from './blockflat';
+import { blockFlat, NO_LAYOUT } from './blockflat';
 import { createSim, referenceUsable } from './sim';
 
 const SPEC = new URL('../../../../spec/fixtures/', import.meta.url).pathname;
@@ -359,5 +359,27 @@ describe('leaves (spec/physics.md §7.1 E4b): the second side mirrors the first,
   it('a piece without leaves keeps its pins and layers (no part: base into a spine)', () => {
     const pat = load(`${BLOCKING}vintage_rosette_8.graph.json`);
     expect(roundLayers(pat.graph).count).toBe(1);
+  });
+});
+
+describe('rows with no outline (physics.md §7.1 E5) and no verdict without a layout', () => {
+  const rows = (k: number) => compilePattern(`Row 1: ch ${k + 1}, sc in 2nd ch from hook, sc in each ch across. (${k})\nRows 2-${k}: ch 1, turn, sc in each st across. (${k})\n`).pattern!;
+  it('corner-to-corner: every stitch drawn and pinned at its corners, a verdict from real positions', () => {
+    const pat = load(`${SPEC}extra/blanket2/c2c_square_5.graph.json`);
+    const net = buildNetwork(pat, paramsFor(pat));
+    const emb = referenceEmbedding(net);
+    expect(emb.kind).toBe('outline');
+    for (let i = 0; i < net.nNodes; i++) expect(Number.isFinite(emb.P[2 * i])).toBe(true);
+    const b = blockFlat(net);
+    expect(b.pins.length).toBeGreaterThanOrEqual(3);
+    for (const p of b.pins) expect(Number.isFinite(b.positions[3 * p.node])).toBe(true);
+  });
+  it('a small rows piece begun on its own chains is drawn; one too large for E5 gets no verdict', () => {
+    const small = buildNetwork(rows(8), paramsFor(rows(8)));
+    expect(referenceEmbedding(small).kind).toBe('outline');
+    expect(() => blockFlat(small)).not.toThrow();
+    const big = buildNetwork(rows(40), paramsFor(rows(40)));
+    expect(big.nNodes).toBeGreaterThan(GEODESIC_MAX_NODES);
+    expect(() => blockFlat(big)).toThrow(NO_LAYOUT);
   });
 });

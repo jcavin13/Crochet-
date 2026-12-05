@@ -271,6 +271,18 @@ function layout(g: Graph, sp: Spine, h: ArrayLike<number>, wCh: number, Lc: (a: 
     for (const v of ss) sum += v;
     pos.set(r, [sum / ss.length, h[r]]);
   }
+  // a counting turning chain among the return stitches (`dc in 4th ch from hook (skipped ch count as
+  // dc)`) stands on the same chain as the first stitch: it is the column beside it, one course step
+  // further out towards the hook end, not on the same spot
+  for (const r of sp.ret) {
+    if (!g.nodes[r].countsAs || !pos.has(r)) continue;
+    for (const o of sp.ret) {
+      if (o !== r && pos.has(o) && Math.abs(pos.get(o)![0] - pos.get(r)![0]) <= 1e-9 && !g.nodes[o].countsAs) {
+        pos.set(r, [pos.get(r)![0] + Lc(r, o), pos.get(r)![1]]);
+        break;
+      }
+    }
+  }
   const lo = sp.ret[0], hi = sp.ret[sp.ret.length - 1];
   let k = hi + 1;
   while (k < g.nodes.length && g.nodes[k].type === 'picot') k++;

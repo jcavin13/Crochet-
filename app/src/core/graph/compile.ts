@@ -113,6 +113,8 @@ interface OtherSide {
   /** the chain run each entry belongs to */
   runOf: number[];
   pos: number;
+  /** the other side of this round's own chain, the one just worked back from the hook (3.13) */
+  own?: boolean;
 }
 
 interface RoundState {
@@ -168,6 +170,15 @@ interface RoundState {
   usedEarlier?: boolean;
   /** cursors along the other side of earlier rounds' chains, by round index (3.13) */
   otherSide?: Map<number, OtherSide>;
+  /**
+   * The chain run of this round most recently worked back from the hook (its chains base to tip):
+   * `other side of …` without `of Rnd N` is its other side once there is one (3.13)
+   */
+  hookRun?: number[];
+  /** the cursor along the other side of `hookRun` */
+  ownSide?: OtherSide;
+  /** the round's items address a chain from the hook (`… ch from hook`): see reqRemaining */
+  usesHook?: boolean;
   /** the list index a counting turning chain took as its base (3.4) */
   tchBase?: number;
   /** the round opened by skipping a stitch of an earlier round (`sk next st of Rnd 2`, 3.13) */
@@ -591,6 +602,7 @@ class Compiler {
     };
     if (picots) this.cur.picots = true;
     if (slsts) this.cur.slsts = true;
+    if (itemsUseFromHook(ast.items)) this.cur.usesHook = true;
     if (kind !== 'foundation' && slipChainRuns(ast.items) >= 2) this.cur.slipLoops = true;
     if (reversed) this.cur.reversed = true;
     const R: Round = reversed
@@ -1505,6 +1517,14 @@ class Compiler {
   /** The cursor along the other side of round idx's plain chains (made on first use). */
   otherSideCursor(idx: number): OtherSide {
     const c = this.cur;
+    if (idx === c.index) {
+      // this round's own chain, the one most recently worked back from the hook (3.13)
+      if (!c.ownSide) {
+        const list = (c.hookRun ?? []).filter((id) => this.nodes[id].type === 'ch');
+        c.ownSide = { index: idx, label: 'the chain just worked back from the hook', list, runOf: list.map(() => 0), pos: 0, own: true };
+      }
+      return c.ownSide;
+    }
     c.otherSide ??= new Map();
     let k = c.otherSide.get(idx);
     if (!k) {
@@ -1536,6 +1556,7 @@ class Compiler {
   /** The next chain along the other side of round idx's chains. */
   takeOtherSide(k: OtherSide, span: Span): Anchor {
     if (k.pos >= k.list.length) {
+      if (k.own) throw new TargetError('E_NO_CHAIN', `needs the other side of the chain just worked back from the hook, but all ${k.list.length} of its chains are used (its other side is worked from its base to its tip).`, span);
       throw new TargetError('E_NO_CHAIN', k.list.length
         ? `needs the other side of a chain of ${k.label} but none is left (it made ${k.list.length} plain chain${k.list.length === 1 ? '' : 's'}).`
         : `"other side of … ch" but ${k.label} made no plain chain (only chains worked from the hook, or a foundation chain, have a free other side; a chain loop is worked round, not along).`, span);
@@ -1544,10 +1565,15 @@ class Compiler {
     return { node: id, part: 'base' };
   }
 
-  /** The round an `other side of …` place names (default: the round just finished). */
+  /**
+   * The round an `other side of …` place names: `of Rnd N`; else this round, once it has worked back
+   * from the hook along a chain of its own (a leaf worked up both sides in one round, 3.13); else the
+   * round just finished.
+   */
   otherSideRound(ref: RoundRef | undefined, span: Span): number {
     const c = this.cur;
     if (ref?.kind === 'of') return this.roundOf(ref, span);
+    if (c.hookRun) return c.index;
     if (c.index - 1 < this.pieceStart) {
       throw new TargetError('E_NO_CHAIN', '"other side of … ch" needs a chain made in an earlier round — use "working along the other side of the chain" for a chain of this round.', span);
     }
@@ -1575,7 +1601,7 @@ class Compiler {
       const run = k.runOf[k.pos - 1];
       while (k.pos < k.list.length && k.runOf[k.pos] === run) into.push(this.takeOtherSide(k, t.span));
     }
-    if (idx !== c.index - 1) c.usedEarlier = true;
+    if (idx < c.index - 1) c.usedEarlier = true;
     if (into.length > from) c.lastUsed = into[into.length - 1];
     return { slots: into, single };
   }
@@ -1801,6 +1827,12 @@ class Compiler {
     }
     run.addressed = true;
     run.hookSkip = ord - 1;
+    // a chain of this round worked back from the hook: its other side is what `other side of …`
+    // (without `of Rnd N`) works next (3.13), from its base
+    if (run.round === c.index && c.hookRun?.[0] !== run.nodes[0]) {
+      c.hookRun = run.nodes.slice();
+      delete c.ownSide;
+    }
     // `(skipped ch count as dc, sp)` (3.14): the chains skipped at the hook end are a counting
     // turning chain standing on the chain worked into, and with `sp` also a chain space
     if (skipped) {
@@ -2044,7 +2076,7 @@ class Compiler {
       const idx = this.otherSideRound(it.round, it.span);
       const k = this.otherSideCursor(idx);
       for (let j = 0; j < it.n; j++) this.takeOtherSide(k, it.span);
-      if (idx !== c.index - 1) c.usedEarlier = true;
+      if (idx < c.index - 1) c.usedEarlier = true;
       return;
     }
     // `sk next st of Rnd 1`: on that round's own cursor (notation.md 3.13); the round just
@@ -2183,6 +2215,9 @@ class Compiler {
   /** Is there a target left for this request (in its own round's list, 3.13)? */
   reqRemaining(r: Req, limit?: number): boolean {
     if (r.other) {
+      // a round that works back from the hook makes the chain whose other side it works inside the
+      // repeat: that side never decides how often `around` repeats (3.13)
+      if (!r.ref && this.cur.usesHook) return false;
       const k = this.otherSideCursor(this.otherSideRound(r.ref, this.cur.ast.span));
       return k.pos < k.list.length;
     }
@@ -2199,6 +2234,7 @@ class Compiler {
     let n = 0;
     for (const k of this.cur.earlier?.values() ?? []) n += k.cursor + 1 + (k.chainCursor?.pos ?? 0);
     for (const k of this.cur.otherSide?.values() ?? []) n += k.pos;
+    if (this.cur.ownSide) n += this.cur.ownSide.pos;
     return n;
   }
 
@@ -2328,6 +2364,18 @@ function slipChainRuns(items: Item[]): number {
     return true;
   };
   return walk(items, 1) ? runs : 0;
+}
+
+/** Does any item address a chain from the hook (`sc in 2nd ch from hook`)? */
+function itemsUseFromHook(items: Item[]): boolean {
+  return items.some((it) => {
+    switch (it.kind) {
+      case 'stitch': case 'join': return it.target?.place.kind === 'fromHook';
+      case 'group': return it.target?.place.kind === 'fromHook' || itemsUseFromHook(it.items);
+      case 'repeat': return itemsUseFromHook(it.items);
+      default: return false;
+    }
+  });
 }
 
 /** Does any item work into (or skip) a picot? Such a round sees picots in its target lists (3.13). */

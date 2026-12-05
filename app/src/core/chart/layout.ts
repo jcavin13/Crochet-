@@ -61,6 +61,7 @@
  *    the side; the piece is turned so it sits on a side. Everything else stays a circle.
  */
 import { analyzeFlatness, type RoundFlatness } from '../flatness';
+import { applyC2C, c2cTiles, planC2C } from './c2c';
 import { childrenOf, type Anchor, type Graph, type Node } from '../graph';
 import { heightOf, stitchParam, type ParamSet } from '../params';
 import { analyzeSymmetry } from '../symmetry';
@@ -756,7 +757,10 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     }
 
     // --- direction
-    let dir: 1 | -1 = radial ? (k === 0 || roundsOut.length === 0 ? 1 : (R.turned ? (-prevDir as 1 | -1) : prevDir)) : 1;
+    // (a round of reverse sc — crab stitch, notation.md 3.14 — walks the round below backwards
+    // without turning: its stitches run the other way, as a turned round's do)
+    const reversed = !!(R as { reversed?: boolean }).reversed;
+    let dir: 1 | -1 = radial ? (k === 0 || roundsOut.length === 0 ? 1 : (R.turned || reversed ? (-prevDir as 1 | -1) : prevDir)) : 1;
 
     // --- desired positions from anchors
     const rawLegCourse = (n: Node): number[] => {
@@ -1399,7 +1403,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
             const jm = workedMax(graph, id, e, e + 1, end);
             // (rooted a little out along the branch: the stitches worked back along it end clear of
             // the spine's chains, not on them)
-            placeSpine(run.slice(0, jm + 1), run.slice(jm + 1), e + 1, end, addV(addV(base, v, sg * 0.12), w, 0.3), w, wv, s, 0.12, [], [], true);
+            placeSpine(run.slice(0, jm + 1), run.slice(jm + 1), e + 1, end, addV(addV(base, v, sg * 0.12), w, 0.22), w, wv, s, 0.12, [], [], true);
             for (let c = id; c <= end; c++) if (armRole[c] === 'spine') armRole[c] = 'branch';
             id = end + 1;
           } else {
@@ -1924,7 +1928,8 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       ...(behind ? { behind: true } : {}),
     });
     prevTop = rMean;
-    prevDir = dir;
+    // (the work was not turned for a reversed round: the round after it goes on the way the work faces)
+    prevDir = reversed && !R.turned ? (-dir as 1 | -1) : dir;
     lastWorked = k;
     if (!behind) { frontTop = Math.max(frontTop, rMean); frontOuter = Math.max(frontOuter, rOuter, rMean); }
   }
@@ -2061,6 +2066,9 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
   // rows with increases and decreases stacked in the same columns (ripple / chevron): the rows
   // are drawn as the zigzags they make
   if (!radial && shapes) {
+    // corner-to-corner tiles: a square of tiles on the diagonal (c2c.ts)
+    const plan = safe(() => { const t = c2cTiles(graph); return t ? planC2C(t) : null; }, null);
+    if (plan) { applyC2C(out, graph, plan); return out; }
     const w = rowWave(graph, out, borderStart > 0 ? borderStart : graph.rounds.length);
     if (w) applyWave(out, w);
   }

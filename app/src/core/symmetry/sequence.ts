@@ -55,7 +55,7 @@ export interface RoundSeq {
   round: number;
   label: string;
   elems: Elem[];
-  /** +1 / −1: working direction relative to round 0 (flips on turned rounds). */
+  /** +1 / −1: working direction relative to round 0 (flips on turned rounds; a reversed round's own is flipped). */
   dir: 1 | -1;
 }
 
@@ -103,6 +103,9 @@ export function buildSequences(graph: Graph, opts: SequenceOptions = {}): Sequen
 
   for (const R of graph.rounds) {
     if (R.turned) dir = (dir === 1 ? -1 : 1);
+    // a round of reverse sc walks the round below backwards without turning (notation.md 3.14):
+    // its own direction is flipped (nothing is worked onto it)
+    const rdir: 1 | -1 = R.reversed ? (dir === 1 ? -1 : 1) : dir;
     const elems: Elem[] = [];
     const raw: { n: Node; legsFrom: Node }[] = [];
     if (R.first >= 0) {
@@ -174,7 +177,7 @@ export function buildSequences(graph: Graph, opts: SequenceOptions = {}): Sequen
         if (cAlt > cOrig - 1 && oneTarget) { firstSt.e.base = alt.base; firstSt.e.human = alt.human; beginExtra.add(firstSt.n.id); }
       }
     }
-    rounds.push({ round: R.index, label: R.label, elems, dir });
+    rounds.push({ round: R.index, label: R.label, elems, dir: rdir });
   }
 
   // resolve anchors now that every round's elements are known

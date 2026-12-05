@@ -149,7 +149,8 @@ def border_lists(g: Graph) -> dict[int, list[dict]]:
         elif r - 1 in out:
             in_corners = [_entry_anchor(e) for e in out[r - 1] if e.get("corner")]
             lst = corner_targets(g.nodes, g.spaces, r - 1, prev, in_corners)
-            if R.get("turned"):
+            # a round of reverse sc walks its list backwards too, without turning (notation.md 3.14)
+            if R.get("turned") or R.get("reversed"):
                 lst = list(reversed(lst))
         if lst and any(e.get("corner") for e in lst):
             out[r] = lst

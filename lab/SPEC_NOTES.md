@@ -374,6 +374,18 @@ added or removed. Networks changed: every pattern with such a fan (list in
 `docs/blocking_research.md` §11; of the reference fixtures only `vintage_cone_star_7`); the shears
 onto those chains are unchanged (a fan-shear rule was tried and dropped, §11).
 
+**N19 — a leg into the gap between two stitches hangs on both.** (2026-12-05.) An anchor
+`{node: a, between: b}` (notation.md 3.13 "between two stitches") resolves to the two particles a and
+b (before: a alone, half a stitch off): the stitch stands midway between their tops, with a wale and
+reference cell to each, like the two legs of a decrease. Networks changed: the Clark coaster doily,
+the Irish doily, gap_flower (the corpus' only `between` legs).
+
+**N5 addendum — a counting turning chain among return stitches.** (2026-12-05.) `ch 6, dc in 4th ch
+from hook (skipped ch count as dc, sp)` (corner-to-corner) makes the counting top a return stitch on
+the same chain as the first dc; the spine layout put both on one spot (four zero-length course
+springs in `c2c_square_5`, and the lab's divide-by-zero warnings). It now stands one course step
+(Lc) further out along the stem, towards the hook end — the column beside the first stitch.
+
 ## Multi-piece patterns ("projects", spec/project.md §5): N11–N16, P10–P12
 
 Only graphs with `graph.pieces` are affected (`crolab/project.py`, `app/src/core/sim/project.ts`,

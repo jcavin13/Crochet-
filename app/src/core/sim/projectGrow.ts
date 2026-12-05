@@ -43,7 +43,7 @@ function structureKey(g: Graph): string {
   return JSON.stringify([
     g.nodes.map((n) => [n.type, n.round, n.role ?? '', n.countsAs ?? '', n.into]),
     g.spaces.map((s) => [s.kind, s.round, s.chains]),
-    g.rounds.map((r) => [r.kind, r.first, r.last, !!r.turned]),
+    g.rounds.map((r) => [r.kind, r.first, r.last, !!r.turned, !!r.reversed]),
     g.shape ?? null,
   ]);
 }

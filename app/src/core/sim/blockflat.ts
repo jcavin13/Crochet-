@@ -13,6 +13,9 @@ import { Lbfgs, now as clock, springEnergy, type SpringSet } from './lbfgs';
 import { COURSE, WALE, countsAsStitch, type Network } from './network';
 import { blockingConfig, pinRound, pinTargets, referenceEmbedding, segCross, selectPins, travelNodes, type Embedding, type PinMode, type Pins } from './embedding';
 
+/** setupFlatBlock's error when the reference embedding leaves the piece undrawn or unpinned. */
+export const NO_LAYOUT = 'blocking from the reference: the chart layout does not draw this piece (no verdict)';
+
 export type FlatVerdict = 'blocks flat' | 'firm pinning' | 'will not block flat';
 export type FlatReason = '' | 'ruffle' | 'folds' | 'stretch' | 'cup' | 'full';
 
@@ -222,6 +225,16 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
   for (let p = 0; p < N; p++) inc[p] = Number.isNaN(emb.P[2 * p]) ? 0 : 1;
   const pins = selectPins(net, emb, mode, config);
   const nodes = pins.nodes;
+  // no verdict without a layout: a piece the reference embedding cannot draw (or pin) is not blocked
+  let drawn = 0, stitches = 0;
+  for (let i = 0; !net.project && i < net.nNodes; i++) {
+    const nd = net.graph.nodes[i];
+    if (opts.uptoRound !== undefined && nd.round > opts.uptoRound) continue;
+    if (!countsAsStitch(nd)) continue;
+    stitches++;
+    if (inc[i]) drawn++;
+  }
+  if (!net.project && (!stitches || drawn < 0.9 * stitches || nodes.length < 2)) throw new Error(NO_LAYOUT);
   const c = emb.centre;
   const T = pinTargets(pins, emb.P, c);
   const pinned = new Uint8Array(N);

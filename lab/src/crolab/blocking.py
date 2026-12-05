@@ -20,6 +20,9 @@ from .metrics import classify_result
 from .params import load_sim_config
 from .sim import SimResult, energy_and_grad, simulate
 
+#: block_flat's error when the reference embedding leaves the piece undrawn or unpinned
+NO_LAYOUT = "blocking from the reference: the chart layout does not draw this piece (no verdict)"
+
 
 def align_pins(pins, cur) -> list[tuple[int, float, float]]:
     """Rigid 2D fit of pin targets [(node, x, y)] onto the current plane positions cur[node] (the
@@ -374,6 +377,14 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
         pins = select_pins(net, emb, mode, config)
         nodes = pins.nodes
         T = pin_targets(pins, Z, (float(c[0]), float(c[1])))
+    # no verdict without a layout (= blockflat.ts NO_LAYOUT)
+    if getattr(net, "project", None) is None:
+        g = net.graph
+        st = [i for i in range(net.n_nodes) if g.counts_as_stitch(i)
+              and (upto_round is None or g.nodes[i]["round"] <= upto_round)]
+        drawn = sum(1 for i in st if inc[i])
+        if not st or drawn < 0.9 * len(st) or len(nodes) < 2:
+            raise ValueError(NO_LAYOUT)
     pinned = np.zeros(net.n_particles, bool)
     pinned[nodes] = True
     solves = []

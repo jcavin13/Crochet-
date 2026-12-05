@@ -236,6 +236,8 @@ class _CircleFit:
         self.point_r: dict[int, float] = {}
         self.fan_tops: dict[int, dict[int, int]] = {}
         self.sp_info: dict[int, dict] = {}
+        # R5 (v0.4.1) a chain space made on a point (the ch-1 round a leaf's tip): where it sits
+        self.sp_at_point: dict[int, float] = {}
         self.packed_tops: set[int] = set()
         self.loop_prev = 0.0
 
@@ -251,6 +253,8 @@ class _CircleFit:
                 and not t.get("countsAs") and t.get("role") != "tch")
 
     def loop_radius(self, s: int, m: int) -> float:
+        if s in self.sp_at_point:
+            return self.sp_at_point[s]
         info = self.sp_info.get(s)
         if info is None:
             sp = self.g.spaces[s] if 0 <= s < len(self.g.spaces) else None
@@ -514,6 +518,13 @@ class _CircleFit:
             if (part and part != "base") if nodes[a["node"]]["type"] == "ch" else bool(part):
                 continue
             self.point_of[nid], self.point_r[nid] = self.point_of[a["node"]], self.point_r[a["node"]]
+        # a chain space made on a point — its chains between two nodes of this round on one point (the
+        # ch 1 round a leaf's tip) — is out there: a later stitch worked into it sits at their mean place
+        for s in own:
+            b, f = s["chains"][0] - 1, s["chains"][-1] + 1
+            if b < R["first"] or f > R["last"] or b not in self.point_of or self.point_of[b] != self.point_of.get(f):
+                continue
+            self.sp_at_point[s["id"]] = (self.point_r[b] + self.point_r[f]) / 2
         if pack_w > 0 and c > need_max * (1 + tol) and c_min / need_max - 1 <= tol_b:
             self.packed_tops.add(ri)
         L = _mean(Ls) if own else 0.0

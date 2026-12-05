@@ -207,6 +207,11 @@ def reference_embedding(net: Network, upto_round: int | None = None) -> Embeddin
             if inc[i] and o.has[i]:
                 P[i] = (o.qx[i], o.qy[i])
                 placed[i] = True
+    elif not any(rd["kind"] == "round" for rd in net.graph.rounds):
+        # E5: rows with no outline (no foundation line: corner-to-corner, a row piece begun on its
+        # own chains) -- not a circle: drawn by their own rest lengths
+        kind = "outline"
+        _geodesic_layout(net, inc, P, placed)
     else:
         _circle_layout(net, inc, P, placed, radii)
         for p in net.virtual_space:
@@ -898,6 +903,71 @@ def _frame(o: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     h = math.hypot(o[0], o[1])
     u = np.array([o[0] / h, o[1] / h]) if h > 1e-9 else np.array([1.0, 0.0])
     return u, np.array([-u[1], u[0]])
+
+
+#: E5 size limit: a larger rows piece without an outline is left unplaced (no reference blocking)
+GEODESIC_MAX_NODES = 1500
+
+
+def _geodesic_layout(net: Network, inc, P: np.ndarray, placed: np.ndarray) -> None:
+    """E5 (physics.md 7.1): classical MDS of the geodesic distances (shortest paths along course,
+    wale and shear springs by rest length) of a rows piece with no outline; = embedding.ts
+    geodesicLayout (subspace iteration, 200 steps, fixed start; first node at 225 deg, last at y >= 0)."""
+    import heapq
+    n = net.n_nodes
+    ids = [i for i in range(n) if inc[i]]
+    m = len(ids)
+    if m < 3 or m > GEODESIC_MAX_NODES:
+        return
+    at = {i: k for k, i in enumerate(ids)}
+    adj: list[list[tuple[int, float]]] = [[] for _ in ids]
+    for a, b, L, t in zip(net.i, net.j, net.L, net.kind):
+        a, b, t, L = int(a), int(b), int(t), float(L)
+        if t not in (0, 1, 2) or a >= n or b >= n or a not in at or b not in at or not L > 0:
+            continue
+        adj[at[a]].append((at[b], L))
+        adj[at[b]].append((at[a], L))
+    D2 = np.zeros((m, m))
+    for src in range(m):
+        dist = [math.inf] * m
+        dist[src] = 0.0
+        hp = [(0.0, src)]
+        while hp:
+            d, v = heapq.heappop(hp)
+            if d > dist[v]:
+                continue
+            for u, L in adj[v]:
+                nd = d + L
+                if nd < dist[u]:
+                    dist[u] = nd
+                    heapq.heappush(hp, (nd, u))
+        if any(not math.isfinite(x) for x in dist):
+            return   # not connected: leave it unplaced
+        D2[src] = np.array(dist) ** 2
+    row = D2.mean(axis=1)
+    B = -0.5 * (D2 - row[:, None] - row[None, :] + D2.mean())
+    v1 = np.array([((i * 7919) % 101) / 101 - 0.5 for i in range(m)])
+    v2 = np.array([((i * 104729) % 103) / 103 - 0.5 for i in range(m)])
+    for _ in range(200):
+        w1 = B @ v1
+        w1 = w1 / math.sqrt(float(w1 @ w1))
+        w2 = B @ v2
+        w2 = w2 - float(w1 @ w2) * w1
+        v1, v2 = w1, w2 / math.sqrt(float(w2 @ w2))
+    l1, l2 = float(v1 @ (B @ v1)), float(v2 @ (B @ v2))
+    if not (l1 > 0 and l2 > 0):
+        return
+    X, Y = math.sqrt(l1) * v1, math.sqrt(l2) * v2
+    r0 = math.hypot(X[0], Y[0])
+    cs, sn = 1.0, 0.0
+    if r0 > 0:
+        ux, uy, t = X[0] / r0, Y[0] / r0, -math.sqrt(0.5)
+        cs, sn = ux * t + uy * t, ux * t - uy * t
+    X, Y = cs * X - sn * Y, sn * X + cs * Y
+    flip = -1.0 if Y[m - 1] < 0 else 1.0
+    for k, i in enumerate(ids):
+        P[i] = (X[k], flip * Y[k])
+        placed[i] = True
 
 
 def _harmonic_fill(net: Network, inc: np.ndarray, P: np.ndarray, placed: np.ndarray) -> list:

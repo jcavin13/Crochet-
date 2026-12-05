@@ -229,6 +229,20 @@ loops left out; the second side of a leaf is in its round's course and counted);
 node of a circular piece lies at least as far from the centre as the mean of its anchors. Holds on every fixture and corpus pattern except Rnd 1 of the granny
 square and the hexagon motif (a turning chain across the first segment, from E5).
 
+* **E5** rows with no outline (2026-12-05): a piece with no round of kind `round` that the outline
+  (N8) cannot lay out — corner-to-corner (no foundation line: each row starts on its own chains), a
+  row piece begun without a `Foundation:` line — is not drawn on circles (it used to be classed as a
+  circle and left wholly unplaced). It is drawn by classical multidimensional scaling of its geodesic
+  distances: shortest paths along its course, wale and shear springs by rest length; B = −½ J D² J,
+  its top two eigenvectors by 200 steps of subspace iteration from a fixed start (Gram–Schmidt each
+  step), scaled by √λ; turned so the first node lies at 225° from the centroid and mirrored so the
+  last lies at y ≥ 0. Kind `outline` (pins from the boundary, §7.2). Pieces over
+  `GEODESIC_MAX_NODES` = 1500 nodes, or not connected, are left unplaced.
+* **No verdict without a layout.** When the embedding leaves more than 10 % of a single piece's
+  stitch-counting nodes unplaced, or fewer than two pins are chosen, blocking from the reference
+  stops (`NO_LAYOUT`, both sims) instead of returning a verdict from NaN positions; the viewer then
+  blocks the grown piece the §6 way.
+
 ### 7.2 Pins
 
 From the reference embedding (`select_pins`): circular pieces — the *pinned round*'s nodes without

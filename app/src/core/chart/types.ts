@@ -179,6 +179,8 @@ export interface Bounds { minX: number; minY: number; maxX: number; maxY: number
 
 export interface ChartLayout {
   mode: 'radial' | 'rows';
+  /** Corner-to-corner tiles (c2c.ts): drawn as a square of `n` × `n` tiles of `cell` units. */
+  c2c?: { n: number; cell: number };
   /** mm per chart unit (= sc width of the parameter set). */
   unit: number;
   nodes: ChartNode[];

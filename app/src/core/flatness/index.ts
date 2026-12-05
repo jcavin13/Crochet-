@@ -253,6 +253,8 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
    * fan belongs to (not a fan's first or last stitch: those are its valleys)
    */
   const fanTops = new Map<number, Map<number, number>>();
+  /** R5 (v0.4.1) a chain space made on a point (the ch-1 round a leaf's tip): where it sits */
+  const spAtPoint = new Map<number, number>();
 
   /** v0.4 circle rule for one round (spec/flatness.md v0.4, "The circle rule, recalibrated"). */
   function circleFit(ri: number, st: Node[], magicStart: boolean) {
@@ -483,6 +485,13 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
         if (graph.nodes[a.node].type === 'ch' ? a.part && a.part !== 'base' : !!a.part) continue;
         pointOf.set(id, pointOf.get(a.node)!); pointR.set(id, pointR.get(a.node)!);
       }
+      // a chain space made on a point — its chains between two nodes of this round on one point (the
+      // ch 1 round a leaf's tip) — is out there: a later stitch worked into it sits at their mean place
+      for (const s of own) {
+        const b = s.chains[0] - 1, f = s.chains[s.chains.length - 1] + 1;
+        if (b < R.first || f > R.last || !pointOf.has(b) || pointOf.get(b) !== pointOf.get(f)) continue;
+        spAtPoint.set(s.id, (pointR.get(b)! + pointR.get(f)!) / 2);
+      }
     }
     if (packW > 0 && c > needMax * (1 + tol) && cMin / needMax - 1 <= tolB) packedTops.add(ri);
     const top = o.Rc;
@@ -494,6 +503,8 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
   }
   /** where the stitches worked into chain space `s` sit: m of them spread along the loop (spec v0.4 R1) */
   function loopRadius(s: number, m: number): number {
+    const at = spAtPoint.get(s);
+    if (at !== undefined) return at;
     const info = spInfo.get(s);
     if (!info) return loop4.get(graph.spaces[s]?.round ?? -1) ?? NaN;
     return info.top + loopRise(info.L, info.d, m);

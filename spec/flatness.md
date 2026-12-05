@@ -145,7 +145,11 @@ bands, and they are not verdicts. What v0.4 changes is `class`, `eMin`, `eMax`, 
   onto a point (into one of its chains, either side, or on one of its stitches — the slip stitch at a
   leaf's tip) takes the place of what it is worked into, so a later stitch worked into that slip
   stitch ("1 s.c. in the cl.ch.st. which has been worked in the point", `sc in next sl st of Rnd 5`)
-  is out on the point too.
+  is out on the point too. So is a **chain space made on a point**: its chains made between two
+  nodes of the same round that are both on one point (the `ch 1` round a leaf's tip, between the
+  last stitch up one side and the slip stitch down the other) — a later stitch worked into that
+  space, or into one of its chains, sits at the mean place of those two nodes, not on the round's
+  chain loops at the course. (The space still counts among its own round's chain loops.)
 * **R6 — three outcomes.** `cup` if e_max < −tol (unchanged; no blocking band on the cup side —
   the teaching basket's Rnd 7 at −14 % and the sphere's Rnd 6 at −16 % must stay cups). On the
   full side: e_min ≤ tol **flat**; tol < e_min ≤ `block_tol` **flat after blocking**

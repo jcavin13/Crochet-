@@ -306,6 +306,11 @@
 /* Short cards (a colour change or a join on a phone): keep the "then" and hint lines whole and let
    the big current-step block give up the height instead of every line being squeezed and clipped. */
 .ctr-tap > .ctr-prev, .ctr-tap > .ctr-next, .ctr-tap > .ctr-now__meta, .ctr-tap > .ctr-hint,
-.ctr-tap > .ctr-change, .ctr-tap > .ctr-join { flex-shrink: 0; }
+.ctr-tap > .ctr-change, .ctr-tap > .ctr-join, .ctr-tap > .ctr-banner { flex-shrink: 0; }
 .ctr-tap > .ctr-now { flex-shrink: 1; min-height: 3.6rem; }
 .ctr-tap { justify-content: safe center; }
+
+/* a round that opens with a note (a round of reverse sc, notation.md 3.14) */
+.ctr-banner { display: flex; align-items: flex-start; justify-content: center; gap: 0.5em; margin: 0 auto var(--s-2); padding: var(--s-1) var(--s-3); border-radius: 12px; background: var(--surface-2, rgba(0,0,0,0.06)); border: 2px solid var(--ink-2); font-size: 1rem; font-weight: 600; max-width: 36em; text-align: left; }
+.ctr-banner svg { flex: none; margin-top: 0.15em; }
+.ctr-check__turn.ctr-banner { display: block; }

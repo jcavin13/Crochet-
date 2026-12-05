@@ -150,7 +150,9 @@ function makeSide(index: number, entries: Entry[], kind: Side['kind'], g: Graph 
 /**
  * Direction of round k's working order seen from the piece's right side: +1 counter-clockwise.
  * The first round / row is right-side (+1); every turned round or row flips it (a round worked
- * round rows is turned: it starts across the top the way the next row would go).
+ * round rows is turned: it starts across the top the way the next row would go). A round of
+ * reverse sc (`reversed`, notation.md 3.14) travels the way a turned round would, without turning:
+ * it flips the direction too (nothing is worked onto it, so it is always the last).
  */
 export function roundDirection(g: Graph, k: number): 1 | -1 {
   let dir: 1 | -1 = 1;
@@ -158,7 +160,7 @@ export function roundDirection(g: Graph, k: number): 1 | -1 {
   for (let r = 0; r <= k && r < g.rounds.length; r++) {
     const R = g.rounds[r];
     if (R.kind === 'foundation') continue;
-    if (started && R.turned) dir = (-dir) as 1 | -1;
+    if (started && (R.turned || R.reversed)) dir = (-dir) as 1 | -1;
     started = true;
   }
   return dir;

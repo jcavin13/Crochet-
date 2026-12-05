@@ -92,6 +92,11 @@ export function referenceEmbedding(net: Network, uptoRound?: number, config: Sim
     kind = 'outline';
     const o = net.outline;
     for (let i = 0; i < n; i++) if (inc[i] && o.has[i]) put(i, o.qx[i], o.qy[i]);
+  } else if (!net.graph.rounds.some((rd) => rd.kind === 'round')) {
+    // E5: rows with no outline (no foundation line: corner-to-corner, a row piece begun on its own
+    // chains) — not a circle: drawn by their own rest lengths
+    kind = 'outline';
+    geodesicLayout(net, inc, P, placed);
   } else {
     circleLayout(net, inc, P, placed, config, radii);
     for (const p of net.virtualSpace.keys()) if (inc[p]) put(p, 0, 0);
@@ -723,6 +728,122 @@ function frame(o: [number, number]): [[number, number], [number, number]] {
  * ones fixed, plus eps (x − c0) (eps = 1e-9 × the largest weight, c0 the centroid of the placed
  * particles). Conjugate gradients (Jacobi preconditioned) to a relative residual of 1e-14.
  */
+/** E5 size limit: a larger rows piece without an outline is left unplaced (no reference blocking). */
+export const GEODESIC_MAX_NODES = 1500;
+
+/**
+ * E5 (physics.md §7.1): a piece of rows with no outline is drawn by classical multidimensional
+ * scaling of its geodesic distances — shortest paths along its course, wale and shear springs, by
+ * rest length — the 2D layout whose distances best match them (a flat piece's geodesics are its
+ * plane distances). The top two eigenvectors of B = −½ J D² J by 200 steps of subspace iteration from
+ * a fixed start (Gram–Schmidt each step), scaled by √λ; then turned so the first node lies at
+ * 225° from the centroid and mirrored so the last lies at y ≥ 0. Arithmetic only (no trig).
+ */
+function geodesicLayout(net: Network, inc: Uint8Array, P: Float64Array, placed: Uint8Array) {
+  const n = net.nNodes;
+  const ids: number[] = [];
+  for (let i = 0; i < n; i++) if (inc[i]) ids.push(i);
+  const m = ids.length;
+  if (m < 3 || m > GEODESIC_MAX_NODES) return;
+  const at = new Int32Array(n).fill(-1);
+  ids.forEach((i, k) => { at[i] = k; });
+  const adj: [number, number][][] = ids.map(() => []);
+  for (let q = 0; q < net.m; q++) {
+    const t = net.kind[q];
+    if (t !== 0 && t !== 1 && t !== 2) continue;   // course, wale, shear
+    const a = net.I[q], b = net.J[q];
+    if (a >= n || b >= n || at[a] < 0 || at[b] < 0 || !(net.L[q] > 0)) continue;
+    adj[at[a]].push([at[b], net.L[q]]);
+    adj[at[b]].push([at[a], net.L[q]]);
+  }
+  // all-pairs shortest paths (Dijkstra, binary heap)
+  const D2 = new Float64Array(m * m);
+  const dist = new Float64Array(m);
+  const heapD: number[] = [], heapV: number[] = [];
+  const push = (d: number, v: number) => {
+    heapD.push(d); heapV.push(v);
+    let k = heapD.length - 1;
+    while (k > 0) {
+      const p = (k - 1) >> 1;
+      if (heapD[p] < heapD[k] || (heapD[p] === heapD[k] && heapV[p] <= heapV[k])) break;
+      [heapD[p], heapD[k]] = [heapD[k], heapD[p]]; [heapV[p], heapV[k]] = [heapV[k], heapV[p]]; k = p;
+    }
+  };
+  const pop = (): [number, number] => {
+    const d = heapD[0], v = heapV[0];
+    const ld = heapD.pop()!, lv = heapV.pop()!;
+    if (heapD.length) {
+      heapD[0] = ld; heapV[0] = lv;
+      let k = 0;
+      for (;;) {
+        const l = 2 * k + 1, r = l + 1;
+        let s = k;
+        if (l < heapD.length && (heapD[l] < heapD[s] || (heapD[l] === heapD[s] && heapV[l] < heapV[s]))) s = l;
+        if (r < heapD.length && (heapD[r] < heapD[s] || (heapD[r] === heapD[s] && heapV[r] < heapV[s]))) s = r;
+        if (s === k) break;
+        [heapD[s], heapD[k]] = [heapD[k], heapD[s]]; [heapV[s], heapV[k]] = [heapV[k], heapV[s]]; k = s;
+      }
+    }
+    return [d, v];
+  };
+  for (let src = 0; src < m; src++) {
+    dist.fill(Infinity);
+    dist[src] = 0;
+    push(0, src);
+    while (heapD.length) {
+      const [d, v] = pop();
+      if (d > dist[v]) continue;
+      for (const [u, L] of adj[v]) {
+        const nd = d + L;
+        if (nd < dist[u]) { dist[u] = nd; push(nd, u); }
+      }
+    }
+    for (let k = 0; k < m; k++) {
+      if (!Number.isFinite(dist[k])) return;   // not connected: leave it unplaced
+      D2[src * m + k] = dist[k] * dist[k];
+    }
+  }
+  // B = −½ J D² J
+  const rowMean = new Float64Array(m);
+  let all = 0;
+  for (let a = 0; a < m; a++) { let t = 0; for (let b = 0; b < m; b++) t += D2[a * m + b]; rowMean[a] = t / m; all += t; }
+  all /= m * m;
+  const B = new Float64Array(m * m);
+  for (let a = 0; a < m; a++) for (let b = 0; b < m; b++) B[a * m + b] = -0.5 * (D2[a * m + b] - rowMean[a] - rowMean[b] + all);
+  // subspace iteration for the top two eigenvectors
+  let v1: Float64Array = Float64Array.from({ length: m }, (_, i) => ((i * 7919) % 101) / 101 - 0.5);
+  let v2: Float64Array = Float64Array.from({ length: m }, (_, i) => ((i * 104729) % 103) / 103 - 0.5);
+  const mul = (v: Float64Array) => {
+    const o = new Float64Array(m);
+    for (let a = 0; a < m; a++) { let t = 0; for (let b = 0; b < m; b++) t += B[a * m + b] * v[b]; o[a] = t; }
+    return o;
+  };
+  const dot = (x: Float64Array, y: Float64Array) => { let t = 0; for (let k = 0; k < m; k++) t += x[k] * y[k]; return t; };
+  const unit = (x: Float64Array) => { const r = Math.sqrt(dot(x, x)); for (let k = 0; k < m; k++) x[k] /= r; return x; };
+  for (let it = 0; it < 200; it++) {
+    const w1 = unit(mul(v1));
+    const w2 = mul(v2);
+    const c = dot(w1, w2);
+    for (let k = 0; k < m; k++) w2[k] -= c * w1[k];
+    v1 = w1; v2 = unit(w2);
+  }
+  const l1 = dot(v1, mul(v1)), l2 = dot(v2, mul(v2));
+  if (!(l1 > 0 && l2 > 0)) return;
+  const s1 = Math.sqrt(l1), s2 = Math.sqrt(l2);
+  const X = new Float64Array(m), Y = new Float64Array(m);
+  for (let k = 0; k < m; k++) { X[k] = s1 * v1[k]; Y[k] = s2 * v2[k]; }
+  // turn: the first node at 225°; mirror: the last at y ≥ 0
+  const r0 = Math.sqrt(X[0] * X[0] + Y[0] * Y[0]);
+  let cs = 1, sn = 0;
+  if (r0 > 0) {
+    const ux = X[0] / r0, uy = Y[0] / r0, t = -Math.SQRT1_2;
+    cs = ux * t + uy * t; sn = ux * t - uy * t;
+  }
+  for (let k = 0; k < m; k++) { const x = X[k], y = Y[k]; X[k] = cs * x - sn * y; Y[k] = sn * x + cs * y; }
+  const flip = Y[m - 1] < 0 ? -1 : 1;
+  ids.forEach((i, k) => { P[2 * i] = X[k]; P[2 * i + 1] = flip * Y[k]; placed[i] = 1; });
+}
+
 function harmonicFill(net: Network, inc: Uint8Array, P: Float64Array, placed: Uint8Array): number[] {
   const N = net.nParticles;
   const free: number[] = [];

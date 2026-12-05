@@ -839,7 +839,8 @@ export function borderOutline(g: Graph, B: Piece, nets: (PieceNet | null)[], ref
     if (r > r1) {
       const R = g.rounds[r - 1];
       const list = cornerTargets(g.nodes, g.spaces, r - 1, R, keys.map(anchorOfKey));
-      const lst = g.rounds[r].turned ? list.slice().reverse() : list;
+      // a turned round, and a reversed one (crab stitch, notation.md 3.14), walks the round below backwards
+      const lst = g.rounds[r].turned || g.rounds[r].reversed ? list.slice().reverse() : list;
       keys = lst.filter((e) => e.corner).map(entryKey);
     }
     const res = outlineRound(g, out, r, 'border', keys, prevPoly, sh, K, h, hbar(r), tol, acc);

@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { analyzeFlatness, loopRise, roundTypeOf, verdictLabel, type FlatnessReport } from './index';
-import { paramsFor, simConfig, stitchParam } from '../params';
+import { paramSetById, paramsFor, simConfig, stitchParam } from '../params';
+import { designMotif, type MotifSpec } from '../motif';
 import { compilePattern } from '../notation';
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url));
@@ -131,6 +132,32 @@ describe('the physical corrections', () => {
     const [g4, i4] = [gap, into].map((x) => analyzeFlatness(x.graph, paramsFor(x)).rounds[3]);
     expect(g4.fit!.base).toBe(i4.fit!.base);
     expect(g4.class).toBe(i4.class);
+  });
+
+  it('v0.4.1 R5: a chain space made on a point (the ch 1 round a leaf\'s tip) is out on the point', () => {
+    const leaf = [
+      'Rnd 1: ch 6, join to form ring, ch 1, 12 sc in ring, join. (12)',
+      'Rnd 2: ch 1, *sc in next st, ch 7, sc in 2nd ch from hook, hdc in next ch, dc in next 4 ch, sc in next st* x6. (48)',
+      'Rnd 3: *dc in other side of next 4 ch, hdc in other side of next ch, sc in other side of next ch, ch 1, sk other side of next ch, sk next st, sl st in next 6 sts, sc in next st* x6. (42 sts, 6 ch-1 sps)',
+      'Rnd 4: *sc in next ch-1 sp of Rnd 3, ch 12* x6, join. (6 sc, 6 ch-12 sps)',
+    ].join('\n');
+    const p = compile(leaf);
+    const rs = analyzeFlatness(p.graph, paramsFor(p)).rounds;
+    const wch = stitchParam(paramsFor(p), 'ch').width;
+    expect(rs.map((r) => r.fit?.kind)).toEqual(['ring', 'points', 'points', 'plain']);
+    // the ch 1 is between the sc on the 6th chain (other side) and the sl st on the sc on that chain:
+    // both at Rnd 2's tops + 5.5 chains (the lab's tests/data/leaf_tip_chain.graph.json is this pattern)
+    expect(rs[3].fit!.base).toBeCloseTo(rs[1].fit!.rho + 5.5 * wch, 9);
+    expect(rs[3].class).toBe('flat');
+    expect(Math.abs(rs[3].e)).toBeLessThan(0.1);
+    // the designer's slip-stitch-finished leaves: the loops round joining the tips lie flat, not "loose"
+    const d = designMotif({ v: 1, shape: 'circle', repeats: 8, layers: [{ kind: 'ring', params: { st: 'sc' } }, { kind: 'spokes' }, { kind: 'leaves', params: { finish: 'slst' } }, { kind: 'loops' }, { kind: 'edge' }] } as MotifSpec, paramSetById('worsted-4_5.0mm')!);
+    expect(d.text).toMatch(/ch 1, sk other side of next ch, sl st in blo of next/);
+    const m = analyzeFlatness(d.pattern!.graph, paramsFor(d.pattern)).rounds;
+    const join = m.findIndex((r) => /ch-1 sp of Rnd/.test(d.text.split('\n').find((l) => l.startsWith(`${r.label} `) || l.startsWith(`${r.label}:`)) ?? ''));
+    expect(join).toBeGreaterThan(0);
+    expect(m[join].slackOnly, m[join].message).toBeFalsy();
+    expect(m[join].class).toBe('flat');
   });
 
   it('v0.4.1: single chains of a ring are the ring; stitches on single chains of a loop pack; a picot sits at its round\'s tops; chains over a whole scallop span its chord', () => {
