@@ -170,7 +170,14 @@ Rules E1–E6 (`crolab/embedding.py` docstring, normative):
 * **E4** spines (N5) and pointed loops (N6) by their own layouts from their base, u = radial; a spine
   is drawn with the round of its first stem chain (a petal opening a spiral round has its base, the
   stitch before its chain, in the round before — before 2026-12-04 it was drawn with that round and
-  then overwritten, all its chains on one point).
+  then overwritten, all its chains on one point). A branch (N21) is drawn in its tree's frame, at
+  its angle off the arm, its base where the arm put it. A spine's tip nodes that no spine layout
+  covers (the turning chain and picots between the last stem chain and the first return stitch) go
+  on beyond the stem's end along it, spaced by their widths; the spine's nodes and these are *on a
+  leaf* (E3: a later round worked into them stands its height out from where they are drawn — a frame
+  `sc in next picot, ch 17` round the tips), and a run of ≥ 2 bare chains (no chain space) between
+  two such stitches is fitted as an E3a loop (2026-12-05, round 5; before, the tip picot was drawn on
+  its round's circle and the frame sc inherited that radius).
 * **E4b** leaves (notation.md §3.13 "other side of next N ch of Rnd k"; the network lays out the same
   leaf, SPEC_NOTES N17, so the springs inside a leaf are unstrained here). A spine some node of a later
   round works into on the other side of its stem or tip chains (`{node, part: "base"}`) is a *leaf*:
@@ -262,7 +269,10 @@ the outer petals lie under the third tier's petals). Outline pieces and
 projects: the boundary (outermost node per angular sector), its local radial maxima in the top
 `pin_point_band` of the relief (corners; symmetric when that moves none by > 5 % of r_max), valleys
 as above, and blocking wires — extra boundary pins every `pin_spacing` mm. A smooth edge (relief <
-`smooth_relief`): max(8, min(64, round(2πr/spacing))) evenly spaced pins. Mode `every`: every local
+`smooth_relief`): max(8, min(64, round(2πr/spacing))) evenly spaced pins — except a *frame*: when
+every stitch of the outer round (chains and slip stitches aside) is worked into a spine or its tip
+(N21), those stitches are the pins, one symmetric group (2026-12-05, round 5: the framed snowflake's
+frame lies on a circle, relief 0, and was pinned at 8 even angles between its 6 tips). Mode `every`: every local
 radial maximum (every loop and picot) where it is.
 
 ### 7.3 Solve and verdict
@@ -272,7 +282,22 @@ For a pin-out scale s: pins at c + s·(T − c), every other included particle s
 tension-only springs as in §4). Per round: the length-weighted strain Σ|d|/ΣL − 1 of its fabric
 course (non-slack course springs between two stitch-counting nodes of the round, travel stitches out)
 and of its stitches' wales; rounds whose stitches are all worked into a ring are reported, not judged
-(their stitches slide on the ring, a compliance the network lacks). Compression C(s) = the largest
+(their stitches slide on the ring, a compliance the network lacks); nor, for compression, are *loop
+rounds* — every counting stitch (travel stitches aside) a stitch of a fan on a chain loop (N20:
+≥ `FAN_ON_LOOP` worked into the space, more than its chains): their scallops crowd one another
+side by side when pinned, a contact the course springs read as compression (rosette-6's Rnd 4
+read 12 % "too full" with the contact energy below).
+
+*Contact and order (circle embeddings, 2026-12-05 round 5).* The relaxed energy adds, per round,
+for each pair of consecutive counting stitches (a, b) (travel stitches and arm stitches aside, the
+pair in the round's working order) of which one is a fan stitch or anchored in one: with m the
+midpoint of their first anchors and σ the round's working direction about the centre, the turn
+θ = angle from (a − m) to (b − m) taken in direction σ; when θ < 0 (b has swung past a) the
+energy ½·k·(s·ρ)²·θ², ρ the drawn mean distance of a and b from m, k = k_course·`order_stiffness`
+(10) / mean width. It holds a fan's stitches in working order round its loop — a fan cannot swing
+over its neighbour (the picot rosette's pinwheel) nor curl past its own loop (the point star's shells
+in the valleys) — and is zero for every piece drawn in order. Pairs are drawn from the reference
+embedding (included where the turn is positive there). Compression C(s) = the largest
 judged round course compression; stretch S(s) = the largest judged round course stretch.
 
 Natural size and s*. The *pin pull* f(s) = (dE/ds)/Σ|T − c| (E the network energy of the relaxed

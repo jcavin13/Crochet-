@@ -2,10 +2,13 @@
 // spines are stiff cords (N5/P7), blocking with the template's pins gives a crisp n-pointed star,
 // and the "before blocking" view (resting on a table) lies flat with n distinguishable arms.
 import { describe, expect, it } from 'vitest';
-import { generateSnowflake, randomSnowflake, snowflakePins, SNOWFLAKE_PRESETS, type SnowflakeResult } from '../generate/snowflake';
+import { generateSnowflake, randomSnowflake, snowflakePins, SNOWFLAKE_BRANCH_PRESETS, SNOWFLAKE_PRESETS, type SnowflakeResult } from '../generate/snowflake';
 import { armGroups } from '../generate/snowflake/build';
 import { PIN_OVERSTRETCH } from './blocking';
 import { paramSetById } from '../params';
+import { buildNetwork } from './network';
+import { blockFlat } from './blockflat';
+import { spineTrees } from './spine';
 import { createSim, simulate, type SimHandle } from './index';
 
 const params = paramSetById('thread-10_1.5mm')!;
@@ -204,6 +207,52 @@ describe('before blocking, resting on a table', () => {
       const arms = res.shape.anchorPins.filter((a) => a.kind !== 'valley').length;
       expect(peaks, `${id}: ${h.join(',')}`).toBeGreaterThanOrEqual(n);
       expect(peaks, `${id}: ${h.join(',')}`).toBeLessThanOrEqual(arms);
+    });
+  }
+});
+
+describe('branch presets blocked from the reference embedding (§7, N21): straight arms, angled branches', () => {
+  const branch = (id: string) => gen(`b-${id}`, SNOWFLAKE_BRANCH_PRESETS.find((p) => p.id === id)!.spec);
+  for (const id of ['branched', 'framed']) {
+    it(`${id}: blocks flat, every arm runs out from its base (no pinwheel), branches leave it on both sides`, () => {
+      const res = branch(id);
+      const g = res.pattern!.graph;
+      const net = buildNetwork(res.pattern!, params);
+      const b = blockFlat(net);
+      expect(b.verdict).toBe('blocks flat');
+      const X = b.positions, c = b.embedding.centre;
+      const tr = spineTrees(net.spines);
+      const roots = net.spines.filter((_, k) => tr.rootOf[k] === k);
+      expect(roots).toHaveLength(res.spec.points);
+      for (const sp of roots) {
+        // the stem from its first chain to its last points away from the centre
+        const q = sp.stem[sp.stem.length - 1], o = sp.stem[0];
+        const ax = X[3 * q] - X[3 * o], ay = X[3 * q + 1] - X[3 * o + 1];
+        const rx = X[3 * q] - c[0], ry = X[3 * q + 1] - c[1];
+        const cos = (ax * rx + ay * ry) / (Math.hypot(ax, ay) * Math.hypot(rx, ry));
+        expect(cos, `${id}: arm at ${o} turned ${(Math.acos(Math.min(1, cos)) * 180 / Math.PI).toFixed(0)}° off the radius`).toBeGreaterThan(Math.cos((25 * Math.PI) / 180));
+      }
+      // the branches of one tree leave on both sides of its arm
+      for (const [k, sp] of roots.entries()) {
+        const si = net.spines.indexOf(sp);
+        const sides = new Set<number>();
+        net.spines.forEach((br, j) => {
+          if (j === si || tr.rootOf[j] !== si) return;
+          const t = br.stem[br.stem.length - 1];
+          const ux = X[3 * sp.stem[sp.stem.length - 1]] - X[3 * sp.base], uy = X[3 * sp.stem[sp.stem.length - 1] + 1] - X[3 * sp.base + 1];
+          sides.add(Math.sign(ux * (X[3 * t + 1] - X[3 * br.base + 1]) - uy * (X[3 * t] - X[3 * br.base])));
+        });
+        if (sides.size) expect(sides.size, `${id}: tree ${k}`).toBe(2);
+      }
+      if (id === 'framed') {
+        // the frame is not the arm round: arm groups come from the round it joins; it is pinned
+        // at its stitches on the arm tips
+        const groups = armGroups(g, g.rounds.length - 1);
+        expect(groups.length).toBe(res.spec.points);
+        for (const gr of groups) expect(g.nodes[gr.first].round).toBe(g.rounds.length - 2);
+        expect(b.pins.length).toBe(res.spec.points);
+        for (const p of b.pins) expect(g.nodes[p.node].round).toBe(g.rounds.length - 1);
+      }
     });
   }
 });

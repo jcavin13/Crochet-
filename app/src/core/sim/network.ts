@@ -14,7 +14,7 @@ import { borderLists } from '../graph/targets';
 import { simConfig as defaultConfig, type ParamSet, type SimConfig } from '../params';
 import { hyp, sq } from './lbfgs';
 import { dsin, npMean } from './detmath';
-import { armBases, findLeaves, findPointedLoops, findSpines, type PointedLoop, type Spine } from './spine';
+import { armBases, findLeaves, findPointedLoops, findSpines, spineTrees, type PointedLoop, type Spine } from './spine';
 import { buildOutline, type Outline } from './outline';
 import { buildProjectNetwork, type ProjectNet } from './project';
 
@@ -375,6 +375,8 @@ export function circleChord(arc: number, R: number | undefined): number {
 // ---------------------------------------------------------------------------------------------
 /** N18: the fewest counting stitches in one chain space that make a fan standing on its loop. */
 export const FAN_ON_LOOP = 3;
+/** N20: the fewest stitches in a fan that opens as a sector (a scallop); a granny's `3 dc in next ch-1 sp` is a block of its mesh. */
+export const FAN_SECTOR_MIN = 5;
 
 export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: SimConfig = defaultConfig): Network {
   const g: Graph = 'graph' in input ? input.graph : input;
@@ -421,6 +423,15 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
   const leafLeg = (i: number, p: number) => lv.leafLegs.get(i)?.has(p) === true;
   const standing = new Set<number>();
   for (const lf of lv.leaves) for (const v of spines[lf.spine].pos.keys()) standing.add(v);
+  // N21: so do the branched arms of a round worked round a centre (a spine and its branches — a tree
+  // of more than one spine — stand out from the arm's base; `(sc, <arm>, sc) in same sp`: the
+  // closing sc is the opening sc's neighbour)
+  const trees = spineTrees(spines);
+  spines.forEach((sp, k) => {
+    const r = trees.rootOf[k];
+    if (g.rounds[g.nodes[sp.stem[0]].round]?.kind !== 'round' || !trees.rootOf.some((x, j) => x === r && j !== r)) return;
+    for (const v of sp.pos.keys()) standing.add(v);
+  });
   const cg = courseGroups(g, w, wEff, h, cfg, params, standing);
   // N18: a fan on a chain loop — at least FAN_ON_LOOP counting stitches worked into one chain space
   // (the space, or a chain of it) — stands on its chain: wale h
@@ -434,6 +445,53 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
     for (const k of ks) onLoop.set(k, (onLoop.get(k) ?? 0) + 1);
   }
   const loopLeg = (i: number, p: number) => counting[i] && p < n && loopOf[p] >= 0 && (onLoop.get(loopOf[p]) ?? 0) >= FAN_ON_LOOP;
+  // N20: the fan as a strip — an annular sector (at most a half circle) with the loop's chains on the
+  // inner arc and the stitch tops on the outer arc, both spread by their widths in working order
+  const fanTop = new Map<string, number>();   // `${stitch},${space}` -> fraction of the outer arc
+  const fanBot = new Float64Array(n).fill(NaN);   // chain -> fraction of the inner arc
+  const fanArc = new Map<number, [number, number]>();   // space -> [Ct, Cb]
+  const packF = new Float64Array(n).fill(1);   // fan stitch -> its fan's packing (outer arc / widths)
+  const cand: [number, number[]][] = [];
+  g.spaces.forEach((sp, k) => {
+    // (rows keep their outline's flat layout, N8)
+    if (sp.kind !== 'chsp' || !sp.chains.length || g.rounds[sp.round]?.kind === 'row') return;
+    const M: number[] = [];
+    // worked into the space (`in next sp`), not into its chains one by one (`dc in each ch`)
+    for (let i = 0; i < n; i++) if (counting[i] && g.nodes[i].into.some((a) => 'space' in a && a.space === k)) M.push(i);
+    // a loop filled stitch for chain (`15 sc in next ch-15 sp`) lies along its chain as a foundation
+    // does (N18): only a fan fuller than its loop (a scallop) opens into a sector
+    if (M.length < FAN_SECTOR_MIN || M.length <= sp.chains.length) return;
+    // a shell with chains at its middle (`(3 dc, ch 3, 3 dc) in next sp`) opens round a corner, its
+    // halves apart: a solid fan (no chain between its stitches) is a strip
+    for (let q = 0; q + 1 < M.length; q++) for (let x = M[q] + 1; x < M[q + 1]; x++) if (g.nodes[x].type === 'ch') return;
+    cand.push([k, M]);
+  });
+  for (const [k, M] of cand) {
+    const sp = g.spaces[k];
+    let Ct = 0, Cb = 0;
+    for (const i of M) Ct += wEff[i];
+    for (const c of sp.chains) Cb += w[c];
+    let cum = 0;
+    for (const i of M) { fanTop.set(`${i},${k}`, (cum + 0.5 * wEff[i]) / Ct); cum += wEff[i]; }
+    cum = 0;
+    for (const c of sp.chains) { fanBot[c] = (cum + 0.5 * w[c]) / Cb; cum += w[c]; }
+    fanArc.set(k, [Ct, Cb]);
+    const alpha = Math.min((Ct - Cb) / h[M[0]], Math.PI);
+    const f = alpha > 0 ? Math.min(1, ((Cb / alpha + h[M[0]]) * alpha) / Ct) : 1;
+    if (f < 1) for (const i of M) packF[i] = Math.min(packF[i], f);
+  }
+  // a stitch worked into a packed fan stitch stands on it (wale h) and shears against its packed neighbours
+  const packedLeg = (i: number, p: number) => counting[i] && p < n && packF[p] < 1;
+  const fanCell = (i: number, c: number) => {
+    const k = loopOf[c];
+    const [Ct, Cb] = fanArc.get(k)!;
+    const x = fanTop.get(`${i},${k}`)! - fanBot[c];
+    const hh = h[i], dC = Ct - Cb;
+    if (dC <= 1e-9 * Ct) return hyp(hh, x * Ct);
+    const alpha = Math.min(dC / hh, Math.PI);
+    const rb = Cb / alpha, rt = rb + hh;
+    return Math.sqrt(hh * hh + 4 * rt * rb * sq(dsin(0.5 * alpha * x)));
+  };
   const ref = new Reference(g, anchors, cg, n);
   const G = cg.group;
   const seam = (a: number, b: number) => counting[a] && counting[b] && G[a] !== G[b] && ref.has(b, a);
@@ -454,6 +512,7 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
       if (virtualSpace.has(p)) L = Math.max(h[i], ringLen.get(p) ?? 0);
       else if (leafLeg(i, p)) L = h[i];                   // N17: it stands on the chain / the stitch
       else if (loopLeg(i, p)) L = h[i];                   // N18: it stands on its chain
+      else if (packedLeg(i, p)) L = h[i];                 // N20: it stands on a packed fan stitch
       else L = ref.has(i, p) ? ref.cell(i, p, h[i]) : h[i];
       push(i, p, L, kw * sWale[i], WALE);
     }
@@ -461,10 +520,16 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
   for (let i = 0; i < n; i++) {
     if (!counting[i]) continue;                          // N3
     for (const a of anchors[i]) {
+      if (a < n && chspChain[a] && loopLeg(i, a) && fanTop.has(`${i},${loopOf[a]}`)) {
+        // N20: a fan stitch shears against the chains either side of its own (not N4's slack loop)
+        for (const nb of [a - 1, a + 1]) if (nb >= 0 && nb < n && nb !== i && loopOf[nb] === loopOf[a]) push(i, nb, fanCell(i, nb), ks * sWale[i], SHEAR);
+        continue;
+      }
       if (a >= n || chspChain[a]) continue;              // N4
       for (const nb of [a - 1, a + 1]) {
         if (nb >= 0 && nb < n && prounds[nb] === prounds[a] && nb !== i && !(tchChain[nb] || chspChain[nb])) {
-          const L = ref.has(i, a) && G[nb] === G[a] && !leafLeg(i, a) ? ref.cell(i, nb, h[i]) : hyp(h[i], Lc(a, nb));
+          const L = packedLeg(i, a) ? hyp(h[i], Lc(a, nb) * (packF[nb] < 1 ? Math.max(packF[a], packF[nb]) : 1))
+            : ref.has(i, a) && G[nb] === G[a] && !leafLeg(i, a) ? ref.cell(i, nb, h[i]) : hyp(h[i], Lc(a, nb));
           push(i, nb, L, ks * sWale[i], SHEAR);
         }
       }
@@ -498,20 +563,25 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
   if (outline) applyOutline(outline, g.nodes.map((nd) => nd.round), counting, chspChain, Lc, gi, gj, gL, gt);
 
   // N5: every spring between two nodes of one spine takes its rest length from the spine's flat
-  // reference layout; course bends along the stem and along the return row get course stiffness
+  // reference layout; course bends along the stem and along the return row get course stiffness.
+  // N21: a spine and its branches are one tree, laid out in the root's frame (spineTrees); the return
+  // row of a spine runs on past the branches worked from it (a course spring between consecutive
+  // return stitches that the branches separate)
   if (spines.length) {
+    const tr = trees;
     const owner = new Map<number, number>();
     const stem = new Set<number>(), ret = new Set<number>();
     spines.forEach((sp, si) => {
-      for (const v of sp.pos.keys()) owner.set(v, si);
+      for (const v of sp.pos.keys()) owner.set(v, tr.rootOf[si]);
       for (const v of sp.stem) stem.add(v);
       for (const v of sp.ret) ret.add(v);
     });
+    const tpos = (r: number, v: number) => tr.pos.get(r)!.get(v)!;
     for (let idx = 0; idx < gi.length; idx++) {
       const a = gi[idx], b = gj[idx];
       const sa = owner.get(a), sb = owner.get(b);
       if (sa === undefined || sa !== sb) continue;
-      const pa = spines[sa].pos.get(a)!, pb = spines[sa].pos.get(b)!;
+      const pa = tpos(sa, a), pb = tpos(sa, b);
       gL[idx] = hyp(pa[0] - pb[0], pa[1] - pb[1]);
       if (gt[idx] === BEND_COURSE) {
         const lo = Math.min(a, b);
@@ -519,6 +589,16 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
         if (trip.every((v) => stem.has(v)) || trip.every((v) => ret.has(v))) gk[idx] = kc * Math.min(sCourse[lo], sCourse[lo + 1], sCourse[lo + 2]);
       }
     }
+    spines.forEach((sp, si) => {
+      const r = tr.rootOf[si];
+      if (![...tr.rootOf].some((x, k) => k !== si && x === r && spines[k].base > sp.base)) return;
+      for (let q = 0; q + 1 < sp.ret.length; q++) {
+        const a = sp.ret[q], b = sp.ret[q + 1];
+        if (b - a <= 1 || owner.get(a) !== r || owner.get(b) !== r) continue;
+        const pa = tpos(r, a), pb = tpos(r, b);
+        push(a, b, hyp(pa[0] - pb[0], pa[1] - pb[1]), kc * Math.min(sCourse[a], sCourse[b]), COURSE);
+      }
+    });
   }
 
   // N17: a leaf is a strip of fabric on both sides of its midrib: every spring between two nodes of
@@ -561,6 +641,37 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
         const lo = Math.min(a, b);
         gk[idx] = kc * Math.min(sCourse[lo], sCourse[lo + 1], sCourse[lo + 2]);
       }
+    }
+  }
+
+  // N20: a fan's tops lie on the outer arc of its sector; a fan that would open past a half circle
+  // packs its stitches onto the arc it has (Cb + π·h): course springs and bends along the fan
+  // (consecutive stitches of one fan) take that arc's spacing and chords
+  if (fanArc.size) {
+    const fanOf = new Int32Array(n).fill(-1);
+    for (const key of fanTop.keys()) {
+      const [i, k] = key.split(',').map(Number);
+      fanOf[i] = fanOf[i] === -1 ? k : -2;
+    }
+    for (let idx = 0; idx < gi.length; idx++) {
+      const t = gt[idx];
+      if (t !== COURSE && t !== BEND_COURSE) continue;
+      const lo = Math.min(gi[idx], gj[idx]), hi = Math.max(gi[idx], gj[idx]);
+      if (hi >= n) continue;
+      const k = fanOf[lo];
+      if (k < 0) continue;
+      let same = true;
+      for (let v = lo + 1; v <= hi; v++) if (fanOf[v] !== k) same = false;
+      if (!same) continue;
+      const [Ct, Cb] = fanArc.get(k)!;
+      const hh = h[lo];
+      const alpha = Math.min((Ct - Cb) / hh, Math.PI);
+      if (!(alpha > 0)) continue;
+      const rt = Cb / alpha + hh;
+      const f = Math.min(1, (rt * alpha) / Ct);
+      let arc = 0;
+      for (let v = lo; v < hi; v++) arc += Lc(v, v + 1) * f;
+      gL[idx] = t === COURSE ? arc : 2 * rt * dsin(Math.min(arc / (2 * rt), Math.PI / 2));
     }
   }
 

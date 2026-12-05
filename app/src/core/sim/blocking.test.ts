@@ -8,7 +8,7 @@ import type { Pattern } from '../graph';
 import { buildNetwork } from './network';
 import { embeddingIssues, frontReach, GEODESIC_MAX_NODES, pinRound, referenceEmbedding, selectPins } from './embedding';
 import { roundLayers } from './layers';
-import { blockFlat, NO_LAYOUT } from './blockflat';
+import { blockFlat, fanStitches, loopRounds, NO_LAYOUT } from './blockflat';
 import { createSim, referenceUsable } from './sim';
 
 const SPEC = new URL('../../../../spec/fixtures/', import.meta.url).pathname;
@@ -381,5 +381,34 @@ describe('rows with no outline (physics.md §7.1 E5) and no verdict without a la
     const big = buildNetwork(rows(40), paramsFor(rows(40)));
     expect(big.nNodes).toBeGreaterThan(GEODESIC_MAX_NODES);
     expect(() => blockFlat(big)).toThrow(NO_LAYOUT);
+  });
+});
+
+describe('fans on chain loops (N20) and spine trees (N21) in the blocked solve', () => {
+  const crossFrac = (b: ReturnType<typeof blockFlat>) => Math.max(0, ...[...b.crossings.values()].map(([k, m]) => k / m));
+  it('picot rosette: the fans stay in working order round their loops (no pinwheel), blocks flat', () => {
+    const pat = compile('vintage-beeton-doyley-picot-rosette-6.cro')!;
+    const b = blockFlat(buildNetwork(pat, paramsFor(pat)));
+    expect(b.verdict).toBe('blocks flat');
+    expect(crossFrac(b)).toBeLessThan(0.5 * simConfig.blocking.fold_tol);
+  });
+  it('a loop filled stitch for chain (`15 dc in next ch-15 sp`) is not a fan: star-16 blocks flat', () => {
+    const pat = load(`${BLOCKING}vintage_star_16.graph.json`);
+    const net = buildNetwork(pat, paramsFor(pat));
+    const fans = fanStitches(net);
+    for (const sp of pat.graph.spaces) {
+      if (sp.kind !== 'chsp') continue;
+      const m = pat.graph.nodes.filter((nd) => nd.into.some((a) => 'space' in a && a.space === pat.graph.spaces.indexOf(sp)));
+      if (m.length <= sp.chains.length) for (const nd of m) expect(fans.has(nd.id), `node ${nd.id}`).toBe(false);
+    }
+    expect(blockFlat(net).verdict).not.toBe('will not block flat');
+  });
+  it('a round of scallops only (every stitch in a fan) is judged by its pins, not its pressed fullness: rosette-6 blocks flat', () => {
+    const pat = compile('vintage-beeton-doyley-rosette-6.cro')!;
+    const net = buildNetwork(pat, paramsFor(pat));
+    expect(loopRounds(net).size).toBeGreaterThan(0);
+    const b = blockFlat(net);
+    expect(b.verdict).toBe('blocks flat');
+    expect(crossFrac(b)).toBeLessThan(0.5 * simConfig.blocking.fold_tol);
   });
 });

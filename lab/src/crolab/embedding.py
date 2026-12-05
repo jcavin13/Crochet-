@@ -88,6 +88,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from .network import COURSE, WALE, Network
+from .spine import spine_trees
 
 TAU = 2 * math.pi
 
@@ -245,6 +246,8 @@ def _circle_layout(net: Network, inc: np.ndarray, P: np.ndarray, placed: np.ndar
     loops_of: dict[int, list] = {}
     for pl in net.pointed_loops:
         loops_of.setdefault(g.nodes[pl.base]["round"], []).append(pl)
+    trees_root, trees_pos = spine_trees(net.spines)
+    root_frame: dict[int, tuple] = {}
     dev = np.zeros(n)
     ring_chain = {c for s in g.spaces if s["kind"] == "ring" for c in s["chains"]}
 
@@ -346,9 +349,24 @@ def _circle_layout(net: Network, inc: np.ndarray, P: np.ndarray, placed: np.ndar
             def th(i: int) -> float:
                 return phi + sigma * TAU * u_of(i)
             # E3a chain loops of this round: taut between their feet (length fit)
-            for sp in g.spaces:
-                if sp["kind"] != "chsp" or sp["round"] != r or not sp["chains"]:
+            loops_e3a = [sp for sp in g.spaces if sp["kind"] == "chsp" and sp["round"] == r and sp["chains"]]
+            # ... and so are the bare chains of a frame: a run of chains (no chain space) between two
+            # stitches stood out from a spine's tip (N21, E4)
+            in_sp = {c for sp in loops_e3a for c in sp["chains"]}
+            k = 0
+            while k < len(nodes):
+                c0 = nodes[k]
+                if g.nodes[c0]["type"] != "ch" or c0 in in_sp or (c0 - 1) not in leafy:
+                    k += 1
                     continue
+                run = [c0]
+                while (k + len(run) < len(nodes) and nodes[k + len(run)] == run[-1] + 1
+                       and g.nodes[nodes[k + len(run)]]["type"] == "ch" and nodes[k + len(run)] not in in_sp):
+                    run.append(nodes[k + len(run)])
+                if len(run) >= 2 and (run[-1] + 1) in leafy:
+                    loops_e3a.append({"chains": run})
+                k += len(run)
+            for sp in loops_e3a:
                 ch = [c for c in sp["chains"] if c in nodeset]
                 if not ch or cg.c[ch[0]] <= 0:
                     continue
@@ -445,13 +463,41 @@ def _circle_layout(net: Network, inc: np.ndarray, P: np.ndarray, placed: np.ndar
             for sp in spines_of.get(key[1], []):
                 if not placed[sp.base]:
                     continue
-                o = P[sp.base].copy()
-                u, v = _frame(o)
+                # N21: a branch is drawn in its tree's frame (its root's), at its angle off the arm
+                si = next(q for q, x in enumerate(net.spines) if x is sp)
+                root = trees_root[si]
+                branch = root != si and root in root_frame
+                if branch:
+                    o, u, v = root_frame[root]
+                else:
+                    o = P[sp.base].copy()
+                    u, v = _frame(o)
+                    root_frame[si] = (o, u, v)
+                lay = trees_pos[root] if branch else sp.pos
                 for x in sp.nodes:
-                    if inc[x]:
-                        s_, t_ = sp.pos[x]
+                    if inc[x] and not (branch and x == sp.base):
+                        s_, t_ = lay[x]
                         P[x] = o + s_ * u + t_ * v
                         placed[x] = True
+                # a spine's tip (its turning chain, picots) made between its last stem chain and its
+                # return: carried on beyond the stem's end, and a later round worked into it (a frame)
+                # stands out from where it is drawn (as from a leaf, E4b)
+                tip_x = _spine_tip(sp, nodeset)
+                if tip_x and sp.stem:
+                    q = sp.stem[-1]
+                    q0 = sp.stem[-2] if len(sp.stem) > 1 else sp.base
+                    d = P[q] - P[q0]
+                    d = d / (math.hypot(d[0], d[1]) or 1.0)
+                    c, w_prev = 0.0, float(net.width[q])
+                    for x in tip_x:
+                        c += 0.5 * (w_prev + float(net.width[x]))
+                        w_prev = float(net.width[x])
+                        P[x] = P[q] + c * d
+                        placed[x] = True
+                    for x in list(sp.nodes) + tip_x:
+                        if inc[x] and x != sp.base:
+                            dev[x] = math.sqrt(P[x, 0] * P[x, 0] + P[x, 1] * P[x, 1]) - R0
+                            on_leaf.add(x)
                 k = leaves["index"].get(id(sp))
                 if k is not None:
                     # a leaf: its frame, and its nodes' radial deviation (later rounds inherit it, E3)
@@ -1414,6 +1460,18 @@ def select_pins(net: Network, emb: Embedding, mode: str = "auto", config: dict |
                 use_valleys = True
                 groups.append(([B[k] for k in vs if B[k] not in corners], 0))
             done = True
+    if not done and emb.kind == "circle":
+        # a frame (N21): an outer round worked only into the tips of spines is pinned at those stitches
+        arm: set = set()
+        for sp in net.spines:
+            arm.update(sp.pos)
+            if sp.stem and sp.ret:
+                arm.update(range(sp.stem[-1] + 1, sp.ret[0]))
+        st = [i for i in B if net.graph.nodes[i]["type"] not in ("ch", "slst")]
+        if arm and len(st) >= 3 and all(any(a in arm for a in net.anchor_particles[i]) for i in st):
+            d = wrap_angle(math.atan2(P[st[1], 1] - cy, P[st[1], 0] - cx) - math.atan2(P[st[0], 1] - cy, P[st[0], 0] - cx))
+            groups.append((st, -1.0 if d < 0 else 1.0))
+            repeats, sym, done = len(st), True, True
     if not done:
         # smooth edge: evenly spaced pins
         rbar = sum(rr) / len(rr)
@@ -1458,3 +1516,11 @@ def select_pins(net: Network, emb: Embedding, mode: str = "auto", config: dict |
                 valleys=use_valleys, boundary=B, groups=groups)
     pins.targets = pin_targets(pins, P, emb.centre)
     return pins
+
+
+def _spine_tip(sp, nodeset: set) -> list[int]:
+    """Nodes of a spine's own round made between its last stem chain and its return that no spine
+    position covers (a turning chain left out of the stem, picots at the tip)."""
+    if not sp.stem or not sp.ret:
+        return []
+    return [x for x in range(sp.stem[-1] + 1, sp.ret[0]) if x in nodeset and x not in sp.pos]

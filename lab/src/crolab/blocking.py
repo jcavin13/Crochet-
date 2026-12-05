@@ -179,10 +179,150 @@ def blocking_config(config: dict | None = None) -> dict:
     b.setdefault("search_steps", 6)
     b.setdefault("gtol", 1e-5)
     b.setdefault("taut_strain", 0.02)
+    b.setdefault("order_stiffness", 10.0)
     return b
 
 
-def pin_pull(net, Y: np.ndarray, inc: np.ndarray, nodes: list, T: np.ndarray, c: np.ndarray) -> float:
+def fan_stitches(net) -> set:
+    """Stitches of fans on chain loops (SPEC_NOTES N20): counting stitches worked into a chain space
+    (`in next sp`) that holds at least FAN_ON_LOOP of them and more than its chains (blockflat.ts fanStitches)."""
+    from .network import FAN_ON_LOOP
+    g, n = net.graph, net.n_nodes
+    members: dict[int, list[int]] = {}
+    for i in range(n):
+        if not g.counts_as_stitch(i):
+            continue
+        ks = {a["space"] for a in g.nodes[i]["into"]
+              if "space" in a and g.spaces[a["space"]]["kind"] == "chsp" and g.spaces[a["space"]]["chains"]}
+        for k in ks:
+            members.setdefault(k, []).append(i)
+    # fuller than its loop (N20): a loop filled stitch for chain lies along its chain
+    return {i for k, m in members.items() if len(m) >= FAN_ON_LOOP and len(m) > len(g.spaces[k]["chains"]) for i in m}
+
+
+def loop_rounds(net) -> set:
+    """Rounds whose counting stitches (travel stitches left out) are all stitches of fans on chain
+    loops: their stitches slide and bunch on their loops, so their compression is reported, not
+    judged (physics.md §7.3)."""
+    from .embedding import travel_nodes
+    g = net.graph
+    fans = fan_stitches(net)
+    if not fans:
+        return set()
+    trav = travel_nodes(g)
+    out = set()
+    for r in range(len(g.rounds)):
+        st = [i for i in g.stitch_nodes(r) if i not in trav]
+        if st and all(i in fans for i in st):
+            out.add(r)
+    return out
+
+
+def _turn(P, a: int, b: int, p: int, q: int, sg: float) -> float:
+    mx, my = 0.5 * (P[p, 0] + P[q, 0]), 0.5 * (P[p, 1] + P[q, 1])
+    ux, uy, vx, vy = P[a, 0] - mx, P[a, 1] - my, P[b, 0] - mx, P[b, 1] - my
+    return math.atan2(sg * (ux * vy - uy * vx), ux * vx + uy * vy)
+
+
+def order_pairs(net, emb, inc: np.ndarray, k_order: float) -> dict | None:
+    """Fan contact (physics.md §7.3; blockflat.ts orderPairs): consecutive stitch tops (a, b) of a
+    round, one of them a fan stitch (N20) or worked into one, with their bases p, q (first anchors);
+    kept when the reference turns from a's top to b's about the midpoint of p and q in the round's
+    direction sigma (the sign of its angular sweep about the centre)."""
+    from .embedding import travel_nodes
+    g, n = net.graph, net.n_nodes
+    out = {"a": [], "b": [], "p": [], "q": [], "sigma": [], "rho": [], "k": []}
+    if emb.kind != "circle" or getattr(net, "project", None) is not None or not k_order > 0:
+        return None
+    fans = fan_stitches(net)
+    if not fans:
+        return None
+    A = net.anchor_particles
+
+    def near(i: int) -> bool:
+        return i in fans or any(p in fans for p in A[i])
+    trav = travel_nodes(g)
+    arm = set()
+    for sp in net.spines:
+        arm.update(sp.pos.keys())
+    for pl in net.pointed_loops:
+        arm.update(pl.pos.keys())
+    P = emb.P
+    cx, cy = emb.centre
+
+    def ang(i: int) -> float:
+        return math.atan2(P[i, 1] - cy, P[i, 0] - cx)
+    for r in range(len(g.rounds)):
+        st = [i for i in g.round_nodes(r) if i < n and inc[i] and g.counts_as_stitch(i) and i not in trav
+              and i not in arm and A[i] and inc[A[i][0]]]
+        if len(st) < 3 or not any(near(i) for i in st):
+            continue
+        tot = 0.0
+        for q in range(len(st) - 1):
+            d = ang(st[q + 1]) - ang(st[q])
+            d -= 2 * math.pi * _js_round(d / (2 * math.pi))
+            tot += d
+        sigma = -1.0 if tot < 0 else 1.0
+        for q in range(len(st)):
+            a, b = st[q], st[(q + 1) % len(st)]
+            if not (near(a) or near(b)):
+                continue
+            m1, m2 = A[a][0], A[b][0]
+            if not _turn(P, a, b, m1, m2, sigma) > 0:
+                continue
+            mx, my = 0.5 * (P[m1, 0] + P[m2, 0]), 0.5 * (P[m1, 1] + P[m2, 1])
+            out["a"].append(a)
+            out["b"].append(b)
+            out["p"].append(m1)
+            out["q"].append(m2)
+            out["sigma"].append(sigma)
+            out["rho"].append(0.5 * (math.sqrt((P[a, 0] - mx) ** 2 + (P[a, 1] - my) ** 2)
+                                     + math.sqrt((P[b, 0] - mx) ** 2 + (P[b, 1] - my) ** 2)))
+            out["k"].append(k_order / (0.5 * (float(net.width[a]) + float(net.width[b]))))
+    if not out["a"]:
+        return None
+    return {key: np.array(v, dtype=np.int64 if key in ("a", "b", "p", "q") else float) for key, v in out.items()}
+
+
+def _js_round(x: float) -> float:
+    """JavaScript's Math.round (halves up), for parity."""
+    return math.floor(x + 0.5)
+
+
+def order_energy(op: dict | None, X: np.ndarray, s: float) -> tuple[float, np.ndarray]:
+    """Contact energy of `order_pairs` at pin-out size s and its gradient over X [N, 2]: 1/2 k (s rho
+    theta)^2 for a pair turned back past its neighbour (sigma theta < 0, theta the signed angle from
+    a's top to b's about the midpoint of their bases), 0 otherwise."""
+    G = np.zeros_like(X)
+    if op is None:
+        return 0.0, G
+    a, b, p, q, sg = op["a"], op["b"], op["p"], op["q"], op["sigma"]
+    m = 0.5 * (X[p] + X[q])
+    u = X[a] - m
+    v = X[b] - m
+    th = np.arctan2(sg * (u[:, 0] * v[:, 1] - u[:, 1] * v[:, 0]), u[:, 0] * v[:, 0] + u[:, 1] * v[:, 1])
+    act = th < 0
+    if not act.any():
+        return 0.0, G
+    r = s * op["rho"]
+    kk = op["k"] * r * r
+    E = float(np.sum(0.5 * kk[act] * th[act] ** 2))
+    u2 = np.sum(u * u, axis=1)
+    v2 = np.sum(v * v, axis=1)
+    ok = act & (u2 >= 1e-24) & (v2 >= 1e-24)
+    f = np.where(ok, kk * th * sg, 0.0)
+    u2 = np.where(ok, u2, 1.0)
+    v2 = np.where(ok, v2, 1.0)
+    gu = np.stack([f * u[:, 1] / u2, -f * u[:, 0] / u2], axis=1)
+    gv = np.stack([-f * v[:, 1] / v2, f * v[:, 0] / v2], axis=1)
+    gm = -0.5 * (gu + gv)
+    for idx, gg in ((a, gu), (b, gv), (p, gm), (q, gm)):
+        np.add.at(G, idx, gg)
+    return E, G
+
+
+def pin_pull(net, Y: np.ndarray, inc: np.ndarray, nodes: list, T: np.ndarray, c: np.ndarray,
+             order=None, s: float = 1.0) -> float:
     """Mean outward pull of the pins (physics.md §7.3): dE/ds = sum over pins of dE/dx_pin . (T - c),
     divided by the sum of the pins' distances |T - c| from the centre."""
     if not nodes:
@@ -194,13 +334,16 @@ def pin_pull(net, Y: np.ndarray, inc: np.ndarray, nodes: list, T: np.ndarray, c:
     Z[:, :2] = np.where(np.isnan(Y), 0.0, Y)
     _, g = energy_and_grad(Z.ravel(), I, J, L, k / L, N, sl)
     g = g.reshape(N, 3)
+    if order is not None:
+        g[:, :2] += order_energy(order, Z[:, :2], s)[1]
     arm = T - c
     dEds = float(np.sum(g[nodes, 0] * arm[:, 0] + g[nodes, 1] * arm[:, 1]))
     tot = float(np.sum(np.hypot(arm[:, 0], arm[:, 1])))
     return dEds / tot if tot > 0 else 0.0
 
 
-def solve_pinned(net, X0: np.ndarray, inc: np.ndarray, pinned: np.ndarray, gtol: float, maxiter: int = 20000):
+def solve_pinned(net, X0: np.ndarray, inc: np.ndarray, pinned: np.ndarray, gtol: float, maxiter: int = 20000,
+                 order=None, s: float = 1.0):
     """In-plane relaxation (2 dof per particle) of the included particles with the pinned ones fixed:
     L-BFGS on the spring energy (tension-only springs as in the free solve)."""
     N = net.n_particles
@@ -216,7 +359,12 @@ def solve_pinned(net, X0: np.ndarray, inc: np.ndarray, pinned: np.ndarray, gtol:
         Y = np.zeros((N, 3))
         Y[:, :2] = Q
         E, g = energy_and_grad(Y.ravel(), I, J, L, kL, N, sl)
-        return E, g.reshape(N, 3)[free, :2].ravel()
+        g = g.reshape(N, 3)
+        if order is not None:
+            Eo, Go = order_energy(order, Q, s)
+            E += Eo
+            g[:, :2] += Go
+        return E, g[free, :2].ravel()
     r = minimize(fun, P[free].ravel(), jac=True, method="L-BFGS-B",
                  options={"maxiter": maxiter, "maxcor": 20, "gtol": gtol, "ftol": 1e-15, "maxfun": 2 * maxiter})
     out = X0.copy()
@@ -389,16 +537,23 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
     pinned[nodes] = True
     solves = []
     skip = ring_rounds(net.graph)
+    # a round of fans on chain loops is not judged for compression: its stitches slide and bunch on
+    # their loops (N20), a compliance the network lacks -- as a ring round's do on the ring
+    skip_c = skip | loop_rounds(net)
+    # fan contact (physics.md §7.3): consecutive fan stitch tops keep their angular order
+    k_course = float(load_sim_config()["k_course"] if config is None else config["k_course"])
+    order = order_pairs(net, emb, inc, k_course * bc["order_stiffness"])
 
     def solve(s: float, start: np.ndarray | None, s_start: float):
         X0 = c + (Z - c) * s if start is None else c + (start - c) * (s / s_start)
         X0[nodes] = c + (T - c) * s
-        Y, E, ok, it = solve_pinned(net, X0, inc, pinned, bc["gtol"])
+        Y, E, ok, it = solve_pinned(net, X0, inc, pinned, bc["gtol"], order=order, s=s)
         rs = round_strains(net, Y, inc)
         judged = {r: v for r, v in rs.items() if r not in skip}
+        judged_c = {r: v for r, v in rs.items() if r not in skip_c}
         rec = {"s": s, "Y": Y, "E": E, "converged": ok, "iters": it, "rounds": rs,
-               "compression": _compression(judged), "stretch": _stretch(judged),
-               "pull": pin_pull(net, Y, inc, nodes, T, c)}
+               "compression": _compression(judged_c), "stretch": _stretch(judged),
+               "pull": pin_pull(net, Y, inc, nodes, T, c, order, s)}
         solves.append(rec)
         return rec
 

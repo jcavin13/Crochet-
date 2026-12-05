@@ -77,6 +77,50 @@ export function findSpines(g: Graph, w: ArrayLike<number>, h: ArrayLike<number>,
 }
 
 /**
+ * Branches (SPEC_NOTES N21): a spine whose base is a node of an earlier spine (a return stitch or
+ * chain of an arm, or the last stitch of the branch before it at the same junction), and after which
+ * that spine's tree goes on (its root has a return stitch later than the spine's last node: the work
+ * comes back to the arm), is a *branch* of that spine; spines linked this way form a tree whose root is a spine with no such parent. Every
+ * spine of a tree is laid out in its root's frame: a branch leaves its base at ±BRANCH_ANGLE from its
+ * parent's stem direction, towards the parent's tip — the j-th branch of the tree (in working order)
+ * on side (−1)^j, as the snowflake template draws it — its own layout (N5) turned by that angle about
+ * its base. The angle is off the spine of the tree that the work comes back to after the branch (an
+ * arm; not the branch before it at the same junction, whose last stitch the next branch starts from). `rootOf[k]`: the root of spine k; `pos[r]`: root r's tree, node → [s, t] in r's frame
+ * (an arm alone: its own layout, unchanged).
+ */
+export function spineTrees(spines: Spine[]): { rootOf: Int32Array; pos: Map<number, Map<number, [number, number]>> } {
+  const rootOf = new Int32Array(spines.length);
+  const ang = new Float64Array(spines.length);
+  const pos = new Map<number, Map<number, [number, number]>>();
+  const count = new Map<number, number>();
+  spines.forEach((sp, k) => {
+    let a = -1;
+    for (let q = k - 1; q >= 0; q--) if (spines[q].pos.has(sp.base)) { a = q; break; }
+    // a branch returns to its tree: the root's return row goes on after it
+    const last = sp.nodes[sp.nodes.length - 1];
+    if (a >= 0 && !spines[rootOf[a]].ret.some((x) => x > last)) a = -1;
+    if (a < 0) { rootOf[k] = k; ang[k] = 0; pos.set(k, new Map(sp.pos)); return; }
+    const r = rootOf[a];
+    const tree = pos.get(r)!;
+    const o = tree.get(sp.base)!;
+    const j = count.get(r) ?? 0;
+    count.set(r, j + 1);
+    // the angle is off the spine the work comes back to (an arm, not the branch before at the junction)
+    let par = r;
+    for (let q = k - 1; q >= 0; q--) if (rootOf[q] === r && spines[q].ret.some((x) => x > last)) { par = q; break; }
+    const phi = ang[par] + (j % 2 === 0 ? 1 : -1) * BRANCH_ANGLE;
+    const c = dcos(phi), sn = dsin(phi);
+    rootOf[k] = r; ang[k] = phi;
+    for (const x of sp.nodes) {
+      if (tree.has(x)) continue;
+      const [s_, t_] = sp.pos.get(x)!;
+      tree.set(x, [o[0] + s_ * c - t_ * sn, o[1] + s_ * sn + t_ * c]);
+    }
+  });
+  return { rootOf, pos };
+}
+
+/**
  * The point of a leaf (N17 tip rule): a spine whose chains a later round works into on their other
  * side, whose tip loop closes on the first return stitch r (worked into the last stem chain q), with no
  * picots and nothing worked into its tip chains. The two sides meet round the point with only the tip

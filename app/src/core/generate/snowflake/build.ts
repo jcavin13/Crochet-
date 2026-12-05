@@ -438,6 +438,13 @@ export function armStretch(arm: Pick<ArmSpec, 'tip' | 'back'>, params: ParamSet)
 /** Groups of the arm round (round r): an arm's `sc … sc` worked into one place, or a lone sc; first/last stitch ids. */
 export function armGroups(g: Graph, r: number): { first: number; last: number }[] {
   const rd = g.rounds[r];
+  // a frame (`sc in next picot, ch 17` round the tips) is not the arm round: step back to the
+  // round it joins, whose arms' tips it is worked into
+  if (r > 0 && rd && rd.first >= 0) {
+    const st: number[] = [];
+    for (let i = rd.first; i <= rd.last; i++) if (g.nodes[i].into.length && g.nodes[i].type !== 'slst' && g.nodes[i].type !== 'ch') st.push(i);
+    if (st.length && st.every((i) => g.nodes[i].into.some((a) => 'node' in a && g.nodes[a.node].type === 'picot' && g.nodes[a.node].round === r - 1))) return armGroups(g, r - 1);
+  }
   const ids: number[] = [];
   for (let i = rd.first; i <= rd.last; i++) {
     const nd = g.nodes[i];

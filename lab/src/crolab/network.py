@@ -27,7 +27,7 @@ import numpy as np
 
 from .graph import Graph
 from .params import StitchParams, load_sim_config, select_set
-from .spine import arm_bases, find_leaves, find_pointed_loops, find_spines
+from .spine import arm_bases, find_leaves, find_pointed_loops, find_spines, spine_trees
 
 COURSE, WALE, SHEAR, BEND_COURSE, BEND_WALE = range(5)
 KIND_NAMES = ("course", "wale", "shear", "bend_course", "bend_wale")
@@ -369,6 +369,9 @@ DEFAULT_VARIANT = "metric"
 
 #: N18: the fewest counting stitches in one chain space that make a fan standing on its loop
 FAN_ON_LOOP = 3
+#: N20: the fewest stitches in a fan that opens as a sector (a scallop); a granny's `3 dc in next ch-1 sp`
+#: is a block of its mesh
+FAN_SECTOR_MIN = 5
 
 
 def build_network(pattern: dict, params: StitchParams | None = None, config: dict | None = None,
@@ -435,6 +438,14 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
         # N17: a leg into the other side of a leaf chain, into a leaf's return stitch or into its base
         return p in leaf_legs.get(i, ())
     standing = {v for lf in leaves for v in spines[lf.spine].pos}
+    # N21: so do the branched arms of a round worked round a centre (a spine and its branches -- a
+    # tree of more than one spine -- stand out from the arm's base; `(sc, <arm>, sc) in same sp`:
+    # the closing sc is the opening sc's neighbour)
+    tree_root, _ = spine_trees(spines)
+    for si, sp in enumerate(spines):
+        r = tree_root[si]
+        if g.rounds[g.nodes[sp.stem[0]]["round"]]["kind"] == "round" and any(x == r and j != r for j, x in enumerate(tree_root)):
+            standing.update(sp.pos)
     # N18: a fan on a chain loop -- at least FAN_ON_LOOP counting stitches worked into one chain space
     # (into the space or a chain of it) -- stands on its chain
     loop_of = np.full(n, -1, dtype=np.int64)
@@ -446,6 +457,65 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
         if g.counts_as_stitch(i):
             for k in {int(loop_of[p]) for p in anchors[i] if p < n and loop_of[p] >= 0}:
                 on_loop[k] = on_loop.get(k, 0) + 1
+    # N20: the fan as a strip -- an annular sector (at most a half circle), the loop's chains on the
+    # inner arc and the stitch tops on the outer arc, both spread by their widths in working order
+    fan_top: dict[tuple[int, int], float] = {}   # (stitch, space) -> fraction of the outer arc
+    fan_bot = np.full(n, np.nan)                  # chain -> fraction of the inner arc
+    fan_arc: dict[int, tuple[float, float]] = {}  # space -> (Ct, Cb)
+    pack_f = np.ones(n)                           # fan stitch -> its fan's packing (outer arc / widths)
+    if metric:
+        cand: list[tuple[int, list[int]]] = []
+        for k, sp in enumerate(g.spaces):
+            if sp["kind"] != "chsp" or not sp["chains"] or g.rounds[sp["round"]]["kind"] == "row":  # rows: N8 outline
+                continue
+            # worked into the space (`in next sp`), not into its chains one by one (`dc in each ch`)
+            M = [i for i in range(n) if g.counts_as_stitch(i)
+                 and any("space" in a and a["space"] == k for a in g.nodes[i]["into"])]
+            if len(M) < FAN_SECTOR_MIN or len(M) <= len(sp["chains"]):  # filled stitch for chain: along its chain (N18)
+                continue
+            # a shell with chains at its middle (`(3 dc, ch 3, 3 dc) in next sp`) opens round a corner:
+            # only a solid fan (no chain between its stitches) is a strip
+            if any(g.nodes[x]["type"] == "ch" for q in range(len(M) - 1) for x in range(M[q] + 1, M[q + 1])):
+                continue
+            cand.append((k, M))
+        for k, M in cand:
+            sp = g.spaces[k]
+            Ct = 0.0
+            for i in M:
+                Ct += float(w_eff[i])
+            Cb = 0.0
+            for c in sp["chains"]:
+                Cb += float(w[c])
+            cum = 0.0
+            for i in M:
+                fan_top[(i, k)] = (cum + 0.5 * float(w_eff[i])) / Ct
+                cum += float(w_eff[i])
+            cum = 0.0
+            for c in sp["chains"]:
+                fan_bot[c] = (cum + 0.5 * float(w[c])) / Cb
+                cum += float(w[c])
+            fan_arc[k] = (Ct, Cb)
+            alpha = min((Ct - Cb) / float(h[M[0]]), math.pi)
+            f = min(1.0, ((Cb / alpha + float(h[M[0]])) * alpha) / Ct) if alpha > 0 else 1.0
+            if f < 1:
+                for i in M:
+                    pack_f[i] = min(pack_f[i], f)
+
+    def fan_cell(i: int, c: int) -> float:
+        k = int(loop_of[c])
+        Ct, Cb = fan_arc[k]
+        x = fan_top[(i, k)] - fan_bot[c]
+        hh, dC = float(h[i]), Ct - Cb
+        if dC <= 1e-9 * Ct:
+            return math.sqrt(hh * hh + (x * Ct) * (x * Ct))
+        alpha = min(dC / hh, math.pi)
+        rb = Cb / alpha
+        rt = rb + hh
+        return math.sqrt(hh * hh + 4 * rt * rb * math.sin(0.5 * alpha * x) ** 2)
+
+    def packed_leg(i: int, p: int) -> bool:
+        # a stitch worked into a packed fan stitch stands on it and shears against its packed neighbours
+        return metric and p < n and pack_f[p] < 1 and g.counts_as_stitch(i)
     cg = course_groups(g, w, w_eff, h, cfg, params, standing)
     ref = Reference(g, anchors, cg, n) if metric else None
     G = cg.group
@@ -468,6 +538,8 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
             elif (metric and p < n and loop_of[p] >= 0 and g.counts_as_stitch(i)
                   and on_loop.get(int(loop_of[p]), 0) >= FAN_ON_LOOP):
                 L = h[i]   # N18: a stitch of a fan on a chain loop stands on its chain
+            elif packed_leg(i, p):
+                L = h[i]   # N20: it stands on a packed fan stitch
             else:
                 L = ref.cell(i, p, h[i]) if (metric and ref.has(i, p)) else h[i]
             gen.append((i, p, L, kw * s_wale[i], WALE))
@@ -475,11 +547,20 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
         if metric and not g.counts_as_stitch(i):
             continue  # slip stitches lie flat in the fabric: no column, no shear (N3)
         for a in anchors[i]:
+            if (metric and a < n and chsp_chain[a] and loop_of[a] >= 0
+                    and on_loop.get(int(loop_of[a]), 0) >= FAN_ON_LOOP and (i, int(loop_of[a])) in fan_top):
+                # N20: a fan stitch shears against the chains either side of its own (not N4's slack loop)
+                for nb in (a - 1, a + 1):
+                    if 0 <= nb < n and nb != i and loop_of[nb] == loop_of[a]:
+                        gen.append((i, nb, fan_cell(i, nb), ks * s_wale[i], SHEAR))
+                continue
             if a >= n or (metric and chsp_chain[a]):
                 continue  # a stitch worked into a slack loop does not shear against it (N4)
             for nb in (a - 1, a + 1):
                 if 0 <= nb < n and prounds[nb] == prounds[a] and nb != i and not (metric and (tch_chain[nb] or chsp_chain[nb])):
-                    if metric and ref.has(i, a) and G[nb] == G[a] and not leaf_leg(i, a):
+                    if packed_leg(i, a):
+                        L = math.hypot(h[i], Lc(a, nb) * (max(pack_f[a], pack_f[nb]) if pack_f[nb] < 1 else 1.0))
+                    elif metric and ref.has(i, a) and G[nb] == G[a] and not leaf_leg(i, a):
                         L = ref.cell(i, nb, h[i])
                     else:
                         L = math.hypot(h[i], Lc(a, nb))
@@ -525,19 +606,22 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
     # between two nodes of one spine takes its rest length from the spine's flat reference layout,
     # and the course bends along the stem and along the return row get course stiffness
     if spines:
+        # N21: a spine and its branches are one tree, laid out in the root's frame (spine_trees); the
+        # return row of a spine runs on past the branches worked from it
+        root_of, tpos = spine_trees(spines)
         owner: dict[int, int] = {}
         stem: set[int] = set()
         ret: set[int] = set()
         for si, sp in enumerate(spines):
             for v in sp.pos:
-                owner[v] = si
+                owner[v] = root_of[si]
             stem.update(sp.stem)
             ret.update(sp.ret)
         for idx, (a, b, L, k, t) in enumerate(gen):
             sa, sb = owner.get(a), owner.get(b)
             if sa is None or sa != sb:
                 continue
-            pa, pb = spines[sa].pos[a], spines[sa].pos[b]
+            pa, pb = tpos[sa][a], tpos[sa][b]
             L = math.hypot(pa[0] - pb[0], pa[1] - pb[1])
             if t == BEND_COURSE:
                 lo = min(a, b)
@@ -545,6 +629,16 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
                 if all(v in stem for v in trip) or all(v in ret for v in trip):
                     k = kc * min(s_course[v] for v in trip)
             gen[idx] = (a, b, L, k, t)
+        for si, sp in enumerate(spines):
+            r = root_of[si]
+            if not any(k != si and x == r and spines[k].base > sp.base for k, x in enumerate(root_of)):
+                continue
+            for q in range(len(sp.ret) - 1):
+                a, b = sp.ret[q], sp.ret[q + 1]
+                if b - a <= 1 or owner.get(a) != r or owner.get(b) != r:
+                    continue
+                pa, pb = tpos[r][a], tpos[r][b]
+                gen.append((a, b, math.hypot(pa[0] - pb[0], pa[1] - pb[1]), kc * min(s_course[a], s_course[b]), COURSE))
 
     # N17: a leaf is a strip of fabric on both sides of its midrib: every spring between two nodes
     # of one leaf (its spine, base and leaf stitches) takes its rest length from the leaf layout, and
@@ -586,6 +680,35 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
             if t == BEND_COURSE:
                 lo = min(a, b)
                 k = kc * min(s_course[v] for v in (lo, lo + 1, lo + 2))
+            gen[idx] = (a, b, L, k, t)
+
+    # N20: a fan's tops lie on the outer arc of its sector; a fan that would open past a half circle
+    # packs its stitches onto the arc it has (Cb + pi h): course springs and bends along the fan
+    # (consecutive stitches of one fan) take that arc's spacing and chords
+    if fan_arc:
+        fan_of = np.full(n, -1, dtype=np.int64)
+        for (i, k) in fan_top:
+            fan_of[i] = k if fan_of[i] == -1 else -2
+        for idx, (a, b, L, k, t) in enumerate(gen):
+            if t not in (COURSE, BEND_COURSE):
+                continue
+            lo, hi = min(a, b), max(a, b)
+            if hi >= n:
+                continue
+            fk = int(fan_of[lo])
+            if fk < 0 or any(int(fan_of[v]) != fk for v in range(lo + 1, hi + 1)):
+                continue
+            Ct, Cb = fan_arc[fk]
+            hh = float(h[lo])
+            alpha = min((Ct - Cb) / hh, math.pi)
+            if not alpha > 0:
+                continue
+            rt = Cb / alpha + hh
+            f = min(1.0, (rt * alpha) / Ct)
+            arc = 0.0
+            for v in range(lo, hi):
+                arc += Lc(v, v + 1) * f
+            L = arc if t == COURSE else 2 * rt * math.sin(min(arc / (2 * rt), math.pi / 2))
             gen[idx] = (a, b, L, k, t)
 
     best: dict[tuple[int, int], int] = {}

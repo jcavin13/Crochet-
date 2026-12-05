@@ -16,7 +16,7 @@ import { simConfig as defaultConfig, type SimConfig } from '../params';
 import { countsAsStitch, roundNodeIds, type Network } from './network';
 import { applyRigid, fitRigid, placeRigid, type Rigid } from './project';
 import { roundLayers } from './layers';
-import type { Spine } from './spine';
+import { spineTrees, type Spine } from './spine';
 
 const TAU = 2 * Math.PI;
 
@@ -128,6 +128,8 @@ function circleLayout(net: Network, inc: Uint8Array, P: Float64Array, placed: Ui
   const spinesOf = new Map<number, typeof net.spines>();
   // a spine opening a spiral round has its base in the round before: keyed by its first stem chain
   for (const sp of net.spines) { const r = g.nodes[sp.stem[0]].round; if (!spinesOf.has(r)) spinesOf.set(r, []); spinesOf.get(r)!.push(sp); }
+  const trees = spineTrees(net.spines);
+  const rootFrame = new Map<number, { o: [number, number]; uv: [[number, number], [number, number]] }>();
   const loopsOf = new Map<number, typeof net.pointedLoops>();
   for (const pl of net.pointedLoops) { const r = g.nodes[pl.base].round; if (!loopsOf.has(r)) loopsOf.set(r, []); loopsOf.get(r)!.push(pl); }
   const dev = new Float64Array(n);
@@ -215,8 +217,19 @@ function circleLayout(net: Network, inc: Uint8Array, P: Float64Array, placed: Ui
       const rise = row ? Math.max(0, row.r - row.rho) : 0;
       const th = (i: number) => phi + sigma * TAU * uOf(i);
       // E3a chain loops of this round: taut between their feet (length fit, physics.md §7.1)
-      for (const sp of g.spaces) {
-        if (sp.kind !== 'chsp' || sp.round !== r || !sp.chains.length) continue;
+      const loopsE3a: { chains: number[] }[] = g.spaces.filter((sp) => sp.kind === 'chsp' && sp.round === r && sp.chains.length);
+      // … and so are the bare chains of a frame: a run of chains (no chain space) between two
+      // stitches stood out from a spine's tip (N21, E4)
+      const inSp = new Set(loopsE3a.flatMap((sp) => sp.chains));
+      for (let k = 0; k < nodes.length; k++) {
+        const c0 = nodes[k];
+        if (g.nodes[c0].type !== 'ch' || inSp.has(c0) || !leafy.has(c0 - 1)) continue;
+        const run = [c0];
+        while (k + run.length < nodes.length && nodes[k + run.length] === run[run.length - 1] + 1 && g.nodes[nodes[k + run.length]].type === 'ch' && !inSp.has(nodes[k + run.length])) run.push(nodes[k + run.length]);
+        if (run.length >= 2 && leafy.has(run[run.length - 1] + 1)) loopsE3a.push({ chains: run });
+        k += run.length - 1;
+      }
+      for (const sp of loopsE3a) {
         const ch = sp.chains.filter((c) => nodeset.has(c));
         if (!ch.length || cg.c[ch[0]] <= 0) continue;
         const a = sp.chains[0] - 1, b = sp.chains[sp.chains.length - 1] + 1;
@@ -306,12 +319,33 @@ function circleLayout(net: Network, inc: Uint8Array, P: Float64Array, placed: Ui
     if (isRound(key)) {
       for (const sp of spinesOf.get(key) ?? []) {
         if (!placed[sp.base]) continue;
-        const o: [number, number] = [P[2 * sp.base], P[2 * sp.base + 1]];
-        const [u, v] = frame(o);
+        // N21: a branch is drawn in its tree's frame (its root's), at its angle off the arm
+        const si = net.spines.indexOf(sp), root = trees.rootOf[si];
+        const branch = root !== si && rootFrame.has(root);
+        const o: [number, number] = branch ? rootFrame.get(root)!.o : [P[2 * sp.base], P[2 * sp.base + 1]];
+        const [u, v] = branch ? rootFrame.get(root)!.uv : frame(o);
+        if (!branch) rootFrame.set(si, { o, uv: [u, v] });
+        const lay = branch ? trees.pos.get(root)! : sp.pos;
         for (const x of sp.nodes) {
-          if (!inc[x]) continue;
-          const [s_, t_] = sp.pos.get(x)!;
+          if (!inc[x] || (branch && x === sp.base)) continue;
+          const [s_, t_] = lay.get(x)!;
           P[2 * x] = o[0] + s_ * u[0] + t_ * v[0]; P[2 * x + 1] = o[1] + s_ * u[1] + t_ * v[1]; placed[x] = 1;
+        }
+        // a spine's tip (its turning chain, picots) made between its last stem chain and its
+        // return: carried on beyond the stem's end, and a later round worked into it (a frame)
+        // stands out from where it is drawn (as from a leaf, E4b)
+        const tipX = spineTip(net, sp, nodeset);
+        if (tipX.length && sp.stem.length) {
+          const q = sp.stem[sp.stem.length - 1];
+          const q0 = sp.stem.length > 1 ? sp.stem[sp.stem.length - 2] : sp.base;
+          let dx = P[2 * q] - P[2 * q0], dy = P[2 * q + 1] - P[2 * q0 + 1];
+          const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
+          let c = 0, wPrev = net.width[q];
+          for (const x of tipX) {
+            c += 0.5 * (wPrev + net.width[x]); wPrev = net.width[x];
+            P[2 * x] = P[2 * q] + c * dx; P[2 * x + 1] = P[2 * q + 1] + c * dy; placed[x] = 1;
+          }
+          for (const x of [...sp.nodes, ...tipX]) if (inc[x] && x !== sp.base) { dev[x] = Math.sqrt(P[2 * x] * P[2 * x] + P[2 * x + 1] * P[2 * x + 1]) - R0; onLeaf.add(x); }
         }
         const k = leaves.index.get(sp);
         if (k !== undefined) {
@@ -1198,6 +1232,8 @@ export interface BlockingConfig {
   s_min: number; s_max: number; compression_tol: number; t1: number; t2: number; fold_tol: number; search_steps: number; gtol: number;
   /** the pins are taut when they pull outward with this strain of a chain each (natural size, §7.3) */
   taut_strain: number;
+  /** fan contact stiffness, relative to a course spring of the pair's widths (physics.md §7.3) */
+  order_stiffness: number;
 }
 
 export function blockingConfig(config: SimConfig = defaultConfig): BlockingConfig {
@@ -1207,7 +1243,7 @@ export function blockingConfig(config: SimConfig = defaultConfig): BlockingConfi
     deep_relief: b.deep_relief ?? 0.35, boundary_bins: b.boundary_bins ?? 1440,
     s_min: b.s_min ?? 0.85, s_max: b.s_max ?? 1.35, compression_tol: b.compression_tol ?? 0.10, t1: b.t1 ?? 0.10, t2: b.t2 ?? 0.20,
     fold_tol: b.fold_tol ?? 0.20, search_steps: b.search_steps ?? 6, gtol: b.gtol ?? 1e-5,
-    taut_strain: b.taut_strain ?? 0.02,
+    taut_strain: b.taut_strain ?? 0.02, order_stiffness: b.order_stiffness ?? 10,
   };
 }
 
@@ -1277,6 +1313,20 @@ export function selectPins(net: Network, emb: Embedding, mode: PinMode = 'auto',
       done = true;
     }
   }
+  if (!done && emb.kind === 'circle') {
+    // a frame (N21): an outer round worked only into the tips of spines is pinned at those stitches
+    const arm = new Set<number>();
+    for (const sp of net.spines) {
+      for (const x of sp.pos.keys()) arm.add(x);
+      if (sp.stem.length && sp.ret.length) for (let x = sp.stem[sp.stem.length - 1] + 1; x < sp.ret[0]; x++) arm.add(x);
+    }
+    const st = B.filter((i) => net.graph.nodes[i].type !== 'ch' && net.graph.nodes[i].type !== 'slst');
+    if (arm.size && st.length >= 3 && st.every((i) => net.anchors[i].some((a) => arm.has(a)))) {
+      const d = wrapAngle(ang(st[1]) - ang(st[0]));
+      groups.push([st, d < 0 ? -1 : 1]);
+      repeats = st.length; sym = true; done = true;
+    }
+  }
   if (!done) {
     const rbar = mean(rr);
     const npins = Math.trunc(Math.min(64, Math.max(8, Math.floor((TAU * rbar) / spacing + 0.5))));
@@ -1325,3 +1375,12 @@ export function selectPins(net: Network, emb: Embedding, mode: PinMode = 'auto',
 }
 
 export { stitchNodes as embeddingStitchNodes };
+
+/** Nodes of a spine's own round made between its last stem chain and its return that no spine
+ * position covers (a turning chain left out of the stem, picots at the tip). */
+function spineTip(net: Network, sp: Spine, nodeset: Set<number>): number[] {
+  if (!sp.stem.length || !sp.ret.length) return [];
+  const own = new Set(sp.nodes), out: number[] = [];
+  for (let x = sp.stem[sp.stem.length - 1] + 1; x < sp.ret[0]; x++) if (nodeset.has(x) && !own.has(x) && !sp.pos.has(x)) out.push(x);
+  return out;
+}

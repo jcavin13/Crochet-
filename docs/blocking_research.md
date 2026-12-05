@@ -609,3 +609,65 @@ Not done this round (designs only): fan shears with an ordering/contact term (ro
 picot rosette, point star look as in round 3); snowflake branch presets (the arm grouping lives in
 `core/generate/snowflake`, another stream's code); the designer motif/doily presets; the mat's
 ring round.
+
+## 13. Eighth pass (2026-12-05, round 5): fans on loops as strips, contact, branch trees, frames
+
+Compared with the round-4 sim (00902cf) on all 96 patterns of `data/corpus/**` and `spec/fixtures/**`
+(blocked from the reference embedding, `blockFlat`): 81 blocks flat / 9 firm pinning / 6 will not
+(was 82 / 8 / 6). Networks changed on 30 patterns, embeddings and pins only where the network did.
+The guard-rails are unchanged: teaching cup (61 %), ruffle doily (fold 42 %), hyperbolic plane, sc
+cone and sc sphere "will not block flat". Sheet: `docs/feedback/2026-12-05-blocked-round5-before-after.jpg`.
+
+What changed and why:
+- **Fans on chain loops (SPEC_NOTES N20).** A scallop of ≥ 5 stitches worked into a loop, more
+  stitches than chains, no chain in its middle, is drawn as an annular sector: its stitches shear
+  onto the loop chains either side of their own (rest lengths from the sector), the fan's own course
+  is packed onto the outer arc when it would open past a half circle, and the round worked into a
+  packed fan stands on it. Contact/order energy in both block solvers (physics.md §7.3): consecutive
+  tops round a fan keep their working order about the midpoint of their bases (k = 10·k_course/w̄,
+  `blocking.order_stiffness`). Loop rounds (every stitch a fan stitch, N18 count) are not judged
+  for compression: pinned, their scallops crowd side by side, which the course springs read as
+  compression (rosette-6's Rnd 4: 12 % before the exemption).
+  - *Rejected:* fans as any ≥ 3 stitches in a space ("dc in each ch" included: point star Rnd 2
+    15 % too full); a 1:1 filled loop as a fan (`15 dc in next ch-15 sp`: star-16 needed a 33 %
+    stretch — that loop lies along its chain); granny clusters (`3 dc in ch-1 sp`) as fans (the
+    bordered granny 2x2 relaxed curling in the lab record); shells with a middle chain as fans (the
+    random snowflakes' template fit fell to 61/80, arm bases 9 % out); ordering about each base
+    separately (point star Rnd 2 folded, 23 %); fans in a contiguous run (`*8 sc in next ch-5 sp*`)
+    left to N18 — that kept the trefoil and medallion flat but sent the antimacassar to firm 16 %
+    and drew rosette-8's edge as a straight-sided star.
+- **Arm trees (N21) and frames (E4, pins).** A branch is laid out in its arm's frame at ±50°, the
+  arm's return row runs on past its branches, and branched arms stand off the round (the closing sc
+  was 51° round the circle from the opening sc: every arm leaned into a pinwheel). The framed star's
+  tip chain and picot are drawn beyond the stem (they were on the round's circle, the frame sc
+  inherited that radius), its bare frame chains are fitted like loops, and an outer round worked only
+  into spine tips is pinned at those stitches (it was pinned at 8 even angles between 6 tips).
+  `armGroups` (designer) steps back from a frame round to the arm round it joins. Unbranched arms
+  keep their course coordinate (standing them cost the template fit 5/80).
+
+Verdict changes (3):
+- `vintage-beeton-doyley-trefoil-3`: blocks flat 1.5 % → firm pinning 10.7 % (Rnd 3, `2 tr in each
+  st` over the three 12-tr lobes, is pressed: the lobes are now strips packed on their arcs, and the
+  doubling round worked into them is 11 % too full at the natural size 0.966). Plausible — a trefoil
+  centre doubled in one round is full — but within 1 % of t1.
+- `vintage-priscilla-star-medallion-8`: blocks flat 2.0 % → firm pinning 12.7 % (Rnd 3, 64 dc over
+  the eight `8 sc in next ch-5 sp` petals, 13 % too full at 0.963). **Probably wrong**: the petals
+  around a ring make an ordinary round of 64 sc, which in the hand lies flat; the sector packs each
+  petal's tops as though it were alone on its loop. Contiguous fans need a model where the round,
+  not the loop, sets the arc (tried and rejected above for its side effects).
+- `branched_snowflake` (fixture): firm pinning 13.1 % → blocks flat 3.4 % at 0.85 (its branches no
+  longer pull the arms into a pinwheel; N21).
+
+Target pieces (TypeScript, the lab matches within the reference tolerances):
+- rosette-8: firm 10.9 % (Rnd 3, s 0.736) → firm 11.8 % (Rnd 7 pressed, s 0.983, crossings 1 %);
+  a lobed flower with the scallop tips at the pins — the lobes are smooth, not crisp scallops.
+  Still 1.8 % from t1: it stays out of numeric fixtures (the verdict is compared).
+- picot rosette: 0.4 % at 0.792 → 0.6 % at 0.708, six symmetric round lobes, no pinwheel.
+- point star: 0.6 % at 0.932 → 0 % at 0.972; the shells stand on their arms (pins at the points
+  and valleys), but Rnd 2 crosses 17 % of its segments (fold line 20 %: a knife edge).
+- rosette-6: 1.2 % at 0.737 → 0 % at 0.908 (Rnd 4 a loop round).
+- White mat: unchanged (1.7 % at 0.746) — the second leaf tier is still smeared and the centre ring
+  still bunches (items not reached this round).
+- Snowflakes (generated "Branched arms" / "Framed star"): straight radial arms with branches both
+  sides, blocks flat (0.972 / 0.767). The framed star's arms bend near their bases: its 17-ch frame
+  sides are shorter than the arms allow, so the pins (taut frame) compress them.

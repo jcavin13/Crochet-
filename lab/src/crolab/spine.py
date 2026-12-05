@@ -241,6 +241,51 @@ def _layout(g, sp: Spine, w, h, w_ch: float, Lc) -> None:
         run += 1
 
 
+def spine_trees(spines: list[Spine]) -> tuple[list[int], dict[int, dict[int, tuple[float, float]]]]:
+    """N21 (TypeScript `spineTrees`): a spine whose base lies on an earlier spine, and whose root's
+    return row goes on after it, is a branch of that tree; every spine of a tree is laid out in its
+    root's frame: a branch leaves its base at +-BRANCH_ANGLE (alternating, the j-th of its root
+    +1 for even j) off the spine the work comes back to. Returns (root_of, pos[root] -> node -> (s, t))."""
+    root_of = [0] * len(spines)
+    ang = [0.0] * len(spines)
+    pos: dict[int, dict[int, tuple[float, float]]] = {}
+    count: dict[int, int] = {}
+    for k, sp in enumerate(spines):
+        a = -1
+        for q in range(k - 1, -1, -1):
+            if sp.base in spines[q].pos:
+                a = q
+                break
+        last = sp.nodes[-1]
+        if a >= 0 and not any(x > last for x in spines[root_of[a]].ret):
+            a = -1
+        if a < 0:
+            root_of[k] = k
+            ang[k] = 0.0
+            pos[k] = dict(sp.pos)
+            continue
+        r = root_of[a]
+        tree = pos[r]
+        o = tree[sp.base]
+        j = count.get(r, 0)
+        count[r] = j + 1
+        par = r
+        for q in range(k - 1, -1, -1):
+            if root_of[q] == r and any(x > last for x in spines[q].ret):
+                par = q
+                break
+        phi = ang[par] + (1 if j % 2 == 0 else -1) * BRANCH_ANGLE
+        c, sn = math.cos(phi), math.sin(phi)
+        root_of[k] = r
+        ang[k] = phi
+        for x in sp.nodes:
+            if x in tree:
+                continue
+            s_, t_ = sp.pos[x]
+            tree[x] = (o[0] + s_ * c - t_ * sn, o[1] + s_ * sn + t_ * c)
+    return root_of, pos
+
+
 # ------------------------------------------------------------------------------------------
 # N6: pointed loops (`ch >= 4, picot(s), ch >= 4` off one stitch, nothing worked into them)
 # ------------------------------------------------------------------------------------------

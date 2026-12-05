@@ -380,6 +380,45 @@ b (before: a alone, half a stitch off): the stitch stands midway between their t
 reference cell to each, like the two legs of a decrease. Networks changed: the Clark coaster doily,
 the Irish doily, gap_flower (the corpus' only `between` legs).
 
+**N20 — a scallop on a chain loop is a strip of fabric (an annular sector).** (2026-12-05, round 5.)
+For a chain space (not in a row: rows keep their N8 outline) with M ≥ `FAN_SECTOR_MIN` = 5 counting
+stitches worked into the space itself (a granny's `3 dc in next ch-1 sp` is a block of its mesh: with
+3 the bordered granny 2x2 relaxed curling in the lab record) (`in next sp`; `dc in each ch` is not a fan), more stitches than the
+space has chains (a loop filled stitch for chain, `15 dc in next ch-15 sp`, lies along its chain as
+a foundation does: N18 only) and no chain between them (a shell with a chain at its middle,
+`(3 dc, ch 3, 3 dc) in next sp`, opens round a corner, its halves apart): the fan is drawn as an
+annular sector, its chains on the inner arc (Cb = Σ w of the chains) and its tops on the outer arc
+(Ct = Σ w_eff of the stitches), each spread by its width in working order (fractions
+x_top(i), x_bot(c)); opening angle α = min((Ct − Cb)/h, π), inner radius r_b = Cb/α, outer
+r_t = r_b + h. (a) Every fan stitch shears onto the chains either side of its own leg chain a
+(a ± 1, same loop) with rest length √(h² + 4·r_t·r_b·sin²(α·(x_top − x_bot)/2)) (h·x·Ct when
+Ct ≈ Cb) and stiffness k_shear·s_wale, instead of N4's slack-loop skip — the fan's order along its
+loop is held, so it cannot swing over its neighbour. (b) Packing f = min(1, r_t·α/Ct) (the outer arc
+over the stitches' widths, < 1 when α hits π): course and course-bend springs whose ends lie in one
+fan take f × their rest length (the arc Σ Lc·f, or for a bend the chord 2·r_t·sin(min(arc/2r_t, π/2))).
+(c) A counting stitch worked into a packed fan stitch (f < 1) takes wale h on that leg and shears
+against its neighbours with √(h² + (Lc·max f)²). The loop chains stay tension-only. Networks changed:
+every pattern with such a fan (28 corpus/fixture patterns: rosette-8, picot rosette, petal rosette,
+trefoil, the star medallion, antimacassar circle, …; of the reference fixtures `vintage_rosette_8`
+and `vintage_petal_rosette_6`); granny squares and projects, shells with a middle chain, every row
+piece and every 1:1 filled loop are unchanged (`docs/blocking_research.md` §13).
+
+**N21 — an arm and its branches are one tree.** (2026-12-05, round 5.) `spineTrees` /
+`spine_trees`: a spine whose base lies on an earlier spine, and whose root's return row goes on after
+the branch, is a branch of that root's tree; every spine of a tree is laid out in the root's frame, a
+branch leaving its base at ±`BRANCH_ANGLE` (50°), the j-th branch of a root +50° for even j, −50° for
+odd, off the spine the work comes back to. Network: (a) every spring between two nodes of one tree
+takes its rest length from the tree layout (N5 per tree, not per spine: a branch's springs to its
+arm used to come from two unrelated frames); (b) the return row of a spine with branches runs on
+past them — a course spring between consecutive return stitches the branches separate, length from
+the tree layout, k = k_course·min s_course; (c) the spines of a branched tree in a closed round are
+*standing* (course coordinate 0 in `courseGroups`, as N17's leaves): the closing sc of
+`(sc, <arm>, sc) in same sp` is the opening sc's neighbour on the round, not a whole arm's length
+round it (it was given 51° of the round, which turned every arm into a pinwheel). Unbranched arms
+keep their old course coordinate: making them standing moved the generated snowflakes' template fit
+from ≥ 64/80 to 61/80. Embedding E4 draws a branch in its root's frame. Networks changed: the
+branched snowflakes (generated "Branched arms", "Framed star", `branched_snowflake.cro`).
+
 **N5 addendum — a counting turning chain among return stitches.** (2026-12-05.) `ch 6, dc in 4th ch
 from hook (skipped ch count as dc, sp)` (corner-to-corner) makes the counting top a return stitch on
 the same chain as the first dc; the spine layout put both on one spot (four zero-length course

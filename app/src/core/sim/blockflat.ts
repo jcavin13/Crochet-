@@ -10,7 +10,7 @@
  */
 import { simConfig as defaultConfig, type SimConfig } from '../params';
 import { Lbfgs, now as clock, springEnergy, type SpringSet } from './lbfgs';
-import { COURSE, WALE, countsAsStitch, type Network } from './network';
+import { COURSE, FAN_ON_LOOP, WALE, countsAsStitch, type Network } from './network';
 import { blockingConfig, pinRound, pinTargets, referenceEmbedding, segCross, selectPins, travelNodes, type Embedding, type PinMode, type Pins } from './embedding';
 
 /** setupFlatBlock's error when the reference embedding leaves the piece undrawn or unpinned. */
@@ -77,6 +77,129 @@ export function ringRounds(net: Network): Set<number> {
     const st: number[] = [];
     for (let i = rd.first; i >= 0 && i <= rd.last; i++) if (countsAsStitch(g.nodes[i])) st.push(i);
     if (st.length && st.every((i) => g.nodes[i].into.some((a) => 'space' in a && g.spaces[a.space].kind === 'ring'))) out.add(r);
+  });
+  return out;
+}
+
+/**
+ * Fan contact (physics.md §7.3, 2026-12-05). Pairs of consecutive stitch tops (a, b) of a round, at
+ * least one of them a stitch of a fan on a chain loop (N18: FAN_ON_LOOP counting stitches worked
+ * into one chain space) or worked into one, with their bases (first anchors) p, q. About the midpoint m of their
+ * bases the reference embedding turns from a's top to b's in the round's direction σ (the sign of its
+ * angular sweep about the centre); the blocked solves keep that order: a fan's cells cannot turn
+ * inside out, a fan cannot swing over its neighbour or curl past its own loop. Pieces drawn on
+ * circles only.
+ */
+export interface OrderPairs { a: Int32Array; b: Int32Array; p: Int32Array; q: Int32Array; sigma: Float64Array; rho: Float64Array; k: Float64Array }
+
+/** Stitches of fans on chain loops (N20): counting stitches worked into a chain space that holds >= FAN_ON_LOOP of them, more than its chains. */
+export function fanStitches(net: Network): Set<number> {
+  const g = net.graph, n = net.nNodes;
+  const members = new Map<number, number[]>();
+  for (let i = 0; i < n; i++) {
+    if (!countsAsStitch(g.nodes[i])) continue;
+    const ks = new Set<number>();
+    for (const a of g.nodes[i].into) if ('space' in a && g.spaces[a.space].kind === 'chsp' && g.spaces[a.space].chains.length) ks.add(a.space);
+    for (const k of ks) { if (!members.has(k)) members.set(k, []); members.get(k)!.push(i); }
+  }
+  const out = new Set<number>();
+  // fuller than its loop (N20): a loop filled stitch for chain lies along its chain
+  for (const [k, m] of members) if (m.length >= FAN_ON_LOOP && m.length > g.spaces[k].chains.length) for (const i of m) out.add(i);
+  return out;
+}
+
+const turn = (P: ArrayLike<number>, a: number, b: number, p: number, q: number, sg: number, st = 2) => {
+  const mx = 0.5 * (P[st * p] + P[st * q]), my = 0.5 * (P[st * p + 1] + P[st * q + 1]);
+  const ux = P[st * a] - mx, uy = P[st * a + 1] - my, vx = P[st * b] - mx, vy = P[st * b + 1] - my;
+  return Math.atan2(sg * (ux * vy - uy * vx), ux * vx + uy * vy);
+};
+
+export function orderPairs(net: Network, emb: Embedding, inc: Uint8Array, kOrder: number): OrderPairs {
+  const g = net.graph, n = net.nNodes;
+  const A: number[] = [], B: number[] = [], Pa: number[] = [], Qb: number[] = [], S: number[] = [], R: number[] = [], K: number[] = [];
+  const done = (): OrderPairs => ({ a: Int32Array.from(A), b: Int32Array.from(B), p: Int32Array.from(Pa), q: Int32Array.from(Qb), sigma: Float64Array.from(S), rho: Float64Array.from(R), k: Float64Array.from(K) });
+  if (emb.kind !== 'circle' || net.project || !(kOrder > 0)) return done();
+  const fans = fanStitches(net);
+  if (!fans.size) return done();
+  const near = (i: number) => fans.has(i) || net.anchors[i].some((p) => fans.has(p));
+  const trav = travelNodes(g);
+  const arm = new Set<number>();
+  for (const sp of net.spines) for (const x of sp.pos.keys()) arm.add(x);
+  for (const pl of net.pointedLoops) for (const x of pl.pos.keys()) arm.add(x);
+  const P = emb.P, [cx, cy] = emb.centre;
+  const ang = (i: number) => Math.atan2(P[2 * i + 1] - cy, P[2 * i] - cx);
+  g.rounds.forEach((rd) => {
+    if (rd.first < 0) return;
+    const st: number[] = [];
+    for (let i = rd.first; i <= rd.last && i < n; i++) {
+      if (inc[i] && countsAsStitch(g.nodes[i]) && !trav.has(i) && !arm.has(i) && net.anchors[i].length && inc[net.anchors[i][0]]) st.push(i);
+    }
+    if (st.length < 3 || !st.some(near)) return;
+    let tot = 0;
+    for (let q = 0; q + 1 < st.length; q++) {
+      let d = ang(st[q + 1]) - ang(st[q]);
+      d -= 2 * Math.PI * Math.round(d / (2 * Math.PI));
+      tot += d;
+    }
+    const sigma = tot < 0 ? -1 : 1;
+    for (let q = 0; q < st.length; q++) {
+      const a = st[q], b = st[(q + 1) % st.length];
+      if (!(near(a) || near(b))) continue;
+      const m1 = net.anchors[a][0], m2 = net.anchors[b][0];
+      if (turn(P, a, b, m1, m2, sigma) > 0) {
+        A.push(a); B.push(b); Pa.push(m1); Qb.push(m2); S.push(sigma);
+        const mx = 0.5 * (P[2 * m1] + P[2 * m2]), my = 0.5 * (P[2 * m1 + 1] + P[2 * m2 + 1]);
+        R.push(0.5 * (Math.sqrt((P[2 * a] - mx) ** 2 + (P[2 * a + 1] - my) ** 2) + Math.sqrt((P[2 * b] - mx) ** 2 + (P[2 * b + 1] - my) ** 2)));
+        K.push(kOrder / (0.5 * (net.width[a] + net.width[b])));
+      }
+    }
+  });
+  return done();
+}
+
+/**
+ * The contact energy of `orderPairs` at pin-out size s, added to its gradient G ([stride·N]):
+ * ½·k·(s·ρ·θ)² for a pair turned back past its neighbour (σ·θ < 0, θ the angle from a's top to b's
+ * about the midpoint of their bases, ρ the pair's mean reference distance from it), 0 otherwise — a
+ * course spring's stiffness (times order_stiffness) on the arc it is turned back.
+ */
+export function orderEnergy(op: OrderPairs, X: ArrayLike<number>, G: Float64Array, s: number, stride = 3): number {
+  let E = 0;
+  for (let k = 0; k < op.a.length; k++) {
+    const a = op.a[k], b = op.b[k], p = op.p[k], q = op.q[k], sg = op.sigma[k];
+    const mx = 0.5 * (X[stride * p] + X[stride * q]), my = 0.5 * (X[stride * p + 1] + X[stride * q + 1]);
+    const ux = X[stride * a] - mx, uy = X[stride * a + 1] - my;
+    const vx = X[stride * b] - mx, vy = X[stride * b + 1] - my;
+    const th = Math.atan2(sg * (ux * vy - uy * vx), ux * vx + uy * vy);
+    if (!(th < 0)) continue;
+    const r = s * op.rho[k];
+    const kk = op.k[k] * r * r;
+    E += 0.5 * kk * th * th;
+    const u2 = ux * ux + uy * uy, v2 = vx * vx + vy * vy;
+    if (u2 < 1e-24 || v2 < 1e-24) continue;
+    const f = kk * th * sg;
+    // dθ/du = −σ(−u_y, u_x)/|u|², dθ/dv = σ(−v_y, v_x)/|v|², dθ/dm = −(dθ/du + dθ/dv), m = (p + q)/2
+    const gux = f * (uy / u2), guy = f * (-ux / u2), gvx = f * (-vy / v2), gvy = f * (vx / v2);
+    G[stride * a] += gux; G[stride * a + 1] += guy;
+    G[stride * b] += gvx; G[stride * b + 1] += gvy;
+    const gmx = -0.5 * (gux + gvx), gmy = -0.5 * (guy + gvy);
+    G[stride * p] += gmx; G[stride * p + 1] += gmy;
+    G[stride * q] += gmx; G[stride * q + 1] += gmy;
+  }
+  return E;
+}
+
+/** Rounds whose counting stitches (travel stitches left out) are all stitches of fans on chain loops (N20). */
+export function loopRounds(net: Network): Set<number> {
+  const g = net.graph;
+  const fans = fanStitches(net);
+  const trav = travelNodes(g);
+  const out = new Set<number>();
+  if (!fans.size) return out;
+  g.rounds.forEach((rd, r) => {
+    const st: number[] = [];
+    for (let i = rd.first; i >= 0 && i <= rd.last; i++) if (countsAsStitch(g.nodes[i]) && !trav.has(i)) st.push(i);
+    if (st.length && st.every((i) => fans.has(i))) out.add(r);
   });
   return out;
 }
@@ -240,6 +363,9 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
   const pinned = new Uint8Array(N);
   for (const i of nodes) pinned[i] = 1;
   const skip = ringRounds(net);
+  // a round of fans on chain loops is not judged for compression: its stitches slide and bunch on
+  // their loops (N20), a compliance the network lacks — as a ring round's do on the ring
+  const skipC = new Set([...skip, ...loopRounds(net)]);
   // springs among included particles
   const sel: number[] = [];
   for (let q = 0; q < net.m; q++) if (inc[net.I[q]] && inc[net.J[q]]) sel.push(q);
@@ -257,9 +383,13 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
     for (let p = 0; p < N; p++) { Y3[3 * p] = base[2 * p]; Y3[3 * p + 1] = base[2 * p + 1]; Y3[3 * p + 2] = 0; }
     free.forEach((p, q) => { Y3[3 * p] = x[2 * q]; Y3[3 * p + 1] = x[2 * q + 1]; });
   };
+  // fan contact (physics.md §7.3): consecutive fan stitch tops keep their angular order
+  const order = orderPairs(net, emb, inc, config.k_course * bc.order_stiffness);
+  let sNow = 1;
   const fg = (x: Float64Array, g: Float64Array) => {
     load(x);
-    const E = springEnergy(springs, Y3, G3);
+    let E = springEnergy(springs, Y3, G3);
+    if (order.a.length) E += orderEnergy(order, Y3, G3, sNow);
     free.forEach((p, q) => { g[2 * q] = G3[3 * p]; g[2 * q + 1] = G3[3 * p + 1]; });
     return E;
   };
@@ -281,6 +411,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
   const planned = 3 + 2 * bc.search_steps;
 
   const startSolve = (s: number, start: Float64Array | null, sStart: number, then: (r: SolveRec) => void) => {
+    sNow = s;
     base = new Float64Array(2 * N);
     for (let p = 0; p < N; p++) {
       if (!inc[p]) continue;
@@ -309,7 +440,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
     const rounds = roundStrains(net, Y, inc);
     const rec: SolveRec = {
       s, Y, converged: opt.status === 'converged' || opt.gnorm <= 10 * bc.gtol, iters: opt.iter, ms: clock() - t,
-      rounds, compression: worst(rounds, skip, -1), stretch: worst(rounds, skip, 1), pull,
+      rounds, compression: worst(rounds, skipC, -1), stretch: worst(rounds, skip, 1), pull,
     };
     solves.push(rec);
     then(rec);
