@@ -1,0 +1,15 @@
+# Vintage transcription (public domain). Verbatim source: sources/vintage-irish-rosette-6.txt
+title: Rosette of the lace Figure 26, Rounds 1-4 (Designs and Instructions for Irish Crochet Lace)
+terms: US
+yarn: fine thread, "No. 60 or 70"
+hook: not stated
+params: thread-10_1.5mm
+source: Designs and Instructions for Irish Crochet Lace, T. Buettner & Co., Chicago and New York, 1910, p. 19, Figure 26 (Internet Archive designsinstructi00buet, PDF p. 25)
+license: Public domain (published 1910)
+notes: The rosette of the lace Figure 26 ("of older Irish origin"), a six-lobed rosette with six long loops; the lace joins the rosettes to six-leaf sprays, finishes the top with a straight edge and the bottom with "a plain row of double crochet, with intervals of little loops" (not transcribed: the joining is not described). Faithful subset: Rounds 1-4. Not transcribed: "finish the same with two rows of double crochet over the six loops thus formed" (no stitch count, NOTATION_FEEDBACK V6). Terminology: the book uses the Irish-crochet names, double = US sc, treble = US dc (as in the Priscilla books of the same years); translated to US names. Editorial choices: (1) "Make a thick ring by crocheting 24 double over the same": a padding ring (thread wound into a ring and covered with 24 doubles), written as a magic ring with 24 sc (NOTATION_FEEDBACK V7/M6: no padding ring); the ring's bulk is lost, which is why the analysis calls Round 2 a ruffle (48 dc on a 24-sc ring with no padding to fill it). The join at the end of Round 1 is supplied. (2) Round 2 "48 treble into the 24 double, join" = 2 dc in each sc. (3) Round 3 "3 chain, 3 double into the next 3 stitches, * 5 chain, 3 double, 1 treble into the next four stitches, 2 chain, 1 treble, 3 double into the next 4 stitches of ring, repeat from * 5 times more": the 3 chain count as the first treble (the treble of the 6th lobe, closed by the join); the 6th repeat ends with its treble, 2 chain and the join into the starting chain, so the round is the printed 6 lobes (36 sc, 12 dc, 6 five-chain and 6 two-chain spaces). (4) Round 4 "chain 16 and join with one double into the 2 chain, between the two treble of preceding row": six loops of 16 chain, each closed by one sc into the next 2-chain space; the round opens with its first loop (`ch 16 (loop)`), standing on the join of Round 3. confidence: low (the padding ring is approximated, the edge rows over the loops are not transcribed)
+notation: 2
+Rnd 1: mr, 24 sc in ring, join. (24)
+Rnd 2: 2 dc in same st, 2 dc in each st around, join. (48)
+Rnd 3: ch 3 (counts as dc), sc in next 3 sts, *ch 5, sc in next 3 sts, dc in next st, ch 2, dc in next st, sc in next 3 sts* x5, ch 5, sc in next 3 sts, dc in next st, ch 2, join. (36 sc, 12 dc, 6 ch-5 sps, 6 ch-2 sps)
+Rnd 4: ch 16 (loop), sc in next ch-2 sp, *ch 16, sc in next ch-2 sp* x5. (6, 6 ch-16 sps)
+Fasten off.

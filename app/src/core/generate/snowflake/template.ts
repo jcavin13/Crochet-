@@ -60,6 +60,7 @@ export function snowflakeTemplateSvg(res: Pick<SnowflakeResult, 'shape' | 'spec'
     + (sh.minorTipR ? ring(sh.minorTipR, '0.6 1.2') : '')
     + `<circle cx="0" cy="0" r="0.8" fill="#000"/>`
     + outline
+    + (sh.frame ?? []).map((sg) => `<line class="frame" x1="${f(sg.a.x)}" y1="${f(sg.a.y)}" x2="${f(sg.b.x)}" y2="${f(sg.b.y)}" stroke="#111" stroke-width="0.3"/>`).join('')
     + sh.pins.map((p) => pinMark(p.p.x, p.p.y, p.kind)).join('');
   const cm = (mm: number) => (mm / 10).toFixed(1);
   return frame({

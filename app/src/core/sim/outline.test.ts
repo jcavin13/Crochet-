@@ -13,7 +13,7 @@ import { DEFAULT_SPEC, designBlanket, edgeFit, ROUND_STYLES, STITCH_PATTERNS } f
 import { buildNetwork, networkEnergy, networkMetric, simulate } from '.';
 import { regionShape } from './regions';
 import { detectPolygon } from '../flatness/corners';
-import { outlinePins } from './outline';
+import { outlinePins, polygonRuns } from './outline';
 
 const spec = fileURLToPath(new URL('../../../../spec/', import.meta.url));
 const corpus = fileURLToPath(new URL('../../../../data/corpus/', import.meta.url));
@@ -172,13 +172,30 @@ describe('polygons from the centre (N10)', () => {
   const P = paramsFor(compile('title: t\nRnd 1: mr, 6 sc in ring. (6)\n'));
   it('no canonical fixture or snowflake has an outline; in the corpus only what the shared corner detector calls a polygon', () => {
     const dirs = [spec + 'fixtures/', spec + 'fixtures/extra/', corpus];
-    const polys: string[] = [];
+    const polys: string[] = [], rows: string[] = [], lace: string[] = [];
     for (const d of dirs) {
       for (const f of readdirSync(d).filter((x) => x.endsWith('.cro'))) {
         const p = compile(readFileSync(d + f, 'utf8'));
         const o = buildNetwork(p, paramsFor(p)).outline;
         if (f === 'blanket_border.cro') { expect(o?.K, f).toBe(4); continue; }
         if (p.graph.shape) { expect(o?.K, f).toBe(p.graph.shape.n); continue; }
+        // a corpus piece in rows from a foundation chain (vintage-clark-popcorn-belt, batch 5), or whose
+        // first row is begun on its own chains (N8a, batch 5's other row pieces), is laid out as rows
+        // (N8): its outline has no corners and every round after the first is a row
+        if (d === corpus && p.graph.rounds.every((r) => r.kind !== 'round') && o) {
+          expect(o.K, f).toBe(0);
+          expect(o.roundKind.slice(1).every((k) => k === 'row'), f).toBe(true);
+          rows.push(f);
+          continue;
+        }
+        // the detector's polygon with a single cornered round (POLY_MIN_RUN) is lace to the sim: no
+        // outline (vintage-lady-star-5, batch 5: its petal round under the star round is no squaring
+        // round; as a pentagon outline it was sent to "folds")
+        if (d === corpus && detectPolygon(p.graph) && !p.graph.shape && !polygonRuns(p.graph, new Float64Array(p.graph.nodes.length), buildNetwork(p, paramsFor(p)).height)) {
+          expect(o, f).toBeNull();
+          lace.push(f);
+          continue;
+        }
         if (d === corpus && detectPolygon(p.graph)) { expect(o?.K, f).toBe(detectPolygon(p.graph)!.n); polys.push(f); continue; }
         expect(o, f).toBeNull();
       }
@@ -186,6 +203,11 @@ describe('polygons from the centre (N10)', () => {
     // (vintage-beeton-doyley-picot-rosette-6, a rosette of ch-11 loops, is a circle to the shared
     // corner detector: core/flatness's polygon.test.ts)
     expect(polys).toEqual(['granny-square-motif.cro', 'hexagon-motif-6.cro']);
+    expect(rows.sort()).toEqual([
+      'vintage-clark-popcorn-belt.cro', 'vintage-dillmont-cluster-stitch.cro', 'vintage-kerzman-scallop-edging.cro',
+      'vintage-kerzman-shell-stitch.cro', 'vintage-kirchmaier-filet-insertion.cro',
+    ]);
+    expect(lace).toEqual(['vintage-lady-star-5.cro']);
   });
   // (the generated mitred square ends in a 2-sc-corner round, which core/flatness's detector does not call a polygon)
   const shapes: Record<string, number> = { 'granny-square': 4, 'solid-square': 4, hexagon: 6, octagon: 8 };

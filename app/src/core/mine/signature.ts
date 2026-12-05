@@ -78,7 +78,8 @@ export interface RoundSig {
 
 /* ------------------------------------------------------------------ height classes */
 
-const SHORT = new Set(['sc', 'hdc', 'slst', 'esc', 'ch']);
+// rsc (crab stitch) is a short stitch: a reversed sc round reads as a short band, not a tall one
+const SHORT = new Set(['sc', 'hdc', 'slst', 'esc', 'ch', 'rsc']);
 const TALL_ORDER = ['slst', 'sc', 'hdc', 'dc', 'tr', 'dtr', 'trtr', 'qtr'];
 
 /** Height class of an element base ("dc", "tr3cl", "dc3tog", "puff3", "pc5", "sc:blo"). */
@@ -112,7 +113,9 @@ function intoOf(e: Elem, own?: number): { into: Into; len: number; key: string }
   const l = e.legs[0];
   if (!l) return { into: '?', len: 0, key: '?' };
   if (l.tl === 'ring') return { into: 'ring', len: 0, key: 'ring' };
-  if (own !== undefined && l.round === own) return { into: 'own', len: 0, key: 'own' };
+  // only a plain chain of this round is a point's chain: a stitch into a stitch made earlier in the
+  // round ("sc in last dc", notation 3.13) is worked into a stitch
+  if (own !== undefined && l.round === own && l.tl === 'ch') return { into: 'own', len: 0, key: 'own' };
   if (l.sub >= 0) return { into: 'ch', len: l.size, key: `${l.round}:${l.pos}:${l.sub}` };
   if (l.tl.startsWith('sp')) return { into: 'sp', len: l.size, key: `${l.round}:${l.pos}` };
   if (l.tl.startsWith('picot')) return { into: 'picot', len: 0, key: `${l.round}:${l.pos}` };

@@ -253,6 +253,8 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
    * fan belongs to (not a fan's first or last stitch: those are its valleys)
    */
   const fanTops = new Map<number, Map<number, number>>();
+  /** R5 (v0.4.1) a chain space made on a point (the ch-1 round a leaf's tip): where it sits */
+  const spAtPoint = new Map<number, number>();
 
   /** v0.4 circle rule for one round (spec/flatness.md v0.4, "The circle rule, recalibrated"). */
   function circleFit(ri: number, st: Node[], magicStart: boolean) {
@@ -277,6 +279,8 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
       const t = graph.nodes[a.node];
       if (!t || t.round === ri || !pointOf.has(t.id)) continue;
       if (t.type === 'ch' ? a.part !== 'base' : !!a.part) continue;
+      // a stitch between two stitches is on the point only when both are on it
+      if (a.between !== undefined && pointOf.get(a.between) !== pointOf.get(t.id)) continue;
       onPoint.set(n.id, t.id);
       perPoint.set(pointOf.get(t.id)!, (perPoint.get(pointOf.get(t.id)!) ?? 0) + 1);
     }
@@ -352,7 +356,7 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
         const t = graph.nodes[a.node];
         if (!t || t.round === ri) continue;
         // a stitch joining a point sits where it is worked into the point (R5, v0.4.1)
-        if (onPoint.has(n.id)) { bases.push(pointR.get(t.id)!); continue; }
+        if (onPoint.has(n.id)) { bases.push(a.between !== undefined ? (pointR.get(t.id)! + pointR.get(a.between)!) / 2 : pointR.get(t.id)!); continue; }
         if (ringOfChain.has(t.id) && !a.part) { bases.push((graph.spaces[ringOfChain.get(t.id)!].chains.length * wch) / TAU); continue; }
         // (v0.4.1) a picot is a small loop closed at the top of its round's stitches: a stitch worked
         // through it sits there, not out on the round's chain loops
@@ -361,7 +365,9 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
         const o = outl.get(t.round);
         if (o) {
           bases.push(o.Rc); onTops.set(t.round, (onTops.get(t.round) ?? 0) + 1);
-          const f = fanTops.get(t.round)?.get(t.id);
+          // a stitch between two stitches follows a fan when either of them is inside it
+          const ft = fanTops.get(t.round);
+          const f = ft?.get(t.id) ?? (a.between !== undefined ? ft?.get(a.between) : undefined);
           if (f !== undefined) { let fs = followed.get(t.round); if (!fs) followed.set(t.round, (fs = new Set())); fs.add(f); }
         }
       }
@@ -467,6 +473,26 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
         if (pointOf.has(a.node)) { pointOf.set(id, pointOf.get(a.node)!); pointR.set(id, pointR.get(a.node)!); }
       }
     }
+    // R5 (v0.4.1) a slip stitch worked onto a point (into one of its chains, either side, or on one of
+    // its stitches) takes the place of what it is worked into: a later stitch worked into it ("sc in
+    // the sl st at the point of the leaf") is out on the point
+    {
+      const R = graph.rounds[ri];
+      for (let id = R.first; id >= 0 && id <= R.last; id++) {
+        const m = graph.nodes[id];
+        const a = m.type === 'slst' ? m.into[0] : undefined;
+        if (!a || !('node' in a) || a.between !== undefined || !pointOf.has(a.node)) continue;
+        if (graph.nodes[a.node].type === 'ch' ? a.part && a.part !== 'base' : !!a.part) continue;
+        pointOf.set(id, pointOf.get(a.node)!); pointR.set(id, pointR.get(a.node)!);
+      }
+      // a chain space made on a point — its chains between two nodes of this round on one point (the
+      // ch 1 round a leaf's tip) — is out there: a later stitch worked into it sits at their mean place
+      for (const s of own) {
+        const b = s.chains[0] - 1, f = s.chains[s.chains.length - 1] + 1;
+        if (b < R.first || f > R.last || !pointOf.has(b) || pointOf.get(b) !== pointOf.get(f)) continue;
+        spAtPoint.set(s.id, (pointR.get(b)! + pointR.get(f)!) / 2);
+      }
+    }
     if (packW > 0 && c > needMax * (1 + tol) && cMin / needMax - 1 <= tolB) packedTops.add(ri);
     const top = o.Rc;
     const L = own.length ? mean(Ls) : 0;
@@ -477,6 +503,8 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
   }
   /** where the stitches worked into chain space `s` sit: m of them spread along the loop (spec v0.4 R1) */
   function loopRadius(s: number, m: number): number {
+    const at = spAtPoint.get(s);
+    if (at !== undefined) return at;
     const info = spInfo.get(s);
     if (!info) return loop4.get(graph.spaces[s]?.round ?? -1) ?? NaN;
     return info.top + loopRise(info.L, info.d, m);

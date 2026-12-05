@@ -490,3 +490,318 @@ turned the same way (a slight pinwheel), and Rnd 4's ch-2 spaces between the fan
 - Cone star: Rnd 2's five-dc groups zigzag between the leaf bases.
 - Point star: the Rnd 5 shells (7 stitches on a ch-5 loop) are still crowded in the valleys between
   points — those wales are 1–2.3 h from N1's fan-on-loop cells (pre-existing, not a leaf rule).
+
+## 11. Sixth pass (2026-12-05): absorbed fullness, the v0.4.1 floor, fans on loops (N18), leaf points
+
+Baseline: commit 12d704c's sim (`app/src/core/sim`, `features/sim`, the lab mirror) against the
+working tree, both on the current notation/graph (other streams change those concurrently), every
+pattern of `data/corpus/**` and `spec/fixtures/**` (93). **No verdict changed** (82 blocks flat, 7
+firm pinning, 6 will not: teaching cup, ruffle doily, hyperbolic plane, cone, sphere, picot_wheel);
+no threshold moved. Sheet: `docs/feedback/2026-12-05-blocked-round3-before-after.jpg`.
+
+### Rosette-8: the straight-edged star (absorbed fullness)
+
+Cause: Rnd 3 is +20.4 % over-full by the count rule (v0.4.1 "flat after blocking"), and its course
+compression in the plane hardly depends on s (11.1 % at 0.70, 10.1 % at 1.03, 9.6 % at 1.10). The
+search took the smallest s with C ≤ 0.10, 1.03, pulling the whole piece out 18 % beyond its natural
+size to shave one point off Rnd 3: the scalloped loops of the edge were drawn into straight spokes.
+The hyperbolic plane has the same flat response (C 10–12 %), but its edge is analytically ruffle
+(+126 %); rosette-8's edge (Rnd 12) is flat. Rule (physics.md §7.3): s* = s_n also when C(s_n) ≤ t2,
+the compressed round is not the pinned round, and the pinned round is not ruffle or flat-after-
+blocking; that fullness counts in needed (firm pinning, reason `full`). Rosette-8: firm 11.9 % at s
+1.03 → firm 10.9 % at 0.736. Its edge is no longer a straight star, but it is not yet a clean
+scalloped doily: at its natural size the fans and loops crowd and overlap (worst judged crossing
+6.3 → 8.5 %; the test bound is 0.6·fold_tol). It is pinned at its floor (bound "min").
+
+### P7: lace pinned at the 0.85 minimum (v0.4.1 floor)
+
+Swapping the E2 radii for `CircleFit.rho` (v0.4.1) was tried and rejected: it overshoots — mesh-wheel
+and wheel-mesh "will not" (s 1.31/1.30), rosette-6 and rosette-8 "will not" (27 %, 33 %), layered
+rose folds. Lowering s_min was rejected: lace natural sizes (0.61–0.85) overlap the cups' (0.57–0.65);
+s_min 0.6 lets the cone through at 15 % and picot_wheel goes firm; 0.4 makes the cup firm 18 %.
+Adopted: the bisection floor is s_min·min(1, ρ_fit/ρ_drawn) of the pinned round — the cups, cone,
+sphere and hyperbolic plane have ρ_fit = ρ_drawn (floor 0.85 as before), lace 0.62–0.82. Pieces that
+were clamped at 0.85 and now pin at their natural size: star-16 0.756, Irish 0.775, rosette-6 0.737,
+picot rosette 0.792, star medallion 0.821, cosy rosette 0.82, plate 0.844, petal-5 0.837, puff star
+0.842, white wheel 0.845, tall_star 0.749; still at their (lower) floor: antimacassar 0.739, flower-4
+0.574, mat-leaves fixture 0.737, joined_petals 0.67, gap_flower 0.764, pointed_leaves 0.764.
+
+### Fans on loops (SPEC_NOTES N18)
+
+N1 gave a stitch worked into a chain loop the cell to its chain on the loop's circle: wale L/h
+1.0–2.3 on the point star's Rnd 5 shells, 1.1–3.4 on the picot rosette's Rnd 4, 1.0–1.45 on
+rosette-8. Rule: a fan (≥ 3 counting stitches in one chain space) stands on its chain, wale h. With
+every stitch in a space (threshold 1 or 2) the random-snowflake template fit fell to 58/80 (the
+suite asks ≥ 64): their `(sc, ch 3, sc) in next sp` pairs reached shorter than the template; with 3
+it is unchanged. Results: point star natural 0.972 → 0.932 (8.4 % worst crossing unchanged), picot
+rosette 2.7 % at 0.85 (min) → 0.4 % at its natural 0.792, loop-rose 2.7 % at 1.027 → 0.3 % at
+0.984, layered rose worst crossing 8.6 → 5.1 %. Networks changed: 49 of 93 patterns (every one with
+such a fan); of the reference fixtures only `vintage_cone_star_7` (s 0.876 → 0.875).
+
+Tried and dropped (diff kept in the research notes, not in the tree): shear springs from a fan's
+stitches onto their loop's chains, as rectangles (√(h² + pitch²)) and as annular sectors. Visually
+the fans became proper strips and scallops (rosette-8 at 0.85 a scalloped flower, rosette-6's
+petals real), but the fold metric failed at the fan junctions and at small s — rosette-6 folds
+21.5–33.8 %, point star 25.5–27.7 %, flower-4 22.9 %, petal-5 and rosette-4 firm ~10.4 % — because
+fans that curl more than a half circle have nothing (no contact) to stop them overlapping.
+
+### Leaf points (tip rule, SPEC_NOTES N17, physics.md E4b)
+
+The leaf layout stood the last stitch of each side square at (s_q, ±h), ~9 mm apart, joined round
+the point by a 1.7 mm `ch 1`: blunt leaves, and the chain held the mat out. Now they lean in by φ,
+cos φ = W_tip/2h (79° on thread 10), in the network layout and E4b alike. Only the 1888 mat's 16
+leaves qualify in the corpus (the others' points are worked into or carry picots). Mat: 1.1 % at
+0.85 (min) → 1.7 % at its natural 0.746; leaves visibly pointed. Its worst judged crossing rose 6.7 →
+13.3 % (Rnd 1, the ring round, which is reported, not judged as a fold; the judged rounds' figures in
+the corpus report). Embedding and pins changed only for the mat (and its fixture) and the White tidy
+(its outline embedding reads the changed wale rest lengths).
+
+### Layers in the viewer
+
+Display only (`features/sim/topology.ts`): in the blocked state each E2L tier behind the front one
+is drawn half a mean stitch width further from the camera per tier, and the rounds a tier in front
+covers (mean radius inside the front tiers' extent) are faded 30 % per tier towards the background.
+The mat's second tier of leaves is faded, the border worked round both tiers is not; the layered
+rose's covered petal bases are faded, its outer petals are not.
+
+### What still looks wrong
+
+- Rosette-8: crowded and overlapping at its natural size (fans and loops pile up between the
+  pins); the edge reads as a rounded flower, not yet a crisp scalloped doily — needs fan shears
+  with a contact model.
+- Picot rosette: the six fans are narrower wedges (less sheared than before) but still lean the
+  same way (a slight pinwheel); without fan shears a 12-dc fan has nothing to spread it into a
+  half circle.
+- Point star: Rnd 5 shells still crowd the valleys (crossing 8.5 %, unchanged): N18 removed the
+  slack wales but the shells' spread is the same missing fan shear.
+- Mat: the centre ring round is bunched (not judged); the second-tier leaves lie partly over the
+  first (correct order, now faded).
+- Star-petals and loop-rose: the behind tiers are faded now, but the front tier is still dense.
+
+## 12. Seventh pass (2026-12-05, round 4): rows without an outline, `between`, crab stitch
+
+Compared with the round-3 sim (e4ebcbe) on all 95 patterns: **no verdict changed**. Sheet:
+`docs/feedback/2026-12-05-blocked-round4-before-after.jpg`.
+
+- **Corner-to-corner was drawn as nothing** (`c2c_square_5`: kind "circle", every position NaN, yet
+  "blocks flat" with 0 pins). A piece with no `round`-kind round that the outline cannot lay out is
+  now drawn by E5 (physics.md §7.1: classical MDS of its geodesic distances), and blocking from the
+  reference refuses to give a verdict from an unplaced piece (`NO_LAYOUT`, both sims; the viewer
+  falls back to the grown piece). C2C: 0.0 % at s 1 from NaN → 5.8 % at 0.85 from real positions.
+  Honest read: it is **not** a square of tiles — the start is a rough diamond, and blocked the tiles
+  tangle (worst crossing 17 %, under fold_tol 20 %, so still "blocks flat"). The network joins a
+  tile to its neighbour only at one chain of the ch-3 space and one slip stitch, so it is a chain of
+  hinges; a tile model (grid coordinates per tile from the space each tile is worked into) is the
+  next step.
+- **C2C zero-length springs** (four course springs, the lab's divide-by-zero warnings): the counting
+  turning chain stood on the same spot as the first dc in the spine layout; now one course step
+  further out (SPEC_NOTES N5 addendum).
+- **`between` anchors** (SPEC_NOTES N19): the leg hangs on both stitches, midway. Networks changed:
+  Clark coaster doily (s 0.869 → 0.866), Irish doily (0.775 → 0.771, embedding too), gap_flower.
+- **Crab stitch**: the reference sims derive a round's direction from its anchors, so a `reversed`
+  round already runs backwards (crab-edged square: blocks flat 0.5 % at 1.005, unchanged); the
+  project border corner lists (`project.ts`, `project.py`) now reverse for `reversed` as for
+  `turned`, and the project structure key includes it.
+- **Mat fixture resynced** with the corpus (`vintage_mat_leaves_8.cro`: Row 8's counting `ch 4`):
+  blocks flat 1.0 % at 0.738 (was 1.2 % at 0.737). Kerzman's copy already matched.
+
+Not done this round (designs only): fan shears with an ordering/contact term (rosette-8,
+picot rosette, point star look as in round 3); snowflake branch presets (the arm grouping lives in
+`core/generate/snowflake`, another stream's code); the designer motif/doily presets; the mat's
+ring round.
+
+## 13. Eighth pass (2026-12-05, round 5): fans on loops as strips, contact, branch trees, frames
+
+Compared with the round-4 sim (00902cf) on all 96 patterns of `data/corpus/**` and `spec/fixtures/**`
+(blocked from the reference embedding, `blockFlat`): 81 blocks flat / 9 firm pinning / 6 will not
+(was 82 / 8 / 6). Networks changed on 30 patterns, embeddings and pins only where the network did.
+The guard-rails are unchanged: teaching cup (61 %), ruffle doily (fold 42 %), hyperbolic plane, sc
+cone and sc sphere "will not block flat". Sheet: `docs/feedback/2026-12-05-blocked-round5-before-after.jpg`.
+
+What changed and why:
+- **Fans on chain loops (SPEC_NOTES N20).** A scallop of ≥ 5 stitches worked into a loop, more
+  stitches than chains, no chain in its middle, is drawn as an annular sector: its stitches shear
+  onto the loop chains either side of their own (rest lengths from the sector), the fan's own course
+  is packed onto the outer arc when it would open past a half circle, and the round worked into a
+  packed fan stands on it. Contact/order energy in both block solvers (physics.md §7.3): consecutive
+  tops round a fan keep their working order about the midpoint of their bases (k = 10·k_course/w̄,
+  `blocking.order_stiffness`). Loop rounds (every stitch a fan stitch, N18 count) are not judged
+  for compression: pinned, their scallops crowd side by side, which the course springs read as
+  compression (rosette-6's Rnd 4: 12 % before the exemption).
+  - *Rejected:* fans as any ≥ 3 stitches in a space ("dc in each ch" included: point star Rnd 2
+    15 % too full); a 1:1 filled loop as a fan (`15 dc in next ch-15 sp`: star-16 needed a 33 %
+    stretch — that loop lies along its chain); granny clusters (`3 dc in ch-1 sp`) as fans (the
+    bordered granny 2x2 relaxed curling in the lab record); shells with a middle chain as fans (the
+    random snowflakes' template fit fell to 61/80, arm bases 9 % out); ordering about each base
+    separately (point star Rnd 2 folded, 23 %); fans in a contiguous run (`*8 sc in next ch-5 sp*`)
+    left to N18 — that kept the trefoil and medallion flat but sent the antimacassar to firm 16 %
+    and drew rosette-8's edge as a straight-sided star.
+- **Arm trees (N21) and frames (E4, pins).** A branch is laid out in its arm's frame at ±50°, the
+  arm's return row runs on past its branches, and branched arms stand off the round (the closing sc
+  was 51° round the circle from the opening sc: every arm leaned into a pinwheel). The framed star's
+  tip chain and picot are drawn beyond the stem (they were on the round's circle, the frame sc
+  inherited that radius), its bare frame chains are fitted like loops, and an outer round worked only
+  into spine tips is pinned at those stitches (it was pinned at 8 even angles between 6 tips).
+  `armGroups` (designer) steps back from a frame round to the arm round it joins. Unbranched arms
+  keep their course coordinate (standing them cost the template fit 5/80).
+
+Verdict changes (3):
+- `vintage-beeton-doyley-trefoil-3`: blocks flat 1.5 % → firm pinning 10.7 % (Rnd 3, `2 tr in each
+  st` over the three 12-tr lobes, is pressed: the lobes are now strips packed on their arcs, and the
+  doubling round worked into them is 11 % too full at the natural size 0.966). Plausible — a trefoil
+  centre doubled in one round is full — but within 1 % of t1.
+- `vintage-priscilla-star-medallion-8`: blocks flat 2.0 % → firm pinning 12.7 % (Rnd 3, 64 dc over
+  the eight `8 sc in next ch-5 sp` petals, 13 % too full at 0.963). **Probably wrong**: the petals
+  around a ring make an ordinary round of 64 sc, which in the hand lies flat; the sector packs each
+  petal's tops as though it were alone on its loop. Contiguous fans need a model where the round,
+  not the loop, sets the arc (tried and rejected above for its side effects).
+- `branched_snowflake` (fixture): firm pinning 13.1 % → blocks flat 3.4 % at 0.85 (its branches no
+  longer pull the arms into a pinwheel; N21).
+
+Target pieces (TypeScript, the lab matches within the reference tolerances):
+- rosette-8: firm 10.9 % (Rnd 3, s 0.736) → firm 11.8 % (Rnd 7 pressed, s 0.983, crossings 1 %);
+  a lobed flower with the scallop tips at the pins — the lobes are smooth, not crisp scallops.
+  Still 1.8 % from t1: it stays out of numeric fixtures (the verdict is compared).
+- picot rosette: 0.4 % at 0.792 → 0.6 % at 0.708, six symmetric round lobes, no pinwheel.
+- point star: 0.6 % at 0.932 → 0 % at 0.972; the shells stand on their arms (pins at the points
+  and valleys), but Rnd 2 crosses 17 % of its segments (fold line 20 %: a knife edge).
+- rosette-6: 1.2 % at 0.737 → 0 % at 0.908 (Rnd 4 a loop round).
+- White mat: unchanged (1.7 % at 0.746) — the second leaf tier is still smeared and the centre ring
+  still bunches (items not reached this round).
+- Snowflakes (generated "Branched arms" / "Framed star"): straight radial arms with branches both
+  sides, blocks flat (0.972 / 0.767). The framed star's arms bend near their bases: its 17-ch frame
+  sides are shorter than the arms allow, so the pins (taut frame) compress them.
+
+## 14. Ninth pass (2026-12-05, round 6): side-by-side fans, C2C tiles, spikes, snowflake arms, squares
+
+Compared with the round-5 sim (the start of this round) on the 96 patterns of `data/corpus/**` and
+`spec/fixtures/**` that existed then (blocked from the reference embedding, `blockFlat`): 82 blocks
+flat / 8 firm pinning / 6 will not (was 81 / 9 / 6) — one verdict changed (below). Networks changed on 39
+of them, embeddings and pins on 33 (16 of the network changes are the squares and octagons turned
+upright, N10c: rest lengths are the same up to rounding). Guard-rails unchanged: teaching cup (61 %),
+ruffle doily (fold 42 %), hyperbolic plane, sc cone and sc sphere "will not block flat". Vintage
+corpus batch 5 (11 pieces) was blocked too (listed below; no "before"). Sheet (app Blocked view,
+390 px): `docs/feedback/2026-12-06-blocked-round6-before-after.jpg`.
+
+What changed and why:
+- **Side-by-side fans (SPEC_NOTES N22).** The star medallion's "firm pinning 12.7 %" came from
+  Rnd 5's sixteen fans, each opening as though alone on its loop: packed, they stretched Rnd 4's
+  chains 49 %. A fan whose end stitch touches another fan is capped at its share of the round
+  (2π·Ct/W) plus the turn its end stitch can make against its neighbour (2·asin(w/2h)); a stitch
+  worked alone into a packed fan stitch inherits the packing.
+  - *Rejected:* (A) no packing at all for side-by-side fans — the medallion was pinned at s 1.011
+    against a natural 0.731, rosette-8 went to 18 %; (B) an arbitrary allowance of 0.5 or 1 rad on
+    the share — unstable (rosette-8 16 %, or "will not" at 31 % with 1 rad); (C) the inherited
+    packing alone — the medallion "Rnd 10 stretches 12 %". The derived cap with (C) is what is kept.
+- **Corner-to-corner (N23, E5c).** The C2C tangle had three causes: a tile's posts were anchored
+  upside down (the space's members spread from the turning chain's first chain, the base, not its
+  top), the turning chain was a slack loop, and nothing held a tile square on its base. Tiles now
+  sit on a grid planned from the rows (increase, straight-side and decrease rows), drawn there, with
+  wale h and trapezoid shears; `c2c_square_5` blocks flat at 0.953 with no crossings (was 5.75 % at
+  0.85 with a 17 % crossing tangle), 6×3 and 3×6 rectangles block flat (1.1 % / 0.9 %). The
+  reversal applies only in a piece the chart reads as C2C (an edging whose skipped chains count as a
+  stitch and a space is untouched).
+- **Spikes (N24).** A stitch worked 2 or 3 rounds down was given the wale of an ordinary stitch,
+  which pulled its top down a round or two: the spike doily's rounds zigzagged. Its wale is now as
+  long as its own height plus the stitches it passes; the rounds are smooth. The verdict stays firm
+  (14.2 %, Rnd 4: the spike rounds have no increases — `hdc in next st, hdc in next st 2 rnds below`
+  over 32 — and a flat disc needs them; physical).
+- **Framed snowflake (N25, N26).** Not physical: the arms bent the same for any frame length (ch
+  13–19), because the frame chains are tension-only and never set the size. Two artefacts: (1) the
+  natural-size search went down to the frame round's count-rule floor (s 0.767), below the arms'
+  straight reach, where the arms fit only by twisting the centre round (a web of chain loops) — the
+  pull reads that as taut; (2) Rnd 4 starts `sc in next picot` at the tip of the first arm right
+  after the join at its base, an unwritten travel the network made a 1.8 mm course spring: the first
+  arm folded and the centre slid 8 mm. Now pins on arm tips are never drawn inside the tips' reach
+  (s_lo = median tip/pin radius, at most 1; only for pins on a later round worked into bare arms —
+  leaves, pointed loops and points pinned at their own stitches are excluded: counting the Beeton
+  point rosette's points sent it to "will not" 30 %), and the travel is a
+  slack spring as long as the arm. Arms straight (chord/path ≥ 0.99, ≤ 6° off radial), blocks flat
+  at 0.929; in the designer's flow (template pins) off-axis 3° (was 23–26°). The designer's frame
+  length is not the cause; no change to the generator is needed for the bend.
+- **Polygons (N10 addenda).** The leaf-ring square (squaring Rnd 7, sc edge Rnd 8) had no outline —
+  a polygon of one even round was taken for lace — and was drawn as a circle pinned at 4 points (the
+  lopsided result). A single round on a squaring round the pattern declares (`shape-from:`) is now an outline:
+  square, 31 pins along its edge (undeclared, the rule sent Lady's star-5 to "folds" and was narrowed). `vintage-dillmont-hexagon-6` (turned rounds) failed the vertex check because
+  its first polygon round lists its corners backwards; fixed. Squares and octagons stand on a side.
+
+Verdict changes on the patterns that existed at the start (1):
+- `vintage-priscilla-star-medallion-8`: firm pinning 12.7 % → blocks flat 5.2 % at 0.868 (the lab
+  4.5 %). The fix this round was for (N22).
+- none other. (`pointed_leaves` went to firm 11 % with a first arm-reach floor that counted leaves
+  and pointed loops as arms; it is blocks flat 1.0 % at 0.764 as before now that the floor applies
+  to bare arms only.)
+
+Target pieces (TypeScript; the lab agrees on verdicts and, for the reference fixtures, to 1e-6):
+- Trefoil-3: firm 10.7 % → firm 11.7 % (Rnd 3). **Not fixed.** Rnd 3 doubles a round of tall tr
+  (`2 tr in each st` over three 12-tr lobes): as an annulus it is about 26 % over-full, and the count
+  rule calls it too full as well (V2). It may be right; it is within 2 % of t1 and stays out of
+  numeric fixtures.
+- Rosette-8: firm 11.8 % (Rnd 7) → firm 11.8 % (Rnd 3, s 0.992): lobed with smoother rounds, not a
+  straight-sided star. The scallops are not crisper.
+- Antimacassar: 0.7 % → 1.8 %, flat (the guard against sending it firm holds).
+- Point star: worst crossing 17 % → 6.4 % (Rnd 2), flat.
+- Star petals-8: 4.7 % at 0.85 with 7.1 % crossings → 3.1 % at 0.793 with 5.4 % (N24: its odd rounds
+  go behind the petals into the round two down).
+- White mat: unchanged (1.7 % at 0.746) — the second leaf tier still leans to one side, the ring
+  round still bunches (13 % crossings, a ring round: reported, not judged). Not reached.
+- Star-16: unchanged (4.3 %, 3.4 % crossings in Rnd 2). Not reached.
+- White fringe wheel: ring-round crossings 21.7 % → 30.4 % (a ring round, not judged); Clark coaster
+  Rnd 1 crossings 0 → 9.5 % (a ring round). Both are side effects of N22 on their first rounds.
+- Layered rose square (designer): blocks flat 1.8 %; upright now, but its edge is still wavy: the 16
+  petal junctions of Rnd 7 telegraph through the squaring round, and pinned at s 0.85 (the lower
+  bound: its pins come taut below it) the edge is compressed between corner pins. Stiffer in-plane
+  bending of the polygon rounds smoothed the waves but raised the need to 3.7 % and was not kept.
+- Spike doily: smooth rounds; firm 14.2 % (see above).
+- Picot scallops (designer, new): **not fixed** — the reference draws the junction `sc in next st`
+  between scallops outward (a stretched wale), the pins land on those junctions, and the scallops are
+  pulled straight into a pentagon.
+- Crab square (designer, new): blocks flat 0.7 %, upright square; the reverse-sc corners are a little
+  irregular.
+- `vintage-dillmont-hexagon-6` (batch 5): hexagon outline now; "will not block flat — the edge
+  would have to be pinned out 20 % beyond its natural size (Rnd 6 is too full)" (as a circle at the
+  start of the round: "will not", 28 %). Probably right: the piece is in UK terms (plain stitch = UK
+  dc = US sc), and 3-sc corners add 12 stitches a round where a flat hexagon's edge grows by
+  6·2h·tan 30° ≈ 6.9 h ≈ 7 sc — 1.7 × too many (the flatness rule says "ruffle", +63 %). The
+  engraving shows sides drawn in between the corners; the notched sides between the 6 corner pins
+  are the excess. The 4-round `turned_hexagon` (same rule, 3.3 %) blocks flat with the same notches.
+
+Batch 5 (no before in the survey; checked against the round-5 sim for the point rosette, Lady's star,
+the Irish rosette, the ridged square, the shell stitch and the hexagon: same verdicts): flat — Beeton point rosette-11
+(14 % crossings in its ring round), Clark popcorn belt (rows, N8), Dillmont cluster stitch, Irish
+rosette-6 (14 % crossings in Rnd 2), Kerzman ridged square, Kerzman scallop edging (10 % crossings
+in Row 5; its reference embedding crosses in Rows 2–10, the fold-free test fails), Kirchmaier filet
+insertion, Lady's linked ring-25, Lady's star-5; firm — Kerzman shell stitch (Row 7 stretches 10 %;
+its 3-dc clusters 2 rows down are not N24 spikes — several legs); will not — Dillmont hexagon
+(above). Two intermediate rules of this round sent the point rosette ("Rnd 3 stretches 30 %": its
+points, pinned at their own stitches, counted as arms) and Lady's star-5 ("folds": a petal round
+taken for a squaring round) to "will not"; both rules were narrowed.
+
+### 14.1 Batch 5's notation forms (M3–M7)
+
+The notation round added `spec/fixtures/extra/earlier/{filet_band, hook_loop_edging, turned_hexagon,
+split_legs, unturned_rows}` and restored four corpus files (popcorn belt, filet insertion, scallop
+edging, Dillmont hexagon). Survey at the start of this part (round-6 code): filet band, hook-loop
+edging, split legs flat (E5 / circle); turned hexagon flat 3.3 %; unturned rows **no verdict**
+(rows then a border round: a circle layout with no pins); popcorn belt, filet insertion flat;
+scallop edging flat, but its reference crossed in Rows 2–10 (the fold-free test failed); Dillmont
+hexagon "will not" (above).
+
+* N8a (SPEC_NOTES): a first row begun on its own chains (M3a/M3b/M4) is laid out as N8 rows on those
+  chains. Filet band, filet insertion and the Dillmont cluster stitch are now straight rows (were
+  wavy E5 layouts); unturned rows has its rectangle and border (K 4), blocks flat 0.6 %.
+* N8b: a row worked only into chain spaces (the edgings' scallop rows) centres each run over its
+  space and draws a fan as an arc. The scallop edging's reference is now fold-free (the corpus
+  fold-free test passes), blocks flat 2.5 % (10 % crossings in Row 2 of the blocked solve, below
+  fold_tol); the hook-loop edging blocks flat 0.2 %.
+* N27: an unturned row's step back to its start is tension-only.
+* `vintage-kerzman-shell-stitch`: "firm pinning, Row 7 stretches 10 %" was the E5 layout, not the
+  clusters: as rows it blocks flat, 6.2 %.
+* Turned rounds (M5) and split legs (M6) needed nothing new: `turned_hexagon` is a hexagon outline
+  (the N10(b) base-order fix), `split_legs` blocks flat from a fold-free circle reference (its
+  tr2tog legs either side of the skipped sc are two space anchors).
+
+Still wrong or unfinished: the edgings' row ends — chain spaces in rows take the row's mean stitch
+width per chain (N8's filet convention), so the ch-4 / ch-5 loops of the scallop and hook-loop
+edgings are drawn as long straight runs past the strip and the blocked edging is ragged at that
+side; the arcs stand on the row's top, not out to the side as the scallops lie in the engraving.

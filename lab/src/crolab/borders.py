@@ -75,16 +75,22 @@ def perimeter_targets(nodes: list, spaces: list, rounds: list, last_row: int) ->
     while first_row - 1 >= 0 and rounds[first_row - 1]["kind"] == "row":
         first_row -= 1
     R = rounds[last_row]
+
+    def same(k: int) -> bool:
+        # does row k run the same way as the last row? Each turned row between flips the direction;
+        # a row worked without turning (`do not turn`, notation 3.14) does not
+        return sum(1 for r in range(k + 1, last_row + 1) if rounds[r].get("turned")) % 2 == 0
+
     top = [dict(e, side=0) for e in reversed(build_targets(nodes, spaces, last_row, R["first"], R["last"]))]
     side_a, side_b = [], []
     for k in range(last_row, first_row - 1, -1):
         ed = _edges(nodes, rounds[k])
         if ed:
-            side_a.append({"kind": "rowEnd", "node": ed[0] if (last_row - k) % 2 == 0 else ed[1], "row": k, "side": 1})
+            side_a.append({"kind": "rowEnd", "node": ed[0] if same(k) else ed[1], "row": k, "side": 1})
     for k in range(first_row, last_row + 1):
         ed = _edges(nodes, rounds[k])
         if ed:
-            side_b.append({"kind": "rowEnd", "node": ed[1] if (last_row - k) % 2 == 0 else ed[0], "row": k, "side": 3})
+            side_b.append({"kind": "rowEnd", "node": ed[1] if same(k) else ed[0], "row": k, "side": 3})
     bottom: list[dict] = []
     R1 = rounds[first_row]
     if R1["first"] >= 0:
@@ -101,7 +107,7 @@ def perimeter_targets(nodes: list, spaces: list, rounds: list, last_row: int) ->
             ids = [i for i in range(lo, hi + 1) if nodes[i]["type"] == "ch"]
             row_order = list(reversed(ids)) if worked[0] > worked[-1] else ids
             ed = _edges(nodes, R1)
-            a_has_start = (last_row - first_row) % 2 == 0
+            a_has_start = same(first_row)
             order = row_order if (ed and a_has_start) else list(reversed(row_order))
             bottom = [{"kind": "base", "node": i, "side": 2} for i in order]
 
@@ -149,7 +155,8 @@ def border_lists(g: Graph) -> dict[int, list[dict]]:
         elif r - 1 in out:
             in_corners = [_entry_anchor(e) for e in out[r - 1] if e.get("corner")]
             lst = corner_targets(g.nodes, g.spaces, r - 1, prev, in_corners)
-            if R.get("turned"):
+            # a round of reverse sc walks its list backwards too, without turning (notation.md 3.14)
+            if R.get("turned") or R.get("reversed"):
                 lst = list(reversed(lst))
         if lst and any(e.get("corner") for e in lst):
             out[r] = lst

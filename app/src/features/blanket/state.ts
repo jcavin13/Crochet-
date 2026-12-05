@@ -1,6 +1,6 @@
 // Blanket studio page state (persisted with usePersistentState), migration, history.
 import {
-  BORDER_PRESETS, DEFAULT_SPEC, PALETTES, ROUND_STYLE_BY_ID, STITCH_BY_ID, paletteFrom, blanketParamSets,
+  BORDER_PRESETS, C2C_COLOR_BY, C2C_ID, DEFAULT_SPEC, PALETTES, ROUND_STYLE_BY_ID, STITCH_BY_ID, paletteFrom, blanketParamSets,
   type BlanketSpec, type BorderKind, type BorderLayer, type StripePlan,
 } from '@/core/blanket';
 
@@ -46,7 +46,8 @@ export function migrateState(saved: unknown): BlanketState {
     gauge: isObj(s.gauge) && num(s.gauge.sts, 0) > 0 && num(s.gauge.rows, 0) > 0 ? { sts: num(s.gauge.sts, 0), rows: num(s.gauge.rows, 0) } : undefined,
     palette,
     stripes: isObj(s.stripes) && typeof s.stripes.kind === 'string' ? (s.stripes as StripePlan) : d.stripes,
-    body: { pattern: s.body && STITCH_BY_ID[s.body.pattern] ? s.body.pattern : d.body.pattern },
+    body: { pattern: s.body && (STITCH_BY_ID[s.body.pattern] || s.body.pattern === C2C_ID) ? s.body.pattern : d.body.pattern },
+    ...(isObj(s.c2c) && C2C_COLOR_BY.some((c) => c.id === (s.c2c as { colorBy?: string }).colorBy) ? { c2c: { colorBy: s.c2c.colorBy } } : {}),
     border: isObj(s.border) ? { ...d.border, ...s.border, layers } : d.border,
     round: isObj(s.round) && ROUND_STYLE_BY_ID[(s.round as { style: string }).style as keyof typeof ROUND_STYLE_BY_ID] ? { ...d.round, ...s.round } : d.round,
     motif: isObj(s.motif) ? { ...d.motif, ...s.motif } : d.motif,
@@ -94,11 +95,19 @@ export function applyBorderPreset(spec: BlanketSpec, id: string): BlanketSpec {
 export function moveLayer(layers: BorderLayer[], i: number, d: number): BorderLayer[] {
   const j = i + d;
   if (j < 0 || j >= layers.length) return layers;
+  // a crab stitch round stays last (nothing can be worked onto a reversed round, notation.md 3.14)
+  if (layers[i].kind === 'crab' || layers[j].kind === 'crab') return layers;
   const next = layers.slice();
   [next[i], next[j]] = [next[j], next[i]];
   return next;
 }
-export const addLayer = (layers: BorderLayer[], kind: BorderKind, color?: string): BorderLayer[] => [...layers, { kind, color }];
+/** Add a border round at the end — before a crab stitch round, which stays last (only one). */
+export function addLayer(layers: BorderLayer[], kind: BorderKind, color?: string): BorderLayer[] {
+  const crab = layers.findIndex((l) => l.kind === 'crab');
+  if (kind === 'crab') return [...layers.filter((l) => l.kind !== 'crab'), { kind, color }];
+  if (crab < 0) return [...layers, { kind, color }];
+  return [...layers.slice(0, crab), { kind, color }, ...layers.slice(crab)];
+}
 export const removeLayer = (layers: BorderLayer[], i: number): BorderLayer[] => layers.filter((_, j) => j !== i);
 
 export function setPalette(spec: BlanketSpec, paletteId: string): BlanketSpec {

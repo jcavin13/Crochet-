@@ -80,11 +80,14 @@ describe('rectangle bodies: every stitch pattern × size × gauge', () => {
       }
     }
   }
-  it('notes the ripple outline and lists what cannot be expressed', async () => {
+  it('notes the ripple outline; C2C is generated, not listed as inexpressible', async () => {
     const d = designBlanket(spec({ body: { pattern: 'ripple' }, size: { widthCm: 40, heightCm: 40 } }));
     expect(d.checks.notes.join(' ')).toMatch(/wavy/);
     const { NOT_EXPRESSIBLE } = await import('./stitches');
-    expect(NOT_EXPRESSIBLE.map((x) => x.name).join(' ')).toMatch(/C2C/);
+    expect(NOT_EXPRESSIBLE.some((x) => /C2C/.test(x.name))).toBe(false);
+    const c = designBlanket(spec({ body: { pattern: 'c2c' }, size: { widthCm: 30, heightCm: 30 } }));
+    expect(c.checks.notes.join(' ')).toMatch(/Corner-to-corner/);
+    expect(c.diagnostics.full.filter((x) => x.severity === 'error')).toEqual([]);
   });
 });
 
@@ -171,7 +174,8 @@ describe('big blankets', () => {
     expect(d.compiled).toBe('swatch');
     expect(d.pattern).toBeUndefined();
     expect(d.counts.nodes).toBeGreaterThan(50000);
-    expect(d.warnings[0]).toMatch(/over the 50,000-node limit/);
+    expect(d.warnings[0]).toMatch(/more than the 50,000 the app builds stitch by stitch/);
+    expect(d.warnings[0]).toMatch(/tally counter/);
     clean(d.swatchText);
     // the written pattern stays short thanks to row ranges
     expect(d.text.split('\n').length).toBeLessThan(200);

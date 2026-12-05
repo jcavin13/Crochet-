@@ -103,6 +103,7 @@ that compiled fixture graphs are not stale. Start at [`spec/README.md`](spec/REA
 ```
 title: Simple doily
 terms: US
+notation: 2
 Rnd 1: ch 6, join to form ring, ch 3 (counts as dc), 15 dc in ring, join. (16)
 Rnd 2: ch 4 (counts as dc, ch 1), *dc in next st, ch 1* x15, join. (16 dc, 16 ch-1 sps)
 Rnd 3: sl st in next ch-1 sp, ch 3 (counts as dc), dc in same sp, ch 1, *2 dc in next ch-1 sp, ch 1* x15, join. (32 dc, 16 ch-1 sps)
@@ -110,7 +111,9 @@ Rnd 3: sl st in next ch-1 sp, ch 3 (counts as dc), dc in same sp, ch 1, *2 dc in
 
 Errors come back in crocheter's terms with exact positions, e.g.
 `Rnd 3, line 5 col 9: count mismatch — pattern says (18) but the round makes 15 stitches.`
-Full grammar: [`spec/notation.md`](spec/notation.md).
+Full grammar: [`spec/notation.md`](spec/notation.md). `notation: 2` reads `next st` after a
+join as crocheters do (the hook sits on the join stitch; notation.md 3.3); a file without the
+header is notation 1 and compiles exactly as before. The editor offers "Update to notation 2".
 
 > **Open issues and decisions waiting for the owner are tracked in [`docs/issues.md`](docs/issues.md).**
 

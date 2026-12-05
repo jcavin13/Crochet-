@@ -183,6 +183,9 @@ export function suggestNext(spec: DoilySpec, params: ParamSet, opts: SuggestOpti
     { label: 'Scalloped edge', add: [{ motif: 'fans', params: { form: 'scallop' } }], why: 'graduated scallops, a soft rounded rim' },
     { label: 'Shells + picots', add: [{ motif: 'fans', params: { form: 'shell' } }, { motif: 'picot' }], why: 'shell fans, then picots on top — a richer border' },
     { label: 'Loops + picots', add: [{ motif: 'mesh' }, { motif: 'picot' }], why: 'one more ring of loops, then picots — light and lacy' },
+    { label: 'Picot scallops', add: [{ motif: 'mesh' }, { motif: 'picotarch' }], why: 'loops worked over with sc and studded with picots — a firm Victorian rim' },
+    { label: 'Loop fringe', add: [{ motif: 'fringe' }], why: 'a chain loop on every stitch — a soft fringe' },
+    { label: 'Crab-stitch edge', add: [{ motif: 'crab' }], why: 'reverse sc worked backwards — a firm corded rim' },
   ];
   const finish = edges.map((x, i) => {
     const ev = evaluate(spec, params, x.add, base, opts);

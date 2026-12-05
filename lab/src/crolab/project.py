@@ -834,7 +834,7 @@ def border_outline(g: Graph, B: dict, nets: list, ref: dict, join_set: list, w, 
     for r in range(r1, B["lastRound"] + 1):
         if r > r1:
             lst = corner_targets(gd["nodes"], gd["spaces"], r - 1, g.rounds[r - 1], [_anchor_of_key(k) for k in keys])
-            if g.rounds[r].get("turned"):
+            if g.rounds[r].get("turned") or g.rounds[r].get("reversed"):   # crab stitch walks it backwards too
                 lst = lst[::-1]
             keys = [entry_key(e) for e in lst if e.get("corner")]
         res = outline_round(g, out, r, "border", keys, prev_poly, sh, K, h, hbar(r), tol, acc)
@@ -1059,7 +1059,7 @@ def _structure_key(gd: dict) -> str:
     import json
     return json.dumps([[[n["type"], n["round"], n.get("role", ""), n.get("countsAs", ""), n["into"]] for n in gd["nodes"]],
                        [[s["kind"], s["round"], s["chains"]] for s in gd["spaces"]],
-                       [[r["kind"], r["first"], r["last"], bool(r.get("turned"))] for r in gd["rounds"]],
+                       [[r["kind"], r["first"], r["last"], bool(r.get("turned")), bool(r.get("reversed"))] for r in gd["rounds"]],
                        gd.get("shape")], sort_keys=True)
 
 

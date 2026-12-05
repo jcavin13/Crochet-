@@ -5,6 +5,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { withinBudget } from './timing';
 import { compilePattern } from '../notation';
 import { paramsFor } from '../params';
 import { pieceGraph, pieceView } from '../project';
@@ -216,12 +217,12 @@ describe('size and speed', () => {
   for (const [c, r, budget] of [[4, 3, 1500], [10, 8, 6000]] as const) {
     it(`${c * r} motifs lay out within ${budget} ms`, () => {
       const p = compile(grid(c, r));
-      const t = performance.now();
-      const L = layoutChart(p.graph, paramsFor(p));
-      const dt = performance.now() - t;
+      let L = layoutChart(p.graph, paramsFor(p));
+      // (against a reference workload timed alongside: timing.ts)
+      const run = withinBudget(() => (L = layoutChart(p.graph, paramsFor(p))), budget, 3);
       expect(pieces(L).length).toBe(c * r);
       expect(L.project!.problems).toEqual([]);
-      expect(dt).toBeLessThan(budget);
+      expect(run.ok, run.seen).toBe(true);
       // a regular grid: centres on a lattice
       const xs = new Set(pieces(L).map((P) => Math.round(P.center.x * 100)));
       expect(xs.size).toBe(c);

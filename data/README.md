@@ -74,14 +74,15 @@ Do not base an "original" on a published pattern.
 
 ## B. Public-domain vintage corpus (gathered 2026-12-04)
 
-Vintage crochet patterns worked in the round (doilies, mats, medallions, rosettes, wheels, stars),
+Vintage crochet patterns worked in the round (doilies, mats, medallions, rosettes, wheels, stars)
+and, since batch 5, a few in rows (an edging, a filet insertion, a belt, stitch samples),
 transcribed into the project notation so the tools can be tested against real, historically
 worked designs.
 
 ### Status
 
-**34 files from 7 books (1847-1915)** are transcribed (table below): 13 in batch 1, 9 in batch 2,
-7 in batch 3 (2026-12-04, the pieces notation 3.13 unblocked) and 5 in batch 4 (2026-12-04, leaves and points finished along the other side of their chain), of which 2 are multi-piece **projects** (`corpus/projects/vintage-*.cro`, spec/project.md). The environment still
+**45 files from 10 books (1847-1915)** are transcribed (table below): 13 in batch 1, 9 in batch 2,
+7 in batch 3 (2026-12-04, the pieces notation 3.13 unblocked), 5 in batch 4 (2026-12-04, leaves and points finished along the other side of their chain) and 11 in batch 5 (2026-12-05: the corpus's first rows — an edging, a filet insertion, a belt, two stitch samples — a square and a hexagon for joining, a five-point star, an Irish rosette, a ring of interlinked rings, an eleven-point rosette), of which 2 are multi-piece **projects** (`corpus/projects/vintage-*.cro`, spec/project.md). The environment still
 cannot reach `archive.org` or `gutenberg.org`; on 2026-12-04 the repository owner supplied 15
 Internet Archive scans (PDF with OCR text) directly. **The PDFs themselves are not in this
 repository** (about 151 MB, and not needed): each transcription has its verbatim source text in
@@ -153,10 +154,11 @@ These rules are strict; every file is audited against them.
 
 ### Vintage patterns
 
-All 34 compile with 0 errors and 0 warnings (`npx tsx scripts/check.ts`); the 32 single pieces are
+All 45 compile with 0 errors and 0 warnings (`npx tsx scripts/check.ts`); the 43 single pieces are
 included in `src/core/notation/corpus.test.ts`, the 2 projects in the project tests (see
-`corpus/NOTATION_FEEDBACK.md`, batch 2, J5). "Final" is the stitch count of the last round (chain spaces and
-picots not counted). Sym. = order of rotational symmetry of the outer rounds.
+`corpus/NOTATION_FEEDBACK.md`, batch 2, J5). "Final" is the stitch count of the last round or row (chain spaces and
+picots not counted). Sym. = order of rotational symmetry of the outer rounds (the symmetry
+analysis's group in brackets for batch 5); pieces worked in rows have none ("rows").
 
 | File | Original title | Book | Year | Rnds | Final | Sym. | Techniques | Terms | Confidence |
 |---|---|---|---|---|---|---|---|---|---|
@@ -192,6 +194,17 @@ picots not counted). Sym. = order of rotational symmetry of the outer rounds.
 | `vintage-beeton-doyley-cone-star-7.cro` | D'Oyley No. 5, No. 4 | Beeton | 1870 | 4 | 42 (+ 42 loops) | 7 | 7 points on 8-chains (dc, tr, dtr), edged with 4-chain loops up the other side of each chain and down its stitches (3.13) | UK | medium |
 | `vintage-beeton-doyley-point-star-6.cro` | D'Oyley No. 9, No. 1 | Beeton | 1870 | 5 | 252 | 6 (12 inside) | 12-tr wheel, 6 points on 11-chains, 5-chain loops round each point (3.13 `other side`), (dc, 5 tr, dc) scallops | UK | medium |
 | `vintage-white-fringe-wheel-20.cro` | 24 x. Fringe Tidy: one wheel | *Instructions for Crochet Work* | 1888 | 7 | 40 (20 leaves) | 20 (4 whole piece); graph C1 (printed ch-2 first spaces, Rows 2 and 6) | sc and dc rounds with increases, dc and ch-1 mesh, leaves of three ch-4 picots | US | medium |
+| `vintage-lady-star-5.cro` | Antimacassar star of five points | *The Lady's Crochet-Book*, New York | 1879 | 6 | 100 | 5 (C5) | tr-and-chain ring, five points of (3 tr, ch 3, 3 tr) on loops slip-stitched between stitches (3.13), solid dc/tr edge round | UK | medium |
+| `vintage-lady-linked-ring-25.cro` | Handsome Antimacassar, or Couvre-pied: one ring | *The Lady's Crochet-Book* | 1879 | 3 | 25 | 25 (D25) | 25-chain ring with a dc into each chain, dc between stitches with ch 1, second colour (3.10); linking the rings through each other not transcribed (M2) | UK | medium |
+| `vintage-kerzman-ridged-square-4.cro` | No. I. Square, ridged with mesh borders | Kerzman, *Crochet Series* No. 3 | 1883 | 12 | 64 | 4 (D4) | dtr cross centre, sc rounds with 3-sc corners, turned back-loop ridge rounds, dc-and-chain mesh borders | US | medium |
+| `vintage-dillmont-hexagon-6.cro` | Crochet hexagon, fig. 442 | Dillmont, *Encyclopedia of Needlework* | c. 1890 | 7 | 84 | 6 (D6) | plain-stitch hexagon in turned joined rounds, each begun in the join stitch (`same st as join`, notation 3.5) | UK | medium |
+| `vintage-irish-rosette-6.cro` | Figure 26 rosette, rounds 1-4 | *Designs and Instructions for Irish Crochet Lace*, Chicago | 1910 | 4 | 6 (loops) | 6 (D6) | padding ring approximated by a magic ring (M1), 48 trebles, sc groups and 16-chain loops | US | low |
+| `vintage-beeton-point-rosette-11.cro` | No. 280. Crochet Rosette | Beeton | 1870 | 3 | 44 | 11 (C11) | 44 dc on a 22-chain ring, 7-chain loops, eleven graduated points worked from the hook (dc to trtr); the needle wheel in the centre omitted | UK | high |
+| `vintage-clark-popcorn-belt.cro` | No. 237. Belt, rows 1-10 | Clark | 1915 | 10 | 39 | rows | trebles on a foundation chain (counting chain on its last chain, notation 3.4), popcorns, front/back-loop ridges | US (translated) | medium |
+| `vintage-kerzman-scallop-edging.cro` | No. 16. Lace Edging, five scallops | Kerzman, *Crochet Series* No. 4 | 1883 | 10 | 12 | rows | edging worked crosswise: 11-sc scallops round 5-chain loops on a heading of a non-counting hook-end loop (notation 3.4) | US | medium |
+| `vintage-kirchmaier-filet-insertion.cro` | Filet insertion No. 16, Fig. 2, rows 1-7 | H. W. Kirchmaier, *The New Filet Crochet Book*, Toledo | 1912 | 7 | 14 | rows | filet open and solid meshes; first mesh from the skipped chains (`(skipped ch count as dc, ch 2)`, notation 3.4) | US (translated) | high |
+| `vintage-kerzman-shell-stitch.cro` | No. XII. Shell Stitch sample | Kerzman, *Crochet Series* No. 1 | 1883 | 7 | 20 | rows | sc rows with 3-dc clusters worked two rows below (3.13); width and length editorial | US | medium |
+| `vintage-dillmont-cluster-stitch.cro` | Cluster stitch, fig. 426 (insertion between plain rows) | Dillmont | c. 1890 | 5 | 21 | rows | plain-stitch rows with a row of puff clusters; width editorial | UK | medium |
 | `projects/vintage-white-tidy-four-squares.cro` | No. 19x. Tidy (border not transcribed) | *Instructions for Crochet Work* | 1888 | 4 x 9 | 4 x 152 + 300 seam sts | assembly D4; each square D1 (the printed ch-5 corner) | **project**: 4 squares, `assembly: grid 2 x 2`, slip-stitch seams; dc square with growing sides, tr groups, dtr fans; `ch 5 (loop)`, arc corners | US | medium |
 | `projects/vintage-priscilla-square-medallion-strip.cro` | Figure 93. Doily: one row of six square medallions | Priscilla C&D | 1915 | 6 x 4 | 6 x 56 + 20 join sl sts | medallion D4 (8 then 4); strip D1 (detected) | **project**: 6 medallions joined in working with explicit joins (`along side … of …`, two per side + both corner loops) | US (translated) | medium |
 

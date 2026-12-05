@@ -5,6 +5,8 @@
  * Pure; no DOM.
  */
 
+import { generatedNotation2 } from '../notation';
+
 export type AmiStitch = 'sc' | 'hdc' | 'dc';
 export const AMI_STITCHES: AmiStitch[] = ['sc', 'hdc', 'dc'];
 /** One "unit" of a round: a plain stitch, an increase (2 into 1) or a decrease (1 from 2). */
@@ -219,7 +221,10 @@ export function emitPattern(o: EmitOptions): { text: string; roundLine: number[]
     i = j + 1;
   }
   for (const c of o.after ?? []) lines.push(`# ${c}`);
-  return { text: lines.join('\n') + '\n', roundLine };
+  // notation 2 (notation.md 3.3); spirals read the same in both, joined rounds may be reworded
+  const v2 = generatedNotation2(lines.join('\n') + '\n');
+  const shift = v2.text.split('\n').length - lines.length - 1;
+  return { text: v2.text, roundLine: roundLine.map((n) => n + shift) };
 }
 
 export function hookLabel(mm: number): string {

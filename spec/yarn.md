@@ -49,9 +49,13 @@ one event each.
 | dc | yo, insert, pull up, 2 × (yo + pull through 2) | 2 | 3 | 5 | 89 mm | 32 mm |
 | tr | 2 yo, insert, pull up, 3 × pull through 2 | 2 | 10/3 | 7 | 129 mm | 46 mm |
 | dtr | 3 yo, insert, pull up, 4 × pull through 2 | 2 | 3.5 | 9 | 168 mm | 60 mm |
+| trtr | 4 yo, insert, pull up, 5 × pull through 2 | 2 | 3.6 | 11 | 207 mm | 74 mm |
+| qtr | 5 yo, insert, pull up, 6 × pull through 2 | 2 | 11/3 | 13 | 246 mm | 88 mm |
 
 (General k: `e = 3 + 2k` for the tall stitches; hdc has one fewer because it finishes with a
-single pull-through of 3.)
+single pull-through of 3. trtr (US triple treble, UK quadruple treble) and qtr (US quadruple treble)
+follow the same rule with k = 4 and 5; like every row here they are nominal, and their heights in
+`stitch_params.json` are extrapolated from tr → dtr (+0.9 sc widths per yarn-over), not measured.)
 
 ### 1.2 Compound stitches
 
@@ -113,7 +117,7 @@ effective density as the category's typical yarn). A param set maps to a categor
 
 From a weighed swatch, worked flat in one stitch X: foundation chain of `n + t`, then `r` rows of
 `n` X, each row after the first starting with a turning chain of `t` that does not count as a
-stitch (t = 1 sc, 2 hdc, 3 dc, 4 tr, 5 dtr). Tails trimmed. The user enters X, n, r and the weight
+stitch (t = 1 sc, 2 hdc, 3 dc, 4 tr, 5 dtr, 6 trtr, 7 qtr). Tails trimmed. The user enters X, n, r and the weight
 in grams with the ball band's m/100 g (or the metres frogged from it). With the model length of
 that swatch split into `loop = Σ(a·w + π·e·d)` and `height = Σ b·h`:
 

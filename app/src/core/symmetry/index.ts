@@ -8,7 +8,7 @@
  *     frame (sector boundaries and mirror axes on the outermost round) for chart overlays.
  */
 import type { Graph } from '../graph';
-import { buildSequences, type Elem, type RoundSeq } from './sequence';
+import { buildSequences, type Elem, type Leg, type RoundSeq } from './sequence';
 import { analyzeArrangement, pieceSymmetries, type AssemblySymmetry, type PieceSymmetryEntry, type PiecePose } from './assembly';
 import { piecesOf, pieceView } from '../project/pieces';
 
@@ -101,11 +101,13 @@ function divisorsDesc(n: number): number[] {
 }
 function gcd(a: number, b: number): number { while (b) [a, b] = [b, a % b]; return a; }
 
+/** A gap leg (between two stitches) is marked with its span: it is not the leg into stitch a. */
+const gapMark = (l: Leg) => (l.gap ? `^${l.gap}` : '');
 function fullLabel(e: Elem): string {
-  return `${e.base}|${e.legs.map((l) => (l.sub >= 0 ? `${l.tl}@${l.sub}` : l.tl)).join(',')}`;
+  return `${e.base}|${e.legs.map((l) => (l.sub >= 0 ? `${l.tl}@${l.sub}` : l.tl) + gapMark(l)).join(',')}`;
 }
 function mirrorLabel(e: Elem): string {
-  return `${e.base}|${[...e.legs].reverse().map((l) => (l.sub >= 0 ? `${l.tl}@${l.size - 1 - l.sub}` : l.tl)).join(',')}`;
+  return `${e.base}|${[...e.legs].reverse().map((l) => (l.sub >= 0 ? `${l.tl}@${l.size - 1 - l.sub}` : l.tl) + gapMark(l)).join(',')}`;
 }
 
 class Interner {
@@ -171,10 +173,11 @@ function mirrorCentres(c: Ctx, r: number, p: number, okPrev: (q: number, cq: num
         const bk = b[a.length - 1 - k];
         const q = a[k].round;
         if (q < 0 || a[k].pos < 0) continue;
-        if (bk.round !== q) { ok = false; break; }
+        if (bk.round !== q || bk.gap !== a[k].gap) { ok = false; break; }
         const Lq = c.L[q];
         if (!Lq) continue;
-        const cq = mod(a[k].pos + bk.pos, Lq);
+        // a gap leg sits at pos + gap/2: the gap after a[k] mirrors onto the gap after bk
+        const cq = mod(a[k].pos + bk.pos + a[k].gap, Lq);
         const known = C.get(q);
         if (known === undefined) C.set(q, cq);
         else if (known !== cq) { ok = false; break; }
@@ -192,12 +195,18 @@ function mirrorCentres(c: Ctx, r: number, p: number, okPrev: (q: number, cq: num
 interface Tok { id: number; parts: { base: string; tls: string; deltas: string } }
 
 /** Own-structure tokens: element label + (repaired) target labels + how far each leg advances. */
-function defectTokens(c: Ctx, r: number, repaired: string[][], removed: Set<number>[], intern: Interner): Tok[] {
+function defectTokens(c: Ctx, r: number, repaired: string[][], removed: Set<number>[], missing: Map<number, number>[], intern: Interner): Tok[] {
   const el = c.seqs[r].elems;
-  // positions as if the surplus items found in lower rounds were not there (an extra stitch in one
-  // repeat must not make the next round look displaced)
-  const at = (q: number, pos: number) => { let k = 0; for (const x of removed[q] ?? []) if (x < pos) k++; return pos - k; };
-  const len = (q: number) => c.L[q] - (removed[q]?.size ?? 0);
+  // positions as if the surplus items found in lower rounds were not there, and the items a repeat
+  // cut short lacks were (an extra stitch in one repeat, or a repeat stopped early, must not make the
+  // next round look displaced)
+  const at = (q: number, pos: number) => {
+    let k = 0;
+    for (const x of removed[q] ?? []) if (x < pos) k++;
+    for (const [x, m] of missing[q] ?? []) if (x <= pos) k -= m;
+    return pos - k;
+  };
+  const len = (q: number) => { let k = c.L[q] - (removed[q]?.size ?? 0); for (const m of missing[q]?.values() ?? []) k += m; return k; };
   const last = new Map<number, number>();
   // last leg position per round, cyclically: start from the final anchored element
   for (let i = el.length - 1; i >= 0; i--) {
@@ -450,6 +459,8 @@ function analyzeSingle(graph: Graph): SymmetryReport {
   // ---- defects
   const repaired: string[][] = S.rounds.map((r) => r.elems.map((e) => e.base));
   const removed: Set<number>[] = S.rounds.map(() => new Set<number>());
+  /** per round: items a repeat cut short lacks, as position (the element after them) → count */
+  const missing: Map<number, number>[] = S.rounds.map(() => new Map<number, number>());
   const defects: SymmetryDefect[] = [];
   const near: (number | undefined)[] = new Array(nR).fill(undefined);
   const dIntern = new Interner();
@@ -457,7 +468,7 @@ function analyzeSingle(graph: Graph): SymmetryReport {
   for (let r = 0; r < nR; r++) {
     const L = c.L[r];
     if (!L) continue;
-    const toks = defectTokens(c, r, repaired, removed, dIntern);
+    const toks = defectTokens(c, r, repaired, removed, missing, dIntern);
     const t = toks.map((x) => x.id);
     // the order this round "should" have: what the piece had below it, else the next round's own
     // order — or, when a stray item here also breaks the next round's repeat (its anchors), the own
@@ -527,6 +538,11 @@ function analyzeSingle(graph: Graph): SymmetryReport {
             const [a, z] = commonEnds(idx.map((i) => toks[i]), ref);
             const mid = idx.slice(a, seg.len - z);
             hit = mid.length ? mid : idx;
+            // items only missing (one repeat stopped early): the rounds above see them put back
+            if (!mid.length && seg.len < p && b.bad.length === 1) {
+              const x = seg.start + a;
+              missing[r].set(x >= L ? x - L : x, p - seg.len);
+            }
           }
           hit.forEach((i) => nodes.push(...el[i].nodes));
           const numbers = hit.map((i) => stitchNo.get(i)).filter((x): x is number => x !== undefined);

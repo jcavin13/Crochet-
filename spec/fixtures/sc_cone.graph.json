@@ -9,7 +9,7 @@
   "source": "original (project fixture)",
   "license": "CC0-1.0"
  },
- "notation": "# Canonical fixture: Sc cone\ntitle: Sc cone\nterms: US\nyarn: worsted-4\nhook: 5.0mm\nsource: original (project fixture)\nlicense: CC0-1.0\n\nRnd 1: mr, 6 sc in ring. (6)\nRnd 2: *sc, inc* x3. (9)\nRnd 3: *2 sc, inc* x3. (12)\nRnd 4: *3 sc, inc* x3. (15)\nRnd 5: *4 sc, inc* x3. (18)\nRnd 6: *5 sc, inc* x3. (21)\nRnd 7: *6 sc, inc* x3. (24)\nRnd 8: *7 sc, inc* x3. (27)\n",
+ "notation": "# Canonical fixture: Sc cone\ntitle: Sc cone\nterms: US\nyarn: worsted-4\nhook: 5.0mm\nsource: original (project fixture)\nlicense: CC0-1.0\nnotation: 2\n\nRnd 1: mr, 6 sc in ring. (6)\nRnd 2: *sc, inc* x3. (9)\nRnd 3: *2 sc, inc* x3. (12)\nRnd 4: *3 sc, inc* x3. (15)\nRnd 5: *4 sc, inc* x3. (18)\nRnd 6: *5 sc, inc* x3. (21)\nRnd 7: *6 sc, inc* x3. (24)\nRnd 8: *7 sc, inc* x3. (27)\n",
  "graph": {
   "nodes": [
    {
@@ -22,9 +22,9 @@
      }
     ],
     "src": {
-     "line": 9,
+     "line": 10,
      "col": 12,
-     "endLine": 9,
+     "endLine": 10,
      "endCol": 24
     }
    },
@@ -38,9 +38,9 @@
      }
     ],
     "src": {
-     "line": 9,
+     "line": 10,
      "col": 12,
-     "endLine": 9,
+     "endLine": 10,
      "endCol": 24
     }
    },
@@ -54,9 +54,9 @@
      }
     ],
     "src": {
-     "line": 9,
+     "line": 10,
      "col": 12,
-     "endLine": 9,
+     "endLine": 10,
      "endCol": 24
     }
    },
@@ -70,9 +70,9 @@
      }
     ],
     "src": {
-     "line": 9,
+     "line": 10,
      "col": 12,
-     "endLine": 9,
+     "endLine": 10,
      "endCol": 24
     }
    },
@@ -86,9 +86,9 @@
      }
     ],
     "src": {
-     "line": 9,
+     "line": 10,
      "col": 12,
-     "endLine": 9,
+     "endLine": 10,
      "endCol": 24
     }
    },
@@ -102,9 +102,9 @@
      }
     ],
     "src": {
-     "line": 9,
+     "line": 10,
      "col": 12,
-     "endLine": 9,
+     "endLine": 10,
      "endCol": 24
     }
    },
@@ -118,9 +118,9 @@
      }
     ],
     "src": {
-     "line": 10,
+     "line": 11,
      "col": 9,
-     "endLine": 10,
+     "endLine": 11,
      "endCol": 11
     }
    },
@@ -138,9 +138,9 @@
      "id": 0
     },
     "src": {
-     "line": 10,
+     "line": 11,
      "col": 13,
-     "endLine": 10,
+     "endLine": 11,
      "endCol": 16
     }
    },
@@ -158,9 +158,9 @@
      "id": 0
     },
     "src": {
-     "line": 10,
+     "line": 11,
      "col": 13,
-     "endLine": 10,
+     "endLine": 11,
      "endCol": 16
     }
    },
@@ -174,9 +174,9 @@
      }
     ],
     "src": {
-     "line": 10,
+     "line": 11,
      "col": 9,
-     "endLine": 10,
+     "endLine": 11,
      "endCol": 11
     }
    },
@@ -194,9 +194,9 @@
      "id": 1
     },
     "src": {
-     "line": 10,
+     "line": 11,
      "col": 13,
-     "endLine": 10,
+     "endLine": 11,
      "endCol": 16
     }
    },
@@ -214,9 +214,9 @@
      "id": 1
     },
     "src": {
-     "line": 10,
+     "line": 11,
      "col": 13,
-     "endLine": 10,
+     "endLine": 11,
      "endCol": 16
     }
    },
@@ -230,9 +230,9 @@
      }
     ],
     "src": {
-     "line": 10,
+     "line": 11,
      "col": 9,
-     "endLine": 10,
+     "endLine": 11,
      "endCol": 11
     }
    },
@@ -250,9 +250,9 @@
      "id": 2
     },
     "src": {
-     "line": 10,
+     "line": 11,
      "col": 13,
-     "endLine": 10,
+     "endLine": 11,
      "endCol": 16
     }
    },
@@ -270,9 +270,9 @@
      "id": 2
     },
     "src": {
-     "line": 10,
+     "line": 11,
      "col": 13,
-     "endLine": 10,
+     "endLine": 11,
      "endCol": 16
     }
    },
@@ -286,9 +286,9 @@
      }
     ],
     "src": {
-     "line": 11,
+     "line": 12,
      "col": 9,
-     "endLine": 11,
+     "endLine": 12,
      "endCol": 13
     }
    },
@@ -302,9 +302,9 @@
      }
     ],
     "src": {
-     "line": 11,
+     "line": 12,
      "col": 9,
-     "endLine": 11,
+     "endLine": 12,
      "endCol": 13
     }
    },
@@ -322,9 +322,9 @@
      "id": 3
     },
     "src": {
-     "line": 11,
+     "line": 12,
      "col": 15,
-     "endLine": 11,
+     "endLine": 12,
      "endCol": 18
     }
    },
@@ -342,9 +342,9 @@
      "id": 3
     },
     "src": {
-     "line": 11,
+     "line": 12,
      "col": 15,
-     "endLine": 11,
+     "endLine": 12,
      "endCol": 18
     }
    },
@@ -358,9 +358,9 @@
      }
     ],
     "src": {
-     "line": 11,
+     "line": 12,
      "col": 9,
-     "endLine": 11,
+     "endLine": 12,
      "endCol": 13
     }
    },
@@ -374,9 +374,9 @@
      }
     ],
     "src": {
-     "line": 11,
+     "line": 12,
      "col": 9,
-     "endLine": 11,
+     "endLine": 12,
      "endCol": 13
     }
    },
@@ -394,9 +394,9 @@
      "id": 4
     },
     "src": {
-     "line": 11,
+     "line": 12,
      "col": 15,
-     "endLine": 11,
+     "endLine": 12,
      "endCol": 18
     }
    },
@@ -414,9 +414,9 @@
      "id": 4
     },
     "src": {
-     "line": 11,
+     "line": 12,
      "col": 15,
-     "endLine": 11,
+     "endLine": 12,
      "endCol": 18
     }
    },
@@ -430,9 +430,9 @@
      }
     ],
     "src": {
-     "line": 11,
+     "line": 12,
      "col": 9,
-     "endLine": 11,
+     "endLine": 12,
      "endCol": 13
     }
    },
@@ -446,9 +446,9 @@
      }
     ],
     "src": {
-     "line": 11,
+     "line": 12,
      "col": 9,
-     "endLine": 11,
+     "endLine": 12,
      "endCol": 13
     }
    },
@@ -466,9 +466,9 @@
      "id": 5
     },
     "src": {
-     "line": 11,
+     "line": 12,
      "col": 15,
-     "endLine": 11,
+     "endLine": 12,
      "endCol": 18
     }
    },
@@ -486,9 +486,9 @@
      "id": 5
     },
     "src": {
-     "line": 11,
+     "line": 12,
      "col": 15,
-     "endLine": 11,
+     "endLine": 12,
      "endCol": 18
     }
    },
@@ -502,9 +502,9 @@
      }
     ],
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 9,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 13
     }
    },
@@ -518,9 +518,9 @@
      }
     ],
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 9,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 13
     }
    },
@@ -534,9 +534,9 @@
      }
     ],
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 9,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 13
     }
    },
@@ -554,9 +554,9 @@
      "id": 6
     },
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 15,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 18
     }
    },
@@ -574,9 +574,9 @@
      "id": 6
     },
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 15,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 18
     }
    },
@@ -590,9 +590,9 @@
      }
     ],
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 9,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 13
     }
    },
@@ -606,9 +606,9 @@
      }
     ],
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 9,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 13
     }
    },
@@ -622,9 +622,9 @@
      }
     ],
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 9,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 13
     }
    },
@@ -642,9 +642,9 @@
      "id": 7
     },
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 15,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 18
     }
    },
@@ -662,9 +662,9 @@
      "id": 7
     },
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 15,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 18
     }
    },
@@ -678,9 +678,9 @@
      }
     ],
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 9,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 13
     }
    },
@@ -694,9 +694,9 @@
      }
     ],
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 9,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 13
     }
    },
@@ -710,9 +710,9 @@
      }
     ],
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 9,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 13
     }
    },
@@ -730,9 +730,9 @@
      "id": 8
     },
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 15,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 18
     }
    },
@@ -750,9 +750,9 @@
      "id": 8
     },
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 15,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 18
     }
    },
@@ -766,9 +766,9 @@
      }
     ],
     "src": {
-     "line": 13,
+     "line": 14,
      "col": 9,
-     "endLine": 13,
+     "endLine": 14,
      "endCol": 13
     }
    },
@@ -782,9 +782,9 @@
      }
     ],
     "src": {
-     "line": 13,
+     "line": 14,
      "col": 9,
-     "endLine": 13,
+     "endLine": 14,
      "endCol": 13
     }
    },
@@ -798,9 +798,9 @@
      }
     ],
     "src": {
-     "line": 13,
+     "line": 14,
      "col": 9,
-     "endLine": 13,
+     "endLine": 14,
      "endCol": 13
     }
    },
@@ -814,9 +814,9 @@
      }
     ],
     "src": {
-     "line": 13,
+     "line": 14,
      "col": 9,
-     "endLine": 13,
+     "endLine": 14,
      "endCol": 13
     }
    },
@@ -834,9 +834,9 @@
      "id": 9
     },
     "src": {
-     "line": 13,
+     "line": 14,
      "col": 15,
-     "endLine": 13,
+     "endLine": 14,
      "endCol": 18
     }
    },
@@ -854,9 +854,9 @@
      "id": 9
     },
     "src": {
-     "line": 13,
+     "line": 14,
      "col": 15,
-     "endLine": 13,
+     "endLine": 14,
      "endCol": 18
     }
    },
@@ -870,9 +870,9 @@
      }
     ],
     "src": {
-     "line": 13,
+     "line": 14,
      "col": 9,
-     "endLine": 13,
+     "endLine": 14,
      "endCol": 13
     }
    },
@@ -886,9 +886,9 @@
      }
     ],
     "src": {
-     "line": 13,
+     "line": 14,
      "col": 9,
-     "endLine": 13,
+     "endLine": 14,
      "endCol": 13
     }
    },
@@ -902,9 +902,9 @@
      }
     ],
     "src": {
-     "line": 13,
+     "line": 14,
      "col": 9,
-     "endLine": 13,
+     "endLine": 14,
      "endCol": 13
     }
    },
@@ -918,9 +918,9 @@
      }
     ],
     "src": {
-     "line": 13,
+     "line": 14,
      "col": 9,
-     "endLine": 13,
+     "endLine": 14,
      "endCol": 13
     }
    },
@@ -938,9 +938,9 @@
      "id": 10
     },
     "src": {
-     "line": 13,
+     "line": 14,
      "col": 15,
-     "endLine": 13,
+     "endLine": 14,
      "endCol": 18
     }
    },
@@ -958,9 +958,9 @@
      "id": 10
     },
     "src": {
-     "line": 13,
+     "line": 14,
      "col": 15,
-     "endLine": 13,
+     "endLine": 14,
      "endCol": 18
     }
    },
@@ -974,9 +974,9 @@
      }
     ],
     "src": {
-     "line": 13,
+     "line": 14,
      "col": 9,
-     "endLine": 13,
+     "endLine": 14,
      "endCol": 13
     }
    },
@@ -990,9 +990,9 @@
      }
     ],
     "src": {
-     "line": 13,
+     "line": 14,
      "col": 9,
-     "endLine": 13,
+     "endLine": 14,
      "endCol": 13
     }
    },
@@ -1006,9 +1006,9 @@
      }
     ],
     "src": {
-     "line": 13,
+     "line": 14,
      "col": 9,
-     "endLine": 13,
+     "endLine": 14,
      "endCol": 13
     }
    },
@@ -1022,9 +1022,9 @@
      }
     ],
     "src": {
-     "line": 13,
+     "line": 14,
      "col": 9,
-     "endLine": 13,
+     "endLine": 14,
      "endCol": 13
     }
    },
@@ -1042,9 +1042,9 @@
      "id": 11
     },
     "src": {
-     "line": 13,
+     "line": 14,
      "col": 15,
-     "endLine": 13,
+     "endLine": 14,
      "endCol": 18
     }
    },
@@ -1062,9 +1062,9 @@
      "id": 11
     },
     "src": {
-     "line": 13,
+     "line": 14,
      "col": 15,
-     "endLine": 13,
+     "endLine": 14,
      "endCol": 18
     }
    },
@@ -1078,9 +1078,9 @@
      }
     ],
     "src": {
-     "line": 14,
+     "line": 15,
      "col": 9,
-     "endLine": 14,
+     "endLine": 15,
      "endCol": 13
     }
    },
@@ -1094,9 +1094,9 @@
      }
     ],
     "src": {
-     "line": 14,
+     "line": 15,
      "col": 9,
-     "endLine": 14,
+     "endLine": 15,
      "endCol": 13
     }
    },
@@ -1110,9 +1110,9 @@
      }
     ],
     "src": {
-     "line": 14,
+     "line": 15,
      "col": 9,
-     "endLine": 14,
+     "endLine": 15,
      "endCol": 13
     }
    },
@@ -1126,9 +1126,9 @@
      }
     ],
     "src": {
-     "line": 14,
+     "line": 15,
      "col": 9,
-     "endLine": 14,
+     "endLine": 15,
      "endCol": 13
     }
    },
@@ -1142,9 +1142,9 @@
      }
     ],
     "src": {
-     "line": 14,
+     "line": 15,
      "col": 9,
-     "endLine": 14,
+     "endLine": 15,
      "endCol": 13
     }
    },
@@ -1162,9 +1162,9 @@
      "id": 12
     },
     "src": {
-     "line": 14,
+     "line": 15,
      "col": 15,
-     "endLine": 14,
+     "endLine": 15,
      "endCol": 18
     }
    },
@@ -1182,9 +1182,9 @@
      "id": 12
     },
     "src": {
-     "line": 14,
+     "line": 15,
      "col": 15,
-     "endLine": 14,
+     "endLine": 15,
      "endCol": 18
     }
    },
@@ -1198,9 +1198,9 @@
      }
     ],
     "src": {
-     "line": 14,
+     "line": 15,
      "col": 9,
-     "endLine": 14,
+     "endLine": 15,
      "endCol": 13
     }
    },
@@ -1214,9 +1214,9 @@
      }
     ],
     "src": {
-     "line": 14,
+     "line": 15,
      "col": 9,
-     "endLine": 14,
+     "endLine": 15,
      "endCol": 13
     }
    },
@@ -1230,9 +1230,9 @@
      }
     ],
     "src": {
-     "line": 14,
+     "line": 15,
      "col": 9,
-     "endLine": 14,
+     "endLine": 15,
      "endCol": 13
     }
    },
@@ -1246,9 +1246,9 @@
      }
     ],
     "src": {
-     "line": 14,
+     "line": 15,
      "col": 9,
-     "endLine": 14,
+     "endLine": 15,
      "endCol": 13
     }
    },
@@ -1262,9 +1262,9 @@
      }
     ],
     "src": {
-     "line": 14,
+     "line": 15,
      "col": 9,
-     "endLine": 14,
+     "endLine": 15,
      "endCol": 13
     }
    },
@@ -1282,9 +1282,9 @@
      "id": 13
     },
     "src": {
-     "line": 14,
+     "line": 15,
      "col": 15,
-     "endLine": 14,
+     "endLine": 15,
      "endCol": 18
     }
    },
@@ -1302,9 +1302,9 @@
      "id": 13
     },
     "src": {
-     "line": 14,
+     "line": 15,
      "col": 15,
-     "endLine": 14,
+     "endLine": 15,
      "endCol": 18
     }
    },
@@ -1318,9 +1318,9 @@
      }
     ],
     "src": {
-     "line": 14,
+     "line": 15,
      "col": 9,
-     "endLine": 14,
+     "endLine": 15,
      "endCol": 13
     }
    },
@@ -1334,9 +1334,9 @@
      }
     ],
     "src": {
-     "line": 14,
+     "line": 15,
      "col": 9,
-     "endLine": 14,
+     "endLine": 15,
      "endCol": 13
     }
    },
@@ -1350,9 +1350,9 @@
      }
     ],
     "src": {
-     "line": 14,
+     "line": 15,
      "col": 9,
-     "endLine": 14,
+     "endLine": 15,
      "endCol": 13
     }
    },
@@ -1366,9 +1366,9 @@
      }
     ],
     "src": {
-     "line": 14,
+     "line": 15,
      "col": 9,
-     "endLine": 14,
+     "endLine": 15,
      "endCol": 13
     }
    },
@@ -1382,9 +1382,9 @@
      }
     ],
     "src": {
-     "line": 14,
+     "line": 15,
      "col": 9,
-     "endLine": 14,
+     "endLine": 15,
      "endCol": 13
     }
    },
@@ -1402,9 +1402,9 @@
      "id": 14
     },
     "src": {
-     "line": 14,
+     "line": 15,
      "col": 15,
-     "endLine": 14,
+     "endLine": 15,
      "endCol": 18
     }
    },
@@ -1422,9 +1422,9 @@
      "id": 14
     },
     "src": {
-     "line": 14,
+     "line": 15,
      "col": 15,
-     "endLine": 14,
+     "endLine": 15,
      "endCol": 18
     }
    },
@@ -1438,9 +1438,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 9,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 13
     }
    },
@@ -1454,9 +1454,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 9,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 13
     }
    },
@@ -1470,9 +1470,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 9,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 13
     }
    },
@@ -1486,9 +1486,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 9,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 13
     }
    },
@@ -1502,9 +1502,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 9,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 13
     }
    },
@@ -1518,9 +1518,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 9,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 13
     }
    },
@@ -1538,9 +1538,9 @@
      "id": 15
     },
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 15,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 18
     }
    },
@@ -1558,9 +1558,9 @@
      "id": 15
     },
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 15,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 18
     }
    },
@@ -1574,9 +1574,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 9,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 13
     }
    },
@@ -1590,9 +1590,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 9,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 13
     }
    },
@@ -1606,9 +1606,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 9,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 13
     }
    },
@@ -1622,9 +1622,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 9,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 13
     }
    },
@@ -1638,9 +1638,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 9,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 13
     }
    },
@@ -1654,9 +1654,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 9,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 13
     }
    },
@@ -1674,9 +1674,9 @@
      "id": 16
     },
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 15,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 18
     }
    },
@@ -1694,9 +1694,9 @@
      "id": 16
     },
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 15,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 18
     }
    },
@@ -1710,9 +1710,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 9,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 13
     }
    },
@@ -1726,9 +1726,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 9,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 13
     }
    },
@@ -1742,9 +1742,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 9,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 13
     }
    },
@@ -1758,9 +1758,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 9,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 13
     }
    },
@@ -1774,9 +1774,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 9,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 13
     }
    },
@@ -1790,9 +1790,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 9,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 13
     }
    },
@@ -1810,9 +1810,9 @@
      "id": 17
     },
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 15,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 18
     }
    },
@@ -1830,9 +1830,9 @@
      "id": 17
     },
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 15,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 18
     }
    },
@@ -1846,9 +1846,9 @@
      }
     ],
     "src": {
-     "line": 16,
+     "line": 17,
      "col": 9,
-     "endLine": 16,
+     "endLine": 17,
      "endCol": 13
     }
    },
@@ -1862,9 +1862,9 @@
      }
     ],
     "src": {
-     "line": 16,
+     "line": 17,
      "col": 9,
-     "endLine": 16,
+     "endLine": 17,
      "endCol": 13
     }
    },
@@ -1878,9 +1878,9 @@
      }
     ],
     "src": {
-     "line": 16,
+     "line": 17,
      "col": 9,
-     "endLine": 16,
+     "endLine": 17,
      "endCol": 13
     }
    },
@@ -1894,9 +1894,9 @@
      }
     ],
     "src": {
-     "line": 16,
+     "line": 17,
      "col": 9,
-     "endLine": 16,
+     "endLine": 17,
      "endCol": 13
     }
    },
@@ -1910,9 +1910,9 @@
      }
     ],
     "src": {
-     "line": 16,
+     "line": 17,
      "col": 9,
-     "endLine": 16,
+     "endLine": 17,
      "endCol": 13
     }
    },
@@ -1926,9 +1926,9 @@
      }
     ],
     "src": {
-     "line": 16,
+     "line": 17,
      "col": 9,
-     "endLine": 16,
+     "endLine": 17,
      "endCol": 13
     }
    },
@@ -1942,9 +1942,9 @@
      }
     ],
     "src": {
-     "line": 16,
+     "line": 17,
      "col": 9,
-     "endLine": 16,
+     "endLine": 17,
      "endCol": 13
     }
    },
@@ -1962,9 +1962,9 @@
      "id": 18
     },
     "src": {
-     "line": 16,
+     "line": 17,
      "col": 15,
-     "endLine": 16,
+     "endLine": 17,
      "endCol": 18
     }
    },
@@ -1982,9 +1982,9 @@
      "id": 18
     },
     "src": {
-     "line": 16,
+     "line": 17,
      "col": 15,
-     "endLine": 16,
+     "endLine": 17,
      "endCol": 18
     }
    },
@@ -1998,9 +1998,9 @@
      }
     ],
     "src": {
-     "line": 16,
+     "line": 17,
      "col": 9,
-     "endLine": 16,
+     "endLine": 17,
      "endCol": 13
     }
    },
@@ -2014,9 +2014,9 @@
      }
     ],
     "src": {
-     "line": 16,
+     "line": 17,
      "col": 9,
-     "endLine": 16,
+     "endLine": 17,
      "endCol": 13
     }
    },
@@ -2030,9 +2030,9 @@
      }
     ],
     "src": {
-     "line": 16,
+     "line": 17,
      "col": 9,
-     "endLine": 16,
+     "endLine": 17,
      "endCol": 13
     }
    },
@@ -2046,9 +2046,9 @@
      }
     ],
     "src": {
-     "line": 16,
+     "line": 17,
      "col": 9,
-     "endLine": 16,
+     "endLine": 17,
      "endCol": 13
     }
    },
@@ -2062,9 +2062,9 @@
      }
     ],
     "src": {
-     "line": 16,
+     "line": 17,
      "col": 9,
-     "endLine": 16,
+     "endLine": 17,
      "endCol": 13
     }
    },
@@ -2078,9 +2078,9 @@
      }
     ],
     "src": {
-     "line": 16,
+     "line": 17,
      "col": 9,
-     "endLine": 16,
+     "endLine": 17,
      "endCol": 13
     }
    },
@@ -2094,9 +2094,9 @@
      }
     ],
     "src": {
-     "line": 16,
+     "line": 17,
      "col": 9,
-     "endLine": 16,
+     "endLine": 17,
      "endCol": 13
     }
    },
@@ -2114,9 +2114,9 @@
      "id": 19
     },
     "src": {
-     "line": 16,
+     "line": 17,
      "col": 15,
-     "endLine": 16,
+     "endLine": 17,
      "endCol": 18
     }
    },
@@ -2134,9 +2134,9 @@
      "id": 19
     },
     "src": {
-     "line": 16,
+     "line": 17,
      "col": 15,
-     "endLine": 16,
+     "endLine": 17,
      "endCol": 18
     }
    },
@@ -2150,9 +2150,9 @@
      }
     ],
     "src": {
-     "line": 16,
+     "line": 17,
      "col": 9,
-     "endLine": 16,
+     "endLine": 17,
      "endCol": 13
     }
    },
@@ -2166,9 +2166,9 @@
      }
     ],
     "src": {
-     "line": 16,
+     "line": 17,
      "col": 9,
-     "endLine": 16,
+     "endLine": 17,
      "endCol": 13
     }
    },
@@ -2182,9 +2182,9 @@
      }
     ],
     "src": {
-     "line": 16,
+     "line": 17,
      "col": 9,
-     "endLine": 16,
+     "endLine": 17,
      "endCol": 13
     }
    },
@@ -2198,9 +2198,9 @@
      }
     ],
     "src": {
-     "line": 16,
+     "line": 17,
      "col": 9,
-     "endLine": 16,
+     "endLine": 17,
      "endCol": 13
     }
    },
@@ -2214,9 +2214,9 @@
      }
     ],
     "src": {
-     "line": 16,
+     "line": 17,
      "col": 9,
-     "endLine": 16,
+     "endLine": 17,
      "endCol": 13
     }
    },
@@ -2230,9 +2230,9 @@
      }
     ],
     "src": {
-     "line": 16,
+     "line": 17,
      "col": 9,
-     "endLine": 16,
+     "endLine": 17,
      "endCol": 13
     }
    },
@@ -2246,9 +2246,9 @@
      }
     ],
     "src": {
-     "line": 16,
+     "line": 17,
      "col": 9,
-     "endLine": 16,
+     "endLine": 17,
      "endCol": 13
     }
    },
@@ -2266,9 +2266,9 @@
      "id": 20
     },
     "src": {
-     "line": 16,
+     "line": 17,
      "col": 15,
-     "endLine": 16,
+     "endLine": 17,
      "endCol": 18
     }
    },
@@ -2286,9 +2286,9 @@
      "id": 20
     },
     "src": {
-     "line": 16,
+     "line": 17,
      "col": 15,
-     "endLine": 16,
+     "endLine": 17,
      "endCol": 18
     }
    }
@@ -2313,8 +2313,8 @@
     "stitchCount": 6,
     "declaredCount": 6,
     "src": {
-     "line": 9,
-     "endLine": 9
+     "line": 10,
+     "endLine": 10
     }
    },
    {
@@ -2328,8 +2328,8 @@
     "stitchCount": 9,
     "declaredCount": 9,
     "src": {
-     "line": 10,
-     "endLine": 10
+     "line": 11,
+     "endLine": 11
     }
    },
    {
@@ -2343,8 +2343,8 @@
     "stitchCount": 12,
     "declaredCount": 12,
     "src": {
-     "line": 11,
-     "endLine": 11
+     "line": 12,
+     "endLine": 12
     }
    },
    {
@@ -2358,8 +2358,8 @@
     "stitchCount": 15,
     "declaredCount": 15,
     "src": {
-     "line": 12,
-     "endLine": 12
+     "line": 13,
+     "endLine": 13
     }
    },
    {
@@ -2373,8 +2373,8 @@
     "stitchCount": 18,
     "declaredCount": 18,
     "src": {
-     "line": 13,
-     "endLine": 13
+     "line": 14,
+     "endLine": 14
     }
    },
    {
@@ -2388,8 +2388,8 @@
     "stitchCount": 21,
     "declaredCount": 21,
     "src": {
-     "line": 14,
-     "endLine": 14
+     "line": 15,
+     "endLine": 15
     }
    },
    {
@@ -2403,8 +2403,8 @@
     "stitchCount": 24,
     "declaredCount": 24,
     "src": {
-     "line": 15,
-     "endLine": 15
+     "line": 16,
+     "endLine": 16
     }
    },
    {
@@ -2418,8 +2418,8 @@
     "stitchCount": 27,
     "declaredCount": 27,
     "src": {
-     "line": 16,
-     "endLine": 16
+     "line": 17,
+     "endLine": 17
     }
    }
   ]

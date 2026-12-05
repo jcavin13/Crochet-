@@ -1,0 +1,16 @@
+# Notation 3.4 example (original design, CC0): a filet band of five meshes. Row 1 makes its first
+# open mesh from the chains skipped at the hook end ("skipped ch count as dc, ch 2": 3 base chains,
+# a 3-chain turning chain counting as a dc, a 2-chain space), then open and solid meshes column by
+# column; a second strip starts its counting chain on the last chain of a foundation chain.
+title: Filet band
+terms: US
+yarn: thread-10
+hook: 1.5mm
+source: original (notation.md 3.4 example, NOTATION_FEEDBACK M3)
+license: CC0-1.0
+notation: 2
+
+Row 1: ch 21, dc in 9th ch from hook (skipped ch count as dc, ch 2), ch 2, sk next 2 ch, dc in next ch, dc in next 3 ch, ch 2, sk next 2 ch, dc in next ch, ch 2, sk next 2 ch, dc in next ch. (8 dc, 4 ch-2 sps)
+Row 2: ch 5 (counts as dc, ch 2), dc in next dc, 2 dc in next ch-2 sp, dc in next dc, ch 2, sk next 2 sts, dc in next st, 2 dc in next ch-2 sp, dc in next dc, ch 2, dc in next dc. (10 dc, 3 ch-2 sps)
+Row 3: ch 5 (counts as dc, ch 2), dc in next dc, ch 2, sk next 2 sts, dc in next st, ch 2, dc in next dc, ch 2, sk next 2 sts, dc in next st, ch 2, dc in next dc. (6 dc, 5 ch-2 sps)
+Fasten off.

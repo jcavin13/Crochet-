@@ -116,3 +116,48 @@ def test_v041_points_finished_later_and_ring_chains():
     cone = analyse(G.load(blocking / "vintage_cone_star_7.graph.json"))["rounds"]
     assert [r["fit"]["kind"] for r in cone] == ["ring", "scallop", "points", "points"]
     assert all(r["class"] == "flat" for r in cone)
+
+
+def test_v041_slip_stitch_at_a_point_tip_and_gap_anchors():
+    """spec/flatness.md v0.4.1 R5: a slip stitch worked onto a point takes the point's place, so a
+    later round worked into it ("1 s.c. in the cl.ch.st. which has been worked in the point",
+    Kerzman's leaf rosette Rnd 8) is out at the tip. `data/leaf_tips.graph.json` is compiled by the
+    app from the notation it carries (Rnd 4: `sc in next sl st of Rnd 3`); same numbers as
+    app/src/core/flatness/recalibration.test.ts."""
+    import json
+    from pathlib import Path
+
+    from crolab.flatness import _anchor_id
+    from crolab.params import select_set
+
+    p = json.loads((Path(__file__).parent / "data" / "leaf_tips.graph.json").read_text(encoding="utf-8"))
+    rs = analyse(p)["rounds"]
+    assert [r["fit"]["kind"] for r in rs] == ["ring", "points", "points", "plain"]
+    wch = select_set(p).width("ch")
+    assert rs[3]["fit"]["base"] == pytest.approx(rs[1]["fit"]["rho"] + 6.5 * wch, abs=1e-9)
+    assert rs[3]["class"] == "flat"
+    # a gap anchor has an identity of its own (not the stitch before it), as the app's anchorId
+    assert _anchor_id({"node": 12, "between": 13}) == "n12~13"
+    assert _anchor_id({"node": 12}) == "n12"
+
+
+def test_v041_chain_space_made_on_a_point():
+    """spec/flatness.md v0.4.1 R5: a chain space made on a point — the `ch 1` round a leaf's tip,
+    between the last stitch up one side and the slip stitch down the other — is out on the point, so
+    the round joining the tips (`sc in next ch-1 sp of Rnd 3`) has its base there, not at the course.
+    `data/leaf_tip_chain.graph.json` is compiled by the app from the notation it carries; same
+    numbers as app/src/core/flatness/recalibration.test.ts."""
+    import json
+    from pathlib import Path
+
+    from crolab.params import select_set
+
+    p = json.loads((Path(__file__).parent / "data" / "leaf_tip_chain.graph.json").read_text(encoding="utf-8"))
+    rs = analyse(p)["rounds"]
+    assert [r["fit"]["kind"] for r in rs] == ["ring", "points", "points", "plain"]
+    wch = select_set(p).width("ch")
+    assert rs[3]["fit"]["base"] == pytest.approx(rs[1]["fit"]["rho"] + 5.5 * wch, abs=1e-9)
+    assert rs[3]["class"] == "flat" and abs(rs[3]["e"]) < 0.1
+    # parity with the app's numbers for this pattern
+    assert rs[3]["fit"]["base"] == pytest.approx(41.71992994640874, abs=1e-6)
+    assert rs[3]["e"] == pytest.approx(0.05492018237603835, abs=1e-6)

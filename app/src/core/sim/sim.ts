@@ -16,7 +16,7 @@ import { restOnTable } from './rest';
 import { projectReport, type ProjectReport } from './projectReport';
 import { projectPins } from './projectPins';
 import { GOLDEN, makeGrower } from './solve';
-import { setupFlatBlock, type FlatBlockJob, type FlatBlockResult, type RoundStrain, type FlatVerdict, type FlatReason } from './blockflat';
+import { NO_LAYOUT, setupFlatBlock, type FlatBlockJob, type FlatBlockResult, type RoundStrain, type FlatVerdict, type FlatReason } from './blockflat';
 import { referenceEmbedding, travelNodes, type PinMode } from './embedding';
 import { Lbfgs, springEnergy, type SpringSet } from './lbfgs';
 import { addTableEnergy } from './table';
@@ -197,7 +197,7 @@ export function createSim(input: Pattern | Graph, params: ParamSet, opts: Create
   const want = opts.accuracy ?? 'auto';
   const accuracy: 'reference' | 'fast' = want === 'auto' ? (!net.project && net.nNodes <= AUTO_REFERENCE_MAX_NODES ? 'reference' : 'fast') : want;
   const tol = accuracy === 'fast' ? FAST_TOLERANCES : { gtolRound: 1e-6, gtolFinal: 1e-8 };
-  const useRef = opts.fromReference !== false && referenceUsable(net);
+  let useRef = opts.fromReference !== false && referenceUsable(net);
   if (oversize && !useRef) throw tooBig();
   // the grower runs only for the free state (and, without the reference, for the legacy table and blocked states)
   const grower = makeGrower(net, cfg, { gtolRound: opts.gtolRound ?? tol.gtolRound, gtolFinal: opts.gtolFinal ?? tol.gtolFinal, table: !!opts.table && !useRef });
@@ -253,7 +253,16 @@ export function createSim(input: Pattern | Graph, params: ParamSet, opts: Create
     if (blocked && useRef && !(opts.pins?.length && target === nRounds - 1)) {
       const hit = flatCache.get(target);
       if (hit) { show(hit.positions); lastEnergy = 0; return res(true, 'ready'); }
-      if (!flatJob || flatJob.round !== target) flatJob = { round: target, job: setupFlatBlock(net, { uptoRound: target, mode: opts.pinMode ?? 'auto', config: cfg }) };
+      if (!flatJob || flatJob.round !== target) {
+        try {
+          flatJob = { round: target, job: setupFlatBlock(net, { uptoRound: target, mode: opts.pinMode ?? 'auto', config: cfg }) };
+        } catch (e) {
+          // the chart layout does not draw this piece: block it the legacy way (grown, then pinned)
+          if (!(e instanceof Error && e.message === NO_LAYOUT)) throw e;
+          useRef = false;
+          return res(false, 'growing');
+        }
+      }
       const st = flatJob.job.run(deadline);
       show(flatJob.job.positions());
       if (st === 'running') return { ...res(false, 'blocking'), progress: flatJob.job.progress() };

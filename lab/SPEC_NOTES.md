@@ -347,6 +347,191 @@ star 4.27), shears to match. Blocked, those wales were slack and the leaves tang
   at 0.85 → 0.8 % at its natural 0.97, 13.5 % → 8.4 % (Rnd 5); white mat 1.2 % at 0.85 (unchanged
   numbers, leaves now radiate); pointed_leaves 5.7 % → 1.4 %, 14.7 % → 2.9 %. Largest wale L/h into
   a leaf: 4.27 → 1.00.
+* *The point* (tip rule, 2026-12-05; `_lean_tip` / `leanTip` in the spine finder, identical). A leaf
+  whose tip loop closes on its first return stitch r (worked into the last stem chain q), with no
+  picots and nothing worked into its tip chains: r and the leaf stitches on q's other side lean in
+  round the point by φ, cos φ = min(1, W/2h_r), W the tip chains' total width — r at
+  (s_q + h_r sin φ, h_r cos φ) in the spine layout (so the N5 springs round the point take it too),
+  normals (sin φ, ∓cos φ) for legs into q's other side and into r (the layout above; E4b uses the
+  same), the tip chains on the segment q → r spaced by their rest lengths. `Spine.lean` = (r, sin φ,
+  cos φ). Before, both sides stood square at (s_q, ±h) and the chain joining their tops across the
+  point (Rnds 4 and 6 of the 1888 mat: `ch 1`, 1.7 mm) was pulled to 2h ≈ 9 mm: the leaves came out
+  blunt and held the mat out (φ = 79° on thread 10). Only the mat's 16 leaves lean in the corpus (the
+  cone star's, point star's and Kerzman's tips are worked into or carry picots); every other
+  network is unchanged (hashes, `docs/blocking_research.md` §11).
+
+**N18 — a fan on a chain loop stands on its chain.** (2026-12-05.) A counting stitch with a leg
+into a chain of a chain space (`dc in 3rd ch of next ch-5`, or `in next sp`, which the network
+anchors on a chain of it) takes wale rest length h along that leg, not N1's cell between the course
+circles, when at least `FAN_ON_LOOP` = 3 counting stitches are worked into that space (a fan or
+shell on a loop). N1 gave a fan's stitches the cell to wherever their chain lies on the loop's
+circle: wale L/h 1.0–2.3 on the point star's Rnd 5 shells (7 dc on a ch-5), 1.1–3.4 on the picot
+rosette's Rnd 4 (12 dc on a ch-11), 1.0–1.45 on rosette-8's fans. The threshold is from data: with
+every stitch in a space (threshold 1 or 2: the `(sc, ch 3, sc) in next sp` pairs of the generated
+snowflakes included) the snowflake suite's template fit fell from ≥ 64/80 to 58/80 (arms shorter
+than the template); with 3 it is unchanged. The loop's chains stay tension-only (N4); no spring is
+added or removed. Networks changed: every pattern with such a fan (list in
+`docs/blocking_research.md` §11; of the reference fixtures only `vintage_cone_star_7`); the shears
+onto those chains are unchanged (a fan-shear rule was tried and dropped, §11).
+
+**N19 — a leg into the gap between two stitches hangs on both.** (2026-12-05.) An anchor
+`{node: a, between: b}` (notation.md 3.13 "between two stitches") resolves to the two particles a and
+b (before: a alone, half a stitch off): the stitch stands midway between their tops, with a wale and
+reference cell to each, like the two legs of a decrease. Networks changed: the Clark coaster doily,
+the Irish doily, gap_flower (the corpus' only `between` legs).
+
+**N20 — a scallop on a chain loop is a strip of fabric (an annular sector).** (2026-12-05, round 5.)
+For a chain space (not in a row: rows keep their N8 outline) with M ≥ `FAN_SECTOR_MIN` = 5 counting
+stitches worked into the space itself (a granny's `3 dc in next ch-1 sp` is a block of its mesh: with
+3 the bordered granny 2x2 relaxed curling in the lab record) (`in next sp`; `dc in each ch` is not a fan), more stitches than the
+space has chains (a loop filled stitch for chain, `15 dc in next ch-15 sp`, lies along its chain as
+a foundation does: N18 only) and no chain between them (a shell with a chain at its middle,
+`(3 dc, ch 3, 3 dc) in next sp`, opens round a corner, its halves apart): the fan is drawn as an
+annular sector, its chains on the inner arc (Cb = Σ w of the chains) and its tops on the outer arc
+(Ct = Σ w_eff of the stitches), each spread by its width in working order (fractions
+x_top(i), x_bot(c)); opening angle α = min((Ct − Cb)/h, π), inner radius r_b = Cb/α, outer
+r_t = r_b + h. (a) Every fan stitch shears onto the chains either side of its own leg chain a
+(a ± 1, same loop) with rest length √(h² + 4·r_t·r_b·sin²(α·(x_top − x_bot)/2)) (h·x·Ct when
+Ct ≈ Cb) and stiffness k_shear·s_wale, instead of N4's slack-loop skip — the fan's order along its
+loop is held, so it cannot swing over its neighbour. (b) Packing f = min(1, r_t·α/Ct) (the outer arc
+over the stitches' widths, < 1 when α hits π): course and course-bend springs whose ends lie in one
+fan take f × their rest length (the arc Σ Lc·f, or for a bend the chord 2·r_t·sin(min(arc/2r_t, π/2))).
+(c) A counting stitch worked into a packed fan stitch (f < 1) takes wale h on that leg and shears
+against its neighbours with √(h² + (Lc·max f)²). The loop chains stay tension-only. Networks changed:
+every pattern with such a fan (28 corpus/fixture patterns: rosette-8, picot rosette, petal rosette,
+trefoil, the star medallion, antimacassar circle, …; of the reference fixtures `vintage_rosette_8`
+and `vintage_petal_rosette_6`); granny squares and projects, shells with a middle chain, every row
+piece and every 1:1 filled loop are unchanged (`docs/blocking_research.md` §13).
+
+**N21 — an arm and its branches are one tree.** (2026-12-05, round 5.) `spineTrees` /
+`spine_trees`: a spine whose base lies on an earlier spine, and whose root's return row goes on after
+the branch, is a branch of that root's tree; every spine of a tree is laid out in the root's frame, a
+branch leaving its base at ±`BRANCH_ANGLE` (50°), the j-th branch of a root +50° for even j, −50° for
+odd, off the spine the work comes back to. Network: (a) every spring between two nodes of one tree
+takes its rest length from the tree layout (N5 per tree, not per spine: a branch's springs to its
+arm used to come from two unrelated frames); (b) the return row of a spine with branches runs on
+past them — a course spring between consecutive return stitches the branches separate, length from
+the tree layout, k = k_course·min s_course; (c) the spines of a branched tree in a closed round are
+*standing* (course coordinate 0 in `courseGroups`, as N17's leaves): the closing sc of
+`(sc, <arm>, sc) in same sp` is the opening sc's neighbour on the round, not a whole arm's length
+round it (it was given 51° of the round, which turned every arm into a pinwheel). Unbranched arms
+keep their old course coordinate: making them standing moved the generated snowflakes' template fit
+from ≥ 64/80 to 61/80. Embedding E4 draws a branch in its root's frame. Networks changed: the
+branched snowflakes (generated "Branched arms", "Framed star", `branched_snowflake.cro`).
+
+**N5 addendum — a counting turning chain among return stitches.** (2026-12-05.) `ch 6, dc in 4th ch
+from hook (skipped ch count as dc, sp)` (corner-to-corner) makes the counting top a return stitch on
+the same chain as the first dc; the spine layout put both on one spot (four zero-length course
+springs in `c2c_square_5`, and the lab's divide-by-zero warnings). It now stands one course step
+(Lc) further out along the stem, towards the hook end — the column beside the first stitch.
+
+**N22 — side-by-side fans share their round.** (2026-12-05, round 6.) A fan (N20) is *side by side*
+when the counting stitch just before its first or just after its last (walking past non-counting,
+non-chain nodes) belongs to another fan. Such a fan cannot open by (Ct − Cb)/h alone: its neighbours
+take the room. (a) Its opening angle is capped at its share of the round plus the turn its end
+stitch can make against its neighbour's: α ≤ min(π, 2π·Ct/W + 2·asin(min(1, w_j/(2h)))), W the
+summed widths of the round's counting stitches, w_j the width of the stitch at the joint (the
+loop's first chain's neighbour); the cap enters the packing f, the fan cells and N20's course
+block. (b) A counting stitch worked alone (one per place) into a packed fan stitch (f < 1) inherits
+the packing: course and course-bend springs between two such stitches (and every node between
+them) take × max(f_lo, f_hi). Rejected first (`docs/blocking_research.md` §14): no packing for
+side-by-side fans (A: the medallion pinned at s 1.01 against a natural 0.73; rosette-8 18 %), an
+arbitrary allowance of 0.5 or 1 rad (B: rosette-8 16 % or "will not" at 31 %), and (b) alone
+(C: the medallion "Rnd 10 stretches 12 %"). Networks changed: the 16 fan patterns of the corpus with
+side-by-side fans (rosette-8, trefoil, the medallion, antimacassar, point star, …) and the fixtures
+`vintage_rosette_8`, `vintage_petal_rosette_6`, `gap_flower`, `layered_flower`, `slip_loops`.
+
+**N23 — corner-to-corner tiles.** (2026-12-05, round 6.) `c2cTilesSim` / `c2c_tiles` read the tiles
+of a piece worked in rows of `ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next
+2 ch` (a tile on its own chains) and `sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same
+sp` (a tile worked onto a tile of the row below), as the chart does; `c2cPlan` / `c2c_plan` put them
+on a grid: the first tile at (0, 0), row-of-tiles k standing its posts along a = (0, 1) (even k) or
+(1, 0) (odd k), each worked tile one cell along a from the tile it is worked onto, a tile on its own
+chains at the free diagonal neighbour of its row's nearest worked tile; cell c = (3·w_dc + h_dc)/2
+— increase, straight-side (`sl st in next 3 sts` or `sk next ch-3 sp`) and decrease rows, squares
+and rectangles. Network: (a) a space made only of turning chains, in a C2C piece, is entered from its
+top (the counting chain, where the next row arrives): its members spread from the last chain down,
+not from the first up — they had stood the posts upside down; (b) every post of a tile (its counting
+turning chain and its 3 dc) has wale h on its base and shears onto the base chains either side of
+its own with the trapezoid's rest lengths √(h² + (x_top − x_bot)²) (tops spread by their widths, the
+base by the chains'); (c) the turning chain of a tile is a post: its course and bend springs are not
+tension-only, its bends take k_course·min s_course. Embedding E5c (physics.md §7.1): the tiles' nodes
+at their cells (posts across the cell, turning chains up the first post, a tile's own chains under
+the posts worked into them), the rest by the harmonic fill. `c2c_square_5` went from a crossing
+tangle (17 % in a row) to a grid of tiles; the rectangles block flat. Only C2C pieces change.
+
+**N24 — a spike is drawn up to the working height.** (2026-12-05, round 6.) `spikeHeights` /
+`spike_heights`: a counting stitch with one leg on a node d ≥ 2 rounds down (no `part`, no
+`between`; rounds of one kind), reached through a counting stitch of every round between (each worked
+into the one below by its first leg: `sc in next st 2 rnds below`, and the `of Rnd N` tiers worked
+behind a stitch that stands on the same place), is as tall as its own height plus those stitches'
+(the path ending at the round-just-finished stitch nearest before it). That height replaces h in its
+wale, its shears and its wale bends; course, embedding and the count rule are unchanged. A leg into
+the other side of a chain, a ring, or a place nothing stands on (the rose square's `sc in next st of
+Rnd 4` behind petals worked into spaces) is no spike; a cluster (several legs) is not one either.
+Networks changed: the designer's spike doily (its zigzag edge is smooth), `spike_stripes`,
+`layered_flower`, `slip_loops`, `vintage-beeton-doyley-star-petals-8` / `vintage_star_petals_8`.
+
+**N25 — a pin on an arm's tip is not drawn inside the arm's reach.** (2026-12-05, round 6;
+blocking, physics.md §7.3.) `armReachFloor` / `arm_reach_floor`: over the pins whose node, a stitch
+of a later round (not on the arm itself: a point pinned at its own stitches is not meant), is worked
+into a node of an arm (`onArm` / `on_arm`: a node of a spine layout, a picot of one, or the chain and
+picot left at its point after `ch 10, picot, sl st in 2nd ch from hook`; not a leaf — a spine whose chain a later round works on its other side — nor a pointed loop), the
+median of |tip − c| / |target − c| in the reference, at most 1; the natural-size search starts there (s_lo =
+max(s_min·floor, that)). Below it the arms fit only by buckling or by the centre (a web of chain
+loops) twisting round, which the pull reads as taut: the framed snowflake was pinned at s 0.767 with
+arms 23–54° off radial for any frame length.
+
+**N26 — an unwritten travel up an arm.** (2026-12-05, round 6.) A round whose first counting stitch
+is worked into an arm (`onArm`) that the round before did not end on (`Rnd 4: *sc in next picot, ch
+15*` after the join at the arm's base) leaves the travel unwritten (slip stitches up the arm, or cut
+and rejoin). The course and course-bend springs across that step get the arm's stem length (Σ w of
+its stem) added and are tension-only; they had been a 1.8 mm course pulling the base of the first arm
+onto its tip (the arm folded, the centre slid 8 mm). Networks changed: the framed snowflake only.
+
+**N10 addenda (round 6).** (a) A polygon of one cornered round is an outline when the round under it
+is the squaring round the pattern declares the polygon's first (`shape-from:`, graded heights;
+undeclared, a graded round of petals is no squaring round — `vintage-lady-star-5` was sent to "folds"):
+`polygonRuns` accepted only runs of ≥ 2 even-height rounds, so the leaf-ring square (squaring Rnd 7,
+sc edge Rnd 8) was drawn as a circle with 4 pins. (b) The base n-gon's corner centres are taken in
+the base round's own order (a turned first polygon round lists its corners backwards; the vertex
+check then failed: `vintage-dillmont-hexagon-6` had no outline). (c) A square or octagon base stands
+on a side (vertex angles offset by π/n when n ≡ 0 mod 4) — drawn as photographed, not as a diamond;
+rest lengths are rotation-invariant.
+
+**N8a — a first row begun on its own chains is laid out as rows.** (2026-12-05, round 6, batch 5's
+notation forms M3a/M3b/M4.) N8 took a row piece only when round 0 was a `Foundation:` round. Most row
+patterns start `Row 1: ch 21, dc in 9th ch from hook, …`: round 0 is a row holding its own chains.
+When round 0 is a row (not corner-to-corner tiles, N23; not a project) whose counting nodes have
+legs into its plain chains (no role, not counting), the chains up to the last one so worked are the
+foundation and the rest of round 0 is Row 1; the layout is N8's from there (`rowIds`, `r1 = 0`; the
+foundation span `out.span`, roundKind[0] = 'row'). The base chains under a counting turning chain
+(M3b: `skipped ch count as dc, ch 2` — the chain's top anchored on the last base chain) are in the
+span; hook-end chains past the last base chain (a `ch-4 sp` with no tch role, M4) are Row 1's own
+chains. A border round after the rows (N9) follows as before (`unturned_rows`: K 4). Before, such a
+piece was drawn by E5 (MDS on its rest lengths: a filet band's rows wavy; the shell stitch's Row 7
+stretched 10 % "firm"; the scallop edging's reference crossed in Rows 2–10), or, with a border
+round, as a circle with no pins ("no verdict"). Networks changed: the five batch-5 row pieces
+(`vintage-kirchmaier-filet-insertion`, `-kerzman-scallop-edging`, `-kerzman-shell-stitch`,
+`-dillmont-cluster-stitch`; the popcorn belt has a foundation round and is unchanged) and the new
+`extra/earlier` fixtures filet_band, hook_loop_edging, unturned_rows; also any rows-on-own-chains
+piece too large for E5 (`blocking.test`'s 40 × 40 sc rows: no verdict before).
+**N8b — a row worked only into chain spaces.** A row none of whose stitches has a leg on a node of
+the row below (an edging's `11 sc in next ch-5 sp, ch 2, dc in next ch-4 sp`) has no wale pairs to
+align: each run of its stitches in one space is centred over that space's chains; a run of ≥ 3 at
+least 1.5 × as long (Σ c) as its space is a circular arc over it (radius max(L/π, half the space),
+centre at the space's middle, tops on the arc, in the row's direction f); the other nodes of the row
+are linear in s between the placed ones; the next row starts at max(base + h̄, the arcs' top). σ for
+such a row is taken from the spaces' mean chain ids.
+**N27 — an unturned row is begun again.** A row worked without turning after another row (notation
+3.14, `do not turn`, M7: fastened off and begun again at the first stitch of the row below; its
+direction follows the row below, which N8's σ from the anchors already gives) — the course and
+course-bend springs across the step from the row below's end to its start are tension-only: they
+had been a ~1 mm course pulling a row's end onto the next row's start across the strip. Not for
+projects (seam rows). Networks changed: `unturned_rows` only.
+The lab's `borders.py` `perimeter_targets` now decides each row's direction as `targets.ts` does
+since M7 (count the turned rows above, not the row parity): `unturned_rows`' border corners were in
+the wrong order in the lab (no N9 border; TS had it).
 
 ## Multi-piece patterns ("projects", spec/project.md §5): N11–N16, P10–P12
 

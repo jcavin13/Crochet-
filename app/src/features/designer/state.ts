@@ -25,6 +25,12 @@ export interface RandomSettings {
   book?: string;
   /** "More like this": vary the reconstruction of this vintage piece (corpus slug). */
   like?: string;
+  /**
+   * Sampler version (RandomConstraints.version): saves from before version 2 have none and keep the
+   * original grammar, so every saved seed still gives the same design; version 2 saves keep 2; new
+   * pages start on 3 (round three's elements).
+   */
+  version?: 1 | 2 | 3;
 }
 
 /** A layer of the stack: a round spec plus UI flags. */
@@ -68,7 +74,7 @@ export const initialState: DesignerState = {
   terms: 'US',
   paramsId: 'thread-10_1.5mm',
   title: '',
-  random: { seed: 2026, roundsMin: 7, roundsMax: 10, maxCm: 0, anySymmetry: false },
+  random: { seed: 2026, roundsMin: 7, roundsMax: 10, maxCm: 0, anySymmetry: false, version: 3 },
   presetId: classic.id,
   targetCm: 0,
 };
@@ -85,7 +91,8 @@ export function migrateState(saved: unknown): DesignerState {
   if (saved.v !== 1 && saved.v !== 2) return initialState;
   const s = saved as Partial<DesignerState> & Record<string, unknown>;
   const num = (x: unknown, d: number) => (typeof x === 'number' && Number.isFinite(x) ? x : d);
-  const random = isObj(s.random) ? { ...initialState.random, ...(s.random as Partial<RandomSettings>) } : initialState.random;
+  // a saved seed without a sampler version was drawn by version 1: keep it there
+  const random = isObj(s.random) ? { ...initialState.random, version: 1 as const, ...(s.random as Partial<RandomSettings>) } : initialState.random;
   const out: DesignerState = {
     v: 2,
     kind: s.v === 2 && (s.kind === 'snowflake' || s.kind === 'doily' || s.kind === 'mandala') ? s.kind : 'doily',
@@ -144,6 +151,7 @@ export function specOf(state: DesignerState, cat?: Catalogue | null): DoilySpec 
       target: state.target,
       terms: state.terms,
       params: paramsOf(state),
+      version: r.version === 3 ? 3 : r.version === 2 ? 2 : 1,
     });
     return { ...spec, title: state.title || undefined };
   }
@@ -167,7 +175,7 @@ export function compute(state: DesignerState, cat?: Catalogue | null): { spec: D
 export function shareCode(state: DesignerState, spec: DoilySpec): string {
   const r = state.random;
   return [
-    `seed ${r.seed}`, `${spec.symmetry}-fold`, `${spec.rounds.length} rnds`,
+    `seed ${r.seed}${r.version === 3 ? ' (v3)' : r.version === 2 ? ' (v2)' : ''}`, `${spec.symmetry}-fold`, `${spec.rounds.length} rnds`,
     `lacy ${Math.round(state.lacy * 100)}%`, state.heights.join('/'),
     state.target.shape !== 'flat' ? state.target.shape : '',
   ].filter(Boolean).join(' · ');

@@ -51,6 +51,16 @@ def test_border_lists_match_the_compiler():
     assert corners == {6: [76, 66, 10, 0], 7: [79, 91, 103, 115], 8: [130, 144, 158, 172]}
 
 
+def test_border_lists_walk_a_crab_round_backwards():
+    """A round of reverse sc (`reversed`, notation.md 3.14) walks its list backwards like a turned
+    round (targets.ts `borderLists`): the corners and order the app gives for the crab-edged square."""
+    g = G.Graph(G.load(EXTRA / "blanket2" / "crab_edged_square.graph.json"))
+    lists = border_lists(g)
+    corners = {r: [e["node"] for e in lst if e.get("corner")] for r, lst in lists.items()}
+    assert corners == {11: [119, 110, 0, 9], 12: [157, 146, 133, 122]}
+    assert [e["node"] for e in lists[12][:3]] == [168, 167, 166]
+
+
 def test_rows_layout_is_a_rectangle_and_the_foundation_stretches():
     net = build_network(_bb())
     o = net.outline

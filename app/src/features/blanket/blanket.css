@@ -33,6 +33,8 @@
 .bk-toggle:hover, .bk-chip:hover { border-color: var(--accent); }
 .bk-chip::before { content: '+'; color: var(--accent); font-weight: 700; }
 .bk-toggle[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); font-weight: 600; }
+.bk-toggle:disabled, .bk-chip:disabled { opacity: 0.45; cursor: not-allowed; border-style: dashed; }
+.bk-toggle:disabled:hover, .bk-chip:disabled:hover { border-color: var(--border-strong); }
 @media (pointer: coarse) { .bk-toggle, .bk-chip { min-height: 40px; } }
 
 /* shapes */
@@ -201,3 +203,11 @@
   .bk-page .ui-select, .bk-layer__opts .ui-select { min-height: var(--tap); }
   .bk-page summary:not(.bk-step__head), .bk-page .bk-section > summary { padding-block: 11px; cursor: pointer; }
 }
+
+/* B1: techniques given as written instructions only (not charted or checked) */
+.bk-written { border: 1px dashed var(--warning); border-radius: var(--radius); padding: var(--s-2) var(--s-3); background: var(--warning-soft); color: var(--ink); }
+.bk-written summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 4px var(--s-2); align-items: center; }
+.bk-written p, .bk-written ul, .bk-written ol { margin: var(--s-2) 0 0; }
+.bk-written ul, .bk-written__how { padding-left: 1.2em; display: grid; gap: 4px; }
+.bk-written__round code { white-space: normal; overflow-wrap: anywhere; font-size: 0.8rem; }
+.bk-written .ui-badge { white-space: normal; height: auto; line-height: 1.3; padding-block: 2px; }

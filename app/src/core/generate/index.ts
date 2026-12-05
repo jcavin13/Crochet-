@@ -21,5 +21,5 @@ export { suggestNext, compatibleOrders, previewOf, halveEntries } from './sugges
 export type { Suggestion, Suggestions, SuggestOptions, PreviewRound } from './suggest';
 export { yarnOf, MAX_REPEATS } from './generate';
 export { sectorEntries, writeRound, countAnnotation, picotCount, ordinal } from './emit';
-export { GRAMMAR } from './random';
+export { GRAMMAR, GRAMMAR_V2, GRAMMAR_V3 } from './random';
 export type { Plan, Planned } from './generate';

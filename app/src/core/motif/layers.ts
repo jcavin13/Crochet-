@@ -14,6 +14,7 @@
  */
 import { stitchParam, type ParamSet } from '../params';
 import { MOTIFS, anchorOps, type Candidate as DoilyCandidate, type MotifCtx } from '../generate/motifs';
+import type { Hist } from '../generate/motifkit';
 import type { Entry, Height as DHeight, Iface, Op, Plain, RoundParams, Stitch } from '../generate/types';
 import { sectorEntries as sectorEntriesOf } from '../generate/emit';
 import { MotifRound, type EngineRound, type MItem, type NodeRec, type Tok } from './engine';
@@ -68,6 +69,7 @@ const fmtCorner = (st: string) => (v: ParamValue) => cornerLabel(String(v), st);
 export function cornerLabel(v: string, st = 'dc'): string {
   if (v.startsWith('k')) return `${v.slice(1)} ${st} in corner`;
   if (v.startsWith('cl-')) return `(cl, ch ${v.slice(3)}, cl)`;
+  if (v.startsWith('pc-')) return `(pc, ch ${v.slice(3)}, pc)`;
   const [a, c] = v.split('-');
   return `(${a === '1' ? st : `${a} ${st}`}, ch ${c}, ${a === '1' ? st : `${a} ${st}`})`;
 }
@@ -103,6 +105,16 @@ export const LAYERS: Record<LayerKind, LayerInfo> = {
     params: [{ key: 'ch', label: 'Chains between', values: [1, 2, 3], format: (v) => `ch ${v}` }] },
   flower: { kind: 'flower', label: 'Flower petals', blurb: '`(sc, hdc, 3 dc, hdc, sc)` in each space — rounded petals.', stage: 'centre', circle: true, polygon: true, texture: 'petal',
     params: [{ key: 'size', label: 'Stitches per petal', values: [5, 6, 7, 8, 9], format: (v) => `${v} sts` }] },
+  rose: { kind: 'rose', label: 'Layered rose', blurb: 'Tiers of petals, each tier on loops worked behind the one before into the round under it — the Irish rose (several rounds).', stage: 'centre', circle: true, polygon: true, texture: 'petal',
+    params: [
+      { key: 'petal', label: 'Petals', values: ['fan', 'irish', 'tall', 'loops'], format: (v) => ({ fan: '(sc, dc…, sc)', irish: '(sc, hdc, dc…, hdc, sc)', tall: '(dc, tr…, dc)', loops: '(sc, ch…, sc) loops' } as Record<string, string>)[String(v)] ?? String(v) },
+      { key: 'tiers', label: 'Tiers', values: [2, 3, 4], format: (v) => `${v} tiers (${2 * Number(v)} rounds)` },
+    ] },
+  leaves: { kind: 'leaves', label: 'Leaf round', blurb: 'A ring of two-sided leaves — a chain worked back from the hook, finished up its other side next round — with their tips joined by chains (several rounds).', stage: 'centre', circle: true, polygon: true, texture: 'petal',
+    params: [
+      { key: 'tiers', label: 'Rings of leaves', values: [1, 2], format: (v) => (Number(v) === 2 ? 'two (a second ring between)' : 'one') },
+      { key: 'finish', label: 'Second side', values: ['sc', 'slst'], format: (v) => (v === 'slst' ? 'sl st down the back loops' : 'sc back down') },
+    ] },
 
   'granny-start': { kind: 'granny-start', label: 'Granny start', blurb: '`(3 dc, ch 2)` × corners in the ring — a polygon from the first round.', stage: 'shape', circle: false, polygon: true, texture: 'cluster',
     params: [H(['hdc', 'dc', 'tr']), D({ key: 'size', label: 'Stitches per group', values: [2, 3, 4] }, 3), D({ key: 'ch', label: 'Corner chains', values: [1, 2, 3], format: (v) => `ch ${v}` }, 2, 0.2), D({ key: 'ring', label: 'Ring', values: ['mr', 'chain'], format: (v) => (v === 'mr' ? 'magic ring' : 'chain ring') }, 'chain', 0.05)] },
@@ -150,6 +162,21 @@ export const LAYERS: Record<LayerKind, LayerInfo> = {
     params: [D({ key: 'every', label: 'Picot every', values: [2, 3, 4, 5], format: (v) => `${v} sts` }, 3, 0.1), { key: 'corner', label: 'Corner', values: ['1-1', '1-2', '2-2', '1-3', '2-3', '3-3', '4-3'], format: fmtCorner('sc') }] },
   'edge-shell': { kind: 'edge-shell', label: 'Shell edge', blurb: 'Shells along the sides — decorative; awkward to join.', stage: 'edge', circle: true, polygon: true, texture: 'lace',
     params: [D({ key: 'size', label: 'dc per shell', values: [3, 5, 7], format: (v) => `${v} dc` }, 5, 0.2), { key: 'corner', label: 'Corner', values: ['1-1', '1-2', '2-2', '3-2', '3-3', '4-2', '4-3', '5-3'], format: fmtCorner('dc') }] },
+  'edge-crab': { kind: 'edge-crab', label: 'Crab-stitch edge', blurb: 'Reverse sc (crab stitch) worked backwards round the motif without turning — a firm, corded edge. Always the last round; join the motifs before it.', stage: 'edge', circle: true, polygon: true, texture: 'solid',
+    params: [D({ key: 'corner', label: 'Corner', values: [1, 2, 3, 5], format: (v) => `${v} rsc in the corner` }, 3, 0.2), D({ key: 'fill', label: 'rsc per chain', values: [0.5, 1, 1.5, 2], format: (v) => `${v} per chain` }, 1, 0.2)] },
+  // design elements, round three (corpus batch 5)
+  'cross-start': { kind: 'cross-start', label: 'Tall-stitch cross', blurb: 'Groups of double or treble trebles into a chain ring with long chain arcs between — `ch 14 (counts as dtr, ch 9), *6 dtr in ring, ch 9*` — the cross that starts Kerzman\'s ridged square (1883); the next round covers the arcs.', stage: 'shape', circle: false, polygon: true, texture: 'cluster',
+    params: [D({ key: 'st', label: 'Stitch', values: ['tr', 'dtr'] }, 'dtr', 0.1), D({ key: 'size', label: 'Stitches per arm', values: [3, 4, 5, 6] }, 4, 0.1), D({ key: 'ch', label: 'Arc chains', values: [3, 4, 5, 6, 7, 8, 9], format: (v) => `ch ${v}` }, 5, 0.05), D({ key: 'ringCh', label: 'Ring', values: [6, 7, 8, 9, 10, 12], format: (v) => `ch ${v} ring` }, 8, 0.05)] },
+  turned: { kind: 'turned', sides: [3, 4, 5, 6], label: 'Turned ridges', blurb: 'Rounds worked to and fro — `turn, ch 1, sc blo in each st, 3 sc blo in each corner st, join` — in the back loop a ridge shows on both sides (Kerzman\'s No. I Square, 1883); in both loops a firm, turned plain round (Dillmont\'s hexagon). For solid rounds with stitch corners.', stage: 'body', circle: false, polygon: true, texture: 'ridge',
+    params: [H(['sc', 'hdc', 'dc'], 'Stitch', 'sc'), D({ key: 'loop', label: 'Worked into', values: ['blo', 'both'], format: (v) => (v === 'both' ? 'both loops' : 'the back loop (ridges)') }, 'blo', 0.1), { key: 'corner', label: 'Corner', values: ['k3', 'k5'], format: fmtCorner('sc') }] },
+  'mesh-border': { kind: 'mesh-border', label: 'Mesh border', blurb: '`dc, ch 2, sk 2` along the sides with wide `(dc, ch 5, dc)` corners — the open border rounds between Kerzman\'s ridges (1883).', stage: 'body', circle: false, polygon: true, texture: 'mesh',
+    params: [H(['dc', 'tr']), D({ key: 'ch', label: 'Chains between', values: [1, 2, 3], format: (v) => `ch ${v}` }, 2, 0.1), D({ key: 'corner', label: 'Corner', values: ['1-3', '1-5', '1-7', '1-9'], format: fmtCorner('dc') }, '1-5', 0.1)] },
+  'popcorn-row': { kind: 'popcorn-row', label: 'Popcorn row', blurb: '`pc, ch 1` along the sides with `(pc, ch 2, pc)` corners — popcorns that pop forward (after Clark\'s belt, 1915).', stage: 'body', circle: false, polygon: true, texture: 'cluster',
+    params: [D({ key: 'ch', label: 'Chains between', values: [1, 2], format: (v) => `ch ${v}` }, 1, 0.2), { key: 'corner', label: 'Corner', values: ['pc-1', 'pc-2', 'pc-3', '1-2', '2-2', '3-2', '4-2', '5-2'], format: (v) => (String(v).startsWith('pc-') ? `(pc, ch ${String(v).slice(3)}, pc)` : cornerLabel(String(v), 'dc')) }] },
+  'edge-fringe': { kind: 'edge-fringe', label: 'Loop fringe', blurb: 'sc all round with a chain loop `(sc, ch 5, sc)` every few stitches — a soft fringe (after the 1888 tea-cosy rosette); decorative, awkward to join.', stage: 'edge', circle: true, polygon: true, texture: 'lace',
+    params: [D({ key: 'ch', label: 'Loop', values: [3, 4, 5, 6, 7, 8], format: (v) => `ch ${v}` }, 5, 0.05), D({ key: 'every', label: 'A loop every', values: [1, 2, 3, 4], format: (v) => (Number(v) === 1 ? 'stitch' : `${v} sts`) }, 2, 0.1), D({ key: 'corner', label: 'Corner', values: ['loop', 'k3', 'k2'], format: (v) => (v === 'loop' ? '(sc, loop, sc) in the corner' : v === 'k3' ? '3 sc in the corner' : '2 sc in the corner') }, 'loop', 0.05), D({ key: 'fill', label: 'sc per chain', values: [0.5, 1, 1.5], format: (v) => `${v}×` }, 1, 0.1), D({ key: 'loop', label: 'Loops', values: ['chain', 'picot'], format: (v) => (v === 'picot' ? 'closed at the base (ch-L picot): the edge keeps its length' : 'open chain between sc') }, 'chain', 0.05)] },
+  'edge-scallop': { kind: 'edge-scallop', label: 'Picot scallops', blurb: 'Every loop of the round below worked over with sc and studded with picots — `(3 sc, picot, 3 sc, picot, 3 sc)` (after Beeton\'s d\'oyley flower, 1870). Needs a round of loops or spaces below; decorative, awkward to join.', stage: 'edge', circle: true, polygon: true, texture: 'lace',
+    params: [D({ key: 'picots', label: 'Picots per scallop', values: [1, 2, 3] }, 2, 0.1), D({ key: 'fill', label: 'sc between picots', values: [1, 2, 3, 4], format: (v) => `${v} sc` }, 2, 0.1)] },
 };
 
 export const LAYER_ORDER: LayerKind[] = Object.keys(LAYERS) as LayerKind[];
@@ -173,6 +200,11 @@ export interface Ctx {
   rows?: boolean;
   /** The polygon's first round (no plain round there: its corners start the polygon). */
   firstPoly?: boolean;
+  /** Layers of several rounds (rose, leaves): which round of the layer, of how many. */
+  step?: number;
+  span?: number;
+  /** The rounds planned so far, for layers that work into earlier rounds. */
+  history?: Hist[];
 }
 
 export interface Cand {
@@ -226,13 +258,24 @@ function doilyFor(kind: LayerKind, iface: Iface, p: LayerParams): { motif: keyof
     case 'loops': return ring ? null : { motif: 'mesh', fixed: pick(p, ['ch']) };
     case 'starburst': return ring ? null : { motif: 'clusters', fixed: { legs: iface.kind === 'solid' ? 2 : 3, base: 'dc', ...pick(p, ['ch']) } };
     case 'flower': return iface.kind === 'lace' ? { motif: 'fans', fixed: { form: 'scallop', ...pick(p, ['size']), ch: 0 } } : null;
+    case 'rose': return ring ? null : { motif: 'rose', fixed: pick(p, ['petal', 'tiers', 'back', 'gap']) };
+    case 'leaves': return ring ? null : { motif: 'leaves', fixed: pick(p, ['tiers', 'finish', 'ch', 'shape', 'join']) };
     case 'edge': return ring ? null : { motif: 'filler', fixed: pick(p, ['st']) };
     case 'edge-picot': return ring ? null : { motif: 'picot', fixed: {} };
     case 'edge-shell': return ring ? null : { motif: 'fans', fixed: { form: 'shell' } };
+    case 'edge-crab': return ring ? null : { motif: 'crab', fixed: pick(p, ['fill']) };
+    case 'edge-fringe': return ring ? null : { motif: 'fringe', fixed: { ...pick(p, ['ch']), ...('every' in p && iface.kind === 'solid' ? { every: Math.min(3, Number(p.every)) } : {}) } };
+    case 'edge-scallop': return iface.kind === 'lace' ? { motif: 'picotarch', fixed: { ...pick(p, ['picots', 'fill']), bar: 0 } } : null;
     default: return null;
   }
 }
 const pick = (p: LayerParams, keys: string[]): RoundParams => Object.fromEntries(Object.entries(p).filter(([k]) => keys.includes(k)));
+
+/** Multi-round layers: the doily context's step, span and history. */
+export const doilySteps = (ctx: Ctx): Partial<MotifCtx> => (ctx.span ? { step: ctx.step ?? 0, span: ctx.span, history: ctx.history } : {});
+
+/** Layer kinds made of several rounds (one planned step each). */
+export const MULTI_ROUND: Partial<Record<LayerKind, 'rose' | 'leaves'>> = { rose: 'rose', leaves: 'leaves' };
 
 /** Interface of a circle list for the doily library: one sector's entries. */
 export function sectorIface(list: Tok[], m: number): Iface {
@@ -263,6 +306,11 @@ export function opsToNodes(ops: Op[], repeats: number, prev: Tok[]): NodeRec[] {
     for (const it of its) {
       if (it.k === 'ch') { for (let i = 0; i < it.n; i++) push({ kind: 'ch', into: -1, chain: made }); continue; }
       if (it.k === 'picot') { push({ kind: 'picot', into: -1 }); continue; }
+      // worked back along a chain from the hook (a leaf): stitches into this round's chains
+      if (it.k === 'hook' || it.k === 'along') {
+        if (it.s.t !== 'slst') for (let i = 0; i < (it.k === 'along' ? it.count : 1); i++) push({ kind: 'st', type: it.s.t === 'cl' ? it.s.base : it.s.t, into: -1 });
+        continue;
+      }
       if (it.k !== 'st') continue;
       made = true;
       const s = it.s;
@@ -288,6 +336,9 @@ export function opsToNodes(ops: Op[], repeats: number, prev: Tok[]): NodeRec[] {
         case 'picot': push({ kind: 'picot', into: -1 }); break;
         case 'skipSt': for (let i = 0; i < op.n; i++) find((t) => t.kind === 'st'); break;
         case 'skipSp': find((t) => t.kind === 'sp'); break;
+        case 'hook': case 'along': items([op], -1); break;
+        // along the other side of a chain (a leaf's second side, a join at its tip)
+        case 'other': if (op.s.t !== 'slst') for (let i = 0; i < op.count; i++) push({ kind: 'st', type: op.s.t === 'cl' ? op.s.base : op.s.t, into: -1 }); break;
         default: break;
       }
     }
@@ -300,7 +351,7 @@ export function centreCandidates(kind: LayerKind, ctx: Ctx, fixed: LayerParams):
   const iface = sectorIface(ctx.prev, ctx.m);
   const d = doilyFor(kind, iface, fixed);
   if (!d) return [];
-  const dctx: MotifCtx = { prev: iface, repeats: ctx.m, index: ctx.index, heights: ctx.heights as DHeight[], lacy: ctx.lacy, params: ctx.P };
+  const dctx: MotifCtx = { prev: iface, repeats: ctx.m, index: ctx.index, heights: ctx.heights as DHeight[], lacy: ctx.lacy, params: ctx.P, ...doilySteps(ctx) };
   let cands: DoilyCandidate[];
   if (d.custom === 'popcorn') {
     cands = [];
@@ -347,10 +398,17 @@ type SideFn = (side: Tok[]) => SideProgram | null;
 function cornerItems(v: string, s: Stitch): MItem[] | null {
   if (v.startsWith('k')) return [st(s, Number(v.slice(1)))];
   if (v.startsWith('cl-')) { const cl: Stitch = { t: 'cl', base: 'dc', legs: 3 }; return [st(cl), { ch: Number(v.slice(3)) }, st(cl)]; }
+  if (v.startsWith('pc-')) { const pc: Stitch = { t: 'pc', legs: 5 }; return [st(pc), { ch: Number(v.slice(3)) }, st(pc)]; }
   const [a, c] = v.split('-').map(Number);
   if (!a || !c) return null;
   return [st(s, a), { ch: c }, st(s, a)];
 }
+
+/**
+ * The travel retry of buildPolyRound: off on the designer's first pass; designMotif turns it on for a
+ * second pass only when the first pass's text did not compile cleanly.
+ */
+export const TRAVEL_RETRY = { on: false };
 
 /** Positions (indices into 0..s-1) of q anchors spread evenly and symmetrically. */
 export function spreadPositions(s: number, q: number): number[] {
@@ -378,7 +436,7 @@ export function sidesOf(list: Tok[]): { corners: number[]; sides: number[][] } |
  * Starts at the first corner by slip-stitch travel when nothing is worked before it (granny
  * style), else at the start of the list with a turning chain that does not count.
  */
-export function buildPolyRound(prev: Tok[], P: ParamSet, corner0: MItem[], sideFn: SideFn, mainStitch: Plain, opts: { forceTch?: boolean; plainCorner?: (t: Tok) => MItem[] } = {}): EngineRound | null {
+export function buildPolyRound(prev: Tok[], P: ParamSet, corner0: MItem[], sideFn: SideFn, mainStitch: Plain, opts: { forceTch?: boolean; plainCorner?: (t: Tok) => MItem[]; walkTravel?: boolean } = {}): EngineRound | null {
   const sd = sidesOf(prev);
   if (!sd) return null;
   // a plain round (alternate-round corners): each corner entry is worked like the side
@@ -429,9 +487,16 @@ export function buildPolyRound(prev: Tok[], P: ParamSet, corner0: MItem[], sideF
     R.beginCorner();
     if (first && travel) {
       const before = sd.corners[0];
-      const lead = prev.slice(0, before).filter((t) => t.kind === 'st').length;
-      if (lead >= 2) for (let k = 0; k < lead - 1; k++) R.slst('st');
-      R.slst({ sp: (prev[before] as { len: number }).len });
+      const cornerLen = (prev[before] as { len: number }).len;
+      const head = prev.slice(0, before);
+      if (opts.walkTravel) {
+        // every entry up to the corner slip-stitched over in turn (see the retry below)
+        for (const t of head) R.slst(t.kind === 'st' ? 'st' : { sp: t.len });
+      } else {
+        const lead = head.filter((t) => t.kind === 'st').length;
+        if (lead >= 2) for (let k = 0; k < lead - 1; k++) R.slst('st');
+      }
+      R.slst({ sp: cornerLen });
       const f = corner[0] as { st: Stitch; n?: number };
       const rest = writeFirst(R, f, corner.slice(1));
       if (rest.length) R.same(rest);
@@ -456,13 +521,140 @@ export function buildPolyRound(prev: Tok[], P: ParamSet, corner0: MItem[], sideF
   for (let k = 0; k < pendingSt; k++) R.skip('st');
   // spaces passed at the very end of the round are skipped in words (else they read as unworked)
   for (const len of pendingSp) R.skip({ sp: len });
+  // A space as long as the corner's before the first corner (a moss round's ch-1 sps before a ch-1
+  // corner): "sl st in next ch-1 sp" lands in it and the round starts one space early. When that
+  // leaves entries of the round below unworked at the end, the travel is redone over every entry up to
+  // the corner. Only on the designer's second pass over a design that did not compile cleanly
+  // (TRAVEL_RETRY.on, set by designMotif), so every design that compiled cleanly is written as before.
+  if (TRAVEL_RETRY.on && travel && !opts.walkTravel && R.remaining('st') + R.remaining('sp') > 0) return buildPolyRound(prev, P, corner0, sideFn, mainStitch, { ...opts, walkTravel: true });
   R.join();
   return R.finish();
+}
+
+/**
+ * A crab-stitch (reverse sc) round on a cornered list (notation 3.14): it walks the round below
+ * backwards from the stitch next to the join, `ch 1, do not turn`, an rsc in every stitch, `fill`
+ * rsc per chain, `corner` rsc into each corner entry. Node targets are given as indices of `prev`.
+ */
+export function buildCrabRound(prev: Tok[], P: ParamSet, corner: number, fill: number): EngineRound | null {
+  if (!prev.length || !prev.some((t) => t.corner)) return null;
+  const rev = prev.slice().reverse();
+  const R = new MotifRound(rev, P);
+  const rsc: Stitch = { t: 'rsc' };
+  R.tch('sc');
+  R.text('do not turn');
+  for (const t of rev) {
+    const q = t.kind === 'st' ? 1 : Math.max(1, Math.round(fill * t.len));
+    if (t.corner) {
+      R.mark();
+      R.beginCorner();
+      R.into(t.kind === 'st' ? 'st' : { sp: t.len }, [st(rsc, t.kind === 'st' ? corner : Math.max(corner, q))]);
+      R.endCorner();
+    } else R.into(t.kind === 'st' ? 'st' : { sp: t.len }, [st(rsc, q)]);
+  }
+  R.mark();
+  R.join();
+  const out = R.finish();
+  for (const nd of out.nodes) if (nd.into >= 0) nd.into = prev.length - 1 - nd.into;
+  return out;
+}
+
+function crabCandidates(ctx: Ctx, fixed: LayerParams): Cand[] {
+  const out: Cand[] = [];
+  const hasSp = ctx.prev.some((t) => t.kind === 'sp');
+  for (const g of grid(LAYERS['edge-crab'].params, fixed)) {
+    const corner = num(g.corner, 3), fill = num(g.fill, 1);
+    if (!hasSp && fill !== 1 && !('fill' in fixed)) continue;
+    const round = buildCrabRound(ctx.prev, ctx.P, corner, fill);
+    if (!round) continue;
+    out.push({ params: g, round, cost: 0.05 * Math.abs(corner - 3) + 0.05 * Math.abs(fill - 1), sideStitch: 'rsc' });
+  }
+  return out;
+}
+
+/**
+ * The crab edge of a half / quarter motif (rows): a row of reverse sc (notation 3.14). It walks the
+ * row below backwards without turning, which is the order a turned row walks it, so it is built like
+ * a plain edge row (`buildRow`) in rsc: an rsc in every stitch, `fill` per chain, `corner` rsc in each
+ * corner stitch, and a cut group at each end. Before, a crab edge had no row form and every half or
+ * quarter of a crab-edged motif failed (partialMotif returned null).
+ */
+function crabRowCandidates(ctx: Ctx, fixed: LayerParams): Cand[] {
+  const out: Cand[] = [];
+  const hasSp = ctx.prev.some((t) => t.kind === 'sp' && !t.corner);
+  const rsc: Stitch = { t: 'rsc' };
+  for (const g of grid(LAYERS['edge-crab'].params, fixed)) {
+    const corner = num(g.corner, 3), fill = num(g.fill, 1);
+    if (!hasSp && fill !== 1 && !('fill' in fixed)) continue;
+    let round: EngineRound | null = null;
+    try { round = buildRow(ctx.prev, ctx.P, [st(rsc, corner)], solidSide(() => ({ st: rsc, n: 1 }), fill), 'sc'); } catch { round = null; }
+    if (!round) continue;
+    out.push({ params: g, round, cost: 0.05 * Math.abs(corner - 3) + 0.05 * Math.abs(fill - 1), sideStitch: 'rsc' });
+  }
+  return out;
+}
+
+/**
+ * A turned round on a solid cornered list (notation: `turn` before the turning chain): the round is
+ * worked back the other way, from the last stitch of the round below to its first, then joined. In
+ * the back loop (`blo`) the free front loops make a ridge on both faces — the to-and-fro ridges of
+ * Kerzman's square (1883); in both loops it is a firm plain round with the seam staggered. Only on
+ * stitches (chain spaces only at the corners, worked over): a turned round over side spaces would
+ * need its own fill rules.
+ */
+export function buildTurnedRound(prev: Tok[], P: ParamSet, h: Plain, corner: number, blo: boolean): EngineRound | null {
+  // stitches, with chain spaces only at the corners (a solid round's (3 sc, ch 2, 3 sc) corners)
+  if (!prev.length || !prev.some((t) => t.corner) || prev.some((t) => t.kind !== 'st' && !t.corner)) return null;
+  const rev = prev.slice().reverse();
+  const R = new MotifRound(rev, P);
+  const s: Stitch = { t: h };
+  const loop = blo ? { loop: 'blo' as const } : {};
+  R.text('turn');
+  R.tch(h);
+  for (const t of rev) {
+    if (t.corner) {
+      R.mark();
+      R.beginCorner();
+      // a corner space is worked over (no loops to choose): the corner stitches go into it
+      if (t.kind === 'sp') R.into({ sp: t.len }, [{ st: s, n: corner }]);
+      else R.into('st', [{ st: s, n: corner, ...loop }]);
+      R.endCorner();
+    } else R.into('st', [{ st: s, n: 1, ...loop }]);
+  }
+  R.mark();
+  R.join();
+  const out = R.finish();
+  for (const nd of out.nodes) if (nd.into >= 0) nd.into = prev.length - 1 - nd.into;
+  return out;
+}
+
+function turnedCandidates(ctx: Ctx, fixed: LayerParams): Cand[] {
+  const out: Cand[] = [];
+  for (const g of grid(LAYERS.turned.params, fixed)) {
+    const h = (g.st as Plain) ?? 'sc';
+    if (!('st' in fixed) && !allowed(ctx, ['sc', 'hdc', 'dc']).includes(h as Height)) continue;
+    const corner = Number(String(g.corner ?? 'k3').slice(1));
+    const blo = g.loop !== 'both';
+    let round: EngineRound | null = null;
+    try {
+      round = ctx.rows ? buildRow(ctx.prev, ctx.P, [st(P_(h), corner)], solidSide(() => ({ st: P_(h), n: 1, ...(blo ? { loop: 'blo' as const } : {}) }), 1), h)
+        : buildTurnedRound(ctx.prev, ctx.P, h, corner, blo);
+    } catch { round = null; }
+    if (!round) continue;
+    out.push({ params: g, round, cost: 0.12 + 0.02 * corner + (blo ? 0 : 0.05) + (h === 'sc' ? 0 : 0.05), sideStitch: h });
+  }
+  return out;
 }
 
 /** Stitches a corner group adds to each side next to it: (a st, ch c, a st) → a; k sts in a stitch → (k − 1)/2; (cl, ch c, cl) → 1. */
 export function cornerShare(corner: MItem[]): number {
   if (corner.length === 1 && 'st' in corner[0]) return Math.max(1, ((corner[0].n ?? 1) - 1) / 2);
+  // a picot scallop in the corner space, (sc, picot, …, sc) with no chain: the stitches either side of
+  // its middle stitch belong to the sides
+  if (corner.some((m) => 'picot' in m) && !corner.some((m) => 'ch' in m)) {
+    const total = corner.reduce((t, m) => t + ('st' in m ? m.n ?? 1 : 0), 0);
+    return Math.max(1, Math.floor((total - 1) / 2));
+  }
   const f = corner[0];
   return 'st' in f ? f.n ?? 1 : 1;
 }
@@ -479,8 +671,13 @@ export function buildRow(prevRow: Tok[], P: ParamSet, corner: MItem[], sideFn: S
   if (rev.length < 2 || rev[0].kind !== 'st' || rev[rev.length - 1].kind !== 'st') return null;
   // a plain row (alternate-round corners) adds nothing at its corners, so nothing at the cut either
   const a = opts.plainCorner ? 0 : cornerShare(corner);
+  // an even number of stitches in one corner stitch (a fringe edge's 2 sc) splits unevenly: the edge
+  // count gives the side before the corner one stitch fewer, so the cut group that starts the row
+  // (it stands where the side before a corner would end) has one stitch fewer than the one that ends it
+  const one = corner.length === 1 && 'st' in corner[0] ? (corner[0].n ?? 1) : 0;
+  const aStart = !opts.plainCorner && one > 1 && one % 2 === 0 ? (one - 2) / 2 : a;
   const cs = corner.find((m) => 'st' in m) as { st: Stitch } | undefined;
-  const cutSt: Stitch = cs && (cs.st.t === 'sc' || cs.st.t === 'hdc' || cs.st.t === 'dc' || cs.st.t === 'tr') ? cs.st : { t: mainStitch };
+  const cutSt: Stitch = cs && (cs.st.t === 'sc' || cs.st.t === 'hdc' || cs.st.t === 'dc' || cs.st.t === 'tr' || cs.st.t === 'rsc') ? cs.st : { t: mainStitch };
   const tall = cutSt.t === 'hdc' || cutSt.t === 'dc' || cutSt.t === 'tr' ? cutSt.t : undefined;
   const inner = rev.slice(1, -1);
   const corners = inner.map((t, i) => (t.corner ? i : -1)).filter((i) => i >= 0);
@@ -491,8 +688,8 @@ export function buildRow(prevRow: Tok[], P: ParamSet, corner: MItem[], sideFn: S
   if (progs.some((p) => !p)) return null;
   const R = new MotifRound(rev, P);
   // cut group at the start: the turning chain counts as the outermost stitch
-  if (tall) { R.tchCounts(tall); if (a > 0) R.same([st(cutSt, a)]); }
-  else { R.text('ch 1'); R.into('st', [st(cutSt, a + 1)]); }
+  if (tall) { R.tchCounts(tall); if (aStart > 0) R.same([st(cutSt, aStart)]); }
+  else { R.text('ch 1'); R.into('st', [st(cutSt, aStart + 1)]); }
   for (const m of progs[0]!.lead) { if ('ch' in m) R.chain(m.ch); else if ('picot' in m) R.picot(m.picot); }
   let pendingSt = 0;
   let pendingSp: number[] = [];
@@ -660,7 +857,7 @@ function plainItems(kind: LayerKind, ctx: Ctx, items: PolyItem[]): PolyItem[] {
   return out;
 }
 
-const cornerCostOf = (p: LayerParams) => (p.corner !== undefined && /^(k\d|cl-|\d+-\d+)/.test(String(p.corner)) ? cornerCost(String(p.corner)) : 0);
+const cornerCostOf = (p: LayerParams) => (p.corner !== undefined && /^(k\d|cl-|pc-|\d+-\d+)/.test(String(p.corner)) ? cornerCost(String(p.corner)) : 0);
 
 /** What a plain round works into a corner entry: what the side works into an entry like it. */
 function plainCornerOf(kind: LayerKind, it: PolyItem): ((t: Tok) => MItem[]) | null {
@@ -677,6 +874,7 @@ function plainCornerOf(kind: LayerKind, it: PolyItem): ((t: Tok) => MItem[]) | n
 const cornerCost = (v: string) => {
   if (v.startsWith('k')) return 0.1 + 0.02 * Number(v.slice(1));
   if (v.startsWith('cl-')) return Math.abs(Number(v.slice(3)) - 3) * 0.05;
+  if (v.startsWith('pc-')) return Math.abs(Number(v.slice(3)) - 2) * 0.05;
   const [a, c] = v.split('-').map(Number);
   return 0.04 * Math.abs(c - 2) + 0.02 * (a - 1);
 };
@@ -685,6 +883,8 @@ const cornerCost = (v: string) => {
 const cornerOk = (v: string, sideGroup: number) => !(v.startsWith('k') && Number(v.slice(1)) <= sideGroup);
 
 export function polygonCandidates(kind: LayerKind, ctx: Ctx, fixed: LayerParams): Cand[] {
+  if (kind === 'edge-crab') return ctx.rows ? crabRowCandidates(ctx, fixed) : crabCandidates(ctx, fixed);
+  if (kind === 'turned') return turnedCandidates(ctx, fixed);
   const info = LAYERS[kind];
   const items: PolyItem[] = [];
   const hasSp = ctx.prev.some((t) => t.kind === 'sp' && !t.corner);
@@ -851,6 +1051,69 @@ export function polygonCandidates(kind: LayerKind, ctx: Ctx, fixed: LayerParams)
         items.push({ params: g, corner: cornerItems(cv, P_(cs)), main: h, side, cost: cornerCost(cv) + 0.05 * Math.abs(fill - 1) });
         break;
       }
+      case 'mesh-border': {
+        const h = (g.st as Plain) ?? 'dc';
+        const ch = num(g.ch, 2);
+        const cv = String(g.corner);
+        items.push({ params: g, corner: cornerItems(cv, P_(h)), main: h, side: anchoredSide(() => [st(P_(h))], ch, ch + 1), cost: cornerCost(cv) + 0.05 * Math.abs(ch - 2) + (h === 'tr' ? 0.1 : 0) });
+        break;
+      }
+      case 'popcorn-row': {
+        const ch = num(g.ch, 1);
+        const pc: Stitch = { t: 'pc', legs: 5 };
+        const cv = String(g.corner);
+        items.push({ params: g, corner: cornerItems(cv, P_('dc')), main: 'dc', side: anchoredSide(() => [st(pc)], ch, 2), cost: cornerCost(cv) + 0.05 * (ch - 1) });
+        break;
+      }
+      case 'edge-fringe': {
+        // sc in every stitch, a chain loop after every `every`-th; the corners are (sc, ch L, sc)
+        const L = num(g.ch, 5), every = num(g.every, 2), fill = num(g.fill, 1), picotLoop = g.loop === 'picot';
+        if (!hasSp && fill !== 1 && !('fill' in fixed)) continue;
+        const side: SideFn = (sd) => {
+          const base = solidSide(() => ({ st: P_('sc') }), fill)(sd);
+          if (!base) return null;
+          const worked = base.acts.map((a, i) => (a.work ? i : -1)).filter((i) => i >= 0);
+          const q = Math.floor(worked.length / every);
+          for (const p of spreadPositions(worked.length, q)) base.acts[worked[p]] = { ...base.acts[worked[p]], after: [picotLoop ? { picot: L } : { ch: L }] };
+          return base;
+        };
+        // corners: (sc, ch L, sc) — a loop at the point — or 3 or 2 sc. (One sc in the corner was tried: a
+        // corner of one stitch has no clear share of either side, and half motifs missed the edge count.)
+        const cv = String(g.corner ?? 'loop');
+        // a picot at the corner is no corner space: the edge (and a half motif's cut edges) would count
+        // the corner group differently from the sides, so picot loops take a stitch corner
+        if (picotLoop && cv === 'loop') continue;
+        const corner: MItem[] = cv === 'k3' ? [st(P_('sc'), 3)] : cv === 'k2' ? [st(P_('sc'), 2)] : [st(P_('sc')), { ch: L }, st(P_('sc'))];
+        items.push({ params: g, corner, main: 'sc', side, cost: 0.03 * Math.abs(L - 5) + 0.03 * Math.abs(every - 2) + (cv === 'loop' ? 0 : cv === 'k3' ? 0.05 : 0.08) + 0.05 * Math.abs(fill - 1) });
+        break;
+      }
+      case 'edge-scallop': {
+        // a scallop over every space: (f sc, picot) x p, f sc; on stitches nothing to scallop
+        if (!hasSp) continue;
+        const p = num(g.picots, 2), f = num(g.fill, 2);
+        const group = (extra: number): MItem[] => {
+          const out: MItem[] = [st(P_('sc'), f)];
+          for (let k = 0; k < p + extra; k++) out.push({ picot: 3 }, st(P_('sc'), f));
+          return out;
+        };
+        const side: SideFn = (sd) => {
+          const acts: Act[] = sd.map((t) => (t.kind === 'sp' ? { work: group(0) } : {}));
+          return { lead: [], acts };
+        };
+        // the scallop's length against the loops it covers: about one sc per chain, a little more
+        const lens = ctx.prev.filter((t) => t.kind === 'sp' && !t.corner).map((t) => (t as { len: number }).len);
+        const L = lens.length ? lens.reduce((a, b) => a + b, 0) / lens.length : 3;
+        const scs = f * (p + 1);
+        if (!('fill' in fixed) && !('picots' in fixed) && (scs < L || scs > 2 * L + 2)) continue;
+        // a corner space gets a scallop with one picot more; a corner stitch (an octagon's plain
+        // round) gets (sc, picot, sc). A quarter's rows have no corner inside (one full side): the
+        // corner group still sets the cut groups at the row ends, as the whole motif's corner space would
+        const cornerTok = ctx.prev.find((t) => t.corner);
+        if (!cornerTok && !ctx.rows) continue;
+        const corner: MItem[] = !cornerTok || cornerTok.kind === 'sp' ? group(1) : [st(P_('sc')), { picot: 3 }, st(P_('sc'))];
+        items.push({ params: g, corner, main: 'sc', side, cost: 0.05 * Math.abs(scs - 1.3 * L) + 0.03 * Math.abs(p - 2), sideStitch: 'sc' });
+        break;
+      }
       default: break;
     }
   }
@@ -887,6 +1150,20 @@ export function startCandidates(kind: LayerKind, ctx: Ctx, fixed: LayerParams): 
       const round = R.finish();
       round.next.forEach((t) => { if (t.kind === 'sp') t.corner = true; });
       out.push({ params: g, round, cost: 0.08 * Math.abs(size - 3) + 0.04 * Math.abs(ch - 2) + (h !== 'dc' ? 0.1 : 0) + (g.ring === 'chain' ? 0 : 0.02) });
+    } else if (kind === 'cross-start') {
+      // the tall cross: n arms of tr / dtr into a chain ring, long chain arcs between (the corners)
+      const h = (g.st as Plain) ?? 'dtr';
+      const size = num(g.size, 4), ch = num(g.ch, 5), ringCh = num(g.ringCh, 8);
+      const R = new MotifRound([], ctx.P);
+      R.ring(ringCh);
+      R.tchCounts(h);
+      if (size > 1) R.same([st(P_(h), size - 1)]);
+      R.chain(ch);
+      for (let j = 1; j < n; j++) { R.into('ring', [st(P_(h), size)]); R.chain(ch); }
+      R.join();
+      const round = R.finish();
+      round.next.forEach((t) => { if (t.kind === 'sp') t.corner = true; });
+      out.push({ params: g, round, cost: 0.05 * Math.abs(size - 4) + 0.03 * Math.abs(ch - 5) + 0.02 * Math.abs(ringCh - 8) + (h === 'tr' ? 0.05 : 0) });
     } else {
       const h = (g.st as Plain) ?? 'dc';
       if (!('st' in fixed) && !allowed(ctx, ['sc', 'hdc', 'dc']).includes(h as Height)) continue;

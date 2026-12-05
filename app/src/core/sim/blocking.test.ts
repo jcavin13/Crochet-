@@ -3,12 +3,12 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { compilePattern } from '../notation';
-import { paramsFor } from '../params';
+import { paramsFor, simConfig } from '../params';
 import type { Pattern } from '../graph';
 import { buildNetwork } from './network';
-import { embeddingIssues, frontReach, pinRound, referenceEmbedding, selectPins } from './embedding';
+import { embeddingIssues, frontReach, GEODESIC_MAX_NODES, pinRound, referenceEmbedding, selectPins } from './embedding';
 import { roundLayers } from './layers';
-import { blockFlat } from './blockflat';
+import { blockFlat, fanStitches, loopRounds, NO_LAYOUT } from './blockflat';
 import { createSim, referenceUsable } from './sim';
 
 const SPEC = new URL('../../../../spec/fixtures/', import.meta.url).pathname;
@@ -164,10 +164,11 @@ describe('blocking verdict on the evidence (spec/physics.md §7.3, thresholds in
       expect(Math.abs(b.positions[3 * p.node] - p.x)).toBeLessThan(1e-9);
       expect(Math.abs(b.positions[3 * p.node + 1] - p.y)).toBeLessThan(1e-9);
     }
-    // fabric courses barely cross themselves in the blocked state (the full fans of Rnd 6, 9 and 10
-    // overlap a few stitches: 7/111 = 6.3 % in Rnd 10 at s 1.03; docs/blocking_research.md) — well
-    // below the fold threshold
-    for (const [, [k, m]] of b.crossings) expect(k / m).toBeLessThan(0.08);
+    // fabric courses barely cross themselves in the blocked state (the full fans overlap a few
+    // stitches: 7/111 = 6.3 % in Rnd 10 at s 1.03 before 2026-12-05; pinned at its natural size since
+    // (Rnd 3's fullness absorbed, physics.md §7.3) 6/71 = 8.5 %; docs/blocking_research.md §11) —
+    // well below the fold threshold
+    for (const [, [k, m]] of b.crossings) expect(k / m).toBeLessThan(0.6 * simConfig.blocking.fold_tol);
   });
 });
 
@@ -358,5 +359,69 @@ describe('leaves (spec/physics.md §7.1 E4b): the second side mirrors the first,
   it('a piece without leaves keeps its pins and layers (no part: base into a spine)', () => {
     const pat = load(`${BLOCKING}vintage_rosette_8.graph.json`);
     expect(roundLayers(pat.graph).count).toBe(1);
+  });
+});
+
+describe('rows with no outline (physics.md §7.1 E5) and no verdict without a layout', () => {
+  const rows = (k: number) => compilePattern(`Row 1: ch ${k + 1}, sc in 2nd ch from hook, sc in each ch across. (${k})\nRows 2-${k}: ch 1, turn, sc in each st across. (${k})\n`).pattern!;
+  it('corner-to-corner: every stitch drawn and pinned at its corners, a verdict from real positions', () => {
+    const pat = load(`${SPEC}extra/blanket2/c2c_square_5.graph.json`);
+    const net = buildNetwork(pat, paramsFor(pat));
+    const emb = referenceEmbedding(net);
+    expect(emb.kind).toBe('outline');
+    for (let i = 0; i < net.nNodes; i++) expect(Number.isFinite(emb.P[2 * i])).toBe(true);
+    const b = blockFlat(net);
+    expect(b.pins.length).toBeGreaterThanOrEqual(3);
+    for (const p of b.pins) expect(Number.isFinite(b.positions[3 * p.node])).toBe(true);
+  });
+  // (rows begun on their own chains have been laid out as rows on them since N8a, at any size: the
+  // E5 size limit is checked on rows from a ring, which have no rows layout)
+  const ringRows = (k: number) => compilePattern(`Row 1: mr, ${k} sc in ring. (${k})\nRows 2-${k}: ch 1, turn, sc in each st across. (${k})\n`).pattern!;
+  it('a rows piece begun on its own chains is drawn as rows, small or large (N8a)', () => {
+    for (const k of [8, 40]) {
+      const net = buildNetwork(rows(k), paramsFor(rows(k)));
+      expect(net.outline?.roundKind[0]).toBe('row');
+      expect(referenceEmbedding(net).kind).toBe('outline');
+      expect(() => blockFlat(net)).not.toThrow();
+    }
+  });
+  it('a small rows piece from a ring is drawn (E5); one too large for E5 gets no verdict', () => {
+    const small = buildNetwork(ringRows(8), paramsFor(ringRows(8)));
+    expect(small.outline).toBeFalsy();
+    expect(referenceEmbedding(small).kind).toBe('outline');
+    expect(() => blockFlat(small)).not.toThrow();
+    const big = buildNetwork(ringRows(40), paramsFor(ringRows(40)));
+    expect(big.outline).toBeFalsy();
+    expect(big.nNodes).toBeGreaterThan(GEODESIC_MAX_NODES);
+    expect(() => blockFlat(big)).toThrow(NO_LAYOUT);
+  });
+});
+
+describe('fans on chain loops (N20) and spine trees (N21) in the blocked solve', () => {
+  const crossFrac = (b: ReturnType<typeof blockFlat>) => Math.max(0, ...[...b.crossings.values()].map(([k, m]) => k / m));
+  it('picot rosette: the fans stay in working order round their loops (no pinwheel), blocks flat', () => {
+    const pat = compile('vintage-beeton-doyley-picot-rosette-6.cro')!;
+    const b = blockFlat(buildNetwork(pat, paramsFor(pat)));
+    expect(b.verdict).toBe('blocks flat');
+    expect(crossFrac(b)).toBeLessThan(0.5 * simConfig.blocking.fold_tol);
+  });
+  it('a loop filled stitch for chain (`15 dc in next ch-15 sp`) is not a fan: star-16 blocks flat', () => {
+    const pat = load(`${BLOCKING}vintage_star_16.graph.json`);
+    const net = buildNetwork(pat, paramsFor(pat));
+    const fans = fanStitches(net);
+    for (const sp of pat.graph.spaces) {
+      if (sp.kind !== 'chsp') continue;
+      const m = pat.graph.nodes.filter((nd) => nd.into.some((a) => 'space' in a && a.space === pat.graph.spaces.indexOf(sp)));
+      if (m.length <= sp.chains.length) for (const nd of m) expect(fans.has(nd.id), `node ${nd.id}`).toBe(false);
+    }
+    expect(blockFlat(net).verdict).not.toBe('will not block flat');
+  });
+  it('a round of scallops only (every stitch in a fan) is judged by its pins, not its pressed fullness: rosette-6 blocks flat', () => {
+    const pat = compile('vintage-beeton-doyley-rosette-6.cro')!;
+    const net = buildNetwork(pat, paramsFor(pat));
+    expect(loopRounds(net).size).toBeGreaterThan(0);
+    const b = blockFlat(net);
+    expect(b.verdict).toBe('blocks flat');
+    expect(crossFrac(b)).toBeLessThan(0.5 * simConfig.blocking.fold_tol);
   });
 });

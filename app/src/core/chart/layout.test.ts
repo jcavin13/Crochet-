@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { compilePattern } from '../notation';
 import { paramsFor } from '../params';
+import { withinBudget } from './timing';
 import type { Pattern } from '../graph';
 import { boundsUpto, buildHitIndex, chartToSvg, hitTest, layoutChart, roundAt, solveOrdered, wedgeView } from './index';
 import type { ChartLayout } from './types';
@@ -40,11 +41,17 @@ function checkLayout(L: ChartLayout, label: string) {
   for (const k of ['minX', 'minY', 'maxX', 'maxY'] as const) expect(Number.isFinite(L.bounds[k])).toBe(true);
   for (const R of L.rounds) {
     if (R.first < 0) continue;
-    const course = L.nodes.slice(R.first, R.last + 1).filter((n) => n.course);
-    // monotone course coordinate in the round's working direction
-    for (let i = 1; i < course.length; i++) {
-      expect(R.dir * (course[i].s - course[i - 1].s), `${label} ${R.label}: nodes ${course[i - 1].id}→${course[i].id}`).toBeGreaterThanOrEqual(-1e-9);
+    // (a Row 1 that starts with its own foundation chain: the chain is a line of its own, checked apart)
+    const parts = R.foundation !== undefined ? [[R.first, R.foundation], [R.foundation + 1, R.last]] : [[R.first, R.last]];
+    for (const [a, b] of parts) {
+      const course = L.nodes.slice(a, b + 1).filter((n) => n.course);
+      const dir = R.foundation !== undefined && a === R.first ? Math.sign(course[course.length - 1].s - course[0].s) || 1 : R.dir;
+      // monotone course coordinate in the round's working direction
+      for (let i = 1; i < course.length; i++) {
+        expect(dir * (course[i].s - course[i - 1].s), `${label} ${R.label}: nodes ${course[i - 1].id}→${course[i].id}`).toBeGreaterThanOrEqual(-1e-9);
+      }
     }
+    const course = L.nodes.slice(R.first, R.last + 1).filter((n) => n.course);
     // a closed round fits in one turn (the join sits in the gap between the last and first stitch)
     const body = course.filter((n) => n.role !== 'join');
     if (L.mode === 'radial' && body.length > 1) {
@@ -80,7 +87,8 @@ describe('layoutChart', () => {
     const L = layoutChart(p.graph, paramsFor(p));
     expect(L.nodes.length).toBe(p.graph.nodes.length);
     expect(L.rounds.length).toBe(p.graph.rounds.length);
-    expect(L.mode).toBe('radial');
+    // (worked in rows — an edging, a belt, a stitch sample from a vintage book — a rows chart)
+    expect(L.mode).toBe(p.graph.rounds.some((r) => r.kind === 'row') ? 'rows' : 'radial');
     checkLayout(L, label);
     const sp = minSpacing(L);
     expect(sp.d, `${label} closest pair ${sp.where}`).toBeGreaterThan(0.2);
@@ -156,19 +164,12 @@ describe('layoutChart', () => {
     for (const f of files) {
       const p = load(f)!;
       layoutChart(p.graph, paramsFor(p)); // warm up
-      // Best of several runs: the claim is about the algorithm, and a single wall-clock sample
-      // fails whenever the machine is busy (other suites, CI neighbours).
-      // The budget is the stated rate, 100 ms per 2500 nodes (40 µs a node), scaled to the piece:
-      // the largest corpus doily has 5768 nodes, and a fixed 100 ms left it no headroom on a
-      // shared CI runner (106 ms there, about 80 ms on a quiet machine).
-      const budget = Math.max(100, (p.graph.nodes.length / 2500) * 100);
-      let best = Infinity;
-      for (let k = 0; k < 5 && best >= budget; k++) {
-        const t0 = performance.now();
-        layoutChart(p.graph, paramsFor(p));
-        best = Math.min(best, performance.now() - t0);
-      }
-      expect(best, name(f)).toBeLessThan(budget);
+      // The budget is the stated rate, 100 ms per 2500 nodes (40 µs a node), scaled to the piece
+      // (the largest corpus doily has 5768 nodes), against a reference workload timed alongside
+      // (timing.ts: 116 ms with parallel agents against about 45 ms quiet failed a plain budget).
+      const base = Math.max(100, (p.graph.nodes.length / 2500) * 100);
+      const r = withinBudget(() => layoutChart(p.graph, paramsFor(p)), base);
+      expect(r.ok, `${name(f)}: ${r.seen}`).toBe(true);
     }
   });
 

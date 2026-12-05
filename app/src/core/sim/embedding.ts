@@ -16,7 +16,8 @@ import { simConfig as defaultConfig, type SimConfig } from '../params';
 import { countsAsStitch, roundNodeIds, type Network } from './network';
 import { applyRigid, fitRigid, placeRigid, type Rigid } from './project';
 import { roundLayers } from './layers';
-import type { Spine } from './spine';
+import { c2cPositions } from './c2c';
+import { spineTrees, type Spine } from './spine';
 
 const TAU = 2 * Math.PI;
 
@@ -32,6 +33,21 @@ export interface Embedding {
   kind: EmbeddingKind;
   /** particles placed by the harmonic fill (E5) */
   filled: number[];
+  /**
+   * circular pieces: per round, [the radius R0 its circle is drawn at, the count rule's (v0.4.1) flat
+   * stitch-top radius fit.rho, NaN when the rule has none] — the §7.3 pin-out floor reads them
+   */
+  radii: Map<number, RoundRadius>;
+}
+
+/** A round of a circular piece as drawn (E2) and as the count rule (flatness.md v0.4.1) sees it. */
+export interface RoundRadius {
+  /** the radius its circle is drawn at (R0: the flatness rule's v0.3 rho, a behind tier moved in, E2L) */
+  drawn: number;
+  /** the count rule's flat stitch-top radius (CircleFit.rho), NaN when the rule has none */
+  fit: number;
+  /** the count rule calls it over-full (ruffle, or flat only after blocking) */
+  full: boolean;
 }
 
 /** A round's travel stitches (its leading slip stitches and turning chains) and every turning chain that is not a counts-as top (N3). */
@@ -65,6 +81,7 @@ export function referenceEmbedding(net: Network, uptoRound?: number, config: Sim
   let kind: EmbeddingKind = 'circle';
   let centre: [number, number] = [0, 0];
   const put = (i: number, x: number, y: number) => { P[2 * i] = x; P[2 * i + 1] = y; placed[i] = 1; };
+  const radii = new Map<number, RoundRadius>();
   if (net.project) {
     kind = 'project';
     const pr = net.project;
@@ -76,8 +93,17 @@ export function referenceEmbedding(net: Network, uptoRound?: number, config: Sim
     kind = 'outline';
     const o = net.outline;
     for (let i = 0; i < n; i++) if (inc[i] && o.has[i]) put(i, o.qx[i], o.qy[i]);
+  } else if (net.c2c) {
+    // E5c: corner-to-corner tiles on their grid (N23)
+    kind = 'outline';
+    c2cPositions(net.graph, net.c2c, (i, x, y) => { if (inc[i]) put(i, x, y); });
+  } else if (!net.graph.rounds.some((rd) => rd.kind === 'round') || net.graph.rounds[0]?.kind === 'row') {
+    // E5: rows with no outline (no foundation line: corner-to-corner, a row piece begun on its own
+    // chains, also when a border round follows its rows) — not a circle: drawn by their own rest lengths
+    kind = 'outline';
+    geodesicLayout(net, inc, P, placed);
   } else {
-    circleLayout(net, inc, P, placed, config);
+    circleLayout(net, inc, P, placed, config, radii);
     for (const p of net.virtualSpace.keys()) if (inc[p]) put(p, 0, 0);
   }
   const filled = harmonicFill(net, inc, P, placed);
@@ -86,16 +112,16 @@ export function referenceEmbedding(net: Network, uptoRound?: number, config: Sim
     for (let i = 0; i < n; i++) if (inc[i] && !Number.isNaN(P[2 * i])) { xs.push(P[2 * i]); ys.push(P[2 * i + 1]); }
     if (xs.length) centre = [mean(xs), mean(ys)];
   }
-  return { P, centre, kind, filled };
+  return { P, centre, kind, filled, radii };
 }
 
-function circleLayout(net: Network, inc: Uint8Array, P: Float64Array, placed: Uint8Array, config: SimConfig) {
+function circleLayout(net: Network, inc: Uint8Array, P: Float64Array, placed: Uint8Array, config: SimConfig, radii: Map<number, RoundRadius>) {
   const g = net.graph, n = net.nNodes, cg = net.course;
   if (!cg) return;
   const nR = g.rounds.length;
   const fl = analyzeFlatness(g, net.params, { tol: config.flatness?.tol, chainSlackMin: config.flatness?.chain_slack_min, chainNominal: config.flatness?.chain_nominal });
-  const rows = new Map<number, { rho: number; r: number }>();
-  for (const row of fl.rounds) rows.set(row.round, { rho: row.rho, r: row.r });
+  const rows = new Map<number, { rho: number; r: number; fit: number; full: boolean }>();
+  for (const row of fl.rounds) rows.set(row.round, { rho: row.rho, r: row.r, fit: row.fit ? row.fit.rho : NaN, full: row.class === 'ruffle' || row.afterBlocking });
   const wCh = net.params.stitches.ch?.width ?? 1;
   const order: number[] = [];
   const members = new Map<number, number[]>();
@@ -107,6 +133,8 @@ function circleLayout(net: Network, inc: Uint8Array, P: Float64Array, placed: Ui
   const spinesOf = new Map<number, typeof net.spines>();
   // a spine opening a spiral round has its base in the round before: keyed by its first stem chain
   for (const sp of net.spines) { const r = g.nodes[sp.stem[0]].round; if (!spinesOf.has(r)) spinesOf.set(r, []); spinesOf.get(r)!.push(sp); }
+  const trees = spineTrees(net.spines);
+  const rootFrame = new Map<number, { o: [number, number]; uv: [[number, number], [number, number]] }>();
   const loopsOf = new Map<number, typeof net.pointedLoops>();
   for (const pl of net.pointedLoops) { const r = g.nodes[pl.base].round; if (!loopsOf.has(r)) loopsOf.set(r, []); loopsOf.get(r)!.push(pl); }
   const dev = new Float64Array(n);
@@ -143,6 +171,8 @@ function circleLayout(net: Network, inc: Uint8Array, P: Float64Array, placed: Ui
       if (k) { R0 = sR / k; behindBase.set(key, sB / k); shift.set(lay.layer[key], rho(key) - R0); }
     }
     if (!(C > 0 && R0 > 0)) continue;
+    // the radius the round is drawn at, and the count rule's (v0.4.1) flat radius of it (§7.3 floor)
+    if (isRound(key)) radii.set(key, { drawn: R0, fit: rows.get(key)?.fit ?? NaN, full: rows.get(key)?.full ?? false });
     // E4b: a round's leaves stand on their bases, they take no room on its circle
     const uOf = isRound(key) && leaves.spine.size ? leafCourse(net, leaves, nodes) : (i: number) => cg.u[i];
     // E2 orientation from the anchors in other courses
@@ -192,8 +222,19 @@ function circleLayout(net: Network, inc: Uint8Array, P: Float64Array, placed: Ui
       const rise = row ? Math.max(0, row.r - row.rho) : 0;
       const th = (i: number) => phi + sigma * TAU * uOf(i);
       // E3a chain loops of this round: taut between their feet (length fit, physics.md §7.1)
-      for (const sp of g.spaces) {
-        if (sp.kind !== 'chsp' || sp.round !== r || !sp.chains.length) continue;
+      const loopsE3a: { chains: number[] }[] = g.spaces.filter((sp) => sp.kind === 'chsp' && sp.round === r && sp.chains.length);
+      // … and so are the bare chains of a frame: a run of chains (no chain space) between two
+      // stitches stood out from a spine's tip (N21, E4)
+      const inSp = new Set(loopsE3a.flatMap((sp) => sp.chains));
+      for (let k = 0; k < nodes.length; k++) {
+        const c0 = nodes[k];
+        if (g.nodes[c0].type !== 'ch' || inSp.has(c0) || !leafy.has(c0 - 1)) continue;
+        const run = [c0];
+        while (k + run.length < nodes.length && nodes[k + run.length] === run[run.length - 1] + 1 && g.nodes[nodes[k + run.length]].type === 'ch' && !inSp.has(nodes[k + run.length])) run.push(nodes[k + run.length]);
+        if (run.length >= 2 && leafy.has(run[run.length - 1] + 1)) loopsE3a.push({ chains: run });
+        k += run.length - 1;
+      }
+      for (const sp of loopsE3a) {
         const ch = sp.chains.filter((c) => nodeset.has(c));
         if (!ch.length || cg.c[ch[0]] <= 0) continue;
         const a = sp.chains[0] - 1, b = sp.chains[sp.chains.length - 1] + 1;
@@ -283,12 +324,33 @@ function circleLayout(net: Network, inc: Uint8Array, P: Float64Array, placed: Ui
     if (isRound(key)) {
       for (const sp of spinesOf.get(key) ?? []) {
         if (!placed[sp.base]) continue;
-        const o: [number, number] = [P[2 * sp.base], P[2 * sp.base + 1]];
-        const [u, v] = frame(o);
+        // N21: a branch is drawn in its tree's frame (its root's), at its angle off the arm
+        const si = net.spines.indexOf(sp), root = trees.rootOf[si];
+        const branch = root !== si && rootFrame.has(root);
+        const o: [number, number] = branch ? rootFrame.get(root)!.o : [P[2 * sp.base], P[2 * sp.base + 1]];
+        const [u, v] = branch ? rootFrame.get(root)!.uv : frame(o);
+        if (!branch) rootFrame.set(si, { o, uv: [u, v] });
+        const lay = branch ? trees.pos.get(root)! : sp.pos;
         for (const x of sp.nodes) {
-          if (!inc[x]) continue;
-          const [s_, t_] = sp.pos.get(x)!;
+          if (!inc[x] || (branch && x === sp.base)) continue;
+          const [s_, t_] = lay.get(x)!;
           P[2 * x] = o[0] + s_ * u[0] + t_ * v[0]; P[2 * x + 1] = o[1] + s_ * u[1] + t_ * v[1]; placed[x] = 1;
+        }
+        // a spine's tip (its turning chain, picots) made between its last stem chain and its
+        // return: carried on beyond the stem's end, and a later round worked into it (a frame)
+        // stands out from where it is drawn (as from a leaf, E4b)
+        const tipX = spineTip(net, sp, nodeset);
+        if (tipX.length && sp.stem.length) {
+          const q = sp.stem[sp.stem.length - 1];
+          const q0 = sp.stem.length > 1 ? sp.stem[sp.stem.length - 2] : sp.base;
+          let dx = P[2 * q] - P[2 * q0], dy = P[2 * q + 1] - P[2 * q0 + 1];
+          const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
+          let c = 0, wPrev = net.width[q];
+          for (const x of tipX) {
+            c += 0.5 * (wPrev + net.width[x]); wPrev = net.width[x];
+            P[2 * x] = P[2 * q] + c * dx; P[2 * x + 1] = P[2 * q + 1] + c * dy; placed[x] = 1;
+          }
+          for (const x of [...sp.nodes, ...tipX]) if (inc[x] && x !== sp.base) { dev[x] = Math.sqrt(P[2 * x] * P[2 * x] + P[2 * x + 1] * P[2 * x + 1]) - R0; onLeaf.add(x); }
         }
         const k = leaves.index.get(sp);
         if (k !== undefined) {
@@ -466,14 +528,16 @@ function leafAnchors(g: Graph, lv: Leaves, i: number, frames: Map<number, LeafFr
     if (a.part === 'base' && (kk = lv.chain.get(c)) !== undefined) {
       const sp = lv.spine.get(kk)!;
       const [s, t] = sp.pos.get(c)!;
-      if (sp.stem.includes(c)) { nx = 0; ny = -1; } else {
+      if (sp.lean && c === sp.stem[sp.stem.length - 1]) { nx = sp.lean.sin; ny = -sp.lean.cos; }   // leaning in round the point (N17)
+      else if (sp.stem.includes(c)) { nx = 0; ny = -1; } else {
         const [sq] = sp.pos.get(sp.stem[sp.stem.length - 1])!;
         const h = Math.sqrt((s - sq) * (s - sq) + t * t);
         if (h > 1e-9) { nx = (s - sq) / h; ny = t / h; } else { nx = 1; ny = 0; }
       }
     } else if ((kk = lv.ret.get(c)) !== undefined) {
-      const t = lv.spine.get(kk)!.pos.get(c)![1];
-      nx = 0; ny = t < 0 ? -1 : 1;
+      const sp = lv.spine.get(kk)!;
+      const t = sp.pos.get(c)![1];
+      if (sp.lean && sp.lean.r === c) { nx = sp.lean.sin; ny = sp.lean.cos; } else { nx = 0; ny = t < 0 ? -1 : 1; }
     } else if (!a.part && (kk = lv.base.get(c)) !== undefined) {
       nx = 0; ny = -1;   // the stitch the leaf stands on: beside it, on the second side
       base = true;
@@ -703,6 +767,122 @@ function frame(o: [number, number]): [[number, number], [number, number]] {
  * ones fixed, plus eps (x − c0) (eps = 1e-9 × the largest weight, c0 the centroid of the placed
  * particles). Conjugate gradients (Jacobi preconditioned) to a relative residual of 1e-14.
  */
+/** E5 size limit: a larger rows piece without an outline is left unplaced (no reference blocking). */
+export const GEODESIC_MAX_NODES = 1500;
+
+/**
+ * E5 (physics.md §7.1): a piece of rows with no outline is drawn by classical multidimensional
+ * scaling of its geodesic distances — shortest paths along its course, wale and shear springs, by
+ * rest length — the 2D layout whose distances best match them (a flat piece's geodesics are its
+ * plane distances). The top two eigenvectors of B = −½ J D² J by 200 steps of subspace iteration from
+ * a fixed start (Gram–Schmidt each step), scaled by √λ; then turned so the first node lies at
+ * 225° from the centroid and mirrored so the last lies at y ≥ 0. Arithmetic only (no trig).
+ */
+function geodesicLayout(net: Network, inc: Uint8Array, P: Float64Array, placed: Uint8Array) {
+  const n = net.nNodes;
+  const ids: number[] = [];
+  for (let i = 0; i < n; i++) if (inc[i]) ids.push(i);
+  const m = ids.length;
+  if (m < 3 || m > GEODESIC_MAX_NODES) return;
+  const at = new Int32Array(n).fill(-1);
+  ids.forEach((i, k) => { at[i] = k; });
+  const adj: [number, number][][] = ids.map(() => []);
+  for (let q = 0; q < net.m; q++) {
+    const t = net.kind[q];
+    if (t !== 0 && t !== 1 && t !== 2) continue;   // course, wale, shear
+    const a = net.I[q], b = net.J[q];
+    if (a >= n || b >= n || at[a] < 0 || at[b] < 0 || !(net.L[q] > 0)) continue;
+    adj[at[a]].push([at[b], net.L[q]]);
+    adj[at[b]].push([at[a], net.L[q]]);
+  }
+  // all-pairs shortest paths (Dijkstra, binary heap)
+  const D2 = new Float64Array(m * m);
+  const dist = new Float64Array(m);
+  const heapD: number[] = [], heapV: number[] = [];
+  const push = (d: number, v: number) => {
+    heapD.push(d); heapV.push(v);
+    let k = heapD.length - 1;
+    while (k > 0) {
+      const p = (k - 1) >> 1;
+      if (heapD[p] < heapD[k] || (heapD[p] === heapD[k] && heapV[p] <= heapV[k])) break;
+      [heapD[p], heapD[k]] = [heapD[k], heapD[p]]; [heapV[p], heapV[k]] = [heapV[k], heapV[p]]; k = p;
+    }
+  };
+  const pop = (): [number, number] => {
+    const d = heapD[0], v = heapV[0];
+    const ld = heapD.pop()!, lv = heapV.pop()!;
+    if (heapD.length) {
+      heapD[0] = ld; heapV[0] = lv;
+      let k = 0;
+      for (;;) {
+        const l = 2 * k + 1, r = l + 1;
+        let s = k;
+        if (l < heapD.length && (heapD[l] < heapD[s] || (heapD[l] === heapD[s] && heapV[l] < heapV[s]))) s = l;
+        if (r < heapD.length && (heapD[r] < heapD[s] || (heapD[r] === heapD[s] && heapV[r] < heapV[s]))) s = r;
+        if (s === k) break;
+        [heapD[s], heapD[k]] = [heapD[k], heapD[s]]; [heapV[s], heapV[k]] = [heapV[k], heapV[s]]; k = s;
+      }
+    }
+    return [d, v];
+  };
+  for (let src = 0; src < m; src++) {
+    dist.fill(Infinity);
+    dist[src] = 0;
+    push(0, src);
+    while (heapD.length) {
+      const [d, v] = pop();
+      if (d > dist[v]) continue;
+      for (const [u, L] of adj[v]) {
+        const nd = d + L;
+        if (nd < dist[u]) { dist[u] = nd; push(nd, u); }
+      }
+    }
+    for (let k = 0; k < m; k++) {
+      if (!Number.isFinite(dist[k])) return;   // not connected: leave it unplaced
+      D2[src * m + k] = dist[k] * dist[k];
+    }
+  }
+  // B = −½ J D² J
+  const rowMean = new Float64Array(m);
+  let all = 0;
+  for (let a = 0; a < m; a++) { let t = 0; for (let b = 0; b < m; b++) t += D2[a * m + b]; rowMean[a] = t / m; all += t; }
+  all /= m * m;
+  const B = new Float64Array(m * m);
+  for (let a = 0; a < m; a++) for (let b = 0; b < m; b++) B[a * m + b] = -0.5 * (D2[a * m + b] - rowMean[a] - rowMean[b] + all);
+  // subspace iteration for the top two eigenvectors
+  let v1: Float64Array = Float64Array.from({ length: m }, (_, i) => ((i * 7919) % 101) / 101 - 0.5);
+  let v2: Float64Array = Float64Array.from({ length: m }, (_, i) => ((i * 104729) % 103) / 103 - 0.5);
+  const mul = (v: Float64Array) => {
+    const o = new Float64Array(m);
+    for (let a = 0; a < m; a++) { let t = 0; for (let b = 0; b < m; b++) t += B[a * m + b] * v[b]; o[a] = t; }
+    return o;
+  };
+  const dot = (x: Float64Array, y: Float64Array) => { let t = 0; for (let k = 0; k < m; k++) t += x[k] * y[k]; return t; };
+  const unit = (x: Float64Array) => { const r = Math.sqrt(dot(x, x)); for (let k = 0; k < m; k++) x[k] /= r; return x; };
+  for (let it = 0; it < 200; it++) {
+    const w1 = unit(mul(v1));
+    const w2 = mul(v2);
+    const c = dot(w1, w2);
+    for (let k = 0; k < m; k++) w2[k] -= c * w1[k];
+    v1 = w1; v2 = unit(w2);
+  }
+  const l1 = dot(v1, mul(v1)), l2 = dot(v2, mul(v2));
+  if (!(l1 > 0 && l2 > 0)) return;
+  const s1 = Math.sqrt(l1), s2 = Math.sqrt(l2);
+  const X = new Float64Array(m), Y = new Float64Array(m);
+  for (let k = 0; k < m; k++) { X[k] = s1 * v1[k]; Y[k] = s2 * v2[k]; }
+  // turn: the first node at 225°; mirror: the last at y ≥ 0
+  const r0 = Math.sqrt(X[0] * X[0] + Y[0] * Y[0]);
+  let cs = 1, sn = 0;
+  if (r0 > 0) {
+    const ux = X[0] / r0, uy = Y[0] / r0, t = -Math.SQRT1_2;
+    cs = ux * t + uy * t; sn = ux * t - uy * t;
+  }
+  for (let k = 0; k < m; k++) { const x = X[k], y = Y[k]; X[k] = cs * x - sn * y; Y[k] = sn * x + cs * y; }
+  const flip = Y[m - 1] < 0 ? -1 : 1;
+  ids.forEach((i, k) => { P[2 * i] = X[k]; P[2 * i + 1] = flip * Y[k]; placed[i] = 1; });
+}
+
 function harmonicFill(net: Network, inc: Uint8Array, P: Float64Array, placed: Uint8Array): number[] {
   const N = net.nParticles;
   const free: number[] = [];
@@ -823,7 +1003,9 @@ export function embeddingIssues(net: Network, emb: Embedding, uptoRound?: number
     const badR = new Map<number, number>();
     for (let i = 0; i < n; i++) {
       if (Number.isNaN(P[2 * i]) || !countsAsStitch(g.nodes[i]) || g.nodes[i].round >= R) continue;
-      const A = net.anchors[i].filter((a) => a < n && !Number.isNaN(P[2 * a]));
+      // anchors of earlier rounds only: a stitch worked into one of its own round (`sc in last dc`
+      // closing a picot cluster) sits on that round's circle, not outside it
+      const A = net.anchors[i].filter((a) => a < n && !Number.isNaN(P[2 * a]) && g.nodes[a].round !== g.nodes[i].round);
       if (A.length && rad(i) < mean(A.map(rad)) - 1e-6) badR.set(g.nodes[i].round, (badR.get(g.nodes[i].round) ?? 0) + 1);
     }
     for (const [r, k] of [...badR].sort((a, b) => a[0] - b[0])) out.push(`${g.rounds[r].label}: ${k} stitches inside what they are worked into`);
@@ -1055,6 +1237,8 @@ export interface BlockingConfig {
   s_min: number; s_max: number; compression_tol: number; t1: number; t2: number; fold_tol: number; search_steps: number; gtol: number;
   /** the pins are taut when they pull outward with this strain of a chain each (natural size, §7.3) */
   taut_strain: number;
+  /** fan contact stiffness, relative to a course spring of the pair's widths (physics.md §7.3) */
+  order_stiffness: number;
 }
 
 export function blockingConfig(config: SimConfig = defaultConfig): BlockingConfig {
@@ -1064,7 +1248,7 @@ export function blockingConfig(config: SimConfig = defaultConfig): BlockingConfi
     deep_relief: b.deep_relief ?? 0.35, boundary_bins: b.boundary_bins ?? 1440,
     s_min: b.s_min ?? 0.85, s_max: b.s_max ?? 1.35, compression_tol: b.compression_tol ?? 0.10, t1: b.t1 ?? 0.10, t2: b.t2 ?? 0.20,
     fold_tol: b.fold_tol ?? 0.20, search_steps: b.search_steps ?? 6, gtol: b.gtol ?? 1e-5,
-    taut_strain: b.taut_strain ?? 0.02,
+    taut_strain: b.taut_strain ?? 0.02, order_stiffness: b.order_stiffness ?? 10,
   };
 }
 
@@ -1134,6 +1318,20 @@ export function selectPins(net: Network, emb: Embedding, mode: PinMode = 'auto',
       done = true;
     }
   }
+  if (!done && emb.kind === 'circle') {
+    // a frame (N21): an outer round worked only into the tips of spines is pinned at those stitches
+    const arm = new Set<number>();
+    for (const sp of net.spines) {
+      for (const x of sp.pos.keys()) arm.add(x);
+      if (sp.stem.length && sp.ret.length) for (let x = sp.stem[sp.stem.length - 1] + 1; x < sp.ret[0]; x++) arm.add(x);
+    }
+    const st = B.filter((i) => net.graph.nodes[i].type !== 'ch' && net.graph.nodes[i].type !== 'slst');
+    if (arm.size && st.length >= 3 && st.every((i) => net.anchors[i].some((a) => arm.has(a)))) {
+      const d = wrapAngle(ang(st[1]) - ang(st[0]));
+      groups.push([st, d < 0 ? -1 : 1]);
+      repeats = st.length; sym = true; done = true;
+    }
+  }
   if (!done) {
     const rbar = mean(rr);
     const npins = Math.trunc(Math.min(64, Math.max(8, Math.floor((TAU * rbar) / spacing + 0.5))));
@@ -1182,3 +1380,12 @@ export function selectPins(net: Network, emb: Embedding, mode: PinMode = 'auto',
 }
 
 export { stitchNodes as embeddingStitchNodes };
+
+/** Nodes of a spine's own round made between its last stem chain and its return that no spine
+ * position covers (a turning chain left out of the stem, picots at the tip). */
+function spineTip(net: Network, sp: Spine, nodeset: Set<number>): number[] {
+  if (!sp.stem.length || !sp.ret.length) return [];
+  const own = new Set(sp.nodes), out: number[] = [];
+  for (let x = sp.stem[sp.stem.length - 1] + 1; x < sp.ret[0]; x++) if (nodeset.has(x) && !own.has(x) && !sp.pos.has(x)) out.push(x);
+  return out;
+}

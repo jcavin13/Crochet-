@@ -9,7 +9,7 @@
  * against compiled graphs; the full pattern is compiled only when it fits under the cap.
  * Deterministic: the same spec and params give the same result.
  */
-import { compilePattern } from '../notation';
+import { compilePattern, generatedNotation2 } from '../notation';
 import { parse, print } from '../notation';
 import { MAX_NODES } from '../graph/compile';
 import type { Diagnostic, Pattern } from '../graph/types';
@@ -19,7 +19,7 @@ import { hookLabel } from '../amigurumi/rounds';
 import { prng } from '../generate/random';
 import { addKeys, stitchTotal } from './engine';
 import { BORDER_BY_KIND, BORDER_PRESETS, type BorderKind, type CornerStyle } from './borders';
-import { colorName, colorRuns, colorsHeader, paletteFrom, PALETTES, planStripes, surpriseStripes, type PaletteColor, type StripePlan } from './colors';
+import { colorName, colorsHeader, paletteFrom, PALETTES, planStripes, surpriseStripes, type PaletteColor, type StripePlan } from './colors';
 import { buildRect, keysOf, type BorderSpec, type Line } from './rect';
 import { buildRounds, ROUND_STYLE_BY_ID, type RoundStyleId } from './round';
 import { planMotifs, type MotifPlan, type MotifSpec } from './motifs';
@@ -28,6 +28,7 @@ import { BLANKET_SIZES, SIZE_BY_ID } from './sizes';
 import { NOT_EXPRESSIBLE, STITCH_BY_ID, STITCH_PATTERNS } from './stitches';
 import { rowRanges, type RowLine } from './write';
 import type { EdgeFit, PolygonRound } from './checks';
+import { C2C_BORDER_WHY as C2C_BORDER_REASON, C2C_ID, c2cBodyLines, c2cBorder, c2cCell, c2cRows, c2cTileColors, type C2CColorBy } from './c2c';
 
 export type Construction = 'rect' | 'round' | 'motif';
 
@@ -48,6 +49,8 @@ export interface BlanketSpec {
   border: BorderSpec;
   round: { style: RoundStyleId; textures: BorderKind[]; corner: CornerStyle; lace?: boolean };
   motif: MotifSpec;
+  /** corner-to-corner body (body.pattern 'c2c'): how the colours fall on the tiles (default diagonal stripes) */
+  c2c?: { colorBy: C2CColorBy };
   /** stitches per minute for the time estimate */
   spm?: number;
 }
@@ -104,6 +107,8 @@ export interface BlanketDesign {
   /** estimated working time, minutes, at spec.spm */
   timeMin: number;
   motif?: MotifPlan;
+  /** corner-to-corner body: tiles across (W) and up (H), tile side (mm), the colour of every tile [i][j] */
+  c2c?: { W: number; H: number; cellMm: number; colorBy: C2CColorBy; tiles: string[][]; rows: number; swatch: { W: number; H: number } };
   params: ParamSet;
 }
 
@@ -161,7 +166,7 @@ function header(spec: BlanketSpec, P: ParamSet, title: string, notes: string, us
 /** Lines → notation, with section and colour comments; returns text blocks per section. */
 function writeLines(lines: Line[], palette: PaletteColor[], fasten = true): { blocks: { section: Line['section'] | 'foundation'; text: string }[] } {
   const blocks: { section: Line['section'] | 'foundation'; text: string }[] = [];
-  const multi = new Set(lines.map((l) => l.color)).size > 1;
+  const multi = colorsOf(lines).size > 1;
   void palette;
   /** the colour being worked when a section starts */
   const ctx: { color?: string } = {};
@@ -179,7 +184,8 @@ function writeLines(lines: Line[], palette: PaletteColor[], fasten = true): { bl
     // colour changes are part of the graph (notation.md 3.10): the first label of each colour run
     // carries its colour, "Rows 13-18 (B):"; a foundation chain starts in the first row's colour
     const colorAt = new Map<number, string>();
-    if (multi) for (const r of colorRuns(rest.map((l) => l.color))) colorAt.set(r.from, r.color);
+    // a row that changes colour inside (a C2C tile, `endColor`) ends in another colour than it starts
+    if (multi) rest.forEach((l, k) => { if (k === 0 || l.color !== (rest[k - 1].endColor ?? rest[k - 1].color)) colorAt.set(k, l.color); });
     const comments = new Map<number, string[]>();
     rest.forEach((l, k) => {
       if (l.note && l.section !== 'body') comments.set(k, [...(comments.get(k) ?? []), `${word} ${l.n}: ${l.note}`]);
@@ -191,7 +197,7 @@ function writeLines(lines: Line[], palette: PaletteColor[], fasten = true): { bl
     }
     // a run that continues the colour already worked (from the previous section) needs no change
     if (multi && rest.length && colorAt.get(0) === ctx.color) colorAt.delete(0);
-    if (rest.length) ctx.color = rest[rest.length - 1].color;
+    if (rest.length) ctx.color = rest[rest.length - 1].endColor ?? rest[rest.length - 1].color;
     const rows: RowLine[] = rest.map((l, k) => ({ n: l.n, text: l.text, count: l.count, comments: comments.get(k), ...(colorAt.has(k) ? { color: colorAt.get(k)! } : {}) }));
     out.push(...rowRanges(rows, word));
     blocks.push({ section: found && !rest.length ? 'foundation' : sec, text: out.join('\n') });
@@ -283,7 +289,21 @@ const keysTotal = (k: Record<string, number>) => Object.values(k).reduce((a, b) 
 
 function byColorOf(lines: Line[]): Record<string, Record<string, number>> {
   const out: Record<string, Record<string, number>> = {};
-  for (const l of lines) out[l.color] = addKeys(out[l.color] ?? {}, l.keys);
+  for (const l of lines) {
+    if (l.byColor) for (const [c, k] of Object.entries(l.byColor)) out[c] = addKeys(out[c] ?? {}, k);
+    else out[l.color] = addKeys(out[l.color] ?? {}, l.keys);
+  }
+  return out;
+}
+
+/** Every colour the lines use (label colours, colours changed to inside a row). */
+function colorsOf(lines: Line[]): Set<string> {
+  const out = new Set<string>();
+  for (const l of lines) {
+    out.add(l.color);
+    if (l.endColor) out.add(l.endColor);
+    if (l.byColor) for (const c of Object.keys(l.byColor)) out.add(c);
+  }
   return out;
 }
 
@@ -309,7 +329,50 @@ export function designBlanket(spec: BlanketSpec, params?: ParamSet, opts: Design
   /** the declared outline (notation.md 3.11): `shape:` (and `shape-from:`) header lines */
   let shapeLines: string[] = [];
 
-  if (spec.construction === 'rect') {
+  let c2c: BlanketDesign['c2c'];
+  /** C2C with a border: the swatch the chart and 3D view show is the tiles alone; this one (with the border) is compiled to check it */
+  let borderedSwatchLines: Line[] | undefined;
+  if (spec.construction === 'rect' && spec.body.pattern === C2C_ID) {
+    // corner-to-corner tiles (c2c.ts): tiles across and up from the tile size at this gauge
+    P = effectiveParams(spec, base, 'dc');
+    const cell = c2cCell(P);
+    const colorBy = spec.c2c?.colorBy ?? 'diagonal';
+    const tileColors = (W: number, H: number) => c2cTileColors(W, H, colorBy, (n) => planStripes(spec.stripes, n, keys));
+    const borderOk = (W: number, H: number) => spec.border.enabled && W >= 2 && H >= 2;
+    const build = (W: number, H: number) => {
+      const t = tileColors(W, H);
+      const body = c2cBodyLines(W, H, t, cell, colorBy !== 'diagonal');
+      const last = body[body.length - 1];
+      const b = borderOk(W, H) ? c2cBorder(W, H, cell, P, spec.border, last.endColor ?? last.color) : undefined;
+      return { t, body, b, lines: [...body, ...(b?.lines ?? [])], bw: b?.borderMm ?? 0 };
+    };
+    const bw0 = spec.border.enabled ? build(4, 4).bw : 0;
+    const fit = (cm: number) => Math.max(1, Math.round((cm * 10 - 2 * bw0) / cell));
+    const W = fit(target.widthCm), H = fit(target.heightCm);
+    const full = build(W, H);
+    lines = full.lines;
+    edges = full.b?.edges ?? [];
+    polygon = full.b?.polygon ?? [];
+    borderCm = fmtCm(full.bw);
+    achieved = { widthCm: fmtCm(W * cell + 2 * full.bw), heightCm: fmtCm(H * cell + 2 * full.bw) };
+    bodyInfo = { widthCm: fmtCm(W * cell), heightCm: fmtCm(H * cell), columns: W, rows: H };
+    const R = W + H - 1;
+    const straight = c2cRows(W, H).filter((r) => r.r > 1 && r.startNew !== r.endWork).length;
+    title = spec.title || `${sizeName} corner-to-corner blanket`;
+    notesLine = `${sizeName}, ${achieved.widthCm} x ${achieved.heightCm} cm finished (target ${target.widthCm} x ${target.heightCm} cm). Body: corner-to-corner (C2C), ${W} x ${H} tiles (${W * H} tiles, about ${fmtCm(cell)} cm each) in ${R} diagonal rows: ${Math.min(W, H)} increase rows${straight ? `, ${straight} straight-side rows` : ''}, ${R - Math.min(W, H) - straight} decrease rows${full.b ? `; border ${borderCm} cm in ${full.b.lines.length} rounds` : ''}. Counts in brackets are tiles (ch-3 sps). Colour changes are marked on the row labels, as in "Row 3 (B):"${colorBy === 'diagonal' ? '' : ', and before a tile, as in "change to B"'}.`;
+    notes.push(`Corner-to-corner: rows run on the diagonal, from the bottom-left corner. A tile is a ch 3 that counts as a dc and is also the tile's ch-3 space, plus 3 dc; about ${fmtCm(cell)} cm square at this gauge (3 dc wide, one dc tall, tiles alternately across and up). ${W === H ? 'A square: increase rows to the diagonal, then decrease rows.' : `A rectangle: increase rows to the shorter side (${Math.min(W, H)} tiles), then ${straight} rows that keep one side straight (sl st over the first tile, or skip the last ch-3 sp) while the other grows, then decrease rows.`}`);
+    if (spec.border.enabled && !full.b) notes.push('No border: a C2C strip one tile wide has no room for corner groups — work a border by hand, or make it at least 2 tiles each way.');
+    if (full.b?.dropped.length) warnings.push(`Not worked on a C2C body: ${[...new Set(full.b.dropped)].map((k) => BORDER_BY_KIND[k].name.toLowerCase()).join(', ')}. ${C2C_BORDER_REASON}`);
+    if (spec.border.enabled && spec.border.edgeCorner === 'ch2' && full.b) notes.push('C2C edge round: solid corners (3 sc) — the chain-corner option is for bodies in rows.');
+    // swatch: a few tiles each way, the same shape (square or longer one way), colours and border
+    const sW = W === H ? Math.min(W, 6) : W > H ? Math.min(W, 6) : Math.min(W, 4);
+    const sH = W === H ? sW : W > H ? Math.min(H, 4) : Math.min(H, 6);
+    const sw = build(sW, sH);
+    swatchLines = sw.body;
+    if (sw.b) borderedSwatchLines = sw.lines;
+    swatchNote = `Swatch: ${sW} x ${sH} tiles of corner-to-corner in the same colours${sw.b ? ' (the chart and 3D view show the tiles alone; the border is checked on the same swatch with it)' : ''} — not the whole blanket.`;
+    c2c = { W, H, cellMm: cell, colorBy, tiles: full.t, rows: R, swatch: { W: sW, H: sH } };
+  } else if (spec.construction === 'rect') {
     const pat = STITCH_BY_ID[spec.body.pattern] ?? STITCH_PATTERNS[0];
     P = effectiveParams(spec, base, pat.unit as 'sc' | 'hdc' | 'dc', pat.wRatio, pat.hRatio);
     const colW = stitchParam(P, pat.unit).width * pat.wRatio;
@@ -401,7 +464,7 @@ export function designBlanket(spec: BlanketSpec, params?: ParamSet, opts: Design
     byColor = motif.keysByColor;
     keysAll = Object.values(byColor).reduce((a, k) => addKeys(a, k), {} as Record<string, number>);
   }
-  const used = new Set(lines.map((l) => l.color));
+  const used = colorsOf(lines);
   const text0 = [...header(spec, P, title, notesLine, motif ? new Set(motif.colorways.flatMap((c) => c.rounds)) : used, shapeLines), ''];
   const { blocks } = writeLines(lines, spec.palette);
   const sectionTitle: Record<string, string> = { body: 'Body', border: 'Border', rounds: 'Rounds', edge: 'Edge', foundation: 'Foundation' };
@@ -416,7 +479,11 @@ export function designBlanket(spec: BlanketSpec, params?: ParamSet, opts: Design
     const joinText = `Join the motifs: ${spec.motif.join === 'whip' ? 'whip stitch' : spec.motif.join === 'sc' ? 'single crochet join' : 'join as you go'} (see the planner). Joins are not part of the stitch graph.`;
     sections.push({ kind: 'joining', title: 'Joining', text: joinText });
   }
-  let text = [...text0, ...bodyParts].join('\n').replace(/\n+$/, '\n');
+  // notation 2 (notation.md 3.3): the same graph, `next st` after a join read as a crocheter reads it
+  const v2 = generatedNotation2([...text0, ...bodyParts].join('\n').replace(/\n+$/, '\n'));
+  let text = v2.text;
+  sections[0].text = text.split('\n').slice(0, text0.length).join('\n').trim();
+  for (const s of sections.slice(1)) if (s.kind !== 'joining') s.text = s.text.split('\n').map(v2.line).join('\n');
   if (spec.terms === 'UK') text = toUK(text);
 
   const swatchKeys = keysOf(swatchLines);
@@ -425,8 +492,8 @@ export function designBlanket(spec: BlanketSpec, params?: ParamSet, opts: Design
   const sRounds = swatchLines.filter((l) => l.label === 'Rnd').length;
   const fromLine = shapeLines.find((l) => /^shape-from: Rnd \d+$/.test(l));
   const swShape = fromLine && Number(/\d+$/.exec(fromLine)![0]) > sRounds ? [] : shapeLines;
-  const swatchHeader = header(spec, P, `${title} — swatch`, swatchNote, new Set(swatchLines.map((l) => l.color)), swShape);
-  let swatchText = [...swatchHeader, '', swatchBlocks].join('\n') + '\n';
+  const swatchHeader = header(spec, P, `${title} — swatch`, swatchNote, colorsOf(swatchLines), swShape);
+  let swatchText = generatedNotation2([...swatchHeader, '', swatchBlocks].join('\n') + '\n').text;
   if (spec.terms === 'UK') swatchText = toUK(swatchText);
 
   const nodes = keysTotal(keysAll);
@@ -447,9 +514,14 @@ export function designBlanket(spec: BlanketSpec, params?: ParamSet, opts: Design
     const s = compilePattern(swatchText);
     diagnostics.swatch = s.diagnostics;
     swatch = s.pattern;
+    if (borderedSwatchLines) {
+      // C2C: the swatch with its border, compiled to check the border round the tiles
+      const t = generatedNotation2([...header(spec, P, `${title} — swatch with border`, swatchNote, colorsOf(borderedSwatchLines)), '', writeLines(borderedSwatchLines, spec.palette).blocks.map((b) => b.text).join('\n')].join('\n') + '\n').text;
+      diagnostics.swatch = [...diagnostics.swatch, ...compilePattern(spec.terms === 'UK' ? toUK(t) : t).diagnostics];
+    }
     if (compiled === 'none' && swatch) compiled = 'swatch';
     if (!pattern && singleNodes > limit) {
-      warnings.push(`This blanket has about ${nodes.toLocaleString('en')} stitches and chains — over the ${limit.toLocaleString('en')}-node limit for compiling a pattern. Counts, size and yarn are computed exactly from the pattern's structure; the chart, 3D view and checks use a ${swatchKeys ? 'small swatch' : 'swatch'}.`);
+      warnings.push(`This blanket has about ${nodes.toLocaleString('en')} stitches and chains — more than the ${limit.toLocaleString('en')} the app builds stitch by stitch. Still exact: size, stitch counts, yarn per colour and the written pattern. The chart, 3D view and checks use a ${swatchKeys ? 'small swatch' : 'swatch'} of the same stitch pattern and border; count rows and repeats with the tally counter.`);
     }
     for (const d of [...diagnostics.full, ...diagnostics.swatch]) if (d.severity !== 'info') warnings.push(`Pattern check: ${d.message}`);
   }
@@ -478,6 +550,7 @@ export function designBlanket(spec: BlanketSpec, params?: ParamSet, opts: Design
       byColor, stitchesByColor,
     },
     lines, sections, checks: { edges, polygon, notes }, warnings, timeMin, motif, params: P,
+    ...(c2c ? { c2c } : {}),
   };
 }
 
@@ -519,6 +592,14 @@ export function randomBlanket(seed: number, c: RandomBlanketConstraints = {}): B
 
 /** Borders that suit a body: the presets ranked for the stitch pattern's character. */
 export function bordersFor(patternId: string): { id: string; name: string; why: string }[] {
+  if (patternId === C2C_ID) {
+    // plain rounds only on C2C (c2c.ts C2C_BORDER_KINDS)
+    return [
+      { id: 'simple', name: 'Simple sc', why: 'A plain sc frame straightens the stepped tile edges.' },
+      { id: 'classic', name: 'Classic hdc frame', why: 'An hdc frame adds width and squares the blanket up.' },
+      { id: 'ridge', name: 'Ridged frame', why: 'Back-loop ridges frame the tile pattern.' },
+    ].filter((x) => BORDER_PRESETS.some((p) => p.id === x.id));
+  }
   const pat = STITCH_BY_ID[patternId];
   if (!pat) return [];
   const lacy = pat.yarnFactor < 0.85;
@@ -534,5 +615,5 @@ export function bordersFor(patternId: string): { id: string; name: string; why: 
   return out.filter((x, i, a) => a.findIndex((y) => y.id === x.id) === i).slice(0, 4);
 }
 
-/** Stitch patterns that cannot be expressed yet (C2C, crab stitch). */
+/** Stitch patterns the studio cannot generate (none now: C2C is generated, c2c.ts); crab stitch is the 'crab' border kind. */
 export { NOT_EXPRESSIBLE, BORDER_BY_KIND };

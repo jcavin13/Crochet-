@@ -125,7 +125,10 @@ function ChartScreen({ id, pattern, title, fixedParams }: {
   // for pointed pieces and bordered swatches on narrow screens
   const wedge = useChartWedge(pattern, layout);
   const [view, setView] = useState<ChartViewMode>(() => (typeof window !== 'undefined' && preferWedge(layout, window.innerWidth) ? 'arm' : 'all'));
-  const armView = view === 'arm' && !!wedge;
+  // a layered piece: the tier shown (0 = all), carried into the export
+  const [tier, setTier] = useState(0);
+  useEffect(() => { setTier(0); }, [layout]);
+  const armView = view === 'arm' && !!wedge && !tier;
   const showSym = prefs.symmetry && !prefs.print && layout.mode === 'radial' && !!sym?.applicable && !armView;
   const spots = useMemo(() => (project ? joinSpots(layout) : []), [project, layout]);
   // yarn colours (notation.md 3.10): on by default when the pattern has any
@@ -137,7 +140,7 @@ function ChartScreen({ id, pattern, title, fixedParams }: {
   const svgOpts = {
     behind: showBehind,
     symbols: { set: prefs.set, sc: prefs.sc }, showFlatness: showFlat, showLabels: prefs.labels, uptoRound: upto,
-    title, terms, mono: prefs.print, wedge: armView ? wedge : null, yarn,
+    title, terms, mono: prefs.print, wedge: armView ? wedge : null, yarn, ...(tier ? { tier } : {}),
     ...(project ? { assembly: { view: aView, fit: seamFit, showOrder: prefs.order } } : {}),
   };
   const roundLabel = (v: number) => {
@@ -219,6 +222,8 @@ function ChartScreen({ id, pattern, title, fixedParams }: {
                 emphasisNodes={prefs.print ? undefined : emphasis}
                 view={view}
                 onViewChange={setView}
+                tier={tier}
+                onTierChange={setTier}
                 yarn={yarn}
                 assemblyView={aView}
                 onAssemblyViewChange={setAView}

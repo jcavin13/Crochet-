@@ -19,6 +19,12 @@ export interface MotifConstraints {
   colors?: [number, number];
   /** Wanted size across, cm (solved by the target solver). */
   acrossCm?: number;
+  /**
+   * Sampler version: 1 (default) the original draws, kept so saved seeds give the same motif; 2 can
+   * also finish with a crab-stitch edge; 3 adds the round-three elements (a tall-stitch cross start,
+   * turned ridge rounds, mesh borders, popcorn rows, loop-fringe and picot-scallop edges).
+   */
+  version?: 1 | 2 | 3;
 }
 
 const SHAPES: MotifShapeKind[] = ['square', 'square', 'hexagon', 'hexagon', 'triangle', 'octagon', 'circle', 'pentagon'];
@@ -39,6 +45,8 @@ export function randomMotif(seed: number, c: MotifConstraints = {}): MotifSpec {
   const shape = shapes[int(rnd, 0, shapes.length - 1)];
   const n = SIDES_OF[shape];
   const lacy = c.lacy ?? 0.5;
+  const v3 = c.version === 3;
+  const v2 = c.version === 2 || v3;
   const [rLo, rHi] = c.rounds ?? [4, 7];
   const R = Math.max(2, int(rnd, Math.max(2, rLo), Math.max(rLo, rHi)));
   // layers that cannot be made flat on this polygon (LayerInfo.sides) are left out
@@ -50,13 +58,18 @@ export function randomMotif(seed: number, c: MotifConstraints = {}): MotifSpec {
     m = [6, 8, 12][int(rnd, 0, 2)];
     layers.push({ kind: 'ring', params: { st: rnd() < 0.7 ? 'dc' : 'hdc' } });
     while (layers.length < R - 1) layers.push({ kind: pick(rnd, tilt({ band: 3, spokes: 1, clusters: 1, puffs: 0.7, loops: 1, popcorns: 0.5, wheel: 0.5 }, ['spokes', 'loops', 'wheel', 'clusters', 'puffs'])) });
-    if (R > 1) layers.push({ kind: pick(rnd, { edge: 3, 'edge-picot': 1, 'edge-shell': 0.7 }) });
+    if (R > 1) {
+      const lacyLast = ['loops', 'spokes', 'wheel', 'clusters', 'puffs', 'popcorns'].includes(layers[layers.length - 1].kind);
+      layers.push({ kind: pick(rnd, { edge: 3, 'edge-picot': 1, 'edge-shell': 0.7, ...(v2 ? { 'edge-crab': 0.8 } : {}), ...(v3 ? { 'edge-fringe': 0.6, 'edge-scallop': lacyLast ? 0.8 : 0 } : {}) }) });
+    }
   } else {
     const ks = [1, 2, 3, 4].filter((k) => k * n <= 16);
     m = n * ks[int(rnd, 0, ks.length - 1)];
     // (the motif declares its shape, so the checker sees a 2- or 3-round granny square's corners too)
-    const path = R <= 3 ? pick(rnd, { granny: fits('granny') ? 3 : 0, solid: 2.5 } as Record<string, number>) : pick(rnd, { granny: fits('granny') ? 3 : 0, solid: 2.5, centre: 3 } as Record<string, number>);
+    const cross = v3 && n <= 6 ? 1.2 : 0;
+    const path = R <= 3 ? pick(rnd, { granny: fits('granny') ? 3 : 0, solid: 2.5, cross } as Record<string, number>) : pick(rnd, { granny: fits('granny') ? 3 : 0, solid: 2.5, centre: 3, cross } as Record<string, number>);
     if (path === 'granny') layers.push({ kind: 'granny-start' });
+    else if (path === 'cross') { layers.push({ kind: 'cross-start' }); layers.push({ kind: 'solid', params: { st: 'sc' } }); }
     else if (path === 'solid') layers.push({ kind: 'solid-start' });
     else {
       layers.push({ kind: 'ring', params: { st: 'dc' } });
@@ -67,9 +80,13 @@ export function randomMotif(seed: number, c: MotifConstraints = {}): MotifSpec {
     const bodyW: W = path === 'granny'
       ? { granny: 4, solid: 1, lace: 0.5, 'cluster-row': 0.5, mesh: 0.5 }
       : { solid: 3, granny: 1.5, ridge: 1, crunch: 1, moss: 1, mesh: 0.8, 'cluster-row': 0.7, 'puff-row': 0.5, 'bobble-row': 0.5, lace: 0.6, shells: 0.5, vstitch: 0.4 };
-    const lacyKinds: LayerKind[] = ['granny', 'lace', 'mesh', 'moss', 'cluster-row', 'puff-row', 'shells', 'vstitch'];
-    while (layers.length < R - 1) layers.push({ kind: pick(rnd, tilt(bodyW, lacyKinds)) });
-    if (layers.length < R) layers.push({ kind: pick(rnd, { edge: 4, 'edge-granny': fits('edge-granny') && layers.some((l) => l.kind === 'granny') ? 1.5 : 0, 'edge-picot': fits('edge-picot') ? 0.6 : 0, 'edge-shell': 0.4 }) });
+    const lacyKinds: LayerKind[] = ['granny', 'lace', 'mesh', 'moss', 'cluster-row', 'puff-row', 'shells', 'vstitch', 'mesh-border', 'popcorn-row'];
+    // version 3: turned ridges only straight after a solid round (they need stitches below)
+    const SOLIDISH: LayerKind[] = ['solid-start', 'solid', 'ridge', 'turned', 'crunch'];
+    const bodyOf = (): W => (v3 ? { ...bodyW, 'mesh-border': 0.5, 'popcorn-row': 0.6, turned: SOLIDISH.includes(layers[layers.length - 1].kind) ? 1.2 : 0 } : bodyW);
+    while (layers.length < R - 1) layers.push({ kind: pick(rnd, tilt(bodyOf(), lacyKinds)) });
+    const spaced = ['lace', 'mesh', 'moss', 'mesh-border', 'popcorn-row', 'cluster-row', 'puff-row'].includes(layers[layers.length - 1].kind);
+    if (layers.length < R) layers.push({ kind: pick(rnd, { edge: 4, 'edge-granny': fits('edge-granny') && layers.some((l) => l.kind === 'granny') ? 1.5 : 0, 'edge-picot': fits('edge-picot') ? 0.6 : 0, 'edge-shell': 0.4, ...(v2 ? { 'edge-crab': 0.8 } : {}), ...(v3 ? { 'edge-fringe': 0.5, 'edge-scallop': spaced ? 0.6 : 0 } : {}) }) });
   }
   const [cLo, cHi] = c.colors ?? [2, 5];
   const pal = MOTIF_PALETTES[int(rnd, 0, MOTIF_PALETTES.length - 1)];

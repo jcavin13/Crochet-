@@ -8,7 +8,7 @@
 // colour when tiny); the defs are rebuilt only when the level or the √2-quantised scale changes.
 // Pan / zoom with pointer, wheel or pinch; tap a motif (or near one) for onSlot, long-press for
 // the quick action; a tap on motifs smaller than 32 px zooms in on the motif (autoZoom).
-import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { forwardRef, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { SIDES_OF } from '@/core/motif/types';
 import { baseAngle, resolveColors, type LayoutPlan, type Pt } from '@/core/motif/layout';
 import { MotifDrawing, drawBands } from '../draw/MotifDrawing';
@@ -49,6 +49,8 @@ export const LayoutPreview = forwardRef<PreviewHandle, {
   fit?: Map<string, 'fit' | 'ease' | 'pucker' | 'words' | 'error'>;
 }>(function LayoutPreview({ plan, overlay, photo, selected, showOff, className, label, onSlot, interactive = true, autoZoom, lod: fixedLod, flash, fit }, ref) {
   const svgRef = useRef<SVGSVGElement>(null);
+  // svg ids unique per preview (two previews on one page must not share filters / markers)
+  const uid = useId().replace(/[^A-Za-z0-9_-]/g, '');
   const bw = plan.border.enabled ? plan.border.widthMm : 0;
   const pad = Math.max(plan.view.w, plan.view.h) * (plan.tiling.id === 'bunting' ? 0.06 : 0.025) + bw;
   const full: VB = useMemo(() => ({ x: -pad, y: -pad, w: plan.view.w + 2 * pad, h: plan.view.h + 2 * pad }), [pad, plan.view.w, plan.view.h]);
@@ -231,7 +233,7 @@ export const LayoutPreview = forwardRef<PreviewHandle, {
     else s.start = { vb };
   };
 
-  const content = useMemo(() => drawPlan(plan, overlay, !!showOff, selected, lod, minW, fit), [plan, overlay, showOff, selected, lod, minW, fit]);
+  const content = useMemo(() => drawPlan(plan, overlay, !!showOff, selected, lod, minW, fit, uid), [plan, overlay, showOff, selected, lod, minW, fit, uid]);
   const scale = Math.max(plan.view.w, plan.view.h);
   return (
     <div className={`ml-preview ${className ?? ''}`} data-zoomed={zoomed || undefined} data-lod={lod}>
@@ -243,9 +245,9 @@ export const LayoutPreview = forwardRef<PreviewHandle, {
       >
         <defs>
           {content.defs}
-          <filter id="ml-shadow" x="-5%" y="-5%" width="110%" height="110%"><feDropShadow dx="0" dy={scale * 0.003} stdDeviation={scale * 0.004} floodOpacity="0.22" /></filter>
+          <filter id={`ml-shadow${uid}`} x="-5%" y="-5%" width="110%" height="110%"><feDropShadow dx="0" dy={scale * 0.003} stdDeviation={scale * 0.004} floodOpacity="0.22" /></filter>
           {photo && (
-            <filter id="ml-photo" x="0" y="0" width="100%" height="100%" filterUnits="objectBoundingBox">
+            <filter id={`ml-photo${uid}`} x="0" y="0" width="100%" height="100%" filterUnits="objectBoundingBox">
               <feTurbulence type="fractalNoise" baseFrequency="0.55" numOctaves="2" seed="3" result="noise" />
               <feColorMatrix in="noise" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -0.9 0.62" result="grain" />
               <feComposite in="grain" in2="SourceGraphic" operator="in" result="g2" />
@@ -254,9 +256,9 @@ export const LayoutPreview = forwardRef<PreviewHandle, {
           )}
         </defs>
         {/* the drop shadow costs a full-size filter pass on every frame: only when not zoomed in */}
-        <g filter={zoomed ? undefined : 'url(#ml-shadow)'}>
+        <g filter={zoomed ? undefined : `url(#ml-shadow${uid})`}>
           {content.border}
-          <g filter={photo ? 'url(#ml-photo)' : undefined}>{content.motifs}</g>
+          <g filter={photo ? `url(#ml-photo${uid})` : undefined}>{content.motifs}</g>
         </g>
         {content.overlays}
         {flash !== undefined && plan.slots[flash] && (() => {
@@ -279,7 +281,7 @@ export const LayoutPreview = forwardRef<PreviewHandle, {
   );
 });
 
-function drawPlan(plan: LayoutPlan, overlay: Overlay, showOff: boolean, selected: number | undefined, lod: Lod, minW: number, fit?: Map<string, 'fit' | 'ease' | 'pucker' | 'words' | 'error'>) {
+function drawPlan(plan: LayoutPlan, overlay: Overlay, showOff: boolean, selected: number | undefined, lod: Lod, minW: number, fit?: Map<string, 'fit' | 'ease' | 'pucker' | 'words' | 'error'>, uid = '') {
   const defs: React.ReactNode[] = [];
   const ids = new Map<string, string>();
   const colorsOf = (design: string, cw: string | undefined) => {
@@ -386,11 +388,11 @@ function drawPlan(plan: LayoutPlan, overlay: Overlay, showOff: boolean, selected
     }
   }
   if (overlay.arrows && plan.joining.assembly.arrows.length) {
-    overlays.push(<defs key="arrdefs"><marker id="ml-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" className="ml-ov-arrowhead" /></marker></defs>);
+    overlays.push(<defs key="arrdefs"><marker id={`ml-arrow${uid}`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" className="ml-ov-arrowhead" /></marker></defs>);
     for (const a of plan.joining.assembly.arrows) {
       const A = plan.slots[a.from], B = plan.slots[a.to];
       const x1 = A.x + (B.x - A.x) * 0.28, y1 = A.y + (B.y - A.y) * 0.28, x2 = A.x + (B.x - A.x) * 0.72, y2 = A.y + (B.y - A.y) * 0.72;
-      overlays.push(<line key={`ar${a.from}-${a.to}`} x1={x1} y1={y1} x2={x2} y2={y2} className="ml-ov-arrow" strokeWidth={sizeRef * 0.035} markerEnd="url(#ml-arrow)" />);
+      overlays.push(<line key={`ar${a.from}-${a.to}`} x1={x1} y1={y1} x2={x2} y2={y2} className="ml-ov-arrow" strokeWidth={sizeRef * 0.035} markerEnd={`url(#ml-arrow${uid})`} />);
     }
   }
   if (overlay.order) {

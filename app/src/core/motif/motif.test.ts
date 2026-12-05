@@ -68,7 +68,9 @@ describe('motif presets', () => {
   it('the classic granny square is the classic', () => {
     const d = designMotif(MOTIF_PRESETS.find((p) => p.id === 'classic-granny')!.spec, W);
     expect(d.text).toContain('Rnd 1 (A): ch 4, join to form ring, ch 3 (counts as dc), 2 dc in ring, *ch 2, 3 dc in ring* x3, ch 2, join.');
-    expect(d.text).toContain('Rnd 3 (C): sl st in next 2 sts, sl st in next ch-2 sp, ch 3 (counts as dc), (2 dc, ch 2, 3 dc) in same sp, ch 1, 3 dc in next ch-1 sp, ch 1, *(3 dc, ch 2, 3 dc) in next ch-2 sp, ch 1, 3 dc in next ch-1 sp, ch 1* x3, join.');
+    // notation 2 (spec/notation.md 3.3.1): the slip stitches over to the corner start on the join stitch
+    expect(d.text).toMatch(/^notation: 2$/m);
+    expect(d.text).toContain('Rnd 3 (C): sl st in same st, sl st in next st, sl st in next ch-2 sp, ch 3 (counts as dc), (2 dc, ch 2, 3 dc) in same sp, ch 1, 3 dc in next ch-1 sp, ch 1, *(3 dc, ch 2, 3 dc) in next ch-2 sp, ch 1, 3 dc in next ch-1 sp, ch 1* x3, join.');
     expect(d.edge).toMatchObject({ sides: 4, stitchesPerSide: 15, cornerKind: 'ch-sp', cornerChains: 2, stitch: 'dc', hasChainSpaces: true, spacesPerSide: 4 });
     expect(d.edge.lastRoundText).toMatch(/^Rnd 5 \(A\): /);
     expect(designMotif(MOTIF_PRESETS.find((p) => p.id === 'solid-granny')!.spec, W).edge.hasChainSpaces).toBe(false);

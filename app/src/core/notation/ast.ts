@@ -14,7 +14,7 @@ export interface Span {
 }
 
 /** Basic stitch types that can be a base of compounds, turning chains, units. */
-export type BaseType = 'sc' | 'hdc' | 'dc' | 'tr' | 'dtr';
+export type BaseType = 'sc' | 'hdc' | 'dc' | 'tr' | 'dtr' | 'trtr' | 'qtr';
 export type LoopModAst = 'flo' | 'blo';
 
 /** What a stitch name denotes (US). */
@@ -27,7 +27,12 @@ export type StitchSpec =
   | { kind: 'popcorn'; legs: number; base: BaseType; explicit: boolean }
   | { kind: 'picot'; chains: number }
   | { kind: 'shell'; base: BaseType; n: number; explicit: boolean }
-  | { kind: 'v' };
+  | { kind: 'v' }
+  /**
+   * Reverse single crochet / crab stitch (notation.md 3.14). `alias`: written `crab st` / `crab
+   * stitch` (printed back that way); otherwise `rsc` / `reverse sc` (UK `rdc` / `reverse dc`).
+   */
+  | { kind: 'rsc'; alias?: 'crab st' | 'crab stitch' | 'reverse' };
 
 /** A unit in a place: what kind of target is meant. */
 export type Unit =
@@ -59,25 +64,49 @@ export type Unit =
    */
   | { kind: 'picot'; chains?: number };
 
+/** A note on the chains skipped at the hook end (see Place `fromHook`). */
+export interface SkippedNote { type?: BaseType; space?: boolean; extraCh?: number }
+
 export type Place =
   | { kind: 'ring' }
-  | { kind: 'same'; unit: Unit }
+  /**
+   * `same st`. `asJoin`: written `same st as join` (or `as sl st`) — at the start of a turned joined
+   * round it is the stitch the round below was joined into (notation.md 3.5, M5).
+   */
+  | { kind: 'same'; unit: Unit; asJoin?: true }
   | { kind: 'first'; unit: Unit }
   | { kind: 'topOf'; what: 'tch' | 'beg ch'; chains?: number }
   /** [next] [n] unit; `n` = number of targets (default 1). */
   | { kind: 'next'; n?: number; unit: Unit }
   /** each [of next n] unit [around|across|to end|across to corner] */
   | { kind: 'each'; n?: number; unit: Unit; extent?: Extent }
-  /** Nth ch from hook */
-  | { kind: 'fromHook'; ordinal: number }
+  /**
+   * Nth ch from hook. `skipped`: a note on the chains skipped at the hook end, written after it:
+   *  - `(skipped ch count as dc, sp)` (notation.md 3.14): a counting turning chain (`type`), and
+   *    with `space` also a chain space (a corner-to-corner tile);
+   *  - `(skipped ch count as dc, ch 2)` (3.4, M3): from the hook, `extraCh` chains are a chain space
+   *    (the first filet mesh), the next ones the counting turning chain, and any left over are
+   *    foundation chains it stands on;
+   *  - `(skipped ch form a ch-4 sp)` (3.4, M4): no `type` — the chains are a chain space and count
+   *    as nothing.
+   */
+  | { kind: 'fromHook'; ordinal: number; skipped?: SkippedNote }
   /** `3rd sp of it` (spec/project.md 3, explicit joins): the Nth target of that unit along the side, counted in facing order. */
   | { kind: 'nth'; n: number; unit: Unit }
   /**
    * `last corner of it` (explicit joins): the last target of that unit along the side. Without
    * `of it`, `last picot` / `2nd last ch-5 sp` is the picot or chain space made most recently
-   * (`back`-th most recently) in this round (notation.md 3.13).
+   * (`back`-th most recently) in this round, and `last dc` / `2nd last st` / `last sl st` the stitch
+   * (notation.md 3.13). `top`: written `top of last dc` (printing only).
    */
-  | { kind: 'last'; unit: Unit; back?: number };
+  | { kind: 'last'; unit: Unit; back?: number; top?: boolean }
+  /**
+   * `between next 2 sts` / `between 3rd and 4th dc` (prep `between`, notation.md 3.13): the gap
+   * between the `n`-th and (`n`+1)-th next targets of a stitch unit; the first `n` are used up, the
+   * (`n`+1)-th stays next. `form` is how it was written (printing); `same`: `between same st and
+   * next st` — the gap after the stitch just used (at the start of a round, the hook's stitch).
+   */
+  | { kind: 'between'; n: number; unit: Unit; form: 'next' | 'ord' | 'same' };
 
 /**
  * Working into a round other than the one just finished (notation.md 3.13):
@@ -95,7 +124,7 @@ export type RoundRef =
 export type PlaceOf = { kind: 'it' } | { kind: 'piece'; name: string; span: Span };
 
 export interface Target {
-  prep: 'in' | 'into' | 'around' | 'on' | 'over' | 'to';
+  prep: 'in' | 'into' | 'around' | 'on' | 'over' | 'to' | 'between';
   loop?: LoopModAst;
   place: Place;
   /** explicit joins (spec/project.md 3): the place lies on another piece's side */
@@ -136,13 +165,26 @@ export interface StitchItem {
   target?: Target;
   /** "dc in next st x3": repeat of the whole item. */
   times?: number;
+  /**
+   * A leg list in place of a target, for a decrease or cluster whose legs go into different places
+   * (notation.md 3.6, M6): `dc3tog (2 legs in next st, 1 leg in next st)`,
+   * `tr2tog (in next st, sk next 2 sts, in next st)`. The legs add up to the stitch's N.
+   */
+  legs?: LegItem[];
   /** The stitch name as written (for messages). */
   name: string;
   span: Span;
 }
 
+/** One entry of a leg list: `2 legs in next st` (n = 2) / `in next st` (n = 1), or a skip. */
+export type LegItem = { kind: 'leg'; n: number; target: Target; span: Span } | SkipItem;
+
 export type CountsAs =
-  | { kind: 'counts'; type: BaseType; extraCh?: number; first?: boolean }
+  /**
+   * `space`: `(counts as dc, sp)` — the turning chain is also a chain space of the round, worked
+   * into by the next row (corner-to-corner tiles, notation.md 3.14).
+   */
+  | { kind: 'counts'; type: BaseType; extraCh?: number; first?: boolean; space?: boolean }
   | { kind: 'notCount' };
 
 export interface ChainItem {
@@ -180,6 +222,11 @@ export interface RingJoinItem { kind: 'ringJoin'; span: Span }
 /** mr / magic ring / magic circle */
 export interface RingItem { kind: 'ring'; span: Span }
 export interface TurnItem { kind: 'turn'; span: Span }
+/**
+ * `do not turn` / `don't turn` / `without turning` (notation.md 3.14): the round is worked
+ * without turning — allowed in a round of reverse sc (and before one); a no-op in other rounds.
+ */
+export interface NoTurnItem { kind: 'noTurn'; form: 'do not' | "don't" | 'without'; span: Span }
 /**
  * "working along the other side of the chain" (notation.md 3.9): the chain cursor turns round the
  * end of the chain just worked and runs back along its unused loops.
@@ -229,6 +276,7 @@ export type Item =
   | RingJoinItem
   | RingItem
   | TurnItem
+  | NoTurnItem
   | OtherSideItem
   | FastenItem
   | ColorItem
@@ -246,7 +294,7 @@ export interface CountPart {
 
 export type CountUnit =
   | { kind: 'st' }
-  | { kind: 'type'; type: BaseType | 'slst' | 'puff' | 'popcorn' | 'picot' | 'ch'; /** `6 ch-5 picots` (notation.md 3.13) */ chains?: number }
+  | { kind: 'type'; type: BaseType | 'rsc' | 'slst' | 'puff' | 'popcorn' | 'picot' | 'ch'; /** `6 ch-5 picots` (notation.md 3.13) */ chains?: number }
   | { kind: 'cl' }
   | { kind: 'spaces'; chains?: number }
   | { kind: 'group'; group: 'shell' | 'v' }
@@ -309,6 +357,12 @@ export interface PatternAst {
   palette?: PaletteEntry[];
   /** Multi-piece pattern (spec/project.md 3): present when the file has a piece / make / seam / assembly / border line. */
   project?: ProjectAst;
+  /**
+   * Notation version (notation.md 1, 3.3): 2 when the file has the header `notation: 2` — after a
+   * join the hook sits on the join stitch and the first `next st` is the stitch after it. Absent: a
+   * notation-1 file (the cursor of a joined round starts at the join stitch).
+   */
+  version?: 2;
 }
 
 /* ------------------------------------------------------------------ projects (spec/project.md 3) */

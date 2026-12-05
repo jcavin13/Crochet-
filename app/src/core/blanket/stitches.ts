@@ -29,7 +29,7 @@ export interface BodyRows {
   period: RowDef[];
 }
 
-export type ThumbKind = 'sc' | 'hdc' | 'dc' | 'moss' | 'granny' | 'v' | 'shell' | 'griddle' | 'mesh' | 'ripple' | 'bobble';
+export type ThumbKind = 'sc' | 'hdc' | 'dc' | 'moss' | 'granny' | 'v' | 'shell' | 'griddle' | 'mesh' | 'ripple' | 'bobble' | 'c2c';
 
 export interface StitchPattern {
   id: string;
@@ -229,14 +229,16 @@ export const STITCH_PATTERNS: StitchPattern[] = [
 
 export const STITCH_BY_ID: Record<string, StitchPattern> = Object.fromEntries(STITCH_PATTERNS.map((p) => [p.id, p]));
 
-/** Patterns users ask for that the notation cannot express yet, with the reason. */
-export const NOT_EXPRESSIBLE: { name: string; why: string }[] = [
-  {
-    name: 'Corner-to-corner (C2C)',
-    why: 'Each C2C tile is worked into the ch-3 turning chain of the tile beside it ("sl st in next ch-3 sp"). Notation v0.1 treats a turning chain as a turning chain, never as a chain space, and has no way to attach a tile sideways to the row before — so a C2C graph cannot be written down yet.',
-  },
-  {
-    name: 'Reverse single crochet (crab stitch) edging',
-    why: 'Crab stitch is sc worked backwards round the edge without turning. The stitch graph has no "worked in the reverse direction" for a single stitch, so it would compile as ordinary sc; the border library offers a plain sc edging instead.',
-  },
-];
+/**
+ * Patterns the studio cannot generate yet (issue B1): the reason, and how to work them from
+ * written instructions. The studio would show these as "written instructions only — not charted or
+ * checked". Empty now: crab stitch is the 'crab' border kind, and corner-to-corner is generated
+ * (c2c.ts, body pattern 'c2c': compiled, charted, counted and yarn-estimated).
+ */
+export const NOT_EXPRESSIBLE: { id: string; name: string; why: string; how: string[] }[] = [];
+
+/** Stitches in a pattern round from its count annotation ("(112)" / "(112 sts)"); undefined otherwise. */
+export function plainCount(count: string): number | undefined {
+  const m = /^\(\s*(\d+)\s*(?:sts?|sc|hdc|dc)?\s*\)$/.exec(count.trim());
+  return m ? Number(m[1]) : undefined;
+}

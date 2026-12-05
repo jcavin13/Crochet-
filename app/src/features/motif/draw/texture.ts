@@ -34,6 +34,7 @@ export const STITCHY_OF_LAYER: Record<string, Stitchy> = {
   clusters: 'bobble', bobbles: 'bobble', puffs: 'bobble', popcorns: 'bobble', starburst: 'bobble', 'shape-clusters': 'bobble', 'cluster-row': 'bobble', 'puff-row': 'bobble', 'bobble-row': 'bobble',
   petals: 'petal', flower: 'petal',
   lace: 'arch', 'edge-picot': 'arch',
+  'cross-start': 'granny', turned: 'ridge', 'mesh-border': 'mesh', 'popcorn-row': 'bobble', 'edge-fringe': 'arch', 'edge-scallop': 'arch',
 };
 
 export interface BandGeom {

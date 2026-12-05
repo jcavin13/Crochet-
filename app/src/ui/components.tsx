@@ -14,6 +14,7 @@ import {
 } from 'react';
 import { create } from 'zustand';
 import { Icon, type IconName } from './icons';
+import { useBackToClose } from './history';
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
 
@@ -242,12 +243,13 @@ export function Toaster() {
 
 /**
  * Modal built on native <dialog>. `sheet` makes it a bottom sheet on phones.
- * Closes on Esc and backdrop click.
+ * Closes on Esc, backdrop click and the phone's back button (it owns a history entry while open).
  */
 export function Dialog({
   open, onClose, title, children, footer, sheet, className,
 }: { open: boolean; onClose: () => void; title: ReactNode; children?: ReactNode; footer?: ReactNode; sheet?: boolean; className?: string }) {
   const ref = useRef<HTMLDialogElement>(null);
+  useBackToClose(open, onClose);
   useEffect(() => {
     const d = ref.current;
     if (!d) return;

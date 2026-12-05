@@ -365,8 +365,34 @@ describe('counter: a group split by a join reads like the pattern', () => {
 
 describe('every motif preset and random motifs pass validateGraph with zero issues', () => {
   const issues = (g: Graph | undefined) => (g ? validateGraph(g) : [{ code: 'none' }]);
+  /**
+   * Validator issues other than the anchors the pattern asks for: a round worked into an earlier
+   * round (`sc in next st of Rnd 2`, notation.md 3.13: the layered rose's loops behind its petals)
+   * is legal and the validator keeps warning about it (`G_ANCHOR_ROUND`, by design). Such a warning
+   * is accepted only for a node whose own source line names, with `of Rnd N`, the very round it
+   * anchors into; every other issue still fails.
+   */
+  const unasked = (p: Pattern | undefined, text: string) => {
+    if (!p) return [{ code: 'none' }];
+    const g = p.graph, lines = text.split('\n');
+    return validateGraph(g).filter((i) => {
+      if (i.code !== 'G_ANCHOR_ROUND' || i.severity !== 'warning' || i.node === undefined) return true;
+      const n = g.nodes[i.node], src = g.rounds[n.round]?.src;
+      const line = src ? lines.slice(src.line - 1, src.endLine).join(' ') : '';
+      return !n.into.every((a) => {
+        const q = 'node' in a ? g.nodes[a.node].round : g.spaces[a.space].round;
+        return q >= n.round - 1 || new RegExp(`\\bof ${g.rounds[q].label}\\b`).test(line);
+      });
+    });
+  };
   it('presets', () => {
-    for (const pr of MOTIF_PRESETS) expect(issues(designMotif(pr.spec, W).pattern?.graph), pr.id).toEqual([]);
+    for (const pr of MOTIF_PRESETS) {
+      const d = designMotif(pr.spec, W);
+      expect(unasked(d.pattern, d.text), pr.id).toEqual([]);
+    }
+    // the layered roses do work into earlier rounds, and only where their text says so
+    const rose = designMotif(MOTIF_PRESETS.find((x) => x.id === 'rose-square')!.spec, W);
+    expect(issues(rose.pattern?.graph).filter((i) => i.code === 'G_ANCHOR_ROUND')).toHaveLength(32);
   });
   it('100 random motifs', () => {
     for (let seed = 1; seed <= 100; seed++) expect(issues(designMotif(randomMotif(seed), W).pattern?.graph), `seed ${seed}`).toEqual([]);

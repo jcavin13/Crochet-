@@ -28,6 +28,12 @@ export interface Leg {
   size: number;
   /** Structural label of the target ("dc", "sp5", "ring"). */
   tl: string;
+  /**
+   * A leg into the gap between two stitches (`{node: a, between: b}`, notation.md 3.13): how many
+   * elements on from `pos` (stitch a) stitch b is — 1 when they are next to each other — so the leg
+   * sits at pos + gap/2. 0 for every other leg.
+   */
+  gap: number;
 }
 
 export interface Elem {
@@ -49,7 +55,7 @@ export interface RoundSeq {
   round: number;
   label: string;
   elems: Elem[];
-  /** +1 / −1: working direction relative to round 0 (flips on turned rounds). */
+  /** +1 / −1: working direction relative to round 0 (flips on turned rounds; a reversed round's own is flipped). */
   dir: 1 | -1;
 }
 
@@ -97,6 +103,9 @@ export function buildSequences(graph: Graph, opts: SequenceOptions = {}): Sequen
 
   for (const R of graph.rounds) {
     if (R.turned) dir = (dir === 1 ? -1 : 1);
+    // a round of reverse sc walks the round below backwards without turning (notation.md 3.14):
+    // its own direction is flipped (nothing is worked onto it)
+    const rdir: 1 | -1 = R.reversed ? (dir === 1 ? -1 : 1) : dir;
     const elems: Elem[] = [];
     const raw: { n: Node; legsFrom: Node }[] = [];
     if (R.first >= 0) {
@@ -106,6 +115,20 @@ export function buildSequences(graph: Graph, opts: SequenceOptions = {}): Sequen
       for (let id = R.first; id <= R.last && started; id++) {
         const n = graph.nodes[id];
         if (!ringChains.has(id) && n.type !== 'ch' && n.type !== 'slst') started = false;
+      }
+      // A round that is never joined and opens with one slip stitch ("*sl st in 2nd ch of next ch-3
+      // sp, ch 5, sc in 2nd ch from hook …* x11") closes on itself: that slip stitch fastens the
+      // first repeat like the others, it is not travel.
+      if (!started && opts.slipLoopAnchors) {
+        let joined = false;
+        for (let id = R.first; id <= R.last && !joined; id++) {
+          const n = graph.nodes[id];
+          if (n.type === 'slst' && n.into.some((a) => 'node' in a && graph.nodes[a.node]?.round === R.index)) joined = true;
+        }
+        let f = R.first;
+        while (f <= R.last && ringChains.has(f)) f++;
+        const a = graph.nodes[f], b = graph.nodes[f + 1];
+        if (!joined && a?.type === 'slst' && b && b.round === R.index && b.type !== 'slst') started = true;
       }
       for (let id = R.first; id <= R.last; id++) {
         const n = graph.nodes[id];
@@ -168,11 +191,25 @@ export function buildSequences(graph: Graph, opts: SequenceOptions = {}): Sequen
         if (cAlt > cOrig - 1 && oneTarget) { firstSt.e.base = alt.base; firstSt.e.human = alt.human; beginExtra.add(firstSt.n.id); }
       }
     }
-    rounds.push({ round: R.index, label: R.label, elems, dir });
+    rounds.push({ round: R.index, label: R.label, elems, dir: rdir });
   }
 
   // resolve anchors now that every round's elements are known
   const elemAt = (r: number, p: number) => rounds[r]?.elems[p];
+  /**
+   * The element a leg into node t stands on: t itself, or — t a slip stitch left out of its round's
+   * sequence (a join; notation.md 3.4: a counting chain stands on a slip-loop round's join) — what
+   * that slip stitch is worked into, followed down to an element.
+   */
+  const elementOf = (t: number): number => {
+    for (let k = 0; k < 8 && !where.has(t); k++) {
+      const n = graph.nodes[t];
+      const a = n?.type === 'slst' ? n.into[0] : undefined;
+      if (!a || !('node' in a) || a.part || a.between !== undefined) break;
+      t = a.node;
+    }
+    return t;
+  };
   for (const rs of rounds) {
     for (const e of rs.elems) {
       if (e.kind !== 'st') continue;
@@ -181,21 +218,23 @@ export function buildSequences(graph: Graph, opts: SequenceOptions = {}): Sequen
         let leg: Leg;
         if ('space' in a) {
           const s = graph.spaces[a.space];
-          if (!s || s.kind === 'ring') leg = { round: -1, pos: -1, sub: -1, size: 0, tl: 'ring' };
+          if (!s || s.kind === 'ring') leg = { round: -1, pos: -1, sub: -1, size: 0, tl: 'ring', gap: 0 };
           else {
             const at = spaceAt.get(s.id);
-            leg = at ? { round: at[0], pos: at[1], sub: -1, size: s.chains.length, tl: `sp${s.chains.length}` } : { round: -1, pos: -1, sub: -1, size: 0, tl: '?' };
+            leg = at ? { round: at[0], pos: at[1], sub: -1, size: s.chains.length, tl: `sp${s.chains.length}`, gap: 0 } : { round: -1, pos: -1, sub: -1, size: 0, tl: '?', gap: 0 };
           }
         } else {
           const t = a.node;
-          if (ringChains.has(t)) leg = { round: -1, pos: -1, sub: -1, size: 0, tl: 'ring' };
+          if (ringChains.has(t)) leg = { round: -1, pos: -1, sub: -1, size: 0, tl: 'ring', gap: 0 };
           else if (spaceOfChain.has(t) && !graph.nodes[t].countsAs) {
             const s = graph.spaces[spaceOfChain.get(t)!];
             const at = spaceAt.get(s.id);
-            leg = at ? { round: at[0], pos: at[1], sub: s.chains.indexOf(t), size: s.chains.length, tl: `sp${s.chains.length}` } : { round: -1, pos: -1, sub: -1, size: 0, tl: '?' };
+            leg = at ? { round: at[0], pos: at[1], sub: s.chains.indexOf(t), size: s.chains.length, tl: `sp${s.chains.length}`, gap: 0 } : { round: -1, pos: -1, sub: -1, size: 0, tl: '?', gap: 0 };
           } else {
-            const at = where.get(t);
-            leg = at ? { round: at[0], pos: at[1], sub: -1, size: 0, tl: elemAt(at[0], at[1])!.base } : { round: -1, pos: -1, sub: -1, size: 0, tl: '?' };
+            const at = where.get(elementOf(t));
+            leg = at ? { round: at[0], pos: at[1], sub: -1, size: 0, tl: elemAt(at[0], at[1])!.base, gap: 0 } : { round: -1, pos: -1, sub: -1, size: 0, tl: '?', gap: 0 };
+            const bt = a.between !== undefined ? where.get(elementOf(a.between)) : undefined;
+            if (at && bt && bt[0] === at[0]) leg.gap = ((bt[1] - at[1]) % rounds[at[0]].elems.length + rounds[at[0]].elems.length) % rounds[at[0]].elems.length;
           }
         }
         e.legs.push(leg);

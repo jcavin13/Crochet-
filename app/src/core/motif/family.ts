@@ -25,6 +25,7 @@ import { designMotif, planMotif, solveTarget, type DesignResult, type TargetResu
 import { presetById } from './presets';
 import type { MotifEdge, MotifRoundInfo } from './types';
 import type { EdgeTarget, LayerKind, LayerParams, MotifLayer, MotifSpec } from './spec';
+import { isRingStart, isSpaceStart } from './spec';
 import { SIDES_OF, type MotifBand, type MotifDesign, type MotifShapeKind } from './types';
 
 const specOf = (d: MotifDesign): MotifSpec | undefined => (d.spec && typeof d.spec === 'object' && (d.spec as MotifSpec).v === 1 ? (d.spec as MotifSpec) : undefined);
@@ -83,14 +84,14 @@ export function partialMotif(design: MotifDesign, part: Part, P: ParamSet): Desi
   const want = design.edge.stitchesPerSide;
   const plan = planMotif(spec, P);
   const notes: string[] = [];
-  const polyRounds = plan.rounds.filter((r) => r.stage !== 'centre' && r.kind !== 'granny-start' && r.kind !== 'solid-start');
+  const polyRounds = plan.rounds.filter((r) => r.stage !== 'centre' && !isRingStart(r.kind));
   const start = plan.rounds[0];
   const centreRounds = plan.rounds.filter((r) => r.stage === 'centre').length;
   if (centreRounds) notes.push(`The whole motif's centre (${centreRounds} round${centreRounds > 1 ? 's' : ''}) is worked all round a ring, which rows cannot do: the ${part} starts with solid rows instead.`);
   const vRows = polyRounds.filter((r) => LAYERS[r.kind].hidesCorners).length;
   if (vRows) notes.push('V-stitch rounds are worked as solid rows here.');
   // row 1: sides of the start round, the corners between them, a cut stitch at each end
-  const granny = start?.kind === 'granny-start';
+  const granny = !!start && isSpaceStart(start.kind);
   const g = Number(start?.params.size ?? 3), cc = Number(start?.params.ch ?? 2), per = Number(start?.params.per ?? 2);
   const h = (start?.params.st as 'dc' | 'hdc' | 'tr' | 'sc') ?? 'dc';
   const row1 = (): EngineRound => {
@@ -182,6 +183,7 @@ export function partialMotif(design: MotifDesign, part: Part, P: ParamSet): Desi
   const ch = colorsHeader(palette, used);
   if (ch && used.size > 1) lines.push(`colors: ${ch}`);
   lines.push(`notes: A ${part} motif worked in rows, for straightening the edge of a layout of "${design.title}". Its full edges have ${want} stitches like the whole motif; the straight edge is the row ends.`);
+  lines.push('notation: 2'); // rows read the same in both notations (notation.md 3.3)
   lines.push('');
   // colour changes in the graph (notation.md 3.10): "Row 3 (B):" where a colour starts
   const starts = new Set(used.size > 1 ? colorRuns(colorOf).map((r) => r.from) : []);

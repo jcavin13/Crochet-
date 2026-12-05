@@ -7,6 +7,7 @@ params: dk-3_4.0mm
 source: original (written for this project, 2026)
 license: CC0-1.0
 notes: A solid six-round dc circle (12 increases per round, the textbook dc rate) finished with a four-round 24-repeat lace border. Design intent: show the transition from solid fabric, whose flatness is exact stitch arithmetic, to lace, whose chain spaces absorb the difference. Exercises "dc in next N sts, 2 dc in next st" increase rounds, sk 2 sts with ch-5 loops, a beginning V written out as "ch 4 (counts as dc, ch 1), dc in same st" followed by 23 named v-sts (so the v-sts count is 23, not 24), shells named by size ("3-dc shell") after a written-out beginning shell, "sc in next sc" passing over V legs, and ch-3 picots. Intended shape: flat.
+notation: 2
 
 Rnd 1: mr, ch 3 (counts as dc), 11 dc in ring, join. (12)
 Rnd 2: ch 3 (counts as dc), dc in same st, 2 dc in each st around, join. (24)

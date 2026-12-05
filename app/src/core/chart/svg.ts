@@ -10,6 +10,7 @@ import { boundsUpto } from './layout';
 import { glyph, legendEntries, magicRingGlyph, sampleGlyph, type SymbolOptions } from './symbols';
 import type { ChartLayout, ChartNode, ChartRound } from './types';
 import type { WedgeView } from './wedge';
+import { chartTiers, levelBounds, tierLevels } from './tiers';
 
 const TAU = Math.PI * 2;
 
@@ -70,6 +71,26 @@ export function yarnColorsOf(p: Pick<Pattern, 'graph' | 'meta'>): YarnColors | u
 }
 
 /**
+ * Corner-to-corner tiles (layout.c2c): a square per tile in its yarn colour, one path per colour
+ * (tiles of rows 0..upto), filled faintly under the symbols so the colour blocks read as squares.
+ */
+export function c2cTileFills(layout: ChartLayout, yarn: YarnColors, upto = Infinity): { key: string; hex: string; d: string }[] {
+  const c = layout.c2c;
+  if (!c?.tiles?.length) return [];
+  const by = new Map<string, string[]>();
+  const f = (v: number) => String(Math.round(v * 1000) / 1000);
+  for (const t of c.tiles) {
+    if ((layout.nodes[t.node]?.round ?? 0) > upto) continue;
+    const k = yarn.colorOf(t.node);
+    if (k === undefined) continue;
+    const d = `M${f(t.x + 0.04)} ${f(t.y - 0.04)}h${f(c.cell - 0.08)}v${f(-(c.cell - 0.08))}h${f(-(c.cell - 0.08))}Z`;
+    const l = by.get(k);
+    if (l) l.push(d); else by.set(k, [d]);
+  }
+  return [...by].map(([key, ds]) => ({ key, hex: yarn.palette.find((e) => e.key === key)?.hex ?? YARN_FALLBACK, d: ds.join('') }));
+}
+
+/**
  * Halo paths, one per colour: the glyph outlines of the nodes worked in that colour (rounds
  * 0..upto; `inside` filters a wedge view), to be stroked wide in the yarn colour under the symbols.
  */
@@ -111,13 +132,20 @@ export interface SvgOptions {
   yarn?: YarnColors;
   /** Draw the layers behind (rounds worked behind, tiers behind the one in front). Default true. */
   behind?: boolean;
+  /** A layered piece: draw tier `tier` (1-based, `chartTiers`) alone, the tier in front of it ghosted. */
+  tier?: number;
+}
+
+/** "Tier 2 of 6 (Rnds 3–4) — the tier in front ghosted" (tier view of a layered piece). */
+export function tierNote(label: string, n: number, k: number): string {
+  return `${label.replace(/^Tier (\d+)/, `Tier $1 of ${n}`)}${k > 1 ? ' — the tier in front ghosted' : ''}`;
 }
 
 /** Path data of the chain loops of the rounds worked behind (rounds 0..upto), '' if none. */
-export function behindLoopPaths(layout: ChartLayout, upto = Infinity): string {
+export function behindLoopPaths(layout: ChartLayout, upto = Infinity, keep?: (round: number) => boolean): string {
   if (!layout.rounds.some((r) => r.behind)) return '';
   let d = '';
-  for (const sp of layout.spaces) if (sp.kind === 'chsp' && sp.round <= upto && layout.rounds[sp.round]?.behind) d += sp.d;
+  for (const sp of layout.spaces) if (sp.kind === 'chsp' && sp.round <= upto && layout.rounds[sp.round]?.behind && (!keep || keep(sp.round))) d += sp.d;
   return d;
 }
 
@@ -238,7 +266,14 @@ export function chartToSvg(full: ChartLayout, o: SvgOptions = {}): string {
   const showFlat = (o.showFlatness ?? true) && !o.mono && (layout.mode === 'radial' || layout.rounds.some((r) => r.border && r.flat && r.flat.class !== 'n/a'));
   const showLabels = o.showLabels ?? true;
   const terms = o.terms ?? 'US';
-  const b = W8 ? { ...W8.bounds } : boundsUpto(layout, upto, 0.8);
+  // tier view: one tier, the tier in front ghosted
+  const tiers = o.tier ? chartTiers(full) : [];
+  const tierK = tiers.length && o.tier ? Math.max(1, Math.min(tiers.length, o.tier)) : 0;
+  const tLevel = tierK ? tierLevels(layout, tiers, tierK) : null;
+  const tierRounds = tierK ? new Set(tiers[tierK - 1].rounds) : null;
+  const tierB = tLevel ? levelBounds(layout, tLevel, W8 ? W8.inside : undefined, 0.8) : null;
+  const b = tierB ?? (W8 ? { ...W8.bounds } : boundsUpto(layout, upto, 0.8));
+  const tierLine = tierK ? tierNote(tiers[tierK - 1].label, tiers.length, tierK) : '';
   if (W8) {
     // a narrow wedge: room for its title and note
     const need = Math.max(wedgeNote(W8).length * 0.23 + 1.4, (o.title?.length ?? 0) * 0.36 + 1.4, 9);
@@ -258,7 +293,7 @@ export function chartToSvg(full: ChartLayout, o: SvgOptions = {}): string {
   const anyBorder = layout.rounds.some((r) => r.border && r.first >= 0 && r.index <= upto);
   const borderLines = anyBorder && entries.length ? wrapWords(`R1, R2… ${BORDER_NOTE}`, Math.max(20, Math.floor((chartW - 2) / 0.22))) : [];
   const pointedRows = (entries.length ? keyLines.length + 0.4 : 0) + (borderLines.length ? borderLines.length + 0.3 : 0);
-  const titleH = (o.title ? 1.4 : 0) + (W8 ? 0.9 : 0);
+  const titleH = (o.title ? 1.4 : 0) + (W8 ? 0.9 : 0) + (tierK ? 0.9 : 0);
   const yarn = o.yarn && !o.mono ? o.yarn : undefined;
   const yarnCols = Math.max(1, Math.floor(chartW / 4.5));
   const yarnRows = yarn && entries.length ? Math.ceil(yarn.palette.length / yarnCols) : 0;
@@ -280,6 +315,7 @@ export function chartToSvg(full: ChartLayout, o: SvgOptions = {}): string {
   out.push(`<rect x="${f(x0)}" y="${f(y0)}" width="${f(W)}" height="${f(Hh)}" fill="${C.bg}"/>`);
   if (o.title) out.push(`<text class="ttl" x="${f(x0 + 0.6)}" y="${f(y0 + 0.95)}">${esc(o.title)}</text>`);
   if (W8) out.push(`<text class="lg" data-wedge="${W8.order}" x="${f(x0 + 0.6)}" y="${f(y0 + (o.title ? 1.4 : 0) + 0.6)}"><tspan font-weight="600">${esc(wedgeNote(W8))}</tspan></text>`);
+  if (tierK) out.push(`<text class="lg" data-tier="${tierK}" x="${f(x0 + 0.6)}" y="${f(y0 + (o.title ? 1.4 : 0) + (W8 ? 0.9 : 0) + 0.6)}"><tspan font-weight="600">${esc(tierLine)}</tspan></text>`);
 
   // bands ("flat (loose loops)" rounds get a hatch over the flat tint)
   const anyLoose = looseKey;
@@ -300,7 +336,7 @@ export function chartToSvg(full: ChartLayout, o: SvgOptions = {}): string {
   }
   if (layout.mode === 'radial') {
     for (const r of layout.rounds) {
-      if (r.first < 0 || r.index > upto) continue;
+      if (r.first < 0 || r.index > upto || (tierRounds && !tierRounds.has(r.index))) continue;
       if (r.pointed) {
         // judged by blocking, not by the circle rule: no tint (a filled star reads as a flower), only
         // the faint dashed outline it is pinned out to — through the arm tips and the valley pins
@@ -328,6 +364,7 @@ export function chartToSvg(full: ChartLayout, o: SvgOptions = {}): string {
   if (yarn) {
     // yarn colours: a soft halo under every symbol, one path per colour
     const byId = new Map(layout.nodes.map((n) => [n.id, n] as [number, typeof n]));
+    for (const t of c2cTileFills(layout, yarn, upto)) out.push(`<path data-tiles="${esc(t.key)}" d="${t.d}" fill="${t.hex}" fill-opacity="0.45" stroke="none"/>`);
     for (const h of yarnHalos(layout, yarn, (id) => glyph(byId.get(id)!, o.symbols), upto, W8 && !ghost ? W8.inside : undefined)) {
       out.push(`<path data-color="${esc(h.key)}" d="${h.d}" fill="none" stroke="${h.hex}" stroke-width="0.34" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.9"/>`);
     }
@@ -335,14 +372,15 @@ export function chartToSvg(full: ChartLayout, o: SvgOptions = {}): string {
   // the chain loops of a round worked behind: their course drawn faintly, so a loop that passes
   // behind the front layer reads as one loop
   const showBehind = o.behind ?? true;
-  const behindLoops = showBehind ? behindLoopPaths(layout, upto) : '';
+  const behindLoops = showBehind ? behindLoopPaths(layout, upto, tLevel ? (k) => !!tierRounds?.has(k) : undefined) : '';
   if (behindLoops) out.push(`<path data-behind="1" d="${behindLoops}" fill="none" stroke="${C.ink3}" stroke-opacity="0.45" stroke-width="0.03" stroke-dasharray="0.1 0.1" stroke-linecap="round"/>`);
   // (a layer behind is drawn first, under the rest)
   const anyBehind = layout.nodes.some((n) => n.behind);
   const order = anyBehind ? [...(showBehind ? layout.nodes.filter((n) => n.behind) : []), ...layout.nodes.filter((n) => !n.behind)] : layout.nodes;
   for (const n of order) {
     if (n.round > upto) continue;
-    const lvl = W8 ? W8.inside[n.id] : 2;
+    if (tLevel && !tLevel[n.id]) continue;
+    const lvl = Math.min(W8 ? W8.inside[n.id] : 2, tLevel ? (tLevel[n.id] === 1 ? 1 : 2) : 2);
     if (lvl === 0 && !ghost) continue;
     const g = glyph(n, o.symbols);
     const alt = !o.mono && n.round % 2 === 1 ? ' alt' : '';
@@ -352,10 +390,10 @@ export function chartToSvg(full: ChartLayout, o: SvgOptions = {}): string {
   }
   if (showLabels) {
     if (W8) {
-      for (const l of W8.labels) out.push(`<text class="lbl" x="${f(l.x)}" y="${f(l.y)}">${esc(l.text)}</text>`);
+      for (const l of W8.labels) if (!tierRounds || [...tierRounds].some((k) => layout.rounds[k]?.short === l.text)) out.push(`<text class="lbl" x="${f(l.x)}" y="${f(l.y)}">${esc(l.text)}</text>`);
     } else {
       for (const r of layout.rounds) {
-        if (r.first < 0 || r.index > upto) continue;
+        if (r.first < 0 || r.index > upto || (tierRounds && !tierRounds.has(r.index))) continue;
         out.push(`<text class="lbl" x="${f(r.labelAt.x)}" y="${f(r.labelAt.y)}">${esc(r.short)}</text>`);
       }
     }

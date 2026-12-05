@@ -45,6 +45,20 @@ export const DEMOS: Demo[] = [
     step: 2,
   },
   {
+    id: 'c2c-square', name: 'Corner-to-corner square, diagonal stripes',
+    spec: { ...DEFAULT_SPEC, construction: 'rect', size: { widthCm: 40, heightCm: 40 }, body: { pattern: 'c2c' }, c2c: { colorBy: 'diagonal' }, palette: pal('sunset'),
+      stripes: { kind: 'even', rows: 2, colors: ['A', 'B', 'C', 'D'] },
+      border: { enabled: true, rowEnds: 'auto', edgeCorner: 'sc3', edgeColor: 'E', layers: [{ kind: 'sc', color: 'E' }, { kind: 'hdc', color: 'A' }] } },
+    step: 2,
+  },
+  {
+    id: 'c2c-stripes', name: 'Corner-to-corner rectangle, horizontal stripes',
+    spec: { ...DEFAULT_SPEC, construction: 'rect', size: { widthCm: 50, heightCm: 35 }, body: { pattern: 'c2c' }, c2c: { colorBy: 'across' }, palette: pal('sea'),
+      stripes: { kind: 'even', rows: 3, colors: ['A', 'B', 'C'] },
+      border: { enabled: true, rowEnds: 'auto', edgeCorner: 'sc3', edgeColor: 'E', layers: [{ kind: 'sc', color: 'E' }] } },
+    step: 3,
+  },
+  {
     id: 'edge-fit', name: 'Edge-fit warning (dc body, 3 sc per row end)',
     spec: { ...DEFAULT_SPEC, construction: 'rect', size: { preset: 'lapghan', widthCm: 90, heightCm: 120 }, body: { pattern: 'dc' }, palette: pal('sea'),
       stripes: { kind: 'even', rows: 6, colors: ['A', 'B', 'C'] },

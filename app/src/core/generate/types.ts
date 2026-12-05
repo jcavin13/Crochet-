@@ -13,7 +13,11 @@ import type { FlatnessReport, RoundClass } from '../flatness';
 
 /** Plain stitch heights the designer works with. */
 export type Height = 'sc' | 'hdc' | 'dc' | 'tr';
-export type Plain = Height | 'dtr';
+/**
+ * `trtr`: triple treble (long spokes, notation 3.1). `rsc`: reverse sc, crab stitch (3.14) — only in a
+ * finishing round, which then walks the round below backwards.
+ */
+export type Plain = Height | 'dtr' | 'trtr' | 'rsc';
 
 /** A stitch the designer can emit. Clusters are `<legs>-<base> cl` (dcNtog with tag cluster). */
 /**
@@ -40,8 +44,28 @@ export type Item =
   /** Inside a group: `sl st in next 5 ch` (see Op 'along'). */
   | { k: 'along'; s: HookStitch; count: number };
 
-/** Where an op is worked. `same` re-uses the place of the previous op (a space or a stitch). */
-export type Place = { to: 'st' } | { to: 'sp'; len: number } | { to: 'same' } | { to: 'ring' };
+/**
+ * Where an op is worked. `same` re-uses the place of the previous op (a space or a stitch).
+ *
+ * Notation 3.13 (optional fields; absent = the ordinary place, written exactly as before):
+ *   `rnd`   an earlier round (0-based plan index): `sc in next st of Rnd 2` (its own cursor);
+ *   `lp`    front / back loop only: `sc in flo of next st`;
+ *   `below` a spike: `sc in next st 2 rnds below` (rounds down from the round just finished, ≥ 2);
+ *   `picot` a picot of the round below (or of round `rnd`): `sc in next ch-5 picot`.
+ */
+export type LoopPart = 'flo' | 'blo';
+export type Place =
+  /** `between`: `dc between next 2 sts` — the gap after the next stitch (uses it up; notation 3.13). */
+  | { to: 'st'; rnd?: number; lp?: LoopPart; below?: number; between?: boolean }
+  /**
+   * One chain of a chain space (notation 3.13): `dc in 3rd ch of next ch-6 sp` (`same`: `… of same sp`,
+   * the space used last). Uses the space up on the cursor.
+   */
+  | { to: 'chain'; nth: number; len: number; same?: boolean }
+  | { to: 'sp'; len: number; rnd?: number; lp?: LoopPart }
+  | { to: 'same' }
+  | { to: 'ring' }
+  | { to: 'picot'; len?: number; rnd?: number };
 
 export type Op =
   /** Items worked into one place: `dc in next st`, `5 dc in next ch-4 sp`, `(sc, picot, sc) in same sp`. */
@@ -50,8 +74,24 @@ export type Op =
   | { k: 'each'; s: Stitch; count: number }
   | { k: 'ch'; n: number }
   | { k: 'picot'; n: number }
-  | { k: 'skipSt'; n: number }
-  | { k: 'skipSp'; len: number }
+  | { k: 'skipSt'; n: number; rnd?: number }
+  | { k: 'skipSp'; len: number; rnd?: number }
+  /** `sk next 2 picots` (a round worked into picots, notation 3.13). */
+  | { k: 'skipPicot'; n: number; rnd?: number }
+  /**
+   * `dc in other side of next 8 ch [of Rnd 4]`: into the unused bottom loops of the plain chains (a
+   * leaf's or point's chain worked back from the hook) of the round just finished, or of round
+   * `rnd`, base to tip (notation 3.13). One stitch per chain; a slip stitch counts nothing.
+   */
+  | { k: 'other'; s: HookStitch; count: number; rnd?: number }
+  /** `sk other side of next ch [of Rnd 4]`. */
+  | { k: 'skipOther'; n: number; rnd?: number }
+  /**
+   * `sl st in [blo of] next 9 sts`: slip stitches along the round below (they count nothing).
+   * `chain` (one slip stitch, notation 3.13): `sl st in 4th ch of next ch-7 sp` — a point fastened
+   * into a chain of a scallop (Beeton's rosette No. 280). Absent = along the stitches, as before.
+   */
+  | { k: 'slip'; count: number; lp?: LoopPart; chain?: { nth: number; len: number } }
   /**
    * `sl st in 4th ch from hook`: a stitch into the chain run just made (notation.md 3.3), counting
    * back from the hook. The chain run becomes plain chains (no chain space); chains skipped at the
@@ -88,7 +128,13 @@ export type MotifId =
   // mandala rounds (mandala/rounds.ts; not offered by the doily designer)
   | 'ridge' | 'crunch' | 'moss' | 'relief' | 'popcorns' | 'scallops' | 'granny' | 'rim'
   // vintage layers (vintage/layers.ts): techniques mined from the 1847–1915 corpus (core/mine)
-  | 'covered' | 'net' | 'wedges' | 'widen' | 'picotloops' | 'trefoil' | 'points' | 'gathered' | 'webarches' | 'pointmesh';
+  | 'covered' | 'net' | 'wedges' | 'widen' | 'picotloops' | 'trefoil' | 'points' | 'gathered' | 'webarches' | 'pointmesh'
+  // layers worked into earlier rounds, picots and chains (vintage/earlier.ts, notation 3.13)
+  | 'leaves' | 'rose' | 'picotjoin' | 'spikes'
+  // design elements mined from the vintage corpus, round two (vintage/elements.ts) and the crab-stitch edge
+  | 'picotarch' | 'fringe' | 'shellloop' | 'wheel' | 'chainmesh' | 'crab'
+  // design elements, round three (vintage/elements3.ts): corpus batch 5
+  | 'bumps' | 'raised' | 'ridges' | 'gradpoints' | 'startier';
 
 /** Where a layer's technique comes from (a vintage pattern of the corpus). */
 export interface Credit {

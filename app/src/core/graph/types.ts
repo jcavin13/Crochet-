@@ -13,12 +13,18 @@ export type StitchType =
   | 'dc'
   | 'tr'
   | 'dtr'
+  /** triple treble (UK quadruple treble), notation.md 3.1 */
+  | 'trtr'
+  /** quadruple treble (UK quintuple treble) */
+  | 'qtr'
+  /** reverse single crochet / crab stitch (UK reverse dc), notation.md 3.14; its round is `reversed` */
+  | 'rsc'
   | 'puff'
   | 'popcorn'
   | 'picot';
 
 export const STITCH_TYPES: readonly StitchType[] = [
-  'ch', 'slst', 'sc', 'hdc', 'dc', 'tr', 'dtr', 'puff', 'popcorn', 'picot',
+  'ch', 'slst', 'sc', 'hdc', 'dc', 'tr', 'dtr', 'trtr', 'qtr', 'rsc', 'puff', 'popcorn', 'picot',
 ];
 
 /** Terminology of notation text. The graph is always US. */
@@ -35,8 +41,13 @@ export type Anchor = NodeAnchor | SpaceAnchor;
  *    side by a border round;
  *  - 'base': the unused (bottom) loops of a chain, i.e. the other side of a foundation chain.
  * Omitted: the top of the stitch, or the chain itself.
+ *
+ * `between` (optional, notation.md 3.13 "Between two stitches"): the leg goes into the gap between
+ * stitch `node` and stitch `between`, the stitch that follows it in their round's working order
+ * (the round's first stitch when `node` is its last — the gap at the join). Never with `part`. A
+ * reader that ignores `between` sees an ordinary anchor on `node` (half a stitch off).
  */
-export interface NodeAnchor { node: number; part?: AnchorPart }
+export interface NodeAnchor { node: number; part?: AnchorPart; between?: number }
 export type AnchorPart = 'side' | 'base';
 export interface SpaceAnchor { space: number }
 
@@ -112,6 +123,12 @@ export interface Round {
   joined?: boolean;
   /** true if this round is worked in the opposite direction to the previous one. */
   turned?: boolean;
+  /**
+   * A round of reverse sc (crab stitch, notation.md 3.14): it walks the round below backwards, in
+   * the order a turned round would, but the work is NOT turned (turned stays false; the same side
+   * faces). Absent = false.
+   */
+  reversed?: boolean;
   /** id of the first node of the round; -1 if the round has no nodes */
   first: number;
   /** id of the last node of the round (inclusive); -1 if empty */

@@ -192,6 +192,12 @@ export interface TrackState {
   countPrev: number;
   /** guided detector: entries of the current list that continue the corners below (null: none yet) */
   cont?: Set<number> | null;
+  /**
+   * After a rose / leaf layer (rounds worked into earlier rounds): how far the v0.3 radii (rPrev,
+   * rhoPrev — the polygon rule's track) run beyond the radius the v0.4.1 circle rule hands on (mm).
+   * Circle rounds are judged on rPrev − off; 0 / absent otherwise.
+   */
+  off?: number;
 }
 
 export interface RoundPrediction {
@@ -234,7 +240,8 @@ export function predictStep(f: RoundFacts, s: TrackState, P: ParamSet, poly?: { 
   const hBar = f.sts.length ? f.sts.reduce((a, x) => a + x.h, 0) / f.sts.length : 0;
   const cMax = sumW + nCh * wch, cMin = sumW + nCh * wch * slack, c = sumW + nCh * wch * nominal;
   const magicStart = k === 1 && s.rPrev === 0;
-  const rho = magicStart ? Math.max(hBar, c / TAU) : s.rPrev + hBar;
+  const dr = poly ? 0 : s.off ?? 0;
+  const rho = magicStart ? Math.max(hBar, c / TAU) : s.rPrev - dr + hBar;
   const riseFor = (need: number) => {
     if (spaceIds.size === 0) return 0;
     const d = Math.max(0, need - sumW) / spaceIds.size;
@@ -288,8 +295,9 @@ export function predictStep(f: RoundFacts, s: TrackState, P: ParamSet, poly?: { 
   const loose = cls === 'flat' && (e > tolK || e < -cupTol);
   const off = ((c - need) / wBar) / (isPoly ? poly!.n : 1);
   const next: TrackState = {
-    k, rPrev: rho + rise, rhoPrev: rho, cPrev: c, countPrev: f.stitchCount,
+    k, rPrev: rho + rise + dr, rhoPrev: rho + dr, cPrev: c, countPrev: f.stitchCount,
     aPrev: s.aPrev, aTopPrev: s.aTopPrev, needPrev: s.needPrev,
+    ...(dr ? { off: dr } : {}),
   };
   if (isPoly) {
     next.aTopPrev = a;
@@ -298,7 +306,7 @@ export function predictStep(f: RoundFacts, s: TrackState, P: ParamSet, poly?: { 
     if (poly!.guided) next.cont = poly!.base && k === 1 ? null : cornerContinuation(f, poly!.guided.nodes, gm, s.cont ?? null);
   }
   return {
-    shape: isPoly ? 'polygon' : 'circle', e, eMin, eMax, cls, loose, tol: tolK, rho, r: rho + rise, apothem: isPoly ? a : undefined, need, c, off, transition, next,
+    shape: isPoly ? 'polygon' : 'circle', e, eMin, eMax, cls, loose, tol: tolK, rho: rho + dr, r: rho + rise + dr, apothem: isPoly ? a : undefined, need, c, off, transition, next,
     ...(isPoly && poly!.guided ? { guided: { found: !!gm, plain: !!gm?.plain || !gm, window } } : {}),
   };
 }

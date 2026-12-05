@@ -14,7 +14,7 @@ import { paramSetById, paramsFile } from '@/core/params';
 import { PIN_OVERSTRETCH } from '@/core/sim';
 import {
   generateSnowflake, snowflakePins, randomSnowflake, snowflakeVariations, planSnowflake, blockedShape, normaliseSpec, armSentence, snowflakeTemplateSvg,
-  SNOWFLAKE_PRESETS, CENTRE_LABEL, BODY_LABEL, TIP_LABEL, MINOR_LABEL, CENTRE_BLURB, BODY_BLURB,
+  SNOWFLAKE_PRESETS, SNOWFLAKE_BRANCH_PRESETS, CENTRE_LABEL, BODY_LABEL, TIP_LABEL, MINOR_LABEL, CENTRE_BLURB, BODY_BLURB,
   type SnowflakeSpec, type SnowCentreStyle, type SnowBodyMotif, type TipStyle, type MinorStyle, type ValleyDepth, type BlockedShape,
 } from '@/core/generate/snowflake';
 import { RoundGlyph } from '../Thumbs';
@@ -134,7 +134,26 @@ export default function SnowflakeDesigner({ state, setState, kindSwitch }: { sta
       {res.rounds.map((r, i) => {
         const p = res.planned[i];
         const isArms = r.kind === 'arms';
+        const isFrame = r.kind === 'frame';
         const bi = i - 1;
+        if (isFrame) {
+          return (
+            <li key={i} className="dz-round" data-open="false">
+              <div className="dz-round__row sf-layer">
+                <span className="dz-num" aria-hidden="true">{r.number}</span>
+                <RoundGlyph entries={p.entries} repeats={spec.points} tone="flat" />
+                <span className="dz-round__text">
+                  <span className="dz-round__top">
+                    <span className="dz-round__name">Tips joined</span>
+                    <Badge tone="info">pinned with the tips</Badge>
+                  </span>
+                  <span className="dz-round__sum">sc in each tip picot, ch {String(r.params.ch)} between</span>
+                </span>
+                <span className="dz-round__dia">{cm(2 * r.radiusMm)}</span>
+              </div>
+            </li>
+          );
+        }
         // a deferred (stale) result can have more body rounds than the spec just set: skip them
         if (r.kind === 'body' && !spec.body[bi]) return null;
         return (
@@ -216,13 +235,22 @@ export default function SnowflakeDesigner({ state, setState, kindSwitch }: { sta
         <Chips<TipStyle> label="Tip" value={spec.arm.tip} onChange={(tip) => setSpec({ arm: { ...spec.arm, tip } })}
           options={(['picot', 'trefoil', 'spike', 'bobble', 'loop'] as TipStyle[]).map((t) => ({ value: t, label: TIP_LABEL[t] }))} />
         <Slider label="Arm length" min={3} max={24} value={spec.arm.length} format={(v) => `ch ${v}`} onChange={(v) => setSpec({ arm: { ...spec.arm, length: v } })} />
-        <Slider label="Branch pairs" min={0} max={3} value={spec.arm.branches} format={(v) => (v ? `${v} pair${v > 1 ? 's' : ''} of side picots` : 'none')} disabled={spec.arm.tip === 'loop'} onChange={(v) => setSpec({ arm: { ...spec.arm, branches: v } })} />
+        <Slider label="Branch pairs" min={0} max={3} value={spec.arm.branches} format={(v) => (v ? `${v} pair${v > 1 ? 's' : ''} of side ${spec.arm.branchForm === 'chain' ? 'branches' : 'picots'}` : 'none')} disabled={spec.arm.tip === 'loop'} onChange={(v) => setSpec({ arm: { ...spec.arm, branches: v } })} />
+        <SegmentedControl<'picot' | 'chain'> label="Side branches" value={spec.arm.branchForm ?? 'picot'} onChange={(f) => setSpec({ arm: { ...spec.arm, branchForm: f === 'chain' ? 'chain' : undefined } })}
+          options={[{ value: 'picot', label: 'Picots' }, { value: 'chain', label: 'Real branches' }]} />
+        {spec.arm.branchForm === 'chain' && (
+          <Slider label="Branch length" min={2} max={8} value={spec.arm.branchLen ?? Math.min(6, Math.max(2, Math.round(spec.arm.length / 3)))} format={(v) => `ch ${v + 1}, ${v} sc back`}
+            hint="Each branch is worked back from the hook, then the arm goes on down its spine."
+            onChange={(v) => setSpec({ arm: { ...spec.arm, branchLen: v } })} />
+        )}
         <Slider label="Picot size" min={3} max={6} value={spec.arm.picot} format={(v) => `ch-${v}`} onChange={(v) => setSpec({ arm: { ...spec.arm, picot: v } })} />
         <div className="sf-row">
           <SegmentedControl<'slst' | 'sc'> label="Back down the spine" value={spec.arm.back} onChange={(back) => setSpec({ arm: { ...spec.arm, back } })}
             options={[{ value: 'slst', label: 'sl st (fine)' }, { value: 'sc', label: 'sc (bold)' }]} />
           <Toggle label="Graded branches" checked={!!spec.arm.graded} disabled={spec.arm.branches < 2} onChange={(v) => setSpec({ arm: { ...spec.arm, graded: v } })} />
         </div>
+        <Toggle label="Join the tips with an outer round" checked={!!spec.outer} disabled={spec.arm.tip === 'bobble'}
+          onChange={(v) => setSpec({ outer: v ? {} : undefined })} />
         <div className="dz-label">Minor points between the arms</div>
         <Chips<MinorStyle> label="Minor points" value={spec.minor.style} onChange={(style) => setSpec({ minor: { ...spec.minor, style } })}
           options={(['none', 'picot', 'spike', 'trefoil'] as MinorStyle[]).map((m) => ({ value: m, label: MINOR_LABEL[m] }))} />
@@ -252,7 +280,7 @@ export default function SnowflakeDesigner({ state, setState, kindSwitch }: { sta
         </div>
         <div className="dz-label">Presets</div>
         <div className="sf-chips">
-          {SNOWFLAKE_PRESETS.map((p) => <button key={p.id} type="button" className="dz-toggle" title={p.blurb} onClick={() => patch({ spec: p.spec })}>{p.label}</button>)}
+          {[...SNOWFLAKE_PRESETS, ...SNOWFLAKE_BRANCH_PRESETS].map((p) => <button key={p.id} type="button" className="dz-toggle" title={p.blurb} onClick={() => patch({ spec: p.spec })}>{p.label}</button>)}
         </div>
       </Card>
 
@@ -390,7 +418,7 @@ export default function SnowflakeDesigner({ state, setState, kindSwitch }: { sta
             {res.rounds.map((r) => (
               <tr key={r.number}>
                 <td>{r.number}</td>
-                <td><span className="dz-motif">{r.name}</span><span className="dz-motif__sum">{r.kind === 'arms' ? `tips at ${cm(r.radiusMm)}` : `${cm(2 * r.radiusMm)} across`}</span></td>
+                <td><span className="dz-motif">{r.name}</span><span className="dz-motif__sum">{r.kind === 'arms' || r.kind === 'frame' ? `tips at ${cm(r.radiusMm)}` : `${cm(2 * r.radiusMm)} across`}</span></td>
                 <td>{r.class === 'pointed' ? <Badge tone="info">pointed round — judged by blocking</Badge> : <><ShapeBadge shape={r.class === 'n/a' ? 'flat' : r.class} /> <span className="small muted">{pct(r.e)}</span></>}</td>
                 <td className="dz-num-col">{r.stitches}</td>
               </tr>

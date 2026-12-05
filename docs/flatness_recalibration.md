@@ -72,7 +72,7 @@ threshold moved), same style: measure from what the stitches are worked into; po
 | class | rounds (v0.4 verdict) | what was wrong | v0.4.1 rule (spec/flatness.md) |
 |---|---|---|---|
 | leaves made in two rounds | kerzman-leaf Rnd 5, 7 (+284 %, +257 % ruffle); white-mat Rnd 4, 6 (+72 %) | the leaf's second side, worked along the other side of the point chain (`part: "base"`) and on the first side's stitch tops, was counted as course | R5: two or more stitches of a round on one point (its chain's other side, or its stitches' tops) are part of the point — radial, flat by construction. Also point-star Rnd 4 (+23 % ruffle) and cone-star Rnd 4 (after blocking), rounds worked up one side of each point and down the other |
-| joining at the tips | kerzman-leaf Rnd 9 (+104 % ruffle) | Rnd 8 (one sc in each leaf's tip chain) took its base from the leaves' feet, so every later round sat 18 mm too far in | R5: one stitch on a point is on the course, out where it is worked into the point (chain i of a run at ρ + (i − ½)·w_ch of the round that made it) |
+| joining at the tips | kerzman-leaf Rnd 9 (+104 % ruffle) | Rnd 8 (one sc at each leaf's tip) took its base from the leaves' feet, so every later round sat 18 mm too far in | R5: one stitch on a point is on the course, out where it is worked into the point (chain i of a run at ρ + (i − ½)·w_ch of the round that made it) |
 | single chains of a ring | antimacassar Rnd 2 (+35 % ruffle) | Rnd 1, "(tr, ch 1, tr, ch 1) in each ch of the ring", read as points (stitches worked back along a chain of their own round): radius ≈ 0, so Rnd 2 was judged at the centre | R2/R5: a chain of a ring is the ring (a counting turning chain is a stitch, not a point either) |
 | stitches on single chains of a loop | white-wheel Rnd 5 (+42 %), antimacassar Rnd 8 (+40 %), point-star Rnd 2 (+60 %) | "dc in each ch of next ch-7 sp": the stitches sit on the chain exactly as when worked into the space, but could not pack | R3: packing (`pack_min`) for stitches worked into one chain of a chain space or ring |
 | picots | antimacassar Rnd 7 (would cup at −14 % once Rnd 1 is right) | a stitch worked into a picot was placed at its round's loop apex | R1: a picot sits at its round's stitch tops |
@@ -86,6 +86,19 @@ blocking" → "flat"; kerzman-leaf Rnd 11 "flat (loose)" → "flat"); the 126 ot
 7 fixtures' golden files unchanged; the margins below unchanged. The lab mirror
 (`lab/src/crolab/flatness.py`) agrees with the TypeScript on every round of all 53 circle-rule
 corpus and fixture files (class, e_min, e_max, e, ρ, r to 1e-6).
+
+**Follow-up (notation 3.13: slip stitches and gaps as targets; same constants, no verdict moved).**
+Kerzman's leaf rosette Rnd 8 now reads as printed, "1 s.c. in the cl.ch.st. which has been worked in
+the point" = `sc in next sl st of Rnd 5` / `of Rnd 7`. A slip stitch worked onto a point (into one
+of its chains, either side, or on one of its stitches) takes the place of what it is worked into
+(R5), so that round is still out at the leaf tips (base 31.2 mm, as with the point-chain anchor it
+replaces; without the rule 15.8 mm, at the leaves' feet). A stitch between two stitches
+(`{node: a, between: b}`) sits midway between them (R1: on their round's outline; on a point only
+when both are on it; following a scallop when either is a top inside it). Checked over every corpus
+and fixture file: no per-round verdict changed; the only numeric change is priscilla-irish-16
+Rnd 6–13 (Rnd 6 "sc between 5th and 6th dc" now follows the fan its 6th dc is inside: e +106.4 % →
++103.5 %, still "flat (loose loops)", later rounds within 0.01 %). trtr and qtr take their heights
+and widths from the shared table (tall_star example: app and lab agree).
 
 ## Margins (v0.4, calibration set)
 
@@ -124,3 +137,103 @@ the solver aims ruffles past `block_tol` and retries with more fullness; the "Ru
 edge is two solid rounds. Lace bodies may still miss a ruffle aim, with a warning that says why.
 The blocking verdict blocks the solid ruffle-rim flat; the analytic rule and the blocking verdict
 disagree there (open).
+
+## F5: the squaring round after a scalloped edge (2026-12-06, analysis only — no rule changed)
+
+**Question.** The squaring round (`transition` in `app/src/core/flatness/index.ts`) takes its
+apothem from the v0.3 radius of the round below, `a = r_{k−1} + shortest side stitch`, even when that
+round is a scalloped petal edge (R4). Issue F5 asked for a rule that starts the polygon from R4's
+scalloped outline instead. The polygon rules are app-only (F2), so there is no lab mirror to change.
+
+**Candidates tried** (env-gated in a scratch copy and then reverted; `index.ts` is unchanged):
+
+* **(a) grown length.** `a = grownLength(outline_{k−1}, h_min) / 2π`: the scalloped outline the
+  round below hands on, grown by the shortest side stitch, taken as the inscribed circle of the polygon.
+* **(b) smoothing.** A solid round on a scalloped edge turns it into a circle of the edge's length:
+  `o = circle(L/2π + h)` instead of `grow(o, h)`, in R4's on-tops branch. Variant (b′) does this only
+  for shallow scallops (arc shorter than a half circle).
+
+**Evidence: designer presets, squaring round, both yarns.** The DK percentages are the same as
+worsted. The blocking verdict comes from `blockFlat`.
+
+| preset | round below | today `a`, need, e | (a) `a`, need, e | blockFlat |
+|---|---|---|---|---|
+| rose-square (worsted) | Rnd 7: 16 petals, `(sc, 4 dc, sc)` per ch-5, c 624 mm, R_c 56.6, ρ 81.2 | 87.3, 699, −2.6 % flat | 80.3, 642, +6.0 % flat | blocks flat |
+| rose-hexagon (worsted) | Rnd 7: 6 petals, c 507, R_c 62.0 | 88.5, 613, +1.6 % flat | 87.8, 608, +2.5 % flat | worsted: Rnd 5 (petal tier) folds; DK blocks flat |
+| leaf-square | Rnd 6: ch-8 loops, not scalloped (n = 0) | 106.8, 855, −5.1 % flat | not affected | blocks flat |
+
+The rounds after the squaring round grow from what it actually made (C), so their verdicts are
+identical under (a): rose-square Rnd 9–10 +0.7 / +0.9 %, rose-hexagon Rnd 9–10 +4.0 / +5.3 %.
+
+**Guard-rails (every committed `.cro` in data/corpus, spec/fixtures and spec/examples: 837 rounds,
+verdict class with after-blocking and loose flags).**
+
+* (a) changes **no** round. No committed file has a squaring round after a scalloped edge, so the
+  29 true non-flat rounds and the goldens are untouched. It also gives the corpus no evidence for or
+  against itself.
+* (b) changes 16 rounds:
+  * It fixes white-fringe-wheel Rnd 5 (ruffle +33 % → flat) and trefoil Rnd 4 (cup → flat, loose;
+    Rnd 5 becomes loose too).
+  * It breaks beeton-star-16 Rnd 8 and white-fringe-wheel Rnd 6 (flat → cup), and Rnd 8 of the
+    blocking fixture `vintage_star_16`.
+  * The other 10 changes are loose flags only: beeton rosette-8 and its blocking fixture, irish-16,
+    star-medallion and wheel-mesh-centrepiece.
+* (b′) changes 10 rounds. It breaks the same rounds as (b) and does not fix fringe-wheel Rnd 5.
+
+Neither (b) nor (b′) is acceptable.
+
+**Decision: no rule is adopted.**
+
+* (a) is the rule F5 described, but nothing separates it from today's rule. It changes no verdict
+  on any committed file or preset.
+* All four preset cases are flat under both rules and block flat. The only effect of (a) is to move
+  rose-square's squaring round from −2.6 % to +6.0 %, 4 points from the +10 % edge, with no evidence
+  that this is closer to the real piece.
+* (a) also rests on R4's `grow()`. For petals longer than a half circle, `grow()` makes the grown
+  edge *shorter* than the petal edge itself (rose-square: 624 mm → 505 mm), because it assumes the
+  petal tips flatten and neighbouring petals meet at their cusps. That assumption was calibrated on
+  fans over loops, not on layered petals that the squaring round works into stitch by stitch.
+* Adopting (a) would need ground truth that tells the two rules apart. Two options:
+  * a made and blocked rose square whose squaring round is short by about 5 %;
+  * a blocking verdict that reads the scalloped outline. Today `blockFlat` builds from ρ / r, so it
+    agrees with the v0.3 radii by construction and is not independent evidence for the apothem.
+
+**What the planner's `retrack()` would need** (`app/src/core/motif/design.ts`; not edited). Today it
+re-reads the checker's v0.3 `r`, `ρ` and `C` of the last rose / leaf round, so the squaring
+candidates are predicted with `track.rPrev + h_min`. Under (a), the prediction depends on each
+candidate's own shortest side stitch through `grownLength(outline, h_min)`. That needs two things:
+
+1. The checker exposes the handed-on outline of each round, `{R_c, n, chord, ell, other}`, for
+   example as `RoundFlatness.fit.outline`. `Outline` is internal today.
+2. `grow` / `grownLength` are exported for the planner's predictor.
+
+`retrack()` would then store that outline in the track. The transition prediction would use it in
+place of `rPrev`, keeping `rPrev` for circle rounds.
+
+## V2: the six vintage rounds still wrong (2026-12-06, analysis only — no threshold moved)
+
+Verdicts are from the current rule (v0.4.1). `e` is the deciding deviation (e_min for a ruffle,
+e_max for a cup). Heights and widths come from each file's parameter set: thread-10 sc 2.40 × 2.28 mm,
+dc 2.40 × 4.56 mm; fingering sc 3.6 × 3.42 mm.
+
+| round | verdict | what the rule sees | reading |
+|---|---|---|---|
+| beeton rosette-8 Rnd 3, `*dc in next st, 2 dc in next st* x8` (UK dc = US sc; 16 → 24) | ruffle +20.4 % (band +20 %) | +8 sc per round on a sc disc that needs 2π·h/w ≈ 6 per round; Rnd 2 is +14.5 % (after blocking); Rnd 4 (24 on 24, no increase) is −7.4 % | **A lag pair**: Rnd 4 takes back what Rnd 3 over-did. The 0.4-point miss is inside the uncertainty of the sc aspect ratio (h/w 0.95; at 1.0 the round is about +16 %). |
+| beeton trefoil-3 Rnd 3, `2 tr in each st` (US dc, 36 → 72) | ruffle +39 % | doubles the count on the three 12-dc lobes (Rnd 2 is a full scallop, c 86 mm against need 71 to 85) | **A lag pair with Rnd 4**: `tr, ch 2, miss 2` pulls in to −24 % (cup). Two transcription confounds: the height of "long" (the file's own confidence is medium), and "2 long into each loop" read as into each stitch. |
+| beeton trefoil-3 Rnd 4, `tr in next st, ch 2, miss 2` | cup −23.6 % (e_max −16 %) | 24 dc + 24 ch-2 on 72 sts at ρ 22.8 | Under (b) smoothing it reads flat, but (b) breaks two other vintage rounds (see F5). |
+| white-cosy Rnd 4, `(sc, ch 5, sc) in next st` ×24 (fingering) | ruffle +82 % | 48 sc on 24 sts; even the stitches alone are +82 % | **Ground-truth confound**: a teapot-cosy rosette sewn onto the cosy, and frilled rosettes were common, so "blocked flat" is doubtful. A rule that reads `(st, ch n, st) in same st` as a point (R5) or packs the pair (R3) would reach every V-stitch and shell round in the corpus and needs its own calibration. |
+| white-fringe-wheel Rnd 1, `ch 8 ring, 24 sc in ring` | ruffle +24.5 % | R2: a chain ring does not open past r₀ (2.14 mm), so ρ ≤ r₀ + h = 4.4 mm; 24 sc packed to 0.6 is still 34.6 mm against 27.8 | A real ch-8 ring takes 24 sc in thread. Letting a ring stretch by 7.5 % would pass it, but that is a new constant set after looking. The ring class is calibrated (13 rounds), and the closest cup is Dillmont Rnd 1. |
+| white-fringe-wheel Rnd 5, `2 dc in every 3rd st` (60 → 80) | ruffle +33 % | Rnd 3 (5 sc in each ch-3) is a scallop; R4 carries it, grown, through Rnd 4 (60 dc, no increase: +6.5 %) to Rnd 5 (need 144) | **A lag pair** again, the other way round: Rnd 4 should be short and Rnd 5 catches up (+20 over two rounds against about +24 for a flat dc disc). R4 keeps the scallop's small R_c through a solid round. Smoothing (b) fixes this round but turns Rnd 6 into a cup. |
+
+**Common thread.** Four of the six rounds are one half of a pair: one round over and the next under,
+or the other way round. A two-round window would pass all four: judge a round flat when the deviation
+of the pair is within the band and the next round's sign is opposite. The plain-round lag of the
+polygon rule ("the corners catch up next round") already does this for polygons. Such a window must
+still catch the 29 true non-flat rounds; their deviations are consecutive and all of one sign, so it
+should. It is not adopted here: it was found by looking at these six rounds, so it must be tested
+on the next unseen vintage batch before any verdict moves.
+
+Not done:
+
+* No change to `tol`, `block_tol`, `pack_min` or `chain_slack_min`.
+* No transcription edits; data/corpus belongs to another session.

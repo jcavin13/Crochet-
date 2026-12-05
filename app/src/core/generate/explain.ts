@@ -12,10 +12,11 @@
  * agree with the flatness check of the compiled pattern.
  */
 import { simConfig, stitchParam, type ParamSet } from '../params';
-import { planDoily, stepParams, type Plan } from './generate';
+import { histOf, planDoily, stepParams, type Plan } from './generate';
 import { sectorEntries } from './emit';
 import { MOTIFS, type MotifCtx } from './motifs';
-import { predictRound, startState, type FlatState, type Prediction } from './predict';
+import { predictCandidate } from './motifkit';
+import { startState, type FlatState, type Prediction } from './predict';
 import type { DoilySpec, Height, Iface, ParamValue, RoundParams } from './types';
 
 export interface ParamAlt {
@@ -77,6 +78,7 @@ function contextOf(spec: DoilySpec, params: ParamSet, plan: Plan, i: number): { 
     prev: prevIface, repeats: p.reps, index: i, heights, lacy: spec.style?.lacy ?? 0.5,
     prevMotif: prev?.motif, prevParams: prev?.params, params,
     ...(p.span ? { step: p.step ?? 0, span: p.span } : {}),
+    history: plan.planned.slice(0, i).map(histOf),
   };
   return { ctx, state: p.before };
 }
@@ -90,10 +92,8 @@ function bestPerValue(spec: DoilySpec, params: ParamSet, plan: Plan, i: number, 
     if (!(key in c.params)) continue;
     const entries0 = sectorEntries(c.ops);
     if (!entries0.some((e) => e.kind === 'st')) continue;
-    const m = MOTIFS[p.motif];
-    const entries = m.flatEntries ? m.flatEntries(entries0, c.ops) : entries0;
     const st = i === 0 ? startState(params, c.ringChains ?? 0) : state;
-    const pred = predictRound(entries, p.reps, st, params);
+    const pred = predictCandidate(MOTIFS[p.motif], ctx, c, entries0, st, params);
     const score = shapeScore(pred) + 0.01 * c.cost;
     const k = String(c.params[key]);
     const cur = out.get(k);
@@ -172,6 +172,20 @@ export function plainSentence(motif: string, prm: RoundParams, reps: number): st
     case 'gathered': return `${n('base')}${n('legs')}tog, ch ${n('ch')} — ${Number(n('per')) * reps} clusters`;
     case 'webarches': return 'fill' in prm ? `(${n('fill')} sc, ch-${n('picot')} picot, ${n('fill')} sc) over each chain, ch ${n('bar')} between` : `${n('st')} spokes with ch ${n('ch')}, ${Number(n('per')) * reps} around`;
     case 'pointmesh': return `ch-${n('point')} point in every ${Number(n('every')) === 2 ? 'second' : 'third'} loop, ch ${n('bar')} bars`;
+    case 'picotarch': return `${n('fill')} sc between ${n('picots')} ch-${n('picot')} picot${Number(n('picots')) === 1 ? '' : 's'} over each loop${Number(n('mid')) ? ` (ch-${n('mid')} in the middle)` : ''}${Number(n('bar')) ? `, sc between on ch ${n('bar')} bars` : ''}`;
+    case 'fringe': return `(sc, ch ${n('ch')}, sc) on every ${Number(n('every')) === 1 ? 'stitch or loop' : Number(n('every')) === 2 ? 'second stitch' : 'third stitch'}${Number(n('bar')) ? `, ch ${n('bar')} between` : ''}`;
+    case 'shellloop': return 'vch' in prm
+      ? `(2 ${n('st')}, ch ${n('vch')}, 2 ${n('st')}) on each fan, (sc, ch ${n('tie')}, sc) in each loop, ch ${n('bar')} between`
+      : `${n('size')}-${n('st')} ${Number(n('open')) ? `open fans (ch ${n('open')} inside)` : 'fans'} with ch ${n('ch')} loops, ${Number(n('per')) * reps} around`;
+    case 'wheel': return 'fill' in prm && !('ch' in prm) ? `bars covered with ${n('fill')} sc` : `${n('st')} spokes ${Number(n('between')) ? 'between the stitches' : ''}with ch ${n('ch')} bars, ${Number(n('per')) * reps} around`.replace('stitches with', 'stitches, with');
+    case 'chainmesh': return `${n('k')} ${n('st')} into the chains of each loop, ch ${n('ch')} between`;
+    case 'crab': return 'inc' in prm && prm.inc !== undefined ? `reverse sc in every stitch, ${n('inc')} increase${Number(n('inc')) === 1 ? '' : 's'} per repeat` : `reverse sc, ${n('fill')} per chain into the loops`;
+    // round three
+    case 'bumps': return `${({ pc: 'popcorns', bobble: 'bobbles', puff: 'puffs' } as Record<string, string>)[String(n('kind'))] ?? n('kind')}, ch ${n('ch')} between, ${Number(n('per')) * reps} around`;
+    case 'raised': return 'per' in prm ? `${n('legs')}-dc clusters two rounds down, ${Number(n('per')) * reps} around, ${n('inc')} increase${Number(n('inc')) === 1 ? '' : 's'} per repeat` : `plain sc round, ${n('inc')} increase${Number(n('inc')) === 1 ? '' : 's'} per repeat`;
+    case 'ridges': return `turned, ${n('st')} ${n('loop') === 'both' ? 'in both loops' : 'in back loops'}, ${n('inc')} increase${Number(n('inc')) === 1 ? '' : 's'} per repeat`;
+    case 'gradpoints': return 'point' in prm ? `ch-${n('point')} points from sc up to ${n('top')}, fastened into each scallop` : `ch ${n('ch')} scallops, ${Number(n('per')) * reps} around`;
+    case 'startier': return 'half' in prm ? `(sc, ${n('half')} ${n('st')}, ch ${n('c')}, ${n('half')} ${n('st')}, sc) points in the loops` : `(${n('tier')} ${n('st')}, ch ${n('c')}, ${n('tier')} ${n('st')}) on each tip, ch ${n('ch')} either side`;
     case 'solid': case 'filler': case 'accent':
       return 'inc' in prm && prm.inc !== undefined
         ? `${n('st')} in every stitch, ${n('inc')} increase${Number(n('inc')) === 1 ? '' : 's'} per repeat${motif === 'accent' ? `, ${n('per')} ${n('kind')} per repeat` : ''}`

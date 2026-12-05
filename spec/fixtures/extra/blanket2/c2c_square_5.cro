@@ -1,0 +1,17 @@
+title: Corner-to-corner square, 5 x 5 tiles
+terms: US
+yarn: medium-4
+hook: 5.0mm
+params: worsted-4_5.0mm
+source: original (written for this project, 2026)
+license: CC0-1.0
+notes: Reference for corner-to-corner (C2C) tiles (notation.md 3.14): every tile is a counting turning chain that is also its ch-3 sp — "ch 3 (counts as dc, sp)" — or, for the tile that starts an increase row, the 3 chains skipped at the hook end of "ch 6" — "dc in 4th ch from hook (skipped ch count as dc, sp)" — and 3 dc. Rows 1-5 increase (one tile more per row), Rows 6-9 decrease (slip stitches over the first tile, the last tile left unworked). 25 tiles on a 5-tile diagonal.
+notation: 2
+
+Row 1: ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next 2 ch. (1 ch-3 sp)
+Row 2: ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next 2 ch, sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp. (2 ch-3 sps)
+Rows 3-5: ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next 2 ch, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* across.
+Row 6: sl st in next 3 sts, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x4, sk next ch-3 sp. (4 ch-3 sps)
+Row 7: sl st in next 3 sts, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x3, sk next ch-3 sp. (3 ch-3 sps)
+Row 8: sl st in next 3 sts, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2, sk next ch-3 sp. (2 ch-3 sps)
+Row 9: sl st in next 3 sts, sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp, sk next ch-3 sp. (1 ch-3 sp) Fasten off.

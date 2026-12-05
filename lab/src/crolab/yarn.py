@@ -14,7 +14,7 @@ Calibration from weighed swatches::
 Calibration CSV (one row per swatch; ``#`` in the yarn column comments a row out):
 
   yarn            your label; swatches are grouped by it (one fit per yarn)
-  stitch          sc | hdc | dc | tr | dtr — worked flat in rows (spec/yarn.md §4)
+  stitch          sc | hdc | dc | tr | dtr | trtr | qtr — worked flat in rows (spec/yarn.md §4)
   n_stitches      stitches per row
   n_rows          rows
   grams           weight with tails trimmed (0.1 g scale), or empty when meters is given
@@ -40,9 +40,13 @@ from .params import PARAMS_PATH, load_json
 DEFAULTS_PATH = SPEC_DIR / "yarn_defaults.json"
 GOLDEN_PATH = SPEC_DIR / "yarn_golden.json"
 
-SIMPLE = {"ch", "slst", "sc", "hdc", "dc", "tr", "dtr"}
-TOGGABLE = {"sc", "hdc", "dc", "tr", "dtr"}
-TCH = {"slst": 1, "sc": 1, "hdc": 2, "dc": 3, "tr": 4, "dtr": 5, "puff": 2, "popcorn": 3}
+# Simple stitches: every yarn_defaults.json type with plain (a, b, events) coefficients (ch, sl st and
+# the sc … qtr family; puff, popcorn and picot are composed) — mirrors app/src/core/yarn/model.ts.
+SIMPLE = {t for t, d in json.loads(DEFAULTS_PATH.read_text())["stitches"].items() if "compose" not in d and "per" not in d}
+TOGGABLE = SIMPLE - {"ch", "slst"}
+# Turning chain of a swatch row: `tch` of every stitch-counting type in spec/stitches.json (sc 1 … dtr 5,
+# trtr 6, qtr 7, puff 2, popcorn 3); a row of slip stitches turns with 1 chain.
+TCH = {"slst": 1, **{t["id"]: t["tch"] for t in json.loads((SPEC_DIR / "stitches.json").read_text())["types"] if t["counts"]}}
 
 
 def load_defaults(path: Path | str | None = None) -> dict:
@@ -300,6 +304,9 @@ GOLDEN_NODES = [
     {"type": "puff", "into": [{"node": 0}]}, {"type": "puff", "into": [{"node": 0}], "loops": 5},
     {"type": "popcorn", "into": [{"node": 0}]}, {"type": "popcorn", "into": [{"node": 0}], "legs": 4},
     {"type": "picot", "into": []}, {"type": "picot", "into": [], "chains": 5},
+    {"type": "trtr", "into": [{"node": 0}]}, {"type": "qtr", "into": [{"node": 0}]},
+    {"type": "trtr", "into": [{"node": 0}] * 2}, {"type": "qtr", "into": [{"node": 0}] * 3, "tag": "cluster"},
+    {"type": "rsc", "into": [{"node": 0}]},
 ]
 GOLDEN_YARNS = [None, {"metersPer100g": 220, "ballGrams": 50}, {"calibration": 1.15}, {"calibrationSplit": {"width": 0.9, "height": 1.2}, "allowance": 0.05}]
 GOLDEN_SWATCHES = [

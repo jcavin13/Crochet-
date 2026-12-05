@@ -8,7 +8,8 @@ hook: 1.5mm
 params: thread-10_1.5mm
 source: original (notation.md 3.13 example)
 license: CC0-1.0
+notation: 2
 
 Rnd 1: ch 6, join to form ring, ch 1, 12 sc in ring, join. (12)
-Rnd 2: *sc in next st, ch 8, sc in 2nd ch from hook, hdc in next ch, dc in next 3 ch, hdc in next ch, sc in next ch, sc in next st* x6, join. (54)
-Rnd 3: *sc in next st, sc in other side of next 7 ch, 3 sc in other side of next ch, sc in next 7 sts, sl st in next st* x6, join, fasten off. (108)
+Rnd 2: sc in same st, ch 8, sc in 2nd ch from hook, hdc in next ch, dc in next 3 ch, hdc in next ch, sc in next ch, sc in next st, *sc in next st, ch 8, sc in 2nd ch from hook, hdc in next ch, dc in next 3 ch, hdc in next ch, sc in next ch, sc in next st* x5, join. (54)
+Rnd 3: sc in same st, sc in other side of next 7 ch, 3 sc in other side of next ch, sc in next 7 sts, sl st in next st, *sc in next st, sc in other side of next 7 ch, 3 sc in other side of next ch, sc in next 7 sts, sl st in next st* x5, join, fasten off. (108)

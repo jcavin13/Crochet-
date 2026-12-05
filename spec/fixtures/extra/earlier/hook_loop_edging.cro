@@ -1,0 +1,15 @@
+# Notation 3.4 example (original design, CC0): a narrow edging whose hook-end chains form a loop
+# that counts as nothing ("skipped ch form a ch-4 sp"); every second row works into that loop.
+title: Hook-loop edging
+terms: US
+yarn: thread-10
+hook: 1.5mm
+source: original (notation.md 3.4 example, NOTATION_FEEDBACK M4)
+license: CC0-1.0
+notation: 2
+
+Row 1: ch 10, dc in 5th ch from hook (skipped ch form a ch-4 sp), ch 4, sk next 4 ch, sc in next ch. (2, 2 ch-4 sps)
+Row 2: 7 sc in next ch-4 sp, ch 3, dc in next ch-4 sp. (8, 1 ch-3 sp)
+Row 3: ch 4 (loop), dc in next ch-3 sp, ch 4, sk next 2 sts, sc in next st, sk next 4 sts. (2, 2 ch-4 sps)
+Row 4: 7 sc in next ch-4 sp, ch 3, dc in next ch-4 sp. (8, 1 ch-3 sp)
+Fasten off.

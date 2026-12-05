@@ -14,7 +14,12 @@ symmetry panel and problems list, and the flatness assistant (which must not low
    only keeps its slip stitches, the loops' anchors),
    slip stitches into the round's own stitches (the join), the chains of a chain ring.
    A beginning cluster (`ch 3, 2-dc cl in same sp`) is read as the full cluster when that is
-   what the round's other clusters are.
+   what the round's other clusters are. A leg into the gap between two stitches
+   (`{node: a, between: b}`, notation 3.13) is marked as a gap leg (`gap` = elements from a to b,
+   1 when adjacent) and sits half-way between them: its mirror centre is `pos(a) + pos(b') + gap`,
+   not `2·pos(a)`. A leg into a slip stitch left out of the sequence (the join of a slip-loop round,
+   where a counting chain of the next round stands, notation 3.4) is read as a leg into what that
+   slip stitch is worked into.
 2. **Own order of a round**: the largest n dividing its length L such that shifting the sequence
    by L/n preserves every label and moves every anchor in a round below by one constant amount.
 3. **Cumulative order** (the piece up to this round): the largest n that is an order of the

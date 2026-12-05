@@ -1,0 +1,20 @@
+Title:      Fig. 2, insertion No. 16 (Plate 1): the worked example of reading a filet design
+Book:       The New Filet Crochet Book; original designs which may be used also for cross-stitch and beadwork
+Author:     Hugo W. Kirchmaier (designs); preface and instructions by Anna Wuerfel Brown
+Year:       1912 ("Copyright, 1912")
+Publisher:  Cora Kirchmaier, Toledo, Ohio
+Section:    Instructions, printed p. 6 (PDF p. 12)
+Source:     Internet Archive scan, identifier newfiletcrochetb00kirc (https://archive.org/details/newfiletcrochetb00kirc), supplied as a PDF by the repository owner; the PDF is not redistributed here
+Retrieved:  2026-12-05 (read from the owner-supplied PDF; OCR corrected against the page image rendered at 100 dpi)
+Public domain: published 1912 (before 1929)
+---
+To make the solid meshes, two trebles are worked in place of the two chain stitches (which are worked between the trebles to make an open mesh); if the mesh below is an open mesh, then these two trebles are worked over the 2 ch below; if, however, the mesh below is a solid mesh, these two trebles are worked consecutively into the two trebles below.
+
+It will not be difficult then to follow any pattern. Take, for example, Fig. 2, insertion No. 16 (Plate 1). Being 9 meshes wide we begin with a chain of 28 and chain 5 more to turn. In the first row work 6 open meshes (o), 2 solid meshes (s) and 1 o, always ch 5 to turn.
+2nd row—2 o, 1 s, 1 o, 3 s, 2 o; turn.
+3rd row—Same as 2nd row.
+4th row—6 o, 2 s, 1 o. Repeat from 2nd row until you have the length desired.
+
+To work a corner (see Fig. 3) chain 28 and 5 more to turn; work a t into the 9th from the needle, thus making first mesh of the first row. [...]
+
+[Excerpt. The first paragraph and the insertion are as printed; the corner (Fig. 3) is cut after its first sentence, which is quoted because it gives the first mesh of a first row ("a t into the 9th from the needle"). The same page's 2nd-row instructions for the practice square read: "2nd row—Work 1 t into the top of the next t below; ch 2, work a t into next t below; repeat until you have worked a t into the last t below and have come to the end ch; then ch 2, miss two st on the ch; and work a t into the third st; ch 5; turn."]

@@ -178,6 +178,7 @@ describe('leaves: spines worked on both sides (SPEC_NOTES N17)', () => {
       }
       expect(n).toBeGreaterThan(10);
       // the second side mirrors the first: a stitch on the other side of a stem chain sits at (s, −h)
+      let tips = 0;
       for (const lf of lv.leaves) {
         const sp = net.spines[lf.spine];
         for (const x of lf.stitches) {
@@ -185,12 +186,25 @@ describe('leaves: spines worked on both sides (SPEC_NOTES N17)', () => {
           if (into.length === 1 && 'node' in into[0] && into[0].part === 'base' && sp.stem.includes(into[0].node)) {
             const [s, t] = lf.pos.get(x)!;
             if (x > 0 && into[0].node === (g.nodes[x - 1].into[0] as { node?: number })?.node) continue;   // a fan
-            expect(s).toBeCloseTo(sp.pos.get(into[0].node)![0], 12);
+            const c = into[0].node, sc = sp.pos.get(c)![0];
+            if (sp.lean && c === sp.stem[sp.stem.length - 1]) {
+              // the tip rule: at the point it leans in, mirroring the first side's return stitch there
+              const [rs, rt] = sp.pos.get(sp.lean.r)!;
+              expect(s).toBeCloseTo(sc + net.height[x] * sp.lean.sin, 12);
+              expect(t).toBeCloseTo(-net.height[x] * sp.lean.cos, 12);
+              expect(rs).toBeCloseTo(sc + net.height[sp.lean.r] * sp.lean.sin, 12);
+              expect(rt).toBeCloseTo(net.height[sp.lean.r] * sp.lean.cos, 12);
+              tips++;
+              continue;
+            }
+            expect(s).toBeCloseTo(sc, 12);
             expect(t).toBeCloseTo(-net.height[x], 12);
           }
         }
         for (const v of sp.pos.keys()) expect(net.course!.c[v]).toBe(0);
       }
+      // the 1888 mat's leaves have a ch-1 point nothing is worked into: every one leans (cos φ = w_ch / 2h)
+      if (name === 'vintage_mat_leaves_8') expect(tips).toBe(16);
     });
   }
 });

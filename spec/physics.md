@@ -170,7 +170,14 @@ Rules E1–E6 (`crolab/embedding.py` docstring, normative):
 * **E4** spines (N5) and pointed loops (N6) by their own layouts from their base, u = radial; a spine
   is drawn with the round of its first stem chain (a petal opening a spiral round has its base, the
   stitch before its chain, in the round before — before 2026-12-04 it was drawn with that round and
-  then overwritten, all its chains on one point).
+  then overwritten, all its chains on one point). A branch (N21) is drawn in its tree's frame, at
+  its angle off the arm, its base where the arm put it. A spine's tip nodes that no spine layout
+  covers (the turning chain and picots between the last stem chain and the first return stitch) go
+  on beyond the stem's end along it, spaced by their widths; the spine's nodes and these are *on a
+  leaf* (E3: a later round worked into them stands its height out from where they are drawn — a frame
+  `sc in next picot, ch 17` round the tips), and a run of ≥ 2 bare chains (no chain space) between
+  two such stitches is fitted as an E3a loop (2026-12-05, round 5; before, the tip picot was drawn on
+  its round's circle and the frame sc inherited that radius).
 * **E4b** leaves (notation.md §3.13 "other side of next N ch of Rnd k"; the network lays out the same
   leaf, SPEC_NOTES N17, so the springs inside a leaf are unstrained here). A spine some node of a later
   round works into on the other side of its stem or tip chains (`{node, part: "base"}`) is a *leaf*:
@@ -184,7 +191,15 @@ Rules E1–E6 (`crolab/embedding.py` docstring, normative):
   round worked into that one (where it is drawn, normal (0, −1)) — stands its height out from its
   anchors along their normals, in the leaf frame: the second side mirrors the first. A run of
   consecutive nodes worked into the same place (`3 sc in other side of next ch` round the tip) is
-  fanned, normals turned by (j − (m − 1)/2)·Δ, Δ = min(w/h, π/m). The round's other non-chain nodes
+  fanned, normals turned by (j − (m − 1)/2)·Δ, Δ = min(w/h, π/m). *The point* (tip rule, N17,
+  2026-12-05): when the leaf's tip loop closes on its first return stitch r (into the last stem chain
+  q), it has no picots and nothing is worked into its tip chains, the two sides meet round the point
+  with only the tip chains (total width W) between their tops: r and the stitches on q's other side
+  lean in by φ, cos φ = min(1, W/2h) — r's top at (s_q + h sin φ, h cos φ), their normals
+  (sin φ, ∓cos φ) — and the tip chains lie on the segment from q to r's top, spaced by their rest
+  lengths (the network's spine layout does the same, so a leaf is unstrained here; before, the two
+  sides stood square at (s_q, ±h) and the chain round the point was pulled from w to 2h: the 1888
+  mat's leaves came out blunt). The round's other non-chain nodes
   keep their radius and turn to the angle of the mean of their anchors. Its chain loops with such a
   foot are drawn straight between their feet (the course neighbours, cyclic), then loop by loop as an
   E3a taut bump to the outside of the course (right of the working direction for σ = +1), the bump
@@ -221,6 +236,27 @@ loops left out; the second side of a leaf is in its round's course and counted);
 node of a circular piece lies at least as far from the centre as the mean of its anchors. Holds on every fixture and corpus pattern except Rnd 1 of the granny
 square and the hexagon motif (a turning chain across the first segment, from E5).
 
+* **E5** rows with no outline (2026-12-05): a piece with no round of kind `round`, or whose first
+  round is a row, that the outline (N8, N8a) cannot lay out — rows from a ring, rows whose first row
+  is worked into no chains of its own; corner-to-corner has E5c; since N8a a row piece begun on its
+  own chains (`Row 1: ch 21, dc in 9th ch from hook, …`) is laid out as rows on them — is not drawn on circles (it used to be classed as a
+  circle and left wholly unplaced). It is drawn by classical multidimensional scaling of its geodesic
+  distances: shortest paths along its course, wale and shear springs by rest length; B = −½ J D² J,
+  its top two eigenvectors by 200 steps of subspace iteration from a fixed start (Gram–Schmidt each
+  step), scaled by √λ; turned so the first node lies at 225° from the centroid and mirrored so the
+  last lies at y ≥ 0. Kind `outline` (pins from the boundary, §7.2). Pieces over
+  `GEODESIC_MAX_NODES` = 1500 nodes, or not connected, are left unplaced.
+* **E5c** corner-to-corner tiles (2026-12-05, lab/SPEC_NOTES N23): a piece the chart reads as C2C
+  is drawn tile by tile on a grid of square cells of side (3·w_dc + h_dc)/2 (`c2cPlan`): each tile's
+  posts across its cell from base to 0.9 of the cell, its counting turning chain on the side the
+  next row works into, its turning chains up that post, a tile's own chains under the posts worked
+  into them; slip stitches by the harmonic fill. Kind `outline`. (It replaces E5's MDS for these
+  pieces.)
+* **No verdict without a layout.** When the embedding leaves more than 10 % of a single piece's
+  stitch-counting nodes unplaced, or fewer than two pins are chosen, blocking from the reference
+  stops (`NO_LAYOUT`, both sims) instead of returning a verdict from NaN positions; the viewer then
+  blocks the grown piece the §6 way.
+
 ### 7.2 Pins
 
 From the reference embedding (`select_pins`): circular pieces — the *pinned round*'s nodes without
@@ -240,7 +276,10 @@ the outer petals lie under the third tier's petals). Outline pieces and
 projects: the boundary (outermost node per angular sector), its local radial maxima in the top
 `pin_point_band` of the relief (corners; symmetric when that moves none by > 5 % of r_max), valleys
 as above, and blocking wires — extra boundary pins every `pin_spacing` mm. A smooth edge (relief <
-`smooth_relief`): max(8, min(64, round(2πr/spacing))) evenly spaced pins. Mode `every`: every local
+`smooth_relief`): max(8, min(64, round(2πr/spacing))) evenly spaced pins — except a *frame*: when
+every stitch of the outer round (chains and slip stitches aside) is worked into a spine or its tip
+(N21), those stitches are the pins, one symmetric group (2026-12-05, round 5: the framed snowflake's
+frame lies on a circle, relief 0, and was pinned at 8 even angles between its 6 tips). Mode `every`: every local
 radial maximum (every loop and picot) where it is.
 
 ### 7.3 Solve and verdict
@@ -250,18 +289,48 @@ For a pin-out scale s: pins at c + s·(T − c), every other included particle s
 tension-only springs as in §4). Per round: the length-weighted strain Σ|d|/ΣL − 1 of its fabric
 course (non-slack course springs between two stitch-counting nodes of the round, travel stitches out)
 and of its stitches' wales; rounds whose stitches are all worked into a ring are reported, not judged
-(their stitches slide on the ring, a compliance the network lacks). Compression C(s) = the largest
+(their stitches slide on the ring, a compliance the network lacks); nor, for compression, are *loop
+rounds* — every counting stitch (travel stitches aside) a stitch of a fan on a chain loop (N20:
+≥ `FAN_ON_LOOP` worked into the space, more than its chains): their scallops crowd one another
+side by side when pinned, a contact the course springs read as compression (rosette-6's Rnd 4
+read 12 % "too full" with the contact energy below).
+
+*Contact and order (circle embeddings, 2026-12-05 round 5).* The relaxed energy adds, per round,
+for each pair of consecutive counting stitches (a, b) (travel stitches and arm stitches aside, the
+pair in the round's working order) of which one is a fan stitch or anchored in one: with m the
+midpoint of their first anchors and σ the round's working direction about the centre, the turn
+θ = angle from (a − m) to (b − m) taken in direction σ; when θ < 0 (b has swung past a) the
+energy ½·k·(s·ρ)²·θ², ρ the drawn mean distance of a and b from m, k = k_course·`order_stiffness`
+(10) / mean width. It holds a fan's stitches in working order round its loop — a fan cannot swing
+over its neighbour (the picot rosette's pinwheel) nor curl past its own loop (the point star's shells
+in the valleys) — and is zero for every piece drawn in order. Pairs are drawn from the reference
+embedding (included where the turn is positive there). Compression C(s) = the largest
 judged round course compression; stretch S(s) = the largest judged round course stretch.
 
 Natural size and s*. The *pin pull* f(s) = (dE/ds)/Σ|T − c| (E the network energy of the relaxed
 state, the derivative through the pin targets: Σ_pins ∂E/∂x_p·(T_p − c)) is the mean outward force
 a pin holds; the pins are *taut* when f ≥ k_course·stiffness(ch)·`taut_strain` (the force that
-stretches a chain by taut_strain = 0.02). The natural size s_n = the smallest s in [`s_min`,
-`s_max`] at which they are taut: solve s = 1; if taut, solve s_min (taut there: s_n = s_min, bound
-"min") else bisect down; if not taut at 1, solve s_max (still not taut: s_n = 1, bound "ref") else
+stretches a chain by taut_strain = 0.02). The natural size s_n = the smallest s in [s_lo,
+`s_max`] at which they are taut, s_lo = `s_min`·min(1, ρ_fit/ρ_drawn) of the pinned round (ρ_drawn
+its E2 radius, ρ_fit its v0.4.1 flat stitch-top radius, `CircleFit.rho`, spec/flatness.md; 1 when
+the piece is not drawn on circles or the round has no fit), raised to the *arm reach* when pins
+are worked into the tips of arms (lab/SPEC_NOTES N25: the median over those pins of |tip − c| /
+|T − c|, so an arm is never pinned inside its own straight length): solve s = 1; if taut, solve s_lo (taut
+there: s_n = s_lo, bound "min") else bisect down; if not taut at 1, solve s_max (still not taut: s_n = 1, bound "ref") else
 bisect up; `search_steps` warm-started steps each. Then s* = s_n when C(s_n) ≤ `compression_tol`;
 else the smallest s in (s_n, `s_max`] with C(s) ≤ compression_tol (s_max first — still compressed:
-no s*, "will not block flat" — then `search_steps` bisection steps). needed = max(s* − 1, S(s*)).
+no s*, "will not block flat" — then `search_steps` bisection steps). *Absorbed fullness*: s* = s_n
+also when C(s_n) ≤ `t2`, the most compressed round is not the pinned round, and the pinned round's
+analytic class (v0.4.1) is neither ruffle nor "flat after blocking" — an over-full inner round inside
+a flat edge is pressed out by the pins, not pulled out by them. needed = max(s* − 1, S(s*), C(s*)
+when C(s*) > compression_tol): a pressed-out fullness counts as firm pinning ("Rnd k is N % too full —
+pinned at its natural size, the fullness is pressed out"), so the verdict lines are unchanged.
+(2026-12-05, `docs/blocking_research.md` §11: the search used to pull an over-full inner round out
+from the edge — rosette-8's Rnd 3, +20 % by the count rule, needed s 1.03 to shave its compression
+from 11 % to 10 %, which drew the scalloped edge into a straight-edged star; and lace whose flat
+stitch-top radius is smaller than the drawn one, ρ_fit/ρ_drawn 0.72–0.97, came taut below 0.85 and
+was clamped there, P7. The cups, cone, sphere and hyperbolic plane have ρ_fit = ρ_drawn — their
+s_lo stays 0.85 — and the hyperbolic plane's edge is analytically ruffle, so it is not absorbed.)
 (Before 2026-12-04 the search took the smallest s with C ≤ tol, which for nearly every piece was
 s_min = 0.85: in the plane a bulging course hides its compression, so lace was shown pinned 15 %
 inside its natural size and crumpled; `docs/blocking_research.md` §P7.) The readout states s* as a

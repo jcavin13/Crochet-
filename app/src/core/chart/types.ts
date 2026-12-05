@@ -147,6 +147,11 @@ export interface ChartRound {
   /** A border round worked round a body in rows (notation.md 3.9). */
   border?: boolean;
   /**
+   * Row 1 that starts with its own foundation chain ("Row 1: ch 42, dc in 5th ch from hook, …",
+   * foundation.ts): the last node of that chain, laid out as a line under the row (first..foundation).
+   */
+  foundation?: number;
+  /**
    * Radial: a round worked only into rounds before the last one (notation.md 3.13 — behind petals,
    * into free loops): laid out at the height it is worked to and drawn as a layer behind. No band.
    */
@@ -179,6 +184,14 @@ export interface Bounds { minX: number; minY: number; maxX: number; maxY: number
 
 export interface ChartLayout {
   mode: 'radial' | 'rows';
+  /**
+   * Corner-to-corner tiles (c2c.ts): drawn as a grid of `w` × `h` tiles of `cell` units (n = the
+   * longer side), x 0..w·cell, y −h·cell..0; per tile its cell's corner (x, y) and a stitch of it
+   * (`node`, for its yarn colour).
+   */
+  /** A narrow edging worked crosswise in short rows (edging.ts): the number of scallops. */
+  edging?: { units: number };
+  c2c?: { n: number; w: number; h: number; cell: number; tiles: { x: number; y: number; node: number }[] };
   /** mm per chart unit (= sc width of the parameter set). */
   unit: number;
   nodes: ChartNode[];

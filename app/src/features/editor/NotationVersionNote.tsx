@@ -1,0 +1,47 @@
+// The notation-1 note in the editor (spec/notation.md 3.3, docs/decisions.md): a pattern without
+// `notation: 2` is read as before — `next st` right after a join is the join stitch itself. The
+// note says so once, small, and offers "Update to notation 2" (an explicit action, never automatic:
+// same stitches, the rounds that start on the join stitch reworded). Dismissed per pattern.
+import { Button } from '@/ui';
+import { toNotation2 } from '@/core/notation';
+
+const ROUND_LINE = /^\s*(Rnds?|Rounds?|R|Rows?|Foundation|Start|Setup)\b[^:\n]*:/im;
+
+/** The notation version a text declares: 2 with a `notation: 2` header line, else 1 (none or `notation: 1`). */
+export function notationVersion(text: string): 1 | 2 {
+  const m = ROUND_LINE.exec(text);
+  const head = m ? text.slice(0, m.index) : text;
+  return /^\s*notation\s*:\s*2\s*(#.*)?$/im.test(head) ? 2 : 1;
+}
+
+/** Show the note? A notation-1 text that has rounds (a graph-only import has none). */
+export function showsNotation1Note(text: string): boolean {
+  return notationVersion(text) === 1 && ROUND_LINE.test(text);
+}
+
+/**
+ * The editor action: the text in notation 2 and the label for the undoable fix, or why it cannot
+ * be converted (the text is then left as it is).
+ */
+export function updateToNotation2(text: string): { ok: true; text: string; label: string } | { ok: false; reason: string } {
+  const r = toNotation2(text);
+  if (!r.ok) return { ok: false, reason: `Can't update to notation 2: ${r.problems[0] ?? 'the pattern does not convert'}. The notation is unchanged.` };
+  if (r.already) return { ok: true, text, label: 'already notation 2' };
+  const what = r.changed.length ? `${r.changed.join(', ')} reworded` : 'header added';
+  return { ok: true, text: r.text, label: `updated to notation 2 — ${what}, same stitches` };
+}
+
+export function NotationVersionNote({ onUpdate, onDismiss }: { onUpdate: () => void; onDismiss: () => void }) {
+  return (
+    <div className="ed-v1" role="note" aria-label="Notation version">
+      <p className="ed-v1__text">
+        <strong>Notation 1.</strong> Here <code>next st</code> right after a join is the join stitch itself.
+        Notation 2 reads it the way crocheters do.
+      </p>
+      <div className="ed-v1__actions">
+        <Button size="sm" onClick={onUpdate}>Update to notation 2</Button>
+        <Button size="sm" variant="ghost" icon="close" aria-label="Hide this note" title="Hide this note" onClick={onDismiss} />
+      </div>
+    </div>
+  );
+}

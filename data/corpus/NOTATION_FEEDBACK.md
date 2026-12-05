@@ -50,6 +50,9 @@ compiler keeps in `meta`.
 
 ## 4. After a join, "next st" means the joined stitch itself
 
+**Resolved (notation 2, `spec/notation.md` 3.3.1; `docs/decisions.md` 48):** files with `notation: 2` read
+`next st` after a join as the stitch after the join stitch. The corpus is in notation 2.
+
 At the start of a joined round, the cursor stands *before* the stitch the join went into, so
 `next st` and `same st` both mean that stitch. That suits "ch 1, sc in same st". But "sl st in next
 2 dc" to travel to a corner, as written in almost every vintage and modern pattern, means the two
@@ -62,6 +65,13 @@ starts with slip-stitch travel, so the rule needs to be settled (and documented)
 work starts.
 
 ## 5. No stitch above dtr *(seeded)*
+
+**Resolved (notation.md 3.1; `spec/stitches.json`).** Two table rows rather than a formula: `trtr`
+(US triple treble, `ttr`; UK quadruple treble `qtr`/`quadtr`) and `qtr` (US quadruple treble,
+`quadtr`; UK quintuple treble `quintr`), turning chains 6 and 7, with rows in `stitch_params.json`
+(heights dtr + one / two tr→dtr steps), `yarn_defaults.json` and the chart's symbols. The heights
+and yarn coefficients are nominal extrapolations, not measurements. UK `trtr`/`ttr` still means US
+dtr. Taller ones (Dillmont's quintuple to septuple trebles) would be further rows.
 
 There is no triple treble (US trtr, UK quadruple treble) or longer. Vintage wheels and star
 medallions often use "long treble", "triple treble" or "treble of 4/5 overs" for their spokes.
@@ -222,6 +232,12 @@ t" (Fig. 88 Rnds 6, 9, 10), "Sl over 3 sts" (Fig. 3). Written `sk next st, sl st
 the slip stitches land where a crocheter puts them; this is an editorial rewording that every
 vintage transcriber will need until D5 is settled.
 
+**Resolved (notation 2, `spec/notation.md` 3.3.1).** With `notation: 2` the hook sits on the join
+stitch: "Sl to second t" is `sl st in next st` and "Sl over 2 d" `sl st in next 2 sts`, as printed
+(Fig. 42 Rnds 10-13 and Fig. 88 Rnds 6, 9, 10 now read so; same stitches). Fig. 3 Rnd 9 "Sl over 3
+sts" was transcribed in notation 1 as three slip stitches starting on the joining stitch; kept so
+(`sl st in same st, sl st in next 2 sts`), since the printed wording would move the stitches.
+
 ## V6. Descriptions instead of instructions (blocked or weakened 5)
 
 "Round 3: Increase to 30 double crochet" (Beeton); "increase about every 4 or 5 stitches to keep
@@ -250,8 +266,8 @@ was expressible only because "picot ch" there is a chain loop with picots on it.
 
 ## V9. Smaller gaps met once or twice
 
-* **Between two stitches**: "d between 5th and 6th t of 5th round" (Fig. 3), "12 t between 3d and 4th
-  of 6 t" (Fig. 67): anchored on a stitch instead.
+* **Between two stitches** *(resolved, see K6)*: "d between 5th and 6th t of 5th round" (Fig. 3, now
+  `sc between 5th and 6th dc`), "12 t between 3d and 4th of 6 t" (Fig. 67, not transcribed).
 * **Spiral round starting at an offset**: "Round 7: 9 double crochet into successive loops,
   beginning on the 5th of the 9 in last round" (Beeton, twice in one motif): rotated; same
   stitches.
@@ -292,7 +308,7 @@ was expressible only because "picot ch" there is a chain loop with picots on it.
    Vintage text always says "Chain 8, join. 1st round—Ch 3, ..."; written with the ring inside
    `Rnd 1`. Consistent with the spec, but surprising; the ring of the Foundation could count as
    "made in this round" for the round that follows it.
-3. `trtr` (UK triple treble) still compiles to US dtr, so nothing taller is available (item 5);
+3. *(Resolved, item 5: US `trtr` and `qtr` exist now; UK `trtr` is still US dtr, as it should be.)* `trtr` (UK triple treble) still compiles to US dtr, so nothing taller is available (item 5);
    no transcribed pattern needed it, but Priscilla's "lt" (thread over three times) and "qt" and
    Dillmont's quadruple to septuple trebles would.
 
@@ -532,9 +548,9 @@ the same with a named chain.
 
 ## K6. Between two stitches (Clark No. 221)
 
-**Deferred (designed in `app/src/core/notation/SPEC_NOTES.md`, item 48).** The anchor model (`{node}` / `{space}`, `part` side | base) has no place for the gap between two stitches, and two anchors mean two legs. A clean form needs a new anchor part (`{node: a, part: "gap"}`, the gap after `a`) that the chart, the yarn model, the simulation and the lab would all have to place; Clark No. 221 keeps the slip stitch in the 4th d.
+**Resolved (notation.md 3.13, "Between two stitches"; SPEC_NOTES 48-49).** `sl st between next 2 sts`, `sl st between 3rd and 4th sc`, `dc between 1st and 2nd sts of Rnd 3`. The anchor is `{node: a, between: b}` (a new optional field, not a new `part`): a consumer that does not know it reads the anchor as the top of stitch a, half a stitch off, as before. Clark No. 221 Round 6 is now `sl st between 3rd and 4th sc`, Priscilla Fig. 3 Round 6 `sc between 5th and 6th dc`. The chart, the simulation and the symmetry analysis still place the leg on stitch a until they learn the field.
 
-"1 sl-st between 3rd and 4th d" (Round 6) still has no form (V9); placed in the 4th sc.
+Before: "1 sl-st between 3rd and 4th d" (Round 6) had no form (V9); placed in the 4th sc.
 
 ## K7. Smaller points
 
@@ -571,6 +587,8 @@ items below are what was still missing or met on the way. Repros checked with
 
 ## L1. A slip stitch as a target (Kerzman No. VI, Round 8)
 
+**Resolved (notation.md 3.13, "A slip stitch as a target").** `sc in next sl st of Rnd 3` (and `sk next sl st`): in a round that names the unit, the slip stitches of the rounds it works into that anchor outside their own round (not joins) are entries of the target lists, like picots. The repro compiles (one `W_UNWORKED` for the 6 sc of Rnd 3 after the last slip stitch, as it should). Kerzman No. VI Round 8 is now written as printed, `*sc in next sl st of Rnd 5, ch 6, sc in next sl st of Rnd 7, ch 7* x8, join`: the flatness analysis (spec/flatness.md R5) gives a slip stitch worked onto a point the place of what it is worked into, so Round 8 is read out at the leaf tips, as with the point-chain anchor it replaces (until then the file kept that anchor, because flatness read the printed form at the leaves' feet). Flatness, symmetry (C1, the same three defects) and blocking ("blocks flat") are unchanged by the switch.
+
 "1 s.c. in the cl.ch.st. which has been worked in the point of the next leaf": slip stitches are
 never targets (3.3), not even of an earlier round, and there is no unit for them.
 
@@ -591,6 +609,8 @@ like picots in 3.13) would say it as printed.
 
 ## L2. A stitch into a stitch made earlier in the same round (Kerzman No. VI, Round 11)
 
+**Resolved (notation.md 3.13, "Stitches made earlier in this round").** `sc in last dc`, `sl st in top of last dc`, `sc in 2nd last st`; the repro compiles cleanly, and so does the picot idiom `ch 3, sl st in top of last dc` (a ch-3 sp closed on the dc). Kerzman No. VI Round 11 has its "1 s.c. in the d.c. last worked" back (39 sc).
+
 "3 p., consisting of 5 ch.st. and 1 s.c. in the first of them. Make 1 s.c. in the d.c. last
 worked": the sc gathers the three picots onto the dc just made. `last picot` / `last sp` exist
 (3.13) but not `last dc` / `last st`; the parser reads `last` as a project side place.
@@ -607,6 +627,8 @@ piece's side but found ","`. Worked round by leaving the sc out (noted in the fi
 has the same "1 double in the 1 double coming just before the 3 purl".
 
 ## L3. A counting chain cannot open a round worked on a round of only slip stitches and loops (1888 No. 21, Row 8)
+
+**Resolved (notation.md 3.4, "A counting chain on a round of slip stitches and chain loops").** The counting chain stands on the round below's join slip stitch (where the hook is). The repro compiles cleanly; 1888 No. 21 Row 8 opens with `ch 4 (counts as dc, ch 1)` as printed.
 
 Row 7 is slip stitches and 6-chain loops (3.4); Row 8 opens "ch. 4 d. c. into second stitch" (the
 counting chain rises at the join). The round below has no stitch target, so the turning chain has
@@ -626,7 +648,8 @@ first loop. Worked round by writing a dc into the 1st chain instead of the count
 
 ## L4. Still not expressible (no change since batch 3)
 
-* Between two stitches (K6): the 1888 No. 21 border, Row 5 "3 times s. c. between the 3 and 1
+* *(Between two stitches is now written, K6; the border stays out for its twisted stitches and the
+  3-hole repeat over 64 holes, VINTAGE_NOTES.)* Between two stitches (K6): the 1888 No. 21 border, Row 5 "3 times s. c. between the 3 and 1
   double of preceding row", Row 6 "1 d. c. between the s. c. and d. c.", Row 7 "1 d. c. between
   every treble"; Row 7 also has a "twisted" dc ("setting the needle in at the left of double of
   preceding row, then back to the right of it"), a stitch with two insertion points.
@@ -647,3 +670,229 @@ first loop. Worked round by writing a dc into the 1st chain instead of the count
 * Mining (`src/core/mine`): `vintage-white-mat-leaves-8`'s reconstruction matches technique on 2 of 10
   rounds, below the test's floor of ceil(10 / 4) = 3 (`mine.test.ts`, "every vintage piece compiles as a
   reconstruction"): the designer has no two-tier leaf round.
+
+# Vintage transcription, batch 5 (2026-12-05)
+
+Eleven pieces chosen for variety (`VINTAGE_NOTES.md`, batch 5 table and ledger): the corpus's first
+rows (an edging, a filet insertion, a belt, two stitch samples), a square and a hexagon for joining,
+a five-point star, an Irish rosette and a ring of interlinked rings. The items below are what could
+not be written as printed, each with the printed wording and a proposed form. Repros were checked
+with `npx tsx scripts/check.ts` on 2026-12-05.
+
+## M1. Padding ring and padding cord (Irish Crochet Lace 1910, Figures 19-27)
+
+"Make a thick ring by crocheting 24 double over the same" (Figure 26); the sprays work "double over
+the cord alone" and back over the stitches with the cord (Figure 19 and the sprays). A padding ring
+is thread wound round a gauge and covered with stitches; its bulk sets the ring's size, which a
+magic ring does not have, so the flatness analysis reads the 48-treble Round 2 of
+`vintage-irish-rosette-6` as a ruffle. Stitches "over the cord alone" have no base stitch at all.
+Proposed: `pr N` (padding ring of N wraps, a ring with a circumference taken from the wrap count) and
+`over cord` as a place (`24 sc over cord`), giving nodes with no anchor and a `cord` tag; until then
+the files use `mr` and say so (V7 stays the reason for the sprays).
+
+## M2. A ring closed with a stitch; rings linked through each other (Lady's Crochet-Book 1879, p. 11)
+
+"Make a chain of 25 ... and unite with a double stitch" (the closing stitch is a double, not a slip
+stitch), and "Begin another with 25 chain in gray, but before uniting the two ends pass one through
+the last ring, so as to join them together in a link". Then a stripe is worked "into a hole in the
+1st ring ... Continue thus to work into 8 holes, then pass on to the next ring". The file writes
+`ch 25, join to form ring` (a slip stitch). Proposed: `join with sc to form ring` (the closing stitch
+kept as a node of the ring round, not counted), and for the project level a `link` method (spec
+project.md): `make 12 ring: ring, linked through previous`, with a border that can run along "8
+holes of each ring" (`*sc in next 8 sps of ring, ...* across rings`).
+
+## M3. A counting chain on the last foundation chain; a filet first mesh (Clark No. 237; New Filet 1912)
+
+Clark: "Ch39, turn. Ch3, for first tr; tr in each of the following sts" (39 stitches with the
+ch 3). New Filet: "a chain of 28 and chain 5 more to turn ... work a t into the 9th from the needle,
+thus making first mesh of the first row".
+
+```
+title: m3a
+terms: US
+Foundation: ch 39.
+Row 1: ch 3 (counts as dc), dc in each ch across. (39)
+```
+
+→ `4:8 error E_NO_TARGET Row 1: needs a stitch to work into but Foundation has none.`
+
+```
+title: m3b
+terms: US
+Row 1: ch 33, dc in 9th ch from hook (skipped ch count as dc, ch 2), *ch 2, sk next 2 ch, dc in next ch* x8.
+```
+
+→ `3:61 error E_SYNTAX expected ")" to close the note "(skipped ch count as dc, sp)" but found ","`.
+Worked round: Clark as `ch 42, dc in 5th ch from hook (skipped ch count as dc)` (same 39); filet as
+`(skipped ch count as dc, sp)`, which makes all 8 skipped chains one 8-chain space (the first mesh's
+2-chain space is lost and Row 1 reads 14 dc, 6 ch-2 sps, 1 ch-8 sp). Proposed: (a) a counting
+chain at the start of a row whose base is the last chain of a `Foundation:` chain (the chain it
+stands on is used up, as worked); (b) `(skipped ch count as dc, ch 2)` — the first 3 skipped chains
+from the far end count as the stitch, the next 2 form a 2-chain space, the rest are the base
+(3.14's `(…, sp)` generalised to a stated length).
+
+## M4. Skipped hook-end chains that form a space but do not count (Kerzman No. 16 Lace Edging)
+
+"Make a chain of 9 stitches. 1st row.—1 d.c. in the 5th of the 9 ch.st. ...", then Row 2 "1 d.c.
+around the ch. st. coming after the next d.c." — the 4 chains before the dc are a loop worked into
+later, and they are not a stitch.
+
+```
+title: m4
+terms: US
+Row 1: ch 9, dc in 5th ch from hook, ch 5, sk next 3 ch, sc in next ch.
+Row 2: 11 sc in next ch-5 sp, ch 2, dc in next ch-4 sp.
+```
+
+→ `4:40 error E_NO_SPACE Row 2: needs a ch-4 sp to work into but Row 1 made none.` The file writes
+`(skipped ch count as tr, sp)`, which makes the space but also counts a tr the book does not have
+(Row 1 = 3 instead of 2). Proposed: `(skipped ch form a ch-4 sp)` / `(skipped ch as sp)`: the
+skipped chains become a chain space of the row and count nothing.
+
+## M5. A turned joined round starts at the round's last stitch (Kerzman No. I Square, Dillmont fig. 442)
+
+Dillmont: "Finish the row with 1 single = turn the work = 2 plain, 3 plain on the second of the first
+3 plain"; Kerzman: "Turn the work and crochet on the wrong side a row like the second row". In hand
+work the first stitch of a turned round goes into the stitch the join went into (the round's first
+stitch, now on the right of the hook). The compiler starts a `turn,` round at the round's last stitch
+(and `same st` there is the last stitch too), so every count in the printed order is off by one: the
+hexagon's Round 3 must be written `dc in next st, 3 dc in next st, …` instead of the printed "2 plain,
+3 plain", and the square's ridged rounds were generated to land the corners (symmetry D4 / D6 with no
+defects confirms the placement). Repro (`m5`): `Rnd 1: ch 6, join to form ring, 2 dc in each ch of
+ring, join. (12)` then `Rnd 2: turn, dc in same st, 3 dc in next st, *dc in next st, 3 dc in next st*
+x5, join. (24)` compiles, but `same st` is Rnd 1's 12th stitch, not its 1st. Proposed: after `join`
++ `turn`, start at the stitch the join went into (as 3.5 does for an unturned joined round), or a
+form `turn, dc in join st` / `in st at base of join`.
+
+## M6. Stitches whose legs go into two places (Kerzman No. 12 and No. V, Series No. 1 cross treble; Dillmont figs. 427, 429; Beeton Nos. 258, 261)
+
+* Kerzman No. 12 Lace Edging: "1 s.c. ... draw together the last of the 3 s.c. first worked and the
+  first of the 3 s.c. last worked" (a 2tog across a chain loop).
+* Kerzman No. V Rosette, Round 3: a cluster with 2 legs in one stitch and 1 in the next.
+* Kerzman No. IX Cross Treble Stitch: "pass the hook through the loop into which the first half of
+  the crossed treble stitch has to be crocheted ... miss the two next stitches of the foundation, and
+  draw the cotton through the third one ... Crochet two chain stitches ... Make one D. C., passing the
+  hook through the two middle loops of the last finished treble".
+* Dillmont fig. 427 Double stitch ("Take up a loop right and left of a stitch of the preceding row")
+  and fig. 429 ("1 double treble joined to the upper part of the 1st stitch of the 1st row; keep the
+  2 last loops ... pass the needle through the fourth stitch of the first row").
+* Beeton No. 258: "2 long trebles into the 2nd and 1st of the 6 chain, cast off together with the
+  loop".
+
+`dc3tog` takes N legs in the next N stitches or all in one place; legs cannot be split 2 + 1, cannot
+skip between them, and cannot take an earlier row or a chain of this row. Proposed: a leg list,
+`tr2tog (in next st, sk next 2 sts, in next st)`, `cl (2 legs in next st, 1 leg in next st)`, with
+`of Rnd N` allowed per leg; and `x-st` / `crossed tr` for Kerzman's crossed treble (two legs two
+stitches apart, ch 2, a dc into the crossing).
+
+## M7. Rows not turned (Lady's Crochet-Book, Antimacassar p. 25, Pin-cushion)
+
+"Make a chain about 23 inches long. You must leave off at the end of every row." Every row is
+worked from the right side and the yarn cut. Rows turn automatically and `do not turn` is accepted
+only before reverse single crochet:
+
+```
+title: m7
+terms: US
+Row 1: ch 11, dc in 3rd ch from hook, dc in each ch across. (9)
+Row 2: do not turn, dc in each st across. (9)
+```
+
+→ `4:8 error E_SYNTAX Row 2: "do not turn", but rows are turned automatically — only a row of
+reverse sc (crab stitch) is worked without turning (notation.md 3.14).` Proposed: accept `do not
+turn` (or a header `rows: not turned` / "fasten off at end of every row") for any row: the row starts
+again at the first stitch of the row below, as worked.
+
+## M8. Stitches the notation has no name for
+
+Loop stitch over the finger (Lady's "Short Fringe for Mats": "put the fourfold wool round the
+forefinger of the left hand, and then work a double stitch"); picots made by drawing out the loop
+(Kerzman No. XIV "This loop is left as a Picot in drawing the needle from it"; Dillmont figs. 434-436;
+Beeton No. 261 "purl"); star stitch and knot (Solomon's) stitch (Priscilla Wool 1912, Priscilla
+1908; Priscilla C&D Fig. 95); roll / bullion stitch (Priscilla C&D Fig. 52; Dillmont "Bullion
+stitch", printed p. 231); Dillmont's "tuft" (fig. 431, used by fig. 474); Tunisian / Afghan stitches
+(Kerzman Nos. XVII-XXIII, Dillmont figs. 444-447). Proposed names, all one node: `loop st`
+(`loops: N`), `drawn picot`, `star st (N loops)`, `knot st` / `solomon`, `bullion N` / `roll N`
+(wraps), `tuft`. Tunisian needs a forward/return pass model and is out of scope.
+
+## M9. Targets inside rows: row ends, rings made mid-row, two parts of one chain
+
+* Row ends: borders round a piece made in rows are covered (3.9, `sc in next row end`), but not a
+  strip worked crosswise whose edge is a run of "points" (Kerzman No. 31: "Alternate 1 s.c. in the
+  next point of the work; 6 ch.st.", the points being the turning chains of a zigzag centre strip
+  worked "partly horizontally, partly vertically"), and not a border worked along one long side only
+  (an edging's heading). Proposed: `sc in next row end of first side` / `along top edge` to work one
+  side of a row block without the full perimeter.
+* A ring or loop made inside a row and worked into later (Beeton No. 252: "sl st in 5th of these 10
+  ch" then 13 tr into it; No. 277 two circles per pattern; Kerzman No. 25: "11 ch. st. join them with
+  1 cl.ch.st.; ... 12 d.c. around the 11 ch.st."; No. 32 "make a sl.st. in the 6th of the 25 ch.st.
+  already worked") — `ch 11, sl st in 1st ch (ring)` cannot be named later in the same row as
+  `in last ring`. Proposed: `ring` as a name for a chain closed on itself inside a row, and
+  `last ring` / `2nd last ring` as in 3.13 for picots.
+* Two parts of one chain (Beeton No. 281: "1 double in the upper part of the chain stitch before the
+  last, 1 slip stitch in the lower part of the same stitch") — `in top of` / `in bottom of` a chain.
+
+## M10. Analysis met (not notation)
+
+* Flatness, polygon rule: `vintage-kerzman-ridged-square-4` declares `shape: square`; the polygon
+  rule (square) calls the sc rounds 2-4 and 7-11 "ruffle" (each adds 8 stitches, 3 per corner), the
+  mesh rounds flat, final "flat". Without `shape:` the circle rule calls every round flat ("flat
+  (packed)" for the sc rounds). The square lies flat in its engraving, and blocking (`blockFlat`)
+  says "blocks flat". `vintage-dillmont-hexagon-6` (`shape: hexagon`, +12 a round) is "ruffle" from
+  Round 3 by the polygon rule, final "ruffle"; it blocks flat. Its engraving does show sides that
+  draw in between the corners. The two rules disagree on +8 / +12 sc rounds with 3-stitch corners.
+* Corner detection: `vintage-lady-star-5` (no `shape:` header) is detected as a pentagon
+  (`polygon/pentagon/detected`), which `polygon.test.ts` ("no corpus pattern is a polygon except the
+  granny square and the hexagon motif") does not expect. It is a five-point star, so the detection is
+  reasonable; the test's list needs it (or the detector a star exception).
+* Blocking: `vintage-kerzman-shell-stitch` → "Blocks flat with firm pinning: Row 7 stretches 10 %"
+  (the spike clusters pull two rows together, as they do in wool). The other ten block flat.
+
+---
+
+# Notation for batch 5: what was added for M1-M10 (2026-12-05)
+
+`spec/notation.md` 3.4, 3.5, 3.6, 3.14 (additive: every committed `.cro`, doily preset and motif
+preset compiles to the same graph and diagnostics as before, checked by hash, except the four
+corpus files restored to their printed form below). Examples: `spec/fixtures/extra/earlier/`
+`filet_band`, `hook_loop_edging`, `turned_hexagon`, `split_legs`, `unturned_rows` (original designs,
+CC0), pinned by `app/src/core/notation/earlier.test.ts` ("vintage batch 5").
+
+| Item | Now written as | Status |
+|---|---|---|
+| M3a counting chain on a foundation chain | `Foundation: ch 39.` / `Row 1: ch 3 (counts as dc), dc in each ch across. (39)` — the chain stands on the last chain made (1st from hook) | done; `vintage-clark-popcorn-belt` restored |
+| M3b filet first mesh | `dc in 9th ch from hook (skipped ch count as dc, ch 2)` — from the hook: a 2-chain space, the 3-chain counting turning chain, 3 plain base chains | done; `vintage-kirchmaier-filet-insertion` restored (Row 1 = 14 dc, 7 ch-2 sps; the chart's lean and the 8-chain hook-end run are gone: every row's dc sit column over column, asserted by test) |
+| M4 non-counting hook-end space | `dc in 5th ch from hook (skipped ch form a ch-4 sp)` (also `(skipped ch as sp)`, `… loop`) | done; `vintage-kerzman-scallop-edging` restored (Row 1 = 2) |
+| M5 turned joined round | `turn, dc in same st as join, …` starts in the stitch the join went into, then backwards from the last stitch. `turn, dc in same st` / `turn, dc in next st` keep the old start (the last stitch), so no other file moves | done; `vintage-dillmont-hexagon-6` restored ("2 plain, 3 plain on the second of the first 3 plain"); D6, no defects. `vintage-kerzman-ridged-square-4` left as is (the book prints no counts to restore) |
+| M6 legs in two places | `dc3tog (2 legs in next st, 1 leg in next st)`, `tr2tog (in next st, sk next 2 sts, in next st)`, `cl (2 legs in next st, in next st)`, legs `of Rnd N` | done for decreases and clusters (a cluster with legs in two places is a decrease node: the `cluster` tag means one place). Kerzman's crossed treble and Dillmont's double stitch need stitch types of their own (below) |
+| M7 rows not turned | `Row 2: do not turn, dc in each st across.` (or a trailing `do not turn` on the row before): the row starts again at the first stitch of the row below | done (rows only; rounds keep the reverse-sc rule). Border row ends follow each row's real direction |
+| M1, M2, M8, M9 | — | design notes below; not implemented |
+| M10 | — | analysis: `polygon.test.ts` now expects the batch-5 hexagon (6, declared), square (4, declared) and star (5, detected); the flatness rule disagreement on +8/+12 rounds stays open (documented) |
+
+**Design notes (not implemented).**
+
+* **M1 padding ring / cord.** A padding ring is a ring space with a size: `pr 12` (12 wraps) would
+  be a `ring` space carrying `wraps: 12`, so the chart, flatness and simulation can give it a
+  circumference (wraps × thread diameter / π, from the yarn table) instead of the magic ring's
+  zero. `24 sc over cord` needs a place with no anchor (`into: []` plus `tag: 'cord'`); every
+  consumer that assumes a counting stitch has an anchor (validator `G_ANCHOR`, chart, sim, yarn)
+  must learn it, so it is a schema change, not a parser change. The files keep `mr`.
+* **M2 ring closed with a stitch; linked rings.** `join with sc to form ring` can be a ring join
+  whose closing node is an `sc` (not counted, like the slip stitch); small and local to
+  `compileRingJoin` + printer, but the chart and sim draw the ring's closing node as a slip
+  stitch today. Linked rings are a project-level relation (spec/project.md `link` method):
+  pieces passed through each other, no shared stitch — a new join kind for the assembly graph,
+  the sim and the chart. Deferred.
+* **M8 named stitches.** Each needs a stitch type: `spec/stitches.json`, `stitch_params.json` (all
+  parameter sets), `pattern.schema.json` stitchType, `yarn_defaults.json`, chart symbols, sim
+  stitch geometry and the lab tables. Writing them as an existing stitch would be dishonest (a
+  bullion is not a dc), so nothing was added; the files keep their notes. The cheapest honest
+  first step is `drawn picot` (a picot of 0 chains with `tag: 'drawn'`, drawn as a picot) and
+  `bullion N` / `roll N` as an `hdc`-height node with `wraps: N` (one node, one anchor).
+  Tunisian stays out of scope (two passes per row).
+* **M9 targets inside rows.** (a) `sc in next row end of first side` / `along top edge` needs a
+  partial perimeter list (one side of a row block) in `targets.ts`; (b) a ring made mid-row
+  (`ch 11, sl st in 1st ch to form ring` inside a row) can reuse 3.13's `last picot` machinery as
+  `last ring` once a mid-row ring join keeps its ring space (today a ring join closes the open
+  chain run as the round's ring); (c) `in top of` / `in bottom of` a chain is an anchor `part`
+  (as `other side of`), local to targets and the chart's anchor drawing.

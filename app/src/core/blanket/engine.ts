@@ -10,7 +10,8 @@
 import { stitchParam, type ParamSet } from '../params';
 import { intoNext, writeSegs, type Seg } from './write';
 
-export type StType = 'sc' | 'hdc' | 'dc' | 'tr' | 'dtr';
+/** 'rsc' (reverse sc, crab stitch) only in a crab edging round (borders.ts, notation.md 3.14). */
+export type StType = 'sc' | 'hdc' | 'dc' | 'tr' | 'dtr' | 'rsc';
 export const HEIGHT_ORDER: StType[] = ['sc', 'hdc', 'dc', 'tr', 'dtr'];
 
 /** One entry of a target list. */
@@ -24,6 +25,11 @@ export interface Tok {
   /** course width, mm (row end: the length of side it covers) */
   w: number;
   corner?: boolean;
+  /**
+   * A corner of the piece that is not one the compiler marks (C2C borders, c2c.ts): its corner
+   * group is written with an explicit target, and the next list carries it on like `corner`.
+   */
+  pc?: boolean;
 }
 
 /** What a target is looked up by (as in the notation). */
@@ -202,14 +208,14 @@ export class RoundSim {
 
   /** Non-counting turning chain for rounds of `type`: "ch 1", "ch 2 (does not count as st)". */
   turning(type: StType) {
-    const n = { sc: 1, hdc: 2, dc: 3, tr: 4, dtr: 5 }[type];
+    const n = { sc: 1, hdc: 2, dc: 3, tr: 4, dtr: 5, rsc: 1 }[type];
     for (let i = 0; i < n; i++) this.push({ key: 'turning ch', counts: false, into: -1 });
     this.text(n === 1 ? 'ch 1' : `ch ${n} (does not count as st)`);
   }
 
   /** "ch 3 (counts as dc)": stands on the last target used, else takes the next stitch. */
   turningCounts(type: StType, extraCh = 0) {
-    const n = { sc: 1, hdc: 2, dc: 3, tr: 4, dtr: 5 }[type];
+    const n = { sc: 1, hdc: 2, dc: 3, tr: 4, dtr: 5, rsc: 1 }[type];
     let base = this.lastUsed;
     if (base < 0) {
       base = this.find('st');
@@ -389,6 +395,16 @@ export class RoundSim {
       cornerGrowth += next.filter((x) => x.node >= lo && x.node <= hi).reduce((a, x) => a + x.tok.w, 0) - this.list[c].w;
       const pick = inside.length ? inside[Math.floor((inside.length - 1) / 2)] : next.find((x) => x.node === group[Math.floor(group.length / 2)]);
       if (pick) pick.tok.corner = true;
+    }
+    // physical corners that are not compiler corners (C2C borders): carried on the same way
+    for (let c = 0; c < this.list.length; c++) {
+      if (!this.list[c].pc) continue;
+      const group = this.nodes.map((n, i) => (n.counts && n.into === c ? i : -1)).filter((i) => i >= 0);
+      if (!group.length) continue;
+      const lo = group[0], hi = group[group.length - 1];
+      const inside = next.filter((x) => x.tok.k === 'sp' && x.node > lo && x.node < hi);
+      const pick = inside.length ? inside[Math.floor((inside.length - 1) / 2)] : next.find((x) => x.node === group[Math.floor(group.length / 2)]);
+      if (pick) pick.tok.pc = true;
     }
     const st = this.nodes.filter((n) => n.counts);
     const stitches = st.length;

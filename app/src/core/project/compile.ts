@@ -98,7 +98,7 @@ export function compileProject(ast: PatternAst, opts: CompileOptions = {}): Comp
     if (decl) info.shape = { n: decl.n, ...(decl.rect ? { rect: true } : {}), ...(decl.part ? { part: decl.part } : {}) };
     if (!sec.rounds.length) { add('error', 'E_SYNTAX', `"piece ${sec.name}" has no rounds — its rounds ("Rnd 1: …") follow the "piece ${sec.name}:" line.`, sec.span, sec.name); info.ok = false; }
     else if (!contextual) {
-      const c = new Compiler({ headers: [], terms: ast.terms, rounds: sec.rounds, ...(ast.palette ? { palette: ast.palette } : {}) });
+      const c = new Compiler({ headers: [], terms: ast.terms, rounds: sec.rounds, ...(ast.palette ? { palette: ast.palette } : {}), ...(ast.version ? { version: ast.version } : {}) });
       c.beginPiece({ index: 0, prefix: `${sec.name}, ` });
       c.compileRounds(sec.rounds);
       for (const d of c.diags) { d.piece = sec.name; diags.push(d); info.keys.add(dkey(d)); }
@@ -174,6 +174,7 @@ export function compileProject(ast: PatternAst, opts: CompileOptions = {}): Comp
 
   // ---- compile the pieces
   const G = new Compiler(ast);
+  if (opts.hookProbe) G.probe = opts.hookProbe;
   const pieces: Piece[] = [];
   const byName = new Map<string, number>();
   const allNames = new Set(steps.filter((s) => s.kind === 'make').map((s) => norm((s as { name: string }).name)));
@@ -579,14 +580,16 @@ function sameAnchor(e: Entry, a: { node: number } | { space: number }): boolean 
  * used for a definition that writes its own joins and so is not compiled alone): rounds +1 unless
  * turned an odd number of times; a piece ending in rows −1 when its last row is a right-side row.
  */
-function astOrientation(def: PieceDefAst): 1 | -1 {
+export function astOrientation(def: PieceDefAst): 1 | -1 {
   let dir: 1 | -1 = 1, started = false, prev: string | undefined, lastKind: string | undefined;
   for (const r of def.rounds) {
     const kind = r.label.kind;
     if (kind === 'foundation') continue;
     const count = r.label.parity ? Math.floor((Math.max(r.label.from, r.label.to) - r.label.from) / 2) + 1 : Math.max(r.label.from, r.label.to) - r.label.from + 1;
     for (let k = 0; k < count; k++) {
-      const turned = (prev === 'row' && (kind === 'row' || kind === 'round')) || (kind === 'round' && r.items[0]?.kind === 'turn');
+      // a round of reverse sc travels the way a turned round would (notation.md 3.14; rows and a
+      // round round rows are turned already)
+      const turned = (prev === 'row' && (kind === 'row' || kind === 'round')) || (kind === 'round' && (r.items[0]?.kind === 'turn' || makesRsc(r.items)));
       if (started && turned) dir = (-dir) as 1 | -1;
       started = true;
       prev = kind;
@@ -594,6 +597,11 @@ function astOrientation(def: PieceDefAst): 1 | -1 {
     lastKind = kind;
   }
   return lastKind === 'row' ? ((-dir) as 1 | -1) : dir;
+}
+
+/** Whether a round's items make a reverse sc (its round is `reversed`, notation.md 3.14). */
+function makesRsc(items: Item[]): boolean {
+  return items.some((it) => (it.kind === 'stitch' && it.spec.kind === 'rsc') || ((it.kind === 'group' || it.kind === 'repeat') && makesRsc(it.items)));
 }
 
 /** graph.rounds index (within the definition) of `Rnd num`. */

@@ -81,6 +81,38 @@
 }
 .ch-viewbar button[aria-pressed='true'] { background: var(--ink); color: var(--surface); font-weight: 600; }
 .ch-viewbar button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ch-tierbar {
+  position: absolute;
+  top: var(--s-2);
+  left: var(--s-2);
+  right: var(--s-2);
+  display: flex;
+  gap: 2px;
+  width: max-content;
+  max-width: calc(100% - 2 * var(--s-2));
+  padding: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  z-index: 1;
+}
+.ch-tierbar button {
+  flex: none;
+  min-height: 32px;
+  padding: 0 var(--s-3);
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ch-tierbar button[aria-pressed='true'] { background: var(--ink); color: var(--surface); font-weight: 600; }
+.ch-tierbar button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .ch-viewnote {
   position: absolute;
   left: var(--s-2);
@@ -213,7 +245,7 @@
   .ch-print-area .ch-svg { height: auto; max-height: 90vh; }
   .ch-print-area .ch-sym path { stroke: #000 !important; }
   .ch-print-area .ch-sym path.f { fill: #000 !important; }
-  .ch-print-area .ch-reset, .ch-print-area .ch-tip, .ch-print-area .ch-viewbar { display: none !important; }
+  .ch-print-area .ch-reset, .ch-print-area .ch-tip, .ch-print-area .ch-viewbar, .ch-print-area .ch-tierbar { display: none !important; }
   .ch-print-area .ch-ghost { display: none; }
 }
 

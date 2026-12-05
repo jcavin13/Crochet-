@@ -6,6 +6,7 @@
 # app/src/core/flatness/guided.test.ts.
 title: Arc-corner square (guided detection reference)
 shape: square
+notation: 2
 Rnd 1: ch 4, join to form ring, ch 3 (counts as dc), 11 dc in ring, join. (12)
 Rnd 2: ch 3 (counts as dc), dc in next 2 sts, ch 5, *dc in next 3 sts, ch 5* x3, join. (12 dc, 4 ch-5 sps)
 Rnd 3: ch 3 (counts as dc), 3 dc in next st, dc in next st, (dc, ch 1, dc) in next ch-5 sp, *dc in next st, 3 dc in next st, dc in next st, (dc, ch 1, dc) in next ch-5 sp* x3, join. (28 dc, 4 ch-1 sps)

@@ -16,7 +16,7 @@ import { RoundSim, type Make, type RoundResult, type StType, type Tok, type Unit
 import type { PolygonInput } from './checks';
 import { polygonCornerGrowth } from '../flatness/polygon';
 
-export type BorderKind = 'sc' | 'hdc' | 'dc' | 'sc-blo' | 'shell' | 'picot' | 'mesh' | 'ruffle' | 'granny';
+export type BorderKind = 'sc' | 'hdc' | 'dc' | 'sc-blo' | 'shell' | 'picot' | 'mesh' | 'ruffle' | 'granny' | 'crab';
 export type CornerStyle = 'auto' | 'solid' | 'chain';
 
 export interface BorderLayer {
@@ -50,6 +50,8 @@ export const BORDERS: BorderDef[] = [
   { kind: 'shell', name: 'Shell edging', blurb: '5-dc shells with sc between, a fan at each corner. Fitted exactly to every side.', st: 'dc', final: true, sideRule: { mod: 6, rem: 1, why: 'each side needs 6 × shells + 1 stitches so the shells meet the corners' } },
   { kind: 'picot', name: 'Picot edging', blurb: 'Sc with a ch-3 picot every third stitch.', st: 'sc', final: true },
   { kind: 'ruffle', name: 'Ruffle edging (over-increased)', blurb: '2 dc in every stitch: deliberately far over flat, so it ruffles. Not a flat border.', st: 'dc', final: true, ruffle: true },
+  // not in BORDER_PRESETS (random blankets draw from those): an opt-in edging
+  { kind: 'crab', name: 'Crab stitch edging (reverse sc)', blurb: 'Reverse sc worked backwards round the blanket without turning: a firm corded edge. Always the last round (notation.md 3.14).', st: 'rsc', final: true },
 ];
 export const BORDER_BY_KIND: Record<BorderKind, BorderDef> = Object.fromEntries(BORDERS.map((b) => [b.kind, b])) as Record<BorderKind, BorderDef>;
 
@@ -143,6 +145,7 @@ function sideOps(kind: BorderKind, entries: Tok[]): SideOp[] {
     case 'hdc': return plainSide(entries, 'hdc');
     case 'dc': return plainSide(entries, 'dc');
     case 'sc-blo': return plainSide(entries, 'sc', 'blo');
+    case 'crab': return plainSide(entries, 'rsc');
     case 'ruffle': return entries.map((t) => op(1, (r) => r.into(unitOf(t), [{ st: 'dc', n: 2 * (t.k === 'sp' ? t.n! : 1) }])));
     case 'picot': {
       const out = plainSide(entries, 'sc');
@@ -225,7 +228,10 @@ export interface LayerRound {
  * `cornerSyntax`: "in corner" (border after rows) or explicit targets (centre-out polygons).
  */
 export function workRound(list: Tok[], kind: BorderKind, corner: Make[], P: ParamSet, cornerSyntax: boolean): RoundResult {
-  const st = kind === 'sc-blo' || kind === 'picot' ? 'sc' : kind === 'hdc' ? 'hdc' : kind === 'sc' ? 'sc' : 'dc';
+  // crab stitch: the round walks the round below backwards (a reversed round, notation.md 3.14):
+  // its first target is the last stitch of the round below, so it works the list reversed
+  if (kind === 'crab') list = list.slice().reverse();
+  const st: StType = kind === 'crab' ? 'rsc' : kind === 'sc-blo' || kind === 'picot' ? 'sc' : kind === 'hdc' ? 'hdc' : kind === 'sc' ? 'sc' : 'dc';
   const c = cornersOf(list);
   const sim = new RoundSim(list, P, cornerSyntax);
   const lead = c[0];
@@ -257,11 +263,14 @@ export function workRound(list: Tok[], kind: BorderKind, corner: Make[], P: Para
     }
     leadOps = firstMake < 0 ? [] : leadOps.slice(firstMake);
   }
-  const uniform = kind === 'sc' || kind === 'hdc' || kind === 'dc' || kind === 'sc-blo';
+  const uniform = kind === 'sc' || kind === 'hdc' || kind === 'dc' || kind === 'sc-blo' || kind === 'crab';
   const loop = kind === 'sc-blo' ? 'blo' as const : undefined;
   const allSt = list.every((t) => t.corner || t.k === 'st');
   for (const u of travel) sim.slst(u);
-  if (!(cornerSyntax && uniform && allSt)) sim.turning(st);
+  if (!(cornerSyntax && uniform && allSt)) {
+    sim.turning(st);
+    if (kind === 'crab') sim.text('do not turn');
+  }
   if (cornerSyntax && uniform && allSt) {
     sim.turning(st);
     // "*sc in each st across to corner, 3 sc in corner* x4, sc in each st across"
@@ -275,7 +284,7 @@ export function workRound(list: Tok[], kind: BorderKind, corner: Make[], P: Para
       sim.across('st', [{ st, loop }]);
     }
     sim.join();
-    parts.push(st === 'sc' ? 'ch 1' : `ch ${{ hdc: 2, dc: 3 }[st as 'hdc' | 'dc']} (does not count as st)`);
+    parts.push(st === 'sc' ? 'ch 1' : st === 'rsc' ? 'ch 1, do not turn' : `ch ${{ hdc: 2, dc: 3 }[st as 'hdc' | 'dc']} (does not count as st)`);
     if (lead > 0) parts.push(`*${each} to corner, ${cornerText}* x${n}`);
     else parts.push(`${cornerText}, *${each} to corner, ${cornerText}* x${n - 1}`);
     parts.push(each, 'join');
@@ -374,6 +383,8 @@ export function chooseCorner(list: Tok[], kind: BorderKind, style: CornerStyle, 
   const fixed = fixedCorner(kind);
   if (kind === 'ruffle') return fixed!;
   const st: StType = kind === 'shell' || kind === 'picot' ? 'sc' : BORDER_BY_KIND[kind].st;
+  // crab stitch: solid corners only ("3 rsc in corner"), chain corners are not worked in rsc
+  if (kind === 'crab') style = 'solid';
   const loop = kind === 'sc-blo' ? 'blo' as const : undefined;
   const w = stitchParam(P, st).width;
   let cands: Make[][];
@@ -457,7 +468,12 @@ export function workLayers(list: Tok[], layers: BorderLayer[], P: ParamSet, corn
     drift += growth - r.corners * need(r.height);
     checks.push({ label: '', cornerGrowth: growth, corners: r.corners, height: r.height, intended });
   };
-  layers.forEach((layer, li) => {
+  // a crab stitch round is a finishing edge: nothing can be worked onto a reversed round
+  // (notation.md 3.14), so it is worked last whatever its place in the stack, and only once
+  const crabAt = layers.map((l) => l.kind).lastIndexOf('crab');
+  const order = layers.map((l, li) => ({ layer: l, li })).filter((x) => x.layer.kind !== 'crab');
+  if (crabAt >= 0) order.push({ layer: layers[crabAt], li: crabAt });
+  order.forEach(({ layer, li }) => {
     const def = BORDER_BY_KIND[layer.kind];
     if (!sidesFit(cur, def)) {
       const c = chooseCorner(cur, 'sc', 'solid', P, drift, n);

@@ -7,8 +7,9 @@ params: thread-10_1.5mm
 source: Marie Louise Kerzman (comp.), Crochet Series No. 3: Miscellaneous Designs for Crochet Work, Henry Bristow, Brooklyn, 1883, p. 38, Nos. XI-XII (Internet Archive crochetseriesno101kerz, PDF p. 98)
 license: Public domain (published 1883)
 notes: The small rosette set between the leaves of each bedspread square; transcribed alone (the leaves and the edging that joins rosettes and squares are not expressible: separate pieces joined by picots). Terminology (the book's own "Description of Terms", pp. 3-4): s.c. = single crochet = US sc, d.c. = double crochet = US dc, cl.ch.st. (close chain stitch) = slip stitch, p. = picot; the names are already US, kept. Choices: (1) Round 1 "2 s.c. in every ch.st." of the 4-chain ring is written 8 sc in ring (the notation cannot address single chains of a closed ring). (2) Round 3 "1 d.c. around the second st." alternately: dc in every 2nd sc, 8 dc with ch-5 loops; "Alternate 7 times" after the first dc makes 8 in all. (3) Round 4 "Repeat 7 times from *" means 7 more (8 in all), the only reading that matches the 8 dc of round 3. It begins with chains, which the notation would read as a turning chain, so it is written rotated: sc in the dc first, then "3 ch, dc in the loop, 3 picots, 3 ch"; the stitches are the same. "1 cluster of 3 picots" is three ch-5 picots each closed into the dc just made. No join is given for Rounds 1, 2 and 4 (Round 3 is closed with a cl.ch.st.); joins are added so that every round closes the same way. Arithmetic: 8, 16, 8 dc + 8 loops, 8 sc + 8 dc + 24 picots; consistent. confidence: high
+notation: 2
 Rnd 1: ch 4, join to form ring, 8 sc in ring, join. (8 sc)
-Rnd 2: 2 sc in each st around, join. (16 sc)
+Rnd 2: 2 sc in same st, 2 sc in each st around, join. (16 sc)
 Rnd 3: ch 8 (counts as dc, ch 5), *sk next st, dc in next st, ch 5* x7, join. (8 dc, 8 ch-5 sps)
-Rnd 4: *sc in next dc, ch 3, dc in next ch-5 sp, ch-5 picot, ch-5 picot, ch-5 picot, ch 3* x8, join. (8 sc, 8 dc, 24 picot, 16 ch-3 sps)
+Rnd 4: sc in same dc, ch 3, dc in next ch-5 sp, ch-5 picot, ch-5 picot, ch-5 picot, ch 3, *sc in next dc, ch 3, dc in next ch-5 sp, ch-5 picot, ch-5 picot, ch-5 picot, ch 3* x7, join. (8 sc, 8 dc, 24 picot, 16 ch-3 sps)
 Fasten off.

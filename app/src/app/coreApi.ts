@@ -18,7 +18,7 @@ export type Diagnostic = {
   round?: number;
 };
 
-export type StitchType = 'ch' | 'slst' | 'sc' | 'hdc' | 'dc' | 'tr' | 'dtr' | 'puff' | 'popcorn' | 'picot';
+export type StitchType = 'ch' | 'slst' | 'sc' | 'hdc' | 'dc' | 'tr' | 'dtr' | 'trtr' | 'qtr' | 'rsc' | 'puff' | 'popcorn' | 'picot';
 export type Anchor = { node: number } | { space: number };
 export type GraphNode = {
   id: number; type: StitchType; round: number; into: Anchor[];
@@ -32,7 +32,7 @@ export type GraphNode = {
 export type GraphSpace = { id: number; kind: 'chsp' | 'ring'; round: number; chains: number[] };
 export type GraphRound = {
   index: number; label: string; kind: 'round' | 'row' | 'foundation';
-  joined?: boolean; turned?: boolean; first: number; last: number;
+  joined?: boolean; turned?: boolean; reversed?: boolean; first: number; last: number;
   stitchCount: number; declaredCount?: number;
   src?: { line: number; endLine?: number };
   /** projects (spec/project.md): index into graph.pieces */

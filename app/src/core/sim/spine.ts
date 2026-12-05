@@ -24,6 +24,9 @@ export interface Spine {
   pos: Map<number, [number, number]>;
   /** Spine nodes in increasing id. */
   nodes: number[];
+  /** a leaf's point (N17): the return stitch r on the last stem chain and the stitches on that chain's
+   *  other side lean in round the point, their normals turned towards +s by φ (sin φ, cos φ) */
+  lean?: { r: number; sin: number; cos: number };
 }
 
 export function findSpines(g: Graph, w: ArrayLike<number>, h: ArrayLike<number>, wCh: number): Spine[] {
@@ -64,12 +67,100 @@ export function findSpines(g: Graph, w: ArrayLike<number>, h: ArrayLike<number>,
       for (const c of stem) for (const r of recv.get(c) ?? []) rs.add(r);
       const sp: Spine = { base: i - 1, stem, tip, ret: [...rs].sort((a, b) => a - b), picots: [], pos: new Map(), nodes: [] };
       layout(g, sp, h, wCh, Lc);
+      leanTip(g, sp, w, h, Lc);
       sp.nodes = [...sp.pos.keys()].sort((a, b) => a - b);
       out.push(sp);
     }
     i = j + 1;
   }
   return out;
+}
+
+/**
+ * Branches (SPEC_NOTES N21): a spine whose base is a node of an earlier spine (a return stitch or
+ * chain of an arm, or the last stitch of the branch before it at the same junction), and after which
+ * that spine's tree goes on (its root has a return stitch later than the spine's last node: the work
+ * comes back to the arm), is a *branch* of that spine; spines linked this way form a tree whose root is a spine with no such parent. Every
+ * spine of a tree is laid out in its root's frame: a branch leaves its base at ±BRANCH_ANGLE from its
+ * parent's stem direction, towards the parent's tip — the j-th branch of the tree (in working order)
+ * on side (−1)^j, as the snowflake template draws it — its own layout (N5) turned by that angle about
+ * its base. The angle is off the spine of the tree that the work comes back to after the branch (an
+ * arm; not the branch before it at the same junction, whose last stitch the next branch starts from). `rootOf[k]`: the root of spine k; `pos[r]`: root r's tree, node → [s, t] in r's frame
+ * (an arm alone: its own layout, unchanged).
+ */
+export function spineTrees(spines: Spine[]): { rootOf: Int32Array; pos: Map<number, Map<number, [number, number]>> } {
+  const rootOf = new Int32Array(spines.length);
+  const ang = new Float64Array(spines.length);
+  const pos = new Map<number, Map<number, [number, number]>>();
+  const count = new Map<number, number>();
+  spines.forEach((sp, k) => {
+    let a = -1;
+    for (let q = k - 1; q >= 0; q--) if (spines[q].pos.has(sp.base)) { a = q; break; }
+    // a branch returns to its tree: the root's return row goes on after it
+    const last = sp.nodes[sp.nodes.length - 1];
+    if (a >= 0 && !spines[rootOf[a]].ret.some((x) => x > last)) a = -1;
+    if (a < 0) { rootOf[k] = k; ang[k] = 0; pos.set(k, new Map(sp.pos)); return; }
+    const r = rootOf[a];
+    const tree = pos.get(r)!;
+    const o = tree.get(sp.base)!;
+    const j = count.get(r) ?? 0;
+    count.set(r, j + 1);
+    // the angle is off the spine the work comes back to (an arm, not the branch before at the junction)
+    let par = r;
+    for (let q = k - 1; q >= 0; q--) if (rootOf[q] === r && spines[q].ret.some((x) => x > last)) { par = q; break; }
+    const phi = ang[par] + (j % 2 === 0 ? 1 : -1) * BRANCH_ANGLE;
+    const c = dcos(phi), sn = dsin(phi);
+    rootOf[k] = r; ang[k] = phi;
+    for (const x of sp.nodes) {
+      if (tree.has(x)) continue;
+      const [s_, t_] = sp.pos.get(x)!;
+      tree.set(x, [o[0] + s_ * c - t_ * sn, o[1] + s_ * sn + t_ * c]);
+    }
+  });
+  return { rootOf, pos };
+}
+
+/**
+ * The point of a leaf (N17 tip rule): a spine whose chains a later round works into on their other
+ * side, whose tip loop closes on the first return stitch r (worked into the last stem chain q), with no
+ * picots and nothing worked into its tip chains. The two sides meet round the point with only the tip
+ * chains (total width W) between their tops, so r — and the stitches on q's other side — lean in:
+ * their tops stand h out from q at φ from the midrib's normal, cos φ = min(1, W / 2h), and the tip
+ * chains lie on the segment from q to r's top, spaced by their rest lengths.
+ */
+function leanTip(g: Graph, sp: Spine, w: ArrayLike<number>, h: ArrayLike<number>, Lc: (a: number, b: number) => number) {
+  if (!sp.tip.length || sp.picots.length) return;
+  const q = sp.stem[sp.stem.length - 1];
+  const r = sp.tip[sp.tip.length - 1] + 1;
+  if (!sp.ret.includes(r) || !(h[r] > 0) || !g.nodes[r].into.some((a) => 'node' in a && a.node === q)) return;
+  const own = new Set<number>([...sp.stem, ...sp.tip]);
+  const tipSet = new Set(sp.tip);
+  let leaf = false;
+  for (const nd of g.nodes) {
+    for (const a of nd.into) {
+      if (!('node' in a)) continue;
+      if (tipSet.has(a.node) && nd.id !== r) return;   // something worked into the point: no lean
+      if (a.part === 'base' && own.has(a.node) && nd.round > g.nodes[a.node].round) leaf = true;
+    }
+  }
+  if (!leaf) return;
+  let W = 0;
+  for (const c of sp.tip) W += w[c];
+  const cos = Math.min(1, W / (2 * h[r]));
+  const sin = Math.sqrt(1 - cos * cos);
+  const [sq] = sp.pos.get(q)!;
+  const top: [number, number] = [sq + h[r] * sin, h[r] * cos];
+  const path = [q, ...sp.tip, r];
+  let tot = 0;
+  for (let k = 0; k + 1 < path.length; k++) tot += Lc(path[k], path[k + 1]);
+  let x = 0;
+  for (let k = 1; k < path.length - 1; k++) {
+    x += Lc(path[k - 1], path[k]);
+    const f = x / tot;
+    sp.pos.set(path[k], [sq + f * (top[0] - sq), f * top[1]]);
+  }
+  sp.pos.set(r, top);
+  sp.lean = { r, sin, cos };
 }
 
 /**
@@ -224,6 +315,18 @@ function layout(g: Graph, sp: Spine, h: ArrayLike<number>, wCh: number, Lc: (a: 
     for (const v of ss) sum += v;
     pos.set(r, [sum / ss.length, h[r]]);
   }
+  // a counting turning chain among the return stitches (`dc in 4th ch from hook (skipped ch count as
+  // dc)`) stands on the same chain as the first stitch: it is the column beside it, one course step
+  // further out towards the hook end, not on the same spot
+  for (const r of sp.ret) {
+    if (!g.nodes[r].countsAs || !pos.has(r)) continue;
+    for (const o of sp.ret) {
+      if (o !== r && pos.has(o) && Math.abs(pos.get(o)![0] - pos.get(r)![0]) <= 1e-9 && !g.nodes[o].countsAs) {
+        pos.set(r, [pos.get(r)![0] + Lc(r, o), pos.get(r)![1]]);
+        break;
+      }
+    }
+  }
   const lo = sp.ret[0], hi = sp.ret[sp.ret.length - 1];
   let k = hi + 1;
   while (k < g.nodes.length && g.nodes[k].type === 'picot') k++;
@@ -324,14 +427,16 @@ export function findLeaves(g: Graph, spines: Spine[], w: ArrayLike<number>, h: A
       let kk: number | undefined, nx = 0, ny = 0;
       if (a.part === 'base' && (kk = chain.get(c)) !== undefined) {
         const sp = spines[kk];
-        if (sp.stem.includes(c)) { nx = 0; ny = -1; } else {
+        if (sp.lean && c === sp.stem[sp.stem.length - 1]) { nx = sp.lean.sin; ny = -sp.lean.cos; }   // leaning in round the point
+        else if (sp.stem.includes(c)) { nx = 0; ny = -1; } else {
           const [s, t] = sp.pos.get(c)!;
           const sq = sp.pos.get(sp.stem[sp.stem.length - 1])![0];
           const d = Math.sqrt((s - sq) * (s - sq) + t * t);
           if (d > 1e-9) { nx = (s - sq) / d; ny = t / d; } else { nx = 1; ny = 0; }
         }
       } else if ((kk = ret.get(c)) !== undefined) {
-        ny = spines[kk].pos.get(c)![1] < 0 ? -1 : 1;
+        const ln = spines[kk].lean;
+        if (ln && ln.r === c) { nx = ln.sin; ny = ln.cos; } else ny = spines[kk].pos.get(c)![1] < 0 ? -1 : 1;
       } else if (!a.part && (kk = base.get(c)) !== undefined) {
         ny = -1;   // the stitch the leaf stands on: beside it, on the second side
       } else if (!a.part && (kk = near.get(c)) !== undefined) {
@@ -391,4 +496,18 @@ export function findLeaves(g: Graph, spines: Spine[], w: ArrayLike<number>, h: A
     i += m;
   }
   return out;
+}
+
+/**
+ * A node of an arm (N25/N26): a node of the spine's layout, one of its picots, or a node at its tip
+ * past the last stem chain and before the first node laid out after it (the chain and picot a
+ * `ch 10, picot, sl st in 2nd ch from hook` leaves at the point).
+ */
+export function onArm(sp: Spine, a: number): boolean {
+  if (sp.pos.has(a) || sp.picots.includes(a)) return true;
+  const last = sp.stem[sp.stem.length - 1];
+  if (last === undefined || a <= last) return false;
+  let next = Infinity;
+  for (const v of sp.pos.keys()) if (v > last && v < next) next = v;
+  return a < next && next < Infinity;
 }

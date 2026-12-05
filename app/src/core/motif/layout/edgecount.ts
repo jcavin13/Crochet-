@@ -26,7 +26,7 @@ export function edgeSide(d: MotifDesign): EdgeSide | null {
   const colors = [...keys].map((k) => `${k} ${k} #888888`).join('; ');
   let out: EdgeSide | null = null;
   try {
-    const r = compilePattern(`title: edge\n${colors ? `colors: ${colors}\n` : ''}\npiece Def:\n${body.join('\n')}\n\nmake Def 1: Def.\n`);
+    const r = compilePattern(`title: edge\nnotation: 2\n${colors ? `colors: ${colors}\n` : ''}\npiece Def:\n${body.join('\n')}\n\nmake Def 1: Def.\n`);
     if (r.pattern) {
       const S = sidesOf(r.pattern.graph, 0);
       const side = S.shape === 'rows' ? S.sides.find((s) => s.kind === 'full' || s.kind === 'top') : S.shape === 'polygon' ? S.sides[0] : undefined;

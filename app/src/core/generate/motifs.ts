@@ -20,9 +20,13 @@ import {
 } from './motifkit';
 
 import { MANDALA_MOTIFS } from './mandala/rounds';
-import { VINTAGE_MOTIFS, VINTAGE_ORDER } from './vintage/layers';
+import { VINTAGE_MOTIFS, VINTAGE_ORDER as VINTAGE_BASE } from './vintage/layers';
+import { EARLIER_MOTIFS } from './vintage/earlier';
+import { ELEMENT_MOTIFS, ELEMENT_ORDER } from './vintage/elements';
+import { ELEMENT3_MOTIFS, ELEMENT3_ORDER } from './vintage/elements3';
 
-export { VINTAGE_ORDER };
+/** The vintage layers in the order the designer offers them (the 3.13 ones: leaves, layered petals, picot join). */
+export const VINTAGE_ORDER = [...VINTAGE_BASE, 'leaves', 'rose', 'picotjoin', ...ELEMENT_ORDER, ...ELEMENT3_ORDER] as const;
 
 export { anchorOps, bandOps, spaceSlots, spread } from './motifkit';
 export type { Candidate, Motif, MotifCtx } from './motifkit';
@@ -50,7 +54,8 @@ const centre: Motif = {
       if (style === 'spoked' && (h === 'sc' || h === 'hdc') && !('st' in fixed)) continue;
       if (style === 'solid' && 'ch' in g && g.ch !== 1 && !('ch' in fixed)) continue; // ch irrelevant: one copy
       const S = n * per;
-      if (S < 4 || S > 36) continue;
+      // more than 36 only when asked for exactly (a big chain ring, as Beeton's 44 dc in a ch-22 ring)
+      if (S < 4 || (S > 36 && !(ring === 'chain' && 'per' in fixed && 'ringCh' in fixed))) continue;
       const k = num(g.ch, 1);
       const ops: Op[] = style === 'spoked'
         ? [{ k: 'into', place: { to: 'ring' }, items: [st(P(h))] }, { k: 'ch', n: k }]
@@ -316,13 +321,19 @@ export const MOTIFS: Record<MotifId, Motif> = {
   ...MANDALA_MOTIFS,
   // vintage layers mined from the 1847–1915 corpus (not drawn by the standard sampler)
   ...VINTAGE_MOTIFS,
+  // layers worked into earlier rounds, picots and the other side of chains (notation 3.13)
+  ...EARLIER_MOTIFS,
+  // design elements, round two: picot scallops, loop fringe, shell & loop, long-spoke wheel, mesh into chains, crab edge
+  ...ELEMENT_MOTIFS,
+  // design elements, round three (corpus batch 5): popcorn ring, raised clusters, turned ridges, graduated points, shell-tier stars
+  ...ELEMENT3_MOTIFS,
 };
 export const MOTIF_ORDER: MotifId[] = [
-  'centre', 'solid', 'accent', 'spokes', 'mesh', 'arches', 'clusters', 'puffs', 'vstitch', 'shells', 'petals', 'fans', 'filler', 'picot',
+  'centre', 'solid', 'accent', 'spikes', 'spokes', 'mesh', 'arches', 'clusters', 'puffs', 'vstitch', 'shells', 'petals', 'fans', 'filler', 'picot', 'crab',
 ];
 
 /** Plain info (no functions besides formatters) for the UI. */
 export function motifInfo(id: MotifId): MotifInfo {
-  const { candidates: _c, span: _s, flatEntries: _f, ...info } = MOTIFS[id];
+  const { candidates: _c, span: _s, flatEntries: _f, predict: _p, looseOk: _l, judgeStep: _j, ...info } = MOTIFS[id];
   return info;
 }

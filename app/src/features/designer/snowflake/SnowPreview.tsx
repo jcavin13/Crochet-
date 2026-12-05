@@ -27,6 +27,7 @@ export const SnowPreview = memo(function SnowPreview({
       {outline && shape.outline.length > 2 && <path className="sf-outline" d={`M${shape.outline.map(p2).join('L')}Z`} strokeWidth={0.4 * scale} />}
       {shape.rings.map((r, i) => <circle key={i} className="sf-ring" cx={0} cy={0} r={r} strokeWidth={(i === shape.rings.length - 1 ? 0.9 : 0.5) * scale} />)}
       <path className="sf-web" d={web} strokeWidth={0.7 * scale} />
+      {shape.frame && <path className="sf-web" d={shape.frame.map((s) => `M${p2(s.a)}L${p2(s.b)}`).join('')} strokeWidth={0.7 * scale} />}
       <path className="sf-spine" d={spine} strokeWidth={1.0 * scale} />
       <path className="sf-branch" d={branches} strokeWidth={0.7 * scale} />
       <path className="sf-tip" d={tips} strokeWidth={0.5 * scale} />

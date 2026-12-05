@@ -31,8 +31,11 @@ export function spaceNodesInto(graph: Graph, spaceId: number): Node[] {
   return graph.nodes.filter((n) => n.into.some((a) => 'space' in a && a.space === spaceId));
 }
 
-/** `part` is set for a row end ('side') or the unused loops of a chain ('base'), notation.md 3.9. */
-export type ResolvedAnchor = { kind: 'node'; node: Node; part?: AnchorPart } | { kind: 'space'; space: Space };
+/**
+ * `part` is set for a row end ('side') or the unused loops of a chain ('base'), notation.md 3.9;
+ * `between` for the gap between `node` and the stitch after it (notation.md 3.13).
+ */
+export type ResolvedAnchor = { kind: 'node'; node: Node; part?: AnchorPart; between?: Node } | { kind: 'space'; space: Space };
 
 /** The anchors of node `id`, resolved to the node / space objects (one entry per leg). */
 export function anchorsOf(graph: Graph, id: number): ResolvedAnchor[] {
@@ -42,7 +45,8 @@ export function anchorsOf(graph: Graph, id: number): ResolvedAnchor[] {
   for (const a of n.into) {
     if ('node' in a) {
       const t = graph.nodes[a.node];
-      if (t) out.push(a.part ? { kind: 'node', node: t, part: a.part } : { kind: 'node', node: t });
+      const b = a.between !== undefined ? graph.nodes[a.between] : undefined;
+      if (t) out.push(a.part ? { kind: 'node', node: t, part: a.part } : b ? { kind: 'node', node: t, between: b } : { kind: 'node', node: t });
     } else {
       const s = graph.spaces[a.space];
       if (s) out.push({ kind: 'space', space: s });
@@ -107,6 +111,8 @@ export interface RoundSummary {
   declaredCount?: number;
   joined: boolean;
   turned: boolean;
+  /** a round of reverse sc, worked backwards without turning (notation.md 3.14); absent = false */
+  reversed?: boolean;
   nodes: number;
   /** count by stitchKey (turning chains omitted; a counting tch is listed as its stitch) */
   byType: Record<string, number>;
@@ -134,6 +140,7 @@ export function roundSummary(graph: Graph, r: number, opts: QueryOptions = {}): 
     joined: !!R?.joined, turned: !!R?.turned, nodes: roundNodes(graph, r).length, byType, spaces, rings,
   };
   if (R?.declaredCount !== undefined) out.declaredCount = R.declaredCount;
+  if (R?.reversed) out.reversed = true;
   return out;
 }
 
@@ -211,8 +218,11 @@ export function describeNode(graph: Graph, id: number, opts: QueryOptions = {}):
       let b = id;
       while (!graph.nodes[b].countsAs && b + 1 < graph.nodes.length && graph.nodes[b + 1].type === 'ch' && graph.nodes[b + 1].role === 'tch' && graph.nodes[b + 1].round === n.round) b++;
       const len = b - a + 1;
-      if (n.countsAs) return `ch ${len} (counts as ${nameOf(n.countsAs, terms)})`;
-      return `ch (turning ch, ${id - a + 1} of ${len})`;
+      // a counting turning chain that is also a chain space (`ch 3 (counts as dc, sp)`, notation.md 3.14)
+      const tsp = graph.spaces.find((s) => s.kind === 'chsp' && s.chains.includes(id));
+      const spNote = tsp ? `, ch-${tsp.chains.length} sp` : '';
+      if (n.countsAs) return `ch ${len} (counts as ${nameOf(n.countsAs, terms)}${spNote})`;
+      return `ch (turning ch, ${id - a + 1} of ${len}${spNote})`;
     }
     const sp = graph.spaces.find((s) => s.chains.includes(id));
     if (sp) {
@@ -235,7 +245,9 @@ export function describeNode(graph: Graph, id: number, opts: QueryOptions = {}):
   const describe = (a: ResolvedAnchor) => {
     if (a.kind === 'node' && a.part === 'side') return `row end of ${graph.rounds[a.node.round]?.label ?? 'a row'}`;
     if (a.kind === 'node' && a.part === 'base') return 'unused loop of foundation ch';
-    const text = a.kind === 'space' ? describeSpace(a.space) : describeTargetNode(graph, n, a.node, terms);
+    const text = a.kind === 'space' ? describeSpace(a.space)
+      : a.between ? `${describeTargetNode(graph, n, a.node, terms)} and ${describeTargetNode(graph, n, a.between, terms)}`
+      : describeTargetNode(graph, n, a.node, terms);
     // an earlier round (notation.md 3.13): "sc blo in sc of Rnd 1"
     const r = a.kind === 'space' ? a.space.round : a.node.round;
     const own = graph.rounds[n.round], there = graph.rounds[r];
@@ -253,7 +265,8 @@ export function describeNode(graph: Graph, id: number, opts: QueryOptions = {}):
     const same = anchors.every((a) => (a.kind === 'space' ? `s${a.space.id}` : `n${a.node.id}`) === (anchors[0].kind === 'space' ? `s${anchors[0].space.id}` : `n${anchors[0].node.id}`));
     where = same ? ` in ${all[0]}` : ` over ${anchors.length} sts`;
   } else if (anchors.length === 1) {
-    where = ` ${n.loop === 'fp' || n.loop === 'bp' ? 'around' : 'in'} ${describe(anchors[0])}`;
+    const a = anchors[0];
+    where = ` ${a.kind === 'node' && a.between ? 'between' : n.loop === 'fp' || n.loop === 'bp' ? 'around' : 'in'} ${describe(a)}`;
   }
   let s = `${name}${loop}${where}${groupSuffix()}`;
   const a0 = anchors[0];

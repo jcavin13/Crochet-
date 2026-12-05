@@ -252,7 +252,8 @@ export function borderLines(per: Perimeter, rounds: { kind: BorderRoundKind; col
       const lead = i === 0 ? explicit(-1) ?? run(-1) : run(-1);
       body = [lead, compress(corners.map((v, k) => `${group(v)}, ${run(k)}`))].filter(Boolean).join(', ');
     }
-    const start = i === 0 ? '' : `${START[st]}, `;
+    // notation 2 (3.3): the hook sits on the join stitch of the round below — work it first
+    const start = i === 0 ? '' : `${START[st]}, ${ST[st]} in same st, `;
     lines.push(`${label}: ${start}${body}, join.${i === rounds.length - 1 ? ' Fasten off.' : ''}`);
   });
   return { lines, words, head: `border (${first ?? 'A'}):`, rowEnds, explicitRuns };

@@ -8,7 +8,8 @@
  *    that reaches furthest out in the spine's reference layout (`armPinNodes`; the last stem chain
  *    when it has none; the picot of a pointed loop or a minor picot); trefoil side picots are the two
  *    picots straight after the tip; branch picots follow, in working order. The template computes
- *    every one of these points from the same reference layout (geometry.ts), node for node;
+ *    every one of these points from the same reference layout (geometry.ts), node for node; real
+ *    (chain) branches are spines of their own, pinned at their tips after the branch picots;
  *  * a valley anchor is a lone sc: marked on the template, not pinned (its two bridges, pinned,
  *    hold it; pinning it too over-constrained the body);
  *  * each valley bridge (`ch k` space of the arm round) is pinned at its middle chain.
@@ -39,11 +40,16 @@ export function armPinNodes(g: Graph, sp: Spine): { tip: number; sides: number[]
   return { tip, sides, branches };
 }
 
+/** Real (chain) side branches of an arm: the other spines that leave it between nodes lo and hi, in working order. */
+export function branchSpinesOf(spines: Spine[], main: Spine, lo: number, hi: number): Spine[] {
+  return spines.filter((s) => s !== main && s.base > lo && s.base < hi);
+}
+
 export function snowflakePins(res: Pick<SnowflakeResult, 'pattern' | 'shape'>): SnowPin[] {
   const pat = res.pattern;
   if (!pat) return [];
   const g = pat.graph;
-  const r = g.rounds.length - 1;
+  const r = res.shape.armRound ?? g.rounds.length - 1;
   const rd = g.rounds[r];
   if (!rd || rd.first < 0) return [];
   const params = paramsFor(pat);
@@ -86,7 +92,9 @@ export function snowflakePins(res: Pick<SnowflakeResult, 'pattern' | 'shape'>): 
       if (pic !== undefined) push(pic, el.tip, tipKind);
       return;
     }
-    const { tip, sides, branches } = armPinNodes(g, sp);
+    const { tip, sides, branches: pb } = armPinNodes(g, sp);
+    const close = gr.interior.length ? gr.interior[gr.interior.length - 1] + 1 : gr.open + 1;
+    const branches = [...pb, ...branchSpinesOf(spines, sp, gr.open, close).map((b) => armPinNodes(g, b).tip)];
     push(tip, el.tip, tipKind);
     const each = (nodes: number[], pts: { x: number; y: number }[], kind: SnowPin['kind']) => {
       if (nodes.length === pts.length) nodes.forEach((v, i) => push(v, pts[i], kind));

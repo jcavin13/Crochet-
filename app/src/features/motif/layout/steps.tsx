@@ -13,7 +13,7 @@ import { Badge, Button, Icon, IconButton, Input, SegmentedControl, Slider, Toggl
 import { MotifGlyph } from './MotifGlyph';
 import type { CheckState } from './projectCheck';
 import { TilingIcon } from './TilingIcon';
-import { compressSteps } from './compressSteps';
+import { compressSteps } from '@/core/motif/layout/compressSteps';
 
 export type Commit = (next: LayoutSpec | ((prev: LayoutSpec) => LayoutSpec)) => void;
 export type Tool = 'inspect' | 'paint' | 'mask';

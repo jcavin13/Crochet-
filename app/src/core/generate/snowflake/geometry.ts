@@ -30,12 +30,12 @@
  */
 import { compilePattern } from '../../notation';
 import { heightOf, simConfig, stitchParam, type ParamSet } from '../../params';
-import { findPointedLoops, findSpines, pointedLoop, type PointedLoop, type Spine } from '../../sim/spine';
+import { BRANCH_ANGLE, findPointedLoops, findSpines, pointedLoop, type PointedLoop, type Spine } from '../../sim/spine';
 import { writeRound } from '../emit';
 import type { Item } from '../types';
 import type { SnowPlan } from './build';
-import { armStretch, branchPairs, bridgeChains, bridgeLength, minorOps, spineOps } from './build';
-import { armPinNodes } from './pins';
+import { armStretch, branchPairs, bridgeChains, bridgeLength, frameChains, isFramed, minorOps, spineOps } from './build';
+import { armPinNodes, branchSpinesOf } from './pins';
 import { courseWidths, type V2 } from './taut';
 import type { BlockedShape, Bridge, Pt, Seg, SnowCheck, SnowCheckItem, SnowRound, SnowflakeSpec, ArmSpec, MinorSpec } from './types';
 
@@ -76,7 +76,8 @@ function armFrame(items: Item[], params: ParamSet): ArmFrame | null {
     const w = courseWidths(g, params);
     const h = g.nodes.map((nd) => heightOf(params, nd));
     const wch = stitchParam(params, 'ch').width;
-    const sp: Spine | undefined = findSpines(g, w, h, wch)[0];
+    const all = findSpines(g, w, h, wch);
+    const sp: Spine | undefined = all[0];
     let pl: PointedLoop | undefined = findPointedLoops(g, w)[0];
     if (!sp && !pl) {
       // a pointed loop shorter than N6's minimum (ch 3, picot, ch 3): drawn and pinned the same way
@@ -101,7 +102,21 @@ function armFrame(items: Item[], params: ParamSet): ArmFrame | null {
       for (let k = 0; k + 1 < loop.length; k++) segs.push([P(loop[k]), P(loop[k + 1])]);
       const baseOf = (p: number) => { let b = p - 1; while (b > sp.base && (g.nodes[b].type === 'picot' || !sp.pos.has(b))) b--; return b; };
       const branchSegs: [V2, V2][] = [...sides, ...branches].map((p) => [P(baseOf(p)), P(p)]);
-      out = { kind: 'spine', tip: P(tip), sides: sides.map(P), branches: branches.map(P), segs, branchSegs };
+      // real (chain) branches: their own spines, laid at ±BRANCH_ANGLE from where they leave the arm
+      const chainTips: V2[] = [];
+      const known = new Map<number, V2>();
+      branchSpinesOf(all, sp, sp.base, g.nodes.length).forEach((b, j) => {
+        let B0 = sp.pos.get(b.base) ?? known.get(b.base) ?? [0, 0];
+        if (!sp.pos.has(b.base) && !known.has(b.base)) for (const c of all) if (c !== sp && c.nodes.includes(b.base) && known.has(c.base)) B0 = known.get(c.base)!;
+        const reach = Math.max(0, ...[...b.pos.values()].map((v) => v[0]));
+        const sg = j % 2 === 0 ? 1 : -1;
+        const t: V2 = [B0[0] + reach * Math.cos(BRANCH_ANGLE), B0[1] + sg * reach * Math.sin(BRANCH_ANGLE)];
+        known.set(b.base, B0);
+        for (const v of b.nodes) known.set(v, B0);
+        chainTips.push(t);
+        branchSegs.push([B0, t]);
+      });
+      out = { kind: 'spine', tip: P(tip), sides: sides.map(P), branches: [...branches.map(P), ...chainTips], segs, branchSegs };
     } else if (pl) {
       const P = (v: number): V2 => pl!.pos.get(v)!;
       const path = [pl.base, ...pl.nodes, pl.close];
@@ -156,7 +171,7 @@ function lift(p: Pt, by: number): Pt {
   return { x: p.x * (1 + by / r), y: p.y * (1 + by / r) };
 }
 
-const armItems = (arm: ArmSpec): Item[] => spineOps(arm);
+const armItems = (arm: ArmSpec, framed = false): Item[] => spineOps(arm, framed);
 const minorItems = (minor: MinorSpec, back: ArmSpec['back']): Item[] => minorOps(minor, back);
 
 /* ------------------------------------------------------------------ the blocked shape */
@@ -169,15 +184,16 @@ export function blockedShape(spec: SnowflakeSpec, plan: SnowPlan, params: ParamS
   const wch = stitchParam(params, 'ch').width, wsc = stitchParam(params, 'sc').width, hsc = stitchParam(params, 'sc').height;
   const thread = wch * 0.5;
   const planned = plan.planned;
+  const ai = planned.findIndex((p) => p.kind === 'arms');
   const { anchors, bridges: br } = plan.layout;
   // one repeat of the arm round's anchor stitches on the taut body (fallback: on the flatness circle)
   const taut = plan.taut ?? {
     anchors: anchors.map((a) => {
-      const R = (planned[planned.length - 2] ?? planned[0]).r + hsc;
+      const R = (planned[(ai >= 0 ? ai : planned.length) - 1] ?? planned[0]).r + hsc;
       const p: V2 = [R * Math.cos(2 * Math.PI * a.frac / n), R * Math.sin(2 * Math.PI * a.frac / n)];
       return { kind: a.kind, first: p, last: p };
     }),
-    rings: planned.slice(0, -1).map((p) => p.r),
+    rings: planned.slice(0, ai >= 0 ? ai : -1).map((p) => p.r),
   };
   const A = taut.anchors.length;
   const p0 = Math.max(0, taut.anchors.findIndex((a) => a.kind === 'point'));
@@ -186,7 +202,7 @@ export function blockedShape(spec: SnowflakeSpec, plan: SnowPlan, params: ParamS
   const T = (p: V2): Pt => { const q = rot(p, Math.PI / 2 - ang0); return { x: q[0], y: -q[1] }; };
 
   const frames = {
-    point: armFrame(armItems(spec.arm), params),
+    point: armFrame(armItems(spec.arm, isFramed(spec)), params),
     minor: spec.minor.style === 'none' || spec.minor.style === 'picot' ? null : armFrame(minorItems(spec.minor, spec.arm.back), params),
   };
   const lcPicot = 0.5 * (wsc + stitchParam(params, 'picot').width);
@@ -282,7 +298,13 @@ export function blockedShape(spec: SnowflakeSpec, plan: SnowPlan, params: ParamS
   const angle = (p: Pt) => { let a = Math.atan2(p.x, -p.y); if (a < -1e-9) a += 2 * Math.PI; return a; };
   const outline = pins.map((p) => p.p).sort((a, b) => angle(a) - angle(b) || Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y));
   const acrossMm = n % 2 === 0 ? 2 * tipR : tipR * (1 + Math.cos(Math.PI / n));
-  return { points: n, bodyR, tipR, minorTipR, valleyR, clearanceMm: clearance, acrossMm, outline, pins, arms, bridges, web, rings: taut.rings, anchorPins, pinStretch };
+  const out: BlockedShape = { points: n, bodyR, tipR, minorTipR, valleyR, clearanceMm: clearance, acrossMm, outline, pins, arms, bridges, web, rings: taut.rings, anchorPins, pinStretch };
+  if (isFramed(spec)) {
+    const tips = anchorPins.filter((a) => a.kind === 'point').map((a) => a.tip);
+    out.armRound = ai;
+    out.frame = tips.map((a, i) => ({ a, b: tips[(i + 1) % tips.length] }));
+  }
+  return out;
 }
 
 const cm = (mm: number) => `${(mm / 10).toFixed(1)} cm`;
@@ -290,7 +312,7 @@ const cm = (mm: number) => `${(mm / 10).toFixed(1)} cm`;
 /** The read-out: body flat, web, clearance, blocked shape. */
 export function judge(spec: SnowflakeSpec, plan: SnowPlan, shape: BlockedShape, rounds: SnowRound[], params: ParamSet): SnowCheck {
   const items: SnowCheckItem[] = [];
-  const body = rounds.filter((r) => r.kind !== 'arms');
+  const body = rounds.filter((r) => r.kind !== 'arms' && r.kind !== 'frame');
   const bad = body.filter((r) => r.class !== 'flat');
   items.push(bad.length
     ? { id: 'body', ok: false, text: `${bad[0].message} The body has to lie flat before the arms are added.` }
@@ -319,6 +341,15 @@ export function judge(spec: SnowflakeSpec, plan: SnowPlan, shape: BlockedShape, 
   if (ratio >= 1.35 && sane) items.push({ id: 'shape', ok: true, text: `Blocks to a crisp ${spec.points}-pointed star: tip radius ${cm(shape.tipR)}, valley radius ${cm(shape.valleyR)}.` });
   else items.push({ id: 'shape', ok: false, text: `The points barely stand out (tips at ${cm(shape.tipR)}, valleys at ${cm(shape.valleyR)}): it will block round, like a flower — lengthen the arms or deepen the valleys.` });
 
+  if (plan.frame) {
+    const f = plan.frame;
+    const fix = frameChains(f.gapMm, params);
+    items.push(f.ratio < BRIDGE_TIGHT && f.chains !== fix
+      ? { id: 'frame', ok: false, text: `The outer round is too short (ch ${f.chains} from tip to tip over ${f.gapMm.toFixed(0)} mm): it pulls the tips in — use ch ${fix}.` }
+      : f.ratio > 1.5 || (f.ratio > 1.05 && f.chains > fix)
+      ? { id: 'frame', ok: false, text: `The outer round is slack (ch ${f.chains} from tip to tip over ${f.gapMm.toFixed(0)} mm, ×${f.ratio.toFixed(2)}): it will sag between the tips — use ch ${fix}.` }
+      : { id: 'frame', ok: true, text: `The outer round joins the tips with ch ${f.chains} over ${f.gapMm.toFixed(0)} mm (×${f.ratio.toFixed(2)}): a straight frame when pinned.` });
+  }
   const ok = items.every((i) => i.ok);
   const summary = ok
     ? `Blocks to a crisp star: tip radius ${cm(shape.tipR)}, valley radius ${cm(shape.valleyR)}, ${what} clear each other by ${c >= 10 ? Math.round(c) : c.toFixed(1)} mm.`

@@ -34,6 +34,7 @@ import type { Anchor, Graph } from '../graph';
 import { borderLists, type Entry } from '../graph/targets';
 import { cornerGroups, detectPolygon } from '../flatness/corners';
 import { dcos, dsin, npMean } from './detmath';
+import { c2cTilesSim } from './c2c';
 
 export type OutlineKind = 'foundation' | 'row' | 'border' | 'polygon' | 'polybase' | 'halfbase' | 'half';
 type P2 = [number, number];
@@ -378,22 +379,38 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
   let K = 0;
 
   // ---------------- rows (N8) ----------------
-  const rowPiece = nR >= 2 && g.rounds[0].kind === 'foundation' && g.rounds[1].kind === 'row';
+  // a row piece: rows on a foundation round, or (N8a) a first row begun on its own chains ("Row 1:
+  // ch 21, dc in 9th ch from hook, …"; not corner-to-corner tiles, N23): its chains up to the last
+  // one worked into are the foundation, the rest of the round is Row 1
+  const plainCh = (i: number) => g.nodes[i].type === 'ch' && !g.nodes[i].countsAs && !g.nodes[i].role;
+  let own = -1;
+  if (nR >= 1 && g.rounds[0].kind === 'row' && !g.pieces?.length && !c2cTilesSim(g)) {
+    const ids0 = roundIds(g, 0);
+    let hi0 = -1;
+    for (const i of ids0) {
+      if (plainCh(i)) continue;
+      for (const a of g.nodes[i].into) if ('node' in a && !a.part && a.node < i && g.nodes[a.node].round === 0 && plainCh(a.node)) hi0 = Math.max(hi0, a.node);
+    }
+    if (hi0 >= 0 && ids0.every((i) => i > hi0 || plainCh(i)) && ids0.some((i) => i > hi0 && counts(g, i))) own = hi0;
+  }
+  const r1 = own >= 0 ? 0 : 1;
+  const rowIds = (r: number) => (r === 0 && own >= 0 ? roundIds(g, 0).filter((i) => i > own) : roundIds(g, r));
+  const rowPiece = own >= 0 || (nR >= 2 && g.rounds[0].kind === 'foundation' && g.rounds[1].kind === 'row');
   if (rowPiece) {
-    let last = 1;
+    let last = r1;
     while (last + 1 < nR && g.rounds[last + 1].kind === 'row') last++;
     // foundation span: the chains under the first row
     const worked: number[] = [];
-    for (const i of roundIds(g, 1)) {
+    for (const i of rowIds(r1)) {
       const nd = g.nodes[i];
       if (nd.type === 'ch' && !nd.countsAs) continue;
-      for (const a of nd.into) if ('node' in a && !a.part && g.nodes[a.node].round === 0 && g.nodes[a.node].type === 'ch' && !g.nodes[a.node].countsAs) worked.push(a.node);
+      for (const a of nd.into) if ('node' in a && !a.part && g.nodes[a.node].round === 0 && g.nodes[a.node].type === 'ch' && !g.nodes[a.node].countsAs && (own < 0 || a.node <= own)) worked.push(a.node);
     }
     if (!worked.length) return null;
     // a chain space in a row sits over the stitches it skips: each of its chains takes the row's
     // mean stitch width (the blanket library's convention: a ch-1 sp in moss or mesh is a column)
-    for (let r = 1; r <= last; r++) {
-      const ids = roundIds(g, r);
+    for (let r = r1; r <= last; r++) {
+      const ids = rowIds(r);
       const st = ids.filter((i) => counts(g, i));
       if (!st.length) continue;
       const wr = npMean(st.map((i) => wEff[i]));
@@ -403,44 +420,112 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
     const span: number[] = [];
     for (let i = lo; i <= hi; i++) if (g.nodes[i].type === 'ch') span.push(i);
     let C1 = 0;
-    for (const i of roundIds(g, 1)) C1 += out.c[i];
+    for (const i of rowIds(r1)) C1 += out.c[i];
     if (!(C1 > 0)) return null;
     const cs = C1 / span.length;
     span.forEach((i, k) => { out.c[i] = cs; set(i, cs * (k + 0.5), 0); });
     out.span = span;
-    out.roundKind[0] = 'foundation';
+    if (own < 0) out.roundKind[0] = 'foundation';
     let course = new Set(span);
     let f = 1, ybase = 0;
-    for (let r = 1; r <= last; r++) {
-      const ids = roundIds(g, r);
+    // N8b: a row worked only into chain spaces of the row below (an edging's scallops): each run of
+    // stitches in one space centred over it, a fan of 3 or more at least 1.5 × as long as its space
+    // as a circular arc over it (radius max(L/π, half the space), tops on the arc); the other nodes
+    // of the row linear in their course coordinate between them; the next row starts above the arcs
+    const spaceRow = (ids: number[], s: Float64Array, f: number, y0: number, hb: number): number => {
+      let top = y0 + hb;
+      const runs: { sp: number; ids: number[] }[] = [];
+      for (const i of ids) {
+        if (!counts(g, i)) continue;
+        const a = g.nodes[i].into.find((x) => 'space' in x);
+        if (!a || !('space' in a)) continue;
+        const rl = runs[runs.length - 1];
+        if (rl && rl.sp === a.space && rl.ids[rl.ids.length - 1] === i - 1) rl.ids.push(i);
+        else runs.push({ sp: a.space, ids: [i] });
+      }
+      const done = new Set<number>();
+      for (const run of runs) {
+        const ch = (g.spaces[run.sp]?.chains ?? []).filter((c) => course.has(c));
+        if (!ch.length) continue;
+        const xa = Math.min(...ch.map((c) => out.qx[c] - 0.5 * out.c[c])), xb = Math.max(...ch.map((c) => out.qx[c] + 0.5 * out.c[c]));
+        const xm = 0.5 * (xa + xb), ym = npMean(ch.map((c) => out.qy[c]));
+        const i0 = run.ids[0];
+        let L = 0;
+        for (const i of run.ids) L += out.c[i];
+        const arc = run.ids.length >= 3 && L >= 1.5 * (xb - xa);
+        const R = Math.max(L / Math.PI, 0.5 * (xb - xa));
+        for (const i of run.ids) {
+          const u = s[i] - (s[i0] - 0.5 * out.c[i0]);
+          if (arc) {
+            const th = 0.5 * Math.PI + f * (0.5 * (L / R) - u / R);
+            set(i, xm + R * dcos(th), ym + R * dsin(th));
+          } else set(i, xm + f * (u - 0.5 * L), y0 + h[i]);
+          done.add(i);
+        }
+        if (arc) top = Math.max(top, ym + R);
+      }
+      const at = ids.filter((i) => done.has(i));
+      if (!at.length) return top;
+      for (const i of ids) {
+        if (!(out.c[i] > 0)) continue;
+        out.region[i] = 1;
+        if (done.has(i)) continue;
+        let p = -1, q = -1;
+        for (const j of at) { if (j < i) p = j; else if (q < 0) q = j; }
+        if (p >= 0 && q >= 0) {
+          const t = (s[i] - s[p]) / (s[q] - s[p]);
+          set(i, out.qx[p] + t * (out.qx[q] - out.qx[p]), y0 + hb);
+        } else {
+          const j = p >= 0 ? p : q;
+          set(i, out.qx[j] + f * (s[i] - s[j]), y0 + hb);
+        }
+      }
+      return top;
+    };
+    for (let r = r1; r <= last; r++) {
+      const ids = rowIds(r);
       const s = new Float64Array(n);
       let cum = 0;
       for (const i of ids) { s[i] = cum + 0.5 * out.c[i]; cum += out.c[i]; }
-      const pairs: [number, number][] = [];
+      // [stitch, anchor key, anchor x]: its legs into the row below; a row worked only into chain
+      // spaces of the row below (a hook-end loop, M4) stands each space on its chains' mean
+      const pairs: [number, number, number][] = [];
       for (const i of ids) {
         if (!counts(g, i)) continue;
         const seen = new Set<number>();
-        for (const a of g.nodes[i].into) if ('node' in a && !a.part && course.has(a.node) && !seen.has(a.node)) { seen.add(a.node); pairs.push([i, a.node]); }
+        for (const a of g.nodes[i].into) if ('node' in a && !a.part && course.has(a.node) && !seen.has(a.node)) { seen.add(a.node); pairs.push([i, a.node, out.qx[a.node]]); }
+      }
+      let viaSpace = false;
+      if (!pairs.length) {
+        viaSpace = true;
+        for (const i of ids) {
+          if (!counts(g, i)) continue;
+          const a = g.nodes[i].into.find((x) => 'space' in x);
+          const ch = a && 'space' in a ? (g.spaces[a.space]?.chains ?? []).filter((c) => course.has(c)) : [];
+          if (ch.length) pairs.push([i, npMean(ch), npMean(ch.map((c) => out.qx[c]))]);
+        }
       }
       if (!pairs.length) return null;
-      let tot = 0, prevA: number | null = null;
-      for (const i of ids) {
-        if (!counts(g, i)) continue;
-        const a0 = g.nodes[i].into.find((a) => 'node' in a && !a.part && course.has(a.node)) as { node: number } | undefined;
-        if (!a0) continue;
-        if (prevA !== null && prevA !== a0.node) tot += a0.node > prevA ? 1 : -1;
-        prevA = a0.node;
+      let tot = 0, prevA: number | null = null, prevI = -1;
+      for (const [i, key] of pairs) {
+        if (i === prevI) continue;
+        prevI = i;
+        if (prevA !== null && prevA !== key) tot += key > prevA ? 1 : -1;
+        prevA = key;
       }
       f = f * (tot < 0 ? -1 : 1);
-      const x0 = npMean(pairs.map(([i, p]) => out.qx[p] - f * s[i]));
+      const x0 = npMean(pairs.map(([i, , x]) => x - f * s[i]));
       const hb = hbar(r);
-      for (const i of ids) {
-        if (!(out.c[i] > 0)) continue;
-        set(i, x0 + f * s[i], ybase + (counts(g, i) ? h[i] : hb));
-        out.region[i] = 1;
+      if (viaSpace) ybase = spaceRow(ids, s, f, ybase, hb);
+      else {
+        for (const i of ids) {
+          if (!(out.c[i] > 0)) continue;
+          set(i, x0 + f * s[i], ybase + (counts(g, i) ? h[i] : hb));
+          out.region[i] = 1;
+        }
+        ybase += hb;
       }
       out.roundKind[r] = 'row';
-      ybase += hb;
       course = new Set(ids.filter((i) => out.c[i] > 0));
     }
     for (const i of span) out.region[i] = 1;
@@ -509,11 +594,15 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
     }
     return s.get(Number(key.slice(1)))!;
   };
-  const cs0 = keys0.map(centre);
+  // the corner centres in the base round's own (working) order: a turned first polygon round lists
+  // its corners the other way round (its vertices then run backwards, outlineRound's d = −1)
+  const csRaw = keys0.map(centre);
+  const cs0 = [csRaw[0], ...csRaw.slice(1).sort((x, y) => mod(x - csRaw[0], C) - mod(y - csRaw[0], C))];
   const Rc = C / (2 * nc * dsin(Math.PI / nc));
   const V: P2[] = [];
   for (let j = 0; j < nc; j++) {
-    const th = (2 * Math.PI * j) / nc;
+    // a square or an octagon stands on a side, as it is drawn and photographed (not on a corner)
+    const th = (2 * Math.PI * j) / nc + (nc % 4 === 0 ? Math.PI / nc : 0);
     V.push([Rc * dcos(th), Rc * dsin(th)]);
   }
   const O = makePoly(V);
@@ -772,7 +861,11 @@ export function polygonRuns(g: Graph, c: ArrayLike<number>, h?: ArrayLike<number
     corners.set(k, ks);
     last = k;
   }
-  if (last - first + 1 < POLY_MIN_RUN) return null;
+  // one cornered round on a squaring round (graded heights) that the pattern declares the polygon's
+  // first round (`shape-from:`): the squaring round made the corners, the round on it is the
+  // polygon's edge (not lace; undeclared, a graded round of petals is no squaring round)
+  const onSquaring = !!h && info.declared && last === first && first - 1 === info.from && first - 1 >= 1 && !evenHeights(g, first - 1, h);
+  if (last - first + 1 < POLY_MIN_RUN && !onSquaring) return null;
   return { first, last, n, corners };
 }
 

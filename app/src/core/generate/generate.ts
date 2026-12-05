@@ -15,14 +15,15 @@
  * Then the text is compiled with the real compiler and checked with the real analyzeFlatness;
  * what the result reports (per-round e and class) comes from those, not from the predictor.
  */
-import { compilePattern } from '../notation';
+import { compilePattern, generatedNotation2 } from '../notation';
 import { analyzeFlatness } from '../flatness';
 import { simConfig, stitchParam, type ParamSet } from '../params';
 import type { Pattern } from '../graph';
 import { estimateYarn } from '../yarn';
 import { countAnnotation, picotCount, sectorEntries, writeRound } from './emit';
 import { MOTIFS, spaceSlots, type Candidate, type MotifCtx } from './motifs';
-import { predictRound, startState, type FlatState, type Prediction } from './predict';
+import { predictCandidate, type Hist } from './motifkit';
+import { startState, type FlatState, type Prediction } from './predict';
 import type {
   DoilySpec, Entry, GeneratedRound, GenerateResult, Height, Iface, MotifId, RoundParams, RoundSpec,
 } from './types';
@@ -135,6 +136,12 @@ export interface SolveOptions {
 export interface Plan { planned: Planned[]; warnings: string[]; ringChains: number; score: number; overrides: Map<number, number> }
 export type { Planned };
 
+/** A planned round as the history a later layer reads (motifkit `Hist`). */
+export const histOf = (p: Planned): Hist => ({
+  motif: p.motif, params: p.params, ops: p.cand.ops, entries: p.entries, reps: p.reps, rho: p.pred.rho, r: p.pred.r,
+  ...(p.span ? { step: p.step } : {}),
+});
+
 const missed = (p: Planned) => p.pred.cls !== (p.aim === 'cup' ? 'cup' : p.aim);
 
 /**
@@ -201,20 +208,20 @@ function planOnce(spec: DoilySpec, params: ParamSet, overrides: Map<number, numb
     offRounds && total - 1 - userIndex < offRounds && !auto ? (target.shape === 'ruffle' ? 'ruffle' : 'cup') : 'flat';
 
   /** Every candidate of a round, scored (lower is better). */
-  const scoreAll = (rs: RoundSpec, aim: GeneratedRound['aim'], ifc: Iface, st: FlatState, index: number, prev?: { motif: MotifId; params: RoundParams }, step = 0, span = 1): Scored[] => {
+  const scoreAll = (rs: RoundSpec, aim: GeneratedRound['aim'], ifc: Iface, st: FlatState, index: number, prev?: { motif: MotifId; params: RoundParams }, step = 0, span = 1, history?: Hist[]): Scored[] => {
     const n = reps;
     const ctx: MotifCtx = {
       prev: ifc, repeats: n, index, heights, lacy, prevMotif: prev?.motif, prevParams: prev?.params, params,
       ...(spec.mode === 'mandala' ? { mandala: true, r: target.shape === 'flat' ? st.r : undefined } : {}),
       ...(span > 1 ? { step, span } : {}),
+      ...(history ? { history } : {}),
     };
     const out: Scored[] = [];
     const motif = MOTIFS[rs.motif];
     for (const c of motif.candidates(ctx, stepParams(rs.params, step))) {
       const entries = sectorEntries(c.ops);
       if (!entries.some((e) => e.kind === 'st')) continue;
-      const judged = motif.flatEntries ? motif.flatEntries(entries, c.ops) : entries;
-      const p = predictRound(judged, n, index === 0 ? startState(params, c.ringChains ?? 0) : st, params);
+      const p = predictCandidate(motif, ctx, c, entries, index === 0 ? startState(params, c.ringChains ?? 0) : st, params);
       let pref = 0;
       for (const [k, v] of Object.entries(rs.prefer ?? {})) if (k in c.params && c.params[k] !== v) pref += 1;
       out.push({ c, p, s: scoreOf(p, aim, amount) + 0.1 * (c.cost + pref), entries });
@@ -235,7 +242,8 @@ function planOnce(spec: DoilySpec, params: ParamSet, overrides: Map<number, numb
   const place = (rs: RoundSpec, auto: boolean, userIndex: number, autoReason?: GeneratedRound['autoReason'], step = 0, span = 1): boolean => {
     const aim = aimFor(userIndex, auto);
     const prev = planned[planned.length - 1];
-    const list = scoreAll(rs, aim, iface, state, planned.length, prev, step, span);
+    const history = planned.map(histOf);
+    const list = scoreAll(rs, aim, iface, state, planned.length, prev, step, span, history);
     if (!list.length) return false;
     // one-step lookahead: among the best few distinct candidates, rank by own score plus the best
     // score the next round can reach on top of it
@@ -252,7 +260,8 @@ function planOnce(spec: DoilySpec, params: ParamSet, overrides: Map<number, numb
         const ifc = ifaceOf(cand.entries);
         const tr = nxt.step === 0 ? transitionFor(nxt.rs.motif, ifc, spec.mode) : null;
         const look = tr ? { motif: tr } : nxt.rs;
-        const nl = scoreAll(look, tr ? 'flat' : nxt.aim, ifc, cand.p.next, planned.length + 1, { motif: rs.motif, params: cand.c.params }, tr ? 0 : nxt.step, tr ? 1 : nxt.span);
+        const h: Hist = { motif: rs.motif, params: cand.c.params, ops: cand.c.ops, entries: cand.entries, reps, rho: cand.p.rho, r: cand.p.r, ...(span > 1 ? { step } : {}) };
+        const nl = scoreAll(look, tr ? 'flat' : nxt.aim, ifc, cand.p.next, planned.length + 1, { motif: rs.motif, params: cand.c.params }, tr ? 0 : nxt.step, tr ? 1 : nxt.span, [...history, h]);
         comb += nl.length ? nl[0].s : 100;
       }
       ranked.push({ cand, comb });
@@ -288,6 +297,8 @@ function planOnce(spec: DoilySpec, params: ParamSet, overrides: Map<number, numb
     const rs = user[i];
     if (!MOTIFS[rs.motif]) { warnings.push(`Round ${i + 1}: unknown motif "${rs.motif}" — skipped.`); continue; }
     if (i > 0 && rs.motif === 'centre') { warnings.push(`Round ${i + 1}: a centre can only start the doily — skipped.`); continue; }
+    // a crab-stitch round walks the round below backwards and closes the edge (notation 3.14)
+    if (rs.motif === 'crab' && (i === 0 || i < limit - 1)) { warnings.push(`Round ${i + 1}: a crab-stitch edge can only be the last round — skipped.`); continue; }
     if (rs.double && i > 0) {
       const half = planned.length ? halveEntries(iface.entries) : null;
       if (!half) warnings.push(`Round ${i + 1}: the round below does not split into two equal halves per repeat, so the repeats cannot be doubled here (give it 2, 4… groups per repeat first).`);
@@ -381,6 +392,7 @@ export function generateDoily(spec: DoilySpec, params: ParamSet, hooks: WriteHoo
     const body = writeRound({
       sector: p.cand.ops, repeats: p.reps, terms, prevLead: p.prevLead,
       ring: i === 0 ? { chains: ringChains } : undefined, fastenOff: i === planned.length - 1,
+      ...(p.cand.round?.turn ? { turn: true } : {}), ...(p.cand.round?.noJoin ? { noJoin: true } : {}),
     });
     const count = countAnnotation(p.entries, p.reps, terms, picotCount(p.cand.ops));
     const key = hooks.roundColor?.(i);
@@ -388,7 +400,10 @@ export function generateDoily(spec: DoilySpec, params: ParamSet, hooks: WriteHoo
     if (key !== undefined) colorNow = key;
     roundLines.push(`${label}: ${body}. ${count}`);
   });
-  const text = [...lines, ...roundLines].join('\n') + '\n';
+  // notation 2 (notation.md 3.3): the same graph, `next st` after a join read as a crocheter reads it
+  const v2 = generatedNotation2([...lines, ...roundLines].join('\n') + '\n');
+  const text = v2.text;
+  for (let i = 0; i < roundLines.length; i++) roundLines[i] = v2.line(roundLines[i]);
 
   const compiled = compilePattern(text);
   const diagnostics = compiled.diagnostics
@@ -400,7 +415,8 @@ export function generateDoily(spec: DoilySpec, params: ParamSet, hooks: WriteHoo
 
   const rounds: GeneratedRound[] = planned.map((p, i) => {
     // a pointed round (points pinned out when blocking) is judged by the solver's own measure
-    const f = MOTIFS[p.motif].judge === 'pointed' ? undefined : flatness?.rounds[i];
+    const pointed = MOTIFS[p.motif].judge === 'pointed' && (MOTIFS[p.motif].judgeStep?.(p.step ?? 0) ?? true);
+    const f = pointed ? undefined : flatness?.rounds[i];
     const gr = pattern?.graph.rounds[i];
     return {
       number: i + 1, motif: p.motif, params: p.params, auto: p.auto || undefined, autoReason: p.autoReason, source: p.source,
@@ -408,7 +424,7 @@ export function generateDoily(spec: DoilySpec, params: ParamSet, hooks: WriteHoo
       class: f?.class ?? p.pred.cls, aim: p.aim, slackOnly: f?.slackOnly || undefined, afterBlocking: f?.afterBlocking || undefined,
       stitches: gr?.stitchCount ?? p.entries.filter((e) => e.kind === 'st').length * p.reps,
       spaces: p.entries.filter((e) => e.kind === 'sp').length * p.reps,
-      message: f?.message ?? (MOTIFS[p.motif].judge === 'pointed'
+      message: f?.message ?? (pointed
         ? `Rnd ${i + 1}: pointed round — the points are pinned out when blocking; judged by the chain between anchors (${p.pred.e >= 0 ? '+' : '−'}${Math.abs(Math.round(p.pred.e * 100))} %).`
         : ''),
       text: roundLines[i],
@@ -422,6 +438,8 @@ export function generateDoily(spec: DoilySpec, params: ParamSet, hooks: WriteHoo
       warnings.push(r.aim === 'flat'
         ? `${r.message} (closest the ${MOTIFS[r.motif].label.toLowerCase()} motif gets with these settings).`
         : `Rnd ${r.number} was meant to ${r.aim === 'ruffle' ? 'ruffle' : 'cup'} but is ${r.afterBlocking ? 'flat after blocking' : r.class}${r.class === 'flat' && r.aim === 'ruffle' ? ' — its extra fullness scallops the edge or sits in the chain loops; solid rounds ruffle' : ''}.`);
+    } else if (r.aim === 'flat' && r.slackOnly && MOTIFS[r.motif].looseOk?.(r.step ?? 0, r.params)) {
+      // long loops by design (behind petals, from tip to tip): nothing to warn about
     } else if (r.aim === 'flat' && (r.slackOnly || r.afterBlocking)) {
       warnings.push(`${r.message} (closest the ${MOTIFS[r.motif].label.toLowerCase()} motif gets with these settings).`);
     }

@@ -12,7 +12,7 @@
  *      cornered rounds), compile it, and check it with the real analyzeFlatness, detectPolygon and
  *      analyzeSymmetry; count the edge from the compiled graph.
  */
-import { compilePattern } from '../notation';
+import { compilePattern, generatedNotation2 } from '../notation';
 import { analyzeFlatness, type FlatnessReport } from '../flatness';
 import { guidedAccepts } from '../flatness/corners';
 import { analyzeSymmetry } from '../symmetry';
@@ -28,10 +28,13 @@ import { hookLabel } from '../amigurumi/rounds';
 import { DEFAULT_PALETTE, planColors } from './colors';
 import { type Tok } from './engine';
 import {
-  LAYERS, assignCorners, centreCandidates, centreFits, polygonCandidates, startCandidates, sectorIface, sidesOf, type Cand, type Ctx,
+  TRAVEL_RETRY,
+  LAYERS, MULTI_ROUND, assignCorners, centreCandidates, centreFits, doilySteps, polygonCandidates, startCandidates, sectorIface, sidesOf, type Cand, type Ctx,
 } from './layers';
+import { MOTIFS } from '../generate/motifs';
+import { predictCandidate, type Hist } from '../generate/motifkit';
 import { detectMirror, predictStep, roundFacts, shapeScore, startTrack, type RoundFacts, type RoundPrediction, type TrackState } from './predict';
-import { DEFAULT_REPEATS, type Height, type LayerKind, type LayerParams, type MotifLayer, type MotifSpec, type Stage } from './spec';
+import { DEFAULT_REPEATS, isRingStart, isSpaceStart, type Height, type LayerKind, type LayerParams, type MotifLayer, type MotifSpec, type Stage } from './spec';
 import { SIDES_OF, type MotifShapeKind, type MotifBand, type MotifColor, type MotifDesign, type MotifEdge, type MotifRoundInfo } from './types';
 
 export const MOTIF_SHAPES = ['triangle', 'square', 'pentagon', 'hexagon', 'octagon', 'circle'] as const;
@@ -56,6 +59,9 @@ export interface PlannedRound {
   base?: boolean;
   /** all candidates' best score (for the explainer) */
   score: number;
+  /** a layer of several rounds (rose, leaves): which of its rounds */
+  step?: number;
+  span?: number;
 }
 
 export interface MotifPlan {
@@ -98,15 +104,19 @@ export function scoreLayer(kind: LayerKind, fixed: LayerParams, o: SolveOpts): S
   const info = LAYERS[kind];
   const { ctx } = o;
   let cands: Cand[];
-  if (kind === 'granny-start' || kind === 'solid-start') cands = startCandidates(kind, ctx, fixed);
+  if (isRingStart(kind)) cands = startCandidates(kind, ctx, fixed);
   else if (info.stage === 'centre' || (ctx.n === 0)) cands = centreCandidates(kind, ctx, fixed);
   else cands = polygonCandidates(kind, ctx, fixed);
   const out: Scored[] = [];
+  const multi = MULTI_ROUND[kind];
   for (const cand of cands) {
     const facts = roundFacts(cand.round.nodes, ctx.P, cand.round.ring);
     const track = ctx.index === 0 ? startTrack(ctx.P, cand.round.ring ?? 0) : o.track;
     const poly = o.poly ? { ...o.poly, groupsOk: facts.cornerCount === o.poly.n, guided: { nodes: cand.round.nodes } } : undefined;
-    const pred = predictStep(facts, track, ctx.P, poly);
+    // rounds worked into earlier rounds, petals and the other side of chains: the doily layer's own
+    // v0.4-lite prediction (the motif's node model sees only the round below)
+    const v03 = predictStep(facts, track, ctx.P, poly);
+    const pred = multi && cand.doily ? multiPrediction(multi, ctx, cand, track, v03) : v03;
     // the checker should see the round's corners (guided detection, from the shape: header) —
     // except on a plain round of an alternate-round scheme, which has none by design
     const unseen = !!pred.guided && !pred.guided.found && !cand.plainRound;
@@ -137,7 +147,33 @@ export function motifScore(pred: RoundPrediction, cand: Cand, info: (typeof LAYE
   return s + cand.cost + dev + pref;
 }
 
-export type Step = { kind: LayerKind; params: LayerParams; prefer?: LayerParams; source: number; auto?: boolean; autoReason?: string };
+/**
+ * A centre round of a rose / leaf layer: its verdict the way the doily designer predicts it (v0.4.1:
+ * petals scallop, leaves are points, loops behind are worked into an earlier round), its radii the
+ * v0.3 track (`v03`) — the polygon rule judges the rounds after it on that track.
+ */
+function multiPrediction(id: 'rose' | 'leaves', ctx: Ctx, cand: Cand, track: TrackState, v03: RoundPrediction): RoundPrediction {
+  const d = cand.doily!;
+  const dctx = { prev: sectorIface(ctx.prev, ctx.m), repeats: ctx.m, index: ctx.index, heights: ctx.heights, lacy: ctx.lacy, params: ctx.P, ...doilySteps(ctx) };
+  const motif = MOTIFS[id];
+  const pr = predictCandidate(motif, dctx as Parameters<typeof predictCandidate>[1], { params: cand.params, ops: d.ops, cost: cand.cost }, d.entries, { k: track.k, r: track.rPrev }, ctx.P);
+  const tol = tolOf();
+  const loose = pr.cls === 'flat' && Math.abs(pr.e) > tol && !motif.looseOk?.(ctx.step ?? 0, cand.params);
+  return { ...v03, e: pr.e, eMin: pr.eMin, eMax: pr.eMax, cls: pr.cls, loose, tol, off: 0, next: { ...v03.next, off: v03.next.rPrev - pr.r } };
+}
+
+export type Step = { kind: LayerKind; params: LayerParams; prefer?: LayerParams; source: number; auto?: boolean; autoReason?: string; step?: number; span?: number };
+
+/** A rose / leaf layer as its rounds (one step each). */
+function stepsOf(step: Step): Step[] {
+  const id = MULTI_ROUND[step.kind];
+  if (!id) return [step];
+  // leaves: their tips joined (the polygon works into those chains); a rose: no loops behind the last
+  // tier, so the shaping round works into the petals' stitches (loops there are too few to square)
+  const fixed = id === 'leaves' ? { join: 1, ...step.params } : { back: 0, ...step.params };
+  const span = MOTIFS[id].span?.(fixed) ?? 1;
+  return Array.from({ length: span }, (_, j) => ({ ...step, params: fixed, step: j, span }));
+}
 
 /** The rounds to make: the user's layers with the transitions they need. */
 function expand(spec: MotifSpec, n: number, warnings: string[]): Step[] {
@@ -148,24 +184,26 @@ function expand(spec: MotifSpec, n: number, warnings: string[]): Step[] {
   layers.forEach((l, i) => {
     const info = LAYERS[l.kind];
     if (!info) { warnings.push(`Layer ${i + 1}: unknown kind "${l.kind}" — skipped.`); return; }
+    // a crab-stitch round walks the round below backwards and closes the edge (notation 3.14)
+    if (l.kind === 'edge-crab' && i < layers.length - 1) { warnings.push(`Layer ${i + 1} (${info.label}) can only be the last round — skipped.`); return; }
     const step: Step = { kind: l.kind, params: l.params ?? {}, source: i };
     if (n === 0) {
       if (!info.circle) { warnings.push(`Layer ${i + 1} (${info.label}) makes corners — a circle has none, so it was skipped.`); return; }
-      out.push(step);
+      out.push(...stepsOf(step));
       return;
     }
     if (!info.polygon) { warnings.push(`Layer ${i + 1} (${info.label}) is for circles only — skipped.`); return; }
     if (info.stage === 'centre') {
       if (phase === 'poly') { warnings.push(`Layer ${i + 1} (${info.label}) is a centre round: it cannot follow the corners (it would work round a circle) — skipped.`); return; }
       hasCentre = true;
-      out.push(step);
+      out.push(...stepsOf(step));
       return;
     }
     if (info.stage === 'shape') {
       if (phase === 'poly') { warnings.push(`Layer ${i + 1} (${info.label}): the motif already has its corners — skipped.`); return; }
-      if ((l.kind === 'granny-start' || l.kind === 'solid-start') && hasCentre) {
+      if (isRingStart(l.kind) && hasCentre) {
         out.push({ ...step, kind: 'shape-granny', params: {}, auto: true, autoReason: `${info.label} starts in the ring; after a centre the corners come from a shaping round` });
-      } else if (!(l.kind === 'granny-start' || l.kind === 'solid-start') && !hasCentre) {
+      } else if (!isRingStart(l.kind) && !hasCentre) {
         out.push({ kind: 'ring', params: { st: 'dc' }, source: i, auto: true, autoReason: 'the shaping round needs a centre to work into' });
         out.push(step);
       } else out.push(step);
@@ -221,7 +259,7 @@ export class Planner {
   }
 
   /** Context and polygon mode for a round of `kind` on the current list. */
-  context(kind: LayerKind): { ctx: Ctx; poly?: { n: number; base?: boolean }; shaping: boolean } {
+  context(kind: LayerKind, s?: Pick<Step, 'step' | 'span'>): { ctx: Ctx; poly?: { n: number; base?: boolean }; shaping: boolean } {
     const info = LAYERS[kind];
     const n = this.n;
     const isPolyRound = n > 0 && info.stage !== 'centre';
@@ -229,12 +267,21 @@ export class Planner {
     const prev = shaping ? assignCorners(this.list, this.m, n) : this.list;
     const firstPoly = isPolyRound && (this.polyFrom < 0 || this.polyFrom >= this.rounds.length);
     const ctx: Ctx = { prev, n: isPolyRound ? n : 0, m: this.m, P: this.P, heights: this.heights, lacy: this.lacy, index: this.rounds.length, prevStage: this.stage, firstPoly };
-    return { ctx, poly: isPolyRound ? { n, base: kind === 'granny-start' || undefined } : undefined, shaping };
+    if (s?.span) Object.assign(ctx, { step: s.step ?? 0, span: s.span, history: this.history() });
+    return { ctx, poly: isPolyRound ? { n, base: isSpaceStart(kind) || undefined } : undefined, shaping };
+  }
+
+  /** The rounds so far as the doily layers read them (multi-round layers work into earlier rounds). */
+  history(): Hist[] {
+    return this.rounds.map((r) => ({
+      motif: (MULTI_ROUND[r.kind] ?? r.kind) as Hist['motif'], params: r.cand.params, ops: r.cand.doily?.ops ?? [], entries: r.cand.doily?.entries ?? [],
+      reps: this.m, rho: r.pred.rho, r: r.pred.r, ...(r.step !== undefined ? { step: r.step } : {}),
+    }));
   }
 
   /** All candidates of a step on the current list, scored. */
   candidates(s: Step): Scored[] {
-    const { ctx, poly } = this.context(s.kind);
+    const { ctx, poly } = this.context(s.kind, s);
     return scoreLayer(s.kind, s.params, { ctx, track: this.track, poly, prefer: s.prefer });
   }
 
@@ -244,19 +291,35 @@ export class Planner {
     const list2 = this.candidates(s);
     if (!list2.length) return false;
     const best = list2[Math.min(pickIndex, list2.length - 1)];
-    const { ctx } = this.context(s.kind);
+    const { ctx } = this.context(s.kind, s);
     const index = this.rounds.length;
     this.rounds.push({
       kind: s.kind, stage: info.stage, source: s.source, auto: s.auto, autoReason: s.autoReason, params: best.cand.params, cand: best.cand,
       prev: ctx.prev, facts: best.facts, pred: best.pred, before: index === 0 ? startTrack(this.P, best.cand.round.ring ?? 0) : this.track,
-      poly: best.pred.shape === 'polygon', base: s.kind === 'granny-start' && best.pred.shape === 'polygon', score: best.score,
+      poly: best.pred.shape === 'polygon', base: isSpaceStart(s.kind) && best.pred.shape === 'polygon', score: best.score,
+      ...(s.span ? { step: s.step ?? 0, span: s.span } : {}),
     });
-    if (s.kind === 'granny-start' || s.kind === 'solid-start') this.polyFrom = index + 1;
+    if (isRingStart(s.kind)) this.polyFrom = index + 1;
     else if (ctx.n > 0 && this.polyFrom < 0) this.polyFrom = index;
     this.list = best.cand.round.next;
     this.track = best.pred.next;
+    if (s.span && (s.step ?? 0) === s.span - 1) this.retrack();
     this.stage = info.stage;
     return true;
+  }
+
+  /**
+   * After the last round of a rose / leaf layer: the v0.3 radii the checker's polygon rule will use
+   * from the compiled rounds (the node model cannot follow stitches worked into earlier rounds or
+   * along the other side of a chain), keeping the v0.4.1 radius the next circle round is judged on.
+   */
+  retrack() {
+    const text = `params: ${this.P.id}\n` + this.rounds.map((r, i) => roundText(r, i, i === this.rounds.length - 1, this.rounds)).join('\n') + '\n';
+    const g = compilePattern(text).pattern?.graph;
+    const f = g ? analyzeFlatness(g, this.P).rounds[this.rounds.length - 1] : undefined;
+    if (!f || !(f.r > 0)) return;
+    const r04 = this.track.rPrev - (this.track.off ?? 0);
+    this.track = { ...this.track, rPrev: f.r, rhoPrev: f.rho, cPrev: f.c, off: f.r - r04 };
   }
 
   /** Place a step with the transitions a centre layer needs (ring, loops, a straightening round). */
@@ -311,7 +374,12 @@ export class Planner {
 export function planMotif(spec: MotifSpec, P: ParamSet, opts: { steps?: Step[] } = {}): MotifPlan {
   const pl = new Planner(spec, P);
   const steps = opts.steps ?? expand(spec, pl.n, pl.warnings);
-  for (const s of steps) pl.add(s);
+  // a rose / leaf layer that cannot start here is left out whole (its later rounds work into its first)
+  let dropped = -2;
+  for (const s of steps) {
+    if (s.span && s.source === dropped) continue;
+    if (!pl.add(s) && s.span) dropped = s.source;
+  }
   return pl.finalize();
 }
 
@@ -321,9 +389,11 @@ function repredict(rounds: PlannedRound[], P: ParamSet, from: number, n: number)
   rounds.forEach((r0, i) => {
     const r = { ...r0 };
     rounds[i] = r;
-    const base = from === 1 && i === 0 && r.kind === 'granny-start';
+    const base = from === 1 && i === 0 && isSpaceStart(r.kind);
     const poly = from >= 0 && (i >= from || base) ? { n, base, groupsOk: r.facts.cornerCount === n } : undefined;
     r.before = track;
+    // a rose / leaf round keeps its own (doily) circle prediction
+    if (r.span && !poly && r0.pred.shape === 'circle') { track = r.pred.next; return; }
     r.pred = predictStep(r.facts, track, P, poly);
     r.poly = r.pred.shape === 'polygon';
     track = r.pred.next;
@@ -433,11 +503,22 @@ export function defaultMotifTitle(spec: MotifSpec, plan?: MotifPlan): string {
  * replaces the expanded layer list (used by the target solver).
  */
 export function designMotif(spec: MotifSpec, params: ParamSet, opts: { steps?: Step[]; skipTarget?: boolean } = {}): DesignResult & { target?: TargetResult } {
-  if (!opts.skipTarget && spec.target && (spec.target.stitchesPerSide || spec.target.sideMm || spec.target.acrossMm)) {
-    return solveTarget(spec, params);
-  }
-  const plan = planMotif(spec, params, { steps: opts.steps });
-  return finishDesign(spec, params, plan);
+  const build = (): DesignResult & { target?: TargetResult } => {
+    if (!opts.skipTarget && spec.target && (spec.target.stitchesPerSide || spec.target.sideMm || spec.target.acrossMm)) {
+      return solveTarget(spec, params);
+    }
+    const plan = planMotif(spec, params, { steps: opts.steps });
+    return finishDesign(spec, params, plan);
+  };
+  const first = build();
+  if (!first.extras.diagnostics.length || TRAVEL_RETRY.on) return first;
+  // the text did not compile cleanly: a second pass with the travel retry (a round that started one
+  // space early leaves entries unworked; buildPolyRound slip-stitches over every entry instead). Kept
+  // only when it compiles with fewer problems, so a design that compiled cleanly never changes.
+  TRAVEL_RETRY.on = true;
+  let second: (DesignResult & { target?: TargetResult }) | undefined;
+  try { second = build(); } finally { TRAVEL_RETRY.on = false; }
+  return second && second.extras.diagnostics.length < first.extras.diagnostics.length ? second : first;
 }
 
 function finishDesign(spec: MotifSpec, params: ParamSet, plan: MotifPlan, extraWarnings: string[] = []): DesignResult {
@@ -476,7 +557,10 @@ function finishDesign(spec: MotifSpec, params: ParamSet, plan: MotifPlan, extraW
   const starts = new Set(multi ? colorRuns(colorOf).map((r) => r.from) : []);
   const written = roundLines.map((l, i) => (starts.has(i) ? l.replace(/^Rnd (\d+):/, `Rnd $1 (${colorOf[i]}):`) : l));
   lines.push(...written);
-  let text = lines.join('\n') + '\n';
+  // notation 2 (notation.md 3.3): the same graph, `next st` after a join read as a crocheter reads it
+  const v2 = generatedNotation2(lines.join('\n') + '\n');
+  let text = v2.text;
+  for (let i = 0; i < written.length; i++) written[i] = v2.line(written[i]);
 
   // ---- compile and check
   const compiled = compilePattern(text);
@@ -627,7 +711,8 @@ export function solveTarget(spec: MotifSpec, P: ParamSet): DesignResult & { targ
   const body = hasEdge ? base.slice(0, -1) : base;
   const edgeStep: Step = hasEdge ? lastStep : { kind: 'edge', params: {}, source: -1, auto: true, autoReason: 'added to reach the size' };
   // body rounds that may be repeated or left out: the outer body layers (not the centre / shaping)
-  const bodyIdx = body.map((s, i) => (LAYERS[s.kind].stage === 'body' || (n === 0 && i > 0) ? i : -1)).filter((i) => i >= 0);
+  // (never part of a rose / leaf layer: its rounds belong together)
+  const bodyIdx = body.map((s, i) => (!s.span && (LAYERS[s.kind].stage === 'body' || (n === 0 && i > 0)) ? i : -1)).filter((i) => i >= 0);
   const repeatStep: Step = bodyIdx.length ? { ...body[bodyIdx[bodyIdx.length - 1]], source: -1, auto: true, autoReason: 'repeated to reach the size' } : { kind: n ? 'solid' : 'band', params: {}, source: -1, auto: true, autoReason: 'added to reach the size' };
   const locked = (i: number) => body[i].source >= 0 && !!spec.layers[body[i].source]?.locked;
   const wantSide = t.sideMm ?? (t.acrossMm && n ? t.acrossMm * Math.tan(Math.PI / n) : undefined);

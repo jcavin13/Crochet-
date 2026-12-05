@@ -246,13 +246,144 @@ throughout)` / `(… throughout)`; `puff st`, `slip st`, `N-dc bobble`, `magic l
 47. **`last picot` / `Nth last ch-N sp`** (no `of it`): looked up backwards among this round's
     picot nodes / closed chain spaces. Excluded from `itemsUsePicots`, so target lists are as before.
     Previously `last <unit>` without `of it` was `E_SYNTAX`; it still is for other units.
-48. **Between two stitches (K6, deferred).** "1 sl-st between 3rd and 4th d", "d between 5th and 6th
-    t" put the hook into the gap between two stitches of the round below. Anchors are `{node}` /
-    `{space}` with `part` side | base: none names a gap, and two anchors (`into: [a, b]`) mean two
-    legs (a decrease). A clean fit needs a new part, e.g. `{node: a, part: "gap"}` = the gap after
-    stitch `a` in its round's working order (between `a` and the next stitch target), written
-    `sl st between next 2 sts` (consumes the first, the second stays next) or `sl st between 3rd
-    and 4th sts of next group` style counting. Every consumer (chart placement, the yarn model and
-    simulation, the lab's network export) would have to place a gap anchor half-way between the two
-    stitches; those modules are outside the notation package, so the form is deferred: the
-    transcription keeps the stitch-after-the-gap placement (half a stitch off).
+48. **Between two stitches (K6, resolved by 49).** Formerly deferred: `{node: a, part: "gap"}` was
+    rejected because many consumers read `!a.part` as "top of node a" and would misplace or drop a
+    new part value. See 49 for the form adopted.
+49. **Gap anchors: `{node: a, between: b}`.** An optional field on a node anchor, not a new part, so
+    a consumer that ignores it still sees an ordinary anchor on a real stitch (`a`) and places the
+    leg half a stitch off instead of crashing. Checked read-only on k6 repro graphs: chart layout +
+    SVG, sim `buildNetwork` + `simulate`, flatness, counter `buildSteps`, yarn `estimateYarn` and the
+    lab's `build_network` give results identical to the same graph with `between` stripped.
+    Canonical order: `a` precedes `b` in their round's working order; at the join (`a` the last
+    stitch, `b` the first) the compiler detects the wrap as "a counting node lies between the two
+    ids". `between next 2 sts` = take (passes nothing, uses up the first; the second stays next);
+    `between Nth and N+1th <unit>` = N − 1 takes without `lastUsed`, then the N-th. The stitch after
+    must be the very next stitch-or-space entry (picots and slip-stitch entries passed over).
+    Not in border rounds (perimeter/corner cursors have no simple neighbour notion).
+    For full placement, chart and sim should place a gap leg at the midpoint of the tops of `a` and
+    `b` (course position a + 1/2); symmetry's `Leg` would need a half-position flag (the mirror
+    centre of a gap leg is `pos(a) + pos(b) + 1`, not `2·pos(a)`), otherwise e.g. Clark's coaster
+    Rnd 6 is read as worked into stitch 3 and keeps C11 instead of D11 (a scratch copy of
+    symmetry with exactly that change gives D11 for Clark and D8 for the gap_flower example).
+50. **`last st` / `last <stname>` / `top of last dc` (L2).** Looked up backwards among this round's
+    nodes like `last picot` (47): `st` = any counting node, a stitch name via `entryMatches`, `sl st`
+    any slip stitch. `top of` before a `last` place sets `top` on the AST (printer round-trip only).
+    Excluded from `itemsUsePicots` / `itemsUseSlsts` so the target lists stay as before.
+51. **Slip stitches as targets (L1).** `itemsUseSlsts` (a place whose unit is `sl st`, outside
+    `last`) turns on `slst` entries for that round's lists via `buildTargetsWithSlsts`. Eligible:
+    no `joinAt`, not a seam, every anchor outside the slip stitch's own round (so joins, ring joins,
+    picot closures and travel back into the round are not targets). The exported `Entry` type and
+    `buildTargets` are unchanged (other modules narrow `Entry` exhaustively); the wider
+    `TargetEntry` is internal to the compiler. `W_UNWORKED` counts trailing slst entries only in a
+    round that actually took one.
+52. **Counting chain over a loop round (L3).** A counting turning chain whose round just finished
+    left no stitch target (only spaces) stands on `yarnBase` (the join slst of that round, else this
+    round's last leading slst) — before, it was `E_NO_TARGET`. Not applied inside `of Rnd N`.
+53. **trtr / qtr (item 5).** New types in `stitches.json` (tch 6 / 7; UK `qtr`/`quadtr` → trtr,
+    `quintr` → qtr), `stitch_params.json` (height = dtr + one / two tr→dtr steps, width = dtr's),
+    `yarn_defaults.json` (b = 2 + 2k/(k+1), events = 3 + 2k for k yarn-overs). All nominal
+    extrapolations, not measurements. The app's yarn model and the lab now read tch and the
+    simple-stitch list from the shared tables instead of their own copies.
+54. **Reverse sc rounds (3.14, B1).** `rsc` (US `rsc`/`reverse sc`, UK `rdc`/`reverse dc`, both
+    `crab st`/`crab stitch`; the AST keeps the spelling as `alias` for the printer). `scanReverse`
+    looks at a round's items before it is compiled: any `rsc` makes the round reversed. Internally
+    the compiler runs it as a turned round (`c.turned = true`: the cursor walks the reversed list,
+    the same code path), but the `Round` record says `turned: false, reversed: true` (the key is
+    written only when true, after `turned`, so older graphs are byte-identical). A round with no
+    previous round in its piece (a project border) reverses its start list. The perimeter round
+    (3.9) keeps its list. `targets.ts borderLists` treats `reversed` like `turned` for the corner
+    lists of the next border round (only for later consumers; nothing may be worked onto it yet).
+55. **Reverse sc errors.** All `E_SYNTAX`, checked once at the round start (`checkReverse`): a
+    round worked onto a reversed round (and that round is not compiled further), a counting
+    forward stitch in a reversed round (sl st, ch, joins and picots are fine), `turn` in it (then
+    `compileTurn` does nothing more), the previous round ending in `turn`, a leading `do not turn`
+    in a turned non-reversed round (rows: "rows are turned automatically"), a trailing `do not
+    turn` followed by a turned round. `do not turn` / `don't turn` / `without turning` is a
+    `noTurn` item: no nodes (counter `NO_NODES`), printed back as written.
+56. **Counting turning chain that is a space (C2C, 3.14).** `CountsAs.counts.space`: the counts-as
+    note takes `, sp`, `and sp`, `+ ch-3 sp`, `, ch-3 sp`, `space` (tried before and after the
+    `ch m` extra-chain branch, so `+ ch-3 sp` is not read as extra chains). With `space`,
+    `compileChain` adds a `chsp` over exactly the chains of that item (still `role: tch`, last one
+    `countsAs`). The validator's "space lists a turning chain" `G_SPACE` is waived when all the
+    space's chains are tch and the last counts.
+57. **Skipped-chain note (C2C increase tile).** `Nth ch from hook (skipped ch count as X[, sp])`
+    on the place (`skipped` on the fromHook AST place). The N−1 skipped chains become `tch`, the
+    top one `countsAs: X` with `into: [{node: the chain worked into}]` (the stitch it stands on),
+    plus a `chsp` with `sp`. Only for a chain made in this round (`E_SYNTAX` for a foundation chain
+    of an earlier round: its round would get the counting node) and not already tch or a space.
+    `describeNode` adds ", ch-N sp" to a tch that is also a space: "ch 3 (counts as dc, ch-3 sp)".
+58. **The other side of this round's own chain (3.13, leaves worked up both sides in one round).**
+    `fromHook` on a run made in this round sets `RoundState.hookRun` (the run's chains, base to tip;
+    a new run worked back from the hook replaces it and resets its cursor `ownSide`). From then on,
+    `otherSideRound` returns this round for an `other side of …` place or skip without `of Rnd N`;
+    the cursor walks `hookRun` from its base and runs out at its tip (`E_NO_CHAIN`). Before that (and
+    in rounds without `… ch from hook`) nothing changed: the round just finished. In a round whose
+    items use `… ch from hook` (`usesHook`), an unqualified other-side request never gates `*…*
+    around` (`reqRemaining` false). Not an earlier round: `usedEarlier` is not set. Every committed
+    `.cro` compiles to the same graph and diagnostics as before (checked by hash).
+59. **Skipped-chain note, extended (3.4, NOTATION_FEEDBACK M3b/M4).** The AST note is now
+    `SkippedNote { type?, space?, extraCh? }`. `(skipped ch count as X, ch m)`: of the N−1 skipped
+    chains (made order) the first N−1−m−h stay plain (foundation chains under the first mesh), the
+    next h = `tch(X)` are `tch` (top `countsAs: X`, `into` the last plain one, else the chain worked
+    into), the last m (nearest the hook) are a `chsp`. Parser: N−1 < m+h and `ch m` with `sp` are
+    `E_SYNTAX`. `(skipped ch form a [ch-N] sp)` / `(skipped ch as sp)` / `… loop`: no `type`, the
+    chains are one `chsp`, no role, no count. `ChainRun.skipNote` stops `closeRun` (and the
+    closed-foundation branch of `fromHook`) from marking those chains `tch` again; a second note on
+    the same run is `E_SYNTAX`. The printer writes `(skipped ch form a sp)` for the space form.
+    Existing `(…, sp)` / plain forms compile as before (hash-checked).
+60. **Counting chain on a foundation chain (3.4, M3a).** `compileChain`: when no target was used,
+    no ring applies, the round below left no stitch / base / row-end target and `foundationRun()`
+    is an unaddressed plain chain run, the counting chain stands on its last chain (marked
+    addressed, pushed on `chainsWorked`) and the chain cursor walks the rest from the hook. Was
+    `E_NO_TARGET`, so no earlier pattern changes.
+61. **`same st as join` in a turned joined round (3.5, M5).** The parser keeps `asJoin: true` on a
+    `same` place written `as join` / `as sl st` / `as ss` (printer: `same st as join`). In the
+    compiler only `startAtJoin()` reads it: when `same` has nothing to repeat yet (`lastUsed`
+    undefined) in a turned `Rnd` (not a row, reversed, perimeter or corner list, not inside
+    `of Rnd N`) with nothing used, and the round below is `joined` with a slip stitch into a node,
+    the target list is rotated so that node's entry comes first (cyclic; the rest stays in the
+    turned order). `same st` without the words is unchanged.
+62. **Leg lists (3.6, M6).** `StitchItem.legs: LegItem[]` (a `{kind: 'leg', n, target}` or a
+    `SkipItem`), parsed after a `tog` / `cluster` name with no target when `(` is followed by
+    `N leg(s)`, `leg in` or `in`/`into`; legs must add up to the spec's n and the list must start
+    and end with a leg (`E_SYNTAX`). `compileLegs` resolves each leg in order (`N legs in next st`
+    repeats the single slot; `N legs in next N sts` takes N slots; other counts are `E_SYNTAX`),
+    skips via `compileSkip`, and pushes one node with all the anchors; a cluster keeps
+    `tag: 'cluster'` only when every leg names the same place (`G_CLUSTER`). `requests()` expands
+    the legs so `*…* around` gates on them.
+63. **Rows not turned (3.14, M7).** `compileRound`: a row after a row (`autoTurn`) that has a
+    leading `do not turn` (`scanReverse.leadingNoTurn`) or follows a trailing one (`noTurnNext`)
+    is compiled with `turned = false` (list in made order, `Round.turned` false, not `reversed`),
+    so `checkReverse` no longer errors there; rounds keep the old errors. `perimeterTargets`
+    (targets.ts) decides each row end's side by counting the turned rows above it (`same(k)`)
+    instead of the parity `(lastRow − k) % 2`; identical when every row is turned.
+
+## Notation 2 (notation.md 3.3.1; docs/decisions.md 48)
+
+64. **Version header.** `notation: 2` sets `PatternAst.version = 2` (parser.ts, `KNOWN_HEADERS`;
+    other values than 1/2 are `E_SYNTAX`; it is filtered out of the `W_UNKNOWN_HEADER` known-key
+    list so notation-1 diagnostics are byte-identical). Not in `meta`; the printer keeps the header
+    line. A project's definition compilers inherit the version (project/compile.ts).
+65. **Rotation.** `compileRound`: when `version === 2`, the round below is joined and not a
+    perimeter, `joinEntry` finds J (the anchor of the closing slip stitch, if it is an entry of the
+    list) and the list becomes `[after J …, J]`; `hookJoin` / `joinLast` are set. `atHook()` (used
+    by `same` on a non-space unit, the counting chain's base, `between same st and next st`) moves J
+    to the front if nothing has been used yet. `compileTurn` keeps J last. Turned lists already end
+    with J (no-op). Earlier-round lists (3.13) are not rotated.
+66. **Border lists.** `sideLimit` starts at the cursor in notation 2 (a corner at the cursor ends
+    the side), at cursor + 1 in notation 1.
+67. **W_UNWORKED.** Notation 2: when only J is left and the entry before it is a space the round
+    worked into, nothing is reported (J is passed over on the way to that space).
+68. **Converter** (convert.ts). `toNotation2` compiles the notation-1 text with `hookProbe`
+    (graph/compile.ts `HookEvent`: the first use of J per round — `same`, `tch` or a `take` that
+    consumed / passed it — with the item path, leg and `slots`), rewrites those items textually,
+    adds `skip`-before-join tails only for rounds whose per-round diagnostics would change, and
+    verifies (graph without `src` + sorted diagnostics + `W_SHAPE`). Probe compiles lift the node cap
+    20× so generated king-size blankets convert. `generatedNotation2` (verify off; the hash proof is
+    the test) is what the generators call, with a line map for their per-round texts.
+    A peeled repeat writes its first copy out (`*A* xN` → `A', *A* x(N−1)`); a bracket without a
+    place loses its brackets on the peeled copy, and a remaining `x1` is written out plainly.
+69. **Assist** (assist/consume.ts `leadsOnJoin`, `roundConsumption`). A notation-2 round that opens
+    with `same st` works the join stitch, one target more than `consumption` counts; and its first
+    repeat is often written out before the repeat. Re-balancing a later round counts those peeled
+    copies toward the symmetry order and in the note (`×24 → ×12` for `…, *…* x23`).

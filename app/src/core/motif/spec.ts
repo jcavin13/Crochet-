@@ -13,12 +13,25 @@ export type Stage = 'centre' | 'shape' | 'body' | 'edge';
 export type LayerKind =
   // centre: circle rounds with m-fold symmetry (the doily motif library)
   | 'ring' | 'band' | 'spokes' | 'wheel' | 'clusters' | 'bobbles' | 'puffs' | 'popcorns' | 'petals' | 'loops' | 'starburst' | 'flower'
+  // centre layers of several rounds (notation 3.13: worked into earlier rounds, the other side of chains)
+  | 'rose' | 'leaves'
   // shaping: circle → polygon, or a polygon straight from the ring
   | 'granny-start' | 'solid-start' | 'shape-granny' | 'shape-graded' | 'shape-pins' | 'shape-clusters'
+  // design elements, round three: a tall-stitch cross from the ring (Kerzman's No. I Square)
+  | 'cross-start'
   // polygon body
   | 'granny' | 'solid' | 'ridge' | 'crunch' | 'moss' | 'mesh' | 'vstitch' | 'shells' | 'cluster-row' | 'puff-row' | 'bobble-row' | 'lace'
+  // round three: turned ridge / plain rounds, mesh borders with wide corners, popcorn rows with popcorn corners
+  | 'turned' | 'mesh-border' | 'popcorn-row'
   // edge (last round; also used round a circle)
-  | 'edge' | 'edge-granny' | 'edge-picot' | 'edge-shell';
+  | 'edge' | 'edge-granny' | 'edge-picot' | 'edge-shell' | 'edge-crab'
+  // round three: a loop fringe and picot scallops (the doily designer's elements)
+  | 'edge-fringe' | 'edge-scallop';
+
+/** A start that makes the corners in the ring (round 1 is already the polygon). */
+export const isRingStart = (k: LayerKind | string) => k === 'granny-start' || k === 'solid-start' || k === 'cross-start';
+/** A ring start whose corners are chain spaces (the polygon's corners start as spaces, granny-like). */
+export const isSpaceStart = (k: LayerKind | string) => k === 'granny-start' || k === 'cross-start';
 
 export type ParamValue = number | string;
 export type LayerParams = Record<string, ParamValue>;

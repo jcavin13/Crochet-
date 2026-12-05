@@ -9,12 +9,12 @@ import type { Diagnostic, DiagnosticCode, Severity, Terms } from '../graph/types
 import type {
   BorderAst, PieceDefAst, ProjectAst, ProjectSection,
   BaseType, ChainItem, ColorItem, CountAnn, CountPart, CountUnit, CountsAs, Extent, GroupItem, HeaderAst, Item,
-  LoopModAst, PaletteEntry, PatternAst, Place, RepeatItem, RoundAst, RoundLabel, SkipItem, Span, StitchItem, StitchSpec,
+  LegItem, LoopModAst, PaletteEntry, PatternAst, Place, RepeatItem, RoundAst, RoundLabel, SkipItem, SkippedNote, Span, StitchItem, StitchSpec,
   Target, Times, Unit,
 } from './ast';
 import { colorLabel, COLOR_KEY_RE, paletteKey, parsePalette, parseShape, parseShapeFrom } from './headers';
 import { matchHeader, matchLabel, stripComment, tokenize, type Token } from './lexer';
-import { baseFromWord, unknownStitchHint } from './vocab';
+import { baseFromWord, tchHeight, unknownStitchHint } from './vocab';
 import { JOIN_METHOD_WORDS, matchProjectLine, parseJoinMethod, StepParser } from './project';
 
 export interface ParseResult {
@@ -24,7 +24,13 @@ export interface ParseResult {
 
 export const KNOWN_HEADERS = new Set([
   'title', 'terms', 'yarn', 'hook', 'source', 'license', 'author', 'year', 'notes', 'params', 'colors', 'shape', 'shape-from',
+  'notation',
 ]);
+
+/** The notation versions a file may declare with `notation: N` (notation.md 1). */
+export const NOTATION_VERSIONS = [1, 2] as const;
+/** The version new patterns are written in (editor templates, generators). */
+export const CURRENT_NOTATION = 2;
 
 interface Chunk {
   label: RoundLabel;
@@ -160,7 +166,13 @@ export function parse(text: string): ParseResult {
   let palette: PaletteEntry[] | undefined;
   const hasShape = headers.some((h) => h.key === 'shape');
   let joinHeader: ProjectAst['join'];
+  let version: 2 | undefined;
   for (const h of headers) {
+    if (h.key === 'notation') {
+      const v = h.value.trim();
+      if (v === '2') version = 2;
+      else if (v !== '1') add('error', 'E_SYNTAX', `notation must be 1 or 2 but found "${h.value}" — "notation: 2" reads "next st" after a join as the stitch after the join stitch (notation.md 3.3); without the header a file is notation 1.`, h.span);
+    }
     if (h.key === 'terms') {
       const v = h.value.trim().toUpperCase();
       if (v === 'US' || v === 'UK') terms = v;
@@ -184,7 +196,7 @@ export function parse(text: string): ParseResult {
       else if (!hasShape) add('warning', 'W_SHAPE', `shape-from says where the polygon starts but there is no "shape:" header — add e.g. "shape: square".`, h.span);
     } else if (!KNOWN_HEADERS.has(h.key)) {
       add('warning', 'W_UNKNOWN_HEADER',
-        `unknown header "${h.key}" — kept in meta.extra. Known headers: ${[...KNOWN_HEADERS].join(', ')}.`, h.span);
+        `unknown header "${h.key}" — kept in meta.extra. Known headers: ${[...KNOWN_HEADERS].filter((k) => k !== 'notation').join(', ')}.`, h.span);
     }
   }
   // headers inside a piece definition (spec/project.md 3): shape, shape-from, colors (additions), notes
@@ -254,6 +266,7 @@ export function parse(text: string): ParseResult {
 
   const ast: PatternAst = { headers, terms, rounds };
   if (palette) ast.palette = palette;
+  if (version) ast.version = version;
   if (project) {
     // make / seam / assembly lines, in file order among the pieces and borders
     const parsed: { at: number; sec: ProjectSection }[] = [];
@@ -316,7 +329,7 @@ interface Ctx {
 }
 
 const SEPS = new Set([',', ';', '.']);
-const PREPS = new Set(['in', 'into', 'around', 'on', 'over']);
+const PREPS = new Set(['in', 'into', 'around', 'on', 'over', 'between']);
 const SPACE_WORDS = new Set(['sp', 'sps', 'space', 'spaces', 'lp', 'lps', 'loop', 'loops']);
 const ST_WORDS = new Set(['st', 'sts', 'stitch', 'stitches']);
 const CH_WORDS = new Set(['ch', 'chs', 'chain', 'chains']);
@@ -547,6 +560,8 @@ class RoundParser {
     if (/^(shell|shells)$/.test(s)) return { kind: 'group', group: 'shell' };
     if (/^(v-?\s?sts?|vsts?|v-stitch(es)?|vs)$/.test(s)) return { kind: 'group', group: 'v' };
     if (/^(sl st|sl sts|slip sts?)$/.test(s)) return { kind: 'type', type: 'slst' };
+    // reverse sc (notation.md 3.14)
+    if (this.terms === 'US' ? /^(rsc|rscs|reverse sc|reverse scs|crab sts?|crab stitch(es)?)$/.test(s) : /^(rdc|rdcs|reverse dc|reverse dcs|crab sts?|crab stitch(es)?)$/.test(s)) return { kind: 'type', type: 'rsc' };
     if (CH_WORDS.has(s)) return { kind: 'type', type: 'ch' };
     if (ts.length === 1) {
       const w = ts[0].low;
@@ -642,6 +657,29 @@ class RoundParser {
         case 'turn':
           this.i++;
           return { kind: 'turn', span: this.tokSpan(t) };
+        // `do not turn` / `don't turn` / `without turning` (notation.md 3.14)
+        case 'do':
+          if (this.isWord(n1, 'not') && this.isWord(this.peek(2), 'turn')) {
+            const start = this.i;
+            this.i += 3;
+            return { kind: 'noTurn', form: 'do not', span: this.spanFrom(start) };
+          }
+          break;
+        case "don't":
+        case 'dont':
+          if (this.isWord(n1, 'turn')) {
+            const start = this.i;
+            this.i += 2;
+            return { kind: 'noTurn', form: "don't", span: this.spanFrom(start) };
+          }
+          break;
+        case 'without':
+          if (this.isWord(n1, 'turning')) {
+            const start = this.i;
+            this.i += 2;
+            return { kind: 'noTurn', form: 'without', span: this.spanFrom(start) };
+          }
+          break;
         case 'fo':
           this.i++;
           return { kind: 'fasten', span: this.tokSpan(t) };
@@ -795,7 +833,7 @@ class RoundParser {
       }
     }
     if (this.isPunct(this.peek(), '(') && this.isWord(this.peek(1), 'counts', 'does', 'count')) {
-      item.countsAs = this.parseCountsAs();
+      item.countsAs = this.parseCountsAs(n);
       if (item.countsAs.kind === 'counts') {
         const extra = item.countsAs.extraCh ?? 0;
         if (n - extra < 1) {
@@ -809,7 +847,7 @@ class RoundParser {
     return item;
   }
 
-  private parseCountsAs(): CountsAs {
+  private parseCountsAs(n: number): CountsAs {
     const open = this.peek()!;
     this.i++; // (
     let res: CountsAs;
@@ -839,13 +877,27 @@ class RoundParser {
       this.i++;
       res = { kind: 'counts', type: b as BaseType };
       if (first) res.first = true;
-      if ((this.isPunct(this.peek(), ',', '+') || this.isWord(this.peek(), 'and', 'plus')) && this.isWord(this.peek(1), 'ch', 'chain')) {
+      // `(counts as dc, sp)`: the turning chain is also a chain space (corner-to-corner, 3.14)
+      let sp = this.trySpaceTail();
+      if (!sp && (this.isPunct(this.peek(), ',', '+') || this.isWord(this.peek(), 'and', 'plus')) && this.isWord(this.peek(1), 'ch', 'chain')) {
         this.i += 2;
         if (this.isPunct(this.peek(), '-')) this.i++;
         const nt = this.peek();
         if (!this.isInt(nt)) this.fail('the number of chains, as in "(counts as dc, ch 2)"');
         res.extraCh = nt!.value!;
         this.i++;
+      }
+      sp ??= this.trySpaceTail();
+      if (sp) {
+        if (res.extraCh) {
+          this.err('E_SYNTAX', `"counts as ${st!.text}, ch ${res.extraCh}" and "sp" together — a counting turning chain that is also a space is written "ch ${n} (counts as ${st!.text}, sp)".`, sp.span);
+          throw new ParseError();
+        }
+        if (sp.len !== undefined && sp.len !== n) {
+          this.err('E_SYNTAX', `"ch ${n} (counts as ${st!.text}, ch-${sp.len} sp)" — the note names a ch-${sp.len} sp but the instruction makes ${n} chain${n === 1 ? '' : 's'}; write "(counts as ${st!.text}, sp)".`, sp.span);
+          throw new ParseError();
+        }
+        res.space = true;
       }
       // tolerated filler: "here and throughout", "throughout"
       if (this.isWord(this.peek(), 'here')) {
@@ -859,6 +911,123 @@ class RoundParser {
         throw new ParseError();
       }
       this.fail('")" to close the counts-as note');
+    }
+    this.i++;
+    return res;
+  }
+
+  /**
+   * `, sp` / `and sp` / `+ ch-3 sp` / `, ch-3 space` at the cursor (counts-as notes, 3.14): consumed
+   * when present. `len`: the N of `ch-N sp`.
+   */
+  private trySpaceTail(): { len?: number; span: Span } | undefined {
+    if (!(this.isPunct(this.peek(), ',', '+') || this.isWord(this.peek(), 'and', 'plus'))) return undefined;
+    let k = 1;
+    let len: number | undefined;
+    if (this.isWord(this.peek(k), 'ch', 'chain')) {
+      k++;
+      if (this.isPunct(this.peek(k), '-')) k++;
+      if (!this.isInt(this.peek(k))) return undefined;
+      len = this.peek(k)!.value!;
+      k++;
+    }
+    if (!this.isWord(this.peek(k), 'sp', 'space')) return undefined;
+    const start = this.i + 1;
+    this.i += k + 1;
+    return { len, span: this.spanFrom(start) };
+  }
+
+  /**
+   * A note on the chains skipped at the hook end, after `Nth ch from hook` (notation.md 3.4, 3.14):
+   *  - `(skipped ch count as dc)` — a counting turning chain; `, sp` makes it also a chain space
+   *    (the ch-3 sp of a corner-to-corner tile);
+   *  - `(skipped ch count as dc, ch 2)` — from the hook, a 2-chain space (the first filet mesh),
+   *    then the counting turning chain (as tall as the stitch), then any chains left over as
+   *    foundation chains it stands on;
+   *  - `(skipped ch form a ch-4 sp)` / `(skipped ch form a sp)` / `(skipped ch as sp)` — a chain
+   *    space that counts as no stitch (a hook-end loop).
+   */
+  private trySkippedNote(ord: number): SkippedNote | undefined {
+    if (!this.isPunct(this.peek(), '(') || !this.isWord(this.peek(1), 'skipped', 'sk')) return undefined;
+    const open = this.peek()!;
+    this.i += 2;
+    const example = `(skipped ch count as ${this.terms === 'US' ? 'dc' : 'tr'}, sp)`;
+    this.expectWord(`"ch" in "${example}"`, 'ch', 'chs', 'chain', 'chains');
+    const noSkip = (what: string) => {
+      if (ord >= 2) return;
+      this.err('E_SYNTAX', `"${ordinal(ord)} ch from hook" skips no chain — "(skipped ch ${what} …)" needs at least the 2nd ch from hook.`, this.tokSpan(open));
+      throw new ParseError();
+    };
+    const spLen = (len: number | undefined, span: Span) => {
+      if (len === undefined || len === ord - 1) return;
+      this.err('E_SYNTAX', `"${ordinal(ord)} ch from hook" skips ${ord - 1} chain${ord === 2 ? '' : 's'}, but the note names a ch-${len} sp.`, span);
+      throw new ParseError();
+    };
+    let res: SkippedNote;
+    if (this.isWord(this.peek(), 'form', 'forms', 'make', 'makes') || (this.isWord(this.peek(), 'as') && !this.isWord(this.peek(1), 'count', 'counts'))) {
+      // `form a ch-4 sp` / `as sp` (M4): a non-counting space
+      const verb = this.peek()!.low;
+      this.i++;
+      if (this.isWord(this.peek(), 'a', 'an', 'one')) this.i++;
+      const st = this.i;
+      let len: number | undefined;
+      if (this.isWord(this.peek(), 'ch', 'chain')) {
+        this.i++;
+        if (this.isPunct(this.peek(), '-')) this.i++;
+        if (!this.isInt(this.peek())) this.fail(`the space's chain count, as in "(skipped ch ${verb} a ch-${Math.max(1, ord - 1)} sp)"`);
+        len = this.peek()!.value!;
+        this.i++;
+      }
+      if (!this.isWord(this.peek(), 'sp', 'space', 'loop', 'lp')) this.fail(`"sp" in "(skipped ch ${verb} a ch-${Math.max(1, ord - 1)} sp)"`);
+      this.i++;
+      noSkip(verb);
+      spLen(len, this.spanFrom(st));
+      res = { space: true };
+    } else {
+      this.expectWord(`"count as" in "${example}"`, 'count', 'counts');
+      this.expectWord(`"as" in "${example}"`, 'as');
+      const st = this.peek();
+      const b = st && st.kind === 'word' ? baseFromWord(st.low, this.terms) : undefined;
+      if (!b || b === 'slst') this.fail(`a basic stitch after "count as", as in "${example}"`);
+      this.i++;
+      noSkip('count as');
+      res = { type: b as BaseType };
+      let sp = this.trySpaceTail();
+      // `, ch 2` (M3): the first chains from the hook are a space beside the turning chain
+      if (!sp && (this.isPunct(this.peek(), ',', '+') || this.isWord(this.peek(), 'and', 'plus')) && this.isWord(this.peek(1), 'ch', 'chain')) {
+        const at = this.i + 1;
+        this.i += 2;
+        if (this.isPunct(this.peek(), '-')) this.i++;
+        const nt = this.peek();
+        if (!this.isInt(nt)) this.fail('the number of chains, as in "(skipped ch count as dc, ch 2)"');
+        res.extraCh = nt!.value!;
+        this.i++;
+        if (res.extraCh < 1) {
+          this.err('E_SYNTAX', `"(skipped ch count as ${st!.text}, ch ${res.extraCh})" — expected at least 1 chain.`, this.spanFrom(at));
+          throw new ParseError();
+        }
+        const tall = tchHeight(b as BaseType);
+        if (res.extraCh + tall > ord - 1) {
+          this.err('E_SYNTAX', `"${ordinal(ord)} ch from hook" skips ${ord - 1} chain${ord === 2 ? '' : 's'}, too few for ${res.extraCh} chain${res.extraCh === 1 ? '' : 's'} of space and a ${tall}-chain turning chain counting as ${st!.text} — expected at least the ${ordinal(res.extraCh + tall + 1)} ch from hook.`, this.spanFrom(at));
+          throw new ParseError();
+        }
+        sp = this.trySpaceTail();
+        if (sp) {
+          this.err('E_SYNTAX', `"ch ${res.extraCh}" and "sp" together — the ${res.extraCh} chain${res.extraCh === 1 ? ' is' : 's are'} the space; write "(skipped ch count as ${st!.text}, ch ${res.extraCh})".`, sp.span);
+          throw new ParseError();
+        }
+      }
+      if (sp) {
+        spLen(sp.len, sp.span);
+        res.space = true;
+      }
+    }
+    if (!this.isPunct(this.peek(), ')')) {
+      if (!this.peek()) {
+        this.err('E_UNCLOSED_GROUP', `"(" opened here is never closed — expected ")" after the note.`, this.tokSpan(open));
+        throw new ParseError();
+      }
+      this.fail(`")" to close the note "${example}"`);
     }
     this.i++;
     return res;
@@ -971,6 +1140,12 @@ class RoundParser {
     // sl st
     if (w === 'sl' && this.isWord(t1, 'st')) return { spec: { kind: 'basic', type: 'slst' }, end: at + 2, name: text(at + 2) };
     if (w === 'slip' && this.isWord(t1, 'st', 'stitch')) return { spec: { kind: 'basic', type: 'slst' }, end: at + 2, name: text(at + 2) };
+    // reverse sc / crab stitch (notation.md 3.14): rsc, reverse sc, crab st(itch); UK rdc, reverse dc
+    if (w === (terms === 'US' ? 'rsc' : 'rdc')) return { spec: { kind: 'rsc' }, end: at + 1, name: t.text };
+    if (w === 'reverse' && this.isWord(t1, terms === 'US' ? 'sc' : 'dc')) return { spec: { kind: 'rsc', alias: 'reverse' }, end: at + 2, name: text(at + 2) };
+    if (w === 'crab' && this.isWord(t1, 'st', 'stitch')) {
+      return { spec: { kind: 'rsc', alias: t1!.low === 'st' ? 'crab st' : 'crab stitch' }, end: at + 2, name: text(at + 2) };
+    }
     const base = baseFromWord(w, terms);
     if (base) {
       if (base !== 'slst' && this.isWord(t1, 'inc')) return { spec: { kind: 'inc', base }, end: at + 2, name: text(at + 2) };
@@ -1104,6 +1279,11 @@ class RoundParser {
         return { kind: 'ringJoin', span: this.spanFrom(start) };
       }
     }
+    // a leg list (M6): "dc3tog (2 legs in next st, 1 leg in next st)"
+    let legs: LegItem[] | undefined;
+    if (!target && (spec.kind === 'tog' || spec.kind === 'cluster') && this.isPunct(this.peek(), '(') && this.startsLegList()) {
+      legs = this.parseLegList(spec.n, nm!.name);
+    }
     if (spec.kind === 'picot' && target) {
       this.err('E_SYNTAX', 'a picot is not worked into anything — it sits on the previous stitch; remove the target.', target.span);
       throw new ParseError();
@@ -1112,6 +1292,7 @@ class RoundParser {
     if (count !== undefined) item.count = count;
     if (loop) item.loop = loop;
     if (target) item.target = target;
+    if (legs) item.legs = legs;
     // "dc in next st x3": repeat of the item
     if (this.isWord(this.peek(), 'x') && this.isInt(this.peek(1))) {
       item.times = this.peek(1)!.value!;
@@ -1119,6 +1300,63 @@ class RoundParser {
     }
     item.span = this.spanFrom(start);
     return item;
+  }
+
+  /** After a decrease or cluster name: does the "(" at the cursor open a leg list (M6)? */
+  private startsLegList(): boolean {
+    const a = this.peek(1), b = this.peek(2);
+    if (this.isInt(a) && this.isWord(b, 'leg', 'legs')) return true;
+    if (this.isWord(a, 'leg') && this.isWord(b, ...PREPS)) return true;
+    return this.isWord(a, 'in', 'into') && !!b && !this.isPunct(b, ')');
+  }
+
+  /**
+   * `(2 legs in next st, 1 leg in next st)` / `(in next st, sk next 2 sts, in next st)` (M6): the
+   * places of a decrease's or cluster's legs, in working order. Called with the cursor on "(".
+   */
+  private parseLegList(n: number, name: string): LegItem[] {
+    const open = this.peek()!;
+    const start = this.i;
+    this.i++;
+    const legs: LegItem[] = [];
+    let total = 0;
+    for (;;) {
+      const t = this.peek();
+      if (!t) {
+        this.err('E_UNCLOSED_GROUP', `"(" opened here is never closed — expected ")" after the leg list.`, this.tokSpan(open));
+        throw new ParseError();
+      }
+      if (this.isWord(t, 'sk', 'skip', 'miss')) {
+        legs.push(this.parseSkip() as SkipItem);
+      } else {
+        const ls = this.i;
+        let k = 1;
+        if (this.isInt(t) && this.isWord(this.peek(1), 'leg', 'legs')) { k = t.value!; this.i += 2; }
+        else if (this.isWord(t, 'leg')) this.i++;
+        if (!this.isWord(this.peek(), ...PREPS) || this.isWord(this.peek(), 'between')) {
+          this.fail(`a leg's place, as in "${name} (2 legs in next st, 1 leg in next st)"`);
+        }
+        if (k < 1) {
+          this.err('E_SYNTAX', `"${k} legs" — expected at least 1.`, this.spanFrom(ls));
+          throw new ParseError();
+        }
+        const target = this.parseTarget(false);
+        legs.push({ kind: 'leg', n: k, target, span: this.spanFrom(ls) });
+        total += k;
+      }
+      if (this.isPunct(this.peek(), ',')) { this.i++; continue; }
+      if (this.isPunct(this.peek(), ')')) { this.i++; break; }
+      this.fail('"," or ")" in the leg list');
+    }
+    if (total !== n) {
+      this.err('E_SYNTAX', `"${name}" has ${n} legs but the leg list places ${total} — expected the legs to add up to ${n}.`, this.spanFrom(start));
+      throw new ParseError();
+    }
+    if (legs[0].kind === 'skip' || legs[legs.length - 1].kind === 'skip') {
+      this.err('E_SYNTAX', `a leg list starts and ends with a leg — write the skip outside it, as in "sk next st, ${name} (…)".`, this.spanFrom(start));
+      throw new ParseError();
+    }
+    return legs;
   }
 
   // ----- targets -------------------------------------------------------------------------------
@@ -1139,6 +1377,8 @@ class RoundParser {
     const start = this.i;
     const prep = this.peek()!.low as Target['prep'];
     this.i++;
+    // "sl st between next 2 sts", "dc between 3rd and 4th sc" (notation.md 3.13)
+    if (prep === 'between') return this.parseBetween(start);
     let loop = this.tryLoopMod();
     if (loop && this.isWord(this.peek(), 'of')) this.i++;
     if (this.isWord(this.peek(), 'post')) {
@@ -1206,9 +1446,71 @@ class RoundParser {
     return false;
   }
 
-  /** `last picot` / `2nd last ch-5 sp` without "of it": a picot or chain space of this round (3.13). */
+  /**
+   * `last picot` / `2nd last ch-5 sp` / `last dc` / `2nd last st` without "of it": a picot, chain
+   * space or stitch made earlier in this round (3.13).
+   */
   private lastHere(p: Extract<Place, { kind: 'last' }>): boolean {
-    return (p.unit.kind === 'picot' || p.unit.kind === 'space') && !this.isWord(this.peek(), 'of');
+    return lastUnitHere(p.unit) && !this.isWord(this.peek(), 'of');
+  }
+
+  /**
+   * After "between": `next 2 sts` / `3rd and 4th dc` [of Rnd N] — the gap between two stitches of
+   * the round worked into (notation.md 3.13). The cursor is just after "between".
+   */
+  private parseBetween(start: number): Target {
+    const t = this.peek();
+    let n: number;
+    let form: 'next' | 'ord' | 'same';
+    const ordAt = (k: number): number | undefined => {
+      const x = this.peek(k);
+      if (x?.kind === 'ordinal') return x.value;
+      return this.isWord(x, 'first') ? 1 : undefined;
+    };
+    if (this.isWord(t, 'next') && this.isInt(this.peek(1))) {
+      if (this.peek(1)!.value !== 2) {
+        this.err('E_SYNTAX', `"between next ${this.peek(1)!.value}" — a gap lies between two stitches; write "between next 2 sts" (or "between 3rd and 4th sts").`, this.spanOf(t!, this.peek(1)!));
+        throw new ParseError();
+      }
+      this.i += 2;
+      n = 1;
+      form = 'next';
+    } else if (this.isWord(t, 'same')) {
+      // "between same st and next st": the gap after the stitch just used — at the start of a
+      // round, the stitch the hook sits on (notation 2: the join stitch, notation.md 3.3, 3.13)
+      this.i++;
+      this.tryUnit();
+      if (!this.isWord(this.peek(), 'and') || !this.isWord(this.peek(1), 'next')) this.fail('"and next st" after "between same st"');
+      this.i += 2;
+      n = 1;
+      form = 'same';
+    } else if (ordAt(0) !== undefined && this.isWord(this.peek(1), 'and') && ordAt(2) !== undefined) {
+      const a = ordAt(0)!, b = ordAt(2)!;
+      if (b !== a + 1) {
+        this.err('E_SYNTAX', `"between ${ordinal(a)} and ${ordinal(b)}" — the two stitches must be next to each other, as in "between ${ordinal(a)} and ${ordinal(a + 1)} sts".`, this.spanOf(t!, this.peek(2)!));
+        throw new ParseError();
+      }
+      this.i += 3;
+      n = a;
+      form = 'ord';
+    } else {
+      this.fail('"next 2 sts" or "3rd and 4th sts" after "between"');
+    }
+    const u = this.tryUnit();
+    if (!u || !(u.kind === 'st' || (u.kind === 'stname' && u.type !== 'slst'))) {
+      this.fail('"sts" or a stitch name after "between …", as in "sl st between next 2 sts" or "dc between 3rd and 4th sc"');
+    }
+    const target: Target = { prep: 'between', place: { kind: 'between', n: n!, unit: u!, form: form! }, span: this.spanFrom(start) };
+    const ref = this.tryRoundRef();
+    if (ref) {
+      if (ref.kind === 'below') {
+        this.err('E_SYNTAX', `"between …" cannot go "${ref.n} ${ref.row ? 'rows' : 'rnds'} below" — name the round instead, as in "between next 2 sts of Rnd 1".`, ref.span);
+        throw new ParseError();
+      }
+      target.round = ref;
+    }
+    target.span = this.spanFrom(start);
+    return target;
   }
 
   /** Round words for "of Rnd 2" / "2 rnds below" (notation.md 3.13): true = rows, false = rounds. */
@@ -1279,13 +1581,15 @@ class RoundParser {
       this.i++;
       const u = this.tryUnit();
       if (!u) this.fail('"st", "sp" or "place" after "same"');
-      // filler: "same st as join", "same st as sl st"
+      // "same st as join", "same st as sl st": the stitch the join went into (at the start of a
+      // turned joined round, 3.5); elsewhere the same as "same st"
+      let asJoin = false;
       if (this.isWord(this.peek(), 'as')) {
-        if (this.isWord(this.peek(1), 'join', 'joining')) this.i += 2;
-        else if (this.isWord(this.peek(1), 'sl') && this.isWord(this.peek(2), 'st')) this.i += 3;
-        else if (this.isWord(this.peek(1), 'slst', 'ss')) this.i += 2;
+        if (this.isWord(this.peek(1), 'join', 'joining')) { this.i += 2; asJoin = true; }
+        else if (this.isWord(this.peek(1), 'sl') && this.isWord(this.peek(2), 'st')) { this.i += 3; asJoin = true; }
+        else if (this.isWord(this.peek(1), 'slst', 'ss')) { this.i += 2; asJoin = true; }
       }
-      return { kind: 'same', unit: u! };
+      return asJoin ? { kind: 'same', unit: u!, asJoin: true } : { kind: 'same', unit: u! };
     }
     if (this.isWord(t, 'first')) {
       this.i++;
@@ -1328,7 +1632,10 @@ class RoundParser {
       this.i++;
       if (this.isWord(this.peek(), 'ch', 'chain') && this.isWord(this.peek(1), 'from') && this.isWord(this.peek(2), 'hook')) {
         this.i += 3;
-        return { kind: 'fromHook', ordinal: ord };
+        const place: Place = { kind: 'fromHook', ordinal: ord };
+        const skipped = this.trySkippedNote(ord);
+        if (skipped) place.skipped = skipped;
+        return place;
       }
       // "3rd ch of next ch-5 sp" (notation.md 3.13)
       if (this.isWord(this.peek(), 'ch', 'chain') && this.isWord(this.peek(1), 'of')) {
@@ -1342,7 +1649,7 @@ class RoundParser {
       if (this.isWord(this.peek(), 'last')) {
         this.i++;
         const u = this.tryUnit();
-        if (!u || (u.kind !== 'picot' && u.kind !== 'space')) this.fail(`"picot" or "sp" after "${t!.text} last"`);
+        if (!u || !lastUnitHere(u)) this.fail(`"st", "picot", "sp" or a stitch name after "${t!.text} last"`);
         return { kind: 'last', unit: u!, back: ord };
       }
       // "3rd sp of it" (explicit joins, spec/project.md 3)
@@ -1376,6 +1683,12 @@ class RoundParser {
 
   private parseTopOf(): Place {
     const t = this.peek();
+    // "sl st in top of last dc" (a stitch made earlier in this round, notation.md 3.13)
+    if (this.isWord(t, 'last') || (t?.kind === 'ordinal' && this.isWord(this.peek(1), 'last'))) {
+      const p = this.parsePlace(false);
+      if (p.kind !== 'last' || (p.unit.kind !== 'st' && p.unit.kind !== 'stname')) this.fail('a stitch after "top of last", as in "sl st in top of last dc"');
+      return { ...(p as Extract<Place, { kind: 'last' }>), top: true };
+    }
     if (this.isWord(t, 'tch')) { this.i++; return { kind: 'topOf', what: 'tch' }; }
     if (this.isWord(t, 'turning', 'turn') && this.isWord(this.peek(1), 'ch', 'chain')) { this.i += 2; return { kind: 'topOf', what: 'tch' }; }
     if (this.isWord(t, 'beg', 'beginning', 'starting')) {
@@ -1637,4 +1950,9 @@ class RoundParser {
 function ordinal(n: number): string {
   const s = n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th';
   return `${n}${s}`;
+}
+
+/** Units `last …` takes without "of it" (a picot, chain space or stitch of this round, notation.md 3.13). */
+function lastUnitHere(u: Unit): boolean {
+  return u.kind === 'picot' || u.kind === 'space' || u.kind === 'st' || u.kind === 'stname';
 }

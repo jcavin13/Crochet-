@@ -16,7 +16,8 @@ export type RoundType =
   | 'plain'           // solid, no increase (or a decrease)
   | 'other';
 
-const SHORT = new Set(['sc', 'hdc', 'slst']);
+// reverse sc counts as sc (notation.md 3.14)
+const SHORT = new Set(['sc', 'rsc', 'hdc', 'slst']);
 
 export interface RoundFeatures {
   type: RoundType;

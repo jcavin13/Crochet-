@@ -30,12 +30,23 @@ export type Entry = (
   | { kind: 'join'; node: number }
   /** a picot, worked into as a target (notation.md 3.13); only in lists built `withPicots` */
   | { kind: 'picot'; node: number }
-) & {
+) & EntryMarks;
+
+interface EntryMarks {
   corner?: boolean;
   side?: number;
   /** an inward corner of an assembly's outline (also `corner`) */
   inner?: boolean;
-};
+}
+
+/**
+ * A slip stitch worked into something below its own round (not a join), as a target (`sc in next sl
+ * st of Rnd 3`, notation.md 3.13). Only the compiler's lists of a round that names slip stitches
+ * have such entries (`buildTargetsWithSlsts`); `Entry` (every other list) never does.
+ */
+export type SlstEntry = { kind: 'slst'; node: number } & EntryMarks;
+/** An entry of any target list the compiler walks. */
+export type TargetEntry = Entry | SlstEntry;
 
 /** Does this node count as a stitch (and so is a target for the next round)? (3.3 / 3.8) */
 export function nodeCounts(n: Node): boolean {
@@ -44,15 +55,35 @@ export function nodeCounts(n: Node): boolean {
 }
 
 /**
+ * Is slip stitch `n` of round `r` a target when a later round names slip stitches (`next sl st of
+ * Rnd 3`, notation.md 3.13)? Those worked into something below their own round are (a slip stitch
+ * into a point chain, travel slip stitches into the round below); joins and ring joins (anchored in
+ * their own round), join-as-you-go and sewn stitches are not.
+ */
+export function slstIsTarget(nodes: readonly Node[], spaces: readonly Space[], n: Node, r: number): boolean {
+  if (n.type !== 'slst' || n.joinAt !== undefined || n.tag === 'sewn' || !n.into.length) return false;
+  return n.into.every((a) => ('node' in a ? nodes[a.node] !== undefined && nodes[a.node].round !== r : spaces[a.space] !== undefined && spaces[a.space].round !== r));
+}
+
+/**
  * Target list of round `r` in that round's working order. `withPicots`: the round's picots are
  * targets too (a round that works into picots, notation.md 3.13); without it the list is as in v0.1.
  */
 export function buildTargets(nodes: readonly Node[], spaces: readonly Space[], r: number, first: number, last: number, withPicots = false): Entry[] {
-  const items: { pos: number; e: Entry }[] = [];
+  return buildTargetsWithSlsts(nodes, spaces, r, first, last, withPicots, false) as Entry[];
+}
+
+/**
+ * `buildTargets`, and with `withSlsts` the round's slip stitches worked into the round below as
+ * entries too (a round that works into a slip stitch, notation.md 3.13).
+ */
+export function buildTargetsWithSlsts(nodes: readonly Node[], spaces: readonly Space[], r: number, first: number, last: number, withPicots: boolean, withSlsts: boolean): TargetEntry[] {
+  const items: { pos: number; e: TargetEntry }[] = [];
   if (first >= 0) {
     for (let id = first; id <= last; id++) {
       if (nodeCounts(nodes[id])) items.push({ pos: id, e: { kind: 'stitch', node: id } });
       else if (withPicots && nodes[id].type === 'picot') items.push({ pos: id, e: { kind: 'picot', node: id } });
+      else if (withSlsts && slstIsTarget(nodes, spaces, nodes[id], r)) items.push({ pos: id, e: { kind: 'slst', node: id } });
     }
   }
   for (const s of spaces) {
@@ -73,7 +104,7 @@ export function targetsOfGraphRound(g: Graph, r: number): Entry[] {
  * Does entry `e` satisfy `unit`? Chain units match only the foundation-chain entries of a border
  * round (otherwise chains are addressed through the chain cursor, see compile.ts).
  */
-export function entryMatches(e: Entry, unit: Unit, nodes: readonly Node[], spaces: readonly Space[]): boolean {
+export function entryMatches(e: TargetEntry, unit: Unit, nodes: readonly Node[], spaces: readonly Space[]): boolean {
   switch (unit.kind) {
     case 'st':
     case 'any':
@@ -87,10 +118,12 @@ export function entryMatches(e: Entry, unit: Unit, nodes: readonly Node[], space
     case 'join':
       return e.kind === 'join';
     case 'all':
-      return e.kind !== 'picot';
+      return e.kind !== 'picot' && e.kind !== 'slst';
     case 'picot':
       return e.kind === 'picot' && (unit.chains === undefined || (nodes[e.node].chains ?? 3) === unit.chains);
     case 'stname': {
+      // slip stitches are entries of their own (only in lists built `withSlsts`)
+      if (unit.type === 'slst') return e.kind === 'slst';
       if (e.kind !== 'stitch') return false;
       const n = nodes[e.node];
       if (unit.type === 'cl') return n.tag === 'cluster';
@@ -106,7 +139,7 @@ export function entryMatches(e: Entry, unit: Unit, nodes: readonly Node[], space
 }
 
 /** The anchor a stitch worked into entry `e` gets. */
-export function entryAnchor(e: Entry): Anchor {
+export function entryAnchor(e: TargetEntry): Anchor {
   switch (e.kind) {
     case 'stitch': return { node: e.node };
     case 'space': return { space: e.space };
@@ -114,12 +147,13 @@ export function entryAnchor(e: Entry): Anchor {
     case 'base': return { node: e.node, part: 'base' };
     case 'join': return { node: e.node };
     case 'picot': return { node: e.node };
+    case 'slst': return { node: e.node };
   }
 }
 
-/** Identity of an anchor ("n12", "n12:side", "s3"). */
+/** Identity of an anchor ("n12", "n12:side", "n12~13" for the gap between 12 and 13, "s3"). */
 export function anchorId(a: Anchor): string {
-  return 'space' in a ? `s${a.space}` : a.part ? `n${a.node}:${a.part}` : `n${a.node}`;
+  return 'space' in a ? `s${a.space}` : a.part ? `n${a.node}:${a.part}` : a.between !== undefined ? `n${a.node}~${a.between}` : `n${a.node}`;
 }
 
 /* ---------------------------------------------------------------------------------------------
@@ -156,18 +190,25 @@ export function perimeterTargets(nodes: readonly Node[], spaces: readonly Space[
   let firstRow = lastRow;
   while (firstRow - 1 >= 0 && rounds[firstRow - 1].kind === 'row') firstRow--;
   const R = rounds[lastRow];
+  // does row k run the same way as the last row? Each turned row between flips the direction; a
+  // row worked without turning (`do not turn`, 3.14) does not (all rows turned: lastRow - k even)
+  const same = (k: number) => {
+    let flips = 0;
+    for (let r = k + 1; r <= lastRow; r++) if (rounds[r].turned) flips++;
+    return flips % 2 === 0;
+  };
   const top: Entry[] = buildTargets(nodes, spaces, lastRow, R.first, R.last).reverse().map((e) => ({ ...e, side: 0 }));
   const sideA: Entry[] = [];
   const sideB: Entry[] = [];
   for (let k = lastRow; k >= firstRow; k--) {
     const ed = edgesOf(nodes, rounds[k]);
     if (!ed) continue;
-    sideA.push({ kind: 'rowEnd', node: (lastRow - k) % 2 === 0 ? ed.start : ed.end, row: k, side: 1 });
+    sideA.push({ kind: 'rowEnd', node: same(k) ? ed.start : ed.end, row: k, side: 1 });
   }
   for (let k = firstRow; k <= lastRow; k++) {
     const ed = edgesOf(nodes, rounds[k]);
     if (!ed) continue;
-    sideB.push({ kind: 'rowEnd', node: (lastRow - k) % 2 === 0 ? ed.end : ed.start, row: k, side: 3 });
+    sideB.push({ kind: 'rowEnd', node: same(k) ? ed.end : ed.start, row: k, side: 3 });
   }
   // bottom: the stretch of foundation chain under the first row
   const bottom: Entry[] = [];
@@ -186,8 +227,8 @@ export function perimeterTargets(nodes: readonly Node[], spaces: readonly Space[
       // the first row was worked from worked[0] towards worked[last]
       const rowOrder = worked[0] > worked[worked.length - 1] ? ids.slice().reverse() : ids;
       const ed = edgesOf(nodes, R1);
-      // side 1 meets the bottom at the first row's start when (lastRow - firstRow) is even
-      const aHasStart = (lastRow - firstRow) % 2 === 0;
+      // side 1 meets the bottom at the first row's start when the first row runs as the last one
+      const aHasStart = same(firstRow);
       const order = ed && aHasStart ? rowOrder : rowOrder.slice().reverse();
       for (const id of order) bottom.push({ kind: 'base', node: id, side: 2 });
     }
@@ -261,7 +302,8 @@ export function borderLists(g: Graph): Map<number, Entry[]> {
       const inCorners = input.filter((e) => e.corner).map(entryAnchor);
       const inner = new Set(input.filter((e) => e.inner).map((e) => anchorId(entryAnchor(e))));
       list = cornerTargets(g.nodes, g.spaces, r - 1, prev, inCorners, inner.size ? inner : undefined, input);
-      if (R.turned) list = list.slice().reverse();
+      // a round of reverse sc walks its list backwards too, without turning (notation.md 3.14)
+      if (R.turned || R.reversed) list = list.slice().reverse();
     }
     if (list && list.some((e) => e.corner)) out.set(r, list);
   }

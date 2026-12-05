@@ -93,7 +93,12 @@ bands, and they are not verdicts. What v0.4 changes is `class`, `eMin`, `eMax`, 
   ("tr in 2nd ch of ring"), at the ring's radius. *v0.4.1:* a **picot** at its round's stitch-top
   radius (ρ of that round): a picot is a small loop closed at the top of the stitches, and a
   stitch worked through it sits there, not out on the round's chain loops (`loop4`). A stitch
-  joining a **point** sits out on the point (R5). The round's base is the mean over its stitches; ρ = base + h̄, need = 2πρ.
+  joining a **point** sits out on the point (R5). A stitch worked **between two stitches**
+  (`{node: a, between: b}`, notation.md 3.13) sits midway between them: on the outline of their round,
+  as a stitch into a would; on a point only when a and b are both on it, at the mean of their places;
+  following a scallop (R4) when either of them is a top inside it. Heights and widths of all stitch
+  types (trtr and qtr included) come from the shared table (`spec/stitch_params.json`).
+  The round's base is the mean over its stitches; ρ = base + h̄, need = 2πρ.
   A loop of chain length L over a gap d holds one stitch at the apex of a V (½√(L² − d²), the
   v0.3 rise); m ≥ 2 stitches spread along it hold it as a circular arc and sit at their mean
   height on that arc (`loopRise(L, d, m)` — docs/flatness_radius_note.md: 5 stitches on a ch-7
@@ -135,8 +140,16 @@ bands, and they are not verdicts. What v0.4 changes is `class`, `eMin`, `eMax`, 
   stitches** are part of the point when the round puts two or more on it — the second half of a
   leaf made in two rounds (Kerzman's leaf rosette Rnd 5/7, White's mat Rnd 4/6) or a round worked
   up one side of a point and down the other (Beeton's point star and cone star Rnd 4): radial, flat
-  by construction. **One** stitch on a point (a sc in each leaf's tip chain, Kerzman Rnd 8) joins it:
-  it is on the course, with its base out where it is worked into the point.
+  by construction. **One** stitch on a point (a sc in each leaf's tip, Kerzman Rnd 8) joins it:
+  it is on the course, with its base out where it is worked into the point. A **slip stitch** worked
+  onto a point (into one of its chains, either side, or on one of its stitches — the slip stitch at a
+  leaf's tip) takes the place of what it is worked into, so a later stitch worked into that slip
+  stitch ("1 s.c. in the cl.ch.st. which has been worked in the point", `sc in next sl st of Rnd 5`)
+  is out on the point too. So is a **chain space made on a point**: its chains made between two
+  nodes of the same round that are both on one point (the `ch 1` round a leaf's tip, between the
+  last stitch up one side and the slip stitch down the other) — a later stitch worked into that
+  space, or into one of its chains, sits at the mean place of those two nodes, not on the round's
+  chain loops at the course. (The space still counts among its own round's chain loops.)
 * **R6 — three outcomes.** `cup` if e_max < −tol (unchanged; no blocking band on the cup side —
   the teaching basket's Rnd 7 at −14 % and the sphere's Rnd 6 at −16 % must stay cups). On the
   full side: e_min ≤ tol **flat**; tol < e_min ≤ `block_tol` **flat after blocking**
@@ -327,7 +340,11 @@ bound is unchanged, and every other round (and every undeclared piece) reads exa
 * **squaring round** (circle-to-square: the first polygon round after two or more circle rounds):
   judged against the polygon it makes, P = 2·n·a·tan(π/n) with a = r_{k−1} + the *shortest* side
   stitch (the side's middle, where a graded squaring round has its sc); the rounds after it grow
-  from what it actually made (as the blanket studio does);
+  from what it actually made (as the blanket studio does); r_{k−1} is the v0.3 radius even when
+  the round below is a scalloped edge (R4) — the polygon rule does not read the scalloped
+  outline (issue F5: a rule from R4's grown length was tried and not adopted, no evidence
+  separates it from this one; docs/flatness_recalibration.md "F5"). The polygon rules are
+  app-only: the lab mirror implements the circle rule (F2);
 * **base round**: round 1 worked into a chain ring with exactly n chain spaces (a granny square's
   "(3 dc, ch 2) ×4 in ring") is judged against the n-gon from the centre, P = 2·n·ρ_1·tan(π/n);
 * loops: the chain spaces along the sides stand out like the circle rule's arc rise (chord

@@ -26,15 +26,16 @@
  *    then "suppressed": its target/count diagnostics are dropped because they would be cascades.
  */
 import type {
-  AlongItem, ChainItem, CountAnn, Extent, GroupItem, Item, JoinItem, PatternAst, Place, RepeatItem,
-  RoundAst, RoundRef, SkipItem, Span, StitchItem, StitchSpec, Target, Unit,
+  AlongItem, BaseType, ChainItem, CountAnn, Extent, GroupItem, Item, JoinItem, PatternAst, Place, RepeatItem,
+  RoundAst, RoundRef, SkipItem, SkippedNote, Span, StitchItem, StitchSpec, Target, Unit,
 } from '../notation/ast';
 import { compileProject } from '../project/compile';
 import { KNOWN_HEADERS } from '../notation/parser';
 import { parseShape, parseShapeFrom } from '../notation/headers';
-import { nameOf, skipWord } from '../notation/vocab';
+import { nameOf, skipWord, tchHeight } from '../notation/vocab';
 import {
-  anchorId, buildTargets, cornerTargets, entryAnchor, entryMatches, nodeCounts, perimeterTargets, unitNoun, type Entry,
+  anchorId, buildTargetsWithSlsts, cornerTargets, entryAnchor, entryMatches, nodeCounts, perimeterTargets, unitNoun,
+  type Entry as ListEntry, type TargetEntry as Entry,
 } from './targets';
 import type {
   Anchor, Diagnostic, DiagnosticCode, GroupKind, LoopMod, Meta, Node, Pattern, Round, RoundKind,
@@ -44,6 +45,35 @@ import type {
 export interface CompileOptions {
   /** Source text, stored as pattern.notation. */
   notation?: string;
+  /**
+   * Notation-1 files only (the converter `toNotation2`, notation/convert.ts): filled with how each
+   * round worked onto a joined round first uses the join stitch, so the converter knows what to
+   * rewrite for notation 2.
+   */
+  hookProbe?: HookEvent[];
+}
+
+/**
+ * How a round worked onto a joined round (notation 1) first meets the join stitch J (the stitch the
+ * hook sits on, notation.md 3.3): `same` — `same st` before any target; `tch` — the base of a
+ * counting chain; `take` — the first target taken off the list (`consumedJ`: it was J; `passedJ`:
+ * J was passed over to reach it). `path`: the items being compiled, outermost first.
+ */
+export interface HookEvent {
+  round: RoundAst;
+  kind: 'same' | 'tch' | 'take';
+  path: Item[];
+  /** the round walks the round below backwards (turned, reverse sc): J is the last entry */
+  turned: boolean;
+  /** J is the first entry of the list (the usual case for an unturned round) */
+  jFirst: boolean;
+  consumedJ?: boolean;
+  passedJ?: boolean;
+  asJoin?: boolean;
+  /** the place is in a leg list: that leg's index */
+  leg?: number;
+  /** an `each … across/around` place that took the join stitch: how many targets it took */
+  slots?: number;
 }
 
 export interface CompileResult {
@@ -77,6 +107,8 @@ interface ChainRun {
   closed: boolean;
   /** "Nth ch from hook" addressed this run: N-1 chains at the hook end are skipped. */
   hookSkip?: number;
+  /** the skipped hook-end chains carry a note (`(skipped ch …)`, 3.4/3.14) that set their roles */
+  skipNote?: boolean;
   /** some chain of this run was used as an anchor */
   addressed: boolean;
   fate?: 'tch' | 'plain' | 'chsp' | 'ring';
@@ -112,6 +144,8 @@ interface OtherSide {
   /** the chain run each entry belongs to */
   runOf: number[];
   pos: number;
+  /** the other side of this round's own chain, the one just worked back from the hook (3.13) */
+  own?: boolean;
 }
 
 interface RoundState {
@@ -157,16 +191,39 @@ interface RoundState {
   picots?: boolean;
   /** some picot was worked into (W_UNWORKED then counts the picots left) */
   workedPicot?: boolean;
+  /** the round works into slip stitches: its target lists include them (notation.md 3.13) */
+  slsts?: boolean;
+  /** some slip stitch was worked into (W_UNWORKED then counts the slip stitches left) */
+  workedSlst?: boolean;
   /** cursors into earlier rounds (`… of Rnd 2`, notation.md 3.13), by round index */
   earlier?: Map<number, EarlierCursor>;
   /** some target of an earlier round was worked into */
   usedEarlier?: boolean;
   /** cursors along the other side of earlier rounds' chains, by round index (3.13) */
   otherSide?: Map<number, OtherSide>;
+  /**
+   * The chain run of this round most recently worked back from the hook (its chains base to tip):
+   * `other side of …` without `of Rnd N` is its other side once there is one (3.13)
+   */
+  hookRun?: number[];
+  /** the cursor along the other side of `hookRun` */
+  ownSide?: OtherSide;
+  /** the round's items address a chain from the hook (`… ch from hook`): see reqRemaining */
+  usesHook?: boolean;
   /** the list index a counting turning chain took as its base (3.4) */
   tchBase?: number;
   /** the round opened by skipping a stitch of an earlier round (`sk next st of Rnd 2`, 3.13) */
   earlierSkip?: Anchor;
+  /**
+   * Notation 2 (3.3): the round below was joined and the hook sits on its join stitch, which is the
+   * LAST entry of the list until something uses it as the hook's stitch (`same st`, a counting
+   * chain's base) before any other target — then it moves to the front and is used.
+   */
+  hookJoin?: boolean;
+  /** notation 2: the join stitch is still the last entry of the list (not moved to the front by a hook use) */
+  joinLast?: boolean;
+  /** hookProbe (notation 1): the list index of the join stitch while its first use is unrecorded */
+  probeJ?: number;
   /** > 0 while resolving a place in an earlier round (the fields above are that round's) */
   inEarlier?: number;
   /** that round's index */
@@ -174,6 +231,11 @@ interface RoundState {
   /** chains addressed one by one in this round, in order (for "working along the other side") */
   chainsWorked: number[];
   turned: boolean;
+  /**
+   * A round of reverse sc (notation.md 3.14): the list is walked as a turned round would walk it
+   * (`turned` is true here, for the cursor logic), but the work is not turned (`Round.turned` false).
+   */
+  reversed?: boolean;
   /** worked around rows: the target list is the perimeter (notation.md 3.9) */
   perimeter: boolean;
   /** the target list has corners (a border round) */
@@ -263,6 +325,8 @@ class Compiler {
   fastenSpan?: Span;
   fastenRoundReported = false;
   turnNext = false;
+  /** a trailing `do not turn` (3.14): the next round must not be turned */
+  noTurnNext?: Span;
   prevUnreliable = false;
   /** working colour (palette key) of the last node made, and a change waiting for the next node (3.10) */
   color?: string;
@@ -273,7 +337,7 @@ class Compiler {
   /** round index → anchor ids of the inner corners among them (assembly borders) */
   cornerInner = new Map<number, Set<string>>();
   /** round index → the list with corners that round was worked into */
-  cornerList = new Map<number, Entry[]>();
+  cornerList = new Map<number, ListEntry[]>();
   cur!: RoundState;
   /** projects: the piece being compiled (undefined: a single-piece pattern) */
   ctx?: PieceContext;
@@ -290,7 +354,24 @@ class Compiler {
   /** the item that follows the list being compiled (repeats: the next repetition's first item) */
   outerNext?: Item;
 
+  /** hookProbe (CompileOptions): events recorded here */
+  probe?: HookEvent[];
+  /** the items being compiled, outermost first (for hookProbe) */
+  itemPath: Item[] = [];
+  /** the leg of a leg list being resolved (for hookProbe) */
+  legAt?: number;
+
   constructor(public ast: PatternAst) {}
+
+  /** hookProbe: record the first use of the join stitch in this round (notation 1). */
+  hookEvent(kind: HookEvent['kind'], extra: Partial<HookEvent> = {}): void {
+    const c = this.cur;
+    if (c.probeJ === undefined || c.inEarlier || !this.probe) return;
+    const e: HookEvent = { round: c.ast, kind, path: this.itemPath.slice(), turned: c.turned, jFirst: c.probeJ === 0, ...extra };
+    if (this.legAt !== undefined) e.leg = this.legAt;
+    this.probe.push(e);
+    c.probeJ = undefined;
+  }
 
   /** Start a new piece (projects): a new yarn, no round before it. */
   beginPiece(ctx: PieceContext): void {
@@ -303,6 +384,7 @@ class Compiler {
     this.fastenSpan = undefined;
     this.fastenRoundReported = false;
     this.turnNext = false;
+    this.noTurnNext = undefined;
     this.prevUnreliable = false;
     this.color = undefined;
     this.pendingColor = undefined;
@@ -534,42 +616,72 @@ class Compiler {
     // a round after rows goes round the piece, starting across the top of the last row (3.9)
     const perimeter = !!prev && prev.kind === 'row' && kind === 'round';
     let turned = autoTurn || perimeter || this.turnNext;
+    const turnedBefore = this.turnNext;
     this.turnNext = false;
     // an explicit "turn" as the first item of a Rnd turns this round (in a Row it is redundant)
     if (ast.items[0]?.kind === 'turn' && kind !== 'row') turned = true;
+    // a round of reverse sc (crab stitch, notation.md 3.14): walked backwards — in the order a
+    // turned round walks the round below — but not turned
+    const rev = ast.broken ? undefined : scanReverse(ast.items);
+    const reversed = !!rev?.rsc;
+    const noTurnBefore = this.noTurnNext;
+    this.noTurnNext = undefined;
+    // `do not turn` at the start of a row, or at the end of the row before (3.14, M7): the row is
+    // worked from the same side as the row below, from its first stitch (the yarn rejoined there,
+    // as "leave off at the end of every row" works); a round keeps the reverse-sc rule
+    if (autoTurn && !reversed && !turnedBefore && (rev?.leadingNoTurn || noTurnBefore)) turned = false;
 
-    // a round that works into picots sees them in its target lists (notation.md 3.13)
+    // a round that works into picots (slip stitches) sees them in its target lists (notation.md 3.13)
     const picots = itemsUsePicots(ast.items);
+    const slsts = itemsUseSlsts(ast.items);
+    if (reversed) turned = true;
     let targets: Entry[];
-    if (!prev) targets = this.ctx?.startTargets ? this.ctx.startTargets.slice() : [];
-    else if (perimeter) targets = perimeterTargets(this.nodes, this.spaces, this.rounds, index - 1);
+    if (!prev) {
+      targets = this.ctx?.startTargets ? this.ctx.startTargets.slice() : [];
+      if (reversed) targets.reverse();
+    } else if (perimeter) targets = perimeterTargets(this.nodes, this.spaces, this.rounds, index - 1);
     else {
       const corners = this.cornerInput.get(index - 1);
       targets = corners
         ? cornerTargets(this.nodes, this.spaces, index - 1, prev, corners, this.cornerInner.get(index - 1), this.cornerList.get(index - 1))
-        : buildTargets(this.nodes, this.spaces, index - 1, prev.first, prev.last, picots);
+        : buildTargetsWithSlsts(this.nodes, this.spaces, index - 1, prev.first, prev.last, picots, slsts);
       if (turned) targets = targets.slice().reverse();
     }
+    // notation 2 (3.3): after a join the hook sits on the join stitch — the list runs from the
+    // stitch after it round to the join stitch itself, last
+    const hookAt = this.ast.version === 2 && prev && !perimeter ? this.joinEntry(targets, prev) : -1;
+    if (hookAt >= 0) targets = targets.slice(hookAt + 1).concat(targets.slice(0, hookAt + 1));
     const hasCorners = targets.some((e) => e.corner);
     if (hasCorners) {
-      this.cornerList.set(index, targets);
+      // (a list with corners is a perimeter or border list: never one with slip-stitch entries)
+      this.cornerList.set(index, targets as ListEntry[]);
       this.cornerInput.set(index, targets.filter((e) => e.corner).map(entryAnchor));
       if (targets.some((e) => e.inner)) this.cornerInner.set(index, new Set(targets.filter((e) => e.inner).map((e) => anchorId(entryAnchor(e)))));
     }
 
     if (ast.label.color) this.pendingColor = ast.label.color.key;
+    this.legAt = undefined;
     this.cur = {
       index, label, kind, ast, prevLabel: prev ? P + prev.label : (this.ctx?.startTargets ? this.ctx.startLabel : undefined), targets, cursor: 0, used: [], workedSpaceLens: new Set(), start: this.nodes.length,
       madeStitch: false, turned, suppress: !!ast.broken || this.prevUnreliable,
       unreliable: !!ast.broken, fastenReported: false, chainsWorked: [],
       perimeter, hasCorners, hasBase: targets.some((e) => e.kind === 'base'), passedOver: [],
     };
+    if (hookAt >= 0) { this.cur.hookJoin = true; this.cur.joinLast = true; }
+    if (this.probe && this.ast.version !== 2 && prev && !perimeter) {
+      const j = this.joinEntry(targets, prev);
+      if (j >= 0) this.cur.probeJ = j;
+    }
     if (picots) this.cur.picots = true;
+    if (slsts) this.cur.slsts = true;
+    if (itemsUseFromHook(ast.items)) this.cur.usesHook = true;
     if (kind !== 'foundation' && slipChainRuns(ast.items) >= 2) this.cur.slipLoops = true;
-    const R: Round = {
-      index, label: canon, kind, joined: false, turned, first: -1, last: -1, stitchCount: 0,
-    };
+    if (reversed) this.cur.reversed = true;
+    const R: Round = reversed
+      ? { index, label: canon, kind, joined: false, turned: false, reversed: true, first: -1, last: -1, stitchCount: 0 }
+      : { index, label: canon, kind, joined: false, turned, first: -1, last: -1, stitchCount: 0 };
     this.rounds.push(R);
+    this.checkReverse(ast, rev, prev, turnedBefore, noTurnBefore);
 
     if (this.fastened) {
       this.cur.fastenReported = true;
@@ -619,6 +731,60 @@ class Compiler {
   }
 
   /**
+   * The rules of reverse sc rounds and `do not turn` (notation.md 3.14), at the start of a round:
+   * nothing is worked onto a round of reverse sc; reverse sc is not mixed with forward stitches;
+   * a round of reverse sc is not turned; a trailing `do not turn` is followed by an unturned round.
+   */
+  checkReverse(ast: RoundAst, rev: ReverseScan | undefined, prev: Round | undefined, turnedBefore: boolean, noTurnBefore: Span | undefined): void {
+    const c = this.cur;
+    const kw = c.kind === 'row' ? 'row' : 'round';
+    if (prev?.reversed) {
+      this.diag('error', 'E_SYNTAX',
+        `${c.label} is worked onto ${c.prevLabel}, a ${prev.kind === 'row' ? 'row' : 'round'} of reverse sc (crab stitch) — crab stitch is a finishing edge, nothing is worked onto it; make it the last ${prev.kind === 'row' ? 'row' : 'round'} (notation.md 3.14).`,
+        ast.label.span, c.index);
+      c.suppress = true;
+    }
+    if (!rev) return;
+    if (rev.rsc && rev.forward) {
+      this.diag('error', 'E_SYNTAX',
+        `${c.label}: "${rev.forward.name}" in a ${kw} of reverse sc — reverse sc (crab stitch) is worked backwards and cannot be mixed with forward stitches in one ${kw}; work them in a ${kw} of their own (notation.md 3.14).`,
+        rev.forward.span, c.index);
+      c.suppress = true;
+    }
+    if (rev.rsc && rev.turn) {
+      this.diag('error', 'E_SYNTAX',
+        `${c.label}: "turn" in a ${kw} of reverse sc — crab stitch is worked without turning, along the round below from left to right (notation.md 3.14); remove "turn".`,
+        rev.turn, c.index);
+      c.suppress = true;
+    } else if (rev.rsc && turnedBefore) {
+      this.diag('error', 'E_SYNTAX',
+        `${c.label}: a ${kw} of reverse sc is worked without turning, but ${c.prevLabel} ends with "turn" — remove that "turn" (notation.md 3.14).`,
+        ast.label.span, c.index);
+      c.suppress = true;
+    }
+    // `do not turn` at the start of a round that is turned (a row, a round round rows, after "turn")
+    const lead = rev.leadingNoTurn;
+    if (lead && c.turned && !c.reversed) {
+      this.diag('error', 'E_SYNTAX', c.kind === 'row'
+        ? `${c.label}: "do not turn", but rows are turned automatically — only a row of reverse sc (crab stitch) is worked without turning (notation.md 3.14).`
+        : `${c.label}: "do not turn", but this round is turned (${c.perimeter ? `a round worked round rows starts across the top of ${c.prevLabel}, turned` : `${c.prevLabel} ends with "turn"`}) — only a round of reverse sc (crab stitch) is worked without turning there (notation.md 3.14).`,
+        lead, c.index);
+    }
+    if (noTurnBefore && c.turned && !c.reversed) {
+      this.diag('error', 'E_SYNTAX',
+        `${c.prevLabel ?? 'the round before'} ends with "do not turn", but ${c.label} is turned — ${c.kind === 'row' ? 'rows are turned automatically; ' : ''}only a ${kw} of reverse sc (crab stitch) is worked without turning (notation.md 3.14).`,
+        noTurnBefore, c.index);
+    }
+  }
+
+  /** `do not turn` (3.14): checked at the round start (leading) or by the next round (trailing). */
+  compileNoTurn(span: Span): void {
+    const c = this.cur;
+    if (!c.madeStitch) return; // leading (chains aside): checked by checkReverse
+    if (!c.reversed) this.noTurnNext = span;
+  }
+
+  /**
    * W_UNWORKED (3.3, 4a): targets after the cursor were never consumed or passed over. Stitch
    * targets always count; a space target counts when this round worked into spaces of the same
    * chain length (so a round that skips most of the previous round's ch-3 loops is caught, while
@@ -643,8 +809,14 @@ class Compiler {
         c.ast.label.span, c.index);
     }
     const rest = c.targets.slice(c.cursor).filter((e) =>
-      e.kind === 'picot' ? !!c.workedPicot : e.kind !== 'space' || c.workedSpaceLens.has(this.spaces[e.space].chains.length));
+      e.kind === 'picot' ? !!c.workedPicot : e.kind === 'slst' ? !!c.workedSlst : e.kind !== 'space' || c.workedSpaceLens.has(this.spaces[e.space].chains.length));
     if (rest.length === 0) return;
+    // notation 2 (3.3): the join stitch, last in the list, is passed over (like any stitch on the
+    // way to a space) when the round worked into the space just before it and ends there
+    if (c.joinLast && !c.hasCorners && rest.length === 1 && c.cursor === c.targets.length - 1) {
+      const k = c.targets.length - 2;
+      if (k >= 0 && c.targets[k].kind === 'space' && c.used.includes(k)) return;
+    }
     if (c.hasCorners) {
       this.diag('warning', 'W_UNWORKED',
         `${c.label}: ${this.entriesText(rest)} of ${c.prevLabel} ${rest.length === 1 ? 'is' : 'are'} left unworked at the end of the round${this.sidesText(rest)} — expected every stitch${rest.some((e) => e.kind === 'rowEnd') ? ', row end' : ''} and space to be worked into or skipped with "${skipWord(this.ast.terms)}".`,
@@ -664,11 +836,13 @@ class Compiler {
     }
     const nSt = rest.filter((e) => e.kind === 'stitch').length;
     const nPi = rest.filter((e) => e.kind === 'picot').length;
-    const nSp = rest.length - nSt - nPi;
+    const nSl = rest.filter((e) => e.kind === 'slst').length;
+    const nSp = rest.length - nSt - nPi - nSl;
     const parts: string[] = [];
     if (nSt) parts.push(`${nSt} stitch${nSt === 1 ? '' : 'es'}`);
     if (nSp) parts.push(`${nSp} chain space${nSp === 1 ? '' : 's'}`);
     if (nPi) parts.push(`${nPi} picot${nPi === 1 ? '' : 's'}`);
+    if (nSl) parts.push(`${nSl} slip stitch${nSl === 1 ? '' : 'es'}`);
     const what = parts.join(' and ');
     const verb = rest.length === 1 ? 'is' : 'are';
     const arcNote = endsWithArc ? ' — more than the closing chain arc can span' : '';
@@ -689,6 +863,7 @@ class Compiler {
     add(n('space'), 'chain space', 'chain spaces');
     add(n('join'), 'join', 'joins');
     add(n('picot'), 'picot', 'picots');
+    add(n('slst'), 'slip stitch', 'slip stitches');
     return parts.join(' and ');
   }
 
@@ -806,7 +981,9 @@ class Compiler {
         return this.nodes[this.nodes.length - 1];
       }
     }
-    if (this.nodes.length >= MAX_NODES) {
+    // the converter's probe compile (toNotation2) also reads blankets past the cap: it only
+    // needs each round's first hook event, and a generated king-size blanket is legitimate text
+    if (this.nodes.length >= (this.probe ? MAX_NODES * 20 : MAX_NODES)) {
       this.tooBig = true;
       throw new TargetError('E_SYNTAX', this.ctx
         ? `the project grows past ${MAX_NODES.toLocaleString('en')} stitches here — too large to chart or simulate as a whole; write a representative patch instead (e.g. the 3 × 3 corner of the assembly with its border) and scale the totals.`
@@ -876,7 +1053,7 @@ class Compiler {
       // to its tip wherever it stands in the round (4a; before, such a chain that opened the round
       // had its tip marked as a turning chain, so the first petal differed from the others).
       run.fate = 'plain';
-      if (run.tchCandidate && run.hookSkip && c.prevLabel === undefined) {
+      if (run.tchCandidate && run.hookSkip && !run.skipNote && c.prevLabel === undefined) {
         for (const id of run.nodes.slice(run.nodes.length - run.hookSkip)) this.nodes[id].role = 'tch';
       }
     } else if (run.tchCandidate) {
@@ -925,6 +1102,16 @@ class Compiler {
   }
 
   compileItem(it: Item, slot: Slot | undefined, top: boolean): void {
+    if (!this.probe) return this.compileItem1(it, slot, top);
+    this.itemPath.push(it);
+    try {
+      this.compileItem1(it, slot, top);
+    } finally {
+      this.itemPath.pop();
+    }
+  }
+
+  compileItem1(it: Item, slot: Slot | undefined, top: boolean): void {
     switch (it.kind) {
       case 'along': return this.compileAlong(it);
       case 'stitch': return this.compileStitch(it, slot);
@@ -941,6 +1128,7 @@ class Compiler {
         return;
       }
       case 'turn': return this.compileTurn(it.span, top);
+      case 'noTurn': return this.compileNoTurn(it.span);
       case 'otherSide': return this.compileOtherSide(it.span);
       case 'fasten':
         this.fastened = true;
@@ -1019,8 +1207,60 @@ class Compiler {
     }
   }
 
+  /**
+   * `same st as join` first in a turned joined round (3.5, M5): the round starts in the stitch the
+   * round below was joined into, then goes on backwards from that round's last stitch. Without it
+   * a turned round starts at the last stitch of the round below (the stitch before the join).
+   * Only before anything is worked, in a round turned on a joined round of stitches (not rows,
+   * borders or corner lists).
+   */
+  startAtJoin(): void {
+    const c = this.cur;
+    if (!c.turned || c.reversed || c.kind === 'row' || c.perimeter || c.hasCorners || c.inEarlier) return;
+    if (c.cursor !== 0 || c.used.length || c.chainCursor || c.earlierSkip) return;
+    const prev = this.rounds[c.index - 1];
+    if (!prev || !prev.joined || prev.last < 0) return;
+    const j = this.nodes[prev.last];
+    const a = j.type === 'slst' ? j.into[0] : undefined;
+    if (!a || !('node' in a)) return;
+    const id = anchorId(a);
+    const k = c.targets.findIndex((e) => anchorId(entryAnchor(e)) === id);
+    if (k <= 0) return;
+    c.targets = c.targets.slice(k).concat(c.targets.slice(0, k));
+  }
+
+  /**
+   * Notation 2 (3.3): the index in `list` of the stitch the round below (`prev`) was joined into —
+   * the stitch the hook sits on when the next round starts — or -1 (not joined, or joined into
+   * something that is not an entry of the list: a loop base, a slip stitch).
+   */
+  joinEntry(list: Entry[], prev: Round): number {
+    if (!prev.joined || prev.last < 0) return -1;
+    const j = this.nodes[prev.last];
+    const a = j.type === 'slst' ? j.into[0] : undefined;
+    if (!a || !('node' in a)) return -1;
+    const id = anchorId(a);
+    return list.findIndex((e) => anchorId(entryAnchor(e)) === id);
+  }
+
+  /**
+   * Notation 2 (3.3): the hook's stitch is used before any other target (`same st`, the base of a
+   * counting chain): the join stitch moves from the end of the list to the front, so the round
+   * starts there and goes on from the stitch after it — exactly the list of notation 1.
+   */
+  atHook(): void {
+    const c = this.cur;
+    if (!c.hookJoin) return;
+    c.hookJoin = false;
+    if (c.inEarlier || c.cursor !== 0 || c.used.length || c.lastUsed !== undefined || c.chainCursor || c.earlierSkip) return;
+    const n = c.targets.length;
+    c.targets = [c.targets[n - 1], ...c.targets.slice(0, n - 1)];
+    c.joinLast = false;
+  }
+
   compileTurn(span: Span, _top: boolean): void {
     const c = this.cur;
+    if (c.reversed) return; // E_SYNTAX from checkReverse (3.14)
     if (c.kind === 'row') {
       this.diag('info', 'I_REDUNDANT_TURN', `${c.label}: "turn" is not needed — rows are turned automatically.`, span, c.index);
       return;
@@ -1037,7 +1277,9 @@ class Compiler {
     if (!c.madeStitch && c.cursor === 0 && c.used.length === 0 && !c.chainCursor && c.lastUsed === undefined) {
       if (!c.turned) {
         c.turned = true;
-        c.targets = c.targets.slice().reverse();
+        // notation 2: the join stitch the hook sits on stays last (3.3)
+        c.targets = c.hookJoin ? [...c.targets.slice(0, -1).reverse(), c.targets[c.targets.length - 1]] : c.targets.slice().reverse();
+        if (c.probeJ !== undefined) c.probeJ = c.targets.length - 1 - c.probeJ;
         this.rounds[c.index].turned = true;
       }
       return;
@@ -1082,6 +1324,7 @@ class Compiler {
     for (let k = c.cursor; k < c.targets.length; k++) {
       const e = c.targets[k];
       if (entryMatches(e, u, this.nodes, this.spaces)) {
+        if (c.probeJ !== undefined) this.hookEvent('take', { consumedJ: k === c.probeJ, passedJ: k > c.probeJ && c.cursor <= c.probeJ });
         if (c.hasCorners && k > c.cursor) {
           // A corner is never passed over (see below). Going to a corner leaves the stitches before
           // it unworked (warning); a row end or foundation chain passed over is a wrong unit.
@@ -1102,6 +1345,7 @@ class Compiler {
         c.used.push(k);
         if (e.kind === 'space') c.workedSpaceLens.add(this.spaces[e.space].chains.length);
         if (e.kind === 'picot') c.workedPicot = true;
+        if (e.kind === 'slst') c.workedSlst = true;
         // back on the target list: a chain spine left earlier is not continued any more (3.13)
         c.chainStack = undefined;
         const a: Anchor = entryAnchor(e);
@@ -1177,7 +1421,9 @@ class Compiler {
 
   /**
    * End (exclusive) of the side the cursor is on: the next corner after the cursor. A corner the
-   * cursor stands on belongs to the side (it is worked as an ordinary stitch) — 3.9.
+   * cursor stands on belongs to the side (it is worked as an ordinary stitch) — 3.9. Notation 2:
+   * the round no longer starts on its join stitch, so a corner at the cursor is the corner the side
+   * runs to (`… across to corner` right before it works none) — 3.3.
    */
   sideLimit(span: Span, what: string): number {
     const c = this.cur;
@@ -1185,7 +1431,7 @@ class Compiler {
       throw new TargetError('E_NO_TARGET',
         `"${what}" but ${c.prevLabel ?? 'the previous round'} has no corners — corners exist only in a round worked around rows (a border) and in the rounds after it; use "across" or "around".`, span);
     }
-    for (let k = c.cursor + 1; k < c.targets.length; k++) if (c.targets[k].corner) return k;
+    for (let k = c.cursor + (this.ast.version === 2 ? 0 : 1); k < c.targets.length; k++) if (c.targets[k].corner) return k;
     return c.targets.length;
   }
 
@@ -1211,6 +1457,7 @@ class Compiler {
         for (let k = c.cursor; k < c.targets.length; k++) {
           const e = c.targets[k];
           if (e.kind === 'space') {
+            if (c.probeJ !== undefined) this.hookEvent('take', { consumedJ: false, passedJ: k > c.probeJ && c.cursor <= c.probeJ });
             c.cursor = k + 1;
             c.used.push(k);
             c.workedSpaceLens.add(this.spaces[e.space].chains.length);
@@ -1278,6 +1525,8 @@ class Compiler {
           }
         }
         if (c.lastUsed) return one(c.lastUsed);
+        if (c.probeJ !== undefined && p.unit.kind !== 'space') this.hookEvent('same', p.asJoin ? { asJoin: true } : {});
+        if (this.ast.version === 2) { if (p.unit.kind !== 'space') this.atHook(); } else if (p.asJoin) this.startAtJoin();
         return one(this.take(p.unit.kind === 'space' ? p.unit : { kind: 'st' }, t.span));
       }
       case 'first':
@@ -1286,9 +1535,11 @@ class Compiler {
         if (c.kind === 'row') return one(this.take({ kind: 'st' }, t.span));
         return one(this.first({ kind: 'st' }, t.span));
       case 'fromHook':
-        return one(this.fromHook(p.ordinal, t.span));
+        return one(this.fromHook(p.ordinal, t.span, p.skipped));
+      case 'between':
+        return one(this.between(p, t.span));
       case 'last':
-        if (p.unit.kind === 'picot' || p.unit.kind === 'space') return one(this.lastHere(p.unit, p.back ?? 1, t.span));
+        if (p.unit.kind === 'picot' || p.unit.kind === 'space' || p.unit.kind === 'st' || p.unit.kind === 'stname') return one(this.lastHere(p.unit, p.back ?? 1, t.span));
       // falls through
       case 'nth':
         throw new TargetError('E_SYNTAX', `"${p.kind === 'last' ? 'last' : ordinalWord(p.n)} ${this.noun(p.unit)}" names a place on another piece's side — end it with "of it" (after "along side N of <piece>").`, t.span);
@@ -1301,6 +1552,8 @@ class Compiler {
       }
       case 'each': {
         const slots = into;
+        const ev0 = this.probe && c.probeJ !== undefined ? this.probe.length : undefined;
+        const from0 = slots.length;
         const sided = p.extent === 'corner' || (p.extent === 'across' && c.hasCorners);
         if (p.n !== undefined) {
           for (let k = 0; k < p.n; k++) slots.push(this.take(p.unit, t.span));
@@ -1316,6 +1569,8 @@ class Compiler {
           if (!this.hasRemaining(p.unit)) slots.push(this.take(p.unit, t.span));
           while (this.hasRemaining(p.unit)) slots.push(this.take(p.unit, t.span));
         }
+        // hookProbe: how many targets the place took when it took the join stitch first
+        if (ev0 !== undefined && this.probe!.length > ev0) this.probe![this.probe!.length - 1].slots = slots.length - from0;
         return { slots, single: false };
       }
     }
@@ -1336,6 +1591,14 @@ class Compiler {
         const n = this.nodes[id];
         if (n.type === 'picot' && (u.chains === undefined || (n.chains ?? 3) === u.chains)) found.push({ node: id });
       }
+    } else if (u.kind === 'st' || u.kind === 'stname') {
+      // `sc in last dc`, `sl st in top of last dc`, `2nd last st`: a stitch made earlier in this round
+      for (let id = this.nodes.length - 1; id >= c.start && found.length < back; id--) {
+        const n = this.nodes[id];
+        const ok = u.kind === 'stname' && u.type === 'slst' ? n.type === 'slst'
+          : nodeCounts(n) && (u.kind === 'st' || entryMatches({ kind: 'stitch', node: id }, u, this.nodes, this.spaces));
+        if (ok) found.push({ node: id });
+      }
     } else {
       for (let k = this.spaces.length - 1; k >= 0 && found.length < back; k--) {
         const sp = this.spaces[k];
@@ -1344,10 +1607,74 @@ class Compiler {
       }
     }
     if (found.length < back) {
+      const noun = this.noun(u);
+      const plural = noun === 'stitch' ? 'stitches' : `${noun}s`;
       throw new TargetError(u.kind === 'space' ? 'E_NO_SPACE' : 'E_NO_TARGET',
-        `"${back > 1 ? `${ordinal(back)} ` : ''}last ${this.noun(u)}" — this round has made ${found.length === 0 ? 'no' : `only ${found.length}`} ${this.noun(u)}${found.length === 1 ? '' : 's'} so far.`, span);
+        `"${back > 1 ? `${ordinal(back)} ` : ''}last ${noun}" — this round has made ${found.length === 0 ? 'no' : `only ${found.length}`} ${found.length === 1 ? noun : plural} so far.`, span);
     }
     const a = found[back - 1];
+    c.lastUsed = a;
+    return a;
+  }
+
+  /**
+   * `between next 2 sts` / `between 3rd and 4th dc` (notation.md 3.13): the gap between the n-th and
+   * (n+1)-th next stitches of the unit. The first n − 1 are passed (as `sk` would), the n-th is used
+   * up, the (n+1)-th stays next. The two must be next to each other in the round worked into (no
+   * stitch or chain space between them); after the last stitch of a round worked in the round the
+   * next one is its first stitch (the gap at the join). Anchor: `{node: a, between: b}`, a the one of
+   * the two that comes first in their round's working order.
+   */
+  between(p: Extract<Place, { kind: 'between' }>, span: Span): Anchor {
+    const c = this.cur;
+    if (c.perimeter || c.hasBase || c.hasCorners) {
+      throw new TargetError('E_SYNTAX', '"between …" is not available in a border round (the round worked around rows and the rounds after it) — work into a stitch or a space instead.', span);
+    }
+    let first: Anchor;
+    if (p.form === 'same') {
+      // `between same st and next st`: after the stitch just used, else the hook's stitch (3.3)
+      if (c.lastUsed) {
+        if (!('node' in c.lastUsed) || c.lastUsed.between !== undefined || c.lastUsed.part) throw new TargetError('E_NO_TARGET', '"between same st and next st" needs a stitch just worked into, not a space or a gap.', span);
+        first = c.lastUsed;
+      } else {
+        this.atHook();
+        first = this.take(p.unit, span, false);
+      }
+    } else {
+      for (let k = 1; k < p.n; k++) this.take(p.unit, span, false);
+      first = this.take(p.unit, span, false);
+    }
+    const x = (first as { node: number }).node;
+    const what = this.noun(p.unit);
+    const isStop = (e: Entry) => e.kind === 'stitch' || e.kind === 'space';
+    let k = c.cursor;
+    while (k < c.targets.length && !isStop(c.targets[k])) k++;
+    let e = c.targets[k];
+    const R = this.rounds[this.nodes[x].round];
+    if (!e) {
+      // after the last stitch: round the join to the first stitch (a round worked in the round)
+      if (R.kind !== 'round' && R.kind !== 'foundation') {
+        throw new TargetError('E_NO_TARGET', `"between …" needs the ${what} after this one, but it is the last of ${c.prevLabel} (a row has no stitch after its last one).`, span);
+      }
+      let j = 0;
+      while (j < c.targets.length && !isStop(c.targets[j])) j++;
+      e = c.targets[j];
+    }
+    if (!e || e.kind !== 'stitch' || e.node === x) {
+      throw new TargetError('E_NO_TARGET', e && e.kind === 'space'
+        ? `"between …" — the next ${what} is not next to this one: there is a chain space between them; work into the space ("… in next sp").`
+        : `"between …" needs two ${what === 'stitch' ? 'stitches' : what} next to each other but ${c.prevLabel} has no ${what} after this one.`, span);
+    }
+    if (!entryMatches(e, p.unit, this.nodes, this.spaces)) {
+      throw new TargetError('E_NO_TARGET', `"between …" needs two ${what} next to each other, but the stitch after this ${what} is a ${this.name(this.nodes[e.node].countsAs ?? this.nodes[e.node].type)}.`, span);
+    }
+    const y = e.node;
+    // the one that comes first in their round's working order: ids increase along the round, except
+    // round the join (the last stitch, then the first)
+    const lo = Math.min(x, y), hi = Math.max(x, y);
+    let inside = false;
+    for (let id = lo + 1; id < hi && !inside; id++) if (nodeCounts(this.nodes[id])) inside = true;
+    const a: Anchor = inside ? { node: hi, between: lo } : { node: lo, between: hi };
     c.lastUsed = a;
     return a;
   }
@@ -1355,6 +1682,14 @@ class Compiler {
   /** The cursor along the other side of round idx's plain chains (made on first use). */
   otherSideCursor(idx: number): OtherSide {
     const c = this.cur;
+    if (idx === c.index) {
+      // this round's own chain, the one most recently worked back from the hook (3.13)
+      if (!c.ownSide) {
+        const list = (c.hookRun ?? []).filter((id) => this.nodes[id].type === 'ch');
+        c.ownSide = { index: idx, label: 'the chain just worked back from the hook', list, runOf: list.map(() => 0), pos: 0, own: true };
+      }
+      return c.ownSide;
+    }
     c.otherSide ??= new Map();
     let k = c.otherSide.get(idx);
     if (!k) {
@@ -1386,6 +1721,7 @@ class Compiler {
   /** The next chain along the other side of round idx's chains. */
   takeOtherSide(k: OtherSide, span: Span): Anchor {
     if (k.pos >= k.list.length) {
+      if (k.own) throw new TargetError('E_NO_CHAIN', `needs the other side of the chain just worked back from the hook, but all ${k.list.length} of its chains are used (its other side is worked from its base to its tip).`, span);
       throw new TargetError('E_NO_CHAIN', k.list.length
         ? `needs the other side of a chain of ${k.label} but none is left (it made ${k.list.length} plain chain${k.list.length === 1 ? '' : 's'}).`
         : `"other side of … ch" but ${k.label} made no plain chain (only chains worked from the hook, or a foundation chain, have a free other side; a chain loop is worked round, not along).`, span);
@@ -1394,10 +1730,15 @@ class Compiler {
     return { node: id, part: 'base' };
   }
 
-  /** The round an `other side of …` place names (default: the round just finished). */
+  /**
+   * The round an `other side of …` place names: `of Rnd N`; else this round, once it has worked back
+   * from the hook along a chain of its own (a leaf worked up both sides in one round, 3.13); else the
+   * round just finished.
+   */
   otherSideRound(ref: RoundRef | undefined, span: Span): number {
     const c = this.cur;
     if (ref?.kind === 'of') return this.roundOf(ref, span);
+    if (c.hookRun) return c.index;
     if (c.index - 1 < this.pieceStart) {
       throw new TargetError('E_NO_CHAIN', '"other side of … ch" needs a chain made in an earlier round — use "working along the other side of the chain" for a chain of this round.', span);
     }
@@ -1425,7 +1766,7 @@ class Compiler {
       const run = k.runOf[k.pos - 1];
       while (k.pos < k.list.length && k.runOf[k.pos] === run) into.push(this.takeOtherSide(k, t.span));
     }
-    if (idx !== c.index - 1) c.usedEarlier = true;
+    if (idx < c.index - 1) c.usedEarlier = true;
     if (into.length > from) c.lastUsed = into[into.length - 1];
     return { slots: into, single };
   }
@@ -1480,7 +1821,7 @@ class Compiler {
     let k = c.earlier.get(idx);
     if (!k) {
       const R = this.rounds[idx];
-      const list = buildTargets(this.nodes, this.spaces, idx, R.first, R.last, !!c.picots);
+      const list = buildTargetsWithSlsts(this.nodes, this.spaces, idx, R.first, R.last, !!c.picots, !!c.slsts);
       // walked in this round's direction: reversed after an odd number of turns since that round
       let flips = c.turned ? 1 : 0;
       for (let r = idx + 1; r < c.index; r++) if (this.rounds[r].turned) flips++;
@@ -1623,7 +1964,7 @@ class Compiler {
       `"first ${this.noun(u)}" — this round has no ${this.noun(u)} yet to join or work into.`, span);
   }
 
-  fromHook(ord: number, span: Span): Anchor {
+  fromHook(ord: number, span: Span, skipped?: SkippedNote): Anchor {
     const c = this.cur;
     let run = c.openRun;
     if (!run) {
@@ -1651,7 +1992,45 @@ class Compiler {
     }
     run.addressed = true;
     run.hookSkip = ord - 1;
-    if (run.closed) {
+    // a chain of this round worked back from the hook: its other side is what `other side of …`
+    // (without `of Rnd N`) works next (3.13), from its base
+    if (run.round === c.index && c.hookRun?.[0] !== run.nodes[0]) {
+      c.hookRun = run.nodes.slice();
+      delete c.ownSide;
+    }
+    // A note on the chains skipped at the hook end (3.4, 3.14):
+    //  `(skipped ch count as dc[, sp])` — a counting turning chain standing on the chain worked
+    //    into, and with `sp` also a chain space;
+    //  `(skipped ch count as dc, ch 2)` — from the hook: a 2-chain space, the turning chain (as tall
+    //    as the stitch), and the chains left over as plain foundation chains it stands on;
+    //  `(skipped ch form a sp)` — a chain space counting as nothing.
+    if (skipped) {
+      const what = skipped.type ? 'count as' : 'form a sp';
+      if (run.round !== c.index) {
+        throw new TargetError('E_SYNTAX', `"(skipped ch ${what} …)" — the chain was made in ${this.rounds[run.round]?.label ?? 'an earlier round'}; the note works on a chain made in this ${c.kind === 'row' ? 'row' : 'round'} (start it with "ch ${len}, ${ordinal(ord)} ch from hook …").`, span);
+      }
+      const sk = run.nodes.slice(len - ord + 1);
+      if (run.skipNote || sk.some((k) => this.nodes[k].countsAs !== undefined || this.spaceOfChain(k) !== undefined)) {
+        throw new TargetError('E_SYNTAX', `"(skipped ch ${what} …)" — those chains are already a turning chain or a space.`, span);
+      }
+      run.skipNote = true;
+      if (!skipped.type) {
+        this.spaces.push({ id: this.spaces.length, kind: 'chsp', round: c.index, chains: sk.slice() });
+      } else {
+        const extra = skipped.extraCh ?? 0;
+        const tall = extra ? tchHeight(skipped.type) : sk.length;
+        const base = sk.slice(0, sk.length - extra - tall);
+        const tch = sk.slice(base.length, base.length + tall);
+        const sp = sk.slice(base.length + tall);
+        for (const k of tch) this.nodes[k].role = 'tch';
+        const top = this.nodes[tch[tch.length - 1]];
+        top.countsAs = skipped.type;
+        top.into = [{ node: base.length ? base[base.length - 1] : id }];
+        if (sp.length) this.spaces.push({ id: this.spaces.length, kind: 'chsp', round: c.index, chains: sp });
+        else if (skipped.space) this.spaces.push({ id: this.spaces.length, kind: 'chsp', round: c.index, chains: sk.slice() });
+      }
+    }
+    if (run.closed && !run.skipNote) {
       // previous round's foundation chain: the skipped chains at the hook end are a turning chain
       for (const k of run.nodes.slice(len - ord + 1)) if (!this.nodes[k].role && run.fate === 'plain') this.nodes[k].role = 'tch';
     }
@@ -1673,6 +2052,10 @@ class Compiler {
     const spec = it.spec;
     let loop: LoopMod | undefined = it.target?.loop ?? it.loop;
     if ((spec.kind === 'basic' || spec.kind === 'tog') && spec.post) loop = spec.post;
+    if (it.legs && (spec.kind === 'tog' || spec.kind === 'cluster')) {
+      for (let rep = 0; rep < times; rep++) this.compileLegs(it, spec, loop);
+      return;
+    }
     for (let rep = 0; rep < times; rep++) {
       if (spec.kind === 'picot') {
         for (let k = 0; k < (it.count ?? 1); k++) this.pushNode({ type: 'picot', into: [], chains: spec.chains }, it.span);
@@ -1729,6 +2112,38 @@ class Compiler {
         for (let j = 0; j < spec.n; j++) legs.push(this.take(u, it.span));
       }
       const n: Omit<Node, 'id' | 'round'> = { type: spec.base, into: legs };
+      if (loop) n.loop = loop;
+      this.pushNode(n, it.span);
+    }
+  }
+
+  /**
+   * A leg list (M6): `dc3tog (2 legs in next st, 1 leg in next st)`, `tr2tog (in next st, sk next
+   * 2 sts, in next st)`. One node, one anchor per leg, in working order; a skip between legs
+   * passes targets on the cursor. A cluster written with a leg list is a decrease node like
+   * `dcNtog` (no `cluster` tag, which means all legs in one place — G_CLUSTER), unless every leg
+   * goes into the same place.
+   */
+  compileLegs(it: StitchItem, spec: Extract<StitchSpec, { kind: 'tog' | 'cluster' }>, loop: LoopMod | undefined): void {
+    for (let k = 0; k < (it.count ?? 1); k++) {
+      const legs: Anchor[] = [];
+      for (const [li, l] of it.legs!.entries()) {
+        if (this.probe) this.legAt = li;
+        if (l.kind === 'skip') { this.compileSkip(l); continue; }
+        const p = l.target.place;
+        if (p.kind === 'each') {
+          throw new TargetError('E_SYNTAX', `a leg cannot go "in each" ${this.noun(p.unit)} — write "${l.n === 1 ? '' : `${l.n} legs `}in next ${l.n === 1 ? 'st' : `${l.n} sts`}".`, l.target.span);
+        }
+        const r = this.resolve(l.target);
+        if (r.single || r.slots.length === 1) for (let j = 0; j < l.n; j++) legs.push(r.slots[0]);
+        else if (r.slots.length === l.n) legs.push(...r.slots);
+        else {
+          throw new TargetError('E_SYNTAX', `${l.n} leg${l.n === 1 ? '' : 's'} but the place names ${r.slots.length} — expected one place for all of them ("${l.n} legs in next st") or one each ("${l.n} legs in next ${l.n} sts").`, l.target.span);
+        }
+      }
+      this.legAt = undefined;
+      const n: Omit<Node, 'id' | 'round'> = { type: spec.base, into: legs };
+      if (spec.kind === 'cluster' && legs.every((a) => anchorId(a) === anchorId(legs[0]))) n.tag = 'cluster';
       if (loop) n.loop = loop;
       this.pushNode(n, it.span);
     }
@@ -1810,6 +2225,9 @@ class Compiler {
         base('dc', { group: g });
         return;
       }
+      case 'rsc':
+        base('rsc');
+        return;
       case 'picot':
       case 'tog':
         return; // handled by the caller
@@ -1842,19 +2260,42 @@ class Compiler {
     else if (c.earlierSkip) baseA = c.earlierSkip;
     else if (c.ringThisRound !== undefined) baseA = { space: c.ringThisRound };
     else if (this.lastRing !== undefined && c.targets.length === 0) baseA = { space: this.lastRing };
+    // a foundation chain and nothing worked yet ("Foundation: ch 39." then "Row 1: ch 3 (counts as
+    // dc), dc in each ch across."): the counting chain stands on the last chain made — the 1st ch
+    // from the hook — and the row goes on along the rest of the foundation (3.4, M3)
+    else if (!c.inEarlier && !c.chainCursor && this.foundationRun() && !c.targets.some((e) => e.kind === 'stitch' || e.kind === 'base' || e.kind === 'rowEnd')) {
+      const f = this.foundationRun()!;
+      f.addressed = true;
+      const last = f.nodes[f.nodes.length - 1];
+      c.chainsWorked.push(last);
+      c.chainCursor = { chains: f.nodes.slice(0, -1).reverse(), pos: 0 };
+      baseA = { node: last };
+    }
+    // the round below made no stitch at all (only slip stitches and chain loops, 3.4): the chain
+    // rises where the yarn stands — the join slip stitch of that round (L3)
+    else if (!c.inEarlier && c.prevLabel !== undefined && !c.targets.some((e) => e.kind === 'stitch' || e.kind === 'base' || e.kind === 'rowEnd') && this.yarnBase(c)) baseA = this.yarnBase(c)!;
     else {
+      if (c.probeJ !== undefined) this.hookEvent('tch');
+      this.atHook(); // notation 2: the chain stands on the join stitch (3.3)
       baseA = this.take({ kind: 'st' }, it.span);
       if (!c.inEarlier) c.tchBase = c.used[c.used.length - 1];
     }
     c.lastUsed = baseA;
     // a chain run already open in mid-round is closed first (the turning chain stands on its own)
     if (c.openRun && !c.openRun.tchCandidate) this.closeRun();
+    const from = this.nodes.length;
     for (let k = 0; k < h - 1; k++) this.pushNode({ type: 'ch', into: [], role: 'tch' }, it.span);
     this.pushNode({ type: 'ch', into: [baseA], role: 'tch', countsAs: ca.type }, it.span);
     const run = this.cur.openRun;
     if (run) {
       run.tchCandidate = true;
       this.closeRun();
+    }
+    // `(counts as dc, sp)`: the turning chain is also a chain space of the round (3.14)
+    if (ca.space) {
+      const chains: number[] = [];
+      for (let id = from; id < this.nodes.length; id++) chains.push(id);
+      this.spaces.push({ id: this.spaces.length, kind: 'chsp', round: c.index, chains });
     }
     for (let k = 0; k < extra; k++) this.pushNode({ type: 'ch', into: [] }, it.span);
   }
@@ -1865,7 +2306,7 @@ class Compiler {
       const idx = this.otherSideRound(it.round, it.span);
       const k = this.otherSideCursor(idx);
       for (let j = 0; j < it.n; j++) this.takeOtherSide(k, it.span);
-      if (idx !== c.index - 1) c.usedEarlier = true;
+      if (idx < c.index - 1) c.usedEarlier = true;
       return;
     }
     // `sk next st of Rnd 1`: on that round's own cursor (notation.md 3.13); the round just
@@ -2004,6 +2445,9 @@ class Compiler {
   /** Is there a target left for this request (in its own round's list, 3.13)? */
   reqRemaining(r: Req, limit?: number): boolean {
     if (r.other) {
+      // a round that works back from the hook makes the chain whose other side it works inside the
+      // repeat: that side never decides how often `around` repeats (3.13)
+      if (!r.ref && this.cur.usesHook) return false;
       const k = this.otherSideCursor(this.otherSideRound(r.ref, this.cur.ast.span));
       return k.pos < k.list.length;
     }
@@ -2020,6 +2464,7 @@ class Compiler {
     let n = 0;
     for (const k of this.cur.earlier?.values() ?? []) n += k.cursor + 1 + (k.chainCursor?.pos ?? 0);
     for (const k of this.cur.otherSide?.values() ?? []) n += k.pos;
+    if (this.cur.ownSide) n += this.cur.ownSide.pos;
     return n;
   }
 
@@ -2030,7 +2475,8 @@ class Compiler {
       switch (it.kind) {
         case 'stitch':
           if (it.spec.kind === 'picot') break;
-          if (it.target) out.push(...this.targetRequests(it.target));
+          if (it.legs) out.push(...this.requests(it.legs.map((l) => (l.kind === 'leg' ? { kind: 'stitch', spec: it.spec, name: it.name, target: l.target, span: l.span } as StitchItem : l)), inSlot));
+          else if (it.target) out.push(...this.targetRequests(it.target));
           else if (!inSlot) out.push({ u: { kind: 'st' } });
           break;
         case 'skip':
@@ -2056,7 +2502,7 @@ class Compiler {
   }
 
   placeRequests(p: Place): Unit[] {
-    if (p.kind === 'next' || p.kind === 'each') return [p.unit];
+    if (p.kind === 'next' || p.kind === 'each' || p.kind === 'between') return [p.unit];
     if (p.kind === 'topOf' && this.cur.kind === 'row') return [{ kind: 'st' }];
     return [];
   }
@@ -2069,6 +2515,50 @@ const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
  * its chain runs, counting a repeat's runs at least twice; 0 when the round makes any other
  * stitch, a counting chain or a ring (notation.md 3.4: such a round's chain runs are loops).
  */
+/** What a round's items say about reverse sc (notation.md 3.14), for checkReverse. */
+interface ReverseScan {
+  /** the round makes reverse sc */
+  rsc: boolean;
+  /** the first stitch that is not reverse sc, a slip stitch or a picot */
+  forward?: { name: string; span: Span };
+  /** span of a `turn` */
+  turn?: Span;
+  /** span of a `do not turn` before anything is made */
+  leadingNoTurn?: Span;
+}
+
+function scanReverse(items: Item[]): ReverseScan {
+  const out: ReverseScan = { rsc: false };
+  let made = false;
+  const walk = (xs: Item[]): void => {
+    for (const it of xs) {
+      switch (it.kind) {
+        case 'stitch':
+          made = true;
+          if (it.spec.kind === 'rsc') out.rsc = true;
+          else if (!(it.spec.kind === 'basic' && it.spec.type === 'slst') && it.spec.kind !== 'picot') out.forward ??= { name: it.name, span: it.span };
+          break;
+        case 'join': case 'ringJoin': case 'ring':
+          made = true;
+          break;
+        case 'turn':
+          out.turn ??= it.span;
+          break;
+        case 'noTurn':
+          if (!made) out.leadingNoTurn ??= it.span;
+          break;
+        case 'group': case 'repeat':
+          walk(it.items);
+          break;
+        default:
+          break;
+      }
+    }
+  };
+  walk(items);
+  return out;
+}
+
 function slipChainRuns(items: Item[]): number {
   let runs = 0;
   let inRun = false;
@@ -2083,7 +2573,7 @@ function slipChainRuns(items: Item[]): number {
         case 'stitch':
           if (it.spec.kind !== 'basic' || it.spec.type !== 'slst') return false;
           break;
-        case 'join': case 'skip': case 'color': case 'fasten': case 'turn':
+        case 'join': case 'skip': case 'color': case 'fasten': case 'turn': case 'noTurn':
           if (it.kind === 'skip' || it.kind === 'color') continue; // they do not end a chain run
           break;
         case 'group': {
@@ -2107,17 +2597,37 @@ function slipChainRuns(items: Item[]): number {
   return walk(items, 1) ? runs : 0;
 }
 
+/** Does any item address a chain from the hook (`sc in 2nd ch from hook`)? */
+function itemsUseFromHook(items: Item[]): boolean {
+  return items.some((it) => {
+    switch (it.kind) {
+      case 'stitch': case 'join': return it.target?.place.kind === 'fromHook';
+      case 'group': return it.target?.place.kind === 'fromHook' || itemsUseFromHook(it.items);
+      case 'repeat': return itemsUseFromHook(it.items);
+      default: return false;
+    }
+  });
+}
+
 /** Does any item work into (or skip) a picot? Such a round sees picots in its target lists (3.13). */
 function itemsUsePicots(items: Item[]): boolean {
-  const unitIs = (u: Unit | undefined) => u?.kind === 'picot';
-  // (`last picot` is a picot of this round: the lists stay as they are)
+  return itemsUseUnit(items, (u) => u?.kind === 'picot');
+}
+
+/** Does any item work into (or skip) a slip stitch (`sc in next sl st of Rnd 3`)? Then slip stitches are entries too (3.13). */
+function itemsUseSlsts(items: Item[]): boolean {
+  return itemsUseUnit(items, (u) => u?.kind === 'stname' && u.type === 'slst');
+}
+
+function itemsUseUnit(items: Item[], unitIs: (u: Unit | undefined) => boolean): boolean {
+  // (`last picot` / `last sl st` is one of this round: the lists stay as they are)
   const placeUses = (p: Place): boolean => 'unit' in p && p.kind !== 'last' && unitIs(p.unit);
   return items.some((it) => {
     switch (it.kind) {
       case 'stitch': case 'join': return !!it.target && placeUses(it.target.place);
       case 'skip': return unitIs(it.unit);
-      case 'group': return (!!it.target && placeUses(it.target.place)) || itemsUsePicots(it.items);
-      case 'repeat': return itemsUsePicots(it.items);
+      case 'group': return (!!it.target && placeUses(it.target.place)) || itemsUseUnit(it.items, unitIs);
+      case 'repeat': return itemsUseUnit(it.items, unitIs);
       default: return false;
     }
   });
@@ -2158,7 +2668,9 @@ export function canonicalNode(n: Node): Node {
  */
 export function compile(ast: PatternAst, opts: CompileOptions = {}): CompileResult {
   if (ast.project) return compileProject(ast, opts);
-  return new Compiler(ast).run(opts);
+  const c = new Compiler(ast);
+  if (opts.hookProbe) c.probe = opts.hookProbe;
+  return c.run(opts);
 }
 
 export { Compiler };

@@ -33,6 +33,16 @@ describe('blanket studio state', () => {
     expect(removeLayer(l, 0).map((x) => x.kind)).toEqual(['shell']);
     expect(applyBorderPreset(DEFAULT_SPEC, 'lace').border.layers.map((x) => x.kind)).toEqual(['mesh', 'sc', 'shell']);
   });
+  it('a crab stitch round stays last, once', () => {
+    let l = addLayer(addLayer([], 'sc'), 'crab', 'A');
+    l = addLayer(l, 'dc');
+    expect(l.map((x) => x.kind)).toEqual(['sc', 'dc', 'crab']);
+    l = addLayer(l, 'crab', 'B');
+    expect(l.map((x) => `${x.kind}${x.color ?? ''}`)).toEqual(['sc', 'dc', 'crabB']);
+    expect(moveLayer(l, 2, -1)).toBe(l);
+    expect(moveLayer(l, 1, 1)).toBe(l);
+    expect(moveLayer(l, 0, 1).map((x) => x.kind)).toEqual(['dc', 'sc', 'crab']);
+  });
   it('every example design compiles (full or swatch)', () => {
     for (const d of DEMOS) {
       const r = designBlanket(d.spec);
