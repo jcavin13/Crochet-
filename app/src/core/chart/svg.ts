@@ -71,6 +71,26 @@ export function yarnColorsOf(p: Pick<Pattern, 'graph' | 'meta'>): YarnColors | u
 }
 
 /**
+ * Corner-to-corner tiles (layout.c2c): a square per tile in its yarn colour, one path per colour
+ * (tiles of rows 0..upto), filled faintly under the symbols so the colour blocks read as squares.
+ */
+export function c2cTileFills(layout: ChartLayout, yarn: YarnColors, upto = Infinity): { key: string; hex: string; d: string }[] {
+  const c = layout.c2c;
+  if (!c?.tiles?.length) return [];
+  const by = new Map<string, string[]>();
+  const f = (v: number) => String(Math.round(v * 1000) / 1000);
+  for (const t of c.tiles) {
+    if ((layout.nodes[t.node]?.round ?? 0) > upto) continue;
+    const k = yarn.colorOf(t.node);
+    if (k === undefined) continue;
+    const d = `M${f(t.x + 0.04)} ${f(t.y - 0.04)}h${f(c.cell - 0.08)}v${f(-(c.cell - 0.08))}h${f(-(c.cell - 0.08))}Z`;
+    const l = by.get(k);
+    if (l) l.push(d); else by.set(k, [d]);
+  }
+  return [...by].map(([key, ds]) => ({ key, hex: yarn.palette.find((e) => e.key === key)?.hex ?? YARN_FALLBACK, d: ds.join('') }));
+}
+
+/**
  * Halo paths, one per colour: the glyph outlines of the nodes worked in that colour (rounds
  * 0..upto; `inside` filters a wedge view), to be stroked wide in the yarn colour under the symbols.
  */
@@ -344,6 +364,7 @@ export function chartToSvg(full: ChartLayout, o: SvgOptions = {}): string {
   if (yarn) {
     // yarn colours: a soft halo under every symbol, one path per colour
     const byId = new Map(layout.nodes.map((n) => [n.id, n] as [number, typeof n]));
+    for (const t of c2cTileFills(layout, yarn, upto)) out.push(`<path data-tiles="${esc(t.key)}" d="${t.d}" fill="${t.hex}" fill-opacity="0.45" stroke="none"/>`);
     for (const h of yarnHalos(layout, yarn, (id) => glyph(byId.get(id)!, o.symbols), upto, W8 && !ghost ? W8.inside : undefined)) {
       out.push(`<path data-color="${esc(h.key)}" d="${h.d}" fill="none" stroke="${h.hex}" stroke-width="0.34" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.9"/>`);
     }

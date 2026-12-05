@@ -16,7 +16,7 @@ import { hyp, sq } from './lbfgs';
 import { dsin, npMean } from './detmath';
 import { armBases, findLeaves, findPointedLoops, findSpines, spineTrees, type PointedLoop, type Spine } from './spine';
 import { buildOutline, type Outline } from './outline';
-import { c2cPlan, type C2CNet } from './c2c';
+import { c2cPlan, c2cTilesSim, type C2CNet } from './c2c';
 import { buildProjectNetwork, type ProjectNet } from './project';
 
 export const COURSE = 0, WALE = 1, SHEAR = 2, BEND_COURSE = 3, BEND_WALE = 4;
@@ -146,6 +146,8 @@ export function resolveAnchorParticles(g: Graph, spaceParticle: Map<number, numb
     nodesInSpace(g, s.id).filter((v) => v !== sl).forEach((nid, idx) => m.set(nid, idx + 1));
     orderInSpace.set(s.id, m);
   }
+  // N23: only in a C2C piece (the chart's rule) is a turning-chain space a tile, entered from its top
+  const tiles = g.spaces.some((sp) => sp.kind !== 'ring' && tchSpace(g, sp.chains)) && !!c2cTilesSim(g);
   const out: number[][] = [];
   for (const nd of g.nodes) {
     const ps: number[] = [];
@@ -170,7 +172,7 @@ export function resolveAnchorParticles(g: Graph, spaceParticle: Map<number, numb
           q = Math.min(Math.max(q, 1), n);
           // N23: a C2C tile's space is its turning chain, entered from its top (the counting chain,
           // where the row arrives): its members spread from there down to the chain it rose from
-          p = tchSpace(g, chains) ? chains[n - q] : chains[q - 1];
+          p = tiles && tchSpace(g, chains) ? chains[n - q] : chains[q - 1];
         }
       }
       if (!ps.includes(p)) ps.push(p);

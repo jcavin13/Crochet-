@@ -61,13 +61,14 @@
  *    the side; the piece is turned so it sits on a side. Everything else stays a circle.
  */
 import { analyzeFlatness, type RoundFlatness } from '../flatness';
-import { applyC2C, c2cTiles, planC2C } from './c2c';
+import { applyC2C, c2cSidePoint, c2cTiles, placeC2C, planC2C, type C2CPlaced } from './c2c';
 import { childrenOf, type Anchor, type Graph, type Node } from '../graph';
 import { heightOf, stitchParam, type ParamSet } from '../params';
 import { analyzeSymmetry } from '../symmetry';
 import { borderCornerGroups, detectPolygon, detectStadium, detectStadiumRectangle } from '../flatness/corners';
 import { offsetFrame, regularCore, type FrameSpec, type OffsetFrame } from './frames';
 import { solveOrdered } from './solve';
+import { mergeInlineFoundation, splitInlineFoundation } from './foundation';
 import { layoutProject } from './assembly';
 import { spikeSymbol, symbolOf } from './symbols';
 import type { Bounds, ChartArm, ChartLayout, ChartNode, ChartNodeKind, ChartRound, ChartSpace, LayoutOptions, Pt } from './types';
@@ -136,6 +137,11 @@ const anchorKey = (a: Anchor): string => ('node' in a ? (partOf(a) === 'gap' ? `
 export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions = {}): ChartLayout {
   // a multi-piece pattern: each piece laid out on its own and placed (assembly.ts)
   if (graph.pieces && graph.pieces.length) return layoutProject(graph, params, opts);
+  // a foundation chain written at the start of Row 1: laid out as its own line under the row (foundation.ts)
+  if (opts.mode !== 'radial' && graph.rounds[0]?.kind === 'row') {
+    const sp = safe(() => (c2cTiles(graph) ? null : splitInlineFoundation(graph)), null);
+    if (sp) return mergeInlineFoundation(layoutChart(sp.graph, params, opts), graph);
+  }
   const N = graph.nodes.length;
   const mode = opts.mode ?? (graph.rounds.some((r) => r.kind === 'row') ? 'rows' : 'radial');
   const radial = mode === 'radial';
@@ -163,6 +169,9 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
   if (poly) for (const groups of poly.groups.values()) for (const gr of groups) for (const id of gr) cornerOfNode.set(id, gr);
   if (stadRect) for (const groups of stadRect.groups.values()) for (const gr of groups) for (const id of gr) cornerOfNode.set(id, gr);
   let rect: FrameSpec | undefined; // the body's rectangle (border) / the chain (stadium)
+  // corner-to-corner tiles (c2c.ts): the body is drawn as a grid of tiles (placed before a border round it)
+  const c2cPlan = !radial && shapes ? safe(() => { const t = c2cTiles(graph); return t ? planC2C(t) : null; }, null) : null;
+  let c2cPlaced: C2CPlaced | null = null;
   let polyPhase = NaN;
   const minGap = opts.minRoundGap ?? 0.8;
   const fill = opts.fill ?? 0.96;
@@ -325,7 +334,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       if (rect) {
         // a row end: beside the row, at its mid-height, on the body's edge; the unused loop of a
         // foundation chain: just under the chain (so it belongs to the bottom side)
-        if (a.part === 'side') { const p = rowEndPoint(t); return { x: p.x, y: p.y, ramp: 0, resolved: true }; }
+        if (a.part === 'side') { const p = (c2cPlaced && c2cSidePoint(graph, c2cPlaced, n.id, t)) || rowEndPoint(t); return { x: p.x, y: p.y, ramp: 0, resolved: true }; }
         if (graph.nodes[t].type === 'ch' && graph.nodes[t].round === 0 && stadium) {
           // the chains at the ends of the core: round the end (the corner's bisector); else the top
           // loops above the chain, the unused loops below it
@@ -360,6 +369,8 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
 
   /** Row end of the row whose edge stitch is t (border rounds): on the body's edge, at the row's mid-height. */
   const rowEndPoint = (t: number): Pt => {
+    const c2cSide = c2cPlaced?.side.get(t);
+    if (c2cSide) return c2cSide;
     const R = roundsOut[graph.nodes[t].round];
     const core = rect!.core;
     const xL = Math.min(...core.map((p) => p.x)), xR = Math.max(...core.map((p) => p.x));
@@ -461,6 +472,19 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       });
       prevTop = 0; prevDir = 1; lastWorked = k;
       continue;
+    }
+    if (isBorder && !rect && c2cPlan) {
+      // a C2C body: its tiles on their grid, the border round the grid
+      c2cPlaced = placeC2C(graph, c2cPlan);
+      const P = c2cPlaced;
+      for (let id = 0; id < first; id++) {
+        if (!P.done[id]) continue;
+        X[id] = TX[id] = P.x[id]; Y[id] = TY[id] = P.y[id]; ROT[id] = P.rot[id]; placed[id] = 1; H[id] = 0;
+        legs[id] = P.legs[id];
+        if (P.kind[id]) kind[id] = P.kind[id]!;
+      }
+      rect = { kind: 'offset', core: [{ x: 0, y: 0 }, { x: P.w, y: 0 }, { x: P.w, y: -P.h }, { x: 0, y: -P.h }], a: 0 };
+      prevTop = 0;
     }
     if (isBorder && !rect) {
       // the body's rectangle: everything worked so far
@@ -771,7 +795,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
           // the first border round's top: stitches of the last row are on the top edge, however low
           // they stand below the row's tallest (a sc beside a bobble)
           const a = n.into[l];
-          if (isBorder && k === borderStart && 'node' in a && !a.part && graph.nodes[a.node]?.round === k - 1) {
+          if (isBorder && k === borderStart && !c2cPlaced && 'node' in a && !a.part && graph.nodes[a.node]?.round === k - 1) {
             const yTop = Math.min(...rect!.core.map((q) => q.y));
             out.push(F.course(p.x, Math.min(p.y, yTop - 1e-3)));
           } else out.push(F.course(p.x, p.y));
@@ -938,6 +962,9 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
           const p = legPoint(graph.nodes[it.rep], 0, undefined);
           if (!p) continue;
           const c = OF.nearestCorner(p.x, p.y);
+          // (a C2C border: the compiler's corners are the ends of the first and last tiles, notation.md
+          // 3.9 — only a group by the piece's own corner turns it)
+          if (c2cPlaced && c.d > prevTop + 0.6) continue;
           it.t = OF.cornerS(c.j);
         }
       }
@@ -953,7 +980,9 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       }
       // unwrap (radial) and joins
       const nSt = Math.max(1, stItems.length);
-      const eps = Math.min(Math.PI / 3, (0.4 * TAU) / nSt);
+      // (round a C2C grid, a corner group's anchors and the stitches beside them can fall a little
+      // either side of the corner: a step back that small is not a turn)
+      const eps = c2cPlaced && isBorder ? Math.PI / 4 : Math.min(Math.PI / 3, (0.4 * TAU) / nSt);
       let ref = NaN;
       for (const it of items) {
         if (it.kind === 'join') {
@@ -2066,9 +2095,8 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
   // rows with increases and decreases stacked in the same columns (ripple / chevron): the rows
   // are drawn as the zigzags they make
   if (!radial && shapes) {
-    // corner-to-corner tiles: a square of tiles on the diagonal (c2c.ts)
-    const plan = safe(() => { const t = c2cTiles(graph); return t ? planC2C(t) : null; }, null);
-    if (plan) { applyC2C(out, graph, plan); return out; }
+    // corner-to-corner tiles: a grid of tiles on the diagonal (c2c.ts)
+    if (c2cPlan) { applyC2C(out, graph, c2cPlan, c2cPlaced ?? undefined); return out; }
     const w = rowWave(graph, out, borderStart > 0 ? borderStart : graph.rounds.length);
     if (w) applyWave(out, w);
   }

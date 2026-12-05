@@ -166,6 +166,13 @@ describe('round-two elements reproduce their vintage sources', () => {
       { motif: 'wheel', params: { st: 'dc', ch: 2, per: 1, between: 0, cover: 1, fill: 3, spoke: 0 } }] },
     'vintage-clark-coaster-doily-11', [1, 3], [1, 3]);
   });
+  it('a big chain ring (more than 36 stitches) only when the ring and the count are both given', () => {
+    const big = generateDoily({ symmetry: 11, rounds: [{ motif: 'centre', params: { style: 'solid', st: 'sc', per: 4, ring: 'chain', ringCh: 22 } }] }, ps);
+    expect(big.diagnostics).toEqual([]);
+    expect(big.text).toMatch(/Rnd 1: ch 22, join to form ring, ch 1, 44 sc in ring, join, fasten off\. \(44\)/);
+    const free = generateDoily({ symmetry: 11, rounds: [{ motif: 'centre', params: { style: 'solid', st: 'sc', per: 4, ring: 'chain' } }] }, ps);
+    expect(free.warnings.join(' ')).toMatch(/no way to work it here/);
+  });
   it('mesh into the chains: the 1888 Mat No. 21, round 8 (dc in the 1st, 3rd and 5th ch of each ch-6)', () => {
     const r = generateDoily({ symmetry: 16, rounds: [spoked, { motif: 'mesh', params: { ch: 6, per: 1 } }, { motif: 'chainmesh', params: { st: 'dc', k: 3, ch: 2 } }] }, ps);
     expect(r.diagnostics).toEqual([]);

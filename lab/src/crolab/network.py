@@ -27,7 +27,7 @@ import numpy as np
 
 from .graph import Graph
 from .params import StitchParams, load_sim_config, select_set
-from .spine import arm_bases, c2c_plan, find_leaves, find_pointed_loops, find_spines, spine_trees
+from .spine import arm_bases, c2c_plan, c2c_tiles, find_leaves, find_pointed_loops, find_spines, spine_trees
 
 COURSE, WALE, SHEAR, BEND_COURSE, BEND_WALE = range(5)
 KIND_NAMES = ("course", "wale", "shear", "bend_course", "bend_wale")
@@ -107,6 +107,8 @@ def resolve_anchor_particles(g: Graph, space_particle: dict[int, int], seam: dic
         sl = seam.get(s["id"])
         mem = [v for v in g.nodes_in_space(s["id"]) if v != sl]
         order_in_space[s["id"]] = {nid: idx + 1 for idx, nid in enumerate(mem)}
+    # N23: only in a C2C piece (the chart's rule) is a turning-chain space a tile, entered from its top
+    tiles = any(sp["kind"] != "ring" and tch_space(g, sp["chains"]) for sp in g.spaces) and c2c_tiles(g) is not None
     out: list[list[int]] = []
     for nd in g.nodes:
         ps: list[int] = []
@@ -131,7 +133,7 @@ def resolve_anchor_particles(g: Graph, space_particle: dict[int, int], seam: dic
                     q = min(max(q, 1), n)
                     # N23: a C2C tile's space is its turning chain, entered from its top (the counting
                     # chain, where the row arrives): its members spread from there down to its base
-                    p = chains[n - q] if tch_space(g, chains) else chains[q - 1]
+                    p = chains[n - q] if tiles and tch_space(g, chains) else chains[q - 1]
             if p not in ps:
                 ps.append(p)
             # N19: a leg into the gap between two stitches (notation.md 3.13 `between`) hangs on both
@@ -417,6 +419,10 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
     anchors = resolve_anchor_particles(g, space_particle, seam_slip_stitches(g, arm_bases(g, pointed)) if metric0 else None)
 
     metric = variant == "metric"
+    # N24: a spike ("sc in next st 2 rnds below") draws its loop up past the rounds it skips: it is as
+    # tall as its own height plus the stitches it passes down through
+    hw = spike_heights(g, anchors, h, n) if metric else h
+
     # N23: corner-to-corner tiles -- each tile a block of posts standing on the turning chain of the
     # tile it is worked onto (or on its own chains), held square on it by shears, its own turning
     # chain a post (two-sided), not a slack loop
@@ -623,7 +629,7 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
             elif packed_leg(i, p):
                 L = h[i]   # N20: it stands on a packed fan stitch
             else:
-                L = ref.cell(i, p, h[i]) if (metric and ref.has(i, p)) else h[i]
+                L = ref.cell(i, p, hw[i]) if (metric and ref.has(i, p)) else hw[i]
             gen.append((i, p, L, kw * s_wale[i], WALE))
     for i in range(n):
         if metric and not g.counts_as_stitch(i):
@@ -652,9 +658,9 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
                     if packed_leg(i, a):
                         L = math.hypot(h[i], Lc(a, nb) * (max(pack_f[a], pack_f[nb]) if pack_f[nb] < 1 else 1.0))
                     elif metric and ref.has(i, a) and G[nb] == G[a] and not leaf_leg(i, a):
-                        L = ref.cell(i, nb, h[i])
+                        L = ref.cell(i, nb, hw[i])
                     else:
-                        L = math.hypot(h[i], Lc(a, nb))
+                        L = math.hypot(hw[i], Lc(a, nb))
                     gen.append((i, nb, L, ks * s_wale[i], SHEAR))
     for i in range(2, n):
         if metric and (tch_chain[i - 2] or tch_chain[i - 1] or tch_chain[i]):
@@ -675,9 +681,9 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
         b = anchors[a][0]
         if b >= n or b == i:
             continue
-        L = h[i] + h[a]
+        L = hw[i] + hw[a]
         if metric and ref.has(i, a) and ref.has(a, b):
-            L = ref.wale_bend(i, a, b, h[i], h[a])
+            L = ref.wale_bend(i, a, b, hw[i], hw[a])
         gen.append((i, b, L, kb, BEND_WALE))
 
     # N8-N10: rows, border rounds and polygon rounds take their reference cells from the planar
@@ -868,3 +874,60 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
         params=params, slack=np.array([is_slack(a[0], a[1], a[4]) for a in arr], dtype=bool),
         spines=spines, pointed_loops=pointed, outline=outline, course=cg, c2c=c2c,
     )
+
+
+def spike_heights(g: Graph, anchors: list, h, n: int) -> np.ndarray:
+    """N24: wale heights -- a spike stitch (a single leg on a stitch two or more rounds down, reached
+    through a stitch of each round between: notation.md 3.13 "N rnds below") is drawn up to the
+    working height, its height plus those of the stitches on that path; every other node its own
+    (TypeScript `spikeHeights`)."""
+    hw = np.array(h, dtype=float)
+
+    def plain(a):
+        return "node" in a and not a.get("part") and a.get("between") is None
+
+    up: dict[int, list[int]] = {}
+    for j in range(n):
+        a = g.nodes[j]["into"]
+        if len(a) != 1 or not plain(a[0]):
+            continue
+        p = a[0]["node"]
+        if g.nodes[p]["round"] != g.nodes[j]["round"] - 1:
+            continue
+        up.setdefault(p, []).append(j)
+    for i in range(n):
+        nd = g.nodes[i]
+        if not g.counts_as_stitch(i) or len(nd["into"]) != 1 or len(anchors[i]) != 1:
+            continue
+        a = nd["into"][0]
+        if not plain(a):
+            continue
+        p = a["node"]
+        d = nd["round"] - g.nodes[p]["round"]
+        if d < 2 or g.rounds[nd["round"]]["kind"] != g.rounds[g.nodes[p]["round"]]["kind"]:
+            continue
+        level = [p]
+        par: dict[int, int] = {}
+        k = 1
+        while k < d and level:
+            nxt = []
+            for q in level:
+                for j in up.get(q, []):
+                    if g.counts_as_stitch(j) and j not in par:
+                        par[j] = q
+                        nxt.append(j)
+            level = nxt
+            k += 1
+        if not level:
+            continue
+        top = level[0]
+        for j in level:
+            if j < i and (top > i or j > top):
+                top = j
+        add = 0.0
+        j = top
+        while j != p:
+            add += float(h[j])
+            j = par[j]
+        hw[i] = float(h[i]) + add
+    return hw

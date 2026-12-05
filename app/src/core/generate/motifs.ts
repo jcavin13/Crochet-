@@ -53,7 +53,8 @@ const centre: Motif = {
       if (style === 'spoked' && (h === 'sc' || h === 'hdc') && !('st' in fixed)) continue;
       if (style === 'solid' && 'ch' in g && g.ch !== 1 && !('ch' in fixed)) continue; // ch irrelevant: one copy
       const S = n * per;
-      if (S < 4 || S > 36) continue;
+      // more than 36 only when asked for exactly (a big chain ring, as Beeton's 44 dc in a ch-22 ring)
+      if (S < 4 || (S > 36 && !(ring === 'chain' && 'per' in fixed && 'ringCh' in fixed))) continue;
       const k = num(g.ch, 1);
       const ops: Op[] = style === 'spoked'
         ? [{ k: 'into', place: { to: 'ring' }, items: [st(P(h))] }, { k: 'ch', n: k }]

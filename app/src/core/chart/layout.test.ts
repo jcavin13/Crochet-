@@ -80,7 +80,8 @@ describe('layoutChart', () => {
     const L = layoutChart(p.graph, paramsFor(p));
     expect(L.nodes.length).toBe(p.graph.nodes.length);
     expect(L.rounds.length).toBe(p.graph.rounds.length);
-    expect(L.mode).toBe('radial');
+    // (worked in rows — an edging, a belt, a stitch sample from a vintage book — a rows chart)
+    expect(L.mode).toBe(p.graph.rounds.some((r) => r.kind === 'row') ? 'rows' : 'radial');
     checkLayout(L, label);
     const sp = minSpacing(L);
     expect(sp.d, `${label} closest pair ${sp.where}`).toBeGreaterThan(0.2);

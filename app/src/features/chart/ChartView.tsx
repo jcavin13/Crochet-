@@ -13,7 +13,7 @@ import { describeNode } from '@/core/graph';
 import { paramsFor, type ParamSet } from '@/core/params';
 import {
   bandPath, behindDashed, behindLoopPaths, boundsUpto, buildHitIndex, chartTiers, edgePath, glyph, hitTest, levelBounds, lodGlyph, hullPath, layoutChart, magicRingGlyph, roundAt, symbolRoom, symmetryWedge, tierLevels, wedgeNote,
-  POINTED_NOTE, yarnHalos, type AssemblyView, type ChartLayout, type ScGlyph, type SeamFit, type SymbolSet, type WedgeView, type YarnColors,
+  POINTED_NOTE, yarnHalos, c2cTileFills, type AssemblyView, type ChartLayout, type ScGlyph, type SeamFit, type SymbolSet, type WedgeView, type YarnColors,
 } from '@/core/chart';
 import { ProjectChart } from './ProjectChart';
 import { analyzeSymmetry, type SymmetryReport } from '@/core/symmetry';
@@ -308,6 +308,8 @@ function ChartViewInner(props: ChartViewProps) {
   }, [layout, symbolSet, scGlyph, markK, lod]);
 
   // yarn colours: one halo path per colour under the symbols
+  // corner-to-corner tiles: a faint square per tile in its colour, under the halos
+  const tileFills = useMemo(() => (yarn ? c2cTileFills(layout, yarn, upto) : []), [layout, yarn, upto]);
   const halos = useMemo(() => (yarn ? yarnHalos(layout, yarn, (id) => ({ stroke: (glyphs.stroke[id] ?? '') + (glyphs.dash?.[id] ?? ''), fill: glyphs.fill[id] ?? '' }), upto, W8?.inside) : []),
     [yarn, layout, glyphs, upto, W8]);
 
@@ -573,6 +575,11 @@ function ChartViewInner(props: ChartViewProps) {
               {symGeo.wedge && <path className="ch-symov__wedge" d={symGeo.wedge} />}
               {symGeo.sectors.map((l, i) => <line key={`s${i}`} className={`ch-symov__sector${i < 2 && symGeo.wedge ? ' is-edge' : ''}`} x1={0} y1={0} x2={l.x} y2={l.y} />)}
               {symGeo.axes.map((l, i) => <line key={`a${i}`} className="ch-symov__axis" x1={0} y1={0} x2={l.x} y2={l.y} />)}
+            </g>
+          )}
+          {tileFills.length > 0 && (
+            <g className="ch-tiles" aria-hidden="true">
+              {tileFills.map((t) => <path key={t.key} data-tiles={t.key} d={t.d} fill={t.hex} fillOpacity={0.45} stroke="none" />)}
             </g>
           )}
           {halos.length > 0 && (
