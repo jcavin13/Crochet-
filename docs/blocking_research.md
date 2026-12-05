@@ -888,3 +888,86 @@ looks wrong:
   rather than at the six joins a blocker would pin.
 * The lab (`crolab.embedding`, `crolab.outline`) does not implement E4c, the row mid rings or the
   closed row loops; no lab-parity fixture has either, so parity is unaffected.
+
+## 16. Round 7b (2026-12-07): standing chain spaces in rows (N8c), ring joins pinned, lace "closing"
+
+Three follow-ups to §15.
+
+**N8c, chain spaces that stand up (`outline.ts` `standingGaps`, `loopFrame`; lab `outline.py`
+`standing_gaps`, `loop_frame`).** N8 laid every chain of a row's own chain space a mean stitch width
+along the row (the filet convention: `ch 2, sk 2` is a column). That is right where the chains bridge
+what they skip, wrong where they span nothing: Beeton's Row 4 `dc in next st, ch 7, dc in next st`
+(adjacent dc), the V-stitches of Row 1 `(tr, ch 3, tr) in next ch`, Row 7's `ch 2, ch-5 picot, ch 2`
+between dc in adjacent chains. Now, between two consecutive stitches of a row, the non-counting nodes
+holding chains of the row's own chain spaces get the *room* between the two stitches' legs in the row
+below (the distance between their anchors, less half of each stitch). When that is shorter than the
+chains' own length they stand: they take only that room of the row (none for a loop on one stitch),
+and after the row is laid out they are drawn as a loop of their course length from the one stitch to
+the other — a circular arc while that is at most a half circle, else a hairpin whose legs draw in to a
+half circle half as wide as the gap (two loops off one stitch part at their feet, and a loop keeps
+between its stitches instead of swelling over its neighbours). The next row starts above the loops.
+In the first row, whose length sets the foundation's, only chains between stitches in the same or
+adjacent chains stand (nothing to measure the room against yet); when they do, the foundation is
+kept no shorter than its own chains, the shortfall going to where the row skips chains (`sk next 3
+ch`), by the chains skipped. Not in a row worked only into spaces (N8b).
+
+Rows with mid rings (§15) needed three more things to stay fold-free once Row 4 shrank: a mid ring
+between two stitches keeps the room between their legs (up to its stem and back chains lying along
+the row), centred between them, a ring after the last stitch as far out as the others; a fan round a
+mid ring (the clover) closes round it but for the stem's sixth (radius L/(5π/3), capped at 0.45 of the
+distance to the next ring: the leaves meet, crowded rather than overlapping); a slip stitch between two
+such fans sits midway between them, one before the first fan a step before it; the slip stitch closing
+a ring sits just inside it.
+
+**ring_round.** (a) Pins: an outer round worked only into the covers of mid rings (`sc in 2nd picot of
+next ring`) is pinned at those joins, symmetric, as a frame round at its spine tips (§13), and each
+ring's other picots are pinned with it (the k-th picot of every ring as one symmetric group) — where a
+blocker puts them, not 18 pins spread round the chain bars. (b) Stems: the bend springs along a mid
+ring's stem and back chains push as well as pull (their course springs stay tension-only), so the
+ring is held out on both instead of swinging on whichever is slack. (c) Travel (N26 extended): a round
+that starts on a mid ring of the round before (`ch 1, sc in 2nd picot of next ring`) has an unwritten
+travel up the stem; the course step into it is slack. Before (c), that step was a short taut course
+spring pulling Rnd 1 towards the first join, which made the piece lopsided. The blocked view is now
+nearly 6-fold (sheet). The fan medallion has no mid ring, so none of this applies to it; its
+lopsidedness comes from Rnd 3's printed start (its counting chain rises from Rnd 2's last sc, not in a
+loop, the defect the symmetry analysis reports) and from the pins: one picot per repeat is pinned
+(repeat structure: the outermost point), the other floats, and Rnd 3 crumples beside the start.
+Pinning both picots per repeat would be a general change to circle pin selection — not done.
+
+**Count rule, lace "closing".** A round with fewer stitches than the round before said "closes the
+shape (… 3D form)". A lace round whose count drops because it is mostly chain bars (its chains at
+nominal length at least as long as its stitches: ring_round Rnd 3, 84 → 6 sc joined by ch 9;
+cluster_fans Rnd 4, clusters and ch 4) is no longer called closing; it is judged by its length like
+any other round. Classes are unchanged; messages changed on six lace rounds and no solid one
+(corpus + fixtures scanned): Beeton doyley trefoil Rnd 4, lady star Rnd 5, Rundall point medallion
+Rnd 5, cluster_fans Rnd 4, gap_flower Rnd 4, ring_round Rnd 3 — each now "will cup: about N stitches
+under flat (−x %)" (lady star: its corner advice). The sphere's closing rounds still close.
+
+Verdicts (194 pieces scanned: every corpus file, fixture, doily / mandala / snowflake preset, blanket
+swatch and 30 cm blanket; motif presets still error in the scanner): one verdict changed, three
+numbers moved, six closing flags dropped.
+
+| piece | before | after | |
+|---|---|---|---|
+| `vintage-beeton-clover-border` | will not block flat, Row 3 stretches 28.9 % | **blocks flat 4.1 %** (s 0.85, 17 pins) | improvement: Beeton printed it as a border |
+| `earlier/ring_round` | blocks flat 0.0 % (18 pins round Rnd 3) | blocks flat 0.2 % (6 joins + 12 ring picots) | improvement (pins, nearly 6-fold); Rnd 3 cup no longer "closes" |
+| blanket swatch / 30 cm blanket, V-stitch | blocks flat 0.6 % / 1.1 % | blocks flat 1.3 % / 2.0 % | neutral: Row 1's V loops now stand, the foundation keeps its chains |
+| doyley trefoil, lady star, point medallion, cluster_fans, gap_flower | count rule "cup!" (closing) | "cup" (judged by length) | improvement: lace rounds, not closing; blocking verdicts unchanged |
+
+covered_loops and the fan medallion are unchanged (sheet). Lab: `outline.py` mirrors N8c (no mid
+rings, which the lab still does not model); no lab fixture has a standing chain space, so no reference
+was regenerated and `blocking_refs --check` / `export_network --check` pass unchanged.
+
+Sheet: `docs/feedback/2026-12-07-blocked-round7b.jpg` (left: blocked before; middle: reference now;
+right: blocked now). What still looks wrong:
+
+* **Clover border, blocked view.** The reference is now a fair picture of the border (V loops in Row 1,
+  hairpin ch-7 loops in Row 4, clovers round their rings, picot loops in Row 7), and the verdict is
+  right, but the blocked picture is still a tangle: 17 pins on the outline's boundary, natural size at
+  the s 0.85 floor, the clover rows (tension-only chains, rings on slack stems) crumple between the
+  pins and Row 5 crosses itself. A row piece's pins are not yet placed where a blocker would put them
+  (the clover tips and the picots of Row 7); the ring-join rule above is for rounds only.
+* **ring_round.** Rings sit at nearly equal radii, but each is turned a little against its join (the
+  middle picot is not radial: the stem's foot and the join are at different angles), and stems still
+  bow slightly at s 0.85.
+* **Fan medallion** — see above; unchanged.
