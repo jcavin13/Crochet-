@@ -72,7 +72,7 @@ made) and `docs/roadmap.md` (planned phases).
 - **P1** — The free 3D view is a tendency, not a verdict: after the corpus grew it agrees with the count rule on only 12 of 48 patterns (`docs/sim_corpus_report.md`); mostly vintage lace where the rule says flat and the free sim says ruffle. The blocking verdict is the one to trust for lace (44 block flat, 2 firm pinning, 2 will not).
 - **P2** — Circle-to-square still reads as cupping in 3D (A 0.31 at 40 cm, 0.29 at 60 cm; declaring the shape does not help — the squaring round is the problem). Rectangle-in-the-round reads "cup" (A 1.94): it gets no polygon reference layout. A 22 cm hexagon can settle in a shallow fold. The generated mitred square is now flat (A 0.02).
 - **P3** — No self-collision, gravity (except the optional "resting on a table" view) or stuffing: the sphere relaxes like an empty bag.
-- **P4** — Cross-machine: shape numbers differ by a few 1e-3 between CPUs; sphere and hyperbolic-plane agreement between the two sims is fragile (several stable states).
+- **P4** — Cross-machine: shape numbers differ by a few 1e-3 between CPUs; sphere and hyperbolic-plane agreement between the two sims is fragile (several stable states). The bordered granny 2×2 project's body curl (0.086–0.091 against 0.10) read "flat" on one CI runner and "curling" on another for the same commit (2026-12-05); its body class is no longer asserted in the lab test (pieces, joins, sides and corners are).
 
 ### Flatness check and assistant
 - **F1** — Lace check still lenient by construction ("loose loops", "packed"); the generators still *design* to rule v0.3. Tested 2026-12-05 on 50 designs: v0.4.1 is slightly better in total (362 vs 359 flat rounds of 373) but worse on three designs and 3× slower, so v0.3 stays.
@@ -94,6 +94,7 @@ made) and `docs/roadmap.md` (planned phases).
 - **N4** — The project regression test now accepts "anchor more than one round back" warnings only where the pattern line itself names the earlier round (layered-rose presets: 32 such warnings).
 - **N5** — No edging / insertion designer yet: design note in `docs/edging_designer.md`. Vintage techniques the designers still cannot make: 28 of 84 (granny corners, padding-ring centres, crossed trebles, hairpin and others).
 - **N6** — Chart: `vintage-kerzman-leaf-rosette-8` Rnds 10–11 changed when unjoined rounds were drawn level; not reviewed by the lead on a sheet.
+- **N7** — Notation 2 conversion keeps graphs identical, which gives some clumsy wording (`sl st in same st, sl st in next st` on generated grannies; `ch 1, sc in same st, sc in each st around`). Generators should write the natural notation-2 form directly.
 
 ## Closed
 - **D5 — `next st` after a join (owner decided 2026-12-05)** → notation 2: `notation: 2` puts the hook on the join stitch (`next st` is the one after it); files without the header stay notation 1 unchanged; converter, generators, templates and the committed corpus/fixtures moved with identical graphs (`spec/notation.md` 3.3.1, `docs/decisions.md` 48).
