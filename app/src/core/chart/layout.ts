@@ -484,9 +484,40 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         // the corners stand over the anchors of this round's corner groups
         const n = poly!.n;
         let cx = 0, cy = 0;
-        for (const gr of poly!.groups.get(k) ?? []) {
+        let groups = poly!.groups.get(k) ?? [];
+        if (!groups.length) {
+          // no corner groups in this round (a squaring round of plain fans: its corners are where the
+          // next round turns them): the corners stand under the next round's corner groups — over
+          // the stitches of this round they are worked into (or the stitches beside its loops)
+          let k2 = -1;
+          for (const kk of poly!.groups.keys()) if (kk > k && (k2 < 0 || kk < k2)) k2 = kk;
+          const under: number[][] = [];
+          for (const gr of k2 > k ? poly!.groups.get(k2) ?? [] : []) {
+            const ids: number[] = [];
+            for (const a of graph.nodes[gr[Math.floor(gr.length / 2)]]?.into ?? []) {
+              const cand = 'node' in a ? [a.node] : graph.spaces[a.space]?.chains ?? [];
+              for (const c of cand) {
+                if (graph.nodes[c]?.round !== k) continue;
+                // a chain: the nearest stitch of the round either side of it
+                let lo = c, hi = c;
+                while (lo > first && !graph.nodes[lo].into.length) lo--;
+                while (hi < last && !graph.nodes[hi].into.length) hi++;
+                for (const u of graph.nodes[c].into.length ? [c] : [lo, hi]) if (graph.nodes[u].into.length) ids.push(u);
+              }
+            }
+            if (ids.length) under.push(ids);
+          }
+          if (under.length >= poly!.n) groups = under;
+        }
+        for (const gr of groups) {
           const nd = graph.nodes[gr[Math.floor(gr.length / 2)]];
           let p = legPoint(nd, 0, undefined);
+          if (p && gr.length > 1 && !(poly!.groups.get(k) ?? []).length) {
+            // (the stitches under a corner: their mean direction)
+            let sx = 0, sy = 0;
+            for (const u of gr) { const q = legPoint(graph.nodes[u], 0, undefined); if (q) { const l = Math.hypot(q.x, q.y) || 1; sx += q.x / l; sy += q.y / l; } }
+            if (sx || sy) p = { ...p, x: sx, y: sy };
+          }
           if (!p && nd.type === 'ch' && !nd.countsAs) {
             // an arc corner (a bare chain arc, corners.ts `guidedArcs`): over the middle of the
             // anchors of the stitches either side of it
@@ -977,7 +1008,6 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       }
     }
 
-    if ((globalThis as any).__DBG === k) console.log('DBG', k, dir, items.slice(0, 8).map((it) => `${it.kind}:${it.rep}:${it.t?.toFixed(3)}`).join(' '));
     // --- solve the course (joins take no room: they sit between the last and the first stitch)
     // (radial: a loose turning chain takes no room either; it is tucked into the seam afterwards)
     const solveItems = items.filter((it) => it.kind !== 'join' && !(closed && it.kind === 'tchLoose'));
@@ -1367,7 +1397,9 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
             // a chain branch worked back along: a spine of its own at the branch angle
             const end = armEnd(graph, kids.nodes, k, id, e, to);
             const jm = workedMax(graph, id, e, e + 1, end);
-            placeSpine(run.slice(0, jm + 1), run.slice(jm + 1), e + 1, end, addV(base, v, sg * 0.12), w, wv, s, 0.12, [], [], true);
+            // (rooted a little out along the branch: the stitches worked back along it end clear of
+            // the spine's chains, not on them)
+            placeSpine(run.slice(0, jm + 1), run.slice(jm + 1), e + 1, end, addV(addV(base, v, sg * 0.12), w, 0.3), w, wv, s, 0.12, [], [], true);
             for (let c = id; c <= end; c++) if (armRole[c] === 'spine') armRole[c] = 'branch';
             id = end + 1;
           } else {

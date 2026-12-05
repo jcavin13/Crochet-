@@ -164,6 +164,9 @@ export function resolveAnchorParticles(g: Graph, spaceParticle: Map<number, numb
         }
       }
       if (!ps.includes(p)) ps.push(p);
+      // N19: a leg into the gap between two stitches (notation.md 3.13 `between`) hangs on both of
+      // them, like the two legs of a decrease: it stands midway between their tops
+      if ('node' in a && a.between !== undefined && a.between !== a.node && !ps.includes(a.between)) ps.push(a.between);
     }
     out.push(ps);
   }

@@ -66,6 +66,12 @@ export interface ChartViewProps {
    */
   view?: ChartViewMode;
   onViewChange?: (v: ChartViewMode) => void;
+  /**
+   * A layered piece (core/chart tiers.ts): the tier shown, 1-based, the tier in front ghosted;
+   * 0 = every tier. Controlled when given (with onTierChange); otherwise the view keeps its own.
+   */
+  tier?: number;
+  onTierChange?: (tier: number) => void;
   /** Hide the Whole / One arm buttons. Default false. */
   hideViewControls?: boolean;
   /**
@@ -99,11 +105,11 @@ const NARROW_PX = 600;
 /** A bordered piece of at least this many stitches opens on its corner detail on a narrow screen. */
 const CORNER_FIRST_NODES = 150;
 /**
- * Above this many stitches the chart is not drawn (laying it out and drawing every symbol would
- * stall the page); a message says so. A full blanket of ~10 k stitches lays out in well under a
- * second, so this is far above any swatch.
+ * Above this many stitches the chart is not drawn; a message says so. The same cap as the
+ * compiler's and the row counter's (50 000): a 50 k-stitch blanket lays out in about 0.2 s and a
+ * 48 k-stitch circle in about 0.5 s (measured), and a chart that big opens in its low-detail mode.
  */
-export const MAX_CHART_NODES = 40_000;
+export const MAX_CHART_NODES = 50_000;
 
 /** Short name of the one-repeat view of a chart (button and toggle labels). */
 export function wedgeLabel(w: Pick<WedgeView, 'kind' | 'order'>): string {
@@ -222,8 +228,10 @@ function ChartViewInner(props: ChartViewProps) {
   // ---- tiers of a layered piece (a rose, a star of petals): one tier at a time, the tier in front
   // ghosted, over the whole piece (a tier is a ring of petals: a one-repeat crop of it shows a petal or two)
   const tiers = useMemo(() => chartTiers(full), [full]);
-  const [tierSel, setTierSel] = useState(0);
-  useEffect(() => { setTierSel(0); }, [full]);
+  const [ownTier, setOwnTier] = useState(0);
+  useEffect(() => { setOwnTier(0); }, [full]);
+  const tierSel = props.tier ?? ownTier;
+  const setTierSel = (t: number) => { if (props.tier === undefined) setOwnTier(t); props.onTierChange?.(t); };
   const tier = tierSel > 0 && tierSel <= tiers.length ? tierSel : 0;
   const mode: ChartViewMode = !tier && (props.view ?? ownView ?? 'all') === 'arm' && wedge ? 'arm' : 'all';
   const setMode = (v: ChartViewMode) => { if (props.view === undefined) setOwnView(v); props.onViewChange?.(v); };

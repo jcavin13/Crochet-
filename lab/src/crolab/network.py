@@ -126,6 +126,11 @@ def resolve_anchor_particles(g: Graph, space_particle: dict[int, int], seam: dic
                     p = chains[q - 1]
             if p not in ps:
                 ps.append(p)
+            # N19: a leg into the gap between two stitches (notation.md 3.13 `between`) hangs on both
+            # of them, like the two legs of a decrease: it stands midway between their tops
+            b = a.get("between") if "node" in a else None
+            if b is not None and b != a["node"] and b not in ps:
+                ps.append(b)
         out.append(ps)
     return out
 
