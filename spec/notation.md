@@ -891,7 +891,7 @@ the chains being made are not a space yet). `first picot` / `first sp` (3.3) are
 not move any cursor and do not put picots into the round's target lists. Too few is `E_NO_TARGET`
 / `E_NO_SPACE` ("this round has made only 1 picot so far"). `last picot` takes no `of Rnd N` (an
 earlier round's picots are `next picot of Rnd N`); `last corner of it` keeps its project meaning. An
-anchor into a chain space of the node's own round stays a validator warning (`G_ANCHOR_ROUND`).
+anchor into a chain space of the node's own round is a validator warning (`G_ANCHOR_ROUND`) only while that space is still open: once a stitch made earlier closes it (a ring, or a loop slip-stitched back), working into it in the same round is legal.
 
 **Picots of a ring or chain space: `2nd picot of last ring`** (N1). `sl st in 2nd picot of last
 ch-9 sp`, `sl st in 4th picot of 2nd last ch-9 sp`, `sc in last picot of ring just made`, `sl st in
