@@ -17,12 +17,14 @@ export type StitchType =
   | 'trtr'
   /** quadruple treble (UK quintuple treble) */
   | 'qtr'
+  /** reverse single crochet / crab stitch (UK reverse dc), notation.md 3.14; its round is `reversed` */
+  | 'rsc'
   | 'puff'
   | 'popcorn'
   | 'picot';
 
 export const STITCH_TYPES: readonly StitchType[] = [
-  'ch', 'slst', 'sc', 'hdc', 'dc', 'tr', 'dtr', 'trtr', 'qtr', 'puff', 'popcorn', 'picot',
+  'ch', 'slst', 'sc', 'hdc', 'dc', 'tr', 'dtr', 'trtr', 'qtr', 'rsc', 'puff', 'popcorn', 'picot',
 ];
 
 /** Terminology of notation text. The graph is always US. */
@@ -121,6 +123,12 @@ export interface Round {
   joined?: boolean;
   /** true if this round is worked in the opposite direction to the previous one. */
   turned?: boolean;
+  /**
+   * A round of reverse sc (crab stitch, notation.md 3.14): it walks the round below backwards, in
+   * the order a turned round would, but the work is NOT turned (turned stays false; the same side
+   * faces). Absent = false.
+   */
+  reversed?: boolean;
   /** id of the first node of the round; -1 if the round has no nodes */
   first: number;
   /** id of the last node of the round (inclusive); -1 if empty */

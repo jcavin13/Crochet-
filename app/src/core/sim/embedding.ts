@@ -484,14 +484,16 @@ function leafAnchors(g: Graph, lv: Leaves, i: number, frames: Map<number, LeafFr
     if (a.part === 'base' && (kk = lv.chain.get(c)) !== undefined) {
       const sp = lv.spine.get(kk)!;
       const [s, t] = sp.pos.get(c)!;
-      if (sp.stem.includes(c)) { nx = 0; ny = -1; } else {
+      if (sp.lean && c === sp.stem[sp.stem.length - 1]) { nx = sp.lean.sin; ny = -sp.lean.cos; }   // leaning in round the point (N17)
+      else if (sp.stem.includes(c)) { nx = 0; ny = -1; } else {
         const [sq] = sp.pos.get(sp.stem[sp.stem.length - 1])!;
         const h = Math.sqrt((s - sq) * (s - sq) + t * t);
         if (h > 1e-9) { nx = (s - sq) / h; ny = t / h; } else { nx = 1; ny = 0; }
       }
     } else if ((kk = lv.ret.get(c)) !== undefined) {
-      const t = lv.spine.get(kk)!.pos.get(c)![1];
-      nx = 0; ny = t < 0 ? -1 : 1;
+      const sp = lv.spine.get(kk)!;
+      const t = sp.pos.get(c)![1];
+      if (sp.lean && sp.lean.r === c) { nx = sp.lean.sin; ny = sp.lean.cos; } else { nx = 0; ny = t < 0 ? -1 : 1; }
     } else if (!a.part && (kk = lv.base.get(c)) !== undefined) {
       nx = 0; ny = -1;   // the stitch the leaf stands on: beside it, on the second side
       base = true;
