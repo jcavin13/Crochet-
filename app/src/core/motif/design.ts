@@ -28,6 +28,7 @@ import { hookLabel } from '../amigurumi/rounds';
 import { DEFAULT_PALETTE, planColors } from './colors';
 import { type Tok } from './engine';
 import {
+  TRAVEL_RETRY,
   LAYERS, MULTI_ROUND, assignCorners, centreCandidates, centreFits, doilySteps, polygonCandidates, startCandidates, sectorIface, sidesOf, type Cand, type Ctx,
 } from './layers';
 import { MOTIFS } from '../generate/motifs';
@@ -502,11 +503,22 @@ export function defaultMotifTitle(spec: MotifSpec, plan?: MotifPlan): string {
  * replaces the expanded layer list (used by the target solver).
  */
 export function designMotif(spec: MotifSpec, params: ParamSet, opts: { steps?: Step[]; skipTarget?: boolean } = {}): DesignResult & { target?: TargetResult } {
-  if (!opts.skipTarget && spec.target && (spec.target.stitchesPerSide || spec.target.sideMm || spec.target.acrossMm)) {
-    return solveTarget(spec, params);
-  }
-  const plan = planMotif(spec, params, { steps: opts.steps });
-  return finishDesign(spec, params, plan);
+  const build = (): DesignResult & { target?: TargetResult } => {
+    if (!opts.skipTarget && spec.target && (spec.target.stitchesPerSide || spec.target.sideMm || spec.target.acrossMm)) {
+      return solveTarget(spec, params);
+    }
+    const plan = planMotif(spec, params, { steps: opts.steps });
+    return finishDesign(spec, params, plan);
+  };
+  const first = build();
+  if (!first.extras.diagnostics.length || TRAVEL_RETRY.on) return first;
+  // the text did not compile cleanly: a second pass with the travel retry (a round that started one
+  // space early leaves entries unworked; buildPolyRound slip-stitches over every entry instead). Kept
+  // only when it compiles with fewer problems, so a design that compiled cleanly never changes.
+  TRAVEL_RETRY.on = true;
+  let second: (DesignResult & { target?: TargetResult }) | undefined;
+  try { second = build(); } finally { TRAVEL_RETRY.on = false; }
+  return second && second.extras.diagnostics.length < first.extras.diagnostics.length ? second : first;
 }
 
 function finishDesign(spec: MotifSpec, params: ParamSet, plan: MotifPlan, extraWarnings: string[] = []): DesignResult {

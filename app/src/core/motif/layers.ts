@@ -174,7 +174,7 @@ export const LAYERS: Record<LayerKind, LayerInfo> = {
   'popcorn-row': { kind: 'popcorn-row', label: 'Popcorn row', blurb: '`pc, ch 1` along the sides with `(pc, ch 2, pc)` corners — popcorns that pop forward (after Clark\'s belt, 1915).', stage: 'body', circle: false, polygon: true, texture: 'cluster',
     params: [D({ key: 'ch', label: 'Chains between', values: [1, 2], format: (v) => `ch ${v}` }, 1, 0.2), { key: 'corner', label: 'Corner', values: ['pc-1', 'pc-2', 'pc-3', '1-2', '2-2', '3-2', '4-2', '5-2'], format: (v) => (String(v).startsWith('pc-') ? `(pc, ch ${String(v).slice(3)}, pc)` : cornerLabel(String(v), 'dc')) }] },
   'edge-fringe': { kind: 'edge-fringe', label: 'Loop fringe', blurb: 'sc all round with a chain loop `(sc, ch 5, sc)` every few stitches — a soft fringe (after the 1888 tea-cosy rosette); decorative, awkward to join.', stage: 'edge', circle: true, polygon: true, texture: 'lace',
-    params: [D({ key: 'ch', label: 'Loop', values: [3, 4, 5, 6, 7, 8], format: (v) => `ch ${v}` }, 5, 0.05), D({ key: 'every', label: 'A loop every', values: [1, 2, 3, 4], format: (v) => (Number(v) === 1 ? 'stitch' : `${v} sts`) }, 2, 0.1), D({ key: 'corner', label: 'Corner', values: ['loop', 'k3', 'k1'], format: (v) => (v === 'loop' ? '(sc, loop, sc) in the corner' : v === 'k3' ? '3 sc in the corner' : 'sc in the corner (no increase)') }, 'loop', 0.05), D({ key: 'fill', label: 'sc per chain', values: [0.5, 1, 1.5], format: (v) => `${v}×` }, 1, 0.1), D({ key: 'loop', label: 'Loops', values: ['chain', 'picot'], format: (v) => (v === 'picot' ? 'closed at the base (ch-L picot): the edge keeps its length' : 'open chain between sc') }, 'chain', 0.05)] },
+    params: [D({ key: 'ch', label: 'Loop', values: [3, 4, 5, 6, 7, 8], format: (v) => `ch ${v}` }, 5, 0.05), D({ key: 'every', label: 'A loop every', values: [1, 2, 3, 4], format: (v) => (Number(v) === 1 ? 'stitch' : `${v} sts`) }, 2, 0.1), D({ key: 'corner', label: 'Corner', values: ['loop', 'k3', 'k2'], format: (v) => (v === 'loop' ? '(sc, loop, sc) in the corner' : v === 'k3' ? '3 sc in the corner' : '2 sc in the corner') }, 'loop', 0.05), D({ key: 'fill', label: 'sc per chain', values: [0.5, 1, 1.5], format: (v) => `${v}×` }, 1, 0.1), D({ key: 'loop', label: 'Loops', values: ['chain', 'picot'], format: (v) => (v === 'picot' ? 'closed at the base (ch-L picot): the edge keeps its length' : 'open chain between sc') }, 'chain', 0.05)] },
   'edge-scallop': { kind: 'edge-scallop', label: 'Picot scallops', blurb: 'Every loop of the round below worked over with sc and studded with picots — `(3 sc, picot, 3 sc, picot, 3 sc)` (after Beeton\'s d\'oyley flower, 1870). Needs a round of loops or spaces below; decorative, awkward to join.', stage: 'edge', circle: true, polygon: true, texture: 'lace',
     params: [D({ key: 'picots', label: 'Picots per scallop', values: [1, 2, 3] }, 2, 0.1), D({ key: 'fill', label: 'sc between picots', values: [1, 2, 3, 4], format: (v) => `${v} sc` }, 2, 0.1)] },
 };
@@ -404,6 +404,12 @@ function cornerItems(v: string, s: Stitch): MItem[] | null {
   return [st(s, a), { ch: c }, st(s, a)];
 }
 
+/**
+ * The travel retry of buildPolyRound: off on the designer's first pass; designMotif turns it on for a
+ * second pass only when the first pass's text did not compile cleanly.
+ */
+export const TRAVEL_RETRY = { on: false };
+
 /** Positions (indices into 0..s-1) of q anchors spread evenly and symmetrically. */
 export function spreadPositions(s: number, q: number): number[] {
   const out: number[] = [];
@@ -430,7 +436,7 @@ export function sidesOf(list: Tok[]): { corners: number[]; sides: number[][] } |
  * Starts at the first corner by slip-stitch travel when nothing is worked before it (granny
  * style), else at the start of the list with a turning chain that does not count.
  */
-export function buildPolyRound(prev: Tok[], P: ParamSet, corner0: MItem[], sideFn: SideFn, mainStitch: Plain, opts: { forceTch?: boolean; plainCorner?: (t: Tok) => MItem[] } = {}): EngineRound | null {
+export function buildPolyRound(prev: Tok[], P: ParamSet, corner0: MItem[], sideFn: SideFn, mainStitch: Plain, opts: { forceTch?: boolean; plainCorner?: (t: Tok) => MItem[]; walkTravel?: boolean } = {}): EngineRound | null {
   const sd = sidesOf(prev);
   if (!sd) return null;
   // a plain round (alternate-round corners): each corner entry is worked like the side
@@ -481,9 +487,16 @@ export function buildPolyRound(prev: Tok[], P: ParamSet, corner0: MItem[], sideF
     R.beginCorner();
     if (first && travel) {
       const before = sd.corners[0];
-      const lead = prev.slice(0, before).filter((t) => t.kind === 'st').length;
-      if (lead >= 2) for (let k = 0; k < lead - 1; k++) R.slst('st');
-      R.slst({ sp: (prev[before] as { len: number }).len });
+      const cornerLen = (prev[before] as { len: number }).len;
+      const head = prev.slice(0, before);
+      if (opts.walkTravel) {
+        // every entry up to the corner slip-stitched over in turn (see the retry below)
+        for (const t of head) R.slst(t.kind === 'st' ? 'st' : { sp: t.len });
+      } else {
+        const lead = head.filter((t) => t.kind === 'st').length;
+        if (lead >= 2) for (let k = 0; k < lead - 1; k++) R.slst('st');
+      }
+      R.slst({ sp: cornerLen });
       const f = corner[0] as { st: Stitch; n?: number };
       const rest = writeFirst(R, f, corner.slice(1));
       if (rest.length) R.same(rest);
@@ -508,6 +521,12 @@ export function buildPolyRound(prev: Tok[], P: ParamSet, corner0: MItem[], sideF
   for (let k = 0; k < pendingSt; k++) R.skip('st');
   // spaces passed at the very end of the round are skipped in words (else they read as unworked)
   for (const len of pendingSp) R.skip({ sp: len });
+  // A space as long as the corner's before the first corner (a moss round's ch-1 sps before a ch-1
+  // corner): "sl st in next ch-1 sp" lands in it and the round starts one space early. When that
+  // leaves entries of the round below unworked at the end, the travel is redone over every entry up to
+  // the corner. Only on the designer's second pass over a design that did not compile cleanly
+  // (TRAVEL_RETRY.on, set by designMotif), so every design that compiled cleanly is written as before.
+  if (TRAVEL_RETRY.on && travel && !opts.walkTravel && R.remaining('st') + R.remaining('sp') > 0) return buildPolyRound(prev, P, corner0, sideFn, mainStitch, { ...opts, walkTravel: true });
   R.join();
   return R.finish();
 }
@@ -630,6 +649,12 @@ function turnedCandidates(ctx: Ctx, fixed: LayerParams): Cand[] {
 /** Stitches a corner group adds to each side next to it: (a st, ch c, a st) → a; k sts in a stitch → (k − 1)/2; (cl, ch c, cl) → 1. */
 export function cornerShare(corner: MItem[]): number {
   if (corner.length === 1 && 'st' in corner[0]) return Math.max(1, ((corner[0].n ?? 1) - 1) / 2);
+  // a picot scallop in the corner space, (sc, picot, …, sc) with no chain: the stitches either side of
+  // its middle stitch belong to the sides
+  if (corner.some((m) => 'picot' in m) && !corner.some((m) => 'ch' in m)) {
+    const total = corner.reduce((t, m) => t + ('st' in m ? m.n ?? 1 : 0), 0);
+    return Math.max(1, Math.floor((total - 1) / 2));
+  }
   const f = corner[0];
   return 'st' in f ? f.n ?? 1 : 1;
 }
@@ -646,6 +671,11 @@ export function buildRow(prevRow: Tok[], P: ParamSet, corner: MItem[], sideFn: S
   if (rev.length < 2 || rev[0].kind !== 'st' || rev[rev.length - 1].kind !== 'st') return null;
   // a plain row (alternate-round corners) adds nothing at its corners, so nothing at the cut either
   const a = opts.plainCorner ? 0 : cornerShare(corner);
+  // an even number of stitches in one corner stitch (a fringe edge's 2 sc) splits unevenly: the edge
+  // count gives the side before the corner one stitch fewer, so the cut group that starts the row
+  // (it stands where the side before a corner would end) has one stitch fewer than the one that ends it
+  const one = corner.length === 1 && 'st' in corner[0] ? (corner[0].n ?? 1) : 0;
+  const aStart = !opts.plainCorner && one > 1 && one % 2 === 0 ? (one - 2) / 2 : a;
   const cs = corner.find((m) => 'st' in m) as { st: Stitch } | undefined;
   const cutSt: Stitch = cs && (cs.st.t === 'sc' || cs.st.t === 'hdc' || cs.st.t === 'dc' || cs.st.t === 'tr' || cs.st.t === 'rsc') ? cs.st : { t: mainStitch };
   const tall = cutSt.t === 'hdc' || cutSt.t === 'dc' || cutSt.t === 'tr' ? cutSt.t : undefined;
@@ -658,8 +688,8 @@ export function buildRow(prevRow: Tok[], P: ParamSet, corner: MItem[], sideFn: S
   if (progs.some((p) => !p)) return null;
   const R = new MotifRound(rev, P);
   // cut group at the start: the turning chain counts as the outermost stitch
-  if (tall) { R.tchCounts(tall); if (a > 0) R.same([st(cutSt, a)]); }
-  else { R.text('ch 1'); R.into('st', [st(cutSt, a + 1)]); }
+  if (tall) { R.tchCounts(tall); if (aStart > 0) R.same([st(cutSt, aStart)]); }
+  else { R.text('ch 1'); R.into('st', [st(cutSt, aStart + 1)]); }
   for (const m of progs[0]!.lead) { if ('ch' in m) R.chain(m.ch); else if ('picot' in m) R.picot(m.picot); }
   let pendingSt = 0;
   let pendingSp: number[] = [];
@@ -1047,11 +1077,14 @@ export function polygonCandidates(kind: LayerKind, ctx: Ctx, fixed: LayerParams)
           for (const p of spreadPositions(worked.length, q)) base.acts[worked[p]] = { ...base.acts[worked[p]], after: [picotLoop ? { picot: L } : { ch: L }] };
           return base;
         };
-        // corners: (sc, ch L, sc) — a loop at the point — or 3 sc, or one sc (no increase, for a round
-        // that would ruffle: an sc edge on tall stitches)
+        // corners: (sc, ch L, sc) — a loop at the point — or 3 or 2 sc. (One sc in the corner was tried: a
+        // corner of one stitch has no clear share of either side, and half motifs missed the edge count.)
         const cv = String(g.corner ?? 'loop');
-        const corner: MItem[] = cv === 'k3' ? [st(P_('sc'), 3)] : cv === 'k1' ? [st(P_('sc'))] : [st(P_('sc')), picotLoop ? { picot: L } : { ch: L }, st(P_('sc'))];
-        items.push({ params: g, corner, main: 'sc', side, cost: 0.03 * Math.abs(L - 5) + 0.03 * Math.abs(every - 2) + (cv === 'loop' ? 0 : cv === 'k3' ? 0.05 : 0.1) + 0.05 * Math.abs(fill - 1) });
+        // a picot at the corner is no corner space: the edge (and a half motif's cut edges) would count
+        // the corner group differently from the sides, so picot loops take a stitch corner
+        if (picotLoop && cv === 'loop') continue;
+        const corner: MItem[] = cv === 'k3' ? [st(P_('sc'), 3)] : cv === 'k2' ? [st(P_('sc'), 2)] : [st(P_('sc')), { ch: L }, st(P_('sc'))];
+        items.push({ params: g, corner, main: 'sc', side, cost: 0.03 * Math.abs(L - 5) + 0.03 * Math.abs(every - 2) + (cv === 'loop' ? 0 : cv === 'k3' ? 0.05 : 0.08) + 0.05 * Math.abs(fill - 1) });
         break;
       }
       case 'edge-scallop': {
@@ -1073,10 +1106,11 @@ export function polygonCandidates(kind: LayerKind, ctx: Ctx, fixed: LayerParams)
         const scs = f * (p + 1);
         if (!('fill' in fixed) && !('picots' in fixed) && (scs < L || scs > 2 * L + 2)) continue;
         // a corner space gets a scallop with one picot more; a corner stitch (an octagon's plain
-        // round) gets (sc, picot, sc)
+        // round) gets (sc, picot, sc). A quarter's rows have no corner inside (one full side): the
+        // corner group still sets the cut groups at the row ends, as the whole motif's corner space would
         const cornerTok = ctx.prev.find((t) => t.corner);
-        if (!cornerTok) continue;
-        const corner: MItem[] = cornerTok.kind === 'sp' ? group(1) : [st(P_('sc')), { picot: 3 }, st(P_('sc'))];
+        if (!cornerTok && !ctx.rows) continue;
+        const corner: MItem[] = !cornerTok || cornerTok.kind === 'sp' ? group(1) : [st(P_('sc')), { picot: 3 }, st(P_('sc'))];
         items.push({ params: g, corner, main: 'sc', side, cost: 0.05 * Math.abs(scs - 1.3 * L) + 0.03 * Math.abs(p - 2), sideStitch: 'sc' });
         break;
       }

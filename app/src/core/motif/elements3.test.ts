@@ -13,6 +13,7 @@ import { paramSetById } from '../params';
 import { designMotif, randomMotif, type MotifSpec } from '.';
 import { LAYERS } from './layers';
 import { MOTIF_PRESETS } from './presets';
+import { partialMotif } from './family';
 
 const W = paramSetById('worsted-4_5.0mm')!;
 const T = paramSetById('thread-10_1.5mm')!;
@@ -129,6 +130,28 @@ describe('motif round-three presets', () => {
       expect(d.rounds!.some((r) => (NEW as readonly string[]).includes(r.kind))).toBe(true);
     });
   }
+  it('their half and quarter motifs compile and every full side has the whole motif\'s edge count', () => {
+    for (const P of [W, T]) for (const id of ['ridged-cross-square', 'turned-hexagon', 'popcorn-row-square', 'scallop-square']) {
+      const d = designMotif(MOTIF_PRESETS.find((x) => x.id === id)!.spec, P);
+      let made = 0;
+      for (const part of ['half', 'quarter'] as const) {
+        const h = partialMotif(d, part, P);
+        if (!h) continue;
+        made++;
+        expect(compilePattern(h.text).diagnostics.filter((x) => x.severity !== 'info'), `${id} ${part}`).toEqual([]);
+        for (const f of h.edge.parts!.filter((x) => x.kind === 'full')) expect(f.stitches, `${id} ${part} ${P.id}: ${h.warnings.join(' | ')}`).toBe(d.edge.stitchesPerSide);
+      }
+      expect(made, id).toBeGreaterThan(0);
+    }
+  });
+  it('the edge text never splits one run of stitches in two ("sc in next st, sc in next 4 sts")', () => {
+    const split = /(?<![\w)] )\b(sc|hdc|dc|tr|rsc)( blo)? in next (st|\d+ sts), \1\2 in next (st|\d+ sts)/;
+    for (const p of MOTIF_PRESETS) { const d = designMotif(p.spec, W); expect(d.text, p.id).not.toMatch(split); }
+    for (const version of [1, 2, 3] as const) for (let seed = 1; seed <= 60; seed++) {
+      const d = designMotif(randomMotif(seed, { version }), W);
+      expect(d.text, `v${version} seed ${seed}`).not.toMatch(split);
+    }
+  }, 300_000);
   it('preset ids are unique', () => {
     expect(new Set(MOTIF_PRESETS.map((p) => p.id)).size).toBe(MOTIF_PRESETS.length);
   });
@@ -147,11 +170,33 @@ describe('motif "surprise me" version 3', () => {
       const s = randomMotif(seed, { version: 3 });
       const d = designMotif(s, W);
       for (const r of d.rounds!) seen.add(r.kind);
-      // seed 20 draws a moss → granny (every third space) pair that is unworked at the round end in
-      // every sampler version (a known granny-round bug, not a round-three layer)
-      if (seed === 20) continue;
       expect(compilePattern(d.text).diagnostics.filter((x) => x.severity !== 'info'), `seed ${seed}\n${d.text}`).toEqual([]);
     }
     expect(NEW.filter((k) => seen.has(k)).length).toBeGreaterThanOrEqual(4);
   }, 180_000);
+});
+
+describe('motif "surprise me": no sampler seed gives compiler diagnostics', () => {
+  // every version, 200 seeds each, all shapes (the sampler draws the shape); includes the moss →
+  // granny (every third space) travel that used to start one space early (seed 20 of version 3)
+  for (const version of [1, 2, 3] as const) {
+    it(`version ${version}, seeds 1–200`, () => {
+      const bad: string[] = [];
+      const shapes = new Set<string>();
+      for (let seed = 1; seed <= 200; seed++) {
+        const s = randomMotif(seed, { version });
+        shapes.add(s.shape);
+        const d = designMotif(s, W);
+        const dg = compilePattern(d.text).diagnostics.filter((x) => x.severity !== 'info');
+        if (dg.length) bad.push(`seed ${seed} (${s.shape}: ${s.layers.map((l) => l.kind).join(', ')}): ${dg[0].message}`);
+      }
+      expect(bad).toEqual([]);
+      expect(shapes.size).toBe(6);
+    }, 600_000);
+  }
+  it('the moss → granny travel: every entry before the first corner is slip-stitched over', () => {
+    const d = designMotif({ v: 1, shape: 'pentagon', repeats: 5, layers: [{ kind: 'solid-start' }, { kind: 'ridge' }, { kind: 'moss' }, { kind: 'granny' }] }, W);
+    expect(compilePattern(d.text).diagnostics.filter((x) => x.severity !== 'info'), d.text).toEqual([]);
+    expect(d.rounds![3].text).toMatch(/^Rnd 4( \(D\))?: \(sl st in next st, sl st in next ch-1 sp\) x2, ch 3 \(counts as dc\)/);
+  });
 });

@@ -7,9 +7,38 @@ import {
   generateDoily, MOTIFS, MOTIF_ORDER, PRESETS, randomSpec, type DoilySpec, type GenerateResult, type MotifId, type RoundSpec,
 } from './index';
 import { planDoily } from './generate';
+import type { Graph } from '../graph';
 
 const THREAD = paramSetById('thread-10_1.5mm')!;
 const WORSTED = paramSetById('worsted-4_5.0mm')!;
+
+/**
+ * A last round that closes on itself without a join (graduated points, after Beeton's rosette No. 280):
+ * it is made of repeats each anchored by a slip stitch into a chain space of the round below — one
+ * anchor in every space, in order round the circle, so the last repeat ends next to the space the
+ * first anchor stands in — and everything else of the round is chain or worked into this round's own
+ * chains (back from the hook). Checked on the compiled graph, not on the designer's word.
+ */
+function closesOnItself(g: Graph, i: number): boolean {
+  if (i !== g.rounds.length - 1 || i < 1) return false;
+  const own = g.nodes.filter((nd) => nd.round === i);
+  const below = g.spaces.filter((s) => s.round === i - 1 && s.kind === 'chsp');
+  if (!own.length || !below.length) return false;
+  const spaceOf = (node: number) => below.findIndex((s) => s.chains.includes(node));
+  const anchors: number[] = [];
+  for (const nd of own) {
+    const outside = nd.into.filter((a) => !('node' in a) || g.nodes[a.node].round !== i);
+    if (!outside.length) continue;
+    // only slip stitches reach outside the round, each into one chain of a space of the round below
+    if (nd.type !== 'slst' || nd.into.length !== 1 || !('node' in nd.into[0])) return false;
+    const sp = spaceOf(nd.into[0].node);
+    if (sp < 0) return false;
+    anchors.push(sp);
+  }
+  if (own[0].type !== 'slst' || anchors.length !== below.length) return false;
+  // one anchor in every space, walking them in order (cyclically) from the first
+  return anchors.every((sp, k) => sp === (anchors[0] + k) % below.length);
+}
 
 /** Everything a generated pattern must satisfy, whatever its shape. */
 function expectValid(r: GenerateResult, spec: DoilySpec, where: string) {
@@ -31,7 +60,8 @@ function expectValid(r: GenerateResult, spec: DoilySpec, where: string) {
     expect(r.rounds[i].spaces).toBe(spaces);
     if (round.declaredCount !== undefined) expect(round.declaredCount).toBe(round.stitchCount);
     expect(r.rounds[i].text).toMatch(/\)\s*$/); // every round carries a count annotation
-    expect(round.joined).toBe(true);
+    // every round is joined, except a last round that closes on itself without a join (checked)
+    if (!round.joined) expect(closesOnItself(g, i), `${where} ${round.label} is neither joined nor closed on itself`).toBe(true);
   });
   // header contract
   expect(r.text).toMatch(/^title: .+$/m);
@@ -223,6 +253,19 @@ describe('solver and predictor', () => {
       const strip = (g: GenerateResult) => g.pattern!.graph.nodes.map((nd) => `${nd.type}${nd.tag ?? ''}${nd.countsAs ?? ''}:${JSON.stringify(nd.into)}`).join(' ');
       expect(strip(uk)).toBe(strip(us));
     }
+  });
+
+  it('an unjoined last round passes only when it closes on itself', () => {
+    const r = generateDoily(PRESETS.find((p) => p.id === 'point-rosette')!.spec, THREAD);
+    const g = compilePattern(r.text).pattern!.graph;
+    expect(closesOnItself(g, g.rounds.length - 1)).toBe(true);
+    // one point fewer: the last anchor is not beside the first, the round is left open
+    const short = r.text.replace(/\* x11, fasten off\. \((\d+) sts\)/, (_m, n) => `* x10, fasten off. (${(Number(n) / 11) * 10} sts)`);
+    expect(short).not.toBe(r.text);
+    const g2 = compilePattern(short).pattern!.graph;
+    expect(closesOnItself(g2, g2.rounds.length - 1)).toBe(false);
+    // not the last round: never
+    expect(closesOnItself(g, g.rounds.length - 2)).toBe(false);
   });
 
   it('presets are valid and flat where meant to be', () => {
