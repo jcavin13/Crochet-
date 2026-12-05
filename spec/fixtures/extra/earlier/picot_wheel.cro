@@ -6,8 +6,9 @@ yarn: thread-10
 hook: 1.5mm
 source: original (notation.md 3.13 example)
 license: CC0-1.0
+notation: 2
 
 Rnd 1: ch 6, join to form ring, ch 1, 2 sc in each ch of ring, join. (12)
-Rnd 2: ch 1, *sc in next st, ch-4 picot, sc in next st* x6, join. (12 sc, 6 ch-4 picot)
+Rnd 2: ch 1, sc in same st, ch-4 picot, sc in next st, *sc in next st, ch-4 picot, sc in next st* x5, join. (12 sc, 6 ch-4 picot)
 Rnd 3: *sc in next ch-4 picot, ch 5* x6, join. (6 sc, 6 ch-5 sps)
-Rnd 4: *sc in next sc, ch 2, dc in 3rd ch of next ch-5 sp, ch-3 picot, ch 2* x6, join, fasten off. (6 sc, 6 dc, 6 ch-3 picot, 12 ch-2 sps)
+Rnd 4: sc in same sc, ch 2, dc in 3rd ch of next ch-5 sp, ch-3 picot, ch 2, *sc in next sc, ch 2, dc in 3rd ch of next ch-5 sp, ch-3 picot, ch 2* x5, join, fasten off. (6 sc, 6 dc, 6 ch-3 picot, 12 ch-2 sps)

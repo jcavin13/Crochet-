@@ -8,6 +8,7 @@ yarn: thread-10
 hook: 1.5mm
 source: original (notation.md 3.4 example, NOTATION_FEEDBACK M3)
 license: CC0-1.0
+notation: 2
 
 Row 1: ch 21, dc in 9th ch from hook (skipped ch count as dc, ch 2), ch 2, sk next 2 ch, dc in next ch, dc in next 3 ch, ch 2, sk next 2 ch, dc in next ch, ch 2, sk next 2 ch, dc in next ch. (8 dc, 4 ch-2 sps)
 Row 2: ch 5 (counts as dc, ch 2), dc in next dc, 2 dc in next ch-2 sp, dc in next dc, ch 2, sk next 2 sts, dc in next st, 2 dc in next ch-2 sp, dc in next dc, ch 2, dc in next dc. (10 dc, 3 ch-2 sps)

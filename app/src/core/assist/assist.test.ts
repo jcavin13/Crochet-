@@ -32,7 +32,9 @@ describe('teaching patterns', () => {
     const best = rs[0];
     expect(best.label).toBe('Rnd 5: skip 3 instead of 1 (and Rnd 6: ×24 → ×12) → lies flat (+0%)');
     expect(best.diff.after[0]).toBe('Rnd 5: ch 3 (does not count as st), shell in same st, sk 3 sts, *shell in next st, sk 3 sts* x11, join. (60 dc, 12 shells)');
-    expect(best.diff.after[1]).toMatch(/x12, join, fasten off\. \(108 sts, 24 sc, 84 dc, 12 shells\)$/);
+    // notation 2 (spec/notation.md 3.3.1): Rnd 6 starts on the join stitch, so its first repeat is
+    // written out and the repeat says x11 — 12 repeats in all
+    expect(best.diff.after[1]).toMatch(/^Rnd 6: ch 1, sc in same st, sk 1 st, 7-dc shell in next st, sk 1 st, sc in next st, \*.*\* x11, join, fasten off\. \(108 sts, 24 sc, 84 dc, 12 shells\)$/);
     expect(best.countsUpdated).toBeGreaterThan(0);
     expect(best.order).toBe(12);
     expect(check(best.text).errors).toEqual([]);
@@ -61,10 +63,10 @@ describe('teaching patterns', () => {
     }
     // Rnd 7 on its own: the textbook six increases, written in the round's own back-loop stitches
     const r7 = per[0].suggestions[0];
-    expect(r7.diff.after).toEqual(['Rnd 7: ch 1, *sc blo in next 5 sts, 2 sc blo in next st* x6, join. (42)', 'Rnds 8-12: ch 1, sc in each st around, join. (42)']);
+    expect(r7.diff.after).toEqual(['Rnd 7: ch 1, *sc blo in next 5 sts, 2 sc blo in next st* x6, join. (42)', 'Rnds 8-12: ch 1, sc in same st, sc in each st around, join. (42)']);
     // a round inside "Rnds 8-12" is split out of the range label
     const r9 = per[2].suggestions[0];
-    expect(r9.diff.after.join('\n')).toMatch(/^Rnd 8: ch 1, sc in each st around, join\. \(36\)\nRnd 9: .*\nRnds 10-12: ch 1, sc in each st around, join\. \(54\)/);
+    expect(r9.diff.after.join('\n')).toMatch(/^Rnd 8: ch 1, sc in same st, sc in each st around, join\. \(36\)\nRnd 9: .*\nRnds 10-12: ch 1, sc in same st, sc in each st around, join\. \(54\)/);
 
     const all = fixAll(text, params);
     expect(check(all.text).errors).toEqual([]);

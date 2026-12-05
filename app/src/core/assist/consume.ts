@@ -85,3 +85,20 @@ export function consumption(items: Item[], inPlace = false): Use | null {
   }
   return total;
 }
+
+/**
+ * In notation 2 a round that opens with a hook use (`sc in same st`, `2 sc in same st`) after a
+ * join stands on the join stitch and works it (spec/notation.md 3.3.1): the join stitch is one
+ * more target of the round below that `consumption` does not see. True for such a round.
+ */
+export function leadsOnJoin(items: Item[], version?: 2): boolean {
+  if (version !== 2) return false;
+  const first = items.find((x) => ((x.kind === 'stitch' || x.kind === 'group') && x.target) || x.kind === 'skip' || x.kind === 'repeat');
+  return !!first && (first.kind === 'stitch' || first.kind === 'group') && first.target?.place.kind === 'same' && first.target.place.unit.kind === 'st';
+}
+
+/** What a whole round consumes, the join stitch of a notation-2 round included. */
+export function roundConsumption(items: Item[], version?: 2): Use | null {
+  const u = consumption(items);
+  return u && leadsOnJoin(items, version) ? { st: u.st + 1, sp: u.sp } : u;
+}

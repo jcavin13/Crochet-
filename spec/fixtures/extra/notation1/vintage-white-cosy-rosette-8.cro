@@ -1,0 +1,17 @@
+# Kept in notation 1 (no notation: header) on purpose: it must compile exactly as before notation 2.
+# Copy of data/corpus/vintage-white-cosy-rosette-8.cro as it was before the migration (tests: app/src/core/notation/notation2.test.ts).
+# Vintage transcription (public domain). Verbatim source: sources/vintage-white-cosy-rosette-8.txt
+title: Rosette in three shades of red, from the Crochet Teapot-Cosy No. 17 (Instructions for Crochet Work, 1888)
+terms: US
+yarn: Berlin wool, shades of red
+hook: No. 12 crochet hook
+params: fingering-1_2.75mm
+source: Instructions for Crochet Work, ed. Mrs. Livetta White, Western Lace Manufacturing Co., Chicago, 1888, pp. 98, 100, Crochet Teapot-Cosy No. 17 (Internet Archive instructionsforc00whit, PDF pp. 104, 106)
+license: Public domain (published 1888)
+colors: A Lightest red #e8a3a3; B Darkest red #6e1423; C Second shade of red #9b2335
+notes: The small rosette "sewn over the olive circle" of a teapot cosy; a complete piece in itself, transcribed alone (the cosy is a vandyked circle worked partly in rows and sewn over paper, not transcribed). Each round is in its own shade (the colour changes of the notation, 3.10): 1st and 4th rows the lightest red (A), 2d row the darkest (B), 3d row the "2d shade" (C; the cosy numbers its four reds from the darkest, so the 2d shade is the second darkest; the hex colours are illustrative). Terminology (book's "Description of Terms"): s. c. = US sc; "Row" means round. The text gives no join and no starting chain; the rounds are joined with a slip stitch (each is in a new colour), and no starting chain is added. Choices: (1) 2d row "1 s. c. into a stitch, chain 5, s. c. in same stitch ..., 1 chain, repeat all around": into each of the 8 sc. (2) 3d row "s. c. in the 1 chain, chain 5, s. c. in same stitch ..., chain 1, s. c. into next stitch, chain 1, repeat": the "next stitch" after the 1-chain space is the first sc of the next loop of the 2d row; the round is written starting at that stitch (sc in next st, ch 1, then the loop in the 1-chain space, ch 1), so that the last repeat does not need a stitch already passed; the stitches are the same, only the starting point moves. (3) 4th row "1 s. c. into a stitch, chain 5, s. c. into same stitch ..., repeat all around": read as into every sc of the 3d row (24), not into its chains. Arithmetic: 8; 16 sc + 8 ch-5 + 8 ch-1; 24 sc + 8 ch-5 + 16 ch-1; 48 sc + 24 ch-5. confidence: medium
+Rnd 1 (A): ch 5, join to form ring, 8 sc in ring, join. (8)
+Rnd 2 (B): *(sc, ch 5, sc) in next st, ch 1* x8, join. (16 sc, 8 ch-5 sps, 8 ch-1 sps)
+Rnd 3 (C): *sc in next st, ch 1, (sc, ch 5, sc) in next ch-1 sp, ch 1* x8, join. (24 sc, 8 ch-5 sps, 16 ch-1 sps)
+Rnd 4 (A): *(sc, ch 5, sc) in next st* x24, join. (48 sc, 24 ch-5 sps)
+Fasten off.

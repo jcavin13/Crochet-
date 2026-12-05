@@ -357,3 +357,33 @@ throughout)` / `(… throughout)`; `puff st`, `slip st`, `N-dc bobble`, `magic l
     so `checkReverse` no longer errors there; rounds keep the old errors. `perimeterTargets`
     (targets.ts) decides each row end's side by counting the turned rows above it (`same(k)`)
     instead of the parity `(lastRow − k) % 2`; identical when every row is turned.
+
+## Notation 2 (notation.md 3.3.1; docs/decisions.md 48)
+
+64. **Version header.** `notation: 2` sets `PatternAst.version = 2` (parser.ts, `KNOWN_HEADERS`;
+    other values than 1/2 are `E_SYNTAX`; it is filtered out of the `W_UNKNOWN_HEADER` known-key
+    list so notation-1 diagnostics are byte-identical). Not in `meta`; the printer keeps the header
+    line. A project's definition compilers inherit the version (project/compile.ts).
+65. **Rotation.** `compileRound`: when `version === 2`, the round below is joined and not a
+    perimeter, `joinEntry` finds J (the anchor of the closing slip stitch, if it is an entry of the
+    list) and the list becomes `[after J …, J]`; `hookJoin` / `joinLast` are set. `atHook()` (used
+    by `same` on a non-space unit, the counting chain's base, `between same st and next st`) moves J
+    to the front if nothing has been used yet. `compileTurn` keeps J last. Turned lists already end
+    with J (no-op). Earlier-round lists (3.13) are not rotated.
+66. **Border lists.** `sideLimit` starts at the cursor in notation 2 (a corner at the cursor ends
+    the side), at cursor + 1 in notation 1.
+67. **W_UNWORKED.** Notation 2: when only J is left and the entry before it is a space the round
+    worked into, nothing is reported (J is passed over on the way to that space).
+68. **Converter** (convert.ts). `toNotation2` compiles the notation-1 text with `hookProbe`
+    (graph/compile.ts `HookEvent`: the first use of J per round — `same`, `tch` or a `take` that
+    consumed / passed it — with the item path, leg and `slots`), rewrites those items textually,
+    adds `skip`-before-join tails only for rounds whose per-round diagnostics would change, and
+    verifies (graph without `src` + sorted diagnostics + `W_SHAPE`). Probe compiles lift the node cap
+    20× so generated king-size blankets convert. `generatedNotation2` (verify off; the hash proof is
+    the test) is what the generators call, with a line map for their per-round texts.
+    A peeled repeat writes its first copy out (`*A* xN` → `A', *A* x(N−1)`); a bracket without a
+    place loses its brackets on the peeled copy, and a remaining `x1` is written out plainly.
+69. **Assist** (assist/consume.ts `leadsOnJoin`, `roundConsumption`). A notation-2 round that opens
+    with `same st` works the join stitch, one target more than `consumption` counts; and its first
+    repeat is often written out before the repeat. Re-balancing a later round counts those peeled
+    copies toward the symmetry order and in the note (`×24 → ×12` for `…, *…* x23`).

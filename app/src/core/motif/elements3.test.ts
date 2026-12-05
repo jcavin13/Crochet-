@@ -197,6 +197,6 @@ describe('motif "surprise me": no sampler seed gives compiler diagnostics', () =
   it('the moss → granny travel: every entry before the first corner is slip-stitched over', () => {
     const d = designMotif({ v: 1, shape: 'pentagon', repeats: 5, layers: [{ kind: 'solid-start' }, { kind: 'ridge' }, { kind: 'moss' }, { kind: 'granny' }] }, W);
     expect(compilePattern(d.text).diagnostics.filter((x) => x.severity !== 'info'), d.text).toEqual([]);
-    expect(d.rounds![3].text).toMatch(/^Rnd 4( \(D\))?: \(sl st in next st, sl st in next ch-1 sp\) x2, ch 3 \(counts as dc\)/);
+    expect(d.rounds![3].text).toMatch(/^Rnd 4( \(D\))?: sl st in same st, sl st in next ch-1 sp, sl st in next st, sl st in next ch-1 sp, ch 3 \(counts as dc\)/);
   });
 });

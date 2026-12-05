@@ -50,6 +50,9 @@ compiler keeps in `meta`.
 
 ## 4. After a join, "next st" means the joined stitch itself
 
+**Resolved (notation 2, `spec/notation.md` 3.3.1; `docs/decisions.md` 48):** files with `notation: 2` read
+`next st` after a join as the stitch after the join stitch. The corpus is in notation 2.
+
 At the start of a joined round, the cursor stands *before* the stitch the join went into, so
 `next st` and `same st` both mean that stitch. That suits "ch 1, sc in same st". But "sl st in next
 2 dc" to travel to a corner, as written in almost every vintage and modern pattern, means the two
@@ -228,6 +231,12 @@ Item 4 above, met in practice: "Sl to second t" (Fig. 42 Rnds 10-13), "Sl over 2
 t" (Fig. 88 Rnds 6, 9, 10), "Sl over 3 sts" (Fig. 3). Written `sk next st, sl st in next 2 sts` so
 the slip stitches land where a crocheter puts them; this is an editorial rewording that every
 vintage transcriber will need until D5 is settled.
+
+**Resolved (notation 2, `spec/notation.md` 3.3.1).** With `notation: 2` the hook sits on the join
+stitch: "Sl to second t" is `sl st in next st` and "Sl over 2 d" `sl st in next 2 sts`, as printed
+(Fig. 42 Rnds 10-13 and Fig. 88 Rnds 6, 9, 10 now read so; same stitches). Fig. 3 Rnd 9 "Sl over 3
+sts" was transcribed in notation 1 as three slip stitches starting on the joining stitch; kept so
+(`sl st in same st, sl st in next 2 sts`), since the printed wording would move the stitches.
 
 ## V6. Descriptions instead of instructions (blocked or weakened 5)
 

@@ -151,7 +151,14 @@ class Rewriter {
    */
   skip(it: SkipItem): string {
     if (it.round || it.other || (it.unit.kind !== 'st' && it.unit.kind !== 'stname')) throw new Unsupported(`"${this.L.slice(it.span)}"`);
-    return it.n > 1 ? printItems([{ ...it, n: it.n - 1 }], this.terms) : '';
+    if (it.n <= 1) return '';
+    // textual, in the writer's own words: `sk next 2 sts` → `sk next st`, `miss 3` → `miss 2`
+    const orig = this.L.slice(it.span);
+    const m = /^(.*?)(\d+)(\s*)(.*)$/s.exec(orig);
+    if (!m || Number(m[2]) !== it.n) return printItems([{ ...it, n: it.n - 1 }], this.terms);
+    const k = it.n - 1;
+    if (k === 1 && /next\s+$/i.test(m[1])) return `${m[1]}${m[4].replace(/^(sts|stitches)\b/i, (u) => (u.toLowerCase() === 'sts' ? 'st' : 'stitch'))}`;
+    return `${m[1]}${k}${m[3]}${k === 1 ? m[4].replace(/^(sts|stitches)\b/i, (u) => (u.toLowerCase() === 'sts' ? 'st' : 'stitch')) : m[4]}`;
   }
 
   /** `*A* xN` → `A', *A* x(N−1)` (A' takes the join stitch with `same st`). */
@@ -199,12 +206,14 @@ class Rewriter {
       const head = L.text.slice(L.from(it.span), L.from(span)) + this.within(span, d + 1);
       const tail = L.text.slice(L.to(span), L.to(it.span));
       const k = tail.indexOf(close);
-      first = head + tail.slice(0, k + 1) + (it.target ? ` ${L.slice(it.target.span)}` : '');
+      // a bracket without a place only repeats: its peeled copy needs no brackets
+      first = it.target || !it.times ? head + tail.slice(0, k + 1) + (it.target ? ` ${L.slice(it.target.span)}` : '') : this.within(span, d + 1);
     }
     if (!it.times) return first;
     if (it.times.kind !== 'n') return `${first}, ${orig}`;
     const n = it.times.n - 1;
     if (n === 0) return first;
+    if (n === 1 && !it.target) return `${first}, ${L.slice({ line: it.items[0].span.line, col: it.items[0].span.col, endLine: it.items[it.items.length - 1].span.endLine, endCol: it.items[it.items.length - 1].span.endCol })}`;
     const rest = orig.replace(/([x×]\s*)(\d+)(\s*)$/, (_m, a, _b, c) => `${a}${n}${c}`).replace(/(\d+)(\s+times\s*)$/i, (_m, _b, c) => `${n}${c}`);
     return `${first}, ${rest === orig ? printItems([{ ...it, times: { kind: 'n', n } }], this.terms) : rest}`;
   }
@@ -415,10 +424,20 @@ export function toNotation2(text: string, opts: Notation2Options = {}): Notation
       const items = r.items.filter((x) => x.kind !== 'fasten');
       const last = items[items.length - 1];
       if (!last) continue;
-      const sk = `${skipWord(terms)} next st`;
+      // the round's own skip word if it uses one (`sk` in a UK file, `miss` in a US one), else the terms'
+      const word = /\b(sk|skip|miss)\b/i.exec(L.slice(r.span))?.[1] ?? skipWord(terms);
+      const sk = `${word} next st`;
       // the closing join: `join`, or a slip stitch into the round's first stitch / top of the beginning chain
       const closing = last.kind === 'join' || (last.kind === 'stitch' && last.spec.kind === 'basic' && last.spec.type === 'slst' && !!last.target && (last.target.place.kind === 'first' || last.target.place.kind === 'topOf'));
-      if (closing) all.push({ from: L.from(last.span), to: L.from(last.span), insert: `${sk}, ` });
+      if (closing) {
+        // a skip of stitches right before the join takes one more (`sk next st, sk next st` reads badly)
+        const at = L.from(last.span);
+        const m = /\b(sk|skip|miss)\s+(?:next\s+)?(?:(\d+)\s+)?(sts?|stitch(?:es)?)\s*[,;.]\s*$/i.exec(text.slice(Math.max(0, at - 40), at));
+        if (m) {
+          const from = at - m[0].length;
+          all.push({ from, to: at, insert: `${m[1]} next ${Number(m[2] ?? 1) + 1} sts, ` });
+        } else all.push({ from: at, to: at, insert: `${sk}, ` });
+      }
       else all.push({ from: L.to(last.span), to: L.to(last.span), insert: `, ${sk}` });
     }
     let out = text;

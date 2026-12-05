@@ -9,7 +9,7 @@
   "source": "original (notation.md 3.4 example, NOTATION_FEEDBACK M3)",
   "license": "CC0-1.0"
  },
- "notation": "# Notation 3.4 example (original design, CC0): a filet band of five meshes. Row 1 makes its first\n# open mesh from the chains skipped at the hook end (\"skipped ch count as dc, ch 2\": 3 base chains,\n# a 3-chain turning chain counting as a dc, a 2-chain space), then open and solid meshes column by\n# column; a second strip starts its counting chain on the last chain of a foundation chain.\ntitle: Filet band\nterms: US\nyarn: thread-10\nhook: 1.5mm\nsource: original (notation.md 3.4 example, NOTATION_FEEDBACK M3)\nlicense: CC0-1.0\n\nRow 1: ch 21, dc in 9th ch from hook (skipped ch count as dc, ch 2), ch 2, sk next 2 ch, dc in next ch, dc in next 3 ch, ch 2, sk next 2 ch, dc in next ch, ch 2, sk next 2 ch, dc in next ch. (8 dc, 4 ch-2 sps)\nRow 2: ch 5 (counts as dc, ch 2), dc in next dc, 2 dc in next ch-2 sp, dc in next dc, ch 2, sk next 2 sts, dc in next st, 2 dc in next ch-2 sp, dc in next dc, ch 2, dc in next dc. (10 dc, 3 ch-2 sps)\nRow 3: ch 5 (counts as dc, ch 2), dc in next dc, ch 2, sk next 2 sts, dc in next st, ch 2, dc in next dc, ch 2, sk next 2 sts, dc in next st, ch 2, dc in next dc. (6 dc, 5 ch-2 sps)\nFasten off.\n",
+ "notation": "# Notation 3.4 example (original design, CC0): a filet band of five meshes. Row 1 makes its first\n# open mesh from the chains skipped at the hook end (\"skipped ch count as dc, ch 2\": 3 base chains,\n# a 3-chain turning chain counting as a dc, a 2-chain space), then open and solid meshes column by\n# column; a second strip starts its counting chain on the last chain of a foundation chain.\ntitle: Filet band\nterms: US\nyarn: thread-10\nhook: 1.5mm\nsource: original (notation.md 3.4 example, NOTATION_FEEDBACK M3)\nlicense: CC0-1.0\nnotation: 2\n\nRow 1: ch 21, dc in 9th ch from hook (skipped ch count as dc, ch 2), ch 2, sk next 2 ch, dc in next ch, dc in next 3 ch, ch 2, sk next 2 ch, dc in next ch, ch 2, sk next 2 ch, dc in next ch. (8 dc, 4 ch-2 sps)\nRow 2: ch 5 (counts as dc, ch 2), dc in next dc, 2 dc in next ch-2 sp, dc in next dc, ch 2, sk next 2 sts, dc in next st, 2 dc in next ch-2 sp, dc in next dc, ch 2, dc in next dc. (10 dc, 3 ch-2 sps)\nRow 3: ch 5 (counts as dc, ch 2), dc in next dc, ch 2, sk next 2 sts, dc in next st, ch 2, dc in next dc, ch 2, sk next 2 sts, dc in next st, ch 2, dc in next dc. (6 dc, 5 ch-2 sps)\nFasten off.\n",
  "graph": {
   "nodes": [
    {
@@ -18,9 +18,9 @@
     "round": 0,
     "into": [],
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 8,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 13
     }
    },
@@ -30,9 +30,9 @@
     "round": 0,
     "into": [],
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 8,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 13
     }
    },
@@ -42,9 +42,9 @@
     "round": 0,
     "into": [],
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 8,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 13
     }
    },
@@ -54,9 +54,9 @@
     "round": 0,
     "into": [],
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 8,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 13
     }
    },
@@ -66,9 +66,9 @@
     "round": 0,
     "into": [],
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 8,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 13
     }
    },
@@ -78,9 +78,9 @@
     "round": 0,
     "into": [],
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 8,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 13
     }
    },
@@ -90,9 +90,9 @@
     "round": 0,
     "into": [],
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 8,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 13
     }
    },
@@ -102,9 +102,9 @@
     "round": 0,
     "into": [],
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 8,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 13
     }
    },
@@ -114,9 +114,9 @@
     "round": 0,
     "into": [],
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 8,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 13
     }
    },
@@ -126,9 +126,9 @@
     "round": 0,
     "into": [],
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 8,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 13
     }
    },
@@ -138,9 +138,9 @@
     "round": 0,
     "into": [],
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 8,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 13
     }
    },
@@ -150,9 +150,9 @@
     "round": 0,
     "into": [],
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 8,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 13
     }
    },
@@ -162,9 +162,9 @@
     "round": 0,
     "into": [],
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 8,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 13
     }
    },
@@ -174,9 +174,9 @@
     "round": 0,
     "into": [],
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 8,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 13
     }
    },
@@ -186,9 +186,9 @@
     "round": 0,
     "into": [],
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 8,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 13
     }
    },
@@ -198,9 +198,9 @@
     "round": 0,
     "into": [],
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 8,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 13
     }
    },
@@ -211,9 +211,9 @@
     "into": [],
     "role": "tch",
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 8,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 13
     }
    },
@@ -224,9 +224,9 @@
     "into": [],
     "role": "tch",
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 8,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 13
     }
    },
@@ -242,9 +242,9 @@
     "role": "tch",
     "countsAs": "dc",
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 8,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 13
     }
    },
@@ -254,9 +254,9 @@
     "round": 0,
     "into": [],
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 8,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 13
     }
    },
@@ -266,9 +266,9 @@
     "round": 0,
     "into": [],
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 8,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 13
     }
    },
@@ -282,9 +282,9 @@
      }
     ],
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 15,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 68
     }
    },
@@ -294,9 +294,9 @@
     "round": 0,
     "into": [],
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 70,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 74
     }
    },
@@ -306,9 +306,9 @@
     "round": 0,
     "into": [],
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 70,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 74
     }
    },
@@ -322,9 +322,9 @@
      }
     ],
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 90,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 103
     }
    },
@@ -338,9 +338,9 @@
      }
     ],
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 105,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 120
     }
    },
@@ -354,9 +354,9 @@
      }
     ],
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 105,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 120
     }
    },
@@ -370,9 +370,9 @@
      }
     ],
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 105,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 120
     }
    },
@@ -382,9 +382,9 @@
     "round": 0,
     "into": [],
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 122,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 126
     }
    },
@@ -394,9 +394,9 @@
     "round": 0,
     "into": [],
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 122,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 126
     }
    },
@@ -410,9 +410,9 @@
      }
     ],
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 142,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 155
     }
    },
@@ -422,9 +422,9 @@
     "round": 0,
     "into": [],
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 157,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 161
     }
    },
@@ -434,9 +434,9 @@
     "round": 0,
     "into": [],
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 157,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 161
     }
    },
@@ -450,9 +450,9 @@
      }
     ],
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 177,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 190
     }
    },
@@ -463,9 +463,9 @@
     "into": [],
     "role": "tch",
     "src": {
-     "line": 13,
+     "line": 14,
      "col": 8,
-     "endLine": 13,
+     "endLine": 14,
      "endCol": 33
     }
    },
@@ -476,9 +476,9 @@
     "into": [],
     "role": "tch",
     "src": {
-     "line": 13,
+     "line": 14,
      "col": 8,
-     "endLine": 13,
+     "endLine": 14,
      "endCol": 33
     }
    },
@@ -494,9 +494,9 @@
     "role": "tch",
     "countsAs": "dc",
     "src": {
-     "line": 13,
+     "line": 14,
      "col": 8,
-     "endLine": 13,
+     "endLine": 14,
      "endCol": 33
     }
    },
@@ -506,9 +506,9 @@
     "round": 1,
     "into": [],
     "src": {
-     "line": 13,
+     "line": 14,
      "col": 8,
-     "endLine": 13,
+     "endLine": 14,
      "endCol": 33
     }
    },
@@ -518,9 +518,9 @@
     "round": 1,
     "into": [],
     "src": {
-     "line": 13,
+     "line": 14,
      "col": 8,
-     "endLine": 13,
+     "endLine": 14,
      "endCol": 33
     }
    },
@@ -534,9 +534,9 @@
      }
     ],
     "src": {
-     "line": 13,
+     "line": 14,
      "col": 35,
-     "endLine": 13,
+     "endLine": 14,
      "endCol": 48
     }
    },
@@ -550,9 +550,9 @@
      }
     ],
     "src": {
-     "line": 13,
+     "line": 14,
      "col": 50,
-     "endLine": 13,
+     "endLine": 14,
      "endCol": 70
     }
    },
@@ -566,9 +566,9 @@
      }
     ],
     "src": {
-     "line": 13,
+     "line": 14,
      "col": 50,
-     "endLine": 13,
+     "endLine": 14,
      "endCol": 70
     }
    },
@@ -582,9 +582,9 @@
      }
     ],
     "src": {
-     "line": 13,
+     "line": 14,
      "col": 72,
-     "endLine": 13,
+     "endLine": 14,
      "endCol": 85
     }
    },
@@ -594,9 +594,9 @@
     "round": 1,
     "into": [],
     "src": {
-     "line": 13,
+     "line": 14,
      "col": 87,
-     "endLine": 13,
+     "endLine": 14,
      "endCol": 91
     }
    },
@@ -606,9 +606,9 @@
     "round": 1,
     "into": [],
     "src": {
-     "line": 13,
+     "line": 14,
      "col": 87,
-     "endLine": 13,
+     "endLine": 14,
      "endCol": 91
     }
    },
@@ -622,9 +622,9 @@
      }
     ],
     "src": {
-     "line": 13,
+     "line": 14,
      "col": 108,
-     "endLine": 13,
+     "endLine": 14,
      "endCol": 121
     }
    },
@@ -638,9 +638,9 @@
      }
     ],
     "src": {
-     "line": 13,
+     "line": 14,
      "col": 123,
-     "endLine": 13,
+     "endLine": 14,
      "endCol": 143
     }
    },
@@ -654,9 +654,9 @@
      }
     ],
     "src": {
-     "line": 13,
+     "line": 14,
      "col": 123,
-     "endLine": 13,
+     "endLine": 14,
      "endCol": 143
     }
    },
@@ -670,9 +670,9 @@
      }
     ],
     "src": {
-     "line": 13,
+     "line": 14,
      "col": 145,
-     "endLine": 13,
+     "endLine": 14,
      "endCol": 158
     }
    },
@@ -682,9 +682,9 @@
     "round": 1,
     "into": [],
     "src": {
-     "line": 13,
+     "line": 14,
      "col": 160,
-     "endLine": 13,
+     "endLine": 14,
      "endCol": 164
     }
    },
@@ -694,9 +694,9 @@
     "round": 1,
     "into": [],
     "src": {
-     "line": 13,
+     "line": 14,
      "col": 160,
-     "endLine": 13,
+     "endLine": 14,
      "endCol": 164
     }
    },
@@ -710,9 +710,9 @@
      }
     ],
     "src": {
-     "line": 13,
+     "line": 14,
      "col": 166,
-     "endLine": 13,
+     "endLine": 14,
      "endCol": 179
     }
    },
@@ -723,9 +723,9 @@
     "into": [],
     "role": "tch",
     "src": {
-     "line": 14,
+     "line": 15,
      "col": 8,
-     "endLine": 14,
+     "endLine": 15,
      "endCol": 33
     }
    },
@@ -736,9 +736,9 @@
     "into": [],
     "role": "tch",
     "src": {
-     "line": 14,
+     "line": 15,
      "col": 8,
-     "endLine": 14,
+     "endLine": 15,
      "endCol": 33
     }
    },
@@ -754,9 +754,9 @@
     "role": "tch",
     "countsAs": "dc",
     "src": {
-     "line": 14,
+     "line": 15,
      "col": 8,
-     "endLine": 14,
+     "endLine": 15,
      "endCol": 33
     }
    },
@@ -766,9 +766,9 @@
     "round": 2,
     "into": [],
     "src": {
-     "line": 14,
+     "line": 15,
      "col": 8,
-     "endLine": 14,
+     "endLine": 15,
      "endCol": 33
     }
    },
@@ -778,9 +778,9 @@
     "round": 2,
     "into": [],
     "src": {
-     "line": 14,
+     "line": 15,
      "col": 8,
-     "endLine": 14,
+     "endLine": 15,
      "endCol": 33
     }
    },
@@ -794,9 +794,9 @@
      }
     ],
     "src": {
-     "line": 14,
+     "line": 15,
      "col": 35,
-     "endLine": 14,
+     "endLine": 15,
      "endCol": 48
     }
    },
@@ -806,9 +806,9 @@
     "round": 2,
     "into": [],
     "src": {
-     "line": 14,
+     "line": 15,
      "col": 50,
-     "endLine": 14,
+     "endLine": 15,
      "endCol": 54
     }
    },
@@ -818,9 +818,9 @@
     "round": 2,
     "into": [],
     "src": {
-     "line": 14,
+     "line": 15,
      "col": 50,
-     "endLine": 14,
+     "endLine": 15,
      "endCol": 54
     }
    },
@@ -834,9 +834,9 @@
      }
     ],
     "src": {
-     "line": 14,
+     "line": 15,
      "col": 71,
-     "endLine": 14,
+     "endLine": 15,
      "endCol": 84
     }
    },
@@ -846,9 +846,9 @@
     "round": 2,
     "into": [],
     "src": {
-     "line": 14,
+     "line": 15,
      "col": 86,
-     "endLine": 14,
+     "endLine": 15,
      "endCol": 90
     }
    },
@@ -858,9 +858,9 @@
     "round": 2,
     "into": [],
     "src": {
-     "line": 14,
+     "line": 15,
      "col": 86,
-     "endLine": 14,
+     "endLine": 15,
      "endCol": 90
     }
    },
@@ -874,9 +874,9 @@
      }
     ],
     "src": {
-     "line": 14,
+     "line": 15,
      "col": 92,
-     "endLine": 14,
+     "endLine": 15,
      "endCol": 105
     }
    },
@@ -886,9 +886,9 @@
     "round": 2,
     "into": [],
     "src": {
-     "line": 14,
+     "line": 15,
      "col": 107,
-     "endLine": 14,
+     "endLine": 15,
      "endCol": 111
     }
    },
@@ -898,9 +898,9 @@
     "round": 2,
     "into": [],
     "src": {
-     "line": 14,
+     "line": 15,
      "col": 107,
-     "endLine": 14,
+     "endLine": 15,
      "endCol": 111
     }
    },
@@ -914,9 +914,9 @@
      }
     ],
     "src": {
-     "line": 14,
+     "line": 15,
      "col": 128,
-     "endLine": 14,
+     "endLine": 15,
      "endCol": 141
     }
    },
@@ -926,9 +926,9 @@
     "round": 2,
     "into": [],
     "src": {
-     "line": 14,
+     "line": 15,
      "col": 143,
-     "endLine": 14,
+     "endLine": 15,
      "endCol": 147
     }
    },
@@ -938,9 +938,9 @@
     "round": 2,
     "into": [],
     "src": {
-     "line": 14,
+     "line": 15,
      "col": 143,
-     "endLine": 14,
+     "endLine": 15,
      "endCol": 147
     }
    },
@@ -954,9 +954,9 @@
      }
     ],
     "src": {
-     "line": 14,
+     "line": 15,
      "col": 149,
-     "endLine": 14,
+     "endLine": 15,
      "endCol": 162
     }
    }
@@ -1083,8 +1083,8 @@
     "stitchCount": 8,
     "declaredCount": 8,
     "src": {
-     "line": 12,
-     "endLine": 12
+     "line": 13,
+     "endLine": 13
     }
    },
    {
@@ -1098,8 +1098,8 @@
     "stitchCount": 10,
     "declaredCount": 10,
     "src": {
-     "line": 13,
-     "endLine": 13
+     "line": 14,
+     "endLine": 14
     }
    },
    {
@@ -1113,8 +1113,8 @@
     "stitchCount": 6,
     "declaredCount": 6,
     "src": {
-     "line": 14,
-     "endLine": 15
+     "line": 15,
+     "endLine": 16
     }
    }
   ]

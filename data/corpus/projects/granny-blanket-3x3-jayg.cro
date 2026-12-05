@@ -9,14 +9,15 @@ license: CC0-1.0
 colors: A Cream #f2ead8; B Sage #a3b18a; C Clay #c97b5a; D Mustard #d9a441
 join: as you go
 notes: Nine five-round granny squares. Square 1 is worked completely; every later square is joined to the squares already made while working its last round (spec/project.md: each ch-1 space of a joined side becomes a sl st into the neighbour, each ch-2 corner "ch 1, sl st"), then two border rounds go round the whole blanket. Squares 2, 4, 6 and 8 swap the two centre colours.
+notation: 2
 
 piece Square:
 shape: square
 Rnd 1 (B): ch 4, join to form ring, ch 3 (counts as dc), 2 dc in ring, ch 2, *3 dc in ring, ch 2* x3, join. (12 dc, 4 ch-2 sps)
-Rnd 2 (C): sl st in next 2 sts, sl st in next ch-2 sp, ch 3 (counts as dc), (2 dc, ch 2, 3 dc) in same sp, ch 1, *(3 dc, ch 2, 3 dc) in next ch-2 sp, ch 1* x3, join. (24 dc, 4 ch-2 sps, 4 ch-1 sps)
-Rnd 3 (D): sl st in next 2 sts, sl st in next ch-2 sp, ch 3 (counts as dc), (2 dc, ch 2, 3 dc) in same sp, ch 1, 3 dc in next ch-1 sp, ch 1, *(3 dc, ch 2, 3 dc) in next ch-2 sp, ch 1, 3 dc in next ch-1 sp, ch 1* x3, join. (36 dc, 4 ch-2 sps, 8 ch-1 sps)
-Rnd 4 (A): sl st in next 2 sts, sl st in next ch-2 sp, ch 3 (counts as dc), (2 dc, ch 2, 3 dc) in same sp, ch 1, (3 dc in next ch-1 sp, ch 1) x2, *(3 dc, ch 2, 3 dc) in next ch-2 sp, ch 1, (3 dc in next ch-1 sp, ch 1) x2* x3, join. (48 dc, 4 ch-2 sps, 12 ch-1 sps)
-Rnd 5 (A): sl st in next 2 sts, sl st in next ch-2 sp, ch 3 (counts as dc), (2 dc, ch 2, 3 dc) in same sp, ch 1, (3 dc in next ch-1 sp, ch 1) x3, *(3 dc, ch 2, 3 dc) in next ch-2 sp, ch 1, (3 dc in next ch-1 sp, ch 1) x3* x3, join. Fasten off. (60 dc, 4 ch-2 sps, 16 ch-1 sps)
+Rnd 2 (C): sl st in same st, sl st in next st, sl st in next ch-2 sp, ch 3 (counts as dc), (2 dc, ch 2, 3 dc) in same sp, ch 1, *(3 dc, ch 2, 3 dc) in next ch-2 sp, ch 1* x3, join. (24 dc, 4 ch-2 sps, 4 ch-1 sps)
+Rnd 3 (D): sl st in same st, sl st in next st, sl st in next ch-2 sp, ch 3 (counts as dc), (2 dc, ch 2, 3 dc) in same sp, ch 1, 3 dc in next ch-1 sp, ch 1, *(3 dc, ch 2, 3 dc) in next ch-2 sp, ch 1, 3 dc in next ch-1 sp, ch 1* x3, join. (36 dc, 4 ch-2 sps, 8 ch-1 sps)
+Rnd 4 (A): sl st in same st, sl st in next st, sl st in next ch-2 sp, ch 3 (counts as dc), (2 dc, ch 2, 3 dc) in same sp, ch 1, (3 dc in next ch-1 sp, ch 1) x2, *(3 dc, ch 2, 3 dc) in next ch-2 sp, ch 1, (3 dc in next ch-1 sp, ch 1) x2* x3, join. (48 dc, 4 ch-2 sps, 12 ch-1 sps)
+Rnd 5 (A): sl st in same st, sl st in next st, sl st in next ch-2 sp, ch 3 (counts as dc), (2 dc, ch 2, 3 dc) in same sp, ch 1, (3 dc in next ch-1 sp, ch 1) x3, *(3 dc, ch 2, 3 dc) in next ch-2 sp, ch 1, (3 dc in next ch-1 sp, ch 1) x3* x3, join. Fasten off. (60 dc, 4 ch-2 sps, 16 ch-1 sps)
 
 make Motif 1: Square.
 make Motif 2: Square, colours B=C C=B, joining side 4 to side 2 of Motif 1.

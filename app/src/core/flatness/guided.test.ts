@@ -25,7 +25,7 @@ const compile = (text: string) => {
 const CASES: Record<string, string> = {
   'two-round square': `Rnd 1: mr, ch 1, 8 sc in ring, join. (8)
 Rnd 2: ch 1, *sc in next st, 3 sc in next st* x4, join. (16)`,
-  'three-round granny square': readFileSync(extra + 'granny_square_3.cro', 'utf8').replace(/^[a-z-]+:.*\n/gm, ''),
+  'three-round granny square': readFileSync(extra + 'granny_square_3.cro', 'utf8').replace(/^(?!notation:)[a-z-]+:.*\n/gm, ''), // headers off, notation version kept
   'mitred square with 2-sc corners last': `Rnd 1: mr, ch 1, 8 sc in ring, join. (8)
 Rnd 2: ch 1, (sc in next st, 3 sc in next st) x4, join. (16)
 Rnd 3: ch 1, sc in next 2 sts, (3 sc in next st, sc in next 3 sts) x3, 3 sc in next st, sc in next st, join. (24)

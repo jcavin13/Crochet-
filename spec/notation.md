@@ -14,6 +14,7 @@ of them: fix it and record the decision in `docs/decisions.md`.
 # comment (to end of line)
 title: Flat sc circle
 terms: US                  # US (default) | UK
+notation: 2                # 2 | 1 (default when absent, 3.3.1)
 yarn: worsted-4
 hook: 5.0mm
 source: original
@@ -30,7 +31,16 @@ Rnd 3: *sc, inc* x6. (18)
   `colors: A Oatmeal #e9dfcc; B Sage #a3b18a` — kept as written in `meta.colors` and read as a
   palette into `meta.palette`; colour changes are part of the graph, 3.10; in this header a `#`
   that starts a hex colour is not a comment), `shape` and `shape-from` (the declared outline,
-  3.11). Unknown keys are kept in `meta.extra`.
+  3.11), `notation` (the notation version, `1` or `2`, 3.3.1; anything else is `E_SYNTAX`).
+  Unknown keys are kept in `meta.extra`.
+* **Notation version.** `notation: 2` (a header line, anywhere before the first round) reads the
+  places after a join the way crocheters do: the hook sits on the join stitch (3.3.1). A file
+  without the header is **notation 1** and compiles exactly as it always did (`notation: 1` says
+  the same explicitly). The version belongs to the whole file, a project's pieces and border
+  included. The printer keeps the header, so US/UK conversion preserves the version. New files
+  (editor templates, every designer and generator) are written in notation 2; files in notation 1
+  stay valid forever, and the editor offers an explicit "Update to notation 2" (never automatic)
+  that rewrites them to the same stitches (3.3.1, *Converting*).
 * **Round lines** start with a label and a colon:
   `Rnd N:` | `Round N:` | `R N:` | `Row N:` | `Foundation:` (alias `Start:`, `Setup:`; this is
   round 0 and may appear only first).
@@ -58,7 +68,7 @@ Rnd 3: *sc, inc* x6. (18)
 
 ```
 pattern     = { header } , round , { round } ;
-header      = KEY , ":" , TEXT , NEWLINE ;
+header      = KEY , ":" , TEXT , NEWLINE ;                 (* notation: 1 | 2 — 3.3.1 *)
 round       = label , ":" , sequence , [ count ] , [ SEP ] , [ fasten , [ SEP ] ] ;
 label       = ( ( "Rnd" | "Round" | "R" | "Row" | "Rnds" | "Rounds" | "Rows" ) , INT , [ "-" , INT , [ "(" , ( "odd" | "even" ) , ")" ] ]
               | "Foundation" | "Start" | "Setup" ) , [ labelcolor ] ;
@@ -185,9 +195,10 @@ Entries are in working order. For a `Row`, or after `turn`, the next round walks
 reverse.
 
 The next round keeps a **cursor** into the list. It starts just before the first entry, and that
-first entry is, for a joined round, the stitch the join was made into, and for a spiral, the first
-stitch of the previous round. So at the start of a joined round `next st` / `next dc` may be the
-join stitch itself (4a).
+first entry is, in **notation 1** (a file without `notation: 2`), for a joined round, the stitch the
+join was made into, and for a spiral, the first stitch of the previous round. So in notation 1, at
+the start of a joined round `next st` / `next dc` may be the join stitch itself (4a). In
+**notation 2** the hook sits on the join stitch and `next st` is the stitch after it (3.3.1).
 
 * `next st` moves the cursor to the next *stitch* target (silently passing over space targets) and
   consumes it. `next dc` moves to the next stitch target whose type is `dc` (passing over anything
@@ -203,7 +214,7 @@ join stitch itself (4a).
   (`sc in each of next 2 ch-1 sps` = `sc in next ch-1 sp, sc in next ch-1 sp`).
 * `same st` / `same sp` is the target most recently used in this round (does not move the cursor).
   At the start of a joined round, before any target has been used, `same st` is the first stitch
-  target (the one the join landed in) and it becomes consumed.
+  target (the one the join landed in) and it becomes consumed (in notation 2 the join stitch, 3.3.1).
 * `first st` is the first stitch-counting node of the **current** round (used by joins).
   `top of beg ch`, `top of tch`, `top of ch-3` are aliases of `first st` in a `Rnd` and of
   `next st` in a `Row`.
@@ -223,6 +234,118 @@ join stitch itself (4a).
   rows too; when all that is left in a row is a counting turning chain it is info
   `I_UNWORKED_TCH` instead. A closing chain arc may span a few trailing targets (4a).
 
+### 3.3.1 Notation 2: the hook sits on the join stitch
+
+`notation: 2` (section 1) settles how a round worked onto a joined round begins, the way crocheters
+read it. When the round below was closed by a join into one of its own stitch targets (`join`,
+`sl st in first st`, `sl st in top of beg ch`, `join with sl st in …` a stitch of that round), that
+stitch — the **join stitch** J — is where the hook is when the new round starts. Rule:
+
+1. **The list starts after J and ends with J.** The new round's target list (3.3) is rotated so
+   that it runs from the entry after J round to J itself, last. `next st`, `next N sts`, `next dc`,
+   `next sp`, `sk next st` and every other place count from the stitch after the join; `each st
+   around` and `*…* around` work round the whole list and end on J (the cursor wraps round to the
+   stitch the hook started on), so a round can end on the join stitch.
+2. **Hook uses.** Before any target of the round has been used (or passed over), three places mean
+   the stitch the hook is on: `same st` (also `same st as join`, `same dc`; `same sp` is not one),
+   the base of a counting turning chain (`ch 3 (counts as dc)`, 3.4), and `between same st and next
+   st` (3.13). The first of them moves J from the end of the list to the front and uses it; the
+   round goes on from the stitch after J. The list is then exactly the notation-1 list.
+3. **Everything else is unchanged:** consuming, passing over, `E_NO_TARGET`, `E_REPEAT_UNEVEN`,
+   counts, the closing-arc rule (J lies in the stretch the arc spans) and `W_UNWORKED`.
+
+Worked onto `Rnd 1: mr, ch 1, 6 sc in ring, join. (6)`:
+
+| Notation 2 | Stitches into Rnd 1 (J = its first sc) | Same in notation 1 |
+|---|---|---|
+| `Rnd 2: ch 1, 2 sc in same st, 2 sc in each st around, join. (12)` | J, then the 5 after it | the same text |
+| `Rnd 2: ch 1, 2 sc in each st around, join. (12)` | the 5 after J, then J (last) | J first, then the 5 after it (the same stitches, started one stitch earlier; the converter writes the first row's text) |
+| `Rnd 2: ch 3 (counts as dc), dc in same st, 2 dc in next st, … ` | chain on J (its base), `same st` = J again, `next st` = after J | the same text |
+| `Rnd 2: ch 3 (counts as dc), dc in next st, …` | chain on J, dc in the stitch after it | the same text (crocheter's "ch 3, dc in next st") |
+| `Rnd 2: ch 1, sc in same st, sc in next 5 sts, join. (6)` | J, then 5 | the same text |
+| `Rnd 2: ch 1, sc in next 6 sts, join. (6)` | 5 after J, then J | `ch 1, sc in next 6 sts` (J first) |
+| `Rnd 2: sl st in next 2 sts, ch 1, …` | slip stitches into the 1st and 2nd stitch after J | `sk next st, sl st in next 2 sts` (vintage "Sl over 2 d", Priscilla Fig. 88) |
+
+**Cases.**
+
+* `next st`, `next N sts`, `next dc`, `sk next st`, `sk next N sts`: the stitch after J first. `sk`
+  is never a hook use: `sk next st` skips the stitch after J.
+* `next sp` / `next ch-N sp`: unchanged — J is a stitch, spaces are reached as before, passing over
+  stitches silently.
+* `same st` first: J (rule 2). Later `same st` is the target just used, as always. `same sp` first
+  with nothing used is the next space, as in notation 1.
+* **Counting chains.** `ch 3 (counts as dc), dc in next st`: the chain stands on J (its base, 3.4),
+  the dc goes into the stitch after it — the same stitches as notation 1. `ch 3 (counts as dc), dc
+  in same st` puts a second stitch into J. `ch 3 (does not count as st)` and plain `ch 1` are not
+  hook uses: `ch 1, sc in same st` is the usual start in J; `ch 1, sc in next st` starts in the
+  stitch after J and leaves J for the end of the round.
+* **`each st around` / `*…* around`.** Work the whole list, J last. This is how the printed texts
+  read: "1 s.c. in every stitch of the preceding round; then 1 cl.ch.st. in the 1st s.c. of this
+  round" (Kerzman, leaf rosette Rnd 2) works every stitch of the round below whichever comes first;
+  "Sl to second t, ch 3, 6 t over 6 t, ch 5, miss 1 t, * 7 t over 7 t, ch 5, miss 1 t; repeat from
+  *" (Priscilla Fig. 42, Rnd 10) starts with the hook on the first t (the join) and ends its last
+  repeat by missing that same t ("ch 5, miss 1 t" = `ch 5, sk next st, join`); "Sl over 2 d, ch 3,
+  11 t on next 11 t" (Priscilla Fig. 88, Rnd 6) moves two slip stitches off the joining stitch;
+  "Five ch. st. The first 3 will serve as 1 d. c.; 1 d. c. in the following third st." (Kerzman,
+  ridged square Rnd 5) counts on from the stitch the chain stands on (`data/corpus/sources/`).
+* **Unworked and twice-worked join stitch.** A round that ends without working J leaves it after the
+  cursor: `W_UNWORKED`, as any trailing stitch (`ch 1, sc in next 5 sts, join. (5)` on 6 sts: "1
+  stitch of Rnd 1 is left unworked at the end of the round"). One exception keeps granny and lace
+  rounds quiet: when the round worked into the **space right before J** and ends there, J is passed
+  over as any stitch on the way to a space is (`*3 sc in next ch-2 sp* x4, join` after a round that
+  ended `…, ch 2, join` — no warning). J is used once: after `same st` took it, a round that wants
+  it again with `next st` finds none left (`E_NO_TARGET`, "Rnd 1 has none left"), exactly like any
+  stitch worked twice by `next`; a second stitch in J is written `same st` right after it.
+* **Joins into something that is not a stitch target** leave the list as in notation 1: a join
+  into a chain space (`join with sl st in first ch-3 sp`), into a chain that is not a stitch
+  target (a beginning chain that does not count), the slip-stitch-and-loop rounds that
+  close at the base of their first loop (3.4, 3.5), and rounds closed with another stitch into the
+  first one (`…, ch 2, hdc in first st` — not a join, so the next round is not after a join). A
+  round worked onto a round that was not joined (a spiral, a row, a turned row) is unchanged.
+* **Turned rounds** (3.5). A turned joined round walks the round below backwards from the stitch
+  before the join; J is already last (rule 1 changes nothing). `same st` first — with or without
+  `as join` — is J: the round starts in the join stitch, then goes on backwards from the last
+  stitch (`turn, dc in same st as join, dc in next st, …`, Dillmont's hexagon). In notation 1 only
+  `same st as join` did that, and a bare `same st` there was the stitch before the join (the
+  converter writes it `next st`). The base of a counting chain in a turned round is J (notation 1:
+  the stitch before the join). `ch 1, turn, …` (a turn after the starting chain) reverses the list
+  and keeps J last.
+* **Reverse sc rounds** (3.14) are worked backwards like a turned round: J last, `rsc in same st`
+  first is J.
+* **Spirals and rows** are unchanged (the round below is not joined). The first border round (the
+  perimeter, 3.9) is unchanged.
+* **Borders and corner lists.** Rounds after the first border round are rotated like any joined
+  round; the corners stay where they are. In notation 2 a corner at the cursor is the corner the
+  side runs to: `… across to corner` worked right before a corner works no stitches (in notation 1
+  a corner the cursor stands on belongs to the side, 3.9). So a later border round reads `ch 1, sc
+  in same st, *sc in each st across to corner, 3 sc in corner* x4, sc in each st across, join`.
+* **Places in an earlier round** (`… of Rnd N`, 3.13) use that round's own list, not rotated.
+* **Projects** (3.12): the version is the file's; every piece definition and the border follow it.
+
+**Converting** (`toNotation2` in `app/src/core/notation/convert.ts`, the editor's "Update to
+notation 2"): a pure function that adds `notation: 2` after the header lines and rewords only the
+rounds whose first use of J differs, so the graph is identical (it compiles both texts and refuses —
+leaving the text as it was — when the stitches or diagnostics would differ):
+
+* the first use takes J with `next`: `sc in next st` → `sc in same st`; `sl st in next 3 sts` →
+  `sl st in same st, sl st in next 2 sts`; `2 sc in each st around` → `2 sc in same st, 2 sc in
+  each st around`; `5 sc` → `sc in same st, 4 sc`; `sc2tog` → `sc2tog (in same st, 1 leg in next
+  st)`; `between next 2 sts` → `between same st and next st`; a repeat whose first item takes J
+  has its first repetition written out (`*sc in next st, ch 5, sk 3 sts* x15` → `sc in same st, ch
+  5, sk 3 sts, *sc in next st, ch 5, sk 3 sts* x14`; a bracket without a place loses its brackets
+  on the written-out copy, and a remaining `x1` is written out: `(sl st in next st, sl st in next
+  ch-1 sp) x2` → `sl st in same st, sl st in next ch-1 sp, sl st in next st, sl st in next ch-1 sp`);
+* the first use skips J: `sk next st` is dropped (`sk next 2 sts` → `sk next st`); J then waits at
+  the end, and where the round would leave it unworked as notation 1 did not, `sk next st` goes
+  before the closing join (merged with a skip already there: `sk next 2 sts, join`);
+* a turned round's bare `same st` first → `next st`;
+* everything else is left as written. A file already in notation 2 is returned unchanged.
+
+It refuses (and says which round) where notation 2 has no wording for the notation-1 stitches: a
+counting chain opening a turned round (in notation 1 it stands on the stitch before the join), a
+first `same st` after a round joined into a stitch other than its first, and a repeat whose
+repetitions meet the join stitch differently. None occurs in the corpus, fixtures or generators.
+
 ### 3.4 Chain spaces, rings and turning chains
 
 Spaces are first-class graph entities (`graph.spaces`).
@@ -236,7 +359,7 @@ Spaces are first-class graph entities (`graph.spaces`).
   * `ch 3 (counts as dc)`: the last chain gets `countsAs: "dc"`. It then counts as a stitch (in
     counts, as a target for the next round and as `first st`). It stands on a **base**: the target
     most recently used in this round, or — if none has been used — the first stitch target, which
-    is thereby consumed. If the round has no targets yet used and a ring was created in this
+    is thereby consumed (in notation 2, after a join, the join stitch, 3.3.1). If the round has no targets yet used and a ring was created in this
     round (`mr, ch 3 (counts as dc), 11 dc in ring`), the base is the ring; if the round has no
     targets at all (the round before made none: `Foundation: ch 8, join to form ring.` then
     `Rnd 1: ch 3 (counts as dc), 15 dc in ring, join.`), the base is the most recent ring. The
@@ -325,7 +448,8 @@ Spaces are first-class graph entities (`graph.spaces`).
   `same st as join` as the round's first place does this, and only when the round below ended
   with a join into one of its stitches (not on rows, borders, corner lists or rounds of reverse
   sc); `same st` alone, or anywhere else, is the place just used, as before, so no earlier
-  pattern changes. (NOTATION_FEEDBACK M5; `vintage-dillmont-hexagon-6`: "turn the work = 2
+  pattern changes. In notation 2 a bare `same st` first does the same, and a counting chain that
+  opens a turned round stands on the join stitch (3.3.1). (NOTATION_FEEDBACK M5; `vintage-dillmont-hexagon-6`: "turn the work = 2
   plain, 3 plain on the second of the first 3 plain" is `turn, dc in same st as join, dc in next
   st, 3 dc in next st, …`.)
 * `fasten off` ends the pattern. It may stand inside the last round, after its count annotation,
@@ -416,7 +540,9 @@ The first and last stitch of the top and of the bottom are the four **corners**.
 * `across` in a round with corners runs **to the end of the current side**, i.e. up to (not
   including) the next corner; `across to corner`, `to corner` and `to next corner` say the same
   explicitly. A corner the cursor already stands on belongs to the side (it is worked as an
-  ordinary stitch). `*…* across to corner` repeats until the side is used up.
+  ordinary stitch) — in notation 1; in notation 2 it ends the side at once, so `… across to
+  corner` right before a corner works no stitches (3.3.1). `*…* across to corner` repeats until
+  the side is used up.
 * `around` and `to end` still mean the rest of the whole list.
 
 **Later border rounds** are ordinary rounds on the round before, but keep their corners: each
@@ -602,7 +728,8 @@ place      += [ ORDINAL ] , "last" , ( picotunit | spaceunit | stunit ) ;  (* la
 place      += "top" , "of" , [ ORDINAL ] , "last" , stunit ;               (* sl st in top of last dc *)
 stunit      = "st" | "sts" | "stitch" | "stitches" | stname ;
 target     += "between" , between , [ "of" , ( "Rnd" | "Round" | "R" | "Row" ) , INT ] ;
-between     = "next" , "2" , gapunit | ORDINAL , "and" , ORDINAL , gapunit ;  (* consecutive ordinals *)
+between     = "next" , "2" , gapunit | ORDINAL , "and" , ORDINAL , gapunit   (* consecutive ordinals *)
+            | "same" , [ gapunit ] , "and" , "next" , gapunit ;                 (* the gap after the stitch just used, 3.3.1 *)
 gapunit     = "st" | "sts" | "stitch" | "stitches" | stname ;               (* not sl st *)
 unit       += "sl st" ;      (* next sl st [of Rnd N]: a slip stitch as a target, see below *)
 ```
@@ -747,7 +874,9 @@ into — a chain space between them is `E_NO_TARGET` ("work into the space"); in
 round, after its last stitch comes its first (the gap at the join); in a row there is none after the
 last (`E_NO_TARGET`). `of Rnd N` works as for any place (3.13); `N rnds below`, a border round
 (3.9) and anything but two consecutive ordinals or `next 2` are `E_SYNTAX`. `same st` afterwards
-means the same gap.
+means the same gap. `between same st and next st` is the gap after the stitch just worked into,
+or — first in a round worked after a join, in notation 2 — after the join stitch the hook sits on
+(3.3.1); a space or gap just used is `E_NO_TARGET`.
 
 **Graph.** A gap is a node anchor with one more field: `{node: a, between: b}` — a and b are the two
 stitches, a the one that comes first in their round's working order and b the stitch after it (at
@@ -880,8 +1009,12 @@ These refine the sections above (full list: `app/src/core/notation/SPEC_NOTES.md
   two of eight loops and joins is warned ("6 stitches and 6 chain spaces of Rnd 1 are left
   unworked … more than the closing chain arc can span").
 * `W_UNWORKED` applies to rows too; a trailing unworked turning chain in a row is info `I_UNWORKED_TCH`.
-* The cursor of a joined round starts just before the stitch the join landed in, so `next st` /
-  `next dc` at the start of the round may be that stitch (3.3).
+* Notation 1: the cursor of a joined round starts just before the stitch the join landed in, so
+  `next st` / `next dc` at the start of the round may be that stitch (3.3). Notation 2
+  (`notation: 2`): the hook sits on the join stitch, the list runs from the stitch after it round
+  to the join stitch, and `same st` / a counting chain first use the join stitch (3.3.1;
+  docs/decisions.md, "Notation 2").
+* Notation 2 border rounds: a corner at the cursor ends the side (3.3.1, 3.9).
 * Foundation chains and hook-addressed chains are plain chains (neither turning chain nor space).
   The chains skipped at the hook end get `role: "tch"` only on a foundation chain: a chain that
   opens the first round of the piece (`Row 1: ch 11, sc in 2nd ch from hook, …`) or that was made

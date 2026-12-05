@@ -21,7 +21,11 @@ import { SymmetryPanel, useSymmetry } from '@/features/symmetry/SymmetryPanel';
 import { NewPatternDialog } from './NewPatternDialog';
 import { PiecesPanel, openPiece } from './PiecesPanel';
 import { YarnPanel } from '@/features/yarn/YarnPanel';
+import { NotationVersionNote, showsNotation1Note, updateToNotation2 } from './NotationVersionNote';
 import './editor.css';
+
+/** Patterns whose notation-1 note was hidden in this session (by record id). */
+const hiddenV1Notes = new Set<string>();
 
 export default function EditorPage() {
   const params = useParams();
@@ -91,6 +95,17 @@ function EditorView({ cur, onNew, newDialog }: { cur: ReturnType<typeof useCurre
     onChange(last.text);
     toast('Fix undone');
   }, [undo, onChange]);
+
+  // notation 1 (no `notation: 2` header): a small note offering the update — never automatic (notation.md 3.3)
+  const [v1Hidden, setV1Hidden] = useState(() => hiddenV1Notes.has(rec.id));
+  useEffect(() => setV1Hidden(hiddenV1Notes.has(rec.id)), [rec.id]);
+  const showV1 = useMemo(() => !v1Hidden && showsNotation1Note(cur.text), [v1Hidden, cur.text]);
+  const updateV2 = () => {
+    const r = updateToNotation2(cur.text);
+    if (!r.ok) { toast(r.reason, { tone: 'error' }); return; }
+    applyFix(r.text, r.label);
+  };
+  const hideV1 = () => { hiddenV1Notes.add(rec.id); setV1Hidden(true); };
 
   // legacy colour comments ("# Rnd 3: colour B (Sage)", notation.md 3.10): offer to make them real changes
   const legacyColors = useMemo(() => {
@@ -212,6 +227,7 @@ function EditorView({ cur, onNew, newDialog }: { cur: ReturnType<typeof useCurre
                 <div className="ed-toolbar">
                   <PatternPicker value={cur.id} label="Pattern" />
                 </div>
+                {showV1 && <NotationVersionNote onUpdate={updateV2} onDismiss={hideV1} />}
                 <div className="ed-scroll">
                   <NotationEditor ref={editor} value={cur.text} onChange={onChange} diagnostics={cur.diagnostics} stale={cur.pending} onSave={save} />
                 </div>

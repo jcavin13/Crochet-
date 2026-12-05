@@ -9,7 +9,6 @@ made) and `docs/roadmap.md` (planned phases).
 | # | Decision | Why it is yours | Where to read more |
 |---|---|---|---|
 | D1 | **Licence for the code.** There is no LICENSE file; the repository is public. Until one is added, others can read the code but not legally reuse it. | Choosing a licence is the owner's call. | `docs/decisions.md` 21 |
-| D5 | **Where `next st` starts after a join.** Today it is the stitch the join went into; many crocheters read "sl st in next st" as the one after. | A notation-semantics change that would alter existing patterns' graphs. | `docs/decisions.md` 15 |
 
 ## Known issues
 
@@ -97,6 +96,7 @@ made) and `docs/roadmap.md` (planned phases).
 - **N6** — Chart: `vintage-kerzman-leaf-rosette-8` Rnds 10–11 changed when unjoined rounds were drawn level; not reviewed by the lead on a sheet.
 
 ## Closed
+- **D5 — `next st` after a join (owner decided 2026-12-05)** → notation 2: `notation: 2` puts the hook on the join stitch (`next st` is the one after it); files without the header stay notation 1 unchanged; converter, generators, templates and the committed corpus/fixtures moved with identical graphs (`spec/notation.md` 3.3.1, `docs/decisions.md` 48).
 - Tangled leaf centres in the blocked view (Kerzman rosette, 1888 mat) and crumpled cone-/point-star centres → fixed: leaf stitches get rest lengths from the leaf layout (`lab/SPEC_NOTES.md` N17); largest wale into a leaf 4.27 h → 1.00 h; the stars pin at their natural size. No verdict changed.
 - **D2 — flatness rule recalibrated (owner approved 2026-12-04)** → rule v0.4.1: rounds measured from what they are worked into, packing on chains/rings, scallops, points radial, new "flat after blocking" band (10–20 % over). Vintage rounds wrong: calibration 70 → 4 of 155, hold-out 34 → 0 of 63, batch 4 21 → 2 of 37; all 29 true ruffle/cup rounds still caught. See `docs/flatness_recalibration.md`, decisions 43–47.
 - Blocked view (batch of 2026-12-04): petal rosette crumpled, fans squeezed onto a circle, "pinned to 85 %" on solid pieces, projects on the old path, layered doilies judged as folds, white tidy refused by the viewer and squares turned 45°, leaf doilies and fringe wheel wrongly "will not block flat" → fixed (`spec/physics.md` §7 E2L, E3a/b, E4b, E6b/c; natural pinned size). All 32 vintage doilies block flat or with firm pinning; all 6 projects on the new path.

@@ -7,6 +7,7 @@ yarn: worsted-4
 hook: 5.0mm
 source: original (notation.md 3.5 example, NOTATION_FEEDBACK M5)
 license: CC0-1.0
+notation: 2
 
 Rnd 1: ch 6, join to form ring, 12 dc in ring, join. (12)
 Rnd 2: turn, dc in same st as join, 3 dc in next st, *dc in next st, 3 dc in next st* x5, join. (24)

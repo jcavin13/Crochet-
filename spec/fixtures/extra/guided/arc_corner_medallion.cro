@@ -6,6 +6,7 @@
 # app/src/core/flatness/guided.test.ts.
 title: Square medallion, Fig. 93 (guided detection reference)
 shape: square
+notation: 2
 Rnd 1: ch 8, join to form ring, ch 3 (counts as dc), 15 dc in ring, join. (16)
 Rnd 2: ch 4 (counts as dc, ch 1), *dc in next st, ch 1* x15, join. (16 dc, 16 ch-1 sps)
 Rnd 3: sl st in next ch-1 sp, ch 8 (counts as dc, ch 5), dc in same sp, ch 5, sk next ch-1 sp, *(dc, ch 5, dc) in next ch-1 sp, ch 5, sk next ch-1 sp* x7, join. (16 dc, 16 ch-5 sps)

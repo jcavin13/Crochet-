@@ -9,7 +9,7 @@
   "source": "original (notation.md 3.14 example, NOTATION_FEEDBACK M7)",
   "license": "CC0-1.0"
  },
- "notation": "# Notation 3.14 example (original design, CC0): a striped strip worked from the right side only.\n# Each row is fastened off and begun again at the first stitch of the row below (\"do not turn\");\n# a round of sc goes round the strip, its row ends following each row's direction.\ntitle: Unturned rows\nterms: US\nyarn: worsted-4\nhook: 5.0mm\nsource: original (notation.md 3.14 example, NOTATION_FEEDBACK M7)\nlicense: CC0-1.0\n\nRow 1: ch 9, sc in 2nd ch from hook, sc in each ch across. (8)\nRow 2: do not turn, ch 3 (counts as dc), dc in each st across. (8)\nRow 3: do not turn, ch 1, sc in each st across. (8)\nRow 4: do not turn, ch 3 (counts as dc), dc in each st across. (8)\nRnd 1: ch 1, 3 sc in corner, sc in each st across to corner, 3 sc in corner, sc in next row end, 2 sc in next row end, sc in next row end, 2 sc in next row end, 3 sc in corner, sc in each ch across to corner, 3 sc in corner, 2 sc in next row end, sc in next row end, 2 sc in next row end, sc in next row end, join. (36)\nFasten off.\n",
+ "notation": "# Notation 3.14 example (original design, CC0): a striped strip worked from the right side only.\n# Each row is fastened off and begun again at the first stitch of the row below (\"do not turn\");\n# a round of sc goes round the strip, its row ends following each row's direction.\ntitle: Unturned rows\nterms: US\nyarn: worsted-4\nhook: 5.0mm\nsource: original (notation.md 3.14 example, NOTATION_FEEDBACK M7)\nlicense: CC0-1.0\nnotation: 2\n\nRow 1: ch 9, sc in 2nd ch from hook, sc in each ch across. (8)\nRow 2: do not turn, ch 3 (counts as dc), dc in each st across. (8)\nRow 3: do not turn, ch 1, sc in each st across. (8)\nRow 4: do not turn, ch 3 (counts as dc), dc in each st across. (8)\nRnd 1: ch 1, 3 sc in corner, sc in each st across to corner, 3 sc in corner, sc in next row end, 2 sc in next row end, sc in next row end, 2 sc in next row end, 3 sc in corner, sc in each ch across to corner, 3 sc in corner, 2 sc in next row end, sc in next row end, 2 sc in next row end, sc in next row end, join. (36)\nFasten off.\n",
  "graph": {
   "nodes": [
    {
@@ -18,9 +18,9 @@
     "round": 0,
     "into": [],
     "src": {
-     "line": 11,
+     "line": 12,
      "col": 8,
-     "endLine": 11,
+     "endLine": 12,
      "endCol": 12
     }
    },
@@ -30,9 +30,9 @@
     "round": 0,
     "into": [],
     "src": {
-     "line": 11,
+     "line": 12,
      "col": 8,
-     "endLine": 11,
+     "endLine": 12,
      "endCol": 12
     }
    },
@@ -42,9 +42,9 @@
     "round": 0,
     "into": [],
     "src": {
-     "line": 11,
+     "line": 12,
      "col": 8,
-     "endLine": 11,
+     "endLine": 12,
      "endCol": 12
     }
    },
@@ -54,9 +54,9 @@
     "round": 0,
     "into": [],
     "src": {
-     "line": 11,
+     "line": 12,
      "col": 8,
-     "endLine": 11,
+     "endLine": 12,
      "endCol": 12
     }
    },
@@ -66,9 +66,9 @@
     "round": 0,
     "into": [],
     "src": {
-     "line": 11,
+     "line": 12,
      "col": 8,
-     "endLine": 11,
+     "endLine": 12,
      "endCol": 12
     }
    },
@@ -78,9 +78,9 @@
     "round": 0,
     "into": [],
     "src": {
-     "line": 11,
+     "line": 12,
      "col": 8,
-     "endLine": 11,
+     "endLine": 12,
      "endCol": 12
     }
    },
@@ -90,9 +90,9 @@
     "round": 0,
     "into": [],
     "src": {
-     "line": 11,
+     "line": 12,
      "col": 8,
-     "endLine": 11,
+     "endLine": 12,
      "endCol": 12
     }
    },
@@ -102,9 +102,9 @@
     "round": 0,
     "into": [],
     "src": {
-     "line": 11,
+     "line": 12,
      "col": 8,
-     "endLine": 11,
+     "endLine": 12,
      "endCol": 12
     }
    },
@@ -115,9 +115,9 @@
     "into": [],
     "role": "tch",
     "src": {
-     "line": 11,
+     "line": 12,
      "col": 8,
-     "endLine": 11,
+     "endLine": 12,
      "endCol": 12
     }
    },
@@ -131,9 +131,9 @@
      }
     ],
     "src": {
-     "line": 11,
+     "line": 12,
      "col": 14,
-     "endLine": 11,
+     "endLine": 12,
      "endCol": 36
     }
    },
@@ -147,9 +147,9 @@
      }
     ],
     "src": {
-     "line": 11,
+     "line": 12,
      "col": 38,
-     "endLine": 11,
+     "endLine": 12,
      "endCol": 58
     }
    },
@@ -163,9 +163,9 @@
      }
     ],
     "src": {
-     "line": 11,
+     "line": 12,
      "col": 38,
-     "endLine": 11,
+     "endLine": 12,
      "endCol": 58
     }
    },
@@ -179,9 +179,9 @@
      }
     ],
     "src": {
-     "line": 11,
+     "line": 12,
      "col": 38,
-     "endLine": 11,
+     "endLine": 12,
      "endCol": 58
     }
    },
@@ -195,9 +195,9 @@
      }
     ],
     "src": {
-     "line": 11,
+     "line": 12,
      "col": 38,
-     "endLine": 11,
+     "endLine": 12,
      "endCol": 58
     }
    },
@@ -211,9 +211,9 @@
      }
     ],
     "src": {
-     "line": 11,
+     "line": 12,
      "col": 38,
-     "endLine": 11,
+     "endLine": 12,
      "endCol": 58
     }
    },
@@ -227,9 +227,9 @@
      }
     ],
     "src": {
-     "line": 11,
+     "line": 12,
      "col": 38,
-     "endLine": 11,
+     "endLine": 12,
      "endCol": 58
     }
    },
@@ -243,9 +243,9 @@
      }
     ],
     "src": {
-     "line": 11,
+     "line": 12,
      "col": 38,
-     "endLine": 11,
+     "endLine": 12,
      "endCol": 58
     }
    },
@@ -256,9 +256,9 @@
     "into": [],
     "role": "tch",
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 21,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 40
     }
    },
@@ -269,9 +269,9 @@
     "into": [],
     "role": "tch",
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 21,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 40
     }
    },
@@ -287,9 +287,9 @@
     "role": "tch",
     "countsAs": "dc",
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 21,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 40
     }
    },
@@ -303,9 +303,9 @@
      }
     ],
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 42,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 62
     }
    },
@@ -319,9 +319,9 @@
      }
     ],
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 42,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 62
     }
    },
@@ -335,9 +335,9 @@
      }
     ],
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 42,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 62
     }
    },
@@ -351,9 +351,9 @@
      }
     ],
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 42,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 62
     }
    },
@@ -367,9 +367,9 @@
      }
     ],
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 42,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 62
     }
    },
@@ -383,9 +383,9 @@
      }
     ],
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 42,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 62
     }
    },
@@ -399,9 +399,9 @@
      }
     ],
     "src": {
-     "line": 12,
+     "line": 13,
      "col": 42,
-     "endLine": 12,
+     "endLine": 13,
      "endCol": 62
     }
    },
@@ -412,9 +412,9 @@
     "into": [],
     "role": "tch",
     "src": {
-     "line": 13,
+     "line": 14,
      "col": 21,
-     "endLine": 13,
+     "endLine": 14,
      "endCol": 25
     }
    },
@@ -428,9 +428,9 @@
      }
     ],
     "src": {
-     "line": 13,
+     "line": 14,
      "col": 27,
-     "endLine": 13,
+     "endLine": 14,
      "endCol": 47
     }
    },
@@ -444,9 +444,9 @@
      }
     ],
     "src": {
-     "line": 13,
+     "line": 14,
      "col": 27,
-     "endLine": 13,
+     "endLine": 14,
      "endCol": 47
     }
    },
@@ -460,9 +460,9 @@
      }
     ],
     "src": {
-     "line": 13,
+     "line": 14,
      "col": 27,
-     "endLine": 13,
+     "endLine": 14,
      "endCol": 47
     }
    },
@@ -476,9 +476,9 @@
      }
     ],
     "src": {
-     "line": 13,
+     "line": 14,
      "col": 27,
-     "endLine": 13,
+     "endLine": 14,
      "endCol": 47
     }
    },
@@ -492,9 +492,9 @@
      }
     ],
     "src": {
-     "line": 13,
+     "line": 14,
      "col": 27,
-     "endLine": 13,
+     "endLine": 14,
      "endCol": 47
     }
    },
@@ -508,9 +508,9 @@
      }
     ],
     "src": {
-     "line": 13,
+     "line": 14,
      "col": 27,
-     "endLine": 13,
+     "endLine": 14,
      "endCol": 47
     }
    },
@@ -524,9 +524,9 @@
      }
     ],
     "src": {
-     "line": 13,
+     "line": 14,
      "col": 27,
-     "endLine": 13,
+     "endLine": 14,
      "endCol": 47
     }
    },
@@ -540,9 +540,9 @@
      }
     ],
     "src": {
-     "line": 13,
+     "line": 14,
      "col": 27,
-     "endLine": 13,
+     "endLine": 14,
      "endCol": 47
     }
    },
@@ -553,9 +553,9 @@
     "into": [],
     "role": "tch",
     "src": {
-     "line": 14,
+     "line": 15,
      "col": 21,
-     "endLine": 14,
+     "endLine": 15,
      "endCol": 40
     }
    },
@@ -566,9 +566,9 @@
     "into": [],
     "role": "tch",
     "src": {
-     "line": 14,
+     "line": 15,
      "col": 21,
-     "endLine": 14,
+     "endLine": 15,
      "endCol": 40
     }
    },
@@ -584,9 +584,9 @@
     "role": "tch",
     "countsAs": "dc",
     "src": {
-     "line": 14,
+     "line": 15,
      "col": 21,
-     "endLine": 14,
+     "endLine": 15,
      "endCol": 40
     }
    },
@@ -600,9 +600,9 @@
      }
     ],
     "src": {
-     "line": 14,
+     "line": 15,
      "col": 42,
-     "endLine": 14,
+     "endLine": 15,
      "endCol": 62
     }
    },
@@ -616,9 +616,9 @@
      }
     ],
     "src": {
-     "line": 14,
+     "line": 15,
      "col": 42,
-     "endLine": 14,
+     "endLine": 15,
      "endCol": 62
     }
    },
@@ -632,9 +632,9 @@
      }
     ],
     "src": {
-     "line": 14,
+     "line": 15,
      "col": 42,
-     "endLine": 14,
+     "endLine": 15,
      "endCol": 62
     }
    },
@@ -648,9 +648,9 @@
      }
     ],
     "src": {
-     "line": 14,
+     "line": 15,
      "col": 42,
-     "endLine": 14,
+     "endLine": 15,
      "endCol": 62
     }
    },
@@ -664,9 +664,9 @@
      }
     ],
     "src": {
-     "line": 14,
+     "line": 15,
      "col": 42,
-     "endLine": 14,
+     "endLine": 15,
      "endCol": 62
     }
    },
@@ -680,9 +680,9 @@
      }
     ],
     "src": {
-     "line": 14,
+     "line": 15,
      "col": 42,
-     "endLine": 14,
+     "endLine": 15,
      "endCol": 62
     }
    },
@@ -696,9 +696,9 @@
      }
     ],
     "src": {
-     "line": 14,
+     "line": 15,
      "col": 42,
-     "endLine": 14,
+     "endLine": 15,
      "endCol": 62
     }
    },
@@ -709,9 +709,9 @@
     "into": [],
     "role": "tch",
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 8,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 12
     }
    },
@@ -725,9 +725,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 14,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 28
     }
    },
@@ -741,9 +741,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 14,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 28
     }
    },
@@ -757,9 +757,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 14,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 28
     }
    },
@@ -773,9 +773,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 30,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 60
     }
    },
@@ -789,9 +789,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 30,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 60
     }
    },
@@ -805,9 +805,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 30,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 60
     }
    },
@@ -821,9 +821,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 30,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 60
     }
    },
@@ -837,9 +837,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 30,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 60
     }
    },
@@ -853,9 +853,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 30,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 60
     }
    },
@@ -869,9 +869,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 62,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 76
     }
    },
@@ -885,9 +885,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 62,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 76
     }
    },
@@ -901,9 +901,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 62,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 76
     }
    },
@@ -918,9 +918,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 78,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 96
     }
    },
@@ -935,9 +935,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 98,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 118
     }
    },
@@ -952,9 +952,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 98,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 118
     }
    },
@@ -969,9 +969,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 120,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 138
     }
    },
@@ -986,9 +986,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 140,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 160
     }
    },
@@ -1003,9 +1003,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 140,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 160
     }
    },
@@ -1020,9 +1020,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 162,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 176
     }
    },
@@ -1037,9 +1037,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 162,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 176
     }
    },
@@ -1054,9 +1054,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 162,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 176
     }
    },
@@ -1071,9 +1071,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 178,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 208
     }
    },
@@ -1088,9 +1088,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 178,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 208
     }
    },
@@ -1105,9 +1105,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 178,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 208
     }
    },
@@ -1122,9 +1122,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 178,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 208
     }
    },
@@ -1139,9 +1139,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 178,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 208
     }
    },
@@ -1156,9 +1156,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 178,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 208
     }
    },
@@ -1173,9 +1173,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 210,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 224
     }
    },
@@ -1190,9 +1190,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 210,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 224
     }
    },
@@ -1207,9 +1207,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 210,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 224
     }
    },
@@ -1224,9 +1224,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 226,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 246
     }
    },
@@ -1241,9 +1241,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 226,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 246
     }
    },
@@ -1258,9 +1258,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 248,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 266
     }
    },
@@ -1275,9 +1275,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 268,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 288
     }
    },
@@ -1292,9 +1292,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 268,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 288
     }
    },
@@ -1309,9 +1309,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 290,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 308
     }
    },
@@ -1325,9 +1325,9 @@
      }
     ],
     "src": {
-     "line": 15,
+     "line": 16,
      "col": 310,
-     "endLine": 15,
+     "endLine": 16,
      "endCol": 314
     }
    }
@@ -1345,8 +1345,8 @@
     "stitchCount": 8,
     "declaredCount": 8,
     "src": {
-     "line": 11,
-     "endLine": 11
+     "line": 12,
+     "endLine": 12
     }
    },
    {
@@ -1360,8 +1360,8 @@
     "stitchCount": 8,
     "declaredCount": 8,
     "src": {
-     "line": 12,
-     "endLine": 12
+     "line": 13,
+     "endLine": 13
     }
    },
    {
@@ -1375,8 +1375,8 @@
     "stitchCount": 8,
     "declaredCount": 8,
     "src": {
-     "line": 13,
-     "endLine": 13
+     "line": 14,
+     "endLine": 14
     }
    },
    {
@@ -1390,8 +1390,8 @@
     "stitchCount": 8,
     "declaredCount": 8,
     "src": {
-     "line": 14,
-     "endLine": 14
+     "line": 15,
+     "endLine": 15
     }
    },
    {
@@ -1405,8 +1405,8 @@
     "stitchCount": 36,
     "declaredCount": 36,
     "src": {
-     "line": 15,
-     "endLine": 16
+     "line": 16,
+     "endLine": 17
     }
    }
   ]

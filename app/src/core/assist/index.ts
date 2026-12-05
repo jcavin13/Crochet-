@@ -12,12 +12,12 @@
 import type { Diagnostic, Graph } from '../graph';
 import { analyzeFlatness, borderCornerGroups, cornerGroups, detectPolygon, detectStadiumRectangle, verdictLabel, type FlatnessReport, type RoundClass, type RoundFlatness } from '../flatness';
 import { nodeCounts } from '../graph/targets';
-import type { BaseType, PatternAst } from '../notation';
+import type { BaseType, Item, PatternAst } from '../notation';
 import { compilePattern, parse } from '../notation';
 import { simConfig, stitchParam, type ParamSet } from '../params';
 import { analyzeSymmetry, type SymmetryReport } from '../symmetry';
 import { compileIgnoringCounts, updateCountAnnotations } from './counts';
-import { consumption } from './consume';
+import { consumption, leadsOnJoin, roundConsumption, type Use } from './consume';
 import { drafts, mainRepeat, materialize, rebalance, renameSpaceRefs, type Draft } from './edits';
 import { LineIndex, applyEdits, roundMap, type TextEdit } from './text';
 
@@ -215,6 +215,21 @@ function splitRange(c: Ctx, a: number, k: number, edits: TextEdit[]): TextEdit[]
 }
 
 /**
+ * How many copies of a repeat's body are written out before it, by what they consume: a
+ * notation-2 round starting on the join stitch peels its first repeat ("ch 1, sc in same st, sc
+ * in next st, picot, sc in next st, *sc in next 2 sts, picot, sc in next st* x11"), where the
+ * leading `same st` is the join stitch (spec/notation.md 3.3.1). 0 when they do not add up.
+ */
+function peeledCopies(ast: PatternAst, items: Item[], rep: Item, body: Use): number {
+  const i = items.indexOf(rep);
+  if (!leadsOnJoin(items, ast.version) || i < 0) return 0;
+  const pre = roundConsumption(items.slice(0, i), ast.version);
+  if (!pre) return 0;
+  const k = body.st ? pre.st / body.st : pre.sp / body.sp;
+  return Number.isInteger(k) && k > 0 && pre.st === k * body.st && pre.sp === k * body.sp ? k : 0;
+}
+
+/**
  * Later round s no longer fits the round below: re-balance its main repeat count — by the change
  * in the round below (`delta`), or so that it uses every stitch the round below now has
  * (`absolute`, for a round already left with unworked stitches). The new count must keep the
@@ -227,7 +242,7 @@ function rebalanceLater(c: Ctx, ast2: PatternAst, t: string, s: number): { text:
   const rep = mainRepeat(ra.items);
   if (!rep || rep.times.kind !== 'n') return null;
   const body = consumption(rep.items);
-  const whole = consumption(ra.items);
+  const whole = roundConsumption(ra.items, ast2.version);
   if (!body || !whole || (body.st === 0 && body.sp === 0)) return null;
   const trunc = compileIgnoringCounts({ ...ast2, rounds: ast2.rounds.slice(0, m.ast) });
   const g1 = trunc.pattern?.graph;
@@ -247,7 +262,11 @@ function rebalanceLater(c: Ctx, ast2: PatternAst, t: string, s: number): { text:
   };
   const ord = Math.max(1, c.sym.rounds[s - 1]?.cumulative ?? c.sym.order);
   const N = rep.times.n;
-  const ok = (dn: number | undefined) => dn !== undefined && dn !== 0 && N + dn >= 1 && (N + dn) % ord === 0;
+  // copies of the body written out before the repeat (a notation-2 round that starts on the join
+  // stitch peels its first repeat: "sc in same st, …, *sc in next st, …* x23", spec/notation.md
+  // 3.3.1) count towards the symmetry order
+  const peel = peeledCopies(ast2, ra.items, rep, body);
+  const ok = (dn: number | undefined) => dn !== undefined && dn !== 0 && N + dn >= 1 && ((N + dn) % ord === 0 || (peel > 0 && (N + dn + peel) % ord === 0));
   let dn = solve(pNew.stitchCount - pOld.stitchCount, sp(g1, s - 1) - sp(c.graph, s - 1));
   if (!ok(dn)) dn = solve(whole.st && pNew.stitchCount - whole.st, 0);
   if (!ok(dn)) return null;
@@ -256,7 +275,7 @@ function rebalanceLater(c: Ctx, ast2: PatternAst, t: string, s: number): { text:
   const li = new LineIndex(t);
   const edits = materialize(t, li, ast2, ra, d);
   if (!edits.length) return null;
-  return { text: applyEdits(t, edits), note: `${c.graph.rounds[s]?.label ?? `#${s}`}: ×${N} → ×${n2}` };
+  return { text: applyEdits(t, edits), note: `${c.graph.rounds[s]?.label ?? `#${s}`}: ×${N + peel} → ×${n2 + peel}` };
 }
 
 /** Re-balance every round left with unworked stitches whose repeat can be made to fit (fix-all clean-up). */

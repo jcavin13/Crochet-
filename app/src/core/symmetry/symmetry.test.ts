@@ -245,12 +245,14 @@ describe('analyzeSymmetry on fixtures and corpus', () => {
     expect(coaster.rounds[5].elements).toBe(44);
     expect(coaster.rounds[5].mirror).toBe(true);
     // joined into the 4th sc instead, half a stitch off-centre: rotation survives, the mirror does not
+    // (the variants are in the file's notation 2, spec/notation.md 3.3.1: the first repeat starts on
+    // the join stitch of Rnd 5)
     const off = readFileSync(`${CORPUS}vintage-clark-coaster-doily-11.cro`, 'utf8').replace(/^Rnd 6:.*$/m,
-      'Rnd 6: sk next st of Rnd 4, *ch 5, sk next 3 sts, sl st in next st, ch 5, sl st in next st of Rnd 4, sk next 2 sts* x10, ch 5, sk next 3 sts, sl st in next st, ch 5, sk next 2 sts, sl st in first st of Rnd 4. (22 ch-5 sps)');
+      'Rnd 6: sk next st of Rnd 4, ch 5, sk next 2 sts, sl st in next st, ch 5, sl st in next st of Rnd 4, sk next 2 sts, *ch 5, sk next 3 sts, sl st in next st, ch 5, sl st in next st of Rnd 4, sk next 2 sts* x9, ch 5, sk next 3 sts, sl st in next st, ch 5, sk next 2 sts, sl st in first st of Rnd 4. (22 ch-5 sps)');
     expect(analyze(off).report.group).toBe('C11');
     // the same round joined into the 3rd and 4th of each 6 alternately is centred too
     const centred = readFileSync(`${CORPUS}vintage-clark-coaster-doily-11.cro`, 'utf8').replace(/^Rnd 6:.*$/m,
-      'Rnd 6: sk next st of Rnd 4, *ch 5, sk next 2 sts, sl st in next st, sl st in next st, ch 5, sl st in next st of Rnd 4, sk next 2 sts* x10, ch 5, sk next 2 sts, sl st in next st, sl st in next st, ch 5, sl st in first st of Rnd 4. (22 ch-5 sps)');
+      'Rnd 6: sk next st of Rnd 4, ch 5, sk next st, sl st in next st, sl st in next st, ch 5, sl st in next st of Rnd 4, sk next 2 sts, *ch 5, sk next 2 sts, sl st in next st, sl st in next st, ch 5, sl st in next st of Rnd 4, sk next 2 sts* x9, ch 5, sk next 2 sts, sl st in next st, sl st in next st, ch 5, sk next st, sl st in first st of Rnd 4. (22 ch-5 sps)');
     expect(analyze(centred).report.group).toBe('D11');
   });
 
@@ -262,7 +264,7 @@ describe('analyzeSymmetry on fixtures and corpus', () => {
     const legs = buildSequences(flower.graph).rounds[3].elems.filter((e) => e.kind === 'st').map((e) => e.legs[0]);
     expect(legs.every((l) => l.gap === 1)).toBe(true);
     // the same dc worked into the stitch before the gap: a half-stitch shift breaks the mirror
-    const into = readFileSync(`${EARLIER}gap_flower.cro`, 'utf8').replace('Rnd 4: *sk next 6 sts, dc between next 2 sts, ch 3* x8', 'Rnd 4: *sk next 6 sts, dc in next st, ch 3* x8');
+    const into = readFileSync(`${EARLIER}gap_flower.cro`, 'utf8').replace('Rnd 4: sk next 5 sts, dc between next 2 sts, ch 3, *sk next 6 sts, dc between next 2 sts, ch 3* x7', 'Rnd 4: sk next 5 sts, dc in next st, ch 3, *sk next 6 sts, dc in next st, ch 3* x7');
     expect(analyze(into).report.group).toBe('C8');
     // a gap at the join (the last stitch and the first) is one element on, across the round's start
     const ring = analyze('title: t\nRnd 1: ch 4, join to form ring, ch 3 (counts as dc), 7 dc in ring, join. (8)\nRnd 2: *ch 4, sl st between next 2 sts* x8. (8 ch-4 sps)\n');

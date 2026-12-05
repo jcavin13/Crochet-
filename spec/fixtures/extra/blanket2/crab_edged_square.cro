@@ -6,6 +6,7 @@ params: worsted-4_5.0mm
 source: original (written for this project, 2026)
 license: CC0-1.0
 notes: Reference for reverse single crochet (crab stitch, notation.md 3.14): a 10 x 10 sc square, an sc border round with 3-sc corners, and a final round of reverse sc worked backwards round the border without turning (the round is `reversed`, not `turned`). The yarn of rsc (1.3 x sc) is a guess, not measured.
+notation: 2
 
 Foundation: ch 11.
 Row 1: sc in 2nd ch from hook, sc in each ch across. (10)

@@ -7,6 +7,7 @@ params: worsted-4_5.0mm
 source: original (written for this project, 2026)
 license: CC0-1.0
 notes: An 8-round sc disc worked in a continuous (unjoined) spiral with the textbook six increases per round, then two joined rounds of lace edge: ch-4 loops and a 12-repeat fan edging of 5-dc scallops. Design intent: the spiral-to-joined transition. Exercises spiral rounds with no join or turning chain, the "inc x6", "*sc, inc* x6" and "sc 2" forms, "2 sc in next st", a joined lace round whose cursor starts at the first stitch of the spiral round below, and fans written out as "5 dc in next ch-4 sp". Rnd 8 ends with "join" in place of the usual smoothing "sl st in next st": in a spiral the next stitch is the first stitch of the current round, and v0.1 can only reach it through join (see NOTATION_FEEDBACK.md). Intended shape: flat.
+notation: 2
 
 Rnd 1: mr, 6 sc in ring. (6)
 Rnd 2: inc x6. (12)

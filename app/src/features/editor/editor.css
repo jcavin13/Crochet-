@@ -24,6 +24,10 @@
 .ed-card { display: flex; flex-direction: column; min-height: 0; }
 .ed-toolbar { display: flex; align-items: center; gap: var(--s-2); padding: var(--s-2) var(--s-3); border-bottom: 1px solid var(--border); background: var(--surface-2); }
 .ed-toolbar .pattern-picker { flex: 1; }
+.ed-v1 { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-1) var(--s-2); padding: var(--s-1) var(--s-3); border-bottom: 1px solid var(--border); background: var(--surface); font-size: var(--text-sm); color: var(--ink-2); }
+.ed-v1__text { margin: 0; flex: 1 1 16rem; min-width: 0; }
+.ed-v1__text code { font-size: 0.95em; }
+.ed-v1__actions { display: flex; align-items: center; gap: var(--s-1); flex: none; }
 .ed-toolbar .ui-select { max-width: none; min-height: 38px; }
 @media (pointer: coarse) { .ed-toolbar .ui-select { min-height: var(--tap); } }
 
