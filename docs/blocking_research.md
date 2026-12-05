@@ -577,3 +577,35 @@ rose's covered petal bases are faded, its outer petals are not.
 - Mat: the centre ring round is bunched (not judged); the second-tier leaves lie partly over the
   first (correct order, now faded).
 - Star-petals and loop-rose: the behind tiers are faded now, but the front tier is still dense.
+
+## 12. Seventh pass (2026-12-05, round 4): rows without an outline, `between`, crab stitch
+
+Compared with the round-3 sim (e4ebcbe) on all 95 patterns: **no verdict changed**. Sheet:
+`docs/feedback/2026-12-05-blocked-round4-before-after.jpg`.
+
+- **Corner-to-corner was drawn as nothing** (`c2c_square_5`: kind "circle", every position NaN, yet
+  "blocks flat" with 0 pins). A piece with no `round`-kind round that the outline cannot lay out is
+  now drawn by E5 (physics.md §7.1: classical MDS of its geodesic distances), and blocking from the
+  reference refuses to give a verdict from an unplaced piece (`NO_LAYOUT`, both sims; the viewer
+  falls back to the grown piece). C2C: 0.0 % at s 1 from NaN → 5.8 % at 0.85 from real positions.
+  Honest read: it is **not** a square of tiles — the start is a rough diamond, and blocked the tiles
+  tangle (worst crossing 17 %, under fold_tol 20 %, so still "blocks flat"). The network joins a
+  tile to its neighbour only at one chain of the ch-3 space and one slip stitch, so it is a chain of
+  hinges; a tile model (grid coordinates per tile from the space each tile is worked into) is the
+  next step.
+- **C2C zero-length springs** (four course springs, the lab's divide-by-zero warnings): the counting
+  turning chain stood on the same spot as the first dc in the spine layout; now one course step
+  further out (SPEC_NOTES N5 addendum).
+- **`between` anchors** (SPEC_NOTES N19): the leg hangs on both stitches, midway. Networks changed:
+  Clark coaster doily (s 0.869 → 0.866), Irish doily (0.775 → 0.771, embedding too), gap_flower.
+- **Crab stitch**: the reference sims derive a round's direction from its anchors, so a `reversed`
+  round already runs backwards (crab-edged square: blocks flat 0.5 % at 1.005, unchanged); the
+  project border corner lists (`project.ts`, `project.py`) now reverse for `reversed` as for
+  `turned`, and the project structure key includes it.
+- **Mat fixture resynced** with the corpus (`vintage_mat_leaves_8.cro`: Row 8's counting `ch 4`):
+  blocks flat 1.0 % at 0.738 (was 1.2 % at 0.737). Kerzman's copy already matched.
+
+Not done this round (designs only): fan shears with an ordering/contact term (rosette-8,
+picot rosette, point star look as in round 3); snowflake branch presets (the arm grouping lives in
+`core/generate/snowflake`, another stream's code); the designer motif/doily presets; the mat's
+ring round.

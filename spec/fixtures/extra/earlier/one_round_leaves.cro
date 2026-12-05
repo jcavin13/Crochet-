@@ -1,0 +1,16 @@
+# Notation 3.13 example (original design, CC0): six leaves, each worked up both sides in one round.
+# Rnd 2 makes each leaf's chain, works back down it from the hook (the first side), turns at the
+# base with ch 1 and goes up the other side of the same chain (its unused bottom loops, base to tip)
+# in the same round; a ch-6 loop runs from the tip to the next leaf. Rnd 3 joins the leaf tips (the
+# ch-2 sp at each tip is out on the leaf, spec/flatness.md R5, so the ch-15 loops lie flat).
+title: One-round leaves
+terms: US
+yarn: thread-10
+hook: 1.5mm
+params: thread-10_1.5mm
+source: original (notation.md 3.13 example)
+license: CC0-1.0
+
+Rnd 1: ch 6, join to form ring, ch 1, 12 sc in ring, join. (12)
+Rnd 2: ch 1, *sc in next st, ch 10, sc in 2nd ch from hook, hdc in next ch, dc in next 6 ch, sc in next ch, ch 1, sc in other side of next 8 ch, (sc, ch 2, sc) in other side of next ch, ch 6, sk next st* x6, join. (120 sts, 18 sps)
+Rnd 3: *sc in next ch-2 sp, ch 15* x6, join, fasten off. (6 sc, 6 ch-15 sps)

@@ -312,3 +312,12 @@ throughout)` / `(… throughout)`; `puff st`, `slip st`, `N-dc bobble`, `magic l
     plus a `chsp` with `sp`. Only for a chain made in this round (`E_SYNTAX` for a foundation chain
     of an earlier round: its round would get the counting node) and not already tch or a space.
     `describeNode` adds ", ch-N sp" to a tch that is also a space: "ch 3 (counts as dc, ch-3 sp)".
+58. **The other side of this round's own chain (3.13, leaves worked up both sides in one round).**
+    `fromHook` on a run made in this round sets `RoundState.hookRun` (the run's chains, base to tip;
+    a new run worked back from the hook replaces it and resets its cursor `ownSide`). From then on,
+    `otherSideRound` returns this round for an `other side of …` place or skip without `of Rnd N`;
+    the cursor walks `hookRun` from its base and runs out at its tip (`E_NO_CHAIN`). Before that (and
+    in rounds without `… ch from hook`) nothing changed: the round just finished. In a round whose
+    items use `… ch from hook` (`usesHook`), an unqualified other-side request never gates `*…*
+    around` (`reqRemaining` false). Not an earlier round: `usedEarlier` is not set. Every committed
+    `.cro` compiles to the same graph and diagnostics as before (checked by hash).

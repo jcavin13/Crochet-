@@ -111,6 +111,64 @@ describe('… of Rnd N (an earlier round, its own cursor)', () => {
   });
 });
 
+describe('the other side of a chain made in this round (a leaf up both sides in one round)', () => {
+  const ring = 'Rnd 1: ch 6, join to form ring, ch 1, 12 sc in ring, join. (12)';
+  const leaf = 'sc in next st, ch 10, sc in 2nd ch from hook, hdc in next ch, dc in next 6 ch, sc in next ch, ch 1, sc in other side of next 8 ch';
+  const chainRuns = (p: Pattern, label: string) => {
+    const runs: number[][] = [];
+    let prev = -2;
+    for (const n of nodesOf(p, label)) {
+      if (n.type !== 'ch' || n.role) { prev = -2; continue; }
+      if (n.id !== prev + 1) runs.push([]);
+      runs[runs.length - 1].push(n.id);
+      prev = n.id;
+    }
+    return runs.filter((r) => r.length >= 10);
+  };
+
+  it('works the bottom loops of the leaf just worked back from the hook, base to tip; each leaf starts at its own base', () => {
+    const p = ok(`${ring}\nRnd 2: ch 1, *${leaf}, (sc, ch 2, sc) in other side of next ch, ch 6, sk next st* x6, join. (120 sts, 18 sps)`);
+    expect(validateGraph(p.graph)).toEqual([]);
+    const runs = chainRuns(p, 'Rnd 2');
+    expect(runs).toHaveLength(6);
+    const base = nodesOf(p, 'Rnd 2').filter((n) => n.into.some((a) => 'node' in a && a.part === 'base'));
+    expect(base).toHaveLength(6 * 10);
+    for (let k = 0; k < 6; k++) {
+      const legs = base.slice(10 * k, 10 * k + 10).map((n) => n.into[0]);
+      // 8 sc up chains 1–8 of this leaf's own chain, then (sc, ch 2, sc) in its 9th
+      expect(legs).toEqual([...runs[k].slice(0, 8), runs[k][8], runs[k][8]].map((id) => ({ node: id, part: 'base' })));
+      for (const n of base.slice(10 * k, 10 * k + 10)) expect(n.id).toBeGreaterThan(runs[k][9]);
+    }
+  });
+
+  it('each ch across = the rest of this chain; sk passes a chain; past the tip is E_NO_CHAIN; `of Rnd N` still names an earlier round', () => {
+    const across = ok(`${ring}\nRnd 2: ch 1, *sc in next st, ch 10, sc in 2nd ch from hook, hdc in next ch, dc in next 6 ch, sc in next ch, ch 1, sk other side of next ch, sc in other side of each ch across, ch 4, sk next st* x6, join.`);
+    const runs = chainRuns(across, 'Rnd 2');
+    const legs = nodesOf(across, 'Rnd 2').filter((n) => n.into.some((a) => 'node' in a && a.part === 'base')).map((n) => (n.into[0] as { node: number }).node);
+    expect(legs.slice(0, 9)).toEqual(runs[0].slice(1));
+    expect(legs.slice(9, 18)).toEqual(runs[1].slice(1));
+    expect(errs(`${ring}\nRnd 2: ch 1, *${leaf}, sc in other side of next 3 ch, ch 6, sk next st* x6, join.`)[0].code).toBe('E_NO_CHAIN');
+    // explicitly an earlier round: Rnd 2's leaves from Rnd 3, which makes leaves of its own
+    const two = `${ring}\nRnd 2: *sc in next st, ch 8, sc in 2nd ch from hook, hdc in next ch, dc in next 3 ch, hdc in next ch, sc in next ch, sc in next st* x6, join. (54)`;
+    const q = ok(`${two}\nRnd 3: *sc in next st, ch 4, sc in 2nd ch from hook, sc in next 2 ch, sc in other side of next 3 ch, sc in other side of next 7 ch of Rnd 2, 3 sc in other side of next ch of Rnd 2, sc in next 7 sts, sl st in next st* x6, join.`);
+    const r2 = nodesOf(q, 'Rnd 2').filter((n) => n.type === 'ch' && !n.role).map((n) => n.id);
+    const into2 = nodesOf(q, 'Rnd 3').flatMap((n) => n.into).filter((a): a is { node: number; part: 'base' } => 'node' in a && a.part === 'base' && r2.includes(a.node));
+    expect(into2).toHaveLength(6 * 10);
+  });
+
+  it('before the round works back from a chain of its own, `other side of` is the round just finished (as before)', () => {
+    const two = `${ring}\nRnd 2: *sc in next st, ch 8, sc in 2nd ch from hook, hdc in next ch, dc in next 3 ch, hdc in next ch, sc in next ch, sc in next st* x6, join. (54)`;
+    const p = ok(`${two}\nRnd 3: *sc in next st, sc in other side of next 7 ch, 3 sc in other side of next ch, sc in next 7 sts, sl st in next st* x6, join, fasten off. (108)`);
+    const r2 = new Set(nodesOf(p, 'Rnd 2').map((n) => n.id));
+    for (const n of nodesOf(p, 'Rnd 3')) for (const a of n.into) if ('node' in a && a.part === 'base') expect(r2.has(a.node)).toBe(true);
+  });
+
+  it('works under `*…* around` (the chain is made inside the repeat)', () => {
+    const p = ok(`${ring}\nRnd 2: ch 1, *sc in next st, ch 6, sc in 2nd ch from hook, sc in next 4 ch, ch 1, sc in other side of next 5 ch, ch 3, sk next st* around, join.`);
+    expect(nodesOf(p, 'Rnd 2').filter((n) => n.type === 'sc' && n.into.some((a) => 'node' in a && a.part === 'base'))).toHaveLength(6 * 5);
+  });
+});
+
 describe('… N rnds below (spike stitches)', () => {
   it('uses up the next stitch and goes down into what it was worked into', () => {
     const p = ok('Foundation: ch 5.\nRow 1: sc in 2nd ch from hook, sc in each ch across. (4)\nRow 2: ch 1, sc in each st across. (4)\nRow 3: ch 1, *sc in next st, sc in next st 2 rows below* x2. (4)');

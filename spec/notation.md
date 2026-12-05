@@ -607,7 +607,7 @@ chain node. Afterwards `next ch` goes on along the same space. Too few chains is
 back from the hook in one round are often finished up their other side in a later round ("1 s.c.
 in the first 10 of the next 11 ch. st. of the last round", "d. c. up opposite side of chain").
 `sc in other side of next 10 ch of Rnd 4` (also `opposite side of`; without `of Rnd N`, the round
-just finished) works into the unused bottom loops of round N's **plain chains**: every chain of
+just finished — or this round's own chain, below) works into the unused bottom loops of round N's **plain chains**: every chain of
 that round that is not a turning chain, not part of a chain space or ring and not a counting
 chain, i.e. the chains worked from the hook (a point's tip chain included, 4a) and foundation
 chains. They are walked by a cursor of their own, run after run in round N's working order and
@@ -616,10 +616,24 @@ each run **from its base to its tip** (the order the chains were made), in this 
 cursor of 3.13 do not move. Places: `next ch`, `next N ch`, `each of next N ch`, and `each ch
 [across]` = the rest of the chain run the cursor is on. `sk other side of next ch of Rnd 4` passes a
 chain (the tip, say). Anchors are `{node: chain, part: "base"}`, as for 3.9's "working along the
-other side of the chain" (which remains the form for a chain of the current round). Running out is
+other side of the chain" (which remains a form for a chain of the current round). Running out is
 `E_NO_CHAIN`; a place other than chains after `other side of` is `E_SYNTAX`. `*…* around` repeats
 while chains are left on that cursor. So the leaf points of Kerzman's Rosette No. VI, round 5,
 read `*…, sc in other side of next 10 ch of Rnd 4, sk other side of next ch of Rnd 4, …*`.
+
+**The other side of a chain made in this round.** A leaf is often worked up both sides in one
+round: down the chain from the hook, then up its other side —
+`*sc in next st, ch 10, sc in 2nd ch from hook, hdc in next ch, dc in next 6 ch, sc in next ch, ch 1,
+sc in other side of next 8 ch, (sc, ch 2, sc) in other side of next ch, ch 6, sk next st* x6`. Once a
+round has worked back from the hook along a chain **made in this round** (`… ch from hook`), `other
+side of …` without `of Rnd N` is the other side of that chain: the run most recently worked back
+from the hook (its tip chain included), from its base to its tip, on a cursor of its own that
+starts again at the base of each new such run (the next leaf). Running past its tip is `E_NO_CHAIN`
+(the other side of an earlier leaf, or of the round just finished, is named with `of Rnd N`). Before
+the round has worked back along a chain of its own, and in every other round, it is the round just
+finished, as above. In such a round, places on this round's own chain never decide how often
+`*…* around` repeats (the chain is made inside the repeat). Anchors are `{node: chain, part:
+"base"}` into the node's own round. 3.9's `working along the other side of the chain` is unchanged.
 
 **Picots and chain loops made earlier in this round.** `sl st in last picot` is the picot made most
 recently in this round ("join to the picot of the previous petal"); `2nd last picot`, `last ch-5
