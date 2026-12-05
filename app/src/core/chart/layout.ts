@@ -977,6 +977,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       }
     }
 
+    if ((globalThis as any).__DBG === k) console.log('DBG', k, dir, items.slice(0, 8).map((it) => `${it.kind}:${it.rep}:${it.t?.toFixed(3)}`).join(' '));
     // --- solve the course (joins take no room: they sit between the last and the first stitch)
     // (radial: a loose turning chain takes no room either; it is tucked into the seam afterwards)
     const solveItems = items.filter((it) => it.kind !== 'join' && !(closed && it.kind === 'tchLoose'));
