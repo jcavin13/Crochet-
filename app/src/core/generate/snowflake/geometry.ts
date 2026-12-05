@@ -34,7 +34,7 @@ import { BRANCH_ANGLE, findPointedLoops, findSpines, pointedLoop, type PointedLo
 import { writeRound } from '../emit';
 import type { Item } from '../types';
 import type { SnowPlan } from './build';
-import { armStretch, branchPairs, bridgeChains, bridgeLength, isFramed, minorOps, spineOps } from './build';
+import { armStretch, branchPairs, bridgeChains, bridgeLength, frameChains, isFramed, minorOps, spineOps } from './build';
 import { armPinNodes, branchSpinesOf } from './pins';
 import { courseWidths, type V2 } from './taut';
 import type { BlockedShape, Bridge, Pt, Seg, SnowCheck, SnowCheckItem, SnowRound, SnowflakeSpec, ArmSpec, MinorSpec } from './types';
@@ -343,11 +343,11 @@ export function judge(spec: SnowflakeSpec, plan: SnowPlan, shape: BlockedShape, 
 
   if (plan.frame) {
     const f = plan.frame;
-    const fix = bridgeChains(f.gapMm, 'deep', params);
-    items.push(f.ratio < BRIDGE_TIGHT
+    const fix = frameChains(f.gapMm, params);
+    items.push(f.ratio < BRIDGE_TIGHT && f.chains !== fix
       ? { id: 'frame', ok: false, text: `The outer round is too short (ch ${f.chains} from tip to tip over ${f.gapMm.toFixed(0)} mm): it pulls the tips in — use ch ${fix}.` }
-      : f.ratio > 1.5
-      ? { id: 'frame', ok: false, text: `The outer round is slack (ch ${f.chains} from tip to tip over ${f.gapMm.toFixed(0)} mm, ×${f.ratio.toFixed(1)}): it will sag between the tips — use ch ${fix}.` }
+      : f.ratio > 1.5 || (f.ratio > 1.05 && f.chains > fix)
+      ? { id: 'frame', ok: false, text: `The outer round is slack (ch ${f.chains} from tip to tip over ${f.gapMm.toFixed(0)} mm, ×${f.ratio.toFixed(2)}): it will sag between the tips — use ch ${fix}.` }
       : { id: 'frame', ok: true, text: `The outer round joins the tips with ch ${f.chains} over ${f.gapMm.toFixed(0)} mm (×${f.ratio.toFixed(2)}): a straight frame when pinned.` });
   }
   const ok = items.every((i) => i.ok);

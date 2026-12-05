@@ -1,0 +1,14 @@
+# Vintage transcription (public domain). Verbatim source: sources/vintage-lady-linked-ring-25.txt
+title: Ring of the Handsome Antimacassar, or Couvre-pied (The Lady's Crochet-Book)
+terms: UK
+colors: A darkest shade of red; B lightest shade of red
+yarn: wool ("odds and ends of wool"; 2 shades of gray and 2 of red, 4 ozs. altogether, 1 oz. black and 1/2 oz. yellow)
+hook: not stated
+params: worsted-4_5.0mm
+source: The Lady's Crochet-Book, containing over three dozen easy patterns, Anson D. F. Randolph & Company, New York, 1879, pp. 11-12, "Handsome Antimacassar, or Couvre-pied" (Internet Archive ladyscrochetbook00corb, PDF pp. 13-14)
+license: Public domain (published 1879)
+notes: One ring of the couvre-pied. The book makes chains of interlinked rings ("before uniting the two ends pass one through the last ring, so as to join them together in a link"), alternating red and gray, then edges each chain of rings with a stripe of yellow and black worked into 8 holes of each ring, joins four stripes with yellow and adds a top and bottom row of rings; none of that is a round of the ring and it is not transcribed (no notation for linking a ring through another, or for a stripe worked along a chain of rings: NOTATION_FEEDBACK M2). Terminology (the book's "Terms used in Crochet", PDF p. 9): double = UK dc (US sc); kept in UK terms. Editorial choices: (1) "Make a chain of 25 ... and unite with a double stitch" is written `ch 25, join to form ring`: the ring is closed with a slip stitch; the book closes it with a double, a stitch that is not counted in any round (M2). (2) "Do a double into every loop" = one dc into each chain of the ring (`dc in each ch of ring`), 25. (3) Round 2 "1 double worked into the 1st hole between two stiches [sic], 1 chain. Continue thus, working into every hole": one dc into the gap between every two doubles of Round 1, with 1 chain after each (`dc between next 2 sts, ch 1`), 25 dc and 25 one-chain holes. (4) Round 3 (lightest red) "another round like the 2d", "working into every hole": the holes of Round 2 are its 1-chain spaces, so one dc into each with 1 chain after each. (5) No joins are printed at the ends of Rounds 2 and 3; the rounds are left as a spiral as written (the 25th 1-chain closes each round). The colour change at Round 3 is the book's ("Join the lightest shade"); the next ring is begun in gray. Counts are not printed; 25 is the chain count of the ring. confidence: medium (structure high; how the holes of Round 3 are placed is not described)
+Rnd 1 (A): ch 25, join to form ring, dc in each ch of ring. (25)
+Rnd 2: *dc between next 2 sts, ch 1* x25. (25, 25 ch-1 sps)
+Rnd 3 (B): *dc in next ch-1 sp, ch 1* x25. (25, 25 ch-1 sps)
+Fasten off.

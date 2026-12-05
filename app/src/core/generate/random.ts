@@ -40,6 +40,12 @@ export interface RandomConstraints {
   terms?: 'US' | 'UK';
   /** Parameter set used to check flatness and the diameter constraint (default: the default set). */
   params?: ParamSet;
+  /**
+   * Sampler version. 1 (default): the original grammar, kept so every saved seed gives the same
+   * design. 2: the grammar also draws the design elements of round two (long-spoke wheels, shell &
+   * loop fans, mesh into the chains) and finishes with picot scallops, a loop fringe or a crab edge.
+   */
+  version?: 1 | 2;
 }
 
 type W = Partial<Record<MotifId, number>>;
@@ -63,7 +69,25 @@ export const GRAMMAR: Record<MotifId, W> = {
   // vintage layers: drawn only by the vintage sampler (core/mine/vintage.ts)
   covered: {}, net: {}, wedges: {}, widen: {}, picotloops: {}, trefoil: {}, points: {}, gathered: {}, webarches: {}, pointmesh: {},
   leaves: {}, rose: {}, picotjoin: {}, spikes: {},
+  picotarch: {}, fringe: {}, shellloop: {}, wheel: {}, chainmesh: {}, crab: {},
 };
+
+/** Version 2 of the grammar: the round-two design elements, added to the version 1 weights. */
+const GRAMMAR_V2_EXTRA: Partial<Record<MotifId, W>> = {
+  centre: { wheel: 0.8 },
+  solid: { wheel: 1.2, shellloop: 0.6 },
+  accent: { wheel: 0.6 },
+  spokes: { shellloop: 1.2 },
+  mesh: { shellloop: 1.2, chainmesh: 1 },
+  arches: { chainmesh: 0.8, shellloop: 0.8 },
+  shells: { chainmesh: 0.4 },
+  wheel: { mesh: 2, shells: 1.5, shellloop: 1, solid: 1 },
+  shellloop: { mesh: 3, arches: 1 },
+  chainmesh: { mesh: 2, shells: 1.5, arches: 1, vstitch: 1 },
+};
+export const GRAMMAR_V2: Record<MotifId, W> = Object.fromEntries(
+  (Object.keys(GRAMMAR) as MotifId[]).map((k) => [k, { ...GRAMMAR[k], ...(GRAMMAR_V2_EXTRA[k] ?? {}) }]),
+) as Record<MotifId, W>;
 
 function pick<T extends string>(rnd: () => number, w: Partial<Record<T, number>>): T {
   const entries = Object.entries(w).filter(([, v]) => (v as number) > 0) as [T, number][];
@@ -86,6 +110,10 @@ function character(rnd: () => number, m: MotifId, heights: Height[]): RoundParam
     case 'picot': return rnd() < 0.3 ? { picot: 4 } : undefined;
     case 'puffs': return rnd() < 0.4 ? { pair: 2 } : undefined;
     case 'accent': return { kind: (['pc', 'puff', 'bobble'] as const)[int(rnd, 0, 2)] };
+    // version 2 only (the version 1 grammar never draws them)
+    case 'wheel': return { st: (['tr', 'dtr', 'trtr'] as const)[int(rnd, tall ? 0 : 1, 2)], cover: rnd() < 0.5 ? 1 : 0 };
+    case 'shellloop': return { crown: rnd() < 0.5 ? 1 : 0 };
+    case 'picotarch': return rnd() < 0.5 ? { picots: 3 } : undefined;
     default: return undefined;
   }
 }
@@ -112,10 +140,14 @@ function sampleOnce(rnd: () => number, c: RandomConstraints): DoilySpec {
   };
   const seq: MotifId[] = ['centre'];
   // edging: picot, fans, or fans then picot
-  const edge: MotifId[] = R >= 5 && rnd() < 0.35 ? ['fans', 'picot'] : rnd() < 0.65 ? ['picot'] : ['fans'];
+  const v2 = c.version === 2;
+  const edge: MotifId[] = R >= 5 && rnd() < 0.35 ? ['fans', 'picot']
+    : v2 ? [pick<MotifId>(rnd, { picot: 0.4, fans: 0.2, picotarch: 0.2, fringe: 0.1, crab: 0.1 })]
+    : rnd() < 0.65 ? ['picot'] : ['fans'];
+  const grammar = v2 ? GRAMMAR_V2 : GRAMMAR;
   while (seq.length < R - edge.length) {
     const prev = seq[seq.length - 1];
-    const w = tilt({ ...GRAMMAR[prev] });
+    const w = tilt({ ...grammar[prev] });
     if (seq.length >= 2 && seq[seq.length - 2] === prev) delete w[prev]; // no motif three times running
     seq.push(pick(rnd, w));
   }

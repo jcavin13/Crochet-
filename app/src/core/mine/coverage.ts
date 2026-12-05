@@ -33,8 +33,12 @@ const CONTEXTS: Record<'solid' | 'spokes' | 'mesh' | 'ring', RoundSpec[]> = {
 
 const widen = (r: Range | undefined, x: number): Range | undefined => (x > 0 ? (r ? { lo: Math.min(r.lo, x), hi: Math.max(r.hi, x) } : { lo: x, hi: x }) : r);
 
-/** Signatures of everything the designer's motifs make. `motifs` defaults to every doily motif and vintage layer. */
-export function designerKeys(params?: ParamSet, motifs: MotifId[] = [...MOTIF_ORDER, ...VINTAGE_ORDER]): DesignerKeys {
+/**
+ * Signatures of everything the designer's motifs make. `motifs` defaults to every doily motif and
+ * vintage layer, except the crab-stitch edge: the signatures do not tell a reverse sc from an sc
+ * (both short), so it would be credited with the sc bands it does not make.
+ */
+export function designerKeys(params?: ParamSet, motifs: MotifId[] = [...MOTIF_ORDER.filter((id) => id !== 'crab'), ...VINTAGE_ORDER]): DesignerKeys {
   const ps = params ?? paramSetById(paramsFile.default_set) ?? paramsFile.sets[0];
   const out: DesignerKeys = {};
   for (const id of motifs) {

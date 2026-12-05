@@ -556,3 +556,185 @@ def find_leaves(g, spines: list[Spine], w, h) -> tuple[list[Leaf], dict[int, set
             lf.stitches.append(x)
         i += m
     return leaves, legs_out
+
+
+# ---------------------------------------------------------------------------------------------
+# corner-to-corner tiles (SPEC_NOTES N23, physics.md 7.1 E5c; app/src/core/sim/c2c.ts)
+# ---------------------------------------------------------------------------------------------
+@dataclass
+class C2CTile:
+    row: int
+    tch: list            # the tile's turning chains (the last counts as a dc), in order
+    sts: list            # its dc
+    base: list           # chains at its base (a tile that starts a row on its own chains)
+    space: int           # its own ch-3 space, -1 if none
+    into: int            # the space of the tile it is worked onto, -1 for a tile on its own chains
+
+
+@dataclass
+class C2CNet:
+    tiles: list
+    cell: list           # per tile: (i, j)
+    a: list              # per tile: post direction
+    b: list              # per tile: across, towards its turning chain
+    c: float             # cell side, mm
+    tile_of: dict        # node -> tile (turning chains, dc, base chains)
+
+
+def _is_tch(g, i: int) -> bool:
+    return 0 <= i < g.n and g.nodes[i]["type"] == "ch" and g.nodes[i].get("role") == "tch"
+
+
+def c2c_tiles(g):
+    """The tiles of a C2C piece, or None when the graph is not one (the chart's rule)."""
+    from .graph import _graph_dict
+    if len(g.rounds) < 2 or _graph_dict(g).get("pieces"):
+        return None
+    if not all(r["kind"] == "row" for r in g.rounds):
+        return None
+    space_of_chain = {}
+    for sp in g.spaces:
+        for c in sp["chains"]:
+            space_of_chain[c] = sp["id"]
+    tiles = []
+    into = 0
+    for R in g.rounds:
+        if R["first"] < 0:
+            continue
+        i = R["first"]
+        base: list = []
+        row_tiles = 0
+        while i <= R["last"]:
+            nd = g.nodes[i]
+            if nd["type"] == "ch" and not nd.get("role"):
+                base.append(i)
+                i += 1
+                continue
+            if _is_tch(g, i):
+                tch = []
+                while i <= R["last"] and _is_tch(g, i):
+                    tch.append(i)
+                    i += 1
+                sts = []
+                while i <= R["last"] and g.nodes[i]["type"] not in ("ch", "slst"):
+                    sts.append(i)
+                    i += 1
+                if not sts or not g.nodes[tch[-1]].get("countsAs"):
+                    return None
+                a = g.nodes[sts[0]]["into"][0] if g.nodes[sts[0]]["into"] else None
+                below = -1
+                if a is not None and "space" in a:
+                    sp = g.spaces[a["space"]] if a["space"] < len(g.spaces) else None
+                    if (sp is None or not sp["chains"]
+                            or not all(_is_tch(g, c) and g.nodes[c]["round"] == R["index"] - 1 for c in sp["chains"])):
+                        return None
+                    below = a["space"]
+                    into += 1
+                elif not base:
+                    return None
+                row_tiles += 1
+                tiles.append(C2CTile(R["index"], tch, sts, base, space_of_chain.get(tch[-1], -1), below))
+                base = []
+                continue
+            if nd["type"] != "slst":
+                return None
+            i += 1
+        if not row_tiles:
+            return None
+    if len(tiles) < 3 or into < len(tiles) / 2:
+        return None
+    fresh: dict = {}
+    for t in tiles:
+        if t.into < 0:
+            fresh[t.row] = fresh.get(t.row, 0) + 1
+    if any(v > 1 for v in fresh.values()):
+        return None
+    return tiles
+
+
+def c2c_plan(g, dc_width: float, dc_height: float):
+    """Tiles on their grid (c2c.ts c2cPlan), or None when they do not fit one."""
+    tiles = c2c_tiles(g)
+    if tiles is None:
+        return None
+    rows: list = []
+    last = None
+    for k, t in enumerate(tiles):
+        if t.row != last:
+            rows.append([])
+            last = t.row
+        rows[-1].append(k)
+    cell = [(-1, -1)] * len(tiles)
+    A = [(0, 1)] * len(tiles)
+    B = [(1, 0)] * len(tiles)
+    taken: set = set()
+    by_space: dict = {}
+    for q, ks in enumerate(rows):
+        a = (0, 1) if q % 2 == 0 else (1, 0)
+        b = (a[1], a[0])
+        if q == 0:
+            if len(ks) != 1 or tiles[ks[0]].into >= 0:
+                return None
+            cell[ks[0]] = (0, 0)
+        else:
+            for k in ks:
+                if tiles[k].into < 0:
+                    continue
+                u = by_space.get(tiles[k].into)
+                if u is None:
+                    return None
+                c = (cell[u][0] + a[0], cell[u][1] + a[1])
+                if c in taken:
+                    return None
+                cell[k] = c
+                taken.add(c)
+            for x, k in enumerate(ks):
+                if tiles[k].into >= 0:
+                    continue
+                nb = ks[x + 1] if x + 1 < len(ks) and tiles[ks[x + 1]].into >= 0 else (ks[x - 1] if x > 0 else None)
+                if nb is None or tiles[nb].into < 0:
+                    return None
+                i, j = cell[nb]
+                cand = [c for c in ((i - 1, j + 1), (i + 1, j - 1)) if c[0] >= 0 and c[1] >= 0 and c not in taken]
+                if not cand:
+                    return None
+                cell[k] = cand[0]
+        for k in ks:
+            taken.add(cell[k])
+            A[k] = a
+            B[k] = b
+            if tiles[k].space >= 0:
+                by_space[tiles[k].space] = k
+    tile_of = {}
+    for k, t in enumerate(tiles):
+        for v in t.tch + t.sts + t.base:
+            tile_of[v] = k
+    return C2CNet(tiles, cell, A, B, (3 * dc_width + dc_height) / 2, tile_of)
+
+
+def c2c_positions(g, plan: C2CNet, put) -> None:
+    """Reference positions of the tiles' nodes (E5c, c2c.ts c2cPositions)."""
+    c = plan.c
+    for k, t in enumerate(plan.tiles):
+        i, j = plan.cell[k]
+        a, b = plan.a[k], plan.b[k]
+
+        def at(u, v):
+            return (i * c + a[0] * u + b[0] * v, j * c + a[1] * u + b[1] * v)
+        posts = [t.tch[-1]] + t.sts
+        m = len(posts)
+
+        def vq(q):
+            return c * (1 - (q + 0.5) / m)
+        top = 0.9 * c
+        for s, ch in enumerate(t.tch):
+            put(ch, *at((top * (s + 1)) / len(t.tch), vq(0)))
+        for q, v in enumerate(posts):
+            if q > 0:
+                put(v, *at(top, vq(q)))
+        for s, ch in enumerate(t.base):
+            q = -1
+            for x, p in enumerate(posts):
+                if any("node" in an and an["node"] == ch for an in g.nodes[p]["into"]):
+                    q = x
+            put(ch, *at(0.0, vq(q if q >= 0 else min(m - 1, s + 1))))

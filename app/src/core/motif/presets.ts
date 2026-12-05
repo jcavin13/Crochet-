@@ -113,6 +113,11 @@ export const MOTIF_PRESETS: MotifPreset[] = [
     spec: { v: 1, shape: 'square', repeats: 8, title: 'Leaf-ring square', palette: pal('oat', 3), colorPlan: { kind: 'centre-rings-edge' },
       layers: [{ kind: 'ring', params: { st: 'sc', per: 2 } }, { kind: 'spokes' }, { kind: 'leaves' }, { kind: 'loops' }, { kind: 'shape-graded' }, { kind: 'edge' }] },
   },
+  {
+    id: 'crab-square', label: 'Crab-edged granny', blurb: 'A granny square with a plain round and a corded crab-stitch (reverse sc) edge.',
+    spec: { v: 1, shape: 'square', title: 'Crab-edged granny', palette: pal('oat', 3), colorPlan: { kind: 'centre-rings-edge' },
+      layers: [{ kind: 'granny-start' }, { kind: 'granny' }, { kind: 'granny' }, { kind: 'edge' }, { kind: 'edge-crab' }] },
+  },
 ];
 
 export const presetById = (id: string) => MOTIF_PRESETS.find((p) => p.id === id);

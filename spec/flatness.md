@@ -340,7 +340,11 @@ bound is unchanged, and every other round (and every undeclared piece) reads exa
 * **squaring round** (circle-to-square: the first polygon round after two or more circle rounds):
   judged against the polygon it makes, P = 2·n·a·tan(π/n) with a = r_{k−1} + the *shortest* side
   stitch (the side's middle, where a graded squaring round has its sc); the rounds after it grow
-  from what it actually made (as the blanket studio does);
+  from what it actually made (as the blanket studio does); r_{k−1} is the v0.3 radius even when
+  the round below is a scalloped edge (R4) — the polygon rule does not read the scalloped
+  outline (issue F5: a rule from R4's grown length was tried and not adopted, no evidence
+  separates it from this one; docs/flatness_recalibration.md "F5"). The polygon rules are
+  app-only: the lab mirror implements the circle rule (F2);
 * **base round**: round 1 worked into a chain ring with exactly n chain spaces (a granny square's
   "(3 dc, ch 2) ×4 in ring") is judged against the n-gon from the centre, P = 2·n·ρ_1·tan(π/n);
 * loops: the chain spaces along the sides stand out like the circle rule's arc rise (chord

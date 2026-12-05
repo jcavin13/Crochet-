@@ -20,7 +20,7 @@ export type LayerKind =
   // polygon body
   | 'granny' | 'solid' | 'ridge' | 'crunch' | 'moss' | 'mesh' | 'vstitch' | 'shells' | 'cluster-row' | 'puff-row' | 'bobble-row' | 'lace'
   // edge (last round; also used round a circle)
-  | 'edge' | 'edge-granny' | 'edge-picot' | 'edge-shell';
+  | 'edge' | 'edge-granny' | 'edge-picot' | 'edge-shell' | 'edge-crab';
 
 export type ParamValue = number | string;
 export type LayerParams = Record<string, ParamValue>;

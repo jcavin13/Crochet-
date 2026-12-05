@@ -34,6 +34,13 @@ export interface Line {
   note?: string;
   /** height of the row/round, mm */
   height: number;
+  /**
+   * The colour the row ends in, when it changes colour inside the row ("change to B" before a C2C
+   * tile): the next row's label carries a colour only when it starts in another one.
+   */
+  endColor?: string;
+  /** nodes by yarn key per colour, when the row has more than one colour (else `keys` are all `color`) */
+  byColor?: Record<string, Record<string, number>>;
 }
 
 export interface RectBuild {

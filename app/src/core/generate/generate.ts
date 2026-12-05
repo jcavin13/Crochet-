@@ -297,6 +297,8 @@ function planOnce(spec: DoilySpec, params: ParamSet, overrides: Map<number, numb
     const rs = user[i];
     if (!MOTIFS[rs.motif]) { warnings.push(`Round ${i + 1}: unknown motif "${rs.motif}" — skipped.`); continue; }
     if (i > 0 && rs.motif === 'centre') { warnings.push(`Round ${i + 1}: a centre can only start the doily — skipped.`); continue; }
+    // a crab-stitch round walks the round below backwards and closes the edge (notation 3.14)
+    if (rs.motif === 'crab' && (i === 0 || i < limit - 1)) { warnings.push(`Round ${i + 1}: a crab-stitch edge can only be the last round — skipped.`); continue; }
     if (rs.double && i > 0) {
       const half = planned.length ? halveEntries(iface.entries) : null;
       if (!half) warnings.push(`Round ${i + 1}: the round below does not split into two equal halves per repeat, so the repeats cannot be doubled here (give it 2, 4… groups per repeat first).`);

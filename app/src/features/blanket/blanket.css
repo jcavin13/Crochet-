@@ -33,6 +33,8 @@
 .bk-toggle:hover, .bk-chip:hover { border-color: var(--accent); }
 .bk-chip::before { content: '+'; color: var(--accent); font-weight: 700; }
 .bk-toggle[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); font-weight: 600; }
+.bk-toggle:disabled, .bk-chip:disabled { opacity: 0.45; cursor: not-allowed; border-style: dashed; }
+.bk-toggle:disabled:hover, .bk-chip:disabled:hover { border-color: var(--border-strong); }
 @media (pointer: coarse) { .bk-toggle, .bk-chip { min-height: 40px; } }
 
 /* shapes */

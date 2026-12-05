@@ -295,6 +295,23 @@ export function bridgeChains(gapMm: number, depth: keyof typeof TARGET_RATIO, pa
   return Math.max(1, Math.ceil((TARGET_RATIO[depth] * gapMm / simConfig.block_stretch - wsc) / wch - 0.25));
 }
 
+/**
+ * Chains of the outer round from tip to tip (issue S4): the frame is taut exactly when the arms
+ * are straight. `gapMm` is the tip-to-tip gap of the blocking template, whose tips stand where the
+ * straight arms reach at block stretch; the frame is the chain count whose length at block stretch
+ * is nearest that gap, and never shorter than BRIDGE_TIGHT × the gap (which would pull the tips in
+ * and bend the arms). The old sizing (`bridgeChains(gap, 'deep')`, 1.08 × the gap, rounded up)
+ * left the frame slack by 10–15 %.
+ */
+export function frameChains(gapMm: number, params: ParamSet): number {
+  const wch = stitchParam(params, 'ch').width, wsc = stitchParam(params, 'sc').width;
+  let k = Math.max(1, Math.round((gapMm / simConfig.block_stretch - wsc) / wch));
+  while ((simConfig.block_stretch * bridgeLength(k, params)) / Math.max(1e-9, gapMm) < FRAME_TIGHT) k++;
+  return k;
+}
+/** A frame shorter than this × the tip-to-tip gap at block stretch pulls the tips in (geometry.ts BRIDGE_TIGHT). */
+const FRAME_TIGHT = 0.97;
+
 /** Thread length (rest) of a bridge of k chains between two sc: sc → ch … ch → sc. */
 export const bridgeLength = (k: number, params: ParamSet) => k * stitchParam(params, 'ch').width + stitchParam(params, 'sc').width;
 
@@ -613,7 +630,7 @@ export function planSnowflake(specIn: SnowflakeSpec, params: ParamSet, opts: { b
     const shape = blockedShape(spec, plan, params);
     const tips = shape.anchorPins.filter((a) => a.kind === 'point').map((a) => a.tip);
     const gapMm = tips.length > 1 ? Math.hypot(tips[1].x - tips[0].x, tips[1].y - tips[0].y) : 0;
-    const k = spec.outer!.chains ?? bridgeChains(gapMm, 'deep', params);
+    const k = spec.outer!.chains ?? frameChains(gapMm, params);
     const ops = frameOps(arms.ops, k, spec.arm.tip);
     const fe = sectorEntries(ops);
     const fp = predictRound(fe, n, { k: planned.length, r: shape.tipR }, params);

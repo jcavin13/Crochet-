@@ -11,7 +11,7 @@ import { ChartView } from '@/features/chart/ChartView';
 import { YarnPanel } from '@/features/yarn/YarnPanel';
 import { estimateYarnFromCounts, resolveYarn, yarnAmount, type YarnEstimate } from '@/core/yarn';
 import {
-  BLANKET_SIZES, BORDERS, BORDER_PRESETS, MOTIF_JOINS, MOTIF_LAYOUTS, NOT_EXPRESSIBLE, PALETTES, ROUND_STYLES, ROUND_STYLE_BY_ID,
+  BLANKET_SIZES, BORDERS, BORDER_PRESETS, C2C_BORDER_KINDS, C2C_BORDER_WHY, C2C_COLOR_BY, C2C_ID, MOTIF_JOINS, MOTIF_LAYOUTS, PALETTES, ROUND_STYLES, ROUND_STYLE_BY_ID,
   ROW_END_RULES, SIZE_NOTE, STITCH_BY_ID, STITCH_PATTERNS, STRIPE_KINDS, KEYS, blanketParamSets, bordersFor, planStripes,
   randomBlanket, ruleText, surpriseStripes, type BlanketDesign, type BlanketSpec, type BorderKind, type CornerStyle, type StripePlan,
 } from '@/core/blanket';
@@ -69,6 +69,7 @@ export function Studio({ state, setState }: { state: BlanketState; setState: (s:
   const { design, pending, error } = useDesign(spec);
   const units = state.units;
   const { actions, openCounter } = useSaveOpen(design);
+  const c2c = spec.construction === 'rect' && spec.body.pattern === C2C_ID;
 
   const summary = design && (
     <div className="bk-summary" aria-live="polite">
@@ -82,7 +83,7 @@ export function Studio({ state, setState }: { state: BlanketState; setState: (s:
     { title: 'Shape & construction', sub: spec.construction === 'rect' ? 'Rectangle in rows + border' : spec.construction === 'round' ? `In the round: ${ROUND_STYLE_BY_ID[spec.round.style].name}` : 'Motif blanket (planner)', body: <ShapeStep spec={spec} edit={edit} /> },
     { title: 'Size, yarn & gauge', sub: design ? `${fmtLen(design.size.achieved.widthCm, units)} × ${fmtLen(design.size.achieved.heightCm, units)} finished` : '', body: <SizeStep state={state} spec={spec} edit={edit} patch={patch} design={design} /> },
     spec.construction === 'rect'
-      ? { title: 'Body stitch', sub: STITCH_BY_ID[spec.body.pattern]?.name ?? '', body: <BodyStep spec={spec} edit={edit} design={design} /> }
+      ? { title: 'Body stitch', sub: c2c ? `Corner-to-corner${design?.c2c ? ` · ${design.c2c.W} × ${design.c2c.H} tiles` : ''}` : STITCH_BY_ID[spec.body.pattern]?.name ?? '', body: <BodyStep spec={spec} edit={edit} design={design} /> }
       : spec.construction === 'round'
         ? { title: 'Rounds', sub: `${design?.counts.rounds ?? '…'} rounds`, body: <RoundStep spec={spec} edit={edit} /> }
         : { title: 'Motifs & layout', sub: `${spec.motif.cols} × ${spec.motif.rows} ${spec.motif.style === 'hexagon' ? 'hexagons' : 'squares'}`, body: <MotifStep spec={spec} edit={edit} /> },
@@ -290,7 +291,7 @@ function SizeStep({ state, spec, edit, patch, design }: { state: BlanketState; s
           <label className="ui-field"><span className="ui-field__label"><span>Rows / 10 cm</span></span>
             <Input inputMode="decimal" placeholder="e.g. 16" value={spec.gauge?.rows ? String(spec.gauge.rows) : ''} onChange={(e) => { const v = parseFloat(e.target.value); edit({ gauge: { sts: spec.gauge?.sts ?? 0, rows: v > 0 ? v : 0 } }); }} />
           </label>
-          <p className="small muted bk-p">Measured over the {spec.construction === 'rect' ? `body pattern (${STITCH_BY_ID[spec.body.pattern]?.name.toLowerCase()})` : 'main stitch'}, blocked. Not sure? <Link to="/amigurumi?tab=gauge">Gauge calculator</Link>.</p>
+          <p className="small muted bk-p">Measured over the {spec.construction === 'rect' && spec.body.pattern === C2C_ID ? 'dc of the tiles (sts and rows of dc; a tile is about 3 dc wide and one dc tall)' : spec.construction === 'rect' ? `body pattern (${STITCH_BY_ID[spec.body.pattern]?.name.toLowerCase()})` : 'main stitch'}, blocked. Not sure? <Link to="/amigurumi?tab=gauge">Gauge calculator</Link>.</p>
         </div>
       )}
       {design && (
@@ -298,7 +299,7 @@ function SizeStep({ state, spec, edit, patch, design }: { state: BlanketState; s
           <span>Finished</span>
           <b>{fmtLen(design.size.achieved.widthCm, units, 1)} × {fmtLen(design.size.achieved.heightCm, units, 1)}</b>
           <span className="muted">target {fmtLen(design.size.target.widthCm, units)} × {fmtLen(squareOnly ? design.size.target.widthCm : design.size.target.heightCm, units)}</span>
-          {design.size.body && <span className="muted">body {design.size.body.columns} sts × {design.size.body.rows} rows · border {fmtLen(design.size.borderCm, units, 1)} each side</span>}
+          {design.size.body && <span className="muted">body {design.size.body.columns} {design.c2c ? 'tiles across' : 'sts'} × {design.size.body.rows} {design.c2c ? 'up' : 'rows'} · border {fmtLen(design.size.borderCm, units, 1)} each side</span>}
         </div>
       )}
     </div>
@@ -309,6 +310,7 @@ function BodyStep({ spec, edit, design }: { spec: BlanketSpec; edit: Edit; desig
   const pat = STITCH_BY_ID[spec.body.pattern];
   const rows = design?.lines.filter((l) => l.label === 'Row') ?? [];
   const preview = rows.slice(0, 1 + (pat?.rowRepeat ?? 1));
+  const isC2C = spec.body.pattern === C2C_ID;
   return (
     <div className="stack">
       <div className="bk-patterns" role="radiogroup" aria-label="Stitch pattern">
@@ -319,7 +321,13 @@ function BodyStep({ spec, edit, design }: { spec: BlanketSpec; edit: Edit; desig
             <span className="bk-pat__meta">{'●'.repeat(p.difficulty)}{'○'.repeat(3 - p.difficulty)} · {p.drape}</span>
           </button>
         ))}
+        <button type="button" role="radio" aria-checked={isC2C} className="bk-pat" onClick={() => edit({ body: { pattern: C2C_ID }, ...(isC2C ? {} : { border: { ...spec.border, layers: spec.border.layers.filter((l) => C2C_BORDER_KINDS.includes(l.kind)) } }) })}>
+          <StitchThumb kind="c2c" size={56} />
+          <span className="bk-pat__name">Corner-to-corner (C2C)</span>
+          <span className="bk-pat__meta">●●○ · medium</span>
+        </button>
       </div>
+      {isC2C && <C2CInfo spec={spec} edit={edit} design={design} />}
       {pat && (
         <div className="bk-patinfo">
           <p className="bk-p">{pat.blurb}</p>
@@ -338,7 +346,39 @@ function BodyStep({ spec, edit, design }: { spec: BlanketSpec; edit: Edit; desig
           )}
         </div>
       )}
-      <WrittenOnly item={NOT_EXPRESSIBLE.find((x) => x.id === 'c2c')!} />
+    </div>
+  );
+}
+
+/** The C2C body: tiles, tile size, how the rows go, and how the colours fall on the tiles. */
+function C2CInfo({ spec, edit, design }: { spec: BlanketSpec; edit: Edit; design?: BlanketDesign }) {
+  const c = design?.c2c;
+  const colorBy = spec.c2c?.colorBy ?? 'diagonal';
+  const rows = design?.lines.filter((l) => l.label === 'Row') ?? [];
+  const m = c ? Math.min(c.W, c.H) : 0;
+  const show = c ? [rows[0], rows[1], rows[m], rows[c.W + c.H - 2]].filter((l, i, a) => l && a.indexOf(l) === i) : [];
+  return (
+    <div className="bk-patinfo">
+      <p className="bk-p">Square tiles of 3 dc and a ch 3, worked in diagonal rows from one corner to the opposite one: quick, thick, and the classic way to work a picture or graph (graphghan).</p>
+      {c && (
+        <dl className="bk-dl">
+          <dt>Tiles</dt><dd>{c.W} across × {c.H} up = {(c.W * c.H).toLocaleString('en')} tiles</dd>
+          <dt>Tile</dt><dd>about {(c.cellMm / 10).toFixed(1)} cm (3 dc wide, one dc tall)</dd>
+          <dt>Rows</dt><dd>{c.rows} diagonal: {m - 1} increase{c.W !== c.H ? `, ${Math.abs(c.W - c.H)} straight-side` : ''}, {m - 1} decrease</dd>
+        </dl>
+      )}
+      <div className="ui-field">
+        <span className="ui-field__label"><span>Colours on the tiles</span></span>
+        <Chips label="Colours on the tiles" value={colorBy} onChange={(v) => edit({ c2c: { colorBy: v } })} options={C2C_COLOR_BY.map((x) => ({ value: x.id, label: x.name, title: x.blurb }))} />
+        <p className="small muted bk-p">{C2C_COLOR_BY.find((x) => x.id === colorBy)?.blurb} The stripe plan in Colours counts {colorBy === 'diagonal' ? 'diagonal rows' : colorBy === 'across' ? 'rows of tiles' : 'columns of tiles'}.</p>
+      </div>
+      {show.length > 0 && (
+        <div className="bk-repeat">
+          <span className="small muted">Rows (first, second, first straight or decrease row, last)</span>
+          {show.map((l) => <code key={l.n} className="bk-code-line"><b>Row {l.n}:</b> {l.text}. {l.count}</code>)}
+        </div>
+      )}
+      <p className="small bk-note"><Icon name="info" size={16} /> Compiled, charted (tile layout) and counted like any body; counts in brackets are tiles (ch-3 sps). Borders: plain rounds only (sc, hdc, dc, sc ridge, crab stitch).</p>
     </div>
   );
 }
@@ -407,9 +447,10 @@ function ColorStep({ spec, edit, design, seed, setSeed }: { spec: BlanketSpec; e
   const keys = spec.palette.map((c) => c.key);
   const plan = spec.stripes;
   const setPlan = (p: StripePlan) => edit({ stripes: p });
-  const n = spec.construction === 'rect' ? design?.counts.rows ?? 120 : design?.counts.rounds ?? 30;
+  const c2cBy = spec.construction === 'rect' && spec.body.pattern === C2C_ID ? spec.c2c?.colorBy ?? 'diagonal' : undefined;
+  const n = c2cBy && design?.c2c ? (c2cBy === 'diagonal' ? design.c2c.rows : c2cBy === 'across' ? design.c2c.H : design.c2c.W) : spec.construction === 'rect' ? design?.counts.rows ?? 120 : design?.counts.rounds ?? 30;
   const ideas = useMemo(() => [1, 2, 3, 4].map((k) => surpriseStripes(seed * 10 + k, keys.slice(0, Math.max(2, keys.length - 1)))), [seed, keys.join('')]);
-  const word = spec.construction === 'rect' ? 'rows' : 'rounds';
+  const word = c2cBy === 'diagonal' ? 'diagonal rows' : c2cBy === 'across' ? 'rows of tiles' : c2cBy === 'up' ? 'columns of tiles' : spec.construction === 'rect' ? 'rows' : 'rounds';
   const selected = 'colors' in plan && plan.colors ? plan.colors : keys;
   const toggleColor = (k: string) => {
     if (!('colors' in plan)) return;
@@ -482,7 +523,7 @@ function ColorStep({ spec, edit, design, seed, setSeed }: { spec: BlanketSpec; e
           </div>
         </>
       )}
-      <p className="small bk-note"><Icon name="info" size={16} /> Colour changes are annotations: they are written into the pattern as a <code>colors:</code> line and <code># Rows 13-18: colour B</code> comments and drive the yarn per colour, but they are not yet part of the stitch graph.</p>
+      <p className="small bk-note"><Icon name="info" size={16} /> <span>Colour changes are part of the pattern: a <code>colors:</code> line, the colour on the row label (<code>Rows 13-18 (B):</code>){c2cBy && c2cBy !== 'diagonal' ? <> and <code>change to B</code> before a tile</> : null}; they drive the yarn per colour.</span></p>
     </div>
   );
 }
@@ -514,6 +555,10 @@ function BorderStep({ spec, edit, design }: { spec: BlanketSpec; edit: Edit; des
   const keys = spec.palette.map((c) => c.key);
   const setBorder = (p: Partial<BlanketSpec['border']>) => edit({ border: { ...b, ...p } });
   const ideas = bordersFor(spec.body.pattern);
+  // a C2C body takes plain rounds only (core/blanket/c2c.ts): the other kinds are shown disabled, with the reason
+  const c2c = spec.body.pattern === C2C_ID;
+  const okKind = (k: string) => !c2c || C2C_BORDER_KINDS.includes(k as BorderKind);
+  const rowWord = (t: string) => (c2c ? t.replace(/row ends?/g, (m) => (m.endsWith('s') ? 'tile edges' : 'tile edge')) : t);
   const edges = design?.checks.edges ?? [];
   const badEdge = edges.find((e) => e.class !== 'ok');
   const badCorner = design?.checks.polygon.filter((p) => p.class !== 'flat' && !p.intended) ?? [];
@@ -531,8 +576,12 @@ function BorderStep({ spec, edit, design }: { spec: BlanketSpec; edit: Edit; des
           <div className="ui-field">
             <span className="ui-field__label"><span>Ready-made borders</span></span>
             <div className="bk-chips">
-              {BORDER_PRESETS.map((p) => <button key={p.id} type="button" className="bk-toggle" onClick={() => edit(applyBorderPreset(spec, p.id))}>{p.name}</button>)}
+              {BORDER_PRESETS.map((p) => {
+                const ok = p.layers.every(okKind);
+                return <button key={p.id} type="button" className="bk-toggle" disabled={!ok} title={ok ? undefined : C2C_BORDER_WHY} onClick={() => edit(applyBorderPreset(spec, p.id))}>{p.name}</button>;
+              })}
             </div>
+            {c2c && <p className="small muted bk-p">{C2C_BORDER_WHY}</p>}
           </div>
           {ideas.length > 0 && (
             <div className="bk-suggest">
@@ -545,16 +594,16 @@ function BorderStep({ spec, edit, design }: { spec: BlanketSpec; edit: Edit; des
               <span className="bk-layer__num">1</span>
               <div className="bk-layer__main">
                 <span className="bk-layer__name">Edge round (sc)</span>
-                <span className="small muted">evens the edge: sc across the top and bottom, sc in the row ends</span>
+                <span className="small muted">{c2c ? 'evens the stepped edge: sc along every tile edge, 3 sc at each corner' : 'evens the edge: sc across the top and bottom, sc in the row ends'}</span>
                 <div className="bk-layer__opts">
                   {colorSel(b.edgeColor, (v) => setBorder({ edgeColor: v }), 'Colour of the edge round')}
-                  <select className="ui-select" aria-label="Corners of the edge round" value={b.edgeCorner} onChange={(e) => setBorder({ edgeCorner: e.target.value as 'sc3' | 'ch2' })}>
+                  <select className="ui-select" aria-label="Corners of the edge round" value={c2c ? 'sc3' : b.edgeCorner} disabled={c2c} title={c2c ? 'C2C: solid corners (3 sc)' : undefined} onChange={(e) => setBorder({ edgeCorner: e.target.value as 'sc3' | 'ch2' })}>
                     <option value="sc3">solid corners (3 sc)</option>
                     <option value="ch2">chain corners (sc, ch, sc)</option>
                   </select>
                   <select className="ui-select" aria-label="Stitches per row end" value={b.rowEnds === 'auto' ? 'auto' : `${b.rowEnds.num}/${b.rowEnds.den}`}
                     onChange={(e) => { const v = e.target.value; if (v === 'auto') setBorder({ rowEnds: 'auto' }); else { const [num, den] = v.split('/').map(Number); setBorder({ rowEnds: { num, den } }); } }}>
-                    {ROW_END_OPTIONS.map((o) => <option key={o} value={o}>{o === 'auto' ? 'row ends: fitted' : ruleText({ num: +o.split('/')[0], den: +o.split('/')[1] })}</option>)}
+                    {ROW_END_OPTIONS.map((o) => <option key={o} value={o}>{rowWord(o === 'auto' ? 'row ends: fitted' : ruleText({ num: +o.split('/')[0], den: +o.split('/')[1] }))}</option>)}
                   </select>
                 </div>
               </div>
@@ -588,7 +637,7 @@ function BorderStep({ spec, edit, design }: { spec: BlanketSpec; edit: Edit; des
             })}
           </ol>
           <div className="bk-chips">
-            {BORDERS.map((d) => <button key={d.kind} type="button" className="bk-chip" onClick={() => setBorder({ layers: addLayer(b.layers, d.kind as BorderKind, keys[0]) })}>{d.name}</button>)}
+            {BORDERS.map((d) => <button key={d.kind} type="button" className="bk-chip" disabled={!okKind(d.kind)} title={okKind(d.kind) ? undefined : `Not on a C2C body. ${C2C_BORDER_WHY}`} onClick={() => setBorder({ layers: addLayer(b.layers, d.kind as BorderKind, keys[0]) })}>{d.name}</button>)}
           </div>
           {design && (
             <div className="bk-checks">
@@ -810,21 +859,6 @@ function RegionsCard({ sim, on, onShow, whole }: { sim?: { regions?: RegionRepor
       )}
       {r && <p className="small muted bk-p">From the 3D view of the {whole ? 'whole blanket' : 'swatch'} (relaxed): a second model with its own sensitivity — the edge and corner checks in the Border step are the count rule.</p>}
     </Card>
-  );
-}
-
-/**
- * A technique the notation cannot express yet (B1), offered as written instructions only: clearly
- * labelled, never part of the compiled pattern, chart, counter, 3D view or yarn estimate.
- */
-function WrittenOnly({ item, round }: { item: (typeof NOT_EXPRESSIBLE)[number]; round?: string }) {
-  return (
-    <details className="bk-written small">
-      <summary><b>{item.name}</b> <Badge tone="warning">Written instructions only — not charted or checked</Badge></summary>
-      {round && <p className="bk-written__round"><code>{round}</code></p>}
-      <ol className="bk-written__how">{item.how.map((h, i) => <li key={i}>{h}</li>)}</ol>
-      <p className="muted">Not in the pattern, chart, counter, 3D view or yarn estimate. Why: {item.why}</p>
-    </details>
   );
 }
 

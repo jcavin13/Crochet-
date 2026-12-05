@@ -183,6 +183,8 @@ function expand(spec: MotifSpec, n: number, warnings: string[]): Step[] {
   layers.forEach((l, i) => {
     const info = LAYERS[l.kind];
     if (!info) { warnings.push(`Layer ${i + 1}: unknown kind "${l.kind}" — skipped.`); return; }
+    // a crab-stitch round walks the round below backwards and closes the edge (notation 3.14)
+    if (l.kind === 'edge-crab' && i < layers.length - 1) { warnings.push(`Layer ${i + 1} (${info.label}) can only be the last round — skipped.`); return; }
     const step: Step = { kind: l.kind, params: l.params ?? {}, source: i };
     if (n === 0) {
       if (!info.circle) { warnings.push(`Layer ${i + 1} (${info.label}) makes corners — a circle has none, so it was skipped.`); return; }

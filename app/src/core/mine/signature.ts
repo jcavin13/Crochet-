@@ -78,7 +78,8 @@ export interface RoundSig {
 
 /* ------------------------------------------------------------------ height classes */
 
-const SHORT = new Set(['sc', 'hdc', 'slst', 'esc', 'ch']);
+// rsc (crab stitch) is a short stitch: a reversed sc round reads as a short band, not a tall one
+const SHORT = new Set(['sc', 'hdc', 'slst', 'esc', 'ch', 'rsc']);
 const TALL_ORDER = ['slst', 'sc', 'hdc', 'dc', 'tr', 'dtr', 'trtr', 'qtr'];
 
 /** Height class of an element base ("dc", "tr3cl", "dc3tog", "puff3", "pc5", "sc:blo"). */

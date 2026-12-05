@@ -12,6 +12,8 @@ export { BLANKET_SIZES, SIZE_BY_ID, SIZE_NOTE, cmToIn, inToCm } from './sizes';
 export type { BlanketSize } from './sizes';
 export { STITCH_PATTERNS, STITCH_BY_ID, plainCount } from './stitches';
 export type { StitchPattern, ThumbKind } from './stitches';
+export { C2C_ID, C2C_COLOR_BY, C2C_BORDER_KINDS, C2C_BORDER_WHY, c2cCell, c2cRows } from './c2c';
+export type { C2CColorBy, C2CRow } from './c2c';
 export { BORDERS, BORDER_PRESETS, cornersOf, sideLengths } from './borders';
 export type { BorderKind, BorderLayer, BorderDef, CornerStyle } from './borders';
 export { ROUND_STYLES, ROUND_STYLE_BY_ID, buildRounds } from './round';

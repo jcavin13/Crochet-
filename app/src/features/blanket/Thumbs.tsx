@@ -63,6 +63,15 @@ export function StitchThumb({ kind, size = 64 }: { kind: ThumbKind; size?: numbe
         else stitchMark(cx, y, 5, 'sc', `${r}-${c}`);
       }
       break;
+    case 'c2c':
+      // corner-to-corner: tiles on the diagonal, posts alternately up and across
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 4 - i; j++) {
+        const x0 = 4 + i * 14, y0 = H - 4 - (j + 1) * 14;
+        const up = (i + j) % 2 === 0;
+        add(<rect key={`t${i}-${j}`} x={x0 + 0.8} y={y0 + 0.8} width={12.4} height={12.4} rx={1.5} />);
+        for (let q = 1; q <= 3; q++) add(<path key={`p${i}-${j}-${q}`} d={up ? `M${x0 + q * 3.5} ${y0 + 11}V${y0 + 3}` : `M${x0 + 3} ${y0 + q * 3.5}H${x0 + 11}`} />);
+      }
+      break;
   }
   return (
     <svg className="bk-thumb" width={size} height={size} viewBox={`0 0 ${W} ${H}`} aria-hidden="true">

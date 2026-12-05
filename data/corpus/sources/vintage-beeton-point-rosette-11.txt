@@ -1,0 +1,19 @@
+Title:      280.—Crochet Rosette (from "280 and 281.—Crochet Rosettes")
+Book:       Beeton's Book of Needlework, consisting of descriptions and instructions, illustrated by six hundred engravings
+Author:     [Isabella Mary Beeton, d. 1865; completed by others: preface signed "S. O. B." (Samuel Orchart Beeton)]
+Publisher:  Ward, Lock, and Tyler, Warwick House, Paternoster Row, London (title page undated; preface dated "Paternoster Row, 1870")
+Year:       1870
+Source:     Internet Archive scan, identifier krl00402947 (https://archive.org/details/krl00402947), supplied as a PDF by the repository owner; the PDF is not redistributed here
+Retrieved:  2026-12-05 (read from the owner-supplied PDF; OCR corrected against the page image rendered at 100-150 dpi)
+Public domain: published 1870 (before 1929)
+Section:    "280 and 281.—Crochet Rosettes", printed pp. 276-277 (PDF pp. 298-299), engraving 280 on p. 276, "Crochet Patterns" chapter
+---
+280 and 281.—Crochet Rosettes.
+
+Material: Messrs. Walter Evans and Co.'s crochet cotton No. 4, 24, or 40.
+
+These rosettes are suitable for trimming cuffs, collars, and bodices, or for making couvrettes, according to the size of the cotton with which they are worked.
+
+280.—Make a foundation chain of 22 chain; join them into a circle and work the 1st round; 44 double. 2nd round: * 7 chain, missing 3 stitches of the preceding round under them, 1 double; repeat 10 times more from *. 3rd round: 1 slip stitch in the first 4 stitches of the next scallop, * 5 chain, miss the last and work back on the other 4, 1 double, 1 treble, 1 long treble, 1 double long treble (throw the cotton 3 times round the needle), 1 slip stitch in the middle stitch of the next scallop; repeat 10 times more from *. Work a wheel in the centre of the rosette, which is ornamented with a circle of chain stitch, as can be seen in illustration; take up one thread of the wheel with every other chain stitch.
+
+[No. 280 complete as printed; No. 281, which follows on p. 277, is not transcribed (see VINTAGE_NOTES, batch 5 ledger). The needle-made wheel in the centre is not transcribed in the .cro.]

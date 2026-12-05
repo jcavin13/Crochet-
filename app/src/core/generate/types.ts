@@ -13,7 +13,11 @@ import type { FlatnessReport, RoundClass } from '../flatness';
 
 /** Plain stitch heights the designer works with. */
 export type Height = 'sc' | 'hdc' | 'dc' | 'tr';
-export type Plain = Height | 'dtr';
+/**
+ * `trtr`: triple treble (long spokes, notation 3.1). `rsc`: reverse sc, crab stitch (3.14) — only in a
+ * finishing round, which then walks the round below backwards.
+ */
+export type Plain = Height | 'dtr' | 'trtr' | 'rsc';
 
 /** A stitch the designer can emit. Clusters are `<legs>-<base> cl` (dcNtog with tag cluster). */
 /**
@@ -51,7 +55,13 @@ export type Item =
  */
 export type LoopPart = 'flo' | 'blo';
 export type Place =
-  | { to: 'st'; rnd?: number; lp?: LoopPart; below?: number }
+  /** `between`: `dc between next 2 sts` — the gap after the next stitch (uses it up; notation 3.13). */
+  | { to: 'st'; rnd?: number; lp?: LoopPart; below?: number; between?: boolean }
+  /**
+   * One chain of a chain space (notation 3.13): `dc in 3rd ch of next ch-6 sp` (`same`: `… of same sp`,
+   * the space used last). Uses the space up on the cursor.
+   */
+  | { to: 'chain'; nth: number; len: number; same?: boolean }
   | { to: 'sp'; len: number; rnd?: number; lp?: LoopPart }
   | { to: 'same' }
   | { to: 'ring' }
@@ -116,7 +126,9 @@ export type MotifId =
   // vintage layers (vintage/layers.ts): techniques mined from the 1847–1915 corpus (core/mine)
   | 'covered' | 'net' | 'wedges' | 'widen' | 'picotloops' | 'trefoil' | 'points' | 'gathered' | 'webarches' | 'pointmesh'
   // layers worked into earlier rounds, picots and chains (vintage/earlier.ts, notation 3.13)
-  | 'leaves' | 'rose' | 'picotjoin' | 'spikes';
+  | 'leaves' | 'rose' | 'picotjoin' | 'spikes'
+  // design elements mined from the vintage corpus, round two (vintage/elements.ts) and the crab-stitch edge
+  | 'picotarch' | 'fringe' | 'shellloop' | 'wheel' | 'chainmesh' | 'crab';
 
 /** Where a layer's technique comes from (a vintage pattern of the corpus). */
 export interface Credit {

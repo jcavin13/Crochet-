@@ -88,7 +88,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from .network import COURSE, WALE, Network
-from .spine import spine_trees
+from .spine import c2c_positions, spine_trees
 
 TAU = 2 * math.pi
 
@@ -208,6 +208,15 @@ def reference_embedding(net: Network, upto_round: int | None = None) -> Embeddin
             if inc[i] and o.has[i]:
                 P[i] = (o.qx[i], o.qy[i])
                 placed[i] = True
+    elif getattr(net, "c2c", None) is not None:
+        # E5c: corner-to-corner tiles on their grid (N23)
+        kind = "outline"
+
+        def put(i, x, y):
+            if inc[i]:
+                P[i] = (x, y)
+                placed[i] = True
+        c2c_positions(net.graph, net.c2c, put)
     elif not any(rd["kind"] == "round" for rd in net.graph.rounds):
         # E5: rows with no outline (no foundation line: corner-to-corner, a row piece begun on its
         # own chains) -- not a circle: drawn by their own rest lengths

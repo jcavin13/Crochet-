@@ -172,6 +172,14 @@ export function plainSentence(motif: string, prm: RoundParams, reps: number): st
     case 'gathered': return `${n('base')}${n('legs')}tog, ch ${n('ch')} — ${Number(n('per')) * reps} clusters`;
     case 'webarches': return 'fill' in prm ? `(${n('fill')} sc, ch-${n('picot')} picot, ${n('fill')} sc) over each chain, ch ${n('bar')} between` : `${n('st')} spokes with ch ${n('ch')}, ${Number(n('per')) * reps} around`;
     case 'pointmesh': return `ch-${n('point')} point in every ${Number(n('every')) === 2 ? 'second' : 'third'} loop, ch ${n('bar')} bars`;
+    case 'picotarch': return `${n('fill')} sc between ${n('picots')} ch-${n('picot')} picot${Number(n('picots')) === 1 ? '' : 's'} over each loop${Number(n('mid')) ? ` (ch-${n('mid')} in the middle)` : ''}${Number(n('bar')) ? `, sc between on ch ${n('bar')} bars` : ''}`;
+    case 'fringe': return `(sc, ch ${n('ch')}, sc) on every ${Number(n('every')) === 1 ? 'stitch or loop' : Number(n('every')) === 2 ? 'second stitch' : 'third stitch'}${Number(n('bar')) ? `, ch ${n('bar')} between` : ''}`;
+    case 'shellloop': return 'vch' in prm
+      ? `(2 ${n('st')}, ch ${n('vch')}, 2 ${n('st')}) on each fan, (sc, ch ${n('tie')}, sc) in each loop, ch ${n('bar')} between`
+      : `${n('size')}-${n('st')} ${Number(n('open')) ? `open fans (ch ${n('open')} inside)` : 'fans'} with ch ${n('ch')} loops, ${Number(n('per')) * reps} around`;
+    case 'wheel': return 'fill' in prm && !('ch' in prm) ? `bars covered with ${n('fill')} sc` : `${n('st')} spokes ${Number(n('between')) ? 'between the stitches' : ''}with ch ${n('ch')} bars, ${Number(n('per')) * reps} around`.replace('stitches with', 'stitches, with');
+    case 'chainmesh': return `${n('k')} ${n('st')} into the chains of each loop, ch ${n('ch')} between`;
+    case 'crab': return 'inc' in prm && prm.inc !== undefined ? `reverse sc in every stitch, ${n('inc')} increase${Number(n('inc')) === 1 ? '' : 's'} per repeat` : `reverse sc, ${n('fill')} per chain into the loops`;
     case 'solid': case 'filler': case 'accent':
       return 'inc' in prm && prm.inc !== undefined
         ? `${n('st')} in every stitch, ${n('inc')} increase${Number(n('inc')) === 1 ? '' : 's'} per repeat${motif === 'accent' ? `, ${n('per')} ${n('kind')} per repeat` : ''}`

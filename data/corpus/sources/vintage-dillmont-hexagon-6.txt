@@ -1,0 +1,21 @@
+Title:      Crochet hexagon (fig. 442), with the Crochet square (fig. 441) it refers to
+Book:       Encyclopedia of Needlework (English edition)
+Author:     Thérèse de Dillmont
+Year:       undated; c. 1890 (see VINTAGE_NOTES.md, book 5)
+Publisher:  Th. de Dillmont, Dornach (Alsace)
+Section:    "Crochet Work", printed pp. 239-240 (PDF pp. 247-248), figs. 441 and 442
+Source:     Internet Archive scan, identifier encyclopediaofne00dill (https://archive.org/details/encyclopediaofne00dill), supplied as a PDF by the repository owner; the PDF is not redistributed here
+Retrieved:  2026-12-05 (read from the owner-supplied PDF; OCR corrected against the page image rendered at 110-200 dpi)
+Public domain: published c. 1890 (before 1929; more than 130 years ago)
+---
+Crochet Square (fig. 441). — Begin with 4 chain stitches, and work 1 single on the 1st chain, to make a round. Work, 1 chain and 2 plain on the next chain, 3 plain on each of the next 3 chain, 1 plain on the stitch on which the two first plain are worked.
+Slip the next stitch, that is, put the needle in between the horizontal bars of the 1st plain stitch of the previous row, and draw the thread out without making a stitch.
+Then make 1 chain and 2 plain on the slipped stitch.
+After which, you make 3 plain on the second of the 3 plain that form the corner, and 1 plain on all the other stitches of the last row. The beginning and end of each row, are worked as described above.
+Fig. 441 represents a square, worked in consecutive rows.
+In making a crochet square, the rows may end in the middle of a side.
+When you use a stitch that has to be worked to and fro, you turn your work at the end of every row and work back along the stitches you have just made.
+
+Crochet hexagon (fig. 442). — Make a foundation chain of 6 stitches, join the round; 12 plain on the 6 chain; finish the row as indicated for the previous figure = turn the work = * 1 plain, 3 plain on the second plain of the last row; repeat 5 times from *. Finish the row with 1 single = turn the work = 2 plain, 3 plain on the second of the first 3 plain; 3 plain and so on. These hexagons can be made of any size.
+
+[Complete as printed (the materials note for figs. 439-440 that is set beside fig. 441 is omitted). Only the hexagon is transcribed in the .cro; the square, which works in a spiral of rows ending mid-side, is not.]

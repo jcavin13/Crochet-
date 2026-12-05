@@ -238,6 +238,26 @@ describe('real side branches and tips joined by an outer round (notation 3.13)',
     expect(snowflakeTemplateSvg(r).match(/class="frame"/g)?.length).toBe(6);
   });
 
+  it('framed star (issue S4): the frame is taut exactly when the arms are straight', () => {
+    // the template's tips stand where the straight arms reach at block stretch: the frame's length
+    // at block stretch is the tip-to-tip gap (no slack, never short enough to pull the tips in)
+    for (const points of [6, 8]) {
+      const r = generateSnowflake({ ...preset('framed'), points }, THREAD);
+      const f = r.check.items.find((i) => i.id === 'frame')!;
+      expect(f.ok, f.text).toBe(true);
+      const m = f.text.match(/ch (\d+) over (\d+) mm \(×([\d.]+)\)/)!;
+      const ratio = Number(m[3]);
+      expect(ratio, f.text).toBeGreaterThanOrEqual(0.97);
+      expect(ratio, f.text).toBeLessThanOrEqual(1.05);
+      // one chain fewer would be too short (pull the tips in), one more slack
+      const k = Number(m[1]);
+      const tight = generateSnowflake({ ...preset('framed'), points, outer: { chains: k - 1 } }, THREAD).check.items.find((i) => i.id === 'frame')!;
+      const slack = generateSnowflake({ ...preset('framed'), points, outer: { chains: k + 2 } }, THREAD).check.items.find((i) => i.id === 'frame')!;
+      expect(tight.ok, tight.text).toBe(false);
+      expect(slack.ok, slack.text).toBe(false);
+    }
+  });
+
   it('every tip that can be a picot can be joined; the outer round skips branch and minor picots', () => {
     for (const tip of ['picot', 'trefoil', 'spike', 'loop'] as TipStyle[]) for (const points of [6, 8]) for (const minor of ['none', 'picot', 'trefoil'] as MinorStyle[]) {
       const spec: SnowflakeSpec = {

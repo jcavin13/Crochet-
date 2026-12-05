@@ -16,6 +16,7 @@ import { hyp, sq } from './lbfgs';
 import { dsin, npMean } from './detmath';
 import { armBases, findLeaves, findPointedLoops, findSpines, spineTrees, type PointedLoop, type Spine } from './spine';
 import { buildOutline, type Outline } from './outline';
+import { c2cPlan, type C2CNet } from './c2c';
 import { buildProjectNetwork, type ProjectNet } from './project';
 
 export const COURSE = 0, WALE = 1, SHEAR = 2, BEND_COURSE = 3, BEND_WALE = 4;
@@ -59,6 +60,8 @@ export interface Network {
   outline: Outline | null;
   /** Multi-piece patterns (graph.pieces): the pieces' own networks, joins, seams (SPEC_NOTES N11–N15). */
   project?: ProjectNet;
+  /** Corner-to-corner tiles on their grid (N23), single pieces only; null otherwise. */
+  c2c?: C2CNet | null;
   /** The reference geometry's courses (N1), single pieces only (used by embedding.ts). */
   course?: CourseGroups;
 }
@@ -129,6 +132,11 @@ export function seamSlipStitches(g: Graph, bases: Set<number>): Map<number, numb
   return out;
 }
 
+/** A chain space that is a turning chain (a C2C tile: `ch 3 (counts as dc, sp)`, notation.md 3.14). */
+export function tchSpace(g: Graph, chains: number[]): boolean {
+  return chains.length > 0 && chains.every((c) => g.nodes[c].role === 'tch');
+}
+
 export function resolveAnchorParticles(g: Graph, spaceParticle: Map<number, number>, seam: Map<number, number> = new Map()): number[][] {
   const orderInSpace = new Map<number, Map<number, number>>();
   for (const s of g.spaces) {
@@ -160,7 +168,9 @@ export function resolveAnchorParticles(g: Graph, spaceParticle: Map<number, numb
           const n = chains.length;
           let q = Math.floor((jj * (n + 1)) / (m + 1) + 0.5);
           q = Math.min(Math.max(q, 1), n);
-          p = chains[q - 1];
+          // N23: a C2C tile's space is its turning chain, entered from its top (the counting chain,
+          // where the row arrives): its members spread from there down to the chain it rose from
+          p = tchSpace(g, chains) ? chains[n - q] : chains[q - 1];
         }
       }
       if (!ps.includes(p)) ps.push(p);
@@ -407,6 +417,38 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
   const pointedLoops = findPointedLoops(g, w);
   const anchors = resolveAnchorParticles(g, spaceParticle, seamSlipStitches(g, armBases(g, pointedLoops)));
 
+  // N24: a spike ("sc in next st 2 rnds below") draws its loop up past the rounds it skips: it is as
+  // tall as its own height plus the stitches it passes down through (the path from the round
+  // just finished down to its anchor)
+  const hw = spikeHeights(g, anchors, h, n);
+
+  // N23: corner-to-corner tiles — each tile a block of posts standing on the turning chain of the
+  // tile it is worked onto (or on its own chains), held square on it by shears, its own turning
+  // chain a post (two-sided), not a slack loop
+  const c2c = c2cPlan(g, param(params, 'dc', 'width'), param(params, 'dc', 'height'));
+  const tilePost = new Int32Array(n).fill(-1), tileCol = new Int32Array(n).fill(-1);
+  const tileBase: number[][] = [], tileXb: number[][] = [], tileXt = new Float64Array(n);
+  if (c2c) {
+    const bySpace = new Map<number, number>();
+    c2c.tiles.forEach((t, k) => { if (t.space >= 0) bySpace.set(t.space, k); });
+    c2c.tiles.forEach((t, k) => {
+      const base = t.into >= 0 ? c2c.tiles[bySpace.get(t.into)!].tch : t.base;
+      tileBase.push(base);
+      let Cb = 0;
+      for (const c of base) Cb += w[c];
+      let cum = 0;
+      tileXb.push(base.map((c) => { const x = cum + 0.5 * w[c] - 0.5 * Cb; cum += w[c]; return x; }));
+      const posts = [t.tch[t.tch.length - 1], ...t.sts];
+      let Ct = 0;
+      for (const p of posts) Ct += wEff[p];
+      cum = 0;
+      // the posts in working order run from the base's far end (its last chain) back to its first
+      for (const p of posts) { tilePost[p] = k; tileXt[p] = -(cum + 0.5 * wEff[p] - 0.5 * Ct); cum += wEff[p]; }
+      const t0 = t.tch[0];
+      if (t0 > 0 && (g.nodes[t0 - 1].type === 'slst' || t.base.includes(t0 - 1))) tileCol[t0 - 1] = k;
+      for (const v of t.tch) tileCol[v] = k;
+    });
+  }
   const ringLen = new Map<number, number>();
   for (const [s, p] of spaceParticle) {
     const members = nodesInSpace(g, s);
@@ -466,6 +508,30 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
     for (let q = 0; q + 1 < M.length; q++) for (let x = M[q] + 1; x < M[q + 1]; x++) if (g.nodes[x].type === 'ch') return;
     cand.push([k, M]);
   });
+  // N22: side-by-side fans share the room. A fan that adjoins another fan of its round (no chain
+  // between them; slip stitches skipped) cannot open as if alone on its loop: neighbouring fans meet
+  // at the stitch their loops hang from, and their end stitches can lean into the gap that stitch
+  // leaves but not past each other. Its opening is at most its share of the round (β = 2π·Ct/W_r)
+  // plus 2·asin(w_j / 2h), w_j the width of that stitch.
+  const fanOfCand = new Int32Array(n).fill(-1);
+  for (const [k, M] of cand) for (const i of M) fanOfCand[i] = k;
+  const roundW = new Map<number, number>();
+  for (let i = 0; i < n; i++) if (counting[i]) roundW.set(g.nodes[i].round, (roundW.get(g.nodes[i].round) ?? 0) + wEff[i]);
+  const alphaCap = new Map<number, number>();
+  for (const [k, M] of cand) {
+    let a = M[0] - 1;
+    while (a >= 0 && !counting[a] && g.nodes[a].type !== 'ch') a--;
+    let b = M[M.length - 1] + 1;
+    while (b < n && !counting[b] && g.nodes[b].type !== 'ch') b++;
+    const side = (a >= 0 && fanOfCand[a] >= 0 && fanOfCand[a] !== k) || (b < n && fanOfCand[b] >= 0 && fanOfCand[b] !== k);
+    if (!side) continue;
+    let Ct = 0;
+    for (const i of M) Ct += wEff[i];
+    const c0 = g.spaces[k].chains[0];
+    const wj = c0 > 0 ? w[c0 - 1] : w[M[0]];
+    alphaCap.set(k, Math.min(Math.PI, (TAU * Ct) / roundW.get(g.nodes[M[0]].round)! + 2 * Math.asin(Math.min(1, wj / (2 * h[M[0]])))));
+  }
+  const alphaOf = (k: number, Ct: number, Cb: number, hh: number) => Math.min((Ct - Cb) / hh, alphaCap.get(k) ?? Math.PI);
   for (const [k, M] of cand) {
     const sp = g.spaces[k];
     let Ct = 0, Cb = 0;
@@ -476,7 +542,7 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
     cum = 0;
     for (const c of sp.chains) { fanBot[c] = (cum + 0.5 * w[c]) / Cb; cum += w[c]; }
     fanArc.set(k, [Ct, Cb]);
-    const alpha = Math.min((Ct - Cb) / h[M[0]], Math.PI);
+    const alpha = alphaOf(k, Ct, Cb, h[M[0]]);
     const f = alpha > 0 ? Math.min(1, ((Cb / alpha + h[M[0]]) * alpha) / Ct) : 1;
     if (f < 1) for (const i of M) packF[i] = Math.min(packF[i], f);
   }
@@ -488,7 +554,7 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
     const x = fanTop.get(`${i},${k}`)! - fanBot[c];
     const hh = h[i], dC = Ct - Cb;
     if (dC <= 1e-9 * Ct) return hyp(hh, x * Ct);
-    const alpha = Math.min(dC / hh, Math.PI);
+    const alpha = alphaOf(k, Ct, Cb, hh);
     const rb = Cb / alpha, rt = rb + hh;
     return Math.sqrt(hh * hh + 4 * rt * rb * sq(dsin(0.5 * alpha * x)));
   };
@@ -509,17 +575,26 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
   for (let i = 0; i < n; i++) {
     for (const p of anchors[i]) {
       let L: number;
-      if (virtualSpace.has(p)) L = Math.max(h[i], ringLen.get(p) ?? 0);
+      if (tilePost[i] >= 0) L = h[i];                     // N23: a tile's post stands on its base
+      else if (virtualSpace.has(p)) L = Math.max(h[i], ringLen.get(p) ?? 0);
       else if (leafLeg(i, p)) L = h[i];                   // N17: it stands on the chain / the stitch
       else if (loopLeg(i, p)) L = h[i];                   // N18: it stands on its chain
       else if (packedLeg(i, p)) L = h[i];                 // N20: it stands on a packed fan stitch
-      else L = ref.has(i, p) ? ref.cell(i, p, h[i]) : h[i];
+      else L = ref.has(i, p) ? ref.cell(i, p, hw[i]) : hw[i];
       push(i, p, L, kw * sWale[i], WALE);
     }
   }
   for (let i = 0; i < n; i++) {
     if (!counting[i]) continue;                          // N3
     for (const a of anchors[i]) {
+      const tk = tilePost[i];
+      const e = tk >= 0 ? tileBase[tk].indexOf(a) : -1;
+      if (e >= 0) {
+        // N23: a tile's post shears onto the base chains either side of its own, the tile a trapezoid
+        // (posts spread by their widths at the top, by the chains' at the base)
+        for (const f of [e - 1, e + 1]) if (f >= 0 && f < tileBase[tk].length) push(i, tileBase[tk][f], hyp(h[i], tileXt[i] - tileXb[tk][f]), ks * sWale[i], SHEAR);
+        continue;
+      }
       if (a < n && chspChain[a] && loopLeg(i, a) && fanTop.has(`${i},${loopOf[a]}`)) {
         // N20: a fan stitch shears against the chains either side of its own (not N4's slack loop)
         for (const nb of [a - 1, a + 1]) if (nb >= 0 && nb < n && nb !== i && loopOf[nb] === loopOf[a]) push(i, nb, fanCell(i, nb), ks * sWale[i], SHEAR);
@@ -529,7 +604,7 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
       for (const nb of [a - 1, a + 1]) {
         if (nb >= 0 && nb < n && prounds[nb] === prounds[a] && nb !== i && !(tchChain[nb] || chspChain[nb])) {
           const L = packedLeg(i, a) ? hyp(h[i], Lc(a, nb) * (packF[nb] < 1 ? Math.max(packF[a], packF[nb]) : 1))
-            : ref.has(i, a) && G[nb] === G[a] && !leafLeg(i, a) ? ref.cell(i, nb, h[i]) : hyp(h[i], Lc(a, nb));
+            : ref.has(i, a) && G[nb] === G[a] && !leafLeg(i, a) ? ref.cell(i, nb, hw[i]) : hyp(hw[i], Lc(a, nb));
           push(i, nb, L, ks * sWale[i], SHEAR);
         }
       }
@@ -550,8 +625,8 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
     if (a >= n || !anchors[a].length) continue;
     const b = anchors[a][0];
     if (b >= n || b === i) continue;
-    let L = h[i] + h[a];
-    if (ref.has(i, a) && ref.has(a, b)) L = ref.waleBend(i, a, b, h[i], h[a]);
+    let L = hw[i] + hw[a];
+    if (ref.has(i, a) && ref.has(a, b)) L = ref.waleBend(i, a, b, hw[i], hw[a]);
     push(i, b, L, kb, BEND_WALE);
   }
 
@@ -665,7 +740,7 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
       if (!same) continue;
       const [Ct, Cb] = fanArc.get(k)!;
       const hh = h[lo];
-      const alpha = Math.min((Ct - Cb) / hh, Math.PI);
+      const alpha = alphaOf(k, Ct, Cb, hh);
       if (!(alpha > 0)) continue;
       const rt = Cb / alpha + hh;
       const f = Math.min(1, (rt * alpha) / Ct);
@@ -675,6 +750,36 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
     }
   }
 
+  // N23: a tile's turning chain is a post: course bends along it get course stiffness (as N5's stem)
+  if (c2c) {
+    for (let idx = 0; idx < gi.length; idx++) {
+      if (gt[idx] !== BEND_COURSE) continue;
+      const lo = Math.min(gi[idx], gj[idx]);
+      if (lo + 2 < n && tileCol[lo] >= 0 && tileCol[lo + 1] === tileCol[lo] && tileCol[lo + 2] === tileCol[lo]) gk[idx] = kc * Math.min(sCourse[lo], sCourse[lo + 1], sCourse[lo + 2]);
+    }
+  }
+  // N22 (b): a stitch worked alone into a packed fan stitch (its one leg, the only stitch worked
+  // there) packs with it, as spec/flatness.md R3 lets a round worked one into each stitch of a packed
+  // round pack: course springs and bends between such stitches take the packing of their anchors
+  {
+    const perPlace = new Map<number, number>();
+    for (let i = 0; i < n; i++) if (counting[i]) for (const p of anchors[i]) perPlace.set(p, (perPlace.get(p) ?? 0) + 1);
+    const pk = new Float64Array(n).fill(1);
+    for (let i = 0; i < n; i++) {
+      if (!counting[i] || anchors[i].length !== 1) continue;
+      const p = anchors[i][0];
+      if (p < n && packF[p] < 1 && perPlace.get(p) === 1) pk[i] = packF[p];
+    }
+    for (let idx = 0; idx < gi.length; idx++) {
+      const t = gt[idx];
+      if (t !== COURSE && t !== BEND_COURSE) continue;
+      const lo = Math.min(gi[idx], gj[idx]), hi = Math.max(gi[idx], gj[idx]);
+      if (hi >= n || pk[lo] === 1 || pk[hi] === 1) continue;
+      let all = true;
+      for (let v = lo + 1; v < hi; v++) if (pk[v] === 1) all = false;
+      if (all) gL[idx] *= Math.max(pk[lo], pk[hi]);
+    }
+  }
   // C4: duplicates keep the largest k; on a tie the first generated
   const best = new Map<number, number>();
   for (let idx = 0; idx < gi.length; idx++) {
@@ -692,7 +797,9 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
     const a = Math.min(gi[idx], gj[idx]), b = Math.max(gi[idx], gj[idx]);
     I[s] = a; J[s] = b; L[s] = gL[idx]; K[s] = gk[idx]; kind[s] = gt[idx];
     const lo = loopOwner.get(a);
-    if ((gt[idx] === COURSE || gt[idx] === BEND_COURSE) && !(lo !== undefined && lo === loopOwner.get(b))) {
+    let col = c2c !== null && tileCol[a] >= 0;
+    for (let q = a + 1; col && q <= b; q++) if (q >= n || tileCol[q] !== tileCol[a]) col = false;
+    if ((gt[idx] === COURSE || gt[idx] === BEND_COURSE) && !(lo !== undefined && lo === loopOwner.get(b)) && !col) {
       for (let q = a; q <= b && q < n; q++) if (chspChain[q]) { slack[s] = 1; break; }
     }
   });
@@ -701,7 +808,7 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
   return {
     nNodes: n, nParticles, m, I, J, L, k: K, kind, slack, springs,
     particleRound: Int32Array.from(prounds), virtualSpace, spaceParticle, anchors,
-    width: w, height: h, graph: g, params, spines, pointedLoops, outline, course: cg,
+    width: w, height: h, graph: g, params, spines, pointedLoops, outline, course: cg, c2c,
   };
 }
 
@@ -758,4 +865,46 @@ function applyOutline(o: Outline, round: number[], counting: boolean[], chsp: Ui
       gL[idx] = (dist(lo, hi) * arc) / path;
     }
   }
+}
+
+/**
+ * N24: wale heights — a spike stitch (a single leg on a stitch two or more rounds down, reached
+ * through a stitch of each round between: notation.md 3.13 "N rnds below") is drawn up to the
+ * working height, its height plus those of the stitches on that path; every other node its own.
+ */
+export function spikeHeights(g: Graph, anchors: number[][], h: ArrayLike<number>, n: number): Float64Array {
+  const hw = Float64Array.from(h as ArrayLike<number>);
+  const up = new Map<number, number[]>();
+  for (let j = 0; j < n; j++) {
+    const a = g.nodes[j].into;
+    if (a.length !== 1 || !('node' in a[0]) || a[0].part || a[0].between !== undefined) continue;
+    const p = a[0].node;
+    if (g.nodes[p].round !== g.nodes[j].round - 1) continue;
+    if (!up.has(p)) up.set(p, []);
+    up.get(p)!.push(j);
+  }
+  for (let i = 0; i < n; i++) {
+    const nd = g.nodes[i];
+    if (!countsAsStitch(nd) || nd.into.length !== 1 || anchors[i].length !== 1) continue;
+    const a = nd.into[0];
+    if (!('node' in a) || a.part || a.between !== undefined) continue;
+    const p = a.node, d = nd.round - g.nodes[p].round;
+    if (d < 2 || g.rounds[nd.round].kind !== g.rounds[g.nodes[p].round].kind) continue;
+    // the path up from p, one stitch per round, to a stitch of the round just finished
+    let level = [p];
+    const par = new Map<number, number>();
+    for (let k = 1; k < d && level.length; k++) {
+      const next: number[] = [];
+      for (const q of level) for (const j of up.get(q) ?? []) if (countsAsStitch(g.nodes[j]) && !par.has(j)) { par.set(j, q); next.push(j); }
+      level = next;
+    }
+    if (!level.length) continue;
+    // the stitch nearest before i in working order (the one "next st" counted from)
+    let top = level[0];
+    for (const j of level) if (j < i && (top > i || j > top)) top = j;
+    let add = 0;
+    for (let j = top; j !== p; j = par.get(j)!) add += h[j];
+    hw[i] = h[i] + add;
+  }
+  return hw;
 }

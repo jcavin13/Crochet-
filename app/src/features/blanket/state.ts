@@ -1,6 +1,6 @@
 // Blanket studio page state (persisted with usePersistentState), migration, history.
 import {
-  BORDER_PRESETS, DEFAULT_SPEC, PALETTES, ROUND_STYLE_BY_ID, STITCH_BY_ID, paletteFrom, blanketParamSets,
+  BORDER_PRESETS, C2C_COLOR_BY, C2C_ID, DEFAULT_SPEC, PALETTES, ROUND_STYLE_BY_ID, STITCH_BY_ID, paletteFrom, blanketParamSets,
   type BlanketSpec, type BorderKind, type BorderLayer, type StripePlan,
 } from '@/core/blanket';
 
@@ -46,7 +46,8 @@ export function migrateState(saved: unknown): BlanketState {
     gauge: isObj(s.gauge) && num(s.gauge.sts, 0) > 0 && num(s.gauge.rows, 0) > 0 ? { sts: num(s.gauge.sts, 0), rows: num(s.gauge.rows, 0) } : undefined,
     palette,
     stripes: isObj(s.stripes) && typeof s.stripes.kind === 'string' ? (s.stripes as StripePlan) : d.stripes,
-    body: { pattern: s.body && STITCH_BY_ID[s.body.pattern] ? s.body.pattern : d.body.pattern },
+    body: { pattern: s.body && (STITCH_BY_ID[s.body.pattern] || s.body.pattern === C2C_ID) ? s.body.pattern : d.body.pattern },
+    ...(isObj(s.c2c) && C2C_COLOR_BY.some((c) => c.id === (s.c2c as { colorBy?: string }).colorBy) ? { c2c: { colorBy: s.c2c.colorBy } } : {}),
     border: isObj(s.border) ? { ...d.border, ...s.border, layers } : d.border,
     round: isObj(s.round) && ROUND_STYLE_BY_ID[(s.round as { style: string }).style as keyof typeof ROUND_STYLE_BY_ID] ? { ...d.round, ...s.round } : d.round,
     motif: isObj(s.motif) ? { ...d.motif, ...s.motif } : d.motif,

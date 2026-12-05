@@ -13,8 +13,8 @@ import type { Entry, HookStitch, Item, Op, Place, Plain, Stitch } from './types'
 
 export type Terms = 'US' | 'UK';
 
-const TCH: Record<Plain, number> = { sc: 1, hdc: 2, dc: 3, tr: 4, dtr: 5 };
-const UK: Record<string, string> = { sc: 'dc', hdc: 'htr', dc: 'tr', tr: 'dtr', dtr: 'trtr' };
+const TCH: Record<Plain, number> = { sc: 1, hdc: 2, dc: 3, tr: 4, dtr: 5, trtr: 6, rsc: 1 };
+const UK: Record<string, string> = { sc: 'dc', hdc: 'htr', dc: 'tr', tr: 'dtr', dtr: 'trtr', trtr: 'qtr', rsc: 'rdc' };
 
 export function plainName(t: Plain, terms: Terms): string {
   return terms === 'UK' ? UK[t] : t;
@@ -39,7 +39,7 @@ export const isPost = (s: Stitch | HookStitch | undefined) => !!s && 'loop' in s
 /** A plain tall stitch: started with a counting turning chain. A post or back-loop stitch is not (the
  * chain would count as a plain stitch and break the round's repeat), so its round starts with a
  * chain that does not count and the stitch itself worked into the first stitch. */
-const isTall = (s: Stitch): s is { t: 'dc' | 'tr' | 'dtr' } => (s.t === 'dc' || s.t === 'tr' || s.t === 'dtr') && !('loop' in s && s.loop);
+const isTall = (s: Stitch): s is { t: 'dc' | 'tr' | 'dtr' | 'trtr' } => (s.t === 'dc' || s.t === 'tr' || s.t === 'dtr' || s.t === 'trtr') && !('loop' in s && s.loop);
 
 /** English ordinal for "4th ch from hook". */
 export function ordinal(n: number): string {
@@ -120,7 +120,8 @@ export function isSpecialOp(o: Op): boolean {
   if ((o.k === 'skipSt' || o.k === 'skipSp') && o.rnd !== undefined) return true;
   if (o.k === 'into') {
     const p = o.place;
-    if (p.to === 'picot') return true;
+    if (p.to === 'picot' || p.to === 'chain') return true;
+    if (p.to === 'st' && p.between) return true;
     if ((p.to === 'st' || p.to === 'sp') && (p.rnd !== undefined || p.lp !== undefined || (p.to === 'st' && p.below !== undefined))) return true;
   }
   return false;
@@ -142,6 +143,7 @@ class Writer {
     switch (p.to) {
       case 'st': {
         this.lastKind = 'st';
+        if (p.between) return `between next 2 sts${roundRef(p.rnd)}`;
         if (p.rnd === undefined && p.lp === undefined && p.below === undefined) return 'next st';
         return `${p.lp ? `${p.lp} of ` : ''}next st${p.below ? ` ${p.below} rnds below` : ''}${roundRef(p.rnd)}`;
       }
@@ -150,6 +152,7 @@ class Writer {
         if (p.rnd === undefined && p.lp === undefined) return `next ch-${p.len} sp`;
         return `${p.lp ? `${p.lp} of ` : ''}next ch-${p.len} sp${roundRef(p.rnd)}`;
       }
+      case 'chain': this.lastKind = 'sp'; return `${ordinal(p.nth)} ch of ${p.same ? 'same sp' : `next ch-${p.len} sp`}`;
       case 'picot': this.lastKind = 'picot'; return `next ${p.len ? `ch-${p.len} ` : ''}picot${roundRef(p.rnd)}`;
       case 'ring': this.lastKind = 'ring'; return 'ring';
       case 'same': return this.lastKind === 'ring' ? 'ring' : `same ${this.lastKind}`;
@@ -163,8 +166,10 @@ class Writer {
     return it.n === 1 ? this.name(it.s) : `${it.n} ${this.name(it.s)}`;
   }
   items(items: Item[], where: string): string {
-    if (items.length === 1 && items[0].k === 'st') return `${this.item(items[0])} ${isPost(items[0].s) ? 'around' : 'in'} ${where}`;
-    return `(${items.map((i) => this.item(i)).join(', ')}) in ${where}`;
+    // `dc between next 2 sts` (notation 3.13) takes no preposition
+    const btw = where.startsWith('between ');
+    if (items.length === 1 && items[0].k === 'st') return `${this.item(items[0])} ${btw ? '' : `${isPost(items[0].s) ? 'around' : 'in'} `}${where}`;
+    return `(${items.map((i) => this.item(i)).join(', ')}) ${btw ? '' : 'in '}${where}`;
   }
   op(o: Op): string {
     switch (o.k) {
@@ -268,6 +273,9 @@ class Writer {
   }
 }
 
+/** An op that makes reverse sc (a crab-stitch round, notation 3.14). */
+export const isCrab = (o: Op) => (o.k === 'each' && o.s.t === 'rsc') || (o.k === 'into' && o.items.some((it) => it.k === 'st' && it.s.t === 'rsc'));
+
 /** Smallest block that the op list is a whole-number repetition of. */
 export function period(ops: Op[]): number {
   const keys = ops.map((o) => JSON.stringify(o));
@@ -300,6 +308,16 @@ export function writeRound(opts: {
   const total = repeats * (sector.length / u);
   const parts: string[] = [];
   if (opts.ring) parts.push(opts.ring.chains ? `ch ${opts.ring.chains}, join to form ring` : 'mr');
+  // a round of reverse sc (crab stitch, notation 3.14): walks the round below backwards from the
+  // stitch next to the join, without turning — `ch 1, do not turn, *…* xN, join` (the sector is
+  // already in that order)
+  if (unit.some(isCrab)) {
+    const R = new Writer(terms);
+    const rep = unit.map((o) => R.op(o)).join(', ');
+    parts.push('ch 1', 'do not turn', total > 1 ? `*${rep}* x${total}` : rep, 'join');
+    if (opts.fastenOff) parts.push('fasten off');
+    return parts.join(', ');
+  }
   // a round that opens on an earlier round, a picot or the other side of a chain (notation 3.13):
   // written as the vintage pieces write it, the repeat from its first stitch, no turning chain
   {

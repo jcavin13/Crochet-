@@ -161,6 +161,8 @@ export const LAYERS: Record<LayerKind, LayerInfo> = {
     params: [D({ key: 'every', label: 'Picot every', values: [2, 3, 4, 5], format: (v) => `${v} sts` }, 3, 0.1), { key: 'corner', label: 'Corner', values: ['1-1', '1-2', '2-2', '1-3', '2-3', '3-3', '4-3'], format: fmtCorner('sc') }] },
   'edge-shell': { kind: 'edge-shell', label: 'Shell edge', blurb: 'Shells along the sides — decorative; awkward to join.', stage: 'edge', circle: true, polygon: true, texture: 'lace',
     params: [D({ key: 'size', label: 'dc per shell', values: [3, 5, 7], format: (v) => `${v} dc` }, 5, 0.2), { key: 'corner', label: 'Corner', values: ['1-1', '1-2', '2-2', '3-2', '3-3', '4-2', '4-3', '5-3'], format: fmtCorner('dc') }] },
+  'edge-crab': { kind: 'edge-crab', label: 'Crab-stitch edge', blurb: 'Reverse sc (crab stitch) worked backwards round the motif without turning — a firm, corded edge. Always the last round; join the motifs before it.', stage: 'edge', circle: true, polygon: true, texture: 'solid',
+    params: [D({ key: 'corner', label: 'Corner', values: [1, 2, 3, 5], format: (v) => `${v} rsc in the corner` }, 3, 0.2), D({ key: 'fill', label: 'rsc per chain', values: [0.5, 1, 1.5, 2], format: (v) => `${v} per chain` }, 1, 0.2)] },
 };
 
 export const LAYER_ORDER: LayerKind[] = Object.keys(LAYERS) as LayerKind[];
@@ -247,6 +249,7 @@ function doilyFor(kind: LayerKind, iface: Iface, p: LayerParams): { motif: keyof
     case 'edge': return ring ? null : { motif: 'filler', fixed: pick(p, ['st']) };
     case 'edge-picot': return ring ? null : { motif: 'picot', fixed: {} };
     case 'edge-shell': return ring ? null : { motif: 'fans', fixed: { form: 'shell' } };
+    case 'edge-crab': return ring ? null : { motif: 'crab', fixed: pick(p, ['fill']) };
     default: return null;
   }
 }
@@ -492,6 +495,47 @@ export function buildPolyRound(prev: Tok[], P: ParamSet, corner0: MItem[], sideF
   return R.finish();
 }
 
+/**
+ * A crab-stitch (reverse sc) round on a cornered list (notation 3.14): it walks the round below
+ * backwards from the stitch next to the join, `ch 1, do not turn`, an rsc in every stitch, `fill`
+ * rsc per chain, `corner` rsc into each corner entry. Node targets are given as indices of `prev`.
+ */
+export function buildCrabRound(prev: Tok[], P: ParamSet, corner: number, fill: number): EngineRound | null {
+  if (!prev.length || !prev.some((t) => t.corner)) return null;
+  const rev = prev.slice().reverse();
+  const R = new MotifRound(rev, P);
+  const rsc: Stitch = { t: 'rsc' };
+  R.tch('sc');
+  R.text('do not turn');
+  for (const t of rev) {
+    const q = t.kind === 'st' ? 1 : Math.max(1, Math.round(fill * t.len));
+    if (t.corner) {
+      R.mark();
+      R.beginCorner();
+      R.into(t.kind === 'st' ? 'st' : { sp: t.len }, [st(rsc, t.kind === 'st' ? corner : Math.max(corner, q))]);
+      R.endCorner();
+    } else R.into(t.kind === 'st' ? 'st' : { sp: t.len }, [st(rsc, q)]);
+  }
+  R.mark();
+  R.join();
+  const out = R.finish();
+  for (const nd of out.nodes) if (nd.into >= 0) nd.into = prev.length - 1 - nd.into;
+  return out;
+}
+
+function crabCandidates(ctx: Ctx, fixed: LayerParams): Cand[] {
+  const out: Cand[] = [];
+  const hasSp = ctx.prev.some((t) => t.kind === 'sp');
+  for (const g of grid(LAYERS['edge-crab'].params, fixed)) {
+    const corner = num(g.corner, 3), fill = num(g.fill, 1);
+    if (!hasSp && fill !== 1 && !('fill' in fixed)) continue;
+    const round = buildCrabRound(ctx.prev, ctx.P, corner, fill);
+    if (!round) continue;
+    out.push({ params: g, round, cost: 0.05 * Math.abs(corner - 3) + 0.05 * Math.abs(fill - 1), sideStitch: 'rsc' });
+  }
+  return out;
+}
+
 /** Stitches a corner group adds to each side next to it: (a st, ch c, a st) → a; k sts in a stitch → (k − 1)/2; (cl, ch c, cl) → 1. */
 export function cornerShare(corner: MItem[]): number {
   if (corner.length === 1 && 'st' in corner[0]) return Math.max(1, ((corner[0].n ?? 1) - 1) / 2);
@@ -717,6 +761,7 @@ const cornerCost = (v: string) => {
 const cornerOk = (v: string, sideGroup: number) => !(v.startsWith('k') && Number(v.slice(1)) <= sideGroup);
 
 export function polygonCandidates(kind: LayerKind, ctx: Ctx, fixed: LayerParams): Cand[] {
+  if (kind === 'edge-crab') return ctx.rows ? [] : crabCandidates(ctx, fixed);
   const info = LAYERS[kind];
   const items: PolyItem[] = [];
   const hasSp = ctx.prev.some((t) => t.kind === 'sp' && !t.corner);

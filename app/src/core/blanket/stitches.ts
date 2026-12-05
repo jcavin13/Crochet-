@@ -29,7 +29,7 @@ export interface BodyRows {
   period: RowDef[];
 }
 
-export type ThumbKind = 'sc' | 'hdc' | 'dc' | 'moss' | 'granny' | 'v' | 'shell' | 'griddle' | 'mesh' | 'ripple' | 'bobble';
+export type ThumbKind = 'sc' | 'hdc' | 'dc' | 'moss' | 'granny' | 'v' | 'shell' | 'griddle' | 'mesh' | 'ripple' | 'bobble' | 'c2c';
 
 export interface StitchPattern {
   id: string;
@@ -231,24 +231,11 @@ export const STITCH_BY_ID: Record<string, StitchPattern> = Object.fromEntries(ST
 
 /**
  * Patterns the studio cannot generate yet (issue B1): the reason, and how to work them from
- * written instructions. The studio shows these as "written instructions only — not charted or
- * checked": nothing here is compiled, charted, counted, simulated or yarn-estimated.
- * (Crab stitch used to be here: it is now the 'crab' border kind, a compiled reversed round.)
+ * written instructions. The studio would show these as "written instructions only — not charted or
+ * checked". Empty now: crab stitch is the 'crab' border kind, and corner-to-corner is generated
+ * (c2c.ts, body pattern 'c2c': compiled, charted, counted and yarn-estimated).
  */
-export const NOT_EXPRESSIBLE: { id: 'c2c'; name: string; why: string; how: string[] }[] = [
-  {
-    id: 'c2c',
-    name: 'Corner-to-corner (C2C)',
-    why: 'The notation can now write C2C down — a turning chain that counts as a dc and is also the tile\'s ch-3 space, "ch 3 (counts as dc, sp)", and the increase tile "ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next 2 ch" (notation.md 3.14; a compiled 5-tile square is in spec/fixtures/extra/blanket2/c2c_square_5.cro). The studio does not generate C2C blankets yet, so these instructions are not charted or checked.',
-    how: [
-      'Row 1: ch 6, dc in 4th ch from hook, dc in next 2 ch (1 tile). Turn.',
-      'Increase rows: ch 6, dc in 4th ch from hook, dc in next 2 ch (new tile); *sl st in ch-3 sp of the next tile of the row below, ch 3, 3 dc in same sp* across. Turn. Each row has one tile more than the last.',
-      'When the diagonal reaches the width (tiles across), keep that side straight: sl st in each of the 3 dc of the first tile instead of starting a new one, then continue as before.',
-      'Decrease rows (after the height is reached on both sides): sl st across the first tile, work the tiles as before and stop at the last ch-3 sp. Turn. Each row has one tile fewer.',
-      'Tile size: about 3 dc wide and as tall as a dc, at your gauge; for a square of side S cm make S ÷ (tile width) tiles each way. Count tiles by hand: the counter and the yarn estimate do not cover C2C.',
-    ],
-  },
-];
+export const NOT_EXPRESSIBLE: { id: string; name: string; why: string; how: string[] }[] = [];
 
 /** Stitches in a pattern round from its count annotation ("(112)" / "(112 sts)"); undefined otherwise. */
 export function plainCount(count: string): number | undefined {

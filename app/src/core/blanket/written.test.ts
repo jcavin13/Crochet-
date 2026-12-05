@@ -11,12 +11,12 @@ const crabSpec = (layers: BlanketSpec['border']['layers'], size = { widthCm: 30,
   ({ ...DEFAULT_SPEC, size: { ...DEFAULT_SPEC.size, ...size }, border: { ...DEFAULT_SPEC.border, layers } });
 
 describe('written-only techniques (B1)', () => {
-  it('C2C carries written instructions and points at the compiled example', () => {
-    expect(NOT_EXPRESSIBLE.map((t) => t.id)).toEqual(['c2c']);
-    const x = NOT_EXPRESSIBLE[0];
-    expect(x.how.length).toBeGreaterThan(1);
-    expect(x.why).toContain('c2c_square_5.cro');
-    // the example the reason points at compiles
+  it('C2C is no longer written-only: the studio generates it, and the reference example still compiles', () => {
+    expect(NOT_EXPRESSIBLE).toEqual([]);
+    const d = designBlanket({ ...DEFAULT_SPEC, size: { widthCm: 25, heightCm: 25 }, body: { pattern: 'c2c' } });
+    expect(d.compiled).toBe('full');
+    expect(d.diagnostics.full.filter((x) => x.severity === 'error')).toEqual([]);
+    expect(d.text).toMatch(/ch 3 \(counts as dc, sp\), 3 dc in same sp/);
     const src = readFileSync(resolve(__dirname, '../../../../spec/fixtures/extra/blanket2/c2c_square_5.cro'), 'utf8');
     const { pattern, diagnostics } = compilePattern(src);
     expect(diagnostics.filter((d) => d.severity === 'error')).toEqual([]);

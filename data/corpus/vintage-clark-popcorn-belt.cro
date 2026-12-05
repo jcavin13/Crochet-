@@ -1,0 +1,20 @@
+# Vintage transcription (public domain). Verbatim source: sources/vintage-clark-popcorn-belt.txt
+title: No. 237. Belt, first ten rows (Clark's Crochet Book)
+terms: US
+yarn: "a heavy hard cord"
+hook: not stated
+params: worsted-4_5.0mm
+source: Mrs. Leroy A. Clark, Clark's Crochet Book, Miller-Clark Designing Company, St. Joseph, Mo., 1915, p. 13, No. 237 Belt (Internet Archive clarkscrochetboo00clar, PDF p. 15)
+license: Public domain (published 1915)
+notes: A flat strip of trebles with lines of popcorns and ridges made by working alternately into the back and the front loop. The book gives Rows 1-10 and then "Continue until sufficient length has been finished"; Rows 1-10 are transcribed (one popcorn repeat plus the next popcorn row). The edging ("Double crochet with picot every 3/4 of an inch all around edge of belt"), the cord loops and the four crocheted buttons are not transcribed (no counts; worked round a row piece). Terminology (the book's "Key to Terms Used in This Book", PDF p. 4): tr = treble = US dc, d = double = US sc, pc = popcorn (5 trebles in one stitch, the loop drawn through the first: the notation's `pc`); translated to US names. Editorial choices: (1) Row 1 "Ch39, turn. Ch3, for first tr; tr in each of the following sts" is written as one chain of 42 with the first dc in the 5th chain from the hook and the skipped chains counting as a stitch: the notation cannot stand a counting chain on the last chain of a foundation chain (NOTATION_FEEDBACK M3); this gives the 39 stitches that Row 2 adds up to (6 + 1 + 12 + 1 + 12 + 1 + 6). (2) The book gives "Ch3, for first tr" only in Row 1; a counting ch 3 is supplied at the start of every later row (Row 2's "6tr" includes it). (3) "Catch only the back part of stitches in all tr and pc" (Row 2), Row 3 front, Row 4 back, Row 5 front; Row 6 is printed without a loop and Rows 7-9 "plain tr as before", read as continuing the alternation (Row 6 back, 7 front, 8 back, 9 front) and Row 10 "three pc as first directed" = Row 2. The counting chain is not worked into a loop. (4) Row 6 "12tr, pc, 12tr, pc, 13tr" = 39 with the ch 3. confidence: medium (counts high; the loop of Rows 6-9 is inferred from "as before")
+Row 1: ch 42, dc in 5th ch from hook (skipped ch count as dc), dc in each ch across. (39)
+Row 2: ch 3 (counts as dc), dc in blo of next 5 sts, pc in blo of next st, dc in blo of next 12 sts, pc in blo of next st, dc in blo of next 12 sts, pc in blo of next st, dc in blo of next 6 sts. (39, 3 pc)
+Row 3: ch 3 (counts as dc), dc in flo of each st across. (39)
+Row 4: ch 3 (counts as dc), dc in blo of each st across. (39)
+Row 5: ch 3 (counts as dc), dc in flo of each st across. (39)
+Row 6: ch 3 (counts as dc), dc in blo of next 11 sts, pc in blo of next st, dc in blo of next 12 sts, pc in blo of next st, dc in blo of next 13 sts. (39, 2 pc)
+Row 7: ch 3 (counts as dc), dc in flo of each st across. (39)
+Row 8: ch 3 (counts as dc), dc in blo of each st across. (39)
+Row 9: ch 3 (counts as dc), dc in flo of each st across. (39)
+Row 10: ch 3 (counts as dc), dc in blo of next 5 sts, pc in blo of next st, dc in blo of next 12 sts, pc in blo of next st, dc in blo of next 12 sts, pc in blo of next st, dc in blo of next 6 sts. (39, 3 pc)
+Fasten off.

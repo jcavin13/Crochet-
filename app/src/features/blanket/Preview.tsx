@@ -116,7 +116,21 @@ function draw(d: BlanketDesign, spec: BlanketSpec, ids: Ids): { defs: React.Reac
     // a fine line between border rounds (and round the body), so same-coloured rounds still count
     rects.slice(1).forEach((r, i) => out.push(<rect key={`sep${i}`} x={r.x} y={r.y} width={r.w} height={r.h} fill="none" stroke="#000" strokeOpacity="0.16" strokeWidth={sepW} />));
     const ripple = pat?.id === 'ripple';
-    rows.forEach((l, i) => {
+    if (d.c2c) {
+      // corner-to-corner: the tiles in their colours, Row 1 at the bottom-left; the posts of each
+      // tile drawn faintly (alternately up and across) when the tiles are big enough to see
+      const c = d.c2c, tw = bodyW / c.W, th = bodyH / c.H;
+      const marks = c.W * c.H <= 1600;
+      for (let i = 0; i < c.W; i++) for (let j = 0; j < c.H; j++) {
+        const x = bw + i * tw, y = bw + bodyH - (j + 1) * th;
+        out.push(<rect key={`t${i}-${j}`} x={x} y={y} width={tw + Math.min(0.6, tw * 0.05)} height={th + Math.min(0.6, th * 0.05)} fill={colorOf(pal, c.tiles[i][j])} />);
+        if (marks) {
+          const up = (i + j) % 2 === 0;
+          const p = [1, 2, 3].map((q) => (up ? `M${x + (q * tw) / 4} ${y + th * 0.15}V${y + th * 0.85}` : `M${x + tw * 0.15} ${y + (q * th) / 4}H${x + tw * 0.85}`)).join('');
+          out.push(<path key={`m${i}-${j}`} d={p} stroke="#000" strokeOpacity="0.14" strokeWidth={Math.max(0.5, tw * 0.05)} fill="none" />);
+        }
+      }
+    } else rows.forEach((l, i) => {
       const y = bw + bodyH - (i + 1) * rowH;
       out.push(<rect key={i} x={bw} y={y} width={bodyW} height={rowH + Math.min(0.6, rowH * 0.1)} fill={colorOf(pal, l.color)} />);
     });

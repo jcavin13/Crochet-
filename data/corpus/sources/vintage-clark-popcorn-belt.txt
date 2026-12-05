@@ -1,0 +1,21 @@
+Title:      No. 237. Belt
+Book:       Clark's Crochet Book. A collection of unique and useful designs with full working instructions
+Author:     Mrs. Leroy A. Clark
+Year:       1915 ("Copyrighted 1915")
+Publisher:  Miller-Clark Designing Company, St. Joseph, Mo.
+Section:    No. 237 Belt, printed p. 13 (PDF p. 15)
+Source:     Internet Archive scan, identifier clarkscrochetboo00clar (https://archive.org/details/clarkscrochetboo00clar), supplied as a PDF by the repository owner; the PDF is not redistributed here
+Retrieved:  2026-12-05 (read from the owner-supplied PDF; OCR corrected against the page image rendered at 150-200 dpi)
+Public domain: published 1915 (before 1929)
+---
+No. 237. Belt
+
+1st Row. Ch39, turn. Ch3, for first tr; tr in each of the following sts, turn.
+2nd Row. 6tr, pc in next st. (Catch only the back part of stitches in all tr and pc.) 12tr, pc in next st, 12tr, pc in next st, 6tr, turn.
+3rd Row. Tr in each st, catching front of st instead of back, thus throwing a ridge upon the right side, turn.
+4th Row. Tr back, catching back of st only, turn.
+5th Row. Tr back, catching front of st only, turn.
+6th Row. 12tr, pc, 12tr, pc, 13tr, turn.
+7th, 8th and 9th rows, plain tr as before; 10th has three pc as as first directed. Continue until sufficient length has been finished. Double crochet with picot every 3/4 of an inch all around edge of belt. Crochet cord for loops to button over four crocheted buttons. Hanging ornaments may be made. Use a heavy hard cord for belt, as it stands up better. Set buttons back 1 1/2 inches from edge, and omit picots from last eight rows.
+
+[Complete as printed ("as as" sic; the last sentences continue at the top of the next column). Rows 1-10 are transcribed in the .cro; the edging with picots, the cord loops, buttons and ornaments are not. Key to terms, PDF p. 4: d = double, tr = treble, pc = popcorn.]

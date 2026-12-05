@@ -185,4 +185,96 @@ export const PRESETS: Preset[] = [
       ],
     },
   },
+  // design elements, round two (vintage techniques the designer did not make; docs/technique_mining.md)
+  {
+    id: 'picot-scallops',
+    label: 'Picot scallops',
+    blurb: 'A five-point star of long arches, each worked over with sc and studded with three picots (after Beeton, 1870).',
+    spec: {
+      symmetry: 5, title: 'Picot scallop star',
+      rounds: [
+        { motif: 'centre', params: { style: 'spoked' } },
+        { motif: 'mesh' },
+        { motif: 'arches' },
+        { motif: 'picotarch', params: { picots: 3 } },
+      ],
+    },
+  },
+  {
+    id: 'victorian-fans',
+    label: 'Victorian fans',
+    blurb: 'Open fans with chain loops between, crowned with a V on each fan and a tie in each loop (after Beeton, 1870), then picot scallops.',
+    spec: {
+      symmetry: 6, title: 'Victorian fan rosette',
+      rounds: [
+        { motif: 'centre', params: { style: 'solid', st: 'dc' } },
+        { motif: 'solid' },
+        { motif: 'shellloop', params: { crown: 1, open: 1, size: 3, st: 'tr' } },
+        { motif: 'mesh' },
+        { motif: 'picotarch' },
+      ],
+    },
+  },
+  {
+    id: 'trtr-wheel',
+    label: 'Long-spoke wheel',
+    blurb: 'Triple-treble spokes worked between the stitches, the bars covered with sc, a fine mesh and a crab-stitch edge.',
+    spec: {
+      symmetry: 10, title: 'Long-spoke wheel',
+      rounds: [
+        { motif: 'centre', params: { style: 'solid', st: 'dc' } },
+        { motif: 'solid' },
+        { motif: 'wheel', params: { st: 'trtr', between: 1, cover: 1 } },
+        { motif: 'mesh' },
+        { motif: 'crab' },
+      ],
+    },
+  },
+  {
+    id: 'fringe-rosette',
+    label: 'Fringed rosette',
+    blurb: 'A solid rosette with a ring of puffs, finished with a fringe of chain loops (after the 1888 tea-cosy rosette).',
+    spec: {
+      symmetry: 8, title: 'Fringed rosette',
+      rounds: [
+        { motif: 'centre', params: { style: 'solid', st: 'sc' } },
+        { motif: 'solid' },
+        { motif: 'solid' },
+        { motif: 'accent', params: { kind: 'puff' } },
+        { motif: 'solid' },
+        { motif: 'fringe' },
+      ],
+    },
+  },
+  {
+    id: 'chain-lace',
+    label: 'Chain-mesh lace',
+    blurb: 'Loops, then dc worked into single chains of each loop (after the 1888 Mat No. 21), more loops and a loop-fringe edge.',
+    spec: {
+      symmetry: 8, title: 'Chain-mesh lace',
+      rounds: [
+        { motif: 'centre', params: { style: 'spoked' } },
+        { motif: 'mesh' },
+        { motif: 'mesh' },
+        { motif: 'chainmesh', params: { k: 3, st: 'dc' } },
+        { motif: 'mesh' },
+        { motif: 'fringe' },
+      ],
+    },
+  },
+  {
+    id: 'crab-coaster',
+    label: 'Crab-edged coaster',
+    blurb: 'A firm coaster with a ring of popcorns and a corded crab-stitch (reverse sc) edge.',
+    spec: {
+      symmetry: 8, title: 'Crab-edged coaster',
+      rounds: [
+        { motif: 'centre', params: { style: 'solid', st: 'dc' } },
+        { motif: 'solid' },
+        { motif: 'accent', params: { kind: 'pc' } },
+        { motif: 'solid' },
+        { motif: 'crab' },
+      ],
+    },
+  },
 ];

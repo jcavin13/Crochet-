@@ -1,0 +1,19 @@
+Title:      (7) Cluster stitch (fig. 426)
+Book:       Encyclopedia of Needlework (English edition)
+Author:     Thérèse de Dillmont
+Year:       undated; c. 1890 (see VINTAGE_NOTES.md, book 5)
+Publisher:  Th. de Dillmont, Dornach (Alsace)
+Section:    "Crochet Work", printed p. 232 (PDF p. 240), fig. 426
+Source:     Internet Archive scan, identifier encyclopediaofne00dill (https://archive.org/details/encyclopediaofne00dill), supplied as a PDF by the repository owner; the PDF is not redistributed here
+Retrieved:  2026-12-05 (read from the owner-supplied PDF; OCR corrected against the page image rendered at 110 dpi)
+Public domain: published c. 1890 (before 1929; more than 130 years ago)
+---
+(7) Cluster stitch (fig. 426). — Generally used as an insertion between rows of plain crochet.
+
+Put the needle under one stitch of the preceding row, make an over, draw the thread through in a loop, make another over, put the needle in again under the same stitch, bring it back, make a third over, and pass a third time under the same stitch; bring the needle back, make a fourth over and pass the needle through all the loops that are upon it.
+
+Then, after making a chain stitch, begin the same stitch over again, placing it in the second stitch of the lower row.
+
+Cluster stitch may also be finished off by retaining the two last loops on the needle, making an over, and ending with a plain stitch.
+
+[Complete as printed. Width and number of rows are not given; see the .cro notes.]

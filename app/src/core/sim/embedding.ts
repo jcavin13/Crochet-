@@ -16,6 +16,7 @@ import { simConfig as defaultConfig, type SimConfig } from '../params';
 import { countsAsStitch, roundNodeIds, type Network } from './network';
 import { applyRigid, fitRigid, placeRigid, type Rigid } from './project';
 import { roundLayers } from './layers';
+import { c2cPositions } from './c2c';
 import { spineTrees, type Spine } from './spine';
 
 const TAU = 2 * Math.PI;
@@ -92,6 +93,10 @@ export function referenceEmbedding(net: Network, uptoRound?: number, config: Sim
     kind = 'outline';
     const o = net.outline;
     for (let i = 0; i < n; i++) if (inc[i] && o.has[i]) put(i, o.qx[i], o.qy[i]);
+  } else if (net.c2c) {
+    // E5c: corner-to-corner tiles on their grid (N23)
+    kind = 'outline';
+    c2cPositions(net.graph, net.c2c, (i, x, y) => { if (inc[i]) put(i, x, y); });
   } else if (!net.graph.rounds.some((rd) => rd.kind === 'round')) {
     // E5: rows with no outline (no foundation line: corner-to-corner, a row piece begun on its own
     // chains) — not a circle: drawn by their own rest lengths

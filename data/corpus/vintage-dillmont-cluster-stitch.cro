@@ -1,0 +1,15 @@
+# Vintage transcription (public domain). Verbatim source: sources/vintage-dillmont-cluster-stitch.txt
+title: Cluster stitch, fig. 426, as an insertion between plain rows (Dillmont, Encyclopedia of Needlework)
+terms: UK
+yarn: not stated for this stitch
+hook: not stated
+params: thread-10_1.5mm
+source: Thérèse de Dillmont, Encyclopedia of Needlework, English edition, Th. de Dillmont, Dornach (Alsace), c. 1890, p. 232, Cluster stitch (fig. 426) (Internet Archive encyclopediaofne00dill, PDF p. 240)
+license: Public domain (published c. 1890; more than 130 years ago)
+notes: A stitch sample. Dillmont's cluster stitch is a puff of loops drawn up in one stitch and worked off together, "generally used as an insertion between rows of plain crochet"; one row of clusters with 1 chain between them, set between plain rows. The book gives no width and no number of rows; the width (21 stitches, 11 clusters) and the rows (2 plain, 1 cluster row, 2 plain) are editorial (the engraving shows two cluster rows over a plain ground; how a second cluster row is placed is not described, so only one is transcribed). Terminology (Dillmont, "Crochet Work", printed pp. 223-229): plain stitch = UK dc (US sc); kept in UK terms. Editorial choices: (1) "Put the needle under one stitch of the preceding row, make an over, draw the thread through in a loop, make another over, put the needle in again under the same stitch, bring it back, make a third over, and pass a third time under the same stitch; bring the needle back, make a fourth over and pass the needle through all the loops that are upon it" = three loops drawn up in one stitch with overs between, worked off together: the notation's `puff` (3 loops); the exact loop count of the printed stitch (one loop drawn without an over before it) is not modelled. (2) "Then, after making a chain stitch, begin the same stitch over again, placing it in the second stitch of the lower row" = ch 1, miss 1 stitch, next cluster (`puff in next st, ch 1, sk next st`). The variant "finished off by retaining the two last loops on the needle, making an over, and ending with a plain stitch" is not used. (3) A turning ch 1 (not counted) is supplied at the start of each row after the first (none printed). (4) The plain row over the clusters works 1 dc into each cluster and each 1-chain space (21). confidence: medium (stitch high; width and rows editorial)
+Row 1: ch 22, dc in 2nd ch from hook, dc in each ch across. (21)
+Row 2: ch 1, dc in each st across. (21)
+Row 3: ch 1, *puff in next st, ch 1, sk next st* x10, puff in next st. (11, 10 ch-1 sps)
+Row 4: ch 1, dc in next st, *dc in next ch-1 sp, dc in next st* x10. (21)
+Row 5: ch 1, dc in each st across. (21)
+Fasten off.

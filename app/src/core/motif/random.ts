@@ -19,6 +19,11 @@ export interface MotifConstraints {
   colors?: [number, number];
   /** Wanted size across, cm (solved by the target solver). */
   acrossCm?: number;
+  /**
+   * Sampler version: 1 (default) the original draws, kept so saved seeds give the same motif; 2 can
+   * also finish with a crab-stitch edge.
+   */
+  version?: 1 | 2;
 }
 
 const SHAPES: MotifShapeKind[] = ['square', 'square', 'hexagon', 'hexagon', 'triangle', 'octagon', 'circle', 'pentagon'];
@@ -39,6 +44,7 @@ export function randomMotif(seed: number, c: MotifConstraints = {}): MotifSpec {
   const shape = shapes[int(rnd, 0, shapes.length - 1)];
   const n = SIDES_OF[shape];
   const lacy = c.lacy ?? 0.5;
+  const v2 = c.version === 2;
   const [rLo, rHi] = c.rounds ?? [4, 7];
   const R = Math.max(2, int(rnd, Math.max(2, rLo), Math.max(rLo, rHi)));
   // layers that cannot be made flat on this polygon (LayerInfo.sides) are left out
@@ -50,7 +56,7 @@ export function randomMotif(seed: number, c: MotifConstraints = {}): MotifSpec {
     m = [6, 8, 12][int(rnd, 0, 2)];
     layers.push({ kind: 'ring', params: { st: rnd() < 0.7 ? 'dc' : 'hdc' } });
     while (layers.length < R - 1) layers.push({ kind: pick(rnd, tilt({ band: 3, spokes: 1, clusters: 1, puffs: 0.7, loops: 1, popcorns: 0.5, wheel: 0.5 }, ['spokes', 'loops', 'wheel', 'clusters', 'puffs'])) });
-    if (R > 1) layers.push({ kind: pick(rnd, { edge: 3, 'edge-picot': 1, 'edge-shell': 0.7 }) });
+    if (R > 1) layers.push({ kind: pick(rnd, { edge: 3, 'edge-picot': 1, 'edge-shell': 0.7, ...(v2 ? { 'edge-crab': 0.8 } : {}) }) });
   } else {
     const ks = [1, 2, 3, 4].filter((k) => k * n <= 16);
     m = n * ks[int(rnd, 0, ks.length - 1)];
@@ -69,7 +75,7 @@ export function randomMotif(seed: number, c: MotifConstraints = {}): MotifSpec {
       : { solid: 3, granny: 1.5, ridge: 1, crunch: 1, moss: 1, mesh: 0.8, 'cluster-row': 0.7, 'puff-row': 0.5, 'bobble-row': 0.5, lace: 0.6, shells: 0.5, vstitch: 0.4 };
     const lacyKinds: LayerKind[] = ['granny', 'lace', 'mesh', 'moss', 'cluster-row', 'puff-row', 'shells', 'vstitch'];
     while (layers.length < R - 1) layers.push({ kind: pick(rnd, tilt(bodyW, lacyKinds)) });
-    if (layers.length < R) layers.push({ kind: pick(rnd, { edge: 4, 'edge-granny': fits('edge-granny') && layers.some((l) => l.kind === 'granny') ? 1.5 : 0, 'edge-picot': fits('edge-picot') ? 0.6 : 0, 'edge-shell': 0.4 }) });
+    if (layers.length < R) layers.push({ kind: pick(rnd, { edge: 4, 'edge-granny': fits('edge-granny') && layers.some((l) => l.kind === 'granny') ? 1.5 : 0, 'edge-picot': fits('edge-picot') ? 0.6 : 0, 'edge-shell': 0.4, ...(v2 ? { 'edge-crab': 0.8 } : {}) }) });
   }
   const [cLo, cHi] = c.colors ?? [2, 5];
   const pal = MOTIF_PALETTES[int(rnd, 0, MOTIF_PALETTES.length - 1)];
