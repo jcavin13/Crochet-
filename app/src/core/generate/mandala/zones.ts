@@ -615,23 +615,33 @@ const tatring: Motif = {
     { key: 'alt', label: 'Ring sizes', values: [0, 1], format: (v) => (num(v) ? 'large and small alternating' : 'all alike') },
     { key: 'arc', label: 'Arc', values: range(2, 10), format: fmtCh },
     { key: 'per', label: 'Rings per repeat', values: range(1, 8) },
+    // version 2 of the layer, chosen explicitly (absent = the original form, so every saved design
+    // and seed is unchanged): the ring made mid-round with identity (notation 3.4/3.5)
+    { key: 'form', label: 'Ring written as', values: ['closed', 'ring'], format: (v) => (v === 'ring' ? 'ring made mid-round (… to form ring, in ring just made)' : 'chain closed on its stitch (… in last ch-N sp)') },
+    { key: 'join', label: 'Rings of a repeat', values: [0, 1], format: (v) => (num(v) ? 'joined picot to picot' : 'free'), hint: 'ring made mid-round, 2 picots or more, 2 rings per repeat or more' },
   ],
   candidates(ctx, fixed) {
     const out: Candidate[] = [];
+    const hookForm = fixed.form === 'ring';
+    const joins = hookForm ? (vals(fixed, 'join', [0]).map(Number)) : [0];
     const lace = ctx.prev.kind === 'lace';
     const a = stitchCount(ctx.prev.entries);
     const p = spaceSlots(ctx.prev.entries).slots.length;
     const lens = new Set(spaceSlots(ctx.prev.entries).slots.map((s) => s.len));
     for (const R of vals(fixed, 'ring', range(5, 12)).map(Number)) {
       for (const pc of vals(fixed, 'picots', [1, 2, 3]).map(Number)) {
-        for (const alt of vals(fixed, 'alt', [0, 1]).map(Number)) {
+        for (const alt of vals(fixed, 'alt', [0, 1]).map(Number)) for (const join of joins) {
+          // a joined ring gives up its first picot to the join and keeps its last free for the next
+          if (join && pc < 2) continue;
           const small = Math.max(4, R - 3);
           for (const arc of vals(fixed, 'arc', range(2, 10)).map(Number)) {
             // the ring and the arc must differ in length (the next round finds the arcs by their length)
             if (arc === R || (alt && arc === small)) continue;
-            const ms = 'per' in fixed ? [num(fixed.per) * (alt ? 2 : 1)] : lace ? [p] : range(Math.ceil(a / 4), Math.floor(a / 2));
+            const ms = 'per' in fixed ? [num(fixed.per) * (alt ? 2 : 1)] : lace ? [p] : range(Math.ceil(a / 4), Math.floor(a / (hookForm ? 1 : 2)));
             for (const m of ms) {
               if (alt && m % 2) continue;
+              // joins are made between the rings of one repeat: two or more of them
+              if (join && m < 2) continue;
               const r = anchorOps(ctx.prev, { m, group: () => [sc1()], chain: 0, maxSkip: 3 });
               if (!r) continue;
               // after each anchor: the ring, then the arc
@@ -642,12 +652,14 @@ const tatring: Motif = {
                 if (o.k === 'into') {
                   const ch = alt && j % 2 === 1 ? small : R;
                   if (lens.has(ch)) { ops.length = 0; break; }
-                  ops.push({ k: 'ring', ch, items: ringCover(ch, pc) }, { k: 'ch', n: arc });
+                  ops.push(hookForm
+                    ? { k: 'ring', ch, items: ringCover(ch, pc), form: 'hook', ...(join && j > 0 ? { join: true } : {}) }
+                    : { k: 'ring', ch, items: ringCover(ch, pc) }, { k: 'ch', n: arc });
                   j++;
                 }
               }
               if (!ops.length) continue;
-              out.push({ params: { ring: R, picots: pc, alt, arc, per: m / (alt ? 2 : 1) }, ops, cost: r.cost + 0.03 * Math.abs(R - 8) + 0.02 * Math.abs(arc - 5) + (lace ? 0 : 0.05 * Math.abs(a / m - 2)) });
+              out.push({ params: { ring: R, picots: pc, alt, arc, per: m / (alt ? 2 : 1), ...(hookForm ? { form: 'ring', join } : {}) }, ops, cost: r.cost + 0.03 * Math.abs(R - 8) + 0.02 * Math.abs(arc - 5) + (lace ? 0 : 0.05 * Math.abs(a / m - 2)) });
             }
           }
         }
@@ -658,10 +670,17 @@ const tatring: Motif = {
   // a ring stands off the round like a point: judged by its anchor and the arc (a ring adds about its width)
   flatEntries(entries, ops) {
     if (!ops.some((o) => o.k === 'ring')) return entries;
+    // a ring made mid-round (form 'hook') stands off the round with the arc after it, as the
+    // flatness analysis reads it (notation 3.13 N1: the chains back down from the cover are the
+    // ring's stalk): on the course are the anchor and the arc's foot chain only
+    const hook = ops.some((o) => o.k === 'ring' && o.form === 'hook');
     const out: Entry[] = [];
     for (const o of ops) {
       if (o.k === 'into') out.push({ kind: 'st', type: 'sc' });
-      else if (o.k === 'ring') out.push({ kind: 'sp', len: Math.max(2, Math.round(o.ch / 3)) });
+      // a ring made mid-round (form 'hook') stands off the round on its first chain, as the flatness
+      // analysis reads it (notation 3.13 N1): the course is the anchors and the arcs only
+      else if (o.k === 'ring') { out.push({ kind: 'sp', len: o.form === 'hook' ? 1 : Math.max(2, Math.round(o.ch / 3)) }); }
+      else if (o.k === 'ch' && hook) continue;
       else if (o.k === 'ch') {
         const last = out[out.length - 1];
         if (last?.kind === 'sp') last.len += o.n; else out.push({ kind: 'sp', len: o.n });

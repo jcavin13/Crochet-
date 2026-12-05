@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PRESETS } from '@/core/generate';
+import type { DoilySpec } from '@/core/generate/types';
 import { historyOf, record, redo, undo, HISTORY_LIMIT } from './history';
 import {
   initialState, migrateState, migrateSnow, initialSnow, lockLayer, resolveUnlocked, moveLayer, duplicateLayer, insertLayer, removeLayer,
@@ -54,6 +55,24 @@ describe('undo / redo', () => {
     let h = historyOf(0);
     for (let i = 1; i <= HISTORY_LIMIT + 20; i++) h = record(h, i);
     expect(h.past.length).toBe(HISTORY_LIMIT);
+  });
+});
+
+describe('edit layer by layer', () => {
+  it('keeps a layer\'s double and regroup (toLayers)', () => {
+    const spec: DoilySpec = {
+      symmetry: 6,
+      rounds: [{ motif: 'centre' }, { motif: 'solid', double: true, prefer: { inc: 1 } }, { motif: 'mesh', params: { ch: 5 }, regroup: 9 }, { motif: 'picot' }],
+    };
+    const layers = toLayers(spec);
+    expect(layers[1]).toEqual({ motif: 'solid', double: true, params: { inc: 1 } });
+    expect(layers[2]).toEqual({ motif: 'mesh', params: { ch: 5 }, regroup: 9 });
+    expect(layers[3].double).toBeUndefined();
+    const withDouble = PRESETS.find((p) => p.spec.rounds.some((r) => r.double));
+    if (withDouble) {
+      const ls = toLayers(withDouble.spec);
+      expect(ls.map((l) => !!l.double)).toEqual(withDouble.spec.rounds.map((r) => !!r.double));
+    }
   });
 });
 

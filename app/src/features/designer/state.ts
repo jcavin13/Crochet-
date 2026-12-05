@@ -192,7 +192,9 @@ export function shareCode(state: DesignerState, spec: DoilySpec): string {
 
 /** "Surprise me" result → editable layers (preferences become fixed choices). */
 export function toLayers(spec: DoilySpec): Layer[] {
-  return spec.rounds.map((r) => ({ motif: r.motif, params: { ...(r.prefer ?? {}), ...(r.params ?? {}) }, ...(r.regroup ? { regroup: r.regroup } : {}) }));
+  // a layer keeps everything but the solver's preferences, which become its starting numbers:
+  // `double` (the repeats double here), `regroup` and anything else the round carries
+  return spec.rounds.map(({ prefer, params, ...rest }) => ({ ...rest, params: { ...(prefer ?? {}), ...(params ?? {}) } }));
 }
 
 /* ------------------------------------------------------------------ layer operations (pure) */

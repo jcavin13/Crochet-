@@ -110,8 +110,14 @@ export type Op =
    * loops made earlier in this round"): `ch 8, sl st in same st, (3 sc, picot, 3 sc) in last ch-8 sp`.
    * The ring is closed on the place worked last; its covering stitches count, its chain space is
    * covered (no target of the next round).
+   *
+   * `form: 'hook'` (notation 3.4, a ring made mid-round with identity): `ch 8, sl st in 8th ch from
+   * hook to form ring, (3 sc, picot, 3 sc) in ring just made` — the ring is closed on its own first
+   * chain, a ring space of the round (`mid`). `join` (hook form only, the items need two picots or
+   * more): the ring's first picot is made as a join to the last picot of the ring before it,
+   * `… in ring just made, sl st in last picot of 2nd last ring, … in ring just made`.
    */
-  | { k: 'ring'; ch: number; items: Item[] };
+  | { k: 'ring'; ch: number; items: Item[]; form?: 'hook'; join?: boolean };
 
 /* ------------------------------------------------------------------ interfaces */
 

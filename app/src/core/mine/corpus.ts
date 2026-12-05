@@ -53,7 +53,11 @@ export interface MinedRound {
   leaf?: number;
 }
 
-export interface MinedPiece { name: string; rounds: MinedRound[]; ringChains: number; order: number; group: string }
+export interface MinedPiece {
+  name: string; rounds: MinedRound[]; ringChains: number; order: number; group: string;
+  /** Worked in rows (an edging, insertion or swatch: open rows on a foundation chain), not in rounds. */
+  rows?: true;
+}
 
 export interface MinedPattern {
   slug: string;
@@ -175,8 +179,10 @@ function minePiece(g: Graph, params: ParamSet, name: string): MinedPiece {
     const leaf = leafOf(g, r);
     if (leaf !== undefined) rounds[rounds.length - 1].leaf = leaf;
   }
-  const ring = g.spaces.find((sp) => sp.kind === 'ring');
-  return { name, rounds, ringChains: ring ? ring.chains.length : 0, order: sym.order, group: sym.group };
+  // the starting ring (a ring made mid-round, notation 3.4, is not the centre)
+  const ring = g.spaces.find((sp) => sp.kind === 'ring' && !sp.mid);
+  const rows = g.rounds.some((x) => x.kind === 'row') && g.rounds.every((x) => x.kind !== 'round');
+  return { name, rounds, ringChains: ring ? ring.chains.length : 0, order: sym.order, group: sym.group, ...(rows ? { rows: true as const } : {}) };
 }
 
 /**
