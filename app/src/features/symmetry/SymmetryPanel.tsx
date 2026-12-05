@@ -5,7 +5,7 @@
  */
 import { useMemo, useState } from 'react';
 import type { Pattern } from '@/core/graph';
-import { analyzeSymmetry, type SymmetryReport } from '@/core/symmetry';
+import { analyzeSymmetry, declaredSymmetry, type SymmetryReport } from '@/core/symmetry';
 import { Badge, Button, Icon } from '@/ui';
 import './symmetry.css';
 
@@ -28,7 +28,8 @@ const cache = new WeakMap<object, SymmetryReport>();
 /** Memoised analysis per graph (shared by every panel / chart of the same pattern). */
 export function symmetryOf(pattern: Pattern): SymmetryReport {
   let r = cache.get(pattern.graph);
-  if (!r) { r = analyzeSymmetry(pattern.graph); cache.set(pattern.graph, r); }
+  // a declared group (`symmetry:` header) is the design's intent: a declared C_n is reported as such
+  if (!r) { r = analyzeSymmetry(pattern.graph, { intended: declaredSymmetry(pattern.meta) }); cache.set(pattern.graph, r); }
   return r;
 }
 export function useSymmetry(pattern: Pattern | undefined): SymmetryReport | undefined {
@@ -81,6 +82,7 @@ export function SymmetryPanel(props: SymmetryPanelProps) {
       <SymmetryGlyph order={r.order} mirror={r.mirror} size={compact ? 26 : 34} />
       <div className="sy-head__text">
         <Badge tone={r.defects.length ? 'warning' : r.order > 1 ? 'accent' : 'outline'} className="sy-badge">{groupText(r)}</Badge>
+        {r.intended && <Badge tone={r.intended.status === 'lower order' ? 'warning' : 'outline'} className="sy-badge" title={r.intended.message}>{r.intended.status === 'as declared' ? `${r.intended.group} by design` : `designed ${r.intended.group}`}</Badge>}
         <span className="sy-head__line">{r.summary[1] ?? r.summary[0]}</span>
       </div>
     </div>

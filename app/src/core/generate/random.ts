@@ -13,6 +13,7 @@ import { paramSetById, paramsFile, type ParamSet } from '../params';
 import { generateDoily, planDoily } from './generate';
 import type { DoilySpec, Height, MotifId, RoundParams, RoundSpec, ShapeTarget } from './types';
 import { MOTIFS } from './motifs';
+import { composeZones } from './mandala/grammar';
 
 /** mulberry32: small, fast, good enough for design sampling. */
 export function prng(seed: number): () => number {
@@ -46,8 +47,12 @@ export interface RandomConstraints {
    * loop fans, mesh into the chains) and finishes with picot scallops, a loop fringe or a crab edge.
    * 3: version 2 plus round three's elements (popcorn rings, raised clusters, turned ridges,
    * shell-tier star points) and graduated points as an edge. Versions 1 and 2 are unchanged.
+   * 4: the zone grammar of round ornament (mandala/grammar.ts): hub, petal rings, open and solid
+   * zones alternating and graded, one count change by ×2 or ×1.5, an edge. Versions 1–3 unchanged.
    */
-  version?: 1 | 2 | 3;
+  version?: 1 | 2 | 3 | 4;
+  /** Version 4: false = rotation only (leaning zones allowed); default drawn (mostly mirrored). */
+  mirror?: boolean;
 }
 
 type W = Partial<Record<MotifId, number>>;
@@ -73,6 +78,8 @@ export const GRAMMAR: Record<MotifId, W> = {
   leaves: {}, rose: {}, picotjoin: {}, spikes: {},
   picotarch: {}, fringe: {}, shellloop: {}, wheel: {}, chainmesh: {}, crab: {},
   bumps: {}, raised: {}, ridges: {}, gradpoints: {}, startier: {},
+  // zone grammar: drawn only by the zone samplers (version 4 here, version 2 of the mandala sampler)
+  hub: {}, petalring: {}, rays: {}, wings: {}, trellis: {}, chequer: {}, waveband: {}, stations: {}, tatring: {}, flames: {},
 };
 
 /** Version 2 of the grammar: the round-two design elements, added to the version 1 weights. */
@@ -187,6 +194,31 @@ function sampleOnce(rnd: () => number, c: RandomConstraints): DoilySpec {
   };
 }
 
+/** Version 4: the zone grammar, cut at a zone boundary near the wanted number of layers. */
+function sampleZones(rnd: () => number, c: RandomConstraints): DoilySpec {
+  const lacy = c.lacy ?? 0.6;
+  const heights = c.heights?.length ? c.heights : (['sc', 'hdc', 'dc', 'tr'] as Height[]);
+  let n: number;
+  if (typeof c.symmetry === 'number') n = c.symmetry;
+  else {
+    const [lo, hi] = c.symmetry ?? [4, 16];
+    const common = [4, 5, 6, 8, 10, 12].filter((x) => x >= lo && x <= hi);
+    n = common.length ? common[int(rnd, 0, common.length - 1)] : int(rnd, lo, hi);
+  }
+  const mirror = c.mirror ?? rnd() < 0.75;
+  const { blocks, edge } = composeZones(rnd, { n, mirror, mode: 'doily', accent: false });
+  // zones are several rounds each: the layer count asked for, plus a few
+  const [rLo, rHi] = c.rounds ?? [6, 10];
+  const want = int(rnd, Math.max(4, rLo), Math.max(rLo, rHi)) + 2;
+  const rounds: RoundSpec[] = [];
+  for (const b of blocks) { if (rounds.length + edge.length >= want) break; rounds.push(...b); }
+  rounds.push(...edge);
+  return {
+    symmetry: n, rounds, seed: undefined, terms: c.terms ?? 'US', target: c.target ?? { shape: 'flat' },
+    style: { lacy, heights }, mirror,
+  };
+}
+
 /** Default parameter set for the sampler's own checks when none is given. */
 const DEFAULT_PARAMS = paramSetById(paramsFile.default_set) ?? paramsFile.sets[0];
 
@@ -201,8 +233,9 @@ export function randomSpec(seed: number, constraints: RandomConstraints = {}, op
   const params = constraints.params ?? DEFAULT_PARAMS;
   const want = constraints.diameterCm;
   let best: { spec: DoilySpec; bad: number; miss: number } | null = null;
-  for (let attempt = 0; attempt < (opts.raw ? 1 : 24); attempt++) {
-    const spec = sampleOnce(rnd, constraints);
+  const v4 = constraints.version === 4;
+  for (let attempt = 0; attempt < (opts.raw ? 1 : v4 ? 6 : 24); attempt++) {
+    const spec = v4 ? sampleZones(rnd, constraints) : sampleOnce(rnd, constraints);
     spec.seed = seed;
     if (opts.raw) return spec;
     const plan = planDoily(spec, params);

@@ -79,3 +79,14 @@ without being joined to it (only when most touching pairs are joined), a colourw
 otherwise periodic arrangement. The top-level `order` / `mirror` / `group` of a project are the
 arrangement's; `rounds` are the first piece's (global round indices), `defects` the pieces' own
 (once per definition, global node ids) plus the arrangement's.
+
+## Declared symmetry (the zone grammar, 2026-12-07)
+
+`analyzeSymmetry(graph, { intended: 'C8' })` compares a group the design declares (the pattern
+header `symmetry: C8 (rotation only, by design)` / `symmetry: D8`, read by
+`declaredSymmetry(meta)`) with what the stitches have and adds `intended` — `{ group, order,
+mirror, status, message }` with status 'as declared', 'mirror in the design' (declared D_n, the
+stitches read C_n because increases fall to one side of a repeat), 'mirror too' or 'lower order' —
+and puts its message second in `summary`. A declared rotation-only group (leaning wings, one-way
+flames, a whorl) is the design's intent, never reported as a missing mirror. Without `intended`
+the report is exactly as before. The symmetry panel and the chart pass the pattern's declaration.

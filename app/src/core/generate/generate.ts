@@ -42,6 +42,31 @@ export function halveEntries(entries: Entry[]): Entry[] | null {
   if (!a.some((e) => e.kind === 'st')) return null;
   return a;
 }
+/**
+ * One repeat's targets re-cut for `to` repeats instead of `reps` (the zone grammar's ×1.5 steps and
+ * coarse counts that return): the whole round, read all the way round, must repeat with the new
+ * period. Null when it does not (or the new sector would have no stitch).
+ */
+export function regroupEntries(entries: Entry[], reps: number, to: number): Entry[] | null {
+  const total = entries.length * reps;
+  if (to < 1 || to === reps || total % to) return null;
+  const P = total / to;
+  const at = (i: number) => JSON.stringify(entries[i % entries.length]);
+  for (let i = 0; i + P < total; i++) if (at(i) !== at(i + P)) return null;
+  const out: Entry[] = [];
+  for (let i = 0; i < P; i++) out.push(entries[i % entries.length]);
+  if (!out.some((e) => e.kind === 'st')) return null;
+  return out;
+}
+
+/** gcd of two counts. */
+const gcd2 = (a: number, b: number): number => (b ? gcd2(b, a % b) : a);
+/** The symmetry group a design declares: rotation order = gcd of every round's repeats; D or C by `mirror`. */
+export function intendedGroup(planned: { reps: number }[], mirror: boolean): string {
+  const order = planned.reduce((g, p) => gcd2(g, p.reps), 0) || 1;
+  return `${mirror ? 'D' : 'C'}${order}`;
+}
+
 /** Candidates of a round re-scored by how well the next round can follow them. */
 const LOOKAHEAD = 10;
 /** Dense mandala rounds have fewer distinct good choices (and many more rounds): a shorter list. */
@@ -68,6 +93,9 @@ interface Planned {
   /** Multi-round layers: this round's index within the layer and the layer's number of rounds. */
   step?: number;
   span?: number;
+  /** This round regrouped the repeats: from this many, and the re-cut targets of the round below it worked on. */
+  regroupedFrom?: number;
+  inEntries?: Entry[];
 }
 
 /** The fixed parameters of round `step` of a layer: the shared ones, with `key@step` pins applied. */
@@ -215,6 +243,7 @@ function planOnce(spec: DoilySpec, params: ParamSet, overrides: Map<number, numb
       ...(spec.mode === 'mandala' ? { mandala: true, r: target.shape === 'flat' ? st.r : undefined } : {}),
       ...(span > 1 ? { step, span } : {}),
       ...(history ? { history } : {}),
+      ...(spec.mirror !== undefined ? { mirror: spec.mirror } : {}),
     };
     const out: Scored[] = [];
     const motif = MOTIFS[rs.motif];
@@ -243,8 +272,16 @@ function planOnce(spec: DoilySpec, params: ParamSet, overrides: Map<number, numb
     const aim = aimFor(userIndex, auto);
     const prev = planned[planned.length - 1];
     const history = planned.map(histOf);
-    const list = scoreAll(rs, aim, iface, state, planned.length, prev, step, span, history);
+    let list = scoreAll(rs, aim, iface, state, planned.length, prev, step, span, history);
     if (!list.length) return false;
+    // the next layer regroups the repeats (×1.5, ×2, a coarse return): keep to the candidates whose
+    // round re-cuts into that many identical repeats, when there are any
+    const nextUser = !auto && step + 1 >= span ? user[userIndex + 1] : undefined;
+    const to = nextUser?.regroup !== undefined ? Math.round(nextUser.regroup) : reps;
+    if (to !== reps && to <= MAX_REPEATS) {
+      const fits = list.filter((c) => regroupEntries(c.entries, reps, to));
+      if (fits.length) list = fits;
+    }
     // one-step lookahead: among the best few distinct candidates, rank by own score plus the best
     // score the next round can reach on top of it
     const nxt = following(userIndex, auto, step, span);
@@ -275,12 +312,14 @@ function planOnce(spec: DoilySpec, params: ParamSet, overrides: Map<number, numb
     const before = state;
     iface = ifaceOf(best.entries);
     state = best.p.next;
-    planned.push({ motif: rs.motif, params: best.c.params, auto, cand: best.c, pred: best.p, entries: best.entries, iface, aim, prevLead: lead, source: userIndex, autoReason, reps, before: planned.length === 0 ? startState(params, best.c.ringChains ?? 0) : before, doubled: pendingDouble || undefined, ...(span > 1 ? { step, span } : {}) });
+    planned.push({ motif: rs.motif, params: best.c.params, auto, cand: best.c, pred: best.p, entries: best.entries, iface, aim, prevLead: lead, source: userIndex, autoReason, reps, before: planned.length === 0 ? startState(params, best.c.ringChains ?? 0) : before, doubled: pendingDouble || undefined, ...(span > 1 ? { step, span } : {}), ...(pendingRegroup ? { regroupedFrom: pendingRegroup.from, inEntries: pendingRegroup.entries } : {}) });
     pendingDouble = false;
+    pendingRegroup = undefined;
     return true;
   };
 
   let pendingDouble = false;
+  let pendingRegroup: { from: number; entries: Entry[] } | undefined;
   const limit = spec.rounds.length ? total : 1;
   let from = 0;
   if (prefix && prefix.layers > 0 && prefix.layers <= total) {
@@ -304,6 +343,12 @@ function planOnce(spec: DoilySpec, params: ParamSet, overrides: Map<number, numb
       if (!half) warnings.push(`Round ${i + 1}: the round below does not split into two equal halves per repeat, so the repeats cannot be doubled here (give it 2, 4… groups per repeat first).`);
       else if (reps * 2 > MAX_REPEATS) warnings.push(`Round ${i + 1}: doubling would make ${reps * 2} repeats (at most ${MAX_REPEATS}).`);
       else { iface = ifaceOf(half); reps *= 2; pendingDouble = true; }
+    } else if (rs.regroup !== undefined && rs.regroup !== reps && i > 0) {
+      const to = Math.round(rs.regroup);
+      const cut = planned.length ? regroupEntries(iface.entries, reps, to) : null;
+      if (!cut) warnings.push(`Round ${i + 1}: the round below does not divide evenly into ${to} identical repeats (${reps} now), so the repeats stay ${reps}.`);
+      else if (to > MAX_REPEATS) warnings.push(`Round ${i + 1}: regrouping would make ${to} repeats (at most ${MAX_REPEATS}).`);
+      else { iface = ifaceOf(cut); pendingRegroup = { from: reps, entries: cut }; reps = to; }
     }
     const tr = transitionFor(rs.motif, iface, spec.mode);
     if (tr) {
@@ -360,6 +405,17 @@ export interface WriteHooks {
   title?: (spec: DoilySpec, n: number) => string;
 }
 
+/** `symmetry: C8 (rotation only, by design)` / `symmetry: D8` — the group a zone design declares. */
+export function symmetryHeader(planned: { reps: number }[], mirror: boolean): string {
+  const g = intendedGroup(planned, mirror);
+  return `symmetry: ${g}${mirror ? '' : ' (rotation only, by design)'}`;
+}
+/** " Zones after …" for the notes header (zones of the round-ornament grammar), or ''. */
+export function zoneNote(planned: { motif: MotifId }[]): string {
+  const after = [...new Set(planned.map((p) => MOTIFS[p.motif].after).filter(Boolean))];
+  return after.length ? ` Zones ${after.join('; ')}.` : '';
+}
+
 export function generateDoily(spec: DoilySpec, params: ParamSet, hooks: WriteHooks = {}): GenerateResult {
   const terms = spec.terms ?? 'US';
   const plan = hooks.plan ?? planDoily(spec, params);
@@ -382,8 +438,10 @@ export function generateDoily(spec: DoilySpec, params: ParamSet, hooks: WriteHoo
   const credits = [...new Set(planned.map((p) => p.motif))].map((m) => MOTIFS[m]).filter((m) => m.credit)
     .map((m) => `${m.label.toLowerCase()} after ${m.credit!.book}, ${m.credit!.year}, ${m.credit!.piece}`);
   const creditNote = credits.length ? ` Vintage techniques: ${credits.join('; ')}.` : '';
-  lines.push(`notes: ${spec.notes ? spec.notes + ' ' : ''}${planned.map((p) => MOTIFS[p.motif].label.toLowerCase()).join(', ')}.${shapeNote}${creditNote}`);
+  lines.push(`notes: ${spec.notes ? spec.notes + ' ' : ''}${planned.map((p) => MOTIFS[p.motif].label.toLowerCase()).join(', ')}.${shapeNote}${creditNote}${zoneNote(planned)}`);
   if (hooks.header) lines = hooks.header({ title, n, planned });
+  // the zone grammar declares the symmetry it means (absent on every design made before it)
+  if (spec.mirror !== undefined) lines.push(symmetryHeader(planned, spec.mirror));
   lines.push('');
 
   const roundLines: string[] = [];
@@ -429,6 +487,7 @@ export function generateDoily(spec: DoilySpec, params: ParamSet, hooks: WriteHoo
         : ''),
       text: roundLines[i],
       repeats: p.reps, entries: p.entries, rho: f?.rho ?? p.pred.rho, r: f?.r ?? p.pred.r, doubled: p.doubled,
+      ...(p.regroupedFrom ? { regroupedFrom: p.regroupedFrom } : {}),
       ...(p.span ? { step: p.step, span: p.span } : {}),
     };
   });

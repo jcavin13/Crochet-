@@ -33,6 +33,12 @@ Rnd 3: *sc, inc* x6. (18)
   that starts a hex colour is not a comment), `shape` and `shape-from` (the declared outline,
   3.11), `notation` (the notation version, `1` or `2`, 3.3.1; anything else is `E_SYNTAX`).
   Unknown keys are kept in `meta.extra`.
+* **Declared symmetry** (informational, 2026-12-07). `symmetry: D8` or `symmetry: C8 (rotation
+  only, by design)` states the group the design intends: `D<n>` with mirror axes, `C<n>` rotation
+  only (leaning wings, one-way flames, a whorl). It is kept in `meta.extra.symmetry` and changes
+  nothing in the graph; the symmetry check compares it with what the stitches have and reports a
+  declared `C<n>` as intended, not as a missing mirror. A value that does not start `C<n>` or
+  `D<n>` is `W_UNKNOWN_HEADER`.
 * **Notation version.** `notation: 2` (a header line, anywhere before the first round) reads the
   places after a join the way crocheters do: the hook sits on the join stitch (3.3.1). A file
   without the header is **notation 1** and compiles exactly as it always did (`notation: 1` says

@@ -16,7 +16,7 @@ import {
   POINTED_NOTE, yarnHalos, c2cTileFills, type AssemblyView, type ChartLayout, type ScGlyph, type SeamFit, type SymbolSet, type WedgeView, type YarnColors,
 } from '@/core/chart';
 import { ProjectChart } from './ProjectChart';
-import { analyzeSymmetry, type SymmetryReport } from '@/core/symmetry';
+import { analyzeSymmetry, declaredSymmetry, type SymmetryReport } from '@/core/symmetry';
 import { useSettings } from '@/store/settings';
 import './chart.css';
 
@@ -128,7 +128,7 @@ const symCache = new WeakMap<object, SymmetryReport | null>();
 export function chartSymmetry(pattern: Pattern): SymmetryReport | null {
   if (symCache.has(pattern.graph)) return symCache.get(pattern.graph)!;
   let r: SymmetryReport | null = null;
-  try { r = analyzeSymmetry(pattern.graph); } catch { r = null; }
+  try { r = analyzeSymmetry(pattern.graph, { intended: declaredSymmetry(pattern.meta) }); } catch { r = null; }
   symCache.set(pattern.graph, r);
   return r;
 }

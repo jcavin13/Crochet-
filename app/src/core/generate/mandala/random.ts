@@ -17,6 +17,7 @@ import { prng } from '../random';
 import type { RoundParams, ShapeTarget } from '../types';
 import { MANDALA_PALETTES, paletteOf, recolourPlan } from './colors';
 import { planMandala } from './generate';
+import { composeZones } from './grammar';
 import type { MandalaColorPlan, MandalaRound, MandalaSpec } from './types';
 
 export interface MandalaConstraints {
@@ -34,6 +35,15 @@ export interface MandalaConstraints {
   double?: 'auto' | 'never' | 'always';
   target?: ShapeTarget;
   terms?: 'US' | 'UK';
+  /**
+   * Sampler version. 1 (default): the original band grammar, kept so every saved seed gives the
+   * same design. 2: the zone grammar (grammar.ts): hub, petal rings, open and solid zones
+   * alternating, one count change by ×2 or ×1.5, an edge; one colour with an accent unless a colour
+   * plan is given.
+   */
+  version?: 1 | 2;
+  /** Version 2: false = rotation only (leaning zones allowed); default drawn (mostly mirrored). */
+  mirror?: boolean;
 }
 
 const DEFAULT_PARAMS = paramSetById('worsted-4_5.0mm') ?? paramSetById(paramsFile.default_set) ?? paramsFile.sets[0];
@@ -121,9 +131,10 @@ export interface SampleOptions {
 export function randomMandala(seed: number, c: MandalaConstraints = {}, opts: SampleOptions = {}): MandalaSpec {
   const params = c.params ?? DEFAULT_PARAMS;
   let best: { spec: MandalaSpec; bad: number; miss: number } | null = null;
-  const rnd = prng((seed * 2246822519 + 7) >>> 0);
+  const v2 = c.version === 2;
+  const rnd = v2 ? prng((seed * 3266489917 + 11) >>> 0) : prng((seed * 2246822519 + 7) >>> 0);
   for (let attempt = 0; attempt < (opts.raw ? 1 : 4); attempt++) {
-    const { spec, plan } = sampleOnce(rnd, seed, c, params);
+    const { spec, plan } = v2 ? sampleZones(rnd, seed, c, params) : sampleOnce(rnd, seed, c, params);
     const bad = plan.planned.filter((p) => p.pred.cls !== (p.aim === 'cup' ? 'cup' : p.aim)).length;
     const want = c.sizeCm ?? 30;
     const miss = Math.abs(diameterCm(plan) - want) / want;
@@ -192,6 +203,36 @@ function sampleOnce(r: R, seed: number, c: MandalaConstraints, params: ParamSet)
   while (cut < layers.length && !['solid', 'ridge', 'filler'].includes(layers[cut - 1].motif)) cut++;
   layers = [...layers.slice(0, cut), ...edge];
   const spec: MandalaSpec = { ...base, rounds: layers };
+  return { spec, plan: planMandala(spec, params) };
+}
+
+/** Version 2: the zone grammar, cut at a zone boundary where the size is reached. */
+function sampleZones(r: R, seed: number, c: MandalaConstraints, params: ParamSet): { spec: MandalaSpec; plan: Plan } {
+  const syms = typeof c.symmetry === 'number' ? [c.symmetry] : c.symmetry?.length ? c.symmetry : [4, 5, 6, 8, 8, 10, 12];
+  const n = choose(r, syms);
+  const mirror = c.mirror ?? r() < 0.75;
+  const want = Math.max(8, c.sizeCm ?? 30);
+  const pal = c.paletteId ? MANDALA_PALETTES.find((p) => p.id === c.paletteId) ?? MANDALA_PALETTES[0] : choose(r, MANDALA_PALETTES);
+  const palette = paletteOf(pal.colors);
+  const colorPlan: MandalaColorPlan = c.colorPlan ?? { kind: 'single' };
+  const { blocks, edge } = composeZones(r, { n, mirror, mode: 'mandala', accent: colorPlan.kind === 'single' && palette.length > 1 });
+  const base: Omit<MandalaSpec, 'rounds'> = {
+    symmetry: n, palette, colorPlan, seed, terms: c.terms ?? 'US', target: c.target ?? { shape: 'flat' },
+    style: { lacy: 0.15, heights: ['sc', 'hdc', 'dc', 'tr'] }, mirror,
+  };
+  const hdc = params.stitches.hdc?.height ?? 8;
+  const roughRounds = Math.ceil((want * 10) / 2 / (hdc * 1.1));
+  const ends: number[] = [];
+  const draft: MandalaRound[] = [];
+  for (const b of blocks) { if (draft.length >= roughRounds + 4) break; draft.push(...b); ends.push(draft.length); }
+  const plan = planMandala({ ...base, rounds: draft }, params, { backtrack: false });
+  const edgeMm = 2 * 2 * (params.stitches.dc?.height ?? 12);
+  let cut = draft.length;
+  for (const e of ends) {
+    const k = lastPlannedOfLayer(plan, e - 1);
+    if (e >= 3 && k >= 0 && diameterCm(plan, k) * 10 >= want * 10 - edgeMm) { cut = e; break; }
+  }
+  const spec: MandalaSpec = { ...base, rounds: [...draft.slice(0, cut), ...edge] };
   return { spec, plan: planMandala(spec, params) };
 }
 

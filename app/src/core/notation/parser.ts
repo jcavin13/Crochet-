@@ -194,6 +194,9 @@ export function parse(text: string): ParseResult {
     } else if (h.key === 'shape-from') {
       if (parseShapeFrom(h.value) === undefined) add('error', 'E_SYNTAX', `shape-from must name a round, as in "shape-from: Rnd 4", but found "${h.value}".`, h.span);
       else if (!hasShape) add('warning', 'W_SHAPE', `shape-from says where the polygon starts but there is no "shape:" header — add e.g. "shape: square".`, h.span);
+    } else if (h.key === 'symmetry') {
+      // the symmetry a design declares (notation.md 1): kept in meta.extra, read by the symmetry check
+      if (!/^[CD]\d+\b/.test(h.value.trim())) add('warning', 'W_UNKNOWN_HEADER', `symmetry: must name a group, as in "symmetry: D8" (rotation and mirror) or "symmetry: C8 (rotation only)", but found "${h.value}" — kept in meta.extra.`, h.span);
     } else if (!KNOWN_HEADERS.has(h.key)) {
       add('warning', 'W_UNKNOWN_HEADER',
         `unknown header "${h.key}" — kept in meta.extra. Known headers: ${[...KNOWN_HEADERS].filter((k) => k !== 'notation').join(', ')}.`, h.span);

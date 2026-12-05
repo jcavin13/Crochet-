@@ -7,7 +7,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Badge, Button, IconButton, Select, ShapeBadge } from '@/ui';
 import {
-  MOTIFS, MOTIF_ORDER, VINTAGE_ORDER, explainRound, fixesFor, flatBudget, halveEntries, plainSentence,
+  MOTIFS, MOTIF_ORDER, VINTAGE_ORDER, ZONE_GROUPS, explainRound, fixesFor, flatBudget, halveEntries, plainSentence, regroupEntries, MAX_REPEATS,
   type GenerateResult, type GeneratedRound, type MotifId, type ParamValue, type Plan,
 } from '@/core/generate';
 import type { ParamSet } from '@/core/params';
@@ -122,6 +122,8 @@ export function LayerBuilder({ layers, spec, plan, result, params, selected, onS
                       {main?.doubled && <Badge tone="info">×2 repeats</Badge>}
                       {main?.span && main.span > 1 && <Badge tone="info">{outs.filter((r) => !r.auto).length} rounds</Badge>}
                       {MOTIFS[ly.motif].credit && <Badge tone="outline" title={`After ${MOTIFS[ly.motif].credit!.book}, ${MOTIFS[ly.motif].credit!.year}`}>{MOTIFS[ly.motif].credit!.year}</Badge>}
+                      {MOTIFS[ly.motif].zone && <Badge tone="outline" title={MOTIFS[ly.motif].after}>{MOTIFS[ly.motif].zone}</Badge>}
+                      {main?.regroupedFrom && <Badge tone="info">{main.regroupedFrom} → {main.repeats} repeats</Badge>}
                     </span>
                     <span className="dz-round__sum">
                       {main ? <>{plainSentence(main.motif, main.params, main.repeats)}{anyAuto ? <span className="dz-why"> — chosen to lie flat</span> : <span className="dz-why"> — your numbers</span>}</> : 'could not be placed'}
@@ -168,6 +170,12 @@ function LayerDetail({
   const budget = flatBudget(main.r, main.repeats, params);
   const prev = result.rounds[planIndex - 1];
   const canDouble = !!ly.double || (!!prev && i > 0 && !!halveEntries(prev.entries));
+  // the order rules of the zone grammar: from here the repeats rise ×1.5 or ×2 (or a coarser count returns)
+  const below = main.regroupedFrom ?? main.repeats / (ly.double ? 2 : 1);
+  const regroupTo = prev && i > 0 && !ly.double
+    ? [below * 1.5, below * 2, below / 2].filter((t) => Number.isInteger(t) && t >= 3 && t <= MAX_REPEATS && (t === ly.regroup || !!regroupEntries(prev.entries, below, t)))
+    : [];
+  const leaning = (id: MotifId) => !!MOTIFS[id].leans && spec.mirror !== false;
   const set = (next: Layer, label: string) => onChange(layers.map((r, j) => (j === i ? next : r)), label);
   const setParam = (key: string, v: ParamValue | undefined) => {
     const p = { ...(ly.params ?? {}) };
@@ -178,6 +186,7 @@ function LayerDetail({
     <div className="dz-params">
       <p className="dz-blurb">{m.blurb}</p>
       {creditLine(ly.motif)}
+      {m.zone && <p className="dz-zone">Zone: {m.zone.toLowerCase()} — {m.after}{m.leans && spec.mirror !== false ? ' · leans one way: turn mirror symmetry off to use it as designed' : ''}</p>}
       <div className="dz-detail__tools" role="group" aria-label={`Round ${main.number} tools`}>
         <IconButton icon="chevron-left" className="dz-up" label="Move inwards" disabled={i < 2} onClick={() => { onChange(moveLayer(layers, i, -1), 'move round'); onSelect(i - 1); }} />
         <IconButton icon="chevron-right" className="dz-down" label="Move outwards" disabled={i < 1 || i >= layers.length - 1} onClick={() => { onChange(moveLayer(layers, i, 1), 'move round'); onSelect(i + 1); }} />
@@ -193,14 +202,29 @@ function LayerDetail({
         <span className="spacer" />
         <IconButton icon="trash" label="Remove this round" disabled={i === 0 && layers.length > 1} onClick={() => { onChange(removeLayer(layers, i), 'remove round'); onSelect(null); }} />
       </div>
+      {i === 0 && (ly.motif === 'centre' || ly.motif === 'hub') && (
+        <Select label="Centre" value={ly.motif} onChange={(e) => set({ ...keepColor(ly), motif: e.target.value as MotifId, locked: false }, 'change centre')}>
+          <option value="centre">{MOTIFS.centre.label} (into a ring)</option>
+          <option value="hub">{MOTIFS.hub.label} — a zone: disc, ring with picots, ring in ring, rosette, parts, whorl</option>
+        </Select>
+      )}
       {i > 0 && (
-        <Select label={order === MOTIF_ORDER ? 'Motif' : 'Round'} value={ly.motif} onChange={(e) => set({ ...keepColor(ly), motif: e.target.value as MotifId, locked: false }, 'change motif')}>
+        <Select label={order === MOTIF_ORDER ? 'Motif' : 'Round'} value={ly.motif} onChange={(e) => set({ ...keepColor(ly), motif: e.target.value as MotifId, locked: false, ...(ly.regroup ? { regroup: ly.regroup } : {}) }, 'change motif')}>
           {order === MOTIF_ORDER ? (
             <>
               <optgroup label="Doily motifs">{order.filter((id) => id !== 'centre').map((id) => <option key={id} value={id}>{MOTIFS[id].label}</option>)}</optgroup>
               <optgroup label="Vintage techniques (1847–1915)">{VINTAGE_ORDER.map((id) => <option key={id} value={id}>{MOTIFS[id].label} — after {MOTIFS[id].credit!.book.replace(/^The /, '').split(/[:(]/)[0].trim()}</option>)}</optgroup>
             </>
-          ) : order.filter((id) => id !== 'centre').map((id) => <option key={id} value={id}>{MOTIFS[id].label}</option>)}
+          ) : <optgroup label="Mandala rounds">{order.filter((id) => id !== 'centre').map((id) => <option key={id} value={id}>{MOTIFS[id].label}</option>)}</optgroup>}
+          {ZONE_GROUPS.map((g) => (
+            <optgroup key={g.zone} label={`Zone · ${g.zone}`}>
+              {g.motifs.filter((id) => id !== 'centre' && id !== 'hub').map((id) => (
+                <option key={id} value={id} disabled={leaning(id as MotifId) && ly.motif !== id}>
+                  {MOTIFS[id as MotifId].label}{MOTIFS[id as MotifId].after ? ` — ${MOTIFS[id as MotifId].after}` : ''}{leaning(id as MotifId) ? ' (mirror off only)' : ''}
+                </option>
+              ))}
+            </optgroup>
+          ))}
         </Select>
       )}
 
@@ -257,6 +281,17 @@ function LayerDetail({
         <p className="dz-budget small"><strong>Next round:</strong> {budget.text}</p>
       </div>
 
+      {i > 0 && (regroupTo.length > 0 || ly.regroup !== undefined) && (
+        <label className="dz-regroup ui-field">
+          <span className="ui-field__label"><span>Repeats from this round</span></span>
+          <select className="ui-select" value={String(ly.regroup ?? '')} disabled={ly.locked}
+            onChange={(e) => { const v = Number(e.target.value); const { regroup: _r, ...rest } = ly; set(v ? { ...rest, regroup: v } : rest, 'regroup repeats'); }}>
+            <option value="">keep {below}</option>
+            {regroupTo.map((t) => <option key={t} value={t}>{below} → {t} ({t === below * 1.5 ? '×1.5' : t === below * 2 ? '×2' : 'a coarser count returns'})</option>)}
+          </select>
+          <span className="small muted">The zone grammar's order rules: counts rise outward by ×2 or ×1.5, and a coarse count may return. Offered where the round below re-cuts into that many identical repeats.</span>
+        </label>
+      )}
       {i > 0 && (
         <label className="dz-double" data-disabled={!canDouble}>
           <input type="checkbox" checked={!!ly.double} disabled={!canDouble} onChange={(e) => set({ ...ly, double: e.target.checked || undefined }, 'double repeats')} />

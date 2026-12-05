@@ -104,7 +104,14 @@ export type Op =
    * `tr3tog`: one stitch worked off over the next `legs` stitches (a gathered cluster, a decrease).
    * Leaves one stitch top for the next round.
    */
-  | { k: 'tog'; s: 'dc' | 'tr'; legs: number };
+  | { k: 'tog'; s: 'dc' | 'tr'; legs: number }
+  /**
+   * A closed ring made in this round and covered at once (the tatting ring, notation 3.13 "chain
+   * loops made earlier in this round"): `ch 8, sl st in same st, (3 sc, picot, 3 sc) in last ch-8 sp`.
+   * The ring is closed on the place worked last; its covering stitches count, its chain space is
+   * covered (no target of the next round).
+   */
+  | { k: 'ring'; ch: number; items: Item[] };
 
 /* ------------------------------------------------------------------ interfaces */
 
@@ -134,7 +141,9 @@ export type MotifId =
   // design elements mined from the vintage corpus, round two (vintage/elements.ts) and the crab-stitch edge
   | 'picotarch' | 'fringe' | 'shellloop' | 'wheel' | 'chainmesh' | 'crab'
   // design elements, round three (vintage/elements3.ts): corpus batch 5
-  | 'bumps' | 'raised' | 'ridges' | 'gradpoints' | 'startier';
+  | 'bumps' | 'raised' | 'ridges' | 'gradpoints' | 'startier'
+  // zone grammar (mandala/zones.ts): the zones of traditional round ornament and the dated lace books
+  | 'hub' | 'petalring' | 'rays' | 'wings' | 'trellis' | 'chequer' | 'waveband' | 'stations' | 'tatring' | 'flames';
 
 /** Where a layer's technique comes from (a vintage pattern of the corpus). */
 export interface Credit {
@@ -182,6 +191,15 @@ export interface MotifInfo {
    * solver judges it by the chain between anchors (`flatEntries`), not by every stitch.
    */
   judge?: 'pointed';
+  /**
+   * Zones of the round-ornament grammar: where the structure comes from, in words ("after traditional
+   * round ornament", "after Teneriffe Lace, Designs and Instructions, 1904"). Shown instead of a credit.
+   */
+  after?: string;
+  /** Zones of the round-ornament grammar: the zone type ("Hub", "Petal ring", …), for grouping in menus. */
+  zone?: string;
+  /** Zones that lean one way (rotation only): offered only when mirror symmetry is off. */
+  leans?: boolean;
 }
 
 /* ------------------------------------------------------------------ specs and results */
@@ -218,6 +236,13 @@ export interface RoundSpec {
   double?: boolean;
   /** Soft preferences: used when they cost little flatness (the random sampler's "character"). */
   prefer?: RoundParams;
+  /**
+   * Regroup the repeats from this round outward to this many (order rules of the zone grammar:
+   * 10 → 15, 8 → 12 → 18, or back to a coarser count, 48 → 16). Possible where the round below,
+   * read all the way round, repeats with the new period; otherwise ignored with a warning. Absent =
+   * the repeats stay (or `double`).
+   */
+  regroup?: number;
 }
 
 export interface DoilySpec {
@@ -237,6 +262,13 @@ export interface DoilySpec {
   mode?: 'doily' | 'mandala';
   /** Free text for the `notes:` header. */
   notes?: string;
+  /**
+   * Mirror symmetry by design. `false`: rotation only (leaning wings, one-way flames, whorls) — the
+   * pattern declares `symmetry: C<n>` and the symmetry check reports that as intended. `true`: the
+   * design is meant to be mirror-symmetric (`symmetry: D<n>` is declared). Absent: nothing is declared
+   * (every design made before the zone grammar).
+   */
+  mirror?: boolean;
 }
 
 export interface GeneratedRound {
@@ -276,6 +308,8 @@ export interface GeneratedRound {
   r: number;
   /** This round doubled the repeats. */
   doubled?: boolean;
+  /** This round regrouped the repeats (from this many). */
+  regroupedFrom?: number;
   /** Multi-round layers: which of the layer's rounds this is (0-based) and how many it has. */
   step?: number;
   span?: number;
