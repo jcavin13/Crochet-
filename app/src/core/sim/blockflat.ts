@@ -401,7 +401,12 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
   const pr = emb.kind === 'circle' ? pinRound(net, emb) : -1;
   const edge = emb.radii.get(pr);
   const floor = edge && edge.drawn > 0 && edge.fit > 0 ? Math.min(1, edge.fit / edge.drawn) : 1;
-  const tol = bc.compression_tol, sLo = bc.s_min * floor, sHi = bc.s_max;
+  // N25: a pin on a stitch worked into the tip of an arm (a spine or a pointed loop, laid out straight
+  // at its own length) is never drawn inside that tip's reach: below it the arms can only fit by
+  // buckling or by the centre twisting round (a soft mode of a centre of chain loops), which the pull
+  // reads as taut. The floor is the median over those pins of tip radius / pin radius.
+  const armFloor = armReachFloor(net, emb.P, c, nodes, T);
+  const tol = bc.compression_tol, sLo = Math.max(bc.s_min * floor, armFloor), sHi = bc.s_max;
   // fullness inside an edge the count rule calls flat is pressed out at the natural size, not pulled
   // out by stretching the whole piece (§7.3): within t2, a judged round other than the pinned one
   const absorbs = (r: SolveRec) => !!edge && !edge.full && r.compression[0] <= bc.t2 && r.compression[1] !== pr;
@@ -588,4 +593,29 @@ export function blockFlat(net: Network, opts: FlatBlockOptions = {}): FlatBlockR
   const job = setupFlatBlock(net, opts);
   job.run();
   return job.result()!;
+}
+
+/**
+ * N25: the arm-reach floor of the pin-out size (setupFlatBlock): over the pins whose node is worked
+ * into a node of an arm (net.spines, net.pointedLoops; or a picot on one), the median of |tip − c| / |target − c|;
+ * 0 without such pins (no floor). Port: `crolab.blocking.arm_reach_floor`.
+ */
+export function armReachFloor(net: Network, P: ArrayLike<number>, c: [number, number] | number[], nodes: number[], T: ArrayLike<number>): number {
+  const arm = new Set<number>();
+  for (const sp of net.spines) for (const x of sp.pos.keys()) arm.add(x);
+  for (const pl of net.pointedLoops) for (const x of pl.pos.keys()) arm.add(x);
+  if (!arm.size) return 0;
+  const r: number[] = [];
+  nodes.forEach((i, k) => {
+    const a = net.anchors[i]?.[0];
+    // (a picot at the tip, made on the arm's last chain, counts as the tip)
+    const tip = a !== undefined && (arm.has(a) || (net.graph.nodes[a]?.type === 'picot' && (arm.has(a - 1) || arm.has(a + 1))));
+    if (!tip || Number.isNaN(P[2 * a])) return;
+    const dt = Math.hypot(T[2 * k] - c[0], T[2 * k + 1] - c[1]);
+    if (dt > 0) r.push(Math.hypot(P[2 * a] - c[0], P[2 * a + 1] - c[1]) / dt);
+  });
+  if (!r.length) return 0;
+  r.sort((x, y) => x - y);
+  const m = r.length >> 1;
+  return r.length % 2 ? r[m] : 0.5 * (r[m - 1] + r[m]);
 }

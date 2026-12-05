@@ -40,11 +40,17 @@ function checkLayout(L: ChartLayout, label: string) {
   for (const k of ['minX', 'minY', 'maxX', 'maxY'] as const) expect(Number.isFinite(L.bounds[k])).toBe(true);
   for (const R of L.rounds) {
     if (R.first < 0) continue;
-    const course = L.nodes.slice(R.first, R.last + 1).filter((n) => n.course);
-    // monotone course coordinate in the round's working direction
-    for (let i = 1; i < course.length; i++) {
-      expect(R.dir * (course[i].s - course[i - 1].s), `${label} ${R.label}: nodes ${course[i - 1].id}→${course[i].id}`).toBeGreaterThanOrEqual(-1e-9);
+    // (a Row 1 that starts with its own foundation chain: the chain is a line of its own, checked apart)
+    const parts = R.foundation !== undefined ? [[R.first, R.foundation], [R.foundation + 1, R.last]] : [[R.first, R.last]];
+    for (const [a, b] of parts) {
+      const course = L.nodes.slice(a, b + 1).filter((n) => n.course);
+      const dir = R.foundation !== undefined && a === R.first ? Math.sign(course[course.length - 1].s - course[0].s) || 1 : R.dir;
+      // monotone course coordinate in the round's working direction
+      for (let i = 1; i < course.length; i++) {
+        expect(dir * (course[i].s - course[i - 1].s), `${label} ${R.label}: nodes ${course[i - 1].id}→${course[i].id}`).toBeGreaterThanOrEqual(-1e-9);
+      }
     }
+    const course = L.nodes.slice(R.first, R.last + 1).filter((n) => n.course);
     // a closed round fits in one turn (the join sits in the gap between the last and first stitch)
     const body = course.filter((n) => n.role !== 'join');
     if (L.mode === 'radial' && body.length > 1) {

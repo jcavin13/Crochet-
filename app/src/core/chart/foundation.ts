@@ -7,8 +7,8 @@
 import type { Graph } from '../graph';
 import type { Bounds, ChartLayout } from './types';
 
-/** Shortest run of chains taken as a foundation (a C2C tile's 3 base chains, a 5-ch edging start are not). */
-const MIN_FOUNDATION = 6;
+/** Shortest run of chains taken as a foundation (not the 3 base chains of a C2C tile). */
+const MIN_FOUNDATION = 4;
 
 /** Row 1 split into a foundation chain and the row worked into it (rounds after it shifted by one), or null. */
 export function splitInlineFoundation(g: Graph): { graph: Graph; split: number } | null {
@@ -17,8 +17,13 @@ export function splitInlineFoundation(g: Graph): { graph: Graph; split: number }
   if (!R0 || R0.kind !== 'row' || R0.first < 0) return null;
   let id = R0.first;
   while (id <= R0.last && g.nodes[id].type === 'ch' && !g.nodes[id].role) id++;
+  // (the chains skipped at the start, "dc in 5th ch from hook (skipped ch count as dc)", lie on
+  // the foundation too, up to the one that counts as the row's first stitch)
+  const plain = id;
+  while (id <= R0.last && g.nodes[id].type === 'ch' && g.nodes[id].role === 'tch' && !g.nodes[id].countsAs) id++;
+  if (id > R0.last || g.nodes[id].type !== 'ch' || !g.nodes[id].countsAs) id = plain;
   const split = id;
-  if (split - R0.first < MIN_FOUNDATION || split > R0.last) return null;
+  if (plain - R0.first < MIN_FOUNDATION || split > R0.last) return null;
   // the rest of the row is worked into those chains
   let into = false;
   for (let q = split; q <= R0.last && !into; q++) for (const a of g.nodes[q].into) if ('node' in a && a.node >= R0.first && a.node < split) { into = true; break; }
@@ -39,7 +44,7 @@ export function splitInlineFoundation(g: Graph): { graph: Graph; split: number }
 export function mergeInlineFoundation(L: ChartLayout, g: Graph): ChartLayout {
   const [F, R1, ...rest] = L.rounds;
   const b: Bounds = { minX: Math.min(F.bounds.minX, R1.bounds.minX), minY: Math.min(F.bounds.minY, R1.bounds.minY), maxX: Math.max(F.bounds.maxX, R1.bounds.maxX), maxY: Math.max(F.bounds.maxY, R1.bounds.maxY) };
-  const row1 = { ...R1, index: 0, first: F.first, r0: F.r0, bounds: b };
+  const row1 = { ...R1, index: 0, first: F.first, r0: F.r0, bounds: b, foundation: F.last };
   for (const n of L.nodes) n.round = g.nodes[n.id].round;
   for (const s of L.spaces) s.round = g.spaces[s.id]?.round ?? Math.max(0, s.round - 1);
   const shape = L.shape && 'from' in L.shape ? { ...L.shape, from: Math.max(0, L.shape.from - 1) } : L.shape;
