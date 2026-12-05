@@ -54,6 +54,9 @@ class Spine:
     picots: list[int]
     #: node -> (s, t) reference position in the spine frame (base at the origin)
     pos: dict[int, tuple[float, float]] = field(default_factory=dict)
+    #: a leaf's point (N17 tip rule): (r, sin phi, cos phi) -- the return stitch r on the last stem
+    #: chain and the stitches on that chain's other side lean in round the point by phi
+    lean: tuple | None = None
 
     @property
     def nodes(self) -> list[int]:
@@ -101,9 +104,57 @@ def find_spines(g, w, h, w_ch: float) -> list[Spine]:
             ret = sorted({r for c in stem for r in recv.get(c, [])})
             sp = Spine(base=i - 1, stem=stem, tip=tip, ret=ret, picots=[])
             _layout(g, sp, w, h, w_ch, Lc)
+            _lean_tip(g, sp, w, h, Lc)
             out.append(sp)
         i = j + 1
     return out
+
+
+def _lean_tip(g, sp: Spine, w, h, Lc) -> None:
+    """The point of a leaf (N17 tip rule): a spine whose chains a later round works into on their other
+    side, whose tip loop closes on the first return stitch r (worked into the last stem chain q), with
+    no picots and nothing worked into its tip chains. The two sides meet round the point with only the
+    tip chains (total width W) between their tops, so r -- and the stitches on q's other side -- lean
+    in: their tops stand h out from q at phi from the midrib's normal, cos phi = min(1, W / 2h), and
+    the tip chains lie on the segment from q to r's top, spaced by their rest lengths."""
+    if not sp.tip or sp.picots:
+        return
+    q = sp.stem[-1]
+    r = sp.tip[-1] + 1
+    if r not in sp.ret or not float(h[r]) > 0 or not any(a.get("node") == q for a in g.nodes[r]["into"]):
+        return
+    own = set(sp.stem) | set(sp.tip)
+    tip_set = set(sp.tip)
+    leaf = False
+    for nd in g.nodes:
+        for a in nd["into"]:
+            c = a.get("node")
+            if c is None:
+                continue
+            if c in tip_set and nd["id"] != r:
+                return   # something worked into the point: no lean
+            if a.get("part") == "base" and c in own and nd["round"] > g.nodes[c]["round"]:
+                leaf = True
+    if not leaf:
+        return
+    W = 0.0
+    for c in sp.tip:
+        W += float(w[c])
+    cos = min(1.0, W / (2.0 * float(h[r])))
+    sin = math.sqrt(1.0 - cos * cos)
+    sq = sp.pos[q][0]
+    top = (sq + float(h[r]) * sin, float(h[r]) * cos)
+    path = [q] + sp.tip + [r]
+    tot = 0.0
+    for k in range(len(path) - 1):
+        tot += Lc(path[k], path[k + 1])
+    x = 0.0
+    for k in range(1, len(path) - 1):
+        x += Lc(path[k - 1], path[k])
+        f = x / tot
+        sp.pos[path[k]] = (sq + f * (top[0] - sq), f * top[1])
+    sp.pos[r] = top
+    sp.lean = (r, sin, cos)
 
 
 def _layout(g, sp: Spine, w, h, w_ch: float, Lc) -> None:
@@ -375,7 +426,9 @@ def find_leaves(g, spines: list[Spine], w, h) -> tuple[list[Leaf], dict[int, set
             if a.get("part") == "base" and c in chain:
                 kk = chain[c]
                 sp = spines[kk]
-                if c in sp.stem:
+                if sp.lean and c == sp.stem[-1]:
+                    nx, ny = sp.lean[1], -sp.lean[2]   # leaning in round the point
+                elif c in sp.stem:
                     nx, ny = 0.0, -1.0
                 else:
                     s, t = sp.pos[c]
@@ -384,7 +437,11 @@ def find_leaves(g, spines: list[Spine], w, h) -> tuple[list[Leaf], dict[int, set
                     nx, ny = ((s - sq) / d, t / d) if d > 1e-9 else (1.0, 0.0)
             elif c in ret:
                 kk = ret[c]
-                ny = -1.0 if spines[kk].pos[c][1] < 0 else 1.0
+                ln = spines[kk].lean
+                if ln and ln[0] == c:
+                    nx, ny = ln[1], ln[2]
+                else:
+                    ny = -1.0 if spines[kk].pos[c][1] < 0 else 1.0
             elif not a.get("part") and c in base:
                 kk = base[c]
                 ny = -1.0   # the stitch the leaf stands on: beside it, on the second side

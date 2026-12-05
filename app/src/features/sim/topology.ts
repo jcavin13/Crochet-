@@ -1,6 +1,6 @@
 // Render topology of a spring network: what to draw between which particles, and colours.
 // Pure (no three.js) so the SVG fallback and the WebGL scene share it.
-import type { Network } from '@/core/sim';
+import { roundLayers, type Network } from '@/core/sim';
 import type { RoundClass } from '@/core/flatness';
 import { yarnPrev } from '@/core/project';
 
@@ -52,6 +52,14 @@ export interface Topology {
   piece: Int32Array;
   nPieces: number;
   joinNode: Uint8Array;
+  /**
+   * Layered pieces (physics.md §7.1 E2L): per round its tier, 0 for the front one (rounds worked
+   * behind start a new tier); per particle the same (space particles: their round's). nLayers 1:
+   * not layered (projects never are).
+   */
+  layer: Uint8Array;
+  particleLayer: Uint8Array;
+  nLayers: number;
 }
 
 function segs(list: { a: number; b: number; r: number; round: number; spring: number; light: number; join?: number }[]): Segments {
@@ -138,9 +146,13 @@ export function buildTopology(net: Network): Topology {
     nodeRound[i] = g.nodes[i].round;
   }
   const border = Uint8Array.from(g.rounds.map((_, r) => (net.outline?.roundKind[r] === 'border' ? 1 : 0)));
+  const lay = proj ? null : roundLayers(g);
+  const layer = Uint8Array.from(g.rounds.map((_, r) => (lay ? Math.min(255, lay.layer[r]) : 0)));
+  const particleLayer = new Uint8Array(P);
+  for (let p = 0; p < P; p++) { const r = net.particleRound[p]; particleLayer[p] = r >= 0 && r < layer.length ? layer[r] : 0; }
   return {
     nNodes: n, nParticles: P, nRounds: g.rounds.length, border, stitches: segs(stitches), yarn: segs(yarn), nodeRadius, nodeRound, wbar, picots, wch,
-    piece, nPieces: proj ? proj.pieces.length : 1, joinNode,
+    piece, nPieces: proj ? proj.pieces.length : 1, joinNode, layer, particleLayer, nLayers: lay ? lay.count : 1,
   };
 }
 
@@ -281,6 +293,16 @@ export interface ColorInputs {
   piece?: Int32Array;
   /** emphasise these nodes (a tapped join): the rest is dimmed */
   focus?: Set<number>;
+  /** layered pieces: per round its tier (Topology.layer); rounds behind the front tier are faded */
+  layer?: Uint8Array;
+}
+
+/** How far a tier behind the front one is faded towards the background (per tier, at most 0.6). */
+export const BEHIND_FADE = 0.3;
+
+function behindMix(col: RGB, round: number, c: ColorInputs): RGB {
+  const L = c.layer && c.by !== 'strain' ? c.layer[round] ?? 0 : 0;
+  return L > 0 ? mix(col, c.palette.bg, Math.min(0.6, BEHIND_FADE * L)) : col;
 }
 
 /** Distinct colours for pieces (tint by piece). */
@@ -315,7 +337,7 @@ export function roundColor(r: number, nRounds: number, p: Palette, border = fals
 
 export function segmentColor(s: Segments, k: number, nRounds: number, c: ColorInputs, yarn: boolean): RGB {
   const f = c.focus;
-  return focusMix(segmentColor0(s, k, nRounds, c, yarn), !!f && (f.has(s.a[k]) || f.has(s.b[k])), c);
+  return focusMix(behindMix(segmentColor0(s, k, nRounds, c, yarn), s.round[k], c), !!f && (f.has(s.a[k]) || f.has(s.b[k])), c);
 }
 
 function segmentColor0(s: Segments, k: number, nRounds: number, c: ColorInputs, yarn: boolean): RGB {
@@ -344,7 +366,7 @@ function segmentColor0(s: Segments, k: number, nRounds: number, c: ColorInputs, 
 }
 
 export function nodeColor(t: Topology, i: number, c: ColorInputs): RGB {
-  return focusMix(nodeColor0(t, i, c), !!c.focus?.has(i), c);
+  return focusMix(behindMix(nodeColor0(t, i, c), t.nodeRound[i], c), !!c.focus?.has(i), c);
 }
 
 function nodeColor0(t: Topology, i: number, c: ColorInputs): RGB {
@@ -358,6 +380,25 @@ function nodeColor0(t: Topology, i: number, c: ColorInputs): RGB {
     return cls === 'flat' ? p.flat : cls === 'cup' ? p.cup : cls === 'ruffle' ? p.ruffle : p.muted;
   }
   return mix(roundColor(t.nodeRound[i], t.nRounds, p, t.border[t.nodeRound[i]] === 1), p.ink, 0.12);
+}
+
+/**
+ * A blocked layered piece (E2L tiers): the tiers lie on top of each other, so each tier behind the
+ * front one is drawn `dz` (default half the mean course width) further from the viewer per tier —
+ * along −Y after `rotation`, the side away from a camera above. Display only: the solved positions,
+ * the verdict and the pins are untouched. Returns the input when the piece is not layered.
+ */
+export function tierOffset(positions: Float32Array, t: Topology, rotation: number[], dz = 0.5 * t.wbar): Float32Array {
+  if (t.nLayers <= 1) return positions;
+  const out = Float32Array.from(positions);
+  const ux = rotation[3], uy = rotation[4], uz = rotation[5];   // R maps (ux, uy, uz) to +Y
+  const P = Math.min(t.particleLayer.length, Math.floor(out.length / 3));
+  for (let p = 0; p < P; p++) {
+    const L = t.particleLayer[p];
+    if (!L) continue;
+    out[3 * p] -= L * dz * ux; out[3 * p + 1] -= L * dz * uy; out[3 * p + 2] -= L * dz * uz;
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------------------------------------

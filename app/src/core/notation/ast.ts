@@ -27,7 +27,12 @@ export type StitchSpec =
   | { kind: 'popcorn'; legs: number; base: BaseType; explicit: boolean }
   | { kind: 'picot'; chains: number }
   | { kind: 'shell'; base: BaseType; n: number; explicit: boolean }
-  | { kind: 'v' };
+  | { kind: 'v' }
+  /**
+   * Reverse single crochet / crab stitch (notation.md 3.14). `alias`: written `crab st` / `crab
+   * stitch` (printed back that way); otherwise `rsc` / `reverse sc` (UK `rdc` / `reverse dc`).
+   */
+  | { kind: 'rsc'; alias?: 'crab st' | 'crab stitch' | 'reverse' };
 
 /** A unit in a place: what kind of target is meant. */
 export type Unit =
@@ -68,8 +73,12 @@ export type Place =
   | { kind: 'next'; n?: number; unit: Unit }
   /** each [of next n] unit [around|across|to end|across to corner] */
   | { kind: 'each'; n?: number; unit: Unit; extent?: Extent }
-  /** Nth ch from hook */
-  | { kind: 'fromHook'; ordinal: number }
+  /**
+   * Nth ch from hook. `skipped`: `(skipped ch count as dc, sp)` written after it (notation.md
+   * 3.14): the chains skipped at the hook end are a counting turning chain (`type`), and with
+   * `space` also a chain space (a corner-to-corner tile).
+   */
+  | { kind: 'fromHook'; ordinal: number; skipped?: { type: BaseType; space?: boolean } }
   /** `3rd sp of it` (spec/project.md 3, explicit joins): the Nth target of that unit along the side, counted in facing order. */
   | { kind: 'nth'; n: number; unit: Unit }
   /**
@@ -149,7 +158,11 @@ export interface StitchItem {
 }
 
 export type CountsAs =
-  | { kind: 'counts'; type: BaseType; extraCh?: number; first?: boolean }
+  /**
+   * `space`: `(counts as dc, sp)` — the turning chain is also a chain space of the round, worked
+   * into by the next row (corner-to-corner tiles, notation.md 3.14).
+   */
+  | { kind: 'counts'; type: BaseType; extraCh?: number; first?: boolean; space?: boolean }
   | { kind: 'notCount' };
 
 export interface ChainItem {
@@ -187,6 +200,11 @@ export interface RingJoinItem { kind: 'ringJoin'; span: Span }
 /** mr / magic ring / magic circle */
 export interface RingItem { kind: 'ring'; span: Span }
 export interface TurnItem { kind: 'turn'; span: Span }
+/**
+ * `do not turn` / `don't turn` / `without turning` (notation.md 3.14): the round is worked
+ * without turning — allowed in a round of reverse sc (and before one); a no-op in other rounds.
+ */
+export interface NoTurnItem { kind: 'noTurn'; form: 'do not' | "don't" | 'without'; span: Span }
 /**
  * "working along the other side of the chain" (notation.md 3.9): the chain cursor turns round the
  * end of the chain just worked and runs back along its unused loops.
@@ -236,6 +254,7 @@ export type Item =
   | RingJoinItem
   | RingItem
   | TurnItem
+  | NoTurnItem
   | OtherSideItem
   | FastenItem
   | ColorItem
@@ -253,7 +272,7 @@ export interface CountPart {
 
 export type CountUnit =
   | { kind: 'st' }
-  | { kind: 'type'; type: BaseType | 'slst' | 'puff' | 'popcorn' | 'picot' | 'ch'; /** `6 ch-5 picots` (notation.md 3.13) */ chains?: number }
+  | { kind: 'type'; type: BaseType | 'rsc' | 'slst' | 'puff' | 'popcorn' | 'picot' | 'ch'; /** `6 ch-5 picots` (notation.md 3.13) */ chains?: number }
   | { kind: 'cl' }
   | { kind: 'spaces'; chains?: number }
   | { kind: 'group'; group: 'shell' | 'v' }

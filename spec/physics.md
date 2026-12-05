@@ -184,7 +184,15 @@ Rules E1–E6 (`crolab/embedding.py` docstring, normative):
   round worked into that one (where it is drawn, normal (0, −1)) — stands its height out from its
   anchors along their normals, in the leaf frame: the second side mirrors the first. A run of
   consecutive nodes worked into the same place (`3 sc in other side of next ch` round the tip) is
-  fanned, normals turned by (j − (m − 1)/2)·Δ, Δ = min(w/h, π/m). The round's other non-chain nodes
+  fanned, normals turned by (j − (m − 1)/2)·Δ, Δ = min(w/h, π/m). *The point* (tip rule, N17,
+  2026-12-05): when the leaf's tip loop closes on its first return stitch r (into the last stem chain
+  q), it has no picots and nothing is worked into its tip chains, the two sides meet round the point
+  with only the tip chains (total width W) between their tops: r and the stitches on q's other side
+  lean in by φ, cos φ = min(1, W/2h) — r's top at (s_q + h sin φ, h cos φ), their normals
+  (sin φ, ∓cos φ) — and the tip chains lie on the segment from q to r's top, spaced by their rest
+  lengths (the network's spine layout does the same, so a leaf is unstrained here; before, the two
+  sides stood square at (s_q, ±h) and the chain round the point was pulled from w to 2h: the 1888
+  mat's leaves came out blunt). The round's other non-chain nodes
   keep their radius and turn to the angle of the mean of their anchors. Its chain loops with such a
   foot are drawn straight between their feet (the course neighbours, cyclic), then loop by loop as an
   E3a taut bump to the outside of the course (right of the working direction for σ = +1), the bump
@@ -256,12 +264,25 @@ judged round course compression; stretch S(s) = the largest judged round course 
 Natural size and s*. The *pin pull* f(s) = (dE/ds)/Σ|T − c| (E the network energy of the relaxed
 state, the derivative through the pin targets: Σ_pins ∂E/∂x_p·(T_p − c)) is the mean outward force
 a pin holds; the pins are *taut* when f ≥ k_course·stiffness(ch)·`taut_strain` (the force that
-stretches a chain by taut_strain = 0.02). The natural size s_n = the smallest s in [`s_min`,
-`s_max`] at which they are taut: solve s = 1; if taut, solve s_min (taut there: s_n = s_min, bound
-"min") else bisect down; if not taut at 1, solve s_max (still not taut: s_n = 1, bound "ref") else
+stretches a chain by taut_strain = 0.02). The natural size s_n = the smallest s in [s_lo,
+`s_max`] at which they are taut, s_lo = `s_min`·min(1, ρ_fit/ρ_drawn) of the pinned round (ρ_drawn
+its E2 radius, ρ_fit its v0.4.1 flat stitch-top radius, `CircleFit.rho`, spec/flatness.md; 1 when
+the piece is not drawn on circles or the round has no fit): solve s = 1; if taut, solve s_lo (taut
+there: s_n = s_lo, bound "min") else bisect down; if not taut at 1, solve s_max (still not taut: s_n = 1, bound "ref") else
 bisect up; `search_steps` warm-started steps each. Then s* = s_n when C(s_n) ≤ `compression_tol`;
 else the smallest s in (s_n, `s_max`] with C(s) ≤ compression_tol (s_max first — still compressed:
-no s*, "will not block flat" — then `search_steps` bisection steps). needed = max(s* − 1, S(s*)).
+no s*, "will not block flat" — then `search_steps` bisection steps). *Absorbed fullness*: s* = s_n
+also when C(s_n) ≤ `t2`, the most compressed round is not the pinned round, and the pinned round's
+analytic class (v0.4.1) is neither ruffle nor "flat after blocking" — an over-full inner round inside
+a flat edge is pressed out by the pins, not pulled out by them. needed = max(s* − 1, S(s*), C(s*)
+when C(s*) > compression_tol): a pressed-out fullness counts as firm pinning ("Rnd k is N % too full —
+pinned at its natural size, the fullness is pressed out"), so the verdict lines are unchanged.
+(2026-12-05, `docs/blocking_research.md` §11: the search used to pull an over-full inner round out
+from the edge — rosette-8's Rnd 3, +20 % by the count rule, needed s 1.03 to shave its compression
+from 11 % to 10 %, which drew the scalloped edge into a straight-edged star; and lace whose flat
+stitch-top radius is smaller than the drawn one, ρ_fit/ρ_drawn 0.72–0.97, came taut below 0.85 and
+was clamped there, P7. The cups, cone, sphere and hyperbolic plane have ρ_fit = ρ_drawn — their
+s_lo stays 0.85 — and the hyperbolic plane's edge is analytically ruffle, so it is not absorbed.)
 (Before 2026-12-04 the search took the smallest s with C ≤ tol, which for nearly every piece was
 s_min = 0.85: in the plane a bulging course hides its compression, so lace was shown pinned 15 %
 inside its natural size and crumpled; `docs/blocking_research.md` §P7.) The readout states s* as a

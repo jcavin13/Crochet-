@@ -563,7 +563,9 @@ def _leaf_anchors(g, lv: dict, i: int, frames: dict, P: np.ndarray):
             kk = lv["chain"][c]
             sp = lv["spine"][kk]
             s, t = sp.pos[c]
-            if c in sp.stem:
+            if sp.lean and c == sp.stem[-1]:
+                nx, ny = sp.lean[1], -sp.lean[2]   # leaning in round the point (N17)
+            elif c in sp.stem:
                 nx, ny = 0.0, -1.0
             else:
                 sq = sp.pos[sp.stem[-1]][0]
@@ -571,8 +573,12 @@ def _leaf_anchors(g, lv: dict, i: int, frames: dict, P: np.ndarray):
                 nx, ny = ((s - sq) / h, t / h) if h > 1e-9 else (1.0, 0.0)
         elif c in lv["ret"]:
             kk = lv["ret"][c]
-            t = lv["spine"][kk].pos[c][1]
-            nx, ny = 0.0, (-1.0 if t < 0 else 1.0)
+            sp = lv["spine"][kk]
+            t = sp.pos[c][1]
+            if sp.lean and sp.lean[0] == c:
+                nx, ny = sp.lean[1], sp.lean[2]
+            else:
+                nx, ny = 0.0, (-1.0 if t < 0 else 1.0)
         elif not a.get("part") and c in lv["base"]:
             kk = lv["base"][c]
             nx, ny = 0.0, -1.0   # the stitch the leaf stands on: beside it, on the second side

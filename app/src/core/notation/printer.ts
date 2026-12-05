@@ -130,7 +130,8 @@ class Printer {
       case 'chain': {
         let s = `ch ${it.n}`;
         const c = it.countsAs;
-        if (c?.kind === 'counts') s += ` (counts as ${c.first ? 'first ' : ''}${this.n(c.type)}${c.extraCh ? `, ch ${c.extraCh}` : ''})`;
+        // `, sp`: the turning chain is also a chain space (corner-to-corner tiles, notation.md 3.14)
+        if (c?.kind === 'counts') s += ` (counts as ${c.first ? 'first ' : ''}${this.n(c.type)}${c.extraCh ? `, ch ${c.extraCh}` : ''}${c.space ? ', sp' : ''})`;
         else if (c?.kind === 'notCount') s += ' (does not count as st)';
         // the note that makes these chains a loop of the round, not a turning chain (notation.md 3.4)
         if (it.loop) s += ' (loop)';
@@ -146,6 +147,8 @@ class Printer {
         return 'mr';
       case 'turn':
         return 'turn';
+      case 'noTurn':
+        return it.form === 'without' ? 'without turning' : `${it.form} turn`;
       case 'otherSide':
         return 'working along the other side of the chain';
       case 'fasten':
@@ -192,6 +195,11 @@ class Printer {
         return s.explicit || s.n !== 5 || s.base !== 'dc' ? `${s.n}-${this.n(s.base)} shell` : 'shell';
       case 'v':
         return 'v-st';
+      case 'rsc':
+        // notation.md 3.14: `crab st` / `crab stitch` print as written; `reverse sc` / UK `reverse dc`
+        if (s.alias === 'crab st' || s.alias === 'crab stitch') return s.alias;
+        if (s.alias === 'reverse') return `reverse ${this.n('sc')}`;
+        return this.n('rsc');
     }
   }
 
@@ -233,7 +241,8 @@ class Printer {
         return s;
       }
       case 'fromHook':
-        return `${ordinal(p.ordinal)} ch from hook`;
+        // `(skipped ch count as dc, sp)`: the chains skipped at the hook end (notation.md 3.14)
+        return `${ordinal(p.ordinal)} ch from hook${p.skipped ? ` (skipped ch count as ${this.n(p.skipped.type)}${p.skipped.space ? ', sp' : ''})` : ''}`;
       case 'nth':
         return `${ordinal(p.n)} ${this.unit(p.unit, 1)}`;
       case 'last':

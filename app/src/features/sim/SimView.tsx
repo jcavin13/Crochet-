@@ -16,7 +16,7 @@ import { SegmentedControl, ShapeBadge, Slider } from '@/ui';
 import type { MetricSummary } from './protocol';
 import { flatIntended, MODE_TEXT, regionsSentence, VERDICT_WORD, type SimMode as ViewMode } from './explain';
 import { SvgView } from './SvgView';
-import { buildTopology, hexRgb, readPalette, rotationToY, strainScale, type ColorBy, type ColorInputs, type Palette } from './topology';
+import { buildTopology, tierOffset, hexRgb, readPalette, rotationToY, strainScale, type ColorBy, type ColorInputs, type Palette } from './topology';
 import { colorOf, hasColors } from '@/core/graph';
 import { roundProgressLabel } from '@/core/project';
 import { useSimulation, type SimMode } from './useSimulation';
@@ -244,7 +244,7 @@ export function SimView(props: SimViewProps) {
   const focus = useMemo(() => (focusKey ? new Set(focusKey.split(',').map(Number)) : undefined), [focusKey]);
   const colors = useMemo<ColorInputs>(() => ({
     by: colorBy, palette, strain: colorBy === 'strain' ? strain : undefined, roundClass, strainScale: sScale, border: topology?.border, yarn,
-    piece: topology?.piece, focus,
+    piece: topology?.piece, focus, layer: topology && topology.nLayers > 1 ? topology.layer : undefined,
   }), [colorBy, palette, strain, roundClass, sScale, topology, yarn, focus]);
 
   const done = !!frame?.step.done;
@@ -259,7 +259,9 @@ export function SimView(props: SimViewProps) {
   }, [phase, frame?.step.roundsGrown, frame?.step.shownRound, frame?.metric, frame?.block, frame?.converged, frame?.regions, frame?.project, error, mode, useGl, nRounds, upto, network, onStatus, sScale]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fitKey = `${network ? network.nNodes : 0}|${resetViewKey ?? ''}|${blocked}|${done ? 'done' : 'live'}|${axis.join(',')}|${elev}`;
-  const positions = frame?.positions ?? null;
+  // a blocked layered piece: the tiers behind are drawn a little below the front one (display only)
+  const solved = frame?.positions ?? null;
+  const positions = useMemo(() => (solved && blocked && topology && topology.nLayers > 1 ? tierOffset(solved, topology, rotation) : solved), [solved, blocked, topology, rotation]);
   // a piece with an outline blocks to its reference outline (core/sim createSim); draw that outline
   // legacy blocking of outline pieces and projects (when not blocked from the reference): their reference outline
   const autoPins = useMemo(() => (network && !props.pins?.length && !frame?.block?.flat ? (network.project ? projectPins(network) : outlinePins(network)) : null), [network, props.pins, frame?.block?.flat]);

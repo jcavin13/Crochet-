@@ -13,6 +13,8 @@ export type Stage = 'centre' | 'shape' | 'body' | 'edge';
 export type LayerKind =
   // centre: circle rounds with m-fold symmetry (the doily motif library)
   | 'ring' | 'band' | 'spokes' | 'wheel' | 'clusters' | 'bobbles' | 'puffs' | 'popcorns' | 'petals' | 'loops' | 'starburst' | 'flower'
+  // centre layers of several rounds (notation 3.13: worked into earlier rounds, the other side of chains)
+  | 'rose' | 'leaves'
   // shaping: circle → polygon, or a polygon straight from the ring
   | 'granny-start' | 'solid-start' | 'shape-granny' | 'shape-graded' | 'shape-pins' | 'shape-clusters'
   // polygon body

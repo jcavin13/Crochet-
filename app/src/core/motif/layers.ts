@@ -14,6 +14,7 @@
  */
 import { stitchParam, type ParamSet } from '../params';
 import { MOTIFS, anchorOps, type Candidate as DoilyCandidate, type MotifCtx } from '../generate/motifs';
+import type { Hist } from '../generate/motifkit';
 import type { Entry, Height as DHeight, Iface, Op, Plain, RoundParams, Stitch } from '../generate/types';
 import { sectorEntries as sectorEntriesOf } from '../generate/emit';
 import { MotifRound, type EngineRound, type MItem, type NodeRec, type Tok } from './engine';
@@ -103,6 +104,16 @@ export const LAYERS: Record<LayerKind, LayerInfo> = {
     params: [{ key: 'ch', label: 'Chains between', values: [1, 2, 3], format: (v) => `ch ${v}` }] },
   flower: { kind: 'flower', label: 'Flower petals', blurb: '`(sc, hdc, 3 dc, hdc, sc)` in each space — rounded petals.', stage: 'centre', circle: true, polygon: true, texture: 'petal',
     params: [{ key: 'size', label: 'Stitches per petal', values: [5, 6, 7, 8, 9], format: (v) => `${v} sts` }] },
+  rose: { kind: 'rose', label: 'Layered rose', blurb: 'Tiers of petals, each tier on loops worked behind the one before into the round under it — the Irish rose (several rounds).', stage: 'centre', circle: true, polygon: true, texture: 'petal',
+    params: [
+      { key: 'petal', label: 'Petals', values: ['fan', 'irish', 'tall', 'loops'], format: (v) => ({ fan: '(sc, dc…, sc)', irish: '(sc, hdc, dc…, hdc, sc)', tall: '(dc, tr…, dc)', loops: '(sc, ch…, sc) loops' } as Record<string, string>)[String(v)] ?? String(v) },
+      { key: 'tiers', label: 'Tiers', values: [2, 3, 4], format: (v) => `${v} tiers (${2 * Number(v)} rounds)` },
+    ] },
+  leaves: { kind: 'leaves', label: 'Leaf round', blurb: 'A ring of two-sided leaves — a chain worked back from the hook, finished up its other side next round — with their tips joined by chains (several rounds).', stage: 'centre', circle: true, polygon: true, texture: 'petal',
+    params: [
+      { key: 'tiers', label: 'Rings of leaves', values: [1, 2], format: (v) => (Number(v) === 2 ? 'two (a second ring between)' : 'one') },
+      { key: 'finish', label: 'Second side', values: ['sc', 'slst'], format: (v) => (v === 'slst' ? 'sl st down the back loops' : 'sc back down') },
+    ] },
 
   'granny-start': { kind: 'granny-start', label: 'Granny start', blurb: '`(3 dc, ch 2)` × corners in the ring — a polygon from the first round.', stage: 'shape', circle: false, polygon: true, texture: 'cluster',
     params: [H(['hdc', 'dc', 'tr']), D({ key: 'size', label: 'Stitches per group', values: [2, 3, 4] }, 3), D({ key: 'ch', label: 'Corner chains', values: [1, 2, 3], format: (v) => `ch ${v}` }, 2, 0.2), D({ key: 'ring', label: 'Ring', values: ['mr', 'chain'], format: (v) => (v === 'mr' ? 'magic ring' : 'chain ring') }, 'chain', 0.05)] },
@@ -173,6 +184,11 @@ export interface Ctx {
   rows?: boolean;
   /** The polygon's first round (no plain round there: its corners start the polygon). */
   firstPoly?: boolean;
+  /** Layers of several rounds (rose, leaves): which round of the layer, of how many. */
+  step?: number;
+  span?: number;
+  /** The rounds planned so far, for layers that work into earlier rounds. */
+  history?: Hist[];
 }
 
 export interface Cand {
@@ -226,6 +242,8 @@ function doilyFor(kind: LayerKind, iface: Iface, p: LayerParams): { motif: keyof
     case 'loops': return ring ? null : { motif: 'mesh', fixed: pick(p, ['ch']) };
     case 'starburst': return ring ? null : { motif: 'clusters', fixed: { legs: iface.kind === 'solid' ? 2 : 3, base: 'dc', ...pick(p, ['ch']) } };
     case 'flower': return iface.kind === 'lace' ? { motif: 'fans', fixed: { form: 'scallop', ...pick(p, ['size']), ch: 0 } } : null;
+    case 'rose': return ring ? null : { motif: 'rose', fixed: pick(p, ['petal', 'tiers', 'back', 'gap']) };
+    case 'leaves': return ring ? null : { motif: 'leaves', fixed: pick(p, ['tiers', 'finish', 'ch', 'shape', 'join']) };
     case 'edge': return ring ? null : { motif: 'filler', fixed: pick(p, ['st']) };
     case 'edge-picot': return ring ? null : { motif: 'picot', fixed: {} };
     case 'edge-shell': return ring ? null : { motif: 'fans', fixed: { form: 'shell' } };
@@ -233,6 +251,12 @@ function doilyFor(kind: LayerKind, iface: Iface, p: LayerParams): { motif: keyof
   }
 }
 const pick = (p: LayerParams, keys: string[]): RoundParams => Object.fromEntries(Object.entries(p).filter(([k]) => keys.includes(k)));
+
+/** Multi-round layers: the doily context's step, span and history. */
+export const doilySteps = (ctx: Ctx): Partial<MotifCtx> => (ctx.span ? { step: ctx.step ?? 0, span: ctx.span, history: ctx.history } : {});
+
+/** Layer kinds made of several rounds (one planned step each). */
+export const MULTI_ROUND: Partial<Record<LayerKind, 'rose' | 'leaves'>> = { rose: 'rose', leaves: 'leaves' };
 
 /** Interface of a circle list for the doily library: one sector's entries. */
 export function sectorIface(list: Tok[], m: number): Iface {
@@ -300,7 +324,7 @@ export function centreCandidates(kind: LayerKind, ctx: Ctx, fixed: LayerParams):
   const iface = sectorIface(ctx.prev, ctx.m);
   const d = doilyFor(kind, iface, fixed);
   if (!d) return [];
-  const dctx: MotifCtx = { prev: iface, repeats: ctx.m, index: ctx.index, heights: ctx.heights as DHeight[], lacy: ctx.lacy, params: ctx.P };
+  const dctx: MotifCtx = { prev: iface, repeats: ctx.m, index: ctx.index, heights: ctx.heights as DHeight[], lacy: ctx.lacy, params: ctx.P, ...doilySteps(ctx) };
   let cands: DoilyCandidate[];
   if (d.custom === 'popcorn') {
     cands = [];

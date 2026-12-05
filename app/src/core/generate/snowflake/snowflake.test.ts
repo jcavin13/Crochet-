@@ -4,7 +4,7 @@ import { estimateYarn } from '../../yarn';
 import { paramSetById } from '../../params';
 import { analyzeSymmetry } from '../../symmetry';
 import {
-  generateSnowflake, randomSnowflake, mutateSnowflake, snowflakeVariations, SNOWFLAKE_PRESETS, snowflakeTemplateSvg, branchPairs, snowflakePins,
+  generateSnowflake, randomSnowflake, mutateSnowflake, snowflakeVariations, SNOWFLAKE_PRESETS, snowflakeTemplateSvg, branchPairs, snowflakePins, SNOWFLAKE_BRANCH_PRESETS,
   type SnowflakeResult, type SnowflakeSpec, type TipStyle, type SnowCentreStyle, type SnowBodyMotif, type MinorStyle,
 } from './index';
 
@@ -120,7 +120,7 @@ describe('every arm motif × centre × body', () => {
 
 describe('snowflake generator details', () => {
   it('presets compile, lie flat in the body and block to a crisp star', () => {
-    for (const p of SNOWFLAKE_PRESETS) {
+    for (const p of [...SNOWFLAKE_PRESETS, ...SNOWFLAKE_BRANCH_PRESETS]) {
       const r = generateSnowflake(p.spec, THREAD);
       expectValid(r, p.id);
       expect(r.check.ok, `${p.id}: ${r.check.summary}`).toBe(true);
@@ -201,7 +201,7 @@ describe('snowflake generator details', () => {
 });
 
 describe('real side branches and tips joined by an outer round (notation 3.13)', () => {
-  const preset = (id: string) => SNOWFLAKE_PRESETS.find((p) => p.id === id)!.spec;
+  const preset = (id: string) => [...SNOWFLAKE_PRESETS, ...SNOWFLAKE_BRANCH_PRESETS].find((p) => p.id === id)!.spec;
   const strip = (x: SnowflakeResult) => x.pattern!.graph.nodes.map((nd) => `${nd.type}:${JSON.stringify(nd.into)}`).join(' ');
 
   it('chain branches: worked back from the hook, then on down the spine; every branch tip pinned', () => {
