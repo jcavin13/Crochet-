@@ -72,7 +72,7 @@ threshold moved), same style: measure from what the stitches are worked into; po
 | class | rounds (v0.4 verdict) | what was wrong | v0.4.1 rule (spec/flatness.md) |
 |---|---|---|---|
 | leaves made in two rounds | kerzman-leaf Rnd 5, 7 (+284 %, +257 % ruffle); white-mat Rnd 4, 6 (+72 %) | the leaf's second side, worked along the other side of the point chain (`part: "base"`) and on the first side's stitch tops, was counted as course | R5: two or more stitches of a round on one point (its chain's other side, or its stitches' tops) are part of the point — radial, flat by construction. Also point-star Rnd 4 (+23 % ruffle) and cone-star Rnd 4 (after blocking), rounds worked up one side of each point and down the other |
-| joining at the tips | kerzman-leaf Rnd 9 (+104 % ruffle) | Rnd 8 (one sc in each leaf's tip chain) took its base from the leaves' feet, so every later round sat 18 mm too far in | R5: one stitch on a point is on the course, out where it is worked into the point (chain i of a run at ρ + (i − ½)·w_ch of the round that made it) |
+| joining at the tips | kerzman-leaf Rnd 9 (+104 % ruffle) | Rnd 8 (one sc at each leaf's tip) took its base from the leaves' feet, so every later round sat 18 mm too far in | R5: one stitch on a point is on the course, out where it is worked into the point (chain i of a run at ρ + (i − ½)·w_ch of the round that made it) |
 | single chains of a ring | antimacassar Rnd 2 (+35 % ruffle) | Rnd 1, "(tr, ch 1, tr, ch 1) in each ch of the ring", read as points (stitches worked back along a chain of their own round): radius ≈ 0, so Rnd 2 was judged at the centre | R2/R5: a chain of a ring is the ring (a counting turning chain is a stitch, not a point either) |
 | stitches on single chains of a loop | white-wheel Rnd 5 (+42 %), antimacassar Rnd 8 (+40 %), point-star Rnd 2 (+60 %) | "dc in each ch of next ch-7 sp": the stitches sit on the chain exactly as when worked into the space, but could not pack | R3: packing (`pack_min`) for stitches worked into one chain of a chain space or ring |
 | picots | antimacassar Rnd 7 (would cup at −14 % once Rnd 1 is right) | a stitch worked into a picot was placed at its round's loop apex | R1: a picot sits at its round's stitch tops |
@@ -86,6 +86,19 @@ blocking" → "flat"; kerzman-leaf Rnd 11 "flat (loose)" → "flat"); the 126 ot
 7 fixtures' golden files unchanged; the margins below unchanged. The lab mirror
 (`lab/src/crolab/flatness.py`) agrees with the TypeScript on every round of all 53 circle-rule
 corpus and fixture files (class, e_min, e_max, e, ρ, r to 1e-6).
+
+**Follow-up (notation 3.13: slip stitches and gaps as targets; same constants, no verdict moved).**
+Kerzman's leaf rosette Rnd 8 now reads as printed, "1 s.c. in the cl.ch.st. which has been worked in
+the point" = `sc in next sl st of Rnd 5` / `of Rnd 7`. A slip stitch worked onto a point (into one
+of its chains, either side, or on one of its stitches) takes the place of what it is worked into
+(R5), so that round is still out at the leaf tips (base 31.2 mm, as with the point-chain anchor it
+replaces; without the rule 15.8 mm, at the leaves' feet). A stitch between two stitches
+(`{node: a, between: b}`) sits midway between them (R1: on their round's outline; on a point only
+when both are on it; following a scallop when either is a top inside it). Checked over every corpus
+and fixture file: no per-round verdict changed; the only numeric change is priscilla-irish-16
+Rnd 6–13 (Rnd 6 "sc between 5th and 6th dc" now follows the fan its 6th dc is inside: e +106.4 % →
++103.5 %, still "flat (loose loops)", later rounds within 0.01 %). trtr and qtr take their heights
+and widths from the shared table (tall_star example: app and lab agree).
 
 ## Margins (v0.4, calibration set)
 

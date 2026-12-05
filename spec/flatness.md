@@ -93,7 +93,12 @@ bands, and they are not verdicts. What v0.4 changes is `class`, `eMin`, `eMax`, 
   ("tr in 2nd ch of ring"), at the ring's radius. *v0.4.1:* a **picot** at its round's stitch-top
   radius (ρ of that round): a picot is a small loop closed at the top of the stitches, and a
   stitch worked through it sits there, not out on the round's chain loops (`loop4`). A stitch
-  joining a **point** sits out on the point (R5). The round's base is the mean over its stitches; ρ = base + h̄, need = 2πρ.
+  joining a **point** sits out on the point (R5). A stitch worked **between two stitches**
+  (`{node: a, between: b}`, notation.md 3.13) sits midway between them: on the outline of their round,
+  as a stitch into a would; on a point only when a and b are both on it, at the mean of their places;
+  following a scallop (R4) when either of them is a top inside it. Heights and widths of all stitch
+  types (trtr and qtr included) come from the shared table (`spec/stitch_params.json`).
+  The round's base is the mean over its stitches; ρ = base + h̄, need = 2πρ.
   A loop of chain length L over a gap d holds one stitch at the apex of a V (½√(L² − d²), the
   v0.3 rise); m ≥ 2 stitches spread along it hold it as a circular arc and sit at their mean
   height on that arc (`loopRise(L, d, m)` — docs/flatness_radius_note.md: 5 stitches on a ch-7
@@ -135,8 +140,12 @@ bands, and they are not verdicts. What v0.4 changes is `class`, `eMin`, `eMax`, 
   stitches** are part of the point when the round puts two or more on it — the second half of a
   leaf made in two rounds (Kerzman's leaf rosette Rnd 5/7, White's mat Rnd 4/6) or a round worked
   up one side of a point and down the other (Beeton's point star and cone star Rnd 4): radial, flat
-  by construction. **One** stitch on a point (a sc in each leaf's tip chain, Kerzman Rnd 8) joins it:
-  it is on the course, with its base out where it is worked into the point.
+  by construction. **One** stitch on a point (a sc in each leaf's tip, Kerzman Rnd 8) joins it:
+  it is on the course, with its base out where it is worked into the point. A **slip stitch** worked
+  onto a point (into one of its chains, either side, or on one of its stitches — the slip stitch at a
+  leaf's tip) takes the place of what it is worked into, so a later stitch worked into that slip
+  stitch ("1 s.c. in the cl.ch.st. which has been worked in the point", `sc in next sl st of Rnd 5`)
+  is out on the point too.
 * **R6 — three outcomes.** `cup` if e_max < −tol (unchanged; no blocking band on the cup side —
   the teaching basket's Rnd 7 at −14 % and the sphere's Rnd 6 at −16 % must stay cups). On the
   full side: e_min ≤ tol **flat**; tol < e_min ≤ `block_tol` **flat after blocking**

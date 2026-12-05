@@ -103,6 +103,9 @@ class Embedding:
     centre: tuple            # (x, y): the piece's centre (origin for circular pieces)
     kind: str                # "circle" | "outline" | "project"
     filled: list = field(default_factory=list)   # particles placed by the harmonic fill (E5)
+    # circular pieces: round -> (drawn radius R0, the count rule's v0.4.1 flat radius fit.rho or nan,
+    # over-full by the count rule: ruffle or flat only after blocking) — the §7.3 pin-out floor reads them
+    radii: dict = field(default_factory=dict)
 
 
 def travel_nodes(g) -> set:
@@ -182,6 +185,7 @@ def reference_embedding(net: Network, upto_round: int | None = None) -> Embeddin
     placed = np.zeros(N, bool)
     kind = "circle"
     centre = (0.0, 0.0)
+    radii: dict = {}
     if getattr(net, "project", None) is not None:
         kind = "project"
         pr = net.project
@@ -204,7 +208,7 @@ def reference_embedding(net: Network, upto_round: int | None = None) -> Embeddin
                 P[i] = (o.qx[i], o.qy[i])
                 placed[i] = True
     else:
-        _circle_layout(net, inc, P, placed)
+        _circle_layout(net, inc, P, placed, radii)
         for p in net.virtual_space:
             if inc[p]:
                 P[p] = (0.0, 0.0)
@@ -214,10 +218,10 @@ def reference_embedding(net: Network, upto_round: int | None = None) -> Embeddin
         real = [i for i in range(n) if inc[i] and not np.isnan(P[i, 0])]
         if real:
             centre = (float(np.mean(P[real, 0])), float(np.mean(P[real, 1])))
-    return Embedding(P=P, centre=centre, kind=kind, filled=filled)
+    return Embedding(P=P, centre=centre, kind=kind, filled=filled, radii=radii)
 
 
-def _circle_layout(net: Network, inc: np.ndarray, P: np.ndarray, placed: np.ndarray) -> None:
+def _circle_layout(net: Network, inc: np.ndarray, P: np.ndarray, placed: np.ndarray, radii: dict) -> None:
     g, n, cg = net.graph, net.n_nodes, net.course
     rows = _flatness_rows(net)
     w_ch = float(net.params.width("ch"))
@@ -283,6 +287,12 @@ def _circle_layout(net: Network, inc: np.ndarray, P: np.ndarray, placed: np.ndar
                     shift[layer[key[1]]] = rho(key[1]) - R0
         if not (C > 0 and R0 > 0):
             continue
+        if key[0] == "round":
+            # the radius the round is drawn at, and the count rule's (v0.4.1) flat radius of it (§7.3 floor)
+            row = rows.get(key[1])
+            fit = row.get("fit") if row is not None else None
+            radii[key[1]] = (R0, float(fit["rho"]) if fit else math.nan,
+                             bool(row is not None and (row["class"] == "ruffle" or row.get("after_blocking"))))
         # E4b: a round's leaves stand on their bases, they take no room on its circle
         u_of = _leaf_course(net, leaves, nodes) if key[0] == "round" and leaves["spine"] else (lambda i: float(cg.u[i]))
         # E2 orientation from the anchors in other courses

@@ -127,7 +127,9 @@ def _mean(xs) -> float:
 def _anchor_id(a: dict) -> str:
     if "space" in a:
         return f"s{a['space']}"
-    return f"n{a['node']}:{a['part']}" if a.get("part") else f"n{a['node']}"
+    if a.get("part"):
+        return f"n{a['node']}:{a['part']}"
+    return f"n{a['node']}~{a['between']}" if a.get("between") is not None else f"n{a['node']}"
 
 
 class _Outline:
@@ -285,6 +287,9 @@ class _CircleFit:
                 continue
             if (a.get("part") != "base") if t["type"] == "ch" else bool(a.get("part")):
                 continue
+            # a stitch between two stitches is on the point only when both are on it
+            if a.get("between") is not None and self.point_of.get(a["between"]) != self.point_of[t["id"]]:
+                continue
             on_point[i] = t["id"]
             key = self.point_of[t["id"]]
             per_point[key] = per_point.get(key, 0) + 1
@@ -375,7 +380,8 @@ class _CircleFit:
                 if t["round"] == ri:
                     continue
                 if i in on_point:
-                    bases.append(self.point_r[t["id"]])
+                    bt = a.get("between")
+                    bases.append(self.point_r[t["id"]] if bt is None else (self.point_r[t["id"]] + self.point_r[bt]) / 2)
                     continue
                 if t["id"] in self.ring_of_chain and not a.get("part"):
                     bases.append(len(spaces[self.ring_of_chain[t["id"]]]["chains"]) * wch / TAU)
@@ -395,7 +401,11 @@ class _CircleFit:
                 if o is not None:
                     bases.append(o.Rc)
                     on_tops[t["round"]] = on_tops.get(t["round"], 0) + 1
-                    f = self.fan_tops.get(t["round"], {}).get(t["id"])
+                    # a stitch between two stitches follows a fan when either of them is inside it
+                    ft = self.fan_tops.get(t["round"], {})
+                    f = ft.get(t["id"])
+                    if f is None and a.get("between") is not None:
+                        f = ft.get(a["between"])
                     if f is not None:
                         followed.setdefault(t["round"], set()).add(f)
             base = _mean(bases) if bases else self.loop_prev
@@ -493,6 +503,17 @@ class _CircleFit:
                 a = first(i)["node"]
                 if a in self.point_of:
                     self.point_of[i], self.point_r[i] = self.point_of[a], self.point_r[a]
+        # R5 (v0.4.1) a slip stitch worked onto a point (into one of its chains, either side, or on one
+        # of its stitches) takes the place of what it is worked into
+        R = g.rounds[ri]
+        for nid in range(R["first"], R["last"] + 1) if R["first"] >= 0 else ():
+            a = first(nid) if nodes[nid]["type"] == "slst" else None
+            if a is None or "node" not in a or a.get("between") is not None or a["node"] not in self.point_of:
+                continue
+            part = a.get("part")
+            if (part and part != "base") if nodes[a["node"]]["type"] == "ch" else bool(part):
+                continue
+            self.point_of[nid], self.point_r[nid] = self.point_of[a["node"]], self.point_r[a["node"]]
         if pack_w > 0 and c > need_max * (1 + tol) and c_min / need_max - 1 <= tol_b:
             self.packed_tops.add(ri)
         L = _mean(Ls) if own else 0.0

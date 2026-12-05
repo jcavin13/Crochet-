@@ -56,6 +56,11 @@
      "height": 35.75,
      "stiffness": 0.4
     },
+    "rsc": {
+     "width": 6.5,
+     "height": 6.175,
+     "stiffness": 1.0
+    },
     "puff": {
      "width": 7.8,
      "height": 9.1,
@@ -125,6 +130,11 @@
      "width": 5.0,
      "height": 27.5,
      "stiffness": 0.4
+    },
+    "rsc": {
+     "width": 5.0,
+     "height": 4.75,
+     "stiffness": 1.0
     },
     "puff": {
      "width": 6.0,
@@ -196,6 +206,11 @@
      "height": 19.8,
      "stiffness": 0.4
     },
+    "rsc": {
+     "width": 3.6,
+     "height": 3.42,
+     "stiffness": 1.0
+    },
     "puff": {
      "width": 4.32,
      "height": 5.04,
@@ -265,6 +280,11 @@
      "width": 2.4,
      "height": 13.2,
      "stiffness": 0.4
+    },
+    "rsc": {
+     "width": 2.4,
+     "height": 2.28,
+     "stiffness": 1.0
     },
     "puff": {
      "width": 2.88,

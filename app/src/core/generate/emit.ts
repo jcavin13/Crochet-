@@ -60,7 +60,7 @@ export function entryOf(s: Stitch): Entry {
 /** The targets one sector leaves for the next round (notation.md 3.3/3.4). */
 export function sectorEntries(ops: Op[]): Entry[] {
   const out: Entry[] = [];
-  let chainRun = false;
+  let chainRun = false, picotOnRun = false;
   const pushCh = (n: number) => {
     const last = out[out.length - 1];
     if (chainRun && last?.kind === 'sp') last.len += n;
@@ -72,13 +72,15 @@ export function sectorEntries(ops: Op[]): Entry[] {
       if (it.k === 'st') { for (let i = 0; i < it.n; i++) out.push(entryOf(it.s)); chainRun = false; }
       else if (it.k === 'ch') pushCh(it.n);
       else if (it.k === 'hook') {
-        if (chainRun && out[out.length - 1]?.kind === 'sp') out.pop();
-        chainRun = false;
+        // the chains under a picot (`ch 9, ch-3 picot, sl st in 2nd ch from hook`) are hook-addressed too
+        if ((chainRun || picotOnRun) && out[out.length - 1]?.kind === 'sp') out.pop();
+        chainRun = false; picotOnRun = false;
         if (it.s.t !== 'slst') out.push(entryOf(it.s));
       } else if (it.k === 'along') {
-        chainRun = false;
+        chainRun = false; picotOnRun = false;
         if (it.s.t !== 'slst') for (let i = 0; i < it.count; i++) out.push(entryOf(it.s as Stitch));
-      } else chainRun = false; // picot interrupts a chain run
+      } else { picotOnRun = picotOnRun || chainRun; chainRun = false; } // picot interrupts a chain run
+      if (it.k === 'st' || it.k === 'ch') picotOnRun = false;
     }
   };
   const pushOther = (s: HookStitch, count: number) => {

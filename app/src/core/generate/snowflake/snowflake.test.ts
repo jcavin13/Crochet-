@@ -4,7 +4,7 @@ import { estimateYarn } from '../../yarn';
 import { paramSetById } from '../../params';
 import { analyzeSymmetry } from '../../symmetry';
 import {
-  generateSnowflake, randomSnowflake, mutateSnowflake, snowflakeVariations, SNOWFLAKE_PRESETS, snowflakeTemplateSvg, branchPairs,
+  generateSnowflake, randomSnowflake, mutateSnowflake, snowflakeVariations, SNOWFLAKE_PRESETS, snowflakeTemplateSvg, branchPairs, snowflakePins,
   type SnowflakeResult, type SnowflakeSpec, type TipStyle, type SnowCentreStyle, type SnowBodyMotif, type MinorStyle,
 } from './index';
 
@@ -30,7 +30,7 @@ function expectValid(r: SnowflakeResult, where: string, { bodyFlat = true } = {}
   });
   const sym = analyzeSymmetry(g);
   if (sym.applicable) { expect(sym.order % n, `${where} symmetry ${sym.group}`).toBe(0); symChecked++; }
-  if (bodyFlat) for (const x of r.rounds.filter((x) => x.kind !== 'arms')) expect(x.class, `${where} ${x.message}`).toBe('flat');
+  if (bodyFlat) for (const x of r.rounds.filter((x) => x.kind !== 'arms' && x.kind !== 'frame')) expect(x.class, `${where} ${x.message}`).toBe('flat');
   expect(r.rounds[r.rounds.length - 1].class).toBe('pointed');
   // blocked outline numbers are sane
   expect(r.shape.tipR).toBeGreaterThan(r.shape.valleyR);
@@ -62,7 +62,7 @@ describe('snowflake property test: seeds × points × styles', () => {
         expect(r.text).toContain(`(seed ${seed}, ${points} points)`);
         stats.total++;
         if (r.check.ok) stats.crisp++;
-        const body = r.rounds.filter((x) => x.kind !== 'arms');
+        const body = r.rounds.filter((x) => x.kind !== 'arms' && x.kind !== 'frame');
         stats.bodyRounds += body.length; stats.flatBody += body.filter((x) => x.class === 'flat').length;
         if (params === THREAD) { stats.sizes.push(r.stats.diameterMm / 10); if (r.stats.diameterMm >= 60 && r.stats.diameterMm <= 100) stats.inSize++; }
         // the template: n guide lines, one pin mark per predicted pin
@@ -105,7 +105,7 @@ describe('every arm motif × centre × body', () => {
           const r = generateSnowflake(spec, THREAD);
           expectValid(r, `${tip} ${centre} ${body} n=${points}`, { bodyFlat: false });
           total++;
-          if (r.rounds.filter((x) => x.kind !== 'arms').every((x) => x.class === 'flat')) flat++;
+          if (r.rounds.filter((x) => x.kind !== 'arms' && x.kind !== 'frame').every((x) => x.class === 'flat')) flat++;
           if (r.check.ok) crisp++;
         }
       }));
@@ -198,4 +198,85 @@ describe('snowflake generator details', () => {
     expect(r.stats.threadG).toBeCloseTo(est.net.grams!, 9);
     expect(r.check.summary).toMatch(/^Blocks to a crisp star: tip radius \d+\.\d cm, valley radius \d+\.\d cm, .* clear each other by/);
   });
+});
+
+describe('real side branches and tips joined by an outer round (notation 3.13)', () => {
+  const preset = (id: string) => SNOWFLAKE_PRESETS.find((p) => p.id === id)!.spec;
+  const strip = (x: SnowflakeResult) => x.pattern!.graph.nodes.map((nd) => `${nd.type}:${JSON.stringify(nd.into)}`).join(' ');
+
+  it('chain branches: worked back from the hook, then on down the spine; every branch tip pinned', () => {
+    const r = generateSnowflake(preset('branched'), THREAD);
+    expectValid(r, 'branched');
+    const arm = r.rounds[r.rounds.length - 1].text;
+    // two pairs: ch 4, sc back along 3 — twice — then the spine goes on in sl st
+    expect(arm).toMatch(/sl st in next 4 ch, (ch 4, sc in 2nd ch from hook, sc in next 2 ch, ){2}sl st in next 4 ch, (ch 4, sc in 2nd ch from hook, sc in next 2 ch, ){2}sl st in next 3 ch, sc\) in/);
+    expect(r.shape.anchorPins[0].branches.length).toBe(4);
+    expect(r.shape.pins.filter((p) => p.kind === 'branch').length).toBe(6 * 4);
+    const pins = snowflakePins(r);
+    expect(pins.length).toBe(r.shape.pins.length);
+    expect(pins.filter((p) => p.kind === 'branch').length).toBe(24);
+    // a branch pin is the far chain of its branch
+    const g = r.pattern!.graph;
+    for (const p of pins.filter((x) => x.kind === 'branch')) expect(g.nodes[p.node].type).toBe('ch');
+    expect(r.check.ok, r.check.summary).toBe(true);
+  });
+
+  it('tips joined: the tip is a real picot, the next round works into it (arms not on the last round)', () => {
+    const r = generateSnowflake(preset('framed'), THREAD);
+    expectValid(r, 'framed');
+    expect(r.rounds.map((x) => x.kind)).toEqual(['centre', 'body', 'arms', 'frame']);
+    expect(r.rounds[2].text).toMatch(/\(sc, ch 10, picot, sl st in 2nd ch from hook, sl st in next \d+ ch, ch 4, sc in 2nd ch from hook/);
+    expect(r.rounds[2].text).not.toMatch(/fasten off/);
+    expect(r.rounds[3].text).toMatch(/^Rnd 4: \*sc in next picot, ch \d+\* x6, join, fasten off\. \(6 sc, 6 ch-\d+ sps\)$/);
+    expect(r.shape.armRound).toBe(2);
+    expect(r.shape.frame?.length).toBe(6);
+    const pins = snowflakePins(r);
+    expect(pins.length).toBe(r.shape.pins.length);
+    expect(pins.filter((p) => p.kind === 'tip').every((p) => r.pattern!.graph.nodes[p.node].round === 2)).toBe(true);
+    const f = r.check.items.find((i) => i.id === 'frame')!;
+    expect(f.ok, f.text).toBe(true);
+    expect(snowflakeTemplateSvg(r).match(/class="frame"/g)?.length).toBe(6);
+  });
+
+  it('every tip that can be a picot can be joined; the outer round skips branch and minor picots', () => {
+    for (const tip of ['picot', 'trefoil', 'spike', 'loop'] as TipStyle[]) for (const points of [6, 8]) for (const minor of ['none', 'picot', 'trefoil'] as MinorStyle[]) {
+      const spec: SnowflakeSpec = {
+        points, centre: { style: 'spoked' }, body: [{ motif: 'hexagon' }, { motif: 'major-minor' }],
+        arm: { length: 10, branches: 1, picot: 3, tip, back: 'slst' }, minor: { style: minor, length: 3, picot: 3 }, valley: { depth: 'medium', anchor: false }, outer: {},
+      };
+      const r = generateSnowflake(spec, THREAD);
+      expectValid(r, `${tip} ${minor} n=${points}`, { bodyFlat: false });
+      const last = r.rounds[r.rounds.length - 1];
+      expect(last.kind).toBe('frame');
+      expect(last.text.match(/sc in next picot/g)?.length, last.text).toBe(1);
+      expect(last.stitches).toBe(points);
+      expect(snowflakePins(r).length, `${tip} ${minor} n=${points}`).toBe(r.shape.pins.length);
+    }
+  }, 60_000);
+
+  it('bobble tips have no picot: the outer round is left out with a warning', () => {
+    const r = generateSnowflake({ ...preset('bold-star'), outer: {} }, THREAD);
+    expect(r.rounds.some((x) => x.kind === 'frame')).toBe(false);
+    expect(r.warnings.join(' ')).toMatch(/Bobble tips have no picot/);
+    expect(r.text).toBe(generateSnowflake(preset('bold-star'), THREAD).text);
+  });
+
+  it('chain branches × tips × minor points, with and without the outer round: valid, deterministic, UK = US', () => {
+    for (const tip of ['picot', 'trefoil', 'spike', 'bobble'] as TipStyle[]) for (const outer of [false, true]) for (const graded of [false, true]) {
+      const spec: SnowflakeSpec = {
+        points: 6, centre: { style: 'ring' }, body: [{ motif: 'hexagon' }],
+        arm: { length: 13, branches: graded ? 3 : 2, picot: 3, tip, back: graded ? 'sc' : 'slst', branchForm: 'chain', graded },
+        minor: { style: graded ? 'picot' : 'none', length: 3, picot: 3 }, valley: { depth: 'deep', anchor: false }, ...(outer ? { outer: {} } : {}),
+      };
+      const r = generateSnowflake(spec, THREAD);
+      expectValid(r, `${tip} outer=${outer} graded=${graded}`, { bodyFlat: false });
+      expect(generateSnowflake(spec, THREAD).text).toBe(r.text);
+      expect(r.text).toMatch(/ch \d+, sc in 2nd ch from hook/);
+      expect(r.shape.pins.filter((p) => p.kind === 'branch').length).toBe(6 * (2 * branchPairs(spec.arm) + (tip === 'trefoil' && !(outer) ? 2 : 0)));
+      expect(snowflakePins(r).length).toBe(r.shape.pins.length);
+      const uk = generateSnowflake({ ...spec, terms: 'UK' }, THREAD);
+      expectValid(uk, 'UK');
+      expect(strip(uk)).toBe(strip(r));
+    }
+  }, 60_000);
 });

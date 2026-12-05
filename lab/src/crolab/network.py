@@ -445,6 +445,8 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
                 L = max(h[i], ring_len.get(p, 0.0))
             elif leaf_leg(i, p):
                 L = h[i]   # N17: it stands on the chain / the stitch
+            elif metric and p < n and chsp_chain[p] and g.counts_as_stitch(i):
+                L = h[i]   # N18: a stitch worked into a chain loop stands on its chain
             else:
                 L = ref.cell(i, p, h[i]) if (metric and ref.has(i, p)) else h[i]
             gen.append((i, p, L, kw * s_wale[i], WALE))

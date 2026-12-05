@@ -27,6 +27,14 @@ export interface ArmSpec {
   back: 'slst' | 'sc';
   /** Branch picots grow by one chain each pair towards the centre (fern look). */
   graded?: boolean;
+  /**
+   * What each side branch is: a picot (default) or a real branch of chain worked back from the hook
+   * (`ch 4, sc in 2nd ch from hook, sc in next 2 ch`), after which the arm goes on down its spine
+   * (notation 3.13, spine return).
+   */
+  branchForm?: 'picot' | 'chain';
+  /** Chain branches: stitches along each branch, 2–8 (default about a third of the spine). */
+  branchLen?: number;
 }
 
 export interface MinorSpec {
@@ -54,6 +62,12 @@ export interface SnowflakeSpec {
   arm: ArmSpec;
   minor: MinorSpec;
   valley: ValleySpec;
+  /**
+   * An outer round joining the arm tips: each tip is made a real picot (`ch 9, ch-3 picot, sl st in
+   * 2nd ch from hook, …`) and the next round is `sc in next picot, ch k` around, k sized from the
+   * blocked tip-to-tip gap (or fixed by `chains`). The arms are then not on the last round.
+   */
+  outer?: { chains?: number };
   title?: string;
   seed?: number;
   terms?: 'US' | 'UK';
@@ -64,7 +78,7 @@ export interface SnowflakeSpec {
 export type SlotRole = 'point' | 'minor' | 'valley';
 
 export interface SnowPlannedRound {
-  kind: 'centre' | 'body' | 'arms';
+  kind: 'centre' | 'body' | 'arms' | 'frame';
   name: string;
   params: RoundParams;
   ops: Op[];
@@ -146,6 +160,10 @@ export interface BlockedShape {
    * the thread reaches at block stretch), more where a bridge is too short to reach its pin.
    */
   pinStretch: number;
+  /** With an outer round: index (0-based) of the arm round in the graph (otherwise the last round). */
+  armRound?: number;
+  /** With an outer round: the tip-to-tip chains, for drawing. */
+  frame?: Seg[];
 }
 
 export interface AnchorPins {
@@ -159,7 +177,7 @@ export interface AnchorPins {
 }
 
 export interface SnowCheckItem {
-  id: 'body' | 'web' | 'clearance' | 'shape';
+  id: 'body' | 'web' | 'clearance' | 'shape' | 'frame';
   ok: boolean;
   /** One sentence, crocheter's words. */
   text: string;

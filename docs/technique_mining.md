@@ -47,7 +47,7 @@ Hdc and sc in every stitch, increasing evenly, 6–11 repeats around. Example: `
 - numbers: longest chain —; stitches per group 2–16; skipped —; picot —; repeats 6–11
 - before: Solid sc round with increases (31); Solid centre: sc into a ring (8); Solid sc round, no increases (1) · after: Solid sc round with increases (31); Solid sc round, no increases (2); Spoke-and-web: a tall stitch on a stitch, ch k (2)
 - flatness (vintage): 21 flat, 0 flat only with loose loops, 1 ruffle, 0 cup; nominal e +5 % … +32 %
-- designer: yes — Solid band, Straightening round
+- designer: yes — Solid band, Spike stitches, Straightening round
 
 ### Loops covered solid with sc
 
@@ -119,7 +119,7 @@ Sc in every stitch, changing colour inside the repeat so wedges of colour build 
 - numbers: longest chain —; stitches per group 2–10; skipped —; picot —; repeats 6
 - before: Two-colour solid round with increases (colour wedges) (10); Solid centre: sc into a ring (1) · after: Two-colour solid round with increases (colour wedges) (10)
 - flatness (vintage): 11 flat, 0 flat only with loose loops, 0 ruffle, 0 cup; nominal e −4 % … −0 %
-- designer: partly — Solid band, Straightening round; the colour changes inside the round: the doily designer works in one colour, the Mandala mode changes colour only between rounds
+- designer: partly — Solid band, Spike stitches, Straightening round; the colour changes inside the round: the doily designer works in one colour, the Mandala mode changes colour only between rounds
 
 ### Ring of chain loops (sc into the ring, ch k)
 
@@ -215,7 +215,7 @@ Sc in every stitch, 16–126 repeats around. Example: `sc in next st`.
 - numbers: longest chain —; stitches per group 1; skipped —; picot —; repeats 16–126
 - before: Solid sc round, no increases (5); Solid sc round with increases (2); Solid centre: sc into a ring (2) · after: Solid sc round, no increases (5); Solid sc band with a picot every few stitches (1); Solid sc round with increases (1)
 - flatness (vintage): 4 flat, 0 flat only with loose loops, 0 ruffle, 0 cup; nominal e −9 % … +12 %
-- designer: yes — Solid band, Straightening round
+- designer: yes — Solid band, Spike stitches, Straightening round
 
 ### Solid dc blocks separated by chain bars
 
@@ -237,7 +237,7 @@ Groups of 2 dc in the loops with ch 1–3 between, 12–24 repeats around. Examp
 
 - where: kerzman-leaf-rosette-8 R10; white-mat-leaves-8 R9; white-wheel-12 R2; white-wheel-12 R6
 - numbers: longest chain 1–3; stitches per group 2; skipped 1–5; picot —; repeats 12–24
-- before: Spoke-and-web: a tall stitch on a stitch, ch k (1); Mixed round (1); Mixed round (1) · after: Triple-picot points (trefoil) on tall stitches in the loops (3); Groups of tall stitches in each loop, ch k between (closed shells) (1); Points built on a chain (worked back along it, short to tall) (1)
+- before: Spoke-and-web: a tall stitch on a stitch, ch k (1); Mixed round (1); Mixed round (1) · after: Triple-picot points (trefoil) on tall stitches in the loops (3); Groups of tall stitches in each loop, ch k between (closed shells) (1); Edging with picots (1)
 - flatness (vintage): 1 flat, 3 flat only with loose loops, 0 ruffle, 0 cup; nominal e −2 % … +99 %
 - designer: yes — V-stitches, Shells
 
@@ -299,7 +299,7 @@ Sc in every stitch, changing colour inside the repeat so wedges of colour build 
 - numbers: longest chain —; stitches per group 1; skipped —; picot —; repeats 126
 - before: Two-colour solid round (colour wedges) (2); Solid sc round with increases (1) · after: Two-colour solid round (colour wedges) (2); Solid sc round, no increases (1)
 - flatness (vintage): 3 flat, 0 flat only with loose loops, 0 ruffle, 0 cup; nominal e −1 % … +9 %
-- designer: partly — Solid band, Straightening round; the colour changes inside the round: the doily designer works in one colour, the Mandala mode changes colour only between rounds
+- designer: partly — Solid band, Spike stitches, Straightening round; the colour changes inside the round: the doily designer works in one colour, the Mandala mode changes colour only between rounds
 
 ### Solid dc/tr round with increases
 
@@ -311,7 +311,7 @@ Dc in every stitch, increasing evenly, 12–36 repeats around. Example: `2 dc in
 - numbers: longest chain —; stitches per group 2–5; skipped 1; picot —; repeats 12–36
 - before: Solid dc/tr round with increases (8); Solid centre: tall stitches into a ring (4); Solid dc/tr round with increases (1) · after: Solid dc/tr round with increases (8); Spoke-and-web: a tall stitch on a stitch, ch k (3); Solid sc band with a picot every few stitches (1)
 - flatness (vintage): 0 flat, 0 flat only with loose loops, 2 ruffle, 0 cup; nominal e +33 % … +39 %
-- designer: yes — Solid band
+- designer: yes — Solid band, Spike stitches
 
 ### Spoke-and-web over loops: a tall stitch in each loop, ch k
 
@@ -538,7 +538,7 @@ Chain loops studded with ch-5 picots, ch 7 pieces, 16 repeats around. Example: `
 - where: priscilla-irish-doily-16 R6
 - numbers: longest chain 7; stitches per group 1; skipped 4; picot 5; repeats 16
 - before: Loops covered solid with dc (1) · after: Loops on loops: sc in each loop, ch k (1)
-- flatness (vintage): 0 flat, 1 flat only with loose loops, 0 ruffle, 0 cup; nominal e +106 % … +106 %
+- flatness (vintage): 0 flat, 1 flat only with loose loops, 0 ruffle, 0 cup; nominal e +103 % … +103 %
 - designer: new layer: Picot-studded loops
 
 ### Points built on a chain (worked back along it, short to tall)
@@ -575,6 +575,18 @@ Sc in next st, ch 1, (sc, ch 5, sc) in next ch-1 sp, ch 1, 8 repeats around. Exa
 - numbers: longest chain 5; stitches per group 2; skipped 1; picot —; repeats 8
 - before: Mixed round (1) · after: Mixed round (1)
 - flatness (vintage): 1 flat, 0 flat only with loose loops, 0 ruffle, 0 cup; nominal e +181 % … +181 %
+- designer: no
+
+### Edging with picots
+
+`E[S]@st ch G[S]@ch ch G[T]@ch (p)+` · family *picot-studded chain loops* · 1 vintage round · 1883
+
+Chain loops studded with ch-5 picots, ch 4 pieces, 20 repeats around. Example: `sc in next st, ch 4, sc in next ch of a ch-3 loop, ch 4, dc in next ch of a ch-3 loop, ch-5 picot, ch-5 picot, ch-5 picot`.
+
+- where: kerzman-leaf-rosette-8 R11
+- numbers: longest chain 4; stitches per group 1; skipped 1; picot 5; repeats 20
+- before: V-stitches with chains between (1) · after: —
+- flatness (vintage): 0 flat, 1 flat only with loose loops, 0 ruffle, 0 cup; nominal e +24 % … +24 %
 - designer: no
 
 ### Triple-picot points (trefoil) on tall stitches in the loops
@@ -769,18 +781,6 @@ Chain loops studded with ch-5 picots, ch  pieces, 4 repeats around. Example: `(3
 - flatness (vintage): 1 flat, 0 flat only with loose loops, 0 ruffle, 0 cup; nominal e +219 % … +219 %
 - designer: no
 
-### Points built on a chain (worked back along it, short to tall)
-
-`G[S]@ch ch G[T]@ch (p)+ G[S]@own ch` · family *points built on chains* · 1 vintage round · 1883
-
-A chain of 4 with stitches worked back along it from short to tall, so each repeat stands out as a point, 20 repeats around. Example: `sc in next ch of a ch-3 loop, ch 4, dc in next ch of a ch-3 loop, ch-5 picot, ch-5 picot, ch-5 picot, ch 0, then back along it: sc, ch 4`.
-
-- where: kerzman-leaf-rosette-8 R11
-- numbers: longest chain 4; stitches per group 1; skipped 1; picot 5; repeats 20
-- before: V-stitches with chains between (1) · after: —
-- flatness (vintage): 0 flat, 1 flat only with loose loops, 0 ruffle, 0 cup; nominal e +24 % … +24 %
-- designer: no
-
 ### Edging with picots
 
 `G[S]@picot ch` · family *picot-studded chain loops* · 1 vintage round · 1888
@@ -939,15 +939,15 @@ Score = vintage occurrences × (1 if the designer cannot make it, 0.6 if only it
 | 28 | Picot-studded chain loops (`E[S]@st (ch p)+ ch`) | 1 | no | added: Picot-studded loops |
 | 29 | Points built on a chain (worked back along it, short to tall) (`E[S]@st G[c,S,T*]@own`) | 1 | no | added: Chain points |
 | 30 | Edging with picots (`E[S]@st ch G[S*,p,S*,p,S*,p,S*]@sp ch`) | 1 | no | not added |
-| 31 | Triple-picot points (trefoil) on tall stitches in the loops (`E[S]@st ch G[T]@sp (p)+ ch`) | 1 | no | added: Trefoil crown |
-| 32 | Solid wedges widening with a V over each gap (`E[T*]@st G[T,c,T]@sp`) | 1 | no | added: Widening wedges |
-| 33 | Solid wedges narrowing into open bars (`E[T*]@st G[T]@sp ch E[T]@st ch G[T]@sp`) | 1 | no | not added |
-| 34 | Solid wedges with a growing net of loops between (star points) (`E[T*]@st ch G[S]@sp ch`) | 1 | no | added: Star-point wedges |
-| 35 | Solid wedges with a growing net of loops between (star points) (`E[T*]@st ch G[T]@sp ch`) | 1 | no | not added |
-| 36 | Gathered clusters (decrease over several stitches) with chain bridges (`E[tog]@st ch`) | 1 | no | added: Gathered clusters |
-| 37 | Picot-studded chain loops (`G[S*,c,S*,c,S*,c,S*,c,S*]@sp ch p ch`) | 1 | no | not added |
-| 38 | Edging with picots (`G[S*,p,S*,p,S*,p,S*]@sp`) | 1 | no | not added |
-| 39 | Points built on a chain (worked back along it, short to tall) (`G[S]@ch ch G[T]@ch (p)+ G[S]@own ch`) | 1 | no | not added |
+| 31 | Edging with picots (`E[S]@st ch G[S]@ch ch G[T]@ch (p)+`) | 1 | no | not added |
+| 32 | Triple-picot points (trefoil) on tall stitches in the loops (`E[S]@st ch G[T]@sp (p)+ ch`) | 1 | no | added: Trefoil crown |
+| 33 | Solid wedges widening with a V over each gap (`E[T*]@st G[T,c,T]@sp`) | 1 | no | added: Widening wedges |
+| 34 | Solid wedges narrowing into open bars (`E[T*]@st G[T]@sp ch E[T]@st ch G[T]@sp`) | 1 | no | not added |
+| 35 | Solid wedges with a growing net of loops between (star points) (`E[T*]@st ch G[S]@sp ch`) | 1 | no | added: Star-point wedges |
+| 36 | Solid wedges with a growing net of loops between (star points) (`E[T*]@st ch G[T]@sp ch`) | 1 | no | not added |
+| 37 | Gathered clusters (decrease over several stitches) with chain bridges (`E[tog]@st ch`) | 1 | no | added: Gathered clusters |
+| 38 | Picot-studded chain loops (`G[S*,c,S*,c,S*,c,S*,c,S*]@sp ch p ch`) | 1 | no | not added |
+| 39 | Edging with picots (`G[S*,p,S*,p,S*,p,S*]@sp`) | 1 | no | not added |
 | 40 | Edging with picots (`G[S]@picot ch`) | 1 | no | added: Picot crown & join |
 | 41 | Picot-studded chain loops (`G[S]@sp ch p ch`) | 1 | no | added: Picot-studded loops |
 | 42 | Edging with picots (`G[T]@picot ch`) | 1 | no | added: Picot crown & join |
@@ -1011,7 +1011,7 @@ Each is a motif rule with an interface, free parameters and flatness-aware candi
 | Pointed mesh | 1 | Beeton's Book of Needlework, 1870, D'Oyley No. 5, pattern No. 3, Rnd 6 | Loop mesh with a chain point in every few loops |
 | Chain points | 1 | Beeton's Book of Needlework, 1870, D'Oyley No. 6, Pattern No. 1, Rnd 10 | Points built on a chain (worked back along it, short to tall); Points built on a chain (worked back along it, short to tall) |
 | Two-sided leaves | 3+ | Crochet Series No. 3 (Kerzman), 1883, Rosette No. VI, Rnds 4–8 | Chain loops anchored by sc on stitches; Loops on loops: sc in each loop, ch k; Points built on a chain (worked back along it, short to tall); Points built on a chain (worked back along it, short to tall); Points built on a chain (worked back along it, short to tall); Solid dc/tr round, no increases |
-| Layered petals | 6+ | Beeton's Book of Needlework, 1870, D'Oyley No. 1, pattern No. 2 (layered rose), Rnds 1–13 | Chain loops anchored by sc on stitches; Spoke-and-web: a tall stitch on a stitch, ch k; Graduated fans filling each loop (short–tall–short); Loops covered solid with dc |
+| Layered petals | 6+ | Beeton's Book of Needlework, 1870, D'Oyley No. 1, pattern No. 2 (layered rose), Rnds 1–13 | Chain loops anchored by sc on stitches; Spoke-and-web: a tall stitch on a stitch, ch k; Graduated fans filling each loop (short–tall–short); Loops covered solid with dc; Solid dc/tr round with increases |
 | Picot crown & join | 2+ | Instructions for Crochet Work (White), 1888, Wheel from the tidy No. 19, Rnds 3–4 | Triple-picot points (trefoil) on tall stitches in the loops; Edging with picots; Edging with picots |
 
 ## Transitions (priors)
@@ -1034,7 +1034,7 @@ Counts over the 34 vintage pieces. **The data is thin**: most transitions are se
 | solid band with picots |  |  |  |  |  | 5 |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | picot-studded chain loops |  |  | 1 |  |  | 1 |  | 1 |  |  | 1 |  |  |  |  |  |  |  |  |
 | points built on chains |  |  |  |  |  | 6 |  | 2 |  |  |  |  |  | 2 |  |  |  |  |  |
-| shells / groups in loops |  |  |  |  |  | 1 |  | 1 |  |  |  | 1 | 6 |  |  |  | 1 | 3 | 2 |
+| shells / groups in loops |  |  |  |  |  | 1 |  | 1 |  |  | 1 |  | 6 |  |  |  | 1 | 3 | 2 |
 | solid round | 1 | 1 |  |  |  | 2 |  |  |  | 1 |  | 1 |  | 20 |  |  | 5 |  |  |
 | solid centre in a ring |  | 1 |  |  |  | 2 |  | 1 |  | 1 |  |  | 1 | 6 |  |  | 6 |  |  |
 | spoked centre |  |  | 3 |  |  |  | 1 | 1 |  |  |  |  | 2 |  |  |  |  |  |  |
@@ -1045,7 +1045,7 @@ Counts over the 34 vintage pieces. **The data is thin**: most transitions are se
 ### Openings and endings
 
 - first round: solid centre in a ring 18, ring of chain loops 9, spoked centre 7
-- last round: chain loops 7, other 4, picot-studded chain loops 4, triple-picot points 4, graduated fans in loops 3, points built on chains 3, shells / groups in loops 2, loops covered solid 2, picot-topped arches 1, mixed loop mesh 1, two-colour solid round 1, solid round 1, solid wedges with loops between 1
+- last round: chain loops 7, picot-studded chain loops 5, other 4, triple-picot points 4, graduated fans in loops 3, shells / groups in loops 2, loops covered solid 2, points built on chains 2, picot-topped arches 1, mixed loop mesh 1, two-colour solid round 1, solid round 1, solid wedges with loops between 1
 
 ### Pieces
 
@@ -1075,7 +1075,7 @@ Counts over the 34 vintage pieces. **The data is thin**: most transitions are se
 | beeton-doyley-wheel-24 | Beeton's Book of Needlework | 1870 | 24 | 4 | 4.8 cm | spoke-centre → covered → spokes → loops |
 | clark-coaster-doily-11 | Clark's Crochet Book | 1915 | 11 | 7 | 7.1 cm | solid-centre → spokes → covered → spokes → covered → loops → loops |
 | dillmont-coloured-star-6 | Dillmont, Encyclopedia of Needlework | 1890 | 6 | 12 | 5.6 cm | solid-centre → colourwork → colourwork → colourwork → colourwork → colourwork → colourwork → colourwork → colourwork → colourwork → colourwork → colourwork |
-| kerzman-leaf-rosette-8 | Kerzman, Crochet Series No. 3 | 1883 | 1 | 11 | 9.7 cm | solid-centre → solid → spokes → points → solid → points → solid → loops → other → shells → points |
+| kerzman-leaf-rosette-8 | Kerzman, Crochet Series No. 3 | 1883 | 1 | 11 | 9.7 cm | solid-centre → solid → spokes → points → solid → points → solid → loops → other → shells → picot-loops |
 | kerzman-rosette-8 | Kerzman, Crochet Series No. 3 | 1883 | 8 | 4 | 3.6 cm | solid-centre → solid → spokes → trefoil |
 | lambert-star-bottom-7 | Miss Lambert, My Crochet Sampler | 1847 | 7 | 21 | 15.5 cm | solid-centre → solid → solid → solid → solid → solid → solid → solid → solid → solid → solid → solid → solid → solid → solid → solid → solid → colourwork → colourwork → colourwork → solid |
 | priscilla-irish-doily-16 | Priscilla Centrepieces and Doilies | 1915 | 1 | 13 | 14.8 cm | solid-centre → spokes → covered → spokes → covered → picot-loops → loops → covered → wedges → wedges → wedges → wedges → picot-loops |
@@ -1094,21 +1094,24 @@ From the 32 reconstructions: layer → next layer counts ($end closes the piece)
 
 | from | next (count) |
 |---|---|
-| centre | solid 12, spokes 5, mesh 3, picot 2, vstitch 2, shells 1, pointmesh 1, points 1 |
-| covered | covered 5, $end 3, spokes 2, points 2, mesh 1, solid 1, wedges 1 |
+| centre | solid 11, spokes 5, mesh 3, picot 2, rose 2, vstitch 2, shells 1, pointmesh 1, points 1 |
+| covered | covered 4, $end 3, spokes 2, points 2, solid 1, wedges 1 |
 | fans | $end 2 |
 | gathered | solid 1 |
-| mesh | $end 5, solid 4, fans 2, mesh 2, points 1, widen 1 |
+| leaves | mesh 1, solid 1 |
+| mesh | $end 4, solid 3, fans 2, mesh 2, points 1, widen 1 |
 | net | $end 2 |
-| picot | $end 3, solid 2, covered 2 |
-| picotloops | picot 1, covered 1, $end 1 |
+| picot | $end 4, covered 2 |
+| picotjoin | solid 2 |
+| picotloops | picotjoin 1, covered 1, $end 1 |
 | pointmesh | solid 1, $end 1 |
-| points | mesh 4, $end 3, points 2, solid 1 |
+| points | mesh 3, $end 2 |
+| rose | $end 2 |
 | shells | spokes 1, mesh 1 |
-| solid | solid 10, spokes 7, $end 6, mesh 3, picot 3, vstitch 3, covered 2, net 2, points 1, webarches 1, picotloops 1, gathered 1, wedges 1 |
-| spokes | solid 5, points 2, trefoil 2, picotloops 1, pointmesh 1, shells 1, mesh 1, spokes 1 |
-| trefoil | $end 4, picot 1 |
-| vstitch | trefoil 2, solid 1, points 1 |
+| solid | solid 10, spokes 7, $end 5, picot 3, vstitch 3, covered 2, net 2, mesh 2, points 1, webarches 1, picotloops 1, gathered 1, wedges 1 |
+| spokes | solid 5, leaves 2, trefoil 2, picotloops 1, pointmesh 1, shells 1, mesh 1, spokes 1 |
+| trefoil | $end 4 |
+| vstitch | trefoil 2, solid 1, picot 1, picotjoin 1 |
 | webarches | $end 1 |
 | wedges | picotloops 1, wedges 1, solid 1, $end 1 |
 | widen | wedges 1 |
@@ -1146,7 +1149,7 @@ These pieces were made and blocked flat, so a round the analytic rule (spec/flat
 | kerzman-leaf-rosette-8 | 1✓+38% 2✓−9% 3~−13% 4✓+0% 5✓+0% 6✓+0% 7✓+0% 8~−11% 9✓+89% 10✓−2% 11~+24% |
 | kerzman-rosette-8 | 1✓+0% 2✓+15% 3~+23% 4~+12% |
 | lambert-star-bottom-7 | 1✓+0% 2✓+5% 3✓+8% 4✓+10% 5✓+11% 6✓+12% 7✓+12% 8✓+13% 9✓+13% 10✓+14% 11✓+14% 12✓+14% 13✓+14% 14✓+15% 15✓+15% 16✓+15% 17✓+15% 18✓+9% 19✓+4% 20✓−1% 21✓−6% |
-| priscilla-irish-doily-16 | 1✓+14% 2✓−8% 3✓−6% 4✓+2% 5✓+0% 6~+106% 7~+16% 8✓+0% 9✓+1% 10~+34% 11~+54% 12~+77% 13~+73% |
+| priscilla-irish-doily-16 | 1✓+14% 2✓−8% 3✓−6% 4✓+2% 5✓+0% 6~+104% 7~+16% 8✓+0% 9✓+1% 10~+34% 11~+54% 12~+77% 13~+73% |
 | priscilla-plate-doily-15 | 1✓+0% 2~+22% 3✓+7% 4✓+0% 5~+13% 6✓+0% 7✓+47% 8✓+35% 9✓+44% 10~+21% 11~+17% 12~+18% 13✓+7% 14✓+32% 15~+109% 16~+79% 17~+58% 18~+41% 19~+28% 20~+18% |
 | priscilla-star-medallion-8 | 1~+37% 2✓+16% 3✓+21% 4✓+7% 5✓+23% 6~+29% 7~+48% 8~+62% 9~+47% 10~+33% |
 | white-cosy-rosette-8 | 1✓+0% 2✓+219% 3✓+181% 4R+353% |
@@ -1182,7 +1185,8 @@ Over 270 vintage rounds: 155 flat, 103 flat only with loose loops, 11 ruffle, 1 
 | Groups into the ring with chains between (granny start) | 1 | 0 | 0 | 1 | +23 % … +23 % |  |
 | Granny groups: n dc in each space, side by side | 1 | 0 | 0 | 1 | +39 % … +39 % |  |
 | Solid wedges with a growing net of loops between (star points) | 1 | 0 | 0 | 1 | +34 % … +34 % | wedge-and-net rounds: loose loops |
-| Picot-studded chain loops | 1 | 0 | 0 | 1 | +106 % … +106 % | picot chains read as loose course length |
+| Picot-studded chain loops | 1 | 0 | 0 | 1 | +103 % … +103 % | picot chains read as loose course length |
+| Edging with picots | 1 | 0 | 0 | 1 | +24 % … +24 % | picot chains read as loose course length |
 | Triple-picot points (trefoil) on tall stitches in the loops | 1 | 0 | 0 | 1 | +13 % … +13 % |  |
 | Solid wedges with a growing net of loops between (star points) | 1 | 0 | 0 | 1 | +48 % … +48 % | wedge-and-net rounds: loose loops |
 | Mixed round | 1 | 0 | 0 | 1 | +18 % … +18 % |  |
@@ -1191,7 +1195,6 @@ Over 270 vintage rounds: 155 flat, 103 flat only with loose loops, 11 ruffle, 1 
 | Mixed round | 1 | 0 | 0 | 1 | +13 % … +13 % |  |
 | Mixed round | 1 | 0 | 0 | 1 | +72 % … +72 % |  |
 | Mixed round | 1 | 1 | 0 | 0 | +353 % … +353 % |  |
-| Points built on a chain (worked back along it, short to tall) | 1 | 0 | 0 | 1 | +24 % … +24 % | points stand off the circle (judged by blocking in the designer) |
 | Edging with picots | 1 | 0 | 0 | 1 | +33 % … +33 % | picot chains read as loose course length |
 | Picot-studded chain loops | 1 | 0 | 0 | 1 | +73 % … +73 % | picot chains read as loose course length |
 | Mixed round | 1 | 0 | 0 | 1 | +119 % … +119 % |  |
@@ -1205,12 +1208,12 @@ Each vintage piece rebuilt from designer layers (`reconstruct.ts`) and compared 
 
 | piece | symmetry | exact | same technique | rounds | added by the designer | what differs |
 |---|---:|---:|---:|---:|---:|---|
-| beeton-antimacassar-circle-8 | 8 | 2 | 2 | 8 | 2 | Rnd 2: 3 dc in next st, ch 2 — no designer layer makes this round; a plain round stands in. Rnd 7: dc in next picot, ch 12 — a picot edge. Rnd 8: (sc, 5 dc, sc) in next ch of a ch-12 loop, ch 1, sc in next ch of a ch-12 loop, sc in next ch of a ch-12 loop, ch 4, sc in next ch of a ch-12 loop, sc in  |
+| beeton-antimacassar-circle-8 | 8 | 2 | 2 | 8 | 2 | Rnd 2: 3 dc in next st, ch 2 — no designer layer makes this round; a plain round stands in. Rnd 8: (sc, 5 dc, sc) in next ch of a ch-12 loop, ch 1, sc in next ch of a ch-12 loop, sc in next ch of a ch-12 loop, ch 4, sc in next ch of a ch-12 loop, sc in next ch of a ch-12 loop, ch 5, sc in next ch of |
 | beeton-doyley-cone-star-7 | 7 | 2 | 3 | 4 | 0 | — |
 | beeton-doyley-fan-rosette-6 | 6 | 2 | 2 | 4 | 0 | Rnd 3: (dc, ch 1, dc, ch 1, dc) in next ch-9 sp, ch 7 — no designer layer makes this round; a plain round stands in. Rnd 4: (sc, ch 3, sc) in next ch-7 sp, ch 5, sk 1, (2 dc, ch 5, 2 dc) in next st, ch 5 — no designer layer makes this round; a plain round stands in. |
 | beeton-doyley-flower-4 | 4 | 1 | 1 | 2 | 0 | Rnd 2: (3 sc, ch-5 picot, 3 sc, ch-5 picot, 3 sc, ch-5 picot, 3 sc) in next ch-11 sp — a picot edge. |
-| beeton-doyley-layered-rose-6 | 6 | 7 | 13 | 13 | 0 | Rnd 13: worked behind the round before, into the stitches of an earlier round (a layered tier); the designer works it on top of the round before, with its own number of anchors. |
-| beeton-doyley-loop-rose-5 | 5 | 1 | 5 | 10 | 0 | Rnd 2: (sc, ch 3, sc, ch 3, sc, ch 3, sc, ch 3, sc) in next ch-5 sp — no designer layer makes this round; a plain round stands in. Rnd 3: worked behind the round before, into the stitches of an earlier round (a layered tier); the designer works it on top of the round before, with its own number of a |
+| beeton-doyley-layered-rose-6 | 6 | 13 | 13 | 13 | 0 | — |
+| beeton-doyley-loop-rose-5 | 5 | 10 | 10 | 10 | 0 | — |
 | beeton-doyley-mesh-wheel-8 | 4 | 4 | 7 | 7 | 1 | Rnd 4: 11 sc in next ch-9 sp — a solid band over the loops (the designer's band also works into the stitches between). |
 | beeton-doyley-petal-5 | 5 | 0 | 2 | 4 | 1 | Rnd 3: 20 sc in next ch-17 sp, sc in next ch-1 sp, ch 1, sc in next ch-1 sp — no designer layer makes this round; a plain round stands in. Rnd 4: sc in next 5 sts, sc in next ch-1 sp, sk 1, sc in next 5 sts, ch-5 picot, sc in next 5 sts, ch-5 picot, sc in next 5 sts, ch-5 picot — a picot edge. |
 | beeton-doyley-petal-rosette-6 | 6 | 6 | 6 | 6 | 0 | — |
@@ -1227,7 +1230,7 @@ Each vintage piece rebuilt from designer layers (`reconstruct.ts`) and compared 
 | beeton-doyley-wheel-24 | 24 | 3 | 4 | 4 | 0 | Rnd 2: 2 sc in next ch-1 sp — a solid band over the loops (the designer's band also works into the stitches between). |
 | clark-coaster-doily-11 | 11 | 3 | 6 | 7 | 0 | Rnd 3: 3 sc in next ch-2 sp — a solid band over the loops (the designer's band also works into the stitches between). Rnd 4: worked behind the round before, into the stitches of an earlier round (a layered tier); the designer works it on top of the round before, with its own number of anchors. Rnd 5 |
 | dillmont-coloured-star-6 | 6 | 1 | 12 | 12 | 0 | Rnd 2: worked in two colours; the doily designer has one colour (the Mandala mode has a colour per round). Rnd 3: worked in two colours; the doily designer has one colour (the Mandala mode has a colour per round). Rnd 4: worked in two colours; the doily designer has one colour (the Mandala mode has  |
-| kerzman-leaf-rosette-8 | 8 | 3 | 4 | 11 | 3 | Rnd 4–Rnd 5: a leaf made in two rounds (Rnd 4 works back along a 11-chain, Rnd 5 finishes it up the chain's other side); the designer's chain points make the first half only, as single points. Rnd 6: worked behind the round before, into the stitches of an earlier round (a layered tier); the designer |
+| kerzman-leaf-rosette-8 | 8 | 3 | 6 | 11 | 1 | Rnd 4: each leaf is anchored in two places (in the front, then the back loops of the round below); the designer anchors a leaf in one. Rnd 9: dc in next st, ch 1, dc in next ch of a ch-6 loop, ch 1, dc in next ch of a ch-6 loop, ch 1, dc in next ch of a ch-6 loop, ch 1, dc in next ch of a ch-6 loop, |
 | kerzman-rosette-8 | 8 | 4 | 4 | 4 | 0 | — |
 | lambert-star-bottom-7 | 7 | 18 | 21 | 21 | 0 | Rnd 18: worked in two colours; the doily designer has one colour (the Mandala mode has a colour per round). Rnd 19: worked in two colours; the doily designer has one colour (the Mandala mode has a colour per round). Rnd 20: worked in two colours; the doily designer has one colour (the Mandala mode h |
 | priscilla-irish-doily-16 | 16 | 7 | 13 | 13 | 0 | Rnd 1: 20 stitches into the ring do not divide into 16. Rnd 3: 4 dc in next ch-3 sp — a solid band over the loops (the designer's band also works into the stitches between). Rnd 5: 4 dc in next ch-3 sp — a solid band over the loops (the designer's band also works into the stitches between). |
@@ -1235,7 +1238,7 @@ Each vintage piece rebuilt from designer layers (`reconstruct.ts`) and compared 
 | priscilla-star-medallion-8 | 8 | 8 | 10 | 10 | 0 | Rnd 2: 8 sc in next ch-5 sp — a solid band over the loops (the designer's band also works into the stitches between). Rnd 5: 8 sc in next ch-6 sp — a solid band over the loops (the designer's band also works into the stitches between). |
 | white-cosy-rosette-8 | 8 | 1 | 1 | 4 | 0 | Rnd 2: (sc, ch 5, sc) in next st, ch 1 — no designer layer makes this round; a plain round stands in. Rnd 3: sc in next st, ch 1, (sc, ch 5, sc) in next ch-1 sp, ch 1 — no designer layer makes this round; a plain round stands in. Rnd 4: (sc, ch 5, sc) in next st — no designer layer makes this round; |
 | white-fringe-wheel-20 | 20 | 0 | 6 | 7 | 0 | Rnd 1: 24 stitches into the ring do not divide into 20. Rnd 3: 5 sc in next ch-3 sp — a solid band over the loops (the designer's band also works into the stitches between). |
-| white-mat-leaves-8 | 8 | 2 | 3 | 9 | 1 | Rnd 3–Rnd 4: a leaf made in two rounds (Rnd 3 works back along a 10-chain, Rnd 4 finishes it up the chain's other side); the designer's chain points make the first half only, as single points. Rnd 5: worked behind the round before, into the stitches of an earlier round (a layered tier); the designer |
-| white-wheel-12 | 12 | 2 | 3 | 7 | 0 | Rnd 4: sc in next picot, ch 7 — a picot edge. Rnd 5: dc in next st, dc in next ch of a ch-7 loop, dc in next ch of a ch-7 loop, dc in next ch of a ch-7 loop, dc in next ch of a ch-7 loop, dc in next ch of a ch-7 loop, dc in next ch of a ch-7 loop, dc in next ch of a ch-7 loop — a solid band over the |
+| white-mat-leaves-8 | 8 | 6 | 7 | 9 | 0 | Rnd 8: dc in next ch of a ch-6 loop, ch 2 — no designer layer makes this round; a plain round stands in. |
+| white-wheel-12 | 12 | 5 | 6 | 7 | 0 | Rnd 5: dc in next st, dc in next ch of a ch-7 loop, dc in next ch of a ch-7 loop, dc in next ch of a ch-7 loop, dc in next ch of a ch-7 loop, dc in next ch of a ch-7 loop, dc in next ch of a ch-7 loop, dc in next ch of a ch-7 loop — a solid band over the loops (the designer's band also works into th |
 
-Overall: 129 of 257 source rounds reproduced exactly, 205 with the same technique.
+Overall: 151 of 257 source rounds reproduced exactly, 219 with the same technique.

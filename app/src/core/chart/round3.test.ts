@@ -121,10 +121,10 @@ describe('a granny square\'s corner chains (J4)', () => {
 
 describe('a 12-point snowflake\'s one-arm view (S5)', () => {
   it('is cropped no narrower than 0.62 × its height (fills a phone screen)', () => {
-    const params = paramSetById('thread-10_1.5mm');
+    const params = paramSetById('thread-10_1.5mm')!;
     for (const seed of [9201, 17, 4242]) {
       const { pattern } = generateSnowflake(randomSnowflake(seed, { points: 12 }), params);
-      const L = layoutChart(pattern.graph, params);
+      const L = layoutChart(pattern!.graph, params);
       const W = wedgeView(L, 12);
       expect(W).toBeTruthy();
       const b = W!.bounds;

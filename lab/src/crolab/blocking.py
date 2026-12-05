@@ -392,7 +392,18 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
         return rec
 
     tol = bc["compression_tol"]
-    lo_s, hi_s = bc["s_min"], bc["s_max"]
+    # the floor of the pin-out size: s_min of the pinned round's flat size by the count rule (v0.4.1
+    # fit.rho), never above s_min of its drawn size (physics.md §7.3)
+    from .embedding import pin_round
+    pr = pin_round(net, emb) if emb.kind == "circle" else -1
+    edge = emb.radii.get(pr)
+    floor = min(1.0, edge[1] / edge[0]) if edge is not None and edge[0] > 0 and edge[1] > 0 else 1.0
+    lo_s, hi_s = bc["s_min"] * floor, bc["s_max"]
+
+    def absorbs(r) -> bool:
+        # fullness inside an edge the count rule calls flat is pressed out at the natural size, not
+        # pulled out by stretching the whole piece: within t2, a judged round other than the pinned one
+        return edge is not None and not edge[2] and r["compression"][0] <= bc["t2"] and r["compression"][1] != pr
     # the pins are taut when each pulls outward with the force that stretches a chain by taut_strain
     f_taut = float(load_sim_config()["k_course"] if config is None else config["k_course"]) * \
         float(net.params.stiffness("ch")) * bc["taut_strain"]
@@ -421,7 +432,7 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
         rhi = solve(hi_s, r1["Y"], 1.0)
         natural = bisect(1.0, rhi, taut) if taut(rhi) else r1   # never taut: the reference size
     # 2. the pin-out size s* >= the natural size at which no judged round is compressed beyond tol
-    if natural["compression"][0] <= tol:
+    if natural["compression"][0] <= tol or absorbs(natural):
         best = natural
     elif natural["s"] >= hi_s:
         best = None
@@ -442,15 +453,24 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
                    f"{round((hi_s - 1) * 100)} % larger: it would ruffle.")
     else:
         st, wr = shown["stretch"]
+        comp, cr = shown["compression"]
         edge = shown["s"] - 1.0
         if edge >= st:
             needed, need_round = max(0.0, edge), r1["compression"][1]
         else:
             needed, need_round = st, wr
+        # fullness pressed out at the natural size is blocking work too
+        pressed = comp > tol and comp > needed
+        if pressed:
+            needed, need_round = comp, cr
         if folds:
             fr = max(folds, key=lambda r: (folds[r][0] / folds[r][1], -r))
             verdict, reason = "will not block flat", "folds"
             message = f"{lab(fr)} folds over itself even when pinned out: it would ruffle."
+        elif pressed and needed > bc["t1"]:
+            verdict, reason = "firm pinning", "full"
+            message = (f"Blocks flat with firm pinning: {lab(need_round)} is {round(needed * 100)} % too full — "
+                       "pinned at its natural size, the fullness is pressed out.")
         elif needed > bc["t2"]:
             verdict = "will not block flat"
             reason = "stretch" if edge >= st else "cup"

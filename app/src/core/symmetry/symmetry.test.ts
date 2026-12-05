@@ -231,7 +231,7 @@ describe('analyzeSymmetry on fixtures and corpus', () => {
     const legs = buildSequences(flower.graph).rounds[3].elems.filter((e) => e.kind === 'st').map((e) => e.legs[0]);
     expect(legs.every((l) => l.gap === 1)).toBe(true);
     // the same dc worked into the stitch before the gap: a half-stitch shift breaks the mirror
-    const into = readFileSync(`${EARLIER}gap_flower.cro`, 'utf8').replace('Rnd 4: *sk next 6 sts, dc between next 2 sts, ch 3* x8', 'Rnd 4: *sk next 6 sts, dc in next st, sk next st, ch 3* x8');
+    const into = readFileSync(`${EARLIER}gap_flower.cro`, 'utf8').replace('Rnd 4: *sk next 6 sts, dc between next 2 sts, ch 3* x8', 'Rnd 4: *sk next 6 sts, dc in next st, ch 3* x8');
     expect(analyze(into).report.group).toBe('C8');
     // a gap at the join (the last stitch and the first) is one element on, across the round's start
     const ring = analyze('title: t\nRnd 1: ch 4, join to form ring, ch 3 (counts as dc), 7 dc in ring, join. (8)\nRnd 2: *ch 4, sl st between next 2 sts* x8. (8 ch-4 sps)\n');

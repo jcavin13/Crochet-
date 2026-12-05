@@ -199,4 +199,12 @@ export const SNOWFLAKE_PRESETS: SnowPreset[] = [
     id: 'bold-star', label: 'Bold eight-point star', blurb: 'Solid hub, corners and bobble tips on sc spines.',
     spec: { points: 8, title: 'Bold eight-point star', centre: { style: 'ring' }, body: [{ motif: 'corners', params: { side: 'solid' } }, { motif: 'hexagon' }], arm: { length: 9, branches: 0, picot: 4, tip: 'bobble', back: 'sc' }, minor: noMinor, valley: valley('deep', true) },
   },
+  {
+    id: 'branched', label: 'Branched arms', blurb: 'Real side branches: each worked back from the hook, then on down the spine (sc branches, sl st spine).',
+    spec: { points: 6, title: 'Branched snowflake', centre: { style: 'spoked' }, body: [{ motif: 'hexagon' }], arm: { length: 12, branches: 2, picot: 3, tip: 'picot', back: 'slst', branchForm: 'chain', branchLen: 3 }, minor: noMinor, valley: valley('deep') },
+  },
+  {
+    id: 'framed', label: 'Framed star', blurb: 'Branched arms with picot tips, and a last round joining the tips: `sc in next picot, ch k` — a hexagon frame.',
+    spec: { points: 6, title: 'Framed star snowflake', centre: { style: 'spoked' }, body: [{ motif: 'hexagon' }], arm: { length: 10, branches: 1, picot: 3, tip: 'picot', back: 'slst', branchForm: 'chain', branchLen: 3 }, minor: noMinor, valley: valley('medium'), outer: {} },
+  },
 ];
