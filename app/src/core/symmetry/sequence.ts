@@ -116,6 +116,20 @@ export function buildSequences(graph: Graph, opts: SequenceOptions = {}): Sequen
         const n = graph.nodes[id];
         if (!ringChains.has(id) && n.type !== 'ch' && n.type !== 'slst') started = false;
       }
+      // A round that is never joined and opens with one slip stitch ("*sl st in 2nd ch of next ch-3
+      // sp, ch 5, sc in 2nd ch from hook …* x11") closes on itself: that slip stitch fastens the
+      // first repeat like the others, it is not travel.
+      if (!started && opts.slipLoopAnchors) {
+        let joined = false;
+        for (let id = R.first; id <= R.last && !joined; id++) {
+          const n = graph.nodes[id];
+          if (n.type === 'slst' && n.into.some((a) => 'node' in a && graph.nodes[a.node]?.round === R.index)) joined = true;
+        }
+        let f = R.first;
+        while (f <= R.last && ringChains.has(f)) f++;
+        const a = graph.nodes[f], b = graph.nodes[f + 1];
+        if (!joined && a?.type === 'slst' && b && b.round === R.index && b.type !== 'slst') started = true;
+      }
       for (let id = R.first; id <= R.last; id++) {
         const n = graph.nodes[id];
         if (ringChains.has(id)) continue;
