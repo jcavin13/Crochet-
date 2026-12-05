@@ -15,7 +15,7 @@ import { generateDoily } from '../generate/generate';
 import { MAX_SYMMETRY, MIN_SYMMETRY } from '../generate/generate';
 import type { DoilySpec, Height, RoundParams, RoundSpec, GenerateResult } from '../generate/types';
 import type { ParamSet } from '../params';
-import { roundSignature, plainOf, type GItem, type Token } from './signature';
+import { heightClass, roundSignature, plainOf, type GItem, type Token } from './signature';
 import type { MinedPattern, MinedPiece, MinedRound } from './corpus';
 
 export interface LayerFrom { spec: RoundSpec; from: number; to: number; how: 'exact' | 'approx' }
@@ -86,6 +86,36 @@ function petalOf(r: MinedRound): { form: string; fill: number; a?: number } | nu
   if (sts.length === 5 && b.join() === 'sc,hdc,dc,hdc,sc' && sts.every((x, q) => q === 2 || x.n === 1)) return { form: 'irish', fill: sts[2].n };
   return null;
 }
+/**
+ * A shell opened by a chain in a space: `(a T, ch g, b T)`, optionally with one sc at each end; the
+ * rest of the unit only chain loops and single anchors (sl st / sc). Undefined otherwise.
+ */
+function gapShell(u: Token[]): { size: number; gap: number; ends: boolean; anchored: boolean; loop: number } | undefined {
+  const gs = groups(u);
+  const shells = gs.filter((g) => g.into === 'sp' && g.items.some((x) => x.k === 'ch'));
+  if (shells.length !== 1 || u.some((t) => t.t === 'P')) return undefined;
+  const its = shells[0].items;
+  let a = 0, b = its.length;
+  let ends = false;
+  const isSt = (x: GItem | undefined, cls: string) => !!x && x.k === 'st' && x.n === 1 && heightOf(x.base) === cls;
+  if (isSt(its[0], 'S') && isSt(its[its.length - 1], 'S')) { a = 1; b = its.length - 1; ends = true; }
+  const mid = its.slice(a, b);
+  if (mid.length !== 3 || mid[0].k !== 'st' || mid[1].k !== 'ch' || mid[2].k !== 'st') return undefined;
+  const s0 = mid[0] as Extract<GItem, { k: 'st' }>, s2 = mid[2] as Extract<GItem, { k: 'st' }>;
+  if (heightOf(s0.base) !== 'T' || heightOf(s2.base) !== 'T' || s0.n !== s2.n || s0.n < 2) return undefined;
+  // everything else: chains and single anchors (a slip stitch or an sc into a stitch or a space)
+  let anchored = false;
+  for (const t of u) {
+    if (t === shells[0] || t.t === 'C') continue;
+    if (t.t === 'G' && t.items.length === 1 && t.items[0].k === 'st' && t.items[0].n === 1 && /^(sl|S)$/.test(heightOf(t.items[0].base))) { anchored = true; continue; }
+    if (t.t === 'E' && t.n === 1 && /^(sl|S)$/.test(heightOf(t.base))) { anchored = true; continue; }
+    return undefined;
+  }
+  // the loops beside the shell (the longest chain of the unit; a short bar between anchors aside)
+  const loop = Math.max(0, ...chains(u).map((c) => c.n));
+  return { size: s0.n + s2.n, gap: (mid[1] as { n: number }).n, ends, anchored, loop };
+}
+const heightOf = (base: string) => heightClass(base);
 const isCrest = (r: MinedRound | undefined) => !!r && r.key === 'E[S*]@st p';
 const isSpoke = (r: MinedRound | undefined) => !!r && /^(E\[T\]@st|G\[T\]@sp) ch$/.test(r.key);
 const isArch = (r: MinedRound | undefined) => !!r && r.key === 'G[S*,p,S*]@sp ch';
@@ -315,6 +345,12 @@ function single(r: MinedRound, prev: MinedRound | undefined, n: number, notes: s
   }
   if (/^FILL\[ST\]/.test(k)) {
     const g = groups(u)[0];
+    // a band worked into every chain of the loops and every stitch between (not one fan per loop):
+    // the size of its one group says nothing about a fan, so the solver chooses the scallops
+    if (!fanEnds(r) && u.some((t) => (t.t === 'E' || t.t === 'G') && t.into === 'ch')) {
+      notes.push(`${r.label}: a band worked into each chain of the loops and each stitch between; the designer's scallops stand in (it works into the loops, not into their chains).`);
+      return { spec: { motif: 'fans', params: { form: 'scallop', ch: 0 } }, how: 'approx' };
+    }
     return { spec: { motif: 'fans', params: { form: 'scallop', size: g ? stitchesIn(g) : 7, ch: 0 } }, how: 'approx' };
   }
   if (/^FILL\[/.test(k)) {
@@ -374,6 +410,17 @@ function single(r: MinedRound, prev: MinedRound | undefined, n: number, notes: s
     return { spec: { motif: 'pointmesh', params: { point, bar: L || 1, every: groups(u).length } }, how: 'exact' };
   }
   if (/^E\[[ST]\*\]@st ch$/.test(k)) return { spec: { motif: 'wedges', params: { st: h === 'sc' ? 'sc' : 'dc', width: runs(u)[0]?.n ?? 5, ch: L, rounds: 1 } }, how: 'exact' };
+  // a shell opened by a chain, `(3 tr, ch 3, 3 tr)` in a space — on its own (the designer's shells
+  // with a gap make exactly this), with sc ends (a petal with a chain tip, `(sc, 2 dc, ch 3, 2 dc,
+  // sc)`), or between chain loops anchored by a slip stitch or sc (shell points on loops)
+  const sh = gapShell(u);
+  if (sh) {
+    const shellSpec: RoundSpec = { motif: 'shells', params: { size: sh.size, gap: sh.gap, ch: sh.loop, alt: sh.anchored ? 1 : 0, ...(sh.anchored ? {} : per) } };
+    if (k === 'G[T*,c,T*]@sp ch' || k === 'G[T*,c,T*]@sp') return { spec: shellSpec, how: 'exact' };
+    return approx(shellSpec, sh.ends
+      ? 'a shell opened by a chain stands in for the petal (the designer\'s shells have no sc at their ends)'
+      : 'shells opened by a chain, with chain loops between (the designer anchors the loops with sc, not with a slip stitch or a loop)');
+  }
   if (r.family === 'loops' || r.family === 'mesh-variant') return approx({ motif: 'mesh', params: { ...(L ? { ch: L } : {}) } }, 'a plain chain-loop mesh');
   if (r.family === 'shells') return approx({ motif: 'shells' }, 'shells chosen by the solver');
   if (r.family === 'picot-loops' || r.family === 'picot-arches' || r.family === 'picot-band') return approx({ motif: 'picot' }, 'a picot edge');

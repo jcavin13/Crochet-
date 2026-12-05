@@ -321,3 +321,39 @@ throughout)` / `(… throughout)`; `puff st`, `slip st`, `N-dc bobble`, `magic l
     items use `… ch from hook` (`usesHook`), an unqualified other-side request never gates `*…*
     around` (`reqRemaining` false). Not an earlier round: `usedEarlier` is not set. Every committed
     `.cro` compiles to the same graph and diagnostics as before (checked by hash).
+59. **Skipped-chain note, extended (3.4, NOTATION_FEEDBACK M3b/M4).** The AST note is now
+    `SkippedNote { type?, space?, extraCh? }`. `(skipped ch count as X, ch m)`: of the N−1 skipped
+    chains (made order) the first N−1−m−h stay plain (foundation chains under the first mesh), the
+    next h = `tch(X)` are `tch` (top `countsAs: X`, `into` the last plain one, else the chain worked
+    into), the last m (nearest the hook) are a `chsp`. Parser: N−1 < m+h and `ch m` with `sp` are
+    `E_SYNTAX`. `(skipped ch form a [ch-N] sp)` / `(skipped ch as sp)` / `… loop`: no `type`, the
+    chains are one `chsp`, no role, no count. `ChainRun.skipNote` stops `closeRun` (and the
+    closed-foundation branch of `fromHook`) from marking those chains `tch` again; a second note on
+    the same run is `E_SYNTAX`. The printer writes `(skipped ch form a sp)` for the space form.
+    Existing `(…, sp)` / plain forms compile as before (hash-checked).
+60. **Counting chain on a foundation chain (3.4, M3a).** `compileChain`: when no target was used,
+    no ring applies, the round below left no stitch / base / row-end target and `foundationRun()`
+    is an unaddressed plain chain run, the counting chain stands on its last chain (marked
+    addressed, pushed on `chainsWorked`) and the chain cursor walks the rest from the hook. Was
+    `E_NO_TARGET`, so no earlier pattern changes.
+61. **`same st as join` in a turned joined round (3.5, M5).** The parser keeps `asJoin: true` on a
+    `same` place written `as join` / `as sl st` / `as ss` (printer: `same st as join`). In the
+    compiler only `startAtJoin()` reads it: when `same` has nothing to repeat yet (`lastUsed`
+    undefined) in a turned `Rnd` (not a row, reversed, perimeter or corner list, not inside
+    `of Rnd N`) with nothing used, and the round below is `joined` with a slip stitch into a node,
+    the target list is rotated so that node's entry comes first (cyclic; the rest stays in the
+    turned order). `same st` without the words is unchanged.
+62. **Leg lists (3.6, M6).** `StitchItem.legs: LegItem[]` (a `{kind: 'leg', n, target}` or a
+    `SkipItem`), parsed after a `tog` / `cluster` name with no target when `(` is followed by
+    `N leg(s)`, `leg in` or `in`/`into`; legs must add up to the spec's n and the list must start
+    and end with a leg (`E_SYNTAX`). `compileLegs` resolves each leg in order (`N legs in next st`
+    repeats the single slot; `N legs in next N sts` takes N slots; other counts are `E_SYNTAX`),
+    skips via `compileSkip`, and pushes one node with all the anchors; a cluster keeps
+    `tag: 'cluster'` only when every leg names the same place (`G_CLUSTER`). `requests()` expands
+    the legs so `*…* around` gates on them.
+63. **Rows not turned (3.14, M7).** `compileRound`: a row after a row (`autoTurn`) that has a
+    leading `do not turn` (`scanReverse.leadingNoTurn`) or follows a trailing one (`noTurnNext`)
+    is compiled with `turned = false` (list in made order, `Round.turned` false, not `reversed`),
+    so `checkReverse` no longer errors there; rounds keep the old errors. `perimeterTargets`
+    (targets.ts) decides each row end's side by counting the turned rows above it (`same(k)`)
+    instead of the parity `(lastRow − k) % 2`; identical when every row is turned.

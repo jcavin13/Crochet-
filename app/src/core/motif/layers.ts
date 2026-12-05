@@ -536,6 +536,28 @@ function crabCandidates(ctx: Ctx, fixed: LayerParams): Cand[] {
   return out;
 }
 
+/**
+ * The crab edge of a half / quarter motif (rows): a row of reverse sc (notation 3.14). It walks the
+ * row below backwards without turning, which is the order a turned row walks it, so it is built like
+ * a plain edge row (`buildRow`) in rsc: an rsc in every stitch, `fill` per chain, `corner` rsc in each
+ * corner stitch, and a cut group at each end. Before, a crab edge had no row form and every half or
+ * quarter of a crab-edged motif failed (partialMotif returned null).
+ */
+function crabRowCandidates(ctx: Ctx, fixed: LayerParams): Cand[] {
+  const out: Cand[] = [];
+  const hasSp = ctx.prev.some((t) => t.kind === 'sp' && !t.corner);
+  const rsc: Stitch = { t: 'rsc' };
+  for (const g of grid(LAYERS['edge-crab'].params, fixed)) {
+    const corner = num(g.corner, 3), fill = num(g.fill, 1);
+    if (!hasSp && fill !== 1 && !('fill' in fixed)) continue;
+    let round: EngineRound | null = null;
+    try { round = buildRow(ctx.prev, ctx.P, [st(rsc, corner)], solidSide(() => ({ st: rsc, n: 1 }), fill), 'sc'); } catch { round = null; }
+    if (!round) continue;
+    out.push({ params: g, round, cost: 0.05 * Math.abs(corner - 3) + 0.05 * Math.abs(fill - 1), sideStitch: 'rsc' });
+  }
+  return out;
+}
+
 /** Stitches a corner group adds to each side next to it: (a st, ch c, a st) → a; k sts in a stitch → (k − 1)/2; (cl, ch c, cl) → 1. */
 export function cornerShare(corner: MItem[]): number {
   if (corner.length === 1 && 'st' in corner[0]) return Math.max(1, ((corner[0].n ?? 1) - 1) / 2);
@@ -556,7 +578,7 @@ export function buildRow(prevRow: Tok[], P: ParamSet, corner: MItem[], sideFn: S
   // a plain row (alternate-round corners) adds nothing at its corners, so nothing at the cut either
   const a = opts.plainCorner ? 0 : cornerShare(corner);
   const cs = corner.find((m) => 'st' in m) as { st: Stitch } | undefined;
-  const cutSt: Stitch = cs && (cs.st.t === 'sc' || cs.st.t === 'hdc' || cs.st.t === 'dc' || cs.st.t === 'tr') ? cs.st : { t: mainStitch };
+  const cutSt: Stitch = cs && (cs.st.t === 'sc' || cs.st.t === 'hdc' || cs.st.t === 'dc' || cs.st.t === 'tr' || cs.st.t === 'rsc') ? cs.st : { t: mainStitch };
   const tall = cutSt.t === 'hdc' || cutSt.t === 'dc' || cutSt.t === 'tr' ? cutSt.t : undefined;
   const inner = rev.slice(1, -1);
   const corners = inner.map((t, i) => (t.corner ? i : -1)).filter((i) => i >= 0);
@@ -761,7 +783,7 @@ const cornerCost = (v: string) => {
 const cornerOk = (v: string, sideGroup: number) => !(v.startsWith('k') && Number(v.slice(1)) <= sideGroup);
 
 export function polygonCandidates(kind: LayerKind, ctx: Ctx, fixed: LayerParams): Cand[] {
-  if (kind === 'edge-crab') return ctx.rows ? [] : crabCandidates(ctx, fixed);
+  if (kind === 'edge-crab') return ctx.rows ? crabRowCandidates(ctx, fixed) : crabCandidates(ctx, fixed);
   const info = LAYERS[kind];
   const items: PolyItem[] = [];
   const hasSp = ctx.prev.some((t) => t.kind === 'sp' && !t.corner);

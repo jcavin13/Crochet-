@@ -419,3 +419,170 @@ describe('trtr and qtr (NOTATION_FEEDBACK item 5)', () => {
     expect(print(parse('Rnd 1: mr, 6 trtr in ring, 6 qtr in ring.').ast, { terms: 'UK' })).toMatch(/6 qtr in ring, 6 quintr in ring/);
   });
 });
+
+describe('vintage batch 5 (NOTATION_FEEDBACK M3-M7)', () => {
+  const CORPUS = resolve(__dirname, '../../../../data/corpus');
+  const corpus = (slug: string) => ok(readFileSync(join(CORPUS, `${slug}.cro`), 'utf8'));
+
+  /**
+   * Column positions of a filet piece: every foundation chain is at x = the order it was made;
+   * a stitch is at the x of what it is worked into; a stitch in a 2-chain space takes the space's
+   * two inner positions in working order (the space lies between the columns either side of it).
+   */
+  const filetColumns = (p: Pattern) => {
+    const g = p.graph;
+    const x = new Map<number, number>();
+    const R0 = g.rounds[0];
+    let k = 0;
+    for (let id = R0.first; id <= R0.last && g.nodes[id].type === 'ch'; id++) if (!g.nodes[id].role && !g.spaces.some((s) => s.chains.includes(id))) x.set(id, k++);
+    // chains made after the base chains (turning chain, first mesh) stand at the end of the run
+    const spaceX = new Map<number, number[]>();
+    const rows: number[][] = [];
+    for (const R of g.rounds) {
+      const xs: number[] = [];
+      const used = new Map<number, number>();
+      for (let id = R.first; id <= R.last; id++) {
+        const n = g.nodes[id];
+        if (n.type === 'ch' && !n.countsAs) continue;
+        const a = n.into[0];
+        let v: number;
+        if ('node' in a) v = x.get(a.node)!;
+        else {
+          // the space's two inner positions, taken in this row's direction of travel
+          const last = xs[xs.length - 1];
+          const sp = spaceX.get(a.space)!;
+          const down = last !== undefined && last > Math.min(...sp);
+          const pos = sp.slice().sort((p1, p2) => (down ? p2 - p1 : p1 - p2));
+          const j = used.get(a.space) ?? 0;
+          used.set(a.space, j + 1);
+          v = pos[j];
+        }
+        expect(v, `${R.label}: node ${id} has no column`).toBeDefined();
+        x.set(id, v);
+        xs.push(v);
+      }
+      // a space's chains lie between the columns of the stitches either side of it
+      for (const s of g.spaces.filter((q) => q.round === R.index)) {
+        const before = x.get(s.chains[0] - 1)!, after = x.get(s.chains[s.chains.length - 1] + 1)!;
+        const step = Math.sign(after - before);
+        spaceX.set(s.id, [before + step, before + 2 * step]);
+      }
+      rows.push(xs);
+    }
+    return rows;
+  };
+
+  it('M3: the filet insertion stands every dc over a dc or a chain of the row below, column by column', () => {
+    const p = corpus('vintage-kirchmaier-filet-insertion');
+    const R1 = nodesOf(p, 'Row 1');
+    // Row 1: 3 base chains, a 3-chain turning chain counting as dc, a 2-chain first mesh
+    const tch = R1.filter((n) => n.role === 'tch');
+    expect(tch.length).toBe(3);
+    expect(tch[2].countsAs).toBe('dc');
+    expect(p.graph.nodes[(tch[2].into[0] as { node: number }).node].role).toBeUndefined();
+    expect(p.graph.spaces.filter((s) => s.round === 0).map((s) => s.chains.length)).toEqual([2, 2, 2, 2, 2, 2, 2]);
+    const cols = filetColumns(p);
+    const width = 3 * 9;
+    for (const [r, xs] of cols.entries()) {
+      // one stitch in each of the 28 column positions or on each mesh edge: no column twice, none
+      // outside the band, every mesh edge (0, 3, …, 27) taken by a dc
+      expect(new Set(xs).size, `row ${r + 1}`).toBe(xs.length);
+      expect(Math.min(...xs), `row ${r + 1}`).toBe(0);
+      expect(Math.max(...xs), `row ${r + 1}`).toBe(width);
+      for (let e = 0; e <= width; e += 3) expect(xs, `row ${r + 1} edge ${e}`).toContain(e);
+      // each row walks the band one way, the next the other way
+      const dir = r % 2 === 0 ? -1 : 1;
+      for (let i = 1; i < xs.length; i++) expect(Math.sign(xs[i] - xs[i - 1]), `row ${r + 1}`).toBe(dir);
+    }
+    // the printed meshes: Row 1 = 6 open, 2 solid, 1 open (from the hook end)
+    const solid = (xs: number[]) => Array.from({ length: 9 }, (_, m) => (xs.includes(3 * m + 1) ? 's' : 'O')).join('');
+    expect(solid(cols[0]).split('').reverse().join('')).toBe('OOOOOOssO');
+  });
+
+  it('M3: (skipped ch count as dc, ch 2) — errors, printing, and the old (…, sp) form unchanged', () => {
+    expect(errs('Row 1: ch 10, dc in 5th ch from hook (skipped ch count as dc, ch 2).')[0].message).toMatch(/too few/);
+    expect(errs('Row 1: ch 12, dc in 9th ch from hook (skipped ch count as dc, ch 2, sp).')[0].code).toBe('E_SYNTAX');
+    const text = 'Row 1: ch 12, dc in 9th ch from hook (skipped ch count as dc, ch 2), dc in next 3 ch. (5 dc, 1 ch-2 sp)';
+    expect(print(parse(text).ast, { terms: 'UK' })).toMatch(/tr in 9th ch from hook \(skipped ch count as tr, ch 2\)/);
+    const c2c = ok('Row 1: ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next 2 ch. (1 ch-3 sp)');
+    expect(nodesOf(c2c, 'Row 1').filter((n) => n.role === 'tch').length).toBe(3);
+    expect(c2c.graph.spaces[0].chains.length).toBe(3);
+  });
+
+  it('M3: a counting chain on the last chain of a foundation chain', () => {
+    const p = ok('Foundation: ch 6.\nRow 1: ch 3 (counts as dc), dc in each ch across. (6)\nRow 2: ch 3 (counts as dc), dc in each st across. (6)');
+    const top = nodesOf(p, 'Row 1').find((n) => n.countsAs)!;
+    expect(top.into).toEqual([{ node: 5 }]);
+    expect(nodesOf(p, 'Row 1').filter((n) => n.type === 'dc').map((n) => n.into)).toEqual([4, 3, 2, 1, 0].map((id) => [{ node: id }]));
+    expect(corpus('vintage-clark-popcorn-belt').graph.rounds[1].stitchCount).toBe(39);
+    // a ring foundation keeps its rule (3.4)
+    expect(nodesOf(ok('Foundation: ch 8, join to form ring.\nRnd 1: ch 3 (counts as dc), 15 dc in ring, join. (16)'), 'Rnd 1').find((n) => n.countsAs)!.into).toEqual([{ space: 0 }]);
+  });
+
+  it('M4: hook-end chains that form a space and count nothing', () => {
+    const p = corpus('vintage-kerzman-scallop-edging');
+    const R1 = nodesOf(p, 'Row 1');
+    expect(R1.some((n) => n.role === 'tch' || n.countsAs)).toBe(false);
+    expect(p.graph.rounds[0].stitchCount).toBe(2);
+    const loop = p.graph.spaces.find((s) => s.round === 0 && s.chains.length === 4)!;
+    expect(nodesOf(p, 'Row 2').at(-1)!.into).toEqual([{ space: loop.id }]);
+    expect(errs('Row 1: ch 9, dc in 5th ch from hook (skipped ch form a ch-3 sp).')[0].message).toMatch(/names a ch-3 sp/);
+    expect(print(parse('Row 1: ch 9, dc in 5th ch from hook (skipped ch as sp), dc in next 4 ch.').ast, { terms: 'US' })).toMatch(/\(skipped ch form a sp\)/);
+  });
+
+  it('M5: turn, dc in same st as join — a turned round starts in the stitch the join went into', () => {
+    const base = 'terms: UK\nRnd 1: ch 6, join to form ring, 12 dc in ring, join. (12)\n';
+    const p = ok(`${base}Rnd 2: turn, dc in same st as join, 3 dc in next st, *dc in next st, 3 dc in next st* x5, join. (24)`);
+    const r1 = nodesOf(p, 'Rnd 1').filter((n) => n.type === 'sc');
+    const r2 = nodesOf(p, 'Rnd 2').filter((n) => n.type === 'sc');
+    expect(r2[0].into).toEqual([{ node: r1[0].id }]); // the join stitch
+    expect(r2[1].into).toEqual([{ node: r1[11].id }]); // then backwards from the last
+    // without "as join": the last stitch of the round below, as before
+    const q = ok(`${base}Rnd 2: turn, dc in same st, 3 dc in next st, *dc in next st, 3 dc in next st* x5, join. (24)`);
+    expect(nodesOf(q, 'Rnd 2')[0].into).toEqual([{ node: r1[11].id }]);
+    // an unturned round: the join stitch is first anyway
+    const u = ok(`${base}Rnd 2: dc in same st as join, 3 dc in next st, *dc in next st, 3 dc in next st* x5, join. (24)`);
+    expect(nodesOf(u, 'Rnd 2')[0].into).toEqual([{ node: r1[0].id }]);
+    expect(corpus('vintage-dillmont-hexagon-6').graph.rounds.map((r) => r.stitchCount)).toEqual([12, 24, 36, 48, 60, 72, 84]);
+    expect(print(parse(`${base}Rnd 2: turn, dc in same st as join, dc in next 11 sts, join.`).ast, { terms: 'US' })).toMatch(/turn, sc in same st as join/);
+  });
+
+  it('M6: leg lists — legs in two places, skips between legs, legs that must add up', () => {
+    const p = ok('Rnd 1: mr, ch 3 (counts as dc), 11 dc in ring, join. (12)\nRnd 2: *dc3tog (2 legs in next st, 1 leg in next st), ch 2* x6, join.');
+    const r1 = nodesOf(p, 'Rnd 1').filter((n) => n.countsAs || n.type === 'dc');
+    const t = nodesOf(p, 'Rnd 2').filter((n) => n.type === 'dc');
+    expect(t[0].into).toEqual([{ node: r1[0].id }, { node: r1[0].id }, { node: r1[1].id }]);
+    expect(t[5].into).toEqual([{ node: r1[10].id }, { node: r1[10].id }, { node: r1[11].id }]);
+    const q = ok('Row 1: ch 11, sc in 2nd ch from hook, sc in each ch across. (10)\nRow 2: ch 1, sc in next st, tr2tog (in next st, sk next 2 sts, in next st), sc in next st, tr2tog (in next st, sk next 2 sts, in next st). (4)');
+    const r1q = nodesOf(q, 'Row 1').filter((n) => n.type === 'sc');
+    const tr = nodesOf(q, 'Row 2').filter((n) => n.type === 'tr');
+    expect(tr[0].into).toEqual([{ node: r1q[8].id }, { node: r1q[5].id }]);
+    expect(tr[1].into).toEqual([{ node: r1q[3].id }, { node: r1q[0].id }]);
+    // a cluster with legs in two places is a decrease node (the cluster tag means one place)
+    const cl = ok('Rnd 1: mr, 12 sc in ring, join. (12)\nRnd 2: *cl (2 legs in next st, in next st), ch 2* x6, join.');
+    expect(nodesOf(cl, 'Rnd 2').filter((n) => n.type === 'dc').every((n) => n.tag === undefined && n.into.length === 3)).toBe(true);
+    expect(nodesOf(ok('Rnd 1: mr, 12 sc in ring, join. (12)\nRnd 2: *cl (3 legs in next st), ch 2, sk next st* x6, join.'), 'Rnd 2').filter((n) => n.tag === 'cluster').length).toBe(6);
+    // per-leg earlier rounds (3.13)
+    const e = ok('Rnd 1: mr, 6 sc in ring, join. (6)\nRnd 2: sc in each st around, join. (6)\nRnd 3: sc2tog (in next st, in next st of Rnd 1), sc in next 4 sts, sk next st. (5)');
+    expect(roundOfAnchor(e, nodesOf(e, 'Rnd 3')[0].into[1])).toBe(0);
+    expect(errs('Rnd 1: mr, 6 sc in ring, join.\nRnd 2: dc3tog (in next st, in next st).')[0].message).toMatch(/add up to 3/);
+    expect(errs('Rnd 1: mr, 6 sc in ring, join.\nRnd 2: dc2tog (sk next st, in next st, in next st).')[0].code).toBe('E_SYNTAX');
+    expect(print(parse('Rnd 1: mr, 6 sc in ring.\nRnd 2: dc3tog (2 legs in next st, in next st).').ast, { terms: 'UK' })).toMatch(/tr3tog \(2 legs in next st, in next st\)/);
+  });
+
+  it('M7: rows worked without turning start again at the first stitch of the row below', () => {
+    const p = ok('Row 1: ch 5, sc in 2nd ch from hook, sc in each ch across. (4)\nRow 2: do not turn, ch 1, sc in each st across. (4)\nRow 3: sc in each st across, do not turn. (4)\nRow 4: sc in each st across. (4)');
+    const sc = (l: string) => nodesOf(p, l).filter((n) => n.type === 'sc');
+    expect(p.graph.rounds.map((r) => r.turned)).toEqual([false, false, true, false]);
+    expect(sc('Row 2').map((n) => n.into)).toEqual(sc('Row 1').map((n) => [{ node: n.id }]));
+    expect(sc('Row 4')[0].into).toEqual([{ node: sc('Row 3')[0].id }]);
+    // rounds keep the reverse-sc rule
+    expect(errs('Rnd 1: mr, 6 sc in ring, join.\nRnd 2: turn, do not turn, sc in each st around.')[0].code).toBe('E_SYNTAX');
+    // border row ends follow each row's direction: every row starts on the same side
+    const b = ok(readFileSync(join(dir, 'unturned_rows.cro'), 'utf8'));
+    const rnd = nodesOf(b, 'Rnd 1');
+    const rowStarts = b.graph.rounds.filter((r) => r.kind === 'row').map((r) => b.graph.nodes.slice(r.first, r.last + 1).find((n) => n.countsAs || n.type === 'sc' || n.type === 'dc')!.id);
+    const sideA = rnd.slice(13, 19).map((n) => (n.into[0] as { node: number }).node);
+    expect([...new Set(sideA)]).toEqual(rowStarts.slice().reverse());
+  });
+});

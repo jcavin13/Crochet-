@@ -65,12 +65,18 @@ describe('one corner detector (core/flatness/corners.ts), conservative', () => {
       expect(analyzeFlatness(g, paramsFor(compile(readFileSync(fixtures + name + '.cro', 'utf8')))).rounds.every((r) => r.shape === 'circle' || r.shape === 'rows'), name).toBe(true);
     }
   });
-  it('no corpus pattern is a polygon except the granny square and the hexagon motif', () => {
+  it('no corpus pattern is a polygon except the granny square, the hexagon motif and the batch-5 hexagon, square and star', () => {
     // vintage-beeton-doyley-picot-rosette-6 (six (dc, ch 11, dc) loops, then a petal worked into
     // each loop, "3 dc" / "ch 2, dc, ch 2" between) met the rule's letter until loop groups (a chain
     // space of LOOP_CHAINS or more inside the group, or under it) stopped counting as corners: a
     // rosette of loops stays a circle (lies flat by the circle rule; the blocking verdict agrees)
-    const want: Record<string, number> = { 'granny-square-motif': 4, 'hexagon-motif-6': 6 };
+    // batch 5: the hexagon and the square declare their shape (shape: header, borne out by the
+    // stitches); the five-point star has no header and its five shell points are detected as a
+    // pentagon, which is what it is (NOTATION_FEEDBACK M10)
+    const want: Record<string, number> = {
+      'granny-square-motif': 4, 'hexagon-motif-6': 6,
+      'vintage-dillmont-hexagon-6': 6, 'vintage-kerzman-ridged-square-4': 4, 'vintage-lady-star-5': 5,
+    };
     for (const name of cro(corpus)) {
       const g = compile(readFileSync(corpus + name + '.cro', 'utf8')).graph;
       const p = detectPolygon(g);

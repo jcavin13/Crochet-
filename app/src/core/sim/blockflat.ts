@@ -402,10 +402,10 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
   const pr = emb.kind === 'circle' ? pinRound(net, emb) : -1;
   const edge = emb.radii.get(pr);
   const floor = edge && edge.drawn > 0 && edge.fit > 0 ? Math.min(1, edge.fit / edge.drawn) : 1;
-  // N25: a pin on a stitch worked into the tip of an arm (a spine or a pointed loop, laid out straight
+  // N25: a pin on a stitch worked into the tip of an arm (a spine, laid out straight
   // at its own length) is never drawn inside that tip's reach: below it the arms can only fit by
   // buckling or by the centre twisting round (a soft mode of a centre of chain loops), which the pull
-  // reads as taut. The floor is the median over those pins of tip radius / pin radius.
+  // reads as taut. The floor is the median over those pins of tip radius / pin radius (at most 1).
   const armFloor = armReachFloor(net, emb.P, c, nodes, T);
   const tol = bc.compression_tol, sLo = Math.max(bc.s_min * floor, armFloor), sHi = bc.s_max;
   // fullness inside an edge the count rule calls flat is pressed out at the natural size, not pulled
@@ -597,18 +597,24 @@ export function blockFlat(net: Network, opts: FlatBlockOptions = {}): FlatBlockR
 }
 
 /**
- * N25: the arm-reach floor of the pin-out size (setupFlatBlock): over the pins whose node is worked
- * into a node of an arm (`onArm` of a spine, or a pointed loop), the median of |tip − c| / |target − c|;
- * 0 without such pins (no floor). Port: `crolab.blocking.arm_reach_floor`.
+ * N25: the arm-reach floor of the pin-out size (setupFlatBlock): over the pins whose node is a stitch
+ * of a later round worked into a node of an arm (`onArm` of a spine whose stem no round works on its
+ * other side — not a leaf — the pinned node not itself on that arm: a frame on the tips, not a point
+ * pinned at its own stitches), the median of |tip − c| / |target − c|, at most 1; 0 without such pins
+ * (no floor). Port: `crolab.blocking.arm_reach_floor`.
  */
 export function armReachFloor(net: Network, P: ArrayLike<number>, c: [number, number] | number[], nodes: number[], T: ArrayLike<number>): number {
-  const arm = new Set<number>();
-  for (const pl of net.pointedLoops) for (const x of pl.pos.keys()) arm.add(x);
-  if (!arm.size && !net.spines.length) return 0;
+  // a leaf (its chain worked on the other side, N17) is fabric, not an arm
+  const g = net.graph;
+  const otherSide = new Set<number>();
+  for (const nd of g.nodes) for (const an of nd.into) if ('node' in an && an.part === 'base') otherSide.add(an.node);
+  const arms = net.spines.filter((sp) => !sp.stem.some((v) => otherSide.has(v)));
+  if (!arms.length) return 0;
   const r: number[] = [];
   nodes.forEach((i, k) => {
     const a = net.anchors[i]?.[0];
-    const tip = a !== undefined && (arm.has(a) || net.spines.some((sp) => onArm(sp, a)));
+    // a stitch of a later round worked into the arm (a frame on the tips), not the arm's own stitch
+    const tip = a !== undefined && arms.some((sp) => onArm(sp, a) && !onArm(sp, i));
     if (!tip || Number.isNaN(P[2 * a])) return;
     const dt = Math.hypot(T[2 * k] - c[0], T[2 * k + 1] - c[1]);
     if (dt > 0) r.push(Math.hypot(P[2 * a] - c[0], P[2 * a + 1] - c[1]) / dt);
@@ -616,5 +622,5 @@ export function armReachFloor(net: Network, P: ArrayLike<number>, c: [number, nu
   if (!r.length) return 0;
   r.sort((x, y) => x - y);
   const m = r.length >> 1;
-  return r.length % 2 ? r[m] : 0.5 * (r[m - 1] + r[m]);
+  return Math.min(1, r.length % 2 ? r[m] : 0.5 * (r[m - 1] + r[m]));
 }

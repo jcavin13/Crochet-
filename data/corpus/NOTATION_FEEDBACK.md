@@ -838,3 +838,52 @@ stitch", printed p. 231); Dillmont's "tuft" (fig. 431, used by fig. 474); Tunisi
   reasonable; the test's list needs it (or the detector a star exception).
 * Blocking: `vintage-kerzman-shell-stitch` → "Blocks flat with firm pinning: Row 7 stretches 10 %"
   (the spike clusters pull two rows together, as they do in wool). The other ten block flat.
+
+---
+
+# Notation for batch 5: what was added for M1-M10 (2026-12-05)
+
+`spec/notation.md` 3.4, 3.5, 3.6, 3.14 (additive: every committed `.cro`, doily preset and motif
+preset compiles to the same graph and diagnostics as before, checked by hash, except the four
+corpus files restored to their printed form below). Examples: `spec/fixtures/extra/earlier/`
+`filet_band`, `hook_loop_edging`, `turned_hexagon`, `split_legs`, `unturned_rows` (original designs,
+CC0), pinned by `app/src/core/notation/earlier.test.ts` ("vintage batch 5").
+
+| Item | Now written as | Status |
+|---|---|---|
+| M3a counting chain on a foundation chain | `Foundation: ch 39.` / `Row 1: ch 3 (counts as dc), dc in each ch across. (39)` — the chain stands on the last chain made (1st from hook) | done; `vintage-clark-popcorn-belt` restored |
+| M3b filet first mesh | `dc in 9th ch from hook (skipped ch count as dc, ch 2)` — from the hook: a 2-chain space, the 3-chain counting turning chain, 3 plain base chains | done; `vintage-kirchmaier-filet-insertion` restored (Row 1 = 14 dc, 7 ch-2 sps; the chart's lean and the 8-chain hook-end run are gone: every row's dc sit column over column, asserted by test) |
+| M4 non-counting hook-end space | `dc in 5th ch from hook (skipped ch form a ch-4 sp)` (also `(skipped ch as sp)`, `… loop`) | done; `vintage-kerzman-scallop-edging` restored (Row 1 = 2) |
+| M5 turned joined round | `turn, dc in same st as join, …` starts in the stitch the join went into, then backwards from the last stitch. `turn, dc in same st` / `turn, dc in next st` keep the old start (the last stitch), so no other file moves | done; `vintage-dillmont-hexagon-6` restored ("2 plain, 3 plain on the second of the first 3 plain"); D6, no defects. `vintage-kerzman-ridged-square-4` left as is (the book prints no counts to restore) |
+| M6 legs in two places | `dc3tog (2 legs in next st, 1 leg in next st)`, `tr2tog (in next st, sk next 2 sts, in next st)`, `cl (2 legs in next st, in next st)`, legs `of Rnd N` | done for decreases and clusters (a cluster with legs in two places is a decrease node: the `cluster` tag means one place). Kerzman's crossed treble and Dillmont's double stitch need stitch types of their own (below) |
+| M7 rows not turned | `Row 2: do not turn, dc in each st across.` (or a trailing `do not turn` on the row before): the row starts again at the first stitch of the row below | done (rows only; rounds keep the reverse-sc rule). Border row ends follow each row's real direction |
+| M1, M2, M8, M9 | — | design notes below; not implemented |
+| M10 | — | analysis: `polygon.test.ts` now expects the batch-5 hexagon (6, declared), square (4, declared) and star (5, detected); the flatness rule disagreement on +8/+12 rounds stays open (documented) |
+
+**Design notes (not implemented).**
+
+* **M1 padding ring / cord.** A padding ring is a ring space with a size: `pr 12` (12 wraps) would
+  be a `ring` space carrying `wraps: 12`, so the chart, flatness and simulation can give it a
+  circumference (wraps × thread diameter / π, from the yarn table) instead of the magic ring's
+  zero. `24 sc over cord` needs a place with no anchor (`into: []` plus `tag: 'cord'`); every
+  consumer that assumes a counting stitch has an anchor (validator `G_ANCHOR`, chart, sim, yarn)
+  must learn it, so it is a schema change, not a parser change. The files keep `mr`.
+* **M2 ring closed with a stitch; linked rings.** `join with sc to form ring` can be a ring join
+  whose closing node is an `sc` (not counted, like the slip stitch); small and local to
+  `compileRingJoin` + printer, but the chart and sim draw the ring's closing node as a slip
+  stitch today. Linked rings are a project-level relation (spec/project.md `link` method):
+  pieces passed through each other, no shared stitch — a new join kind for the assembly graph,
+  the sim and the chart. Deferred.
+* **M8 named stitches.** Each needs a stitch type: `spec/stitches.json`, `stitch_params.json` (all
+  parameter sets), `pattern.schema.json` stitchType, `yarn_defaults.json`, chart symbols, sim
+  stitch geometry and the lab tables. Writing them as an existing stitch would be dishonest (a
+  bullion is not a dc), so nothing was added; the files keep their notes. The cheapest honest
+  first step is `drawn picot` (a picot of 0 chains with `tag: 'drawn'`, drawn as a picot) and
+  `bullion N` / `roll N` as an `hdc`-height node with `wraps: N` (one node, one anchor).
+  Tunisian stays out of scope (two passes per row).
+* **M9 targets inside rows.** (a) `sc in next row end of first side` / `along top edge` needs a
+  partial perimeter list (one side of a row block) in `targets.ts`; (b) a ring made mid-row
+  (`ch 11, sl st in 1st ch to form ring` inside a row) can reuse 3.13's `last picot` machinery as
+  `last ring` once a mid-row ring join keeps its ring space (today a ring join closes the open
+  chain run as the round's ring); (c) `in top of` / `in bottom of` a chain is an anchor `part`
+  (as `other side of`), local to targets and the chart's anchor drawing.

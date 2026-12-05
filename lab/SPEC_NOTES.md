@@ -473,10 +473,11 @@ Networks changed: the designer's spike doily (its zigzag edge is smooth), `spike
 `layered_flower`, `slip_loops`, `vintage-beeton-doyley-star-petals-8` / `vintage_star_petals_8`.
 
 **N25 — a pin on an arm's tip is not drawn inside the arm's reach.** (2026-12-05, round 6;
-blocking, physics.md §7.3.) `armReachFloor` / `arm_reach_floor`: over the pins whose node is worked
+blocking, physics.md §7.3.) `armReachFloor` / `arm_reach_floor`: over the pins whose node, a stitch
+of a later round (not on the arm itself: a point pinned at its own stitches is not meant), is worked
 into a node of an arm (`onArm` / `on_arm`: a node of a spine layout, a picot of one, or the chain and
-picot left at its point after `ch 10, picot, sl st in 2nd ch from hook`; or of a pointed loop), the
-median of |tip − c| / |target − c| in the reference; the natural-size search starts there (s_lo =
+picot left at its point after `ch 10, picot, sl st in 2nd ch from hook`; not a leaf — a spine whose chain a later round works on its other side — nor a pointed loop), the
+median of |tip − c| / |target − c| in the reference, at most 1; the natural-size search starts there (s_lo =
 max(s_min·floor, that)). Below it the arms fit only by buckling or by the centre (a web of chain
 loops) twisting round, which the pull reads as taut: the framed snowflake was pinned at s 0.767 with
 arms 23–54° off radial for any frame length.
@@ -489,7 +490,8 @@ its stem) added and are tension-only; they had been a 1.8 mm course pulling the 
 onto its tip (the arm folded, the centre slid 8 mm). Networks changed: the framed snowflake only.
 
 **N10 addenda (round 6).** (a) A polygon of one cornered round is an outline when the round under it
-is the polygon's own squaring round (from the declared/detected first round on, graded heights):
+is the squaring round the pattern declares the polygon's first (`shape-from:`, graded heights;
+undeclared, a graded round of petals is no squaring round — `vintage-lady-star-5` was sent to "folds"):
 `polygonRuns` accepted only runs of ≥ 2 even-height rounds, so the leaf-ring square (squaring Rnd 7,
 sc edge Rnd 8) was drawn as a circle with 4 pins. (b) The base n-gon's corner centres are taken in
 the base round's own order (a turned first polygon round lists its corners backwards; the vertex

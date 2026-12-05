@@ -64,9 +64,16 @@ export type Unit =
    */
   | { kind: 'picot'; chains?: number };
 
+/** A note on the chains skipped at the hook end (see Place `fromHook`). */
+export interface SkippedNote { type?: BaseType; space?: boolean; extraCh?: number }
+
 export type Place =
   | { kind: 'ring' }
-  | { kind: 'same'; unit: Unit }
+  /**
+   * `same st`. `asJoin`: written `same st as join` (or `as sl st`) — at the start of a turned joined
+   * round it is the stitch the round below was joined into (notation.md 3.5, M5).
+   */
+  | { kind: 'same'; unit: Unit; asJoin?: true }
   | { kind: 'first'; unit: Unit }
   | { kind: 'topOf'; what: 'tch' | 'beg ch'; chains?: number }
   /** [next] [n] unit; `n` = number of targets (default 1). */
@@ -74,11 +81,16 @@ export type Place =
   /** each [of next n] unit [around|across|to end|across to corner] */
   | { kind: 'each'; n?: number; unit: Unit; extent?: Extent }
   /**
-   * Nth ch from hook. `skipped`: `(skipped ch count as dc, sp)` written after it (notation.md
-   * 3.14): the chains skipped at the hook end are a counting turning chain (`type`), and with
-   * `space` also a chain space (a corner-to-corner tile).
+   * Nth ch from hook. `skipped`: a note on the chains skipped at the hook end, written after it:
+   *  - `(skipped ch count as dc, sp)` (notation.md 3.14): a counting turning chain (`type`), and
+   *    with `space` also a chain space (a corner-to-corner tile);
+   *  - `(skipped ch count as dc, ch 2)` (3.4, M3): from the hook, `extraCh` chains are a chain space
+   *    (the first filet mesh), the next ones the counting turning chain, and any left over are
+   *    foundation chains it stands on;
+   *  - `(skipped ch form a ch-4 sp)` (3.4, M4): no `type` — the chains are a chain space and count
+   *    as nothing.
    */
-  | { kind: 'fromHook'; ordinal: number; skipped?: { type: BaseType; space?: boolean } }
+  | { kind: 'fromHook'; ordinal: number; skipped?: SkippedNote }
   /** `3rd sp of it` (spec/project.md 3, explicit joins): the Nth target of that unit along the side, counted in facing order. */
   | { kind: 'nth'; n: number; unit: Unit }
   /**
@@ -152,10 +164,19 @@ export interface StitchItem {
   target?: Target;
   /** "dc in next st x3": repeat of the whole item. */
   times?: number;
+  /**
+   * A leg list in place of a target, for a decrease or cluster whose legs go into different places
+   * (notation.md 3.6, M6): `dc3tog (2 legs in next st, 1 leg in next st)`,
+   * `tr2tog (in next st, sk next 2 sts, in next st)`. The legs add up to the stitch's N.
+   */
+  legs?: LegItem[];
   /** The stitch name as written (for messages). */
   name: string;
   span: Span;
 }
+
+/** One entry of a leg list: `2 legs in next st` (n = 2) / `in next st` (n = 1), or a skip. */
+export type LegItem = { kind: 'leg'; n: number; target: Target; span: Span } | SkipItem;
 
 export type CountsAs =
   /**

@@ -99,6 +99,12 @@ class Printer {
     return nameOf(t, this.terms);
   }
 
+  /** the note on the chains skipped at the hook end (notation.md 3.4, 3.14) */
+  skippedNote(k: { type?: Parameters<typeof nameOf>[0]; space?: boolean; extraCh?: number }): string {
+    if (!k.type) return 'skipped ch form a sp';
+    return `skipped ch count as ${this.n(k.type)}${k.extraCh ? `, ch ${k.extraCh}` : k.space ? ', sp' : ''}`;
+  }
+
   round(r: RoundAst): string {
     const L = r.label;
     let label: string;
@@ -124,6 +130,8 @@ class Printer {
         s += this.stitchName(it.spec);
         if (it.loop && !it.target?.loop) s += ` ${it.loop}`;
         if (it.target) s += ` ${this.target(it.target)}`;
+        // a leg list (M6): "dc3tog (2 legs in next st, 1 leg in next st)"
+        if (it.legs) s += ` (${it.legs.map((l) => (l.kind === 'leg' ? `${l.n === 1 ? '' : `${l.n} legs `}${this.target(l.target)}` : this.item(l))).join(', ')})`;
         if (it.times !== undefined && it.times !== 1) s += ` x${it.times}`;
         return s;
       }
@@ -224,7 +232,7 @@ class Printer {
       case 'ring':
         return 'ring';
       case 'same':
-        return `same ${this.unit(p.unit, 1)}`;
+        return `same ${this.unit(p.unit, 1)}${p.asJoin ? ' as join' : ''}`;
       case 'first':
         return `first ${this.unit(p.unit, 1)}`;
       case 'topOf':
@@ -242,7 +250,7 @@ class Printer {
       }
       case 'fromHook':
         // `(skipped ch count as dc, sp)`: the chains skipped at the hook end (notation.md 3.14)
-        return `${ordinal(p.ordinal)} ch from hook${p.skipped ? ` (skipped ch count as ${this.n(p.skipped.type)}${p.skipped.space ? ', sp' : ''})` : ''}`;
+        return `${ordinal(p.ordinal)} ch from hook${p.skipped ? ` (${this.skippedNote(p.skipped)})` : ''}`;
       case 'nth':
         return `${ordinal(p.n)} ${this.unit(p.unit, 1)}`;
       case 'last':

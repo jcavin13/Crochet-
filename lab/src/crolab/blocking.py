@@ -667,14 +667,15 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
 
 
 def arm_reach_floor(net, P, c, nodes, T) -> float:
-    """N25: the arm-reach floor of the pin-out size: over the pins whose node is worked into a node of
-    an arm (`on_arm` of a spine, or a pointed loop), the median of |tip - c| / |target - c|; 0 without
-    such pins (TypeScript `armReachFloor`)."""
+    """N25: the arm-reach floor of the pin-out size: over the pins whose node is a stitch of a later
+    round worked into a node of an arm (`on_arm` of a spine whose stem no round works on its other
+    side -- not a leaf -- the pinned node not itself on that arm), the median of |tip - c| /
+    |target - c|, at most 1; 0 without such pins (TypeScript `armReachFloor`)."""
     from .spine import on_arm
-    arm = set()
-    for pl in net.pointed_loops:
-        arm.update(pl.pos.keys())
-    if not arm and not net.spines:
+    # a leaf (its chain worked on the other side, N17) is fabric, not an arm
+    other = {an["node"] for nd in net.graph.nodes for an in nd["into"] if "node" in an and an.get("part") == "base"}
+    arms = [sp for sp in net.spines if not any(v in other for v in sp.stem)]
+    if not arms:
         return 0.0
     r = []
     for k, i in enumerate(nodes):
@@ -682,7 +683,8 @@ def arm_reach_floor(net, P, c, nodes, T) -> float:
         if not an:
             continue
         a = an[0]
-        if not (a in arm or any(on_arm(sp, a) for sp in net.spines)):
+        # a stitch of a later round worked into the arm (a frame on the tips), not the arm's own stitch
+        if not any(on_arm(sp, a) and not on_arm(sp, i) for sp in arms):
             continue
         if np.isnan(P[a][0]):
             continue
@@ -693,4 +695,4 @@ def arm_reach_floor(net, P, c, nodes, T) -> float:
         return 0.0
     r.sort()
     m = len(r) // 2
-    return r[m] if len(r) % 2 else 0.5 * (r[m - 1] + r[m])
+    return min(1.0, r[m] if len(r) % 2 else 0.5 * (r[m - 1] + r[m]))

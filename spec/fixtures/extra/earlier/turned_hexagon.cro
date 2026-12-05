@@ -1,0 +1,15 @@
+# Notation 3.5 example (original design, CC0): a small hexagon in turned joined rounds. Each round
+# turns and begins in the stitch the join went into ("dc in same st as join"), then works back
+# from the last stitch of the round below; corners of 3 on the centre of each corner group.
+title: Turned hexagon
+terms: UK
+yarn: worsted-4
+hook: 5.0mm
+source: original (notation.md 3.5 example, NOTATION_FEEDBACK M5)
+license: CC0-1.0
+
+Rnd 1: ch 6, join to form ring, 12 dc in ring, join. (12)
+Rnd 2: turn, dc in same st as join, 3 dc in next st, *dc in next st, 3 dc in next st* x5, join. (24)
+Rnd 3: turn, dc in same st as join, dc in next st, 3 dc in next st, *dc in next 3 sts, 3 dc in next st* x5, dc in next st, join. (36)
+Rnd 4: turn, dc in same st as join, dc in next 2 sts, 3 dc in next st, *dc in next 5 sts, 3 dc in next st* x5, dc in next 2 sts, join. (48)
+Fasten off.

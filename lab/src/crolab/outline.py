@@ -1112,9 +1112,10 @@ def polygon_runs(g: Graph, c=None, h=None):
             break
         corners[k] = ks
         last = k
-    # one cornered round on a squaring round (the polygon's own first round, graded heights): the
-    # squaring round made the corners, the round on it is the polygon's edge (not lace)
-    on_squaring = (h is not None and last == first and first - 1 >= max(1, frm)
+    # one cornered round on a squaring round (graded heights) that the pattern declares the polygon's
+    # first round (`shape-from:`): the squaring round made the corners, the round on it is the
+    # polygon's edge (not lace; undeclared, a graded round of petals is no squaring round)
+    on_squaring = (h is not None and declared and last == first and first - 1 == frm and first - 1 >= 1
                    and not even_heights(g, first - 1, h))
     if last - first + 1 < POLY_MIN_RUN and not on_squaring:
         return None

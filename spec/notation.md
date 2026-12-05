@@ -82,7 +82,7 @@ reptail     = INT , "more" , "times"        (* total = INT + 1 *)
             | INT , "times"                 (* total = INT (not INT more): see 3.7 *)
             | extent ;
 
-stitch      = [ INT ] , stname , [ loopmod ] , [ target ]        (* 2 dc in next st *)
+stitch      = [ INT ] , stname , [ loopmod ] , [ target | leglist ]   (* 2 dc in next st; leglist: 3.6 *)
             | stname , INT                                        (* sc 5  ==  5 sc *)
             | stname , ( "x" | "×" ) , INT ;                      (* inc x6 == 6 inc *)
 chain       = "ch" , INT , [ countsas ] ;
@@ -98,12 +98,16 @@ fasten      = ( "fasten off" | "fo" | "finish off" ) , [ "and weave in" , [ "yar
 
 target      = ( "in" | "into" | "around" | "on" ) , [ loopmod , "of" ] , place ;
 place       = "ring"
-            | "same" , unit
+            | "same" , unit , [ "as" , ( "join" | "sl st" ) ]   (* 3.5 *)
             | "first" , unit
             | "top of" , ( "tch" | "turning ch" | "beg ch" [ "-" INT ] | "ch" "-" INT )
             | [ "next" ] , [ INT ] , unit
             | "each" , [ "of" ] , [ "next" , INT ] , unit , [ extent ]
-            | ORDINAL , "ch from hook" ;
+            | ORDINAL , "ch from hook" , [ skipnote ] ;
+skipnote    = "(" , ( "skipped" | "sk" ) , "ch" , ( "count" , "as" , stname , [ "," , ( "sp" | "ch" , INT ) ]
+                                         | ( "form" | "as" ) , [ "a" ] , [ "ch-" , INT ] , ( "sp" | "loop" ) ) , ")" ;   (* 3.4, 3.14 *)
+leglist     = "(" , leg , { "," , ( leg | skip ) } , ")" ;                          (* 3.6 *)
+leg         = [ INT , ( "leg" | "legs" ) ] , target ;
 unit        = "st" | "sts" | "stitch" | "stitches"
             | stname                                  (* next dc, each sc around *)
             | [ "ch" , [ "-" , INT ] ] , ( "sp" | "sps" | "space" | "spaces" | "lp" | "loop" | "loops" )
@@ -237,6 +241,12 @@ Spaces are first-class graph entities (`graph.spaces`).
     targets at all (the round before made none: `Foundation: ch 8, join to form ring.` then
     `Rnd 1: ch 3 (counts as dc), 15 dc in ring, join.`), the base is the most recent ring. The
     base is stored as the `into` of the top chain.
+  * **On a foundation chain.** When the round before is a plain foundation chain not yet worked
+    into (`Foundation: ch 39.` then `Row 1: ch 3 (counts as dc), dc in each ch across. (39)`, the
+    vintage "Ch39, turn. Ch3, for first tr; tr in each of the following sts"), a counting chain
+    that opens the round stands on the **last chain made** — the 1st chain from the hook — which
+    is thereby used up; the round goes on along the rest of the foundation (`next ch` is the 2nd
+    chain from the hook). Before batch 5 this was `E_NO_TARGET`. (NOTATION_FEEDBACK M3.)
   * `ch 5 (counts as dc, ch 2)`: the first h chains (h = `tch` height of the stitch in
     `stitches.json`: sc 1, hdc 2, dc 3, tr 4, dtr 5, trtr 6, qtr 7) are the turning chain as above; the remaining
     chains form an ordinary chain space.
@@ -269,6 +279,20 @@ Spaces are first-class graph entities (`graph.spaces`).
     `(counts as dc + ch-3 sp)` — is a counting turning chain that is **also** a chain space: the
     corner-to-corner tile (3.14). A chain worked back from the hook can carry the same note
     for its skipped chains: `dc in 4th ch from hook (skipped ch count as dc, sp)` (3.14).
+  * **The skipped chains of a filet first mesh.** `dc in 9th ch from hook (skipped ch count as dc,
+    ch 2)` (also `, ch-2`): of the chains skipped at the hook end, counted from the hook, the
+    first m (`ch m`) are an ordinary chain space (the first mesh's two chains), the next h (the
+    `tch` height of the stitch, as for `ch 5 (counts as dc, ch 2)`) are the counting turning chain
+    (`role: "tch"`, the top one `countsAs` and `into` the foundation chain it stands on), and any
+    left over are plain foundation chains (the chains under the mesh; the last of them is the
+    turning chain's base, else the chain worked into). In the order made: base chains, turning
+    chain, space. `ord − 1 < m + h` is `E_SYNTAX`; `ch m` together with `sp` is `E_SYNTAX`.
+    (NOTATION_FEEDBACK M3; `vintage-kirchmaier-filet-insertion`.)
+  * **Skipped chains that form a space and count nothing.** `dc in 5th ch from hook (skipped ch
+    form a ch-4 sp)` (also `(skipped ch form a sp)`, `(skipped ch as sp)`, `… loop`): the chains
+    skipped at the hook end are one chain space of the round, with no turning-chain role and no
+    count (a vintage edging's hook-end loop that the next row works into). A ch-N that differs from
+    the chains skipped is `E_SYNTAX`. (NOTATION_FEEDBACK M4; `vintage-kerzman-scallop-edging`.)
   * A chain item written separately right after a counting turning chain is an ordinary chain:
     `ch 3 (counts as dc), ch 1, …` compiles to the same graph as `ch 4 (counts as dc, ch 1), …`
     (the ch 1 forms a chain space; the turning chain is only the first h chains).
@@ -293,6 +317,17 @@ Spaces are first-class graph entities (`graph.spaces`).
   the join is left out of symmetry analysis like any other join (a slip stitch into a slip stitch
   is a join artefact), so a round of n equal loops is n-fold.
 * The join slip stitch is not a stitch target and is not counted.
+* **A turned joined round** (`turn` first in a `Rnd` after a joined round) walks the round below
+  backwards from its **last** stitch, the stitch before the join. Written `turn, dc in same st as
+  join, …` (also `same st as sl st`), the round instead starts in the stitch the join went into
+  (the round's first stitch, now on the right of the hook, as worked in hand) and then goes on
+  from the last stitch backwards: the target list is rotated so that stitch comes first. Only
+  `same st as join` as the round's first place does this, and only when the round below ended
+  with a join into one of its stitches (not on rows, borders, corner lists or rounds of reverse
+  sc); `same st` alone, or anywhere else, is the place just used, as before, so no earlier
+  pattern changes. (NOTATION_FEEDBACK M5; `vintage-dillmont-hexagon-6`: "turn the work = 2
+  plain, 3 plain on the second of the first 3 plain" is `turn, dc in same st as join, dc in next
+  st, 3 dc in next st, …`.)
 * `fasten off` ends the pattern. It may stand inside the last round, after its count annotation,
   or on a line of its own (section 2). After it, only comments and header lines may follow; a
   further round is `E_AFTER_FASTEN_OFF` (reported once, with no cascade of count errors).
@@ -302,6 +337,31 @@ Spaces are first-class graph entities (`graph.spaces`).
 `(…) in <place>` / `[…] in <place>`: every stitch inside the group that has no target of its own is
 worked into that one place. Chains inside the group are ordinary chains (and form spaces).
 A group followed by `xN` repeats. Groups may nest inside `*…*`; `*…*` does not nest in itself.
+
+**Leg lists** (NOTATION_FEEDBACK M6). A decrease or cluster whose legs go into different places
+takes a parenthesised list of its legs' places right after its name, in working order:
+
+```
+dc3tog (2 legs in next st, 1 leg in next st)
+tr2tog (in next st, sk next 2 sts, in next st)
+cl (2 legs in next st, in next st)
+sc2tog (in last sc, in next sc of Rnd 3)
+```
+
+* A leg is `[N legs] <target>` (1 leg when no number is given); `N legs in next st` puts N legs in
+  one place, `N legs in next N sts` one in each. A skip between legs (`sk next 2 sts`) passes
+  targets on the cursor like any skip. Any target form is allowed per leg, `of Rnd N` included
+  (3.13). The list starts and ends with a leg.
+* The legs must add up to the stitch's N (`dc3tog` 3, `cl` its cluster size), else `E_SYNTAX`.
+* The result is one node with one anchor per leg, in the order written (as `dcNtog in next N sts`
+  makes now). A cluster (`cl`, `3-dc cl`, `bobble`) written with a leg list is the same decrease
+  node: `tag: "cluster"` means all legs in one place (the validator's `G_CLUSTER`), so it is kept
+  only when every leg names the same place; a count annotation counts such a node as a stitch,
+  not as a `cl`. A decrease with legs two or more targets apart is a valid graph (the validator
+  does not require adjacent legs).
+* Not covered: Kerzman's crossed treble (two legs, chains and a dc into the crossing) and
+  Dillmont's double stitch (loops taken "right and left of a stitch") — they need a stitch type of
+  their own (M6, M8).
 
 ### 3.7 Repeats
 
@@ -726,9 +786,15 @@ Row 12: ch 1, rsc in each st across. (20)
   its usual order. Border rounds (`rsc in corner`, `2 rsc in corner`, `rsc in each row end across`)
   work as in 3.9 on the reversed list.
 * **`do not turn`** (also `don't turn`, `without turning`) makes nothing. It is accepted at the
-  start of a round of reverse sc (as above) and at the end of a round followed by one; anywhere
-  else it would contradict how the round is worked: a leading `do not turn` in a row or in a turned
-  round, or a trailing one followed by a turned row or round, is `E_SYNTAX`.
+  start of a round of reverse sc (as above) and at the end of a round followed by one. **In rows**
+  (NOTATION_FEEDBACK M7) it is also accepted before any row: a leading `do not turn` in a row, or a
+  trailing one on the row before, makes that row **not turned** (`turned: false`, not `reversed`):
+  it is worked from the same side as the row below, starting at that row's **first** stitch (the
+  yarn cut and rejoined there — vintage "leave off at the end of every row"), and walks it in the
+  order it was made. The rows after it turn as usual. Border row ends (3.9) follow each row's
+  actual direction. Anywhere else `do not turn` would contradict how the round is worked: a leading
+  one in a turned round (after `turn`, or a round worked round rows), or a trailing one followed by
+  a turned round, is `E_SYNTAX`.
 * **First version, finishing edge only.** In a round of reverse sc every stitch that counts must
   be `rsc` (chains, slip stitches, joins and picots may come with it): mixing in a forward stitch
   (`sc`, `dc`, …) is `E_SYNTAX`. So are `turn` in a round of reverse sc, a round of reverse sc
@@ -824,8 +890,9 @@ These refine the sections above (full list: `app/src/core/notation/SPEC_NOTES.md
   wherever it stands in the round, so every repeat is alike.
 * `ch n (counts as S, ch m)` makes n−m turning chains.
 * Round numbers may restart at 1 when a pattern switches between `Row` and `Rnd`.
-* Accepted phrasings beyond the grammar: `same st as join`, `3 ch`, `(counts as dc throughout)`,
-  `rep from * N times more`.
+* Accepted phrasings beyond the grammar: `3 ch`, `(counts as dc throughout)`,
+  `rep from * N times more`. (`same st as join` is now in the grammar: it matters at the start of
+  a turned joined round, 3.5.)
 
 ## 5. Out of scope for v0.1
 

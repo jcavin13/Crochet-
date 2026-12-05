@@ -776,9 +776,10 @@ export function polygonRuns(g: Graph, c: ArrayLike<number>, h?: ArrayLike<number
     corners.set(k, ks);
     last = k;
   }
-  // one cornered round on a squaring round (the polygon's own first round, graded heights): the
-  // squaring round made the corners, the round on it is the polygon's edge (not lace)
-  const onSquaring = !!h && last === first && first - 1 >= Math.max(1, info.from) && !evenHeights(g, first - 1, h);
+  // one cornered round on a squaring round (graded heights) that the pattern declares the polygon's
+  // first round (`shape-from:`): the squaring round made the corners, the round on it is the
+  // polygon's edge (not lace; undeclared, a graded round of petals is no squaring round)
+  const onSquaring = !!h && info.declared && last === first && first - 1 === info.from && first - 1 >= 1 && !evenHeights(g, first - 1, h);
   if (last - first + 1 < POLY_MIN_RUN && !onSquaring) return null;
   return { first, last, n, corners };
 }

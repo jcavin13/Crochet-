@@ -432,12 +432,12 @@ batch 5" (M1-M9).
 | | Bedroom or Carriage Boots (p. 54) | skipped: "always increase in the center stitch" of a ridged strip (which centre, as the strip grows, is not said); then shaped and sewn |
 | | Short Fringe for Mats; Corded Mat or Lamp-Stand; Mats for Common Use | blocked: loop stitch over the finger (M8), crochet over a cord (V7), round a baize centre (V7) |
 | | Edging with Cordon braid; Neat Edging on a hairpin | blocked V7 (braid, hairpin) |
-| Clark 1915 | No. 237 Belt | transcribed, rows 1-10: `vintage-clark-popcorn-belt.cro` (counting chain on the last foundation chain: M3; edging, loops and buttons not transcribed) |
+| Clark 1915 | No. 237 Belt | transcribed, rows 1-10: `vintage-clark-popcorn-belt.cro` (Row 1 as printed since M3a: counting chain on the last foundation chain; edging, loops and buttons not transcribed) |
 | | No. 222-226 Coaster Doilies | skipped: No. 222 and 224 build crowns and fans joined in working (V1); No. 223 "join in sl-st between 4 large loops" (a gap between loops); No. 225 and 226 work a cluster border round a small mesh square made in rows (3.9 borders would hold it, but the book does not say which mesh holes along the sides take the clusters: V6) |
 | | No. 217 Greek Border | skipped: a "K stitch" the book does not define on that page |
 | | No. 262 Bedspread | skipped: very large; popcorn rows already shown by No. 237 |
-| Kerzman 1883 | No. I Square (Series No. 3) | transcribed: `vintage-kerzman-ridged-square-4.cro` (turned rounds start at the last stitch, M5) |
-| | No. 16 Lace Edging (Series No. 4) | transcribed, rows 1-10: `vintage-kerzman-scallop-edging.cro` (a non-counting 4-chain hook loop, M4) |
+| Kerzman 1883 | No. I Square (Series No. 3) | transcribed: `vintage-kerzman-ridged-square-4.cro` (turned rounds written from the last stitch; the book prints no counts, so the M5 form `same st as join` was not needed) |
+| | No. 16 Lace Edging (Series No. 4) | transcribed, rows 1-10: `vintage-kerzman-scallop-edging.cro` (the non-counting 4-chain hook loop, `(skipped ch form a ch-4 sp)` since M4) |
 | | No. XII Shell Stitch (Series No. 1) | transcribed as a sample: `vintage-kerzman-shell-stitch.cro` (width and length editorial) |
 | | No. 12 Lace Edging (Series No. 4) | blocked M6: "1 s.c. ... draw together the last of the 3 s.c. first worked and the first of the 3 s.c. last worked" (a 2tog across two chain loops); row ends undetermined |
 | | No. 17 Lace Edging | blocked V7: circles of 29 s.c. worked over a foundation thread |
@@ -449,7 +449,7 @@ batch 5" (M1-M9).
 | | No. II Tidy, No. III Square, No. IV (Series No. 3) | skipped: No. III is 50 rows with open shells into the row before last; No. IV is on Russian braid (V7) |
 | | Series No. 1 stitches: No. IX Cross Treble, No. XIII Open Shell, Nos. XV-XVI chain picots, No. XIV woven picot, Nos. XVII-XXIII (Victoria, Gobelin, Double Gobelin, Mussel, Braided, Striped, Fagot) | not transcribed: crossed treble (two legs, the second leg two stitches on, M6); open shell = 5 dc "through the front loop of the corresponding stitch on the row before the last" with the loop of the sc kept on the hook (a stitch closed together with the one before); XVII-XXIII are Tunisian / Afghan stitches (not in the notation); No. XIV picot by drawing out the loop (M8) |
 | | Series No. 5 Maltese (hairpin) edgings, rosettes and fringes | blocked V7 (hairpin) |
-| Dillmont c. 1890 | fig. 442 Crochet hexagon | transcribed: `vintage-dillmont-hexagon-6.cro` |
+| Dillmont c. 1890 | fig. 442 Crochet hexagon | transcribed: `vintage-dillmont-hexagon-6.cro` (as printed since M5: `turn, dc in same st as join`) |
 | | fig. 426 Cluster stitch | transcribed as a sample: `vintage-dillmont-cluster-stitch.cro` |
 | | fig. 441 Crochet square | skipped: worked "in consecutive rows" that "may end in the middle of a side" (a spiral whose round boundary is not fixed; the start "slips" a stitch without making one) |
 | | fig. 427 Double stitch | not expressible: each stitch takes a loop on both sides of a stitch below and shares a leg with the stitch before (M6) |
@@ -459,7 +459,7 @@ batch 5" (M1-M9).
 | Irish Crochet Lace 1910 | Figure 26 rosette | transcribed, rounds 1-4: `vintage-irish-rosette-6.cro` (padding ring approximated, M1; the two rows of double over the loops have no count, V6) |
 | | Figure 26 six-leaf spray; Figure 27 rosette and shamrock | skipped: the spray's leaves are worked "into the preceding row" of the previous leaf and joined to the centre ring as they go (V1); Figure 27 rows "12 double into the 7 double" and "20 double into the 12" give no placement (V6) |
 | | Figure 19 little rose; sprays over padding cord; grapes; picot-bar fillings | blocked M1 (padding cord: "double over the cord alone", stitches without a base) and V1 (motifs joined on a ground) |
-| New Filet Crochet Book 1912 | Fig. 2 insertion No. 16 | transcribed, rows 1-7: `vintage-kirchmaier-filet-insertion.cro` (the first mesh: M3) |
+| New Filet Crochet Book 1912 | Fig. 2 insertion No. 16 | transcribed, rows 1-7: `vintage-kirchmaier-filet-insertion.cro` (the first mesh `(skipped ch count as dc, ch 2)` since M3b) |
 | | Fig. 3 corner; the plates | skipped: the corner uses triangular meshes (dt with 4 tight chain, not in the notation); the plates are charts (V6; one filet sample was asked for) |
 | Beeton 1870 | No. 280 Crochet Rosette | transcribed: `vintage-beeton-point-rosette-11.cro` (needle wheel in the centre omitted, V7) |
 | | No. 281 Crochet Rosette (ring of 7 leaves) | blocked: "1 double in the upper part of the chain stitch before the last, 1 slip stitch in the lower part of the same stitch" (two parts of one chain as targets, M9) |
@@ -476,3 +476,19 @@ editorial width), the rest blocked or skipped as listed.** New elements now in t
 (edging, insertion, belt, samples), popcorns, front/back-loop ridges, turned ridge rounds, a square and
 a hexagon for joining, a five-point star, interlinked-ring motif, padding-ring rosette, filet meshes,
 graduated points from the hook, spike clusters two rows down, puff clusters.
+
+### Restored forms, batch 5 (notation: skipped-chain notes, foundation counting chain, `same st as join`)
+
+When NOTATION_FEEDBACK M3-M5 were resolved (notation.md 3.4, 3.5), four batch-5 files went back to
+the printed wording; each file's notes say what changed:
+
+| File | Was | Now |
+|---|---|---|
+| `vintage-clark-popcorn-belt.cro` | Row 1 `ch 42, dc in 5th ch from hook (skipped ch count as dc)` | `Foundation: ch 39.` / `Row 1: ch 3 (counts as dc), dc in each ch across. (39)` ("Ch39, turn. Ch3, for first tr") |
+| `vintage-kirchmaier-filet-insertion.cro` | Row 1 `(skipped ch count as dc, sp)`: one 8-chain space (14 dc, 6 ch-2 sps, 1 ch-8 sp) | `(skipped ch count as dc, ch 2)`: 3 base chains, the turning chain, a 2-chain mesh (14 dc, 7 ch-2 sps = 7 open + 2 solid) |
+| `vintage-kerzman-scallop-edging.cro` | Row 1 `(skipped ch count as tr, sp)`: an extra counted tr (3) | `(skipped ch form a ch-4 sp)` (2, as printed) |
+| `vintage-dillmont-hexagon-6.cro` | Rnds 2-7 started at the last stitch, counts shifted against "2 plain" | `turn, dc in same st as join, …`: Rnd 3 "2 plain, 3 plain on the second of the first 3 plain" as printed |
+
+Left as is: `vintage-kerzman-ridged-square-4.cro` (its turned rounds print no counts to restore;
+D4 with no defects either way). Still blocked: M1 (padding ring/cord), M2 (linked rings), M6
+crossed treble / double stitch, M8 named stitches, M9 (see NOTATION_FEEDBACK).

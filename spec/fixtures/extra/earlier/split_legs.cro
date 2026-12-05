@@ -1,0 +1,14 @@
+# Notation 3.6 example (original design, CC0): leg lists. A round of clusters with two legs in one
+# stitch and one in the next, then a round of decreases whose legs go into the loops either side of
+# an sc, skipping it.
+title: Split legs
+terms: US
+yarn: thread-10
+hook: 1.5mm
+source: original (notation.md 3.6 example, NOTATION_FEEDBACK M6)
+license: CC0-1.0
+
+Rnd 1: ch 6, join to form ring, ch 3 (counts as dc), 17 dc in ring, join. (18)
+Rnd 2: *cl (2 legs in next st, 1 leg in next st), ch 3, sc in next st, ch 3* x6, join. (12, 12 ch-3 sps)
+Rnd 3: *sc in next st, ch 2, tr2tog (in next ch-3 sp, sk next st, in next ch-3 sp), ch 2* x6, join. (12, 12 ch-2 sps)
+Fasten off.

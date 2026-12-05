@@ -190,18 +190,25 @@ export function perimeterTargets(nodes: readonly Node[], spaces: readonly Space[
   let firstRow = lastRow;
   while (firstRow - 1 >= 0 && rounds[firstRow - 1].kind === 'row') firstRow--;
   const R = rounds[lastRow];
+  // does row k run the same way as the last row? Each turned row between flips the direction; a
+  // row worked without turning (`do not turn`, 3.14) does not (all rows turned: lastRow - k even)
+  const same = (k: number) => {
+    let flips = 0;
+    for (let r = k + 1; r <= lastRow; r++) if (rounds[r].turned) flips++;
+    return flips % 2 === 0;
+  };
   const top: Entry[] = buildTargets(nodes, spaces, lastRow, R.first, R.last).reverse().map((e) => ({ ...e, side: 0 }));
   const sideA: Entry[] = [];
   const sideB: Entry[] = [];
   for (let k = lastRow; k >= firstRow; k--) {
     const ed = edgesOf(nodes, rounds[k]);
     if (!ed) continue;
-    sideA.push({ kind: 'rowEnd', node: (lastRow - k) % 2 === 0 ? ed.start : ed.end, row: k, side: 1 });
+    sideA.push({ kind: 'rowEnd', node: same(k) ? ed.start : ed.end, row: k, side: 1 });
   }
   for (let k = firstRow; k <= lastRow; k++) {
     const ed = edgesOf(nodes, rounds[k]);
     if (!ed) continue;
-    sideB.push({ kind: 'rowEnd', node: (lastRow - k) % 2 === 0 ? ed.end : ed.start, row: k, side: 3 });
+    sideB.push({ kind: 'rowEnd', node: same(k) ? ed.end : ed.start, row: k, side: 3 });
   }
   // bottom: the stretch of foundation chain under the first row
   const bottom: Entry[] = [];
@@ -220,8 +227,8 @@ export function perimeterTargets(nodes: readonly Node[], spaces: readonly Space[
       // the first row was worked from worked[0] towards worked[last]
       const rowOrder = worked[0] > worked[worked.length - 1] ? ids.slice().reverse() : ids;
       const ed = edgesOf(nodes, R1);
-      // side 1 meets the bottom at the first row's start when (lastRow - firstRow) is even
-      const aHasStart = (lastRow - firstRow) % 2 === 0;
+      // side 1 meets the bottom at the first row's start when the first row runs as the last one
+      const aHasStart = same(firstRow);
       const order = ed && aHasStart ? rowOrder : rowOrder.slice().reverse();
       for (const id of order) bottom.push({ kind: 'base', node: id, side: 2 });
     }

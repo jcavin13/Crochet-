@@ -114,7 +114,31 @@ const EXPECTED: Record<string, string> = {
   // the others are ch 2, and Row 9's first V "ch. 4 d. c. into same stitch" has ch 1 where the
   // others have ch 2; otherwise 8-fold (two tiers of 8 leaves, 24 little leaves)
   'vintage-white-mat-leaves-8': 'C1',
+  // vintage batch 5 (2026-12-05; each checked against its printed source)
+  // five points, each a tier of shells on 5-chain loops, the loops all opening to the same side: no mirror
+  'vintage-lady-star-5': 'C5',
+  // 25 doubles "between two stitches" round a 25-chain ring, then 25-fold to the end
+  'vintage-lady-linked-ring-25': 'D25',
+  // cross of dtr with 9-chain corner arcs, ridged and mesh rounds with their corners on the diagonals
+  'vintage-kerzman-ridged-square-4': 'D4',
+  // turned plain-stitch rounds, 3 stitches on the centre stitch of each of the 6 corners
+  'vintage-dillmont-hexagon-6': 'D6',
+  'vintage-irish-rosette-6': 'D6',
+  // eleven points worked back along their own chains: chiral, no mirror
+  'vintage-beeton-point-rosette-11': 'C11',
+  // worked in rows: rotational symmetry does not apply (ROW_PIECES)
+  'vintage-clark-popcorn-belt': 'C1',
+  'vintage-kerzman-scallop-edging': 'C1',
+  'vintage-kirchmaier-filet-insertion': 'C1',
+  'vintage-kerzman-shell-stitch': 'C1',
+  'vintage-dillmont-cluster-stitch': 'C1',
 };
+
+/** Pieces worked in rows: the analysis reports C1 and says it does not apply. */
+const ROW_PIECES = [
+  'vintage-clark-popcorn-belt', 'vintage-kerzman-scallop-edging', 'vintage-kirchmaier-filet-insertion',
+  'vintage-kerzman-shell-stitch', 'vintage-dillmont-cluster-stitch',
+];
 
 /** Files whose name's "-N" is not the order of the whole piece (see EXPECTED). */
 const NAME_ORDER_EXCEPTIONS = [
@@ -142,6 +166,13 @@ describe('analyzeSymmetry on fixtures and corpus', () => {
     const name = f.replace(/^.*\//, '').replace(/\.cro$/, '');
     it(`${name} → ${EXPECTED[name]}`, () => {
       const { report } = analyze(readFileSync(f, 'utf8'));
+      if (ROW_PIECES.includes(name)) {
+        expect(report.applicable).toBe(false);
+        expect(report.group).toBe(EXPECTED[name]);
+        expect(report.summary[0]).toMatch(/^Worked in rows/);
+        expect(report.defects).toHaveLength(0);
+        return;
+      }
       expect(report.applicable).toBe(true);
       expect(report.group).toBe(EXPECTED[name]);
       expect(report.summary[0]).toMatch(/^Whole piece/);
