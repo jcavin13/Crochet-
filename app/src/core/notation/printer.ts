@@ -141,6 +141,8 @@ class Printer {
         // `, sp`: the turning chain is also a chain space (corner-to-corner tiles, notation.md 3.14)
         if (c?.kind === 'counts') s += ` (counts as ${c.first ? 'first ' : ''}${this.n(c.type)}${c.extraCh ? `, ch ${c.extraCh}` : ''}${c.space ? ', sp' : ''})`;
         else if (c?.kind === 'notCount') s += ' (does not count as st)';
+        // a beginning cluster: the chain is the first leg of the next decrease or cluster (N8)
+        else if (c?.kind === 'leg') s += ' (counts as leg)';
         // the note that makes these chains a loop of the round, not a turning chain (notation.md 3.4)
         if (it.loop) s += ' (loop)';
         return s;
@@ -150,7 +152,8 @@ class Printer {
       case 'join':
         return it.target ? `join with ${this.n('slst')} ${this.target(it.target)}` : 'join';
       case 'ringJoin':
-        return 'join to form ring';
+        // "sl st in 8th ch from hook to form ring" (N1): a ring of the last 8 chains
+        return it.fromHook !== undefined ? `${this.n('slst')} in ${ordinal(it.fromHook)} ch from hook to form ring` : 'join to form ring';
       case 'ring':
         return 'mr';
       case 'turn':
@@ -230,7 +233,13 @@ class Printer {
   place(p: Place): string {
     switch (p.kind) {
       case 'ring':
-        return 'ring';
+        return p.just ? 'ring just made' : 'ring';
+      case 'picotOf': {
+        // "2nd picot of last ring", "last picot of 2nd last ch-9 sp" (N1)
+        const which = p.fromEnd ? `${p.n !== 1 ? `${ordinal(p.n)} ` : ''}last` : p.n === 1 ? 'first' : ordinal(p.n);
+        const r = p.ofRound;
+        return `${which} ${this.unit(p.unit, 1)} of ${this.place(p.of)}${r ? ` of ${r.row ? 'Row' : 'Rnd'} ${r.n}` : ''}`;
+      }
       case 'same':
         return `same ${this.unit(p.unit, 1)}${p.asJoin ? ' as join' : ''}`;
       case 'first':
@@ -293,6 +302,8 @@ class Printer {
         const w = pl ? 'picots' : 'picot';
         return u.chains !== undefined ? `ch-${u.chains} ${w}` : w;
       }
+      case 'ring':
+        return pl ? 'rings' : 'ring';
     }
   }
 

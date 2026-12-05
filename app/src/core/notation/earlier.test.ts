@@ -586,3 +586,143 @@ describe('vintage batch 5 (NOTATION_FEEDBACK M3-M7)', () => {
     expect([...new Set(sideA)]).toEqual(rowStarts.slice().reverse());
   });
 });
+
+// N1, N7, N8 (2026-12-05; notation.md 3.4, 3.5, 3.13; NOTATION_FEEDBACK batch 6)
+describe('N1: rings and picots made earlier in the same round as targets', () => {
+  const ringRound = () => ok(readFileSync(join(dir, 'ring_round.cro'), 'utf8'));
+
+  it('sl st in Nth ch from hook to form ring: the stem stays a chain space, the ring is mid', () => {
+    const p = ringRound();
+    const R = p.graph.rounds[1];
+    const rings = p.graph.spaces.filter((s) => s.round === 1 && s.kind === 'ring');
+    expect(rings).toHaveLength(6);
+    for (const s of rings) {
+      expect(s.mid).toBe(true);
+      expect(s.chains).toHaveLength(8);
+      // closed by a slip stitch into the 8th ch from the hook (the ring's first chain)
+      const close = p.graph.nodes[s.chains[7] + 1];
+      expect(close).toMatchObject({ type: 'slst', into: [{ node: s.chains[0] }] });
+      // the 4-chain stem before it is a chain space of the round
+      const stem = p.graph.spaces.find((x) => x.round === 1 && x.chains.includes(s.chains[0] - 1))!;
+      expect(stem).toMatchObject({ kind: 'chsp' });
+      expect(stem.chains).toHaveLength(4);
+      expect(stem.mid).toBeUndefined();
+    }
+    // the starting ring is not mid
+    expect(p.graph.spaces[0]).toMatchObject({ kind: 'ring', round: 0 });
+    expect(p.graph.spaces[0].mid).toBeUndefined();
+    // "12 sc in ring just made" goes into that ring
+    const sc = p.graph.nodes.slice(R.first, R.last + 1).filter((n) => n.type === 'sc' && 'space' in n.into[0]);
+    expect(sc).toHaveLength(72);
+    expect(new Set(sc.map((n) => (n.into[0] as { space: number }).space))).toEqual(new Set(rings.map((s) => s.id)));
+  });
+
+  it('2nd picot of next ring of Rnd 2: the middle picot of each ring, in order', () => {
+    const p = ringRound();
+    const rings = p.graph.spaces.filter((s) => s.round === 1 && s.kind === 'ring');
+    const sc3 = nodesOf(p, 'Rnd 3').filter((n) => n.type === 'sc');
+    expect(sc3).toHaveLength(6);
+    sc3.forEach((n, k) => {
+      const picot = p.graph.nodes[(n.into[0] as { node: number }).node];
+      expect(picot.type).toBe('picot');
+      // the picot sits on an sc worked into ring k; it is that ring's 2nd
+      const onRing = p.graph.nodes.filter((m) => m.type === 'picot' && m.id > rings[k].chains[7] && (k === 5 || m.id < rings[k + 1].chains[0]));
+      expect(onRing).toHaveLength(3);
+      expect(picot.id).toBe(onRing[1].id);
+    });
+  });
+
+  it('last / 2nd last ch-N sp and picots of them, in a row (covered_loops)', () => {
+    const p = ok(readFileSync(join(dir, 'covered_loops.cro'), 'utf8'));
+    const row = nodesOf(p, 'Row 2');
+    const loops = p.graph.spaces.filter((s) => s.round === 1 && s.chains.length === 7);
+    expect(loops).toHaveLength(3);
+    const picotsOf = (s: number) => row.filter((n) => n.type === 'picot' && row.find((m) => m.id === n.id - 1)!.into.some((a) => 'space' in a && a.space === s));
+    const tail = row.filter((n) => n.type === 'slst').slice(-3).map((n) => (n.into[0] as { node: number }).node);
+    expect(tail).toEqual([picotsOf(loops[2].id)[1].id, picotsOf(loops[1].id)[1].id, picotsOf(loops[0].id)[2].id]);
+    // "sl st in 4th last sc" closes each loop back over the row's own stitches
+    for (const s of loops) {
+      const close = p.graph.nodes[s.chains[6] + 1];
+      expect(close.type).toBe('slst');
+      expect(p.graph.nodes[(close.into[0] as { node: number }).node].type).toBe('sc');
+    }
+  });
+
+  it('last ring, 2nd last ring, first ring, sk next ring; errors', () => {
+    const base = 'notation: 2\nRnd 1: ch 4, join to form ring, ch 3 (counts as dc), 11 dc in ring, join. (12)\n';
+    const p = ok(base + 'Rnd 2: ch 1, sc in same st, ch 6, join to form ring, 8 sc in last ring, sc in next st, ch 6, join to form ring, 4 sc in ring, sl st in last ring, 4 sc in 2nd last ring, sc in next 10 sts, sc in first ring, join. (29)');
+    const rings = p.graph.spaces.filter((s) => s.round === 1 && s.kind === 'ring');
+    expect(rings.map((s) => s.mid)).toEqual([true, true]);
+    const into = nodesOf(p, 'Rnd 2').filter((n) => n.into.length && 'space' in n.into[0]).map((n) => (n.into[0] as { space: number }).space);
+    expect(into).toEqual([...Array(8).fill(rings[0].id), ...Array(4).fill(rings[1].id), rings[1].id, ...Array(4).fill(rings[0].id), rings[0].id]);
+    // sk next ring / next ring of Rnd 2
+    const q = ok(base + 'Rnd 2: ch 1, *sc in next 2 sts, ch 5, join to form ring, 6 sc in ring just made* x6, join. (48)\nRnd 3: ch 1, *sk next ring of Rnd 2, sc in next ring of Rnd 2, ch 4* x3, join. (3 sc, 3 ch-4 sps)');
+    const r2 = q.graph.spaces.filter((s) => s.round === 1 && s.kind === 'ring').map((s) => s.id);
+    expect(nodesOf(q, 'Rnd 3').filter((n) => n.type === 'sc').map((n) => n.into)).toEqual([[{ space: r2[1] }], [{ space: r2[3] }], [{ space: r2[5] }]]);
+    // too few rings, picots, chains
+    expect(errs(base + 'Rnd 2: sc in last ring.')[0]).toMatchObject({ code: 'E_NO_RING' });
+    expect(errs(base + 'Rnd 2: ch 1, sc in same st, ch 6, join to form ring, sc in 2nd last ring.')[0].message).toMatch(/only 1 ring so far/);
+    expect(errs(base + 'Rnd 2: ch 1, sc in same st, ch 6, join to form ring, 6 sc in ring, picot, sl st in 2nd picot of last ring.')[0].message).toMatch(/only 1 picot has been made on it/);
+    expect(errs(base + 'Rnd 2: ch 1, sc in same st, ch 6, sl st in 8th ch from hook to form ring.')[0]).toMatchObject({ code: 'E_NO_CHAIN' });
+    expect(errs(base + 'Rnd 2: ch 1, sc in same st, sl st in 2nd picot of next st.')[0].code).toBe('E_SYNTAX');
+  });
+
+  it('prints and reparses US / UK', () => {
+    const text = 'notation: 2\nRnd 1: ch 6, join to form ring, ch 1, 12 sc in ring, join. (12)\nRnd 2: ch 1, sc in same st, ch 9, sl st in 6th ch from hook to form ring, (3 dc, picot, 3 dc) in ring just made, sl st in last picot of ring just made, sl st in first picot of last ring, ch 3, sc in next 11 sts. (12 sc, 6 dc)';
+    const g = stripSrc(ok(text)).graph;
+    for (const terms of ['US', 'UK'] as const) {
+      const out = print(parse(text).ast, { terms });
+      expect(out).toMatch(terms === 'US' ? /sl st in 6th ch from hook to form ring/ : /ss in 6th ch from hook to form ring/);
+      expect(out).toMatch(/in ring just made/);
+      expect(out).toMatch(/last picot of ring just made/);
+      expect(out).toMatch(/first picot of last ring/);
+      expect(stripSrc(ok(out)).graph).toEqual(g);
+    }
+  });
+});
+
+describe('N7: a counting chain on a round that opened with a chain loop and was not joined', () => {
+  const p = () => ok(readFileSync(join(dir, 'cluster_fans.cro'), 'utf8'));
+  it('stands on the last sc and the first dc go into the opening loop', () => {
+    const q = p();
+    const r2 = nodesOf(q, 'Rnd 2');
+    const lastSc = r2.filter((n) => n.type === 'sc').at(-1)!;
+    const r3 = nodesOf(q, 'Rnd 3');
+    expect(r3[2]).toMatchObject({ role: 'tch', countsAs: 'dc', into: [{ node: lastSc.id }] });
+    const loops = q.graph.spaces.filter((s) => s.round === 1);
+    expect(r3[3].into).toEqual([{ space: loops[0].id }]);
+    // the loop rose from Rnd 1's join stitch: Rnd 2 reports nothing unworked
+    expect(compilePattern(readFileSync(join(dir, 'cluster_fans.cro'), 'utf8')).diagnostics).toEqual([]);
+  });
+  it('notation 1 is unchanged: the chain stands on the first sc and the last repeat runs out', () => {
+    const text = readFileSync(join(dir, 'cluster_fans.cro'), 'utf8').replace('notation: 2', 'notation: 1').replace(/^Rnd 4:.*$/m, '');
+    expect(errs(text).map((d) => d.code)).toEqual(['E_NO_SPACE']);
+  });
+});
+
+describe('N8: beginning cluster (ch 4 (counts as leg), tr5tog)', () => {
+  it('the chain is the first leg: one node with the base first, counted once', () => {
+    const q = ok(readFileSync(join(dir, 'cluster_fans.cro'), 'utf8'));
+    const r3 = nodesOf(q, 'Rnd 3');
+    const r4 = nodesOf(q, 'Rnd 4');
+    expect(r4.slice(0, 3).map((n) => [n.type, n.role, n.countsAs])).toEqual([['ch', 'tch', undefined], ['ch', 'tch', undefined], ['ch', 'tch', undefined]]);
+    // base: Rnd 3's counting chain (the join stitch the hook sits on), then the next 4 dc
+    expect(r4[3].type).toBe('dc');
+    expect(r4[3].into).toEqual([r3[2], ...r3.slice(3, 7)].map((n) => ({ node: n.id })));
+    // like the other clusters (5 legs), and the round ends without passing the join stitch
+    expect(r4.filter((n) => n.type === 'dc' && n.into.length === 5)).toHaveLength(8);
+  });
+  it('accepts the spellings, prints (counts as leg), rejects a chain with no cluster after it', () => {
+    const base = 'notation: 2\nRnd 1: mr, ch 3 (counts as dc), 11 dc in ring, join. (12)\n';
+    const g = stripSrc(ok(base + 'Rnd 2: ch 3 (counts as leg), dc2tog, *ch 3, dc3tog* x3, ch 3, join. (4)')).graph;
+    for (const s of ['counts as 1 leg', 'counts as first leg', 'counts as one leg']) {
+      expect(stripSrc(ok(base + `Rnd 2: ch 3 (${s}), dc2tog, *ch 3, dc3tog* x3, ch 3, join. (4)`)).graph).toEqual(g);
+    }
+    for (const terms of ['US', 'UK'] as const) {
+      expect(print(parse(base + 'Rnd 2: ch 3 (counts as 1 leg), dc2tog, *ch 3, dc3tog* x3, ch 3, join. (4)').ast, { terms })).toMatch(/ch 3 \(counts as leg\), (dc|tr)2tog/);
+    }
+    expect(errs(base + 'Rnd 2: ch 3 (counts as leg), dc in next st.')[0].message).toMatch(/something else follows/);
+    expect(errs(base + 'Rnd 2: ch 3 (counts as leg).')[0].message).toMatch(/none follows it/);
+    expect(errs(base + 'Rnd 2: ch 3 (counts as leg), ch 2, dc3tog.')[0].code).toBe('E_SYNTAX');
+  });
+});

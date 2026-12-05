@@ -111,6 +111,13 @@ export interface Space {
   round: number;
   /** Chain node ids in working order. Empty for a magic ring. */
   chains: number[];
+  /**
+   * A ring closed on the round's own course (notation.md 3.13, "Rings made in a round", N1): made
+   * after something else in its round, or closed with `sl st in Nth ch from hook to form ring`. It
+   * lies along the round like a chain loop closed on itself, not at the centre of the piece; stitches
+   * worked into it (`12 sc in ring`) anchor `{space}` in its own round. Absent: a starting ring.
+   */
+  mid?: true;
 }
 
 export type RoundKind = 'round' | 'row' | 'foundation';

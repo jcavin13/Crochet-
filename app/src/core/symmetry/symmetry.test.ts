@@ -137,8 +137,9 @@ const EXPECTED: Record<string, string> = {
   // the other groups are in the spaces, Rnd 5 opens with 4 sc travelling round the first 7-chain loop
   // and Rnd 6's last sc skips Rnd 5's three travel sc; otherwise 8-fold (8 tr, 8 cluster points, 8 loops)
   'vintage-rundall-point-medallion-8': 'C1',
-  // genuine, as printed and noted (choices 2, 3): Rnd 3's counting chain stands on an sc where the other
-  // fans are in the loops, and Rnd 4's beginning cluster has 5 legs (+ the 4-chain) where the others have 6
+  // genuine, as printed and noted (choice 2): Rnd 3's counting chain rises from Rnd 2's last sc (Rnd 2 is
+  // not joined, N7) where the other fans' first dc are in the loops. Rnd 4's beginning cluster names its
+  // 4-chain as a leg (N8): 6 legs like the others, no defect since 2026-12-05.
   'vintage-rundall-fan-medallion-4': 'C1',
   // closed 3-D balls: 10 sc, 20 sc rounds, then "d in every other d" twice (10, 5)
   'vintage-priscilla-tatting-ball': 'C5',
@@ -165,7 +166,7 @@ const NAME_ORDER_EXCEPTIONS = [
 const EXPECTED_DEFECTS: Record<string, number> = {
   'vintage-priscilla-irish-doily-16': 3, 'vintage-beeton-doyley-mesh-wheel-8': 1, 'vintage-white-wheel-12': 1,
   'vintage-kerzman-leaf-rosette-8': 3, 'vintage-white-fringe-wheel-20': 2, 'vintage-white-mat-leaves-8': 2,
-  'vintage-rundall-point-medallion-8': 3, 'vintage-rundall-fan-medallion-4': 2,
+  'vintage-rundall-point-medallion-8': 3, 'vintage-rundall-fan-medallion-4': 1,
 };
 
 describe('analyzeSymmetry on fixtures and corpus', () => {

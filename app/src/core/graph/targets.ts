@@ -45,8 +45,14 @@ interface EntryMarks {
  * have such entries (`buildTargetsWithSlsts`); `Entry` (every other list) never does.
  */
 export type SlstEntry = { kind: 'slst'; node: number } & EntryMarks;
+/**
+ * A ring made by closing a chain on itself (`ch 8, join to form ring` / `sl st in 8th ch from hook to
+ * form ring`), as a target of a later round that names rings (`sc in next ring of Rnd 2`, notation.md
+ * 3.13, N1). Only the compiler's lists of such a round have these entries; `Entry` never does.
+ */
+export type RingEntry = { kind: 'ring'; space: number } & EntryMarks;
 /** An entry of any target list the compiler walks. */
-export type TargetEntry = Entry | SlstEntry;
+export type TargetEntry = Entry | SlstEntry | RingEntry;
 
 /** Does this node count as a stitch (and so is a target for the next round)? (3.3 / 3.8) */
 export function nodeCounts(n: Node): boolean {
@@ -77,7 +83,7 @@ export function buildTargets(nodes: readonly Node[], spaces: readonly Space[], r
  * `buildTargets`, and with `withSlsts` the round's slip stitches worked into the round below as
  * entries too (a round that works into a slip stitch, notation.md 3.13).
  */
-export function buildTargetsWithSlsts(nodes: readonly Node[], spaces: readonly Space[], r: number, first: number, last: number, withPicots: boolean, withSlsts: boolean): TargetEntry[] {
+export function buildTargetsWithSlsts(nodes: readonly Node[], spaces: readonly Space[], r: number, first: number, last: number, withPicots: boolean, withSlsts: boolean, withRings = false): TargetEntry[] {
   const items: { pos: number; e: TargetEntry }[] = [];
   if (first >= 0) {
     for (let id = first; id <= last; id++) {
@@ -88,6 +94,7 @@ export function buildTargetsWithSlsts(nodes: readonly Node[], spaces: readonly S
   }
   for (const s of spaces) {
     if (s.round === r && s.kind === 'chsp' && s.chains.length > 0) items.push({ pos: s.chains[0], e: { kind: 'space', space: s.id } });
+    else if (withRings && s.round === r && s.kind === 'ring' && s.chains.length > 0) items.push({ pos: s.chains[0], e: { kind: 'ring', space: s.id } });
   }
   items.sort((a, b) => a.pos - b.pos);
   return items.map((x) => x.e);
@@ -118,7 +125,9 @@ export function entryMatches(e: TargetEntry, unit: Unit, nodes: readonly Node[],
     case 'join':
       return e.kind === 'join';
     case 'all':
-      return e.kind !== 'picot' && e.kind !== 'slst';
+      return e.kind !== 'picot' && e.kind !== 'slst' && e.kind !== 'ring';
+    case 'ring':
+      return e.kind === 'ring';
     case 'picot':
       return e.kind === 'picot' && (unit.chains === undefined || (nodes[e.node].chains ?? 3) === unit.chains);
     case 'stname': {
@@ -148,6 +157,7 @@ export function entryAnchor(e: TargetEntry): Anchor {
     case 'join': return { node: e.node };
     case 'picot': return { node: e.node };
     case 'slst': return { node: e.node };
+    case 'ring': return { space: e.space };
   }
 }
 
@@ -345,5 +355,7 @@ export function unitNoun(unit: Unit, usName: (t: string) => string): string {
       return 'stitch or space';
     case 'picot':
       return unit.chains !== undefined ? `ch-${unit.chains} picot` : 'picot';
+    case 'ring':
+      return 'ring';
   }
 }

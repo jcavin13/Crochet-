@@ -1,0 +1,13 @@
+# Notation 3.13 example (original design, CC0): loops slip-stitched back over the row's own stitches,
+# covered with sc and picots in the same row, and later loops of that row joined into their picots
+# (N1; after the edging of Rundall 1915, Fig. 21).
+title: Covered loops
+terms: US
+yarn: thread-10
+hook: 1.5mm
+source: original (notation.md 3.13 example, NOTATION_FEEDBACK N1)
+license: CC0-1.0
+notation: 2
+
+Row 1: ch 32, dc in 8th ch from hook (skipped ch count as dc, ch 2), *ch 2, sk next 2 ch, dc in next ch* x8. (10 dc, 9 ch-2 sps)
+Row 2: ch 1, sc in next st, *2 sc in next ch-2 sp, sc in next st, 2 sc in next ch-2 sp, sc in next st, ch 7, sl st in 4th last sc, (2 sc, picot, 2 sc, picot, 2 sc, picot, 2 sc) in last ch-7 sp, 2 sc in next ch-2 sp, sc in next st* x3, ch 9, sl st in 2nd picot of last ch-7 sp, ch 9, sl st in 2nd picot of 2nd last ch-7 sp, ch 9, sl st in last picot of 3rd last ch-7 sp, fasten off. (52 sc, 9 picots, 3 ch-7 sps, 3 ch-9 sps)

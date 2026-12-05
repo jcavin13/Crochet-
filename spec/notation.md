@@ -97,17 +97,20 @@ stitch      = [ INT ] , stname , [ loopmod ] , [ target | leglist ]   (* 2 dc in
             | stname , ( "x" | "×" ) , INT ;                      (* inc x6 == 6 inc *)
 chain       = "ch" , INT , [ countsas ] ;
 countsas    = "(" , "counts" , "as" , [ "first" ] , stname , [ ( "," | "+" | "and" ) , "ch" , INT ] , ")"
-            | "(" , "does" , "not" , "count" , "as" , [ "a" ] , ( "st" | "stitch" ) , ")" ;
+            | "(" , "does" , "not" , "count" , "as" , [ "a" ] , ( "st" | "stitch" ) , ")"
+            | "(" , "counts" , "as" , [ "1" | "one" | "first" ] , "leg" , ")" ;      (* beginning cluster, 3.4 *)
 skip        = ( "sk" | "skip" | "miss" ) , [ sideof ] , ( INT , [ unit ] | [ "next" ] , [ INT ] , unit ) , [ roundref ] ;   (* 3.13 *)
 join        = "join" , [ "with" , "sl st" ] , [ target ]
             | ( "join" | "sl st in first ch" ) , ( "to form" | "into" | "to make" ) , [ "a" ] , "ring"
-            | "form ring" ;
+            | "form ring"
+            | ( "sl st" | "join" ) , "in" , ORDINAL , "ch from hook" , "to form" , [ "a" ] , "ring" ;   (* 3.4, N1 *)
 ring        = "mr" | "magic ring" | "magic circle" ;
 turn        = "turn" ;
 fasten      = ( "fasten off" | "fo" | "finish off" ) , [ "and weave in" , [ "yarn" ] , "ends" ] ;
 
 target      = ( "in" | "into" | "around" | "on" ) , [ loopmod , "of" ] , place ;
-place       = "ring"
+place       = "ring" , [ "just made" ]                                          (* 3.4, N1 *)
+            | [ ORDINAL ] , ( "last" , "picot" | ORDINAL , "picot" | "first" , "picot" ) , "of" , place , [ roundref ]   (* 3.13, N1 *)
             | "same" , unit , [ "as" , ( "join" | "sl st" ) ]   (* 3.5 *)
             | "first" , unit
             | "top of" , ( "tch" | "turning ch" | "beg ch" [ "-" INT ] | "ch" "-" INT )
@@ -124,7 +127,8 @@ unit        = "st" | "sts" | "stitch" | "stitches"
             | "ch-sp" | "ch-sps"
             | "ch" | "chs" | "chain" | "chains"
             | "row" , [ "-" ] , ( "end" | "ends" ) | ( "end" | "ends" ) , "of" , ( "row" | "rows" )   (* 3.9 *)
-            | "corner" | "corners" ;                                                              (* 3.9 *)
+            | "corner" | "corners"                                                                (* 3.9 *)
+            | "ring" | "rings" ;                                                                  (* 3.4, N1 *)
 loopmod     = "flo" | "blo" ;
 count       = "(" , INT , [ countunit ] , { "," , INT , countunit } , ")" ;   (* last item of the round; only fasten may follow *)
 ```
@@ -398,6 +402,28 @@ Spaces are first-class graph entities (`graph.spaces`).
     that round, else the round's own last leading slip stitch — instead of being `E_NO_TARGET`:
     `Rnd 2: *sl st in next st, ch 6, sk next 2 sts* x4, join. (4 ch-6 sps)` then
     `Rnd 3: ch 4 (counts as dc, ch 1), dc in 3rd ch of next ch-6 sp, …`. Nothing is consumed.
+  * **A counting chain on a round that opened with a chain loop and was not joined** (notation 2
+    only, 3.3.1). When the round just finished opened with a chain loop (`ch 7 (loop)`, 3.5) and
+    ended without a join on a stitch (Rundall Fig. 19: "2nd row: ch. 7, 1 s. c. in 5th st., ch. 7,
+    … 1 s. c. in 20th st. 3rd row: Ch. 3, 5 d. c., …"), the hook is on that round's **last
+    stitch**, right beside the base of its first loop. The next round's list is then read as after
+    a join (3.3.1) with that last stitch as J: it is moved to the end of the list, so `next ch-7 sp`
+    first is the opening loop, and a counting turning chain (`ch 3 (counts as dc)`, a hook use)
+    stands on it. The opening loop's base (the join stitch of the round before) is passed over
+    silently (it is not reported by `W_UNWORKED`). Not for rows, turned rounds, borders or
+    corner lists. In notation 1 nothing changes (the counting chain stands on the first stitch
+    target, the sc after the first loop). (NOTATION_FEEDBACK N7; `vintage-rundall-fan-medallion-4`.)
+  * **Beginning cluster: `ch 4 (counts as leg), tr5tog`** (also `(counts as 1 leg)`, `(counts as
+    first leg)`, `(counts as one leg)`). The turning chain is the first leg of the cluster that
+    follows it at once (vintage "Ch. 4, 5 t. c., leave last loop of each st. on needle, draw thread
+    through all loops"; modern "beg cl"). It stands on a base as a counting chain does (the target
+    most recently used, else the first stitch target, which is thereby consumed; in notation 2 the
+    join stitch), its chains get `role: "tch"` and no `countsAs`, and the cluster's `into` begins
+    with that base: `ch 4 (counts as leg), tr5tog` makes one `tr` node with 6 anchors (base + the
+    5 legs' targets), counted as 1 stitch, exactly like the cluster `tr6tog` it stands for. The
+    next item must be a stitch with legs (`XNtog`, a cluster, a popcorn/bobble/puff, `(…) tog`); a
+    plain stitch, a chain or the end of the round right after it is `E_SYNTAX` (the chain "is the
+    first leg of the decrease or cluster made right after it"). (NOTATION_FEEDBACK item 7 and N8.)
   * `ch 3 (counts as dc, sp)` — also `(counts as dc, ch-3 sp)`, `(counts as dc and sp)`,
     `(counts as dc + ch-3 sp)` — is a counting turning chain that is **also** a chain space: the
     corner-to-corner tile (3.14). A chain worked back from the hook can carry the same note
@@ -422,6 +448,33 @@ Spaces are first-class graph entities (`graph.spaces`).
 * **Rings.** `mr` creates a ring space with no chains (`kind: "ring"`). `ch N, join to form ring`
   adds a slip stitch into the first of those chains and creates a ring space whose `chains` are the
   N chains. Stitches worked `in ring` have a space anchor.
+  * **A ring closed back on its own chain: `sl st in Nth ch from hook to form ring`** (also `join in
+    Nth ch from hook to form ring`) right after a chain item: the last N chains made (counted from
+    the hook) are the ring, closed by a slip stitch into the Nth; the chains made before them (a
+    stem) stay a chain run of the round and are classified as any other (a chain space between
+    stitches, a turning chain at the very start, or plain). N larger than the chain just made is
+    `E_NO_CHAIN`. `ch 12, sl st in 8th ch from hook to form ring` = 4 stem chains and a ring of 8.
+    Vintage: "ch. 10, sl. st. back in 7th st." (Rundall Fig. 28), "10 chain, 1 slip stitch in the
+    5th of these 10 stitches so as to form a loop" (Beeton No. 252: `ch 10, sl st in 6th ch from hook
+    to form ring`).
+  * **Rings made on the round's course (N1).** A ring closed after anything else of its round has
+    been made (`*sc in next 2 sts, ch 8, join to form ring, 12 sc in ring just made, ch 4* x6`), or
+    closed from the hook as above, is a ring of the round like the starting ring, with one more
+    field: `mid: true` (schema `space.mid`). It lies along the round, at the
+    place it is made, not at the centre; analyses and charts that read a ring space as the centre
+    of a piece skip `mid` rings. A starting ring (closed before anything else of its round, the
+    `Foundation:` ring, `mr`) has no `mid`. `in ring` is the most recent ring, as before; `in ring
+    just made` says the same thing explicitly. `last ring`, `2nd last ring` are the rings closed in
+    this round counted back (`E_NO_RING` when there are too few), `first ring` the first one of
+    this round (3.13).
+  * **Rings as targets of a later round: `next ring`, `sk next ring`, `each ring`.** In a round
+    that names the unit `ring` (`sc in next ring of Rnd 2`, `sk next ring`, `sl st in 2nd picot
+    of next ring of Rnd 2`), the ring spaces of the rounds it works into are entries of their
+    target lists, in working order at the place of their first chain, like picots (3.13): `next
+    ring` passes over everything else and `next st` / `next sp` pass over rings; `each st around`
+    does not include them. Rings left after the cursor at the end of such a round are counted by
+    `W_UNWORKED`. In other rounds the lists are as before. `first ring of Rnd 2` is that round's
+    first ring and moves no cursor.
 * **Individual chains** can be addressed with the `ch` unit (`sc in next ch`, `sc in each ch
   across`, `sc in 2nd ch from hook`); the anchor is then the chain node, not the space.
 
@@ -438,7 +491,10 @@ Spaces are first-class graph entities (`graph.spaces`).
   stitch) and the start of the first loop share the base, as worked. `join with sl st in …` keeps
   its own target. The first loop is an ordinary chain space of the round like its siblings, and
   the join is left out of symmetry analysis like any other join (a slip stitch into a slip stitch
-  is a join artefact), so a round of n equal loops is n-fold.
+  is a join artefact), so a round of n equal loops is n-fold. In notation 2 (3.3.1), when the loop
+  rises from the join slip stitch of the round below, the join stitch J (last in the list) is where
+  the loop stands: a round that leaves only J after its cursor is not reported by `W_UNWORKED`
+  (Rundall Fig. 19, Round 2, which opens "ch. 7" and ends on its 4th sc without a join; N7).
 * The join slip stitch is not a stitch target and is not counted.
 * **A turned joined round** (`turn` first in a `Rnd` after a joined round) walks the round below
   backwards from its **last** stitch, the stitch before the join. Written `turn, dc in same st as
@@ -824,12 +880,26 @@ finished, as above. In such a round, places on this round's own chain never deci
 
 **Picots and chain loops made earlier in this round.** `sl st in last picot` is the picot made most
 recently in this round ("join to the picot of the previous petal"); `2nd last picot`, `last ch-5
-sp`, `2nd last loop` count further back (a chain space of this round, closed: the chains being made
-are not a space yet). `first picot` / `first sp` (3.3) are the first ones of this round. They do
+sp`, `2nd last loop`, `last ring` count further back (a chain space or ring of this round, closed:
+the chains being made are not a space yet). `first picot` / `first sp` (3.3) are the first ones of this round. They do
 not move any cursor and do not put picots into the round's target lists. Too few is `E_NO_TARGET`
 / `E_NO_SPACE` ("this round has made only 1 picot so far"). `last picot` takes no `of Rnd N` (an
 earlier round's picots are `next picot of Rnd N`); `last corner of it` keeps its project meaning. An
 anchor into a chain space of the node's own round stays a validator warning (`G_ANCHOR_ROUND`).
+
+**Picots of a ring or chain space: `2nd picot of last ring`** (N1). `sl st in 2nd picot of last
+ch-9 sp`, `sl st in 4th picot of 2nd last ch-9 sp`, `sc in last picot of ring just made`, `sl st in
+first picot of next ring of Rnd 2`, `sl st in 2nd last picot of same sp`: the picots made on the
+stitches worked into that ring or space, counted in the order made (`first`, `2nd`, … or `last`,
+`2nd last`, … from the end). A picot belongs to a ring or space when the stitch it sits on (the
+nearest node before it that is not a picot) was worked into it. The inner place is `ring`, `ring
+just made`, `last`/`Nth last`/`first`/`same` ring or space, or `next ring` / `next sp` (one only),
+with `of Rnd N` after it for an earlier round (`2nd picot of next ring of Rnd 2`); `of Rnd N`
+after the whole place is `E_SYNTAX`. Vintage: "ch. 9, sl. st. in 2nd picot, ch. 9, 1 sl. st. in 4th
+picot" of a loop covered with 12 sc and 5 picots earlier in the same row (Rundall Fig. 21). The
+anchor is `{node: picot}`; `next` inner places move their cursor as usual, the picot itself moves
+none. Fewer picots than asked is `E_NO_TARGET` ("only 3 picots have been made on it"), a place that
+is not a ring or space `E_NO_SPACE`.
 
 **Back to a chain spine after a branch.** Within a round, `Nth ch from hook` on a new chain while
 the chains of an earlier one (the *spine*) are not yet all worked keeps the spine: when the

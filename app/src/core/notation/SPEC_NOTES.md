@@ -387,3 +387,41 @@ throughout)` / `(… throughout)`; `puff st`, `slip st`, `N-dc bobble`, `magic l
     with `same st` works the join stitch, one target more than `consumption` counts; and its first
     repeat is often written out before the repeat. Re-balancing a later round counts those peeled
     copies toward the symmetry order and in the note (`×24 → ×12` for `…, *…* x23`).
+
+## Rings and picots made earlier in the round, beginning cluster, loop-opened rounds (N1, N7, N8; 2026-12-05)
+
+70. **Ring closed from the hook** (notation.md 3.4). Parser: `sl st|join in Nth ch from hook to form
+    ring` → `RingJoinItem.fromHook`. `compileRingJoin` splits the open chain run: the last N chains
+    become a new run (the ring), the earlier chains are closed as their own run first (`closeRun`
+    classifies them as chsp / tch / plain as anywhere else). A ring whose first chain is after the
+    round's first node (`run.nodes[0] > c.start`) gets `space.mid = true` (types.ts, schema, coreApi
+    `GraphSpace`). No existing file or generator output closes a ring mid-round, so no graph changed.
+71. **Ring entries** (graph/targets.ts `RingEntry`). Built only when the round names the unit
+    (`itemsUseRings`: `next|each ring`, `sk next ring`, a `picotOf` whose inner place does), placed
+    at the position of the ring's first chain; `entryMatches` keeps them out of `st` / `sp` / `all`.
+    `checkUnworked` counts them only after a ring was worked (`workedRing`), as picots.
+    `last ring` / `Nth last ring` / `first ring` (lastHere / first) read `this.spaces` of the round;
+    `ring just made` is `in ring` (the most recent ring) spelled out.
+72. **Picot of a ring or space** (`Place.picotOf`). `Compiler.picotOf` resolves the inner place with
+    the ordinary resolver (so `next ring of Rnd 2` moves that round's earlier cursor), then collects
+    picot nodes after the space's last chain whose nearest non-picot predecessor has an anchor into
+    the space. Ordinals count in the order made; `fromEnd` from the end. Assist (`consume.ts`) treats
+    `picotOf` and ring units as unknown consumption (null), as for other 3.13 places.
+73. **Beginning cluster** (`CountsAs {kind:'leg'}`). `compileChain` stands the chain on a base as for a
+    counting chain (`chainBase`, shared with the counting-chain branch), marks the chains `tch`
+    without `countsAs` and sets `pendingLeg`. The next node made must be a decrease/cluster built by
+    `compileTog`, `compileLegs` or a cluster `emitUnit`; `withLeg` prepends the base to its `into`
+    and clears `pendingLeg` (`legTaken`). Any other node (`pushNode`) or the end of the round with
+    `pendingLeg` set is `E_SYNTAX`. The cluster's `tag` is unchanged (a cluster tag is still given
+    only when all legs are in one place, so the base does not add one).
+74. **Counting chain after a loop-opened unjoined round** (N7, notation 2 only). `Compiler.loopOpened`
+    records rounds that opened with a chain loop (`cur.loopBase`). In `compileRound`, when the
+    round below is in it, is not joined and ends with a stitch entry, and the new round is not
+    turned / a border / a corner list, the list is treated as after a join with that last stitch as
+    J (`hookJoin` + `joinLast`, the entry moved to the end), so `atHook()` serves the counting
+    chain. Separately, a round in notation 2 whose opening loop rises from the round below's join
+    slip stitch sets `loopOnJoin`: a lone J left after the cursor is not `W_UNWORKED`.
+75. **Hash proof** (2026-12-05): compile hash (graph JSON + diagnostics) of all 130 tracked `.cro`
+    files, their `toNotation2` conversions, and every generator preset plus 50 seeds per designer
+    (doily v1-3, motif v1-3, mandala, snowflake, blanket; 793 entries) identical before and after
+    these changes (the corpus files edited to use the new forms excepted).
