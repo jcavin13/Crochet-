@@ -220,6 +220,8 @@ interface RoundState {
    * chain's base) before any other target — then it moves to the front and is used.
    */
   hookJoin?: boolean;
+  /** notation 2: the join stitch is still the last entry of the list (not moved to the front by a hook use) */
+  joinLast?: boolean;
   /** hookProbe (notation 1): the list index of the join stitch while its first use is unrecorded */
   probeJ?: number;
   /** > 0 while resolving a place in an earlier round (the fields above are that round's) */
@@ -665,7 +667,7 @@ class Compiler {
       unreliable: !!ast.broken, fastenReported: false, chainsWorked: [],
       perimeter, hasCorners, hasBase: targets.some((e) => e.kind === 'base'), passedOver: [],
     };
-    if (hookAt >= 0) this.cur.hookJoin = true;
+    if (hookAt >= 0) { this.cur.hookJoin = true; this.cur.joinLast = true; }
     if (this.probe && this.ast.version !== 2 && prev && !perimeter) {
       const j = this.joinEntry(targets, prev);
       if (j >= 0) this.cur.probeJ = j;
@@ -809,6 +811,12 @@ class Compiler {
     const rest = c.targets.slice(c.cursor).filter((e) =>
       e.kind === 'picot' ? !!c.workedPicot : e.kind === 'slst' ? !!c.workedSlst : e.kind !== 'space' || c.workedSpaceLens.has(this.spaces[e.space].chains.length));
     if (rest.length === 0) return;
+    // notation 2 (3.3): the join stitch, last in the list, is passed over (like any stitch on the
+    // way to a space) when the round worked into the space just before it and ends there
+    if (c.joinLast && !c.hasCorners && rest.length === 1 && c.cursor === c.targets.length - 1) {
+      const k = c.targets.length - 2;
+      if (k >= 0 && c.targets[k].kind === 'space' && c.used.includes(k)) return;
+    }
     if (c.hasCorners) {
       this.diag('warning', 'W_UNWORKED',
         `${c.label}: ${this.entriesText(rest)} of ${c.prevLabel} ${rest.length === 1 ? 'is' : 'are'} left unworked at the end of the round${this.sidesText(rest)} — expected every stitch${rest.some((e) => e.kind === 'rowEnd') ? ', row end' : ''} and space to be worked into or skipped with "${skipWord(this.ast.terms)}".`,
@@ -1247,6 +1255,7 @@ class Compiler {
     if (c.inEarlier || c.cursor !== 0 || c.used.length || c.lastUsed !== undefined || c.chainCursor || c.earlierSkip) return;
     const n = c.targets.length;
     c.targets = [c.targets[n - 1], ...c.targets.slice(0, n - 1)];
+    c.joinLast = false;
   }
 
   compileTurn(span: Span, _top: boolean): void {
