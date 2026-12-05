@@ -275,6 +275,13 @@ export interface DoilySpec {
    * (every design made before the zone grammar).
    */
   mirror?: boolean;
+  /**
+   * Generator fixes that change what a design makes, opted into by designs made by the zone grammar
+   * and later (doily random v4, mandala random v2, the recipes, designs built fresh in the designer).
+   * 2: a spoked centre writes the `per` spokes per repeat it counts (absent: one spoke per repeat,
+   * whatever `per` was solved to — kept so every earlier preset and seed is unchanged).
+   */
+  engine?: 2;
 }
 
 export interface GeneratedRound {

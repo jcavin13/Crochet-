@@ -33,7 +33,7 @@ function mandala(id: string, label: string, blurb: string, r: Recipe, o: {
     id, label, blurb, paramsId: o.paramsId ?? 'worsted-4_5.0mm', sizeCm: o.sizeCm, recipe: r,
     spec: {
       symmetry: o.symmetry, title: o.title, rounds: o.rounds, palette: paletteOf(pal.colors), colorPlan: o.plan ?? { kind: 'single' },
-      style: { lacy: 0.15 }, mirror: o.mirror ?? true,
+      style: { lacy: 0.15 }, mirror: o.mirror ?? true, engine: 2,
     },
   };
 }
@@ -102,7 +102,7 @@ export const MANDALA_RECIPES: (MandalaPreset & { recipe: Recipe })[] = [
 const D = (motif: RoundSpec['motif'], params?: RoundSpec['params'], extra: Partial<RoundSpec> = {}): RoundSpec =>
   ({ motif, ...(params ? { params } : {}), ...extra });
 function doily(id: string, label: string, blurb: string, r: Recipe, spec: DoilySpec): Preset & { recipe: Recipe } {
-  return { id, label, blurb, recipe: r, spec: { style: { lacy: 0.6 }, mirror: true, ...spec } };
+  return { id, label, blurb, recipe: r, spec: { style: { lacy: 0.6 }, mirror: true, engine: 2, ...spec } };
 }
 
 /** Doily recipes: thread lace, one colour. */
@@ -123,12 +123,13 @@ export const DOILY_RECIPES: (Preset & { recipe: Recipe })[] = [
       D('tatring', { per: 2, alt: 0, ring: 5, arc: 3 }), D('picotloops'),
     ],
   }),
-  doily('annulus', 'Annulus on a plain centre', 'After Teneriffe Lace (1904). A large plain centre, a beading, a dotted trellis, a solid band, clover leaves alternating with small rings (rings made mid-round), and a picot edge. Adapted: the lattice of overlapping loops is rendered as the dotted trellis.', { n: 9, fit: 'adapted' }, {
+  doily('annulus', 'Annulus on a plain centre', 'After Teneriffe Lace (1904). A large plain centre, a beading, a dotted trellis, a solid band, clover leaves alternating with small rings, and a picot edge. Adapted: the lattice of overlapping loops is rendered as the dotted trellis.', { n: 9, fit: 'adapted' }, {
     symmetry: 12, title: 'Annulus on a plain centre',
     rounds: [
       D('hub', { form: 'disc' }), D('solid', { st: 'dc' }), D('solid', { st: 'dc' }), D('popcorns', { kind: 'puff' }), D('filler'),
-      // the rings made mid-round (notation 3.4/3.5): closed on the anchor stitch they fold in the blocking check
-      D('trellis', { knot: 'pc', rounds: 2 }), D('solid', { st: 'sc' }), D('tatring', { alt: 1, picots: 3, form: 'ring' }), D('picotloops'),
+      // ch-6 rings with two picots (ch-8 rings with three crowd the round and fold, blocking check);
+      // 24 rings on 96 sts: anchors and covered rings about 77 sc wide, arcs taut 131 — the round fits
+      D('trellis', { knot: 'pc', rounds: 2 }), D('solid', { st: 'sc' }), D('tatring', { alt: 1, picots: 2, ring: 6 }), D('picotloops'),
     ],
   }),
   doily('sixteen-lobed', 'Sixteen-lobed', 'After Teneriffe Lace (1904). An eight-petal rosette, three knot rings doubling 8 → 16 → 32, a solid band, a zig-zag of sixteen points and sixteen popcorn stations as the lobes, with a loop edge. Adapted: the lobes are stations in the round, not separate small wheels.', { n: 10, fit: 'adapted' }, {

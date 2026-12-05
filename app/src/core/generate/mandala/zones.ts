@@ -640,7 +640,7 @@ const tatring: Motif = {
           for (const arc of vals(fixed, 'arc', range(2, 10)).map(Number)) {
             // the ring and the arc must differ in length (the next round finds the arcs by their length)
             if (arc === R || (alt && arc === small)) continue;
-            const ms = 'per' in fixed ? [num(fixed.per) * (alt ? 2 : 1)] : lace ? [p] : range(Math.ceil(a / 4), Math.floor(a / (hookForm ? 1 : 2)));
+            const ms = 'per' in fixed ? [num(fixed.per) * (alt ? 2 : 1)] : lace ? [p] : range(Math.ceil(a / 4), Math.floor(a / 2));
             for (const m of ms) {
               if (alt && m % 2) continue;
               // joins are made between the rings of one repeat: two or more of them
@@ -673,17 +673,16 @@ const tatring: Motif = {
   // a ring stands off the round like a point: judged by its anchor and the arc (a ring adds about its width)
   flatEntries(entries, ops) {
     if (!ops.some((o) => o.k === 'ring')) return entries;
-    // a ring made mid-round (form 'hook') stands off the round with the arc after it, as the
-    // flatness analysis reads it (notation 3.13 N1: the chains back down from the cover are the
-    // ring's stalk): on the course are the anchor and the arc's foot chain only
-    const hook = ops.some((o) => o.k === 'ring' && o.form === 'hook');
     const out: Entry[] = [];
     for (const o of ops) {
       if (o.k === 'into') out.push({ kind: 'st', type: 'sc' });
-      // a ring made mid-round (form 'hook') stands off the round on its first chain, as the flatness
-      // analysis reads it (notation 3.13 N1): the course is the anchors and the arcs only
-      else if (o.k === 'ring') { out.push({ kind: 'sp', len: o.form === 'hook' ? 1 : Math.max(2, Math.round(o.ch / 3)) }); }
-      else if (o.k === 'ch' && hook) continue;
+      else if (o.k === 'ring' && o.form === 'hook') {
+        // a ring made mid-round (form 'hook'): rings stand side by side along the round, each taking
+        // the width of its covered outline — about (ring chains + 2) sc round, so (R + 2)/π sc across
+        // — and that width does not give: rigid, as stitches. The arc after it spans the gap.
+        const w = Math.max(1, Math.round((o.ch + 2) / Math.PI));
+        for (let i = 0; i < w; i++) out.push({ kind: 'st', type: 'sc' });
+      } else if (o.k === 'ring') out.push({ kind: 'sp', len: Math.max(2, Math.round(o.ch / 3)) });
       else if (o.k === 'ch') {
         const last = out[out.length - 1];
         if (last?.kind === 'sp') last.len += o.n; else out.push({ kind: 'sp', len: o.n });

@@ -28,6 +28,7 @@ export function engineSpec(spec: MandalaSpec): DoilySpec {
     style: { lacy: spec.style?.lacy ?? 0.15, heights: spec.style?.heights?.length ? spec.style.heights : ['sc', 'hdc', 'dc', 'tr'] },
     terms: spec.terms, title: spec.title, seed: spec.seed, notes: spec.notes, mode: 'mandala',
     ...(spec.mirror !== undefined ? { mirror: spec.mirror } : {}),
+    ...(spec.engine ? { engine: spec.engine } : {}),
   };
 }
 

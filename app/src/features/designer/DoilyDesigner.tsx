@@ -112,7 +112,8 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
     const s = stateRef.current;
     const rounds = c.layers ?? (c.append ? [...s.rounds, ...c.append] : undefined);
     const { symmetry, ...extra } = c.state ?? {};
-    commit({ ...(rounds ? { rounds } : {}), ...(symmetry ? { symmetry } : {}) }, extra);
+    // a design loaded whole (after a vintage piece, a technique) starts without the newer engine fixes
+    commit({ ...(rounds ? { rounds } : {}), ...(symmetry ? { symmetry } : {}) }, c.layers ? { engine: undefined, ...extra } : extra);
     if (c.append) setSelected(s.rounds.length + c.append.length - 1);
     notifyLater(c.message);
   }, [commit]);
@@ -128,7 +129,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
   const highlight = selRound && result.pattern ? result.pattern.graph.rounds[selRound.number - 1]?.first : undefined;
 
   const toGuided = () => {
-    commit({ symmetry: spec.symmetry, rounds: toLayers(spec) }, { mode: 'guided', presetId: undefined, ...(spec.mirror !== undefined ? { mirror: spec.mirror } : {}) });
+    commit({ symmetry: spec.symmetry, rounds: toLayers(spec) }, { mode: 'guided', presetId: undefined, ...(spec.mirror !== undefined ? { mirror: spec.mirror } : {}), engine: spec.engine });
     toast('Opened in the layer builder — every round can be changed.');
   };
 
@@ -248,7 +249,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
             <button
               key={p.id} type="button" className="dz-preset" aria-pressed={state.presetId === p.id}
               onClick={() => commit({ symmetry: p.spec.symmetry, rounds: p.spec.rounds }, {
-                presetId: p.id, title: p.spec.title ?? '', target: p.spec.target ?? { shape: 'flat' }, lacy: p.spec.style?.lacy ?? state.lacy, mirror: undefined,
+                presetId: p.id, title: p.spec.title ?? '', target: p.spec.target ?? { shape: 'flat' }, lacy: p.spec.style?.lacy ?? state.lacy, mirror: undefined, engine: undefined,
               })}
             >
               <span className="dz-preset__name">{p.label}</span>
@@ -261,7 +262,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
             <button
               key={p.id} type="button" className="dz-preset" aria-pressed={state.presetId === p.id}
               onClick={() => commit({ symmetry: p.spec.symmetry, rounds: p.spec.rounds }, {
-                presetId: p.id, title: p.spec.title ?? '', target: { shape: 'flat' }, lacy: p.spec.style?.lacy ?? state.lacy, mirror: p.spec.mirror,
+                presetId: p.id, title: p.spec.title ?? '', target: { shape: 'flat' }, lacy: p.spec.style?.lacy ?? state.lacy, mirror: p.spec.mirror, engine: p.spec.engine,
               })}
             >
               <span className="dz-preset__name">{p.label}</span>
@@ -273,7 +274,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
           <VintagePresets
             cat={cat} presetId={state.presetId}
             onPick={(p) => commit({ symmetry: p.recon!.spec.symmetry, rounds: p.recon!.spec.rounds as Layer[] }, {
-              presetId: AFTER + p.slug, title: p.recon!.spec.title ?? '', target: { shape: 'flat' }, mirror: undefined,
+              presetId: AFTER + p.slug, title: p.recon!.spec.title ?? '', target: { shape: 'flat' }, mirror: undefined, engine: undefined,
             })}
           />
         </div>

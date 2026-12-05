@@ -53,6 +53,8 @@ export interface MotifCtx {
   history?: Hist[];
   /** The design's mirror intent (DoilySpec.mirror): false lets zones lean one way when on auto. */
   mirror?: boolean;
+  /** DoilySpec.engine: generator fixes opted into (2: a spoked centre writes `per` spokes per repeat). */
+  engine?: 2;
 }
 
 export interface Candidate {

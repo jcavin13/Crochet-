@@ -244,6 +244,7 @@ function planOnce(spec: DoilySpec, params: ParamSet, overrides: Map<number, numb
       ...(span > 1 ? { step, span } : {}),
       ...(history ? { history } : {}),
       ...(spec.mirror !== undefined ? { mirror: spec.mirror } : {}),
+      ...(spec.engine ? { engine: spec.engine } : {}),
     };
     const out: Scored[] = [];
     const motif = MOTIFS[rs.motif];

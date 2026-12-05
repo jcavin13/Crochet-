@@ -135,7 +135,7 @@ export default function MandalaDesigner({ state, setState, kindSwitch }: { state
   const highlight = selRound && result.pattern ? result.pattern.graph.rounds[selRound.number - 1]?.first : undefined;
 
   const toGuided = () => {
-    commit({ symmetry: spec.symmetry, rounds: toMandalaLayers(spec) }, { mode: 'guided', presetId: undefined, ...(spec.mirror !== undefined ? { mirror: spec.mirror } : {}) });
+    commit({ symmetry: spec.symmetry, rounds: toMandalaLayers(spec) }, { mode: 'guided', presetId: undefined, ...(spec.mirror !== undefined ? { mirror: spec.mirror } : {}), engine: spec.engine });
     toast('Opened in the layer builder — every round can be changed.');
   };
   const recolour = () => {
@@ -265,7 +265,7 @@ export default function MandalaDesigner({ state, setState, kindSwitch }: { state
       {state.mode === 'presets' && (
         <PresetList state={state} params={params} onPick={(p) => commit(
           { symmetry: p.spec.symmetry, rounds: p.spec.rounds, palette: p.spec.palette, colorPlan: p.spec.colorPlan, paletteId: undefined },
-          { presetId: p.id, title: p.spec.title ?? '', paramsId: p.paramsId, targetCm: p.sizeCm, target: { shape: 'flat' }, mirror: p.spec.mirror },
+          { presetId: p.id, title: p.spec.title ?? '', paramsId: p.paramsId, targetCm: p.sizeCm, target: { shape: 'flat' }, mirror: p.spec.mirror, engine: p.spec.engine },
         )} toBuild={() => patch({ mode: 'guided' })} />
       )}
 

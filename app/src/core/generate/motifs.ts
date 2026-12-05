@@ -58,8 +58,11 @@ const centre: Motif = {
       // more than 36 only when asked for exactly (a big chain ring, as Beeton's 44 dc in a ch-22 ring)
       if (S < 4 || (S > 36 && !(ring === 'chain' && 'per' in fixed && 'ringCh' in fixed))) continue;
       const k = num(g.ch, 1);
+      // engine 2: a spoked centre writes the S = n·per spokes it counts; before it, one spoke per
+      // repeat whatever per was solved to (kept for every earlier preset and seed)
+      const spokes = style === 'spoked' && ctx.engine === 2 ? per : 1;
       const ops: Op[] = style === 'spoked'
-        ? [{ k: 'into', place: { to: 'ring' }, items: [st(P(h))] }, { k: 'ch', n: k }]
+        ? Array.from({ length: spokes }, (): Op[] => [{ k: 'into', place: { to: 'ring' }, items: [st(P(h))] }, { k: 'ch', n: k }]).flat()
         : [{ k: 'into', place: { to: 'ring' }, items: [st(P(h), per)] }];
       const T = TEXTBOOK[h] * (style === 'spoked' ? 1 : 1);
       const base = 0.35 * Math.abs(Math.log(S / T)) + (style === 'spoked' ? 0.1 : 0);

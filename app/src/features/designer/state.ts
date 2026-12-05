@@ -61,6 +61,11 @@ export interface DesignerState {
    * pattern declares C<n>); true = D<n> declared. Absent on designs from before it: nothing declared.
    */
   mirror?: boolean;
+  /**
+   * DoilySpec.engine: 2 on designs started from a recipe or a zone-grammar draw (generator fixes
+   * opted into); absent on saves and presets from before it, which stay exactly as they were.
+   */
+  engine?: 2;
 }
 
 /** The first version (before layers, locks, kinds and the size target). */
@@ -116,6 +121,7 @@ export function migrateState(saved: unknown): DesignerState {
     // v1 had only "largest diameter" in the random settings: carry it over as the size target
     targetCm: s.v === 2 ? num(s.targetCm, 0) : num(random.maxCm, 0),
     ...(typeof s.mirror === 'boolean' ? { mirror: s.mirror } : {}),
+    ...(s.engine === 2 ? { engine: 2 as const } : {}),
   };
   return out;
 }
@@ -171,6 +177,7 @@ export function specOf(state: DesignerState, cat?: Catalogue | null): DoilySpec 
     terms: state.terms,
     title: state.title || undefined,
     ...(state.mirror !== undefined ? { mirror: state.mirror } : {}),
+    ...(state.engine ? { engine: state.engine } : {}),
   };
 }
 
