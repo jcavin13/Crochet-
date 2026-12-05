@@ -95,7 +95,7 @@ export function c2cTileFills(layout: ChartLayout, yarn: YarnColors, upto = Infin
  * Halo paths, one per colour: the glyph outlines of the nodes worked in that colour (rounds
  * 0..upto; `inside` filters a wedge view), to be stroked wide in the yarn colour under the symbols.
  */
-export function yarnHalos(layout: ChartLayout, yarn: YarnColors, glyphOf: (id: number) => { stroke: string; fill: string }, upto = Infinity, inside?: ArrayLike<number>): { key: string; hex: string; d: string }[] {
+export function yarnHalos(layout: ChartLayout, yarn: YarnColors, glyphOf: (id: number) => { stroke: string; fill: string }, upto = Infinity, inside?: ArrayLike<number>): { key: string; hex: string; d: string; edge?: string }[] {
   const by = new Map<string, string[]>();
   for (const n of layout.nodes) {
     if (n.round > upto || (inside && inside[n.id] === 0)) continue;
@@ -108,7 +108,28 @@ export function yarnHalos(layout: ChartLayout, yarn: YarnColors, glyphOf: (id: n
     if (!l) { l = []; by.set(k, l); }
     l.push(d);
   }
-  return [...by].map(([key, ds]) => ({ key, hex: yarn.palette.find((e) => e.key === key)?.hex ?? YARN_FALLBACK, d: ds.join('') }));
+  return [...by].map(([key, ds]) => {
+    const hex = yarn.palette.find((e) => e.key === key)?.hex ?? YARN_FALLBACK;
+    const edge = haloEdge(hex);
+    return { key, hex, d: ds.join(''), ...(edge ? { edge } : {}) };
+  });
+}
+
+/**
+ * The edge drawn round a halo whose colour is nearly the paper's (a cream or white accent band on a
+ * navy or red piece): a darker shade of that colour, so the accent still reads as a colour of its own.
+ * Undefined for colours that show by themselves.
+ */
+export function haloEdge(hex: string): string | undefined {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return undefined;
+  const v = parseInt(m[1], 16);
+  const ch = [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+  const lin = ch.map((c) => { const x = c / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
+  const L = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+  if (L < 0.72) return undefined;
+  const dk = ch.map((c) => Math.round(c * 0.62));
+  return '#' + dk.map((c) => c.toString(16).padStart(2, '0')).join('');
 }
 
 export interface SvgOptions {
@@ -381,6 +402,8 @@ export function chartToSvg(full: ChartLayout, o: SvgOptions = {}): string {
     const byId = new Map(layout.nodes.map((n) => [n.id, n] as [number, typeof n]));
     for (const t of c2cTileFills(layout, yarn, upto)) out.push(`<path data-tiles="${esc(t.key)}" d="${t.d}" fill="${t.hex}" fill-opacity="0.45" stroke="none"/>`);
     for (const h of yarnHalos(layout, yarn, (id) => glyph(byId.get(id)!, o.symbols), upto, W8 && !ghost ? W8.inside : undefined)) {
+      // (a colour close to the paper's: edged in a darker shade of itself, so it still shows)
+      if (h.edge) out.push(`<path data-color-edge="${esc(h.key)}" d="${h.d}" fill="none" stroke="${h.edge}" stroke-width="0.46" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.9"/>`);
       out.push(`<path data-color="${esc(h.key)}" d="${h.d}" fill="none" stroke="${h.hex}" stroke-width="0.34" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.9"/>`);
     }
   }

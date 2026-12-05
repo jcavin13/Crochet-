@@ -597,6 +597,11 @@ function ChartViewInner(props: ChartViewProps) {
               )}
             </g>
           )}
+          {halos.some((h) => h.edge) && (
+            <g className="ch-yarn" aria-hidden="true" style={{ strokeWidth: (lod ? 0.3 : 0.46) * strokeK }}>
+              {halos.map((h) => (h.edge ? <path key={h.key} data-color-edge={h.key} d={h.d} stroke={h.edge} /> : null))}
+            </g>
+          )}
           {halos.length > 0 && (
             <g className="ch-yarn" aria-hidden="true" style={{ strokeWidth: (lod ? 0.22 : 0.34) * strokeK }}>
               {halos.map((h) => <path key={h.key} data-color={h.key} d={h.d} stroke={h.hex} />)}
