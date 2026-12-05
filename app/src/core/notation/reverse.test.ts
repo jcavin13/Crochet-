@@ -153,7 +153,7 @@ describe('reverse sc (crab stitch)', () => {
     expect(print(ast, { terms: 'UK' })).toContain('Rnd 2: ch 1, do not turn, crab st in next st, reverse dc in next st, rdc in each st around, join. (8)');
   });
 
-  it('errors: mixing with forward stitches, turning, working onto it, do not turn on a turned row', () => {
+  it('errors: mixing with forward stitches, turning, working onto it, do not turn on a turned round', () => {
     const mix = errs(`${base}Rnd 2: ch 1, sc in next st, rsc in each st around, join.`);
     expect(mix.map((d) => d.code)).toEqual(['E_SYNTAX']);
     expect(mix[0].message).toMatch(/"sc" in a round of reverse sc .* cannot be mixed/);
@@ -161,8 +161,12 @@ describe('reverse sc (crab stitch)', () => {
     expect(errs(`${base}Rnd 2: sc in each st around, join, turn.\nRnd 3: ch 1, rsc in each st around, join.`)[0].message).toMatch(/Rnd 2 ends with "turn"/);
     expect(errs(`${base}Rnd 2: ch 1, rsc in each st around, join.\nRnd 3: ch 1, sc in each st around, join.`)[0].message).toMatch(/crab stitch is a finishing edge/);
     const rows = 'Foundation: ch 6.\nRow 1: sc in 2nd ch from hook, sc in each ch across. (5)\n';
-    expect(errs(`${rows}Row 2: ch 1, do not turn, sc in each st across.`)[0].message).toMatch(/rows are turned automatically/);
-    expect(errs(`${rows}Row 2: ch 1, sc in each st across, do not turn.\nRow 3: ch 1, sc in each st across.`)[0].message).toMatch(/Row 2 ends with "do not turn", but Row 3 is turned/);
+    // rows may be worked without turning (NOTATION_FEEDBACK M7, notation.md 3.14): not an error,
+    // the row is unturned (earlier.test.ts "M7" checks where it starts)
+    expect(ok(`${rows}Row 2: ch 1, do not turn, sc in each st across.`).graph.rounds[2].turned).toBe(false);
+    expect(ok(`${rows}Row 2: ch 1, sc in each st across, do not turn.\nRow 3: ch 1, sc in each st across.`).graph.rounds[3].turned).toBe(false);
+    // a trailing "do not turn" before a round that is turned is still an error
+    expect(errs(`${base}Rnd 2: sc in each st around, join, do not turn.\nRnd 3: turn, ch 1, sc in each st around, join.`)[0].message).toMatch(/Rnd 2 ends with "do not turn", but Rnd 3 is turned/);
     expect(errs(`${rows}Rnd 1: do not turn, ch 1, sc in each st around, join.`)[0].message).toMatch(/this round is turned/);
     // "reverse dc" is not a US stitch, "rsc" not a UK one
     expect(errs(`${base}Rnd 2: ch 1, reverse dc in each st around, join.`)[0].code).toBe('E_UNKNOWN_STITCH');
