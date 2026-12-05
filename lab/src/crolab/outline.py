@@ -467,11 +467,15 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
             ch = g.spaces[int(key[1:])]["chains"]
             return 0.5 * (s[ch[0]] - 0.5 * out.c[ch[0]] + s[ch[-1]] + 0.5 * out.c[ch[-1]])
         return s[int(key[1:])]
-    cs0 = [centre(k) for k in keys0]
+    # the corner centres in the base round's own (working) order: a turned first polygon round lists
+    # its corners the other way round (its vertices then run backwards, outline_round's d = -1)
+    cs_raw = [centre(k) for k in keys0]
+    cs0 = [cs_raw[0]] + sorted(cs_raw[1:], key=lambda x: _mod(x - cs_raw[0], C))
     Rc = C / (2 * nc * math.sin(math.pi / nc))
     V = []
     for j in range(nc):
-        th = 2 * math.pi * j / nc
+        # a square or an octagon stands on a side, as it is drawn and photographed (not on a corner)
+        th = 2 * math.pi * j / nc + (math.pi / nc if nc % 4 == 0 else 0.0)
         V.append((Rc * math.cos(th), Rc * math.sin(th)))
     O = make_poly(V)
     out.base = O

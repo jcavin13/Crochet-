@@ -27,7 +27,7 @@ import numpy as np
 
 from .graph import Graph
 from .params import StitchParams, load_sim_config, select_set
-from .spine import arm_bases, c2c_plan, c2c_tiles, find_leaves, find_pointed_loops, find_spines, spine_trees
+from .spine import arm_bases, c2c_plan, c2c_tiles, find_leaves, find_pointed_loops, find_spines, on_arm, spine_trees
 
 COURSE, WALE, SHEAR, BEND_COURSE, BEND_WALE = range(5)
 KIND_NAMES = ("course", "wale", "shear", "bend_course", "bend_wale")
@@ -842,6 +842,35 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
             if all(pk[v] != 1 for v in range(lo + 1, hi)):
                 gen[idx] = (a, b, L * max(float(pk[lo]), float(pk[hi])), k, t)
 
+    # N26: a round that starts at the tip of an arm the round before ended away from has an unwritten
+    # travel up the arm: the course springs across that step are slack, as long as the step plus
+    # the arm's stem
+    travel: dict[int, float] = {}
+    for i in range(1, n):
+        if g.nodes[i]["round"] == g.nodes[i - 1]["round"] or not g.counts_as_stitch(i) or not anchors[i]:
+            continue
+        a0 = anchors[i][0]
+        sp = next((S for S in spines if on_arm(S, a0)), None)
+        if sp is None or on_arm(sp, i - 1):
+            continue
+        stem = 0.0
+        for v in sp.stem:
+            stem += float(w[v])
+        travel[i] = stem
+
+    def travel_of(lo, hi):
+        for t_ in range(lo + 1, hi + 1):
+            if t_ in travel:
+                return t_
+        return -1
+    if travel:
+        for idx, (a, b, L, k, t) in enumerate(gen):
+            if t not in (COURSE, BEND_COURSE):
+                continue
+            t_ = travel_of(min(a, b), max(a, b))
+            if t_ >= 0:
+                gen[idx] = (a, b, L + travel[t_], k, t)
+
     best: dict[tuple[int, int], int] = {}
     for idx, (a, b, L, k, t) in enumerate(gen):
         if a == b:
@@ -856,6 +885,8 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
     def is_slack(a, b, t):
         if not metric or t not in (COURSE, BEND_COURSE):
             return False
+        if travel and travel_of(min(a, b), max(a, b)) >= 0:
+            return True   # N26
         la = loop_owner.get(a)
         if la is not None and la == loop_owner.get(b):
             return False

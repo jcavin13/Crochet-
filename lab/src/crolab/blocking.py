@@ -564,7 +564,9 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
     pr = pin_round(net, emb) if emb.kind == "circle" else -1
     edge = emb.radii.get(pr)
     floor = min(1.0, edge[1] / edge[0]) if edge is not None and edge[0] > 0 and edge[1] > 0 else 1.0
-    lo_s, hi_s = bc["s_min"] * floor, bc["s_max"]
+    # N25: a pin on a stitch worked into the tip of an arm is never drawn inside that tip's reach
+    arm_floor = arm_reach_floor(net, Z, c, nodes, T)
+    lo_s, hi_s = max(bc["s_min"] * floor, arm_floor), bc["s_max"]
 
     def absorbs(r) -> bool:
         # fullness inside an edge the count rule calls flat is pressed out at the natural size, not
@@ -662,3 +664,33 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
         "converged": shown["converged"], "seconds": time.perf_counter() - t0,
         "crossings": cross, "needed": needed, "needed_round": need_round, "natural": natural["s"],
     }
+
+
+def arm_reach_floor(net, P, c, nodes, T) -> float:
+    """N25: the arm-reach floor of the pin-out size: over the pins whose node is worked into a node of
+    an arm (`on_arm` of a spine, or a pointed loop), the median of |tip - c| / |target - c|; 0 without
+    such pins (TypeScript `armReachFloor`)."""
+    from .spine import on_arm
+    arm = set()
+    for pl in net.pointed_loops:
+        arm.update(pl.pos.keys())
+    if not arm and not net.spines:
+        return 0.0
+    r = []
+    for k, i in enumerate(nodes):
+        an = net.anchor_particles[i]
+        if not an:
+            continue
+        a = an[0]
+        if not (a in arm or any(on_arm(sp, a) for sp in net.spines)):
+            continue
+        if np.isnan(P[a][0]):
+            continue
+        dt = math.hypot(T[k][0] - c[0], T[k][1] - c[1])
+        if dt > 0:
+            r.append(math.hypot(P[a][0] - c[0], P[a][1] - c[1]) / dt)
+    if not r:
+        return 0.0
+    r.sort()
+    m = len(r) // 2
+    return r[m] if len(r) % 2 else 0.5 * (r[m - 1] + r[m])

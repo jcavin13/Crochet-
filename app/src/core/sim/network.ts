@@ -14,7 +14,7 @@ import { borderLists } from '../graph/targets';
 import { simConfig as defaultConfig, type ParamSet, type SimConfig } from '../params';
 import { hyp, sq } from './lbfgs';
 import { dsin, npMean } from './detmath';
-import { armBases, findLeaves, findPointedLoops, findSpines, spineTrees, type PointedLoop, type Spine } from './spine';
+import { armBases, findLeaves, findPointedLoops, findSpines, onArm, spineTrees, type PointedLoop, type Spine } from './spine';
 import { buildOutline, type Outline } from './outline';
 import { c2cPlan, c2cTilesSim, type C2CNet } from './c2c';
 import { buildProjectNetwork, type ProjectNet } from './project';
@@ -782,6 +782,26 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
       if (all) gL[idx] *= Math.max(pk[lo], pk[hi]);
     }
   }
+  // N26: a round that starts at the tip of an arm the round before ended away from (`sc in next
+  // picot` after a join at the arm's base) has an unwritten travel: the yarn goes up the arm (slip
+  // stitches, or cut and rejoined). The course springs across that step are slack, as long as the
+  // step plus the arm's stem — not a short course pulling the base onto the tip.
+  const travel = new Map<number, number>();
+  for (let i = 1; i < n; i++) {
+    if (g.nodes[i].round === g.nodes[i - 1].round || !counting[i] || !anchors[i].length) continue;
+    const a = anchors[i][0];
+    const sp = spines.find((S) => onArm(S, a));
+    if (!sp || onArm(sp, i - 1)) continue;
+    let stem = 0;
+    for (const v of sp.stem) stem += w[v];
+    travel.set(i, stem);
+  }
+  const travelOf = (lo: number, hi: number) => { for (let t = lo + 1; t <= hi; t++) if (travel.has(t)) return t; return -1; };
+  if (travel.size) for (let idx = 0; idx < gi.length; idx++) {
+    if (gt[idx] !== COURSE && gt[idx] !== BEND_COURSE) continue;
+    const t = travelOf(Math.min(gi[idx], gj[idx]), Math.max(gi[idx], gj[idx]));
+    if (t >= 0) gL[idx] += travel.get(t)!;
+  }
   // C4: duplicates keep the largest k; on a tie the first generated
   const best = new Map<number, number>();
   for (let idx = 0; idx < gi.length; idx++) {
@@ -801,7 +821,8 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
     const lo = loopOwner.get(a);
     let col = c2c !== null && tileCol[a] >= 0;
     for (let q = a + 1; col && q <= b; q++) if (q >= n || tileCol[q] !== tileCol[a]) col = false;
-    if ((gt[idx] === COURSE || gt[idx] === BEND_COURSE) && !(lo !== undefined && lo === loopOwner.get(b)) && !col) {
+    if ((gt[idx] === COURSE || gt[idx] === BEND_COURSE) && travel.size && travelOf(a, b) >= 0) slack[s] = 1;
+    else if ((gt[idx] === COURSE || gt[idx] === BEND_COURSE) && !(lo !== undefined && lo === loopOwner.get(b)) && !col) {
       for (let q = a; q <= b && q < n; q++) if (chspChain[q]) { slack[s] = 1; break; }
     }
   });

@@ -245,6 +245,12 @@ square and the hexagon motif (a turning chain across the first segment, from E5)
   step), scaled by √λ; turned so the first node lies at 225° from the centroid and mirrored so the
   last lies at y ≥ 0. Kind `outline` (pins from the boundary, §7.2). Pieces over
   `GEODESIC_MAX_NODES` = 1500 nodes, or not connected, are left unplaced.
+* **E5c** corner-to-corner tiles (2026-12-05, lab/SPEC_NOTES N23): a piece the chart reads as C2C
+  is drawn tile by tile on a grid of square cells of side (3·w_dc + h_dc)/2 (`c2cPlan`): each tile's
+  posts across its cell from base to 0.9 of the cell, its counting turning chain on the side the
+  next row works into, its turning chains up that post, a tile's own chains under the posts worked
+  into them; slip stitches by the harmonic fill. Kind `outline`. (It replaces E5's MDS for these
+  pieces; other row pieces without a foundation keep E5.)
 * **No verdict without a layout.** When the embedding leaves more than 10 % of a single piece's
   stitch-counting nodes unplaced, or fewer than two pins are chosen, blocking from the reference
   stops (`NO_LAYOUT`, both sims) instead of returning a verdict from NaN positions; the viewer then
@@ -306,7 +312,9 @@ a pin holds; the pins are *taut* when f ≥ k_course·stiffness(ch)·`taut_strai
 stretches a chain by taut_strain = 0.02). The natural size s_n = the smallest s in [s_lo,
 `s_max`] at which they are taut, s_lo = `s_min`·min(1, ρ_fit/ρ_drawn) of the pinned round (ρ_drawn
 its E2 radius, ρ_fit its v0.4.1 flat stitch-top radius, `CircleFit.rho`, spec/flatness.md; 1 when
-the piece is not drawn on circles or the round has no fit): solve s = 1; if taut, solve s_lo (taut
+the piece is not drawn on circles or the round has no fit), raised to the *arm reach* when pins
+are worked into the tips of arms (lab/SPEC_NOTES N25: the median over those pins of |tip − c| /
+|T − c|, so an arm is never pinned inside its own straight length): solve s = 1; if taut, solve s_lo (taut
 there: s_n = s_lo, bound "min") else bisect down; if not taut at 1, solve s_max (still not taut: s_n = 1, bound "ref") else
 bisect up; `search_steps` warm-started steps each. Then s* = s_n when C(s_n) ≤ `compression_tol`;
 else the smallest s in (s_n, `s_max`] with C(s) ≤ compression_tol (s_max first — still compressed:

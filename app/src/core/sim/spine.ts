@@ -497,3 +497,17 @@ export function findLeaves(g: Graph, spines: Spine[], w: ArrayLike<number>, h: A
   }
   return out;
 }
+
+/**
+ * A node of an arm (N25/N26): a node of the spine's layout, one of its picots, or a node at its tip
+ * past the last stem chain and before the first node laid out after it (the chain and picot a
+ * `ch 10, picot, sl st in 2nd ch from hook` leaves at the point).
+ */
+export function onArm(sp: Spine, a: number): boolean {
+  if (sp.pos.has(a) || sp.picots.includes(a)) return true;
+  const last = sp.stem[sp.stem.length - 1];
+  if (last === undefined || a <= last) return false;
+  let next = Infinity;
+  for (const v of sp.pos.keys()) if (v > last && v < next) next = v;
+  return a < next && next < Infinity;
+}

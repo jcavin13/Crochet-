@@ -204,7 +204,9 @@ export function lodGlyph(n: ChartNode, o: SymbolOptions = {}): Glyph {
       const legs = n.legs.length ? n.legs : [add(T, u, -0.6)];
       if ((n.symbol.base === 'sc' || n.symbol.base === 'rsc') && n.symbol.legs === 1) {
         const d = norm(sub(T, legs[0]));
-        return { stroke: line(n.symbol.spike ? add(legs[0], d, -SPIKE_DIP) : add(T, d, -0.32), T), fill: '' };
+        // (reverse sc: its stroke hooked back at the top, so a crab edge reads apart from sc here too)
+        const hook = n.symbol.base === 'rsc' ? line(T, add(add(T, perpOf(d), -0.18), d, -0.14)) : '';
+        return { stroke: line(n.symbol.spike ? add(legs[0], d, -SPIKE_DIP) : add(T, d, -0.32), T) + hook, fill: '' };
       }
       let stroke = '';
       for (const p of legs) stroke += line(add(p, norm(sub(T, p)), SYM.gap * 1.5), T);
@@ -251,9 +253,13 @@ function stitchGlyph(n: ChartNode, o: SymbolOptions, K = 1): Glyph {
     if (base === 'rsc') {
       // reverse sc (crab stitch, notation.md 3.14): the sc cross with a small arc over it, its
       // arrowhead pointing back along the round (no single CYC symbol; SYMBOLS.md)
-      const r0 = add(add(C, dir, a * 1.25), perp, a), r1 = add(add(C, dir, a * 1.25), perp, -a);
-      stroke += `M${P(r0)}Q${P(add(C, dir, a * 2.1))} ${P(r1)}`;
-      stroke += line(r1, add(add(r1, perp, a * 0.45), dir, a * 0.35)) + line(r1, add(add(r1, perp, a * 0.5), dir, -a * 0.25));
+      // (a half circle round the cross, its arrowhead turned back down beside it: at phone width
+      // a small cap over the × read as a plain sc, review 2026-12-06)
+      const R = a * 1.5, k2 = R * 0.552;
+      const r0 = add(C, perp, R), top = add(C, dir, R), r1 = add(C, perp, -R);
+      stroke += `M${P(r0)}C${P(add(r0, dir, k2))} ${P(add(top, perp, k2))} ${P(top)}C${P(add(top, perp, -k2))} ${P(add(r1, dir, k2))} ${P(r1)}`;
+      const h = a * 0.85;
+      stroke += line(r1, add(add(r1, dir, h), perp, h * 0.8)) + line(r1, add(add(r1, dir, h), perp, -h * 0.8));
     }
   } else if (base === 'puff') {
     const m = Math.max(2, sp.size ?? 3);

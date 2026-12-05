@@ -509,11 +509,15 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
     }
     return s.get(Number(key.slice(1)))!;
   };
-  const cs0 = keys0.map(centre);
+  // the corner centres in the base round's own (working) order: a turned first polygon round lists
+  // its corners the other way round (its vertices then run backwards, outlineRound's d = −1)
+  const csRaw = keys0.map(centre);
+  const cs0 = [csRaw[0], ...csRaw.slice(1).sort((x, y) => mod(x - csRaw[0], C) - mod(y - csRaw[0], C))];
   const Rc = C / (2 * nc * dsin(Math.PI / nc));
   const V: P2[] = [];
   for (let j = 0; j < nc; j++) {
-    const th = (2 * Math.PI * j) / nc;
+    // a square or an octagon stands on a side, as it is drawn and photographed (not on a corner)
+    const th = (2 * Math.PI * j) / nc + (nc % 4 === 0 ? Math.PI / nc : 0);
     V.push([Rc * dcos(th), Rc * dsin(th)]);
   }
   const O = makePoly(V);

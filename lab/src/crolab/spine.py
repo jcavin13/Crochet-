@@ -738,3 +738,15 @@ def c2c_positions(g, plan: C2CNet, put) -> None:
                 if any("node" in an and an["node"] == ch for an in g.nodes[p]["into"]):
                     q = x
             put(ch, *at(0.0, vq(q if q >= 0 else min(m - 1, s + 1))))
+
+
+def on_arm(sp: Spine, a: int) -> bool:
+    """A node of an arm (N25/N26): a node of the spine's layout, one of its picots, or a node at its
+    tip past the last stem chain and before the first node laid out after it (TypeScript `onArm`)."""
+    if a in sp.pos or a in sp.picots:
+        return True
+    if not sp.stem or a <= sp.stem[-1]:
+        return False
+    last = sp.stem[-1]
+    nxt = min((v for v in sp.pos if v > last), default=None)
+    return nxt is not None and a < nxt

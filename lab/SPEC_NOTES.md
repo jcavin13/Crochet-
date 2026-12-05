@@ -425,6 +425,78 @@ the same chain as the first dc; the spine layout put both on one spot (four zero
 springs in `c2c_square_5`, and the lab's divide-by-zero warnings). It now stands one course step
 (Lc) further out along the stem, towards the hook end — the column beside the first stitch.
 
+**N22 — side-by-side fans share their round.** (2026-12-05, round 6.) A fan (N20) is *side by side*
+when the counting stitch just before its first or just after its last (walking past non-counting,
+non-chain nodes) belongs to another fan. Such a fan cannot open by (Ct − Cb)/h alone: its neighbours
+take the room. (a) Its opening angle is capped at its share of the round plus the turn its end
+stitch can make against its neighbour's: α ≤ min(π, 2π·Ct/W + 2·asin(min(1, w_j/(2h)))), W the
+summed widths of the round's counting stitches, w_j the width of the stitch at the joint (the
+loop's first chain's neighbour); the cap enters the packing f, the fan cells and N20's course
+block. (b) A counting stitch worked alone (one per place) into a packed fan stitch (f < 1) inherits
+the packing: course and course-bend springs between two such stitches (and every node between
+them) take × max(f_lo, f_hi). Rejected first (`docs/blocking_research.md` §14): no packing for
+side-by-side fans (A: the medallion pinned at s 1.01 against a natural 0.73; rosette-8 18 %), an
+arbitrary allowance of 0.5 or 1 rad (B: rosette-8 16 % or "will not" at 31 %), and (b) alone
+(C: the medallion "Rnd 10 stretches 12 %"). Networks changed: the 16 fan patterns of the corpus with
+side-by-side fans (rosette-8, trefoil, the medallion, antimacassar, point star, …) and the fixtures
+`vintage_rosette_8`, `vintage_petal_rosette_6`, `gap_flower`, `layered_flower`, `slip_loops`.
+
+**N23 — corner-to-corner tiles.** (2026-12-05, round 6.) `c2cTilesSim` / `c2c_tiles` read the tiles
+of a piece worked in rows of `ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next
+2 ch` (a tile on its own chains) and `sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same
+sp` (a tile worked onto a tile of the row below), as the chart does; `c2cPlan` / `c2c_plan` put them
+on a grid: the first tile at (0, 0), row-of-tiles k standing its posts along a = (0, 1) (even k) or
+(1, 0) (odd k), each worked tile one cell along a from the tile it is worked onto, a tile on its own
+chains at the free diagonal neighbour of its row's nearest worked tile; cell c = (3·w_dc + h_dc)/2
+— increase, straight-side (`sl st in next 3 sts` or `sk next ch-3 sp`) and decrease rows, squares
+and rectangles. Network: (a) a space made only of turning chains, in a C2C piece, is entered from its
+top (the counting chain, where the next row arrives): its members spread from the last chain down,
+not from the first up — they had stood the posts upside down; (b) every post of a tile (its counting
+turning chain and its 3 dc) has wale h on its base and shears onto the base chains either side of
+its own with the trapezoid's rest lengths √(h² + (x_top − x_bot)²) (tops spread by their widths, the
+base by the chains'); (c) the turning chain of a tile is a post: its course and bend springs are not
+tension-only, its bends take k_course·min s_course. Embedding E5c (physics.md §7.1): the tiles' nodes
+at their cells (posts across the cell, turning chains up the first post, a tile's own chains under
+the posts worked into them), the rest by the harmonic fill. `c2c_square_5` went from a crossing
+tangle (17 % in a row) to a grid of tiles; the rectangles block flat. Only C2C pieces change.
+
+**N24 — a spike is drawn up to the working height.** (2026-12-05, round 6.) `spikeHeights` /
+`spike_heights`: a counting stitch with one leg on a node d ≥ 2 rounds down (no `part`, no
+`between`; rounds of one kind), reached through a counting stitch of every round between (each worked
+into the one below by its first leg: `sc in next st 2 rnds below`, and the `of Rnd N` tiers worked
+behind a stitch that stands on the same place), is as tall as its own height plus those stitches'
+(the path ending at the round-just-finished stitch nearest before it). That height replaces h in its
+wale, its shears and its wale bends; course, embedding and the count rule are unchanged. A leg into
+the other side of a chain, a ring, or a place nothing stands on (the rose square's `sc in next st of
+Rnd 4` behind petals worked into spaces) is no spike; a cluster (several legs) is not one either.
+Networks changed: the designer's spike doily (its zigzag edge is smooth), `spike_stripes`,
+`layered_flower`, `slip_loops`, `vintage-beeton-doyley-star-petals-8` / `vintage_star_petals_8`.
+
+**N25 — a pin on an arm's tip is not drawn inside the arm's reach.** (2026-12-05, round 6;
+blocking, physics.md §7.3.) `armReachFloor` / `arm_reach_floor`: over the pins whose node is worked
+into a node of an arm (`onArm` / `on_arm`: a node of a spine layout, a picot of one, or the chain and
+picot left at its point after `ch 10, picot, sl st in 2nd ch from hook`; or of a pointed loop), the
+median of |tip − c| / |target − c| in the reference; the natural-size search starts there (s_lo =
+max(s_min·floor, that)). Below it the arms fit only by buckling or by the centre (a web of chain
+loops) twisting round, which the pull reads as taut: the framed snowflake was pinned at s 0.767 with
+arms 23–54° off radial for any frame length.
+
+**N26 — an unwritten travel up an arm.** (2026-12-05, round 6.) A round whose first counting stitch
+is worked into an arm (`onArm`) that the round before did not end on (`Rnd 4: *sc in next picot, ch
+15*` after the join at the arm's base) leaves the travel unwritten (slip stitches up the arm, or cut
+and rejoin). The course and course-bend springs across that step get the arm's stem length (Σ w of
+its stem) added and are tension-only; they had been a 1.8 mm course pulling the base of the first arm
+onto its tip (the arm folded, the centre slid 8 mm). Networks changed: the framed snowflake only.
+
+**N10 addenda (round 6).** (a) A polygon of one cornered round is an outline when the round under it
+is the polygon's own squaring round (from the declared/detected first round on, graded heights):
+`polygonRuns` accepted only runs of ≥ 2 even-height rounds, so the leaf-ring square (squaring Rnd 7,
+sc edge Rnd 8) was drawn as a circle with 4 pins. (b) The base n-gon's corner centres are taken in
+the base round's own order (a turned first polygon round lists its corners backwards; the vertex
+check then failed: `vintage-dillmont-hexagon-6` had no outline). (c) A square or octagon base stands
+on a side (vertex angles offset by π/n when n ≡ 0 mod 4) — drawn as photographed, not as a diamond;
+rest lengths are rotation-invariant.
+
 ## Multi-piece patterns ("projects", spec/project.md §5): N11–N16, P10–P12
 
 Only graphs with `graph.pieces` are affected (`crolab/project.py`, `app/src/core/sim/project.ts`,

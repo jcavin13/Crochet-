@@ -11,6 +11,7 @@
 import { simConfig as defaultConfig, type SimConfig } from '../params';
 import { Lbfgs, now as clock, springEnergy, type SpringSet } from './lbfgs';
 import { COURSE, FAN_ON_LOOP, WALE, countsAsStitch, type Network } from './network';
+import { onArm } from './spine';
 import { blockingConfig, pinRound, pinTargets, referenceEmbedding, segCross, selectPins, travelNodes, type Embedding, type PinMode, type Pins } from './embedding';
 
 /** setupFlatBlock's error when the reference embedding leaves the piece undrawn or unpinned. */
@@ -597,19 +598,17 @@ export function blockFlat(net: Network, opts: FlatBlockOptions = {}): FlatBlockR
 
 /**
  * N25: the arm-reach floor of the pin-out size (setupFlatBlock): over the pins whose node is worked
- * into a node of an arm (net.spines, net.pointedLoops; or a picot on one), the median of |tip − c| / |target − c|;
+ * into a node of an arm (`onArm` of a spine, or a pointed loop), the median of |tip − c| / |target − c|;
  * 0 without such pins (no floor). Port: `crolab.blocking.arm_reach_floor`.
  */
 export function armReachFloor(net: Network, P: ArrayLike<number>, c: [number, number] | number[], nodes: number[], T: ArrayLike<number>): number {
   const arm = new Set<number>();
-  for (const sp of net.spines) for (const x of sp.pos.keys()) arm.add(x);
   for (const pl of net.pointedLoops) for (const x of pl.pos.keys()) arm.add(x);
-  if (!arm.size) return 0;
+  if (!arm.size && !net.spines.length) return 0;
   const r: number[] = [];
   nodes.forEach((i, k) => {
     const a = net.anchors[i]?.[0];
-    // (a picot at the tip, made on the arm's last chain, counts as the tip)
-    const tip = a !== undefined && (arm.has(a) || (net.graph.nodes[a]?.type === 'picot' && (arm.has(a - 1) || arm.has(a + 1))));
+    const tip = a !== undefined && (arm.has(a) || net.spines.some((sp) => onArm(sp, a)));
     if (!tip || Number.isNaN(P[2 * a])) return;
     const dt = Math.hypot(T[2 * k] - c[0], T[2 * k + 1] - c[1]);
     if (dt > 0) r.push(Math.hypot(P[2 * a] - c[0], P[2 * a + 1] - c[1]) / dt);

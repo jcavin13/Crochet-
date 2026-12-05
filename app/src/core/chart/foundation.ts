@@ -28,9 +28,15 @@ export function splitInlineFoundation(g: Graph): { graph: Graph; split: number }
   let into = false;
   for (let q = split; q <= R0.last && !into; q++) for (const a of g.nodes[q].into) if ('node' in a && a.node >= R0.first && a.node < split) { into = true; break; }
   if (!into) return null;
-  const nodes = g.nodes.map((n) => (n.id >= split ? { ...n, round: n.round + 1 } : n));
+  // (the skipped chains moved onto the foundation are plain chains of it there, not a turning chain)
+  const nodes = g.nodes.map((n) => {
+    if (n.id >= split) return { ...n, round: n.round + 1 };
+    if (n.role) { const { role: _r, ...rest } = n; return rest; }
+    return n;
+  });
   const roundOf = (c: number) => nodes[c]?.round ?? 0;
-  const spaces = g.spaces.map((s) => ({ ...s, round: s.chains.length ? roundOf(s.chains[0]) : s.round + 1 }));
+  // (a space whose chains run from the foundation into the row, "skipped ch count as dc, sp", is the row's)
+  const spaces = g.spaces.map((s) => ({ ...s, round: s.chains.length ? Math.max(...s.chains.map(roundOf)) : s.round + 1 }));
   const rounds = [
     { ...R0, index: 0, label: 'Foundation', kind: 'foundation' as const, first: R0.first, last: split - 1, stitchCount: 0, declaredCount: undefined, turned: false },
     { ...R0, index: 1, first: split },
