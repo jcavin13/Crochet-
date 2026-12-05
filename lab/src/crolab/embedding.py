@@ -217,7 +217,7 @@ def reference_embedding(net: Network, upto_round: int | None = None) -> Embeddin
                 P[i] = (x, y)
                 placed[i] = True
         c2c_positions(net.graph, net.c2c, put)
-    elif not any(rd["kind"] == "round" for rd in net.graph.rounds):
+    elif not any(rd["kind"] == "round" for rd in net.graph.rounds) or (net.graph.rounds and net.graph.rounds[0]["kind"] == "row"):
         # E5: rows with no outline (no foundation line: corner-to-corner, a row piece begun on its
         # own chains) -- not a circle: drawn by their own rest lengths
         kind = "outline"

@@ -97,9 +97,9 @@ export function referenceEmbedding(net: Network, uptoRound?: number, config: Sim
     // E5c: corner-to-corner tiles on their grid (N23)
     kind = 'outline';
     c2cPositions(net.graph, net.c2c, (i, x, y) => { if (inc[i]) put(i, x, y); });
-  } else if (!net.graph.rounds.some((rd) => rd.kind === 'round')) {
+  } else if (!net.graph.rounds.some((rd) => rd.kind === 'round') || net.graph.rounds[0]?.kind === 'row') {
     // E5: rows with no outline (no foundation line: corner-to-corner, a row piece begun on its own
-    // chains) — not a circle: drawn by their own rest lengths
+    // chains, also when a border round follows its rows) — not a circle: drawn by their own rest lengths
     kind = 'outline';
     geodesicLayout(net, inc, P, placed);
   } else {

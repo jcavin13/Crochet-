@@ -236,9 +236,10 @@ loops left out; the second side of a leaf is in its round's course and counted);
 node of a circular piece lies at least as far from the centre as the mean of its anchors. Holds on every fixture and corpus pattern except Rnd 1 of the granny
 square and the hexagon motif (a turning chain across the first segment, from E5).
 
-* **E5** rows with no outline (2026-12-05): a piece with no round of kind `round` that the outline
-  (N8) cannot lay out — corner-to-corner (no foundation line: each row starts on its own chains), a
-  row piece begun without a `Foundation:` line — is not drawn on circles (it used to be classed as a
+* **E5** rows with no outline (2026-12-05): a piece with no round of kind `round`, or whose first
+  round is a row, that the outline (N8, N8a) cannot lay out — rows from a ring, rows whose first row
+  is worked into no chains of its own; corner-to-corner has E5c; since N8a a row piece begun on its
+  own chains (`Row 1: ch 21, dc in 9th ch from hook, …`) is laid out as rows on them — is not drawn on circles (it used to be classed as a
   circle and left wholly unplaced). It is drawn by classical multidimensional scaling of its geodesic
   distances: shortest paths along its course, wale and shear springs by rest length; B = −½ J D² J,
   its top two eigenvectors by 200 steps of subspace iteration from a fixed start (Gram–Schmidt each
@@ -250,7 +251,7 @@ square and the hexagon motif (a turning chain across the first segment, from E5)
   posts across its cell from base to 0.9 of the cell, its counting turning chain on the side the
   next row works into, its turning chains up that post, a tile's own chains under the posts worked
   into them; slip stitches by the harmonic fill. Kind `outline`. (It replaces E5's MDS for these
-  pieces; other row pieces without a foundation keep E5.)
+  pieces.)
 * **No verdict without a layout.** When the embedding leaves more than 10 % of a single piece's
   stitch-counting nodes unplaced, or fewer than two pins are chosen, blocking from the reference
   stops (`NO_LAYOUT`, both sims) instead of returning a verdict from NaN positions; the viewer then

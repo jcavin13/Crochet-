@@ -33,7 +33,7 @@ import {
 import { MOTIFS } from '../generate/motifs';
 import { predictCandidate, type Hist } from '../generate/motifkit';
 import { detectMirror, predictStep, roundFacts, shapeScore, startTrack, type RoundFacts, type RoundPrediction, type TrackState } from './predict';
-import { DEFAULT_REPEATS, type Height, type LayerKind, type LayerParams, type MotifLayer, type MotifSpec, type Stage } from './spec';
+import { DEFAULT_REPEATS, isRingStart, isSpaceStart, type Height, type LayerKind, type LayerParams, type MotifLayer, type MotifSpec, type Stage } from './spec';
 import { SIDES_OF, type MotifShapeKind, type MotifBand, type MotifColor, type MotifDesign, type MotifEdge, type MotifRoundInfo } from './types';
 
 export const MOTIF_SHAPES = ['triangle', 'square', 'pentagon', 'hexagon', 'octagon', 'circle'] as const;
@@ -103,7 +103,7 @@ export function scoreLayer(kind: LayerKind, fixed: LayerParams, o: SolveOpts): S
   const info = LAYERS[kind];
   const { ctx } = o;
   let cands: Cand[];
-  if (kind === 'granny-start' || kind === 'solid-start') cands = startCandidates(kind, ctx, fixed);
+  if (isRingStart(kind)) cands = startCandidates(kind, ctx, fixed);
   else if (info.stage === 'centre' || (ctx.n === 0)) cands = centreCandidates(kind, ctx, fixed);
   else cands = polygonCandidates(kind, ctx, fixed);
   const out: Scored[] = [];
@@ -200,9 +200,9 @@ function expand(spec: MotifSpec, n: number, warnings: string[]): Step[] {
     }
     if (info.stage === 'shape') {
       if (phase === 'poly') { warnings.push(`Layer ${i + 1} (${info.label}): the motif already has its corners — skipped.`); return; }
-      if ((l.kind === 'granny-start' || l.kind === 'solid-start') && hasCentre) {
+      if (isRingStart(l.kind) && hasCentre) {
         out.push({ ...step, kind: 'shape-granny', params: {}, auto: true, autoReason: `${info.label} starts in the ring; after a centre the corners come from a shaping round` });
-      } else if (!(l.kind === 'granny-start' || l.kind === 'solid-start') && !hasCentre) {
+      } else if (!isRingStart(l.kind) && !hasCentre) {
         out.push({ kind: 'ring', params: { st: 'dc' }, source: i, auto: true, autoReason: 'the shaping round needs a centre to work into' });
         out.push(step);
       } else out.push(step);
@@ -267,7 +267,7 @@ export class Planner {
     const firstPoly = isPolyRound && (this.polyFrom < 0 || this.polyFrom >= this.rounds.length);
     const ctx: Ctx = { prev, n: isPolyRound ? n : 0, m: this.m, P: this.P, heights: this.heights, lacy: this.lacy, index: this.rounds.length, prevStage: this.stage, firstPoly };
     if (s?.span) Object.assign(ctx, { step: s.step ?? 0, span: s.span, history: this.history() });
-    return { ctx, poly: isPolyRound ? { n, base: kind === 'granny-start' || undefined } : undefined, shaping };
+    return { ctx, poly: isPolyRound ? { n, base: isSpaceStart(kind) || undefined } : undefined, shaping };
   }
 
   /** The rounds so far as the doily layers read them (multi-round layers work into earlier rounds). */
@@ -295,10 +295,10 @@ export class Planner {
     this.rounds.push({
       kind: s.kind, stage: info.stage, source: s.source, auto: s.auto, autoReason: s.autoReason, params: best.cand.params, cand: best.cand,
       prev: ctx.prev, facts: best.facts, pred: best.pred, before: index === 0 ? startTrack(this.P, best.cand.round.ring ?? 0) : this.track,
-      poly: best.pred.shape === 'polygon', base: s.kind === 'granny-start' && best.pred.shape === 'polygon', score: best.score,
+      poly: best.pred.shape === 'polygon', base: isSpaceStart(s.kind) && best.pred.shape === 'polygon', score: best.score,
       ...(s.span ? { step: s.step ?? 0, span: s.span } : {}),
     });
-    if (s.kind === 'granny-start' || s.kind === 'solid-start') this.polyFrom = index + 1;
+    if (isRingStart(s.kind)) this.polyFrom = index + 1;
     else if (ctx.n > 0 && this.polyFrom < 0) this.polyFrom = index;
     this.list = best.cand.round.next;
     this.track = best.pred.next;
@@ -388,7 +388,7 @@ function repredict(rounds: PlannedRound[], P: ParamSet, from: number, n: number)
   rounds.forEach((r0, i) => {
     const r = { ...r0 };
     rounds[i] = r;
-    const base = from === 1 && i === 0 && r.kind === 'granny-start';
+    const base = from === 1 && i === 0 && isSpaceStart(r.kind);
     const poly = from >= 0 && (i >= from || base) ? { n, base, groupsOk: r.facts.cornerCount === n } : undefined;
     r.before = track;
     // a rose / leaf round keeps its own (doily) circle prediction

@@ -86,8 +86,12 @@ export type Op =
   | { k: 'other'; s: HookStitch; count: number; rnd?: number }
   /** `sk other side of next ch [of Rnd 4]`. */
   | { k: 'skipOther'; n: number; rnd?: number }
-  /** `sl st in [blo of] next 9 sts`: slip stitches along the round below (they count nothing). */
-  | { k: 'slip'; count: number; lp?: LoopPart }
+  /**
+   * `sl st in [blo of] next 9 sts`: slip stitches along the round below (they count nothing).
+   * `chain` (one slip stitch, notation 3.13): `sl st in 4th ch of next ch-7 sp` — a point fastened
+   * into a chain of a scallop (Beeton's rosette No. 280). Absent = along the stitches, as before.
+   */
+  | { k: 'slip'; count: number; lp?: LoopPart; chain?: { nth: number; len: number } }
   /**
    * `sl st in 4th ch from hook`: a stitch into the chain run just made (notation.md 3.3), counting
    * back from the hook. The chain run becomes plain chains (no chain space); chains skipped at the
@@ -128,7 +132,9 @@ export type MotifId =
   // layers worked into earlier rounds, picots and chains (vintage/earlier.ts, notation 3.13)
   | 'leaves' | 'rose' | 'picotjoin' | 'spikes'
   // design elements mined from the vintage corpus, round two (vintage/elements.ts) and the crab-stitch edge
-  | 'picotarch' | 'fringe' | 'shellloop' | 'wheel' | 'chainmesh' | 'crab';
+  | 'picotarch' | 'fringe' | 'shellloop' | 'wheel' | 'chainmesh' | 'crab'
+  // design elements, round three (vintage/elements3.ts): corpus batch 5
+  | 'bumps' | 'raised' | 'ridges' | 'gradpoints' | 'startier';
 
 /** Where a layer's technique comes from (a vintage pattern of the corpus). */
 export interface Credit {

@@ -69,6 +69,7 @@ import { borderCornerGroups, detectPolygon, detectStadium, detectStadiumRectangl
 import { offsetFrame, regularCore, type FrameSpec, type OffsetFrame } from './frames';
 import { solveOrdered } from './solve';
 import { mergeInlineFoundation, splitInlineFoundation } from './foundation';
+import { applyEdging, planEdging } from './edging';
 import { layoutProject } from './assembly';
 import { spikeSymbol, symbolOf } from './symbols';
 import type { Bounds, ChartArm, ChartLayout, ChartNode, ChartNodeKind, ChartRound, ChartSpace, LayoutOptions, Pt } from './types';
@@ -134,9 +135,24 @@ const partOf = (a: Anchor): string | undefined => ('node' in a ? (a.part as stri
 /** Where an anchor works (stitches with the same key are worked into one place: a fan). */
 const anchorKey = (a: Anchor): string => ('node' in a ? (partOf(a) === 'gap' ? `g${a.node}` : `n${a.node}`) : `s${a.space}`);
 
+/** Set while the rows layout under an edging is made (layoutChart calls itself once). */
+let inEdging = false;
+
 export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions = {}): ChartLayout {
   // a multi-piece pattern: each piece laid out on its own and placed (assembly.ts)
   if (graph.pieces && graph.pieces.length) return layoutProject(graph, params, opts);
+  // a narrow edging worked crosswise in short rows: the rows layout redrawn as the piece looks (edging.ts)
+  if (opts.mode !== 'radial' && opts.shapes !== false && !inEdging) {
+    const plan = safe(() => planEdging(graph), null);
+    if (plan) {
+      inEdging = true;
+      let out: ChartLayout;
+      try { out = layoutChart(graph, params, opts); } finally { inEdging = false; }
+      const unit = stitchParam(params, 'sc').width || 1;
+      applyEdging(out, graph, plan, (n) => heightOf(params, n) / unit);
+      return out;
+    }
+  }
   // a foundation chain written at the start of Row 1: laid out as its own line under the row (foundation.ts)
   if (opts.mode !== 'radial' && graph.rounds[0]?.kind === 'row') {
     const sp = safe(() => (c2cTiles(graph) ? null : splitInlineFoundation(graph)), null);
@@ -1105,7 +1121,12 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     });
     // exactly n-fold: average each position over its n copies (constraints are preserved: every
     // gap becomes the mean of n gaps that each met it)
-    const nSym = circular && !(R.kind === 'round' && !R.joined) ? symOrder.get(k) ?? 1 : 1;
+    // (an unjoined round rises over the turn when it is part of a spiral — the round before or after
+    // it unjoined too; one worked alone after a joined round, ending where it began — "ch 16 (loop),
+    // sc in next ch-2 sp, *ch 16, sc in next ch-2 sp* x5" — closes on itself: level, and n-fold)
+    const unjoined = (q: number) => { const Rq = graph.rounds[q]; return !!Rq && Rq.kind === 'round' && !Rq.joined; };
+    const spiral = circular && R.kind === 'round' && !R.joined && (k === 0 || unjoined(k - 1) || unjoined(k + 1));
+    const nSym = circular && !spiral ? symOrder.get(k) ?? 1 : 1;
     if (nSym > 1 && n >= nSym && n % nSym === 0) symmetrize(solveItems, sol, nSym);
     for (let i = 0; i < n; i++) for (const id of solveItems[i].ids) { S[id] = dir * sol[i]; course[id] = 1; }
     // loose turning chains: in the seam, just before the stitch they stand beside
@@ -1150,7 +1171,6 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     });
 
     // --- radii and positions of stitches and counting turning chains
-    const spiral = circular && R.kind === 'round' && !R.joined;
     const hBar = stItems.length ? stItems.reduce((a, it) => a + hOf(graph.nodes[it.rep]), 0) / stItems.length : 0.5;
     const gK = spiral ? Math.min(Math.max(minGap, rho - prevTop), Math.max(minGap, hBar)) : 0;
     const s0 = n ? S[items[0].rep] : start;
@@ -1291,6 +1311,23 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     const leanOut = (u: Pt, w: Pt): Pt => ({ x: w.x * Math.cos(LEAF_LEAN) + u.x * Math.sin(LEAF_LEAN), y: w.y * Math.cos(LEAF_LEAN) + u.y * Math.sin(LEAF_LEAN) });
     /** Length of a stitch worked back along a spine (beside its chain, square to it). */
     const legLen = (nd: Node) => Math.min(1.3, Math.max(0.62, 0.62 + 0.4 * (hOf(nd) - 1)));
+    /**
+     * A graduated point (Beeton's "dc in 2nd ch from hook, tr in next ch, dtr in next ch, trtr in next
+     * ch"): stitches worked back down a spine, each taller than the one before. Their lengths are not
+     * capped, so the point's slope shows (dc to trtr would all reach the cap).
+     */
+    const graduated = (from: number, to: number): boolean => {
+      const hs: number[] = [];
+      for (let id = from; id <= to; id++) {
+        const nd = graph.nodes[id];
+        if (nd.type === 'ch' || nd.type === 'slst' || nd.type === 'picot') continue;
+        const a = nd.into[0];
+        if (!a || !('node' in a) || a.part === 'base') return false;
+        hs.push(hOf(nd));
+      }
+      return hs.length >= 3 && hs.every((h, i) => i === 0 || h > hs[i - 1] + 1e-6) && hs[hs.length - 1] > 2.7;
+    };
+    const gradLen = (nd: Node) => Math.max(0.62, 0.62 + 0.4 * (hOf(nd) - 1));
     const rotV = (p: Pt, a: number): Pt => ({ x: p.x * Math.cos(a) - p.y * Math.sin(a), y: p.x * Math.sin(a) + p.y * Math.cos(a) });
     const angOf = (p: Pt) => Math.atan2(p.y, p.x);
     const addV = (a: Pt, b: Pt, t: number): Pt => ({ x: a.x + b.x * t, y: a.y + b.y * t });
@@ -1315,6 +1352,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
      */
     const placeSpine = (chains: number[], tip: number[], from: number, to: number, O: Pt, u: Pt, v: Pt, s: number, g0: number, tipCh: number[] = [], tipPic: number[] = [], branch = false, leaf = false) => {
       const sv = -u.y * v.x + u.x * v.y >= 0 ? 1 : -1; // rotating u by +sv·a turns it towards v
+      const lenOf = !branch && !leaf && graduated(from, to) ? gradLen : legLen;
       const P = chains.map((_, j) => addV(O, u, g0 + (j + 0.5) * pitch));
       const E = addV(O, u, g0 + chains.length * pitch);
       const jOf = new Map(chains.map((c, j) => [c, j] as [number, number]));
@@ -1485,7 +1523,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         } else {
           // (a leaf's stitches lean towards its tip, as a leaf is drawn)
           const w = leaf ? leanOut(u, v) : v;
-          const q = addV(Pj, w, legLen(nd));
+          const q = addV(Pj, w, lenOf(nd));
           legs[id] = nd.into.map(() => ({ x: Pj.x, y: Pj.y }));
           place(id, q.x, q.y, angOf(w)); kind[id] = 'stitch';
         }

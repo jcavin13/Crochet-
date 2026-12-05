@@ -116,7 +116,7 @@ export function sectorEntries(ops: Op[]): Entry[] {
  */
 export function isSpecialOp(o: Op): boolean {
   if (o.k === 'other' || o.k === 'skipOther' || o.k === 'skipPicot') return true;
-  if (o.k === 'slip') return o.lp !== undefined;
+  if (o.k === 'slip') return o.lp !== undefined || o.chain !== undefined;
   if ((o.k === 'skipSt' || o.k === 'skipSp') && o.rnd !== undefined) return true;
   if (o.k === 'into') {
     const p = o.place;
@@ -181,7 +181,9 @@ class Writer {
       case 'skipSp': return `${this.sk()} next ch-${o.len} sp${roundRef(o.rnd)}`;
       case 'skipPicot': return `${this.sk()} next ${o.n === 1 ? 'picot' : `${o.n} picots`}${roundRef(o.rnd)}`;
       case 'other': return `${this.hookName(o.s)} in other side of next ${o.count === 1 ? 'ch' : `${o.count} ch`}${roundRef(o.rnd)}`;
-      case 'slip': this.lastKind = 'st'; return `${this.slst()} in ${o.lp ? `${o.lp} of ` : ''}next ${o.count === 1 ? 'st' : `${o.count} sts`}`;
+      case 'slip':
+        if (o.chain) { this.lastKind = 'sp'; return `${this.slst()} in ${ordinal(o.chain.nth)} ch of next ch-${o.chain.len} sp`; }
+        this.lastKind = 'st'; return `${this.slst()} in ${o.lp ? `${o.lp} of ` : ''}next ${o.count === 1 ? 'st' : `${o.count} sts`}`;
       case 'skipOther': return `${this.sk()} other side of next ${o.n === 1 ? 'ch' : `${o.n} ch`}${roundRef(o.rnd)}`;
       case 'hook': return `${this.hookName(o.s)} in ${ordinal(o.nth)} ch from hook`;
       case 'along': return o.count === 1 ? `${this.hookName(o.s)} in next ch` : `${this.hookName(o.s)} in next ${o.count} ch`;
@@ -300,6 +302,8 @@ export interface RoundText {
  */
 export function writeRound(opts: {
   sector: Op[]; repeats: number; terms: Terms; prevLead: number; ring?: { chains: number }; fastenOff?: boolean;
+  /** How the round is written (design elements, round three; absent = as before): see `Candidate.round`. */
+  turn?: boolean; noJoin?: boolean;
 }): string {
   const { sector, repeats, terms } = opts;
   const W = new Writer(terms);
@@ -308,6 +312,35 @@ export function writeRound(opts: {
   const total = repeats * (sector.length / u);
   const parts: string[] = [];
   if (opts.ring) parts.push(opts.ring.chains ? `ch ${opts.ring.chains}, join to form ring` : 'mr');
+  // a turned joined round (notation 3.5): it walks the round below backwards from its last stitch;
+  // the sector is already in that order. A turning chain that does not count, every op written out.
+  if (opts.turn) {
+    const R = new Writer(terms);
+    const rep = unit.map((o) => R.op(o)).join(', ');
+    const first = unit.find((o): o is Extract<Op, { k: 'each' }> => o.k === 'each') ?? undefined;
+    const into = unit.find((o): o is Extract<Op, { k: 'into' }> => o.k === 'into');
+    const s = first?.s ?? (into?.items.find((it) => it.k === 'st') as { s: Stitch } | undefined)?.s;
+    const h = s && s.t !== 'cl' && s.t !== 'puff' && s.t !== 'pc' ? TCH[s.t] : 1;
+    parts.push('turn', `ch ${h}`, total > 1 ? `*${rep}* x${total}` : rep, 'join');
+    if (opts.fastenOff) parts.push('fasten off');
+    return parts.join(', ');
+  }
+  // a round that opens with a chain loop (notation 3.4 `ch 5 (loop)`): it stands on the join of the
+  // round below, and a plain join closes it there (3.5). Before round three no sector began with a
+  // chain (the writer refused it), so no earlier round is written differently.
+  if (unit[0]?.k === 'ch') {
+    const R = new Writer(terms);
+    const ops = unit.map((o) => R.op(o));
+    ops[0] = `${ops[0]} (loop)`;
+    parts.push(ops.join(', '));
+    if (total > 1) {
+      const R2 = new Writer(terms);
+      parts.push(`*${unit.map((o) => R2.op(o)).join(', ')}* x${total - 1}`);
+    }
+    if (!opts.noJoin) parts.push('join');
+    if (opts.fastenOff) parts.push('fasten off');
+    return parts.join(', ');
+  }
   // a round of reverse sc (crab stitch, notation 3.14): walks the round below backwards from the
   // stitch next to the join, without turning — `ch 1, do not turn, *…* xN, join` (the sector is
   // already in that order)
@@ -327,7 +360,7 @@ export function writeRound(opts: {
       const R = new Writer(terms);
       const rep = unit.map((o) => R.op(o)).join(', ');
       parts.push(total > 1 ? `*${rep}* x${total}` : rep);
-      parts.push('join');
+      if (!opts.noJoin) parts.push('join');
       if (opts.fastenOff) parts.push('fasten off');
       return parts.join(', ');
     }

@@ -392,6 +392,7 @@ export function generateDoily(spec: DoilySpec, params: ParamSet, hooks: WriteHoo
     const body = writeRound({
       sector: p.cand.ops, repeats: p.reps, terms, prevLead: p.prevLead,
       ring: i === 0 ? { chains: ringChains } : undefined, fastenOff: i === planned.length - 1,
+      ...(p.cand.round?.turn ? { turn: true } : {}), ...(p.cand.round?.noJoin ? { noJoin: true } : {}),
     });
     const count = countAnnotation(p.entries, p.reps, terms, picotCount(p.cand.ops));
     const key = hooks.roundColor?.(i);
@@ -411,7 +412,8 @@ export function generateDoily(spec: DoilySpec, params: ParamSet, hooks: WriteHoo
 
   const rounds: GeneratedRound[] = planned.map((p, i) => {
     // a pointed round (points pinned out when blocking) is judged by the solver's own measure
-    const f = MOTIFS[p.motif].judge === 'pointed' ? undefined : flatness?.rounds[i];
+    const pointed = MOTIFS[p.motif].judge === 'pointed' && (MOTIFS[p.motif].judgeStep?.(p.step ?? 0) ?? true);
+    const f = pointed ? undefined : flatness?.rounds[i];
     const gr = pattern?.graph.rounds[i];
     return {
       number: i + 1, motif: p.motif, params: p.params, auto: p.auto || undefined, autoReason: p.autoReason, source: p.source,
@@ -419,7 +421,7 @@ export function generateDoily(spec: DoilySpec, params: ParamSet, hooks: WriteHoo
       class: f?.class ?? p.pred.cls, aim: p.aim, slackOnly: f?.slackOnly || undefined, afterBlocking: f?.afterBlocking || undefined,
       stitches: gr?.stitchCount ?? p.entries.filter((e) => e.kind === 'st').length * p.reps,
       spaces: p.entries.filter((e) => e.kind === 'sp').length * p.reps,
-      message: f?.message ?? (MOTIFS[p.motif].judge === 'pointed'
+      message: f?.message ?? (pointed
         ? `Rnd ${i + 1}: pointed round — the points are pinned out when blocking; judged by the chain between anchors (${p.pred.e >= 0 ? '+' : '−'}${Math.abs(Math.round(p.pred.e * 100))} %).`
         : ''),
       text: roundLines[i],

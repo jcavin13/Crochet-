@@ -25,7 +25,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from .graph import Graph
+from .graph import Graph, is_project
 from .params import StitchParams, load_sim_config, select_set
 from .spine import arm_bases, c2c_plan, c2c_tiles, find_leaves, find_pointed_loops, find_spines, on_arm, spine_trees
 
@@ -882,9 +882,20 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
     keep = sorted(best.values())
     arr = [gen[x] for x in keep]
 
+    # N27: a row worked without turning after another row (notation.md 3.14): the step from the
+    # row below's end to its start is tension-only
+    rejoin = set()
+    if not is_project(g):
+        for k, R in enumerate(g.rounds):
+            if (k > 0 and R["first"] > 0 and R["kind"] == "row" and not R.get("turned")
+                    and g.rounds[k - 1]["kind"] == "row"):
+                rejoin.add(R["first"])
+
     def is_slack(a, b, t):
         if not metric or t not in (COURSE, BEND_COURSE):
             return False
+        if rejoin and any(q in rejoin for q in range(min(a, b) + 1, max(a, b) + 1)):
+            return True   # N27
         if travel and travel_of(min(a, b), max(a, b)) >= 0:
             return True   # N26
         la = loop_owner.get(a)

@@ -179,8 +179,9 @@ describe('polygons from the centre (N10)', () => {
         const o = buildNetwork(p, paramsFor(p)).outline;
         if (f === 'blanket_border.cro') { expect(o?.K, f).toBe(4); continue; }
         if (p.graph.shape) { expect(o?.K, f).toBe(p.graph.shape.n); continue; }
-        // a corpus piece in rows from a foundation chain (vintage-clark-popcorn-belt, batch 5) is laid
-        // out as rows (N8): its outline has no corners and every round after the foundation is a row
+        // a corpus piece in rows from a foundation chain (vintage-clark-popcorn-belt, batch 5), or whose
+        // first row is begun on its own chains (N8a, batch 5's other row pieces), is laid out as rows
+        // (N8): its outline has no corners and every round after the first is a row
         if (d === corpus && p.graph.rounds.every((r) => r.kind !== 'round') && o) {
           expect(o.K, f).toBe(0);
           expect(o.roundKind.slice(1).every((k) => k === 'row'), f).toBe(true);
@@ -202,7 +203,10 @@ describe('polygons from the centre (N10)', () => {
     // (vintage-beeton-doyley-picot-rosette-6, a rosette of ch-11 loops, is a circle to the shared
     // corner detector: core/flatness's polygon.test.ts)
     expect(polys).toEqual(['granny-square-motif.cro', 'hexagon-motif-6.cro']);
-    expect(rows).toEqual(['vintage-clark-popcorn-belt.cro']);
+    expect(rows.sort()).toEqual([
+      'vintage-clark-popcorn-belt.cro', 'vintage-dillmont-cluster-stitch.cro', 'vintage-kerzman-scallop-edging.cro',
+      'vintage-kerzman-shell-stitch.cro', 'vintage-kirchmaier-filet-insertion.cro',
+    ]);
     expect(lace).toEqual(['vintage-lady-star-5.cro']);
   });
   // (the generated mitred square ends in a 2-sc-corner round, which core/flatness's detector does not call a polygon)

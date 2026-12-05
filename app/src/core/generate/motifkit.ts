@@ -60,12 +60,24 @@ export interface Candidate {
   ringChains?: number;
   /** Style cost ≥ 0 (preferences, not correctness). */
   cost: number;
+  /**
+   * How the round is written (absent = the ordinary joined round): `turn` — a turned joined round
+   * (`turn, ch 1, …, join`, notation 3.5), its ops already in the order it walks the round below
+   * (backwards); `noJoin` — the round ends where its last repeat ends (points worked back from the
+   * hook and fastened into a scallop: a join would go to the tip of the first point).
+   */
+  round?: { turn?: boolean; noJoin?: boolean };
 }
 
 export interface Motif extends MotifInfo {
   candidates(ctx: MotifCtx, fixed: RoundParams): Candidate[];
   /** Multi-round layers: the number of rounds the layer makes with these (fixed) parameters. */
   span?(fixed: RoundParams): number;
+  /**
+   * Multi-round pointed layers: which of the layer's rounds are pointed (absent = all of them, as
+   * `judge` says). The other rounds are judged as ordinary rounds (the real check of the compiled pattern).
+   */
+  judgeStep?(step: number): boolean;
   /** Pointed rounds (`judge: 'pointed'`): the entries the solver judges flatness by. */
   flatEntries?(entries: Entry[], ops: Op[]): Entry[];
   /**

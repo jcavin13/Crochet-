@@ -11,6 +11,28 @@ const P = blanketParams('worsted-4_5.0mm');
 const samples = sampleMotifs();
 const byId = (id: string) => samples.find((d) => d.id === id)!;
 
+/** A fixed reference workload for the timing test (seeded points, sort by angle, a Map walk): about 8 ms on a quiet machine. */
+const REF_QUIET_MS = 8;
+function refWork(): number {
+  let s = 1, acc = 0;
+  const pts: { x: number; y: number; a: number }[] = [];
+  for (let i = 0; i < 20000; i++) {
+    s = (s * 16807) % 2147483647; const x = (s / 2147483647) * 2 - 1;
+    s = (s * 16807) % 2147483647; const y = (s / 2147483647) * 2 - 1;
+    pts.push({ x, y, a: Math.atan2(y, x) });
+  }
+  pts.sort((p, q) => p.a - q.a);
+  const m = new Map<number, number>();
+  for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length]; acc += Math.hypot(p.x - q.x, p.y - q.y); m.set(i, acc); }
+  return acc + m.size;
+}
+/** How much slower than a quiet machine this process runs right now: best of three reference runs, from 1 to 4. */
+function slowdown(): number {
+  let b = Infinity;
+  for (let i = 0; i < 3; i++) { const t0 = performance.now(); refWork(); b = Math.min(b, performance.now() - t0); }
+  return Math.min(4, Math.max(1, b / REF_QUIET_MS));
+}
+
 /** An ideal motif of a shape with side s (mm), n stitches per side. */
 function fixture(id: string, shape: MotifShapeKind, s: number, spp = 12): MotifDesign {
   const n = SIDES_OF[shape];
@@ -397,13 +419,23 @@ describe('templates, suggestions, state, speed', () => {
     const cws = generateColorways(byId('sample:granny'), DEFAULT_SPEC.palette, { kind: 'rotate', count: 4, seed: 1 });
     const spec: LayoutSpec = { ...DEFAULT_SPEC, region: { kind: 'rect', cols: 20, rows: 25 }, kinds: { A: { designs: [{ id: 'sample:granny', weight: 1, colorways: cws }], blocks: 'checkerboard' } } };
     planLayout(spec, samples, P);
-    const t: number[] = [];
-    for (let i = 0; i < 5; i++) { const t0 = performance.now(); planLayout(spec, samples, P); t.push(performance.now() - t0); }
-    // Best of five, as in the chart timing tests: the claim is about the algorithm, and the median
-    // of wall-clock samples failed on a busy CI runner (median 52 ms there against about 19 ms, best 13 ms, on a quiet machine).
-    t.sort((a, b) => a - b);
-    console.log(`[motif layout] 20 × 25 plan: best ${t[0].toFixed(1)} ms, median ${t[2].toFixed(1)} ms`);
-    expect(t[0]).toBeLessThan(50);
+    refWork(); // warm up
+    // Wall-clock samples fail on a busy machine (median 52 ms on a loaded CI runner against about
+    // 19 ms, best 13 ms, quiet). Each sample is paired with a fixed reference workload timed just
+    // before it, and the 50 ms budget grows by how much slower that reference ran than on a quiet
+    // machine (capped at 4x, so a real regression still fails). Best of several pairs.
+    const seen: string[] = [];
+    let ok = false;
+    for (let i = 0; i < 7 && !ok; i++) {
+      const slow = slowdown();
+      const t0 = performance.now();
+      planLayout(spec, samples, P);
+      const t = performance.now() - t0;
+      seen.push(`${t.toFixed(1)} ms / budget ${(50 * slow).toFixed(1)}`);
+      ok = t < 50 * slow;
+    }
+    console.log(`[motif layout] 20 × 25 plan: ${seen.join(', ')}`);
+    expect(ok, seen.join(', ')).toBe(true);
   });
   it('areas of parts', () => {
     const p = planLayout(specFor('hex-pointy', 4, 4, { options: { straighten: true } }), FIX, P);

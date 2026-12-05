@@ -36,7 +36,7 @@ const Hh = (ps: ParamSet, t: string) => stitchParam(ps, t as never).height;
 
 /* ------------------------------------------------------------------ v0.4-lite */
 
-interface LiteIn {
+export interface LiteIn {
   reps: number;
   /** Per repeat: the course stitches (width, height) and the radius each is worked at (R1). */
   sts: { w: number; h: number; base: number; pack?: boolean }[];
@@ -49,7 +49,7 @@ interface LiteIn {
 }
 
 /** The v0.4.1 circle rule on a round described by its parts (spec/flatness.md R1, R3, R4, R5, R6). */
-function lite(ps: ParamSet, x: LiteIn, state: FlatState): Prediction {
+export function lite(ps: ParamSet, x: LiteIn, state: FlatState): Prediction {
   const { tol, chain_slack_min: slack, chain_nominal: nominal, pack_min: pack, block_tol: tolB } = simConfig.flatness;
   const wch = W(ps, 'ch');
   const n = x.reps;

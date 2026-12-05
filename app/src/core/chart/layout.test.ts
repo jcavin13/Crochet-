@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { compilePattern } from '../notation';
 import { paramsFor } from '../params';
+import { withinBudget } from './timing';
 import type { Pattern } from '../graph';
 import { boundsUpto, buildHitIndex, chartToSvg, hitTest, layoutChart, roundAt, solveOrdered, wedgeView } from './index';
 import type { ChartLayout } from './types';
@@ -163,19 +164,12 @@ describe('layoutChart', () => {
     for (const f of files) {
       const p = load(f)!;
       layoutChart(p.graph, paramsFor(p)); // warm up
-      // Best of several runs: the claim is about the algorithm, and a single wall-clock sample
-      // fails whenever the machine is busy (other suites, CI neighbours).
-      // The budget is the stated rate, 100 ms per 2500 nodes (40 µs a node), scaled to the piece:
-      // the largest corpus doily has 5768 nodes, and a fixed 100 ms left it no headroom on a
-      // shared CI runner (106 ms there, about 80 ms on a quiet machine).
-      const budget = Math.max(100, (p.graph.nodes.length / 2500) * 100);
-      let best = Infinity;
-      for (let k = 0; k < 5 && best >= budget; k++) {
-        const t0 = performance.now();
-        layoutChart(p.graph, paramsFor(p));
-        best = Math.min(best, performance.now() - t0);
-      }
-      expect(best, name(f)).toBeLessThan(budget);
+      // The budget is the stated rate, 100 ms per 2500 nodes (40 µs a node), scaled to the piece
+      // (the largest corpus doily has 5768 nodes), against a reference workload timed alongside
+      // (timing.ts: 116 ms with parallel agents against about 45 ms quiet failed a plain budget).
+      const base = Math.max(100, (p.graph.nodes.length / 2500) * 100);
+      const r = withinBudget(() => layoutChart(p.graph, paramsFor(p)), base);
+      expect(r.ok, `${name(f)}: ${r.seen}`).toBe(true);
     }
   });
 

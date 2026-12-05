@@ -112,7 +112,9 @@ describe('bordered C2C blankets: the border round the tile grid', () => {
 
 describe('a foundation chain written at the start of Row 1', () => {
   it('is laid out as a line under the row, the row standing on it', () => {
-    const p = compile(readFileSync(`${CORPUS}vintage-clark-popcorn-belt.cro`, 'utf8'));
+    // "Row 1: ch 21, sc in 2nd ch from hook, sc in each ch across."
+    const p = compile(readFileSync(`${CORPUS}vintage-kerzman-shell-stitch.cro`, 'utf8'));
+    expect(p.graph.rounds[0].kind).toBe('row');
     const L = layoutChart(p.graph, paramsFor(p));
     expect(L.mode).toBe('rows');
     expect(L.rounds).toHaveLength(p.graph.rounds.length);
@@ -120,15 +122,37 @@ describe('a foundation chain written at the start of Row 1', () => {
     expect(R.first).toBe(p.graph.rounds[0].first);
     expect(R.foundation).toBeGreaterThan(R.first);
     const chains = L.nodes.slice(R.first, R.foundation! + 1);
-    const sts = L.nodes.slice(R.foundation! + 1, R.last + 1).filter((n) => n.type === 'dc');
+    const sts = L.nodes.slice(R.foundation! + 1, R.last + 1).filter((n) => n.type === 'sc');
+    expect(sts.length).toBe(20);
     // the chain on one level, below every stitch of the row, a stitch width apart
     const ys = chains.map((n) => n.y);
     expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(0.3);
     for (const s of sts) expect(s.y).toBeLessThan(Math.min(...ys) - 0.5);
     const xs = chains.map((n) => n.x).sort((a, b) => a - b);
     for (let i = 1; i < xs.length; i++) expect(xs[i] - xs[i - 1]).toBeGreaterThan(0.4);
-    // every dc stands over the chain it is worked into
-    for (const s of sts) for (const l of s.legs) expect(l.y).toBeGreaterThan(Math.min(...ys) - 0.4);
+    // every sc stands over the chain it is worked into
+    for (const s of sts) for (const l of s.legs) { expect(l.y).toBeGreaterThan(Math.min(...ys) - 0.4); expect(Math.abs(l.x - s.x)).toBeLessThan(0.3); }
+  });
+  it('the same piece with its own Foundation line (the belt): Row 1 stands on it, its counting chain over the last chain', () => {
+    const p = compile(readFileSync(`${CORPUS}vintage-clark-popcorn-belt.cro`, 'utf8'));
+    const g = p.graph;
+    expect(g.rounds[0].kind).toBe('foundation');
+    expect(g.rounds[1].turned).toBe(false);
+    const L = layoutChart(g, paramsFor(p));
+    expect(L.rounds[0].foundation).toBeUndefined();
+    const R1 = L.rounds[1];
+    const tchTop = L.nodes.slice(R1.first, R1.last + 1).find((n) => g.nodes[n.id].countsAs)!;
+    const a = g.nodes[tchTop.id].into[0];
+    expect(a && 'node' in a && a.node).toBe(g.rounds[0].last);
+    // the counting chain rises straight over the last foundation chain, each dc over its chain
+    expect(Math.abs(tchTop.x - L.nodes[g.rounds[0].last].x)).toBeLessThan(0.3);
+    for (let id = R1.first; id <= R1.last; id++) {
+      const n = L.nodes[id];
+      if (n.type !== 'dc') continue;
+      const t = g.nodes[id].into[0] as { node: number };
+      expect(Math.abs(n.x - L.nodes[t.node].x), `dc ${id}`).toBeLessThan(0.3);
+      expect(n.y).toBeLessThan(L.nodes[t.node].y - 0.8);
+    }
   });
   it('a C2C tile\'s 3 base chains are not a foundation', () => {
     const p = compile(body(3, 3).text);

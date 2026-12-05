@@ -499,6 +499,40 @@ check then failed: `vintage-dillmont-hexagon-6` had no outline). (c) A square or
 on a side (vertex angles offset by π/n when n ≡ 0 mod 4) — drawn as photographed, not as a diamond;
 rest lengths are rotation-invariant.
 
+**N8a — a first row begun on its own chains is laid out as rows.** (2026-12-05, round 6, batch 5's
+notation forms M3a/M3b/M4.) N8 took a row piece only when round 0 was a `Foundation:` round. Most row
+patterns start `Row 1: ch 21, dc in 9th ch from hook, …`: round 0 is a row holding its own chains.
+When round 0 is a row (not corner-to-corner tiles, N23; not a project) whose counting nodes have
+legs into its plain chains (no role, not counting), the chains up to the last one so worked are the
+foundation and the rest of round 0 is Row 1; the layout is N8's from there (`rowIds`, `r1 = 0`; the
+foundation span `out.span`, roundKind[0] = 'row'). The base chains under a counting turning chain
+(M3b: `skipped ch count as dc, ch 2` — the chain's top anchored on the last base chain) are in the
+span; hook-end chains past the last base chain (a `ch-4 sp` with no tch role, M4) are Row 1's own
+chains. A border round after the rows (N9) follows as before (`unturned_rows`: K 4). Before, such a
+piece was drawn by E5 (MDS on its rest lengths: a filet band's rows wavy; the shell stitch's Row 7
+stretched 10 % "firm"; the scallop edging's reference crossed in Rows 2–10), or, with a border
+round, as a circle with no pins ("no verdict"). Networks changed: the five batch-5 row pieces
+(`vintage-kirchmaier-filet-insertion`, `-kerzman-scallop-edging`, `-kerzman-shell-stitch`,
+`-dillmont-cluster-stitch`; the popcorn belt has a foundation round and is unchanged) and the new
+`extra/earlier` fixtures filet_band, hook_loop_edging, unturned_rows; also any rows-on-own-chains
+piece too large for E5 (`blocking.test`'s 40 × 40 sc rows: no verdict before).
+**N8b — a row worked only into chain spaces.** A row none of whose stitches has a leg on a node of
+the row below (an edging's `11 sc in next ch-5 sp, ch 2, dc in next ch-4 sp`) has no wale pairs to
+align: each run of its stitches in one space is centred over that space's chains; a run of ≥ 3 at
+least 1.5 × as long (Σ c) as its space is a circular arc over it (radius max(L/π, half the space),
+centre at the space's middle, tops on the arc, in the row's direction f); the other nodes of the row
+are linear in s between the placed ones; the next row starts at max(base + h̄, the arcs' top). σ for
+such a row is taken from the spaces' mean chain ids.
+**N27 — an unturned row is begun again.** A row worked without turning after another row (notation
+3.14, `do not turn`, M7: fastened off and begun again at the first stitch of the row below; its
+direction follows the row below, which N8's σ from the anchors already gives) — the course and
+course-bend springs across the step from the row below's end to its start are tension-only: they
+had been a ~1 mm course pulling a row's end onto the next row's start across the strip. Not for
+projects (seam rows). Networks changed: `unturned_rows` only.
+The lab's `borders.py` `perimeter_targets` now decides each row's direction as `targets.ts` does
+since M7 (count the turned rows above, not the row parity): `unturned_rows`' border corners were in
+the wrong order in the lab (no N9 border; TS had it).
+
 ## Multi-piece patterns ("projects", spec/project.md §5): N11–N16, P10–P12
 
 Only graphs with `graph.pieces` are affected (`crolab/project.py`, `app/src/core/sim/project.ts`,

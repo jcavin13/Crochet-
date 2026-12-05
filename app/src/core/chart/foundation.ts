@@ -20,10 +20,17 @@ export function splitInlineFoundation(g: Graph): { graph: Graph; split: number }
   // (the chains skipped at the start, "dc in 5th ch from hook (skipped ch count as dc)", lie on
   // the foundation too, up to the one that counts as the row's first stitch)
   const plain = id;
-  while (id <= R0.last && g.nodes[id].type === 'ch' && g.nodes[id].role === 'tch' && !g.nodes[id].countsAs) id++;
-  if (id > R0.last || g.nodes[id].type !== 'ch' || !g.nodes[id].countsAs) id = plain;
+  // the last chain the row works into: plain chains skipped beyond it ("skipped ch form a ch-4
+  // sp", a loop at the hook end, notation.md 3.5) stay in the row, a loop of it
+  let lastInto = -1;
+  for (let q = plain; q <= R0.last; q++) for (const a of g.nodes[q].into) if ('node' in a && a.node >= R0.first && a.node < plain) lastInto = Math.max(lastInto, a.node);
+  if (lastInto >= 0 && lastInto + 1 < plain) id = lastInto + 1;
+  else {
+    while (id <= R0.last && g.nodes[id].type === 'ch' && g.nodes[id].role === 'tch' && !g.nodes[id].countsAs) id++;
+    if (id > R0.last || g.nodes[id].type !== 'ch' || !g.nodes[id].countsAs) id = plain;
+  }
   const split = id;
-  if (plain - R0.first < MIN_FOUNDATION || split > R0.last) return null;
+  if (Math.min(plain, split) - R0.first < MIN_FOUNDATION || split > R0.last) return null;
   // the rest of the row is worked into those chains
   let into = false;
   for (let q = split; q <= R0.last && !into; q++) for (const a of g.nodes[q].into) if ('node' in a && a.node >= R0.first && a.node < split) { into = true; break; }

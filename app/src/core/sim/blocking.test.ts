@@ -374,11 +374,24 @@ describe('rows with no outline (physics.md §7.1 E5) and no verdict without a la
     expect(b.pins.length).toBeGreaterThanOrEqual(3);
     for (const p of b.pins) expect(Number.isFinite(b.positions[3 * p.node])).toBe(true);
   });
-  it('a small rows piece begun on its own chains is drawn; one too large for E5 gets no verdict', () => {
-    const small = buildNetwork(rows(8), paramsFor(rows(8)));
+  // (rows begun on their own chains have been laid out as rows on them since N8a, at any size: the
+  // E5 size limit is checked on rows from a ring, which have no rows layout)
+  const ringRows = (k: number) => compilePattern(`Row 1: mr, ${k} sc in ring. (${k})\nRows 2-${k}: ch 1, turn, sc in each st across. (${k})\n`).pattern!;
+  it('a rows piece begun on its own chains is drawn as rows, small or large (N8a)', () => {
+    for (const k of [8, 40]) {
+      const net = buildNetwork(rows(k), paramsFor(rows(k)));
+      expect(net.outline?.roundKind[0]).toBe('row');
+      expect(referenceEmbedding(net).kind).toBe('outline');
+      expect(() => blockFlat(net)).not.toThrow();
+    }
+  });
+  it('a small rows piece from a ring is drawn (E5); one too large for E5 gets no verdict', () => {
+    const small = buildNetwork(ringRows(8), paramsFor(ringRows(8)));
+    expect(small.outline).toBeFalsy();
     expect(referenceEmbedding(small).kind).toBe('outline');
     expect(() => blockFlat(small)).not.toThrow();
-    const big = buildNetwork(rows(40), paramsFor(rows(40)));
+    const big = buildNetwork(ringRows(40), paramsFor(ringRows(40)));
+    expect(big.outline).toBeFalsy();
     expect(big.nNodes).toBeGreaterThan(GEODESIC_MAX_NODES);
     expect(() => blockFlat(big)).toThrow(NO_LAYOUT);
   });

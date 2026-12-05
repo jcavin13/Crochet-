@@ -802,6 +802,12 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
     const t = travelOf(Math.min(gi[idx], gj[idx]), Math.max(gi[idx], gj[idx]));
     if (t >= 0) gL[idx] += travel.get(t)!;
   }
+  // N27: a row worked without turning after another row (notation.md 3.14, "do not turn": fastened off
+  // and begun again at the start of the row below) — the step from the row below's end to its start
+  // is not a stretch of yarn the fabric holds taut: tension-only
+  const rejoin = new Set<number>();
+  if (!g.pieces?.length) g.rounds.forEach((R, k) => { if (k > 0 && R.first > 0 && R.kind === 'row' && !R.turned && g.rounds[k - 1].kind === 'row') rejoin.add(R.first); });
+  const rejoinIn = (lo: number, hi: number) => { for (let t = lo + 1; t <= hi; t++) if (rejoin.has(t)) return true; return false; };
   // C4: duplicates keep the largest k; on a tie the first generated
   const best = new Map<number, number>();
   for (let idx = 0; idx < gi.length; idx++) {
@@ -821,7 +827,8 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
     const lo = loopOwner.get(a);
     let col = c2c !== null && tileCol[a] >= 0;
     for (let q = a + 1; col && q <= b; q++) if (q >= n || tileCol[q] !== tileCol[a]) col = false;
-    if ((gt[idx] === COURSE || gt[idx] === BEND_COURSE) && travel.size && travelOf(a, b) >= 0) slack[s] = 1;
+    if ((gt[idx] === COURSE || gt[idx] === BEND_COURSE) && rejoin.size && rejoinIn(a, b)) slack[s] = 1;
+    else if ((gt[idx] === COURSE || gt[idx] === BEND_COURSE) && travel.size && travelOf(a, b) >= 0) slack[s] = 1;
     else if ((gt[idx] === COURSE || gt[idx] === BEND_COURSE) && !(lo !== undefined && lo === loopOwner.get(b)) && !col) {
       for (let q = a; q <= b && q < n; q++) if (chspChain[q]) { slack[s] = 1; break; }
     }

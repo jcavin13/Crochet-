@@ -27,9 +27,10 @@ export interface RandomSettings {
   like?: string;
   /**
    * Sampler version (RandomConstraints.version): saves from before version 2 have none and keep the
-   * original grammar, so every saved seed still gives the same design; new pages start on 2.
+   * original grammar, so every saved seed still gives the same design; version 2 saves keep 2; new
+   * pages start on 3 (round three's elements).
    */
-  version?: 1 | 2;
+  version?: 1 | 2 | 3;
 }
 
 /** A layer of the stack: a round spec plus UI flags. */
@@ -73,7 +74,7 @@ export const initialState: DesignerState = {
   terms: 'US',
   paramsId: 'thread-10_1.5mm',
   title: '',
-  random: { seed: 2026, roundsMin: 7, roundsMax: 10, maxCm: 0, anySymmetry: false, version: 2 },
+  random: { seed: 2026, roundsMin: 7, roundsMax: 10, maxCm: 0, anySymmetry: false, version: 3 },
   presetId: classic.id,
   targetCm: 0,
 };
@@ -150,7 +151,7 @@ export function specOf(state: DesignerState, cat?: Catalogue | null): DoilySpec 
       target: state.target,
       terms: state.terms,
       params: paramsOf(state),
-      version: r.version === 2 ? 2 : 1,
+      version: r.version === 3 ? 3 : r.version === 2 ? 2 : 1,
     });
     return { ...spec, title: state.title || undefined };
   }
@@ -174,7 +175,7 @@ export function compute(state: DesignerState, cat?: Catalogue | null): { spec: D
 export function shareCode(state: DesignerState, spec: DoilySpec): string {
   const r = state.random;
   return [
-    `seed ${r.seed}${r.version === 2 ? ' (v2)' : ''}`, `${spec.symmetry}-fold`, `${spec.rounds.length} rnds`,
+    `seed ${r.seed}${r.version === 3 ? ' (v3)' : r.version === 2 ? ' (v2)' : ''}`, `${spec.symmetry}-fold`, `${spec.rounds.length} rnds`,
     `lacy ${Math.round(state.lacy * 100)}%`, state.heights.join('/'),
     state.target.shape !== 'flat' ? state.target.shape : '',
   ].filter(Boolean).join(' · ');

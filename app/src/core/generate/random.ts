@@ -44,8 +44,10 @@ export interface RandomConstraints {
    * Sampler version. 1 (default): the original grammar, kept so every saved seed gives the same
    * design. 2: the grammar also draws the design elements of round two (long-spoke wheels, shell &
    * loop fans, mesh into the chains) and finishes with picot scallops, a loop fringe or a crab edge.
+   * 3: version 2 plus round three's elements (popcorn rings, raised clusters, turned ridges,
+   * shell-tier star points) and graduated points as an edge. Versions 1 and 2 are unchanged.
    */
-  version?: 1 | 2;
+  version?: 1 | 2 | 3;
 }
 
 type W = Partial<Record<MotifId, number>>;
@@ -70,6 +72,7 @@ export const GRAMMAR: Record<MotifId, W> = {
   covered: {}, net: {}, wedges: {}, widen: {}, picotloops: {}, trefoil: {}, points: {}, gathered: {}, webarches: {}, pointmesh: {},
   leaves: {}, rose: {}, picotjoin: {}, spikes: {},
   picotarch: {}, fringe: {}, shellloop: {}, wheel: {}, chainmesh: {}, crab: {},
+  bumps: {}, raised: {}, ridges: {}, gradpoints: {}, startier: {},
 };
 
 /** Version 2 of the grammar: the round-two design elements, added to the version 1 weights. */
@@ -87,6 +90,23 @@ const GRAMMAR_V2_EXTRA: Partial<Record<MotifId, W>> = {
 };
 export const GRAMMAR_V2: Record<MotifId, W> = Object.fromEntries(
   (Object.keys(GRAMMAR) as MotifId[]).map((k) => [k, { ...GRAMMAR[k], ...(GRAMMAR_V2_EXTRA[k] ?? {}) }]),
+) as Record<MotifId, W>;
+
+/** Version 3: round three's elements (corpus batch 5), added to the version 2 weights. */
+const GRAMMAR_V3_EXTRA: Partial<Record<MotifId, W>> = {
+  centre: { bumps: 0.6, ridges: 0.5 },
+  solid: { bumps: 1, raised: 0.8, ridges: 0.8 },
+  accent: { ridges: 0.5, raised: 0.5 },
+  mesh: { startier: 0.8, bumps: 0.6 },
+  arches: { startier: 0.8 },
+  spokes: { bumps: 0.8 },
+  bumps: { mesh: 2, solid: 1.5, shells: 1, vstitch: 1 },
+  raised: { solid: 1.5, mesh: 2, spokes: 1 },
+  ridges: { solid: 1, raised: 0.6, mesh: 2, spokes: 1.5 },
+  startier: { mesh: 2, arches: 1 },
+};
+export const GRAMMAR_V3: Record<MotifId, W> = Object.fromEntries(
+  (Object.keys(GRAMMAR_V2) as MotifId[]).map((k) => [k, { ...GRAMMAR_V2[k], ...(GRAMMAR_V3_EXTRA[k] ?? {}) }]),
 ) as Record<MotifId, W>;
 
 function pick<T extends string>(rnd: () => number, w: Partial<Record<T, number>>): T {
@@ -114,6 +134,10 @@ function character(rnd: () => number, m: MotifId, heights: Height[]): RoundParam
     case 'wheel': return { st: (['tr', 'dtr', 'trtr'] as const)[int(rnd, tall ? 0 : 1, 2)], cover: rnd() < 0.5 ? 1 : 0 };
     case 'shellloop': return { crown: rnd() < 0.5 ? 1 : 0 };
     case 'picotarch': return rnd() < 0.5 ? { picots: 3 } : undefined;
+    // version 3 only
+    case 'bumps': return { kind: (['pc', 'bobble', 'puff'] as const)[int(rnd, 0, 2)] };
+    case 'ridges': return rnd() < 0.3 ? { loop: 'both' } : undefined;
+    case 'raised': return rnd() < 0.4 ? { tiers: 2 } : undefined;
     default: return undefined;
   }
 }
@@ -140,11 +164,12 @@ function sampleOnce(rnd: () => number, c: RandomConstraints): DoilySpec {
   };
   const seq: MotifId[] = ['centre'];
   // edging: picot, fans, or fans then picot
-  const v2 = c.version === 2;
+  const v2 = c.version === 2, v3 = c.version === 3;
   const edge: MotifId[] = R >= 5 && rnd() < 0.35 ? ['fans', 'picot']
+    : v3 ? [pick<MotifId>(rnd, { picot: 0.35, fans: 0.15, picotarch: 0.15, fringe: 0.1, crab: 0.1, gradpoints: 0.15 })]
     : v2 ? [pick<MotifId>(rnd, { picot: 0.4, fans: 0.2, picotarch: 0.2, fringe: 0.1, crab: 0.1 })]
     : rnd() < 0.65 ? ['picot'] : ['fans'];
-  const grammar = v2 ? GRAMMAR_V2 : GRAMMAR;
+  const grammar = v3 ? GRAMMAR_V3 : v2 ? GRAMMAR_V2 : GRAMMAR;
   while (seq.length < R - edge.length) {
     const prev = seq[seq.length - 1];
     const w = tilt({ ...grammar[prev] });

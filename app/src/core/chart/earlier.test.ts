@@ -7,6 +7,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { withinBudget } from './timing';
 import { compilePattern } from '../notation';
 import { heightOf, paramsFor, stitchParam } from '../params';
 import type { Graph, Pattern } from '../graph';
@@ -231,17 +232,12 @@ describe('earlier-round layout: only where the pattern asks for it, fast and det
 
   it.each(['layered_flower', 'picot_wheel', 'branched_snowflake', 'spike_stripes'])('%s: deterministic, best of 5 under 100 ms', (name) => {
     const p = load(name);
-    let best = Infinity;
-    let first = '';
-    for (let i = 0; i < 5; i++) {
-      const t = performance.now();
-      const L = lay(p);
-      best = Math.min(best, performance.now() - t);
-      const s = JSON.stringify(L);
-      if (i === 0) first = s;
-      else expect(s === first).toBe(true);
+    const first = JSON.stringify(lay(p));
+    // (best of several runs against a reference workload timed alongside: timing.ts)
+    const r = withinBudget(() => lay(p), 100, 7, (L) => {
+      expect(JSON.stringify(L) === first).toBe(true);
       for (const m of L.nodes) for (const v of [m.x, m.y, m.cx, m.cy, m.rot]) expect(Number.isFinite(v)).toBe(true);
-    }
-    expect(best).toBeLessThan(100);
+    });
+    expect(r.ok, r.seen).toBe(true);
   });
 });

@@ -758,10 +758,13 @@ Target pieces (TypeScript; the lab agrees on verdicts and, for the reference fix
   pulled straight into a pentagon.
 - Crab square (designer, new): blocks flat 0.7 %, upright square; the reverse-sc corners are a little
   irregular.
-- `vintage-dillmont-hexagon-6` (batch 5): hexagon outline now, but "will not block flat — the edge
-  would have to be pinned out 20 %" (Rnd 5 too full; at the start of the round, drawn as a circle:
-  "will not", 28 %, Rnd 2), with notched sides between its 6 corner pins — **wrong** (a solid dc
-  hexagon lies flat); its turned rounds are not yet modelled right in the polygon layout.
+- `vintage-dillmont-hexagon-6` (batch 5): hexagon outline now; "will not block flat — the edge
+  would have to be pinned out 20 % beyond its natural size (Rnd 6 is too full)" (as a circle at the
+  start of the round: "will not", 28 %). Probably right: the piece is in UK terms (plain stitch = UK
+  dc = US sc), and 3-sc corners add 12 stitches a round where a flat hexagon's edge grows by
+  6·2h·tan 30° ≈ 6.9 h ≈ 7 sc — 1.7 × too many (the flatness rule says "ruffle", +63 %). The
+  engraving shows sides drawn in between the corners; the notched sides between the 6 corner pins
+  are the excess. The 4-round `turned_hexagon` (same rule, 3.3 %) blocks flat with the same notches.
 
 Batch 5 (no before in the survey; checked against the round-5 sim for the point rosette, Lady's star,
 the Irish rosette, the ridged square, the shell stitch and the hexagon: same verdicts): flat — Beeton point rosette-11
@@ -773,3 +776,32 @@ its 3-dc clusters 2 rows down are not N24 spikes — several legs); will not —
 (above). Two intermediate rules of this round sent the point rosette ("Rnd 3 stretches 30 %": its
 points, pinned at their own stitches, counted as arms) and Lady's star-5 ("folds": a petal round
 taken for a squaring round) to "will not"; both rules were narrowed.
+
+### 14.1 Batch 5's notation forms (M3–M7)
+
+The notation round added `spec/fixtures/extra/earlier/{filet_band, hook_loop_edging, turned_hexagon,
+split_legs, unturned_rows}` and restored four corpus files (popcorn belt, filet insertion, scallop
+edging, Dillmont hexagon). Survey at the start of this part (round-6 code): filet band, hook-loop
+edging, split legs flat (E5 / circle); turned hexagon flat 3.3 %; unturned rows **no verdict**
+(rows then a border round: a circle layout with no pins); popcorn belt, filet insertion flat;
+scallop edging flat, but its reference crossed in Rows 2–10 (the fold-free test failed); Dillmont
+hexagon "will not" (above).
+
+* N8a (SPEC_NOTES): a first row begun on its own chains (M3a/M3b/M4) is laid out as N8 rows on those
+  chains. Filet band, filet insertion and the Dillmont cluster stitch are now straight rows (were
+  wavy E5 layouts); unturned rows has its rectangle and border (K 4), blocks flat 0.6 %.
+* N8b: a row worked only into chain spaces (the edgings' scallop rows) centres each run over its
+  space and draws a fan as an arc. The scallop edging's reference is now fold-free (the corpus
+  fold-free test passes), blocks flat 2.5 % (10 % crossings in Row 2 of the blocked solve, below
+  fold_tol); the hook-loop edging blocks flat 0.2 %.
+* N27: an unturned row's step back to its start is tension-only.
+* `vintage-kerzman-shell-stitch`: "firm pinning, Row 7 stretches 10 %" was the E5 layout, not the
+  clusters: as rows it blocks flat, 6.2 %.
+* Turned rounds (M5) and split legs (M6) needed nothing new: `turned_hexagon` is a hexagon outline
+  (the N10(b) base-order fix), `split_legs` blocks flat from a fold-free circle reference (its
+  tr2tog legs either side of the skipped sc are two space anchors).
+
+Still wrong or unfinished: the edgings' row ends — chain spaces in rows take the row's mean stitch
+width per chain (N8's filet convention), so the ch-4 / ch-5 loops of the scallop and hook-loop
+edgings are drawn as long straight runs past the strip and the blocked edging is ragged at that
+side; the arcs stand on the row's top, not out to the side as the scallops lie in the engraving.

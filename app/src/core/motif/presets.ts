@@ -118,6 +118,27 @@ export const MOTIF_PRESETS: MotifPreset[] = [
     spec: { v: 1, shape: 'square', title: 'Crab-edged granny', palette: pal('oat', 3), colorPlan: { kind: 'centre-rings-edge' },
       layers: [{ kind: 'granny-start' }, { kind: 'granny' }, { kind: 'granny' }, { kind: 'edge' }, { kind: 'edge-crab' }] },
   },
+  // design elements, round three: techniques seen in the vintage corpus, put together by the planner
+  {
+    id: 'ridged-cross-square', label: 'Ridged cross square', blurb: 'A cross of tall trebles in a chain ring, covered in sc, two turned back-loop ridge rounds, a mesh border and a plain edge.',
+    spec: { v: 1, shape: 'square', title: 'Ridged cross square', palette: pal('oat', 3), colorPlan: { kind: 'centre-rings-edge' },
+      layers: [{ kind: 'cross-start' }, { kind: 'solid', params: { st: 'sc' } }, { kind: 'turned' }, { kind: 'turned' }, { kind: 'mesh-border' }, { kind: 'edge' }] },
+  },
+  {
+    id: 'turned-hexagon', label: 'Turned hexagon', blurb: 'A solid hexagon worked in turned rounds (both loops), with a loop fringe.',
+    spec: { v: 1, shape: 'hexagon', title: 'Turned hexagon', palette: pal('nursery', 3), colorPlan: { kind: 'centre-rings-edge' },
+      layers: [{ kind: 'solid-start', params: { st: 'sc' } }, { kind: 'turned', params: { loop: 'both' } }, { kind: 'turned', params: { loop: 'both' } }, { kind: 'turned', params: { loop: 'both' } }, { kind: 'edge-fringe' }] },
+  },
+  {
+    id: 'popcorn-row-square', label: 'Popcorn-row square', blurb: 'A granny start, a solid round, a round of popcorns with chains between and a plain edge.',
+    spec: { v: 1, shape: 'square', title: 'Popcorn-row square', palette: pal('sunset', 3), colorPlan: { kind: 'centre-rings-edge' },
+      layers: [{ kind: 'granny-start' }, { kind: 'solid' }, { kind: 'popcorn-row' }, { kind: 'solid' }, { kind: 'edge' }] },
+  },
+  {
+    id: 'scallop-square', label: 'Picot-scallop square', blurb: 'Granny rounds, a round of lace arches and every arch worked over in picot scallops.',
+    spec: { v: 1, shape: 'square', title: 'Picot-scallop square', palette: pal('nursery', 3), colorPlan: { kind: 'centre-rings-edge' },
+      layers: [{ kind: 'granny-start' }, { kind: 'granny' }, { kind: 'lace' }, { kind: 'edge-scallop' }] },
+  },
 ];
 
 export const presetById = (id: string) => MOTIF_PRESETS.find((p) => p.id === id);

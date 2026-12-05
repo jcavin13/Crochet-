@@ -277,4 +277,63 @@ export const PRESETS: Preset[] = [
       ],
     },
   },
+  // design elements, round three (corpus batch 5)
+  {
+    id: 'ridged-rosette',
+    label: 'Ridged popcorn rosette',
+    blurb: 'Rounds turned to and fro in the back loop, so ridges show on both sides (after Kerzman\'s No. I Square), a ring of popcorns (after Clark\'s belt) and a picot edge.',
+    spec: {
+      symmetry: 8, title: 'Ridged popcorn rosette',
+      rounds: [
+        { motif: 'centre', params: { style: 'solid', st: 'sc' } },
+        { motif: 'ridges', params: { rounds: 4 } },
+        { motif: 'bumps', params: { kind: 'pc' } },
+        { motif: 'solid' },
+        { motif: 'picot' },
+      ],
+    },
+  },
+  {
+    id: 'raised-coaster',
+    label: 'Raised-cluster coaster',
+    blurb: 'Clusters worked down into the round below the last, in two offset tiers (after Kerzman\'s No. XII Shell Stitch), on a firm sc ground with a crab-stitch edge.',
+    spec: {
+      symmetry: 6, title: 'Raised-cluster coaster',
+      rounds: [
+        { motif: 'centre', params: { style: 'solid', st: 'sc' } },
+        { motif: 'solid' },
+        { motif: 'solid' },
+        { motif: 'raised', params: { tiers: 2 } },
+        { motif: 'solid' },
+        { motif: 'crab' },
+      ],
+    },
+  },
+  {
+    id: 'point-rosette',
+    label: 'Graduated-point rosette',
+    blurb: 'A solid ring, chain scallops and eleven points worked back from the hook, short to tall, each fastened into the next scallop (after Beeton\'s rosette No. 280).',
+    spec: {
+      symmetry: 11, title: 'Graduated-point rosette',
+      rounds: [
+        { motif: 'centre', params: { style: 'solid', st: 'sc' } },
+        { motif: 'solid' },
+        { motif: 'gradpoints' },
+      ],
+    },
+  },
+  {
+    id: 'tiered-star',
+    label: 'Five-point shell star',
+    blurb: 'Five points in the loops of a spoked centre, then tiers of shells on their tips with loops either side (after the Lady\'s Crochet-Book antimacassar star), closed with a straightening round.',
+    spec: {
+      symmetry: 5, title: 'Five-point shell star',
+      rounds: [
+        { motif: 'centre', params: { style: 'spoked' } },
+        { motif: 'mesh' },
+        { motif: 'startier', params: { rounds: 4 } },
+        { motif: 'filler' },
+      ],
+    },
+  },
 ];

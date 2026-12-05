@@ -180,6 +180,12 @@ export function plainSentence(motif: string, prm: RoundParams, reps: number): st
     case 'wheel': return 'fill' in prm && !('ch' in prm) ? `bars covered with ${n('fill')} sc` : `${n('st')} spokes ${Number(n('between')) ? 'between the stitches' : ''}with ch ${n('ch')} bars, ${Number(n('per')) * reps} around`.replace('stitches with', 'stitches, with');
     case 'chainmesh': return `${n('k')} ${n('st')} into the chains of each loop, ch ${n('ch')} between`;
     case 'crab': return 'inc' in prm && prm.inc !== undefined ? `reverse sc in every stitch, ${n('inc')} increase${Number(n('inc')) === 1 ? '' : 's'} per repeat` : `reverse sc, ${n('fill')} per chain into the loops`;
+    // round three
+    case 'bumps': return `${({ pc: 'popcorns', bobble: 'bobbles', puff: 'puffs' } as Record<string, string>)[String(n('kind'))] ?? n('kind')}, ch ${n('ch')} between, ${Number(n('per')) * reps} around`;
+    case 'raised': return 'per' in prm ? `${n('legs')}-dc clusters two rounds down, ${Number(n('per')) * reps} around, ${n('inc')} increase${Number(n('inc')) === 1 ? '' : 's'} per repeat` : `plain sc round, ${n('inc')} increase${Number(n('inc')) === 1 ? '' : 's'} per repeat`;
+    case 'ridges': return `turned, ${n('st')} ${n('loop') === 'both' ? 'in both loops' : 'in back loops'}, ${n('inc')} increase${Number(n('inc')) === 1 ? '' : 's'} per repeat`;
+    case 'gradpoints': return 'point' in prm ? `ch-${n('point')} points from sc up to ${n('top')}, fastened into each scallop` : `ch ${n('ch')} scallops, ${Number(n('per')) * reps} around`;
+    case 'startier': return 'half' in prm ? `(sc, ${n('half')} ${n('st')}, ch ${n('c')}, ${n('half')} ${n('st')}, sc) points in the loops` : `(${n('tier')} ${n('st')}, ch ${n('c')}, ${n('tier')} ${n('st')}) on each tip, ch ${n('ch')} either side`;
     case 'solid': case 'filler': case 'accent':
       return 'inc' in prm && prm.inc !== undefined
         ? `${n('st')} in every stitch, ${n('inc')} increase${Number(n('inc')) === 1 ? '' : 's'} per repeat${motif === 'accent' ? `, ${n('per')} ${n('kind')} per repeat` : ''}`

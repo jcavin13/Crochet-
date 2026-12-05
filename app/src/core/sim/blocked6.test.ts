@@ -5,9 +5,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { compilePattern } from '../notation';
-import { paramsFor } from '../params';
+import { paramsFor, simConfig } from '../params';
 import { buildNetwork, COURSE, spikeHeights } from './network';
-import { referenceEmbedding, selectPins } from './embedding';
+import { embeddingIssues, referenceEmbedding, selectPins } from './embedding';
 import { blockFlat } from './blockflat';
 import { c2cPlan } from './c2c';
 import { onArm } from './spine';
@@ -155,4 +155,114 @@ describe('N10: polygons', () => {
     const pat = compile(`${CORPUS}vintage-dillmont-hexagon-6.cro`);
     expect(buildNetwork(pat, paramsFor(pat)).outline?.K).toBe(6);
   });
+});
+
+// Notation forms of batch 5 (spec/notation.md §3.4–3.6, 3.14, 4a; NOTATION_FEEDBACK M3–M7): a first row
+// begun on its own chains is laid out as rows on them (N8a), a row worked only into chain spaces has
+// its fans drawn as arcs over them (N8b), turned rounds and split legs keep their layouts.
+describe('N8a/N8b: rows begun on their own chains, hook-end loops, unturned rows', () => {
+  const EARLIER = `${SPEC}extra/earlier/`;
+  for (const [file, K] of [
+    [`${EARLIER}filet_band.cro`, 0], [`${EARLIER}hook_loop_edging.cro`, 0], [`${EARLIER}unturned_rows.cro`, 4],
+    [`${CORPUS}vintage-kirchmaier-filet-insertion.cro`, 0], [`${CORPUS}vintage-kerzman-scallop-edging.cro`, 0],
+  ] as const) {
+    const name = file.split('/').pop()!;
+    it(`${name}: rows on its own base chains, a fold-free reference, blocks flat`, () => {
+      const pat = compile(file);
+      const net = buildNetwork(pat, paramsFor(pat));
+      const o = net.outline!;
+      expect(o, 'outline').toBeTruthy();
+      expect(o.K).toBe(K);
+      expect(o.roundKind[0]).toBe('row');
+      // the foundation: Row 1's own chains up to the last one worked into, under the row
+      expect(o.span.length).toBeGreaterThan(0);
+      for (const c of o.span) expect(pat.graph.nodes[c].round).toBe(0);
+      const rows = pat.graph.rounds.filter((r) => r.kind === 'row').length;
+      expect(o.roundKind.slice(0, rows).every((k) => k === 'row')).toBe(true);
+      if (K) expect(o.roundKind[rows]).toBe('border');
+      const emb = referenceEmbedding(net);
+      expect(emb.kind).toBe('outline');
+      expect(embeddingIssues(net, emb)).toEqual([]);
+      const b = blockFlat(net);
+      expect(b.verdict, b.message).toBe('blocks flat');
+      for (const [r, [k, m]] of b.crossings) expect(k / m, `row ${r + 1}`).toBeLessThan(simConfig.blocking.fold_tol);
+    }, 120_000);
+  }
+  it('unturned rows (M7) keep the direction of the row below', () => {
+    const pat = compile(`${EARLIER}unturned_rows.cro`);
+    const o = buildNetwork(pat, paramsFor(pat)).outline!;
+    const g = pat.graph;
+    const dir = (r: number) => {
+      const st = [];
+      for (let i = g.rounds[r].first; i <= g.rounds[r].last; i++) if (g.nodes[i].type !== 'ch' && g.nodes[i].type !== 'slst') st.push(i);
+      return Math.sign(o.qx[st[st.length - 1]] - o.qx[st[0]]);
+    };
+    for (const r of [1, 2, 3]) expect(dir(r), `Row ${r + 1}`).toBe(dir(0));
+  });
+  it('N27: the step from an unturned row\'s predecessor to its start (fastened off, begun again) is tension-only', () => {
+    const pat = compile(`${EARLIER}unturned_rows.cro`);
+    const net = buildNetwork(pat, paramsFor(pat));
+    const g = pat.graph;
+    for (const r of [1, 2, 3]) {
+      const t = g.rounds[r].first;
+      let found = false;
+      for (let q = 0; q < net.m; q++) if (net.kind[q] === COURSE && net.I[q] === t - 1 && net.J[q] === t) { found = true; expect(net.slack[q], `Row ${r + 1}`).toBe(1); }
+      expect(found).toBe(true);
+    }
+    // a turned row's step stays a course (filet_band Row 2)
+    const p2 = compile(`${EARLIER}filet_band.cro`);
+    const n2 = buildNetwork(p2, paramsFor(p2));
+    const t2 = p2.graph.rounds[1].first;
+    for (let q = 0; q < n2.m; q++) if (n2.kind[q] === COURSE && n2.I[q] === t2 - 1 && n2.J[q] === t2) expect(n2.slack[q]).toBe(0);
+  });
+  it('a fan worked into a hook-end chain space is an arc over it, not a straight row (kerzman-scallop-edging)', () => {
+    const pat = compile(`${CORPUS}vintage-kerzman-scallop-edging.cro`);
+    const o = buildNetwork(pat, paramsFor(pat)).outline!;
+    const g = pat.graph;
+    const R = g.rounds[1];
+    const fan: number[] = [];
+    for (let i = R.first; i <= R.last; i++) if (g.nodes[i].type === 'sc') fan.push(i);
+    expect(fan).toHaveLength(11);
+    const ys = fan.map((i) => o.qy[i]);
+    const mid = ys[5];
+    expect(mid).toBeGreaterThan(ys[0]);
+    expect(mid).toBeGreaterThan(ys[10]);
+  });
+  it('the shell stitch (spike clusters, rows on own chains) blocks flat: no row has to stretch', () => {
+    const pat = compile(`${CORPUS}vintage-kerzman-shell-stitch.cro`);
+    const b = blockFlat(buildNetwork(pat, paramsFor(pat)));
+    expect(b.verdict, b.message).toBe('blocks flat');
+  }, 120_000);
+  it('corner-to-corner tiles stay tiles (no rows outline)', () => {
+    const pat = compile(`${BLOCKING}c2c_rect_6x3.cro`);
+    const net = buildNetwork(pat, paramsFor(pat));
+    expect(net.outline).toBeFalsy();
+    expect(net.c2c).toBeTruthy();
+  });
+});
+
+describe('turned rounds (M5) and split legs (M6)', () => {
+  const EARLIER = `${SPEC}extra/earlier/`;
+  it('turned_hexagon: a hexagon outline, a fold-free reference, not "will not block flat"', () => {
+    const pat = compile(`${EARLIER}turned_hexagon.cro`);
+    const net = buildNetwork(pat, paramsFor(pat));
+    expect(net.outline?.K).toBe(6);
+    expect(embeddingIssues(net, referenceEmbedding(net))).toEqual([]);
+    const b = blockFlat(net);
+    expect(b.verdict, b.message).not.toBe('will not block flat');
+  }, 120_000);
+  it('vintage-dillmont-hexagon-6: seven rounds of sc with 3-sc corners (+12 a round, a flat hexagon takes about +7) are too full to block flat', () => {
+    const pat = compile(`${CORPUS}vintage-dillmont-hexagon-6.cro`);
+    const net = buildNetwork(pat, paramsFor(pat));
+    expect(embeddingIssues(net, referenceEmbedding(net))).toEqual([]);
+    const b = blockFlat(net);
+    expect(b.verdict, b.message).not.toBe('blocks flat');
+  }, 120_000);
+  it('split_legs: legs either side of a skipped sc, blocks flat from a fold-free reference', () => {
+    const pat = compile(`${EARLIER}split_legs.cro`);
+    const net = buildNetwork(pat, paramsFor(pat));
+    expect(embeddingIssues(net, referenceEmbedding(net))).toEqual([]);
+    const b = blockFlat(net);
+    expect(b.verdict, b.message).toBe('blocks flat');
+  }, 120_000);
 });

@@ -7,6 +7,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { withinBudget } from './timing';
 import { compilePattern } from '../notation';
 import { paramsFor } from '../params';
 import type { Pattern } from '../graph';
@@ -243,14 +244,9 @@ describe('leaves and tiers: deterministic and fast', () => {
       const p = load(f);
       const P = paramsFor(p);
       const a = JSON.stringify(layoutChart(p.graph, P));
-      let best = Infinity;
-      for (let i = 0; i < 5; i++) {
-        const t = performance.now();
-        const L = layoutChart(p.graph, P);
-        best = Math.min(best, performance.now() - t);
-        if (i === 0) expect(JSON.stringify(L)).toBe(a);
-      }
-      expect(best).toBeLessThan(100);
+      // (best of several runs against a reference workload timed alongside: timing.ts)
+      const r = withinBudget(() => layoutChart(p.graph, P), 100, 7, (L, i) => { if (i === 0) expect(JSON.stringify(L)).toBe(a); });
+      expect(r.ok, r.seen).toBe(true);
     });
   }
 });

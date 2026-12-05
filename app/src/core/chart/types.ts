@@ -189,6 +189,8 @@ export interface ChartLayout {
    * longer side), x 0..w·cell, y −h·cell..0; per tile its cell's corner (x, y) and a stitch of it
    * (`node`, for its yarn colour).
    */
+  /** A narrow edging worked crosswise in short rows (edging.ts): the number of scallops. */
+  edging?: { units: number };
   c2c?: { n: number; w: number; h: number; cell: number; tiles: { x: number; y: number; node: number }[] };
   /** mm per chart unit (= sc width of the parameter set). */
   unit: number;

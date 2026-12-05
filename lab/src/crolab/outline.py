@@ -13,7 +13,8 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from .borders import anchor_key, border_lists, entry_key
-from .graph import Graph
+from .graph import Graph, is_project
+from .spine import c2c_tiles
 
 POLY_MIN_RUN = 2
 
@@ -312,26 +313,53 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
 
     acc: dict = {}
     # ---------------- rows (N8) ----------------
-    row_piece = nR >= 2 and g.rounds[0]["kind"] == "foundation" and g.rounds[1]["kind"] == "row"
+    # a row piece: rows on a foundation round, or (N8a) a first row begun on its own chains (not
+    # corner-to-corner tiles, N23): its chains up to the last one worked into are the foundation,
+    # the rest of the round is Row 1
+    def plain_ch(i):
+        nd = g.nodes[i]
+        return nd["type"] == "ch" and not nd.get("countsAs") and not nd.get("role")
+
+    own = -1
+    if nR >= 1 and g.rounds[0]["kind"] == "row" and not is_project(g) and c2c_tiles(g) is None:
+        ids0 = _round_ids(g, 0)
+        hi0 = -1
+        for i in ids0:
+            if plain_ch(i):
+                continue
+            for a in g.nodes[i]["into"]:
+                if ("node" in a and not a.get("part") and a["node"] < i
+                        and g.nodes[a["node"]]["round"] == 0 and plain_ch(a["node"])):
+                    hi0 = max(hi0, a["node"])
+        if (hi0 >= 0 and all(i > hi0 or plain_ch(i) for i in ids0)
+                and any(i > hi0 and _counts(g, i) for i in ids0)):
+            own = hi0
+    r1 = 0 if own >= 0 else 1
+
+    def row_ids(r):
+        return [i for i in _round_ids(g, 0) if i > own] if (r == 0 and own >= 0) else _round_ids(g, r)
+
+    row_piece = own >= 0 or (nR >= 2 and g.rounds[0]["kind"] == "foundation" and g.rounds[1]["kind"] == "row")
     if row_piece:
-        last = 1
+        last = r1
         while last + 1 < nR and g.rounds[last + 1]["kind"] == "row":
             last += 1
         worked = []
-        for i in _round_ids(g, 1):
+        for i in row_ids(r1):
             nd = g.nodes[i]
             if nd["type"] == "ch" and not nd.get("countsAs"):
                 continue
             for a in nd["into"]:
                 if ("node" in a and not a.get("part") and g.nodes[a["node"]]["round"] == 0
-                        and g.nodes[a["node"]]["type"] == "ch" and not g.nodes[a["node"]].get("countsAs")):
+                        and g.nodes[a["node"]]["type"] == "ch" and not g.nodes[a["node"]].get("countsAs")
+                        and (own < 0 or a["node"] <= own)):
                     worked.append(a["node"])
         if not worked:
             return None
         # a chain space in a row sits over the stitches it skips: each of its chains takes the
         # row's mean stitch width (the blanket library's convention)
-        for r in range(1, last + 1):
-            ids = _round_ids(g, r)
+        for r in range(r1, last + 1):
+            ids = row_ids(r)
             st = [i for i in ids if _counts(g, i)]
             if not st:
                 continue
@@ -342,7 +370,7 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
         lo, hi = min(worked), max(worked)
         span = [i for i in range(lo, hi + 1) if g.nodes[i]["type"] == "ch"]
         C1 = 0.0
-        for i in _round_ids(g, 1):
+        for i in row_ids(r1):
             C1 += out.c[i]
         if not C1 > 0:
             return None
@@ -351,16 +379,84 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
             out.c[i] = cs
             setq(i, cs * (k + 0.5), 0.0)
         out.span = span
-        out.round_kind[0] = "foundation"
+        if own < 0:
+            out.round_kind[0] = "foundation"
         course = set(span)
         f, ybase = 1.0, 0.0
-        for r in range(1, last + 1):
-            ids = _round_ids(g, r)
+
+        def space_row(ids, s, f, y0, hb):
+            # N8b: a row worked only into chain spaces of the row below (an edging's scallops): each
+            # run of stitches in one space centred over it, a fan of 3 or more at least 1.5 x as long
+            # as its space as a circular arc over it (radius max(L/pi, half the space)); the other
+            # nodes linear in their course coordinate between them; the next row starts above the arcs
+            top = y0 + hb
+            runs = []
+            for i in ids:
+                if not _counts(g, i):
+                    continue
+                a = next((x for x in g.nodes[i]["into"] if "space" in x), None)
+                if a is None:
+                    continue
+                if runs and runs[-1][0] == a["space"] and runs[-1][1][-1] == i - 1:
+                    runs[-1][1].append(i)
+                else:
+                    runs.append((a["space"], [i]))
+            done = set()
+            for sp, rids in runs:
+                ch = [c for c in (g.spaces[sp]["chains"] if sp < len(g.spaces) else []) if c in course]
+                if not ch:
+                    continue
+                xa = min(out.qx[c] - 0.5 * out.c[c] for c in ch)
+                xb = max(out.qx[c] + 0.5 * out.c[c] for c in ch)
+                xm, ym = 0.5 * (xa + xb), float(np.mean([out.qy[c] for c in ch]))
+                i0 = rids[0]
+                L = 0.0
+                for i in rids:
+                    L += out.c[i]
+                arc = len(rids) >= 3 and L >= 1.5 * (xb - xa)
+                R = max(L / math.pi, 0.5 * (xb - xa))
+                for i in rids:
+                    u = s[i] - (s[i0] - 0.5 * out.c[i0])
+                    if arc:
+                        th = 0.5 * math.pi + f * (0.5 * (L / R) - u / R)
+                        setq(i, xm + R * math.cos(th), ym + R * math.sin(th))
+                    else:
+                        setq(i, xm + f * (u - 0.5 * L), y0 + float(h[i]))
+                    done.add(i)
+                if arc:
+                    top = max(top, ym + R)
+            at = [i for i in ids if i in done]
+            if not at:
+                return top
+            for i in ids:
+                if not out.c[i] > 0:
+                    continue
+                out.region[i] = 1
+                if i in done:
+                    continue
+                p, q = -1, -1
+                for j in at:
+                    if j < i:
+                        p = j
+                    elif q < 0:
+                        q = j
+                if p >= 0 and q >= 0:
+                    t = (s[i] - s[p]) / (s[q] - s[p])
+                    setq(i, out.qx[p] + t * (out.qx[q] - out.qx[p]), y0 + hb)
+                else:
+                    j = p if p >= 0 else q
+                    setq(i, out.qx[j] + f * (s[i] - s[j]), y0 + hb)
+            return top
+
+        for r in range(r1, last + 1):
+            ids = row_ids(r)
             s = {}
             cum = 0.0
             for i in ids:
                 s[i] = cum + 0.5 * out.c[i]
                 cum += out.c[i]
+            # (stitch, anchor key, anchor x): its legs into the row below; a row worked only into
+            # chain spaces of the row below (a hook-end loop, M4) stands each space on its chains' mean
             pairs = []
             for i in ids:
                 if not _counts(g, i):
@@ -369,29 +465,39 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
                 for a in g.nodes[i]["into"]:
                     if "node" in a and not a.get("part") and a["node"] in course and a["node"] not in seen:
                         seen.add(a["node"])
-                        pairs.append((i, a["node"]))
+                        pairs.append((i, float(a["node"]), float(out.qx[a["node"]])))
+            via_space = not pairs
+            if not pairs:
+                for i in ids:
+                    if not _counts(g, i):
+                        continue
+                    a = next((x for x in g.nodes[i]["into"] if "space" in x), None)
+                    ch = [c for c in g.spaces[a["space"]]["chains"] if c in course] if a is not None and a["space"] < len(g.spaces) else []
+                    if ch:
+                        pairs.append((i, float(np.mean(ch)), float(np.mean([out.qx[c] for c in ch]))))
             if not pairs:
                 return None
-            tot, prev_a = 0, None
-            for i in ids:
-                if not _counts(g, i):
+            tot, prev_a, prev_i = 0, None, -1
+            for i, key, _x in pairs:
+                if i == prev_i:
                     continue
-                a0 = next((a for a in g.nodes[i]["into"] if "node" in a and not a.get("part") and a["node"] in course), None)
-                if a0 is None:
-                    continue
-                if prev_a is not None and prev_a != a0["node"]:
-                    tot += 1 if a0["node"] > prev_a else -1
-                prev_a = a0["node"]
+                prev_i = i
+                if prev_a is not None and prev_a != key:
+                    tot += 1 if key > prev_a else -1
+                prev_a = key
             f = f * (-1.0 if tot < 0 else 1.0)
-            x0 = float(np.mean([out.qx[p] - f * s[i] for i, p in pairs]))
+            x0 = float(np.mean([x - f * s[i] for i, _k, x in pairs]))
             hb = hbar(r)
-            for i in ids:
-                if not out.c[i] > 0:
-                    continue
-                setq(i, x0 + f * s[i], ybase + (float(h[i]) if _counts(g, i) else hb))
-                out.region[i] = 1
+            if via_space:
+                ybase = space_row(ids, s, f, ybase, hb)
+            else:
+                for i in ids:
+                    if not out.c[i] > 0:
+                        continue
+                    setq(i, x0 + f * s[i], ybase + (float(h[i]) if _counts(g, i) else hb))
+                    out.region[i] = 1
+                ybase += hb
             out.round_kind[r] = "row"
-            ybase += hb
             course = {i for i in ids if out.c[i] > 0}
         for i in span:
             out.region[i] = 1

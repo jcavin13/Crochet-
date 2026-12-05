@@ -101,7 +101,7 @@ export function DesignTab({ state, setState, design, stale, params, onUseInLayou
   const toPreview = () => { setPane('result'); window.scrollTo({ top: 0 }); };
   const surprise = () => {
     const seed = Math.floor(Math.random() * 1_000_000);
-    commit(randomMotif(seed, { shape: spec.shape, rounds: [4, 7], version: 2 }), { seed });
+    commit(randomMotif(seed, { shape: spec.shape, rounds: [4, 7], version: 3 }), { seed });
     setSelected(null);
   };
   const backBanner = state.returnTo && (

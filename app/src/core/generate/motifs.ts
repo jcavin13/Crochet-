@@ -23,9 +23,10 @@ import { MANDALA_MOTIFS } from './mandala/rounds';
 import { VINTAGE_MOTIFS, VINTAGE_ORDER as VINTAGE_BASE } from './vintage/layers';
 import { EARLIER_MOTIFS } from './vintage/earlier';
 import { ELEMENT_MOTIFS, ELEMENT_ORDER } from './vintage/elements';
+import { ELEMENT3_MOTIFS, ELEMENT3_ORDER } from './vintage/elements3';
 
 /** The vintage layers in the order the designer offers them (the 3.13 ones: leaves, layered petals, picot join). */
-export const VINTAGE_ORDER = [...VINTAGE_BASE, 'leaves', 'rose', 'picotjoin', ...ELEMENT_ORDER] as const;
+export const VINTAGE_ORDER = [...VINTAGE_BASE, 'leaves', 'rose', 'picotjoin', ...ELEMENT_ORDER, ...ELEMENT3_ORDER] as const;
 
 export { anchorOps, bandOps, spaceSlots, spread } from './motifkit';
 export type { Candidate, Motif, MotifCtx } from './motifkit';
@@ -324,6 +325,8 @@ export const MOTIFS: Record<MotifId, Motif> = {
   ...EARLIER_MOTIFS,
   // design elements, round two: picot scallops, loop fringe, shell & loop, long-spoke wheel, mesh into chains, crab edge
   ...ELEMENT_MOTIFS,
+  // design elements, round three (corpus batch 5): popcorn ring, raised clusters, turned ridges, graduated points, shell-tier stars
+  ...ELEMENT3_MOTIFS,
 };
 export const MOTIF_ORDER: MotifId[] = [
   'centre', 'solid', 'accent', 'spikes', 'spokes', 'mesh', 'arches', 'clusters', 'puffs', 'vstitch', 'shells', 'petals', 'fans', 'filler', 'picot', 'crab',
@@ -331,6 +334,6 @@ export const MOTIF_ORDER: MotifId[] = [
 
 /** Plain info (no functions besides formatters) for the UI. */
 export function motifInfo(id: MotifId): MotifInfo {
-  const { candidates: _c, span: _s, flatEntries: _f, predict: _p, looseOk: _l, ...info } = MOTIFS[id];
+  const { candidates: _c, span: _s, flatEntries: _f, predict: _p, looseOk: _l, judgeStep: _j, ...info } = MOTIFS[id];
   return info;
 }
