@@ -196,46 +196,107 @@ describe('covered loops (notation 3.13 example): loops slipped back over the row
   });
 });
 
-describe('zone-grammar recipes', () => {
-  const THREAD = paramSetById('thread-10_1.5mm')!;
-  const doily = (id: string) => {
-    const d = DOILY_RECIPES.find((q) => q.id === id)!;
-    return compilePattern(generateDoily(d.spec, THREAD).text).pattern!;
-  };
+/** A small doily: Rnds 1–3 a disc of 18 sc, then the round(s) given. */
+const disc = (...rounds: string[]): Pattern => {
+  const text = [
+    'title: Ring round test', 'terms: US', 'hook: 1.5mm', 'params: thread-10_1.5mm', 'notation: 2', '',
+    'Rnd 1: mr, ch 1, 6 sc in ring, join. (6)',
+    'Rnd 2: ch 1, 2 sc in same st, 2 sc in each st around, join. (12)',
+    'Rnd 3: ch 1, sc in same st, 2 sc in next st, *sc in next st, 2 sc in next st* x5, join. (18)',
+    ...rounds.map((r, i) => `Rnd ${4 + i}: ${r}`), '',
+  ].join('\n');
+  const r = compilePattern(text);
+  expect(r.pattern, text).toBeTruthy();
+  return r.pattern!;
+};
+const R8 = 'ch 8, sl st in 8th ch from hook to form ring';
+// (the tatting ring round of the zone grammar, in its three written forms)
+const SLIPPED = disc('ch 1, sc in same st, ch 7, sl st in same st, (4 sc, picot, 4 sc) in last ch-7 sp, ch 3, sk 2 sts, *sc in next st, ch 7, sl st in same st, (4 sc, picot, 4 sc) in last ch-7 sp, ch 3, sk 2 sts* x5, join.', 'sl st in next 5 sts, sl st in next ch-3 sp, ch 1, sc in same sp, ch 7, *sc in next ch-3 sp, ch 7* x5, join.');
+const MID = disc(`ch 1, sc in same st, ${R8}, (4 sc, picot, 3 sc, picot, 3 sc) in ring just made, ch 5, sk 1 st, sc in next st, ${R8}, (4 sc, picot, 3 sc, picot, 3 sc) in ring just made, ch 5, *sc in next st, ${R8}, (4 sc, picot, 3 sc, picot, 3 sc) in ring just made, ch 5, sk 1 st, sc in next st, ${R8}, (4 sc, picot, 3 sc, picot, 3 sc) in ring just made, ch 5* x5, join.`);
+const JOINED = disc(`ch 1, sc in same st, ${R8}, (4 sc, picot, 3 sc, picot, 3 sc) in ring just made, ch 5, sk 1 st, sc in next st, ${R8}, 4 sc in ring just made, sl st in last picot of 2nd last ring, (3 sc, picot, 3 sc) in ring just made, ch 5, *sc in next st, ${R8}, (4 sc, picot, 3 sc, picot, 3 sc) in ring just made, ch 5, sk 1 st, sc in next st, ${R8}, 4 sc in ring just made, sl st in last picot of 2nd last ring, (3 sc, picot, 3 sc) in ring just made, ch 5* x5, join.`);
+// (crowded: a ring on every stitch, large and small by turns — more than the round can lie flat with)
+const CROWDED = disc(`ch 1, sc in same st, ${R8}, (3 sc, picot, 2 sc, picot, 3 sc, picot, 2 sc) in ring just made, ch 4, sc in next st, ch 5, sl st in 5th ch from hook to form ring, (2 sc, picot, 2 sc, picot, 2 sc, picot, sc) in ring just made, ch 4, *sc in next st, ${R8}, (3 sc, picot, 2 sc, picot, 3 sc, picot, 2 sc) in ring just made, ch 4, sc in next st, ch 5, sl st in 5th ch from hook to form ring, (2 sc, picot, 2 sc, picot, 2 sc, picot, sc) in ring just made, ch 4* x8, join.`);
+// (long loops covered with fewer stitches than chains)
+const LONG = disc('ch 1, sc in same st, ch 10, sk 2 sts, *sc in next st, ch 10, sk 2 sts* x5, join.', 'sl st in next ch-10 sp, ch 1, 5 sc in same sp, *5 sc in next ch-10 sp* x5, join.');
 
-  it('tatted-ring rounds: each loop slipped into where its sc was worked stands on it as a ring, covered round', () => {
-    for (const id of ['ten-fifteen', 'annulus']) {
-      const p = doily(id);
-      const g = p.graph, L = lay(p);
-      // loops "sc in same st, ch 7, sl st in same st, (5 sc, picot, 4 sc) in last ch-7 sp"
-      let n = 0;
-      for (const sp of g.spaces) {
-        if (sp.kind !== 'chsp' || sp.chains.length < 3) continue;
-        const A = g.nodes[sp.chains[0] - 1], J = g.nodes[sp.chains[sp.chains.length - 1] + 1];
-        if (!A || !J || J.type !== 'slst' || A.type !== 'sc' || JSON.stringify(J.into) !== JSON.stringify(A.into)) continue;
-        const cover = into(g, sp.id).filter((q) => g.nodes[q].round === sp.round);
-        if (!cover.length) continue;
-        n++;
-        const [q] = rings(g, L, [sp.id]);
-        expect(q.spread, `${id} ring ${sp.id}`).toBeLessThan(0.02);
-        // on its sc: the ring's foot by the sc's top
-        expect(dist(q.c, L.nodes[A.id]) - q.r, `${id} ring ${sp.id} on its sc`).toBeLessThan(0.6);
-        standsRound(L, cover, q.c, q.r, `${id} ring ${sp.id}`);
-      }
-      expect(n, id).toBeGreaterThanOrEqual(10);
-      // the round of rings is no wider than its rings need (not strung out along the round, every
-      // covering stitch a place on the course)
-      for (const R of L.rounds) {
-        const k = R.index;
-        if (k === 0) continue;
-        expect(R.r, `${id} ${R.label}`).toBeLessThan(L.rounds[k - 1].r * 2.2 + 3);
-      }
+/** The rings of round k standing on a stitch (no stem), each with the stitch it stands on and what covers it. */
+function ringsOnStitches(g: Graph, k: number) {
+  const out: { sp: number; on: number; cover: number[] }[] = [];
+  for (const sp of g.spaces) {
+    if (sp.round !== k || sp.chains.length < 3) continue;
+    const A = g.nodes[sp.chains[0] - 1];
+    if (!A || A.type === 'ch' || A.type === 'slst' || A.type === 'picot') continue;
+    let ring = sp.kind === 'ring' && !!sp.mid;
+    if (!ring && sp.kind === 'chsp') {
+      const J = g.nodes[sp.chains[sp.chains.length - 1] + 1];
+      ring = !!J && J.type === 'slst' && JSON.stringify(J.into) === JSON.stringify(A.into);
     }
-  }, 60_000);
+    const cover = into(g, sp.id).filter((q) => g.nodes[q].round === k);
+    if (ring && cover.length) out.push({ sp: sp.id, on: A.id, cover });
+  }
+  return out;
+}
+/** Nodes of round k (not sl sts) closer than d to one not next to it in working order. */
+function crowding(g: Graph, L: ChartLayout, k: number, d: number) {
+  const R = g.rounds[k], ids: number[] = [];
+  for (let i = R.first; i <= R.last; i++) if (g.nodes[i].type !== 'slst') ids.push(i);
+  const bad: string[] = [];
+  for (let a = 0; a < ids.length; a++) for (let b = a + 1; b < ids.length; b++) {
+    if (ids[b] - ids[a] < 2) continue;
+    if (dist(L.nodes[ids[a]], L.nodes[ids[b]]) < d) bad.push(`${ids[a]} ${g.nodes[ids[a]].type} / ${ids[b]} ${g.nodes[ids[b]].type}`);
+  }
+  return bad;
+}
+
+describe('tatting ring rounds: rings made on a stitch of the round and covered at once', () => {
+  it('each ring a circle standing on its sc, covered round, in all three written forms', () => {
+    for (const [name, p, n] of [['slipped back', SLIPPED, 6], ['made mid-round', MID, 12], ['joined', JOINED, 12], ['crowded', CROWDED, 18]] as const) {
+      const g = p.graph, L = lay(p);
+      const rs = ringsOnStitches(g, 3);
+      expect(rs.length, name).toBe(n);
+      for (const it of rs) {
+        const [q] = rings(g, L, [it.sp]);
+        expect(q.spread, `${name} ring ${it.sp} a circle`).toBeLessThan(0.02);
+        // on its sc: the ring's foot by the sc's top, beyond the round below
+        expect(dist(q.c, L.nodes[it.on]) - q.r, `${name} ring ${it.sp} on its sc`).toBeLessThan(0.9);
+        expect(Math.hypot(q.c.x, q.c.y), `${name} ring ${it.sp} beyond its sc`).toBeGreaterThan(Math.hypot(L.nodes[it.on].x, L.nodes[it.on].y));
+        standsRound(L, it.cover.filter((id) => g.nodes[id].type !== 'slst'), q.c, q.r, `${name} ring ${it.sp}`);
+      }
+      expect(crowding(g, L, 3, 0.15), name).toEqual([]);
+    }
+  });
+
+  it('the round is no wider than its rings need: not strung out along the round', () => {
+    for (const [name, p, f] of [['slipped back', SLIPPED, 2.2], ['made mid-round', MID, 2.2], ['joined', JOINED, 2.2], ['crowded', CROWDED, 3]] as const) {
+      const L = lay(p);
+      expect(L.rounds[3].r, name).toBeLessThan(L.rounds[2].r * f + 3);
+    }
+  });
+
+  it('rings joined picot to picot lean together: the join on the picot, the ring turned to it', () => {
+    const g = JOINED.graph, L = lay(JOINED);
+    const joins = g.nodes.filter((n) => n.round === 3 && n.type === 'slst' && 'node' in n.into[0] && g.nodes[(n.into[0] as { node: number }).node].type === 'picot');
+    expect(joins.length).toBe(6);
+    const free = lay(MID);
+    const rs = ringsOnStitches(g, 3), fa = ringsOnStitches(MID.graph, 3);
+    expect(fa.length).toBe(rs.length);
+    for (const j of joins) {
+      const pic = (j.into[0] as { node: number }).node;
+      expect(dist(L.nodes[j.id], L.nodes[pic])).toBeLessThan(0.05);
+      // the stitches either side of the join, round the second ring, close by the picot
+      expect(dist(L.nodes[j.id - 1], L.nodes[pic]), `${j.id} before`).toBeLessThan(1.2);
+      expect(dist(L.nodes[j.id + 1], L.nodes[pic]), `${j.id} after`).toBeLessThan(1.2);
+      // and the two rings nearer each other than the same rings unjoined
+      const ib = rs.findIndex((r) => r.cover.includes(j.id - 1)), ia = rs.findIndex((r) => r.cover.includes(pic - 1));
+      expect(ia >= 0 && ib >= 0 && ia !== ib).toBe(true);
+      const [qa, qb] = rings(g, L, [rs[ia].sp, rs[ib].sp]);
+      const [fqa, fqb] = rings(MID.graph, free, [fa[ia].sp, fa[ib].sp]);
+      expect(dist(qa.c, qb.c), `${j.id} rings nearer`).toBeLessThan(dist(fqa.c, fqb.c) - 0.05);
+    }
+  });
 
   it('a long loop covered with fewer stitches than chains: the stitches along the loop, not fanned from its middle', () => {
-    const p = doily('graded-rings');
-    const g = p.graph, L = lay(p);
+    const g = LONG.graph, L = lay(LONG);
     let n = 0;
     for (const sp of g.spaces) {
       if (sp.chains.length < 8) continue;
@@ -244,8 +305,32 @@ describe('zone-grammar recipes', () => {
       n++;
       for (let i = 1; i < sts.length; i++) expect(dist(L.nodes[sts[i]].legs[0], L.nodes[sts[i - 1]].legs[0])).toBeGreaterThan(0.2);
     }
-    expect(n).toBeGreaterThan(0);
-  }, 60_000);
+    expect(n).toBe(6);
+  });
+});
+
+describe('zone-grammar recipes', () => {
+  const THREAD = paramSetById('thread-10_1.5mm')!;
+  const all = [
+    ...MANDALA_RECIPES.map((m) => ({ id: m.id, p: compilePattern(generateMandala(m.spec, paramSetById(m.paramsId)!).text).pattern! })),
+    ...DOILY_RECIPES.map((d) => ({ id: d.id, p: compilePattern(generateDoily(d.spec, THREAD).text).pattern! })),
+  ];
+
+  it('every recipe lays out without overlap; its rings, if any, circles standing round on their stitches', () => {
+    expect(all.length).toBeGreaterThan(10);
+    for (const { id, p } of all) {
+      const g = p.graph, L = lay(p);
+      for (let k = 0; k < g.rounds.length; k++) {
+        expect(crowding(g, L, k, 0.15), `${id} round ${k + 1}`).toEqual([]);
+        for (const it of ringsOnStitches(g, k)) {
+          const [q] = rings(g, L, [it.sp]);
+          expect(q.spread, `${id} ring ${it.sp}`).toBeLessThan(0.02);
+          expect(dist(q.c, L.nodes[it.on]) - q.r, `${id} ring ${it.sp} on its sc`).toBeLessThan(0.9);
+          for (const c of it.cover) expect(L.nodes[c].course, `${id} ${c} off the course`).toBe(false);
+        }
+      }
+    }
+  }, 120_000);
 
   it('an accent band in a light colour shows: its halo edged in a darker shade', () => {
     expect(haloEdge('#f2ead8')).toBeDefined();

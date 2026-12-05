@@ -897,12 +897,17 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         const sp = chainSpace[id];
         // (it stands beyond the round's top on its stem: on the course it takes a stitch's room; rings
         // that come close are kept apart by shortening what stands round them)
-        // (round a circle the rings stand side by side, as many as the round has: room for them)
-        const room = closed ? Math.max(DIM.stHalf, 0.7 * podR(sp)) : DIM.stHalf;
+        // (round a circle the rings stand side by side, as many as the round has: room for them at
+        // their most shortened — they stand beyond the course, where the round is wider — so a round
+        // crowded with rings widens only as far as it must)
+        const P0 = pod.get(sp)!;
+        const room = closed ? Math.max(DIM.stHalf, 0.75 * (ringR[sp] + 0.45 * P0.hc + (P0.picots ? 0.45 : 0.35))) : DIM.stHalf;
         // (a ring with no stem, slipped back into where the stitch before it was worked, stands on that
         // stitch: the room is that stitch's)
         const ia = id - 1 >= first ? itemOf[id - 1 - first] : -1;
-        if (loopCloser.size && ia >= 0 && items[ia].kind === 'st' && items[ia].rep === id - 1 && [...loopCloser.values()].includes(sp)) {
+        // (likewise a ring made straight after a stitch, with no stem: "sc in next st, ch 8, sl st in 8th
+        // ch from hook to form ring")
+        if (ia >= 0 && items[ia].kind === 'st' && items[ia].rep === id - 1) {
           items[ia].half = Math.max(items[ia].half, room);
           podItems.push({ c1: id, on: id - 1 });
           continue;
@@ -1480,6 +1485,21 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       }
     }
     // --- rings made on the course: beyond the round's top at the end of their stem chains
+    // rings joined on the way to a picot of a ring before them: ring → the ring it joins
+    const joinTo = new Map<number, number>();
+    /** picot → the ring joined to it */
+    const joinedAt = new Map<number, number>();
+    if (podItems.length) {
+      for (let j = first + 1; j <= last; j++) {
+        const nd = graph.nodes[j], a = nd.into[0];
+        if (nd.type !== 'slst' || nd.into.length !== 1 || !a || !('node' in a) || graph.nodes[a.node].type !== 'picot') continue;
+        const B = coverOf(graph.nodes[j - 1]);
+        let q = a.node - 1;
+        while (q >= 0 && graph.nodes[q].type === 'picot') q--;
+        const A = q >= 0 ? coverOf(graph.nodes[q]) : -1;
+        if (A >= 0 && B >= 0 && A !== B && midSp[A] && midSp[B] && !joinTo.has(B)) { joinTo.set(B, A); joinedAt.set(a.node, B); }
+      }
+    }
     for (const it of podItems) {
       const c1 = it.c1, sp = chainSpace[c1], P = pod.get(sp)!;
       const rr = ringR[sp], s = it.on >= 0 ? S[it.on] : S[c1];
@@ -1487,10 +1507,13 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       for (let q = c1 - 1; q >= first && graph.nodes[q].type === 'ch' && graph.nodes[q].role !== 'tch'; q--) nStem++;
       // (clear of the round's top: the stitches round it reach back down beside the stem)
       const own = (podMembers.get(sp) ?? []).length > 0;
-      // (a ring with no stem stands on its stitch: what covers it leaves more open at its foot)
-      P.gap = nStem ? POD_GAP : 1.15;
+      // (a ring with no stem stands on its stitch: what covers it leaves more open at its foot, where
+      // the chains coming into that stitch and leaving the ring before run along the course)
+      P.gap = nStem ? POD_GAP : 1.8;
       const reach = own ? (rr + P.hc) * Math.cos(P.gap) - rr + 0.3 : 0.15;
-      const lift = Math.max(reach, Math.min(3, 0.35 + nStem * pitch * 0.75));
+      // (a ring on its stitch stands a little clear of it: the chains coming into that stitch along the
+      // course pass under the ring's foot, not through it)
+      const lift = Math.max(reach, Math.min(3, 0.35 + nStem * pitch * 0.75)) + (it.on >= 0 ? 0.3 : 0);
       const hc = (it.on >= 0 && placed[it.on] ? H[it.on] : rho) + lift + rr;
       const [cx, cy] = F.pos(s, hc);
       const [ox, oy] = F.out(cx, cy, s);
@@ -1498,6 +1521,25 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       const [ax, ay] = F.pos(s + dir * e, hc);
       const tl = Math.hypot(ax - cx, ay - cy) || 1;
       P.c = { x: cx, y: cy }; P.d = { x: -ox, y: -oy }; P.t = { x: (ax - cx) / tl, y: (ay - cy) / tl }; P.s = s; P.k = k;
+      // (a ring joined to the ring before it leans over to it from its foot, so the two meet at the join)
+      const A = joinTo.has(sp) ? pod.get(joinTo.get(sp)!)! : undefined;
+      if (A?.c && A.k === k) {
+        const foot = podAt(sp, 0, rr), c0 = { ...P.c }, d0 = { ...P.d }, t0 = { ...P.t };
+        const rot = (v: Pt, al: number): Pt => ({ x: v.x * Math.cos(al) - v.y * Math.sin(al), y: v.x * Math.sin(al) + v.y * Math.cos(al) });
+        const at = (al: number) => { const v = rot({ x: c0.x - foot.x, y: c0.y - foot.y }, al); return { x: foot.x + v.x, y: foot.y + v.y }; };
+        const want = rr + P.hc + ringR[joinTo.get(sp)!] + A.hc + 0.15;
+        const dA = (al: number) => { const q = at(al); return Math.hypot(q.x - A.c!.x, q.y - A.c!.y); };
+        // (turning towards the ring before: the sign that brings the centre nearer it)
+        const sg = dA(0.05) < dA(-0.05) ? 1 : -1;
+        let al = 0;
+        if (dA(0) > want) {
+          let lo = 0, hi = 0.6;
+          if (dA(sg * hi) > want) lo = hi;
+          for (let i = 0; i < 20 && lo < hi; i++) { const mid = (lo + hi) / 2; if (dA(sg * mid) > want) lo = mid; else hi = mid; }
+          al = sg * lo;
+        }
+        if (al) { P.c = at(al); P.d = rot(d0, al); P.t = rot(t0, al); }
+      }
       const ch = graph.spaces[sp].chains, m = ch.length;
       ch.forEach((c, j) => {
         const phi = (TAU * (j + 0.5)) / m;
@@ -1505,7 +1547,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         place(c, q.x, q.y, Math.atan2(q2.y - q.y, q2.x - q.x));
         S[c] = s; course[c] = c === c1 && it.on < 0 ? 1 : 0;
       });
-      spacesOut.push({ id: sp, round: k, kind: 'ring', d: circlePath(cx, cy, rr), apex: F.height(cx, cy) + rr });
+      spacesOut.push({ id: sp, round: k, kind: 'ring', d: circlePath(P.c.x, P.c.y, rr), apex: F.height(P.c.x, P.c.y) + rr });
     }
     // rings of the round closer than the room they take: what stands round them shortened to fit
     for (let a = 0; a < podItems.length; a++) {
@@ -1558,12 +1600,39 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       const wOf = (id: number) => { const t = graph.nodes[id].type; return t === 'slst' ? 0 : t === 'picot' ? 0.45 : t === 'ch' ? 0.5 : 1; };
       const tot = mem.reduce((a, id) => a + wOf(id), 0) || 1;
       const sc = P.scale ?? 1;
+      const gp = P.gap ?? POD_GAP;
+      // (rings joined picot to picot — "4 sc in ring just made, sl st in last picot of 2nd last ring,
+      // (3 sc, picot, 3 sc) in ring just made": the first ring's covering turns so that picot faces
+      // the ring joined to it, the second's so the join faces the picot; the stitches before and after
+      // shared out either side, as evenly as the turn allows)
+      const span = TAU - 2 * gp;
+      let ua = -1, pha = 0, s0 = gp, e0 = TAU - gp;
+      if (!P.arch) {
+        let c0 = 0;
+        for (const id of mem) {
+          const nd = graph.nodes[id], a = nd.into[0];
+          let to: Pt | undefined;
+          if (nd.type === 'slst' && a && 'node' in a && placed[a.node] && graph.nodes[a.node].type === 'picot' && podOf[a.node - first] !== sp) to = { x: TX[a.node], y: TY[a.node] };
+          else if (nd.type === 'picot' && joinedAt.has(id)) to = pod.get(joinedAt.get(id)!)?.c;
+          if (to) {
+            const wx = to.x - P.c.x, wy = to.y - P.c.y, l = Math.hypot(wx, wy) || 1;
+            let f = Math.atan2(-(wx * P.t!.x + wy * P.t!.y) / l, (wx * P.d!.x + wy * P.d!.y) / l);
+            if (f < 0) f += TAU;
+            ua = (c0 + wOf(id) / 2) / tot;
+            pha = Math.min(TAU - 0.6 - 0.6 * (1 - ua) * span, Math.max(0.6 + 0.6 * ua * span, f));
+            s0 = Math.max(0.6, Math.min(gp, pha - ua * span));
+            e0 = Math.min(TAU - 0.6, Math.max(TAU - gp, pha + (1 - ua) * span));
+            break;
+          }
+          c0 += wOf(id);
+        }
+      }
       let cum = 0, lastH = P.hc * sc;
       for (const id of mem) {
         const w = wOf(id), nd = graph.nodes[id];
         const u = (cum + w / 2) / tot;
-        const gp = P.gap ?? POD_GAP;
-        const phi = gp + (TAU - 2 * gp) * u;
+        const phi = ua <= 0 || ua >= 1 ? gp + span * u
+          : u <= ua ? pha - ((ua - u) / ua) * (pha - s0) : pha + ((u - ua) / (1 - ua)) * (e0 - pha);
         cum += w;
         const { leg, nx, ny } = frameAt(phi, u);
         const rot = Math.atan2(ny, nx);
@@ -2264,6 +2333,12 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     function endpoint(id: number, a: number, b: number, before: boolean): Pt {
       if (id >= a && id <= b && placed[id]) {
         const nd = graph.nodes[id];
+        // (chains made after covering a ring on its stitch leave from the ring's foot, where the
+        // covering ends, not from the top of its last stitch)
+        const pq = podOf[id - a];
+        if (before && pq >= 0 && pod.get(pq)?.c && !pod.get(pq)!.arch && graph.spaces[pq].chains[0] - 1 >= a && podItems.some((it) => it.on >= 0 && chainSpace[it.c1] === pq)) {
+          return podAt(pq, TAU - (pod.get(pq)!.gap ?? POD_GAP), ringR[pq]);
+        }
         // a join sits between the last and first stitch: the arc runs on to the stitch joined into
         if (role[id] === 'join' && !before) {
           const a0 = nd.into[0];
