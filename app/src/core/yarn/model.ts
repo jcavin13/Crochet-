@@ -9,6 +9,7 @@
  * Mirrored in lab/src/crolab/yarn.py; the two are pinned together by spec/yarn_golden.json.
  */
 import defaultsJson from '@spec/yarn_defaults.json';
+import stitchesJson from '@spec/stitches.json';
 import type { Node, StitchType } from '../graph';
 import { stitchParam, type ParamSet } from '../params';
 
@@ -48,8 +49,14 @@ export interface Parts {
 /** The fields of a graph node the model reads (a synthetic node works too). */
 export type NodeLike = Pick<Node, 'type' | 'into'> & Partial<Pick<Node, 'loop' | 'tag' | 'legs' | 'loops' | 'chains' | 'role' | 'countsAs'>>;
 
-const SIMPLE = new Set(['ch', 'slst', 'sc', 'hdc', 'dc', 'tr', 'dtr']);
-const TOGGABLE = new Set(['sc', 'hdc', 'dc', 'tr', 'dtr']);
+/**
+ * Simple stitches: every type of yarn_defaults.json with plain (a, b, events) coefficients — ch, sl
+ * st and the sc … qtr family (puff, popcorn and picot are composed). Tall stitches added to the
+ * shared tables (stitches.json, stitch_params.json, yarn_defaults.json) are picked up from there.
+ */
+const SIMPLE = new Set(Object.entries(yarnDefaults.stitches).filter(([, d]) => d.compose === undefined && d.per === undefined).map(([t]) => t));
+/** Stitches that can be worked N together (decreases, clusters): the simple ones except ch and sl st. */
+const TOGGABLE = new Set([...SIMPLE].filter((t) => t !== 'ch' && t !== 'slst'));
 
 function def(type: string): StitchDef {
   const d = yarnDefaults.stitches[type];
@@ -138,5 +145,12 @@ export function diameterFor(category: string, metersPer100g?: number): number {
   return c.diameter_mm * Math.sqrt(c.m_per_100g / metersPer100g);
 }
 
-/** Typical CYC tch length (chains) of a stitch, for swatch foundation / turning chains (stitches.json). */
-export const TCH: Record<string, number> = { slst: 1, sc: 1, hdc: 2, dc: 3, tr: 4, dtr: 5, puff: 2, popcorn: 3 };
+/**
+ * Typical CYC tch length (chains) of a stitch, for swatch foundation / turning chains: `tch` of every
+ * stitch-counting type in stitches.json (sc 1 … dtr 5, trtr 6, qtr 7, puff 2, popcorn 3); a row of
+ * slip stitches turns with 1 chain.
+ */
+export const TCH: Record<string, number> = {
+  slst: 1,
+  ...Object.fromEntries((stitchesJson as unknown as { types: { id: string; tch: number; counts: boolean }[] }).types.filter((t) => t.counts).map((t) => [t.id, t.tch])),
+};

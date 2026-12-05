@@ -201,3 +201,11 @@
   .bk-page .ui-select, .bk-layer__opts .ui-select { min-height: var(--tap); }
   .bk-page summary:not(.bk-step__head), .bk-page .bk-section > summary { padding-block: 11px; cursor: pointer; }
 }
+
+/* B1: techniques given as written instructions only (not charted or checked) */
+.bk-written { border: 1px dashed var(--warning); border-radius: var(--radius); padding: var(--s-2) var(--s-3); background: var(--warning-soft); color: var(--ink); }
+.bk-written summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 4px var(--s-2); align-items: center; }
+.bk-written p, .bk-written ul, .bk-written ol { margin: var(--s-2) 0 0; }
+.bk-written ul, .bk-written__how { padding-left: 1.2em; display: grid; gap: 4px; }
+.bk-written__round code { white-space: normal; overflow-wrap: anywhere; font-size: 0.8rem; }
+.bk-written .ui-badge { white-space: normal; height: auto; line-height: 1.3; padding-block: 2px; }

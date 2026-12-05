@@ -20,9 +20,11 @@ import {
 } from './motifkit';
 
 import { MANDALA_MOTIFS } from './mandala/rounds';
-import { VINTAGE_MOTIFS, VINTAGE_ORDER } from './vintage/layers';
+import { VINTAGE_MOTIFS, VINTAGE_ORDER as VINTAGE_BASE } from './vintage/layers';
+import { EARLIER_MOTIFS } from './vintage/earlier';
 
-export { VINTAGE_ORDER };
+/** The vintage layers in the order the designer offers them (the 3.13 ones: leaves, layered petals, picot join). */
+export const VINTAGE_ORDER = [...VINTAGE_BASE, 'leaves', 'rose', 'picotjoin'] as const;
 
 export { anchorOps, bandOps, spaceSlots, spread } from './motifkit';
 export type { Candidate, Motif, MotifCtx } from './motifkit';
@@ -316,13 +318,15 @@ export const MOTIFS: Record<MotifId, Motif> = {
   ...MANDALA_MOTIFS,
   // vintage layers mined from the 1847–1915 corpus (not drawn by the standard sampler)
   ...VINTAGE_MOTIFS,
+  // layers worked into earlier rounds, picots and the other side of chains (notation 3.13)
+  ...EARLIER_MOTIFS,
 };
 export const MOTIF_ORDER: MotifId[] = [
-  'centre', 'solid', 'accent', 'spokes', 'mesh', 'arches', 'clusters', 'puffs', 'vstitch', 'shells', 'petals', 'fans', 'filler', 'picot',
+  'centre', 'solid', 'accent', 'spikes', 'spokes', 'mesh', 'arches', 'clusters', 'puffs', 'vstitch', 'shells', 'petals', 'fans', 'filler', 'picot',
 ];
 
 /** Plain info (no functions besides formatters) for the UI. */
 export function motifInfo(id: MotifId): MotifInfo {
-  const { candidates: _c, span: _s, flatEntries: _f, ...info } = MOTIFS[id];
+  const { candidates: _c, span: _s, flatEntries: _f, predict: _p, looseOk: _l, ...info } = MOTIFS[id];
   return info;
 }

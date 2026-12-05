@@ -13,6 +13,8 @@
     "dc":   {"a": 2, "b": 3,   "events": 5, "why": "post in two stages: working loop 2 strands over the full height, the wrap 2 strands over half; yo, insert, pull up, 2 × pull through 2"},
     "tr":   {"a": 2, "b": 3.3333333333333335, "events": 7, "why": "k = 2 wraps: b = 2 + 2k/(k+1); events = 3 + 2k"},
     "dtr":  {"a": 2, "b": 3.5, "events": 9, "why": "k = 3 wraps: b = 2 + 2k/(k+1); events = 3 + 2k"},
+    "trtr": {"a": 2, "b": 3.6, "events": 11, "why": "k = 4 wraps: b = 2 + 2k/(k+1); events = 3 + 2k (the same structural rule as tr and dtr; nominal, no swatch measured)"},
+    "qtr":  {"a": 2, "b": 3.6666666666666665, "events": 13, "why": "k = 5 wraps: b = 2 + 2k/(k+1); events = 3 + 2k (the same structural rule as tr and dtr; nominal, no swatch measured)"},
     "puff": {"a": 2, "b_per": 3, "events": 1, "events_per": 3, "per": "loops", "per_default": 3,
              "why": "per loop: yo, insert, pull up (an hdc leg without its finishing pull-through: 3 height strands, 3 turns); then one closing pull-through and the top loop"},
     "popcorn": {"compose": "dc", "per": "legs", "per_default": 5, "a": 1, "b": 0, "events": 1,

@@ -21,7 +21,12 @@ from __future__ import annotations
 import json
 from typing import Sequence
 
-STITCH_TCH = {"sc": 1, "hdc": 2, "dc": 3, "tr": 4, "dtr": 5, "slst": 0}
+from . import SPEC_DIR
+
+# Turning-chain height of each basic stitch (sc 1 … dtr 5, trtr 6, qtr 7; sl st 0), read from
+# spec/stitches.json — the same table the app's compiler uses (notation.md 3.4).
+STITCH_TCH = {t["id"]: t["tch"] for t in json.loads((SPEC_DIR / "stitches.json").read_text())["types"]
+              if t["id"] not in ("ch", "puff", "popcorn", "picot")}
 
 
 class PatternBuilder:

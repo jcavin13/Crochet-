@@ -1,4 +1,4 @@
-# Crochet notation (`.cro`) — grammar and semantics, v0.1 (+ border extension 3.9, colour changes 3.10, declared shape 3.11, multi-piece patterns 3.12, earlier rounds, picots and single chains as targets 3.13)
+# Crochet notation (`.cro`) — grammar and semantics, v0.1 (+ border extension 3.9, colour changes 3.10, declared shape 3.11, multi-piece patterns 3.12, earlier rounds, picots and single chains as targets 3.13, between two stitches and stitches of the same round 3.13)
 
 This is the text notation the editor, corpus and fixtures use. It is deliberately close to how
 patterns are written in English (US terms by default) but is strict enough to compile
@@ -140,7 +140,7 @@ The machine-readable vocabulary is `stitches.json`. Canonical (US) names and wha
 |---|---|
 | `ch N` | N chain nodes (`type: "ch"`), no anchors |
 | `sl st` (`slst`, `ss`) | `slst` node, 1 anchor |
-| `sc`, `hdc`, `dc`, `tr`, `dtr` | one node of that type, 1 anchor |
+| `sc`, `hdc`, `dc`, `tr`, `dtr`, `trtr` (`ttr`), `qtr` (`quadtr`) | one node of that type, 1 anchor (`trtr`: triple treble, yarn over 4 times; `qtr`: quadruple treble, 5 times; their heights in `stitches.json` / `stitch_params.json` are nominal extrapolations, not measurements) |
 | `inc` (also `sc inc`), `hdc inc`, `dc inc`, `tr inc` | 2 stitches into the same target; nodes share `group {kind:"inc"}` |
 | `dec`, `invdec` | `sc2tog` |
 | `<st>Ntog` e.g. `sc2tog`, `dc3tog`, `tr2tog` | ONE node of the base type with N anchors (one per leg). Default target: the next N stitches. With an explicit single place (`dc3tog in next st`) all N legs go into that one place. |
@@ -154,7 +154,7 @@ The machine-readable vocabulary is `stitches.json`. Canonical (US) names and wha
 | `sc flo`, `flo sc`, `sc in blo of next st` | base node with `loop: "flo"` / `"blo"` |
 
 **UK terms.** With `terms: UK`, names are translated before anything else:
-`dc→sc`, `htr→hdc`, `tr→dc`, `dtr→tr`, `trtr`/`ttr→dtr`, `ss→sl st`, `miss→sk`, and likewise inside
+`dc→sc`, `htr→hdc`, `tr→dc`, `dtr→tr`, `trtr`/`ttr→dtr`, `qtr`/`quadtr→trtr`, `quintr→qtr`, `ss→sl st`, `miss→sk`, and likewise inside
 compound names (`tr3tog`→`dc3tog`, `fptr`→`fpdc`, `3-tr cl`→`3-dc cl`). The graph always stores US types.
 
 ### 3.2 Counts and targets
@@ -237,7 +237,7 @@ Spaces are first-class graph entities (`graph.spaces`).
     `Rnd 1: ch 3 (counts as dc), 15 dc in ring, join.`), the base is the most recent ring. The
     base is stored as the `into` of the top chain.
   * `ch 5 (counts as dc, ch 2)`: the first h chains (h = `tch` height of the stitch in
-    `stitches.json`: sc 1, hdc 2, dc 3, tr 4, dtr 5) are the turning chain as above; the remaining
+    `stitches.json`: sc 1, hdc 2, dc 3, tr 4, dtr 5, trtr 6, qtr 7) are the turning chain as above; the remaining
     chains form an ordinary chain space.
   * Without a counts-as note, the turning chain does not count and consumes nothing.
   * A round that opens by skipping a stitch of an earlier round (`sk next st of Rnd 2, ch 3 (counts
@@ -258,6 +258,12 @@ Spaces are first-class graph entities (`graph.spaces`).
     the base of its first loop (3.5). `Rnd 2: *sl st in next st, ch 5, sk next 2 sts* x4, join.
     (4 ch-5 sps)` makes four loops. A slip-stitch round with a single chain run (`ch 1, sl st in
     each st around`) is unchanged: its opening chain is a turning chain.
+  * **A counting chain on a round of slip stitches and chain loops.** When the round just finished
+    left no stitch target (a round of chain loops slip-stitched down, above), a counting turning
+    chain that opens the next round stands on the node the yarn stands on — the join slip stitch of
+    that round, else the round's own last leading slip stitch — instead of being `E_NO_TARGET`:
+    `Rnd 2: *sl st in next st, ch 6, sk next 2 sts* x4, join. (4 ch-6 sps)` then
+    `Rnd 3: ch 4 (counts as dc, ch 1), dc in 3rd ch of next ch-6 sp, …`. Nothing is consumed.
   * A chain item written separately right after a counting turning chain is an ordinary chain:
     `ch 3 (counts as dc), ch 1, …` compiles to the same graph as `ch 4 (counts as dc, ch 1), …`
     (the ch 1 forms a chain space; the turning chain is only the first h chains).
@@ -523,7 +529,13 @@ target     += ( "in" | … ) , [ loopmod , "of" ] , sideof , chainplace , [ roun
 sideof      = ( "other" | "opposite" ) , "side" , "of" ;
 chainplace  = "next" , [ INT ] , "ch" | "each" , "of" , "next" , INT , "ch" | "each" , "ch" , [ "across" ] ;
 skip       += ( "sk" | "skip" | "miss" ) , [ sideof ] , … , [ roundref ] ;   (* sk next st of Rnd 1 *)
-place      += [ ORDINAL ] , "last" , ( picotunit | spaceunit ) ;          (* last picot: this round *)
+place      += [ ORDINAL ] , "last" , ( picotunit | spaceunit | stunit ) ;  (* last picot, last dc: this round *)
+place      += "top" , "of" , [ ORDINAL ] , "last" , stunit ;               (* sl st in top of last dc *)
+stunit      = "st" | "sts" | "stitch" | "stitches" | stname ;
+target     += "between" , between , [ "of" , ( "Rnd" | "Round" | "R" | "Row" ) , INT ] ;
+between     = "next" , "2" , gapunit | ORDINAL , "and" , ORDINAL , gapunit ;  (* consecutive ordinals *)
+gapunit     = "st" | "sts" | "stitch" | "stitches" | stname ;               (* not sl st *)
+unit       += "sl st" ;      (* next sl st [of Rnd N]: a slip stitch as a target, see below *)
 ```
 
 **An earlier round: `… of Rnd N`.** `sc in next st of Rnd 1`, `sc in blo of next st of Rnd 6`,
@@ -618,18 +630,51 @@ sc in next 2 ch, sl st in next 3 ch, …` (the last `sl st`s are on the spine). 
 target list again (`sc in next st`) ends the spine. A chain run closed by a picot at its tip and then
 addressed from the hook is a plain chain, not a chain space.
 
-**Graph.** No new fields: anchors are `{node}` / `{space}` as before, pointing at a node or space of
-an earlier round, at a picot node, or at a chain of a chain space. An anchor more than one round
+**Graph.** Except for the gap below (`between`), no new fields: anchors are `{node}` / `{space}` as
+before, pointing at a node or space of an earlier round, at a picot node, a slip stitch, or a chain of
+a chain space. An anchor more than one round
 back is legal; the validator keeps warning about it (`G_ANCHOR_ROUND`, a warning), since generators
 rarely mean it. `describeNode` adds the round ("sc blo in sc of Rnd 1").
 
-**Not covered.** Between two stitches ("d between 5th and 6th t", "join between 3rd and 4th d":
-the anchor model has no place for the gap between two stitches; a design is in
-`app/src/core/notation/SPEC_NOTES.md`, item 48, deferred), and stitches taller than dtr (trtr = UK quadruple treble: a new stitch
-type in `stitches.json`, `stitch_params.json`, the chart symbols, the yarn model and the lab's
-tables; see `data/corpus/NOTATION_FEEDBACK.md` item 5).
+**Stitches made earlier in this round: `last dc`.** `sc in last dc`, `sl st in top of last dc`,
+`sc in 2nd last st`, `sl st in last sl st`: the stitch of that unit made most recently in this round
+(`st`: any stitch that counts, 3.3; a stitch name: that type, as `next dc` matches; `sl st`: a slip
+stitch). `top of` changes nothing (the anchor is `{node}`, the top of the stitch). The picot idiom
+"ch 3, sl st in top of last dc" reads as written: the chains form a ch-3 sp (a picot written out),
+closed by the slip stitch. Like `last picot`, these move no cursor and take no `of Rnd N`; too few
+is `E_NO_TARGET` ("this round has made only 1 dc so far"). The anchor is into the node's own round,
+so the validator warns (`G_ANCHOR_ROUND`), as for `last picot`.
 
-## 4. Diagnostics
+**A slip stitch as a target: `next sl st`.** In a round that works into a slip stitch (`sc in next sl
+st of Rnd 3`, `sk next sl st`), the slip stitches of the round(s) it works into that can be worked
+into are entries of their target lists, in working order, like picots: the slip stitches that anchor
+outside their own round, are not a join or a ring join and are not a seam. `next sl st` passes over
+everything else, `next st` / `next sp` pass over slip stitches, `each st around` does not include
+them. The anchor is `{node: s}`. They still do not count (3.3); in other rounds the lists are as
+before. At the end of such a round, slip stitches left after the cursor are counted by `W_UNWORKED`.
+
+**Between two stitches: `between next 2 sts`, `between 3rd and 4th dc`.** Vintage patterns join a
+loop or work a stitch into the gap between two stitches ("join between 3rd and 4th d", "d between
+5th and 6th t of 5th round"). `sl st between next 2 sts` is the gap between the next stitch and the
+one after it; `dc between 3rd and 4th sc` passes the next two sc (as `sk 2 sc` would), uses up the
+3rd and leaves the 4th next on the cursor; `first and 2nd` is the gap after the next one. The unit
+is `st` or a stitch name (`between 3rd and 4th dc`: the 3rd and 4th next dc, and the stitch right
+after the 3rd must be that 4th dc). The two stitches must be next to each other in the round worked
+into — a chain space between them is `E_NO_TARGET` ("work into the space"); in a round worked in the
+round, after its last stitch comes its first (the gap at the join); in a row there is none after the
+last (`E_NO_TARGET`). `of Rnd N` works as for any place (3.13); `N rnds below`, a border round
+(3.9) and anything but two consecutive ordinals or `next 2` are `E_SYNTAX`. `same st` afterwards
+means the same gap.
+
+**Graph.** A gap is a node anchor with one more field: `{node: a, between: b}` — a and b are the two
+stitches, a the one that comes first in their round's working order and b the stitch after it (at
+the join, a is the round's last stitch and b its first). `node` stays a real stitch, so a consumer
+that does not know `between` reads the anchor as the top of stitch a, one half-stitch off. `between`
+and `part` never come together; the validator checks that b is the counting node right after a in
+the same round (`G_ANCHOR_PART`). Places, cursors and counting are otherwise unchanged.
+`describeNode` says "sl st between dc and dc".
+
+## 4. Diagnostics## 4. Diagnostics
 
 Every diagnostic has `severity` (`error` | `warning` | `info`), `code`, `message`, and a source
 span `{line, col, endLine, endCol}` (1-based, columns in UTF-16 code units, end exclusive), plus
@@ -685,7 +730,6 @@ These refine the sections above (full list: `app/src/core/notation/SPEC_NOTES.md
 ## 5. Out of scope for v0.1
 
 Carrying several yarns at once (tapestry crochet, fair isle) and where a colour is joined or
-fastened off (a change is recorded per node, 3.10), working between two stitches (3.13 covers
-earlier rounds, spikes, picots, single chains, the other side of earlier chains, and picots or loops
-made earlier in the same round), joining motifs other than on whole sides of their last round (3.12), short rows, Tunisian crochet, beads, stitches taller than dtr. The graph format
+fastened off (a change is recorded per node, 3.10), joining motifs other than on whole sides of
+their last round (3.12), short rows, Tunisian crochet, beads, stitches taller than qtr. The graph format
 has room for most of these (`into` may point at any node) but the notation does not express them yet.

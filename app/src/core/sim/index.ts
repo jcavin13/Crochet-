@@ -37,7 +37,7 @@ export type { TableOptions } from './table';
 export { createSim, FAST_TOLERANCES, AUTO_REFERENCE_MAX_NODES, PROJECT_MAX_NODES, referenceUsable } from './sim';
 export type { FlatBlockSummary } from './sim';
 export {
-  referenceEmbedding, selectPins, pinTargets, embeddingIssues, boundaryNodes, outerRoundNodes, repeatStructure, travelNodes,
+  referenceEmbedding, selectPins, pinTargets, pinRound, embeddingIssues, boundaryNodes, outerRoundNodes, repeatStructure, travelNodes,
   blockingConfig, PIN_MODES,
 } from './embedding';
 export type { Embedding, Pins, PinMode, BlockingConfig } from './embedding';

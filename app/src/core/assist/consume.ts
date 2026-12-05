@@ -20,6 +20,8 @@ function placeUse(it: Place): Use | null {
     }
     case 'same': case 'first': case 'topOf': case 'ring': return ZERO;
     case 'each': case 'fromHook': case 'nth': case 'last': return null;
+    // "between 3rd and 4th sts" uses up the first three (notation.md 3.13)
+    case 'between': return { st: it.n, sp: 0 };
   }
 }
 

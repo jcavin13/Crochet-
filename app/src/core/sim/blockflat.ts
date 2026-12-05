@@ -11,10 +11,10 @@
 import { simConfig as defaultConfig, type SimConfig } from '../params';
 import { Lbfgs, now as clock, springEnergy, type SpringSet } from './lbfgs';
 import { COURSE, WALE, countsAsStitch, type Network } from './network';
-import { blockingConfig, pinTargets, referenceEmbedding, segCross, selectPins, travelNodes, type Embedding, type PinMode, type Pins } from './embedding';
+import { blockingConfig, pinRound, pinTargets, referenceEmbedding, segCross, selectPins, travelNodes, type Embedding, type PinMode, type Pins } from './embedding';
 
 export type FlatVerdict = 'blocks flat' | 'firm pinning' | 'will not block flat';
-export type FlatReason = '' | 'ruffle' | 'folds' | 'stretch' | 'cup';
+export type FlatReason = '' | 'ruffle' | 'folds' | 'stretch' | 'cup' | 'full';
 
 export interface RoundStrain {
   round: number;
@@ -28,7 +28,7 @@ export interface RoundStrain {
   judged: boolean;
 }
 
-export interface FlatSolve { s: number; compression: number; stretch: number; iters: number; converged: boolean; ms: number }
+export interface FlatSolve { s: number; compression: number; stretch: number; iters: number; converged: boolean; ms: number; pull: number }
 
 export interface FlatBlockResult {
   verdict: FlatVerdict;
@@ -252,7 +252,16 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
   };
 
   const solves: SolveRec[] = [];
-  const tol = bc.compression_tol, sLo = bc.s_min, sHi = bc.s_max;
+  // the floor of the pin-out size: s_min of the pinned round's flat size by the count rule (v0.4.1
+  // fit.rho, from what its stitches are worked into), never above s_min of its drawn size — a lace
+  // edge drawn at the v0.3 radius comes taut below 0.85 of it (physics.md §7.3)
+  const pr = emb.kind === 'circle' ? pinRound(net, emb) : -1;
+  const edge = emb.radii.get(pr);
+  const floor = edge && edge.drawn > 0 && edge.fit > 0 ? Math.min(1, edge.fit / edge.drawn) : 1;
+  const tol = bc.compression_tol, sLo = bc.s_min * floor, sHi = bc.s_max;
+  // fullness inside an edge the count rule calls flat is pressed out at the natural size, not pulled
+  // out by stretching the whole piece (§7.3): within t2, a judged round other than the pinned one
+  const absorbs = (r: SolveRec) => !!edge && !edge.full && r.compression[0] <= bc.t2 && r.compression[1] !== pr;
   let cur: { s: number; opt: Lbfgs; t: number; then: (r: SolveRec) => void } | null = null;
   let finished: FlatBlockResult | null = null;
   // the planned number of solves (for progress): 2 + search steps
@@ -334,7 +343,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
     r1 = rec;
     findNatural(() => {
       const nat = natural!;
-      if (nat.compression[0] <= tol) { best = nat; finalize(); return; }
+      if (nat.compression[0] <= tol || absorbs(nat)) { best = nat; finalize(); return; }
       if (nat.s >= sHi) { best = null; finalize(); return; }
       startSolve(sHi, nat.Y, nat.s, (rhi) => {
         if (rhi.compression[0] > tol) { best = null; finalize(); } else bisect(nat.s, rhi, bc.search_steps);
@@ -361,13 +370,20 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
       message = `${lab(wr)} stays ${pct(comp)} % too full even when pinned out ${pct(sHi - 1)} % larger: it would ruffle.`;
     } else {
       const [st, wr] = shown.stretch;
+      const [comp, cr] = shown.compression;
       const edge = shown.s - 1;
       if (edge >= st) { needed = Math.max(0, edge); needRound = r1!.compression[1]; } else { needed = st; needRound = wr; }
+      // fullness pressed out at the natural size is blocking work too
+      const pressed = comp > tol && comp > needed;
+      if (pressed) { needed = comp; needRound = cr; }
       if (folds.length) {
         let fr = folds[0];
         for (const r of folds) { const [k, m] = cross.get(r)!, [k0, m0] = cross.get(fr)!; if (k / m > k0 / m0) fr = r; }
         verdict = 'will not block flat'; reason = 'folds';
         message = `${lab(fr)} folds over itself even when pinned out: it would ruffle.`;
+      } else if (pressed && needed > bc.t1) {
+        verdict = 'firm pinning'; reason = 'full';
+        message = `Blocks flat with firm pinning: ${lab(needRound)} is ${pct(needed)} % too full — pinned at its natural size, the fullness is pressed out.`;
       } else if (needed > bc.t2) {
         verdict = 'will not block flat';
         reason = edge >= st ? 'stretch' : 'cup';
@@ -392,7 +408,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
       positions,
       pins: nodes.map((node, k) => ({ node, x: c[0] + (T[2 * k] - c[0]) * s, y: c[1] + (T[2 * k + 1] - c[1]) * s })),
       pinMode: mode, repeats: pins.repeats, symmetric: pins.symmetric, valleys: pins.valleys,
-      solves: solves.map((r) => ({ s: r.s, compression: r.compression[0], stretch: r.stretch[0], iters: r.iters, converged: r.converged, ms: r.ms })),
+      solves: solves.map((r) => ({ s: r.s, compression: r.compression[0], stretch: r.stretch[0], iters: r.iters, converged: r.converged, ms: r.ms, pull: r.pull })),
       converged: shown.converged, ms: clock() - t0, crossings: cross, embedding: emb,
     };
   }

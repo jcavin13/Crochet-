@@ -449,7 +449,7 @@ export function designBlanket(spec: BlanketSpec, params?: ParamSet, opts: Design
     swatch = s.pattern;
     if (compiled === 'none' && swatch) compiled = 'swatch';
     if (!pattern && singleNodes > limit) {
-      warnings.push(`This blanket has about ${nodes.toLocaleString('en')} stitches and chains — over the ${limit.toLocaleString('en')}-node limit for compiling a pattern. Counts, size and yarn are computed exactly from the pattern's structure; the chart, 3D view and checks use a ${swatchKeys ? 'small swatch' : 'swatch'}.`);
+      warnings.push(`This blanket has about ${nodes.toLocaleString('en')} stitches and chains — more than the ${limit.toLocaleString('en')} the app builds stitch by stitch. Still exact: size, stitch counts, yarn per colour and the written pattern. The chart, 3D view and checks use a ${swatchKeys ? 'small swatch' : 'swatch'} of the same stitch pattern and border; count rows and repeats with the tally counter.`);
     }
     for (const d of [...diagnostics.full, ...diagnostics.swatch]) if (d.severity !== 'info') warnings.push(`Pattern check: ${d.message}`);
   }

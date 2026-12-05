@@ -208,9 +208,15 @@ export interface EmitResult {
 
 /** A definition name from a title: letters, digits and spaces only (no "of", commas or colons). */
 function defName(title: string, used: Set<string>): string {
-  let base = title.replace(/\(sample\)/gi, '').replace(/[^A-Za-z0-9 ]+/g, ' ').replace(/\b(of|to|and|side|point|at|with|joining|colours?|colors?|easing|it)\b/gi, ' ').replace(/\s+/g, ' ').trim();
+  let base = title.replace(/\(sample\)/gi, '')
+    // "Small square to fit the octagon" → "Small square for octagon" (not "Small square fit the", M6)
+    .replace(/\bto fit(?:\s+(?:the|a|an))?\b/gi, ' for ')
+    .replace(/[^A-Za-z0-9 ]+/g, ' ').replace(/\b(of|to|and|side|point|at|with|joining|colours?|colors?|easing|it)\b/gi, ' ').replace(/\s+/g, ' ').trim();
   if (!base) base = 'Motif';
-  base = base.split(' ').slice(0, 4).join(' ');
+  const words = base.split(' ').slice(0, 4);
+  // never end a name on a filler word ("… the", "… for")
+  while (words.length > 1 && /^(the|a|an|for|fit|in|on|by|from|into|as)$/i.test(words[words.length - 1])) words.pop();
+  base = words.join(' ');
   base = base[0].toUpperCase() + base.slice(1);
   if (/^(make|piece|seam|assembly|border|motif)$/i.test(base) || /^motif \d/i.test(base)) base = `${base} design`;
   let n = base, i = 2;
@@ -471,7 +477,7 @@ export function emitProject(plan: LayoutPlan, opts: EmitOptions = {}): EmitResul
     });
   }
   for (const [why, cis] of words) {
-    fallbacks.push({ what: `${cis.length} join${cis.length === 1 ? '' : 's'} in words (not checked)`, why, slots: [...new Set(cis.flatMap((i) => [contacts[i].a, contacts[i].b]))] });
+    fallbacks.push({ what: `${cis.length} join${cis.length === 1 ? '' : 's'} in words`, why, slots: [...new Set(cis.flatMap((i) => [contacts[i].a, contacts[i].b]))] });
     for (const i of cis) joins.push({ contact: i, a: contacts[i].a, b: contacts[i].b, sideA: -1, sideB: -1, kind: 'words', why });
   }
   // places: the motif's centre as drawn (join allowance included), rotation clockwise

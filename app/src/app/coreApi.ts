@@ -18,7 +18,7 @@ export type Diagnostic = {
   round?: number;
 };
 
-export type StitchType = 'ch' | 'slst' | 'sc' | 'hdc' | 'dc' | 'tr' | 'dtr' | 'puff' | 'popcorn' | 'picot';
+export type StitchType = 'ch' | 'slst' | 'sc' | 'hdc' | 'dc' | 'tr' | 'dtr' | 'trtr' | 'qtr' | 'puff' | 'popcorn' | 'picot';
 export type Anchor = { node: number } | { space: number };
 export type GraphNode = {
   id: number; type: StitchType; round: number; into: Anchor[];

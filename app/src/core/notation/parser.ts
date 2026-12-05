@@ -316,7 +316,7 @@ interface Ctx {
 }
 
 const SEPS = new Set([',', ';', '.']);
-const PREPS = new Set(['in', 'into', 'around', 'on', 'over']);
+const PREPS = new Set(['in', 'into', 'around', 'on', 'over', 'between']);
 const SPACE_WORDS = new Set(['sp', 'sps', 'space', 'spaces', 'lp', 'lps', 'loop', 'loops']);
 const ST_WORDS = new Set(['st', 'sts', 'stitch', 'stitches']);
 const CH_WORDS = new Set(['ch', 'chs', 'chain', 'chains']);
@@ -1139,6 +1139,8 @@ class RoundParser {
     const start = this.i;
     const prep = this.peek()!.low as Target['prep'];
     this.i++;
+    // "sl st between next 2 sts", "dc between 3rd and 4th sc" (notation.md 3.13)
+    if (prep === 'between') return this.parseBetween(start);
     let loop = this.tryLoopMod();
     if (loop && this.isWord(this.peek(), 'of')) this.i++;
     if (this.isWord(this.peek(), 'post')) {
@@ -1206,9 +1208,62 @@ class RoundParser {
     return false;
   }
 
-  /** `last picot` / `2nd last ch-5 sp` without "of it": a picot or chain space of this round (3.13). */
+  /**
+   * `last picot` / `2nd last ch-5 sp` / `last dc` / `2nd last st` without "of it": a picot, chain
+   * space or stitch made earlier in this round (3.13).
+   */
   private lastHere(p: Extract<Place, { kind: 'last' }>): boolean {
-    return (p.unit.kind === 'picot' || p.unit.kind === 'space') && !this.isWord(this.peek(), 'of');
+    return lastUnitHere(p.unit) && !this.isWord(this.peek(), 'of');
+  }
+
+  /**
+   * After "between": `next 2 sts` / `3rd and 4th dc` [of Rnd N] — the gap between two stitches of
+   * the round worked into (notation.md 3.13). The cursor is just after "between".
+   */
+  private parseBetween(start: number): Target {
+    const t = this.peek();
+    let n: number;
+    let form: 'next' | 'ord';
+    const ordAt = (k: number): number | undefined => {
+      const x = this.peek(k);
+      if (x?.kind === 'ordinal') return x.value;
+      return this.isWord(x, 'first') ? 1 : undefined;
+    };
+    if (this.isWord(t, 'next') && this.isInt(this.peek(1))) {
+      if (this.peek(1)!.value !== 2) {
+        this.err('E_SYNTAX', `"between next ${this.peek(1)!.value}" — a gap lies between two stitches; write "between next 2 sts" (or "between 3rd and 4th sts").`, this.spanOf(t!, this.peek(1)!));
+        throw new ParseError();
+      }
+      this.i += 2;
+      n = 1;
+      form = 'next';
+    } else if (ordAt(0) !== undefined && this.isWord(this.peek(1), 'and') && ordAt(2) !== undefined) {
+      const a = ordAt(0)!, b = ordAt(2)!;
+      if (b !== a + 1) {
+        this.err('E_SYNTAX', `"between ${ordinal(a)} and ${ordinal(b)}" — the two stitches must be next to each other, as in "between ${ordinal(a)} and ${ordinal(a + 1)} sts".`, this.spanOf(t!, this.peek(2)!));
+        throw new ParseError();
+      }
+      this.i += 3;
+      n = a;
+      form = 'ord';
+    } else {
+      this.fail('"next 2 sts" or "3rd and 4th sts" after "between"');
+    }
+    const u = this.tryUnit();
+    if (!u || !(u.kind === 'st' || (u.kind === 'stname' && u.type !== 'slst'))) {
+      this.fail('"sts" or a stitch name after "between …", as in "sl st between next 2 sts" or "dc between 3rd and 4th sc"');
+    }
+    const target: Target = { prep: 'between', place: { kind: 'between', n: n!, unit: u!, form: form! }, span: this.spanFrom(start) };
+    const ref = this.tryRoundRef();
+    if (ref) {
+      if (ref.kind === 'below') {
+        this.err('E_SYNTAX', `"between …" cannot go "${ref.n} ${ref.row ? 'rows' : 'rnds'} below" — name the round instead, as in "between next 2 sts of Rnd 1".`, ref.span);
+        throw new ParseError();
+      }
+      target.round = ref;
+    }
+    target.span = this.spanFrom(start);
+    return target;
   }
 
   /** Round words for "of Rnd 2" / "2 rnds below" (notation.md 3.13): true = rows, false = rounds. */
@@ -1342,7 +1397,7 @@ class RoundParser {
       if (this.isWord(this.peek(), 'last')) {
         this.i++;
         const u = this.tryUnit();
-        if (!u || (u.kind !== 'picot' && u.kind !== 'space')) this.fail(`"picot" or "sp" after "${t!.text} last"`);
+        if (!u || !lastUnitHere(u)) this.fail(`"st", "picot", "sp" or a stitch name after "${t!.text} last"`);
         return { kind: 'last', unit: u!, back: ord };
       }
       // "3rd sp of it" (explicit joins, spec/project.md 3)
@@ -1376,6 +1431,12 @@ class RoundParser {
 
   private parseTopOf(): Place {
     const t = this.peek();
+    // "sl st in top of last dc" (a stitch made earlier in this round, notation.md 3.13)
+    if (this.isWord(t, 'last') || (t?.kind === 'ordinal' && this.isWord(this.peek(1), 'last'))) {
+      const p = this.parsePlace(false);
+      if (p.kind !== 'last' || (p.unit.kind !== 'st' && p.unit.kind !== 'stname')) this.fail('a stitch after "top of last", as in "sl st in top of last dc"');
+      return { ...(p as Extract<Place, { kind: 'last' }>), top: true };
+    }
     if (this.isWord(t, 'tch')) { this.i++; return { kind: 'topOf', what: 'tch' }; }
     if (this.isWord(t, 'turning', 'turn') && this.isWord(this.peek(1), 'ch', 'chain')) { this.i += 2; return { kind: 'topOf', what: 'tch' }; }
     if (this.isWord(t, 'beg', 'beginning', 'starting')) {
@@ -1637,4 +1698,9 @@ class RoundParser {
 function ordinal(n: number): string {
   const s = n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th';
   return `${n}${s}`;
+}
+
+/** Units `last …` takes without "of it" (a picot, chain space or stitch of this round, notation.md 3.13). */
+function lastUnitHere(u: Unit): boolean {
+  return u.kind === 'picot' || u.kind === 'space' || u.kind === 'st' || u.kind === 'stname';
 }

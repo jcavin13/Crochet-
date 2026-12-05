@@ -259,3 +259,105 @@ describe('vintage batch 3 (NOTATION_FEEDBACK K1-K5)', () => {
     expect(errs('Rnd 1: mr, 6 sc in ring. (6)\nRnd 2: sc in next st, sl st in last picot.')[0].message).toMatch(/no picots/);
   });
 });
+
+describe('between two stitches (K6): {node: a, between: b}', () => {
+  const ring = 'Rnd 1: ch 4, join to form ring, ch 3 (counts as dc), 15 dc in ring, join. (16)';
+  const st = (p: Pattern, label: string) => nodesOf(p, label).filter((n) => n.type !== 'ch' && n.type !== 'slst' || n.countsAs).map((n) => n.id);
+
+  it('between next 2 sts: uses up the first, the second stays next', () => {
+    const p = ok(`${ring}\nRnd 2: sl st between next 2 sts, ch 3, sc in next st, sc in each st around. (15)`);
+    const r1 = st(p, 'Rnd 1');
+    const r2 = nodesOf(p, 'Rnd 2');
+    expect(r2[0].into).toEqual([{ node: r1[0], between: r1[1] }]);
+    expect(r2.find((n) => n.type === 'sc')!.into).toEqual([{ node: r1[1] }]);
+    expect(describeNode(p.graph, r2[0].id)).toBe('sl st between top of tch and dc');
+  });
+
+  it('between Nth and N+1th <unit>: passes N - 1, wraps round the join, same st is the gap', () => {
+    const p = ok(`${ring}\nRnd 2: *ch 5, sl st between 2nd and 3rd sts* x8. (8 ch-5 sps)`);
+    const r1 = st(p, 'Rnd 1');
+    const sl = nodesOf(p, 'Rnd 2').filter((n) => n.type === 'slst');
+    expect(sl.map((n) => n.into[0])).toEqual([...[1, 3, 5, 7, 9, 11, 13].map((k) => ({ node: r1[k], between: r1[k + 1] })), { node: r1[15], between: r1[0] }]);
+    const q = ok(`${ring}\nRnd 2: dc between 3rd and 4th dc, dc in same st, sc in each st around. (15)`);
+    expect(nodesOf(q, 'Rnd 2')[1].into).toEqual(nodesOf(q, 'Rnd 2')[0].into);
+    expect(nodesOf(q, 'Rnd 2')[0].into).toEqual([{ node: r1[2], between: r1[3] }]);
+  });
+
+  it('of Rnd N, and errors: a space between, a row end, a different stitch, not consecutive, slip stitches, borders', () => {
+    const p = ok(`${ring}\nRnd 2: ch 1, sc in each st around, join. (16)\nRnd 3: *dc between 1st and 2nd sts of Rnd 1, ch 1, sk next st of Rnd 1* x8, join. (8 dc, 8 ch-1 sps)`);
+    const r1 = st(p, 'Rnd 1');
+    expect(nodesOf(p, 'Rnd 3').filter((n) => n.type === 'dc').map((n) => n.into[0])).toEqual([0, 2, 4, 6, 8, 10, 12, 14].map((k) => ({ node: r1[k], between: r1[k + 1] })));
+    expect(errs('Rnd 1: mr, ch 1, (sc, ch 2) in ring x4, join. (4 sc, 4 ch-2 sps)\nRnd 2: sl st between next 2 sts.')[0].message).toMatch(/chain space between them/);
+    expect(errs('Row 1: ch 4, sc in 2nd ch from hook, sc in each ch across. (3)\nRow 2: ch 1, sk 2 sts, sc between next 2 sts.')[0].code).toBe('E_NO_TARGET');
+    expect(errs(`${ring.replace('15 dc in ring', '6 dc in ring, 9 tr in ring')}\nRnd 2: sc between 7th and 8th dc.`)[0].message).toMatch(/is a tr/);
+    expect(errs(`${ring}\nRnd 2: sc between 2nd and 4th sts.`)[0].code).toBe('E_SYNTAX');
+    expect(errs(`${ring}\nRnd 2: sc between next 3 sts.`)[0].code).toBe('E_SYNTAX');
+    expect(errs(`${ring}\nRnd 2: sc between next 2 sl sts.`)[0].code).toBe('E_SYNTAX');
+    expect(errs(`${ring}\nRnd 2: sc between next 2 sts 2 rnds below.`)[0].code).toBe('E_SYNTAX');
+  });
+
+  it('prints back (US and UK) and validates; a wrong between is G_ANCHOR_PART', () => {
+    const text = `${ring}\nRnd 2: *ch 5, sl st between 2nd and 3rd dc* x7, ch 5, sl st between next 2 sts.`;
+    expect(print(parse(text).ast, { terms: 'US' })).toMatch(/sl st between 2nd and 3rd dc\* x7, ch 5, sl st between next 2 sts/);
+    expect(print(parse(text).ast, { terms: 'UK' })).toMatch(/ss between 2nd and 3rd tr\* x7, ch 5, ss between next 2 sts/);
+    const p = ok(text);
+    expect(validateGraph(p.graph).filter((i) => i.code !== 'G_ANCHOR_ROUND')).toEqual([]);
+    const bad = structuredClone(p.graph);
+    const sl = bad.nodes.find((n) => n.round === 1 && n.type === 'slst')!;
+    (sl.into[0] as { between?: number }).between = (sl.into[0] as { node: number }).node + 2;
+    expect(validateGraph(bad).some((i) => i.code === 'G_ANCHOR_PART' && i.severity === 'error')).toBe(true);
+    (sl.into[0] as { part?: string }).part = 'base';
+    expect(validateGraph(bad).some((i) => i.code === 'G_ANCHOR_PART')).toBe(true);
+  });
+});
+
+describe('vintage batch 4 (NOTATION_FEEDBACK L1-L3)', () => {
+  it('L1: next sl st of Rnd N — slip stitches that anchor outside their round, only where named', () => {
+    const base = 'Rnd 1: ch 6, join to form ring, ch 1, 8 sc in ring, join. (8)\nRnd 2: *sc in next st, ch 6, sc in 2nd ch from hook, sc in next 4 ch, sc in next st* x4, join. (28)\nRnd 3: *sc in other side of next 5 ch, sl st in other side of next ch, sk next st, sc in next 5 sts, sc in next st* x4. (44)';
+    const r = compilePattern(`${base}\nRnd 4: *ch 5, sc in next sl st of Rnd 3* x4, join.`);
+    expect(r.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+    const tips = nodesOf(r.pattern!, 'Rnd 3').filter((n) => n.type === 'slst').map((n) => n.id);
+    expect(nodesOf(r.pattern!, 'Rnd 4').filter((n) => n.type === 'sc').map((n) => n.into)).toEqual(tips.map((id) => [{ node: id }]));
+    // a round that does not name the unit sees the list as before
+    const q = ok(`${base}\nRnd 4: sc in each st around. (44)`);
+    expect(nodesOf(q, 'Rnd 4').every((n) => q.graph.nodes[(n.into[0] as { node: number }).node].type === 'sc')).toBe(true);
+    // a join is not a target
+    expect(errs('Rnd 1: mr, 6 sc in ring, join. (6)\nRnd 2: sc in next sl st.')[0].code).toBe('E_NO_TARGET');
+    expect(print(parse(`${base}\nRnd 4: *ch 5, sc in next sl st of Rnd 3* x4, join.`).ast, { terms: 'UK' })).toMatch(/dc in next ss of Rnd 3/);
+  });
+
+  it('L2: last dc / top of last dc / 2nd last st, this round only', () => {
+    const p = ok('Rnd 1: ch 6, join to form ring, ch 1, 8 sc in ring, join. (8)\nRnd 2: *dc in next st, ch-5 picot, ch-5 picot, ch-5 picot, sc in last dc, ch 3* x8, join. (8 dc, 8 sc)\nRnd 3: *dc in next ch-3 sp, ch 3, sl st in top of last dc, ch 2* x8, join.');
+    const r2 = nodesOf(p, 'Rnd 2');
+    const dc2 = r2.filter((n) => n.type === 'dc');
+    expect(r2.filter((n) => n.type === 'sc').map((n) => n.into)).toEqual(dc2.map((n) => [{ node: n.id }]));
+    const r3 = nodesOf(p, 'Rnd 3');
+    const dc3 = r3.filter((n) => n.type === 'dc');
+    expect(r3.filter((n) => n.type === 'slst').slice(0, -1).map((n) => n.into)).toEqual(dc3.map((n) => [{ node: n.id }]));
+    expect(ok('Rnd 1: mr, 6 sc in ring. (6)\nRnd 2: sc in next st, dc in next st, sl st in 2nd last st, sc in next 4 sts. (6)').graph.nodes[8].into).toEqual([{ node: 6 }]);
+    expect(errs('Rnd 1: mr, 6 sc in ring. (6)\nRnd 2: sc in next st, sl st in last dc.')[0].message).toMatch(/no dcs so far/);
+    const out = print(parse('Rnd 1: mr, 6 sc in ring. (6)\nRnd 2: dc in next st, ch 3, sl st in top of last dc, sc in last dc.').ast, { terms: 'UK' });
+    expect(out).toMatch(/ss in top of last tr, dc in last tr/);
+  });
+
+  it('L3: a counting chain on a round of only slip stitches and loops stands on its join', () => {
+    const p = ok('Rnd 1: ch 6, join to form ring, ch 1, 12 sc in ring, join. (12)\nRnd 2: *sl st in next st, ch 6, sk next 2 sts* x4, join. (4 ch-6 sps)\nRnd 3: ch 4 (counts as dc, ch 1), dc in 3rd ch of next ch-6 sp, *ch 1, dc in 5th ch of same sp, ch 1, dc in 1st ch of next ch-6 sp, ch 1, dc in 3rd ch of same sp* x3, ch 1, dc in 5th ch of same sp, ch 1, join. (12 dc)');
+    const join2 = nodesOf(p, 'Rnd 2').at(-1)!;
+    expect(nodesOf(p, 'Rnd 3').find((n) => n.countsAs)!.into).toEqual([{ node: join2.id }]);
+  });
+});
+
+describe('trtr and qtr (NOTATION_FEEDBACK item 5)', () => {
+  it('US names, UK names, turning-chain heights, decreases and clusters', () => {
+    const us = ok('Rnd 1: mr, ch 6 (counts as trtr), 11 trtr in ring, join. (12)\nRnd 2: ch 7 (counts as qtr), qtr in same st, 2 qtr in each st around, join. (24 qtr)\nRnd 3: *trtr2tog, 3-qtr cl in next st* x8, join.');
+    expect(nodesOf(us, 'Rnd 1').filter((n) => n.role === 'tch').length).toBe(6);
+    expect(nodesOf(us, 'Rnd 2').filter((n) => n.role === 'tch').length).toBe(7);
+    const r3 = nodesOf(us, 'Rnd 3');
+    expect(r3.filter((n) => n.type === 'trtr').every((n) => n.into.length === 2)).toBe(true);
+    expect(r3.filter((n) => n.type === 'qtr').every((n) => n.tag === 'cluster' && n.into.length === 3)).toBe(true);
+    const uk = ok('terms: UK\nRnd 1: mr, ch 6 (counts as qtr), 11 qtr in ring, join. (12)\nRnd 2: *quintr in next st, trtr in next st* x6, join.');
+    expect(nodesOf(uk, 'Rnd 1').filter((n) => n.type === 'trtr').length).toBe(11);
+    expect(nodesOf(uk, 'Rnd 2').map((n) => n.type).slice(0, 2)).toEqual(['qtr', 'dtr']);
+    expect(print(parse('Rnd 1: mr, 6 trtr in ring, 6 qtr in ring.').ast, { terms: 'UK' })).toMatch(/6 qtr in ring, 6 quintr in ring/);
+  });
+});

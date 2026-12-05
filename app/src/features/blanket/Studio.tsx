@@ -11,7 +11,7 @@ import { ChartView } from '@/features/chart/ChartView';
 import { YarnPanel } from '@/features/yarn/YarnPanel';
 import { estimateYarnFromCounts, resolveYarn, yarnAmount, type YarnEstimate } from '@/core/yarn';
 import {
-  BLANKET_SIZES, BORDERS, BORDER_PRESETS, MOTIF_JOINS, MOTIF_LAYOUTS, NOT_EXPRESSIBLE, PALETTES, ROUND_STYLES, ROUND_STYLE_BY_ID,
+  BLANKET_SIZES, BORDERS, BORDER_PRESETS, MOTIF_JOINS, MOTIF_LAYOUTS, NOT_EXPRESSIBLE, crabStitchRound, PALETTES, ROUND_STYLES, ROUND_STYLE_BY_ID,
   ROW_END_RULES, SIZE_NOTE, STITCH_BY_ID, STITCH_PATTERNS, STRIPE_KINDS, KEYS, blanketParamSets, bordersFor, planStripes,
   randomBlanket, ruleText, surpriseStripes, type BlanketDesign, type BlanketSpec, type BorderKind, type CornerStyle, type StripePlan,
 } from '@/core/blanket';
@@ -28,8 +28,17 @@ import type { RegionReport } from '@/core/sim';
 
 const SimView = lazy(() => import('@/features/sim/SimView').then((m) => ({ default: m.SimView })));
 
-/** Over this many nodes the counter (which compiles on this device) is not offered. */
-const COUNTER_MAX = 20000;
+/**
+ * Over this many nodes the stitch-by-stitch counter (which compiles the pattern on this device) is
+ * not offered: the compiler's own cap. Measured 2026-12-05 on a phone viewport with the CPU slowed
+ * 4× (dev build, issue B3): compiling 20 k / 35 k / 49 k nodes took 0.14 / 0.19 / 0.35 s; opening
+ * the counter 1.9 / 2.7 / 1.3 s warm (3–5.6 s cold); a tap 0.43 / 0.53 / 0.45 s (0.17 s for a
+ * small doily) — no worse at 49 k than at the old 20 k limit.
+ */
+const COUNTER_MAX = 50_000;
+
+/** What can still be done with a blanket too big for the stitch-by-stitch counter. */
+const TOO_BIG_TEXT = `Over ${COUNTER_MAX.toLocaleString('en')} stitches and chains, the stitch-by-stitch counter is not offered (it builds the whole pattern on this device). Size, counts, yarn and the written pattern stay exact; count rows and repeats with the tally counter, and use the swatch chart for the stitch pattern and the corners.`;
 
 export function Studio({ state, setState }: { state: BlanketState; setState: (s: BlanketState) => void }) {
   const spec = state.spec;
@@ -157,7 +166,7 @@ function useSaveOpen(design?: BlanketDesign) {
   const openCounter = () => {
     if (!design) return;
     if (tooBig) {
-      toast(`This blanket is too big for the stitch-by-stitch counter (it compiles the whole pattern on this device). Use the tally counter for rows and repeats.`, { action: { label: 'Tally', onClick: () => navigate('/counter/tally') }, ms: 6000 });
+      toast(TOO_BIG_TEXT, { action: { label: 'Tally', onClick: () => navigate('/counter/tally') }, ms: 8000 });
       return;
     }
     navigate(patternHref('counter', ensureSaved()));
@@ -329,10 +338,7 @@ function BodyStep({ spec, edit, design }: { spec: BlanketSpec; edit: Edit; desig
           )}
         </div>
       )}
-      <details className="small muted">
-        <summary>Not expressible yet</summary>
-        {NOT_EXPRESSIBLE.map((x) => <p key={x.name}><b>{x.name}.</b> {x.why}</p>)}
-      </details>
+      <WrittenOnly item={NOT_EXPRESSIBLE.find((x) => x.id === 'c2c')!} />
     </div>
   );
 }
@@ -584,6 +590,7 @@ function BorderStep({ spec, edit, design }: { spec: BlanketSpec; edit: Edit; des
           <div className="bk-chips">
             {BORDERS.map((d) => <button key={d.kind} type="button" className="bk-chip" onClick={() => setBorder({ layers: addLayer(b.layers, d.kind as BorderKind, keys[0]) })}>{d.name}</button>)}
           </div>
+          <WrittenOnly item={NOT_EXPRESSIBLE.find((x) => x.id === 'crab')!} round={design ? crabStitchRound([...design.lines].reverse().find((l) => l.section === 'border' || l.section === 'edge')) : undefined} />
           {design && (
             <div className="bk-checks">
               <div className="bk-checks__row">
@@ -734,7 +741,9 @@ function Results({ design, spec, state, patch, edit, pending, openCounter }: {
         </>}
         <div className="row bk-open">
           <Button size="sm" icon="counter" onClick={openCounter}>Count it</Button>
-          <span className="small muted">{design.compiled !== 'full' || design.counts.nodes > COUNTER_MAX ? 'Too big for the stitch-by-stitch counter (it compiles the whole pattern on this device): use the tally counter for rows and repeats.' : 'Opens the stitch-by-stitch counter.'}</span>
+          {design.compiled !== 'full' || design.counts.nodes > COUNTER_MAX
+            ? <span className="small muted">{TOO_BIG_TEXT} <Link to="/counter/tally">Open the tally counter</Link>.</span>
+            : <span className="small muted">Opens the stitch-by-stitch counter.</span>}
         </div>
       </Card>
 
@@ -805,13 +814,33 @@ function RegionsCard({ sim, on, onShow, whole }: { sim?: { regions?: RegionRepor
   );
 }
 
+/**
+ * A technique the notation cannot express yet (B1), offered as written instructions only: clearly
+ * labelled, never part of the compiled pattern, chart, counter, 3D view or yarn estimate.
+ */
+function WrittenOnly({ item, round }: { item: (typeof NOT_EXPRESSIBLE)[number]; round?: string }) {
+  return (
+    <details className="bk-written small">
+      <summary><b>{item.name}</b> <Badge tone="warning">Written instructions only — not charted or checked</Badge></summary>
+      {round && <p className="bk-written__round"><code>{round}</code></p>}
+      <ol className="bk-written__how">{item.how.map((h, i) => <li key={i}>{h}</li>)}</ol>
+      <p className="muted">Not in the pattern, chart, counter, 3D view or yarn estimate. Why: {item.why}</p>
+    </details>
+  );
+}
+
 /** A motif blanket's compiled project: the verified badge and how each motif joins. */
 function MotifProjectNote({ project }: { project: NonNullable<BlanketDesign['project']> }) {
   return (
     <div className="bk-project-note">
       <p className="small"><Badge tone={project.tone === 'ok' ? 'ok' : project.tone === 'error' ? 'error' : 'warning'}>{project.tone === 'ok' ? 'Verified' : 'Check'}</Badge> {project.badge}</p>
       {project.errors.map((e, i) => <p key={i} className="small bk-warn">{e}</p>)}
-      {project.words.map((e, i) => <p key={`w${i}`} className="small muted">Not checked — {e}</p>)}
+      {project.words.length > 0 && (
+        <div className="bk-written">
+          <p className="small"><Badge tone="warning">Written instructions only</Badge> not charted or checked: these joins are in words, not in the compiled pattern, chart, counter or 3D view.</p>
+          <ul className="small">{project.words.map((e, i) => <li key={`w${i}`}>{e}</li>)}</ul>
+        </div>
+      )}
       {project.guide.length > 0 && (
         <details className="small">
           <summary>How each motif joins</summary>

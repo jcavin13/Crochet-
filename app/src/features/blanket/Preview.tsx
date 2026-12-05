@@ -1,6 +1,6 @@
 // The colour preview: the whole blanket at scale, rows or rounds as coloured bands with the
 // border — drawn from the design's own rows/rounds (heights, colours) and finished size.
-import { useMemo } from 'react';
+import { useId, useMemo } from 'react';
 import type { BlanketDesign, BlanketSpec, PaletteColor, ThumbKind } from '@/core/blanket';
 import { BORDERS, STITCH_BY_ID } from '@/core/blanket';
 
@@ -60,19 +60,24 @@ export function BlanketPreview({ design, spec, className, label }: { design: Bla
   const W = design.size.achieved.widthCm * 10;
   const H = design.size.achieved.heightCm * 10;
   const pad = Math.max(W, H) * 0.03;
-  const content = useMemo(() => draw(design, spec), [design, spec]);
+  // ids unique per preview instance (issue B5): two previews on one page must not share defs
+  const uid = useId().replace(/[^A-Za-z0-9_-]/g, '');
+  const ids = useMemo(() => ({ tex: `bk-tex-${uid}`, shadow: `bk-shadow-${uid}`, granny: `bk-granny-${uid}` }), [uid]);
+  const content = useMemo(() => draw(design, spec, ids), [design, spec, ids]);
   return (
     <svg data-widened={content.widened || undefined} className={className} viewBox={`${-pad} ${-pad} ${W + 2 * pad} ${H + 2 * pad}`} role="img" aria-label={label ?? `Colour preview, ${design.size.achieved.widthCm} by ${design.size.achieved.heightCm} cm`} preserveAspectRatio="xMidYMid meet">
       <defs>
-        <filter id="bk-shadow" x="-5%" y="-5%" width="110%" height="110%"><feDropShadow dx="0" dy={Math.max(W, H) * 0.004} stdDeviation={Math.max(W, H) * 0.006} floodOpacity="0.25" /></filter>
+        <filter id={ids.shadow} x="-5%" y="-5%" width="110%" height="110%"><feDropShadow dx="0" dy={Math.max(W, H) * 0.004} stdDeviation={Math.max(W, H) * 0.006} floodOpacity="0.25" /></filter>
         {content.defs}
       </defs>
-      <g filter="url(#bk-shadow)">{content.body}</g>
+      <g filter={`url(#${ids.shadow})`}>{content.body}</g>
     </svg>
   );
 }
 
-function draw(d: BlanketDesign, spec: BlanketSpec): { defs: React.ReactNode; body: React.ReactNode; widened?: boolean } {
+type Ids = { tex: string; shadow: string; granny: string };
+
+function draw(d: BlanketDesign, spec: BlanketSpec, ids: Ids): { defs: React.ReactNode; body: React.ReactNode; widened?: boolean } {
   const W = d.size.achieved.widthCm * 10;
   const H = d.size.achieved.heightCm * 10;
   const pal = spec.palette;
@@ -115,7 +120,7 @@ function draw(d: BlanketDesign, spec: BlanketSpec): { defs: React.ReactNode; bod
       const y = bw + bodyH - (i + 1) * rowH;
       out.push(<rect key={i} x={bw} y={y} width={bodyW} height={rowH + Math.min(0.6, rowH * 0.1)} fill={colorOf(pal, l.color)} />);
     });
-    if (pat) out.push(<rect key="tex" x={bw} y={bw} width={bodyW} height={bodyH} fill="url(#bk-tex)" />);
+    if (pat) out.push(<rect key="tex" x={bw} y={bw} width={bodyW} height={bodyH} fill={`url(#${ids.tex})`} />);
     if (ripple) {
       // the wavy top and bottom edges
       const period = 12 * colW, amp = Math.min(rowH * 2.2, bw > 0 ? bw * 0.9 : rowH * 2);
@@ -128,7 +133,7 @@ function draw(d: BlanketDesign, spec: BlanketSpec): { defs: React.ReactNode; bod
       out.push(<path key="wave-b" d={wave(bw + bodyH, -1)} fill="none" stroke="#000" strokeOpacity="0.2" strokeWidth={Math.max(1, colW * 0.4)} />);
     }
     if (border.length) out.push(<rect key="sep-body" x={bw} y={bw} width={bodyW} height={bodyH} fill="none" stroke="#000" strokeOpacity="0.16" strokeWidth={sepW} />);
-    return { defs: pat ? <Texture id="bk-tex" kind={pat.thumb} colW={colW} rowH={rowH} /> : null, body: out, widened: bw > 1.15 * border.reduce((a, l) => a + l.height, 0) + 1e-9 };
+    return { defs: pat ? <Texture id={ids.tex} kind={pat.thumb} colW={colW} rowH={rowH} /> : null, body: out, widened: bw > 1.15 * border.reduce((a, l) => a + l.height, 0) + 1e-9 };
   }
   if (spec.construction === 'motif' && d.motif) {
     const m = d.motif;
@@ -152,7 +157,7 @@ function draw(d: BlanketDesign, spec: BlanketSpec): { defs: React.ReactNode; bod
           {shapes.map((s, k) => (m.shape === 'square'
             ? <rect key={k} x={-s.rr} y={-s.rr} width={2 * s.rr} height={2 * s.rr} fill={s.c} stroke={k === 0 ? joinC : 'none'} strokeWidth={a * 0.012} />
             : <polygon key={k} points={polygon(6, s.rr, Math.PI / 6)} fill={s.c} stroke={k === 0 ? joinC : 'none'} strokeWidth={a * 0.012} />))}
-          {granny && <use href="#bk-granny" />}
+          {granny && <use href={`#${ids.granny}`} />}
         </g>,
       );
     }));
@@ -164,7 +169,7 @@ function draw(d: BlanketDesign, spec: BlanketSpec): { defs: React.ReactNode; bod
       const side = 2 * mid, groups = Math.max(1, Math.round(side / (t * 1.6))), period = side / groups, gap = Math.min(period * 0.22, t * 0.45);
       gr.push(<rect key={k} x={-mid} y={-mid} width={side} height={side} fill="none" stroke="#000" strokeOpacity="0.28" strokeWidth={t * 0.62} strokeDasharray={`${gap} ${period - gap}`} strokeDashoffset={gap / 2} />);
     });
-    return { defs: granny ? <g id="bk-granny">{gr}</g> : null, body: cells };
+    return { defs: granny ? <g id={ids.granny}>{gr}</g> : null, body: cells };
   }
   // in the round: nested shapes from the round heights, scaled to the finished size
   const style = spec.round.style;

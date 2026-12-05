@@ -237,7 +237,10 @@ class Printer {
       case 'nth':
         return `${ordinal(p.n)} ${this.unit(p.unit, 1)}`;
       case 'last':
-        return `${p.back !== undefined && p.back !== 1 ? `${ordinal(p.back)} ` : ''}last ${this.unit(p.unit, 1)}`;
+        return `${p.top ? 'top of ' : ''}${p.back !== undefined && p.back !== 1 ? `${ordinal(p.back)} ` : ''}last ${this.unit(p.unit, 1)}`;
+      case 'between':
+        // "between next 2 sts" / "between 3rd and 4th sts" (notation.md 3.13; the prep is "between")
+        return p.form === 'next' && p.n === 1 ? `next 2 ${this.unit(p.unit, 2)}` : `${ordinal(p.n)} and ${ordinal(p.n + 1)} ${this.unit(p.unit, 2)}`;
     }
   }
 

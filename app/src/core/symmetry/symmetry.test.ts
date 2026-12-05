@@ -185,7 +185,8 @@ describe('analyzeSymmetry on fixtures and corpus', () => {
     expect(leaf.defects.map((d) => d.message)).toEqual([
       'Rnd 7 is 8-fold except near stitches 149–157 and 1: one repeat lacks 11 items (11 sc).',
       'Rnd 10 is 4-fold except near stitch 41: one repeat has ch 1, dc where the others have ch 3.',
-      'Rnd 11 is 4-fold except near stitches 39 and 1: one repeat has sl st where the others have sc.',
+      // Rnd 11 has its "1 s.c. in the d.c. last worked" back (L2): 20 more items before the last one
+      'Rnd 11 is 4-fold except near stitches 59 and 1: one repeat has sl st where the others have sc.',
     ]);
     const mat = analyze(readFileSync(`${CORPUS}vintage-white-mat-leaves-8.cro`, 'utf8')).report;
     expect(mat.defects.map((d) => d.message)).toEqual([

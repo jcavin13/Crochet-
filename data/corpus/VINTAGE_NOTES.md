@@ -313,7 +313,7 @@ V3, branches), plus one neighbour on the same page. Problems met are in `NOTATIO
 | | D'Oyley No. 5, Nos. 4 and 5 | blocked K5 (worked along the other side of a chain made in an earlier round); K5 since lifted (notation 3.13 `other side of next N ch of Rnd N`), not yet transcribed: candidate for batch 4 |
 | | No. 250 Daisy couvrette | skipped: petals are slip-stitch stems worked round both sides in the same round; Round 1 count ambiguous; Round 3 "1 double crochet at the back of each" has no stated place |
 | | No. 247 Stars in Crochet | blocked: each branch has rounds of its own and works back down the other side (K5, since lifted); stars joined (J1, still blocks the whole) |
-| Clark 1915 | No. 221 Coaster doily | transcribed: `vintage-clark-coaster-doily-11.cro` (opening "Ch6" read as ch 5 = dc + ch 2 to give 11 bars and 11 ch-2 sps; "between 3rd and 4th d" placed in the 4th sc, K6, deferred; travel sl sts left out; after K1 and K3 were fixed, Round 4's "ch3 … over tr" and Round 6's start at the join are written as printed, no longer rotated or marked `(loop)`) |
+| Clark 1915 | No. 221 Coaster doily | transcribed: `vintage-clark-coaster-doily-11.cro` (opening "Ch6" read as ch 5 = dc + ch 2 to give 11 bars and 11 ch-2 sps; "between 3rd and 4th d" written as printed, `sl st between 3rd and 4th sc` (K6, resolved; until then placed in the 4th sc); travel sl sts left out; after K1 and K3 were fixed, Round 4's "ch3 … over tr" and Round 6's start at the join are written as printed, no longer rotated or marked `(loop)`) |
 | | No. 210 | skipped: "Continue in like manner until fifteen rows" (V6); 9 repeats do not fill the 306-chain ring (33 vs 34 per repeat); linen centre (V7) |
 | | No. 240 Lily doily | blocked V7 (linen centre); 6th-row ending unclear; 7th row "make 6 groups of triple p over each lily" (V6) |
 | Instructions for Crochet Work 1888 | Wheel of tidy No. 19 (OCR caption "No. 111") | transcribed: `vintage-white-wheel-12.cro` (Round 2 first space ch 2, others ch 1, as printed) |
@@ -347,8 +347,8 @@ dpi, 1888 book 150-200 dpi) and its engraving or photograph checked. Problems me
 
 | Book | Piece | Status |
 |---|---|---|
-| Kerzman 1883 | No. VI Rosette (Series No. 3, pp. 21-23) | transcribed: `vintage-kerzman-leaf-rosette-8.cro` (Round 6 offset by one space so that Round 8 can take front and back points alternately; Round 7's last leaf left half-finished as printed; Round 8's sc "in the cl.ch.st." anchored in the point chain, L1; Round 11's "1 s.c. in the d.c. last worked" left out, L2) |
-| Instructions for Crochet Work 1888 | No. 21 Mat (printed pp. 7-8) | transcribed, rows 1-10 (the centre wheel): `vintage-white-mat-leaves-8.cro`. The K5 blocker is lifted; the "sl st back down" the batch 3 ledger named is into the back loops of the previous row's half leaf (an ordinary target), not the current round. Row 8's opening counting chain written as a dc (L3). Border skipped: Row 4 repeats over 3 holes on the 64 holes of Row 3; Rows 5-8 work between stitches, "on opposite side of one double" and in twisted stitches (L4) |
+| Kerzman 1883 | No. VI Rosette (Series No. 3, pp. 21-23) | transcribed: `vintage-kerzman-leaf-rosette-8.cro` (Round 6 offset by one space so that Round 8 can take front and back points alternately; Round 7's last leaf left half-finished as printed; Round 8's sc "in the cl.ch.st." anchored in the point chain (L1 is resolved, but the printed `sc in next sl st of Rnd 5` is held back until the flatness analysis puts a point's slip stitch at the tip); Round 11's "1 s.c. in the d.c. last worked" written as printed, `sc in last dc` (L2, resolved; until then left out)) |
+| Instructions for Crochet Work 1888 | No. 21 Mat (printed pp. 7-8) | transcribed, rows 1-10 (the centre wheel): `vintage-white-mat-leaves-8.cro`. The K5 blocker is lifted; the "sl st back down" the batch 3 ledger named is into the back loops of the previous row's half leaf (an ordinary target), not the current round. Row 8's opening counting chain written as printed, `ch 4 (counts as dc, ch 1)` on Row 7's join (L3, resolved; until then written as a dc in the 1st chain). Border skipped: Row 4 repeats over 3 holes on the 64 holes of Row 3; Rows 5-8 work between stitches, "on opposite side of one double" and in twisted stitches (L4) |
 | Beeton 1870 | D'Oyley No. 5, No. 4 | transcribed: `vintage-beeton-doyley-cone-star-7.cro` (both copies identified in engraving 266; "Work the other side of the point to correspond" read as the mirror, up the chain's other side) |
 | | D'Oyley No. 5, No. 5 | skipped, underdetermined: Round 3 sets the four points 5, 5, 5 and 9 stitches apart ("at the end of the round work 4 more double crochet") and Round 4 adds a stalk ("7 chain, 1 double crochet into each of the 7") two stitches beyond the 4th point, so it is a spray rather than a round motif; Round 4 "1 double crochet, 3 chain, miss 1 loop, repeat all round the 4 points" does not say whether the missed point chain and Round 3's missed stitch count as loops, so where the dc fall round the points cannot be fixed; the motif cannot be picked out with certainty in engraving 266 |
 | | D'Oyley No. 9, No. 1 | transcribed: `vintage-beeton-doyley-point-star-6.cro` (centre of engraving 270; "beginning on the 1st of the 10" read as the 1st of the 10 chains from the base, up the chain's other side; it was "blocked V9" in batch 2, which K5/3.13 lifts) |
@@ -362,3 +362,22 @@ inconsistent, J1; Fringe Tidy joins: J3), 2 skipped (D'Oyley 5 No. 5 underdeterm
 an assembly of an already transcribed centre).** Of the five K5 entries of batch 3, three are now
 transcribed (Kerzman No. VI, 1888 No. 21 centre, D'Oyley 5 No. 4), D'Oyley 5 No. 5 is skipped and
 No. 247 stays blocked; D'Oyley 9 No. 1 (batch 2, V9) was lifted by the same form.
+
+### Restored forms (notation: between two stitches, slip stitches and same-round stitches as targets)
+
+When NOTATION_FEEDBACK batch 3 K6 and batch 4 L1-L3 were resolved (notation.md 3.4, 3.13), four
+files went back (closer) to the printed wording; each file's notes say what changed:
+
+| File | Was | Now |
+|---|---|---|
+| `vintage-clark-coaster-doily-11.cro` | Rnd 6 slip stitch into the 4th of the 6 d (half a stitch off) | `sl st between 3rd and 4th sc` |
+| `vintage-priscilla-irish-doily-16.cro` | Rnd 6 `sk 4 sts, sc in next st` (into the 5th t) | `sc between 5th and 6th dc` (the last gap is at Rnd 5's join) |
+| `vintage-kerzman-leaf-rosette-8.cro` | Rnd 11 "1 s.c. in the d.c. last worked" left out | `sc in last dc` (Rnd 11: 39 sc). Rnd 8 keeps the point-chain anchor: `sc in next sl st of Rnd 5` compiles, but the flatness analysis would read Rnd 8 at the leaves' feet |
+| `vintage-white-mat-leaves-8.cro` | Row 8 opening ch 4 written as a dc in the 1st chain + ch 1 | `ch 4 (counts as dc, ch 1)` on Row 7's join |
+
+Still blocked by forms this does not cover: Fig. 56 / 57 (dt joined in two places), the No. 21
+Mat's border (L4: "on opposite side of one double", twisted stitches). Now writable but not yet
+transcribed: Fig. 67 ("between 3d and 4th of 6 t"), No. 223 Coaster doily ("join in sl-st between 4
+large loops" — a gap between loops, not stitches: still not covered), D'Oyley No. 1, No. 8 ("2
+double crochet between each long": a gap between stitches).
+

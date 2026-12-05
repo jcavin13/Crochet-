@@ -7,7 +7,7 @@
  * the format).
  */
 import { nodeCounts } from './targets';
-import { STITCH_TYPES, type Graph, type Pattern } from './types';
+import { STITCH_TYPES, type Graph, type Node, type Pattern, type Round } from './types';
 
 export type GraphIssueCode =
   | 'G_FORMAT'
@@ -223,7 +223,13 @@ export function validateGraph(g: Graph, opts: ValidateOptions = {}): GraphIssue[
           if (a.part === 'side' && !nodeCounts(t)) add({ severity: 'error', code: 'G_ANCHOR_PART', message: `node ${id} is worked into the row end of node ${a.node} (${t.type}), which is not a stitch`, node: id });
           else if (a.part === 'base' && t.type !== 'ch') add({ severity: 'error', code: 'G_ANCHOR_PART', message: `node ${id} is worked into the unused loops of node ${a.node} (${t.type}), which is not a chain`, node: id });
           else if (a.part !== 'side' && a.part !== 'base') add({ severity: 'error', code: 'G_ANCHOR_PART', message: `node ${id} has an anchor with unknown part ${JSON.stringify(a.part)}`, node: id });
+          if (a.between !== undefined) add({ severity: 'error', code: 'G_ANCHOR_PART', message: `node ${id} has an anchor with both part and between`, node: id });
           continue;
+        }
+        if (a.between !== undefined) {
+          // the gap between two stitches next to each other (notation.md 3.13)
+          const msg = gapProblem(nodes, rounds, a.node, a.between);
+          if (msg) add({ severity: 'error', code: 'G_ANCHOR_PART', message: `node ${id} is worked between nodes ${a.node} and ${a.between}: ${msg}`, node: id });
         }
         if (R && t.round !== n.round && t.round !== n.round - 1) {
           add({ severity: 'warning', code: 'G_ANCHOR_ROUND', message: `node ${id} (${R.label}) is worked into node ${a.node} of round ${t.round}, not the previous round`, node: id });
@@ -252,6 +258,24 @@ export function validateGraph(g: Graph, opts: ValidateOptions = {}): GraphIssue[
     if (e.kind === 'inc' && ids.length < 2) add({ severity: 'warning', code: 'G_GROUP', message: `inc group ${gid} has only one node`, node: ids[0] });
   }
   return out;
+}
+
+/**
+ * Why `{node: x, between: y}` is not a gap between two stitches next to each other (y follows x in
+ * their round's working order, or y is the round's first stitch and x its last), or undefined.
+ */
+function gapProblem(nodes: readonly Node[], rounds: readonly Round[], x: number, y: number): string | undefined {
+  const a = nodes[x], b = nodes[y];
+  if (!b || !Number.isInteger(y)) return 'the second one does not exist';
+  if (!nodeCounts(a) || !nodeCounts(b)) return 'both must be stitches';
+  if (a.round !== b.round) return 'they lie in different rounds';
+  const R = rounds[a.round];
+  const ids: number[] = [];
+  if (R) for (let id = R.first; id >= 0 && id <= R.last; id++) if (nodeCounts(nodes[id])) ids.push(id);
+  const i = ids.indexOf(x);
+  if (i >= 0 && ids[i + 1] === y) return undefined;
+  if (i === ids.length - 1 && ids[0] === y && y !== x && R?.kind !== 'row') return undefined;
+  return 'the second is not the stitch after the first in their round';
 }
 
 /** true if there are no error-severity issues. */

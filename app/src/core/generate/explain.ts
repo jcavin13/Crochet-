@@ -12,10 +12,11 @@
  * agree with the flatness check of the compiled pattern.
  */
 import { simConfig, stitchParam, type ParamSet } from '../params';
-import { planDoily, stepParams, type Plan } from './generate';
+import { histOf, planDoily, stepParams, type Plan } from './generate';
 import { sectorEntries } from './emit';
 import { MOTIFS, type MotifCtx } from './motifs';
-import { predictRound, startState, type FlatState, type Prediction } from './predict';
+import { predictCandidate } from './motifkit';
+import { startState, type FlatState, type Prediction } from './predict';
 import type { DoilySpec, Height, Iface, ParamValue, RoundParams } from './types';
 
 export interface ParamAlt {
@@ -77,6 +78,7 @@ function contextOf(spec: DoilySpec, params: ParamSet, plan: Plan, i: number): { 
     prev: prevIface, repeats: p.reps, index: i, heights, lacy: spec.style?.lacy ?? 0.5,
     prevMotif: prev?.motif, prevParams: prev?.params, params,
     ...(p.span ? { step: p.step ?? 0, span: p.span } : {}),
+    history: plan.planned.slice(0, i).map(histOf),
   };
   return { ctx, state: p.before };
 }
@@ -90,10 +92,8 @@ function bestPerValue(spec: DoilySpec, params: ParamSet, plan: Plan, i: number, 
     if (!(key in c.params)) continue;
     const entries0 = sectorEntries(c.ops);
     if (!entries0.some((e) => e.kind === 'st')) continue;
-    const m = MOTIFS[p.motif];
-    const entries = m.flatEntries ? m.flatEntries(entries0, c.ops) : entries0;
     const st = i === 0 ? startState(params, c.ringChains ?? 0) : state;
-    const pred = predictRound(entries, p.reps, st, params);
+    const pred = predictCandidate(MOTIFS[p.motif], ctx, c, entries0, st, params);
     const score = shapeScore(pred) + 0.01 * c.cost;
     const k = String(c.params[key]);
     const cur = out.get(k);

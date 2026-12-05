@@ -12,7 +12,7 @@ import type { Pattern, Terms } from '@/core/graph';
 import { describeNode } from '@/core/graph';
 import { paramsFor, type ParamSet } from '@/core/params';
 import {
-  bandPath, behindDashed, behindLoopPaths, boundsUpto, buildHitIndex, cornerView, edgePath, glyph, hitTest, lodGlyph, hullPath, layoutChart, magicRingGlyph, roundAt, symbolRoom, wedgeNote, wedgeView,
+  bandPath, behindDashed, behindLoopPaths, boundsUpto, buildHitIndex, chartTiers, edgePath, glyph, hitTest, levelBounds, lodGlyph, hullPath, layoutChart, magicRingGlyph, roundAt, symbolRoom, symmetryWedge, tierLevels, wedgeNote,
   POINTED_NOTE, yarnHalos, type AssemblyView, type ChartLayout, type ScGlyph, type SeamFit, type SymbolSet, type WedgeView, type YarnColors,
 } from '@/core/chart';
 import { ProjectChart } from './ProjectChart';
@@ -132,23 +132,7 @@ export function chartSymmetry(pattern: Pattern): SymmetryReport | null {
  * first repeat; null when the piece has no rotational symmetry (the view then stays whole).
  */
 export function chartWedge(layout: ChartLayout, sym: SymmetryReport | null | undefined): WedgeView | null {
-  if (layout.shape?.kind === 'border') return cornerView(layout);
-  if (!sym || !sym.applicable || sym.order < 2 || layout.mode !== 'radial') return null;
-  let axis: number | undefined;
-  const f = sym.frame;
-  if (f && f.elementNodes.length && f.sectors.length >= 1) {
-    const L = f.elementNodes.length, p = L / sym.order;
-    const ang = (id: number) => { const n = layout.nodes[id]; return n ? Math.atan2(-n.cy, n.cx) : 0; };
-    const at = (x: number) => {
-      const i0 = Math.floor(x), i1 = Math.ceil(x);
-      const a = ang(f.elementNodes[((i0 % L) + L) % L]);
-      if (i0 === i1) return a;
-      const b = ang(f.elementNodes[((i1 % L) + L) % L]);
-      return Math.atan2(Math.sin(a) + Math.sin(b), Math.cos(a) + Math.cos(b));
-    };
-    axis = at(f.sectors[0] + p / 2);
-  }
-  return wedgeView(layout, sym.order, { axis });
+  return symmetryWedge(layout, sym);
 }
 
 export function useChartWedge(pattern: Pattern, layout: ChartLayout): WedgeView | null {
@@ -235,10 +219,32 @@ function ChartViewInner(props: ChartViewProps) {
     setOwnView(preferWedge(full, w) && highlightNode === undefined ? 'arm' : 'all');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [full]);
-  const mode: ChartViewMode = (props.view ?? ownView ?? 'all') === 'arm' && wedge ? 'arm' : 'all';
+  // ---- tiers of a layered piece (a rose, a star of petals): one tier at a time, the tier in front
+  // ghosted, over the whole piece (a tier is a ring of petals: a one-repeat crop of it shows a petal or two)
+  const tiers = useMemo(() => chartTiers(full), [full]);
+  const [tierSel, setTierSel] = useState(0);
+  useEffect(() => { setTierSel(0); }, [full]);
+  const tier = tierSel > 0 && tierSel <= tiers.length ? tierSel : 0;
+  const mode: ChartViewMode = !tier && (props.view ?? ownView ?? 'all') === 'arm' && wedge ? 'arm' : 'all';
   const setMode = (v: ChartViewMode) => { if (props.view === undefined) setOwnView(v); props.onViewChange?.(v); };
   const W8 = mode === 'arm' ? wedge : null;
   const layout = W8 ? W8.layout : full;
+
+  const tierLv = useMemo(() => (tier ? tierLevels(layout, tiers, tier) : null), [tier, tiers, layout]);
+  const tierRounds = useMemo(() => {
+    if (!tier) return null;
+    const own = new Set(tiers[tier - 1].rounds);
+    const shown = new Set([...own, ...(tiers[tier - 2]?.rounds ?? [])]);
+    return { own, shown };
+  }, [tier, tiers]);
+  /** Per node: the one-repeat view's levels and the tier's, combined (0 = left out with a tier chosen). */
+  const level = useMemo(() => {
+    if (!tierLv) return W8?.inside;
+    if (!W8) return tierLv;
+    const out = new Uint8Array(tierLv.length);
+    for (let i = 0; i < out.length; i++) out[i] = Math.min(tierLv[i], W8.inside[i] ?? 0);
+    return out;
+  }, [tierLv, W8]);
   const lastRound = layout.rounds.length - 1;
   const upto = uptoRound === undefined ? lastRound : Math.max(0, Math.min(lastRound, uptoRound));
   const lastNode = useMemo(() => {
@@ -260,11 +266,15 @@ function ChartViewInner(props: ChartViewProps) {
   const [zoomQ, setZoomQ] = useState(1);
   // (a strip below the chart for the view buttons)
   const barStrip = !hideViewControls && !!wedge;
+  // (and a strip above it for the tier chips)
+  const tierStrip = !hideViewControls && tiers.length > 1;
   const vb0 = useMemo(() => {
-    const b = W8 ? { ...W8.bounds } : boundsUpto(layout, upto, 0.7);
+    const tb = tierLv ? levelBounds(layout, tierLv, W8 ? W8.inside : undefined, W8 ? 1 : 0.7) : null;
+    const b = tb ?? (W8 ? { ...W8.bounds } : boundsUpto(layout, upto, 0.7));
+    if (tierStrip) b.minY -= 0.09 * (b.maxY - b.minY);
     if (barStrip) b.maxY += W8 ? 1.3 : 0.09 * (b.maxY - b.minY);
     return b;
-  }, [W8, layout, upto, barStrip]);
+  }, [W8, layout, upto, barStrip, tierLv, tierStrip]);
   const fitPx = box.w > 0 ? Math.min(box.w / (vb0.maxX - vb0.minX), box.h > 0 ? box.h / (vb0.maxY - vb0.minY) : Infinity) : 0;
   const want = fitPx > 0 ? MIN_PX_PER_UNIT / (fitPx * zoomQ) : 1;
   // level of detail: a crowded chart shown small draws plain stems and chain strokes (lodGlyph)
@@ -311,7 +321,7 @@ function ChartViewInner(props: ChartViewProps) {
     // a round worked behind is drawn first, under the rest
     return out.some((c) => c.behind) ? [...out.filter((c) => c.behind), ...out.filter((c) => !c.behind)] : out;
   }, [layout]);
-  const behindLoops = useMemo(() => (showBehind ? behindLoopPaths(layout, upto) : ''), [layout, upto, showBehind]);
+  const behindLoops = useMemo(() => (showBehind ? behindLoopPaths(layout, upto, tierRounds ? (r) => tierRounds.own.has(r) : undefined) : ''), [layout, upto, showBehind, tierRounds]);
 
   const bands = useMemo(() => {
     if (layout.mode !== 'radial') {
@@ -400,7 +410,8 @@ function ChartViewInner(props: ChartViewProps) {
     const rect = root.getBoundingClientRect();
     const scale = (svgRef.current?.getScreenCTM()?.a ?? 1) * view.current.k; // px per chart unit
     const reach = Math.max(0.45, Math.min(1.2, 22 / Math.max(scale, 1e-6)));
-    const id = hitTest(hitIndex, c.x, c.y, reach, upto);
+    let id = hitTest(hitIndex, c.x, c.y, reach, upto);
+    if (id >= 0 && tierLv && !tierLv[id]) id = -1;
     const at = { x: clientX - rect.left, y: clientY - rect.top };
     if (id >= 0) {
       const n = graph.nodes[id];
@@ -416,7 +427,7 @@ function ChartViewInner(props: ChartViewProps) {
     }
     return { tip: null, node: -1, round: -1 };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hitIndex, graph, layout, terms, upto, showFlatness]);
+  }, [hitIndex, graph, layout, terms, upto, showFlatness, tierLv]);
 
   // ---- pointers: drag to pan, two fingers to pinch, tap / double tap
   const pointers = useRef(new Map<number, { x: number; y: number }>());
@@ -548,7 +559,7 @@ function ChartViewInner(props: ChartViewProps) {
         onDoubleClick={() => { reset(); setTip(null); }}
       >
         <g ref={gRef}>
-          <Bands bands={bands} upto={upto} flatness={showFlatness} hatchId={hatchId} rowsMode={layout.mode !== 'radial'} />
+          <Bands bands={tierRounds ? bands.filter((b) => tierRounds.own.has(b.index)) : bands} upto={upto} flatness={showFlatness} hatchId={hatchId} rowsMode={layout.mode !== 'radial'} />
           {symGeo && (
             <g className="ch-symov" aria-hidden="true">
               {symGeo.wedge && <path className="ch-symov__wedge" d={symGeo.wedge} />}
@@ -564,7 +575,7 @@ function ChartViewInner(props: ChartViewProps) {
           {ring && <path className="ch-ring" d={ring.stroke} />}
           {behindLoops && <path className="ch-behind-loops" d={behindLoops} />}
           {chunks.map((c) => {
-            if (c.round > upto || (c.behind && !showBehind)) return null;
+            if (c.round > upto || (c.behind && !showBehind) || (tierRounds && !tierRounds.shown.has(c.round))) return null;
             const state = cut === undefined || c.to <= cut ? 'done' : c.from > cut ? 'todo' : 'split';
             return (
               <Chunk
@@ -572,19 +583,20 @@ function ChartViewInner(props: ChartViewProps) {
                 stroke={glyphs.stroke}
                 fill={glyphs.fill}
                 dash={glyphs.dash}
-                behind={c.behind}
+                behind={c.behind && !tierRounds?.own.has(c.round)}
                 from={c.from}
                 to={c.to}
                 alt={c.round % 2 === 1}
                 state={state}
                 cut={state === 'split' ? cut! : -1}
-                level={W8?.inside}
+                level={level}
+                hide0={!!tierLv}
               />
             );
           })}
           {showLabels && (W8
-            ? <g className="ch-labels" aria-hidden="true">{W8.labels.map((l, i) => <text key={i} x={l.x} y={l.y}>{l.text}</text>)}</g>
-            : <Labels layout={layout} upto={upto} />)}
+            ? <g className="ch-labels" aria-hidden="true">{W8.labels.filter((l) => !tierRounds || layout.rounds.some((r) => tierRounds.own.has(r.index) && r.short === l.text)).map((l, i) => <text key={i} x={l.x} y={l.y}>{l.text}</text>)}</g>
+            : <Labels layout={layout} upto={upto} keep={tierRounds?.own} />)}
           {emph.length > 0 && (
             <g className="ch-emph" aria-hidden="true">
               {emph.map((n) => <circle key={n.id} cx={n.cx} cy={n.cy} r={0.8} />)}
@@ -614,9 +626,20 @@ function ChartViewInner(props: ChartViewProps) {
           <button type="button" aria-pressed={mode === 'all'} onClick={() => { setMode('all'); setTip(null); }} title="Fit the whole piece">
             Whole
           </button>
-          <button type="button" aria-pressed={mode === 'arm'} onClick={() => { setMode('arm'); setTip(null); }} title={wedge!.kind === 'corner' ? 'One corner of the border with the first rows, enlarged (all four corners are worked alike)' : `Fit one repeat, enlarged (the piece is ${wedge!.order}-fold)`}>
+          <button type="button" aria-pressed={mode === 'arm'} onClick={() => { setMode('arm'); setTierSel(0); setTip(null); }} title={wedge!.kind === 'corner' ? 'One corner of the border with the first rows, enlarged (all four corners are worked alike)' : `Fit one repeat, enlarged (the piece is ${wedge!.order}-fold)`}>
             {wedgeLabel(wedge!)}
           </button>
+        </div>
+      )}
+      {tierStrip && (
+        <div className="ch-tierbar" role="group" aria-label="Tiers of the layered piece">
+          <button type="button" aria-pressed={tier === 0} onClick={() => { setTierSel(0); setTip(null); }} title="Every tier at once">All tiers</button>
+          {tiers.map((t) => (
+            <button key={t.index} type="button" aria-pressed={tier === t.index} onClick={() => { setTierSel(t.index); setMode('all'); setTip(null); }}
+              title={`${t.label}${t.index > 1 ? ', with the tier in front of it ghosted' : ''}`}>
+              Tier {t.index}
+            </button>
+          ))}
         </div>
       )}
       {W8 && !showBar && <p className="ch-viewnote">{wedgeNote(W8)}</p>}
@@ -671,7 +694,7 @@ export function symmetryGeometry(layout: ChartLayout, sym: SymmetryReport | null
   return { sectors, axes, wedge };
 }
 
-const Chunk = memo(function Chunk({ stroke, fill, dash, from, to, alt, behind, state, cut, level }: {
+const Chunk = memo(function Chunk({ stroke, fill, dash, from, to, alt, behind, state, cut, level, hide0 }: {
   stroke: string[]; fill: string[]; from: number; to: number; alt: boolean; state: 'done' | 'todo' | 'split'; cut: number;
   /** Strokes drawn dashed (the stems of a round worked behind). */
   dash?: string[];
@@ -679,6 +702,8 @@ const Chunk = memo(function Chunk({ stroke, fill, dash, from, to, alt, behind, s
   behind?: boolean;
   /** One-repeat view: 2 = the repeat, 1 = context (half-tone), 0 = ghosted. */
   level?: Uint8Array;
+  /** Leave level-0 nodes out (a single tier shown) instead of ghosting them. */
+  hide0?: boolean;
 }) {
   const part = (a: number, b: number, cls: string, key: string) => {
     if (!level) {
@@ -696,7 +721,7 @@ const Chunk = memo(function Chunk({ stroke, fill, dash, from, to, alt, behind, s
     for (let i = a; i <= b; i++) { const l = level[i] ?? 0; S[l] += stroke[i]; F[l] += fill[i]; if (dash) D[l] += dash[i] ?? ''; }
     return (
       <g key={key} className={cls}>
-        {[2, 1, 0].map((l) => (S[l] || F[l] || D[l]) && (
+        {(hide0 ? [2, 1] : [2, 1, 0]).map((l) => (S[l] || F[l] || D[l]) && (
           <g key={l} className={l === 2 ? undefined : l === 1 ? 'ch-ctx' : 'ch-ghost'}>
             {S[l] && <path d={S[l]} />}
             {D[l] && <path className="d" d={D[l]} />}
@@ -747,10 +772,10 @@ const Bands = memo(function Bands({ bands, upto, flatness, hatchId, rowsMode }: 
   );
 });
 
-const Labels = memo(function Labels({ layout, upto }: { layout: ChartLayout; upto: number }) {
+const Labels = memo(function Labels({ layout, upto, keep }: { layout: ChartLayout; upto: number; keep?: Set<number> }) {
   return (
     <g className="ch-labels" aria-hidden="true">
-      {layout.rounds.map((r) => (r.first < 0 || r.index > upto ? null : (
+      {layout.rounds.map((r) => (r.first < 0 || r.index > upto || (keep && !keep.has(r.index)) ? null : (
         <text key={r.index} x={r.labelAt.x} y={r.labelAt.y}>{r.short}</text>
       )))}
     </g>

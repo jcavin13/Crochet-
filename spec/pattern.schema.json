@@ -50,13 +50,14 @@
     }
   },
   "$defs": {
-    "stitchType": {"enum": ["ch", "slst", "sc", "hdc", "dc", "tr", "dtr", "puff", "popcorn", "picot"]},
+    "stitchType": {"enum": ["ch", "slst", "sc", "hdc", "dc", "tr", "dtr", "trtr", "qtr", "puff", "popcorn", "picot"], "description": "US names (notation.md 3.1). trtr = triple treble (UK quadruple treble), qtr = quadruple treble (UK quintuple treble)."},
     "anchor": {
-      "description": "What one leg of a stitch is worked into: exactly one of node (a stitch top, an individual chain or a picot; optionally a row end or the unused loops of a chain, see part) or space (chain space / ring). Usually in the previous round; notation.md 3.13 also anchors in earlier rounds (layered petals, free loops, spike stitches).",
+      "description": "What one leg of a stitch is worked into: exactly one of node (a stitch top, an individual chain or a picot; optionally a row end or the unused loops of a chain, see part, or the gap after it, see between) or space (chain space / ring). Usually in the previous round; notation.md 3.13 also anchors in earlier rounds (layered petals, free loops, spike stitches), in slip stitches of an earlier round and in stitches made earlier in the same round.",
       "oneOf": [
         {"type": "object", "required": ["node"], "additionalProperties": false, "properties": {
           "node": {"type": "integer", "minimum": 0},
-          "part": {"enum": ["side", "base"], "description": "Optional (notation.md 3.9). side: the end of the row whose edge stitch is `node`, worked from the side by a border round (row end). base: the unused bottom loops of chain `node` (the other side of a foundation chain, 3.9, or of a chain made in an earlier round, 3.13). Omitted: the top of the stitch / the chain itself."}
+          "part": {"enum": ["side", "base"], "description": "Optional (notation.md 3.9). side: the end of the row whose edge stitch is `node`, worked from the side by a border round (row end). base: the unused bottom loops of chain `node` (the other side of a foundation chain, 3.9, or of a chain made in an earlier round, 3.13). Omitted: the top of the stitch / the chain itself."},
+          "between": {"type": "integer", "minimum": 0, "description": "Optional (notation.md 3.13, \"Between two stitches\"). Worked in the gap between stitch `node` and stitch `between`, the stitch that follows it in their round's working order (the first stitch of the round when `node` is its last: the gap at the join). Both count as stitches (3.3); never with `part`. A reader that does not know this property may treat the anchor as `node` alone (the leg then stands on the stitch before the gap, half a stitch off)."}
         }},
         {"type": "object", "required": ["space"], "additionalProperties": false, "properties": {"space": {"type": "integer", "minimum": 0}}}
       ]

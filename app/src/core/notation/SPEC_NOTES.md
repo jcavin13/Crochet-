@@ -246,13 +246,41 @@ throughout)` / `(… throughout)`; `puff st`, `slip st`, `N-dc bobble`, `magic l
 47. **`last picot` / `Nth last ch-N sp`** (no `of it`): looked up backwards among this round's
     picot nodes / closed chain spaces. Excluded from `itemsUsePicots`, so target lists are as before.
     Previously `last <unit>` without `of it` was `E_SYNTAX`; it still is for other units.
-48. **Between two stitches (K6, deferred).** "1 sl-st between 3rd and 4th d", "d between 5th and 6th
-    t" put the hook into the gap between two stitches of the round below. Anchors are `{node}` /
-    `{space}` with `part` side | base: none names a gap, and two anchors (`into: [a, b]`) mean two
-    legs (a decrease). A clean fit needs a new part, e.g. `{node: a, part: "gap"}` = the gap after
-    stitch `a` in its round's working order (between `a` and the next stitch target), written
-    `sl st between next 2 sts` (consumes the first, the second stays next) or `sl st between 3rd
-    and 4th sts of next group` style counting. Every consumer (chart placement, the yarn model and
-    simulation, the lab's network export) would have to place a gap anchor half-way between the two
-    stitches; those modules are outside the notation package, so the form is deferred: the
-    transcription keeps the stitch-after-the-gap placement (half a stitch off).
+48. **Between two stitches (K6, resolved by 49).** Formerly deferred: `{node: a, part: "gap"}` was
+    rejected because many consumers read `!a.part` as "top of node a" and would misplace or drop a
+    new part value. See 49 for the form adopted.
+49. **Gap anchors: `{node: a, between: b}`.** An optional field on a node anchor, not a new part, so
+    a consumer that ignores it still sees an ordinary anchor on a real stitch (`a`) and places the
+    leg half a stitch off instead of crashing. Checked read-only on k6 repro graphs: chart layout +
+    SVG, sim `buildNetwork` + `simulate`, flatness, counter `buildSteps`, yarn `estimateYarn` and the
+    lab's `build_network` give results identical to the same graph with `between` stripped.
+    Canonical order: `a` precedes `b` in their round's working order; at the join (`a` the last
+    stitch, `b` the first) the compiler detects the wrap as "a counting node lies between the two
+    ids". `between next 2 sts` = take (passes nothing, uses up the first; the second stays next);
+    `between Nth and N+1th <unit>` = N − 1 takes without `lastUsed`, then the N-th. The stitch after
+    must be the very next stitch-or-space entry (picots and slip-stitch entries passed over).
+    Not in border rounds (perimeter/corner cursors have no simple neighbour notion).
+    For full placement, chart and sim should place a gap leg at the midpoint of the tops of `a` and
+    `b` (course position a + 1/2); symmetry's `Leg` would need a half-position flag (the mirror
+    centre of a gap leg is `pos(a) + pos(b) + 1`, not `2·pos(a)`), otherwise e.g. Clark's coaster
+    Rnd 6 is read as worked into stitch 3 and keeps C11 instead of D11 (a scratch copy of
+    symmetry with exactly that change gives D11 for Clark and D8 for the gap_flower example).
+50. **`last st` / `last <stname>` / `top of last dc` (L2).** Looked up backwards among this round's
+    nodes like `last picot` (47): `st` = any counting node, a stitch name via `entryMatches`, `sl st`
+    any slip stitch. `top of` before a `last` place sets `top` on the AST (printer round-trip only).
+    Excluded from `itemsUsePicots` / `itemsUseSlsts` so the target lists stay as before.
+51. **Slip stitches as targets (L1).** `itemsUseSlsts` (a place whose unit is `sl st`, outside
+    `last`) turns on `slst` entries for that round's lists via `buildTargetsWithSlsts`. Eligible:
+    no `joinAt`, not a seam, every anchor outside the slip stitch's own round (so joins, ring joins,
+    picot closures and travel back into the round are not targets). The exported `Entry` type and
+    `buildTargets` are unchanged (other modules narrow `Entry` exhaustively); the wider
+    `TargetEntry` is internal to the compiler. `W_UNWORKED` counts trailing slst entries only in a
+    round that actually took one.
+52. **Counting chain over a loop round (L3).** A counting turning chain whose round just finished
+    left no stitch target (only spaces) stands on `yarnBase` (the join slst of that round, else this
+    round's last leading slst) — before, it was `E_NO_TARGET`. Not applied inside `of Rnd N`.
+53. **trtr / qtr (item 5).** New types in `stitches.json` (tch 6 / 7; UK `qtr`/`quadtr` → trtr,
+    `quintr` → qtr), `stitch_params.json` (height = dtr + one / two tr→dtr steps, width = dtr's),
+    `yarn_defaults.json` (b = 2 + 2k/(k+1), events = 3 + 2k for k yarn-overs). All nominal
+    extrapolations, not measurements. The app's yarn model and the lab now read tch and the
+    simple-stitch list from the shared tables instead of their own copies.

@@ -46,6 +46,16 @@
      "height": 24.05,
      "stiffness": 0.6
     },
+    "trtr": {
+     "width": 6.5,
+     "height": 29.9,
+     "stiffness": 0.5
+    },
+    "qtr": {
+     "width": 6.5,
+     "height": 35.75,
+     "stiffness": 0.4
+    },
     "puff": {
      "width": 7.8,
      "height": 9.1,
@@ -105,6 +115,16 @@
      "width": 5.0,
      "height": 18.5,
      "stiffness": 0.6
+    },
+    "trtr": {
+     "width": 5.0,
+     "height": 23.0,
+     "stiffness": 0.5
+    },
+    "qtr": {
+     "width": 5.0,
+     "height": 27.5,
+     "stiffness": 0.4
     },
     "puff": {
      "width": 6.0,
@@ -166,6 +186,16 @@
      "height": 13.32,
      "stiffness": 0.6
     },
+    "trtr": {
+     "width": 3.6,
+     "height": 16.56,
+     "stiffness": 0.5
+    },
+    "qtr": {
+     "width": 3.6,
+     "height": 19.8,
+     "stiffness": 0.4
+    },
     "puff": {
      "width": 4.32,
      "height": 5.04,
@@ -225,6 +255,16 @@
      "width": 2.4,
      "height": 8.88,
      "stiffness": 0.6
+    },
+    "trtr": {
+     "width": 2.4,
+     "height": 11.04,
+     "stiffness": 0.5
+    },
+    "qtr": {
+     "width": 2.4,
+     "height": 13.2,
+     "stiffness": 0.4
     },
     "puff": {
      "width": 2.88,

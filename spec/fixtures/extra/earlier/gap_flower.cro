@@ -1,0 +1,14 @@
+# Notation 3.13 example (original design, CC0): eight petals on chain loops slip-stitched into the
+# gaps between the stitches of a dc ring ("sl st between 2nd and 3rd sts"); the eighth loop ends
+# in the gap at the ring's join. A last round of tiny dc set between the petals' sc.
+title: Gap flower
+terms: US
+yarn: thread-10
+hook: 1.5mm
+source: original (notation.md 3.13 example)
+license: CC0-1.0
+
+Rnd 1: ch 4, join to form ring, ch 3 (counts as dc), 15 dc in ring, join. (16)
+Rnd 2: *ch 5, sl st between 2nd and 3rd sts* x8. (8 ch-5 sps)
+Rnd 3: *(sc, hdc, 3 dc, hdc, sc) in next ch-5 sp* x8, join. (56)
+Rnd 4: *sk next 6 sts, dc between next 2 sts, ch 3* x8, join. (8 dc, 8 ch-3 sps)

@@ -1,7 +1,7 @@
 /**
  * Chart symbols, generated structurally (see SYMBOLS.md):
  *   stem(s) from the anchor point(s) to the top, a bar on top for hdc and taller, one hatch per
- *   yarn-over (dc 1, tr 2, dtr 3 — from the stitch height in stitches.json), legs joined at the top
+ *   yarn-over (dc 1, tr 2, dtr 3, trtr 4, qtr 5 — from the stitch height in stitches.json), legs joined at the top
  *   for decreases and clusters, a fan closed by a cap for popcorns, a lens for puffs, ovals for
  *   chains, a dot for slip stitches, a loop for picots, arcs / hooks under the stem for FLO / BLO /
  *   FP / BP. Output is SVG path data in chart units (one stroke path + one fill path per symbol).
@@ -26,7 +26,7 @@ export interface SymbolOptions {
 }
 export interface Glyph { stroke: string; fill: string }
 
-const BASES = new Set<StitchType>(['sc', 'hdc', 'dc', 'tr', 'dtr']);
+const BASES = new Set<StitchType>(['sc', 'hdc', 'dc', 'tr', 'dtr', 'trtr', 'qtr']);
 
 /** Yarn-overs drawn as hatches: one per yarn-over for dc and taller (hdc is the plain T). */
 export function hatchesOf(type: StitchType): number {
@@ -376,9 +376,11 @@ export function magicRingGlyph(r: number): Glyph {
 
 const FULL_US: Record<string, string> = {
   sc: 'single crochet', hdc: 'half double crochet', dc: 'double crochet', tr: 'treble crochet', dtr: 'double treble crochet',
+  trtr: 'triple treble crochet', qtr: 'quadruple treble crochet',
 };
 const FULL_UK: Record<string, string> = {
   sc: 'double crochet', hdc: 'half treble crochet', dc: 'treble crochet', tr: 'double treble crochet', dtr: 'triple treble crochet',
+  trtr: 'quadruple treble crochet', qtr: 'quintuple treble crochet',
 };
 
 export interface LegendEntry {
@@ -422,7 +424,7 @@ export function legendName(spec: SymbolSpec, terms: Terms): { abbr: string; name
   return { abbr, name };
 }
 
-const ORDER = ['mr', 'ch', 'slst', 'sc', 'hdc', 'dc', 'tr', 'dtr', 'puff', 'popcorn', 'picot'];
+const ORDER = ['mr', 'ch', 'slst', 'sc', 'hdc', 'dc', 'tr', 'dtr', 'trtr', 'qtr', 'puff', 'popcorn', 'picot'];
 
 /** Symbols used in a layout (rounds 0..upto), in a stable order, with US/UK names. */
 export function legendEntries(layout: ChartLayout, terms: Terms = 'US', upto?: number): LegendEntry[] {
@@ -456,7 +458,7 @@ export function sampleGlyph(spec: SymbolSpec, o: SymbolOptions = {}, heightUnits
       legs: [{ x: -0.6, y: 0 }, { x: 0.6, y: 0 }], cx: 0, cy: 0, s: 0, course: true, r: 0,
     }, o);
   }
-  const h = spec.spike ? 2.3 : spec.base === 'sc' ? 0.95 : spec.base === 'hdc' ? 1.3 : spec.base === 'tr' ? 2.2 : spec.base === 'dtr' ? 2.5 : heightUnits;
+  const h = spec.spike ? 2.3 : spec.base === 'sc' ? 0.95 : spec.base === 'hdc' ? 1.3 : spec.base === 'tr' ? 2.2 : spec.base === 'dtr' ? 2.5 : spec.base === 'trtr' ? 2.7 : spec.base === 'qtr' ? 2.9 : heightUnits;
   const top = { x: 0, y: -h / 2 - 0.1 };
   const bottom = h / 2 + 0.1;
   const n: ChartNode = {

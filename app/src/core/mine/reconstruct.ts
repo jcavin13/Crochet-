@@ -67,6 +67,25 @@ function fanEnds(r: MinedRound): number {
   if (sts.length !== 3 || plainOf(sts[0].base) !== 'sc' || plainOf(sts[2].base) !== 'sc' || sts[0].n !== sts[2].n || plainOf(sts[1].base) !== 'dc') return 0;
   return sts[0].n;
 }
+/** A petal of layered petals: (sc, k dc, sc) / (dc, k tr, dc) / (sc, hdc, k dc, hdc, sc) or (sc, ch a, sc, …) in a loop. */
+function petalOf(r: MinedRound): { form: string; fill: number; a?: number } | null {
+  const gs = groups(r.unit);
+  if (gs.length !== 1 || gs[0].into !== 'sp' || r.unit.some((t) => t.t === 'C' || t.t === 'P' || t.t === 'E')) return null;
+  const its = gs[0].items;
+  const sts = its.filter((x): x is Extract<GItem, { k: 'st' }> => x.k === 'st');
+  const b = sts.map((x) => plainOf(x.base));
+  const chs = its.filter((x) => x.k === 'ch') as { n: number }[];
+  if (chs.length) {
+    if (b.every((x) => x === 'sc') && sts.every((x) => x.n === 1) && sts.length === chs.length + 1 && new Set(chs.map((c) => c.n)).size === 1) return { form: 'loops', fill: chs.length, a: chs[0].n };
+    return null;
+  }
+  if (sts.length === 3 && sts[0].n === 1 && sts[2].n === 1) {
+    if (b[0] === 'sc' && b[1] === 'dc' && b[2] === 'sc') return { form: 'fan', fill: sts[1].n };
+    if (b[0] === 'dc' && b[1] === 'tr' && b[2] === 'dc') return { form: 'tall', fill: sts[1].n };
+  }
+  if (sts.length === 5 && b.join() === 'sc,hdc,dc,hdc,sc' && sts.every((x, q) => q === 2 || x.n === 1)) return { form: 'irish', fill: sts[2].n };
+  return null;
+}
 const isCrest = (r: MinedRound | undefined) => !!r && r.key === 'E[S*]@st p';
 const isSpoke = (r: MinedRound | undefined) => !!r && /^(E\[T\]@st|G\[T\]@sp) ch$/.test(r.key);
 const isArch = (r: MinedRound | undefined) => !!r && r.key === 'G[S*,p,S*]@sp ch';
@@ -113,8 +132,9 @@ export function reconstruct(pattern: MinedPattern): Reconstruction | null {
       push({ motif: 'centre', params }, 0, 0);
       i++; continue;
     }
-    // ---- covered arches: loops, then each loop worked over (optionally a picot crest)
-    if (isLoops(r) && isFill(nx) && (i > 0 || r.key === 'G[S]@ring ch')) {
+    // ---- covered arches: loops, then each loop worked over (optionally a picot crest) — not the
+    // first tier of layered petals (a round of loops behind follows)
+    if (isLoops(r) && isFill(nx) && (i > 0 || r.key === 'G[S]@ring ch') && nx2?.behind === undefined) {
       const fill = nx!.unit;
       const g = groups(fill)[0];
       const fan = nx!.key === 'FILL[ST]' ? fanEnds(nx!) : 0;
@@ -188,6 +208,67 @@ export function reconstruct(pattern: MinedPattern): Reconstruction | null {
       }
       push({ motif: 'webarches', params }, i, i + 2 * pairs - 1);
       i += 2 * pairs; continue;
+    }
+    // ---- layered petals (notation 3.13): petals in loops, then loops worked behind them into the
+    // round under the petals, a petal in each — tier on tier
+    if (i > 0 && petalOf(r) && nx?.behind !== undefined && /^E\[S\]@st ch$|^E\[T\]@st ch$/.test(nx.key)) {
+      const first = petalOf(r)!;
+      const params: RoundParams = { petal: first.form };
+      let k = 0;
+      while (i + k < rs.length) {
+        const rr = rs[i + k];
+        if (k % 2 === 0) {
+          const pt = petalOf(rr);
+          if (!pt || pt.form !== first.form) break;
+          params[`fill@${k}`] = pt.fill;
+          if (pt.a) params[k ? `a@${k}` : 'a'] = pt.a;
+        } else {
+          if (rr.behind === undefined || !/^E\[[ST]\]@st ch$/.test(rr.key)) break;
+          params[`ch@${k}`] = chains(rr.unit)[0]?.n ?? 6;
+        }
+        k++;
+      }
+      // a tier is a petal round and the loops behind it; the layer ends on petals or on loops
+      const back = k % 2 === 0 ? 1 : 0;
+      params.tiers = Math.ceil(k / 2);
+      params.back = back;
+      if (params.tiers as number >= 2) {
+        push({ motif: 'rose', params }, i, i + k - 1);
+        i += k; continue;
+      }
+    }
+    // ---- two-sided leaves (notation 3.13): a chain worked back from the hook, finished up its other
+    // side in the next round; a second ring into the same round; the tips joined
+    if (i > 0 && /^G\[S\]@sp G\[c,(S\*,)?T\*\]@own$|^\(G\[S\]@sp\)\+ G\[c,(S\*,)?T\*\]@own$/.test(r.key) && nx && nx.leaf === r.index) {
+      const own = groups(u).find((g) => g.into === 'own');
+      const L = (own?.items.find((x) => x.k === 'ch') as { n: number } | undefined)?.n ?? 10;
+      const graded = !!own?.items.some((x) => x.k === 'st' && plainOf(x.base) === 'sc');
+      const finish = /sl/.test(nx.key) ? 'slst' : 'sc';
+      const twoAnchors = r.key.startsWith('(');
+      const g0 = groups(u)[0];
+      const every = twoAnchors ? 2 : Math.max(1, g0?.skip ?? 1);
+      let to = i + 1;
+      let tiers = 1;
+      const r2 = rs[i + 2], r3 = rs[i + 3];
+      if (r2 && r2.behind !== undefined && r2.key === r.key && r3 && r3.leaf === r2.index) { tiers = 2; to = i + 3; }
+      const j = rs[to + 1];
+      const join = j && j.leaf !== undefined && /^E\[S\]@st ch$/.test(j.key) ? 1 : 0;
+      const params: RoundParams = { ch: L, shape: graded ? 'graded' : 'even', finish, tiers, join, every };
+      if (join) { params.cj = chains(j!.unit)[0]?.n ?? 7; to++; }
+      if (twoAnchors) notes.push(`${r.label}: each leaf is anchored in two places (in the front, then the back loops of the round below); the designer anchors a leaf in one.`);
+      push({ motif: 'leaves', params }, i, to, twoAnchors ? 'approx' : 'exact');
+      i = to + 1; continue;
+    }
+    // ---- a picot crown and the round worked into its picots
+    if (/^G\[S\]@sp ch G\[T\]@sp (\(p\)\+|p p p) ch$/.test(r.key) && nx && /^G\[[ST]\]@picot ch$/.test(nx.key)) {
+      const pics = u.filter((t) => t.t === 'P') as { n: number }[];
+      const tallG = groups(u)[1];
+      const params: RoundParams = {
+        crown: 1, tall: H(firstBase(tallG ? [tallG] : u)), picots: pics.length, picot: pics[0]?.n ?? 4, a: chains(u)[0]?.n ?? 2, ...per(r),
+        st: H(firstBase(nx.unit)), ch: chains(nx.unit)[0]?.n ?? 7,
+      };
+      push({ motif: 'picotjoin', params }, i, i + 1);
+      i += 2; continue;
     }
     // ---- leaves made in two rounds: a point chain worked back from the hook, then the next round
     // up its other side (and down the first half). The designer's chain points are the first half;
@@ -281,6 +362,7 @@ function single(r: MinedRound, prev: MinedRound | undefined, n: number, notes: s
     const tall = g?.items.some((x) => x.k === 'st' && /^(tr|dtr)/.test(plainOf(x.base))) ? 'tr' : 'dc';
     return { spec: { motif: 'points', params: { ch, tall, ...per } }, how: 'exact' };
   }
+  if (/^G\[[ST]\]@picot ch$/.test(k)) return { spec: { motif: 'picotjoin', params: { crown: 0, st: h, ch: L } }, how: 'exact' };
   if (/^E\[tog\]@st ch$/.test(k)) {
     const e = runs(u)[0];
     const m = /^([a-z]+)(\d+)tog/.exec(e.base);

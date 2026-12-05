@@ -62,6 +62,7 @@ export const GRAMMAR: Record<MotifId, W> = {
   ridge: {}, crunch: {}, moss: {}, relief: {}, popcorns: {}, scallops: {}, granny: {}, rim: {},
   // vintage layers: drawn only by the vintage sampler (core/mine/vintage.ts)
   covered: {}, net: {}, wedges: {}, widen: {}, picotloops: {}, trefoil: {}, points: {}, gathered: {}, webarches: {}, pointmesh: {},
+  leaves: {}, rose: {}, picotjoin: {}, spikes: {},
 };
 
 function pick<T extends string>(rnd: () => number, w: Partial<Record<T, number>>): T {

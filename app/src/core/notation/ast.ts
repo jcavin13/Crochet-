@@ -14,7 +14,7 @@ export interface Span {
 }
 
 /** Basic stitch types that can be a base of compounds, turning chains, units. */
-export type BaseType = 'sc' | 'hdc' | 'dc' | 'tr' | 'dtr';
+export type BaseType = 'sc' | 'hdc' | 'dc' | 'tr' | 'dtr' | 'trtr' | 'qtr';
 export type LoopModAst = 'flo' | 'blo';
 
 /** What a stitch name denotes (US). */
@@ -75,9 +75,16 @@ export type Place =
   /**
    * `last corner of it` (explicit joins): the last target of that unit along the side. Without
    * `of it`, `last picot` / `2nd last ch-5 sp` is the picot or chain space made most recently
-   * (`back`-th most recently) in this round (notation.md 3.13).
+   * (`back`-th most recently) in this round, and `last dc` / `2nd last st` / `last sl st` the stitch
+   * (notation.md 3.13). `top`: written `top of last dc` (printing only).
    */
-  | { kind: 'last'; unit: Unit; back?: number };
+  | { kind: 'last'; unit: Unit; back?: number; top?: boolean }
+  /**
+   * `between next 2 sts` / `between 3rd and 4th dc` (prep `between`, notation.md 3.13): the gap
+   * between the `n`-th and (`n`+1)-th next targets of a stitch unit; the first `n` are used up, the
+   * (`n`+1)-th stays next. `form` is how it was written (printing).
+   */
+  | { kind: 'between'; n: number; unit: Unit; form: 'next' | 'ord' };
 
 /**
  * Working into a round other than the one just finished (notation.md 3.13):
@@ -95,7 +102,7 @@ export type RoundRef =
 export type PlaceOf = { kind: 'it' } | { kind: 'piece'; name: string; span: Span };
 
 export interface Target {
-  prep: 'in' | 'into' | 'around' | 'on' | 'over' | 'to';
+  prep: 'in' | 'into' | 'around' | 'on' | 'over' | 'to' | 'between';
   loop?: LoopModAst;
   place: Place;
   /** explicit joins (spec/project.md 3): the place lies on another piece's side */

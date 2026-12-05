@@ -171,7 +171,8 @@ describe('big blankets', () => {
     expect(d.compiled).toBe('swatch');
     expect(d.pattern).toBeUndefined();
     expect(d.counts.nodes).toBeGreaterThan(50000);
-    expect(d.warnings[0]).toMatch(/over the 50,000-node limit/);
+    expect(d.warnings[0]).toMatch(/more than the 50,000 the app builds stitch by stitch/);
+    expect(d.warnings[0]).toMatch(/tally counter/);
     clean(d.swatchText);
     // the written pattern stays short thanks to row ranges
     expect(d.text.split('\n').length).toBeLessThan(200);

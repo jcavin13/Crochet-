@@ -416,6 +416,18 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
   const standing = new Set<number>();
   for (const lf of lv.leaves) for (const v of spines[lf.spine].pos.keys()) standing.add(v);
   const cg = courseGroups(g, w, wEff, h, cfg, params, standing);
+  // EXPERIMENT: fans on loops
+  const chainSp = new Map<number, number>();
+  for (const sp of g.spaces) if (sp.kind === 'chsp') for (const ch of sp.chains) chainSp.set(ch, sp.id);
+  const onSp = new Map<number, number>();
+  for (let i = 0; i < n; i++) {
+    if (!counting[i]) continue;
+    const ss = new Set<number>();
+    for (const p of anchors[i]) if (p < n && chainSp.has(p)) ss.add(chainSp.get(p)!);
+    for (const x of ss) onSp.set(x, (onSp.get(x) ?? 0) + 1);
+  }
+  const FAN = (globalThis as any).process?.env?.FANSH === '1';
+  const fanLeg = (i: number, p: number) => FAN && counting[i] && p < n && chainSp.has(p) && (onSp.get(chainSp.get(p)!) ?? 0) >= 3;
   const ref = new Reference(g, anchors, cg, n);
   const G = cg.group;
   const seam = (a: number, b: number) => counting[a] && counting[b] && G[a] !== G[b] && ref.has(b, a);
@@ -435,6 +447,7 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
       let L: number;
       if (virtualSpace.has(p)) L = Math.max(h[i], ringLen.get(p) ?? 0);
       else if (leafLeg(i, p)) L = h[i];                   // N17: it stands on the chain / the stitch
+      else if (fanLeg(i, p)) L = h[i];
       else L = ref.has(i, p) ? ref.cell(i, p, h[i]) : h[i];
       push(i, p, L, kw * sWale[i], WALE);
     }
@@ -442,6 +455,10 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
   for (let i = 0; i < n; i++) {
     if (!counting[i]) continue;                          // N3
     for (const a of anchors[i]) {
+      if (fanLeg(i, a)) {
+        for (const nb of [a - 1, a + 1]) if (nb >= 0 && nb < n && chainSp.get(nb) === chainSp.get(a)) push(i, nb, hyp(h[i], Lc(a, nb)), ks * sWale[i], SHEAR);
+        continue;
+      }
       if (a >= n || chspChain[a]) continue;              // N4
       for (const nb of [a - 1, a + 1]) {
         if (nb >= 0 && nb < n && prounds[nb] === prounds[a] && nb !== i && !(tchChain[nb] || chspChain[nb])) {

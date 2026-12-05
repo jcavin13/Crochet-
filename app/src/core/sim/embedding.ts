@@ -32,6 +32,21 @@ export interface Embedding {
   kind: EmbeddingKind;
   /** particles placed by the harmonic fill (E5) */
   filled: number[];
+  /**
+   * circular pieces: per round, [the radius R0 its circle is drawn at, the count rule's (v0.4.1) flat
+   * stitch-top radius fit.rho, NaN when the rule has none] — the §7.3 pin-out floor reads them
+   */
+  radii: Map<number, RoundRadius>;
+}
+
+/** A round of a circular piece as drawn (E2) and as the count rule (flatness.md v0.4.1) sees it. */
+export interface RoundRadius {
+  /** the radius its circle is drawn at (R0: the flatness rule's v0.3 rho, a behind tier moved in, E2L) */
+  drawn: number;
+  /** the count rule's flat stitch-top radius (CircleFit.rho), NaN when the rule has none */
+  fit: number;
+  /** the count rule calls it over-full (ruffle, or flat only after blocking) */
+  full: boolean;
 }
 
 /** A round's travel stitches (its leading slip stitches and turning chains) and every turning chain that is not a counts-as top (N3). */
@@ -65,6 +80,7 @@ export function referenceEmbedding(net: Network, uptoRound?: number, config: Sim
   let kind: EmbeddingKind = 'circle';
   let centre: [number, number] = [0, 0];
   const put = (i: number, x: number, y: number) => { P[2 * i] = x; P[2 * i + 1] = y; placed[i] = 1; };
+  const radii = new Map<number, RoundRadius>();
   if (net.project) {
     kind = 'project';
     const pr = net.project;
@@ -77,7 +93,7 @@ export function referenceEmbedding(net: Network, uptoRound?: number, config: Sim
     const o = net.outline;
     for (let i = 0; i < n; i++) if (inc[i] && o.has[i]) put(i, o.qx[i], o.qy[i]);
   } else {
-    circleLayout(net, inc, P, placed, config);
+    circleLayout(net, inc, P, placed, config, radii);
     for (const p of net.virtualSpace.keys()) if (inc[p]) put(p, 0, 0);
   }
   const filled = harmonicFill(net, inc, P, placed);
@@ -86,16 +102,16 @@ export function referenceEmbedding(net: Network, uptoRound?: number, config: Sim
     for (let i = 0; i < n; i++) if (inc[i] && !Number.isNaN(P[2 * i])) { xs.push(P[2 * i]); ys.push(P[2 * i + 1]); }
     if (xs.length) centre = [mean(xs), mean(ys)];
   }
-  return { P, centre, kind, filled };
+  return { P, centre, kind, filled, radii };
 }
 
-function circleLayout(net: Network, inc: Uint8Array, P: Float64Array, placed: Uint8Array, config: SimConfig) {
+function circleLayout(net: Network, inc: Uint8Array, P: Float64Array, placed: Uint8Array, config: SimConfig, radii: Map<number, RoundRadius>) {
   const g = net.graph, n = net.nNodes, cg = net.course;
   if (!cg) return;
   const nR = g.rounds.length;
   const fl = analyzeFlatness(g, net.params, { tol: config.flatness?.tol, chainSlackMin: config.flatness?.chain_slack_min, chainNominal: config.flatness?.chain_nominal });
-  const rows = new Map<number, { rho: number; r: number }>();
-  for (const row of fl.rounds) rows.set(row.round, { rho: row.rho, r: row.r });
+  const rows = new Map<number, { rho: number; r: number; fit: number; full: boolean }>();
+  for (const row of fl.rounds) rows.set(row.round, { rho: row.rho, r: row.r, fit: row.fit ? row.fit.rho : NaN, full: row.class === 'ruffle' || row.afterBlocking });
   const wCh = net.params.stitches.ch?.width ?? 1;
   const order: number[] = [];
   const members = new Map<number, number[]>();
@@ -143,6 +159,8 @@ function circleLayout(net: Network, inc: Uint8Array, P: Float64Array, placed: Ui
       if (k) { R0 = sR / k; behindBase.set(key, sB / k); shift.set(lay.layer[key], rho(key) - R0); }
     }
     if (!(C > 0 && R0 > 0)) continue;
+    // the radius the round is drawn at, and the count rule's (v0.4.1) flat radius of it (§7.3 floor)
+    if (isRound(key)) radii.set(key, { drawn: R0, fit: rows.get(key)?.fit ?? NaN, full: rows.get(key)?.full ?? false });
     // E4b: a round's leaves stand on their bases, they take no room on its circle
     const uOf = isRound(key) && leaves.spine.size ? leafCourse(net, leaves, nodes) : (i: number) => cg.u[i];
     // E2 orientation from the anchors in other courses

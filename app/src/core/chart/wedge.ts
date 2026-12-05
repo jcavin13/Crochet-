@@ -10,6 +10,7 @@
  * regenerated from the rotated positions, so an sc's × stays upright).
  */
 import type { Bounds, ChartLayout, ChartNode, ChartRound, Pt } from './types';
+import type { SymmetryReport } from '../symmetry';
 import { waveZ } from './layout';
 
 const TAU = Math.PI * 2;
@@ -43,6 +44,12 @@ export interface WedgeOptions {
   axis?: number;
   /** Padding round the wedge's bounds (chart units). Default 0.7. */
   pad?: number;
+  /**
+   * Narrowest the wedge's bounds may be, width / height (a phone screen held upright is about
+   * 0.6): a tall, narrow arm (a 12-point snowflake) is shown with its share of the neighbours,
+   * ghosted, so it fills the screen. Default 0.62; 0 keeps the tight bounds.
+   */
+  minAspect?: number;
 }
 
 /**
@@ -61,7 +68,26 @@ export function wedgeView(layout: ChartLayout, order: number, o: WedgeOptions = 
   let axis = o.axis ?? Math.PI / 2;
   let kind: WedgeView['kind'] = 'repeat';
   let chosen = -1;
-  if (pointed) {
+  // a layered piece (tiers worked behind, notation.md 3.13: a star of petals in tiers) has a pointed
+  // round per tier: its repeat is one petal of every tier, not the outermost tier's arm
+  const layered = layout.rounds.some((r) => r.behind);
+  const pointedRounds = layout.rounds.filter((r) => r.pointed && r.arms && r.arms.length >= n);
+  if (pointed && layered && pointedRounds.length > 1) {
+    // the front tier's arm nearest 12 o'clock (away from the seams); the axis runs through the
+    // nearest arm of every tier (their mean direction)
+    const front = pointedRounds[0].arms!;
+    let best = Infinity, a0 = front[0].s;
+    for (const a of front) {
+      const d = Math.abs(wrap(a.s - Math.PI / 2)) + 10 * seamsNear(a.s);
+      if (d < best - 1e-9) { best = d; a0 = a.s; }
+    }
+    let sx = 0, sy = 0;
+    for (const r of pointedRounds) {
+      const near = r.arms!.reduce((m, a) => (Math.abs(wrap(a.s - a0)) < Math.abs(wrap(m.s - a0)) ? a : m), r.arms![0]);
+      sx += Math.cos(near.s); sy += Math.sin(near.s);
+    }
+    axis = Math.atan2(sy, sx);
+  } else if (pointed) {
     // the main arms: the longest; of those, the one nearest 12 o'clock
     const arms = pointed.arms!;
     const len = (a: (typeof arms)[number]) => a.r1 - a.r0;
@@ -192,8 +218,41 @@ export function wedgeView(layout: ChartLayout, order: number, o: WedgeOptions = 
   }
   for (const l of labels) grow(l.x, l.y, 0.35);
   const bounds = { minX: b.minX - pad, minY: b.minY - pad, maxX: b.maxX + pad, maxY: b.maxY + pad };
+  // (a tall, narrow wedge — the arm of a 12-point snowflake — widened round its axis to fill an
+  // upright phone screen: the neighbours' parts that come in are drawn ghosted)
+  const minAspect = o.minAspect ?? 0.62;
+  const bw = bounds.maxX - bounds.minX, bh = bounds.maxY - bounds.minY;
+  if (minAspect > 0 && bw < minAspect * bh) {
+    const mid = (bounds.minX + bounds.maxX) / 2, half = (minAspect * bh) / 2;
+    bounds.minX = mid - half; bounds.maxX = mid + half;
+  }
   const lay: ChartLayout = { ...layout, nodes, rounds, spaces: [], bounds };
   return { kind, order: n, axis, half, rotate, layout: lay, inside, bounds, labels };
+}
+
+/**
+ * The one-repeat wedge of a chart from its symmetry: centred on an arm (pointed pieces), on one
+ * petal of every tier (layered pieces) or on the symmetry frame's first repeat; a border's corner
+ * detail for a body in rows with a border; null when the piece has no rotational symmetry.
+ */
+export function symmetryWedge(layout: ChartLayout, sym: SymmetryReport | null | undefined, o: WedgeOptions = {}): WedgeView | null {
+  if (layout.shape?.kind === 'border') return cornerView(layout);
+  if (!sym || !sym.applicable || sym.order < 2 || layout.mode !== 'radial') return null;
+  let axis: number | undefined;
+  const f = sym.frame;
+  if (f && f.elementNodes.length && f.sectors.length >= 1) {
+    const L = f.elementNodes.length, p = L / sym.order;
+    const ang = (id: number) => { const n = layout.nodes[id]; return n ? Math.atan2(-n.cy, n.cx) : 0; };
+    const at = (x: number) => {
+      const i0 = Math.floor(x), i1 = Math.ceil(x);
+      const a = ang(f.elementNodes[((i0 % L) + L) % L]);
+      if (i0 === i1) return a;
+      const b = ang(f.elementNodes[((i1 % L) + L) % L]);
+      return Math.atan2(Math.sin(a) + Math.sin(b), Math.cos(a) + Math.cos(b));
+    };
+    axis = at(f.sectors[0] + p / 2);
+  }
+  return wedgeView(layout, sym.order, { ...o, axis });
 }
 
 /**

@@ -10,7 +10,7 @@ import { useSettings } from '@/store';
 import { Badge, Button, Card, Icon, IconButton, Slider, toast } from '@/ui';
 import { LayoutPreview, exportPng, exportSvg, type PreviewHandle } from './LayoutPreview';
 import { MotifGlyph } from './MotifGlyph';
-import { compressSteps } from './compressSteps';
+import { compressSteps } from '@/core/motif/layout/compressSteps';
 
 const fmt = (mm: number, units: 'cm' | 'in', d = 0) => (units === 'cm' ? `${(mm / 10).toFixed(d)} cm` : `${(mm / 25.4).toFixed(d)} in`);
 

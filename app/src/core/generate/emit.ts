@@ -81,6 +81,10 @@ export function sectorEntries(ops: Op[]): Entry[] {
       } else chainRun = false; // picot interrupts a chain run
     }
   };
+  const pushOther = (s: HookStitch, count: number) => {
+    chainRun = false;
+    if (s.t !== 'slst') for (let i = 0; i < count; i++) out.push(entryOf(s as Stitch));
+  };
   for (const op of ops) {
     if (op.k === 'into') pushItems(op.items);
     else if (op.k === 'each') { for (let i = 0; i < op.count; i++) out.push(entryOf(op.s)); chainRun = false; }
@@ -97,16 +101,35 @@ export function sectorEntries(ops: Op[]): Entry[] {
     } else if (op.k === 'tog') {
       out.push({ kind: 'st', type: op.s });
       chainRun = false;
-    }
+    } else if (op.k === 'other') pushOther(op.s, op.count);
+    else if (op.k === 'slip') chainRun = false;
   }
   return out;
 }
+
+/**
+ * An op that works somewhere other than the next entry of the round just finished (notation 3.13):
+ * an earlier round, a loop part, a spike, a picot, the other side of a chain. A round that starts
+ * with one is written without the turning-chain idiom (as the vintage pieces write it).
+ */
+export function isSpecialOp(o: Op): boolean {
+  if (o.k === 'other' || o.k === 'skipOther' || o.k === 'skipPicot') return true;
+  if (o.k === 'slip') return o.lp !== undefined;
+  if ((o.k === 'skipSt' || o.k === 'skipSp') && o.rnd !== undefined) return true;
+  if (o.k === 'into') {
+    const p = o.place;
+    if (p.to === 'picot') return true;
+    if ((p.to === 'st' || p.to === 'sp') && (p.rnd !== undefined || p.lp !== undefined || (p.to === 'st' && p.below !== undefined))) return true;
+  }
+  return false;
+}
+const roundRef = (rnd: number | undefined) => (rnd === undefined ? '' : ` of Rnd ${rnd + 1}`);
 
 /* ------------------------------------------------------------------ text */
 
 class Writer {
   /** Kind of the place most recently worked ('st' | 'sp'), for "same st" / "same sp". */
-  lastKind: 'st' | 'sp' | 'ring' = 'st';
+  lastKind: 'st' | 'sp' | 'ring' | 'picot' = 'st';
   constructor(readonly terms: Terms) {}
   sk() { return this.terms === 'UK' ? 'miss' : 'sk'; }
   slst() { return this.terms === 'UK' ? 'ss' : 'sl st'; }
@@ -115,8 +138,17 @@ class Writer {
 
   place(p: Place): string {
     switch (p.to) {
-      case 'st': this.lastKind = 'st'; return 'next st';
-      case 'sp': this.lastKind = 'sp'; return `next ch-${p.len} sp`;
+      case 'st': {
+        this.lastKind = 'st';
+        if (p.rnd === undefined && p.lp === undefined && p.below === undefined) return 'next st';
+        return `${p.lp ? `${p.lp} of ` : ''}next st${p.below ? ` ${p.below} rnds below` : ''}${roundRef(p.rnd)}`;
+      }
+      case 'sp': {
+        this.lastKind = 'sp';
+        if (p.rnd === undefined && p.lp === undefined) return `next ch-${p.len} sp`;
+        return `${p.lp ? `${p.lp} of ` : ''}next ch-${p.len} sp${roundRef(p.rnd)}`;
+      }
+      case 'picot': this.lastKind = 'picot'; return `next ${p.len ? `ch-${p.len} ` : ''}picot${roundRef(p.rnd)}`;
       case 'ring': this.lastKind = 'ring'; return 'ring';
       case 'same': return this.lastKind === 'ring' ? 'ring' : `same ${this.lastKind}`;
     }
@@ -138,8 +170,12 @@ class Writer {
       case 'each': { this.lastKind = 'st'; const pre = isPost(o.s) ? 'around' : 'in'; return o.count === 1 ? `${this.name(o.s)} ${pre} next st` : `${this.name(o.s)} ${pre} next ${o.count} sts`; }
       case 'ch': return `ch ${o.n}`;
       case 'picot': return o.n === 3 ? 'picot' : `ch-${o.n} picot`;
-      case 'skipSt': return `${this.sk()} ${o.n} st${o.n === 1 ? '' : 's'}`;
-      case 'skipSp': return `${this.sk()} next ch-${o.len} sp`;
+      case 'skipSt': return o.rnd === undefined ? `${this.sk()} ${o.n} st${o.n === 1 ? '' : 's'}` : `${this.sk()} next ${o.n === 1 ? 'st' : `${o.n} sts`}${roundRef(o.rnd)}`;
+      case 'skipSp': return `${this.sk()} next ch-${o.len} sp${roundRef(o.rnd)}`;
+      case 'skipPicot': return `${this.sk()} next ${o.n === 1 ? 'picot' : `${o.n} picots`}${roundRef(o.rnd)}`;
+      case 'other': return `${this.hookName(o.s)} in other side of next ${o.count === 1 ? 'ch' : `${o.count} ch`}${roundRef(o.rnd)}`;
+      case 'slip': this.lastKind = 'st'; return `${this.slst()} in ${o.lp ? `${o.lp} of ` : ''}next ${o.count === 1 ? 'st' : `${o.count} sts`}`;
+      case 'skipOther': return `${this.sk()} other side of next ${o.n === 1 ? 'ch' : `${o.n} ch`}${roundRef(o.rnd)}`;
       case 'hook': return `${this.hookName(o.s)} in ${ordinal(o.nth)} ch from hook`;
       case 'along': return o.count === 1 ? `${this.hookName(o.s)} in next ch` : `${this.hookName(o.s)} in next ${o.count} ch`;
       case 'tog': this.lastKind = 'st'; return `${plainName(o.s, this.terms)}${o.legs}tog`;
@@ -262,6 +298,20 @@ export function writeRound(opts: {
   const total = repeats * (sector.length / u);
   const parts: string[] = [];
   if (opts.ring) parts.push(opts.ring.chains ? `ch ${opts.ring.chains}, join to form ring` : 'mr');
+  // a round that opens on an earlier round, a picot or the other side of a chain (notation 3.13):
+  // written as the vintage pieces write it, the repeat from its first stitch, no turning chain
+  {
+    let i = 0;
+    while (i < unit.length && (unit[i].k === 'skipSt' || unit[i].k === 'skipSp') && !isSpecialOp(unit[i])) i++;
+    if (unit.length && (isSpecialOp(unit[Math.min(i, unit.length - 1)]) || unit.slice(0, i).some(isSpecialOp))) {
+      const R = new Writer(terms);
+      const rep = unit.map((o) => R.op(o)).join(', ');
+      parts.push(total > 1 ? `*${rep}* x${total}` : rep);
+      parts.push('join');
+      if (opts.fastenOff) parts.push('fasten off');
+      return parts.join(', ');
+    }
+  }
   // a repeat that skips stitches before a space: start at the space (the round travels to it) and
   // skip at the end of the repeat instead
   // a repeat that skips stitches or spaces before a space: start at that space (the round travels

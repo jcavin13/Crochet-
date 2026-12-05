@@ -5,9 +5,26 @@
  * helpers, the solid-band candidate generator and the generic anchor motif.
  */
 import type { ParamSet } from '../params';
+import { predictRound, type FlatState, type Prediction } from './predict';
 import type {
   Entry, Height, Iface, Item, MotifId, MotifInfo, Op, ParamDef, ParamValue, RoundParams, Stitch,
 } from './types';
+
+/**
+ * A round already planned (for layers that work into earlier rounds, notation 3.13): its motif,
+ * parameters, one repeat's ops and entries, repeats, and the predicted stitch-top radius `rho` and
+ * radius `r` it handed on.
+ */
+export interface Hist {
+  motif: MotifId;
+  params: RoundParams;
+  ops: Op[];
+  entries: Entry[];
+  reps: number;
+  rho: number;
+  r: number;
+  step?: number;
+}
 
 export interface MotifCtx {
   prev: Iface;
@@ -32,6 +49,8 @@ export interface MotifCtx {
   step?: number;
   /** Multi-round layers: how many rounds the layer has. */
   span?: number;
+  /** The rounds planned so far, 0 … index − 1 (layers that work into earlier rounds read them). */
+  history?: Hist[];
 }
 
 export interface Candidate {
@@ -49,6 +68,26 @@ export interface Motif extends MotifInfo {
   span?(fixed: RoundParams): number;
   /** Pointed rounds (`judge: 'pointed'`): the entries the solver judges flatness by. */
   flatEntries?(entries: Entry[], ops: Op[]): Entry[];
+  /**
+   * Rounds the sector-entries predictor (v0.3) cannot see (worked into earlier rounds, leaves,
+   * petals in loops): the motif's own prediction (v0.4-lite, spec/flatness.md R1–R5). Absent or
+   * undefined = the ordinary predictor.
+   */
+  predict?(ctx: MotifCtx, cand: Candidate, entries: Entry[], state: FlatState, params: ParamSet): Prediction | undefined;
+  /**
+   * Rounds whose chain loops are long by design (loops worked behind petals so the next tier stands
+   * clear; chains from leaf tip to leaf tip): "flat (loose loops)" is what they are meant to be, so
+   * the designer does not warn about it.
+   */
+  looseOk?(step: number, params: RoundParams): boolean;
+}
+
+/** The solver's prediction of a candidate: the motif's own, or the v0.3 predictor on its (judged) entries. */
+export function predictCandidate(motif: Motif, ctx: MotifCtx, cand: Candidate, entries: Entry[], state: FlatState, params: ParamSet): Prediction {
+  const own = motif.predict?.(ctx, cand, entries, state, params);
+  if (own) return own;
+  const judged = motif.flatEntries ? motif.flatEntries(entries, cand.ops) : entries;
+  return predictRound(judged, ctx.repeats, state, params);
 }
 
 /* ------------------------------------------------------------------ helpers */

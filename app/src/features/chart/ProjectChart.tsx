@@ -384,6 +384,9 @@ export function ProjectChart(props: ProjectChartProps) {
     }
     return d;
   }, [A, layout, upto, level]);
+  // low detail (a big project shown small): seams and join ties still drawn, at least ~1 px wide
+  const lodSeamW = Math.round(Math.max(0.05, 1.1 / Math.max(pxPerUnit, 1e-6)) * 1000) / 1000;
+  const lodTieW = Math.round(Math.max(0.055, 1.4 / Math.max(pxPerUnit, 1e-6)) * 1000) / 1000;
   const visiblePiece = (P: ChartPiece) => P.firstRound <= upto && (!level || P.id === curPiece?.id || A.seams.some((s) => (s.a === P.id && s.b === curPiece?.id) || (s.b === P.id && s.a === curPiece?.id)));
   const showSpots = view.kind === 'join' ? spots : [];
 
@@ -439,7 +442,7 @@ export function ProjectChart(props: ProjectChartProps) {
                 key={i}
                 className={`pc-seam${s.seam === undefined ? ' is-jayg' : ''}${showFlatness && v ? ` pc-seam--${v}` : ''}`}
                 d={`M${s.p0.x.toFixed(3)} ${s.p0.y.toFixed(3)}L${s.p1.x.toFixed(3)} ${s.p1.y.toFixed(3)}`}
-                style={showFlatness && v ? { stroke: fitColor(v, C) } : undefined}
+                style={showFlatness && v ? { stroke: fitColor(v, C), ...(lod ? { strokeWidth: lodSeamW } : null) } : lod ? { strokeWidth: lodSeamW } : undefined}
               >
                 {v && <title>{`Join fit: ${v}`}</title>}
               </path>
@@ -463,7 +466,7 @@ export function ProjectChart(props: ProjectChartProps) {
               {halos.map((h) => <path key={h.key} data-color={h.key} d={h.d} stroke={h.hex} />)}
             </g>
           )}
-          {!lod && ties && <path className="pc-ties" d={ties} style={{ strokeWidth: Math.round(0.055 * strokeK * 1000) / 1000 }} />}
+          {ties && <path className="pc-ties" d={ties} style={{ strokeWidth: lod ? lodTieW : Math.round(0.055 * strokeK * 1000) / 1000 }} />}
           {!lod && glyphs && chunks.map((c) => {
             if (c.round > upto || (cull && !overlaps(c.box, cull))) return null;
             if (level) { let any = false; for (let i = c.from; i <= c.to && !any; i++) if (level[i]) any = true; if (!any) return null; }

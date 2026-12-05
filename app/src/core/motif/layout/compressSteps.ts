@@ -1,5 +1,5 @@
 /**
- * Shorter assembly lists (issue M6): runs of rows (or strips, rounds, columns) whose instructions
+ * Shorter assembly lists (issue M6; used on screen and by "copy as text"): runs of rows (or strips, rounds, columns) whose instructions
  * are the same apart from their numbers are folded into one line —
  *
  *   Row 1: join the 6 motifs left to right — motifs 1–6.

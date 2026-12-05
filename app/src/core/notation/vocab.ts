@@ -22,7 +22,7 @@ interface StitchDef {
 const DEFS: StitchDef[] = (stitchesJson as unknown as { types: StitchDef[] }).types;
 const BY_ID = new Map<StitchType, StitchDef>(DEFS.map((d) => [d.id, d]));
 
-export const BASE_TYPES: readonly BaseType[] = ['sc', 'hdc', 'dc', 'tr', 'dtr'];
+export const BASE_TYPES: readonly BaseType[] = ['sc', 'hdc', 'dc', 'tr', 'dtr', 'trtr', 'qtr'];
 
 /** tch height (turning chains equal to the stitch height) from stitches.json. */
 export function tchHeight(type: StitchType): number {

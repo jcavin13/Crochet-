@@ -63,6 +63,13 @@ work starts.
 
 ## 5. No stitch above dtr *(seeded)*
 
+**Resolved (notation.md 3.1; `spec/stitches.json`).** Two table rows rather than a formula: `trtr`
+(US triple treble, `ttr`; UK quadruple treble `qtr`/`quadtr`) and `qtr` (US quadruple treble,
+`quadtr`; UK quintuple treble `quintr`), turning chains 6 and 7, with rows in `stitch_params.json`
+(heights dtr + one / two tr→dtr steps), `yarn_defaults.json` and the chart's symbols. The heights
+and yarn coefficients are nominal extrapolations, not measurements. UK `trtr`/`ttr` still means US
+dtr. Taller ones (Dillmont's quintuple to septuple trebles) would be further rows.
+
 There is no triple treble (US trtr, UK quadruple treble) or longer. Vintage wheels and star
 medallions often use "long treble", "triple treble" or "treble of 4/5 overs" for their spokes.
 `sunburst-dtr-doily-20.cro` stops at dtr. With `terms: UK`, `trtr` translates to US dtr, so no
@@ -250,8 +257,8 @@ was expressible only because "picot ch" there is a chain loop with picots on it.
 
 ## V9. Smaller gaps met once or twice
 
-* **Between two stitches**: "d between 5th and 6th t of 5th round" (Fig. 3), "12 t between 3d and 4th
-  of 6 t" (Fig. 67): anchored on a stitch instead.
+* **Between two stitches** *(resolved, see K6)*: "d between 5th and 6th t of 5th round" (Fig. 3, now
+  `sc between 5th and 6th dc`), "12 t between 3d and 4th of 6 t" (Fig. 67, not transcribed).
 * **Spiral round starting at an offset**: "Round 7: 9 double crochet into successive loops,
   beginning on the 5th of the 9 in last round" (Beeton, twice in one motif): rotated; same
   stitches.
@@ -292,7 +299,7 @@ was expressible only because "picot ch" there is a chain loop with picots on it.
    Vintage text always says "Chain 8, join. 1st round—Ch 3, ..."; written with the ring inside
    `Rnd 1`. Consistent with the spec, but surprising; the ring of the Foundation could count as
    "made in this round" for the round that follows it.
-3. `trtr` (UK triple treble) still compiles to US dtr, so nothing taller is available (item 5);
+3. *(Resolved, item 5: US `trtr` and `qtr` exist now; UK `trtr` is still US dtr, as it should be.)* `trtr` (UK triple treble) still compiles to US dtr, so nothing taller is available (item 5);
    no transcribed pattern needed it, but Priscilla's "lt" (thread over three times) and "qt" and
    Dillmont's quadruple to septuple trebles would.
 
@@ -532,9 +539,9 @@ the same with a named chain.
 
 ## K6. Between two stitches (Clark No. 221)
 
-**Deferred (designed in `app/src/core/notation/SPEC_NOTES.md`, item 48).** The anchor model (`{node}` / `{space}`, `part` side | base) has no place for the gap between two stitches, and two anchors mean two legs. A clean form needs a new anchor part (`{node: a, part: "gap"}`, the gap after `a`) that the chart, the yarn model, the simulation and the lab would all have to place; Clark No. 221 keeps the slip stitch in the 4th d.
+**Resolved (notation.md 3.13, "Between two stitches"; SPEC_NOTES 48-49).** `sl st between next 2 sts`, `sl st between 3rd and 4th sc`, `dc between 1st and 2nd sts of Rnd 3`. The anchor is `{node: a, between: b}` (a new optional field, not a new `part`): a consumer that does not know it reads the anchor as the top of stitch a, half a stitch off, as before. Clark No. 221 Round 6 is now `sl st between 3rd and 4th sc`, Priscilla Fig. 3 Round 6 `sc between 5th and 6th dc`. The chart, the simulation and the symmetry analysis still place the leg on stitch a until they learn the field.
 
-"1 sl-st between 3rd and 4th d" (Round 6) still has no form (V9); placed in the 4th sc.
+Before: "1 sl-st between 3rd and 4th d" (Round 6) had no form (V9); placed in the 4th sc.
 
 ## K7. Smaller points
 
@@ -571,6 +578,8 @@ items below are what was still missing or met on the way. Repros checked with
 
 ## L1. A slip stitch as a target (Kerzman No. VI, Round 8)
 
+**Resolved (notation.md 3.13, "A slip stitch as a target").** `sc in next sl st of Rnd 3` (and `sk next sl st`): in a round that names the unit, the slip stitches of the rounds it works into that anchor outside their own round (not joins) are entries of the target lists, like picots. The repro compiles (one `W_UNWORKED` for the 6 sc of Rnd 3 after the last slip stitch, as it should). Kerzman No. VI Round 8 keeps its point-chain anchor for now: written as printed (`*sc in next sl st of Rnd 5, ch 6, sc in next sl st of Rnd 7, ch 7* x8`) it compiles, but the flatness analysis (R5 points) does not register a slip stitch worked on a leaf point as sitting at the tip, so it reads Round 8 at the leaves' feet (`flatness/recalibration.test.ts` "v0.4.1 R5" fails). Switch the file once flatness gives a point's slip stitch its point and radius.
+
 "1 s.c. in the cl.ch.st. which has been worked in the point of the next leaf": slip stitches are
 never targets (3.3), not even of an earlier round, and there is no unit for them.
 
@@ -591,6 +600,8 @@ like picots in 3.13) would say it as printed.
 
 ## L2. A stitch into a stitch made earlier in the same round (Kerzman No. VI, Round 11)
 
+**Resolved (notation.md 3.13, "Stitches made earlier in this round").** `sc in last dc`, `sl st in top of last dc`, `sc in 2nd last st`; the repro compiles cleanly, and so does the picot idiom `ch 3, sl st in top of last dc` (a ch-3 sp closed on the dc). Kerzman No. VI Round 11 has its "1 s.c. in the d.c. last worked" back (39 sc).
+
 "3 p., consisting of 5 ch.st. and 1 s.c. in the first of them. Make 1 s.c. in the d.c. last
 worked": the sc gathers the three picots onto the dc just made. `last picot` / `last sp` exist
 (3.13) but not `last dc` / `last st`; the parser reads `last` as a project side place.
@@ -607,6 +618,8 @@ piece's side but found ","`. Worked round by leaving the sc out (noted in the fi
 has the same "1 double in the 1 double coming just before the 3 purl".
 
 ## L3. A counting chain cannot open a round worked on a round of only slip stitches and loops (1888 No. 21, Row 8)
+
+**Resolved (notation.md 3.4, "A counting chain on a round of slip stitches and chain loops").** The counting chain stands on the round below's join slip stitch (where the hook is). The repro compiles cleanly; 1888 No. 21 Row 8 opens with `ch 4 (counts as dc, ch 1)` as printed.
 
 Row 7 is slip stitches and 6-chain loops (3.4); Row 8 opens "ch. 4 d. c. into second stitch" (the
 counting chain rises at the join). The round below has no stitch target, so the turning chain has
@@ -626,7 +639,8 @@ first loop. Worked round by writing a dc into the 1st chain instead of the count
 
 ## L4. Still not expressible (no change since batch 3)
 
-* Between two stitches (K6): the 1888 No. 21 border, Row 5 "3 times s. c. between the 3 and 1
+* *(Between two stitches is now written, K6; the border stays out for its twisted stitches and the
+  3-hole repeat over 64 holes, VINTAGE_NOTES.)* Between two stitches (K6): the 1888 No. 21 border, Row 5 "3 times s. c. between the 3 and 1
   double of preceding row", Row 6 "1 d. c. between the s. c. and d. c.", Row 7 "1 d. c. between
   every treble"; Row 7 also has a "twisted" dc ("setting the needle in at the left of double of
   preceding row, then back to the right of it"), a stitch with two insertion points.

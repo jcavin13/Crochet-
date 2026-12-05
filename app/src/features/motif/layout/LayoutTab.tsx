@@ -8,7 +8,7 @@
  * the project sheet; &overlay=order,arrows,seams turns overlays on; &w=<cm>&h=<cm> sets the
  * finished size (the blanket studio links here with its size).
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { MotifDesign } from '@/core/motif/types';
 import { blanketParams } from '@/core/blanket';
@@ -20,7 +20,7 @@ import {
   type LayoutSpec, type PlacementRule,
 } from '@/core/motif/layout';
 import { useMotifs } from '../useMotifs';
-import { Badge, Button, Card, ConfirmDialog, Icon, IconButton, Input, Menu, SegmentedControl, Toggle, toast } from '@/ui';
+import { Badge, Button, Card, ConfirmDialog, Icon, IconButton, Input, Menu, SegmentedControl, Toggle, toast, useBackToClose } from '@/ui';
 import { usePersistentState } from '@/store';
 import { TilingIcon } from './TilingIcon';
 import { usePlanner } from './usePlanner';
@@ -88,6 +88,17 @@ export function LayoutTab({ current, onEditMotif: onEditMotifRaw, useRequest, on
   const [flash, setFlash] = useState<{ slot: number; text: string; n: number } | undefined>();
   useEffect(() => { if (!flash) return; const t = setTimeout(() => setFlash(undefined), 2400); return () => clearTimeout(t); }, [flash]);
   const [sheet, setSheet] = useState(false);
+  // the full-screen project sheet owns a history entry: the phone's back button closes it (M6)
+  useBackToClose(sheet, () => setSheet(false));
+  // the sheet opens at its top; closing it returns to where the planner was scrolled
+  const plannerScroll = useRef(0);
+  const sheetWasOpen = useRef(false);
+  useLayoutEffect(() => {
+    if (sheet === sheetWasOpen.current) return;
+    sheetWasOpen.current = sheet;
+    if (sheet) { plannerScroll.current = window.scrollY; window.scrollTo(0, 0); }
+    else window.scrollTo(0, plannerScroll.current);
+  }, [sheet]);
   const [confirmDel, setConfirmDel] = useState(false);
   const preview = useRef<PreviewHandle>(null);
   const heroRef = useRef<HTMLElement>(null);
@@ -155,7 +166,9 @@ export function LayoutTab({ current, onEditMotif: onEditMotifRaw, useRequest, on
       for (const k of ['demo', 'step', 'sheet', 'overlay', 'w', 'h']) next.delete(k);
       setSp(next, { replace: true });
     }
-  }, [planner.hydrated]); // eslint-disable-line react-hooks/exhaustive-deps
+    // also when such a link is followed inside the app (not only on load); the params are removed
+    // once applied, so the re-run that follows is a no-op
+  }, [planner.hydrated, sp.toString()]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // keyboard undo / redo
   useEffect(() => {
