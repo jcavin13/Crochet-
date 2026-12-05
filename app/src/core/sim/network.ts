@@ -9,7 +9,7 @@
  * (written by `python -m crolab.export_network`).
  */
 import type { Graph, Node, Pattern } from '../graph';
-import { analyzeFlatness } from '../flatness';
+import { analyzeFlatness, closedLoops, midRingCovers, midRingStalks } from '../flatness';
 import { borderLists } from '../graph/targets';
 import { simConfig as defaultConfig, type ParamSet, type SimConfig } from '../params';
 import { hyp, sq } from './lbfgs';
@@ -148,6 +148,10 @@ export function resolveAnchorParticles(g: Graph, spaceParticle: Map<number, numb
   }
   // N23: only in a C2C piece (the chart's rule) is a turning-chain space a tile, entered from its top
   const tiles = g.spaces.some((sp) => sp.kind !== 'ring' && tchSpace(g, sp.chains)) && !!c2cTilesSim(g);
+  // a loop closed back on its own course and covered there (notation 3.13 N1) is covered from the
+  // slip stitch that closes it, at its last chain: its members spread from there back to its first
+  const covered = new Set<number>();
+  for (const [s, lp] of closedLoops(g)) if (lp.cover.length > 1) covered.add(s);
   const out: number[][] = [];
   for (const nd of g.nodes) {
     const ps: number[] = [];
@@ -172,7 +176,7 @@ export function resolveAnchorParticles(g: Graph, spaceParticle: Map<number, numb
           q = Math.min(Math.max(q, 1), n);
           // N23: a C2C tile's space is its turning chain, entered from its top (the counting chain,
           // where the row arrives): its members spread from there down to the chain it rose from
-          p = tiles && tchSpace(g, chains) ? chains[n - q] : chains[q - 1];
+          p = (tiles && tchSpace(g, chains)) || covered.has(s) ? chains[n - q] : chains[q - 1];
         }
       }
       if (!ps.includes(p)) ps.push(p);
@@ -306,6 +310,14 @@ function geodesicRadii(g: Graph, C: Map<number, number>, h: Float64Array, closed
 
 const wrap = (x: number) => x - Math.floor(x + 0.5);
 
+/** Mid-ring covers and stalks of rounds (not rows: an outline lays those out, outline.ts). */
+export function midRingStanding(g: Graph): Set<number> {
+  const out = new Set<number>();
+  for (const [s, ids] of midRingCovers(g)) if (g.rounds[g.spaces[s].round]?.kind === 'round') for (const v of ids) out.add(v);
+  for (const v of midRingStalks(g)) if (g.rounds[g.nodes[v].round]?.kind === 'round') out.add(v);
+  return out;
+}
+
 class Reference {
   readonly lace = new Set<number>();
   readonly counting: boolean[];
@@ -315,10 +327,14 @@ class Reference {
     const G = cg.group;
     for (const s of g.spaces) if (s.kind === 'chsp') for (const ch of s.chains) this.lace.add(G[ch]);
     this.counting = g.nodes.map(countsAsStitch);
+    // a stitch worked into a mid ring (notation 3.13 N1) stands on its chain (wale h), not on an
+    // annulus round the ring as if the ring were the piece's centre
+    const midGroup = new Set<number>();
+    for (const s of g.spaces) if (s.kind === 'ring' && s.mid && s.chains.length) midGroup.add(G[s.chains[0]]);
     const pairs = new Map<string, [number, number][]>();
     for (let i = 0; i < n; i++) {
       for (const a of anchors[i]) {
-        if (a < n && G[a] !== G[i] && this.counting[i]) {
+        if (a < n && G[a] !== G[i] && this.counting[i] && !midGroup.has(G[a])) {
           const key = `${G[i]},${G[a]}`;
           if (!pairs.has(key)) pairs.set(key, []);
           pairs.get(key)!.push([i, a]);
@@ -476,6 +492,9 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
     if (g.rounds[g.nodes[sp.stem[0]].round]?.kind !== 'round' || !trees.rootOf.some((x, j) => x === r && j !== r)) return;
     for (const v of sp.pos.keys()) standing.add(v);
   });
+  // a ring made in the middle of a round (notation 3.13 N1) stands off the round on its stem, its
+  // cover round it: they take no room on the round's circle (the stalk's feet do)
+  for (const v of midRingStanding(g)) standing.add(v);
   const cg = courseGroups(g, w, wEff, h, cfg, params, standing);
   // N18: a fan on a chain loop — at least FAN_ON_LOOP counting stitches worked into one chain space
   // (the space, or a chain of it) — stands on its chain: wale h
