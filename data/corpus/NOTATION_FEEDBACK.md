@@ -896,3 +896,123 @@ CC0), pinned by `app/src/core/notation/earlier.test.ts` ("vintage batch 5").
   `last ring` once a mid-row ring join keeps its ring space (today a ring join closes the open
   chain run as the round's ring); (c) `in top of` / `in bottom of` a chain is an anchor `part`
   (as `other side of`), local to targets and the chart's anchor drawing.
+
+# Vintage transcription, batch 6 (2026-12-05)
+
+Five pieces from two 1915 books (`VINTAGE_NOTES.md`, batch 6 table and ledger): Rundall Figs. 14 and
+19 (medallions of tr clusters), and the three crochet pieces of *The Priscilla Tatting Book No. 2*
+(two stuffed balls and a butterfly body). The items below are what could not be written as printed,
+each with the printed wording, read from the page image, and a proposed form. Repros were checked with
+`npx tsx scripts/check.ts` on 2026-12-05. Codes N1-N6 are those of `docs/round_lace_survey.md` §6.2.
+
+## N7. A counting chain on a round that opened with a chain loop and was not joined (Rundall Fig. 19)
+
+Printed: "Chain 10, join. 1st row: 20 s. c. in ring, join. 2nd row: ch. 7, 1 s. c. in 5th st., ch.
+7, 1 s. c. in 10th st., ch. 7, 1 s. c. in 15th st., ch. 7, 1 s. c. in 20th st. 3rd row: Ch. 3, 5 d.
+c., ch. 3, 6 d. c. in each ch. 7, join." Round 2 opens with a loop and ends on its 4th sc (no join),
+in the stitch where the first loop began; round 3's "Ch. 3" rises where the hook is, and its 5 dc go
+into the first loop.
+
+```
+title: n7
+terms: US
+notation: 2
+Rnd 1: ch 10, join to form ring, 20 sc in ring, join. (20)
+Rnd 2: ch 7 (loop), sk next 3 sts, sc in next st, *ch 7, sk next 4 sts, sc in next st* x3. (4 sc, 4 ch-7 sps)
+Rnd 3: ch 3 (counts as dc), 5 dc in next ch-7 sp, ch 3, 6 dc in same sp, *6 dc in next ch-7 sp, ch 3, 6 dc in same sp* x3, join. (48 dc, 4 ch-3 sps)
+```
+
+→ `6:80 error E_NO_SPACE Rnd 3: needs a ch-7 sp to work into but Rnd 2 has none left.` (Rnd 2 also
+warns W_UNWORKED: the join stitch, from which the printed first loop rises, is not a target of it.) In a round
+worked onto an unjoined round the counting chain stands on the first stitch target, which is the sc
+after the first loop, so `next ch-7 sp` is the second loop and the last repeat runs out. Without the
+counting chain (`6 dc in next ch-7 sp, …`) the round compiles (one W_UNWORKED). Proposed: when the
+round below opened with a chain loop and has no join, a counting chain stands on the stitch where the
+hook is (the last stitch of the round below, as 3.4 does for a round of slip stitches and loops, L3),
+and the round's first `next` target is the round below's first item, the opening loop. The file is
+written rotated (sc first, the loop last, closed by a join), which keeps the four sc in the 5th, 10th,
+15th and 20th stitch but moves where the last loop runs (choice 1 in its notes).
+
+## N8. Beginning cluster (item 7 again: Rundall Fig. 19, Round 4)
+
+"4th row: Ch. 4, 5 t. c., leave last loop of each st. on needle, draw thread through all loop [sic]":
+the 4-chain is the first leg of a 6-leg cluster. There is still no form for a beginning cluster; the
+file uses the earlier precedent `ch 4 (does not count as st), tr5tog` and passes the join stitch at
+the end (`sk next st, join`). The symmetry analysis then counts the 5-leg cluster as a defect (C1 with
+2 defects; the other is Round 3's counting chain). Proposed again: `beg tr6tog (ch 4 counts as 1 leg)`
+so the cluster has 6 legs and the round is rotationally whole.
+
+## N9. Clusters spread over more stitches than legs: the skipped stitches are not printed (Rundall Fig. 14)
+
+"4th row: 1 s. c. in 1st t. c., ch. 4, 6 t. c. over 8 t. c. (leave last loop on needle, through these
+draw another loop to make point), ch. 7, 1 s. c. in ch. 5 below, make 8 points." Writable with leg
+lists (`tr6tog (in same st, in next st, sk next st, 2 legs in next 2 sts, sk next st, 2 legs in next 2
+sts)`), but which two of the 8 trebles are passed is not printed; the file's choice (3rd and 6th) is
+editorial and noted. Round 3 "Ch. 4, 7 t. c. over 6 t. c., ch. 5, 8 t. c., continue" (8 trebles over
+6 stitches) is the same kind of choice (increases in the 1st and 6th stitch). Nothing to add to the
+notation; a `spread` shorthand (`tr6tog over next 8 sts`) that leaves the placement to the reader
+would state the printed wording exactly but compile to a guess, so it is not proposed.
+
+## N10. Printed descriptions that do not fix the piece (V6)
+
+* **Rundall Fig. 12** (8-fold star medallion, 11 rounds), not transcribed. "Chain 6, join. 1st row:
+  Ch. 8, 8 d. c., ch. 3 between in ring, join. 2nd row: 5 s. c., in each ch. 3. 3rd row: 48 d. c.,
+  join." Round 1 is 8 dc with the ch 8 counting as one (so 8 or 9 groups), Round 2 makes 40 sc, and
+  Round 3 puts 48 dc on 40 sc with no word on where the 8 increases go; Round 6 then needs 8 groups of
+  12 dc ("Ch. 3, 11 d. c., ch. 5, skip 2 s. c., 12 d. c."), which 48 dc over 16 points of round 4
+  does not obviously give. The photograph (read at 600 dpi) shows about 10 holes round the centre,
+  not 8, so it cannot settle Round 1 or Round 3. Skipped rather than guessed.
+* **Priscilla Tatting No. 2, Figure 115 butterfly body**: "Narrow off by skipping each fourth st until
+  closed, stuff body when nearly closed." Skipping every 4th stitch takes 16 → 12 → 9 → 7 → … and
+  never closes by rule; the number of rounds is not printed. The file stops after the first narrowing
+  round (Rnd 9, 12 sts) and says so (a faithful subset). Proposed: none in the notation; a pattern note
+  `until closed` with a final `fasten off, gather` (the ball files end the same way) would need a
+  gather/close-by-drawing-up step, which the notation does not have (also met in the two balls:
+  "Stuff ... and close" is a note).
+* **Picot length**: Rundall never defines "picot" (the abbreviations page lists ch., sl. st., s. c., d.
+  c., t. c., st. only). Figs. 14 and 19 use ch-3 picots, an editorial size noted in each file.
+* **Rundall Figs. 16, 17**: photographs only; no instructions printed.
+* **Rundall edgings Figs. 2-10, 30, 31**: one repeat or less, ending "continue" (Figs. 3, 8), "increase
+  2 d. c. in each row" with no end (Fig. 4), an undefined "shell", or "ch. 2 between d. c. below" with
+  no count. Fig. 15 has an illegible "r d. c." in Row 1 ("3 d. c. in 6th st., ch. 7, r d. c., ch. 1, 3
+  d. c. in last st."), and Fig. 18 prints mesh widths that disagree between rows and no decrease rows.
+
+## N11. Still blocked in Rundall (printed wording)
+
+* **N1, a ring or picot made earlier in the same row as a target.** Fig. 21: "ch. 9, sl. st. back in
+  s. c., 12 s. c., 5 picot in ch. 9, 3 s. c. in 2 spaces, ch. 9, sl. st. in 2nd picot, ch. 9, 1 sl.
+  st. in 4th picot" (picots of a loop covered in the same row). Fig. 23: "ch. 16, sl. st. in 10th st.
+  on chain, 3 s. c., picot, 3 s. c. in ring, ch. 9, sl. st. back in center of 1st ring, 12 s. c., 3
+  picot in ch. 9, 3 s. c., picot, 3 s. c. in half filled ring" (a ring made mid-row, half filled, and
+  finished later). Fig. 22 ("1 d. c., 13th, ch. 3, turn, 1 d. c., ch. 3, 2 s. c., ch. 1, 2 s. c. in ch.
+  3 below") does not say which chain 3 "below" is.
+* **N2, drop-loop join.** Figs. 27 and 33 ("hook out of ch., pull loop through top of last d. c."),
+  Fig. 13 ("ch. 7, hook out of loop, draw loop through 5th s. c. in linen").
+* **N6, rows over part of a ring.** Fig. 20: "Chain 15, join, 24 s. c. in ring. 1st row: Ch. 7, 1 t.
+  c., ch. 2 in 18 s. c., turn, 3 s. c. in each ch. 2, turn, 3 more rows of s. c., make 2 s. c. extra in
+  center to form point" (turned rows over 18 of the ring's 24 stitches, then a round of loops), and the
+  medallions are joined ("Join medallions", V1).
+* **V7.** Figs. 1, 11, 13, 61, 63 are worked into linen; Figs. 26, 40-44, 50-55 on braid.
+
+## N12. Analysis and chart met (app, not notation)
+
+* **Flatness reads Fig. 14 Round 5 as closing.** `vintage-rundall-point-medallion-8` Round 5 is 11 sc
+  and eight 9-chain loops ("4 s. c. in ch. 7 to bring thread in center of ch. 7, ch. 9, 1 s. c. in
+  center"); `analyzeFlatness` reports it `closing` (e = -0.381) and Round 6 `cup` (-0.261), so the final
+  verdict is `cup`, while the photograph is flat and `blockFlat` says the piece blocks flat. Long chain
+  loops between widely spaced sc seem to be read as short arcs. Not changed (outside the corpus).
+* **Fig. 19 picots drawn detached.** In the chart of `vintage-rundall-fan-medallion-4` the eight ch-3
+  picots of Round 5 float outside the sc edge instead of sitting on it, and Round 4's non-counting ch 4
+  is drawn as a short radial chain ending in the air.
+* **Closed balls.** The two Priscilla balls and the butterfly body chart their decrease rounds as
+  ever-larger outer rings (a flat chart of a sphere; expected), and `blockFlat` correctly says they
+  will not block flat (Rnd 7 of the ball would have to stretch 643 %).
+* **Fig. 14 Round 5 chart overlap (fails `chart/layout.test.ts`).** Round 5 opens with 4 sc that
+  travel along the first 7-chain loop ("4 s. c. in ch. 7 to bring thread in center of ch. 7") and
+  closes its last 9-chain loop with `sl st in 8th last sc` (into the 4th sc, not the first). The layout
+  lays the 4 sc on the course and then draws the last loop back over them: its 9th chain (node 407)
+  falls 0.115 from the 3rd sc (node 327), below the test's 0.2 spacing floor. Only slip stitches get
+  the `travel` role (layout.ts ~780), so sc that travel are spaced like any other stitch. Proposed (chart
+  code, not changed here): when a round's closing join targets a stitch of the same round other than the
+  first, treat the stitches before that target as leading travel (role `travel`, off the course), or end
+  the closing loop's chain run short of them.
