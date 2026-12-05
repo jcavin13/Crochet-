@@ -243,7 +243,7 @@ export function reconstruct(pattern: MinedPattern): Reconstruction | null {
       const own = groups(u).find((g) => g.into === 'own');
       const L = (own?.items.find((x) => x.k === 'ch') as { n: number } | undefined)?.n ?? 10;
       const graded = !!own?.items.some((x) => x.k === 'st' && plainOf(x.base) === 'sc');
-      const finish = /sl/.test(nx.key) ? 'slst' : 'sc';
+      const finish = /E\[sl\*\]/.test(nx.key) ? 'slst' : 'sc';
       const twoAnchors = r.key.startsWith('(');
       const g0 = groups(u)[0];
       const every = twoAnchors ? 2 : Math.max(1, g0?.skip ?? 1);

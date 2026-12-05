@@ -155,4 +155,34 @@ export const PRESETS: Preset[] = [
       ],
     },
   },
+  {
+    id: 'irish-rose',
+    label: 'Irish rose',
+    blurb: 'A rose of three petal tiers, each on loops worked behind the last into the round below, then arches and a picot edge.',
+    spec: {
+      symmetry: 8, title: 'Irish rose doily',
+      rounds: [
+        { motif: 'centre', params: { style: 'solid', st: 'dc' } },
+        { motif: 'spokes', params: { st: 'dc' } },
+        { motif: 'rose', params: { tiers: 3, petal: 'irish' } },
+        { motif: 'arches' },
+        { motif: 'picot' },
+      ],
+    },
+  },
+  {
+    id: 'leaf-rosette',
+    label: 'Leaf rosette',
+    blurb: 'Two rings of two-sided leaves (after Kerzman, 1883), the tips joined with chains, a mesh and a picot crown.',
+    spec: {
+      symmetry: 8, title: 'Leaf rosette',
+      rounds: [
+        { motif: 'centre', params: { style: 'solid', st: 'sc', per: 2 } },
+        { motif: 'spokes', params: { st: 'dc', ch: 1 } },
+        { motif: 'leaves', params: { tiers: 2, finish: 'sc' } },
+        { motif: 'mesh' },
+        { motif: 'picotjoin' },
+      ],
+    },
+  },
 ];

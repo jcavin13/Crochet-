@@ -257,7 +257,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
   // edge drawn at the v0.3 radius comes taut below 0.85 of it (physics.md §7.3)
   const pr = emb.kind === 'circle' ? pinRound(net, emb) : -1;
   const edge = emb.radii.get(pr);
-  const floor = edge && edge.drawn > 0 && edge.fit > 0 ? Math.min(1, edge.fit / edge.drawn) : 1;
+  const floor = (globalThis as any).process?.env?.NOFLOOR !== '1' && edge && edge.drawn > 0 && edge.fit > 0 ? Math.min(1, edge.fit / edge.drawn) : 1;
   const tol = bc.compression_tol, sLo = bc.s_min * floor, sHi = bc.s_max;
   // fullness inside an edge the count rule calls flat is pressed out at the natural size, not pulled
   // out by stretching the whole piece (§7.3): within t2, a judged round other than the pinned one

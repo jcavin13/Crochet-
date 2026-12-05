@@ -28,6 +28,12 @@ export interface Leg {
   size: number;
   /** Structural label of the target ("dc", "sp5", "ring"). */
   tl: string;
+  /**
+   * A leg into the gap between two stitches (`{node: a, between: b}`, notation.md 3.13): how many
+   * elements on from `pos` (stitch a) stitch b is — 1 when they are next to each other — so the leg
+   * sits at pos + gap/2. 0 for every other leg.
+   */
+  gap: number;
 }
 
 export interface Elem {
@@ -173,6 +179,20 @@ export function buildSequences(graph: Graph, opts: SequenceOptions = {}): Sequen
 
   // resolve anchors now that every round's elements are known
   const elemAt = (r: number, p: number) => rounds[r]?.elems[p];
+  /**
+   * The element a leg into node t stands on: t itself, or — t a slip stitch left out of its round's
+   * sequence (a join; notation.md 3.4: a counting chain stands on a slip-loop round's join) — what
+   * that slip stitch is worked into, followed down to an element.
+   */
+  const elementOf = (t: number): number => {
+    for (let k = 0; k < 8 && !where.has(t); k++) {
+      const n = graph.nodes[t];
+      const a = n?.type === 'slst' ? n.into[0] : undefined;
+      if (!a || !('node' in a) || a.part || a.between !== undefined) break;
+      t = a.node;
+    }
+    return t;
+  };
   for (const rs of rounds) {
     for (const e of rs.elems) {
       if (e.kind !== 'st') continue;
@@ -181,21 +201,23 @@ export function buildSequences(graph: Graph, opts: SequenceOptions = {}): Sequen
         let leg: Leg;
         if ('space' in a) {
           const s = graph.spaces[a.space];
-          if (!s || s.kind === 'ring') leg = { round: -1, pos: -1, sub: -1, size: 0, tl: 'ring' };
+          if (!s || s.kind === 'ring') leg = { round: -1, pos: -1, sub: -1, size: 0, tl: 'ring', gap: 0 };
           else {
             const at = spaceAt.get(s.id);
-            leg = at ? { round: at[0], pos: at[1], sub: -1, size: s.chains.length, tl: `sp${s.chains.length}` } : { round: -1, pos: -1, sub: -1, size: 0, tl: '?' };
+            leg = at ? { round: at[0], pos: at[1], sub: -1, size: s.chains.length, tl: `sp${s.chains.length}`, gap: 0 } : { round: -1, pos: -1, sub: -1, size: 0, tl: '?', gap: 0 };
           }
         } else {
           const t = a.node;
-          if (ringChains.has(t)) leg = { round: -1, pos: -1, sub: -1, size: 0, tl: 'ring' };
+          if (ringChains.has(t)) leg = { round: -1, pos: -1, sub: -1, size: 0, tl: 'ring', gap: 0 };
           else if (spaceOfChain.has(t) && !graph.nodes[t].countsAs) {
             const s = graph.spaces[spaceOfChain.get(t)!];
             const at = spaceAt.get(s.id);
-            leg = at ? { round: at[0], pos: at[1], sub: s.chains.indexOf(t), size: s.chains.length, tl: `sp${s.chains.length}` } : { round: -1, pos: -1, sub: -1, size: 0, tl: '?' };
+            leg = at ? { round: at[0], pos: at[1], sub: s.chains.indexOf(t), size: s.chains.length, tl: `sp${s.chains.length}`, gap: 0 } : { round: -1, pos: -1, sub: -1, size: 0, tl: '?', gap: 0 };
           } else {
-            const at = where.get(t);
-            leg = at ? { round: at[0], pos: at[1], sub: -1, size: 0, tl: elemAt(at[0], at[1])!.base } : { round: -1, pos: -1, sub: -1, size: 0, tl: '?' };
+            const at = where.get(elementOf(t));
+            leg = at ? { round: at[0], pos: at[1], sub: -1, size: 0, tl: elemAt(at[0], at[1])!.base, gap: 0 } : { round: -1, pos: -1, sub: -1, size: 0, tl: '?', gap: 0 };
+            const bt = a.between !== undefined ? where.get(elementOf(a.between)) : undefined;
+            if (at && bt && bt[0] === at[0]) leg.gap = ((bt[1] - at[1]) % rounds[at[0]].elems.length + rounds[at[0]].elems.length) % rounds[at[0]].elems.length;
           }
         }
         e.legs.push(leg);

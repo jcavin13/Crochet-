@@ -426,8 +426,33 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
     for (const p of anchors[i]) if (p < n && chainSp.has(p)) ss.add(chainSp.get(p)!);
     for (const x of ss) onSp.set(x, (onSp.get(x) ?? 0) + 1);
   }
-  const FAN = (globalThis as any).process?.env?.FANSH === '1';
-  const fanLeg = (i: number, p: number) => FAN && counting[i] && p < n && chainSp.has(p) && (onSp.get(chainSp.get(p)!) ?? 0) >= 3;
+  const ENV = (globalThis as any).process?.env ?? {};
+  const FAN = ENV.FANSH === '1' || ENV.FANSH === '2', LOOPH = FAN || ENV.LOOPH === '1';
+  const spLeg = (i: number) => g.nodes[i].into.some((a) => 'space' in a && g.spaces[a.space].kind === 'chsp');
+  const fanLeg = (i: number, p: number) => FAN && counting[i] && p < n && chainSp.has(p) && (onSp.get(chainSp.get(p)!) ?? 0) >= 3 && (ENV.FANSH !== '2' || spLeg(i));
+  const loopLeg = (i: number, p: number) => (LOOPH || ENV.FANSH === '3') && counting[i] && p < n && chainSp.has(p);
+  // fan on a loop (>= 3 stitches into one chain space): an annular sector, the loop inside, the tops outside
+  const fanX = new Map<number, [number, number, number]>();   // stitch -> [xt, Ct, Cb] ; chain -> xb in fanXb
+  const fanXb = new Map<number, number>();
+  if (ENV.FANSH === '3') {
+    for (const sp of g.spaces) {
+      if (sp.kind !== 'chsp' || !sp.chains.length) continue;
+      const M = nodesInSpace(g, sp.id).filter((i) => counting[i]);
+      if (M.length < 3) continue;
+      let Ct = 0; for (const i of M) Ct += wEff[i];
+      let Cb = 0; for (const c of sp.chains) Cb += w[c];
+      let cum = 0; for (const i of M) { fanX.set(i, [(cum + 0.5 * wEff[i]) / Ct, Ct, Cb]); cum += wEff[i]; }
+      cum = 0; for (const c of sp.chains) { fanXb.set(c, (cum + 0.5 * w[c]) / Cb); cum += w[c]; }
+    }
+  }
+  const fanCell = (i: number, c: number) => {
+    const [xt, Ct, Cb] = fanX.get(i)!;
+    const x = xt - fanXb.get(c)!, hh = h[i], dC = Math.abs(Ct - Cb);
+    if (dC < 1e-9 * Math.max(Ct, Cb)) return hyp(hh, x * Ct);
+    const rb = (hh * Cb) / dC, rt = (hh * Ct) / dC, al = dC / hh;
+    return Math.sqrt(hh * hh + 4 * rt * rb * Math.sin(0.5 * al * x) ** 2);
+  };
+  const sectorLeg = (i: number, p: number) => fanX.has(i) && fanXb.has(p) && chainSp.get(p) !== undefined;
   const ref = new Reference(g, anchors, cg, n);
   const G = cg.group;
   const seam = (a: number, b: number) => counting[a] && counting[b] && G[a] !== G[b] && ref.has(b, a);
@@ -447,7 +472,8 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
       let L: number;
       if (virtualSpace.has(p)) L = Math.max(h[i], ringLen.get(p) ?? 0);
       else if (leafLeg(i, p)) L = h[i];                   // N17: it stands on the chain / the stitch
-      else if (fanLeg(i, p)) L = h[i];
+      else if (sectorLeg(i, p)) L = fanCell(i, p);
+      else if (loopLeg(i, p)) L = h[i];
       else L = ref.has(i, p) ? ref.cell(i, p, h[i]) : h[i];
       push(i, p, L, kw * sWale[i], WALE);
     }
@@ -455,6 +481,10 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
   for (let i = 0; i < n; i++) {
     if (!counting[i]) continue;                          // N3
     for (const a of anchors[i]) {
+      if (sectorLeg(i, a)) {
+        for (const nb of [a - 1, a + 1]) if (nb >= 0 && nb < n && chainSp.get(nb) === chainSp.get(a)) push(i, nb, fanCell(i, nb), ks * sWale[i], SHEAR);
+        continue;
+      }
       if (fanLeg(i, a)) {
         for (const nb of [a - 1, a + 1]) if (nb >= 0 && nb < n && chainSp.get(nb) === chainSp.get(a)) push(i, nb, hyp(h[i], Lc(a, nb)), ks * sWale[i], SHEAR);
         continue;

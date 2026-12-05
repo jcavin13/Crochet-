@@ -1797,7 +1797,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         let shrink = arc.step !== undefined ? Math.max(0.6, Math.min(1, arc.step / (2 * SYM_CH_RX + 0.06))) : 1;
         // (a corner arc turns at the vertex: the ovals either side of it point at each other, tip to
         // tip, closer than the step along the arc — a granny's corner ch-2 drawn touching)
-        if (corner || turnsSharply(arc.pts)) shrink = Math.min(shrink, ovalsGap(arc.pts));
+        if (corner || (isPoly && turnsSharply(arc.pts))) shrink = Math.min(shrink, ovalsGap(arc.pts));
         runIds.forEach((id, q) => {
           const c = arc.pts[q];
           place(id, c.x, c.y, c.rot); ramp[id] = rampOf(S[id]); if (shrink < 1) gScale[id] = shrink;

@@ -8,7 +8,7 @@
  *     frame (sector boundaries and mirror axes on the outermost round) for chart overlays.
  */
 import type { Graph } from '../graph';
-import { buildSequences, type Elem, type RoundSeq } from './sequence';
+import { buildSequences, type Elem, type Leg, type RoundSeq } from './sequence';
 import { analyzeArrangement, pieceSymmetries, type AssemblySymmetry, type PieceSymmetryEntry, type PiecePose } from './assembly';
 import { piecesOf, pieceView } from '../project/pieces';
 
@@ -101,11 +101,13 @@ function divisorsDesc(n: number): number[] {
 }
 function gcd(a: number, b: number): number { while (b) [a, b] = [b, a % b]; return a; }
 
+/** A gap leg (between two stitches) is marked with its span: it is not the leg into stitch a. */
+const gapMark = (l: Leg) => (l.gap ? `^${l.gap}` : '');
 function fullLabel(e: Elem): string {
-  return `${e.base}|${e.legs.map((l) => (l.sub >= 0 ? `${l.tl}@${l.sub}` : l.tl)).join(',')}`;
+  return `${e.base}|${e.legs.map((l) => (l.sub >= 0 ? `${l.tl}@${l.sub}` : l.tl) + gapMark(l)).join(',')}`;
 }
 function mirrorLabel(e: Elem): string {
-  return `${e.base}|${[...e.legs].reverse().map((l) => (l.sub >= 0 ? `${l.tl}@${l.size - 1 - l.sub}` : l.tl)).join(',')}`;
+  return `${e.base}|${[...e.legs].reverse().map((l) => (l.sub >= 0 ? `${l.tl}@${l.size - 1 - l.sub}` : l.tl) + gapMark(l)).join(',')}`;
 }
 
 class Interner {
@@ -171,10 +173,11 @@ function mirrorCentres(c: Ctx, r: number, p: number, okPrev: (q: number, cq: num
         const bk = b[a.length - 1 - k];
         const q = a[k].round;
         if (q < 0 || a[k].pos < 0) continue;
-        if (bk.round !== q) { ok = false; break; }
+        if (bk.round !== q || bk.gap !== a[k].gap) { ok = false; break; }
         const Lq = c.L[q];
         if (!Lq) continue;
-        const cq = mod(a[k].pos + bk.pos, Lq);
+        // a gap leg sits at pos + gap/2: the gap after a[k] mirrors onto the gap after bk
+        const cq = mod(a[k].pos + bk.pos + a[k].gap, Lq);
         const known = C.get(q);
         if (known === undefined) C.set(q, cq);
         else if (known !== cq) { ok = false; break; }
