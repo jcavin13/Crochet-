@@ -75,7 +75,9 @@ export function roundAt(layout: ChartLayout, x: number, y: number, upto?: number
   for (const r of layout.rounds) {
     if (r.first < 0 || (upto !== undefined && r.index > upto)) continue;
     if (body && !r.frame && !inBody) continue;
-    const h = r.frame ? frameHeight(r.frame, x, y) : h0;
+    const h = r.center ? Math.hypot(x - r.center.x, y - r.center.y) : r.frame ? frameHeight(r.frame, x, y) : h0;
+    // (the closing disc of a closed 3-D piece: each round inside the one before)
+    if (r.center) { if (h <= r.r0 + 1e-9 && h >= r.r - 1e-9) { found = r.index; break; } continue; }
     // a pointed round reaches out to its arms' outline
     const top = r.pointed ? Math.max(r.r, outlineRadius(r, Math.atan2(-y, x))) : r.r;
     if (h >= r.r0 - 1e-9 && h <= top + 1e-9) { found = r.index; break; }

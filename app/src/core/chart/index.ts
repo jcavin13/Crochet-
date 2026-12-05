@@ -32,3 +32,4 @@ export {
   assemblyToSvg, assemblyViewBounds, assemblyPoses, pieceFocus, pieceAt, pieceOfChartNode, joinSpots, spotBounds, copiesNote, fitColor, seamKey, pieceBands, insidePolygon,
 } from './assemblyView';
 export type { AssemblyView, AssemblySvgOptions, SeamFit } from './assemblyView';
+export { planClosing, noteLines, NOTE_LH } from './closing';

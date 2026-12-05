@@ -70,6 +70,7 @@ import { offsetFrame, regularCore, type FrameSpec, type OffsetFrame } from './fr
 import { solveOrdered } from './solve';
 import { mergeInlineFoundation, splitInlineFoundation } from './foundation';
 import { applyEdging, planEdging } from './edging';
+import { applyClosing, planClosing } from './closing';
 import { layoutProject } from './assembly';
 import { spikeSymbol, symbolOf } from './symbols';
 import type { Bounds, ChartArm, ChartLayout, ChartNode, ChartNodeKind, ChartRound, ChartSpace, LayoutOptions, Pt } from './types';
@@ -718,6 +719,26 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       for (const id of run) itemOf[id - first] = items.length - 1;
       run = null;
     };
+    // Stitches that travel along the round below before the round proper starts ("4 sc in next ch-7
+    // sp, *ch 9, sc in next ch-7 sp* x7, ch 9, sl st in 8th last sc"): the closing join goes into a
+    // later stitch of the round, so the ones before it lie under the last loop — drawn along the
+    // space they are worked into, off the round's course, not on it under that loop.
+    const travelSt = new Set<number>();
+    if (closed && last > first) {
+      const J = graph.nodes[last];
+      const a = J.type === 'slst' ? J.into[0] : undefined;
+      const T = a && 'node' in a ? a.node : -1;
+      if (T > first && T < last && graph.nodes[T].round === k && graph.nodes[T].type !== 'ch') {
+        let ok = true;
+        for (let q = first; q < T && ok; q++) {
+          const nq = graph.nodes[q];
+          ok = nq.type !== 'ch' && nq.type !== 'slst' && nq.type !== 'picot' && nq.into.length === 1 && 'space' in nq.into[0];
+        }
+        if (ok) for (let q = first; q < T; q++) travelSt.add(q);
+      }
+    }
+    const travelStitches: number[] = [];
+    const shellPicot = new Set<number>();
     for (const id of ids) {
       const n = graph.nodes[id];
       const gi = grpAt[id - first];
@@ -760,7 +781,15 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         // (chart convention), taking no room on the course; consecutive picots share the stitch
         const pv = id - 1;
         const pvi = pv >= first ? itemOf[pv - first] : -1;
-        if (pv >= first && (topOf[pv] >= 0 || (pvi >= 0 && items[pvi].kind === 'st' && items[pvi].rep === pv))) {
+        // (unless it stands in a shell between stitches worked into one place — "(4 sc, picot, 4 sc) in
+        // next ch-5 sp": a picot of the shell's edge, between those stitches' tops)
+        let nx = id + 1;
+        while (nx <= last && graph.nodes[nx].type === 'picot') nx++;
+        const keyAt = (q: number) => { const a = graph.nodes[q]?.into[0]; return a ? anchorKey(a) : ''; };
+        const inShell = topOf[pv] < 0 && pv >= first && nx <= last && graph.nodes[pv].type !== 'ch' && graph.nodes[nx].type !== 'ch'
+          && graph.nodes[pv].into.length === 1 && graph.nodes[nx].into.length === 1 && keyAt(pv) !== '' && keyAt(pv) === keyAt(nx);
+        if (inShell) shellPicot.add(id);
+        if (!inShell && pv >= first && (topOf[pv] >= 0 || (pvi >= 0 && items[pvi].kind === 'st' && items[pvi].rep === pv))) {
           topOf[id] = topOf[pv] >= 0 ? topOf[pv] : pv;
           continue;
         }
@@ -781,6 +810,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         continue;
       }
       kind[id] = 'stitch';
+      if (travelSt.has(id)) { role[id] = 'travel'; travelStitches.push(id); continue; }
       const legsN = n.into.length;
       const half = n.tag === 'cluster' || n.type === 'popcorn' || n.type === 'puff'
         ? Math.max(DIM.clusterHalf, DIM.stHalf * wRel(n)) : DIM.stHalf * (closed ? Math.max(1, wRel(n)) : 1) * (legsN > 2 ? 1.1 : 1);
@@ -1734,8 +1764,16 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       if (it.kind === 'tchLoose') {
         const s = S[it.rep];
         const b = nextStBase(i);
+        // (a long one beside a tall stitch — "ch 4 (does not count as st), tr5tog" — reaches up
+        // beside that stitch instead of stopping half-way in the air)
+        let pitch: number = DIM.tchPitch;
+        const nt = items.slice(i + 1).find((q) => q.kind === 'st' || q.kind === 'tch');
+        if (nt && placed[nt.rep] && it.ids.length >= 3) {
+          const reach = H[nt.rep] - b - 0.12;
+          if (reach - it.ids.length * pitch > 0.9) pitch = Math.min(1.0, reach / it.ids.length);
+        }
         it.ids.forEach((id, j) => {
-          const [x, y] = F.pos(s, b + 0.12 + (j + 0.5) * DIM.tchPitch);
+          const [x, y] = F.pos(s, b + 0.12 + (j + 0.5) * pitch);
           place(id, x, y, tangentRot(F, x, y, s, closed));
           ramp[id] = rampOf(s);
         });
@@ -1780,7 +1818,10 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         while (g1 + 1 <= last && topOf[g1 + 1] === st) g1++;
         const m = g1 - g0 + 1;
         const a = ROT[st] + (id - g0 - (m - 1) / 2) * PICOT_FAN;
-        place(id, TX[st], TY[st], a);
+        // (three or more: each a little out from the top along its own direction, so the loops of the
+        // trefoil part at their feet instead of sitting on one another)
+        const lift = m >= 3 ? 0.12 : 0;
+        place(id, TX[st] + Math.cos(a) * lift, TY[st] + Math.sin(a) * lift, a);
         // (several: drawn as pointed loops, a trefoil, not a clump of rings)
         if (m > 1) gScale[id] = PICOT_GROUP;
         S[id] = S[st]; ramp[id] = ramp[st];
@@ -1821,12 +1862,40 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         if (placed[p] && kind[p] !== 'chain') { h = H[p]; break; }
         if (kind[p] === 'stitch' || kind[p] === 'tch') break;
       }
+      // (a shell's picot: on the edge the stitches' symbols make, level with their crosses)
+      if (shellPicot.has(id)) h -= 0.3;
       const [x, y] = F.pos(s, h);
       const [ox, oy] = F.out(x, y, s);
       place(id, x, y, Math.atan2(oy, ox));
       ramp[id] = rampOf(s);
     }
     for (const id of travel) placeTravel(id);
+    // stitches travelling along a space before the round starts: on that space's chains, before the
+    // first stitch of the round worked into it, standing out from them
+    for (const id of travelStitches) {
+      const nd = graph.nodes[id];
+      const a = nd.into[0] as { space: number };
+      const run = travelStitches.filter((q) => (graph.nodes[q].into[0] as { space?: number }).space === a.space);
+      const i = run.indexOf(id);
+      let next = -1;
+      for (let q = id + 1; q <= last && next < 0; q++) if (!travelSt.has(q) && itemOf[q - first] >= 0 && items[itemOf[q - first]].kind === 'st') next = q;
+      const sT = next >= 0 ? dir * S[next] : Infinity;
+      const ch = graph.spaces[a.space].chains.filter((c) => placed[c]);
+      const cs = (c: number) => { const v = F.course(X[c], Y[c]); return dir * v; };
+      // (course positions unwrapped next to the stitch after them)
+      const unwrap = (v: number) => (Number.isFinite(sT) ? v - TAU * Math.round((v - sT) / TAU) : v);
+      const before = ch.map((c) => ({ c, v: unwrap(cs(c)) })).filter((q) => q.v < sT - 0.02).sort((p, q) => p.v - q.v);
+      const pool = before.length >= run.length ? before : ch.map((c) => ({ c, v: unwrap(cs(c)) })).sort((p, q) => p.v - q.v);
+      if (!pool.length) { placeTravel(id); continue; }
+      const pick = pool[Math.min(pool.length - 1, Math.floor(((i + 0.5) / run.length) * pool.length))];
+      const b = { x: X[pick.c], y: Y[pick.c] };
+      const sv = F.course(b.x, b.y);
+      const [ox, oy] = F.out(b.x, b.y, sv);
+      const h = Math.min(0.9, hOf(nd) * 0.75);
+      place(id, b.x + ox * h, b.y + oy * h, Math.atan2(oy, ox));
+      legs[id] = [b];
+      S[id] = sv;
+    }
     // ring joins: on the ring circle between its last and first chain
     for (const id of ringJoins) {
       const nd = graph.nodes[id];
@@ -2137,6 +2206,11 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     if (c2cPlan) { applyC2C(out, graph, c2cPlan, c2cPlaced ?? undefined); return out; }
     const w = rowWave(graph, out, borderStart > 0 ? borderStart : graph.rounds.length);
     if (w) applyWave(out, w);
+  }
+  // a closed 3-D piece (a stuffed ball): its closing half seen from the closing end (closing.ts)
+  if (radial && shapes) {
+    const cp = safe(() => planClosing(graph), null);
+    if (cp) applyClosing(out, graph, cp);
   }
   return out;
 }
@@ -2483,6 +2557,8 @@ export function boundsUpto(layout: ChartLayout, upto?: number, pad = 0.6): Bound
   const b = emptyB();
   for (const r of layout.rounds) if (r.first >= 0 && (upto === undefined || r.index <= upto)) unionB(b, r.bounds);
   if (layout.ring) growPt(b, 0, 0, layout.ring.r + 0.3);
+  // (a closed 3-D piece: its note above the chart)
+  if (layout.closed && Number.isFinite(b.minX)) growPt(b, layout.closed.noteAt.x, layout.closed.noteAt.y - 0.5, 0);
   if (!Number.isFinite(b.minX)) return { ...layout.bounds };
   return { minX: b.minX - pad, minY: b.minY - pad, maxX: b.maxX + pad, maxY: b.maxY + pad };
 }

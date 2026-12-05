@@ -6,6 +6,7 @@
 import type { Graph, Pattern, Terms } from '../graph';
 import { colorOf, hasColors } from '../graph/queries';
 import { framePath } from './frames';
+import { NOTE_LH, noteLines } from './closing';
 import { boundsUpto } from './layout';
 import { glyph, legendEntries, magicRingGlyph, sampleGlyph, type SymbolOptions } from './symbols';
 import type { ChartLayout, ChartNode, ChartRound } from './types';
@@ -160,8 +161,8 @@ const f = (v: number) => String(Math.round(v * 1000) / 1000);
 const ringPath = (r: number) => `M${f(-r)} 0a${f(r)} ${f(r)} 0 1 0 ${f(2 * r)} 0a${f(r)} ${f(r)} 0 1 0 ${f(-2 * r)} 0Z`;
 
 /** Annulus (r0 < r1) centred on the origin, fill-rule evenodd. */
-export function roundBandPath(r0: number, r1: number): string {
-  const ring = (r: number) => `M${f(-r)} 0a${f(r)} ${f(r)} 0 1 0 ${f(2 * r)} 0a${f(r)} ${f(r)} 0 1 0 ${f(-2 * r)} 0Z`;
+export function roundBandPath(r0: number, r1: number, c: { x: number; y: number } = { x: 0, y: 0 }): string {
+  const ring = (r: number) => `M${f(c.x - r)} ${f(c.y)}a${f(r)} ${f(r)} 0 1 0 ${f(2 * r)} 0a${f(r)} ${f(r)} 0 1 0 ${f(-2 * r)} 0Z`;
   return r0 > 1e-6 ? ring(r1) + ring(r0) : ring(r1);
 }
 
@@ -224,6 +225,8 @@ export function bandPath(layout: ChartLayout, k: number): string {
     for (let j = k - 1; j >= 0; j--) if (layout.rounds[j].first >= 0) { prev = layout.rounds[j]; break; }
     return outlinePath(r) + (prev && !prev.pointed ? ringPath(prev.r) : '');
   }
+  // the closing disc of a closed 3-D piece: between the round before (outside) and its own (inside)
+  if (r.center) return roundBandPath(Math.min(r.r, r.r0), Math.max(r.r, r.r0), r.center);
   // a border round (round a body in rows): between its own and the round below's offset of the body's rectangle
   if (r.border && r.frame) return framePath(r.frame, r.r) + framePath(r.frame, Math.max(0, r.r0));
   let prev: ChartRound | undefined;
@@ -243,6 +246,7 @@ export function bandPath(layout: ChartLayout, k: number): string {
 
 /** The top edge of a round (circle, or spiral segment). */
 export function edgePath(r: ChartRound): string {
+  if (r.center) return roundBandPath(0, r.r, r.center);
   if (r.frame) return framePath(r.frame, r.r);
   if (!r.spiral) return roundBandPath(0, r.r);
   return poly(r, turnAngles(r.s0 + 2e-4 * r.dir, r.dir, []).slice(0, -1), false, false);
@@ -344,7 +348,7 @@ export function chartToSvg(full: ChartLayout, o: SvgOptions = {}): string {
         if (d) out.push(`<path data-hull="${r.index}" d="${d}" fill="none" stroke="${C.ink3}" stroke-opacity="0.55" stroke-width="0.035" stroke-dasharray="0.26 0.2" stroke-linecap="round" stroke-linejoin="round"><title>${esc(`${r.label}: ${POINTED_NOTE}`)}</title></path>`);
         continue;
       }
-      if (r.r <= r.r0) continue;
+      if (r.r <= r.r0 && !r.center) continue;
       const cls = r.flat?.class;
       if (showFlat && cls && cls !== 'n/a') {
         const fill = cls === 'flat' ? C.flatSoft : cls === 'cup' ? C.cupSoft : C.ruffleSoft;
@@ -355,6 +359,17 @@ export function chartToSvg(full: ChartLayout, o: SvgOptions = {}): string {
       } else if (!o.mono && r.index % 2 === 1) {
         out.push(`<path d="${bandPath(layout, r.index)}" fill="${C.band}" fill-rule="evenodd"/>`);
       }
+    }
+  }
+  if (layout.closed) {
+    // a closed 3-D piece: the note, and the closing disc's reference ring (the widest round)
+    const cl = layout.closed;
+    const lines = noteLines(cl.note, layout.bounds.maxX - layout.bounds.minX);
+    out.push(`<text class="lg" data-closed="1" x="${f(cl.noteAt.x)}" y="${f(cl.noteAt.y)}">${lines.map((l, i) => `<tspan x="${f(cl.noteAt.x)}" dy="${i ? NOTE_LH : 0}">${esc(l)}</tspan>`).join('')}</text>`);
+    const d = cl.disc;
+    if (d && layout.rounds[d.from] && layout.rounds[d.from].index <= upto) {
+      out.push(`<path data-closing-ring="${d.widest}" d="${roundBandPath(0, d.r, d.center)}" fill="none" stroke="${C.ink3}" stroke-width="0.05" stroke-dasharray="0.3 0.2"/>`);
+      out.push(`<text class="lg" x="${f(d.center.x)}" y="${f(d.center.y - d.r - 0.25)}" text-anchor="middle">${esc(`Rnd ${layout.rounds[d.widest].short} (widest)`)}</text>`);
     }
   }
   if (layout.ring?.kind === 'magic') {
