@@ -196,8 +196,10 @@ export function applyEdging(out: ChartLayout, g: Graph, plan: EdgingPlan, h: (n:
       // the fan: standing on the loop out, worked from its far end back round to the heading
       const nfan = row.fan.length;
       const fh = Math.max(...row.fan.map((id) => h(g.nodes[id])));
+      // (round towards the heading only as far as the tops stay clear of the heading stitches)
+      const aEnd = Math.min(A_T, Math.acos(Math.max(-1, Math.min(1, (0.35 - C.x) / R1))));
       row.fan.forEach((id, i) => {
-        const a = a0 + ((A_T - a0) * (i + 0.5)) / nfan;
+        const a = a0 + ((aEnd - a0) * (i + 0.5)) / nfan;
         const rb = rAt(a), rt = Math.max(R1, rb + fh * 0.8);
         put(id, { x: C.x + rb * Math.cos(a), y: C.y + rb * Math.sin(a) }, { x: C.x + rt * Math.cos(a), y: C.y + rt * Math.sin(a) });
       });
@@ -211,7 +213,7 @@ export function applyEdging(out: ChartLayout, g: Graph, plan: EdgingPlan, h: (n:
       const T = { x: lb.x, y: lev + hh };
       put(row.hd, lb, T);
       const fl = top[row.fan[nfan - 1]];
-      const E = { x: 0.5, y: lev + hh - 0.1 };
+      const E = { x: -0.3, y: lev + hh - 0.1 };
       // (on an arc bowed up when the chains need more room than the straight way back gives)
       along(row.ret, bowed(fl, E, (row.ret.length + 1) * CS * 0.9));
       lev += hh;

@@ -27,6 +27,11 @@ export function splitInlineFoundation(g: Graph): { graph: Graph; split: number }
   if (lastInto >= 0 && lastInto + 1 < plain) id = lastInto + 1;
   else {
     while (id <= R0.last && g.nodes[id].type === 'ch' && g.nodes[id].role === 'tch' && !g.nodes[id].countsAs) id++;
+    // (a counting chain that names the chain it stands on — "dc in 9th ch from hook (skipped ch count
+    // as dc, ch 2)": plain base chains, then the turning chain standing on the last of them —
+    // stays whole in the row: a column on that chain)
+    const top = id <= R0.last ? g.nodes[id] : undefined;
+    if (top?.countsAs && top.into.some((a) => 'node' in a && a.node >= R0.first && a.node < plain)) id = plain;
     if (id > R0.last || g.nodes[id].type !== 'ch' || !g.nodes[id].countsAs) id = plain;
   }
   const split = id;

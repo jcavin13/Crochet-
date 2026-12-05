@@ -167,12 +167,12 @@ export const LAYERS: Record<LayerKind, LayerInfo> = {
   // design elements, round three (corpus batch 5)
   'cross-start': { kind: 'cross-start', label: 'Tall-stitch cross', blurb: 'Groups of double or treble trebles into a chain ring with long chain arcs between — `ch 14 (counts as dtr, ch 9), *6 dtr in ring, ch 9*` — the cross that starts Kerzman\'s ridged square (1883); the next round covers the arcs.', stage: 'shape', circle: false, polygon: true, texture: 'cluster',
     params: [D({ key: 'st', label: 'Stitch', values: ['tr', 'dtr'] }, 'dtr', 0.1), D({ key: 'size', label: 'Stitches per arm', values: [3, 4, 5, 6] }, 4, 0.1), D({ key: 'ch', label: 'Arc chains', values: [3, 4, 5, 6, 7, 8, 9], format: (v) => `ch ${v}` }, 5, 0.05), D({ key: 'ringCh', label: 'Ring', values: [6, 7, 8, 9, 10, 12], format: (v) => `ch ${v} ring` }, 8, 0.05)] },
-  turned: { kind: 'turned', label: 'Turned ridges', blurb: 'Rounds worked to and fro — `turn, ch 1, sc blo in each st, 3 sc blo in each corner st, join` — in the back loop a ridge shows on both sides (Kerzman\'s No. I Square, 1883); in both loops a firm, turned plain round (Dillmont\'s hexagon). For solid rounds with stitch corners.', stage: 'body', circle: false, polygon: true, texture: 'ridge',
+  turned: { kind: 'turned', sides: [3, 4, 5, 6], label: 'Turned ridges', blurb: 'Rounds worked to and fro — `turn, ch 1, sc blo in each st, 3 sc blo in each corner st, join` — in the back loop a ridge shows on both sides (Kerzman\'s No. I Square, 1883); in both loops a firm, turned plain round (Dillmont\'s hexagon). For solid rounds with stitch corners.', stage: 'body', circle: false, polygon: true, texture: 'ridge',
     params: [H(['sc', 'hdc', 'dc'], 'Stitch', 'sc'), D({ key: 'loop', label: 'Worked into', values: ['blo', 'both'], format: (v) => (v === 'both' ? 'both loops' : 'the back loop (ridges)') }, 'blo', 0.1), { key: 'corner', label: 'Corner', values: ['k3', 'k5'], format: fmtCorner('sc') }] },
   'mesh-border': { kind: 'mesh-border', label: 'Mesh border', blurb: '`dc, ch 2, sk 2` along the sides with wide `(dc, ch 5, dc)` corners — the open border rounds between Kerzman\'s ridges (1883).', stage: 'body', circle: false, polygon: true, texture: 'mesh',
     params: [H(['dc', 'tr']), D({ key: 'ch', label: 'Chains between', values: [1, 2, 3], format: (v) => `ch ${v}` }, 2, 0.1), D({ key: 'corner', label: 'Corner', values: ['1-3', '1-5', '1-7', '1-9'], format: fmtCorner('dc') }, '1-5', 0.1)] },
   'popcorn-row': { kind: 'popcorn-row', label: 'Popcorn row', blurb: '`pc, ch 1` along the sides with `(pc, ch 2, pc)` corners — popcorns that pop forward (after Clark\'s belt, 1915).', stage: 'body', circle: false, polygon: true, texture: 'cluster',
-    params: [D({ key: 'ch', label: 'Chains between', values: [1, 2], format: (v) => `ch ${v}` }, 1, 0.2), { key: 'corner', label: 'Corner', values: ['pc-1', 'pc-2', 'pc-3', '1-2', '2-2', '3-2'], format: (v) => (String(v).startsWith('pc-') ? `(pc, ch ${String(v).slice(3)}, pc)` : cornerLabel(String(v), 'dc')) }] },
+    params: [D({ key: 'ch', label: 'Chains between', values: [1, 2], format: (v) => `ch ${v}` }, 1, 0.2), { key: 'corner', label: 'Corner', values: ['pc-1', 'pc-2', 'pc-3', '1-2', '2-2', '3-2', '4-2', '5-2'], format: (v) => (String(v).startsWith('pc-') ? `(pc, ch ${String(v).slice(3)}, pc)` : cornerLabel(String(v), 'dc')) }] },
   'edge-fringe': { kind: 'edge-fringe', label: 'Loop fringe', blurb: 'sc all round with a chain loop `(sc, ch 5, sc)` every few stitches — a soft fringe (after the 1888 tea-cosy rosette); decorative, awkward to join.', stage: 'edge', circle: true, polygon: true, texture: 'lace',
     params: [D({ key: 'ch', label: 'Loop', values: [3, 4, 5, 6, 7, 8], format: (v) => `ch ${v}` }, 5, 0.05), D({ key: 'every', label: 'A loop every', values: [1, 2, 3, 4], format: (v) => (Number(v) === 1 ? 'stitch' : `${v} sts`) }, 2, 0.1), D({ key: 'corner', label: 'Corner', values: ['loop', 'k3', 'k1'], format: (v) => (v === 'loop' ? '(sc, loop, sc) in the corner' : v === 'k3' ? '3 sc in the corner' : 'sc in the corner (no increase)') }, 'loop', 0.05), D({ key: 'fill', label: 'sc per chain', values: [0.5, 1, 1.5], format: (v) => `${v}×` }, 1, 0.1), D({ key: 'loop', label: 'Loops', values: ['chain', 'picot'], format: (v) => (v === 'picot' ? 'closed at the base (ch-L picot): the edge keeps its length' : 'open chain between sc') }, 'chain', 0.05)] },
   'edge-scallop': { kind: 'edge-scallop', label: 'Picot scallops', blurb: 'Every loop of the round below worked over with sc and studded with picots — `(3 sc, picot, 3 sc, picot, 3 sc)` (after Beeton\'s d\'oyley flower, 1870). Needs a round of loops or spaces below; decorative, awkward to join.', stage: 'edge', circle: true, polygon: true, texture: 'lace',
@@ -1072,9 +1072,12 @@ export function polygonCandidates(kind: LayerKind, ctx: Ctx, fixed: LayerParams)
         const L = lens.length ? lens.reduce((a, b) => a + b, 0) / lens.length : 3;
         const scs = f * (p + 1);
         if (!('fill' in fixed) && !('picots' in fixed) && (scs < L || scs > 2 * L + 2)) continue;
+        // a corner space gets a scallop with one picot more; a corner stitch (an octagon's plain
+        // round) gets (sc, picot, sc)
         const cornerTok = ctx.prev.find((t) => t.corner);
-        if (!cornerTok || cornerTok.kind !== 'sp') continue;
-        items.push({ params: g, corner: group(1), main: 'sc', side, cost: 0.05 * Math.abs(scs - 1.3 * L) + 0.03 * Math.abs(p - 2), sideStitch: 'sc' });
+        if (!cornerTok) continue;
+        const corner: MItem[] = cornerTok.kind === 'sp' ? group(1) : [st(P_('sc')), { picot: 3 }, st(P_('sc'))];
+        items.push({ params: g, corner, main: 'sc', side, cost: 0.05 * Math.abs(scs - 1.3 * L) + 0.03 * Math.abs(p - 2), sideStitch: 'sc' });
         break;
       }
       default: break;
