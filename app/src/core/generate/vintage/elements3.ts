@@ -274,15 +274,20 @@ const startier: Motif = {
     const hs = vals(fixed, 'st', allowedHeights(ctx, ['dc', 'tr'])).map(String) as Height[];
     if (step === 0) {
       const { slots } = spaceSlots(ctx.prev.entries);
-      if (!slots.length || slots.some((s) => s.len < 3)) return out;
+      if (!slots.length || slots.some((s) => s.len < 2)) return out;
+      // a point in every loop (the star's own build); on many short loops, in every other loop or so
+      // (the loops between are skipped), so that the points are not crowded
+      const ms = [slots.length, ...range(Math.ceil(slots.length / 2), slots.length - 1).reverse()];
       for (const h of hs) {
         for (const half of vals(fixed, 'half', [1, 2, 3]).map(Number)) {
           for (const c of vals(fixed, 'c', [2, 3, 4]).map(Number)) {
             // the tier rounds find the tips by their chain length: the round below's loops must differ
             if (slots.some((s) => s.len === c)) continue;
-            const r = anchorOps(ctx.prev, { m: slots.length, group: () => [st(S('sc')), ...shell(h, half, c), st(S('sc'))], chain: 0 });
-            if (!r) continue;
-            out.push({ params: { st: h, half, c, rounds: span }, ops: r.ops, cost: 0.03 * Math.abs(half - 2) + 0.02 * Math.abs(c - 3) + (h === 'dc' ? 0 : 0.02) });
+            for (const m of ms) {
+              const r = anchorOps(ctx.prev, { m, group: () => [st(S('sc')), ...shell(h, half, c), st(S('sc'))], chain: 0 });
+              if (!r) continue;
+              out.push({ params: { st: h, half, c, rounds: span }, ops: r.ops, cost: 0.03 * Math.abs(half - 2) + 0.02 * Math.abs(c - 3) + (h === 'dc' ? 0 : 0.02) + 0.1 * (slots.length - m) / slots.length + r.cost });
+            }
           }
         }
       }

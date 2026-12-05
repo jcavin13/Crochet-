@@ -310,19 +310,6 @@ export const PRESETS: Preset[] = [
     },
   },
   {
-    id: 'point-rosette',
-    label: 'Graduated-point rosette',
-    blurb: 'A solid ring, chain scallops and eleven points worked back from the hook, short to tall, each fastened into the next scallop (after Beeton\'s rosette No. 280).',
-    spec: {
-      symmetry: 11, title: 'Graduated-point rosette',
-      rounds: [
-        { motif: 'centre', params: { style: 'solid', st: 'sc' } },
-        { motif: 'solid' },
-        { motif: 'gradpoints' },
-      ],
-    },
-  },
-  {
     id: 'tiered-star',
     label: 'Five-point shell star',
     blurb: 'Five points in the loops of a spoked centre, then tiers of shells on their tips with loops either side (after the Lady\'s Crochet-Book antimacassar star), closed with a straightening round.',

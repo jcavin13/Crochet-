@@ -147,8 +147,11 @@ describe('round-three elements reproduce their vintage sources', () => {
 });
 
 describe('round-three elements in the designer', () => {
+  it('graduated points end where they began (the last point fastened into the first scallop), not with a join: no preset ends with them, since every preset round is joined', () => {
+    expect(PRESETS.some((p) => p.spec.rounds.some((r) => r.motif === 'gradpoints'))).toBe(false);
+  });
   it('the new presets compile, are flat by the designer rule with no loose-loop rounds; v0.3 sees every round', () => {
-    for (const id of ['ridged-rosette', 'raised-coaster', 'point-rosette', 'tiered-star']) {
+    for (const id of ['ridged-rosette', 'raised-coaster', 'tiered-star']) {
       const p = PRESETS.find((x) => x.id === id)!;
       expect(p, id).toBeDefined();
       const r = generateDoily(p.spec, ps);
