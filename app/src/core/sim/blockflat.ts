@@ -673,6 +673,20 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
       let pressR = -1;
       for (const [r, [n, m]] of touch) if (2 * n >= m && (pressR < 0 || (ringMax.get(r) ?? 0) > (ringMax.get(pressR) ?? 0))) pressR = r;
       const overlap = ringO > bc.fold_tol;
+      // side fullness: the course length of each run along row ends against the side it covers, in
+      // the blocked state (from its first row end to its last, plus that row's height)
+      let sideF = 0, sideR = -1;
+      for (const run of sideRuns(net)) {
+        const A = run.anchors.filter((a) => inc[a] && !Number.isNaN(shown.Y[2 * a]));
+        if (A.length < 2) continue;
+        let W = 0;
+        for (let k = 0; k < run.ids.length; k++) W += net.width[run.ids[k]];
+        let E = 0;
+        for (let k = 0; k + 1 < A.length; k++) E += Math.hypot(shown.Y[2 * A[k + 1]] - shown.Y[2 * A[k]], shown.Y[2 * A[k + 1] + 1] - shown.Y[2 * A[k] + 1]);
+        E += (net.height[A[0]] + net.height[A[A.length - 1]]) / 2;
+        const f = W / E - 1;
+        if (f > sideF) { sideF = f; sideR = run.round; }
+      }
       const crowdedStretch = needed > bc.t1 && pressR >= 0;
       if (overlap || crowdedStretch) {
         const r = overlap ? ringR : pressR;
@@ -682,6 +696,14 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
           : verdict === 'will not block flat'
             ? `${lab(r)}: its rings are crowded — side by side they push the piece out ${pct(needed)} %: they stand up, it would ruffle.`
             : `Blocks flat with firm pinning: ${lab(r)}'s rings are crowded — side by side they push the piece out ${pct(needed)} %.`;
+      } else if (sideF > tol && sideF > bc.t1) {
+        // (2026-12-10) a row or border worked along row ends with more stitches than the side is long:
+        // pinned flat it can only wave in the plane — too full along that side, as a round too full
+        verdict = sideF > bc.t2 ? 'will not block flat' : 'firm pinning'; reason = sideF > bc.t2 ? 'ruffle' : 'full';
+        needed = Math.max(needed, sideF); needRound = sideR;
+        message = verdict === 'will not block flat'
+          ? `${lab(sideR)} is ${pct(sideF)} % too full along the side it is worked on: it would ruffle.`
+          : `Blocks flat with firm pinning: ${lab(sideR)} is ${pct(sideF)} % too full along the side it is worked on.`;
       } else if (folds.length) {
         let fr = folds[0];
         for (const r of folds) { const [k, m] = cross.get(r)!, [k0, m0] = cross.get(fr)!; if (k / m > k0 / m0) fr = r; }
@@ -743,6 +765,35 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
     },
     result() { return finished; },
   };
+}
+
+/**
+ * Runs of stitches worked along the row ends of one side (notation 3.9 / 3.15 `part: "side"`): per
+ * run its round, its stitches and the distinct row-end nodes it is worked into, in working order.
+ * A run is 3 or more consecutive counting stitches of one round (chains between them allowed) all
+ * of whose legs go into row ends.
+ */
+export function sideRuns(net: Network): { round: number; ids: number[]; anchors: number[] }[] {
+  const g = net.graph, out: { round: number; ids: number[]; anchors: number[] }[] = [];
+  for (const R of g.rounds) {
+    if (R.first < 0) continue;
+    let cur: number[] = [];
+    const flush = () => {
+      if (cur.length >= 3) {
+        const anchors: number[] = [];
+        for (const i of cur) for (const a of g.nodes[i].into) if ('node' in a && !anchors.includes(a.node)) anchors.push(a.node);
+        out.push({ round: R.index, ids: cur, anchors });
+      }
+      cur = [];
+    };
+    for (let i = R.first; i <= R.last && i < net.nNodes; i++) {
+      const nd = g.nodes[i];
+      if (!countsAsStitch(nd)) { if (nd.type !== 'ch' && cur.length) flush(); continue; }
+      if (nd.into.length && nd.into.every((a) => 'node' in a && a.part === 'side')) cur.push(i); else flush();
+    }
+    flush();
+  }
+  return out;
 }
 
 /** Blocked solve from the reference embedding, synchronously. */

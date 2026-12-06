@@ -136,14 +136,14 @@ const n8 = (f: string) => compilePattern(readFileSync(`${N8}${f}.cro`, 'utf8')).
 
 describe('notation 3.15 in the sim', () => {
   for (const f of ['drop_petals', 'knot_lattice', 'roll_wheel', 'short_row_wedge', 'side_edge']) {
-    it(`${f}: a fold-free reference, no folds when blocked`, () => {
+    it(`${f}: a fold-free reference, no folds when blocked, its verdict`, () => {
       const p = n8(f);
       const nt = buildNetwork(p, paramsFor(p), simConfig);
       expect(embeddingIssues(nt, referenceEmbedding(nt))).toEqual([]);
       const b = blockFlat(nt);
-      // (side_edge: 2 sc in each sc row end is a full edge; the network lets it wave in the plane, so
-      // its verdict is not pinned here — docs/blocking_research.md §18)
+      // (side_edge: 2 sc in each sc row end is about twice the side — too full along it, round 8b)
       if (f !== 'side_edge') expect(b.verdict, b.message).toBe('blocks flat');
+      else { expect(b.verdict, b.message).toBe('will not block flat'); expect(b.reason).toBe('ruffle'); expect(b.message).toMatch(/Row 5 is \d+ % too full along the side/); }
       for (const [r, [k, m]] of b.crossings) expect(k / m, `round ${r + 1}`).toBeLessThan(simConfig.blocking.fold_tol);
     }, 120_000);
   }

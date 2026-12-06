@@ -199,6 +199,8 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
   const unit = stitchParam(params, 'sc').width || 1;
   const hOf = (n: Node) => heightOf(params, n) / unit;
   /** A knot stitch's drawn-out loop in chart units ("knot st (10 mm)"; two chains' length when not given). */
+  /** A piece grown from a ring (rounds, or rows of a half motif): no fan-row compression. */
+  const hasRing = graph.spaces.some((sp) => sp.kind === 'ring');
   const knotLen = (n: Node) => Math.min(6, n.length ? n.length / unit : 2 * DIM.chainPitch);
   const wRel = (n: Node) => stitchParam(params, n.type).width / unit;
   // (a body in rows with a border: the border rounds are judged by the edge fit and the corner rule)
@@ -1359,7 +1361,9 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     // solver slid the whole row off its anchors (the fans a fan's width away from their stitch, the
     // row overhanging both ends). The stitches of a fan stand closer, their tops fanning over the
     // stitch they are worked into, so the row keeps over the one below.
-    if (!radial && !closed && n > 2) {
+    // (rows worked along a strip from a foundation chain — an edging, an insertion: not a piece in
+    // rows grown from a ring, a half hexagon, whose rows widen at their fans as they should)
+    if (!radial && !closed && n > 2 && !hasRing) {
       const fin = solveItems.map((it) => it.t).filter(Number.isFinite);
       const span = fin.length ? Math.max(...fin) - Math.min(...fin) : 0;
       let used = 0;
@@ -1369,11 +1373,21 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         const nd = graph.nodes[it.rep], a = nd.into[0];
         return nd.into.length === 1 && a && 'node' in a ? 'n' + a.node : '';
       };
+      // (a loop of chains between two stitches worked into the same stitch — the fringe's "(sc, ch 8,
+      // sc) in next st" — belongs to that group: it stands up off the row, not along it)
+      const keys = solveItems.map(keyOf);
+      for (let i = 0; i < n; i++) {
+        if (solveItems[i].kind !== 'ch') continue;
+        let a = i - 1, b = i + 1;
+        while (a >= 0 && solveItems[a].kind === 'ch') a--;
+        while (b < n && solveItems[b].kind === 'ch') b++;
+        if (a >= 0 && b < n && keys[a] && keys[a] === keys[b]) keys[i] = keys[a];
+      }
       const inner: number[] = [];
       for (let i = 0; i + 1 < n;) {
-        const kk = keyOf(solveItems[i]);
+        const kk = keys[i];
         let j = i;
-        while (kk && j + 1 < n && keyOf(solveItems[j + 1]) === kk) j++;
+        while (kk && j + 1 < n && keys[j + 1] === kk) j++;
         if (j > i) for (let q = i; q < j; q++) inner.push(q);
         i = j + 1;
       }

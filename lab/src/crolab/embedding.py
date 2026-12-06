@@ -1444,8 +1444,16 @@ def select_pins(net: Network, emb: Embedding, mode: str = "auto", config: dict |
             # (not on a ring made mid-round)
             from .blocking import mid_ring_covers
             ring_cover = {v for cov in mid_ring_covers(net.graph).values() for v in cov}
+            def _dip(k):
+                a, b = min(k, jp), max(k, jp)
+                return max(min(mean_r[a:b + 1]), min(mean_r[q % p] for q in range(b, a + p + 1)))
             for k in _extrema(mean_r, eps, True):
-                if (k != jp and net.graph.nodes[seq[k]]["type"] != "ch" and seq[k] not in ring_cover
+                # (round 8b) a point of its own: the edge dips a third of the way to the valley between
+                # ... and far enough from it to take a pin of its own (4 sc widths, half the pin spacing)
+                gap = math.hypot(P[seq[k], 0] - P[seq[jp], 0], P[seq[k], 1] - P[seq[jp], 1])
+                deep_dip = (mean_r[jp] - _dip(k) >= (mean_r[jp] - mean_r[jv]) / 3
+                            and gap >= max(4 * net.params.width("sc"), 0.5 * spacing))
+                if (k != jp and deep_dip and net.graph.nodes[seq[k]]["type"] != "ch" and seq[k] not in ring_cover
                         and mean_r[k] >= mean_r[jp] * (1 - twin)):
                     groups.append(([seq[k + q * p] for q in range(n)], sgn))
             repeats, sym, done = n, True, True

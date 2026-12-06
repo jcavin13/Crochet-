@@ -479,11 +479,13 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
       for (const v of t.tch) tileCol[v] = k;
     });
   }
-  const ringLen = new Map<number, number>();
+  const ringLen = new Map<number, number>(), padOf = new Map<number, number>();
   for (const [s, p] of spaceParticle) {
     const members = nodesInSpace(g, s);
-    // (a padding ring, 3.15: the wound bundle stays as thick as its wraps — the stitches stand round it)
-    if (members.length) ringLen.set(p, (members.length * npMean(members.map((i) => wEff[i]))) / TAU + (g.spaces[s].padding ? 0.5 * paddingBulk(params, g.spaces[s].wraps) : 0));
+    if (members.length) ringLen.set(p, (members.length * npMean(members.map((i) => wEff[i]))) / TAU);
+    // (a padding ring, 3.15: the wound bundle does not close up — the stitches stand on it, their
+    // feet half its thickness out from the centre)
+    if (g.spaces[s].padding) padOf.set(p, 0.5 * paddingBulk(params, g.spaces[s].wraps));
   }
   const Lc = (a: number, b: number) => 0.5 * (w[a] + w[b]);
   const tchChain = g.nodes.map((nd) => nd.role === 'tch' && !nd.countsAs);
@@ -610,7 +612,7 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
     for (const p of anchors[i]) {
       let L: number;
       if (tilePost[i] >= 0) L = h[i];                     // N23: a tile's post stands on its base
-      else if (virtualSpace.has(p)) L = Math.max(h[i], ringLen.get(p) ?? 0);
+      else if (virtualSpace.has(p)) L = Math.max(h[i] + (padOf.get(p) ?? 0), ringLen.get(p) ?? 0);
       else if (leafLeg(i, p)) L = h[i];                   // N17: it stands on the chain / the stitch
       else if (loopLeg(i, p)) L = h[i];                   // N18: it stands on its chain
       else if (packedLeg(i, p)) L = h[i];                 // N20: it stands on a packed fan stitch
