@@ -347,6 +347,13 @@ export class Planner {
       }
     }
     if (this.place(s)) return true;
+    // generator 2 (M5): turned ridges need stitches below — after lace, mesh or other spaces a solid
+    // sc round covers the spaces first, instead of the layer being skipped
+    if ((this.spec.gen ?? 1) >= 2 && s.kind === 'turned' && this.n > 0 && this.list.some((t) => t.kind === 'sp' && !t.corner)) {
+      const saved = this.clone();
+      if (this.place({ kind: 'solid', params: { st: 'sc' }, source: s.source, auto: true, autoReason: 'turned ridges are worked into stitches: a solid sc round covers the spaces below first' }) && this.place(s)) return true;
+      Object.assign(this, saved);
+    }
     this.warnings.push(`${info.label}: no way to work it on the round below with these settings — skipped.`);
     return false;
   }

@@ -12,7 +12,7 @@ import type { Pattern, Terms } from '@/core/graph';
 import { describeNode } from '@/core/graph';
 import { paramsFor, type ParamSet } from '@/core/params';
 import {
-  bandPath, behindDashed, noteLines, NOTE_LH, roundBandPath, behindLoopPaths, boundsUpto, buildHitIndex, chartTiers, edgePath, glyph, hitTest, levelBounds, lodGlyph, hullPath, layoutChart, magicRingGlyph, roundAt, symbolRoom, symmetryWedge, tierLevels, wedgeNote,
+  bandPath, behindDashed, noteLines, NOTE_LH, roundBandPath, behindLoopPaths, boundsUpto, buildHitIndex, chartTiers, edgePath, glyph, hitTest, levelBounds, lodGlyph, hullPath, layoutChart, magicRingGlyph, paddingRingGlyph, roundAt, symbolRoom, symmetryWedge, tierLevels, wedgeNote,
   POINTED_NOTE, yarnHalos, c2cTileFills, type AssemblyView, type ChartLayout, type ScGlyph, type SeamFit, type SymbolSet, type WedgeView, type YarnColors,
 } from '@/core/chart';
 import { ProjectChart } from './ProjectChart';
@@ -542,7 +542,7 @@ function ChartViewInner(props: ChartViewProps) {
   const hlGlyph = useMemo(() => (hl ? glyph(hl, { set: symbolSet, sc: scGlyph }) : null), [hl, symbolSet, scGlyph]);
   const cut = dimAfter && hl ? hl.id : undefined;
   const title = props.ariaLabel ?? `Symbol chart of ${pattern.meta.title || 'the pattern'}`;
-  const ring = layout.ring?.kind === 'magic' ? magicRingGlyph(layout.ring.r) : null;
+  const ring = layout.ring?.kind === 'magic' ? magicRingGlyph(layout.ring.r) : layout.ring?.kind === 'padding' ? paddingRingGlyph(layout.ring.r, layout.ring.wraps) : null;
   const showBar = !hideViewControls && !!wedge;
 
   return (

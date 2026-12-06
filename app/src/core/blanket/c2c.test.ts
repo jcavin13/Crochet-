@@ -130,7 +130,12 @@ describe('C2C blankets in the studio', () => {
     ['tall rectangle, vertical stripes', { size: { widthCm: 20, heightCm: 45 }, c2c: { colorBy: 'up' } }],
     ['no border', { size: { widthCm: 25, heightCm: 35 }, border: { ...DEFAULT_SPEC.border, enabled: false } }],
     ['every plain border kind, crab last', { size: { widthCm: 22, heightCm: 30 }, border: { ...DEFAULT_SPEC.border, layers: C2C_BORDER_KINDS.map((kind, i) => ({ kind, color: 'ABCDE'[i] })) } }],
-    ['one tile wide (no border)', { size: { widthCm: 2, heightCm: 12 } }],
+    ['one tile wide, with its border (B1)', { size: { widthCm: 2, heightCm: 12 } }],
+    ['one tile wide, picot edge', { size: { widthCm: 12, heightCm: 2 }, border: { ...DEFAULT_SPEC.border, layers: [{ kind: 'sc', color: 'E' }, { kind: 'picot', color: 'A' }] } }],
+    ['shell edge after a set-up round (B1)', { border: { ...DEFAULT_SPEC.border, layers: [{ kind: 'sc', color: 'E' }, { kind: 'shell', color: 'A' }] } }],
+    ['shell edge on a rectangle, crab last', { size: { widthCm: 40, heightCm: 25 }, border: { ...DEFAULT_SPEC.border, layers: [{ kind: 'crab', color: 'B' }, { kind: 'shell', color: 'A' }] } }],
+    ['shell edge on a tall rectangle', { size: { widthCm: 20, heightCm: 45 }, c2c: { colorBy: 'up' }, border: { ...DEFAULT_SPEC.border, layers: [{ kind: 'hdc', color: 'E' }, { kind: 'shell', color: 'A' }] } }],
+    ['picot edge (B1)', { size: { widthCm: 35, heightCm: 20 }, border: { ...DEFAULT_SPEC.border, layers: [{ kind: 'sc', color: 'E' }, { kind: 'picot', color: 'A' }] } }],
   ];
   for (const [name, p] of cases) {
     it(`${name}: compiles whole with 0 errors; sizes, counts, tiles and colours from the closed form`, () => {
@@ -140,6 +145,12 @@ describe('C2C blankets in the studio', () => {
       expect(d.diagnostics.full.filter((x) => x.severity !== 'info')).toEqual([]);
       expect(d.diagnostics.swatch.filter((x) => x.severity !== 'info')).toEqual([]);
       expect(d.warnings).toEqual([]);
+      if (p.border?.enabled !== false) {
+        // every border kind asked for is worked (B1): nothing dropped, one round per layer (+ a set-up round before shells)
+        const want = (p.border?.layers ?? spec().border.layers).length + 1;
+        expect(d.lines.filter((l) => l.section === 'border').length).toBeGreaterThanOrEqual(want);
+        expect(d.checks.polygon.every((x) => x.class === 'flat'), JSON.stringify(d.checks.polygon)).toBe(true);
+      }
       const g = d.pattern!.graph;
       const { W, H } = d.c2c!;
       expect(d.counts.nodes).toBe(g.nodes.length);
@@ -179,10 +190,37 @@ describe('C2C blankets in the studio', () => {
     expect(b.c2c!.W).toBeLessThan(a.c2c!.W);
   });
   it('drops border kinds it cannot place round the tiles, with the reason', () => {
-    const d = designBlanket(spec({ border: { ...DEFAULT_SPEC.border, layers: [{ kind: 'sc', color: 'E' }, { kind: 'shell', color: 'A' }] } }));
-    expect(d.warnings.join(' ')).toMatch(/Not worked on a C2C body: shell edging/);
+    const d = designBlanket(spec({ border: { ...DEFAULT_SPEC.border, layers: [{ kind: 'sc', color: 'E' }, { kind: 'granny', color: 'A' }] } }));
+    expect(d.warnings.join(' ')).toMatch(/Not worked on a C2C body: granny round/);
     expect(d.lines.filter((l) => l.section === 'border')).toHaveLength(2);
     expect(d.diagnostics.full.filter((x) => x.severity === 'error')).toEqual([]);
+  });
+  it('shells on C2C (B1): every physical side is whole shells, a fan in each corner, the compiler\'s corners on a shell or an sc', () => {
+    for (const size of [{ widthCm: 30, heightCm: 30 }, { widthCm: 50, heightCm: 22 }, { widthCm: 18, heightCm: 40 }]) {
+      const d = designBlanket(spec({ size, border: { ...DEFAULT_SPEC.border, layers: [{ kind: 'sc', color: 'E' }, { kind: 'shell', color: 'A' }] } }));
+      const b = d.lines.filter((l) => l.section === 'border');
+      expect(b.map((l) => l.note)).toEqual(['edge round: sc round the tiles, 3 sc at each corner', 'Single crochet round', expect.stringMatching(/^set-up round/), 'Shell edging']);
+      const shell = b[b.length - 1].text;
+      // 4 corner fans + shells; never "in corner" with a skip
+      expect(shell).not.toMatch(/sk next corner/);
+      expect((shell.match(/5 dc in corner/g) ?? []).length).toBeGreaterThanOrEqual(2);
+      expect(d.diagnostics.full.filter((x) => x.severity !== 'info')).toEqual([]);
+      // the shell round: 5 dc groups and sc only; its stitch count is 6 per shell (5 dc + sc) round the four sides
+      const g = d.pattern!.graph;
+      const last = g.rounds[g.rounds.length - 1];
+      const types = new Set(g.nodes.filter((n) => n.round === last.index && !['ch', 'slst'].includes(n.type)).map((n) => n.type));
+      expect([...types].sort()).toEqual(['dc', 'sc']);
+    }
+    // a strip one tile wide: straight after the edge round its short sides cannot take whole shells —
+    // said so, not worked; after an sc round they can
+    const s = designBlanket(spec({ size: { widthCm: 2, heightCm: 20 }, border: { ...DEFAULT_SPEC.border, layers: [{ kind: 'shell', color: 'A' }] } }));
+    expect(s.warnings.join(' ')).toMatch(/Shell edging not worked/);
+    expect(s.diagnostics.full.filter((x) => x.severity === 'error')).toEqual([]);
+    const s2 = designBlanket(spec({ size: { widthCm: 2, heightCm: 20 }, border: { ...DEFAULT_SPEC.border, layers: [{ kind: 'sc', color: 'E' }, { kind: 'shell', color: 'A' }] } }));
+    expect(s2.c2c!.W).toBe(1);
+    expect(s2.warnings).toEqual([]);
+    expect(s2.lines.filter((l) => l.section === 'border').map((l) => l.note).pop()).toBe('Shell edging');
+    expect(s2.diagnostics.full.filter((x) => x.severity !== 'info')).toEqual([]);
   });
   it('round-trips US / UK: the UK text compiles to the same graph, and prints back to US', () => {
     for (const p of [{}, { size: { widthCm: 35, heightCm: 20 }, c2c: { colorBy: 'across' as const } }]) {

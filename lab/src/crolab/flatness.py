@@ -28,10 +28,15 @@ def analyse(pattern: dict, params: StitchParams | None = None, config: dict | No
     tol_b = max(tol, cfg.get("block_tol", tol))
     wch = params.width("ch")
     chsp_of = {c: s["id"] for s in g.spaces if s["kind"] == "chsp" for c in s["chains"]}
-    first_ring = next((s for s in g.spaces if s["kind"] == "ring"), None)
+    # (a ring made in the middle of a round, notation 3.13 N1, is not the piece's start; stitches worked
+    # into it stand off the course with it, and so do the chains it stands on: flatness/midring.ts)
+    first_ring = next((s for s in g.spaces if s["kind"] == "ring" and not s.get("mid")), None)
+    off_course = mid_ring_stitches(g)
+    stalk = mid_ring_stalks(g)
     in_round = any(r["kind"] == "round" for r in g.rounds) and not any(r["kind"] == "row" for r in g.rounds)
 
     fit_of = _CircleFit(g, params, wch, slack, nominal, pack, tol, tol_b, chsp_of)
+    fit_of.stalk = stalk
 
     out = []
     r_prev = len(first_ring["chains"]) * wch / TAU if first_ring else 0.0
@@ -39,12 +44,12 @@ def analyse(pattern: dict, params: StitchParams | None = None, config: dict | No
     rho_prev, c_prev, k = r_prev, 0.0, 0
     for rd in g.rounds:
         nodes = g.round_nodes(rd["index"])
-        st = [i for i in nodes if g.counts_as_stitch(i)]
+        st = [i for i in nodes if g.counts_as_stitch(i) and i not in off_course]
         sum_w = sum(params.width(g.effective_type(i)) for i in st)
         space_ids = set()
         n_ch = 0
         for i in nodes:
-            if g.nodes[i]["type"] == "ch" and i in chsp_of:
+            if g.nodes[i]["type"] == "ch" and i in chsp_of and i not in stalk:
                 n_ch += 1
                 space_ids.add(chsp_of[i])
         base = {"round": rd["index"], "label": rd["label"], "class": "n/a", "e_min": 0.0, "e_max": 0.0,
@@ -323,9 +328,11 @@ class _CircleFit:
             return (t["round"] != ri and t["round"] in self.packed_tops and g.counts_as_stitch(t["id"])
                     and per_place.get(_anchor_id(a)) == 1)
         pack_w = sum(self.W(i) for i in st4 if space_leg(i))
-        own = [s for s in spaces if s["kind"] == "chsp" and s["round"] == ri and s["chains"]]
-        Ls = [len(s["chains"]) * wch for s in own]
-        n_ch4 = sum(len(s["chains"]) for s in own)
+        stalk = getattr(self, "stalk", set())
+        own = [s for s in spaces if s["kind"] == "chsp" and s["round"] == ri and s["chains"]
+               and not all(c in stalk for c in s["chains"])]
+        Ls = [sum(1 for c in s["chains"] if c not in stalk) * wch for s in own]
+        n_ch4 = sum(sum(1 for c in s["chains"] if c not in stalk) for s in own)
 
         def sp_of_leg(i):
             a = first(i)
@@ -564,3 +571,59 @@ def golden_record(name: str, pattern: dict) -> dict:
             rec[k] = 0.0 if v == 0 else v
         rows.append(rec)
     return {"name": name, "rounds": rows}
+
+
+def _mid_chains(g: Graph) -> dict[int, int]:
+    return {c: s["id"] for s in g.spaces if s["kind"] == "ring" and s.get("mid") for c in s["chains"]}
+
+
+def mid_ring_stitches(g: Graph) -> set[int]:
+    """Every counting stitch worked into a ring made mid-round (flatness/midring.ts midRingStitches)."""
+    chain_ring = _mid_chains(g)
+    out: set[int] = set()
+    if not chain_ring:
+        return out
+    for nd in g.nodes:
+        if not g.counts_as_stitch(nd["id"]):
+            continue
+        for a in nd["into"]:
+            if "space" in a:
+                sp = g.spaces[a["space"]]
+                if sp["kind"] == "ring" and sp.get("mid") and sp["chains"]:
+                    out.add(nd["id"])
+                    break
+            elif not a.get("part") and a["node"] in chain_ring:
+                out.add(nd["id"])
+                break
+    return out
+
+
+def mid_ring_stalks(g: Graph) -> set[int]:
+    """The chains a mid ring stands on: its stem, and the chains back down after its cover when it has a
+    stem, each run's foot left out (flatness/midring.ts midRingStalks)."""
+    from .blocking import mid_ring_covers
+    any_ring_chain = {c for s in g.spaces if s["kind"] == "ring" for c in s["chains"]}
+
+    def plain(i: int, r: int) -> bool:
+        return (0 <= i < g.n and g.nodes[i]["round"] == r and g.nodes[i]["type"] == "ch"
+                and not g.nodes[i].get("countsAs") and i not in any_ring_chain)
+    covers = mid_ring_covers(g)
+    out: set[int] = set()
+    for s in g.spaces:
+        if s["kind"] != "ring" or not s.get("mid") or not s["chains"]:
+            continue
+        stem, back = [], []
+        i = s["chains"][0] - 1
+        while plain(i, s["round"]):
+            stem.append(i)
+            i -= 1
+        cov = covers.get(s["id"], [])
+        end = cov[-1] if cov else s["chains"][-1]
+        if stem:
+            i = end + 1
+            while plain(i, s["round"]):
+                back.append(i)
+                i += 1
+        for run in (stem, back):
+            out.update(run[:-1])
+    return out

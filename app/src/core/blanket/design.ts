@@ -338,7 +338,7 @@ export function designBlanket(spec: BlanketSpec, params?: ParamSet, opts: Design
     const cell = c2cCell(P);
     const colorBy = spec.c2c?.colorBy ?? 'diagonal';
     const tileColors = (W: number, H: number) => c2cTileColors(W, H, colorBy, (n) => planStripes(spec.stripes, n, keys));
-    const borderOk = (W: number, H: number) => spec.border.enabled && W >= 2 && H >= 2;
+    const borderOk = (W: number, H: number) => spec.border.enabled && W >= 1 && H >= 1;
     const build = (W: number, H: number) => {
       const t = tileColors(W, H);
       const body = c2cBodyLines(W, H, t, cell, colorBy !== 'diagonal');
@@ -361,7 +361,7 @@ export function designBlanket(spec: BlanketSpec, params?: ParamSet, opts: Design
     title = spec.title || `${sizeName} corner-to-corner blanket`;
     notesLine = `${sizeName}, ${achieved.widthCm} x ${achieved.heightCm} cm finished (target ${target.widthCm} x ${target.heightCm} cm). Body: corner-to-corner (C2C), ${W} x ${H} tiles (${W * H} tiles, about ${fmtCm(cell)} cm each) in ${R} diagonal rows: ${Math.min(W, H)} increase rows${straight ? `, ${straight} straight-side rows` : ''}, ${R - Math.min(W, H) - straight} decrease rows${full.b ? `; border ${borderCm} cm in ${full.b.lines.length} rounds` : ''}. Counts in brackets are tiles (ch-3 sps). Colour changes are marked on the row labels, as in "Row 3 (B):"${colorBy === 'diagonal' ? '' : ', and before a tile, as in "change to B"'}.`;
     notes.push(`Corner-to-corner: rows run on the diagonal, from the bottom-left corner. A tile is a ch 3 that counts as a dc and is also the tile's ch-3 space, plus 3 dc; about ${fmtCm(cell)} cm square at this gauge (3 dc wide, one dc tall, tiles alternately across and up). ${W === H ? 'A square: increase rows to the diagonal, then decrease rows.' : `A rectangle: increase rows to the shorter side (${Math.min(W, H)} tiles), then ${straight} rows that keep one side straight (sl st over the first tile, or skip the last ch-3 sp) while the other grows, then decrease rows.`}`);
-    if (spec.border.enabled && !full.b) notes.push('No border: a C2C strip one tile wide has no room for corner groups — work a border by hand, or make it at least 2 tiles each way.');
+    if (full.b?.unfit.length) warnings.push('Shell edging not worked: no set-up round fits whole shells between the corners of so short a side (a strip one tile wide straight after the edge round) — work an sc round before the shells, or use a picot or plain edge.');
     if (full.b?.dropped.length) warnings.push(`Not worked on a C2C body: ${[...new Set(full.b.dropped)].map((k) => BORDER_BY_KIND[k].name.toLowerCase()).join(', ')}. ${C2C_BORDER_REASON}`);
     if (spec.border.enabled && spec.border.edgeCorner === 'ch2' && full.b) notes.push('C2C edge round: solid corners (3 sc) — the chain-corner option is for bodies in rows.');
     // swatch: a few tiles each way, the same shape (square or longer one way), colours and border
@@ -593,11 +593,12 @@ export function randomBlanket(seed: number, c: RandomBlanketConstraints = {}): B
 /** Borders that suit a body: the presets ranked for the stitch pattern's character. */
 export function bordersFor(patternId: string): { id: string; name: string; why: string }[] {
   if (patternId === C2C_ID) {
-    // plain rounds only on C2C (c2c.ts C2C_BORDER_KINDS)
+    // the kinds C2C takes (c2c.ts C2C_BORDER_KINDS): plain rounds, shells and picots
     return [
       { id: 'simple', name: 'Simple sc', why: 'A plain sc frame straightens the stepped tile edges.' },
       { id: 'classic', name: 'Classic hdc frame', why: 'An hdc frame adds width and squares the blanket up.' },
-      { id: 'ridge', name: 'Ridged frame', why: 'Back-loop ridges frame the tile pattern.' },
+      { id: 'shell', name: 'Shell edge', why: 'Shells scallop the squared-up edge; a set-up round fits them to every side.' },
+      { id: 'picot', name: 'Picot edge', why: 'A light picot edge round the tiles.' },
     ].filter((x) => BORDER_PRESETS.some((p) => p.id === x.id));
   }
   const pat = STITCH_BY_ID[patternId];

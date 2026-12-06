@@ -1441,8 +1441,12 @@ def select_pins(net: Network, emb: Embedding, mode: str = "auto", config: dict |
             sgn = -1.0 if d < 0 else 1.0
             groups.append((points, sgn))
             # twin points (2026-12-09): the repeat's other points as far out (within pin_twin) are pinned too
+            # (not on a ring made mid-round)
+            from .blocking import mid_ring_covers
+            ring_cover = {v for cov in mid_ring_covers(net.graph).values() for v in cov}
             for k in _extrema(mean_r, eps, True):
-                if k != jp and net.graph.nodes[seq[k]]["type"] != "ch" and mean_r[k] >= mean_r[jp] * (1 - twin):
+                if (k != jp and net.graph.nodes[seq[k]]["type"] != "ch" and seq[k] not in ring_cover
+                        and mean_r[k] >= mean_r[jp] * (1 - twin)):
                     groups.append(([seq[k + q * p] for q in range(n)], sgn))
             repeats, sym, done = n, True, True
             rp = sum(rad(i) for i in points) / n
@@ -1501,6 +1505,38 @@ def select_pins(net: Network, emb: Embedding, mode: str = "auto", config: dict |
                 ks.append(best)
         sym = len(ks) == npins
         groups.append(([B[k] for k in ks], 1.0 if sym else 0))
+    # (2026-12-09) the last row of a row piece with nothing after it (an edging): the tip of every
+    # scallop or point, when the row's relief is at least half a stitch high (TypeScript selectPins)
+    o = getattr(net, "outline", None)
+    nR = len(net.graph.rounds)
+    if emb.kind != "circle" and o is not None and nR and o.round_kind[nR - 1] == "row":
+        Rr = net.graph.rounds[nR - 1]
+        ids = [i for i in range(Rr["first"], min(Rr["last"], net.n_nodes - 1) + 1) if Rr["first"] >= 0 and o.has[i]
+               and not np.isnan(P[i, 0]) and net.graph.nodes[i]["type"] != "slst"]
+        st = [i for i in ids if net.graph.counts_as_stitch(i)]
+        if len(ids) >= 3 and st:
+            y = [float(P[i, 1]) for i in ids]
+            ymax, ymin = max(y), min(y)
+            hm = float(np.mean([net.height[i] for i in st]))
+            if ymax - ymin >= 0.5 * hm:
+                # one pin per run of the row standing in the upper half of its relief, at the run's
+                # highest node (the middle one of a level top)
+                mid, tol = ymin + 0.5 * (ymax - ymin), 0.02 * hm
+                tips = []
+                k = 0
+                while k < len(ids):
+                    if y[k] < mid:
+                        k += 1
+                        continue
+                    e = k
+                    while e + 1 < len(ids) and y[e + 1] >= mid:
+                        e += 1
+                    top = max(y[k:e + 1])
+                    at = [q for q in range(k, e + 1) if y[q] >= top - tol]
+                    tips.append(ids[at[(len(at) - 1) // 2]])
+                    k = e + 1
+                if len(tips) >= 2:
+                    groups.append((tips, 0))
     nodes: list[int] = []
     for ids, _ in groups:
         for i in ids:

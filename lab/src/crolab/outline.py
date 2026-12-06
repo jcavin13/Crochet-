@@ -17,6 +17,8 @@ from .graph import Graph, is_project
 from .spine import c2c_tiles
 
 POLY_MIN_RUN = 2
+#: N8d: a fan of this many stitches or more in one stitch of a piece's last row is a rounded scallop
+EDGE_FAN = 5
 
 
 def _mod(x: float, P: float) -> float:
@@ -585,6 +587,56 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
                     setq(i, out.qx[j] + f * (s[i] - s[j]), y0 + hb)
             return top
 
+        def edge_fans(ids, s, f, y0):
+            """N8d (TypeScript edgeFans): in the last row of a piece with nothing after it, a fan of
+            EDGE_FAN or more stitches in one stitch stands round it as a rounded scallop."""
+            runs = []
+            for i in ids:
+                if not _counts(g, i) or not out.c[i] > 0:
+                    continue
+                an = g.nodes[i]["into"]
+                a = an[0]["node"] if (len(an) == 1 and "node" in an[0] and not an[0].get("part") and an[0]["node"] in course) else -1
+                if a >= 0 and runs and runs[-1][0] == a and runs[-1][1][-1] == i - 1:
+                    runs[-1][1].append(i)
+                else:
+                    runs.append((a, [i]))
+            fans = [rn for rn in runs if rn[0] >= 0 and len(rn[1]) >= EDGE_FAN]
+            if not fans:
+                return -math.inf
+            top = -math.inf
+            done = set()
+            for a, rids in fans:
+                bx, by = out.qx[a], out.qy[a]
+                L = sum(float(out.c[i]) for i in rids)
+                hm = sum(float(h[i]) for i in rids) / len(rids)
+                rho = max(hm, L / math.pi)
+                phi = L / rho
+                u = 0.0
+                for i in rids:
+                    th = 0.5 * math.pi + f * (0.5 * phi - (u + 0.5 * float(out.c[i])) / rho)
+                    u += float(out.c[i])
+                    setq(i, bx + rho * math.cos(th), by + rho * math.sin(th))
+                    top = max(top, by + rho * math.sin(th))
+                    done.add(i)
+            at = [i for i in ids if i in done]
+            for i in ids:
+                if i in done or not out.c[i] > 0:
+                    continue
+                p, q = -1, -1
+                for j in at:
+                    if j < i:
+                        p = j
+                    elif q < 0:
+                        q = j
+                y = y0 + (float(h[i]) if _counts(g, i) else hbar(g.nodes[i]["round"]))
+                if p >= 0 and q >= 0:
+                    t = (s[i] - s[p]) / (s[q] - s[p])
+                    setq(i, out.qx[p] + t * (out.qx[q] - out.qx[p]), y)
+                else:
+                    j = p if p >= 0 else q
+                    setq(i, out.qx[j] + f * (s[i] - s[j]), y)
+            return top
+
         for r in range(r1, last + 1):
             ids = row_ids(r)
             gaps = standing_gaps(ids, r) if r > r1 else gaps1
@@ -635,8 +687,10 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
                         continue
                     setq(i, x0 + f * s[i], ybase + (float(h[i]) if _counts(g, i) else hb))
                     out.region[i] = 1
+                # N8d (2026-12-09): an edge row's fans in one stitch are rounded scallops
+                fan_top = edge_fans(ids, s, f, ybase) if r == last and last + 1 >= nR else -math.inf
                 ybase += hb
-                top = -math.inf
+                top = fan_top
                 for p, q, nodes in gaps:
                     if not out.has[p] or not out.has[q]:
                         continue

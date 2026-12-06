@@ -1436,11 +1436,13 @@ export function selectPins(net: Network, emb: Embedding, mode: PinMode = 'auto',
       const d = wrapAngle(ang(points[1 % n]) - ang(points[0]));
       const sgn = d < 0 ? -1 : 1;
       groups.push([points, sgn]);
+      // (not on a ring made mid-round: those rings are pinned by the mid-ring rule above)
+      const ringCover = new Set<number>([...midRingCovers(net.graph).values()].flat());
       // twin points (2026-12-09): the repeat's other points as far out (within pin_twin), as the two
       // picots of a fan, are pinned too — one of a mirror pair alone pulls the piece lopsided (not the
       // tips of chain loops: tension-only, pinned all at once they hold the rounds below out)
       for (const k of extrema(meanR, eps, true).sort((a, b) => a - b)) {
-        if (k !== jp && net.graph.nodes[seq[k]]?.type !== 'ch' && meanR[k] >= meanR[jp] * (1 - cfg.pin_twin)) groups.push([Array.from({ length: n }, (_, q) => seq[k + q * p]), sgn]);
+        if (k !== jp && net.graph.nodes[seq[k]]?.type !== 'ch' && !ringCover.has(seq[k]) && meanR[k] >= meanR[jp] * (1 - cfg.pin_twin)) groups.push([Array.from({ length: n }, (_, q) => seq[k + q * p]), sgn]);
       }
       repeats = n; sym = true; done = true;
       const rp = mean(points.map(rad)), rv = mean(valleys.map(rad));
@@ -1504,6 +1506,36 @@ export function selectPins(net: Network, emb: Embedding, mode: PinMode = 'auto',
     }
     sym = ks.length === npins;
     groups.push([ks.map((k) => B[k]), sym ? 1 : 0]);
+  }
+  // (2026-12-09) the last row of a row piece with nothing after it (an edging): a blocker pins the
+  // tip of every scallop or point, when the row's relief is at least half a stitch high
+  const o = net.outline;
+  const nR = net.graph.rounds.length;
+  if (emb.kind !== 'circle' && o && nR && o.roundKind[nR - 1] === 'row') {
+    const R = net.graph.rounds[nR - 1];
+    const ids: number[] = [];
+    for (let i = R.first; i >= 0 && i <= R.last && i < net.nNodes; i++) if (o.has[i] && !Number.isNaN(P[2 * i]) && net.graph.nodes[i].type !== 'slst') ids.push(i);
+    const st = ids.filter((i) => countsAsStitch(net.graph.nodes[i]));
+    if (ids.length >= 3 && st.length) {
+      const y = ids.map((i) => P[2 * i + 1]);
+      const ymax = Math.max(...y), ymin = Math.min(...y);
+      const hm = mean(st.map((i) => net.height[i]));
+      if (ymax - ymin >= 0.5 * hm) {
+        // one pin per run of the row standing in the upper half of its relief: at the run's highest
+        // node (the middle one of a level top)
+        const mid = ymin + 0.5 * (ymax - ymin), tol = 0.02 * hm;
+        const tips: number[] = [];
+        for (let k = 0; k < ids.length; ) {
+          if (y[k] < mid) { k++; continue; }
+          let e = k; while (e + 1 < ids.length && y[e + 1] >= mid) e++;
+          let top = -Infinity; for (let q = k; q <= e; q++) top = Math.max(top, y[q]);
+          const at: number[] = []; for (let q = k; q <= e; q++) if (y[q] >= top - tol) at.push(q);
+          tips.push(ids[at[(at.length - 1) >> 1]]);
+          k = e + 1;
+        }
+        if (tips.length >= 2) groups.push([tips, 0]);
+      }
+    }
   }
   const nodes: number[] = [];
   for (const [ids] of groups) for (const i of ids) if (!nodes.includes(i)) nodes.push(i);

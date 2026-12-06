@@ -46,6 +46,14 @@ export interface SymbolSpec {
   seam?: 'sc' | 'slst' | 'sewn';
   /** A spike (notation.md 3.13): worked into a round below the last one; drawn elongated. Key `<key>:spike`. */
   spike?: boolean;
+  /**
+   * Stitches of notation.md 3.15: a drop-loop join (a sl st that adds no height: a short loop-through
+   * mark), a knot stitch (a chain drawn out long: an elongated loop, `size` = its length in mm), a roll
+   * (bullion) stitch (an hdc of wraps: a coil round the stem, `size` = wraps).
+   */
+  tag?: 'drop' | 'knot' | 'roll';
+  /** Worked into a stitch a short row left (notation.md 3.15): drawn like a spike, named apart. Key `<key>:held`. */
+  held?: boolean;
 }
 
 export interface ChartNode {
@@ -82,6 +90,8 @@ export interface ChartNode {
   arm?: 'spine' | 'tip' | 'back' | 'branch' | 'loop' | 'side' | 'edge';
   /** Glyph size factor (picots on arms are drawn as larger loops). Default 1. */
   scale?: number;
+  /** A knot stitch's drawn-out loop: its length in chart units. */
+  len?: number;
   /** A join-as-you-go slip stitch of a multi-piece pattern, drawn on the seam line (a larger dot). */
   joinMark?: boolean;
   /**
@@ -118,6 +128,8 @@ export interface ChartRound {
   /** Working direction: +1 counter-clockwise (radial) / left→right (rows), −1 the other way. */
   dir: 1 | -1;
   joined: boolean;
+  /** A row worked along one side of the rows before it (notation.md 3.15): drawn turned 90°, beside that side. */
+  side?: boolean;
   /** Label anchor and the text's rotation (radians). */
   labelAt: Pt;
   first: number;
@@ -213,7 +225,8 @@ export interface ChartLayout {
   spaces: ChartSpace[];
   rounds: ChartRound[];
   /** Centre ring (radial): magic ring or chain ring. */
-  ring?: { kind: 'magic' | 'chain'; r: number; space: number };
+  /** The first ring: a magic ring, a chain ring, or a padding ring (thread wound `wraps` times, notation.md 3.15). */
+  ring?: { kind: 'magic' | 'chain' | 'padding'; r: number; space: number; wraps?: number };
   bounds: Bounds;
   /**
    * Shape beyond circles and rows: a polygon from the centre (n corners, rounds `from`… drawn as

@@ -1009,3 +1009,56 @@ was left for a later round.
 Scan of 208 pieces (corpus, fixtures, doily/mandala/snowflake presets, blanket swatches and the 14
 recipes; motif presets failed to load in the scan script, before and after alike): no verdict,
 class or message changed.
+
+## 18. Round 8 (2026-12-09): ring contact, rejoins, back tiers, edgings, notation 3.15
+
+Sheet: `docs/feedback/2026-12-09-blocked-round8.jpg` (before = the round-8 start, after = now).
+
+**Ring contact (N9).** Each ring made mid-round is a disc of diameter D = (R+2)/π × the mean width of
+its counting cover stitches (sc width if none), centred on the mean of its chains and cover. Neighbouring
+rings of a round (consecutive by first chain; a closed round with ≥ 3 rings wraps) carry a one-sided
+penalty ½k·gap² for overlap, k = k_course · `ring_stiffness` (50) / mean D, its gradient shared over each
+ring's particles (`ringPairs`, `ringEnergy`, `ringOverlaps`; lab `ring_pairs` …). Verdict reason
+`rings`: rings still overlapping beyond fold_tol → will not block flat; otherwise, when most pairs of a
+round touch and needed > t1 → firm pinning (> t2: will not block flat), "Rnd n's rings are crowded".
+A ring on every stitch of 18 sc: blocks flat → firm pinning 17 %; six rings on 18 sc stay flat and apart.
+Pins on one ring share an anchor (`ringPinAnchors`): the ring is carried out whole, not squeezed.
+
+**ring_round.** Pinned at the picots the joins are worked into; a stitch worked into a picot has no shear
+against the picot's neighbours; picots of a ring cover stand as triangles in the reference. 0.2 % → 0.0 %.
+
+**Clover border.** The N27 rejoin springs (an unturned row starting back at the far end) stay slack but are
+as long as the row below; the short slack springs had pulled the row ends together (the tangle).
+
+**Fan medallion.** Twin pins: in the repeat branch, other local maxima of the mean radius within
+`pin_twin` (2 %) of the largest are pinned too — not chain-loop tips (tension-only; that regressed the star
+medallion) and not stitches on mid rings (pinned by their own rule). Both picots of each fan are now held.
+The reference stays lopsided: Rnd 2 opens from the join without joining and Rnd 3's counting chain rises
+from the last sc (pattern text, not the sim).
+
+**Back tiers (N16).** In a layered piece (`roundLayers`), a step between consecutive stitches of a round
+worked into two different chain spaces, passing ≥ FAN_ON_LOOP stitches of the round below that it does not
+work, is tension-only and as long as that run (the yarn goes behind the petal). "Eight and sixteen":
+will not block flat 22 % → blocks flat 3.7 %. Not layered pieces are untouched (granny octagon).
+
+**Edgings (N8d, pins).** The last row of a row piece with nothing after it: a run of ≥ EDGE_FAN (5)
+stitches in one stitch stands as a fan on an arc about it (radius max(h, L/π)), the next row above the fans.
+Pins: one per run of that row standing in the upper half of its relief (≥ half a stitch high), at its
+highest node — every scallop tip and every fringe loop. Filet "X cells" are the shear springs of solid
+blocks drawn in the viewer; fringe loops stand at full length now that each is pinned.
+
+**Notation 3.15.** `tag:"drop"` slst: zero height and width. `tag:"knot"` ch: course width `length`
+(default `KNOT_LENGTH` 9 mm), its course springs tension-only; no anchor. `tag:"roll"` hdc: height
+hdc at ≤ 2 wraps, tr at 8, linear between (`rollHeight`). Padding ring: the magic ring's centre wale also
+carries half the bundle's thickness (sc width / 3 · √wraps, 10 wraps when unstated). Short rows: the
+stitches a short row leaves stay on top (`held`) until a later row works them; from then each row stands on
+its own anchors, so the rows step and the piece is taller in its middle. Rows worked into row ends only
+(`part:"side"`) run down that side of the block, outside it. Flatness (minimal): knots add their length
+to the round's course; rolls use `rollHeight`; a loop closed with a drop-loop join and covered in its
+round is a petal off the course (`flatness/stitch315.ts`). The lab flatness mirror got the mid-ring rule
+(non-mid first ring, mid-ring stitches and stalks off the course): ring_round Rnd 2 now flat in both.
+
+**Still wrong.** side_edge (2 sc in each sc row end, about twice the edge) reads "blocks flat": the network
+lets the full edge wave in the plane. Clover border top rows still crumple a little. White mat second tier,
+picot-scallops pentagon, shell-tier star and graduated points (P6) not addressed. Spike stitch rounds
+firm 14.2 % not addressed. The 3.15 network rules are not mirrored in the lab.

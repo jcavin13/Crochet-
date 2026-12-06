@@ -8,7 +8,7 @@ import { colorOf, hasColors } from '../graph/queries';
 import { framePath } from './frames';
 import { NOTE_LH, noteLines } from './closing';
 import { boundsUpto } from './layout';
-import { glyph, legendEntries, magicRingGlyph, sampleGlyph, type SymbolOptions } from './symbols';
+import { glyph, legendEntries, magicRingGlyph, paddingRingGlyph, sampleGlyph, type SymbolOptions } from './symbols';
 import type { ChartLayout, ChartNode, ChartRound } from './types';
 import type { WedgeView } from './wedge';
 import { chartTiers, levelBounds, tierLevels } from './tiers';
@@ -408,6 +408,10 @@ export function chartToSvg(full: ChartLayout, o: SvgOptions = {}): string {
   if (layout.ring?.kind === 'magic') {
     const g = magicRingGlyph(layout.ring.r);
     out.push(`<g class="sym" data-sym="mr"><path d="${g.stroke}"/></g>`);
+  }
+  if (layout.ring?.kind === 'padding') {
+    const g = paddingRingGlyph(layout.ring.r, layout.ring.wraps);
+    out.push(`<g class="sym" data-sym="pr"><path d="${g.stroke}"/></g>`);
   }
   if (yarn) {
     // yarn colours: a soft halo under every symbol, one path per colour

@@ -4,12 +4,13 @@
  */
 import type { Graph, Node } from '../graph';
 import { stitchCounting } from '../graph/queries';
-import { simConfig, stitchParam, heightOf, type ParamSet } from '../params';
+import { simConfig, stitchParam, type ParamSet } from '../params';
+import { heightOf, knotLength } from './stitch315';
 import { cornerGroups, detectPolygon, detectStadiumRectangle, borderCornerGroups, starPolygon, type PolygonInfo } from './corners';
 import { polygonCheck, polygonCornerGrowth, edgeFit, fitRowEnds, ruleText, type EdgeClass, type PolygonInput } from './polygon';
 import { borderListsCached, nodeCounts, anchorId, type Entry } from '../graph/targets';
 import { projectFlatness, type BorderFit, type JoinFit, type PieceFlatness } from './joinfit';
-import { midRingCovers, midRingStalks, midRingStitches } from './midring';
+import { closedLoops, midRingCovers, midRingStalks, midRingStitches } from './midring';
 
 export type ShapeClass = 'flat' | 'cup' | 'ruffle';
 export type RoundClass = ShapeClass | 'n/a';
@@ -23,6 +24,7 @@ export type RoundShape = 'circle' | 'polygon' | 'border' | 'rows';
 export { cornerGroups, detectPolygon, detectStadium, detectStadiumRectangle, borderCornerGroups, shapeVerdict, guidedPolygon, starPolygon } from './corners';
 export type { PolygonInfo, ShapeVerdict, GuidedResult } from './corners';
 export * from './polygon';
+export { KNOT_LENGTH, knotLength, rollHeight } from './stitch315';
 export { closedLoops, midRingCovers, midRingStalks, midRingStitches, type ClosedLoop } from './midring';
 export { JOIN_FIT_OK, JOIN_FIT_EASE, fitVerdict, sideLengthMm } from './joinfit';
 export type { JoinFit, JoinFitVerdict, PieceFlatness, BorderFit, BorderCornerFit, ProjectFlatness } from './joinfit';
@@ -233,7 +235,18 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
   const offCourse = midRingStitches(graph);
   const covers = midRingCovers(graph);
   // … and so do the chains it stands on (its stem, and the chains back down after its cover)
-  const stalk = midRingStalks(graph);
+  const stalk = new Set(midRingStalks(graph));
+  // (notation 3.15) a chain loop closed with a drop-loop join on a stitch of its own round and covered
+  // there (`ch 6, drop loop and pull through last sc, 8 sc in last ch-6 sp`) is a petal standing out
+  // from that stitch: its chains and the stitches covering it are off the round's course
+  for (const lp of closedLoops(graph).values()) {
+    if (graph.nodes[lp.cover[0]]?.tag !== 'drop') continue;
+    const sp = graph.spaces[lp.space];
+    const on = lp.cover.filter((i) => stitchCounting(graph.nodes[i]) && graph.nodes[i].into.some((a) => 'space' in a && a.space === sp.id));
+    if (!on.length) continue;
+    for (const i of on) offCourse.add(i);
+    for (const c of sp.chains) stalk.add(c);
+  }
   const inRound = graph.rounds.some((r) => r.kind === 'round') && !graph.rounds.some((r) => r.kind === 'row');
   // polygons worked from the centre (spec/flatness.md, "Polygons"); borders round rows ("Borders")
   /** v0.4.2 polygon additions (F5): packing on polygon sides, stars judged as circles */
@@ -334,6 +347,10 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
     const onCourse = (s: { chains: number[] }) => s.chains.filter((c) => !stalk.has(c)).length;
     const Ls = own.map((s) => onCourse(s) * wch);
     const nCh4 = own.reduce((a, s) => a + onCourse(s), 0);
+    // (notation 3.15) knot stitches: loops drawn out their length along the course, slack as a chain's
+    let knotL = 0;
+    const Rk = graph.rounds[ri];
+    if (Rk && Rk.first >= 0) for (let id = Rk.first; id <= Rk.last; id++) if (graph.nodes[id]?.tag === 'knot') knotL += knotLength(graph.nodes[id]);
     // stitches of this round in each chain space of the rounds below (several share one loop)
     const mIn = new Map<number, number>();
     const spOfLeg = (n: Node): number | undefined => {
@@ -365,7 +382,7 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
       const magic = !sp || sp.chains.length === 0;
       const lo = magic ? h : slack * r0 + h, hi = magic ? Infinity : r0 + h;
       // the course it would like (stitches and chain spokes at nominal), as far as the ring allows
-      rho = Math.min(hi, Math.max(lo, (sumW + nCh4 * wch * nominal) / TAU));
+      rho = Math.min(hi, Math.max(lo, (sumW + (nCh4 * wch + knotL) * nominal) / TAU));
       base = rho - h;
       need = TAU * rho;
       kind = 'ring';
@@ -413,8 +430,8 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
     // R3 chain loops: between chain_slack_min (sagging) and their length (taut); a loop longer than
     // the gap it spans stands out as an arc, so it never has to give the course more than that gap
     const d = own.length ? Math.max(0, need - sumW) / own.length : 0;
-    const cMax = sumW + nCh4 * wch, c = sumW + nCh4 * wch * nominal;
-    const cMinLoops = Ls.reduce((a, L) => a + Math.min(slack * L, Math.max(d, 0)), 0);
+    const cMax = sumW + nCh4 * wch + knotL, c = sumW + (nCh4 * wch + knotL) * nominal;
+    const cMinLoops = Ls.reduce((a, L) => a + Math.min(slack * L, Math.max(d, 0)), 0) + slack * knotL;
     const cMinNoPack = sumW + cMinLoops;
     const cMin = cMinNoPack - (1 - pack) * packW;
     // R4 scallops: a round whose stitches are mostly in fans (3 or more into one place) can bulge
@@ -597,7 +614,10 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
     if (!inRound || round.kind !== 'round' || (st.length === 0 && nCh === 0)) { out.push(base); continue; }
     k++;
     const hBar = mean(st.map((n) => heightOf(params, n)));
-    const cMax = sumW + nCh * wch, cMin = sumW + nCh * wch * slack, c = sumW + nCh * wch * nominal;
+    // (notation 3.15) a knot stitch is a loop drawn out its length along the course, slack as a chain's
+    let knots = 0;
+    for (const n of nodes) if (n.tag === 'knot') knots += knotLength(n);
+    const cMax = sumW + nCh * wch + knots, cMin = sumW + (nCh * wch + knots) * slack, c = sumW + (nCh * wch + knots) * nominal;
     const magicStart = k === 1 && rPrev === 0;
     const rho = magicStart ? Math.max(hBar, c / TAU) : rPrev + hBar;
     const riseFor = (need: number) => {

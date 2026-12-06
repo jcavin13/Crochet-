@@ -897,6 +897,42 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
     for t in rejoin:
         R = g.rounds[g.nodes[t]["round"] - 1]
         rejoin_len[t] = sum(Lc(i - 1, i) for i in range(R["first"] + 1, min(R["last"], n - 1) + 1))
+    # N16 (2026-12-09): a back tier -- consecutive stitches of a round worked into two chain spaces of
+    # the round below with a whole petal between them (FAN_ON_LOOP or more of its stitches, none worked
+    # into by this round) -- carries its yarn behind that petal: tension-only, as long as the petal's top
+    # (only in a layered piece: the round after it, or it, is worked behind -- a rose's tiers)
+    from .embedding import round_layers
+    behind = round_layers(g)[0] if metric and not is_project(g) else []
+    if metric and not is_project(g) and any(behind):
+        def space_of(i):
+            a = g.nodes[i]["into"][0] if g.nodes[i]["into"] else None
+            if a is None:
+                return None
+            if "space" in a:
+                return a["space"] if g.spaces[a["space"]]["kind"] == "chsp" else None
+            sp = next((x for x in g.spaces if x["kind"] == "chsp" and a["node"] in x["chains"]), None)
+            return None if sp is None else sp["id"]
+        counting = [g.counts_as_stitch(i) for i in range(n)]
+        for r, R in enumerate(g.rounds):
+            if r < 1 or R["kind"] != "round" or R["first"] < 0 or not (behind[r] or (r + 1 < len(behind) and behind[r + 1])):
+                continue
+            below = g.rounds[r - 1]
+            used = {a["node"] for i in range(R["first"], min(R["last"], n - 1) + 1) for a in g.nodes[i]["into"] if "node" in a}
+            prev = -1
+            for i in range(R["first"], min(R["last"], n - 1) + 1):
+                if not counting[i]:
+                    continue
+                if prev >= 0 and i == prev + 1:
+                    sa, sb = space_of(prev), space_of(i)
+                    if (sa is not None and sb is not None and sa != sb and g.spaces[sa]["round"] == r - 1
+                            and g.spaces[sb]["round"] == r - 1):
+                        lo, hi = g.spaces[sa]["chains"][-1], g.spaces[sb]["chains"][0]
+                        if lo < hi and lo >= below["first"] and hi <= below["last"]:
+                            ks = [k for k in range(lo + 1, hi) if counting[k]]
+                            if len(ks) >= FAN_ON_LOOP and not any(k in used for k in ks):
+                                rejoin.add(i)
+                                rejoin_len[i] = sum(Lc(k - 1, k) for k in range(lo + 1, hi + 1))
+                prev = i
     if metric and rejoin:
         arr = [(a[0], a[1], a[2] + sum(rejoin_len.get(q, 0.0) for q in range(min(a[0], a[1]) + 1, max(a[0], a[1]) + 1)), a[3], a[4])
                if a[4] in (COURSE, BEND_COURSE) and any(q in rejoin for q in range(min(a[0], a[1]) + 1, max(a[0], a[1]) + 1))
