@@ -161,7 +161,8 @@ function compress(items: string[]): string {
  * The border's rounds over a compiled assembly's perimeter: round 1 works the outline (corner
  * groups by the corner rule, a stitch in each inner corner, the straight runs by `policy`),
  * later sc / hdc / dc rounds work the round before with their own corner groups. Shell and
- * picot rounds have no corner-aware compiled form here: they stay in words.
+ * picot rounds have no "across to corner" form: they go in words here, and `edgingRounds` then
+ * writes them stitch by stitch over the compiled round before (checkProject).
  */
 export function borderLines(per: Perimeter, rounds: { kind: BorderRoundKind; color: string }[], P: ParamSet, policy: RunPolicy | RunPolicy[], graph?: Graph, adjust?: BorderAdjust): { lines: string[]; words: string[]; head: string; rowEnds: Map<number, { n: number; r: number }>; explicitRuns: Set<number> } {
   const rowEnds = new Map<number, { n: number; r: number }>();
@@ -229,6 +230,10 @@ export function borderLines(per: Perimeter, rounds: { kind: BorderRoundKind; col
   const lines: string[] = [];
   const words: string[] = [];
   const first = rounds[0]?.color;
+  // the corners and their runs said once as a repeat — unless a run is a repeat itself (a solved
+  // run of row ends or spread stitches, `*…* xN`): repeats do not nest, so it is written out (the
+  // nested form did not compile and the solved counts were lost: the triangle-grid pucker, M1)
+  const outer = (items: string[]) => (items.some((x) => x.includes('*')) ? items.join(', ') : compress(items));
   rounds.forEach((r, i) => {
     const def = BORDER_BY_KIND[r.kind];
     if (r.kind === 'shell' || r.kind === 'picot' || !def) {
@@ -246,17 +251,190 @@ export function borderLines(per: Perimeter, rounds: { kind: BorderRoundKind; col
     };
     let body: string;
     if (i === 0 && corners.length && corners[0].at === 0) {
-      body = compress(corners.map((v, k) => `${group(v)}, ${run(k)}`));
+      body = outer(corners.map((v, k) => `${group(v)}, ${run(k)}`));
     } else {
       // a run up to the first corner (the end of the last run), then each corner and the run after it
       const lead = i === 0 ? explicit(-1) ?? run(-1) : run(-1);
-      body = [lead, compress(corners.map((v, k) => `${group(v)}, ${run(k)}`))].filter(Boolean).join(', ');
+      body = [lead, outer(corners.map((v, k) => `${group(v)}, ${run(k)}`))].filter(Boolean).join(', ');
     }
     // notation 2 (3.3): the hook sits on the join stitch of the round below — work it first
     const start = i === 0 ? '' : `${START[st]}, ${ST[st]} in same st, `;
     lines.push(`${label}: ${start}${body}, join.${i === rounds.length - 1 ? ' Fasten off.' : ''}`);
   });
   return { lines, words, head: `border (${first ?? 'A'}):`, rowEnds, explicitRuns };
+}
+
+/* ------------------------------------------------------------------ shell and picot rounds (M1) */
+
+/** A stitch of a compiled border round, as the next round sees it: a plain stitch, or a corner (outer or inner). */
+type EdgeSlot = { kind: 'st' } | { kind: 'corner'; inner: boolean };
+
+/**
+ * The stitches of the last round of a compiled text, in working order, each a plain stitch or the
+ * corner the next round finds there (notation.md 3.9: each corner group of the round marks a corner
+ * — its chain space, else its middle stitch, the later middle one of an even group). Corner groups
+ * are told by the instruction that made them (`… in corner`, `… inner corner`, read from the
+ * node's source column) and by their shared anchor. Null when the round cannot be read so.
+ */
+export function edgeSlots(graph: Graph, text: string): EdgeSlot[] | null {
+  const last = graph.nodes[graph.nodes.length - 1];
+  if (!last) return null;
+  const nodes = graph.nodes.filter((n) => n.round === last.round && n.type !== 'ch' && n.type !== 'slst' && n.type !== 'picot');
+  if (!nodes.length || nodes.some((n) => !n.src)) return null;
+  const lines = text.split('\n');
+  const itemAt = (line: number, col: number): string => {
+    const l = lines[line - 1] ?? '';
+    let a = Math.min(Math.max(0, col - 1), l.length), b = a, depth = 0;
+    while (a > 0) { const ch = l[a - 1]; if (ch === ')') depth++; else if (ch === '(') { if (!depth) break; depth--; } else if (!depth && (ch === ',' || ch === '*' || ch === ':')) break; a--; }
+    depth = 0;
+    while (b < l.length) { const ch = l[b]; if (ch === '(') depth++; else if (ch === ')') { if (!depth) break; depth--; } else if (!depth && (ch === ',' || ch === '*')) break; b++; }
+    return l.slice(a, b);
+  };
+  const out: EdgeSlot[] = [];
+  let i = 0;
+  while (i < nodes.length) {
+    const it = itemAt(nodes[i].src!.line, nodes[i].src!.col);
+    if (!/\b(in|over) (inner )?corner\.?$/.test(it.trim())) { out.push({ kind: 'st' }); i++; continue; }
+    const inner = /inner corner/.test(it);
+    const key = JSON.stringify(nodes[i].into);
+    let j = i + 1;
+    while (j < nodes.length && JSON.stringify(nodes[j].into) === key && itemAt(nodes[j].src!.line, nodes[j].src!.col) === it) j++;
+    const n = j - i, mid = Math.floor(n / 2);
+    for (let q = 0; q < n; q++) out.push(q === mid ? { kind: 'corner', inner } : { kind: 'st' });
+    i = j;
+  }
+  return out.some((x) => x.kind === 'corner') ? out : null;
+}
+
+/** "sc in next 3 sts" / "sc in next st" / "sk next 2 sts". */
+const nextSts = (what: string, n: number) => (n === 1 ? `${what} next st` : `${what} next ${n} sts`);
+
+/** Merge runs of the same single-stitch item: ["sc in next st" ×3] → "sc in next 3 sts". */
+function mergeItems(items: string[]): string[] {
+  const out: string[] = [];
+  let i = 0;
+  while (i < items.length) {
+    const m = /^(sc in|sk) next st$/.exec(items[i]);
+    if (!m) { out.push(items[i++]); continue; }
+    let j = i;
+    while (j < items.length && items[j] === items[i]) j++;
+    out.push(nextSts(m[1], j - i));
+    i = j;
+  }
+  return out;
+}
+
+/** Say a stretch of the same 2–4 items repeated three times or more once, as `*…* xN`. */
+function repeatItems(items: string[]): string[] {
+  const out: string[] = [];
+  let i = 0;
+  while (i < items.length) {
+    let done = false;
+    for (let p = 2; p <= 4 && !done; p++) {
+      let n = 1;
+      while (i + (n + 1) * p <= items.length && items.slice(i + n * p, i + (n + 1) * p).join('\u0000') === items.slice(i, i + p).join('\u0000')) n++;
+      if (n >= 3) { out.push(`*${items.slice(i, i + p).join(', ')}* x${n}`); i += n * p; done = true; }
+    }
+    if (!done) out.push(items[i++]);
+  }
+  return out;
+}
+
+/**
+ * A picot round over the round before, counted stitch by stitch: sc in every stitch, a picot after
+ * every 3rd along each side (none on the stitch next to a corner), (sc, picot, sc) in each outer
+ * corner, sc in each inner one.
+ */
+function picotItems(slots: EdgeSlot[]): string[] {
+  const items: string[] = [];
+  // sides: the runs of plain stitches between corners (cyclically; slot 0 is worked by "sc in same st")
+  const run: number[] = [];
+  const flush = () => {
+    const m = run.length;
+    run.forEach((_, k) => { items.push('sc in next st'); if (k % 3 === 1 && k < m - 1) items.push('picot'); });
+    run.length = 0;
+  };
+  slots.forEach((s, k) => {
+    if (k === 0) return;
+    if (s.kind === 'st') { run.push(k); return; }
+    flush();
+    items.push(s.inner ? 'sc in inner corner' : '(sc, picot, sc) in corner');
+  });
+  flush();
+  return mergeItems(items);
+}
+
+/**
+ * The gaps of one stretch of a shell round: between two anchors (a shell, or an sc) `d` stitches
+ * apart, anchors every ~3 stitches alternating shell and sc. Returns the gap lengths (2–4 where
+ * they can be, i.e. skip 1–3; 1 or 5 only on a stretch too short or long for that), or null.
+ */
+function shellGaps(d: number, sameType: boolean): number[] | null {
+  let best: number[] | null = null, bestCost = Infinity;
+  for (let k = sameType ? 2 : 1; k <= d; k++) {
+    if ((k % 2 === 0) !== sameType) continue;
+    if (k > d || 5 * k < d) continue;
+    const base = Math.floor(d / k), extra = d - base * k;
+    // spread the longer gaps evenly
+    const g = Array.from({ length: k }, (_, q) => base + (Math.floor(((q + 1) * extra) / k) - Math.floor((q * extra) / k)));
+    // skip 2 is the rule; skip 1 or 3 an adjustment; no skip or skip 4 only where nothing else fits
+    const cost = g.reduce((a, x) => a + (x === 3 ? 0 : x === 2 || x === 4 ? 1 : 4), 0);
+    if (cost < bestCost) { best = g; bestCost = cost; }
+  }
+  return best;
+}
+
+/**
+ * A shell round over the round before: 5 dc in each outer corner, sc in each inner one and in the
+ * stitch the round starts on; between them shells (5 dc in a stitch) and sc alternate about 3
+ * stitches apart, skipping 1–3 stitches each time so every side ends where its corner is.
+ */
+function shellItems(slots: EdgeSlot[]): string[] | null {
+  const anchors: { at: number; shell: boolean; corner: boolean }[] = [{ at: 0, shell: false, corner: false }];
+  slots.forEach((s, k) => { if (k > 0 && s.kind === 'corner') anchors.push({ at: k, shell: !s.inner, corner: true }); });
+  const items: string[] = [];
+  for (let a = 0; a < anchors.length; a++) {
+    const A = anchors[a], B = anchors[a + 1] ?? { at: slots.length, shell: false, corner: false };
+    const gaps = shellGaps(B.at - A.at, A.shell === B.shell);
+    if (!gaps) return null;
+    let shell = A.shell;
+    gaps.forEach((g, q) => {
+      shell = !shell;
+      const isEnd = q === gaps.length - 1;
+      if (g > 1) items.push(nextSts('sk', g - 1));
+      if (isEnd) { if (B.corner) items.push(B.shell ? '5 dc in corner' : 'sc in inner corner'); }
+      else items.push(shell ? '5 dc in next st' : 'sc in next st');
+    });
+  }
+  // the last gap ends on the stitch the round started on: its skip stays (every stitch is worked or skipped), the join closes the round
+  return mergeItems(items);
+}
+
+/**
+ * Shell and picot rounds after the compiled ones (issue M1): each is written stitch by stitch over
+ * the compiled round before it, so it fits every side exactly; the result is kept only when it
+ * compiles without errors or unworked stitches.
+ */
+export function edgingRounds(text: string, graph: Graph, rounds: { kind: BorderRoundKind; color: string }[], from: number, first: string): { text: string; lines: string[]; graph: Graph } | null {
+  let t = text, g = graph;
+  const lines: string[] = [];
+  for (let i = from; i < rounds.length; i++) {
+    const r = rounds[i];
+    if (r.kind !== 'shell' && r.kind !== 'picot') return null;
+    const slots = edgeSlots(g, t);
+    if (!slots) return null;
+    const items = r.kind === 'picot' ? picotItems(slots) : shellItems(slots);
+    if (!items) return null;
+    const body = repeatItems(items);
+    const label = `Rnd ${i + 1}${r.color !== first ? ` (${r.color})` : ''}`;
+    const line = `${label}: ch 1, sc in same st, ${body.join(', ')}, join.${i === rounds.length - 1 ? ' Fasten off.' : ''}`;
+    const nt = `${t.replace(/ Fasten off\.\n?$/, '\n').replace(/\n*$/, '\n')}${line}\n`;
+    const c = compile(nt);
+    if (!c.pattern || c.diagnostics.some((d) => d.severity === 'error' || d.code === 'W_UNWORKED')) return null;
+    t = nt; g = c.pattern.graph;
+    lines.push(line);
+  }
+  return { text: t, lines, graph: g };
 }
 
 /** Estimated stitches off (signed) per run of the first border round under a policy (nominal widths); run k follows corner k. */
@@ -532,6 +710,17 @@ export function checkProject(plan: LayoutPlan, opts: CheckOptions): ProjectCheck
           res.border = { compiled: true, lines: b.lines, words: b.words, policy: b.policy };
           borderGraph = c.pattern.graph;
           if (full) finalPattern = c.pattern;
+          // shell and picot rounds: written stitch by stitch over the compiled round before (M1)
+          const rounds = plan.spec.border.rounds;
+          if (b.words.length && b.lines.length < rounds.length) {
+            const ex = edgingRounds(b.text, c.pattern.graph, rounds, b.lines.length, rounds[0]?.color ?? 'A');
+            if (ex) {
+              b = { ...b, text: ex.text, lines: [...b.lines, ...ex.lines], words: [] };
+              res.border = { compiled: true, lines: b.lines, words: [], policy: b.policy };
+              borderGraph = ex.graph;
+              if (full) finalPattern = compile(ex.text).pattern ?? finalPattern;
+            }
+          }
           res.text = `${emit.text}\n${b.text.slice(text.length).trimStart()}`;
         } else res.border = { compiled: false, why: `the border did not compile: ${errs[0]?.message ?? 'no pattern'}`, lines: b.lines, words: b.words };
       }

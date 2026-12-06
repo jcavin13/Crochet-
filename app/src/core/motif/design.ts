@@ -392,6 +392,46 @@ export class Planner {
 
 /** Plan every round (no compile). `steps` replaces the expanded layer list (target solving). */
 export function planMotif(spec: MotifSpec, P: ParamSet, opts: { steps?: Step[] } = {}): MotifPlan {
+  const plan = planMotifOnce(spec, P, opts);
+  return (spec.gen ?? 1) >= 2 && plan.n === 8 && !opts.steps ? repairOctagon(spec, P, plan) : plan;
+}
+
+const planOk = (plan: MotifPlan) => plan.rounds.every((r) => r.pred.cls === 'flat' && !r.pred.loose);
+const planScore = (plan: MotifPlan) => plan.rounds.reduce((a, r) => a + r.score, 0) + (planOk(plan) ? 0 : 100);
+
+/**
+ * Generator 2, octagons: the planner chooses round by round, so a corner round or a plain round can
+ * leave the next round nothing that lies flat (a shell or loop edge after a plain round, issue M11).
+ * When a round does not lie flat, the up to three rounds before it are tried the other way — a
+ * corner round as a plain round, a plain round with corners — one at a time, and the plan with the
+ * best score that still works every layer is kept.
+ */
+function repairOctagon(spec: MotifSpec, P: ParamSet, plan: MotifPlan): MotifPlan {
+  if (planOk(plan)) return plan;
+  const bad = plan.rounds.findIndex((r) => r.pred.cls !== 'flat' || r.pred.loose);
+  const pl0 = new Planner(spec, P);
+  const steps0 = expand(spec, pl0.n, pl0.warnings);
+  let best = plan, bestScore = planScore(plan);
+  for (let j = bad - 1; j >= Math.max(1, bad - 3); j--) {
+    const r = plan.rounds[j];
+    if (r.auto || r.span || r.source < 0) continue;
+    const si = steps0.findIndex((s) => s.source === r.source);
+    if (si < 0 || 'corners' in steps0[si].params) continue;
+    const plain = r.params.corners === 'plain' || r.params.corners === 'split';
+    const steps = steps0.map((s, k) => (k === si ? { ...s, params: { ...s.params, corners: plain ? 'every' : 'plain' } } : s));
+    const p = planMotifOnce(spec, P, { steps });
+    // the layers the expansion skipped are said again (a plan from given steps does not expand)
+    p.warnings = [...pl0.warnings.filter((w) => !p.warnings.includes(w)), ...p.warnings];
+    // every layer still worked (a pinned corner a layer cannot take skips it: no repair)
+    const sources = (q: MotifPlan) => [...new Set(q.rounds.filter((x) => !x.auto).map((x) => x.source))].join(',');
+    if (sources(p) !== sources(plan)) continue;
+    const sc = planScore(p);
+    if (sc < bestScore) { best = p; bestScore = sc; }
+  }
+  return best;
+}
+
+function planMotifOnce(spec: MotifSpec, P: ParamSet, opts: { steps?: Step[] } = {}): MotifPlan {
   const pl0 = new Planner(spec, P);
   const steps0 = opts.steps ?? expand(spec, pl0.n, pl0.warnings);
   // generator 2 granny octagon (M10): the group size is chosen for the whole motif — a granny start

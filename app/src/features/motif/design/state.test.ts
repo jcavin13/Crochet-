@@ -17,6 +17,10 @@ describe('motif design state', () => {
     expect(m.view).toBe('chart');
     expect(m.paramsId).toBe('dk-3_4.0mm');
     expect(cleanSpec(MOTIF_PRESETS[0].spec)).toEqual(MOTIF_PRESETS[0].spec);
+    // the generator version survives a reload (a granny octagon of generator 2 stayed generator 1 before)
+    const oct = MOTIF_PRESETS.find((p) => p.id === 'granny-octagon')!.spec;
+    expect(cleanSpec(JSON.parse(JSON.stringify(oct)))).toEqual(oct);
+    expect(cleanSpec({ ...oct, gen: 7 })!.gen).toBeUndefined();
   });
 
   it('layer edits are pure', () => {

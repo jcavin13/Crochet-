@@ -20,7 +20,7 @@ import { toUK } from '../blanket';
 import { hookLabel } from '../amigurumi/rounds';
 import { DEFAULT_PALETTE, planColors } from './colors';
 import { MotifRound, type EngineRound, type Tok } from './engine';
-import { LAYERS, polygonCandidates, type Cand, type Ctx } from './layers';
+import { polygonCandidates, type Cand, type Ctx } from './layers';
 import { designMotif, planMotif, solveTarget, type DesignResult, type TargetResult } from './design';
 import { presetById } from './presets';
 import type { MotifEdge, MotifRoundInfo } from './types';
@@ -88,8 +88,6 @@ export function partialMotif(design: MotifDesign, part: Part, P: ParamSet): Desi
   const start = plan.rounds[0];
   const centreRounds = plan.rounds.filter((r) => r.stage === 'centre').length;
   if (centreRounds) notes.push(`The whole motif's centre (${centreRounds} round${centreRounds > 1 ? 's' : ''}) is worked all round a ring, which rows cannot do: the ${part} starts with solid rows instead.`);
-  const vRows = polyRounds.filter((r) => LAYERS[r.kind].hidesCorners).length;
-  if (vRows) notes.push('V-stitch rounds are worked as solid rows here.');
   // row 1: sides of the start round, the corners between them, a cut stitch at each end
   const granny = !!start && isSpaceStart(start.kind);
   const g = Number(start?.params.size ?? 3), cc = Number(start?.params.ch ?? 2), per = Number(start?.params.per ?? 2);
@@ -118,8 +116,9 @@ export function partialMotif(design: MotifDesign, part: Part, P: ParamSet): Desi
     void items;
     return out;
   };
-  // rows from the parent's polygon rounds (V-stitches as solid); the edge row last
-  const asRow = (k: LayerKind): LayerKind => (LAYERS[k].hidesCorners ? 'solid' : k);
+  // rows from the parent's polygon rounds, V-stitch rows included (they were solid rows until
+  // 2026-12, issue M4: a V-stitch round worked as a row is ordinary crochet); the edge row last
+  const asRow = (k: LayerKind): LayerKind => k;
   const body = polyRounds.slice(0, -1).map((r) => ({ kind: asRow(r.kind), params: r.params }));
   const last = polyRounds[polyRounds.length - 1];
   const edge = last ? { kind: asRow(last.kind), params: last.params } : { kind: 'edge' as LayerKind, params: {} };

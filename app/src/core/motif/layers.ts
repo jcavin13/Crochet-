@@ -845,7 +845,7 @@ function polyCands(ctx: Ctx, items: PolyItem[]): Cand[] {
  */
 function plainItems(kind: LayerKind, ctx: Ctx, items: PolyItem[], fixed: LayerParams = {}): PolyItem[] {
   // (a generator-2 granny's split corner keeps its corner space, so it may follow the first round too)
-  if (!LAYERS[kind].alternate || ctx.n !== 8 || (ctx.firstPoly && !grannyV2(ctx, kind))) return [];
+  if (!(LAYERS[kind].alternate || plainV2(ctx, kind)) || ctx.n !== 8 || (ctx.firstPoly && !grannyV2(ctx, kind))) return [];
   const out: PolyItem[] = [];
   const seen = new Set<string>();
   for (const it of items) {
@@ -863,6 +863,15 @@ function plainItems(kind: LayerKind, ctx: Ctx, items: PolyItem[], fixed: LayerPa
   }
   return out;
 }
+
+/**
+ * Generator 2: on an octagon, rounds of these kinds may be plain rounds too (no corner increase,
+ * the corner worked like the side). Their smallest corner group is still too big where the round
+ * before increased (shell and fringe edges, popcorn, cluster and puff rows after a corner round:
+ * random octagons 6, 9, 14 and 28 ruffled there).
+ */
+const PLAIN_V2 = new Set<LayerKind>(['edge-shell', 'edge-fringe', 'popcorn-row', 'cluster-row', 'puff-row']);
+export const plainV2 = (ctx: Ctx, kind: LayerKind) => (ctx.gen ?? 1) >= 2 && ctx.n === 8 && !ctx.rows && PLAIN_V2.has(kind);
 
 /** Generator 2 (MotifSpec.gen): an octagon's granny rounds worked like a real granny (issue M10). */
 export const grannyV2 = (ctx: Ctx, kind: LayerKind) => (ctx.gen ?? 1) >= 2 && ctx.n === 8 && !ctx.rows && (kind === 'granny' || kind === 'edge-granny');

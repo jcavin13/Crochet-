@@ -42,6 +42,8 @@ export function cleanSpec(x: unknown): MotifSpec | null {
     ...(x.terms === 'UK' ? { terms: 'UK' as const } : {}),
     ...(typeof x.lacy === 'number' ? { lacy: x.lacy } : {}),
     ...(typeof x.seed === 'number' ? { seed: x.seed } : {}),
+    // the generator version (core/motif/spec.ts): a design made with generator 2 stays one after a reload
+    ...(x.gen === 2 ? { gen: 2 as const } : {}),
   };
 }
 

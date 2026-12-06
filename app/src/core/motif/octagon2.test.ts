@@ -65,10 +65,13 @@ describe('granny octagon, generator 2 (M10)', () => {
     }
     // eslint-disable-next-line no-console
     console.log(`octagon generator 2: ${flat}/${total} flat, ${circles} judged as circles; not flat ${notFlat.join(' ')}`);
-    // 2026-12-06 (flatness v0.4.2): 138 / 146 flat; the four seeds not flat (6, 9, 14, 28, both
-    // yarns) fail in a round that is not a granny (a shell edge, two loop fringes, a popcorn row) and
-    // are not flat with the version-3 draws and generator 1 either. (Before v0.4.2: 144 / 146.)
-    expect(flat / total).toBeGreaterThanOrEqual(0.93);
+    // 2026-12-06: 142 / 146 flat. Seeds 14 and 28 are flat since generator 2 also lets popcorn,
+    // cluster and puff rows and shell and loop-fringe edges be plain rounds, and tries the rounds
+    // before a ruffled one the other way (corner / plain). Not flat: 6 (a shell edge after three
+    // plain rounds) and 9 (a loop fringe straight after the first moss round), both yarns; neither is
+    // flat with the version-3 draws and generator 1 either. (138 / 146 before; 144 / 146 before
+    // flatness v0.4.2.)
+    expect(flat / total).toBeGreaterThanOrEqual(0.97);
     expect(agree).toBe(rounds);
     expect(circles).toBe(0);
     expect(odd).toEqual([]);

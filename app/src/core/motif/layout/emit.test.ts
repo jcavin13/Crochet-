@@ -241,6 +241,29 @@ describe('border', () => {
     expect(c.border.compiled).toBe(true);
     expect(flatRuns(c)).toEqual([]);
   });
+  it('shell and picot rounds are compiled stitch by stitch over the round before (M1)', () => {
+    for (const [t, c, r, rounds] of [['square-grid', 3, 2, ['sc', 'picot']], ['square-grid', 2, 2, ['sc', 'dc', 'shell', 'picot']], ['triangle-grid', 3, 2, ['sc', 'shell']], ['hex-pointy', 3, 3, ['sc', 'dc', 'shell']]] as const) {
+      const spec = specOf(t, c, r, 'jayg', { border: { enabled: true, rounds: rounds.map((kind, i) => ({ kind, color: 'ABCDE'[i] })) } });
+      const ck = checkProject(planOf(spec), { params: P });
+      expect(ck.border.compiled, t).toBe(true);
+      expect(ck.border.words, t).toEqual([]);
+      expect(ck.border.lines, t).toHaveLength(rounds.length);
+      expect(flatRuns(ck), t).toEqual([]);
+      const pat = compilePattern(ck.text);
+      expect(pat.diagnostics.filter((d) => d.severity === 'error' || d.code === 'W_UNWORKED'), t).toEqual([]);
+      rounds.forEach((k, i) => {
+        if (k === 'shell') expect(ck.border.lines[i]).toMatch(/5 dc in corner.*5 dc in next st/);
+        if (k === 'picot') expect(ck.border.lines[i]).toMatch(/\(sc, picot, sc\) in corner.*\*picot, sc in next 3 sts\* x\d+/);
+      });
+      if (t === 'triangle-grid') expect(ck.border.lines[1]).toMatch(/sc in inner corner/);
+    }
+  });
+  it('a larger triangle grid: the solved first round compiles and fits (it puckered: repeats nested)', () => {
+    const ck = checkProject(planOf(specOf('triangle-grid', 6, 4, 'jayg')), { params: P });
+    expect(ck.border.compiled).toBe(true);
+    expect(ck.border.lines[0]).not.toMatch(/\*[^*]*\*[^*]*x\d+[^*]*\* x/);
+    expect(flatRuns(ck)).toEqual([]);
+  });
   it('circles, rings and partial joins keep the border in words, with the reason', () => {
     for (const [t, why] of [['circle-hex', /circles/], ['ring', /edges|ring/], ['square-brick', /words/]] as const) {
       const c = checkProject(planOf(specOf(t, 3, 2, 'jayg')), { params: P, noFlatness: true });
