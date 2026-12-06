@@ -256,8 +256,8 @@ export interface RoundSpec {
 /**
  * Generator fixes a design opts into (DoilySpec.engine); each level includes the ones below it.
  * 2: a spoked centre writes the `per` spokes per repeat it counts.
- * 3: increases and skips placed symmetrically within a repeat (a mirror-declared design analyses
- *    as D_n), round starts written in natural notation-2 wording, and the granny layers.
+ * 3: round starts written in natural notation-2 wording (natural.ts; same structure as the
+ *    converter's form). The granny centre and granny corners layers are offered alongside it.
  */
 export type Engine = 2 | 3;
 /** The engine level of a spec or context (0: none). */

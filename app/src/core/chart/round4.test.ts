@@ -338,7 +338,7 @@ describe('edging strips (rows)', () => {
     }
     expect(solid).toBeGreaterThanOrEqual(40);
     const V = edging('v-insertion');
-    const R3 = sts(V.p, V.L, 3).filter((q) => 'space' in q.into[0]);
+    const R3 = sts(V.p, V.L, 2).filter((q) => 'space' in q.into[0]);
     expect(R3.length).toBe(16);
     for (let i = 0; i + 1 < R3.length; i += 2) {
       expect(dist(R3[i].leg, R3[i + 1].leg)).toBeLessThan(0.05);
