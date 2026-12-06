@@ -1378,6 +1378,9 @@ export function blockingConfig(config: SimConfig = defaultConfig): BlockingConfi
   };
 }
 
+/** Twin points are pinned only on an edge of at most this many repeats (round 8b): with more, every repeat's point is already a pin. */
+export const TWIN_MAX_REPEATS = 24;
+
 /** The pins a blocker would put in (crolab.embedding.select_pins; physics.md §7.2). */
 export function selectPins(net: Network, emb: Embedding, mode: PinMode = 'auto', config: SimConfig = defaultConfig): Pins {
   const cfg = blockingConfig(config);
@@ -1446,10 +1449,13 @@ export function selectPins(net: Network, emb: Embedding, mode: PinMode = 'auto',
         // third of the way to the valley (not a bump on one wavy scallop)
         const dip = (() => { let lo = Infinity; const [a, b] = k < jp ? [k, jp] : [jp, k]; for (let q = a; q <= b; q++) lo = Math.min(lo, meanR[q]); let lo2 = Infinity; for (let q = b; q <= a + p; q++) lo2 = Math.min(lo2, meanR[q % p]); return Math.max(lo, lo2); })();
         // … and far enough from it to take a pin of its own (a blocker pins a picot edge's points, not
-        // every picot of a small repeat): at least 4 sc widths and half the pin spacing apart
+        // every picot of a small repeat): at least 2 sc widths apart; and not on an edge of many repeats, already pinned at every one (TWIN_MAX_REPEATS)
         const gap = Math.hypot(P[2 * seq[k]] - P[2 * seq[jp]], P[2 * seq[k] + 1] - P[2 * seq[jp] + 1]);
-        const deepDip = meanR[jp] - dip >= (meanR[jp] - meanR[jv]) / 3 && gap >= Math.max(4 * net.params.stitches.sc.width, 0.5 * spacing);
-        if (k !== jp && deepDip && net.graph.nodes[seq[k]]?.type !== 'ch' && !ringCover.has(seq[k]) && meanR[k] >= meanR[jp] * (1 - cfg.pin_twin)) groups.push([Array.from({ length: n }, (_, q) => seq[k + q * p]), sgn]);
+        const deepDip = meanR[jp] - dip >= (meanR[jp] - meanR[jv]) / 3 && gap >= 2 * net.params.stitches.sc.width && n <= TWIN_MAX_REPEATS;
+        // as far out: within pin_twin of the point, or within the point band of the repeat's relief
+        // (the three picots of a scallop, the middle one a little further out)
+        const far = meanR[k] >= meanR[jp] * (1 - cfg.pin_twin) || meanR[jp] - meanR[k] <= band * (meanR[jp] - meanR[jv]);
+        if (k !== jp && deepDip && net.graph.nodes[seq[k]]?.type !== 'ch' && !ringCover.has(seq[k]) && far) groups.push([Array.from({ length: n }, (_, q) => seq[k + q * p]), sgn]);
       }
       repeats = n; sym = true; done = true;
       const rp = mean(points.map(rad)), rv = mean(valleys.map(rad));

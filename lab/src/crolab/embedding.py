@@ -1378,6 +1378,10 @@ def _plateau_pick(vals: list[float], eps: float, want_max: bool) -> int:
     return run[(len(run) - 1) // 2]
 
 
+#: twin points only on an edge of at most this many repeats (TypeScript TWIN_MAX_REPEATS)
+TWIN_MAX_REPEATS = 24
+
+
 def select_pins(net: Network, emb: Embedding, mode: str = "auto", config: dict | None = None) -> Pins:
     """Pins a blocker would put in (physics.md §7.2).
 
@@ -1449,12 +1453,13 @@ def select_pins(net: Network, emb: Embedding, mode: str = "auto", config: dict |
                 return max(min(mean_r[a:b + 1]), min(mean_r[q % p] for q in range(b, a + p + 1)))
             for k in _extrema(mean_r, eps, True):
                 # (round 8b) a point of its own: the edge dips a third of the way to the valley between
-                # ... and far enough from it to take a pin of its own (4 sc widths, half the pin spacing)
+                # ... and far enough from it to take a pin of its own (2 sc widths; not on an edge of more than TWIN_MAX_REPEATS repeats)
                 gap = math.hypot(P[seq[k], 0] - P[seq[jp], 0], P[seq[k], 1] - P[seq[jp], 1])
                 deep_dip = (mean_r[jp] - _dip(k) >= (mean_r[jp] - mean_r[jv]) / 3
-                            and gap >= max(4 * net.params.width("sc"), 0.5 * spacing))
-                if (k != jp and deep_dip and net.graph.nodes[seq[k]]["type"] != "ch" and seq[k] not in ring_cover
-                        and mean_r[k] >= mean_r[jp] * (1 - twin)):
+                            and gap >= 2 * net.params.width("sc") and n <= TWIN_MAX_REPEATS)
+                # as far out: within pin_twin, or within the point band of the repeat's relief
+                far = mean_r[k] >= mean_r[jp] * (1 - twin) or mean_r[jp] - mean_r[k] <= band * (mean_r[jp] - mean_r[jv])
+                if (k != jp and deep_dip and net.graph.nodes[seq[k]]["type"] != "ch" and seq[k] not in ring_cover and far):
                     groups.append(([seq[k + q * p] for q in range(n)], sgn))
             repeats, sym, done = n, True, True
             rp = sum(rad(i) for i in points) / n

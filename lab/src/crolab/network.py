@@ -384,6 +384,26 @@ FAN_ON_LOOP = 3
 FAN_SECTOR_MIN = 5
 
 
+KNOT_LENGTH = 9.0
+
+
+def knot_length(nd: dict) -> float:
+    """A knot stitch's drawn-out loop (mm), KNOT_LENGTH when unstated (notation 3.15)."""
+    v = nd.get("length")
+    return float(v) if v and v > 0 else KNOT_LENGTH
+
+
+def roll_height(params, nd: dict) -> float:
+    """A roll stitch of N wraps: an hdc's height at <= 2 (or unstated), a treble's at 8, linear between."""
+    hdc, tr = params.height("hdc"), params.height("tr")
+    return max(hdc, hdc + ((nd.get("wraps") or 2) - 2) / 6 * (tr - hdc))
+
+
+def padding_bulk(params, wraps) -> float:
+    """The thickness of a padding ring's bundle: a third of a sc's width per yarn, sqrt(N) across (10 unstated)."""
+    return params.width("sc") / 3 * math.sqrt(max(1, wraps or 10))
+
+
 def build_network(pattern: dict, params: StitchParams | None = None, config: dict | None = None,
                   variant: str = DEFAULT_VARIANT) -> Network:
     assert variant in VARIANTS, variant
@@ -402,6 +422,17 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
     w = np.array([params.width(e if variant == "metric" else t) for t, e in zip(types, eff)])
     w_eff = np.array([params.width(t) for t in eff])          # width of the stitch it counts as
     h = np.array([params.height(t) for t in eff])
+    # notation 3.15: a drop-loop join adds no height or loop; a knot stitch is a loop drawn out
+    # `length` mm (KNOT_LENGTH); a roll stitch grows with its wraps (flatness/stitch315.ts)
+    knot = np.zeros(len(g.nodes), dtype=bool)
+    for i, nd in enumerate(g.nodes):
+        if nd.get("tag") == "drop":
+            h[i] = w[i] = w_eff[i] = 0.0
+        elif nd.get("tag") == "knot":
+            w[i] = w_eff[i] = knot_length(nd)
+            knot[i] = True
+        elif nd.get("tag") == "roll":
+            h[i] = roll_height(params, nd)
     s_course = np.array([params.stiffness(t) for t in types])
     s_wale = np.array([params.stiffness(t) for t in eff])
 
@@ -469,6 +500,8 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
         if m:
             wb = float(np.mean(w_eff[members]))
             ring_len[p] = m * wb / (2 * math.pi)
+    # a padding ring (3.15): the stitches stand on the wound bundle, half its thickness out
+    pad_of = {p: 0.5 * padding_bulk(params, g.spaces[s].get("wraps")) for s, p in space_particle.items() if g.spaces[s].get("padding")}
 
     def Lc(a: int, b: int) -> float:
         return 0.5 * (w[a] + w[b])
@@ -620,7 +653,7 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
             if i in tile_post:
                 L = h[i]   # N23: a tile's post stands on its base
             elif p in virtual_space:
-                L = max(h[i], ring_len.get(p, 0.0))
+                L = max(h[i] + pad_of.get(p, 0.0), ring_len.get(p, 0.0))
             elif leaf_leg(i, p):
                 L = h[i]   # N17: it stands on the chain / the stitch
             elif (metric and p < n and loop_of[p] >= 0 and g.counts_as_stitch(i)
@@ -951,7 +984,7 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
         lo, hi = min(a, b), max(a, b)
         if lo in tile_col and all(tile_col.get(q) == tile_col[lo] for q in range(lo + 1, hi + 1)):
             return False   # N23: a tile's turning chain is a post
-        return bool(chsp_chain[lo:hi + 1].any())
+        return bool(chsp_chain[lo:hi + 1].any() or knot[lo:hi + 1].any())
     I = np.array([min(a[0], a[1]) for a in arr], dtype=np.int64)
     J = np.array([max(a[0], a[1]) for a in arr], dtype=np.int64)
     return Network(

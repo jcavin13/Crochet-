@@ -4,7 +4,7 @@
 // printer (US and UK) to the same graph, makes the counts it says, is solved flat by the designers'
 // rule, is deterministic, and with the vintage parameters reproduces its source rounds' signatures.
 // The new presets and the version-3 sampler are checked here too; versions 1 and 2 are unchanged.
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { compilePattern, parse, print } from '../../notation';
 import { compile, stripSrc } from '../../graph';
@@ -16,7 +16,11 @@ import { GRAMMAR_V2, GRAMMAR_V3, generateDoily, MOTIFS, PRESETS, randomSpec, typ
 import { ELEMENT3_MOTIFS } from './elements3';
 
 const ps = paramSetById('thread-10_1.5mm')!;
-const corpus = (slug: string) => readFileSync(new URL(`../../../../../data/corpus/${slug}.cro`, import.meta.url), 'utf8');
+// a credited piece is a corpus file or a project (a multi-part piece under corpus/projects/)
+const corpus = (slug: string) => {
+  const at = (dir: string) => new URL(`../../../../../data/corpus/${dir}${slug}.cro`, import.meta.url);
+  return readFileSync(existsSync(at('')) ? at('') : at('projects/'), 'utf8');
+};
 
 function sigs(text: string) {
   const c = compilePattern(text);

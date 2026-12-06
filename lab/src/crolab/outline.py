@@ -637,8 +637,37 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
                     setq(i, out.qx[j] + f * (s[i] - s[j]), y)
             return top
 
+        held: list[int] = []
+        stepped = False
         for r in range(r1, last + 1):
             ids = row_ids(r)
+            # (notation 3.15) a row worked only into row ends runs down one side of the rows before it
+            side_st = [i for i in ids if _counts(g, i)]
+            if r > r1 and side_st and all(g.nodes[i]["into"] and all("node" in a and a.get("part") == "side" and out.has[a["node"]]
+                                                                     for a in g.nodes[i]["into"]) for i in side_st):
+                an = [g.nodes[i]["into"][0]["node"] for i in side_st]
+                hs = [i for i in range(n) if out.has[i]]
+                cx = float(np.mean([out.qx[i] for i in hs]))
+                sg = 1.0 if float(np.mean([out.qx[a] for a in an])) >= cx else -1.0
+                edge = (max(out.qx[a] + 0.5 * out.c[a] for a in an) if sg > 0 else min(out.qx[a] - 0.5 * out.c[a] for a in an))
+                y_top = max(out.qy[a] for a in an)
+                y_bot = min(out.qy[a] - float(h[a]) for a in an)
+                down = out.qy[an[0]] >= out.qy[an[-1]]
+                for k, i in enumerate(side_st):
+                    t = (k + 0.5) / len(side_st)
+                    setq(i, edge + sg * float(h[i]), y_top + t * (y_bot - y_top) if down else y_bot + t * (y_top - y_bot))
+                    out.region[i] = 1
+                for i in ids:
+                    if out.has[i]:
+                        continue
+                    j = side_st[0]
+                    for k in side_st:
+                        if abs(k - i) < abs(j - i):
+                            j = k
+                    setq(i, edge + sg * 0.5 * float(h[j]), out.qy[j] + (1 if (i < j) == down else -1) * 0.5 * out.c[i])
+                out.round_kind[r] = "row"
+                course = set(ids)
+                continue
             gaps = standing_gaps(ids, r) if r > r1 else gaps1
             s = {}
             cum = 0.0
@@ -687,6 +716,26 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
                         continue
                     setq(i, x0 + f * s[i], ybase + (float(h[i]) if _counts(g, i) else hb))
                     out.region[i] = 1
+                # (notation 3.15) once a short row has held stitches back, each stitch stands on its own
+                # stitch below; nodes on nothing at the height of the nearest that does
+                if stepped:
+                    y_of = {}
+                    for i in ids:
+                        if not out.c[i] > 0 or not _counts(g, i):
+                            continue
+                        ys = [out.qy[a["node"]] for a in g.nodes[i]["into"] if "node" in a and not a.get("part") and a["node"] in course]
+                        if ys:
+                            y_of[i] = max(ys) + float(h[i])
+                            setq(i, out.qx[i], y_of[i])
+                    st_ = [i for i in ids if i in y_of]
+                    for i in ids:
+                        if not out.c[i] > 0 or i in y_of or not st_:
+                            continue
+                        j = st_[0]
+                        for k in st_:
+                            if abs(k - i) < abs(j - i):
+                                j = k
+                        setq(i, out.qx[i], y_of[j] - float(h[j]) + hb)
                 # N8d (2026-12-09): an edge row's fans in one stitch are rounded scallops
                 fan_top = edge_fans(ids, s, f, ybase) if r == last and last + 1 >= nR else -math.inf
                 ybase += hb
@@ -707,7 +756,18 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
                         top = max(top, y)
                 ybase = max(ybase, top)
             out.round_kind[r] = "row"
+            was = course
             course = {i for i in ids if out.c[i] > 0 or (i in standing and out.has[i])}
+            # (notation 3.15) a short row holds the stitches of the row below it did not reach
+            worked_now = {a["node"] for i in ids for a in g.nodes[i]["into"] if "node" in a}
+            if g.rounds[r].get("short"):
+                for c_ in was:
+                    if c_ not in worked_now and c_ not in held:
+                        held.append(c_)
+            held = [c_ for c_ in held if c_ not in worked_now]
+            if held:
+                stepped = True
+            course |= set(held)
         for i in span:
             out.region[i] = 1
         xL, xR = math.inf, -math.inf

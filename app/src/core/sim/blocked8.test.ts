@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { compilePattern } from '../notation';
 import { paramsFor, simConfig } from '../params';
-import { buildNetwork, COURSE, WALE } from './network';
+import { buildNetwork, COURSE, paddingBulk, WALE } from './network';
 import { embeddingIssues, referenceEmbedding } from './embedding';
 import { analyzeFlatness, knotLength, rollHeight } from '../flatness';
 import { blockFlat, ringEnergy, ringOverlaps, ringPairs } from './blockflat';
@@ -169,13 +169,19 @@ describe('notation 3.15 in the sim', () => {
     expect(rollHeight(prm, { wraps: 8 })).toBeCloseTo(prm.stitches.tr.height, 9);
     expect(rollHeight(prm, {})).toBeCloseTo(prm.stitches.hdc.height, 9);
     for (const x of rolls) expect(nr.height[x.id]).toBeCloseTo(rollHeight(prm, x), 9);
-    // the padding ring's centre holds Rnd 1 out beyond its packed circumference
+    // the padding ring's centre holds Rnd 1 out: each stitch stands on the bundle, half its thickness
+    // out (round 8b: on the stitch's height, not its circumference), and never closer than packed
     const pr = r.graph.spaces.find((s) => s.padding)!;
     const p = nr.spaceParticle.get(pr.id)!;
     const sc = prm.stitches.sc;
-    let wl = 0;
-    for (let q = 0; q < nr.m; q++) if (nr.kind[q] === WALE && nr.J[q] === p) wl = Math.max(wl, nr.L[q]);
-    expect(wl).toBeGreaterThan((16 * sc.width) / (2 * Math.PI));
+    let nw = 0;
+    for (let q = 0; q < nr.m; q++) {
+      if (nr.kind[q] !== WALE || nr.J[q] !== p) continue;
+      nw++;
+      expect(nr.L[q]).toBeGreaterThanOrEqual(nr.height[nr.I[q]] + 0.5 * paddingBulk(prm, pr.wraps) - 1e-9);
+      expect(nr.L[q]).toBeGreaterThanOrEqual((16 * sc.width) / (2 * Math.PI) - 1e-9);
+    }
+    expect(nw).toBe(16);
     // flatness: knots are course length (Rnd 2 is no longer "closes the shape"), rolls their height
     const fk = analyzeFlatness(k.graph, paramsFor(k));
     expect(fk.rounds[1].class).toBe('flat');

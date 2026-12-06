@@ -122,6 +122,8 @@ describe('vintage layers reproduce their source rounds', () => {
 /** A prefix that leaves a solid round of about 8 stitches per repeat (n-fold), or a lace one. */
 function prefix(id: MotifId, n = 8): RoundSpec[] {
   const m = MOTIFS[id];
+  // granny corners need one corner space per repeat: they go on a granny centre (or on themselves)
+  if (id === 'corners') return [{ motif: 'centre', params: { style: 'granny', st: 'dc' } }];
   const base: RoundSpec[] = [{ motif: 'centre', params: { style: 'solid', st: 'dc' } }];
   for (let k = 0; k < Math.max(2, Math.ceil((8 * n) / 12)); k++) base.push({ motif: 'solid', params: { st: 'dc' } });
   if (!m.accepts.includes('solid')) return [...base, { motif: 'spokes', params: { st: 'dc' } }];
