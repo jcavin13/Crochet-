@@ -24,11 +24,17 @@ export interface Produced extends Ranges {
 }
 export type DesignerKeys = Record<string, Produced>;
 
-const CONTEXTS: Record<'solid' | 'spokes' | 'mesh' | 'ring', RoundSpec[]> = {
+const CONTEXTS: Record<'solid' | 'spokes' | 'mesh' | 'ring' | 'granny', RoundSpec[]> = {
   ring: [],
+  granny: [{ motif: 'centre', params: { style: 'granny', st: 'dc', per: 3, ch: 2 } }],
   solid: [{ motif: 'centre', params: { style: 'solid', st: 'dc' } }, { motif: 'solid', params: { st: 'dc' } }, { motif: 'solid', params: { st: 'dc' } }, { motif: 'solid', params: { st: 'dc' } }],
   spokes: [{ motif: 'centre', params: { style: 'solid', st: 'dc' } }, { motif: 'solid', params: { st: 'dc' } }, { motif: 'spokes' }],
   mesh: [{ motif: 'centre', params: { style: 'solid', st: 'dc' } }, { motif: 'solid', params: { st: 'dc' } }, { motif: 'mesh' }],
+};
+
+/** Parameter sets tried on top of the one-at-a-time variants (combinations a single pin cannot reach). */
+const EXTRA: Partial<Record<MotifId, RoundSpec['params'][]>> = {
+  centre: [{ style: 'granny', st: 'dc', per: 3, ch: 2 }, { style: 'granny', st: 'dc', per: 4, ch: 3 }, { style: 'granny', st: 'tr', per: 5, ch: 5 }],
 };
 
 const widen = (r: Range | undefined, x: number): Range | undefined => (x > 0 ? (r ? { lo: Math.min(r.lo, x), hi: Math.max(r.hi, x) } : { lo: x, hi: x }) : r);
@@ -43,15 +49,15 @@ export function designerKeys(params?: ParamSet, motifs: MotifId[] = [...MOTIF_OR
   const out: DesignerKeys = {};
   for (const id of motifs) {
     const m = MOTIFS[id];
-    const ctxs = id === 'centre' ? (['ring'] as const) : ([...(m.accepts.includes('ring') ? ['ring'] as const : []), 'solid', 'spokes', 'mesh'] as const);
-    const variants: RoundSpec['params'][] = [{}];
+    const ctxs = id === 'centre' ? (['ring'] as const) : ([...(m.accepts.includes('ring') ? ['ring'] as const : []), 'solid', 'spokes', 'mesh', 'granny'] as const);
+    const variants: RoundSpec['params'][] = [{}, ...(EXTRA[id] ?? [])];
     for (const d of m.params) {
       if (d.key === 'per') continue;
       for (const v of d.values.slice(0, 16)) variants.push({ [d.key]: v });
     }
     for (const c of ctxs) {
       for (const n of [6, 8, 12]) {
-        for (const prm of n === 8 ? variants : [{}]) {
+        for (const prm of n === 8 ? variants : [{}, ...(EXTRA[id] ?? [])]) {
           const rounds: RoundSpec[] = [...CONTEXTS[c], { motif: id, params: prm }];
           if (rounds[0].motif !== 'centre' && id !== 'covered' && id !== 'centre') continue;
           const spec: DoilySpec = { symmetry: n, rounds };

@@ -1531,9 +1531,16 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       // upright, each over its own place in the space, evenly across it: a solid mesh reads as a
       // filled square, not as a V from the space's middle)
       const a0 = nd.into[0];
+      // (worked side by side, one after the other — not a V-stitch "(dc, ch 1, dc) in next sp", whose
+      // chain between keeps it a V)
+      const sideBySide = (sp: number) => { const m = spaceSt[sp]; return m.length >= 2 && Math.max(...m) - Math.min(...m) === m.length - 1; };
       if (!radial && !OF && nd.into.length === 1 && pts.length === 1 && a0 && 'space' in a0 && spaceSt[a0.space].length >= 2) {
         const xs = graph.spaces[a0.space].chains.filter((c) => placed[c] && graph.nodes[c].round < k).map((c) => X[c]);
-        if (xs.length >= 2) pts[0].x = Math.min(Math.max(...xs), Math.max(Math.min(...xs), F.pos(s, 0)[0]));
+        if (xs.length >= 2) {
+          // (a V-stitch: from the middle of the space, its legs together — spread along the space
+          // they crossed over, an X)
+          pts[0].x = sideBySide(a0.space) ? Math.min(Math.max(...xs) + 0.35, Math.max(Math.min(...xs) - 0.35, F.pos(s, 0)[0])) : xs.reduce((x, y) => x + y, 0) / xs.length;
+        }
       }
       const base = pts.length ? sh / pts.length : prevTop;
       const inh = pts.length ? si / pts.length : 0;

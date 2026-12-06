@@ -864,6 +864,42 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
     for (let i = R.first + 1; i <= R.last && i < n; i++) len += Lc(i - 1, i);
     rejoinLen.set(t, len);
   }
+  // N16 (2026-12-09): a back tier — consecutive stitches of a round worked into two chain spaces of
+  // the round below with a whole petal between them (three or more of its stitches, none worked into
+  // by this round: `(sc, 7 dc, sc) in next ch-1 sp` between ogee petals) — carries its yarn behind
+  // that petal, not across its face: the step is tension-only and as long as the petal's top
+  if (!g.pieces?.length) {
+    const spaceOf = (i: number): number | undefined => {
+      const a = g.nodes[i].into[0];
+      if (!a) return undefined;
+      if ('space' in a) return g.spaces[a.space]?.kind === 'chsp' ? a.space : undefined;
+      const sp = g.spaces.find((x) => x.kind === 'chsp' && x.chains.includes(a.node));
+      return sp?.id;
+    };
+    const used = new Set<number>();
+    for (const nd of g.nodes) for (const a of nd.into) if ('node' in a) used.add(a.node);
+    g.rounds.forEach((R, r) => {
+      if (r < 1 || R.kind !== 'round' || R.first < 0) return;
+      const below = g.rounds[r - 1];
+      let prev = -1;
+      for (let i = R.first; i <= R.last && i < n; i++) {
+        if (!counting[i]) continue;
+        if (prev >= 0 && i === prev + 1) {
+          const sa = spaceOf(prev), sb = spaceOf(i);
+          if (sa !== undefined && sb !== undefined && sa !== sb && g.spaces[sa].round === r - 1 && g.spaces[sb].round === r - 1) {
+            const lo = g.spaces[sa].chains[g.spaces[sa].chains.length - 1], hi = g.spaces[sb].chains[0];
+            if (lo < hi && lo >= below.first && hi <= below.last) {
+              let st = 0, free = true, len = 0;
+              for (let k = lo + 1; k < hi; k++) { if (counting[k]) { st++; if (used.has(k) && [...Array(R.last - R.first + 1)].some((_, q) => g.nodes[R.first + q].into.some((a) => 'node' in a && a.node === k))) free = false; } }
+              for (let k = lo + 1; k <= hi; k++) len += Lc(k - 1, k);
+              if (st >= FAN_ON_LOOP && free) { rejoin.add(i); rejoinLen.set(i, len); }
+            }
+          }
+        }
+        prev = i;
+      }
+    });
+  }
   const rejoinExtra = (lo: number, hi: number) => { let x = 0; for (let t = lo + 1; t <= hi; t++) x += rejoinLen.get(t) ?? 0; return x; };
   // C4: duplicates keep the largest k; on a tie the first generated
   const best = new Map<number, number>();

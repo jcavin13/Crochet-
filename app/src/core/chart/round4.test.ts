@@ -12,6 +12,8 @@ import { compilePattern } from '../notation';
 import { paramsFor } from '../params';
 import type { Pattern } from '../graph';
 import { analyzeSymmetry } from '../symmetry';
+import { EDGING_PRESETS, generateEdging } from '../edging';
+import { paramSetById } from '../params';
 import { chartToSvg, layoutChart, symmetryWedge } from './index';
 import type { ChartLayout, Pt } from './types';
 
@@ -276,5 +278,71 @@ describe('a stuffed piece that closes and widens again (butterfly body)', () => 
     expect(svg).toContain('data-profile="1"');
     expect((svg.match(/data-profile-row=/g) ?? []).length).toBe(9);
     expect(L.closed!.note).toContain('side view');
+  });
+});
+
+describe('edging strips (rows)', () => {
+  const P = paramSetById('thread-10_1.5mm')!;
+  const edging = (id: string) => {
+    const r = generateEdging(EDGING_PRESETS.find((q) => q.id === id)!.spec, P);
+    expect(r.pattern, id).toBeTruthy();
+    return { p: r.pattern!, L: lay(r.pattern!) };
+  };
+  /** Stitches of row k with one leg, each with its top and leg. */
+  const sts = (p: Pattern, L: ChartLayout, k: number) => {
+    const R = p.graph.rounds[k], out: { id: number; type: string; top: Pt; leg: Pt; into: (typeof p.graph.nodes)[number]['into'] }[] = [];
+    for (let id = R.first; id <= R.last; id++) {
+      const n = p.graph.nodes[id], m = L.nodes[id];
+      if (n.type === 'ch' || n.type === 'slst' || n.type === 'picot' || m.legs.length !== 1 || n.role === 'tch') continue;
+      out.push({ id, type: n.type, top: m, leg: m.legs[0], into: n.into });
+    }
+    return out;
+  };
+  it('a row of fans keeps over the row below: each fan over its stitch, its tops on an arc', () => {
+    for (const id of ['scallop', 'mesh-picot', 'cluster-scallop']) {
+      const { p, L } = edging(id);
+      const k = p.graph.rounds.length - 1;
+      const groups = new Map<number, { top: Pt; leg: Pt }[]>();
+      for (const q of sts(p, L, k)) { const a = q.into[0]; if ('node' in a) groups.set(a.node, [...(groups.get(a.node) ?? []), q]); }
+      let fans = 0;
+      for (const g of groups.values()) {
+        if (g.length < 5) continue;
+        fans++;
+        const mx = g.reduce((a, q) => a + q.top.x, 0) / g.length;
+        expect(Math.abs(mx - g[0].leg.x), `${id}: fan centred over its stitch`).toBeLessThan(0.6);
+        // the middle stitch the tallest: the ends drawn lower, not level with it
+        const ys = g.map((q) => q.top.y), mid = g[Math.floor(g.length / 2)].top.y;
+        expect(Math.max(ys[0], ys[ys.length - 1]), id).toBeGreaterThan(mid + 0.2);
+        for (const q of g) expect(dist(q.top, q.leg), `${id}: a dc its own length`).toBeLessThan(2.6);
+      }
+      expect(fans, id).toBeGreaterThanOrEqual(6);
+    }
+  });
+  it('graduated points: each stitch over its own stitch, not leaning across its neighbours', () => {
+    const { p, L } = edging('points');
+    const k = p.graph.rounds.length - 1;
+    const row = sts(p, L, k);
+    expect(row.length).toBeGreaterThan(40);
+    for (const q of row) expect(Math.abs(q.top.x - q.leg.x), `st ${q.id}`).toBeLessThan(0.9);
+  });
+  it('filet: stitches worked into a space stand upright across it; a V-stitch keeps its legs together', () => {
+    const { p, L } = edging('filet-diamond');
+    let solid = 0;
+    for (let k = 2; k < p.graph.rounds.length; k++) {
+      for (const q of sts(p, L, k)) {
+        const a = q.into[0];
+        if (!('space' in a)) continue;
+        expect(Math.abs(q.top.x - q.leg.x), `Row ${k} st ${q.id}`).toBeLessThan(0.05);
+        solid++;
+      }
+    }
+    expect(solid).toBeGreaterThanOrEqual(40);
+    const V = edging('v-insertion');
+    const R3 = sts(V.p, V.L, 3).filter((q) => 'space' in q.into[0]);
+    expect(R3.length).toBe(16);
+    for (let i = 0; i + 1 < R3.length; i += 2) {
+      expect(dist(R3[i].leg, R3[i + 1].leg)).toBeLessThan(0.05);
+      expect(dist(R3[i].top, R3[i + 1].top)).toBeGreaterThan(0.4);
+    }
   });
 });

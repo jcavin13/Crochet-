@@ -35,7 +35,7 @@ describe('granny octagon, generator 2 (M10)', () => {
       // after the travel, nothing of rounds 2… is worked into a stitch: groups and corners go into spaces
       for (const line of d.text.split('\n').filter((l) => /^Rnd [2-9]/.test(l))) {
         expect(line.replace(/sl st in (same|next) st/g, ''), line).not.toMatch(/ in (next|same) st\b|in next \d+ sts/);
-        expect(line, line).toMatch(/\) in next ch-\d sp\*/);
+        expect(line, line).toMatch(/\) in next ch-\d sp[,*]/);
       }
       // the corner stays a space: small corners are explained in plain words
       const split = d.rounds!.find((r) => r.params.corners === 'split');
@@ -54,7 +54,7 @@ describe('granny octagon, generator 2 (M10)', () => {
         expect(spec.gen).toBe(2);
         const d = designMotif(spec, P);
         total++;
-        if (d.flat) flat++;
+        if (d.flat) flat++; else odd.push(`not flat ${seed}/${P.id}`);
         if (!d.extras.flatness?.polygon) circles++;
         const bad = grannyIntoStitches(d);
         if (bad.length) odd.push(`${seed}/${P.id}: Rnd ${bad.join(', ')}`);
