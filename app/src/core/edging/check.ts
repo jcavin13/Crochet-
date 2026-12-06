@@ -1,0 +1,93 @@
+/**
+ * The row check of a strip worked lengthwise (docs/edging_designer.md, "Flatness is the wrong
+ * check"): the round rule does not apply to rows (core/flatness reports them n/a), so a strip is
+ * judged row by row against its own length, measured on the compiled graph:
+ *
+ *   course of a row = Σ stitch widths (counting stitches; picots stand off the edge and do not
+ *                     count) + one stitch width per chain of a chain space that bridges the row
+ *                     below (the convention every row pattern relies on: filet's "ch 2, sk 2",
+ *                     the V-stitch's and the cluster stitch's "ch 1, sk 1"). A chain loop made
+ *                     and closed in one place (a fringe loop) hangs off the edge: not counted.
+ *   e = course / course of Row 1 − 1.
+ *
+ * A row within ±tol (sim_config flatness.tol, 10 %) keeps the strip's length. Longer, it waves
+ * (ruffle); shorter, it pulls the strip in (cup). The free edge of an edging made of fans or points
+ * may be up to SCALLOP_MAX longer — its fullness goes into the scallops (a fan over a chord is at
+ * most a half circle, π/2 ≈ 1.57 × the chord) — but no shorter.
+ *
+ * Scallop depth: an edge row deeper than DEPTH_MAX × the height of the rows below it (the heading)
+ * flops over; for a lace edging the heading should carry its edge.
+ */
+import type { Graph, Node, Pattern } from '../graph';
+import { anchorId } from '../graph/targets';
+import { stitchCounting } from '../graph/queries';
+import { heightOf, simConfig, stitchParam, type ParamSet } from '../params';
+import { analyzeFlatness } from '../flatness';
+import type { RowClass } from './types';
+
+export const SCALLOP_MAX = 0.6;
+export const DEPTH_MAX = 1.5;
+
+export interface RowMeasure {
+  row: number;
+  label: string;
+  /** course in stitch widths */
+  course: number;
+  e: number;
+  heightMm: number;
+  /** a picot stands above the row's tallest stitch */
+  picotMm: number;
+}
+
+const counted = (n: Node) => stitchCounting(n) && n.type !== 'picot';
+
+export function measureRows(g: Graph, P: ParamSet): RowMeasure[] {
+  const w0 = stitchParam(P, 'sc').width;
+  const out: RowMeasure[] = [];
+  let base = 0;
+  g.rounds.forEach((r, ri) => {
+    if (r.first < 0) return;
+    const nodes = g.nodes.slice(r.first, r.last + 1);
+    let course = 0, h = 0, picot = 0;
+    for (const n of nodes) {
+      if (n.type === 'picot') { picot = Math.max(picot, stitchParam(P, 'picot').height); continue; }
+      if (!counted(n)) continue;
+      course += stitchParam(P, n.countsAs ?? n.type).width / w0;
+      h = Math.max(h, heightOf(P, n));
+    }
+    for (const s of g.spaces) {
+      if (s.kind !== 'chsp' || s.round !== ri || !s.chains.length) continue;
+      if (isLoop(g, s.chains, P)) continue;
+      course += s.chains.length;
+    }
+    if (!out.length) base = course || 1;
+    out.push({ row: ri, label: r.label, course, e: course / base - 1, heightMm: h, picotMm: picot });
+  });
+  return out;
+}
+
+/**
+ * A chain loop hanging off the edge: made between two stitches worked into the same place and
+ * longer than those stitches can open (2 × the taller one's height) — a fringe loop (sc, ch 8, sc).
+ * The chain of a V or a shell, (dc, ch 1, dc), is on the course: the V opens across it.
+ */
+function isLoop(g: Graph, chains: number[], P: ParamSet): boolean {
+  const a = g.nodes[chains[0] - 1], b = g.nodes[chains[chains.length - 1] + 1];
+  if (!a || !b || a.round !== g.nodes[chains[0]].round || b.round !== a.round) return false;
+  const x = a.into[0], y = b.into[0];
+  if (!x || !y || anchorId(x) !== anchorId(y)) return false;
+  return chains.length * stitchParam(P, 'ch').width > 2 * Math.max(heightOf(P, a), heightOf(P, b));
+}
+
+export function classify(e: number, scallopEdge: boolean, tol = simConfig.flatness.tol): RowClass {
+  const eps = 1e-9;
+  if (e < -tol - eps) return 'cup';
+  if (e > (scallopEdge ? SCALLOP_MAX : tol) + eps) return 'ruffle';
+  return 'flat';
+}
+
+/** core/flatness on the strip: rows are not judged by the round rule (all n/a). True when it says so. */
+export function roundRuleSilent(p: Pattern, P: ParamSet): boolean {
+  const f = analyzeFlatness(p.graph, P);
+  return f.rule.shape === 'rows' && f.rounds.every((r) => r.class === 'n/a');
+}

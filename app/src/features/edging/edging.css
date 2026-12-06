@@ -1,0 +1,19 @@
+/* Edging designer: the doily designer's look (designer.css) plus the row builder. */
+.eg-field { display: grid; gap: 6px; }
+.eg-layers { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 8px; }
+.eg-layer { border: 1px solid var(--border); border-radius: 10px; padding: 8px; display: grid; gap: 6px; background: var(--surface); }
+.eg-layer__top { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.eg-layer__kind { flex: 1 1 auto; min-width: 0; }
+.eg-layer__blurb { margin: 0; }
+.eg-params { display: flex; flex-wrap: wrap; gap: 6px 10px; }
+.eg-param { display: flex; align-items: center; gap: 6px; font-size: 0.85rem; }
+.eg-param__k { color: var(--ink-2); }
+.eg-param__sel { width: auto; min-width: 0; padding-block: 4px; }
+.eg-add { margin-top: 4px; }
+.eg-mirror { margin-top: 10px; }
+.eg-edges { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.eg-chart .ch-view { min-height: 260px; }
+.eg-handoff { gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.eg-explain { margin: 6px 0 0; padding-left: 1.2em; display: grid; gap: 6px; font-size: 0.9rem; }
+.eg-sim { height: 360px; margin-top: 8px; }
+.eg-chart__cap { margin: 0; padding-top: 0; }

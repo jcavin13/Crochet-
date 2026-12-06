@@ -1,6 +1,51 @@
-# Edging and insertion designer — design note (not built)
+# Edging and insertion designer — design note
 
-Status: proposal, 2026-12-06 (design elements round three). The owner asked whether a small
+Status: **first version built** 2026-12-09 (issue N5): `app/src/core/edging/`, `app/src/features/edging/`
+(route `#/edging`, nav entry "Edgings"). The original proposal (2026-12-06) follows the "As built" section.
+
+## As built (2026-12-09)
+
+**Method 1 only (lengthwise).** A foundation chain the length of the edge, Row 1 (the heading: sc, dc or
+open mesh) into it, body rows, then for an edging a finishing row along the free side; an insertion ends
+with a row like its heading so both long sides are straight, and (by default) works its body rows again
+in reverse after the middle one. Crosswise scallops (Kerzman No. 16) are not built.
+
+- **Layers** (`layers.ts`): body — solid row (sc/hdc/dc/tr), open mesh (dc ch 2 / tr ch 3), filet motif
+  (diamond, checks, blocks; several rows), V-stitch, shells (3/5/7 dc), clusters (puff or 3-dc cl, ch 1/2),
+  popcorns; edge — scallops (5/7/9 dc), picot scallops, shells and picots, points (to a tr or dtr pair with
+  a picot), loop fringe, crab stitch. Each block covers exactly its period in columns of the row below and
+  leaves exactly that many (stitches, plus one per chain), and every row starts and ends on a stitch, so
+  a strip of `width·k + 1` stitches keeps that many columns in every row.
+- **Writer** (`emit.ts`): a layer's operations are by column of the row below; a column inside a chain
+  space is worked "in next ch-2 sp", passed stitches and spaces are skipped explicitly, work in one place is
+  grouped, runs become "dc in next 3 sts" / "each st across", identical blocks a starred repeat. Absolute
+  columns (for filet motifs) follow the turning direction. UK terms are written directly.
+- **Repeat solver** (`solve.ts`): repeat width = lcm of the heading's and every layer's period (≥ 4); where a
+  parameter is left "auto", the options are searched for (1) no adjacent rows whose blocks do not nest,
+  (2) the narrowest repeat, (3) the layer defaults. Length in repeats, in cm (from the param set's stitch
+  width) or round a square.
+- **Row check** (`check.ts`), on the compiled graph: course of a row = Σ stitch widths + one stitch width per
+  chain of a chain space (the filet convention; fringe loops and picots off the course) against Row 1:
+  ±10 % keeps the length, longer waves, shorter pulls in; a fan / point edge may be up to +60 % (the
+  fullness goes into the scallops). Scallop depth ≤ 1.5 × the rows carrying it. core/flatness is run too and
+  must report every row n/a (it does). Puffs are 1.2 stitch widths, so a puff row with one chain between
+  puffs is +10 % and is flagged; the solver uses two chains unless the user fixes one.
+- **Corners**: not turned. "Round a square" sizes the strip as 4 × (repeats a side) + 4 and says to ease one
+  repeat in at each corner and join the ends; a mitred corner needs short rows, which this designer does
+  not write.
+- **Presets** (12) and a seeded "Surprise me" (`random.ts`, redraws until the repeat is ≤ 24, blocks nest
+  and the edge is not too deep). Tests: every preset and 100 seeds compile with zero diagnostics, every row
+  flat, counts as modelled, US/UK (and the printer's US→UK) give the same graph; texts pinned by hash;
+  solver unit tests; every layer option keeps N columns.
+- **UI**: Build (kind, heading chips, body rows with per-parameter "auto (solver's pick)" selects,
+  finishing row chips, mirror toggle), Surprise me, Presets; length / yarn / terms / title; results: repeat,
+  length, depth, yarn total and per repeat, the chart of a short swatch, warnings and notes, row check
+  table, notation with copy, counter and editor hand-off, row-by-row explanations, blocked 3D view of the
+  swatch. Contact sheet: `docs/feedback/2026-12-09-edging-designer.jpg`.
+
+## The proposal (2026-12-06)
+
+Status then: proposal, 2026-12-06 (design elements round three). The owner asked whether a small
 edging / insertion designer fits next to the doily and motif designers. It does not fit cleanly yet,
 so this note records why, what it would take, and what the round-three work already gives a later
 attempt.

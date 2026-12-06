@@ -1,0 +1,349 @@
+// Edging & insertion designer: a strip worked lengthwise in rows — heading, body rows, a finishing
+// row — with the repeat solved so every row divides evenly and keeps the strip's length.
+import { lazy, Suspense, useDeferredValue, useMemo, useState } from 'react';
+import { Badge, Button, Card, Icon, IconButton, Input, Page, PageHeader, SegmentedControl, ShapeBadge, Slider, SplitPane } from '@/ui';
+import { paramsFile, type ParamSet } from '@/core/params';
+import {
+  BODY_ORDER, EDGE_ORDER, EDGING_PRESETS, HEADINGS, LAYERS, generateEdging, planRows, solveRepeat,
+  type EdgingResult, type EdgingSpec, type HeadingKind, type Layer, type LayerKind, type LayerParams, type LengthSpec,
+} from '@/core/edging';
+import { ChartView } from '@/features/chart/ChartView';
+import { useSaveOpen, copyText, Stat } from '@/features/designer/DoilyDesigner';
+import { useDesignYarn } from '@/features/designer/yarn';
+import { formatLength } from '@/core/yarn';
+import { paramsOf, surprise, type EdgingUiState, type Mode } from './state';
+
+const SimView = lazy(() => import('@/features/sim/SimView').then((m) => ({ default: m.SimView })));
+
+const cm = (mm: number) => `${(mm / 10).toFixed(1)} cm`;
+const pct = (e: number) => `${e >= 0 ? '+' : '−'}${Math.abs(Math.round(e * 100))} %`;
+
+/** The parameters a layer offers in the builder, with their values. */
+const PARAM_UI: { key: keyof LayerParams; label: string; values: (kind: LayerKind, p: LayerParams) => (string | number)[] }[] = [
+  { key: 'motif', label: 'Motif', values: (k) => (k === 'filet' ? ['diamond', 'checks', 'blocks'] : []) },
+  { key: 'cluster', label: 'Cluster', values: (k) => (k === 'clusters' ? ['puff', 'cl'] : []) },
+  { key: 'st', label: 'Stitch', values: (k, p) => valuesOf(k, p, 'st') },
+  { key: 'size', label: 'Size', values: (k, p) => valuesOf(k, p, 'size') },
+  { key: 'meshes', label: 'Meshes', values: (k, p) => valuesOf(k, p, 'meshes') },
+  { key: 'gap', label: 'Chains between', values: (k, p) => (k === 'clusters' ? [1, 2] : valuesOf(k, p, 'gap')) },
+  { key: 'every', label: 'Every', values: (k, p) => valuesOf(k, p, 'every') },
+  { key: 'ch', label: 'Loop chains', values: (k) => (k === 'fringe' ? [6, 8, 10] : []) },
+];
+function valuesOf(kind: LayerKind, p: LayerParams, key: keyof LayerParams): (string | number)[] {
+  const { [key]: _drop, ...rest } = p;
+  const vals = LAYERS[kind].options(rest).map((o) => o[key] as string | number | undefined).filter((v): v is string | number => v !== undefined);
+  return [...new Set(vals)];
+}
+const valueLabel = (key: keyof LayerParams, v: string | number) =>
+  key === 'cluster' ? (v === 'cl' ? '3-dc cluster' : 'puff')
+    : key === 'size' ? `${v}`
+      : key === 'every' ? `${v} sts` : String(v);
+
+function LayerParamsEditor({ layer, chosen, onChange }: { layer: Layer; chosen?: LayerParams; onChange: (p: LayerParams) => void }) {
+  const p = layer.params ?? {};
+  const fields = PARAM_UI.map((f) => ({ ...f, vals: f.values(layer.kind, p) })).filter((f) => f.vals.length > 1);
+  if (!fields.length) return null;
+  return (
+    <div className="eg-params">
+      {fields.map((f) => (
+        <label key={f.key} className="eg-param">
+          <span className="eg-param__k">{f.label}</span>
+          <select
+            className="ui-select eg-param__sel" value={p[f.key] === undefined ? '' : String(p[f.key])}
+            onChange={(e) => {
+              const v = e.target.value;
+              const next: LayerParams = { ...p };
+              if (v === '') delete next[f.key];
+              else (next as Record<string, unknown>)[f.key] = typeof f.vals[0] === 'number' ? Number(v) : v;
+              onChange(next);
+            }}
+          >
+            <option value="">auto{chosen?.[f.key] !== undefined ? ` (${valueLabel(f.key, chosen[f.key] as string | number)})` : ''}</option>
+            {f.vals.map((v) => <option key={String(v)} value={String(v)}>{valueLabel(f.key, v)}</option>)}
+          </select>
+        </label>
+      ))}
+    </div>
+  );
+}
+
+function LengthControls({ spec, result, setLength }: { spec: EdgingSpec; result: EdgingResult; setLength: (l: LengthSpec) => void }) {
+  const L = spec.length;
+  return (
+    <>
+      <SegmentedControl<LengthSpec['mode']>
+        label="Length" value={L.mode}
+        onChange={(mode) => setLength(mode === 'repeats' ? { mode, repeats: result.stats.repeats || 8 } : mode === 'cm' ? { mode, cm: Math.max(5, Math.round(result.stats.lengthMm / 10)) } : { mode, sideCm: 20 })}
+        options={[{ value: 'repeats', label: 'Repeats' }, { value: 'cm', label: 'Length (cm)' }, { value: 'square', label: 'Round a square' }]}
+      />
+      {L.mode === 'repeats' && <Slider label="Repeats" min={1} max={40} value={L.repeats} onChange={(v) => setLength({ mode: 'repeats', repeats: v })} format={(v) => `${v} × ${result.stats.repeatWidth} sts · ${cm(result.stats.lengthMm)}`} />}
+      {L.mode === 'cm' && <Slider label="Length" min={5} max={120} value={L.cm} onChange={(v) => setLength({ mode: 'cm', cm: v })} format={(v) => `${v} cm → ${result.stats.repeats} repeats, ${cm(result.stats.lengthMm)}`} />}
+      {L.mode === 'square' && <Slider label="Side of the square" min={5} max={60} value={L.sideCm} onChange={(v) => setLength({ mode: 'square', sideCm: v })} format={(v) => `${v} cm · ${result.stats.perSide ?? '–'} repeats a side + 4 eased`} />}
+    </>
+  );
+}
+
+export function EdgingDesigner({ state, setState }: { state: EdgingUiState; setState: (s: EdgingUiState) => void }) {
+  const [pane, setPane] = useState('design');
+  const [show3d, setShow3d] = useState(false);
+  const deferred = useDeferredValue(state);
+  const params: ParamSet = useMemo(() => paramsOf(deferred.paramsId), [deferred.paramsId]);
+  const result = useMemo(() => generateEdging(deferred.spec, params), [deferred.spec, params]);
+  // the chart and the 3D view show a short swatch (a long strip drawn whole is a thin line at phone width)
+  const swatchReps = Math.min(result.stats.repeats || 1, Math.max(2, Math.ceil(24 / Math.max(1, result.stats.repeatWidth))));
+  const swatch = useMemo(() => generateEdging({ ...deferred.spec, length: { mode: 'repeats', repeats: swatchReps } }, params, { yarnPerRepeat: false }), [deferred.spec, params, swatchReps]);
+  const stale = deferred !== state;
+  const { actions, open } = useSaveOpen(result.text);
+  const yarn = useDesignYarn(result.pattern, params);
+  const spec = state.spec;
+
+  const setSpec = (p: Partial<EdgingSpec>, extra: Partial<EdgingUiState> = {}) => setState({ ...state, ...extra, spec: { ...spec, ...p } });
+  const build = (p: Partial<EdgingSpec>) => setSpec(p, { presetId: undefined });
+  const setBody = (body: Layer[]) => build({ body });
+  // what the solver picked for each layer (shown on the "auto" choices)
+  const chosen = useMemo(() => {
+    const { layers, rows } = planRows(spec);
+    try { return solveRepeat(spec.heading, layers, rows.map((r) => r.layer)).layers.map((l) => l.params); } catch { return []; }
+  }, [spec]);
+
+  const bad = result.rows.filter((r) => r.class !== 'flat');
+  const shape = bad.length ? bad[bad.length - 1].class : 'flat';
+  const summary = (
+    <div className="dz-summary" aria-live="polite">
+      <ShapeBadge shape={shape}>{shape === 'flat' ? 'Lies flat' : shape === 'ruffle' ? 'Waves' : 'Pulls in'}</ShapeBadge>
+      <span>{result.stats.rows} rows</span>
+      <span>{cm(result.stats.lengthMm)} × {cm(result.stats.depthMm)}</span>
+      {stale && <Badge>updating…</Badge>}
+    </div>
+  );
+
+  const controls = (
+    <div className="dz-controls">
+      <SegmentedControl<Mode>
+        label="How to design" className="dz-modes" value={state.mode}
+        onChange={(mode) => (mode === 'random' && state.mode !== 'random' ? setState(surprise(state, state.seed)) : setState({ ...state, mode }))}
+        options={[{ value: 'build', label: 'Build' }, { value: 'random', label: 'Surprise me' }, { value: 'presets', label: 'Presets' }]}
+      />
+
+      {state.mode === 'presets' && (
+        <div className="dz-presets">
+          {EDGING_PRESETS.map((p) => (
+            <button
+              key={p.id} type="button" className="dz-preset" aria-pressed={state.presetId === p.id}
+              onClick={() => setState({ ...state, presetId: p.id, spec: { ...p.spec, ...(spec.terms ? { terms: spec.terms } : {}) } })}
+            >
+              <span className="dz-preset__name">{p.label}</span>
+              <span className="dz-preset__meta">{p.spec.kind === 'edging' ? 'Edging' : 'Insertion'} · {p.spec.body.length + 1 + (p.spec.edge ? 1 : 0)} layers</span>
+              <span className="dz-preset__blurb">{p.blurb}</span>
+            </button>
+          ))}
+          <p className="small muted">Picking a preset loads it into <button type="button" className="dz-link" onClick={() => setState({ ...state, mode: 'build' })}>Build</button>, where every row can be changed.</p>
+        </div>
+      )}
+
+      {state.mode === 'random' && (
+        <Card className="dz-card stack">
+          <div className="dz-seed">
+            <label className="dz-label" htmlFor="eg-seed">Seed</label>
+            <Input id="eg-seed" inputMode="numeric" value={String(state.seed)} onChange={(e) => { const v = parseInt(e.target.value.replace(/\D/g, ''), 10); setState(surprise(state, Number.isFinite(v) ? v : 0)); }} />
+            <Button variant="primary" icon="sparkle" onClick={() => setState(surprise(state, Math.floor(Math.random() * 1_000_000)))}>Surprise me</Button>
+          </div>
+          <p className="small muted dz-share">A heading, one to three body rows and a finishing row, drawn from the seed; every draw is solved to divide evenly and lie flat.</p>
+          <ol className="dz-mini">
+            {result.rows.map((r) => <li key={r.number}><span>{r.label} · {r.summary}</span><ShapeBadge shape={r.class} /></li>)}
+          </ol>
+          <Button variant="primary" icon="edit" onClick={() => setState({ ...state, mode: 'build' })}>Edit row by row</Button>
+        </Card>
+      )}
+
+      {state.mode === 'build' && (
+        <>
+          <Card className="dz-card stack">
+            <SegmentedControl<EdgingSpec['kind']>
+              label="Kind" value={spec.kind} onChange={(kind) => build({ kind, ...(kind === 'edging' && !spec.edge ? { edge: { kind: 'scallops' } } : {}) })}
+              options={[{ value: 'edging', label: 'Edging' }, { value: 'insertion', label: 'Insertion' }]}
+            />
+            <p className="small muted">{spec.kind === 'edging' ? 'One straight side to sew on, one decorated free side.' : 'Straight on both sides, to set between two pieces of fabric; the body rows are worked again in reverse.'}</p>
+            <div className="eg-field">
+              <span className="dz-label">Heading (Row 1)</span>
+              <div className="row" role="group" aria-label="Heading">
+                {HEADINGS.map((h) => (
+                  <button key={h.id} type="button" className="dz-toggle" aria-pressed={spec.heading === h.id} title={h.blurb} onClick={() => build({ heading: h.id as HeadingKind })}>{h.label}</button>
+                ))}
+              </div>
+            </div>
+          </Card>
+
+          <Card className="dz-card">
+            <div className="dz-card__head">
+              <span className="dz-label">Body rows</span>
+              <span className="small muted">from the heading out</span>
+            </div>
+            <ol className="eg-layers">
+              {spec.body.map((l, i) => (
+                <li key={i} className="eg-layer">
+                  <div className="eg-layer__top">
+                    <span className="dz-num">{i + 1}</span>
+                    <select className="ui-select eg-layer__kind" aria-label={`Body row ${i + 1}`} value={l.kind}
+                      onChange={(e) => setBody(spec.body.map((x, j) => (j === i ? { kind: e.target.value as LayerKind } : x)))}>
+                      {BODY_ORDER.map((k) => <option key={k} value={k}>{LAYERS[k].label}</option>)}
+                    </select>
+                    <IconButton icon="chevron-left" label="Move toward the heading" disabled={i === 0} onClick={() => { const b = spec.body.slice(); [b[i - 1], b[i]] = [b[i], b[i - 1]]; setBody(b); }} />
+                    <IconButton icon="chevron-right" label="Move outward" disabled={i === spec.body.length - 1} onClick={() => { const b = spec.body.slice(); [b[i + 1], b[i]] = [b[i], b[i + 1]]; setBody(b); }} />
+                    <IconButton icon="close" label="Remove" onClick={() => setBody(spec.body.filter((_, j) => j !== i))} />
+                  </div>
+                  <LayerParamsEditor layer={l} chosen={chosen[i]} onChange={(p) => setBody(spec.body.map((x, j) => (j === i ? { ...x, params: p } : x)))} />
+                  <p className="small muted eg-layer__blurb">{LAYERS[l.kind].blurb}</p>
+                </li>
+              ))}
+            </ol>
+            {spec.body.length < 6 && (
+              <select className="ui-select eg-add" aria-label="Add a body row" value="" onChange={(e) => { if (e.target.value) setBody([...spec.body, { kind: e.target.value as LayerKind }]); }}>
+                <option value="">+ Add a body row…</option>
+                {BODY_ORDER.map((k) => <option key={k} value={k}>{LAYERS[k].label}</option>)}
+              </select>
+            )}
+            {spec.kind === 'insertion' && spec.body.length > 1 && (
+              <label className="ui-toggle eg-mirror">
+                <input type="checkbox" role="switch" checked={spec.mirror !== false} onChange={(e) => build({ mirror: e.target.checked ? undefined : false })} />
+                <span className="ui-toggle__track" aria-hidden="true" />
+                <span>Mirror the body rows (symmetric insertion)</span>
+              </label>
+            )}
+          </Card>
+
+          {spec.kind === 'edging' && (
+            <Card className="dz-card">
+              <div className="dz-card__head"><span className="dz-label">Finishing row</span><span className="small muted">along the free side</span></div>
+              <div className="eg-edges" role="group" aria-label="Finishing row">
+                {EDGE_ORDER.map((k) => (
+                  <button key={k} type="button" className="dz-toggle" aria-pressed={spec.edge?.kind === k} onClick={() => build({ edge: { kind: k } })}>{LAYERS[k].label}</button>
+                ))}
+              </div>
+              {spec.edge && (
+                <>
+                  <LayerParamsEditor layer={spec.edge} chosen={chosen[spec.body.length]} onChange={(p) => build({ edge: { ...spec.edge!, params: p } })} />
+                  <p className="small muted eg-layer__blurb">{LAYERS[spec.edge.kind].blurb}</p>
+                </>
+              )}
+            </Card>
+          )}
+        </>
+      )}
+
+      <Card className="dz-card stack">
+        <div className="dz-label">Length &amp; yarn</div>
+        <LengthControls spec={spec} result={result} setLength={(length) => setSpec({ length })} />
+        <label className="ui-field">
+          <span className="ui-field__label"><span>Yarn and hook</span></span>
+          <select className="ui-select" value={state.paramsId} onChange={(e) => setState({ ...state, paramsId: e.target.value })}>
+            {paramsFile.sets.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+          </select>
+        </label>
+        <SegmentedControl<'US' | 'UK'> label="Terms" value={spec.terms ?? 'US'} onChange={(terms) => setSpec({ terms })} options={[{ value: 'US', label: 'US terms' }, { value: 'UK', label: 'UK terms' }]} />
+        <label className="ui-field">
+          <span className="ui-field__label"><span>Title</span></span>
+          <Input value={spec.title ?? ''} placeholder={result.text.match(/^title: (.*)$/m)?.[1] ?? ''} onChange={(e) => setSpec({ title: e.target.value })} />
+        </label>
+      </Card>
+
+      <div className="dz-jump">
+        {summary}
+        <Button variant="primary" onClick={() => { setPane('result'); window.scrollTo({ top: 0 }); }}>Chart <Icon name="chevron-right" size={18} /></Button>
+      </div>
+    </div>
+  );
+
+  const perRepeat = result.stats.yarnPerRepeatM > 0 ? `${formatLength(result.stats.yarnPerRepeatM, yarn.units)} a repeat` : yarn.hint;
+  const results = (
+    <div className="dz-results" data-stale={stale}>
+      <div className="dz-stats" aria-label="Pattern statistics">
+        <Stat k="Repeat" v={`${result.stats.repeatWidth} sts`} hint={`${cm(result.stats.repeatMm)} · ${result.stats.repeats} repeats`} />
+        <Stat k="Length" v={cm(result.stats.lengthMm)} hint={`ch ${result.stats.chains} foundation`} />
+        <Stat k="Depth" v={cm(result.stats.depthMm)} hint={`${result.stats.rows} rows · ${params.label.split(',')[0]}`} />
+        <Stat k="Yarn" v={yarn.value} hint={perRepeat} />
+      </div>
+
+      <Card flush className="dz-chart eg-chart">
+        {swatch.pattern
+          ? <ChartView pattern={swatch.pattern} params={params} terms={spec.terms ?? 'US'} />
+          : <p className="dz-pad">The generated text did not compile — see the warnings below.</p>}
+        <p className="small muted dz-pad eg-chart__cap">Chart of {swatchReps} repeat{swatchReps > 1 ? 's' : ''} ({swatch.stats.foundation} sts); the pattern works {result.stats.repeats}.</p>
+      </Card>
+
+      {(result.warnings.length > 0 || result.notes.length > 0) && (
+        <Card className="dz-card">
+          {result.warnings.length > 0 && <ul className="dz-warn">{result.warnings.map((w, i) => <li key={i}><Icon name="alert" size={16} /> <span>{w}</span></li>)}</ul>}
+          {result.notes.map((n, i) => <p key={i} className="small muted">{n}</p>)}
+        </Card>
+      )}
+
+      <Card className="dz-card">
+        <div className="dz-card__head"><span className="dz-label">Row check</span>{summary}</div>
+        <p className="small muted">Each row against the strip's length (a chain bridging a skipped stitch counts as one). Within ±10 % it keeps the length; a scalloped free edge may be longer — the fullness goes into its scallops.</p>
+        <table className="dz-table">
+          <thead><tr><th scope="col">Row</th><th scope="col">Layer</th><th scope="col">Shape</th><th scope="col" className="dz-num-col">Length</th></tr></thead>
+          <tbody>
+            {result.rows.map((r) => (
+              <tr key={r.number}>
+                <td>{r.number}</td>
+                <td><span className="dz-motif">{r.summary}{r.auto ? <Badge tone="outline">added</Badge> : null}</span></td>
+                <td><ShapeBadge shape={r.class}>{r.class === 'flat' ? 'flat' : r.class === 'ruffle' ? 'waves' : 'pulls in'}</ShapeBadge></td>
+                <td className="dz-num-col">{r.number === 1 ? 'base' : pct(r.e)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Card>
+
+      <Card className="dz-card">
+        <div className="dz-card__head">
+          <span className="dz-label">Pattern</span>
+          <span className="small muted">{result.diagnostics.length ? `${result.diagnostics.length} problems` : 'checked: 0 errors, 0 warnings'}</span>
+          <span className="spacer" />
+          <Button size="sm" icon="copy" onClick={() => copyText(result.text)}>Copy</Button>
+        </div>
+        <pre className="dz-code" tabIndex={0} aria-label="Generated notation">{result.text}</pre>
+        <div className="row eg-handoff">
+          <Button variant="primary" icon="counter" onClick={() => open('counter')}>Crochet it with the counter</Button>
+          <Button icon="edit" onClick={() => open('editor')}>Open in the editor</Button>
+        </div>
+      </Card>
+
+      <Card className="dz-card">
+        <div className="dz-label">Row by row</div>
+        <ol className="eg-explain">{result.rows.map((r) => <li key={r.number}>{r.explain}</li>)}</ol>
+      </Card>
+
+      <details className="dz-card ui-card dz-details" onToggle={(e) => setShow3d((e.target as HTMLDetailsElement).open)}>
+        <summary className="dz-label">Blocked view (3D)</summary>
+        <p className="small muted">The {swatchReps}-repeat swatch of the chart, pinned out flat from its chart layout.</p>
+        {show3d && swatch.pattern && (
+          <div className="eg-sim">
+            <Suspense fallback={<p className="small muted">Loading the 3D view…</p>}>
+              <SimView pattern={swatch.pattern} params={params} blocked controls />
+            </Suspense>
+          </div>
+        )}
+      </details>
+    </div>
+  );
+
+  return (
+    <Page wide className="dz-page eg-page">
+      <PageHeader
+        kicker="Generative designer"
+        title="Edging designer"
+        description="Design an edging or an insertion worked lengthwise: a heading row on the foundation chain, body rows, a finishing row. The repeat is solved so every row divides evenly and keeps the strip's length; the result is ordinary notation."
+        actions={actions}
+      />
+      <SplitPane
+        label="Edging designer" className="dz-split" columns="minmax(340px, 460px) minmax(0, 1fr)" active={pane} onActiveChange={setPane}
+        panes={[
+          { id: 'design', label: 'Rows', content: controls },
+          { id: 'result', label: 'Chart & pattern', content: results },
+        ]}
+      />
+    </Page>
+  );
+}

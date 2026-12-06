@@ -1,0 +1,86 @@
+/**
+ * The repeat solver: every layer is worked in blocks of its own period (in stitches of the row
+ * below); the strip's repeat width is the least common multiple of all the periods (and 3 for a
+ * mesh heading), so every row's stitch count divides evenly. Where a layer's parameters are left
+ * to the solver it picks, among the layer's options, the combination with the smallest repeat
+ * (ties: closest to each layer's default). The number of repeats comes from the length asked for.
+ */
+import { LAYERS } from './layers';
+import type { HeadingKind, Layer, LayerParams, LengthSpec } from './types';
+
+export const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : Math.abs(a));
+export const lcm = (a: number, b: number): number => (a && b ? (a / gcd(a, b)) * b : Math.max(a, b));
+export const lcmAll = (xs: number[]) => xs.reduce((m, x) => lcm(m, x), 1);
+
+/** Repeats are kept to this many (charts and the counter stay usable). */
+export const MAX_REPEATS = 60;
+export const MAX_COLUMNS = 480;
+/** The narrowest repeat: plain layers (period 1, 2, 3) are counted in repeats of at least this many stitches. */
+export const MIN_WIDTH = 4;
+
+export interface Solved {
+  /** per layer (same order as given): chosen parameters and period */
+  layers: { params: LayerParams; period: number }[];
+  /** the strip's repeat width (stitches of Row 1 per repeat) */
+  width: number;
+  /** adjacent rows whose blocks do not nest */
+  clashes: number;
+}
+
+export function headingPeriod(h: HeadingKind): number {
+  return h === 'mesh' ? 3 : 1;
+}
+
+/**
+ * Choose every layer's parameters so the repeat width is as small as it can be. Fixed parameters
+ * (set by the user) are kept; the search is exhaustive over the options (a handful per layer).
+ */
+export function solveRepeat(heading: HeadingKind, layers: Layer[], order?: number[]): Solved {
+  const opts = layers.map((l) => {
+    const def = LAYERS[l.kind];
+    const o = def.options(l.params ?? {});
+    return o.map((p, i) => ({ params: p, period: def.period(p), cost: i }));
+  });
+  let best: { pick: number[]; width: number; cost: number; clash: number } | null = null;
+  const seq = order ?? layers.map((_, i) => i);
+  const pick: number[] = new Array(layers.length).fill(0);
+  const total = opts.reduce((n, o) => n * Math.max(1, o.length), 1);
+  for (let it = 0; it < Math.min(total, 20000); it++) {
+    let x = it;
+    for (let i = 0; i < opts.length; i++) { pick[i] = x % opts[i].length; x = Math.floor(x / opts[i].length); }
+    const width = lcmAll([headingPeriod(heading), ...pick.map((k, i) => opts[i][k].period)]);
+    const cost = pick.reduce((s, k, i) => s + opts[i][k].cost, 0);
+    // rows worked over each other in blocks that do not nest put their stitches into spaces at
+    // shifting places: avoid (period 1 rows fit anything)
+    const ps = [headingPeriod(heading), ...seq.map((i) => opts[i][pick[i]].period)];
+    let clash = 0;
+    for (let j = 1; j < ps.length; j++) if (!nests(ps[j - 1], ps[j])) clash++;
+    if (!best || clash < best.clash || (clash === best.clash && (width < best.width || (width === best.width && cost < best.cost)))) best = { pick: pick.slice(), width, cost, clash };
+  }
+  const b = best ?? { pick: [], width: headingPeriod(heading), cost: 0, clash: 0 };
+  // a repeat of at least MIN_WIDTH stitches (a plain strip counts its length in repeats too)
+  const width = b.width * Math.ceil(MIN_WIDTH / b.width);
+  return { layers: b.pick.map((k, i) => ({ params: opts[i][k].params, period: opts[i][k].period })), width, clashes: b.clash };
+}
+
+/** Two periods nest when one divides the other (or either is 1). */
+export const nests = (a: number, b: number) => a === 1 || b === 1 || a % b === 0 || b % a === 0;
+
+/** Repeats for a length: whole repeats, at least 1, at most MAX_REPEATS (and MAX_COLUMNS stitches). */
+export function repeatsFor(length: LengthSpec, width: number, stitchMm: number): { repeats: number; perSide?: number; capped: boolean } {
+  const repeatMm = width * stitchMm;
+  const cap = Math.max(1, Math.min(MAX_REPEATS, Math.floor((MAX_COLUMNS - 1) / width)));
+  let k: number, perSide: number | undefined;
+  if (length.mode === 'repeats') k = Math.round(length.repeats);
+  else if (length.mode === 'cm') k = Math.round((length.cm * 10) / repeatMm);
+  else {
+    perSide = Math.max(1, Math.round((length.sideCm * 10) / repeatMm));
+    k = 4 * perSide + 4;
+  }
+  k = Math.max(1, k);
+  const capped = k > cap;
+  return { repeats: Math.min(k, cap), ...(perSide !== undefined ? { perSide } : {}), capped };
+}
+
+/** Stitches of Row 1 for k repeats of the given width: one more than k·width, so the row ends on a stitch. */
+export const columnsFor = (width: number, repeats: number) => width * repeats + 1;
