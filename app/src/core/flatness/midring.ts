@@ -5,8 +5,9 @@
  *   midRingCovers(g) → Map<space id, node ids>   the nodes of the ring's own round that cover it
  *   midRingStitches(g) → Set<node id>           every counting stitch worked into a mid ring
  *   midRingStalks(g) → Set<node id>             the chains it stands on: made just before its first
- *                                               chain (its stem) and just after its cover (back down),
- *                                               each run's foot (its chain farthest from the ring) left out
+ *                                               chain (its stem) and just after its cover (back down, only
+ *                                               when it has a stem), each run's foot (its chain farthest
+ *                                               from the ring) left out
  *
  * The cover of a mid ring is the run of nodes of its round from the one made right after its last
  * chain (the slip stitch that closes it) to the last node of that round worked into it (`12 sc in
@@ -83,7 +84,10 @@ export function midRingStalks(g: Graph): Set<number> {
     for (let id = s.chains[0] - 1; plain(id, s.round); id--) stem.push(id);
     const cov = covers.get(s.id) ?? [];
     const end = cov.length ? cov[cov.length - 1] : s.chains[s.chains.length - 1];
-    for (let id = end + 1; plain(id, s.round); id++) back.push(id);
+    // chains after the cover come back down only a stem the ring went up: after a ring with no stem
+    // (`sc in next st, ch 5, sl st in 5th ch from hook to form ring, (…) in ring just made, ch 2,
+    // sk 3 sts, …`: the ring stands on its sc) they are the round's own arc along the course
+    if (stem.length) for (let id = end + 1; plain(id, s.round); id++) back.push(id);
     for (const run of [stem, back]) for (let k = 0; k + 1 < run.length; k++) out.add(run[k]);
   }
   stalkCache.set(g, out);

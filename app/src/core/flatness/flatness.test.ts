@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { analyzeFlatness } from './index';
+import { analyzeFlatness, midRingStalks } from './index';
 import { paramsFor } from '../params';
 import { compilePattern } from '../notation';
 
@@ -80,6 +80,26 @@ describe('honest messages (review R4, R7)', () => {
     // a solid decrease round still closes
     const s = fixture('sc_sphere');
     expect(s.rounds[s.rounds.length - 1].closing).toBe(true);
+  });
+
+  it('rings made mid-round: six on 18 sc stand side by side; one on every stitch is crowded and ruffles', () => {
+    const head = 'Rnd 1: mr, 6 sc in ring. (6)\nRnd 2: inc x6. (12)\nRnd 3: *sc, inc* x6. (18)\n';
+    const ring = 'ch 5, sl st in 5th ch from hook to form ring, 8 sc in ring just made';
+    const fits = rep(`${head}Rnd 4: *sc in next st, ${ring}, 2 sc in next st, sc in next st* x6, join. (72)`).rounds[3];
+    expect(fits.class, fits.message).toBe('flat');
+    expect(fits.rings).toMatchObject({ n: 6, crowded: false });
+    const crowded = rep(`${head}Rnd 4: *sc in next st, ${ring}* x18, join. (162)`).rounds[3];
+    expect(crowded.class).toBe('ruffle');
+    expect(crowded.rings).toMatchObject({ n: 18, crowded: true });
+    expect(crowded.message).toMatch(/^Rnd 4 will ruffle: its 18 rings are crowded — side by side they need about \d+ stitches of edge where they stand, the round has about \d+ \(\+\d+%\); make fewer rings or space them further apart\.$/);
+  });
+
+  it('chains after a ring with no stem are the round\'s own arc, not a stalk back down', () => {
+    // hook-form tatting rings: the ring stands on its sc, the ch 3 runs along the round to the next sc
+    const text = 'Rnd 1: mr, 6 sc in ring. (6)\nRnd 2: inc x6. (12)\nRnd 3: *sc in next st, ch 5, sl st in 5th ch from hook to form ring, 8 sc in ring just made, ch 3, sk 1 st* x6, join. (54 sc, 6 ch-3 sps)';
+    const r = rep(text).rounds[2];
+    expect([...midRingStalks(compilePattern(text).pattern!.graph)]).toEqual([]);
+    expect(r.class, r.message).toBe('flat');
   });
 
   it('a modest cup still gives the stitch count; a far-under tube says 3D form', () => {

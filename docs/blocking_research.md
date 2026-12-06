@@ -971,3 +971,41 @@ right: blocked now). What still looks wrong:
   middle picot is not radial: the stem's foot and the join are at different angles), and stems still
   bow slightly at s 0.85.
 * **Fan medallion** — see above; unchanged.
+
+## 17. Round 7c (2026-12-07): stemless rings, crowded rings
+
+**Chains after a stemless ring are the round's arc.** `midRingStalks` read the chains after any mid
+ring's cover as the stalk back down. For a ring with no stem (hook-form tatting:
+`sc in next st, ch 5, sl st in 5th ch from hook to form ring, (…) in ring just made, ch 2, sk 3 sts`)
+there is nothing to come back down: the ring stands on its sc and the chains run along the round to
+the next sc. They are now a stalk only when the ring has a stem. Clover border, ring_round and
+covered_loops read as before (their rings have stems; covered loops are not mid rings).
+
+Designer zone cases after the change:
+
+| case | before | after |
+|---|---|---|
+| tatting rings mid-round (10 rings, ch 2 sk 3 over 40 tr) | Rnd 3 cup −61 % | Rnd 3 cup −45 % |
+| … joined picot to picot (12 rings, ch 2 sk 1) | Rnd 4 cup −32 % | Rnd 4 flat, loops taut −12 % |
+
+The first still cups, and that reading is kept: its course is 10 sc + 20 ch (≈ 53–58 mm) against a
+≈ 105 mm circle. A ring attached at one point does not fill the edge (its covered width is ≈ 53 mm
+over all 10 rings even if it lay along the edge, and it leans outward instead); the zone needs longer arcs
+per repeat (designer's side). blockFlat calls it flat because nothing in the sim stops rings from swinging
+outward and the arcs from riding up — see below.
+
+**Crowded rings (flatness).** n ≥ 2 rings made in one round, each of R chains, are about
+D = (R+2)/π cover-stitch widths across; their centres stand at the round's top radius + stem + D/2.
+They fit side by side when the n-gon through their centres has sides ≥ D. More than tol over, the
+round reads as a ruffle with "its n rings are crowded …" (field `rings` on the round). Tests on fixed
+text: 6 rings on 18 sc (flat, not crowded) and a ring on every stitch of 18 sc (crowded, +30 %).
+
+**Not done: ring contact in the sim.** blockFlat has no contact between neighbouring rings' covers
+(the only contact term is fan order, §7.3), so it still says "blocks flat" for the crowded 18-ring
+round and for the 10-ring tatting round. Adding it means a new pairwise energy and gradient in
+blockflat.ts (cover-to-cover distance ≥ D at pin-out size s), its lab mirror and new network refs; it
+was left for a later round.
+
+Scan of 208 pieces (corpus, fixtures, doily/mandala/snowflake presets, blanket swatches and the 14
+recipes; motif presets failed to load in the scan script, before and after alike): no verdict,
+class or message changed.
