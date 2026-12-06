@@ -220,6 +220,19 @@ describe('spoked centre (engine 2)', () => {
     expect(c.text).toMatch(new RegExp(`x${c.stitches - 1}, join\\. \\(${c.stitches} dc, ${c.stitches} ch-\\d+ sps\\)`));
     expect(analyzeFlatness(r.pattern!.graph, THREAD).rounds[0].class).toBe('flat');
   });
+  it('the five presets with a spoked centre write every spoke they count, flat, at their order', () => {
+    for (const id of ['shell-fan', 'petal-flower', 'picot-scallops', 'chain-lace', 'tiered-star']) {
+      const p = PRESETS.find((x) => x.id === id)!;
+      expect(p.spec.engine, id).toBe(2);
+      const r = generateDoily(p.spec, THREAD);
+      const c = r.rounds[0];
+      expect(c.params.style, id).toBe('spoked');
+      expect(c.stitches, id).toBe(p.spec.symmetry * Number(c.params.per));
+      expect(c.spaces, id).toBe(c.stitches);
+      expect(r.rounds.every((x) => x.class === 'flat'), id).toBe(true);
+      expect(analyzeFlatness(r.pattern!.graph, THREAD).rounds.every((x) => x.class === 'flat'), id).toBe(true);
+    }
+  });
   it('without the flag (every earlier preset and seed) the centre is written as before', () => {
     const r = generateDoily(spec(), THREAD);
     expect(r.rounds[0].stitches).toBe(3);
