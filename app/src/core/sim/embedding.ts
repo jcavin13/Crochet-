@@ -1437,9 +1437,10 @@ export function selectPins(net: Network, emb: Embedding, mode: PinMode = 'auto',
       const sgn = d < 0 ? -1 : 1;
       groups.push([points, sgn]);
       // twin points (2026-12-09): the repeat's other points as far out (within pin_twin), as the two
-      // picots of a fan, are pinned too — one of a mirror pair alone pulls the piece lopsided
+      // picots of a fan, are pinned too — one of a mirror pair alone pulls the piece lopsided (not the
+      // tips of chain loops: tension-only, pinned all at once they hold the rounds below out)
       for (const k of extrema(meanR, eps, true).sort((a, b) => a - b)) {
-        if (k !== jp && meanR[k] >= meanR[jp] * (1 - cfg.pin_twin)) groups.push([Array.from({ length: n }, (_, q) => seq[k + q * p]), sgn]);
+        if (k !== jp && net.graph.nodes[seq[k]]?.type !== 'ch' && meanR[k] >= meanR[jp] * (1 - cfg.pin_twin)) groups.push([Array.from({ length: n }, (_, q) => seq[k + q * p]), sgn]);
       }
       repeats = n; sym = true; done = true;
       const rp = mean(points.map(rad)), rv = mean(valleys.map(rad));

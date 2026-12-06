@@ -228,6 +228,8 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
   const topOf = new Int32Array(N).fill(-1);
   // worked into an earlier round (notation.md 3.13): a spike stitch / a node of a round worked behind
   const spikeOf = new Uint8Array(N), behindOf = new Uint8Array(N);
+  /** stitches of a fan in a row drawn closer than their width (their tops on an arc over the stitch) */
+  const fanRow = new Uint8Array(N);
   /** the last round with nodes before the one being laid out (−1 before the first) */
   let lastWorked = -1;
   /** radial: the furthest round so far that is not a layer behind (a band starts there after one) */
@@ -1342,6 +1344,43 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         wrapGap += add[n - 1];
       }
     }
+    // A row that grows by fans — "sk 2 sts, 7 dc in next st, sk 2 sts, sc in next st" across an
+    // edging's strip: its stitches side by side need more room than the row below gives, and the
+    // solver slid the whole row off its anchors (the fans a fan's width away from their stitch, the
+    // row overhanging both ends). The stitches of a fan stand closer, their tops fanning over the
+    // stitch they are worked into, so the row keeps over the one below.
+    if (!radial && !closed && n > 2) {
+      const fin = solveItems.map((it) => it.t).filter(Number.isFinite);
+      const span = fin.length ? Math.max(...fin) - Math.min(...fin) : 0;
+      let used = 0;
+      for (let i = 0; i + 1 < n; i++) used += gap[i];
+      const keyOf = (it: Item) => {
+        if (it.kind !== 'st') return '';
+        const nd = graph.nodes[it.rep], a = nd.into[0];
+        return nd.into.length === 1 && a && 'node' in a ? 'n' + a.node : '';
+      };
+      const inner: number[] = [];
+      for (let i = 0; i + 1 < n;) {
+        const kk = keyOf(solveItems[i]);
+        let j = i;
+        while (kk && j + 1 < n && keyOf(solveItems[j + 1]) === kk) j++;
+        if (j > i) for (let q = i; q < j; q++) inner.push(q);
+        i = j + 1;
+      }
+      let over = used - span - 0.5;
+      if (inner.length && over > 0) {
+        const tot = inner.reduce((a, q) => a + gap[q], 0);
+        const f = Math.max(0.4, 1 - over / tot);
+        for (const q of inner) { gap[q] *= f; fanRow[solveItems[q].rep] = 1; fanRow[solveItems[q + 1].rep] = 1; }
+        over -= tot * (1 - f);
+      }
+      // (and if the fans alone do not make room — graduated points, "(tr, picot, tr) in next st" once
+      // a repeat — every stitch a little narrower, down to 0.6 of its width)
+      if (over > 0) {
+        const f = Math.max(0.6, 1 - over / Math.max(1e-9, used - over));
+        for (let i = 0; i + 1 < n; i++) gap[i] *= f;
+      }
+    }
     const sol = solveOrdered({
       target, weight, gap,
       maxSpan: closed && n > 1 ? TAU - wrapGap : undefined,
@@ -1488,6 +1527,14 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         const h = F.height(p.x, p.y);
         sh += h; si += p.ramp; maxH = Math.max(maxH, h);
       }
+      // (rows: stitches worked together into a chain space — filet's "2 dc in next ch-2 sp" — stand
+      // upright, each over its own place in the space, evenly across it: a solid mesh reads as a
+      // filled square, not as a V from the space's middle)
+      const a0 = nd.into[0];
+      if (!radial && !OF && nd.into.length === 1 && pts.length === 1 && a0 && 'space' in a0 && spaceSt[a0.space].length >= 2) {
+        const xs = graph.spaces[a0.space].chains.filter((c) => placed[c] && graph.nodes[c].round < k).map((c) => X[c]);
+        if (xs.length >= 2) pts[0].x = Math.min(Math.max(...xs), Math.max(Math.min(...xs), F.pos(s, 0)[0]));
+      }
       const base = pts.length ? sh / pts.length : prevTop;
       const inh = pts.length ? si / pts.length : 0;
       const rp = rampOf(s);
@@ -1508,6 +1555,13 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       if (!squaring && !spike && !(OF && Number.isFinite(baseLevel)) && kappa > 1 && pts.length) {
         const nat = base - inh + hOf(nd) + rp;
         top = Math.min(top, Math.max(nat, rho + rp + 0.5 * hOf(nd)));
+      }
+      // (a fan of a row drawn closer than side by side: each stitch its own length from the stitch it
+      // is worked into, the tops on an arc over it — not a broom of long legs to a level top)
+      if (fanRow[it.rep] && pts.length === 1 && !OF) {
+        const [ax] = F.pos(S[it.rep], 0);
+        const dx = Math.abs(ax - pts[0].x), L0 = hOf(nd) * kappa;
+        top = Math.min(top, base - inh + Math.sqrt(Math.max(L0 * L0 - dx * dx, 0.3 * L0 * L0)) + rp);
       }
       if (Number.isFinite(level) && !spiral && it.kind === 'st' && !spike && pts.length) top -= 0.5 * (base - inh - level);
       top = Math.max(top, (pts.length ? maxH : prevTop) + 0.45);
