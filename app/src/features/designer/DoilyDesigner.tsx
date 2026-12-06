@@ -112,7 +112,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
     const s = stateRef.current;
     const rounds = c.layers ?? (c.append ? [...s.rounds, ...c.append] : undefined);
     const { symmetry, ...extra } = c.state ?? {};
-    // a design loaded whole (after a vintage piece, a technique) starts without the newer engine fixes
+    // a design loaded whole (after a vintage piece, a technique) carries only the engine it names
     commit({ ...(rounds ? { rounds } : {}), ...(symmetry ? { symmetry } : {}) }, c.layers ? { engine: undefined, ...extra } : extra);
     if (c.append) setSelected(s.rounds.length + c.append.length - 1);
     notifyLater(c.message);
@@ -249,7 +249,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
             <button
               key={p.id} type="button" className="dz-preset" aria-pressed={state.presetId === p.id}
               onClick={() => commit({ symmetry: p.spec.symmetry, rounds: p.spec.rounds }, {
-                presetId: p.id, title: p.spec.title ?? '', target: p.spec.target ?? { shape: 'flat' }, lacy: p.spec.style?.lacy ?? state.lacy, mirror: undefined, engine: undefined,
+                presetId: p.id, title: p.spec.title ?? '', target: p.spec.target ?? { shape: 'flat' }, lacy: p.spec.style?.lacy ?? state.lacy, mirror: undefined, engine: p.spec.engine,
               })}
             >
               <span className="dz-preset__name">{p.label}</span>
@@ -274,7 +274,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
           <VintagePresets
             cat={cat} presetId={state.presetId}
             onPick={(p) => commit({ symmetry: p.recon!.spec.symmetry, rounds: p.recon!.spec.rounds as Layer[] }, {
-              presetId: AFTER + p.slug, title: p.recon!.spec.title ?? '', target: { shape: 'flat' }, mirror: undefined, engine: undefined,
+              presetId: AFTER + p.slug, title: p.recon!.spec.title ?? '', target: { shape: 'flat' }, mirror: undefined, engine: p.recon!.spec.engine,
             })}
           />
         </div>

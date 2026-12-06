@@ -54,6 +54,8 @@ export const PRESETS: Preset[] = [
     blurb: 'A solid centre opening into rings of shells and a scalloped fan edge.',
     spec: {
       symmetry: 8, title: 'Shell fan doily', style: { lacy: 0.5 },
+      // engine 2: the spoked centre writes the spokes it counts (before it, one a repeat whatever per was solved to)
+      engine: 2,
       rounds: [
         { motif: 'centre', params: { st: 'dc' } },
         { motif: 'solid', params: { st: 'dc' } },
@@ -71,6 +73,8 @@ export const PRESETS: Preset[] = [
     blurb: 'A ring of clusters, treble-cluster petals, netting and a picot edge.',
     spec: {
       symmetry: 8, title: 'Petal flower doily',
+      // engine 2: the spoked centre writes the spokes it counts (before it, one a repeat whatever per was solved to)
+      engine: 2,
       rounds: [
         { motif: 'centre', params: { st: 'dc' } },
         { motif: 'clusters' },
@@ -192,8 +196,11 @@ export const PRESETS: Preset[] = [
     blurb: 'A five-point star of long arches, each worked over with sc and studded with three picots (after Beeton, 1870).',
     spec: {
       symmetry: 5, title: 'Picot scallop star',
+      // engine 2: the spoked centre writes the spokes it counts (before it, one a repeat whatever per was solved to)
+      engine: 2,
       rounds: [
-        { motif: 'centre', params: { style: 'spoked' } },
+        // two spokes a repeat, as the plan always counted (the arches and picot round stay as they were)
+        { motif: 'centre', params: { style: 'spoked', per: 2 } },
         { motif: 'mesh' },
         { motif: 'arches' },
         { motif: 'picotarch', params: { picots: 3 } },
@@ -252,9 +259,13 @@ export const PRESETS: Preset[] = [
     blurb: 'Loops, then dc worked into single chains of each loop (after the 1888 Mat No. 21), more loops and a loop-fringe edge.',
     spec: {
       symmetry: 8, title: 'Chain-mesh lace',
+      // engine 2: the spoked centre writes the spokes it counts (before it, one a repeat whatever per was solved to)
+      engine: 2,
       rounds: [
-        { motif: 'centre', params: { style: 'spoked' } },
-        { motif: 'mesh' },
+        // two spokes a repeat, as the plan always counted, and the first loops in every other space:
+        // left free, the loops take every space and the whole doily doubles to 16-fold
+        { motif: 'centre', params: { style: 'spoked', per: 2 } },
+        { motif: 'mesh', params: { per: 1 } },
         { motif: 'mesh' },
         { motif: 'chainmesh', params: { k: 3, st: 'dc' } },
         { motif: 'mesh' },
@@ -328,8 +339,12 @@ export const PRESETS: Preset[] = [
     blurb: 'Five points in the loops of a spoked centre, then tiers of shells on their tips with loops either side (after the Lady\'s Crochet-Book antimacassar star), closed with a straightening round.',
     spec: {
       symmetry: 5, title: 'Five-point shell star',
+      // engine 2: the spoked centre writes the spokes it counts (before it, one a repeat whatever per was solved to)
+      engine: 2,
       rounds: [
-        { motif: 'centre', params: { style: 'spoked' } },
+        // two spokes a repeat, as the plan always counted: left free, engine 2 solves three tr spokes
+        // a repeat and two-tier points that need firm pinning
+        { motif: 'centre', params: { style: 'spoked', per: 2 } },
         { motif: 'mesh' },
         { motif: 'startier', params: { rounds: 4 } },
         { motif: 'filler' },

@@ -129,7 +129,7 @@ export function useVintageEntry(cat: Catalogue | null, apply: (change: { state?:
     try { p = JSON.parse(params.get('p') ?? '{}') as RoundParams; } catch { p = {}; }
     if (after) {
       const piece = cat!.patterns.find((x) => x.slug === after);
-      if (piece?.recon) apply({ state: { mode: 'guided', symmetry: piece.recon.spec.symmetry, presetId: AFTER + after, title: piece.recon.spec.title ?? '' }, layers: piece.recon.spec.rounds as Layer[], message: `Rebuilt ${piece.short.split(':')[0]} from the designer's layers — a reconstruction, not the original.` });
+      if (piece?.recon) apply({ state: { mode: 'guided', symmetry: piece.recon.spec.symmetry, presetId: AFTER + after, title: piece.recon.spec.title ?? '', engine: piece.recon.spec.engine }, layers: piece.recon.spec.rounds as Layer[], message: `Rebuilt ${piece.short.split(':')[0]} from the designer's layers — a reconstruction, not the original.` });
     } else if (like) {
       apply({ state: { mode: 'random', random: { seed: Math.floor(Math.random() * 100000), roundsMin: 5, roundsMax: 12, maxCm: 0, anySymmetry: false, vintage: true, like } }, message: 'More like this: the piece\'s layers with new numbers and symmetry. Tap Surprise me for another.' });
     } else if (vin) {

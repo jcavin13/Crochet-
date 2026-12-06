@@ -323,6 +323,11 @@ export function reconstruct(pattern: MinedPattern): Reconstruction | null {
     title: `After ${pattern.short}`,
     notes: `A reconstruction, by the designer's layers, of ${pattern.credit} (corpus: ${pattern.slug}); not the original pattern.`,
   };
+  // a spoked centre of several spokes a repeat (Beeton's 8-, 10- and 12-spoke wheels) is written
+  // with every spoke only by engine 2; before it, one spoke a repeat and a transition round to make
+  // up the count. Rows read as rounds keep the old writing (their first row is no real centre).
+  const c0 = spec.rounds[0];
+  if (!piece.rows && c0?.motif === 'centre' && c0.params?.style === 'spoked' && Number(c0.params.per ?? 1) > 1) spec.engine = 2;
   return { slug: pattern.slug, spec, layers, notes };
 }
 

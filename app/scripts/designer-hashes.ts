@@ -3,7 +3,7 @@
  * spec and text of 100 seeds per designer and per "surprise me" version. Run before and after a
  * change to a designer; the lines must match for everything that existed before.
  *
- *   npx tsx scripts/designer-hashes.ts [--seeds 100] [--only doily|mandala|snowflake] [--new]
+ *   npx tsx scripts/designer-hashes.ts [--seeds 100] [--only doily|mandala|snowflake] [--new] [--each]
  *
  * `--new` also hashes what the zone grammar added (recipe presets, mandala v2, doily v4), as the
  * baseline for later changes.
@@ -30,6 +30,8 @@ function group(name: string, items: () => Iterable<string>) {
 
 if (!only || only === 'doily') {
   group('doily presets', function* () { for (const p of PRESETS) yield p.id + h(generateDoily(p.spec, P).text); });
+  // `--each`: one line per doily preset, to say which presets a change touched
+  if (process.argv.includes('--each')) for (const p of PRESETS) console.log(`  ${p.id.padEnd(26)} ${h(generateDoily(p.spec, P).text)}`);
   for (const version of [1, 2, 3] as const) {
     group(`doily random v${version}`, function* () {
       for (let s = 0; s < SEEDS; s++) { const spec = randomSpec(s, { version, params: P }); yield h(JSON.stringify(spec)) + h(generateDoily(spec, P).text); }
