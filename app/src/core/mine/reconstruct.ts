@@ -150,6 +150,7 @@ export function reconstruct(pattern: MinedPattern): Reconstruction | null {
   const perNote = (r: MinedRound) => { if (r.repeats % n) notes.push(`${r.label}: ${r.repeats} repeats around do not divide into ${n}; the designer spreads its own count.`); };
   const push = (spec: RoundSpec, from: number, to: number, how: LayerFrom['how'] = 'exact') => layers.push({ spec, from, to, how });
 
+  if (piece.rows) notes.push('Worked in rows (open rows on a foundation chain, not rounds round a centre): the designer works every row as a closed round round a centre ring, so the first row becomes the centre and the rest are rounds.');
   let i = 0;
   while (i < rs.length) {
     const r = rs[i], u = r.unit, nx = rs[i + 1], nx2 = rs[i + 2];
@@ -359,7 +360,13 @@ function single(r: MinedRound, prev: MinedRound | undefined, n: number, notes: s
     const f = prevCh ? Math.round(((r.stitches - prevSt) / prevCh) * 100) / 100 : 1;
     return approx({ motif: 'solid', params: { st: h, fill: f } }, 'a solid band over the loops (the designer\'s band also works into the stitches between)');
   }
-  if (k === 'E[S]@st ch' || k === 'G[S]@sp ch') return { spec: { motif: 'mesh', params: { ch: L, ...per } }, how: 'exact' };
+  if (k === 'E[S]@st ch' || k === 'G[S]@sp ch') {
+    // the designer's anchors pass over at most 3 stitches: loops spread wider than that keep the
+    // technique, with as many loops as the round below takes (pinning the count would not fit)
+    const wide = runs(u).some((t) => t.skip > 3);
+    if (wide) notes.push(`${r.label}: ${r.words} — the loops pass over more stitches than the designer's mesh does (at most 3); the designer chooses how many loops.`);
+    return { spec: { motif: 'mesh', params: { ch: L, ...(wide ? {} : per) } }, how: wide ? 'approx' : 'exact' };
+  }
   if (isSpoke(r)) return { spec: { motif: 'spokes', params: { st: h, ch: L, ...per } }, how: 'exact' };
   if (k === 'G[T,c,T]@sp ch' || k === 'G[T,c,T]@st ch') {
     const g = groups(u)[0];
@@ -379,7 +386,8 @@ function single(r: MinedRound, prev: MinedRound | undefined, n: number, notes: s
     const p = (u.find((t) => t.t === 'P') as { n: number } | undefined)?.n ?? 3;
     return { spec: { motif: 'picot', params: { picot: p, ch: 0, ...per } }, how: 'exact' };
   }
-  if (/\(ch p\)\+|ch p ch/.test(k)) {
+  // picot-studded loops: one short stitch anchors each loop (not a shell between the loops)
+  if (/\(ch p\)\+|ch p ch/.test(k) && [...groups(u), ...runs(u)].every((t) => (t.t === 'E' ? t.n === 1 && heightOf(t.base) === 'S' : t.items.length === 1 && t.items[0].k === 'st' && t.items[0].n === 1 && heightOf(t.items[0].base) === 'S'))) {
     const pics = u.filter((t) => t.t === 'P') as { n: number }[];
     const anchors = Math.max(1, u.filter((t) => t.t === 'G' || t.t === 'E').length);
     const cs = chains(u).map((c) => c.n);
@@ -421,6 +429,7 @@ function single(r: MinedRound, prev: MinedRound | undefined, n: number, notes: s
       ? 'a shell opened by a chain stands in for the petal (the designer\'s shells have no sc at their ends)'
       : 'shells opened by a chain, with chain loops between (the designer anchors the loops with sc, not with a slip stitch or a loop)');
   }
+  if (r.family === 'rings') return approx({ motif: prev && /^(SOLID|RING|FILL)/.test(prev.key) ? 'mesh' : 'solid' }, 'rings made mid-round (a chain closed on itself), filled in a later round: no designer layer makes them (the tatting ring round covers each ring as it is made); a plain round stands in');
   if (r.family === 'loops' || r.family === 'mesh-variant') return approx({ motif: 'mesh', params: { ...(L ? { ch: L } : {}) } }, 'a plain chain-loop mesh');
   if (r.family === 'shells') return approx({ motif: 'shells' }, 'shells chosen by the solver');
   if (r.family === 'picot-loops' || r.family === 'picot-arches' || r.family === 'picot-band') return approx({ motif: 'picot' }, 'a picot edge');

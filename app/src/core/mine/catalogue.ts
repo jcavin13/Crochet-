@@ -112,7 +112,7 @@ export function unitEntries(unit: Token[]): { entries: Entry[]; picots: number }
   };
   for (const t of unit) {
     if (entries.length >= 40) break;
-    if (t.t === 'C') entries.push({ kind: 'sp', len: t.n });
+    if (t.t === 'C' || t.t === 'R') entries.push({ kind: 'sp', len: t.n });
     else if (t.t === 'P') picots++;
     else if (t.t === 'E') for (let i = 0; i < Math.min(t.n, 24); i++) entries.push(st(t.base));
     else for (const it of t.items) {

@@ -105,6 +105,8 @@ export function sectorEntries(ops: Op[]): Entry[] {
       chainRun = false;
     } else if (op.k === 'other') pushOther(op.s, op.count);
     else if (op.k === 'slip') chainRun = false;
+    // a closed ring, covered: its stitches are targets, its chain space is covered (not one)
+    else if (op.k === 'ring') { chainRun = false; picotOnRun = false; pushItems(op.items); chainRun = false; }
   }
   return out;
 }
@@ -188,6 +190,20 @@ class Writer {
       case 'hook': return `${this.hookName(o.s)} in ${ordinal(o.nth)} ch from hook`;
       case 'along': return o.count === 1 ? `${this.hookName(o.s)} in next ch` : `${this.hookName(o.s)} in next ${o.count} ch`;
       case 'tog': this.lastKind = 'st'; return `${plainName(o.s, this.terms)}${o.legs}tog`;
+      case 'ring': {
+        if (o.form === 'hook') {
+          // a ring made mid-round (notation 3.4/3.5): closed on its own first chain, then covered;
+          // joined: its first picot is a slip stitch into the last picot of the ring before
+          const close = `ch ${o.ch}, ${this.slst()} in ${ordinal(o.ch)} ch from hook to form ring`;
+          this.lastKind = 'ring';
+          const p = o.join ? o.items.findIndex((it) => it.k === 'picot') : -1;
+          if (p < 0) return `${close}, ${this.items(o.items, 'ring just made')}`;
+          return `${close}, ${this.items(o.items.slice(0, p), 'ring just made')}, ${this.slst()} in last picot of 2nd last ring, ${this.items(o.items.slice(p + 1), 'ring just made')}`;
+        }
+        // the tatting ring (notation 3.13 "chain loops made earlier in this round"): closed on the place just used
+        const close = `ch ${o.ch}, ${this.slst()} in same ${this.lastKind === 'sp' ? 'sp' : 'st'}`;
+        return `${close}, ${this.items(o.items, `last ch-${o.ch} sp`)}`;
+      }
     }
   }
 
@@ -499,7 +515,11 @@ export function picotCount(ops: Op[]): number {
   let n = 0;
   for (const o of ops) {
     if (o.k === 'picot') n++;
-    else if (o.k === 'into') for (const it of o.items) if (it.k === 'picot') n++;
+    else if (o.k === 'into' || o.k === 'ring') {
+      for (const it of o.items) if (it.k === 'picot') n++;
+      // a joined ring's first picot is a slip stitch into the ring before (no picot of its own)
+      if (o.k === 'ring' && o.join && o.form === 'hook' && o.items.some((it) => it.k === 'picot')) n--;
+    }
   }
   return n;
 }

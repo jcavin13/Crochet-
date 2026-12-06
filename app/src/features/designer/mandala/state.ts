@@ -31,6 +31,21 @@ export interface MandalaState {
   seed: number;
   anySymmetry: boolean;
   presetId?: string;
+  /**
+   * Mirror symmetry (the zone grammar): false = rotation only by design (leaning zones offered, the
+   * pattern declares C<n>); true = D<n> declared; absent on designs from before it.
+   */
+  mirror?: boolean;
+  /**
+   * DoilySpec.engine: 2 on designs started from a recipe or a zone-grammar draw (generator fixes
+   * opted into); absent on saves and presets from before it, which stay exactly as they were.
+   */
+  engine?: 2;
+  /**
+   * "Surprise me" version: saves from before the zone grammar have none and keep version 1 (the band
+   * grammar), so every saved seed gives the same design; new pages start on 2 (the zone grammar).
+   */
+  surprise?: 1 | 2;
 }
 
 const first = MANDALA_PRESETS.find((p) => p.id === 'ripple-rings') ?? MANDALA_PRESETS[0];
@@ -51,9 +66,14 @@ export const initialMandala: MandalaState = {
   seed: 7,
   anySymmetry: false,
   presetId: first.id,
+  surprise: 2,
 };
 
+/** Orders "let the seed choose" draws from: version 1 (kept for its saved seeds), version 2. */
 export const MANDALA_ORDERS = [6, 8, 12, 16];
+export const ZONE_ORDERS = [4, 5, 6, 8, 10, 12];
+/** Orders offered as chips (7, 9 and 11 follow, marked unusual). */
+export const MANDALA_USUAL = [4, 5, 6, 8, 10, 12, 16];
 const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
 const HEX = /^#[0-9a-f]{6}$/i;
 
@@ -82,6 +102,10 @@ export function migrateMandala(saved: unknown): MandalaState {
     seed: Math.max(0, Math.round(num(s.seed, initialMandala.seed))),
     anySymmetry: s.anySymmetry === true,
     presetId: typeof s.presetId === 'string' ? s.presetId : undefined,
+    ...(typeof s.mirror === 'boolean' ? { mirror: s.mirror } : {}),
+    ...(s.engine === 2 ? { engine: 2 as const } : {}),
+    // a save from before the zone grammar drew its seed with version 1: keep it there
+    surprise: s.surprise === 2 ? 2 : 1,
   };
 }
 
@@ -96,15 +120,19 @@ export function layersSpec(state: MandalaState): MandalaSpec {
   return {
     symmetry: state.symmetry, rounds: strip(state.rounds), palette: state.palette, colorPlan: state.colorPlan,
     target: state.target, terms: state.terms, title: state.title || undefined, style: { lacy: 0.15 },
+    ...(state.mirror !== undefined ? { mirror: state.mirror } : {}),
+    ...(state.engine ? { engine: state.engine } : {}),
   };
 }
 
 /** The "surprise me" draw for the state's seed and size (colours from the state's palette and plan). */
 export function surpriseSpec(state: MandalaState): MandalaSpec {
   const params = mandalaParams(state);
+  const v2 = state.surprise === 2;
   const spec = randomMandala(state.seed, {
-    symmetry: state.anySymmetry ? MANDALA_ORDERS : state.symmetry, sizeCm: state.targetCm || 30, params, target: state.target, terms: state.terms,
+    symmetry: state.anySymmetry ? (v2 ? ZONE_ORDERS : MANDALA_ORDERS) : state.symmetry, sizeCm: state.targetCm || 30, params, target: state.target, terms: state.terms,
     colorPlan: state.colorPlan,
+    ...(v2 ? { version: 2 as const, ...(state.mirror !== undefined ? { mirror: state.mirror } : {}) } : {}),
   });
   return { ...spec, palette: state.palette, colorPlan: state.colorPlan, title: state.title || undefined };
 }
@@ -116,7 +144,7 @@ export function computeMandala(spec: MandalaSpec, params: ParamSet): { result: M
 
 /** Surprise / preset spec → editable layers (preferences become fixed choices). */
 export function toMandalaLayers(spec: MandalaSpec): MandalaLayer[] {
-  return spec.rounds.map((r) => ({ motif: r.motif, params: { ...(r.prefer ?? {}), ...(r.params ?? {}) }, ...(r.double ? { double: true } : {}), ...(r.color ? { color: r.color } : {}) }));
+  return spec.rounds.map((r) => ({ motif: r.motif, params: { ...(r.prefer ?? {}), ...(r.params ?? {}) }, ...(r.double ? { double: true } : {}), ...(r.regroup ? { regroup: r.regroup } : {}), ...(r.color ? { color: r.color } : {}) }));
 }
 
 export { DEFAULT_MANDALA_PALETTE };

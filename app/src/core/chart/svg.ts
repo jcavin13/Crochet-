@@ -6,6 +6,7 @@
 import type { Graph, Pattern, Terms } from '../graph';
 import { colorOf, hasColors } from '../graph/queries';
 import { framePath } from './frames';
+import { NOTE_LH, noteLines } from './closing';
 import { boundsUpto } from './layout';
 import { glyph, legendEntries, magicRingGlyph, sampleGlyph, type SymbolOptions } from './symbols';
 import type { ChartLayout, ChartNode, ChartRound } from './types';
@@ -94,7 +95,7 @@ export function c2cTileFills(layout: ChartLayout, yarn: YarnColors, upto = Infin
  * Halo paths, one per colour: the glyph outlines of the nodes worked in that colour (rounds
  * 0..upto; `inside` filters a wedge view), to be stroked wide in the yarn colour under the symbols.
  */
-export function yarnHalos(layout: ChartLayout, yarn: YarnColors, glyphOf: (id: number) => { stroke: string; fill: string }, upto = Infinity, inside?: ArrayLike<number>): { key: string; hex: string; d: string }[] {
+export function yarnHalos(layout: ChartLayout, yarn: YarnColors, glyphOf: (id: number) => { stroke: string; fill: string }, upto = Infinity, inside?: ArrayLike<number>): { key: string; hex: string; d: string; edge?: string }[] {
   const by = new Map<string, string[]>();
   for (const n of layout.nodes) {
     if (n.round > upto || (inside && inside[n.id] === 0)) continue;
@@ -107,7 +108,28 @@ export function yarnHalos(layout: ChartLayout, yarn: YarnColors, glyphOf: (id: n
     if (!l) { l = []; by.set(k, l); }
     l.push(d);
   }
-  return [...by].map(([key, ds]) => ({ key, hex: yarn.palette.find((e) => e.key === key)?.hex ?? YARN_FALLBACK, d: ds.join('') }));
+  return [...by].map(([key, ds]) => {
+    const hex = yarn.palette.find((e) => e.key === key)?.hex ?? YARN_FALLBACK;
+    const edge = haloEdge(hex);
+    return { key, hex, d: ds.join(''), ...(edge ? { edge } : {}) };
+  });
+}
+
+/**
+ * The edge drawn round a halo whose colour is nearly the paper's (a cream or white accent band on a
+ * navy or red piece): a darker shade of that colour, so the accent still reads as a colour of its own.
+ * Undefined for colours that show by themselves.
+ */
+export function haloEdge(hex: string): string | undefined {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return undefined;
+  const v = parseInt(m[1], 16);
+  const ch = [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+  const lin = ch.map((c) => { const x = c / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
+  const L = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+  if (L < 0.72) return undefined;
+  const dk = ch.map((c) => Math.round(c * 0.62));
+  return '#' + dk.map((c) => c.toString(16).padStart(2, '0')).join('');
 }
 
 export interface SvgOptions {
@@ -160,8 +182,8 @@ const f = (v: number) => String(Math.round(v * 1000) / 1000);
 const ringPath = (r: number) => `M${f(-r)} 0a${f(r)} ${f(r)} 0 1 0 ${f(2 * r)} 0a${f(r)} ${f(r)} 0 1 0 ${f(-2 * r)} 0Z`;
 
 /** Annulus (r0 < r1) centred on the origin, fill-rule evenodd. */
-export function roundBandPath(r0: number, r1: number): string {
-  const ring = (r: number) => `M${f(-r)} 0a${f(r)} ${f(r)} 0 1 0 ${f(2 * r)} 0a${f(r)} ${f(r)} 0 1 0 ${f(-2 * r)} 0Z`;
+export function roundBandPath(r0: number, r1: number, c: { x: number; y: number } = { x: 0, y: 0 }): string {
+  const ring = (r: number) => `M${f(c.x - r)} ${f(c.y)}a${f(r)} ${f(r)} 0 1 0 ${f(2 * r)} 0a${f(r)} ${f(r)} 0 1 0 ${f(-2 * r)} 0Z`;
   return r0 > 1e-6 ? ring(r1) + ring(r0) : ring(r1);
 }
 
@@ -224,6 +246,8 @@ export function bandPath(layout: ChartLayout, k: number): string {
     for (let j = k - 1; j >= 0; j--) if (layout.rounds[j].first >= 0) { prev = layout.rounds[j]; break; }
     return outlinePath(r) + (prev && !prev.pointed ? ringPath(prev.r) : '');
   }
+  // the closing disc of a closed 3-D piece: between the round before (outside) and its own (inside)
+  if (r.center) return roundBandPath(Math.min(r.r, r.r0), Math.max(r.r, r.r0), r.center);
   // a border round (round a body in rows): between its own and the round below's offset of the body's rectangle
   if (r.border && r.frame) return framePath(r.frame, r.r) + framePath(r.frame, Math.max(0, r.r0));
   let prev: ChartRound | undefined;
@@ -243,6 +267,7 @@ export function bandPath(layout: ChartLayout, k: number): string {
 
 /** The top edge of a round (circle, or spiral segment). */
 export function edgePath(r: ChartRound): string {
+  if (r.center) return roundBandPath(0, r.r, r.center);
   if (r.frame) return framePath(r.frame, r.r);
   if (!r.spiral) return roundBandPath(0, r.r);
   return poly(r, turnAngles(r.s0 + 2e-4 * r.dir, r.dir, []).slice(0, -1), false, false);
@@ -344,7 +369,7 @@ export function chartToSvg(full: ChartLayout, o: SvgOptions = {}): string {
         if (d) out.push(`<path data-hull="${r.index}" d="${d}" fill="none" stroke="${C.ink3}" stroke-opacity="0.55" stroke-width="0.035" stroke-dasharray="0.26 0.2" stroke-linecap="round" stroke-linejoin="round"><title>${esc(`${r.label}: ${POINTED_NOTE}`)}</title></path>`);
         continue;
       }
-      if (r.r <= r.r0) continue;
+      if (r.r <= r.r0 && !r.center) continue;
       const cls = r.flat?.class;
       if (showFlat && cls && cls !== 'n/a') {
         const fill = cls === 'flat' ? C.flatSoft : cls === 'cup' ? C.cupSoft : C.ruffleSoft;
@@ -357,6 +382,17 @@ export function chartToSvg(full: ChartLayout, o: SvgOptions = {}): string {
       }
     }
   }
+  if (layout.closed) {
+    // a closed 3-D piece: the note, and the closing disc's reference ring (the widest round)
+    const cl = layout.closed;
+    const lines = noteLines(cl.note, layout.bounds.maxX - layout.bounds.minX);
+    out.push(`<text class="lg" data-closed="1" x="${f(cl.noteAt.x)}" y="${f(cl.noteAt.y)}">${lines.map((l, i) => `<tspan x="${f(cl.noteAt.x)}" dy="${i ? NOTE_LH : 0}">${esc(l)}</tspan>`).join('')}</text>`);
+    const d = cl.disc;
+    if (d && layout.rounds[d.from] && layout.rounds[d.from].index <= upto) {
+      out.push(`<path data-closing-ring="${d.widest}" d="${roundBandPath(0, d.r, d.center)}" fill="none" stroke="${C.ink3}" stroke-width="0.05" stroke-dasharray="0.3 0.2"/>`);
+      out.push(`<text class="lg" x="${f(d.center.x)}" y="${f(d.center.y - d.r - 0.25)}" text-anchor="middle">${esc(`Rnd ${layout.rounds[d.widest].short} (widest)`)}</text>`);
+    }
+  }
   if (layout.ring?.kind === 'magic') {
     const g = magicRingGlyph(layout.ring.r);
     out.push(`<g class="sym" data-sym="mr"><path d="${g.stroke}"/></g>`);
@@ -366,6 +402,8 @@ export function chartToSvg(full: ChartLayout, o: SvgOptions = {}): string {
     const byId = new Map(layout.nodes.map((n) => [n.id, n] as [number, typeof n]));
     for (const t of c2cTileFills(layout, yarn, upto)) out.push(`<path data-tiles="${esc(t.key)}" d="${t.d}" fill="${t.hex}" fill-opacity="0.45" stroke="none"/>`);
     for (const h of yarnHalos(layout, yarn, (id) => glyph(byId.get(id)!, o.symbols), upto, W8 && !ghost ? W8.inside : undefined)) {
+      // (a colour close to the paper's: edged in a darker shade of itself, so it still shows)
+      if (h.edge) out.push(`<path data-color-edge="${esc(h.key)}" d="${h.d}" fill="none" stroke="${h.edge}" stroke-width="0.46" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.9"/>`);
       out.push(`<path data-color="${esc(h.key)}" d="${h.d}" fill="none" stroke="${h.hex}" stroke-width="0.34" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.9"/>`);
     }
   }

@@ -45,7 +45,12 @@ export type Token =
   /** A chain space between groups. */
   | { t: 'C'; n: number }
   /** A picot between groups. */
-  | { t: 'P'; n: number };
+  | { t: 'P'; n: number }
+  /**
+   * A ring made mid-round: a chain closed on itself (`ch 10, sl st in 6th ch from hook to form
+   * ring`, notation 3.4) — `n` chains in the ring. A later round may work into it (`in next ring`).
+   */
+  | { t: 'R'; n: number };
 
 export interface RoundSig {
   round: number;
@@ -201,6 +206,7 @@ export function tokenStructure(t: Token): string {
   switch (t.t) {
     case 'C': return 'ch';
     case 'P': return 'p';
+    case 'R': return 'R';
     case 'E': return `E[${heightClass(t.base)}${t.n > 1 ? '*' : ''}]@${t.into}`;
     case 'G': return `G[${itemsStructure(t.items)}]@${t.into}`;
   }
@@ -208,7 +214,7 @@ export function tokenStructure(t: Token): string {
 
 function tokenNumbers(t: Token): number[] {
   switch (t.t) {
-    case 'C': case 'P': return [t.n];
+    case 'C': case 'P': case 'R': return [t.n];
     case 'E': return [t.n, t.skip];
     case 'G': return [...t.items.map((i) => i.n), ...(t.into === 'sp' ? [t.intoLen] : []), t.skip];
   }
@@ -233,6 +239,7 @@ export function unitWords(unit: Token[]): string {
   for (const t of unit) {
     if (t.t === 'C') parts.push(`ch ${t.n}`);
     else if (t.t === 'P') parts.push(t.n === 3 ? 'picot' : `ch-${t.n} picot`);
+    else if (t.t === 'R') parts.push(`ch-${t.n} ring`);
     else {
       if (t.skip > 0 && t.into === 'st') parts.push(`sk ${t.skip}`);
       if (t.t === 'E') parts.push(t.n === 1 ? `${stName(t.base)} in next st` : `${stName(t.base)} in next ${t.n} sts`);
@@ -298,6 +305,21 @@ export function roundSignature(graph: Graph, r: number, seqs: Sequences): RoundS
     }
     return t;
   });
+  // rings made mid-round (notation 3.4: `… to form ring`): their chains and the closing slip stitch
+  // are not elements of the sequence; each comes back as a ring token after the group made before it
+  const rings = (graph.spaces ?? []).filter((sp) => sp.kind === 'ring' && sp.mid && sp.round === rs.round && sp.chains.length);
+  if (rings.length) {
+    const lastNode = groups.map((g) => Math.max(...g.flatMap((x) => x.e.nodes)));
+    const after = new Map<number, number[]>();
+    for (const sp of rings) {
+      let k = -1;
+      lastNode.forEach((n, j) => { if (n < sp.chains[0] && (k < 0 || n > lastNode[k])) k = j; });
+      // a ring before every element of the round (it starts the round): after the last group
+      if (k < 0) k = lastNode.length - 1;
+      after.set(k, [...(after.get(k) ?? []), sp.chains.length]);
+    }
+    tokens = tokens.flatMap((t, j) => [t, ...(after.get(j) ?? []).map((n) => ({ t: 'R' as const, n }))]);
+  }
   // runs: single stitches into successive stitches of the round below
   const below = (t: { round?: number }) => (t.round !== undefined ? seqs.rounds[t.round]?.elems.length ?? 0 : 0);
   const single = (t: Token) => t.t === 'G' && t.into === 'st' && t.items.length === 1 && t.items[0].k === 'st' && t.items[0].n === 1;
@@ -400,7 +422,7 @@ export function roundSignature(graph: Graph, r: number, seqs: Sequences): RoundS
   const repeats = Math.max(1, Math.round(T / u));
 
   // ---- canonical rotation: start with a group, smallest structure string
-  const cands = rotations(unit).map((rot) => ({ rot, s: rot.map(tokenStructure).join(' '), bridge: rot[0].t === 'C' || rot[0].t === 'P' ? 1 : 0, n: rot.map(fullKey).join(' ') }));
+  const cands = rotations(unit).map((rot) => ({ rot, s: rot.map(tokenStructure).join(' '), bridge: rot[0].t === 'C' || rot[0].t === 'P' || rot[0].t === 'R' ? 1 : 0, n: rot.map(fullKey).join(' ') }));
   cands.sort((a, b) => a.bridge - b.bridge || (a.s < b.s ? -1 : a.s > b.s ? 1 : 0) || (a.n < b.n ? -1 : a.n > b.n ? 1 : 0));
   unit = cands[0].rot;
   let structure = unit.map(tokenStructure);

@@ -51,6 +51,10 @@ export interface MotifCtx {
   span?: number;
   /** The rounds planned so far, 0 … index − 1 (layers that work into earlier rounds read them). */
   history?: Hist[];
+  /** The design's mirror intent (DoilySpec.mirror): false lets zones lean one way when on auto. */
+  mirror?: boolean;
+  /** DoilySpec.engine: generator fixes opted into (2: a spoked centre writes `per` spokes per repeat). */
+  engine?: 2;
 }
 
 export interface Candidate {
@@ -92,6 +96,8 @@ export interface Motif extends MotifInfo {
    * the designer does not warn about it.
    */
   looseOk?(step: number, params: RoundParams): boolean;
+  /** One sentence about the round's numbers (explain.ts `plainSentence`), for layers it does not list. */
+  sentence?(prm: RoundParams, reps: number): string;
 }
 
 /** The solver's prediction of a candidate: the motif's own, or the v0.3 predictor on its (judged) entries. */

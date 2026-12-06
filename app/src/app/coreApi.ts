@@ -29,7 +29,7 @@ export type GraphNode = {
   color?: string;
   src?: { line: number; col: number; endLine?: number; endCol?: number };
 };
-export type GraphSpace = { id: number; kind: 'chsp' | 'ring'; round: number; chains: number[] };
+export type GraphSpace = { id: number; kind: 'chsp' | 'ring'; round: number; chains: number[]; mid?: true };
 export type GraphRound = {
   index: number; label: string; kind: 'round' | 'row' | 'foundation';
   joined?: boolean; turned?: boolean; reversed?: boolean; first: number; last: number;

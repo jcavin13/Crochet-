@@ -132,12 +132,27 @@ const EXPECTED: Record<string, string> = {
   'vintage-kirchmaier-filet-insertion': 'C1',
   'vintage-kerzman-shell-stitch': 'C1',
   'vintage-dillmont-cluster-stitch': 'C1',
+  'vintage-beeton-clover-border': 'C1',
+  // vintage batch 6 (2026-12-05; each checked against its printed source)
+  // genuine, as printed and noted (choices 2, 5, 6): Rnd 2's "Ch. 4" counting chain stands on a tr where
+  // the other groups are in the spaces, Rnd 5 opens with 4 sc travelling round the first 7-chain loop
+  // and Rnd 6's last sc skips Rnd 5's three travel sc; otherwise 8-fold (8 tr, 8 cluster points, 8 loops)
+  'vintage-rundall-point-medallion-8': 'C1',
+  // genuine, as printed and noted (choice 2): Rnd 3's counting chain rises from Rnd 2's last sc (Rnd 2 is
+  // not joined, N7) where the other fans' first dc are in the loops. Rnd 4's beginning cluster names its
+  // 4-chain as a leg (N8): 6 legs like the others, no defect since 2026-12-05.
+  'vintage-rundall-fan-medallion-4': 'C1',
+  // closed 3-D balls: 10 sc, 20 sc rounds, then "d in every other d" twice (10, 5)
+  'vintage-priscilla-tatting-ball': 'C5',
+  'vintage-priscilla-tatting-ornament': 'C5',
+  // 8-fold head and body; the first "skipping each fourth st" round (16 → 12) leaves 4-fold
+  'vintage-priscilla-tatting-butterfly-body': 'C4',
 };
 
 /** Pieces worked in rows: the analysis reports C1 and says it does not apply. */
 const ROW_PIECES = [
   'vintage-clark-popcorn-belt', 'vintage-kerzman-scallop-edging', 'vintage-kirchmaier-filet-insertion',
-  'vintage-kerzman-shell-stitch', 'vintage-dillmont-cluster-stitch',
+  'vintage-kerzman-shell-stitch', 'vintage-dillmont-cluster-stitch', 'vintage-beeton-clover-border',
 ];
 
 /** Files whose name's "-N" is not the order of the whole piece (see EXPECTED). */
@@ -146,11 +161,13 @@ const NAME_ORDER_EXCEPTIONS = [
   'vintage-beeton-doyley-star-16', 'vintage-priscilla-irish-doily-16', 'vintage-priscilla-plate-doily-15',
   'vintage-beeton-doyley-mesh-wheel-8', 'vintage-white-wheel-12',
   'vintage-kerzman-leaf-rosette-8', 'vintage-white-fringe-wheel-20', 'vintage-white-mat-leaves-8',
+  'vintage-rundall-point-medallion-8', 'vintage-rundall-fan-medallion-4',
 ];
 /** Defects the analysis reports in corpus files (faithful copies of the original, see EXPECTED). */
 const EXPECTED_DEFECTS: Record<string, number> = {
   'vintage-priscilla-irish-doily-16': 3, 'vintage-beeton-doyley-mesh-wheel-8': 1, 'vintage-white-wheel-12': 1,
   'vintage-kerzman-leaf-rosette-8': 3, 'vintage-white-fringe-wheel-20': 2, 'vintage-white-mat-leaves-8': 2,
+  'vintage-rundall-point-medallion-8': 3, 'vintage-rundall-fan-medallion-4': 1,
 };
 
 describe('analyzeSymmetry on fixtures and corpus', () => {

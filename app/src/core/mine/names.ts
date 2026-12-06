@@ -12,7 +12,7 @@ export type Family =
   | 'solid' | 'colourwork'
   | 'loops' | 'spokes' | 'covered' | 'fans' | 'shells'
   | 'picot-band' | 'picot-arches' | 'picot-loops' | 'trefoil'
-  | 'points' | 'wedges' | 'clusters' | 'mesh-variant' | 'other';
+  | 'points' | 'wedges' | 'clusters' | 'mesh-variant' | 'rings' | 'other';
 
 export const FAMILY_WORDS: Record<Family, string> = {
   'solid-centre': 'solid centre in a ring',
@@ -33,6 +33,7 @@ export const FAMILY_WORDS: Record<Family, string> = {
   wedges: 'solid wedges with loops between',
   clusters: 'clusters with chain bridges',
   'mesh-variant': 'mixed loop mesh',
+  rings: 'rings made mid-round',
   other: 'other',
 };
 
@@ -55,6 +56,8 @@ export function nameKey(key: string): Named {
     ? { family: 'spoke-centre', name: 'Spoked ring: tall stitch and chain loop into the ring' }
     : { family: 'loop-centre', name: 'Ring of chain loops (sc into the ring, ch k)' };
   if (/^G\[T\*\]@ring ch$/.test(k)) return { family: 'spoke-centre', name: 'Groups into the ring with chains between (granny start)' };
+  // a chain closed on itself mid-round (notation 3.4), or worked into such rings in a later round
+  if (/(^| )R( |$)/.test(k)) return { family: 'rings', name: 'Rings made mid-round: a chain closed on itself between the anchors' };
   if (/@own/.test(k)) return { family: 'points', name: 'Points built on a chain (worked back along it, short to tall)' };
   if (/tog\]/.test(k) || /\bcl\b/.test(k) || /puff|pc/.test(k)) return { family: 'clusters', name: /tog/.test(k) ? 'Gathered clusters (decrease over several stitches) with chain bridges' : 'Clusters / puffs with chain bridges' };
   if (/G\[T\]@sp (\(p\)\+|p p p)/.test(k)) return { family: 'trefoil', name: 'Triple-picot points (trefoil) on tall stitches in the loops' };
@@ -102,7 +105,7 @@ export interface Features {
 export function featuresOf(unit: Token[]): Features {
   let chain = 0, group = 0, skip = 0, picot = 0;
   for (const t of unit) {
-    if (t.t === 'C') chain = Math.max(chain, t.n);
+    if (t.t === 'C' || t.t === 'R') chain = Math.max(chain, t.n);
     else if (t.t === 'P') picot = Math.max(picot, t.n);
     else if (t.t === 'E') { group = Math.max(group, t.n); skip = Math.max(skip, t.skip); }
     else {
@@ -151,6 +154,7 @@ export function describeTechnique(key: string, sigs: RoundSig[]): string {
     case 'picot-arches': return `(${rng(gr.map((g) => Math.floor(g / 2)))} ${hs}, picot, ${rng(gr.map((g) => Math.ceil(g / 2)))} ${hs}) in each loop, ch ${rng(ch)} between${rep}.`;
     case 'picot-loops': return `chain loops studded with ch-${rng(fs.map((f) => f.picot))} picots, ch ${rng(ch)} pieces${rep}.`;
     case 'trefoil': return `a tall stitch in each loop topped by three picots in a cluster, short chains and sc between${rep}.`;
+    case 'rings': return `${hs} anchors with chains between, a ring of ${rng(sigs.flatMap((x) => x.unit.flatMap((t) => (t.t === 'R' ? [t.n] : []))))} chains closed on itself mid-round${rep}.`;
     case 'points': return `a chain of ${rng(ch.length ? ch : [0])} with stitches worked back along it from short to tall, so each repeat stands out as a point${rep}.`;
     case 'wedges': return `blocks of ${rng(gr)} ${hs} separated by ch ${rng(ch)} bars or loops${rep}.`;
     case 'clusters': return `clusters (${hs}) with ch ${rng(ch)} between${rep}.`;

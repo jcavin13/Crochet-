@@ -244,7 +244,11 @@ export function validateGraph(g: Graph, opts: ValidateOptions = {}): GraphIssue[
         if (s.round > n.round) add({ severity: 'error', code: 'G_ANCHOR_FORWARD', message: `node ${id} is worked into space ${a.space} of a later round`, node: id });
         if (s.chains.length && s.chains[s.chains.length - 1] >= id) add({ severity: 'error', code: 'G_ANCHOR_FORWARD', message: `node ${id} is worked into space ${a.space} before its chains are made`, node: id });
         if (s.round < n.round - 1) add({ severity: 'warning', code: 'G_ANCHOR_ROUND', message: `node ${id} is worked into space ${a.space} of round ${s.round}, not the previous round`, node: id });
-        if (s.round === n.round && s.kind === 'chsp') add({ severity: 'warning', code: 'G_ANCHOR_ROUND', message: `node ${id} is worked into chain space ${a.space} of its own round`, node: id });
+        // a space of its own round is legal once it is closed: a ring made earlier in the round
+        // (`… to form ring`, notation 3.4), or a chain closed on a stitch before it is worked into
+        // (`ch 8, sl st in same st, (3 sc, picot, 3 sc) in last ch-8 sp`, 3.13). Stitches worked
+        // straight into a chain just made, with nothing closing it, are not in a space.
+        if (s.round === n.round && s.kind === 'chsp' && !closedBefore(nodes, s.chains, a.space, id)) add({ severity: 'warning', code: 'G_ANCHOR_ROUND', message: `node ${id} is worked into chain space ${a.space} of its own round before anything closes it`, node: id });
       } else {
         add({ severity: 'error', code: 'G_ANCHOR_RANGE', message: `node ${id} has an anchor with neither node nor space`, node: id });
       }
@@ -285,4 +289,17 @@ function gapProblem(nodes: readonly Node[], rounds: readonly Round[], x: number,
 /** true if there are no error-severity issues. */
 export function isValidGraph(g: Graph): boolean {
   return !validateGraph(g).some((i) => i.severity === 'error');
+}
+
+/**
+ * The chain space (chains `chains`, space index `space`) is closed before node `id`: the first node
+ * after its last chain is a stitch made before `id` and not itself worked into the space (a slip
+ * stitch or stitch that fastens the chain, so it hangs as a loop).
+ */
+function closedBefore(nodes: Graph['nodes'], chains: number[], space: number, id: number): boolean {
+  if (!chains.length) return false;
+  const k = chains[chains.length - 1] + 1;
+  const c = nodes[k];
+  if (!c || k >= id || c.type === 'ch') return false;
+  return !(c.into ?? []).some((x) => 'space' in x && x.space === space);
 }

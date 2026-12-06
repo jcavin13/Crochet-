@@ -100,7 +100,8 @@
         "id": {"type": "integer", "minimum": 0},
         "kind": {"enum": ["chsp", "ring"]},
         "round": {"type": "integer", "minimum": 0},
-        "chains": {"type": "array", "items": {"type": "integer", "minimum": 0}, "description": "Chain node ids in working order. Empty for a magic ring. Never turning chains, except all the chains of a counting turning chain written `(counts as dc, sp)` (notation.md 3.4), the last of which carries countsAs."}
+        "chains": {"type": "array", "items": {"type": "integer", "minimum": 0}, "description": "Chain node ids in working order. Empty for a magic ring. Never turning chains, except all the chains of a counting turning chain written `(counts as dc, sp)` (notation.md 3.4), the last of which carries countsAs."},
+        "mid": {"const": true, "description": "A ring (kind ring) closed on the round's own course (notation.md 3.13, N1): made after something else in its round or closed with `sl st in Nth ch from hook to form ring`. It lies along the round like a chain loop closed on itself, not at the centre; stitches worked into it anchor {space} in its own round. Absent: a starting ring."}
       }
     },
     "round": {

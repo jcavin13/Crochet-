@@ -57,6 +57,7 @@ export interface WedgeOptions {
  * (order < 2, rows, an empty chart).
  */
 export function wedgeView(layout: ChartLayout, order: number, o: WedgeOptions = {}): WedgeView | null {
+  if (layout.closed?.disc) return null;
   if (layout.mode !== 'radial' || !(order >= 2) || !layout.nodes.length) return null;
   const n = Math.round(order);
   const half = Math.PI / n;
@@ -236,6 +237,8 @@ export function wedgeView(layout: ChartLayout, order: number, o: WedgeOptions = 
  * detail for a body in rows with a border; null when the piece has no rotational symmetry.
  */
 export function symmetryWedge(layout: ChartLayout, sym: SymmetryReport | null | undefined, o: WedgeOptions = {}): WedgeView | null {
+  // (a closed 3-D piece drawn as two discs: no one-repeat view)
+  if (layout.closed?.disc) return null;
   if (layout.shape?.kind === 'border') return cornerView(layout);
   if (!sym || !sym.applicable || sym.order < 2 || layout.mode !== 'radial') return null;
   let axis: number | undefined;

@@ -31,6 +31,7 @@ export interface MandalaRound extends RoundSpec {
 }
 
 export interface MandalaSpec extends Omit<DoilySpec, 'rounds' | 'mode'> {
+  /** (DoilySpec.mirror: false = rotation only by design; absent on designs made before the zone grammar.) */
   rounds: MandalaRound[];
   palette: MandalaColor[];
   colorPlan: MandalaColorPlan;
@@ -51,7 +52,7 @@ export interface MandalaResult extends GenerateResult {
   /** Net yarn per colour from core/yarn (the graph's colour changes), largest first. */
   byColor: ColorYarn[];
   /** analyzeSymmetry of the compiled graph. */
-  symmetry?: { order: number; group: string };
+  symmetry?: { order: number; group: string; intended?: string; status?: string };
   /** Rounds that lie flat only thanks to chain slack ("flat (loose loops)"). */
   looseLoops: number;
 }

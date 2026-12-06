@@ -12,11 +12,11 @@ import type { Pattern, Terms } from '@/core/graph';
 import { describeNode } from '@/core/graph';
 import { paramsFor, type ParamSet } from '@/core/params';
 import {
-  bandPath, behindDashed, behindLoopPaths, boundsUpto, buildHitIndex, chartTiers, edgePath, glyph, hitTest, levelBounds, lodGlyph, hullPath, layoutChart, magicRingGlyph, roundAt, symbolRoom, symmetryWedge, tierLevels, wedgeNote,
+  bandPath, behindDashed, noteLines, NOTE_LH, roundBandPath, behindLoopPaths, boundsUpto, buildHitIndex, chartTiers, edgePath, glyph, hitTest, levelBounds, lodGlyph, hullPath, layoutChart, magicRingGlyph, roundAt, symbolRoom, symmetryWedge, tierLevels, wedgeNote,
   POINTED_NOTE, yarnHalos, c2cTileFills, type AssemblyView, type ChartLayout, type ScGlyph, type SeamFit, type SymbolSet, type WedgeView, type YarnColors,
 } from '@/core/chart';
 import { ProjectChart } from './ProjectChart';
-import { analyzeSymmetry, type SymmetryReport } from '@/core/symmetry';
+import { analyzeSymmetry, declaredSymmetry, type SymmetryReport } from '@/core/symmetry';
 import { useSettings } from '@/store/settings';
 import './chart.css';
 
@@ -128,7 +128,7 @@ const symCache = new WeakMap<object, SymmetryReport | null>();
 export function chartSymmetry(pattern: Pattern): SymmetryReport | null {
   if (symCache.has(pattern.graph)) return symCache.get(pattern.graph)!;
   let r: SymmetryReport | null = null;
-  try { r = analyzeSymmetry(pattern.graph); } catch { r = null; }
+  try { r = analyzeSymmetry(pattern.graph, { intended: declaredSymmetry(pattern.meta) }); } catch { r = null; }
   symCache.set(pattern.graph, r);
   return r;
 }
@@ -341,7 +341,7 @@ function ChartViewInner(props: ChartViewProps) {
         cls: r.flat!.class, message: r.flat!.message, loose: false,
       }));
     }
-    return layout.rounds.filter((r) => r.first >= 0 && (r.r > r.r0 || r.pointed)).map((r) => (r.pointed
+    return layout.rounds.filter((r) => r.first >= 0 && (r.r > r.r0 || r.pointed || !!r.center)).map((r) => (r.pointed
       // a pointed round is judged by blocking: no tint (a filled star reads as a flower), only the
       // faint dashed outline it is pinned out to (tips and valley pins)
       ? { index: r.index, d: '', edge: W8 ? wedgeHull(r.hull ?? [], W8.half) : hullPath(r), cls: 'pointed', message: POINTED_NOTE, loose: false }
@@ -580,6 +580,26 @@ function ChartViewInner(props: ChartViewProps) {
           {tileFills.length > 0 && (
             <g className="ch-tiles" aria-hidden="true">
               {tileFills.map((t) => <path key={t.key} data-tiles={t.key} d={t.d} fill={t.hex} fillOpacity={0.45} stroke="none" />)}
+            </g>
+          )}
+          {layout.closed && (
+            <g className="ch-closed">
+              <text className="ch-closed__note" x={layout.closed.noteAt.x} y={layout.closed.noteAt.y} fontSize={0.42}>
+                {noteLines(layout.closed.note, layout.bounds.maxX - layout.bounds.minX).map((l, i) => <tspan key={i} x={layout.closed!.noteAt.x} dy={i ? NOTE_LH : 0}>{l}</tspan>)}
+              </text>
+              {layout.closed.disc && layout.closed.disc.from <= upto && (
+                <>
+                  <path className="ch-closed__ring" d={roundBandPath(0, layout.closed.disc.r, layout.closed.disc.center)} fill="none" strokeDasharray="0.3 0.2" />
+                  <text className="ch-closed__note" x={layout.closed.disc.center.x} y={layout.closed.disc.center.y - layout.closed.disc.r - 0.25} fontSize={0.42} textAnchor="middle">
+                    {`Rnd ${layout.rounds[layout.closed.disc.widest].short} (widest)`}
+                  </text>
+                </>
+              )}
+            </g>
+          )}
+          {halos.some((h) => h.edge) && (
+            <g className="ch-yarn" aria-hidden="true" style={{ strokeWidth: (lod ? 0.3 : 0.46) * strokeK }}>
+              {halos.map((h) => (h.edge ? <path key={h.key} data-color-edge={h.key} d={h.d} stroke={h.edge} /> : null))}
             </g>
           )}
           {halos.length > 0 && (

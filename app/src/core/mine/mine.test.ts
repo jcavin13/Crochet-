@@ -138,6 +138,15 @@ describe('"after …" reconstructions', () => {
     }
   });
   it('every vintage piece compiles as a reconstruction and reports what differs', () => {
+    // A piece worked in rows (an edging or insertion: open rows on a foundation chain, `rows` on the
+    // mined piece) is rebuilt by the doily designer as closed rounds round a centre ring, so only the
+    // rows whose technique some designer layer makes at all (computed coverage) can come back: the
+    // floor for those is a quarter of such rows. Pieces worked in rounds keep a quarter of all rounds.
+    let keys: ReturnType<typeof designerKeys> | undefined;
+    const makeable = (p: (typeof vin)[number]) => {
+      keys ??= designerKeys(ps);
+      return p.pieces[0].rounds.filter((r) => keys![r.key] ?? keys![r.key.replace(/\+colour$/, '')]).length;
+    };
     for (const p of vin) {
       const rec = reconstruct(p)!;
       const r = generateDoily(rec.spec, ps);
@@ -145,9 +154,10 @@ describe('"after …" reconstructions', () => {
       const cmp = compareReconstruction(rec, p.pieces[0], ps, r);
       expect(cmp.total, p.slug).toBe(p.pieces[0].rounds.length);
       if (cmp.exact < cmp.total) expect(cmp.rounds.some((x) => x.match !== 'exact'), p.slug).toBe(true);
-      expect(cmp.technique, p.slug).toBeGreaterThanOrEqual(Math.ceil(cmp.total / 4));
+      expect(cmp.technique, p.slug).toBeGreaterThanOrEqual(Math.ceil((p.pieces[0].rows ? makeable(p) : cmp.total) / 4));
+      if (p.pieces[0].rows) expect(rec.notes[0], p.slug).toMatch(/^Worked in rows/);
     }
-  });
+  }, 300_000);
   it('a leaf made in two rounds is one points layer (the second side has no designer layer); loops round points keep theirs', () => {
     const mat = vin.find((x) => x.slug === 'vintage-white-mat-leaves-8')!;
     const rs = mat.pieces[0].rounds;

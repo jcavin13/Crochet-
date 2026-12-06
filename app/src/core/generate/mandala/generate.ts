@@ -8,10 +8,10 @@
  * label of every round where the colour changes. The colour is part of the stitch graph, so the
  * chart draws it and core/yarn splits the yarn by colour.
  */
-import { analyzeSymmetry } from '../../symmetry';
+import { analyzeSymmetry, declaredSymmetry } from '../../symmetry';
 import { estimateYarn } from '../../yarn';
 import type { ParamSet } from '../../params';
-import { generateDoily, planDoily, type Plan } from '../generate';
+import { generateDoily, planDoily, zoneNote, type Plan } from '../generate';
 import { MOTIFS } from '../motifs';
 import type { DoilySpec, MotifId } from '../types';
 import { colorsHeader, roundColorsOf } from './colors';
@@ -27,6 +27,8 @@ export function engineSpec(spec: MandalaSpec): DoilySpec {
     symmetry: spec.symmetry, rounds: spec.rounds, target: spec.target ?? { shape: 'flat' },
     style: { lacy: spec.style?.lacy ?? 0.15, heights: spec.style?.heights?.length ? spec.style.heights : ['sc', 'hdc', 'dc', 'tr'] },
     terms: spec.terms, title: spec.title, seed: spec.seed, notes: spec.notes, mode: 'mandala',
+    ...(spec.mirror !== undefined ? { mirror: spec.mirror } : {}),
+    ...(spec.engine ? { engine: spec.engine } : {}),
   };
 }
 
@@ -75,7 +77,7 @@ export function generateMandala(spec: MandalaSpec, params: ParamSet, plan: Plan 
         : ' Intended shape: flat.';
       const doubled = planned.find((p) => p.doubled);
       const dbl = doubled ? ` Repeats double from round ${planned.indexOf(doubled) + 1} (${doubled.reps / 2} to ${doubled.reps}).` : '';
-      h.push(`notes: ${spec.notes ? spec.notes + ' ' : ''}A mandala worked in the round, one colour per round where the label says so. ${planned.map((p) => MOTIFS[p.motif].label.toLowerCase()).join(', ')}.${dbl}${shape}`);
+      h.push(`notes: ${spec.notes ? spec.notes + ' ' : ''}A mandala worked in the round, one colour per round where the label says so. ${planned.map((p) => MOTIFS[p.motif].label.toLowerCase()).join(', ')}.${dbl}${shape}${zoneNote(planned)}`);
       return h;
     },
   });
@@ -99,7 +101,11 @@ export function generateMandala(spec: MandalaSpec, params: ParamSet, plan: Plan 
         byColor = [{ key: c?.key ?? 'A', name: c?.name ?? 'Main colour', hex: c?.hex ?? '#999999', meters: est.net.meters, grams: est.net.grams ?? 0, rounds: colors.map((_, i) => i + 1) }];
       }
     } catch { byColor = []; }
-    try { const s = analyzeSymmetry(res.pattern.graph); symmetry = { order: s.order, group: s.group }; } catch { symmetry = undefined; }
+    try {
+      const intended = declaredSymmetry(res.pattern.meta);
+      const s = analyzeSymmetry(res.pattern.graph, intended ? { intended } : {});
+      symmetry = s.intended ? { order: s.order, group: s.group, intended: s.intended.group, status: s.intended.status } : { order: s.order, group: s.group };
+    } catch { symmetry = undefined; }
   }
   const usedList = spec.palette.filter((c) => used.has(c.key));
   return {

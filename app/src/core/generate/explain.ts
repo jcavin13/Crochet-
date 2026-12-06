@@ -74,11 +74,13 @@ function contextOf(spec: DoilySpec, params: ParamSet, plan: Plan, i: number): { 
     const h = prev.entries.length / 2;
     prevIface = { ...prevIface, entries: prev.entries.slice(0, h) };
   }
+  if (p.inEntries) prevIface = { ...prevIface, entries: p.inEntries };
   const ctx: MotifCtx = {
     prev: prevIface, repeats: p.reps, index: i, heights, lacy: spec.style?.lacy ?? 0.5,
     prevMotif: prev?.motif, prevParams: prev?.params, params,
     ...(p.span ? { step: p.step ?? 0, span: p.span } : {}),
     history: plan.planned.slice(0, i).map(histOf),
+    ...(spec.mirror !== undefined ? { mirror: spec.mirror } : {}),
   };
   return { ctx, state: p.before };
 }
@@ -190,7 +192,7 @@ export function plainSentence(motif: string, prm: RoundParams, reps: number): st
       return 'inc' in prm && prm.inc !== undefined
         ? `${n('st')} in every stitch, ${n('inc')} increase${Number(n('inc')) === 1 ? '' : 's'} per repeat${motif === 'accent' ? `, ${n('per')} ${n('kind')} per repeat` : ''}`
         : `${n('st')}, ${n('fill')} per chain into the loops`;
-    default: return '';
+    default: return MOTIFS[motif as keyof typeof MOTIFS]?.sentence?.(prm, reps) ?? '';
   }
 }
 

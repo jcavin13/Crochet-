@@ -1,0 +1,15 @@
+# Notation 3.4 example (original design, CC0): a round that opens with a chain loop and is not
+# joined, a counting chain that rises from its last stitch into the opening loop (N7), and
+# beginning clusters whose first leg is the turning chain (N8).
+title: Cluster fans
+terms: US
+yarn: thread-10
+hook: 1.5mm
+source: original (notation.md 3.4 example, NOTATION_FEEDBACK N7, N8)
+license: CC0-1.0
+notation: 2
+
+Rnd 1: ch 8, join to form ring, 16 sc in ring, join. (16)
+Rnd 2: ch 6 (loop), sk next 2 sts, sc in next st, *ch 6, sk next 3 sts, sc in next st* x3. (4 sc, 4 ch-6 sps)
+Rnd 3: ch 3 (counts as dc), 4 dc in next ch-6 sp, ch 2, 5 dc in same sp, *5 dc in next ch-6 sp, ch 2, 5 dc in same sp* x3, join. (40 dc, 4 ch-2 sps)
+Rnd 4: ch 3 (counts as leg), dc4tog, ch 4, (dc, ch 2, dc) in next ch-2 sp, ch 4, dc5tog, *dc5tog, ch 4, (dc, ch 2, dc) in next ch-2 sp, ch 4, dc5tog* x3, join, fasten off. (16 dc, 8 ch-4 sps, 4 ch-2 sps)

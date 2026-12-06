@@ -26,8 +26,10 @@ import { RedoIcon, UndoIcon } from '../icons';
 import { useDesignYarn } from '../yarn';
 import { resolveUnlocked, type Mode } from '../state';
 import {
-  MANDALA_ORDERS, computeMandala, layersSpec, mandalaParams, surpriseSpec, toMandalaLayers, type MandalaLayer, type MandalaState,
+  MANDALA_ORDERS, MANDALA_USUAL, ZONE_ORDERS, computeMandala, layersSpec, mandalaParams, surpriseSpec, toMandalaLayers, type MandalaLayer, type MandalaState,
 } from './state';
+import { MANDALA_RECIPES } from '@/core/generate/mandala/recipes';
+import { MirrorToggle, OrderPicker } from '../ZoneControls';
 import { ColorStrip, RingPreview, type RingRound } from './RingPreview';
 import { PaletteEditor, PlanPicker, SwatchPicker } from './Colours';
 import './mandala.css';
@@ -110,7 +112,7 @@ export default function MandalaDesigner({ state, setState, kindSwitch }: { state
   const deferred = useDeferredValue(state);
   const params = useMemo(() => mandalaParams(deferred), [deferred.paramsId]); // eslint-disable-line react-hooks/exhaustive-deps
   // the surprise draw depends only on the seed, the size, the yarn and the symmetry
-  const surpriseKey = JSON.stringify([deferred.seed, deferred.anySymmetry ? 0 : deferred.symmetry, deferred.targetCm, deferred.paramsId, deferred.target, deferred.terms]);
+  const surpriseKey = JSON.stringify([deferred.seed, deferred.anySymmetry ? 0 : deferred.symmetry, deferred.targetCm, deferred.paramsId, deferred.target, deferred.terms, deferred.surprise, deferred.surprise === 2 ? deferred.mirror : 0]);
   const drawn = useMemo(() => (deferred.mode === 'random' ? surpriseSpec(deferred) : null), [surpriseKey, deferred.mode]); // eslint-disable-line react-hooks/exhaustive-deps
   const spec: MandalaSpec = useMemo(() => (drawn
     ? { ...drawn, palette: deferred.palette, colorPlan: deferred.colorPlan, title: deferred.title || undefined, terms: deferred.terms }
@@ -133,7 +135,7 @@ export default function MandalaDesigner({ state, setState, kindSwitch }: { state
   const highlight = selRound && result.pattern ? result.pattern.graph.rounds[selRound.number - 1]?.first : undefined;
 
   const toGuided = () => {
-    commit({ symmetry: spec.symmetry, rounds: toMandalaLayers(spec) }, { mode: 'guided', presetId: undefined });
+    commit({ symmetry: spec.symmetry, rounds: toMandalaLayers(spec) }, { mode: 'guided', presetId: undefined, ...(spec.mirror !== undefined ? { mirror: spec.mirror } : {}), engine: spec.engine });
     toast('Opened in the layer builder — every round can be changed.');
   };
   const recolour = () => {
@@ -213,11 +215,11 @@ export default function MandalaDesigner({ state, setState, kindSwitch }: { state
             <IconButton icon="chevron-right" label="More repeats" disabled={n >= 24} onClick={() => commit({ symmetry: Math.min(24, n + 1) })} />
           </div>
         </div>
-        <div className="dz-orders">
-          <span className="small muted">Usual for mandalas:</span>
-          {MANDALA_ORDERS.map((o) => <button key={o} type="button" className="dz-toggle" aria-pressed={o === n} onClick={() => commit({ symmetry: o })}>{o}</button>)}
-          <span className="small muted dz-orders__note">To go from {n} to {2 * n} part-way out, open a plain round and use “double the repeats”.</span>
-        </div>
+        <OrderPicker usual={MANDALA_USUAL} value={n} label="Usual for mandalas:" onPick={(o) => commit({ symmetry: o })} />
+        <p className="small muted dz-orders__note">To go from {n} to {2 * n}{n === 8 || n === 10 ? ` (or ${1.5 * n})` : ''} part-way out, open a plain round and change the repeats from there.</p>
+        {!(state.mode === 'random' && state.surprise !== 2) && (
+          <MirrorToggle mirror={state.mode === 'random' ? spec.mirror : state.mirror} n={n} onChange={(v) => patch({ mirror: v })} />
+        )}
       </Card>
 
       {state.mode === 'guided' && (
@@ -263,7 +265,7 @@ export default function MandalaDesigner({ state, setState, kindSwitch }: { state
       {state.mode === 'presets' && (
         <PresetList state={state} params={params} onPick={(p) => commit(
           { symmetry: p.spec.symmetry, rounds: p.spec.rounds, palette: p.spec.palette, colorPlan: p.spec.colorPlan, paletteId: undefined },
-          { presetId: p.id, title: p.spec.title ?? '', paramsId: p.paramsId, targetCm: p.sizeCm, target: { shape: 'flat' } },
+          { presetId: p.id, title: p.spec.title ?? '', paramsId: p.paramsId, targetCm: p.sizeCm, target: { shape: 'flat' }, mirror: p.spec.mirror, engine: p.spec.engine },
         )} toBuild={() => patch({ mode: 'guided' })} />
       )}
 
@@ -417,9 +419,13 @@ function SurpriseCard({ state, patch, result, params, toGuided }: {
   params: ReturnType<typeof mandalaParams>; toGuided: () => void;
 }) {
   const seeds = Array.from({ length: 6 }, (_, i) => state.seed + i + 1);
-  const key = JSON.stringify([seeds, state.anySymmetry ? 0 : state.symmetry, state.targetCm, state.paramsId, state.palette, state.colorPlan]);
+  const v2 = state.surprise === 2;
+  const key = JSON.stringify([seeds, state.anySymmetry ? 0 : state.symmetry, state.targetCm, state.paramsId, state.palette, state.colorPlan, state.surprise, v2 ? state.mirror : 0]);
   const thumbs = useRingThumbs(key, () => seeds.map((seed) => {
-    const spec = randomMandala(seed, { symmetry: state.anySymmetry ? MANDALA_ORDERS : state.symmetry, sizeCm: state.targetCm || 30, params, colorPlan: state.colorPlan }, { raw: true });
+    const spec = randomMandala(seed, {
+      symmetry: state.anySymmetry ? (v2 ? ZONE_ORDERS : MANDALA_ORDERS) : state.symmetry, sizeCm: state.targetCm || 30, params, colorPlan: state.colorPlan,
+      ...(v2 ? { version: 2 as const, ...(state.mirror !== undefined ? { mirror: state.mirror } : {}) } : {}),
+    }, { raw: true });
     return { id: String(seed), spec: { ...spec, palette: state.palette, colorPlan: state.colorPlan } };
   }), params, true);
   return (
@@ -429,8 +435,12 @@ function SurpriseCard({ state, patch, result, params, toGuided }: {
         <Input id="mz-seed" inputMode="numeric" value={String(state.seed)} onChange={(e) => { const v = parseInt(e.target.value.replace(/\D/g, ''), 10); patch({ seed: Number.isFinite(v) ? v : 0 }); }} />
         <Button variant="primary" icon="sparkle" onClick={() => patch({ seed: Math.floor(Math.random() * 1_000_000) })}>Surprise me</Button>
       </div>
-      <Toggle label="Let the seed choose the symmetry (6, 8, 12 or 16)" checked={state.anySymmetry} onChange={(v) => patch({ anySymmetry: v })} />
-      <p className="small muted mz-p">Centre → textured bands between plain or ridge rounds → a petal or shell band → ribs or clusters → edging, with as many bands as the target size needs; never two heavy textures side by side.</p>
+      <SegmentedControl<'2' | '1'> label="Grammar" value={v2 ? '2' : '1'} onChange={(g) => patch({ surprise: g === '2' ? 2 : 1 })}
+        options={[{ value: '2', label: 'Zones' }, { value: '1', label: 'Bands (earlier)' }]} />
+      <Toggle label={`Let the seed choose the symmetry (${(v2 ? ZONE_ORDERS : MANDALA_ORDERS).join(', ').replace(/, (\d+)$/, ' or $1')})`} checked={state.anySymmetry} onChange={(v) => patch({ anySymmetry: v })} />
+      <p className="small muted mz-p">{v2
+        ? 'Zones after traditional round ornament: a hub → one or two petal rings → open and solid zones alternating (rays, wedges, trellis; plain, patterned and station bands), the open ones graded finer outward, the repeats rising once by ×2 or ×1.5 → an edge. One colour with the accent on one band or the hub, unless you pick a colour plan.'
+        : 'Centre → textured bands between plain or ridge rounds → a petal or shell band → ribs or clusters → edging, with as many bands as the target size needs; never two heavy textures side by side.'}</p>
       <div className="dz-label">Variations</div>
       <ul className="mz-vars" aria-label="Variations: tap one to use it">
         {seeds.map((seed) => {
@@ -459,21 +469,24 @@ function SurpriseCard({ state, patch, result, params, toGuided }: {
 }
 
 function PresetList({ state, params, onPick, toBuild }: { state: MandalaState; params: ReturnType<typeof mandalaParams>; onPick: (p: (typeof MANDALA_PRESETS)[number]) => void; toBuild: () => void }) {
-  const thumbs = useRingThumbs(`presets:${params.id}`, () => MANDALA_PRESETS.map((p) => ({ id: p.id, spec: p.spec })), params, true);
+  const all = [...MANDALA_PRESETS, ...MANDALA_RECIPES];
+  const thumbs = useRingThumbs(`presets:${params.id}`, () => all.map((p) => ({ id: p.id, spec: p.spec })), params, true);
   return (
     <div className="dz-presets mz-presets">
-      {MANDALA_PRESETS.map((p) => {
+      {all.map((p, i) => {
         const t = thumbs?.find((x) => x.id === p.id);
-        return (
+        const recipe = 'recipe' in p ? (p as (typeof MANDALA_RECIPES)[number]).recipe : undefined;
+        const head = i === MANDALA_PRESETS.length ? <p key="recipes" className="dz-presets__group">Recipes after traditional round ornament</p> : null;
+        return [head, (
           <button key={p.id} type="button" className="dz-preset mz-preset" aria-pressed={state.presetId === p.id} onClick={() => onPick(p)}>
             <span className="mz-preset__thumb">{t ? <RingPreview rounds={t.rings} size={84} detail={false} /> : <span className="mz-var__wait" />}</span>
             <span className="mz-preset__text">
               <span className="dz-preset__name">{p.label}</span>
-              <span className="dz-preset__meta">{p.spec.symmetry}-fold · {p.spec.rounds.length} rounds · about {p.sizeCm} cm · {/dk/.test(p.paramsId) ? 'DK' : 'worsted'}</span>
+              <span className="dz-preset__meta">{p.spec.symmetry}-fold{p.spec.mirror === false ? ' · rotation only' : ''} · {p.spec.rounds.length} {recipe ? 'layers' : 'rounds'} · about {p.sizeCm} cm · {/dk/.test(p.paramsId) ? 'DK' : 'worsted'}{recipe ? ` · recipe ${recipe.n}${recipe.fit === 'adapted' ? ', adapted' : ''}` : ''}</span>
               <span className="dz-preset__blurb">{p.blurb}</span>
             </span>
           </button>
-        );
+        )];
       })}
       <p className="small muted">Picking a preset loads it into <button type="button" className="dz-link" onClick={toBuild}>Build</button>, where every round and colour can be changed.</p>
     </div>

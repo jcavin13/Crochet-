@@ -151,6 +151,8 @@ export interface ChartRound {
    * foundation.ts): the last node of that chain, laid out as a line under the row (first..foundation).
    */
   foundation?: number;
+  /** Centre of the round's circle when it is not the origin (the closing disc of a closed 3-D piece). */
+  center?: Pt;
   /**
    * Radial: a round worked only into rounds before the last one (notation.md 3.13 — behind petals,
    * into free loops): laid out at the height it is worked to and drawn as a layer behind. No band.
@@ -191,6 +193,11 @@ export interface ChartLayout {
    */
   /** A narrow edging worked crosswise in short rows (edging.ts): the number of scallops. */
   edging?: { units: number };
+  /**
+   * A closed 3-D piece (closing.ts): the note that it is not flat, and — when the rounds after the
+   * widest only decrease — the closing half drawn as a second disc (its rounds have `center`).
+   */
+  closed?: { note: string; noteAt: Pt; disc?: { from: number; widest: number; center: Pt; r: number } };
   c2c?: { n: number; w: number; h: number; cell: number; tiles: { x: number; y: number; node: number }[] };
   /** mm per chart unit (= sc width of the parameter set). */
   unit: number;

@@ -61,6 +61,41 @@ describe('validateGraph', () => {
     expect(issues.map((i) => [i.code, i.severity])).toEqual([['G_ANCHOR_ROUND', 'warning']]);
   });
 
+  describe('a ring or space made earlier in the same round', () => {
+    const base = 'Rnd 1: ch 4, join to form ring, ch 1, 12 sc in ring, join. (12)\n';
+    const closed = base + 'Rnd 2: *sc in next st, ch 8, sl st in same st, (3 sc, picot, 3 sc) in last ch-8 sp, ch 5, sk next st* x6, join.';
+    const ring = base + 'Rnd 2: *sc in next st, ch 12, sl st in 8th ch from hook to form ring, (3 sc, picot, 3 sc) in ring just made, ch 5, sk next st* x6, join.';
+    it('covering a chain closed on its stitch is legal (no G_ANCHOR_ROUND)', () => {
+      const p = compilePattern(closed).pattern!;
+      expect(validateGraph(p.graph)).toEqual([]);
+    });
+    it('covering a ring made mid-round is legal', () => {
+      const p = compilePattern(ring).pattern!;
+      expect(p.graph.spaces.some((s) => s.kind === 'ring' && s.mid)).toBe(true);
+      expect(validateGraph(p.graph)).toEqual([]);
+    });
+    it('still warns when nothing closes the chain before it is worked into', () => {
+      const p = compilePattern(closed).pattern!;
+      const g = p.graph;
+      // the slip stitch that closes the first ch-8: make it a chain, so the chain hangs open
+      const sp = g.spaces.find((s) => s.round === 1 && s.chains.length === 8)!;
+      const slst = g.nodes[sp.chains[7] + 1];
+      expect(slst.type).toBe('slst');
+      slst.type = 'ch';
+      slst.into = [];
+      const warned = validateGraph(g).filter((i) => i.code === 'G_ANCHOR_ROUND');
+      expect(warned.length).toBe(6);
+      expect(warned.every((i) => i.severity === 'warning' && /own round/.test(i.message))).toBe(true);
+    });
+    it('still warns for stitches worked into the space they close', () => {
+      const p = compilePattern(closed).pattern!;
+      const g = p.graph;
+      const sp = g.spaces.find((s) => s.round === 1 && s.chains.length === 8)!;
+      g.nodes[sp.chains[7] + 1].into = [{ space: sp.id }];
+      expect(validateGraph(g).filter((i) => i.code === 'G_ANCHOR_ROUND').length).toBeGreaterThanOrEqual(6);
+    });
+  });
+
   it('validatePattern checks format and version', () => {
     const p = tiny() as unknown as Record<string, unknown>;
     p.format = 'x';

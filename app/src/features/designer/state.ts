@@ -28,9 +28,10 @@ export interface RandomSettings {
   /**
    * Sampler version (RandomConstraints.version): saves from before version 2 have none and keep the
    * original grammar, so every saved seed still gives the same design; version 2 saves keep 2; new
-   * pages start on 3 (round three's elements).
+   * pages start on 3 (round three's elements); version 4 is the zone grammar of round ornament
+   * (new pages start on it; "Surprise me" moves a page to it).
    */
-  version?: 1 | 2 | 3;
+  version?: 1 | 2 | 3 | 4;
 }
 
 /** A layer of the stack: a round spec plus UI flags. */
@@ -55,6 +56,16 @@ export interface DesignerState {
   presetId?: string;
   /** Wanted finished diameter, cm (0 = no target). Suggestions and "surprise me" respect it. */
   targetCm: number;
+  /**
+   * Mirror symmetry (the zone grammar): false = rotation only by design (leaning zones offered, the
+   * pattern declares C<n>); true = D<n> declared. Absent on designs from before it: nothing declared.
+   */
+  mirror?: boolean;
+  /**
+   * DoilySpec.engine: 2 on designs started from a recipe or a zone-grammar draw (generator fixes
+   * opted into); absent on saves and presets from before it, which stay exactly as they were.
+   */
+  engine?: 2;
 }
 
 /** The first version (before layers, locks, kinds and the size target). */
@@ -74,7 +85,7 @@ export const initialState: DesignerState = {
   terms: 'US',
   paramsId: 'thread-10_1.5mm',
   title: '',
-  random: { seed: 2026, roundsMin: 7, roundsMax: 10, maxCm: 0, anySymmetry: false, version: 3 },
+  random: { seed: 2026, roundsMin: 7, roundsMax: 10, maxCm: 0, anySymmetry: false, version: 4 },
   presetId: classic.id,
   targetCm: 0,
 };
@@ -109,6 +120,8 @@ export function migrateState(saved: unknown): DesignerState {
     presetId: typeof s.presetId === 'string' ? s.presetId : undefined,
     // v1 had only "largest diameter" in the random settings: carry it over as the size target
     targetCm: s.v === 2 ? num(s.targetCm, 0) : num(random.maxCm, 0),
+    ...(typeof s.mirror === 'boolean' ? { mirror: s.mirror } : {}),
+    ...(s.engine === 2 ? { engine: 2 as const } : {}),
   };
   return out;
 }
@@ -143,7 +156,7 @@ export function specOf(state: DesignerState, cat?: Catalogue | null): DoilySpec 
     }
     const maxCm = state.targetCm || r.maxCm;
     const spec = randomSpec(r.seed, {
-      symmetry: r.anySymmetry ? [5, 16] : clampSym(state.symmetry),
+      symmetry: r.anySymmetry ? (r.version === 4 ? [4, 16] : [5, 16]) : clampSym(state.symmetry),
       rounds: [lo, hi],
       diameterCm: maxCm > 0 ? [maxCm * 0.8, maxCm * 1.05] : undefined,
       lacy: state.lacy,
@@ -151,7 +164,8 @@ export function specOf(state: DesignerState, cat?: Catalogue | null): DoilySpec 
       target: state.target,
       terms: state.terms,
       params: paramsOf(state),
-      version: r.version === 3 ? 3 : r.version === 2 ? 2 : 1,
+      version: r.version === 4 ? 4 : r.version === 3 ? 3 : r.version === 2 ? 2 : 1,
+      ...(r.version === 4 && state.mirror !== undefined ? { mirror: state.mirror } : {}),
     });
     return { ...spec, title: state.title || undefined };
   }
@@ -162,6 +176,8 @@ export function specOf(state: DesignerState, cat?: Catalogue | null): DoilySpec 
     style,
     terms: state.terms,
     title: state.title || undefined,
+    ...(state.mirror !== undefined ? { mirror: state.mirror } : {}),
+    ...(state.engine ? { engine: state.engine } : {}),
   };
 }
 
@@ -175,7 +191,7 @@ export function compute(state: DesignerState, cat?: Catalogue | null): { spec: D
 export function shareCode(state: DesignerState, spec: DoilySpec): string {
   const r = state.random;
   return [
-    `seed ${r.seed}${r.version === 3 ? ' (v3)' : r.version === 2 ? ' (v2)' : ''}`, `${spec.symmetry}-fold`, `${spec.rounds.length} rnds`,
+    `seed ${r.seed}${r.version === 4 ? ' (v4)' : r.version === 3 ? ' (v3)' : r.version === 2 ? ' (v2)' : ''}`, `${spec.symmetry}-fold`, `${spec.rounds.length} rnds`,
     `lacy ${Math.round(state.lacy * 100)}%`, state.heights.join('/'),
     state.target.shape !== 'flat' ? state.target.shape : '',
   ].filter(Boolean).join(' · ');
@@ -183,7 +199,9 @@ export function shareCode(state: DesignerState, spec: DoilySpec): string {
 
 /** "Surprise me" result → editable layers (preferences become fixed choices). */
 export function toLayers(spec: DoilySpec): Layer[] {
-  return spec.rounds.map((r) => ({ motif: r.motif, params: { ...(r.prefer ?? {}), ...(r.params ?? {}) } }));
+  // a layer keeps everything but the solver's preferences, which become its starting numbers:
+  // `double` (the repeats double here), `regroup` and anything else the round carries
+  return spec.rounds.map(({ prefer, params, ...rest }) => ({ ...rest, params: { ...(prefer ?? {}), ...(params ?? {}) } }));
 }
 
 /* ------------------------------------------------------------------ layer operations (pure) */
@@ -199,7 +217,7 @@ export function resolveUnlocked(rounds: Layer[]): Layer[] {
   return rounds.map((r) => {
     if (r.locked) return r;
     const color = (r as Layer & { color?: string }).color;
-    return { motif: r.motif, ...(r.double ? { double: true } : {}), ...(color ? { color } : {}) };
+    return { motif: r.motif, ...(r.double ? { double: true } : {}), ...(r.regroup ? { regroup: r.regroup } : {}), ...(color ? { color } : {}) };
   });
 }
 export function moveLayer(rounds: Layer[], i: number, d: number): Layer[] {

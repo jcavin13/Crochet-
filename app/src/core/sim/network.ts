@@ -9,7 +9,7 @@
  * (written by `python -m crolab.export_network`).
  */
 import type { Graph, Node, Pattern } from '../graph';
-import { analyzeFlatness } from '../flatness';
+import { analyzeFlatness, closedLoops, midRingCovers, midRingStalks } from '../flatness';
 import { borderLists } from '../graph/targets';
 import { simConfig as defaultConfig, type ParamSet, type SimConfig } from '../params';
 import { hyp, sq } from './lbfgs';
@@ -148,6 +148,10 @@ export function resolveAnchorParticles(g: Graph, spaceParticle: Map<number, numb
   }
   // N23: only in a C2C piece (the chart's rule) is a turning-chain space a tile, entered from its top
   const tiles = g.spaces.some((sp) => sp.kind !== 'ring' && tchSpace(g, sp.chains)) && !!c2cTilesSim(g);
+  // a loop closed back on its own course and covered there (notation 3.13 N1) is covered from the
+  // slip stitch that closes it, at its last chain: its members spread from there back to its first
+  const covered = new Set<number>();
+  for (const [s, lp] of closedLoops(g)) if (lp.cover.length > 1) covered.add(s);
   const out: number[][] = [];
   for (const nd of g.nodes) {
     const ps: number[] = [];
@@ -172,7 +176,7 @@ export function resolveAnchorParticles(g: Graph, spaceParticle: Map<number, numb
           q = Math.min(Math.max(q, 1), n);
           // N23: a C2C tile's space is its turning chain, entered from its top (the counting chain,
           // where the row arrives): its members spread from there down to the chain it rose from
-          p = tiles && tchSpace(g, chains) ? chains[n - q] : chains[q - 1];
+          p = (tiles && tchSpace(g, chains)) || covered.has(s) ? chains[n - q] : chains[q - 1];
         }
       }
       if (!ps.includes(p)) ps.push(p);
@@ -306,6 +310,14 @@ function geodesicRadii(g: Graph, C: Map<number, number>, h: Float64Array, closed
 
 const wrap = (x: number) => x - Math.floor(x + 0.5);
 
+/** Mid-ring covers and stalks of rounds (not rows: an outline lays those out, outline.ts). */
+export function midRingStanding(g: Graph): Set<number> {
+  const out = new Set<number>();
+  for (const [s, ids] of midRingCovers(g)) if (g.rounds[g.spaces[s].round]?.kind === 'round') for (const v of ids) out.add(v);
+  for (const v of midRingStalks(g)) if (g.rounds[g.nodes[v].round]?.kind === 'round') out.add(v);
+  return out;
+}
+
 class Reference {
   readonly lace = new Set<number>();
   readonly counting: boolean[];
@@ -315,10 +327,14 @@ class Reference {
     const G = cg.group;
     for (const s of g.spaces) if (s.kind === 'chsp') for (const ch of s.chains) this.lace.add(G[ch]);
     this.counting = g.nodes.map(countsAsStitch);
+    // a stitch worked into a mid ring (notation 3.13 N1) stands on its chain (wale h), not on an
+    // annulus round the ring as if the ring were the piece's centre
+    const midGroup = new Set<number>();
+    for (const s of g.spaces) if (s.kind === 'ring' && s.mid && s.chains.length) midGroup.add(G[s.chains[0]]);
     const pairs = new Map<string, [number, number][]>();
     for (let i = 0; i < n; i++) {
       for (const a of anchors[i]) {
-        if (a < n && G[a] !== G[i] && this.counting[i]) {
+        if (a < n && G[a] !== G[i] && this.counting[i] && !midGroup.has(G[a])) {
           const key = `${G[i]},${G[a]}`;
           if (!pairs.has(key)) pairs.set(key, []);
           pairs.get(key)!.push([i, a]);
@@ -476,6 +492,9 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
     if (g.rounds[g.nodes[sp.stem[0]].round]?.kind !== 'round' || !trees.rootOf.some((x, j) => x === r && j !== r)) return;
     for (const v of sp.pos.keys()) standing.add(v);
   });
+  // a ring made in the middle of a round (notation 3.13 N1) stands off the round on its stem, its
+  // cover round it: they take no room on the round's circle (the stalk's feet do)
+  for (const v of midRingStanding(g)) standing.add(v);
   const cg = courseGroups(g, w, wEff, h, cfg, params, standing);
   // N18: a fan on a chain loop — at least FAN_ON_LOOP counting stitches worked into one chain space
   // (the space, or a chain of it) — stands on its chain: wale h
@@ -787,6 +806,19 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
   // stitches, or cut and rejoined). The course springs across that step are slack, as long as the
   // step plus the arm's stem — not a short course pulling the base onto the tip.
   const travel = new Map<number, number>();
+  // the nodes of each mid ring of a round (its chains, cover and stem) and its stem's length
+  const ringOfMid = new Map<number, number>(), ringStem = new Map<number, number>();
+  {
+    const stalks = midRingStalks(g);
+    for (const [sid, cov] of midRingCovers(g)) {
+      const sp = g.spaces[sid];
+      if (g.rounds[sp.round]?.kind !== 'round') continue;
+      for (const v of [...sp.chains, ...cov]) ringOfMid.set(v, sid);
+      let L = 0;
+      for (let v = sp.chains[0] - 1; stalks.has(v); v--) { ringOfMid.set(v, sid); L += w[v]; }
+      ringStem.set(sid, L);
+    }
+  }
   for (let i = 1; i < n; i++) {
     if (g.nodes[i].round === g.nodes[i - 1].round || !counting[i] || !anchors[i].length) continue;
     const a = anchors[i][0];
@@ -796,6 +828,17 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
     for (const v of sp.stem) stem += w[v];
     travel.set(i, stem);
   }
+  // … and likewise a round that starts on a ring made mid-round in the round before (E4c: `ch 1, sc
+  // in 2nd picot of next ring`): up its stem, from the step into the round's first node
+  g.rounds.forEach((R, k) => {
+    if (k === 0 || !(R.first > 0) || R.kind !== 'round') return;
+    let i = R.first;
+    while (i <= R.last && !counting[i]) i++;
+    if (i > R.last || !anchors[i].length) return;
+    const rg = ringOfMid.get(anchors[i][0]);
+    if (rg === undefined || ringOfMid.get(R.first - 1) === rg || travel.has(R.first)) return;
+    travel.set(R.first, ringStem.get(rg) ?? 0);
+  });
   const travelOf = (lo: number, hi: number) => { for (let t = lo + 1; t <= hi; t++) if (travel.has(t)) return t; return -1; };
   if (travel.size) for (let idx = 0; idx < gi.length; idx++) {
     if (gt[idx] !== COURSE && gt[idx] !== BEND_COURSE) continue;
@@ -817,6 +860,11 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
     const cur = best.get(key);
     if (cur === undefined || gk[idx] > gk[cur]) best.set(key, idx);
   }
+  // a mid ring's stem and the chains back from it (E4c) bend stiffly enough to stand straight: their
+  // bend springs push as well as pull (their course springs stay tension-only), so a ring is held out
+  // on both, not left to swing on whichever goes slack
+  const stemOf = new Set<number>();
+  for (const v of midRingStalks(g)) if (g.rounds[g.nodes[v].round]?.kind === 'round') stemOf.add(v);
   const keep = [...best.values()].sort((x, y) => x - y);
   const m = keep.length;
   const I = new Int32Array(m), J = new Int32Array(m), L = new Float64Array(m), K = new Float64Array(m);
@@ -827,7 +875,8 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
     const lo = loopOwner.get(a);
     let col = c2c !== null && tileCol[a] >= 0;
     for (let q = a + 1; col && q <= b; q++) if (q >= n || tileCol[q] !== tileCol[a]) col = false;
-    if ((gt[idx] === COURSE || gt[idx] === BEND_COURSE) && rejoin.size && rejoinIn(a, b)) slack[s] = 1;
+    if (gt[idx] === BEND_COURSE && b - a === 2 && stemOf.has(a + 1)) slack[s] = 0;
+    else if ((gt[idx] === COURSE || gt[idx] === BEND_COURSE) && rejoin.size && rejoinIn(a, b)) slack[s] = 1;
     else if ((gt[idx] === COURSE || gt[idx] === BEND_COURSE) && travel.size && travelOf(a, b) >= 0) slack[s] = 1;
     else if ((gt[idx] === COURSE || gt[idx] === BEND_COURSE) && !(lo !== undefined && lo === loopOwner.get(b)) && !col) {
       for (let q = a; q <= b && q < n; q++) if (chspChain[q]) { slack[s] = 1; break; }

@@ -14,7 +14,7 @@ export {
   glyph, lodGlyph, symbolOf, spikeSymbol, hatchesOf, legendEntries, legendName, sampleGlyph, magicRingGlyph, SYM,
 } from './symbols';
 export type { SymbolOptions, SymbolSet, ScGlyph, Glyph, LegendEntry } from './symbols';
-export { chartToSvg, tierNote, behindDashed, behindLoopPaths, yarnColorsOf, yarnHalos, c2cTileFills, YARN_FALLBACK, DEFAULT_COLORS, BORDER_NOTE, POINTED_NOTE, POINTED_KEY, wedgeNote, roundBandPath, bandPath, edgePath, outlinePath, hullPath, roundEdge } from './svg';
+export { chartToSvg, tierNote, behindDashed, behindLoopPaths, yarnColorsOf, yarnHalos, haloEdge, c2cTileFills, YARN_FALLBACK, DEFAULT_COLORS, BORDER_NOTE, POINTED_NOTE, POINTED_KEY, wedgeNote, roundBandPath, bandPath, edgePath, outlinePath, hullPath, roundEdge } from './svg';
 export { wedgeView, cornerView, symmetryWedge } from './wedge';
 export { chartTiers, tierLevels, tierOfRound, levelBounds } from './tiers';
 export type { ChartTier } from './tiers';
@@ -32,3 +32,4 @@ export {
   assemblyToSvg, assemblyViewBounds, assemblyPoses, pieceFocus, pieceAt, pieceOfChartNode, joinSpots, spotBounds, copiesNote, fitColor, seamKey, pieceBands, insidePolygon,
 } from './assemblyView';
 export type { AssemblyView, AssemblySvgOptions, SeamFit } from './assemblyView';
+export { planClosing, noteLines, NOTE_LH } from './closing';

@@ -15,11 +15,11 @@ function placeUse(it: Place): Use | null {
     case 'next': {
       const n = it.n ?? 1;
       if (it.unit.kind === 'space') return { st: 0, sp: n };
-      if (it.unit.kind === 'ch') return null;
+      if (it.unit.kind === 'ch' || it.unit.kind === 'ring') return null;
       return { st: n, sp: 0 };
     }
     case 'same': case 'first': case 'topOf': case 'ring': return ZERO;
-    case 'each': case 'fromHook': case 'nth': case 'last': return null;
+    case 'each': case 'fromHook': case 'nth': case 'last': case 'picotOf': return null;
     // "between 3rd and 4th sts" uses up the first three (notation.md 3.13)
     case 'between': return { st: it.n, sp: 0 };
   }
@@ -51,7 +51,7 @@ export function consumption(items: Item[], inPlace = false): Use | null {
       case 'stitch': u = stitchUse(it, inPlace); break;
       case 'skip':
         if (it.unit.kind === 'space') u = { st: 0, sp: it.n };
-        else if (it.unit.kind === 'ch') u = null;
+        else if (it.unit.kind === 'ch' || it.unit.kind === 'ring') u = null;
         else u = { st: it.n, sp: 0 };
         break;
       case 'group': {

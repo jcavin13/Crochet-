@@ -24,6 +24,7 @@ import { VINTAGE_MOTIFS, VINTAGE_ORDER as VINTAGE_BASE } from './vintage/layers'
 import { EARLIER_MOTIFS } from './vintage/earlier';
 import { ELEMENT_MOTIFS, ELEMENT_ORDER } from './vintage/elements';
 import { ELEMENT3_MOTIFS, ELEMENT3_ORDER } from './vintage/elements3';
+import { ZONE_MOTIFS } from './mandala/zones';
 
 /** The vintage layers in the order the designer offers them (the 3.13 ones: leaves, layered petals, picot join). */
 export const VINTAGE_ORDER = [...VINTAGE_BASE, 'leaves', 'rose', 'picotjoin', ...ELEMENT_ORDER, ...ELEMENT3_ORDER] as const;
@@ -57,8 +58,11 @@ const centre: Motif = {
       // more than 36 only when asked for exactly (a big chain ring, as Beeton's 44 dc in a ch-22 ring)
       if (S < 4 || (S > 36 && !(ring === 'chain' && 'per' in fixed && 'ringCh' in fixed))) continue;
       const k = num(g.ch, 1);
+      // engine 2: a spoked centre writes the S = n·per spokes it counts; before it, one spoke per
+      // repeat whatever per was solved to (kept for every earlier preset and seed)
+      const spokes = style === 'spoked' && ctx.engine === 2 ? per : 1;
       const ops: Op[] = style === 'spoked'
-        ? [{ k: 'into', place: { to: 'ring' }, items: [st(P(h))] }, { k: 'ch', n: k }]
+        ? Array.from({ length: spokes }, (): Op[] => [{ k: 'into', place: { to: 'ring' }, items: [st(P(h))] }, { k: 'ch', n: k }]).flat()
         : [{ k: 'into', place: { to: 'ring' }, items: [st(P(h), per)] }];
       const T = TEXTBOOK[h] * (style === 'spoked' ? 1 : 1);
       const base = 0.35 * Math.abs(Math.log(S / T)) + (style === 'spoked' ? 0.1 : 0);
@@ -327,13 +331,17 @@ export const MOTIFS: Record<MotifId, Motif> = {
   ...ELEMENT_MOTIFS,
   // design elements, round three (corpus batch 5): popcorn ring, raised clusters, turned ridges, graduated points, shell-tier stars
   ...ELEMENT3_MOTIFS,
+  // the zone grammar of round ornament (mandala/zones.ts): hubs, petal rings, rays, wedges and wings, trellis, bands, stations, ring rounds, flames
+  ...ZONE_MOTIFS,
 };
+/** The zone layers in the order the designers offer them. */
+export const ZONE_ORDER: MotifId[] = ['hub', 'petalring', 'rays', 'wings', 'trellis', 'chequer', 'waveband', 'stations', 'tatring', 'flames'];
 export const MOTIF_ORDER: MotifId[] = [
   'centre', 'solid', 'accent', 'spikes', 'spokes', 'mesh', 'arches', 'clusters', 'puffs', 'vstitch', 'shells', 'petals', 'fans', 'filler', 'picot', 'crab',
 ];
 
 /** Plain info (no functions besides formatters) for the UI. */
 export function motifInfo(id: MotifId): MotifInfo {
-  const { candidates: _c, span: _s, flatEntries: _f, predict: _p, looseOk: _l, judgeStep: _j, ...info } = MOTIFS[id];
+  const { candidates: _c, span: _s, flatEntries: _f, predict: _p, looseOk: _l, judgeStep: _j, sentence: _t, ...info } = MOTIFS[id];
   return info;
 }

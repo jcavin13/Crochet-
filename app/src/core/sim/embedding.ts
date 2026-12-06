@@ -10,8 +10,8 @@
  * Parity with the lab: spec/fixtures/extra/blocking/<name>.blocking.json (embedding within 1e-6,
  * the same pins), checked by blocking.test.ts.
  */
-import type { Graph } from '../graph';
-import { analyzeFlatness } from '../flatness';
+import type { Graph, Space } from '../graph';
+import { analyzeFlatness, midRingCovers } from '../flatness';
 import { simConfig as defaultConfig, type SimConfig } from '../params';
 import { countsAsStitch, roundNodeIds, type Network } from './network';
 import { applyRigid, fitRigid, placeRigid, type Rigid } from './project';
@@ -152,10 +152,15 @@ function circleLayout(net: Network, inc: Uint8Array, P: Float64Array, placed: Ui
   const leafFrame = new Map<number, LeafFrame>();
   const onLeaf = new Set<number>();   // drawn on a leaf (E4b): later rounds stand out from where they are
   const leafy = new Set<number>();    // radial deviation inherited from a leaf
+  // E4c rings made in the middle of a round (notation 3.13 N1): drawn with their round, not as a centre
+  const midRing = new Map<number, Space>();
+  for (const s of g.spaces) if (s.kind === 'ring' && s.mid && s.chains.length) midRing.set(cg.group[s.chains[0]], s);
+  const midOfRound = new Map<number, Space[]>();
+  for (const s of midRing.values()) { if (!midOfRound.has(s.round)) midOfRound.set(s.round, []); midOfRound.get(s.round)!.push(s); }
 
   for (const key of order) {
     const nodes = members.get(key)!.filter((i) => inc[i]);
-    if (!nodes.length || !cg.closed.get(key)) continue;
+    if (!nodes.length || !cg.closed.get(key) || midRing.has(key)) continue;
     const C = cg.C.get(key) ?? 0;
     let R0 = isRound(key) ? rhoL(key) : C / TAU;
     if (isRound(key) && lay.behind[key]) {
@@ -318,6 +323,8 @@ function circleLayout(net: Network, inc: Uint8Array, P: Float64Array, placed: Ui
       const Ri = R.get(i)!;
       P[2 * i] = Ri * Math.cos(th); P[2 * i + 1] = Ri * Math.sin(th); placed[i] = 1;
     }
+    // E4c the round's mid rings, on their stems, their covers round them
+    if (isRound(key)) for (const s of midOfRound.get(key) ?? []) midRingLayout(net, s, nodeset, sigma, R0, wCh, inc, P, placed, dev, onLeaf);
     // E4b stitches worked into a leaf: outside it in the leaf's frame; their chain loops between them
     if (isRound(key) && leaves.spine.size) leafRound(net, leaves, leafFrame, nodes, nodeset, key, R0, sigma, dev, P, placed, wCh, onLeaf);
     // E4 spines and pointed loops of this round
@@ -371,6 +378,104 @@ function circleLayout(net: Network, inc: Uint8Array, P: Float64Array, placed: Ui
         }
       }
     }
+  }
+}
+
+/** E4c: the cover's gap at the ring's base, either side of the stem (radians). */
+const MID_GAP = Math.PI / 12;
+
+/**
+ * E4c (docs/blocking_research.md §15) a ring made in the middle of a round (`Space.mid`, notation
+ * 3.13 N1) is a small closed chain loop on the round's course where its first chain is made, not a
+ * new centre. The plain chains made just before it (its stem) run straight out from the node before
+ * them along the radius through it, each its course rest length; the ring is a circle of its own
+ * course length standing on the stem's end, its first chain there and the others round it in the
+ * round's sense; its cover (the nodes of the round worked round it, `flatness/midring.ts`) stands
+ * round the ring in working order, from beside the stem round the far side and back: a stitch over
+ * the ring chain its leg is in (the stitches on one chain spread along it), its height out from the
+ * ring; a picot half its chains beyond the stitch before it; any other node half that stitch's
+ * height out, midway between its neighbours; none within MID_GAP of the stem. The chains made after
+ * the cover run straight back to the next node of the round. The cover and stalk take no room on
+ * the round's circle (network.ts `midRingStanding`): its foot chains do. Later rounds stand out
+ * from where these nodes are drawn, as from a leaf (E4b).
+ */
+function midRingLayout(net: Network, s: Space, nodeset: Set<number>, sigma: number, R0: number, wCh: number,
+  inc: Uint8Array, P: Float64Array, placed: Uint8Array, dev: Float64Array, onLeaf: Set<number>) {
+  const g = net.graph, cg = net.course!;
+  const ring = new Set<number>();
+  for (const sp of g.spaces) if (sp.kind === 'ring') for (const c of sp.chains) ring.add(c);
+  const plain = (i: number) => i >= 0 && i < g.nodes.length && g.nodes[i].round === s.round && g.nodes[i].type === 'ch' && !g.nodes[i].countsAs && !ring.has(i) && nodeset.has(i);
+  const stem: number[] = [];
+  for (let i = s.chains[0] - 1; plain(i); i--) stem.unshift(i);
+  const foot = stem.length ? stem[0] - 1 : s.chains[0] - 1;
+  const at = (i: number): [number, number] | null => (i >= 0 && placed[i] && !Number.isNaN(P[2 * i]) ? [P[2 * i], P[2 * i + 1]] : null);
+  const A = at(foot) ?? (stem.length ? at(stem[0]) : null);
+  if (!A) return;
+  const rA = Math.hypot(A[0], A[1]);
+  const d: [number, number] = rA > 1e-9 ? [A[0] / rA, A[1] / rA] : [1, 0];
+  const put = (i: number, x: number, y: number) => {
+    P[2 * i] = x; P[2 * i + 1] = y; placed[i] = 1;
+    dev[i] = Math.hypot(x, y) - R0; onLeaf.add(i);
+  };
+  // the stem, out along the radius
+  let cum = 0, prev = foot;
+  for (const c of stem) { cum += courseRest(net, prev, c) ?? wCh; put(c, A[0] + cum * d[0], A[1] + cum * d[1]); prev = c; }
+  cum += stem.length || at(foot) ? (courseRest(net, prev, s.chains[0]) ?? wCh) : 0;
+  const B: [number, number] = [A[0] + cum * d[0], A[1] + cum * d[1]];
+  // the ring standing on it
+  const C = cg.C.get(cg.group[s.chains[0]]) ?? s.chains.length * wCh;
+  const rr = C / TAU;
+  const O: [number, number] = [B[0] + rr * d[0], B[1] + rr * d[1]];
+  const phi0 = Math.atan2(-d[1], -d[0]);
+  s.chains.forEach((c, j) => { if (inc[c]) put(c, O[0] + rr * Math.cos(phi0 + sigma * TAU * j / s.chains.length), O[1] + rr * Math.sin(phi0 + sigma * TAU * j / s.chains.length)); });
+  // its cover round it
+  const cover = (midRingCovers(g).get(s.id) ?? []).filter((i) => inc[i] && nodeset.has(i));
+  // a stitch over the chain it is worked into, the stitches on one chain spread along it; the other
+  // nodes midway between their neighbours (before the first: halfway from the stem; after the last:
+  // halfway to it); none closer to the stem than MID_GAP
+  const idx = new Map<number, number>();
+  s.chains.forEach((c, j) => idx.set(c, j));
+  const on = new Map<number, number[]>();
+  const chainOf = new Map<number, number>();
+  for (const i of cover) {
+    if (!countsAsStitch(g.nodes[i])) continue;
+    const j = net.anchors[i].find((a) => idx.has(a));
+    if (j === undefined) continue;
+    chainOf.set(i, idx.get(j)!);
+    if (!on.has(j)) on.set(j, []);
+    on.get(j)!.push(i);
+  }
+  const m = s.chains.length;
+  const t = new Map<number, number>();
+  for (const [j, ids] of on) ids.forEach((i, k) => t.set(i, (idx.get(j)! + (k + 0.5) / ids.length) / m));
+  const known = cover.filter((i) => t.has(i));
+  for (const i of cover) {
+    if (t.has(i)) continue;
+    const a = [...known].reverse().find((x) => x < i), b = known.find((x) => x > i);
+    t.set(i, a !== undefined && b !== undefined ? 0.5 * (t.get(a)! + t.get(b)!) : a !== undefined ? 0.5 * (t.get(a)! + 1) : b !== undefined ? 0.5 * t.get(b)! : 0.5);
+  }
+  const g0 = MID_GAP / TAU;
+  let hLast = 0;
+  for (const i of cover) {
+    const nd = g.nodes[i];
+    let r: number;
+    if (countsAsStitch(nd)) { hLast = net.height[i]; r = rr + hLast; }
+    else if (nd.type === 'picot') r = rr + hLast + ((nd.chains ?? 3) * wCh) / 2;
+    else r = rr + 0.5 * hLast;
+    const psi = phi0 + sigma * TAU * Math.min(1 - g0, Math.max(g0, t.get(i)!));
+    put(i, O[0] + r * Math.cos(psi), O[1] + r * Math.sin(psi));
+  }
+  // the chains back down to the next node of the round
+  const back: number[] = [];
+  const end = cover.length ? cover[cover.length - 1] : s.chains[s.chains.length - 1];
+  for (let i = end + 1; plain(i); i++) back.push(i);
+  const E = at(end), F = at(back.length ? back[back.length - 1] + 1 : -1);
+  if (back.length && E && F && nodeset.has(back[back.length - 1] + 1)) {
+    const seq = [end, ...back, back[back.length - 1] + 1];
+    const L: number[] = [0];
+    for (let k = 1; k < seq.length; k++) L.push(L[k - 1] + (courseRest(net, seq[k - 1], seq[k]) ?? wCh));
+    const tot = L[L.length - 1] || 1;
+    back.forEach((c, k) => { const t = L[k + 1] / tot; put(c, E[0] + t * (F[0] - E[0]), E[1] + t * (F[1] - E[1])); });
   }
 }
 
@@ -1270,7 +1375,28 @@ export function selectPins(net: Network, emb: Embedding, mode: PinMode = 'auto',
   const relief = (rmax - rmin) / rmax;
   const groups: [number[], number][] = [];
   let repeats = 0, sym = false, useValleys = false, done = false;
-  if (mode === 'every' && relief >= smooth) {
+  if (emb.kind === 'circle' && mode !== 'every') {
+    // an outer round worked only into rings made mid-round (`sc in 2nd picot of next ring`, E4c) is
+    // pinned at those joins, as a frame round at its spine tips: the joins are where a blocker pins
+    // (pulling each ring out on its stem), not the chain bars between them
+    const onRing = new Set<number>();
+    for (const [sid, cov] of midRingCovers(net.graph)) { for (const x of cov) onRing.add(x); for (const x of net.graph.spaces[sid].chains) onRing.add(x); }
+    const st = B.filter((i) => net.graph.nodes[i].type !== 'ch' && net.graph.nodes[i].type !== 'slst');
+    if (onRing.size && st.length >= 3 && st.every((i) => net.anchors[i].some((a) => onRing.has(a)))) {
+      const d = wrapAngle(ang(st[1]) - ang(st[0]));
+      const sgn = d < 0 ? -1 : 1;
+      groups.push([st, sgn]);
+      repeats = st.length; sym = true; done = true;
+      // … and at the rings' other picots, which a blocker pins out round each ring (the k-th picot
+      // of every ring together, when the rings are as many as the joins and alike)
+      const held = new Set(st.flatMap((i) => net.anchors[i]));
+      const per = [...midRingCovers(net.graph).values()].map((cov) => cov.filter((v) => net.graph.nodes[v].type === 'picot' && !held.has(v) && !Number.isNaN(P[2 * v])));
+      if (per.length === st.length && per.every((x) => x.length === per[0].length)) {
+        for (let k = 0; k < per[0].length; k++) groups.push([per.map((x) => x[k]), sgn]);
+      }
+    }
+  }
+  if (done) { /* pinned at the joins */ } else if (mode === 'every' && relief >= smooth) {
     const ks = extrema(rr, eps, true);
     if (ks.length >= 2) { groups.push([ks.map((k) => B[k]), 0]); repeats = ks.length; done = true; }
   } else if (emb.kind === 'circle' && relief >= smooth) {

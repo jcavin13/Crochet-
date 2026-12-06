@@ -203,8 +203,9 @@ describe('polygons from the centre (N10)', () => {
     // (vintage-beeton-doyley-picot-rosette-6, a rosette of ch-11 loops, is a circle to the shared
     // corner detector: core/flatness's polygon.test.ts)
     expect(polys).toEqual(['granny-square-motif.cro', 'hexagon-motif-6.cro']);
+    // (vintage-beeton-clover-border, 2026-12-07: rows since its mid-row rings stand on the row, N8)
     expect(rows.sort()).toEqual([
-      'vintage-clark-popcorn-belt.cro', 'vintage-dillmont-cluster-stitch.cro', 'vintage-kerzman-scallop-edging.cro',
+      'vintage-beeton-clover-border.cro', 'vintage-clark-popcorn-belt.cro', 'vintage-dillmont-cluster-stitch.cro', 'vintage-kerzman-scallop-edging.cro',
       'vintage-kerzman-shell-stitch.cro', 'vintage-kirchmaier-filet-insertion.cro',
     ]);
     expect(lace).toEqual(['vintage-lady-star-5.cro']);

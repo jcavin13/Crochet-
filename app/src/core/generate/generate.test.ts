@@ -204,6 +204,28 @@ describe('every motif on every interface', () => {
   }
 });
 
+describe('spoked centre (engine 2)', () => {
+  const spec = (engine?: 2): DoilySpec => ({
+    symmetry: 3, rounds: [{ motif: 'centre', params: { style: 'spoked', st: 'dc' } }, { motif: 'shells' }], ...(engine ? { engine } : {}),
+  });
+  it('a 3-fold spoked centre writes every spoke it counts and is flat', () => {
+    const r = generateDoily(spec(2), THREAD);
+    expectValid(r, spec(2), 'spoked 3-fold engine 2');
+    const c = r.rounds[0];
+    expect(c.class).toBe('flat');
+    expect(c.stitches).toBeGreaterThan(3);
+    expect(c.stitches % 3).toBe(0);
+    // one spoke per stitch, each followed by its chain space, and the written repeat says so
+    expect(c.spaces).toBe(c.stitches);
+    expect(c.text).toMatch(new RegExp(`x${c.stitches - 1}, join\\. \\(${c.stitches} dc, ${c.stitches} ch-\\d+ sps\\)`));
+    expect(analyzeFlatness(r.pattern!.graph, THREAD).rounds[0].class).toBe('flat');
+  });
+  it('without the flag (every earlier preset and seed) the centre is written as before', () => {
+    const r = generateDoily(spec(), THREAD);
+    expect(r.rounds[0].stitches).toBe(3);
+  });
+});
+
 describe('solver and predictor', () => {
   it('the predictor agrees with analyzeFlatness on the compiled pattern', () => {
     for (let seed = 1; seed <= 30; seed++) {

@@ -194,6 +194,9 @@ export function parse(text: string): ParseResult {
     } else if (h.key === 'shape-from') {
       if (parseShapeFrom(h.value) === undefined) add('error', 'E_SYNTAX', `shape-from must name a round, as in "shape-from: Rnd 4", but found "${h.value}".`, h.span);
       else if (!hasShape) add('warning', 'W_SHAPE', `shape-from says where the polygon starts but there is no "shape:" header — add e.g. "shape: square".`, h.span);
+    } else if (h.key === 'symmetry') {
+      // the symmetry a design declares (notation.md 1): kept in meta.extra, read by the symmetry check
+      if (!/^[CD]\d+\b/.test(h.value.trim())) add('warning', 'W_UNKNOWN_HEADER', `symmetry: must name a group, as in "symmetry: D8" (rotation and mirror) or "symmetry: C8 (rotation only)", but found "${h.value}" — kept in meta.extra.`, h.span);
     } else if (!KNOWN_HEADERS.has(h.key)) {
       add('warning', 'W_UNKNOWN_HEADER',
         `unknown header "${h.key}" — kept in meta.extra. Known headers: ${[...KNOWN_HEADERS].filter((k) => k !== 'notation').join(', ')}.`, h.span);
@@ -861,6 +864,14 @@ class RoundParser {
     } else {
       this.expectWord('"counts as"', 'counts', 'count');
       this.expectWord('"as" after "counts"', 'as');
+      // `(counts as leg)` / `(counts as 1 leg)` / `(counts as first leg)` (N8): a beginning cluster
+      const lg = this.isWord(this.peek(), 'leg') ? 1 : (this.isWord(this.peek(), 'first', 'one') || (this.isInt(this.peek()) && this.peek()!.value === 1)) && this.isWord(this.peek(1), 'leg') ? 2 : 0;
+      if (lg) {
+        this.i += lg;
+        if (!this.isPunct(this.peek(), ')')) this.fail('")" to close "(counts as leg)"');
+        this.i++;
+        return { kind: 'leg' };
+      }
       let first = false;
       if (this.isWord(this.peek(), 'first')) { first = true; this.i++; }
       const st = this.peek();
@@ -1095,6 +1106,11 @@ class RoundParser {
         this.i += k;
         return { kind: 'ringJoin', span: this.spanFrom(start) };
       }
+      // "join in 8th ch from hook to form ring" (N1)
+      if (k && target.place.kind === 'fromHook' && !target.place.skipped) {
+        this.i += k;
+        return { kind: 'ringJoin', fromHook: target.place.ordinal, span: this.spanFrom(start) };
+      }
     }
     return { kind: 'join', target, span: this.spanFrom(start) };
   }
@@ -1272,10 +1288,12 @@ class RoundParser {
     }
     // "sl st in first ch to form ring" / "sl st to form ring" are ring joins (notation.md section 2)
     if (spec.kind === 'basic' && spec.type === 'slst' && count === undefined &&
-        (!target || (target.place.kind === 'first' && target.place.unit.kind === 'ch'))) {
+        (!target || (target.place.kind === 'first' && target.place.unit.kind === 'ch') || (target.place.kind === 'fromHook' && !target.place.skipped && !target.round))) {
       const k = this.ringFormLength();
       if (k) {
         this.i += k;
+        // "sl st in 8th ch from hook to form ring" (N1): a ring of the last 8 chains
+        if (target?.place.kind === 'fromHook') return { kind: 'ringJoin', fromHook: target.place.ordinal, span: this.spanFrom(start) };
         return { kind: 'ringJoin', span: this.spanFrom(start) };
       }
     }
@@ -1404,6 +1422,7 @@ class RoundParser {
     }
     // an earlier round (notation.md 3.13): "… of Rnd 2" / "… 2 rnds below"
     const ref = place.kind === 'fromHook' || place.kind === 'topOf' ? undefined : this.tryRoundRef();
+    if (ref && place.kind === 'picotOf') this.fail(`"," — write the round after the ring or space, as in "2nd picot of next ring of Rnd 2"`);
     if (ref) {
       target.round = ref;
       // "sc in each st of Row 1 across": the extent may follow the round
@@ -1563,6 +1582,33 @@ class RoundParser {
     return inner;
   }
 
+  /**
+   * After `2nd picot` / `last picot` / `first picot`: `of last ring`, `of 2nd last ch-9 sp`, `of next
+   * ring of Rnd 2` (N1) — the picots made on the stitches worked into that ring or space. Consumes it
+   * and returns the place, or undefined (consuming nothing: `3rd picot of it` is a project place).
+   */
+  private tryPicotOf(n: number, fromEnd: boolean, unit: Unit): Place | undefined {
+    if (unit.kind !== 'picot' || !this.isWord(this.peek(), 'of')) return undefined;
+    const a = this.peek(1);
+    const ok = this.isWord(a, 'last', 'first', 'ring', 'next', 'same') || (a?.kind === 'ordinal' && this.isWord(this.peek(2), 'last'));
+    if (!ok) return undefined;
+    this.i++;
+    const inner = this.parsePlace(false);
+    const spaceUnit = (u: Unit) => u.kind === 'space' || u.kind === 'ring';
+    const good = inner.kind === 'ring' ||
+      ((inner.kind === 'last' || inner.kind === 'first' || inner.kind === 'same') && spaceUnit(inner.unit)) ||
+      (inner.kind === 'next' && spaceUnit(inner.unit) && (inner.n ?? 1) === 1);
+    if (!good) this.fail('a ring or chain space after "picot of", as in "sl st in 2nd picot of last ring" or "… of 2nd last ch-9 sp"');
+    const place: Place = { kind: 'picotOf', n, unit, of: inner };
+    if (fromEnd) place.fromEnd = true;
+    const ref = inner.kind === 'last' ? undefined : this.tryRoundRef();
+    if (ref) {
+      if (ref.kind === 'below') this.fail('"of Rnd N" — a picot has nothing below it');
+      place.ofRound = ref;
+    }
+    return place;
+  }
+
   /** set by tryChainOf for the target being parsed: the place is one chain (or each chain) of it */
   private chainOf?: number | 'middle' | 'each';
 
@@ -1576,7 +1622,12 @@ class RoundParser {
       this.fail('a chain space or ring after "middle ch of", as in "sc in middle ch of next ch-5 sp"');
     }
     if (!t) this.fail('where to work, as in "in next st" or "in ring"');
-    if (this.isWord(t, 'ring')) { this.i++; return { kind: 'ring' }; }
+    if (this.isWord(t, 'ring')) {
+      this.i++;
+      // "12 sc in ring just made" (N1): the ring made most recently, as "in ring"
+      if (this.isWord(this.peek(), 'just') && this.isWord(this.peek(1), 'made')) { this.i += 2; return { kind: 'ring', just: true }; }
+      return { kind: 'ring' };
+    }
     if (this.isWord(t, 'same')) {
       this.i++;
       const u = this.tryUnit();
@@ -1599,6 +1650,8 @@ class RoundParser {
       }
       const u = this.tryUnit();
       if (!u) this.fail('"st" (or a stitch name) after "first"');
+      const po = this.tryPicotOf(1, false, u!);
+      if (po) return po;
       return { kind: 'first', unit: u! };
     }
     if (this.isWord(t, 'top')) {
@@ -1650,11 +1703,18 @@ class RoundParser {
         this.i++;
         const u = this.tryUnit();
         if (!u || !lastUnitHere(u)) this.fail(`"st", "picot", "sp" or a stitch name after "${t!.text} last"`);
+        const po = this.tryPicotOf(ord, true, u!);
+        if (po) return po;
         return { kind: 'last', unit: u!, back: ord };
       }
       // "3rd sp of it" (explicit joins, spec/project.md 3)
       const save = this.i;
       const u = this.tryUnit();
+      // "2nd picot of last ring" (N1): a picot made on the stitches worked into that ring or space
+      if (u) {
+        const po = this.tryPicotOf(ord, false, u);
+        if (po) return po;
+      }
       if (u && u.kind !== 'any' && this.isWord(this.peek(), 'of')) return { kind: 'nth', n: ord, unit: u };
       this.i = save;
       this.fail(`"ch from hook" after "${t!.text}"`);
@@ -1663,6 +1723,8 @@ class RoundParser {
       this.i++;
       const u = this.tryUnit();
       if (!u || u.kind === 'any') this.fail('"st", "sp" or "corner" after "last"');
+      const po = this.tryPicotOf(1, true, u!);
+      if (po) return po;
       return { kind: 'last', unit: u! };
     }
     let explicitNext = false;
@@ -1776,6 +1838,8 @@ class RoundParser {
     if (SPACE_WORDS.has(w)) { this.i++; return { kind: 'space', word: w.startsWith('l') ? 'loop' : 'sp' }; }
     // picots as targets (notation.md 3.13): "next picot", "next ch-5 picot", "each picot around"
     if (w === 'picot' || w === 'picots') { this.i++; return { kind: 'picot' }; }
+    // rings made by closing a chain (notation.md 3.13, N1): "next ring of Rnd 2", "last ring"
+    if (w === 'ring' || w === 'rings') { this.i++; return { kind: 'ring' }; }
     if (CH_WORDS.has(w)) {
       const t1 = this.peek(1);
       const t2 = this.peek(2);
@@ -1954,5 +2018,5 @@ function ordinal(n: number): string {
 
 /** Units `last …` takes without "of it" (a picot, chain space or stitch of this round, notation.md 3.13). */
 function lastUnitHere(u: Unit): boolean {
-  return u.kind === 'picot' || u.kind === 'space' || u.kind === 'st' || u.kind === 'stname';
+  return u.kind === 'picot' || u.kind === 'space' || u.kind === 'st' || u.kind === 'stname' || u.kind === 'ring';
 }

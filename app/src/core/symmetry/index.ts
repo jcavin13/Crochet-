@@ -83,11 +83,62 @@ export interface SymmetryReport {
    */
   pieces?: PieceSymmetryEntry[];
   assembly?: AssemblySymmetry;
+  /** The declared group (SymmetryOptions.intended) and how the stitches bear it out. */
+  intended?: IntendedSymmetry;
 }
 
 export interface SymmetryOptions {
   /** Placements of a project's pieces (e.g. the chart's solved ones); default `Piece.place`, else solved from the joins. */
   poses?: Map<number, PiecePose>;
+  /**
+   * The group the design declares (`symmetry: C8 (rotation only, by design)` / `symmetry: D8`, the
+   * pattern's `meta.extra.symmetry`; `declaredSymmetry(meta)`). A declared rotation-only group is the
+   * design's intent, not a defect: the report says so (`intended`) and in its summary.
+   */
+  intended?: string;
+}
+
+/** What the analysis says about a declared group (SymmetryReport.intended). */
+export interface IntendedSymmetry {
+  /** 'C8', 'D8' as declared. */
+  group: string;
+  order: number;
+  mirror: boolean;
+  /**
+   * 'as declared': the stitches have the declared group (a declared C_n with no mirror is the
+   * design, not a defect); 'mirror in the design': declared D_n, the stitches read C_n of the same
+   * order (increases or skips fall to one side within some repeats); 'mirror too': declared C_n,
+   * the stitches are D_n; 'lower order': the stitches repeat fewer times than declared.
+   */
+  status: 'as declared' | 'mirror in the design' | 'mirror too' | 'lower order';
+  message: string;
+}
+
+/** The group a pattern declares in its `symmetry:` header (kept in meta.extra), or undefined. */
+export function declaredSymmetry(meta: { extra?: Record<string, string> } | undefined): string | undefined {
+  const v = meta?.extra?.symmetry?.trim();
+  const m = v ? /^([CD])(\d+)\b/.exec(v) : null;
+  return m ? `${m[1]}${m[2]}` : undefined;
+}
+
+/** Compare a declared group with what the stitches have. */
+export function intendedOf(declared: string, order: number, mirror: boolean): IntendedSymmetry | undefined {
+  const m = /^([CD])(\d+)$/.exec(declared);
+  if (!m) return undefined;
+  const dMirror = m[1] === 'D', n = Number(m[2]);
+  const found = `${mirror ? 'D' : 'C'}${order}`;
+  const base = { group: declared, order: n, mirror: dMirror };
+  if (order % n !== 0) {
+    return { ...base, status: 'lower order', message: `Declared ${declared}, but the stitches repeat ${order} time${order === 1 ? '' : 's'} round (${found}).` };
+  }
+  if (!dMirror && !mirror) {
+    return { ...base, status: 'as declared', message: `Rotation only, as designed (${declared}): the leaning zones turn one way, so there are no mirror axes — intended, not a defect.` };
+  }
+  if (!dMirror && mirror) {
+    return { ...base, status: 'mirror too', message: `Declared rotation only (${declared}); the stitches are mirror-symmetric as well (${found}).` };
+  }
+  if (mirror) return { ...base, status: 'as declared', message: `Mirror-symmetric, as designed (${declared}).` };
+  return { ...base, status: 'mirror in the design', message: `Designed ${declared}: every zone is mirror-symmetric; the stitches read ${found} because increases or skips fall to one side of some repeats (as in any solid circle).` };
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -354,8 +405,12 @@ function describeDiff(seg: Tok[], ref: Tok[], humanSeg: string[], humanRef: stri
 // ---------------------------------------------------------------- main
 
 export function analyzeSymmetry(graph: Graph, opts: SymmetryOptions = {}): SymmetryReport {
-  if (graph.pieces && graph.pieces.length) return analyzeProject(graph, opts);
-  return analyzeSingle(graph);
+  const r = graph.pieces && graph.pieces.length ? analyzeProject(graph, opts) : analyzeSingle(graph);
+  if (!opts.intended || !r.applicable) return r;
+  // a declared group: say how the stitches bear it out, right after the whole-piece line
+  const intended = intendedOf(opts.intended, r.order, r.mirror);
+  if (!intended) return r;
+  return { ...r, intended, summary: [r.summary[0], intended.message, ...r.summary.slice(1)] };
 }
 
 /** A multi-piece pattern: each definition on its own, and the arrangement (assembly.ts). */

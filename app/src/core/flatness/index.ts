@@ -9,6 +9,7 @@ import { cornerGroups, detectPolygon, detectStadiumRectangle, borderCornerGroups
 import { polygonCheck, polygonCornerGrowth, edgeFit, fitRowEnds, ruleText, type EdgeClass, type PolygonInput } from './polygon';
 import { borderListsCached, nodeCounts, anchorId, type Entry } from '../graph/targets';
 import { projectFlatness, type BorderFit, type JoinFit, type PieceFlatness } from './joinfit';
+import { midRingCovers, midRingStalks, midRingStitches } from './midring';
 
 export type ShapeClass = 'flat' | 'cup' | 'ruffle';
 export type RoundClass = ShapeClass | 'n/a';
@@ -22,6 +23,7 @@ export type RoundShape = 'circle' | 'polygon' | 'border' | 'rows';
 export { cornerGroups, detectPolygon, detectStadium, detectStadiumRectangle, borderCornerGroups, shapeVerdict, guidedPolygon } from './corners';
 export type { PolygonInfo, ShapeVerdict, GuidedResult } from './corners';
 export * from './polygon';
+export { closedLoops, midRingCovers, midRingStalks, midRingStitches, type ClosedLoop } from './midring';
 export { JOIN_FIT_OK, JOIN_FIT_EASE, fitVerdict, sideLengthMm } from './joinfit';
 export type { JoinFit, JoinFitVerdict, PieceFlatness, BorderFit, BorderCornerFit, ProjectFlatness } from './joinfit';
 
@@ -137,6 +139,12 @@ export interface RoundFlatness {
   message: string;
   /** v0.4 circle rule detail (circle rounds only) */
   fit?: CircleFit;
+  /**
+   * Rings made in this round (mid rings, notation 3.13 N1), two or more: the edge they need side by
+   * side (n · (R+2)/π cover-stitch widths, mm) and the edge they have where their centres stand
+   * (mm). `crowded`: more than tol over — the round reads as a ruffle.
+   */
+  rings?: { n: number; need: number; have: number; crowded: boolean };
   /** Which rule judged the round (additive; the numeric fields above are relative to that rule's need). */
   shape: RoundShape;
   /** shape 'polygon': the n-gon rule's detail */
@@ -214,7 +222,14 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
   // chain id -> its chsp (only chsp chains are course elements); ring start radius
   const chspOf = new Map<number, number>();
   for (const s of graph.spaces) if (s.kind === 'chsp') for (const c of s.chains) chspOf.set(c, s.id);
-  const firstRing = graph.spaces.find((s) => s.kind === 'ring');
+  // (a ring made in the middle of a round or row, notation 3.13 N1, is not the piece's start)
+  const firstRing = graph.spaces.find((s) => s.kind === 'ring' && !s.mid);
+  // stitches worked into such a ring stand off the course with it, as a point's do (R5): the ring
+  // sits where its first chain is made, out on its stem; they are not on the round's circle
+  const offCourse = midRingStitches(graph);
+  const covers = midRingCovers(graph);
+  // … and so do the chains it stands on (its stem, and the chains back down after its cover)
+  const stalk = midRingStalks(graph);
   const inRound = graph.rounds.some((r) => r.kind === 'round') && !graph.rounds.some((r) => r.kind === 'row');
   // polygons worked from the centre (spec/flatness.md, "Polygons"); borders round rows ("Borders")
   const poly = inRound ? detectPolygon(graph) ?? detectStadiumRectangle(graph) : null;
@@ -305,9 +320,10 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
     };
     const packW = st4.filter(spaceLeg).reduce((a, n) => a + W(n), 0);
     // the round's own chain spaces
-    const own = graph.spaces.filter((s) => s.kind === 'chsp' && s.round === ri && s.chains.length);
-    const Ls = own.map((s) => s.chains.length * wch);
-    const nCh4 = own.reduce((a, s) => a + s.chains.length, 0);
+    const own = graph.spaces.filter((s) => s.kind === 'chsp' && s.round === ri && s.chains.length && !s.chains.every((c) => stalk.has(c)));
+    const onCourse = (s: { chains: number[] }) => s.chains.filter((c) => !stalk.has(c)).length;
+    const Ls = own.map((s) => onCourse(s) * wch);
+    const nCh4 = own.reduce((a, s) => a + onCourse(s), 0);
     // stitches of this round in each chain space of the rounds below (several share one loop)
     const mIn = new Map<number, number>();
     const spOfLeg = (n: Node): number | undefined => {
@@ -493,11 +509,22 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
         spAtPoint.set(s.id, (pointR.get(b)! + pointR.get(f)!) / 2);
       }
     }
+    // (notation 3.13 N1) a ring made in this round stands off it on its stem (the chains made just
+    // before it): its centre that far out from the stitch tops, plus its radius; its cover is round
+    // it, and a later round worked into the cover (`sc in 2nd picot of next ring`) sits out there
+    for (const s of graph.spaces) {
+      if (s.kind !== 'ring' || !s.mid || s.round !== ri || !s.chains.length) continue;
+      let stem = 0;
+      for (let id = s.chains[0] - 1; stalk.has(id); id--) stem++;
+      const rr = (s.chains.length * wch) / TAU;
+      const at = rho + stem * wch + rr;
+      for (const id of covers.get(s.id) ?? []) { pointOf.set(id, s.chains[0]); pointR.set(id, at + rr + heightOf(params, graph.nodes[id])); }
+    }
     if (packW > 0 && c > needMax * (1 + tol) && cMin / needMax - 1 <= tolB) packedTops.add(ri);
     const top = o.Rc;
     const L = own.length ? mean(Ls) : 0;
     const loop = rho + (L > d ? 0.5 * Math.sqrt(L * L - d * d) : 0);
-    for (const s of own) spInfo.set(s.id, { top: rho, L: s.chains.length * wch, d });
+    for (const s of own) spInfo.set(s.id, { top: rho, L: onCourse(s) * wch, d });
     const wBar = st4.length ? sumW / st4.length : wch;
     return { eMin, eMax, e, c, cMin, cMax, wBar, loop, fit: { base, rho, need, needMax, top, kind, packed } as CircleFit };
   }
@@ -517,16 +544,41 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
   // the polygon's own track: apothem handed on, and the previous round's stitch-top apothem
   let aPrev = NaN, aTopPrev = NaN, needPrev = NaN;
 
+  /**
+   * Rings made mid-round standing on round ri, whose stitch tops are at radius `top`: each ring of R
+   * chains, covered, is about (R+2)/π cover-stitch widths across; its centre stands at top + its
+   * stem + half that. n rings fit side by side when the n-gon through their centres has sides at
+   * least that long. Null for fewer than two rings.
+   */
+  function ringCrowding(ri: number, top: number) {
+    const rings = graph.spaces.filter((s) => s.kind === 'ring' && s.mid && s.chains.length && s.round === ri);
+    if (rings.length < 2) return null;
+    const sc = stitchParam(params, 'sc').width;
+    let D = 0, rc = 0, wSum = 0;
+    for (const s of rings) {
+      const cov = (covers.get(s.id) ?? []).map((i) => graph.nodes[i]).filter((n) => stitchCounting(n));
+      const w = cov.length ? mean(cov.map(W)) : sc;
+      const d = ((s.chains.length + 2) / Math.PI) * w;
+      let stem = 0;
+      for (let id = s.chains[0] - 1; id >= 0 && stalk.has(id); id--) stem++;
+      D += d; rc += top + stem * wch + d / 2; wSum += w;
+    }
+    const n = rings.length;
+    D /= n; rc /= n;
+    const need = n * D, have = n * 2 * rc * Math.sin(Math.PI / n);
+    return { n, need, have, ratio: need / have, w: wSum / n };
+  }
+
   for (const round of graph.rounds) {
     const b = borders.get(round.index);
     if (b) { out.push(b); continue; }
     const nodes: Node[] = round.first < 0 ? [] : graph.nodes.slice(round.first, round.last + 1);
-    const st = nodes.filter(stitchCounting);
+    const st = nodes.filter((n) => stitchCounting(n) && !offCourse.has(n.id));
     // A turning chain that counts as X occupies the course like an X (flatness.md).
     const sumW = st.reduce((a, n) => a + stitchParam(params, n.countsAs ?? n.type).width, 0);
     const spaceIds = new Set<number>();
     let nCh = 0;
-    for (const n of nodes) if (n.type === 'ch' && chspOf.has(n.id)) { nCh++; spaceIds.add(chspOf.get(n.id)!); }
+    for (const n of nodes) if (n.type === 'ch' && chspOf.has(n.id) && !stalk.has(n.id)) { nCh++; spaceIds.add(chspOf.get(n.id)!); }
     const base: RoundFlatness = {
       round: round.index, label: round.label, class: 'n/a', eMin: 0, eMax: 0, e: 0, stitchesOff: 0,
       rho: rhoPrev, r: rPrev, g: NaN, cMin: 0, cMax: 0, c: 0, stitchesNominal: 0, slackOnly: false, closing: false, afterBlocking: false, message: `${round.label}: not worked in the round — flatness does not apply.`,
@@ -546,7 +598,11 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
     };
     const rise = riseFor(TAU * rho);
     const wBar = st.length ? sumW / st.length : wch;
-    const decreasing = countPrev >= 0 && round.stitchCount < countPrev;
+    // closing: fewer stitches than the round before. Not for a lace round whose count drops because
+    // it is mostly chain bars (its chains at least as long as its stitches: `sc in picot, ch 9` x6
+    // over 84 sts, clusters joined by ch 4): it is judged by its length like any other round
+    const lace = nCh * wch * nominal >= sumW;
+    const decreasing = countPrev >= 0 && round.stitchCount < countPrev && !lace;
 
     // ---- which rule: the n-gon rule from the polygon's first cornered round on (not for a
     // round 1 worked into a magic ring, which is flat by construction)
@@ -652,6 +708,14 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
       nominalOff = fit.fit.kind === 'points' ? 0 : fit.c < fit.fit.need ? (fit.c - fit.fit.need) / fit.wBar : fit.c > fit.fit.needMax ? (fit.c - fit.fit.needMax) / fit.wBar : 0;
     } else if (eMax < -cupTol) { cls = 'cup'; off = (cMax - need) / wBar; }
     else if (eMin > tolK) { cls = 'ruffle'; off = (cMin - need) / wBar; }
+    // rings made mid-round standing side by side on the round: each takes about its covered
+    // diameter (R+2)/π stitch widths (R its chains); too many to stand side by side crowd and ruffle
+    const crowd = ringCrowding(round.index, fit ? fit.fit.rho : rho);
+    if (crowd && crowd.ratio > 1 + tol) {
+      cls = 'ruffle'; afterBlocking = false;
+      off = (crowd.need - crowd.have) / crowd.w;
+      eMin = Math.max(eMin, crowd.ratio - 1); eMax = Math.max(eMax, eMin);
+    }
     let g: number;
     if (isPoly) {
       const nP = poly!.n;
@@ -690,6 +754,8 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
       message = decreasing
         ? `${round.label} closes the shape (far under flat) — this is a 3D form, not a flat piece.`
         : `${round.label} is far under flat (${pct(eMax)}) — this is a 3D form (tube, cone or deep bowl), not a flat piece.`;
+    } else if (crowd && crowd.ratio > 1 + tol) {
+      message = `${round.label} will ruffle: its ${crowd.n} rings are crowded — side by side they need about ${sts(Math.round(crowd.need / crowd.w))} of edge where they stand, the round has about ${Math.round(crowd.have / crowd.w)} (${pct(crowd.ratio - 1)}); make fewer rings or space them further apart.`;
     } else if (polygon) {
       const nP = polygon.n;
       const q = Math.max(1, Math.round(Math.abs(off) / nP));
@@ -722,6 +788,7 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
       round: round.index, label: round.label, class: cls, eMin, eMax, e, stitchesOff: off, rho, r: rho + rise, g, cMin, cMax, c,
       stitchesNominal: nominalOff, slackOnly, closing, afterBlocking, message, shape: polygon ? 'polygon' : 'circle', ...(polygon ? { polygon } : {}),
       ...(fit ? { fit: fit.fit } : {}),
+      ...(crowd ? { rings: { n: crowd.n, need: crowd.need, have: crowd.have, crowded: crowd.ratio > 1 + tol } } : {}),
     });
     // the v0.4 track: a polygon round hands on the v0.3 radii (polygons do not return to circles)
     if (!fit) outl.set(round.index, { Rc: rho, n: 0, chord: 0, ell: 0, other: TAU * rho });

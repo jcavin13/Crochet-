@@ -62,13 +62,20 @@ export type Unit =
    * A picot of the round worked into (notation.md 3.13): `sc in next picot`, `join to next ch-5
    * picot`, `sc in each picot around`. `chains` set for `ch-N picot`.
    */
-  | { kind: 'picot'; chains?: number };
+  | { kind: 'picot'; chains?: number }
+  /**
+   * A ring made by closing a chain on itself (notation.md 3.13, "Rings made in a round", N1):
+   * `in next ring of Rnd 2`, `sc in last ring`, `in 2nd last ring`, `sk next ring`. (`in ring` alone
+   * is the Place `ring`: the most recent ring.)
+   */
+  | { kind: 'ring' };
 
 /** A note on the chains skipped at the hook end (see Place `fromHook`). */
 export interface SkippedNote { type?: BaseType; space?: boolean; extraCh?: number }
 
 export type Place =
-  | { kind: 'ring' }
+  /** `in ring` — the ring made most recently; `just`: written `ring just made` (printing only) */
+  | { kind: 'ring'; just?: true }
   /**
    * `same st`. `asJoin`: written `same st as join` (or `as sl st`) — at the start of a turned joined
    * round it is the stitch the round below was joined into (notation.md 3.5, M5).
@@ -106,7 +113,14 @@ export type Place =
    * (`n`+1)-th stays next. `form` is how it was written (printing); `same`: `between same st and
    * next st` — the gap after the stitch just used (at the start of a round, the hook's stitch).
    */
-  | { kind: 'between'; n: number; unit: Unit; form: 'next' | 'ord' | 'same' };
+  | { kind: 'between'; n: number; unit: Unit; form: 'next' | 'ord' | 'same' }
+  /**
+   * `2nd picot of last ring`, `last picot of 2nd last ch-9 sp`, `first picot of next ring of Rnd 2`
+   * (notation.md 3.13, N1): the `n`-th picot (from the end when `fromEnd`) made on the stitches
+   * worked into the ring or space `of` names. `unit` is the picot unit (`ch-5 picot`). `ofRound`: the
+   * `of Rnd N` of the inner place.
+   */
+  | { kind: 'picotOf'; n: number; fromEnd?: boolean; unit: Unit; of: Place; ofRound?: RoundRef };
 
 /**
  * Working into a round other than the one just finished (notation.md 3.13):
@@ -185,7 +199,12 @@ export type CountsAs =
    * into by the next row (corner-to-corner tiles, notation.md 3.14).
    */
   | { kind: 'counts'; type: BaseType; extraCh?: number; first?: boolean; space?: boolean }
-  | { kind: 'notCount' };
+  | { kind: 'notCount' }
+  /**
+   * `ch 4 (counts as leg)` (notation.md 3.4, N8): a beginning cluster — the chain is the first leg
+   * of the decrease or cluster made right after it (`ch 4 (counts as leg), tr5tog` = one 6-leg node).
+   */
+  | { kind: 'leg' };
 
 export interface ChainItem {
   kind: 'chain';
@@ -217,8 +236,13 @@ export interface JoinItem {
   span: Span;
 }
 
-/** ch N, join to form ring / form ring / sl st in first ch to form ring */
-export interface RingJoinItem { kind: 'ringJoin'; span: Span }
+/**
+ * ch N, join to form ring / form ring / sl st in first ch to form ring. `fromHook`: `sl st in 8th ch
+ * from hook to form ring` — the ring is the last N chains made (the chains before them stay a chain
+ * of the round); a ring closed this way, or after anything else made in the round, lies on the
+ * round's course (notation.md 3.13, N1).
+ */
+export interface RingJoinItem { kind: 'ringJoin'; fromHook?: number; span: Span }
 /** mr / magic ring / magic circle */
 export interface RingItem { kind: 'ring'; span: Span }
 export interface TurnItem { kind: 'turn'; span: Span }
