@@ -1,0 +1,15 @@
+# Notation 3.15 example (original design, CC0): a small mat whose outer rounds are a lattice of
+# knot stitches (Solomon's knots). A knot stitch is made in the air, like a chain; the next round
+# works into the knots (`sc in next knot`) and fastens them.
+title: Knot lattice mat
+terms: US
+yarn: thread-10
+hook: 1.5mm
+source: original (notation.md 3.15 example)
+license: CC0-1.0
+notation: 2
+
+Rnd 1: ch 6, join to form ring, ch 1, 12 sc in ring, join. (12)
+Rnd 2: ch 1, sc in same st, knot st (8 mm), knot st (8 mm), sk next st, *sc in next st, knot st (8 mm), knot st (8 mm), sk next st* x5, join. (6 sc, 12 knots)
+Rnd 3: ch 1, sc in same st, sc in next knot, knot st (10 mm), sc in next knot, *sc in next sc, sc in next knot, knot st (10 mm), sc in next knot* x5, join. (18 sc, 6 knots)
+Rnd 4: ch 1, sc in same st, sc in next st, ch 3, sc in next knot, ch 3, sc in next st, *sc in next 2 sts, ch 3, sc in next knot, ch 3, sc in next st* x5, join, fasten off. (24 sc, 12 ch-3 sps)

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { analyzeFlatness, midRingStalks } from './index';
+import { analyzeFlatness, detectStadium, detectStadiumRectangle, midRingStalks } from './index';
 import { paramsFor } from '../params';
 import { compilePattern } from '../notation';
 
@@ -132,5 +132,33 @@ describe('slackOnly wording tiers', () => {
     const r4 = analyzeFlatness(pattern!.graph, paramsFor(pattern)).rounds[3];
     expect(r4.slackOnly).toBe(true);
     expect(r4.message).toMatch(/^Rnd 4 lies flat only if its chain loops sag a little \(\+1\d% at nominal loop length\)\.$/);
+  });
+});
+
+describe('ovals (issue F3): worked round both sides of a foundation chain', () => {
+  // A stadium's perimeter is 2·L + 2π·ρ: each round adds 2π·h at the two ends only, exactly what the
+  // circle rule asks of a round whose first round's course is that perimeter (2π·(ρ₁ + Σh) with
+  // 2π·ρ₁ = course of round 1). So an oval is judged by the circle rule, honestly; its round 1 is flat
+  // by construction, as a round into a magic ring is (its ends are half circles of radius h).
+  const oval = [
+    'Foundation: ch 11.',
+    'Rnd 1: sc in 2nd ch from hook, sc in next 8 chs, 3 sc in next ch, working along the other side of the chain, sc in next 8 chs, 2 sc in next ch, join. (22)',
+    'Rnd 2: ch 1, 2 sc in same st, sc in next 8 sts, 2 sc in next st, 2 sc in next st, 2 sc in next st, sc in next 8 sts, 2 sc in next st, 2 sc in next st, join. (28)',
+    'Rnd 3: ch 1, 2 sc in same st, sc in next st, sc in next 8 sts, 2 sc in next st, sc in next st, 2 sc in next st, sc in next st, 2 sc in next st, sc in next st, sc in next 8 sts, 2 sc in next st, sc in next st, 2 sc in next st, sc in next st, join. (34)',
+  ];
+  const run = (lines: string[]) => { const { pattern } = compilePattern(lines.join('\n') + '\n'); return { g: pattern!.graph, rep: analyzeFlatness(pattern!.graph, paramsFor(pattern)) }; };
+  it('six increases a round at the ends (sc): every round flat, each needing 2π·h more than the last', () => {
+    const { g, rep } = run(oval);
+    expect(detectStadium(g)).toBe(true);
+    expect(detectStadiumRectangle(g)).toBeNull();
+    expect(rep.rule.shape).toBe('circle');
+    const rs = rep.rounds.filter((r) => r.class !== 'n/a');
+    expect(rs.map((r) => r.class)).toEqual(['flat', 'flat', 'flat']);
+    for (let i = 1; i < rs.length; i++) expect(rs[i].fit!.need - rs[i - 1].fit!.need).toBeCloseTo(2 * Math.PI * (rs[i].fit!.rho - rs[i - 1].fit!.rho), 6);
+    for (const r of rs) expect(Math.abs(r.e)).toBeLessThan(0.01);
+  });
+  it('no increases cups (a tube), increases all round ruffle', () => {
+    expect(run([...oval, 'Rnd 4: ch 1, sc in each st around, join. (34)', 'Rnd 5: ch 1, sc in each st around, join. (34)']).rep.rounds.slice(-2).map((r) => r.class)).toEqual(['cup', 'cup']);
+    expect(run([...oval.slice(0, 2), 'Rnd 2: ch 1, 2 sc in each st around, join. (44)']).rep.rounds[2].class).toBe('ruffle');
   });
 });

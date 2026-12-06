@@ -81,8 +81,8 @@ worked designs.
 
 ### Status
 
-**51 files from 12 books (1847-1915)** are transcribed (table below): 13 in batch 1, 9 in batch 2,
-7 in batch 3 (2026-12-04, the pieces notation 3.13 unblocked), 5 in batch 4 (2026-12-04, leaves and points finished along the other side of their chain) and 11 in batch 5 (2026-12-05: the corpus's first rows — an edging, a filet insertion, a belt, two stitch samples — a square and a hexagon for joining, a five-point star, an Irish rosette, a ring of interlinked rings, an eleven-point rosette) and 5 in batch 6 (2026-12-05, two new 1915 books: two Rundall medallions of treble clusters and the three crochet pieces of the Priscilla Tatting Book No. 2, the corpus's first closed stuffed shapes) and 1 after batch 6 (2026-12-05, Beeton No. 252, unlocked by rings made mid-row, notation N1), of which 2 are multi-piece **projects** (`corpus/projects/vintage-*.cro`, spec/project.md). The environment still
+**52 files from 12 books (1847-1915)** are transcribed (table below): 13 in batch 1, 9 in batch 2,
+7 in batch 3 (2026-12-04, the pieces notation 3.13 unblocked), 5 in batch 4 (2026-12-04, leaves and points finished along the other side of their chain) and 11 in batch 5 (2026-12-05: the corpus's first rows — an edging, a filet insertion, a belt, two stitch samples — a square and a hexagon for joining, a five-point star, an Irish rosette, a ring of interlinked rings, an eleven-point rosette) and 5 in batch 6 (2026-12-05, two new 1915 books: two Rundall medallions of treble clusters and the three crochet pieces of the Priscilla Tatting Book No. 2, the corpus's first closed stuffed shapes) and 1 after batch 6 (2026-12-05, Beeton No. 252, unlocked by rings made mid-row, notation N1) and 1 in batch 7 (2026-12-06, a Clark button on a padding ring, notation 3.15), of which 2 are multi-piece **projects** (`corpus/projects/vintage-*.cro`, spec/project.md). The environment still
 cannot reach `archive.org` or `gutenberg.org`; on 2026-12-04 the repository owner supplied 15
 Internet Archive scans (PDF with OCR text) directly, and five more for batch 6 (two of them
 Teneriffe books, not crochet; one hairpin book, blocked). **The PDFs themselves are not in this
@@ -155,7 +155,7 @@ These rules are strict; every file is audited against them.
 
 ### Vintage patterns
 
-All 50 compile with 0 errors and 0 warnings (`npx tsx scripts/check.ts`); the 48 single pieces are
+All 52 compile with 0 errors and 0 warnings (`npx tsx scripts/check.ts`); the 50 single pieces are
 included in `src/core/notation/corpus.test.ts`, the 2 projects in the project tests (see
 `corpus/NOTATION_FEEDBACK.md`, batch 2, J5). "Final" is the stitch count of the last round or row (chain spaces and
 picots not counted). Sym. = order of rotational symmetry of the outer rounds (the symmetry
@@ -212,6 +212,7 @@ analysis's group in brackets for batches 5 and 6); pieces worked in rows have no
 | `vintage-priscilla-tatting-ornament.cro` | Figure 29: crocheted ornament for the jabot | Priscilla Tatting No. 2 | 1915 | 9 | 5 | 5 (C5) | the ball with 5 plain rounds | US (translated) | medium |
 | `vintage-priscilla-tatting-butterfly-body.cro` | Figure 115 Butterfly: body in crochet, rounds 1-9 | Priscilla Tatting No. 2 | 1915 | 9 | 12 | 4 (C4) | stuffed head and body divided by a skip decrease round; the "until closed" narrowing stops after its first round (no count printed) | US (translated) | medium |
 | `vintage-beeton-clover-border.cro` | No. 252. Crochet Border, four clover-leaves | Beeton | 1870 | 7 | 19 (+ 12 picots) | rows | treble-pair heading, shells with purls, chain loops closed on themselves mid-row (`ss in 6th ch from hook to form ring`, notation 3.4 N1) worked into by the next row as 13-treble clover-leaves fastened to each other (`ss in 8th last tr`); unturned rows and length editorial | UK | medium |
+| `vintage-clark-button-5.cro` | Buttons, No. 4, rows 1-3 | Clark | 1915 | 3 | 40 | C1 (5 bars; the first is the round's counting chain on the join stitch, as printed) | padding ring (`pr`, notation 3.15), 15 dc, bars worked between stitches (3.13 `between`), 7-dc scallops; the 4th row (opening ch 4 unclear) and the back not transcribed | US (translated) | medium |
 | `projects/vintage-white-tidy-four-squares.cro` | No. 19x. Tidy (border not transcribed) | *Instructions for Crochet Work* | 1888 | 4 x 9 | 4 x 152 + 300 seam sts | assembly D4; each square D1 (the printed ch-5 corner) | **project**: 4 squares, `assembly: grid 2 x 2`, slip-stitch seams; dc square with growing sides, tr groups, dtr fans; `ch 5 (loop)`, arc corners | US | medium |
 | `projects/vintage-priscilla-square-medallion-strip.cro` | Figure 93. Doily: one row of six square medallions | Priscilla C&D | 1915 | 6 x 4 | 6 x 56 + 20 join sl sts | medallion D4 (8 then 4); strip D1 (detected) | **project**: 6 medallions joined in working with explicit joins (`along side … of …`, two per side + both corner loops) | US (translated) | medium |
 

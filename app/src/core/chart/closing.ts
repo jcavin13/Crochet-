@@ -8,7 +8,8 @@
  * reference ring and each decrease round inside the one before, down to the last. The stitches keep
  * their angles (a stitch of the closing half lies at the same clock position as the stitches it is
  * worked into), their stems pointing inwards. A piece that closes and widens again (a head and a
- * body) gets only the note that it is not flat and the chart is schematic.
+ * body) gets the note that it is not flat and the chart is schematic, and a side view beside the
+ * chart: a bar per round as wide as its stitch count, the silhouette of the stuffed piece.
  */
 import type { Graph } from '../graph';
 import type { Bounds, ChartLayout, Pt } from './types';
@@ -90,7 +91,7 @@ export function closingNote(L: ChartLayout, plan: ClosingPlan): string {
     const which = a === b ? `Rnd ${short(a)} closes` : `Rnds ${short(a)}–${short(b)} close`;
     return `Not flat: a closed 3-D piece. ${which} it, drawn on the right from the closing end, inside Rnd ${short(plan.widest)} (dashed).`;
   }
-  return 'Not flat: a closed 3-D piece (it closes and widens again); the chart is schematic — decrease rounds are drawn as rings round the rounds before them.';
+  return 'Not flat: a closed 3-D piece (it closes and widens again); the chart is schematic — decrease rounds are drawn as rings round the rounds before them. Its shape: the side view on the right.';
 }
 
 /** Redraws the closing half as its own disc (when the plan says so) and adds the note. */
@@ -98,11 +99,23 @@ export function applyClosing(out: ChartLayout, g: Graph, plan: ClosingPlan): voi
   const R = out.rounds;
   const W = plan.widest, L = R.length - 1;
   if (!plan.disc) {
-    const b = out.bounds;
+    const b = { ...out.bounds };
+    // the side view: one bar per round as wide as its stitch count, beside the chart
+    const maxC = Math.max(...plan.counts);
+    const n0 = R.length, chartH = b.maxY - b.minY;
+    const h = Math.max(0.3, Math.min(0.62, (chartH - 1.2) / n0));
+    const halfMax = Math.max(1.6, Math.min(3, chartH * 0.22));
+    const cx = b.maxX + 1.4 + halfMax;
+    const y0 = b.minY + Math.max(1.0, (chartH - n0 * h) / 2);
+    const rows = R.map((r, k) => ({ round: k, label: r.short, count: plan.counts[k], y: y0 + k * h, half: Math.max(0.12, (halfMax * plan.counts[k]) / maxC) }));
+    const title = 'Side view: stitches per round';
+    const titleAt = { x: cx - halfMax, y: y0 - 0.5 };
+    // (the round numbers and counts on the right of the bars)
+    b.maxX = cx + halfMax + 2.2;
     const note = closingNote(out, plan);
-    const n = noteLines(note, b.maxX - b.minX).length;
-    out.closed = { note, noteAt: { x: b.minX, y: b.minY - 0.3 - (n - 1) * NOTE_LH } };
-    out.bounds = { ...b, minY: b.minY - 1.3 - (n - 1) * NOTE_LH };
+    const nl = noteLines(note, b.maxX - b.minX).length;
+    out.closed = { note, noteAt: { x: b.minX, y: b.minY - 0.3 - (nl - 1) * NOTE_LH }, profile: { title, titleAt, cx, h, rows } };
+    out.bounds = { ...b, minY: Math.min(b.minY - 1.3 - (nl - 1) * NOTE_LH, titleAt.y - 0.6), maxY: Math.max(b.maxY, y0 + n0 * h + 0.4) };
     return;
   }
   const oldTop = R.map((r) => r.r);

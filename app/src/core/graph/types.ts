@@ -53,6 +53,22 @@ export interface SpaceAnchor { space: number }
 
 export type GroupKind = 'inc' | 'shell' | 'v';
 
+/**
+ * `tag` of a node:
+ *  - 'cluster': a cluster (dcNtog in one place);
+ *  - 'sewn': a sewn seam stitch (whip stitch, mattress; spec/project.md 1, 4), a `slst` node that is
+ *    not crocheted;
+ *  - 'drop' (notation.md 3.15): a drop-loop join, a `slst` node — the working loop taken off the
+ *    hook and pulled through its anchor; no stitch is made (height and yarn about nil);
+ *  - 'knot' (3.15): a knot stitch (Solomon's knot), a `ch` node with no anchor — a loop drawn out to
+ *    `length` mm and locked with an sc in its back strand; it is not part of any chain space and
+ *    does not count as a stitch;
+ *  - 'roll' (3.15): a roll / bullion stitch, an `hdc` node — `wraps` turns of yarn round the hook
+ *    drawn through at once (a consumer that does not know the tag sees an hdc).
+ */
+export type NodeTag = 'cluster' | 'sewn' | 'drop' | 'knot' | 'roll';
+
+
 /** Span in the notation text (1-based; columns in UTF-16 code units; end exclusive). */
 export interface SrcSpan {
   line: number;
@@ -79,7 +95,7 @@ export interface Node {
    * spec/project.md 1, 4) — a `slst` node that is not crocheted, so counts, yarn and charts can
    * tell it apart.
    */
-  tag?: 'cluster' | 'sewn';
+  tag?: NodeTag;
   /**
    * A join-as-you-go slip stitch (spec/project.md 4): what it did to its own round, recorded by the
    * compiler — 'chain': it took the place of a chain of its round (`pieceGraph` turns it back into
@@ -92,6 +108,13 @@ export interface Node {
   loops?: number;
   /** picot: number of chains (default 3). */
   chains?: number;
+  /**
+   * A knot stitch (`tag: 'knot'`, notation.md 3.15): the length of its drawn-out loop in mm, when the
+   * pattern states it. Absent: not stated (a consumer picks a default, about 3 sc heights).
+   */
+  length?: number;
+  /** A roll / bullion stitch (`tag: 'roll'`, notation.md 3.15): the wraps round the hook, when stated. */
+  wraps?: number;
   /** Nodes produced by one compound (inc / shell / V-stitch) share a group id. */
   group?: { kind: GroupKind; id: number };
   /**
@@ -118,6 +141,13 @@ export interface Space {
    * worked into it (`12 sc in ring`) anchor `{space}` in its own round. Absent: a starting ring.
    */
   mid?: true;
+  /**
+   * A padding ring (notation.md 3.15, `pr`): thread wound round a gauge and covered with stitches,
+   * so the ring has a size of its own (a magic ring is drawn up to nothing). Only on `kind: 'ring'`.
+   */
+  padding?: true;
+  /** padding ring: the number of wraps, when the pattern states it */
+  wraps?: number;
 }
 
 export type RoundKind = 'round' | 'row' | 'foundation';
@@ -146,7 +176,14 @@ export interface Round {
   src?: { line: number; endLine?: number };
   /** Index into graph.pieces (spec/project.md 1); absent in a single-piece pattern. */
   piece?: number;
+  /**
+   * A short row (notation.md 3.15): it stopped before the end of the row below (`leave rem sts
+   * unworked`); the stitches it left are worked by a later row that arrives at that end, so anchors
+   * from a later row into the row below this one are expected. Absent = false.
+   */
+  short?: true;
 }
+
 
 /**
  * Declared outline of the piece (`shape:` / `shape-from:` headers, notation.md 3.11), resolved by

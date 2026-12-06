@@ -1384,7 +1384,8 @@ def select_pins(net: Network, emb: Embedding, mode: str = "auto", config: dict |
     Circular pieces whose outermost round has n >= 3 structural repeats (`repeat_structure`, p = L / n
     nodes each) and a relief (r_max - r_min) / r_max >= `smooth_relief` in the reference embedding:
     the *points* are the nodes at the offset j in the repeat with the largest mean distance from the
-    centre over the n repeats, the *valleys* at the offset with the smallest; both are symmetric
+    centre over the n repeats (and at every other offset that is a local maximum within `pin_twin` of
+    it: twin points, as the two picots of a fan), the *valleys* at the offset with the smallest; both are symmetric
     groups (`pin_targets`). Valleys are pinned for mode "valleys", or in "auto" when
     (r_points - r_valleys) / r_points > `deep_relief`. Mode "every": every local radial maximum of
     the boundary (every loop and picot), each where it is.
@@ -1402,6 +1403,7 @@ def select_pins(net: Network, emb: Embedding, mode: str = "auto", config: dict |
     smooth = float(cfg.get("smooth_relief", 0.04))
     deep = float(cfg.get("deep_relief", 0.35))
     bins = int(cfg.get("boundary_bins", 1440))
+    twin = float(cfg.get("pin_twin", 0.02))
     P = emb.P
     cx, cy = emb.centre
     B = boundary_nodes(net, emb, bins) if emb.kind != "circle" else outer_round_nodes(net, emb)
@@ -1438,6 +1440,10 @@ def select_pins(net: Network, emb: Embedding, mode: str = "auto", config: dict |
             d = wrap_angle(math.atan2(P[points[1], 1] - cy, P[points[1], 0] - cx) - math.atan2(P[points[0], 1] - cy, P[points[0], 0] - cx))
             sgn = -1.0 if d < 0 else 1.0
             groups.append((points, sgn))
+            # twin points (2026-12-09): the repeat's other points as far out (within pin_twin) are pinned too
+            for k in _extrema(mean_r, eps, True):
+                if k != jp and mean_r[k] >= mean_r[jp] * (1 - twin):
+                    groups.append(([seq[k + q * p] for q in range(n)], sgn))
             repeats, sym, done = n, True, True
             rp = sum(rad(i) for i in points) / n
             rv = sum(rad(i) for i in valleys) / n

@@ -22,9 +22,11 @@ export interface MotifConstraints {
   /**
    * Sampler version: 1 (default) the original draws, kept so saved seeds give the same motif; 2 can
    * also finish with a crab-stitch edge; 3 adds the round-three elements (a tall-stitch cross start,
-   * turned ridge rounds, mesh borders, popcorn rows, loop-fringe and picot-scallop edges).
+   * turned ridge rounds, mesh borders, popcorn rows, loop-fringe and picot-scallop edges); 4 draws
+   * exactly as 3 and makes the motif with generator 2 (`MotifSpec.gen`: octagon grannies worked like a
+   * real granny, issue M10).
    */
-  version?: 1 | 2 | 3;
+  version?: 1 | 2 | 3 | 4;
 }
 
 const SHAPES: MotifShapeKind[] = ['square', 'square', 'hexagon', 'hexagon', 'triangle', 'octagon', 'circle', 'pentagon'];
@@ -45,7 +47,8 @@ export function randomMotif(seed: number, c: MotifConstraints = {}): MotifSpec {
   const shape = shapes[int(rnd, 0, shapes.length - 1)];
   const n = SIDES_OF[shape];
   const lacy = c.lacy ?? 0.5;
-  const v3 = c.version === 3;
+  const v4 = c.version === 4;
+  const v3 = c.version === 3 || v4;
   const v2 = c.version === 2 || v3;
   const [rLo, rHi] = c.rounds ?? [4, 7];
   const R = Math.max(2, int(rnd, Math.max(2, rLo), Math.max(rLo, rHi)));
@@ -93,7 +96,7 @@ export function randomMotif(seed: number, c: MotifConstraints = {}): MotifSpec {
   const k = Math.min(pal.colors.length, int(rnd, cLo, cHi));
   const plan = pick(rnd, { each: 2, 'centre-rings-edge': 2, random: 1, gradient: 1, single: 0.5 } as Record<ColorPlanKind, number>);
   return {
-    v: 1, shape, repeats: m, layers, lacy, seed, palette: pal.colors.slice(0, k), colorPlan: { kind: plan, seed },
+    v: 1, shape, repeats: m, layers, lacy, seed, palette: pal.colors.slice(0, k), colorPlan: { kind: plan, seed }, ...(v4 ? { gen: 2 as const } : {}),
     ...(c.acrossCm ? { target: { acrossMm: c.acrossCm * 10 } } : {}),
   };
 }

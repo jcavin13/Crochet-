@@ -21,6 +21,7 @@ import { simConfig, stitchParam, type ParamSet } from '../params';
 import type { Pattern } from '../graph';
 import { estimateYarn } from '../yarn';
 import { countAnnotation, picotCount, sectorEntries, writeRound } from './emit';
+import { naturalText } from './natural';
 import { MOTIFS, spaceSlots, type Candidate, type MotifCtx } from './motifs';
 import { predictCandidate, type Hist } from './motifkit';
 import { startState, type FlatState, type Prediction } from './predict';
@@ -461,10 +462,23 @@ export function generateDoily(spec: DoilySpec, params: ParamSet, hooks: WriteHoo
   });
   // notation 2 (notation.md 3.3): the same graph, `next st` after a join read as a crocheter reads it
   const v2 = generatedNotation2([...lines, ...roundLines].join('\n') + '\n');
-  const text = v2.text;
+  let text = v2.text;
   for (let i = 0; i < roundLines.length; i++) roundLines[i] = v2.line(roundLines[i]);
 
-  const compiled = compilePattern(text);
+  let compiled = compilePattern(text);
+  // engine 3: natural notation-2 round starts (natural.ts), kept only when they compile to the same
+  // diagnostics (the structure is the same by construction; generate.test checks it)
+  if ((spec.engine ?? 0) >= 3) {
+    const nat = naturalText(text);
+    if (nat.text !== text) {
+      const c2 = compilePattern(nat.text);
+      const codes = (c: typeof compiled) => c.diagnostics.filter((d) => d.severity !== 'info').map((d) => d.code).join(',');
+      if (c2.pattern && codes(c2) === codes(compiled)) {
+        text = nat.text; compiled = c2;
+        for (let i = 0; i < roundLines.length; i++) roundLines[i] = nat.line(roundLines[i]);
+      }
+    }
+  }
   const diagnostics = compiled.diagnostics
     .filter((d) => d.severity !== 'info')
     .map((d) => ({ severity: d.severity, code: d.code, message: d.message }));

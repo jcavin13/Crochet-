@@ -1,0 +1,13 @@
+# Vintage transcription (public domain). Verbatim source: sources/vintage-clark-button-5.txt
+title: Buttons, No. 4, rows 1-3 (Clark's Crochet Book)
+terms: US
+yarn: not stated
+hook: not stated
+params: thread-10_1.5mm
+source: Mrs. Leroy A. Clark, Clark's Crochet Book, Miller-Clark Designing Company, St. Joseph, Mo., 1915, p. 27, "Buttons" No. 4 (Internet Archive clarkscrochetboo00clar, PDF p. 29)
+license: Public domain (published 1915)
+notes: A crocheted button cover on a padding ring ("Form ring by twisting thread around the finger"), unlocked by the padding ring of notation 3.15 (`pr`; the number of wraps is not printed). Faithful subset: the book's 1st-3rd Rows, the front of the button. Not transcribed: the 4th Row, "Ch4, tr in 4th st of 7tr, ch1, dtr in d of previous row, ch1, tr in 4th st of 7tr and so on around": whether the opening ch 4 stands for a dtr (then no ch 1 follows it, unlike every other pair) or for a tr and ch 1 is not printed (VINTAGE_NOTES, batch 7); the back ("Finish back in any way desired") has no instructions. Terminology (book's "Key to Terms Used in This Book", PDF p. 4): d = double = US sc, tr = treble = US dc; translated to US names. The book's "Row" is a round (each is joined). Choices: (1) 1st Row "15tr in ring, join": no starting chain is printed and none is added; "Pull up loose end and tie" closes the padding ring (a note, not a stitch). (2) 2nd Row: the ch 7 is the first bar (a tr and 4 chain), written `ch 7 (counts as dc, ch 4)`; it stands on the join stitch, the first tr, where the book's gaps imply the gap between the 15th and 1st tr (a counting chain cannot stand in a gap; half a stitch off). The printed gaps count from the 1st tr; in notation 2 the hook sits on that tr, so the first gap "between 3rd and 4th sts" is the 2nd and 3rd stitch after it (`dc between 2nd and 3rd sts`), and each later gap, three stitches on, is `between 3rd and 4th sts` (6th/7th, 9th/10th, 12th/13th as printed). The 13th-15th tr lie under the last ch 4 (`sk next 3 sts`, which the book does not print). (3) 3rd Row "7tr under 4ch, 1d on tr of previous row. Repeat this all around": five times, the last d on the ch 7's bar; the join is supplied. Arithmetic: 15; 5 dc + 5 ch-4 sps; 35 dc + 5 sc. The photograph (p. 27, bottom right) is too small to count the scallops. confidence: medium
+notation: 2
+Rnd 1: pr, 15 dc in ring, join. (15)
+Rnd 2: ch 7 (counts as dc, ch 4), dc between 2nd and 3rd sts, *ch 4, dc between 3rd and 4th sts* x3, ch 4, sk next 3 sts, join. (5 dc, 5 ch-4 sps)
+Rnd 3: *7 dc in next ch-4 sp, sc in next st* x5, join, fasten off. (35 dc, 5 sc)

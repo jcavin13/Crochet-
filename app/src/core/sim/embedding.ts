@@ -465,6 +465,22 @@ function midRingLayout(net: Network, s: Space, nodeset: Set<number>, sigma: numb
     const psi = phi0 + sigma * TAU * Math.min(1 - g0, Math.max(g0, t.get(i)!));
     put(i, O[0] + r * Math.cos(psi), O[1] + r * Math.sin(psi));
   }
+  // (2026-12-09) a picot between two cover stitches stands out from the midpoint of their tops by as
+  // much as its course springs reach (a triangle on their gap), not by half its chains beyond them:
+  // pinned where it is drawn, it holds the ring at its own size
+  cover.forEach((i, q) => {
+    if (g.nodes[i].type !== 'picot' || q === 0 || q + 1 >= cover.length) return;
+    const a = cover[q - 1], b = cover[q + 1], A = at(a), Bq = at(b);
+    if (!A || !Bq || !countsAsStitch(g.nodes[a]) || !countsAsStitch(g.nodes[b])) return;
+    const L = Math.min(courseRest(net, a, i) ?? Infinity, courseRest(net, i, b) ?? Infinity);
+    if (!Number.isFinite(L)) return;
+    const mx = 0.5 * (A[0] + Bq[0]), my = 0.5 * (A[1] + Bq[1]);
+    const half = 0.5 * Math.hypot(Bq[0] - A[0], Bq[1] - A[1]);
+    const ux = mx - O[0], uy = my - O[1], u = Math.hypot(ux, uy);
+    if (u < 1e-9) return;
+    const hgt = Math.sqrt(Math.max(0, L * L - half * half));
+    put(i, mx + (ux / u) * hgt, my + (uy / u) * hgt);
+  });
   // the chains back down to the next node of the round
   const back: number[] = [];
   const end = cover.length ? cover[cover.length - 1] : s.chains[s.chains.length - 1];
@@ -1344,6 +1360,10 @@ export interface BlockingConfig {
   taut_strain: number;
   /** fan contact stiffness, relative to a course spring of the pair's widths (physics.md §7.3) */
   order_stiffness: number;
+  /** ring contact stiffness (N9), relative to a course spring per mm of the pair's mean ring diameter */
+  ring_stiffness: number;
+  /** a repeat's other points within this fraction of its outermost one's radius are pinned too */
+  pin_twin: number;
 }
 
 export function blockingConfig(config: SimConfig = defaultConfig): BlockingConfig {
@@ -1354,6 +1374,7 @@ export function blockingConfig(config: SimConfig = defaultConfig): BlockingConfi
     s_min: b.s_min ?? 0.85, s_max: b.s_max ?? 1.35, compression_tol: b.compression_tol ?? 0.10, t1: b.t1 ?? 0.10, t2: b.t2 ?? 0.20,
     fold_tol: b.fold_tol ?? 0.20, search_steps: b.search_steps ?? 6, gtol: b.gtol ?? 1e-5,
     taut_strain: b.taut_strain ?? 0.02, order_stiffness: b.order_stiffness ?? 10,
+    ring_stiffness: b.ring_stiffness ?? 50, pin_twin: b.pin_twin ?? 0.02,
   };
 }
 
@@ -1385,7 +1406,11 @@ export function selectPins(net: Network, emb: Embedding, mode: PinMode = 'auto',
     if (onRing.size && st.length >= 3 && st.every((i) => net.anchors[i].some((a) => onRing.has(a)))) {
       const d = wrapAngle(ang(st[1]) - ang(st[0]));
       const sgn = d < 0 ? -1 : 1;
-      groups.push([st, sgn]);
+      // (2026-12-09) at the picots the joins are worked into, on the rings themselves: the join
+      // stitches follow on their short wales, and the ring's pins move together (blockflat
+      // ringPinAnchors) — the outer round's circle is drawn beyond the rings, not where they hold it
+      const into = st.map((i) => net.anchors[i].find((a) => onRing.has(a))!);
+      groups.push([into.every((a) => a !== undefined && !Number.isNaN(P[2 * a])) ? into : st, sgn]);
       repeats = st.length; sym = true; done = true;
       // … and at the rings' other picots, which a blocker pins out round each ring (the k-th picot
       // of every ring together, when the rings are as many as the joins and alike)
@@ -1411,6 +1436,11 @@ export function selectPins(net: Network, emb: Embedding, mode: PinMode = 'auto',
       const d = wrapAngle(ang(points[1 % n]) - ang(points[0]));
       const sgn = d < 0 ? -1 : 1;
       groups.push([points, sgn]);
+      // twin points (2026-12-09): the repeat's other points as far out (within pin_twin), as the two
+      // picots of a fan, are pinned too — one of a mirror pair alone pulls the piece lopsided
+      for (const k of extrema(meanR, eps, true).sort((a, b) => a - b)) {
+        if (k !== jp && meanR[k] >= meanR[jp] * (1 - cfg.pin_twin)) groups.push([Array.from({ length: n }, (_, q) => seq[k + q * p]), sgn]);
+      }
       repeats = n; sym = true; done = true;
       const rp = mean(points.map(rad)), rv = mean(valleys.map(rad));
       if (jv !== jp && (mode === 'valleys' || (mode === 'auto' && (rp - rv) / rp > deep && rv >= frontReach(net, emb)))) { useValleys = true; groups.push([valleys, sgn]); }

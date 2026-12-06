@@ -74,11 +74,13 @@
         "loop": {"enum": ["flo", "blo", "fp", "bp"], "description": "Omitted = both loops."},
         "role": {"enum": ["tch"], "description": "tch: chain belonging to a turning chain (not part of the round's course, and not part of a chain space — except a counting turning chain written `(counts as dc, sp)`, whose chains are also a chain space of the round: corner-to-corner tiles, notation.md 3.4)."},
         "countsAs": {"$ref": "#/$defs/stitchType", "description": "On the top chain of a turning chain that counts as a stitch. That chain's `into` holds the base it stands on."},
-        "tag": {"enum": ["cluster", "sewn"], "description": "cluster: a cluster (dcNtog in one place). sewn (spec/project.md): a sewn seam stitch (whip stitch, mattress), stored as a slst node with two anchors."},
+        "tag": {"enum": ["cluster", "sewn", "drop", "knot", "roll"], "description": "cluster: a cluster (dcNtog in one place). sewn (spec/project.md): a sewn seam stitch (whip stitch, mattress), stored as a slst node with two anchors. Optional additions (notation.md 3.15): drop — a drop-loop join, on a slst node (the working loop taken off the hook and pulled through the anchor; no stitch is made: a reader that does not know the tag sees a slip stitch); knot — a knot stitch (Solomon's knot), on a ch node with no anchor, not part of any chain space and not counting (a reader that does not know the tag sees a chain, too short: see `length`); roll — a roll / bullion stitch, on an hdc node (see `wraps`)."},
         "joinAt": {"enum": ["chain", "stitch"], "description": "spec/project.md 4: on a join-as-you-go slip stitch, what it did to its own round — chain: it took the place of a chain (pieceGraph turns it back into that chain); stitch: it was added right after a stitch (pieceGraph drops it)."},
         "legs": {"type": "integer", "minimum": 1, "description": "popcorn: number of dc inside (default 5)."},
         "loops": {"type": "integer", "minimum": 1, "description": "puff: number of loops (default 3)."},
         "chains": {"type": "integer", "minimum": 1, "description": "picot: number of chains (default 3)."},
+        "length": {"type": "number", "exclusiveMinimum": 0, "description": "Optional (notation.md 3.15): a knot stitch (tag knot): the length of the drawn-out loop in mm, when the pattern states it."},
+        "wraps": {"type": "integer", "minimum": 1, "description": "Optional (notation.md 3.15): a roll / bullion stitch (tag roll): the turns of yarn round the hook, when the pattern states them."},
         "group": {
           "type": "object", "required": ["kind", "id"], "additionalProperties": false,
           "properties": {"kind": {"enum": ["inc", "shell", "v"]}, "id": {"type": "integer", "minimum": 0}},
@@ -101,7 +103,10 @@
         "kind": {"enum": ["chsp", "ring"]},
         "round": {"type": "integer", "minimum": 0},
         "chains": {"type": "array", "items": {"type": "integer", "minimum": 0}, "description": "Chain node ids in working order. Empty for a magic ring. Never turning chains, except all the chains of a counting turning chain written `(counts as dc, sp)` (notation.md 3.4), the last of which carries countsAs."},
-        "mid": {"const": true, "description": "A ring (kind ring) closed on the round's own course (notation.md 3.13, N1): made after something else in its round or closed with `sl st in Nth ch from hook to form ring`. It lies along the round like a chain loop closed on itself, not at the centre; stitches worked into it anchor {space} in its own round. Absent: a starting ring."}
+        "mid": {"const": true, "description": "A ring (kind ring) closed on the round's own course (notation.md 3.13, N1): made after something else in its round or closed with `sl st in Nth ch from hook to form ring`. It lies along the round like a chain loop closed on itself, not at the centre; stitches worked into it anchor {space} in its own round. Absent: a starting ring."},
+        "padding": {"const": true, "description": "Optional (notation.md 3.15, `pr`): a padding ring (kind ring, no chains) — thread wound round a gauge and covered with stitches, so the ring keeps a size of its own (a magic ring is drawn up to nothing). Absent: an ordinary ring."},
+        "wraps": {"type": "integer", "minimum": 1, "description": "Optional (notation.md 3.15): a padding ring's number of wraps, when the pattern states it."}
+
       }
     },
     "round": {
@@ -120,7 +125,9 @@
         "stitchCount": {"type": "integer", "minimum": 0, "description": "number of stitch-counting nodes (notation.md 3.8)"},
         "declaredCount": {"type": "integer", "minimum": 0},
         "src": {"type": "object", "required": ["line"], "additionalProperties": false, "properties": {"line": {"type": "integer"}, "endLine": {"type": "integer"}}},
-        "piece": {"type": "integer", "minimum": 0, "description": "Optional (spec/project.md 1): index into graph.pieces."}
+        "piece": {"type": "integer", "minimum": 0, "description": "Optional (spec/project.md 1): index into graph.pieces."},
+        "short": {"const": true, "description": "Optional (notation.md 3.15): a short row — it stopped before the end of the row below (`leave rem sts unworked`); a later row that arrives at that end works the stitches it left, so anchors from that later row into the row below this one are expected. Absent = false."}
+
       }
     },
     "piece": {

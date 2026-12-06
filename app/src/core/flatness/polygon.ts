@@ -155,7 +155,8 @@ export const ROW_END_RULES: RowEndRule[] = [
   { num: 3, den: 4 }, { num: 4, den: 5 }, { num: 5, den: 6 }, { num: 9, den: 10 }, { num: 1, den: 1 }, { num: 4, den: 3 }, { num: 3, den: 2 }, { num: 5, den: 3 }, { num: 2, den: 1 }, { num: 5, den: 2 }, { num: 3, den: 1 },
 ];
 
-export const ruleText = (r: RowEndRule) => (r.den === 1 ? `${r.num} sc per row end` : `${r.num} sc per ${r.den} row ends`);
+/** `st`: the side's stitch (sc, or rsc for a crab-stitch side; default sc). */
+export const ruleText = (r: RowEndRule, st = 'sc') => (r.den === 1 ? `${r.num} ${st} per row end` : `${r.num} ${st} per ${r.den} row ends`);
 
 /** sc per row end that fit a row of height rowH with sc of width w: the closest simple ratio. */
 export function fitRowEnds(rowH: number, w: number): RowEndRule {

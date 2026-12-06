@@ -1,0 +1,15 @@
+# Notation 3.15 example (original design, CC0): a band of rows, then a row worked down one side
+# into the row ends (the side where the yarn is), from the last row to the first.
+title: Band with side edge
+terms: US
+yarn: dk
+hook: 4mm
+source: original (notation.md 3.15 example)
+license: CC0-1.0
+notation: 2
+
+Row 1: ch 8, sc in 2nd ch from hook, sc in each ch across. (7)
+Row 2: ch 1, sc in each st across. (7)
+Row 3: ch 1, sc in each st across. (7)
+Row 4: ch 1, sc in each st across. (7)
+Row 5: ch 1, 2 sc in each row end across, fasten off. (8)

@@ -236,6 +236,8 @@ function ChartViewInner(props: ChartViewProps) {
   const mode: ChartViewMode = !tier && (props.view ?? ownView ?? 'all') === 'arm' && wedge ? 'arm' : 'all';
   const setMode = (v: ChartViewMode) => { if (props.view === undefined) setOwnView(v); props.onViewChange?.(v); };
   const W8 = mode === 'arm' ? wedge : null;
+  // (one repeat of a layered piece, every tier at once: the other repeats left out, not ghosted —
+  // ghosted, every tier's neighbouring petals crossed the wedge, too busy to read on a phone)
   const layout = W8 ? W8.layout : full;
 
   const tierLv = useMemo(() => (tier ? tierLevels(layout, tiers, tier) : null), [tier, tiers, layout]);
@@ -595,6 +597,21 @@ function ChartViewInner(props: ChartViewProps) {
                   </text>
                 </>
               )}
+              {layout.closed.profile && (() => {
+                // a piece that closes and widens again: its side view, a bar per round as wide as its count
+                const pf = layout.closed.profile, right = Math.max(...pf.rows.map((q) => q.half)) + 0.3;
+                return (
+                  <g className="ch-closed__profile" data-profile="1">
+                    <text className="ch-closed__note" x={pf.titleAt.x} y={pf.titleAt.y} fontSize={0.42} fontWeight={600}>{pf.title}</text>
+                    {pf.rows.filter((q) => q.round <= upto).map((q) => (
+                      <g key={q.round}>
+                        <rect className={q.round % 2 ? 'ch-closed__bar is-alt' : 'ch-closed__bar'} x={pf.cx - q.half} y={q.y + 0.04} width={2 * q.half} height={pf.h - 0.08} rx={0.06} />
+                        <text className="ch-closed__note" x={pf.cx + right} y={q.y + pf.h * 0.5 + 0.14} fontSize={0.36}>{`${q.label}: ${q.count}`}</text>
+                      </g>
+                    ))}
+                  </g>
+                );
+              })()}
             </g>
           )}
           {halos.some((h) => h.edge) && (
@@ -625,7 +642,7 @@ function ChartViewInner(props: ChartViewProps) {
                 state={state}
                 cut={state === 'split' ? cut! : -1}
                 level={level}
-                hide0={!!tierLv}
+                hide0={!!tierLv || (!!W8 && tiers.length > 0)}
               />
             );
           })}

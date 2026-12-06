@@ -51,8 +51,13 @@ export type SlstEntry = { kind: 'slst'; node: number } & EntryMarks;
  * 3.13, N1). Only the compiler's lists of such a round have these entries; `Entry` never does.
  */
 export type RingEntry = { kind: 'ring'; space: number } & EntryMarks;
+/**
+ * A knot stitch (`tag: 'knot'`, notation.md 3.15) as a target of a later round that names knots
+ * (`sc in next knot`). Only the compiler's lists of such a round have these entries.
+ */
+export type KnotEntry = { kind: 'knot'; node: number } & EntryMarks;
 /** An entry of any target list the compiler walks. */
-export type TargetEntry = Entry | SlstEntry | RingEntry;
+export type TargetEntry = Entry | SlstEntry | RingEntry | KnotEntry;
 
 /** Does this node count as a stitch (and so is a target for the next round)? (3.3 / 3.8) */
 export function nodeCounts(n: Node): boolean {
@@ -83,11 +88,12 @@ export function buildTargets(nodes: readonly Node[], spaces: readonly Space[], r
  * `buildTargets`, and with `withSlsts` the round's slip stitches worked into the round below as
  * entries too (a round that works into a slip stitch, notation.md 3.13).
  */
-export function buildTargetsWithSlsts(nodes: readonly Node[], spaces: readonly Space[], r: number, first: number, last: number, withPicots: boolean, withSlsts: boolean, withRings = false): TargetEntry[] {
+export function buildTargetsWithSlsts(nodes: readonly Node[], spaces: readonly Space[], r: number, first: number, last: number, withPicots: boolean, withSlsts: boolean, withRings = false, withKnots = false): TargetEntry[] {
   const items: { pos: number; e: TargetEntry }[] = [];
   if (first >= 0) {
     for (let id = first; id <= last; id++) {
       if (nodeCounts(nodes[id])) items.push({ pos: id, e: { kind: 'stitch', node: id } });
+      else if (withKnots && nodes[id].tag === 'knot') items.push({ pos: id, e: { kind: 'knot', node: id } });
       else if (withPicots && nodes[id].type === 'picot') items.push({ pos: id, e: { kind: 'picot', node: id } });
       else if (withSlsts && slstIsTarget(nodes, spaces, nodes[id], r)) items.push({ pos: id, e: { kind: 'slst', node: id } });
     }
@@ -125,9 +131,11 @@ export function entryMatches(e: TargetEntry, unit: Unit, nodes: readonly Node[],
     case 'join':
       return e.kind === 'join';
     case 'all':
-      return e.kind !== 'picot' && e.kind !== 'slst' && e.kind !== 'ring';
+      return e.kind !== 'picot' && e.kind !== 'slst' && e.kind !== 'ring' && e.kind !== 'knot';
     case 'ring':
       return e.kind === 'ring';
+    case 'knot':
+      return e.kind === 'knot';
     case 'picot':
       return e.kind === 'picot' && (unit.chains === undefined || (nodes[e.node].chains ?? 3) === unit.chains);
     case 'stname': {
@@ -137,7 +145,8 @@ export function entryMatches(e: TargetEntry, unit: Unit, nodes: readonly Node[],
       const n = nodes[e.node];
       if (unit.type === 'cl') return n.tag === 'cluster';
       if (n.countsAs === unit.type) return true;
-      return n.type === unit.type && n.tag !== 'cluster';
+      // (a roll stitch is an hdc node, but "next hdc" does not mean it, notation.md 3.15)
+      return n.type === unit.type && n.tag !== 'cluster' && n.tag !== 'roll';
     }
     case 'space':
       if (e.kind !== 'space') return false;
@@ -158,6 +167,7 @@ export function entryAnchor(e: TargetEntry): Anchor {
     case 'picot': return { node: e.node };
     case 'slst': return { node: e.node };
     case 'ring': return { space: e.space };
+    case 'knot': return { node: e.node };
   }
 }
 
@@ -256,7 +266,27 @@ export function perimeterTargets(nodes: readonly Node[], spaces: readonly Space[
 }
 
 /**
- * Target list of round `r` (a border round) with its corners marked: one per corner the round
+ * The row ends of one side of the block of rows ending with row `lastRow` (notation.md 3.15, "Row
+ * ends of one side"): the side the yarn is on at the end of that row — 3.9's first side — from the
+ * last row down to the first row of the block, as `rowEnd` entries (no `side` mark, no corners).
+ */
+export function sideRowEnds(nodes: readonly Node[], rounds: readonly RoundLike[], lastRow: number, from = 0): Entry[] {
+  let firstRow = lastRow;
+  while (firstRow - 1 >= from && rounds[firstRow - 1].kind === 'row') firstRow--;
+
+  const out: Entry[] = [];
+  let flips = 0;
+  for (let k = lastRow; k >= firstRow; k--) {
+    if (k < lastRow && rounds[k + 1].turned) flips++;
+    const ed = edgesOf(nodes, rounds[k]);
+    if (ed) out.push({ kind: 'rowEnd', node: flips % 2 === 0 ? ed.end : ed.start, row: k });
+  }
+  return out;
+}
+
+/**
+ * Target list of round `r` (a border round) with its corners marked
+: one per corner the round
  * worked into (`inputCorners`, the anchors of the corners of the list round r worked).
  */
 export function cornerTargets(nodes: readonly Node[], spaces: readonly Space[], r: number, R: RoundLike, inputCorners: readonly Anchor[], innerKeys?: ReadonlySet<string>, inputList?: readonly Entry[]): Entry[] {
@@ -357,5 +387,8 @@ export function unitNoun(unit: Unit, usName: (t: string) => string): string {
       return unit.chains !== undefined ? `ch-${unit.chains} picot` : 'picot';
     case 'ring':
       return 'ring';
+    case 'knot':
+      return 'knot';
   }
 }
+

@@ -100,6 +100,10 @@ export function roundWords(r: PlannedRound, plan: MotifPlan): string {
   const flat = r.pred.cls === 'flat' ? (r.pred.loose ? ' — flat only with loose loops' : ' — chosen to lie flat') : ` — ${r.pred.cls === 'cup' ? 'cups' : 'ruffles'} (${pct(r.pred.e)})`;
   const total = r.cand.round.stitches;
   // a plain round of an alternate-round corner scheme (octagons): say so in plain words
+  if (r.cand.plainRound && p.corners === 'split') {
+    const half = `${Number(p.half) === 1 ? '' : `${p.half} `}${st}`;
+    return `${p.size ?? 3}-${st} groups${Number(p.between) ? `, ch ${p.between} between` : ''} · small corners (${half}, ch ${p.corner}, ${half}): one group split round the corner chain, so the corner stays a space${per !== undefined ? ` · ${per} sts per side` : ''}${flat}`;
+  }
   if (r.cand.plainRound) {
     return `plain round, no corner increase — ${ALTERNATE_WORDS} on an octagon${per !== undefined ? ` · ${per} sts per side` : ''}${flat}`;
   }

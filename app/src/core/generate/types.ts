@@ -148,6 +148,8 @@ export type MotifId =
   | 'picotarch' | 'fringe' | 'shellloop' | 'wheel' | 'chainmesh' | 'crab'
   // design elements, round three (vintage/elements3.ts): corpus batch 5
   | 'bumps' | 'raised' | 'ridges' | 'gradpoints' | 'startier'
+  // granny corners in rounds (vintage/elements3.ts; White's tidy, 1888)
+  | 'corners'
   // zone grammar (mandala/zones.ts): the zones of traditional round ornament and the dated lace books
   | 'hub' | 'petalring' | 'rays' | 'wings' | 'trellis' | 'chequer' | 'waveband' | 'stations' | 'tatring' | 'flames';
 
@@ -251,6 +253,16 @@ export interface RoundSpec {
   regroup?: number;
 }
 
+/**
+ * Generator fixes a design opts into (DoilySpec.engine); each level includes the ones below it.
+ * 2: a spoked centre writes the `per` spokes per repeat it counts.
+ * 3: increases and skips placed symmetrically within a repeat (a mirror-declared design analyses
+ *    as D_n), round starts written in natural notation-2 wording, and the granny layers.
+ */
+export type Engine = 2 | 3;
+/** The engine level of a spec or context (0: none). */
+export const engineOf = (x: { engine?: Engine } | undefined): number => x?.engine ?? 0;
+
 export interface DoilySpec {
   /** Number of repeats around (3–24). */
   symmetry: number;
@@ -281,7 +293,7 @@ export interface DoilySpec {
    * 2: a spoked centre writes the `per` spokes per repeat it counts (absent: one spoke per repeat,
    * whatever `per` was solved to — kept so every earlier preset and seed is unchanged).
    */
-  engine?: 2;
+  engine?: Engine;
 }
 
 export interface GeneratedRound {

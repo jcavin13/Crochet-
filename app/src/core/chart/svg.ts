@@ -387,6 +387,18 @@ export function chartToSvg(full: ChartLayout, o: SvgOptions = {}): string {
     const cl = layout.closed;
     const lines = noteLines(cl.note, layout.bounds.maxX - layout.bounds.minX);
     out.push(`<text class="lg" data-closed="1" x="${f(cl.noteAt.x)}" y="${f(cl.noteAt.y)}">${lines.map((l, i) => `<tspan x="${f(cl.noteAt.x)}" dy="${i ? NOTE_LH : 0}">${esc(l)}</tspan>`).join('')}</text>`);
+    const pf = cl.profile;
+    if (pf) {
+      // the side view of a piece that closes and widens again: a bar per round, as wide as its count
+      out.push(`<g data-profile="1"><text class="lg" x="${f(pf.titleAt.x)}" y="${f(pf.titleAt.y)}"><tspan font-weight="600">${esc(pf.title)}</tspan></text>`);
+      const right = Math.max(...pf.rows.map((q) => q.half)) + 0.3;
+      for (const q of pf.rows) {
+        if (q.round > upto) continue;
+        out.push(`<rect data-profile-row="${q.round}" x="${f(pf.cx - q.half)}" y="${f(q.y + 0.04)}" width="${f(2 * q.half)}" height="${f(pf.h - 0.08)}" rx="0.06" fill="${q.round % 2 ? C.alt : C.ink}" fill-opacity="0.35" stroke="none"/>`);
+        out.push(`<text class="lg" x="${f(pf.cx + right)}" y="${f(q.y + pf.h * 0.5 + 0.14)}" font-size="0.36">${esc(`${q.label}: ${q.count}`)}</text>`);
+      }
+      out.push(`</g>`);
+    }
     const d = cl.disc;
     if (d && layout.rounds[d.from] && layout.rounds[d.from].index <= upto) {
       out.push(`<path data-closing-ring="${d.widest}" d="${roundBandPath(0, d.r, d.center)}" fill="none" stroke="${C.ink3}" stroke-width="0.05" stroke-dasharray="0.3 0.2"/>`);
@@ -414,12 +426,15 @@ export function chartToSvg(full: ChartLayout, o: SvgOptions = {}): string {
   if (behindLoops) out.push(`<path data-behind="1" d="${behindLoops}" fill="none" stroke="${C.ink3}" stroke-opacity="0.45" stroke-width="0.03" stroke-dasharray="0.1 0.1" stroke-linecap="round"/>`);
   // (a layer behind is drawn first, under the rest)
   const anyBehind = layout.nodes.some((n) => n.behind);
+  // (one repeat of a layered piece, every tier at once — a star of petals in tiers: the other
+  // repeats are left out, not ghosted; ghosted, every tier's neighbouring petals crossed the wedge, too busy to read on a phone)
+  const layeredRepeat = !!W8 && W8.kind !== 'corner' && anyBehind && !tLevel && chartTiers(full).length > 0;
   const order = anyBehind ? [...(showBehind ? layout.nodes.filter((n) => n.behind) : []), ...layout.nodes.filter((n) => !n.behind)] : layout.nodes;
   for (const n of order) {
     if (n.round > upto) continue;
     if (tLevel && !tLevel[n.id]) continue;
     const lvl = Math.min(W8 ? W8.inside[n.id] : 2, tLevel ? (tLevel[n.id] === 1 ? 1 : 2) : 2);
-    if (lvl === 0 && !ghost) continue;
+    if (lvl === 0 && (!ghost || layeredRepeat)) continue;
     const g = glyph(n, o.symbols);
     const alt = !o.mono && n.round % 2 === 1 ? ' alt' : '';
     // a round worked behind (notation.md 3.13): a layer behind — lighter, its stems dashed

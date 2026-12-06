@@ -75,7 +75,7 @@ export function cornerLabel(v: string, st = 'dc'): string {
 }
 
 /** Alternate-round corners (octagons): 'every' round, or a 'plain' round with no corner increase. */
-const CORNERS: ParamDef = { key: 'corners', label: 'Corner scheme', values: ['every', 'plain'], format: (v) => (v === 'plain' ? `plain round (${ALTERNATE_WORDS})` : 'corners increase this round') };
+const CORNERS: ParamDef = { key: 'corners', label: 'Corner scheme', values: ['every', 'plain', 'split'], format: (v) => (v === 'plain' ? `plain round (${ALTERNATE_WORDS})` : v === 'split' ? 'small corner: one group split round the corner chain' : 'corners increase this round') };
 
 const CHSP = ['1-1', '1-2', '1-3', '2-1', '2-2', '2-3', '3-1', '3-2', '3-3', '3-4', '4-2', '4-3', '4-4', '5-2', '5-3', '6-2', '6-3'];
 const STC = ['k3', 'k5', 'k7'];
@@ -205,6 +205,8 @@ export interface Ctx {
   span?: number;
   /** The rounds planned so far, for layers that work into earlier rounds. */
   history?: Hist[];
+  /** Generator version of the spec (MotifSpec.gen; absent = 1). */
+  gen?: number;
 }
 
 export interface Cand {
@@ -841,20 +843,50 @@ function polyCands(ctx: Ctx, items: PolyItem[]): Cand[] {
  * Plain-round versions of a layer's candidates (alternate-round corners, octagons): the corner entry
  * worked like a side entry. One per distinct side program (the corner parameter does not matter).
  */
-function plainItems(kind: LayerKind, ctx: Ctx, items: PolyItem[]): PolyItem[] {
-  if (!LAYERS[kind].alternate || ctx.n !== 8 || ctx.firstPoly) return [];
+function plainItems(kind: LayerKind, ctx: Ctx, items: PolyItem[], fixed: LayerParams = {}): PolyItem[] {
+  // (a generator-2 granny's split corner keeps its corner space, so it may follow the first round too)
+  if (!LAYERS[kind].alternate || ctx.n !== 8 || (ctx.firstPoly && !grannyV2(ctx, kind))) return [];
   const out: PolyItem[] = [];
   const seen = new Set<string>();
   for (const it of items) {
     const { corner: _c, ...rest } = it.params;
-    const key = JSON.stringify(rest);
+    const key = JSON.stringify(grannyV2(ctx, kind) ? it.params : rest);
     if (seen.has(key) || !it.corner) continue;
     seen.add(key);
+    if (grannyV2(ctx, kind)) {
+      out.push(...splitPlainItems(it, rest, fixed));
+      continue;
+    }
     const pc = plainCornerOf(kind, it);
     if (!pc) continue;
     out.push({ ...it, params: { ...rest, corners: 'plain' }, plainCorner: pc, cost: it.cost - cornerCostOf(it.params) + 0.15 });
   }
   return out;
+}
+
+/** Generator 2 (MotifSpec.gen): an octagon's granny rounds worked like a real granny (issue M10). */
+export const grannyV2 = (ctx: Ctx, kind: LayerKind) => (ctx.gen ?? 1) >= 2 && ctx.n === 8 && !ctx.rows && (kind === 'granny' || kind === 'edge-granny');
+
+/**
+ * Plain rounds of a generator-2 granny octagon: the corner stays a space. A plain round adds no group
+ * at the corner; its corner group is one group split round the corner chain — `(dc, ch 2, dc)` for
+ * 2-dc groups, `(dc, ch 2, dc)` or `(2 dc, ch 2, 2 dc)` for 3-dc groups — so the next corner round
+ * finds its corner space and every group goes into a space. (The generator-1 plain round put one
+ * group in the corner space and the next corner round worked its corner into that group's middle
+ * stitch.) A corner on a stitch (a solid or lace round below) gets the same V into the stitch, so
+ * the corner is a space again from here on.
+ */
+function splitPlainItems(it: PolyItem, rest: LayerParams, fixed: LayerParams): PolyItem[] {
+  const size = num(it.params.size, 3);
+  const c = num(it.params.corner, 2);
+  const h = it.main;
+  const halves = 'half' in fixed ? [num(fixed.half, 1)] : Array.from({ length: Math.max(1, Math.ceil(size / 2)) }, (_, k) => k + 1);
+  return halves.map((a) => ({
+    ...it,
+    params: { ...rest, corner: c, half: a, corners: 'split' },
+    plainCorner: () => [st(P_(h), a), { ch: c }, st(P_(h), a)],
+    cost: it.cost - cornerCostOf(it.params) + 0.15 + 0.04 * Math.abs(2 * a - size),
+  }));
 }
 
 const cornerCostOf = (p: LayerParams) => (p.corner !== undefined && /^(k\d|cl-|pc-|\d+-\d+)/.test(String(p.corner)) ? cornerCost(String(p.corner)) : 0);
@@ -920,11 +952,15 @@ export function polygonCandidates(kind: LayerKind, ctx: Ctx, fixed: LayerParams)
         const between = num(g.between, 1);
         const per = num(g.per, 1);
         if (per > 1 && !hasSp && !('per' in fixed)) continue;
+        // generator 2, octagon granny (M10): chains between the groups, so the next round's groups go
+        // into spaces, and no space skipped (a granny works a group into every space) — a cost, not a
+        // rule, so a round that lies flat only without them still has a way
+        const v2 = grannyV2(ctx, kind) ? (between < 1 && kind === 'granny' && !('between' in fixed) ? 2 : 0) + (per > 1 && !('per' in fixed) ? 2 : 0) : 0;
         const cv = kind === 'shape-granny' ? String(g.corner) : `${size}-${num(g.corner, 2)}`;
         items.push({
           params: g, corner: cornerItems(cv, P_(h)), main: h,
           side: anchoredSide(() => [st(P_(h), size)], between, size, between, { fewer: 1, spaceStride: per }),
-          cost: cornerCost(cv) + 0.08 * Math.abs(size - 3) + 0.05 * Math.abs(between - 1) + (h !== 'dc' ? 0.1 : 0),
+          cost: cornerCost(cv) + 0.08 * Math.abs(size - 3) + 0.05 * Math.abs(between - 1) + (h !== 'dc' ? 0.1 : 0) + v2,
         });
         break;
       }
@@ -1118,8 +1154,8 @@ export function polygonCandidates(kind: LayerKind, ctx: Ctx, fixed: LayerParams)
     }
   }
   // octagons: plain rounds too (corners every other round), unless the user pinned a corner group
-  const plain = fixed.corners === 'every' || ('corner' in fixed && fixed.corners !== 'plain') ? [] : plainItems(kind, ctx, items);
-  if (fixed.corners === 'plain') return polyCands(ctx, plain);
+  const plain = fixed.corners === 'every' || ('corner' in fixed && fixed.corners !== 'plain' && fixed.corners !== 'split') ? [] : plainItems(kind, ctx, items, fixed);
+  if (fixed.corners === 'plain' || fixed.corners === 'split') return polyCands(ctx, plain);
   return polyCands(ctx, [...items, ...plain]);
 }
 

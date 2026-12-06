@@ -29,7 +29,7 @@ import { DEFAULT_PALETTE, planColors } from './colors';
 import { type Tok } from './engine';
 import {
   TRAVEL_RETRY,
-  LAYERS, MULTI_ROUND, assignCorners, centreCandidates, centreFits, doilySteps, polygonCandidates, startCandidates, sectorIface, sidesOf, type Cand, type Ctx,
+  LAYERS, MULTI_ROUND, grannyV2, assignCorners, centreCandidates, centreFits, doilySteps, polygonCandidates, startCandidates, sectorIface, sidesOf, type Cand, type Ctx,
 } from './layers';
 import { MOTIFS } from '../generate/motifs';
 import { predictCandidate, type Hist } from '../generate/motifkit';
@@ -266,7 +266,7 @@ export class Planner {
     const shaping = isPolyRound && this.polyFrom < 0 && this.list.length > 0 && !this.list.some((t) => t.corner);
     const prev = shaping ? assignCorners(this.list, this.m, n) : this.list;
     const firstPoly = isPolyRound && (this.polyFrom < 0 || this.polyFrom >= this.rounds.length);
-    const ctx: Ctx = { prev, n: isPolyRound ? n : 0, m: this.m, P: this.P, heights: this.heights, lacy: this.lacy, index: this.rounds.length, prevStage: this.stage, firstPoly };
+    const ctx: Ctx = { prev, n: isPolyRound ? n : 0, m: this.m, P: this.P, heights: this.heights, lacy: this.lacy, index: this.rounds.length, prevStage: this.stage, firstPoly, ...(this.spec.gen ? { gen: this.spec.gen } : {}) };
     if (s?.span) Object.assign(ctx, { step: s.step ?? 0, span: s.span, history: this.history() });
     return { ctx, poly: isPolyRound ? { n, base: isSpaceStart(kind) || undefined } : undefined, shaping };
   }
@@ -282,7 +282,20 @@ export class Planner {
   /** All candidates of a step on the current list, scored. */
   candidates(s: Step): Scored[] {
     const { ctx, poly } = this.context(s.kind, s);
-    return scoreLayer(s.kind, s.params, { ctx, track: this.track, poly, prefer: s.prefer });
+    return scoreLayer(s.kind, s.params, { ctx, track: this.track, poly, prefer: s.prefer ?? this.keepGroups(s.kind, ctx) });
+  }
+
+  /**
+   * Generator 2 granny octagon (M10): a granny keeps its groups round after round — the same stitch
+   * and group size as the granny round below, unless only a change lies flat (a soft preference).
+   */
+  private keepGroups(kind: LayerKind, ctx: Ctx): LayerParams | undefined {
+    if (!grannyV2(ctx, kind)) return undefined;
+    const below = this.rounds[this.rounds.length - 1];
+    if (!below || !['granny', 'granny-start', 'edge-granny', 'shape-granny'].includes(below.kind)) return undefined;
+    const p = below.params;
+    const corner = below.kind === 'granny-start' ? p.ch : below.kind === 'shape-granny' ? undefined : p.corner;
+    return { ...(p.size !== undefined ? { size: p.size } : {}), ...(p.st !== undefined ? { st: p.st } : {}), ...(corner !== undefined ? { corner } : {}) };
   }
 
   /** Place one round (its best candidate, or `pickIndex`-th); false when nothing fits. */
@@ -372,8 +385,28 @@ export class Planner {
 
 /** Plan every round (no compile). `steps` replaces the expanded layer list (target solving). */
 export function planMotif(spec: MotifSpec, P: ParamSet, opts: { steps?: Step[] } = {}): MotifPlan {
-  const pl = new Planner(spec, P);
-  const steps = opts.steps ?? expand(spec, pl.n, pl.warnings);
+  const pl0 = new Planner(spec, P);
+  const steps0 = opts.steps ?? expand(spec, pl0.n, pl0.warnings);
+  // generator 2 granny octagon (M10): the group size is chosen for the whole motif — a granny start
+  // of 3-dc and of 2-dc groups are both planned and the one whose granny rounds keep their groups
+  // (fewest broken preferences, then the better score) is kept
+  const first = steps0[0];
+  if ((spec.gen ?? 1) >= 2 && pl0.n === 8 && first?.kind === 'granny-start' && !('size' in first.params) && steps0.some((s) => s.kind === 'granny' || s.kind === 'edge-granny')) {
+    const plans = [3, 2].map((size) => {
+      const steps = [{ ...first, params: { ...first.params }, prefer: { size } }, ...steps0.slice(1)];
+      const pl = new Planner(spec, P);
+      pl.warnings = [...pl0.warnings];
+      const plan = planSteps(steps, pl);
+      const score = plan.rounds.reduce((a, r) => a + r.score, 0);
+      const flat = plan.rounds.every((r) => r.pred.cls === 'flat' && !r.pred.loose);
+      return { plan, score: score + (flat ? 0 : 100) };
+    });
+    return plans.reduce((a, b) => (b.score < a.score ? b : a)).plan;
+  }
+  return planSteps(steps0, pl0);
+}
+
+function planSteps(steps: Step[], pl: Planner): MotifPlan {
   // a rose / leaf layer that cannot start here is left out whole (its later rounds work into its first)
   let dropped = -2;
   for (const s of steps) {

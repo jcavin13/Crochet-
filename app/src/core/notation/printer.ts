@@ -150,11 +150,19 @@ class Printer {
       case 'skip':
         return `${skipWord(this.terms)} ${it.other ? 'other side of ' : ''}${it.n} ${this.unit(it.unit, it.n)}${it.round?.kind === 'of' ? ` of ${it.round.row ? 'Row' : 'Rnd'} ${it.round.n}` : ''}`;
       case 'join':
+        // a drop-loop join (notation.md 3.15)
+        if (it.drop === 'drop' && it.target) return `drop loop ${this.target(it.target)}`;
+        if (it.drop) return `join with drop loop${it.target ? ` ${this.target(it.target)}` : ''}`;
         return it.target ? `join with ${this.n('slst')} ${this.target(it.target)}` : 'join';
+      case 'leave':
+        // short rows (notation.md 3.15)
+        return `${it.form} ${it.n !== undefined ? it.n : 'rem'} ${this.unit(it.unit, it.n ?? 2)} unworked`;
       case 'ringJoin':
         // "sl st in 8th ch from hook to form ring" (N1): a ring of the last 8 chains
         return it.fromHook !== undefined ? `${this.n('slst')} in ${ordinal(it.fromHook)} ch from hook to form ring` : 'join to form ring';
       case 'ring':
+        // a padding ring (notation.md 3.15)
+        if (it.padding) return `${it.padding.word}${it.padding.wraps !== undefined ? ` (${it.padding.wraps} wraps)` : ''}`;
         return 'mr';
       case 'turn':
         return 'turn';
@@ -211,6 +219,17 @@ class Printer {
         if (s.alias === 'crab st' || s.alias === 'crab stitch') return s.alias;
         if (s.alias === 'reverse') return `reverse ${this.n('sc')}`;
         return this.n('rsc');
+      case 'knot': {
+        // knot stitch / Solomon's knot (notation.md 3.15)
+        const w = s.alias === 'knot stitch' ? 'knot stitch' : s.alias === 'knot' ? 'knot' : s.alias ?? 'knot st';
+        return s.length !== undefined ? `${w} (${s.length} mm)` : w;
+      }
+      case 'roll': {
+        // roll / bullion stitch (notation.md 3.15)
+        const w = s.alias === 'bullion' ? 'bullion st' : 'roll st';
+        if (s.wraps === undefined) return w;
+        return s.form === 'paren' ? `${w} (${s.wraps} wraps)` : `${s.wraps}-wrap ${w}`;
+      }
     }
   }
 
@@ -304,6 +323,8 @@ class Printer {
       }
       case 'ring':
         return pl ? 'rings' : 'ring';
+      case 'knot':
+        return pl ? 'knots' : 'knot';
     }
   }
 
@@ -325,6 +346,9 @@ class Printer {
         return u.chains !== undefined ? `${p.n} ch-${u.chains} sps` : `${p.n} ch-sps`;
       case 'group':
         return `${p.n} ${u.group === 'shell' ? 'shells' : 'v-sts'}`;
+      case 'tagged':
+        return `${p.n} ${u.tag === 'knot' ? (p.n === 1 ? 'knot' : 'knots') : p.n === 1 ? 'roll st' : 'roll sts'}`;
+
       case 'unknown':
         return `${p.n} ${p.text}`;
     }

@@ -26,7 +26,7 @@
  *    then "suppressed": its target/count diagnostics are dropped because they would be cascades.
  */
 import type {
-  AlongItem, BaseType, ChainItem, CountAnn, Extent, GroupItem, Item, JoinItem, PatternAst, Place, RepeatItem,
+  AlongItem, BaseType, ChainItem, CountAnn, Extent, GroupItem, Item, JoinItem, LeaveItem, PatternAst, Place, RepeatItem,
   RoundAst, RoundRef, SkipItem, SkippedNote, Span, StitchItem, StitchSpec, Target, Unit,
 } from '../notation/ast';
 import { compileProject } from '../project/compile';
@@ -34,7 +34,7 @@ import { KNOWN_HEADERS } from '../notation/parser';
 import { parseShape, parseShapeFrom } from '../notation/headers';
 import { nameOf, skipWord, tchHeight } from '../notation/vocab';
 import {
-  anchorId, buildTargetsWithSlsts, cornerTargets, entryAnchor, entryMatches, nodeCounts, perimeterTargets, unitNoun,
+  anchorId, buildTargetsWithSlsts, cornerTargets, entryAnchor, entryMatches, nodeCounts, perimeterTargets, sideRowEnds, unitNoun,
   type Entry as ListEntry, type TargetEntry as Entry,
 } from './targets';
 import type {
@@ -199,6 +199,14 @@ interface RoundState {
   rings?: boolean;
   /** some ring entry was worked into (W_UNWORKED then counts the rings left) */
   workedRing?: boolean;
+  /** the round works into knot stitches: its target lists include them (notation.md 3.15) */
+  knots?: boolean;
+  /** some knot entry was worked into (W_UNWORKED then counts the knots left) */
+  workedKnot?: boolean;
+  /** `leave rem sts unworked` (3.15): a short row; what it leaves is held for a later row */
+  leave?: LeaveItem;
+  /** a row worked along the row ends of one side of the rows below (3.15) */
+  sideRow?: boolean;
   /** `ch 4 (counts as leg)` (N8): the chain's base, the first leg of the decrease or cluster made next */
   pendingLeg?: { base: Anchor; span: Span };
   /**
@@ -352,6 +360,11 @@ class Compiler {
   cornerList = new Map<number, ListEntry[]>();
   /** round indices of rounds that opened with a chain loop (`ch 7 (loop), …`, 3.5): N7 */
   loopOpened = new Set<number>();
+  /**
+   * Short rows (notation.md 3.15): row index → the entries that row left after its cursor (`leave
+   * rem sts unworked`), in its own direction; the row two later goes on into them at its end.
+   */
+  held = new Map<number, Entry[]>();
   cur!: RoundState;
   /** projects: the piece being compiled (undefined: a single-piece pattern) */
   ctx?: PieceContext;
@@ -651,18 +664,26 @@ class Compiler {
     const picots = itemsUsePicots(ast.items);
     const slsts = itemsUseSlsts(ast.items);
     const rings = itemsUseRings(ast.items);
+    const knots = itemsUseKnots(ast.items);
+    // a row after rows that names row ends works along the row ends of one side (3.15)
+    const sideRow = kind === 'row' && prev?.kind === 'row' && !reversed && itemsUseUnit(ast.items, (u) => u?.kind === 'rowEnd');
     if (reversed) turned = true;
     let targets: Entry[];
     if (!prev) {
       targets = this.ctx?.startTargets ? this.ctx.startTargets.slice() : [];
       if (reversed) targets.reverse();
     } else if (perimeter) targets = perimeterTargets(this.nodes, this.spaces, this.rounds, index - 1);
+    else if (sideRow) targets = sideRowEnds(this.nodes, this.rounds, index - 1, this.pieceStart);
     else {
       const corners = this.cornerInput.get(index - 1);
       targets = corners
         ? cornerTargets(this.nodes, this.spaces, index - 1, prev, corners, this.cornerInner.get(index - 1), this.cornerList.get(index - 1))
-        : buildTargetsWithSlsts(this.nodes, this.spaces, index - 1, prev.first, prev.last, picots, slsts, rings);
+        : buildTargetsWithSlsts(this.nodes, this.spaces, index - 1, prev.first, prev.last, picots, slsts, rings, knots);
       if (turned) targets = targets.slice().reverse();
+      // short rows (3.15): a row that arrives at the end where the row two before stopped goes on
+      // into the stitches that row left
+      const held = this.held.get(index - 2);
+      if (held && kind === 'row' && prev.kind === 'row' && turned && prev.turned && index - 2 >= this.pieceStart) targets = targets.concat(held);
     }
     // notation 2 (3.3): after a join the hook sits on the join stitch — the list runs from the
     // stitch after it round to the join stitch itself, last
@@ -694,6 +715,8 @@ class Compiler {
       this.cur.joinLast = true;
     }
     if (rings) this.cur.rings = true;
+    if (knots) this.cur.knots = true;
+    if (sideRow) this.cur.sideRow = true;
     if (this.probe && this.ast.version !== 2 && prev && !perimeter) {
       const j = this.joinEntry(targets, prev);
       if (j >= 0) this.cur.probeJ = j;
@@ -733,6 +756,8 @@ class Compiler {
       this.err('E_SYNTAX', '"(counts as leg)" — the chain is the first leg of a decrease or cluster, but none follows it; write the cluster right after the chain, as in "ch 4 (counts as leg), tr5tog".', this.cur.pendingLeg.span);
     }
     if (this.cur.loopBase) this.loopOpened.add(index);
+    if (this.cur.leave) this.finishShortRow(this.cur.leave, R);
+
 
     // finalize the round record
     const first = this.cur.start;
@@ -826,9 +851,44 @@ class Compiler {
    * consecutive targets used inside this round (at least 3, i.e. two unworked entries under the
    * arc — the old leniency for the usual "…ch 4, join" finish).
    */
+  /**
+   * A short row (notation.md 3.15): `leave rem sts unworked` / `leave 5 sts unworked`. The entries
+   * after the cursor are held for the row that next arrives at this end; a stated number must be
+   * the number of stitches left.
+   */
+  finishShortRow(it: LeaveItem, R: Round): void {
+    const c = this.cur;
+    if (c.unreliable || c.suppress) return;
+    const rest = c.targets.slice(c.cursor);
+    const nSt = rest.filter((e) => e.kind === 'stitch').length;
+    if (nSt === 0) {
+      this.err('E_NO_TARGET', `"${it.form} ${it.n ?? 'rem'} sts unworked" but no stitch of ${c.prevLabel} is left after the last one worked — the row is not short; remove it.`, it.span);
+      return;
+    }
+    if (it.n !== undefined && it.n !== nSt) {
+      this.err('E_COUNT_MISMATCH', `count mismatch — "${it.form} ${it.n} sts unworked" but ${nSt} stitch${nSt === 1 ? '' : 'es'} of ${c.prevLabel} ${nSt === 1 ? 'is' : 'are'} left after the last one worked.`, it.span);
+      return;
+    }
+    this.held.set(c.index, rest);
+    R.short = true;
+  }
+
+  /** `leave rem sts unworked` (3.15): only in a row, once, as the row's last instruction. */
+  compileLeave(it: LeaveItem): void {
+    const c = this.cur;
+    if (c.kind !== 'row') {
+      throw new TargetError('E_SYNTAX', `"${it.form} … unworked" makes a short row, but ${c.label} is worked in the round — short rows are rows (notation.md 3.15); a round that stops early is warned about the stitches it leaves.`, it.span);
+    }
+    if (c.inEarlier || this.injecting) throw new TargetError('E_SYNTAX', `"${it.form} … unworked" cannot stand here.`, it.span);
+    if (c.leave) throw new TargetError('E_SYNTAX', `"${it.form} … unworked" a second time in ${c.label}.`, it.span);
+    c.leave = it;
+  }
+
   checkUnworked(): void {
     const c = this.cur;
     if (c.suppress || c.unreliable) return;
+    // a short row (3.15) holds what it leaves for a later row
+    if (c.leave) return;
     // a round worked only into an earlier round (behind the petals, 3.13) leaves the last one alone
     // (a counting turning chain may stand on its first stitch: "ch 3 (counts as dc), sk next st of Rnd 1, …")
     const onlyBase = c.tchBase !== undefined && c.used.length === 1 && c.used[0] === c.tchBase && c.cursor === c.tchBase + 1;
@@ -839,7 +899,7 @@ class Compiler {
         c.ast.label.span, c.index);
     }
     const rest = c.targets.slice(c.cursor).filter((e) =>
-      e.kind === 'picot' ? !!c.workedPicot : e.kind === 'slst' ? !!c.workedSlst : e.kind === 'ring' ? !!c.workedRing : e.kind !== 'space' || c.workedSpaceLens.has(this.spaces[e.space].chains.length));
+      e.kind === 'picot' ? !!c.workedPicot : e.kind === 'slst' ? !!c.workedSlst : e.kind === 'ring' ? !!c.workedRing : e.kind === 'knot' ? !!c.workedKnot : e.kind !== 'space' || c.workedSpaceLens.has(this.spaces[e.space].chains.length));
     if (rest.length === 0) return;
     // notation 2 (N7): a round that opened with a loop rising from the join stands that loop on the
     // join stitch J, last in the list — J is not unworked
@@ -858,7 +918,7 @@ class Compiler {
     }
     let k = this.nodes.length - 1;
     while (k >= c.start && this.nodes[k].type === 'slst') k--;
-    const endsWithArc = k >= c.start && this.nodes[k].type === 'ch' && this.nodes[k].role !== 'tch';
+    const endsWithArc = k >= c.start && this.nodes[k].type === 'ch' && this.nodes[k].role !== 'tch' && this.nodes[k].tag !== 'knot';
     if (endsWithArc && this.arcCoversTrailing()) return;
     const span = c.ast.label.span;
     if (c.kind === 'row' && rest.every((e) => e.kind === 'stitch' && this.nodes[e.node].countsAs !== undefined)) {
@@ -871,13 +931,17 @@ class Compiler {
     const nPi = rest.filter((e) => e.kind === 'picot').length;
     const nSl = rest.filter((e) => e.kind === 'slst').length;
     const nRi = rest.filter((e) => e.kind === 'ring').length;
-    const nSp = rest.length - nSt - nPi - nSl - nRi;
+    const nKn = rest.filter((e) => e.kind === 'knot').length;
+    const nRe = rest.filter((e) => e.kind === 'rowEnd').length;
+    const nSp = rest.length - nSt - nPi - nSl - nRi - nKn - nRe;
     const parts: string[] = [];
     if (nSt) parts.push(`${nSt} stitch${nSt === 1 ? '' : 'es'}`);
     if (nSp) parts.push(`${nSp} chain space${nSp === 1 ? '' : 's'}`);
     if (nPi) parts.push(`${nPi} picot${nPi === 1 ? '' : 's'}`);
     if (nSl) parts.push(`${nSl} slip stitch${nSl === 1 ? '' : 'es'}`);
     if (nRi) parts.push(`${nRi} ring${nRi === 1 ? '' : 's'}`);
+    if (nKn) parts.push(`${nKn} knot${nKn === 1 ? '' : 's'}`);
+    if (nRe) parts.push(`${nRe} row end${nRe === 1 ? '' : 's'}`);
     const what = parts.join(' and ');
     const verb = rest.length === 1 ? 'is' : 'are';
     const arcNote = endsWithArc ? ' — more than the closing chain arc can span' : '';
@@ -900,6 +964,7 @@ class Compiler {
     add(n('picot'), 'picot', 'picots');
     add(n('slst'), 'slip stitch', 'slip stitches');
     add(n('ring'), 'ring', 'rings');
+    add(n('knot'), 'knot', 'knots');
     return parts.join(' and ');
   }
 
@@ -966,6 +1031,11 @@ class Compiler {
           typedSum += p.n;
           anyTyped = true;
           break;
+        case 'tagged':
+          // `12 knots`, `18 roll sts` (3.15); a roll stitch counts as a stitch, a knot does not
+          actual = nodes.filter((x) => x.tag === u.tag).length;
+          if (u.tag === 'roll') { typedSum += p.n; anyTyped = true; }
+          break;
         case 'spaces':
           // join as you go turned some chains into join slip stitches; the definition was checked on its own
           if (c.planned) continue;
@@ -1031,7 +1101,9 @@ class Compiler {
       throw new TargetError('E_SYNTAX', '"(counts as leg)" — the chain is the first leg of the decrease or cluster made right after it, but something else follows; write the cluster next, as in "ch 4 (counts as leg), tr5tog".', span);
     }
     this.legTaken = false;
-    if (n.type !== 'ch') this.closeRun();
+    // a knot stitch (3.15) is made in the air like a chain, but belongs to no chain run
+    const knot = n.tag === 'knot';
+    if (n.type !== 'ch' || knot) this.closeRun();
     const node = { id: this.nodes.length, round: c.index, ...n, src: toSrc(src) } as Node;
     if (this.pendingColor !== undefined) {
       const key = this.ctx?.colorMap?.[this.pendingColor] ?? this.pendingColor;
@@ -1039,7 +1111,7 @@ class Compiler {
       this.pendingColor = undefined;
     }
     this.nodes.push(node);
-    if (n.type === 'ch') {
+    if (n.type === 'ch' && !knot) {
       if (!c.openRun) {
         c.openRun = {
           nodes: [], round: c.index, closed: false, addressed: false,
@@ -1164,7 +1236,13 @@ class Compiler {
       case 'ring': {
         this.closeRun();
         const id = this.spaces.length;
-        this.spaces.push({ id, kind: 'ring', round: this.cur.index, chains: [] });
+        const sp: Space = { id, kind: 'ring', round: this.cur.index, chains: [] };
+        // a padding ring (3.15): wound thread, a ring with a size of its own
+        if (it.padding) {
+          sp.padding = true;
+          if (it.padding.wraps !== undefined) sp.wraps = it.padding.wraps;
+        }
+        this.spaces.push(sp);
         this.lastRing = id;
         this.cur.ringThisRound = id;
         return;
@@ -1179,6 +1257,7 @@ class Compiler {
       case 'color':
         this.pendingColor = it.key;
         return;
+      case 'leave': return this.compileLeave(it);
       case 'group': return this.compileGroup(it, slot);
       case 'repeat': return this.compileRepeat(it, slot);
     }
@@ -1345,7 +1424,8 @@ class Compiler {
       return new TargetError('E_NO_SPACE',
         c.prevLabel ? `needs a ${what} to work into but ${c.prevLabel} ${none}.` : `needs a ${what} to work into but there is no previous round.`, span);
     }
-    const what = u.kind === 'stname' ? this.noun(u) : 'stitch';
+    const what = u.kind === 'stname' || u.kind === 'knot' ? this.noun(u) : 'stitch';
+
     if (!c.prevLabel) {
       return new TargetError('E_NO_TARGET',
         `needs a ${what} to work into but there is no previous round — start with "mr", "ch N, join to form ring" or a foundation chain.`, span);
@@ -1389,6 +1469,7 @@ class Compiler {
         if (e.kind === 'picot') c.workedPicot = true;
         if (e.kind === 'slst') c.workedSlst = true;
         if (e.kind === 'ring') c.workedRing = true;
+        if (e.kind === 'knot') c.workedKnot = true;
         // back on the target list: a chain spine left earlier is not continued any more (3.13)
         c.chainStack = undefined;
         const a: Anchor = entryAnchor(e);
@@ -1755,7 +1836,7 @@ class Compiler {
       let run: number[] | undefined;
       for (let id = R.first; id >= 0 && id <= R.last; id++) {
         const n = this.nodes[id];
-        const plain = n.type === 'ch' && !n.role && n.countsAs === undefined && !inSpace.has(id);
+        const plain = n.type === 'ch' && !n.role && n.countsAs === undefined && !inSpace.has(id) && n.tag !== 'knot';
         if (plain) {
           if (!run) runs.push((run = []));
           run.push(id);
@@ -1876,7 +1957,7 @@ class Compiler {
     let k = c.earlier.get(idx);
     if (!k) {
       const R = this.rounds[idx];
-      const list = buildTargetsWithSlsts(this.nodes, this.spaces, idx, R.first, R.last, !!c.picots, !!c.slsts, !!c.rings);
+      const list = buildTargetsWithSlsts(this.nodes, this.spaces, idx, R.first, R.last, !!c.picots, !!c.slsts, !!c.rings, !!c.knots);
       // walked in this round's direction: reversed after an odd number of turns since that round
       let flips = c.turned ? 1 : 0;
       for (let r = idx + 1; r < c.index; r++) if (this.rounds[r].turned) flips++;
@@ -2124,6 +2205,15 @@ class Compiler {
         for (let k = 0; k < (it.count ?? 1); k++) this.pushNode({ type: 'picot', into: [], chains: spec.chains }, it.span);
         continue;
       }
+      if (spec.kind === 'knot') {
+        // a knot stitch (3.15): a `ch` node tagged knot, no anchor
+        for (let k = 0; k < (it.count ?? 1); k++) {
+          const n: Omit<Node, 'id' | 'round'> = { type: 'ch', into: [], tag: 'knot' };
+          if (spec.length !== undefined) n.length = spec.length;
+          this.pushNode(n, it.span);
+        }
+        continue;
+      }
       if (spec.kind === 'tog') {
         this.compileTog(it, spec, slot, loop);
         continue;
@@ -2295,8 +2385,13 @@ class Compiler {
       case 'rsc':
         base('rsc');
         return;
+      case 'roll':
+        // a roll / bullion stitch (3.15): an hdc node tagged roll
+        base('hdc', spec.wraps !== undefined ? { tag: 'roll', wraps: spec.wraps } : { tag: 'roll' });
+        return;
       case 'picot':
       case 'tog':
+      case 'knot':
         return; // handled by the caller
     }
   }
@@ -2451,7 +2546,8 @@ class Compiler {
     } else {
       a = this.first({ kind: 'st' }, it.span);
     }
-    this.pushNode({ type: 'slst', into: [a] }, it.span);
+    // a drop-loop join (3.15): the loop pulled through, tagged on the slip-stitch node
+    this.pushNode(it.drop ? { type: 'slst', into: [a], tag: 'drop' } : { type: 'slst', into: [a] }, it.span);
   }
 
   compileRingJoin(span: Span, fromHook?: number): void {
@@ -2791,6 +2887,11 @@ function itemsUseRings(items: Item[]): boolean {
   return walk(items);
 }
 
+/** Does any item work into (or skip) a knot stitch (`sc in next knot`, 3.15)? Then knots are entries too. */
+function itemsUseKnots(items: Item[]): boolean {
+  return itemsUseUnit(items, (u) => u?.kind === 'knot');
+}
+
 function itemsUseSlsts(items: Item[]): boolean {
   return itemsUseUnit(items, (u) => u?.kind === 'stname' && u.type === 'slst');
 }
@@ -2831,7 +2932,10 @@ export function canonicalNode(n: Node): Node {
   if (n.legs !== undefined) o.legs = n.legs;
   if (n.loops !== undefined) o.loops = n.loops;
   if (n.chains !== undefined) o.chains = n.chains;
+  if (n.length !== undefined) o.length = n.length;
+  if (n.wraps !== undefined) o.wraps = n.wraps;
   if (n.group !== undefined) o.group = n.group;
+
   if (n.color !== undefined) o.color = n.color;
   if (n.src !== undefined) o.src = n.src;
   return o;

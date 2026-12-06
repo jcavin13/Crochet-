@@ -1,0 +1,14 @@
+# Notation 3.15 example (original design, CC0): a wheel started on a padding ring (thread wound
+# round a finger and covered with stitches), with a round of roll (bullion) stitches; the number of
+# wraps sets each roll's length.
+title: Roll stitch wheel
+terms: US
+yarn: thread-10
+hook: 1.5mm
+source: original (notation.md 3.15 example)
+license: CC0-1.0
+notation: 2
+
+Rnd 1: pr (15 wraps), ch 1, 16 sc in ring, join. (16)
+Rnd 2: *8-wrap roll st in next st, ch 2, sk next st* x8, join. (8 roll sts, 8 ch-2 sps)
+Rnd 3: ch 1, *3 sc in next ch-2 sp, sc in next st* x8, join, fasten off. (32)

@@ -425,3 +425,34 @@ throughout)` / `(… throughout)`; `puff st`, `slip st`, `N-dc bobble`, `magic l
     files, their `toNotation2` conversions, and every generator preset plus 50 seeds per designer
     (doily v1-3, motif v1-3, mandala, snowflake, blanket; 793 entries) identical before and after
     these changes (the corpus files edited to use the new forms excepted).
+76. **Drop-loop join** (3.15). `JoinItem.drop` (`'drop'` for `drop loop … through <place>`,
+    `'join'` for `join with drop loop [through <place>]`); `Target.prep` gains `'through'`. The
+    compiler runs the ordinary `compileJoin` and only adds `tag: 'drop'` to the slip stitch it makes,
+    so the anchor, chain-loop closing and round join are those of `sl st in` / `join`.
+77. **Knot stitch** (3.15). `StitchSpec {kind: 'knot', length?, alias?}`; with a target it is
+    `E_SYNTAX`. `compileStitch` pushes `{type: 'ch', into: [], tag: 'knot', length?}`; `pushNode`
+    closes the open chain run before it and never adds it to one. Targets: `KnotEntry`, built by
+    `buildTargetsWithSlsts(…, withKnots)` only when `itemsUseKnots` (unit `knot`) holds; `entryMatches`
+    keeps knots out of `st` / `sp` / `all`; `checkUnworked` counts them only after a knot was worked
+    (`workedKnot`). Count unit `{kind: 'tagged', tag: 'knot'}` ("knots").
+78. **Roll stitch** (3.15). `StitchSpec {kind: 'roll', wraps?, alias?: 'bullion', form?}`; `emitUnit`
+    makes an `hdc` with `tag: 'roll'` (and `wraps`). `entryMatches` for a stitch name (`next hdc`)
+    excludes nodes tagged roll. Count unit `{kind: 'tagged', tag: 'roll'}` ("roll sts").
+79. **Padding ring** (3.15). `RingItem.padding {wraps?, word}`; the ring space gets `padding: true`
+    and `wraps`. Everything else is the magic-ring path.
+80. **Short rows** (3.15). `LeaveItem {n?, unit, form}`; `compileLeave` records it (rows only, once);
+    after the items `finishShortRow` holds `targets.slice(cursor)` in `Compiler.held[index]`, checks
+    `n` (`E_COUNT_MISMATCH`) and emptiness (`E_NO_TARGET`), sets `Round.short`. `compileRound` appends
+    `held[index - 2]` to the (reversed) list of a turned row whose previous row is turned too.
+    `checkUnworked` returns early for a short row. Validator: an anchor into row t from a later row
+    is not `G_ANCHOR_ROUND` when `rounds[t + 1].short`.
+81. **Row ends of one side** (3.15). A `Row` whose previous round is a row, not reversed, whose items
+    use the `rowEnd` unit, gets `sideRowEnds(nodes, rounds, index - 1, pieceStart)`: one `rowEnd`
+    entry per row of the block, last row first, on the side where the last row ended (flip parity
+    counted from `rounds[k + 1].turned`). The noun in `E_NO_TARGET` stays "stitch" for row ends, as
+    before, so old diagnostics are unchanged.
+82. **Validator `G_TAG`** (graph/validate.ts): drop only on slst, knot only on a plain ch, roll only
+    on hdc; `length` only with knot (> 0); node `wraps` only with roll (integer ≥ 1).
+83. **Hash proof** (2026-12-06): 487 texts (every tracked `.cro`, every preset, 30 seeds per
+    designer, frozen before the change), 1108 hashes (compile graph + diagnostics, US/UK print, and
+    `toNotation2` for files): identical before and after.

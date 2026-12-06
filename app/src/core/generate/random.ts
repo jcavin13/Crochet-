@@ -77,7 +77,7 @@ export const GRAMMAR: Record<MotifId, W> = {
   covered: {}, net: {}, wedges: {}, widen: {}, picotloops: {}, trefoil: {}, points: {}, gathered: {}, webarches: {}, pointmesh: {},
   leaves: {}, rose: {}, picotjoin: {}, spikes: {},
   picotarch: {}, fringe: {}, shellloop: {}, wheel: {}, chainmesh: {}, crab: {},
-  bumps: {}, raised: {}, ridges: {}, gradpoints: {}, startier: {},
+  bumps: {}, raised: {}, ridges: {}, gradpoints: {}, startier: {}, corners: {},
   // zone grammar: drawn only by the zone samplers (version 4 here, version 2 of the mandala sampler)
   hub: {}, petalring: {}, rays: {}, wings: {}, trellis: {}, chequer: {}, waveband: {}, stations: {}, tatring: {}, flames: {},
 };
@@ -215,7 +215,7 @@ function sampleZones(rnd: () => number, c: RandomConstraints): DoilySpec {
   rounds.push(...edge);
   return {
     symmetry: n, rounds, seed: undefined, terms: c.terms ?? 'US', target: c.target ?? { shape: 'flat' },
-    style: { lacy, heights }, mirror, engine: 2,
+    style: { lacy, heights }, mirror, engine: 3,
   };
 }
 

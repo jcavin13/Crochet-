@@ -197,7 +197,15 @@ export interface ChartLayout {
    * A closed 3-D piece (closing.ts): the note that it is not flat, and — when the rounds after the
    * widest only decrease — the closing half drawn as a second disc (its rounds have `center`).
    */
-  closed?: { note: string; noteAt: Pt; disc?: { from: number; widest: number; center: Pt; r: number } };
+  closed?: {
+    note: string; noteAt: Pt; disc?: { from: number; widest: number; center: Pt; r: number };
+    /**
+     * A piece that closes and widens again (a head and a body): its side view beside the chart — one
+     * bar per round, first round at the top, as wide as its stitch count (`cx` the centre line; each
+     * bar `half` units either side of it at `y`, `h` high), the silhouette of the stuffed piece.
+     */
+    profile?: { title: string; titleAt: Pt; cx: number; h: number; rows: { round: number; label: string; count: number; y: number; half: number }[] };
+  };
   c2c?: { n: number; w: number; h: number; cell: number; tiles: { x: number; y: number; node: number }[] };
   /** mm per chart unit (= sc width of the parameter set). */
   unit: number;

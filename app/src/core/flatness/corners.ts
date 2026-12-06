@@ -184,6 +184,50 @@ export function detectPolygonUnguided(g: Graph): PolygonInfo | null {
 }
 
 /**
+ * A detected polygon that is a star (issue F5, flatness only): some round from its first cornered
+ * one on joins its corner groups only by chains that dip to a slip stitch in the round below
+ * ("ch 5, (3 tr, ch 3, 3 tr) in next sp, ch 5, ss in next sp"): its edge runs from point to valley
+ * to point, not along straight sides, so the flatness check judges it by the circle rule (its points
+ * scallop the edge, R4). The detector itself (chart, sim) still calls it a polygon.
+ */
+export function starPolygon(g: Graph, info: PolygonInfo): boolean {
+  if (info.declared || info.stadium) return false;
+  for (let k = info.from; k < g.rounds.length; k++) if (pointedRound(g, k, info.n)) return true;
+  return false;
+}
+
+/**
+ * Round k is a pointed round (a star's): it has n corner groups, and every gap between two of them
+ * (the last one wrapping round to the first) holds chains and exactly one slip stitch worked into an
+ * earlier round — the valley the chains dip to — and no other stitch.
+ */
+function pointedRound(g: Graph, k: number, n: number): boolean {
+  const R = g.rounds[k];
+  if (!R || R.first < 0 || R.kind !== 'round') return false;
+  const cg = cornerGroups(g, k);
+  if (cg.length !== n) return false;
+  const ids: number[] = [];
+  for (let id = R.first; id <= R.last; id++) ids.push(id);
+  const pos = new Map(ids.map((id, i) => [id, i] as [number, number]));
+  const spans = cg.map((gr) => [pos.get(gr[0])!, pos.get(gr[gr.length - 1])!] as [number, number]).sort((a, b) => a[0] - b[0]);
+  for (let j = 0; j < spans.length; j++) {
+    const from = spans[j][1] + 1, to = j + 1 < spans.length ? spans[j + 1][0] : spans[0][0] + ids.length;
+    let chains = 0, valleys = 0;
+    for (let q = from; q < to; q++) {
+      const m = g.nodes[ids[q % ids.length]];
+      if (m.type === 'ch') { chains++; continue; }
+      const a = m.into[0];
+      const earlier = !!a && ('space' in a ? (g.spaces[a.space]?.round ?? k) < k : (g.nodes[a.node]?.round ?? k) < k);
+      if (m.type === 'slst' && earlier && m.into.length === 1) { valleys++; continue; }
+      if (m.type === 'slst' && !earlier) continue; // a join
+      return false;
+    }
+    if (valleys !== 1 || chains < 2) return false;
+  }
+  return true;
+}
+
+/**
  * Border rounds of a piece worked in rows (notation.md 3.9): for each round worked into a list with
  * corners, the node ids worked into each corner (working order).
  */

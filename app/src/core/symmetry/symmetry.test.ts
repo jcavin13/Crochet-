@@ -147,6 +147,10 @@ const EXPECTED: Record<string, string> = {
   'vintage-priscilla-tatting-ornament': 'C5',
   // 8-fold head and body; the first "skipping each fourth st" round (16 → 12) leaves 4-fold
   'vintage-priscilla-tatting-butterfly-body': 'C4',
+  // batch 7 (padding ring, notation 3.15): 5 bars on a 15-tr ring, as printed and noted (choice 2): the
+  // first bar is the round's counting ch 7, standing on the join stitch where the other four stand in
+  // gaps three stitches apart, so Rnd 2 is 5-fold but for that bar (1 defect)
+  'vintage-clark-button-5': 'C1',
 };
 
 /** Pieces worked in rows: the analysis reports C1 and says it does not apply. */
@@ -161,14 +165,15 @@ const NAME_ORDER_EXCEPTIONS = [
   'vintage-beeton-doyley-star-16', 'vintage-priscilla-irish-doily-16', 'vintage-priscilla-plate-doily-15',
   'vintage-beeton-doyley-mesh-wheel-8', 'vintage-white-wheel-12',
   'vintage-kerzman-leaf-rosette-8', 'vintage-white-fringe-wheel-20', 'vintage-white-mat-leaves-8',
-  'vintage-rundall-point-medallion-8', 'vintage-rundall-fan-medallion-4',
+  'vintage-rundall-point-medallion-8', 'vintage-rundall-fan-medallion-4', 'vintage-clark-button-5',
 ];
 /** Defects the analysis reports in corpus files (faithful copies of the original, see EXPECTED). */
 const EXPECTED_DEFECTS: Record<string, number> = {
   'vintage-priscilla-irish-doily-16': 3, 'vintage-beeton-doyley-mesh-wheel-8': 1, 'vintage-white-wheel-12': 1,
   'vintage-kerzman-leaf-rosette-8': 3, 'vintage-white-fringe-wheel-20': 2, 'vintage-white-mat-leaves-8': 2,
-  'vintage-rundall-point-medallion-8': 3, 'vintage-rundall-fan-medallion-4': 1,
+  'vintage-rundall-point-medallion-8': 3, 'vintage-rundall-fan-medallion-4': 1, 'vintage-clark-button-5': 1,
 };
+
 
 describe('analyzeSymmetry on fixtures and corpus', () => {
   const files = [

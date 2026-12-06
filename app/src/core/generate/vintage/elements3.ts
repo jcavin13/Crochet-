@@ -333,6 +333,52 @@ const startier: Motif = {
   },
 };
 
-export const ELEMENT3_MOTIFS = { bumps, raised, ridges, gradpoints, startier };
+/* ================================================================== granny corners (White's tidy, 1888) */
+
+/**
+ * The solid granny round with corners: a tall stitch in every stitch along the sides and a corner
+ * shell `(3 dc, ch 3, 3 dc)` in the one space of each repeat — round on round a solid polygon with
+ * one corner per repeat (Mrs. White's tidy of four squares, 1888, Rnds 2–7). Starts on a granny
+ * centre (`4 dc in ring, ch 3`) or on itself; the corner space is the only space of a repeat.
+ */
+const corners: Motif = {
+  id: 'corners', label: 'Granny corners', texture: 'solid', accepts: ['lace'],
+  blurb: 'A solid polygon round: dc in every stitch along the sides and `(3 dc, ch 3, 3 dc)` in the corner space of each repeat — one corner per repeat, round after round (a granny square for 4 repeats, a hexagon for 6). Works on a granny centre or on itself.',
+  params: [
+    { key: 'st', label: 'Stitch', values: ['dc', 'tr'], format: (v) => String(v) },
+    { key: 'size', label: 'Stitches each side of the corner', values: [2, 3, 4], format: (v) => `${v} each side` },
+    { key: 'corner', label: 'Corner chain', values: [1, 2, 3, 4, 5], format: fmtCh },
+  ],
+  credit: {
+    book: 'Instructions for Crochet Work', year: 1888, piece: 'No. 19x, Tidy of four squares', slug: 'vintage-white-tidy-four-squares', rounds: 'Rnds 2–7',
+  },
+  candidates(ctx, fixed) {
+    const out: Candidate[] = [];
+    if (ctx.prev.kind !== 'lace') return out;
+    const slots = spaceSlots(ctx.prev.entries).slots;
+    // one space a repeat (the corner), every other entry a stitch
+    if (slots.length !== 1) return out;
+    for (const h of vals(fixed, 'st', allowedHeights(ctx, ['dc', 'tr']))) {
+      for (const size of vals(fixed, 'size', [2, 3, 4]).map(Number)) {
+        for (const c of vals(fixed, 'corner', [1, 2, 3, 4, 5]).map(Number)) {
+          const ops: Op[] = [];
+          for (const e of ctx.prev.entries) {
+            if (e.kind === 'sp') ops.push({ k: 'into', place: { to: 'sp', len: e.len }, items: [st(S(h as Plain), size), { k: 'ch', n: c }, st(S(h as Plain), size)] });
+            else {
+              const last = ops[ops.length - 1];
+              if (last?.k === 'each') last.count++;
+              else ops.push({ k: 'each', s: S(h as Plain), count: 1 });
+            }
+          }
+          out.push({ params: { st: h, size, corner: c }, ops, cost: 0.03 * Math.abs(size - 3) + 0.03 * Math.abs(c - 3) });
+        }
+      }
+    }
+    return out;
+  },
+  sentence: (p, reps) => `${p.st} along the sides, (${p.size} ${p.st}, ch ${p.corner}, ${p.size} ${p.st}) in each of the ${reps} corners`,
+};
+
+export const ELEMENT3_MOTIFS = { bumps, raised, ridges, gradpoints, startier, corners };
 /** Round three's elements in the order the designer offers them. */
-export const ELEMENT3_ORDER = ['bumps', 'raised', 'ridges', 'gradpoints', 'startier'] as const;
+export const ELEMENT3_ORDER = ['bumps', 'raised', 'ridges', 'gradpoints', 'startier', 'corners'] as const;

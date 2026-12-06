@@ -7,6 +7,7 @@
 import type { ParamSet } from '../params';
 import { predictRound, type FlatState, type Prediction } from './predict';
 import type {
+  Engine,
   Entry, Height, Iface, Item, MotifId, MotifInfo, Op, ParamDef, ParamValue, RoundParams, Stitch,
 } from './types';
 
@@ -54,7 +55,7 @@ export interface MotifCtx {
   /** The design's mirror intent (DoilySpec.mirror): false lets zones lean one way when on auto. */
   mirror?: boolean;
   /** DoilySpec.engine: generator fixes opted into (2: a spoked centre writes `per` spokes per repeat). */
-  engine?: 2;
+  engine?: Engine;
 }
 
 export interface Candidate {

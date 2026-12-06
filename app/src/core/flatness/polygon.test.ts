@@ -206,6 +206,16 @@ describe('borders round rows: edge fit per side, corner rule per corner', () => 
     expect(sides[0].class).toBe('ok');
     expect(r1.message).toMatch(/First side \(row ends\): 3 sc per row end gives 24 sts over [\d.]+ cm — about \d+ too many, the edge will wave; use 2 sc per row end\./);
   });
+  it('crab stitch along the row ends: the same fix as for sc, in rsc (issue N2)', () => {
+    const crab = `Rnd 1: ch 1, 3 rsc in corner, rsc in each st across to corner, 3 rsc in corner, 3 rsc in each row end across to corner, 3 rsc in corner, rsc in each ch across to corner, 3 rsc in corner, 3 rsc in each row end across, join.`;
+    const f = analyze(`${rect(12, 8)}\n${crab}`);
+    const r1 = f.rounds[f.rounds.length - 1];
+    expect(r1.class).toBe('ruffle');
+    const side = r1.border!.sides.find((s) => s.side === 'First side (row ends)')!;
+    expect(side.class).toBe('wavy');
+    expect(side.rule).toBe('3 rsc per row end');
+    expect(side.fix).toBe('2 rsc per row end');
+  });
   it('missing corner increases: the corners cup, "use 3 sc in each corner"', () => {
     const f = analyze(`${rect(12, 8)}\n${edge(2)}\nRnd 2: ch 1, sc in each st around, join.\nRnd 3: ch 1, sc in each st around, join.`);
     const [r2, r3] = f.rounds.slice(-2);
@@ -231,5 +241,40 @@ describe('borders round rows: edge fit per side, corner rule per corner', () => 
         for (const r of border) expect(r.class, `${pattern} ${layers}: ${r.message}`).toBe('flat');
       }
     }
+  });
+});
+
+describe('v0.4.2 polygon rounds (issue F5): packing on the sides, stars judged as circles', () => {
+  const file = (name: string) => compile(readFileSync(corpus + name + '.cro', 'utf8'));
+  it('the ridged square: sc worked into each chain of the corner arcs and mesh may be pushed together (R3), and so may the rounds on them — flat; v0.4.1 read the sc rounds ruffle', () => {
+    const p = file('vintage-kerzman-ridged-square-4');
+    const now = analyzeFlatness(p.graph, paramsFor(p)), before = analyzeFlatness(p.graph, paramsFor(p), { rule: 'v0.4.1' });
+    expect(now.rule).toEqual({ shape: 'polygon', name: 'square', source: 'declared' });
+    const sc = ['Rnd 2', 'Rnd 3', 'Rnd 4', 'Rnd 7', 'Rnd 8', 'Rnd 9', 'Rnd 10', 'Rnd 11'];
+    for (const r of now.rounds) {
+      expect(r.class, r.message).toBe('flat');
+      const b = before.rounds[r.round];
+      if (sc.includes(r.label)) {
+        expect(b.class, r.label).toBe('ruffle');
+        expect(r.message, r.label).toMatch(/pushed together on the chain/);
+      } else expect(b.class, r.label).toBe(r.class); // (the mesh rounds' least course: their dc stand on pressed stitches)
+    }
+  });
+  it('corner groups are not packed: one dc more per corner still ruffles (above), and so do the white tidy\'s (3 dc, ch 3, 3 dc) corners', () => {
+    const p = compile(readFileSync(corpus + 'projects/vintage-white-tidy-four-squares.cro', 'utf8'));
+    const a = analyzeFlatness(p.graph, paramsFor(p)), b = analyzeFlatness(p.graph, paramsFor(p), { rule: 'v0.4.1' });
+    expect(a.rounds.map((r) => [r.class, r.eMin])).toEqual(b.rounds.map((r) => [r.class, r.eMin]));
+  });
+  it('an undeclared five-point star (points joined through slip-stitch valleys) is judged by the circle rule; the detector still finds its pentagon', () => {
+    const p = file('vintage-lady-star-5');
+    expect(detectPolygon(p.graph)?.n).toBe(5);
+    const now = analyzeFlatness(p.graph, paramsFor(p)), before = analyzeFlatness(p.graph, paramsFor(p), { rule: 'v0.4.1' });
+    expect(before.rule.name).toBe('pentagon');
+    expect(before.rounds[4].class).toBe('cup');
+    expect(now.rule).toEqual({ shape: 'circle', name: 'circle', source: 'default' });
+    for (const r of now.rounds) expect(r.class, r.message).toBe('flat');
+    // declared, it is a pentagon as before
+    const d = compile(readFileSync(corpus + 'vintage-lady-star-5.cro', 'utf8').replace(/^notation: 2$/m, 'shape: pentagon\nnotation: 2'));
+    expect(analyzeFlatness(d.graph, paramsFor(d)).rule.shape).toBe('polygon');
   });
 });

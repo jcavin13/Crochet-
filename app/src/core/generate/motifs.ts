@@ -38,9 +38,10 @@ const TEXTBOOK: Record<Height, number> = { sc: 6, hdc: 8, dc: 12, tr: 18 };
 
 const centre: Motif = {
   id: 'centre', label: 'Centre', texture: 'solid', accepts: ['ring'],
-  blurb: 'Stitches into a magic ring or chain ring — solid, or spoked with chains between.',
+  blurb: 'Stitches into a magic ring or chain ring — solid, spoked with chains between, or granny groups (`3 dc in ring, ch 2` round the ring).',
   params: [
-    { key: 'style', label: 'Style', values: ['solid', 'spoked'] },
+    // 'granny' (groups into the ring with chains between, the granny start) only when asked for
+    { key: 'style', label: 'Style', values: ['solid', 'spoked', 'granny'], format: (v) => (v === 'granny' ? 'granny groups' : String(v)) },
     heightDef(),
     { key: 'per', label: 'Stitches per repeat', values: range(1, 6) },
     { key: 'ch', label: 'Spoke chains', values: [1, 2, 3], format: (v) => `ch ${v}` },
@@ -51,6 +52,8 @@ const centre: Motif = {
     const n = ctx.repeats;
     for (const g of grid(this.params, fixed)) {
       const style = g.style as string, h = g.st as Height, per = num(g.per), ring = g.ring as string;
+      if (style === 'granny' && fixed.style !== 'granny') continue;
+      if (style === 'granny' && (per < 2 || ((h === 'sc' || h === 'hdc') && !('st' in fixed)))) continue;
       if (!(('st' in fixed) || allowedHeights(ctx, HEIGHTS).includes(h))) continue;
       if (style === 'spoked' && (h === 'sc' || h === 'hdc') && !('st' in fixed)) continue;
       if (style === 'solid' && 'ch' in g && g.ch !== 1 && !('ch' in fixed)) continue; // ch irrelevant: one copy
@@ -60,13 +63,15 @@ const centre: Motif = {
       const k = num(g.ch, 1);
       // engine 2: a spoked centre writes the S = n·per spokes it counts; before it, one spoke per
       // repeat whatever per was solved to (kept for every earlier preset and seed)
-      const spokes = style === 'spoked' && ctx.engine === 2 ? per : 1;
-      const ops: Op[] = style === 'spoked'
+      const spokes = style === 'spoked' && (ctx.engine ?? 0) >= 2 ? per : 1;
+      const ops: Op[] = style === 'granny'
+        ? [{ k: 'into', place: { to: 'ring' }, items: [st(P(h), per)] }, { k: 'ch', n: k }]
+        : style === 'spoked'
         ? Array.from({ length: spokes }, (): Op[] => [{ k: 'into', place: { to: 'ring' }, items: [st(P(h))] }, { k: 'ch', n: k }]).flat()
         : [{ k: 'into', place: { to: 'ring' }, items: [st(P(h), per)] }];
       const T = TEXTBOOK[h] * (style === 'spoked' ? 1 : 1);
       const base = 0.35 * Math.abs(Math.log(S / T)) + (style === 'spoked' ? 0.1 : 0);
-      const params: RoundParams = { style, st: h, per, ring, ...(style === 'spoked' ? { ch: k } : {}) };
+      const params: RoundParams = { style, st: h, per, ring, ...(style !== 'solid' ? { ch: k } : {}) };
       if (ring === 'mr') {
         out.push({ params, ops, ringChains: 0, cost: base + (S > 1.6 * T ? 0.4 : 0) });
       } else {
@@ -74,7 +79,7 @@ const centre: Motif = {
         let lo = 4, hi = 30;
         if (ctx.params) {
           const w = (t: string) => stitchParam(ctx.params!, t as Height).width;
-          const C = S * w(h) + (style === 'spoked' ? S * k * w('ch') * 0.85 : 0);
+          const C = S * w(h) + (style === 'spoked' ? S * k * w('ch') * 0.85 : style === 'granny' ? n * k * w('ch') * 0.85 : 0);
           const ideal = Math.round((C / (2 * Math.PI) - stitchParam(ctx.params, h).height) * 2 * Math.PI / w('ch'));
           lo = Math.max(4, ideal - 3); hi = Math.min(30, Math.max(lo, ideal + 3));
         }

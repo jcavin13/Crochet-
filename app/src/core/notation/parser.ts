@@ -563,6 +563,9 @@ class RoundParser {
     if (/^(shell|shells)$/.test(s)) return { kind: 'group', group: 'shell' };
     if (/^(v-?\s?sts?|vsts?|v-stitch(es)?|vs)$/.test(s)) return { kind: 'group', group: 'v' };
     if (/^(sl st|sl sts|slip sts?)$/.test(s)) return { kind: 'type', type: 'slst' };
+    // knot stitches and roll stitches (notation.md 3.15)
+    if (/^(knots|knot|knot sts?|knot stitch(es)?)$/.test(s)) return { kind: 'tagged', tag: 'knot' };
+    if (/^(roll sts?|roll stitch(es)?|rolls|bullion sts?|bullion stitch(es)?|bullions)$/.test(s)) return { kind: 'tagged', tag: 'roll' };
     // reverse sc (notation.md 3.14)
     if (this.terms === 'US' ? /^(rsc|rscs|reverse sc|reverse scs|crab sts?|crab stitch(es)?)$/.test(s) : /^(rdc|rdcs|reverse dc|reverse dcs|crab sts?|crab stitch(es)?)$/.test(s)) return { kind: 'type', type: 'rsc' };
     if (CH_WORDS.has(s)) return { kind: 'type', type: 'ch' };
@@ -650,6 +653,20 @@ class RoundParser {
         case 'mr':
           this.i++;
           return { kind: 'ring', span: this.tokSpan(t) };
+        // a padding ring (notation.md 3.15): `pr`, `padding ring`, `pr (12 wraps)`
+        case 'pr':
+          return this.parsePaddingRing(1, 'pr');
+        case 'padding':
+          if (this.isWord(n1, 'ring')) return this.parsePaddingRing(2, 'padding ring');
+          break;
+        // a drop-loop join (notation.md 3.15): `drop loop through top of last dc`
+        case 'drop':
+          if (this.isWord(n1, 'loop', 'lp')) return this.parseDrop();
+          break;
+        // short rows (notation.md 3.15): `leave rem sts unworked`, `leaving 5 sts unworked`
+        case 'leave':
+        case 'leaving':
+          return this.parseLeave();
         case 'magic':
           if (this.isWord(n1, 'ring', 'circle', 'loop')) {
             const start = this.i;
@@ -1084,9 +1101,67 @@ class RoundParser {
     return 0;
   }
 
+  /** `pr` / `padding ring`, optionally `(12 wraps)` (notation.md 3.15). The cursor is on `pr` / `padding`. */
+  private parsePaddingRing(words: number, word: 'pr' | 'padding ring'): Item {
+    const start = this.i;
+    this.i += words;
+    const padding: { wraps?: number; word: 'pr' | 'padding ring' } = { word };
+    if (this.isPunct(this.peek(), '(') && this.isInt(this.peek(1)) && this.isWord(this.peek(2), 'wraps', 'wrap', 'winds', 'turns') && this.isPunct(this.peek(3), ')')) {
+      padding.wraps = this.peek(1)!.value!;
+      if (padding.wraps < 1) this.fail('a number of wraps of at least 1');
+      this.i += 4;
+    }
+    return { kind: 'ring', padding, span: this.spanFrom(start) };
+  }
+
+  /**
+   * `drop loop through <place>` / `drop loop and pull through <place>` / `drop loop in <place>`
+   * (notation.md 3.15). The cursor is on `drop`.
+   */
+  private parseDrop(): Item {
+    const start = this.i;
+    this.i += 2; // drop loop
+    if (this.isWord(this.peek(), 'and')) this.i++;
+    if (this.isWord(this.peek(), 'pull', 'draw')) {
+      this.i++;
+      if (this.isWord(this.peek(), 'it')) this.i++;
+    }
+    if (!this.isWord(this.peek(), 'through', 'in', 'into', 'to')) this.fail('"through" and the place the loop is pulled through, as in "drop loop through top of last dc"');
+    const target = this.parseTarget(true);
+    return { kind: 'join', target, drop: 'drop', span: this.spanFrom(start) };
+  }
+
+  /** `leave rem sts unworked` / `leave 5 sts unworked` / `leaving rem sts unworked` (3.15). */
+  private parseLeave(): Item {
+    const start = this.i;
+    const form = this.peek()!.low === 'leaving' ? 'leaving' : 'leave';
+    this.i++;
+    let n: number | undefined;
+    if (this.isInt(this.peek())) { n = this.peek()!.value!; this.i++; }
+    else if (this.isWord(this.peek(), 'rem', 'remaining', 'rest')) { this.i++; if (this.isWord(this.peek(), 'of')) this.i++; }
+    else this.fail('"rem sts unworked" or a number, as in "leave rem sts unworked" or "leave 5 sts unworked"');
+    const unit = this.tryUnit() ?? { kind: 'st' as const };
+    if (unit.kind !== 'st') this.fail('"sts", as in "leave rem sts unworked" — a short row leaves the stitches of the row below');
+    if (!this.isWord(this.peek(), 'unworked')) this.fail('"unworked", as in "leave rem sts unworked"');
+    this.i++;
+    if (n !== undefined && n < 1) this.fail('a number of at least 1');
+    const item: Item = { kind: 'leave', unit, form, span: this.spanFrom(start) };
+    if (n !== undefined) item.n = n;
+    return item;
+  }
+
   private parseJoin(): Item {
     const start = this.i;
     this.i++; // join
+    // `join with drop loop [through <place>]` (notation.md 3.15)
+    if (this.isWord(this.peek(), 'with') && this.isWord(this.peek(1), 'drop') && this.isWord(this.peek(2), 'loop', 'lp')) {
+      this.i += 3;
+      let target: Target | undefined;
+      if (this.isWord(this.peek(), 'through', 'in', 'into', 'to', 'on')) target = this.parseTarget(true);
+      const item: Item = { kind: 'join', drop: 'join', span: this.spanFrom(start) };
+      if (target) item.target = target;
+      return item;
+    }
     if (this.isWord(this.peek(), 'with')) {
       this.i++;
       const nm = this.matchName();
@@ -1137,6 +1212,12 @@ class RoundParser {
         let end = at + 4;
         if (this.isWord(this.toks[end], 'st', 'stitch')) end++;
         return { spec: { kind: 'puff', loops: n, explicit: true }, end, name: text(end) };
+      }
+      // `15-wrap roll st` / `15-wrap bullion st` (notation.md 3.15)
+      const t4 = this.toks[at + 4];
+      if ((t2.low === 'wrap' || t2.low === 'wraps') && this.isWord(t3, 'roll', 'bullion') && this.isWord(t4, 'st', 'sts', 'stitch', 'stitches')) {
+        const spec: StitchSpec = t3!.low === 'bullion' ? { kind: 'roll', wraps: n, alias: 'bullion', form: 'prefix' } : { kind: 'roll', wraps: n, form: 'prefix' };
+        return { spec, end: at + 5, name: text(at + 5) };
       }
       const b = baseFromWord(t2.low, terms);
       if (b && b !== 'slst' && t3 && t3.kind === 'word') {
@@ -1193,6 +1274,19 @@ class RoundParser {
     }
     if (w === 'pc' || w === 'popcorn' || w === 'pop') return { spec: { kind: 'popcorn', legs: 5, base: 'dc', explicit: false }, end: at + 1, name: t.text };
     if (w === 'picot' || w === 'p') return { spec: { kind: 'picot', chains: 3 }, end: at + 1, name: t.text };
+    // knot stitch / Solomon's knot (notation.md 3.15)
+    if (w === 'knot') {
+      if (this.isWord(t1, 'st', 'sts')) return { spec: { kind: 'knot' }, end: at + 2, name: text(at + 2) };
+      if (this.isWord(t1, 'stitch', 'stitches')) return { spec: { kind: 'knot', alias: 'knot stitch' }, end: at + 2, name: text(at + 2) };
+      return { spec: { kind: 'knot', alias: 'knot' }, end: at + 1, name: t.text };
+    }
+    if ((w === "solomon's" || w === 'solomon' || w === 'solomons') && this.isWord(t1, 'knot')) return { spec: { kind: 'knot', alias: "solomon's knot" }, end: at + 2, name: text(at + 2) };
+    // roll / bullion stitch (notation.md 3.15): roll st, bullion st
+    if ((w === 'roll' || w === 'bullion') && this.isWord(t1, 'st', 'sts', 'stitch', 'stitches')) {
+      const spec: StitchSpec = w === 'bullion' ? { kind: 'roll', alias: 'bullion' } : { kind: 'roll' };
+      return { spec, end: at + 2, name: text(at + 2) };
+    }
+
     if (w === 'shell') return { spec: { kind: 'shell', base: 'dc', n: 5, explicit: false }, end: at + 1, name: t.text };
     if (w === 'vst') return { spec: { kind: 'v' }, end: at + 1, name: t.text };
     if (w === 'v') {
@@ -1253,6 +1347,19 @@ class RoundParser {
     this.i = nm!.end;
     let spec = nm!.spec;
     if (!loop) loop = this.tryLoopMod();
+    // `knot st (10 mm)`: the drawn-out loop; `roll st (15 wraps)` (notation.md 3.15)
+    if ((spec.kind === 'knot' || (spec.kind === 'roll' && spec.wraps === undefined)) && this.isPunct(this.peek(), '(') && this.isInt(this.peek(1)) && this.isPunct(this.peek(3), ')')) {
+      const v = this.peek(1)!.value!;
+      if (spec.kind === 'knot' && this.isWord(this.peek(2), 'mm')) {
+        if (v < 1) this.fail('a loop length of at least 1 mm');
+        spec = { ...spec, length: v };
+        this.i += 4;
+      } else if (spec.kind === 'roll' && this.isWord(this.peek(2), 'wraps', 'wrap', 'times')) {
+        if (v < 1) this.fail('a number of wraps of at least 1');
+        spec = { ...spec, wraps: v, form: 'paren' };
+        this.i += 4;
+      }
+    }
 
     // suffix counts: "sc 5", "inc x6", "picot 4" (picot N = chains)
     if (count === undefined) {
@@ -1306,6 +1413,11 @@ class RoundParser {
       this.err('E_SYNTAX', 'a picot is not worked into anything — it sits on the previous stitch; remove the target.', target.span);
       throw new ParseError();
     }
+    if (spec.kind === 'knot' && target) {
+      this.err('E_SYNTAX', 'a knot stitch is made in the air, like a chain — it is not worked into anything; remove the target (the next stitch fastens it: "sc in next knot", notation.md 3.15).', target.span);
+      throw new ParseError();
+    }
+
     const item: StitchItem = { kind: 'stitch', spec, name: nm!.name, span: this.spanFrom(start) };
     if (count !== undefined) item.count = count;
     if (loop) item.loop = loop;
@@ -1838,6 +1950,8 @@ class RoundParser {
     if (SPACE_WORDS.has(w)) { this.i++; return { kind: 'space', word: w.startsWith('l') ? 'loop' : 'sp' }; }
     // picots as targets (notation.md 3.13): "next picot", "next ch-5 picot", "each picot around"
     if (w === 'picot' || w === 'picots') { this.i++; return { kind: 'picot' }; }
+    // knot stitches as targets (notation.md 3.15): "sc in next knot", "sk next knot"
+    if (w === 'knot' || w === 'knots') { this.i++; if (this.isWord(this.peek(), 'st', 'sts')) this.i++; return { kind: 'knot' }; }
     // rings made by closing a chain (notation.md 3.13, N1): "next ring of Rnd 2", "last ring"
     if (w === 'ring' || w === 'rings') { this.i++; return { kind: 'ring' }; }
     if (CH_WORDS.has(w)) {

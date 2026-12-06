@@ -622,6 +622,9 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
         continue;
       }
       if (a >= n || chspChain[a]) continue;              // N4
+      // (2026-12-09) nor against a picot's neighbours: a picot is a small closed loop standing out of
+      // its round, and a stitch worked into it (a join) sits on its tip, not beside its base
+      if (g.nodes[a].type === 'picot') continue;
       for (const nb of [a - 1, a + 1]) {
         if (nb >= 0 && nb < n && prounds[nb] === prounds[a] && nb !== i && !(tchChain[nb] || chspChain[nb])) {
           const L = packedLeg(i, a) ? hyp(h[i], Lc(a, nb) * (packF[nb] < 1 ? Math.max(packF[a], packF[nb]) : 1))
@@ -851,6 +854,17 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
   const rejoin = new Set<number>();
   if (!g.pieces?.length) g.rounds.forEach((R, k) => { if (k > 0 && R.first > 0 && R.kind === 'row' && !R.turned && g.rounds[k - 1].kind === 'row') rejoin.add(R.first); });
   const rejoinIn = (lo: number, hi: number) => { for (let t = lo + 1; t <= hi; t++) if (rejoin.has(t)) return true; return false; };
+  // (2026-12-09) … and as long as the row below: the new row starts at that row's other end, and the
+  // cut yarn holds nothing between them (a short tension-only step pulled the ends of the rows
+  // together: Beeton's clover border crumpled)
+  const rejoinLen = new Map<number, number>();
+  for (const t of rejoin) {
+    const R = g.rounds[g.nodes[t].round - 1];
+    let len = 0;
+    for (let i = R.first + 1; i <= R.last && i < n; i++) len += Lc(i - 1, i);
+    rejoinLen.set(t, len);
+  }
+  const rejoinExtra = (lo: number, hi: number) => { let x = 0; for (let t = lo + 1; t <= hi; t++) x += rejoinLen.get(t) ?? 0; return x; };
   // C4: duplicates keep the largest k; on a tie the first generated
   const best = new Map<number, number>();
   for (let idx = 0; idx < gi.length; idx++) {
@@ -876,7 +890,7 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
     let col = c2c !== null && tileCol[a] >= 0;
     for (let q = a + 1; col && q <= b; q++) if (q >= n || tileCol[q] !== tileCol[a]) col = false;
     if (gt[idx] === BEND_COURSE && b - a === 2 && stemOf.has(a + 1)) slack[s] = 0;
-    else if ((gt[idx] === COURSE || gt[idx] === BEND_COURSE) && rejoin.size && rejoinIn(a, b)) slack[s] = 1;
+    else if ((gt[idx] === COURSE || gt[idx] === BEND_COURSE) && rejoin.size && rejoinIn(a, b)) { slack[s] = 1; L[s] += rejoinExtra(a, b); }
     else if ((gt[idx] === COURSE || gt[idx] === BEND_COURSE) && travel.size && travelOf(a, b) >= 0) slack[s] = 1;
     else if ((gt[idx] === COURSE || gt[idx] === BEND_COURSE) && !(lo !== undefined && lo === loopOwner.get(b)) && !col) {
       for (let q = a; q <= b && q < n; q++) if (chspChain[q]) { slack[s] = 1; break; }

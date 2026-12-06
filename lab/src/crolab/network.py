@@ -653,6 +653,8 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
                 continue
             if a >= n or (metric and chsp_chain[a]):
                 continue  # a stitch worked into a slack loop does not shear against it (N4)
+            if metric and g.nodes[a]["type"] == "picot":
+                continue  # nor against a picot's neighbours: it sits on the picot's tip (2026-12-09)
             for nb in (a - 1, a + 1):
                 if 0 <= nb < n and prounds[nb] == prounds[a] and nb != i and not (metric and (tch_chain[nb] or chsp_chain[nb])):
                     if packed_leg(i, a):
@@ -890,6 +892,15 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
             if (k > 0 and R["first"] > 0 and R["kind"] == "row" and not R.get("turned")
                     and g.rounds[k - 1]["kind"] == "row"):
                 rejoin.add(R["first"])
+    # (2026-12-09) ... and as long as the row below: the new row starts at that row's other end
+    rejoin_len = {}
+    for t in rejoin:
+        R = g.rounds[g.nodes[t]["round"] - 1]
+        rejoin_len[t] = sum(Lc(i - 1, i) for i in range(R["first"] + 1, min(R["last"], n - 1) + 1))
+    if metric and rejoin:
+        arr = [(a[0], a[1], a[2] + sum(rejoin_len.get(q, 0.0) for q in range(min(a[0], a[1]) + 1, max(a[0], a[1]) + 1)), a[3], a[4])
+               if a[4] in (COURSE, BEND_COURSE) and any(q in rejoin for q in range(min(a[0], a[1]) + 1, max(a[0], a[1]) + 1))
+               else a for a in arr]
 
     def is_slack(a, b, t):
         if not metric or t not in (COURSE, BEND_COURSE):

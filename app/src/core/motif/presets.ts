@@ -73,8 +73,8 @@ export const MOTIF_PRESETS: MotifPreset[] = [
       layers: [{ kind: 'ring', params: { st: 'dc' } }, { kind: 'shape-pins' }, { kind: 'solid' }, { kind: 'solid' }, { kind: 'solid' }, { kind: 'edge' }] },
   },
   {
-    id: 'granny-octagon', label: 'Granny octagon', blurb: 'Granny clusters on eight sides — the corners increase every other round, so it lies flat.',
-    spec: { v: 1, shape: 'octagon', repeats: 8, title: 'Granny octagon', palette: pal('sunset', 4), colorPlan: { kind: 'centre-rings-edge' },
+    id: 'granny-octagon', label: 'Granny octagon', blurb: 'Granny groups in every space, ch 1 between, and small (dc, ch 2, dc) corners: every corner stays a space; the groups narrow to 2 dc where 3 would ruffle.',
+    spec: { v: 1, gen: 2, shape: 'octagon', repeats: 8, title: 'Granny octagon', palette: pal('sunset', 4), colorPlan: { kind: 'centre-rings-edge' },
       layers: [{ kind: 'granny-start' }, { kind: 'granny' }, { kind: 'granny' }, { kind: 'granny' }, { kind: 'granny' }, { kind: 'edge-granny' }] },
   },
   {

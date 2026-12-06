@@ -1,4 +1,4 @@
-# Crochet notation (`.cro`) — grammar and semantics, v0.1 (+ border extension 3.9, colour changes 3.10, declared shape 3.11, multi-piece patterns 3.12, earlier rounds, picots and single chains as targets 3.13, between two stitches and stitches of the same round 3.13, reverse sc and corner-to-corner tiles 3.14)
+# Crochet notation (`.cro`) — grammar and semantics, v0.1 (+ border extension 3.9, colour changes 3.10, declared shape 3.11, multi-piece patterns 3.12, earlier rounds, picots and single chains as targets 3.13, between two stitches and stitches of the same round 3.13, reverse sc and corner-to-corner tiles 3.14, drop-loop joins, knot and roll stitches, padding rings, short rows and row ends of one side 3.15)
 
 This is the text notation the editor, corpus and fixtures use. It is deliberately close to how
 patterns are written in English (US terms by default) but is strict enough to compile
@@ -82,7 +82,12 @@ labelcolor  = "(" , KEY , ")" | "in" , KEY ;                                    
 
 sequence    = item , { SEP , item } , [ SEP ] ;
 SEP         = "," | ";" | "." ;
-item        = repeat | group | stitch | chain | skip | join | ring | turn | fasten | otherside | color ;
+item        = repeat | group | stitch | chain | skip | join | ring | turn | fasten | otherside | color
+            | drop | leave ;                                                         (* 3.15 *)
+drop        = "drop" , ( "loop" | "lp" ) , [ "and" ] , [ ( "pull" | "draw" ) , [ "it" ] ] ,
+              ( "through" | "in" | "into" | "to" ) , place ;                         (* 3.15 *)
+leave       = ( "leave" | "leaving" ) , ( INT | "rem" | "remaining" | "rest" , [ "of" ] ) ,
+              [ "st" | "sts" | "stitch" | "stitches" ] , "unworked" ;            (* 3.15, rows only *)
 color       = ( "change" , "to" | "with" | "join" | "colour" | "color" ) , KEY ;     (* 3.10 *)
 KEY         = a key of the colors: header (A, B, MC, CC1 …) ;
 otherside   = "working" , ( "along" | "across" | "in" | "on" | "into" ) ,
@@ -100,17 +105,24 @@ reptail     = INT , "more" , "times"        (* total = INT + 1 *)
 
 stitch      = [ INT ] , stname , [ loopmod ] , [ target | leglist ]   (* 2 dc in next st; leglist: 3.6 *)
             | stname , INT                                        (* sc 5  ==  5 sc *)
-            | stname , ( "x" | "×" ) , INT ;                      (* inc x6 == 6 inc *)
+            | stname , ( "x" | "×" ) , INT                        (* inc x6 == 6 inc *)
+            | [ INT ] , knot , [ "(" , NUMBER , "mm" , ")" ]          (* 3.15: no target *)
+            | [ INT ] , roll , [ target ] ;                       (* 3.15 *)
+knot        = ( "knot" , [ "st" | "sts" | "stitch" | "stitches" ] | "knots" | "solomon's knot" ) ;
+roll        = [ INT , "-wrap" ] , ( "roll" | "bullion" ) , ( "st" | "sts" | "stitch" | "stitches" ) ,
+              [ "(" , INT , ( "wraps" | "wrap" | "times" ) , ")" ] ;
 chain       = "ch" , INT , [ countsas ] ;
 countsas    = "(" , "counts" , "as" , [ "first" ] , stname , [ ( "," | "+" | "and" ) , "ch" , INT ] , ")"
             | "(" , "does" , "not" , "count" , "as" , [ "a" ] , ( "st" | "stitch" ) , ")"
             | "(" , "counts" , "as" , [ "1" | "one" | "first" ] , "leg" , ")" ;      (* beginning cluster, 3.4 *)
 skip        = ( "sk" | "skip" | "miss" ) , [ sideof ] , ( INT , [ unit ] | [ "next" ] , [ INT ] , unit ) , [ roundref ] ;   (* 3.13 *)
 join        = "join" , [ "with" , "sl st" ] , [ target ]
+            | "join" , "with" , "drop" , ( "loop" | "lp" ) , [ ( "through" | "in" | "into" | "to" | "on" ) , place ]   (* 3.15 *)
             | ( "join" | "sl st in first ch" ) , ( "to form" | "into" | "to make" ) , [ "a" ] , "ring"
             | "form ring"
             | ( "sl st" | "join" ) , "in" , ORDINAL , "ch from hook" , "to form" , [ "a" ] , "ring" ;   (* 3.4, N1 *)
-ring        = "mr" | "magic ring" | "magic circle" ;
+ring        = "mr" | "magic ring" | "magic circle"
+            | ( "pr" | "padding ring" ) , [ "(" , INT , ( "wraps" | "wrap" | "winds" | "turns" ) , ")" ] ;   (* 3.15 *)
 turn        = "turn" ;
 fasten      = ( "fasten off" | "fo" | "finish off" ) , [ "and weave in" , [ "yarn" ] , "ends" ] ;
 
@@ -134,7 +146,8 @@ unit        = "st" | "sts" | "stitch" | "stitches"
             | "ch" | "chs" | "chain" | "chains"
             | "row" , [ "-" ] , ( "end" | "ends" ) | ( "end" | "ends" ) , "of" , ( "row" | "rows" )   (* 3.9 *)
             | "corner" | "corners"                                                                (* 3.9 *)
-            | "ring" | "rings" ;                                                                  (* 3.4, N1 *)
+            | "ring" | "rings"                                                                    (* 3.4, N1 *)
+            | "knot" | "knots" | "knot" , ( "st" | "sts" ) ;                                      (* 3.15 *)
 loopmod     = "flo" | "blo" ;
 count       = "(" , INT , [ countunit ] , { "," , INT , countunit } , ")" ;   (* last item of the round; only fasten may follow *)
 ```
@@ -1045,6 +1058,87 @@ slip-stitch over the first tile (`sl st in next 3 sts`) and leave the last ch-3 
 row's stitch count is 4 × its tiles (the counting chain and 3 dc); `(N ch-3 sps)` counts the tiles.
 `describeNode` names the tile chain "ch 3 (counts as dc, ch-3 sp)".
 
+### 3.15 Drop-loop joins, knot and roll stitches, padding rings, short rows and row ends of one side (extension to v0.1)
+
+These forms come from the vintage books (data/corpus/NOTATION_FEEDBACK.md, N8). Each is new
+wording, so no earlier text changes meaning. The graph gains only optional fields (`tag` values
+`drop`, `knot`, `roll`; node `length`, `wraps`; space `padding`, `wraps`; round `short`); a reader
+that ignores them sees an ordinary sl st, ch, hdc, ring or row.
+
+**Drop-loop join: `drop loop through top of last dc`.** The hook comes out of the working loop,
+goes into the place named, and pulls the dropped loop through. It joins like a slip stitch but adds
+no height and no loop of its own. Accepted forms: `drop loop [and] [pull|draw [it]] (through | in |
+into | to) <place>`, and as the join of a round `join with drop loop [through <place>]` (no place:
+the first stitch, as `join`). Vintage: "ch. 9 (hook out of ch., pull loop through top of last d. c)"
+(Rundall Fig. 33). The graph node is a `slst` with `tag: "drop"`, compiled exactly as the
+`sl st in <place>` / `join` it replaces: the same anchor, the same closing of a chain loop (a
+`ch 7, drop loop through last sc` loop is a ch-7 sp, so `9 sc in last ch-7 sp` follows), the same
+join of the round. `describeNode` says "sl st (drop loop) in sc".
+
+**Knot stitch (Solomon's knot): `knot st (10 mm)`.** A loop drawn out long and locked with a
+single crochet worked in its back strand, made in the air like a chain: `knot st`, `knot stitch`,
+`knot`, `solomon's knot`, plural with `-s` / `-es`, optionally followed by the drawn-out length in
+millimetres `(N mm)`. It takes no target (`knot st in next st` is `E_SYNTAX`: the next stitch
+fastens it). The graph node is a `ch` with `tag: "knot"` and optional `length` (mm), no anchor, no
+role. Knots do not count as stitches and never belong to a chain space (see the end of this
+paragraph). A round works into them only when it names them: `sc in next knot`, `sk next knot`, `each knot
+around` (the unit `knot` / `knots` / `knot st(s)`); then the previous round's knots are entries of
+its target list, in working order, `next st` / `next sp` pass over them and `each st around` does
+not include them, as for picots (3.13). A round that works into knots is warned (`W_UNWORKED`)
+about the knots it leaves; other rounds are not. The count unit is `knots`: `(6 sc, 12 knots)`.
+A knot ends a chain run: `ch 2, knot st, ch 2` is two runs of 2 chains with a knot between, each
+classified by 3.4 as if the knot were a stitch.
+
+**Roll (bullion) stitch: `8-wrap roll st`.** Yarn wrapped N times round the hook, drawn through
+together: `roll st`, `roll stitch`, `bullion st`, optionally `N-wrap roll st` / `N-wrap bullion st`
+or `roll st (N wraps)`. It is worked into a target like any stitch and counts as a stitch. The
+graph node is an `hdc` (the nearest height: one pull through a stack of loops) with `tag: "roll"`
+and optional `wraps`. `next hdc` / `last hdc` do not match a roll; a roll is a stitch (`next st`).
+The count unit is `roll sts`: `(8 roll sts, 8 ch-2 sps)`. Vintage: "Thread over hook 15 times …
+Repeat this roll stitch four times" (Clark 1915).
+
+**Padding ring: `pr (12 wraps)`.** Thread wound round a finger or a stick N times and slipped off,
+used as a ring: `pr` or `padding ring`, optionally `(N wraps)`, where a ring may stand (`mr`). The
+round works into it with `in ring`. The graph space is a `ring` with no chains, `padding: true` and
+optional `wraps`. `describeNode` says "sc in padding ring".
+
+**Short rows: `leave rem sts unworked`.** In a row, `leave rem sts unworked`, `leave N sts unworked`
+or `leaving … unworked` stops the row early: the stitches of the row below after the last one
+worked are not worked now (no `W_UNWORKED`), and the row turns. A stated N must equal the number of
+stitches left (`E_COUNT_MISMATCH`); a row that leaves nothing is `E_NO_TARGET`; in a round it is
+`E_SYNTAX`. The round gets `short: true`. The stitches left are *held*: the next row that arrives
+at that end — the row two later, travelling the same way, when both it and the row before it are
+turned — works its own row below and then goes on into the held stitches, in the order the short
+row would have reached them. So a wedge reads as worked:
+
+```
+Row 1: ch 13, sc in 2nd ch from hook, sc in each ch across. (12)
+Row 2: ch 1, sc in next 8 sts, leave rem sts unworked. (8)
+Row 3: ch 1, sc in next 4 sts, leaving 4 sts unworked. (4)
+Row 4: ch 1, sc in each st across. (8)       (4 of Row 3, then the 4 of Row 1 that Row 2 left)
+Row 5: ch 1, sc in each st across. (12)      (8 of Row 4, then the 4 of Row 2 that Row 3 left)
+```
+
+The anchors of the held stitches are two rows back; the validator does not warn about them
+(`G_ANCHOR_ROUND` is not raised for an anchor into row t when row t+1 is short). `describeNode`
+names the row ("sc in sc of Row 1").
+
+**Row ends of one side: `sc in each row end across`.** A row that follows rows (in the same piece,
+without `reverse sc`) and names row ends (`row end`, 3.9) works along the row ends of one side of
+the block of rows before it: the side the yarn is on at the end of the last row, from the last row
+down to the first. Its target list is those row ends only, one per row; the anchors are `{node,
+part: "side"}` (the end stitch of each row, as 3.9). `2 sc in each row end across`, `sc in next 3
+row ends`, `sk next row end` work as usual; running out is `E_NO_TARGET`, stopping early
+`W_UNWORKED`. A border round (`Rnd`) after rows keeps 3.9 (the whole perimeter).
+
+**Validator.** `G_TAG` (error): `tag: "drop"` only on a `slst`, `knot` only on a plain `ch` (no
+role, no `countsAs`), `roll` only on an `hdc`; `length` only with `knot` and positive; `wraps` on a
+node only with `roll` and a whole number ≥ 1.
+
+**Not in the notation yet** (data/corpus/NOTATION_FEEDBACK.md, "Batch 7"): hairpin lace, padding
+cord worked over (stitches with an extra cord inside), crossed trebles, linked rings made one into
+another, the star / loop / tuft stitches and drawn picots, crab-stitch rounds worked onto (N1).
+
 ## 4. Diagnostics## 4. Diagnostics
 
 Every diagnostic has `severity` (`error` | `warning` | `info`), `code`, `message`, and a source
@@ -1107,5 +1201,5 @@ These refine the sections above (full list: `app/src/core/notation/SPEC_NOTES.md
 
 Carrying several yarns at once (tapestry crochet, fair isle) and where a colour is joined or
 fastened off (a change is recorded per node, 3.10), joining motifs other than on whole sides of
-their last round (3.12), short rows, Tunisian crochet, beads, stitches taller than qtr. The graph format
+their last round (3.12), Tunisian crochet, hairpin lace, beads, stitches taller than qtr. The graph format
 has room for most of these (`into` may point at any node) but the notation does not express them yet.

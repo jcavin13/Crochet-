@@ -75,6 +75,14 @@ export interface MotifSpec {
   terms?: 'US' | 'UK';
   title?: string;
   seed?: number;
+  /**
+   * Generator version (absent = 1, every design saved before it): 2 works an octagon's granny rounds
+   * like a real granny (issue M10) — chains between the groups, so every group of the next round goes
+   * into a space, and the plain round of the alternate-round scheme keeps the corner a space by
+   * splitting its group round the corner chain (`(dc, ch 2, dc)` in the corner sp). Saved designs
+   * without it are made exactly as before.
+   */
+  gen?: 2;
 }
 
 export const DEFAULT_REPEATS: Record<MotifShapeKind, number> = { triangle: 6, square: 8, pentagon: 10, hexagon: 12, octagon: 8, circle: 12 };
