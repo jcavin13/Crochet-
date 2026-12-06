@@ -609,6 +609,24 @@ export function ringCover(ch: number, picots: number): Item[] {
   parts.forEach((k, i) => { items.push(st(S('sc'), k)); if (i < picots) items.push(pic); });
   return items;
 }
+/**
+ * Rings made mid-round crowd when they cannot stand side by side: m rings a repeat, each about
+ * (ring chains + 2)/π sc across, against the chord of a repeat at the ring centres — the round below's
+ * course (from its stitch widths and chains) plus half a ring further out.
+ */
+function ringsCrowd(ctx: MotifCtx, m: number, big: number, small: number): boolean {
+  const sc = ctx.params?.stitches.sc?.width ?? 1;
+  const ch = ctx.params?.stitches.ch?.width ?? sc;
+  const wOf = (t: string) => (ctx.params?.stitches as Record<string, { width: number } | undefined> | undefined)?.[t]?.width ?? sc;
+  const course = ctx.prev.entries.reduce((a, e) => a + (e.kind === 'st' ? wOf(e.type) : e.len * ch), 0);
+  const n = ctx.repeats;
+  const d = (k: number) => ((k + 2) / Math.PI) * sc;
+  const need = (m / 2) * (d(big) + d(small));
+  const D = need / m;
+  const top = (course * n) / (2 * Math.PI);
+  const have = m * 2 * (top + D / 2) * Math.sin(Math.PI / (n * m));
+  return need > have;
+}
 const tatring: Motif = {
   id: 'tatring', label: 'Tatting ring round', texture: 'lacy', accepts: ['solid', 'lace'], zone: 'Ring round', after: AFTER_TATTING,
   blurb: 'The ring-and-chain round of tatting, in crochet: an sc, a chain ring closed on it and covered at once with sc and picots (`ch 8, sl st in same st, (3 sc, picot, 4 sc, picot, 3 sc) in last ch-8 sp`), then a chain arc to the next ring. Rings may alternate large and small. Written as a ring made mid-round (`ch 8, sl st in 8th ch from hook to form ring, (…) in ring just made`), the rings of a repeat can be joined picot to picot (`sl st in last picot of 2nd last ring`).',
@@ -662,6 +680,9 @@ const tatring: Motif = {
                 }
               }
               if (!ops.length) continue;
+              // rings made mid-round must stand side by side on the round: m covered rings, each
+              // about its outline's diameter across, against the course they stand on
+              if (hookForm && ringsCrowd(ctx, m, R, alt ? small : R)) continue;
               out.push({ params: { ring: R, picots: pc, alt, arc, per: m / (alt ? 2 : 1), ...(hookForm ? { form: 'ring', join } : {}) }, ops, cost: r.cost + 0.03 * Math.abs(R - 8) + 0.02 * Math.abs(arc - 5) + (lace ? 0 : 0.05 * Math.abs(a / m - 2)) });
             }
           }
@@ -670,19 +691,17 @@ const tatring: Motif = {
     }
     return out;
   },
-  // a ring stands off the round like a point: judged by its anchor and the arc (a ring adds about its width)
+  // a ring stands off the round like a point: judged by its anchor and the arc. The ring closed on
+  // its stitch adds a little of its foot along the edge; a ring made mid-round (form 'hook') hangs
+  // from one point and adds nothing — the arcs between rings span the round by themselves (its
+  // width only limits how many rings stand side by side: ringsCrowd)
   flatEntries(entries, ops) {
     if (!ops.some((o) => o.k === 'ring')) return entries;
     const out: Entry[] = [];
     for (const o of ops) {
       if (o.k === 'into') out.push({ kind: 'st', type: 'sc' });
-      else if (o.k === 'ring' && o.form === 'hook') {
-        // a ring made mid-round (form 'hook'): rings stand side by side along the round, each taking
-        // the width of its covered outline — about (ring chains + 2) sc round, so (R + 2)/π sc across
-        // — and that width does not give: rigid, as stitches. The arc after it spans the gap.
-        const w = Math.max(1, Math.round((o.ch + 2) / Math.PI));
-        for (let i = 0; i < w; i++) out.push({ kind: 'st', type: 'sc' });
-      } else if (o.k === 'ring') out.push({ kind: 'sp', len: Math.max(2, Math.round(o.ch / 3)) });
+      else if (o.k === 'ring' && o.form === 'hook') continue;
+      else if (o.k === 'ring') out.push({ kind: 'sp', len: Math.max(2, Math.round(o.ch / 3)) });
       else if (o.k === 'ch') {
         const last = out[out.length - 1];
         if (last?.kind === 'sp') last.len += o.n; else out.push({ kind: 'sp', len: o.n });
