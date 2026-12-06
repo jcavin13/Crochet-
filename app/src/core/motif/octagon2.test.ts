@@ -72,7 +72,7 @@ describe('granny octagon, generator 2 (M10)', () => {
     expect(agree).toBe(rounds);
     expect(circles).toBe(0);
     expect(odd).toEqual([]);
-  }, 240_000);
+  }, 600_000); // ~100 s alone; up to ~350 s on a shared, loaded machine
 
   it('version 4 draws the same layers as version 3; only the generator differs', () => {
     for (const seed of [1, 7, 42]) {
