@@ -249,7 +249,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
             <button
               key={p.id} type="button" className="dz-preset" aria-pressed={state.presetId === p.id}
               onClick={() => commit({ symmetry: p.spec.symmetry, rounds: p.spec.rounds }, {
-                presetId: p.id, title: p.spec.title ?? '', target: p.spec.target ?? { shape: 'flat' }, lacy: p.spec.style?.lacy ?? state.lacy, mirror: undefined, engine: undefined,
+                presetId: p.id, title: p.spec.title ?? '', target: p.spec.target ?? { shape: 'flat' }, lacy: p.spec.style?.lacy ?? state.lacy, mirror: undefined, engine: p.spec.engine,
               })}
             >
               <span className="dz-preset__name">{p.label}</span>
