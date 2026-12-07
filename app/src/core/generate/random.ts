@@ -215,7 +215,7 @@ function sampleZones(rnd: () => number, c: RandomConstraints): DoilySpec {
   rounds.push(...edge);
   return {
     symmetry: n, rounds, seed: undefined, terms: c.terms ?? 'US', target: c.target ?? { shape: 'flat' },
-    style: { lacy, heights }, mirror, engine: 3,
+    style: { lacy, heights }, mirror, engine: 4,
   };
 }
 

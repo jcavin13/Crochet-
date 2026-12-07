@@ -25,7 +25,7 @@
 import { stitchParam } from '../../params';
 import type { Entry, Height, Item, Op, ParamValue, Plain, RoundParams, Stitch } from '../types';
 import {
-  allowedHeights, anchorOps, incPositions, num, range, spaceSlots, spread, st, stitchCount,
+  allowedHeights, anchorAll, anchorOps, incPositions, num, range, spaceSlots, spread, st, stitchCount,
   type Candidate, type Motif, type MotifCtx,
 } from '../motifkit';
 import { MANDALA_MOTIFS } from '../mandala/rounds';
@@ -211,9 +211,7 @@ const gradpoints: Motif = {
       const counts = ctx.prev.kind === 'lace' ? [spaceSlots(ctx.prev.entries).slots.length] : anchorRange(stitchCount(ctx.prev.entries), 5, Math.floor(stitchCount(ctx.prev.entries) / 2));
       for (const L of vals(fixed, 'ch', range(3, 11)).map(Number)) {
         for (const m of 'per' in fixed && ctx.prev.kind !== 'lace' ? [num(fixed.per)] : counts) {
-          const r = anchorOps(ctx.prev, { m, group: () => [st(S('sc'))], chain: L, maxSkip: 5 });
-          if (!r) continue;
-          out.push({ params: { ch: L, per: m }, ops: r.ops, cost: r.cost + 0.02 * Math.abs(L - 7) });
+          for (const r of anchorAll(ctx.prev, { m, group: () => [st(S('sc'))], chain: L, maxSkip: 5 })) out.push({ params: { ch: L, per: m }, ops: r.ops, cost: r.cost + 0.02 * Math.abs(L - 7) });
         }
       }
       return out;

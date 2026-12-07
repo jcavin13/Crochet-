@@ -7,6 +7,7 @@ import { SNOWFLAKE_PRESETS, type SnowflakeSpec } from '@/core/generate/snowflake
 import { paramSetById, paramsFile, type ParamSet } from '@/core/params';
 import { moreLike, vintageSpec } from '@/core/mine/vintage';
 import type { Catalogue } from '@/core/mine/catalogue';
+import { vintagePriors } from '@/core/generate/vintage/priors';
 
 export type Mode = 'guided' | 'random' | 'presets';
 export type Kind = 'doily' | 'snowflake' | 'mandala';
@@ -32,6 +33,11 @@ export interface RandomSettings {
    * (new pages start on it; "Surprise me" moves a page to it).
    */
   version?: 1 | 2 | 3 | 4;
+  /**
+   * Version of the pinned vintage weights (core/generate/vintage/priors.ts). Saves without one sample
+   * from version 1, the weights before the catalogue was regenerated, so their seeds keep their design.
+   */
+  vintageVersion?: 1 | 2;
 }
 
 /** A layer of the stack: a round spec plus UI flags. */
@@ -65,7 +71,7 @@ export interface DesignerState {
    * DoilySpec.engine: 2 on designs started from a recipe or a zone-grammar draw (generator fixes
    * opted into); absent on saves and presets from before it, which stay exactly as they were.
    */
-  engine?: 2 | 3;
+  engine?: 2 | 3 | 4;
 }
 
 /** The first version (before layers, locks, kinds and the size target). */
@@ -121,7 +127,7 @@ export function migrateState(saved: unknown): DesignerState {
     // v1 had only "largest diameter" in the random settings: carry it over as the size target
     targetCm: s.v === 2 ? num(s.targetCm, 0) : num(random.maxCm, 0),
     ...(typeof s.mirror === 'boolean' ? { mirror: s.mirror } : {}),
-    ...(s.engine === 2 || s.engine === 3 ? { engine: s.engine } : {}),
+    ...(s.engine === 2 || s.engine === 3 || s.engine === 4 ? { engine: s.engine } : {}),
   };
   return out;
 }
@@ -136,9 +142,12 @@ export function paramsOf(state: Pick<DesignerState, 'paramsId'>): ParamSet {
 export const layerSpecs = (rounds: Layer[]): RoundSpec[] => rounds.map(({ locked: _l, ...r }) => r);
 
 /** The spec the page is showing (random mode samples it from the seed). */
-/** The vintage priors to sample from: one book's, or every book's. */
-export function priorsOf(cat: Catalogue, book?: string) {
-  return (book && cat.priors.books[book]) || cat.priors.all;
+/**
+ * The vintage priors to sample from: one book's, or every book's, from the weights pinned for the
+ * page's version (not the live catalogue, so regenerating it changes no saved seed).
+ */
+export function priorsOf(r: Pick<RandomSettings, 'book' | 'vintageVersion'>) {
+  return vintagePriors(r.vintageVersion, r.book);
 }
 
 export function specOf(state: DesignerState, cat?: Catalogue | null): DoilySpec {
@@ -150,8 +159,8 @@ export function specOf(state: DesignerState, cat?: Catalogue | null): DoilySpec 
       const params = paramsOf(state);
       const base = r.like ? cat.patterns.find((p) => p.slug === r.like)?.recon?.spec : undefined;
       const spec = base
-        ? moreLike(base, r.seed, priorsOf(cat, r.book), { params })
-        : vintageSpec(r.seed, priorsOf(cat, r.book), { params, rounds: [lo, hi], terms: state.terms });
+        ? moreLike(base, r.seed, priorsOf(r), { params })
+        : vintageSpec(r.seed, priorsOf(r), { params, rounds: [lo, hi], terms: state.terms });
       return { ...spec, terms: state.terms, style, title: state.title || spec.title };
     }
     const maxCm = state.targetCm || r.maxCm;

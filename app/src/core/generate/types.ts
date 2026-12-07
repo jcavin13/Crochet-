@@ -131,6 +131,12 @@ export interface Iface {
   kind: 'ring' | 'solid' | 'lace';
   /** The targets of ONE sector (the pattern repeats it n times). */
   entries: Entry[];
+  /**
+   * Engine 4, mirror on (mirror.ts): the mirror axes the piece keeps, as centres c in these entries —
+   * entry i mirrors entry c − i (mod entries.length); an even c is an axis through entry c/2, an odd
+   * c one between two entries. Empty: the mirror is already lost. Absent: not tracked.
+   */
+  axes?: number[];
 }
 
 /* ------------------------------------------------------------------ motifs */
@@ -258,8 +264,12 @@ export interface RoundSpec {
  * 2: a spoked centre writes the `per` spokes per repeat it counts.
  * 3: round starts written in natural notation-2 wording (natural.ts; same structure as the
  *    converter's form). The granny centre and granny corners layers are offered alongside it.
+ * 4: mirror axes tracked through the round interfaces (mirror.ts): with mirror symmetry on, every
+ *    layer places its groups, increases and skips symmetrically about an axis the piece keeps, and
+ *    the planner prefers the candidates that keep one (docs/issues.md N12). Granny fixes: a picot
+ *    edge on granny corners, an 8-fold granny centre, a smaller chain ring.
  */
-export type Engine = 2 | 3;
+export type Engine = 2 | 3 | 4;
 /** The engine level of a spec or context (0: none). */
 export const engineOf = (x: { engine?: Engine } | undefined): number => x?.engine ?? 0;
 

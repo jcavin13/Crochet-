@@ -15,7 +15,7 @@
 import { stitchParam } from '../params';
 import type { Height, Item, MotifId, MotifInfo, Op, RoundParams, Stitch } from './types';
 import {
-  FILLS, HEIGHTS, P, allowedHeights, anchorMotif, anchorOps, bandCandidates, chDef, fmtSt, grid, heightDef, num, perDef, range,
+  FILLS, HEIGHTS, P, allowedHeights, anchorAll, anchorMotif, anchorOps, bandCandidates, chDef, fmtSt, grid, heightDef, num, perDef, range,
   spaceSlots, spread, st, stitchCount, type Candidate, type Motif, type MotifCtx,
 } from './motifkit';
 
@@ -82,6 +82,14 @@ const centre: Motif = {
           const C = S * w(h) + (style === 'spoked' ? S * k * w('ch') * 0.85 : style === 'granny' ? n * k * w('ch') * 0.85 : 0);
           const ideal = Math.round((C / (2 * Math.PI) - stitchParam(ctx.params, h).height) * 2 * Math.PI / w('ch'));
           lo = Math.max(4, ideal - 3); hi = Math.min(30, Math.max(lo, ideal + 3));
+          // engine 4: a granny start's groups stand on their bases packed in the ring (12 dc in a
+          // ch-6 ring, 44 dc in a ch-22 ring: about two stitches a chain), not spread along it — the
+          // circle rule above made the ring far too large (ch 16 for 4 × 4 dc) or, past ch 30, left no
+          // chain ring at all (8 × 4 dc, ch 3)
+          if (style === 'granny' && (ctx.engine ?? 0) >= 4) {
+            const packed = Math.max(4, Math.round(S / 2));
+            lo = Math.max(4, packed - 2); hi = Math.min(30, packed + 2);
+          }
         }
         const ringFixed = 'ringCh' in fixed ? [num(fixed.ringCh)] : range(lo, hi);
         for (const c of ringFixed) out.push({ params: { ...params, ringCh: c }, ops, ringChains: c, cost: base + (S <= 1.2 * T ? 0.25 : 0) + 0.01 * c });
@@ -316,13 +324,66 @@ const picotOnSolid = (ctx: MotifCtx, fixed: RoundParams): Candidate[] => {
     // (sc, picot, sc) in one stitch, then skip a stitch or two (fewer stitches than the round below)
     for (const per of range(Math.ceil(a / 4), a)) {
       if ('per' in fixed && num(fixed.per) !== per) continue;
-      const r = anchorOps(ctx.prev, { m: per, group: () => [st(P('sc')), { k: 'picot', n: num(g.picot) }, st(P('sc'))], chain: num(g.ch), maxSkip: 3 });
-      if (r) out.push({ params: { ...g, fill: 1, per, form: 'group' }, ops: r.ops, cost: 0.15 + r.cost + 0.05 * Math.abs(a / per - 2) });
+      for (const r of anchorAll(ctx.prev, { m: per, group: () => [st(P('sc')), { k: 'picot', n: num(g.picot) }, st(P('sc'))], chain: num(g.ch), maxSkip: 3 })) out.push({ params: { ...g, fill: 1, per, form: 'group' }, ops: r.ops, cost: 0.15 + r.cost + 0.05 * Math.abs(a / per - 2) });
     }
   }
   return out;
 };
-picot.candidates = ((orig) => (ctx: MotifCtx, fixed: RoundParams) => (ctx.prev.kind === 'solid' ? picotOnSolid(ctx, fixed) : orig(ctx, fixed)))(picot.candidates.bind(picot));
+/**
+ * Engine 4: a picot edge on lace that is mostly stitches (granny corners: long solid sides, one
+ * corner space a repeat). Working only into the spaces skips the sides and cups the edge; this works
+ * sc in every stitch with picots spaced along each run of stitches (symmetric within the run, so
+ * about the middle of each side), and `(x sc, picot, x sc)` in each space.
+ */
+const picotOnSides = (ctx: MotifCtx, fixed: RoundParams): Candidate[] => {
+  const es = ctx.prev.entries, E = es.length;
+  const sps = es.map((e, i) => (e.kind === 'sp' ? i : -1)).filter((i) => i >= 0);
+  if (!sps.length || es.some((e) => e.kind !== 'st' && e.kind !== 'sp')) return [];
+  const a = E - sps.length;
+  if (a < 3 * sps.length) return [];
+  // position of each stitch in its run (1-based) and the run's length, read cyclically from the space before it
+  const pos: number[] = new Array(E).fill(0), run: number[] = new Array(E).fill(0);
+  for (const s0 of sps) {
+    const ids: number[] = [];
+    for (let k = 1; k < E && es[(s0 + k) % E].kind === 'st'; k++) ids.push((s0 + k) % E);
+    ids.forEach((i, k) => { pos[i] = k + 1; run[i] = ids.length; });
+  }
+  const runs = [...new Set(run.filter((r) => r > 0))];
+  const out: Candidate[] = [];
+  for (const g of grid(picot.params, fixed, ['picot', 'fill'])) {
+    const x = num(g.fill);
+    for (const gapSt of [2, 3, 4, 5]) {
+      // picots after stitch round(i·R/(k+1)), k picots in a run of R: mirror-true when the set is
+      let ok = true;
+      const after = new Map<number, Set<number>>();
+      for (const R of runs) {
+        const k = Math.max(0, Math.round(R / gapSt) - 1);
+        const ps = new Set(Array.from({ length: k }, (_, i) => Math.round(((i + 1) * R) / (k + 1))));
+        if ([...ps].some((p) => p < 1 || p >= R || !ps.has(R - p))) ok = false;
+        after.set(R, ps);
+      }
+      if (!ok) continue;
+      const ops: Op[] = [];
+      let picots = 0;
+      for (let i = 0; i < E; i++) {
+        const e = es[i];
+        if (e.kind === 'sp') {
+          ops.push({ k: 'into', place: { to: 'sp', len: e.len }, items: [st(P('sc'), x), { k: 'picot', n: num(g.picot) }, st(P('sc'), x)] });
+          continue;
+        }
+        const last = ops[ops.length - 1];
+        if (last?.k === 'each') last.count++;
+        else ops.push({ k: 'each', s: P('sc'), count: 1 });
+        if (after.get(run[i])!.has(pos[i])) { ops.push({ k: 'picot', n: num(g.picot) }); picots++; }
+      }
+      const avg = a / Math.max(1, picots);
+      out.push({ params: { ...g, per: picots + sps.length, form: 'sides' }, ops, cost: 0.05 * Math.abs(avg - 3) + 0.04 * Math.abs(x - 2) + (num(g.picot) === 3 ? 0 : 0.04) });
+    }
+  }
+  return out;
+};
+picot.candidates = ((orig) => (ctx: MotifCtx, fixed: RoundParams) => (ctx.prev.kind === 'solid' ? picotOnSolid(ctx, fixed)
+  : (ctx.engine ?? 0) >= 4 && !('per' in fixed) ? [...orig(ctx, fixed), ...picotOnSides(ctx, fixed)] : orig(ctx, fixed)))(picot.candidates.bind(picot));
 
 export const MOTIFS: Record<MotifId, Motif> = {
   centre, solid, accent, filler, spokes, mesh, arches, clusters, puffs, vstitch, shells, petals, fans, picot,

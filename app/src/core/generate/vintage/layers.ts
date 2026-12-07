@@ -10,7 +10,7 @@
  */
 import type { Entry, Height, Item, Op, ParamValue, RoundParams } from '../types';
 import {
-  P, allowedHeights, anchorOps, bandOps, grid, num, range, spaceSlots, spread, st, stitchCount,
+  P, allowedHeights, anchorAll, anchorOps, bandOps, grid, num, range, spaceSlots, spread, st, stitchCount,
   type Candidate, type Motif, type MotifCtx,
 } from '../motifkit';
 
@@ -341,11 +341,11 @@ const picotloops: Motif = {
       if (mid && (k < 2 || mid <= a)) continue;
       const bridge = picotBridge(k, a, mid, p);
       for (const m of vals(fixed, 'per', counts).map(Number)) {
-        const r = anchorOps(ctx.prev, { m, group: () => [st(P('sc'))], chain: 0, maxSkip: 8 });
-        if (!r) continue;
-        const ops: Op[] = [];
-        for (const o of r.ops) { ops.push(o); if (o.k === 'into') ops.push(...bridge); }
-        out.push({ params: { ...g, per: m }, ops, cost: r.cost + 0.03 * Math.abs(k - 1) + (p === 5 ? 0 : 0.02) + (mid ? 0.05 : 0) });
+        for (const r of anchorAll(ctx.prev, { m, group: () => [st(P('sc'))], chain: 0, maxSkip: 8 })) {
+          const ops: Op[] = [];
+          for (const o of r.ops) { ops.push(o); if (o.k === 'into') ops.push(...bridge); }
+          out.push({ params: { ...g, per: m }, ops, cost: r.cost + 0.03 * Math.abs(k - 1) + (p === 5 ? 0 : 0.02) + (mid ? 0.05 : 0) });
+        }
       }
     }
     return out;
@@ -497,8 +497,7 @@ const webarches: Motif = {
         for (const L of vals(fixed, 'ch', range(3, 9)).map(Number)) {
           const counts = ctx.prev.kind === 'solid' ? anchorRange(stitchCount(ctx.prev.entries), 4) : [loopsOf(ctx.prev.entries).length];
           for (const m of vals(fixed, 'per', counts).map(Number)) {
-            const r = anchorOps(ctx.prev, { m, group: () => [st(P(h))], chain: L, maxSkip: 4 });
-            if (r) out.push({ params: { st: h, ch: L, per: m }, ops: r.ops, cost: r.cost + 0.02 * Math.abs(L - 6) + (h === 'dc' ? 0 : 0.03) });
+            for (const r of anchorAll(ctx.prev, { m, group: () => [st(P(h))], chain: L, maxSkip: 4 })) out.push({ params: { st: h, ch: L, per: m }, ops: r.ops, cost: r.cost + 0.02 * Math.abs(L - 6) + (h === 'dc' ? 0 : 0.03) });
           }
         }
       }
@@ -508,8 +507,7 @@ const webarches: Motif = {
     for (const g of grid(this.params, fixed, ['fill', 'picot', 'bar'])) {
       const n = num(g.fill);
       const items: Item[] = [st(P('sc'), n), { k: 'picot', n: num(g.picot) }, st(P('sc'), n)];
-      const r = anchorOps(ctx.prev, { m, group: () => items, chain: num(g.bar) });
-      if (r) out.push({ params: g, ops: r.ops, cost: r.cost + 0.02 * Math.abs(num(g.bar) - 4) + (num(g.picot) === 3 ? 0 : 0.02) });
+      for (const r of anchorAll(ctx.prev, { m, group: () => items, chain: num(g.bar) })) out.push({ params: g, ops: r.ops, cost: r.cost + 0.02 * Math.abs(num(g.bar) - 4) + (num(g.picot) === 3 ? 0 : 0.02) });
     }
     return out;
   },

@@ -33,7 +33,7 @@ function mandala(id: string, label: string, blurb: string, r: Recipe, o: {
     id, label, blurb, paramsId: o.paramsId ?? 'worsted-4_5.0mm', sizeCm: o.sizeCm, recipe: r,
     spec: {
       symmetry: o.symmetry, title: o.title, rounds: o.rounds, palette: paletteOf(pal.colors), colorPlan: o.plan ?? { kind: 'single' },
-      style: { lacy: 0.15 }, mirror: o.mirror ?? true, engine: 3,
+      style: { lacy: 0.15 }, mirror: o.mirror ?? true, engine: 4,
     },
   };
 }
@@ -102,7 +102,7 @@ export const MANDALA_RECIPES: (MandalaPreset & { recipe: Recipe })[] = [
 const D = (motif: RoundSpec['motif'], params?: RoundSpec['params'], extra: Partial<RoundSpec> = {}): RoundSpec =>
   ({ motif, ...(params ? { params } : {}), ...extra });
 function doily(id: string, label: string, blurb: string, r: Recipe, spec: DoilySpec): Preset & { recipe: Recipe } {
-  return { id, label, blurb, recipe: r, spec: { style: { lacy: 0.6 }, mirror: true, engine: 3, ...spec } };
+  return { id, label, blurb, recipe: r, spec: { style: { lacy: 0.6 }, mirror: true, engine: 4, ...spec } };
 }
 
 /** Doily recipes: thread lace, one colour. */

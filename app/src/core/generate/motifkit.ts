@@ -6,6 +6,7 @@
  */
 import type { ParamSet } from '../params';
 import { predictRound, type FlatState, type Prediction } from './predict';
+import { symSpreads } from './mirror';
 import type {
   Engine,
   Entry, Height, Iface, Item, MotifId, MotifInfo, Op, ParamDef, ParamValue, RoundParams, Stitch,
@@ -181,6 +182,108 @@ export interface AnchorOpts {
   maxSkip?: number;
 }
 
+/* ------------------------------------------------------------------ mirror axes (engine 4) */
+
+/**
+ * The mirror axes of an interface (Iface.axes, entry centres) restricted to the entries `keep` picks
+ * — the stitches, or the chain spaces — as centres in that subsequence's own indices. Entries map
+ * to entries of their own kind under a reflection, so the subsequence keeps the axes.
+ */
+export function subAxes(prev: Iface, keep: (e: Entry) => boolean): number[] {
+  const ax = prev.axes;
+  if (!ax?.length) return [];
+  const E = prev.entries, P = E.length;
+  const idx: number[] = [];
+  const at = new Map<number, number>();
+  E.forEach((e, i) => { if (keep(e)) { at.set(i, idx.length); idx.push(i); } });
+  if (!idx.length) return [];
+  const out = new Set<number>();
+  for (const c of ax) {
+    const j = at.get(((c - idx[0]) % P + P) % P);
+    if (j !== undefined) out.add(j % idx.length);
+  }
+  return [...out].sort((a, b) => a - b);
+}
+/** The mirror axes of an interface in its stitches (solid fabric: every entry). */
+export const stAxes = (prev: Iface) => subAxes(prev, (e) => e.kind === 'st');
+/** The mirror axes of a lace interface in its chain spaces. */
+export const spAxes = (prev: Iface) => subAxes(prev, (e) => e.kind === 'sp');
+/** Engine 4: the interface carries mirror axes to place by. */
+export const mirrored = (prev: Iface) => !!prev.axes?.length;
+
+/**
+ * Starts of `m` blocks of `w` stitches on `a` stitches, symmetric about an axis the interface
+ * keeps (a block [s, s + w − 1] mirrors [c − s − w + 1, c − s]), none crossing the sector's end;
+ * every distinct arrangement (each axis, an item on the axis or the axis between two).
+ */
+export function symBlocks(a: number, m: number, w: number, axes: number[]): number[][] {
+  return symSpreads(a, m, axes.map((c) => c - (w - 1))).filter((xs) => {
+    for (let k = 0; k < xs.length; k++) if (xs[k] + w > (k + 1 < xs.length ? xs[k + 1] : a)) return false;
+    return true;
+  });
+}
+
+/**
+ * Engine 4 (mirror axes on the interface): every arrangement of the anchors that is symmetric about
+ * an axis — on solid fabric the groups at symmetric stitches, on lace one or two groups in the
+ * spaces of a symmetric pattern — so the planner can keep the one whose axes the next round needs.
+ * Without axes: the one ordinary arrangement (`anchorOps`).
+ */
+export function anchorAll(prev: Iface, o: AnchorOpts): { ops: Op[]; cost: number }[] {
+  if (!mirrored(prev)) { const r = anchorOps(prev, o); return r ? [r] : []; }
+  const chainOf = (j: number) => (typeof o.chain === 'number' ? o.chain : o.chain(j));
+  const out: { ops: Op[]; cost: number }[] = [];
+  if (prev.kind === 'lace') {
+    const { slots, trailing } = spaceSlots(prev.entries);
+    const p = slots.length;
+    if (o.m < Math.ceil(p / 2) || o.m > (o.double ? 2 * p : p)) return out;
+    const ax = spAxes(prev);
+    // which slots get a group (m ≤ p) or two (m > p)
+    const sets = o.m === p || o.m === 2 * p ? [range(0, p - 1)] : symSpreads(p, o.m > p ? o.m - p : o.m, ax);
+    for (const set of sets) {
+      const has = new Set(set);
+      const mult = range(0, p - 1).map((i) => (o.m === 2 * p ? 2 : o.m > p ? (has.has(i) ? 2 : 1) : has.has(i) ? 1 : 0));
+      if (mult.some((x) => x > 1) && !o.double) continue;
+      const ops: Op[] = [];
+      let j = 0;
+      slots.forEach((s, i) => {
+        if (mult[i] === 0) { ops.push({ k: 'skipSp', len: s.len }); return; }
+        for (let t = 0; t < mult[i]; t++) {
+          ops.push({ k: 'into', place: t === 0 ? { to: 'sp', len: s.len } : { to: 'same' }, items: o.group(j, s.len) });
+          const c = chainOf(j);
+          if (c > 0) ops.push({ k: 'ch', n: c });
+          j++;
+        }
+      });
+      const last = ops[ops.length - 1];
+      if (trailing > 0 && last.k !== 'ch') ops.push({ k: 'skipSt', n: trailing });
+      out.push({ ops, cost: mult.some((x) => x !== 1) ? 0.15 : 0 });
+    }
+    return out;
+  }
+  if (prev.kind === 'solid') {
+    const a = stitchCount(prev.entries);
+    if (o.m > a || o.m < 1) return out;
+    const maxSkip = o.maxSkip ?? 3;
+    for (const xs of symSpreads(a, o.m, stAxes(prev))) {
+      const gaps = xs.map((x, k) => (k + 1 < xs.length ? xs[k + 1] : xs[0] + a) - x);
+      if (gaps.some((g) => g - 1 > maxSkip)) continue;
+      const ops: Op[] = [];
+      if (xs[0] > 0) ops.push({ k: 'skipSt', n: xs[0] });
+      xs.forEach((x, j) => {
+        ops.push({ k: 'into', place: { to: 'st' }, items: o.group(j, 0) });
+        const c = chainOf(j);
+        if (c > 0) ops.push({ k: 'ch', n: c });
+        const to = j + 1 < xs.length ? xs[j + 1] : a;
+        if (to - x > 1) ops.push({ k: 'skipSt', n: to - x - 1 });
+      });
+      out.push({ ops, cost: new Set(gaps).size > 1 ? 0.1 : 0 });
+    }
+    return out;
+  }
+  return out;
+}
+
 /** Ops of one sector for an anchor motif, or null if `m` does not fit the interface. */
 export function anchorOps(prev: Iface, o: AnchorOpts): { ops: Op[]; cost: number } | null {
   const chainOf = (j: number) => (typeof o.chain === 'number' ? o.chain : o.chain(j));
@@ -276,6 +379,17 @@ export function bandOps(prev: Iface, stAction: (i: number, e: Entry) => Action, 
   return ops;
 }
 
+/**
+ * Engine 4: the arrangements of `inc` increases on `a` stitches symmetric about one of the axes
+ * (an increase, two stitches in one, is its own mirror image, so it may sit on an axis through a
+ * stitch).
+ */
+export function symIncs(a: number, inc: number, axes: number[]): Set<number>[] {
+  if (inc <= 0) return [new Set()];
+  if (inc >= a) return [new Set(range(0, a - 1))];
+  return symSpreads(a, inc, axes).map((xs) => new Set(xs));
+}
+
 /** Which of `a` stitches get an increase: `inc` of them, spread, at the end (or middle) of each chunk. */
 export function incPositions(a: number, inc: number, stagger: boolean): Set<number> {
   const out = new Set<number>();
@@ -334,34 +448,56 @@ export function bandCandidates(motif: Motif, ctx: MotifCtx, fixed: RoundParams, 
       const sp = ctx.params?.stitches[h];
       const incs = 'inc' in fixed ? [num(fixed.inc)] : incRange(ctx, a, sp?.width ?? 0, sp?.height ?? 0);
       const pers = accent ? ('per' in fixed ? [num(fixed.per)] : [1, 2]) : [0];
+      const sym = mirrored(ctx.prev) ? stAxes(ctx.prev) : null;
       for (const inc of incs) {
         if (inc < 0 || inc > a) continue;
         for (const per of pers) {
-          const incAt = incPositions(a, inc, ctx.index % 2 === 1);
-          // accents spread evenly; an accent on an increase stitch is worked as (dc, pc) in it
-          const accAt = new Set<number>();
-          if (accent) {
-            if (per > a) continue;
-            for (let q = 0; q < per; q++) accAt.add(Math.floor(((q + 0.5) * a) / per));
+          // engine 4 with mirror axes: the increases (and accents, never on an increase) at every
+          // arrangement symmetric about an axis; else spread, staggered on odd rounds
+          const incSets = sym ? symIncs(a, inc, sym) : [incPositions(a, inc, ctx.index % 2 === 1)];
+          for (const incAt of incSets) {
+            // accents spread evenly; an accent on an increase stitch is worked as (dc, pc) in it
+            const accSets: Set<number>[] = [];
+            if (accent && sym) {
+              if (per > a) continue;
+              for (const xs of symSpreads(a, per, sym)) if (!xs.some((x) => incAt.has(x))) accSets.push(new Set(xs));
+            } else {
+              const accAt = new Set<number>();
+              if (accent) {
+                if (per > a) continue;
+                for (let q = 0; q < per; q++) accAt.add(Math.floor(((q + 0.5) * a) / per));
+              }
+              accSets.push(accAt);
+            }
+            for (const accAt of accSets) {
+              const ops = bandOps(ctx.prev, (i) => {
+                const inc = incAt.has(i);
+                if (accAt.has(i)) return inc ? [st(s), st(accent!)] : [st(accent!)];
+                return [st(s, inc ? 2 : 1)];
+              }, () => []);
+              out.push({ params: { ...g, inc, ...(accent ? { per } : {}) }, ops, cost: hCost });
+            }
           }
-          const ops = bandOps(ctx.prev, (i) => {
-            const inc = incAt.has(i);
-            if (accAt.has(i)) return inc ? [st(s), st(accent!)] : [st(accent!)];
-            return [st(s, inc ? 2 : 1)];
-          }, () => []);
-          out.push({ params: { ...g, inc, ...(accent ? { per } : {}) }, ops, cost: hCost });
         }
       }
     } else if (ctx.prev.kind === 'lace') {
       const fills = 'fill' in fixed ? [num(fixed.fill)] : FILLS;
       const lens = spaceSlots(ctx.prev.entries).slots.map((x) => x.len);
       const cum = lens.reduce<number[]>((acc, l) => [...acc, acc[acc.length - 1] + l], [0]);
+      const sym = mirrored(ctx.prev);
       for (const f of fills) {
         // stitches per space, spread so the sector total is round(f × chains) (Bresenham)
         const q = lens.map((_, i) => Math.round(f * cum[i + 1]) - Math.round(f * cum[i]));
-        if (q.some((x) => x < 1)) continue;
-        const ops = bandOps(ctx.prev, () => [st(s)], (_len, i) => [st(s, q[i])]);
-        out.push({ params: { ...g, fill: f }, ops, cost: hCost + 0.05 * Math.abs(f - 1) });
+        // engine 4 with mirror axes: also as many in each space as its own length asks (alike spaces
+        // alike, so the round stays symmetric wherever the spaces are)
+        const qs = sym ? [q, lens.map((l) => Math.round(f * l)), lens.map((l) => Math.floor(f * l)), lens.map((l) => Math.ceil(f * l))] : [q];
+        const seen = new Set<string>();
+        for (const qq of qs) {
+          if (qq.some((x) => x < 1) || seen.has(qq.join(','))) continue;
+          seen.add(qq.join(','));
+          const ops = bandOps(ctx.prev, () => [st(s)], (_len, i) => [st(s, qq[i])]);
+          out.push({ params: { ...g, fill: f }, ops, cost: hCost + 0.05 * Math.abs(f - 1) });
+        }
       }
     }
   }
@@ -425,10 +561,11 @@ export function anchorMotif(def: Omit<Motif, 'candidates'> & {
           if (want) { const near = ms.filter((m) => m >= 0.7 * want - 2 * stride && m <= 1.3 * want + 2 * stride); if (near.length) ms = near; }
         }
         for (const m of ms) {
-          const r = anchorOps(ctx.prev, { m, group: (j, len) => def.group(g, j, len), chain: def.chain(g), double: dbl, maxSkip: def.maxSkip });
-          if (!r) continue;
-          const cost = r.cost + densityCost(ctx.prev, m, def.idealSkip ?? 1) + lacyCost(r.ops, ctx.lacy, def.texture) + (def.extraCost?.(g, ctx) ?? 0);
-          out.push({ params: { ...g, per: m / stride }, ops: r.ops, cost });
+          // engine 4 with mirror axes: every symmetric arrangement (anchorAll); else the one
+          for (const r of anchorAll(ctx.prev, { m, group: (j, len) => def.group(g, j, len), chain: def.chain(g), double: dbl, maxSkip: def.maxSkip })) {
+            const cost = r.cost + densityCost(ctx.prev, m, def.idealSkip ?? 1) + lacyCost(r.ops, ctx.lacy, def.texture) + (def.extraCost?.(g, ctx) ?? 0);
+            out.push({ params: { ...g, per: m / stride }, ops: r.ops, cost });
+          }
         }
       }
       return out;

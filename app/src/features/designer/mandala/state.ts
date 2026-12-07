@@ -40,7 +40,7 @@ export interface MandalaState {
    * DoilySpec.engine: 2 on designs started from a recipe or a zone-grammar draw (generator fixes
    * opted into); absent on saves and presets from before it, which stay exactly as they were.
    */
-  engine?: 2 | 3;
+  engine?: 2 | 3 | 4;
   /**
    * "Surprise me" version: saves from before the zone grammar have none and keep version 1 (the band
    * grammar), so every saved seed gives the same design; new pages start on 2 (the zone grammar).
@@ -103,7 +103,7 @@ export function migrateMandala(saved: unknown): MandalaState {
     anySymmetry: s.anySymmetry === true,
     presetId: typeof s.presetId === 'string' ? s.presetId : undefined,
     ...(typeof s.mirror === 'boolean' ? { mirror: s.mirror } : {}),
-    ...(s.engine === 2 || s.engine === 3 ? { engine: s.engine } : {}),
+    ...(s.engine === 2 || s.engine === 3 || s.engine === 4 ? { engine: s.engine } : {}),
     // a save from before the zone grammar drew its seed with version 1: keep it there
     surprise: s.surprise === 2 ? 2 : 1,
   };

@@ -33,7 +33,7 @@
  */
 import type { Entry, Height, Item, Op, ParamValue, RoundParams, Stitch } from '../types';
 import {
-  P, allowedHeights, anchorOps, incPositions, num, range, spaceSlots, spread, st, stitchCount,
+  P, allowedHeights, anchorAll, anchorOps, incPositions, mirrored, num, range, spaceSlots, spread, st, stAxes, stitchCount, symBlocks,
   type Candidate, type Motif, type MotifCtx,
 } from '../motifkit';
 import { MOTIFS } from '../motifs';
@@ -189,12 +189,12 @@ const petalring: Motif = {
           const unit = lace ? stride : 2 * stride;
           const ms = 'per' in fixed ? [num(fixed.per) * unit] : lace ? [p].filter((m) => m % stride === 0) : range(Math.ceil(a / 4), a).filter((m) => m % unit === 0);
           for (const m of ms) {
-            const r = anchorOps(ctx.prev, {
+            for (const r of anchorAll(ctx.prev, {
               m, chain: c, maxSkip: 3,
               group: (j) => (lace ? petal(j) : j % 2 === 1 ? [sc1()] : petal(j / 2)),
-            });
-            if (!r) continue;
-            out.push({ params: { form, alt, ch: c, per: m / unit }, ops: r.ops, cost: r.cost + 0.1 * c + (lace ? 0 : 0.05 * Math.abs(a / m - 2)) + (alt === 'none' ? 0 : 0.05) });
+            })) {
+              out.push({ params: { form, alt, ch: c, per: m / unit }, ops: r.ops, cost: r.cost + 0.1 * c + (lace ? 0 : 0.05 * Math.abs(a / m - 2)) + (alt === 'none' ? 0 : 0.05) });
+            }
           }
         }
       }
@@ -229,8 +229,7 @@ const rays: Motif = {
         for (const w of vals(fixed, 'w', [1, 2]).map(Number)) {
           for (const L of vals(fixed, 'ch', range(1, 8)).map(Number)) {
             if (ctx.prev.kind === 'lace') {
-              const r = anchorOps(ctx.prev, { m: p, group: () => [st(S(h), w)], chain: L });
-              if (r) out.push({ params: { st: h, w, ch: L, per: p, rounds: ctx.span ?? 2 }, ops: r.ops, cost: r.cost + 0.02 * Math.abs(L - 3) });
+              for (const r of anchorAll(ctx.prev, { m: p, group: () => [st(S(h), w)], chain: L })) out.push({ params: { st: h, w, ch: L, per: p, rounds: ctx.span ?? 2 }, ops: r.ops, cost: r.cost + 0.02 * Math.abs(L - 3) });
               continue;
             }
             const pers = 'per' in fixed ? [num(fixed.per)] : range(Math.max(1, Math.ceil(a / (w + 4))), Math.floor(a / (w + 1)));
@@ -327,6 +326,19 @@ const wings: Motif = {
                   for (const len of seg) { pushEach(ops, S(h), W); ops.push({ k: 'ch', n: L }); pushSkip(ops, len - W); }
                   const g = seg[0] - W;
                   out.push({ params: { st: h, width: W, per, lean, shape, ch: L, rounds: span }, ops, cost: 0.03 * Math.abs(g - 2) + 0.02 * Math.abs(L - 5) + (lean === 'oneway' ? 0 : 0.01) });
+                  // engine 4, mirror axes: the wedges centred symmetrically about an axis (a leading skip
+                  // moves the first wedge off the sector's start), so the next rounds keep the mirror
+                  if (mirrored(ctx.prev) && lean !== 'oneway') {
+                    for (const xs of symBlocks(a, per, W, stAxes(ctx.prev))) {
+                      if (xs[0] === 0) continue; // the ordinary arrangement above
+                      const gaps = xs.map((x, k) => (k + 1 < xs.length ? xs[k + 1] : a + xs[0]) - x - W);
+                      if (gaps.some((x) => x < 0 || x > 8)) continue;
+                      const o: Op[] = [];
+                      pushSkip(o, xs[0]);
+                      xs.forEach((x, k) => { pushEach(o, S(h), W); o.push({ k: 'ch', n: L }); pushSkip(o, (k + 1 < xs.length ? xs[k + 1] : a) - x - W); });
+                      out.push({ params: { st: h, width: W, per, lean, shape, ch: L, rounds: span }, ops: o, cost: 0.03 * Math.abs(gaps[0] - 2) + 0.02 * Math.abs(L - 5) + 0.01 + 0.005 });
+                    }
+                  }
                 }
               }
             }
@@ -411,9 +423,9 @@ const trellis: Motif = {
         else ms = range(Math.ceil(a / 4), Math.floor(a / 2));
         for (const m of ms) {
           const k = split ? KNOTS.sc : KNOTS[knot];
-          const r = anchorOps(ctx.prev, { m, group: () => [st(k)], chain: L, double: true, maxSkip: 3 });
-          if (!r) continue;
-          out.push({ params: { knot, ch: L, rounds: ctx.span ?? 2 }, ops: r.ops, cost: r.cost + 0.02 * Math.abs(L - 5) + (knot === 'sc' ? 0 : 0.02) + (ctx.prev.kind === 'solid' ? 0.05 * Math.abs(a / m - 3) : 0) });
+          for (const r of anchorAll(ctx.prev, { m, group: () => [st(k)], chain: L, double: true, maxSkip: 3 })) {
+            out.push({ params: { knot, ch: L, rounds: ctx.span ?? 2 }, ops: r.ops, cost: r.cost + 0.02 * Math.abs(L - 5) + (knot === 'sc' ? 0 : 0.02) + (ctx.prev.kind === 'solid' ? 0.05 * Math.abs(a / m - 3) : 0) });
+          }
         }
       }
     }
@@ -469,8 +481,7 @@ const chequer: Motif = {
     // blocks over the bars (b or more dc in each bar), bars over the blocks
     for (const q of [b, b + 1, b + 2]) {
       for (const c of [b - 1, b, b + 1, b + 2].filter((x) => x >= 1)) {
-        const r = anchorOps(ctx.prev, { m: spaceSlots(ctx.prev.entries).slots.length, group: () => [dc(q)], chain: c });
-        if (r) out.push({ params: { ch: c, fill: q }, ops: r.ops, cost: r.cost + 0.05 * (q - b) + 0.05 * Math.abs(c - b) });
+        for (const r of anchorAll(ctx.prev, { m: spaceSlots(ctx.prev.entries).slots.length, group: () => [dc(q)], chain: c })) out.push({ params: { ch: c, fill: q }, ops: r.ops, cost: r.cost + 0.05 * (q - b) + 0.05 * Math.abs(c - b) });
       }
     }
     return out;
@@ -663,8 +674,7 @@ const tatring: Motif = {
               if (alt && m % 2) continue;
               // joins are made between the rings of one repeat: two or more of them
               if (join && m < 2) continue;
-              const r = anchorOps(ctx.prev, { m, group: () => [sc1()], chain: 0, maxSkip: 3 });
-              if (!r) continue;
+              for (const r of anchorAll(ctx.prev, { m, group: () => [sc1()], chain: 0, maxSkip: 3 })) {
               // after each anchor: the ring, then the arc
               const ops: Op[] = [];
               let j = 0;
@@ -684,6 +694,7 @@ const tatring: Motif = {
               // about its outline's diameter across, against the course they stand on
               if (hookForm && ringsCrowd(ctx, m, R, alt ? small : R)) continue;
               out.push({ params: { ring: R, picots: pc, alt, arc, per: m / (alt ? 2 : 1), ...(hookForm ? { form: 'ring', join } : {}) }, ops, cost: r.cost + 0.03 * Math.abs(R - 8) + 0.02 * Math.abs(arc - 5) + (lace ? 0 : 0.05 * Math.abs(a / m - 2)) });
+              }
             }
           }
         }
