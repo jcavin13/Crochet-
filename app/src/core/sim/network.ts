@@ -797,7 +797,7 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
       if (lo + 2 < n && tileCol[lo] >= 0 && tileCol[lo + 1] === tileCol[lo] && tileCol[lo + 2] === tileCol[lo]) gk[idx] = kc * Math.min(sCourse[lo], sCourse[lo + 1], sCourse[lo + 2]);
     }
   }
-  // N27 (round 9): a loop filled along its chain (`15 sc in next ch-15 sp`: at least FAN_ON_LOOP
+  // N28 (round 9): a loop filled along its chain (`15 sc in next ch-15 sp`: at least FAN_ON_LOOP
   // stitches, no more than the loop's chains, so no fan opens, N18) is wider in stitches than in
   // chains when its stitches are wider than a chain: they are pushed together on it, as the flatness
   // rule reads such a round ("its stitches pushed together on the chain"), not standing at full width
@@ -810,6 +810,8 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
       const M: number[] = [];
       for (let i = 0; i < n; i++) if (counting[i] && g.nodes[i].into.some((a) => 'space' in a && a.space === k)) M.push(i);
       if (M.length < FAN_ON_LOOP || M.length > sp.chains.length || M.some((i) => fillOf[i] !== -1 || standing.has(i))) return;
+      // (a round the outline lays out — a polygon side, a border — keeps its layout's lengths, N8–N10)
+      if (outline?.roundKind[g.nodes[M[0]].round]) return;
       let Ct = 0, Cb = 0;
       for (const i of M) Ct += wEff[i];
       for (const c of sp.chains) Cb += w[c];

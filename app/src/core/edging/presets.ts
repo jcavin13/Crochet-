@@ -72,8 +72,8 @@ const PRESETS: EdgingPreset[] = [
     spec: { v: 1, kind: 'edging', heading: 'sc', body: [{ kind: 'shell-v' }], edge: { kind: 'picot-arches', params: { size: 2 } }, length: reps(4) },
   },
   {
-    id: 'trefoil-mesh', label: 'Trefoil points', blurb: 'An open mesh heading, an sc row and little clover leaves of three picots on tr pairs.',
-    spec: { v: 1, kind: 'edging', heading: 'mesh', body: [{ kind: 'solid', params: { st: 'sc' } }], edge: { kind: 'trefoil', params: { every: 6, st: 'tr' } }, length: reps(6) },
+    id: 'trefoil-mesh', label: 'Trefoil points', blurb: 'An open mesh heading, an sc row, chain arches and little clover leaves of three picots on tr pairs set in the arches.',
+    spec: { v: 1, kind: 'edging', heading: 'mesh', body: [{ kind: 'solid', params: { st: 'sc' } }, { kind: 'arches', params: { size: 5 } }], edge: { kind: 'trefoil', params: { every: 6, st: 'tr' } }, length: reps(6) },
   },
   {
     id: 'ring-trim', label: 'Ring trim', blurb: 'A dc band with little rings hung from it, each covered with sc as it is made.',
@@ -90,6 +90,32 @@ const PRESETS: EdgingPreset[] = [
   {
     id: 'shell-v-insertion', label: 'Shell-and-V insertion', blurb: 'One band of shell-and-V lace between dc rows.',
     spec: { v: 1, kind: 'insertion', heading: 'dc', body: [{ kind: 'shell-v' }], length: reps(4) },
+  },
+  // ---- crosswise: short rows across, a fan every second row
+  {
+    id: 'crosswise-fan', label: 'Crosswise fans', blurb: 'Worked across: a dc band with a fan in a chain loop every second row, the heading worked into the row ends last.',
+    spec: { v: 1, kind: 'edging', heading: 'sc', body: [], crosswise: { band: 'solid', size: 5, fan: 7, loop: 5 }, length: reps(10) },
+  },
+  {
+    id: 'crosswise-picot-mesh', label: 'Crosswise picot fans', blurb: 'Worked across: an open-mesh band and fans parted by two picots — grows a fan at a time.',
+    spec: { v: 1, kind: 'edging', heading: 'sc', body: [], crosswise: { band: 'mesh', size: 2, fan: 7, loop: 5, picots: true }, length: reps(10) },
+  },
+  // ---- mitred frames: whole repeats on every side, the corners increased row by row
+  {
+    id: 'frame-scallop', label: 'Mitred scallop frame', blurb: 'Simple scallops round a 20 × 15 cm cloth, mitred at the corners.',
+    spec: { v: 1, kind: 'edging', heading: 'sc', body: [{ kind: 'solid', params: { st: 'dc' } }], edge: { kind: 'scallops', params: { size: 7 } }, length: { mode: 'frame', widthCm: 20, heightCm: 15 } },
+  },
+  {
+    id: 'frame-fan-arches', label: 'Mitred fans on arches', blurb: 'V-stitches and fans on arches round a square, the corners turned in every row.',
+    spec: { v: 1, kind: 'edging', heading: 'sc', body: [{ kind: 'vstitch', params: { st: 'dc' } }], edge: { kind: 'arch-fans', params: { size: 3 } }, length: { mode: 'frame', widthCm: 15, heightCm: 15 } },
+  },
+  {
+    id: 'frame-filet', label: 'Mitred filet frame', blurb: 'A filet-checks insertion turned round a rectangle: a frame to set a panel into.',
+    spec: { v: 1, kind: 'insertion', heading: 'dc', body: [{ kind: 'filet', params: { motif: 'checks', meshes: 2 } }], length: { mode: 'frame', widthCm: 18, heightCm: 12 } },
+  },
+  {
+    id: 'frame-crab', label: 'Mitred corded border', blurb: 'An sc band finished with crab stitch, mitred: the plainest firm border for a square.',
+    spec: { v: 1, kind: 'edging', heading: 'sc', body: [{ kind: 'solid', params: { st: 'sc' } }, { kind: 'solid', params: { st: 'hdc' } }], edge: { kind: 'crab' }, length: { mode: 'frame', widthCm: 12, heightCm: 12 } },
   },
 ];
 

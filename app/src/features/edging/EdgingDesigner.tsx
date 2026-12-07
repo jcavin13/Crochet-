@@ -122,13 +122,12 @@ export function EdgingDesigner({ state, setState }: { state: EdgingUiState; setS
   const params: ParamSet = useMemo(() => paramsOf(deferred.paramsId), [deferred.paramsId]);
   const result = useMemo(() => generateEdging(deferred.spec, params), [deferred.spec, params]);
   // the chart and the 3D view show a short swatch (a long strip drawn whole is a thin line at phone width)
-  const swatchReps = Math.min(result.stats.repeats || 1, Math.max(2, Math.ceil(24 / Math.max(1, result.stats.repeatWidth))));
+  const swatchReps = deferred.spec.crosswise ? Math.min(result.stats.repeats || 1, 4) : Math.min(result.stats.repeats || 1, Math.max(2, Math.ceil(24 / Math.max(1, result.stats.repeatWidth))));
   // a frame's swatch is a small frame (two repeats by one), so its corners show
   const swatchLength: LengthSpec = deferred.spec.length.mode === 'frame' && !deferred.spec.crosswise && result.stats.repeatMm
     ? { mode: 'frame', widthCm: (2 * result.stats.repeatMm) / 10, heightCm: result.stats.repeatMm / 10 }
     : { mode: 'repeats', repeats: swatchReps };
   const swatchKey = JSON.stringify(swatchLength);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   const swatch = useMemo(() => generateEdging({ ...deferred.spec, length: swatchLength }, params, { yarnPerRepeat: false }), [deferred.spec, params, swatchKey]);
   const stale = deferred !== state;
   const { actions, open } = useSaveOpen(result.text);
@@ -317,7 +316,11 @@ export function EdgingDesigner({ state, setState }: { state: EdgingUiState; setS
         {swatch.pattern
           ? <ChartView pattern={swatch.pattern} params={params} terms={spec.terms ?? 'US'} />
           : <p className="dz-pad">The generated text did not compile — see the warnings below.</p>}
-        <p className="small muted dz-pad eg-chart__cap">Chart of {swatchReps} repeat{swatchReps > 1 ? 's' : ''} ({swatch.stats.foundation} sts); the pattern works {result.stats.repeats}.</p>
+        <p className="small muted dz-pad eg-chart__cap">{spec.crosswise
+          ? <>Chart of {swatch.stats.repeats} fans ({swatch.stats.rows} rows across a band of {swatch.stats.foundation} sts); the pattern works {result.stats.repeats}.</>
+          : swatch.stats.sides
+            ? <>Chart of a small frame ({swatch.stats.sides[0]} × {swatch.stats.sides[1]} repeats a side, drawn straight: the corners are the wedges); the pattern works {result.stats.sides?.[0]} × {result.stats.sides?.[1]}.</>
+            : <>Chart of {swatchReps} repeat{swatchReps > 1 ? 's' : ''} ({swatch.stats.foundation} sts); the pattern works {result.stats.repeats}.</>}</p>
       </Card>
 
       {(result.warnings.length > 0 || result.notes.length > 0) && (

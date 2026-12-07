@@ -1203,3 +1203,15 @@ perimeter round after them), which needs a 3.9-style perimeter of a partial bloc
 * **N1 crab rounds worked onto.** The dated books in hand never work a round onto a reverse-sc
   round (searched for crab, reverse, "from left to right"), so the rule that a reverse-sc round is
   the last stays.
+
+### Batch 7, second round (2026-12-07)
+
+Four more pieces (Priscilla C&D Figs. 80, 76, 67; Beeton D'Oyley No. 1, No. 8) needed no new
+notation. They use `ch N (loop)` for an opening chain that is a loop and not a counting chain
+(Fig. 80 Rnds 1, 22-23, after travel slip stitches; Fig. 67 Rnd 2, an unjoined round), `between
+next 2 sts` and `between 3rd and 4th sts` (3.13, the "between" rounds blocked as V9 in batch 1),
+nested `[…] xN` repeats, and `first ch-5 sp of Rnd N` to close a round of loops on the loop the
+round started in. The pieces left out in this round are blocked by the originals (V6 counts that
+do not close, J1 joins with no place), not by the notation. The expensive gaps (hairpin strip,
+padding cord, crossed trebles, linked rings) are unchanged; their designs are under "Not added,
+with designs" above.

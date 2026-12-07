@@ -245,7 +245,7 @@ export function generateEdging(spec: EdgingSpec, P: ParamSet, opts: { yarnPerRep
 
   const notes: string[] = [];
   if (spec.length.mode === 'square') {
-    notes.push(`Corners are not turned: a strip worked lengthwise is eased round a square — ${b.perSide} repeats along each side and one more gathered in at each corner, the two ends sewn together. A mitred corner needs short rows, which this designer does not write.`);
+    notes.push(`Corners are not turned: a strip worked lengthwise is eased round a square — ${b.perSide} repeats along each side and one more gathered in at each corner, the two ends sewn together. For corners turned in every row, choose a mitred frame.`);
   }
   if (b.sides) {
     notes.push(`Mitred corners: ${b.sides[0]} repeats along each long side, ${b.sides[1]} along each short side of the inner edge. Every row after Row 1 increases at the three corners in the middle of the strip and at both of its ends; the two ends meet at the fourth corner — sew them together edge to edge.`);

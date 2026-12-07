@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { compilePattern, parse, print } from '../notation';
 import { paramSetById } from '../params';
 import { stripSrc, type Pattern } from '../graph';
-import { EDGING_PRESETS, generateEdging, randomEdging, roundRuleSilent, type EdgingResult, type EdgingSpec } from './index';
+import { BODY_ORDER, EDGE_ORDER, EDGING_PRESETS, HEADINGS, generateEdging, randomEdging, roundRuleSilent, type EdgingResult, type EdgingSpec } from './index';
 
 const THREAD = paramSetById('thread-10_1.5mm')!;
 const WORSTED = paramSetById('worsted-4_5.0mm')!;
@@ -28,8 +28,11 @@ function expectValid(r: EdgingResult, what: string) {
     expect(row.class, `${what} ${row.label} ${row.e}`).toBe('flat');
   });
   // the first row is Row 1's foundation length; the strip is a whole number of repeats + 1
-  expect(r.stats.foundation, what).toBe(r.stats.repeatWidth * r.stats.repeats + 1);
-  expect(r.rows[0].stitches, what).toBe(r.spec.heading === 'mesh' ? (r.stats.foundation - 1) / 3 + 1 : r.stats.foundation);
+  if (!r.spec.crosswise) {
+    expect(r.stats.foundation, what).toBe(r.stats.repeatWidth * r.stats.repeats + 1);
+    const h = r.spec.heading;
+    expect(r.rows[0].stitches, what).toBe(h === 'mesh' ? (r.stats.foundation - 1) / 3 + 1 : h === 'arches' ? (r.stats.foundation - 1) / 4 + 1 : r.stats.foundation);
+  }
   // the round rule leaves rows alone (n/a), as docs/edging_designer.md says it must
   expect(roundRuleSilent(r.pattern!, THREAD), what).toBe(true);
   expect(r.stats.yarnM, what).toBeGreaterThan(0);
@@ -53,12 +56,22 @@ const PINNED: Record<string, string> = {
   'cluster-scallop': 'a4f9fd86', 'corded-shell': '75642ea5', 'filet-checks': '47e958a3', 'filet-diamond': '288e6e5a',
   fringe: '663f5e16', 'mesh-picot': '7296a2a0', points: '658ea2f3', 'popcorn-band': '39e72109',
   'puff-insertion': '788693da', scallop: 'e61bba9c', 'v-insertion': '8060d59c', 'v-shell': '9a52dfbf',
+  // round 2 (the twelve above are unchanged)
+  'arch-insertion': '63f6ebe2', 'clover-rings': '569bf088', 'crosswise-fan': '2ec14a11', 'crosswise-picot-mesh': 'dbc7fdf4',
+  'fan-arches': 'ef59c654', 'frame-crab': 'c2857876', 'frame-fan-arches': '805ae95a', 'frame-filet': '355d366c',
+  'frame-scallop': '4fb26ef3', 'graduated-fans': '55c1b796', 'picot-arch-lace': '19037fb7', 'ring-trim': '8b93de78',
+  'shell-v-insertion': 'ae6042d0', 'trefoil-mesh': '48289650',
 };
 
 describe('edging presets', () => {
-  it('has 8 to 12 presets with unique ids', () => {
+  it('has 8 to 30 presets with unique ids, showing every layer, heading and way of working', () => {
     expect(EDGING_PRESETS.length).toBeGreaterThanOrEqual(8);
-    expect(EDGING_PRESETS.length).toBeLessThanOrEqual(12);
+    expect(EDGING_PRESETS.length).toBeLessThanOrEqual(30);
+    const used = new Set(EDGING_PRESETS.flatMap((p) => [...p.spec.body, ...(p.spec.edge ? [p.spec.edge] : [])].map((l) => l.kind)));
+    for (const k of [...BODY_ORDER, ...EDGE_ORDER]) expect(used.has(k), k).toBe(true);
+    for (const h of HEADINGS) expect(EDGING_PRESETS.some((p) => p.spec.heading === h.id && !p.spec.crosswise), h.id).toBe(true);
+    expect(EDGING_PRESETS.filter((p) => p.spec.length.mode === 'frame').length).toBeGreaterThanOrEqual(4);
+    expect(EDGING_PRESETS.filter((p) => p.spec.crosswise).length).toBeGreaterThanOrEqual(2);
     expect(new Set(EDGING_PRESETS.map((p) => p.id)).size).toBe(EDGING_PRESETS.length);
     expect(EDGING_PRESETS.some((p) => p.spec.kind === 'insertion')).toBe(true);
     expect(EDGING_PRESETS.some((p) => p.spec.kind === 'edging')).toBe(true);

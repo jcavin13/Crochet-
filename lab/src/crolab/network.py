@@ -882,7 +882,7 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
             if lo + 2 < n and lo in tile_col and tile_col.get(lo + 1) == tile_col[lo] and tile_col.get(lo + 2) == tile_col[lo]:
                 gen[idx] = (a, b, L, kc * min(s_course[lo], s_course[lo + 1], s_course[lo + 2]), t)
 
-    # N27 (round 9): a loop filled along its chain (FAN_ON_LOOP or more stitches, no more than its chains,
+    # N28 (round 9): a loop filled along its chain (FAN_ON_LOOP or more stitches, no more than its chains,
     # so no fan opens, N18) whose stitches are wider than its chains: they are pushed together on it, as
     # the flatness rule reads such a round. Course springs and bends between consecutive stitches of the
     # loop take the chain's spacing (packing Cb / Ct).
@@ -895,6 +895,9 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
             M = [i for i in range(n) if g.counts_as_stitch(i)
                  and any("space" in a and a["space"] == k for a in g.nodes[i]["into"])]
             if len(M) < FAN_ON_LOOP or len(M) > len(sp["chains"]) or any(fill_of[i] != -1 or i in standing for i in M):
+                continue
+            # (a round the outline lays out -- a polygon side, a border -- keeps its layout's lengths, N8-N10)
+            if outline is not None and outline.round_kind[g.nodes[M[0]]["round"]]:
                 continue
             Ct = sum(float(w_eff[i]) for i in M)
             Cb = sum(float(w[c]) for c in sp["chains"])

@@ -59,3 +59,34 @@ def test_drop_petals_network_matches_the_app_spring_for_spring():
     assert m == 388 and k == 69
     assert abs(s - 3318.158945) < 1e-5
     assert abs(w / 39486689.51515531 - 1) < 1e-10
+
+
+# ---- round 9 (mirror of app/src/core/sim/blocked9.test.ts) --------------------------------------
+# tests/data/graduated_points.graph.json and star_16.graph.json are compiled by the app: the graduated
+# points of the P6 preset (Beeton No. 280) and data/corpus/vintage-beeton-doyley-star-16.cro
+
+DATA = Path(__file__).parent / "data"
+
+
+def test_round_opening_with_its_repeats_slip_stitch_keeps_its_repeats():
+    from crolab.embedding import reference_embedding, repeat_structure
+    net = build_network(json.loads((DATA / "graduated_points.graph.json").read_text()))
+    seq, n = repeat_structure(net, reference_embedding(net))
+    assert n == 11 and len(seq) == 110
+
+
+def test_loop_filled_along_its_chain_packs_onto_it():
+    net = build_network(json.loads((DATA / "star_16.graph.json").read_text()))
+    g = net.graph
+    r9 = g.round_nodes(8)
+    sc, ch = net.params.width("sc"), net.params.width("ch")
+    k = 0
+    for q in range(len(net.i)):
+        a, b = int(net.i[q]), int(net.j[q])
+        if net.kind[q] != 0 or a not in r9 or b not in r9:
+            continue
+        ia, ib = g.nodes[a]["into"], g.nodes[b]["into"]
+        if ia and ib and "space" in ia[0] and "space" in ib[0] and ia[0]["space"] == ib[0]["space"]:
+            assert abs(net.L[q] - ch) < 0.01 * sc
+            k += 1
+    assert k == 6 * 14
