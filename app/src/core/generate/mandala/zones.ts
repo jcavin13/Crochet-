@@ -33,7 +33,7 @@
  */
 import type { Entry, Height, Item, Op, ParamValue, RoundParams, Stitch } from '../types';
 import {
-  P, allowedHeights, anchorAll, anchorOps, incPositions, mirrored, num, range, spaceSlots, spread, st, stAxes, stitchCount, symBlocks,
+  P, allowedHeights, anchorAll, anchorOps, incPositions, mirrored, num, range, spaceSlots, spread, st, stAxes, stitchCount, symBlocks, symIncs,
   type Candidate, type Motif, type MotifCtx,
 } from '../motifkit';
 import { MOTIFS } from '../motifs';
@@ -194,6 +194,17 @@ const petalring: Motif = {
               group: (j) => (lace ? petal(j) : j % 2 === 1 ? [sc1()] : petal(j / 2)),
             })) {
               out.push({ params: { form, alt, ch: c, per: m / unit }, ops: r.ops, cost: r.cost + 0.1 * c + (lace ? 0 : 0.05 * Math.abs(a / m - 2)) + (alt === 'none' ? 0 : 0.05) });
+            }
+          }
+          // engine 4, mirror axes between stitches (an even repeat after increases at the crests):
+          // petal, sc, petal, sc cannot mirror about a gap, petal, 2 sc, petal, 2 sc can (the axes
+          // fall between the two sc and between the petal's neighbours)
+          if (!lace && alt === 'none' && mirrored(ctx.prev)) {
+            const ms3 = ('per' in fixed ? [num(fixed.per) * 3] : range(Math.ceil(a / 5), a).filter((m) => m % 3 === 0));
+            for (const m of ms3) {
+              for (const r of anchorAll(ctx.prev, { m, chain: c, maxSkip: 3, group: (j) => (j % 3 === 0 ? petal(j / 3) : [sc1()]) })) {
+                out.push({ params: { form, alt, ch: c, per: m / 3 }, ops: r.ops, cost: r.cost + 0.1 * c + 0.05 * Math.abs(a / m - 2) + 0.05 });
+              }
             }
           }
         }
@@ -470,7 +481,37 @@ const chequer: Motif = {
               }
             });
             if (bad) continue;
-            out.push({ params: { block: b, per: k, rounds: ctx.span ?? 2 }, ops, cost: 0.05 * Math.abs(seg[0] - b) + 0.05 * Math.abs(seg[1] - b) + 0.05 * inc + (new Set(seg).size > 1 ? 0.1 : 0) });
+            const cost = 0.05 * Math.abs(seg[0] - b) + 0.05 * Math.abs(seg[1] - b) + 0.05 * inc + (new Set(seg).size > 1 ? 0.1 : 0);
+            out.push({ params: { block: b, per: k, rounds: ctx.span ?? 2 }, ops, cost });
+          }
+          // engine 4, mirror axes: blocks of x and bars of y = a/k − x stitches (an odd block or bar
+          // can centre on an axis through a stitch), the increase in the middle of each block (both
+          // middle stitches of an even one: one would lean), turned round the repeat so that a block
+          // or a bar sits on each axis
+          if (mirrored(ctx.prev) && a % k === 0) {
+            const p = a / k;
+            for (let x = Math.max(1, b - 1); x <= Math.min(p - 1, b + 2); x++) {
+              const y = p - x;
+              for (const inc of [0, 1]) {
+                const role: number[] = [], endsBlock: boolean[] = [];
+                for (let j = 0; j < k; j++) {
+                  for (let i = 0; i < x; i++) { role.push(inc && Math.abs(i - (x - 1) / 2) < 1 ? 2 : 1); endsBlock.push(i === x - 1); }
+                  for (let i = 0; i < y; i++) { role.push(0); endsBlock.push(false); }
+                }
+                for (let o = 0; o < p; o++) {
+                  if (o === 0 && x === y && !inc) continue; // the ordinary arrangement
+                  const ro: Op[] = [];
+                  for (let i = 0; i < a; i++) {
+                    const at = (i - o + a) % a;
+                    if (role[at] === 0) pushSkip(ro, 1);
+                    else if (role[at] === 2) ro.push({ k: 'into', place: { to: 'st' }, items: [dc(2)] });
+                    else pushEach(ro, S('dc'));
+                    if (endsBlock[at]) ro.push({ k: 'ch', n: b });
+                  }
+                  out.push({ params: { block: b, per: k, rounds: ctx.span ?? 2 }, ops: ro, cost: 0.05 * Math.abs(x - b) + 0.05 * Math.abs(y - b) + 0.05 * inc + 0.005 });
+                }
+              }
+            }
           }
         }
       }
@@ -550,7 +591,17 @@ const waveband: Motif = {
             pos += len;
           }
           if (!ok || hs.some((h) => !H4.includes(h))) continue;
-          out.push({ params: { form, per, inc: k, rounds: ctx.span ?? 2 }, ops: heightOps(hs, inc), cost: (new Set(seg).size > 1 ? 0.1 : 0) + (step ? 0 : 0.03 * Math.abs(a / per - 7)) });
+          const cost = (new Set(seg).size > 1 ? 0.1 : 0) + (step ? 0 : 0.03 * Math.abs(a / per - 7));
+          out.push({ params: { form, per, inc: k, rounds: ctx.span ?? 2 }, ops: heightOps(hs, inc), cost });
+          // engine 4, mirror axes: the waves turned round the repeat (crests and troughs on the axes
+          // the piece keeps); the levelling round turns its increases with the waves it reads
+          if (mirrored(ctx.prev)) {
+            for (let o = 1; o < Math.max(...seg); o++) {
+              const rh = step === 0 ? hs.map((_, i) => hs[(i - o + a) % a]) : hs;
+              const ri = new Set([...inc].map((i) => (i + o) % a));
+              out.push({ params: { form, per, inc: k, rounds: ctx.span ?? 2 }, ops: heightOps(rh, ri), cost: cost + 0.005 });
+            }
+          }
         }
       }
     }
@@ -601,6 +652,35 @@ const stations: Motif = {
             }
             if (ops[0]?.k === 'into' && ops[0].items.some((it) => it.k === 'st' && it.s.t !== h)) continue;
             out.push({ params: { kind, sat, st: h, inc }, ops, cost: (h === 'sc' ? 0 : 0.03) + (kind === 'pc7' ? 0 : 0.02) });
+          }
+          // engine 4, mirror axes: the station on a stitch an axis passes through, the increases
+          // symmetric about the same axis (an odd one on the axis opposite)
+          if (mirrored(ctx.prev)) {
+            const seen = new Set<string>();
+            // an axis c also passes through c + a (half a repeat round, doubled units)
+            for (const cc of stAxes(ctx.prev).flatMap((c) => [c, c + a])) {
+              if (((cc % 2) + 2) % 2 !== 0) continue;
+              const c0 = (((cc / 2) % a) + a) % a;
+              const sp = new Set([c0, ...(sat ? [(c0 + a - 2) % a, (c0 + 2) % a] : [])]);
+              if (sp.size !== (sat ? 3 : 1)) continue;
+              for (const inc of vals(fixed, 'inc', range(0, Math.min(16, a - sp.size))).map(Number)) {
+                for (const at of symIncs(a, inc, [cc])) {
+                  if (at.size !== inc || [...at].some((i) => sp.has(i))) continue;
+                  const key = `${c0}|${[...at].sort((x, y) => x - y).join(',')}`;
+                  if (seen.has(key + inc)) continue;
+                  seen.add(key + inc);
+                  const ops: Op[] = [];
+                  for (let i = 0; i < a; i++) {
+                    if (i === c0) ops.push({ k: 'into', place: { to: 'st' }, items: [st(STATION[kind])] });
+                    else if (sp.has(i)) ops.push({ k: 'into', place: { to: 'st' }, items: [st({ t: 'puff' })] });
+                    else if (at.has(i)) ops.push({ k: 'into', place: { to: 'st' }, items: [st(S(h), 2)] });
+                    else pushEach(ops, S(h));
+                  }
+                  if (ops[0]?.k === 'into' && ops[0].items.some((it) => it.k === 'st' && it.s.t !== h)) continue;
+                  out.push({ params: { kind, sat, st: h, inc }, ops, cost: (h === 'sc' ? 0 : 0.03) + (kind === 'pc7' ? 0 : 0.02) + 0.005 });
+                }
+              }
+            }
           }
         }
       }

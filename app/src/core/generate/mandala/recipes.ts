@@ -139,8 +139,8 @@ export const DOILY_RECIPES: (Preset & { recipe: Recipe })[] = [
       D('stations', { kind: 'pc7', sat: 0 }), D('picotloops'),
     ],
   }),
-  doily('graded-rings', 'Graded rings', 'After Teneriffe Lace (1904). A four-part hub, then open and solid rings alternating, the open ones narrowing outward: spokes, a trellis, a narrower trellis, loops, and small points at the edge — counts 4 → 8 → 16 → 32.', { n: 13, fit: 'as written' }, {
-    symmetry: 4, title: 'Graded rings',
+  doily('graded-rings', 'Graded rings', 'After Teneriffe Lace (1904). A four-part hub, then open and solid rings alternating, the open ones narrowing outward: spokes, a trellis, a narrower trellis, loops, and small points at the edge — counts 4 → 8 → 16 → 32. Rotation only, by design: each graded point is worked back along its chain from the hook, so the points all lean one way.', { n: 13, fit: 'as written' }, {
+    symmetry: 4, mirror: false, title: 'Graded rings',
     rounds: [
       // ch-5 bars on the rays (from ch 7 they pull the centre out, blocking check) and an hdc band
       // after the narrower trellis (an sc band there is too short to block flat)
@@ -159,7 +159,7 @@ export const DOILY_RECIPES: (Preset & { recipe: Recipe })[] = [
   doily('medallion-ring', 'Medallion ring', 'After The New Maltese Crochet Designs (1915). A wheel, a net, a braid, twelve popcorn stations with satellites, a beading, a net, a chequer band and a shell-scallop edge. Adapted: the twelve small wheels are stations in the round.', { n: 15, fit: 'adapted' }, {
     symmetry: 12, title: 'Medallion ring',
     rounds: [
-      D('hub', { form: 'picots' }), D('mesh'), D('solid', { st: 'sc' }), D('ridge', { st: 'sc' }), D('solid', { st: 'sc' }), D('stations', { kind: 'pc5', sat: 0 }),
+      D('hub', { form: 'picots' }), D('mesh'), D('solid', { st: 'sc' }), D('ridge', { st: 'sc' }), D('solid', { st: 'sc' }), D('stations', { kind: 'pc5', sat: 0, st: 'dc' }),
       D('popcorns', { kind: 'puff' }), D('mesh'), D('solid', { st: 'dc' }), D('chequer', { rounds: 2 }), D('filler'), D('fans', { form: 'shell' }),
     ],
   }),

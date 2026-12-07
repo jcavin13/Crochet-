@@ -110,4 +110,22 @@ describe('vintage style in the designer state', () => {
     // without the catalogue (still loading) the ordinary sampler stands in
     expect(specOf(st, null).rounds.length).toBeGreaterThan(2);
   });
+
+  it('samples from the weights pinned for the page\'s version, not the live catalogue', async () => {
+    const { specOf, initialState, paramsOf } = await import('./state');
+    const { vintageSpec } = await import('@/core/mine/vintage');
+    const { VINTAGE_PRIORS } = await import('@/core/generate/vintage/priors');
+    const cat = (await import('@/core/mine/catalogue.json')).default as unknown as import('@/core/mine/catalogue').Catalogue;
+    const st = { ...initialState, mode: 'random' as const, random: { ...initialState.random, seed: 5, vintage: true } };
+    const pick = (s: typeof st, pr: typeof VINTAGE_PRIORS[1]['all']) => ({ ...vintageSpec(s.random.seed, pr, { params: paramsOf(s), rounds: [s.random.roundsMin, s.random.roundsMax], terms: s.terms }), terms: s.terms, style: { lacy: s.lacy, heights: s.heights }, title: s.title || undefined });
+    // a save from before the pin (no version): the weights of the catalogue it was made with
+    const old = specOf(st, cat);
+    expect(old).toEqual({ ...pick(st, VINTAGE_PRIORS[1].all), title: old.title });
+    // a page that opted into version 2
+    const v2 = { ...st, random: { ...st.random, vintageVersion: 2 as const } };
+    expect(specOf(v2, cat)).toEqual({ ...pick(v2, VINTAGE_PRIORS[2].all), title: specOf(v2, cat).title });
+    // migrating a saved page keeps it on version 1
+    const { migrateState } = await import('./state');
+    expect(migrateState(JSON.parse(JSON.stringify(st))).random.vintageVersion).toBeUndefined();
+  });
 });

@@ -84,8 +84,8 @@ const centre: Motif = {
           lo = Math.max(4, ideal - 3); hi = Math.min(30, Math.max(lo, ideal + 3));
           // engine 4: a granny start's groups stand on their bases packed in the ring (12 dc in a
           // ch-6 ring, 44 dc in a ch-22 ring: about two stitches a chain), not spread along it — the
-          // circle rule above made the ring far too large (ch 16 for 4 × 4 dc) or, past ch 30, left no
-          // chain ring at all (8 × 4 dc, ch 3)
+          // circle rule above made the ring far too large (ch 16 for 4 × 4 dc: the corners cup) or,
+          // past ch 30, left no chain ring at all (8 × 4 dc, ch 3)
           if (style === 'granny' && (ctx.engine ?? 0) >= 4) {
             const packed = Math.max(4, Math.round(S / 2));
             lo = Math.max(4, packed - 2); hi = Math.min(30, packed + 2);
