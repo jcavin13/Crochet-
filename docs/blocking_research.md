@@ -1062,3 +1062,52 @@ round is a petal off the course (`flatness/stitch315.ts`). The lab flatness mirr
 lets the full edge wave in the plane. Clover border top rows still crumple a little. White mat second tier,
 picot-scallops pentagon, shell-tier star and graduated points (P6) not addressed. Spike stitch rounds
 firm 14.2 % not addressed. The 3.15 network rules are not mirrored in the lab.
+
+## 19. Round 8b (2026-12-10): side fullness, twin pins, padding rings, 3.15 in the lab
+
+Sheet: `docs/feedback/2026-12-09-blocked-round8b.jpg` (before = round 8, a9eb8f2).
+
+**Too full along a side.** A run of 3 or more stitches of one round all worked into row ends
+(`part: "side"`, a 3.15 side row or a 3.9 border's side; `sideRuns`) is measured in the blocked state:
+f = its course length / (the path through its row ends + a row height) − 1. In the plane an over-long
+edge can only wave, which the springs allow without compression, so f is judged directly: above t1
+firm pinning (`full`), above t2 will not block flat (`ruffle`), "Row n is x % too full along the side it is
+worked on". side_edge (2 sc in each sc row end): blocks flat 2.8 % → will not block flat (+113 %); one sc a
+row end blocks flat (1.1 %).
+
+**Twin pins as a blocker places them.** A repeat's other local maximum is pinned when (a) it is as far
+out — within `pin_twin` of the point or within `pin_point_band` of the repeat's relief, (b) the edge dips a
+third of the way to the valley between them, (c) it is at least 2 sc widths from the point, and (d) the
+edge has at most `TWIN_MAX_REPEATS` (24) repeats (with more, every repeat's point is already a pin).
+"Eight and sixteen": 96 pins → 48 (one picot a repeat, as at the round-8 start). Picot-scallops doily: 5
+pins → 15 (each picot of each scallop; no longer pulled into a pentagon at the edge, though the bare
+ch-10 arches inside stay straight chords — tension-only chain). Fan medallion keeps both picots (8).
+
+**Beeton rosette-11, 4.3 → 7.6 % in round 8.** Caused by round 8's twin pins: the picot of each repeat
+(offset 4, 32.30 mm mean radius) sits within 1 % of the chain-loop tip (32.65 mm) and is now pinned with
+it (22 pins). Rule (a)–(d) keeps that pair (a picot and a loop tip are both points a blocker pins); the
+needed stretch stays 7.6 %, blocks flat.
+
+**Padding ring.** The bundle's half-thickness is now added to each stitch's standing height (its feet on
+the bundle), not to the ring's circumference: Rnd 1 of the Clark button is round again; the remaining
+kink is the join, as before round 8.
+
+**Short-row wedge.** The blocked band bends because the middle four columns have six rows and the sides
+four: rows 4 and 5 step down two rows within one stitch at the short rows' ends, and course springs
+cannot take that step, so the band curves (the top convex). The reference is stepped by the stitches'
+own anchors; the bend is what the stitches say, not an embedding artefact.
+
+**Spike stitch rounds, firm 14.2 %.** Kept (physical): Rnd 4 (`hdc, hdc 2 rnds below` × 16 over 32) and
+Rnd 7 (48 over 48) have no increases. The blocked radii show Rnd 3 pressed (rest/2π 12.7 mm at r 11.0) and
+Rnd 4 stretched (12.7 at 13.8); the count rule calls both within tolerance (+2 / −2 stitches), the
+network's largest course strain is Rnd 4's 15 %.
+
+**Lab.** The 3.15 network rules (drop, knot, roll, padding ring) and the outline's short rows and side
+rows are mirrored (`crolab.network.knot_length / roll_height / padding_bulk`, `crolab.outline`); the
+knot_lattice, roll_wheel, short_row_wedge and side_edge networks match TypeScript spring for spring.
+drop_petals does not (225 pairs): the petal stitches in a loop closed on its own round resolve their
+anchors differently in the two builders (pre-existing for closed loops in rounds, not a 3.15 rule).
+
+**Not done.** P6: White mat second leaf tier smear and ring bunch, shell-tier star lumpy, graduated points
+lying along the rim, star-16 inner rounds tangle, rosette-8 (11.8 %) and trefoil (11.7 %) firm pinning —
+looked at, not changed.
