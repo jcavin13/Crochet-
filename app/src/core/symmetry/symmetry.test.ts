@@ -151,6 +151,13 @@ const EXPECTED: Record<string, string> = {
   // first bar is the round's counting ch 7, standing on the join stitch where the other four stand in
   // gaps three stitches apart, so Rnd 2 is 5-fold but for that bar (1 defect)
   'vintage-clark-button-5': 'C1',
+  // batch 7, second round: a five-wedge star (Rnds 2-21) that becomes an even 55-loop net and a
+  // 20-point border; C1 because Rnd 2's and Rnd 24's counting chains (ch 1, ch 3) stand in a space
+  // after the travel slip stitches, as printed (2 defects)
+  'vintage-priscilla-star-mesh-doily-5': 'C1',
+  'vintage-priscilla-pair-wheel-6': 'D6',
+  'vintage-beeton-doyley-gap-wheel-28': 'C28',
+  'vintage-priscilla-gap-shell-rosette-6': 'D6',
 };
 
 /** Pieces worked in rows: the analysis reports C1 and says it does not apply. */
@@ -166,12 +173,14 @@ const NAME_ORDER_EXCEPTIONS = [
   'vintage-beeton-doyley-mesh-wheel-8', 'vintage-white-wheel-12',
   'vintage-kerzman-leaf-rosette-8', 'vintage-white-fringe-wheel-20', 'vintage-white-mat-leaves-8',
   'vintage-rundall-point-medallion-8', 'vintage-rundall-fan-medallion-4', 'vintage-clark-button-5',
+  'vintage-priscilla-star-mesh-doily-5',
 ];
 /** Defects the analysis reports in corpus files (faithful copies of the original, see EXPECTED). */
 const EXPECTED_DEFECTS: Record<string, number> = {
   'vintage-priscilla-irish-doily-16': 3, 'vintage-beeton-doyley-mesh-wheel-8': 1, 'vintage-white-wheel-12': 1,
   'vintage-kerzman-leaf-rosette-8': 3, 'vintage-white-fringe-wheel-20': 2, 'vintage-white-mat-leaves-8': 2,
   'vintage-rundall-point-medallion-8': 3, 'vintage-rundall-fan-medallion-4': 1, 'vintage-clark-button-5': 1,
+  'vintage-priscilla-star-mesh-doily-5': 2,
 };
 
 

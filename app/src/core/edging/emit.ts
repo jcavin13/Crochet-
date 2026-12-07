@@ -26,10 +26,21 @@ export function inTerms(text: string, terms: Terms): string {
 }
 export const skipWord = (terms: Terms) => (terms === 'UK' ? 'miss' : 'sk');
 
-function itemText(it: Item, terms: Terms): string {
+export function itemText(it: Item, terms: Terms): string {
   if ('st' in it) return (it.n ?? 1) > 1 ? `${it.n} ${word(it.st, terms)}` : word(it.st, terms);
   if ('ch' in it) return `ch ${it.ch}`;
+  if ('ring' in it) {
+    const { stem, size, cover } = it.ring;
+    const c = cover.length === 1 && 'st' in cover[0] ? itemText(cover[0], terms) : `(${cover.map((x) => itemText(x, terms)).join(', ')})`;
+    return `ch ${stem + size}, ${terms === 'UK' ? 'ss' : 'sl st'} in ${ordinal(size)} ch from hook to form ring, ${c} in ring, ch ${stem}`;
+  }
   return `ch-${it.picot} picot`;
+}
+
+export function ordinal(n: number): string {
+  const t = n % 100;
+  const suf = t >= 11 && t <= 13 ? 'th' : n % 10 === 1 ? 'st' : n % 10 === 2 ? 'nd' : n % 10 === 3 ? 'rd' : 'th';
+  return `${n}${suf}`;
 }
 
 type Atom =
@@ -52,7 +63,7 @@ export function columnsOf(entries: Entry[]): number[] {
   return cols;
 }
 
-export function writeRow(input: Entry[], ops: Op[], terms: Terms, opts: { uniform?: boolean } = {}): WrittenRow {
+export function writeRow(input: Entry[], ops: Op[], terms: Terms, opts: { uniform?: boolean; across?: boolean } = {}): WrittenRow {
   const cols = columnsOf(input);
   const atoms: Atom[] = [];
   let cursor = 0;
@@ -93,10 +104,20 @@ export function writeRow(input: Entry[], ops: Op[], terms: Terms, opts: { unifor
 
   // what the row leaves
   const out: Entry[] = [];
+  // a picot or a ring between two chains parts them: two spaces, not one (as the compiler counts)
+  const cuts = new Set<number>();
   const emit = (items: Item[]) => {
     for (const it of items) {
       if ('st' in it) for (let i = 0; i < (it.n ?? 1); i++) out.push({ kind: 'st', st: it.st });
       else if ('ch' in it) out.push({ kind: 'sp', len: it.ch, ...(it.loop ? { loop: true } : {}) });
+      else if ('picot' in it) cuts.add(out.length);
+      else {
+        // a ring on a stem: the stem, the stitches covering the ring (they count), the way back
+        out.push({ kind: 'sp', len: it.ring.stem });
+        for (const c of it.ring.cover) if ('st' in c) for (let i = 0; i < (c.n ?? 1); i++) out.push({ kind: 'st', st: c.st });
+        out.push({ kind: 'sp', len: it.ring.stem });
+        cuts.add(out.length);
+      }
     }
   };
   for (const a of atoms) {
@@ -108,7 +129,7 @@ export function writeRow(input: Entry[], ops: Op[], terms: Terms, opts: { unifor
   // adjacent spaces (a free chain after a group ending in chains) are one space
   for (let i = out.length - 1; i > 0; i--) {
     const a = out[i - 1], b = out[i];
-    if (a.kind === 'sp' && b.kind === 'sp' && !a.loop && !b.loop) { a.len += b.len; out.splice(i, 1); }
+    if (a.kind === 'sp' && b.kind === 'sp' && !a.loop && !b.loop && !cuts.has(i)) { a.len += b.len; out.splice(i, 1); }
   }
 
   // phrases, by block
@@ -163,7 +184,7 @@ export function writeRow(input: Entry[], ops: Op[], terms: Terms, opts: { unifor
     const body = [...startPh, ...mid].filter((p) => !/^ch \d/.test(p.text) || p.run);
     const lead = startPh.filter((p) => /^ch \d/.test(p.text) && !p.run).map((p) => p.text);
     const all = runs(body);
-    const everyStitch = body.length > 1 && body.every((p) => p.run && p.run.st === body[0].run!.st) && input.every((e) => e.kind === 'st') && !endPh.length;
+    const everyStitch = opts.across !== false && body.length > 1 && body.every((p) => p.run && p.run.st === body[0].run!.st) && input.every((e) => e.kind === 'st') && !endPh.length;
     parts = [...lead, ...(everyStitch ? [`${word(body[0].run!.st, terms)} in each st across`] : compressSeq(all)), ...endPh.map((p) => p.text)];
   } else {
     const nb = mid.reduce((m, p) => Math.max(m, (p.block as number) + 1), 0);

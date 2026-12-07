@@ -115,7 +115,7 @@ function draw(d: BlanketDesign, spec: BlanketSpec, ids: Ids): { defs: React.Reac
     rects.reverse().forEach((r, i) => {
       const outer = i === 0;
       if (outer && scalloped) {
-        out.push(<path key={`b${i}`} d={edgingPath(W, H, edging as 'shell' | 'picot' | 'ruffle', r.hv, edgeSt)} fill={r.c} stroke="#000" strokeOpacity="0.2" strokeWidth={sepW} strokeLinejoin="round" />);
+        out.push(<path key={`b${i}`} d={edgingPath(W, H, edging as 'shell' | 'picot' | 'ruffle', r.hv, edgeSt)} fill={r.c} stroke="#000" strokeOpacity={edging === 'picot' ? 0.4 : 0.2} strokeWidth={edging === 'picot' ? sepW * 1.6 : sepW} strokeLinejoin="round" />);
       } else out.push(<rect key={`b${i}`} x={r.x} y={r.y} width={r.w} height={r.h} rx={Math.min(W, H) * 0.004} fill={r.c} />);
     });
     // a fine line between border rounds (and round the body), so same-coloured rounds still count
@@ -255,7 +255,9 @@ function scallop(cx: number, cy: number, r: number, n: number): string {
  * `band`: the round's drawn width; `st`: one stitch's width (mm).
  */
 export function edgingPath(W: number, H: number, kind: 'shell' | 'picot' | 'ruffle', band: number, st: number): string {
-  const amp = band * (kind === 'picot' ? 0.6 : 0.55); // how far the bumps stand out from the band
+  // how far the bumps stand out from the band (picots a little further: at phone size a picot of
+  // the band's own height read as a faint fringe)
+  const amp = band * (kind === 'picot' ? 0.85 : 0.55);
   const period = Math.max(band * 0.9, st * (kind === 'shell' ? 6 : kind === 'picot' ? 3 : 2));
   const f = (x: number) => x.toFixed(2);
   // clockwise from the top-left corner of the base line: [start, end, outward normal]

@@ -20,7 +20,7 @@ import { toUK } from '../blanket';
 import { hookLabel } from '../amigurumi/rounds';
 import { DEFAULT_PALETTE, planColors } from './colors';
 import { MotifRound, type EngineRound, type Tok } from './engine';
-import { polygonCandidates, type Cand, type Ctx } from './layers';
+import { flowerPetal, polygonCandidates, type Cand, type Ctx } from './layers';
 import { designMotif, planMotif, solveTarget, type DesignResult, type TargetResult } from './design';
 import { presetById } from './presets';
 import type { MotifEdge, MotifRoundInfo } from './types';
@@ -95,6 +95,18 @@ export function partialMotif(design: MotifDesign, part: Part, P: ParamSet): Desi
   const row1 = (): EngineRound => {
     const R = new MotifRound([], P);
     R.ring(0);
+    if (start?.kind === 'flower-start') {
+      // half a flower, like a granny start's half: a dc at each cut end, the petals between with
+      // their chains; the spaces between petals that were corners stay corners
+      const fper = Number(start.params.per ?? 1), fch = Number(start.params.ch ?? 3), petal = flowerPetal(String(start.params.st ?? 'pc'));
+      R.tchCounts('dc');
+      for (let j = 0; j < s * fper; j++) { if (j) R.chain(fch); R.into('ring', [{ st: petal, n: 1 }]); }
+      R.into('ring', [{ st: { t: 'dc' }, n: 1 }]);
+      const out = R.finish();
+      let k = 0;
+      out.next.forEach((t) => { if (t.kind === 'sp') { if ((k + 1) % fper === 0) t.corner = true; k++; } });
+      return out;
+    }
     const tallH = h === 'sc' ? 'dc' : h;
     R.tchCounts(tallH);
     const sideN = granny ? g : Math.max(1, per - 1);

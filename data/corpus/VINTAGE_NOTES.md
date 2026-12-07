@@ -23,7 +23,7 @@ scan are transcribed.
 
 | # | Book as printed | Author / editor | Publisher, place | Year (evidence) | PDF pages | IA identifier | Contents (crochet) | Transcribed | Notes |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 | *Beeton's Book of Needlework, consisting of descriptions and instructions, illustrated by six hundred engravings* | [Isabella Mary Beeton]; preface signed "S. O. B." | Ward, Lock, and Tyler, Warwick House, Paternoster Row, London | 1870 (title page undated; preface dated "Paternoster Row, 1870") | 628 | `krl00402947` | tatting, crochet (stitch chapter, borders, insertions, ten "D'Oyleys in imitation of point lace" made of small round motifs sewn together), knitting, netting, embroidery, point lace | **22** (7 + 6 in batch 2 + 5 in batch 3 + 2 in batch 4 + 1 in batch 5 + 1 in batch 6) | the d'oyleys as wholes are sewn assemblies; their individual round motifs are complete crochet pieces |
+| 1 | *Beeton's Book of Needlework, consisting of descriptions and instructions, illustrated by six hundred engravings* | [Isabella Mary Beeton]; preface signed "S. O. B." | Ward, Lock, and Tyler, Warwick House, Paternoster Row, London | 1870 (title page undated; preface dated "Paternoster Row, 1870") | 628 | `krl00402947` | tatting, crochet (stitch chapter, borders, insertions, ten "D'Oyleys in imitation of point lace" made of small round motifs sewn together), knitting, netting, embroidery, point lace | **23** (7 + 6 in batch 2 + 5 in batch 3 + 2 in batch 4 + 1 in batch 5 + 1 in batch 6 + 1 in batch 7) | the d'oyleys as wholes are sewn assemblies; their individual round motifs are complete crochet pieces |
 | 2 | *Clark's Crochet Book. A collection of unique and useful designs with full working instructions* | Mrs. Leroy A. Clark | Miller-Clark Designing Company, St. Joseph, Mo. | 1915 ("Copyrighted 1915"; LC stamp JUN 14 1915) | 48 | `clarkscrochetboo00clar` | yokes, filet, braid-and-crochet doilies, centerpieces of joined wheels, coaster doilies, edgings | **3** (batch 3; No. 237 Belt in batch 5; Buttons No. 4 in batch 7) | candidates work into the round below (No. 221 "1tr over tr" after a covering round), into single chains of a 306-chain ring (No. 210), or are joined wheels/braid |
 | 3 | *Crochet Series* Nos. 1-5 (No. 1 *How to Crochet*; 2 *Twine Crochet Work*; 3 *Miscellaneous Designs for Crochet Work*; 4 *Fine Designs for Lace Edgings, Insertions*; 5 *Maltese or Hair-Pin Crochet Work*) | Marie Louise Kerzman (compiler and editor) | Henry Bristow, 296 Fulton St., Brooklyn, N.Y. | 1883 ("Entered according to Act of Congress, in the year 1883", in each number) | 180 | `crochetseriesno101kerz` (also printed on the scan's digitization page) | squares, rosettes, tidies, bedspread squares, edgings, hairpin | **5** (1 + Rosette No. VI in batch 4 + 3 in batch 5: No. I Square, No. 16 Lace Edging, No. XII Shell Stitch) | Rosette No. VI works rounds 6-7 into the back loops of round 3 (transcribed in batch 4); Rosette No. VII is built on medallion braid |
 | 4 | *Designs and Instructions for Irish Crochet Lace* | (none; publisher) | T. Buettner & Co., Inc., Chicago and New York | 1910 ("Copyright 1910") | 44 | `designsinstructi00buet` | Irish crochet motifs over padding cord, joined on a ground | **1** (batch 5: Figure 26 rosette, rounds 1-4) | skipped: padding cords, motifs joined on a mesh ground (not expressible) |
@@ -32,7 +32,7 @@ scan are transcribed.
 | 7 | *My Crochet Sampler* | Miss Lambert | D. M. Peyser, 58 John-St. and 363 Broadway, New-York (printed by Leavitt, Trow & Co.) | 1847 (title page) | 168 | `mycrochetsampler00lambiala` | colour-charted covers, bags, purses, caps; star-shaped bag bottoms | **1** | the only round pieces are increasing discs (bag bottoms, caps, purses) |
 | 8 | *Old and New Designs in Crochet Work*, Book No. 8 | Sophie T. LaCroix | St. Louis Fancy Work Co. ("Copyrighted and Published by") | **not confirmed**: no date found in the scan; the owner's label "1900" could not be verified; the series list on p. 5 names eleven books | 40 | `oldnewdesignsi00lacr` | edgings, medallions, centerpieces with rose medallions, mats | 0 | **skipped for provenance**: the edition year cannot be established from the scan, so pre-1929 publication is not confirmed |
 | 9 | *The Priscilla Crochet Book; a selection of useful articles from the Modern Priscilla with several new designs never before published* | ed. Lola Burks Hettich | The Priscilla Publishing Company, 85 Broad Street, Boston | 1908 ("Copyright, 1908"; LC stamp FEB 17 1908) | 60 | `priscillacrochet00hett` | wool garments for women and babies (shawls, hoods, sacks, bootees), star and knot stitch | 0 | no doilies or round lace; round items are caps and hoods in star/knot stitch |
-| 10 | *The Priscilla Crochet Book: Centrepieces and Doilies. A collection of beautiful pieces in which are many that are new and novel and many that are old and rare* | ed. Belle Robinson | The Priscilla Publishing Company, 85 Broad Street, Boston | 1915 ("Copyright, 1915") | 52 | `priscillacrochet01robi` | about 100 centrepieces and doilies: solid and mesh doilies, Cluny, roll stitch, knot stitch, medallions, borders for linen centres | **4** (3 + 1 project in batch 2) | the richest source; most pieces are borders round a linen centre, joined medallions, or use roll/knot stitches or work into picots |
+| 10 | *The Priscilla Crochet Book: Centrepieces and Doilies. A collection of beautiful pieces in which are many that are new and novel and many that are old and rare* | ed. Belle Robinson | The Priscilla Publishing Company, 85 Broad Street, Boston | 1915 ("Copyright, 1915") | 52 | `priscillacrochet01robi` | about 100 centrepieces and doilies: solid and mesh doilies, Cluny, roll stitch, knot stitch, medallions, borders for linen centres | **7** (3 + 1 project in batch 2; Figs. 80, 76 and 67 in batch 7) | the richest source; most pieces are borders round a linen centre, joined medallions, or use roll/knot stitches or work into picots |
 | 11 | *The Priscilla Crochet Book: Edgings and Insertions* | (IA metadata: ed. Eliza A. Taylor; no title page in the scan) | The Priscilla Publishing Co., Boston (cover) | **not printed in the scan** (cover and an advertisement only; the advertisement mentions 1911, so after 1911; owner's label 1913) | 46 | `priscillacrochet00tayl` | edgings and insertions worked in rows | 0 | skipped: no pieces in the round; year not confirmed from the scan |
 | 12 | *The Priscilla Filet Crochet Book: a collection of beautiful designs in filet crochet, equally adapted to cross-stitch, beads and canvas, with working directions* | Belle Robinson | The Priscilla Publishing Company, Boston | 1915 ("Copyright, 1915") | 62 | `priscillafiletc00robi` | charted filet designs (rows) | 0 | skipped: charted filet in rows; transcription would mean reading charts from images, and in-the-round pieces had priority |
 | 13 | *Priscilla Wool Crochet Book: a selection of useful articles from the Modern Priscilla* | ed. Lola Burks Hettich | The Priscilla Publishing Company, Boston | 1912 ("1908 Revised 1912"; "Copyright, 1912") | 56 | `priscillawoolcro00hett` | the 1908 wool garments, revised | 0 | skipped: garments, no round lace |
@@ -164,6 +164,10 @@ Batch 7 (2026-12-06, notation 3.15):
 | File | Book | Page (PDF) | What is new | Terms in file |
 |---|---|---|---|---|
 | `vintage-clark-button-5.cro` | Clark 1915, Buttons No. 4 (rows 1-3) | 27 (29) | first padding ring ("Form ring by twisting thread around the finger", `pr`, notation 3.15); bars worked between stitches of the ring round; the 4th row and the back not transcribed | US (translated) |
+| `vintage-priscilla-star-mesh-doily-5.cro` | Priscilla C&D 1915, Figure 80 doily (rounds 1-32 of 35) | 41 (43); photo 39 (41) | a solid star turning into mesh in the round: 5 sc wedges grow +2 a round, then shrink −2 a round while 5-chain loops replace them; mesh-to-solid, fan, tr-pair mesh and V-point rounds (batch 7, second round of work, 2026-12-07) | US (translated) |
+| `vintage-priscilla-pair-wheel-6.cro` | Priscilla C&D 1915, Figure 76 doily (rounds 1-5 of 13) | 38 (40) | a wheel of stitch pairs: V pairs, fans only in the V spaces, dc-and-ch-1 spokes, 2-dc pairs missing the space over each gap (2026-12-07) | US (translated) |
+| `vintage-beeton-doyley-gap-wheel-28.cro` | Beeton 1870, D'Oyley No. 1, No. 8 | 234 (256) | a round worked wholly between the stitches below (2 dc in each gap), 28-fold (2026-12-07) | UK |
+| `vintage-priscilla-gap-shell-rosette-6.cro` | Priscilla C&D 1915, Figure 67 doily (rounds 1-4) | 34 (36) | a shell set into the gap in the middle of its group, sl st in the gap between groups (2026-12-07) | US (translated) |
 
 Rounds, stitch counts, symmetry and techniques are in the table in `data/README.md` section B.
 
@@ -269,7 +273,7 @@ chains, V6 description not instructions, V7 non-crochet base, V8 into a picot, V
 | | Fig. 48 Border for doily | V1 (daisy motifs joined by netting) |
 | | Fig. 52 Roll-stitch border | V9 (roll stitch), V7 (linen) |
 | | Fig. 56 Doily | V3 ("Sl to 10th st of first long loop"), V9 (dt joined across two places) |
-| | Fig. 67 Doily | V6 (round 7 does not add up to the stated 108), V9 ("between 3d and 4th of 6 t") |
+| | Fig. 67 Doily | V6 (round 7 does not add up to the stated 108), V9 ("between 3d and 4th of 6 t"); rounds 1-4 transcribed in batch 7 (2026-12-07): `vintage-priscilla-gap-shell-rosette-6.cro` |
 | | Fig. 72 Centrepiece with Coronation cord | V7 (linen, cord) |
 | | Fig. 84 Doily | V7 (linen) |
 | | Fig. 85 Doily | V1 |
@@ -316,7 +320,7 @@ deferred); "blocked" = needs something v0.1 cannot say.
 | | D'Oyleys Nos. 1-10 as assemblies (10) | blocked J1: 10-20 motifs of different shapes sewn "as shown in the engraving" on a paper pattern, at points that are only drawn; the edging works into chains of several motifs ("1 long into the 3rd 5 chain from the join of the 11th pattern") |
 | | D'Oyley No. 1, No. 2 (13-round layered rose) | blocked V2: "Round 3: 1 double crochet over the double crochet in 1st round, 6 chain" (every odd round) |
 | | D'Oyley No. 1, No. 7 | blocked V7: "Tie a round of cotton about this size" |
-| | D'Oyley No. 1, No. 8 | blocked V9: "2 double crochet between each long in last round" |
+| | D'Oyley No. 1, No. 8 | blocked V9: "2 double crochet between each long in last round"; transcribed in batch 7 (2026-12-07) with 3.13 `between`: `vintage-beeton-doyley-gap-wheel-28.cro` |
 | | D'Oyley No. 1, No. 11 | skipped, original inconsistent: Round 3 "1 double crochet, 6 chain, miss 2 loops" over the 20 stitches of Round 2 |
 | | D'Oyley No. 4, No. 4 | skipped: Rounds 1-5 are a rosette, but three leaves on stems hang from it (worked on chains, joined at one point); the rosette alone would be another cut-out |
 | | D'Oyley No. 4, No. 5 | skipped, original inconsistent: Round 4 "1 long, 5 chain, miss 3 loops" over 51 stitches |
@@ -451,9 +455,9 @@ files went back (closer) to the printed wording; each file's notes say what chan
 
 Still blocked by forms this does not cover: Fig. 56 / 57 (dt joined in two places), the No. 21
 Mat's border (L4: "on opposite side of one double", twisted stitches). Now writable but not yet
-transcribed: Fig. 67 ("between 3d and 4th of 6 t"), No. 223 Coaster doily ("join in sl-st between 4
+transcribed: Fig. 67 ("between 3d and 4th of 6 t"; rounds 1-4 transcribed in batch 7), No. 223 Coaster doily ("join in sl-st between 4
 large loops" — a gap between loops, not stitches: still not covered), D'Oyley No. 1, No. 8 ("2
-double crochet between each long": a gap between stitches).
+double crochet between each long": a gap between stitches; transcribed in batch 7).
 
 
 ## Candidate ledger, batch 5 (2026-12-05)
@@ -612,6 +616,16 @@ Edgings and Insertions*; DMC Teneriffe; Meyer) were not used. Problems met are i
 | | No. 32 Lace (Series No. 4, p. 28-29) | re-read, skipped: the counts disagree ("the 3d and 9th of the last 78 s.c." against 12 × 5 + 6 s.c. printed for the edge, and "1 d.c. in the 75th and 69th s.c. of last pattern" joins each repeat to the one before by stitch numbers that do not exist in it); not blocked by notation |
 | Irish Crochet Lace 1910 | Fig. 26 rosette | already transcribed (`vintage-irish-rosette-6.cro`) with a magic ring for the printed padding ring; not changed in this batch, because the brief requires every existing file to compile to the same graph. Proposed follow-up: `Rnd 1: pr, 24 sc in ring, join. (24)` (one line, the notes' choice (1) updated) |
 | New Maltese Crochet Designs 1915 | all 10 pieces | knot stitch now expressible, still blocked N3 (hairpin strip) |
+| Priscilla C&D 1915 | Fig. 80 doily (p. 41, PDF 43) | transcribed, rounds 1-32: `vintage-priscilla-star-mesh-doily-5.cro` (2026-12-07; choices 1-8 in the file's notes). Rounds 33-35 skipped: the printed groups ("7 sc", then 5, 3, 1) would go to −1 and the new 3-chain meshes have no stated place |
+| *Instructions for Crochet Work* 1888 | White Pineapple Lace | skipped: scallop rows fastened to the strip's row ends with no count, the pineapple folded and joined mid-loop (J1) |
+| | Pineapple Insertion (same) | skipped: Row 1 makes 29 stitches against the printed 28 (V6) |
+| | White Crocheted Lace, Fan Lace (same) | skipped: scallops worked crosswise with no repeat length (V6) |
+| Priscilla C&D 1915 | Fig. 67 doily (p. 34, PDF 36) | transcribed, rounds 1-4: `vintage-priscilla-gap-shell-rosette-6.cro`. Round 5 skipped, underdetermined: "3 d over top of shell" does not say which 3 of the 12 dc; round 7 inconsistent (108, batch 1) |
+| Beeton 1870 | D'Oyley No. 1, No. 8 (p. 234, PDF 256) | transcribed, complete: `vintage-beeton-doyley-gap-wheel-28.cro` (choices 1-4 in the file's notes) |
+| | Nos. 274, 275 | skipped: 274's six points over the scallop unspaced (V6); 275's net filled with a needle (V7) |
+| | Fig. 76 doily (p. 38, PDF 40) | transcribed, rounds 1-5: `vintage-priscilla-pair-wheel-6.cro` (choices 1-5 in the file's notes). Round 6 skipped, underdetermined: its repeat works 5 spaces against round 5's 6 per fan and does not place its opening ch 5 (V6); rounds 7-13 depend on it |
+
+Counts, batch 7 (second round, 2026-12-07): **4 more transcribed (Fig. 80, rounds 1-32; Fig. 76, rounds 1-5; Fig. 67, rounds 1-4; Beeton D'Oyley No. 1 No. 8, complete); 5 more judged and skipped as listed above.**
 
 Counts, batch 7: **15 pieces re-read or judged; 1 transcribed (a faithful subset, rows 1-3 of Clark
 Buttons No. 4); the rest skipped as listed.** New element in the corpus: a padding ring.

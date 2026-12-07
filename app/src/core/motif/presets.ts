@@ -139,6 +139,27 @@ export const MOTIF_PRESETS: MotifPreset[] = [
     spec: { v: 1, shape: 'square', title: 'Picot-scallop square', palette: pal('nursery', 3), colorPlan: { kind: 'centre-rings-edge' },
       layers: [{ kind: 'granny-start' }, { kind: 'granny' }, { kind: 'lace' }, { kind: 'edge-scallop' }] },
   },
+  // generator 2, round three: flower centres (the corpus's popcorn and cluster rosettes)
+  {
+    id: 'popcorn-flower-square', label: 'Popcorn-flower granny', blurb: 'Four popcorns in the ring with ch 3 between — the spaces are the corners — then granny rounds and a plain edge.',
+    spec: { v: 1, gen: 2, shape: 'square', title: 'Popcorn-flower granny', palette: pal('meadow', 4), colorPlan: { kind: 'centre-rings-edge' },
+      layers: [{ kind: 'flower-start', params: { st: 'pc' } }, { kind: 'granny' }, { kind: 'granny' }, { kind: 'edge' }] },
+  },
+  {
+    id: 'cluster-flower-square', label: 'Eight-petal cluster square', blurb: 'Eight 3-dc clusters in the ring, corners in every other space, a granny round, solid round and plain edge.',
+    spec: { v: 1, gen: 2, shape: 'square', title: 'Eight-petal cluster square', palette: pal('sunset', 4), colorPlan: { kind: 'each' },
+      layers: [{ kind: 'flower-start', params: { st: 'cl', per: 2 } }, { kind: 'granny' }, { kind: 'solid' }, { kind: 'edge' }] },
+  },
+  {
+    id: 'puff-flower-hexagon', label: 'Puff-flower hexagon', blurb: 'Six puffs in the ring, granny rounds and a granny edge.',
+    spec: { v: 1, gen: 2, shape: 'hexagon', title: 'Puff-flower hexagon', palette: pal('sea', 3), colorPlan: { kind: 'centre-rings-edge' },
+      layers: [{ kind: 'flower-start', params: { st: 'puff' } }, { kind: 'granny' }, { kind: 'granny' }, { kind: 'edge-granny' }] },
+  },
+  {
+    id: 'bobble-flower-octagon', label: 'Bobble-flower octagon', blurb: 'Eight bobbles in the ring and granny rounds worked like a real granny (generator 2).',
+    spec: { v: 1, gen: 2, shape: 'octagon', title: 'Bobble-flower octagon', palette: pal('berry', 4), colorPlan: { kind: 'centre-rings-edge' },
+      layers: [{ kind: 'flower-start', params: { st: 'bobble' } }, { kind: 'granny' }, { kind: 'granny' }, { kind: 'granny' }, { kind: 'edge' }] },
+  },
 ];
 
 export const presetById = (id: string) => MOTIF_PRESETS.find((p) => p.id === id);

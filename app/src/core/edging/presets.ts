@@ -58,6 +58,39 @@ const PRESETS: EdgingPreset[] = [
     id: 'v-insertion', label: 'V-stitch ladder', blurb: 'A tall tr mesh, V-stitches and the mesh again between dc rows: an open ladder to thread a ribbon through.',
     spec: { v: 1, kind: 'insertion', heading: 'dc', body: [{ kind: 'mesh', params: { st: 'tr' } }, { kind: 'vstitch', params: { st: 'dc' } }], length: reps(8) },
   },
+  // ---- round 2: the corpus vocabulary (fans on arches, graduated fans, picot arches, trefoils, rings, shell-and-V)
+  {
+    id: 'fan-arches', label: 'Fans on arches', blurb: 'A V-stitch row, chain arches, and a fan of dc filling every arch.',
+    spec: { v: 1, kind: 'edging', heading: 'sc', body: [{ kind: 'vstitch', params: { st: 'dc' } }], edge: { kind: 'arch-fans', params: { size: 3 } }, length: reps(10) },
+  },
+  {
+    id: 'graduated-fans', label: 'Graduated fans', blurb: 'An arch heading, a dc row, and arches filled short–tall–short for soft points.',
+    spec: { v: 1, kind: 'edging', heading: 'arches', body: [{ kind: 'solid', params: { st: 'dc' } }], edge: { kind: 'graduated-fans', params: { size: 5 } }, length: reps(6) },
+  },
+  {
+    id: 'picot-arch-lace', label: 'Shell-and-V lace', blurb: 'A band of V-stitches and shells by turns, finished with chain arches crowned by picots.',
+    spec: { v: 1, kind: 'edging', heading: 'sc', body: [{ kind: 'shell-v' }], edge: { kind: 'picot-arches', params: { size: 2 } }, length: reps(4) },
+  },
+  {
+    id: 'trefoil-mesh', label: 'Trefoil points', blurb: 'An open mesh heading, an sc row and little clover leaves of three picots on tr pairs.',
+    spec: { v: 1, kind: 'edging', heading: 'mesh', body: [{ kind: 'solid', params: { st: 'sc' } }], edge: { kind: 'trefoil', params: { every: 6, st: 'tr' } }, length: reps(6) },
+  },
+  {
+    id: 'ring-trim', label: 'Ring trim', blurb: 'A dc band with little rings hung from it, each covered with sc as it is made.',
+    spec: { v: 1, kind: 'edging', heading: 'dc', body: [{ kind: 'solid', params: { st: 'sc' } }], edge: { kind: 'rings', params: { every: 4, ring: 'sc' } }, length: reps(10) },
+  },
+  {
+    id: 'clover-rings', label: 'Clover rings', blurb: 'V-stitches and a dc row carrying rings covered as clover leaves — dc parted by picots.',
+    spec: { v: 1, kind: 'edging', heading: 'dc', body: [{ kind: 'vstitch', params: { st: 'dc' } }, { kind: 'solid', params: { st: 'dc' } }], edge: { kind: 'rings', params: { every: 8, ring: 'clover' } }, length: reps(5) },
+  },
+  {
+    id: 'arch-insertion', label: 'Arched insertion', blurb: 'Chain arches both sides of a V-stitch row: a light insertion to sew between two edges.',
+    spec: { v: 1, kind: 'insertion', heading: 'arches', body: [{ kind: 'solid', params: { st: 'sc' } }, { kind: 'vstitch', params: { st: 'dc' } }], length: reps(8) },
+  },
+  {
+    id: 'shell-v-insertion', label: 'Shell-and-V insertion', blurb: 'One band of shell-and-V lace between dc rows.',
+    spec: { v: 1, kind: 'insertion', heading: 'dc', body: [{ kind: 'shell-v' }], length: reps(4) },
+  },
 ];
 
 /** The presets, each titled with its name. */

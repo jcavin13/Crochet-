@@ -47,3 +47,15 @@ def test_short_rows_step_and_side_rows_stand_outside():
     side = [i for i in range(R5["first"], R5["last"] + 1) if g.nodes[i]["type"] == "sc"]
     assert len(side) == 8
     assert all(o.qx[i] > max(body) for i in side) or all(o.qx[i] < min(body) for i in side)
+
+
+def test_drop_petals_network_matches_the_app_spring_for_spring():
+    # the fingerprint app/src/core/sim/blocked9.test.ts takes of the app network (round 9)
+    net = build_network(json.loads((N8 / "drop_petals.graph.json").read_text()))
+    m = len(net.i)
+    s = float(net.L.sum())
+    k = int(net.slack.sum())
+    w = sum((int(net.i[q]) + 1) * (int(net.j[q]) + 1) * (int(net.kind[q]) + 1) * float(net.L[q]) * (2 if net.slack[q] else 1) for q in range(m))
+    assert m == 388 and k == 69
+    assert abs(s - 3318.158945) < 1e-5
+    assert abs(w / 39486689.51515531 - 1) < 1e-10

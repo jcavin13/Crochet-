@@ -1,0 +1,15 @@
+Title:      Figure 76. Doily
+Book:       The Priscilla Crochet Book: Centrepieces and Doilies. A collection of beautiful pieces in which are many that are new and novel and many that are old and rare
+Editor:     Belle Robinson
+Year:       1915 ("Copyright, 1915")
+Publisher:  The Priscilla Publishing Company, 85 Broad Street, Boston
+Section:    printed p. 38 (PDF p. 40), right-hand column, "Figure 76. Doily"; photographs on the same page, captioned "Fig. 79 A-B Crocheted Water Set. See page 40"
+Source:     Internet Archive scan, identifier priscillacrochet01robi, supplied as a PDF by the repository owner; the PDF is not redistributed here
+Retrieved:  2026-12-07 (read from the page image rendered at 300 dpi; the OCR interleaves the columns and was not used)
+Public domain: published 1915 (before 1929)
+Extent:     rounds 1-9 copied below; the text continues with rounds 10-13 (not copied: the transcription stops after round 5)
+---
+Figure 76. Doily. Materials.—Number [?] crochet cotton, No. 9 crochet needle.
+Chain 8, join. 1st round—Ch 3, 17 t in ring. 2d round—Ch 6, t in same st, ch 2, miss 2 sts, t in next, ch 3, t in same st, ch 2; repeat until there are 6 pairs of t with 3 ch between t and 2 ch between pairs of t. 3d round—Sl under ch, ch 3, 6 t over same ch, ch 1, 7 t over next 3 ch, ch 1; repeat. 4th round—Ch 4, t over next t, ch 1, t over next t, ch 1; repeat. 5th round—Sl under ch, ch 3, t in same place, * ch 1, 2 t over next ch; repeat from * until there are 6 pairs of t, ch 1, miss 1 ch; repeat from the first of the round. 6th round—Ch 5, t over ch, ch 2, t over next ch, ch 2, t over next ch, ch 2, t over same ch, ch 2, t over next ch, ch 2, t over next ch, ch 2, t over next ch; repeat around. 7th round—Ch 3, t over each st. 8th round—Ch 5, miss 1, t over next, ch 2, miss 1, t over next, ch 2, miss 1, t over next, ch 2, miss 2, * 2 t over next, ch 3, 2 t over same st, * (from * to * is called a shell), ch 2, miss 2, t over next, (ch 2, miss 1, t over next) 3 times, ch 2, miss 2, t over next, (ch 2, miss 1, t over next) 3 times, ch 2, miss 2, shell over next st; repeat from last shell around. 9th round—Sl across four meshes, * make 2 shells (with 3 ch between shells) over shell, ch 2, t over second ch, (ch 2, t over next ch) 7 times, ch 2; repeat from *.
+
+[Terms: "t" = US double crochet; "sl under ch" = slip stitch into the chain space. The thread number at the head of the text is cut off in the scan's line ("...cotton, No. 9 crochet needle").]

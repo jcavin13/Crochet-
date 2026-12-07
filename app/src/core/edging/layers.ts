@@ -200,6 +200,32 @@ export const LAYERS: Record<LayerKind, LayerDef> = {
     summary: (p) => `popcorn every ${p.every ?? 6}`,
     credit: "Clark's Crochet Book, 1915 (belt No. 237)",
   },
+  arches: {
+    kind: 'arches', stage: 'body', label: 'Chain arches',
+    blurb: 'A net of chain bars: an sc, a few chains, skip as many — the openest row there is, and the ground fans and picot arches are worked into.',
+    options: (f) => grid(f, 'size', [3, 5]),
+    period: (p) => (p.size ?? 3) + 1,
+    ops: ({ N, params, period }) => {
+      const L = params.size ?? 3;
+      return [...start('sc'), ...blocks(N, period, (b) => [free([{ ch: L }]), work(b + period, [st('sc')])])];
+    },
+    explain: (p) => `an sc, ${p.size ?? 3} chains, skip ${p.size ?? 3}, an sc: each chain bridges one skipped stitch, so the net keeps the length.`,
+    summary: (p) => `ch-${p.size ?? 3} arches`,
+    credit: 'Beeton, Book of Needlework, 1870 (border No. 252: chain bars between the figures)',
+  },
+  'shell-v': {
+    kind: 'shell-v', stage: 'body', label: 'Shell and V lace',
+    blurb: 'A V (dc, ch 1, dc) and a shell (2 dc, ch 1, 2 dc) by turns, a dc between: an open lace band with ten stitches to the repeat.',
+    options: () => [{}],
+    period: () => 10,
+    ops: ({ N }) => [tch('dc', true), ...blocks(N, 10, (b) => [
+      work(b + 2, [st('dc'), { ch: 1 }, st('dc')]), work(b + 4, [st('dc')]),
+      work(b + 7, [st('dc', 2), { ch: 1 }, st('dc', 2)]), work(b + 10, [st('dc')]),
+    ])],
+    explain: () => 'skip 1, a V (dc, ch 1, dc) in the next, skip 1, a dc; skip 2, a shell (2 dc, ch 1, 2 dc) in the next, skip 2, a dc: ten made for ten covered, so the band keeps the length.',
+    summary: () => 'shell and V lace',
+    credit: 'Beeton, Book of Needlework, 1870 (border No. 252: treble pairs parted by chain)',
+  },
 
   // ---- finishing rows (edgings)
   scallops: {
@@ -291,8 +317,90 @@ export const LAYERS: Record<LayerKind, LayerDef> = {
     explain: () => 'do not turn: a reverse sc in every stitch (and one per chain over a space), working back along the row — a corded edge.',
     summary: () => 'crab stitch',
   },
+  'arch-fans': {
+    kind: 'arch-fans', stage: 'edge', label: 'Fans on arches', scallops: true,
+    blurb: 'Two rows: chain arches, then a fan of dc in every arch with an sc on the sc between — the fan sits on the arch, not on a stitch.',
+    options: (f) => grid(f, 'size', [5, 3, 7]),
+    period: (p) => (p.size ?? 5) + 1,
+    rows: () => 2,
+    ops: ({ N, params, period, step }) => {
+      const L = params.size ?? 5;
+      if (step === 0) return [...start('sc'), ...blocks(N, period, (b) => [free([{ ch: L }]), work(b + period, [st('sc')])])];
+      return [...start('sc'), ...blocks(N, period, (b) => [work(b + period / 2, [st('dc', L + 2)]), work(b + period, [st('sc')])])];
+    },
+    explain: (p) => `row 1: an sc, ch ${p.size ?? 5}, skip ${p.size ?? 5}; row 2: ${(p.size ?? 5) + 2} dc in each ch-${p.size ?? 5} arch, an sc on each sc — the fan of ${(p.size ?? 5) + 2} over an arch of ${p.size ?? 5} rounds into a scallop.`,
+    summary: (p) => `${(p.size ?? 5) + 2}-dc fans on arches`,
+    credit: 'Beeton, Book of Needlework, 1870 (border No. 252: shells worked into chain scallops)',
+  },
+  'graduated-fans': {
+    kind: 'graduated-fans', stage: 'edge', label: 'Graduated fans', scallops: true,
+    blurb: 'Two rows: chain arches, then each arch filled short–tall–short (sc, hdc, dc…, hdc, sc): a soft pointed scallop.',
+    options: (f) => grid(f, 'size', [5, 3, 7]),
+    period: (p) => (p.size ?? 5) + 1,
+    rows: () => 2,
+    ops: ({ N, params, period, step }) => {
+      const L = params.size ?? 5;
+      if (step === 0) return [...start('sc'), ...blocks(N, period, (b) => [free([{ ch: L }]), work(b + period, [st('sc')])])];
+      const fan: Item[] = [st('sc'), st('hdc'), st('dc', L - 2), st('hdc'), st('sc')];
+      return [...start('sc'), ...blocks(N, period, (b) => [work(b + period / 2, fan), work(b + period, [st('sc')])])];
+    },
+    explain: (p) => `row 1: an sc, ch ${p.size ?? 5}, skip ${p.size ?? 5}; row 2: (sc, hdc, ${(p.size ?? 5) - 2} dc, hdc, sc) in each arch, an sc on each sc — stitches graduated up and down make a soft point.`,
+    summary: (p) => `graduated fans (${(p.size ?? 5) - 2} dc)`,
+    credit: 'graduated fans filling each loop (docs/technique_mining.md: 1870–1915 doyleys)',
+  },
+  'picot-arches': {
+    kind: 'picot-arches', stage: 'edge', label: 'Picot arches',
+    blurb: 'A chain arch with a picot at its crown, an sc between arches: the lightest lace edge.',
+    options: (f) => grid(f, 'size', [3, 2, 4]),
+    period: (p) => 2 * (p.size ?? 3) + 1,
+    ops: ({ N, params, period }) => {
+      const a = params.size ?? 3;
+      return [...start('sc'), ...blocks(N, period, (b) => [free([{ ch: a }, { picot: 3 }, { ch: a }]), work(b + period, [st('sc')])])];
+    },
+    explain: (p) => `an sc, ch ${p.size ?? 3}, a picot, ch ${p.size ?? 3}, skip ${2 * (p.size ?? 3)}: the chains bridge the skipped stitches and the picot stands at the crown.`,
+    summary: (p) => `picot arches (ch ${p.size ?? 3})`,
+    credit: 'Beeton, Book of Needlework, 1870 (border No. 252: chain with purls)',
+  },
+  trefoil: {
+    kind: 'trefoil', stage: 'edge', label: 'Trefoil points', scallops: true,
+    blurb: 'Three picots on a pair of tall stitches in one place — a little clover leaf — with a chain either side and an sc between.',
+    options: (f) => grid(f, 'every', [4, 6], { st: f.st === 'tr' ? 'tr' : 'dc' }),
+    period: (p) => p.every ?? 4,
+    ops: ({ N, params, period }) => {
+      const c = (period - 2) / 2, h: Height = params.st === 'tr' ? 'tr' : 'dc';
+      const leaf: Item[] = [st(h), { picot: 4 }, { picot: 4 }, { picot: 4 }, st(h)];
+      return [...start('sc'), ...blocks(N, period, (b) => [free([{ ch: c }]), work(b + period / 2, leaf), free([{ ch: c }]), work(b + period, [st('sc')])])];
+    },
+    explain: (p) => `ch ${((p.every ?? 4) - 2) / 2}, (${p.st === 'tr' ? 'tr' : 'dc'}, three ch-4 picots, ${p.st === 'tr' ? 'tr' : 'dc'}) in one stitch, ch ${((p.every ?? 4) - 2) / 2}, an sc: a trefoil point every ${p.every ?? 4} stitches.`,
+    summary: (p) => `trefoils every ${p.every ?? 4}`,
+    credit: 'triple-picot points (docs/technique_mining.md: white-wheel-12, white-mat-leaves-8)',
+  },
+  rings: {
+    kind: 'rings', stage: 'edge', label: 'Ring trim',
+    blurb: 'sc along the edge with a little ring hung on a chain stem every few stitches, covered at once with sc — or with dc and picots for a clover.',
+    options: (f) => grid(f, 'every', [4, 6, 8], { ring: f.ring ?? 'sc' }),
+    period: (p) => p.every ?? 4,
+    ops: ({ N, params, period }) => {
+      const a = (period - 2) / 2;
+      const clover = params.ring === 'clover';
+      const ring: Item = { ring: clover
+        ? { stem: 1, size: 8, cover: [st('dc', 3), { picot: 3 }, st('dc', 3), { picot: 3 }, st('dc', 3)] }
+        : { stem: 1, size: 6, cover: [st('sc', 10)] } };
+      return [...start('sc'), ...blocks(N, period, (b) => [
+        ...Array.from({ length: a }, (_, i) => work(b + 1 + i, [st('sc')])),
+        free([ring]),
+        ...Array.from({ length: a }, (_, i) => work(b + a + 3 + i, [st('sc')])),
+      ])];
+    },
+    explain: (p) => `sc along; in every ${p.every ?? 4} stitches a ring on a 1-chain stem (${p.ring === 'clover' ? '8 chains closed, covered with 3 dc, picot, 3 dc, picot, 3 dc' : '6 chains closed, covered with 10 sc'}) and back down, skipping the 2 stitches under it: the stem's feet bridge them, so the edge keeps the length.`,
+    summary: (p) => `${p.ring === 'clover' ? 'clover' : 'sc'} rings every ${p.every ?? 4}`,
+    credit: 'Beeton, Book of Needlework, 1870 (border No. 252: loops closed mid-row)',
+  },
 };
 
-export const BODY_ORDER: LayerKind[] = ['solid', 'mesh', 'filet', 'vstitch', 'shells', 'clusters', 'popcorn'];
-export const EDGE_ORDER: EdgeKind[] = ['scallops', 'picot-scallops', 'shell-picot', 'points', 'fringe', 'crab'];
+/** The catalogue as "Surprise me" version 1 drew from it: frozen, so old seeds stay the same. */
+export const BODY_ORDER_V1: LayerKind[] = ['solid', 'mesh', 'filet', 'vstitch', 'shells', 'clusters', 'popcorn'];
+export const EDGE_ORDER_V1: EdgeKind[] = ['scallops', 'picot-scallops', 'shell-picot', 'points', 'fringe', 'crab'];
+export const BODY_ORDER: LayerKind[] = [...BODY_ORDER_V1, 'arches', 'shell-v'];
+export const EDGE_ORDER: EdgeKind[] = [...EDGE_ORDER_V1, 'arch-fans', 'graduated-fans', 'picot-arches', 'trefoil', 'rings'];
 export const layerInfo = (k: LayerKind) => LAYERS[k];

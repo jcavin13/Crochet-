@@ -22,7 +22,7 @@ import type { Graph, Node, Pattern } from '../graph';
 import { anchorId } from '../graph/targets';
 import { stitchCounting } from '../graph/queries';
 import { heightOf, simConfig, stitchParam, type ParamSet } from '../params';
-import { analyzeFlatness } from '../flatness';
+import { analyzeFlatness, midRingCovers, midRingStalks, midRingStitches } from '../flatness';
 import type { RowClass } from './types';
 
 export const SCALLOP_MAX = 0.6;
@@ -35,7 +35,7 @@ export interface RowMeasure {
   course: number;
   e: number;
   heightMm: number;
-  /** a picot stands above the row's tallest stitch */
+  /** a picot (or a hanging ring) stands above the row's tallest stitch: how far */
   picotMm: number;
 }
 
@@ -44,6 +44,9 @@ const counted = (n: Node) => stitchCounting(n) && n.type !== 'picot';
 export function measureRows(g: Graph, P: ParamSet): RowMeasure[] {
   const w0 = stitchParam(P, 'sc').width;
   const out: RowMeasure[] = [];
+  // a ring hung mid-row (ring trims) stands off the edge: its cover and the chains of its stem are
+  // not on the course; only each stem's foot is (it bridges the stitches skipped under the ring)
+  const ringSts = midRingStitches(g), stalks = midRingStalks(g);
   let base = 0;
   g.rounds.forEach((r, ri) => {
     if (r.first < 0) return;
@@ -51,6 +54,7 @@ export function measureRows(g: Graph, P: ParamSet): RowMeasure[] {
     let course = 0, h = 0, picot = 0;
     for (const n of nodes) {
       if (n.type === 'picot') { picot = Math.max(picot, stitchParam(P, 'picot').height); continue; }
+      if (ringSts.has(n.id)) continue;
       if (!counted(n)) continue;
       course += stitchParam(P, n.countsAs ?? n.type).width / w0;
       h = Math.max(h, heightOf(P, n));
@@ -58,12 +62,25 @@ export function measureRows(g: Graph, P: ParamSet): RowMeasure[] {
     for (const s of g.spaces) {
       if (s.kind !== 'chsp' || s.round !== ri || !s.chains.length) continue;
       if (isLoop(g, s.chains, P)) continue;
-      course += s.chains.length;
+      course += s.chains.filter((c) => !stalks.has(c)).length;
+    }
+    // a ring hangs below the edge: its stem, the ring and the stitches round it
+    for (const s of g.spaces) {
+      if (s.kind !== 'ring' || !s.mid || s.round !== ri) continue;
+      const cover = (midRingCovers(g).get(s.id) ?? []).map((id) => g.nodes[id]).filter((n) => n && stitchCounting(n) && n.type !== 'picot');
+      const ch = stitchParam(P, 'ch').width;
+      const stem = [...stalks].filter((id) => g.nodes[id]?.round === ri).length / Math.max(1, ringsIn(g, ri)) / 2 + 1;
+      const tall = cover.reduce((m, n) => Math.max(m, heightOf(P, n)), 0);
+      picot = Math.max(picot, stem * ch + (s.chains.length * ch) / Math.PI + 2 * tall - h);
     }
     if (!out.length) base = course || 1;
     out.push({ row: ri, label: r.label, course, e: course / base - 1, heightMm: h, picotMm: picot });
   });
   return out;
+}
+
+function ringsIn(g: Graph, ri: number): number {
+  return g.spaces.filter((s) => s.kind === 'ring' && s.mid && s.round === ri).length;
 }
 
 /**

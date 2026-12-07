@@ -1,0 +1,15 @@
+# Vintage transcription (public domain). Verbatim source: sources/vintage-priscilla-pair-wheel-6.txt
+title: Figure 76. Doily, rounds 1-5 (Priscilla Crochet Book: Centrepieces and Doilies)
+terms: US
+yarn: crochet cotton
+hook: steel No. 9
+params: thread-10_1.5mm
+source: The Priscilla Crochet Book: Centrepieces and Doilies, ed. Belle Robinson, The Priscilla Publishing Company, Boston, 1915, p. 38, Figure 76 (photograph "Fig. 79 A-B Crocheted Water Set", p. 38) (Internet Archive priscillacrochet01robi, PDF p. 40)
+license: Public domain (published 1915)
+notes: NEW FOR THE CORPUS: a six-spoke wheel built from stitch PAIRS — 6 V pairs (dc, ch 3, dc) with ch 2 between them on an 18-dc ring, then 7-dc fans in the V spaces only (the ch-2 spaces are passed over), then a dc-and-ch-1 round that opens every fan into 7 spokes, then 2-dc pairs in 6 of each fan's 7 ch-1 spaces with the 7th (the one over the gap between fans) missed; 18 -> 12 dc -> 42 -> 42 -> 72 dc. Terms: the book's "t" = US dc, "sl under ch" = slip stitch into the space. Editorial choices: (1) "Ch 6" of Rnd 2 is read as dc + ch 3 standing on the join stitch, (2) the printed "miss 2 sts" after the last pair is written `sk next 2 sts, join`, (3) Rnd 3's "7 t over next 3 ch" passes the ch-2 spaces, as printed, (4) in Rnd 5 the missed space is the 7th of each fan, the one over Rnd 3's ch 1 between fans (the round starts in the first space after the join stitch, so the printed order puts it there), (5) Rounds 6-13 not transcribed: Rnd 6 "Ch 5, t over ch, ch 2, t over next ch, ch 2, t over next ch, ch 2, t over same ch, …" works 5 spaces per repeat against Rnd 5's 6, and where its ch 5 stands is not said (V6). Confidence: medium (rounds 1-5 are fully stated).
+notation: 2
+Rnd 1: ch 8, join to form ring, ch 3 (counts as dc), 17 dc in ring, join. (18 dc)
+Rnd 2: ch 6 (counts as dc, ch 3), dc in same st, ch 2, *sk next 2 sts, (dc, ch 3, dc) in next st, ch 2* x5, sk next 2 sts, join. (12 dc, 6 ch-3 sps, 6 ch-2 sps)
+Rnd 3: sl st in next ch-3 sp, ch 3 (counts as dc), 6 dc in same sp, ch 1, *7 dc in next ch-3 sp, ch 1* x5, join. (42 dc, 6 ch-1 sps)
+Rnd 4: ch 4 (counts as dc, ch 1), *dc in next st, ch 1* x41, join. (42 dc, 42 ch-1 sps)
+Rnd 5: sl st in next ch-1 sp, ch 3 (counts as dc), dc in same sp, [ch 1, 2 dc in next ch-1 sp] x5, ch 1, sk next ch-1 sp, *2 dc in next ch-1 sp, [ch 1, 2 dc in next ch-1 sp] x5, ch 1, sk next ch-1 sp* x5, join, fasten off. (72 dc, 36 ch-1 sps)

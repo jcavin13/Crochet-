@@ -4,7 +4,7 @@
  * from each layer's options. Deterministic in the seed; a draw whose repeat comes out wider than
  * MAX_WIDTH stitches is drawn again from the same stream.
  */
-import { LAYERS, BODY_ORDER, EDGE_ORDER } from './layers';
+import { LAYERS, BODY_ORDER_V1, EDGE_ORDER_V1 } from './layers';
 import { solveRepeat } from './solve';
 import { DEPTH_MAX } from './check';
 import type { EdgingSpec, HeadingKind, Layer, LayerKind } from './types';
@@ -68,14 +68,14 @@ export function randomEdging(seed: number): EdgingSpec {
     const body: Layer[] = [];
     let lacy = heading === 'mesh';
     for (let i = 0; i < n; i++) {
-      const k = weighted<LayerKind>(r, BODY_ORDER.map((b) => [b, b === 'solid' ? (lacy ? 4 : 1.5) : b === 'filet' ? (kind === 'insertion' ? 2 : 0.6) : lacy && b === 'mesh' ? 0.6 : 1.2] as [LayerKind, number]));
+      const k = weighted<LayerKind>(r, BODY_ORDER_V1.map((b) => [b, b === 'solid' ? (lacy ? 4 : 1.5) : b === 'filet' ? (kind === 'insertion' ? 2 : 0.6) : lacy && b === 'mesh' ? 0.6 : 1.2] as [LayerKind, number]));
       body.push(layerOf(r, k));
       lacy = k !== 'solid' && k !== 'popcorn';
     }
     const spec: EdgingSpec = {
       v: 1, kind, heading, body, seed,
       length: { mode: 'repeats', repeats: 4 + Math.floor(r() * 9) },
-      ...(kind === 'edging' ? { edge: layerOf(r, weighted(r, EDGE_ORDER.map((e) => [e, e === 'crab' || e === 'fringe' ? 0.7 : 1.2] as [LayerKind, number]))) } : {}),
+      ...(kind === 'edging' ? { edge: layerOf(r, weighted(r, EDGE_ORDER_V1.map((e) => [e, e === 'crab' || e === 'fringe' ? 0.7 : 1.2] as [LayerKind, number]))) } : {}),
     };
     const layers = [...body, ...(spec.edge ? [spec.edge] : [])];
     const solved = solveRepeat(heading, layers);

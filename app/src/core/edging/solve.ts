@@ -28,7 +28,7 @@ export interface Solved {
 }
 
 export function headingPeriod(h: HeadingKind): number {
-  return h === 'mesh' ? 3 : 1;
+  return h === 'mesh' ? 3 : h === 'arches' ? 4 : 1;
 }
 
 /**
@@ -73,7 +73,10 @@ export function repeatsFor(length: LengthSpec, width: number, stitchMm: number):
   let k: number, perSide: number | undefined;
   if (length.mode === 'repeats') k = Math.round(length.repeats);
   else if (length.mode === 'cm') k = Math.round((length.cm * 10) / repeatMm);
-  else {
+  else if (length.mode === 'frame') {
+    const f = framePlan(length, width, stitchMm);
+    return { repeats: f.repeats, capped: f.capped };
+  } else {
     perSide = Math.max(1, Math.round((length.sideCm * 10) / repeatMm));
     k = 4 * perSide + 4;
   }
@@ -84,3 +87,21 @@ export function repeatsFor(length: LengthSpec, width: number, stitchMm: number):
 
 /** Stitches of Row 1 for k repeats of the given width: one more than k·width, so the row ends on a stitch. */
 export const columnsFor = (width: number, repeats: number) => width * repeats + 1;
+
+/**
+ * Mitred frame: whole repeats along the width (kW) and the height (kH) of the inner edge, so every
+ * side starts and ends on a block boundary — the corner stitch. Row 1 runs round all four sides:
+ * 2·kW + 2·kH repeats, + 1 stitch. Kept within MAX_COLUMNS (the four sides scaled down together).
+ */
+export function framePlan(length: { widthCm: number; heightCm: number }, width: number, stitchMm: number): { sides: [number, number]; repeats: number; capped: boolean } {
+  const repeatMm = width * stitchMm;
+  let kW = Math.max(1, Math.round((length.widthCm * 10) / repeatMm));
+  let kH = Math.max(1, Math.round((length.heightCm * 10) / repeatMm));
+  const cap = Math.max(4, Math.floor((MAX_COLUMNS - 1) / width));
+  const capped = 2 * (kW + kH) > cap;
+  if (capped) {
+    const f = cap / (2 * (kW + kH));
+    kW = Math.max(1, Math.floor(kW * f)); kH = Math.max(1, Math.floor(kH * f));
+  }
+  return { sides: [kW, kH], repeats: 2 * (kW + kH), capped };
+}

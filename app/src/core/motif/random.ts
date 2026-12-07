@@ -24,9 +24,10 @@ export interface MotifConstraints {
    * also finish with a crab-stitch edge; 3 adds the round-three elements (a tall-stitch cross start,
    * turned ridge rounds, mesh borders, popcorn rows, loop-fringe and picot-scallop edges); 4 draws
    * exactly as 3 and makes the motif with generator 2 (`MotifSpec.gen`: octagon grannies worked like a
-   * real granny, issue M10).
+   * real granny, issue M10); 5 adds flower centres (popcorns, clusters, puffs or bobbles in the
+   * ring) to the polygon starts, also with generator 2.
    */
-  version?: 1 | 2 | 3 | 4;
+  version?: 1 | 2 | 3 | 4 | 5;
 }
 
 const SHAPES: MotifShapeKind[] = ['square', 'square', 'hexagon', 'hexagon', 'triangle', 'octagon', 'circle', 'pentagon'];
@@ -47,7 +48,8 @@ export function randomMotif(seed: number, c: MotifConstraints = {}): MotifSpec {
   const shape = shapes[int(rnd, 0, shapes.length - 1)];
   const n = SIDES_OF[shape];
   const lacy = c.lacy ?? 0.5;
-  const v4 = c.version === 4;
+  const v5 = c.version === 5;
+  const v4 = c.version === 4 || v5;
   const v3 = c.version === 3 || v4;
   const v2 = c.version === 2 || v3;
   const [rLo, rHi] = c.rounds ?? [4, 7];
@@ -70,8 +72,11 @@ export function randomMotif(seed: number, c: MotifConstraints = {}): MotifSpec {
     m = n * ks[int(rnd, 0, ks.length - 1)];
     // (the motif declares its shape, so the checker sees a 2- or 3-round granny square's corners too)
     const cross = v3 && n <= 6 ? 1.2 : 0;
-    const path = R <= 3 ? pick(rnd, { granny: fits('granny') ? 3 : 0, solid: 2.5, cross } as Record<string, number>) : pick(rnd, { granny: fits('granny') ? 3 : 0, solid: 2.5, centre: 3, cross } as Record<string, number>);
+    // version 5: a flower centre of popcorns, clusters, puffs or bobbles (generator 2's vocabulary, round 3)
+    const flower = v5 ? { flower: 1.5 } : {};
+    const path = R <= 3 ? pick(rnd, { granny: fits('granny') ? 3 : 0, solid: 2.5, cross, ...flower } as Record<string, number>) : pick(rnd, { granny: fits('granny') ? 3 : 0, solid: 2.5, centre: 3, cross, ...flower } as Record<string, number>);
     if (path === 'granny') layers.push({ kind: 'granny-start' });
+    else if (path === 'flower') layers.push({ kind: 'flower-start', params: { st: (['pc', 'cl', 'puff', 'bobble'] as const)[int(rnd, 0, 3)] } });
     else if (path === 'cross') { layers.push({ kind: 'cross-start' }); layers.push({ kind: 'solid', params: { st: 'sc' } }); }
     else if (path === 'solid') layers.push({ kind: 'solid-start' });
     else {
@@ -80,7 +85,7 @@ export function randomMotif(seed: number, c: MotifConstraints = {}): MotifSpec {
       for (let i = 0; i < centres; i++) layers.push({ kind: pick(rnd, tilt({ band: 2, spokes: 1, starburst: 1, clusters: 1, popcorns: 0.6, puffs: 0.6, wheel: 0.6 }, ['spokes', 'starburst', 'clusters', 'wheel', 'puffs'])) });
       layers.push({ kind: pick(rnd, tilt({ 'shape-granny': 2, 'shape-graded': 1.5, 'shape-pins': 1.5, 'shape-clusters': 0.7 }, ['shape-granny', 'shape-clusters'])) });
     }
-    const bodyW: W = path === 'granny'
+    const bodyW: W = path === 'granny' || path === 'flower'
       ? { granny: 4, solid: 1, lace: 0.5, 'cluster-row': 0.5, mesh: 0.5 }
       : { solid: 3, granny: 1.5, ridge: 1, crunch: 1, moss: 1, mesh: 0.8, 'cluster-row': 0.7, 'puff-row': 0.5, 'bobble-row': 0.5, lace: 0.6, shells: 0.5, vstitch: 0.4 };
     const lacyKinds: LayerKind[] = ['granny', 'lace', 'mesh', 'moss', 'cluster-row', 'puff-row', 'shells', 'vstitch', 'mesh-border', 'popcorn-row'];

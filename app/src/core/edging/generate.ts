@@ -23,10 +23,12 @@ export const HEADINGS: { id: HeadingKind; label: string; blurb: string }[] = [
   { id: 'sc', label: 'sc', blurb: 'A firm row of sc on the foundation chain: the edge you sew on.' },
   { id: 'dc', label: 'dc', blurb: 'A row of dc: taller, quick, still firm.' },
   { id: 'mesh', label: 'Mesh', blurb: 'An open mesh heading (dc, ch 2): light, and easy to sew through or thread a ribbon.' },
+  { id: 'arches', label: 'Arches', blurb: 'A heading of chain bars (sc, ch 3, skip 3): the lightest, as on old borders begun with chain scallops.' },
 ];
 
 /** The closing row of an insertion: a row like its heading. */
 export function closingLayer(h: HeadingKind): Layer {
+  if (h === 'arches') return { kind: 'arches', params: { size: 3 } };
   return h === 'mesh' ? { kind: 'mesh', params: { st: 'dc' } } : { kind: 'solid', params: { st: h } };
 }
 
@@ -62,6 +64,13 @@ function headingRow(h: HeadingKind, N: number, terms: Terms): { text: string; ou
     const w = word('dc', terms);
     return { text: `ch ${N + 2}, ${w} in 4th ch from hook (skipped ch count as ${w}), ${w} in each ch across`, out: Array.from({ length: N }, () => ({ kind: 'st', st: 'dc' })), chains: N + 2 };
   }
+  if (h === 'arches') {
+    const k = (N - 1) / 4, s = word('sc', terms);
+    const rep = `ch 3, ${sk} next 3 ch, ${s} in next ch`;
+    const out: Entry[] = [{ kind: 'st', st: 'sc' }];
+    for (let i = 0; i < k; i++) out.push({ kind: 'sp', len: 3 }, { kind: 'st', st: 'sc' });
+    return { text: `ch ${N + 1}, ${s} in 2nd ch from hook, ${k > 1 ? `*${rep}* x${k}` : rep}`, out, chains: N + 1 };
+  }
   const k = (N - 1) / 3, w = word('dc', terms);
   const more = k - 1;
   const rep = `ch 2, ${sk} next 2 ch, ${w} in next ch`;
@@ -88,7 +97,7 @@ function build(spec: EdgingSpec, P: ParamSet, extraRepeats = 0): Built {
   const terms: Terms = spec.terms ?? 'US';
   const { layers, rows: plan } = planRows(spec);
   const solved = solveRepeat(spec.heading, layers, plan.map((r) => r.layer));
-  const headSt = spec.heading === 'sc' ? 'sc' : 'dc';
+  const headSt = spec.heading === 'sc' || spec.heading === 'arches' ? 'sc' : 'dc';
   const stitchMm = stitchParam(P, headSt).width;
   const reps = repeatsFor(spec.length, solved.width, stitchMm);
   const repeats = reps.repeats + extraRepeats;
@@ -102,7 +111,7 @@ function build(spec: EdgingSpec, P: ParamSet, extraRepeats = 0): Built {
   }];
   const lines: string[] = [`Row 1: ${head.text}. ${countText(head.out)}`];
   rows[0].text = lines[0];
-  rows[0].explain = `Row 1 — heading: ${HEADINGS.find((h) => h.id === spec.heading)!.blurb} ${N} stitches${spec.heading === 'mesh' ? ` (${(N - 1) / 3} meshes)` : ''} on a chain of ${head.chains}.`;
+  rows[0].explain = `Row 1 — heading: ${HEADINGS.find((h) => h.id === spec.heading)!.blurb} ${N} stitches${spec.heading === 'mesh' ? ` (${(N - 1) / 3} meshes)` : spec.heading === 'arches' ? ` (${(N - 1) / 4} arches)` : ''} on a chain of ${head.chains}.`;
   rows[0].explain = inTerms(rows[0].explain, terms);
 
   let prev = head.out;
@@ -191,10 +200,12 @@ export function generateEdging(spec: EdgingSpec, P: ParamSet, opts: { yarnPerRep
   });
   for (const r of rows) if (r.class !== 'flat') warnings.push(`${r.label} (${r.summary}) ${r.class === 'ruffle' ? 'is longer than the strip and will wave' : 'is shorter than the strip and will pull it in'} (${Math.round(r.e * 100)} %).`);
 
-  const edge = rows.find((r) => r.role === 'edge');
+  const edgeRows = rows.filter((r) => r.role === 'edge');
+  const edge = edgeRows[0];
+  const edgeMm = edgeRows.reduce((s, r) => s + r.heightMm, 0);
   const headingMm = rows.filter((r) => r.role !== 'edge').reduce((s, r) => s + r.heightMm, 0);
-  if (edge && edge.heightMm > DEPTH_MAX * headingMm + 1e-9) {
-    warnings.push(`The ${edge.summary} edge (${(edge.heightMm / 10).toFixed(1)} cm deep) is deeper than ${DEPTH_MAX} × the rows that carry it (${(headingMm / 10).toFixed(1)} cm): it will flop over. Add a body row or use a smaller edge.`);
+  if (edge && edgeMm > DEPTH_MAX * headingMm + 1e-9) {
+    warnings.push(`The ${edge.summary} edge (${(edgeMm / 10).toFixed(1)} cm deep) is deeper than ${DEPTH_MAX} × the rows that carry it (${(headingMm / 10).toFixed(1)} cm): it will flop over. Add a body row or use a smaller edge.`);
   }
 
   const notes: string[] = [];
@@ -203,7 +214,7 @@ export function generateEdging(spec: EdgingSpec, P: ParamSet, opts: { yarnPerRep
   }
   if (spec.kind === 'insertion') notes.push('An insertion has two straight sides: sew or crochet it between two pieces of fabric.');
 
-  const headSt = spec.heading === 'sc' ? 'sc' : 'dc';
+  const headSt = spec.heading === 'sc' || spec.heading === 'arches' ? 'sc' : 'dc';
   const w = stitchParam(P, headSt).width;
   let yarnM = 0, yarnG = 0, perRep = 0;
   if (pattern) {

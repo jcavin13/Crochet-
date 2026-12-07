@@ -11,9 +11,10 @@ import type { Terms } from '../graph';
 
 export type EdgingKind = 'edging' | 'insertion';
 /** Row 1, worked into the foundation chain. */
-export type HeadingKind = 'sc' | 'dc' | 'mesh';
-export type BodyKind = 'solid' | 'mesh' | 'filet' | 'vstitch' | 'shells' | 'clusters' | 'popcorn';
-export type EdgeKind = 'scallops' | 'picot-scallops' | 'shell-picot' | 'points' | 'fringe' | 'crab';
+export type HeadingKind = 'sc' | 'dc' | 'mesh' | 'arches';
+export type BodyKind = 'solid' | 'mesh' | 'filet' | 'vstitch' | 'shells' | 'clusters' | 'popcorn' | 'arches' | 'shell-v';
+export type EdgeKind = 'scallops' | 'picot-scallops' | 'shell-picot' | 'points' | 'fringe' | 'crab'
+  | 'arch-fans' | 'graduated-fans' | 'picot-arches' | 'trefoil' | 'rings';
 export type LayerKind = BodyKind | EdgeKind;
 
 export type Height = 'sc' | 'hdc' | 'dc' | 'tr';
@@ -36,6 +37,8 @@ export interface LayerParams {
   /** filet: the motif and its width in meshes */
   motif?: FiletMotif;
   meshes?: number;
+  /** rings: what covers each ring — 10 sc, or a clover of dc parted by picots */
+  ring?: 'sc' | 'clover';
 }
 
 export interface Layer { kind: LayerKind; params?: LayerParams }
@@ -44,7 +47,10 @@ export type LengthSpec =
   | { mode: 'repeats'; repeats: number }
   | { mode: 'cm'; cm: number }
   /** round a square of this side, eased one repeat at each corner, ends joined */
-  | { mode: 'square'; sideCm: number };
+  | { mode: 'square'; sideCm: number }
+  /** round a rectangle (or a square) with mitred corners: whole repeats on every side, the corners
+   *  increased row by row, the strip's two ends meeting at the fourth corner */
+  | { mode: 'frame'; widthCm: number; heightCm: number };
 
 export interface EdgingSpec {
   v: 1;
@@ -68,7 +74,10 @@ export type Item =
   | { st: StitchWord; n?: number }
   /** chains made in the group; `loop`: a loop off the edge (fringe), not on the row's course */
   | { ch: number; loop?: boolean }
-  | { picot: number };
+  | { picot: number }
+  /** a ring made mid-row on a chain stem and covered at once (notation 3.4/3.13 N1): "ch 8, sl st in
+   *  6th ch from hook to form ring, 10 sc in ring, ch 2" — the stem, the ring, its cover, back down */
+  | { ring: { stem: number; size: number; cover: Item[] } };
 export type StitchWord = 'sc' | 'hdc' | 'dc' | 'tr' | 'dtr' | 'puff' | 'pc' | 'cl' | 'rsc';
 
 /** An entry a row leaves for the next one to work into (working order). */
@@ -121,6 +130,8 @@ export interface EdgingStats {
   yarnPerRepeatM: number;
   /** square mode: repeats along each side and eased at each corner */
   perSide?: number;
+  /** frame: repeats along the width and along the height (each worked twice) */
+  sides?: [number, number];
 }
 
 export interface EdgingResult {

@@ -1,0 +1,14 @@
+# Vintage transcription (public domain). Verbatim source: sources/vintage-priscilla-gap-shell-rosette-6.txt
+title: Figure 67. Doily, rounds 1-4 (Priscilla Crochet Book: Centrepieces and Doilies)
+terms: US
+yarn: crochet cotton No. 40
+hook: steel No. 9 or 10
+params: thread-10_1.5mm
+source: The Priscilla Crochet Book: Centrepieces and Doilies, ed. Belle Robinson, The Priscilla Publishing Company, Boston, 1915, p. 34, Figure 67 (Internet Archive priscillacrochet01robi, PDF p. 36)
+license: Public domain (published 1915)
+notes: NEW FOR THE CORPUS: a shell worked INTO THE GAP in the middle of a group (12 dc between the 3rd and 4th of 6 dc), with a slip stitch in the gap between groups, so each shell doubles its group and sits centred on it without using any of its stitches (notation 3.13 `between 3rd and 4th sts`); blocked in batch 1 as V9. 12 sc -> 6 ch-3 loops -> 6 x 6 dc -> 6 x 12-dc shells. Terms: the book's "d" = US sc, "t" = US dc, "sl" = slip stitch. Editorial choices: (1) the rounds are not joined, as printed (no round endings are given), (2) Rnd 2 "* Ch 3, miss 1 d, d in next st" x6: the first ch 3 rises from the last sc of Rnd 1 and is marked `(loop)` so it is read as a loop, not a turning chain; the sc go in the 2nd, 4th, ..., 12th sc, (3) "sl between groups of 6 t" = sl st in the gap between the last dc of one group and the first of the next, written `sl st between 3rd and 4th sts` counted from the stitch after the shell's gap, (4) rounds 5-27 and the border not transcribed: Rnd 5 "3 d over top of shell, ch 3, 1 dt (2 loops) between shells" does not say which 3 of the 12 dc take the d, and Rnd 7 does not add up to the printed 108 sts (V6, batch 1). Confidence: medium (rounds 1-4 fully stated).
+notation: 2
+Rnd 1: ch 4, join to form ring, 12 sc in ring. (12)
+Rnd 2: ch 3 (loop), sk next st, sc in next st, *ch 3, sk next st, sc in next st* x5. (6 sc, 6 ch-3 sps)
+Rnd 3: *6 dc in next ch-3 sp* x6. (36)
+Rnd 4: *12 dc between 3rd and 4th sts, sl st between 3rd and 4th sts* x6, fasten off. (72 dc)
