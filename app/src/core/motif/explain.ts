@@ -114,6 +114,7 @@ export function roundWords(r: PlannedRound, plan: MotifPlan): string {
     }
     case 'granny-start': return `${p.size} ${st} × ${plan.n} into a ${p.ring === 'chain' ? 'chain ring' : 'magic ring'}, ch ${p.ch} corners${flat}`;
     case 'solid-start': return `${Number(p.per) * plan.n} ${st} into a magic ring${flat}`;
+    case 'flower-start': return `${plan.n * Number(p.per ?? 1)} ${({ pc: 'popcorns', cl: 'clusters', puff: 'puffs', bobble: 'bobbles' } as Record<string, string>)[String(p.st)] ?? 'petals'} into a ${p.ring === 'chain' ? 'chain ring' : 'magic ring'}, ch ${p.ch} between${Number(p.per) === 2 ? ' (corners in every other space)' : ''}${flat}`;
     case 'cross-start': return `${p.size} ${st} × ${plan.n} into a ch-${p.ringCh} ring, ch ${p.ch} arcs between${flat}`;
     case 'turned': return `turned round, ${st}${p.loop === 'both' ? '' : ' in the back loop'} · ${corner} corners${per !== undefined ? ` · ${per} sts per side` : ''}${flat}`;
     case 'popcorn-row': return `popcorns, ch ${p.ch} between · ${corner} corners${flat}`;

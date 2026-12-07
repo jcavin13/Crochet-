@@ -96,6 +96,33 @@ def tch_space(g: Graph, chains: list) -> bool:
     return bool(chains) and all(g.nodes[c].get("role") == "tch" for c in chains)
 
 
+def closed_loops(g: Graph) -> dict[int, dict]:
+    """Chain loops closed on their own course (notation 3.13 N1; flatness/midring.ts closedLoops): a
+    chain space whose next node is a slip stitch of its round into a node of that round made before
+    its first chain. Per space: {space, foot, cover} -- cover the closing slip stitch and the nodes after
+    it up to the last of the round worked into the loop."""
+    out: dict[int, dict] = {}
+    for s in g.spaces:
+        if s["kind"] != "chsp" or not s["chains"]:
+            continue
+        z = s["chains"][-1] + 1
+        if z >= len(g.nodes):
+            continue
+        nz = g.nodes[z]
+        if nz["type"] != "slst" or nz["round"] != s["round"] or len(nz["into"]) != 1:
+            continue
+        a = nz["into"][0]
+        if "node" not in a or a.get("part") or a["node"] >= s["chains"][0] or g.nodes[a["node"]]["round"] != s["round"]:
+            continue
+        rd = g.rounds[s["round"]]
+        last = z
+        for i in range(z + 1, min(rd["last"], len(g.nodes) - 1) + 1):
+            if any("space" in x and x["space"] == s["id"] for x in g.nodes[i]["into"]):
+                last = i
+        out[s["id"]] = {"space": s["id"], "foot": a["node"], "cover": list(range(z, last + 1))}
+    return out
+
+
 def resolve_anchor_particles(g: Graph, space_particle: dict[int, int], seam: dict[int, int] | None = None) -> list[list[int]]:
     """Per node: distinct anchor particles (physics.md 'Anchor -> particle'), in leg order. N7: the
     seam slip stitch of an arm space (`seam`) takes no share and attaches where the first other
@@ -109,6 +136,9 @@ def resolve_anchor_particles(g: Graph, space_particle: dict[int, int], seam: dic
         order_in_space[s["id"]] = {nid: idx + 1 for idx, nid in enumerate(mem)}
     # N23: only in a C2C piece (the chart's rule) is a turning-chain space a tile, entered from its top
     tiles = any(sp["kind"] != "ring" and tch_space(g, sp["chains"]) for sp in g.spaces) and c2c_tiles(g) is not None
+    # a loop closed back on its own course and covered there (notation 3.13 N1) is covered from the
+    # slip stitch that closes it, at its last chain: its members spread from there back to its first
+    covered = {sid for sid, lp in closed_loops(g).items() if len(lp["cover"]) > 1}
     out: list[list[int]] = []
     for nd in g.nodes:
         ps: list[int] = []
@@ -133,7 +163,7 @@ def resolve_anchor_particles(g: Graph, space_particle: dict[int, int], seam: dic
                     q = min(max(q, 1), n)
                     # N23: a C2C tile's space is its turning chain, entered from its top (the counting
                     # chain, where the row arrives): its members spread from there down to its base
-                    p = chains[n - q] if tiles and tch_space(g, chains) else chains[q - 1]
+                    p = chains[n - q] if (tiles and tch_space(g, chains)) or s in covered else chains[q - 1]
             if p not in ps:
                 ps.append(p)
             # N19: a leg into the gap between two stitches (notation.md 3.13 `between`) hangs on both

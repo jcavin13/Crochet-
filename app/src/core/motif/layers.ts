@@ -118,6 +118,8 @@ export const LAYERS: Record<LayerKind, LayerInfo> = {
 
   'granny-start': { kind: 'granny-start', label: 'Granny start', blurb: '`(3 dc, ch 2)` × corners in the ring — a polygon from the first round.', stage: 'shape', circle: false, polygon: true, texture: 'cluster',
     params: [H(['hdc', 'dc', 'tr']), D({ key: 'size', label: 'Stitches per group', values: [2, 3, 4] }, 3), D({ key: 'ch', label: 'Corner chains', values: [1, 2, 3], format: (v) => `ch ${v}` }, 2, 0.2), D({ key: 'ring', label: 'Ring', values: ['mr', 'chain'], format: (v) => (v === 'mr' ? 'magic ring' : 'chain ring') }, 'chain', 0.05)] },
+  'flower-start': { kind: 'flower-start', label: 'Flower centre', blurb: 'Popcorns, clusters, puffs or bobbles into the ring with chains between — `ch 3, 4-dc pc in ring, *ch 3, 5-dc pc in ring*` — the chain spaces are the corners (or every other one): a flower that is already the polygon (after the popcorn and cluster rosettes of Clark, 1915, and Dillmont, 1890).', stage: 'shape', circle: false, polygon: true, texture: 'cluster',
+    params: [D({ key: 'st', label: 'Petals', values: ['pc', 'cl', 'puff', 'bobble'], format: (v) => ({ pc: 'popcorns', cl: '3-dc clusters', puff: 'puffs', bobble: '5-dc bobbles' } as Record<string, string>)[String(v)] ?? String(v) }, 'pc', 0.05), D({ key: 'per', label: 'Petals per side', values: [1, 2], format: (v) => (Number(v) === 1 ? 'one (a petal at each corner gap)' : 'two (corners in every other space)') }, 1, 0.1), D({ key: 'ch', label: 'Chains between', values: [2, 3, 4], format: (v) => `ch ${v}` }, 3, 0.05), D({ key: 'ring', label: 'Ring', values: ['mr', 'chain'], format: (v) => (v === 'mr' ? 'magic ring' : 'chain ring') }, 'chain', 0.05)] },
   'solid-start': { kind: 'solid-start', label: 'Solid start', blurb: 'Stitches into the ring, then corners from round 2 — a solid polygon from the centre.', stage: 'shape', circle: false, polygon: true, texture: 'solid',
     params: [H(['sc', 'hdc', 'dc']), { key: 'per', label: 'Stitches per side', values: [1, 2, 3, 4] }] },
   'shape-granny': { kind: 'shape-granny', label: 'Granny corners', blurb: 'Squares the circle with 3-dc groups in the spaces and `(3 dc, ch 2, 3 dc)` corners.', stage: 'shape', circle: false, polygon: true, texture: 'cluster',
@@ -1195,6 +1197,20 @@ export function startCandidates(kind: LayerKind, ctx: Ctx, fixed: LayerParams): 
       const round = R.finish();
       round.next.forEach((t) => { if (t.kind === 'sp') t.corner = true; });
       out.push({ params: g, round, cost: 0.08 * Math.abs(size - 3) + 0.04 * Math.abs(ch - 2) + (h !== 'dc' ? 0.1 : 0) + (g.ring === 'chain' ? 0 : 0.02) });
+    } else if (kind === 'flower-start') {
+      // n·per petals into the ring, ch k between; every per-th space a corner
+      const petal = flowerPetal(String(g.st ?? 'pc'));
+      const per = num(g.per, 1), ch = num(g.ch, 3), count = n * per;
+      const ringCh = g.ring === 'chain' ? Math.max(5, Math.min(10, count + 1)) : 0;
+      const R = new MotifRound([], ctx.P);
+      R.ring(ringCh);
+      R.tch('dc');
+      for (let j = 0; j < count; j++) { R.into('ring', [st(petal)]); R.chain(ch); }
+      R.join();
+      const round = R.finish();
+      let k = 0;
+      round.next.forEach((t) => { if (t.kind === 'sp') { if (k % per === per - 1) t.corner = true; k++; } });
+      out.push({ params: g, round, cost: 0.05 * Math.abs(ch - 3) + 0.1 * (per - 1) + (g.ring === 'chain' ? 0 : 0.02) + (g.st === 'pc' ? 0 : 0.03) });
     } else if (kind === 'cross-start') {
       // the tall cross: n arms of tr / dtr into a chain ring, long chain arcs between (the corners)
       const h = (g.st as Plain) ?? 'dtr';
@@ -1225,6 +1241,11 @@ export function startCandidates(kind: LayerKind, ctx: Ctx, fixed: LayerParams): 
     }
   }
   return out;
+}
+
+/** The petal stitch of a flower centre. */
+export function flowerPetal(v: string): Stitch {
+  return v === 'cl' ? { t: 'cl', base: 'dc', legs: 3 } : v === 'puff' ? { t: 'puff' } : v === 'bobble' ? { t: 'cl', base: 'dc', legs: 5 } : { t: 'pc', legs: 5 };
 }
 
 /** Corner positions on a circle list of m repeats for n sides: every m/n sectors, at the sector's first space (or a stitch). */

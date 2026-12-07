@@ -19,6 +19,8 @@ export type LayerKind =
   | 'granny-start' | 'solid-start' | 'shape-granny' | 'shape-graded' | 'shape-pins' | 'shape-clusters'
   // design elements, round three: a tall-stitch cross from the ring (Kerzman's No. I Square)
   | 'cross-start'
+  // generator 3: a flower of popcorns, clusters, puffs or bobbles in the ring, its spaces the corners
+  | 'flower-start'
   // polygon body
   | 'granny' | 'solid' | 'ridge' | 'crunch' | 'moss' | 'mesh' | 'vstitch' | 'shells' | 'cluster-row' | 'puff-row' | 'bobble-row' | 'lace'
   // round three: turned ridge / plain rounds, mesh borders with wide corners, popcorn rows with popcorn corners
@@ -29,9 +31,9 @@ export type LayerKind =
   | 'edge-fringe' | 'edge-scallop';
 
 /** A start that makes the corners in the ring (round 1 is already the polygon). */
-export const isRingStart = (k: LayerKind | string) => k === 'granny-start' || k === 'solid-start' || k === 'cross-start';
+export const isRingStart = (k: LayerKind | string) => k === 'granny-start' || k === 'solid-start' || k === 'cross-start' || k === 'flower-start';
 /** A ring start whose corners are chain spaces (the polygon's corners start as spaces, granny-like). */
-export const isSpaceStart = (k: LayerKind | string) => k === 'granny-start' || k === 'cross-start';
+export const isSpaceStart = (k: LayerKind | string) => k === 'granny-start' || k === 'cross-start' || k === 'flower-start';
 
 export type ParamValue = number | string;
 export type LayerParams = Record<string, ParamValue>;
