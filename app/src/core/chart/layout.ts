@@ -143,6 +143,9 @@ const anchorKey = (a: Anchor): string => ('node' in a ? (partOf(a) === 'gap' ? `
 
 /** Set while the rows layout under an edging is made (layoutChart calls itself once). */
 let inEdging = false;
+/** laying a mitred frame's strip out again: its corners' stitches (mitre.ts) take their own room */
+let mitreStrip: Set<number> | null = null;
+const mitreW = new Map<number, number>();
 
 export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions = {}): ChartLayout {
   // a multi-piece pattern: each piece laid out on its own and placed (assembly.ts)
@@ -1517,6 +1520,15 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         i = j + 1;
       }
       let over = used - span - 0.5;
+      // (a mitred frame's strip: the room its corners' groups take beyond their width on the row
+      // below is theirs — turned round the rectangle the corners open out — so the fans along its
+      // sides are squeezed as in a straight strip, mitre.ts)
+      if (mitreStrip) {
+        let w = 0;
+        for (let i = 0; i + 1 < n; i++) if (mitreStrip.has(solveItems[i].rep) && mitreStrip.has(solveItems[i + 1].rep)) w += gap[i];
+        mitreW.set(k, w);
+        over -= Math.max(0, w - (mitreW.get(k - 1) ?? 0));
+      }
       if (inner.length && over > 0) {
         const tot = inner.reduce((a, q) => a + gap[q], 0);
         const f = Math.max(0.4, 1 - over / tot);
@@ -3020,7 +3032,22 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     const side = sideRowsOf(graph);
     if (side.length) applySideRows(out, graph, side, hOf);
     // a mitred frame worked lengthwise: turned round its rectangle, the corners opened out
-    else { const M = safe(() => mitreFrameOf(graph, out), null); if (M) applyMitre(out, M, graph); }
+    else {
+      const M = safe(() => mitreFrameOf(graph, out), null);
+      if (M) {
+        // (laid out again with its fans as wide as in a straight strip: the rows that turn the
+        // corners are longer than the rows they stand on by the corners' increases, and squeezed
+        // to the row below the fans along the sides stood closer than in a straight edging)
+        if (!mitreStrip) {
+          mitreStrip = new Set(M.segs.flatMap((g) => g.ids));
+          mitreW.clear();
+          let alt: ChartLayout | null = null;
+          try { alt = safe(() => layoutChart(graph, params, opts), null); } finally { mitreStrip = null; }
+          if (alt?.mitre) return alt;
+        }
+        applyMitre(out, M, graph);
+      }
+    }
   }
   // a closed 3-D piece (a stuffed ball): its closing half seen from the closing end (closing.ts)
   if (radial && shapes) {

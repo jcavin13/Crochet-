@@ -90,3 +90,45 @@ describe('main identity: recipe presets', () => {
   }
   it('every pinned recipe exists', () => expect([...MANDALA_RECIPES, ...DOILY_RECIPES].filter((p) => p.id in MAIN).length).toBe(4));
 });
+
+// Doily random v5, mandala random v3 and snowflake random v2 are live after the merge of 2026-12-12:
+// their seeds are pinned too. Hashes taken before designers round 3 changed anything (the tree as
+// merged; `scripts/designer-hashes.ts --live` lists seeds 0–49 at the defaults and the pages' settings).
+describe('live identity: doily v5, mandala v3, snowflake v2', () => {
+  const UI = { symmetry: PRESETS[0].spec.symmetry, rounds: [7, 10] as [number, number], lacy: 0.6, heights: ['sc', 'hdc', 'dc', 'tr'] as ('sc' | 'hdc' | 'dc' | 'tr')[], target: { shape: 'flat' as const }, terms: 'US' as const, params: THREAD, version: 5 as const };
+  const DOILY: Record<number, string> = { 0: '323439072d8b3d73', 1: 'dd8452b549f2c23b' };
+  for (const [s, hash] of Object.entries(DOILY)) {
+    it(`doily v5 seed ${s}`, () => {
+      const spec = randomSpec(Number(s), { version: 5, params: P });
+      expect(spec.engine).toBe(5);
+      expect(h(generateDoily(spec, P).text)).toBe(hash);
+    }, 120_000);
+  }
+  const DOILY_UI: Record<number, string> = { 0: 'bd7ba20a31e3dbd4', 1: '87837d3b7c372751' };
+  for (const [s, hash] of Object.entries(DOILY_UI)) {
+    it(`doily v5 seed ${s}, designer settings`, () => expect(h(generateDoily(randomSpec(Number(s), UI), THREAD).text)).toBe(hash), 120_000);
+  }
+  it('doily v5 seed 0, designer settings, rotation only', () => expect(h(generateDoily(randomSpec(0, { ...UI, mirror: false }), THREAD).text)).toBe('1e6aa82f59a7fb91'), 120_000);
+  it('mandala v3 seed 0', () => {
+    const spec = randomMandala(0, { params: WORSTED, version: 3 });
+    expect(spec.engine).toBe(5);
+    expect(h(generateMandala(spec, WORSTED).text)).toBe('bcf6e11cdc36af4d');
+  }, 120_000);
+  it('mandala v3 seed 0, designer settings', () => {
+    const first = MANDALA_PRESETS.find((p) => p.id === 'ripple-rings') ?? MANDALA_PRESETS[0];
+    const params = paramSetById(first.paramsId) ?? WORSTED;
+    const spec = randomMandala(0, { symmetry: first.spec.symmetry, sizeCm: first.sizeCm || 30, params, target: { shape: 'flat' }, terms: 'US', colorPlan: first.spec.colorPlan, version: 3 });
+    expect(h(generateMandala(spec, params).text)).toBe('b27f6843eeaf9934');
+  }, 120_000);
+  const SNOW: Record<number, string> = { 0: '8aba111d280798df', 1: '4747bb362035d08e' };
+  for (const [s, hash] of Object.entries(SNOW)) {
+    it(`snowflake v2 seed ${s}`, () => expect(h(generateSnowflake(randomSnowflake(Number(s), { version: 2 }), P).text)).toBe(hash));
+  }
+  const SNOW_UI: Record<number, string> = { 0: 'edf87d6e8943d338', 1: '38caf9ae57210e5a' };
+  for (const [s, hash] of Object.entries(SNOW_UI)) {
+    it(`snowflake v2 seed ${s}, designer settings`, () => {
+      const spec = randomSnowflake(Number(s), { bold: 0.4, spiky: 0.6, ornate: 0.5, sizeCm: [7, 9], points: SNOWFLAKE_PRESETS[1].spec.points, params: THREAD, version: 2 });
+      expect(h(generateSnowflake(spec, THREAD).text)).toBe(hash);
+    });
+  }
+});

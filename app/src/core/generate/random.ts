@@ -50,7 +50,7 @@ export interface RandomConstraints {
    * 4: the zone grammar of round ornament (mandala/grammar.ts): hub, petal rings, open and solid
    * zones alternating and graded, one count change by ×2 or ×1.5, an edge. Versions 1–3 unchanged.
    */
-  version?: 1 | 2 | 3 | 4 | 5;
+  version?: 1 | 2 | 3 | 4 | 5 | 6;
   /** Version 4: false = rotation only (leaning zones allowed); default drawn (mostly mirrored). */
   mirror?: boolean;
   /**
@@ -89,6 +89,8 @@ export const GRAMMAR: Record<MotifId, W> = {
   hub: {}, petalring: {}, rays: {}, wings: {}, trellis: {}, chequer: {}, waveband: {}, stations: {}, tatring: {}, flames: {},
   // corpus batch 7: drawn by no sampler yet
   wedgestar: {}, gaps: {}, gapshells: {}, pairmesh: {}, pineapple: {}, exchange: {}, crownpoint: {},
+  // round catalogue, designers round 3: drawn by the newer samplers' feature tier only (grammar.ts)
+  lily: {}, starlattice: {}, insertion: {}, spikegather: {},
 };
 
 /** Version 2 of the grammar: the round-two design elements, added to the version 1 weights. */
@@ -236,7 +238,7 @@ export const V5_ORDERS = [4, 5, 6, 7, 8, 8, 10, 11, 12, 15] as const;
  * keeps the count of the centre through the body (blocks taken until the layer count is reached),
  * then the late re-cut and its fine net, then the edge; dc is the tallest stitch.
  */
-function sampleV5(rnd: () => number, c: RandomConstraints): DoilySpec {
+function sampleV5(rnd: () => number, c: RandomConstraints, catalogue3 = false): DoilySpec {
   const lacy = c.lacy ?? 0.6;
   let n: number;
   if (typeof c.symmetry === 'number') n = c.symmetry;
@@ -252,7 +254,7 @@ function sampleV5(rnd: () => number, c: RandomConstraints): DoilySpec {
   const rounds: RoundSpec[] = [];
   if (growth === 'vintage') {
     const heights = (c.heights?.length ? c.heights : (['sc', 'hdc', 'dc', 'tr'] as Height[])).filter((h) => h !== 'tr');
-    const { blocks, tail, edge } = composeVintage(rnd, { n, mirror, mode: 'doily', accent: false });
+    const { blocks, tail, edge } = composeVintage(rnd, { n, mirror, mode: 'doily', accent: false, ...(catalogue3 ? { catalogue3 } : {}) });
     for (const b of blocks) { if (rounds.length + tail.length + edge.length >= want) break; rounds.push(...b); }
     rounds.push(...tail, ...edge);
     return {
@@ -280,6 +282,7 @@ const DEFAULT_PARAMS = paramSetById(paramsFile.default_set) ?? paramsFile.sets[0
  * the first draw unfiltered (used by the tests to measure the solver on its own).
  */
 export function randomSpec(seed: number, constraints: RandomConstraints = {}, opts: { raw?: boolean } = {}): DoilySpec {
+  if (constraints.version === 6) return randomSpecV6(seed, constraints, opts);
   const rnd = prng(seed);
   const params = constraints.params ?? DEFAULT_PARAMS;
   const want = constraints.diameterCm;
@@ -323,6 +326,56 @@ export function randomSpec(seed: number, constraints: RandomConstraints = {}, op
   }
   return best!.spec;
 }
+
+/**
+ * Version 6 (docs/issues.md G6, G7): the draws of version 5 on engine 6 (the symmetry declared is the
+ * symmetry the stitches have), judged by the real check of the finished pattern, not by the plan's
+ * prediction alone. Draws are taken in turn — a draw whose first plan misses more than HOPELESS rounds
+ * is set aside — until one is flat round by round by `analyzeFlatness` and keeps the order it was
+ * drawn with; within the plan budget the closest to the size wins among those. When no draw is flat
+ * in the budget, the set-aside draws are searched, then the draw with fewest unflat rounds is kept.
+ */
+function randomSpecV6(seed: number, c: RandomConstraints, opts: { raw?: boolean }): DoilySpec {
+  const rnd = prng((seed * 2654435761 + 61) >>> 0);
+  const params = c.params ?? DEFAULT_PARAMS;
+  const want = c.diameterCm;
+  const start = plansMade();
+  const draw = () => { const s = { ...sampleV5(rnd, { ...c, version: 5 }, true), engine: 6 as const }; s.seed = seed; return s; };
+  if (opts.raw) return draw();
+  const judge = (spec: DoilySpec) => {
+    const r = generateDoily(spec, params);
+    const bad = r.rounds.filter((x) => x.class !== (x.aim === 'cup' ? 'cup' : x.aim) && x.class !== 'n/a').length + (r.diagnostics.length ? 10 : 0);
+    const cm = r.stats.diameterMm / 10;
+    const miss = !want ? 0 : cm < want[0] ? want[0] - cm : cm > want[1] ? cm - want[1] : 0;
+    // the order drawn: a design whose stitches repeat fewer times round than drawn is a defect, not a choice
+    const order = /^[CD](\d+)/.exec(r.text.match(/^symmetry: (.*)$/m)?.[1] ?? '')?.[1];
+    const lower = order !== undefined && Number(order) % spec.symmetry !== 0 ? 5 : 0;
+    return { spec, bad: bad + lower, miss };
+  };
+  let best: { spec: DoilySpec; bad: number; miss: number } | null = null;
+  const later: { spec: DoilySpec; q: number }[] = [];
+  const misses = (pl: ReturnType<typeof planDoily>) => pl.planned.filter((p) => p.pred.cls !== (p.aim === 'cup' ? 'cup' : p.aim)).length;
+  for (let attempt = 0; attempt < V6_DRAWS; attempt++) {
+    if (best && best.bad === 0 && (best.miss === 0 || plansMade() - start >= SAMPLE_PLANS)) break;
+    if (plansMade() - start >= RESCUE_PLANS) break;
+    const spec = draw();
+    const quick = planDoily(spec, params, { backtrack: false });
+    if (misses(quick) > HOPELESS) { later.push({ spec, q: misses(quick) }); continue; }
+    const j = judge(spec);
+    if (!best || j.bad < best.bad || (j.bad === best.bad && j.miss < best.miss)) best = j;
+  }
+  if (!best || best.bad > 0) {
+    for (const { spec } of later.sort((a, b) => a.q - b.q)) {
+      if (best && plansMade() - start >= RESCUE_PLANS) break;
+      const j = judge(spec);
+      if (!best || j.bad < best.bad || (j.bad === best.bad && j.miss < best.miss)) best = j;
+      if (best.bad === 0) break;
+    }
+  }
+  return best!.spec;
+}
+/** Version 6: the most draws one sample takes. */
+const V6_DRAWS = 8;
 
 /** Version 5 (and mandala version 3): misses in a draw's first plan beyond which it is not searched. */
 export const HOPELESS = 2;

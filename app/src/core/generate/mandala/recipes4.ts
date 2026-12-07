@@ -164,3 +164,22 @@ export const DOILY_RECIPES_4: (Preset & { recipe: Recipe })[] = [
     ],
   }),
 ];
+
+/**
+ * The engine-4 recipes the designers offer (docs/issues.md G10), under new preset ids next to the live
+ * ones of recipes.ts (which keep their ids and their engine-2 text): only those every round of which
+ * is flat by the designer's own check and whose declared group is the group the symmetry check reads
+ * from the stitches (mirror-true D, or honestly rotation only C). Measured 2026-12-12; the tests in
+ * engine4.test.ts and zones.test.ts hold every one of them to it.
+ */
+export const OFFERED_RECIPE_IDS = [] as readonly string[];
+/** The id an offered engine-4 recipe has in the designers (never an id the live presets use). */
+export const offeredId = (id: string) => `${id}-checked`;
+function offered<T extends { id: string; label: string; blurb: string; spec: { mirror?: boolean } }>(p: T): T {
+  const how = p.spec.mirror === false
+    ? 'Symmetry checked: rotation only, as the stitches have it.'
+    : 'Symmetry checked: every round placed about the mirror lines, mirror-symmetric as declared.';
+  return { ...p, id: offeredId(p.id), label: `${p.label} (symmetry checked)`, blurb: `${p.blurb} ${how}` };
+}
+export const OFFERED_MANDALA_RECIPES = MANDALA_RECIPES_4.filter((p) => OFFERED_RECIPE_IDS.includes(p.id)).map(offered);
+export const OFFERED_DOILY_RECIPES = DOILY_RECIPES_4.filter((p) => OFFERED_RECIPE_IDS.includes(p.id)).map(offered);

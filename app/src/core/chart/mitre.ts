@@ -205,7 +205,9 @@ function geometry(M: MitreFrame) {
     const th = s / (Q * h), C = at(jin, v, a, a), nI = Nn[jin], nO = Nn[jout];
     return { x: C.x + Q * h * (Math.cos(th) * nI.x + Math.sin(th) * nO.x), y: C.y + Q * h * (Math.cos(th) * nI.y + Math.sin(th) * nO.y) };
   };
-  return { V, T, Nn, at, zone, corner, len };
+  /** a corner zone's length along its row on the page */
+  const pathLength = (Z: number, h: number) => 2 * Z + 2 * (1 - Q) * Math.max(h, 0) + (Q * Math.max(h, 0) * Math.PI) / 2;
+  return { V, T, Nn, at, zone, corner, len, pathLength };
 }
 
 /** The point map of a mitred frame: strip (x, y) → page. */
@@ -217,8 +219,9 @@ export function mitreMap(M: MitreFrame): (x: number, y: number) => Pt {
     // the split corner: the strip's two ends meet on its diagonal
     const Ze = zone(3, h);
     if (Ze > 1e-6) {
-      if (x - xa < Ze) return corner(3, 0, V[0], x - xa, h, Ze);
-      if (xb - x < Ze) return corner(3, 0, V[4], x - xb, h, Ze);
+      // (beyond the strip's end — a row's label — no further than the corner's other side)
+      if (x - xa < Ze) return corner(3, 0, V[0], Math.max(x - xa, -Ze), h, Ze);
+      if (xb - x < Ze) return corner(3, 0, V[4], Math.min(x - xb, Ze), h, Ze);
     }
     for (let k = 0; k < 3; k++) {
       const Z = zone(k, h);
@@ -297,7 +300,7 @@ export function applyMitre(out: ChartLayout, M: MitreFrame, graph: Graph): void 
  * corner, no stitches stacked on the diagonal. What is worked into a moved stitch follows it.
  */
 function fanCorners(out: ChartLayout, M: MitreFrame, graph: Graph): void {
-  const { zone } = geometry(M);
+  const { zone, pathLength } = geometry(M);
   const nodes = graph.nodes;
   const rows = [...new Set(M.segs.map((g) => g.k))].sort((a, b) => a - b);
   if (!rows.length) return;
@@ -329,7 +332,10 @@ function fanCorners(out: ChartLayout, M: MitreFrame, graph: Graph): void {
     }
     if (!hn) continue;
     const h = hs / hn;
-    const segOf = (at: number) => new Set(M.segs.filter((g) => g.k === k && Math.abs(g.at - at) < 1e-6).flatMap((g) => g.ids));
+    // (each of the row's corner groups with the corner, or the end, it is nearest)
+    const cs = [...M.c, M.xa, M.xb];
+    const near = (at: number) => cs.reduce((b, x, i) => (Math.abs(x - at) < Math.abs(cs[b] - at) ? i : b), 0);
+    const segOf = (at: number) => new Set(M.segs.filter((g) => g.k === k && near(g.at) === near(at)).flatMap((g) => g.ids));
     // the zones: [centre, half-width, pin (the corner chain or, on the row below the corners, the
     // stitch they are worked into), whether it is an end]
     const zones: { c: number; Z: number; pin: number; end: -1 | 0 | 1; seg: Set<number> }[] = [];
@@ -342,6 +348,7 @@ function fanCorners(out: ChartLayout, M: MitreFrame, graph: Graph): void {
     zones.push({ c: M.xa, Z: zone(3, h), pin: -1, end: 1, seg: segOf(M.xa) });
     zones.push({ c: M.xb, Z: zone(3, h), pin: -1, end: -1, seg: segOf(M.xb) });
     const moved = new Map<number, number>();
+    const keyOf = (id: number) => { const a = nodes[id].into; return a.length === 1 ? anchorKey(a[0]) : ''; };
     for (const zn of zones) {
       if (zn.Z < 0.3) continue;
       const inZ = (id: number) => {
@@ -355,28 +362,51 @@ function fanCorners(out: ChartLayout, M: MitreFrame, graph: Graph): void {
       const run = ids.filter((id) => id >= lo && id <= hi && !moved.has(id));
       if (run.length < 2) continue;
       // in strip order: the row runs one way or the other
-      const xs = run.map((id) => out.nodes[id].x);
-      if (xs[xs.length - 1] < xs[0]) run.reverse();
-      const place = (part: number[], a: number, b: number, padA: number, padB: number) => {
-        // part laid from a to b by weight; padA / padB the share of a stitch kept before / after
-        const tot = part.reduce((s, id) => s + W(id), 0) + padA + padB;
-        let acc = padA;
-        for (const id of part) {
-          const x = a + ((acc + W(id) / 2) / tot) * (b - a);
-          acc += W(id);
-          moved.set(id, x - out.nodes[id].x);
-        }
+      if (out.nodes[run[run.length - 1]].x < out.nodes[run[0]].x) run.reverse();
+      // the zone's length on the page, and how much the map stretches it
+      const Lp = pathLength(zn.Z, h), sig = Lp / (2 * zn.Z);
+      /** part laid from strip a to b, `len` long on the page: each stitch its own width, a fan (three
+       *  or more stitches in one place) or a turning chain kept together as drawn, the slack
+       *  shared evenly between them; padA / padB room kept before / after */
+      const place = (part: number[], a: number, b: number, len: number, padA: number, padB: number) => {
+        if (!part.length) return;
+        // (what is worked into one place — a V, a shell, a fan, the chains between its stitches —
+        // and a turning chain go as one, as drawn)
+        const kind = (id: number) => out.nodes[id].kind;
+        const key = part.map((id) => (kind(id) === 'stitch' ? keyOf(id) : kind(id) === 'tch' ? 'tch' : ''));
+        part.forEach((id, i) => {
+          if (kind(id) !== 'chain') return;
+          let x = i - 1, y = i + 1;
+          while (x >= 0 && kind(part[x]) === 'chain') x--;
+          while (y < part.length && kind(part[y]) === 'chain') y++;
+          if (x >= 0 && y < part.length && key[x] && key[x] !== 'tch' && key[x] === key[y]) key[i] = key[x];
+        });
+        const split: number[][] = [];
+        part.forEach((id, i) => { if (i && key[i] && key[i] === key[i - 1]) split[split.length - 1].push(id); else split.push([id]); });
+        const xs = (u: number[]) => u.map((id) => out.nodes[id].x);
+        const wOf = (u: number[]) => (u.length === 1 || kind(u[0]) === 'tch' ? W(u[0]) : Math.max(...xs(u)) - Math.min(...xs(u)) + 1);
+        const ws = split.map(wOf);
+        const U = ws.reduce((s0, w) => s0 + w, 0) + padA + padB;
+        const sc = Math.min(1, len / U), gap = (len - U * sc) / split.length;
+        let acc = padA * sc;
+        split.forEach((u, i) => {
+          const mid = acc + (ws[i] * sc + gap) / 2;
+          acc += ws[i] * sc + gap;
+          const at = a + ((b - a) * mid) / len;
+          const c0 = xs(u).reduce((s0, x) => s0 + x, 0) / u.length;
+          for (const id of u) moved.set(id, at + ((out.nodes[id].x - c0) * sc) / sig - out.nodes[id].x);
+        });
       };
-      if (zn.end === 1) place(run, zn.c, zn.c + zn.Z, 0, 0);
-      else if (zn.end === -1) place(run, zn.c - zn.Z, zn.c, 0, 0);
+      if (zn.end === 1) place(run, zn.c, zn.c + zn.Z, Lp / 2, 0, 0);
+      else if (zn.end === -1) place(run, zn.c - zn.Z, zn.c, Lp / 2, 0, 0);
       else {
         const i = zn.pin >= 0 ? run.indexOf(zn.pin) : -1;
-        if (i < 0) place(run, zn.c - zn.Z, zn.c + zn.Z, 0, 0);
+        if (i < 0) place(run, zn.c - zn.Z, zn.c + zn.Z, Lp, 0, 0);
         else {
           const w2 = W(zn.pin) / 2;
-          place(run.slice(0, i), zn.c - zn.Z, zn.c, 0, w2);
+          place(run.slice(0, i), zn.c - zn.Z, zn.c, Lp / 2, 0, w2);
           moved.set(zn.pin, zn.c - out.nodes[zn.pin].x);
-          place(run.slice(i + 1), zn.c, zn.c + zn.Z, w2, 0);
+          place(run.slice(i + 1), zn.c, zn.c + zn.Z, Lp / 2, w2, 0);
         }
       }
     }

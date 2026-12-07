@@ -23,6 +23,9 @@ import { clampSym, compute, resolveUnlocked, shareCode, toLayers, type DesignerS
 import { AFTER, AfterSource, VintagePresets, VintageRandom, notifyLater, useCatalogue, useVintageEntry } from './vintage';
 import { DOILY_RECIPES } from '@/core/generate/mandala/recipes';
 import { ROUND_RECIPES } from '@/core/generate/mandala/recipes5';
+import { OFFERED_DOILY_RECIPES } from '@/core/generate/mandala/recipes4';
+import { OVAL_PRESETS } from '@/core/generate/oval';
+import { OvalCard } from './OvalCard';
 import { GrowthPicker, MirrorToggle, OrderPicker } from './ZoneControls';
 
 /** Orders the doily designer offers as chips (7, 9 and 11 follow, marked unusual). */
@@ -114,7 +117,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
     const rounds = c.layers ?? (c.append ? [...s.rounds, ...c.append] : undefined);
     const { symmetry, ...extra } = c.state ?? {};
     // a design loaded whole (after a vintage piece, a technique) carries only the engine it names
-    commit({ ...(rounds ? { rounds } : {}), ...(symmetry ? { symmetry } : {}) }, c.layers ? { engine: undefined, ...extra } : extra);
+    commit({ ...(rounds ? { rounds } : {}), ...(symmetry ? { symmetry } : {}) }, c.layers ? { engine: undefined, oval: undefined, ...extra } : extra);
     if (c.append) setSelected(s.rounds.length + c.append.length - 1);
     notifyLater(c.message);
   }, [commit]);
@@ -130,7 +133,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
   const highlight = selRound && result.pattern ? result.pattern.graph.rounds[selRound.number - 1]?.first : undefined;
 
   const toGuided = () => {
-    commit({ symmetry: spec.symmetry, rounds: toLayers(spec) }, { mode: 'guided', presetId: undefined, ...(spec.mirror !== undefined ? { mirror: spec.mirror } : {}), engine: spec.engine });
+    commit({ symmetry: spec.symmetry, rounds: toLayers(spec) }, { mode: 'guided', presetId: undefined, ...(spec.mirror !== undefined ? { mirror: spec.mirror } : {}), engine: spec.engine, oval: undefined });
     toast('Opened in the layer builder — every round can be changed.');
   };
 
@@ -172,7 +175,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
           </div>
         </div>
         {!seedPicks && <OrderPicker usual={DOILY_USUAL} value={n} onPick={(o) => commit({ symmetry: o })} />}
-        {(state.mode === 'guided' || state.random.version === 4 || state.random.version === 5) && !state.random.vintage && !state.random.like && (
+        {((state.mode === 'guided' && !state.oval) || state.random.version === 4 || state.random.version === 5 || state.random.version === 6) && !state.random.vintage && !state.random.like && (
           <MirrorToggle mirror={state.mode === 'random' ? spec.mirror : state.mirror} n={n} onChange={(v) => patch({ mirror: v })} />
         )}
         {state.mode === 'guided' && (orders.divisors.length > 0 || orders.multiples.length > 0) && (
@@ -189,7 +192,11 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
         )}
       </Card>
 
-      {state.mode === 'guided' && (
+      {state.mode === 'guided' && state.oval && (
+        <OvalCard oval={state.oval} onChange={(oval) => patch({ oval, presetId: undefined })} onRound={() => patch({ oval: undefined, presetId: undefined })} />
+      )}
+
+      {state.mode === 'guided' && !state.oval && (
         <Card className="dz-card">
           <div className="dz-card__head">
             <span className="dz-label">Layers</span>
@@ -224,12 +231,12 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
           <div className="dz-seed">
             <label className="dz-label" htmlFor="dz-seed">Seed</label>
             <Input id="dz-seed" inputMode="numeric" value={String(state.random.seed)} onChange={(e) => { const v = parseInt(e.target.value.replace(/\D/g, ''), 10); patchRandom({ seed: Number.isFinite(v) ? v : 0 }); }} />
-            <Button variant="primary" icon="sparkle" onClick={() => patchRandom({ seed: Math.floor(Math.random() * 1_000_000), version: 5 })}>Surprise me</Button>
+            <Button variant="primary" icon="sparkle" onClick={() => patchRandom({ seed: Math.floor(Math.random() * 1_000_000), version: 6 })}>Surprise me</Button>
           </div>
           {state.random.version === 4 && !state.random.vintage && !state.random.like && (
             <p className="small muted dz-share">Zones after traditional round ornament: a hub, petal rings, open and solid zones alternating and graded finer outward, one count change by ×2 or ×1.5, an edge.</p>
           )}
-          {state.random.version === 5 && !state.random.vintage && !state.random.like && (
+          {(state.random.version === 5 || state.random.version === 6) && !state.random.vintage && !state.random.like && (
             <GrowthPicker value={state.random.growth} onChange={(growth) => patchRandom({ growth })} />
           )}
           <p className="small muted dz-share">Share: <code>{shareCode(state, spec)}</code></p>
@@ -253,7 +260,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
             <button
               key={p.id} type="button" className="dz-preset" aria-pressed={state.presetId === p.id}
               onClick={() => commit({ symmetry: p.spec.symmetry, rounds: p.spec.rounds }, {
-                presetId: p.id, title: p.spec.title ?? '', target: p.spec.target ?? { shape: 'flat' }, lacy: p.spec.style?.lacy ?? state.lacy, mirror: undefined, engine: p.spec.engine,
+                presetId: p.id, title: p.spec.title ?? '', target: p.spec.target ?? { shape: 'flat' }, lacy: p.spec.style?.lacy ?? state.lacy, mirror: undefined, engine: p.spec.engine, oval: undefined,
               })}
             >
               <span className="dz-preset__name">{p.label}</span>
@@ -266,11 +273,35 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
             <button
               key={p.id} type="button" className="dz-preset" aria-pressed={state.presetId === p.id}
               onClick={() => commit({ symmetry: p.spec.symmetry, rounds: p.spec.rounds }, {
-                presetId: p.id, title: p.spec.title ?? '', target: { shape: 'flat' }, lacy: p.spec.style?.lacy ?? state.lacy, mirror: p.spec.mirror, engine: p.spec.engine,
+                presetId: p.id, title: p.spec.title ?? '', target: { shape: 'flat' }, lacy: p.spec.style?.lacy ?? state.lacy, mirror: p.spec.mirror, engine: p.spec.engine, oval: undefined,
               })}
             >
               <span className="dz-preset__name">{p.label}</span>
               <span className="dz-preset__meta">{p.spec.symmetry}-fold{p.spec.mirror === false ? ' · rotation only' : ''} · {p.spec.rounds.length} layers · recipe {p.recipe.n}{p.recipe.fit === 'adapted' ? ', adapted' : ''}</span>
+              <span className="dz-preset__blurb">{p.blurb}</span>
+            </button>
+          ))}
+          <p className="dz-presets__group">The same recipes, symmetry checked: every round placed about the mirror lines, or declared rotation only where the stitches turn one way</p>
+          {OFFERED_DOILY_RECIPES.map((p) => (
+            <button
+              key={p.id} type="button" className="dz-preset" aria-pressed={state.presetId === p.id}
+              onClick={() => commit({ symmetry: p.spec.symmetry, rounds: p.spec.rounds }, {
+                presetId: p.id, title: p.spec.title ?? '', target: { shape: 'flat' }, lacy: p.spec.style?.lacy ?? state.lacy, mirror: p.spec.mirror, engine: p.spec.engine, oval: undefined,
+              })}
+            >
+              <span className="dz-preset__name">{p.label}</span>
+              <span className="dz-preset__meta">{p.spec.symmetry}-fold{p.spec.mirror === false ? ' · rotation only' : ' · mirror-symmetric'} · {p.spec.rounds.length} layers · recipe {p.recipe.n}{p.recipe.fit === 'adapted' ? ', adapted' : ''}</span>
+              <span className="dz-preset__blurb">{p.blurb}</span>
+            </button>
+          ))}
+          <p className="dz-presets__group">Ovals: a foundation chain worked round both sides, the increases at the ends</p>
+          {OVAL_PRESETS.map((p) => (
+            <button
+              key={p.id} type="button" className="dz-preset" aria-pressed={state.presetId === p.id}
+              onClick={() => patch({ presetId: p.id, title: p.title, oval: p.oval, mode: 'presets', target: { shape: 'flat' } })}
+            >
+              <span className="dz-preset__name">{p.label}</span>
+              <span className="dz-preset__meta">oval · {p.oval.rounds.length + 1} rounds · {p.oval.length} sts of straight side</span>
               <span className="dz-preset__blurb">{p.blurb}</span>
             </button>
           ))}
@@ -279,7 +310,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
             <button
               key={p.id} type="button" className="dz-preset" aria-pressed={state.presetId === p.id}
               onClick={() => commit({ symmetry: p.spec.symmetry, rounds: p.spec.rounds }, {
-                presetId: p.id, title: p.spec.title ?? '', target: { shape: 'flat' }, lacy: p.spec.style?.lacy ?? state.lacy, mirror: p.spec.mirror, engine: p.spec.engine,
+                presetId: p.id, title: p.spec.title ?? '', target: { shape: 'flat' }, lacy: p.spec.style?.lacy ?? state.lacy, mirror: p.spec.mirror, engine: p.spec.engine, oval: undefined,
               })}
             >
               <span className="dz-preset__name">{p.label}</span>
@@ -291,7 +322,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
           <VintagePresets
             cat={cat} presetId={state.presetId}
             onPick={(p) => commit({ symmetry: p.recon!.spec.symmetry, rounds: p.recon!.spec.rounds as Layer[] }, {
-              presetId: AFTER + p.slug, title: p.recon!.spec.title ?? '', target: { shape: 'flat' }, mirror: undefined, engine: p.recon!.spec.engine,
+              presetId: AFTER + p.slug, title: p.recon!.spec.title ?? '', target: { shape: 'flat' }, mirror: undefined, engine: p.recon!.spec.engine, oval: undefined,
             })}
           />
         </div>

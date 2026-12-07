@@ -683,7 +683,7 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
   // layout (outline.ts): wale, shear and wale-bend rest lengths are layout distances; course
   // springs keep the stitch widths, bent by the chord/arc ratio of the reference curve; the
   // foundation span takes the first row's length
-  const outline = buildOutline(g, wEff, w, h, cfg.flatness?.chain_nominal ?? 0.85, cfg.flatness?.tol ?? 0.1, v1 ? {} : { evenSides: true, wedges: true });
+  const outline = buildOutline(g, wEff, w, h, cfg.flatness?.chain_nominal ?? 0.85, cfg.flatness?.tol ?? 0.1, v1 ? {} : { evenSides: true, wedges: true, roundFans: true });
   if (outline) applyOutline(outline, g.nodes.map((nd) => nd.round), counting, chspChain, Lc, gi, gj, gL, gt);
 
   // N5: every spring between two nodes of one spine takes its rest length from the spine's flat

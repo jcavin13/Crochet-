@@ -13,7 +13,7 @@
  *      analyzeSymmetry; count the edge from the compiled graph.
  */
 import { compilePattern, generatedNotation2 } from '../notation';
-import { analyzeFlatness, type FlatnessReport } from '../flatness';
+import { analyzeFlatness, type CornerShare, type FlatnessReport } from '../flatness';
 import { analyzeSymmetry } from '../symmetry';
 import { estimateYarn } from '../yarn';
 import { paramSetById, stitchParam, type ParamSet } from '../params';
@@ -400,6 +400,16 @@ export function plannerAccepts(gen: number, found: number, span: number): boolea
   return found >= 1 && (gen >= 3 ? 2 * found >= span : 3 * found >= span);
 }
 
+/**
+ * The checker's declared-shape threshold for a generator version (spec/flatness.md "Acceptance",
+ * issue M12): a third up to generator 2 (their old seeds have corners in as few as a third of their
+ * polygon rounds), half from generator 3 (what `plannerAccepts` plans for). Pass it to
+ * `analyzeFlatness(…, { corners })` / `detectPolygon(…, { corners })` when judging a design's text.
+ */
+export function cornerShareOf(gen: number): CornerShare {
+  return gen >= 3 ? 'half' : 'third';
+}
+
 /** Plan every round (no compile). `steps` replaces the expanded layer list (target solving). */
 export function planMotif(spec: MotifSpec, P: ParamSet, opts: { steps?: Step[] } = {}): MotifPlan {
   const plan = planMotifOnce(spec, P, opts);
@@ -738,7 +748,8 @@ function finishDesign(spec: MotifSpec, params: ParamSet, plan: MotifPlan, extraW
   const diagnostics = compiled.diagnostics.filter((d) => d.severity !== 'info').map((d) => ({ severity: d.severity, code: d.code, message: d.message }));
   for (const d of diagnostics) warnings.push(`Compiler ${d.severity}: ${d.message}`);
   const pattern = compiled.pattern;
-  const flatness = pattern ? analyzeFlatness(pattern.graph, P) : undefined;
+  // the declared-shape threshold of the generator (issue M12): half from generator 3 on
+  const flatness = pattern ? analyzeFlatness(pattern.graph, P, { corners: cornerShareOf(spec.gen ?? 1) }) : undefined;
   let symmetry: DesignExtras['symmetry'];
   if (pattern) {
     try { const s = analyzeSymmetry(pattern.graph); symmetry = { order: s.order, group: s.group }; } catch { symmetry = undefined; }

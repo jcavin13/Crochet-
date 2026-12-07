@@ -164,7 +164,9 @@ export type MotifId =
   // round catalogue #3/#32 and #7 (vintage/batch8.ts): counterchange wedges, crowned points
   | 'exchange' | 'crownpoint'
   // the pineapple panel with its shell column (vintage/pineapple.ts; round catalogue #1, #2)
-  | 'pineapple';
+  | 'pineapple'
+  // round catalogue #4, #5, #6, #9 (vintage/catalogue3.ts): lily fans, star lattice, insertion columns, gathered spikes
+  | 'lily' | 'starlattice' | 'insertion' | 'spikegather';
 
 /** Where a layer's technique comes from (a vintage pattern of the corpus). */
 export interface Credit {

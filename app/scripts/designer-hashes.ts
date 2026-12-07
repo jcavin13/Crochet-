@@ -8,7 +8,8 @@
  * `--new` also hashes what the zone grammar added (recipe presets, their engine-4 versions, mandala v2,
  * doily v4), as the
  * baseline for later changes; with `--each`, one line per recipe. `--v5` hashes what engine 5 added
- * (the vintage-round recipes, doily v5, mandala v3).
+ * (the vintage-round recipes, doily v5, mandala v3). `--v6` hashes what designers round 3 added (the
+ * offered engine-4 recipes, the oval presets, doily v6, mandala v4) as the baseline for later changes.
  */
 import { createHash } from 'node:crypto';
 import { paramSetById, paramsFile } from '../src/core/params';
@@ -17,6 +18,8 @@ import { MANDALA_PRESETS, generateMandala, randomMandala } from '../src/core/gen
 import { DOILY_RECIPES, MANDALA_RECIPES } from '../src/core/generate/mandala/recipes';
 import { DOILY_RECIPES_4, MANDALA_RECIPES_4 } from '../src/core/generate/mandala/recipes4';
 import { ROUND_RECIPES } from '../src/core/generate/mandala/recipes5';
+import { OFFERED_DOILY_RECIPES, OFFERED_MANDALA_RECIPES } from '../src/core/generate/mandala/recipes4';
+import { OVAL_PRESETS, generateOval } from '../src/core/generate/oval';
 import { SNOWFLAKE_PRESETS, generateSnowflake, randomSnowflake } from '../src/core/generate/snowflake';
 
 const arg = (k: string) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : undefined; };
@@ -126,4 +129,20 @@ if (process.argv.includes('--live')) {
       f = randomSnowflake(s, sui); line('snowflake v2 ui', s, f, generateSnowflake(f, T).text);
     }
   }
+}
+
+if (process.argv.includes('--v6')) {
+  const W = paramSetById('worsted-4_5.0mm') ?? P;
+  const T = paramSetById('thread-10_1.5mm') ?? P;
+  group('offered recipes (checked)', function* () {
+    for (const p of OFFERED_MANDALA_RECIPES) yield p.id + h(generateMandala(p.spec, paramSetById(p.paramsId) ?? W).text);
+    for (const p of OFFERED_DOILY_RECIPES) yield p.id + h(generateDoily(p.spec, T).text);
+  });
+  group('oval presets', function* () { for (const p of OVAL_PRESETS) yield p.id + h(generateOval({ oval: p.oval, title: p.title }, T).text); });
+  group('doily random v6', function* () {
+    for (let s = 0; s < SEEDS; s++) { const spec = randomSpec(s, { version: 6, params: P }); yield h(JSON.stringify(spec)) + h(generateDoily(spec, P).text); }
+  });
+  group('mandala random v4', function* () {
+    for (let s = 0; s < SEEDS; s++) { const spec = randomMandala(s, { params: W, version: 4 }); yield h(JSON.stringify(spec)) + h(generateMandala(spec, W).text); }
+  });
 }

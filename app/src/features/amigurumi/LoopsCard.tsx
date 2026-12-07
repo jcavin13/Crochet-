@@ -72,11 +72,11 @@ export function LoopsCard({
         <Toggle label="Fold sharp corners automatically" checked={crisp} onChange={onCrisp} />
         {crisp && (
           <Slider label="Corner sharper than" value={cornerDeg} min={20} max={120} step={5} onChange={onCornerDeg}
-            format={(v) => `${v}°`} hint={corners.length ? `Auto: ${corners.map((r) => `Rnd ${r.n}`).join(', ')} in back loops (the first even round after the corner).` : 'No corner this sharp on a round that keeps its count.'} />
+            format={(v) => `${v}°`} hint={corners.length ? `Auto: ${corners.map((r) => `Rnd ${r.n}`).join(', ')} in back loops (the first even round after the corner).` : 'No automatic fold: no corner this sharp is followed by a round that keeps its count.'} />
         )}
         {result.loopProposals.map((p) => (
           <div key={p.round} className="ami-loops__row">
-            <span className="small">Corner of {p.angleDeg}° at <b>Rnd {p.round}</b> ({p.change > 0 ? '+' : ''}{p.change}): not folded, it changes count.</span>
+            <span className="small">Corner of {p.angleDeg}° at <b>Rnd {p.round}</b> ({p.change > 0 ? `+${p.change}` : `−${-p.change}`}): not folded, it changes count.</span>
             <Button size="sm" onClick={() => onMarks([...marks.filter((x) => x.from > p.round || (x.to ?? x.from) < p.round), { from: p.round, loop: 'blo', use: 'fold' }])}>Fold here</Button>
           </div>
         ))}
@@ -114,8 +114,8 @@ export function LoopsCard({
       </div>
 
       <Slider label="Height of a one-loop round" value={loopHeight} min={0.9} max={1.3} step={0.01} onChange={onLoopHeight}
-        format={(v) => `× ${v.toFixed(2)}${v === 1 ? ' (no adjustment)' : ''}`}
-        hint="Nominal, not measured. One-loop rounds are said to come out a little taller and looser; there is no measured figure here, so the default is no adjustment. Set it from your own swatch: it moves only the rounds you mark." />
+        format={(v) => `×${v.toFixed(2)}`}
+        hint="×1.00 = no adjustment (the default). Nominal, not measured. One-loop rounds are said to come out a little taller and looser; there is no measured figure here, so the default is no adjustment. Set it from your own swatch: it moves only the rounds you mark." />
     </Card>
   );
 }

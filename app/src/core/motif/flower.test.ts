@@ -3,14 +3,15 @@
  * ring, the chain spaces the corners) — four presets, random version 5, half and quarter motifs.
  * Also the guard for issue M12: the planner declares the shape at a third up to generator 2 (its own
  * copy, so old texts stay) and at half from generator 3; every preset and every version-6 draw has its
- * corners in at least half its polygon rounds, so the checker's guided acceptance can be raised to half.
- * The old draws below half are pinned as they are.
+ * corners in at least half its polygon rounds, so the designer judges generator-3 texts at half
+ * (`cornerShareOf`); the old draws below half are pinned as they are and judged at a third.
  */
 import { describe, expect, it } from 'vitest';
 import { compilePattern } from '../notation';
 import { paramSetById } from '../params';
 import { blanketParams } from '../blanket';
-import { designMotif, MOTIF_PRESETS, partialMotif, partsFor, planMotif, plannerAccepts, randomMotif, type MotifDesign } from '.';
+import { cornerShareOf, designMotif, MOTIF_PRESETS, partialMotif, partsFor, planMotif, plannerAccepts, randomMotif, type MotifDesign } from '.';
+import { detectPolygon } from '../flatness';
 import { DEFAULT_SPEC, checkProject, planLayout, sampleMotifs } from './layout';
 
 const W = paramSetById('worsted-4_5.0mm')!;
@@ -108,4 +109,25 @@ describe('guided corners in at least half the polygon rounds (M12 guard)', () =>
       .map((x) => x && `${x.guided ? 'declared' : 'not declared'} ${x.seen}/${x.of}`);
     expect(got).toEqual(['declared 2/6', 'declared 2/6', 'declared 2/5', 'declared 3/7', 'declared 3/7', 'declared 1/3', 'declared 2/5', 'declared 3/7', 'declared 1/3', 'declared 2/5']);
   }, 300_000);
+});
+
+describe('the checker\'s declared-shape threshold per generator (M12)', () => {
+  it('a third up to generator 2, half from generator 3', () => {
+    expect([cornerShareOf(1), cornerShareOf(2), cornerShareOf(3)]).toEqual(['third', 'third', 'half']);
+  });
+  it('the old draws below half are judged at a third, so they stay polygons; at half they would be circles', () => {
+    const oct = (seed: number, version: 3 | 4 | 5) => randomMotif(seed, { version, shape: 'octagon', rounds: [3, 8] });
+    for (const [label, spec] of [['v1:145', randomMotif(145, { version: 1 })], ['oct v3:60', oct(60, 3)], ['oct v4:45', oct(45, 4)]] as const) {
+      const d = designMotif(spec, W);
+      expect(d.extras.flatness!.rule, label).toMatchObject({ shape: 'polygon', source: 'declared' });
+      expect(detectPolygon(d.pattern!.graph, { corners: 'half' }), label).toBeNull();
+    }
+  }, 120_000);
+  it('generator 3 judges its own text at half: the generator-3 presets are declared polygons there', () => {
+    for (const p of MOTIF_PRESETS.filter((x) => x.spec.gen === 3)) {
+      const d = designMotif(p.spec, W);
+      expect(d.extras.flatness!.rule, p.id).toMatchObject({ shape: 'polygon', source: 'declared' });
+      expect(detectPolygon(d.pattern!.graph, { corners: 'half' })?.n, p.id).toBe(d.extras.plan.n);
+    }
+  }, 120_000);
 });

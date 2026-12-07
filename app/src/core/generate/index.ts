@@ -13,7 +13,7 @@ export { randomSpec, surprise, prng } from './random';
 export type { RandomConstraints } from './random';
 export { PRESETS } from './presets';
 export type { Preset } from './presets';
-export { CATALOGUE_ORDER, MOTIFS, MOTIF_ORDER, VINTAGE_ORDER, ZONE_ORDER, motifInfo } from './motifs';
+export { CATALOGUE_ORDER, CATALOGUE3_LAYERS, MOTIFS, MOTIF_ORDER, VINTAGE_ORDER, ZONE_ORDER, motifInfo } from './motifs';
 export { ZONE_GROUPS } from './mandala/zones';
 export { regroupEntries, intendedGroup } from './generate';
 export { predictRound } from './predict';

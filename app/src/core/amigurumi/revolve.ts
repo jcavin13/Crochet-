@@ -503,7 +503,7 @@ export function revolve(opts: RevolveOptions): RevolveResult {
     : ['Weave in the ends.'];
   for (const rd of ridges) {
     const lp = rd.loop === 'flo' ? 'back' : 'front';
-    after.push(`${rd.for.charAt(0).toUpperCase()}${rd.for.slice(1)}: join yarn in any free ${lp} loop of Rnd ${rd.of} and work into its ${rd.loops} free ${lp} loops (for example, sc in each free loop around), then shape it as its own piece. Not generated here.`);
+    after.push(`${rd.for.charAt(0).toUpperCase()}${rd.for.slice(1)}: join yarn in any free ${lp} loop of Rnd ${rd.of} and work into its ${rd.loops} free ${lp} loops (for example, sc in each free loop around), then continue in rounds as that part needs. Not generated here.`);
   }
   const { text, roundLine } = emitPattern({
     header, preamble, rounds: emitRounds, after,

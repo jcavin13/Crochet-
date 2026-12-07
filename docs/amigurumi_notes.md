@@ -164,3 +164,51 @@ now.
   the shape the counts ask for with rigid stitches.
 - **A measured default gauge for amigurumi fabric.** There is no such number in the app. Measure
   your own.
+
+## 7. Front-loop-only / back-loop-only rounds (2026-12-12)
+
+The owner asked for front and back loop rounds in the designer. The notation already had them
+(`sc blo`, `inc blo`, `hdc2tog flo`, notation 3.1). The compiler puts `loop: "blo" | "flo"` on each
+node. The chart draws the FLO / BLO arcs. The spring simulation and the flatness rule ignore
+`loop`, so neither shows a fold.
+
+**What the designer does** (`core/amigurumi/loops.ts`, `revolve({ loops, loopHeight, cornerDeg })`):
+
+- **Edge folds.** The automatic back-loop round after a sharp corner is unchanged: the first even
+  round after a corner. Its threshold is now a setting ("Corner sharper than", default 45°). A
+  corner whose next round changes count used to get only a note. It is now *proposed* ("Corner of
+  112° at Rnd 13 (−3)", with a **Fold here** button). Marking it writes the whole round in that
+  loop, increases and decreases included (`*4 sc blo, dec blo* x…`). A marked fold is a section of
+  its own ("corner — back loops only, −3 — folds the fabric"), and the realised profile does not
+  smooth across it. A marked round near a corner stands in for that corner's automatic round.
+- **Attachment ridges.** A round marked as a ridge is worked in back loops only (or front loops
+  only). The pattern gets a `# Ridge:` line that says how many loops of the round below stay free
+  and for what, and a closing note on where to join the attached part. The attached part (skirt,
+  brim, hair) is **not generated**. Only the ridge and the notes are written.
+- **Texture bands.** A span of rounds in one loop. The rounds keep their counts and the shape is
+  unchanged. The schedule lists the band under its section.
+- **Per round or per section, by thumb.** The "Front & back loops" card has big − / + steppers
+  for the round, segmented choices (Edge fold / Ridge / Texture, Back / Front loops), and a list of
+  marks, each with a delete button. Tapping a round range in "What the rounds do" picks those
+  rounds. Marks are stored by round number in the saved state (`loops`). Switching preset clears
+  them. A mark past the last round is ignored, with a note.
+
+**What is nominal.** A one-loop round is said to come out a little taller and looser. There is
+no measured figure for this in the project. "Height of a one-loop round" (`loopHeight`) multiplies
+the height of the **marked** rounds only. It moves where they sample the outline, and a closed
+piece fits fewer rounds. It also moves the realised profile. Its default is ×1.00, no adjustment,
+and the card and the warnings call it nominal (in the spirit of decision 42). Automatic corner
+rounds are never adjusted.
+
+**Unchanged output.** When none of the new options are used, the generated text, sections,
+warnings and realised profile are identical to before. `loops.test.ts` pins this with a hash over
+864 patterns: every preset × param set × stitch × stagger × repeats × crisp corners. Old saved
+designs load unchanged (`shapeState.test.ts`). One bug was fixed on the way: a dc piece with
+symmetric repeats (repeat 12 > endMax 8) and a closed end looped forever. It now stops closing at
+the repeat count. That case had no output before.
+
+**Open.** A swatch would answer two questions. (1) How much taller is a sc BLO round than a sc round
+in stuffed amigurumi fabric? Measure 10 rounds of each on a tube. (2) Does a BLO fold on an
+increase or decrease round hold as crisply as on an even round? The simulation would need a fold
+term (a lower bending stiffness, or a preferred angle, across rounds whose nodes have
+`loop: blo/flo`) before the 3D view could show any of this.

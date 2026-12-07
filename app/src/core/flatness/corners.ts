@@ -139,11 +139,14 @@ function loopGroups(g: Graph, k: number, cg: number[][]): boolean {
   return false;
 }
 
+/** Options of the detectors: the declared-shape threshold (`CornerShare`, default a third). */
+export interface DetectOptions { corners?: CornerShare }
+
 /** Polygon worked from the centre, or null (see the module comment). */
-export function detectPolygon(g: Graph): PolygonInfo | null {
+export function detectPolygon(g: Graph, opts: DetectOptions = {}): PolygonInfo | null {
   if (g.shape) {
     if (g.shape.n < 3 || g.shape.rect || detectStadium(g)) return null;
-    const v = guidedPolygon(g, g.shape.n, { from: g.shape.from });
+    const v = guidedPolygon(g, g.shape.n, { from: g.shape.from, corners: opts.corners });
     return v.info ?? detectPolygonUnguided(g);
   }
   return detectPolygonUnguided(g);
@@ -262,10 +265,10 @@ export function borderCornerGroups(g: Graph): Map<number, number[][]> {
  * longer). An oval (increases spread round the ends) is not one. Used by the flatness check only:
  * the chart draws stadiums from the chain.
  */
-export function detectStadiumRectangle(g: Graph): PolygonInfo | null {
+export function detectStadiumRectangle(g: Graph, opts: DetectOptions = {}): PolygonInfo | null {
   if (g.shape) {
     if (g.shape.n === 0 || !(g.shape.rect || (g.shape.n === 4 && detectStadium(g)))) return null;
-    const v = guidedPolygon(g, 4, { from: g.shape.from, even: false });
+    const v = guidedPolygon(g, 4, { from: g.shape.from, even: false, corners: opts.corners });
     if (v.info) return { ...v.info, stadium: detectStadium(g) || undefined };
     return detectStadiumRectangleUnguided(g);
   }
@@ -314,7 +317,8 @@ function detectStadiumRectangleUnguided(g: Graph): PolygonInfo | null {
  *
  * The polygon starts at `from` (shape-from:), else at the first round whose n corners stand out on
  * their own (strictly, without continuity), else round 1. The declaration does not fit when fewer
- * than a third of the rounds from there on have their n corners (`guidedAccepts`): `problem` then
+ * than a third (or, for motif generator 3 and later, half) of the rounds from there on have their n
+ * corners (`guidedAccepts`, `CornerShare`): `problem` then
  * says what the rounds do ("declared square but the rounds repeat 6 times").
  * ------------------------------------------------------------------------------------------ */
 
@@ -469,13 +473,20 @@ function carryKeys(g: Graph, k: number, prev: Set<string>): Set<string> {
 }
 
 /**
- * A declaration fits when its n corners are found in at least a third of the rounds from the
- * polygon's first on (an alternate-round scheme finds them in about half: its plain rounds have
- * none); a wrong one finds them in almost none. Issue M12 (half) is blocked: generator-2 octagons
- * (random version 4, octagon, seeds 6, 45, 60) and random motif seed 145 have their corners in
- * fewer than half their polygon rounds and fall back to circles at half.
+ * The share of the polygon rounds (from the polygon's first on) that must have their n corners for
+ * a declaration to fit (spec/flatness.md "Acceptance", issue M12), as the d of found · d ≥ rounds.
+ * 'third' — the default: hand-written patterns, every reader that has only the text, and motif
+ * generators 1–2 (an alternate-round scheme finds its corners in about half its rounds; old motif
+ * seeds have them in 1 of 3, 2 of 6, 3 of 7). 'half' — motif generator 3 and later (MotifSpec.gen
+ * ≥ 3), which plans its corners into at least half its polygon rounds. The share is carried by
+ * the caller (the generator version), not by the text. Mirrored by `CORNER_SHARES` in
+ * lab/src/crolab/outline.py.
  */
-export const guidedAccepts = (found: number, span: number) => found >= 1 && 3 * found >= span;
+export type CornerShare = 'third' | 'half';
+export const CORNER_SHARES: Record<CornerShare, number> = { third: 3, half: 2 };
+
+/** A declaration fits when its n corners are found in at least `corners` (default a third) of the rounds. */
+export const guidedAccepts = (found: number, span: number, corners: CornerShare = 'third') => found >= 1 && CORNER_SHARES[corners] * found >= span;
 
 export interface GuidedResult {
   info: PolygonInfo | null;
@@ -497,7 +508,7 @@ function naturalFold(g: Graph, k: number): number {
 }
 
 /** Guided detection for a declared n-gon (see above). */
-export function guidedPolygon(g: Graph, n: number, opts: { from?: number; even?: boolean } = {}): GuidedResult {
+export function guidedPolygon(g: Graph, n: number, opts: { from?: number; even?: boolean; corners?: CornerShare } = {}): GuidedResult {
   const rounds = g.rounds;
   const even = opts.even !== false;
   const word = n === 4 && !even ? 'rectangle' : (SHAPE_WORDS[n] ?? `${n}-gon`);
@@ -529,7 +540,7 @@ export function guidedPolygon(g: Graph, n: number, opts: { from?: number; even?:
     }
   }
   const span = found.length + missing.length;
-  if (!guidedAccepts(found.length, span)) {
+  if (!guidedAccepts(found.length, span, opts.corners)) {
     const folds = new Map<number, number>();
     for (let k = from; k < rounds.length; k++) if (isRound(k)) { const f = naturalFold(g, k); if (f) folds.set(f, (folds.get(f) ?? 0) + 1); }
     const top = [...folds].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0];
@@ -566,13 +577,13 @@ export interface ShapeVerdict {
  * rejects, `suggest` names the n-gon it looks like: n corner groups (three or more stitches or a
  * chain space in one place) in some round, and guided detection with that n succeeds.
  */
-export function shapeVerdict(g: Graph): ShapeVerdict {
+export function shapeVerdict(g: Graph, opts: DetectOptions = {}): ShapeVerdict {
   const inRound = g.rounds.some((r) => r.kind === 'round') && !g.rounds.some((r) => r.kind === 'row');
   const decl = g.shape;
   if (decl) {
     if (decl.n === 0) return { shape: 'circle', n: 0, name: 'circle', source: 'declared' };
     const rect = !!decl.rect || (decl.n === 4 && detectStadium(g));
-    const v = guidedPolygon(g, rect ? 4 : decl.n, { from: decl.from, even: !rect });
+    const v = guidedPolygon(g, rect ? 4 : decl.n, { from: decl.from, even: !rect, corners: opts.corners });
     const name = decl.rect ? 'rectangle' : SHAPE_WORDS[decl.n] ?? `${decl.n}-gon`;
     if (v.info) return { shape: 'polygon', n: decl.n, name, source: 'declared' };
     const fall = inRound ? detectPolygonUnguided(g) ?? detectStadiumRectangleUnguided(g) : null;
@@ -608,7 +619,7 @@ export function shapeVerdict(g: Graph): ShapeVerdict {
   const stadium = detectStadium(g);
   for (const [c] of [...tally].sort((a, b) => b[1] - a[1] || a[0] - b[0])) {
     if (stadium && c !== 4) continue;
-    const v = guidedPolygon(g, c, { even: !stadium });
+    const v = guidedPolygon(g, c, { even: !stadium, corners: opts.corners });
     const last = g.rounds.length - 1;
     if (v.info && v.found.includes(last)) return { ...out, suggest: { n: c, name: stadium ? 'rectangle' : SHAPE_WORDS[c] ?? `${c}-gon` } };
   }
