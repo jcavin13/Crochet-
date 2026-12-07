@@ -1,6 +1,7 @@
 /**
- * notation.md 3.4 (stitches covering a ring made mid-row, `space.mid`): a later round's `next st` /
- * `each st across` passes them over; `Nth st of next ring` works into them. The example lives in
+ * notation.md 3.4 (stitches covering a ring made mid-row, `space.mid`): in rows a later row's
+ * `next st` / `each st across` passes them over; in rounds they stay targets (the doily designer's
+ * tatting-ring travel text, tatring_round_travel.cro); `Nth st of next ring` works into them. The example lives in
  * spec/fixtures/extra/n9/ (CC0); its graph file is pinned here (UPDATE_N9=1 rewrites it).
  */
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -81,5 +82,29 @@ describe('stitches covering a ring made mid-row', () => {
     // a ring of their own row, and Row 4 works them as before
     const p = ok(`${HEAD}${ROW1}\nRow 2: ch 1, sc in next 6 sts, ch 6, join to form ring, sc in next 7 sts. (13)\nRow 3: ch 1, sc in next 7 sts, 10 sc in next ring, sc in next 6 sts. (23)\nRow 4: ch 1, sc in each st across. (23)`);
     expect(count(p, 'Row 4')).toBe(23);
+  });
+});
+
+describe('stitches covering a ring made mid-round stay targets in rounds (tatting-ring layer)', () => {
+  it('the designer\'s travel `sl st in next 7 sts` walks the covering stitches of the first ring', () => {
+    const p = ok(readFileSync(join(dir, 'tatring_round_travel.cro'), 'utf8'));
+    const g = p.graph;
+    const r4 = g.rounds.find((r) => r.label === 'Rnd 4')!;
+    const r3 = g.rounds.find((r) => r.label === 'Rnd 3')!;
+    const slsts = g.nodes.slice(r4.first, r4.last + 1).filter((n) => n.type === 'slst');
+    // sl st in same st, then 7 into the 8 sc + picot of the first ring's cover (the picot is not a target)
+    const travel = slsts.slice(1, 8).map((n) => g.nodes[(n.into[0] as { node: number }).node]);
+    expect(travel.every((n) => n.round === r3.index && n.into.every((a) => 'space' in a && g.spaces[a.space].kind === 'ring' && g.spaces[a.space].mid))).toBe(true);
+    // and the next ch-2 sp is the first one of Rnd 3
+    const sp = slsts[8].into[0] as { space: number };
+    expect(g.spaces[sp.space].kind).toBe('chsp');
+    expect(g.spaces.filter((s) => s.round === r3.index && s.kind === 'chsp')[0].id).toBe(sp.space);
+  });
+
+  it('the same ring in a row is passed over, in a round it is walked', () => {
+    const rowText = `${HEAD}${ROW1}\n${ROW2}\nRow 3: ch 1, sc in each st across. (13)`;
+    expect(count(ok(rowText), 'Row 3')).toBe(13);
+    const rnd = `${HEAD}Rnd 1: mr, ch 1, 12 sc in ring, join. (12)\nRnd 2: ch 1, sc in same st, ch 6, join to form ring, 10 sc in ring just made, sc in next 11 sts, join. (22)\nRnd 3: ch 1, sc in same st, sc in next 21 sts, join. (22)`;
+    expect(count(ok(rnd), 'Rnd 3')).toBe(22);
   });
 });

@@ -470,3 +470,13 @@ throughout)` / `(… throughout)`; `puff st`, `slip st`, `N-dc bobble`, `magic l
     same 1108 texts as item 83 compile to identical hashes after both changes (one fixture,
     `granny_octagon`, differs from the item-83 run because another owner changed flatness corner
     detection, not because of these changes).
+86. **Ring covers narrowed to rows** (notation.md 3.4, 2026-12-07): `coversPassed(kind)` in
+    graph/targets.ts; `buildTargets` / `buildTargetsWithSlsts` take the kind of the round worked
+    into (compile.ts, sides.ts, `targetsOfGraphRound`, `perimeterTargets`, `cornerTargets` pass
+    it). Only a `row` passes its ring covers over; a `round` keeps them as targets, as on main,
+    because the doily designer's tatting-ring layer travels over them (`sl st in next 7 sts`,
+    zones.test "tatting rings made mid-round" failed with E_NO_SPACE). Hash proof: 744 texts
+    emitted by origin/main's generators and its tracked .cro files (doily presets and seeds v1-9,
+    mandala presets and seeds, 100+100 tatting-ring zone specs, motif presets and seeds) compile
+    to identical graph+diagnostic hashes with origin/main's compiler and this one. Pinned by
+    spec/fixtures/extra/n9/tatring_round_travel.cro and two tests in n9.test.ts.
