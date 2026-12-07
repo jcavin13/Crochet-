@@ -34,9 +34,15 @@ export interface ScheduleSection {
   angleDeg?: number;
   /** One line: "Rnds 2–15: cone, about 30° — +3 every round". */
   text: string;
+  /** One-loop rounds inside the section that are not folds: "Rnd 7: back loops only (texture)". */
+  loops?: string[];
 }
 
-export interface ScheduleRound { n: number; count: number; change: number; blo?: boolean }
+/**
+ * `blo`: a deliberate fold (a piece of its own). `loop`: the loop a fold is worked in (default back),
+ * and for other one-loop rounds `loopNote` says what they are for (listed on their section).
+ */
+export interface ScheduleRound { n: number; count: number; change: number; blo?: boolean; loop?: 'blo' | 'flo'; loopNote?: string }
 
 const PENALTY = 3;
 
@@ -131,7 +137,8 @@ export function classifyRounds(rounds: ScheduleRound[], rate: number, startText?
     const maxAbs = Math.max(...ch.map(Math.abs));
     let kind: SectionKind, title: string, rule: string, angleDeg: number | undefined;
     if (len === 1 && blo[a]) {
-      kind = 'corner'; title = 'corner'; rule = 'back loops only, no change — folds the fabric';
+      kind = 'corner'; title = 'corner';
+      rule = `${rs[a].loop === 'flo' ? 'front' : 'back'} loops only, ${ch[0] === 0 ? 'no change' : fmtD(ch[0])} — folds the fabric`;
     } else if (maxAbs <= 1 && Math.abs(mean) < 0.5) {
       const nz = ch.filter((x) => x !== 0).length;
       kind = 'tube'; title = 'straight tube';
@@ -153,7 +160,18 @@ export function classifyRounds(rounds: ScheduleRound[], rate: number, startText?
     } else {
       kind = 'easing'; title = 'narrowing, then straighter'; rule = `decreases taper ${listChanges(ch)}`;
     }
-    out.push({ from: n0, to: n1, kind, title, rule, changes: ch, angleDeg, text: `${roundRange(n0, n1)}: ${title} — ${rule}` });
+    // one-loop rounds that do not fold (ridges, texture) ride along with their section
+    const loops: string[] = [];
+    for (let i = a; i <= b;) {
+      const note = rs[i].loopNote;
+      if (!note) { i++; continue; }
+      let j = i;
+      while (j + 1 <= b && rs[j + 1].loopNote === note) j++;
+      loops.push(`${roundRange(rs[i].n, rs[j].n)}: ${note}`);
+      i = j + 1;
+    }
+    const text = `${roundRange(n0, n1)}: ${title} — ${rule}${loops.length ? `; ${loops.join('; ')}` : ''}`;
+    out.push({ from: n0, to: n1, kind, title, rule, changes: ch, angleDeg, text, ...(loops.length ? { loops } : {}) });
   }
   return out;
 }

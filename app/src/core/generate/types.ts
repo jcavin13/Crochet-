@@ -277,8 +277,11 @@ export interface RoundSpec {
  *    edge on granny corners, an 8-fold granny centre, a smaller chain ring.
  * 5: the vintage proportions of docs/design_principles.md: covering loops at about 1.4 sc per chain
  *    and fans at about 1.3 stitches per chain (P4), sc preferred over taller stitches (P5).
+ * 6: the symmetry declared is the symmetry the stitches have (docs/issues.md G7): a design meant to be
+ *    mirror-symmetric whose finished rounds the symmetry check reads as rotation only declares
+ *    `symmetry: C<n> (rotation only)`, and the other way round (doily random v6, mandala random v4).
  */
-export type Engine = 2 | 3 | 4 | 5;
+export type Engine = 2 | 3 | 4 | 5 | 6;
 /** The engine level of a spec or context (0: none). */
 export const engineOf = (x: { engine?: Engine } | undefined): number => x?.engine ?? 0;
 

@@ -16,6 +16,7 @@
  * what the result reports (per-round e and class) comes from those, not from the predictor.
  */
 import { compilePattern, generatedNotation2 } from '../notation';
+import { analyzeSymmetry } from '../symmetry';
 import { analyzeFlatness } from '../flatness';
 import { simConfig, stitchParam, type ParamSet } from '../params';
 import type { Pattern } from '../graph';
@@ -693,6 +694,25 @@ export function generateDoily(spec: DoilySpec, params: ParamSet, hooks: WriteHoo
           const c3 = compilePattern(t2);
           if (c3.pattern && codes(c3) === codes(compiled)) { text = t2; compiled = c3; roundLines[i] = nl; }
         }
+      }
+    }
+  }
+  // engine 6: declare the group the stitches have (G7). The planner keeps the mirror where a flat plan
+  // can; where single-stitch features fall between the axes or a ring turns one way, the finished
+  // rounds read rotation only, and the header says so rather than promise a mirror
+  if (engineOf(spec) >= 6 && spec.mirror !== undefined && compiled.pattern) {
+    const declared = intendedGroup(planned, spec.mirror);
+    const got = analyzeSymmetry(compiled.pattern.graph, { intended: declared }).group;
+    if (got !== declared && /^[CD]\d+$/.test(got)) {
+      const was = symmetryHeader(planned, spec.mirror);
+      const now = `symmetry: ${got}${got[0] === 'C' ? ' (rotation only)' : ''}`;
+      const t2 = text.replace(`\n${was}\n`, `\n${now}\n`);
+      const c2 = t2 !== text ? compilePattern(t2) : null;
+      if (c2?.pattern) {
+        text = t2; compiled = c2;
+        warnings.push(spec.mirror && got[0] === 'C'
+          ? `Symmetry: declared ${got} — the finished rounds repeat by rotation only (some groups cannot sit on a mirror line).`
+          : `Symmetry: declared ${got}, the group the finished stitches have.`);
       }
     }
   }

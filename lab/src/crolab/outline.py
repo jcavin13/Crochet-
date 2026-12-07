@@ -1370,16 +1370,112 @@ def _declared_shape(g: Graph):
     return (g.pattern.get("graph") or {}).get("shape")
 
 
-def detect_polygon(g: Graph):
+def detect_polygon(g: Graph, corners: str = "third"):
     """(n, from, groups) of a polygon worked from the centre, or None (corners.ts `detectPolygon`).
-    With a declared shape (`graph.shape`): guided mode (`guided_polygon`), else the unguided rules."""
+    With a declared shape (`graph.shape`): guided mode (`guided_polygon`), else the unguided rules.
+    `corners`: the declared-shape threshold (CORNER_SHARES)."""
+    info = polygon_info(g, corners)
+    return None if info is None else (info["n"], info["from"], info["groups"])
+
+
+def polygon_info(g: Graph, corners: str = "third"):
+    """corners.ts `detectPolygon` with the whole PolygonInfo: {n, from, groups, declared, plain}, or None."""
     decl = _declared_shape(g)
     if decl is not None:
         if decl["n"] < 3 or decl.get("rect") or detect_stadium(g):
             return None
-        res = guided_polygon(g, decl["n"], frm=decl.get("from"))
-        return res["info"] if res["info"] is not None else detect_polygon_unguided(g)
-    return detect_polygon_unguided(g)
+        res = guided_polygon(g, decl["n"], frm=decl.get("from"), corners=corners)
+        if res["info"] is not None:
+            n, frm, groups = res["info"]
+            return {"n": n, "from": frm, "groups": groups, "declared": True, "plain": res["plain"]}
+    u = detect_polygon_unguided(g)
+    return None if u is None else {"n": u[0], "from": u[1], "groups": u[2], "declared": False, "plain": []}
+
+
+def detect_stadium_rectangle(g: Graph, corners: str = "third"):
+    """corners.ts `detectStadiumRectangle`: a rectangle worked in the round both sides of a foundation
+    chain, as polygon_info's dict with stadium True (declared: guided with four uneven corners), or None."""
+    decl = _declared_shape(g)
+    if decl is not None:
+        if decl["n"] == 0 or not (decl.get("rect") or (decl["n"] == 4 and detect_stadium(g))):
+            return None
+        res = guided_polygon(g, 4, frm=decl.get("from"), even=False, corners=corners)
+        if res["info"] is not None:
+            n, frm, groups = res["info"]
+            return {"n": n, "from": frm, "groups": groups, "declared": True, "plain": res["plain"],
+                    "stadium": detect_stadium(g)}
+    return _detect_stadium_rectangle_unguided(g)
+
+
+def _detect_stadium_rectangle_unguided(g: Graph):
+    if not detect_stadium(g):
+        return None
+    rounds = g.rounds
+
+    def four(k):
+        R = rounds[k] if 0 <= k < len(rounds) else None
+        if k < 1 or R is None or R["first"] < 0 or R["kind"] != "round":
+            return None
+        cg = corner_groups(g, k)
+        if len(cg) != 4:
+            return None
+        total = sum(1 for i in range(R["first"], R["last"] + 1)
+                    if _node_counts(g.nodes[i]) and g.nodes[i]["type"] not in ("slst", "ch"))
+        return cg if total - len({i for ids in cg for i in ids}) >= 4 else None
+    per = [four(k) for k in range(len(rounds))]
+    last = len(rounds) - 1
+    if not per[last]:
+        return None
+    ks = [k for k, c in enumerate(per) if c]
+    if len(ks) < 2 or len(ks) < 0.6 * (last - ks[0] + 1):
+        return None
+    return {"n": 4, "from": ks[0], "groups": {k: per[k] for k in ks}, "declared": False, "plain": [], "stadium": True}
+
+
+def star_polygon(g: Graph, info: dict) -> bool:
+    """corners.ts `starPolygon` (v0.4.2, F5): an undeclared detected polygon one of whose rounds from its
+    first cornered one on is pointed (n corner groups joined only by chains dipping to one slip stitch
+    into an earlier round) is a star: the flatness check judges it by the circle rule."""
+    if info.get("declared") or info.get("stadium"):
+        return False
+    return any(_pointed_round(g, k, info["n"]) for k in range(info["from"], len(g.rounds)))
+
+
+def _pointed_round(g: Graph, k: int, n: int) -> bool:
+    R = g.rounds[k] if 0 <= k < len(g.rounds) else None
+    if R is None or R["first"] < 0 or R["kind"] != "round":
+        return False
+    cg = corner_groups(g, k)
+    if len(cg) != n:
+        return False
+    ids = list(range(R["first"], R["last"] + 1))
+    pos = {i: q for q, i in enumerate(ids)}
+    spans = sorted((pos[gr[0]], pos[gr[-1]]) for gr in cg)
+    for j in range(len(spans)):
+        frm = spans[j][1] + 1
+        to = spans[j + 1][0] if j + 1 < len(spans) else spans[0][0] + len(ids)
+        chains = valleys = 0
+        for q in range(frm, to):
+            m = g.nodes[ids[q % len(ids)]]
+            if m["type"] == "ch":
+                chains += 1
+                continue
+            a = m["into"][0] if m["into"] else None
+            if a is None:
+                earlier = False
+            elif "space" in a:
+                earlier = g.spaces[a["space"]]["round"] < k
+            else:
+                earlier = g.nodes[a["node"]]["round"] < k
+            if m["type"] == "slst" and earlier and len(m["into"]) == 1:
+                valleys += 1
+                continue
+            if m["type"] == "slst" and not earlier:
+                continue
+            return False
+        if valleys != 1 or chains < 2:
+            return False
+    return True
 
 
 # a chain space this long inside a corner group, or under it, makes the group a loop (a rosette's
@@ -1589,14 +1685,23 @@ def _carry_keys(g: Graph, k: int, prev: set) -> set:
     return out
 
 
-def guided_accepts(found: int, span: int) -> bool:
-    return found >= 1 and 3 * found >= span
+#: The share of the polygon rounds that must have their n corners for a declaration to fit, as the
+#: denominator d of found * d >= span (corners.ts `CORNER_SHARES`, spec/flatness.md "Acceptance",
+#: issue M12): "third" for hand-written patterns and motif generators 1-2, "half" for motif
+#: generator 3 (random version 6) and later. Carried by the caller (the generator version).
+CORNER_SHARES = {"third": 3, "half": 2}
 
 
-def guided_polygon(g: Graph, n: int, frm=None, even=True) -> dict:
-    """{info: (n, from, groups) | None, found, missing}: corners.ts `guidedPolygon` (problem text omitted)."""
+def guided_accepts(found: int, span: int, corners: str = "third") -> bool:
+    return found >= 1 and CORNER_SHARES[corners] * found >= span
+
+
+def guided_polygon(g: Graph, n: int, frm=None, even=True, corners: str = "third") -> dict:
+    """{info: (n, from, groups) | None, found, missing, plain}: corners.ts `guidedPolygon` (problem text
+    omitted). `plain`: rounds whose corners do not stand out by increase mass (no heavier than the
+    side places) — plain rounds of an alternate-round scheme (PolygonInfo.plain)."""
     rounds = g.rounds
-    none = {"info": None, "found": [], "missing": []}
+    none = {"info": None, "found": [], "missing": [], "plain": []}
     if len(rounds) < 2 or any(r["kind"] == "row" for r in rounds):
         return none
 
@@ -1613,7 +1718,7 @@ def guided_polygon(g: Graph, n: int, frm=None, even=True) -> dict:
     if start < 0:
         return none
     groups: dict = {}
-    found, missing = [], []
+    found, missing, plain = [], [], []
     corner = None
     for k in range(start, len(rounds)):
         if not is_round(k):
@@ -1623,13 +1728,17 @@ def guided_polygon(g: Graph, n: int, frm=None, even=True) -> dict:
         if gs:
             groups[k] = [p["ids"] for p in gs]
             found.append(k)
+            in_g = {p["key"] for p in gs}
+            side_max = max([0] + [p["mass"] for p in guided_places(g, k, None)[0] if p["key"] not in in_g])
+            if min(p["mass"] for p in gs) <= side_max:
+                plain.append(k)
             corner = _corner_keys_of(g, k, gs)
         else:
             missing.append(k)
             corner = _carry_keys(g, k, corner) if corner is not None else None
-    if not guided_accepts(len(found), len(found) + len(missing)):
-        return {"info": None, "found": found, "missing": missing}
-    return {"info": (n, start, groups), "found": found, "missing": missing}
+    if not guided_accepts(len(found), len(found) + len(missing), corners):
+        return {"info": None, "found": found, "missing": missing, "plain": []}
+    return {"info": (n, start, groups), "found": found, "missing": missing, "plain": plain}
 
 
 def even_heights(g: Graph, r: int, h) -> bool:

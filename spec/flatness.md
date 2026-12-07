@@ -340,19 +340,34 @@ each round (`guidedPolygon` in `corners.ts`, mirrored by `guided_polygon` in
   re-checked with the real detector).
 * **Start.** `shape-from:` names the polygon's first round; else it is the first round whose n
   corners stand out on their own (without continuity); else round 1.
-* **Acceptance.** The declaration fits when at least a third of the rounds from the start on have
-  their n corners (an alternate-round octagon finds them in about half). Raising it to half (issue
-  M12) is ready in the tests and the reference fixture but not done: the motif designer still makes
-  octagons with corners in fewer than half their polygon rounds (generator 2, random version 4,
-  octagon seeds 6, 45 and 60; random seed 145), which half would judge as circles (the motif
-  tests' predictor agreement and "no octagon judged as a circle" fail). A round without corners
+* **Acceptance** (*v0.4.3, per version — issue M12*). The declaration fits when the n corners are
+  found in at least a **share** of the rounds from the start on: found · d ≥ rounds, with d = 3 (a
+  **third**) or d = 2 (a **half**). The share is a parameter of the check, not of the text
+  (`FlatnessOptions.corners` / `detectPolygon(g, { corners })` / `shapeVerdict(g, { corners })` in
+  `corners.ts` and `index.ts`; `corners=` of `analyse`, `polygon_info`, `detect_polygon` and
+  `guided_polygon` in the lab, `outline.CORNER_SHARES`), carried by whoever made the pattern:
+  * **a third** — the default: hand-written and corpus patterns, every reader that has only the text
+    (editor, chart, sim, projects), and motif generators 1 and 2 (random versions 1–5 and the
+    generator-1/2 presets). An alternate-round octagon finds its corners in about half its rounds,
+    and the old motif seeds below half (random versions 1–2 seed 145; octagon-only v3 seeds 60 and
+    95; v4–v5 seeds 6, 45 and 60: 1–3 of 3–7 rounds) stay polygons;
+  * **a half** — motif generator 3 and later (`MotifSpec.gen` ≥ 3: random version 6 and the
+    generator-3 presets). The designer judges its own text with `corners: 'half'`; generator 3
+    plans for it (`plannerAccepts`) and the version-6 sampler draws again when a plan falls short,
+    so no generator-3 motif changes verdict (2026-12-12: presets in both yarns, seeds 0–99 of
+    random version 6 and octagon-only version 6, identical text and verdicts under either share).
+
+  The share cannot be read from a pattern's text yet: a generator-3 motif pasted into the editor is
+  judged at a third (more lenient, so never a different verdict for a motif that meets a half).
+  Carrying it in the text would need a notation change (a `shape:` qualifier or header), not made.
+  A round without corners
   keeps the corner positions of the round below (chart, sim). A declaration that does not fit is
   warning `W_SHAPE` with what the rounds do instead ("declared square but the rounds repeat 6
   times"), and the piece is judged as if undeclared — unless the unguided rules find the declared
   shape itself: then the declaration is borne out (no warning, `source: declared`; with a
   `shape-from:` naming a round where its corners do not stand out, `W_SHAPE` says so and
   `shapeVerdict(g).fromMismatch` is the round the corners start at). Pieces of a project get the
-  same `W_SHAPE` (notation.md 3.11).
+  same `W_SHAPE` (notation.md 3.11), always at a third (the compiler has only the text).
 * `shape: circle`: no polygon; every round by the circle rule. `shape: rectangle`: four corners,
   not evenly spaced (a rectangle in the round, `detectStadiumRectangle`).
 * `FlatnessReport.rule = {shape, name, source}` says which rule judged the piece and why:

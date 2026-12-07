@@ -164,15 +164,18 @@ export function mitreFrameOf(graph: Graph, out: ChartLayout): MitreFrame | null 
   return { c, xa, xb, baseY, knots, endKnots, segs };
 }
 
-const interp = (K: { h: number; r: number }[], h: number): number => {
-  if (h <= K[0].h) return K[0].r;
-  for (let i = 1; i < K.length; i++) {
-    if (h <= K[i].h) { const a = K[i - 1], b = K[i]; return a.r + ((b.r - a.r) * (h - a.h)) / (b.h - a.h); }
-  }
-  // (above the last row's tops — picots, a fan's arc: on as the last row went)
-  const a = K[K.length - 2], b = K[K.length - 1];
-  return b.r + Math.max(0, ((b.r - a.r) * (h - b.h)) / Math.max(b.h - a.h, 1e-6));
-};
+
+/**
+ * How the corners open out. A row at height h above the inner edge runs round the corner on the
+ * inner rectangle's offset by h, its corner rounded with radius Q·h (Q = 1: the true offset, a
+ * quarter circle round the inner corner; Q = 0: the square mitre). The strip's |u| < κ·h either
+ * side of a corner column (u = x − c) is laid along that path, the corner column (the ch-1s) on the
+ * diagonal: the whole corner scales with h, so a line of constant u/h is a ray from the inner
+ * corner and a stitch standing on the row below fans round the mitre at about its own length (at
+ * most √(1 + κ²) and √2·(1 − Q) + Q times it).
+ */
+const KAPPA = 0.6;
+const Q = 0.6;
 
 /** The turned rectangle: its vertices (V[0] the strip's start, V[4] its end, the same corner), each
  *  side's direction and outward normal; `at(j, v, along, h)` a point beside side j. */
@@ -186,27 +189,40 @@ function geometry(M: MitreFrame) {
   const V: Pt[] = [{ x: 0, y: 0 }];
   for (let j = 0; j < 4; j++) V.push({ x: V[j].x + T[j].x * len[j], y: V[j].y + T[j].y * len[j] });
   const at = (j: number, v: Pt, along: number, h: number): Pt => ({ x: v.x + T[j].x * along + Nn[j].x * h, y: v.y + T[j].y * along + Nn[j].y * h });
-  return { V, T, Nn, at };
+  // each corner's strip half-width at height h: κ·h, no more than half the shorter side beside it
+  // (corners 0–2, then the split corner at the strip's ends; a short side is all corner)
+  const cap = [Math.min(len[0], len[1]) / 2, Math.min(len[1], len[2]) / 2, Math.min(len[2], len[3]) / 2, Math.min(len[0], len[3]) / 2];
+  const zone = (q: number, h: number) => Math.min(KAPPA * Math.max(h, 0), cap[q]);
+  /** a point of corner q's zone: u ∈ [−Z, Z] from side `jin`'s end round to side `jout`'s start */
+  const corner = (jin: number, jout: number, v: Pt, u: number, h: number, Z: number): Pt => {
+    const a = (1 - Q) * h, la = Z + a, larc = (Q * h * Math.PI) / 2;
+    let s = ((u + Z) / (2 * Z)) * (2 * la + larc);
+    if (s <= la) return at(jin, v, s - Z, h);
+    s -= la;
+    if (s >= larc) return at(jout, v, s - larc - a, h);
+    // (the arc's centre: (1 − Q)·h out from the corner along both normals; the side in turns to
+    // the side out clockwise, so the way in is the normal out)
+    const th = s / (Q * h), C = at(jin, v, a, a), nI = Nn[jin], nO = Nn[jout];
+    return { x: C.x + Q * h * (Math.cos(th) * nI.x + Math.sin(th) * nO.x), y: C.y + Q * h * (Math.cos(th) * nI.y + Math.sin(th) * nO.y) };
+  };
+  return { V, T, Nn, at, zone, corner, len };
 }
 
 /** The point map of a mitred frame: strip (x, y) → page. */
 export function mitreMap(M: MitreFrame): (x: number, y: number) => Pt {
   const { c, xa, xb } = M;
-  const { V, at } = geometry(M);
+  const { V, at, zone, corner } = geometry(M);
   return (x: number, y: number): Pt => {
-    const h = M.baseY - y, hp = Math.max(h, 0);
-    const r = interp(M.knots, hp), re = interp(M.endKnots, hp);
-    // the split corner: the strip's two ends
-    const u0 = x - xa;
-    if (u0 < re) return at(0, V[0], u0 >= 0 ? (u0 * (hp + re)) / re - hp : u0 - hp, h);
-    const u4 = xb - x;
-    if (u4 < re) return at(3, V[4], u4 >= 0 ? hp - (u4 * (hp + re)) / re : hp - u4, h);
+    const h = M.baseY - y;
+    // the split corner: the strip's two ends meet on its diagonal
+    const Ze = zone(3, h);
+    if (Ze > 1e-6) {
+      if (x - xa < Ze) return corner(3, 0, V[0], x - xa, h, Ze);
+      if (xb - x < Ze) return corner(3, 0, V[4], x - xb, h, Ze);
+    }
     for (let k = 0; k < 3; k++) {
-      const u = x - c[k];
-      if (Math.abs(u) >= r) continue;
-      // the corner's wedge: the end of side k to the diagonal, the diagonal to the start of side k+1
-      if (u <= 0) return at(k, V[k + 1], (u * (hp + r)) / r + hp, h);
-      return at(k + 1, V[k + 1], (u * (hp + r)) / r - hp, h);
+      const Z = zone(k, h);
+      if (Z > 1e-6 && Math.abs(x - c[k]) < Z) return corner(k, k + 1, V[k + 1], x - c[k], h, Z);
     }
     const j = x < c[0] ? 0 : x < c[1] ? 1 : x < c[2] ? 2 : 3;
     const xs = j === 0 ? xa : c[j - 1];
@@ -219,18 +235,21 @@ export function applyMitre(out: ChartLayout, M: MitreFrame, graph: Graph): void 
   const r3 = (v: number) => Math.round(v * 1000) / 1000;
   const eps = 0.04;
   undrift(out, M, graph);
-  M = rewidth(out, M);
+  fanCorners(out, M, graph);
   const P = mitreMap(M);
-  const sx = out.nodes.map((n) => n.x);
   for (const n of out.nodes) {
     const q = P(n.x, n.y);
     const d = P(n.x + eps * Math.cos(n.rot), n.y + eps * Math.sin(n.rot));
     n.rot = Math.atan2(d.y - q.y, d.x - q.x);
-    const cq = P(n.cx, n.cy);
-    n.x = q.x; n.y = q.y; n.cx = cq.x; n.cy = cq.y;
     n.legs = n.legs.map((p) => P(p.x, p.y));
+    n.x = q.x; n.y = q.y;
+    // (a stitch: its centre halfway up its stem, which the map may have bent)
+    if (n.legs.length && n.kind !== 'chain') {
+      const m = { x: n.legs.reduce((a, p) => a + p.x, 0) / n.legs.length, y: n.legs.reduce((a, p) => a + p.y, 0) / n.legs.length };
+      n.rot = Math.atan2(n.y - m.y, n.x - m.x);
+      n.cx = (n.x + m.x) / 2; n.cy = (n.y + m.y) / 2;
+    } else { const cq = P(n.cx, n.cy); n.cx = cq.x; n.cy = cq.y; }
   }
-  respace(out, M, sx, graph);
   for (const sp of out.spaces) {
     if (/[aA]/.test(sp.d)) {
       // (a circle drawn with arcs: moved with its first point)
@@ -269,139 +288,112 @@ export function applyMitre(out: ChartLayout, M: MitreFrame, graph: Graph): void 
 }
 
 /**
- * The corners' stitches re-spaced along their turned row, row by row: the wedge the strip squeezed
- * them into opens out to the row's own length round the mitre (the side's end, the diagonal, the
- * next side's start), evenly, in the order they stand along the strip; what is worked into them on
- * the row after follows them. `sx`: the nodes' strip x.
+ * The corners' stitches spread over their corner, row by row, in strip coordinates (before the
+ * map): the strip squeezed each corner's increases into a few stitches' width (and its rows
+ * without increases leave the corner short); here everything of the row within κ·h of the corner
+ * column — the side's last stitches, the increases, the corner chain — is laid evenly across
+ * that width in working order, the corner chain on the column (the diagonal), the strip's ends
+ * from the split corner's diagonal. Mapped, the corner fans: no gap between the side and its
+ * corner, no stitches stacked on the diagonal. What is worked into a moved stitch follows it.
  */
-function respace(out: ChartLayout, M: MitreFrame, sx: number[], graph: Graph): void {
-  const { V, at } = geometry(M);
-  const graphInto = new Map<number, ({ node: number } | { chains: number[] })[]>();
-  const rowSet = new Set(M.segs.map((g) => g.k));
-  graph.nodes.forEach((nd, id) => {
-    if (!rowSet.has(nd.round)) return;
-    graphInto.set(id, nd.into.map((a) => ('node' in a ? { node: a.node } : { chains: graph.spaces[a.space]?.chains ?? [] })));
-  });
-  const spaceOfChain = new Map<number, number>();
-  for (const sp of graph.spaces) for (const c of sp.chains) spaceOfChain.set(c, sp.id);
-  const mean = (ds: (Pt | undefined)[]): Pt | undefined => {
-    const v = ds.filter((d): d is Pt => !!d);
-    return v.length ? { x: v.reduce((a, d) => a + d.x, 0) / v.length, y: v.reduce((a, d) => a + d.y, 0) / v.length } : undefined;
-  };
-  const disp = new Map<number, Pt>();
-  const spaceOf = new Map<number, number>();
-  out.spaces.forEach((sp, i) => spaceOf.set(sp.id, i));
+function fanCorners(out: ChartLayout, M: MitreFrame, graph: Graph): void {
+  const { zone } = geometry(M);
+  const nodes = graph.nodes;
   const rows = [...new Set(M.segs.map((g) => g.k))].sort((a, b) => a - b);
+  if (!rows.length) return;
+  rows.unshift(rows[0] - 1);
+  const disp = new Map<number, number>();
+  const W = (id: number) => { const t = nodes[id].type; return t === 'ch' ? 0.7 : t === 'slst' ? 0.5 : t === 'picot' ? 0.6 : 1; };
   const r3 = (v: number) => Math.round(v * 1000) / 1000;
-  const legMean = (n: ChartLayout['nodes'][number]) => ({ x: n.legs.reduce((a, p) => a + p.x, 0) / n.legs.length, y: n.legs.reduce((a, p) => a + p.y, 0) / n.legs.length });
-  // each row's stitches' own length, on the sides (by type): a corner's stitch is drawn no longer
-  // than a little over it — the corner's "(dc, ch 1, dc)" fanned from the corner stitch below, not
-  // stretched out to the row's line at the mitre's diagonal, √2 × its height away
-  const inSeg = new Set(M.segs.flatMap((g) => g.ids));
-  const nat = new Map<string, number>();
-  {
-    const by = new Map<string, number[]>();
-    for (const n of out.nodes) {
-      if (!rowSet.has(n.round) || inSeg.has(n.id) || n.kind === 'chain' || n.legs.length !== 1) continue;
-      const key = `${n.round}:${n.type}`, m = legMean(n);
-      if (!by.has(key)) by.set(key, []);
-      by.get(key)!.push(Math.hypot(n.x - m.x, n.y - m.y));
-    }
-    for (const [key, a] of by) { a.sort((u, v) => u - v); nat.set(key, a[a.length >> 1]); }
-  }
   for (const k of rows) {
-    // what is worked into the corners' stitches of the row below follows them
-    for (const n of out.nodes) {
-      if (n.round !== k || !n.legs.length) continue;
-      const g = graphInto.get(n.id);
-      if (!g || g.length !== n.legs.length) continue;
-      let moved = false;
+    const R = graph.rounds[k];
+    if (!R || R.first < 0) continue;
+    // legs follow what they are worked into
+    for (let id = R.first; id <= R.last; id++) {
+      const n = out.nodes[id], nd = nodes[id];
+      if (!n || n.legs.length !== nd.into.length) continue;
       n.legs = n.legs.map((p, l) => {
-        const a = g[l];
-        const d = 'node' in a ? disp.get(a.node) : a.chains.length ? mean(a.chains.map((c) => disp.get(c))) : undefined;
-        if (!d) return p;
-        moved = true;
-        return { x: p.x + d.x, y: p.y + d.y };
+        const a = nd.into[l];
+        const ds = 'node' in a ? [disp.get(a.node)] : (graph.spaces[a.space]?.chains ?? []).map((ch) => disp.get(ch));
+        const v = ds.filter((d): d is number => d !== undefined);
+        return v.length ? { x: p.x + v.reduce((x, y) => x + y, 0) / v.length, y: p.y } : p;
       });
-      if (moved && n.kind !== 'chain') { const m = legMean(n); n.rot = Math.atan2(n.y - m.y, n.x - m.x); }
     }
-    for (const g of M.segs) {
-      if (g.k !== k) continue;
-      const ids = [...g.ids].sort((a, b) => sx[a] - sx[b]);
-      const R = Math.max(0.5, ...ids.map((id) => Math.abs(sx[id] - g.at) + 0.5));
-      const h = g.h;
-      let path: Pt[];
-      if (Math.abs(g.at - M.xa) < 1e-6) path = [at(0, V[0], -h, h), at(0, V[0], R, h)];
-      else if (Math.abs(g.at - M.xb) < 1e-6) path = [at(3, V[4], -R, h), at(3, V[4], h, h)];
+    const ids: number[] = [];
+    let hs = 0, hn = 0;
+    for (let id = R.first; id <= R.last; id++) {
+      const n = out.nodes[id];
+      if (!n) continue;
+      ids.push(id);
+      if (n.kind !== 'chain' && n.legs.length) { hs += M.baseY - n.y; hn++; }
+    }
+    if (!hn) continue;
+    const h = hs / hn;
+    const segOf = (at: number) => new Set(M.segs.filter((g) => g.k === k && Math.abs(g.at - at) < 1e-6).flatMap((g) => g.ids));
+    // the zones: [centre, half-width, pin (the corner chain or, on the row below the corners, the
+    // stitch they are worked into), whether it is an end]
+    const zones: { c: number; Z: number; pin: number; end: -1 | 0 | 1; seg: Set<number> }[] = [];
+    for (let q = 0; q < 3; q++) {
+      const seg = segOf(M.c[q]);
+      const chain = [...seg].find((id) => nodes[id].type === 'ch');
+      const pin = chain ?? ids.find((id) => Math.abs(out.nodes[id].x - M.c[q]) < 1e-6) ?? -1;
+      zones.push({ c: M.c[q], Z: zone(q, h), pin, end: 0, seg });
+    }
+    zones.push({ c: M.xa, Z: zone(3, h), pin: -1, end: 1, seg: segOf(M.xa) });
+    zones.push({ c: M.xb, Z: zone(3, h), pin: -1, end: -1, seg: segOf(M.xb) });
+    const moved = new Map<number, number>();
+    for (const zn of zones) {
+      if (zn.Z < 0.3) continue;
+      const inZ = (id: number) => {
+        const x = out.nodes[id].x;
+        return zn.seg.has(id) || (zn.end === 1 ? x < zn.c + zn.Z : zn.end === -1 ? x > zn.c - zn.Z : Math.abs(x - zn.c) < zn.Z);
+      };
+      const mem = ids.filter(inZ);
+      if (mem.length < 2) continue;
+      // (a contiguous run in working order)
+      const lo = Math.min(...mem), hi = Math.max(...mem);
+      const run = ids.filter((id) => id >= lo && id <= hi && !moved.has(id));
+      if (run.length < 2) continue;
+      // in strip order: the row runs one way or the other
+      const xs = run.map((id) => out.nodes[id].x);
+      if (xs[xs.length - 1] < xs[0]) run.reverse();
+      const place = (part: number[], a: number, b: number, padA: number, padB: number) => {
+        // part laid from a to b by weight; padA / padB the share of a stitch kept before / after
+        const tot = part.reduce((s, id) => s + W(id), 0) + padA + padB;
+        let acc = padA;
+        for (const id of part) {
+          const x = a + ((acc + W(id) / 2) / tot) * (b - a);
+          acc += W(id);
+          moved.set(id, x - out.nodes[id].x);
+        }
+      };
+      if (zn.end === 1) place(run, zn.c, zn.c + zn.Z, 0, 0);
+      else if (zn.end === -1) place(run, zn.c - zn.Z, zn.c, 0, 0);
       else {
-        let q = 0;
-        for (let j = 1; j < 3; j++) if (Math.abs(M.c[j] - g.at) < Math.abs(M.c[q] - g.at)) q = j;
-        path = [at(q, V[q + 1], -R, h), at(q, V[q + 1], h, h), at(q + 1, V[q + 1], R, h)];
-      }
-      const seg = path.slice(1).map((p, i) => Math.hypot(p.x - path[i].x, p.y - path[i].y));
-      const L = seg.reduce((a, b) => a + b, 0);
-      const pointAt = (s: number): { p: Pt; t: Pt } => {
-        let i = 0;
-        while (i < seg.length - 1 && s > seg[i]) { s -= seg[i]; i++; }
-        const a = path[i], b = path[i + 1], f = Math.min(1, Math.max(0, s / (seg[i] || 1)));
-        const t = { x: (b.x - a.x) / (seg[i] || 1), y: (b.y - a.y) / (seg[i] || 1) };
-        return { p: { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f }, t };
-      };
-      // in the order their legs stand along the row (so no two cross), stitches worked into one
-      // place in working order, the corner's chain between the stitches either side of it
-      const proj = (q: Pt): number => {
-        let best = Infinity, at0 = 0, acc = 0;
-        for (let i = 0; i < seg.length; i++) {
-          const a = path[i], b = path[i + 1], l = seg[i] || 1;
-          const f = Math.min(1, Math.max(0, ((q.x - a.x) * (b.x - a.x) + (q.y - a.y) * (b.y - a.y)) / (l * l)));
-          const d = Math.hypot(a.x + (b.x - a.x) * f - q.x, a.y + (b.y - a.y) * f - q.y);
-          if (d < best) { best = d; at0 = acc + f * l; }
-          acc += l;
+        const i = zn.pin >= 0 ? run.indexOf(zn.pin) : -1;
+        if (i < 0) place(run, zn.c - zn.Z, zn.c + zn.Z, 0, 0);
+        else {
+          const w2 = W(zn.pin) / 2;
+          place(run.slice(0, i), zn.c - zn.Z, zn.c, 0, w2);
+          moved.set(zn.pin, zn.c - out.nodes[zn.pin].x);
+          place(run.slice(i + 1), zn.c, zn.c + zn.Z, w2, 0);
         }
-        return at0;
-      };
-      const sts = ids.filter((id) => out.nodes[id] && out.nodes[id].kind !== 'chain' && out.nodes[id].legs.length);
-      const key = new Map(sts.map((id) => [id, proj(legMean(out.nodes[id]))]));
-      sts.sort((a, b) => (Math.abs(key.get(a)! - key.get(b)!) < 0.3 ? sx[a] - sx[b] : key.get(a)! - key.get(b)!));
-      for (const id of ids) {
-        if (sts.includes(id)) continue;
-        const j = sts.indexOf(id - 1);
-        sts.splice(j >= 0 ? j + 1 : sts.findIndex((q) => sx[q] > sx[id]) >= 0 ? sts.findIndex((q) => sx[q] > sx[id]) : sts.length, 0, id);
       }
-      ids.splice(0, ids.length, ...sts);
-      // (no longer than its stitches side by side: a row that adds fewer stitches than its height
-      // round the corner — Row 2's "(dc, ch 1, dc)" — keeps them together over the diagonal, not
-      // laid flat along the row)
-      const want = ids.reduce((a, id) => a + (out.nodes[id]?.kind === 'chain' ? 0.7 : 1.05), 0);
-      const mid = path.length === 3 ? seg[0] : Math.abs(g.at - M.xa) < 1e-6 ? 0 : L;
-      const len = Math.min(L, want);
-      const s0 = Math.min(Math.max(mid - len / 2, 0), L - len);
-      ids.forEach((id, i) => {
-        const n = out.nodes[id];
-        if (!n) return;
-        const { p, t } = pointAt(s0 + ((i + 0.5) / ids.length) * len);
-        const L0 = n.kind !== 'chain' && n.legs.length ? nat.get(`${n.round}:${n.type}`) : undefined;
-        if (L0) {
-          const m = legMean(n), L = Math.hypot(p.x - m.x, p.y - m.y);
-          if (L > 1.2 * L0) { p.x = m.x + (p.x - m.x) * 1.2 * L0 / L; p.y = m.y + (p.y - m.y) * 1.2 * L0 / L; }
-        }
-        const d = { x: p.x - n.x, y: p.y - n.y };
-        disp.set(id, d);
-        n.x = p.x; n.y = p.y; n.cx += d.x; n.cy += d.y;
-        if (n.kind === 'chain') n.rot = Math.atan2(t.y, t.x);
-        else if (n.legs.length) { const m = legMean(n); n.rot = Math.atan2(n.y - m.y, n.x - m.x); n.cx = (n.x + m.x) / 2; n.cy = (n.y + m.y) / 2; }
-      });
-      // the corner's chain: a short arc between the stitches either side of it
-      ids.forEach((id, i) => {
-        const n = out.nodes[id];
-        if (!n || n.kind !== 'chain' || i === 0 || i === ids.length - 1) return;
-        const sp = spaceOfChain.get(id);
-        const si = sp === undefined ? undefined : spaceOf.get(sp);
-        if (si === undefined) return;
-        const a = out.nodes[ids[i - 1]], b = out.nodes[ids[i + 1]];
-        out.spaces[si].d = `M${r3(a.x)} ${r3(a.y)}Q${r3(2 * n.x - (a.x + b.x) / 2)} ${r3(2 * n.y - (a.y + b.y) / 2)} ${r3(b.x)} ${r3(b.y)}`;
-      });
     }
+    for (const [id, d] of moved) {
+      const n = out.nodes[id];
+      n.x += d; n.cx += d;
+      disp.set(id, d);
+    }
+  }
+  // the moved rows' chain arcs, drawn again through their chains
+  const rowSet = new Set(rows);
+  for (const sp of out.spaces) {
+    const g = graph.spaces[sp.id];
+    if (!g || g.kind !== 'chsp' || !rowSet.has(g.round) || !g.chains.length || !g.chains.some((ch) => disp.has(ch))) continue;
+    const pts = [g.chains[0] - 1, ...g.chains, g.chains[g.chains.length - 1] + 1].map((id) => out.nodes[id]).filter((n) => n && n.round === g.round);
+    if (pts.length < 2) continue;
+    sp.d = 'M' + pts.map((n) => `${r3(n.x)} ${r3(n.y)}`).join('L');
   }
 }
 
@@ -481,23 +473,3 @@ function undrift(out: ChartLayout, M: MitreFrame, graph: Graph): void {
   }
 }
 
-/** The wedges' half-widths again, from the corners' and the ends' stitches where they now stand. */
-function rewidth(out: ChartLayout, M: MitreFrame): MitreFrame {
-  const knots = M.knots.filter((q, i) => i < 2 || q.h < Math.min(...M.segs.map((g) => g.h)) - 1e-6);
-  const endKnots = M.endKnots.filter((q, i) => i < 2 || q.h < Math.min(...M.segs.map((g) => g.h)) - 1e-6);
-  const rows = [...new Set(M.segs.map((g) => g.k))].sort((a, b) => a - b);
-  const isEnd = (g: MitreFrame['segs'][number]) => Math.abs(g.at - M.xa) < 1e-6 || Math.abs(g.at - M.xb) < 1e-6;
-  for (const k of rows) {
-    const gs = M.segs.filter((g) => g.k === k);
-    const w = (g: MitreFrame['segs'][number]) => {
-      const ch = g.ids.find((id) => out.nodes[id]?.kind === 'chain');
-      const c = isEnd(g) ? g.at : ch !== undefined ? out.nodes[ch].x : g.at;
-      return Math.max(0.5, ...g.ids.filter((id) => out.nodes[id]?.kind !== 'chain').map((id) => Math.abs(out.nodes[id].x - c) + 0.5));
-    };
-    const cs = gs.filter((g) => !isEnd(g)), es = gs.filter(isEnd);
-    const h = gs[0].h;
-    if (cs.length && h > knots[knots.length - 1].h + 0.05) knots.push({ h, r: Math.max(knots[knots.length - 1].r, cs.reduce((a, g) => a + w(g), 0) / cs.length) });
-    if (es.length && h > endKnots[endKnots.length - 1].h + 0.05) endKnots.push({ h, r: Math.max(endKnots[endKnots.length - 1].r, es.reduce((a, g) => a + w(g), 0) / es.length) });
-  }
-  return { ...M, knots, endKnots };
-}

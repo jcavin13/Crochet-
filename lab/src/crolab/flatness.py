@@ -1,8 +1,13 @@
 """Analytic per-round flatness check (`spec/flatness.md` v0.4), mirroring the TypeScript reference
 `app/src/core/flatness/index.ts` line for line (same course elements, same radii, same rounding
-free floats) for the circle rule — v0.4 by default, v0.3 with rule="v0.3". `rho`, `r`, `C_min`,
-`C_max` and `C` keep their v0.3 meaning in both (the sim network and the embedding read them).
-Polygon and border rounds are not ported (issues F2). Pure function of (graph, params, config)."""
+free floats) for the circle rule — v0.4 by default (now v0.4.3: crowded chain rings), v0.3 with
+rule="v0.3", "v0.4.1" / "v0.4.2" for comparison as in the app — and for the polygon rule of pieces
+worked from the centre (spec/flatness.md "Polygons": detection by `outline.polygon_info`, guided or
+unguided, stars judged as circles, the squaring and base rounds, packing on polygon sides, plain
+rounds of a declared alternate-round polygon). `rho`, `r`, `C_min`, `C_max` and `C` keep their v0.3
+meaning in both (the sim network and the embedding read them). Not ported: border rounds (issues
+F2), mid-round ring crowding, the oval side check, and the polygon corner edit in messages.
+Pure function of (graph, params, config)."""
 from __future__ import annotations
 
 import math
@@ -19,10 +24,11 @@ TAU = 2 * math.pi
 
 
 def analyse(pattern: dict, params: StitchParams | None = None, config: dict | None = None,
-            tol: float | None = None, rule: str = "v0.4") -> dict:
-    """Returns {rounds: [...], final, worst, applicable}. Each round:
-    {round, label, class, e_min, e_max, e, stitches_off, rho, rho_prev, r, g, C_min, C_max, C,
-    after_blocking, fit, message}."""
+            tol: float | None = None, rule: str = "v0.4", corners: str = "third") -> dict:
+    """Returns {rounds: [...], final, worst, applicable, polygon, rule}. Each round:
+    {round, label, class, shape, e_min, e_max, e, stitches_off, rho, rho_prev, r, g, C_min, C_max, C,
+    after_blocking, fit, polygon, message}. `corners`: the declared-shape threshold
+    (`outline.CORNER_SHARES`; "half" for motif generator 3 and later, issue M12)."""
     g = Graph(pattern)
     params = params or select_set(pattern)
     cfg = (config or load_sim_config())["flatness"]
@@ -50,14 +56,30 @@ def analyse(pattern: dict, params: StitchParams | None = None, config: dict | No
             off_course.update(on)
             stalk.update(sp["chains"])
     in_round = any(r["kind"] == "round" for r in g.rounds) and not any(r["kind"] == "row" for r in g.rounds)
+    # polygons worked from the centre (spec/flatness.md "Polygons"); v0.4.2 (F5): packing on polygon
+    # sides, an undeclared star judged as a circle; v0.4.3: crowded chain rings
+    v042 = rule not in ("v0.3", "v0.4.1")
+    v043 = v042 and rule != "v0.4.2"
+    from .outline import detect_stadium_rectangle, polygon_info, star_polygon
+    poly = None
+    if in_round:
+        det = polygon_info(g, corners)
+        poly = det if det is not None and not (v042 and star_polygon(g, det)) else None
+        if poly is None:
+            poly = detect_stadium_rectangle(g, corners)
 
     fit_of = _CircleFit(g, params, wch, slack, nominal, pack, tol, tol_b, chsp_of)
     fit_of.stalk = stalk
+    fit_of.v043 = v043
+    #: v0.4.2 polygon rounds: width factor of stitches pressed together on a chain, and of those on them
+    squeeze: dict[int, float] = {}
 
     out = []
     r_prev = len(first_ring["chains"]) * wch / TAU if first_ring else 0.0
     fit_of.loop_prev = r_prev
     rho_prev, c_prev, k = r_prev, 0.0, 0
+    # the polygon's own track: apothem handed on, the previous round's stitch-top apothem, its need
+    a_prev = a_top_prev = need_prev = math.nan
     for rd in g.rounds:
         nodes = g.round_nodes(rd["index"])
         st = [i for i in nodes if g.counts_as_stitch(i) and i not in off_course]
@@ -88,10 +110,119 @@ def analyse(pattern: dict, params: StitchParams | None = None, config: dict | No
             if L > d:
                 rise = 0.5 * math.sqrt(L * L - d * d)
         need = TAU * rho
-        e_max, e_min, e = cmax / need - 1, cmin / need - 1, c / need - 1
         wbar = sum_w / len(st) if st else wch
+        ri = rd["index"]
+        # ---- which rule: the n-gon rule from the polygon's first cornered round on (not for a round 1
+        # into a magic ring); a polygon's base round (round 1 into a chain ring with n chain spaces)
+        base_round = (poly is not None and ri == poly["from"] - 1 and k == 1 and not magic_start
+                      and len(space_ids) == poly["n"])
+        is_poly = poly is not None and (ri >= poly["from"] or base_round) and not magic_start
+        tol_k, top, polygon = tol, rho, None
+        side_inc, poly_rise, poly_corner = math.nan, 0.0, set()
+        if is_poly:
+            nP = poly["n"]
+            T = math.tan(math.pi / nP)
+            first = not math.isfinite(a_prev)
+            gs = poly["groups"].get(ri) or _corner_groups(g, ri)
+            groups = gs if len(gs) == nP else []
+            in_corner = {i for gr in groups for i in gr}
+            poly_corner = in_corner
+            side = [i for i in st if i not in in_corner]
+            side_h = [_height(g, params, i) for i in side] if groups and side else [hbar]
+            # a squaring round after two or more circle rounds: judged against the polygon it makes
+            transition = first and k > 2
+            if base_round:
+                a = rho
+                need = 2 * nP * a * T
+            elif transition:
+                a = r_prev + min(side_h)
+                need = 2 * nP * a * T
+            else:
+                a = (rho_prev if first else a_prev) + _mean(side_h)
+                need = (c_prev if first else need_prev) + 2 * nP * T * (a - (rho_prev if first else a_top_prev))
+            if first:
+                a_top_prev = rho_prev
+            tol_k = max(tol, nP * wbar / need)
+            top = a
+            # loops along the sides stand out; the corner groups' chain spaces are the corners themselves
+            spans = [(gr[0], gr[-1]) for gr in groups]
+            side_sp: set = set()
+            side_ch = corner_ch = 0
+            for i in nodes:
+                if g.nodes[i]["type"] != "ch" or i not in chsp_of:
+                    continue
+                if any(lo <= i <= hi for lo, hi in spans):
+                    corner_ch += 1
+                else:
+                    side_ch += 1
+                    side_sp.add(chsp_of[i])
+            if side_sp:
+                d = max(0.0, need - sum_w - corner_ch * wch * nominal) / len(side_sp)
+                L = side_ch / len(side_sp) * wch
+                poly_rise = 0.5 * math.sqrt(L * L - d * d) if L > d else 0.0
+            if groups:
+                # increases along the sides: side stitches minus the stitches of the round below they use
+                anchors: set = set()
+                n_s = 0
+                for i in side:
+                    into = g.nodes[i]["into"]
+                    if not into or not all("node" in x and not x.get("part") and g.nodes[x["node"]]["round"] == ri - 1 for x in into):
+                        continue
+                    n_s += 1
+                    anchors.update(_anchor_id(x) for x in into)
+                side_inc = (n_s - len(anchors)) / nP
+            polygon = {"n": nP, "apothem": a, "need": need, "per_corner": 0.0, "side_increase": side_inc,
+                       "transition": transition, "plain": False}
+        e_max, e_min, e = cmax / need - 1, cmin / need - 1, c / need - 1
+        # v0.4.2 (F5) R3 on a polygon round: side stitches worked one into a chain of a chain space or
+        # ring may be pushed together to pack_min; a stitch worked alone into a pressed stitch is as
+        # narrow as the column it stands on. Only e_min moves.
+        poly_packed, carry, pack_cut = False, 0.0, 0.0
+        if polygon is not None and v042:
+            Wd = lambda i: params.width(g.effective_type(i))  # noqa: E731
+            per_place: dict[str, int] = {}
+            for i in st:
+                into = g.nodes[i]["into"]
+                if into:
+                    per_place[_anchor_id(into[0])] = per_place.get(_anchor_id(into[0]), 0) + 1
+            pack_w = 0.0
+            packable, carried = [], []
+            for i in st:
+                into = g.nodes[i]["into"]
+                a0 = into[0] if into else None
+                if a0 is None or "space" in a0 or i in poly_corner:
+                    continue
+                if not a0.get("part") and (a0["node"] in chsp_of or a0["node"] in fit_of.ring_of_chain):
+                    pack_w += Wd(i)
+                    packable.append(i)
+                    continue
+                f = squeeze.get(a0["node"])
+                if f is not None and per_place.get(_anchor_id(a0)) == 1:
+                    carry += (1 - f) * Wd(i)
+                    carried.append((i, f))
+            e_min0 = e_min
+            if carry > 0:
+                e_min = (cmin - carry) / need - 1
+            for i, f in carried:
+                squeeze[i] = f
+            if e_min > tol_k and pack_w > 0 and (cmin - carry - (1 - pack) * pack_w) / need - 1 <= tol_k:
+                pack_cut = (1 - pack) * pack_w
+                e_min = (cmin - carry - pack_cut) / need - 1
+                q = min(1.0, max(pack, 1 - max(0.0, cmin - carry - need) / pack_w))
+                for i in packable:
+                    squeeze[i] = q
+            poly_packed = e_min0 > tol_k and e_min <= tol_k
+        # a plain round of a declared alternate-round polygon may lag by its own share
+        cup_tol = tol_k
+        no_corner_inc = poly is not None and poly["declared"] and (ri not in poly["groups"] or ri in poly["plain"])
+        if (polygon is not None and no_corner_inc and not polygon["transition"] and not base_round
+                and math.isfinite(need_prev) and polygon["need"] > need_prev and e_max < -tol_k):
+            own_need = polygon["need"] - need_prev
+            if c - c_prev < 0.5 * own_need and e_max >= -(tol_k + own_need / polygon["need"]):
+                polygon["plain"] = True
+                cup_tol = tol_k + own_need / polygon["need"]
         cls, off, after_blocking = "flat", 0.0, False
-        fit = None if legacy else fit_of.fit(rd["index"], st, magic_start)
+        fit = None if legacy or polygon is not None else fit_of.fit(ri, st, magic_start)
         if fit:
             # R6: cup beyond tol; too full by tol … block_tol lies flat after blocking; beyond, ruffle
             e_min, e_max, e = fit["e_min"], fit["e_max"], fit["e"]
@@ -104,11 +235,22 @@ def analyse(pattern: dict, params: StitchParams | None = None, config: dict | No
                 cls, off = "ruffle", (fit["c_min"] - ff["need_max"]) / fit["w_bar"]
             elif e_min > tol:
                 after_blocking, off = True, (fit["c_min"] - ff["need_max"]) / fit["w_bar"]
-        elif e_max < -tol:
+        elif e_max < -cup_tol:
             cls, off = "cup", (cmax - need) / wbar
-        elif e_min > tol:
-            cls, off = "ruffle", (cmin - need) / wbar
-        gk = math.nan if (k == 1 or rho == rho_prev) else (c - c_prev) / (TAU * (rho - rho_prev)) - 1
+        elif e_min > tol_k:
+            cls, off = "ruffle", (cmin - carry - pack_cut - need) / wbar
+        if is_poly:
+            nP = poly["n"]
+            gk = math.nan if (k == 1 or top == a_top_prev) else (c - c_prev) / (2 * nP * math.tan(math.pi / nP) * (top - a_top_prev)) - 1
+        else:
+            gk = math.nan if (k == 1 or rho == rho_prev) else (c - c_prev) / (TAU * (rho - rho_prev)) - 1
+        nominal_off = (c - need) / wbar
+        if fit:
+            ff = fit["fit"]
+            nominal_off = (0.0 if ff["kind"] == "points" else (fit["c"] - ff["need"]) / fit["w_bar"] if fit["c"] < ff["need"]
+                           else (fit["c"] - ff["need_max"]) / fit["w_bar"] if fit["c"] > ff["need_max"] else 0.0)
+        packed_flat = (cls == "flat" and not after_blocking and (bool(fit and fit["fit"]["packed"]) or poly_packed)
+                       and e > tol_k)
         n_off = max(1, round(abs(off)))
         pl = "" if n_off == 1 else "es"
         if cls == "flat" and fit and fit["fit"]["kind"] == "points":
@@ -116,29 +258,78 @@ def analyse(pattern: dict, params: StitchParams | None = None, config: dict | No
         elif after_blocking:
             msg = (f"{rd['label']} lies flat after blocking: about {n_off} stitch{pl} over flat ({_pct(e_min)})"
                    " — pin it out a little larger to take up the fullness.")
+        elif cls == "flat" and polygon is not None and packed_flat:
+            msg = f"{rd['label']} lies flat with its stitches pushed together on the chain ({_pct(e)} at full stitch width)."
+        elif cls == "flat" and polygon is not None:
+            word = "rectangle" if poly.get("stadium") else _shape_name(polygon["n"])
+            note = (("squaring round, judged against the " if polygon["transition"] else "") + word
+                    + ("; a plain round — the corners catch up next round" if polygon["plain"] else ""))
+            nn = round(nominal_off)
+            msg = (f"{rd['label']} lies flat ({note})." if nn == 0
+                   else f"{rd['label']} lies flat ({note}; {'+' if nn > 0 else '−'}{abs(nn)} sts, within tolerance).")
         elif cls == "flat":
             msg = f"{rd['label']} lies flat."
+        elif polygon is not None:
+            q = max(1, round(abs(off) / polygon["n"]))
+            qs = f"{q} stitch{'' if q == 1 else 'es'}"
+            if cls == "ruffle" and not polygon["transition"] and side_inc >= 1:
+                sI = round(side_inc)
+                msg = (f"{rd['label']}: the sides will wave — about {sI} stitch{'' if sI == 1 else 'es'} per side over flat"
+                       f" ({_pct(e_min)}); work one stitch in each stitch along the sides and keep the increases in the corners.")
+            elif cls == "cup":
+                msg = f"{rd['label']}: corners are about {qs} short — the corners will cup ({_pct(e_max)})."
+            else:
+                msg = f"{rd['label']}: corners are about {qs} over — the corners will ruffle ({_pct(e_min)})."
         elif cls == "cup":
             msg = f"{rd['label']} will cup: about {n_off} stitch{pl} under flat ({_pct(e_max)})."
         else:
             msg = f"{rd['label']} will ruffle: about {n_off} stitch{pl} over flat ({_pct(e_min)})."
+        if polygon is not None:
+            polygon["per_corner"] = nominal_off / polygon["n"]
         out.append({"round": rd["index"], "label": rd["label"], "class": cls, "e_min": e_min, "e_max": e_max,
                     "e": e, "stitches_off": off, "rho": rho, "rho_prev": rho_prev if k > 1 else (0.0 if magic_start else r_prev),
                     "r": rho + rise, "g": gk, "C_min": cmin, "C_max": cmax, "C": c,
-                    "after_blocking": after_blocking, "fit": fit["fit"] if fit else None, "message": msg})
+                    "after_blocking": after_blocking, "fit": fit["fit"] if fit else None, "message": msg,
+                    "shape": "polygon" if polygon is not None else "circle", "polygon": polygon,
+                    "stitches_nominal": nominal_off})
         if not fit:
             fit_of.outl[rd["index"]] = _Outline(rho, 0, 0.0, 0.0, TAU * rho)
         fit_of.loop4[rd["index"]] = fit["loop"] if fit else rho + rise
         fit_of.top4[rd["index"]] = fit["fit"]["rho"] if fit else rho
         fit_of.loop_prev = fit_of.loop4[rd["index"]]
         r_prev, rho_prev, c_prev = rho + rise, rho, c
+        # after a squaring round the polygon grows from what that round actually made
+        if polygon is not None:
+            a_top_prev = polygon["apothem"]
+            a_prev = polygon["apothem"] + (0.0 if base_round else poly_rise)
+            need_prev = c if polygon["transition"] or base_round else need
     real = [r for r in out if r["class"] != "n/a"]
 
     def dev(r):
         return -r["e_max"] if r["class"] == "cup" else r["e_min"] if r["class"] == "ruffle" else 0.0
     bad = sorted([r for r in real if r["class"] != "flat"], key=dev, reverse=True)
+    if poly is not None:
+        rule_of = {"shape": "polygon", "name": "rectangle" if poly.get("stadium") else _shape_name(poly["n"]),
+                   "source": "declared" if poly["declared"] else "detected"}
+    elif not in_round:
+        rule_of = {"shape": "rows", "name": "rows", "source": "default"}
+    else:
+        decl = (pattern.get("graph") or {}).get("shape")
+        rule_of = {"shape": "circle", "name": "circle", "source": "declared" if decl and decl.get("n") == 0 else "default"}
     return {"rounds": out, "final": real[-1]["class"] if real else "n/a",
-            "worst": bad[0] if bad else None, "applicable": bool(real)}
+            "worst": bad[0] if bad else None, "applicable": bool(real), "polygon": poly, "rule": rule_of}
+
+
+_SHAPE_NAMES = {3: "triangle", 4: "square", 5: "pentagon", 6: "hexagon", 7: "heptagon", 8: "octagon"}
+
+
+def _shape_name(n: int) -> str:
+    return _SHAPE_NAMES.get(n, f"{n}-gon")
+
+
+def _corner_groups(g: Graph, k: int) -> list:
+    from .outline import corner_groups
+    return corner_groups(g, k)
 
 
 def _mean(xs) -> float:
@@ -262,6 +453,8 @@ class _CircleFit:
         self.sp_at_point: dict[int, float] = {}
         self.packed_tops: set[int] = set()
         self.loop_prev = 0.0
+        #: v0.4.3 crowded chain rings (rule "v0.4.2" reads rings as before)
+        self.v043 = True
 
     def W(self, i: int) -> float:
         return self.params.width(self.g.effective_type(i))
@@ -376,6 +569,7 @@ class _CircleFit:
             return None if a.get("part") else self.ring_of_chain.get(a["node"])
         ring = bool(st4) and all(ring_of(i) is not None for i in st4)
         kind = "plain"
+        need_open = 0.0
         on_tops: dict[int, int] = {}
         followed: dict[int, set] = {}
         if magic_start or ring:
@@ -389,6 +583,11 @@ class _CircleFit:
             base = rho - h
             need = TAU * rho
             kind = "ring"
+            # (v0.4.3, V2) crowded — a ruffle at the ring's own size — the stitches open a chain ring
+            # until their feet fit on it pushed together to pack_min (R3): judged so for the ruffle test
+            # only (e_min); the round's place and what it hands on stay at the ring's own size
+            if self.v043 and not magic and pack * sum_w / TAU > r0:
+                need_open = TAU * (pack * sum_w / TAU + h)
         else:
             # R1 what each stitch is worked into
             bases = []
@@ -491,9 +690,11 @@ class _CircleFit:
                     scallop = _Outline(rho, len(fans), chord, (T - other) / len(fans), other)
         if radial:
             kind = "points"
-        e_max, e_min = c_max / need - 1, c_min / need_max - 1
+        # (v0.4.3) the ring opens only when crowded: when the round would ruffle on it at its own size
+        need_lo = need_open if need_open > need_max and c_min / need_max - 1 > tol else need_max
+        e_max, e_min = c_max / need - 1, c_min / need_lo - 1
         e = c / need - 1 if c < need else c / need_max - 1 if c > need_max else 0.0
-        packed = c_min / need_max - 1 <= tol and c_min_no_pack / need_max - 1 > tol
+        packed = c_min / need_lo - 1 <= tol and c_min_no_pack / need_max - 1 > tol
         o = _Outline(need / TAU, 0, 0.0, 0.0, need)
         if scallop is not None:
             o = scallop

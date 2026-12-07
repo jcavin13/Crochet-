@@ -18,6 +18,7 @@ import { paramSetById, stitchParam } from '../params';
 import { distanceToProfile, endStyles, pointAt, sampleProfile, type EndStyle, type Profile, type SampledProfile } from './profile';
 import { classifyRounds, roundRange, type ScheduleSection } from './sections';
 import { emitPattern, hookLabel, spreadEvenly, compressUnits, type AmiStitch, type EmitRound, type Unit } from './rounds';
+import { loopOnly, markedRounds, resolveLoopMarks, type LoopChoice, type LoopMark, type LoopUse } from './loops';
 
 const TAU = 2 * Math.PI;
 
@@ -30,6 +31,15 @@ export interface RevolveOptions {
   stagger?: boolean;
   /** Work the first even round after a sharp corner (≥ 45°) in back loops only (default true). */
   crispCorners?: boolean;
+  /** Turning angle (degrees) from which a corner is sharp enough for a back-loop round (default 45). */
+  cornerDeg?: number;
+  /** Rounds marked to be worked in one loop: folds, ridges for attached parts, texture bands (loops.ts). */
+  loops?: LoopMark[];
+  /**
+   * Height of a one-loop round you marked, as a multiple of the round height h. NOMINAL: the default
+   * 1 is no adjustment; there is no measured figure. Only rounds in `loops` are adjusted.
+   */
+  loopHeight?: number;
   /** Magic-ring stitch count (closed start). Default: from the profile, snapped to the flat-disc start. */
   startCount?: number;
   /** 'arc' (default, correct) or 'height': rounds at equal heights — shown for comparison; fails on flat/overhanging parts. */
@@ -67,7 +77,18 @@ export interface RevolveRound {
   distance: number;
   units: Unit[];
   text: string;
+  /** Worked in back loops only (a corner round, or a round marked `blo`). */
   blo?: boolean;
+  /** The loop this round is worked through, if only one (marked or automatic corner round). */
+  loop?: LoopChoice;
+  /** Why: an automatic corner round, or the use of a mark. */
+  loopUse?: LoopUse | 'corner';
+  /** A deliberate fold (corner or `fold` mark): a crease, not smoothed across in the realised profile. */
+  fold?: boolean;
+  /** Ridges: the part to be worked into the free loops of the round below. */
+  ridgeFor?: string;
+  /** Round height as a multiple of h (only when a nominal loop height other than 1 applies). */
+  heightFactor?: number;
   clamped?: 'double' | 'halve' | 'rate' | 'min';
   /** Rotation used to stagger this round's increases/decreases (0 = textbook start). */
   offset: number;
@@ -79,7 +100,7 @@ export interface RevolveRound {
 
 export interface RevolveWarning {
   severity: 'warning' | 'info';
-  code: 'steep' | 'double' | 'halve' | 'min' | 'end' | 'overhang' | 'short' | 'deviation' | 'corner' | 'start' | 'tip' | 'stuffing';
+  code: 'steep' | 'double' | 'halve' | 'min' | 'end' | 'overhang' | 'short' | 'deviation' | 'corner' | 'start' | 'tip' | 'stuffing' | 'loops';
   message: string;
   rounds?: number[];
 }
@@ -108,6 +129,10 @@ export interface RevolveResult {
   targetDims: { heightMm: number; diameterMm: number };
   maxDistance: number;
   warnings: RevolveWarning[];
+  /** Sharp corners that got no automatic back-loop round: the round a fold could be marked on. */
+  loopProposals: { round: number; angleDeg: number; change: number }[];
+  /** Free loops left for attached parts: on round `of` (the round below the ridge round). */
+  ridges: { round: number; of: number; loop: LoopChoice; loops: number; for: string }[];
 }
 
 /** Rough yarn per stitch as a multiple of (w + h): a loop count heuristic, not measured. */
@@ -166,10 +191,24 @@ export function revolve(opts: RevolveOptions): RevolveResult {
   // ends within h/2 of the drawn length: when the last round falls past the end of the drawing it
   // follows the end tangent (extrapolated), rather than squeezing a short step into a full round —
   // a squeezed last round asks for too few stitches and cups the edge of a flat disc.
-  const G = Math.max(1, Math.round(L / h));
-  const hs = closedEnd ? L / G : h; // an open end needs no exact landing: keep the true round height
+  // marked one-loop rounds may be given a nominal height other than h (default: no adjustment);
+  // taller rounds cover more of the outline, so fewer rounds fit it
+  const loopH = opts.loopHeight ?? 1;
+  const marked = markedRounds(opts.loops);
+  const adjust = Number.isFinite(loopH) && loopH > 0 && loopH !== 1 && marked.size > 0;
+  const G0 = Math.max(1, Math.round(L / h));
+  const nTall = adjust ? [...marked].filter((n) => n <= (closedEnd ? G0 - 1 : G0)).length : 0;
+  const G = adjust ? Math.max(1, Math.round(L / h - nTall * (loopH - 1))) : G0;
   const K = closedEnd ? Math.max(1, G - 1) : G;
-  let positions: number[] = Array.from({ length: K }, (_, i) => (closedEnd ? Math.min((i + 1) * hs, L) : (i + 1) * hs));
+  const tall = adjust ? Array.from({ length: K }, (_, i) => marked.has(i + 1)) : [];
+  const extraUnits = tall.filter(Boolean).length * (loopH - 1);
+  const hs = closedEnd ? L / (extraUnits ? G + extraUnits : G) : h; // an open end needs no exact landing: keep the true round height
+  const extraAt: number[] = [];
+  for (let i = 0, e = 0; i < tall.length; i++) { if (tall[i]) e += (loopH - 1) * hs; extraAt.push(e); }
+  let positions: number[] = Array.from({ length: K }, (_, i) => {
+    const s = (i + 1) * hs + (extraAt[i] ?? 0);
+    return closedEnd ? Math.min(s, L) : s;
+  });
   const at = (s: number) => {
     if (s <= L) return pointAt(sp, s);
     const e = pointAt(sp, L);
@@ -195,7 +234,8 @@ export function revolve(opts: RevolveOptions): RevolveResult {
   if (L < 2 * h) warnings.push({ severity: 'warning', code: 'short', message: `The profile is shorter than two rounds (${(L / 10).toFixed(1)} cm vs. a round height of ${(h / 10).toFixed(2)} cm).` });
 
   // --- corners for back-loop rounds
-  const corners = sp.corners.filter((c) => c.angle >= Math.PI / 4);
+  const cornerMin = opts.cornerDeg === undefined ? Math.PI / 4 : (opts.cornerDeg * Math.PI) / 180;
+  const corners = sp.corners.filter((c) => c.angle >= cornerMin);
 
   // --- stitch counts
   const rounds: RevolveRound[] = [];
@@ -251,6 +291,9 @@ export function revolve(opts: RevolveOptions): RevolveResult {
     let extra = 0;
     while (prev > endMax) {
       const n = Math.max(Math.ceil(prev / 2 / R) * R, prev - cap);
+      // with symmetric repeats of R > endMax (dc: 12) the count cannot fall below R: stop there
+      // (this loop used to run forever and exhaust memory)
+      if (n >= prev) break;
       counts.push({ count: n, s: L, target: { r: pL.r, z: pL.z }, exact: 0 });
       prev = n; extra++;
     }
@@ -264,7 +307,9 @@ export function revolve(opts: RevolveOptions): RevolveResult {
   if (clampBy.min.length) warnings.push({ severity: 'info', code: 'min', rounds: clampBy.min, message: `${ranges(clampBy.min)}: the profile is narrower than 4 stitches around; kept at 4 (a closed tube).` });
 
   // --- units, stagger, direction
+  const marks = resolveLoopMarks(opts.loops, counts.length);
   const usedCorners = new Set<number>();
+  const proposals: (RevolveResult['loopProposals'][number] & { corner: number })[] = [];
   prev = startInfo.kind === 'chain' ? startInfo.count : 0;
   let prevTargetZ = p0.z;
   let dir = Math.sign(pL.z - p0.z) || 1;
@@ -287,17 +332,35 @@ export function revolve(opts: RevolveOptions): RevolveResult {
     if (Math.abs(dzTarget) > 1e-9) dir = Math.sign(dzTarget);
     prevTargetZ = c.target.z;
     let blo = false;
-    if (crisp && kind === 'even') {
+    const mark = marks.byRound.get(i + 1);
+    if (mark) {
+      // a marked round near a corner is that corner's round: no second automatic one
+      const cr = corners.find((co) => !usedCorners.has(co.index) && c.s > co.s && c.s - co.s <= 2.5 * h);
+      if (cr) usedCorners.add(cr.index);
+    } else if (crisp && kind === 'even') {
       const cr = corners.find((co) => !usedCorners.has(co.index) && c.s > co.s && c.s - co.s <= 2.5 * h);
       if (cr) { blo = true; usedCorners.add(cr.index); }
     }
+    if (crisp && !mark && !blo && i > 0) {
+      const cr = corners.find((co) => !usedCorners.has(co.index) && !proposals.some((p) => p.corner === co.index) && c.s > co.s && c.s - co.s <= 2.5 * h);
+      if (cr) proposals.push({ round: i + 1, angleDeg: Math.round((cr.angle * 180) / Math.PI), change: c.count - prev, corner: cr.index });
+    }
+    const loop: LoopChoice | undefined = mark?.loop ?? (blo ? 'blo' : undefined);
     const text = i === 0
       ? startInfo.kind === 'ring' ? `mr, ${c.count} ${stitch} in ring` : compressUnits(units, stitch, { intoChain: true })
-      : blo ? `${stitch} blo in each st around` : compressUnits(units, stitch);
+      : blo ? `${stitch} blo in each st around` : compressUnits(units, stitch, mark ? { loop: mark.loop } : {});
+    const extra: Partial<RevolveRound> = {};
+    if (mark) {
+      extra.loop = mark.loop; extra.loopUse = mark.use;
+      if (mark.loop === 'blo') extra.blo = true;
+      if (mark.use === 'fold') extra.fold = true;
+      if (mark.use === 'ridge') extra.ridgeFor = mark.for;
+      if (tall.length && i < K) extra.heightFactor = loopH;
+    } else if (blo) { extra.loop = loop; extra.loopUse = 'corner'; extra.fold = true; }
     rounds.push({
       n: i + 1, count: c.count, prev, change: i === 0 ? c.count : c.count - prev, kind, s: c.s, target: c.target, exact: c.exact,
       realised: { r: 0, z: 0 }, error: 0, distance: 0, units, text, blo: blo || undefined,
-      clamped: c.clamped, offset, dir,
+      clamped: c.clamped, offset, dir, ...extra,
     });
     prev = c.count;
   }
@@ -305,7 +368,8 @@ export function revolve(opts: RevolveOptions): RevolveResult {
   const realised = realiseCounts({
     counts: rounds.map((r) => r.count), w, h, closedStart, closedEnd,
     startRadius: startInfo.kind === 'chain' ? (startInfo.count * w) / TAU : 0, z0: p0.z,
-    dirs: rounds.map((r) => r.dir), folds: rounds.map((r) => !!r.blo),
+    dirs: rounds.map((r) => r.dir), folds: rounds.map((r) => !!r.fold),
+    ...(tall.length ? { heights: rounds.map((r) => r.heightFactor ?? 1) } : {}),
     endDir: Math.sign(pL.z - prevTargetZ) || dir,
   });
   rounds.forEach((r, i) => {
@@ -316,9 +380,33 @@ export function revolve(opts: RevolveOptions): RevolveResult {
   if (crisp) {
     const missed = corners.filter((co) => !usedCorners.has(co.index));
     if (missed.length) warnings.push({ severity: 'info', code: 'corner', message: `${missed.length === 1 ? 'A sharp corner falls' : `${missed.length} sharp corners fall`} on rounds that change count, so no back-loop round was added there; the corner will be rounded.` });
-    const bl = rounds.filter((r) => r.blo).map((r) => r.n);
+    const bl = rounds.filter((r) => r.loopUse === 'corner').map((r) => r.n);
     if (bl.length) warnings.push({ severity: 'info', code: 'corner', rounds: bl, message: `${ranges(bl)}: worked in back loops only, which folds the fabric for a crisp corner.` });
   }
+
+  // --- marked one-loop rounds, in plain words
+  for (const m of marks.ignored) warnings.push({ severity: 'info', code: 'loops', message: m });
+  const ridges: RevolveResult['ridges'] = [];
+  const marked1 = rounds.filter((r) => r.loopUse && r.loopUse !== 'corner');
+  const groups: RevolveRound[][] = [];
+  for (const r of marked1) {
+    const g = groups[groups.length - 1];
+    const q = g?.[g.length - 1];
+    if (q && q.n + 1 === r.n && q.loop === r.loop && q.loopUse === r.loopUse && q.ridgeFor === r.ridgeFor) g.push(r); else groups.push([r]);
+  }
+  for (const g of groups) {
+    const r0 = g[0], rs = g.map((r) => r.n);
+    const where = r0.loop === 'flo' ? 'back loops' : 'front loops', side = r0.loop === 'flo' ? 'inside' : 'outside';
+    if (r0.loopUse === 'ridge') {
+      for (const r of g) ridges.push({ round: r.n, of: r.n - 1, loop: r.loop!, loops: r.prev, for: r.ridgeFor ?? 'a later part' });
+      warnings.push({ severity: 'info', code: 'loops', rounds: rs, message: `${ranges(rs)}: ${loopOnly(r0.loop!)}, so the ${where} of ${g.map((r) => `Rnd ${r.n - 1} (${r.prev})`).join(', ')} stay free on the ${side} — a ridge to crochet ${r0.ridgeFor} into later. Only the ridge is written; the attached part is not generated.` });
+    } else if (r0.loopUse === 'texture') {
+      warnings.push({ severity: 'info', code: 'loops', rounds: rs, message: `${ranges(rs)}: ${loopOnly(r0.loop!)} for texture — a line of free ${where} on the ${side} at every round.` });
+    } else {
+      warnings.push({ severity: 'info', code: 'loops', rounds: rs, message: `${ranges(rs)}: ${loopOnly(r0.loop!)}, which folds the fabric ${r0.loop === 'flo' ? 'towards you' : 'away from you'} along that round (an edge you marked).` });
+    }
+  }
+  if (tall.length && marked1.length) warnings.push({ severity: 'info', code: 'loops', message: `Marked one-loop rounds are taken as ${loopH.toFixed(2)} × the round height. That figure is nominal (your setting), not measured.` });
 
   // --- honest tips: rounds held at the minimum ring where the drawing is narrower
   const tipNote = (held: RevolveRound[], where: 'start' | 'end') => {
@@ -356,7 +444,10 @@ export function revolve(opts: RevolveOptions): RevolveResult {
     : tips.start === 'pointed' && startInfo.count < D - 0.5
       ? `pointed tip — magic ring of ${startInfo.count}${heldStart.length > 1 ? `, held at ${startInfo.count} (the fewest a round takes)` : heldStart.length ? ' (the fewest a ring takes)' : ''}`
       : `${tips.start === 'pointed' ? 'flat start' : 'rounded start'} — magic ring of ${startInfo.count}${startInfo.count === D ? ', like a flat circle' : ''}`;
-  const sections = classifyRounds(rounds, rate, startText, Math.max(1, heldStart.length));
+  const sections = classifyRounds(rounds.map((r) => ({
+    n: r.n, count: r.count, change: r.change, blo: r.fold,
+    ...(r.loop ? { loop: r.loop, loopNote: loopNoteOf(r) } : {}),
+  })), rate, startText, Math.max(1, heldStart.length));
 
   // --- what stuffing will do (closed pieces get stuffed)
   if (closedEnd) {
@@ -367,7 +458,7 @@ export function revolve(opts: RevolveOptions): RevolveResult {
     }
     const cones = ofKind('cone', 'narrowing').filter((x) => x.to - x.from >= 2);
     if (cones.length) warnings.push({ severity: 'info', code: 'stuffing', rounds: cones.map((x) => x.from), message: `${cones.map((x) => roundRange(x.from, x.to)).join(', ')}: stuffing pushes straight cone sides outward a little (they bulge) and rounds the point. Stuff the tip first, firmly, in small pieces.` });
-    if (rounds.some((r) => r.blo)) warnings.push({ severity: 'info', code: 'stuffing', message: 'Stuffing pulls corners round. The back-loop round keeps a visible fold line, but not a sharp edge.' });
+    if (rounds.some((r) => r.fold)) warnings.push({ severity: 'info', code: 'stuffing', message: 'Stuffing pulls corners round. The back-loop round keeps a visible fold line, but not a sharp edge.' });
   }
 
   // --- deviation
@@ -382,6 +473,10 @@ export function revolve(opts: RevolveOptions): RevolveResult {
   // --- text
   const emitRounds: EmitRound[] = rounds.map((r) => ({ count: r.count, text: r.text }));
   if (opts.sectionComments ?? true) for (const sec of sections) emitRounds[sec.from - 1].before = [sec.text];
+  for (const rd of ridges) {
+    emitRounds[rd.round - 1].before = [...(emitRounds[rd.round - 1].before ?? []),
+      `Ridge: worked in ${loopOnly(rd.loop)}; the ${rd.loops} ${rd.loop === 'flo' ? 'back' : 'front'} loops of Rnd ${rd.of} stay free for ${rd.for}.`];
+  }
   if (closedEnd && rounds.length > 2) {
     let t = rounds.length - 1;
     while (t > 0 && rounds[t - 1].count > rounds[t].count) t--; // start of the final decreasing tail
@@ -406,6 +501,10 @@ export function revolve(opts: RevolveOptions): RevolveResult {
   const after = closedEnd
     ? ['Leave a 20 cm tail, weave it through the front loops of the last round and pull tight to close.']
     : ['Weave in the ends.'];
+  for (const rd of ridges) {
+    const lp = rd.loop === 'flo' ? 'back' : 'front';
+    after.push(`${rd.for.charAt(0).toUpperCase()}${rd.for.slice(1)}: join yarn in any free ${lp} loop of Rnd ${rd.of} and work into its ${rd.loops} free ${lp} loops (for example, sc in each free loop around), then shape it as its own piece. Not generated here.`);
+  }
   const { text, roundLine } = emitPattern({
     header, preamble, rounds: emitRounds, after,
     foundation: startInfo.kind === 'chain' ? `ch ${startInfo.count}, join with sl st in first ch` : undefined,
@@ -423,7 +522,17 @@ export function revolve(opts: RevolveOptions): RevolveResult {
     target: sp.pts.map((p) => ({ r: p.r, z: p.z })), realised, totalStitches, yarnMm,
     dims: { heightMm: rb.height, diameterMm: rb.diameter }, targetDims: { heightMm: tb.height, diameterMm: tb.diameter },
     maxDistance, warnings,
+    loopProposals: proposals.filter((p) => !usedCorners.has(p.corner)).map(({ corner: _c, ...p }) => p),
+    ridges,
   };
+}
+
+/** What a one-loop round is for, as a short note for the schedule ("" for folds: they are their own section). */
+function loopNoteOf(r: RevolveRound): string {
+  if (!r.loop || r.fold) return '';
+  const lp = r.loop === 'flo' ? 'back' : 'front';
+  if (r.loopUse === 'ridge') return `${loopOnly(r.loop)}, ${lp} loops of Rnd ${r.n - 1} left free for ${r.ridgeFor ?? 'a later part'}`;
+  return `${loopOnly(r.loop)} (texture)`;
 }
 
 export interface RealiseInput {
@@ -440,6 +549,8 @@ export interface RealiseInput {
   dirs: number[];
   /** Per round: a deliberate fold (back loops only) just below it — not smoothed across. */
   folds?: boolean[];
+  /** Per round: height as a multiple of h (nominal one-loop height); default 1 everywhere. */
+  heights?: number[];
   /** Direction of the closing gather after the last round. */
   endDir?: number;
 }
@@ -484,8 +595,9 @@ export function realiseCounts(i: RealiseInput): { r: number; z: number }[] {
     const near = (j: number) => Math.abs(dr[j] - dr[k]) <= one && i.dirs[j] === i.dirs[k];
     if (!ringRound && k > 0 && !folds[k] && !(k === 1 && i.closedStart) && near(k - 1)) { sum += dr[k - 1]; n++; }
     if (!ringRound && k + 1 < K && !folds[k + 1] && near(k + 1)) { sum += dr[k + 1]; n++; }
-    const d = Math.abs(sum / n) + FLAT_SLACK * h;
-    z += (i.dirs[k] || 1) * Math.sqrt(Math.max(0, h * h - d * d));
+    const hk = i.heights && i.heights[k] !== undefined && i.heights[k] !== 1 ? h * i.heights[k] : h;
+    const d = Math.abs(sum / n) + FLAT_SLACK * hk;
+    z += (i.dirs[k] || 1) * Math.sqrt(Math.max(0, hk * hk - d * d));
     out.push({ r: rho[k], z });
   }
   if (i.closedEnd) {
@@ -501,7 +613,8 @@ export function realiseAt(res: RevolveResult, w: number, h: number): { r: number
   return realiseCounts({
     counts: res.rounds.map((r) => r.count), w, h, closedStart: res.closedStart, closedEnd: res.closedEnd,
     startRadius: res.start.kind === 'chain' ? (res.start.count * w) / TAU : 0, z0: p0?.z ?? 0,
-    dirs: res.rounds.map((r) => r.dir), folds: res.rounds.map((r) => !!r.blo),
+    dirs: res.rounds.map((r) => r.dir), folds: res.rounds.map((r) => !!r.fold),
+    ...(res.rounds.some((r) => r.heightFactor) ? { heights: res.rounds.map((r) => r.heightFactor ?? 1) } : {}),
     endDir: res.realised.length > 1 ? Math.sign(res.realised[res.realised.length - 1].z - res.realised[res.realised.length - 2].z) || res.rounds[res.rounds.length - 1]?.dir || 1 : 1,
   });
 }

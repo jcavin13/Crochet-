@@ -274,8 +274,14 @@ function entryShare(g: Graph, key: string, sh: Map<number, Share>, P: number): S
 export interface Share { lo: number; hi: number }
 export interface Acc { A: number; B: number; R: number }
 
-export function buildOutline(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h: ArrayLike<number>, chainNominal: number, tol: number): Outline | null {
-  const out = buildLayout(g, wEff, w, h, chainNominal, tol);
+/**
+ * Layout rules newer than `buildNetwork`'s `version: 1` (decision 55): round 11's mitred sides laid
+ * mitre to mitre (`evenSides`) and crosswise short-row wedges turned (`wedges`). Omitted: off.
+ */
+export interface OutlineOptions { evenSides?: boolean; wedges?: boolean }
+
+export function buildOutline(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h: ArrayLike<number>, chainNominal: number, tol: number, opts: OutlineOptions = {}): Outline | null {
+  const out = buildLayout(g, wEff, w, h, chainNominal, tol, opts);
   if (out) tchColumns(g, out, w, h);
   return out;
 }
@@ -413,7 +419,7 @@ export function loopFrame(ax: number, ay: number, bx: number, by: number, L: num
   };
 }
 
-function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h: ArrayLike<number>, chainNominal: number, tol: number): Outline | null {
+function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h: ArrayLike<number>, chainNominal: number, tol: number, opts: OutlineOptions): Outline | null {
   const n = g.nodes.length, nR = g.rounds.length;
   const out = emptyOutline(n, nR);
   // course contributions: counting nodes w_X, chains of a chain space of their round chain_nominal·w_ch
@@ -972,7 +978,7 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
       for (const c of held) course.add(c);
     }
     for (const i of span) out.region[i] = 1;
-    mitreRows(g, out, r1, last, rowIds);
+    mitreRows(g, out, r1, last, rowIds, opts, h);
     // body rectangle
     let xL = Infinity, xR = -Infinity;
     for (let i = 0; i < n; i++) if (out.has[i]) { xL = Math.min(xL, out.qx[i] - 0.5 * out.c[i]); xR = Math.max(xR, out.qx[i] + 0.5 * out.c[i]); }
@@ -1532,7 +1538,7 @@ function halfLayout(g: Graph, out: Outline, h: ArrayLike<number>): boolean {
  * corner stands d out along both sides' normals). The strip's two ends (sewn together, not in the
  * graph) stay as they fall. Positions only: the layout's lengths are re-read from them (N8).
  */
-function mitreRows(g: Graph, out: Outline, r1: number, last: number, rowIds: (r: number) => number[]): void {
+function mitreRows(g: Graph, out: Outline, r1: number, last: number, rowIds: (r: number) => number[], opts: OutlineOptions = {}, h?: ArrayLike<number>): void {
   if (last <= r1) return;
   const n = g.nodes.length;
   const place = (i: number) => { const a = g.nodes[i]?.into[0]; return a === undefined ? '' : 'space' in a ? `s${a.space}` : `n${a.node}`; };
@@ -1587,6 +1593,24 @@ function mitreRows(g: Graph, out: Outline, r1: number, last: number, rowIds: (r:
   const C: P2[] = [[ap[0], y0]];
   for (let j = 1; j < K; j++) C.push([C[j - 1][0] + t[j][0] * (ap[j] - ap[j - 1]), C[j - 1][1] + t[j][1] * (ap[j] - ap[j - 1])]);
   const xsOf = (r: number): number[] => { for (let q = Math.min(r, last); q >= r1; q--) if (X.has(q)) return X.get(q)!; return ap; };
+  // (round 11) a side between two corners runs from mitre to mitre: at height d its length is the
+  // inner side's plus 2d (d out along each mitre), which its row's stitches between the two corner
+  // columns span, stretched or eased evenly (round 9 laid them at their straight-row spacing from the
+  // first corner, so each row ended 2d short of the next mitre, or past it, its corner stitches
+  // piled up or torn apart there: Row 1, which has no corner increase yet, left a 2d gap at each)
+  const scaled = opts.evenSides === true;
+  // … and with three corners in the strip (a frame: the fourth is where its two ends are sewn) the two
+  // end runs reach that corner's mitre likewise, from their row's first (last) stitch's outer edge, so
+  // the ends meet on its diagonal instead of falling short of it, the sewn corner left open
+  const lo = new Map<number, number>(), hi = new Map<number, number>();
+  if (scaled && K === 3) for (let i = 0; i < n; i++) {
+    if (!out.has[i] || g.nodes[i].round > last) continue;
+    const r = g.nodes[i].round, c = 0.5 * out.c[i];
+    lo.set(r, Math.min(lo.get(r) ?? Infinity, out.qx[i] - c)); hi.set(r, Math.max(hi.get(r) ?? -Infinity, out.qx[i] + c));
+  }
+  const lo0 = lo.get(0), hi0 = lo.size ? hi.get(0) : undefined;
+  const hRow = new Map<number, number>();
+  if (scaled && h) for (let r = 0; r <= last; r++) { const st = rowIds(r).filter((i) => counts(g, i)); if (st.length) hRow.set(r, npMean(st.map((i) => h[i]))); }
   for (let i = 0; i < n; i++) {
     if (!out.has[i] || g.nodes[i].round > last) continue;
     const xs = xsOf(Math.max(r1, g.nodes[i].round));
@@ -1596,7 +1620,19 @@ function mitreRows(g: Graph, out: Outline, r1: number, last: number, rowIds: (r:
     const j = Math.max(0, k - 1);                     // the corner it is measured from
     const tj = k === 0 ? t[0] : t[k];
     const [n0, n1] = [nrm(j), nrm(j + 1)];
-    const u = x - xs[j];
+    let u = x - xs[j];
+    if (scaled && k >= 1 && k < K && xs[k] - xs[j] > 1e-9) {
+      // the row's course lies at its tops (d), its stitches' widths at their middles (d − h/2): the
+      // run spans the side at mid-height, Δap + 2(d − h/2), and stands h/2 clear of each mitre at its
+      // tops, where the corner chain (on the mitre) bridges the opening
+      const hm = Math.min(Math.max(0, d), process.env.MH === '0' ? 0 : hRow.get(g.nodes[i].round) ?? 0), L = ap[k] - ap[j] + 2 * Math.max(0, d);
+      u = Math.abs(u) < 1e-9 ? 0 : Math.abs(x - xs[k]) < 1e-9 ? L : 0.5 * hm + (u * (L - hm)) / (xs[k] - xs[j]);
+    }
+    else if (lo0 !== undefined && hi0 !== undefined && d > 0) {
+      const r = g.nodes[i].round, a = lo.get(r), b = hi.get(r);
+      if (k === 0 && a !== undefined && xs[0] - a > 1e-9) u *= (ap[0] - lo0 + 2 * d) / (xs[0] - a);
+      if (k === K && b !== undefined && b - xs[K - 1] > 1e-9) u *= (hi0 - ap[K - 1] + 2 * d) / (b - xs[K - 1]);
+    }
     out.qx[i] = C[j][0] + d * (n0[0] + n1[0]) + u * tj[0];
     out.qy[i] = C[j][1] + d * (n0[1] + n1[1]) + u * tj[1];
   }

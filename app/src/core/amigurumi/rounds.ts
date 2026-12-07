@@ -95,14 +95,14 @@ export function unitName(u: Unit, stitch: AmiStitch): string {
   if (u === 'inc') return stitch === 'sc' ? 'inc' : `${stitch} inc`;
   return stitch === 'sc' ? 'dec' : `${stitch}2tog`;
 }
-function runText(u: Unit, n: number, stitch: AmiStitch, intoChain = false): string {
+function runText(u: Unit, n: number, stitch: AmiStitch, intoChain = false, loop?: 'blo' | 'flo'): string {
   if (intoChain) {
     // round 1 worked into the foundation chain: every chain is addressed explicitly
     if (u === 'st') return n === 1 ? `${stitch} in next ch` : `${stitch} in next ${n} ch`;
     if (u === 'inc') return n === 1 ? `2 ${stitch} in next ch` : `2 ${stitch} in each of next ${n} ch`;
     return `${stitch}2tog over next 2 ch${n > 1 ? ` x${n}` : ''}`;
   }
-  const name = unitName(u, stitch);
+  const name = loop ? `${unitName(u, stitch)} ${loop}` : unitName(u, stitch);
   if (n === 1) return name;
   return u === 'st' ? `${n} ${name}` : `${name} x${n}`;
 }
@@ -123,11 +123,13 @@ const MAX_PERIOD = 96;
  * repeats where a block recurs (no nesting, per the notation). Dynamic programming over
  * positions; cost = number of items (a repeat costs its block's items + 1).
  */
-export function compressUnits(units: Unit[], stitch: AmiStitch, opts: { intoChain?: boolean } = {}): string {
+export function compressUnits(units: Unit[], stitch: AmiStitch, opts: { intoChain?: boolean; loop?: 'blo' | 'flo' } = {}): string {
   const m = units.length;
   const ic = !!opts.intoChain;
+  // one loop only (notation 3.1: `sc blo`, `inc blo`, `hdc2tog flo`); never into a chain
+  const lp = ic ? undefined : opts.loop;
   if (m === 0) return '';
-  if (units.every((u) => u === 'st')) return ic ? `${stitch} in each ch around` : `${stitch} in each st around`;
+  if (units.every((u) => u === 'st')) return ic ? `${stitch} in each ch around` : lp ? `${stitch} ${lp} in each st around` : `${stitch} in each st around`;
   // longest common extension of suffixes i and j (j > i), only for j - i <= MAX_PERIOD
   const P = Math.min(MAX_PERIOD, Math.floor(m / 2));
   const lce: Int32Array[] = Array.from({ length: P + 1 }, () => new Int32Array(m + 1));
@@ -168,9 +170,9 @@ export function compressUnits(units: Unit[], stitch: AmiStitch, opts: { intoChai
   const items: string[] = [];
   for (let i = 0; i < m;) {
     const ch = choice[i];
-    if (ch.kind === 'run') { items.push(runText(units[i], ch.len, stitch, ic)); i += ch.len; }
+    if (ch.kind === 'run') { items.push(runText(units[i], ch.len, stitch, ic, lp)); i += ch.len; }
     else {
-      const block = runsOf(units, i, i + ch.p).map(([u, n]) => runText(u, n, stitch, ic)).join(', ');
+      const block = runsOf(units, i, i + ch.p).map(([u, n]) => runText(u, n, stitch, ic, lp)).join(', ');
       items.push(`*${block}* x${ch.n}`);
       i += ch.p * ch.n;
     }
