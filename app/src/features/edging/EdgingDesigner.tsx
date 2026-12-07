@@ -213,7 +213,7 @@ export function EdgingDesigner({ state, setState }: { state: EdgingUiState; setS
               label="Kind" value={spec.kind} onChange={(kind) => build({ kind, ...(kind === 'edging' && !spec.edge ? { edge: { kind: 'scallops' } } : {}), ...(kind === 'insertion' && spec.length.mode === 'frame' ? { length: { mode: 'repeats', repeats: result.stats.repeats || 8 } } : {}) })}
               options={[{ value: 'edging', label: 'Edging' }, { value: 'insertion', label: 'Insertion' }]}
             />
-            <p className="small muted">{spec.kind === 'edging' ? 'One straight side to sew on, one decorated free side.' : 'Straight on both sides, to set between two pieces of fabric; the body rows are worked again in reverse.'}</p>
+            <p className="small muted">{spec.kind === 'edging' ? 'One straight side to sew on, one decorated free side.' : spec.crosswise ? 'Straight on both sides, to set between two pieces of fabric; worked across, both sides are row ends.' : 'Straight on both sides, to set between two pieces of fabric; the body rows are worked again in reverse.'}</p>
             {(
               <SegmentedControl<'length' | 'cross'>
                 label="Worked" value={spec.crosswise ? 'cross' : 'length'}

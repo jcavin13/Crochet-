@@ -67,10 +67,11 @@ describe('recipes under engine 4', () => {
   }
 
   it('graded rings declares rotation only (its graded points lean) and analyses as declared', () => {
+    // the four-part hub is worked eight-fold from Rnd 2: declared C8, and the stitches are C8
     const r = recipe('graded-rings');
     const { declared, s } = analysed(r);
-    expect(declared).toBe('C4');
-    expect(s.order % 4).toBe(0);
+    expect(declared).toBe('C8');
+    expect(s.group).toBe('C8');
     expect(s.intended?.status).toBe('as declared');
   }, 300_000);
 

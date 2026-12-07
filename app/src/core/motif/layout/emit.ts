@@ -132,6 +132,21 @@ export function sideMap(s: Slot, orientation: 1 | -1 = 1): SideMap {
     : { kind: 'half', n: m, rot: r1(rot), core: (k) => (((k - k0) % m) + m) % m + 1, poly: (j) => (((k0 + (j - 1)) % m) + m) % m, cw: true };
 }
 
+/**
+ * Joins at picots or loops only (hook): when on, a motif whose last round is a picot edge (or picot
+ * scallops) joins as you go at its picots, one with a loop fringe or lace arches at its loops, when
+ * every neighbour it joins has the same kind of edge. Off until the notation's `at picots` /
+ * `at loops` (spec/project.md 4) is in; the wording is the notation's, not this emitter's.
+ */
+export const JOIN_AT = { enabled: false };
+export function joinUnitOf(d: Pick<MotifDesign, 'rounds'> | undefined): 'picots' | 'loops' | undefined {
+  const last = d?.rounds?.[d.rounds.length - 1];
+  if (!last) return undefined;
+  if (last.kind === 'edge-picot' || last.kind === 'edge-scallop') return 'picots';
+  if (last.kind === 'edge-fringe' || last.kind === 'lace') return 'loops';
+  return undefined;
+}
+
 /** Touch point (1…12) of a circle towards direction `deg` (atan2, y down), or undefined between points. */
 export function touchPoint(deg: number, rot = 0): number | undefined {
   const k = (90 + rot - deg) / 30;
@@ -472,7 +487,11 @@ export function emitProject(plan: LayoutPlan, opts: EmitOptions = {}): EmitResul
     if (m) parts.push(`colours ${Object.entries(m).map(([k, v]) => `${k}=${v}`).join(' ')}`);
     const js = (makeJoins.get(s) ?? []).sort((x, y) => x.sa - y.sa);
     if (js.length) {
-      parts.push(`joining ${js.map((j) => `${sideWord(j)} of ${names[j.b]}`).join(' and ')}`);
+      // hook for joins at picots / loops only (spec/project.md 4, `joining … at picots`, being added by
+      // the notation owner): off until that syntax lands, so every emitted project is as before
+      const at = JOIN_AT.enabled ? joinUnitOf(designOf(s)) : undefined;
+      const atWords = at && js.every((j) => !j.point && joinUnitOf(designOf(j.b)) === at) ? ` at ${at}` : '';
+      parts.push(`joining ${js.map((j) => `${sideWord(j)} of ${names[j.b]}`).join(' and ')}${atWords}`);
       for (const j of js) {
         if (!j.point) ownSides[s].push(j.sa);
         joins.push({ contact: j.ci, a: j.a, b: j.b, sideA: j.sa, sideB: j.sb, kind: j.point ? 'point' : 'jayg', method: 'as you go' });

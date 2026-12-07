@@ -99,7 +99,12 @@ const wedgestar: Motif = {
             const ops: Op[] = [];
             // (the anchors between the loops go unsaid: `ch 18, sk next 4 ch-3 sps`)
             ops.push({ k: 'into', place: { to: 'sp', len: (prev[f] as { len: number }).len }, items: [st(P('sc'), q)] }, { k: 'ch', n: c });
-            for (const e of prev.slice(f + 1)) if (e.kind === 'sp') ops.push({ k: 'skipSp', len: e.len });
+            for (const e of prev.slice(f + 1)) {
+              if (e.kind !== 'sp') continue;
+              const last = ops[ops.length - 1];
+              if (last.k === 'skipSp' && last.len === e.len) last.n = (last.n ?? 1) + 1;
+              else ops.push({ k: 'skipSp', len: e.len });
+            }
             out.push({ params: { q, c }, ops, cost: 0.02 * Math.abs(q - 3) + 0.02 * Math.abs(c - across) + 0.02 });
           }
         }

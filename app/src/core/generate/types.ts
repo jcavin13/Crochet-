@@ -75,7 +75,7 @@ export type Op =
   | { k: 'ch'; n: number }
   | { k: 'picot'; n: number }
   | { k: 'skipSt'; n: number; rnd?: number }
-  | { k: 'skipSp'; len: number; rnd?: number }
+  | { k: 'skipSp'; len: number; rnd?: number; /** spaces passed (default 1): `sk next 4 ch-3 sps` */ n?: number }
   /** `sk next 2 picots` (a round worked into picots, notation 3.13). */
   | { k: 'skipPicot'; n: number; rnd?: number }
   /**

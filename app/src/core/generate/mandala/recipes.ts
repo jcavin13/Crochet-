@@ -141,12 +141,14 @@ export const DOILY_RECIPES: (Preset & { recipe: Recipe })[] = [
       D('stations', { kind: 'pc7', sat: 0 }), D('picotloops'),
     ],
   }),
-  doily('graded-rings', 'Graded rings', 'After Teneriffe Lace (1904). A four-part hub, then open and solid rings alternating, the open ones narrowing outward: spokes, a trellis, a narrower trellis, loops, and small points at the edge — counts 4 → 8 → 16 → 32. Rotation only, by design: each graded point is worked back along its chain from the hook, so the points all lean one way.', { n: 13, fit: 'as written' }, {
-    symmetry: 4, mirror: false, title: 'Graded rings',
+  doily('graded-rings', 'Graded rings', 'After Teneriffe Lace (1904). A four-part hub, then open and solid rings alternating, the open ones narrowing outward: spokes, a trellis, a narrower trellis, loops, and small points at the edge — counts 8 → 16 → 32 (the four-part hub worked eight-fold). Rotation only, by design: each graded point is worked back along its chain from the hook, so the points all lean one way.', { n: 13, fit: 'as written' }, {
+    // declared C8: the four-part hub is worked eight-fold from Rnd 2 on (the symmetry check reads C8),
+    // so the design is planned on 8 repeats from the centre (the same stitches as 4 re-cut to 8)
+    symmetry: 8, mirror: false, title: 'Graded rings',
     rounds: [
       // ch-5 bars on the rays (from ch 7 they pull the centre out, blocking check) and an hdc band
       // after the narrower trellis (an sc band there is too short to block flat)
-      D('hub', { form: 'parts' }), D('solid', { st: 'dc' }), D('rays', { rounds: 3, ch: 5 }, { regroup: 8 }), D('solid', { st: 'dc' }), D('trellis', { rounds: 2 }),
+      D('hub', { form: 'parts' }), D('solid', { st: 'dc' }), D('rays', { rounds: 3, ch: 5 }), D('solid', { st: 'dc' }), D('trellis', { rounds: 2 }),
       D('solid', { st: 'dc' }), D('trellis', { rounds: 2 }), D('solid', { st: 'hdc' }), D('mesh'), D('gradpoints'),
     ],
   }),

@@ -183,7 +183,7 @@ export function buildModel(ops: Op[], reps: number, hist: readonly (MirrorModel 
           for (let i = 0; i < o.n; i++) if (next(q, 'st') === null) fail = true;
           break;
         }
-        case 'skipSp': if (next(o.rnd ?? q0, 'sp', o.len) === null) fail = true; break;
+        case 'skipSp': for (let k = 0; k < (o.n ?? 1); k++) if (next(o.rnd ?? q0, 'sp', o.len) === null) fail = true; break;
         case 'tog': {
           const legs: Raw['legs'] = [];
           for (let i = 0; i < o.legs; i++) {

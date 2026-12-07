@@ -2,7 +2,66 @@
 
 Status: **first version built** 2026-12-09 (issue N5): `app/src/core/edging/`, `app/src/features/edging/`
 (route `#/edging`, nav entry "Edgings"); **round 2** 2026-12-10 (corpus vocabulary, mitred frames,
-crosswise edgings). The original proposal (2026-12-06) follows the "As built" sections.
+crosswise edgings); **round 3** 2026-12-11 (knot and roll stitches, fitted arch heading, crosswise shapes,
+insertion and corners). The original proposal (2026-12-06) follows the "As built" sections.
+
+## Round 3 (2026-12-11)
+
+**Frame charts.** The chart and the 3D view now show a small frame of 3 × 2 repeats a side (it was 2 × 1),
+so the sides outweigh the corners; the chart draws it mitred (the chart's `layout.mitre`), and the caption
+says so ("each row turned at the four mitred corners"). At 390 px every frame preset stays legible.
+
+**Knot-stitch and roll-stitch edges** (notation §3.15; `docs/round_catalogue.md` #30 knot-stitch scallops,
+#11 roll-stitch clusters; generated from parameters):
+
+| element | kind | period | arithmetic |
+|---|---|---|---|
+| Knot-stitch scallops (`knot-loops`) | edge | 4, 6, 8 | sc, `2 knot sts (m mm)`, sk p−1, sc; m = round(0.65·(p−1)·stitch width), whole mm (the notation takes integer mm). Knots are not stitches: the count is the sc only. Row check: a knot's course is its drawn length, so the two knots are ≈ 30 % longer than the gap and droop (a scallop edge, flat). |
+| Roll-stitch fans (`roll-fans`) | edge | 4, 6, 8 (wraps 10 by default) | sk, `n roll sts (w wraps)` in one st, sk, sc; n = max(1, round((1.25p − 1)/max(1, w/5))): more wraps, fewer rolls. A roll counts as a stitch; the row check takes a roll as max(1, w/5) sc wide (an inference from #11's proportions, not a measurement). |
+
+Both are in "Surprise me" version 3 and in the presets (knot loops on shell-and-V, roll fans on V-stitches).
+
+**The arch heading fitted to the rows above.** The arch heading had period 4 (sc, ch 3, sk 3), so a layer
+with repeat 5 (shell-and-V lace) or 3 clashed and was only reported. The solver now tries the arch periods
+[4, 5, 3] (ch-3, ch-4, ch-2 arches) and takes the first that fits without a clash, preferring the ch-3 arch;
+the text writes `ch L, sk next L ch` with L = period − 1, the Row 1 explanation and a note say which arch was
+used and why (`stats.headingPeriod`). An insertion closing with chain arches closes with arches of the same
+size. The frozen behaviour is kept for Surprise me versions 1 and 2 (`fixedHeading`): their texts are
+byte-identical (pinned).
+
+**Crosswise: shapes, insertion, corners** (`crosswise.ts`).
+- Shapes (`crosswise.shape`): *fan* (as before; text unchanged), *graduated point* (sc, hdc, F−4 dc, hdc, sc
+  in the loop), *picot point* (sc, hdc, dc…, tr, ch-3 picot, tr, …, sc in the loop), *shell* (no loop: `ch 3,
+  F dc in next st` into the band's end stitch, the next row leaves it), *two-row fan* (the fan in the loop,
+  then the band and `ch 1, (dc, ch 1) in each st across` round it, then `sl st in next F sts, ch 3 (counts as
+  dc)` back over it and the band: a deeper scallop every four rows). Each is checked against a half circle
+  over its rows (the two-row fan's second row against 2πh).
+- Insertion: "Worked: Crosswise" is offered for insertions; whole rows across the band, no loop, no short
+  rows, both long sides row ends; the last row is the row-end heading along one side, the other side is sewn
+  through its row ends.
+- Corners (length mode "Frame", loop shapes on a dc band): whole shapes on each side; each corner is m pairs
+  of short rows over the outer W − s stitches (`dc in next W−s sts, leave rem sts unworked`), the inner s held
+  at the pivot and picked up by the next full row. The wedge opens the outer edge by θ = 2·m·h / ((W − s)·w);
+  (s, m) is chosen closest to 90° and the corner row is checked like any row (flat within ±25 %; every dc band
+  from 3 to 12 is). The row-end heading passes each corner's rows (`sk next 2 row ends`), and the ends meet at
+  the fourth corner. The chart shows a straight swatch of four repeats; the caption gives the sides.
+
+**Rings in the last row only.** Rings are offered only as the last row of an edge. A row worked after a ring
+row would read `each st across`, and the notation owner is deciding how that phrase treats the ring's cover
+stitches (`docs/corpus_batch7.md`, "Stitches covering a ring made mid-row"; `spec/notation.md` §3.4). This
+designer does not work around it: once the rule is settled, a ring layer can be followed by an ordinary row.
+
+**Surprise me version 3** adds the knot and roll edges and the fitted arch heading (`RANDOM_LATEST = 3`, header
+"surprise v3"); versions 1 and 2 still draw by number and are byte-identical (pinned hashes).
+
+**Presets** (+4, 30 in all): knot loops on shell-and-V with a ch-4 arch heading, roll-stitch fans, crosswise
+V insertion, crosswise points frame. The other crosswise shapes are one click from a crosswise preset.
+
+**Left**: batch 7 #9 (V points that grow while the sc valleys shrink, ch-5 loops re-spanned over them) does
+not keep the column model — each row changes its own width — and needs a multi-row edge whose rows work into
+loops rather than columns; the knot-stitch net (two rows of knots) and roll stitches in body rows (a roll's
+width depends on its wraps, which would break the solver's columns) are likewise left. Crosswise corners are
+turned only for loop shapes on a dc band; shells, two-row fans, mesh and V bands go round a frame eased.
 
 ## Round 2 (2026-12-10)
 
@@ -47,7 +106,7 @@ are sewn together. A row whose centre is d from Row 1's needs 8·d more length (
 chosen by the running total, a_j = round(d_j / stitch width) − Σ earlier a (≈ 1 a row for sc, 2 for dc). The
 row check compares each row with Row 1 + 8·d: every preset and every layer × heading on a small frame is
 flat. A square is written `[side, corner] x3, side`. The chart and the 3D view show a small frame
-(2 × 1 repeats a side) drawn straight, the corners as wedges.
+(2 × 1 repeats a side; 3 × 2 and mitred since round 3).
 
 **Crosswise edgings** (`crosswise.ts`, "Worked: Crosswise"). Feasible with notation 3.15: Row 1 a short
 band on a foundation chain (dc, open mesh or V-stitch, any lengthwise layer over the band's columns); even

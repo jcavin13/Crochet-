@@ -343,7 +343,7 @@ deferred); "blocked" = needs something v0.1 cannot say.
 | | No. 4 Fringe rosettes (No. 5) | blocked V7: worked round "a winding" of 20 turns of thread |
 | Priscilla C&D 1915 | Figure 93, square medallions | transcribed (one row of 6) as a project: `projects/vintage-priscilla-square-medallion-strip.cro`; 2-D joining blocked J4; outer rounds blocked J4 |
 | | Figure 88 assembly (7 medallions) | blocked J3, V7: medallions joined along the loops between two rays only (a part of a side), round a linen centre |
-| | Figure 36 (7 wheels round a centre) | blocked V8: "joined in a ring ... 2 picots of one wheel to 2 picots on the next" |
+| | Figure 36 (7 wheels round a centre) | blocked V8: "joined in a ring ... 2 picots of one wheel to 2 picots on the next"; picot-to-picot joins are writable since 2026-12-07 (`joining picot a to picot b of P`), still not transcribed: the wheels are "made as in Fig. 97" and the text runs on past the part read in the notation round (next candidate) |
 | | Figure 6 Hexagon table mat | skipped V6: "Repeat" without a count, turned rib rounds "widening at the corners as usual" |
 | | Figure 16 | skipped: a border worked back and forth (rows) |
 | | Figures 17, 18 | blocked V7 (linen centre), V6 ("widening occasionally if necessary") |

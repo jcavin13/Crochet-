@@ -456,3 +456,17 @@ throughout)` / `(… throughout)`; `puff st`, `slip st`, `N-dc bobble`, `magic l
 83. **Hash proof** (2026-12-06): 487 texts (every tracked `.cro`, every preset, 30 seeds per
     designer, frozen before the change), 1108 hashes (compile graph + diagnostics, US/UK print, and
     `toNotation2` for files): identical before and after.
+84. **Joining at picots / loops** (spec/project.md 4, 2026-12-07): `joining side a to side b of P at
+    picots | at loops`, `joining picot a to picot b of P`, `loop a to loop b`. Parser
+    (notation/project.ts) adds `at` to the piece-name stop words; `Side.picots` (project/sides.ts,
+    rounds only: a picot belongs to the side of the target before it); `facingWithPicots` is the
+    list `along` walks, so `Nth picot of it` works in explicit joins. A joined ch-k picot is
+    compiled as a ch-(k−1) picot plus the join slip stitch right after it (`JoinPlan.picots`,
+    `joinAt: "chain"`); `pieceGraph` drops that slip stitch and gives the picot its chain back.
+    Circles record the nearest touch points (`point` / `toPoint`) for the placement solver.
+85. **Ring covers** (notation.md 3.4, 2026-12-07): `isRingCover` (graph/targets.ts) keeps stitches
+    whose every leg is in a `mid` ring of their own round out of later rounds' target lists;
+    `Nth st of next ring` reuses the `picotOf` place with unit `st` (rings only). Hash proof: the
+    same 1108 texts as item 83 compile to identical hashes after both changes (one fixture,
+    `granny_octagon`, differs from the item-83 run because another owner changed flatness corner
+    detection, not because of these changes).

@@ -180,7 +180,7 @@ class Writer {
       case 'ch': return `ch ${o.n}`;
       case 'picot': return o.n === 3 ? 'picot' : `ch-${o.n} picot`;
       case 'skipSt': return o.rnd === undefined ? `${this.sk()} ${o.n} st${o.n === 1 ? '' : 's'}` : `${this.sk()} next ${o.n === 1 ? 'st' : `${o.n} sts`}${roundRef(o.rnd)}`;
-      case 'skipSp': return `${this.sk()} next ch-${o.len} sp${roundRef(o.rnd)}`;
+      case 'skipSp': return (o.n ?? 1) > 1 ? `${this.sk()} next ${o.n} ch-${o.len} sps${roundRef(o.rnd)}` : `${this.sk()} next ch-${o.len} sp${roundRef(o.rnd)}`;
       case 'skipPicot': return `${this.sk()} next ${o.n === 1 ? 'picot' : `${o.n} picots`}${roundRef(o.rnd)}`;
       case 'other': return `${this.hookName(o.s)} in other side of next ${o.count === 1 ? 'ch' : `${o.count} ch`}${roundRef(o.rnd)}`;
       case 'slip':
@@ -393,7 +393,7 @@ export function writeRound(opts: {
     while (i < unit.length && (unit[i].k === 'skipSt' || unit[i].k === 'skipSp')) i++;
     if (i > 0 && i < unit.length && unit[i].k === 'into' && (unit[i] as { place: Place }).place.to === 'sp') {
       const lead = unit.splice(0, i);
-      for (const o of lead) if (o.k === 'skipSp') travelSp.push(`${terms === 'UK' ? 'ss' : 'sl st'} in next ch-${o.len} sp`);
+      for (const o of lead) if (o.k === 'skipSp') for (let k = 0; k < (o.n ?? 1); k++) travelSp.push(`${terms === 'UK' ? 'ss' : 'sl st'} in next ch-${o.len} sp`);
       unit.push(...lead);
       moved = lead.length;
     }

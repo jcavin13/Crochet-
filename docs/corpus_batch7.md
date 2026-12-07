@@ -165,3 +165,47 @@ example the cosy's `(sc, ch 5, sc)` in every stitch and the fringe wheel's 24 sc
 `docs/flatness_recalibration.md` (F-table) already reads them as a ground-truth confound or as lag
 pairs. The finding is about the flatness rule, not about the transcriptions, so nothing was
 changed and all six remain flagged until the flatness owner changes the rule.
+
+## Notation round after batch 7 (2026-12-07)
+
+### What was added
+
+- **Joining at picots or loops only.** Two forms:
+  - `joining side a to side b of P at picots` (or `at loops`) for polygons;
+  - `joining picot a to picot b of P` (or `loop a to loop b`) for circles and flowers.
+
+  A joined picot is worked as "ch 1, sl st in the neighbour's picot, ch 1, close". The rules are
+  in `spec/project.md` §4. The fixtures are `spec/fixtures/extra/projects/project_picot_*.cro`.
+  Instructions for the motif designer are in `docs/notation_for_motif_and_edging.md`.
+- **Stitches covering a ring made mid-row.** They still count in their own row, but a later
+  row's `each st across` passes over them. They can be worked into by name, as in
+  `5th st of next ring`. The rules are in `spec/notation.md` §3.4. The fixture is
+  `spec/fixtures/extra/n9/ring_row_edging.cro`.
+
+### Design notes only
+
+Two forms have design notes in `data/corpus/NOTATION_FEEDBACK.md` but are not implemented:
+
+- the star stitch;
+- short rows inside a round (separately finished pineapple tips).
+
+### Effect on the skipped pieces
+
+I re-read the pieces skipped in batch 7 and the ledger entries that involve picot joins or rings
+made mid-row. None of them became faithful with these additions:
+
+- **Rundall Fig. 33 (daisies).** The daisies join mid-petal, at the centre of a ch 9, not at a
+  picot. Their base place and the petal count are also unstated.
+- **Clark Buttons No. 5.** The rings are fastened to one another with no stated place.
+- **White 1888 pineapple lace.** The scallops are joined mid-loop with no stated place.
+- **Priscilla C&D Fig. 36 (seven wheels joined picot to picot).** The picot joins can now be
+  written. However, the wheels are "made as in Fig. 97", and the instructions continue in a part
+  of the page I did not finish reading in this round. It is the first candidate for the next
+  batch.
+- **Fig. 88 (medallions joined at the loops between two rays).** Loop joins can now be written,
+  but the medallions are set round a linen centre, so the piece stays out (V7).
+
+No row-based piece in the corpus works across a row of rings made mid-row, so the ring-cover
+rule unlocks nothing yet. The edging designer needed it.
+
+The corpus count is unchanged at 56 vintage files: 54 single pieces and 2 projects.
