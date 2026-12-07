@@ -145,8 +145,8 @@ export function randomMandala(seed: number, c: MandalaConstraints = {}, opts: Sa
   // version 3: draws set aside unsearched (their first plan missed more than HOPELESS rounds)
   const later: { spec: MandalaSpec; q: number }[] = [];
   for (let attempt = 0; attempt < (opts.raw ? 1 : v3 ? 3 : 4); attempt++) {
-    // version 3: no further draw once this sample has cost SAMPLE_PLANS plans ("Surprise me" on a phone)
-    if (v3 && best && plansMade() - start >= SAMPLE_PLANS) break;
+    // version 3: no further draw for size alone once a flat draw is in hand and this sample has cost SAMPLE_PLANS plans ("Surprise me" on a phone)
+    if (v3 && best && best.bad === 0 && plansMade() - start >= SAMPLE_PLANS) break;
     const { spec, plan, quick }: { spec: MandalaSpec; plan: Plan; quick?: boolean } = v3 ? sampleV3(rnd, seed, c, params) : v2 ? sampleZones(rnd, seed, c, params) : sampleOnce(rnd, seed, c, params);
     const bad = misses(plan);
     if (quick) { later.push({ spec, q: bad }); if (!best) best = { spec, bad, miss: Infinity }; continue; }

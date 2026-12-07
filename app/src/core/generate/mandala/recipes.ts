@@ -118,9 +118,11 @@ export const DOILY_RECIPES: (Preset & { recipe: Recipe })[] = [
     symmetry: 10, mirror: false, title: 'Ten to fifteen',
     rounds: [
       D('hub', { form: 'disc' }), D('tatring', { per: 1, alt: 0 }), D('mesh'), D('solid', { st: 'sc' }), D('solid', { st: 'sc' }, { regroup: 15 }),
-      D('tatring', { per: 1, alt: 0 }), D('mesh'), D('solid', { st: 'sc' }), D('petalring', { form: 'trilobe', alt: 'none', per: 1 }),
-      // ch-5 rings: ch-8 rings covered with 11 sc, two to a leaf, crowd the round and fold (blocking check)
-      D('tatring', { per: 2, alt: 0, ring: 5, arc: 3 }), D('picotloops'),
+      // the fifteen: ch-6 rings with ch-4 arcs (ch-8 rings covered with 11 sc every 4 sts cross each
+      // other and fold, blocking check)
+      D('tatring', { per: 1, alt: 0, ring: 6, arc: 4 }), D('mesh'), D('solid', { st: 'sc' }), D('petalring', { form: 'trilobe', alt: 'none', per: 1 }),
+      // the thirty: ch-5 rings, two to a leaf, with ch-4 arcs (ch-3 arcs crowd the round and fold)
+      D('tatring', { per: 2, alt: 0, ring: 5, arc: 4 }), D('picotloops'),
     ],
   }),
   doily('annulus', 'Annulus on a plain centre', 'After Teneriffe Lace (1904). A large plain centre, a beading, a dotted trellis, a solid band, clover leaves alternating with small rings, and a picot edge. Adapted: the lattice of overlapping loops is rendered as the dotted trellis. Rotation only: no mirror line runs through every round (the symmetry check reads it as rotation only), so it declares C rather than D.', { n: 9, fit: 'adapted' }, {

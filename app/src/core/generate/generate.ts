@@ -221,8 +221,8 @@ export interface PlanOptions {
 const PLAN_CACHE = new WeakMap<ParamSet, Map<string, { plan: Plan; plans: number }>>();
 const PLAN_CACHE_SIZE = 6;
 /** Engine 5: the most extra plans one search may make (the backtracking), and its rotation-only fallback. */
-const PLAN_BUDGET = 12;
-const PLAN_BUDGET_PLAIN = 6;
+const PLAN_BUDGET = 20;
+const PLAN_BUDGET_PLAIN = 10;
 /**
  * Plans made so far (a cached plan counts the plans it once took, so the count, and every sampler
  * decision made on it, does not depend on what was planned before). The version 5 samplers stop

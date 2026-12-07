@@ -289,8 +289,8 @@ export function randomSpec(seed: number, constraints: RandomConstraints = {}, op
   // version 5: draws set aside unsearched (their first plan missed more than HOPELESS rounds)
   const later: { spec: DoilySpec; q: number }[] = [];
   for (let attempt = 0; attempt < (opts.raw ? 1 : v5 ? 4 : v4 ? 6 : 24); attempt++) {
-    // version 5: no further draw once this sample has cost SAMPLE_PLANS plans ("Surprise me" on a phone)
-    if (v5 && best && plansMade() - start >= SAMPLE_PLANS) break;
+    // version 5: no further draw for size alone once a flat draw is in hand and this sample has cost SAMPLE_PLANS plans ("Surprise me" on a phone)
+    if (v5 && best && best.bad === 0 && plansMade() - start >= SAMPLE_PLANS) break;
     const spec = v5 ? sampleV5(rnd, constraints) : v4 ? sampleZones(rnd, constraints) : sampleOnce(rnd, constraints);
     spec.seed = seed;
     if (opts.raw) return spec;
