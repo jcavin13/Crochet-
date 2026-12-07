@@ -1173,6 +1173,9 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
           if (list.length < 3) return;
           const k0 = keyOf(items[list[0]].rep);
           if (!k0) return;
+          // (not a fan into a loop at the row's end — a crosswise edging's fan stands over its loop)
+          const a0 = graph.nodes[items[list[0]].rep].into[0];
+          if (a0 && 'space' in a0 && spaceSt[a0.space].length >= 3 && spaceSt[a0.space].length > graph.spaces[a0.space].chains.length + 1) return;
           let m = 1;
           while (m < list.length && keyOf(items[list[m]].rep) === k0) m++;
           if (m < 2 || m === list.length) return;
@@ -1182,7 +1185,8 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         straighten(stIdx, 1);
         straighten([...stIdx].reverse(), -1);
         // and the edges hold: what the row adds inside (fans) spreads inwards, not off the edge
-        if (stIdx.length >= 3) { items[stIdx[0]].w = 25; items[stIdx[stIdx.length - 1]].w = 25; }
+        const fanEnd = (i: number) => { const a = graph.nodes[items[i].rep].into[0]; return !!a && 'space' in a && spaceSt[a.space].length >= 3 && spaceSt[a.space].length > graph.spaces[a.space].chains.length + 1; };
+        if (stIdx.length >= 3) for (const i of [stIdx[0], stIdx[stIdx.length - 1]]) if (!fanEnd(i)) items[i].w = 25;
       }
       if (OF && OF.corners >= 3) {
         // corner groups fan round their corner: centred on the corner's bisector
@@ -1371,7 +1375,12 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       const keyOf = (it: Item) => {
         if (it.kind !== 'st') return '';
         const nd = graph.nodes[it.rep], a = nd.into[0];
-        return nd.into.length === 1 && a && 'node' in a ? 'n' + a.node : '';
+        // (a fan into a chain space — "5 dc in next ch-3 sp", "7 dc in next ch-5 sp" — is a group too:
+        // more stitches than the space has chains, so they stand closer and fan over it)
+        if (nd.into.length !== 1 || !a) return '';
+        if ('node' in a) return 'n' + a.node;
+        const m = spaceSt[a.space]?.length ?? 0;
+        return m >= 3 && m > graph.spaces[a.space].chains.length + 1 ? 's' + a.space : '';
       };
       // (a loop of chains between two stitches worked into the same stitch — the fringe's "(sc, ch 8,
       // sc) in next st" — belongs to that group: it stands up off the row, not along it)
@@ -1575,7 +1584,13 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         if (xs.length >= 2) {
           // (a V-stitch: from the middle of the space, its legs together — spread along the space
           // they crossed over, an X)
-          pts[0].x = sideBySide(a0.space) ? Math.min(Math.max(...xs) + 0.35, Math.max(Math.min(...xs) - 0.35, F.pos(s, 0)[0])) : xs.reduce((x, y) => x + y, 0) / xs.length;
+          const mid = xs.reduce((x, y) => x + y, 0) / xs.length, sx = F.pos(s, 0)[0];
+          // (a fan — more stitches than the space has chains — gathers its legs in the space's middle
+          // and spreads its tops over it)
+          const fanSp = spaceSt[a0.space].length >= 3 && spaceSt[a0.space].length > graph.spaces[a0.space].chains.length + 1;
+          pts[0].x = !sideBySide(a0.space) ? mid
+            : fanSp ? Math.min(Math.max(...xs), Math.max(Math.min(...xs), mid + (sx - mid) * 0.35))
+            : Math.min(Math.max(...xs) + 0.35, Math.max(Math.min(...xs) - 0.35, sx));
         }
       }
       const base = pts.length ? sh / pts.length : prevTop;
@@ -2486,6 +2501,14 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
           // concentric, so the petal worked on it stands as a scallop beyond the petals in front
           arc = petalArc(P, Q, runIds.length, frontOuter + 0.3, dir);
           petal = true;
+        } else if (!radial && j === items.length - 1 && sp0 >= 0 && spaceSt[sp0].length >= 3 && graph.spaces[sp0].chains.length === runIds.length) {
+          // a loop of chains made at the end of a row for the next row to fill — a crosswise edging's
+          // "dc in next 4 sts, ch 5" carrying the fan of the row after: it runs on beyond the row's end,
+          // along the row, so the fan stands off the side of the band instead of on top of it
+          const pitch = DIM.chainPitch, n = runIds.length;
+          const pts = runIds.map((_, q) => ({ x: P.x + dir * (q + 1.5) * pitch, y: P.y + 0.15, rot: 0 }));
+          const e = pts[n - 1];
+          arc = { pts, d: `M${P.x.toFixed(3)} ${(P.y + 0.15).toFixed(3)}L${(e.x + dir * 0.3).toFixed(3)} ${e.y.toFixed(3)}`, apex: F.height(P.x, P.y), step: pitch };
         } else {
           arc = chainArc(F, closed, P, Q, runIds.length, S[runIds[0]], dir, behind && circular ? frontTop + 0.5 : undefined);
           // (between rings made on the course: a ring joined to the one before leans over the chain

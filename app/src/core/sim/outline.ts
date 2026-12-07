@@ -431,8 +431,12 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
   const rowLoops = [...closedLoops(g).values()].filter((lp) => g.rounds[g.spaces[lp.space].round]?.kind === 'row');
   const onLoop = new Set<number>();
   for (const lp of rowLoops) { for (const c of g.spaces[lp.space].chains) onLoop.add(c); for (const v of lp.cover) onLoop.add(v); }
+  // (round 9) the cover of a row's mid ring (`10 sc in ring`) goes round the ring, not along the row:
+  // it takes no room on the row's line (as midRingStanding keeps a round's covers off its circle)
+  const ringCover = new Set<number>();
+  for (const [sid, cov] of midRingCovers(g)) if (g.rounds[g.spaces[sid].round]?.kind === 'row') for (const v of cov) ringCover.add(v);
   for (let i = 0; i < n; i++) {
-    if (stalk.has(i) || onLoop.has(i)) continue;
+    if (stalk.has(i) || onLoop.has(i) || ringCover.has(i)) continue;
     if (counts(g, i)) out.c[i] = wEff[i];
     else if (chsp.get(i) === g.nodes[i].round) out.c[i] = chainNominal * w[i];
     else if (midRing.has(i)) out.c[i] = w[i] / Math.PI;
@@ -468,6 +472,12 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
       if (z0 < n && g.nodes[z0].type === 'slst' && g.nodes[z0].into.some((a) => 'node' in a && a.node === ch[0])) { set(z0, xm, y0 + up + 0.4 * rr); out.region[z0] = 1; }
       const sp = g.spaces.find((x) => x.chains[0] === ch[0])!;
       const cov = midRingCovers(g).get(sp.id) ?? [];
+      // (round 9) its cover round it, half a stitch out, in working order the way its chains go
+      const round = cov.filter((v) => v !== z0);
+      round.forEach((v, k) => {
+        const th = -0.5 * Math.PI - f * (2 * Math.PI * (k + 0.5)) / round.length, rc = rr + 0.5 * h[v];
+        set(v, xm + rc * dcos(th), y0 + up + rr + rc * dsin(th)); out.region[v] = 1;
+      });
       const back: number[] = [];
       for (let q = (cov.length ? cov[cov.length - 1] : ch[ch.length - 1]) + 1; stalk.has(q); q++) back.push(q);
       const z = back.length ? back[back.length - 1] + 1 : -1;

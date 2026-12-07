@@ -308,7 +308,7 @@ export function SimView(props: SimViewProps) {
       {controls && (
         <div className="sim-controls">
           {nRounds > 1 && (
-            <Slider label="Rounds" min={0} max={nRounds - 1} value={ownRound} onChange={setOwnRound}
+            <Slider label={sliderLabel(pattern.graph.rounds)} min={0} max={nRounds - 1} value={ownRound} onChange={setOwnRound}
               format={(v) => roundProgressLabel(pattern.graph, v)} />
           )}
           <div className="sim-controls__row">
@@ -340,3 +340,10 @@ export function SimView(props: SimViewProps) {
 }
 
 export default SimView;
+
+/** The progress slider's name: Rows for a piece worked in rows, Rounds for rounds, both for a mix
+ *  (a row piece with a border round). */
+function sliderLabel(rounds: readonly { kind: string }[]): string {
+  const rows = rounds.filter((r) => r.kind === 'row').length;
+  return rows === 0 ? 'Rounds' : rows === rounds.length ? 'Rows' : 'Rows and rounds';
+}
