@@ -36,7 +36,10 @@ export interface MirrorModel {
   /** Interned label and mirror label of every element. */
   lab: Int32Array;
   mir: Int32Array;
-  legs: MLeg[][];
+  /** The legs of element i are legStart[i] … legStart[i + 1] − 1: the round worked into (−1: the ring) and the element there. */
+  legStart: Int32Array;
+  legQ: Int32Array;
+  legPos: Int32Array;
   /** Element index of every target the round leaves (its entries, all repeats, in order). */
   entries: Int32Array;
   /** Element → entry index (−1: not an entry: a picot, a slip stitch, a covered ring). */
@@ -53,8 +56,24 @@ export interface MirrorModel {
 const mod = (a: number, m: number) => ((a % m) + m) % m;
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
 
-const interned = new Map<string, number>();
-const intern = (s: string) => { let v = interned.get(s); if (v === undefined) { v = interned.size; interned.set(s, v); } return v; };
+/**
+ * Element labels as ids: a trie over the label's tokens (the base, then each leg's target base and,
+ * for a leg into a chain, its chain number). Two labels share an id exactly when their tokens agree,
+ * as the written-out labels `base|target@sub,…` did (no base contains `|`, `,` or `@`, and a chain
+ * number, a number, is never taken for a base). Ids are only ever compared.
+ */
+class LabelNode {
+  #next = new Map<string | number, LabelNode>();
+  #id = -1;
+  step(t: string | number): LabelNode {
+    let n = this.#next.get(t);
+    if (!n) { n = new LabelNode(); this.#next.set(t, n); }
+    return n;
+  }
+  id(): number { return this.#id >= 0 ? this.#id : (this.#id = labelCount++); }
+}
+let labelCount = 0;
+const LABELS = new LabelNode();
 
 function stitchBase(s: Stitch | { t: 'slst' }): string {
   switch (s.t) {
@@ -101,7 +120,7 @@ export function buildModel(ops: Op[], reps: number, hist: readonly (MirrorModel 
 }
 const MODELS = new WeakMap<MirrorModel, Map<string, MirrorModel | null>>();
 const FIRST = new Map<string, MirrorModel | null>();
-const MEMO_MAX = 5_000;
+const MEMO_MAX = 20_000;
 let memoCount = 0;
 
 function buildModelOf(ops: Op[], reps: number, hist: readonly MirrorModel[], opts: { g?: number }): MirrorModel | null {
@@ -265,22 +284,40 @@ function buildModelOf(ops: Op[], reps: number, hist: readonly MirrorModel[], opt
   const entries: number[] = [];
   const entryOf = new Int32Array(L).fill(-1);
   raw.forEach((x, i) => { if (x.entry) { entryOf[i] = entries.length; entries.push(i); } });
-  const legs: MLeg[][] = raw.map((x) => x.legs.map((l) => {
-    if (l.q < 0) return { q: -1, pos: -1, sub: -1, size: 0 };
-    if (l.own) return { q: l.q, pos: l.entry, sub: l.sub, size: l.size };
-    const m = history[l.q];
-    return { q: l.q, pos: m.entries[l.entry], sub: l.sub, size: l.size };
-  }));
+  // the legs, flat: the round each goes into and the element there (a covered ring's own legs go
+  // into this round's ring space)
+  let nLegs = 0;
+  for (const x of raw) nLegs += x.legs.length;
+  const legStart = new Int32Array(L + 1), legQ = new Int32Array(nLegs), legPos = new Int32Array(nLegs);
+  const legSub = new Int32Array(nLegs), legSize = new Int32Array(nLegs);
+  let at = 0;
+  for (let i = 0; i < L; i++) {
+    legStart[i] = at;
+    for (const l of raw[i].legs) {
+      if (l.q < 0) { legQ[at] = -1; legPos[at] = -1; legSub[at] = -1; legSize[at] = 0; }
+      else { legQ[at] = l.q; legPos[at] = l.own ? l.entry : history[l.q].entries[l.entry]; legSub[at] = l.sub; legSize[at] = l.size; }
+      at++;
+    }
+  }
+  legStart[L] = at;
   // target labels: the base of the element a leg goes into
-  const tl = (l: MLeg) => (l.q < 0 ? 'ring' : l.q === r ? raw[l.pos].base : baseOf(history[l.q], l.pos));
+  const tl = (k: number) => { const q = legQ[k]; return q < 0 ? 'ring' : q === r ? raw[legPos[k]].base : baseOf(history[q], legPos[k]); };
   const lab = new Int32Array(L), mir = new Int32Array(L);
-  raw.forEach((x, i) => {
-    const ls = legs[i];
-    lab[i] = intern(`${x.base}|${ls.map((l) => (l.sub >= 0 ? `${tl(l)}@${l.sub}` : tl(l))).join(',')}`);
-    mir[i] = intern(`${x.base}|${[...ls].reverse().map((l) => (l.sub >= 0 ? `${tl(l)}@${l.size - 1 - l.sub}` : tl(l))).join(',')}`);
-  });
+  for (let i = 0; i < L; i++) {
+    const s0 = legStart[i], n = legStart[i + 1] - s0;
+    // the label `base|target[@sub],…` (and its mirror image: the legs reversed, each sub counted from
+    // the other end) as an id, walked token by token instead of written out
+    let a = LABELS.step(raw[i].base), b = a;
+    for (let k = 0; k < n; k++) {
+      const l = s0 + k, m = s0 + n - 1 - k;
+      a = a.step(tl(l)); if (legSub[l] >= 0) a = a.step(legSub[l]);
+      b = b.step(tl(m)); if (legSub[m] >= 0) b = b.step(legSize[m] - 1 - legSub[m]);
+    }
+    lab[i] = a.id();
+    mir[i] = b.id();
+  }
   const g = gcd(opts.g ?? reps, below ? below.g : opts.g ?? reps);
-  const model: MirrorModel = { L, lab, mir, legs, entries: Int32Array.from(entries), entryOf, g: L % g === 0 ? g : 1, V: null };
+  const model: MirrorModel = { L, lab, mir, legStart, legQ, legPos, entries: Int32Array.from(entries), entryOf, g: L % g === 0 ? g : 1, V: null };
   BASES.set(model, raw.map((x) => x.base));
   model.V = centres(model, history);
   return model;
@@ -307,7 +344,7 @@ function spLenOf(m: MirrorModel, el: number): number {
  */
 function centres(m: MirrorModel, history: MirrorModel[]): number[] | null {
   const r = history.length;
-  const { L, lab, mir, legs } = m;
+  const { L, lab, mir, legStart, legQ, legPos } = m;
   const p = L / m.g;
   const out: number[] = [];
   for (const c of labelCentres(lab, mir, p)) {
@@ -316,16 +353,17 @@ function centres(m: MirrorModel, history: MirrorModel[]): number[] | null {
     for (let i = 0; i < L && ok; i++) {
       const j = mod(c - i, L);
       if (lab[j] !== mir[i]) { ok = false; break; }
-      const a = legs[i], b = legs[j];
-      if (a.length !== b.length) { ok = false; break; }
-      for (let k = 0; k < a.length; k++) {
-        const ak = a[k], bk = b[a.length - 1 - k];
-        if (ak.q < 0) continue;
-        if (bk.q !== ak.q) { ok = false; break; }
-        const Lq = ak.q === r ? L : history[ak.q].L;
-        const cq = mod(ak.pos + bk.pos, Lq);
-        const known = C.get(ak.q);
-        if (known === undefined) C.set(ak.q, cq);
+      const a0 = legStart[i], n = legStart[i + 1] - a0, b0 = legStart[j];
+      if (n !== legStart[j + 1] - b0) { ok = false; break; }
+      for (let k = 0; k < n; k++) {
+        const ak = a0 + k, bk = b0 + n - 1 - k;
+        const q = legQ[ak];
+        if (q < 0) continue;
+        if (legQ[bk] !== q) { ok = false; break; }
+        const Lq = q === r ? L : history[q].L;
+        const cq = mod(legPos[ak] + legPos[bk], Lq);
+        const known = C.get(q);
+        if (known === undefined) C.set(q, cq);
         else if (known !== cq) { ok = false; break; }
       }
     }
