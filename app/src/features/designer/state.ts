@@ -42,7 +42,7 @@ export interface RandomSettings {
    * Version of the pinned vintage weights (core/generate/vintage/priors.ts). Saves without one sample
    * from version 1, the weights before the catalogue was regenerated, so their seeds keep their design.
    */
-  vintageVersion?: 1 | 2;
+  vintageVersion?: 1 | 2 | 3;
 }
 
 /** A layer of the stack: a round spec plus UI flags. */
@@ -132,7 +132,7 @@ export function migrateState(saved: unknown): DesignerState {
     // v1 had only "largest diameter" in the random settings: carry it over as the size target
     targetCm: s.v === 2 ? num(s.targetCm, 0) : num(random.maxCm, 0),
     ...(typeof s.mirror === 'boolean' ? { mirror: s.mirror } : {}),
-    ...(s.engine === 2 || s.engine === 3 || s.engine === 4 ? { engine: s.engine } : {}),
+    ...(s.engine === 2 || s.engine === 3 || s.engine === 4 || s.engine === 5 ? { engine: s.engine } : {}),
   };
   return out;
 }

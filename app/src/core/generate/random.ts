@@ -10,7 +10,7 @@
  * Deterministic: the same seed and constraints always give the same spec.
  */
 import { paramSetById, paramsFile, type ParamSet } from '../params';
-import { generateDoily, planDoily } from './generate';
+import { generateDoily, planDoily, plansMade } from './generate';
 import type { DoilySpec, Height, MotifId, RoundParams, RoundSpec, ShapeTarget } from './types';
 import { MOTIFS } from './motifs';
 import { composeVintage, composeZones, type Growth } from './mandala/grammar';
@@ -285,20 +285,48 @@ export function randomSpec(seed: number, constraints: RandomConstraints = {}, op
   const want = constraints.diameterCm;
   let best: { spec: DoilySpec; bad: number; miss: number } | null = null;
   const v4 = constraints.version === 4, v5 = constraints.version === 5;
+  const start = plansMade();
+  // version 5: draws set aside unsearched (their first plan missed more than HOPELESS rounds)
+  const later: { spec: DoilySpec; q: number }[] = [];
   for (let attempt = 0; attempt < (opts.raw ? 1 : v5 ? 4 : v4 ? 6 : 24); attempt++) {
+    // version 5: no further draw once this sample has cost SAMPLE_PLANS plans ("Surprise me" on a phone)
+    if (v5 && best && plansMade() - start >= SAMPLE_PLANS) break;
     const spec = v5 ? sampleV5(rnd, constraints) : v4 ? sampleZones(rnd, constraints) : sampleOnce(rnd, constraints);
     spec.seed = seed;
     if (opts.raw) return spec;
+    const misses = (pl: ReturnType<typeof planDoily>) => pl.planned.filter((p) => p.pred.cls !== (p.aim === 'cup' ? 'cup' : p.aim)).length;
+    // version 5: a draw whose first plan misses more than two rounds is judged by that plan (the
+    // search mends one or two misses; a full search of a hopeless draw only costs time)
+    const quick = v5 ? planDoily(spec, params, { backtrack: false }) : null;
+    if (quick && misses(quick) > HOPELESS) { later.push({ spec, q: misses(quick) }); if (!best) best = { spec, bad: misses(quick), miss: Infinity }; continue; }
     const plan = planDoily(spec, params);
-    const bad = plan.planned.filter((p) => p.pred.cls !== (p.aim === 'cup' ? 'cup' : p.aim)).length;
+    const bad = misses(plan);
     const last = plan.planned[plan.planned.length - 1];
     const cm = last ? (2 * last.pred.r) / 10 : 0;
     const miss = !want ? 0 : cm < want[0] ? want[0] - cm : cm > want[1] ? cm - want[1] : 0;
     if (!best || bad < best.bad || (bad === best.bad && miss < best.miss)) best = { spec, bad, miss };
     if (bad === 0 && miss === 0) break;
   }
+  // flatness first: when no searched draw came out flat, search the set-aside ones too (fewest first
+  // misses first) until one does
+  if (best && best.bad > 0) {
+    for (const { spec } of later.sort((a, b) => a.q - b.q)) {
+      const plan = planDoily(spec, params);
+      const bad = plan.planned.filter((p) => p.pred.cls !== (p.aim === 'cup' ? 'cup' : p.aim)).length;
+      const last = plan.planned[plan.planned.length - 1];
+      const cm = last ? (2 * last.pred.r) / 10 : 0;
+      const miss = !want ? 0 : cm < want[0] ? want[0] - cm : cm > want[1] ? cm - want[1] : 0;
+      if (bad < best.bad || (bad === best.bad && miss < best.miss)) best = { spec, bad, miss };
+      if (bad === 0) break;
+    }
+  }
   return best!.spec;
 }
+
+/** Version 5 (and mandala version 3): misses in a draw's first plan beyond which it is not searched. */
+export const HOPELESS = 2;
+/** Version 5 (and mandala version 3): the plans one sample may cost before it stops drawing. */
+export const SAMPLE_PLANS = 30;
 
 /** Convenience: sample and generate in one go. */
 export function surprise(seed: number, constraints: RandomConstraints, params: ParamSet) {

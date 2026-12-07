@@ -8,25 +8,29 @@
 //
 //   1  the catalogue before that regeneration (43 pieces, 5 books): saves without a version
 //   2  the catalogue after it (50 pieces, 7 books)
+//   3  the catalogue of corpus batch 7 (56 vintage files: 54 pieces, 8 books; the wedge star, gap
+//      round, pair mesh and pineapple layers in the designer)
 //
 // A new snapshot is a new version; an existing one is never edited.
 import type { LayerPriors } from '@/core/mine/catalogue';
 import v1 from './priors-v1.json';
 import v2 from './priors-v2.json';
+import v3 from './priors-v3.json';
 
-export type VintagePriorsVersion = 1 | 2;
+export type VintagePriorsVersion = 1 | 2 | 3;
 export interface VintagePriorTable { all: LayerPriors; books: Record<string, LayerPriors> }
 
 export const VINTAGE_PRIORS: Record<VintagePriorsVersion, VintagePriorTable> = {
   1: v1 as unknown as VintagePriorTable,
   2: v2 as unknown as VintagePriorTable,
+  3: v3 as unknown as VintagePriorTable,
 };
 /** The version new vintage pages start on. */
-export const VINTAGE_PRIORS_LATEST: VintagePriorsVersion = 2;
+export const VINTAGE_PRIORS_LATEST: VintagePriorsVersion = 3;
 
 /** The pinned table of a version (absent or unknown → 1, the weights every older save was made with). */
 export function vintagePriorTable(version?: number): VintagePriorTable {
-  return VINTAGE_PRIORS[version === 2 ? 2 : 1];
+  return VINTAGE_PRIORS[version === 3 ? 3 : version === 2 ? 2 : 1];
 }
 
 /** The priors to sample from: one book's (when that version has it), or every book's. */

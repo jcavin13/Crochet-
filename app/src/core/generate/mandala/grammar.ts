@@ -180,7 +180,7 @@ export function composeVintage(r: Rnd, o: ZoneOptions): { blocks: MandalaRound[]
   const ks = recutFactors(o.n);
   const factor = ks.length ? choose(r, ks) : undefined;
   const tail: MandalaRound[] = factor
-    ? [Z('solid', { st: 'sc' }), Z('mesh', { per: 1 }, { regroup: o.n * factor }), ...(lace && r() < 0.5 ? [Z('mesh')] : [])]
+    ? [Z('solid', { st: 'sc' }), Z('mesh', { per: 1 }, { regroup: o.n * factor }), ...(r() < 0.6 ? [Z('mesh')] : [])]
     : [];
   // edge (P10): loops and picot loops first, fans and points less often
   const edges: MandalaRound[][] = [[Z('picotloops')], [Z('picotloops')], [Z('picot')], [Z('fans', { form: 'scallop' })], ...(lace ? [] : [[Z('scallops', { form: 'round' })]])];

@@ -1,5 +1,6 @@
 """Notation 3.15 in the lab network (mirror of app/src/core/sim/network.ts and outline.ts, round 8b)."""
 import json
+import math
 from pathlib import Path
 
 from crolab.network import build_network, knot_length, roll_height
@@ -80,6 +81,9 @@ def test_loop_filled_along_its_chain_packs_onto_it():
     g = net.graph
     r9 = g.round_nodes(8)
     sc, ch = net.params.width("sc"), net.params.width("ch")
+    # room along the tops: the chain widened by a stitch height on Rnd 8's circle (6 sc, 6 ch-15 at rest)
+    room = 15 * ch * (1 + 2 * math.pi * net.params.height("sc") / (6 * sc + 90 * ch))
+    assert room < 15 * sc
     k = 0
     for q in range(len(net.i)):
         a, b = int(net.i[q]), int(net.j[q])
@@ -87,7 +91,7 @@ def test_loop_filled_along_its_chain_packs_onto_it():
             continue
         ia, ib = g.nodes[a]["into"], g.nodes[b]["into"]
         if ia and ib and "space" in ia[0] and "space" in ib[0] and ia[0]["space"] == ib[0]["space"]:
-            assert abs(net.L[q] - ch) < 0.01 * sc
+            assert abs(net.L[q] - room / 15) < 0.01 * sc
             k += 1
     assert k == 6 * 14
 

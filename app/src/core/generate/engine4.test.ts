@@ -76,14 +76,26 @@ describe('recipes under engine 4', () => {
 
   it('a layer that cannot keep the axes is recorded as rotation only, and stays flat', () => {
     // the broad and narrow petal ring of "Fives" needs an even repeat with both axes through
-    // stitches; the flat plan below it has an odd one
-    const r = recipe('fives');
+    // stitches; the flat plan below it has an odd one (the recipe itself now declares rotation only,
+    // so its layers are asked for mirror symmetry here)
+    const fives = { ...MANDALA_RECIPES.find((x) => x.id === 'fives')!.spec, mirror: true };
+    const r = generateMandala(fives, W);
     expect(r.diagnostics).toEqual([]);
     expect(r.rounds.every((x) => x.class === 'flat')).toBe(true);
-    const plan = planDoily(engineSpec(MANDALA_RECIPES.find((x) => x.id === 'fives')!.spec), W);
+    const plan = planDoily(engineSpec(fives), W);
     expect(plan.mirrorLost).toBeGreaterThanOrEqual(0);
     expect(r.warnings.some((w) => /Mirror symmetry: kept through Rnd \d+; from Rnd \d+ the rounds repeat by rotation only \(C5\)/.test(w)), r.warnings.join('\n')).toBe(true);
   }, 300_000);
+
+  it('the recipes no mirror line runs through declare rotation only and analyse as declared', () => {
+    for (const id of ['three-six-twelve', 'fives', 'four-eight-twelve', 'medallion-ring', 'ten-fifteen', 'annulus', 'sixteen-lobed']) {
+      const r = recipe(id);
+      const { declared, s } = analysed(r);
+      expect(declared![0], id).toBe('C');
+      expect(s.group, id).toBe(declared);
+      expect(r.rounds.every((x) => x.class === 'flat'), id).toBe(true);
+    }
+  }, 600_000);
 
   it('rotation-only recipes plan exactly as engine 3 (nothing tracked)', () => {
     for (const id of ['double-lotus', 'triple-whorl']) {

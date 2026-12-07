@@ -218,8 +218,18 @@ export interface PlanOptions {
  * Engine 5: the last few full plans, by parameter set and spec, so the sampler's own check and the
  * page's generation of the same design plan it once ("Surprise me" on a phone).
  */
-const PLAN_CACHE = new WeakMap<ParamSet, Map<string, Plan>>();
+const PLAN_CACHE = new WeakMap<ParamSet, Map<string, { plan: Plan; plans: number }>>();
 const PLAN_CACHE_SIZE = 6;
+/** Engine 5: the most extra plans one search may make (the backtracking), and its rotation-only fallback. */
+const PLAN_BUDGET = 12;
+const PLAN_BUDGET_PLAIN = 6;
+/**
+ * Plans made so far (a cached plan counts the plans it once took, so the count, and every sampler
+ * decision made on it, does not depend on what was planned before). The version 5 samplers stop
+ * drawing once a sample has cost enough plans.
+ */
+let PLANS = 0;
+export const plansMade = () => PLANS;
 
 export function planDoily(spec: DoilySpec, params: ParamSet, opts: PlanOptions = {}): Plan {
   if (engineOf(spec) >= 5 && !opts.prefix && opts.backtrack === undefined && opts.track === undefined) {
@@ -227,10 +237,11 @@ export function planDoily(spec: DoilySpec, params: ParamSet, opts: PlanOptions =
     if (!m) PLAN_CACHE.set(params, (m = new Map()));
     const key = JSON.stringify(spec);
     const hit = m.get(key);
-    if (hit) return hit;
+    if (hit) { PLANS += hit.plans; return hit.plan; }
+    const before = PLANS;
     const plan = planSearch(spec, params, opts);
     if (m.size >= PLAN_CACHE_SIZE) m.delete(m.keys().next().value!);
-    m.set(key, plan);
+    m.set(key, { plan, plans: PLANS - before });
     return plan;
   }
   return planSearch(spec, params, opts);
@@ -243,6 +254,9 @@ function planSearch(spec: DoilySpec, params: ParamSet, opts: PlanOptions): Plan 
   const capped = engineOf(spec) >= 5;
   let best = planOnce(spec, params, new Map(), opts.prefix);
   if (opts.backtrack === false) return best;
+  // engine 5 also bounds the whole search: at most PLAN_BUDGET more plans (a seed whose misses
+  // the overrides cannot mend no longer runs the full 5 × 15 + 8)
+  let left = capped ? PLAN_BUDGET : Infinity;
   const bad = (pl: Plan) => pl.planned.filter(missed).length;
   // engine 4, mirror on: a plan that keeps the mirror further out is better (at equal flatness)
   const lost = (pl: Plan) => (pl.mirrorLost === undefined || pl.mirrorLost < 0 ? Infinity : pl.mirrorLost);
@@ -253,7 +267,7 @@ function planSearch(spec: DoilySpec, params: ParamSet, opts: PlanOptions): Plan 
     let improved = false;
     for (const step of [j - 1, j, j - 2]) {
       if (step < 0) continue;
-      for (let r = 1; r <= 5; r++) {
+      for (let r = 1; r <= 5 && left > 0; r++, left--) {
         const ov = new Map(best.overrides);
         ov.set(step, r);
         const cand = planOnce(spec, params, ov, opts.prefix);
@@ -268,7 +282,7 @@ function planSearch(spec: DoilySpec, params: ParamSet, opts: PlanOptions): Plan 
   // make one). Try the next ranks there too, a bounded number of plans.
   if (tracksMirror(spec) && bad(best) === 0 && lost(best) < Infinity) {
     const j = lost(best);
-    let budget = capped ? 4 : 8;
+    let budget = capped ? Math.min(4, left) : 8;
     outer: for (const step of [j - 2, j - 3, j - 1]) {
       if (step < 0) continue;
       for (let r = 1; r <= 4 && budget > 0; r++, budget--) {
@@ -287,7 +301,7 @@ function planSearch(spec: DoilySpec, params: ParamSet, opts: PlanOptions): Plan 
       .filter((x) => x.class !== (x.aim === 'cup' ? 'cup' : x.aim) && x.class !== 'n/a').length;
     const mine = realMisses(best);
     if (mine > 0) {
-      const plain = planDoily(spec, params, { ...opts, track: false });
+      const plain = capped ? planPlain(spec, params, { ...opts, track: false }, PLAN_BUDGET_PLAIN) : planDoily(spec, params, { ...opts, track: false });
       if (bad(plain) <= bad(best) && realMisses(plain) < mine) best = { ...plain, mirrorLost: 0 };
     }
   }
@@ -295,7 +309,7 @@ function planSearch(spec: DoilySpec, params: ParamSet, opts: PlanOptions): Plan 
 }
 
 /** The plan without mirror tracking (engine 3's search), with its backtracking on missed rounds. */
-function planPlain(spec: DoilySpec, params: ParamSet, opts: PlanOptions): Plan {
+function planPlain(spec: DoilySpec, params: ParamSet, opts: PlanOptions, left = engineOf(spec) >= 5 ? PLAN_BUDGET : Infinity): Plan {
   let best = planOnce(spec, params, new Map(), opts.prefix, false);
   if (opts.backtrack === false) return best;
   const bad = (pl: Plan) => pl.planned.filter(missed).length;
@@ -304,7 +318,7 @@ function planPlain(spec: DoilySpec, params: ParamSet, opts: PlanOptions): Plan {
     let improved = false;
     for (const step of [j - 1, j, j - 2]) {
       if (step < 0) continue;
-      for (let r = 1; r <= 5; r++) {
+      for (let r = 1; r <= 5 && left > 0; r++, left--) {
         const ov = new Map(best.overrides);
         ov.set(step, r);
         const cand = planOnce(spec, params, ov, opts.prefix, false);
@@ -318,6 +332,7 @@ function planPlain(spec: DoilySpec, params: ParamSet, opts: PlanOptions): Plan {
 }
 
 function planOnce(spec: DoilySpec, params: ParamSet, overrides: Map<number, number>, prefix?: PlanOptions['prefix'], track = true): Plan {
+  PLANS++;
   const n = Math.round(Math.min(MAX_SYMMETRY, Math.max(MIN_SYMMETRY, spec.symmetry)));
   const warnings: string[] = [];
   if (n !== spec.symmetry) warnings.push(`Symmetry ${spec.symmetry} is outside ${MIN_SYMMETRY}–${MAX_SYMMETRY}; using ${n}.`);

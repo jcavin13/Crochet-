@@ -1132,15 +1132,25 @@ one repeat; pins fell to the smooth branch (44 pins round the rim, the points ly
 now counts the round again with its leading slip stitches when the first count finds no repeat: 11
 repeats, 11 pins at the point tips (5.4 → 3.0 %). Lab mirrored (`repeat_structure`, `_repeats_of`).
 
-**N28: a loop filled along its chain packs onto it (star-16 tangle: fixed; shell-tier star: improved).**
+**N28: a loop filled along its chain packs onto it (star-16 tangle: fixed; shell-tier star: unchanged, 5.6 %).**
 `15 sc in next ch-15 sp` lies along its chain (N18: no fan opens when stitches ≤ chains), but 15 sc are
 36 mm on a 25 mm chain: the network kept full-width course springs, the round could not fit and waved in
 the plane, crossing its neighbours (star-16 Rnd 6 and 9: blocked radius of Rnd 9 25.7 mm against a rest
 circumference of 2π·36.3). The flatness rule already reads such a round as "stitches pushed together on
 the chain". Now course springs and bends between consecutive stitches of a loop filled along its chain
-(FAN_ON_LOOP ≤ stitches ≤ chains, Ct > Cb) take the chain's spacing (× Cb/Ct). Rounds the outline lays
+(FAN_ON_LOOP ≤ stitches ≤ chains) take the room the loop gives their tops: the feet lie on the chain (Cb),
+the tops stand a stitch height h out on the loop round's circle (rest perimeter C), so the course along the
+tops has room Cb·(1 + 2πh/C); a fill wider than that (Ct > room) packs by room/Ct. Rounds the outline lays
 out (polygon sides, borders) keep their layout (motif_leaf_square stays 3 %, was sent to firm 10.3 % before
-that exclusion). Star-16: 4.3 → 4.0 %, no tangle (sheet). Lab mirrored; parity checked on star-16.
+that exclusion). Star-16: 4.3 → 4.2 %, no tangle (sheet). Lab mirrored; parity 0 differences on star-16,
+wheel-10, quincunx and eight-sixteen.
+
+A first version packed to the chain itself (× Cb/Ct). The full scan showed it over-packs tall fills, whose
+tops stand well off the chain: wheel-10's last-round fans `(dc, tr, 3 dtr, tr, dc) in ch-7` went from blocks
+flat 1.1 % to firm 10.3 % ("Rnd 4 stretches 10 %"), recipe quincunx (`6 dc in ch-6`) from 6 % to firm 17.4 %
+("Rnd 4 stretches 17 %"). Leaving tall fills out altogether broke the other side: recipe eight-sixteen
+(`4 dc in ch-5`, then dc in each) went to firm 18.7 % ("Rnd 14 is 19 % too full"). The room rule gives
+wheel-10 1.6 %, quincunx 5.5 %, eight-sixteen 2.5 %.
 
 **Fan medallion (improved, not fixed).** Two causes. (1) The text: Rnd 2's first loop rises from the join's
 slip stitch (a stitch lower, on a 4-stitch base where the others have 5) and Rnd 3's counting chain stands
@@ -1182,3 +1192,35 @@ group on the mitre; the sewn ends stay as they fall. All four frames now pin as 
 fan arches 2.6, filet 3.7, crab 2.2, all blocks flat). Lab mirrored (`_mitre_rows`). The crosswise presets
 block flat (1.8, 2.7 %) but their fans are laid as straight teeth out of the band's edge, not as scallops:
 the N8d edge-fan rule only applies to a piece's last row. Not changed.
+
+**Scan (all 218 items: corpus, fixtures, presets, recipes, blanket swatches), 8b → round 9.** Verdicts
+that moved by 2 points or more, or changed class:
+
+| piece | 8b | round 9 |
+|---|---|---|
+| projects/vintage-priscilla-square-medallion-strip | blocks flat 2.8 % | blocks flat 6.5 % |
+| preset doily point-rosette | blocks flat 5.4 % | blocks flat 3.0 % (graduated points: tip pins) |
+| preset doily spiderweb | blocks flat 0.6 % | blocks flat 3.3 % |
+| preset doily victorian-fans | blocks flat 0.2 % | blocks flat 3.2 % |
+| recipe doily graded-rings | firm pinning 19.5 % | blocks flat 3.2 % |
+| recipe mandala three-six-twelve | firm pinning 11.7 % | blocks flat 5.6 % |
+| recipe doily ten-fifteen | firm pinning 11.3 % ("Rnd 5 too full") | will not block flat ("Rnd 7 folds over itself") |
+
+Ten-fifteen is borderline: Rnd 7 is 15 closed ch-8 rings each filled with `(5 sc, picot, 5 sc)` on 4
+stitches. Its rings already crossed in 8b (14 of 120 segment pairs at the pinned size; 24 with the first
+N28); with Rnd 5 packed less (the room rule) the blocked size is a little smaller (s 0.860 → 0.833) and
+42 of 120 cross, over the fold threshold. The flatness rule calls Rnd 7 flat "with its stitches pushed
+together on the chain" (+133 % at full width). Left as the sim gives it.
+
+Corpus batch 7: vintage-beeton-doyley-gap-wheel-28 firm pinning 13.3 % ("Rnd 2 is 13 % too full", the
+same in 8b), vintage-priscilla-gap-shell-rosette-6 blocks flat 0 %, vintage-priscilla-pair-wheel-6 blocks
+flat 0.2 %, vintage-priscilla-star-mesh-doily-5 blocks flat 4.9 % (8b 5.2).
+
+**Corpus test time budget (star-mesh-doily-5, 7512 nodes).** Not a real overrun. Run alone,
+its fast-tolerance sim takes 148 s wall and 145 s CPU (75 928 iterations, converged) against a
+budget of 247.8 s. The 8b sim took 219 s CPU (96 338 iterations), so round 9 is faster here. The ~260 s
+failures were wall time on a machine at load 10–13 on 4 cores. The corpus test now checks the solve's
+CPU time (`SurveyRow.cpuMs`, from `process.cpuUsage`; the wall time where the runtime has no CPU
+clock). The budget rule (60 s + 25 ms a node) is unchanged. Plate-doily-15: the sim takes 88 s wall alone
+(budget 204 s). Its blockFlat in blocking.test takes 62–65 s CPU (8b 53 s) against that test's 120 s
+wall timeout, which it exceeds only under heavy load.

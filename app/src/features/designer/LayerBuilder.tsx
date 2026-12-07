@@ -7,7 +7,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Badge, Button, IconButton, Select, ShapeBadge } from '@/ui';
 import {
-  MOTIFS, MOTIF_ORDER, VINTAGE_ORDER, ZONE_GROUPS, explainRound, fixesFor, flatBudget, halveEntries, plainSentence, regroupEntries, MAX_REPEATS,
+  CATALOGUE_ORDER, MOTIFS, MOTIF_ORDER, VINTAGE_ORDER, ZONE_GROUPS, explainRound, fixesFor, flatBudget, halveEntries, plainSentence, regroupEntries, MAX_REPEATS,
   type GenerateResult, type GeneratedRound, type MotifId, type ParamValue, type Plan,
 } from '@/core/generate';
 import type { ParamSet } from '@/core/params';
@@ -213,7 +213,7 @@ function LayerDetail({
           {order === MOTIF_ORDER ? (
             <>
               <optgroup label="Doily motifs">{order.filter((id) => id !== 'centre').map((id) => <option key={id} value={id}>{MOTIFS[id].label}</option>)}</optgroup>
-              <optgroup label="Vintage techniques (1847–1915)">{VINTAGE_ORDER.map((id) => <option key={id} value={id}>{MOTIFS[id].label} — after {MOTIFS[id].credit!.book.replace(/^The /, '').split(/[:(]/)[0].trim()}</option>)}</optgroup>
+              <optgroup label="Vintage techniques (1847–1915)">{[...VINTAGE_ORDER, ...CATALOGUE_ORDER].map((id) => <option key={id} value={id}>{MOTIFS[id].label} — after {MOTIFS[id].credit!.book.replace(/^The /, '').split(/[:(]/)[0].trim()}</option>)}</optgroup>
             </>
           ) : <optgroup label="Mandala rounds">{order.filter((id) => id !== 'centre').map((id) => <option key={id} value={id}>{MOTIFS[id].label}</option>)}</optgroup>}
           {ZONE_GROUPS.map((g) => (

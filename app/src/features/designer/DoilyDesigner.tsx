@@ -22,6 +22,7 @@ import { useDesignYarn } from './yarn';
 import { clampSym, compute, resolveUnlocked, shareCode, toLayers, type DesignerState, type Layer, type Mode } from './state';
 import { AFTER, AfterSource, VintagePresets, VintageRandom, notifyLater, useCatalogue, useVintageEntry } from './vintage';
 import { DOILY_RECIPES } from '@/core/generate/mandala/recipes';
+import { ROUND_RECIPES } from '@/core/generate/mandala/recipes5';
 import { GrowthPicker, MirrorToggle, OrderPicker } from './ZoneControls';
 
 /** Orders the doily designer offers as chips (7, 9 and 11 follow, marked unusual). */
@@ -270,6 +271,19 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
             >
               <span className="dz-preset__name">{p.label}</span>
               <span className="dz-preset__meta">{p.spec.symmetry}-fold{p.spec.mirror === false ? ' · rotation only' : ''} · {p.spec.rounds.length} layers · recipe {p.recipe.n}{p.recipe.fit === 'adapted' ? ', adapted' : ''}</span>
+              <span className="dz-preset__blurb">{p.blurb}</span>
+            </button>
+          ))}
+          <p className="dz-presets__group">Vintage rounds: the growth and figures of the 1870–1915 pieces</p>
+          {ROUND_RECIPES.map((p) => (
+            <button
+              key={p.id} type="button" className="dz-preset" aria-pressed={state.presetId === p.id}
+              onClick={() => commit({ symmetry: p.spec.symmetry, rounds: p.spec.rounds }, {
+                presetId: p.id, title: p.spec.title ?? '', target: { shape: 'flat' }, lacy: p.spec.style?.lacy ?? state.lacy, mirror: p.spec.mirror, engine: p.spec.engine,
+              })}
+            >
+              <span className="dz-preset__name">{p.label}</span>
+              <span className="dz-preset__meta">{p.spec.symmetry}-fold{p.spec.mirror === false ? ' · rotation only' : ''} · {p.spec.rounds.length} layers · {p.recipe.shows}</span>
               <span className="dz-preset__blurb">{p.blurb}</span>
             </button>
           ))}

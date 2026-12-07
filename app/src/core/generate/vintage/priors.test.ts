@@ -20,7 +20,11 @@ describe('pinned vintage priors', () => {
     expect(VINTAGE_PRIORS[2].all.pieces).toBe(50);
     expect(Object.keys(VINTAGE_PRIORS[2].books)).toHaveLength(7);
     expect(hash(VINTAGE_PRIORS[2])).toBe('f59d6570afdca7b2');
-    expect(VINTAGE_PRIORS_LATEST).toBe(2);
+    // version 3: corpus batch 7 (56 vintage files: 54 pieces, 8 books)
+    expect(VINTAGE_PRIORS[3].all.pieces).toBe(54);
+    expect(Object.keys(VINTAGE_PRIORS[3].books)).toHaveLength(8);
+    expect(hash(VINTAGE_PRIORS[3])).toBe('e29c4dcc45d1338e');
+    expect(VINTAGE_PRIORS_LATEST).toBe(3);
   });
 
   it('a save without a version samples from version 1, whatever the shipped catalogue holds now', () => {

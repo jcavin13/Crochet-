@@ -6,7 +6,7 @@
  * the numbers seen in the corpus are inside what the motif produced, partly otherwise.
  */
 import { generateDoily, planDoily } from '../generate/generate';
-import { MOTIFS, MOTIF_ORDER, VINTAGE_ORDER } from '../generate/motifs';
+import { CATALOGUE_ORDER, MOTIFS, MOTIF_ORDER, VINTAGE_ORDER } from '../generate/motifs';
 import type { DoilySpec, MotifId, RoundSpec } from '../generate/types';
 import { buildSequences } from '../symmetry';
 import { paramSetById, paramsFile, type ParamSet } from '../params';
@@ -44,7 +44,7 @@ const widen = (r: Range | undefined, x: number): Range | undefined => (x > 0 ? (
  * vintage layer, except the crab-stitch edge: the signatures do not tell a reverse sc from an sc
  * (both short), so it would be credited with the sc bands it does not make.
  */
-export function designerKeys(params?: ParamSet, motifs: MotifId[] = [...MOTIF_ORDER.filter((id) => id !== 'crab'), ...VINTAGE_ORDER]): DesignerKeys {
+export function designerKeys(params?: ParamSet, motifs: MotifId[] = [...MOTIF_ORDER.filter((id) => id !== 'crab'), ...VINTAGE_ORDER, ...CATALOGUE_ORDER]): DesignerKeys {
   const ps = params ?? paramSetById(paramsFile.default_set) ?? paramsFile.sets[0];
   const out: DesignerKeys = {};
   for (const id of motifs) {
@@ -96,7 +96,7 @@ export interface Coverage {
   gap?: string;
 }
 
-const VINTAGE = new Set<string>(VINTAGE_ORDER);
+const VINTAGE = new Set<string>([...VINTAGE_ORDER, ...CATALOGUE_ORDER]);
 const outside = (want: Range | undefined, have: Range | undefined) => !!want && (!have || want.lo < have.lo || want.hi > have.hi);
 const fmt = (r: Range) => (r.lo === r.hi ? `${r.lo}` : `${r.lo}–${r.hi}`);
 

@@ -20,7 +20,11 @@ const files = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.cro'
 // largest pieces in the corpus: vintage-priscilla-plate-doily-15 (5768 nodes) takes ~100 s alone,
 // most of it in the final pass creeping along a near-isometric ruffle (57k iterations, converged);
 // vintage-priscilla-irish-doily-16 (2666 nodes) ~52 s. The budget scales with the piece instead of
-// leaving the largest ones out; it still catches a solver that stops converging or hangs.
+// leaving the largest ones out; it still catches a solver that stops converging or hangs. It is
+// checked against the solve's CPU time, not the wall clock: on a loaded machine (parallel test files,
+// other jobs) the wall time of the same solve grows with the load — vintage-priscilla-star-mesh-doily-5
+// (7512 nodes) takes 145 s of CPU, and 148 s wall alone, but ~260 s wall under heavy load — while its
+// CPU time stays what the solve costs.
 const BUDGET_MS = 60_000;
 const budget = (nodes: number) => BUDGET_MS + 25 * nodes;
 
@@ -44,7 +48,7 @@ describe('corpus sim smoke (fast tolerances)', () => {
       expect(c.pattern, f).toBeDefined();
       const r = surveyPattern(c.pattern!);
       expect(r.finite).toBe(true);
-      expect(r.ms).toBeLessThan(budget(r.nodes));
+      expect(r.cpuMs).toBeLessThan(budget(r.nodes));
       expect(Number.isFinite(r.A) && Number.isFinite(r.W)).toBe(true);
       expect(['flat', 'cup', 'ruffle']).toContain(r.sim);
       rows.push(`${f.padEnd(34)} count rule ${String(r.analytic).padEnd(6)} sim ${r.sim.padEnd(6)} A ${r.A.toFixed(2)} W ${r.W.toFixed(2)} ${r.converged ? 'converged' : 'NOT converged'}`);

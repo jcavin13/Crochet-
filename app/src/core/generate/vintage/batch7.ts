@@ -23,23 +23,28 @@ const FIG80 = {
 };
 
 /**
- * One repeat of a wedge round read as: a lead run of stitches, then spaces with single anchors
- * between them, then a trailing run (the left end of the next repeat's wedge). Null when the repeat
- * is not of that shape.
+ * One repeat of a wedge round read as: a lead run of stitches, then groups of spaces (single anchor
+ * stitches between them) each followed by a run — a whole wedge, or for the last group the trailing
+ * run (the left end of the next repeat's wedge, 0 when there is none). A repeat of the first round
+ * over several loops holds several wedges. Null when the repeat is not of that shape.
  */
-function wedgeShape(prev: Entry[]): { lead: number; sps: number[]; trail: number } | null {
+function wedgeShape(prev: Entry[]): { lead: number; segs: { sps: number[]; run: number }[] } | null {
   let i = 0, lead = 0;
   while (i < prev.length && prev[i].kind === 'st') { lead++; i++; }
-  const sps: number[] = [];
+  const segs: { sps: number[]; run: number }[] = [];
   while (i < prev.length && prev[i].kind === 'sp') {
-    sps.push((prev[i] as { len: number }).len);
-    i++;
-    if (i < prev.length && prev[i].kind === 'st' && i + 1 < prev.length && prev[i + 1].kind === 'sp') i++;
+    const sps: number[] = [];
+    while (i < prev.length && prev[i].kind === 'sp') {
+      sps.push((prev[i] as { len: number }).len);
+      i++;
+      if (i < prev.length && prev[i].kind === 'st' && i + 1 < prev.length && prev[i + 1].kind === 'sp') i++;
+    }
+    let run = 0;
+    while (i < prev.length && prev[i].kind === 'st') { run++; i++; }
+    segs.push({ sps, run });
   }
-  let trail = 0;
-  while (i < prev.length && prev[i].kind === 'st') { trail++; i++; }
-  if (i !== prev.length || !sps.length || lead + trail < 1) return null;
-  return { lead, sps, trail };
+  if (i !== prev.length || !segs.length || lead + segs[segs.length - 1].run < 1) return null;
+  return { lead, segs };
 }
 
 /* ================================================================== wedge star (Fig. 80) */
@@ -79,43 +84,67 @@ const wedgestar: Motif = {
             else if (e.kind === 'st') ops.push({ k: 'skipSt', n: 1 });
             else ok = false;
           }
-          if (ok && ops.some((o) => o.k === 'into')) out.push({ params: { q, c }, ops, cost });
+          // a point on every loop of a repeat makes a star of many points that grows fast: the planner
+          // prefers one point a repeat (below) when both are flat
+          const many = prev.filter((e) => e.kind === 'sp').length > 1;
+          if (ok && ops.some((o) => o.k === 'into')) out.push({ params: { q, c }, ops, cost: cost + (many ? 0.15 : 0) });
+        }
+        // over several loops a repeat: one wedge in the first loop and a chain across the rest (a
+        // star of n points rather than a point on every loop)
+        const loops = prev.filter((e) => e.kind === 'sp');
+        const f = prev.findIndex((e) => e.kind === 'sp');
+        if (loops.length > 1 && prev.every((e) => e.kind === 'sp' || e.kind === 'st')) {
+          const across = prev.slice(f + 1).reduce((a, e) => a + (e.kind === 'sp' ? e.len : 1), 0) + f;
+          for (const c of 'c' in fixed ? [num(fixed.c)] : [across - 1, across, across + 1, across + 2].filter((x) => x >= 3)) {
+            const ops: Op[] = [];
+            // (the anchors between the loops go unsaid: `ch 18, sk next 4 ch-3 sps`)
+            ops.push({ k: 'into', place: { to: 'sp', len: (prev[f] as { len: number }).len }, items: [st(P('sc'), q)] }, { k: 'ch', n: c });
+            for (const e of prev.slice(f + 1)) if (e.kind === 'sp') ops.push({ k: 'skipSp', len: e.len });
+            out.push({ params: { q, c }, ops, cost: 0.02 * Math.abs(q - 3) + 0.02 * Math.abs(c - across) + 0.02 });
+          }
         }
       }
       return out;
     }
     const shape = wedgeShape(prev);
     if (!shape) return out;
-    const { lead, sps, trail } = shape;
+    const { lead, segs } = shape;
+    const trail = segs[segs.length - 1].run;
+    const mids = segs.slice(0, -1).map((g) => g.run);
     if (step < grow) {
-      // a star round: every wedge stitch worked, the corner widened by 2
-      if (sps.length !== 1) return out;
-      const c0 = sps[0];
+      // a star round: every wedge stitch worked, each corner widened by 2
+      if (segs.some((g) => g.sps.length !== 1) || mids.some((w) => w < 1)) return out;
+      const c0 = segs[0].sps[0];
       for (const form of vals(fixed, 'form', ['centred', 'spiral'])) {
         for (const c of vals(fixed, 'c', [c0]).map(Number)) {
           const ops: Op[] = [];
           if (form === 'spiral') {
             // sk 1, sc in the rest, 3 sc in the corner, ch c (Fig. 80: the points turn a stitch a round)
-            if (trail) continue; // a spiral round follows a spiral or a first round (no trailing run)
-            ops.push({ k: 'skipSt', n: 1 });
-            if (lead > 1) ops.push({ k: 'each', s: P('sc'), count: lead - 1 });
-            ops.push({ k: 'into', place: { to: 'sp', len: c0 }, items: [st(P('sc'), 3)] }, { k: 'ch', n: c });
+            if (trail || lead < 1) continue; // a spiral round follows a spiral or a first round (no trailing run)
+            segs.forEach((g, k) => {
+              const w = k === 0 ? lead : segs[k - 1].run;
+              ops.push({ k: 'skipSt', n: 1 });
+              if (w > 1) ops.push({ k: 'each', s: P('sc'), count: w - 1 });
+              ops.push({ k: 'into', place: { to: 'sp', len: g.sps[0] }, items: [st(P('sc'), 3)] }, { k: 'ch', n: c });
+            });
           } else {
-            // sc in each st, (sc, ch c, sc) in the corner: the wedge grows by one at each end
+            // sc in each st, (sc, ch c, sc) in the corner: each wedge grows by one at each end
             if (lead) ops.push({ k: 'each', s: P('sc'), count: lead });
-            ops.push({ k: 'into', place: { to: 'sp', len: c0 }, items: [st(P('sc')), { k: 'ch', n: c }, st(P('sc'))] });
-            if (trail) ops.push({ k: 'each', s: P('sc'), count: trail });
+            for (const g of segs) {
+              ops.push({ k: 'into', place: { to: 'sp', len: g.sps[0] }, items: [st(P('sc')), { k: 'ch', n: c }, st(P('sc'))] });
+              if (g.run) ops.push({ k: 'each', s: P('sc'), count: g.run });
+            }
           }
           out.push({ params: { form, c }, ops, cost: form === 'spiral' ? 0.02 : 0 });
         }
       }
       return out;
     }
-    // a taper round: the wedge loses one stitch at each end, a loop is added beside it, every space
+    // a taper round: each wedge loses one stitch at each end, a loop is added beside it, every space
     // below gets an sc and a loop
     const W = lead + trail;
-    if (W < 3) return out;
-    const L0 = Math.max(...sps);
+    if (W < 3 || mids.some((w) => w < 3)) return out;
+    const L0 = Math.max(...segs.flatMap((g) => g.sps));
     for (const L of vals(fixed, 'ch', range(Math.max(3, L0 - 1), Math.min(8, L0 + 3))).map(Number)) {
       const ops: Op[] = [];
       // `sc in next 17 sts, ch 5, sk next st, sc in next ch-5 sp` (Fig. 80's order: the chain first)
@@ -126,13 +155,15 @@ const wedgestar: Motif = {
         if (lead - 2 > 0) ops.push({ k: 'each', s: P('sc'), count: lead - 2 });
       }
       ops.push({ k: 'ch', n: L }, { k: 'skipSt', n: 1 });
-      sps.forEach((len, k) => {
-        if (k > 0) ops.push({ k: 'skipSt', n: 1 });
-        ops.push({ k: 'into', place: { to: 'sp', len }, items: [st(P('sc'))] }, { k: 'ch', n: L });
+      segs.forEach((g, k) => {
+        // (the sc between two loops below is passed unsaid: `ch 5, sc in next ch-5 sp`)
+        for (const len of g.sps) ops.push({ k: 'into', place: { to: 'sp', len }, items: [st(P('sc'))] }, { k: 'ch', n: L });
+        if (k < segs.length - 1) {
+          // a whole wedge inside the repeat
+          ops.push({ k: 'skipSt', n: 1 }, { k: 'each', s: P('sc'), count: g.run - 2 }, { k: 'ch', n: L }, { k: 'skipSt', n: 1 });
+        }
       });
       if (trail) { ops.push({ k: 'skipSt', n: 1 }); if (trail - 1 > 0) ops.push({ k: 'each', s: P('sc'), count: trail - 1 }); }
-      // a wedge left with no stitch is not a wedge: the planner keeps at least one
-      if (W - 2 < 1) continue;
       out.push({ params: { ch: L }, ops, cost: 0.02 * Math.abs(L - 5) });
     }
     return out;
@@ -188,11 +219,19 @@ const pairmesh: Motif = {
     if (ctx.prev.entries.some((e) => e.kind !== 'st')) return out;
     for (const h of vals(fixed, 'st', allowedHeights(ctx, ['dc', 'tr'])).map((v) => v as Height)) {
       for (const s of vals(fixed, 'skip', [1, 2]).map(Number)) {
-        if (a % (2 + s)) continue;
-        for (const c of vals(fixed, 'ch', [1, 2, 3]).map(Number)) {
-          const ops: Op[] = [];
-          for (let j = 0; j < a / (2 + s); j++) ops.push({ k: 'each', s: P(h), count: 2 }, { k: 'ch', n: c }, { k: 'skipSt', n: s });
-          out.push({ params: { st: h, ch: c, skip: s }, ops, cost: 0.02 * Math.abs(c - 2) + 0.02 * (s - 1) });
+        // g pairs a repeat, each passing over s stitches; a repeat that does not divide passes over
+        // one stitch more after some pairs (only the remainder), spread evenly (the cost says so)
+        for (const g of [Math.floor(a / (2 + s))]) {
+          const extra = a - g * (2 + s);
+          if (g < 1 || extra > g) continue;
+          for (const c of vals(fixed, 'ch', [1, 2, 3]).map(Number)) {
+            const ops: Op[] = [];
+            for (let j = 0; j < g; j++) {
+              const more = extra && Math.floor(((j + 1) * extra) / g) > Math.floor((j * extra) / g) ? 1 : 0;
+              ops.push({ k: 'each', s: P(h), count: 2 }, { k: 'ch', n: c }, { k: 'skipSt', n: s + more });
+            }
+            out.push({ params: { st: h, ch: c, skip: s }, ops, cost: 0.02 * Math.abs(c - 2) + 0.02 * (s - 1) + (extra ? 0.05 + 0.02 * extra : 0) });
+          }
         }
       }
     }

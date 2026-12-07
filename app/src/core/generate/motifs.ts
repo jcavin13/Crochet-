@@ -29,7 +29,9 @@ import { PINEAPPLE_MOTIFS } from './vintage/pineapple';
 import { ZONE_MOTIFS } from './mandala/zones';
 
 /** The vintage layers in the order the designer offers them (the 3.13 ones: leaves, layered petals, picot join). */
-export const VINTAGE_ORDER = [...VINTAGE_BASE, 'leaves', 'rose', 'picotjoin', ...ELEMENT_ORDER, ...ELEMENT3_ORDER, ...BATCH7_ORDER, 'pineapple'] as const;
+export const VINTAGE_ORDER = [...VINTAGE_BASE, 'leaves', 'rose', 'picotjoin', ...ELEMENT_ORDER, ...ELEMENT3_ORDER, ...BATCH7_ORDER] as const;
+/** Vintage rounds of docs/round_catalogue.md not transcribed into the corpus yet (credited to the book, no corpus file). */
+export const CATALOGUE_ORDER = ['pineapple'] as const;
 
 export { anchorOps, bandOps, spaceSlots, spread } from './motifkit';
 export type { Candidate, Motif, MotifCtx } from './motifkit';

@@ -12,8 +12,8 @@
  * once part-way out where a plain round allows it (8 → 16, 6 → 12). Deterministic per seed.
  */
 import { paramSetById, paramsFile, type ParamSet } from '../../params';
-import { halveEntries, type Plan } from '../generate';
-import { prng } from '../random';
+import { halveEntries, plansMade, type Plan } from '../generate';
+import { HOPELESS, SAMPLE_PLANS, prng } from '../random';
 import type { RoundParams, ShapeTarget } from '../types';
 import { MANDALA_PALETTES, paletteOf, recolourPlan } from './colors';
 import { planMandala } from './generate';
@@ -140,16 +140,35 @@ export function randomMandala(seed: number, c: MandalaConstraints = {}, opts: Sa
   let best: { spec: MandalaSpec; bad: number; miss: number } | null = null;
   const v2 = c.version === 2, v3 = c.version === 3;
   const rnd = v3 ? prng((seed * 2654435761 + 23) >>> 0) : v2 ? prng((seed * 3266489917 + 11) >>> 0) : prng((seed * 2246822519 + 7) >>> 0);
+  const start = plansMade();
+  const want = c.sizeCm ?? 30;
+  // version 3: draws set aside unsearched (their first plan missed more than HOPELESS rounds)
+  const later: { spec: MandalaSpec; q: number }[] = [];
   for (let attempt = 0; attempt < (opts.raw ? 1 : v3 ? 3 : 4); attempt++) {
-    const { spec, plan } = v3 ? sampleV3(rnd, seed, c, params) : v2 ? sampleZones(rnd, seed, c, params) : sampleOnce(rnd, seed, c, params);
-    const bad = plan.planned.filter((p) => p.pred.cls !== (p.aim === 'cup' ? 'cup' : p.aim)).length;
-    const want = c.sizeCm ?? 30;
+    // version 3: no further draw once this sample has cost SAMPLE_PLANS plans ("Surprise me" on a phone)
+    if (v3 && best && plansMade() - start >= SAMPLE_PLANS) break;
+    const { spec, plan, quick }: { spec: MandalaSpec; plan: Plan; quick?: boolean } = v3 ? sampleV3(rnd, seed, c, params) : v2 ? sampleZones(rnd, seed, c, params) : sampleOnce(rnd, seed, c, params);
+    const bad = misses(plan);
+    if (quick) { later.push({ spec, q: bad }); if (!best) best = { spec, bad, miss: Infinity }; continue; }
     const miss = Math.abs(diameterCm(plan) - want) / want;
     if (!best || bad < best.bad || (bad === best.bad && miss < best.miss - 0.02)) best = { spec, bad, miss };
     if (bad === 0 && miss < 0.12) break;
   }
+  // flatness first: when no searched draw came out flat, search the set-aside ones too (fewest first
+  // misses first) until one does
+  if (best && best.bad > 0) {
+    for (const { spec } of later.sort((a, b) => a.q - b.q)) {
+      const plan = planMandala(spec, params);
+      const bad = misses(plan);
+      const miss = Math.abs(diameterCm(plan) - want) / want;
+      if (bad < best.bad || (bad === best.bad && miss < best.miss - 0.02)) best = { spec, bad, miss };
+      if (bad === 0) break;
+    }
+  }
   return best!.spec;
 }
+
+const misses = (plan: Plan) => plan.planned.filter((p) => p.pred.cls !== (p.aim === 'cup' ? 'cup' : p.aim)).length;
 
 function sampleOnce(r: R, seed: number, c: MandalaConstraints, params: ParamSet): { spec: MandalaSpec; plan: Plan } {
   const syms = typeof c.symmetry === 'number' ? [c.symmetry] : c.symmetry?.length ? c.symmetry : [6, 8, 8, 12];
@@ -251,7 +270,7 @@ export const V3_ORDERS = [5, 6, 7, 8, 8, 10, 11, 12, 15];
  * cuts the held-count body where the size less the re-cut tail and the edge is reached, then adds the
  * tail (a solid sc band, the fine net on ×3 – ×6 the count) and the edge.
  */
-function sampleV3(r: R, seed: number, c: MandalaConstraints, params: ParamSet): { spec: MandalaSpec; plan: Plan } {
+function sampleV3(r: R, seed: number, c: MandalaConstraints, params: ParamSet): { spec: MandalaSpec; plan: Plan; quick?: boolean } {
   const syms = typeof c.symmetry === 'number' ? [c.symmetry] : c.symmetry?.length ? c.symmetry : V3_ORDERS;
   const n = choose(r, syms);
   const mirror = c.mirror ?? r() < 0.75;
@@ -280,7 +299,10 @@ function sampleV3(r: R, seed: number, c: MandalaConstraints, params: ParamSet): 
     if (e >= 3 && k >= 0 && diameterCm(plan, k) * 10 >= want * 10 - edgeMm) { cut = e; break; }
   }
   const spec: MandalaSpec = { ...base, rounds: [...draft.slice(0, cut), ...z.tail, ...z.edge] };
-  return { spec, plan: planMandala(spec, params) };
+  // a draw whose first plan misses more than two rounds is judged by that plan: the search mends one
+  // or two misses, and a full search of a hopeless draw only costs time ("Surprise me" on a phone)
+  const quick = planMandala(spec, params, { backtrack: false });
+  return misses(quick) > HOPELESS ? { spec, plan: quick, quick: true } : { spec, plan: planMandala(spec, params) };
 }
 
 /* ------------------------------------------------------------------ bigger / smaller */
