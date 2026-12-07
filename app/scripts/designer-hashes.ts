@@ -24,6 +24,7 @@ const SEEDS = Number(arg('--seeds') ?? 100);
 const only = arg('--only');
 const h = (s: string) => createHash('sha256').update(s).digest('hex').slice(0, 16);
 const P = paramSetById(paramsFile.default_set) ?? paramsFile.sets[0];
+const LIVE = process.argv.includes('--live');
 
 function group(name: string, items: () => Iterable<string>) {
   const all = createHash('sha256');
@@ -32,7 +33,7 @@ function group(name: string, items: () => Iterable<string>) {
   console.log(`${name.padEnd(28)} ${String(n).padStart(4)}  ${all.digest('hex').slice(0, 16)}`);
 }
 
-if (!only || only === 'doily') {
+if (!LIVE && (!only || only === 'doily')) {
   group('doily presets', function* () { for (const p of PRESETS) yield p.id + h(generateDoily(p.spec, P).text); });
   // `--each`: one line per doily preset, to say which presets a change touched
   if (process.argv.includes('--each')) for (const p of PRESETS) console.log(`  ${p.id.padEnd(26)} ${h(generateDoily(p.spec, P).text)}`);
@@ -42,7 +43,7 @@ if (!only || only === 'doily') {
     });
   }
 }
-if (!only || only === 'mandala') {
+if (!LIVE && (!only || only === 'mandala')) {
   group('mandala presets', function* () {
     for (const p of MANDALA_PRESETS) yield p.id + h(generateMandala(p.spec, paramSetById(p.paramsId) ?? P).text);
   });
@@ -51,7 +52,7 @@ if (!only || only === 'mandala') {
     for (let s = 0; s < SEEDS; s++) { const spec = randomMandala(s, { params: W }); yield h(JSON.stringify(spec)) + h(generateMandala(spec, W).text); }
   });
 }
-if (!only || only === 'snowflake') {
+if (!LIVE && (!only || only === 'snowflake')) {
   group('snowflake presets', function* () { for (const p of SNOWFLAKE_PRESETS) yield p.id + h(generateSnowflake(p.spec, P).text); });
   group('snowflake random', function* () {
     for (let s = 0; s < SEEDS; s++) { const spec = randomSnowflake(s, {}); yield h(JSON.stringify(spec)) + h(generateSnowflake(spec, P).text); }
@@ -93,4 +94,36 @@ if (process.argv.includes('--v5')) {
   group('mandala random v3', function* () {
     for (let s = 0; s < SEEDS; s++) { const spec = randomMandala(s, { params: W, version: 3 }); yield h(JSON.stringify(spec)) + h(generateMandala(spec, W).text); }
   });
+}
+/**
+ * `--live` (alone): one line per seed for the versions live after the 2026-12-12 merge (doily v5, mandala v3,
+ * snowflake v2), at the generators' defaults and at the designer pages' own settings. A later change
+ * must reproduce every line (decision 55); `--seeds` sets how many (default 50 here).
+ */
+if (process.argv.includes('--live')) {
+  const N = Number(arg('--seeds') ?? 50);
+  const W = paramSetById('worsted-4_5.0mm') ?? P;
+  const T = paramSetById('thread-10_1.5mm') ?? P;
+  const line = (name: string, s: number, spec: unknown, text: string) => console.log(`${name.padEnd(22)} ${String(s).padStart(3)}  ${h(JSON.stringify(spec))} ${h(text)}`);
+  const ui = { symmetry: PRESETS[0].spec.symmetry, rounds: [7, 10] as [number, number], lacy: 0.6, heights: ['sc', 'hdc', 'dc', 'tr'] as never, target: { shape: 'flat' as const }, terms: 'US' as const, params: T, version: 5 as const };
+  const first = MANDALA_PRESETS.find((p) => p.id === 'ripple-rings') ?? MANDALA_PRESETS[0];
+  const FP = paramSetById(first.paramsId) ?? W;
+  const mui = { symmetry: first.spec.symmetry, sizeCm: first.sizeCm || 30, params: FP, target: { shape: 'flat' as const }, terms: 'US' as const, colorPlan: first.spec.colorPlan, version: 3 as const };
+  const sui = { bold: 0.4, spiky: 0.6, ornate: 0.5, sizeCm: [7, 9] as [number, number], points: SNOWFLAKE_PRESETS[1].spec.points, params: T, version: 2 as const };
+  const which = (k: string) => !only || only === k;
+  for (let s = 0; s < N; s++) {
+    if (which('doily')) {
+      let spec = randomSpec(s, { version: 5, params: P }); line('doily v5', s, spec, generateDoily(spec, P).text);
+      spec = randomSpec(s, ui); line('doily v5 ui', s, spec, generateDoily(spec, T).text);
+      spec = randomSpec(s, { ...ui, mirror: false }); line('doily v5 ui rot', s, spec, generateDoily(spec, T).text);
+    }
+    if (which('mandala')) {
+      let m = randomMandala(s, { params: W, version: 3 }); line('mandala v3', s, m, generateMandala(m, W).text);
+      m = randomMandala(s, mui); line('mandala v3 ui', s, m, generateMandala(m, FP).text);
+    }
+    if (which('snowflake')) {
+      let f = randomSnowflake(s, { version: 2 }); line('snowflake v2', s, f, generateSnowflake(f, P).text);
+      f = randomSnowflake(s, sui); line('snowflake v2 ui', s, f, generateSnowflake(f, T).text);
+    }
+  }
 }
