@@ -899,6 +899,10 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
             # (a round the outline lays out -- a polygon side, a border -- keeps its layout's lengths, N8-N10)
             if outline is not None and outline.round_kind[g.nodes[M[0]]["round"]]:
                 continue
+            # (only short stitches lie along the chain: a taller one's top stands off the loop and
+            # spreads there as a fan does)
+            if any(float(h[i]) > params.height("hdc") for i in M):
+                continue
             Ct = sum(float(w_eff[i]) for i in M)
             Cb = sum(float(w[c]) for c in sp["chains"])
             if not Ct > Cb:

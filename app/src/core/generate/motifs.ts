@@ -280,7 +280,11 @@ const fans = anchorMotif({
   stride: (g) => (g.form === 'shell' ? 2 : 1),
   maxSkip: 3,
   valid: (g, ctx) => (g.form === 'shell' ? num(g.size) >= 3 : ctx.prev.kind === 'lace' && num(g.size) >= 5),
-  extraCost: (g) => 0.03 * Math.abs(num(g.size) - 7) + 0.15 * num(g.ch),
+  // engine 5: a fan in a loop holds about 1.3 stitches per chain of the loop (P4)
+  extraCost: (g, ctx) => {
+    const L = (ctx.engine ?? 0) >= 5 && g.form !== 'shell' ? prevChain(ctx) : 0;
+    return 0.03 * Math.abs(num(g.size) - (L ? Math.round(1.3 * L) : 7)) + 0.15 * num(g.ch);
+  },
 });
 
 const picot = anchorMotif({

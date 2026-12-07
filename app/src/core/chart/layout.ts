@@ -645,18 +645,15 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         for (const gr of groups) {
           const nd = graph.nodes[gr[Math.floor(gr.length / 2)]];
           let p = legPoint(nd, 0, undefined);
-          if (p && gr.length > 1 && !(poly!.groups.get(k) ?? []).length) {
+          // (a corner group worked into one chain space — "(3 dc, ch 2, 3 dc) in next ch-3 sp" — whose
+          // legs spread along the space: over the space's middle, not its middle stitch's end of it)
+          const a0g = nd.into[0];
+          const inOneSp = !!a0g && 'space' in a0g && gr.every((u) => { const b = graph.nodes[u].into[0]; return !graph.nodes[u].into.length || (!!b && 'space' in b && b.space === a0g.space); });
+          if (p && gr.length > 1 && (inOneSp || !(poly!.groups.get(k) ?? []).length)) {
             // (the stitches under a corner: their mean direction)
             let sx = 0, sy = 0;
             for (const u of gr) { const q = legPoint(graph.nodes[u], 0, undefined); if (q) { const l = Math.hypot(q.x, q.y) || 1; sx += q.x / l; sy += q.y / l; } }
             if (sx || sy) p = { ...p, x: sx, y: sy };
-          }
-          if (!p && nd.type === 'ch' && gr.some((u) => graph.nodes[u].into.length)) {
-            // (a corner group with its chain in the middle — "(3 dc, ch 2, 3 dc) in next ch-3 sp":
-            // over its stitches' anchors, not between the groups either side of it)
-            let sx = 0, sy = 0, q0: typeof p = null;
-            for (const u of gr) { const q = graph.nodes[u].into.length ? legPoint(graph.nodes[u], 0, undefined) : null; if (q) { q0 ??= q; const l = Math.hypot(q.x, q.y) || 1; sx += q.x / l; sy += q.y / l; } }
-            if (q0 && (sx || sy)) p = { ...q0, x: sx, y: sy };
           }
           if (!p && nd.type === 'ch' && !nd.countsAs) {
             // an arc corner (a bare chain arc, corners.ts `guidedArcs`): over the middle of the

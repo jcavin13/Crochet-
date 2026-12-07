@@ -119,3 +119,71 @@ export function composeZones(r: Rnd, o: ZoneOptions): { blocks: MandalaRound[][]
   const edge = !o.mirror && r() < 0.6 ? [Z('flames')] : choose(r, edges);
   return { blocks, edge, ...(up ? { regroup: up } : {}) };
 }
+
+/** Growth style of the newer samplers (doily version 5, mandala version 3). */
+export type Growth = 'double' | 'vintage';
+
+/** The re-cut factors of P2 (×3 – ×6, ×3 the commonest) that keep the count at most `max`. */
+export function recutFactors(n: number, max = 48): number[] {
+  return [3, 3, 4, 5, 6].filter((k) => n * k <= max);
+}
+
+/**
+ * "Vintage growth" (docs/design_principles.md P1–P7, P11–P13; round catalogue #31): the count of the
+ * centre is held all the way out and the piece grows by lengthening chains and adding stitches per
+ * repeat (the planner solves the loop lengths flat at the held count); open rounds are closed by a
+ * covering or straightening round, more open rounds outward; sc is the ground and dc the usual
+ * tallest stitch. One late re-cut by ×3 – ×6 is kept apart (`tail`): a solid sc band, then a fine net
+ * on the multiplied count, worked just before the edge (at about 0.7 – 0.9 of the radius).
+ */
+export function composeVintage(r: Rnd, o: ZoneOptions): { blocks: MandalaRound[][]; tail: MandalaRound[]; edge: MandalaRound[]; factor?: number } {
+  const blocks: MandalaRound[][] = [];
+  const lace = o.mode === 'doily';
+  // a small solid core (P7): one or two rounds
+  blocks.push([Z('hub', { form: choose(r, lace ? ['disc', 'disc', 'picots', 'rosette'] : ['disc', 'disc', 'ringring', 'rosette']) })]);
+  // spokes early (P11): rays straight off the core now and then, else a plain sc round
+  if (r() < 0.45) blocks.push([Z('rays', { rounds: 2, st: 'dc' }), Z('filler', { st: 'sc' })]);
+  else blocks.push([Z('solid', { st: 'sc' })]);
+  // the body: open rounds each closed by a filling round (P4), dense rounds between (P3); the open
+  // runs lengthen outward; one feature tier (P12) in the middle
+  const feature = choose(r, lace ? ['wedges', 'petalring', 'wings', 'trellis'] : ['petalring', 'petalring', 'wings', 'trellis']);
+  const featureAt = int(r, 1, 2);
+  for (let cycle = 0; cycle < 6; cycle++) {
+    if (cycle === featureAt) {
+      switch (feature) {
+        case 'wedges': blocks.push([Z('solid', { st: 'sc' }), Z('wedges', { st: 'sc' }), Z('filler', { st: 'sc' })]); break;
+        case 'petalring': blocks.push([Z('petalring', { form: choose(r, PETALS) }), Z('filler', { st: 'sc' })]); break;
+        case 'wings': {
+          const lean = o.mirror ? 'both' : choose(r, ['oneway', 'both'] as const);
+          blocks.push([Z('solid', { st: 'sc' }), Z('wings', { lean, rounds: 3 }), Z('filler', { st: 'sc' })]);
+          break;
+        }
+        default: blocks.push([Z('trellis', { knot: 'sc', rounds: 3 }), Z('filler', { st: 'sc' })]);
+      }
+      continue;
+    }
+    const open = choose(r, lace
+      ? ['covered', 'covered', 'mesh', 'net', 'rays']
+      : ['covered', 'rays', 'trellis', 'mesh']);
+    const runs = cycle < 2 ? 1 : cycle < 4 ? 2 : 3;
+    switch (open) {
+      case 'covered': blocks.push([Z('covered', { form: r() < 0.3 ? 'fan' : 'solid', st: 'sc', crest: 0 })]); break;
+      case 'mesh': blocks.push([Z('mesh'), ...(runs > 1 ? [Z('mesh')] : []), Z('filler', { st: 'sc' })]); break;
+      case 'net': blocks.push([Z('net', { rounds: Math.max(2, runs), grow: choose(r, [1, 2] as const) }), Z('filler', { st: 'sc' })]); break;
+      case 'trellis': blocks.push([Z('trellis', { knot: 'sc', rounds: Math.max(2, runs) }), Z('filler', { st: 'sc' })]); break;
+      default: blocks.push([Z('rays', { rounds: Math.max(2, runs), st: 'dc' }), Z('filler', { st: 'sc' })]);
+    }
+    // a dense round between (single-round alternation is the vintage default)
+    if (r() < 0.5) blocks.push([Z('solid', { st: choose(r, ['sc', 'sc', 'dc'] as const) })]);
+  }
+  // the late re-cut onto a solid band, then a fine net to the edge (#31)
+  const ks = recutFactors(o.n);
+  const factor = ks.length ? choose(r, ks) : undefined;
+  const tail: MandalaRound[] = factor
+    ? [Z('solid', { st: 'sc' }), Z('mesh', { per: 1 }, { regroup: o.n * factor }), ...(lace && r() < 0.5 ? [Z('mesh')] : [])]
+    : [];
+  // edge (P10): loops and picot loops first, fans and points less often
+  const edges: MandalaRound[][] = [[Z('picotloops')], [Z('picotloops')], [Z('picot')], [Z('fans', { form: 'scallop' })], ...(lace ? [] : [[Z('scallops', { form: 'round' })]])];
+  const edge = !o.mirror && r() < 0.3 ? [Z('flames')] : choose(r, edges);
+  return { blocks, tail, edge, ...(factor ? { factor } : {}) };
+}

@@ -268,8 +268,10 @@ export interface RoundSpec {
  *    layer places its groups, increases and skips symmetrically about an axis the piece keeps, and
  *    the planner prefers the candidates that keep one (docs/issues.md N12). Granny fixes: a picot
  *    edge on granny corners, an 8-fold granny centre, a smaller chain ring.
+ * 5: the vintage proportions of docs/design_principles.md: covering loops at about 1.4 sc per chain
+ *    and fans at about 1.3 stitches per chain (P4), sc preferred over taller stitches (P5).
  */
-export type Engine = 2 | 3 | 4;
+export type Engine = 2 | 3 | 4 | 5;
 /** The engine level of a spec or context (0: none). */
 export const engineOf = (x: { engine?: Engine } | undefined): number => x?.engine ?? 0;
 

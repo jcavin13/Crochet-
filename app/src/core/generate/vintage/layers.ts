@@ -106,10 +106,14 @@ const covered: Motif = {
                 if (form === 'fan' && q - 2 * e < 1) continue;
                 const cover: Item[] = form === 'fan' ? [st(P('sc'), e), st(P(h), q - 2 * e), st(P('sc'), e)] : [st(P(h), q)];
                 const ops = bandOps(ctx.prev, () => (anchor ? [st(P(h === 'dc' && form === 'fan' ? 'sc' : h))] : 'skip'), () => cover);
-                // the corpus covers a ch-L loop with about L + 4 sc (Beeton) — preferred among flat choices
+                // the corpus covers a ch-L loop with about L + 4 sc (Beeton) — preferred among flat choices;
+                // engine 5: the measured medians of the whole corpus (P4), round(1.4 L) sc over a loop and
+                // round(1.3 L) stitches in a fan, and a stronger lean to sc (P5)
+                const v5 = (ctx.engine ?? 0) >= 5;
+                const aim = v5 ? Math.round((form === 'fan' ? 1.3 : 1.4) * L) : L + 4;
                 out.push({
                   params: { st: h, form, ...(form === 'fan' ? { ends: e } : {}), anchor, fill: q }, ops,
-                  cost: 0.03 * Math.abs(q + anchor - (L + 4)) + (h === 'sc' ? 0 : 0.05) + (form === 'fan' ? 0.08 : 0),
+                  cost: 0.03 * Math.abs(q + anchor - aim) + (h === 'sc' ? 0 : v5 ? 0.12 : 0.05) + (form === 'fan' ? 0.08 : 0),
                 });
               }
             }

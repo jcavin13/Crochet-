@@ -805,6 +805,7 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
   // consecutive stitches of the loop take the chain's spacing (packing Cb / Ct).
   {
     const fillOf = new Int32Array(n).fill(-1), fillF = new Map<number, number>();
+    const hShort = param(params, 'hdc', 'height');
     g.spaces.forEach((sp, k) => {
       if (sp.kind !== 'chsp' || !sp.chains.length || g.rounds[sp.round]?.kind === 'row') return;
       const M: number[] = [];
@@ -812,6 +813,10 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
       if (M.length < FAN_ON_LOOP || M.length > sp.chains.length || M.some((i) => fillOf[i] !== -1 || standing.has(i))) return;
       // (a round the outline lays out — a polygon side, a border — keeps its layout's lengths, N8–N10)
       if (outline?.roundKind[g.nodes[M[0]].round]) return;
+      // (only short stitches lie along the chain: a taller stitch's top stands off the loop, on a
+      // wider course than its foot, and spreads there as a fan does — packing it to the chain would
+      // pull in a round the next round must stretch out again)
+      if (M.some((i) => h[i] > hShort)) return;
       let Ct = 0, Cb = 0;
       for (const i of M) Ct += wEff[i];
       for (const c of sp.chains) Cb += w[c];

@@ -17,7 +17,7 @@ import { prng } from '../random';
 import type { RoundParams, ShapeTarget } from '../types';
 import { MANDALA_PALETTES, paletteOf, recolourPlan } from './colors';
 import { planMandala } from './generate';
-import { composeZones } from './grammar';
+import { composeVintage, composeZones, type Growth } from './grammar';
 import type { MandalaColorPlan, MandalaRound, MandalaSpec } from './types';
 
 export interface MandalaConstraints {
@@ -41,9 +41,16 @@ export interface MandalaConstraints {
    * alternating, one count change by ×2 or ×1.5, an edge; one colour with an accent unless a colour
    * plan is given.
    */
-  version?: 1 | 2;
+  version?: 1 | 2 | 3;
   /** Version 2: false = rotation only (leaning zones allowed); default drawn (mostly mirrored). */
   mirror?: boolean;
+  /**
+   * Version 3: the growth style. 'vintage' (docs/design_principles.md P1, P2): the count held, one
+   * late ×3 – ×6 re-cut onto a solid band before a fine net; 'double': the zone grammar of version 2.
+   * Absent: drawn, vintage growth about two times in three. Version 3 designs use engine 5 and draw
+   * odd orders 5, 7, 11 and 15 too.
+   */
+  growth?: Growth;
 }
 
 const DEFAULT_PARAMS = paramSetById('worsted-4_5.0mm') ?? paramSetById(paramsFile.default_set) ?? paramsFile.sets[0];
@@ -131,10 +138,10 @@ export interface SampleOptions {
 export function randomMandala(seed: number, c: MandalaConstraints = {}, opts: SampleOptions = {}): MandalaSpec {
   const params = c.params ?? DEFAULT_PARAMS;
   let best: { spec: MandalaSpec; bad: number; miss: number } | null = null;
-  const v2 = c.version === 2;
-  const rnd = v2 ? prng((seed * 3266489917 + 11) >>> 0) : prng((seed * 2246822519 + 7) >>> 0);
-  for (let attempt = 0; attempt < (opts.raw ? 1 : 4); attempt++) {
-    const { spec, plan } = v2 ? sampleZones(rnd, seed, c, params) : sampleOnce(rnd, seed, c, params);
+  const v2 = c.version === 2, v3 = c.version === 3;
+  const rnd = v3 ? prng((seed * 2654435761 + 23) >>> 0) : v2 ? prng((seed * 3266489917 + 11) >>> 0) : prng((seed * 2246822519 + 7) >>> 0);
+  for (let attempt = 0; attempt < (opts.raw ? 1 : v3 ? 3 : 4); attempt++) {
+    const { spec, plan } = v3 ? sampleV3(rnd, seed, c, params) : v2 ? sampleZones(rnd, seed, c, params) : sampleOnce(rnd, seed, c, params);
     const bad = plan.planned.filter((p) => p.pred.cls !== (p.aim === 'cup' ? 'cup' : p.aim)).length;
     const want = c.sizeCm ?? 30;
     const miss = Math.abs(diameterCm(plan) - want) / want;
@@ -233,6 +240,46 @@ function sampleZones(r: R, seed: number, c: MandalaConstraints, params: ParamSet
     if (e >= 3 && k >= 0 && diameterCm(plan, k) * 10 >= want * 10 - edgeMm) { cut = e; break; }
   }
   const spec: MandalaSpec = { ...base, rounds: [...draft.slice(0, cut), ...edge] };
+  return { spec, plan: planMandala(spec, params) };
+}
+
+/** Orders version 3 draws when the seed chooses (P16: odd orders as freely as even ones). */
+export const V3_ORDERS = [5, 6, 7, 8, 8, 10, 11, 12, 15];
+
+/**
+ * Version 3: vintage growth (drawn often) or the zone grammar's doubling, on engine 5. Vintage growth
+ * cuts the held-count body where the size less the re-cut tail and the edge is reached, then adds the
+ * tail (a solid sc band, the fine net on ×3 – ×6 the count) and the edge.
+ */
+function sampleV3(r: R, seed: number, c: MandalaConstraints, params: ParamSet): { spec: MandalaSpec; plan: Plan } {
+  const syms = typeof c.symmetry === 'number' ? [c.symmetry] : c.symmetry?.length ? c.symmetry : V3_ORDERS;
+  const n = choose(r, syms);
+  const mirror = c.mirror ?? r() < 0.75;
+  const growth: Growth = c.growth ?? (r() < 0.65 ? 'vintage' : 'double');
+  const want = Math.max(8, c.sizeCm ?? 30);
+  const pal = c.paletteId ? MANDALA_PALETTES.find((p) => p.id === c.paletteId) ?? MANDALA_PALETTES[0] : choose(r, MANDALA_PALETTES);
+  const palette = paletteOf(pal.colors);
+  const colorPlan: MandalaColorPlan = c.colorPlan ?? { kind: 'single' };
+  const accent = colorPlan.kind === 'single' && palette.length > 1;
+  const vintage = growth === 'vintage';
+  const z = vintage ? composeVintage(r, { n, mirror, mode: 'mandala', accent }) : { ...composeZones(r, { n, mirror, mode: 'mandala', accent }), tail: [] as MandalaRound[] };
+  const base: Omit<MandalaSpec, 'rounds'> = {
+    symmetry: n, palette, colorPlan, seed, terms: c.terms ?? 'US', target: c.target ?? { shape: 'flat' },
+    style: { lacy: 0.15, heights: vintage ? ['sc', 'hdc', 'dc'] : ['sc', 'hdc', 'dc', 'tr'] }, mirror, engine: 5,
+  };
+  const hdc = params.stitches.hdc?.height ?? 8;
+  const roughRounds = Math.ceil((want * 10) / 2 / (hdc * 1.1));
+  const ends: number[] = [];
+  const draft: MandalaRound[] = [];
+  for (const b of z.blocks) { if (draft.length >= roughRounds + 4) break; draft.push(...b); ends.push(draft.length); }
+  const plan = planMandala({ ...base, rounds: draft }, params, { backtrack: false });
+  const edgeMm = (2 + z.tail.length) * 2 * (params.stitches.dc?.height ?? 12);
+  let cut = draft.length;
+  for (const e of ends) {
+    const k = lastPlannedOfLayer(plan, e - 1);
+    if (e >= 3 && k >= 0 && diameterCm(plan, k) * 10 >= want * 10 - edgeMm) { cut = e; break; }
+  }
+  const spec: MandalaSpec = { ...base, rounds: [...draft.slice(0, cut), ...z.tail, ...z.edge] };
   return { spec, plan: planMandala(spec, params) };
 }
 
