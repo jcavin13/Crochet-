@@ -154,17 +154,20 @@ export function composeVintage(r: Rnd, o: ZoneOptions): { blocks: MandalaRound[]
   // (counterchange wedges, round catalogue #3: a diamond band without colour)
   const feature = choose(r, lace ? ['wedges', 'petalring', 'wings', 'trellis', 'exchange'] : ['petalring', 'petalring', 'wings', 'trellis', 'exchange']);
   const featureAt = int(r, 1, 2);
+  // the band a feature tier stands on: at 11 repeats and more an sc band near the centre can only
+  // grow by a whole repeat (+20 – 25 % there) and ruffles or cups; a dc band wants about that much
+  const band = wide ? 'dc' : 'sc';
   for (let cycle = 0; cycle < 6; cycle++) {
     if (cycle === featureAt) {
       switch (feature) {
-        case 'wedges': blocks.push([Z('solid', { st: 'sc' }), Z('wedges', { st: 'sc' }), Z('filler', { st: 'sc' })]); break;
+        case 'wedges': blocks.push([Z('solid', { st: band }), Z('wedges', { st: 'sc' }), Z('filler', { st: 'sc' })]); break;
         case 'petalring': blocks.push([Z('petalring', { form: choose(r, PETALS) }), Z('filler', { st: 'sc' })]); break;
         case 'wings': {
           const lean = o.mirror ? 'both' : choose(r, ['oneway', 'both'] as const);
-          blocks.push([Z('solid', { st: 'sc' }), Z('wings', { lean, rounds: 3 }), Z('filler', { st: 'sc' })]);
+          blocks.push([Z('solid', { st: band }), Z('wings', { lean, rounds: 3 }), Z('filler', { st: 'sc' })]);
           break;
         }
-        case 'exchange': blocks.push([Z('solid', { st: 'sc' }), Z('exchange', { rounds: 3 }), Z('filler', { st: 'sc' })]); break;
+        case 'exchange': blocks.push([Z('solid', { st: band }), Z('exchange', { rounds: 3 }), Z('filler', { st: 'sc' })]); break;
         default: blocks.push([Z('trellis', { knot: 'sc', rounds: 3 }), Z('filler', { st: 'sc' })]);
       }
       continue;

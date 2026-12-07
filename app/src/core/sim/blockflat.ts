@@ -12,7 +12,7 @@ import { simConfig as defaultConfig, type SimConfig } from '../params';
 import { Lbfgs, now as clock, springEnergy, type SpringSet } from './lbfgs';
 import { COURSE, FAN_ON_LOOP, WALE, countsAsStitch, type Network } from './network';
 import { onArm } from './spine';
-import { midRingCovers } from '../flatness';
+import { analyzeFlatness, midRingCovers } from '../flatness';
 import { blockingConfig, pinRound, pinTargets, referenceEmbedding, segCross, selectPins, travelNodes, type Embedding, type PinMode, type Pins } from './embedding';
 
 /** setupFlatBlock's error when the reference embedding leaves the piece undrawn or unpinned. */
@@ -466,13 +466,17 @@ export const WAVE_SOLID = 0.1;
 /**
  * N29 (round 10): the rounds judged for in-plane waves — closed rounds (not rows, not worked into a
  * ring, not fans on chain loops) of solid fabric (at most WAVE_SOLID of their nodes chains: a lace
- * round's stitches do not make a fabric edge) with at least 24 drawn stitches, each with its window
- * and its sinuosity in the reference embedding (the designed shape).
+ * round's stitches do not make a fabric edge) with at least 24 drawn stitches that the count rule
+ * calls too full (class ruffle: the measure confirms and sizes what the count rule predicts; alone
+ * it cannot tell a wave from the reshaping pins give lace and pointed rounds — round-10 scan),
+ * each with its window and its sinuosity in the reference embedding (the designed shape).
  */
-export function waveRounds(net: Network, P: ArrayLike<number>, inc: Uint8Array, skip: Set<number>, uptoRound?: number): { round: number; ids: number[]; k: number; ref: number }[] {
+export function waveRounds(net: Network, P: ArrayLike<number>, inc: Uint8Array, skip: Set<number>, uptoRound?: number, config: SimConfig = defaultConfig): { round: number; ids: number[]; k: number; ref: number }[] {
   const g = net.graph, out: { round: number; ids: number[]; k: number; ref: number }[] = [];
+  const fl = analyzeFlatness(g, net.params, { tol: config.flatness?.tol, chainSlackMin: config.flatness?.chain_slack_min, chainNominal: config.flatness?.chain_nominal });
+  const full = new Set(fl.rounds.filter((r) => r.class === 'ruffle').map((r) => r.round));
   for (const R of g.rounds) {
-    if (R.first < 0 || R.kind === 'row' || skip.has(R.index)) continue;
+    if (R.first < 0 || R.kind === 'row' || skip.has(R.index) || !full.has(R.index)) continue;
     if (uptoRound !== undefined && R.index > uptoRound) continue;
     const ids: number[] = [];
     let all = 0, chains = 0;
@@ -559,7 +563,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
   // stitches over windows of a sixteenth of the round, against the reference embedding's (scale-free:
   // a round pinned larger or smaller but true to its shape reads 0; stitch-scale detail and the
   // round's own corners divide out). Judged on solid rounds only (`waveRounds`)
-  const waveSets = waveRounds(net, emb.P, inc, skipC, opts.uptoRound);
+  const waveSets = waveRounds(net, emb.P, inc, skipC, opts.uptoRound, config);
   const waveOf = (Y: Float64Array, rs: Map<number, { course: number | null }>): [number, number] => {
     let w = 0, wr = -1;
     for (const ws of waveSets) {
@@ -811,7 +815,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
       } else { verdict = 'blocks flat'; reason = ''; message = 'Blocks flat.'; }
       // N29: the reason line when waves set the pin-out size
       if (wavy && b !== natural && reason !== 'rings' && reason !== 'folds') {
-        message += ` Pinned out ${pct(b.s / natural!.s - 1)} % beyond the size at which its edge comes taut: there ${lab(natW[1])} waves in the plane (its outline ${pct(natW[0])} % longer than its shape) — it has more stitches than its room.`;
+        message += ` (Where its edge first comes taut, ${lab(natW[1])} waves in the plane — its outline ${pct(natW[0])} % longer than its shape: more stitches than its room.)`;
       }
     }
     const positions = new Float64Array(3 * N).fill(NaN);

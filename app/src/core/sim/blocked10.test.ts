@@ -1,4 +1,5 @@
 // Blocked view, round 10 (2026-12-11): edging presets in the blocked view (docs/feedback/2026-12-11-edging-round3.jpg).
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { compilePattern } from '../notation';
 import { paramsFor, simConfig, paramSetById, paramsFile } from '../params';
@@ -6,6 +7,8 @@ import { buildNetwork } from './network';
 import { blockFlat } from './blockflat';
 import { EDGING_PRESETS, generateEdging } from '../edging';
 
+const WAVES = new URL('../../../../spec/fixtures/extra/waves/', import.meta.url).pathname;
+const CORPUS = new URL('../../../../data/corpus/', import.meta.url).pathname;
 const net = (text: string) => { const p = compilePattern(text).pattern!; return buildNetwork(p, paramsFor(p), simConfig); };
 const edging = (id: string) => {
   const P = paramSetById(paramsFile.default_set) ?? paramsFile.sets[0];
@@ -45,5 +48,22 @@ describe('edging presets in the blocked view (round 10)', () => {
       expect(b.verdict, id).toBe('blocks flat');
       expect(b.needed, id).toBeLessThan(0.05);
     }
+  }, 120000);
+});
+
+describe('in-plane waves (N29)', () => {
+  it('a square whose sides gain more stitches than a flat square needs waves at its natural size: not flat', () => {
+    const b = blockFlat(net(readFileSync(`${WAVES}tidy_square.cro`, 'utf8')));
+    // round 9 read "blocks flat 3.3 %": the excess stitches waved in the plane, each spring at rest
+    expect(b.naturalWave).toBeGreaterThan(0.1);
+    expect(b.verdict).toBe('will not block flat');
+    expect(b.message).toMatch(/waves in the plane/);
+    expect(b.wave).toBeLessThanOrEqual(0.05 + 1e-9);
+  }, 120000);
+
+  it('a square that gains what a flat square needs keeps its verdict', () => {
+    const b = blockFlat(net(readFileSync(`${CORPUS}vintage-kerzman-ridged-square-4.cro`, 'utf8')));
+    expect(b.verdict).toBe('blocks flat');
+    expect(b.naturalWave).toBeLessThan(0.05);
   }, 120000);
 });

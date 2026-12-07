@@ -207,14 +207,20 @@ def sinuosity(ids: list, X: np.ndarray, k: int) -> float:
     return path / chord if chord > 0 else math.inf
 
 
-def wave_rounds(net, P: np.ndarray, inc: np.ndarray, skip: set, upto_round: int | None = None) -> list[dict]:
+def wave_rounds(net, P: np.ndarray, inc: np.ndarray, skip: set, upto_round: int | None = None,
+                config: dict | None = None) -> list[dict]:
     """The rounds judged for in-plane waves: closed rounds (not rows, not worked into a ring, not fans
     on chain loops) of solid fabric (at most WAVE_SOLID of their nodes plain chains) with at least 24
     drawn stitches, each with its window and its sinuosity in the reference embedding."""
+    from .flatness import analyse
     g = net.graph
     out = []
+    # only rounds the count rule calls too full (class ruffle): the measure confirms and sizes what the
+    # count rule predicts (the lab's count rule has the circle rule only: issues F2)
+    fl = analyse(g.pattern, net.params, config)
+    full = {row["round"] for row in fl["rounds"] if row["class"] == "ruffle"}
     for r, rd in enumerate(g.rounds):
-        if rd["first"] < 0 or rd["kind"] == "row" or r in skip:
+        if rd["first"] < 0 or rd["kind"] == "row" or r in skip or r not in full:
             continue
         if upto_round is not None and r > upto_round:
             continue
@@ -735,7 +741,7 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
     # N29 (round 10): in-plane waves -- a round with more stitches than the room the pins give it waves
     # in the plane, its springs at rest: its windowed sinuosity against the reference's, less what its
     # own course stretch accounts for (a round pinned taut into points)
-    wave_sets = wave_rounds(net, Z, inc, skip_c, upto_round)
+    wave_sets = wave_rounds(net, Z, inc, skip_c, upto_round, config)
 
     def wave_of(Y, rs) -> tuple[float, int]:
         w, wr = 0.0, -1
@@ -904,9 +910,8 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
             message = "Blocks flat."
         # N29: the reason line when waves set the pin-out size
         if wavy and best is not natural and reason not in ("rings", "folds"):
-            message += (f" Pinned out {_js_round((best['s'] / natural['s'] - 1) * 100)} % beyond the size at which its edge "
-                        f"comes taut: there {lab(nat_w[1])} waves in the plane (its outline {_js_round(nat_w[0] * 100)} % "
-                        "longer than its shape) — it has more stitches than its room.")
+            message += (f" (Where its edge first comes taut, {lab(nat_w[1])} waves in the plane — its outline "
+                        f"{_js_round(nat_w[0] * 100)} % longer than its shape: more stitches than its room.)")
     Y = shown["Y"]
     return {
         "verdict": verdict, "reason": reason, "message": message,
