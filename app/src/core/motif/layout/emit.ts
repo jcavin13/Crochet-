@@ -133,17 +133,20 @@ export function sideMap(s: Slot, orientation: 1 | -1 = 1): SideMap {
 }
 
 /**
- * Joins at picots or loops only (hook): when on, a motif whose last round is a picot edge (or picot
- * scallops) joins as you go at its picots, one with a loop fringe or lace arches at its loops, when
- * every neighbour it joins has the same kind of edge. Off until the notation's `at picots` /
- * `at loops` (spec/project.md 4) is in; the wording is the notation's, not this emitter's.
+ * Joins at picots or loops only (spec/project.md 4: `joining side a to side b of P at picots` /
+ * `at loops`): a motif made with generator 3 or later (MotifSpec.gen) whose last round is a picot
+ * edge, picot scallops or a fringe of picot loops joins as you go at its picots; one whose last round
+ * is a loop fringe, lace arches or a fan border with chain bars, at its loops — when every neighbour
+ * it joins is such a motif with the same kind of edge. Earlier designs join stitch to stitch as before.
  */
-export const JOIN_AT = { enabled: false };
-export function joinUnitOf(d: Pick<MotifDesign, 'rounds'> | undefined): 'picots' | 'loops' | undefined {
+export function joinUnitOf(d: Pick<MotifDesign, 'rounds' | 'spec'> | undefined): 'picots' | 'loops' | undefined {
+  const gen = d?.spec && typeof d.spec === 'object' ? Number((d.spec as { gen?: number }).gen ?? 1) : 1;
+  if (gen < 3) return undefined;
   const last = d?.rounds?.[d.rounds.length - 1];
   if (!last) return undefined;
   if (last.kind === 'edge-picot' || last.kind === 'edge-scallop') return 'picots';
-  if (last.kind === 'edge-fringe' || last.kind === 'lace') return 'loops';
+  if (last.kind === 'edge-fringe') return last.params.loop === 'picot' ? 'picots' : 'loops';
+  if (last.kind === 'lace' || last.kind === 'edge-fans') return 'loops';
   return undefined;
 }
 
@@ -487,11 +490,10 @@ export function emitProject(plan: LayoutPlan, opts: EmitOptions = {}): EmitResul
     if (m) parts.push(`colours ${Object.entries(m).map(([k, v]) => `${k}=${v}`).join(' ')}`);
     const js = (makeJoins.get(s) ?? []).sort((x, y) => x.sa - y.sa);
     if (js.length) {
-      // hook for joins at picots / loops only (spec/project.md 4, `joining … at picots`, being added by
-      // the notation owner): off until that syntax lands, so every emitted project is as before
-      const at = JOIN_AT.enabled ? joinUnitOf(designOf(s)) : undefined;
+      // joins at picots / loops only (spec/project.md 4), for generator-3 designs with such an edge
+      const at = joinUnitOf(designOf(s));
       const atWords = at && js.every((j) => !j.point && joinUnitOf(designOf(j.b)) === at) ? ` at ${at}` : '';
-      parts.push(`joining ${js.map((j) => `${sideWord(j)} of ${names[j.b]}`).join(' and ')}${atWords}`);
+      parts.push(`joining ${js.map((j) => `${sideWord(j)} of ${names[j.b]}${atWords}`).join(' and ')}`);
       for (const j of js) {
         if (!j.point) ownSides[s].push(j.sa);
         joins.push({ contact: j.ci, a: j.a, b: j.b, sideA: j.sa, sideB: j.sb, kind: j.point ? 'point' : 'jayg', method: 'as you go' });

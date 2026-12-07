@@ -109,7 +109,12 @@ const hub: Motif = {
     for (const form of forms) {
       const seq = HUB_FORMS[form];
       if (!seq?.[step]) continue;
-      const [mid, pin] = seq[step];
+      const [mid, pin0] = seq[step];
+      // engine 5, 11 repeats and more: a round grows by whole repeats (11 – 15 stitches) while an sc
+      // or hdc round off the centre wants about 6 – 9 more, so the disc's second round is dc (whose
+      // rise wants about a repeat more: 15 dc → 30, 24 dc → 36); engine ≤ 4 kept
+      const wide = (ctx.engine ?? 0) >= 5 && ctx.repeats >= 11 && form === 'disc' && step === 1 && !('st' in fixed);
+      const pin = wide ? { ...pin0, st: 'dc' } : pin0;
       const sub = { ...ctx, step: undefined, span: undefined, history: ctx.history };
       for (const c of MOTIFS[mid].candidates(sub, { ...pin, ...(step === 0 ? pass : {}) })) {
         out.push({ ...c, params: { form, ...c.params } });

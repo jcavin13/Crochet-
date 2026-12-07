@@ -553,8 +553,9 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
   const waveOf = (Y: Float64Array, rs: Map<number, { course: number | null }>): [number, number] => {
     let w = 0, wr = -1;
     for (const ws of waveSets) {
-      if ((rs.get(ws.round)?.course ?? null) === null) continue;
-      const x = WMODE ? sinuosity(ws.ids, Y, WK) / ws.sn - 1 : isoQuotient(ws.ids, Y) / ws.q - 1;
+      const cs = rs.get(ws.round)?.course ?? null;
+      if (cs === null) continue;
+      const x = WMODE === 1 ? sinuosity(ws.ids, Y, WK) / ws.sn - 1 : WMODE === 2 ? isoQuotient(ws.ids, Y) / ws.q / (1 + Math.max(0, cs)) - 1 : isoQuotient(ws.ids, Y) / ws.q - 1;
       if (x > w) { w = x; wr = ws.round; }
     }
     return [w, wr];

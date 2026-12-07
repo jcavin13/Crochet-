@@ -108,12 +108,26 @@ describe('generator 3: planner lookahead (M14)', () => {
   });
 });
 
-describe('joins at picots or loops (hook, off until the notation has it)', () => {
-  it('knows the edges and stays off', async () => {
-    const { JOIN_AT, joinUnitOf } = await import('./layout/emit');
-    expect(JOIN_AT.enabled).toBe(false);
-    expect(joinUnitOf(designMotif(preset('scallop-square'), W))).toBe('picots');
-    expect(joinUnitOf(designMotif(preset('turned-hexagon'), W))).toBe('loops');
+describe('joins at picots or loops only (spec/project.md 4), generator 3', () => {
+  it('a gen-3 picot or loop edge joins as you go at its picots / loops; earlier designs as before', async () => {
+    const { joinUnitOf } = await import('./layout/emit');
+    const { blanketParams } = await import('../blanket');
+    const { DEFAULT_SPEC, checkProject, planLayout } = await import('./layout');
+    expect(joinUnitOf(designMotif(preset('picot-join-square'), W))).toBe('picots');
+    expect(joinUnitOf(designMotif(preset('fan-border-square'), W))).toBe('loops');
+    // the same edges made with generator 2 (every saved design before it) join stitch to stitch
+    expect(joinUnitOf(designMotif({ ...preset('picot-join-square'), gen: 2 }, W))).toBeUndefined();
+    expect(joinUnitOf(designMotif(preset('scallop-square'), W))).toBeUndefined();
     expect(joinUnitOf(designMotif(preset('classic-granny'), W))).toBeUndefined();
-  }, 60_000);
+    const P = blanketParams('worsted-4_5.0mm');
+    for (const [id, at] of [['picot-join-square', 'picots'], ['fan-border-square', 'loops']] as const) {
+      const d = { ...designMotif(preset(id), P), id: 'x' };
+      const spec = { ...DEFAULT_SPEC, tiling: 'square-grid' as const, region: { kind: 'rect' as const, cols: 2, rows: 2 }, kinds: { A: { designs: [{ id: 'x', weight: 1, colorways: [] }], blocks: 'checkerboard' as const } }, join: { method: 'jayg' as const, color: 'A' }, border: { enabled: false, rounds: [] } };
+      const c = checkProject(planLayout(spec, [d], P), { params: P, mode: 'full', noFlatness: true });
+      expect(c.status, id).toBe('ok');
+      expect(c.emit.fallbacks, id).toEqual([]);
+      expect(c.text, id).toContain(`joining side 4 to side 2 of Motif 1 at ${at}.`);
+      expect(c.text, id).toMatch(new RegExp(`side \\d to side \\d of Motif \\d at ${at} and side \\d to side \\d of Motif \\d at ${at}`));
+    }
+  }, 120_000);
 });

@@ -72,6 +72,7 @@ import { mergeInlineFoundation, splitInlineFoundation } from './foundation';
 import { applyEdging, planEdging } from './edging';
 import { applyClosing, planClosing } from './closing';
 import { applySideRows, sideRowsOf } from './sideRows';
+import { applyWrapRows, wrapRowsOf } from './wrapRows';
 import { applyMitre, mitreFrameOf } from './mitre';
 import { layoutProject } from './assembly';
 import { spikeSymbol, symbolOf } from './symbols';
@@ -2883,6 +2884,9 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     if (c2cPlan) { applyC2C(out, graph, c2cPlan, c2cPlaced ?? undefined); return out; }
     const w = rowWave(graph, out, borderStart > 0 ? borderStart : graph.rounds.length);
     if (w) applyWave(out, w);
+    // a row worked round a fan's stitches: wrapped round the fan (wrapRows.ts)
+    const wr = safe(() => wrapRowsOf(graph, out), []);
+    if (wr.length) applyWrapRows(out, graph, wr, hOf);
     const side = sideRowsOf(graph);
     if (side.length) applySideRows(out, graph, side, hOf);
     // a mitred frame worked lengthwise: turned round its rectangle, the corners opened out

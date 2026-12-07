@@ -174,12 +174,17 @@ export const MOTIF_PRESETS: MotifPreset[] = [
   {
     id: 'spoke-hexagon', label: 'Spoke hexagon', blurb: 'Twelve treble spokes in a chain ring, the corners in every other space, then granny rounds.',
     spec: { v: 1, gen: 3, shape: 'hexagon', title: 'Spoke hexagon', palette: pal('sea', 4), colorPlan: { kind: 'centre-rings-edge' },
-      layers: [{ kind: 'wheel-start', params: { per: 2 } }, { kind: 'granny' }, { kind: 'granny' }, { kind: 'edge' }] },
+      layers: [{ kind: 'wheel-start', params: { per: 2 } }, { kind: 'granny', params: { between: 1 } }, { kind: 'granny' }, { kind: 'edge' }] },
   },
   {
     id: 'lacy-corner-square', label: 'Lacy-corner square', blurb: 'A granny start and round, a round of arches with three loops round each corner point, and a plain edge.',
     spec: { v: 1, gen: 3, shape: 'square', title: 'Lacy-corner square', palette: pal('berry', 3), colorPlan: { kind: 'centre-rings-edge' },
       layers: [{ kind: 'granny-start' }, { kind: 'granny' }, { kind: 'lace', params: { corner: 'lp-2-3' } }, { kind: 'edge' }] },
+  },
+  {
+    id: 'picot-join-square', label: 'Picot-edged granny (joins at picots)', blurb: 'A granny square with a picot edge; in a layout the squares join as you go at their picots only (generator 3).',
+    spec: { v: 1, gen: 3, shape: 'square', title: 'Picot-edged granny', palette: pal('nursery', 3), colorPlan: { kind: 'centre-rings-edge' },
+      layers: [{ kind: 'granny-start' }, { kind: 'granny' }, { kind: 'solid', params: { st: 'sc' } }, { kind: 'edge-picot' }] },
   },
   {
     id: 'lacy-mesh-square', label: 'Lacy mesh square', blurb: 'A solid square opened into a mesh border whose corners are three loops, then a plain edge.',
