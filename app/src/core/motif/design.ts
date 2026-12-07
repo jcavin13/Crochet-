@@ -402,8 +402,9 @@ export function planMotif(spec: MotifSpec, P: ParamSet, opts: { steps?: Step[] }
  * leave the next nothing that lies flat (a moss round on a 16-dc octagon start, a shell edge after
  * plain rounds). When a round of the plan does not lie flat, each of the up to two rounds before
  * it is planned again with each of its other parameter choices (up to LOOKAHEAD_ALTS, in the
- * planner's own order) pinned, the rest planned as usual; the plan that lies flat with the best
- * score, else the one with the fewest rounds off, is kept. Every layer must still be worked.
+ * planner's own order) pinned, the rest planned as usual; a choice is planned in full only when the
+ * rounds up to the bad one then lie flat. The first plan that lies flat, else the best (fewest rounds
+ * off, then score), is kept. Every layer must still be worked.
  */
 const LOOKAHEAD_ALTS = 5;
 function lookahead(spec: MotifSpec, P: ParamSet, plan: MotifPlan): MotifPlan {
@@ -429,6 +430,10 @@ function lookahead(spec: MotifSpec, P: ParamSet, plan: MotifPlan): MotifPlan {
     const alts = pl.candidates(steps0[si]).map((c) => c.cand.params).filter((q) => { const key = JSON.stringify(q); if (seen.has(key)) return false; seen.add(key); return true; }).slice(0, LOOKAHEAD_ALTS);
     for (const params of alts) {
       const steps = steps0.map((s, x) => (x === si ? { ...s, params: { ...params } } : s));
+      // cheap first: the rounds up to the bad one, planned with this choice, must lie flat
+      const pre = new Planner(spec, P);
+      for (let x = 0; x < steps.length && pre.rounds.length <= bad; x++) pre.add(steps[x]);
+      if (!pre.rounds.slice(0, bad + 1).every((r) => r.pred.cls === 'flat' && !r.pred.loose)) continue;
       const q = planMotifOnce(spec, P, { steps });
       q.warnings = [...pl0.warnings.filter((w) => !q.warnings.includes(w)), ...q.warnings];
       if (sources(q) !== sources(plan)) continue;
