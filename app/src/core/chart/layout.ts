@@ -952,7 +952,9 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         itemOf[id - first] = items.length - 1;
       };
       // (a knot stitch, its loop drawn out long, takes its length along the course)
-      if (n.type === 'ch') { kind[id] = 'chain'; push({ kind: 'ch', half: n.tag === 'knot' ? Math.max(DIM.chHalf, 0.45 * knotLen(n)) : DIM.chHalf, w: 0.03 }); continue; }
+      // (in rows a run of knots between two stitches arches over what it skips (below): it takes no
+      // more of the row than a chain)
+      if (n.type === 'ch') { kind[id] = 'chain'; push({ kind: 'ch', half: n.tag === 'knot' && radial ? Math.max(DIM.chHalf, 0.45 * knotLen(n)) : DIM.chHalf, w: 0.03 }); continue; }
       if (n.type === 'picot') {
         kind[id] = 'picot';
         // a picot made straight after a stitch closes into that stitch's top: drawn on top of it
@@ -1055,7 +1057,36 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     const central = resolvedLegs === 0 && !groups.length;
 
     // a round of chains only (foundation chain): chains are the base of the next row, space them like stitches
-    if (!items.some((it) => it.kind !== 'ch' && it.kind !== 'tchLoose')) for (const it of items) if (it.kind === 'ch') it.half = DIM.stHalf;
+    if (!items.some((it) => it.kind !== 'ch' && it.kind !== 'tchLoose')) {
+      for (const it of items) if (it.kind === 'ch') it.half = DIM.stHalf;
+      // (the first mesh of a filet row, "dc in 8th ch from hook (skipped ch count as dc, ch 2)": its
+      // counting chain stands on the last base chain, and the chain it turns from is part of the
+      // mesh's base — drawn upright in the column — so the base chains under the first mesh are one
+      // fewer than under the others: they are spread to the others' width, the square square)
+      const chIdx = new Map<number, number>();
+      items.forEach((it, i) => { if (it.kind === 'ch') chIdx.set(it.rep, i); });
+      for (const nd of graph.nodes) {
+        if (nd.role !== 'tch' || !nd.countsAs || nd.into.length !== 1 || !('node' in nd.into[0])) continue;
+        const t = nd.into[0].node;
+        if (!chIdx.has(t)) continue;
+        let q = nd.id + 1, c = 0;
+        while (graph.nodes[q] && graph.nodes[q].type === 'ch' && !graph.nodes[q].into.length && graph.nodes[q].role !== 'tch') { c++; q++; }
+        const s1 = graph.nodes[q];
+        if (!c || !s1 || s1.type === 'ch' || s1.into.length !== 1 || !('node' in s1.into[0])) continue;
+        const d = s1.into[0].node;
+        q++;
+        let c2 = 0;
+        while (graph.nodes[q] && graph.nodes[q].type === 'ch' && !graph.nodes[q].into.length) { c2++; q++; }
+        const s2 = graph.nodes[q];
+        if (c2 !== c || !s2 || s2.type === 'ch' || s2.into.length !== 1 || !('node' in s2.into[0])) continue;
+        const d2 = s2.into[0].node, sg = Math.sign(t - d);
+        if (!sg || Math.sign(d - d2) !== sg || Math.abs(d - d2) !== c + 1 || Math.abs(t - d) !== c || !chIdx.has(d)) continue;
+        const n = c - 1;
+        if (n < 1) continue;
+        const h = (DIM.stHalf * c) / n;
+        for (let x = Math.min(d, t) + 1; x < Math.max(d, t); x++) { const i = chIdx.get(x); if (i !== undefined) items[i].half = h; }
+      }
+    }
     const lin = (it: Item) => 2 * it.half;
     const totalLin = items.reduce((a, it) => a + lin(it), 0);
     // natural radii (before the round's push-out) of the stitches, needed for ρ
@@ -1504,7 +1535,29 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         for (let i = 0; i + 1 < n; i++) if (stG(i)) gap[i] *= f;
       }
     }
-    if (process.env.DBGK && +process.env.DBGK === k) console.log("DBG", solveItems.map((it, i) => `${it.kind}${it.rep}:t=${target[i]?.toFixed(2)} w=${weight[i]?.toFixed(2)} g=${gap[i]?.toFixed(2)}`).join(" | ")); // DBGTMP
+    // (a fan into a row's end loop, parted by picots — "(2 dc, ch-3 picot, 3 dc, ch-3 picot, 2 dc)
+    // in next ch-5 sp" — whose legs were spread over the loop the way it was made, not the way this
+    // row works along it: its targets turned round, so the fan does not cross the band's stitches)
+    if (!radial && !closed) {
+      for (let i = 0; i < n;) {
+        const sp = (q: number) => { const it = solveItems[q]; if (it.kind !== 'st') return -1; const a = graph.nodes[it.rep].into[0]; return a && 'space' in a && fanSpace[a.space] ? a.space : -1; };
+        const s0 = sp(i);
+        if (s0 < 0) { i++; continue; }
+        let j = i;
+        while (j + 1 < n && (sp(j + 1) === s0 || (solveItems[j + 1].kind !== 'st' && solveItems[j + 1].kind !== 'tch' && j + 2 < n && sp(j + 2) === s0))) j++;
+        if (j > i && target[i] > target[j] + 1e-6) {
+          const ts = Array.from(target.slice(i, j + 1)).reverse();
+          for (let q = i; q <= j; q++) target[q] = ts[q - i];
+        }
+        // (and the band's stitch beside it holds its place: the fan spreads away from the band)
+        if (j - i >= 2) for (const q of [i - 1, j + 1]) if (q >= 0 && q < n && solveItems[q].kind === 'st' && sp(q) < 0) {
+          weight[q] = Math.max(weight[q], 10);
+          // (its stitch beside the band no wider apart than their tops need)
+          gap[Math.min(q, q === i - 1 ? i - 1 : j)] = Math.min(gap[Math.min(q, q === i - 1 ? i - 1 : j)], 0.4);
+        }
+        i = j + 1;
+      }
+    }
     // (a shell fanned beyond the row's edge keeps the spacing its arc gives it)
     for (let i = 0; i + 1 < n; i++) if (shellOut.has(solveItems[i].rep) && shellOut.has(solveItems[i + 1].rep)) gap[i] = Math.abs(solveItems[i].t - solveItems[i + 1].t);
     const sol = solveOrdered({
@@ -2865,10 +2918,60 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     return out;
   });
 
+  // (rows: a run of knot stitches between two stitches — "sc, 2 knot sts, sk 3 sts, sc" — is drawn
+  // as an arch from the one to the other, each knot its own length along it: the loops stand up
+  // off the row as worked, not laid end to end, which pushed the row out far beyond the one below)
+  const arched = new Set<number>();
+  if (!radial) {
+    for (let id = 0; id < nodes.length; id++) {
+      if (nodes[id]?.len === undefined || nodes[id - 1]?.len !== undefined) continue;
+      let e = id;
+      while (nodes[e + 1]?.len !== undefined && nodes[e + 1].round === nodes[id].round) e++;
+      const A = nodes[id - 1], B = nodes[e + 1];
+      if (!A || !B || A.round !== nodes[id].round || B.round !== nodes[id].round) continue;
+      const run = nodes.slice(id, e + 1);
+      const cx = B.x - A.x, cy = B.y - A.y, c = Math.hypot(cx, cy);
+      if (c < 1e-6) continue;
+      // (no more than a half circle: the arches side by side, not overlapping — longer loops drawn
+      // shorter to fit)
+      let S = run.reduce((a, n) => a + n.len!, 0) + 0.3;
+      if (S <= 1.05 * c) continue;
+      const Smax = (Math.PI / 2) * c * 0.98;
+      if (S > Smax) { const f = (Smax - 0.3) / (S - 0.3); for (const n of run) n.len = Math.max(0.5, n.len! * f); S = run.reduce((a, n) => a + n.len!, 0) + 0.3; }
+      if (S <= 1.05 * c) continue;
+      // the arc: S = 2Rθ, c = 2R sin θ
+      let lo = 1e-4, hi = Math.PI - 1e-4;
+      for (let it = 0; it < 60; it++) { const m = (lo + hi) / 2; if (Math.sin(m) / m > c / S) lo = m; else hi = m; }
+      const th = (lo + hi) / 2, R = c / (2 * Math.sin(th));
+      // (bulging up, away from the row below)
+      let nx = -cy / c, ny = cx / c;
+      if (ny > 0) { nx = -nx; ny = -ny; }
+      const mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2, off = R * Math.cos(th);
+      const ox = mx - nx * off, oy = my - ny * off;
+      const a0 = Math.atan2(A.y - oy, A.x - ox), a1 = Math.atan2(B.y - oy, B.x - ox);
+      let da = a1 - a0;
+      // (the way round through the bulge)
+      const am = Math.atan2(my + ny * (R - off) - oy, mx + nx * (R - off) - ox);
+      const between = (a: number) => { let d = a - a0; while (d < -Math.PI) d += TAU; while (d > Math.PI) d -= TAU; return d; };
+      const dm = between(am);
+      if (Math.sign(dm) !== Math.sign(da) || Math.abs(da) < Math.abs(dm)) da = da > 0 ? da - TAU : da + TAU;
+      let acc = 0.15;
+      const P = (f: number) => { const a = a0 + da * f; return { x: ox + R * Math.cos(a), y: oy + R * Math.sin(a) }; };
+      for (const n of run) {
+        // (each loop the chord of its stretch of the arch: end to end, the arch a polygon)
+        const p0 = P(acc / S), p1 = P((acc + n.len!) / S);
+        acc += n.len!;
+        n.x = n.cx = (p0.x + p1.x) / 2; n.y = n.cy = (p0.y + p1.y) / 2;
+        n.rot = Math.atan2(p1.y - p0.y, p1.x - p0.x);
+        n.len = Math.max(0.5, Math.hypot(p1.x - p0.x, p1.y - p0.y));
+        arched.add(n.id);
+      }
+    }
+  }
   // (a knot's loop no longer than the room to the stitches beside it: two knots side by side, as
   // long as they were drawn out, end to end rather than one over the other)
   for (const n of nodes) {
-    if (n.len === undefined) continue;
+    if (n.len === undefined || arched.has(n.id)) continue;
     let room = Infinity;
     for (const j of [n.id - 1, n.id + 1]) {
       const q = nodes[j];

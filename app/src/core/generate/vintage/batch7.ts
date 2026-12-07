@@ -207,6 +207,51 @@ const gaps: Motif = {
   },
 };
 
+/* ================================================================== gap shells (Priscilla Fig. 67) */
+
+/**
+ * Shells set in the gaps (Priscilla Fig. 67, Rnd 4: `*12 dc between 3rd and 4th sts, sl st between
+ * 3rd and 4th sts* x6` over 6 groups of 6 dc): each group of the solid round below takes a shell in
+ * the gap at its middle and a slip stitch in the gap after it, so the shell doubles the group and
+ * sits centred on it without using any of its stitches.
+ */
+const gapshells: Motif = {
+  id: 'gapshells', label: 'Gap shells', texture: 'solid', accepts: ['solid'],
+  blurb: 'A shell in the gap at the middle of each group of the round below and a slip stitch in the gap between groups — the shell sits centred on its group without using any of its stitches (a rosette of round petals).',
+  params: [
+    { key: 'st', label: 'Stitch', values: ['dc', 'tr'] },
+    { key: 'size', label: 'Stitches in each shell', values: [7, 8, 9, 10, 11, 12] },
+    { key: 'per', label: 'Shells per repeat', values: [1, 2, 3] },
+  ],
+  credit: { book: 'The Priscilla Crochet Book: Centrepieces and Doilies', year: 1915, piece: 'Figure 67, doily', slug: 'vintage-priscilla-gap-shell-rosette-6', rounds: 'Rnd 4' },
+  candidates(ctx, fixed) {
+    const out: Candidate[] = [];
+    const a = stitchCount(ctx.prev.entries);
+    if (a < 4 || ctx.prev.entries.some((e) => e.kind !== 'st')) return out;
+    for (const h of vals(fixed, 'st', allowedHeights(ctx, ['dc', 'tr'])).map((v) => v as Height)) {
+      for (const per of vals(fixed, 'per', [1, 2, 3]).map(Number)) {
+        if (a % per) continue;
+        const g = a / per;
+        // a group of 4 – 8 stitches, the shell gap at its middle (an even group: the shell centred)
+        if (g < 4 || g > 8) continue;
+        const left = Math.floor(g / 2), right = g - left;
+        for (const size of vals(fixed, 'size', [7, 8, 9, 10, 11, 12]).map(Number)) {
+          if (size < g) continue;
+          const ops: Op[] = [];
+          for (let j = 0; j < per; j++) {
+            if (left > 1) ops.push({ k: 'skipSt', n: left - 1 });
+            ops.push({ k: 'into', place: { to: 'st', between: true }, items: [st(P(h), size)] });
+            if (right > 1) ops.push({ k: 'skipSt', n: right - 1 });
+            ops.push({ k: 'slip', count: 1, between: true });
+          }
+          out.push({ params: { st: h, size, per }, ops, cost: 0.02 * Math.abs(size - 2 * g) + (g % 2 ? 0.1 : 0) });
+        }
+      }
+    }
+    return out;
+  },
+};
+
 /* ================================================================== treble-pair mesh (Fig. 80, Fig. 76) */
 
 const pairmesh: Motif = {
@@ -244,5 +289,5 @@ const pairmesh: Motif = {
   },
 };
 
-export const BATCH7_MOTIFS = { wedgestar, gaps, pairmesh };
-export const BATCH7_ORDER = ['wedgestar', 'gaps', 'pairmesh'] as const;
+export const BATCH7_MOTIFS = { wedgestar, gaps, gapshells, pairmesh };
+export const BATCH7_ORDER = ['wedgestar', 'gaps', 'gapshells', 'pairmesh'] as const;

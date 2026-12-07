@@ -294,6 +294,21 @@ function respace(out: ChartLayout, M: MitreFrame, sx: number[], graph: Graph): v
   const rows = [...new Set(M.segs.map((g) => g.k))].sort((a, b) => a - b);
   const r3 = (v: number) => Math.round(v * 1000) / 1000;
   const legMean = (n: ChartLayout['nodes'][number]) => ({ x: n.legs.reduce((a, p) => a + p.x, 0) / n.legs.length, y: n.legs.reduce((a, p) => a + p.y, 0) / n.legs.length });
+  // each row's stitches' own length, on the sides (by type): a corner's stitch is drawn no longer
+  // than a little over it — the corner's "(dc, ch 1, dc)" fanned from the corner stitch below, not
+  // stretched out to the row's line at the mitre's diagonal, √2 × its height away
+  const inSeg = new Set(M.segs.flatMap((g) => g.ids));
+  const nat = new Map<string, number>();
+  {
+    const by = new Map<string, number[]>();
+    for (const n of out.nodes) {
+      if (!rowSet.has(n.round) || inSeg.has(n.id) || n.kind === 'chain' || n.legs.length !== 1) continue;
+      const key = `${n.round}:${n.type}`, m = legMean(n);
+      if (!by.has(key)) by.set(key, []);
+      by.get(key)!.push(Math.hypot(n.x - m.x, n.y - m.y));
+    }
+    for (const [key, a] of by) { a.sort((u, v) => u - v); nat.set(key, a[a.length >> 1]); }
+  }
   for (const k of rows) {
     // what is worked into the corners' stitches of the row below follows them
     for (const n of out.nodes) {
@@ -365,6 +380,11 @@ function respace(out: ChartLayout, M: MitreFrame, sx: number[], graph: Graph): v
         const n = out.nodes[id];
         if (!n) return;
         const { p, t } = pointAt(s0 + ((i + 0.5) / ids.length) * len);
+        const L0 = n.kind !== 'chain' && n.legs.length ? nat.get(`${n.round}:${n.type}`) : undefined;
+        if (L0) {
+          const m = legMean(n), L = Math.hypot(p.x - m.x, p.y - m.y);
+          if (L > 1.2 * L0) { p.x = m.x + (p.x - m.x) * 1.2 * L0 / L; p.y = m.y + (p.y - m.y) * 1.2 * L0 / L; }
+        }
         const d = { x: p.x - n.x, y: p.y - n.y };
         disp.set(id, d);
         n.x = p.x; n.y = p.y; n.cx += d.x; n.cy += d.y;

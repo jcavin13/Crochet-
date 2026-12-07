@@ -181,7 +181,60 @@ def blocking_config(config: dict | None = None) -> dict:
     b.setdefault("taut_strain", 0.02)
     b.setdefault("order_stiffness", 10.0)
     b.setdefault("ring_stiffness", 50.0)
+    b.setdefault("wave_tol", 0.05)
     return b
+
+
+# N29 (round 10): in-plane waves (= blockflat.ts WAVE_WINDOW, WAVE_SOLID, sinuosity, waveRounds)
+WAVE_WINDOW = 16
+WAVE_SOLID = 0.1
+
+
+def sinuosity(ids: list, X: np.ndarray, k: int) -> float:
+    """Windowed sinuosity of the closed polygon through the points `ids`: over every window of k
+    steps, the summed path length over the summed chord."""
+    n = len(ids)
+    seg = [math.hypot(X[ids[(j + 1) % n], 0] - X[ids[j], 0], X[ids[(j + 1) % n], 1] - X[ids[j], 1]) for j in range(n)]
+    run = 0.0
+    for m in range(k):
+        run += seg[m % n]
+    path = chord = 0.0
+    for j in range(n):
+        a, b = ids[j], ids[(j + k) % n]
+        path += run
+        chord += math.hypot(X[b, 0] - X[a, 0], X[b, 1] - X[a, 1])
+        run += seg[(j + k) % n] - seg[j]
+    return path / chord if chord > 0 else math.inf
+
+
+def wave_rounds(net, P: np.ndarray, inc: np.ndarray, skip: set, upto_round: int | None = None) -> list[dict]:
+    """The rounds judged for in-plane waves: closed rounds (not rows, not worked into a ring, not fans
+    on chain loops) of solid fabric (at most WAVE_SOLID of their nodes plain chains) with at least 24
+    drawn stitches, each with its window and its sinuosity in the reference embedding."""
+    g = net.graph
+    out = []
+    for r, rd in enumerate(g.rounds):
+        if rd["first"] < 0 or rd["kind"] == "row" or r in skip:
+            continue
+        if upto_round is not None and r > upto_round:
+            continue
+        ids, n_all, chains = [], 0, 0
+        i = rd["first"]
+        while i <= rd["last"] and i < net.n_nodes:
+            n_all += 1
+            cs = g.counts_as_stitch(i)
+            if g.nodes[i]["type"] == "ch" and not cs:
+                chains += 1
+            if inc[i] and cs:
+                ids.append(i)
+            i += 1
+        if len(ids) < 24 or chains > WAVE_SOLID * n_all:
+            continue
+        k = max(3, int(math.floor(len(ids) / WAVE_WINDOW + 0.5)))
+        ref = sinuosity(ids, P, k)
+        if math.isfinite(ref):
+            out.append({"round": r, "ids": ids, "k": k, "ref": ref})
+    return out
 
 
 def fan_stitches(net) -> set:
@@ -679,6 +732,22 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
     order = order_pairs(net, emb, inc, k_course * bc["order_stiffness"])
     # ring contact (N9): neighbouring rings made mid-round do not pass through each other
     rings = ring_pairs(net, inc, k_course * bc["ring_stiffness"])
+    # N29 (round 10): in-plane waves -- a round with more stitches than the room the pins give it waves
+    # in the plane, its springs at rest: its windowed sinuosity against the reference's, less what its
+    # own course stretch accounts for (a round pinned taut into points)
+    wave_sets = wave_rounds(net, Z, inc, skip_c, upto_round)
+
+    def wave_of(Y, rs) -> tuple[float, int]:
+        w, wr = 0.0, -1
+        for ws in wave_sets:
+            v = rs.get(ws["round"])
+            course = v["course"] if v is not None else None
+            if course is None:
+                continue
+            x = sinuosity(ws["ids"], Y, ws["k"]) / ws["ref"] / (1 + max(0.0, course)) - 1
+            if x > w:
+                w, wr = x, ws["round"]
+        return w, wr
 
     def solve(s: float, start: np.ndarray | None, s_start: float):
         X0 = c + (Z - c) * s if start is None else c + (start - c) * (s / s_start)
@@ -689,11 +758,11 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
         judged_c = {r: v for r, v in rs.items() if r not in skip_c}
         rec = {"s": s, "Y": Y, "E": E, "converged": ok, "iters": it, "rounds": rs,
                "compression": _compression(judged_c), "stretch": _stretch(judged),
-               "pull": pin_pull(net, Y, inc, nodes, T, c, order, s, rings)}
+               "pull": pin_pull(net, Y, inc, nodes, T, c, order, s, rings), "wave": wave_of(Y, rs)}
         solves.append(rec)
         return rec
 
-    tol = bc["compression_tol"]
+    tol, w_tol = bc["compression_tol"], bc["wave_tol"]
     # the floor of the pin-out size: s_min of the pinned round's flat size by the count rule (v0.4.1
     # fit.rho), never above s_min of its drawn size (physics.md §7.3)
     from .embedding import pin_round
@@ -736,13 +805,16 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
         rhi = solve(hi_s, r1["Y"], 1.0)
         natural = bisect(1.0, rhi, taut) if taut(rhi) else r1   # never taut: the reference size
     # 2. the pin-out size s* >= the natural size at which no judged round is compressed beyond tol
-    if natural["compression"][0] <= tol or absorbs(natural):
+    #    nor waves beyond wave_tol (N29)
+    def flat_at(r) -> bool:
+        return r["compression"][0] <= tol and r["wave"][0] <= w_tol
+    if (natural["compression"][0] <= tol or absorbs(natural)) and natural["wave"][0] <= w_tol:
         best = natural
     elif natural["s"] >= hi_s:
         best = None
     else:
         rhi = solve(hi_s, natural["Y"], natural["s"])
-        best = None if rhi["compression"][0] > tol else bisect(natural["s"], rhi, lambda r: r["compression"][0] <= tol)
+        best = None if not flat_at(rhi) else bisect(natural["s"], rhi, flat_at)
     g = net.graph
     shown = best if best is not None else solves[-1]
     cross = course_crossings(net, shown["Y"], inc)
@@ -750,17 +822,25 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
     folds = {r: c_ for r, c_ in cross.items() if c_[1] and c_[0] / c_[1] > bc["fold_tol"] and r not in skip}
     lab = lambda r: g.rounds[r]["label"] if r >= 0 else "The piece"  # noqa: E731
     needed, need_round = 0.0, -1
+    nat_w = natural["wave"]
+    wavy = nat_w[0] > w_tol
     if best is None:
         comp, wr = shown["compression"]
+        wv, wvr = shown["wave"]
         verdict, reason = "will not block flat", "ruffle"
-        message = (f"{lab(wr)} stays {round(comp * 100)} % too full even when pinned out "
-                   f"{round((hi_s - 1) * 100)} % larger: it would ruffle.")
+        if comp > tol or wv <= w_tol:
+            message = (f"{lab(wr)} stays {round(comp * 100)} % too full even when pinned out "
+                       f"{round((hi_s - 1) * 100)} % larger: it would ruffle.")
+        else:
+            message = (f"{lab(wvr)} still waves in the plane (its outline {_js_round(wv * 100)} % longer than its shape) "
+                       f"even when pinned out {_js_round((hi_s - 1) * 100)} % larger: it has too many stitches, it would ruffle.")
+            needed, need_round = wv, wvr
     else:
         st, wr = shown["stretch"]
         comp, cr = shown["compression"]
         edge = shown["s"] - 1.0
         if edge >= st:
-            needed, need_round = max(0.0, edge), r1["compression"][1]
+            needed, need_round = max(0.0, edge), (nat_w[1] if wavy and best is not natural else r1["compression"][1])
         else:
             needed, need_round = st, wr
         # fullness pressed out at the natural size is blocking work too
@@ -822,6 +902,11 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
         else:
             verdict, reason = "blocks flat", ""
             message = "Blocks flat."
+        # N29: the reason line when waves set the pin-out size
+        if wavy and best is not natural and reason not in ("rings", "folds"):
+            message += (f" Pinned out {_js_round((best['s'] / natural['s'] - 1) * 100)} % beyond the size at which its edge "
+                        f"comes taut: there {lab(nat_w[1])} waves in the plane (its outline {_js_round(nat_w[0] * 100)} % "
+                        "longer than its shape) — it has more stitches than its room.")
     Y = shown["Y"]
     return {
         "verdict": verdict, "reason": reason, "message": message,
@@ -833,6 +918,8 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
         "solves": [(r["s"], r["compression"][0], r["stretch"][0], r["iters"], r["converged"]) for r in solves],
         "converged": shown["converged"], "seconds": time.perf_counter() - t0,
         "crossings": cross, "needed": needed, "needed_round": need_round, "natural": natural["s"],
+        "wave": shown["wave"][0], "wave_round": shown["wave"][1],
+        "natural_wave": nat_w[0], "natural_wave_round": nat_w[1],
     }
 
 

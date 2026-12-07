@@ -358,6 +358,11 @@ function single(r: MinedRound, prev: MinedRound | undefined, n: number, notes: s
   const per: RoundParams = r.repeats % n === 0 && !behind ? { per: r.repeats / n } : {};
   const approx = (spec: RoundSpec, why: string) => { notes.push(`${r.label}: ${r.words} — ${why}.`); return { spec, how: 'approx' as const }; };
   const k = r.key;
+  // shells set in the gaps of a solid round, a slip stitch in the gap between (Priscilla Fig. 67 Rnd 4)
+  if (/^SOLID\[[A-Z]+sl\]/.test(k) && /sl st in next st/.test(r.words) && /\b(7|8|9|1[0-2]) (dc|tr) in next st/.test(r.words) && prev && /^(SOLID|RING|FILL)\[/.test(prev.key) && r.repeats % n === 0) {
+    const size = r.stitches / r.repeats;
+    if (Number.isInteger(size) && size >= 7 && size <= 12) return { spec: { motif: 'gapshells', params: { st: h === 'tr' ? 'tr' : 'dc', size, per: r.repeats / n } }, how: 'exact' };
+  }
   if (/^SOLID\[/.test(k)) {
     const inc = prev && /^(SOLID|RING|FILL)\[/.test(prev.key) ? (r.stitches - prev.stitches) / n : NaN;
     if (k.endsWith('+colour')) notes.push(`${r.label}: worked in two colours; the doily designer has one colour (the Mandala mode has a colour per round).`);

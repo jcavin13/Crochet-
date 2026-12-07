@@ -91,7 +91,8 @@ export type Op =
    * `chain` (one slip stitch, notation 3.13): `sl st in 4th ch of next ch-7 sp` — a point fastened
    * into a chain of a scallop (Beeton's rosette No. 280). Absent = along the stitches, as before.
    */
-  | { k: 'slip'; count: number; lp?: LoopPart; chain?: { nth: number; len: number } }
+  /** `between` (count 1): `sl st between next 2 sts` — the gap after the next stitch (uses it up; Priscilla's gap-shell rosette Rnd 4). */
+  | { k: 'slip'; count: number; lp?: LoopPart; chain?: { nth: number; len: number }; between?: boolean }
   /**
    * `sl st in 4th ch from hook`: a stitch into the chain run just made (notation.md 3.3), counting
    * back from the hook. The chain run becomes plain chains (no chain space); chains skipped at the
@@ -159,7 +160,9 @@ export type MotifId =
   // zone grammar (mandala/zones.ts): the zones of traditional round ornament and the dated lace books
   | 'hub' | 'petalring' | 'rays' | 'wings' | 'trellis' | 'chequer' | 'waveband' | 'stations' | 'tatring' | 'flames'
   // corpus batch 7 (vintage/batch7.ts): the wedge star and its trade into mesh, the gap round, the pair mesh
-  | 'wedgestar' | 'gaps' | 'pairmesh'
+  | 'wedgestar' | 'gaps' | 'gapshells' | 'pairmesh'
+  // round catalogue #3/#32 and #7 (vintage/batch8.ts): counterchange wedges, crowned points
+  | 'exchange' | 'crownpoint'
   // the pineapple panel with its shell column (vintage/pineapple.ts; round catalogue #1, #2)
   | 'pineapple';
 

@@ -197,6 +197,8 @@ export function buildModel(ops: Op[], reps: number, hist: readonly (MirrorModel 
           break;
         }
         case 'slip': {
+          // a slip stitch between two stitches: not modelled (as `dc between next 2 sts` above)
+          if (o.between) { fail = true; break; }
           if (o.chain) {
             const e = next(q0, 'sp', o.chain.len);
             if (e === null) { fail = true; break; }

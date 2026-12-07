@@ -151,7 +151,8 @@ export function composeVintage(r: Rnd, o: ZoneOptions): { blocks: MandalaRound[]
   else blocks.push([Z('solid', { st: wide ? 'dc' : 'sc' })]);
   // the body: open rounds each closed by a filling round (P4), dense rounds between (P3); the open
   // runs lengthen outward; one feature tier (P12) in the middle
-  const feature = choose(r, lace ? ['wedges', 'petalring', 'wings', 'trellis'] : ['petalring', 'petalring', 'wings', 'trellis']);
+  // (counterchange wedges, round catalogue #3: a diamond band without colour)
+  const feature = choose(r, lace ? ['wedges', 'petalring', 'wings', 'trellis', 'exchange'] : ['petalring', 'petalring', 'wings', 'trellis', 'exchange']);
   const featureAt = int(r, 1, 2);
   for (let cycle = 0; cycle < 6; cycle++) {
     if (cycle === featureAt) {
@@ -163,6 +164,7 @@ export function composeVintage(r: Rnd, o: ZoneOptions): { blocks: MandalaRound[]
           blocks.push([Z('solid', { st: 'sc' }), Z('wings', { lean, rounds: 3 }), Z('filler', { st: 'sc' })]);
           break;
         }
+        case 'exchange': blocks.push([Z('solid', { st: 'sc' }), Z('exchange', { rounds: 3 }), Z('filler', { st: 'sc' })]); break;
         default: blocks.push([Z('trellis', { knot: 'sc', rounds: 3 }), Z('filler', { st: 'sc' })]);
       }
       continue;

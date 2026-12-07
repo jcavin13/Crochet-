@@ -436,47 +436,56 @@ interface SolveRec {
   wave: [number, number];
 }
 
-/** Isoperimetric quotient L / sqrt(4 pi A) of the closed polygon through the points `ids`. */
-export function isoQuotient(ids: number[], X: ArrayLike<number>, stride = 2): number {
-  let L = 0, A = 0;
-  for (let k = 0; k < ids.length; k++) {
-    const a = ids[k], b = ids[(k + 1) % ids.length];
-    const ax = X[stride * a], ay = X[stride * a + 1], bx = X[stride * b], by = X[stride * b + 1];
-    L += Math.hypot(bx - ax, by - ay);
-    A += ax * by - bx * ay;
+/**
+ * Windowed sinuosity of the closed polygon through the points `ids`: over every window of k steps,
+ * the summed path length over the summed chord (N29).
+ */
+export function sinuosity(ids: number[], X: ArrayLike<number>, k: number, stride = 2): number {
+  const n = ids.length;
+  const seg = new Float64Array(n);
+  for (let j = 0; j < n; j++) {
+    const a = ids[j], b = ids[(j + 1) % n];
+    seg[j] = Math.hypot(X[stride * b] - X[stride * a], X[stride * b + 1] - X[stride * a + 1]);
   }
-  A = Math.abs(A) / 2;
-  return A > 0 ? L / Math.sqrt(4 * Math.PI * A) : Infinity;
+  let path = 0, chord = 0, run = 0;
+  for (let m = 0; m < k; m++) run += seg[m % n];
+  for (let j = 0; j < n; j++) {
+    const a = ids[j], b = ids[(j + k) % n];
+    path += run;
+    chord += Math.hypot(X[stride * b] - X[stride * a], X[stride * b + 1] - X[stride * a + 1]);
+    run += seg[(j + k) % n] - seg[j];
+  }
+  return chord > 0 ? path / chord : Infinity;
 }
 
-const WMODE = Number((globalThis as any).process?.env?.WMODE ?? 0), WK = Number((globalThis as any).process?.env?.WK ?? 4);
-/** mean over windows of k steps of a closed polygon of path length / chord */
-export function sinuosity(ids: number[], X: ArrayLike<number>, k: number, stride = 2): number {
-  const n = ids.length; let t = 0;
-  for (let j = 0; j < n; j++) {
-    let path = 0;
-    for (let m = 0; m < k; m++) { const a = ids[(j + m) % n], b = ids[(j + m + 1) % n]; path += Math.hypot(X[stride * b] - X[stride * a], X[stride * b + 1] - X[stride * a + 1]); }
-    const a = ids[j], b = ids[(j + k) % n];
-    const ch = Math.hypot(X[stride * b] - X[stride * a], X[stride * b + 1] - X[stride * a + 1]);
-    t += ch > 0 ? path / ch : 1;
-  }
-  return t / n;
-}
+/** N29: the judged window, a sixteenth of the round (at least 3 stitches) */
+export const WAVE_WINDOW = 16;
+/** N29: a round is solid fabric when at most this fraction of its nodes are plain chains */
+export const WAVE_SOLID = 0.1;
+
 /**
  * N29 (round 10): the rounds judged for in-plane waves — closed rounds (not rows, not worked into a
- * ring, not fans on chain loops) of at least 6 drawn stitches, with the isoperimetric quotient of
- * the polygon through their stitches in the reference embedding (the designed shape).
+ * ring, not fans on chain loops) of solid fabric (at most WAVE_SOLID of their nodes chains: a lace
+ * round's stitches do not make a fabric edge) with at least 24 drawn stitches, each with its window
+ * and its sinuosity in the reference embedding (the designed shape).
  */
-export function waveRounds(net: Network, P: ArrayLike<number>, inc: Uint8Array, skip: Set<number>, uptoRound?: number): { round: number; ids: number[]; q: number; sn: number }[] {
-  const g = net.graph, out: { round: number; ids: number[]; q: number; sn: number }[] = [];
+export function waveRounds(net: Network, P: ArrayLike<number>, inc: Uint8Array, skip: Set<number>, uptoRound?: number): { round: number; ids: number[]; k: number; ref: number }[] {
+  const g = net.graph, out: { round: number; ids: number[]; k: number; ref: number }[] = [];
   for (const R of g.rounds) {
     if (R.first < 0 || R.kind === 'row' || skip.has(R.index)) continue;
     if (uptoRound !== undefined && R.index > uptoRound) continue;
     const ids: number[] = [];
-    for (let i = R.first; i <= R.last && i < net.nNodes; i++) if (inc[i] && countsAsStitch(g.nodes[i])) ids.push(i);
-    if (ids.length < 6) continue;
-    const q = isoQuotient(ids, P);
-    if (Number.isFinite(q)) out.push({ round: R.index, ids, q, sn: sinuosity(ids, P, WK) });
+    let all = 0, chains = 0;
+    for (let i = R.first; i <= R.last && i < net.nNodes; i++) {
+      const nd = g.nodes[i];
+      all++;
+      if (nd.type === 'ch' && !countsAsStitch(nd)) chains++;
+      if (inc[i] && countsAsStitch(nd)) ids.push(i);
+    }
+    if (ids.length < 24 || chains > WAVE_SOLID * all) continue;
+    const k = Math.max(3, Math.round(ids.length / WAVE_WINDOW));
+    const ref = sinuosity(ids, P, k);
+    if (Number.isFinite(ref)) out.push({ round: R.index, ids, k, ref });
   }
   return out;
 }
@@ -546,16 +555,19 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
   const skipC = new Set([...skip, ...loopRounds(net)]);
   // N29 (round 10): in-plane waves. A round whose stitches are too many for the room the pins give
   // it is not compressed spring by spring: it waves in the plane, its course length intact. Its
-  // outline then winds more than its designed shape does: the isoperimetric quotient of the
-  // polygon through its stitches, against the reference embedding's (scale-free, so a round
-  // pinned larger or smaller but true to its shape reads 0)
+  // outline then winds more than its designed shape does: the sinuosity of the polygon through its
+  // stitches over windows of a sixteenth of the round, against the reference embedding's (scale-free:
+  // a round pinned larger or smaller but true to its shape reads 0; stitch-scale detail and the
+  // round's own corners divide out). Judged on solid rounds only (`waveRounds`)
   const waveSets = waveRounds(net, emb.P, inc, skipC, opts.uptoRound);
   const waveOf = (Y: Float64Array, rs: Map<number, { course: number | null }>): [number, number] => {
     let w = 0, wr = -1;
     for (const ws of waveSets) {
-      const cs = rs.get(ws.round)?.course ?? null;
-      if (cs === null) continue;
-      const x = WMODE === 1 ? sinuosity(ws.ids, Y, WK) / ws.sn - 1 : WMODE === 2 ? isoQuotient(ws.ids, Y) / ws.q / (1 + Math.max(0, cs)) - 1 : isoQuotient(ws.ids, Y) / ws.q - 1;
+      const course = rs.get(ws.round)?.course ?? null;
+      if (course === null) continue;
+      // a round pinned taut into points winds more too, but its course is stretched by as much: the
+      // excess its own stretch accounts for is not a wave
+      const x = sinuosity(ws.ids, Y, ws.k) / ws.ref / (1 + Math.max(0, course)) - 1;
       if (x > w) { w = x; wr = ws.round; }
     }
     return [w, wr];
@@ -798,8 +810,8 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
           : `Blocks flat with firm pinning: ${lab(needRound)} stretches ${pct(needed)} %.`;
       } else { verdict = 'blocks flat'; reason = ''; message = 'Blocks flat.'; }
       // N29: the reason line when waves set the pin-out size
-      if (wavy && b !== natural && edge >= st && reason !== 'rings' && reason !== 'folds') {
-        message += ` At its natural size ${lab(natW[1])} waves in the plane (its outline ${pct(natW[0])} % longer than its shape): it has more stitches than its room.`;
+      if (wavy && b !== natural && reason !== 'rings' && reason !== 'folds') {
+        message += ` Pinned out ${pct(b.s / natural!.s - 1)} % beyond the size at which its edge comes taut: there ${lab(natW[1])} waves in the plane (its outline ${pct(natW[0])} % longer than its shape) — it has more stitches than its room.`;
       }
     }
     const positions = new Float64Array(3 * N).fill(NaN);

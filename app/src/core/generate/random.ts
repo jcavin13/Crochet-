@@ -88,7 +88,7 @@ export const GRAMMAR: Record<MotifId, W> = {
   // zone grammar: drawn only by the zone samplers (version 4 here, version 2 of the mandala sampler)
   hub: {}, petalring: {}, rays: {}, wings: {}, trellis: {}, chequer: {}, waveband: {}, stations: {}, tatring: {}, flames: {},
   // corpus batch 7: drawn by no sampler yet
-  wedgestar: {}, gaps: {}, pairmesh: {}, pineapple: {},
+  wedgestar: {}, gaps: {}, gapshells: {}, pairmesh: {}, pineapple: {}, exchange: {}, crownpoint: {},
 };
 
 /** Version 2 of the grammar: the round-two design elements, added to the version 1 weights. */
