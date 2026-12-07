@@ -449,13 +449,26 @@ export function isoQuotient(ids: number[], X: ArrayLike<number>, stride = 2): nu
   return A > 0 ? L / Math.sqrt(4 * Math.PI * A) : Infinity;
 }
 
+const WMODE = Number((globalThis as any).process?.env?.WMODE ?? 0), WK = Number((globalThis as any).process?.env?.WK ?? 4);
+/** mean over windows of k steps of a closed polygon of path length / chord */
+export function sinuosity(ids: number[], X: ArrayLike<number>, k: number, stride = 2): number {
+  const n = ids.length; let t = 0;
+  for (let j = 0; j < n; j++) {
+    let path = 0;
+    for (let m = 0; m < k; m++) { const a = ids[(j + m) % n], b = ids[(j + m + 1) % n]; path += Math.hypot(X[stride * b] - X[stride * a], X[stride * b + 1] - X[stride * a + 1]); }
+    const a = ids[j], b = ids[(j + k) % n];
+    const ch = Math.hypot(X[stride * b] - X[stride * a], X[stride * b + 1] - X[stride * a + 1]);
+    t += ch > 0 ? path / ch : 1;
+  }
+  return t / n;
+}
 /**
  * N29 (round 10): the rounds judged for in-plane waves — closed rounds (not rows, not worked into a
  * ring, not fans on chain loops) of at least 6 drawn stitches, with the isoperimetric quotient of
  * the polygon through their stitches in the reference embedding (the designed shape).
  */
-export function waveRounds(net: Network, P: ArrayLike<number>, inc: Uint8Array, skip: Set<number>, uptoRound?: number): { round: number; ids: number[]; q: number }[] {
-  const g = net.graph, out: { round: number; ids: number[]; q: number }[] = [];
+export function waveRounds(net: Network, P: ArrayLike<number>, inc: Uint8Array, skip: Set<number>, uptoRound?: number): { round: number; ids: number[]; q: number; sn: number }[] {
+  const g = net.graph, out: { round: number; ids: number[]; q: number; sn: number }[] = [];
   for (const R of g.rounds) {
     if (R.first < 0 || R.kind === 'row' || skip.has(R.index)) continue;
     if (uptoRound !== undefined && R.index > uptoRound) continue;
@@ -463,7 +476,7 @@ export function waveRounds(net: Network, P: ArrayLike<number>, inc: Uint8Array, 
     for (let i = R.first; i <= R.last && i < net.nNodes; i++) if (inc[i] && countsAsStitch(g.nodes[i])) ids.push(i);
     if (ids.length < 6) continue;
     const q = isoQuotient(ids, P);
-    if (Number.isFinite(q)) out.push({ round: R.index, ids, q });
+    if (Number.isFinite(q)) out.push({ round: R.index, ids, q, sn: sinuosity(ids, P, WK) });
   }
   return out;
 }
@@ -541,7 +554,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
     let w = 0, wr = -1;
     for (const ws of waveSets) {
       if ((rs.get(ws.round)?.course ?? null) === null) continue;
-      const x = isoQuotient(ws.ids, Y) / ws.q - 1;
+      const x = WMODE ? sinuosity(ws.ids, Y, WK) / ws.sn - 1 : isoQuotient(ws.ids, Y) / ws.q - 1;
       if (x > w) { w = x; wr = ws.round; }
     }
     return [w, wr];
