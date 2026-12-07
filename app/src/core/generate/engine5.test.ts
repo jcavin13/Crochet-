@@ -200,3 +200,41 @@ describe('gap round and pair mesh (corpus batch 7)', () => {
     expect(pair.rounds[2].text).toMatch(/tr in next 2 sts, ch 2, sk 1 st/);
   }, 300_000);
 });
+
+describe('counterchange wedges and crowned points (round catalogue #3, #7)', () => {
+  const base = (st: string) => [{ motif: 'centre', params: { style: 'solid', st: 'dc', per: 2 } }, { motif: 'solid', params: { st: 'dc' } }, { motif: 'solid', params: { st: 'dc' } }, { motif: 'solid', params: { st } }] as DoilySpec['rounds'];
+  it('the old wedge narrows 2 a round while the block in its gore grows 2 a round; flat, round-trips', () => {
+    const r = generateDoily({ symmetry: 8, engine: 5, rounds: [...base('dc'), { motif: 'exchange', params: { st: 'dc', rounds: 4 } }, { motif: 'filler', params: { st: 'dc' } }] }, T);
+    valid(r, 'exchange');
+    const own = r.rounds.filter((x) => x.motif === 'exchange');
+    expect(own.length).toBe(4);
+    for (const x of own) expect(x.class, x.message).toBe('flat');
+    // wedge 5 → 3 → 1 dc, the gore block 1 → 3 dc (plate doily Rnds 10–13)
+    expect(own[0].text).toMatch(/dc in next 5 sts, ch \d, sk 2 sts/);
+    expect(own[1].text).toMatch(/dc in next 3 sts, sk 1 st, ch \d, dc in next ch-\d sp, ch \d, sk 1 st/);
+    expect(own[2].text).toMatch(/dc in next ch-\d sp, dc in next st, dc in next ch-\d sp/);
+    expect(own[3].text).toMatch(/dc in next ch-\d sp, dc in next 3 sts, dc in next ch-\d sp/);
+  }, 300_000);
+  it('dc wedges narrow to a point between sc-anchored bars, and the point carries a fan of tall stitches', () => {
+    const r = generateDoily({ symmetry: 8, engine: 5, rounds: [...base('dc'), { motif: 'crownpoint', params: { rounds: 4 } }] }, T);
+    valid(r, 'crownpoint');
+    const own = r.rounds.filter((x) => x.motif === 'crownpoint');
+    expect(own.length).toBe(4);
+    for (const x of own) expect(x.class, x.message).toBe('flat');
+    expect(own[1].text).toMatch(/ch \d, sk next ch-\d sp, sc in next st, ch \d, sk next ch-\d sp/);
+    expect(own[2].text).toMatch(/dc in next st, ch 2, dc in next st/);
+    expect(own[3].text).toMatch(/(dtr|tr) in same sp, ch 1, (dtr|tr) in same sp/);
+  }, 300_000);
+});
+
+describe('mandala version 3 at 11 repeats and more (hub arithmetic)', () => {
+  it('the disc hub\'s second round is dc at 12 and 15 repeats (an sc round off the centre cannot grow by a whole repeat flat)', async () => {
+    const { generateMandala } = await import('./mandala');
+    for (const n of [12, 15]) {
+      const r = generateMandala({ symmetry: n, engine: 5, mirror: true, palette: [], colorPlan: { kind: 'single' }, style: { lacy: 0.15, heights: ['sc', 'hdc', 'dc'] },
+        rounds: [{ motif: 'hub', params: { form: 'disc' } }, { motif: 'solid', params: { st: 'dc' } }] } as never, W);
+      expect(r.rounds[1].text, `${n}`).toMatch(/dc/);
+      for (const x of r.rounds.slice(0, 3)) expect(x.class, `${n} Rnd ${x.number}: ${x.message}`).toBe('flat');
+    }
+  }, 300_000);
+});
