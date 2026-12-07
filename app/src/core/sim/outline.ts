@@ -440,6 +440,8 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
     if (counts(g, i)) out.c[i] = wEff[i];
     else if (chsp.get(i) === g.nodes[i].round) out.c[i] = chainNominal * w[i];
     else if (midRing.has(i)) out.c[i] = w[i] / Math.PI;
+    // a knot stitch's loop lies along its row at its drawn-out length where it fits (standingGaps)
+    else if (g.nodes[i].tag === 'knot') out.c[i] = w[i];
   }
   const set = (i: number, x: number, y: number) => { out.qx[i] = x; out.qy[i] = y; out.has[i] = 1; };
   const hbar = (r: number) => {
@@ -590,32 +592,44 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
     };
     const standingGaps = (ids: number[], r: number, first = false) => {
       const res: { p: number; q: number; nodes: number[] }[] = [];
-      const ax = (i: number): P2 | null => {
+      const ax = (i: number, viaSpace = false): P2 | null => {
         for (const a of g.nodes[i].into) if ('node' in a && !a.part && course.has(a.node) && out.has[a.node]) return [out.qx[a.node], out.qy[a.node]];
+        // (round 10, knots only) a stitch into a chain space of the row below: the middle of its chains
+        if (viaSpace) for (const a of g.nodes[i].into) {
+          if (!('space' in a)) continue;
+          const cs = (g.spaces[a.space]?.chains ?? []).filter((c) => course.has(c) && out.has[c]);
+          if (cs.length) return [npMean(cs.map((c) => out.qx[c])), npMean(cs.map((c) => out.qy[c]))];
+        }
         return null;
       };
       const pos = new Map(ids.map((i, k) => [i, k] as [number, number]));
       const halves: number[] = [];
       let p = -1;
       for (const i of ids) {
-        if (!counts(g, i)) continue;
+        // (a ring's covering stitches are on the ring, not the row: the gap is from stitch to stitch of the row)
+        if (!counts(g, i) || ringCover.has(i)) continue;
         if (p >= 0) {
           const between = ids.slice(pos.get(p)! + 1, pos.get(i)!);
           // (round 10) a knot stitch's drawn-out loop is a chain of its row too: `sc, 2 knot sts, sk 3, sc`
           // stands as a loop between the stitches, not along the row at its drawn-out length
           const ch = between.filter((x) => chsp.get(x) === r || g.nodes[x].tag === 'knot');
       const room = first ? firstRoom(p, i) : (() => {
-            const xp = ax(p), xq = ax(i);
+            const knots = between.some((x) => g.nodes[x].tag === 'knot');
+            const xp = ax(p, knots), xq = ax(i, knots);
             return xp && xq ? hyp2(xq[0] - xp[0], xq[1] - xp[1]) - 0.5 * (out.c[p] + out.c[i]) : NaN;
           })();
           const ring = between.filter((x) => stalk.has(x) || midRing.has(x));
-          if (ring.length && Number.isFinite(room) && between.every((x) => !counts(g, x))) {
+          if (ring.length && Number.isFinite(room) && between.every((x) => !counts(g, x) || ringCover.has(x))) {
             // a mid ring between them hangs on its stem over what lies between their legs: the row
             // keeps that room (at most its stem and back chains lying along it), the ring midway
             let have = 0, mat = 0;
             for (const x of between) { have += out.c[x]; if (stalk.has(x)) mat += w[x]; }
             const e = Math.min(Math.max(0, room - have), mat);
             if (e > 0) { extra.set(between[0], (extra.get(between[0]) ?? 0) + 0.5 * e); extra.set(i, (extra.get(i) ?? 0) + 0.5 * e); halves.push(0.5 * e); }
+            // (round 10) … and no more: a ring on its stem and back chains over skipped stitches (`ch 7,
+            // sl st in 6th ch from hook, 10 sc in ring, ch 1, sk next 2 sts`) stands over their room, its
+            // own chains taking none of the row beyond it (ring-band was a tenth too long, sheared)
+            if (have > room && room > 0) for (const x of between) out.c[x] *= room / have;
           }
           if (ch.length && !between.some((x) => midRing.has(x) || stalk.has(x) || onLoop.has(x))) {
             if (Number.isFinite(room)) {

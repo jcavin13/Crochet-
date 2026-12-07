@@ -393,6 +393,9 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
             out.c[i] = chain_nominal * w[i]
         elif i in mid_ring:
             out.c[i] = w[i] / math.pi
+        # a knot stitch's loop lies along its row at its drawn-out length where it fits (standing_gaps)
+        elif g.nodes[i].get("tag") == "knot":
+            out.c[i] = float(w[i])
 
     def setq(i, x, y):
         out.qx[i], out.qy[i], out.has[i] = x, y, 1
@@ -534,16 +537,25 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
         def standing_gaps(ids, r, first=False):
             res = []
 
-            def ax(i):
+            def ax(i, via_space=False):
                 for a in g.nodes[i]["into"]:
                     if "node" in a and not a.get("part") and a["node"] in course and out.has[a["node"]]:
                         return (out.qx[a["node"]], out.qy[a["node"]])
+                # (round 10, knots only) a stitch into a chain space of the row below: the middle of its chains
+                if via_space:
+                    for a in g.nodes[i]["into"]:
+                        if "space" not in a:
+                            continue
+                        cs = [c for c in g.spaces[a["space"]]["chains"] if c in course and out.has[c]]
+                        if cs:
+                            return (float(np.mean([out.qx[c] for c in cs])), float(np.mean([out.qy[c] for c in cs])))
                 return None
             pos = {i: k for k, i in enumerate(ids)}
             halves = []
             p = -1
             for i in ids:
-                if not _counts(g, i):
+                # (a ring's covering stitches are on the ring, not the row: the gap is stitch to stitch of the row)
+                if not _counts(g, i) or i in ring_cover:
                     continue
                 if p >= 0:
                     between = ids[pos[p] + 1:pos[i]]
@@ -552,10 +564,11 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
                     if first:
                         room = first_room(p, i)
                     else:
-                        xp, xq = ax(p), ax(i)
+                        knots = any(g.nodes[x].get("tag") == "knot" for x in between)
+                        xp, xq = ax(p, knots), ax(i, knots)
                         room = math.hypot(xq[0] - xp[0], xq[1] - xp[1]) - 0.5 * (out.c[p] + out.c[i]) if xp and xq else math.nan
                     ring = [x for x in between if x in stalk or x in mid_ring]
-                    if ring and math.isfinite(room) and all(not _counts(g, x) for x in between):
+                    if ring and math.isfinite(room) and all(not _counts(g, x) or x in ring_cover for x in between):
                         # a mid ring between them: the row keeps that room (at most its stem and back
                         # chains lying along it), the ring midway
                         have, mat = 0.0, 0.0
@@ -568,6 +581,11 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
                             extra[between[0]] = extra.get(between[0], 0.0) + 0.5 * e
                             extra[i] = extra.get(i, 0.0) + 0.5 * e
                             halves.append(0.5 * e)
+                        # (round 10) ... and no more: a ring on its stem and back chains over skipped
+                        # stitches stands over their room, its own chains taking none of the row beyond it
+                        if have > room and room > 0:
+                            for x in between:
+                                out.c[x] *= room / have
                     if ch and not any(x in mid_ring or x in stalk for x in between) and math.isfinite(room):
                         Lch = 0.0
                         for c in ch:

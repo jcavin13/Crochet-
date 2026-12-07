@@ -216,7 +216,7 @@ describe('counterchange wedges and crowned points (round catalogue #3, #7)', () 
     expect(own[3].text).toMatch(/dc in next ch-\d sp, dc in next 3 sts, dc in next ch-\d sp/);
   }, 300_000);
   it('dc wedges narrow to a point between sc-anchored bars, and the point carries a fan of tall stitches', () => {
-    const r = generateDoily({ symmetry: 8, engine: 5, rounds: [...base('dc'), { motif: 'crownpoint', params: { rounds: 4 } }] }, T);
+    const r = generateDoily({ symmetry: 8, engine: 5, rounds: [...base('dc'), { motif: 'solid', params: { st: 'dc' } }, { motif: 'crownpoint', params: { rounds: 4 } }] }, T);
     valid(r, 'crownpoint');
     const own = r.rounds.filter((x) => x.motif === 'crownpoint');
     expect(own.length).toBe(4);

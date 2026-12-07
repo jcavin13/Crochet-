@@ -811,16 +811,13 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
         rhi = solve(hi_s, r1["Y"], 1.0)
         natural = bisect(1.0, rhi, taut) if taut(rhi) else r1   # never taut: the reference size
     # 2. the pin-out size s* >= the natural size at which no judged round is compressed beyond tol
-    #    nor waves beyond wave_tol (N29)
-    def flat_at(r) -> bool:
-        return r["compression"][0] <= tol and r["wave"][0] <= w_tol
-    if (natural["compression"][0] <= tol or absorbs(natural)) and natural["wave"][0] <= w_tol:
+    if natural["compression"][0] <= tol or absorbs(natural):
         best = natural
     elif natural["s"] >= hi_s:
         best = None
     else:
         rhi = solve(hi_s, natural["Y"], natural["s"])
-        best = None if not flat_at(rhi) else bisect(natural["s"], rhi, flat_at)
+        best = None if rhi["compression"][0] > tol else bisect(natural["s"], rhi, lambda r: r["compression"][0] <= tol)
     g = net.graph
     shown = best if best is not None else solves[-1]
     cross = course_crossings(net, shown["Y"], inc)
@@ -829,24 +826,17 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
     lab = lambda r: g.rounds[r]["label"] if r >= 0 else "The piece"  # noqa: E731
     needed, need_round = 0.0, -1
     nat_w = natural["wave"]
-    wavy = nat_w[0] > w_tol
     if best is None:
         comp, wr = shown["compression"]
-        wv, wvr = shown["wave"]
         verdict, reason = "will not block flat", "ruffle"
-        if comp > tol or wv <= w_tol:
-            message = (f"{lab(wr)} stays {round(comp * 100)} % too full even when pinned out "
-                       f"{round((hi_s - 1) * 100)} % larger: it would ruffle.")
-        else:
-            message = (f"{lab(wvr)} still waves in the plane (its outline {_js_round(wv * 100)} % longer than its shape) "
-                       f"even when pinned out {_js_round((hi_s - 1) * 100)} % larger: it has too many stitches, it would ruffle.")
-            needed, need_round = wv, wvr
+        message = (f"{lab(wr)} stays {round(comp * 100)} % too full even when pinned out "
+                   f"{round((hi_s - 1) * 100)} % larger: it would ruffle.")
     else:
         st, wr = shown["stretch"]
         comp, cr = shown["compression"]
         edge = shown["s"] - 1.0
         if edge >= st:
-            needed, need_round = max(0.0, edge), (nat_w[1] if wavy and best is not natural else r1["compression"][1])
+            needed, need_round = max(0.0, edge), r1["compression"][1]
         else:
             needed, need_round = st, wr
         # fullness pressed out at the natural size is blocking work too
@@ -891,6 +881,19 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
             fr = max(folds, key=lambda r: (folds[r][0] / folds[r][1], -r))
             verdict, reason = "will not block flat", "folds"
             message = f"{lab(fr)} folds over itself even when pinned out: it would ruffle."
+        elif shown["wave"][0] > w_tol and shown["wave"][0] > needed:
+            # N29: a round waving in the plane has more stitches than its room; pinned, its fullness is
+            # pressed out: firm pinning beyond t1, never on its own a ruffle
+            wv, wvr = shown["wave"]
+            needed, need_round = wv, wvr
+            if wv > bc["t1"]:
+                verdict, reason = "firm pinning", "full"
+                message = (f"Blocks flat with firm pinning: {lab(wvr)} waves in the plane — its outline {_js_round(wv * 100)} % "
+                           "longer than its shape: it has more stitches than its room, pressed out by the pins.")
+            else:
+                verdict, reason = "blocks flat", ""
+                message = (f"Blocks flat. ({lab(wvr)} waves a little in the plane: its outline {_js_round(wv * 100)} % "
+                           "longer than its shape.)")
         elif pressed and needed > bc["t1"]:
             verdict, reason = "firm pinning", "full"
             message = (f"Blocks flat with firm pinning: {lab(need_round)} is {round(needed * 100)} % too full — "
@@ -908,10 +911,6 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
         else:
             verdict, reason = "blocks flat", ""
             message = "Blocks flat."
-        # N29: the reason line when waves set the pin-out size
-        if wavy and best is not natural and reason not in ("rings", "folds"):
-            message += (f" (Where its edge first comes taut, {lab(nat_w[1])} waves in the plane — its outline "
-                        f"{_js_round(nat_w[0] * 100)} % longer than its shape: more stitches than its room.)")
     Y = shown["Y"]
     return {
         "verdict": verdict, "reason": reason, "message": message,

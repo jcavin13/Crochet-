@@ -106,8 +106,9 @@ const covered: Motif = {
                 if (form === 'fan' && q - 2 * e < 1) continue;
                 // engine 5: a loop is not covered with fewer than 1.2 stitches a chain — one sc a chain
                 // was "flat" to the planner's circle rule but blocks only with the cover stretched
-                // 13 – 18 % (doily v5 seeds 15, 20, 40: firm pinning); the corpus median is 1.4 (P4)
-                if ((ctx.engine ?? 0) >= 5 && form === 'solid' && !('fill' in fixed) && q + anchor < Math.round(1.2 * L)) continue;
+                // 13 – 18 % (doily v5 seeds 15, 20, 40: firm pinning); the corpus median is 1.4 (P4). Doily
+                // (thread lace) only: in a mandala the floor cost flat rounds (seeds 40, 48)
+                if ((ctx.engine ?? 0) >= 5 && !ctx.mandala && form === 'solid' && !('fill' in fixed) && q + anchor < Math.round(1.2 * L)) continue;
                 const cover: Item[] = form === 'fan' ? [st(P('sc'), e), st(P(h), q - 2 * e), st(P('sc'), e)] : [st(P(h), q)];
                 const ops = bandOps(ctx.prev, () => (anchor ? [st(P(h === 'dc' && form === 'fan' ? 'sc' : h))] : 'skip'), () => cover);
                 // the corpus covers a ch-L loop with about L + 4 sc (Beeton) — preferred among flat choices;

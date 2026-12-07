@@ -623,8 +623,6 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
   // fullness inside an edge the count rule calls flat is pressed out at the natural size, not pulled
   // out by stretching the whole piece (§7.3): within t2, a judged round other than the pinned one
   const absorbs = (r: SolveRec) => !!edge && !edge.full && r.compression[0] <= bc.t2 && r.compression[1] !== pr;
-  // lies flat at size s: no judged round compressed beyond tol (or pressed out), none waving beyond wave_tol
-  const flatAt = (r: SolveRec) => r.compression[0] <= tol && r.wave[0] <= wTol;
   let cur: { s: number; opt: Lbfgs; t: number; then: (r: SolveRec) => void } | null = null;
   let finished: FlatBlockResult | null = null;
   // the planned number of solves (for progress): 2 + search steps
@@ -700,17 +698,17 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
   const bisect = (lo: number, hi: SolveRec, left: number) => {
     if (left <= 0) { best = hi; finalize(); return; }
     const mid = 0.5 * (lo + hi.s);
-    startSolve(mid, hi.Y, hi.s, (rm) => { if (flatAt(rm)) bisect(lo, rm, left - 1); else bisect(mid, hi, left - 1); });
+    startSolve(mid, hi.Y, hi.s, (rm) => { if (rm.compression[0] <= tol) bisect(lo, rm, left - 1); else bisect(mid, hi, left - 1); });
   };
   const finalize = () => { finished = verdictOf(); };
   startSolve(1, null, 1, (rec) => {
     r1 = rec;
     findNatural(() => {
       const nat = natural!;
-      if ((nat.compression[0] <= tol || absorbs(nat)) && nat.wave[0] <= wTol) { best = nat; finalize(); return; }
+      if (nat.compression[0] <= tol || absorbs(nat)) { best = nat; finalize(); return; }
       if (nat.s >= sHi) { best = null; finalize(); return; }
       startSolve(sHi, nat.Y, nat.s, (rhi) => {
-        if (!flatAt(rhi)) { best = null; finalize(); } else bisect(nat.s, rhi, bc.search_steps);
+        if (rhi.compression[0] > tol) { best = null; finalize(); } else bisect(nat.s, rhi, bc.search_steps);
       });
     });
   });
@@ -728,21 +726,16 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
     const pct = (x: number) => Math.round(x * 100);
     let needed = 0, needRound = -1;
     let verdict: FlatVerdict, reason: FlatReason, message: string;
-    // the waviest round at the natural size, when it is what drove the pin-out size up (N29)
-    const natW = natural!.wave, wavy = natW[0] > wTol;
+    const natW = natural!.wave;
     if (!b) {
       const [comp, wr] = shown.compression;
       verdict = 'will not block flat'; reason = 'ruffle';
-      const [wv, wvr] = shown.wave;
-      message = comp > tol || wv <= wTol
-        ? `${lab(wr)} stays ${pct(comp)} % too full even when pinned out ${pct(sHi - 1)} % larger: it would ruffle.`
-        : `${lab(wvr)} still waves in the plane (its outline ${pct(wv)} % longer than its shape) even when pinned out ${pct(sHi - 1)} % larger: it has too many stitches, it would ruffle.`;
-      if (!(comp > tol) && wv > wTol) { needed = wv; needRound = wvr; }
+      message = `${lab(wr)} stays ${pct(comp)} % too full even when pinned out ${pct(sHi - 1)} % larger: it would ruffle.`;
     } else {
       const [st, wr] = shown.stretch;
       const [comp, cr] = shown.compression;
       const edge = shown.s - 1;
-      if (edge >= st) { needed = Math.max(0, edge); needRound = wavy && b !== natural ? natW[1] : r1!.compression[1]; } else { needed = st; needRound = wr; }
+      if (edge >= st) { needed = Math.max(0, edge); needRound = r1!.compression[1]; } else { needed = st; needRound = wr; }
       // fullness pressed out at the natural size is blocking work too
       const pressed = comp > tol && comp > needed;
       if (pressed) { needed = comp; needRound = cr; }
@@ -798,6 +791,19 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
         for (const r of folds) { const [k, m] = cross.get(r)!, [k0, m0] = cross.get(fr)!; if (k / m > k0 / m0) fr = r; }
         verdict = 'will not block flat'; reason = 'folds';
         message = `${lab(fr)} folds over itself even when pinned out: it would ruffle.`;
+      } else if (shown.wave[0] > wTol && shown.wave[0] > needed) {
+        // N29: a round waving in the plane has more stitches than its room. Pinned, its fullness is
+        // pressed out (as `pressed` below): firm pinning beyond t1, never on its own a ruffle — the
+        // evidence pieces with such rounds (White's tidy, trefoil, fringe wheel) do block
+        const [wv, wvr] = shown.wave;
+        needed = wv; needRound = wvr;
+        if (wv > bc.t1) {
+          verdict = 'firm pinning'; reason = 'full';
+          message = `Blocks flat with firm pinning: ${lab(wvr)} waves in the plane — its outline ${pct(wv)} % longer than its shape: it has more stitches than its room, pressed out by the pins.`;
+        } else {
+          verdict = 'blocks flat'; reason = '';
+          message = `Blocks flat. (${lab(wvr)} waves a little in the plane: its outline ${pct(wv)} % longer than its shape.)`;
+        }
       } else if (pressed && needed > bc.t1) {
         verdict = 'firm pinning'; reason = 'full';
         message = `Blocks flat with firm pinning: ${lab(needRound)} is ${pct(needed)} % too full — pinned at its natural size, the fullness is pressed out.`;
@@ -813,10 +819,6 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
           ? `Blocks flat with firm pinning: pin the edge out ${pct(needed)} % (${lab(needRound)} is full).`
           : `Blocks flat with firm pinning: ${lab(needRound)} stretches ${pct(needed)} %.`;
       } else { verdict = 'blocks flat'; reason = ''; message = 'Blocks flat.'; }
-      // N29: the reason line when waves set the pin-out size
-      if (wavy && b !== natural && reason !== 'rings' && reason !== 'folds') {
-        message += ` (Where its edge first comes taut, ${lab(natW[1])} waves in the plane — its outline ${pct(natW[0])} % longer than its shape: more stitches than its room.)`;
-      }
     }
     const positions = new Float64Array(3 * N).fill(NaN);
     for (let p = 0; p < N; p++) if (inc[p]) { positions[3 * p] = shown.Y[2 * p]; positions[3 * p + 1] = shown.Y[2 * p + 1]; positions[3 * p + 2] = 0; }

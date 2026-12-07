@@ -27,10 +27,12 @@ describe('edging presets in the blocked view (round 10)', () => {
         const k1 = g.nodes[i + 1], k2 = g.nodes[i + 2];
         if (k1.tag !== 'knot' || k2.tag !== 'knot' || g.nodes[i].tag === 'knot' || g.nodes[i + 3].tag === 'knot') continue;
         if (!o.has[i] || !o.has[i + 3]) continue;
+        expect(o.has[i + 1] && o.has[i + 2]).toBeTruthy();
         const d = Math.hypot(o.qx[i + 3] - o.qx[i], o.qy[i + 3] - o.qy[i]);
-        // the two stitches keep what lies between them in the row below, not two knots' length
-        expect(d).toBeLessThan(n.width[i + 1] + n.width[i + 2]);
-        // the knots are off the line between them (a loop)
+        // the two stitches keep what lies between them in the row below, never two knots' length more
+        expect(d).toBeLessThanOrEqual(n.width[i + 1] + n.width[i + 2] + 1e-9);
+        if (d > 0.9 * (n.width[i + 1] + n.width[i + 2])) continue;   // the knots fit along the row there
+        // where they do not fit, the knots are off the line between them (a loop)
         const ux = (o.qx[i + 3] - o.qx[i]) / d, uy = (o.qy[i + 3] - o.qy[i]) / d;
         const off = Math.abs((o.qx[i + 1] - o.qx[i]) * uy - (o.qy[i + 1] - o.qy[i]) * ux);
         expect(off).toBeGreaterThan(2);
@@ -52,13 +54,14 @@ describe('edging presets in the blocked view (round 10)', () => {
 });
 
 describe('in-plane waves (N29)', () => {
-  it('a square whose sides gain more stitches than a flat square needs waves at its natural size: not flat', () => {
+  it('a square whose sides gain more stitches than a flat square needs waves in the plane: firm pinning', () => {
     const b = blockFlat(net(readFileSync(`${WAVES}tidy_square.cro`, 'utf8')));
     // round 9 read "blocks flat 3.3 %": the excess stitches waved in the plane, each spring at rest
-    expect(b.naturalWave).toBeGreaterThan(0.1);
-    expect(b.verdict).toBe('will not block flat');
+    expect(b.wave).toBeGreaterThan(0.1);
+    expect(b.verdict).toBe('firm pinning');
+    expect(b.reason).toBe('full');
+    expect(b.needed).toBeCloseTo(b.wave, 12);
     expect(b.message).toMatch(/waves in the plane/);
-    expect(b.wave).toBeLessThanOrEqual(0.05 + 1e-9);
   }, 120000);
 
   it('a square that gains what a flat square needs keeps its verdict', () => {

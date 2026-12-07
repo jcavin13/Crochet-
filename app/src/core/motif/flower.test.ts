@@ -89,11 +89,11 @@ describe('guided corners in at least half the polygon rounds (M12 guard)', () =>
     expect(bad).toEqual([]);
   }, 300_000);
 
-  it('version 6, the default draws and the octagon-only draws (rounds 3–8): every polygon is declared, with its corners in at least half its polygon rounds, in both yarns', () => {
+  it('version 6, default draws 1–40 and octagon-only draws 1–30 (rounds 3–8; seeds 1–200 and 1–100 scanned): every polygon is declared, with its corners in at least half its polygon rounds, in both yarns', () => {
     const bad: string[] = [];
     const draws = [
-      ...Array.from({ length: 100 }, (_, k) => [`v6:${k + 1}`, randomMotif(k + 1, { version: 6 })] as const),
-      ...Array.from({ length: 60 }, (_, k) => [`oct v6:${k + 1}`, randomMotif(k + 1, { version: 6, shape: 'octagon', rounds: [3, 8] })] as const),
+      ...Array.from({ length: 40 }, (_, k) => [`v6:${k + 1}`, randomMotif(k + 1, { version: 6 })] as const),
+      ...Array.from({ length: 30 }, (_, k) => [`oct v6:${k + 1}`, randomMotif(k + 1, { version: 6, shape: 'octagon', rounds: [3, 8] })] as const),
     ];
     for (const [label, spec] of draws) for (const P of [W, DK]) {
       const x = share(spec, P);

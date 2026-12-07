@@ -1224,3 +1224,133 @@ CPU time (`SurveyRow.cpuMs`, from `process.cpuUsage`; the wall time where the ru
 clock). The budget rule (60 s + 25 ms a node) is unchanged. Plate-doily-15: the sim takes 88 s wall alone
 (budget 204 s). Its blockFlat in blocking.test takes 62–65 s CPU (8b 53 s) against that test's 120 s
 wall timeout, which it exceeds only under heavy load.
+
+## 21. Round 10 (2026-12-11): in-plane waves (N29), side fans, knots, mid-row rings, crosswise edgings
+
+Sheet: `docs/feedback/2026-12-11-blocked-round10.jpg` (each piece before = round 9 | after).
+
+**Round-9 regression disclosed: clover-rings.** Round 9 reported clover-rings at 2.3 %; that figure was
+measured before the round-9 mitre edit. With it, `mitreRows` read Row 2's `(dc, ch 1, dc)` V stitches
+as ten corners and the piece read "will not block flat 151 %". Three guards now apply to a mitre: at most
+4 corners, each column 3 or more rows high, and the rows must grow by at least K stitches a row. With
+them clover-rings is at 2.7 % (2.3 % before the ring-gap fix below). The same false mitre turned
+crosswise-insertion into a sheared wad (25.7 %, will not block flat). It is now 1.6 %, blocks flat.
+
+**N29: in-plane waves (item 1).** A round with more stitches than the room its pins give it does not
+compress spring by spring. It waves in the plane with every spring at rest, so the per-spring
+compression cannot see it. White's tidy square gains 6 dc a side each round, where a flat dc square needs
+about 4, and it read "blocks flat 3.3 %".
+
+The measure is the windowed sinuosity of the polygon through a round's stitches: over every window of a
+sixteenth of the round (at least 3 stitches), the summed path over the summed chord. It is taken against
+the same quantity in the reference embedding, so it is scale-free and the designed corners and
+stitch-scale detail divide out. It is then divided by (1 + the round's course stretch), because a round
+pinned taut into points winds more but is stretched by as much. The bisection now asks for compression
+≤ `compression_tol` **and** wave ≤ `wave_tol` (0.05). When waves set the pin-out size, the message gets a
+reason line: "(Where its edge first comes taut, Rnd 7 waves in the plane — its outline 14 % longer than
+its shape: more stitches than its room.)". If the piece still waves at s_max, the verdict is "… still
+waves in the plane … it would ruffle". Lab mirrored (`wave_rounds`, `sinuosity` in `crolab.blocking`).
+
+Judged rounds: closed rounds (not rows, ring or loop rounds) of solid fabric (at most 10 % plain
+chains), with 24 or more stitches, **and called too full (class ruffle) by the count rule**. The gate
+is needed because the scan showed that no shape measure alone separates waves from the reshaping that
+pins give lace and pointed rounds. Each candidate was scanned over all 226 pieces:
+
+- Raw isoperimetric ratio of the stitch polygon: true-flat pieces reached 40–60 % (centre rounds of
+  wheels, star arms, lace rounds).
+- Coarse isoperimetric ratio over groups of 4 stitches: the ridged sc square (flat) read 15 %, the
+  tidy square 17 %.
+- Windowed sinuosity, ungated, at tol 5 %: 35 verdicts moved, including true-flat wheel-24, star-16,
+  point-star, leaf-rosette, three-six-twelve, ten-fifteen and star-mesh, all to "will not block flat".
+
+So the measure confirms and sizes what the count rule predicts; it does not overrule a round the count
+rule calls flat. Known gap: the lab's count rule has the circle rule only (issues F2), so for polygon
+rounds the lab never gates in. The blocking refs contain none (the tidy square is a TS-only test,
+`spec/fixtures/extra/waves/tidy_square.cro`).
+
+Every verdict that moves (226-piece scan, before = round 10 without N29):
+
+| piece | before | after |
+|---|---|---|
+| tidy square (one square, waves fixture) | blocks flat 3.3 % | will not block flat 22.1 % (s 1.221, natural 1.033; Rnd 7 waves 14 %) |
+| projects/vintage-white-tidy-four-squares | blocks flat 0.8 % | will not block flat 23.3 % (Rnd 7 waves 27 %) |
+| vintage-priscilla-gap-shell-rosette-6 | blocks flat 0 % | will not block flat (still waves 24 % at s_max) |
+| vintage-irish-rosette-6 | blocks flat 1.3 % | will not block flat (waves 24 % at s_max) |
+| vintage-white-fringe-wheel-20 | blocks flat 7.6 % | will not block flat 29.6 % (s 1.211) |
+| earlier/turned_hexagon | blocks flat 3.3 % | will not block flat 34 % (s 1.340) |
+| vintage-beeton-doyley-trefoil-3 | firm pinning 11.7 % | will not block flat (Rnd 3 11 % too full at s_max) |
+| vintage-beeton-doyley-gap-wheel-28 | firm pinning 13.3 % | will not block flat (Rnd 2 18 % too full at s_max) |
+| preset doily ruffle-rim | blocks flat 7.0 % | firm pinning 18.2 % |
+| vintage-dillmont-hexagon-6, teaching-ruffle-shell, hyperbolic_plane | will not block flat | will not block flat (needed changes only) |
+
+Every one of these has rounds the count rule calls ruffle. No piece whose count rule is flat moves.
+
+**Item 2: pinning until no round is left compressed or waving.** Not adopted. Removing `absorbs` changes
+nothing for the three pieces: their springs are within `compression_tol` at the natural size, and the
+buckling is the wave the springs cannot see. Driving the pin-out size by the ungated wave measure at
+tol 5 % helps all three:
+
+| piece | natural size: s, wave | pinned for waves: s, wave, verdict |
+|---|---|---|
+| shell-tier star (preset tiered-star) | 0.815, 23 % | 0.974, 4.2 %, blocks flat 9.6 % (was 5.6 %) |
+| White mat leaves | 0.746, 9.3 % | 0.935, 5.0 %, blocks flat 3.4 % (was 1.7 %) |
+| Rundall fan medallion | 0.830, 5.2 % | 0.838, 4.0 %, blocks flat 1.1 % (was 0.7 %) |
+
+But the same rule moves the 35 pieces above, most of them truly flat. With the count-rule gate, none
+of the three is judged, because their rounds are flat by count. They keep round 9's natural-size view.
+Earlier variants:
+
+- Raw isoperimetric ratio at tol 10 %: the star went to "will not block flat 16.6 %". Pins pull its
+  outer round into points, which a shape measure reads as waves; this is what led to the strain
+  correction.
+- Unnormalised sinuosity: the star was still 14 % "wavy" at s_max for the same reason.
+
+**Crosswise edgings: fans on a side edge (item 3, N8e).** `edgeFans` now also finds fans on a chain
+space and fans in a row that is not the last. A fan of 5 or more stitches into one stitch or space,
+with nothing later worked into it except side joins, is drawn as a rounded scallop. It is shifted
+whole so its end stitch sits a stitch from the neighbouring row stitch, and the nodes between fan
+stitches (picots, chains) are interpolated. Two related fixes:
+
+- The row offset x0 is averaged per anchor, not per pair. A fan's many stitches into one anchor had
+  biased it, so crosswise-shell drifted sideways.
+- crosswise-fan 1.8 → 1.6 %; crosswise-picot-mesh 2.7 % (13.6 % before the shift).
+
+New refs: `edging_crosswise_fan`, `edging_crosswise_picot_mesh`.
+
+**Rings made mid-row (item 5) in the lab.** The lab's `_build_layout` now has the TS mid-row ring
+machinery: `mid_rings` (stem, circle, cover round the ring, back chains), the ring room in
+`standing_gaps`, and the rewritten `space_row` (mid fans merged, `ring_at`, the arc count). New refs
+`edging_ring_trim` and `edging_clover_rings` agree with TypeScript. Closed row loops (`onLoop`) are
+still TS only.
+
+**Ring band (edging round 4, §3.4): sheared and squashed (fixed).** In Row 2 (`ch 7, sl st in 6th ch
+from hook to form ring, 10 sc in ring, ch 1, sk next 2 sts`) the ring gap was not found, because the
+ring's covering sc count as stitches and the gap rule ran from stitch to stitch. Every ring then took
+its stem, its 6 chains (w/π each) and its back chain along the row. The row was 286 mm against Row 1's
+234 mm; Row 3 above it was pulled to one side and the rings squashed between the rows.
+
+The gap now runs from row stitch to row stitch, skipping a ring's covers. What lies between is scaled to
+the room of the skipped stitches when it is longer: the ring stands over that room and takes none of
+the row beyond it. Ring band: will not block flat 1.8 % → blocks flat 1.9 %, rectangular, rings round.
+ring-trim stays at 2.2 % with its end overhang gone. n9/ring_row_edging stays at 1.3 → 1.2 %. New ref
+`edging_ring_band`; refreshed `edging_ring_trim` and `edging_clover_rings`.
+
+**Knot stitches (edging round 3b).** A knot stitch is a non-counting `ch` with tag `knot` and length
+13 mm. The row layout laid each knot along the row at its drawn-out length, giving long straight lines
+lying back over the row below. Knots now join the standing-chain rule (N8c): between two stitches whose
+legs in the row below are closer than the knots are long, the knots stand as a loop (`loopFrame`) from
+one stitch to the other, and the next row starts above them. The pins then open the loops. knot-shell-v:
+blocks flat 2.2 → 3.8 %. Lab mirrored.
+
+**Crosswise frame (short-row wedge corners): not fixed.** Each corner is a short-row wedge (`dc in next
+3 sts, leave rem sts unworked`, then a 3-stitch row). The row layout stacks rows straight and has no
+turning: a wedge would need each row laid along a direction turned by the wedge angle, from the
+difference in height across the band. Without that the piece is one long strip folded on itself:
+will not block flat (sheet).
+
+**Chain bending for bare arches (item 4): a note, not adopted.** The experiment made the BEND_COURSE
+springs of bare chain-space chains (three chains of a space) two-sided, with k × KB, for KB 0.25–1.
+Picot-scallops keeps its verdict (blocks flat 0.0 %), and the arches are slightly rounder at KB 0.5. A
+bending spring pulls a chain toward straight, though, so it cannot curve a taut arch. The arch's curve
+comes from slack, which the tension-only chain already has. Adopting it would change every network with
+bare arches (refs, parity, scan) for a cosmetic gain.
