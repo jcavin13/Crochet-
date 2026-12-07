@@ -9,7 +9,7 @@
  */
 import type { Unit } from '../notation/ast';
 import { typeCounts } from '../notation/vocab';
-import type { Anchor, Graph, Node, Round, Space } from './types';
+import type { Anchor, Graph, Node, Round, RoundKind, Space } from './types';
 
 /**
  * One entry of a target list. `corner` marks a corner of a border round's list (notation.md 3.9);
@@ -80,17 +80,23 @@ export function slstIsTarget(nodes: readonly Node[], spaces: readonly Space[], n
  * Target list of round `r` in that round's working order. `withPicots`: the round's picots are
  * targets too (a round that works into picots, notation.md 3.13); without it the list is as in v0.1.
  */
-export function buildTargets(nodes: readonly Node[], spaces: readonly Space[], r: number, first: number, last: number, withPicots = false): Entry[] {
-  return buildTargetsWithSlsts(nodes, spaces, r, first, last, withPicots, false) as Entry[];
+export function buildTargets(nodes: readonly Node[], spaces: readonly Space[], r: number, first: number, last: number, withPicots = false, kind?: RoundKind): Entry[] {
+  return buildTargetsWithSlsts(nodes, spaces, r, first, last, withPicots, false, false, false, kind) as Entry[];
 }
 
 /**
  * A stitch that covers a ring made on its own round's course (notation.md 3.4 N1, `space.mid`):
- * every leg in that ring. Such stitches lie round the ring, off the line of the round or row, and
- * a later round's `next st` / `each st across` passes them over, as a crocheter reads "sc in each
- * st across" after a row of rings (3.4, "Stitches covering a ring made mid-round"); `Nth st of
- * next ring` / `each st of next ring` work into them explicitly.
+ * every leg in that ring. Such stitches lie round the ring, off the line of the row, and in a
+ * **row** a later row's `next st` / `each st across` passes them over, as a crocheter reads "sc in
+ * each st across" after a row of rings (3.4, "Stitches covering a ring made mid-round"); `Nth st of
+ * next ring` / `each st of next ring` work into them explicitly. In a round (`kind` not `row`) they
+ * stay targets, as before batch 7: the mandala designer's tatting-ring layer travels over them with
+ * `sl st in next 8 sts` (`coversPassed`).
  */
+export function coversPassed(kind: RoundKind | undefined): boolean {
+  return kind === 'row';
+}
+
 export function isRingCover(n: Node, spaces: readonly Space[], r: number): boolean {
   if (!n.into.length) return false;
   for (const a of n.into) {
@@ -105,11 +111,12 @@ export function isRingCover(n: Node, spaces: readonly Space[], r: number): boole
  * `buildTargets`, and with `withSlsts` the round's slip stitches worked into the round below as
  * entries too (a round that works into a slip stitch, notation.md 3.13).
  */
-export function buildTargetsWithSlsts(nodes: readonly Node[], spaces: readonly Space[], r: number, first: number, last: number, withPicots: boolean, withSlsts: boolean, withRings = false, withKnots = false): TargetEntry[] {
+export function buildTargetsWithSlsts(nodes: readonly Node[], spaces: readonly Space[], r: number, first: number, last: number, withPicots: boolean, withSlsts: boolean, withRings = false, withKnots = false, kind?: RoundKind): TargetEntry[] {
   const items: { pos: number; e: TargetEntry }[] = [];
+  const pass = coversPassed(kind);
   if (first >= 0) {
     for (let id = first; id <= last; id++) {
-      if (nodeCounts(nodes[id]) && !isRingCover(nodes[id], spaces, r)) items.push({ pos: id, e: { kind: 'stitch', node: id } });
+      if (nodeCounts(nodes[id]) && !(pass && isRingCover(nodes[id], spaces, r))) items.push({ pos: id, e: { kind: 'stitch', node: id } });
       else if (withKnots && nodes[id].tag === 'knot') items.push({ pos: id, e: { kind: 'knot', node: id } });
       else if (withPicots && nodes[id].type === 'picot') items.push({ pos: id, e: { kind: 'picot', node: id } });
       else if (withSlsts && slstIsTarget(nodes, spaces, nodes[id], r)) items.push({ pos: id, e: { kind: 'slst', node: id } });
@@ -127,7 +134,7 @@ export function buildTargetsWithSlsts(nodes: readonly Node[], spaces: readonly S
 export function targetsOfGraphRound(g: Graph, r: number): Entry[] {
   const R = g.rounds[r];
   if (!R) return [];
-  return buildTargets(g.nodes, g.spaces, r, R.first, R.last);
+  return buildTargets(g.nodes, g.spaces, r, R.first, R.last, false, R.kind);
 }
 
 /**
@@ -234,7 +241,7 @@ export function perimeterTargets(nodes: readonly Node[], spaces: readonly Space[
     for (let r = k + 1; r <= lastRow; r++) if (rounds[r].turned) flips++;
     return flips % 2 === 0;
   };
-  const top: Entry[] = buildTargets(nodes, spaces, lastRow, R.first, R.last).reverse().map((e) => ({ ...e, side: 0 }));
+  const top: Entry[] = buildTargets(nodes, spaces, lastRow, R.first, R.last, false, R.kind).reverse().map((e) => ({ ...e, side: 0 }));
   const sideA: Entry[] = [];
   const sideB: Entry[] = [];
   for (let k = lastRow; k >= firstRow; k--) {
@@ -307,7 +314,7 @@ export function sideRowEnds(nodes: readonly Node[], rounds: readonly RoundLike[]
  * worked into (`inputCorners`, the anchors of the corners of the list round r worked).
  */
 export function cornerTargets(nodes: readonly Node[], spaces: readonly Space[], r: number, R: RoundLike, inputCorners: readonly Anchor[], innerKeys?: ReadonlySet<string>, inputList?: readonly Entry[]): Entry[] {
-  const list = buildTargets(nodes, spaces, r, R.first, R.last);
+  const list = buildTargets(nodes, spaces, r, R.first, R.last, false, R.kind);
   if (R.first < 0) return list;
   const pos = new Map<string, number>();
   list.forEach((e, i) => pos.set(e.kind === 'space' ? `s${e.space}` : `n${(e as { node: number }).node}`, i));

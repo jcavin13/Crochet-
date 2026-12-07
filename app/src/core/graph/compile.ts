@@ -680,7 +680,7 @@ class Compiler {
       const corners = this.cornerInput.get(index - 1);
       targets = corners
         ? cornerTargets(this.nodes, this.spaces, index - 1, prev, corners, this.cornerInner.get(index - 1), this.cornerList.get(index - 1))
-        : buildTargetsWithSlsts(this.nodes, this.spaces, index - 1, prev.first, prev.last, picots, slsts, rings, knots);
+        : buildTargetsWithSlsts(this.nodes, this.spaces, index - 1, prev.first, prev.last, picots, slsts, rings, knots, prev.kind);
       if (turned) targets = targets.slice().reverse();
       // short rows (3.15): a row that arrives at the end where the row two before stopped goes on
       // into the stitches that row left
@@ -1966,7 +1966,7 @@ class Compiler {
     let k = c.earlier.get(idx);
     if (!k) {
       const R = this.rounds[idx];
-      const list = buildTargetsWithSlsts(this.nodes, this.spaces, idx, R.first, R.last, !!c.picots, !!c.slsts, !!c.rings, !!c.knots);
+      const list = buildTargetsWithSlsts(this.nodes, this.spaces, idx, R.first, R.last, !!c.picots, !!c.slsts, !!c.rings, !!c.knots, R.kind);
       // walked in this round's direction: reversed after an odd number of turns since that round
       let flips = c.turned ? 1 : 0;
       for (let r = idx + 1; r < c.index; r++) if (this.rounds[r].turned) flips++;

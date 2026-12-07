@@ -498,9 +498,14 @@ Spaces are first-class graph entities (`graph.spaces`).
   * **Stitches covering a ring made mid-round (batch 7).** The stitches worked into a ring made on
     their own round's course (`10 sc in ring just made`: every leg in a `mid` ring of the same
     round) lie round the ring, off the line of the round or row. They count as stitches of their
-    round (`(33)` for 13 sc and two rings of 10), but they are **not targets of a later round**:
-    `next st`, `each st across`, `sk next st` pass over them, as a crocheter reads "sc in each st
-    across" after a row of rings (13 stitches, not 33). They are worked into by name:
+    round (`(33)` for 13 sc and two rings of 10). **In rows** they are **not targets of a later
+    row**: `next st`, `each st across`, `sk next st` pass over them, as a crocheter reads "sc in
+    each st across" after a row of rings (13 stitches, not 33). **In rounds they stay targets**
+    (as before batch 7): a later round's `next N sts` walks them, as the mandala designer's
+    tatting-ring layer writes it (`sl st in next 8 sts` travels over the stitches covering the
+    first ring before `sl st in next ch-3 sp`), and saved designs keep their graphs. The rule is
+    read from the kind of the round worked into (`coversPassed`, graph/targets.ts): a `Row` is
+    passed over, a `Rnd` is not. In both, the covering stitches can be worked into by name:
     `sl st in 5th st of next ring` (a ring of the round worked into; `of next ring of Row 2` for an
     earlier one), `3rd st of last ring` (a ring made earlier in this round), `last st of next ring`
     — the ordinal counts the stitches worked into that ring, in working order (`E_NO_TARGET` "it
@@ -509,7 +514,11 @@ Spaces are first-class graph entities (`graph.spaces`).
     row, covered by the next) are that round's own line and stay targets, as before; so do the
     stitches of a starting ring. Every corpus file and fixture compiled to the same graph after
     this rule (checked over all 1108 texts); the old reading (cover stitches as targets) gave the
-    edging designer 43 stitches where its rows mean 13.
+    edging designer 43 stitches where its rows mean 13. The first form of the rule (2026-12-07)
+    passed covers over in rounds too, which broke the tatting-ring layer's travel text (`next 8
+    sts` overshot into the next ring and the round ran out of ch-3 spaces, `E_NO_SPACE`); it was
+    narrowed to rows the same week, and every text the main-branch designers emit compiles to the
+    graph it had there (fixture `spec/fixtures/extra/n9/tatring_round_travel.cro`).
 * **Individual chains** can be addressed with the `ch` unit (`sc in next ch`, `sc in each ch
   across`, `sc in 2nd ch from hook`); the anchor is then the chain node, not the space.
 

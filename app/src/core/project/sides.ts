@@ -257,7 +257,7 @@ function computeSides(graph: Graph, pieceId: number): PieceSides {
     return { piece: pieceId, shape: 'rows', n: cs.length, sides, angles, round, name: part ? `${part} ${shapeName(n)}` : 'rectangle', orientation };
   }
 
-  const list = buildTargets(g.nodes, g.spaces, last, R.first, R.last);
+  const list = buildTargets(g.nodes, g.spaces, last, R.first, R.last, false, R.kind);
   if (!list.length) return empty;
   const orientation = roundDirection(g, last);
   const declaredCircle = P.shape && P.shape.n === 0;
@@ -289,7 +289,7 @@ function computeSides(graph: Graph, pieceId: number): PieceSides {
  */
 function attachPicots(g: Graph, last: number, list: Entry[], at: number[] | null, sides: Side[], glob: (e: Entry) => Entry): void {
   const R = g.rounds[last];
-  const withP = buildTargets(g.nodes, g.spaces, last, R.first, R.last, true);
+  const withP = buildTargets(g.nodes, g.spaces, last, R.first, R.last, true, R.kind);
   if (withP.length === list.length) return;
   const L = list.length;
   let prev = L - 1;
@@ -325,7 +325,7 @@ function carryUp(g: Graph, start: number[][], k: number, last: number): number[]
   let cur = start;
   for (let r = k; r < last; r++) {
     const R = g.rounds[r];
-    const list = buildTargets(g.nodes, g.spaces, r, R.first, R.last);
+    const list = buildTargets(g.nodes, g.spaces, r, R.first, R.last, false, R.kind);
     const keys = cur.map((ids) => {
       const t = cornerTarget(g, r, ids, list);
       return t >= 0 ? (list[t].kind === 'space' ? `s${(list[t] as { space: number }).space}` : `n${(list[t] as { node: number }).node}`) : '';
