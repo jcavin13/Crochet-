@@ -224,7 +224,7 @@ function sampleZones(rnd: () => number, c: RandomConstraints): DoilySpec {
   rounds.push(...edge);
   return {
     symmetry: n, rounds, seed: undefined, terms: c.terms ?? 'US', target: c.target ?? { shape: 'flat' },
-    style: { lacy, heights }, mirror, engine: 2,
+    style: { lacy, heights }, mirror, engine: 2,   // as on main: saved seeds keep their text; mirror tracking (engine 4) is only in the newer versions
   };
 }
 

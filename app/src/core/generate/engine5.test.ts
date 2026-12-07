@@ -88,8 +88,8 @@ describe('vintage growth (P1, P2)', () => {
     const d = randomSpec(3, { version: 5, params: P, growth: 'double' }, { raw: true });
     expect(d.rounds.some((r) => r.motif === 'mesh' && r.regroup !== undefined)).toBe(false);
     expect(randomSpec(3, { version: 5, params: P, growth: 'vintage' }, { raw: true })).toEqual(v);
-    // version 4 is untouched: engine 4, its own stream
-    expect(randomSpec(3, { version: 4, params: P }, { raw: true }).engine).toBe(4);
+    // version 4 is untouched: engine 2 as on main (saved seeds keep their text), its own stream
+    expect(randomSpec(3, { version: 4, params: P }, { raw: true }).engine).toBe(2);
     const orders = new Set(Array.from({ length: 30 }, (_, s) => randomSpec(s, { version: 5, params: P, symmetry: [4, 16] }, { raw: true }).symmetry));
     expect([...orders].some((n) => n === 7 || n === 11 || n === 15)).toBe(true);
   });
@@ -98,7 +98,8 @@ describe('vintage growth (P1, P2)', () => {
     const m = randomMandala(2, { params: W, version: 3, growth: 'vintage', mirror: true }, { raw: true });
     expect(m.engine).toBe(5);
     expect(m.rounds.filter((r) => r.regroup !== undefined)).toHaveLength(1);
-    expect(randomMandala(2, { params: W, version: 2 }, { raw: true }).engine).toBe(4);
+    // version 2 is untouched: engine 2 as on main
+    expect(randomMandala(2, { params: W, version: 2 }, { raw: true }).engine).toBe(2);
   });
 
   it('engine 5 plans a design once for the sampler and the page (cached), engine 4 is not cached', () => {

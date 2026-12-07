@@ -1,0 +1,74 @@
+// Old designs stay byte-identical: saved "surprise me" seeds of doily v4 and mandala v2, and the
+// zone-grammar recipe presets, make exactly the text they make on main. The hashes below were taken
+// from a read-only extract of origin/main (SHA-256 of the generated text, first 16 hex digits), not
+// from this branch: mirror tracking (engine 4) lives only in doily v5, mandala v3 and the engine-4
+// recipes in recipes4.ts, never behind a version main already has.
+import { createHash } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import { paramSetById, paramsFile } from '../params';
+import { PRESETS, generateDoily, randomSpec } from '.';
+import { MANDALA_PRESETS, generateMandala, randomMandala } from './mandala';
+import { DOILY_RECIPES, MANDALA_RECIPES } from './mandala/recipes';
+
+const h = (s: string) => createHash('sha256').update(s).digest('hex').slice(0, 16);
+const P = paramSetById(paramsFile.default_set) ?? paramsFile.sets[0];
+const THREAD = paramSetById('thread-10_1.5mm')!;
+const WORSTED = paramSetById('worsted-4_5.0mm')!;
+
+describe('main identity: doily v4', () => {
+  // the UI's defaults (no constraints)
+  const MAIN: Record<number, string> = { 0: 'e5a6a87f0dbb6f00', 1: '6686e045ec6e3680', 2: '993f6b14bcbdcfec', 3: '2554341e367f70e9' };
+  for (const [s, hash] of Object.entries(MAIN)) {
+    it(`seed ${s}`, () => {
+      const spec = randomSpec(Number(s), { version: 4, params: P });
+      expect(spec.engine).toBe(2);
+      expect(h(generateDoily(spec, P).text)).toBe(hash);
+    });
+  }
+  // the designer's settings with mirror on (classic symmetry, 7–10 rounds, lace 0.6, thread)
+  const MIRROR: Record<number, string> = { 0: '4ab35d059fee90dd', 1: '29653b74bf471551' };
+  for (const [s, hash] of Object.entries(MIRROR)) {
+    it(`seed ${s}, mirror on`, () => {
+      const spec = randomSpec(Number(s), {
+        symmetry: PRESETS[0].spec.symmetry, rounds: [7, 10], lacy: 0.6, heights: ['sc', 'hdc', 'dc', 'tr'], target: { shape: 'flat' }, terms: 'US',
+        params: THREAD, version: 4, mirror: true,
+      });
+      expect(h(generateDoily(spec, THREAD).text)).toBe(hash);
+    });
+  }
+});
+
+describe('main identity: mandala v2', () => {
+  const MAIN: Record<number, string> = { 0: '92eba1c1efc97e4e', 1: '81e74c299ec648d1', 2: '16c165af012604e1', 3: '35195effb61ee0ff' };
+  for (const [s, hash] of Object.entries(MAIN)) {
+    it(`seed ${s}`, () => {
+      const spec = randomMandala(Number(s), { params: WORSTED, version: 2 });
+      expect(spec.engine).toBe(2);
+      expect(h(generateMandala(spec, WORSTED).text)).toBe(hash);
+    });
+  }
+  // the designer's settings with mirror off (first preset's symmetry, size and colours)
+  const MIRROR_OFF: Record<number, string> = { 0: '2e79a46686571eb9', 1: '47d9c13c1c17478b' };
+  for (const [s, hash] of Object.entries(MIRROR_OFF)) {
+    it(`seed ${s}, mirror off`, () => {
+      const first = MANDALA_PRESETS.find((p) => p.id === 'ripple-rings') ?? MANDALA_PRESETS[0];
+      const params = paramSetById(first.paramsId) ?? WORSTED;
+      const spec = randomMandala(Number(s), {
+        symmetry: first.spec.symmetry, sizeCm: first.sizeCm || 30, params, target: { shape: 'flat' }, terms: 'US', colorPlan: first.spec.colorPlan,
+        version: 2, mirror: false,
+      });
+      expect(h(generateMandala(spec, params).text)).toBe(hash);
+    });
+  }
+});
+
+describe('main identity: recipe presets', () => {
+  const MAIN: Record<string, string> = { fives: 'ecc91d239037d1b3', 'star-outline': '394ce3aa078a1ecb', annulus: 'aade6d2dd7e0b5eb', 'graded-rings': '5a3c328b0e71b529' };
+  for (const r of MANDALA_RECIPES.filter((p) => p.id in MAIN)) {
+    it(`mandala ${r.id}`, () => expect(h(generateMandala(r.spec, paramSetById(r.paramsId) ?? WORSTED).text)).toBe(MAIN[r.id]));
+  }
+  for (const r of DOILY_RECIPES.filter((p) => p.id in MAIN)) {
+    it(`doily ${r.id}`, () => expect(h(generateDoily(r.spec, THREAD).text)).toBe(MAIN[r.id]));
+  }
+  it('every pinned recipe exists', () => expect([...MANDALA_RECIPES, ...DOILY_RECIPES].filter((p) => p.id in MAIN).length).toBe(4));
+});

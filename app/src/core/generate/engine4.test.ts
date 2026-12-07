@@ -6,7 +6,8 @@ import { paramSetById, paramsFile } from '../params';
 import { analyzeSymmetry, declaredSymmetry } from '../symmetry';
 import { generateDoily, planDoily } from './generate';
 import { engineSpec, generateMandala } from './mandala';
-import { DOILY_RECIPES, MANDALA_RECIPES } from './mandala/recipes';
+// the engine 4 versions of the recipes (the live presets in recipes.ts stay on engine 2, as on main)
+import { DOILY_RECIPES_4 as DOILY_RECIPES, MANDALA_RECIPES_4 as MANDALA_RECIPES } from './mandala/recipes4';
 import { buildModel, mirrorStatus, symSpread } from './mirror';
 import type { DoilySpec, GenerateResult } from './types';
 

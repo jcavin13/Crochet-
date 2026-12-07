@@ -245,7 +245,7 @@ function sampleZones(r: R, seed: number, c: MandalaConstraints, params: ParamSet
   const { blocks, edge } = composeZones(r, { n, mirror, mode: 'mandala', accent: colorPlan.kind === 'single' && palette.length > 1 });
   const base: Omit<MandalaSpec, 'rounds'> = {
     symmetry: n, palette, colorPlan, seed, terms: c.terms ?? 'US', target: c.target ?? { shape: 'flat' },
-    style: { lacy: 0.15, heights: ['sc', 'hdc', 'dc', 'tr'] }, mirror, engine: 2,
+    style: { lacy: 0.15, heights: ['sc', 'hdc', 'dc', 'tr'] }, mirror, engine: 2,   // as on main: saved seeds keep their text; mirror tracking (engine 4) is only in the newer versions
   };
   const hdc = params.stitches.hdc?.height ?? 8;
   const roughRounds = Math.ceil((want * 10) / 2 / (hdc * 1.1));

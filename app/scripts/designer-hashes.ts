@@ -5,7 +5,8 @@
  *
  *   npx tsx scripts/designer-hashes.ts [--seeds 100] [--only doily|mandala|snowflake] [--new] [--each]
  *
- * `--new` also hashes what the zone grammar added (recipe presets, mandala v2, doily v4), as the
+ * `--new` also hashes what the zone grammar added (recipe presets, their engine-4 versions, mandala v2,
+ * doily v4), as the
  * baseline for later changes; with `--each`, one line per recipe. `--v5` hashes what engine 5 added
  * (the vintage-round recipes, doily v5, mandala v3).
  */
@@ -14,6 +15,7 @@ import { paramSetById, paramsFile } from '../src/core/params';
 import { PRESETS, generateDoily, randomSpec } from '../src/core/generate';
 import { MANDALA_PRESETS, generateMandala, randomMandala } from '../src/core/generate/mandala';
 import { DOILY_RECIPES, MANDALA_RECIPES } from '../src/core/generate/mandala/recipes';
+import { DOILY_RECIPES_4, MANDALA_RECIPES_4 } from '../src/core/generate/mandala/recipes4';
 import { ROUND_RECIPES } from '../src/core/generate/mandala/recipes5';
 import { SNOWFLAKE_PRESETS, generateSnowflake, randomSnowflake } from '../src/core/generate/snowflake';
 
@@ -69,6 +71,11 @@ if (process.argv.includes('--new')) {
     for (const p of MANDALA_RECIPES) console.log(`  ${p.id.padEnd(26)} ${h(generateMandala(p.spec, paramSetById(p.paramsId) ?? W).text)}`);
     for (const p of DOILY_RECIPES) console.log(`  ${p.id.padEnd(26)} ${h(generateDoily(p.spec, T).text)}`);
   }
+  // the engine-4 versions of the recipes (mirror tracking; not on main, kept apart from the presets)
+  group('recipes engine 4', function* () {
+    for (const p of MANDALA_RECIPES_4) yield p.id + h(generateMandala(p.spec, paramSetById(p.paramsId) ?? W).text);
+    for (const p of DOILY_RECIPES_4) yield p.id + h(generateDoily(p.spec, T).text);
+  });
   group('mandala random v2', function* () {
     for (let s = 0; s < SEEDS; s++) { const spec = randomMandala(s, { params: W, version: 2 }); yield h(JSON.stringify(spec)) + h(generateMandala(spec, W).text); }
   });

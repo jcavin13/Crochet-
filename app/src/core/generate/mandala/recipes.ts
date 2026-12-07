@@ -33,7 +33,7 @@ function mandala(id: string, label: string, blurb: string, r: Recipe, o: {
     id, label, blurb, paramsId: o.paramsId ?? 'worsted-4_5.0mm', sizeCm: o.sizeCm, recipe: r,
     spec: {
       symmetry: o.symmetry, title: o.title, rounds: o.rounds, palette: paletteOf(pal.colors), colorPlan: o.plan ?? { kind: 'single' },
-      style: { lacy: 0.15 }, mirror: o.mirror ?? true, engine: 4,
+      style: { lacy: 0.15 }, mirror: o.mirror ?? true, engine: 2,
     },
   };
 }
@@ -49,16 +49,16 @@ export const MANDALA_RECIPES: (MandalaPreset & { recipe: Recipe })[] = [
       R('solid', { st: 'sc' }, ACCENT), R('picotloops'),
     ],
   }),
-  mandala('three-six-twelve', 'Three, six, twelve', 'After traditional round ornament. A three-part hub, six tapered wedges (two to each part, broad and narrow), a zig-zag band of twelve points, twelve rounded petals, a solid band and triangular points — the one odd-rooted chain 3 → 6 → 12. Adapted: the wedges alternate by the half-step, not by width. Rotation only: no mirror line runs through every round (the symmetry check reads it as rotation only), so it declares C rather than D.', { n: 2, fit: 'adapted' }, {
-    symmetry: 3, mirror: false, paletteId: 'red-white', sizeCm: 39, title: 'Three, six, twelve',
+  mandala('three-six-twelve', 'Three, six, twelve', 'After traditional round ornament. A three-part hub, six tapered wedges (two to each part, broad and narrow), a zig-zag band of twelve points, twelve rounded petals, a solid band and triangular points — the one odd-rooted chain 3 → 6 → 12. Adapted: the wedges alternate by the half-step, not by width.', { n: 2, fit: 'adapted' }, {
+    symmetry: 3, paletteId: 'red-white', sizeCm: 39, title: 'Three, six, twelve',
     rounds: [
       R('hub', { form: 'parts' }, ACCENT), R('solid', { st: 'dc' }), R('solid', { st: 'dc' }, { regroup: 6 }), R('solid', { st: 'dc' }),
       R('wings', { lean: 'both', per: 1, rounds: 3 }), R('filler'), R('solid', { st: 'sc' }), R('waveband', { form: 'zigzag', rounds: 2 }, { regroup: 12 }),
       R('petalring', { form: 'rounded', alt: 'none' }), R('filler'), R('solid', { st: 'sc' }, ACCENT), R('gradpoints'),
     ],
   }),
-  mandala('fives', 'Fives', 'After traditional round ornament. A ring with five picots, five broad three-lobed petals alternating with five spears, a bead chain of twenty, ten arches, a net of loops and a shell-scallop edge — fives and tens, S = 80. Rotation only: no mirror line runs through every round (the symmetry check reads it as rotation only), so it declares C rather than D.', { n: 4, fit: 'as written' }, {
-    symmetry: 5, mirror: false, paletteId: 'navy-cream', sizeCm: 28, title: 'Fives',
+  mandala('fives', 'Fives', 'After traditional round ornament. A ring with five picots, five broad three-lobed petals alternating with five spears, a bead chain of twenty, ten arches, a net of loops and a shell-scallop edge — fives and tens, S = 80.', { n: 4, fit: 'as written' }, {
+    symmetry: 5, paletteId: 'navy-cream', sizeCm: 28, title: 'Fives',
     rounds: [
       R('hub', { form: 'picots' }, ACCENT), R('filler'), R('solid', { st: 'dc' }), R('petalring', { form: 'trilobe', alt: 'broadnarrow', per: 1 }),
       R('filler'), R('popcorns'), R('filler'), R('webarches'), R('mesh'), R('fans', { form: 'shell' }),
@@ -80,8 +80,8 @@ export const MANDALA_RECIPES: (MandalaPreset & { recipe: Recipe })[] = [
       R('wings', { lean: 'both', shape: 'steps', per: 1, rounds: 3 }), R('picot'),
     ],
   }),
-  mandala('four-eight-twelve', 'Four, eight, twelve stations', 'After traditional round ornament. An eight-petal flower round a large disc, a plain band, four large popcorn discs on the axes, a scale band, four discs each flanked by two small ones (twelve in all), a solid band in the accent colour, short rays and a heavy plain ring. No direction palette. Rotation only: no mirror line runs through every round (the symmetry check reads it as rotation only), so it declares C rather than D.', { n: 16, fit: 'as written' }, {
-    symmetry: 4, mirror: false, paletteId: 'navy-cream', sizeCm: 30, title: 'Four, eight, twelve stations',
+  mandala('four-eight-twelve', 'Four, eight, twelve stations', 'After traditional round ornament. An eight-petal flower round a large disc, a plain band, four large popcorn discs on the axes, a scale band, four discs each flanked by two small ones (twelve in all), a solid band in the accent colour, short rays and a heavy plain ring. No direction palette.', { n: 16, fit: 'as written' }, {
+    symmetry: 4, paletteId: 'navy-cream', sizeCm: 30, title: 'Four, eight, twelve stations',
     rounds: [
       R('hub', { form: 'disc' }), R('solid', { st: 'dc' }), R('petalring', { form: 'rounded', alt: 'none', per: 2 }), R('filler'),
       R('solid', { st: 'dc' }), R('stations', { kind: 'pc7', sat: 0 }), R('waveband', { form: 'wave', rounds: 2 }),
@@ -102,7 +102,7 @@ export const MANDALA_RECIPES: (MandalaPreset & { recipe: Recipe })[] = [
 const D = (motif: RoundSpec['motif'], params?: RoundSpec['params'], extra: Partial<RoundSpec> = {}): RoundSpec =>
   ({ motif, ...(params ? { params } : {}), ...extra });
 function doily(id: string, label: string, blurb: string, r: Recipe, spec: DoilySpec): Preset & { recipe: Recipe } {
-  return { id, label, blurb, recipe: r, spec: { style: { lacy: 0.6 }, mirror: true, engine: 4, ...spec } };
+  return { id, label, blurb, recipe: r, spec: { style: { lacy: 0.6 }, mirror: true, engine: 2, ...spec } };
 }
 
 /** Doily recipes: thread lace, one colour. */
@@ -114,19 +114,17 @@ export const DOILY_RECIPES: (Preset & { recipe: Recipe })[] = [
       D('solid', { st: 'dc' }), D('rays', { rounds: 3 }), D('filler'), D('picotloops'),
     ],
   }),
-  doily('ten-fifteen', 'Ten to fifteen', 'After The Priscilla Tatting Book No. 2 (1915). A ring with ten picots, a round of ten rings and chains, fifteen rings (×1.5), a cord, fifteen clover leaves, thirty rings two to a leaf, a cord and chain scallops with picots. The rings are closed and covered in the same round (notation 3.13). Rotation only: no mirror line runs through every round (the symmetry check reads it as rotation only), so it declares C rather than D.', { n: 8, fit: 'as written' }, {
-    symmetry: 10, mirror: false, title: 'Ten to fifteen',
+  doily('ten-fifteen', 'Ten to fifteen', 'After The Priscilla Tatting Book No. 2 (1915). A ring with ten picots, a round of ten rings and chains, fifteen rings (×1.5), a cord, fifteen clover leaves, thirty rings two to a leaf, a cord and chain scallops with picots. The rings are closed and covered in the same round (notation 3.13).', { n: 8, fit: 'as written' }, {
+    symmetry: 10, title: 'Ten to fifteen',
     rounds: [
       D('hub', { form: 'disc' }), D('tatring', { per: 1, alt: 0 }), D('mesh'), D('solid', { st: 'sc' }), D('solid', { st: 'sc' }, { regroup: 15 }),
-      // the fifteen: ch-6 rings with ch-4 arcs (ch-8 rings covered with 11 sc every 4 sts cross each
-      // other and fold, blocking check)
-      D('tatring', { per: 1, alt: 0, ring: 6, arc: 4 }), D('mesh'), D('solid', { st: 'sc' }), D('petalring', { form: 'trilobe', alt: 'none', per: 1 }),
-      // the thirty: ch-5 rings, two to a leaf, with ch-4 arcs (ch-3 arcs crowd the round and fold)
-      D('tatring', { per: 2, alt: 0, ring: 5, arc: 4 }), D('picotloops'),
+      D('tatring', { per: 1, alt: 0 }), D('mesh'), D('solid', { st: 'sc' }), D('petalring', { form: 'trilobe', alt: 'none', per: 1 }),
+      // ch-5 rings: ch-8 rings covered with 11 sc, two to a leaf, crowd the round and fold (blocking check)
+      D('tatring', { per: 2, alt: 0, ring: 5, arc: 3 }), D('picotloops'),
     ],
   }),
-  doily('annulus', 'Annulus on a plain centre', 'After Teneriffe Lace (1904). A large plain centre, a beading, a dotted trellis, a solid band, clover leaves alternating with small rings, and a picot edge. Adapted: the lattice of overlapping loops is rendered as the dotted trellis. Rotation only: no mirror line runs through every round (the symmetry check reads it as rotation only), so it declares C rather than D.', { n: 9, fit: 'adapted' }, {
-    symmetry: 12, mirror: false, title: 'Annulus on a plain centre',
+  doily('annulus', 'Annulus on a plain centre', 'After Teneriffe Lace (1904). A large plain centre, a beading, a dotted trellis, a solid band, clover leaves alternating with small rings, and a picot edge. Adapted: the lattice of overlapping loops is rendered as the dotted trellis.', { n: 9, fit: 'adapted' }, {
+    symmetry: 12, title: 'Annulus on a plain centre',
     rounds: [
       D('hub', { form: 'disc' }), D('solid', { st: 'dc' }), D('solid', { st: 'dc' }), D('popcorns', { kind: 'puff' }), D('filler'),
       // ch-6 rings with two picots (ch-8 rings with three crowd the round and fold, blocking check);
@@ -134,21 +132,19 @@ export const DOILY_RECIPES: (Preset & { recipe: Recipe })[] = [
       D('trellis', { knot: 'pc', rounds: 2 }), D('solid', { st: 'sc' }), D('tatring', { alt: 1, picots: 2, ring: 6 }), D('picotloops'),
     ],
   }),
-  doily('sixteen-lobed', 'Sixteen-lobed', 'After Teneriffe Lace (1904). An eight-petal rosette, three knot rings doubling 8 → 16 → 32, a solid band, a zig-zag of sixteen points and sixteen popcorn stations as the lobes, with a loop edge. Adapted: the lobes are stations in the round, not separate small wheels. Rotation only: no mirror line runs through every round (the symmetry check reads it as rotation only), so it declares C rather than D.', { n: 10, fit: 'adapted' }, {
-    symmetry: 8, mirror: false, title: 'Sixteen-lobed',
+  doily('sixteen-lobed', 'Sixteen-lobed', 'After Teneriffe Lace (1904). An eight-petal rosette, three knot rings doubling 8 → 16 → 32, a solid band, a zig-zag of sixteen points and sixteen popcorn stations as the lobes, with a loop edge. Adapted: the lobes are stations in the round, not separate small wheels.', { n: 10, fit: 'adapted' }, {
+    symmetry: 8, title: 'Sixteen-lobed',
     rounds: [
       D('hub', { form: 'rosette' }), D('trellis', { knot: 'sc', rounds: 3 }), D('solid', { st: 'dc' }), D('waveband', { form: 'zigzag', rounds: 2 }, { double: true }),
       D('stations', { kind: 'pc7', sat: 0 }), D('picotloops'),
     ],
   }),
-  doily('graded-rings', 'Graded rings', 'After Teneriffe Lace (1904). A four-part hub, then open and solid rings alternating, the open ones narrowing outward: spokes, a trellis, a narrower trellis, loops, and small points at the edge — counts 8 → 16 → 32 (the four-part hub worked eight-fold). Rotation only, by design: each graded point is worked back along its chain from the hook, so the points all lean one way.', { n: 13, fit: 'as written' }, {
-    // declared C8: the four-part hub is worked eight-fold from Rnd 2 on (the symmetry check reads C8),
-    // so the design is planned on 8 repeats from the centre (the same stitches as 4 re-cut to 8)
-    symmetry: 8, mirror: false, title: 'Graded rings',
+  doily('graded-rings', 'Graded rings', 'After Teneriffe Lace (1904). A four-part hub, then open and solid rings alternating, the open ones narrowing outward: spokes, a trellis, a narrower trellis, loops, and small points at the edge — counts 4 → 8 → 16 → 32.', { n: 13, fit: 'as written' }, {
+    symmetry: 4, title: 'Graded rings',
     rounds: [
       // ch-5 bars on the rays (from ch 7 they pull the centre out, blocking check) and an hdc band
       // after the narrower trellis (an sc band there is too short to block flat)
-      D('hub', { form: 'parts' }), D('solid', { st: 'dc' }), D('rays', { rounds: 3, ch: 5 }), D('solid', { st: 'dc' }), D('trellis', { rounds: 2 }),
+      D('hub', { form: 'parts' }), D('solid', { st: 'dc' }), D('rays', { rounds: 3, ch: 5 }, { regroup: 8 }), D('solid', { st: 'dc' }), D('trellis', { rounds: 2 }),
       D('solid', { st: 'dc' }), D('trellis', { rounds: 2 }), D('solid', { st: 'hdc' }), D('mesh'), D('gradpoints'),
     ],
   }),
@@ -160,10 +156,10 @@ export const DOILY_RECIPES: (Preset & { recipe: Recipe })[] = [
       D('mesh'), D('picotloops'),
     ],
   }),
-  doily('medallion-ring', 'Medallion ring', 'After The New Maltese Crochet Designs (1915). A wheel, a net, a braid, twelve popcorn stations with satellites, a beading, a net, a chequer band and a shell-scallop edge. Adapted: the twelve small wheels are stations in the round. Rotation only: no mirror line runs through every round (the symmetry check reads it as rotation only), so it declares C rather than D.', { n: 15, fit: 'adapted' }, {
-    symmetry: 12, mirror: false, title: 'Medallion ring',
+  doily('medallion-ring', 'Medallion ring', 'After The New Maltese Crochet Designs (1915). A wheel, a net, a braid, twelve popcorn stations with satellites, a beading, a net, a chequer band and a shell-scallop edge. Adapted: the twelve small wheels are stations in the round.', { n: 15, fit: 'adapted' }, {
+    symmetry: 12, title: 'Medallion ring',
     rounds: [
-      D('hub', { form: 'picots' }), D('mesh'), D('solid', { st: 'sc' }), D('ridge', { st: 'sc' }), D('solid', { st: 'sc' }), D('stations', { kind: 'pc5', sat: 0, st: 'dc' }),
+      D('hub', { form: 'picots' }), D('mesh'), D('solid', { st: 'sc' }), D('ridge', { st: 'sc' }), D('solid', { st: 'sc' }), D('stations', { kind: 'pc5', sat: 0 }),
       D('popcorns', { kind: 'puff' }), D('mesh'), D('solid', { st: 'dc' }), D('chequer', { rounds: 2 }), D('filler'), D('fans', { form: 'shell' }),
     ],
   }),
