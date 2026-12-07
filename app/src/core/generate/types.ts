@@ -157,7 +157,11 @@ export type MotifId =
   // granny corners in rounds (vintage/elements3.ts; White's tidy, 1888)
   | 'corners'
   // zone grammar (mandala/zones.ts): the zones of traditional round ornament and the dated lace books
-  | 'hub' | 'petalring' | 'rays' | 'wings' | 'trellis' | 'chequer' | 'waveband' | 'stations' | 'tatring' | 'flames';
+  | 'hub' | 'petalring' | 'rays' | 'wings' | 'trellis' | 'chequer' | 'waveband' | 'stations' | 'tatring' | 'flames'
+  // corpus batch 7 (vintage/batch7.ts): the wedge star and its trade into mesh, the gap round, the pair mesh
+  | 'wedgestar' | 'gaps' | 'pairmesh'
+  // the pineapple panel with its shell column (vintage/pineapple.ts; round catalogue #1, #2)
+  | 'pineapple';
 
 /** Where a layer's technique comes from (a vintage pattern of the corpus). */
 export interface Credit {

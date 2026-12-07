@@ -32,7 +32,12 @@ export interface RandomSettings {
    * pages start on 3 (round three's elements); version 4 is the zone grammar of round ornament
    * (new pages start on it; "Surprise me" moves a page to it).
    */
-  version?: 1 | 2 | 3 | 4;
+  version?: 1 | 2 | 3 | 4 | 5;
+  /**
+   * Version 5: the growth style ('vintage': the count held, one late ×3 – ×6 re-cut; 'double': one
+   * ×2 or ×1.5 step). Absent: the seed chooses (vintage growth about two times in three).
+   */
+  growth?: 'double' | 'vintage';
   /**
    * Version of the pinned vintage weights (core/generate/vintage/priors.ts). Saves without one sample
    * from version 1, the weights before the catalogue was regenerated, so their seeds keep their design.
@@ -91,7 +96,7 @@ export const initialState: DesignerState = {
   terms: 'US',
   paramsId: 'thread-10_1.5mm',
   title: '',
-  random: { seed: 2026, roundsMin: 7, roundsMax: 10, maxCm: 0, anySymmetry: false, version: 4 },
+  random: { seed: 2026, roundsMin: 7, roundsMax: 10, maxCm: 0, anySymmetry: false, version: 5 },
   presetId: classic.id,
   targetCm: 0,
 };
@@ -165,7 +170,7 @@ export function specOf(state: DesignerState, cat?: Catalogue | null): DoilySpec 
     }
     const maxCm = state.targetCm || r.maxCm;
     const spec = randomSpec(r.seed, {
-      symmetry: r.anySymmetry ? (r.version === 4 ? [4, 16] : [5, 16]) : clampSym(state.symmetry),
+      symmetry: r.anySymmetry ? (r.version === 4 || r.version === 5 ? [4, 16] : [5, 16]) : clampSym(state.symmetry),
       rounds: [lo, hi],
       diameterCm: maxCm > 0 ? [maxCm * 0.8, maxCm * 1.05] : undefined,
       lacy: state.lacy,
@@ -173,8 +178,9 @@ export function specOf(state: DesignerState, cat?: Catalogue | null): DoilySpec 
       target: state.target,
       terms: state.terms,
       params: paramsOf(state),
-      version: r.version === 4 ? 4 : r.version === 3 ? 3 : r.version === 2 ? 2 : 1,
-      ...(r.version === 4 && state.mirror !== undefined ? { mirror: state.mirror } : {}),
+      version: r.version === 5 ? 5 : r.version === 4 ? 4 : r.version === 3 ? 3 : r.version === 2 ? 2 : 1,
+      ...((r.version === 4 || r.version === 5) && state.mirror !== undefined ? { mirror: state.mirror } : {}),
+      ...(r.version === 5 && r.growth ? { growth: r.growth } : {}),
     });
     return { ...spec, title: state.title || undefined };
   }
@@ -200,7 +206,7 @@ export function compute(state: DesignerState, cat?: Catalogue | null): { spec: D
 export function shareCode(state: DesignerState, spec: DoilySpec): string {
   const r = state.random;
   return [
-    `seed ${r.seed}${r.version === 4 ? ' (v4)' : r.version === 3 ? ' (v3)' : r.version === 2 ? ' (v2)' : ''}`, `${spec.symmetry}-fold`, `${spec.rounds.length} rnds`,
+    `seed ${r.seed}${r.version === 5 ? ' (v5)' : r.version === 4 ? ' (v4)' : r.version === 3 ? ' (v3)' : r.version === 2 ? ' (v2)' : ''}`, `${spec.symmetry}-fold`, `${spec.rounds.length} rnds`,
     `lacy ${Math.round(state.lacy * 100)}%`, state.heights.join('/'),
     state.target.shape !== 'flat' ? state.target.shape : '',
   ].filter(Boolean).join(' · ');

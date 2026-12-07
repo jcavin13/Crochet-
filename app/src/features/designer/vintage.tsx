@@ -158,7 +158,7 @@ export function creditLine(id: MotifId) {
   if (!c) return null;
   return (
     <p className="dz-credit small">
-      After <em>{c.book}</em>, {c.year}, {c.piece} ({c.rounds}) — <Link to={`/vintage/${c.slug}`}>see the transcription</Link>
+      After <em>{c.book}</em>, {c.year}, {c.piece} ({c.rounds}){c.slug ? <> — <Link to={`/vintage/${c.slug}`}>see the transcription</Link></> : null}
       {c.also?.length ? <> · also in {c.also.length} more vintage piece{c.also.length > 1 ? 's' : ''}</> : null}
     </p>
   );

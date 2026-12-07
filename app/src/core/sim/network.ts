@@ -805,7 +805,17 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
   // consecutive stitches of the loop take the chain's spacing (packing Cb / Ct).
   {
     const fillOf = new Int32Array(n).fill(-1), fillF = new Map<number, number>();
-    const hShort = param(params, 'hdc', 'height');
+    // the perimeter of each loop round at rest: its stitches and its loops' chains
+    const perim = new Map<number, number>();
+    const perimOf = (r: number) => {
+      if (!perim.has(r)) {
+        let C = 0;
+        for (let i = 0; i < n; i++) if (g.nodes[i].round === r && counting[i]) C += w[i];
+        for (const s2 of g.spaces) if (s2.kind === 'chsp' && s2.round === r) for (const c of s2.chains) C += w[c];
+        perim.set(r, C);
+      }
+      return perim.get(r)!;
+    };
     g.spaces.forEach((sp, k) => {
       if (sp.kind !== 'chsp' || !sp.chains.length || g.rounds[sp.round]?.kind === 'row') return;
       const M: number[] = [];
@@ -813,16 +823,17 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
       if (M.length < FAN_ON_LOOP || M.length > sp.chains.length || M.some((i) => fillOf[i] !== -1 || standing.has(i))) return;
       // (a round the outline lays out — a polygon side, a border — keeps its layout's lengths, N8–N10)
       if (outline?.roundKind[g.nodes[M[0]].round]) return;
-      // (only short stitches lie along the chain: a taller stitch's top stands off the loop, on a
-      // wider course than its foot, and spreads there as a fan does — packing it to the chain would
-      // pull in a round the next round must stretch out again)
-      if (M.some((i) => h[i] > hShort)) return;
-      let Ct = 0, Cb = 0;
-      for (const i of M) Ct += wEff[i];
+      // The stitches' feet lie on the chain; their tops stand a stitch height out from the loop, on a
+      // circle that much wider (the loop round's perimeter C at rest, radius C / 2π): the course along
+      // the tops has room Cb·(1 + 2π·h / C), taller stitches more. Only a fill wider than that packs.
+      let Ct = 0, Cb = 0, hm = 0;
+      for (const i of M) { Ct += wEff[i]; hm += h[i] / M.length; }
       for (const c of sp.chains) Cb += w[c];
-      if (!(Ct > Cb)) return;
+      const C = perimOf(sp.round);
+      const room = Cb * (1 + (C > 0 ? (2 * Math.PI * hm) / C : 0));
+      if (!(Ct > room)) return;
       for (const i of M) fillOf[i] = k;
-      fillF.set(k, Cb / Ct);
+      fillF.set(k, room / Ct);
     });
     if (fillF.size) for (let idx = 0; idx < gi.length; idx++) {
       const t = gt[idx];

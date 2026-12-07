@@ -190,6 +190,20 @@ export function reconstruct(pattern: MinedPattern): Reconstruction | null {
       push({ motif: 'centre', params }, 0, 0, exact ? 'exact' : 'approx');
       i++; continue;
     }
+    // ---- wedge star (Priscilla Fig. 80): sc in each loop with a chain corner, the sc wedges growing
+    // by 2 a round (sk 1, sc in the rest, 3 sc in the corner), then traded stitch for loop into mesh
+    const GROW = /^E\[S\*\]@st G\[S\*\]@sp ch$/, TAPER = /^E\[S\*?\]@st ch (G\[S\]@sp ch|\(G\[S\]@sp ch\)\+)$/;
+    if (i > 0 && r.key === 'G[S*]@sp ch' && nx && GROW.test(nx.key)) {
+      let g = 1;
+      while (i + g < rs.length && g < 12 && GROW.test(rs[i + g].key)) g++;
+      let t = 0;
+      while (i + g + t < rs.length && t < 12 && TAPER.test(rs[i + g + t].key)) t++;
+      const g0 = groups(u)[0];
+      const params: RoundParams = { grow: g, taper: t, form: 'spiral', q: g0 ? stitchesIn(g0) : 3, c: L || 3 };
+      if (t) params.ch = chains(rs[i + g].unit)[0]?.n ?? 5;
+      push({ motif: 'wedgestar', params }, i, i + g + t - 1);
+      i += g + t; continue;
+    }
     // ---- deep net: three or more rounds of loops on loops
     if (isLoops(r)) {
       let k = 1;
@@ -421,6 +435,11 @@ function single(r: MinedRound, prev: MinedRound | undefined, n: number, notes: s
     const g = groups(u)[0];
     const point = (g?.items.find((x) => x.k === 'ch') as { n: number } | undefined)?.n ?? 5;
     return { spec: { motif: 'pointmesh', params: { point, bar: L || 1, every: groups(u).length } }, how: 'exact' };
+  }
+  // a pair of tall stitches, a chain window, a stitch passed over (Fig. 80 Rnd 28): the pair mesh
+  if (k === 'E[T*]@st ch' && runs(u).length === 1 && runs(u)[0].n === 2 && (h === 'dc' || h === 'tr')) {
+    const sk = runs(u)[0].skip;
+    return { spec: { motif: 'pairmesh', params: { st: h, ch: L, ...(sk === 1 || sk === 2 ? { skip: sk } : {}) } }, how: 'exact' };
   }
   if (/^E\[[ST]\*\]@st ch$/.test(k)) return { spec: { motif: 'wedges', params: { st: h === 'sc' ? 'sc' : 'dc', width: runs(u)[0]?.n ?? 5, ch: L, rounds: 1 } }, how: 'exact' };
   // a shell opened by a chain, `(3 tr, ch 3, 3 tr)` in a space — on its own (the designer's shells

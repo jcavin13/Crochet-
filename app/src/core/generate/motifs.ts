@@ -24,10 +24,12 @@ import { VINTAGE_MOTIFS, VINTAGE_ORDER as VINTAGE_BASE } from './vintage/layers'
 import { EARLIER_MOTIFS } from './vintage/earlier';
 import { ELEMENT_MOTIFS, ELEMENT_ORDER } from './vintage/elements';
 import { ELEMENT3_MOTIFS, ELEMENT3_ORDER } from './vintage/elements3';
+import { BATCH7_MOTIFS, BATCH7_ORDER } from './vintage/batch7';
+import { PINEAPPLE_MOTIFS } from './vintage/pineapple';
 import { ZONE_MOTIFS } from './mandala/zones';
 
 /** The vintage layers in the order the designer offers them (the 3.13 ones: leaves, layered petals, picot join). */
-export const VINTAGE_ORDER = [...VINTAGE_BASE, 'leaves', 'rose', 'picotjoin', ...ELEMENT_ORDER, ...ELEMENT3_ORDER] as const;
+export const VINTAGE_ORDER = [...VINTAGE_BASE, 'leaves', 'rose', 'picotjoin', ...ELEMENT_ORDER, ...ELEMENT3_ORDER, ...BATCH7_ORDER, 'pineapple'] as const;
 
 export { anchorOps, bandOps, spaceSlots, spread } from './motifkit';
 export type { Candidate, Motif, MotifCtx } from './motifkit';
@@ -403,6 +405,10 @@ export const MOTIFS: Record<MotifId, Motif> = {
   ...ELEMENT3_MOTIFS,
   // the zone grammar of round ornament (mandala/zones.ts): hubs, petal rings, rays, wedges and wings, trellis, bands, stations, ring rounds, flames
   ...ZONE_MOTIFS,
+  // corpus batch 7: the wedge star (and its trade into mesh), the gap round, the pair mesh
+  ...BATCH7_MOTIFS,
+  // the pineapple panel with a multiplying shell column (round catalogue #1, #2)
+  ...PINEAPPLE_MOTIFS,
 };
 /** The zone layers in the order the designers offer them. */
 export const ZONE_ORDER: MotifId[] = ['hub', 'petalring', 'rays', 'wings', 'trellis', 'chequer', 'waveband', 'stations', 'tatring', 'flames'];

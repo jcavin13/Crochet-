@@ -29,6 +29,7 @@ import { startState, type FlatState, type Prediction } from './predict';
 import type {
   DoilySpec, Entry, GeneratedRound, GenerateResult, Height, Iface, MotifId, RoundParams, RoundSpec,
 } from './types';
+import { engineOf } from './types';
 
 export const MIN_SYMMETRY = 3;
 export const MAX_SYMMETRY = 24;
@@ -213,8 +214,33 @@ export interface PlanOptions {
   track?: boolean;
 }
 
+/**
+ * Engine 5: the last few full plans, by parameter set and spec, so the sampler's own check and the
+ * page's generation of the same design plan it once ("Surprise me" on a phone).
+ */
+const PLAN_CACHE = new WeakMap<ParamSet, Map<string, Plan>>();
+const PLAN_CACHE_SIZE = 6;
+
 export function planDoily(spec: DoilySpec, params: ParamSet, opts: PlanOptions = {}): Plan {
+  if (engineOf(spec) >= 5 && !opts.prefix && opts.backtrack === undefined && opts.track === undefined) {
+    let m = PLAN_CACHE.get(params);
+    if (!m) PLAN_CACHE.set(params, (m = new Map()));
+    const key = JSON.stringify(spec);
+    const hit = m.get(key);
+    if (hit) return hit;
+    const plan = planSearch(spec, params, opts);
+    if (m.size >= PLAN_CACHE_SIZE) m.delete(m.keys().next().value!);
+    m.set(key, plan);
+    return plan;
+  }
+  return planSearch(spec, params, opts);
+}
+
+function planSearch(spec: DoilySpec, params: ParamSet, opts: PlanOptions): Plan {
   if (opts.track === false) return planPlain(spec, params, opts);
+  // engine 5 caps the mirror-only search (one round of it, a smaller second budget): mirror on cost
+  // 2 – 2.5× the time of a rotation-only plan, too slow for "Surprise me" on a phone
+  const capped = engineOf(spec) >= 5;
   let best = planOnce(spec, params, new Map(), opts.prefix);
   if (opts.backtrack === false) return best;
   const bad = (pl: Plan) => pl.planned.filter(missed).length;
@@ -222,7 +248,7 @@ export function planDoily(spec: DoilySpec, params: ParamSet, opts: PlanOptions =
   const lost = (pl: Plan) => (pl.mirrorLost === undefined || pl.mirrorLost < 0 ? Infinity : pl.mirrorLost);
   const better = (a: Plan, b: Plan) => bad(a) < bad(b) || (bad(a) === bad(b) && (lost(a) > lost(b) || (lost(a) === lost(b) && a.score < b.score - 1e-9)));
   // (a lost mirror alone gets two rounds of it: each costs up to 15 plans)
-  for (let tries = 0, mirrorTries = 0; tries < (tracksMirror(spec) ? 5 : 3) && (bad(best) > 0 || (lost(best) < Infinity && mirrorTries++ < 2)); tries++) {
+  for (let tries = 0, mirrorTries = 0; tries < (tracksMirror(spec) ? 5 : 3) && (bad(best) > 0 || (lost(best) < Infinity && mirrorTries++ < (capped ? 1 : 2))); tries++) {
     const j = bad(best) > 0 ? best.planned.findIndex(missed) : lost(best);
     let improved = false;
     for (const step of [j - 1, j, j - 2]) {
@@ -242,7 +268,7 @@ export function planDoily(spec: DoilySpec, params: ParamSet, opts: PlanOptions =
   // make one). Try the next ranks there too, a bounded number of plans.
   if (tracksMirror(spec) && bad(best) === 0 && lost(best) < Infinity) {
     const j = lost(best);
-    let budget = 8;
+    let budget = capped ? 4 : 8;
     outer: for (const step of [j - 2, j - 3, j - 1]) {
       if (step < 0) continue;
       for (let r = 1; r <= 4 && budget > 0; r++, budget--) {

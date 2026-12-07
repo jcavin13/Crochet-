@@ -1196,19 +1196,22 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
           let off = 0;
           for (let j = 1; j < m; j++) { off += items[list[j - 1]].half + items[list[j]].half; items[list[j]].t = items[list[0]].t + sign * dir * off; }
         };
-        // The skipped chains of a foundation chain counting as a stitch ("dc in 4th ch from hook
-        // (skipped ch count as dc)", "dc in 8th ch from hook (skipped ch count as dc, ch 2)") are
-        // the chain going on: they stand one stitch beyond the chain they rise from, the first dc on
-        // it — not the dc pushed in beside them, which leans the whole row, nor a mesh's end square
-        // a stitch short
+        // The skipped chains of a foundation chain counting as a stitch, with the first dc worked into
+        // the same chain ("dc in 4th ch from hook (skipped ch count as dc)"): the chains rise straight
+        // from that chain just beyond the dc, the dc upright on it — not the dc pushed in beside
+        // them, which leaned the whole row
         for (const i of stIdx) {
           const it = items[i], a = graph.nodes[it.rep].into[0];
           if (it.kind !== 'tch' || !a || !('node' in a) || a.node !== it.ids[0] - 1) continue;
           const an = graph.nodes[a.node];
           if (an.type !== 'ch' || an.round === graph.nodes[it.rep].round) continue;
           const sg = i === stIdx[0] ? 1 : i === stIdx[stIdx.length - 1] ? -1 : 0;
-          if (!sg) continue;
-          it.t -= sg * dir * 2 * it.half;
+          if (!sg || stIdx.length < 2) continue;
+          const nb = items[stIdx[sg > 0 ? 1 : stIdx.length - 2]], b = graph.nodes[nb.rep].into[0];
+          if (!b || !('node' in b) || b.node !== a.node) continue;
+          it.t -= sg * dir * 0.32;
+          // (no room of its own along the row: it stands in the dc's)
+          it.half = Math.max(0, 0.32 - nb.half);
           beyondTch.add(it.rep);
         }
         straighten(stIdx, 1);

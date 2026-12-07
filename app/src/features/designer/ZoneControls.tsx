@@ -38,3 +38,26 @@ export function MirrorToggle({ mirror, n, onChange }: { mirror: boolean | undefi
     </div>
   );
 }
+
+/**
+ * Growth style of the newer "Surprise me" versions (doily 5, mandala 3): the seed's choice, the
+ * doubling style (one ×2 or ×1.5 step), or vintage growth (docs/design_principles.md P1, P2: the count
+ * held, the chains lengthening, one late ×3 – ×6 re-cut onto a solid band before a fine net).
+ */
+export type GrowthStyle = 'double' | 'vintage';
+const GROWTH_WORDS: Record<GrowthStyle, string> = {
+  double: 'Doubling: one count change by ×2 or ×1.5 part-way out.',
+  vintage: 'Vintage growth: the count held from the centre, the chains growing longer, one late re-cut by ×3 – ×6 onto a solid round, then a fine net to the edge.',
+};
+export function GrowthPicker({ value, onChange }: { value: GrowthStyle | undefined; onChange: (v: GrowthStyle | undefined) => void }) {
+  const opts: { v: GrowthStyle | undefined; label: string }[] = [{ v: undefined, label: 'Seed chooses' }, { v: 'double', label: 'Doubling' }, { v: 'vintage', label: 'Vintage growth' }];
+  return (
+    <div className="stack zc-growth">
+      <div className="dz-orders zc-orders" role="group" aria-label="Growth">
+        <span className="small muted">Growth:</span>
+        {opts.map((o) => <button key={o.label} type="button" className="dz-toggle" aria-pressed={value === o.v} onClick={() => onChange(o.v)}>{o.label}</button>)}
+      </div>
+      <p className="small muted dz-share">{value ? GROWTH_WORDS[value] : 'The seed chooses: vintage growth about two times in three, otherwise doubling.'}</p>
+    </div>
+  );
+}

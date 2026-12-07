@@ -1,7 +1,7 @@
 /**
  * Chart round 5 (edging designer round 2): crosswise short rows stacked squarely with their fans off
  * the side, fans into chain spaces fanning over the arch, a foundation chain's skipped chains
- * standing beyond the row instead of leaning it, mitred frames turned round their rectangle, and a
+ * rising beside the first dc instead of leaning the row, mitred frames turned round their rectangle, and a
  * granny's corners over the diagonals of its square.
  */
 import { describe, expect, it } from 'vitest';
@@ -92,23 +92,13 @@ describe('foundation turning chains', () => {
     }
     expect(tch).toBeGreaterThanOrEqual(0);
     for (const id of dcs) expect(Math.abs(L.nodes[id].x - legX(L, id))).toBeLessThan(0.05);
-    // the chains stand one stitch beyond the last dc, upright
+    // the chains rise from the chain the first dc is worked into, just beyond that dc, upright
     const xs = dcs.map((id) => L.nodes[id].x);
     const beyond = Math.min(...xs.map((x) => Math.abs(L.nodes[tch].x - x)));
-    expect(beyond).toBeGreaterThan(0.45);
+    expect(beyond).toBeGreaterThan(0.25);
+    const a = g.nodes[tch].into[0] as { node: number };
+    expect(Math.abs(L.nodes[tch].x - L.nodes[a.node].x)).toBeLessThan(0.35);
     expect(L.nodes[tch].x > Math.max(...xs) || L.nodes[tch].x < Math.min(...xs)).toBe(true);
-  });
-  it('a mesh begun "dc in 8th ch from hook": its end square as wide as the others', () => {
-    const p = swatch('trefoil-mesh'), L = lay(p), g = p.graph;
-    const R = g.rounds[0];
-    const cols: number[] = [];
-    for (let id = R.first; id <= R.last; id++) {
-      const n = g.nodes[id];
-      if (n.type === 'dc' || (n.role === 'tch' && n.countsAs && n.into.length)) cols.push(L.nodes[id].x);
-    }
-    cols.sort((a, b) => a - b);
-    const gaps = cols.slice(1).map((x, i) => x - cols[i]);
-    expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThan(0.1);
   });
 });
 

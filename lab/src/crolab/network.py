@@ -889,6 +889,11 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
     if metric:
         fill_of = np.full(n, -1, dtype=np.int64)
         fill_f: dict[int, float] = {}
+        worked_into = np.zeros(n, dtype=bool)
+        for j in range(n):
+            for a in g.nodes[j]["into"]:
+                if "node" in a and a["node"] < n:
+                    worked_into[a["node"]] = True
         for k, sp in enumerate(g.spaces):
             if sp["kind"] != "chsp" or not sp["chains"] or g.rounds[sp["round"]]["kind"] == "row":
                 continue
@@ -899,9 +904,10 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
             # (a round the outline lays out -- a polygon side, a border -- keeps its layout's lengths, N8-N10)
             if outline is not None and outline.round_kind[g.nodes[M[0]]["round"]]:
                 continue
-            # (only short stitches lie along the chain: a taller one's top stands off the loop and
-            # spreads there as a fan does)
-            if any(float(h[i]) > params.height("hdc") for i in M):
+            # (a short stitch lies along the chain; a taller one's top stands off the loop: left free --
+            # nothing worked into it -- it spreads there as a fan does; worked into by a later round,
+            # its tops are held at that round's spacing and the fill packs)
+            if any(float(h[i]) > params.height("hdc") for i in M) and not any(worked_into[i] for i in M):
                 continue
             Ct = sum(float(w_eff[i]) for i in M)
             Cb = sum(float(w[c]) for c in sp["chains"])
