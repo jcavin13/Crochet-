@@ -73,6 +73,11 @@ export interface Candidate {
    * hook and fastened into a scallop: a join would go to the tip of the first point).
    */
   round?: { turn?: boolean; noJoin?: boolean };
+  /**
+   * The round's entries when the motif already has them (exactly `sectorEntries(ops)`; shared between
+   * candidates that leave the same entries). A wrapper that changes `ops` must drop it.
+   */
+  sector?: Entry[];
 }
 
 export interface Motif extends MotifInfo {

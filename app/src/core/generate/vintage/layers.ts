@@ -13,6 +13,7 @@ import {
   P, allowedHeights, anchorAll, anchorOps, bandOps, grid, num, range, spaceSlots, spread, st, stitchCount,
   type Candidate, type Motif, type MotifCtx,
 } from '../motifkit';
+import { sectorEntries } from '../emit';
 
 const fmtCh = (v: ParamValue) => `ch ${v}`;
 const yesNo = (yes: string, no: string) => (v: ParamValue) => (num(v) ? yes : no);
@@ -316,12 +317,35 @@ const widen: Motif = {
 /* ================================================================== picot-studded loops (Priscilla Fig. 3) */
 
 /** A candidate whose ops are built when first read (then kept). */
+/**
+ * A candidate whose ops are written out when first read (then kept), with its entries given. The
+ * planner reads the ops of the few candidates it models or keeps; the entries of all. Not to be
+ * spread into a new object (`ops` is a getter): no wrapper takes picot-loop candidates.
+ */
 class LazyCandidate {
   #ops: Op[] | undefined;
-  constructor(readonly params: RoundParams, readonly cost: number, private readonly build: () => Op[]) {}
-  get ops(): Op[] { return (this.#ops ??= this.build()); }
+  constructor(readonly params: RoundParams, readonly cost: number, private readonly anchors: Op[], private readonly bridge: Op[], readonly sector: Entry[]) {}
+  get ops(): Op[] { return (this.#ops ??= withBridge(this.anchors, this.bridge)); }
 }
-const lazyOps = (c: { params: RoundParams; cost: number }, build: () => Op[]): Candidate => new LazyCandidate(c.params, c.cost, build) as unknown as Candidate;
+/** The anchor ops with the bridge after each anchor stitch. */
+function withBridge(anchors: Op[], bridge: Op[]): Op[] {
+  const ops: Op[] = [];
+  for (const o of anchors) { ops.push(o); if (o.k === 'into') ops.push(...bridge); }
+  return ops;
+}
+
+/**
+ * What `sectorEntries` reads of ops: skips leave no entry, work into a place only its items, a picot
+ * only interrupts a chain run (its size does not count).
+ */
+const entrySig = (ops: Op[]) => ops.map((o) => (o.k === 'skipSt' || o.k === 'skipSp' ? '' : o.k === 'picot' ? 'p' : o.k === 'into' ? `i${JSON.stringify(o.items)}` : JSON.stringify(o))).join(';');
+
+/**
+ * Picot-loop candidates by what they read (the round below, the fixed params, the engine): the
+ * planner asks for the same edge over the same round many times (every plan of a draw, every
+ * lookahead), and the candidates are never changed once made. Bounded.
+ */
+const PICOTLOOPS = new Map<string, Candidate[]>();
 
 function picotBridge(k: number, a: number, mid: number, p: number): Op[] {
   const ops: Op[] = [];
@@ -349,18 +373,26 @@ const picotloops: Motif = {
   ],
   credit: { book: 'The Priscilla Crochet Book: Centrepieces and Doilies', year: 1915, piece: 'Irish Crochet Doily, Fig. 3', slug: 'vintage-priscilla-irish-doily-16', rounds: 'Rnds 6 and 13' },
   candidates(ctx, fixed) {
+    const key = `${ctx.engine ?? 0}|${JSON.stringify(fixed)}|${JSON.stringify(ctx.prev)}`;
+    const known = PICOTLOOPS.get(key);
+    if (known) return known;
+    if (PICOTLOOPS.size >= 64) PICOTLOOPS.clear();
     const out: Candidate[] = [];
+    PICOTLOOPS.set(key, out);
     const counts = ctx.prev.kind === 'solid'
       ? anchorRange(stitchCount(ctx.prev.entries), 8)
       : [loopsOf(ctx.prev.entries).length];
     // the anchor arrangements depend only on the count: worked out once, not once per bridge (the same
     // candidates in the same order; the edge of a large piece had 600 bridges × every count)
-    const arrangements = new Map<number, ReturnType<typeof anchorAll>>();
+    const arrangements = new Map<number, { ops: Op[]; cost: number; sig: string }[]>();
     const anchorsFor = (m: number) => {
       let r = arrangements.get(m);
-      if (!r) { r = anchorAll(ctx.prev, { m, group: () => [st(P('sc'))], chain: 0, maxSkip: 8 }); arrangements.set(m, r); }
+      if (!r) { r = anchorAll(ctx.prev, { m, group: () => [st(P('sc'))], chain: 0, maxSkip: 8 }).map((x) => ({ ...x, sig: entrySig(x.ops) })); arrangements.set(m, r); }
       return r;
     };
+    // the entries of a candidate follow from its bridge and what its arrangement leaves (not where it
+    // skips): worked out once per pair and shared, where every candidate's own took most of a plan
+    const sectors = new Map<string, Entry[]>();
     for (const g of grid(this.params, fixed, ['picots', 'ch', 'mid', 'picot'])) {
       const k = num(g.picots), a = num(g.ch), mid = num(g.mid), p = num(g.picot);
       if (mid && (k < 2 || mid <= a)) continue;
@@ -368,19 +400,17 @@ const picotloops: Motif = {
       // piece made 2.5 million candidates, a minute of the page's time)
       if ((ctx.engine ?? 0) >= 5 && !('picot' in fixed) && p !== 5) continue;
       const bridge = picotBridge(k, a, mid, p);
-      const lazy = (ctx.engine ?? 0) >= 5;
+      const bkey = entrySig(bridge);
       for (const m of vals(fixed, 'per', counts).map(Number)) {
-        const params = lazy ? { ...g, per: m } : undefined;
+        const params = { ...g, per: m };
         for (const r of anchorsFor(m)) {
-          const build = () => {
-            const ops: Op[] = [];
-            for (const o of r.ops) { ops.push(o); if (o.k === 'into') ops.push(...bridge); }
-            return ops;
-          };
           const cost = r.cost + 0.03 * Math.abs(k - 1) + (p === 5 ? 0 : 0.02) + (mid ? 0.05 : 0);
-          // engine 5: the ops are written out only for the candidates the planner keeps (it predicts
-          // the cheapest few hundred), and the params are shared: the same candidates, a fraction of the memory
-          out.push(lazy ? lazyOps({ params: params!, cost }, build) : { params: { ...g, per: m }, ops: build(), cost });
+          const sk = `${bkey}|${r.sig}`;
+          let sector = sectors.get(sk);
+          if (!sector) { sector = sectorEntries(withBridge(r.ops, bridge)); sectors.set(sk, sector); }
+          // the ops are written out only for the candidates the planner models or keeps, and the
+          // params and entries are shared: the same candidates, a fraction of the memory and time
+          out.push(new LazyCandidate(params, cost, r.ops, bridge, sector) as unknown as Candidate);
         }
       }
     }

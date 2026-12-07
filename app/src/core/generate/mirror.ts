@@ -101,7 +101,7 @@ export function buildModel(ops: Op[], reps: number, hist: readonly (MirrorModel 
 }
 const MODELS = new WeakMap<MirrorModel, Map<string, MirrorModel | null>>();
 const FIRST = new Map<string, MirrorModel | null>();
-const MEMO_MAX = 100_000;
+const MEMO_MAX = 5_000;
 let memoCount = 0;
 
 function buildModelOf(ops: Op[], reps: number, hist: readonly MirrorModel[], opts: { g?: number }): MirrorModel | null {
