@@ -61,11 +61,13 @@ export interface WrittenRow {
 /** Columns of a list of entries: entry index per column. */
 export function columnsOf(entries: Entry[]): number[] {
   const cols: number[] = [];
-  entries.forEach((e, i) => { const w = e.kind === 'st' ? 1 : e.len; for (let k = 0; k < w; k++) cols.push(i); });
+  entries.forEach((e, i) => { const w = e.kind === 'st' ? (e.ring ? 0 : 1) : e.len; for (let k = 0; k < w; k++) cols.push(i); });
   return cols;
 }
 
 export function writeRow(input: Entry[], ops: Op[], terms: Terms, opts: { uniform?: boolean; across?: boolean } = {}): WrittenRow {
+  // the stitches covering a ring made mid-row are passed over by the next row (notation 3.4)
+  input = input.filter((e) => !(e.kind === 'st' && e.ring));
   const cols = columnsOf(input);
   const atoms: Atom[] = [];
   let cursor = 0;
@@ -116,7 +118,7 @@ export function writeRow(input: Entry[], ops: Op[], terms: Terms, opts: { unifor
       else {
         // a ring on a stem: the stem, the stitches covering the ring (they count), the way back
         out.push({ kind: 'sp', len: it.ring.stem });
-        for (const c of it.ring.cover) if ('st' in c) for (let i = 0; i < (c.n ?? 1); i++) out.push({ kind: 'st', st: c.st });
+        for (const c of it.ring.cover) if ('st' in c) for (let i = 0; i < (c.n ?? 1); i++) out.push({ kind: 'st', st: c.st, ring: true });
         out.push({ kind: 'sp', len: it.ring.stem });
         cuts.add(out.length);
       }

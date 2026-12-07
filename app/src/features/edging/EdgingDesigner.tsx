@@ -23,7 +23,7 @@ const PARAM_UI: { key: keyof LayerParams; label: string; values: (kind: LayerKin
   { key: 'motif', label: 'Motif', values: (k) => (k === 'filet' ? ['diamond', 'checks', 'blocks'] : []) },
   { key: 'cluster', label: 'Cluster', values: (k) => (k === 'clusters' ? ['puff', 'cl'] : []) },
   { key: 'st', label: 'Stitch', values: (k, p) => (k === 'trefoil' ? ['dc', 'tr'] : valuesOf(k, p, 'st')) },
-  { key: 'ring', label: 'Ring cover', values: (k) => (k === 'rings' ? ['sc', 'clover'] : []) },
+  { key: 'ring', label: 'Ring cover', values: (k) => (k === 'rings' || k === 'ring-band' ? ['sc', 'clover'] : []) },
   { key: 'size', label: 'Size', values: (k, p) => valuesOf(k, p, 'size') },
   { key: 'meshes', label: 'Meshes', values: (k, p) => valuesOf(k, p, 'meshes') },
   { key: 'gap', label: 'Chains between', values: (k, p) => (k === 'clusters' ? [1, 2] : valuesOf(k, p, 'gap')) },

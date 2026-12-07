@@ -3,7 +3,43 @@
 Status: **first version built** 2026-12-09 (issue N5): `app/src/core/edging/`, `app/src/features/edging/`
 (route `#/edging`, nav entry "Edgings"); **round 2** 2026-12-10 (corpus vocabulary, mitred frames,
 crosswise edgings); **round 3** 2026-12-11 (knot and roll stitches, fitted arch heading, crosswise shapes,
-insertion and corners). The original proposal (2026-12-06) follows the "As built" sections.
+insertion and corners); **round 4** 2026-12-11 (ring band, two-row fan travel). The original proposal
+(2026-12-06) follows the "As built" sections.
+
+## Round 4 (2026-12-11)
+
+**Two-row fan: no staircase.** The travel row read `sl st in next 7 sts, ch 3 (counts as dc), dc in next 4
+sts`: the counting chain stood on the fan's last dc, so the band moved one stitch toward the fan every
+fourth row (found by the chart owner). It now slips over the F fan stitches **and into the band's edge
+stitch** — `sl st in next 8 sts, ch 3 (counts as dc), dc in next 4 sts` — so the chain stands where the band
+starts and the row works exactly the band. This also clears the W_UNWORKED warnings the V-stitch and mesh
+bands had. Changed in place (the shape was not live); no preset or random draw uses it, so no pins moved.
+
+**Ring band** (`ring-band`, body). The notation owner settled rings made mid-row (`spec/notation.md` §3.4,
+`spec/fixtures/extra/n9/ring_row_edging.cro`): a later row's `each st across` / `next st` / `sk next st` pass
+over the stitches covering the ring. The writer now marks those stitches (`Entry.ring`): they count in their
+row (`(57, 8 ch-1 sps)`) but are no columns of it, and the next row is written over the line only — the sc and
+each ring's two 1-chain stems (`dc in next ch-1 sp, dc in next ch-1 sp`). Arithmetic as the ring trim: period
+4, 6 or 8, sc (p−2)/2, a ring on a 1-chain stem (10 sc, or 3 dc, picot, 3 dc, picot, 3 dc for a clover), sk 2,
+sc (p−2)/2: a block covers p and leaves p. Row check: the ring and its stems are off the course, the stems'
+feet bridge the 2 skipped stitches, so the row keeps the length (|e| < 2 %); the rings sit on the face of the
+band, not at an edge, so the depth rule does not count them. Checked with dc, V-stitch and sc rows above, in
+an insertion (mirrored), and round a mitred frame (corner stitch sc). In "Surprise me" **version 4**
+(`RANDOM_LATEST = 4`; `BODY_ORDER_V3` / `EDGE_ORDER_V3` freeze version 3); versions 1–3 are byte-identical
+(pinned). Preset **Ring band** (dc heading, ring band, dc row, scallops). The preset gallery's bound in the
+test is now 31.
+
+**Joins (docs/notation_for_motif_and_edging.md).** Not offered; note only:
+- *Joining a frame's two ends* is a join inside one piece. Project joins are between pieces, on whole sides
+  of a last round (`spec/project.md` §6 puts "joining in the middle of a piece" and rows other than the last
+  out of scope), so the strip's ends are still sewn.
+- *Strip-to-strip at picots*: a row piece's side 1 (its last row) lists only its stitches, not its picots
+  (`sidesOf` in core/project), so `make Strip 2: Edging, joining side 1 to side 1 of Strip 1 at picots`
+  stops with E_JOIN_MISMATCH ("side 1 … has no picots") even for a picot-scallop edge. Reported to the
+  project owner. The same join `at loops` on a picot-arch edge compiles clean and makes join slip stitches
+  into Strip 1's chain spaces, so "two edgings joined at their loops" could be offered later; it would make
+  the generator's output a project (pieces and make lines), which this designer's chart and 3D view do not
+  show yet.
 
 ## Round 3 (2026-12-11)
 
@@ -46,7 +82,7 @@ byte-identical (pinned).
   from 3 to 12 is). The row-end heading passes each corner's rows (`sk next 2 row ends`), and the ends meet at
   the fourth corner. The chart shows a straight swatch of four repeats; the caption gives the sides.
 
-**Rings in the last row only.** Rings are offered only as the last row of an edge. A row worked after a ring
+**Rings in the last row only** (superseded in round 4: the ring band). Rings are offered only as the last row of an edge. A row worked after a ring
 row would read `each st across`, and the notation owner is deciding how that phrase treats the ring's cover
 stitches (`docs/corpus_batch7.md`, "Stitches covering a ring made mid-row"; `spec/notation.md` §3.4). This
 designer does not work around it: once the rule is settled, a ring layer can be followed by an ordinary row.

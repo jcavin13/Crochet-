@@ -42,7 +42,7 @@ function expectClean(spec: EdgingSpec, what: string) {
 describe('knot-stitch and roll-stitch edges', () => {
   it('come after the version-2 catalogue', () => {
     expect(EDGE_ORDER.slice(0, EDGE_ORDER_V2.length)).toEqual(EDGE_ORDER_V2);
-    expect(BODY_ORDER).toEqual(BODY_ORDER_V2);
+    expect(BODY_ORDER.slice(0, BODY_ORDER_V2.length)).toEqual(BODY_ORDER_V2);
     for (const k of NEW) expect(EDGE_ORDER).toContain(k);
   });
   for (const k of NEW) {
@@ -121,11 +121,11 @@ describe('crosswise shapes, the insertion and corners', () => {
     expect(r.text).not.toMatch(/ch-5 sp/);
     expect(r.text).toMatch(/ch 3, 7 dc in next st, dc in next 4 sts/);
   });
-  it('the two-row fan: (dc, ch 1) round the fan, then slip stitches back over it; four rows a scallop', () => {
+  it('the two-row fan: (dc, ch 1) round the fan, then slip stitches back over it and into the band\'s edge stitch (round 4); four rows a scallop', () => {
     const r = generateEdging(cross({ band: 'solid', size: 5, fan: 7, loop: 5, shape: 'fan2' }, { mode: 'repeats', repeats: 3 }), THREAD, opts);
     expect(r.diagnostics).toEqual([]);
     expect(r.text).toMatch(/\(dc, ch 1\) in each st across\. \(12, 8 ch-1 sps\)/);
-    expect(r.text).toMatch(/sl st in next 7 sts, ch 3 \(counts as dc\), dc in next 4 sts\. \(5\)/);
+    expect(r.text).toMatch(/sl st in next 8 sts, ch 3 \(counts as dc\), dc in next 4 sts\. \(5\)/);
     expect(r.rows.length).toBe(1 + 4 * 3 + 1);
   });
   it('an insertion worked crosswise: whole rows, both sides straight, no short rows', () => {
@@ -169,9 +169,9 @@ describe('crosswise shapes, the insertion and corners', () => {
 });
 
 describe('surprise me, version 3', () => {
-  it('versions 1 and 2 are unchanged and still drawn by number; 3 is the latest', () => {
-    expect(RANDOM_VERSIONS).toEqual([1, 2, 3]);
-    expect(RANDOM_LATEST).toBe(3);
+  it('versions 1 and 2 are unchanged and still drawn by number; 3 stays available (round 4 added version 4)', () => {
+    expect(RANDOM_VERSIONS).toEqual([1, 2, 3, 4]);
+    expect(RANDOM_LATEST).toBe(4);
     expect(randomEdging(7, 3).seedVersion).toBe(3);
     expect(randomEdging(7)).toEqual(randomEdging(7, 1));
   });

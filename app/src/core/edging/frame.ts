@@ -30,7 +30,7 @@ export function cornerStitch(kind: LayerKind, p: LayerParams, step: number): Sti
     case 'mesh': case 'vstitch': return p.st === 'tr' ? 'tr' : 'dc';
     case 'trefoil': return 'dc';
     case 'crab': return 'rsc';
-    case 'arches': case 'fringe': case 'rings': case 'picot-arches': case 'knot-loops': return 'sc';
+    case 'arches': case 'fringe': case 'rings': case 'ring-band': case 'picot-arches': case 'knot-loops': return 'sc';
     case 'arch-fans': case 'graduated-fans': return step === 0 ? 'sc' : 'dc';
     default: return 'dc';
   }

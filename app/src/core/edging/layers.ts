@@ -398,6 +398,16 @@ export const LAYERS: Record<LayerKind, LayerDef> = {
     summary: (p) => `${p.ring === 'clover' ? 'clover' : 'sc'} rings every ${p.every ?? 4}`,
     credit: 'Beeton, Book of Needlework, 1870 (border No. 252: loops closed mid-row)',
   },
+  'ring-band': {
+    kind: 'ring-band', stage: 'body', label: 'Ring band',
+    blurb: 'A row of little rings made mid-row on chain stems, covered at once with sc (or as clover leaves); the next row works over the stems and passes the rings, which sit on the face of the band.',
+    options: (f) => grid(f, 'every', [4, 6, 8], { ring: f.ring ?? 'sc' }),
+    period: (p) => p.every ?? 4,
+    ops: (ctx) => LAYERS.rings.ops(ctx),
+    explain: (p) => `sc along; in every ${p.every ?? 4} stitches a ring on a 1-chain stem (${p.ring === 'clover' ? '8 chains closed, covered with 3 dc, picot, 3 dc, picot, 3 dc' : '6 chains closed, covered with 10 sc'}) and back down, skipping the 2 stitches under it. The stems' feet bridge them, so the row keeps the length; the next row works into the two stem spaces and passes over the ring's stitches (notation 3.4), so the ring stays on the face.`,
+    summary: (p) => `${p.ring === 'clover' ? 'clover' : 'sc'} ring band every ${p.every ?? 4}`,
+    credit: 'Beeton, Book of Needlework, 1870 (border No. 252: loops closed mid-row); rows worked over them per notation 3.4',
+  },
   'knot-loops': {
     kind: 'knot-loops', stage: 'edge', label: 'Knot-stitch scallops', scallops: true,
     blurb: 'Two knot stitches (Solomon\'s knots) drawn out long between sc: airy loops that droop into soft scallops.',
@@ -431,9 +441,12 @@ export const LAYERS: Record<LayerKind, LayerDef> = {
 /** The catalogue as "Surprise me" version 1 drew from it: frozen, so old seeds stay the same. */
 export const BODY_ORDER_V1: LayerKind[] = ['solid', 'mesh', 'filet', 'vstitch', 'shells', 'clusters', 'popcorn'];
 export const EDGE_ORDER_V1: EdgeKind[] = ['scallops', 'picot-scallops', 'shell-picot', 'points', 'fringe', 'crab'];
-export const BODY_ORDER: LayerKind[] = [...BODY_ORDER_V1, 'arches', 'shell-v'];
+export const BODY_ORDER: LayerKind[] = [...BODY_ORDER_V1, 'arches', 'shell-v', 'ring-band'];
 /** The catalogue as "Surprise me" version 2 drew from it: frozen. */
 export const BODY_ORDER_V2: LayerKind[] = [...BODY_ORDER_V1, 'arches', 'shell-v'];
 export const EDGE_ORDER_V2: EdgeKind[] = [...EDGE_ORDER_V1, 'arch-fans', 'graduated-fans', 'picot-arches', 'trefoil', 'rings'];
 export const EDGE_ORDER: EdgeKind[] = [...EDGE_ORDER_V2, 'knot-loops', 'roll-fans'];
+/** version 3 (frozen) */
+export const BODY_ORDER_V3: LayerKind[] = [...BODY_ORDER_V2];
+export const EDGE_ORDER_V3: EdgeKind[] = [...EDGE_ORDER_V2, 'knot-loops', 'roll-fans'];
 export const layerInfo = (k: LayerKind) => LAYERS[k];

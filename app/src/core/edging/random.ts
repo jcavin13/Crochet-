@@ -4,7 +4,7 @@
  * from each layer's options. Deterministic in the seed; a draw whose repeat comes out wider than
  * MAX_WIDTH stitches is drawn again from the same stream.
  */
-import { LAYERS, BODY_ORDER, BODY_ORDER_V1, BODY_ORDER_V2, EDGE_ORDER, EDGE_ORDER_V1, EDGE_ORDER_V2 } from './layers';
+import { LAYERS, BODY_ORDER, BODY_ORDER_V1, BODY_ORDER_V2, BODY_ORDER_V3, EDGE_ORDER, EDGE_ORDER_V1, EDGE_ORDER_V2, EDGE_ORDER_V3 } from './layers';
 import { solveRepeat } from './solve';
 import { DEPTH_MAX } from './check';
 import type { EdgingSpec, HeadingKind, Layer, LayerKind } from './types';
@@ -33,7 +33,7 @@ function bodyHeight(l: Layer): number {
     case 'mesh': case 'vstitch': return H[p.st === 'tr' ? 'tr' : 'dc'];
     case 'filet': return H.dc * (LAYERS.filet.rows?.(p) ?? 1);
     case 'clusters': return p.cluster === 'cl' ? H.dc : H.puff;
-    case 'arches': return H.sc;
+    case 'arches': case 'ring-band': return H.sc;
     default: return H.dc;
   }
 }
@@ -67,22 +67,23 @@ function layerOf(r: () => number, kind: LayerKind): Layer {
 }
 
 /** Draws "Surprise me" has made. A seed always makes the same design in the version it was drawn in. */
-export const RANDOM_VERSIONS = [1, 2, 3] as const;
+export const RANDOM_VERSIONS = [1, 2, 3, 4] as const;
 export type RandomVersion = (typeof RANDOM_VERSIONS)[number];
-export const RANDOM_LATEST: RandomVersion = 3;
+export const RANDOM_LATEST: RandomVersion = 4;
 
 /**
  * Version 1: the first catalogue (frozen: BODY_ORDER_V1, EDGE_ORDER_V1). Version 2 adds what was
  * learned from the corpus — the arch heading, chain arches, shell-and-V lace, fans on arches,
  * graduated fans, picot arches, trefoils and rings. Version 3 adds knot-stitch scallops and roll-stitch
  * fans, and lets an arch heading take the nearest arch that fits (ch-2, ch-4) instead of redrawing.
+ * Version 4 adds the ring band: rings made mid-row in a body row, with rows worked above them.
  */
 export function randomEdging(seed: number, version: RandomVersion = 1): EdgingSpec {
   const r = rng(seed);
   const v2 = version >= 2;
-  const v3 = version >= 3;
-  const bodyOrder = v3 ? BODY_ORDER : v2 ? BODY_ORDER_V2 : BODY_ORDER_V1;
-  const edgeOrder = v3 ? EDGE_ORDER : v2 ? EDGE_ORDER_V2 : EDGE_ORDER_V1;
+  const v3 = version >= 3, v4 = version >= 4;
+  const bodyOrder = v4 ? BODY_ORDER : v3 ? BODY_ORDER_V3 : v2 ? BODY_ORDER_V2 : BODY_ORDER_V1;
+  const edgeOrder = v4 ? EDGE_ORDER : v3 ? EDGE_ORDER_V3 : v2 ? EDGE_ORDER_V2 : EDGE_ORDER_V1;
   const headings: [HeadingKind, number][] = v2 ? [['sc', 3], ['dc', 2], ['mesh', 2], ['arches', 1.5]] : [['sc', 3], ['dc', 2], ['mesh', 2]];
   for (let tries = 0; ; tries++) {
     const kind = r() < 0.65 ? 'edging' as const : 'insertion' as const;
@@ -106,7 +107,7 @@ export function randomEdging(seed: number, version: RandomVersion = 1): EdgingSp
     const deep = spec.edge ? edgeHeight(spec.edge) > DEPTH_MAX * (HEAD_H[heading] + body.reduce((s, l) => s + bodyHeight(l), 0)) : false;
     if ((solved.width <= MAX_WIDTH && !solved.clashes && !deep) || tries >= 40) {
       // let the solver choose widths where the draw made the repeat too wide
-      if (tries >= 40) for (const l of layers) l.params = l.kind === 'filet' ? { motif: l.params?.motif } : l.kind === 'clusters' ? { cluster: l.params?.cluster } : v2 && l.kind === 'rings' ? { ring: l.params?.ring } : {};
+      if (tries >= 40) for (const l of layers) l.params = l.kind === 'filet' ? { motif: l.params?.motif } : l.kind === 'clusters' ? { cluster: l.params?.cluster } : v2 && (l.kind === 'rings' || l.kind === 'ring-band') ? { ring: l.params?.ring } : {};
       return spec;
     }
   }

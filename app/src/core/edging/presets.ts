@@ -126,6 +126,11 @@ const PRESETS: EdgingPreset[] = [
     id: 'roll-fans', label: 'Roll-stitch fans', blurb: 'V-stitches and plump fans of roll (bullion) stitches, each set in one stitch.',
     spec: { v: 1, kind: 'edging', heading: 'sc', body: [{ kind: 'vstitch', params: { st: 'dc' } }], edge: { kind: 'roll-fans', params: { every: 6, wraps: 10 } }, length: reps(8) },
   },
+  // ---- round 4: rings made mid-row in a body row, rows worked over them (notation 3.4)
+  {
+    id: 'ring-band', label: 'Ring band', blurb: 'A row of little rings covered with sc, set between dc rows — the next row passes over the rings, which sit on the face — and scallops to finish.',
+    spec: { v: 1, kind: 'edging', heading: 'dc', body: [{ kind: 'ring-band', params: { every: 6, ring: 'sc' } }, { kind: 'solid', params: { st: 'dc' } }], edge: { kind: 'scallops' }, length: reps(6) },
+  },
   {
     id: 'crosswise-insertion', label: 'Crosswise V insertion', blurb: 'Worked across, straight on both sides: a V-stitch band row after row, one side finished into the row ends.',
     spec: { v: 1, kind: 'insertion', heading: 'sc', body: [], crosswise: { band: 'vstitch', size: 2, fan: 7, loop: 5 }, length: reps(10) },

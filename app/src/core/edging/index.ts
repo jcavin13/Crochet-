@@ -9,7 +9,7 @@
  */
 export type * from './types';
 export { generateEdging, planRows, defaultTitle, closingLayer, HEADINGS } from './generate';
-export { LAYERS, BODY_ORDER, EDGE_ORDER, BODY_ORDER_V1, EDGE_ORDER_V1, BODY_ORDER_V2, EDGE_ORDER_V2, layerInfo, filetSolid, filetRows } from './layers';
+export { LAYERS, BODY_ORDER, EDGE_ORDER, BODY_ORDER_V1, EDGE_ORDER_V1, BODY_ORDER_V2, EDGE_ORDER_V2, BODY_ORDER_V3, EDGE_ORDER_V3, layerInfo, filetSolid, filetRows } from './layers';
 export type { LayerDef } from './layers';
 export { solveRepeat, repeatsFor, framePlan, columnsFor, headingPeriod, nests, lcm, gcd, lcmAll, MAX_REPEATS, MAX_COLUMNS, MIN_WIDTH } from './solve';
 export { writeRow, countText, starred, compressSeq, columnsOf, word, inTerms } from './emit';

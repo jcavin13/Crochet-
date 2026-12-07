@@ -14,8 +14,8 @@ describe('edging designer state', () => {
   });
   it('"Surprise me" draws from the latest version; a stored version-1 design is kept as it was', () => {
     const s = surprise(initialState, 7);
-    expect(RANDOM_LATEST).toBe(3);
-    expect(s.spec.seedVersion).toBe(3);
+    expect(RANDOM_LATEST).toBe(4);
+    expect(s.spec.seedVersion).toBe(4);
     const v1 = { ...initialState, spec: { ...initialState.spec, seed: 7 } };
     expect(migrateState(JSON.parse(JSON.stringify(v1))).spec.seedVersion).toBeUndefined();
   });

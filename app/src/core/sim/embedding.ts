@@ -1394,7 +1394,7 @@ export function blockingConfig(config: SimConfig = defaultConfig): BlockingConfi
     fold_tol: b.fold_tol ?? 0.20, search_steps: b.search_steps ?? 6, gtol: b.gtol ?? 1e-5,
     taut_strain: b.taut_strain ?? 0.02, order_stiffness: b.order_stiffness ?? 10,
     ring_stiffness: b.ring_stiffness ?? 50, pin_twin: b.pin_twin ?? 0.02,
-    wave_tol: b.wave_tol ?? Number((globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.WAVE_TOL ?? 0.1),
+    wave_tol: b.wave_tol ?? 0.05,
   };
 }
 

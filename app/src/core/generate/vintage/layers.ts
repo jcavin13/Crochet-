@@ -104,6 +104,10 @@ const covered: Motif = {
             for (const anchor of vals(fixed, 'anchor', [0, 1]).map(Number)) {
               for (const q of vals(fixed, 'fill', range(Math.max(2, Math.ceil(L / 2)), L + 7)).map(Number)) {
                 if (form === 'fan' && q - 2 * e < 1) continue;
+                // engine 5: a loop is not covered with fewer than 1.2 stitches a chain — one sc a chain
+                // was "flat" to the planner's circle rule but blocks only with the cover stretched
+                // 13 – 18 % (doily v5 seeds 15, 20, 40: firm pinning); the corpus median is 1.4 (P4)
+                if ((ctx.engine ?? 0) >= 5 && form === 'solid' && !('fill' in fixed) && q + anchor < Math.round(1.2 * L)) continue;
                 const cover: Item[] = form === 'fan' ? [st(P('sc'), e), st(P(h), q - 2 * e), st(P('sc'), e)] : [st(P(h), q)];
                 const ops = bandOps(ctx.prev, () => (anchor ? [st(P(h === 'dc' && form === 'fan' ? 'sc' : h))] : 'skip'), () => cover);
                 // the corpus covers a ch-L loop with about L + 4 sc (Beeton) — preferred among flat choices;

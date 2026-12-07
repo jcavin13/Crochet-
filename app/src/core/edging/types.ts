@@ -12,7 +12,7 @@ import type { Terms } from '../graph';
 export type EdgingKind = 'edging' | 'insertion';
 /** Row 1, worked into the foundation chain. */
 export type HeadingKind = 'sc' | 'dc' | 'mesh' | 'arches';
-export type BodyKind = 'solid' | 'mesh' | 'filet' | 'vstitch' | 'shells' | 'clusters' | 'popcorn' | 'arches' | 'shell-v';
+export type BodyKind = 'solid' | 'mesh' | 'filet' | 'vstitch' | 'shells' | 'clusters' | 'popcorn' | 'arches' | 'shell-v' | 'ring-band';
 export type EdgeKind = 'scallops' | 'picot-scallops' | 'shell-picot' | 'points' | 'fringe' | 'crab'
   | 'arch-fans' | 'graduated-fans' | 'picot-arches' | 'trefoil' | 'rings' | 'knot-loops' | 'roll-fans';
 export type LayerKind = BodyKind | EdgeKind;
@@ -108,7 +108,8 @@ export type Item =
 export type StitchWord = 'sc' | 'hdc' | 'dc' | 'tr' | 'dtr' | 'puff' | 'pc' | 'cl' | 'rsc' | 'roll';
 
 /** An entry a row leaves for the next one to work into (working order). */
-export type Entry = { kind: 'st'; st: StitchWord } | { kind: 'sp'; len: number; loop?: boolean };
+/** `ring`: a stitch covering a ring made mid-row — it counts in its row, and a later row passes over it (notation 3.4) */
+export type Entry = { kind: 'st'; st: StitchWord; ring?: true } | { kind: 'sp'; len: number; loop?: boolean };
 
 /** A row's operation on the row below: `col` is a working column of the row below. */
 export type Op =

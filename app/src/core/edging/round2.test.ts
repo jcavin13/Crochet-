@@ -113,7 +113,7 @@ describe('the row check on the new elements', () => {
 
 describe('surprise me, version 2', () => {
   it('version 1 is the default and unchanged; version 2 stays available (round 3 added version 3)', () => {
-    expect(RANDOM_LATEST).toBe(3);
+    expect(RANDOM_LATEST).toBe(4);
     expect(randomEdging(7)).toEqual(randomEdging(7, 1));
     expect(randomEdging(7, 2).seedVersion).toBe(2);
     expect(randomEdging(7, 1).seedVersion).toBeUndefined();

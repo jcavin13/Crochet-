@@ -326,6 +326,17 @@ const fans = anchorMotif({
     return 0.03 * Math.abs(num(g.size) - (L ? Math.round(1.3 * L) : 7)) + 0.15 * num(g.ch);
   },
 });
+/**
+ * Engine 5: a scallop in every loop of a lace round, none passed over (unless the fans per repeat
+ * are asked for). A fan in every other loop was flat to the planner's circle rule but left the
+ * passed loops to carry the edge: doily v5 seed 41 would not block flat (the edge cups 22 %).
+ */
+fans.candidates = ((orig) => (ctx: MotifCtx, fixed: RoundParams) => {
+  const out = orig(ctx, fixed);
+  if ((ctx.engine ?? 0) < 5 || ctx.prev.kind !== 'lace' || 'per' in fixed) return out;
+  const every = out.filter((c) => !c.ops.some((o) => o.k === 'skipSp'));
+  return every.length ? every : out;
+})(fans.candidates.bind(fans));
 
 const picot = anchorMotif({
   id: 'picot', label: 'Picot edging', texture: 'edge', accepts: ['solid', 'lace'],

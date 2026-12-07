@@ -214,7 +214,9 @@ function buildCross(spec: EdgingSpec, P: ParamSet, repeats: number): { text: str
         const fan = prev.slice(kb).filter((e) => e.kind === 'st').length;
         const band = input.slice(input.length - kb);
         const w = writeRow(band, bandOps(c, W, forward, 0, true), terms, { uniform, across: false });
-        body = `${terms === 'UK' ? 'ss' : 'sl st'} in next ${fan} sts, ${w.body}`;
+        // slip over the fan's F stitches and into the band's edge stitch: the counting chain stands there,
+        // so the band keeps its place (F slip stitches would leave the chain on the fan: a staircase)
+        body = `${terms === 'UK' ? 'ss' : 'sl st'} in next ${fan + 1} sts, ${w.body}`;
         out = w.out;
       }
     }
@@ -321,7 +323,7 @@ export function generateCrosswise(spec: EdgingSpec, P: ParamSet, opts: { yarnPer
         : r.kind === 'A0' ? `${r.label} — the band${sh === 'shell' && i > 1 ? ', the shell below left unworked (a short row)' : ''}.`
           : r.kind === 'A' || r.kind === 'Aw' ? `${r.label} — the band${r.kind === 'Aw' ? ` (the outer ${b.W - b.corner!.s} stitches: corner ${r.corner})` : ''} back to the free side, a ch-${c.loop} loop there${i > 1 ? ', and the shape below left unworked (a short row): it stands out at the side' : ''}.`
             : r.kind === 'C' ? `${r.label} — the band, then (dc, ch 1) in each stitch of the fan: its second row.${isEdge ? ` Its edge is ${pct(shapeE)} of a half circle on the four rows${cls !== 'flat' ? (cls === 'ruffle' ? ': too full, it will frill' : ': too short, it will pull tight') : ''}.` : ''}`
-              : r.kind === 'D' ? `${r.label} — slip stitches back along the fan's second row, then the band to the straight side.`
+              : r.kind === 'D' ? `${r.label} — slip stitches back along the fan's second row and into the band's edge stitch, where the counting chain stands; then the band to the straight side.`
                 : `${r.label} — ${r.kind === 'Bs' ? `a ${c.fan}-dc shell in the band's end stitch` : `the ${shapeName} in the loop`}, then the band ${r.kind === 'Bw' ? `over the outer ${b.W - b.corner!.s} stitches only, leaving the inner ${b.corner!.s} (a short row: corner ${r.corner})` : 'to the straight side'}.${isCorner ? ` The corner: ${b.corner!.m} pair${b.corner!.m > 1 ? 's' : ''} of short rows open the outer edge by about ${Math.round((b.corner!.angle * 180) / Math.PI)}° (${pct(cornerE)} of a right angle)${cls !== 'flat' ? ' — the band is too narrow or too wide to turn a right angle cleanly' : ''}.` : ''}${isEdge && !isCorner ? ` Its edge is ${pct(shapeE)} of a half circle on its two rows${cls === 'ruffle' ? ': too full, it will frill' : cls === 'cup' ? ': too few stitches, it will pull flat and tight' : ''}.` : ''}`;
     return {
       number: i + 1, layer: r.kind === 'heading' ? 'heading' : isEdge ? 'scallops' : r.kind === 'finish' ? 'solid' : c.band === 'solid' ? 'solid' : c.band,

@@ -63,12 +63,15 @@ const PINNED: Record<string, string> = {
   'shell-v-insertion': 'ae6042d0', 'trefoil-mesh': '48289650',
   // round 3 (the twenty-six above are unchanged)
   'crosswise-frame': '74baa8d6', 'crosswise-insertion': '5bb56e66', 'knot-shell-v': 'b7d9e5c0', 'roll-fans': 'c9d256e5',
+  // round 4 (the thirty above are unchanged)
+  'ring-band': '607c029d',
 };
 
 describe('edging presets', () => {
-  it('has 8 to 30 presets with unique ids, showing every layer, heading and way of working', () => {
+  it('has 8 to 31 presets with unique ids, showing every layer, heading and way of working', () => {
     expect(EDGING_PRESETS.length).toBeGreaterThanOrEqual(8);
-    expect(EDGING_PRESETS.length).toBeLessThanOrEqual(30);
+    // a gallery-size bound (30 until round 4 added the ring band)
+    expect(EDGING_PRESETS.length).toBeLessThanOrEqual(31);
     const used = new Set(EDGING_PRESETS.flatMap((p) => [...p.spec.body, ...(p.spec.edge ? [p.spec.edge] : [])].map((l) => l.kind)));
     for (const k of [...BODY_ORDER, ...EDGE_ORDER]) expect(used.has(k), k).toBe(true);
     for (const h of HEADINGS) expect(EDGING_PRESETS.some((p) => p.spec.heading === h.id && !p.spec.crosswise), h.id).toBe(true);
