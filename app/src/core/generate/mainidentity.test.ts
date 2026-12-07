@@ -9,6 +9,7 @@ import { paramSetById, paramsFile } from '../params';
 import { PRESETS, generateDoily, randomSpec } from '.';
 import { MANDALA_PRESETS, generateMandala, randomMandala } from './mandala';
 import { DOILY_RECIPES, MANDALA_RECIPES } from './mandala/recipes';
+import { SNOWFLAKE_PRESETS, generateSnowflake, randomSnowflake } from './snowflake';
 
 const h = (s: string) => createHash('sha256').update(s).digest('hex').slice(0, 16);
 const P = paramSetById(paramsFile.default_set) ?? paramsFile.sets[0];
@@ -58,6 +59,23 @@ describe('main identity: mandala v2', () => {
         version: 2, mirror: false,
       });
       expect(h(generateMandala(spec, params).text)).toBe(hash);
+    });
+  }
+});
+
+describe('main identity: snowflake random v1', () => {
+  // the seeds the 2026-12 network rules moved (the body pull sizes the valley bridges from the
+  // spring network; v1 keeps main's rules, core/sim/network.ts `version: 1`)
+  const DEFAULT: Record<number, string> = { 25: '1f736e35dc876b73', 37: 'e478cb8b5975741c', 45: '8babdc2b0d50351d' };
+  for (const [s, hash] of Object.entries(DEFAULT)) {
+    it(`seed ${s}`, () => expect(h(generateSnowflake(randomSnowflake(Number(s)), THREAD).text)).toBe(hash));
+  }
+  // the designer's settings on main (bold 0.4, spiky 0.6, ornate 0.5, about 8 cm, the first preset's points)
+  const UI: Record<number, string> = { 3: '22a8f3c875c8b852', 6: '33f6fbf705fabf72', 43: '42b2eff81f263fcc' };
+  for (const [s, hash] of Object.entries(UI)) {
+    it(`seed ${s}, designer settings`, () => {
+      const spec = randomSnowflake(Number(s), { bold: 0.4, spiky: 0.6, ornate: 0.5, sizeCm: [7, 9], points: SNOWFLAKE_PRESETS[1].spec.points, params: THREAD });
+      expect(h(generateSnowflake(spec, THREAD).text)).toBe(hash);
     });
   }
 });
