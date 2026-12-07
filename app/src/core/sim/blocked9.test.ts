@@ -49,17 +49,20 @@ describe('a round opening with its repeat\'s slip stitch keeps its repeats (roun
 });
 
 describe('a loop filled along its chain packs onto it (N28, round 9)', () => {
-  it('star-16 Rnd 9: 15 sc in each ch-15 sp take the chain\'s spacing', () => {
+  it('star-16 Rnd 9: 15 sc in each ch-15 sp take the room along the chain', () => {
     const n = net(readFileSync(`${CORPUS}vintage-beeton-doyley-star-16.cro`, 'utf8'));
     const g = n.graph, R = g.rounds[8];
-    const sc = n.params.stitches.sc.width, ch = n.params.stitches.ch.width;
-    // (the course is a chord of the round's circle, a little under the packed arc)
+    const sc = n.params.stitches.sc.width, ch = n.params.stitches.ch.width, hsc = n.params.stitches.sc.height;
+    // room along the tops: the chain, widened by a stitch height on the loop round's circle (Rnd 8:
+    // 6 sc and 6 ch-15 loops at rest); the course is a chord of the round's circle, a little under it
+    const room = 15 * ch * (1 + (2 * Math.PI * hsc) / (6 * sc + 90 * ch));
+    expect(room).toBeLessThan(15 * sc);
     let k = 0;
     for (let q = 0; q < n.m; q++) {
       if (n.kind[q] !== COURSE || n.I[q] < R.first || n.J[q] > R.last) continue;
       const a = g.nodes[n.I[q]], b = g.nodes[n.J[q]];
       const sa = a.into[0], sb = b.into[0];
-      if (sa && sb && 'space' in sa && 'space' in sb && sa.space === sb.space) { expect(n.L[q]).toBeCloseTo(sc * (15 * ch) / (15 * sc), 2); k++; }
+      if (sa && sb && 'space' in sa && 'space' in sb && sa.space === sb.space) { expect(n.L[q]).toBeCloseTo(sc * room / (15 * sc), 2); k++; }
     }
     expect(k).toBe(6 * 14);
   });

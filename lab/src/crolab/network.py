@@ -889,11 +889,22 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
     if metric:
         fill_of = np.full(n, -1, dtype=np.int64)
         fill_f: dict[int, float] = {}
-        worked_into = np.zeros(n, dtype=bool)
-        for j in range(n):
-            for a in g.nodes[j]["into"]:
-                if "node" in a and a["node"] < n:
-                    worked_into[a["node"]] = True
+        # the perimeter of each loop round at rest: its stitches and its loops' chains
+        perim: dict[int, float] = {}
+
+        def perim_of(r: int) -> float:
+            if r not in perim:
+                C = 0.0
+                for i in range(n):
+                    if g.nodes[i]["round"] == r and g.counts_as_stitch(i):
+                        C += float(w[i])
+                for s2 in g.spaces:
+                    if s2["kind"] == "chsp" and s2["round"] == r:
+                        for c in s2["chains"]:
+                            C += float(w[c])
+                perim[r] = C
+            return perim[r]
+
         for k, sp in enumerate(g.spaces):
             if sp["kind"] != "chsp" or not sp["chains"] or g.rounds[sp["round"]]["kind"] == "row":
                 continue
@@ -904,18 +915,24 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
             # (a round the outline lays out -- a polygon side, a border -- keeps its layout's lengths, N8-N10)
             if outline is not None and outline.round_kind[g.nodes[M[0]]["round"]]:
                 continue
-            # (a short stitch lies along the chain; a taller one's top stands off the loop: left free --
-            # nothing worked into it -- it spreads there as a fan does; worked into by a later round,
-            # its tops are held at that round's spacing and the fill packs)
-            if any(float(h[i]) > params.height("hdc") for i in M) and not any(worked_into[i] for i in M):
-                continue
-            Ct = sum(float(w_eff[i]) for i in M)
-            Cb = sum(float(w[c]) for c in sp["chains"])
-            if not Ct > Cb:
+            # the feet lie on the chain; the tops stand a stitch height out from the loop, on a circle
+            # that much wider (the loop round's perimeter C at rest, radius C / 2pi): the course along
+            # the tops has room Cb (1 + 2 pi h / C). Only a fill wider than that packs.
+            Ct = 0.0
+            hm = 0.0
+            for i in M:
+                Ct += float(w_eff[i])
+                hm += float(h[i]) / len(M)
+            Cb = 0.0
+            for c in sp["chains"]:
+                Cb += float(w[c])
+            C = perim_of(sp["round"])
+            room = Cb * (1 + ((2 * math.pi * hm) / C if C > 0 else 0))
+            if not Ct > room:
                 continue
             for i in M:
                 fill_of[i] = k
-            fill_f[k] = Cb / Ct
+            fill_f[k] = room / Ct
         if fill_f:
             for idx, (a, b, L, k, t) in enumerate(gen):
                 if t not in (COURSE, BEND_COURSE):

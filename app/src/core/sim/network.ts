@@ -802,7 +802,7 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
   // chains when its stitches are wider than a chain: they are pushed together on it, as the flatness
   // rule reads such a round ("its stitches pushed together on the chain"), not standing at full width
   // in a strip the chain cannot hold — which would wave in the plane. Course springs and bends between
-  // consecutive stitches of the loop take the chain's spacing (packing Cb / Ct).
+  // consecutive stitches of the loop take the room along the chain (packing room / Ct, below).
   {
     const fillOf = new Int32Array(n).fill(-1), fillF = new Map<number, number>();
     // the perimeter of each loop round at rest: its stitches and its loops' chains
