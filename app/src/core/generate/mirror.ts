@@ -83,6 +83,24 @@ interface Raw {
 export function buildModel(ops: Op[], reps: number, hist: readonly (MirrorModel | null | undefined)[], opts: { turn?: boolean; crab?: boolean; g?: number } = {}): MirrorModel | null {
   if (opts.turn || opts.crab) return null;
   if (hist.some((m) => !m || m.V === null)) return null;
+  // the same round on the same rounds below gives the same model: kept, keyed on the round below's
+  // model (itself kept, so one object per piece below) and the round's ops. A sampler plans one draw
+  // many times over and every plan's lookahead models the same rounds again; models are never changed
+  // once built, so sharing them changes nothing
+  const key = `${reps}|${opts.g ?? ''}|${JSON.stringify(ops)}`;
+  const below = hist.length ? (hist[hist.length - 1] as MirrorModel) : null;
+  let memo = below ? MODELS.get(below) : FIRST;
+  if (memo?.has(key)) return memo.get(key)!;
+  const model = buildModelOf(ops, reps, hist as MirrorModel[], opts);
+  if (!memo) { memo = new Map(); if (below) MODELS.set(below, memo); }
+  if (!below && memo.size > 2000) memo.clear();
+  memo.set(key, model);
+  return model;
+}
+const MODELS = new WeakMap<MirrorModel, Map<string, MirrorModel | null>>();
+const FIRST = new Map<string, MirrorModel | null>();
+
+function buildModelOf(ops: Op[], reps: number, hist: readonly MirrorModel[], opts: { g?: number }): MirrorModel | null {
   const history = hist as MirrorModel[];
   const r = history.length;
   const below = history[r - 1];
@@ -137,7 +155,7 @@ export function buildModel(ops: Op[], reps: number, hist: readonly (MirrorModel 
     }
   };
   const q0 = r - 1;
-  const spLen: number[][] = history.map((m) => Array.from(m.entries, (el) => spLenOf(m, el)));
+  const spLen: number[][] = history.map(spLensOf);
   for (let rep = 0; rep < reps && !fail; rep++) {
     for (const o of ops) {
       if (fail) break;
@@ -265,6 +283,13 @@ export function buildModel(ops: Op[], reps: number, hist: readonly (MirrorModel 
 }
 
 const BASES = new WeakMap<MirrorModel, string[]>();
+/** The space lengths of a model's entries (0 for a stitch), worked out once per model. */
+const SP_LENS = new WeakMap<MirrorModel, number[]>();
+function spLensOf(m: MirrorModel): number[] {
+  let v = SP_LENS.get(m);
+  if (!v) { v = Array.from(m.entries, (el) => spLenOf(m, el)); SP_LENS.set(m, v); }
+  return v;
+}
 const baseOf = (m: MirrorModel, el: number) => BASES.get(m)?.[el] ?? '?';
 function spLenOf(m: MirrorModel, el: number): number {
   const b = baseOf(m, el);
@@ -281,7 +306,7 @@ function centres(m: MirrorModel, history: MirrorModel[]): number[] | null {
   const { L, lab, mir, legs } = m;
   const p = L / m.g;
   const out: number[] = [];
-  for (let c = 0; c < p; c++) {
+  for (const c of labelCentres(lab, mir, p)) {
     let ok = true;
     const C = new Map<number, number>();
     for (let i = 0; i < L && ok; i++) {
@@ -310,6 +335,35 @@ function centres(m: MirrorModel, history: MirrorModel[]): number[] | null {
     if (ok) out.push(c);
   }
   return out;
+}
+
+/**
+ * The c in [0, p) with lab[c − i] = mir[i] for every i (mod L): the labels alone, the necessary part
+ * of the check in centres. With R[k] = lab[−k], that is mir = R turned by c, so the c are where mir
+ * occurs in R R (Knuth–Morris–Pratt, linear; trying every c was quadratic, and most of a plan's time
+ * on a large lacy round). The same centres, in the same (ascending) order.
+ */
+function labelCentres(lab: Int32Array, mir: Int32Array, p: number): number[] {
+  const L = lab.length;
+  const fail = new Int32Array(L);
+  for (let i = 1, k = 0; i < L; i++) {
+    while (k > 0 && mir[i] !== mir[k]) k = fail[k - 1];
+    if (mir[i] === mir[k]) k++;
+    fail[i] = k;
+  }
+  const out: number[] = [];
+  // text T[t] = R[t mod L] = lab[−t mod L], t < 2L − 1; a match starting at t means mir[i] = R[t + i] = lab[−t − i], c = −t
+  for (let t = 0, k = 0; t < 2 * L - 1; t++) {
+    const x = lab[mod(-t, L)];
+    while (k > 0 && x !== mir[k]) k = fail[k - 1];
+    if (x === mir[k]) k++;
+    if (k === L) {
+      const c = mod(-(t - L + 1), L);
+      if (c < p) out.push(c);
+      k = fail[k - 1];
+    }
+  }
+  return out.sort((x, y) => x - y);
 }
 
 /**

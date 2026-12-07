@@ -315,6 +315,14 @@ const widen: Motif = {
 
 /* ================================================================== picot-studded loops (Priscilla Fig. 3) */
 
+/** A candidate whose ops are built when first read (then kept). */
+class LazyCandidate {
+  #ops: Op[] | undefined;
+  constructor(readonly params: RoundParams, readonly cost: number, private readonly build: () => Op[]) {}
+  get ops(): Op[] { return (this.#ops ??= this.build()); }
+}
+const lazyOps = (c: { params: RoundParams; cost: number }, build: () => Op[]): Candidate => new LazyCandidate(c.params, c.cost, build) as unknown as Candidate;
+
 function picotBridge(k: number, a: number, mid: number, p: number): Op[] {
   const ops: Op[] = [];
   if (!mid) {
@@ -360,11 +368,19 @@ const picotloops: Motif = {
       // piece made 2.5 million candidates, a minute of the page's time)
       if ((ctx.engine ?? 0) >= 5 && !('picot' in fixed) && p !== 5) continue;
       const bridge = picotBridge(k, a, mid, p);
+      const lazy = (ctx.engine ?? 0) >= 5;
       for (const m of vals(fixed, 'per', counts).map(Number)) {
+        const params = lazy ? { ...g, per: m } : undefined;
         for (const r of anchorsFor(m)) {
-          const ops: Op[] = [];
-          for (const o of r.ops) { ops.push(o); if (o.k === 'into') ops.push(...bridge); }
-          out.push({ params: { ...g, per: m }, ops, cost: r.cost + 0.03 * Math.abs(k - 1) + (p === 5 ? 0 : 0.02) + (mid ? 0.05 : 0) });
+          const build = () => {
+            const ops: Op[] = [];
+            for (const o of r.ops) { ops.push(o); if (o.k === 'into') ops.push(...bridge); }
+            return ops;
+          };
+          const cost = r.cost + 0.03 * Math.abs(k - 1) + (p === 5 ? 0 : 0.02) + (mid ? 0.05 : 0);
+          // engine 5: the ops are written out only for the candidates the planner keeps (it predicts
+          // the cheapest few hundred), and the params are shared: the same candidates, a fraction of the memory
+          out.push(lazy ? lazyOps({ params: params!, cost }, build) : { params: { ...g, per: m }, ops: build(), cost });
         }
       }
     }

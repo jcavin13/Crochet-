@@ -258,12 +258,21 @@ def _build_view(gd: dict, piece_id: int) -> dict:
 
     converted: set[int] = set()
     dropped: set[int] = set()
+    restored: set[int] = set()   # picots joined at their middle chain
     for gid in gnodes:
         if not is_join_node(gid):
             continue
         n = nodes_g[gid]
         if P["role"] != "piece":
             converted.add(gid)
+            continue
+        # a picot joined at its middle chain (spec/project.md 4, `at picots`): the join slip stitch right
+        # after the picot is dropped and the picot gets its chain back (= core/project/pieces.ts)
+        prev = nodes_g[gid - 1] if gid - 1 >= 0 else None
+        if (n.get("joinAt") != "stitch" and prev is not None and prev["type"] == "picot"
+                and prev["round"] == n["round"] and gid - 1 >= P["firstNode"]):
+            dropped.add(gid)
+            restored.add(gid - 1)
             continue
         # the compiler records what the join slip stitch did (node.joinAt; core/project/pieces.ts)
         if n.get("joinAt"):
@@ -329,6 +338,8 @@ def _build_view(gd: dict, piece_id: int) -> dict:
         out.update(id=nid, round=n["round"] - r0, into=into)
         if out.get("tag") == "sewn":
             del out["tag"]
+        if gid in restored:
+            out["chains"] = (n.get("chains") or 3) + 1
         nodes.append(out)
     for gr in sorted(rebuilt):
         R = rounds_g[gr]
