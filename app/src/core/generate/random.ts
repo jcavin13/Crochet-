@@ -10,10 +10,10 @@
  * Deterministic: the same seed and constraints always give the same spec.
  */
 import { paramSetById, paramsFile, type ParamSet } from '../params';
-import { generateDoily, planDoily } from './generate';
+import { generateDoily, planDoily, plansMade } from './generate';
 import type { DoilySpec, Height, MotifId, RoundParams, RoundSpec, ShapeTarget } from './types';
 import { MOTIFS } from './motifs';
-import { composeZones } from './mandala/grammar';
+import { composeVintage, composeZones, type Growth } from './mandala/grammar';
 
 /** mulberry32: small, fast, good enough for design sampling. */
 export function prng(seed: number): () => number {
@@ -50,9 +50,16 @@ export interface RandomConstraints {
    * 4: the zone grammar of round ornament (mandala/grammar.ts): hub, petal rings, open and solid
    * zones alternating and graded, one count change by ×2 or ×1.5, an edge. Versions 1–3 unchanged.
    */
-  version?: 1 | 2 | 3 | 4;
+  version?: 1 | 2 | 3 | 4 | 5;
   /** Version 4: false = rotation only (leaning zones allowed); default drawn (mostly mirrored). */
   mirror?: boolean;
+  /**
+   * Version 5: the growth style. 'vintage' (docs/design_principles.md P1, P2): the count held, the
+   * chains lengthening, one late ×3 – ×6 re-cut onto a solid band before a fine net; 'double': the
+   * zone grammar of version 4 (one ×2 or ×1.5 step). Absent: drawn, vintage growth about two times in
+   * three. Version 5 designs use engine 5 (sc-heavy covering ratios) and odd orders 7, 11, 15 too.
+   */
+  growth?: Growth;
 }
 
 type W = Partial<Record<MotifId, number>>;
@@ -77,9 +84,11 @@ export const GRAMMAR: Record<MotifId, W> = {
   covered: {}, net: {}, wedges: {}, widen: {}, picotloops: {}, trefoil: {}, points: {}, gathered: {}, webarches: {}, pointmesh: {},
   leaves: {}, rose: {}, picotjoin: {}, spikes: {},
   picotarch: {}, fringe: {}, shellloop: {}, wheel: {}, chainmesh: {}, crab: {},
-  bumps: {}, raised: {}, ridges: {}, gradpoints: {}, startier: {},
+  bumps: {}, raised: {}, ridges: {}, gradpoints: {}, startier: {}, corners: {},
   // zone grammar: drawn only by the zone samplers (version 4 here, version 2 of the mandala sampler)
   hub: {}, petalring: {}, rays: {}, wings: {}, trellis: {}, chequer: {}, waveband: {}, stations: {}, tatring: {}, flames: {},
+  // corpus batch 7: drawn by no sampler yet
+  wedgestar: {}, gaps: {}, gapshells: {}, pairmesh: {}, pineapple: {}, exchange: {}, crownpoint: {},
 };
 
 /** Version 2 of the grammar: the round-two design elements, added to the version 1 weights. */
@@ -215,7 +224,49 @@ function sampleZones(rnd: () => number, c: RandomConstraints): DoilySpec {
   rounds.push(...edge);
   return {
     symmetry: n, rounds, seed: undefined, terms: c.terms ?? 'US', target: c.target ?? { shape: 'flat' },
-    style: { lacy, heights }, mirror, engine: 2,
+    style: { lacy, heights }, mirror, engine: 2,   // as on main: saved seeds keep their text; mirror tracking (engine 4) is only in the newer versions
+  };
+}
+
+/** Orders "let the seed choose" draws in version 5 (P16: odd orders as freely as even ones). */
+export const V5_ORDERS = [4, 5, 6, 7, 8, 8, 10, 11, 12, 15] as const;
+
+/**
+ * Version 5: vintage growth (drawn often) or the zone grammar's doubling, on engine 5. Vintage growth
+ * keeps the count of the centre through the body (blocks taken until the layer count is reached),
+ * then the late re-cut and its fine net, then the edge; dc is the tallest stitch.
+ */
+function sampleV5(rnd: () => number, c: RandomConstraints): DoilySpec {
+  const lacy = c.lacy ?? 0.6;
+  let n: number;
+  if (typeof c.symmetry === 'number') n = c.symmetry;
+  else {
+    const [lo, hi] = c.symmetry ?? [4, 16];
+    const common = V5_ORDERS.filter((x) => x >= lo && x <= hi);
+    n = common.length ? common[int(rnd, 0, common.length - 1)] : int(rnd, lo, hi);
+  }
+  const mirror = c.mirror ?? rnd() < 0.75;
+  const growth: Growth = c.growth ?? (rnd() < 0.65 ? 'vintage' : 'double');
+  const [rLo, rHi] = c.rounds ?? [6, 10];
+  const want = int(rnd, Math.max(4, rLo), Math.max(rLo, rHi)) + 2;
+  const rounds: RoundSpec[] = [];
+  if (growth === 'vintage') {
+    const heights = (c.heights?.length ? c.heights : (['sc', 'hdc', 'dc', 'tr'] as Height[])).filter((h) => h !== 'tr');
+    const { blocks, tail, edge } = composeVintage(rnd, { n, mirror, mode: 'doily', accent: false });
+    for (const b of blocks) { if (rounds.length + tail.length + edge.length >= want) break; rounds.push(...b); }
+    rounds.push(...tail, ...edge);
+    return {
+      symmetry: n, rounds, seed: undefined, terms: c.terms ?? 'US', target: c.target ?? { shape: 'flat' },
+      style: { lacy, heights: heights.length ? heights : ['sc', 'dc'] }, mirror, engine: 5,
+    };
+  }
+  const heights = c.heights?.length ? c.heights : (['sc', 'hdc', 'dc', 'tr'] as Height[]);
+  const { blocks, edge } = composeZones(rnd, { n, mirror, mode: 'doily', accent: false });
+  for (const b of blocks) { if (rounds.length + edge.length >= want) break; rounds.push(...b); }
+  rounds.push(...edge);
+  return {
+    symmetry: n, rounds, seed: undefined, terms: c.terms ?? 'US', target: c.target ?? { shape: 'flat' },
+    style: { lacy, heights }, mirror, engine: 5,
   };
 }
 
@@ -233,21 +284,56 @@ export function randomSpec(seed: number, constraints: RandomConstraints = {}, op
   const params = constraints.params ?? DEFAULT_PARAMS;
   const want = constraints.diameterCm;
   let best: { spec: DoilySpec; bad: number; miss: number } | null = null;
-  const v4 = constraints.version === 4;
-  for (let attempt = 0; attempt < (opts.raw ? 1 : v4 ? 6 : 24); attempt++) {
-    const spec = v4 ? sampleZones(rnd, constraints) : sampleOnce(rnd, constraints);
+  const v4 = constraints.version === 4, v5 = constraints.version === 5;
+  const start = plansMade();
+  // version 5: draws set aside unsearched (their first plan missed more than HOPELESS rounds)
+  const later: { spec: DoilySpec; q: number }[] = [];
+  for (let attempt = 0; attempt < (opts.raw ? 1 : v5 ? 4 : v4 ? 6 : 24); attempt++) {
+    // version 5: no further draw for size alone once a flat draw is in hand and this sample has cost SAMPLE_PLANS plans ("Surprise me" on a phone)
+    if (v5 && best && best.bad === 0 && plansMade() - start >= SAMPLE_PLANS) break;
+    const spec = v5 ? sampleV5(rnd, constraints) : v4 ? sampleZones(rnd, constraints) : sampleOnce(rnd, constraints);
     spec.seed = seed;
     if (opts.raw) return spec;
+    const misses = (pl: ReturnType<typeof planDoily>) => pl.planned.filter((p) => p.pred.cls !== (p.aim === 'cup' ? 'cup' : p.aim)).length;
+    // version 5: a draw whose first plan misses more than two rounds is judged by that plan (the
+    // search mends one or two misses; a full search of a hopeless draw only costs time)
+    const quick = v5 ? planDoily(spec, params, { backtrack: false }) : null;
+    if (quick && misses(quick) > HOPELESS) { later.push({ spec, q: misses(quick) }); if (!best) best = { spec, bad: misses(quick), miss: Infinity }; continue; }
     const plan = planDoily(spec, params);
-    const bad = plan.planned.filter((p) => p.pred.cls !== (p.aim === 'cup' ? 'cup' : p.aim)).length;
+    const bad = misses(plan);
     const last = plan.planned[plan.planned.length - 1];
     const cm = last ? (2 * last.pred.r) / 10 : 0;
     const miss = !want ? 0 : cm < want[0] ? want[0] - cm : cm > want[1] ? cm - want[1] : 0;
     if (!best || bad < best.bad || (bad === best.bad && miss < best.miss)) best = { spec, bad, miss };
     if (bad === 0 && miss === 0) break;
   }
+  // flatness first: when no searched draw came out flat, search the set-aside ones too (fewest first
+  // misses first) until one does
+  if (best && best.bad > 0) {
+    for (const { spec } of later.sort((a, b) => a.q - b.q)) {
+      if (plansMade() - start >= RESCUE_PLANS) break;
+      const plan = planDoily(spec, params);
+      const bad = plan.planned.filter((p) => p.pred.cls !== (p.aim === 'cup' ? 'cup' : p.aim)).length;
+      const last = plan.planned[plan.planned.length - 1];
+      const cm = last ? (2 * last.pred.r) / 10 : 0;
+      const miss = !want ? 0 : cm < want[0] ? want[0] - cm : cm > want[1] ? cm - want[1] : 0;
+      if (bad < best.bad || (bad === best.bad && miss < best.miss)) best = { spec, bad, miss };
+      if (bad === 0) break;
+    }
+  }
   return best!.spec;
 }
+
+/** Version 5 (and mandala version 3): misses in a draw's first plan beyond which it is not searched. */
+export const HOPELESS = 2;
+/** Version 5 (and mandala version 3): the plans one sample may cost before it stops drawing. */
+export const SAMPLE_PLANS = 30;
+/**
+ * The rescue of set-aside draws stops once the sample has cost this many plans: when every draw is
+ * unflat the best of them is kept rather than every one searched in full (mandala v3 seed 32 took
+ * 151 s before the bound).
+ */
+export const RESCUE_PLANS = 3 * SAMPLE_PLANS;
 
 /** Convenience: sample and generate in one go. */
 export function surprise(seed: number, constraints: RandomConstraints, params: ParamSet) {

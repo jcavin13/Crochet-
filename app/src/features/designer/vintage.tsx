@@ -8,6 +8,7 @@ import { Badge, Card, Toggle, toast } from '@/ui';
 import { loadCatalogue } from '@/core/mine/load';
 import type { Catalogue, CatPattern } from '@/core/mine/catalogue';
 import { MOTIFS, type MotifId, type RoundParams } from '@/core/generate';
+import { VINTAGE_PRIORS_LATEST, vintagePriorTable } from '@/core/generate/vintage/priors';
 import { builtinById } from '@/app/builtins';
 import { compilePattern } from '@/app/coreApi';
 import { ChartView } from '@/features/chart/ChartView';
@@ -89,11 +90,13 @@ export function AfterSource({ cat, slug, made }: { cat: Catalogue | null; slug: 
 
 export function VintageRandom({ cat, state, patch }: { cat: Catalogue | null; state: DesignerState; patch: (p: Partial<DesignerState['random']>) => void }) {
   const r = state.random;
-  const books = Object.keys(cat?.priors.books ?? {});
+  // the weights this page samples from are pinned per version, and so is the list of books
+  const table = vintagePriorTable(r.vintageVersion);
+  const books = cat ? Object.keys(table.books) : [];
   const like = r.like ? cat?.patterns.find((p) => p.slug === r.like) : undefined;
   return (
     <div className="dz-vintage stack">
-      <Toggle label="Vintage style (learned from the 1847–1915 pieces)" checked={!!r.vintage || !!r.like} onChange={(v) => patch({ vintage: v, like: v ? r.like : undefined })} />
+      <Toggle label="Vintage style (learned from the 1847–1915 pieces)" checked={!!r.vintage || !!r.like} onChange={(v) => patch({ vintage: v, like: v ? r.like : undefined, ...(v && !r.vintage && !r.like ? { vintageVersion: VINTAGE_PRIORS_LATEST } : {}) })} />
       {(r.vintage || r.like) && (
         <>
           {like ? (
@@ -103,12 +106,12 @@ export function VintageRandom({ cat, state, patch }: { cat: Catalogue | null; st
               <span className="small muted">Learn from</span>
               {['', ...books].map((b) => (
                 <button key={b || 'all'} type="button" className="dz-toggle" aria-pressed={(r.book ?? '') === b} onClick={() => patch({ book: b || undefined })}>
-                  {b ? `${shortBook(b)} (${cat!.priors.books[b].pieces})` : `all books (${cat?.priors.all.pieces ?? 0})`}
+                  {b ? `${shortBook(b)} (${table.books[b].pieces})` : `all books (${table.all.pieces})`}
                 </button>
               ))}
             </div>
           )}
-          <p className="small muted">Openings, the order of the layers, endings, symmetry and the character of each layer come from counts over {cat?.priors.all.pieces ?? '…'} reconstructed vintage pieces — a small sample, so read it as "in the manner of", not a rule.</p>
+          <p className="small muted">Openings, the order of the layers, endings, symmetry and the character of each layer come from counts over {table.all.pieces} reconstructed vintage pieces — a small sample, so read it as "in the manner of", not a rule.</p>
         </>
       )}
     </div>
@@ -131,7 +134,7 @@ export function useVintageEntry(cat: Catalogue | null, apply: (change: { state?:
       const piece = cat!.patterns.find((x) => x.slug === after);
       if (piece?.recon) apply({ state: { mode: 'guided', symmetry: piece.recon.spec.symmetry, presetId: AFTER + after, title: piece.recon.spec.title ?? '', engine: piece.recon.spec.engine }, layers: piece.recon.spec.rounds as Layer[], message: `Rebuilt ${piece.short.split(':')[0]} from the designer's layers — a reconstruction, not the original.` });
     } else if (like) {
-      apply({ state: { mode: 'random', random: { seed: Math.floor(Math.random() * 100000), roundsMin: 5, roundsMax: 12, maxCm: 0, anySymmetry: false, vintage: true, like } }, message: 'More like this: the piece\'s layers with new numbers and symmetry. Tap Surprise me for another.' });
+      apply({ state: { mode: 'random', random: { seed: Math.floor(Math.random() * 100000), roundsMin: 5, roundsMax: 12, maxCm: 0, anySymmetry: false, vintage: true, like, vintageVersion: VINTAGE_PRIORS_LATEST } }, message: 'More like this: the piece\'s layers with new numbers and symmetry. Tap Surprise me for another.' });
     } else if (vin) {
       const seed = Number(params.get('seed'));
       apply({ state: { mode: 'random', random: { seed: Number.isFinite(seed) && seed > 0 ? seed : Math.floor(Math.random() * 100000), roundsMin: 5, roundsMax: 12, maxCm: 0, anySymmetry: false, vintage: true } } });
@@ -155,7 +158,7 @@ export function creditLine(id: MotifId) {
   if (!c) return null;
   return (
     <p className="dz-credit small">
-      After <em>{c.book}</em>, {c.year}, {c.piece} ({c.rounds}) — <Link to={`/vintage/${c.slug}`}>see the transcription</Link>
+      After <em>{c.book}</em>, {c.year}, {c.piece} ({c.rounds}){c.slug ? <> — <Link to={`/vintage/${c.slug}`}>see the transcription</Link></> : null}
       {c.also?.length ? <> · also in {c.also.length} more vintage piece{c.also.length > 1 ? 's' : ''}</> : null}
     </p>
   );

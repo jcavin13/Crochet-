@@ -7,7 +7,7 @@ import {
   Button, ConfirmDialog, Dialog, EmptyState, Icon, Menu, SegmentedControl, buttonClass, toast,
 } from '@/ui';
 import {
-  buildSteps, jumpToNode, jumpToRound, newProgress, next as nextStep, patternAst, patternHash, positionOf,
+  buildSteps, colorStepAt, jumpToNode, jumpToRound, migrateProgress, newProgress, next as nextStep, patternAst, patternHash, positionOf,
   positionText, prev as prevStep, reconcile, reset as resetProgress, roundExpectation, setGranularity, setNote,
   stepAt, undo as undoProgress, type CounterProgress, type Granularity, type Step, type StepList,
 } from '@/core/counter';
@@ -131,6 +131,9 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
   useEffect(() => {
     if (!hydrated) return;
     if (!saved) { setSaved(newProgress(id, pattern, Date.now(), P.granularity)); return; }
+    // a record saved before colour steps (v1, issue M13): read as v2 and written back only once read;
+    // one that cannot be read starts afresh
+    if (saved.v !== 2) { setSaved(migrateProgress(saved) ?? newProgress(id, pattern, Date.now(), P.granularity)); return; }
     if (saved.textHash !== hash || saved.nodeCount !== N || saved.nodeIndex > N) {
       const r = reconcile(saved, pattern, Date.now());
       setSaved(r.progress);
@@ -138,7 +141,7 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
     }
   }, [hydrated, saved, hash, N]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const p = saved && saved.textHash === hash && saved.nodeCount === N ? saved : null;
+  const p = saved && saved.v === 2 && saved.textHash === hash && saved.nodeCount === N ? saved : null;
   const granularity = p?.granularity ?? P.granularity;
   const list: StepList = useMemo(() => buildSteps(pattern, { granularity, terms, ast }), [pattern, granularity, terms, ast]);
   const nodeIndex = p?.nodeIndex ?? 0;
@@ -276,7 +279,10 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
   const hexOf = (k?: string) => palette.find((e) => e.key === k)?.hex ?? YARN_FALLBACK;
   const nameOf = (k?: string) => { const e = palette.find((x) => x.key === k); return e && e.name !== k ? `${k} ${e.name}` : k ?? ''; };
   const curColor = step?.color;
-  const change = checkpoint === null ? step?.colorChange : undefined;
+  // a change of yarn at the start of a step is a step of its own (v2, issue M13), confirmed with a
+  // tap; one inside a step (a round step) stays a note on that step, and a confirmed one is not repeated
+  const colorStep = checkpoint === null && p ? colorStepAt(p, list) : undefined;
+  const change = checkpoint === null && !colorStep && step?.colorChange && (step.colorChange.at > step.first || step.colorChange.at === 0) ? step.colorChange : undefined;
   // a round that opens with a banner (a round of reverse sc, notation.md 3.14): shown on the
   // end-of-round check before it and on the round's first step
   const curInfo = step ? list.rounds[step.round] : undefined;
@@ -394,8 +400,8 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
           {...tap}
           role="button"
           tabIndex={0}
-          aria-label={checkpoint !== null ? 'Continue to the next round' : 'Done — next instruction'}
-          data-state={finished ? 'finished' : checkpoint !== null ? 'checkpoint' : 'step'}
+          aria-label={checkpoint !== null ? 'Continue to the next round' : colorStep ? `Changed to ${colorStep.key} — next instruction` : 'Done — next instruction'}
+          data-state={finished ? 'finished' : checkpoint !== null ? 'checkpoint' : colorStep ? 'colour' : 'step'}
         >
           {finished ? (
             <div className="ctr-done">
@@ -417,6 +423,17 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
               {p?.notes[checkpoint + 1] && <p className="ctr-check__note">Note for {graph.rounds[checkpoint + 1].label}: {p.notes[checkpoint + 1]}</p>}
               <p className="ctr-hint">Tap to start {graph.rounds[checkpoint + 1] ? rl(checkpoint + 1) : 'the next round'}</p>
             </div>
+          ) : colorStep ? (
+            <>
+              <p className="ctr-prev" aria-hidden="true">{prevS ? (prevS.round !== step?.round ? `${rl(prevS.round)}: ${prevS.text}` : prevS.text) : ' '}</p>
+              <div className="ctr-now ctr-colourstep">
+                <i className="ctr-colourstep__swatch" style={{ background: colorStep.hex ?? YARN_FALLBACK }} aria-hidden="true" />
+                <p className={`ctr-now__text ${sizeClass(`Change to ${colorStep.key}`)}`} aria-live="polite">Change to {colorStep.key}{colorStep.name !== colorStep.key ? ` (${colorStep.name})` : ''}</p>
+              </div>
+              <p className="ctr-now__meta"><span>Finish the last stitch with the new yarn, or join it here</span></p>
+              <p className="ctr-next" aria-hidden="true"><span className="ctr-next__k">then</span> {step ? step.text : 'finish'}</p>
+              <p className="ctr-hint">Tap when the yarn is changed · swipe → back</p>
+            </>
           ) : (
             <>
               <p className="ctr-prev" aria-hidden="true">{prevS ? (prevS.round !== step?.round ? `${rl(prevS.round)}: ${prevS.text}` : prevS.text) : ' '}</p>
@@ -440,7 +457,7 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
                 {step?.into && granularity !== 'round' && <span>into {step.into}</span>}
                 {inStepDone > 0 && step && <span className="ctr-partial">{inStepDone} of {step.last - step.first + 1} done</span>}
               </p>
-              <p className="ctr-next" aria-hidden="true"><span className="ctr-next__k">then</span> {nextS ? `${nextLabel}${nextS.colorChange ? `${nextS.colorChange.text}, ` : ''}${nextS.text}` : 'finish'}</p>
+              <p className="ctr-next" aria-hidden="true"><span className="ctr-next__k">then</span> {nextS ? `${nextLabel}${nextS.colorChange && nextS.colorChange.at === nextS.first ? `${nextS.colorChange.text[0].toUpperCase()}${nextS.colorChange.text.slice(1)}` : `${nextS.colorChange ? `${nextS.colorChange.text}, ` : ''}${nextS.text}`}` : 'finish'}</p>
               <p className="ctr-hint">Tap anywhere · swipe ← next · swipe → back</p>
             </>
           )}

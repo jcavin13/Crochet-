@@ -26,10 +26,10 @@ import { RedoIcon, UndoIcon } from '../icons';
 import { useDesignYarn } from '../yarn';
 import { resolveUnlocked, type Mode } from '../state';
 import {
-  MANDALA_ORDERS, MANDALA_USUAL, ZONE_ORDERS, computeMandala, layersSpec, mandalaParams, surpriseSpec, toMandalaLayers, type MandalaLayer, type MandalaState,
+  MANDALA_ORDERS, MANDALA_USUAL, V3_ZONE_ORDERS, ZONE_ORDERS, computeMandala, surpriseConstraints, layersSpec, mandalaParams, surpriseSpec, toMandalaLayers, type MandalaLayer, type MandalaState,
 } from './state';
 import { MANDALA_RECIPES } from '@/core/generate/mandala/recipes';
-import { MirrorToggle, OrderPicker } from '../ZoneControls';
+import { GrowthPicker, MirrorToggle, OrderPicker } from '../ZoneControls';
 import { ColorStrip, RingPreview, type RingRound } from './RingPreview';
 import { PaletteEditor, PlanPicker, SwatchPicker } from './Colours';
 import './mandala.css';
@@ -112,7 +112,7 @@ export default function MandalaDesigner({ state, setState, kindSwitch }: { state
   const deferred = useDeferredValue(state);
   const params = useMemo(() => mandalaParams(deferred), [deferred.paramsId]); // eslint-disable-line react-hooks/exhaustive-deps
   // the surprise draw depends only on the seed, the size, the yarn and the symmetry
-  const surpriseKey = JSON.stringify([deferred.seed, deferred.anySymmetry ? 0 : deferred.symmetry, deferred.targetCm, deferred.paramsId, deferred.target, deferred.terms, deferred.surprise, deferred.surprise === 2 ? deferred.mirror : 0]);
+  const surpriseKey = JSON.stringify([deferred.seed, deferred.anySymmetry ? 0 : deferred.symmetry, deferred.targetCm, deferred.paramsId, deferred.target, deferred.terms, deferred.surprise, (deferred.surprise ?? 1) >= 2 ? deferred.mirror : 0, deferred.surprise === 3 ? deferred.growth ?? "" : ""]);
   const drawn = useMemo(() => (deferred.mode === 'random' ? surpriseSpec(deferred) : null), [surpriseKey, deferred.mode]); // eslint-disable-line react-hooks/exhaustive-deps
   const spec: MandalaSpec = useMemo(() => (drawn
     ? { ...drawn, palette: deferred.palette, colorPlan: deferred.colorPlan, title: deferred.title || undefined, terms: deferred.terms }
@@ -419,13 +419,11 @@ function SurpriseCard({ state, patch, result, params, toGuided }: {
   params: ReturnType<typeof mandalaParams>; toGuided: () => void;
 }) {
   const seeds = Array.from({ length: 6 }, (_, i) => state.seed + i + 1);
-  const v2 = state.surprise === 2;
-  const key = JSON.stringify([seeds, state.anySymmetry ? 0 : state.symmetry, state.targetCm, state.paramsId, state.palette, state.colorPlan, state.surprise, v2 ? state.mirror : 0]);
+  const v2 = (state.surprise ?? 1) >= 2;
+  const v3 = state.surprise === 3;
+  const key = JSON.stringify([seeds, state.anySymmetry ? 0 : state.symmetry, state.targetCm, state.paramsId, state.palette, state.colorPlan, state.surprise, v2 ? state.mirror : 0, v3 ? state.growth ?? '' : '']);
   const thumbs = useRingThumbs(key, () => seeds.map((seed) => {
-    const spec = randomMandala(seed, {
-      symmetry: state.anySymmetry ? (v2 ? ZONE_ORDERS : MANDALA_ORDERS) : state.symmetry, sizeCm: state.targetCm || 30, params, colorPlan: state.colorPlan,
-      ...(v2 ? { version: 2 as const, ...(state.mirror !== undefined ? { mirror: state.mirror } : {}) } : {}),
-    }, { raw: true });
+    const spec = randomMandala(seed, { ...surpriseConstraints(state), sizeCm: state.targetCm || 30, params, colorPlan: state.colorPlan }, { raw: true });
     return { id: String(seed), spec: { ...spec, palette: state.palette, colorPlan: state.colorPlan } };
   }), params, true);
   return (
@@ -435,9 +433,10 @@ function SurpriseCard({ state, patch, result, params, toGuided }: {
         <Input id="mz-seed" inputMode="numeric" value={String(state.seed)} onChange={(e) => { const v = parseInt(e.target.value.replace(/\D/g, ''), 10); patch({ seed: Number.isFinite(v) ? v : 0 }); }} />
         <Button variant="primary" icon="sparkle" onClick={() => patch({ seed: Math.floor(Math.random() * 1_000_000) })}>Surprise me</Button>
       </div>
-      <SegmentedControl<'2' | '1'> label="Grammar" value={v2 ? '2' : '1'} onChange={(g) => patch({ surprise: g === '2' ? 2 : 1 })}
-        options={[{ value: '2', label: 'Zones' }, { value: '1', label: 'Bands (earlier)' }]} />
-      <Toggle label={`Let the seed choose the symmetry (${(v2 ? ZONE_ORDERS : MANDALA_ORDERS).join(', ').replace(/, (\d+)$/, ' or $1')})`} checked={state.anySymmetry} onChange={(v) => patch({ anySymmetry: v })} />
+      <SegmentedControl<'3' | '2' | '1'> label="Grammar" value={v3 ? '3' : v2 ? '2' : '1'} onChange={(g) => patch({ surprise: g === '3' ? 3 : g === '2' ? 2 : 1 })}
+        options={[{ value: '3', label: 'Zones' }, { value: '2', label: 'Zones (earlier)' }, { value: '1', label: 'Bands (earlier)' }]} />
+      {v3 && <GrowthPicker value={state.growth} onChange={(growth) => patch({ growth })} />}
+      <Toggle label={`Let the seed choose the symmetry (${(v3 ? V3_ZONE_ORDERS : v2 ? ZONE_ORDERS : MANDALA_ORDERS).join(', ').replace(/, (\d+)$/, ' or $1')})`} checked={state.anySymmetry} onChange={(v) => patch({ anySymmetry: v })} />
       <p className="small muted mz-p">{v2
         ? 'Zones after traditional round ornament: a hub → one or two petal rings → open and solid zones alternating (rays, wedges, trellis; plain, patterned and station bands), the open ones graded finer outward, the repeats rising once by ×2 or ×1.5 → an edge. One colour with the accent on one band or the hub, unless you pick a colour plan.'
         : 'Centre → textured bands between plain or ridge rounds → a petal or shell band → ribs or clusters → edging, with as many bands as the target size needs; never two heavy textures side by side.'}</p>

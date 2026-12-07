@@ -10,9 +10,10 @@
  */
 import type { Entry, Height, Item, Op, ParamValue, RoundParams } from '../types';
 import {
-  P, allowedHeights, anchorOps, bandOps, grid, num, range, spaceSlots, spread, st, stitchCount,
+  P, allowedHeights, anchorAll, anchorOps, bandOps, grid, num, range, spaceSlots, spread, st, stitchCount,
   type Candidate, type Motif, type MotifCtx,
 } from '../motifkit';
+import { sectorEntries } from '../emit';
 
 const fmtCh = (v: ParamValue) => `ch ${v}`;
 const yesNo = (yes: string, no: string) => (v: ParamValue) => (num(v) ? yes : no);
@@ -104,12 +105,21 @@ const covered: Motif = {
             for (const anchor of vals(fixed, 'anchor', [0, 1]).map(Number)) {
               for (const q of vals(fixed, 'fill', range(Math.max(2, Math.ceil(L / 2)), L + 7)).map(Number)) {
                 if (form === 'fan' && q - 2 * e < 1) continue;
+                // engine 5: a loop is not covered with fewer than 1.2 stitches a chain — one sc a chain
+                // was "flat" to the planner's circle rule but blocks only with the cover stretched
+                // 13 – 18 % (doily v5 seeds 15, 20, 40: firm pinning); the corpus median is 1.4 (P4). Doily
+                // (thread lace) only: in a mandala the floor cost flat rounds (seeds 40, 48)
+                if ((ctx.engine ?? 0) >= 5 && !ctx.mandala && form === 'solid' && !('fill' in fixed) && q + anchor < Math.round(1.2 * L)) continue;
                 const cover: Item[] = form === 'fan' ? [st(P('sc'), e), st(P(h), q - 2 * e), st(P('sc'), e)] : [st(P(h), q)];
                 const ops = bandOps(ctx.prev, () => (anchor ? [st(P(h === 'dc' && form === 'fan' ? 'sc' : h))] : 'skip'), () => cover);
-                // the corpus covers a ch-L loop with about L + 4 sc (Beeton) — preferred among flat choices
+                // the corpus covers a ch-L loop with about L + 4 sc (Beeton) — preferred among flat choices;
+                // engine 5: the measured medians of the whole corpus (P4), round(1.4 L) sc over a loop and
+                // round(1.3 L) stitches in a fan, and a stronger lean to sc (P5)
+                const v5 = (ctx.engine ?? 0) >= 5;
+                const aim = v5 ? Math.round((form === 'fan' ? 1.3 : 1.4) * L) : L + 4;
                 out.push({
                   params: { st: h, form, ...(form === 'fan' ? { ends: e } : {}), anchor, fill: q }, ops,
-                  cost: 0.03 * Math.abs(q + anchor - (L + 4)) + (h === 'sc' ? 0 : 0.05) + (form === 'fan' ? 0.08 : 0),
+                  cost: 0.03 * Math.abs(q + anchor - aim) + (h === 'sc' ? 0 : v5 ? 0.12 : 0.05) + (form === 'fan' ? 0.08 : 0),
                 });
               }
             }
@@ -306,6 +316,37 @@ const widen: Motif = {
 
 /* ================================================================== picot-studded loops (Priscilla Fig. 3) */
 
+/** A candidate whose ops are built when first read (then kept). */
+/**
+ * A candidate whose ops are written out when first read (then kept), with its entries given. The
+ * planner reads the ops of the few candidates it models or keeps; the entries of all. Not to be
+ * spread into a new object (`ops` is a getter): no wrapper takes picot-loop candidates.
+ */
+class LazyCandidate {
+  #ops: Op[] | undefined;
+  constructor(readonly params: RoundParams, readonly cost: number, private readonly anchors: Op[], private readonly bridge: Op[], readonly sector: Entry[]) {}
+  get ops(): Op[] { return (this.#ops ??= withBridge(this.anchors, this.bridge)); }
+}
+/** The anchor ops with the bridge after each anchor stitch. */
+function withBridge(anchors: Op[], bridge: Op[]): Op[] {
+  const ops: Op[] = [];
+  for (const o of anchors) { ops.push(o); if (o.k === 'into') ops.push(...bridge); }
+  return ops;
+}
+
+/**
+ * What `sectorEntries` reads of ops: skips leave no entry, work into a place only its items, a picot
+ * only interrupts a chain run (its size does not count).
+ */
+const entrySig = (ops: Op[]) => ops.map((o) => (o.k === 'skipSt' || o.k === 'skipSp' ? '' : o.k === 'picot' ? 'p' : o.k === 'into' ? `i${JSON.stringify(o.items)}` : JSON.stringify(o))).join(';');
+
+/**
+ * Picot-loop candidates by what they read (the round below, the fixed params, the engine): the
+ * planner asks for the same edge over the same round many times (every plan of a draw, every
+ * lookahead), and the candidates are never changed once made. Bounded.
+ */
+const PICOTLOOPS = new Map<string, Candidate[]>();
+
 function picotBridge(k: number, a: number, mid: number, p: number): Op[] {
   const ops: Op[] = [];
   if (!mid) {
@@ -332,20 +373,45 @@ const picotloops: Motif = {
   ],
   credit: { book: 'The Priscilla Crochet Book: Centrepieces and Doilies', year: 1915, piece: 'Irish Crochet Doily, Fig. 3', slug: 'vintage-priscilla-irish-doily-16', rounds: 'Rnds 6 and 13' },
   candidates(ctx, fixed) {
+    const key = `${ctx.engine ?? 0}|${JSON.stringify(fixed)}|${JSON.stringify(ctx.prev)}`;
+    const known = PICOTLOOPS.get(key);
+    if (known) return known;
+    if (PICOTLOOPS.size >= 64) PICOTLOOPS.clear();
     const out: Candidate[] = [];
+    PICOTLOOPS.set(key, out);
     const counts = ctx.prev.kind === 'solid'
       ? anchorRange(stitchCount(ctx.prev.entries), 8)
       : [loopsOf(ctx.prev.entries).length];
+    // the anchor arrangements depend only on the count: worked out once, not once per bridge (the same
+    // candidates in the same order; the edge of a large piece had 600 bridges × every count)
+    const arrangements = new Map<number, { ops: Op[]; cost: number; sig: string }[]>();
+    const anchorsFor = (m: number) => {
+      let r = arrangements.get(m);
+      if (!r) { r = anchorAll(ctx.prev, { m, group: () => [st(P('sc'))], chain: 0, maxSkip: 8 }).map((x) => ({ ...x, sig: entrySig(x.ops) })); arrangements.set(m, r); }
+      return r;
+    };
+    // the entries of a candidate follow from its bridge and what its arrangement leaves (not where it
+    // skips): worked out once per pair and shared, where every candidate's own took most of a plan
+    const sectors = new Map<string, Entry[]>();
     for (const g of grid(this.params, fixed, ['picots', 'ch', 'mid', 'picot'])) {
       const k = num(g.picots), a = num(g.ch), mid = num(g.mid), p = num(g.picot);
       if (mid && (k < 2 || mid <= a)) continue;
+      // engine 5: the picot is ch 5 unless asked (the others only cost more, and the edge of a large
+      // piece made 2.5 million candidates, a minute of the page's time)
+      if ((ctx.engine ?? 0) >= 5 && !('picot' in fixed) && p !== 5) continue;
       const bridge = picotBridge(k, a, mid, p);
+      const bkey = entrySig(bridge);
       for (const m of vals(fixed, 'per', counts).map(Number)) {
-        const r = anchorOps(ctx.prev, { m, group: () => [st(P('sc'))], chain: 0, maxSkip: 8 });
-        if (!r) continue;
-        const ops: Op[] = [];
-        for (const o of r.ops) { ops.push(o); if (o.k === 'into') ops.push(...bridge); }
-        out.push({ params: { ...g, per: m }, ops, cost: r.cost + 0.03 * Math.abs(k - 1) + (p === 5 ? 0 : 0.02) + (mid ? 0.05 : 0) });
+        const params = { ...g, per: m };
+        for (const r of anchorsFor(m)) {
+          const cost = r.cost + 0.03 * Math.abs(k - 1) + (p === 5 ? 0 : 0.02) + (mid ? 0.05 : 0);
+          const sk = `${bkey}|${r.sig}`;
+          let sector = sectors.get(sk);
+          if (!sector) { sector = sectorEntries(withBridge(r.ops, bridge)); sectors.set(sk, sector); }
+          // the ops are written out only for the candidates the planner models or keeps, and the
+          // params and entries are shared: the same candidates, a fraction of the memory and time
+          out.push(new LazyCandidate(params, cost, r.ops, bridge, sector) as unknown as Candidate);
+        }
       }
     }
     return out;
@@ -497,8 +563,7 @@ const webarches: Motif = {
         for (const L of vals(fixed, 'ch', range(3, 9)).map(Number)) {
           const counts = ctx.prev.kind === 'solid' ? anchorRange(stitchCount(ctx.prev.entries), 4) : [loopsOf(ctx.prev.entries).length];
           for (const m of vals(fixed, 'per', counts).map(Number)) {
-            const r = anchorOps(ctx.prev, { m, group: () => [st(P(h))], chain: L, maxSkip: 4 });
-            if (r) out.push({ params: { st: h, ch: L, per: m }, ops: r.ops, cost: r.cost + 0.02 * Math.abs(L - 6) + (h === 'dc' ? 0 : 0.03) });
+            for (const r of anchorAll(ctx.prev, { m, group: () => [st(P(h))], chain: L, maxSkip: 4 })) out.push({ params: { st: h, ch: L, per: m }, ops: r.ops, cost: r.cost + 0.02 * Math.abs(L - 6) + (h === 'dc' ? 0 : 0.03) });
           }
         }
       }
@@ -508,8 +573,7 @@ const webarches: Motif = {
     for (const g of grid(this.params, fixed, ['fill', 'picot', 'bar'])) {
       const n = num(g.fill);
       const items: Item[] = [st(P('sc'), n), { k: 'picot', n: num(g.picot) }, st(P('sc'), n)];
-      const r = anchorOps(ctx.prev, { m, group: () => items, chain: num(g.bar) });
-      if (r) out.push({ params: g, ops: r.ops, cost: r.cost + 0.02 * Math.abs(num(g.bar) - 4) + (num(g.picot) === 3 ? 0 : 0.02) });
+      for (const r of anchorAll(ctx.prev, { m, group: () => items, chain: num(g.bar) })) out.push({ params: g, ops: r.ops, cost: r.cost + 0.02 * Math.abs(num(g.bar) - 4) + (num(g.picot) === 3 ? 0 : 0.02) });
     }
     return out;
   },

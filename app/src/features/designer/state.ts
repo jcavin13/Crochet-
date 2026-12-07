@@ -1,12 +1,13 @@
 // Designer page state (persisted with usePersistentState), migrations, and how it becomes a spec.
 import {
   generateDoily, randomSpec, PRESETS, MIN_SYMMETRY, MAX_SYMMETRY,
-  type DoilySpec, type GenerateResult, type Height, type RoundSpec, type ShapeTarget,
+  type DoilySpec, type Engine, type GenerateResult, type Height, type RoundSpec, type ShapeTarget,
 } from '@/core/generate';
 import { SNOWFLAKE_PRESETS, type SnowflakeSpec } from '@/core/generate/snowflake';
 import { paramSetById, paramsFile, type ParamSet } from '@/core/params';
 import { moreLike, vintageSpec } from '@/core/mine/vintage';
 import type { Catalogue } from '@/core/mine/catalogue';
+import { vintagePriors } from '@/core/generate/vintage/priors';
 
 export type Mode = 'guided' | 'random' | 'presets';
 export type Kind = 'doily' | 'snowflake' | 'mandala';
@@ -31,7 +32,17 @@ export interface RandomSettings {
    * pages start on 3 (round three's elements); version 4 is the zone grammar of round ornament
    * (new pages start on it; "Surprise me" moves a page to it).
    */
-  version?: 1 | 2 | 3 | 4;
+  version?: 1 | 2 | 3 | 4 | 5;
+  /**
+   * Version 5: the growth style ('vintage': the count held, one late ×3 – ×6 re-cut; 'double': one
+   * ×2 or ×1.5 step). Absent: the seed chooses (vintage growth about two times in three).
+   */
+  growth?: 'double' | 'vintage';
+  /**
+   * Version of the pinned vintage weights (core/generate/vintage/priors.ts). Saves without one sample
+   * from version 1, the weights before the catalogue was regenerated, so their seeds keep their design.
+   */
+  vintageVersion?: 1 | 2 | 3;
 }
 
 /** A layer of the stack: a round spec plus UI flags. */
@@ -65,7 +76,7 @@ export interface DesignerState {
    * DoilySpec.engine: 2 on designs started from a recipe or a zone-grammar draw (generator fixes
    * opted into); absent on saves and presets from before it, which stay exactly as they were.
    */
-  engine?: 2;
+  engine?: Engine;
 }
 
 /** The first version (before layers, locks, kinds and the size target). */
@@ -85,7 +96,7 @@ export const initialState: DesignerState = {
   terms: 'US',
   paramsId: 'thread-10_1.5mm',
   title: '',
-  random: { seed: 2026, roundsMin: 7, roundsMax: 10, maxCm: 0, anySymmetry: false, version: 4 },
+  random: { seed: 2026, roundsMin: 7, roundsMax: 10, maxCm: 0, anySymmetry: false, version: 5 },
   presetId: classic.id,
   targetCm: 0,
 };
@@ -121,7 +132,7 @@ export function migrateState(saved: unknown): DesignerState {
     // v1 had only "largest diameter" in the random settings: carry it over as the size target
     targetCm: s.v === 2 ? num(s.targetCm, 0) : num(random.maxCm, 0),
     ...(typeof s.mirror === 'boolean' ? { mirror: s.mirror } : {}),
-    ...(s.engine === 2 ? { engine: 2 as const } : {}),
+    ...(s.engine === 2 || s.engine === 3 || s.engine === 4 || s.engine === 5 ? { engine: s.engine } : {}),
   };
   return out;
 }
@@ -136,9 +147,12 @@ export function paramsOf(state: Pick<DesignerState, 'paramsId'>): ParamSet {
 export const layerSpecs = (rounds: Layer[]): RoundSpec[] => rounds.map(({ locked: _l, ...r }) => r);
 
 /** The spec the page is showing (random mode samples it from the seed). */
-/** The vintage priors to sample from: one book's, or every book's. */
-export function priorsOf(cat: Catalogue, book?: string) {
-  return (book && cat.priors.books[book]) || cat.priors.all;
+/**
+ * The vintage priors to sample from: one book's, or every book's, from the weights pinned for the
+ * page's version (not the live catalogue, so regenerating it changes no saved seed).
+ */
+export function priorsOf(r: Pick<RandomSettings, 'book' | 'vintageVersion'>) {
+  return vintagePriors(r.vintageVersion, r.book);
 }
 
 export function specOf(state: DesignerState, cat?: Catalogue | null): DoilySpec {
@@ -150,13 +164,13 @@ export function specOf(state: DesignerState, cat?: Catalogue | null): DoilySpec 
       const params = paramsOf(state);
       const base = r.like ? cat.patterns.find((p) => p.slug === r.like)?.recon?.spec : undefined;
       const spec = base
-        ? moreLike(base, r.seed, priorsOf(cat, r.book), { params })
-        : vintageSpec(r.seed, priorsOf(cat, r.book), { params, rounds: [lo, hi], terms: state.terms });
+        ? moreLike(base, r.seed, priorsOf(r), { params })
+        : vintageSpec(r.seed, priorsOf(r), { params, rounds: [lo, hi], terms: state.terms });
       return { ...spec, terms: state.terms, style, title: state.title || spec.title };
     }
     const maxCm = state.targetCm || r.maxCm;
     const spec = randomSpec(r.seed, {
-      symmetry: r.anySymmetry ? (r.version === 4 ? [4, 16] : [5, 16]) : clampSym(state.symmetry),
+      symmetry: r.anySymmetry ? (r.version === 4 || r.version === 5 ? [4, 16] : [5, 16]) : clampSym(state.symmetry),
       rounds: [lo, hi],
       diameterCm: maxCm > 0 ? [maxCm * 0.8, maxCm * 1.05] : undefined,
       lacy: state.lacy,
@@ -164,8 +178,9 @@ export function specOf(state: DesignerState, cat?: Catalogue | null): DoilySpec 
       target: state.target,
       terms: state.terms,
       params: paramsOf(state),
-      version: r.version === 4 ? 4 : r.version === 3 ? 3 : r.version === 2 ? 2 : 1,
-      ...(r.version === 4 && state.mirror !== undefined ? { mirror: state.mirror } : {}),
+      version: r.version === 5 ? 5 : r.version === 4 ? 4 : r.version === 3 ? 3 : r.version === 2 ? 2 : 1,
+      ...((r.version === 4 || r.version === 5) && state.mirror !== undefined ? { mirror: state.mirror } : {}),
+      ...(r.version === 5 && r.growth ? { growth: r.growth } : {}),
     });
     return { ...spec, title: state.title || undefined };
   }
@@ -191,7 +206,7 @@ export function compute(state: DesignerState, cat?: Catalogue | null): { spec: D
 export function shareCode(state: DesignerState, spec: DoilySpec): string {
   const r = state.random;
   return [
-    `seed ${r.seed}${r.version === 4 ? ' (v4)' : r.version === 3 ? ' (v3)' : r.version === 2 ? ' (v2)' : ''}`, `${spec.symmetry}-fold`, `${spec.rounds.length} rnds`,
+    `seed ${r.seed}${r.version === 5 ? ' (v5)' : r.version === 4 ? ' (v4)' : r.version === 3 ? ' (v3)' : r.version === 2 ? ' (v2)' : ''}`, `${spec.symmetry}-fold`, `${spec.rounds.length} rnds`,
     `lacy ${Math.round(state.lacy * 100)}%`, state.heights.join('/'),
     state.target.shape !== 'flat' ? state.target.shape : '',
   ].filter(Boolean).join(' · ');

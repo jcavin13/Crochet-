@@ -10,6 +10,11 @@ import math
 from .graph import Graph
 from .params import StitchParams, load_sim_config, select_set
 
+
+def knot_length(nd: dict) -> float:
+    from .network import knot_length as _k
+    return _k(nd)
+
 TAU = 2 * math.pi
 
 
@@ -28,10 +33,26 @@ def analyse(pattern: dict, params: StitchParams | None = None, config: dict | No
     tol_b = max(tol, cfg.get("block_tol", tol))
     wch = params.width("ch")
     chsp_of = {c: s["id"] for s in g.spaces if s["kind"] == "chsp" for c in s["chains"]}
-    first_ring = next((s for s in g.spaces if s["kind"] == "ring"), None)
+    # (a ring made in the middle of a round, notation 3.13 N1, is not the piece's start; stitches worked
+    # into it stand off the course with it, and so do the chains it stands on: flatness/midring.ts)
+    first_ring = next((s for s in g.spaces if s["kind"] == "ring" and not s.get("mid")), None)
+    off_course = mid_ring_stitches(g)
+    stalk = set(mid_ring_stalks(g))
+    # (notation 3.15) a chain loop closed with a drop-loop join on a stitch of its own round and covered
+    # there is a petal standing out from that stitch: its chains and its covering stitches are off course
+    from .network import closed_loops
+    for lp in closed_loops(g).values():
+        if g.nodes[lp["cover"][0]].get("tag") != "drop":
+            continue
+        sp = g.spaces[lp["space"]]
+        on = [i for i in lp["cover"] if g.counts_as_stitch(i) and any("space" in a and a["space"] == sp["id"] for a in g.nodes[i]["into"])]
+        if on:
+            off_course.update(on)
+            stalk.update(sp["chains"])
     in_round = any(r["kind"] == "round" for r in g.rounds) and not any(r["kind"] == "row" for r in g.rounds)
 
     fit_of = _CircleFit(g, params, wch, slack, nominal, pack, tol, tol_b, chsp_of)
+    fit_of.stalk = stalk
 
     out = []
     r_prev = len(first_ring["chains"]) * wch / TAU if first_ring else 0.0
@@ -39,12 +60,12 @@ def analyse(pattern: dict, params: StitchParams | None = None, config: dict | No
     rho_prev, c_prev, k = r_prev, 0.0, 0
     for rd in g.rounds:
         nodes = g.round_nodes(rd["index"])
-        st = [i for i in nodes if g.counts_as_stitch(i)]
+        st = [i for i in nodes if g.counts_as_stitch(i) and i not in off_course]
         sum_w = sum(params.width(g.effective_type(i)) for i in st)
         space_ids = set()
         n_ch = 0
         for i in nodes:
-            if g.nodes[i]["type"] == "ch" and i in chsp_of:
+            if g.nodes[i]["type"] == "ch" and i in chsp_of and i not in stalk:
                 n_ch += 1
                 space_ids.add(chsp_of[i])
         base = {"round": rd["index"], "label": rd["label"], "class": "n/a", "e_min": 0.0, "e_max": 0.0,
@@ -55,8 +76,9 @@ def analyse(pattern: dict, params: StitchParams | None = None, config: dict | No
             out.append(base)
             continue
         k += 1
-        hbar = sum(params.height(g.effective_type(i)) for i in st) / len(st) if st else 0.0
-        cmax, cmin, c = sum_w + n_ch * wch, sum_w + n_ch * wch * slack, sum_w + n_ch * wch * nominal
+        hbar = sum(_height(g, params, i) for i in st) / len(st) if st else 0.0
+        knots = sum(knot_length(g.nodes[i]) for i in nodes if g.nodes[i].get("tag") == "knot")
+        cmax, cmin, c = sum_w + n_ch * wch + knots, sum_w + (n_ch * wch + knots) * slack, sum_w + (n_ch * wch + knots) * nominal
         magic_start = k == 1 and r_prev == 0
         rho = max(hbar, c / TAU) if magic_start else r_prev + hbar
         rise = 0.0
@@ -245,7 +267,7 @@ class _CircleFit:
         return self.params.width(self.g.effective_type(i))
 
     def H(self, i: int) -> float:
-        return self.params.height(self.g.effective_type(i))
+        return _height(self.g, self.params, i)
 
     def plain_chain(self, t: dict) -> bool:
         """A chain worked from the hook (not a chain space, ring or turning chain): a point's spine."""
@@ -323,9 +345,15 @@ class _CircleFit:
             return (t["round"] != ri and t["round"] in self.packed_tops and g.counts_as_stitch(t["id"])
                     and per_place.get(_anchor_id(a)) == 1)
         pack_w = sum(self.W(i) for i in st4 if space_leg(i))
-        own = [s for s in spaces if s["kind"] == "chsp" and s["round"] == ri and s["chains"]]
-        Ls = [len(s["chains"]) * wch for s in own]
-        n_ch4 = sum(len(s["chains"]) for s in own)
+        stalk = getattr(self, "stalk", set())
+        own = [s for s in spaces if s["kind"] == "chsp" and s["round"] == ri and s["chains"]
+               and not all(c in stalk for c in s["chains"])]
+        Ls = [sum(1 for c in s["chains"] if c not in stalk) * wch for s in own]
+        n_ch4 = sum(sum(1 for c in s["chains"] if c not in stalk) for s in own)
+        # (notation 3.15) knot stitches: loops drawn out their length along the course, slack as chains
+        rk = g.rounds[ri]
+        knot_l = sum(knot_length(g.nodes[i]) for i in (range(rk["first"], rk["last"] + 1) if rk["first"] >= 0 else ())
+                     if i < g.n and g.nodes[i].get("tag") == "knot")
 
         def sp_of_leg(i):
             a = first(i)
@@ -357,7 +385,7 @@ class _CircleFit:
             r0 = len(sp["chains"]) * wch / TAU if sp else 0.0
             magic = sp is None or len(sp["chains"]) == 0
             lo, hi = (h, math.inf) if magic else (slack * r0 + h, r0 + h)
-            rho = min(hi, max(lo, (sum_w + n_ch4 * wch * nominal) / TAU))
+            rho = min(hi, max(lo, (sum_w + (n_ch4 * wch + knot_l) * nominal) / TAU))
             base = rho - h
             need = TAU * rho
             kind = "ring"
@@ -422,8 +450,8 @@ class _CircleFit:
                     share = len(followed.get(j, ())) / o.n if self.fan_tops.get(j) else 1.0
                     need += (cnt / len(st4)) * share * (_grown_length(o, h) - TAU * (o.Rc + h))
         d = max(0.0, need - sum_w) / len(own) if own else 0.0
-        c_max, c = sum_w + n_ch4 * wch, sum_w + n_ch4 * wch * nominal
-        c_min_loops = sum(min(slack * L, max(d, 0.0)) for L in Ls)
+        c_max, c = sum_w + n_ch4 * wch + knot_l, sum_w + (n_ch4 * wch + knot_l) * nominal
+        c_min_loops = sum(min(slack * L, max(d, 0.0)) for L in Ls) + slack * knot_l
         c_min_no_pack = sum_w + c_min_loops
         c_min = c_min_no_pack - (1 - pack) * pack_w
         # R4 scallops
@@ -564,3 +592,70 @@ def golden_record(name: str, pattern: dict) -> dict:
             rec[k] = 0.0 if v == 0 else v
         rows.append(rec)
     return {"name": name, "rounds": rows}
+
+
+def _mid_chains(g: Graph) -> dict[int, int]:
+    return {c: s["id"] for s in g.spaces if s["kind"] == "ring" and s.get("mid") for c in s["chains"]}
+
+
+def mid_ring_stitches(g: Graph) -> set[int]:
+    """Every counting stitch worked into a ring made mid-round (flatness/midring.ts midRingStitches)."""
+    chain_ring = _mid_chains(g)
+    out: set[int] = set()
+    if not chain_ring:
+        return out
+    for nd in g.nodes:
+        if not g.counts_as_stitch(nd["id"]):
+            continue
+        for a in nd["into"]:
+            if "space" in a:
+                sp = g.spaces[a["space"]]
+                if sp["kind"] == "ring" and sp.get("mid") and sp["chains"]:
+                    out.add(nd["id"])
+                    break
+            elif not a.get("part") and a["node"] in chain_ring:
+                out.add(nd["id"])
+                break
+    return out
+
+
+def mid_ring_stalks(g: Graph) -> set[int]:
+    """The chains a mid ring stands on: its stem, and the chains back down after its cover when it has a
+    stem, each run's foot left out (flatness/midring.ts midRingStalks)."""
+    from .blocking import mid_ring_covers
+    any_ring_chain = {c for s in g.spaces if s["kind"] == "ring" for c in s["chains"]}
+
+    def plain(i: int, r: int) -> bool:
+        return (0 <= i < g.n and g.nodes[i]["round"] == r and g.nodes[i]["type"] == "ch"
+                and not g.nodes[i].get("countsAs") and i not in any_ring_chain)
+    covers = mid_ring_covers(g)
+    out: set[int] = set()
+    for s in g.spaces:
+        if s["kind"] != "ring" or not s.get("mid") or not s["chains"]:
+            continue
+        stem, back = [], []
+        i = s["chains"][0] - 1
+        while plain(i, s["round"]):
+            stem.append(i)
+            i -= 1
+        cov = covers.get(s["id"], [])
+        end = cov[-1] if cov else s["chains"][-1]
+        if stem:
+            i = end + 1
+            while plain(i, s["round"]):
+                back.append(i)
+                i += 1
+        for run in (stem, back):
+            out.update(run[:-1])
+    return out
+
+
+def _height(g: Graph, params, i: int) -> float:
+    """A node's height, with a roll stitch's wraps and a drop-loop join's zero (flatness/stitch315.ts)."""
+    from .network import roll_height
+    nd = g.nodes[i]
+    if nd.get("tag") == "roll":
+        return roll_height(params, nd)
+    if nd.get("tag") == "drop":
+        return 0.0
+    return params.height(g.effective_type(i))

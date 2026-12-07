@@ -110,6 +110,24 @@ describe('vintage layers reproduce their source rounds', () => {
         { motif: 'webarches', params: { st: 'dc', pairs: 2, per: 1, picot: 3, bar: 4, 'ch@0': 5, 'fill@1': 3, 'ch@2': 7, 'fill@3': 4 } }],
     }, 'vintage-beeton-doyley-rosette-11', [1, 7], [1, 7]);
   });
+  it('gap shells: Priscilla Fig. 67, rounds 1–4 (a shell in the middle gap of each group, a sl st in the gap between)', () => {
+    const r = reproduces({
+      symmetry: 6, rounds: [{ motif: 'centre', params: { style: 'solid', st: 'sc', per: 2, ring: 'chain', ringCh: 4 } },
+        { motif: 'covered', params: { ch: 3, per: 1, st: 'dc', form: 'solid', anchor: 0, fill: 6 } },
+        { motif: 'gapshells', params: { st: 'dc', size: 12, per: 1 } }],
+    }, 'vintage-priscilla-gap-shell-rosette-6', [1, 4], [1, 4]);
+    expect(r.text).toMatch(/12 dc between next 2 sts, sk 2 sts, sl st between next 2 sts/);
+  });
+  it('pair wheel: Priscilla Fig. 76, rounds 1–5 (spokes on the fans\' stitches, then pairs with the 7th space missed)', () => {
+    const r = reproduces({
+      symmetry: 6, rounds: [{ motif: 'centre', params: { style: 'solid', st: 'dc', per: 3, ring: 'chain', ringCh: 8 } },
+        { motif: 'vstitch', params: { gap: 3, ch: 2, per: 1 } },
+        { motif: 'shells', params: { size: 7, gap: 0, ch: 1, alt: 0, per: 1 } },
+        { motif: 'spokes', params: { st: 'dc', ch: 1, per: 7 } },
+        { motif: 'shells', params: { size: 2, gap: 0, ch: 1, alt: 0, per: 6 } }],
+    }, 'vintage-priscilla-pair-wheel-6', [1, 5], [1, 5]);
+    expect(r.text).toMatch(/Rnd 4: .*dc in next st, ch 1, .*sk next ch-1 sp/);
+  });
   it('pointed mesh: Beeton D\'Oyley No. 5, pattern No. 3, rounds 5–6', () => {
     reproduces({
       symmetry: 17, rounds: [centre('sc', 2), solid('sc', 2),
@@ -122,6 +140,8 @@ describe('vintage layers reproduce their source rounds', () => {
 /** A prefix that leaves a solid round of about 8 stitches per repeat (n-fold), or a lace one. */
 function prefix(id: MotifId, n = 8): RoundSpec[] {
   const m = MOTIFS[id];
+  // granny corners need one corner space per repeat: they go on a granny centre (or on themselves)
+  if (id === 'corners') return [{ motif: 'centre', params: { style: 'granny', st: 'dc' } }];
   const base: RoundSpec[] = [{ motif: 'centre', params: { style: 'solid', st: 'dc' } }];
   for (let k = 0; k < Math.max(2, Math.ceil((8 * n) / 12)); k++) base.push({ motif: 'solid', params: { st: 'dc' } });
   if (!m.accepts.includes('solid')) return [...base, { motif: 'spokes', params: { st: 'dc' } }];

@@ -14,7 +14,6 @@
  */
 import { compilePattern, generatedNotation2 } from '../notation';
 import { analyzeFlatness, type FlatnessReport } from '../flatness';
-import { guidedAccepts } from '../flatness/corners';
 import { analyzeSymmetry } from '../symmetry';
 import { estimateYarn } from '../yarn';
 import { paramSetById, stitchParam, type ParamSet } from '../params';
@@ -29,7 +28,7 @@ import { DEFAULT_PALETTE, planColors } from './colors';
 import { type Tok } from './engine';
 import {
   TRAVEL_RETRY,
-  LAYERS, MULTI_ROUND, assignCorners, centreCandidates, centreFits, doilySteps, polygonCandidates, startCandidates, sectorIface, sidesOf, type Cand, type Ctx,
+  LAYERS, MULTI_ROUND, grannyV2, assignCorners, centreCandidates, centreFits, doilySteps, polygonCandidates, startCandidates, sectorIface, sidesOf, type Cand, type Ctx,
 } from './layers';
 import { MOTIFS } from '../generate/motifs';
 import { predictCandidate, type Hist } from '../generate/motifkit';
@@ -266,7 +265,7 @@ export class Planner {
     const shaping = isPolyRound && this.polyFrom < 0 && this.list.length > 0 && !this.list.some((t) => t.corner);
     const prev = shaping ? assignCorners(this.list, this.m, n) : this.list;
     const firstPoly = isPolyRound && (this.polyFrom < 0 || this.polyFrom >= this.rounds.length);
-    const ctx: Ctx = { prev, n: isPolyRound ? n : 0, m: this.m, P: this.P, heights: this.heights, lacy: this.lacy, index: this.rounds.length, prevStage: this.stage, firstPoly };
+    const ctx: Ctx = { prev, n: isPolyRound ? n : 0, m: this.m, P: this.P, heights: this.heights, lacy: this.lacy, index: this.rounds.length, prevStage: this.stage, firstPoly, ...(this.spec.gen ? { gen: this.spec.gen } : {}) };
     if (s?.span) Object.assign(ctx, { step: s.step ?? 0, span: s.span, history: this.history() });
     return { ctx, poly: isPolyRound ? { n, base: isSpaceStart(kind) || undefined } : undefined, shaping };
   }
@@ -282,7 +281,20 @@ export class Planner {
   /** All candidates of a step on the current list, scored. */
   candidates(s: Step): Scored[] {
     const { ctx, poly } = this.context(s.kind, s);
-    return scoreLayer(s.kind, s.params, { ctx, track: this.track, poly, prefer: s.prefer });
+    return scoreLayer(s.kind, s.params, { ctx, track: this.track, poly, prefer: s.prefer ?? this.keepGroups(s.kind, ctx) });
+  }
+
+  /**
+   * Generator 2 granny octagon (M10): a granny keeps its groups round after round — the same stitch
+   * and group size as the granny round below, unless only a change lies flat (a soft preference).
+   */
+  private keepGroups(kind: LayerKind, ctx: Ctx): LayerParams | undefined {
+    if (!grannyV2(ctx, kind)) return undefined;
+    const below = this.rounds[this.rounds.length - 1];
+    if (!below || !['granny', 'granny-start', 'edge-granny', 'shape-granny'].includes(below.kind)) return undefined;
+    const p = below.params;
+    const corner = below.kind === 'granny-start' ? p.ch : below.kind === 'shape-granny' ? undefined : p.corner;
+    return { ...(p.size !== undefined ? { size: p.size } : {}), ...(p.st !== undefined ? { st: p.st } : {}), ...(corner !== undefined ? { corner } : {}) };
   }
 
   /** Place one round (its best candidate, or `pickIndex`-th); false when nothing fits. */
@@ -334,6 +346,13 @@ export class Planner {
       }
     }
     if (this.place(s)) return true;
+    // generator 2 (M5): turned ridges need stitches below — after lace, mesh or other spaces a solid
+    // sc round covers the spaces first, instead of the layer being skipped
+    if ((this.spec.gen ?? 1) >= 2 && s.kind === 'turned' && this.n > 0 && this.list.some((t) => t.kind === 'sp' && !t.corner)) {
+      const saved = this.clone();
+      if (this.place({ kind: 'solid', params: { st: 'sc' }, source: s.source, auto: true, autoReason: 'turned ridges are worked into stitches: a solid sc round covers the spaces below first' }) && this.place(s)) return true;
+      Object.assign(this, saved);
+    }
     this.warnings.push(`${info.label}: no way to work it on the round below with these settings — skipped.`);
     return false;
   }
@@ -350,7 +369,7 @@ export class Planner {
     const warnings = [...this.warnings];
     const polyRounds = this.rounds.filter((r, i) => r.poly && i >= polyFrom && !(r.base && i === 0));
     const seen = polyRounds.filter((r) => r.pred.guided?.found).length;
-    if (n > 0 && polyFrom >= 0 && polyRounds.length && guidedAccepts(seen, polyRounds.length)) return { rounds: this.rounds, warnings, n, m: this.m, polyFrom, guided: true };
+    if (n > 0 && polyFrom >= 0 && polyRounds.length && plannerAccepts(this.spec.gen ?? 1, seen, polyRounds.length)) return { rounds: this.rounds, warnings, n, m: this.m, polyFrom, guided: true };
     if (n > 0) {
       const det = detectMirror(this.rounds.map((r) => r.facts));
       if (!det) {
@@ -370,10 +389,162 @@ export class Planner {
   }
 }
 
+/**
+ * When the planner declares the shape (issue M12). Generators 1 and 2 keep the checker's threshold of
+ * v0.4.3 — the corners found in at least a third of the polygon rounds — as a copy of their own, so
+ * their texts stay the same whatever the checker's `guidedAccepts` becomes. Generator 3 asks for half:
+ * its designs are made to carry their corners in at least half of their polygon rounds (the random
+ * sampler of version 6 draws again otherwise), so the checker can raise its threshold to half.
+ */
+export function plannerAccepts(gen: number, found: number, span: number): boolean {
+  return found >= 1 && (gen >= 3 ? 2 * found >= span : 3 * found >= span);
+}
+
 /** Plan every round (no compile). `steps` replaces the expanded layer list (target solving). */
 export function planMotif(spec: MotifSpec, P: ParamSet, opts: { steps?: Step[] } = {}): MotifPlan {
-  const pl = new Planner(spec, P);
-  const steps = opts.steps ?? expand(spec, pl.n, pl.warnings);
+  const plan = planMotifOnce(spec, P, opts);
+  const repaired = (spec.gen ?? 1) >= 2 && plan.n === 8 && !opts.steps ? repairOctagon(spec, P, plan) : plan;
+  if ((spec.gen ?? 1) < 3 || opts.steps) return repaired;
+  // the lookahead's choice is remembered (the same spec is planned again by the sampler, the design
+  // and its checks); a remembered choice is planned once more, so the plan comes out the same
+  const key = `${JSON.stringify(P)}|${JSON.stringify(spec)}`;
+  const known = LOOKAHEAD_MEMO.get(key);
+  if (known !== undefined) return known ? lookaheadPlan(spec, P, structuredClone(known)) : repaired;
+  const res = lookahead(spec, P, repaired);
+  if (LOOKAHEAD_MEMO.size >= 512) LOOKAHEAD_MEMO.delete(LOOKAHEAD_MEMO.keys().next().value!);
+  LOOKAHEAD_MEMO.set(key, res.steps ? structuredClone(res.steps) : null);
+  return res.plan;
+}
+
+const LOOKAHEAD_MEMO = new Map<string, Step[] | null>();
+
+/** A plan with the lookahead's pinned steps; the warnings of the expanded layer list kept. */
+function lookaheadPlan(spec: MotifSpec, P: ParamSet, steps: Step[]): MotifPlan {
+  const pl0 = new Planner(spec, P);
+  expand(spec, pl0.n, pl0.warnings);
+  const q = planMotifOnce(spec, P, { steps });
+  q.warnings = [...pl0.warnings.filter((w) => !q.warnings.includes(w)), ...q.warnings];
+  return q;
+}
+
+/**
+ * Generator 3 (issue M14): planner lookahead. The planner chooses round by round, so a round can
+ * leave the next nothing that lies flat (a moss round on a 16-dc octagon start, a shell edge after
+ * a loose puff round). When rounds of the plan do not lie flat, each round from the last of them back
+ * to two rounds before the first (the bad rounds themselves included) is planned again with each of
+ * its other parameter choices (up to LOOKAHEAD_ALTS, in the planner's own order) pinned, the rest
+ * planned as usual. A choice is planned in full only when the rounds up to the one after it then have
+ * fewer rounds off than the plan has there (none when it has none); at most LOOKAHEAD_TRIES choices are tried and LOOKAHEAD_PLANS
+ * full plans made. The first
+ * plan that lies flat, else the best (fewest rounds off, then score), is kept. Every layer must
+ * still be worked.
+ */
+const LOOKAHEAD_ALTS = 5;
+const LOOKAHEAD_PLANS = 6;
+/** at most this many choices are tried at all (the cheap check included), so a plan nothing mends costs little */
+const LOOKAHEAD_TRIES = 6;
+function lookahead(spec: MotifSpec, P: ParamSet, plan: MotifPlan): { plan: MotifPlan; steps?: Step[] } {
+  if (planOk(plan)) return { plan };
+  const off = (r: PlannedRound) => r.pred.cls !== 'flat' || r.pred.loose;
+  const offOf = (rs: PlannedRound[]) => rs.filter(off).length;
+  const rank = (q: MotifPlan) => (planOk(q) ? 0 : 1000 + 10 * offOf(q.rounds)) + q.rounds.reduce((a, r) => a + r.score, 0);
+  const sources = (q: MotifPlan) => [...new Set(q.rounds.filter((x) => !x.auto).map((x) => x.source))].join(',');
+  const pl0 = new Planner(spec, P);
+  const steps0 = expand(spec, pl0.n, pl0.warnings);
+  const offs = plan.rounds.map((r, i) => (off(r) ? i : -1)).filter((i) => i >= 0);
+  let best = plan, bestRank = rank(plan), full = 0, tries = 0, bestSteps: Step[] | undefined;
+  for (let j = offs[offs.length - 1]; j >= Math.max(0, offs[0] - 2) && !planOk(best) && full < LOOKAHEAD_PLANS && tries < LOOKAHEAD_TRIES; j--) {
+    const r = plan.rounds[j];
+    if (r.auto || r.span || r.source < 0) continue;
+    const si = steps0.findIndex((s) => s.source === r.source);
+    if (si < 0) continue;
+    // the planner as it stood before round j: its candidates there, in its own order
+    const pl = new Planner(spec, P);
+    let k = 0;
+    while (k < si && pl.rounds.length < j) pl.add(steps0[k++]);
+    if (k !== si || pl.rounds.length !== j) continue;
+    const seen = new Set([JSON.stringify(r.params)]);
+    const alts = pl.candidates(steps0[si]).map((c) => c.cand.params).filter((q) => { const key = JSON.stringify(q); if (seen.has(key)) return false; seen.add(key); return true; }).slice(0, LOOKAHEAD_ALTS);
+    const upto = Math.min(plan.rounds.length - 1, j + 1);
+    for (const params of alts) {
+      if (full >= LOOKAHEAD_PLANS || tries >= LOOKAHEAD_TRIES) break;
+      tries++;
+      const steps = steps0.map((s, x) => (x === si ? { ...s, params: { ...params } } : s));
+      // cheap first: up to the round after this one, fewer rounds off than the plan has there (none,
+      // when the plan has none there)
+      const pre = new Planner(spec, P);
+      for (let x = 0; x < steps.length && pre.rounds.length <= upto; x++) pre.add(steps[x]);
+      const was = offOf(plan.rounds.slice(0, upto + 1));
+      if (pre.rounds.length <= upto || offOf(pre.rounds.slice(0, upto + 1)) > (was ? was - 1 : 0)) continue;
+      full++;
+      const q = lookaheadPlan(spec, P, structuredClone(steps));
+      if (sources(q) !== sources(plan)) continue;
+      const rk = rank(q);
+      if (rk < bestRank) { best = q; bestRank = rk; bestSteps = steps; }
+      if (planOk(best)) break;
+    }
+  }
+  return { plan: best, steps: bestSteps };
+}
+
+const planOk = (plan: MotifPlan) => plan.rounds.every((r) => r.pred.cls === 'flat' && !r.pred.loose);
+const planScore = (plan: MotifPlan) => plan.rounds.reduce((a, r) => a + r.score, 0) + (planOk(plan) ? 0 : 100);
+
+/**
+ * Generator 2, octagons: the planner chooses round by round, so a corner round or a plain round can
+ * leave the next round nothing that lies flat (a shell or loop edge after a plain round, issue M11).
+ * When a round does not lie flat, the up to three rounds before it are tried the other way — a
+ * corner round as a plain round, a plain round with corners — one at a time, and the plan with the
+ * best score that still works every layer is kept.
+ */
+function repairOctagon(spec: MotifSpec, P: ParamSet, plan: MotifPlan): MotifPlan {
+  if (planOk(plan)) return plan;
+  const bad = plan.rounds.findIndex((r) => r.pred.cls !== 'flat' || r.pred.loose);
+  const pl0 = new Planner(spec, P);
+  const steps0 = expand(spec, pl0.n, pl0.warnings);
+  let best = plan, bestScore = planScore(plan);
+  for (let j = bad - 1; j >= Math.max(1, bad - 3); j--) {
+    const r = plan.rounds[j];
+    if (r.auto || r.span || r.source < 0) continue;
+    const si = steps0.findIndex((s) => s.source === r.source);
+    if (si < 0 || 'corners' in steps0[si].params) continue;
+    const plain = r.params.corners === 'plain' || r.params.corners === 'split';
+    const steps = steps0.map((s, k) => (k === si ? { ...s, params: { ...s.params, corners: plain ? 'every' : 'plain' } } : s));
+    const p = planMotifOnce(spec, P, { steps });
+    // the layers the expansion skipped are said again (a plan from given steps does not expand)
+    p.warnings = [...pl0.warnings.filter((w) => !p.warnings.includes(w)), ...p.warnings];
+    // every layer still worked (a pinned corner a layer cannot take skips it: no repair)
+    const sources = (q: MotifPlan) => [...new Set(q.rounds.filter((x) => !x.auto).map((x) => x.source))].join(',');
+    if (sources(p) !== sources(plan)) continue;
+    const sc = planScore(p);
+    if (sc < bestScore) { best = p; bestScore = sc; }
+  }
+  return best;
+}
+
+function planMotifOnce(spec: MotifSpec, P: ParamSet, opts: { steps?: Step[] } = {}): MotifPlan {
+  const pl0 = new Planner(spec, P);
+  const steps0 = opts.steps ?? expand(spec, pl0.n, pl0.warnings);
+  // generator 2 granny octagon (M10): the group size is chosen for the whole motif — a granny start
+  // of 3-dc and of 2-dc groups are both planned and the one whose granny rounds keep their groups
+  // (fewest broken preferences, then the better score) is kept
+  const first = steps0[0];
+  if ((spec.gen ?? 1) >= 2 && pl0.n === 8 && first?.kind === 'granny-start' && !('size' in first.params) && steps0.some((s) => s.kind === 'granny' || s.kind === 'edge-granny')) {
+    const plans = [3, 2].map((size) => {
+      const steps = [{ ...first, params: { ...first.params }, prefer: { size } }, ...steps0.slice(1)];
+      const pl = new Planner(spec, P);
+      pl.warnings = [...pl0.warnings];
+      const plan = planSteps(steps, pl);
+      const score = plan.rounds.reduce((a, r) => a + r.score, 0);
+      const flat = plan.rounds.every((r) => r.pred.cls === 'flat' && !r.pred.loose);
+      return { plan, score: score + (flat ? 0 : 100) };
+    });
+    return plans.reduce((a, b) => (b.score < a.score ? b : a)).plan;
+  }
+  return planSteps(steps0, pl0);
+}
+
+function planSteps(steps: Step[], pl: Planner): MotifPlan {
   // a rose / leaf layer that cannot start here is left out whole (its later rounds work into its first)
   let dropped = -2;
   for (const s of steps) {

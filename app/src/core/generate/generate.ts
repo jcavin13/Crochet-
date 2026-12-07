@@ -20,13 +20,16 @@ import { analyzeFlatness } from '../flatness';
 import { simConfig, stitchParam, type ParamSet } from '../params';
 import type { Pattern } from '../graph';
 import { estimateYarn } from '../yarn';
-import { countAnnotation, picotCount, sectorEntries, writeRound } from './emit';
+import { countAnnotation, isCrab, picotCount, sectorEntries, writeRound } from './emit';
+import { buildModel, mirrorStatus, sectorAxes, type MirrorModel } from './mirror';
+import { naturalText } from './natural';
 import { MOTIFS, spaceSlots, type Candidate, type MotifCtx } from './motifs';
 import { predictCandidate, type Hist } from './motifkit';
 import { startState, type FlatState, type Prediction } from './predict';
 import type {
   DoilySpec, Entry, GeneratedRound, GenerateResult, Height, Iface, MotifId, RoundParams, RoundSpec,
 } from './types';
+import { engineOf } from './types';
 
 export const MIN_SYMMETRY = 3;
 export const MAX_SYMMETRY = 24;
@@ -96,6 +99,8 @@ interface Planned {
   /** This round regrouped the repeats: from this many, and the re-cut targets of the round below it worked on. */
   regroupedFrom?: number;
   inEntries?: Entry[];
+  /** Engine 4, mirror on: the round as the symmetry check reads it, with the mirror centres the piece keeps (mirror.ts). */
+  mirror?: MirrorModel | null;
 }
 
 /** The fixed parameters of round `step` of a layer: the shared ones, with `key@step` pins applied. */
@@ -161,7 +166,14 @@ export interface SolveOptions {
   maxRounds?: number;
 }
 
-export interface Plan { planned: Planned[]; warnings: string[]; ringChains: number; score: number; overrides: Map<number, number> }
+export interface Plan {
+  planned: Planned[]; warnings: string[]; ringChains: number; score: number; overrides: Map<number, number>;
+  /**
+   * Engine 4, mirror on: the first planned round (0-based) from which no candidate kept a mirror axis
+   * — the design is rotation only from there (−1: the mirror is kept throughout; absent: not tracked).
+   */
+  mirrorLost?: number;
+}
 export type { Planned };
 
 /** A planned round as the history a later layer reads (motifkit `Hist`). */
@@ -169,8 +181,23 @@ export const histOf = (p: Planned): Hist => ({
   motif: p.motif, params: p.params, ops: p.cand.ops, entries: p.entries, reps: p.reps, rho: p.pred.rho, r: p.pred.r,
   ...(p.span ? { step: p.step } : {}),
 });
-
 const missed = (p: Planned) => p.pred.cls !== (p.aim === 'cup' ? 'cup' : p.aim);
+
+/** Engine 4: what losing the mirror costs a candidate (more than any style preference, less than a round off flat). */
+const MIRROR_COST = 2;
+/** Engine 5: the most candidates one round predicts (see scoreAll). */
+const CANDIDATE_CAP = 400;
+/** Engine 4: candidates checked for a mirror axis, best first (at least, and at most when none keeps it). */
+const MIRROR_CHECK = 12;
+const MIRROR_CHECK_MAX = 120;
+/** Engine 5: at most this many (a model per candidate is most of a plan's time). */
+const MIRROR_CHECK_MAX_5 = 40;
+/** Mirror symmetry tracked through the interfaces (engine 4, mirror on). */
+export const tracksMirror = (spec: Pick<DoilySpec, 'engine' | 'mirror'>) => (spec.engine ?? 0) >= 4 && spec.mirror === true;
+/** The model of a candidate round on the rounds below (mirror.ts). */
+function modelOf(c: Candidate, reps: number, hist: (MirrorModel | null)[]): MirrorModel | null {
+  return buildModel(c.ops, reps, hist, { turn: c.round?.turn, crab: c.ops.some(isCrab), ...(hist.length === 0 ? { g: reps } : {}) });
+}
 
 /**
  * Plan all rounds (no compile). Greedy with one-step lookahead; when a round still misses its aim,
@@ -186,19 +213,64 @@ export interface PlanOptions {
    * without re-solving all of it).
    */
   prefix?: { plan: Plan; layers: number };
+  /** false: plan without tracking the mirror axes (as engine 3), even for an engine 4 mirror spec. */
+  track?: boolean;
 }
 
+/**
+ * Engine 5: the last few full plans, by parameter set and spec, so the sampler's own check and the
+ * page's generation of the same design plan it once ("Surprise me" on a phone).
+ */
+const PLAN_CACHE = new WeakMap<ParamSet, Map<string, { plan: Plan; plans: number }>>();
+const PLAN_CACHE_SIZE = 6;
+/** Engine 5: the most extra plans one search may make (the backtracking), and its rotation-only fallback. */
+const PLAN_BUDGET = 20;
+const PLAN_BUDGET_PLAIN = 10;
+/**
+ * Plans made so far (a cached plan counts the plans it once took, so the count, and every sampler
+ * decision made on it, does not depend on what was planned before). The version 5 samplers stop
+ * drawing once a sample has cost enough plans.
+ */
+let PLANS = 0;
+export const plansMade = () => PLANS;
+
 export function planDoily(spec: DoilySpec, params: ParamSet, opts: PlanOptions = {}): Plan {
+  if (engineOf(spec) >= 5 && !opts.prefix && opts.backtrack === undefined && opts.track === undefined) {
+    let m = PLAN_CACHE.get(params);
+    if (!m) PLAN_CACHE.set(params, (m = new Map()));
+    const key = JSON.stringify(spec);
+    const hit = m.get(key);
+    if (hit) { PLANS += hit.plans; return hit.plan; }
+    const before = PLANS;
+    const plan = planSearch(spec, params, opts);
+    if (m.size >= PLAN_CACHE_SIZE) m.delete(m.keys().next().value!);
+    m.set(key, { plan, plans: PLANS - before });
+    return plan;
+  }
+  return planSearch(spec, params, opts);
+}
+
+function planSearch(spec: DoilySpec, params: ParamSet, opts: PlanOptions): Plan {
+  if (opts.track === false) return planPlain(spec, params, opts);
+  // engine 5 caps the mirror-only search (one round of it, a smaller second budget): mirror on cost
+  // 2 – 2.5× the time of a rotation-only plan, too slow for "Surprise me" on a phone
+  const capped = engineOf(spec) >= 5;
   let best = planOnce(spec, params, new Map(), opts.prefix);
   if (opts.backtrack === false) return best;
+  // engine 5 also bounds the whole search: at most PLAN_BUDGET more plans (a seed whose misses
+  // the overrides cannot mend no longer runs the full 5 × 15 + 8)
+  let left = capped ? PLAN_BUDGET : Infinity;
   const bad = (pl: Plan) => pl.planned.filter(missed).length;
-  const better = (a: Plan, b: Plan) => bad(a) < bad(b) || (bad(a) === bad(b) && a.score < b.score - 1e-9);
-  for (let tries = 0; tries < 3 && bad(best) > 0; tries++) {
-    const j = best.planned.findIndex(missed);
+  // engine 4, mirror on: a plan that keeps the mirror further out is better (at equal flatness)
+  const lost = (pl: Plan) => (pl.mirrorLost === undefined || pl.mirrorLost < 0 ? Infinity : pl.mirrorLost);
+  const better = (a: Plan, b: Plan) => bad(a) < bad(b) || (bad(a) === bad(b) && (lost(a) > lost(b) || (lost(a) === lost(b) && a.score < b.score - 1e-9)));
+  // (a lost mirror alone gets two rounds of it: each costs up to 15 plans)
+  for (let tries = 0, mirrorTries = 0; tries < (tracksMirror(spec) ? 5 : 3) && (bad(best) > 0 || (lost(best) < Infinity && mirrorTries++ < (capped ? 1 : 2))); tries++) {
+    const j = bad(best) > 0 ? best.planned.findIndex(missed) : lost(best);
     let improved = false;
     for (const step of [j - 1, j, j - 2]) {
       if (step < 0) continue;
-      for (let r = 1; r <= 5; r++) {
+      for (let r = 1; r <= 5 && left > 0; r++, left--) {
         const ov = new Map(best.overrides);
         ov.set(step, r);
         const cand = planOnce(spec, params, ov, opts.prefix);
@@ -208,10 +280,62 @@ export function planDoily(spec: DoilySpec, params: ParamSet, opts: PlanOptions =
     }
     if (!improved) break;
   }
+  // engine 4: a layer can need the axes of a parity the round two or three below set (a broad and
+  // narrow petal ring needs an even repeat with both axes through stitches: an odd increase can never
+  // make one). Try the next ranks there too, a bounded number of plans.
+  if (tracksMirror(spec) && bad(best) === 0 && lost(best) < Infinity) {
+    const j = lost(best);
+    let budget = capped ? Math.min(4, left) : 8;
+    outer: for (const step of [j - 2, j - 3, j - 1]) {
+      if (step < 0) continue;
+      for (let r = 1; r <= 4 && budget > 0; r++, budget--) {
+        if (best.overrides.get(step) === r) continue;
+        const ov = new Map(best.overrides);
+        ov.set(step, r);
+        const cand = planOnce(spec, params, ov, opts.prefix);
+        if (better(cand, best)) { best = cand; if (lost(best) === Infinity) break outer; }
+      }
+    }
+  }
+  // flatness comes first: when tracking the mirror cost a flat round (as planned, or as the real
+  // check reads the finished rounds), plan as engine 3 does and keep rotation only
+  if (tracksMirror(spec) && !opts.prefix) {
+    const realMisses = (pl: Plan) => generateDoily(spec, params, { plan: pl }).rounds
+      .filter((x) => x.class !== (x.aim === 'cup' ? 'cup' : x.aim) && x.class !== 'n/a').length;
+    const mine = realMisses(best);
+    if (mine > 0) {
+      const plain = capped ? planPlain(spec, params, { ...opts, track: false }, PLAN_BUDGET_PLAIN) : planDoily(spec, params, { ...opts, track: false });
+      if (bad(plain) <= bad(best) && realMisses(plain) < mine) best = { ...plain, mirrorLost: 0 };
+    }
+  }
   return best;
 }
 
-function planOnce(spec: DoilySpec, params: ParamSet, overrides: Map<number, number>, prefix?: PlanOptions['prefix']): Plan {
+/** The plan without mirror tracking (engine 3's search), with its backtracking on missed rounds. */
+function planPlain(spec: DoilySpec, params: ParamSet, opts: PlanOptions, left = engineOf(spec) >= 5 ? PLAN_BUDGET : Infinity): Plan {
+  let best = planOnce(spec, params, new Map(), opts.prefix, false);
+  if (opts.backtrack === false) return best;
+  const bad = (pl: Plan) => pl.planned.filter(missed).length;
+  for (let tries = 0; tries < 3 && bad(best) > 0; tries++) {
+    const j = best.planned.findIndex(missed);
+    let improved = false;
+    for (const step of [j - 1, j, j - 2]) {
+      if (step < 0) continue;
+      for (let r = 1; r <= 5 && left > 0; r++, left--) {
+        const ov = new Map(best.overrides);
+        ov.set(step, r);
+        const cand = planOnce(spec, params, ov, opts.prefix, false);
+        if (bad(cand) < bad(best) || (bad(cand) === bad(best) && cand.score < best.score - 1e-9)) { best = cand; improved = true; }
+      }
+      if (improved) break;
+    }
+    if (!improved) break;
+  }
+  return best;
+}
+
+function planOnce(spec: DoilySpec, params: ParamSet, overrides: Map<number, number>, prefix?: PlanOptions['prefix'], track = true): Plan {
+  PLANS++;
   const n = Math.round(Math.min(MAX_SYMMETRY, Math.max(MIN_SYMMETRY, spec.symmetry)));
   const warnings: string[] = [];
   if (n !== spec.symmetry) warnings.push(`Symmetry ${spec.symmetry} is outside ${MIN_SYMMETRY}–${MAX_SYMMETRY}; using ${n}.`);
@@ -230,33 +354,85 @@ function planOnce(spec: DoilySpec, params: ParamSet, overrides: Map<number, numb
   let score = 0;
   let reps = n;
   const total = user.length;
+  // engine 4, mirror on: the rounds as the symmetry check reads them (parallel to `planned`)
+  const mirrorOn = track && tracksMirror(spec);
+  const models: (MirrorModel | null)[] = [];
+  let mirrorLost = -1;
 
-  type Scored = { c: Candidate; p: Prediction; s: number; entries: Entry[] };
+  type Scored = { c: Candidate; p: Prediction; s: number; entries: Entry[]; m?: MirrorModel | null };
+  /** Interface a round sees, with the mirror axes the piece keeps (engine 4, mirror on). */
+  const withAxes = (ifc: Iface, hist: (MirrorModel | null)[]): Iface => {
+    if (!mirrorOn || !hist.length) return ifc;
+    const ax = sectorAxes(hist[hist.length - 1], ifc.entries.length);
+    return ax ? { ...ifc, axes: ax } : ifc;
+  };
+  /** Mirror cost of a candidate on these rounds: MIRROR_COST when it loses the last axis the piece had. */
+  const mirrorCost = (sc: Scored, r: number, hist: (MirrorModel | null)[]): number => {
+    if (!mirrorOn || (hist.length && mirrorStatus(hist[hist.length - 1]) !== 'kept')) return 0;
+    if (sc.m === undefined) sc.m = modelOf(sc.c, r, hist);
+    return mirrorStatus(sc.m) === 'lost' ? MIRROR_COST : 0;
+  };
   const aimFor = (userIndex: number, auto: boolean): GeneratedRound['aim'] =>
     offRounds && total - 1 - userIndex < offRounds && !auto ? (target.shape === 'ruffle' ? 'ruffle' : 'cup') : 'flat';
 
   /** Every candidate of a round, scored (lower is better). */
-  const scoreAll = (rs: RoundSpec, aim: GeneratedRound['aim'], ifc: Iface, st: FlatState, index: number, prev?: { motif: MotifId; params: RoundParams }, step = 0, span = 1, history?: Hist[]): Scored[] => {
+  const scoreAll = (rs: RoundSpec, aim: GeneratedRound['aim'], ifc: Iface, st: FlatState, index: number, prev?: { motif: MotifId; params: RoundParams }, step = 0, span = 1, history?: Hist[], hist: (MirrorModel | null)[] = models, want = 4, plain = false): Scored[] => {
     const n = reps;
     const ctx: MotifCtx = {
-      prev: ifc, repeats: n, index, heights, lacy, prevMotif: prev?.motif, prevParams: prev?.params, params,
+      prev: plain ? ifc : withAxes(ifc, hist), repeats: n, index, heights, lacy, prevMotif: prev?.motif, prevParams: prev?.params, params,
       ...(spec.mode === 'mandala' ? { mandala: true, r: target.shape === 'flat' ? st.r : undefined } : {}),
       ...(span > 1 ? { step, span } : {}),
       ...(history ? { history } : {}),
       ...(spec.mirror !== undefined ? { mirror: spec.mirror } : {}),
       ...(spec.engine ? { engine: spec.engine } : {}),
     };
+    const fixed = stepParams(rs.params, step);
+    const out = scoreFresh(rs, aim, ctx, fixed, st, index);
+    // engine 4, mirror on: a candidate that loses the mirror the piece has pays for it. Checked from
+    // the best down (a model per candidate is not free): the first MIRROR_CHECK, then on until one
+    // keeps it; the rest are taken as losing it
+    if (mirrorOn && !plain && (!hist.length || mirrorStatus(hist[hist.length - 1]) === 'kept')) {
+      let checked = 0, kept = 0;
+      const most = (spec.engine ?? 0) >= 5 ? MIRROR_CHECK_MAX_5 : MIRROR_CHECK_MAX;
+      for (const x of out) {
+        if ((checked >= MIRROR_CHECK && kept >= want) || checked >= most) { x.s += MIRROR_COST; continue; }
+        checked++;
+        const c = mirrorCost(x, n, hist);
+        if (!c) kept++;
+        x.s += c;
+      }
+      out.sort((x, y) => x.s - y.s);
+    }
+    return out;
+  };
+  /** Every candidate of a round, scored and sorted (before the mirror pass). */
+  const scoreFresh = (rs: RoundSpec, aim: GeneratedRound['aim'], ctx: MotifCtx, fixed: RoundParams, st: FlatState, index: number): Scored[] => {
     const out: Scored[] = [];
     const motif = MOTIFS[rs.motif];
-    for (const c of motif.candidates(ctx, stepParams(rs.params, step))) {
-      const entries = sectorEntries(c.ops);
+    let cands = motif.candidates(ctx, fixed);
+    // engine 5: a round predicts at most CANDIDATE_CAP candidates, the cheapest by their own cost
+    // (stable, so ties keep the motif's order). An edge over a large piece offered thousands, and
+    // predicting each, again in every lookahead, took most of a minute
+    if ((spec.engine ?? 0) >= 5 && cands.length > CANDIDATE_CAP) {
+      cands = cands.map((c, i) => ({ c, i })).sort((x, y) => x.c.cost - y.c.cost || x.i - y.i).slice(0, CANDIDATE_CAP).map((x) => x.c);
+    }
+    // a motif that predicts from the entries alone gives one prediction per entries (shared by the
+    // candidates a motif hands the same entries)
+    const byEntries = !motif.predict && !motif.flatEntries && index > 0 ? new Map<Entry[], Prediction>() : null;
+    for (const c of cands) {
+      const entries = c.sector ?? sectorEntries(c.ops);
       if (!entries.some((e) => e.kind === 'st')) continue;
-      const p = predictCandidate(motif, ctx, c, entries, index === 0 ? startState(params, c.ringChains ?? 0) : st, params);
+      let p = byEntries?.get(entries);
+      if (!p) {
+        p = predictCandidate(motif, ctx, c, entries, index === 0 ? startState(params, c.ringChains ?? 0) : st, params);
+        byEntries?.set(entries, p);
+      }
       let pref = 0;
       for (const [k, v] of Object.entries(rs.prefer ?? {})) if (k in c.params && c.params[k] !== v) pref += 1;
       out.push({ c, p, s: scoreOf(p, aim, amount) + 0.1 * (c.cost + pref), entries });
     }
-    return out.sort((x, y) => x.s - y.s);
+    out.sort((x, y) => x.s - y.s);
+    return out;
   };
 
   /** The round that will follow this one (for the one-step lookahead). */
@@ -275,6 +451,19 @@ function planOnce(spec: DoilySpec, params: ParamSet, overrides: Map<number, numb
     const history = planned.map(histOf);
     let list = scoreAll(rs, aim, iface, state, planned.length, prev, step, span, history);
     if (!list.length) return false;
+    // engine 4: when no candidate of this layer keeps the axes, the planner gives the mirror up here
+    // (recorded: mirrorLost) and the layer is chosen as engine 3 chooses it, without the symmetric
+    // variants (which would only move it round the repeat for nothing)
+    const keptSoFar = mirrorOn && (!models.length || mirrorStatus(models[models.length - 1]) === 'kept');
+    let plain = false;
+    if (keptSoFar) {
+      const top = list[0];
+      if (top.m === undefined) top.m = modelOf(top.c, reps, models);
+      if (mirrorStatus(top.m) === 'lost') {
+        const again = scoreAll(rs, aim, iface, state, planned.length, prev, step, span, history, models, 4, true);
+        if (again.length) { list = again; plain = true; }
+      }
+    }
     // the next layer regroups the repeats (×1.5, ×2, a coarse return): keep to the candidates whose
     // round re-cuts into that many identical repeats, when there are any
     const nextUser = !auto && step + 1 >= span ? user[userIndex + 1] : undefined;
@@ -290,7 +479,8 @@ function planOnce(spec: DoilySpec, params: ParamSet, overrides: Map<number, numb
     const seen = new Set<string>();
     for (const cand of list) {
       if (seen.size >= (spec.mode === 'mandala' ? MANDALA_LOOKAHEAD : LOOKAHEAD)) break;
-      const key = JSON.stringify(cand.entries) + cand.p.r.toFixed(3);
+      // engine 4, mirror on: where the groups sit matters as well as what the round leaves
+      const key = JSON.stringify(cand.entries) + cand.p.r.toFixed(3) + (keptSoFar && !plain ? JSON.stringify(cand.c.ops) : '');
       if (seen.has(key)) continue;
       seen.add(key);
       let comb = cand.s;
@@ -299,7 +489,8 @@ function planOnce(spec: DoilySpec, params: ParamSet, overrides: Map<number, numb
         const tr = nxt.step === 0 ? transitionFor(nxt.rs.motif, ifc, spec.mode) : null;
         const look = tr ? { motif: tr } : nxt.rs;
         const h: Hist = { motif: rs.motif, params: cand.c.params, ops: cand.c.ops, entries: cand.entries, reps, rho: cand.p.rho, r: cand.p.r, ...(span > 1 ? { step } : {}) };
-        const nl = scoreAll(look, tr ? 'flat' : nxt.aim, ifc, cand.p.next, planned.length + 1, { motif: rs.motif, params: cand.c.params }, tr ? 0 : nxt.step, tr ? 1 : nxt.span, [...history, h]);
+        const nh = mirrorOn ? [...models, cand.m !== undefined ? cand.m : (cand.m = modelOf(cand.c, reps, models))] : models;
+        const nl = scoreAll(look, tr ? 'flat' : nxt.aim, ifc, cand.p.next, planned.length + 1, { motif: rs.motif, params: cand.c.params }, tr ? 0 : nxt.step, tr ? 1 : nxt.span, [...history, h], nh, 1, plain || !keptSoFar);
         comb += nl.length ? nl[0].s : 100;
       }
       ranked.push({ cand, comb });
@@ -309,11 +500,17 @@ function planOnce(spec: DoilySpec, params: ParamSet, overrides: Map<number, numb
     const best = pick.cand;
     score += best.s;
     if (planned.length === 0) ringChains = best.c.ringChains ?? 0;
+    let model: MirrorModel | null | undefined;
+    if (mirrorOn) {
+      model = best.m !== undefined ? best.m : modelOf(best.c, reps, models);
+      if (mirrorLost < 0 && (models.length === 0 || mirrorStatus(models[models.length - 1]) === 'kept') && mirrorStatus(model) === 'lost') mirrorLost = planned.length;
+      models.push(model);
+    }
     const lead = iface.kind === 'lace' ? spaceSlots(iface.entries).leading : 0;
     const before = state;
     iface = ifaceOf(best.entries);
     state = best.p.next;
-    planned.push({ motif: rs.motif, params: best.c.params, auto, cand: best.c, pred: best.p, entries: best.entries, iface, aim, prevLead: lead, source: userIndex, autoReason, reps, before: planned.length === 0 ? startState(params, best.c.ringChains ?? 0) : before, doubled: pendingDouble || undefined, ...(span > 1 ? { step, span } : {}), ...(pendingRegroup ? { regroupedFrom: pendingRegroup.from, inEntries: pendingRegroup.entries } : {}) });
+    planned.push({ motif: rs.motif, params: best.c.params, auto, cand: best.c, pred: best.p, entries: best.entries, iface, aim, prevLead: lead, source: userIndex, autoReason, reps, before: planned.length === 0 ? startState(params, best.c.ringChains ?? 0) : before, doubled: pendingDouble || undefined, ...(span > 1 ? { step, span } : {}), ...(pendingRegroup ? { regroupedFrom: pendingRegroup.from, inEntries: pendingRegroup.entries } : {}), ...(mirrorOn ? { mirror: model } : {}) });
     pendingDouble = false;
     pendingRegroup = undefined;
     return true;
@@ -329,6 +526,11 @@ function planOnce(spec: DoilySpec, params: ParamSet, overrides: Map<number, numb
     // only a contiguous prefix (the kept rounds come first in the plan)
     if (last && kept.every((p, k) => prefix.plan.planned[k] === p)) {
       planned.push(...kept);
+      if (mirrorOn) {
+        for (const p of kept) models.push(p.mirror ?? null);
+        const k = kept.findIndex((p, i) => mirrorStatus(p.mirror) === 'lost' && (i === 0 || mirrorStatus(kept[i - 1].mirror) === 'kept'));
+        if (k >= 0) mirrorLost = k;
+      }
       iface = last.iface; state = last.pred.next; ringChains = prefix.plan.ringChains; reps = last.reps;
       from = prefix.layers;
     }
@@ -378,7 +580,7 @@ function planOnce(spec: DoilySpec, params: ParamSet, overrides: Map<number, numb
     }
     warnings.push(`Round ${i + 1} (${MOTIFS[rs.motif].label}): no way to work it here with these settings — skipped.`);
   }
-  return { planned, warnings, ringChains, score, overrides };
+  return { planned, warnings, ringChains, score, overrides, ...(mirrorOn ? { mirrorLost } : {}) };
 }
 
 /**
@@ -423,6 +625,12 @@ export function generateDoily(spec: DoilySpec, params: ParamSet, hooks: WriteHoo
   const { planned, ringChains } = plan;
   const warnings = [...plan.warnings];
   const n = Math.round(Math.min(MAX_SYMMETRY, Math.max(MIN_SYMMETRY, spec.symmetry)));
+  // engine 4: the planner tracked the mirror axes and had to give them up (recorded, not hidden)
+  if (plan.mirrorLost !== undefined && plan.mirrorLost >= 0) {
+    warnings.push(plan.mirrorLost === 0
+      ? `Mirror symmetry: the flat plan for these layers repeats by rotation only (C${n}); no mirror-true plan of them lies flat.`
+      : `Mirror symmetry: kept through Rnd ${plan.mirrorLost}; from Rnd ${plan.mirrorLost + 1} the rounds repeat by rotation only (C${n}) — no candidate for that layer keeps the axes.`);
+  }
   const title = spec.title?.trim() || (hooks.title ? hooks.title(spec, n) : defaultTitle({ ...spec, symmetry: n }));
 
   let lines: string[] = [];
@@ -461,10 +669,33 @@ export function generateDoily(spec: DoilySpec, params: ParamSet, hooks: WriteHoo
   });
   // notation 2 (notation.md 3.3): the same graph, `next st` after a join read as a crocheter reads it
   const v2 = generatedNotation2([...lines, ...roundLines].join('\n') + '\n');
-  const text = v2.text;
+  let text = v2.text;
   for (let i = 0; i < roundLines.length; i++) roundLines[i] = v2.line(roundLines[i]);
 
-  const compiled = compilePattern(text);
+  let compiled = compilePattern(text);
+  // engine 3: natural notation-2 round starts (natural.ts), kept only when they compile to the same
+  // diagnostics (the structure is the same by construction; generate.test checks it)
+  if ((spec.engine ?? 0) >= 3) {
+    const nat = naturalText(text);
+    if (nat.text !== text) {
+      const c2 = compilePattern(nat.text);
+      const codes = (c: typeof compiled) => c.diagnostics.filter((d) => d.severity !== 'info').map((d) => d.code).join(',');
+      if (c2.pattern && codes(c2) === codes(compiled)) {
+        text = nat.text; compiled = c2;
+        for (let i = 0; i < roundLines.length; i++) roundLines[i] = nat.line(roundLines[i]);
+      } else if ((spec.engine ?? 0) >= 4) {
+        // engine 4: round by round, keeping each natural start that compiles the same (a travel
+        // that slips into J can be what works J, when the round ends by skipping up to it)
+        for (let i = 0; i < roundLines.length; i++) {
+          const nl = nat.line(roundLines[i]);
+          if (nl === roundLines[i] || !text.includes(roundLines[i])) continue;
+          const t2 = text.replace(roundLines[i], nl);
+          const c3 = compilePattern(t2);
+          if (c3.pattern && codes(c3) === codes(compiled)) { text = t2; compiled = c3; roundLines[i] = nl; }
+        }
+      }
+    }
+  }
   const diagnostics = compiled.diagnostics
     .filter((d) => d.severity !== 'info')
     .map((d) => ({ severity: d.severity, code: d.code, message: d.message }));

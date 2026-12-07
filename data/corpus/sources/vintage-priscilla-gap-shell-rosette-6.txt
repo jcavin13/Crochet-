@@ -1,0 +1,15 @@
+Title:      Figure 67. Doily
+Book:       The Priscilla Crochet Book: Centrepieces and Doilies. A collection of beautiful pieces in which are many that are new and novel and many that are old and rare
+Editor:     Belle Robinson
+Year:       1915 ("Copyright, 1915")
+Publisher:  The Priscilla Publishing Company, 85 Broad Street, Boston
+Section:    printed p. 34 (PDF p. 36), left-hand column, "Figure 67. Doily"
+Source:     Internet Archive scan, identifier priscillacrochet01robi, supplied as a PDF by the repository owner; the PDF is not redistributed here
+Retrieved:  2026-12-07 (read from the page image rendered at 300 dpi; the OCR interleaves the columns and was not used)
+Public domain: published 1915 (before 1929)
+Extent:     the opening and rounds 1-7 copied below; the text continues with rounds 8-27 and a border (not copied: the transcription stops after round 4)
+---
+Figure 67. Doily. Materials—Two balls crochet cotton No. 40 and steel needle No. 9 or 10.
+Chain 4, join in a ring. 1st round—12 d over ring. 2d round—* Ch 3, miss 1 d, d in next st; repeat from *. 3d round—6 t over each 3 ch. 4th round—12 t between 3d and 4th of 6 t, sl between groups of 6 t to make a shell. 5th round—* 3 d over top of shell, ch 3, 1 dt (2 loops) between shells, ch 3; repeat from *. 6th round—* 1 t, ch 3, 3 t, ch 3; repeat from *. 7th round—Make trebles all around, having 108 sts; in order to have 108 sts it is necessary to crochet [...]
+
+[Terms: "d" = US single crochet, "t" = US double crochet, "dt" = US treble, "sl" = slip stitch.]

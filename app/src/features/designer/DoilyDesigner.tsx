@@ -22,7 +22,8 @@ import { useDesignYarn } from './yarn';
 import { clampSym, compute, resolveUnlocked, shareCode, toLayers, type DesignerState, type Layer, type Mode } from './state';
 import { AFTER, AfterSource, VintagePresets, VintageRandom, notifyLater, useCatalogue, useVintageEntry } from './vintage';
 import { DOILY_RECIPES } from '@/core/generate/mandala/recipes';
-import { MirrorToggle, OrderPicker } from './ZoneControls';
+import { ROUND_RECIPES } from '@/core/generate/mandala/recipes5';
+import { GrowthPicker, MirrorToggle, OrderPicker } from './ZoneControls';
 
 /** Orders the doily designer offers as chips (7, 9 and 11 follow, marked unusual). */
 const DOILY_USUAL = [4, 5, 6, 8, 10, 12, 16];
@@ -171,7 +172,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
           </div>
         </div>
         {!seedPicks && <OrderPicker usual={DOILY_USUAL} value={n} onPick={(o) => commit({ symmetry: o })} />}
-        {(state.mode === 'guided' || state.random.version === 4) && !state.random.vintage && !state.random.like && (
+        {(state.mode === 'guided' || state.random.version === 4 || state.random.version === 5) && !state.random.vintage && !state.random.like && (
           <MirrorToggle mirror={state.mode === 'random' ? spec.mirror : state.mirror} n={n} onChange={(v) => patch({ mirror: v })} />
         )}
         {state.mode === 'guided' && (orders.divisors.length > 0 || orders.multiples.length > 0) && (
@@ -223,10 +224,13 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
           <div className="dz-seed">
             <label className="dz-label" htmlFor="dz-seed">Seed</label>
             <Input id="dz-seed" inputMode="numeric" value={String(state.random.seed)} onChange={(e) => { const v = parseInt(e.target.value.replace(/\D/g, ''), 10); patchRandom({ seed: Number.isFinite(v) ? v : 0 }); }} />
-            <Button variant="primary" icon="sparkle" onClick={() => patchRandom({ seed: Math.floor(Math.random() * 1_000_000), version: 4 })}>Surprise me</Button>
+            <Button variant="primary" icon="sparkle" onClick={() => patchRandom({ seed: Math.floor(Math.random() * 1_000_000), version: 5 })}>Surprise me</Button>
           </div>
           {state.random.version === 4 && !state.random.vintage && !state.random.like && (
             <p className="small muted dz-share">Zones after traditional round ornament: a hub, petal rings, open and solid zones alternating and graded finer outward, one count change by ×2 or ×1.5, an edge.</p>
+          )}
+          {state.random.version === 5 && !state.random.vintage && !state.random.like && (
+            <GrowthPicker value={state.random.growth} onChange={(growth) => patchRandom({ growth })} />
           )}
           <p className="small muted dz-share">Share: <code>{shareCode(state, spec)}</code></p>
           <VintageRandom cat={cat} state={state} patch={patchRandom} />
@@ -267,6 +271,19 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
             >
               <span className="dz-preset__name">{p.label}</span>
               <span className="dz-preset__meta">{p.spec.symmetry}-fold{p.spec.mirror === false ? ' · rotation only' : ''} · {p.spec.rounds.length} layers · recipe {p.recipe.n}{p.recipe.fit === 'adapted' ? ', adapted' : ''}</span>
+              <span className="dz-preset__blurb">{p.blurb}</span>
+            </button>
+          ))}
+          <p className="dz-presets__group">Vintage rounds: the growth and figures of the 1870–1915 pieces</p>
+          {ROUND_RECIPES.map((p) => (
+            <button
+              key={p.id} type="button" className="dz-preset" aria-pressed={state.presetId === p.id}
+              onClick={() => commit({ symmetry: p.spec.symmetry, rounds: p.spec.rounds }, {
+                presetId: p.id, title: p.spec.title ?? '', target: { shape: 'flat' }, lacy: p.spec.style?.lacy ?? state.lacy, mirror: p.spec.mirror, engine: p.spec.engine,
+              })}
+            >
+              <span className="dz-preset__name">{p.label}</span>
+              <span className="dz-preset__meta">{p.spec.symmetry}-fold{p.spec.mirror === false ? ' · rotation only' : ''} · {p.spec.rounds.length} layers · {p.recipe.shows}</span>
               <span className="dz-preset__blurb">{p.blurb}</span>
             </button>
           ))}

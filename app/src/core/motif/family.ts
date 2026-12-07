@@ -20,7 +20,7 @@ import { toUK } from '../blanket';
 import { hookLabel } from '../amigurumi/rounds';
 import { DEFAULT_PALETTE, planColors } from './colors';
 import { MotifRound, type EngineRound, type Tok } from './engine';
-import { LAYERS, polygonCandidates, type Cand, type Ctx } from './layers';
+import { flowerPetal, polygonCandidates, type Cand, type Ctx } from './layers';
 import { designMotif, planMotif, solveTarget, type DesignResult, type TargetResult } from './design';
 import { presetById } from './presets';
 import type { MotifEdge, MotifRoundInfo } from './types';
@@ -88,8 +88,6 @@ export function partialMotif(design: MotifDesign, part: Part, P: ParamSet): Desi
   const start = plan.rounds[0];
   const centreRounds = plan.rounds.filter((r) => r.stage === 'centre').length;
   if (centreRounds) notes.push(`The whole motif's centre (${centreRounds} round${centreRounds > 1 ? 's' : ''}) is worked all round a ring, which rows cannot do: the ${part} starts with solid rows instead.`);
-  const vRows = polyRounds.filter((r) => LAYERS[r.kind].hidesCorners).length;
-  if (vRows) notes.push('V-stitch rounds are worked as solid rows here.');
   // row 1: sides of the start round, the corners between them, a cut stitch at each end
   const granny = !!start && isSpaceStart(start.kind);
   const g = Number(start?.params.size ?? 3), cc = Number(start?.params.ch ?? 2), per = Number(start?.params.per ?? 2);
@@ -97,6 +95,29 @@ export function partialMotif(design: MotifDesign, part: Part, P: ParamSet): Desi
   const row1 = (): EngineRound => {
     const R = new MotifRound([], P);
     R.ring(0);
+    if (start?.kind === 'flower-start') {
+      // half a flower, like a granny start's half: a dc at each cut end, the petals between with
+      // their chains; the spaces between petals that were corners stay corners
+      const fper = Number(start.params.per ?? 1), fch = Number(start.params.ch ?? 3), petal = flowerPetal(String(start.params.st ?? 'pc'));
+      R.tchCounts('dc');
+      for (let j = 0; j < s * fper; j++) { if (j) R.chain(fch); R.into('ring', [{ st: petal, n: 1 }]); }
+      R.into('ring', [{ st: { t: 'dc' }, n: 1 }]);
+      const out = R.finish();
+      let k = 0;
+      out.next.forEach((t) => { if (t.kind === 'sp') { if ((k + 1) % fper === 0) t.corner = true; k++; } });
+      return out;
+    }
+    if (start?.kind === 'wheel-start') {
+      // half a wheel: a spoke at each cut end and s·per − 1 spaces between (per − 1 along each full
+      // side, as in the whole wheel), the s − 1 corners where the whole wheel's sides meet
+      const wper = Number(start.params.per ?? 2), wch = Number(start.params.ch ?? 2), sh = (start.params.st as 'dc' | 'tr') ?? 'tr';
+      R.tchCounts(sh);
+      for (let j = 0; j < s * wper - 1; j++) { R.chain(wch); R.into('ring', [{ st: { t: sh }, n: 1 }]); }
+      const out = R.finish();
+      let k = 0;
+      out.next.forEach((t) => { if (t.kind === 'sp') { if ((k + 1) % wper === 0) t.corner = true; k++; } });
+      return out;
+    }
     const tallH = h === 'sc' ? 'dc' : h;
     R.tchCounts(tallH);
     const sideN = granny ? g : Math.max(1, per - 1);
@@ -118,12 +139,14 @@ export function partialMotif(design: MotifDesign, part: Part, P: ParamSet): Desi
     void items;
     return out;
   };
-  // rows from the parent's polygon rounds (V-stitches as solid); the edge row last
-  const asRow = (k: LayerKind): LayerKind => (LAYERS[k].hidesCorners ? 'solid' : k);
+  // rows from the parent's polygon rounds, V-stitch rows included (they were solid rows until
+  // 2026-12, issue M4: a V-stitch round worked as a row is ordinary crochet); the edge row last
+  const asRow = (k: LayerKind): LayerKind => k;
   const body = polyRounds.slice(0, -1).map((r) => ({ kind: asRow(r.kind), params: r.params }));
   const last = polyRounds[polyRounds.length - 1];
   const edge = last ? { kind: asRow(last.kind), params: last.params } : { kind: 'edge' as LayerKind, params: {} };
-  const ctxBase = (prev: Tok[], index: number): Ctx => ({ prev, n, m: plan.m, P, heights: ['sc', 'hdc', 'dc', 'tr'], lacy: 0.5, index, rows: true });
+  // (the generator version goes along for the rows' own choices: generator 3's lacy corners)
+  const ctxBase = (prev: Tok[], index: number): Ctx => ({ prev, n, m: plan.m, P, heights: ['sc', 'hdc', 'dc', 'tr'], lacy: 0.5, index, rows: true, ...(spec.gen ? { gen: spec.gen } : {}) });
   const perSide = (list: Tok[]) => {
     // full sides of a row: between the row ends (outermost stitches excluded) and the corners
     const inner = list.slice(1, -1);

@@ -31,6 +31,9 @@ export interface SurveyRow {
   nodes: number;
   iterations: number;
   ms: number;
+  /** CPU time of the solve (this process's, where the runtime reports it; else the wall time ms):
+   *  what the solve costs, unlike ms not inflated when other work shares the machine */
+  cpuMs: number;
   /** every position of the result is finite */
   finite: boolean;
 }
@@ -47,12 +50,13 @@ export function surveyPattern(pattern: Pattern, opts: SurveyOptions = {}): Surve
   const flat = analyzeFlatness(pattern.graph, params);
   const real = flat.rounds.filter((r) => r.class !== 'n/a');
   const lastA = real[real.length - 1];
-  const t0 = now();
+  const t0 = now(), c0 = cpuNow();
   const res = simulate(pattern, params, {
     gtolRound: opts.gtolRound ?? FAST_TOLERANCES.gtolRound,
     gtolFinal: opts.gtolFinal ?? FAST_TOLERANCES.gtolFinal,
   });
   const ms = now() - t0;
+  const c1 = cpuNow(), cpuMs = c0 !== null && c1 !== null ? c1 - c0 : ms;
   const net = res.network;
   const X = res.positions;
   let finite = true;
@@ -66,6 +70,14 @@ export function surveyPattern(pattern: Pattern, opts: SurveyOptions = {}): Surve
     sim: m.class, A: m.A, W: m.W,
     converged: res.converged,
     roundsUnsettled: res.roundsConverged.filter((c) => !c).length,
-    nodes: net.nNodes, iterations: res.iterations, ms, finite,
+    nodes: net.nNodes, iterations: res.iterations, ms, cpuMs, finite,
   };
+}
+
+/** This process's CPU time in ms (user + system), or null outside Node. */
+function cpuNow(): number | null {
+  const proc = (globalThis as { process?: { cpuUsage?: () => { user: number; system: number } } }).process;
+  if (!proc?.cpuUsage) return null;
+  const c = proc.cpuUsage();
+  return (c.user + c.system) / 1000;
 }

@@ -22,14 +22,16 @@ export type StitchType = 'ch' | 'slst' | 'sc' | 'hdc' | 'dc' | 'tr' | 'dtr' | 't
 export type Anchor = { node: number } | { space: number };
 export type GraphNode = {
   id: number; type: StitchType; round: number; into: Anchor[];
-  loop?: 'flo' | 'blo' | 'fp' | 'bp'; role?: 'tch'; countsAs?: StitchType; tag?: 'cluster' | 'sewn';
+  loop?: 'flo' | 'blo' | 'fp' | 'bp'; role?: 'tch'; countsAs?: StitchType; tag?: 'cluster' | 'sewn' | 'drop' | 'knot' | 'roll';
   legs?: number; loops?: number; chains?: number;
+  /** knot stitch: loop length in mm; roll stitch: wraps (notation.md 3.15) */
+  length?: number; wraps?: number;
   group?: { kind: 'inc' | 'shell' | 'v'; id: number };
   /** working colour from this node on (notation.md 3.10) */
   color?: string;
   src?: { line: number; col: number; endLine?: number; endCol?: number };
 };
-export type GraphSpace = { id: number; kind: 'chsp' | 'ring'; round: number; chains: number[]; mid?: true };
+export type GraphSpace = { id: number; kind: 'chsp' | 'ring'; round: number; chains: number[]; mid?: true; padding?: true; wraps?: number };
 export type GraphRound = {
   index: number; label: string; kind: 'round' | 'row' | 'foundation';
   joined?: boolean; turned?: boolean; reversed?: boolean; first: number; last: number;
@@ -37,7 +39,10 @@ export type GraphRound = {
   src?: { line: number; endLine?: number };
   /** projects (spec/project.md): index into graph.pieces */
   piece?: number;
+  /** a short row (notation.md 3.15) */
+  short?: true;
 };
+
 export type Pattern = {
   format: 'crochet-pattern';
   version: '0.1';

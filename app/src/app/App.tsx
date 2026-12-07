@@ -18,6 +18,7 @@ const Amigurumi = page(() => import('@/features/amigurumi/index.tsx'));
 const About = page(() => import('@/features/about/index.tsx'));
 const Blanket = page(() => import('@/features/blanket/index.tsx'));
 const Motifs = page(() => import('@/features/motif/index.tsx'));
+const Edging = page(() => import('@/features/edging/index.tsx'));
 const Vintage = page(() => import('@/features/gallery/vintage/VintagePage.tsx'));
 const Techniques = page(() => import('@/features/gallery/vintage/TechniquesPage.tsx'));
 
@@ -91,6 +92,7 @@ function RoutedApp() {
             <Route path="/amigurumi" element={<Amigurumi />} />
             <Route path="/blanket" element={<Blanket />} />
             <Route path="/motifs" element={<Motifs />} />
+            <Route path="/edging" element={<Edging />} />
             <Route path="/vintage/:slug?" element={<Vintage />} />
             <Route path="/techniques" element={<Techniques />} />
             <Route path="/about" element={<About />} />

@@ -35,8 +35,14 @@ export function hatchesOf(type: StitchType): number {
 }
 
 export function symbolOf(n: Node): SymbolSpec {
+  // (notation.md 3.15: a knot stitch, a drop-loop join, a roll stitch — each its own glyph and legend entry)
+  if (n.type === 'ch' && n.tag === 'knot') return { key: n.length ? `knot:${n.length}` : 'knot', base: 'ch', legs: 1, cluster: false, hatches: 0, tag: 'knot', ...(n.length ? { size: n.length } : {}) };
   if (n.type === 'ch') return { key: 'ch', base: 'ch', legs: 1, cluster: false, hatches: 0 };
+  if (n.type === 'slst' && n.tag === 'drop') return { key: 'slst:drop', base: 'slst', legs: 1, cluster: false, hatches: 0, tag: 'drop' };
   if (n.type === 'slst') return { key: 'slst', base: 'slst', legs: 1, cluster: false, hatches: 0 };
+  if (n.type === 'hdc' && n.tag === 'roll') {
+    return { key: n.wraps ? `roll${n.wraps}` : 'roll', base: 'hdc', legs: Math.max(1, n.into.length), cluster: false, hatches: 0, tag: 'roll', ...(n.wraps ? { size: n.wraps } : {}) };
+  }
   if (n.type === 'picot') {
     const c = n.chains ?? 3;
     return { key: c === 3 ? 'picot' : `picot${c}`, base: 'picot', legs: 1, cluster: false, hatches: 0, size: c };
@@ -61,8 +67,9 @@ export function symbolOf(n: Node): SymbolSpec {
 }
 
 /** The symbol of a spike (notation.md 3.13): the stitch's own, elongated, with its own legend entry. */
-export function spikeSymbol(spec: SymbolSpec): SymbolSpec {
-  return { ...spec, key: `${spec.key}:spike`, spike: true };
+export function spikeSymbol(spec: SymbolSpec, held = false): SymbolSpec {
+  // (a stitch into one a short row left, notation.md 3.15: drawn the same, named apart)
+  return held ? { ...spec, key: `${spec.key}:held`, spike: true, held: true } : { ...spec, key: `${spec.key}:spike`, spike: true };
 }
 
 /* ------------------------------------------------------------------ path helpers */
@@ -134,6 +141,9 @@ export function glyph(n: ChartNode, o: SymbolOptions = {}): Glyph {
   const K = o.scale ?? 1;
   const T: Pt = { x: n.x, y: n.y };
   if (n.symbol.seam) return seamGlyph(n, o, K);
+  if (n.symbol.tag === 'knot') return knotGlyph(n, K);
+  if (n.symbol.tag === 'drop' && n.kind === 'slst') return dropGlyph(n, K);
+  if (n.symbol.tag === 'roll' && n.kind === 'stitch') return rollGlyph(n, K);
   switch (n.kind) {
     case 'chain':
     case 'tch':
@@ -181,6 +191,68 @@ export function glyph(n: ChartNode, o: SymbolOptions = {}): Glyph {
 }
 
 /**
+ * Knot stitch (Solomon's knot, notation.md 3.15): a loop drawn out long along the course — a long
+ * narrow oval, as long as the knot's length — locked at its end by a small sc cross.
+ */
+function knotGlyph(n: ChartNode, K: number): Glyph {
+  const T: Pt = { x: n.x, y: n.y };
+  const u = { x: Math.cos(n.rot), y: Math.sin(n.rot) };
+  const L = Math.max(0.5, n.len ?? 1.2);
+  const rx = L / 2 - 0.06, ry = SYM.chRy * 0.85 * K;
+  const end = add(T, u, rx);
+  const k = 0.09 * K;
+  return { stroke: ellipse(T, rx, ry, n.rot) + line({ x: end.x - k, y: end.y - k }, { x: end.x + k, y: end.y + k }) + line({ x: end.x - k, y: end.y + k }, { x: end.x + k, y: end.y - k }), fill: '' };
+}
+
+/**
+ * Drop-loop join (notation.md 3.15): the hook out of the loop and the dropped loop pulled through
+ * the place named — it joins like a sl st but adds nothing: a short connector across the join, a
+ * small open loop at the place it is pulled through, not a sl st's dot.
+ */
+function dropGlyph(n: ChartNode, K: number): Glyph {
+  const T: Pt = { x: n.x, y: n.y };
+  const u = { x: Math.cos(n.rot), y: Math.sin(n.rot) };
+  const r = 0.075 * K;
+  const a = add(T, u, -0.22 * K), b = add(T, u, 0.22 * K);
+  return { stroke: line(a, add(T, u, -r)) + circle(T, r) + line(add(T, u, r), b), fill: '' };
+}
+
+/**
+ * Roll (bullion) stitch (notation.md 3.15): the hdc's stem and bar with the wraps coiled round it —
+ * a long oval round the stem, one crossing line per wrap (up to 12), longer the more wraps.
+ */
+function rollGlyph(n: ChartNode, K: number): Glyph {
+  const T: Pt = { x: n.x, y: n.y };
+  const legs = n.legs.length ? n.legs : [add(T, { x: Math.cos(n.rot), y: Math.sin(n.rot) }, -1)];
+  const m = legs.reduce((a, p) => ({ x: a.x + p.x / legs.length, y: a.y + p.y / legs.length }), { x: 0, y: 0 });
+  const d = norm(sub(T, m)), q = perpOf(d);
+  const A = add(m, d, SYM.gap);
+  const L = Math.max(0.3, len(sub(T, A)));
+  let stroke = '';
+  for (const p of legs) stroke += line(add(p, norm(sub(T, p)), SYM.gap), T);
+  stroke += line(add(T, q, -SYM.bar * K), add(T, q, SYM.bar * K));
+  const w = Math.max(1, n.symbol.size ?? 7);
+  const cl = L * Math.min(0.8, 0.3 + 0.05 * w), c = add(A, d, (L - cl) / 2 + cl / 2 - 0.04);
+  const ry = 0.13 * Math.min(K, 1.3);
+  stroke += ellipse(c, cl / 2, ry, Math.atan2(d.y, d.x));
+  const nW = Math.min(12, w);
+  for (let i = 0; i < nW; i++) {
+    const t = (i + 0.5) / nW - 0.5, p = add(c, d, t * cl * 0.86);
+    const e = ry * Math.sqrt(Math.max(0, 1 - (2 * t * 0.86) ** 2));
+    stroke += line(add(add(p, q, -e), d, -0.03), add(add(p, q, e), d, 0.03));
+  }
+  return { stroke, fill: '' };
+}
+
+/** Padding ring (notation.md 3.15): thread wound round a finger, used as a ring — a thick ring of wound turns. */
+export function paddingRingGlyph(r: number, wraps = 10): Glyph {
+  const k = Math.max(2, Math.min(5, Math.round(wraps / 4)));
+  let stroke = '';
+  for (let i = 0; i < k; i++) stroke += circle({ x: 0, y: 0 }, r + (i - (k - 1) / 2) * 0.045);
+  return { stroke, fill: '' };
+}
+
+/**
  * Level-of-detail glyph, for a crowded chart shown small (a big mandala on a phone): stems without
  * hatches or caps (a tog's legs still meet at its top), chains as short strokes along the course,
  * sl sts as small dots — the rounds' structure reads; the symbols come back when zoomed in.
@@ -193,7 +265,7 @@ export function lodGlyph(n: ChartNode, o: SymbolOptions = {}): Glyph {
     case 'chain':
     case 'tch':
     case 'ringch': {
-      const k = 0.22 * Math.min(1, n.scale ?? 1);
+      const k = n.symbol.tag === 'knot' ? Math.max(0.25, (n.len ?? 1.2) / 2 - 0.06) : 0.22 * Math.min(1, n.scale ?? 1);
       return { stroke: line(add(T, u, -k), add(T, u, k)), fill: '' };
     }
     case 'slst':
@@ -410,6 +482,9 @@ export function legendName(spec: SymbolSpec, terms: Terms): { abbr: string; name
   const nm = (t: StitchType) => nameOf(t, terms);
   if (spec.seam === 'sewn') return { abbr: 'sewn seam', name: 'whip stitch / mattress stitch, sewn with a needle (one tick per stitch)' };
   if (spec.seam) return { abbr: `${nm(spec.seam === 'sc' ? 'sc' : 'slst')} seam`, name: `${spec.seam === 'sc' ? full.sc : 'slip stitch'} worked through both pieces (seam)` };
+  if (spec.tag === 'knot') return { abbr: spec.size ? `knot st (${spec.size} mm)` : 'knot st', name: `knot stitch (Solomon's knot): a loop drawn out${spec.size ? ` ${spec.size} mm` : ''} and locked with a ${nm('sc')}` };
+  if (spec.tag === 'drop') return { abbr: 'drop loop', name: 'drop-loop join: the loop dropped and pulled through (joins, adds no height)' };
+  if (spec.tag === 'roll') return { abbr: spec.size ? `${spec.size}-wrap roll st` : 'roll st', name: `roll (bullion) stitch: yarn wrapped${spec.size ? ` ${spec.size} times` : ''} round the hook, drawn through together` };
   switch (spec.base) {
     case 'ch': return { abbr: 'ch', name: 'chain' };
     case 'slst': return { abbr: nm('slst'), name: 'slip stitch' };
@@ -430,7 +505,9 @@ export function legendName(spec: SymbolSpec, terms: Terms): { abbr: string; name
     abbr = `${abbr} ${spec.loop}`;
     name = `${name}, ${spec.loop === 'flo' ? 'front' : 'back'} loop only`;
   }
-  if (spec.spike) {
+  if (spec.held) {
+    name = `${name}, into a stitch a short row left (two rows below)`;
+  } else if (spec.spike) {
     abbr = `spike ${abbr}`;
     name = `spike ${name} (into a row below)`;
   }
@@ -449,11 +526,14 @@ export function legendEntries(layout: ChartLayout, terms: Terms = 'US', upto?: n
     else m.set(n.symbol.key, { key: n.symbol.key, spec: n.symbol, ...legendName(n.symbol, terms), count: 1 });
   }
   const out = [...m.values()];
+  if (layout.ring?.kind === 'padding') {
+    out.push({ key: 'pr', spec: { key: 'pr', base: 'ch', legs: 1, cluster: false, hatches: 0, ...(layout.ring.wraps ? { size: layout.ring.wraps } : {}) }, abbr: 'pr', name: `padding ring (thread wound${layout.ring.wraps ? ` ${layout.ring.wraps} times` : ''} round a finger, used as a ring)`, count: 1 });
+  }
   if (layout.ring?.kind === 'magic') {
     out.push({ key: 'mr', spec: { key: 'mr', base: 'ch', legs: 1, cluster: false, hatches: 0 }, abbr: 'mr', name: 'magic ring (adjustable ring)', count: 1 });
   }
   const rank = (e: LegendEntry) => {
-    const i = ORDER.indexOf(e.key === 'mr' ? 'mr' : e.spec.base);
+    const i = ORDER.indexOf(e.key === 'mr' || e.key === 'pr' ? 'mr' : e.spec.base);
     return (i < 0 ? 99 : i) * 100 + (e.spec.legs > 1 ? 10 : 0) + (e.spec.cluster ? 5 : 0) + (e.spec.loop ? 2 : 0) + (e.spec.spike ? 1 : 0);
   };
   return out.sort((a, b) => rank(a) - rank(b) || a.key.localeCompare(b.key));
@@ -465,6 +545,7 @@ export function legendEntries(layout: ChartLayout, terms: Terms = 'US', upto?: n
  */
 export function sampleGlyph(spec: SymbolSpec, o: SymbolOptions = {}, heightUnits = 1.9): Glyph {
   if (spec.key === 'mr') return magicRingGlyph(0.45);
+  if (spec.key === 'pr') return paddingRingGlyph(0.42, spec.size);
   if (spec.seam) {
     return glyph({
       id: 0, round: 0, kind: 'stitch', type: spec.base, symbol: spec, x: 0, y: 0, rot: 0,
@@ -478,6 +559,7 @@ export function sampleGlyph(spec: SymbolSpec, o: SymbolOptions = {}, heightUnits
     id: 0, round: 0, kind: 'stitch', type: spec.base, symbol: spec, x: top.x, y: top.y, rot: -Math.PI / 2,
     legs: [], cx: 0, cy: 0, s: 0, course: true, r: 0,
   };
+  if (spec.tag === 'knot') return glyph({ ...n, kind: 'chain', x: 0, y: 0, rot: 0, len: 1.5 }, o);
   if (spec.base === 'ch') return glyph({ ...n, kind: 'chain', x: 0, y: 0, rot: 0 }, o);
   if (spec.base === 'slst') return glyph({ ...n, kind: 'slst', x: 0, y: 0, rot: 0 }, o);
   if (spec.base === 'picot') return glyph({ ...n, kind: 'picot', x: 0, y: 0.3, rot: -Math.PI / 2 }, o);

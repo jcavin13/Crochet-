@@ -1296,6 +1296,27 @@ def repeat_structure(net: Network, emb: Embedding) -> tuple[list[int], int]:
     seq = [i for i in g.round_nodes(last) if i not in trav and not np.isnan(P[i, 0])]
     while seq and g.nodes[seq[-1]]["type"] == "slst":
         seq.pop()
+    found = _repeats_of(net, seq)
+    if found > 1:
+        return seq, found
+    # round 9: a round opening with its repeat's own slip stitch (`*sl st in next sp, ch 5, ...* x11`,
+    # fastened off without a join) loses that stitch as travel: count it again with its opening slip stitches
+    lead = []
+    for i in g.round_nodes(last):
+        if i not in trav or g.nodes[i]["type"] != "slst":
+            break
+        if not np.isnan(P[i, 0]):
+            lead.append(i)
+    if lead:
+        seq2 = lead + seq
+        n2 = _repeats_of(net, seq2)
+        if n2 > 1:
+            return seq2, n2
+    return seq, 1
+
+
+def _repeats_of(net: Network, seq: list[int]) -> int:
+    g = net.graph
     sig = []
     prev = None
 
@@ -1326,7 +1347,7 @@ def repeat_structure(net: Network, emb: Embedding) -> tuple[list[int], int]:
             break
     while n_best > REPEAT_MAX:
         n_best = next(d for d in range(REPEAT_MAX, 0, -1) if n_best % d == 0)
-    return seq, n_best
+    return n_best
 
 
 def _extrema(r: list[float], eps: float, want_max: bool) -> list[int]:
@@ -1378,13 +1399,18 @@ def _plateau_pick(vals: list[float], eps: float, want_max: bool) -> int:
     return run[(len(run) - 1) // 2]
 
 
+#: twin points only on an edge of at most this many repeats (TypeScript TWIN_MAX_REPEATS)
+TWIN_MAX_REPEATS = 24
+
+
 def select_pins(net: Network, emb: Embedding, mode: str = "auto", config: dict | None = None) -> Pins:
     """Pins a blocker would put in (physics.md §7.2).
 
     Circular pieces whose outermost round has n >= 3 structural repeats (`repeat_structure`, p = L / n
     nodes each) and a relief (r_max - r_min) / r_max >= `smooth_relief` in the reference embedding:
     the *points* are the nodes at the offset j in the repeat with the largest mean distance from the
-    centre over the n repeats, the *valleys* at the offset with the smallest; both are symmetric
+    centre over the n repeats (and at every other offset that is a local maximum within `pin_twin` of
+    it, not a chain: twin points, as the two picots of a fan), the *valleys* at the offset with the smallest; both are symmetric
     groups (`pin_targets`). Valleys are pinned for mode "valleys", or in "auto" when
     (r_points - r_valleys) / r_points > `deep_relief`. Mode "every": every local radial maximum of
     the boundary (every loop and picot), each where it is.
@@ -1402,6 +1428,7 @@ def select_pins(net: Network, emb: Embedding, mode: str = "auto", config: dict |
     smooth = float(cfg.get("smooth_relief", 0.04))
     deep = float(cfg.get("deep_relief", 0.35))
     bins = int(cfg.get("boundary_bins", 1440))
+    twin = float(cfg.get("pin_twin", 0.02))
     P = emb.P
     cx, cy = emb.centre
     B = boundary_nodes(net, emb, bins) if emb.kind != "circle" else outer_round_nodes(net, emb)
@@ -1438,6 +1465,23 @@ def select_pins(net: Network, emb: Embedding, mode: str = "auto", config: dict |
             d = wrap_angle(math.atan2(P[points[1], 1] - cy, P[points[1], 0] - cx) - math.atan2(P[points[0], 1] - cy, P[points[0], 0] - cx))
             sgn = -1.0 if d < 0 else 1.0
             groups.append((points, sgn))
+            # twin points (2026-12-09): the repeat's other points as far out (within pin_twin) are pinned too
+            # (not on a ring made mid-round)
+            from .blocking import mid_ring_covers
+            ring_cover = {v for cov in mid_ring_covers(net.graph).values() for v in cov}
+            def _dip(k):
+                a, b = min(k, jp), max(k, jp)
+                return max(min(mean_r[a:b + 1]), min(mean_r[q % p] for q in range(b, a + p + 1)))
+            for k in _extrema(mean_r, eps, True):
+                # (round 8b) a point of its own: the edge dips a third of the way to the valley between
+                # ... and far enough from it to take a pin of its own (2 sc widths; not on an edge of more than TWIN_MAX_REPEATS repeats)
+                gap = math.hypot(P[seq[k], 0] - P[seq[jp], 0], P[seq[k], 1] - P[seq[jp], 1])
+                deep_dip = (mean_r[jp] - _dip(k) >= (mean_r[jp] - mean_r[jv]) / 3
+                            and gap >= 2 * net.params.width("sc") and n <= TWIN_MAX_REPEATS)
+                # as far out: within pin_twin, or within the point band of the repeat's relief
+                far = mean_r[k] >= mean_r[jp] * (1 - twin) or mean_r[jp] - mean_r[k] <= band * (mean_r[jp] - mean_r[jv])
+                if (k != jp and deep_dip and net.graph.nodes[seq[k]]["type"] != "ch" and seq[k] not in ring_cover and far):
+                    groups.append(([seq[k + q * p] for q in range(n)], sgn))
             repeats, sym, done = n, True, True
             rp = sum(rad(i) for i in points) / n
             rv = sum(rad(i) for i in valleys) / n
@@ -1495,6 +1539,38 @@ def select_pins(net: Network, emb: Embedding, mode: str = "auto", config: dict |
                 ks.append(best)
         sym = len(ks) == npins
         groups.append(([B[k] for k in ks], 1.0 if sym else 0))
+    # (2026-12-09) the last row of a row piece with nothing after it (an edging): the tip of every
+    # scallop or point, when the row's relief is at least half a stitch high (TypeScript selectPins)
+    o = getattr(net, "outline", None)
+    nR = len(net.graph.rounds)
+    if emb.kind != "circle" and o is not None and nR and o.round_kind[nR - 1] == "row":
+        Rr = net.graph.rounds[nR - 1]
+        ids = [i for i in range(Rr["first"], min(Rr["last"], net.n_nodes - 1) + 1) if Rr["first"] >= 0 and o.has[i]
+               and not np.isnan(P[i, 0]) and net.graph.nodes[i]["type"] != "slst"]
+        st = [i for i in ids if net.graph.counts_as_stitch(i)]
+        if len(ids) >= 3 and st:
+            y = [float(P[i, 1]) for i in ids]
+            ymax, ymin = max(y), min(y)
+            hm = float(np.mean([net.height[i] for i in st]))
+            if ymax - ymin >= 0.5 * hm:
+                # one pin per run of the row standing in the upper half of its relief, at the run's
+                # highest node (the middle one of a level top)
+                mid, tol = ymin + 0.5 * (ymax - ymin), 0.02 * hm
+                tips = []
+                k = 0
+                while k < len(ids):
+                    if y[k] < mid:
+                        k += 1
+                        continue
+                    e = k
+                    while e + 1 < len(ids) and y[e + 1] >= mid:
+                        e += 1
+                    top = max(y[k:e + 1])
+                    at = [q for q in range(k, e + 1) if y[q] >= top - tol]
+                    tips.append(ids[at[(len(at) - 1) // 2]])
+                    k = e + 1
+                if len(tips) >= 2:
+                    groups.append((tips, 0))
     nodes: list[int] = []
     for ids, _ in groups:
         for i in ids:

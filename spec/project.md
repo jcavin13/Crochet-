@@ -241,6 +241,43 @@ colourway (`colours …`), and, for join-as-you-go, the sides joined to slots ma
 | `whip stitch` / `mattress` | a `seam` piece ("Seam (sewn)") of `slst` nodes tagged `sewn`, two anchors each | as above |
 | points (circles) | one join-as-you-go slip stitch, after the new circle's point target, into the neighbour's point target | `joining point a to point b of P` |
 
+**Joining at picots / loops only** (`joining side a to side b of P at picots` / `at loops`;
+`joining picot a to picot b of P`; `joining loop a to loop b of P`). Lace motifs (Irish and
+Maltese flowers, picot-edged squares, filling wheels) touch their neighbours only at picots or at
+chain loops; the stitches between stay free. The join points are then only those:
+
+* `at loops`: every chain space of side *a* — the corner spaces included; a corner that is a
+  stitch is not joined — j-th ↔ j-th in facing order against the chain spaces of side *b*. What is
+  made in each loop is the chain-space rule above (ch-3 → `ch 1, sl st, ch 1`; ch-5 → `ch 2, sl st,
+  ch 2`; two joins in one corner loop as above).
+* `at picots`: the picots of side *a* (a picot belongs to the side of the target it follows, the
+  `Side.picots` list), j-th ↔ j-th in facing order against the picots of side *b*. A joined picot
+  of *k* chains is worked "ch ⌈(k−1)/2⌉, sl st in the neighbour's picot, ch ⌊(k−1)/2⌋, close": the
+  join slip stitch takes the place of the picot's middle chain. In the graph the picot node keeps
+  `chains: k − 1` and the join slip stitch follows it (`joinAt: "chain"`, one anchor: the
+  neighbour's picot node); its round's stitch and picot counts are unchanged. `pieceGraph` gives the
+  piece back with the picot whole. A ch-1 picot has no middle chain to give: `E_SYNTAX`.
+* `picot a to picot b of P` (and `loop a to loop b`): one join, at the a-th picot (chain loop) of
+  the new piece's last round, counted in its working order from the start of the round, into the
+  b-th of P's last round. This is the form for circles (flowers), which have no sides; several are
+  combined with `and` (`joining picot 1 to picot 3 of Flower 1 and picot 2 to picot 2 of Flower
+  2`). A picot takes one join (`E_SIDE_JOINED_TWICE`); a loop may take two (a corner loop meeting
+  two neighbours). For circles the join also records a touch point on each circle (`point` /
+  `toPoint`), so the placement solver places them as for `joining point …`: of the two points
+  either side of each picot (loop), the pair that brings the two picots together (a picot δ past
+  its point on one circle and δ' on the other meet when δ + δ' = 0). Known limit: the solver works
+  from touch points only, so a second join between the same two circles (two picots of one flower
+  to two of the next) is reported `W_JOIN_LOOP`, and three flowers joined in a triangle seldom
+  close within its tolerance; the stitches are right either way.
+* The explicit form is the same text an `at picots` join compiles through: `ch-2 picot, along side
+  2 of Motif 1, sl st in 1st picot of it` (picots are on the facing list `along` walks, in place
+  after the target each follows; `next / Nth / last picot of it`). It gives the same stitches.
+* Diagnostics: `E_JOIN_MISMATCH` when the counts differ (ease with `, easing` as above) or a side
+  has no picots / loops ("has no picots to join at"); `E_UNKNOWN_SIDE` for a picot or loop number
+  past the round's count (the message gives the count); `E_SYNTAX` for `at …` on a touch-point join
+  or a picot joined to a side. `PieceJoin.at` records the kind; `index` / `toIndex` the numbers of
+  a `picot a to picot b` join.
+
 Mismatched counts are `E_JOIN_MISMATCH`, unless the join says `easing` and the counts differ by at
 most 10 % of the larger: then point i of the side with more points meets point
 round(i·(n_short − 1)/(n_long − 1)) of the other (some points of the shorter side take two).

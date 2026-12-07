@@ -18,6 +18,7 @@ export type GraphIssueCode =
   | 'G_STITCH_COUNT'
   | 'G_DECLARED_COUNT'
   | 'G_TYPE'
+  | 'G_TAG'
   | 'G_ANCHOR_RANGE'
   | 'G_ANCHOR_FORWARD'
   | 'G_ANCHOR_ROUND'
@@ -189,6 +190,12 @@ export function validateGraph(g: Graph, opts: ValidateOptions = {}): GraphIssue[
     }
     if (n.color !== undefined && (typeof n.color !== 'string' || !n.color)) add({ severity: 'error', code: 'G_COLOR', message: `node ${id}: color must be a palette key`, node: id });
     if (n.role === 'tch' && n.type !== 'ch') add({ severity: 'error', code: 'G_COUNTS_AS', message: `node ${id}: role tch on a ${n.type}`, node: id });
+    // the tags of notation.md 3.15 belong to one node type each
+    if (n.tag === 'drop' && n.type !== 'slst') add({ severity: 'error', code: 'G_TAG', message: `node ${id}: tag drop (a drop-loop join) is only allowed on a slst`, node: id });
+    if (n.tag === 'knot' && (n.type !== 'ch' || n.role !== undefined || n.countsAs !== undefined)) add({ severity: 'error', code: 'G_TAG', message: `node ${id}: tag knot (a knot stitch) is only allowed on a plain ch`, node: id });
+    if (n.tag === 'roll' && n.type !== 'hdc') add({ severity: 'error', code: 'G_TAG', message: `node ${id}: tag roll (a roll stitch) is only allowed on an hdc`, node: id });
+    if (n.length !== undefined && (n.tag !== 'knot' || !(n.length > 0))) add({ severity: 'error', code: 'G_TAG', message: `node ${id}: length is only for a knot stitch, and must be positive`, node: id });
+    if (n.wraps !== undefined && (n.tag !== 'roll' || !Number.isInteger(n.wraps) || n.wraps < 1)) add({ severity: 'error', code: 'G_TAG', message: `node ${id}: wraps is only for a roll stitch, and must be a whole number of at least 1`, node: id });
     if (n.tag === 'cluster') {
       if (into.length < 2) add({ severity: 'error', code: 'G_CLUSTER', message: `cluster ${id} needs at least 2 legs`, node: id });
       const k0 = JSON.stringify(into[0]);
@@ -235,7 +242,10 @@ export function validateGraph(g: Graph, opts: ValidateOptions = {}): GraphIssue[
           const msg = gapProblem(nodes, rounds, a.node, a.between);
           if (msg) add({ severity: 'error', code: 'G_ANCHOR_PART', message: `node ${id} is worked between nodes ${a.node} and ${a.between}: ${msg}`, node: id });
         }
-        if (R && t.round !== n.round && t.round !== n.round - 1) {
+        // a short row (notation.md 3.15) left stitches of the row below it for a later row
+        const held = R?.kind === 'row' && t.round < n.round - 1 && rounds[t.round + 1]?.short === true;
+        if (R && t.round !== n.round && t.round !== n.round - 1 && !held) {
+
           add({ severity: 'warning', code: 'G_ANCHOR_ROUND', message: `node ${id} (${R.label}) is worked into node ${a.node} of round ${t.round}, not the previous round`, node: id });
         }
       } else if ('space' in a) {

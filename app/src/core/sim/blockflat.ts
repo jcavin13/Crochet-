@@ -12,13 +12,14 @@ import { simConfig as defaultConfig, type SimConfig } from '../params';
 import { Lbfgs, now as clock, springEnergy, type SpringSet } from './lbfgs';
 import { COURSE, FAN_ON_LOOP, WALE, countsAsStitch, type Network } from './network';
 import { onArm } from './spine';
+import { analyzeFlatness, midRingCovers } from '../flatness';
 import { blockingConfig, pinRound, pinTargets, referenceEmbedding, segCross, selectPins, travelNodes, type Embedding, type PinMode, type Pins } from './embedding';
 
 /** setupFlatBlock's error when the reference embedding leaves the piece undrawn or unpinned. */
 export const NO_LAYOUT = 'blocking from the reference: the chart layout does not draw this piece (no verdict)';
 
 export type FlatVerdict = 'blocks flat' | 'firm pinning' | 'will not block flat';
-export type FlatReason = '' | 'ruffle' | 'folds' | 'stretch' | 'cup' | 'full';
+export type FlatReason = '' | 'ruffle' | 'folds' | 'stretch' | 'cup' | 'full' | 'rings';
 
 export interface RoundStrain {
   round: number;
@@ -53,6 +54,8 @@ export interface FlatBlockResult {
   neededRound: number;
   stretch: number; stretchRound: number;
   compression: number; compressionRound: number;
+  /** N29: the waviest judged round's outline excess over its reference shape, at the shown size and at the natural size */
+  wave: number; waveRound: number; naturalWave: number; naturalWaveRound: number;
   rounds: RoundStrain[];
   /** [3 nParticles] blocked positions (z = 0; NaN: not made) */
   positions: Float64Array;
@@ -190,6 +193,129 @@ export function orderEnergy(op: OrderPairs, X: ArrayLike<number>, G: Float64Arra
   return E;
 }
 
+/**
+ * Ring contact (N9, 2026-12-09). Rings made mid-round or mid-row (`Space.mid`) are covered discs
+ * about D = (R+2)/π cover-stitch widths across (R its chains — as the flatness crowding check): two
+ * neighbouring rings of one round (consecutive by their first chain; the last and the first of a
+ * closed round too) cannot pass through each other. Each ring is the set of its chains and its
+ * cover's particles, its centre their mean; a pair closer than (Di + Dj)/2 pays ½·k·(gap)² with k a
+ * course spring's stiffness (times ring_stiffness) per mm of their mean width, its gradient shared
+ * equally among each ring's particles. Pieces of one part only (not projects).
+ */
+export interface RingPairs {
+  /** particles of each ring (flattened, offsets `start`, length nRing + 1) */
+  members: Int32Array; start: Int32Array;
+  /** per ring: its round, diameter D (mm) */
+  round: Int32Array; D: Float64Array;
+  /** neighbouring pairs (ring indices) and their stiffness */
+  a: Int32Array; b: Int32Array; k: Float64Array;
+}
+
+/** a ring pair closer than this fraction of its contact distance is touching (pressed) */
+const RING_TOUCH = 0.005;
+
+export function ringPairs(net: Network, inc: Uint8Array, kRing: number): RingPairs {
+  const g = net.graph;
+  const mem: number[] = [], start: number[] = [0], rd: number[] = [], D: number[] = [];
+  const A: number[] = [], B: number[] = [], K: number[] = [];
+  const done = (): RingPairs => ({ members: Int32Array.from(mem), start: Int32Array.from(start), round: Int32Array.from(rd), D: Float64Array.from(D), a: Int32Array.from(A), b: Int32Array.from(B), k: Float64Array.from(K) });
+  if (net.project || !(kRing > 0)) return done();
+  const covers = midRingCovers(g);
+  const scW = net.params.stitches.sc?.width ?? 1;
+  const rings = g.spaces.filter((s) => s.kind === 'ring' && s.mid && s.chains.length && s.chains.every((c) => c < net.nNodes && inc[c]));
+  rings.sort((x, y) => x.chains[0] - y.chains[0]);
+  for (const s of rings) {
+    const cov = (covers.get(s.id) ?? []).filter((i) => i < net.nNodes && inc[i]);
+    const ws = cov.filter((i) => countsAsStitch(g.nodes[i])).map((i) => net.width[i]);
+    const w = ws.length ? ws.reduce((x, y) => x + y, 0) / ws.length : scW;
+    for (const p of [...s.chains, ...cov]) mem.push(p);
+    start.push(mem.length);
+    rd.push(s.round);
+    D.push(((s.chains.length + 2) / Math.PI) * w);
+  }
+  const byRound = new Map<number, number[]>();
+  rd.forEach((r, k) => { if (!byRound.has(r)) byRound.set(r, []); byRound.get(r)!.push(k); });
+  for (const [r, ks] of byRound) {
+    if (ks.length < 2) continue;
+    const closed = g.rounds[r]?.kind === 'round' && ks.length >= 3;
+    for (let q = 0; q < ks.length; q++) {
+      if (q + 1 === ks.length && !closed) break;
+      const i = ks[q], j = ks[(q + 1) % ks.length];
+      A.push(i); B.push(j);
+      K.push(kRing / (0.5 * (D[i] + D[j])));
+    }
+  }
+  return done();
+}
+
+function ringCentre(rp: RingPairs, X: ArrayLike<number>, r: number, stride: number): [number, number] {
+  let x = 0, y = 0;
+  const a = rp.start[r], b = rp.start[r + 1];
+  for (let t = a; t < b; t++) { x += X[stride * rp.members[t]]; y += X[stride * rp.members[t] + 1]; }
+  return [x / (b - a), y / (b - a)];
+}
+
+/** The contact energy of `ringPairs`, added to its gradient G ([stride·N]). */
+export function ringEnergy(rp: RingPairs, X: ArrayLike<number>, G: Float64Array, stride = 3): number {
+  let E = 0;
+  for (let k = 0; k < rp.a.length; k++) {
+    const i = rp.a[k], j = rp.b[k];
+    const [xi, yi] = ringCentre(rp, X, i, stride), [xj, yj] = ringCentre(rp, X, j, stride);
+    const dmin = 0.5 * (rp.D[i] + rp.D[j]);
+    let dx = xj - xi, dy = yj - yi;
+    let d = Math.sqrt(dx * dx + dy * dy);
+    if (!(d < dmin)) continue;
+    const gap = dmin - d;
+    E += 0.5 * rp.k[k] * gap * gap;
+    if (d < 1e-12) { dx = 1; dy = 0; d = 1; }
+    // dE/dcj = −k·gap·(cj − ci)/d; dE/dci = −dE/dcj; shared among each ring's particles
+    const fx = (-rp.k[k] * gap * dx) / d, fy = (-rp.k[k] * gap * dy) / d;
+    for (const [r, sg] of [[j, 1], [i, -1]] as const) {
+      const a = rp.start[r], b = rp.start[r + 1], n = b - a;
+      for (let t = a; t < b; t++) { const p = rp.members[t]; G[stride * p] += (sg * fx) / n; G[stride * p + 1] += (sg * fy) / n; }
+    }
+  }
+  return E;
+}
+
+/** Per pair of `ringPairs`: how far the rings overlap at X, as a fraction of (Di + Dj)/2 (0: apart). */
+export function ringOverlaps(rp: RingPairs, X: ArrayLike<number>, stride = 2): number[] {
+  const out: number[] = [];
+  for (let k = 0; k < rp.a.length; k++) {
+    const i = rp.a[k], j = rp.b[k];
+    const [xi, yi] = ringCentre(rp, X, i, stride), [xj, yj] = ringCentre(rp, X, j, stride);
+    const dmin = 0.5 * (rp.D[i] + rp.D[j]);
+    out.push(Math.max(0, dmin - Math.hypot(xj - xi, yj - yi)) / dmin);
+  }
+  return out;
+}
+
+/**
+ * Per pin, the point its target scales from with the pin-out size: its own target, except for two or
+ * more pins on one ring made mid-round (a node of the ring or its cover, or a stitch worked into one)
+ * — those share the mean of their targets, so the ring is translated, not squeezed (N9).
+ */
+export function ringPinAnchors(net: Network, nodes: number[], T: ArrayLike<number>): Float64Array {
+  const A = Float64Array.from(T);
+  const ringOf = new Map<number, number>();
+  for (const [sid, cov] of midRingCovers(net.graph)) { for (const x of cov) ringOf.set(x, sid); for (const x of net.graph.spaces[sid].chains) ringOf.set(x, sid); }
+  if (!ringOf.size) return A;
+  const by = new Map<number, number[]>();
+  nodes.forEach((i, k) => {
+    const r = ringOf.get(i) ?? (net.anchors[i] ?? []).map((a) => ringOf.get(a)).find((x) => x !== undefined);
+    if (r === undefined) return;
+    if (!by.has(r)) by.set(r, []);
+    by.get(r)!.push(k);
+  });
+  for (const ks of by.values()) {
+    if (ks.length < 2) continue;
+    let x = 0, y = 0;
+    for (const k of ks) { x += T[2 * k]; y += T[2 * k + 1]; }
+    for (const k of ks) { A[2 * k] = x / ks.length; A[2 * k + 1] = y / ks.length; }
+  }
+  return A;
+}
+
 /** Rounds whose counting stitches (travel stitches left out) are all stitches of fans on chain loops (N20). */
 export function loopRounds(net: Network): Set<number> {
   const g = net.graph;
@@ -306,6 +432,66 @@ interface SolveRec {
   stretch: [number, number];
   /** mean outward pull of the pins (dE/ds over the sum of the pins' distances from the centre) */
   pull: number;
+  /** the waviest judged round (N29): [its outline's excess over the reference shape, round] */
+  wave: [number, number];
+}
+
+/**
+ * Windowed sinuosity of the closed polygon through the points `ids`: over every window of k steps,
+ * the summed path length over the summed chord (N29).
+ */
+export function sinuosity(ids: number[], X: ArrayLike<number>, k: number, stride = 2): number {
+  const n = ids.length;
+  const seg = new Float64Array(n);
+  for (let j = 0; j < n; j++) {
+    const a = ids[j], b = ids[(j + 1) % n];
+    seg[j] = Math.hypot(X[stride * b] - X[stride * a], X[stride * b + 1] - X[stride * a + 1]);
+  }
+  let path = 0, chord = 0, run = 0;
+  for (let m = 0; m < k; m++) run += seg[m % n];
+  for (let j = 0; j < n; j++) {
+    const a = ids[j], b = ids[(j + k) % n];
+    path += run;
+    chord += Math.hypot(X[stride * b] - X[stride * a], X[stride * b + 1] - X[stride * a + 1]);
+    run += seg[(j + k) % n] - seg[j];
+  }
+  return chord > 0 ? path / chord : Infinity;
+}
+
+/** N29: the judged window, a sixteenth of the round (at least 3 stitches) */
+export const WAVE_WINDOW = 16;
+/** N29: a round is solid fabric when at most this fraction of its nodes are plain chains */
+export const WAVE_SOLID = 0.1;
+
+/**
+ * N29 (round 10): the rounds judged for in-plane waves — closed rounds (not rows, not worked into a
+ * ring, not fans on chain loops) of solid fabric (at most WAVE_SOLID of their nodes chains: a lace
+ * round's stitches do not make a fabric edge) with at least 24 drawn stitches that the count rule
+ * calls too full (class ruffle: the measure confirms and sizes what the count rule predicts; alone
+ * it cannot tell a wave from the reshaping pins give lace and pointed rounds — round-10 scan),
+ * each with its window and its sinuosity in the reference embedding (the designed shape).
+ */
+export function waveRounds(net: Network, P: ArrayLike<number>, inc: Uint8Array, skip: Set<number>, uptoRound?: number, config: SimConfig = defaultConfig): { round: number; ids: number[]; k: number; ref: number }[] {
+  const g = net.graph, out: { round: number; ids: number[]; k: number; ref: number }[] = [];
+  const fl = analyzeFlatness(g, net.params, { tol: config.flatness?.tol, chainSlackMin: config.flatness?.chain_slack_min, chainNominal: config.flatness?.chain_nominal });
+  const full = new Set(fl.rounds.filter((r) => r.class === 'ruffle').map((r) => r.round));
+  for (const R of g.rounds) {
+    if (R.first < 0 || R.kind === 'row' || skip.has(R.index) || !full.has(R.index)) continue;
+    if (uptoRound !== undefined && R.index > uptoRound) continue;
+    const ids: number[] = [];
+    let all = 0, chains = 0;
+    for (let i = R.first; i <= R.last && i < net.nNodes; i++) {
+      const nd = g.nodes[i];
+      all++;
+      if (nd.type === 'ch' && !countsAsStitch(nd)) chains++;
+      if (inc[i] && countsAsStitch(nd)) ids.push(i);
+    }
+    if (ids.length < 24 || chains > WAVE_SOLID * all) continue;
+    const k = Math.max(3, Math.round(ids.length / WAVE_WINDOW));
+    const ref = sinuosity(ids, P, k);
+    if (Number.isFinite(ref)) out.push({ round: R.index, ids, k, ref });
+  }
+  return out;
 }
 
 function worst(rs: Map<number, { course: number | null }>, skip: Set<number>, sign: 1 | -1): [number, number] {
@@ -361,12 +547,35 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
   if (!net.project && (!stitches || drawn < 0.9 * stitches || nodes.length < 2)) throw new Error(NO_LAYOUT);
   const c = emb.centre;
   const T = pinTargets(pins, emb.P, c);
+  // pins on one ring made mid-round (its picots, and stitches joined to them) move together: the
+  // ring is pinned out where it lies, translated with the pin-out size, not squeezed by it (N9)
+  const A = ringPinAnchors(net, nodes, T);
+  const at = (k: number, s: number, d: 0 | 1) => c[d] + (A[2 * k + d] - c[d]) * s + (T[2 * k + d] - A[2 * k + d]);
   const pinned = new Uint8Array(N);
   for (const i of nodes) pinned[i] = 1;
   const skip = ringRounds(net);
   // a round of fans on chain loops is not judged for compression: its stitches slide and bunch on
   // their loops (N20), a compliance the network lacks — as a ring round's do on the ring
   const skipC = new Set([...skip, ...loopRounds(net)]);
+  // N29 (round 10): in-plane waves. A round whose stitches are too many for the room the pins give
+  // it is not compressed spring by spring: it waves in the plane, its course length intact. Its
+  // outline then winds more than its designed shape does: the sinuosity of the polygon through its
+  // stitches over windows of a sixteenth of the round, against the reference embedding's (scale-free:
+  // a round pinned larger or smaller but true to its shape reads 0; stitch-scale detail and the
+  // round's own corners divide out). Judged on solid rounds only (`waveRounds`)
+  const waveSets = waveRounds(net, emb.P, inc, skipC, opts.uptoRound, config);
+  const waveOf = (Y: Float64Array, rs: Map<number, { course: number | null }>): [number, number] => {
+    let w = 0, wr = -1;
+    for (const ws of waveSets) {
+      const course = rs.get(ws.round)?.course ?? null;
+      if (course === null) continue;
+      // a round pinned taut into points winds more too, but its course is stretched by as much: the
+      // excess its own stretch accounts for is not a wave
+      const x = sinuosity(ws.ids, Y, ws.k) / ws.ref / (1 + Math.max(0, course)) - 1;
+      if (x > w) { w = x; wr = ws.round; }
+    }
+    return [w, wr];
+  };
   // springs among included particles
   const sel: number[] = [];
   for (let q = 0; q < net.m; q++) if (inc[net.I[q]] && inc[net.J[q]]) sel.push(q);
@@ -386,11 +595,14 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
   };
   // fan contact (physics.md §7.3): consecutive fan stitch tops keep their angular order
   const order = orderPairs(net, emb, inc, config.k_course * bc.order_stiffness);
+  // ring contact (N9): neighbouring rings made mid-round do not pass through each other
+  const rings = ringPairs(net, inc, config.k_course * bc.ring_stiffness);
   let sNow = 1;
   const fg = (x: Float64Array, g: Float64Array) => {
     load(x);
     let E = springEnergy(springs, Y3, G3);
     if (order.a.length) E += orderEnergy(order, Y3, G3, sNow);
+    if (rings.a.length) E += ringEnergy(rings, Y3, G3);
     free.forEach((p, q) => { g[2 * q] = G3[3 * p]; g[2 * q + 1] = G3[3 * p + 1]; });
     return E;
   };
@@ -407,7 +619,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
   // buckling or by the centre twisting round (a soft mode of a centre of chain loops), which the pull
   // reads as taut. The floor is the median over those pins of tip radius / pin radius (at most 1).
   const armFloor = armReachFloor(net, emb.P, c, nodes, T);
-  const tol = bc.compression_tol, sLo = Math.max(bc.s_min * floor, armFloor), sHi = bc.s_max;
+  const tol = bc.compression_tol, wTol = bc.wave_tol, sLo = Math.max(bc.s_min * floor, armFloor), sHi = bc.s_max;
   // fullness inside an edge the count rule calls flat is pressed out at the natural size, not pulled
   // out by stretching the whole piece (§7.3): within t2, a judged round other than the pinned one
   const absorbs = (r: SolveRec) => !!edge && !edge.full && r.compression[0] <= bc.t2 && r.compression[1] !== pr;
@@ -426,27 +638,27 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
       base[2 * p] = c[0] + (src[2 * p] - c[0]) * f;
       base[2 * p + 1] = c[1] + (src[2 * p + 1] - c[1]) * f;
     }
-    nodes.forEach((i, k) => { base[2 * i] = c[0] + (T[2 * k] - c[0]) * s; base[2 * i + 1] = c[1] + (T[2 * k + 1] - c[1]) * s; });
+    nodes.forEach((i, k) => { base[2 * i] = at(k, s, 0); base[2 * i + 1] = at(k, s, 1); });
     const x0 = new Float64Array(2 * free.length);
     free.forEach((p, q) => { x0[2 * q] = base[2 * p]; x0[2 * q + 1] = base[2 * p + 1]; });
     cur = { s, opt: new Lbfgs(fg, x0, { gtol: bc.gtol, maxIter: 20000 }), t: clock(), then };
   };
   let pinArm = 0;
-  nodes.forEach((_, k) => { pinArm += Math.sqrt((T[2 * k] - c[0]) ** 2 + (T[2 * k + 1] - c[1]) ** 2); });
+  nodes.forEach((_, k) => { pinArm += Math.sqrt((A[2 * k] - c[0]) ** 2 + (A[2 * k + 1] - c[1]) ** 2); });
   const finishSolve = () => {
     const { s, opt, t, then } = cur!;
     cur = null;
-    // the pins' pull: dE/ds = sum over pins of dE/dx_pin . (T - c)
+    // the pins' pull: dE/ds = sum over pins of dE/dx_pin . (A - c) (A = T but for pins on one ring)
     fg(opt.x, new Float64Array(opt.x.length));
     let dEds = 0;
-    nodes.forEach((i, k) => { dEds += G3[3 * i] * (T[2 * k] - c[0]) + G3[3 * i + 1] * (T[2 * k + 1] - c[1]); });
+    nodes.forEach((i, k) => { dEds += G3[3 * i] * (A[2 * k] - c[0]) + G3[3 * i + 1] * (A[2 * k + 1] - c[1]); });
     const pull = pinArm > 0 ? dEds / pinArm : 0;
     const Y = Float64Array.from(base);
     free.forEach((p, q) => { Y[2 * p] = opt.x[2 * q]; Y[2 * p + 1] = opt.x[2 * q + 1]; });
     const rounds = roundStrains(net, Y, inc);
     const rec: SolveRec = {
       s, Y, converged: opt.status === 'converged' || opt.gnorm <= 10 * bc.gtol, iters: opt.iter, ms: clock() - t,
-      rounds, compression: worst(rounds, skipC, -1), stretch: worst(rounds, skip, 1), pull,
+      rounds, compression: worst(rounds, skipC, -1), stretch: worst(rounds, skip, 1), pull, wave: waveOf(Y, rounds),
     };
     solves.push(rec);
     then(rec);
@@ -514,6 +726,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
     const pct = (x: number) => Math.round(x * 100);
     let needed = 0, needRound = -1;
     let verdict: FlatVerdict, reason: FlatReason, message: string;
+    const natW = natural!.wave;
     if (!b) {
       const [comp, wr] = shown.compression;
       verdict = 'will not block flat'; reason = 'ruffle';
@@ -526,11 +739,72 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
       // fullness pressed out at the natural size is blocking work too
       const pressed = comp > tol && comp > needed;
       if (pressed) { needed = comp; needRound = cr; }
-      if (folds.length) {
+      // ring contact (N9): rings that still overlap, or that hold their round stretched beyond what
+      // a blocker can pin, are crowded — they stand up out of the plane: a ruffle
+      const ov = rings.a.length ? ringOverlaps(rings, shown.Y) : [];
+      // per round: its largest ring overlap, and whether most of its ring pairs touch (press)
+      const ringMax = new Map<number, number>(), touch = new Map<number, [number, number]>();
+      ov.forEach((o, k) => {
+        const r = rings.round[rings.a[k]];
+        ringMax.set(r, Math.max(ringMax.get(r) ?? 0, o));
+        const t = touch.get(r) ?? [0, 0];
+        touch.set(r, [t[0] + (o > RING_TOUCH ? 1 : 0), t[1] + 1]);
+      });
+      let ringR = -1, ringO = 0;
+      for (const [r, o] of ringMax) if (o > ringO) { ringO = o; ringR = r; }
+      let pressR = -1;
+      for (const [r, [n, m]] of touch) if (2 * n >= m && (pressR < 0 || (ringMax.get(r) ?? 0) > (ringMax.get(pressR) ?? 0))) pressR = r;
+      const overlap = ringO > bc.fold_tol;
+      // side fullness: the course length of each run along row ends against the side it covers, in
+      // the blocked state (from its first row end to its last, plus that row's height)
+      let sideF = 0, sideR = -1;
+      for (const run of sideRuns(net)) {
+        const A = run.anchors.filter((a) => inc[a] && !Number.isNaN(shown.Y[2 * a]));
+        if (A.length < 2) continue;
+        let W = 0;
+        for (let k = 0; k < run.ids.length; k++) W += net.width[run.ids[k]];
+        let E = 0;
+        for (let k = 0; k + 1 < A.length; k++) E += Math.hypot(shown.Y[2 * A[k + 1]] - shown.Y[2 * A[k]], shown.Y[2 * A[k + 1] + 1] - shown.Y[2 * A[k] + 1]);
+        E += (net.height[A[0]] + net.height[A[A.length - 1]]) / 2;
+        const f = W / E - 1;
+        if (f > sideF) { sideF = f; sideR = run.round; }
+      }
+      const crowdedStretch = needed > bc.t1 && pressR >= 0;
+      if (overlap || crowdedStretch) {
+        const r = overlap ? ringR : pressR;
+        verdict = overlap || needed > bc.t2 ? 'will not block flat' : 'firm pinning'; reason = 'rings';
+        message = overlap
+          ? `${lab(r)}: its rings are crowded — neighbouring rings overlap by ${pct(ringO)} % even when pinned out: they stand up, it would ruffle.`
+          : verdict === 'will not block flat'
+            ? `${lab(r)}: its rings are crowded — side by side they push the piece out ${pct(needed)} %: they stand up, it would ruffle.`
+            : `Blocks flat with firm pinning: ${lab(r)}'s rings are crowded — side by side they push the piece out ${pct(needed)} %.`;
+      } else if (sideF > tol && sideF > bc.t1) {
+        // (2026-12-10) a row or border worked along row ends with more stitches than the side is long:
+        // pinned flat it can only wave in the plane — too full along that side, as a round too full
+        verdict = sideF > bc.t2 ? 'will not block flat' : 'firm pinning'; reason = sideF > bc.t2 ? 'ruffle' : 'full';
+        needed = Math.max(needed, sideF); needRound = sideR;
+        message = verdict === 'will not block flat'
+          ? `${lab(sideR)} is ${pct(sideF)} % too full along the side it is worked on: it would ruffle.`
+          : `Blocks flat with firm pinning: ${lab(sideR)} is ${pct(sideF)} % too full along the side it is worked on.`;
+      } else if (folds.length) {
         let fr = folds[0];
         for (const r of folds) { const [k, m] = cross.get(r)!, [k0, m0] = cross.get(fr)!; if (k / m > k0 / m0) fr = r; }
         verdict = 'will not block flat'; reason = 'folds';
         message = `${lab(fr)} folds over itself even when pinned out: it would ruffle.`;
+      } else if (shown.wave[0] > wTol && shown.wave[0] > needed && needed <= bc.t2) {
+        // N29: a round waving in the plane has more stitches than its room. Pinned, its fullness is
+        // pressed out (as `pressed` below): firm pinning beyond t1, never on its own a ruffle — the
+        // evidence pieces with such rounds (White's tidy, trefoil, fringe wheel) do block; and they never
+        // soften a piece that must stretch or cup beyond t2 (the hyperbolic plane)
+        const [wv, wvr] = shown.wave;
+        needed = wv; needRound = wvr;
+        if (wv > bc.t1) {
+          verdict = 'firm pinning'; reason = 'full';
+          message = `Blocks flat with firm pinning: ${lab(wvr)} waves in the plane — its outline ${pct(wv)} % longer than its shape: it has more stitches than its room, pressed out by the pins.`;
+        } else {
+          verdict = 'blocks flat'; reason = '';
+          message = `Blocks flat. (${lab(wvr)} waves a little in the plane: its outline ${pct(wv)} % longer than its shape.)`;
+        }
       } else if (pressed && needed > bc.t1) {
         verdict = 'firm pinning'; reason = 'full';
         message = `Blocks flat with firm pinning: ${lab(needRound)} is ${pct(needed)} % too full — pinned at its natural size, the fullness is pressed out.`;
@@ -554,9 +828,10 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
       verdict, reason, message, s: b ? b.s : null, needed, neededRound: needRound,
       natural: natural!.s, naturalBound: natural!.s <= sLo ? 'min' : !taut(natural!) ? 'ref' : null,
       stretch: shown.stretch[0], stretchRound: shown.stretch[1], compression: shown.compression[0], compressionRound: shown.compression[1],
+      wave: shown.wave[0], waveRound: shown.wave[1], naturalWave: natW[0], naturalWaveRound: natW[1],
       rounds: [...shown.rounds].map(([round, v]) => ({ round, ...v, judged: !skip.has(round) })),
       positions,
-      pins: nodes.map((node, k) => ({ node, x: c[0] + (T[2 * k] - c[0]) * s, y: c[1] + (T[2 * k + 1] - c[1]) * s })),
+      pins: nodes.map((node, k) => ({ node, x: at(k, s, 0), y: at(k, s, 1) })),
       pinMode: mode, repeats: pins.repeats, symmetric: pins.symmetric, valleys: pins.valleys,
       solves: solves.map((r) => ({ s: r.s, compression: r.compression[0], stretch: r.stretch[0], iters: r.iters, converged: r.converged, ms: r.ms, pull: r.pull })),
       converged: shown.converged, ms: clock() - t0, crossings: cross, embedding: emb,
@@ -587,6 +862,35 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
     },
     result() { return finished; },
   };
+}
+
+/**
+ * Runs of stitches worked along the row ends of one side (notation 3.9 / 3.15 `part: "side"`): per
+ * run its round, its stitches and the distinct row-end nodes it is worked into, in working order.
+ * A run is 3 or more consecutive counting stitches of one round (chains between them allowed) all
+ * of whose legs go into row ends.
+ */
+export function sideRuns(net: Network): { round: number; ids: number[]; anchors: number[] }[] {
+  const g = net.graph, out: { round: number; ids: number[]; anchors: number[] }[] = [];
+  for (const R of g.rounds) {
+    if (R.first < 0) continue;
+    let cur: number[] = [];
+    const flush = () => {
+      if (cur.length >= 3) {
+        const anchors: number[] = [];
+        for (const i of cur) for (const a of g.nodes[i].into) if ('node' in a && !anchors.includes(a.node)) anchors.push(a.node);
+        out.push({ round: R.index, ids: cur, anchors });
+      }
+      cur = [];
+    };
+    for (let i = R.first; i <= R.last && i < net.nNodes; i++) {
+      const nd = g.nodes[i];
+      if (!countsAsStitch(nd)) { if (nd.type !== 'ch' && cur.length) flush(); continue; }
+      if (nd.into.length && nd.into.every((a) => 'node' in a && a.part === 'side')) cur.push(i); else flush();
+    }
+    flush();
+  }
+  return out;
 }
 
 /** Blocked solve from the reference embedding, synchronously. */

@@ -11,7 +11,14 @@ import type { Entry, Op, RoundParams } from '../types';
 
 export type SnowCentreStyle = 'ring' | 'spoked' | 'double-spoked' | 'cluster' | 'petal';
 export type SnowBodyMotif = 'hexagon' | 'corners' | 'major-minor';
-export type TipStyle = 'picot' | 'trefoil' | 'spike' | 'bobble' | 'loop';
+/**
+ * Tip of a major arm. Version 2 of the sampler adds three (docs/round_catalogue.md):
+ * 'crown' — the graded triple picot, the middle one longest (5-7-5, #20); 'cluster' — a pointed
+ * loop crowned by three picots at its middle (#21, the picot cluster on a loop's middle chain);
+ * 'straight' — a straight, even spike worked back in sc from the 2nd ch from the hook, set on a
+ * solid body (#17, Beeton's point star).
+ */
+export type TipStyle = 'picot' | 'trefoil' | 'spike' | 'bobble' | 'loop' | 'crown' | 'cluster' | 'straight';
 export type MinorStyle = 'none' | 'picot' | 'spike' | 'trefoil';
 export type ValleyDepth = 'deep' | 'medium' | 'shallow';
 
@@ -72,6 +79,12 @@ export interface SnowflakeSpec {
   seed?: number;
   terms?: 'US' | 'UK';
   notes?: string;
+  /**
+   * The spring-network rules the body pull sizes the arm round with (bodypull.ts): absent, those
+   * origin/main shipped (random v1, the presets and saved designs stay byte-identical); 2, the
+   * current ones (core/sim/network.ts) — set by random version 2.
+   */
+  network?: 2;
 }
 
 /** Role of each chain loop of a repeat, for the round above. */

@@ -20,7 +20,7 @@
  */
 import type { Entry, Height, Item, Loop, Op, ParamValue, RoundParams, Stitch } from '../types';
 import {
-  P, allowedHeights, anchorMotif, bandCandidates, bandOps, chDef, grid, incRange, num, perDef, range, spaceSlots, st, stitchCount,
+  P, allowedHeights, anchorMotif, bandCandidates, bandOps, chDef, grid, incRange, mirrored, num, perDef, range, spaceSlots, st, stAxes, stitchCount, symIncs,
   type Candidate, type Motif, type MotifCtx,
 } from '../motifkit';
 
@@ -66,9 +66,11 @@ const ridge: Motif = {
       const s: Stitch = { t: h, loop: 'blo' };
       for (const inc of 'inc' in fixed ? [num(fixed.inc)] : incRange(ctx, a, ...size(ctx, [h]))) {
         if (inc < 0 || inc > a) continue;
-        const at = incAt(a, inc, ctx.index % 2 === 1);
-        const ops = bandOps(ctx.prev, (i) => [st(s, at.has(i) ? 2 : 1)], () => []);
-        out.push({ params: { st: h, inc }, ops, cost: h === 'sc' ? 0 : h === 'hdc' ? 0.05 : 0.1 });
+        // engine 4 with mirror axes: every arrangement symmetric about an axis
+        for (const at of mirrored(ctx.prev) ? symIncs(a, inc, stAxes(ctx.prev)) : [incAt(a, inc, ctx.index % 2 === 1)]) {
+          const ops = bandOps(ctx.prev, (i) => [st(s, at.has(i) ? 2 : 1)], () => []);
+          out.push({ params: { st: h, inc }, ops, cost: h === 'sc' ? 0 : h === 'hdc' ? 0.05 : 0.1 });
+        }
       }
     }
     return out;

@@ -28,6 +28,7 @@ export const NAV: NavItem[] = [
   { key: 'techniques', path: '/techniques', label: 'Techniques', icon: 'grid', blurb: 'Techniques mined from the vintage patterns, with where they come from' },
   { key: 'blanket', path: '/blanket', label: 'Blankets', icon: 'grid', blurb: 'Blanket design studio: rows with a fitted border, in the round, motifs' },
   { key: 'motifs', path: '/motifs', label: 'Motifs', icon: 'grid', blurb: 'Design a granny square, hexagon or other motif, then lay it out into a blanket' },
+  { key: 'edging', path: '/edging', label: 'Edgings', icon: 'sparkle', blurb: 'Edgings and insertions worked lengthwise in rows, solved to divide evenly and lie flat' },
   { key: 'counter', path: '/counter', label: 'Counter', icon: 'counter', takesPattern: true, primary: true, blurb: 'Big-button row counter that follows the pattern' },
   { key: 'amigurumi', path: '/amigurumi', label: 'Amigurumi', icon: 'ami', blurb: 'Shapes of revolution and gauge maths' },
   { key: 'about', path: '/about', label: 'About & settings', short: 'About', icon: 'info', blurb: 'What this is; your data; settings' },

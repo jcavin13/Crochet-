@@ -6,7 +6,7 @@
  * the numbers seen in the corpus are inside what the motif produced, partly otherwise.
  */
 import { generateDoily, planDoily } from '../generate/generate';
-import { MOTIFS, MOTIF_ORDER, VINTAGE_ORDER } from '../generate/motifs';
+import { CATALOGUE_ORDER, MOTIFS, MOTIF_ORDER, VINTAGE_ORDER } from '../generate/motifs';
 import type { DoilySpec, MotifId, RoundSpec } from '../generate/types';
 import { buildSequences } from '../symmetry';
 import { paramSetById, paramsFile, type ParamSet } from '../params';
@@ -24,11 +24,17 @@ export interface Produced extends Ranges {
 }
 export type DesignerKeys = Record<string, Produced>;
 
-const CONTEXTS: Record<'solid' | 'spokes' | 'mesh' | 'ring', RoundSpec[]> = {
+const CONTEXTS: Record<'solid' | 'spokes' | 'mesh' | 'ring' | 'granny', RoundSpec[]> = {
   ring: [],
+  granny: [{ motif: 'centre', params: { style: 'granny', st: 'dc', per: 3, ch: 2 } }],
   solid: [{ motif: 'centre', params: { style: 'solid', st: 'dc' } }, { motif: 'solid', params: { st: 'dc' } }, { motif: 'solid', params: { st: 'dc' } }, { motif: 'solid', params: { st: 'dc' } }],
   spokes: [{ motif: 'centre', params: { style: 'solid', st: 'dc' } }, { motif: 'solid', params: { st: 'dc' } }, { motif: 'spokes' }],
   mesh: [{ motif: 'centre', params: { style: 'solid', st: 'dc' } }, { motif: 'solid', params: { st: 'dc' } }, { motif: 'mesh' }],
+};
+
+/** Parameter sets tried on top of the one-at-a-time variants (combinations a single pin cannot reach). */
+const EXTRA: Partial<Record<MotifId, RoundSpec['params'][]>> = {
+  centre: [{ style: 'granny', st: 'dc', per: 3, ch: 2 }, { style: 'granny', st: 'dc', per: 4, ch: 3 }, { style: 'granny', st: 'tr', per: 5, ch: 5 }],
 };
 
 const widen = (r: Range | undefined, x: number): Range | undefined => (x > 0 ? (r ? { lo: Math.min(r.lo, x), hi: Math.max(r.hi, x) } : { lo: x, hi: x }) : r);
@@ -38,20 +44,20 @@ const widen = (r: Range | undefined, x: number): Range | undefined => (x > 0 ? (
  * vintage layer, except the crab-stitch edge: the signatures do not tell a reverse sc from an sc
  * (both short), so it would be credited with the sc bands it does not make.
  */
-export function designerKeys(params?: ParamSet, motifs: MotifId[] = [...MOTIF_ORDER.filter((id) => id !== 'crab'), ...VINTAGE_ORDER]): DesignerKeys {
+export function designerKeys(params?: ParamSet, motifs: MotifId[] = [...MOTIF_ORDER.filter((id) => id !== 'crab'), ...VINTAGE_ORDER, ...CATALOGUE_ORDER]): DesignerKeys {
   const ps = params ?? paramSetById(paramsFile.default_set) ?? paramsFile.sets[0];
   const out: DesignerKeys = {};
   for (const id of motifs) {
     const m = MOTIFS[id];
-    const ctxs = id === 'centre' ? (['ring'] as const) : ([...(m.accepts.includes('ring') ? ['ring'] as const : []), 'solid', 'spokes', 'mesh'] as const);
-    const variants: RoundSpec['params'][] = [{}];
+    const ctxs = id === 'centre' ? (['ring'] as const) : ([...(m.accepts.includes('ring') ? ['ring'] as const : []), 'solid', 'spokes', 'mesh', 'granny'] as const);
+    const variants: RoundSpec['params'][] = [{}, ...(EXTRA[id] ?? [])];
     for (const d of m.params) {
       if (d.key === 'per') continue;
       for (const v of d.values.slice(0, 16)) variants.push({ [d.key]: v });
     }
     for (const c of ctxs) {
       for (const n of [6, 8, 12]) {
-        for (const prm of n === 8 ? variants : [{}]) {
+        for (const prm of n === 8 ? variants : [{}, ...(EXTRA[id] ?? [])]) {
           const rounds: RoundSpec[] = [...CONTEXTS[c], { motif: id, params: prm }];
           if (rounds[0].motif !== 'centre' && id !== 'covered' && id !== 'centre') continue;
           const spec: DoilySpec = { symmetry: n, rounds };
@@ -90,7 +96,7 @@ export interface Coverage {
   gap?: string;
 }
 
-const VINTAGE = new Set<string>(VINTAGE_ORDER);
+const VINTAGE = new Set<string>([...VINTAGE_ORDER, ...CATALOGUE_ORDER]);
 const outside = (want: Range | undefined, have: Range | undefined) => !!want && (!have || want.lo < have.lo || want.hi > have.hi);
 const fmt = (r: Range) => (r.lo === r.hi ? `${r.lo}` : `${r.lo}–${r.hi}`);
 

@@ -15,7 +15,8 @@ function placeUse(it: Place): Use | null {
     case 'next': {
       const n = it.n ?? 1;
       if (it.unit.kind === 'space') return { st: 0, sp: n };
-      if (it.unit.kind === 'ch' || it.unit.kind === 'ring') return null;
+      // knots (notation.md 3.15) are entries of their own, neither stitches nor spaces
+      if (it.unit.kind === 'ch' || it.unit.kind === 'ring' || it.unit.kind === 'knot') return null;
       return { st: n, sp: 0 };
     }
     case 'same': case 'first': case 'topOf': case 'ring': return ZERO;
@@ -38,7 +39,7 @@ function stitchUse(it: StitchItem, inPlace: boolean): Use | null {
   const s = it.spec;
   let per = 1;
   if (s.kind === 'tog') per = s.n;
-  else if (s.kind === 'picot') per = 0;
+  else if (s.kind === 'picot' || s.kind === 'knot') per = 0; // a knot is made in the air (3.15)
   else if (s.kind === 'basic' && s.type === 'slst') per = 1;
   return { st: per * count * times, sp: 0 };
 }
@@ -51,7 +52,8 @@ export function consumption(items: Item[], inPlace = false): Use | null {
       case 'stitch': u = stitchUse(it, inPlace); break;
       case 'skip':
         if (it.unit.kind === 'space') u = { st: 0, sp: it.n };
-        else if (it.unit.kind === 'ch' || it.unit.kind === 'ring') u = null;
+        else if (it.unit.kind === 'ch' || it.unit.kind === 'ring' || it.unit.kind === 'knot') u = null;
+
         else u = { st: it.n, sp: 0 };
         break;
       case 'group': {

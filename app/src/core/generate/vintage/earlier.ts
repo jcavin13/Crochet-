@@ -22,7 +22,7 @@ import { arcLength, loopRise, loopTurn } from '../../flatness';
 import type { Entry, Height, Item, Op, ParamValue, RoundParams, Stitch } from '../types';
 import type { FlatState, Prediction } from '../predict';
 import {
-  P, allowedHeights, anchorOps, incPositions, num, range, spaceSlots, st, stitchCount,
+  P, allowedHeights, anchorOps, incPositions, mirrored, num, range, spaceSlots, st, stitchCount,
   type Candidate, type Hist, type Motif, type MotifCtx,
 } from '../motifkit';
 
@@ -414,7 +414,20 @@ const rose: Motif = {
         // as Beeton's rose does it: the next tier stands a quarter of a petal below the last one's tops
         cost += Math.abs(baseNext - (petals.rho - 0.25 * hP)) / Hh(ps, 'tr');
       }
-      out.push({ params: { tiers: num(first.params.tiers), petal: f, back: num(first.params.back, 1), ch: L, ...(f === 'loops' ? { a: num(first.params.a, 3) } : {}), ...(first.params.gap !== undefined ? { gap } : {}) }, ops, cost });
+      const params = { tiers: num(first.params.tiers), petal: f, back: num(first.params.back, 1), ch: L, ...(f === 'loops' ? { a: num(first.params.a, 3) } : {}), ...(first.params.gap !== undefined ? { gap } : {}) };
+      out.push({ params, ops, cost });
+      // engine 4, mirror axes: anchored on the first stitch of each run the loops lean off the axis
+      // through the petals; into the space between the petals of round A (on an axis whatever the
+      // run's length) they keep the mirror
+      if (!onSolid && mirrored(ctx.prev)) {
+        const { slots } = spaceSlots(Ah.entries);
+        const o: Op[] = [];
+        for (const sl of slots) {
+          o.push({ k: 'skipSt', n: sl.lead, rnd: A });
+          o.push({ k: 'into', place: { to: 'sp', len: sl.len, rnd: A }, items: [st(P(hs))] }, { k: 'ch', n: L });
+        }
+        out.push({ params, ops: o, cost: cost + 0.01 });
+      }
     }
     return out;
   },

@@ -1,0 +1,51 @@
+Title:      The Medieval Rose
+Book:       The Crochet Book, containing the prize medal antimacassars in raised crochet (seventeenth series, per the archive catalogue)
+Author:     Mlle. Riego de la Branchardière
+Year:       1870 (title page: "1870.", "Entered at Stationers' Hall")
+Publisher:  Simpkin, Marshall, and Co., London (title page)
+Section:    printed p. 20, "The Medieval Rose" (part of the Medieval Rose Antimacassar)
+Source:     Internet Archive, identifier crochetbookseven00rieg (Boston Public Library copy), https://archive.org/details/crochetbookseven00rieg; the archive's OCR text read from https://archive.org/stream/crochetbookseven00rieg/crochetbookseven00rieg_djvu.txt; no scan downloaded or redistributed
+Retrieved:  2026-12-07 (OCR text only; the page images are on the archive's file hosts, which this environment cannot reach, so the text is not checked against the image; OCR slips are listed in the note at the end; the text itself is left as the OCR gives it)
+Public domain: published 1870; the archive item carries no licence statement
+Extent:     the rose copied in full (all 8 rounds transcribed), followed by the book's definitions of the three stitches it uses (printed pp. 35-36)
+---
+THE MEDIEVAL ROSE.
+Commence with 6 chain stitches, and work a single stitch in the 1st chain to make it round 
+1st round — Work 12 plain in the foundation round. 
+2nd round — (4 chain, miss 1, and 1 plain on the last round, 6 times). 
+3rd round — Miss 1, (1 plain, 4 treble and 1 plain), all these 6 stitches in the space formed by 
+the 4 chain of the last round. Repeat 5 times more. 
+4th round — 4 chain, miss 6, and keeping the chain stitches at the back of the last round, woik 
+1 plain between the 2 plain stitches of it. Repeat 5 times more. 
+5th round — Miss 1, (1 plain, 7 treble, and 1 plain), all in the 4 chain of the last round. 
+Repeat 5 times more. 
+6th round — 6 chain, miss 9, 1 plain between the 2 plain of the last round, keeping the chain 
+at the back as in the 4th round. Repeat 5 times more. 
+7th round — Miss 1, (1 plain, 10 treble, and 1 plain); all in the 6 chain of the last round. 
+Repeat 5 times more; then work 4 single on the 1st four stitches of the round. 
+8th round — 8 chain, miss 5, 1 plain, 8 chain again, miss 5, 1 plain; then 12' chain, turn, and 
+on these 12 chain miss 7, 1 single in the 8th stitch, leaving 4 chain; work 8 chain, turn, 
+miss 7, 1 single in the 1st stitch of the 8 chain; then 8 chain again, 1 single in the 1st 
+stitch as before, making in all three Dots or loops ; then 4 chain, and on the rose miss 5, 
+1 plain. Repeat from the commencement of the round 3 times more, and fasten off. 
+
+[OCR notes: "^ROSE" in the heading = ROSE; "woik" = work; "12'" = 12; the page number "20" falls between the 1st and 2nd rounds in the OCR and is left out.]
+
+[From "Instruction, and explanation of terms", printed pp. 35-36:]
+SINGLE STITCH. 
+Put the needle into a stitch of the work 
+and draw the thread through it in a loop, 
+bringing it at the same time through the 
+loop on the needle. 
+PLAIN STITCH.' 
+Put the needle into a stitch ot the work, 
+draw the thread through in a loop, as A, 
+B ; take up the thread again, C, and draw 
+it through the two loops on the needle. 
+TREBLE STITCH. 
+Turn the thread round the needle, B, put it into a stitcli 
+of the work, and bring the thread through in a loop; take 
+up the thread on the needle, and bring it through two of 
+the loops; then take up the thread again, and bring it 
+through the remaining two loops. 
+[OCR notes: "PLAIN STITCH.'" stray mark; "ot" = of; "stitcli" = stitch; the page number "36" is left out.]

@@ -34,9 +34,9 @@ import type { V2 } from './taut';
  * 0..last after pulling each `pull` node outwards with its force; the chains of round `last`
  * (bridges) carry no force.
  */
-export function pulledBody(g: Graph, params: ParamSet, pull: { node: number; force: number; group: number; reach: number }[]): (V2 | null)[] {
+export function pulledBody(g: Graph, params: ParamSet, pull: { node: number; force: number; group: number; reach: number }[], network: 1 | 2 = 1): (V2 | null)[] {
   const last = g.rounds.length - 1;
-  const net = buildNetwork(g, params, simConfig);
+  const net = buildNetwork(g, params, simConfig, network === 1 ? { version: 1 } : {});
   const n = net.nNodes;
   // bridges (chains of the arm round) carry nothing
   const bridge = new Uint8Array(net.nParticles);

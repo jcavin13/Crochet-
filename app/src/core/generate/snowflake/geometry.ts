@@ -122,7 +122,10 @@ function armFrame(items: Item[], params: ParamSet): ArmFrame | null {
       const path = [pl.base, ...pl.nodes, pl.close];
       const segs: [V2, V2][] = [];
       for (let k = 0; k + 1 < path.length; k++) segs.push([P(path[k]), P(path[k + 1])]);
-      out = { kind: 'loop', tip: P(pl.picots[0]), sides: [], branches: [], segs, branchSegs: [] };
+      // a loop crowned by three picots (#21): the middle one is the point, the other two its sides
+      const mid = pl.picots.length === 3 ? 1 : 0;
+      const sides = pl.picots.length === 3 ? [pl.picots[0], pl.picots[2]] : [];
+      out = { kind: 'loop', tip: P(pl.picots[mid]), sides: sides.map(P), branches: [], segs, branchSegs: sides.map((p) => [P(pl!.picots[mid]), P(p)] as [V2, V2]) };
     }
   }
   if (armCache.size > 500) armCache.clear();
@@ -329,7 +332,7 @@ export function judge(spec: SnowflakeSpec, plan: SnowPlan, shape: BlockedShape, 
     items.push({ id: 'web', ok: true, text: b ? `Valley bridges: ch ${b.chains} over a ${b.gapMm.toFixed(0)} mm gap (×${b.ratio.toFixed(2)}) — they pin out smoothly without pulling the body in.` : 'No valley bridges.' });
   }
 
-  const hasBranches = branchPairs(spec.arm) > 0 || spec.arm.tip === 'trefoil' || spec.minor.style !== 'none';
+  const hasBranches = branchPairs(spec.arm) > 0 || spec.arm.tip === 'trefoil' || spec.arm.tip === 'crown' || spec.arm.tip === 'cluster' || spec.minor.style !== 'none';
   const what = hasBranches ? 'arm branches' : 'the arms';
   const c = shape.clearanceMm;
   if (c < 0) items.push({ id: 'clearance', ok: false, text: `Branches of neighbouring arms overlap by ${Math.abs(c).toFixed(1)} mm — use smaller picots, fewer branches or longer arms.` });

@@ -9,7 +9,8 @@
  * (written by `python -m crolab.export_network`).
  */
 import type { Graph, Node, Pattern } from '../graph';
-import { analyzeFlatness, closedLoops, midRingCovers, midRingStalks } from '../flatness';
+import { analyzeFlatness, closedLoops, knotLength, midRingCovers, midRingStalks, rollHeight } from '../flatness';
+import { roundLayers } from './layers';
 import { borderLists } from '../graph/targets';
 import { simConfig as defaultConfig, type ParamSet, type SimConfig } from '../params';
 import { hyp, sq } from './lbfgs';
@@ -401,14 +402,27 @@ export function circleChord(arc: number, R: number | undefined): number {
 // ---------------------------------------------------------------------------------------------
 // build
 // ---------------------------------------------------------------------------------------------
+/** notation 3.15: the thickness of a padding ring's bundle of N wraps (about a third of a sc's width per yarn, √N of them across). */
+export const paddingBulk = (params: ParamSet, wraps: number | undefined) => (param(params, 'sc', 'width') / 3) * Math.sqrt(Math.max(1, wraps ?? 10));
+
 /** N18: the fewest counting stitches in one chain space that make a fan standing on its loop. */
 export const FAN_ON_LOOP = 3;
 /** N20: the fewest stitches in a fan that opens as a sector (a scallop); a granny's `3 dc in next ch-1 sp` is a block of its mesh. */
 export const FAN_SECTOR_MIN = 5;
 
-export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: SimConfig = defaultConfig): Network {
+/**
+ * Options of buildNetwork. `version: 1` builds the network exactly as origin/main did before the
+ * 2026-12 rules (notation 3.15 drop/knot/roll/padding, picot neighbours, N28 loop fill, the rejoin
+ * length and N16 back tiers, knot slack): a generator that sizes stitches from the network (the
+ * snowflake body pull, random v1 and the presets) passes it so old designs stay byte-identical.
+ * Omitted, the current rules.
+ */
+export interface NetworkOptions { version?: 1 }
+
+export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: SimConfig = defaultConfig, opts: NetworkOptions = {}): Network {
   const g: Graph = 'graph' in input ? input.graph : input;
   const cfg = config;
+  const v1 = opts.version === 1;
   // a project (several pieces, real joins): the pieces' own networks + join, seam and border springs
   if (g.pieces && g.pieces.length) return buildProjectNetwork(g, params, cfg, buildNetwork);
   const n = g.nodes.length;
@@ -417,6 +431,14 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
   const w = Float64Array.from(eff, (t) => param(params, t, 'width'));      // N2
   const wEff = Float64Array.from(eff, (t) => param(params, t, 'width'));
   const h = Float64Array.from(eff, (t) => param(params, t, 'height'));
+  // notation 3.15: a drop-loop join adds no height and no loop of its own; a knot stitch is a loop
+  // drawn out `length` mm (KNOT_LENGTH when unstated); a roll stitch grows with its wraps
+  if (!v1) for (let i = 0; i < n; i++) {
+    const nd = g.nodes[i];
+    if (nd.tag === 'drop') { h[i] = 0; w[i] = 0; wEff[i] = 0; }
+    else if (nd.tag === 'knot') { w[i] = wEff[i] = knotLength(nd); }
+    else if (nd.tag === 'roll') h[i] = rollHeight(params, nd);
+  }
   const sCourse = Float64Array.from(types, (t) => param(params, t, 'stiffness'));
   const sWale = Float64Array.from(eff, (t) => param(params, t, 'stiffness'));
   const counting = g.nodes.map(countsAsStitch);
@@ -467,10 +489,13 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
       for (const v of t.tch) tileCol[v] = k;
     });
   }
-  const ringLen = new Map<number, number>();
+  const ringLen = new Map<number, number>(), padOf = new Map<number, number>();
   for (const [s, p] of spaceParticle) {
     const members = nodesInSpace(g, s);
     if (members.length) ringLen.set(p, (members.length * npMean(members.map((i) => wEff[i]))) / TAU);
+    // (a padding ring, 3.15: the wound bundle does not close up — the stitches stand on it, their
+    // feet half its thickness out from the centre)
+    if (!v1 && g.spaces[s].padding) padOf.set(p, 0.5 * paddingBulk(params, g.spaces[s].wraps));
   }
   const Lc = (a: number, b: number) => 0.5 * (w[a] + w[b]);
   const tchChain = g.nodes.map((nd) => nd.role === 'tch' && !nd.countsAs);
@@ -597,7 +622,7 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
     for (const p of anchors[i]) {
       let L: number;
       if (tilePost[i] >= 0) L = h[i];                     // N23: a tile's post stands on its base
-      else if (virtualSpace.has(p)) L = Math.max(h[i], ringLen.get(p) ?? 0);
+      else if (virtualSpace.has(p)) L = Math.max(h[i] + (padOf.get(p) ?? 0), ringLen.get(p) ?? 0);
       else if (leafLeg(i, p)) L = h[i];                   // N17: it stands on the chain / the stitch
       else if (loopLeg(i, p)) L = h[i];                   // N18: it stands on its chain
       else if (packedLeg(i, p)) L = h[i];                 // N20: it stands on a packed fan stitch
@@ -622,6 +647,9 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
         continue;
       }
       if (a >= n || chspChain[a]) continue;              // N4
+      // (2026-12-09) nor against a picot's neighbours: a picot is a small closed loop standing out of
+      // its round, and a stitch worked into it (a join) sits on its tip, not beside its base
+      if (!v1 && g.nodes[a].type === 'picot') continue;
       for (const nb of [a - 1, a + 1]) {
         if (nb >= 0 && nb < n && prounds[nb] === prounds[a] && nb !== i && !(tchChain[nb] || chspChain[nb])) {
           const L = packedLeg(i, a) ? hyp(h[i], Lc(a, nb) * (packF[nb] < 1 ? Math.max(packF[a], packF[nb]) : 1))
@@ -779,6 +807,54 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
       if (lo + 2 < n && tileCol[lo] >= 0 && tileCol[lo + 1] === tileCol[lo] && tileCol[lo + 2] === tileCol[lo]) gk[idx] = kc * Math.min(sCourse[lo], sCourse[lo + 1], sCourse[lo + 2]);
     }
   }
+  // N28 (round 9): a loop filled along its chain (`15 sc in next ch-15 sp`: at least FAN_ON_LOOP
+  // stitches, no more than the loop's chains, so no fan opens, N18) is wider in stitches than in
+  // chains when its stitches are wider than a chain: they are pushed together on it, as the flatness
+  // rule reads such a round ("its stitches pushed together on the chain"), not standing at full width
+  // in a strip the chain cannot hold — which would wave in the plane. Course springs and bends between
+  // consecutive stitches of the loop take the room along the chain (packing room / Ct, below).
+  if (!v1) {
+    const fillOf = new Int32Array(n).fill(-1), fillF = new Map<number, number>();
+    // the perimeter of each loop round at rest: its stitches and its loops' chains
+    const perim = new Map<number, number>();
+    const perimOf = (r: number) => {
+      if (!perim.has(r)) {
+        let C = 0;
+        for (let i = 0; i < n; i++) if (g.nodes[i].round === r && counting[i]) C += w[i];
+        for (const s2 of g.spaces) if (s2.kind === 'chsp' && s2.round === r) for (const c of s2.chains) C += w[c];
+        perim.set(r, C);
+      }
+      return perim.get(r)!;
+    };
+    g.spaces.forEach((sp, k) => {
+      if (sp.kind !== 'chsp' || !sp.chains.length || g.rounds[sp.round]?.kind === 'row') return;
+      const M: number[] = [];
+      for (let i = 0; i < n; i++) if (counting[i] && g.nodes[i].into.some((a) => 'space' in a && a.space === k)) M.push(i);
+      if (M.length < FAN_ON_LOOP || M.length > sp.chains.length || M.some((i) => fillOf[i] !== -1 || standing.has(i))) return;
+      // (a round the outline lays out — a polygon side, a border — keeps its layout's lengths, N8–N10)
+      if (outline?.roundKind[g.nodes[M[0]].round]) return;
+      // The stitches' feet lie on the chain; their tops stand a stitch height out from the loop, on a
+      // circle that much wider (the loop round's perimeter C at rest, radius C / 2π): the course along
+      // the tops has room Cb·(1 + 2π·h / C), taller stitches more. Only a fill wider than that packs.
+      let Ct = 0, Cb = 0, hm = 0;
+      for (const i of M) { Ct += wEff[i]; hm += h[i] / M.length; }
+      for (const c of sp.chains) Cb += w[c];
+      const C = perimOf(sp.round);
+      const room = Cb * (1 + (C > 0 ? (2 * Math.PI * hm) / C : 0));
+      if (!(Ct > room)) return;
+      for (const i of M) fillOf[i] = k;
+      fillF.set(k, room / Ct);
+    });
+    if (fillF.size) for (let idx = 0; idx < gi.length; idx++) {
+      const t = gt[idx];
+      if (t !== COURSE && t !== BEND_COURSE) continue;
+      const lo = Math.min(gi[idx], gj[idx]), hi = Math.max(gi[idx], gj[idx]);
+      if (hi >= n || fillOf[lo] < 0) continue;
+      let same = true;
+      for (let v = lo + 1; v <= hi; v++) if (fillOf[v] !== fillOf[lo]) same = false;
+      if (same) gL[idx] *= fillF.get(fillOf[lo])!;
+    }
+  }
   // N22 (b): a stitch worked alone into a packed fan stitch (its one leg, the only stitch worked
   // there) packs with it, as spec/flatness.md R3 lets a round worked one into each stitch of a packed
   // round pack: course springs and bends between such stitches take the packing of their anchors
@@ -851,6 +927,56 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
   const rejoin = new Set<number>();
   if (!g.pieces?.length) g.rounds.forEach((R, k) => { if (k > 0 && R.first > 0 && R.kind === 'row' && !R.turned && g.rounds[k - 1].kind === 'row') rejoin.add(R.first); });
   const rejoinIn = (lo: number, hi: number) => { for (let t = lo + 1; t <= hi; t++) if (rejoin.has(t)) return true; return false; };
+  // (2026-12-09) … and as long as the row below: the new row starts at that row's other end, and the
+  // cut yarn holds nothing between them (a short tension-only step pulled the ends of the rows
+  // together: Beeton's clover border crumpled)
+  const rejoinLen = new Map<number, number>();
+  if (!v1) for (const t of rejoin) {
+    const R = g.rounds[g.nodes[t].round - 1];
+    let len = 0;
+    for (let i = R.first + 1; i <= R.last && i < n; i++) len += Lc(i - 1, i);
+    rejoinLen.set(t, len);
+  }
+  // N16 (2026-12-09): a back tier — consecutive stitches of a round worked into two chain spaces of
+  // the round below with a whole petal between them (three or more of its stitches, none worked into
+  // by this round: `(sc, 7 dc, sc) in next ch-1 sp` between ogee petals) — carries its yarn behind
+  // that petal, not across its face: the step is tension-only and as long as the petal's top
+  // (only in a layered piece: the round after it, or it, is worked behind — a rose's tiers; a granny
+  // square's clusters side by side in its spaces are not petals in front)
+  const behind = v1 ? [] : roundLayers(g).behind;
+  if (!g.pieces?.length && behind.some((b) => b)) {
+    const spaceOf = (i: number): number | undefined => {
+      const a = g.nodes[i].into[0];
+      if (!a) return undefined;
+      if ('space' in a) return g.spaces[a.space]?.kind === 'chsp' ? a.space : undefined;
+      const sp = g.spaces.find((x) => x.kind === 'chsp' && x.chains.includes(a.node));
+      return sp?.id;
+    };
+    g.rounds.forEach((R, r) => {
+      if (r < 1 || R.kind !== 'round' || R.first < 0 || !(behind[r] || behind[r + 1])) return;
+      const below = g.rounds[r - 1];
+      const used = new Set<number>();
+      for (let i = R.first; i <= R.last && i < n; i++) for (const a of g.nodes[i].into) if ('node' in a) used.add(a.node);
+      let prev = -1;
+      for (let i = R.first; i <= R.last && i < n; i++) {
+        if (!counting[i]) continue;
+        if (prev >= 0 && i === prev + 1) {
+          const sa = spaceOf(prev), sb = spaceOf(i);
+          if (sa !== undefined && sb !== undefined && sa !== sb && g.spaces[sa].round === r - 1 && g.spaces[sb].round === r - 1) {
+            const lo = g.spaces[sa].chains[g.spaces[sa].chains.length - 1], hi = g.spaces[sb].chains[0];
+            if (lo < hi && lo >= below.first && hi <= below.last) {
+              let st = 0, free = true, len = 0;
+              for (let k = lo + 1; k < hi; k++) if (counting[k]) { st++; if (used.has(k)) free = false; }
+              for (let k = lo + 1; k <= hi; k++) len += Lc(k - 1, k);
+              if (st >= FAN_ON_LOOP && free) { rejoin.add(i); rejoinLen.set(i, len); }
+            }
+          }
+        }
+        prev = i;
+      }
+    });
+  }
+  const rejoinExtra = (lo: number, hi: number) => { let x = 0; for (let t = lo + 1; t <= hi; t++) x += rejoinLen.get(t) ?? 0; return x; };
   // C4: duplicates keep the largest k; on a tie the first generated
   const best = new Map<number, number>();
   for (let idx = 0; idx < gi.length; idx++) {
@@ -876,10 +1002,10 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
     let col = c2c !== null && tileCol[a] >= 0;
     for (let q = a + 1; col && q <= b; q++) if (q >= n || tileCol[q] !== tileCol[a]) col = false;
     if (gt[idx] === BEND_COURSE && b - a === 2 && stemOf.has(a + 1)) slack[s] = 0;
-    else if ((gt[idx] === COURSE || gt[idx] === BEND_COURSE) && rejoin.size && rejoinIn(a, b)) slack[s] = 1;
+    else if ((gt[idx] === COURSE || gt[idx] === BEND_COURSE) && rejoin.size && rejoinIn(a, b)) { slack[s] = 1; L[s] += rejoinExtra(a, b); }
     else if ((gt[idx] === COURSE || gt[idx] === BEND_COURSE) && travel.size && travelOf(a, b) >= 0) slack[s] = 1;
     else if ((gt[idx] === COURSE || gt[idx] === BEND_COURSE) && !(lo !== undefined && lo === loopOwner.get(b)) && !col) {
-      for (let q = a; q <= b && q < n; q++) if (chspChain[q]) { slack[s] = 1; break; }
+      for (let q = a; q <= b && q < n; q++) if (chspChain[q] || (!v1 && g.nodes[q].tag === 'knot')) { slack[s] = 1; break; }
     }
   });
   const springs: Spring[] = [];

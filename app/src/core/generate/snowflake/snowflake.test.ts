@@ -300,3 +300,37 @@ describe('real side branches and tips joined by an outer round (notation 3.13)',
     }
   }, 60_000);
 });
+
+describe('snowflake random version 2: the round-catalogue tips (#17, #20, #21)', () => {
+  const base: Omit<SnowflakeSpec, 'arm'> = { points: 6, centre: { style: 'spoked' }, body: [{ motif: 'hexagon' }], minor: { style: 'none', length: 3, picot: 3 }, valley: { depth: 'medium', anchor: false } };
+  it('graded crown (5-7-5), picot-crowned loop and straight sc spike: valid, checked, pinned at every picot', () => {
+    const cases: [SnowflakeSpec, RegExp, number][] = [
+      [{ ...base, arm: { length: 9, branches: 1, picot: 5, tip: 'crown', back: 'slst' } }, /ch 16, sl st in 8th ch from hook, ch-5 picot, ch-5 picot/, 6 * 5 + 6],
+      [{ ...base, arm: { length: 9, branches: 0, picot: 4, tip: 'cluster', back: 'slst' } }, /ch 9, ch-4 picot, ch-4 picot, ch-4 picot, ch 9/, 6 * 3 + 6],
+      [{ ...base, centre: { style: 'ring' }, body: [{ motif: 'corners', params: { side: 'solid' } }], arm: { length: 10, branches: 0, picot: 3, tip: 'straight', back: 'sc' } }, /ch 11, sc in 2nd ch from hook, sc in next 9 ch/, 6 * 2],
+    ];
+    for (const [spec, re, pins] of cases) {
+      const r = generateSnowflake(spec, THREAD);
+      expectValid(r, spec.arm.tip);
+      expect(r.text).toMatch(re);
+      expect(r.check.ok, `${spec.arm.tip}: ${r.check.summary}`).toBe(true);
+      expect(snowflakePins(r).length, spec.arm.tip).toBe(pins);
+      // framed: the outer round goes into the middle picot of the crown
+      if (spec.arm.tip !== 'straight') expectValid(generateSnowflake({ ...spec, outer: {} }, THREAD), `${spec.arm.tip} framed`);
+    }
+  });
+  it('version 1 is the default and unchanged; version 2 draws the new tips and keeps the checks', () => {
+    for (let s = 1; s <= 6; s++) expect(randomSnowflake(s, { version: 1 })).toEqual(randomSnowflake(s));
+    const tips = new Set<string>();
+    for (let s = 1; s <= 24; s++) {
+      const spec = randomSnowflake(s, { version: 2 });
+      tips.add(spec.arm.tip);
+      if (spec.arm.tip === 'straight') {
+        expect(spec.arm.back).toBe('sc');
+        expect(spec.body[spec.body.length - 1]).toEqual({ motif: 'corners', params: { side: 'solid' } });
+      }
+      if (s <= 8) expectValid(generateSnowflake(spec, THREAD), `v2 seed ${s}`, { bodyFlat: false });
+    }
+    expect([...tips].filter((t) => ['crown', 'cluster', 'straight'].includes(t)).length).toBeGreaterThanOrEqual(2);
+  }, 300_000);
+});

@@ -291,11 +291,17 @@ function rotations<T>(a: T[]): T[][] { return a.map((_, i) => [...a.slice(i), ..
 export function roundSignature(graph: Graph, r: number, seqs: Sequences): RoundSig | null {
   const rs: RoundSeq | undefined = seqs.rounds[r];
   if (!rs) return null;
-  const elems = rs.elems;
-  const groups = groupsOf(elems, rs.round);
+  // a foundation chain (a row piece's first row: chains made before any stitch, and nothing worked
+  // into an earlier round): the row is worked into it as into the stitches of a round below, not
+  // back along it as a point is — its chains are no elements, and stitches into them stand in chains
+  const firstSt = Math.min(...rs.elems.filter((e) => e.kind === 'st').flatMap((e) => e.nodes));
+  const foundation = rs.elems.length > 0 && rs.elems[0].kind === 'ch'
+    && !rs.elems.some((e) => e.legs.some((l) => l.round >= 0 && l.round < rs.round));
+  const elems = foundation ? rs.elems.filter((e) => !(e.kind === 'ch' && Math.max(...e.nodes) < firstSt)) : rs.elems;
+  const groups = groupsOf(elems, foundation ? -1 : rs.round);
   if (!groups) return null;
   let tokens: (Token & { pos?: [number, number]; posEnd?: number; round?: number })[] = groups.map((g) => {
-    const t = tokenOf(g, rs.round) as Token & { pos?: [number, number]; posEnd?: number; round?: number };
+    const t = tokenOf(g, foundation ? -1 : rs.round) as Token & { pos?: [number, number]; posEnd?: number; round?: number };
     const st = g.find((x) => x.e.kind === 'st');
     if (st && st.e.legs[0] && st.e.legs[0].round >= 0 && st.e.legs[0].round !== rs.round) {
       const lastSt = [...g].reverse().find((x) => x.e.kind === 'st')!.e;

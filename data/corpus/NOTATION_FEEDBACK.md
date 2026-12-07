@@ -1125,3 +1125,168 @@ sts`), (b) the round after the rows going round both the rows' ends and the unwo
 after rows over part of a round working a perimeter that joins the row ends of both sides with the
 round's remaining stitches. Fig. 20's "2 s. c. extra in center" has no counts (V6), so nothing is
 unlocked yet.
+
+# Notation for batch 7: what was added for N2, N4, N5, N6 (short rows), M6 and M8 (2026-12-06)
+
+Notation 3.15 adds six forms, all new wording (no earlier text changes meaning; proved by a hash of
+the compiled graph and diagnostics of every tracked `.cro` file, every generator preset and 30 seeds
+per designer, before and after). The graph gains only optional fields; a consumer that ignores them
+sees a sl st, ch, hdc, ring or row. Examples with pinned graphs: `spec/fixtures/extra/n8/`.
+
+## N2 (added). Drop-loop join
+
+`ch 9, drop loop through top of last dc` / `drop loop and pull through 5th last sc` / `join with
+drop loop [through first st]`. A `slst` node with `tag: "drop"`, compiled exactly as the slip stitch
+it replaces (same anchor, same closing of a chain loop, same join). As proposed above, except the
+spelling (`drop loop [and pull] through`) and the target preposition (`through`, also `in`, `into`,
+`to`). Still to do in other areas: chart symbol, zero height and yarn in sim/flatness (see the
+hand-over list in the batch report).
+
+## N4 (added, full knot only). Knot stitch
+
+`knot st`, `knot stitch`, `knot`, `solomon's knot`, `knot st (10 mm)`. Unlike the proposal above, a
+knot takes **no target**: it is made in the air like a chain and fastened by the next stitch, which
+is how the books use it (Priscilla C&D Fig. 95: "make a knot stitch, draw out st and make another k,
+d over next loop"). Graph: a `ch` with `tag: "knot"` and optional `length` (mm). A round works into
+knots only when it names them (`sc in next knot`, `sk next knot`, `each knot around`), as for
+picots. The half knot (Maltese "half kt. st.") is not added: every use is on a hairpin strip (N3).
+
+## M8 (part added). Roll (bullion) stitch
+
+`roll st`, `bullion st`, `8-wrap roll st`, `roll st (8 wraps)`. An `hdc` with `tag: "roll"` and
+optional `wraps`. Chosen over a new stitch type so that every stitch table (chart, sim, yarn,
+flatness, generators) keeps working: a roll is one pull through a stack of loops, which an hdc
+approximates; the tag and wraps let a consumer that knows better draw and size it.
+
+## M6 (added). Padding ring
+
+`pr`, `padding ring`, `pr (15 wraps)`: a `ring` space with no chains, `padding: true`, optional
+`wraps`. Clark's "Form ring by twisting thread around the finger" and the Irish books' "thick ring"
+read as written.
+
+## N5 (added). Row ends of one side
+
+A row after rows that names row ends works down the side where the yarn is, last row first:
+`Row 5: ch 1, 2 sc in each row end across.` Anchors `{node, part: "side"}` as in 3.9. Not added: the
+other side (`along row ends of left side`), and row ends used from a round (a round after rows is
+still the 3.9 border).
+
+## Short rows (added)
+
+`leave rem sts unworked` / `leave 4 sts unworked` / `leaving … unworked` stops a row early; the row
+two later (going the same way) works on into what it left. `Round.short = true`; anchors two rows
+back are not a validator warning after a short row. Not added: N6 (rows over part of a round with a
+perimeter round after them), which needs a 3.9-style perimeter of a partial block.
+
+## Not added, with designs
+
+* **Hairpin lace (N3).** Unchanged: needs a strip object with two sides of loops, gathered loop
+  groups as one target, and joined strip ends. With knots in, it is the only thing blocking the
+  Maltese book.
+* **Padding cord** (stitches worked over a cord: Irish crochet "work over the padding cord"). Needs
+  a cord that is not a stitch but bulks each stitch it passes through: proposed `over pc` as a
+  modifier of a stretch of stitches (`*sc over pc in next st* x24`), graph `node.padded: true`
+  (and a `cord` object per piece for its turns). Not added: no dated book in hand prints a piece
+  whose stitches are otherwise determined.
+* **Crossed trebles** (Kerzman Series No. 1 No. IX "Cross Treble"): two legs of one treble worked
+  into two places, then a second treble worked into the middle of the first ("the two loops of the
+  middle"). Needs an anchor into the middle of a stitch's post (`part: "mid"`), which the schema
+  does not have; proposed `tr into middle of last tr` with `{node, part: "mid"}`. Not added: a new
+  anchor part changes every consumer's geometry.
+* **Linked rings** (Lady's Crochet-Book couvre-pied; M2): rings made one through another are a
+  relation between pieces (project level, `core/project`), not a stitch; proposed `ring through
+  Ring 3` as a project join kind `link`. Not added (project code is not in this area).
+* **Star stitch, loop stitch, tuft, drawn picot (M8).** Each is one node with a count of loops;
+  proposed as tags on existing types the same way as the roll (`tag: "star"`, `loops: N` on a
+  cluster-like node; `tag: "loop"` on an sc with `length`). Not added: no dated piece found that
+  they alone unlock.
+* **N1 crab rounds worked onto.** The dated books in hand never work a round onto a reverse-sc
+  round (searched for crab, reverse, "from left to right"), so the rule that a reverse-sc round is
+  the last stays.
+
+### Batch 7, second round (2026-12-07)
+
+Four more pieces (Priscilla C&D Figs. 80, 76, 67; Beeton D'Oyley No. 1, No. 8) needed no new
+notation. They use `ch N (loop)` for an opening chain that is a loop and not a counting chain
+(Fig. 80 Rnds 1, 22-23, after travel slip stitches; Fig. 67 Rnd 2, an unjoined round), `between
+next 2 sts` and `between 3rd and 4th sts` (3.13, the "between" rounds blocked as V9 in batch 1),
+nested `[…] xN` repeats, and `first ch-5 sp of Rnd N` to close a round of loops on the loop the
+round started in. The pieces left out in this round are blocked by the originals (V6 counts that
+do not close, J1 joins with no place), not by the notation. The expensive gaps (hairpin strip,
+padding cord, crossed trebles, linked rings) are unchanged; their designs are under "Not added,
+with designs" above.
+
+## Notation round after batch 7 (2026-12-07)
+
+### Added: joining at picots / loops only (spec/project.md 4)
+
+`make B: Square, joining side 4 to side 2 of A at picots` (or `at loops`), and for circles, which
+have no sides, `make Flower 2: Flower, joining picot 1 to picot 4 of Flower 1` (`loop a to loop b`
+likewise; several with `and`). At picots, a ch-k picot is worked "ch, sl st in the neighbour's
+picot, ch, close": in the graph the picot keeps k − 1 chains and the join slip stitch follows it
+(`joinAt: "chain"`, anchored on the neighbour's picot node); `pieceGraph` gives the piece back with
+the picot whole. At loops, only the side's chain spaces (corner spaces included) are joined, with
+the chain-space rule of §4. The explicit form is `ch-2 picot, along side 2 of Motif 1, sl st in 1st
+picot of it` (picots are now on the facing list `along` walks); it compiles to the same stitches.
+`PieceJoin.at`, `index`, `toIndex` record it (schema updated). Fixtures:
+`spec/fixtures/extra/projects/project_picot_flowers.cro`, `project_picot_squares.cro`; tests in
+`app/src/core/project/at.test.ts`.
+
+### Added: stitches covering a ring made mid-row are passed over by `each st across` (notation.md 3.4)
+
+The edging designer's finding (a row of 13 sc with two rings of 10 sc made on its course, then
+`sc in each st across` gave 43 stitches) is decided the crocheter's way: stitches worked into a
+`mid` ring of their own round still count for that round, but are not targets of a later round
+(`next st`, `each st across`, `sk next st` pass over them). They are worked into by name:
+`sl st in 5th st of next ring`, `3rd st of last ring`, `last st of next ring of Row 2`. Stitches
+in a ring of an earlier round (Beeton No. 252's clover leaves) are their round's own line and are
+unchanged. All 1108 frozen texts (corpus, fixtures, generator output) compile to the same graphs
+as before the rule: no existing text worked across a ring row. Fixture
+`spec/fixtures/extra/n9/ring_row_edging.cro`; tests in `app/src/core/notation/n9.test.ts`.
+Not added: `each st of next ring` (ordinals, `first`, `last` only).
+
+### Design (not added): star stitch (docs/round_catalogue.md #15)
+
+The star stitch fits the stitch graph without a new node type: it is an sc cluster whose legs are
+loops pulled up in several places, closed with one yarn-over, then a ch 1 "eye":
+
+* a star of 5 loops = `sc5tog` with legs in (1) the eye of the last star (the ch 1 just made), (2)
+  the last loop of the last star (the place its last leg went), (3)-(5) the next stitches of the
+  round below (the first star: the 2nd and 3rd chains from the hook, then the stitches); then
+  `ch 1`. The 1908 book's star of 6 loops on straight sides adds one more stitch.
+* the next round's "3 t in the eye of every star" is `3 dc in next ch-1 sp` today: each eye is a
+  ch-1 space of the star round.
+
+What is missing is only the leg places: a leg `in last ch` (a chain of this round made just
+before, 3.13 has chains as targets of later rounds only) and a leg `in same st as last leg` of the
+previous cluster. Proposed sugar: `star st (5 loops)` = that cluster plus the eye, tagged `star`
+so the chart can draw a star; the sim and stitch tables would treat it as `sc5tog` (no new
+`StitchType`, so no change for the sim, chart or stitch-parameter owners beyond an optional
+symbol). Not implemented in this round: the two leg places touch the cluster leg resolver, which
+every cluster in the corpus goes through, and no dated piece outside C&D Figs. 40-41 (which also
+needs "quite tight" / "rather loose" tension changes) would be unlocked.
+
+### Design (not added): short rows inside a round (pineapple tips, docs/round_catalogue.md #1)
+
+The 1915 pineapple doily finishes each pineapple tip in rows over that pineapple's meshes only,
+fastens off, and rejoins at the next pineapple. `Round.short` (3.15) is a row that stops early and
+whose held stitches the row two later picks up; a tip is different: rows over a slice of a round,
+several slices per round, each slice its own little piece, nothing after them going round. It is
+not a contained extension of `Round.short`. Proposed form (same as N6, "rows over part of a
+round"):
+
+```
+Tips (x8, over each pineapple of Rnd 15):
+Row 1: sl st in next 2 ch, sl st in next ch-3 sp, ch 3, sc in next ch-3 sp, *ch 3, sc in next ch-3 sp* x2, turn. (3 ch-3 sps)
+Row 2: …, turn.
+Row 3: sc in mesh at top, fasten off.
+```
+
+The graph would get one round per tip row (`round.part = k`, the slice index, and `round.slice` =
+the targets of the base round it spans), the slices found from the base round's repeat (one per
+repeat, starting where the text's first stitch lands), `W_UNWORKED` per slice, and a later round
+(if any) working round the tips' row ends with 3.15's row-end lists. Cost: target lists for a
+slice, repeat detection of the base round, row ends of several small pieces in one round — every
+consumer that assumes one row per round index (chart layout, sim, counter) would see a round that
+is one of eight in parallel. Left as a design until a designer needs pineapple tips; today the tips
+can be written as the last rounds (closing each panel with `sc in mesh at top`).

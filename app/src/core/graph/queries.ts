@@ -92,8 +92,11 @@ export function stitchKey(n: Node, opts: QueryOptions = {}): string | undefined 
   if (n.type === 'ch') {
     if (n.countsAs) return nameOf(n.countsAs, t);
     if (n.role === 'tch') return undefined;
+    // a knot stitch (notation.md 3.15)
+    if (n.tag === 'knot') return 'knot st';
     return 'ch';
   }
+  if (n.tag === 'roll') return 'roll st';
   if (n.type === 'picot' || n.type === 'puff') return n.type;
   if (n.type === 'popcorn') return 'pc';
   if (n.tag === 'cluster') return 'cl';
@@ -172,15 +175,16 @@ function entryAnchorOf(e: Entry) {
 }
 
 function describeSpace(s: Space): string {
-  if (s.kind === 'ring') return 'ring';
+  if (s.kind === 'ring') return s.padding ? 'padding ring' : 'ring';
   return `ch-${s.chains.length} sp`;
 }
 
 function describeTargetNode(graph: Graph, self: Node, t: Node, terms: Terms): string {
   if (t.type === 'ch') {
     if (t.countsAs) return t.round === self.round ? 'top of beg ch' : 'top of tch';
-    return 'ch';
+    return t.tag === 'knot' ? 'knot st' : 'ch';
   }
+
   if (t.round === self.round) {
     const R = graph.rounds[self.round];
     if (R) {
@@ -231,6 +235,7 @@ export function describeNode(graph: Graph, id: number, opts: QueryOptions = {}):
         ? `ch (${k} of ${sp.chains.length}, ring)`
         : `ch (${k} of ${sp.chains.length}, ch-${sp.chains.length} sp)${groupSuffix()}`;
     }
+    if (n.tag === 'knot') return `knot st${n.length !== undefined ? ` (${n.length} mm)` : ''}`;
     return `ch${groupSuffix()}`;
   }
   if (n.type === 'picot') return `picot (ch ${n.chains ?? 3})`;
@@ -268,7 +273,9 @@ export function describeNode(graph: Graph, id: number, opts: QueryOptions = {}):
     const a = anchors[0];
     where = ` ${a.kind === 'node' && a.between ? 'between' : n.loop === 'fp' || n.loop === 'bp' ? 'around' : 'in'} ${describe(a)}`;
   }
-  let s = `${name}${loop}${where}${groupSuffix()}`;
+  // notation.md 3.15: "roll st (3 wraps) in knot st", "sl st (drop loop) in ch"
+  const extra = n.tag === 'roll' && n.wraps !== undefined ? ` (${n.wraps} wraps)` : n.tag === 'drop' ? ' (drop loop)' : '';
+  let s = `${name}${extra}${loop}${where}${groupSuffix()}`;
   const a0 = anchors[0];
   if (n.type === 'slst' && anchors.length === 1 && a0.kind === 'node' && a0.node.round === n.round) {
     const t = a0.node;

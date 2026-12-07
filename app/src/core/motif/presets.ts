@@ -73,8 +73,8 @@ export const MOTIF_PRESETS: MotifPreset[] = [
       layers: [{ kind: 'ring', params: { st: 'dc' } }, { kind: 'shape-pins' }, { kind: 'solid' }, { kind: 'solid' }, { kind: 'solid' }, { kind: 'edge' }] },
   },
   {
-    id: 'granny-octagon', label: 'Granny octagon', blurb: 'Granny clusters on eight sides — the corners increase every other round, so it lies flat.',
-    spec: { v: 1, shape: 'octagon', repeats: 8, title: 'Granny octagon', palette: pal('sunset', 4), colorPlan: { kind: 'centre-rings-edge' },
+    id: 'granny-octagon', label: 'Granny octagon', blurb: 'Granny groups in every space, ch 1 between, and small (dc, ch 2, dc) corners: every corner stays a space; the groups narrow to 2 dc where 3 would ruffle.',
+    spec: { v: 1, gen: 2, shape: 'octagon', repeats: 8, title: 'Granny octagon', palette: pal('sunset', 4), colorPlan: { kind: 'centre-rings-edge' },
       layers: [{ kind: 'granny-start' }, { kind: 'granny' }, { kind: 'granny' }, { kind: 'granny' }, { kind: 'granny' }, { kind: 'edge-granny' }] },
   },
   {
@@ -138,6 +138,58 @@ export const MOTIF_PRESETS: MotifPreset[] = [
     id: 'scallop-square', label: 'Picot-scallop square', blurb: 'Granny rounds, a round of lace arches and every arch worked over in picot scallops.',
     spec: { v: 1, shape: 'square', title: 'Picot-scallop square', palette: pal('nursery', 3), colorPlan: { kind: 'centre-rings-edge' },
       layers: [{ kind: 'granny-start' }, { kind: 'granny' }, { kind: 'lace' }, { kind: 'edge-scallop' }] },
+  },
+  // generator 2, round three: flower centres (the corpus's popcorn and cluster rosettes)
+  {
+    id: 'popcorn-flower-square', label: 'Popcorn-flower granny', blurb: 'Four popcorns in the ring with ch 3 between — the spaces are the corners — then granny rounds and a plain edge.',
+    spec: { v: 1, gen: 2, shape: 'square', title: 'Popcorn-flower granny', palette: pal('meadow', 4), colorPlan: { kind: 'centre-rings-edge' },
+      layers: [{ kind: 'flower-start', params: { st: 'pc' } }, { kind: 'granny' }, { kind: 'granny' }, { kind: 'edge' }] },
+  },
+  {
+    id: 'cluster-flower-square', label: 'Eight-petal cluster square', blurb: 'Eight 3-dc clusters in the ring, corners in every other space, a granny round, solid round and plain edge.',
+    spec: { v: 1, gen: 2, shape: 'square', title: 'Eight-petal cluster square', palette: pal('sunset', 4), colorPlan: { kind: 'each' },
+      layers: [{ kind: 'flower-start', params: { st: 'cl', per: 2 } }, { kind: 'granny' }, { kind: 'solid' }, { kind: 'edge' }] },
+  },
+  {
+    id: 'puff-flower-hexagon', label: 'Puff-flower hexagon', blurb: 'Six puffs in the ring, granny rounds and a granny edge.',
+    spec: { v: 1, gen: 2, shape: 'hexagon', title: 'Puff-flower hexagon', palette: pal('sea', 3), colorPlan: { kind: 'centre-rings-edge' },
+      layers: [{ kind: 'flower-start', params: { st: 'puff' } }, { kind: 'granny' }, { kind: 'granny' }, { kind: 'edge-granny' }] },
+  },
+  {
+    id: 'bobble-flower-octagon', label: 'Bobble-flower octagon', blurb: 'Eight bobbles in the ring and granny rounds worked like a real granny (generator 2).',
+    spec: { v: 1, gen: 2, shape: 'octagon', title: 'Bobble-flower octagon', palette: pal('berry', 4), colorPlan: { kind: 'centre-rings-edge' },
+      layers: [{ kind: 'flower-start', params: { st: 'bobble' } }, { kind: 'granny' }, { kind: 'granny' }, { kind: 'granny' }, { kind: 'edge' }] },
+  },
+  // generator 3, round four: the vintage elements of docs/round_catalogue.md (#25, #28, #33) and lacy corners
+  {
+    id: 'wheel-square', label: 'Wheel square (bridged corners)', blurb: 'Sixteen tall spokes in a chain ring, squared in one round — groups in three spaces per side, a chain bar over the fourth — then a solid round and a plain edge (after the Priscilla square medallion, 1915).',
+    spec: { v: 1, gen: 3, shape: 'square', title: 'Wheel square', palette: pal('oat', 4), colorPlan: { kind: 'centre-rings-edge' },
+      layers: [{ kind: 'wheel-start', params: { per: 4 } }, { kind: 'bridge' }, { kind: 'solid' }, { kind: 'edge' }] },
+  },
+  {
+    id: 'fan-border-square', label: 'Wheel square with fan border', blurb: 'The wheel square, then blocks and bars and a deep border of treble fans (after the White tidy, 1888).',
+    spec: { v: 1, gen: 3, shape: 'square', title: 'Fan-bordered wheel square', palette: pal('sunset', 4), colorPlan: { kind: 'each' },
+      layers: [{ kind: 'wheel-start', params: { per: 4 } }, { kind: 'bridge' }, { kind: 'solid' }, { kind: 'block-bar' }, { kind: 'edge-fans' }] },
+  },
+  {
+    id: 'spoke-hexagon', label: 'Spoke hexagon', blurb: 'Twelve treble spokes in a chain ring, the corners in every other space, then granny rounds.',
+    spec: { v: 1, gen: 3, shape: 'hexagon', title: 'Spoke hexagon', palette: pal('sea', 4), colorPlan: { kind: 'centre-rings-edge' },
+      layers: [{ kind: 'wheel-start', params: { per: 2 } }, { kind: 'granny', params: { between: 1 } }, { kind: 'granny' }, { kind: 'edge' }] },
+  },
+  {
+    id: 'lacy-corner-square', label: 'Lacy-corner square', blurb: 'A granny start and round, a round of arches with three loops round each corner point, and a plain edge.',
+    spec: { v: 1, gen: 3, shape: 'square', title: 'Lacy-corner square', palette: pal('berry', 3), colorPlan: { kind: 'centre-rings-edge' },
+      layers: [{ kind: 'granny-start' }, { kind: 'granny' }, { kind: 'lace', params: { corner: 'lp-2-3' } }, { kind: 'edge' }] },
+  },
+  {
+    id: 'picot-join-square', label: 'Picot-edged granny (joins at picots)', blurb: 'A granny square with a picot edge; in a layout the squares join as you go at their picots only (generator 3).',
+    spec: { v: 1, gen: 3, shape: 'square', title: 'Picot-edged granny', palette: pal('nursery', 3), colorPlan: { kind: 'centre-rings-edge' },
+      layers: [{ kind: 'granny-start' }, { kind: 'granny' }, { kind: 'solid', params: { st: 'sc' } }, { kind: 'edge-picot' }] },
+  },
+  {
+    id: 'lacy-mesh-square', label: 'Lacy mesh square', blurb: 'A solid square opened into a mesh border whose corners are three loops, then a plain edge.',
+    spec: { v: 1, gen: 3, shape: 'square', title: 'Lacy mesh square', palette: pal('meadow', 3), colorPlan: { kind: 'centre-rings-edge' },
+      layers: [{ kind: 'granny-start' }, { kind: 'solid' }, { kind: 'mesh-border', params: { corner: 'lp-2-3' } }, { kind: 'edge' }] },
   },
 ];
 

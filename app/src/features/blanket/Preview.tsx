@@ -98,6 +98,11 @@ function draw(d: BlanketDesign, spec: BlanketSpec, ids: Ids): { defs: React.Reac
     const bodyW = W - 2 * bw, bodyH = H - 2 * bw;
     const rowH = rows.length ? bodyH / rows.length : bodyH;
     const colW = d.size.body ? bodyW / d.size.body.columns : 5;
+    // one stitch of the edging's base round: a C2C body has no columns of stitches (its "columns"
+    // are tiles), so the shells and picots are spaced by the stitches of the round they are worked
+    // into, round the blanket's outline (one shell over 6 sts, a picot every 3 sc)
+    const base = border.length > 1 ? Number(/\d+/.exec(String(border[border.length - 2].count))?.[0]) : 0;
+    const edgeSt = d.c2c && base > 0 ? (2 * (W + H)) / base : colW;
     const out: React.ReactNode[] = [];
     // border rounds: outermost first; the last round's edging (shells, picots, ruffle) drawn as such
     let inset = bw;
@@ -110,7 +115,7 @@ function draw(d: BlanketDesign, spec: BlanketSpec, ids: Ids): { defs: React.Reac
     rects.reverse().forEach((r, i) => {
       const outer = i === 0;
       if (outer && scalloped) {
-        out.push(<path key={`b${i}`} d={edgingPath(W, H, edging as 'shell' | 'picot' | 'ruffle', r.hv, colW)} fill={r.c} stroke="#000" strokeOpacity="0.2" strokeWidth={sepW} strokeLinejoin="round" />);
+        out.push(<path key={`b${i}`} d={edgingPath(W, H, edging as 'shell' | 'picot' | 'ruffle', r.hv, edgeSt)} fill={r.c} stroke="#000" strokeOpacity={edging === 'picot' ? 0.4 : 0.2} strokeWidth={edging === 'picot' ? sepW * 1.6 : sepW} strokeLinejoin="round" />);
       } else out.push(<rect key={`b${i}`} x={r.x} y={r.y} width={r.w} height={r.h} rx={Math.min(W, H) * 0.004} fill={r.c} />);
     });
     // a fine line between border rounds (and round the body), so same-coloured rounds still count
@@ -250,7 +255,9 @@ function scallop(cx: number, cy: number, r: number, n: number): string {
  * `band`: the round's drawn width; `st`: one stitch's width (mm).
  */
 export function edgingPath(W: number, H: number, kind: 'shell' | 'picot' | 'ruffle', band: number, st: number): string {
-  const amp = band * (kind === 'picot' ? 0.6 : 0.55); // how far the bumps stand out from the band
+  // how far the bumps stand out from the band (picots a little further: at phone size a picot of
+  // the band's own height read as a faint fringe)
+  const amp = band * (kind === 'picot' ? 0.85 : 0.55);
   const period = Math.max(band * 0.9, st * (kind === 'shell' ? 6 : kind === 'picot' ? 3 : 2));
   const f = (x: number) => x.toFixed(2);
   // clockwise from the top-left corner of the base line: [start, end, outward normal]

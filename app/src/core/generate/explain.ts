@@ -144,7 +144,7 @@ export function explainRound(spec: DoilySpec, params: ParamSet, planIndex: numbe
 export function plainSentence(motif: string, prm: RoundParams, reps: number): string {
   const n = (k: string) => prm[k];
   switch (motif) {
-    case 'centre': return `${Number(n('per')) * reps} ${n('st')} into a ${n('ring') === 'chain' && n('ringCh') ? `ch-${n('ringCh')} ring` : 'magic ring'}${n('style') === 'spoked' ? `, ch ${n('ch')} between` : ''}`;
+    case 'centre': return `${Number(n('per')) * reps} ${n('st')} into a ${n('ring') === 'chain' && n('ringCh') ? `ch-${n('ringCh')} ring` : 'magic ring'}${n('style') === 'spoked' ? `, ch ${n('ch')} between` : n('style') === 'granny' ? ` in groups of ${n('per')}, ch ${n('ch')} between` : ''}`;
     case 'mesh': return `ch ${n('ch')} loops, ${Number(n('per')) * reps} around`;
     case 'arches': return `ch ${n('ch')} arches, one per loop`;
     case 'spokes': return `${n('st')} spokes with ch ${n('ch')} between, ${Number(n('per')) * reps} around`;

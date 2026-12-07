@@ -137,7 +137,7 @@ export class StepParser {
     const sideSpan = this.spanFrom(start);
     if (!this.word(this.peek(), 'of')) this.fail('"of <piece>"', example);
     this.i++;
-    const nm = this.name(['to', 'and', 'with']);
+    const nm = this.name(['to', 'and', 'with', 'at']);
     if (!nm) this.fail('the name of a piece', example);
     const r: SideRefAst = { side: n, piece: nm!.name, sideSpan, pieceSpan: nm!.span, span: this.spanFrom(start) };
     if (point) r.point = true;
@@ -179,16 +179,41 @@ export class StepParser {
           for (;;) {
             const start = this.i;
             const st = this.peek();
-            if (!this.word(st, 'side', 'point')) this.fail('"side N to side M of <piece>"', ex);
+            if (!this.word(st, 'side', 'point', 'picot', 'loop', 'lp')) this.fail('"side N to side M of <piece>"', ex);
             const point = st!.low === 'point';
+            const unit = st!.low === 'picot' ? 'picot' : st!.low === 'loop' || st!.low === 'lp' ? 'loop' : undefined;
             this.i++;
-            const side = this.int('a side number', ex);
+            const side = this.int(unit ? `a ${unit} number` : 'a side number', ex);
             const sideSpan = this.spanFrom(start);
-            if (!this.word(this.peek(), 'to')) this.fail('"to side M of <piece>"', ex);
+            if (!this.word(this.peek(), 'to')) this.fail(unit ? `"to ${unit} M of <piece>"` : '"to side M of <piece>"', ex);
             this.i++;
-            const to = this.sideRef(ex);
+            let to: SideRefAst;
+            if (unit) {
+              // `picot 3 to picot 8 of Flower 1` (spec/project.md 4)
+              const s0 = this.i;
+              if (!this.word(this.peek(), unit, unit === 'loop' ? 'lp' : unit)) this.fail(`"${unit} M of <piece>" (a ${unit} joins a ${unit})`, 'make Flower 2: Flower, joining picot 3 to picot 8 of Flower 1.');
+              this.i++;
+              const n = this.int(`the ${unit} number`, ex);
+              const nSpan = this.spanFrom(s0);
+              if (!this.word(this.peek(), 'of')) this.fail('"of <piece>"', ex);
+              this.i++;
+              const nm = this.name(['to', 'and', 'with', 'at']);
+              if (!nm) this.fail('the name of a piece', ex);
+              to = { side: n, piece: nm!.name, sideSpan: nSpan, pieceSpan: nm!.span, span: this.spanFrom(s0) };
+            } else to = this.sideRef(ex);
             const j: JoinClauseAst = { side, sideSpan, to, span: this.spanFrom(start) };
             if (point) j.point = true;
+            if (unit) j.unit = unit;
+            // `at loops` / `at picots` (spec/project.md 4): join only at the side's chain loops or picots
+            if (!unit && this.word(this.peek(), 'at')) {
+              this.i++;
+              const w = this.peek();
+              if (this.word(w, 'loops', 'loop', 'lps', 'spaces', 'sps')) j.at = 'loops';
+              else if (this.word(w, 'picots', 'picot')) j.at = 'picots';
+              else this.fail('"at loops" or "at picots"', 'make Motif 2: Flower, joining side 4 to side 2 of Motif 1 at picots.');
+              this.i++;
+              j.span = this.spanFrom(start);
+            }
             out.joins.push(j);
             if (this.word(this.peek(), 'and')) { this.i++; continue; }
             break;

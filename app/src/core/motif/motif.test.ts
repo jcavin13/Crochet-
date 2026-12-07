@@ -239,6 +239,18 @@ describe('edges and families', () => {
     }
     expect(partialMotif(designMotif(MOTIF_PRESETS.find((p) => p.id === 'granny-triangle')!.spec, W), 'half', W)).toBeNull();
   }, 60_000);
+  it('V-stitch rounds stay V-stitch rows in a half or quarter (M4), full edges as the whole motif', () => {
+    for (const shape of ['square', 'hexagon', 'octagon'] as const) {
+      const d = designMotif({ v: 1, shape, layers: [{ kind: 'granny-start' }, { kind: 'vstitch' }, { kind: 'vstitch' }, { kind: 'granny' }, { kind: 'edge' }] }, W);
+      for (const part of shape === 'square' ? ['half', 'quarter'] as const : ['half'] as const) {
+        const h = partialMotif(d, part, W)!;
+        expect(compilePattern(h.text).diagnostics.filter((x) => x.severity !== 'info').map((x) => x.message), `${shape} ${part}`).toEqual([]);
+        expect(h.text, `${shape} ${part}`).toMatch(/^Row 2[^\n]*\(dc, ch 1, dc\) in next st/m);
+        expect(h.warnings.join(' ')).not.toMatch(/solid rows|Full edges/);
+        for (const f of h.edge.parts!.filter((p) => p.kind === 'full')) expect(f.stitches, `${shape} ${part}`).toBe(d.edge.stitchesPerSide);
+      }
+    }
+  }, 60_000);
 });
 
 describe('explain and suggest', () => {

@@ -17,6 +17,8 @@ from .graph import Graph, is_project
 from .spine import c2c_tiles
 
 POLY_MIN_RUN = 2
+#: N8d: a fan of this many stitches or more in one stitch of a piece's last row is a rounded scallop
+EDGE_FAN = 5
 
 
 def _mod(x: float, P: float) -> float:
@@ -367,14 +369,91 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
         if s["kind"] == "chsp":
             for ch in s["chains"]:
                 chsp[ch] = s["round"]
+    # (notation 3.13 N1; outline.ts) a ring made in the middle of a row stands on the row where its
+    # first chain is made: its chains take its diameter of the row, and the chains it stands on (its
+    # stem, and the chains back down after its cover) none but their feet (drawn after the row,
+    # `mid_rings` below); (round 9) its cover goes round the ring and takes no room on the row's line.
+    # Chain loops closed back on their row (outline.ts closedRowLoops) are not modelled here.
+    from .blocking import mid_ring_covers
+    from .flatness import mid_ring_stalks
+    mid_ring: dict[int, list[int]] = {}
+    for sp_ in g.spaces:
+        if sp_["kind"] == "ring" and sp_.get("mid") and sp_["chains"]:
+            for ch in sp_["chains"]:
+                mid_ring[ch] = list(sp_["chains"])
+    stalk = mid_ring_stalks(g)
+    covers = mid_ring_covers(g)
+    ring_cover = {v for sid, cov in covers.items() if g.rounds[g.spaces[sid]["round"]]["kind"] == "row" for v in cov}
     for i in range(n):
+        if i in stalk or i in ring_cover:
+            continue
         if _counts(g, i):
             out.c[i] = w_eff[i]
         elif chsp.get(i) == g.nodes[i]["round"]:
             out.c[i] = chain_nominal * w[i]
+        elif i in mid_ring:
+            out.c[i] = w[i] / math.pi
+        # a knot stitch's loop lies along its row at its drawn-out length where it fits (standing_gaps)
+        elif g.nodes[i].get("tag") == "knot":
+            out.c[i] = float(w[i])
 
     def setq(i, x, y):
         out.qx[i], out.qy[i], out.has[i] = x, y, 1
+
+    def mid_rings(ids, f):
+        """A row's mid rings (outline.ts midRings): each stands on its stem straight up from the row's
+        line at its place, a circle of its chains' length, its first chain at the top of the stem and the
+        others round it against the row's direction f; its cover round it half a stitch out; the chains
+        after its cover straight from the stem's top back down to the node after them."""
+        done = set()
+        for i in ids:
+            ch = mid_ring.get(i)
+            if not ch or ch[0] in done or not all(out.has[c] for c in ch):
+                continue
+            done.add(ch[0])
+            C = 0.0
+            for c in ch:
+                C += float(w[c])
+            rr = C / (2 * math.pi)
+            xm = float(np.mean([out.qx[c] for c in ch]))
+            y0 = float(np.mean([out.qy[c] for c in ch]))
+            stem = []
+            q = ch[0] - 1
+            while q in stalk:
+                stem.insert(0, q)
+                q -= 1
+            up = 0.0
+            for q in stem:
+                up += float(w[q])
+                setq(q, xm, y0 + up - 0.5 * float(w[q]))
+                out.region[q] = 1
+            for j, c in enumerate(ch):
+                th = -0.5 * math.pi - f * (2 * math.pi * j) / len(ch)
+                setq(c, xm + rr * math.cos(th), y0 + up + rr + rr * math.sin(th))
+            z0 = ch[-1] + 1
+            if z0 < n and g.nodes[z0]["type"] == "slst" and any("node" in a and a["node"] == ch[0] for a in g.nodes[z0]["into"]):
+                setq(z0, xm, y0 + up + 0.4 * rr)
+                out.region[z0] = 1
+            sp_ = next(x for x in g.spaces if x["chains"] and x["chains"][0] == ch[0])
+            cov = covers.get(sp_["id"], [])
+            rnd = [v for v in cov if v != z0]
+            for k, v in enumerate(rnd):
+                th = -0.5 * math.pi - f * (2 * math.pi * (k + 0.5)) / len(rnd)
+                rc = rr + 0.5 * float(h[v])
+                setq(v, xm + rc * math.cos(th), y0 + up + rr + rc * math.sin(th))
+                out.region[v] = 1
+            back = []
+            q = (cov[-1] if cov else ch[-1]) + 1
+            while q in stalk:
+                back.append(q)
+                q += 1
+            z = back[-1] + 1 if back else -1
+            if back and out.has[z]:
+                x1, y1 = out.qx[ch[0]], out.qy[ch[0]]
+                for k, q in enumerate(back):
+                    t = (k + 1) / (len(back) + 1)
+                    setq(q, x1 + t * (out.qx[z] - x1), y1 + t * (out.qy[z] - y1))
+                    out.region[q] = 1
 
     def hbar(r):
         st = [i for i in _round_ids(g, r) if _counts(g, i)]
@@ -434,7 +513,7 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
                 continue
             wr = float(np.mean([float(w_eff[i]) for i in st]))
             for i in ids:
-                if not _counts(g, i) and chsp.get(i) == r:
+                if not _counts(g, i) and chsp.get(i) == r and i not in stalk:
                     out.c[i] = wr
         lo, hi = min(worked), max(worked)
         span = [i for i in range(lo, hi + 1) if g.nodes[i]["type"] == "ch"]
@@ -442,7 +521,8 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
         # less than their own length between those stitches' legs (less half of each stitch) stand
         # up as a loop between them (`loop_frame`) and take only that room of the row; in the first
         # row only between stitches in the same or adjacent chains, the foundation then no shorter
-        # than its chains (the lack where the row skips chains). Mid rings are not modelled here.
+        # than its chains (the lack where the row skips chains). A mid ring between two stitches hangs on
+        # its stem over what lies between their legs.
         standing = set()
         extra = {}
         course = set()
@@ -457,32 +537,73 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
         def standing_gaps(ids, r, first=False):
             res = []
 
-            def ax(i):
+            def ax(i, via_space=False):
                 for a in g.nodes[i]["into"]:
                     if "node" in a and not a.get("part") and a["node"] in course and out.has[a["node"]]:
                         return (out.qx[a["node"]], out.qy[a["node"]])
+                # (round 10, knots only) a stitch into a chain space of the row below: the middle of its chains
+                if via_space:
+                    for a in g.nodes[i]["into"]:
+                        if "space" not in a:
+                            continue
+                        cs = [c for c in g.spaces[a["space"]]["chains"] if c in course and out.has[c]]
+                        if cs:
+                            return (float(np.mean([out.qx[c] for c in cs])), float(np.mean([out.qy[c] for c in cs])))
                 return None
             pos = {i: k for k, i in enumerate(ids)}
+            halves = []
             p = -1
             for i in ids:
-                if not _counts(g, i):
+                # (a ring's covering stitches are on the ring, not the row: the gap is stitch to stitch of the row)
+                if not _counts(g, i) or i in ring_cover:
                     continue
                 if p >= 0:
                     between = ids[pos[p] + 1:pos[i]]
-                    ch = [x for x in between if chsp.get(x) == r]
+                    # (round 10) a knot stitch's drawn-out loop stands as a loop between the stitches too
+                    ch = [x for x in between if chsp.get(x) == r or g.nodes[x].get("tag") == "knot"]
                     if first:
                         room = first_room(p, i)
                     else:
-                        xp, xq = ax(p), ax(i)
+                        knots = any(g.nodes[x].get("tag") == "knot" for x in between)
+                        xp, xq = ax(p, knots), ax(i, knots)
                         room = math.hypot(xq[0] - xp[0], xq[1] - xp[1]) - 0.5 * (out.c[p] + out.c[i]) if xp and xq else math.nan
-                    if ch and math.isfinite(room):
-                        Lch = sum(float(w[c]) for c in ch)
+                    ring = [x for x in between if x in stalk or x in mid_ring]
+                    if ring and math.isfinite(room) and all(not _counts(g, x) or x in ring_cover for x in between):
+                        # a mid ring between them: the row keeps that room (at most its stem and back
+                        # chains lying along it), the ring midway
+                        have, mat = 0.0, 0.0
+                        for x in between:
+                            have += out.c[x]
+                            if x in stalk:
+                                mat += float(w[x])
+                        e = min(max(0.0, room - have), mat)
+                        if e > 0:
+                            extra[between[0]] = extra.get(between[0], 0.0) + 0.5 * e
+                            extra[i] = extra.get(i, 0.0) + 0.5 * e
+                            halves.append(0.5 * e)
+                        # (round 10) ... and no more: a ring on its stem and back chains over skipped
+                        # stitches stands over their room, its own chains taking none of the row beyond it
+                        if have > room and room > 0:
+                            for x in between:
+                                out.c[x] *= room / have
+                    if ch and not any(x in mid_ring or x in stalk for x in between) and math.isfinite(room):
+                        Lch = 0.0
+                        for c in ch:
+                            Lch += float(w[c])
                         if room < Lch:
                             for c in ch:
                                 out.c[c] = max(0.0, room) / len(ch)
                             standing.update(between)
                             res.append((p, i, between))
                 p = i
+            # a mid ring after the row's last stitch (or before its first) as far out as the others
+            if halves and p >= 0:
+                tail = ids[pos[p] + 1:]
+                if any(x in stalk or x in mid_ring for x in tail):
+                    extra[tail[0]] = extra.get(tail[0], 0.0) + float(np.mean(halves))
+                first_st = next((x for x in ids if _counts(g, x)), None)
+                if first_st is not None and any(x in stalk or x in mid_ring for x in ids[:pos[first_st]]):
+                    extra[first_st] = extra.get(first_st, 0.0) + float(np.mean(halves))
             return res
 
         gaps1 = standing_gaps(row_ids(r1), r1, True)
@@ -534,11 +655,29 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
                 a = next((x for x in g.nodes[i]["into"] if "space" in x), None)
                 if a is None:
                     continue
-                if runs and runs[-1][0] == a["space"] and runs[-1][1][-1] == i - 1:
-                    runs[-1][1].append(i)
+                rl = runs[-1] if runs else None
+                if rl and rl[0] == a["space"] and rl[1][-1] == i - 1:
+                    rl[1].append(i)
+                elif (rl and rl[0] == a["space"] and g.spaces[a["space"]].get("mid")
+                      and not any(rl[1][-1] < x < i and _counts(g, x) for x in ids)):
+                    # stitches into one mid ring with only chains or slip stitches between them (a
+                    # clover's three leaves) are one fan over it, a joining slip stitch on the arc too
+                    last_ = rl[1][-1]
+                    for x in ids:
+                        if last_ < x < i and (out.c[x] > 0 or g.nodes[x]["type"] == "slst"):
+                            rl[1].append(x)
+                    rl[1].append(i)
                 else:
                     runs.append((a["space"], [i]))
             done = set()
+            # the centre of each mid ring's run (a clover's ring), to keep its neighbours' clear of it
+            ring_at = []
+            for sp, rids in runs:
+                if not g.spaces[sp].get("mid"):
+                    continue
+                ch = [c for c in g.spaces[sp]["chains"] if c in course]
+                if ch:
+                    ring_at.append(float(np.mean([out.qx[c] for c in ch])))
             for sp, rids in runs:
                 ch = [c for c in (g.spaces[sp]["chains"] if sp < len(g.spaces) else []) if c in course]
                 if not ch:
@@ -550,12 +689,20 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
                 L = 0.0
                 for i in rids:
                     L += out.c[i]
-                arc = len(rids) >= 3 and L >= 1.5 * (xb - xa)
-                R = max(L / math.pi, 0.5 * (xb - xa))
+                arc = len([i for i in rids if _counts(g, i)]) >= 3 and L >= 1.5 * (xb - xa)
+                # round a mid ring the stitches close further round it, all but its stem's sixth; no
+                # further out than halfway to the next ring's
+                mid = bool(g.spaces[sp].get("mid"))
+                R = max(L / ((5 / 3) * math.pi if mid else math.pi), 0.5 * (xb - xa))
+                if mid:
+                    for x in ring_at:
+                        if abs(x - xm) > 1e-9:
+                            R = min(R, 0.45 * abs(x - xm))
+                k = min(1.0, ((5 / 3) * math.pi * R) / L) if mid else 1.0
                 for i in rids:
                     u = s[i] - (s[i0] - 0.5 * out.c[i0])
                     if arc:
-                        th = 0.5 * math.pi + f * (0.5 * (L / R) - u / R)
+                        th = 0.5 * math.pi + f * k * (0.5 * (L / R) - u / R)
                         setq(i, xm + R * math.cos(th), ym + R * math.sin(th))
                     else:
                         setq(i, xm + f * (u - 0.5 * L), y0 + float(h[i]))
@@ -566,10 +713,8 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
             if not at:
                 return top
             for i in ids:
-                if not out.c[i] > 0:
-                    continue
-                out.region[i] = 1
                 if i in done:
+                    out.region[i] = 1
                     continue
                 p, q = -1, -1
                 for j in at:
@@ -577,6 +722,23 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
                         p = j
                     elif q < 0:
                         q = j
+                # a slip stitch between two runs: midway from the one run's end to the other's start
+                if g.nodes[i]["type"] == "slst" and not out.c[i] > 0 and p >= 0 and q >= 0:
+                    setq(i, 0.5 * (out.qx[p] + out.qx[q]), 0.5 * (out.qy[p] + out.qy[q]))
+                    out.region[i] = 1
+                    continue
+                # ... before the first run or after the last: a step on from its end, the way the run goes
+                if g.nodes[i]["type"] == "slst" and not out.c[i] > 0 and (p >= 0) != (q >= 0):
+                    k_ = at.index(p if p >= 0 else q)
+                    oi = k_ - 1 if p >= 0 else k_ + 1
+                    if 0 <= oi < len(at):
+                        e_, o_ = at[k_], at[oi]
+                        setq(i, 2 * out.qx[e_] - out.qx[o_], 2 * out.qy[e_] - out.qy[o_])
+                        out.region[i] = 1
+                        continue
+                if not out.c[i] > 0:
+                    continue
+                out.region[i] = 1
                 if p >= 0 and q >= 0:
                     t = (s[i] - s[p]) / (s[q] - s[p])
                     setq(i, out.qx[p] + t * (out.qx[q] - out.qx[p]), y0 + hb)
@@ -585,8 +747,137 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
                     setq(i, out.qx[j] + f * (s[i] - s[j]), y0 + hb)
             return top
 
+        def edge_fans(ids, s, f, y0, only_free=False):
+            """N8d (TypeScript edgeFans): in the last row of a piece with nothing after it, a fan of
+            EDGE_FAN or more stitches in one stitch stands round it as a rounded scallop. N8e (round
+            10): the same for a fan in a chain loop (about the loop's chains), and in any row a fan
+            nothing is worked into but row ends -- there only the fan's own stitches move, shifted to
+            meet the stitch next to it."""
+            runs = []
+            prev_st = -1
+            for i in ids:
+                if not _counts(g, i) or not out.c[i] > 0:
+                    continue
+                an = g.nodes[i]["into"]
+                a = an[0]["node"] if (len(an) == 1 and "node" in an[0] and not an[0].get("part") and an[0]["node"] in course) else -1
+                if (a < 0 and len(an) == 1 and "space" in an[0] and g.spaces[an[0]["space"]]["kind"] == "chsp"
+                        and any(c in course and out.has[c] for c in g.spaces[an[0]["space"]]["chains"])):
+                    a = n + an[0]["space"]
+                if a >= 0 and runs and runs[-1][0] == a and runs[-1][1][-1] == prev_st:
+                    runs[-1][1].append(i)
+                else:
+                    runs.append((a, [i]))
+                prev_st = i
+
+            def free(rids):
+                in_run = set(rids)
+                for j in range(rids[-1] + 1, n):
+                    for a_ in g.nodes[j]["into"]:
+                        if "node" in a_ and a_["node"] in in_run and a_.get("part") != "side":
+                            return False
+                return True
+            fans = [rn for rn in runs if rn[0] >= 0 and len(rn[1]) >= EDGE_FAN and (not only_free or free(rn[1]))]
+            if not fans:
+                return -math.inf
+            top = -math.inf
+            done = set()
+
+            def base_of(a):
+                if a >= n:
+                    ch = [c for c in g.spaces[a - n]["chains"] if c in course and out.has[c]]
+                    return float(np.mean([out.qx[c] for c in ch])), float(np.mean([out.qy[c] for c in ch]))
+                return out.qx[a], out.qy[a]
+            for a, rids in fans:
+                bx, by = base_of(a)
+                L, hm = 0.0, 0.0
+                for i in rids:
+                    L += float(out.c[i])
+                    hm += float(h[i])
+                hm /= len(rids)
+                rho = max(hm, L / math.pi)
+                phi = L / rho
+                u = 0.0
+                for i in rids:
+                    th = 0.5 * math.pi + f * (0.5 * phi - (u + 0.5 * float(out.c[i])) / rho)
+                    u += float(out.c[i])
+                    setq(i, bx + rho * math.cos(th), by + rho * math.sin(th))
+                    top = max(top, by + rho * math.sin(th))
+                    done.add(i)
+            if only_free:
+                st_ = [i for i in ids if _counts(g, i) and out.c[i] > 0]
+                for a, rids in fans:
+                    k0, k1 = st_.index(rids[0]), st_.index(rids[-1])
+                    nb = st_[k1 + 1] if k1 + 1 < len(st_) else (st_[k0 - 1] if k0 > 0 else -1)
+                    if nb < 0:
+                        continue
+                    e = rids[-1] if nb > rids[0] else rids[0]
+                    bxr = base_of(a)[0]
+                    dx = (1.0 if out.qx[nb] - bxr > 0 else -1.0 if out.qx[nb] - bxr < 0 else 0.0) or 1.0
+                    tx = out.qx[nb] - dx * 0.5 * (out.c[nb] + out.c[e]) - out.qx[e]
+                    ty = out.qy[nb] - out.qy[e]
+                    for i in rids:
+                        setq(i, out.qx[i] + tx, out.qy[i] + ty)
+                for a, rids in fans:
+                    for k in range(len(rids) - 1):
+                        p, q = rids[k], rids[k + 1]
+                        for i in range(p + 1, q):
+                            if out.has[i]:
+                                t = (i - p) / (q - p)
+                                setq(i, out.qx[p] + t * (out.qx[q] - out.qx[p]), out.qy[p] + t * (out.qy[q] - out.qy[p]))
+                                done.add(i)
+                for i in done:
+                    out.region[i] = 1
+                return top
+            at = [i for i in ids if i in done]
+            for i in ids:
+                if i in done or not out.c[i] > 0:
+                    continue
+                p, q = -1, -1
+                for j in at:
+                    if j < i:
+                        p = j
+                    elif q < 0:
+                        q = j
+                y = y0 + (float(h[i]) if _counts(g, i) else hbar(g.nodes[i]["round"]))
+                if p >= 0 and q >= 0:
+                    t = (s[i] - s[p]) / (s[q] - s[p])
+                    setq(i, out.qx[p] + t * (out.qx[q] - out.qx[p]), y)
+                else:
+                    j = p if p >= 0 else q
+                    setq(i, out.qx[j] + f * (s[i] - s[j]), y)
+            return top
+
+        held: list[int] = []
+        stepped = False
         for r in range(r1, last + 1):
             ids = row_ids(r)
+            # (notation 3.15) a row worked only into row ends runs down one side of the rows before it
+            side_st = [i for i in ids if _counts(g, i)]
+            if r > r1 and side_st and all(g.nodes[i]["into"] and all("node" in a and a.get("part") == "side" and out.has[a["node"]]
+                                                                     for a in g.nodes[i]["into"]) for i in side_st):
+                an = [g.nodes[i]["into"][0]["node"] for i in side_st]
+                hs = [i for i in range(n) if out.has[i]]
+                cx = float(np.mean([out.qx[i] for i in hs]))
+                sg = 1.0 if float(np.mean([out.qx[a] for a in an])) >= cx else -1.0
+                edge = (max(out.qx[a] + 0.5 * out.c[a] for a in an) if sg > 0 else min(out.qx[a] - 0.5 * out.c[a] for a in an))
+                y_top = max(out.qy[a] for a in an)
+                y_bot = min(out.qy[a] - float(h[a]) for a in an)
+                down = out.qy[an[0]] >= out.qy[an[-1]]
+                for k, i in enumerate(side_st):
+                    t = (k + 0.5) / len(side_st)
+                    setq(i, edge + sg * float(h[i]), y_top + t * (y_bot - y_top) if down else y_bot + t * (y_top - y_bot))
+                    out.region[i] = 1
+                for i in ids:
+                    if out.has[i]:
+                        continue
+                    j = side_st[0]
+                    for k in side_st:
+                        if abs(k - i) < abs(j - i):
+                            j = k
+                    setq(i, edge + sg * 0.5 * float(h[j]), out.qy[j] + (1 if (i < j) == down else -1) * 0.5 * out.c[i])
+                out.round_kind[r] = "row"
+                course = set(ids)
+                continue
             gaps = standing_gaps(ids, r) if r > r1 else gaps1
             s = {}
             cum = 0.0
@@ -625,7 +916,11 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
                     tot += 1 if key > prev_a else -1
                 prev_a = key
             f = f * (-1.0 if tot < 0 else 1.0)
-            x0 = float(np.mean([x - f * s[i] for i, _k, x in pairs]))
+            # (round 10) each stitch below once, under the middle of what is worked into it
+            by_key: dict = {}
+            for i, key, x in pairs:
+                by_key.setdefault(key, (x, []))[1].append(s[i])
+            x0 = float(np.mean([x - f * float(np.mean(ss)) for x, ss in by_key.values()]))
             hb = hbar(r)
             if via_space:
                 ybase = space_row(ids, s, f, ybase, hb)
@@ -635,8 +930,30 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
                         continue
                     setq(i, x0 + f * s[i], ybase + (float(h[i]) if _counts(g, i) else hb))
                     out.region[i] = 1
+                # (notation 3.15) once a short row has held stitches back, each stitch stands on its own
+                # stitch below; nodes on nothing at the height of the nearest that does
+                if stepped:
+                    y_of = {}
+                    for i in ids:
+                        if not out.c[i] > 0 or not _counts(g, i):
+                            continue
+                        ys = [out.qy[a["node"]] for a in g.nodes[i]["into"] if "node" in a and not a.get("part") and a["node"] in course]
+                        if ys:
+                            y_of[i] = max(ys) + float(h[i])
+                            setq(i, out.qx[i], y_of[i])
+                    st_ = [i for i in ids if i in y_of]
+                    for i in ids:
+                        if not out.c[i] > 0 or i in y_of or not st_:
+                            continue
+                        j = st_[0]
+                        for k in st_:
+                            if abs(k - i) < abs(j - i):
+                                j = k
+                        setq(i, out.qx[i], y_of[j] - float(h[j]) + hb)
+                # N8d (2026-12-09): an edge row's fans in one stitch are rounded scallops
+                fan_top = edge_fans(ids, s, f, ybase) if r == last and last + 1 >= nR else edge_fans(ids, s, f, ybase, True)
                 ybase += hb
-                top = -math.inf
+                top = fan_top
                 for p, q, nodes in gaps:
                     if not out.has[p] or not out.has[q]:
                         continue
@@ -652,10 +969,23 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
                         out.region[v] = 1
                         top = max(top, y)
                 ybase = max(ybase, top)
+            mid_rings(ids, f)
             out.round_kind[r] = "row"
+            was = course
             course = {i for i in ids if out.c[i] > 0 or (i in standing and out.has[i])}
+            # (notation 3.15) a short row holds the stitches of the row below it did not reach
+            worked_now = {a["node"] for i in ids for a in g.nodes[i]["into"] if "node" in a}
+            if g.rounds[r].get("short"):
+                for c_ in was:
+                    if c_ not in worked_now and c_ not in held:
+                        held.append(c_)
+            held = [c_ for c_ in held if c_ not in worked_now]
+            if held:
+                stepped = True
+            course |= set(held)
         for i in span:
             out.region[i] = 1
+        _mitre_rows(g, out, r1, last, row_ids)
         xL, xR = math.inf, -math.inf
         for i in range(n):
             if out.has[i]:
@@ -1621,3 +1951,107 @@ def _half_layout(g: Graph, out: Outline, h) -> bool:
         V = W
         order = nxt if d > 0 else nxt[::-1]
     return out.round_kind[1] == "half"
+
+
+def _mitre_rows(g: Graph, out, r1: int, last: int, row_ids) -> None:
+    """Round 9 (TypeScript `mitreRows`): a strip whose later rows each make the same K >= 1 stacked corner
+    groups `(a sts, ch 1, a sts)` is laid as the rectangle it makes -- turning 90 degrees clockwise at
+    each corner, the foundation the inner edge, each corner group on the mitre."""
+    if last <= r1:
+        return
+    n = len(g.nodes)
+
+    def place(i):
+        into = g.nodes[i]["into"] if 0 <= i < n else []
+        if not into:
+            return ""
+        a = into[0]
+        return f"s{a['space']}" if "space" in a else f"n{a['node']}"
+
+    def groups_of(r):
+        out_ = []
+        for sp in g.spaces:
+            if sp["kind"] != "chsp" or sp["round"] != r or not 1 <= len(sp["chains"]) <= 3:
+                continue
+            a, b = sp["chains"][0] - 1, sp["chains"][-1] + 1
+            if a < 0 or b >= n or not _counts(g, a) or not _counts(g, b) or g.nodes[a]["round"] != r or g.nodes[b]["round"] != r:
+                continue
+            if place(a) == "" or place(a) != place(b) or not all(out.has[c] for c in sp["chains"]):
+                continue
+            out_.append(sp)
+        return out_
+
+    # the corner groups of the highest row that has any, traced down the column they stack in
+    top = next((r for r in range(last, r1, -1) if groups_of(r)), -1)
+    if top < 0:
+        return
+    cols = []
+    for sp0 in sorted(groups_of(top), key=lambda sp: out.qx[sp["chains"][0]]):
+        col: dict[int, float] = {}
+        sp = sp0
+        while sp is not None:
+            col[sp["round"]] = float(np.mean([out.qx[c] for c in sp["chains"]]))
+            into = g.nodes[sp["chains"][0] - 1]["into"]
+            if not into:
+                return
+            a0 = into[0]
+            if "space" in a0:
+                below = g.spaces[a0["space"]]
+                if not any(x is below for x in groups_of(below["round"])):
+                    return
+                sp = below
+            else:
+                if not out.has[a0["node"]]:
+                    return
+                col[g.nodes[a0["node"]]["round"]] = float(out.qx[a0["node"]])
+                sp = None
+        cols.append(col)
+    K = len(cols)
+    # (round 10) a mitre's corners stack (two rows or more besides the apex), at most four of them
+    if K < 1 or K > 4 or any(min(col) != r1 or len(col) < 3 for col in cols):
+        return
+    # ... and the strip grows at them: at least one stitch a corner a row (an insertion's columns of V
+    # stitches keep their count and are no corners)
+    def stitches_of(r):
+        return len([i for i in row_ids(r) if _counts(g, i)])
+    if stitches_of(top) - stitches_of(r1) < K * (top - r1):
+        return
+    X = {r: [col[r] for col in cols] for r in range(r1, last + 1) if all(r in col for col in cols)}
+    ap = X[r1]
+    if any(not ap[j] > ap[j - 1] for j in range(1, K)):
+        return
+    ys = [float(out.qy[i]) for i in range(n) if out.has[i] and g.nodes[i]["round"] <= r1]
+    if not ys:
+        return
+    y0 = min(ys)
+    t = [(1.0, 0.0)]
+    for j in range(K):
+        tx, ty = t[j]
+        t.append((ty, -tx))
+
+    def nrm(j):
+        return (-t[j][1], t[j][0])
+    C = [(ap[0], y0)]
+    for j in range(1, K):
+        d = ap[j] - ap[j - 1]
+        C.append((C[j - 1][0] + t[j][0] * d, C[j - 1][1] + t[j][1] * d))
+
+    def xs_of(r):
+        for q in range(min(r, last), r1 - 1, -1):
+            if q in X:
+                return X[q]
+        return ap
+    for i in range(n):
+        if not out.has[i] or g.nodes[i]["round"] > last:
+            continue
+        xs = xs_of(max(r1, g.nodes[i]["round"]))
+        x, d = float(out.qx[i]), float(out.qy[i]) - y0
+        k = 0
+        while k < K and xs[k] < x:
+            k += 1
+        j = max(0, k - 1)
+        tj = t[0] if k == 0 else t[k]
+        n0, n1 = nrm(j), nrm(j + 1)
+        u = x - xs[j]
+        out.qx[i] = C[j][0] + d * (n0[0] + n1[0]) + u * tj[0]
+        out.qy[i] = C[j][1] + d * (n0[1] + n1[1]) + u * tj[1]

@@ -1,0 +1,15 @@
+# Vintage transcription (public domain). Verbatim source: sources/vintage-beeton-doyley-gap-wheel-28.txt
+title: D'Oyley No. 1, pattern No. 8: wheel of double long stitches (Beeton's Book of Needlework)
+terms: UK
+yarn: Walter Evans and Co.'s Boar's Head cotton No. 20 (material line of D'Oyley No. 1)
+hook: not stated
+params: thread-10_1.5mm
+source: Beeton's Book of Needlework, Ward, Lock, and Tyler, London, 1870, p. 234, D'Oyley No. 1 (illustration 262), pattern No. 8 (Internet Archive krl00402947, PDF p. 256)
+license: Public domain (published 1870)
+notes: NEW FOR THE CORPUS: a round worked entirely BETWEEN the stitches of the round below (2 dc in each of the 28 gaps between double long stitches, notation 3.13 `between next 2 sts`, blocked in batches 1-6 as V9), on a 28-fold wheel — the highest order in the corpus after the 24-fold synthetic pieces; then a (long, ch 2, miss 1) mesh, 3-long fans in each 2-chain with a 1-chain between, and a closing 5-chain loop edge; 28 -> 56 -> 28 -> 84 -> 28 loops. One of the patterns of D'Oyley No. 1 ("This pattern is not repeated in this d'oyley"), transcribed alone as a complete 5-round wheel. Terminology as in the other Beeton d'oyley transcriptions: double crochet = UK dc (US sc), long = UK treble (US dc), double long = UK double treble (US tr); kept in UK terms. Editorial choices: (1) "Make a chain of 10 stitches, and unite it" = ch 10 closed with ss into the first ch, (2) the rounds are an unjoined spiral, as printed (the book gives no round endings), only the last is closed with ss, (3) "miss 1 loop" = miss 1 stitch (the book's "loop" for a stitch of the round below, as in the other d'oyleys), (4) Round 2's 28 gaps include the one between the 28th and the 1st double long, as "between each long" requires. Confidence: high (every count is printed and consistent).
+notation: 2
+Rnd 1: ch 10, ss in first ch to form ring, 28 dtr in ring. (28)
+Rnd 2: *2 dc between next 2 sts* x28. (56)
+Rnd 3: *tr in next st, ch 2, miss next st* x28. (28 tr, 28 ch-2 sps)
+Rnd 4: *3 tr in next ch-2 sp, ch 1* x28. (84 tr, 28 ch-1 sps)
+Rnd 5: *dc in next ch-1 sp, ch 5* x28, ss in first st. (28 dc, 28 ch-5 sps)

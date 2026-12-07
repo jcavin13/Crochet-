@@ -150,10 +150,10 @@ type Dir = 'x+' | 'x-' | 'y+' | 'y-';
 const facing = (r: number): { top: Dir; sp: Dir; dc: Dir; bottom: Dir } => (r % 2 === 1 ? { top: 'y+', sp: 'x+', dc: 'x-', bottom: 'y-' } : { top: 'x+', sp: 'y+', dc: 'y-', bottom: 'x-' });
 
 /** Kinds of border round a C2C body takes (each worked stitch by stitch round the perimeter). */
-export const C2C_BORDER_KINDS: BorderKind[] = ['sc', 'hdc', 'dc', 'sc-blo', 'crab'];
+export const C2C_BORDER_KINDS: BorderKind[] = ['sc', 'hdc', 'dc', 'sc-blo', 'crab', 'shell', 'picot'];
 
 /** Why the other border kinds are not offered on a C2C body. */
-export const C2C_BORDER_WHY = 'On a C2C body the border is written stitch by stitch round the tiles (the compiler marks the ends of the first and last tile as its corners, notation.md 3.9, not the blanket\'s four corners). Plain rounds (sc, hdc, dc, sc ridge, crab stitch) work that way; shells, picots, granny, mesh and ruffle rounds need their side counts fitted between corners and are not offered on C2C yet.';
+export const C2C_BORDER_WHY = 'On a C2C body the border is written stitch by stitch round the tiles (the compiler marks the ends of the first and last tile as its corners, notation.md 3.9, not the blanket\'s four corners, and a corner of its own is never skipped). Plain rounds (sc, hdc, dc, sc ridge, crab stitch), picots and shells work that way — shells after an sc set-up round that fits every side and keeps the compiler\'s extra corners on a shell or an sc; granny, mesh and ruffle rounds are not offered on C2C yet.';
 
 interface Ref { tile: [number, number]; dir: Dir; group?: 'top' | 'base' }
 
@@ -165,6 +165,8 @@ export interface C2CBorder {
   rule: RowEndRule;
   /** layers not worked (kind not offered on C2C) */
   dropped: BorderKind[];
+  /** shell layers not worked: no set-up round fits shells between the corners (sides too short, a strip one tile wide) */
+  unfit: BorderKind[];
 }
 
 /** Spread n stitches over k entries, ends first (compiler corners need at least one each). */
@@ -181,7 +183,8 @@ function spreadEnds(n: number, k: number): number[] {
  * last tile's stitches and its ch-3 sp, one row end per row down one side, the 3 chains under the
  * first tile, one row end per row up the other side. Each entry is the tile at that end of its
  * row; the stitches for the sides of a tile that face out go into its entries (a row end whose
- * tile side lies inside the blanket is skipped). Needs at least 2 × 2 tiles.
+ * tile side lies inside the blanket is skipped). A strip one tile wide works too: its short sides take
+ * 2 or 3 sc (as close to one tile as whole stitches allow).
  */
 export function c2cBorder(W: number, H: number, cell: number, P: ParamSet, border: BorderSpec, bodyEnd: string): C2CBorder {
   const rows = c2cRows(W, H);
@@ -221,7 +224,12 @@ export function c2cBorder(W: number, H: number, cell: number, P: ParamSet, borde
     s.cells.forEach(([i, j], q) => want.set(`${i},${j},${s.dir}`, counts[q]));
     const placed = counts.reduce((a, b) => a + b, 0);
     sidePlaced += placed;
-    edges.push(edgeFit(s.label, placed, s.cells.length * cell, w, ruleWords(rule), border.rowEnds === 'auto' ? undefined : ruleWords(fitRowEnds(cell, w))));
+    const fit = edgeFit(s.label, placed, s.cells.length * cell, w, ruleWords(rule), border.rowEnds === 'auto' ? undefined : ruleWords(fitRowEnds(cell, w)));
+    // a side one tile long (a strip one tile wide): whole stitches cannot come within the 10 % —
+    // within half a stitch is as close as it gets, and is said so
+    if (s.cells.length === 1 && fit.class !== 'ok' && Math.abs(fit.off) <= 0.5) {
+      edges.push({ ...fit, class: 'ok', message: `${s.label}: one tile, ${placed} sc over ${(cell / 10).toFixed(1)} cm — as close as whole stitches allow (${fit.off > 0 ? '+' : '−'}${Math.abs(fit.off).toFixed(1)} st).` });
+    } else edges.push(fit);
   }
   // each facing-out tile side goes to the first entry naming that side, else to the tile's first entry
   const count = list.map(() => 0);
@@ -278,12 +286,27 @@ export function c2cBorder(W: number, H: number, cell: number, P: ParamSet, borde
   // the corners' excess over the flat square so far (mm, summed), as in workLayers
   let drift = poly[0].cornerGrowth - 4 * polygonCornerGrowth(4, r1.height);
   const dropped: BorderKind[] = [];
+  const unfit: BorderKind[] = [];
   // a crab stitch round is a finishing edge (notation.md 3.14): worked last, once
   const layers = border.layers.filter((l) => l.kind !== 'crab');
   const crab = border.layers.filter((l) => l.kind === 'crab').pop();
   if (crab) layers.push(crab);
   for (const layer of layers) {
     if (!C2C_BORDER_KINDS.includes(layer.kind)) { dropped.push(layer.kind); continue; }
+    if (layer.kind === 'shell' && !shellFits(cur)) {
+      // a set-up sc round: every physical side 6 × shells + 1, the compiler's extra corners on a shell or an sc
+      const before = cur;
+      const corner = chooseCorner(cur.map((t) => ({ ...t, corner: !!t.pc })), 'sc', 'solid', P, drift, 4);
+      const su = c2cShellSetup(cur, corner, P);
+      if (!su) { unfit.push(layer.kind); continue; }
+      const growth = su.perimeter - listPerimeter(before) - su.adjust;
+      drift += growth - 4 * polygonCornerGrowth(4, su.height);
+      rnd++;
+      lines.push({ label: 'Rnd', n: rnd, text: su.text, count: su.count, keys: su.keys, color: layer.color ?? edgeColor, section: 'border', height: su.height, note: `set-up round: ${BORDER_BY_KIND.shell.sideRule!.why}` });
+      poly.push({ label: `Rnd ${rnd}`, cornerGrowth: growth, corners: 4, height: su.height });
+      mm += su.height;
+      cur = su.next;
+    }
     const before = cur;
     // the corner group by the polygon rule (chooseCorner), judged at the physical corners
     const corner = chooseCorner(cur.map((t) => ({ ...t, corner: !!t.pc })), layer.kind, 'solid', P, drift, 4);
@@ -295,28 +318,162 @@ export function c2cBorder(W: number, H: number, cell: number, P: ParamSet, borde
     mm += res.height;
     cur = res.next;
   }
-  return { lines, edges, polygon: polygonCheck(4, poly, w), borderMm: mm, rule, dropped };
+  return { lines, edges, polygon: polygonCheck(4, poly, w), borderMm: mm, rule, dropped, unfit };
 }
 
 const ruleWords = (r: RowEndRule) => (r.den === 1 ? `${r.num} sc per tile edge` : `${r.num} sc per ${r.den} tile edges`);
 
 /** A plain round on a C2C border list: one stitch per stitch (n in a ch-n sp), a corner group at each physical corner. */
-function c2cLayer(list0: Tok[], layer: BorderLayer, corner: Make[], P: ParamSet): RoundResult {
-  const kind = layer.kind;
-  const st: StType = kind === 'crab' ? 'rsc' : kind === 'hdc' ? 'hdc' : kind === 'dc' ? 'dc' : 'sc';
-  const loop = kind === 'sc-blo' ? 'blo' as const : undefined;
-  // crab stitch walks the round below backwards (a reversed round, notation.md 3.14)
-  const list = kind === 'crab' ? list0.slice().reverse() : list0;
-  const group = corner.reduce((a, m) => a + ('st' in m ? m.n ?? 1 : 0), 0);
+/** Physical sides of a C2C border list: the entries between consecutive physical corners (`pc`), in list order, wrapping. */
+function physicalSides(list: Tok[]): { pcs: number[]; sides: number[][] } {
+  const pcs = list.map((t, q) => (t.pc ? q : -1)).filter((q) => q >= 0);
+  const sides = pcs.map((a, k) => {
+    const b = k + 1 < pcs.length ? pcs[k + 1] : pcs[0] + list.length;
+    const out: number[] = [];
+    for (let q = a + 1; q < b; q++) out.push(q % list.length);
+    return out;
+  });
+  return { pcs, sides };
+}
+
+/** One entry's work in a C2C border round: stitches into it (or a skip), and a picot after. */
+interface EntryWork { make?: Make[]; picot?: boolean }
+
+/**
+ * Write a C2C border round from per-entry work, in list order: a compiler corner is addressed
+ * "in corner" and must be worked (3.9: a corner is never passed over), every other entry by its
+ * unit. Crab stitch walks the list backwards (3.14).
+ */
+function c2cRound(list0: Tok[], work0: EntryWork[], st: StType, P: ParamSet, reversed = false): RoundResult {
+  const list = reversed ? list0.slice().reverse() : list0;
+  const work = reversed ? work0.slice().reverse() : work0;
   const sim = new RoundSim(list, P, true);
   sim.turning(st);
-  if (kind === 'crab') sim.text('do not turn');
-  for (const t of list) {
+  if (reversed) sim.text('do not turn');
+  list.forEach((t, q) => {
     const u = t.corner ? 'corner' as const : t.k === 'sp' ? { sp: t.n! } : 'st' as const;
-    const n = t.pc ? group + (t.k === 'sp' ? t.n! - 1 : 0) : t.k === 'sp' ? t.n! : 1;
-    const m: Make = { st, n, ...(loop ? { loop } : {}) };
-    sim.into(u, [m]);
-  }
+    const w = work[q];
+    if (!w.make || !w.make.length) {
+      if (t.corner) throw new Error('c2c border: a compiler corner cannot be skipped');
+      sim.skip(u);
+    } else sim.into(u, w.make);
+    if (w.picot) sim.picot();
+  });
   sim.join();
   return sim.finish();
+}
+
+function c2cLayer(list: Tok[], layer: BorderLayer, corner: Make[], P: ParamSet): RoundResult {
+  const kind = layer.kind;
+  const st: StType = kind === 'crab' ? 'rsc' : kind === 'hdc' ? 'hdc' : kind === 'dc' || kind === 'shell' ? 'dc' : 'sc';
+  if (kind === 'shell') return c2cRound(list, shellWork(list, corner), 'sc', P);
+  const loop = kind === 'sc-blo' ? 'blo' as const : undefined;
+  const group = corner.reduce((a, m) => a + ('st' in m ? m.n ?? 1 : 0), 0);
+  const work: EntryWork[] = list.map((t) => {
+    if (t.pc && kind === 'picot') return { make: corner };
+    const n = t.pc ? group + (t.k === 'sp' ? t.n! - 1 : 0) : t.k === 'sp' ? t.n! : 1;
+    return { make: [{ st, n, ...(loop ? { loop } : {}) }] };
+  });
+  if (kind === 'picot') {
+    // a picot after every third sc along each physical side, kept away from the corners (as on a body in rows)
+    for (const side of physicalSides(list).sides) side.forEach((q, i) => { if ((i + 1) % 3 === 0 && i + 2 < side.length) work[q].picot = true; });
+  }
+  // crab stitch walks the round below backwards (a reversed round, notation.md 3.14)
+  return c2cRound(list, work, st, P, kind === 'crab');
+}
+
+/**
+ * Shell edging on a C2C list: on each physical side `sc, [sk 2, 5 dc, sk 2, sc] × m` (6m + 1
+ * entries), the corner fan into each physical corner. Every entry the pattern reaches is worked
+ * as in rows; a compiler corner must fall on an sc or a shell (`shellFits`).
+ */
+function shellWork(list: Tok[], corner: Make[]): EntryWork[] {
+  const work: EntryWork[] = list.map(() => ({}));
+  const { pcs, sides } = physicalSides(list);
+  for (const q of pcs) work[q] = { make: corner };
+  for (const side of sides) side.forEach((q, i) => {
+    const t = list[q];
+    if (i % 6 === 0) work[q] = { make: [{ st: 'sc', n: t.k === 'sp' ? t.n : 1 }] };
+    else if (i % 6 === 3) work[q] = { make: [{ st: 'dc', n: 5 }] };
+  });
+  return work;
+}
+
+/** Every physical side 6m + 1 entries and every compiler corner on a side at an sc or a shell. */
+function shellFits(list: Tok[]): boolean {
+  const { pcs, sides } = physicalSides(list);
+  if (pcs.length !== 4) return false;
+  return sides.every((side) => side.length % 6 === 1 && side.every((q, i) => !list[q].corner || i % 3 === 0));
+}
+
+/**
+ * The sc set-up round before a C2C shell edging: like a plain sc round with `corner` at the physical
+ * corners, but each side's count is moved to 6m + 1 and the compiler's extra corner on it (the end
+ * of the first or last tile, a stitch or two before a physical corner) is moved to an sc or shell
+ * position — by working 2 sc into some stitches (or sc2tog) before and after it, spread out. The
+ * smallest change that fits is chosen; `adjust` is the course length the changes add along the sides.
+ */
+function c2cShellSetup(list: Tok[], corner: Make[], P: ParamSet): (RoundResult & { adjust: number }) | null {
+  const { pcs, sides } = physicalSides(list);
+  if (pcs.length !== 4) return null;
+  const half = corner.reduce((a, m) => a + ('st' in m ? m.n ?? 1 : 0), 0);
+  // a corner group of g sc marks its middle (the later of two): before it floor(g/2) sc, after it ceil(g/2) - 1
+  const gBefore = Math.floor(half / 2), gAfter = Math.ceil(half / 2) - 1;
+  const w = scWidth(P);
+  const add = list.map(() => 0);
+  let adjust = 0;
+  /** +k: 2 sc into k entries spread evenly; -k: sc2tog over k pairs of plain stitches. The changes, or null. */
+  const spread = (idx: number[], k: number): Map<number, number> | null => {
+    const out = new Map<number, number>();
+    if (!k) return out;
+    const ok = idx.filter((q) => !list[q].corner && !list[q].pc && list[q].k === 'st');
+    if (k > 0) {
+      if (!ok.length) return null;
+      for (let j = 0; j < k; j++) { const q = ok[Math.min(ok.length - 1, Math.floor(((j + 0.5) * ok.length) / k))]; out.set(q, (out.get(q) ?? 0) + 1); }
+      return out;
+    }
+    const pairs: number[] = [];
+    for (let i = 0; i + 1 < idx.length; i++) if (ok.includes(idx[i]) && ok.includes(idx[i + 1]) && idx[i + 1] === idx[i] + 1) { pairs.push(idx[i]); i++; }
+    if (pairs.length < -k) return null;
+    for (let j = 0; j < -k; j++) out.set(pairs[Math.floor(((j + 0.5) * pairs.length) / -k)], -1);
+    return out;
+  };
+  const apply = (m: Map<number, number>) => { for (const [q, v] of m) add[q] = v; };
+  const len = (idx: number[]) => idx.reduce((a, q) => a + (list[q].k === 'sp' ? list[q].n! : 1), 0);
+  for (const side of sides) {
+    const s0 = len(side) + gAfter + gBefore;
+    const strayAt = side.findIndex((q) => list[q].corner);
+    const pre = strayAt < 0 ? side : side.slice(0, strayAt), post = strayAt < 0 ? [] : side.slice(strayAt + 1);
+    const q0 = gAfter + len(pre);
+    // a stitches added before the stray corner, b after: (q0 + a) % 3 == 0 and (s0 + a + b) % 6 == 1
+    const cands: [number, number][] = [];
+    for (const a of [0, 1, 2, 3, -1, -2, -3]) for (const b of strayAt < 0 ? [0] : [0, 1, -1, 2, -2, 3, -3]) {
+      if (strayAt >= 0 && (((q0 + a) % 3) + 3) % 3 !== 0) continue;
+      if ((((s0 + a + b - 1) % 6) + 6) % 6 !== 0) continue;
+      cands.push([a, b]);
+    }
+    cands.sort((x, y) => Math.abs(x[0]) + Math.abs(x[1]) - Math.abs(y[0]) - Math.abs(y[1]));
+    let done = false;
+    for (const [a, b] of cands) {
+      const ma = spread(pre, a), mb = spread(post, b);
+      if (!ma || !mb) continue;
+      apply(ma); apply(mb);
+      adjust += (a + b) * w;
+      done = true;
+      break;
+    }
+    if (!done) return null;
+  }
+  const sim = new RoundSim(list, P, true);
+  sim.turning('sc');
+  for (let q = 0; q < list.length; q++) {
+    const t = list[q];
+    const u = t.corner ? 'corner' as const : t.k === 'sp' ? { sp: t.n! } : 'st' as const;
+    if (t.pc) { sim.into(u, corner); continue; }
+    if (add[q] < 0) { sim.tog('sc', 2); q++; continue; }
+    sim.into(u, [{ st: 'sc', n: (t.k === 'sp' ? t.n! : 1) + add[q] }]);
+  }
+  sim.join();
+  const res = sim.finish();
+  return shellFits(res.next) ? { ...res, adjust } : null;
 }

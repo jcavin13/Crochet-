@@ -47,6 +47,7 @@ export const BODY_LABEL: Record<SnowBodyMotif, string> = {
 };
 export const TIP_LABEL: Record<string, string> = {
   picot: 'Picot point', trefoil: 'Trefoil tip', spike: 'Long spike', bobble: 'Bobble tip', loop: 'Pointed loop',
+  crown: 'Graded picot crown', cluster: 'Picot-crowned loop', straight: 'Straight spike',
 };
 export const MINOR_LABEL: Record<string, string> = { none: 'None', picot: 'Picot', spike: 'Short spike', trefoil: 'Small trefoil' };
 
@@ -229,6 +230,8 @@ export function spineOps(arm: Pick<ArmSpec, 'length' | 'branches' | 'picot' | 't
   const L = Math.max(2, Math.round(arm.length));
   const P = Math.max(3, Math.round(arm.picot));
   if (arm.tip === 'loop') return [{ k: 'ch', n: L }, { k: 'picot', n: P }, { k: 'ch', n: L }];
+  // #21: three picots together at the middle of the loop (the point of the loop when pinned)
+  if (arm.tip === 'cluster') return [{ k: 'ch', n: L }, { k: 'picot', n: P }, { k: 'picot', n: P }, { k: 'picot', n: P }, { k: 'ch', n: L }];
   const back = { t: arm.back === 'sc' ? 'sc' : 'slst' } as Stitch | { t: 'slst' };
   const ops: Item[] = [];
   // framed (an outer round joins the tips): the tip is a real picot on the last spine chain, and the
@@ -237,7 +240,8 @@ export function spineOps(arm: Pick<ArmSpec, 'length' | 'branches' | 'picot' | 't
   if (realTip) {
     const p2 = Math.max(3, P - 1);
     if (arm.tip === 'trefoil') ops.push({ k: 'ch', n: L }, { k: 'picot', n: p2 }, { k: 'picot', n: P }, { k: 'picot', n: p2 }, { k: 'hook', s: back, nth: 2 });
-    else ops.push({ k: 'ch', n: L }, { k: 'picot', n: arm.tip === 'spike' ? 3 : P }, { k: 'hook', s: back, nth: 2 });
+    else if (arm.tip === 'crown') ops.push({ k: 'ch', n: L }, { k: 'picot', n: P }, { k: 'picot', n: P + 2 }, { k: 'picot', n: P }, { k: 'hook', s: back, nth: 2 });
+    else ops.push({ k: 'ch', n: L }, { k: 'picot', n: arm.tip === 'spike' || arm.tip === 'straight' ? 3 : P }, { k: 'hook', s: back, nth: 2 });
   } else switch (arm.tip) {
     case 'picot': ops.push({ k: 'ch', n: L + P }, { k: 'hook', s: { t: 'slst' }, nth: P + 1 }); break;
     case 'trefoil': {
@@ -245,7 +249,14 @@ export function spineOps(arm: Pick<ArmSpec, 'length' | 'branches' | 'picot' | 't
       ops.push({ k: 'ch', n: L + P }, { k: 'hook', s: { t: 'slst' }, nth: P + 1 }, { k: 'picot', n: p2 }, { k: 'picot', n: p2 });
       break;
     }
+    case 'crown': {
+      // #20: the tip loop two chains longer than the side picots (ch-5, ch-7, ch-5 for picot 5)
+      ops.push({ k: 'ch', n: L + P + 2 }, { k: 'hook', s: { t: 'slst' }, nth: P + 3 }, { k: 'picot', n: P }, { k: 'picot', n: P });
+      break;
+    }
     case 'spike': ops.push({ k: 'ch', n: L + 3 }, { k: 'hook', s: { t: 'slst' }, nth: 4 }); break;
+    // #17: no tip loop, the spine itself worked back from the 2nd ch from the hook
+    case 'straight': ops.push({ k: 'ch', n: L + 1 }, { k: 'hook', s: back, nth: 2 }); break;
     case 'bobble': ops.push({ k: 'ch', n: L + 3 }, { k: 'hook', s: { t: 'cl', base: 'dc', legs: 4 }, nth: 4 }); break;
   }
   const B = branchPairs(arm);
@@ -266,7 +277,7 @@ export function spineOps(arm: Pick<ArmSpec, 'length' | 'branches' | 'picot' | 't
 }
 
 export const branchPairs = (arm: Pick<ArmSpec, 'length' | 'branches' | 'tip'>) =>
-  arm.tip === 'loop' ? 0 : Math.max(0, Math.min(Math.round(arm.branches), Math.round(arm.length) - 2, 3));
+  arm.tip === 'loop' || arm.tip === 'cluster' ? 0 : Math.max(0, Math.min(Math.round(arm.branches), Math.round(arm.length) - 2, 3));
 export const branchPicot = (arm: Pick<ArmSpec, 'picot' | 'graded'>, i: number) => Math.min(8, Math.max(3, Math.round(arm.picot)) + (arm.graded ? i : 0));
 /** Stitches along chain branch pair i (0 = outermost): `branchLen`, else about a third of the spine; graded grows towards the centre. */
 export const branchLength = (arm: Pick<ArmSpec, 'length' | 'branchLen' | 'graded'>, i: number) =>
@@ -395,7 +406,7 @@ const tautCache = new Map<string, TautArmRound | null>();
 
 function tautArmRound(spec: SnowflakeSpec, planned: SnowPlannedRound[], st: ArmStructure, params: ParamSet): TautArmRound | null {
   const n = spec.points;
-  const key = JSON.stringify([n, params.id, planned.map((p) => [p.ops, p.ringChains, p.prevLead]), st.kinds]);
+  const key = JSON.stringify([n, params.id, planned.map((p) => [p.ops, p.ringChains, p.prevLead]), st.kinds, spec.network ?? 1]);
   if (tautCache.has(key)) return tautCache.get(key)!;
   // the arm round with a picot standing in for each arm: same stitches into the same places
   // bridges of about the right length (the arm round's wale rest lengths depend on its course, N1),
@@ -419,7 +430,7 @@ function tautArmRound(spec: SnowflakeSpec, planned: SnowPlannedRound[], st: ArmS
     const reach = (q: number) => { const k = probe.anchors[q % A]?.kind; return k === 'point' ? spec.arm.length * wch : k === 'minor' ? Math.max(3, spec.minor.length) * wch : 1e3; };
     const pos = groups.length === n * A ? pulledBody(g, params, groups.flatMap((x, q) => (x.first === x.last
       ? [{ node: x.first, force: T, group: q, reach: reach(q) }]
-      : [{ node: x.first, force: T / 2, group: q, reach: reach(q) }, { node: x.last, force: T / 2, group: q, reach: reach(q) }]))) : [];
+      : [{ node: x.first, force: T / 2, group: q, reach: reach(q) }, { node: x.last, force: T / 2, group: q, reach: reach(q) }])), spec.network ?? 1) : [];
     if (groups.length === n * A) {
       const rep = n > 1 ? 1 : 0;
       const anchors = probe.anchors.map((a, q) => {
@@ -448,7 +459,7 @@ export function blockingTension(params: ParamSet): number {
 /** Stretch factor of an arm under the blocking tension: a spine is chains and its return row side by side; a pointed loop two chain strands. */
 export function armStretch(arm: Pick<ArmSpec, 'tip' | 'back'>, params: ParamSet): number {
   const sCh = stitchParam(params, 'ch').stiffness;
-  const ea = simConfig.k_course * (arm.tip === 'loop' ? 2 * sCh : sCh + stitchParam(params, arm.back === 'sc' ? 'sc' : 'slst').stiffness);
+  const ea = simConfig.k_course * (arm.tip === 'loop' || arm.tip === 'cluster' ? 2 * sCh : sCh + stitchParam(params, arm.back === 'sc' ? 'sc' : 'slst').stiffness);
   return 1 + blockingTension(params) / ea;
 }
 
@@ -657,7 +668,7 @@ function frameOps(armRound: Op[], k: number, tip: ArmSpec['tip']): Op[] {
     if (o.k !== 'into') continue;
     const pics = o.items.filter((it) => it.k === 'picot').length;
     const major = join.length === 0;   // the repeat starts with the major arm
-    for (let i = 0; i < pics; i++) join.push(major && i === (tip === 'trefoil' ? 1 : 0));
+    for (let i = 0; i < pics; i++) join.push(major && i === (tip === 'trefoil' || tip === 'crown' || tip === 'cluster' ? 1 : 0));
   }
   const ops: Op[] = [];
   let skip = 0;
@@ -688,8 +699,9 @@ const WORDS: Record<number, string> = { 3: 'Three', 4: 'Four', 5: 'Five', 6: 'Si
 
 export function snowflakeTitle(spec: SnowflakeSpec): string {
   const w = WORDS[spec.points] ?? String(spec.points);
-  const kind = spec.arm.branches > 0 && spec.arm.tip !== 'loop' ? 'fern' : spec.arm.tip === 'trefoil' ? 'trefoil' : spec.arm.tip === 'bobble' ? 'bobble'
-    : spec.arm.tip === 'loop' ? 'petal' : spec.arm.tip === 'spike' ? 'spiky' : 'star';
+  const kind = spec.arm.branches > 0 && spec.arm.tip !== 'loop' && spec.arm.tip !== 'cluster' ? 'fern' : spec.arm.tip === 'trefoil' ? 'trefoil' : spec.arm.tip === 'bobble' ? 'bobble'
+    : spec.arm.tip === 'loop' ? 'petal' : spec.arm.tip === 'spike' ? 'spiky' : spec.arm.tip === 'crown' ? 'crowned'
+      : spec.arm.tip === 'cluster' ? 'picot-loop' : spec.arm.tip === 'straight' ? 'straight-point' : 'star';
   const minor = spec.minor.style !== 'none' ? ' double-pointed' : '';
   return `${w}-point${minor}${isFramed(spec) ? ' framed' : ''} ${kind} snowflake`;
 }

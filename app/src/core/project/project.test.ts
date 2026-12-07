@@ -41,10 +41,11 @@ const project = (body: string, head = 'title: Test\n') => `${head}\n${GRANNY}\n$
 
 describe('project fixtures', () => {
   const files = readdirSync(DIR).filter((f) => f.endsWith('.cro'));
-  it('there are the six project fixtures', () => {
+  it('there are the eight project fixtures', () => {
     expect(files.sort()).toEqual([
       'project_granny_2x2_border.cro', 'project_granny_2x2_jayg.cro', 'project_granny_2x2_sc_seam.cro',
       'project_granny_pair_explicit.cro', 'project_hex_3_jayg.cro', 'project_hex_halves.cro',
+      'project_picot_flowers.cro', 'project_picot_squares.cro',
     ]);
   });
   for (const f of files) {

@@ -67,6 +67,10 @@ export function hitTest(ix: HitIndex, x: number, y: number, maxDist = 0.55, upto
 /** Round whose band contains the point (radial: by radius; rows: by height); −1 if outside. */
 export function roundAt(layout: ChartLayout, x: number, y: number, upto?: number): number {
   if (layout.project) return assemblyRoundAt(layout, x, y, upto);
+  // a mitred frame (turned round its rectangle) or rows turned beside the block (a crosswise
+  // edging's heading row): the rows' heights are the strip's, not the page's — the row is the one
+  // of the stitch (or chain) under the point
+  if (layout.mitre || layout.rounds.some((r) => r.side)) return nearestRound(layout, x, y, upto);
   const h0 = layout.mode === 'radial' ? Math.hypot(x, y) : -(layout.wave ? y + waveZ(layout.wave, x) : y);
   // a body in rows with a border round it: rows only over the body, border rounds round it
   const body = layout.shape?.kind === 'border' ? layout.shape.rect : null;
@@ -83,4 +87,14 @@ export function roundAt(layout: ChartLayout, x: number, y: number, upto?: number
     if (h >= r.r0 - 1e-9 && h <= top + 1e-9) { found = r.index; break; }
   }
   return found;
+}
+
+function nearestRound(layout: ChartLayout, x: number, y: number, upto?: number): number {
+  let best = -1, bestD = 1.2;
+  for (const n of layout.nodes) {
+    if (!n || n.round < 0 || (upto !== undefined && n.round > upto)) continue;
+    const d = Math.min(Math.hypot(n.cx - x, n.cy - y), Math.hypot(n.x - x, n.y - y));
+    if (d < bestD) { bestD = d; best = n.round; }
+  }
+  return best;
 }

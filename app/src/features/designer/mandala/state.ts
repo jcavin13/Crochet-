@@ -3,7 +3,7 @@ import {
   DEFAULT_MANDALA_PALETTE, MANDALA_PRESETS, generateMandala, planMandala, randomMandala,
   type MandalaColor, type MandalaColorPlan, type MandalaResult, type MandalaRound, type MandalaSpec,
 } from '@/core/generate/mandala';
-import type { Plan, ShapeTarget } from '@/core/generate';
+import type { Engine, Plan, ShapeTarget } from '@/core/generate';
 import { paramSetById, paramsFile, type ParamSet } from '@/core/params';
 import type { Mode } from '../state';
 
@@ -40,12 +40,17 @@ export interface MandalaState {
    * DoilySpec.engine: 2 on designs started from a recipe or a zone-grammar draw (generator fixes
    * opted into); absent on saves and presets from before it, which stay exactly as they were.
    */
-  engine?: 2;
+  engine?: Engine;
   /**
    * "Surprise me" version: saves from before the zone grammar have none and keep version 1 (the band
    * grammar), so every saved seed gives the same design; new pages start on 2 (the zone grammar).
    */
-  surprise?: 1 | 2;
+  surprise?: 1 | 2 | 3;
+  /**
+   * Surprise version 3: the growth style ('vintage': the count held, one late ×3 – ×6 re-cut;
+   * 'double': one ×2 or ×1.5 step). Absent: the seed chooses.
+   */
+  growth?: 'double' | 'vintage';
 }
 
 const first = MANDALA_PRESETS.find((p) => p.id === 'ripple-rings') ?? MANDALA_PRESETS[0];
@@ -66,12 +71,14 @@ export const initialMandala: MandalaState = {
   seed: 7,
   anySymmetry: false,
   presetId: first.id,
-  surprise: 2,
+  surprise: 3,
 };
 
 /** Orders "let the seed choose" draws from: version 1 (kept for its saved seeds), version 2. */
 export const MANDALA_ORDERS = [6, 8, 12, 16];
 export const ZONE_ORDERS = [4, 5, 6, 8, 10, 12];
+/** Version 3 (P16: odd orders as freely as even ones). */
+export const V3_ZONE_ORDERS = [5, 6, 7, 8, 10, 11, 12, 15];
 /** Orders offered as chips (7, 9 and 11 follow, marked unusual). */
 export const MANDALA_USUAL = [4, 5, 6, 8, 10, 12, 16];
 const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -103,9 +110,10 @@ export function migrateMandala(saved: unknown): MandalaState {
     anySymmetry: s.anySymmetry === true,
     presetId: typeof s.presetId === 'string' ? s.presetId : undefined,
     ...(typeof s.mirror === 'boolean' ? { mirror: s.mirror } : {}),
-    ...(s.engine === 2 ? { engine: 2 as const } : {}),
+    ...(s.engine === 2 || s.engine === 3 || s.engine === 4 || s.engine === 5 ? { engine: s.engine } : {}),
     // a save from before the zone grammar drew its seed with version 1: keep it there
-    surprise: s.surprise === 2 ? 2 : 1,
+    surprise: s.surprise === 3 ? 3 : s.surprise === 2 ? 2 : 1,
+    ...(s.growth === 'double' || s.growth === 'vintage' ? { growth: s.growth } : {}),
   };
 }
 
@@ -125,15 +133,21 @@ export function layersSpec(state: MandalaState): MandalaSpec {
   };
 }
 
+/** The sampler version, orders and growth of the page's "surprise me" draws. */
+export function surpriseConstraints(state: Pick<MandalaState, 'surprise' | 'anySymmetry' | 'symmetry' | 'mirror' | 'growth'>) {
+  const v = state.surprise ?? 1;
+  const orders = v === 3 ? V3_ZONE_ORDERS : v === 2 ? ZONE_ORDERS : MANDALA_ORDERS;
+  return {
+    symmetry: state.anySymmetry ? orders : state.symmetry,
+    ...(v >= 2 ? { version: v as 2 | 3, ...(state.mirror !== undefined ? { mirror: state.mirror } : {}) } : {}),
+    ...(v === 3 && state.growth ? { growth: state.growth } : {}),
+  };
+}
+
 /** The "surprise me" draw for the state's seed and size (colours from the state's palette and plan). */
 export function surpriseSpec(state: MandalaState): MandalaSpec {
   const params = mandalaParams(state);
-  const v2 = state.surprise === 2;
-  const spec = randomMandala(state.seed, {
-    symmetry: state.anySymmetry ? (v2 ? ZONE_ORDERS : MANDALA_ORDERS) : state.symmetry, sizeCm: state.targetCm || 30, params, target: state.target, terms: state.terms,
-    colorPlan: state.colorPlan,
-    ...(v2 ? { version: 2 as const, ...(state.mirror !== undefined ? { mirror: state.mirror } : {}) } : {}),
-  });
+  const spec = randomMandala(state.seed, { ...surpriseConstraints(state), sizeCm: state.targetCm || 30, params, target: state.target, terms: state.terms, colorPlan: state.colorPlan });
   return { ...spec, palette: state.palette, colorPlan: state.colorPlan, title: state.title || undefined };
 }
 

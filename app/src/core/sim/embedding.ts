@@ -465,6 +465,22 @@ function midRingLayout(net: Network, s: Space, nodeset: Set<number>, sigma: numb
     const psi = phi0 + sigma * TAU * Math.min(1 - g0, Math.max(g0, t.get(i)!));
     put(i, O[0] + r * Math.cos(psi), O[1] + r * Math.sin(psi));
   }
+  // (2026-12-09) a picot between two cover stitches stands out from the midpoint of their tops by as
+  // much as its course springs reach (a triangle on their gap), not by half its chains beyond them:
+  // pinned where it is drawn, it holds the ring at its own size
+  cover.forEach((i, q) => {
+    if (g.nodes[i].type !== 'picot' || q === 0 || q + 1 >= cover.length) return;
+    const a = cover[q - 1], b = cover[q + 1], A = at(a), Bq = at(b);
+    if (!A || !Bq || !countsAsStitch(g.nodes[a]) || !countsAsStitch(g.nodes[b])) return;
+    const L = Math.min(courseRest(net, a, i) ?? Infinity, courseRest(net, i, b) ?? Infinity);
+    if (!Number.isFinite(L)) return;
+    const mx = 0.5 * (A[0] + Bq[0]), my = 0.5 * (A[1] + Bq[1]);
+    const half = 0.5 * Math.hypot(Bq[0] - A[0], Bq[1] - A[1]);
+    const ux = mx - O[0], uy = my - O[1], u = Math.hypot(ux, uy);
+    if (u < 1e-9) return;
+    const hgt = Math.sqrt(Math.max(0, L * L - half * half));
+    put(i, mx + (ux / u) * hgt, my + (uy / u) * hgt);
+  });
   // the chains back down to the next node of the round
   const back: number[] = [];
   const end = cover.length ? cover[cover.length - 1] : s.chains[s.chains.length - 1];
@@ -1265,6 +1281,23 @@ export function repeatStructure(net: Network, emb: Embedding): { seq: number[]; 
   const trav = travelNodes(g);
   const seq = roundNodeIds(g, last).filter((i) => !trav.has(i) && !Number.isNaN(P[2 * i]));
   while (seq.length && g.nodes[seq[seq.length - 1]].type === 'slst') seq.pop();
+  const found = repeatsOf(net, seq);
+  if (found > 1) return { seq, n: found };
+  // round 9: a round that opens with its repeat's own slip stitch (`*sl st in next sp, ch 5, …* x11`,
+  // fastened off without a join) loses that stitch as travel, and its length is no longer a multiple
+  // of the repeat: count the round again with its opening slip stitches
+  const lead: number[] = [];
+  for (const i of roundNodeIds(g, last)) { if (!trav.has(i) || g.nodes[i].type !== 'slst') break; if (!Number.isNaN(P[2 * i])) lead.push(i); }
+  if (lead.length) {
+    const seq2 = [...lead, ...seq];
+    const n2 = repeatsOf(net, seq2);
+    if (n2 > 1) return { seq: seq2, n: n2 };
+  }
+  return { seq, n: 1 };
+}
+
+function repeatsOf(net: Network, seq: number[]): number {
+  const g = net.graph;
   const sig: string[] = [];
   let prev: string | null = null;
   const legsOf = (j: number) => (g.nodes[j]?.into ?? []).map((a) => ('space' in a ? 'S' : a.part === 'base' ? 'B' : 'N')).join('');
@@ -1297,7 +1330,7 @@ export function repeatStructure(net: Network, emb: Embedding): { seq: number[]; 
     while (nBest % d) d--;
     nBest = d;
   }
-  return { seq, n: nBest };
+  return nBest;
 }
 
 /** Cyclic local extrema (plateau runs bounded by strictly lower/higher values give their middle index). */
@@ -1344,6 +1377,12 @@ export interface BlockingConfig {
   taut_strain: number;
   /** fan contact stiffness, relative to a course spring of the pair's widths (physics.md §7.3) */
   order_stiffness: number;
+  /** ring contact stiffness (N9), relative to a course spring per mm of the pair's mean ring diameter */
+  ring_stiffness: number;
+  /** a repeat's other points within this fraction of its outermost one's radius are pinned too */
+  pin_twin: number;
+  /** N29: a judged round waves in the plane when its outline is this much longer than its reference shape's (isoperimetric quotient) */
+  wave_tol: number;
 }
 
 export function blockingConfig(config: SimConfig = defaultConfig): BlockingConfig {
@@ -1354,8 +1393,13 @@ export function blockingConfig(config: SimConfig = defaultConfig): BlockingConfi
     s_min: b.s_min ?? 0.85, s_max: b.s_max ?? 1.35, compression_tol: b.compression_tol ?? 0.10, t1: b.t1 ?? 0.10, t2: b.t2 ?? 0.20,
     fold_tol: b.fold_tol ?? 0.20, search_steps: b.search_steps ?? 6, gtol: b.gtol ?? 1e-5,
     taut_strain: b.taut_strain ?? 0.02, order_stiffness: b.order_stiffness ?? 10,
+    ring_stiffness: b.ring_stiffness ?? 50, pin_twin: b.pin_twin ?? 0.02,
+    wave_tol: b.wave_tol ?? 0.05,
   };
 }
+
+/** Twin points are pinned only on an edge of at most this many repeats (round 8b): with more, every repeat's point is already a pin. */
+export const TWIN_MAX_REPEATS = 24;
 
 /** The pins a blocker would put in (crolab.embedding.select_pins; physics.md §7.2). */
 export function selectPins(net: Network, emb: Embedding, mode: PinMode = 'auto', config: SimConfig = defaultConfig): Pins {
@@ -1385,7 +1429,11 @@ export function selectPins(net: Network, emb: Embedding, mode: PinMode = 'auto',
     if (onRing.size && st.length >= 3 && st.every((i) => net.anchors[i].some((a) => onRing.has(a)))) {
       const d = wrapAngle(ang(st[1]) - ang(st[0]));
       const sgn = d < 0 ? -1 : 1;
-      groups.push([st, sgn]);
+      // (2026-12-09) at the picots the joins are worked into, on the rings themselves: the join
+      // stitches follow on their short wales, and the ring's pins move together (blockflat
+      // ringPinAnchors) — the outer round's circle is drawn beyond the rings, not where they hold it
+      const into = st.map((i) => net.anchors[i].find((a) => onRing.has(a))!);
+      groups.push([into.every((a) => a !== undefined && !Number.isNaN(P[2 * a])) ? into : st, sgn]);
       repeats = st.length; sym = true; done = true;
       // … and at the rings' other picots, which a blocker pins out round each ring (the k-th picot
       // of every ring together, when the rings are as many as the joins and alike)
@@ -1411,6 +1459,24 @@ export function selectPins(net: Network, emb: Embedding, mode: PinMode = 'auto',
       const d = wrapAngle(ang(points[1 % n]) - ang(points[0]));
       const sgn = d < 0 ? -1 : 1;
       groups.push([points, sgn]);
+      // (not on a ring made mid-round: those rings are pinned by the mid-ring rule above)
+      const ringCover = new Set<number>([...midRingCovers(net.graph).values()].flat());
+      // twin points (2026-12-09): the repeat's other points as far out (within pin_twin), as the two
+      // picots of a fan, are pinned too — one of a mirror pair alone pulls the piece lopsided (not the
+      // tips of chain loops: tension-only, pinned all at once they hold the rounds below out)
+      for (const k of extrema(meanR, eps, true).sort((a, b) => a - b)) {
+        // (round 8b) a point of its own: between it and the repeat's point the edge dips at least a
+        // third of the way to the valley (not a bump on one wavy scallop)
+        const dip = (() => { let lo = Infinity; const [a, b] = k < jp ? [k, jp] : [jp, k]; for (let q = a; q <= b; q++) lo = Math.min(lo, meanR[q]); let lo2 = Infinity; for (let q = b; q <= a + p; q++) lo2 = Math.min(lo2, meanR[q % p]); return Math.max(lo, lo2); })();
+        // … and far enough from it to take a pin of its own (a blocker pins a picot edge's points, not
+        // every picot of a small repeat): at least 2 sc widths apart; and not on an edge of many repeats, already pinned at every one (TWIN_MAX_REPEATS)
+        const gap = Math.hypot(P[2 * seq[k]] - P[2 * seq[jp]], P[2 * seq[k] + 1] - P[2 * seq[jp] + 1]);
+        const deepDip = meanR[jp] - dip >= (meanR[jp] - meanR[jv]) / 3 && gap >= 2 * net.params.stitches.sc.width && n <= TWIN_MAX_REPEATS;
+        // as far out: within pin_twin of the point, or within the point band of the repeat's relief
+        // (the three picots of a scallop, the middle one a little further out)
+        const far = meanR[k] >= meanR[jp] * (1 - cfg.pin_twin) || meanR[jp] - meanR[k] <= band * (meanR[jp] - meanR[jv]);
+        if (k !== jp && deepDip && net.graph.nodes[seq[k]]?.type !== 'ch' && !ringCover.has(seq[k]) && far) groups.push([Array.from({ length: n }, (_, q) => seq[k + q * p]), sgn]);
+      }
       repeats = n; sym = true; done = true;
       const rp = mean(points.map(rad)), rv = mean(valleys.map(rad));
       if (jv !== jp && (mode === 'valleys' || (mode === 'auto' && (rp - rv) / rp > deep && rv >= frontReach(net, emb)))) { useValleys = true; groups.push([valleys, sgn]); }
@@ -1473,6 +1539,36 @@ export function selectPins(net: Network, emb: Embedding, mode: PinMode = 'auto',
     }
     sym = ks.length === npins;
     groups.push([ks.map((k) => B[k]), sym ? 1 : 0]);
+  }
+  // (2026-12-09) the last row of a row piece with nothing after it (an edging): a blocker pins the
+  // tip of every scallop or point, when the row's relief is at least half a stitch high
+  const o = net.outline;
+  const nR = net.graph.rounds.length;
+  if (emb.kind !== 'circle' && o && nR && o.roundKind[nR - 1] === 'row') {
+    const R = net.graph.rounds[nR - 1];
+    const ids: number[] = [];
+    for (let i = R.first; i >= 0 && i <= R.last && i < net.nNodes; i++) if (o.has[i] && !Number.isNaN(P[2 * i]) && net.graph.nodes[i].type !== 'slst') ids.push(i);
+    const st = ids.filter((i) => countsAsStitch(net.graph.nodes[i]));
+    if (ids.length >= 3 && st.length) {
+      const y = ids.map((i) => P[2 * i + 1]);
+      const ymax = Math.max(...y), ymin = Math.min(...y);
+      const hm = mean(st.map((i) => net.height[i]));
+      if (ymax - ymin >= 0.5 * hm) {
+        // one pin per run of the row standing in the upper half of its relief: at the run's highest
+        // node (the middle one of a level top)
+        const mid = ymin + 0.5 * (ymax - ymin), tol = 0.02 * hm;
+        const tips: number[] = [];
+        for (let k = 0; k < ids.length; ) {
+          if (y[k] < mid) { k++; continue; }
+          let e = k; while (e + 1 < ids.length && y[e + 1] >= mid) e++;
+          let top = -Infinity; for (let q = k; q <= e; q++) top = Math.max(top, y[q]);
+          const at: number[] = []; for (let q = k; q <= e; q++) if (y[q] >= top - tol) at.push(q);
+          tips.push(ids[at[(at.length - 1) >> 1]]);
+          k = e + 1;
+        }
+        if (tips.length >= 2) groups.push([tips, 0]);
+      }
+    }
   }
   const nodes: number[] = [];
   for (const [ids] of groups) for (const i of ids) if (!nodes.includes(i)) nodes.push(i);

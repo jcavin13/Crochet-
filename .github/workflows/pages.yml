@@ -17,7 +17,8 @@ concurrency: { group: pages, cancel-in-progress: false }
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # the full suite runs here before every deploy; it takes about half an hour on one runner
+    timeout-minutes: 60
     defaults: { run: { working-directory: app } }
     steps:
       - uses: actions/checkout@v4

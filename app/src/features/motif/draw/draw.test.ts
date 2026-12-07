@@ -2,6 +2,23 @@ import { describe, expect, it } from 'vitest';
 import { STITCHY_LABEL, bandMarks, markElements, type Stitchy } from './texture';
 import { cutEdges, partShape } from './part';
 
+describe('flower centres (M14)', () => {
+  it('a flower centre is drawn with its real petal count', async () => {
+    const { designMotif, MOTIF_PRESETS } = await import('@/core/motif');
+    const { paramSetById } = await import('@/core/params');
+    const { drawBands } = await import('./MotifDrawing');
+    const P = paramSetById('worsted-4_5.0mm')!;
+    const want: Record<string, number> = { 'popcorn-flower-square': 4, 'cluster-flower-square': 8, 'puff-flower-hexagon': 6, 'bobble-flower-octagon': 8 };
+    for (const [id, petals] of Object.entries(want)) {
+      const b = drawBands(designMotif(MOTIF_PRESETS.find((p) => p.id === id)!.spec, P))[0];
+      expect(b.petals, id).toBe(petals);
+      const m = bandMarks(b, 'full', 0.4);
+      // one light oval per petal
+      expect((m.light.match(/M/g) ?? []).length, id).toBe(petals);
+    }
+  }, 60_000);
+});
+
 describe('motif drawing', () => {
   it('every look draws at most four elements per band, and something at hatch and full', () => {
     for (const s of Object.keys(STITCHY_LABEL) as Stitchy[]) {

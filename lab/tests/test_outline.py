@@ -130,7 +130,8 @@ GUIDED = {
     # declared-shape references (notation.md 3.11): n, first polygon round, first node of each corner
     # group per round — the same table app/src/core/flatness/guided.test.ts asserts for corners.ts
     "granny_square_3": (4, 1, {1: [33, 42, 51, 60], 2: [75, 88, 101, 114]}),
-    "granny_octagon": (8, 1, {1: [48, 55, 62, 69, 76, 83, 90, 97]}),
+    # generator 2: (dc, ch 2, dc) corners in every round (issue M12)
+    "granny_octagon": (8, 1, {1: [48, 55, 62, 69, 76, 83, 90, 97], 2: [109, 118, 127, 136, 145, 154, 163, 172], 3: [185, 196, 207, 218, 229, 240, 251, 262]}),
     # arc corners (a bare chain arc is the corner): Rnd 2's ch-5 arcs, then Rnd 3's (dc, ch 1, dc)
     # by continuity from them; Fig. 93's medallion: four ch-8 arcs among tying 5-dc groups
     "guided/arc_corner_square": (4, 1, {1: [25, 33, 41, 49], 2: [62, 70, 78, 86]}),
@@ -149,6 +150,14 @@ def test_guided_detection_matches_typescript(name):
     # without the declaration the detector is the old, conservative one
     g.pattern["graph"] = {k: v for k, v in g.pattern["graph"].items() if k != "shape"}
     assert detect_polygon_unguided(g) is None
+
+
+def test_guided_acceptance_matches_typescript():
+    # corners.ts `guidedAccepts`: at least a third of the polygon rounds (issue M12, half, is pending
+    # on the motif designer); 1 of 4 (guided.test.ts's negative example) never fits
+    from crolab.outline import guided_accepts
+    assert guided_accepts(1, 2) and guided_accepts(1, 3) and guided_accepts(2, 6) and guided_accepts(3, 3)
+    assert not guided_accepts(1, 4) and not guided_accepts(2, 7) and not guided_accepts(0, 0)
 
 
 def test_guided_mitred_square_sees_the_two_sc_corners():

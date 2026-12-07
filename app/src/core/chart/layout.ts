@@ -71,6 +71,9 @@ import { solveOrdered } from './solve';
 import { mergeInlineFoundation, splitInlineFoundation } from './foundation';
 import { applyEdging, planEdging } from './edging';
 import { applyClosing, planClosing } from './closing';
+import { applySideRows, sideRowsOf } from './sideRows';
+import { applyWrapRows, wrapRowsOf } from './wrapRows';
+import { applyMitre, mitreFrameOf } from './mitre';
 import { layoutProject } from './assembly';
 import { spikeSymbol, symbolOf } from './symbols';
 import type { Bounds, ChartArm, ChartLayout, ChartNode, ChartNodeKind, ChartRound, ChartSpace, LayoutOptions, Pt } from './types';
@@ -197,6 +200,10 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
   const start = opts.startAngle ?? Math.PI / 2;
   const unit = stitchParam(params, 'sc').width || 1;
   const hOf = (n: Node) => heightOf(params, n) / unit;
+  /** A knot stitch's drawn-out loop in chart units ("knot st (10 mm)"; two chains' length when not given). */
+  /** A piece grown from a ring (rounds, or rows of a half motif): no fan-row compression. */
+  const hasRing = graph.spaces.some((sp) => sp.kind === 'ring');
+  const knotLen = (n: Node) => Math.min(6, n.length ? n.length / unit : 2 * DIM.chainPitch);
   const wRel = (n: Node) => stitchParam(params, n.type).width / unit;
   // (a body in rows with a border: the border rounds are judged by the edge fit and the corner rule)
   const flat = radial || borderStart > 0 ? safe(() => analyzeFlatness(graph, params), undefined) : undefined;
@@ -228,6 +235,8 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
   const topOf = new Int32Array(N).fill(-1);
   // worked into an earlier round (notation.md 3.13): a spike stitch / a node of a round worked behind
   const spikeOf = new Uint8Array(N), behindOf = new Uint8Array(N);
+  /** stitches of a fan in a row drawn closer than their width (their tops on an arc over the stitch) */
+  const fanRow = new Uint8Array(N);
   /** the last round with nodes before the one being laid out (−1 before the first) */
   let lastWorked = -1;
   /** radial: the furthest round so far that is not a layer behind (a band starts there after one) */
@@ -273,6 +282,22 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
   const isSl = (id: number) => graph.nodes[id].type === 'slst';
   const spaceSt = kids.spaces.map((ids) => ids.filter((id) => !isSl(id)));
   const spaceSl = kids.spaces.map((ids) => ids.filter(isSl));
+  /** a fan into a chain space: more stitches of one kind than the space has chains ("5 dc in next
+   *  ch-3 sp", "7 dc in ch-5 loop") — not a graduated scallop (sc, hdc, 3 dc, hdc, sc) */
+  const fanSpace = kids.spaces.map((_, sp) => {
+    const st = spaceSt[sp].filter((id) => graph.nodes[id].type !== 'picot' && graph.nodes[id].type !== 'ch');
+    if (st.length < 3) return false;
+    // (a loop made at the end of a row for the next row to fill — a crosswise edging's point,
+    // "(sc, hdc, 3 dc, hdc, sc) in next ch-5 sp" — is a fan whatever its stitches)
+    const ch = graph.spaces[sp].chains, R = graph.rounds[graph.spaces[sp].round];
+    if (ch.length && R && R.kind === 'row') {
+      let endLoop = true;
+      for (let q = ch[ch.length - 1] + 1; q <= R.last; q++) if (graph.nodes[q].type !== 'ch' && graph.nodes[q].type !== 'slst') { endLoop = false; break; }
+      if (endLoop) return true;
+    }
+    if (st.length <= graph.spaces[sp].chains.length + 1) return false;
+    return st.every((id) => graph.nodes[id].type === graph.nodes[st[0]].type);
+  });
   const posInSpace: Map<number, number>[] = kids.spaces.map((_, s) => new Map([
     ...spaceSt[s].map((id, j) => [id, j + 1] as [number, number]),
     ...spaceSl[s].map((id, j) => [id, j + 1] as [number, number]),
@@ -631,7 +656,11 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         for (const gr of groups) {
           const nd = graph.nodes[gr[Math.floor(gr.length / 2)]];
           let p = legPoint(nd, 0, undefined);
-          if (p && gr.length > 1 && !(poly!.groups.get(k) ?? []).length) {
+          // (a corner group worked into one chain space — "(3 dc, ch 2, 3 dc) in next ch-3 sp" — whose
+          // legs spread along the space: over the space's middle, not its middle stitch's end of it)
+          const a0g = nd.into[0];
+          const inOneSp = !!a0g && 'space' in a0g && gr.every((u) => { const b = graph.nodes[u].into[0]; return !graph.nodes[u].into.length || (!!b && 'space' in b && b.space === a0g.space); });
+          if (p && gr.length > 1 && (inOneSp || !(poly!.groups.get(k) ?? []).length)) {
             // (the stitches under a corner: their mean direction)
             let sx = 0, sy = 0;
             for (const u of gr) { const q = legPoint(graph.nodes[u], 0, undefined); if (q) { const l = Math.hypot(q.x, q.y) || 1; sx += q.x / l; sy += q.y / l; } }
@@ -922,7 +951,10 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         items.push({ ids: [id], rep: id, t: NaN, ...it });
         itemOf[id - first] = items.length - 1;
       };
-      if (n.type === 'ch') { kind[id] = 'chain'; push({ kind: 'ch', half: DIM.chHalf, w: 0.03 }); continue; }
+      // (a knot stitch, its loop drawn out long, takes its length along the course)
+      // (in rows a run of knots between two stitches arches over what it skips (below): it takes no
+      // more of the row than a chain)
+      if (n.type === 'ch') { kind[id] = 'chain'; push({ kind: 'ch', half: n.tag === 'knot' && radial ? Math.max(DIM.chHalf, 0.45 * knotLen(n)) : DIM.chHalf, w: 0.03 }); continue; }
       if (n.type === 'picot') {
         kind[id] = 'picot';
         // a picot made straight after a stitch closes into that stitch's top: drawn on top of it
@@ -1005,6 +1037,18 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       return out;
     };
     let resolvedLegs = 0;
+    /** a foundation chain's skipped chains counting as a stitch: stand beyond its last chain */
+    const beyondTch = new Set<number>();
+    /** a shell fanned out beyond the row's edge (crosswise short rows) */
+    const shellOut = new Set<number>();
+    /** the next row is worked into the row ends (a crosswise edging's heading row) */
+    const sideNext = (kk: number) => {
+      const R = graph.rounds[kk + 1];
+      if (!R || R.kind !== 'row') return false;
+      let any = false;
+      for (let q = R.first; q <= R.last; q++) for (const a of graph.nodes[q].into) { if ('part' in a && (a as any).part === 'side') any = true; }
+      return any;
+    };
     for (const it of items) {
       if (it.kind !== 'st' && it.kind !== 'tch') continue;
       const n = graph.nodes[it.rep];
@@ -1013,7 +1057,36 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     const central = resolvedLegs === 0 && !groups.length;
 
     // a round of chains only (foundation chain): chains are the base of the next row, space them like stitches
-    if (!items.some((it) => it.kind !== 'ch' && it.kind !== 'tchLoose')) for (const it of items) if (it.kind === 'ch') it.half = DIM.stHalf;
+    if (!items.some((it) => it.kind !== 'ch' && it.kind !== 'tchLoose')) {
+      for (const it of items) if (it.kind === 'ch') it.half = DIM.stHalf;
+      // (the first mesh of a filet row, "dc in 8th ch from hook (skipped ch count as dc, ch 2)": its
+      // counting chain stands on the last base chain, and the chain it turns from is part of the
+      // mesh's base — drawn upright in the column — so the base chains under the first mesh are one
+      // fewer than under the others: they are spread to the others' width, the square square)
+      const chIdx = new Map<number, number>();
+      items.forEach((it, i) => { if (it.kind === 'ch') chIdx.set(it.rep, i); });
+      for (const nd of graph.nodes) {
+        if (nd.role !== 'tch' || !nd.countsAs || nd.into.length !== 1 || !('node' in nd.into[0])) continue;
+        const t = nd.into[0].node;
+        if (!chIdx.has(t)) continue;
+        let q = nd.id + 1, c = 0;
+        while (graph.nodes[q] && graph.nodes[q].type === 'ch' && !graph.nodes[q].into.length && graph.nodes[q].role !== 'tch') { c++; q++; }
+        const s1 = graph.nodes[q];
+        if (!c || !s1 || s1.type === 'ch' || s1.into.length !== 1 || !('node' in s1.into[0])) continue;
+        const d = s1.into[0].node;
+        q++;
+        let c2 = 0;
+        while (graph.nodes[q] && graph.nodes[q].type === 'ch' && !graph.nodes[q].into.length) { c2++; q++; }
+        const s2 = graph.nodes[q];
+        if (c2 !== c || !s2 || s2.type === 'ch' || s2.into.length !== 1 || !('node' in s2.into[0])) continue;
+        const d2 = s2.into[0].node, sg = Math.sign(t - d);
+        if (!sg || Math.sign(d - d2) !== sg || Math.abs(d - d2) !== c + 1 || Math.abs(t - d) !== c || !chIdx.has(d)) continue;
+        const n = c - 1;
+        if (n < 1) continue;
+        const h = (DIM.stHalf * c) / n;
+        for (let x = Math.min(d, t) + 1; x < Math.max(d, t); x++) { const i = chIdx.get(x); if (i !== undefined) items[i].half = h; }
+      }
+    }
     const lin = (it: Item) => 2 * it.half;
     const totalLin = items.reduce((a, it) => a + lin(it), 0);
     // natural radii (before the round's push-out) of the stitches, needed for ρ
@@ -1105,6 +1178,32 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     // stays short while the tall stitches of the round reach the round's radius).
     const hMean = stItems.length ? stItems.reduce((a, it) => a + hOf(graph.nodes[it.rep]), 0) / stItems.length : 1;
     const kappa = 1 + Math.max(0, rho - meanNat) / Math.max(0.3, hMean);
+    // A solid round (a stitch in each stitch, no chains, no fans) over an uneven top — the scallops
+    // of a round of shells — evens it out by half: the stitches over the shells' tall middles are
+    // drawn shorter, those over the low ends taller, as the fabric does (a wave of the round's own
+    // stitch heights is kept: only the unevenness it is worked over is halved). Drawn each its own height
+    // above its anchor, the scallop was copied round after round, and the next shells stacked theirs
+    // on it, a ragged, overlapping outer edge.
+    let level = NaN;
+    if (circular && !isPoly && !isRect && !OF && !behind && !arms.length && !groups.length && !podItems.length && stItems.length >= 6
+      && ids.every((id) => { const t = graph.nodes[id].type; return (t !== 'ch' && t !== 'picot') || graph.nodes[id].role === 'tch'; })) {
+      const per = new Map<string, number>();
+      let ok = true;
+      const bs: number[] = [];
+      for (const it of stItems) {
+        const n = graph.nodes[it.rep];
+        if (n.into.length !== 1 || deep.has(it.rep)) { ok = false; break; }
+        const a = n.into[0], key = 'node' in a ? 'n' + a.node : 's' + (a as { space: number }).space;
+        per.set(key, (per.get(key) ?? 0) + 1);
+        const b = legH(n);
+        bs.push(b.h - b.inh);
+      }
+      if (ok && [...per.values()].every((c) => c <= 2)) {
+        const m = bs.reduce((x, y) => x + y, 0) / bs.length;
+        const sd = Math.sqrt(bs.reduce((x, y) => x + (y - m) * (y - m), 0) / bs.length);
+        if (sd > 0.2 * hMean) level = m;
+      }
+    }
 
     if (central) {
       // spread evenly by width: round 1 into a ring, foundation chain
@@ -1139,16 +1238,53 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
           if (list.length < 3) return;
           const k0 = keyOf(items[list[0]].rep);
           if (!k0) return;
+          // (not a fan into a loop at the row's end — a crosswise edging's fan stands over its loop)
+          const a0 = graph.nodes[items[list[0]].rep].into[0];
+          if (a0 && 'space' in a0 && fanSpace[a0.space]) return;
           let m = 1;
           while (m < list.length && keyOf(items[list[m]].rep) === k0) m++;
           if (m < 2 || m === list.length) return;
+          if (beyondTch.has(items[list[0]].rep)) return;
+          // (a shell worked into the row's edge stitch that the next, short row leaves unworked — a
+          // crosswise edging's "ch 3, 7 dc in next st, dc in next 4 sts": the band goes on from its
+          // last stitch, upright on the anchor, and the shell fans out beyond the band's edge)
+          if (m >= 3 && items[list[0]].kind === 'st' && (graph.rounds[k + 1]?.short || sideNext(k))) {
+            const t0 = items[list[0]].t;
+            let o2 = 0;
+            items[list[m - 1]].t = t0;
+            // (a quarter fan: the tops on an arc round the stitch they are worked into, from upright
+            // over it out to 70 degrees beyond the edge, not a broom of long legs to the row's top)
+            const L0 = hOf(graph.nodes[items[list[0]].rep]);
+            for (let j = m - 2; j >= 0; j--) { o2 = L0 * Math.sin((m - 1 - j) / (m - 1) * 70 * Math.PI / 180); items[list[j]].t = t0 - sign * dir * o2; }
+            for (let j = 0; j < m; j++) { shellOut.add(items[list[j]].rep); fanRow[items[list[j]].rep] = 1; }
+            return;
+          }
           let off = 0;
           for (let j = 1; j < m; j++) { off += items[list[j - 1]].half + items[list[j]].half; items[list[j]].t = items[list[0]].t + sign * dir * off; }
         };
+        // The skipped chains of a foundation chain counting as a stitch, with the first dc worked into
+        // the same chain ("dc in 4th ch from hook (skipped ch count as dc)"): the chains rise straight
+        // from that chain just beyond the dc, the dc upright on it — not the dc pushed in beside
+        // them, which leaned the whole row
+        for (const i of stIdx) {
+          const it = items[i], a = graph.nodes[it.rep].into[0];
+          if (it.kind !== 'tch' || !a || !('node' in a) || a.node !== it.ids[0] - 1) continue;
+          const an = graph.nodes[a.node];
+          if (an.type !== 'ch' || an.round === graph.nodes[it.rep].round) continue;
+          const sg = i === stIdx[0] ? 1 : i === stIdx[stIdx.length - 1] ? -1 : 0;
+          if (!sg || stIdx.length < 2) continue;
+          const nb = items[stIdx[sg > 0 ? 1 : stIdx.length - 2]], b = graph.nodes[nb.rep].into[0];
+          if (!b || !('node' in b) || b.node !== a.node) continue;
+          it.t -= sg * dir * 0.32;
+          // (no room of its own along the row: it stands in the dc's)
+          it.half = Math.max(0, 0.32 - nb.half);
+          beyondTch.add(it.rep);
+        }
         straighten(stIdx, 1);
         straighten([...stIdx].reverse(), -1);
         // and the edges hold: what the row adds inside (fans) spreads inwards, not off the edge
-        if (stIdx.length >= 3) { items[stIdx[0]].w = 25; items[stIdx[stIdx.length - 1]].w = 25; }
+        const fanEnd = (i: number) => { const a = graph.nodes[items[i].rep].into[0]; return !!a && 'space' in a && fanSpace[a.space]; };
+        if (stIdx.length >= 3) for (const i of [stIdx[0], stIdx[stIdx.length - 1]]) if (!fanEnd(i) && !shellOut.has(items[i].rep)) items[i].w = 25;
       }
       if (OF && OF.corners >= 3) {
         // corner groups fan round their corner: centred on the corner's bisector
@@ -1255,6 +1391,25 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         if (ga.every((id) => hOf(graph.nodes[id]) <= 1.3)) gap[i] *= 2;
       }
     }
+    // (stitches worked round a fan of the row below, "(dc, ch 1) in each st across" over its tops:
+    // drawn wrapped round the fan afterwards (wrapRows.ts), they take no room from the rest of the row)
+    if (!radial && !closed) {
+      const onFan = solveItems.map((it) => {
+        if (it.kind === 'ch') return 0;
+        const a = graph.nodes[it.rep].into;
+        if (!(it.kind === 'st' && a.length === 1 && 'node' in a[0] && !a[0].part && fanRow[a[0].node] && graph.nodes[a[0].node].round === k - 1)) return -1;
+        // (a fan of five or more: not a ripple's "3 sc in next st")
+        const b = graph.nodes[a[0].node].into[0];
+        const m = !b ? 0 : 'space' in b ? spaceSt[b.space].length : kids.nodes[b.node].filter((c) => !isSl(c) && graph.nodes[c].round === k - 1).length;
+        return m >= 5 ? 1 : -1;
+      });
+      for (let i = 0; i + 1 < n; i++) {
+        let a = i, b = i + 1;
+        while (a > 0 && onFan[a] === 0) a--;
+        while (b < n - 1 && onFan[b] === 0) b++;
+        if (onFan[a] === 1 && onFan[b] === 1) gap[i] = Math.min(gap[i], 0.15);
+      }
+    }
     let wrapGap = n > 1 ? toCourse(solveItems[n - 1].half + solveItems[0].half) : 0;
     // (not round 1 into a ring, already spread evenly by width — sharing there left the slack at the
     // seam; not a pointed round: its stitches sit on their anchors and the chains between the arms
@@ -1290,10 +1445,121 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
           tot += share[i];
         }
         const give = (0.8 * free) / tot;
-        for (let i = 0; i + 1 < n; i++) gap[i] += share[i] * give;
-        wrapGap += share[n - 1] * give;
+        // (chains between two stitches take no more of it than leaves those stitches over what they
+        // are worked into: a chain arc is drawn between its ends, whatever room it has on the course —
+        // spread wider it pushed the stitches either side off their anchors, so a wedge narrowed on
+        // one side, "dc3tog, dc in next 4 sts, ch 6, …", stood straight instead of leaning)
+        const add = new Float64Array(n);
+        for (let i = 0; i < n; i++) add[i] = share[i] * give;
+        // (only in a round that narrows by decreases worked over stitches — "dc3tog, dc in next 4 sts" —
+        // where where each column stands is the point of the drawing)
+        // (worked over stitches side by side — not a tr6tog skipping stitches between its legs, a petal
+        // closed over a fan with chains standing round it as they did)
+        const contiguous = (nd: Node) => {
+          const ids = [...new Set(nd.into.map((a) => ('node' in a ? a.node : NaN)))];
+          return ids.every(Number.isFinite) && Math.max(...ids) - Math.min(...ids) + 1 === ids.length;
+        };
+        const decs = solveItems.some((it) => it.kind === 'st' && graph.nodes[it.rep].into.length >= 2 && graph.nodes[it.rep].into.every((a) => 'node' in a) && contiguous(graph.nodes[it.rep]));
+        if (decs) {
+          const isSt = (it: Item) => (it.kind === 'st' || it.kind === 'tch') && Number.isFinite(it.t);
+          for (let a = 0; a < n; a++) {
+            if (!isSt(solveItems[a])) continue;
+            let b = a + 1, chains = 0;
+            while (b < n && !isSt(solveItems[b])) { if (solveItems[b].kind === 'ch') chains++; b++; }
+            if (b >= n || !chains) continue;
+            let base = 0, extra = 0;
+            for (let i = a; i < b; i++) { base += gap[i]; extra += add[i]; }
+            const room = Math.max(0, dir * (solveItems[b].t - solveItems[a].t) - base);
+            if (extra > room) for (let i = a; i < b; i++) add[i] *= room / extra;
+          }
+        }
+        for (let i = 0; i + 1 < n; i++) gap[i] += add[i];
+        wrapGap += add[n - 1];
       }
     }
+    // A row that grows by fans — "sk 2 sts, 7 dc in next st, sk 2 sts, sc in next st" across an
+    // edging's strip: its stitches side by side need more room than the row below gives, and the
+    // solver slid the whole row off its anchors (the fans a fan's width away from their stitch, the
+    // row overhanging both ends). The stitches of a fan stand closer, their tops fanning over the
+    // stitch they are worked into, so the row keeps over the one below.
+    // (rows worked along a strip from a foundation chain — an edging, an insertion: not a piece in
+    // rows grown from a ring, a half hexagon, whose rows widen at their fans as they should)
+    if (!radial && !closed && n > 2 && !hasRing) {
+      const fin = solveItems.map((it) => it.t).filter(Number.isFinite);
+      const span = fin.length ? Math.max(...fin) - Math.min(...fin) : 0;
+      let used = 0;
+      for (let i = 0; i + 1 < n; i++) used += gap[i];
+      const keyOf = (it: Item) => {
+        if (it.kind !== 'st') return '';
+        const nd = graph.nodes[it.rep], a = nd.into[0];
+        // (a fan into a chain space — "5 dc in next ch-3 sp", "7 dc in next ch-5 sp" — is a group too:
+        // more stitches than the space has chains, so they stand closer and fan over it)
+        if (nd.into.length !== 1 || !a) return '';
+        if ('node' in a) return 'n' + a.node;
+        return fanSpace[a.space] ? 's' + a.space : '';
+      };
+      // (a loop of chains between two stitches worked into the same stitch — the fringe's "(sc, ch 8,
+      // sc) in next st" — belongs to that group: it stands up off the row, not along it)
+      const keys = solveItems.map(keyOf);
+      for (let i = 0; i < n; i++) {
+        if (solveItems[i].kind !== 'ch') continue;
+        let a = i - 1, b = i + 1;
+        while (a >= 0 && solveItems[a].kind === 'ch') a--;
+        while (b < n && solveItems[b].kind === 'ch') b++;
+        if (a >= 0 && b < n && keys[a] && keys[a] === keys[b]) keys[i] = keys[a];
+      }
+      const inner: number[] = [];
+      for (let i = 0; i + 1 < n;) {
+        const kk = keys[i];
+        let j = i;
+        while (kk && j + 1 < n && keys[j + 1] === kk) j++;
+        if (j > i) for (let q = i; q < j; q++) inner.push(q);
+        i = j + 1;
+      }
+      let over = used - span - 0.5;
+      if (inner.length && over > 0) {
+        const tot = inner.reduce((a, q) => a + gap[q], 0);
+        const f = Math.max(0.4, 1 - over / tot);
+        for (const q of inner) { gap[q] *= f; fanRow[solveItems[q].rep] = 1; fanRow[solveItems[q + 1].rep] = 1; }
+        over -= tot * (1 - f);
+      }
+      // (and if the fans alone do not make room — graduated points, "(tr, picot, tr) in next st" once
+      // a repeat — every stitch a little narrower, down to 0.6 of its width)
+      // (between stitches only: a row of chain loops, "dc in next ch, ch 2, ch-5 picot, ch 2", keeps
+      // its chains apart)
+      if (over > 0) {
+        const stG = (i: number) => solveItems[i].kind !== 'ch' && solveItems[i + 1].kind !== 'ch';
+        let pool = 0;
+        for (let i = 0; i + 1 < n; i++) if (stG(i)) pool += gap[i];
+        const f = Math.max(0.6, 1 - over / Math.max(1e-9, pool));
+        for (let i = 0; i + 1 < n; i++) if (stG(i)) gap[i] *= f;
+      }
+    }
+    // (a fan into a row's end loop, parted by picots — "(2 dc, ch-3 picot, 3 dc, ch-3 picot, 2 dc)
+    // in next ch-5 sp" — whose legs were spread over the loop the way it was made, not the way this
+    // row works along it: its targets turned round, so the fan does not cross the band's stitches)
+    if (!radial && !closed) {
+      for (let i = 0; i < n;) {
+        const sp = (q: number) => { const it = solveItems[q]; if (it.kind !== 'st') return -1; const a = graph.nodes[it.rep].into[0]; return a && 'space' in a && fanSpace[a.space] ? a.space : -1; };
+        const s0 = sp(i);
+        if (s0 < 0) { i++; continue; }
+        let j = i;
+        while (j + 1 < n && (sp(j + 1) === s0 || (solveItems[j + 1].kind !== 'st' && solveItems[j + 1].kind !== 'tch' && j + 2 < n && sp(j + 2) === s0))) j++;
+        if (j > i && target[i] > target[j] + 1e-6) {
+          const ts = Array.from(target.slice(i, j + 1)).reverse();
+          for (let q = i; q <= j; q++) target[q] = ts[q - i];
+        }
+        // (and the band's stitch beside it holds its place: the fan spreads away from the band)
+        if (j - i >= 2) for (const q of [i - 1, j + 1]) if (q >= 0 && q < n && solveItems[q].kind === 'st' && sp(q) < 0) {
+          weight[q] = Math.max(weight[q], 10);
+          // (its stitch beside the band no wider apart than their tops need)
+          gap[Math.min(q, q === i - 1 ? i - 1 : j)] = Math.min(gap[Math.min(q, q === i - 1 ? i - 1 : j)], 0.4);
+        }
+        i = j + 1;
+      }
+    }
+    // (a shell fanned beyond the row's edge keeps the spacing its arc gives it)
+    for (let i = 0; i + 1 < n; i++) if (shellOut.has(solveItems[i].rep) && shellOut.has(solveItems[i + 1].rep)) gap[i] = Math.abs(solveItems[i].t - solveItems[i + 1].t);
     const sol = solveOrdered({
       target, weight, gap,
       maxSpan: closed && n > 1 ? TAU - wrapGap : undefined,
@@ -1366,13 +1632,38 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       }
       if (cb) baseLevel = sb / cb;
     }
+    const onSts = ids.some((id) => { const q = graph.nodes[id]; return q.type !== 'ch' && q.type !== 'slst' && q.into.length === 1 && 'node' in q.into[0] && graph.nodes[q.into[0].node]?.round === k - 1 && graph.nodes[q.into[0].node].type !== 'ch'; });
     /** The space of a stitch worked into a loop that lies along an outline (a leaf's side, a petal's loop), or −1. */
     const outlineSp = (nd: Node): number => {
       const a = nd.into[0];
       if (nd.into.length !== 1 || !a || 'node' in a) return -1;
       const sp = graph.spaces[a.space];
       if (!sp || sp.kind === 'ring' || !sp.chains.length) return -1;
-      return sp.chains.every((c) => placed[c] && Number.isFinite(NX[c])) ? sp.id : -1;
+      if (!sp.chains.every((c) => placed[c])) return -1;
+      if (sp.chains.every((c) => Number.isFinite(NX[c]))) return sp.id;
+      // (a short stitch worked into a loop that lies well inside the round — the sc covering a tier's
+      // ch-8 loops, "6 sc in next ch-8 sp, sc in next 4 sts": they follow the loop's outline, standing
+      // on it, instead of reaching out to the round on long legs that cross the round below)
+      if (!circular || sp.chains.length < 6 || sp.round !== k - 1) return -1;
+      if (spaceSt[sp.id].length < 3 || !spaceSt[sp.id].every((q) => hOf(graph.nodes[q]) <= 1.05)) return -1;
+      // (and only beside stitches worked into stitches of the round below — "sc in next 4 sts": a
+      // round of loops alone, a net's "sc in next ch-5 sp, ch 5", or a ring's first loops, keep to the round)
+      if (!onSts) return -1;
+      // (nor a loop covered with picots between its stitches: the picots stood on the stitches)
+      { const m0 = Math.min(...spaceSt[sp.id]), m1 = Math.max(...spaceSt[sp.id]);
+        for (let q = m0; q <= m1; q++) if (graph.nodes[q].type === 'picot') return -1; }
+      const hs = sp.chains.map((c) => F.height(X[c], Y[c]));
+      if (hs.reduce((x, y) => x + y, 0) / hs.length > rho - 1.2) return -1;
+      const ch = sp.chains, m = ch.length;
+      for (let q = 0; q < m; q++) {
+        const a = ch[Math.max(0, q - 1)], b = ch[Math.min(m - 1, q + 1)];
+        let tx = X[b] - X[a], ty = Y[b] - Y[a];
+        const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
+        let nx = -ty, ny = tx;
+        if (nx * X[ch[q]] + ny * Y[ch[q]] < 0) { nx = -nx; ny = -ny; }
+        NX[ch[q]] = nx; NY[ch[q]] = ny;
+      }
+      return sp.id;
     };
     let outlined = false;
     /** the round's last stitch when it is worked into the round's first stitch (or counting turning chain) */
@@ -1422,6 +1713,28 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         const h = F.height(p.x, p.y);
         sh += h; si += p.ramp; maxH = Math.max(maxH, h);
       }
+      if (beyondTch.has(it.rep) && pts.length) { const [bx, by] = F.pos(s, F.height(pts[0].x, pts[0].y)); pts[0] = { x: bx, y: by }; }
+      // (rows: stitches worked together into a chain space — filet's "2 dc in next ch-2 sp" — stand
+      // upright, each over its own place in the space, evenly across it: a solid mesh reads as a
+      // filled square, not as a V from the space's middle)
+      const a0 = nd.into[0];
+      // (worked side by side, one after the other — not a V-stitch "(dc, ch 1, dc) in next sp", whose
+      // chain between keeps it a V)
+      const sideBySide = (sp: number) => { const m = spaceSt[sp]; return m.length >= 2 && Math.max(...m) - Math.min(...m) === m.length - 1; };
+      if (!radial && !OF && nd.into.length === 1 && pts.length === 1 && a0 && 'space' in a0 && spaceSt[a0.space].length >= 2) {
+        const xs = graph.spaces[a0.space].chains.filter((c) => placed[c] && graph.nodes[c].round < k).map((c) => X[c]);
+        if (xs.length >= 2) {
+          // (a V-stitch: from the middle of the space, its legs together — spread along the space
+          // they crossed over, an X)
+          const mid = xs.reduce((x, y) => x + y, 0) / xs.length, sx = F.pos(s, 0)[0];
+          // (a fan — more stitches than the space has chains — gathers its legs in the space's middle
+          // and spreads its tops over it)
+          const fanSp = fanSpace[a0.space];
+          pts[0].x = !sideBySide(a0.space) ? mid
+            : fanSp ? Math.min(Math.max(...xs), Math.max(Math.min(...xs), mid + (sx - mid) * 0.35))
+            : Math.min(Math.max(...xs) + 0.35, Math.max(Math.min(...xs) - 0.35, sx));
+        }
+      }
       const base = pts.length ? sh / pts.length : prevTop;
       const inh = pts.length ? si / pts.length : 0;
       const rp = rampOf(s);
@@ -1431,14 +1744,41 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       // picot: on the picot, its own height above it)
       const spike = deep.has(it.rep) && !behind;
       const onPicot = nd.into.some((a) => 'node' in a && graph.nodes[a.node]?.type === 'picot');
-      let top = squaring ? rho : (OF && Number.isFinite(baseLevel) ? baseLevel : spike ? prevTop - inh : base - inh) + hOf(nd) * (onPicot ? 1 : kappa) + rp;
+      // (a cluster closing three or more stitches of the round below — "dc5tog" over a fan — stands
+      // its own height above them: stretched to the round's radius it was pushed out beyond the round's
+      // other stitches, a spike on long splayed legs)
+      const cluster = nd.into.length >= 3 && nd.into.every((a) => 'node' in a && graph.nodes[a.node]?.round === k - 1);
+      let top = squaring ? rho : (OF && Number.isFinite(baseLevel) ? baseLevel : spike ? prevTop - inh : base - inh) + hOf(nd) * (onPicot || cluster ? 1 : kappa) + rp;
+      // (stretched no further than half its height beyond the round's radius: a stitch on a point
+      // already at the round's top — the straightening round of a star, its valleys deep — was
+      // stretched with the valleys' stitches, standing far out beyond the point on a long leg)
+      if (!squaring && !spike && !(OF && Number.isFinite(baseLevel)) && kappa > 1 && pts.length) {
+        const nat = base - inh + hOf(nd) + rp;
+        top = Math.min(top, Math.max(nat, rho + rp + 0.5 * hOf(nd)));
+      }
+      // (a fan of a row drawn closer than side by side: each stitch its own length from the stitch it
+      // is worked into, the tops on an arc over it — not a broom of long legs to a level top)
+      if (fanRow[it.rep] && pts.length === 1 && !OF) {
+        const [ax] = F.pos(S[it.rep], 0);
+        const dx = Math.abs(ax - pts[0].x), L0 = hOf(nd) * kappa;
+        top = Math.min(top, base - inh + Math.sqrt(Math.max(L0 * L0 - dx * dx, (shellOut.has(it.rep) ? 0.1 : 0.3) * L0 * L0)) + rp);
+      }
+      if (Number.isFinite(level) && !spiral && it.kind === 'st' && !spike && pts.length) top -= 0.5 * (base - inh - level);
       top = Math.max(top, (pts.length ? maxH : prevTop) + 0.45);
       // a closed round's last stitch worked into the round's own first one ("ch 1, dc in first st" —
       // a join that forms the last loop): it lies along the round's top from that stitch, closing the
       // seam, not standing on it a round higher
       if (closed && it === seamCloser) top = Math.max(0.3, maxH);
       if (spike) spikeOf[it.rep] = 1;
-      const [tx, ty] = F.pos(s, top);
+      let [tx, ty] = F.pos(s, top);
+      // (radial: a wide shell in a narrow space — a pineapple's "(2 dc, ch 1, 2 dc) in next ch-1 sp,
+      // ch 1, (2 dc, ch 1, 2 dc) in same sp" — its outer stitches reach sideways from the one place:
+      // each no longer than a little over its own length, the tops on an arc, a fan — not a broom of
+      // long legs to the round's line)
+      if (radial && !squaring && !poly && it.kind === 'st' && pts.length === 1 && a0 && 'space' in a0 && graph.spaces[a0.space].kind === 'chsp' && graph.spaces[a0.space].chains.length >= 1 && graph.spaces[a0.space].chains.length <= 2 && spaceSt[a0.space].length >= 4) {
+        const L = Math.hypot(tx - pts[0].x, ty - pts[0].y), Lm = 1.3 * hOf(nd) * Math.max(1, kappa);
+        if (L > Lm) { tx = pts[0].x + (tx - pts[0].x) * Lm / L; ty = pts[0].y + (ty - pts[0].y) * Lm / L; }
+      }
       if (!pts.length) { const [bx, by] = F.pos(s, prevTop); pts.push({ x: bx, y: by }); }
       const mx = pts.reduce((a, p) => a + p.x, 0) / pts.length, my = pts.reduce((a, p) => a + p.y, 0) / pts.length;
       const rot = Math.atan2(ty - my, tx - mx);
@@ -1893,7 +2233,13 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       let rb = 0, nb = 0;
       for (let j = ii - 1; j >= 0; j--) if (items[j].kind === 'st' || items[j].kind === 'tch') { rb += H[items[j].rep]; nb++; break; }
       for (let j = ii + 1; j < items.length; j++) if (items[j].kind === 'st' || items[j].kind === 'tch') { rb += H[items[j].rep]; nb++; break; }
-      return nb ? rb / nb : rho;
+      if (nb) return rb / nb;
+      // (no stitch on the course beside it — "sl st in 3rd ch of next ch-5 sp, ch 6, sc in 2nd ch from
+      // hook, …" round after round: the point rises from where its sl st is worked, not from the
+      // round's radius, so it does not float clear of the edge)
+      const J = graph.nodes[arms[ai].first - 1], a = J?.type === 'slst' ? J.into[0] : undefined;
+      if (a && 'node' in a && placed[a.node] && graph.nodes[a.node].round < k) return Math.min(rho, F.height(X[a.node], Y[a.node]));
+      return rho;
     });
     // Stacked tiers (petals worked on the loops of a layer behind, D'Oyley No. 5 No. 2): a round
     // whose arms stand on the spokes of the arms of an earlier tier that they overlap is moved a
@@ -1922,11 +2268,19 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         stackedRounds.add(k);
       }
     }
+    // (arms that rise each from a sl st into the round below — "sl st in 3rd ch of next ch-5 sp, ch 6,
+    // sc in 2nd ch from hook, …" — and nothing else on the course: each stands where its sl st is
+    // worked; spaced evenly round the course they came out a turn's fraction away from them)
+    const slAt = arms.map((A) => {
+      const J = graph.nodes[A.first - 1], a = J?.type === 'slst' && J.into.length === 1 ? J.into[0] : undefined;
+      return a && 'node' in a && placed[a.node] && graph.nodes[a.node].round < k ? F.course(X[a.node], Y[a.node]) : NaN;
+    });
+    const bySl = circular && arms.length >= 3 && slAt.every(Number.isFinite) && !items.some((it) => it.kind === 'st' || it.kind === 'tch');
     arms.forEach((A, ai) => {
       const ii = armItem[ai];
       const r0 = armBase[ai];
       const stacked = shift !== 0 && A.kind === 'spine';
-      const s = S[items[ii].rep] + (stacked ? shift : 0);
+      const s0 = S[items[ii].rep], s = (bySl ? s0 + Math.atan2(Math.sin(slAt[ai] - s0), Math.cos(slAt[ai] - s0)) : s0) + (stacked ? shift : 0);
       const u = { x: Math.cos(s), y: -Math.sin(s) };
       const v = { x: -dir * Math.sin(s), y: -dir * Math.cos(s) };
       if (A.kind === 'spine') {
@@ -2297,7 +2651,35 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
           // concentric, so the petal worked on it stands as a scallop beyond the petals in front
           arc = petalArc(P, Q, runIds.length, frontOuter + 0.3, dir);
           petal = true;
-        } else arc = chainArc(F, closed, P, Q, runIds.length, S[runIds[0]], dir, behind && circular ? frontTop + 0.5 : undefined);
+        } else if (!radial && j === items.length - 1 && sp0 >= 0 && spaceSt[sp0].length >= 3 && graph.spaces[sp0].chains.length === runIds.length) {
+          // a loop of chains made at the end of a row for the next row to fill — a crosswise edging's
+          // "dc in next 4 sts, ch 5" carrying the fan of the row after: it runs on beyond the row's end,
+          // along the row, so the fan stands off the side of the band instead of on top of it
+          const pitch = DIM.chainPitch, n = runIds.length;
+          const pts = runIds.map((_, q) => ({ x: P.x + dir * (q + 1.5) * pitch, y: P.y + 0.15, rot: 0 }));
+          const e = pts[n - 1];
+          arc = { pts, d: `M${P.x.toFixed(3)} ${(P.y + 0.15).toFixed(3)}L${(e.x + dir * 0.3).toFixed(3)} ${e.y.toFixed(3)}`, apex: F.height(P.x, P.y), step: pitch };
+        } else {
+          arc = chainArc(F, closed, P, Q, runIds.length, S[runIds[0]], dir, behind && circular ? frontTop + 0.5 : undefined);
+          // (between rings made on the course: a ring joined to the one before leans over the chain
+          // between them — that chain dips the other way, under the join, clear of the ring's covering)
+          if (podItems.length && circular && !behind) {
+            const near: Pt[] = [];
+            for (const mem of podMembers.values()) for (const q of mem) if (placed[q] && q !== runIds[0] - 1 && q !== runIds[runIds.length - 1] + 1) near.push({ x: X[q], y: Y[q] });
+            const clear = (pts: Pt[]) => pts.reduce((m, p) => Math.min(m, ...near.map((q) => Math.hypot(p.x - q.x, p.y - q.y))), Infinity);
+            const c0 = clear(arc.pts);
+            if (c0 < 0.35) {
+              const mx = (P.x + Q.x) / 2, my = (P.y + Q.y) / 2, [ox, oy] = F.out(mx, my, S[runIds[0]]);
+              let best = c0;
+              for (const bow of [0, 0.4, 0.7, 1, 1.4]) {
+                const alt = chainArc(F, closed, P, Q, runIds.length, S[runIds[0]], dir, undefined, { x: -ox, y: -oy }, bow);
+                const cl = clear(alt.pts);
+                if (cl > best + 0.05) { arc = alt; best = cl; }
+                if (best >= 0.35) break;
+              }
+            }
+          }
+        }
         // chains closer than their length: smaller ovals, so they do not overlap
         let shrink = arc.step !== undefined ? Math.max(0.6, Math.min(1, arc.step / (2 * SYM_CH_RX + 0.06))) : 1;
         // (a corner arc turns at the vertex: the ovals either side of it point at each other, tip to
@@ -2504,6 +2886,9 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     }
   }
 
+  /** A stitch worked into one a short row left (notation.md 3.15): two rows down, but not a spike. */
+  const heldSt = (nd: Node) => nd.into.length > 0 && nd.into.every((a) => 'node' in a && graph.rounds[nd.round]?.kind === 'row'
+    && graph.nodes[a.node].round < nd.round - 1 && graph.rounds[graph.nodes[a.node].round + 1]?.short === true);
   const nodes: ChartNode[] = graph.nodes.map((nd, id) => {
     const k = kind[id];
     let cx = X[id], cy = Y[id];
@@ -2519,7 +2904,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       cx = X[id] + Math.cos(ROT[id]) * rl; cy = Y[id] + Math.sin(ROT[id]) * rl;
     }
     const out: ChartNode = {
-      id, round: nd.round, kind: k, type: nd.type, symbol: spikeOf[id] ? spikeSymbol(symbolOf(nd)) : symbolOf(nd), x: X[id], y: Y[id], rot: ROT[id],
+      id, round: nd.round, kind: k, type: nd.type, symbol: spikeOf[id] ? spikeSymbol(symbolOf(nd), heldSt(nd)) : symbolOf(nd), x: X[id], y: Y[id], rot: ROT[id],
       legs: k === 'stitch' || (k === 'tch' && nd.countsAs) ? legs[id] : [], cx, cy, s: S[id], course: !!course[id], r: H[id],
     };
     if (role[id]) out.role = role[id];
@@ -2528,9 +2913,75 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     if (behindOf[id]) out.behind = true;
     if (armRole[id]) out.arm = armRole[id];
     if (gScale[id] !== 1) out.scale = gScale[id];
+    // (a knot stitch: its loop drawn out to its length — "knot st (10 mm)" — or two chains' length)
+    if (nd.tag === 'knot') out.len = knotLen(nd);
     return out;
   });
 
+  // (rows: a run of knot stitches between two stitches — "sc, 2 knot sts, sk 3 sts, sc" — is drawn
+  // as an arch from the one to the other, each knot its own length along it: the loops stand up
+  // off the row as worked, not laid end to end, which pushed the row out far beyond the one below)
+  const arched = new Set<number>();
+  if (!radial) {
+    for (let id = 0; id < nodes.length; id++) {
+      if (nodes[id]?.len === undefined || nodes[id - 1]?.len !== undefined) continue;
+      let e = id;
+      while (nodes[e + 1]?.len !== undefined && nodes[e + 1].round === nodes[id].round) e++;
+      const A = nodes[id - 1], B = nodes[e + 1];
+      if (!A || !B || A.round !== nodes[id].round || B.round !== nodes[id].round) continue;
+      const run = nodes.slice(id, e + 1);
+      const cx = B.x - A.x, cy = B.y - A.y, c = Math.hypot(cx, cy);
+      if (c < 1e-6) continue;
+      // (no more than a half circle: the arches side by side, not overlapping — longer loops drawn
+      // shorter to fit)
+      let S = run.reduce((a, n) => a + n.len!, 0) + 0.3;
+      if (S <= 1.05 * c) continue;
+      const Smax = (Math.PI / 2) * c * 0.98;
+      if (S > Smax) { const f = (Smax - 0.3) / (S - 0.3); for (const n of run) n.len = Math.max(0.5, n.len! * f); S = run.reduce((a, n) => a + n.len!, 0) + 0.3; }
+      if (S <= 1.05 * c) continue;
+      // the arc: S = 2Rθ, c = 2R sin θ
+      let lo = 1e-4, hi = Math.PI - 1e-4;
+      for (let it = 0; it < 60; it++) { const m = (lo + hi) / 2; if (Math.sin(m) / m > c / S) lo = m; else hi = m; }
+      const th = (lo + hi) / 2, R = c / (2 * Math.sin(th));
+      // (bulging up, away from the row below)
+      let nx = -cy / c, ny = cx / c;
+      if (ny > 0) { nx = -nx; ny = -ny; }
+      const mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2, off = R * Math.cos(th);
+      const ox = mx - nx * off, oy = my - ny * off;
+      const a0 = Math.atan2(A.y - oy, A.x - ox), a1 = Math.atan2(B.y - oy, B.x - ox);
+      let da = a1 - a0;
+      // (the way round through the bulge)
+      const am = Math.atan2(my + ny * (R - off) - oy, mx + nx * (R - off) - ox);
+      const between = (a: number) => { let d = a - a0; while (d < -Math.PI) d += TAU; while (d > Math.PI) d -= TAU; return d; };
+      const dm = between(am);
+      if (Math.sign(dm) !== Math.sign(da) || Math.abs(da) < Math.abs(dm)) da = da > 0 ? da - TAU : da + TAU;
+      let acc = 0.15;
+      const P = (f: number) => { const a = a0 + da * f; return { x: ox + R * Math.cos(a), y: oy + R * Math.sin(a) }; };
+      for (const n of run) {
+        // (each loop the chord of its stretch of the arch: end to end, the arch a polygon)
+        const p0 = P(acc / S), p1 = P((acc + n.len!) / S);
+        acc += n.len!;
+        n.x = n.cx = (p0.x + p1.x) / 2; n.y = n.cy = (p0.y + p1.y) / 2;
+        n.rot = Math.atan2(p1.y - p0.y, p1.x - p0.x);
+        n.len = Math.max(0.5, Math.hypot(p1.x - p0.x, p1.y - p0.y));
+        arched.add(n.id);
+      }
+    }
+  }
+  // (a knot's loop no longer than the room to the stitches beside it: two knots side by side, as
+  // long as they were drawn out, end to end rather than one over the other)
+  for (const n of nodes) {
+    if (n.len === undefined || arched.has(n.id)) continue;
+    let room = Infinity;
+    for (const j of [n.id - 1, n.id + 1]) {
+      const q = nodes[j];
+      if (!q || q.round !== n.round) continue;
+      const d = Math.hypot(q.x - n.x, q.y - n.y);
+      // (another chain or knot shares the room; a stitch's top keeps its symbol's half width; a sl st's dot next to nothing)
+      room = Math.min(room, q.kind === 'chain' ? d : 2 * (d - (q.kind === 'slst' ? 0.08 : 0.25)));
+    }
+    if (Number.isFinite(room)) n.len = Math.max(0.5, Math.min(n.len, 0.95 * room));
+  }
   const bounds = emptyB();
   for (const r of roundsOut) if (r.first >= 0) unionB(bounds, r.bounds);
   if (firstRing) growPt(bounds, 0, 0, ringR[firstRing.id] + 0.3);
@@ -2550,7 +3001,10 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
   const out: ChartLayout = {
     mode, unit, nodes, spaces: spacesOut, rounds: roundsOut,
     ...(shape ? { shape } : {}),
-    ring: firstRing ? { kind: firstRing.chains.length ? 'chain' : 'magic', r: ringR[firstRing.id], space: firstRing.id } : undefined,
+    ring: firstRing ? {
+      kind: firstRing.chains.length ? 'chain' : firstRing.padding ? 'padding' : 'magic', r: ringR[firstRing.id], space: firstRing.id,
+      ...(firstRing.padding && firstRing.wraps ? { wraps: firstRing.wraps } : {}),
+    } : undefined,
     bounds,
   };
   // rows with increases and decreases stacked in the same columns (ripple / chevron): the rows
@@ -2560,6 +3014,13 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     if (c2cPlan) { applyC2C(out, graph, c2cPlan, c2cPlaced ?? undefined); return out; }
     const w = rowWave(graph, out, borderStart > 0 ? borderStart : graph.rounds.length);
     if (w) applyWave(out, w);
+    // a row worked round a fan's stitches: wrapped round the fan (wrapRows.ts)
+    const wr = safe(() => wrapRowsOf(graph, out), []);
+    if (wr.length) applyWrapRows(out, graph, wr, hOf);
+    const side = sideRowsOf(graph);
+    if (side.length) applySideRows(out, graph, side, hOf);
+    // a mitred frame worked lengthwise: turned round its rectangle, the corners opened out
+    else { const M = safe(() => mitreFrameOf(graph, out), null); if (M) applyMitre(out, M, graph); }
   }
   // a closed 3-D piece (a stuffed ball): its closing half seen from the closing end (closing.ts)
   if (radial && shapes) {
@@ -2744,7 +3205,7 @@ function shortLabel(label: string): string {
  * Bulging along the outward direction rather than the chord normal keeps the two loops on either
  * side of a stitch sitting in a valley from crossing. Returns chain centres + tangent angles.
  */
-function chainArc(F: Frame, radial: boolean, P: Pt, Q: Pt, n: number, sHint: number, _dir: number, reach?: number, outDir?: Pt) {
+function chainArc(F: Frame, radial: boolean, P: Pt, Q: Pt, n: number, sHint: number, _dir: number, reach?: number, outDir?: Pt, minBow = 0) {
   const L = n * DIM.chainPitch + 2 * DIM.chainEndPad;
   const dx = Q.x - P.x, dy = Q.y - P.y;
   const c = Math.hypot(dx, dy);
@@ -2780,7 +3241,7 @@ function chainArc(F: Frame, radial: boolean, P: Pt, Q: Pt, n: number, sHint: num
     return { pts, cum, c1, c2 };
   };
   // gentle sag-free bow when the chord is long enough; otherwise solve the bulge for the length
-  let h = Math.min(0.25, c * 0.08);
+  let h = Math.max(minBow, Math.min(0.25, c * 0.08));
   let sm = sample(h);
   if (sm.cum[M] < L) {
     let lo = h, hi = Math.max(1, L);
@@ -2913,6 +3374,13 @@ export function boundsUpto(layout: ChartLayout, upto?: number, pad = 0.6): Bound
   if (layout.ring) growPt(b, 0, 0, layout.ring.r + 0.3);
   // (a closed 3-D piece: its note above the chart)
   if (layout.closed && Number.isFinite(b.minX)) growPt(b, layout.closed.noteAt.x, layout.closed.noteAt.y - 0.5, 0);
+  // (and the side view of one that closes and widens again, beside it)
+  const pf = layout.closed?.profile;
+  if (pf && Number.isFinite(b.minX)) {
+    const hm = Math.max(...pf.rows.map((q) => q.half));
+    growPt(b, pf.titleAt.x, pf.titleAt.y - 0.4, 0);
+    growPt(b, pf.cx + hm + 2.2, pf.rows[pf.rows.length - 1].y + pf.h, 0);
+  }
   if (!Number.isFinite(b.minX)) return { ...layout.bounds };
   return { minX: b.minX - pad, minY: b.minY - pad, maxX: b.maxX + pad, maxY: b.maxY + pad };
 }

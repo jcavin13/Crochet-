@@ -15,7 +15,7 @@ import { designerKeys, coverageOf } from '../src/core/mine/coverage';
 import { reconstruct, compareReconstruction } from '../src/core/mine/reconstruct';
 import { buildCatalogue } from '../src/core/mine/catalogue';
 import { FAMILY_WORDS } from '../src/core/mine/names';
-import { MOTIFS, VINTAGE_ORDER } from '../src/core/generate/motifs';
+import { CATALOGUE_ORDER, MOTIFS, VINTAGE_ORDER } from '../src/core/generate/motifs';
 import { paramSetById, paramsFile } from '../src/core/params/index';
 import { simConfig } from '../src/core/params/index';
 
@@ -122,7 +122,7 @@ L.push('', 'Multi-round techniques: runs of techniques that recur (vintage piece
 L.push('## New designer layers', '',
   'Each is a motif rule with an interface, free parameters and flatness-aware candidates (`app/src/core/generate/vintage/layers.ts`); multi-round layers emit several rounds. `vintage.test.ts` checks that with the vintage numbers each reproduces its source rounds\' signatures exactly, and that on auto it compiles and solves flat at 5, 6, 8 and 12 repeats.', '',
   '| layer | rounds | credit | technique(s) it makes |', '|---|---:|---|---|');
-for (const id of VINTAGE_ORDER) {
+for (const id of [...VINTAGE_ORDER, ...CATALOGUE_ORDER]) {
   const m = MOTIFS[id];
   const made = cat.techniques.filter((t) => t.coverage.layers.includes(id) && t.vintageCount).map((t) => t.name);
   L.push(`| ${m.label} | ${m.span ? `${m.span({})}+` : 1} | ${m.credit!.book}, ${m.credit!.year}, ${m.credit!.piece}, ${m.credit!.rounds} | ${made.join('; ') || '—'} |`);

@@ -96,6 +96,33 @@ def tch_space(g: Graph, chains: list) -> bool:
     return bool(chains) and all(g.nodes[c].get("role") == "tch" for c in chains)
 
 
+def closed_loops(g: Graph) -> dict[int, dict]:
+    """Chain loops closed on their own course (notation 3.13 N1; flatness/midring.ts closedLoops): a
+    chain space whose next node is a slip stitch of its round into a node of that round made before
+    its first chain. Per space: {space, foot, cover} -- cover the closing slip stitch and the nodes after
+    it up to the last of the round worked into the loop."""
+    out: dict[int, dict] = {}
+    for s in g.spaces:
+        if s["kind"] != "chsp" or not s["chains"]:
+            continue
+        z = s["chains"][-1] + 1
+        if z >= len(g.nodes):
+            continue
+        nz = g.nodes[z]
+        if nz["type"] != "slst" or nz["round"] != s["round"] or len(nz["into"]) != 1:
+            continue
+        a = nz["into"][0]
+        if "node" not in a or a.get("part") or a["node"] >= s["chains"][0] or g.nodes[a["node"]]["round"] != s["round"]:
+            continue
+        rd = g.rounds[s["round"]]
+        last = z
+        for i in range(z + 1, min(rd["last"], len(g.nodes) - 1) + 1):
+            if any("space" in x and x["space"] == s["id"] for x in g.nodes[i]["into"]):
+                last = i
+        out[s["id"]] = {"space": s["id"], "foot": a["node"], "cover": list(range(z, last + 1))}
+    return out
+
+
 def resolve_anchor_particles(g: Graph, space_particle: dict[int, int], seam: dict[int, int] | None = None) -> list[list[int]]:
     """Per node: distinct anchor particles (physics.md 'Anchor -> particle'), in leg order. N7: the
     seam slip stitch of an arm space (`seam`) takes no share and attaches where the first other
@@ -109,6 +136,9 @@ def resolve_anchor_particles(g: Graph, space_particle: dict[int, int], seam: dic
         order_in_space[s["id"]] = {nid: idx + 1 for idx, nid in enumerate(mem)}
     # N23: only in a C2C piece (the chart's rule) is a turning-chain space a tile, entered from its top
     tiles = any(sp["kind"] != "ring" and tch_space(g, sp["chains"]) for sp in g.spaces) and c2c_tiles(g) is not None
+    # a loop closed back on its own course and covered there (notation 3.13 N1) is covered from the
+    # slip stitch that closes it, at its last chain: its members spread from there back to its first
+    covered = {sid for sid, lp in closed_loops(g).items() if len(lp["cover"]) > 1}
     out: list[list[int]] = []
     for nd in g.nodes:
         ps: list[int] = []
@@ -133,7 +163,7 @@ def resolve_anchor_particles(g: Graph, space_particle: dict[int, int], seam: dic
                     q = min(max(q, 1), n)
                     # N23: a C2C tile's space is its turning chain, entered from its top (the counting
                     # chain, where the row arrives): its members spread from there down to its base
-                    p = chains[n - q] if tiles and tch_space(g, chains) else chains[q - 1]
+                    p = chains[n - q] if (tiles and tch_space(g, chains)) or s in covered else chains[q - 1]
             if p not in ps:
                 ps.append(p)
             # N19: a leg into the gap between two stitches (notation.md 3.13 `between`) hangs on both
@@ -384,6 +414,26 @@ FAN_ON_LOOP = 3
 FAN_SECTOR_MIN = 5
 
 
+KNOT_LENGTH = 9.0
+
+
+def knot_length(nd: dict) -> float:
+    """A knot stitch's drawn-out loop (mm), KNOT_LENGTH when unstated (notation 3.15)."""
+    v = nd.get("length")
+    return float(v) if v and v > 0 else KNOT_LENGTH
+
+
+def roll_height(params, nd: dict) -> float:
+    """A roll stitch of N wraps: an hdc's height at <= 2 (or unstated), a treble's at 8, linear between."""
+    hdc, tr = params.height("hdc"), params.height("tr")
+    return max(hdc, hdc + ((nd.get("wraps") or 2) - 2) / 6 * (tr - hdc))
+
+
+def padding_bulk(params, wraps) -> float:
+    """The thickness of a padding ring's bundle: a third of a sc's width per yarn, sqrt(N) across (10 unstated)."""
+    return params.width("sc") / 3 * math.sqrt(max(1, wraps or 10))
+
+
 def build_network(pattern: dict, params: StitchParams | None = None, config: dict | None = None,
                   variant: str = DEFAULT_VARIANT) -> Network:
     assert variant in VARIANTS, variant
@@ -402,6 +452,17 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
     w = np.array([params.width(e if variant == "metric" else t) for t, e in zip(types, eff)])
     w_eff = np.array([params.width(t) for t in eff])          # width of the stitch it counts as
     h = np.array([params.height(t) for t in eff])
+    # notation 3.15: a drop-loop join adds no height or loop; a knot stitch is a loop drawn out
+    # `length` mm (KNOT_LENGTH); a roll stitch grows with its wraps (flatness/stitch315.ts)
+    knot = np.zeros(len(g.nodes), dtype=bool)
+    for i, nd in enumerate(g.nodes):
+        if nd.get("tag") == "drop":
+            h[i] = w[i] = w_eff[i] = 0.0
+        elif nd.get("tag") == "knot":
+            w[i] = w_eff[i] = knot_length(nd)
+            knot[i] = True
+        elif nd.get("tag") == "roll":
+            h[i] = roll_height(params, nd)
     s_course = np.array([params.stiffness(t) for t in types])
     s_wale = np.array([params.stiffness(t) for t in eff])
 
@@ -469,6 +530,8 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
         if m:
             wb = float(np.mean(w_eff[members]))
             ring_len[p] = m * wb / (2 * math.pi)
+    # a padding ring (3.15): the stitches stand on the wound bundle, half its thickness out
+    pad_of = {p: 0.5 * padding_bulk(params, g.spaces[s].get("wraps")) for s, p in space_particle.items() if g.spaces[s].get("padding")}
 
     def Lc(a: int, b: int) -> float:
         return 0.5 * (w[a] + w[b])
@@ -620,7 +683,7 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
             if i in tile_post:
                 L = h[i]   # N23: a tile's post stands on its base
             elif p in virtual_space:
-                L = max(h[i], ring_len.get(p, 0.0))
+                L = max(h[i] + pad_of.get(p, 0.0), ring_len.get(p, 0.0))
             elif leaf_leg(i, p):
                 L = h[i]   # N17: it stands on the chain / the stitch
             elif (metric and p < n and loop_of[p] >= 0 and g.counts_as_stitch(i)
@@ -653,6 +716,8 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
                 continue
             if a >= n or (metric and chsp_chain[a]):
                 continue  # a stitch worked into a slack loop does not shear against it (N4)
+            if metric and g.nodes[a]["type"] == "picot":
+                continue  # nor against a picot's neighbours: it sits on the picot's tip (2026-12-09)
             for nb in (a - 1, a + 1):
                 if 0 <= nb < n and prounds[nb] == prounds[a] and nb != i and not (metric and (tch_chain[nb] or chsp_chain[nb])):
                     if packed_leg(i, a):
@@ -817,6 +882,67 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
             if lo + 2 < n and lo in tile_col and tile_col.get(lo + 1) == tile_col[lo] and tile_col.get(lo + 2) == tile_col[lo]:
                 gen[idx] = (a, b, L, kc * min(s_course[lo], s_course[lo + 1], s_course[lo + 2]), t)
 
+    # N28 (round 9): a loop filled along its chain (FAN_ON_LOOP or more stitches, no more than its chains,
+    # so no fan opens, N18) whose stitches are wider than its chains: they are pushed together on it, as
+    # the flatness rule reads such a round. Course springs and bends between consecutive stitches of the
+    # loop take the room along the chain (packing room / Ct, below).
+    if metric:
+        fill_of = np.full(n, -1, dtype=np.int64)
+        fill_f: dict[int, float] = {}
+        # the perimeter of each loop round at rest: its stitches and its loops' chains
+        perim: dict[int, float] = {}
+
+        def perim_of(r: int) -> float:
+            if r not in perim:
+                C = 0.0
+                for i in range(n):
+                    if g.nodes[i]["round"] == r and g.counts_as_stitch(i):
+                        C += float(w[i])
+                for s2 in g.spaces:
+                    if s2["kind"] == "chsp" and s2["round"] == r:
+                        for c in s2["chains"]:
+                            C += float(w[c])
+                perim[r] = C
+            return perim[r]
+
+        for k, sp in enumerate(g.spaces):
+            if sp["kind"] != "chsp" or not sp["chains"] or g.rounds[sp["round"]]["kind"] == "row":
+                continue
+            M = [i for i in range(n) if g.counts_as_stitch(i)
+                 and any("space" in a and a["space"] == k for a in g.nodes[i]["into"])]
+            if len(M) < FAN_ON_LOOP or len(M) > len(sp["chains"]) or any(fill_of[i] != -1 or i in standing for i in M):
+                continue
+            # (a round the outline lays out -- a polygon side, a border -- keeps its layout's lengths, N8-N10)
+            if outline is not None and outline.round_kind[g.nodes[M[0]]["round"]]:
+                continue
+            # the feet lie on the chain; the tops stand a stitch height out from the loop, on a circle
+            # that much wider (the loop round's perimeter C at rest, radius C / 2pi): the course along
+            # the tops has room Cb (1 + 2 pi h / C). Only a fill wider than that packs.
+            Ct = 0.0
+            hm = 0.0
+            for i in M:
+                Ct += float(w_eff[i])
+                hm += float(h[i]) / len(M)
+            Cb = 0.0
+            for c in sp["chains"]:
+                Cb += float(w[c])
+            C = perim_of(sp["round"])
+            room = Cb * (1 + ((2 * math.pi * hm) / C if C > 0 else 0))
+            if not Ct > room:
+                continue
+            for i in M:
+                fill_of[i] = k
+            fill_f[k] = room / Ct
+        if fill_f:
+            for idx, (a, b, L, k, t) in enumerate(gen):
+                if t not in (COURSE, BEND_COURSE):
+                    continue
+                lo, hi = min(a, b), max(a, b)
+                if hi >= n or fill_of[lo] < 0:
+                    continue
+                if all(fill_of[v] == fill_of[lo] for v in range(lo + 1, hi + 1)):
+                    gen[idx] = (a, b, L * fill_f[int(fill_of[lo])], k, t)
+
     # N22 (b): a stitch worked alone into a packed fan stitch (its one leg, the only stitch worked there)
     # packs with it, as spec/flatness.md R3 lets a round worked one into each stitch of a packed round
     # pack: course springs and bends between such stitches take the packing of their anchors
@@ -890,6 +1016,51 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
             if (k > 0 and R["first"] > 0 and R["kind"] == "row" and not R.get("turned")
                     and g.rounds[k - 1]["kind"] == "row"):
                 rejoin.add(R["first"])
+    # (2026-12-09) ... and as long as the row below: the new row starts at that row's other end
+    rejoin_len = {}
+    for t in rejoin:
+        R = g.rounds[g.nodes[t]["round"] - 1]
+        rejoin_len[t] = sum(Lc(i - 1, i) for i in range(R["first"] + 1, min(R["last"], n - 1) + 1))
+    # N16 (2026-12-09): a back tier -- consecutive stitches of a round worked into two chain spaces of
+    # the round below with a whole petal between them (FAN_ON_LOOP or more of its stitches, none worked
+    # into by this round) -- carries its yarn behind that petal: tension-only, as long as the petal's top
+    # (only in a layered piece: the round after it, or it, is worked behind -- a rose's tiers)
+    from .embedding import round_layers
+    behind = round_layers(g)[0] if metric and not is_project(g) else []
+    if metric and not is_project(g) and any(behind):
+        def space_of(i):
+            a = g.nodes[i]["into"][0] if g.nodes[i]["into"] else None
+            if a is None:
+                return None
+            if "space" in a:
+                return a["space"] if g.spaces[a["space"]]["kind"] == "chsp" else None
+            sp = next((x for x in g.spaces if x["kind"] == "chsp" and a["node"] in x["chains"]), None)
+            return None if sp is None else sp["id"]
+        counting = [g.counts_as_stitch(i) for i in range(n)]
+        for r, R in enumerate(g.rounds):
+            if r < 1 or R["kind"] != "round" or R["first"] < 0 or not (behind[r] or (r + 1 < len(behind) and behind[r + 1])):
+                continue
+            below = g.rounds[r - 1]
+            used = {a["node"] for i in range(R["first"], min(R["last"], n - 1) + 1) for a in g.nodes[i]["into"] if "node" in a}
+            prev = -1
+            for i in range(R["first"], min(R["last"], n - 1) + 1):
+                if not counting[i]:
+                    continue
+                if prev >= 0 and i == prev + 1:
+                    sa, sb = space_of(prev), space_of(i)
+                    if (sa is not None and sb is not None and sa != sb and g.spaces[sa]["round"] == r - 1
+                            and g.spaces[sb]["round"] == r - 1):
+                        lo, hi = g.spaces[sa]["chains"][-1], g.spaces[sb]["chains"][0]
+                        if lo < hi and lo >= below["first"] and hi <= below["last"]:
+                            ks = [k for k in range(lo + 1, hi) if counting[k]]
+                            if len(ks) >= FAN_ON_LOOP and not any(k in used for k in ks):
+                                rejoin.add(i)
+                                rejoin_len[i] = sum(Lc(k - 1, k) for k in range(lo + 1, hi + 1))
+                prev = i
+    if metric and rejoin:
+        arr = [(a[0], a[1], a[2] + sum(rejoin_len.get(q, 0.0) for q in range(min(a[0], a[1]) + 1, max(a[0], a[1]) + 1)), a[3], a[4])
+               if a[4] in (COURSE, BEND_COURSE) and any(q in rejoin for q in range(min(a[0], a[1]) + 1, max(a[0], a[1]) + 1))
+               else a for a in arr]
 
     def is_slack(a, b, t):
         if not metric or t not in (COURSE, BEND_COURSE):
@@ -904,7 +1075,7 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
         lo, hi = min(a, b), max(a, b)
         if lo in tile_col and all(tile_col.get(q) == tile_col[lo] for q in range(lo + 1, hi + 1)):
             return False   # N23: a tile's turning chain is a post
-        return bool(chsp_chain[lo:hi + 1].any())
+        return bool(chsp_chain[lo:hi + 1].any() or knot[lo:hi + 1].any())
     I = np.array([min(a[0], a[1]) for a in arr], dtype=np.int64)
     J = np.array([max(a[0], a[1]) for a in arr], dtype=np.int64)
     return Network(

@@ -180,7 +180,67 @@ def blocking_config(config: dict | None = None) -> dict:
     b.setdefault("gtol", 1e-5)
     b.setdefault("taut_strain", 0.02)
     b.setdefault("order_stiffness", 10.0)
+    b.setdefault("ring_stiffness", 50.0)
+    b.setdefault("wave_tol", 0.05)
     return b
+
+
+# N29 (round 10): in-plane waves (= blockflat.ts WAVE_WINDOW, WAVE_SOLID, sinuosity, waveRounds)
+WAVE_WINDOW = 16
+WAVE_SOLID = 0.1
+
+
+def sinuosity(ids: list, X: np.ndarray, k: int) -> float:
+    """Windowed sinuosity of the closed polygon through the points `ids`: over every window of k
+    steps, the summed path length over the summed chord."""
+    n = len(ids)
+    seg = [math.hypot(X[ids[(j + 1) % n], 0] - X[ids[j], 0], X[ids[(j + 1) % n], 1] - X[ids[j], 1]) for j in range(n)]
+    run = 0.0
+    for m in range(k):
+        run += seg[m % n]
+    path = chord = 0.0
+    for j in range(n):
+        a, b = ids[j], ids[(j + k) % n]
+        path += run
+        chord += math.hypot(X[b, 0] - X[a, 0], X[b, 1] - X[a, 1])
+        run += seg[(j + k) % n] - seg[j]
+    return path / chord if chord > 0 else math.inf
+
+
+def wave_rounds(net, P: np.ndarray, inc: np.ndarray, skip: set, upto_round: int | None = None,
+                config: dict | None = None) -> list[dict]:
+    """The rounds judged for in-plane waves: closed rounds (not rows, not worked into a ring, not fans
+    on chain loops) of solid fabric (at most WAVE_SOLID of their nodes plain chains) with at least 24
+    drawn stitches, each with its window and its sinuosity in the reference embedding."""
+    from .flatness import analyse
+    g = net.graph
+    out = []
+    # only rounds the count rule calls too full (class ruffle): the measure confirms and sizes what the
+    # count rule predicts (the lab's count rule has the circle rule only: issues F2)
+    fl = analyse(g.pattern, net.params, config)
+    full = {row["round"] for row in fl["rounds"] if row["class"] == "ruffle"}
+    for r, rd in enumerate(g.rounds):
+        if rd["first"] < 0 or rd["kind"] == "row" or r in skip or r not in full:
+            continue
+        if upto_round is not None and r > upto_round:
+            continue
+        ids, n_all, chains = [], 0, 0
+        i = rd["first"]
+        while i <= rd["last"] and i < net.n_nodes:
+            n_all += 1
+            cs = g.counts_as_stitch(i)
+            if g.nodes[i]["type"] == "ch" and not cs:
+                chains += 1
+            if inc[i] and cs:
+                ids.append(i)
+            i += 1
+        if len(ids) < 24 or chains > WAVE_SOLID * n_all:
+            continue
+        k = max(3, int(math.floor(len(ids) / WAVE_WINDOW + 0.5)))
+        ref = sinuosity(ids, P, k)
+        if math.isfinite(ref):
+            out.append({"round": r, "ids": ids, "k": k, "ref": ref})
+    return out
 
 
 def fan_stitches(net) -> set:
@@ -321,8 +381,135 @@ def order_energy(op: dict | None, X: np.ndarray, s: float) -> tuple[float, np.nd
     return E, G
 
 
+# ---- ring contact (N9; blockflat.ts ringPairs / ringEnergy / ringOverlaps) ----------------------
+
+#: a ring pair closer than this fraction of its contact distance is touching (pressed)
+RING_TOUCH = 0.005
+
+
+def mid_ring_covers(g) -> dict[int, list[int]]:
+    """Rings made mid-round (`space.mid`): per ring space, the nodes of its round that cover it -- from
+    the one after its last chain to the last node of the round worked into it (flatness/midring.ts
+    midRingCovers)."""
+    chain_ring = {c: s["id"] for s in g.spaces if s["kind"] == "ring" and s.get("mid") for c in s["chains"]}
+    any_ring_chain = {c for s in g.spaces if s["kind"] == "ring" for c in s["chains"]}
+
+    def into_mid(nd) -> int | None:
+        for a in nd["into"]:
+            if "space" in a:
+                sp = g.spaces[a["space"]]
+                if sp["kind"] == "ring" and sp.get("mid") and sp["chains"]:
+                    return sp["id"]
+            elif not a.get("part") and a["node"] in chain_ring:
+                return chain_ring[a["node"]]
+        return None
+    out = {}
+    for s in g.spaces:
+        if s["kind"] != "ring" or not s.get("mid") or not s["chains"]:
+            continue
+        rd = g.rounds[s["round"]]
+        end = s["chains"][-1]
+        last = -1
+        i = end + 1
+        while i <= rd["last"] and i < g.n:
+            if i in any_ring_chain or g.nodes[i]["round"] != s["round"]:
+                break
+            if into_mid(g.nodes[i]) == s["id"]:
+                last = i
+            i += 1
+        out[s["id"]] = list(range(end + 1, last + 1))
+    return out
+
+
+def ring_pairs(net, inc: np.ndarray, k_ring: float) -> dict | None:
+    """Neighbouring rings made mid-round (consecutive by first chain in one round; the last and the
+    first of a closed round of three or more too). Each ring: its chains and cover particles, diameter
+    D = (R+2)/pi times the mean width of its counting cover stitches (sc when none)."""
+    g = net.graph
+    if getattr(net, "project", None) is not None or not k_ring > 0:
+        return None
+    covers = mid_ring_covers(g)
+    sc_w = float(net.params.width("sc"))
+    rings = [s for s in g.spaces if s["kind"] == "ring" and s.get("mid") and s["chains"]
+             and all(c < net.n_nodes and inc[c] for c in s["chains"])]
+    rings.sort(key=lambda s: s["chains"][0])
+    members, start, rd, D = [], [0], [], []
+    for s in rings:
+        cov = [i for i in covers.get(s["id"], []) if i < net.n_nodes and inc[i]]
+        ws = [float(net.width[i]) for i in cov if g.counts_as_stitch(i)]
+        w = sum(ws) / len(ws) if ws else sc_w
+        members += list(s["chains"]) + cov
+        start.append(len(members))
+        rd.append(s["round"])
+        D.append((len(s["chains"]) + 2) / math.pi * w)
+    A, B, K = [], [], []
+    by_round: dict[int, list[int]] = {}
+    for k, r in enumerate(rd):
+        by_round.setdefault(r, []).append(k)
+    for r, ks in by_round.items():
+        if len(ks) < 2:
+            continue
+        closed = g.rounds[r]["kind"] == "round" and len(ks) >= 3
+        for q in range(len(ks)):
+            if q + 1 == len(ks) and not closed:
+                break
+            i, j = ks[q], ks[(q + 1) % len(ks)]
+            A.append(i)
+            B.append(j)
+            K.append(k_ring / (0.5 * (D[i] + D[j])))
+    if not A:
+        return None
+    return {"members": np.array(members, np.int64), "start": np.array(start, np.int64), "round": np.array(rd, np.int64),
+            "D": np.array(D, float), "a": np.array(A, np.int64), "b": np.array(B, np.int64), "k": np.array(K, float)}
+
+
+def _ring_centres(rp: dict, X: np.ndarray) -> np.ndarray:
+    st = rp["start"]
+    return np.array([X[rp["members"][st[r]:st[r + 1]]].mean(axis=0) for r in range(len(st) - 1)])
+
+
+def ring_energy(rp: dict | None, X: np.ndarray) -> tuple[float, np.ndarray]:
+    """Contact energy of `ring_pairs` over X [N, 2] and its gradient: 1/2 k (dmin - d)^2 for a pair of
+    ring centres closer than dmin = (Di + Dj)/2, the gradient shared equally among each ring's particles."""
+    G = np.zeros_like(X)
+    if rp is None:
+        return 0.0, G
+    C = _ring_centres(rp, X)
+    st, mem = rp["start"], rp["members"]
+    E = 0.0
+    for k in range(len(rp["a"])):
+        i, j = int(rp["a"][k]), int(rp["b"][k])
+        dmin = 0.5 * (rp["D"][i] + rp["D"][j])
+        dx, dy = C[j, 0] - C[i, 0], C[j, 1] - C[i, 1]
+        d = math.sqrt(dx * dx + dy * dy)
+        if not d < dmin:
+            continue
+        gap = dmin - d
+        E += 0.5 * rp["k"][k] * gap * gap
+        if d < 1e-12:
+            dx, dy, d = 1.0, 0.0, 1.0
+        f = np.array([-rp["k"][k] * gap * dx / d, -rp["k"][k] * gap * dy / d])
+        for r, sg in ((j, 1.0), (i, -1.0)):
+            idx = mem[st[r]:st[r + 1]]
+            np.add.at(G, idx, sg * f / len(idx))
+    return E, G
+
+
+def ring_overlaps(rp: dict | None, X: np.ndarray) -> list[float]:
+    """Per pair of `ring_pairs`: how far the rings overlap at X, as a fraction of (Di + Dj)/2."""
+    if rp is None:
+        return []
+    C = _ring_centres(rp, X)
+    out = []
+    for k in range(len(rp["a"])):
+        i, j = int(rp["a"][k]), int(rp["b"][k])
+        dmin = 0.5 * (rp["D"][i] + rp["D"][j])
+        out.append(max(0.0, dmin - math.hypot(C[j, 0] - C[i, 0], C[j, 1] - C[i, 1])) / dmin)
+    return out
+
+
 def pin_pull(net, Y: np.ndarray, inc: np.ndarray, nodes: list, T: np.ndarray, c: np.ndarray,
-             order=None, s: float = 1.0) -> float:
+             order=None, s: float = 1.0, rings=None) -> float:
     """Mean outward pull of the pins (physics.md §7.3): dE/ds = sum over pins of dE/dx_pin . (T - c),
     divided by the sum of the pins' distances |T - c| from the centre."""
     if not nodes:
@@ -336,6 +523,8 @@ def pin_pull(net, Y: np.ndarray, inc: np.ndarray, nodes: list, T: np.ndarray, c:
     g = g.reshape(N, 3)
     if order is not None:
         g[:, :2] += order_energy(order, Z[:, :2], s)[1]
+    if rings is not None:
+        g[:, :2] += ring_energy(rings, Z[:, :2])[1]
     arm = T - c
     dEds = float(np.sum(g[nodes, 0] * arm[:, 0] + g[nodes, 1] * arm[:, 1]))
     tot = float(np.sum(np.hypot(arm[:, 0], arm[:, 1])))
@@ -343,7 +532,7 @@ def pin_pull(net, Y: np.ndarray, inc: np.ndarray, nodes: list, T: np.ndarray, c:
 
 
 def solve_pinned(net, X0: np.ndarray, inc: np.ndarray, pinned: np.ndarray, gtol: float, maxiter: int = 20000,
-                 order=None, s: float = 1.0):
+                 order=None, s: float = 1.0, rings=None):
     """In-plane relaxation (2 dof per particle) of the included particles with the pinned ones fixed:
     L-BFGS on the spring energy (tension-only springs as in the free solve)."""
     N = net.n_particles
@@ -364,6 +553,10 @@ def solve_pinned(net, X0: np.ndarray, inc: np.ndarray, pinned: np.ndarray, gtol:
             Eo, Go = order_energy(order, Q, s)
             E += Eo
             g[:, :2] += Go
+        if rings is not None:
+            Er, Gr = ring_energy(rings, Q)
+            E += Er
+            g[:, :2] += Gr
         return E, g[free, :2].ravel()
     r = minimize(fun, P[free].ravel(), jac=True, method="L-BFGS-B",
                  options={"maxiter": maxiter, "maxcor": 20, "gtol": gtol, "ftol": 1e-15, "maxfun": 2 * maxiter})
@@ -543,21 +736,39 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
     # fan contact (physics.md §7.3): consecutive fan stitch tops keep their angular order
     k_course = float(load_sim_config()["k_course"] if config is None else config["k_course"])
     order = order_pairs(net, emb, inc, k_course * bc["order_stiffness"])
+    # ring contact (N9): neighbouring rings made mid-round do not pass through each other
+    rings = ring_pairs(net, inc, k_course * bc["ring_stiffness"])
+    # N29 (round 10): in-plane waves -- a round with more stitches than the room the pins give it waves
+    # in the plane, its springs at rest: its windowed sinuosity against the reference's, less what its
+    # own course stretch accounts for (a round pinned taut into points)
+    wave_sets = wave_rounds(net, Z, inc, skip_c, upto_round, config)
+
+    def wave_of(Y, rs) -> tuple[float, int]:
+        w, wr = 0.0, -1
+        for ws in wave_sets:
+            v = rs.get(ws["round"])
+            course = v["course"] if v is not None else None
+            if course is None:
+                continue
+            x = sinuosity(ws["ids"], Y, ws["k"]) / ws["ref"] / (1 + max(0.0, course)) - 1
+            if x > w:
+                w, wr = x, ws["round"]
+        return w, wr
 
     def solve(s: float, start: np.ndarray | None, s_start: float):
         X0 = c + (Z - c) * s if start is None else c + (start - c) * (s / s_start)
         X0[nodes] = c + (T - c) * s
-        Y, E, ok, it = solve_pinned(net, X0, inc, pinned, bc["gtol"], order=order, s=s)
+        Y, E, ok, it = solve_pinned(net, X0, inc, pinned, bc["gtol"], order=order, s=s, rings=rings)
         rs = round_strains(net, Y, inc)
         judged = {r: v for r, v in rs.items() if r not in skip}
         judged_c = {r: v for r, v in rs.items() if r not in skip_c}
         rec = {"s": s, "Y": Y, "E": E, "converged": ok, "iters": it, "rounds": rs,
                "compression": _compression(judged_c), "stretch": _stretch(judged),
-               "pull": pin_pull(net, Y, inc, nodes, T, c, order, s)}
+               "pull": pin_pull(net, Y, inc, nodes, T, c, order, s, rings), "wave": wave_of(Y, rs)}
         solves.append(rec)
         return rec
 
-    tol = bc["compression_tol"]
+    tol, w_tol = bc["compression_tol"], bc["wave_tol"]
     # the floor of the pin-out size: s_min of the pinned round's flat size by the count rule (v0.4.1
     # fit.rho), never above s_min of its drawn size (physics.md §7.3)
     from .embedding import pin_round
@@ -614,6 +825,7 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
     folds = {r: c_ for r, c_ in cross.items() if c_[1] and c_[0] / c_[1] > bc["fold_tol"] and r not in skip}
     lab = lambda r: g.rounds[r]["label"] if r >= 0 else "The piece"  # noqa: E731
     needed, need_round = 0.0, -1
+    nat_w = natural["wave"]
     if best is None:
         comp, wr = shown["compression"]
         verdict, reason = "will not block flat", "ruffle"
@@ -631,10 +843,57 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
         pressed = comp > tol and comp > needed
         if pressed:
             needed, need_round = comp, cr
-        if folds:
+        # ring contact (N9): rings that still overlap, or that hold the piece out beyond what a
+        # blocker can pin, are crowded -- they stand up out of the plane: a ruffle
+        ov = ring_overlaps(rings, shown["Y"])
+        ring_max: dict[int, float] = {}
+        touch: dict[int, list[int]] = {}
+        for k, o in enumerate(ov):
+            r = int(rings["round"][rings["a"][k]])
+            ring_max[r] = max(ring_max.get(r, 0.0), o)
+            t = touch.setdefault(r, [0, 0])
+            t[0] += 1 if o > RING_TOUCH else 0
+            t[1] += 1
+        ring_r, ring_o = -1, 0.0
+        for r, o in ring_max.items():
+            if o > ring_o:
+                ring_o, ring_r = o, r
+        press_r = -1
+        for r, (nt, m) in touch.items():
+            if 2 * nt >= m and (press_r < 0 or ring_max.get(r, 0.0) > ring_max.get(press_r, 0.0)):
+                press_r = r
+        overlap = ring_o > bc["fold_tol"]
+        crowded = needed > bc["t1"] and press_r >= 0
+        if overlap or crowded:
+            r = ring_r if overlap else press_r
+            verdict = "will not block flat" if overlap or needed > bc["t2"] else "firm pinning"
+            reason = "rings"
+            if overlap:
+                message = (f"{lab(r)}: its rings are crowded — neighbouring rings overlap by {round(ring_o * 100)} % "
+                           "even when pinned out: they stand up, it would ruffle.")
+            elif verdict == "will not block flat":
+                message = (f"{lab(r)}: its rings are crowded — side by side they push the piece out "
+                           f"{round(needed * 100)} %: they stand up, it would ruffle.")
+            else:
+                message = (f"Blocks flat with firm pinning: {lab(r)}'s rings are crowded — side by side they push "
+                           f"the piece out {round(needed * 100)} %.")
+        elif folds:
             fr = max(folds, key=lambda r: (folds[r][0] / folds[r][1], -r))
             verdict, reason = "will not block flat", "folds"
             message = f"{lab(fr)} folds over itself even when pinned out: it would ruffle."
+        elif shown["wave"][0] > w_tol and shown["wave"][0] > needed and needed <= bc["t2"]:
+            # N29: a round waving in the plane has more stitches than its room; pinned, its fullness is
+            # pressed out: firm pinning beyond t1, never on its own a ruffle
+            wv, wvr = shown["wave"]
+            needed, need_round = wv, wvr
+            if wv > bc["t1"]:
+                verdict, reason = "firm pinning", "full"
+                message = (f"Blocks flat with firm pinning: {lab(wvr)} waves in the plane — its outline {_js_round(wv * 100)} % "
+                           "longer than its shape: it has more stitches than its room, pressed out by the pins.")
+            else:
+                verdict, reason = "blocks flat", ""
+                message = (f"Blocks flat. ({lab(wvr)} waves a little in the plane: its outline {_js_round(wv * 100)} % "
+                           "longer than its shape.)")
         elif pressed and needed > bc["t1"]:
             verdict, reason = "firm pinning", "full"
             message = (f"Blocks flat with firm pinning: {lab(need_round)} is {round(needed * 100)} % too full — "
@@ -663,6 +922,8 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
         "solves": [(r["s"], r["compression"][0], r["stretch"][0], r["iters"], r["converged"]) for r in solves],
         "converged": shown["converged"], "seconds": time.perf_counter() - t0,
         "crossings": cross, "needed": needed, "needed_round": need_round, "natural": natural["s"],
+        "wave": shown["wave"][0], "wave_round": shown["wave"][1],
+        "natural_wave": nat_w[0], "natural_wave_round": nat_w[1],
     }
 
 

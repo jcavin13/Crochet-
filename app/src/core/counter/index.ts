@@ -5,7 +5,7 @@
  *   stepAt(list, nodeIndex), positionOf(list, graph, nodeIndex), positionText(step)
  *   roundExpectation(graph, r, terms)  → "You should have 32 dc and 16 ch-2 spaces"
  *   roundRepeats(graph, r)             → periodicity of a round ("repeat 5 of 16")
- *   progress reducers: newProgress, next, prev, jumpToRound, jumpToNode, setGranularity, reset,
+ *   progress reducers (v2: colour steps, issue M13; migrateProgress reads v1): newProgress, next, prev, jumpToRound, jumpToNode, setGranularity, reset,
  *                      undo, setNote, reconcile (pattern edited since saved), pace
  *   tally reducers for the pattern-free "+1" counters
  */
@@ -18,7 +18,7 @@ export { roundRepeats, findPeriod } from './repeats';
 export type { RepeatPos, RoundRepeats } from './repeats';
 export {
   newProgress, moveTo, next, prev, jumpToRound, jumpToNode, setGranularity, reset, undo, setNote,
-  reconcile, pace, hashText, patternHash, HISTORY_LIMIT, jumpToPiece, pieceProgress,
+  reconcile, pace, hashText, patternHash, HISTORY_LIMIT, jumpToPiece, pieceProgress, colorStepAt, migrateProgress, stepIdOf,
 } from './progress';
 export type { CounterProgress, RoundTime, Reconciled, Pace } from './progress';
 export { printItem, printRound, nodeText, graphStepText } from './text';

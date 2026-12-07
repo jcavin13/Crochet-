@@ -1,0 +1,13 @@
+title: Ring-row edging (rows after a row of rings made mid-row)
+terms: US
+yarn: thread-10
+hook: 1.5mm
+params: thread-10_1.5mm
+source: written for the notation (notation.md 3.4, stitches covering a ring made mid-row), 2026
+license: CC0-1.0
+notes: Row 2 makes two rings on its course and covers each with 10 sc. Row 3 works the 13 stitches of the row's line and joins a chain loop to the 5th stitch round each ring explicitly ("5th st of next ring"); a plain "sc in each st across" after Row 2 would pass over the 20 covering stitches, as a crocheter reads it (app/src/core/notation/n9.test.ts).
+notation: 2
+Row 1: ch 14, sc in 2nd ch from hook, sc in each ch across. (13)
+Row 2: ch 1, sc in next 4 sts, ch 6, join to form ring, 10 sc in ring just made, sc in next 5 sts, ch 6, join to form ring, 10 sc in ring just made, sc in next 4 sts. (33)
+Row 3: ch 1, sc in next 4 sts, ch 3, sl st in 5th st of next ring, ch 3, sc in next 5 sts, ch 3, sl st in 5th st of next ring, ch 3, sc in next 4 sts. (13 sc, 4 ch-3 sps)
+Row 4: ch 1, sc in each st across. (13)

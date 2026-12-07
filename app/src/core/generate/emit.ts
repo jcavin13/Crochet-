@@ -118,7 +118,7 @@ export function sectorEntries(ops: Op[]): Entry[] {
  */
 export function isSpecialOp(o: Op): boolean {
   if (o.k === 'other' || o.k === 'skipOther' || o.k === 'skipPicot') return true;
-  if (o.k === 'slip') return o.lp !== undefined || o.chain !== undefined;
+  if (o.k === 'slip') return o.lp !== undefined || o.chain !== undefined || o.between === true;
   if ((o.k === 'skipSt' || o.k === 'skipSp') && o.rnd !== undefined) return true;
   if (o.k === 'into') {
     const p = o.place;
@@ -180,11 +180,12 @@ class Writer {
       case 'ch': return `ch ${o.n}`;
       case 'picot': return o.n === 3 ? 'picot' : `ch-${o.n} picot`;
       case 'skipSt': return o.rnd === undefined ? `${this.sk()} ${o.n} st${o.n === 1 ? '' : 's'}` : `${this.sk()} next ${o.n === 1 ? 'st' : `${o.n} sts`}${roundRef(o.rnd)}`;
-      case 'skipSp': return `${this.sk()} next ch-${o.len} sp${roundRef(o.rnd)}`;
+      case 'skipSp': return (o.n ?? 1) > 1 ? `${this.sk()} next ${o.n} ch-${o.len} sps${roundRef(o.rnd)}` : `${this.sk()} next ch-${o.len} sp${roundRef(o.rnd)}`;
       case 'skipPicot': return `${this.sk()} next ${o.n === 1 ? 'picot' : `${o.n} picots`}${roundRef(o.rnd)}`;
       case 'other': return `${this.hookName(o.s)} in other side of next ${o.count === 1 ? 'ch' : `${o.count} ch`}${roundRef(o.rnd)}`;
       case 'slip':
         if (o.chain) { this.lastKind = 'sp'; return `${this.slst()} in ${ordinal(o.chain.nth)} ch of next ch-${o.chain.len} sp`; }
+        if (o.between) { this.lastKind = 'st'; return `${this.slst()} between next 2 sts`; }
         this.lastKind = 'st'; return `${this.slst()} in ${o.lp ? `${o.lp} of ` : ''}next ${o.count === 1 ? 'st' : `${o.count} sts`}`;
       case 'skipOther': return `${this.sk()} other side of next ${o.n === 1 ? 'ch' : `${o.n} ch`}${roundRef(o.rnd)}`;
       case 'hook': return `${this.hookName(o.s)} in ${ordinal(o.nth)} ch from hook`;
@@ -393,7 +394,7 @@ export function writeRound(opts: {
     while (i < unit.length && (unit[i].k === 'skipSt' || unit[i].k === 'skipSp')) i++;
     if (i > 0 && i < unit.length && unit[i].k === 'into' && (unit[i] as { place: Place }).place.to === 'sp') {
       const lead = unit.splice(0, i);
-      for (const o of lead) if (o.k === 'skipSp') travelSp.push(`${terms === 'UK' ? 'ss' : 'sl st'} in next ch-${o.len} sp`);
+      for (const o of lead) if (o.k === 'skipSp') for (let k = 0; k < (o.n ?? 1); k++) travelSp.push(`${terms === 'UK' ? 'ss' : 'sl st'} in next ch-${o.len} sp`);
       unit.push(...lead);
       moved = lead.length;
     }

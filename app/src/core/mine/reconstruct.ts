@@ -190,6 +190,20 @@ export function reconstruct(pattern: MinedPattern): Reconstruction | null {
       push({ motif: 'centre', params }, 0, 0, exact ? 'exact' : 'approx');
       i++; continue;
     }
+    // ---- wedge star (Priscilla Fig. 80): sc in each loop with a chain corner, the sc wedges growing
+    // by 2 a round (sk 1, sc in the rest, 3 sc in the corner), then traded stitch for loop into mesh
+    const GROW = /^E\[S\*\]@st G\[S\*\]@sp ch$/, TAPER = /^E\[S\*?\]@st ch (G\[S\]@sp ch|\(G\[S\]@sp ch\)\+)$/;
+    if (i > 0 && r.key === 'G[S*]@sp ch' && nx && GROW.test(nx.key)) {
+      let g = 1;
+      while (i + g < rs.length && g < 12 && GROW.test(rs[i + g].key)) g++;
+      let t = 0;
+      while (i + g + t < rs.length && t < 12 && TAPER.test(rs[i + g + t].key)) t++;
+      const g0 = groups(u)[0];
+      const params: RoundParams = { grow: g, taper: t, form: 'spiral', q: g0 ? stitchesIn(g0) : 3, c: L || 3 };
+      if (t) params.ch = chains(rs[i + g].unit)[0]?.n ?? 5;
+      push({ motif: 'wedgestar', params }, i, i + g + t - 1);
+      i += g + t; continue;
+    }
     // ---- deep net: three or more rounds of loops on loops
     if (isLoops(r)) {
       let k = 1;
@@ -344,6 +358,11 @@ function single(r: MinedRound, prev: MinedRound | undefined, n: number, notes: s
   const per: RoundParams = r.repeats % n === 0 && !behind ? { per: r.repeats / n } : {};
   const approx = (spec: RoundSpec, why: string) => { notes.push(`${r.label}: ${r.words} — ${why}.`); return { spec, how: 'approx' as const }; };
   const k = r.key;
+  // shells set in the gaps of a solid round, a slip stitch in the gap between (Priscilla Fig. 67 Rnd 4)
+  if (/^SOLID\[[A-Z]+sl\]/.test(k) && /sl st in next st/.test(r.words) && /\b(7|8|9|1[0-2]) (dc|tr) in next st/.test(r.words) && prev && /^(SOLID|RING|FILL)\[/.test(prev.key) && r.repeats % n === 0) {
+    const size = r.stitches / r.repeats;
+    if (Number.isInteger(size) && size >= 7 && size <= 12) return { spec: { motif: 'gapshells', params: { st: h === 'tr' ? 'tr' : 'dc', size, per: r.repeats / n } }, how: 'exact' };
+  }
   if (/^SOLID\[/.test(k)) {
     const inc = prev && /^(SOLID|RING|FILL)\[/.test(prev.key) ? (r.stitches - prev.stitches) / n : NaN;
     if (k.endsWith('+colour')) notes.push(`${r.label}: worked in two colours; the doily designer has one colour (the Mandala mode has a colour per round).`);
@@ -421,6 +440,11 @@ function single(r: MinedRound, prev: MinedRound | undefined, n: number, notes: s
     const g = groups(u)[0];
     const point = (g?.items.find((x) => x.k === 'ch') as { n: number } | undefined)?.n ?? 5;
     return { spec: { motif: 'pointmesh', params: { point, bar: L || 1, every: groups(u).length } }, how: 'exact' };
+  }
+  // a pair of tall stitches, a chain window, a stitch passed over (Fig. 80 Rnd 28): the pair mesh
+  if (k === 'E[T*]@st ch' && runs(u).length === 1 && runs(u)[0].n === 2 && (h === 'dc' || h === 'tr')) {
+    const sk = runs(u)[0].skip;
+    return { spec: { motif: 'pairmesh', params: { st: h, ch: L, ...(sk === 1 || sk === 2 ? { skip: sk } : {}) } }, how: 'exact' };
   }
   if (/^E\[[ST]\*\]@st ch$/.test(k)) return { spec: { motif: 'wedges', params: { st: h === 'sc' ? 'sc' : 'dc', width: runs(u)[0]?.n ?? 5, ch: L, rounds: 1 } }, how: 'exact' };
   // a shell opened by a chain, `(3 tr, ch 3, 3 tr)` in a space — on its own (the designer's shells

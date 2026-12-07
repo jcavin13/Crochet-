@@ -1,0 +1,13 @@
+# Notation 3.15 example (original design, CC0): a flower whose petal loops are closed with a
+# drop-loop join: the hook comes out of the working loop, goes into the stitch named and draws the
+# dropped loop through it. The round ends the same way.
+title: Drop-loop flower
+terms: US
+yarn: thread-10
+hook: 1.5mm
+source: original (notation.md 3.15 example)
+license: CC0-1.0
+notation: 2
+
+Rnd 1: ch 5, join to form ring, ch 1, 10 sc in ring, join. (10)
+Rnd 2: ch 1, *sc in next st, ch 6, drop loop and pull through last sc, 8 sc in last ch-6 sp, sc in next st* x5, join with drop loop through first st. (50 sc)

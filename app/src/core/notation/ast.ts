@@ -32,7 +32,19 @@ export type StitchSpec =
    * Reverse single crochet / crab stitch (notation.md 3.14). `alias`: written `crab st` / `crab
    * stitch` (printed back that way); otherwise `rsc` / `reverse sc` (UK `rdc` / `reverse dc`).
    */
-  | { kind: 'rsc'; alias?: 'crab st' | 'crab stitch' | 'reverse' };
+  | { kind: 'rsc'; alias?: 'crab st' | 'crab stitch' | 'reverse' }
+  /**
+   * Knot stitch / Solomon's knot (notation.md 3.15): a loop drawn out long and locked by an sc
+   * worked into its back strand, made in the air like a chain (no target). `length`: the drawn-out
+   * loop in mm (`knot st (10 mm)`). `alias`: as written (printed back that way).
+   */
+  | { kind: 'knot'; length?: number; alias?: 'knot stitch' | 'knot' | "solomon's knot" }
+  /**
+   * Roll / bullion stitch (notation.md 3.15): the yarn wound `wraps` times round the hook, then
+   * drawn through all the wraps at once (`15-wrap roll st`, `roll st (15 wraps)`). `alias`: written
+   * `bullion st`; `form`: how the wraps were written.
+   */
+  | { kind: 'roll'; wraps?: number; alias?: 'bullion'; form?: 'prefix' | 'paren' };
 
 /** A unit in a place: what kind of target is meant. */
 export type Unit =
@@ -68,7 +80,9 @@ export type Unit =
    * `in next ring of Rnd 2`, `sc in last ring`, `in 2nd last ring`, `sk next ring`. (`in ring` alone
    * is the Place `ring`: the most recent ring.)
    */
-  | { kind: 'ring' };
+  | { kind: 'ring' }
+  /** A knot stitch of the round worked into (notation.md 3.15): `sc in next knot`, `sk next knot`. */
+  | { kind: 'knot' };
 
 /** A note on the chains skipped at the hook end (see Place `fromHook`). */
 export interface SkippedNote { type?: BaseType; space?: boolean; extraCh?: number }
@@ -138,7 +152,8 @@ export type RoundRef =
 export type PlaceOf = { kind: 'it' } | { kind: 'piece'; name: string; span: Span };
 
 export interface Target {
-  prep: 'in' | 'into' | 'around' | 'on' | 'over' | 'to' | 'between';
+  /** `through`: only after `drop loop` (notation.md 3.15) */
+  prep: 'in' | 'into' | 'around' | 'on' | 'over' | 'to' | 'between' | 'through';
   loop?: LoopModAst;
   place: Place;
   /** explicit joins (spec/project.md 3): the place lies on another piece's side */
@@ -233,6 +248,12 @@ export interface JoinItem {
   kind: 'join';
   /** explicit target, e.g. "join with sl st in top of beg ch" */
   target?: Target;
+  /**
+   * A drop-loop join (notation.md 3.15): the loop is taken off the hook and pulled through the
+   * place (`drop loop through top of last dc`, `join with drop loop`); no new loop is made.
+   * `form`: how it was written (printing).
+   */
+  drop?: 'drop' | 'join';
   span: Span;
 }
 
@@ -244,7 +265,17 @@ export interface JoinItem {
  */
 export interface RingJoinItem { kind: 'ringJoin'; fromHook?: number; span: Span }
 /** mr / magic ring / magic circle */
-export interface RingItem { kind: 'ring'; span: Span }
+/**
+ * mr / magic ring / magic circle. `padding`: a padding ring (notation.md 3.15) — thread wound round
+ * a gauge and covered with stitches (`pr`, `padding ring`, `pr (12 wraps)`); `wraps` when stated.
+ */
+export interface RingItem { kind: 'ring'; padding?: { wraps?: number; word: 'pr' | 'padding ring' }; span: Span }
+/**
+ * `leave rem sts unworked` / `leaving 5 sts unworked` (notation.md 3.15, short rows): the row stops
+ * here; the targets left after the cursor are held, and the row that next arrives at that end
+ * goes on into them. `n`: the number stated (checked). `form`: as written (printing).
+ */
+export interface LeaveItem { kind: 'leave'; n?: number; unit: Unit; form: 'leave' | 'leaving'; span: Span }
 export interface TurnItem { kind: 'turn'; span: Span }
 /**
  * `do not turn` / `don't turn` / `without turning` (notation.md 3.14): the round is worked
@@ -304,6 +335,7 @@ export type Item =
   | OtherSideItem
   | FastenItem
   | ColorItem
+  | LeaveItem
   | GroupItem
   | RepeatItem;
 
@@ -322,6 +354,9 @@ export type CountUnit =
   | { kind: 'cl' }
   | { kind: 'spaces'; chains?: number }
   | { kind: 'group'; group: 'shell' | 'v' }
+  /** `12 knots` (knot stitches), `18 roll sts` (notation.md 3.15) */
+  | { kind: 'tagged'; tag: 'knot' | 'roll' }
+
   | { kind: 'unknown' };
 
 export interface CountAnn {
@@ -417,6 +452,10 @@ export interface SideRefAst {
 export interface JoinClauseAst {
   side: number;
   point?: boolean;
+  /** `at loops` / `at picots` (spec/project.md 4): join only at the side's chain loops, or only at its picots */
+  at?: 'loops' | 'picots';
+  /** `picot a to picot b of P` / `loop a to loop b of P`: `side` / `to.side` are the picot (loop) numbers in the last round's working order */
+  unit?: 'picot' | 'loop';
   sideSpan: Span;
   to: SideRefAst;
   span: Span;
