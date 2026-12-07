@@ -33,7 +33,7 @@ describe('joining at picots', () => {
     const g = r.pattern!.graph;
     expect(validateGraph(g).filter((i) => i.severity === 'error')).toEqual([]);
     const joins = g.nodes.filter((n) => n.joinAt);
-    expect(joins.length).toBe(3);
+    expect(joins.length).toBe(2);
     for (const j of joins) {
       expect(j.type).toBe('slst');
       expect(j.joinAt).toBe('chain');
@@ -48,9 +48,18 @@ describe('joining at picots', () => {
     const last = g.rounds.filter((R) => R.label === 'Rnd 3');
     expect(last.map((R) => g.nodes.filter((n) => n.round === g.rounds.indexOf(R) && n.type === 'picot').length)).toEqual([6, 6, 6]);
     const pj = piecesOf(g)[2].joins!;
-    expect(pj.map((j) => [j.at, j.index, j.toIndex, j.to])).toEqual([['picots', 1, 3, 0], ['picots', 2, 2, 1]]);
+    expect(pj.map((j) => [j.at, j.index, j.toIndex, j.to])).toEqual([['picots', 1, 4, 1]]);
     // circles also record the nearest touch points, for the placement
     expect(pj.every((j) => j.point && j.toPoint)).toBe(true);
+  });
+
+  it('two picots of one flower to two of the next ("and"): two joins, each picot shortened once', () => {
+    const t = HEAD + FLOWER + 'make Flower 1: Flower.\nmake Flower 2: Flower, joining picot 1 to picot 5 of Flower 1 and picot 2 to picot 4 of Flower 1.\n';
+    expect(errors(t)).toEqual([]);
+    const g = compile(t).pattern!.graph;
+    const joins = g.nodes.filter((n) => n.joinAt);
+    expect(joins.map((j) => g.nodes[j.id - 1].chains)).toEqual([2, 2]);
+    expect(piecesOf(g)[1].joins!.map((j) => [j.index, j.toIndex])).toEqual([[1, 5], [2, 4]]);
   });
 
   it('`at picots` joins the picots of a side j-th to j-th and leaves its stitches and corners free', () => {
@@ -110,7 +119,7 @@ describe('joining at picots', () => {
     for (const n of ['project_picot_flowers', 'project_picot_squares']) {
       const text = read(n);
       const out = print(parse(text).ast);
-      expect(out).toMatch(n.endsWith('flowers') ? /joining picot 1 to picot 3 of Flower 1 and picot 2 to picot 2 of Flower 2/ : /joining side 4 to side 2 of Motif 1 at picots/);
+      expect(out).toMatch(n.endsWith('flowers') ? /joining picot 1 to picot 4 of Flower 2/ : /joining side 4 to side 2 of Motif 1 at picots/);
       expect(shape(compile(out).pattern!.graph)).toEqual(shape(compile(text).pattern!.graph));
     }
   });

@@ -9,9 +9,9 @@
   "params": "thread-10_1.5mm",
   "source": "written for the notation (spec/project.md 4, \"joining picot a to picot b\"), 2026",
   "license": "CC0-1.0",
-  "notes": "Flowers joined only where a picot meets a picot, as in Irish and Maltese motif lace: the joined picot is worked \"ch 1, sl st in the neighbour's picot, ch 1, close\" (a ch-3 picot keeps 2 of its chains; the join slip stitch takes the place of its middle chain). Flower 3 joins both earlier flowers."
+  "notes": "Flowers joined only where a picot meets a picot, as in Irish and Maltese motif lace: the joined picot is worked \"ch 1, sl st in the neighbour's picot, ch 1, close\" (a ch-3 picot keeps 2 of its chains; the join slip stitch takes the place of its middle chain). Flower 3 joins Flower 2, so the three make a chain; two picots of one flower to two of the next is written with \"and\" (\"joining picot 1 to picot 5 of Flower 1 and picot 2 to picot 4 of Flower 1\"), which the placement solver, working from touch points, reports as W_JOIN_LOOP."
  },
- "notation": "title: Three flowers joined at picots (join at picots reference)\nterms: US\nyarn: thread-10\nhook: 1.5mm\nparams: thread-10_1.5mm\nsource: written for the notation (spec/project.md 4, \"joining picot a to picot b\"), 2026\nlicense: CC0-1.0\nnotes: Flowers joined only where a picot meets a picot, as in Irish and Maltese motif lace: the joined picot is worked \"ch 1, sl st in the neighbour's picot, ch 1, close\" (a ch-3 picot keeps 2 of its chains; the join slip stitch takes the place of its middle chain). Flower 3 joins both earlier flowers.\nnotation: 2\npiece Flower:\nRnd 1: mr, ch 1, 12 sc in ring, join. (12)\nRnd 2: ch 1, sc in same st, *ch 3, sk next st, sc in next st* x5, ch 3, sk next st, join. (6 sc, 6 ch-3 sps)\nRnd 3: *(sc, hdc, dc, picot, dc, hdc, sc) in next ch-3 sp* x6, join, fasten off. (36, 6 picots)\nmake Flower 1: Flower.\nmake Flower 2: Flower, joining picot 1 to picot 4 of Flower 1.\nmake Flower 3: Flower, joining picot 1 to picot 3 of Flower 1 and picot 2 to picot 2 of Flower 2.\n",
+ "notation": "title: Three flowers joined at picots (join at picots reference)\nterms: US\nyarn: thread-10\nhook: 1.5mm\nparams: thread-10_1.5mm\nsource: written for the notation (spec/project.md 4, \"joining picot a to picot b\"), 2026\nlicense: CC0-1.0\nnotes: Flowers joined only where a picot meets a picot, as in Irish and Maltese motif lace: the joined picot is worked \"ch 1, sl st in the neighbour's picot, ch 1, close\" (a ch-3 picot keeps 2 of its chains; the join slip stitch takes the place of its middle chain). Flower 3 joins Flower 2, so the three make a chain; two picots of one flower to two of the next is written with \"and\" (\"joining picot 1 to picot 5 of Flower 1 and picot 2 to picot 4 of Flower 1\"), which the placement solver, working from touch points, reports as W_JOIN_LOOP.\nnotation: 2\npiece Flower:\nRnd 1: mr, ch 1, 12 sc in ring, join. (12)\nRnd 2: ch 1, sc in same st, *ch 3, sk next st, sc in next st* x5, ch 3, sk next st, join. (6 sc, 6 ch-3 sps)\nRnd 3: *(sc, hdc, dc, picot, dc, hdc, sc) in next ch-3 sp* x6, join, fasten off. (36, 6 picots)\nmake Flower 1: Flower.\nmake Flower 2: Flower, joining picot 1 to picot 4 of Flower 1.\nmake Flower 3: Flower, joining picot 1 to picot 4 of Flower 2.\n",
  "graph": {
   "nodes": [
    {
@@ -3124,7 +3124,7 @@
     "round": 8,
     "into": [
      {
-      "node": 57
+      "node": 148
      }
     ],
     "joinAt": "chain",
@@ -3236,7 +3236,7 @@
     "type": "picot",
     "round": 8,
     "into": [],
-    "chains": 2,
+    "chains": 3,
     "src": {
      "line": 13,
      "col": 23,
@@ -3246,23 +3246,6 @@
    },
    {
     "id": 219,
-    "type": "slst",
-    "round": 8,
-    "into": [
-     {
-      "node": 134
-     }
-    ],
-    "joinAt": "chain",
-    "src": {
-     "line": 16,
-     "col": 67,
-     "endLine": 16,
-     "endCol": 97
-    }
-   },
-   {
-    "id": 220,
     "type": "dc",
     "round": 8,
     "into": [
@@ -3278,7 +3261,7 @@
     }
    },
    {
-    "id": 221,
+    "id": 220,
     "type": "hdc",
     "round": 8,
     "into": [
@@ -3291,6 +3274,22 @@
      "col": 34,
      "endLine": 13,
      "endCol": 37
+    }
+   },
+   {
+    "id": 221,
+    "type": "sc",
+    "round": 8,
+    "into": [
+     {
+      "space": 16
+     }
+    ],
+    "src": {
+     "line": 13,
+     "col": 39,
+     "endLine": 13,
+     "endCol": 41
     }
    },
    {
@@ -3299,22 +3298,6 @@
     "round": 8,
     "into": [
      {
-      "space": 16
-     }
-    ],
-    "src": {
-     "line": 13,
-     "col": 39,
-     "endLine": 13,
-     "endCol": 41
-    }
-   },
-   {
-    "id": 223,
-    "type": "sc",
-    "round": 8,
-    "into": [
-     {
       "space": 17
      }
     ],
@@ -3326,7 +3309,7 @@
     }
    },
    {
-    "id": 224,
+    "id": 223,
     "type": "hdc",
     "round": 8,
     "into": [
@@ -3342,7 +3325,7 @@
     }
    },
    {
-    "id": 225,
+    "id": 224,
     "type": "dc",
     "round": 8,
     "into": [
@@ -3358,7 +3341,7 @@
     }
    },
    {
-    "id": 226,
+    "id": 225,
     "type": "picot",
     "round": 8,
     "into": [],
@@ -3371,7 +3354,7 @@
     }
    },
    {
-    "id": 227,
+    "id": 226,
     "type": "dc",
     "round": 8,
     "into": [
@@ -3387,7 +3370,7 @@
     }
    },
    {
-    "id": 228,
+    "id": 227,
     "type": "hdc",
     "round": 8,
     "into": [
@@ -3400,6 +3383,22 @@
      "col": 34,
      "endLine": 13,
      "endCol": 37
+    }
+   },
+   {
+    "id": 228,
+    "type": "sc",
+    "round": 8,
+    "into": [
+     {
+      "space": 17
+     }
+    ],
+    "src": {
+     "line": 13,
+     "col": 39,
+     "endLine": 13,
+     "endCol": 41
     }
    },
    {
@@ -3408,22 +3407,6 @@
     "round": 8,
     "into": [
      {
-      "space": 17
-     }
-    ],
-    "src": {
-     "line": 13,
-     "col": 39,
-     "endLine": 13,
-     "endCol": 41
-    }
-   },
-   {
-    "id": 230,
-    "type": "sc",
-    "round": 8,
-    "into": [
-     {
       "space": 18
      }
     ],
@@ -3435,7 +3418,7 @@
     }
    },
    {
-    "id": 231,
+    "id": 230,
     "type": "hdc",
     "round": 8,
     "into": [
@@ -3451,7 +3434,7 @@
     }
    },
    {
-    "id": 232,
+    "id": 231,
     "type": "dc",
     "round": 8,
     "into": [
@@ -3467,7 +3450,7 @@
     }
    },
    {
-    "id": 233,
+    "id": 232,
     "type": "picot",
     "round": 8,
     "into": [],
@@ -3480,7 +3463,7 @@
     }
    },
    {
-    "id": 234,
+    "id": 233,
     "type": "dc",
     "round": 8,
     "into": [
@@ -3496,7 +3479,7 @@
     }
    },
    {
-    "id": 235,
+    "id": 234,
     "type": "hdc",
     "round": 8,
     "into": [
@@ -3509,6 +3492,22 @@
      "col": 34,
      "endLine": 13,
      "endCol": 37
+    }
+   },
+   {
+    "id": 235,
+    "type": "sc",
+    "round": 8,
+    "into": [
+     {
+      "space": 18
+     }
+    ],
+    "src": {
+     "line": 13,
+     "col": 39,
+     "endLine": 13,
+     "endCol": 41
     }
    },
    {
@@ -3517,22 +3516,6 @@
     "round": 8,
     "into": [
      {
-      "space": 18
-     }
-    ],
-    "src": {
-     "line": 13,
-     "col": 39,
-     "endLine": 13,
-     "endCol": 41
-    }
-   },
-   {
-    "id": 237,
-    "type": "sc",
-    "round": 8,
-    "into": [
-     {
       "space": 19
      }
     ],
@@ -3544,7 +3527,7 @@
     }
    },
    {
-    "id": 238,
+    "id": 237,
     "type": "hdc",
     "round": 8,
     "into": [
@@ -3560,7 +3543,7 @@
     }
    },
    {
-    "id": 239,
+    "id": 238,
     "type": "dc",
     "round": 8,
     "into": [
@@ -3576,7 +3559,7 @@
     }
    },
    {
-    "id": 240,
+    "id": 239,
     "type": "picot",
     "round": 8,
     "into": [],
@@ -3589,7 +3572,7 @@
     }
    },
    {
-    "id": 241,
+    "id": 240,
     "type": "dc",
     "round": 8,
     "into": [
@@ -3605,7 +3588,7 @@
     }
    },
    {
-    "id": 242,
+    "id": 241,
     "type": "hdc",
     "round": 8,
     "into": [
@@ -3618,6 +3601,22 @@
      "col": 34,
      "endLine": 13,
      "endCol": 37
+    }
+   },
+   {
+    "id": 242,
+    "type": "sc",
+    "round": 8,
+    "into": [
+     {
+      "space": 19
+     }
+    ],
+    "src": {
+     "line": 13,
+     "col": 39,
+     "endLine": 13,
+     "endCol": 41
     }
    },
    {
@@ -3626,22 +3625,6 @@
     "round": 8,
     "into": [
      {
-      "space": 19
-     }
-    ],
-    "src": {
-     "line": 13,
-     "col": 39,
-     "endLine": 13,
-     "endCol": 41
-    }
-   },
-   {
-    "id": 244,
-    "type": "sc",
-    "round": 8,
-    "into": [
-     {
       "space": 20
      }
     ],
@@ -3653,7 +3636,7 @@
     }
    },
    {
-    "id": 245,
+    "id": 244,
     "type": "hdc",
     "round": 8,
     "into": [
@@ -3669,7 +3652,7 @@
     }
    },
    {
-    "id": 246,
+    "id": 245,
     "type": "dc",
     "round": 8,
     "into": [
@@ -3685,7 +3668,7 @@
     }
    },
    {
-    "id": 247,
+    "id": 246,
     "type": "picot",
     "round": 8,
     "into": [],
@@ -3698,7 +3681,7 @@
     }
    },
    {
-    "id": 248,
+    "id": 247,
     "type": "dc",
     "round": 8,
     "into": [
@@ -3714,7 +3697,7 @@
     }
    },
    {
-    "id": 249,
+    "id": 248,
     "type": "hdc",
     "round": 8,
     "into": [
@@ -3730,7 +3713,7 @@
     }
    },
    {
-    "id": 250,
+    "id": 249,
     "type": "sc",
     "round": 8,
     "into": [
@@ -3746,7 +3729,7 @@
     }
    },
    {
-    "id": 251,
+    "id": 250,
     "type": "slst",
     "round": 8,
     "into": [
@@ -4098,7 +4081,7 @@
     "joined": true,
     "turned": false,
     "first": 207,
-    "last": 251,
+    "last": 250,
     "stitchCount": 36,
     "declaredCount": 36,
     "src": {
@@ -4151,20 +4134,8 @@
     "firstRound": 6,
     "lastRound": 8,
     "firstNode": 167,
-    "lastNode": 251,
+    "lastNode": 250,
     "joins": [
-     {
-      "piece": 2,
-      "side": 1,
-      "to": 0,
-      "toSide": 1,
-      "method": "as you go",
-      "at": "picots",
-      "index": 1,
-      "toIndex": 3,
-      "point": 2,
-      "toPoint": 6
-     },
      {
       "piece": 2,
       "side": 1,
@@ -4172,10 +4143,10 @@
       "toSide": 1,
       "method": "as you go",
       "at": "picots",
-      "index": 2,
-      "toIndex": 2,
-      "point": 4,
-      "toPoint": 4
+      "index": 1,
+      "toIndex": 4,
+      "point": 2,
+      "toPoint": 8
      }
     ]
    }

@@ -135,25 +135,29 @@ describe('alternate-round corners on a declared octagon (the plain-round window)
     const lay = layoutChart(p.graph, paramsFor(p));
     expect(lay.shape).toMatchObject({ kind: 'polygon', n: 8, from: 1 });
   });
-  it('corners in fewer than half the rounds do not bear out the declaration (issue M12)', () => {
-    // the generator-1 granny octagon, the reference before M12: (3 dc, ch 1, 3 dc) corners in Rnd 2
-    // only, Rnds 3-4 plain granny rounds — 1 of 3 polygon rounds (a third passed, half does not)
+  it('corners in too few rounds do not bear out the declaration (the negative example)', () => {
+    // the generator-1 granny octagon, the reference before 2026-12-07: (3 dc, ch 1, 3 dc) corners in
+    // Rnd 2 only, Rnds 3-4 plain granny rounds, here with a plain dc Rnd 5 — 1 of 4 polygon rounds,
+    // below a third and below half (issue M12: without Rnd 5 it is 1 of 3, which a third accepts)
     const text = `title: t\nshape: octagon\nshape-from: Rnd 2\nnotation: 2\n
 Rnd 1: mr, ch 3 (counts as dc), 2 dc in ring, *ch 2, 3 dc in ring* x7, ch 2, join. (24 sts, 8 ch-2 sps)
 Rnd 2: sl st in same st, sl st in next st, sl st in next ch-2 sp, ch 3 (counts as dc), (2 dc, ch 1, 3 dc) in same sp, *(3 dc, ch 1, 3 dc) in next ch-2 sp* x7, join. (48 sts, 8 ch-1 sps)
 Rnd 3: ch 3 (does not count as st), 3 dc in same st, ch 1, sk next 2 sts, *3 dc in next ch-1 sp, ch 1, sk next 3 sts, 3 dc in next st, ch 1, sk next 2 sts* x7, 3 dc in next ch-1 sp, ch 1, sk next 3 sts, join. (48 sts, 16 ch-1 sps)
-Rnd 4: ch 3 (does not count as st), 3 dc in next ch-1 sp, ch 1, *sk next st, dc in next st, (ch 1, 3 dc in next ch-1 sp) x2, ch 1* x7, sk next st, dc in next st, ch 1, 3 dc in next ch-1 sp, ch 1, join, fasten off. (56 sts, 24 ch-1 sps)
+Rnd 4: ch 3 (does not count as st), 3 dc in next ch-1 sp, ch 1, *sk next st, dc in next st, (ch 1, 3 dc in next ch-1 sp) x2, ch 1* x7, sk next st, dc in next st, ch 1, 3 dc in next ch-1 sp, ch 1, join. (56 sts, 24 ch-1 sps)
+Rnd 5: ch 3 (does not count as st), dc in each st around, join. (56)
 `;
     const r = compile(text);
     const p = r.pattern!;
     const g = guidedPolygon(p.graph, 8, { from: 1 });
-    expect([g.found, g.missing, g.info]).toEqual([[1], [2, 3], null]);
+    expect([g.found, g.missing, g.info]).toEqual([[1], [2, 3, 4], null]);
     expect(g.problem).toMatch(/declared octagon but/);
     expect(r.diagnostics.map((d) => d.code)).toContain('W_SHAPE');
     expect(detectPolygon(p.graph)).toBeNull();
     expect(shapeVerdict(p.graph)).toMatchObject({ shape: 'circle', source: 'default' });
-    // judged as a circle instead: still flat
-    expect(analyzeFlatness(p.graph, paramsFor(p)).rounds.every((x) => x.class === 'flat' && x.shape === 'circle')).toBe(true);
+    // judged as a circle instead (Rnds 1-4 flat; the plain Rnd 5 cups as a circle round)
+    const f = analyzeFlatness(p.graph, paramsFor(p)).rounds;
+    expect(f.every((x) => x.shape === 'circle')).toBe(true);
+    expect(f.slice(0, 4).map((x) => x.class)).toEqual(['flat', 'flat', 'flat', 'flat']);
   });
   it('a plain round that lags by one round of corner growth is flat; two in a row cup', () => {
     // dc octagon: corners every other round

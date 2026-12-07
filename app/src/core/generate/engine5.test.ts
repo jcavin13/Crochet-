@@ -183,7 +183,7 @@ describe('wedge star (corpus batch 7, Priscilla Fig. 80)', () => {
     expect(allFlat(r)).toEqual([]);
     // the first round: a wedge in one loop, the others passed under a chain; then 6 points, each
     // corner (sc, ch, sc)
-    expect(own[0].text).toMatch(/\d sc in next ch-\d sp, ch \d+, sk next ch-\d sp/);
+    expect(own[0].text).toMatch(/\d sc in next ch-\d sp, ch \d+, sk next \d ch-\d sps/);
     expect(own[1].text).toMatch(/\(sc, ch \d+, sc\) in next ch-\d+ sp/);
     expect(own[1].text).toMatch(/x5, join/);
   }, 300_000);

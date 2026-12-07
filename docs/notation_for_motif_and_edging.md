@@ -21,9 +21,10 @@ Emit one `make` line per motif:
   `make Flower 3: Flower, joining picot 1 to picot 3 of Flower 1 and picot 2 to picot 2 of Flower 2.`
   - Picots are numbered in the last round's working order, from the start of the round.
   - Each picot takes one join. A loop may take two (a loop meeting two neighbours).
-  - The placement solver puts circles at the touch points nearest the joined picots. If a set of
-    joins cannot close, the compiler says so (`W_JOIN_LOOP`). For three flowers that touch each
-    other, choose picots 60° apart (with 6 picots: neighbouring picots).
+  - The placement solver puts circles at the pair of touch points that brings the two joined
+    picots together. It works from touch points only. As a result, it reports `W_JOIN_LOOP` for a
+    second join between the same two circles, and usually for three flowers joined in a triangle.
+    The stitches are right either way; add `assembly: place …` hints if you need the layout.
 - **The definition is unchanged.** Write the picot as usual (`picot`, `ch-3 picot`). The compiler
   turns a joined ch-3 picot into "ch 1, sl st in the neighbour's picot, ch 1, close", and the
   round keeps its stitch and picot counts.

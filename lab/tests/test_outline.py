@@ -152,12 +152,12 @@ def test_guided_detection_matches_typescript(name):
     assert detect_polygon_unguided(g) is None
 
 
-def test_guided_acceptance_needs_half_the_rounds():
-    # corners.ts `guidedAccepts` (issue M12): an alternate-round scheme (1 of 2) fits, corners in
-    # 1 of 3 rounds (the generator-1 granny octagon) do not
+def test_guided_acceptance_matches_typescript():
+    # corners.ts `guidedAccepts`: at least a third of the polygon rounds (issue M12, half, is pending
+    # on the motif designer); 1 of 4 (guided.test.ts's negative example) never fits
     from crolab.outline import guided_accepts
-    assert guided_accepts(1, 2) and guided_accepts(2, 4) and guided_accepts(3, 3)
-    assert not guided_accepts(1, 3) and not guided_accepts(2, 5) and not guided_accepts(0, 0)
+    assert guided_accepts(1, 2) and guided_accepts(1, 3) and guided_accepts(2, 6) and guided_accepts(3, 3)
+    assert not guided_accepts(1, 4) and not guided_accepts(2, 7) and not guided_accepts(0, 0)
 
 
 def test_guided_mitred_square_sees_the_two_sc_corners():

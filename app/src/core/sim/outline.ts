@@ -891,7 +891,11 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
         prevA = key;
       }
       f = f * (tot < 0 ? -1 : 1);
-      const x0 = npMean(pairs.map(([i, , x]) => x - f * s[i]));
+      // (round 10) each stitch below once, under the middle of what is worked into it: a fan or shell
+      // in one stitch is centred over it, not counted once a stitch (which drifts the rows sideways)
+      const byKey = new Map<number, { x: number; s: number[] }>();
+      for (const [i, key, x] of pairs) { const e = byKey.get(key) ?? { x, s: [] }; e.s.push(s[i]); byKey.set(key, e); }
+      const x0 = npMean([...byKey.values()].map((e) => e.x - f * npMean(e.s)));
       const hb = hbar(r);
       if (viaSpace) ybase = spaceRow(ids, s, f, ybase, hb);
       else {
@@ -1547,6 +1551,12 @@ function mitreRows(g: Graph, out: Outline, r1: number, last: number, rowIds: (r:
   // apex, and a strip turned round a rectangle has at most four (a row of V stitches over a
   // row, `(dc, ch 1, dc) in next st` ×10 under clover rings, is not ten corners)
   if (K < 1 || K > 4 || cols.some((col) => low(col) !== r1 || col.size < 3)) return;
+  // … and the strip grows at them: a corner adds stitches every row (its outer edge longer), at least
+  // one a corner a row from the apex row to the top — columns of V stitches over V stitches with the
+  // stitches either side skipped (`sk next st, (dc, ch 1, dc) in next ch-1 sp, sk next st`, an
+  // insertion) keep their count and are no corners
+  const stitchesOf = (r: number) => rowIds(r).filter((i) => counts(g, i)).length;
+  if (stitchesOf(top) - stitchesOf(r1) < K * (top - r1)) return;
   const X = new Map<number, number[]>();
   for (let r = r1; r <= last; r++) if (cols.every((col) => col.has(r))) X.set(r, cols.map((col) => col.get(r)!));
   const ap = X.get(r1)!;

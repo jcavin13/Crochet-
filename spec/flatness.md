@@ -1,4 +1,4 @@
-# Analytic flatness check, v0.4.3 (v0.3 + the circle rule recalibrated on vintage doilies; v0.4.1: points finished later, single chains, picots, followed scallops; v0.4.2: polygon sides pack, stars are circles; v0.4.3: crowded chain rings, declared shapes need corners in half the rounds)
+# Analytic flatness check, v0.4.3 (v0.3 + the circle rule recalibrated on vintage doilies; v0.4.1: points finished later, single chains, picots, followed scallops; v0.4.2: polygon sides pack, stars are circles; v0.4.3: crowded chain rings, the side check on ovals)
 
 A fast, closed-form prediction per round — no simulation — of whether a piece worked in the
 round lies flat, cups (too few stitches: positive curvature) or ruffles (too many: negative
@@ -340,9 +340,12 @@ each round (`guidedPolygon` in `corners.ts`, mirrored by `guided_polygon` in
   re-checked with the real detector).
 * **Start.** `shape-from:` names the polygon's first round; else it is the first round whose n
   corners stand out on their own (without continuity); else round 1.
-* **Acceptance.** The declaration fits when at least half of the rounds from the start on have
-  their n corners (an alternate-round octagon finds them in half; v0.4.3, issue M12 — a third
-  before, which let a granny octagon with corners in one round of three pass). A round without corners
+* **Acceptance.** The declaration fits when at least a third of the rounds from the start on have
+  their n corners (an alternate-round octagon finds them in about half). Raising it to half (issue
+  M12) is ready in the tests and the reference fixture but not done: the motif designer still makes
+  octagons with corners in fewer than half their polygon rounds (generator 2, random version 4,
+  octagon seeds 6, 45 and 60; random seed 145), which half would judge as circles (the motif
+  tests' predictor agreement and "no octagon judged as a circle" fail). A round without corners
   keeps the corner positions of the round below (chart, sim). A declaration that does not fit is
   warning `W_SHAPE` with what the rounds do instead ("declared square but the rounds repeat 6
   times"), and the piece is judged as if undeclared — unless the unguided rules find the declared

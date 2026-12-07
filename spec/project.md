@@ -262,8 +262,13 @@ chain loops; the stitches between stay free. The join points are then only those
   b-th of P's last round. This is the form for circles (flowers), which have no sides; several are
   combined with `and` (`joining picot 1 to picot 3 of Flower 1 and picot 2 to picot 2 of Flower
   2`). A picot takes one join (`E_SIDE_JOINED_TWICE`); a loop may take two (a corner loop meeting
-  two neighbours). For circles the join also records the touch points nearest the two picots
-  (loops), so the placement solver places them as for `joining point …`.
+  two neighbours). For circles the join also records a touch point on each circle (`point` /
+  `toPoint`), so the placement solver places them as for `joining point …`: of the two points
+  either side of each picot (loop), the pair that brings the two picots together (a picot δ past
+  its point on one circle and δ' on the other meet when δ + δ' = 0). Known limit: the solver works
+  from touch points only, so a second join between the same two circles (two picots of one flower
+  to two of the next) is reported `W_JOIN_LOOP`, and three flowers joined in a triangle seldom
+  close within its tolerance; the stitches are right either way.
 * The explicit form is the same text an `at picots` join compiles through: `ch-2 picot, along side
   2 of Motif 1, sl st in 1st picot of it` (picots are on the facing list `along` walks, in place
   after the target each follows; `next / Nth / last picot of it`). It gives the same stitches.

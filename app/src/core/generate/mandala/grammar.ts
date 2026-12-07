@@ -140,10 +140,15 @@ export function composeVintage(r: Rnd, o: ZoneOptions): { blocks: MandalaRound[]
   const blocks: MandalaRound[][] = [];
   const lace = o.mode === 'doily';
   // a small solid core (P7): one or two rounds
-  blocks.push([Z('hub', { form: choose(r, lace ? ['disc', 'disc', 'picots', 'rosette'] : ['disc', 'disc', 'ringring', 'rosette']) })]);
+  // at 11 repeats and more a round can only grow by whole repeats (11 – 15 stitches at a time) while
+  // an sc round near the centre wants about 6 more: the ring in a ring of beads (an sc ridge on the
+  // centre's count) cannot lie flat there, and the plain round after the hub is worked in dc, whose
+  // rise wants about a repeat more a round
+  const wide = o.n >= 11;
+  blocks.push([Z('hub', { form: choose(r, lace ? ['disc', 'disc', 'picots', 'rosette'] : wide ? ['disc', 'disc', 'disc', 'rosette'] : ['disc', 'disc', 'ringring', 'rosette']) })]);
   // spokes early (P11): rays straight off the core now and then, else a plain sc round
   if (r() < 0.45) blocks.push([Z('rays', { rounds: 2, st: 'dc' }), Z('filler', { st: 'sc' })]);
-  else blocks.push([Z('solid', { st: 'sc' })]);
+  else blocks.push([Z('solid', { st: wide ? 'dc' : 'sc' })]);
   // the body: open rounds each closed by a filling round (P4), dense rounds between (P3); the open
   // runs lengthen outward; one feature tier (P12) in the middle
   const feature = choose(r, lace ? ['wedges', 'petalring', 'wings', 'trellis'] : ['petalring', 'petalring', 'wings', 'trellis']);

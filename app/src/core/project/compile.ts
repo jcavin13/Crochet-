@@ -212,13 +212,27 @@ export function compileProject(ast: PatternAst, opts: CompileOptions = {}): Comp
     return out.sort((a, b) => a.key - b.key);
   };
   const sameEntry = (a: Entry, b: Entry) => a.kind === b.kind && (a.kind === 'space' ? a.space === (b as { space: number }).space : (a as { node: number }).node === (b as { node: number }).node);
-  /** A circle's touch point (1-based) nearest a picot / loop on it. */
-  const touchPoint = (S: PieceSides | undefined, q: { side: number; at: number }): number | undefined => {
-    if (!S || S.shape !== 'circle' || !S.points) return undefined;
-    const m = S.sides[0].entries.length;
-    let best = 0, bd = Infinity;
-    S.points.forEach((p, k) => { const d = Math.min(Math.abs(p - q.at), m - Math.abs(p - q.at)); if (d < bd) { bd = d; best = k; } });
-    return best + 1;
+  /**
+   * Two circles joined at a picot (loop) each: the pair of touch points (1-based) that places the two
+   * picots together. A picot lies δ past its touch point on one circle and δ' on the other; the
+   * circles touch at the points, so the picots meet when δ + δ' = 0 (the two circles run opposite
+   * ways along the shared tangent): of the two points either side of each picot, the pair with the
+   * smallest |δ + δ'|.
+   */
+  const touchPoints = (SX: PieceSides | undefined, qx: { at: number }, SN: PieceSides | undefined, qn: { at: number }): [number, number] | undefined => {
+    if (!SX || !SN || SX.shape !== 'circle' || SN.shape !== 'circle' || !SX.points || !SN.points) return undefined;
+    const around = (S: PieceSides, at: number) => {
+      const m = S.sides[0].entries.length, k = S.points!.length;
+      const turn = ((at + 0.5) / m) * k; // position in point steps (a picot lies between the target it follows and the next)
+      const lo = Math.floor(turn) % k;
+      return [lo, (lo + 1) % k].map((p) => ({ p: p + 1, d: turn - Math.floor(turn) - (p === lo ? 0 : 1) }));
+    };
+    let best: [number, number] | undefined, bd = Infinity;
+    for (const a of around(SX, qx.at)) for (const b of around(SN, qn.at)) {
+      const d = Math.abs(a.d + b.d);
+      if (d < bd - 1e-9) { bd = d; best = [a.p, b.p]; }
+    }
+    return best;
   };
   const sideOfPiece = (id: number, side: number, span: Span, who: string) => {
     const S = sides(id);
@@ -310,8 +324,8 @@ export function compileProject(ast: PatternAst, opts: CompileOptions = {}): Comp
             planned.push({ side: xSide, piece: pieces[to].name, toSide: nb.side + 1, F, pairs: [{ x: xi, f }], span: j.span, at: j.unit === 'picot' ? 'picots' : 'loops' });
             const pj: PieceJoin = { piece: id, side: x.side + 1, to, toSide: nb.side + 1, method: 'as you go', at: j.unit === 'picot' ? 'picots' : 'loops', index: j.side, toIndex: j.to.side };
             // circles: placed by the touch points nearest the two picots / loops
-            const pt = touchPoint(X!, x), tp = touchPoint(sides(to), nb);
-            if (pt && tp) { pj.point = pt; pj.toPoint = tp; }
+            const tps = touchPoints(X!, x, sides(to), nb);
+            if (tps) { pj.point = tps[0]; pj.toPoint = tps[1]; }
             joins.push(pj);
             joinSpan.set(joinKey(pj), j.span);
             continue;

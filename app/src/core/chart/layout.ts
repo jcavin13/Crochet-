@@ -285,7 +285,17 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
    *  ch-3 sp", "7 dc in ch-5 loop") — not a graduated scallop (sc, hdc, 3 dc, hdc, sc) */
   const fanSpace = kids.spaces.map((_, sp) => {
     const st = spaceSt[sp].filter((id) => graph.nodes[id].type !== 'picot' && graph.nodes[id].type !== 'ch');
-    return st.length >= 3 && st.length > graph.spaces[sp].chains.length + 1 && st.every((id) => graph.nodes[id].type === graph.nodes[st[0]].type);
+    if (st.length < 3) return false;
+    // (a loop made at the end of a row for the next row to fill — a crosswise edging's point,
+    // "(sc, hdc, 3 dc, hdc, sc) in next ch-5 sp" — is a fan whatever its stitches)
+    const ch = graph.spaces[sp].chains, R = graph.rounds[graph.spaces[sp].round];
+    if (ch.length && R && R.kind === 'row') {
+      let endLoop = true;
+      for (let q = ch[ch.length - 1] + 1; q <= R.last; q++) if (graph.nodes[q].type !== 'ch' && graph.nodes[q].type !== 'slst') { endLoop = false; break; }
+      if (endLoop) return true;
+    }
+    if (st.length <= graph.spaces[sp].chains.length + 1) return false;
+    return st.every((id) => graph.nodes[id].type === graph.nodes[st[0]].type);
   });
   const posInSpace: Map<number, number>[] = kids.spaces.map((_, s) => new Map([
     ...spaceSt[s].map((id, j) => [id, j + 1] as [number, number]),
@@ -1026,6 +1036,16 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     let resolvedLegs = 0;
     /** a foundation chain's skipped chains counting as a stitch: stand beyond its last chain */
     const beyondTch = new Set<number>();
+    /** a shell fanned out beyond the row's edge (crosswise short rows) */
+    const shellOut = new Set<number>();
+    /** the next row is worked into the row ends (a crosswise edging's heading row) */
+    const sideNext = (kk: number) => {
+      const R = graph.rounds[kk + 1];
+      if (!R || R.kind !== 'row') return false;
+      let any = false;
+      for (let q = R.first; q <= R.last; q++) for (const a of graph.nodes[q].into) { if ('part' in a && (a as any).part === 'side') any = true; }
+      return any;
+    };
     for (const it of items) {
       if (it.kind !== 'st' && it.kind !== 'tch') continue;
       const n = graph.nodes[it.rep];
@@ -1193,6 +1213,20 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
           while (m < list.length && keyOf(items[list[m]].rep) === k0) m++;
           if (m < 2 || m === list.length) return;
           if (beyondTch.has(items[list[0]].rep)) return;
+          // (a shell worked into the row's edge stitch that the next, short row leaves unworked — a
+          // crosswise edging's "ch 3, 7 dc in next st, dc in next 4 sts": the band goes on from its
+          // last stitch, upright on the anchor, and the shell fans out beyond the band's edge)
+          if (m >= 3 && items[list[0]].kind === 'st' && (graph.rounds[k + 1]?.short || sideNext(k))) {
+            const t0 = items[list[0]].t;
+            let o2 = 0;
+            items[list[m - 1]].t = t0;
+            // (a quarter fan: the tops on an arc round the stitch they are worked into, from upright
+            // over it out to 70 degrees beyond the edge, not a broom of long legs to the row's top)
+            const L0 = hOf(graph.nodes[items[list[0]].rep]);
+            for (let j = m - 2; j >= 0; j--) { o2 = L0 * Math.sin((m - 1 - j) / (m - 1) * 70 * Math.PI / 180); items[list[j]].t = t0 - sign * dir * o2; }
+            for (let j = 0; j < m; j++) { shellOut.add(items[list[j]].rep); fanRow[items[list[j]].rep] = 1; }
+            return;
+          }
           let off = 0;
           for (let j = 1; j < m; j++) { off += items[list[j - 1]].half + items[list[j]].half; items[list[j]].t = items[list[0]].t + sign * dir * off; }
         };
@@ -1218,7 +1252,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         straighten([...stIdx].reverse(), -1);
         // and the edges hold: what the row adds inside (fans) spreads inwards, not off the edge
         const fanEnd = (i: number) => { const a = graph.nodes[items[i].rep].into[0]; return !!a && 'space' in a && fanSpace[a.space]; };
-        if (stIdx.length >= 3) for (const i of [stIdx[0], stIdx[stIdx.length - 1]]) if (!fanEnd(i)) items[i].w = 25;
+        if (stIdx.length >= 3) for (const i of [stIdx[0], stIdx[stIdx.length - 1]]) if (!fanEnd(i) && !shellOut.has(items[i].rep)) items[i].w = 25;
       }
       if (OF && OF.corners >= 3) {
         // corner groups fan round their corner: centred on the corner's bisector
@@ -1450,6 +1484,9 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         for (let i = 0; i + 1 < n; i++) if (stG(i)) gap[i] *= f;
       }
     }
+    if (process.env.DBGK && +process.env.DBGK === k) console.log("DBG", solveItems.map((it, i) => `${it.kind}${it.rep}:t=${target[i]?.toFixed(2)} w=${weight[i]?.toFixed(2)} g=${gap[i]?.toFixed(2)}`).join(" | ")); // DBGTMP
+    // (a shell fanned beyond the row's edge keeps the spacing its arc gives it)
+    for (let i = 0; i + 1 < n; i++) if (shellOut.has(solveItems[i].rep) && shellOut.has(solveItems[i + 1].rep)) gap[i] = Math.abs(solveItems[i].t - solveItems[i + 1].t);
     const sol = solveOrdered({
       target, weight, gap,
       maxSpan: closed && n > 1 ? TAU - wrapGap : undefined,
@@ -1651,7 +1688,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       if (fanRow[it.rep] && pts.length === 1 && !OF) {
         const [ax] = F.pos(S[it.rep], 0);
         const dx = Math.abs(ax - pts[0].x), L0 = hOf(nd) * kappa;
-        top = Math.min(top, base - inh + Math.sqrt(Math.max(L0 * L0 - dx * dx, 0.3 * L0 * L0)) + rp);
+        top = Math.min(top, base - inh + Math.sqrt(Math.max(L0 * L0 - dx * dx, (shellOut.has(it.rep) ? 0.1 : 0.3) * L0 * L0)) + rp);
       }
       if (Number.isFinite(level) && !spiral && it.kind === 'st' && !spike && pts.length) top -= 0.5 * (base - inh - level);
       top = Math.max(top, (pts.length ? maxH : prevTop) + 0.45);

@@ -5,7 +5,7 @@ hook: 1.5mm
 params: thread-10_1.5mm
 source: written for the notation (spec/project.md 4, "joining picot a to picot b"), 2026
 license: CC0-1.0
-notes: Flowers joined only where a picot meets a picot, as in Irish and Maltese motif lace: the joined picot is worked "ch 1, sl st in the neighbour's picot, ch 1, close" (a ch-3 picot keeps 2 of its chains; the join slip stitch takes the place of its middle chain). Flower 3 joins both earlier flowers.
+notes: Flowers joined only where a picot meets a picot, as in Irish and Maltese motif lace: the joined picot is worked "ch 1, sl st in the neighbour's picot, ch 1, close" (a ch-3 picot keeps 2 of its chains; the join slip stitch takes the place of its middle chain). Flower 3 joins Flower 2, so the three make a chain; two picots of one flower to two of the next is written with "and" ("joining picot 1 to picot 5 of Flower 1 and picot 2 to picot 4 of Flower 1"), which the placement solver, working from touch points, reports as W_JOIN_LOOP.
 notation: 2
 piece Flower:
 Rnd 1: mr, ch 1, 12 sc in ring, join. (12)
@@ -13,4 +13,4 @@ Rnd 2: ch 1, sc in same st, *ch 3, sk next st, sc in next st* x5, ch 3, sk next 
 Rnd 3: *(sc, hdc, dc, picot, dc, hdc, sc) in next ch-3 sp* x6, join, fasten off. (36, 6 picots)
 make Flower 1: Flower.
 make Flower 2: Flower, joining picot 1 to picot 4 of Flower 1.
-make Flower 3: Flower, joining picot 1 to picot 3 of Flower 1 and picot 2 to picot 2 of Flower 2.
+make Flower 3: Flower, joining picot 1 to picot 4 of Flower 2.

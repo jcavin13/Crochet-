@@ -1381,6 +1381,8 @@ export interface BlockingConfig {
   ring_stiffness: number;
   /** a repeat's other points within this fraction of its outermost one's radius are pinned too */
   pin_twin: number;
+  /** N29: a judged round waves in the plane when its outline is this much longer than its reference shape's (isoperimetric quotient) */
+  wave_tol: number;
 }
 
 export function blockingConfig(config: SimConfig = defaultConfig): BlockingConfig {
@@ -1392,6 +1394,7 @@ export function blockingConfig(config: SimConfig = defaultConfig): BlockingConfi
     fold_tol: b.fold_tol ?? 0.20, search_steps: b.search_steps ?? 6, gtol: b.gtol ?? 1e-5,
     taut_strain: b.taut_strain ?? 0.02, order_stiffness: b.order_stiffness ?? 10,
     ring_stiffness: b.ring_stiffness ?? 50, pin_twin: b.pin_twin ?? 0.02,
+    wave_tol: b.wave_tol ?? Number((globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.WAVE_TOL ?? 0.1),
   };
 }
 

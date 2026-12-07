@@ -54,6 +54,8 @@ export interface FlatBlockResult {
   neededRound: number;
   stretch: number; stretchRound: number;
   compression: number; compressionRound: number;
+  /** N29: the waviest judged round's outline excess over its reference shape, at the shown size and at the natural size */
+  wave: number; waveRound: number; naturalWave: number; naturalWaveRound: number;
   rounds: RoundStrain[];
   /** [3 nParticles] blocked positions (z = 0; NaN: not made) */
   positions: Float64Array;
@@ -430,6 +432,40 @@ interface SolveRec {
   stretch: [number, number];
   /** mean outward pull of the pins (dE/ds over the sum of the pins' distances from the centre) */
   pull: number;
+  /** the waviest judged round (N29): [its outline's excess over the reference shape, round] */
+  wave: [number, number];
+}
+
+/** Isoperimetric quotient L / sqrt(4 pi A) of the closed polygon through the points `ids`. */
+export function isoQuotient(ids: number[], X: ArrayLike<number>, stride = 2): number {
+  let L = 0, A = 0;
+  for (let k = 0; k < ids.length; k++) {
+    const a = ids[k], b = ids[(k + 1) % ids.length];
+    const ax = X[stride * a], ay = X[stride * a + 1], bx = X[stride * b], by = X[stride * b + 1];
+    L += Math.hypot(bx - ax, by - ay);
+    A += ax * by - bx * ay;
+  }
+  A = Math.abs(A) / 2;
+  return A > 0 ? L / Math.sqrt(4 * Math.PI * A) : Infinity;
+}
+
+/**
+ * N29 (round 10): the rounds judged for in-plane waves — closed rounds (not rows, not worked into a
+ * ring, not fans on chain loops) of at least 6 drawn stitches, with the isoperimetric quotient of
+ * the polygon through their stitches in the reference embedding (the designed shape).
+ */
+export function waveRounds(net: Network, P: ArrayLike<number>, inc: Uint8Array, skip: Set<number>, uptoRound?: number): { round: number; ids: number[]; q: number }[] {
+  const g = net.graph, out: { round: number; ids: number[]; q: number }[] = [];
+  for (const R of g.rounds) {
+    if (R.first < 0 || R.kind === 'row' || skip.has(R.index)) continue;
+    if (uptoRound !== undefined && R.index > uptoRound) continue;
+    const ids: number[] = [];
+    for (let i = R.first; i <= R.last && i < net.nNodes; i++) if (inc[i] && countsAsStitch(g.nodes[i])) ids.push(i);
+    if (ids.length < 6) continue;
+    const q = isoQuotient(ids, P);
+    if (Number.isFinite(q)) out.push({ round: R.index, ids, q });
+  }
+  return out;
 }
 
 function worst(rs: Map<number, { course: number | null }>, skip: Set<number>, sign: 1 | -1): [number, number] {
@@ -495,6 +531,21 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
   // a round of fans on chain loops is not judged for compression: its stitches slide and bunch on
   // their loops (N20), a compliance the network lacks — as a ring round's do on the ring
   const skipC = new Set([...skip, ...loopRounds(net)]);
+  // N29 (round 10): in-plane waves. A round whose stitches are too many for the room the pins give
+  // it is not compressed spring by spring: it waves in the plane, its course length intact. Its
+  // outline then winds more than its designed shape does: the isoperimetric quotient of the
+  // polygon through its stitches, against the reference embedding's (scale-free, so a round
+  // pinned larger or smaller but true to its shape reads 0)
+  const waveSets = waveRounds(net, emb.P, inc, skipC, opts.uptoRound);
+  const waveOf = (Y: Float64Array, rs: Map<number, { course: number | null }>): [number, number] => {
+    let w = 0, wr = -1;
+    for (const ws of waveSets) {
+      if ((rs.get(ws.round)?.course ?? null) === null) continue;
+      const x = isoQuotient(ws.ids, Y) / ws.q - 1;
+      if (x > w) { w = x; wr = ws.round; }
+    }
+    return [w, wr];
+  };
   // springs among included particles
   const sel: number[] = [];
   for (let q = 0; q < net.m; q++) if (inc[net.I[q]] && inc[net.J[q]]) sel.push(q);
@@ -538,10 +589,12 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
   // buckling or by the centre twisting round (a soft mode of a centre of chain loops), which the pull
   // reads as taut. The floor is the median over those pins of tip radius / pin radius (at most 1).
   const armFloor = armReachFloor(net, emb.P, c, nodes, T);
-  const tol = bc.compression_tol, sLo = Math.max(bc.s_min * floor, armFloor), sHi = bc.s_max;
+  const tol = bc.compression_tol, wTol = bc.wave_tol, sLo = Math.max(bc.s_min * floor, armFloor), sHi = bc.s_max;
   // fullness inside an edge the count rule calls flat is pressed out at the natural size, not pulled
   // out by stretching the whole piece (§7.3): within t2, a judged round other than the pinned one
   const absorbs = (r: SolveRec) => !!edge && !edge.full && r.compression[0] <= bc.t2 && r.compression[1] !== pr;
+  // lies flat at size s: no judged round compressed beyond tol (or pressed out), none waving beyond wave_tol
+  const flatAt = (r: SolveRec) => r.compression[0] <= tol && r.wave[0] <= wTol;
   let cur: { s: number; opt: Lbfgs; t: number; then: (r: SolveRec) => void } | null = null;
   let finished: FlatBlockResult | null = null;
   // the planned number of solves (for progress): 2 + search steps
@@ -577,7 +630,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
     const rounds = roundStrains(net, Y, inc);
     const rec: SolveRec = {
       s, Y, converged: opt.status === 'converged' || opt.gnorm <= 10 * bc.gtol, iters: opt.iter, ms: clock() - t,
-      rounds, compression: worst(rounds, skipC, -1), stretch: worst(rounds, skip, 1), pull,
+      rounds, compression: worst(rounds, skipC, -1), stretch: worst(rounds, skip, 1), pull, wave: waveOf(Y, rounds),
     };
     solves.push(rec);
     then(rec);
@@ -617,17 +670,17 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
   const bisect = (lo: number, hi: SolveRec, left: number) => {
     if (left <= 0) { best = hi; finalize(); return; }
     const mid = 0.5 * (lo + hi.s);
-    startSolve(mid, hi.Y, hi.s, (rm) => { if (rm.compression[0] <= tol) bisect(lo, rm, left - 1); else bisect(mid, hi, left - 1); });
+    startSolve(mid, hi.Y, hi.s, (rm) => { if (flatAt(rm)) bisect(lo, rm, left - 1); else bisect(mid, hi, left - 1); });
   };
   const finalize = () => { finished = verdictOf(); };
   startSolve(1, null, 1, (rec) => {
     r1 = rec;
     findNatural(() => {
       const nat = natural!;
-      if (nat.compression[0] <= tol || absorbs(nat)) { best = nat; finalize(); return; }
+      if ((nat.compression[0] <= tol || absorbs(nat)) && nat.wave[0] <= wTol) { best = nat; finalize(); return; }
       if (nat.s >= sHi) { best = null; finalize(); return; }
       startSolve(sHi, nat.Y, nat.s, (rhi) => {
-        if (rhi.compression[0] > tol) { best = null; finalize(); } else bisect(nat.s, rhi, bc.search_steps);
+        if (!flatAt(rhi)) { best = null; finalize(); } else bisect(nat.s, rhi, bc.search_steps);
       });
     });
   });
@@ -645,15 +698,21 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
     const pct = (x: number) => Math.round(x * 100);
     let needed = 0, needRound = -1;
     let verdict: FlatVerdict, reason: FlatReason, message: string;
+    // the waviest round at the natural size, when it is what drove the pin-out size up (N29)
+    const natW = natural!.wave, wavy = natW[0] > wTol;
     if (!b) {
       const [comp, wr] = shown.compression;
       verdict = 'will not block flat'; reason = 'ruffle';
-      message = `${lab(wr)} stays ${pct(comp)} % too full even when pinned out ${pct(sHi - 1)} % larger: it would ruffle.`;
+      const [wv, wvr] = shown.wave;
+      message = comp > tol || wv <= wTol
+        ? `${lab(wr)} stays ${pct(comp)} % too full even when pinned out ${pct(sHi - 1)} % larger: it would ruffle.`
+        : `${lab(wvr)} still waves in the plane (its outline ${pct(wv)} % longer than its shape) even when pinned out ${pct(sHi - 1)} % larger: it has too many stitches, it would ruffle.`;
+      if (!(comp > tol) && wv > wTol) { needed = wv; needRound = wvr; }
     } else {
       const [st, wr] = shown.stretch;
       const [comp, cr] = shown.compression;
       const edge = shown.s - 1;
-      if (edge >= st) { needed = Math.max(0, edge); needRound = r1!.compression[1]; } else { needed = st; needRound = wr; }
+      if (edge >= st) { needed = Math.max(0, edge); needRound = wavy && b !== natural ? natW[1] : r1!.compression[1]; } else { needed = st; needRound = wr; }
       // fullness pressed out at the natural size is blocking work too
       const pressed = comp > tol && comp > needed;
       if (pressed) { needed = comp; needRound = cr; }
@@ -724,6 +783,10 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
           ? `Blocks flat with firm pinning: pin the edge out ${pct(needed)} % (${lab(needRound)} is full).`
           : `Blocks flat with firm pinning: ${lab(needRound)} stretches ${pct(needed)} %.`;
       } else { verdict = 'blocks flat'; reason = ''; message = 'Blocks flat.'; }
+      // N29: the reason line when waves set the pin-out size
+      if (wavy && b !== natural && edge >= st && reason !== 'rings' && reason !== 'folds') {
+        message += ` At its natural size ${lab(natW[1])} waves in the plane (its outline ${pct(natW[0])} % longer than its shape): it has more stitches than its room.`;
+      }
     }
     const positions = new Float64Array(3 * N).fill(NaN);
     for (let p = 0; p < N; p++) if (inc[p]) { positions[3 * p] = shown.Y[2 * p]; positions[3 * p + 1] = shown.Y[2 * p + 1]; positions[3 * p + 2] = 0; }
@@ -732,6 +795,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
       verdict, reason, message, s: b ? b.s : null, needed, neededRound: needRound,
       natural: natural!.s, naturalBound: natural!.s <= sLo ? 'min' : !taut(natural!) ? 'ref' : null,
       stretch: shown.stretch[0], stretchRound: shown.stretch[1], compression: shown.compression[0], compressionRound: shown.compression[1],
+      wave: shown.wave[0], waveRound: shown.wave[1], naturalWave: natW[0], naturalWaveRound: natW[1],
       rounds: [...shown.rounds].map(([round, v]) => ({ round, ...v, judged: !skip.has(round) })),
       positions,
       pins: nodes.map((node, k) => ({ node, x: at(k, s, 0), y: at(k, s, 1) })),

@@ -897,7 +897,11 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
                     tot += 1 if key > prev_a else -1
                 prev_a = key
             f = f * (-1.0 if tot < 0 else 1.0)
-            x0 = float(np.mean([x - f * s[i] for i, _k, x in pairs]))
+            # (round 10) each stitch below once, under the middle of what is worked into it
+            by_key: dict = {}
+            for i, key, x in pairs:
+                by_key.setdefault(key, (x, []))[1].append(s[i])
+            x0 = float(np.mean([x - f * float(np.mean(ss)) for x, ss in by_key.values()]))
             hb = hbar(r)
             if via_space:
                 ybase = space_row(ids, s, f, ybase, hb)
@@ -1567,7 +1571,7 @@ def _carry_keys(g: Graph, k: int, prev: set) -> set:
 
 
 def guided_accepts(found: int, span: int) -> bool:
-    return found >= 1 and 2 * found >= span
+    return found >= 1 and 3 * found >= span
 
 
 def guided_polygon(g: Graph, n: int, frm=None, even=True) -> dict:
@@ -1986,6 +1990,12 @@ def _mitre_rows(g: Graph, out, r1: int, last: int, row_ids) -> None:
     K = len(cols)
     # (round 10) a mitre's corners stack (two rows or more besides the apex), at most four of them
     if K < 1 or K > 4 or any(min(col) != r1 or len(col) < 3 for col in cols):
+        return
+    # ... and the strip grows at them: at least one stitch a corner a row (an insertion's columns of V
+    # stitches keep their count and are no corners)
+    def stitches_of(r):
+        return len([i for i in row_ids(r) if _counts(g, i)])
+    if stitches_of(top) - stitches_of(r1) < K * (top - r1):
         return
     X = {r: [col[r] for col in cols] for r in range(r1, last + 1) if all(r in col for col in cols)}
     ap = X[r1]

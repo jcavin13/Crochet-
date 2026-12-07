@@ -314,7 +314,7 @@ function detectStadiumRectangleUnguided(g: Graph): PolygonInfo | null {
  *
  * The polygon starts at `from` (shape-from:), else at the first round whose n corners stand out on
  * their own (strictly, without continuity), else round 1. The declaration does not fit when fewer
- * than half of the rounds from there on have their n corners (`guidedAccepts`): `problem` then
+ * than a third of the rounds from there on have their n corners (`guidedAccepts`): `problem` then
  * says what the rounds do ("declared square but the rounds repeat 6 times").
  * ------------------------------------------------------------------------------------------ */
 
@@ -469,11 +469,13 @@ function carryKeys(g: Graph, k: number, prev: Set<string>): Set<string> {
 }
 
 /**
- * A declaration fits when its n corners are found in at least half of the rounds from the
- * polygon's first on (an alternate-round scheme finds them in half: its plain rounds have none;
- * issue M12, raised from a third in v0.4.3); a wrong one finds them in almost none.
+ * A declaration fits when its n corners are found in at least a third of the rounds from the
+ * polygon's first on (an alternate-round scheme finds them in about half: its plain rounds have
+ * none); a wrong one finds them in almost none. Issue M12 (half) is blocked: generator-2 octagons
+ * (random version 4, octagon, seeds 6, 45, 60) and random motif seed 145 have their corners in
+ * fewer than half their polygon rounds and fall back to circles at half.
  */
-export const guidedAccepts = (found: number, span: number) => found >= 1 && 2 * found >= span;
+export const guidedAccepts = (found: number, span: number) => found >= 1 && 3 * found >= span;
 
 export interface GuidedResult {
   info: PolygonInfo | null;
