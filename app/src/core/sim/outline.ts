@@ -601,7 +601,9 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
         if (!counts(g, i)) continue;
         if (p >= 0) {
           const between = ids.slice(pos.get(p)! + 1, pos.get(i)!);
-          const ch = between.filter((x) => chsp.get(x) === r);
+          // (round 10) a knot stitch's drawn-out loop is a chain of its row too: `sc, 2 knot sts, sk 3, sc`
+          // stands as a loop between the stitches, not along the row at its drawn-out length
+          const ch = between.filter((x) => chsp.get(x) === r || g.nodes[x].tag === 'knot');
       const room = first ? firstRoom(p, i) : (() => {
             const xp = ax(p), xq = ax(i);
             return xp && xq ? hyp2(xq[0] - xp[0], xq[1] - xp[1]) - 0.5 * (out.c[p] + out.c[i]) : NaN;

@@ -13,7 +13,7 @@
  */
 import { paramSetById, paramsFile, type ParamSet } from '../../params';
 import { halveEntries, plansMade, type Plan } from '../generate';
-import { HOPELESS, SAMPLE_PLANS, prng } from '../random';
+import { HOPELESS, RESCUE_PLANS, SAMPLE_PLANS, prng } from '../random';
 import type { RoundParams, ShapeTarget } from '../types';
 import { MANDALA_PALETTES, paletteOf, recolourPlan } from './colors';
 import { planMandala } from './generate';
@@ -158,6 +158,7 @@ export function randomMandala(seed: number, c: MandalaConstraints = {}, opts: Sa
   // misses first) until one does
   if (best && best.bad > 0) {
     for (const { spec } of later.sort((a, b) => a.q - b.q)) {
+      if (plansMade() - start >= RESCUE_PLANS) break;
       const plan = planMandala(spec, params);
       const bad = misses(plan);
       const miss = Math.abs(diameterCm(plan) - want) / want;

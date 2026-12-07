@@ -311,6 +311,7 @@ export function randomSpec(seed: number, constraints: RandomConstraints = {}, op
   // misses first) until one does
   if (best && best.bad > 0) {
     for (const { spec } of later.sort((a, b) => a.q - b.q)) {
+      if (plansMade() - start >= RESCUE_PLANS) break;
       const plan = planDoily(spec, params);
       const bad = plan.planned.filter((p) => p.pred.cls !== (p.aim === 'cup' ? 'cup' : p.aim)).length;
       const last = plan.planned[plan.planned.length - 1];
@@ -327,6 +328,12 @@ export function randomSpec(seed: number, constraints: RandomConstraints = {}, op
 export const HOPELESS = 2;
 /** Version 5 (and mandala version 3): the plans one sample may cost before it stops drawing. */
 export const SAMPLE_PLANS = 30;
+/**
+ * The rescue of set-aside draws stops once the sample has cost this many plans: when every draw is
+ * unflat the best of them is kept rather than every one searched in full (mandala v3 seed 32 took
+ * 151 s before the bound).
+ */
+export const RESCUE_PLANS = 3 * SAMPLE_PLANS;
 
 /** Convenience: sample and generate in one go. */
 export function surprise(seed: number, constraints: RandomConstraints, params: ParamSet) {

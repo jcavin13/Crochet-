@@ -11,7 +11,8 @@ import type { ChartLayout, ChartNode, Pt } from './types';
 
 interface Wrap { k: number; sts: number[]; c: Pt }
 
-/** fans of one row: three or more stitches with one anchor, their legs gathered */
+/** fans of one row: five or more stitches with one anchor, their legs gathered (not a ripple's
+ *  "3 sc in next st") */
 function fansOf(graph: Graph, out: ChartLayout, k: number): Map<number, Pt> {
   const R = graph.rounds[k], grp = new Map<string, number[]>();
   const res = new Map<number, Pt>();
@@ -25,7 +26,7 @@ function fansOf(graph: Graph, out: ChartLayout, k: number): Map<number, Pt> {
     grp.get(key)!.push(id);
   }
   for (const ids of grp.values()) {
-    if (ids.length < 3) continue;
+    if (ids.length < 5) continue;
     const ls = ids.map((id) => out.nodes[id].legs[0]);
     const cx = ls.reduce((a, p) => a + p.x, 0) / ls.length, cy = ls.reduce((a, p) => a + p.y, 0) / ls.length;
     if (ls.some((p) => Math.hypot(p.x - cx, p.y - cy) > 0.6)) continue;
@@ -44,7 +45,7 @@ export function wrapRowsOf(graph: Graph, out: ChartLayout): Wrap[] {
     const fans = fansOf(graph, out, k - 1);
     if (!fans.size) return;
     let run: number[] = [], c: Pt | null = null;
-    const flush = () => { if (run.length >= 3 && c) res.push({ k, sts: run, c }); run = []; c = null; };
+    const flush = () => { if (run.length >= 4 && c) res.push({ k, sts: run, c }); run = []; c = null; };
     for (let id = R.first; id <= R.last; id++) {
       const nd = graph.nodes[id];
       if (nd.type === 'ch' && !nd.into.length) continue;
@@ -125,13 +126,13 @@ export function applyWrapRows(out: ChartLayout, graph: Graph, wraps: Wrap[], hOf
   // what is worked into the moved stitches: its legs follow; a sl st (no height) goes with them
   const rounds = new Set(wraps.map((w) => w.k));
   for (const nd of graph.nodes) {
-    if (!rounds.has(nd.round - 1) || moved.has(nd.id)) continue;
+    if (moved.has(nd.id)) continue;
     const n: ChartNode | undefined = out.nodes[nd.id];
     if (!n) continue;
     const ds = nd.into.map((a) => ('node' in a ? moved.get(a.node) : undefined));
     if (!ds.some(Boolean)) continue;
     if (n.legs.length === nd.into.length) n.legs = n.legs.map((p, i) => (ds[i] ? { x: p.x + ds[i]!.x, y: p.y + ds[i]!.y } : p));
-    if (nd.type === 'slst' && ds[0]) {
+    if (nd.type === 'slst' && ds[0] && rounds.has(nd.round - 1)) {
       n.x += ds[0].x; n.y += ds[0].y; n.cx += ds[0].x; n.cy += ds[0].y;
       grow(nd.round, n.x, n.y);
     }

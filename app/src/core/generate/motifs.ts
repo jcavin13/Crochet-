@@ -15,7 +15,7 @@
 import { stitchParam } from '../params';
 import type { Height, Item, MotifId, MotifInfo, Op, RoundParams, Stitch } from './types';
 import {
-  FILLS, HEIGHTS, P, allowedHeights, anchorAll, anchorMotif, anchorOps, bandCandidates, chDef, fmtSt, grid, heightDef, num, perDef, range,
+  FILLS, HEIGHTS, P, allowedHeights, anchorAll, anchorMotif, anchorOps, bandCandidates, chDef, fmtSt, grid, heightDef, lacyCost, num, perDef, range,
   spaceSlots, spread, st, stitchCount, type Candidate, type Motif, type MotifCtx,
 } from './motifkit';
 
@@ -184,6 +184,33 @@ const spokes = anchorMotif({
   idealSkip: 0,
   valid: (g, ctx) => allowedHeights(ctx, ['dc', 'tr']).includes(g.st as Height),
 });
+/**
+ * Spokes over fans (Priscilla's pair wheel, Rnd 4: `*dc in next st, ch 1* x41` over 6 fans of 7 dc
+ * with ch 1 between): on lace whose spaces are short (ch 1 – 2) between runs of 3 or more stitches,
+ * one spoke on each stitch and the spaces passed over. Offered on engine 5, or when the spokes per
+ * repeat are fixed at the stitch count and no other way works (a reconstruction); earlier designs
+ * kept.
+ */
+spokes.candidates = ((orig) => (ctx: MotifCtx, fixed: RoundParams) => {
+  const out = orig(ctx, fixed);
+  if (ctx.prev.kind !== 'lace') return out;
+  const { slots, trailing, leading } = spaceSlots(ctx.prev.entries);
+  const a = stitchCount(ctx.prev.entries);
+  const runs = [...slots.slice(1).map((s) => s.lead), trailing + leading];
+  if (!slots.length || slots.some((s) => s.len > 2) || runs.some((r) => r < 3)) return out;
+  const asked = 'per' in fixed && num(fixed.per) === a && !out.some((c) => num(c.params.per) === a);
+  if ((ctx.engine ?? 0) < 5 && !asked) return out;
+  for (const g of grid(spokes.params, fixed, spokes.params.map((d) => d.key).filter((k) => k !== 'per'))) {
+    if (!allowedHeights(ctx, ['dc', 'tr']).includes(g.st as Height) && !('st' in fixed)) continue;
+    const ops: Op[] = [];
+    for (const e of ctx.prev.entries) {
+      if (e.kind === 'sp') ops.push({ k: 'skipSp', len: e.len });
+      else ops.push({ k: 'into', place: { to: 'st' }, items: [st(P(g.st as Height))] }, ...(num(g.ch) > 0 ? [{ k: 'ch', n: num(g.ch) } as Op] : []));
+    }
+    out.push({ params: { ...g, per: a }, ops, cost: 0.1 + lacyCost(ops, ctx.lacy, 'lacy') });
+  }
+  return out;
+})(spokes.candidates.bind(spokes));
 
 const clusters = anchorMotif({
   id: 'clusters', label: 'Clusters', texture: 'lacy', accepts: ['solid', 'lace'],
@@ -232,7 +259,7 @@ function shellItems(size: number, gap: number, h: Height = 'dc'): Item[] {
   return [st(P(h), a), { k: 'ch', n: gap }, st(P(h), size - a)];
 }
 
-const shells = anchorMotif({
+const SHELLS_DEF: Parameters<typeof anchorMotif>[0] = {
   id: 'shells', label: 'Shells', texture: 'lacy', accepts: ['solid', 'lace'],
   blurb: '`(a dc, ch b, a dc)` or `5 dc` in a space, optionally with `sc` between shells.',
   params: [
@@ -248,7 +275,15 @@ const shells = anchorMotif({
   maxSkip: 2,
   valid: (g) => !(num(g.gap) > 0 && num(g.size) % 2 === 1) && !(num(g.gap) === 0 && num(g.size) < 3),
   extraCost: (g) => 0.03 * Math.abs(num(g.size) - 5) + (num(g.gap) > 2 ? 0.05 : 0),
-});
+};
+const shells = anchorMotif(SHELLS_DEF);
+/**
+ * A closed pair (`2 dc in next ch-1 sp`, Priscilla's pair wheel Rnd 5) only when asked for exactly:
+ * the sampler never draws it (two dc read as a V, not a shell), so earlier designs are unchanged.
+ */
+const pairs = anchorMotif({ ...SHELLS_DEF, valid: (g) => num(g.size) === 2 && num(g.gap) === 0 });
+shells.candidates = ((orig) => (ctx: MotifCtx, fixed: RoundParams) =>
+  'size' in fixed && num(fixed.size) === 2 && num(fixed.gap ?? 0) === 0 ? [...orig(ctx, fixed), ...pairs.candidates(ctx, fixed)] : orig(ctx, fixed))(shells.candidates.bind(shells));
 
 const petals = anchorMotif({
   id: 'petals', label: 'Cluster petals', texture: 'lacy', accepts: ['lace'],

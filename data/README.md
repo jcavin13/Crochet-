@@ -81,15 +81,19 @@ worked designs.
 
 ### Status
 
-**56 files from 12 books (1847-1915)** are transcribed (table below): 13 in batch 1, 9 in batch 2,
-7 in batch 3 (2026-12-04, the pieces notation 3.13 unblocked), 5 in batch 4 (2026-12-04, leaves and points finished along the other side of their chain) and 11 in batch 5 (2026-12-05: the corpus's first rows — an edging, a filet insertion, a belt, two stitch samples — a square and a hexagon for joining, a five-point star, an Irish rosette, a ring of interlinked rings, an eleven-point rosette) and 5 in batch 6 (2026-12-05, two new 1915 books: two Rundall medallions of treble clusters and the three crochet pieces of the Priscilla Tatting Book No. 2, the corpus's first closed stuffed shapes) and 1 after batch 6 (2026-12-05, Beeton No. 252, unlocked by rings made mid-row, notation N1) and 5 in batch 7 (2026-12-06/07: a Clark button on a padding ring, notation 3.15; a Priscilla star-to-mesh doily; a Priscilla wheel of stitch pairs; a Beeton 28-fold wheel worked between stitches; a Priscilla rosette of shells set in the gaps of their groups), of which 2 are multi-piece **projects** (`corpus/projects/vintage-*.cro`, spec/project.md). The environment still
-cannot reach `archive.org` or `gutenberg.org`; on 2026-12-04 the repository owner supplied 15
+**57 files from 13 books (1847-1915)** are transcribed (table below): 13 in batch 1, 9 in batch 2,
+7 in batch 3 (2026-12-04, the pieces notation 3.13 unblocked), 5 in batch 4 (2026-12-04, leaves and points finished along the other side of their chain) and 11 in batch 5 (2026-12-05: the corpus's first rows — an edging, a filet insertion, a belt, two stitch samples — a square and a hexagon for joining, a five-point star, an Irish rosette, a ring of interlinked rings, an eleven-point rosette) and 5 in batch 6 (2026-12-05, two new 1915 books: two Rundall medallions of treble clusters and the three crochet pieces of the Priscilla Tatting Book No. 2, the corpus's first closed stuffed shapes) and 1 after batch 6 (2026-12-05, Beeton No. 252, unlocked by rings made mid-row, notation N1) and 5 in batch 7 (2026-12-06/07: a Clark button on a padding ring, notation 3.15; a Priscilla star-to-mesh doily; a Priscilla wheel of stitch pairs; a Beeton 28-fold wheel worked between stitches; a Priscilla rosette of shells set in the gaps of their groups) and 1 in batch 8 (2026-12-07, a new 1870 book read from the Internet Archive's OCR text: Riego's three-layer Medieval Rose), of which 2 are multi-piece **projects** (`corpus/projects/vintage-*.cro`, spec/project.md). Until batch 8 the environment
+could not reach `archive.org` or `gutenberg.org`; on 2026-12-04 the repository owner supplied 15
 Internet Archive scans (PDF with OCR text) directly, and five more for batch 6 (two of them
 Teneriffe books, not crochet; one hairpin book, blocked). **The PDFs themselves are not in this
 repository** (about 151 MB, and not needed): each transcription has its verbatim source text in
 `corpus/sources/vintage-<slug>.txt`, which cites the Internet Archive identifier, the printed and
 PDF page, and says that the scan was supplied by the owner. Every pattern was read from the page
-image (rendered at 150-300 dpi), not only from the OCR layer.
+image (rendered at 150-300 dpi), not only from the OCR layer. The one exception is batch 8: on 2026-12-07 the Internet Archive's main host answered (search,
+item metadata and the OCR text at `archive.org/stream/<id>/<id>_djvu.txt`) but its file hosts did not
+(proxy 403), so no scan could be fetched; `gutenberg.org` timed out (504) and `antiquepatternlibrary.org`
+and `commons.wikimedia.org` were refused by the proxy. The batch 8 piece is therefore read from the OCR
+text only, and its notes and source file say so.
 
 `corpus/VINTAGE_NOTES.md` holds the bibliographic data verified from each scan (title page, verso,
 preface, imprint; Internet Archive identifier from the PDF metadata and the scan's digitization
@@ -155,7 +159,7 @@ These rules are strict; every file is audited against them.
 
 ### Vintage patterns
 
-All 56 compile with 0 errors and 0 warnings (`npx tsx scripts/check.ts`); the 54 single pieces are
+All 57 compile with 0 errors and 0 warnings (`npx tsx scripts/check.ts`); the 55 single pieces are
 included in `src/core/notation/corpus.test.ts`, the 2 projects in the project tests (see
 `corpus/NOTATION_FEEDBACK.md`, batch 2, J5). "Final" is the stitch count of the last round or row (chain spaces and
 picots not counted). Sym. = order of rotational symmetry of the outer rounds (the symmetry
@@ -217,6 +221,7 @@ analysis's group in brackets for batches 5 and 6); pieces worked in rows have no
 | `vintage-priscilla-pair-wheel-6.cro` | Figure 76. Doily, rounds 1-5 | Priscilla C&D | 1915 | 5 | 72 | 6 (D6, 0 defects) | 18-dc ring, 6 V pairs (dc, ch 3, dc) with ch 2 between, 7-dc fans in the V spaces only, dc-and-ch-1 spokes, 2-dc pairs in 6 of each fan's 7 spaces; rounds 6-13 not transcribed (round 6 underdetermined) | US (translated) | medium |
 | `vintage-beeton-doyley-gap-wheel-28.cro` | D'Oyley No. 1, No. 8 | Beeton | 1870 | 5 | 28 (+ 28 loops) | 28 (C28, 0 defects) | 28 double longs in a ring, 2 dc between each pair of them (3.13 `between next 2 sts`), (long, ch 2, miss 1) mesh, 3-long fans, 5-chain loop edge | UK | high |
 | `vintage-priscilla-gap-shell-rosette-6.cro` | Figure 67. Doily, rounds 1-4 | Priscilla C&D | 1915 | 4 | 72 | 6 (D6, 0 defects) | 6 ch-3 loops, 6-dc groups, 12-dc shells worked between the 3rd and 4th dc of each group with sl st between groups (3.13 `between`); rounds 5-27 not transcribed | US (translated) | medium |
+| `vintage-riego-medieval-rose-6.cro` | The Medieval Rose | Mlle. Riego de la Branchardière, *The Crochet Book* (prize medal antimacassars, seventeenth series), London | 1870 | 8 | 12 (+ 8 ch-8 loops, 12 chain dots) | 6 then 4 (C2, 0 defects) | raised rose: three layers of petals (6, 9, 12 sts) on chain loops worked between the end stitches of neighbouring petals (3.13 `between`), then a 4-fold loop round with stems of three chain rings made on the round's course (N1); read from the archive's OCR, not the page image | UK | medium |
 | `projects/vintage-white-tidy-four-squares.cro` | No. 19x. Tidy (border not transcribed) | *Instructions for Crochet Work* | 1888 | 4 x 9 | 4 x 152 + 300 seam sts | assembly D4; each square D1 (the printed ch-5 corner) | **project**: 4 squares, `assembly: grid 2 x 2`, slip-stitch seams; dc square with growing sides, tr groups, dtr fans; `ch 5 (loop)`, arc corners | US | medium |
 | `projects/vintage-priscilla-square-medallion-strip.cro` | Figure 93. Doily: one row of six square medallions | Priscilla C&D | 1915 | 6 x 4 | 6 x 56 + 20 join sl sts | medallion D4 (8 then 4); strip D1 (detected) | **project**: 6 medallions joined in working with explicit joins (`along side … of …`, two per side + both corner loops) | US (translated) | medium |
 

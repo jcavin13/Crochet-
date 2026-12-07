@@ -158,6 +158,9 @@ const EXPECTED: Record<string, string> = {
   'vintage-priscilla-pair-wheel-6': 'D6',
   'vintage-beeton-doyley-gap-wheel-28': 'C28',
   'vintage-priscilla-gap-shell-rosette-6': 'D6',
+  // batch 8: a 6-fold three-layer rose (Rnds 1-7) under a 4-fold round of loops and dots (Rnd 8), so
+  // the whole piece keeps only the half turn the two share
+  'vintage-riego-medieval-rose-6': 'C2',
 };
 
 /** Pieces worked in rows: the analysis reports C1 and says it does not apply. */
@@ -173,7 +176,7 @@ const NAME_ORDER_EXCEPTIONS = [
   'vintage-beeton-doyley-mesh-wheel-8', 'vintage-white-wheel-12',
   'vintage-kerzman-leaf-rosette-8', 'vintage-white-fringe-wheel-20', 'vintage-white-mat-leaves-8',
   'vintage-rundall-point-medallion-8', 'vintage-rundall-fan-medallion-4', 'vintage-clark-button-5',
-  'vintage-priscilla-star-mesh-doily-5',
+  'vintage-priscilla-star-mesh-doily-5', 'vintage-riego-medieval-rose-6',
 ];
 /** Defects the analysis reports in corpus files (faithful copies of the original, see EXPECTED). */
 const EXPECTED_DEFECTS: Record<string, number> = {

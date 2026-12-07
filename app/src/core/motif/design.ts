@@ -400,23 +400,27 @@ export function planMotif(spec: MotifSpec, P: ParamSet, opts: { steps?: Step[] }
 /**
  * Generator 3 (issue M14): planner lookahead. The planner chooses round by round, so a round can
  * leave the next nothing that lies flat (a moss round on a 16-dc octagon start, a shell edge after
- * plain rounds). When a round of the plan does not lie flat, each of the up to two rounds before
- * it is planned again with each of its other parameter choices (up to LOOKAHEAD_ALTS, in the
- * planner's own order) pinned, the rest planned as usual; a choice is planned in full only when the
- * rounds up to the bad one then lie flat. The first plan that lies flat, else the best (fewest rounds
- * off, then score), is kept. Every layer must still be worked.
+ * a loose puff round). When rounds of the plan do not lie flat, each round from the last of them back
+ * to two rounds before the first (the bad rounds themselves included) is planned again with each of
+ * its other parameter choices (up to LOOKAHEAD_ALTS, in the planner's own order) pinned, the rest
+ * planned as usual. A choice is planned in full only when the rounds up to the one after it then have
+ * no more rounds off than the plan has there; at most LOOKAHEAD_PLANS full plans are made. The first
+ * plan that lies flat, else the best (fewest rounds off, then score), is kept. Every layer must
+ * still be worked.
  */
 const LOOKAHEAD_ALTS = 5;
+const LOOKAHEAD_PLANS = 12;
 function lookahead(spec: MotifSpec, P: ParamSet, plan: MotifPlan): MotifPlan {
   if (planOk(plan)) return plan;
-  const offOf = (q: MotifPlan) => q.rounds.filter((r) => r.pred.cls !== 'flat' || r.pred.loose).length;
-  const rank = (q: MotifPlan) => (planOk(q) ? 0 : 1000 + 10 * offOf(q)) + q.rounds.reduce((a, r) => a + r.score, 0);
+  const off = (r: PlannedRound) => r.pred.cls !== 'flat' || r.pred.loose;
+  const offOf = (rs: PlannedRound[]) => rs.filter(off).length;
+  const rank = (q: MotifPlan) => (planOk(q) ? 0 : 1000 + 10 * offOf(q.rounds)) + q.rounds.reduce((a, r) => a + r.score, 0);
   const sources = (q: MotifPlan) => [...new Set(q.rounds.filter((x) => !x.auto).map((x) => x.source))].join(',');
   const pl0 = new Planner(spec, P);
   const steps0 = expand(spec, pl0.n, pl0.warnings);
-  const bad = plan.rounds.findIndex((r) => r.pred.cls !== 'flat' || r.pred.loose);
-  let best = plan, bestRank = rank(plan);
-  for (let j = bad - 1; j >= Math.max(0, bad - 2) && !planOk(best); j--) {
+  const offs = plan.rounds.map((r, i) => (off(r) ? i : -1)).filter((i) => i >= 0);
+  let best = plan, bestRank = rank(plan), full = 0;
+  for (let j = offs[offs.length - 1]; j >= Math.max(0, offs[0] - 2) && !planOk(best) && full < LOOKAHEAD_PLANS; j--) {
     const r = plan.rounds[j];
     if (r.auto || r.span || r.source < 0) continue;
     const si = steps0.findIndex((s) => s.source === r.source);
@@ -428,12 +432,15 @@ function lookahead(spec: MotifSpec, P: ParamSet, plan: MotifPlan): MotifPlan {
     if (k !== si || pl.rounds.length !== j) continue;
     const seen = new Set([JSON.stringify(r.params)]);
     const alts = pl.candidates(steps0[si]).map((c) => c.cand.params).filter((q) => { const key = JSON.stringify(q); if (seen.has(key)) return false; seen.add(key); return true; }).slice(0, LOOKAHEAD_ALTS);
+    const upto = Math.min(plan.rounds.length - 1, j + 1);
     for (const params of alts) {
+      if (full >= LOOKAHEAD_PLANS) break;
       const steps = steps0.map((s, x) => (x === si ? { ...s, params: { ...params } } : s));
-      // cheap first: the rounds up to the bad one, planned with this choice, must lie flat
+      // cheap first: up to the round after this one, no more rounds off than the plan has there
       const pre = new Planner(spec, P);
-      for (let x = 0; x < steps.length && pre.rounds.length <= bad; x++) pre.add(steps[x]);
-      if (!pre.rounds.slice(0, bad + 1).every((r) => r.pred.cls === 'flat' && !r.pred.loose)) continue;
+      for (let x = 0; x < steps.length && pre.rounds.length <= upto; x++) pre.add(steps[x]);
+      if (pre.rounds.length <= upto || offOf(pre.rounds.slice(0, upto + 1)) > offOf(plan.rounds.slice(0, upto + 1))) continue;
+      full++;
       const q = planMotifOnce(spec, P, { steps });
       q.warnings = [...pl0.warnings.filter((w) => !q.warnings.includes(w)), ...q.warnings];
       if (sources(q) !== sources(plan)) continue;

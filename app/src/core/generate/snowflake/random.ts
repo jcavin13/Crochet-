@@ -30,6 +30,12 @@ export interface SnowConstraints {
   /** Major/minor arms: 'auto' (default), 'major' (no minor points), 'both'. */
   arms?: 'auto' | 'major' | 'both';
   params?: ParamSet;
+  /**
+   * Sampler version: 1 (default, kept byte-identical) or 2 — the round-catalogue tips as well: the
+   * graded 5-7-5 picot crown (#20), the picot-crowned loop (#21) and the straight sc spike set on a
+   * solid body (#17, the body's last round solid corners).
+   */
+  version?: 1 | 2;
 }
 
 const THREAD = paramSetById('thread-10_1.5mm') ?? paramSetById(paramsFile.default_set) ?? paramsFile.sets[0];
@@ -41,6 +47,29 @@ function weighted<T extends string>(rnd: () => number, w: Partial<Record<T, numb
   return e[e.length - 1][0];
 }
 const int = (rnd: () => number, lo: number, hi: number) => lo + Math.floor(rnd() * (hi - lo + 1));
+
+/**
+ * Version 2 of a draw: version 1's draw, then the tip redrawn among the catalogue tips as well (its
+ * own stream, so version 1 is untouched). A straight spike stands on a solid body: the last body
+ * round becomes solid corners (a body of none gets one) and the spine is worked back in sc.
+ */
+function drawV2(rnd: () => number, r2: () => number, c: SnowConstraints): SnowflakeSpec {
+  const s = draw(rnd, c);
+  const bold = c.bold ?? 0.4, spiky = c.spiky ?? 0.6, ornate = c.ornate ?? 0.5;
+  const tip = weighted<TipStyle>(r2, {
+    [s.arm.tip]: 2, crown: 0.4 + 1.2 * ornate, cluster: 0.2 + (1 - spiky) * (0.4 + ornate), straight: 0.3 + spiky * bold * 2,
+  } as Partial<Record<TipStyle, number>>);
+  if (tip === s.arm.tip) return s;
+  const arm = { ...s.arm, tip };
+  if (tip === 'cluster') { arm.branches = 0; arm.picot = Math.min(arm.picot, 4); }
+  if (tip === 'crown') arm.picot = Math.max(4, Math.min(5, arm.picot));
+  if (tip === 'straight') {
+    arm.back = 'sc'; arm.branches = Math.min(arm.branches, 1);
+    const body = s.body.length ? s.body.slice(0, -1) : [];
+    return { ...s, arm, body: [...body, { motif: 'corners', params: { side: 'solid' } }] };
+  }
+  return { ...s, arm };
+}
 
 function draw(rnd: () => number, c: SnowConstraints): SnowflakeSpec {
   const bold = c.bold ?? 0.4, spiky = c.spiky ?? 0.6, ornate = c.ornate ?? 0.5;
@@ -118,8 +147,9 @@ export function randomSnowflake(seed: number, c: SnowConstraints = {}): Snowflak
   const params = c.params ?? THREAD;
   const size = c.sizeCm ?? [6, 10];
   let best: SnowEval | null = null;
+  const r2 = c.version === 2 ? prng((seed * 2654435761 + 101) >>> 0) : undefined;
   for (let attempt = 0; attempt < 16; attempt++) {
-    const ev = fitSize(draw(rnd, c), params, size);
+    const ev = fitSize(r2 ? drawV2(rnd, r2, c) : draw(rnd, c), params, size);
     if (!best || (ev.ok && !best.ok) || (ev.ok === best.ok && ev.miss < best.miss)) best = ev;
     if (ev.ok && ev.miss === 0) break;
   }

@@ -54,6 +54,9 @@ if (!only || only === 'snowflake') {
   group('snowflake random', function* () {
     for (let s = 0; s < SEEDS; s++) { const spec = randomSnowflake(s, {}); yield h(JSON.stringify(spec)) + h(generateSnowflake(spec, P).text); }
   });
+  group('snowflake random v2', function* () {
+    for (let s = 0; s < SEEDS; s++) { const spec = randomSnowflake(s, { version: 2 }); yield h(JSON.stringify(spec)) + h(generateSnowflake(spec, P).text); }
+  });
 }
 if (process.argv.includes('--new')) {
   const W = paramSetById('worsted-4_5.0mm') ?? P;

@@ -1360,6 +1360,25 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         if (ga.every((id) => hOf(graph.nodes[id]) <= 1.3)) gap[i] *= 2;
       }
     }
+    // (stitches worked round a fan of the row below, "(dc, ch 1) in each st across" over its tops:
+    // drawn wrapped round the fan afterwards (wrapRows.ts), they take no room from the rest of the row)
+    if (!radial && !closed) {
+      const onFan = solveItems.map((it) => {
+        if (it.kind === 'ch') return 0;
+        const a = graph.nodes[it.rep].into;
+        if (!(it.kind === 'st' && a.length === 1 && 'node' in a[0] && !a[0].part && fanRow[a[0].node] && graph.nodes[a[0].node].round === k - 1)) return -1;
+        // (a fan of five or more: not a ripple's "3 sc in next st")
+        const b = graph.nodes[a[0].node].into[0];
+        const m = !b ? 0 : 'space' in b ? spaceSt[b.space].length : kids.nodes[b.node].filter((c) => !isSl(c) && graph.nodes[c].round === k - 1).length;
+        return m >= 5 ? 1 : -1;
+      });
+      for (let i = 0; i + 1 < n; i++) {
+        let a = i, b = i + 1;
+        while (a > 0 && onFan[a] === 0) a--;
+        while (b < n - 1 && onFan[b] === 0) b++;
+        if (onFan[a] === 1 && onFan[b] === 1) gap[i] = Math.min(gap[i], 0.15);
+      }
+    }
     let wrapGap = n > 1 ? toCourse(solveItems[n - 1].half + solveItems[0].half) : 0;
     // (not round 1 into a ring, already spread evenly by width — sharing there left the slack at the
     // seam; not a pointed round: its stitches sit on their anchors and the chains between the arms
@@ -1698,7 +1717,15 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       // seam, not standing on it a round higher
       if (closed && it === seamCloser) top = Math.max(0.3, maxH);
       if (spike) spikeOf[it.rep] = 1;
-      const [tx, ty] = F.pos(s, top);
+      let [tx, ty] = F.pos(s, top);
+      // (radial: a wide shell in a narrow space — a pineapple's "(2 dc, ch 1, 2 dc) in next ch-1 sp,
+      // ch 1, (2 dc, ch 1, 2 dc) in same sp" — its outer stitches reach sideways from the one place:
+      // each no longer than a little over its own length, the tops on an arc, a fan — not a broom of
+      // long legs to the round's line)
+      if (radial && it.kind === 'st' && pts.length === 1 && a0 && 'space' in a0 && graph.spaces[a0.space].chains.length <= 2 && spaceSt[a0.space].length >= 4) {
+        const L = Math.hypot(tx - pts[0].x, ty - pts[0].y), Lm = 1.3 * hOf(nd) * Math.max(1, kappa);
+        if (L > Lm) { tx = pts[0].x + (tx - pts[0].x) * Lm / L; ty = pts[0].y + (ty - pts[0].y) * Lm / L; }
+      }
       if (!pts.length) { const [bx, by] = F.pos(s, prevTop); pts.push({ x: bx, y: by }); }
       const mx = pts.reduce((a, p) => a + p.x, 0) / pts.length, my = pts.reduce((a, p) => a + p.y, 0) / pts.length;
       const rot = Math.atan2(ty - my, tx - mx);

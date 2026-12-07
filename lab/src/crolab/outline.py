@@ -547,7 +547,8 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
                     continue
                 if p >= 0:
                     between = ids[pos[p] + 1:pos[i]]
-                    ch = [x for x in between if chsp.get(x) == r]
+                    # (round 10) a knot stitch's drawn-out loop stands as a loop between the stitches too
+                    ch = [x for x in between if chsp.get(x) == r or g.nodes[x].get("tag") == "knot"]
                     if first:
                         room = first_room(p, i)
                     else:

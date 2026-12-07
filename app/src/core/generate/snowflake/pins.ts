@@ -88,8 +88,13 @@ export function snowflakePins(res: Pick<SnowflakeResult, 'pattern' | 'shape'>): 
     const tipKind = el.kind === 'minor' ? 'minor' : 'tip';
     const sp = spineAt.get(gr.open);
     if (!sp) {
-      const pic = gr.interior.find((i) => g.nodes[i].type === 'picot');
-      if (pic !== undefined) push(pic, el.tip, tipKind);
+      // a pointed loop (or a minor picot): its picot is the tip; a loop crowned by three picots
+      // (#21) is pinned at the middle one, its two sides at the others
+      const pics = gr.interior.filter((i) => g.nodes[i].type === 'picot');
+      if (pics.length === 3 && el.sides.length === 2) {
+        push(pics[1], el.tip, tipKind);
+        push(pics[0], el.sides[0], 'branch'); push(pics[2], el.sides[1], 'branch');
+      } else if (pics.length) push(pics[0], el.tip, tipKind);
       return;
     }
     const { tip, sides, branches: pb } = armPinNodes(g, sp);

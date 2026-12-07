@@ -43,6 +43,7 @@ scan are transcribed.
 | 18 | *The Rundall Book of Edgings, Medallions, Insertions and Tatting* | "Collected and arranged by Myrtle V. Rundall" | Needlework, Marion, Iowa (printed by The Torch Press, Cedar Rapids) | 1915 ("Copyright, 1915, by Myrtle V. Rundall", PDF p. 4, read from the image; the OCR reads "1815"); LC stamp "JAN 20 1916", "©CLA418545" | 24 | `rundallbookofedg00rund` | edgings and insertions in rows, round medallions, Hardanger crochet on linen, braid laces, tatting; no printed page numbers | **2** (batch 6: Figs. 14, 19) | most edgings print one repeat or less ("continue"); several need rings made mid-row (N1), the drop-loop join (N2) or short rows (N6); some are on linen or braid (V7) |
 | 19 | *The Priscilla Tatting Book No. 2. A collection of beautiful and useful patterns with directions for working* | "Edited by Julia E. Sanders" (IA metadata: Jessie M. De Witt; the printed editor is recorded) | The Priscilla Publishing Company, 85 Broad Street, Boston | 1915 ("Copyright, 1915", PDF p. 9; LC stamp "AUG -4 1915", "©CLA401984", PDF p. 10). The owner's label "Priscilla Tatting Book 1909" is wrong: this is No. 2 | 64 | `priscillatatting00dewi` | tatting; three small crochet pieces (balls for a bag, a jabot ornament, a butterfly body) | **3** (batch 6) | the rest is tatting (out of scope) |
 | 20 | *The New Maltese Crochet Designs, complete with instructions* | (none printed; IA metadata: Anna Francis) | The Riley-Francis Co., Covington, Kentucky | 1915 ("Copyright, 1915, by The Riley-Francis Co."; LC stamp "DEC 24 1915", "©CLA420062") | 32 | `newmaltesecroche00fran` | hairpin (Maltese) crochet: strips, rosettes, edgings | 0 | blocked: hairpin strip (N3) and knot stitch (N4) |
+| 21 | *The Crochet Book, containing the prize medal antimacassars in raised crochet* (the archive catalogue: seventeenth series) | Mlle. Riego de la Branchardière ("by appointment to H.R.H. the Princess of Wales") | Simpkin, Marshall, and Co., London; "and of the Authoress, 238 Oxford Street" | 1870 (title page "1870.", "Entered at Stationers' Hall") | not downloaded (OCR text only) | `crochetbookseven00rieg` (Boston Public Library copy) | three antimacassars in raised crochet (roses and carnations, Medieval Rose, vine) made of sprays, roses, medallions and joining bars; Greek lace squares and crosses; the book's own stitch definitions (pp. 35-36) | **1** (batch 8: The Medieval Rose) | read from the archive's OCR text (`archive.org/stream/…_djvu.txt`) only: the scan's file hosts were not reachable in batch 8, so no page image was checked |
 
 Total transcribed: **13** patterns from 5 books (1847, 1870, 1883, c. 1890, 1915), all worked in
 the round (the Lambert piece is a spiral disc with a four-round colour border).
@@ -168,6 +169,7 @@ Batch 7 (2026-12-06, notation 3.15):
 | `vintage-priscilla-pair-wheel-6.cro` | Priscilla C&D 1915, Figure 76 doily (rounds 1-5 of 13) | 38 (40) | a wheel of stitch pairs: V pairs, fans only in the V spaces, dc-and-ch-1 spokes, 2-dc pairs missing the space over each gap (2026-12-07) | US (translated) |
 | `vintage-beeton-doyley-gap-wheel-28.cro` | Beeton 1870, D'Oyley No. 1, No. 8 | 234 (256) | a round worked wholly between the stitches below (2 dc in each gap), 28-fold (2026-12-07) | UK |
 | `vintage-priscilla-gap-shell-rosette-6.cro` | Priscilla C&D 1915, Figure 67 doily (rounds 1-4) | 34 (36) | a shell set into the gap in the middle of its group, sl st in the gap between groups (2026-12-07) | US (translated) |
+| `vintage-riego-medieval-rose-6.cro` | Riego 1870, The Medieval Rose (complete) | 20 (OCR only) | a raised rose: three layers of petals whose chain loops are worked between the end stitches of neighbouring petals, kept at the back; a 4-fold last round with stems of three chain rings (batch 8, 2026-12-07) | UK |
 
 Rounds, stitch counts, symmetry and techniques are in the table in `data/README.md` section B.
 
@@ -248,6 +250,13 @@ files use ch-3 picots and say so). Files keep the names (`terms: US`).
 tatting terms; the crochet pieces use "d" without defining it. Read as the Priscilla house "double" =
 US sc (as defined in *Centrepieces and Doilies*, same publisher, same year): an inference, stated in
 each file. Translated to US names.
+
+**Riego (London, 1870).** "Instruction, and explanation of terms" (printed pp. 35-36): single stitch
+(needle into a stitch, thread drawn through it and the loop on the needle at once: slip stitch); plain
+stitch (a loop drawn up, then through the two loops: UK double crochet = US sc); treble stitch (thread
+round once, worked off two and two: UK treble = US dc); long stitch (twice round: UK double treble);
+extra long stitch (three times round). "Join": take the needle out, insert it in the stitch to be joined,
+draw the loop through. The file keeps UK names (`terms: UK`, ss/dc/tr).
 
 **Old and New Designs (St. Louis, undated), the Priscilla Filet book.** Not used; terms not needed
 (Old and New uses "dc. double crochet, t. treble, dt. double treble, tt. triple treble" on PDF p. 6).
@@ -629,3 +638,35 @@ Counts, batch 7 (second round, 2026-12-07): **4 more transcribed (Fig. 80, round
 
 Counts, batch 7: **15 pieces re-read or judged; 1 transcribed (a faithful subset, rows 1-3 of Clark
 Buttons No. 4); the rest skipped as listed.** New element in the corpus: a padding ring.
+
+## Candidate ledger, batch 8 (2026-12-07)
+
+Batch 8 was asked to finish Priscilla C&D Fig. 36 as a project and to look for new dated
+public-domain books where the network already allowed it (no permission or environment request was
+made). What was reachable on 2026-12-07: the Internet Archive's main host (`archive.org`: advanced
+search, `/metadata/<id>`, and the OCR text at `/stream/<id>/<id>_djvu.txt`). Not reachable: the
+archive's file hosts (`ia*.us.archive.org`, proxy 403, so no scan or page image), `gutenberg.org`
+(504 gateway timeout), `antiquepatternlibrary.org` and `commons.wikimedia.org` (proxy 403, "no rule
+or network setting allows this host"). Licence terms seen: the archive items state no licence except
+`jpcoats-5` (Public Domain Mark 1.0); several carry the Library of Congress note "unaware of copyright
+restrictions". Only books whose own title page or copyright line gives the date and publisher were
+considered; nothing was downloaded into the repository.
+
+| Book | Piece | Status |
+|---|---|---|
+| Priscilla C&D 1915 | Fig. 36 (p. 20, PDF 22): wheels joined picot to picot round a centre | skipped, underdetermined (V6): the wheels are "made as in Fig. 97" and the centre's rounds 1-3 "the same as those of Fig. 98", round 4 widens "at every 13th st" with no total, and the ring is joined to the centre "after every 5th st ... with long trebles of 4, 5, or 6 loops between wheels"; the notation's picot joins (batch 7) could carry the joins, but the pieces they join are not fixed by the text |
+| Riego 1870 (new, book 21) | The Medieval Rose (p. 20) | transcribed, complete: `vintage-riego-medieval-rose-6.cro` (choices 1-7 in the file's notes; OCR only) |
+| | Square and Greek Cross (Greek lace, pp. 30-33) | skipped: ovals worked up and down their own chains with dots and bars joined across ("join to the 3rd plain stitch after the dot on the left side of the 1st oval"), vandykes in ribbed crochet turned back; too much rests on OCR that cannot be checked against the image; only the 3-round centre of the Square is plain, and it adds nothing new |
+| | The Roses (prize antimacassar, pp. 7-8) | skipped: a strip of petals on a 51-chain foundation rolled into a rose, then rounds on the upper and lower edges of a slip-stitch round (front/back of a slip stitch, not in the notation) |
+| | Sprays, medallions, joinings | skipped: sprays and bars joined to other pieces at places named only by the pieces (J1) |
+| *Mrs. Gaugain's Crochet D'Oyley Book*, No. I (title page: Edinburgh, I. J. Gaugain; London, Ackermann; 1846; OCR, `mrsgaugainscroch00gaug`) | all | skipped: increases unplaced ("letting out so as to make in all 49") (V6) |
+| Anne Orr, *Center Pieces and Lunch Sets in Crochet Work* (Nashville, "Copyrighted ... September, 1915"; OCR, `centerpieceslung00orra`) | all | skipped: instructions too short to fix the stitches ("18 t with 4 loops, join in 5th t") (V6) |
+| *The Priscilla Crochet Book, Edgings and Insertions, No. 2* (Boston, "Copyright, 1916, by The Priscilla Publishing Company"; OCR, `priscillacrochet00robi`) | edgings and insertions | skipped: two- and three-column pages whose OCR interleaves the columns, with no page image to check against |
+| Richardson Silk Co., *Richardson's Complete Instruction Book* (Book No. 1; Chicago and New York; copyright stamp "C1.A411756 OCT 1 1915"; OCR, `richardsonscroch01rich`) | border of octagons | skipped: rounds worked into named chain stitches ("1 d c in first st of 3 ch") with spaces not placed ("1 d c in each of next 3 spaces"), and octagons joined while made (J1) |
+| J. & P. Coats *Crochet Book No. 5*, designed by Anne Orr ("Copyrighted 1920 by J. & P. Coats (R. I.) Incorporated, Pawtucket, R. I."; Public Domain Mark 1.0; OCR, `jpcoats-5`) | medallions on cover | skipped: OCR runs columns together; "8th and 9th Rows—Same way, decreasing number of sc" and similar gives no counts (V6) |
+
+Counts, batch 8: **9 books or pieces judged; 1 transcribed (Riego's Medieval Rose, complete, from OCR
+text); the rest skipped as listed.** About 10 were hoped for: without page images the multi-column
+1915-1920 booklets cannot be read faithfully, and the single-column books found (Gaugain, Riego) are
+mostly assembled pieces or leave increases unplaced. New elements in the corpus: layered petals on
+loops worked between petals (a raised rose), a 6-fold piece finished by a 4-fold round.

@@ -88,7 +88,7 @@ export default function SnowflakeDesigner({ state, setState, kindSwitch }: { sta
   const thread = useDesignYarn(res.pattern, params);
   const stale = deferred !== state;
   const { actions } = useSaveOpen(res.text);
-  const constraints = { bold: state.bold, spiky: state.spiky, ornate: state.ornate, sizeCm: [Math.max(3, state.sizeCm - 1), state.sizeCm + 1] as [number, number], points: spec.points };
+  const constraints = { bold: state.bold, spiky: state.spiky, ornate: state.ornate, sizeCm: [Math.max(3, state.sizeCm - 1), state.sizeCm + 1] as [number, number], points: spec.points, version: 2 as const };
   const gallery = useGallery(state.gallerySeed, galleryCount, state.base, constraints, state.paramsId, view === 'gallery');
   const title = res.text.match(/^title: (.*)$/m)?.[1] ?? 'Snowflake';
 
@@ -233,7 +233,7 @@ export default function SnowflakeDesigner({ state, setState, kindSwitch }: { sta
       <Card className="dz-card stack">
         <div className="dz-label">Arms</div>
         <Chips<TipStyle> label="Tip" value={spec.arm.tip} onChange={(tip) => setSpec({ arm: { ...spec.arm, tip } })}
-          options={(['picot', 'trefoil', 'spike', 'bobble', 'loop'] as TipStyle[]).map((t) => ({ value: t, label: TIP_LABEL[t] }))} />
+          options={(['picot', 'trefoil', 'crown', 'spike', 'straight', 'bobble', 'loop', 'cluster'] as TipStyle[]).map((t) => ({ value: t, label: TIP_LABEL[t] }))} />
         <Slider label="Arm length" min={3} max={24} value={spec.arm.length} format={(v) => `ch ${v}`} onChange={(v) => setSpec({ arm: { ...spec.arm, length: v } })} />
         <Slider label="Branch pairs" min={0} max={3} value={spec.arm.branches} format={(v) => (v ? `${v} pair${v > 1 ? 's' : ''} of side ${spec.arm.branchForm === 'chain' ? 'branches' : 'picots'}` : 'none')} disabled={spec.arm.tip === 'loop'} onChange={(v) => setSpec({ arm: { ...spec.arm, branches: v } })} />
         <SegmentedControl<'picot' | 'chain'> label="Side branches" value={spec.arm.branchForm ?? 'picot'} onChange={(f) => setSpec({ arm: { ...spec.arm, branchForm: f === 'chain' ? 'chain' : undefined } })}
