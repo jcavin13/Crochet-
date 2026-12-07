@@ -30,7 +30,7 @@ export function cornerStitch(kind: LayerKind, p: LayerParams, step: number): Sti
     case 'mesh': case 'vstitch': return p.st === 'tr' ? 'tr' : 'dc';
     case 'trefoil': return 'dc';
     case 'crab': return 'rsc';
-    case 'arches': case 'fringe': case 'rings': case 'picot-arches': return 'sc';
+    case 'arches': case 'fringe': case 'rings': case 'picot-arches': case 'knot-loops': return 'sc';
     case 'arch-fans': case 'graduated-fans': return step === 0 ? 'sc' : 'dc';
     default: return 'dc';
   }
@@ -75,7 +75,7 @@ export function frameSegments(row1: Entry[], width: number, sides: [number, numb
 export interface FrameRow { body: string; segs: Seg[]; out: Entry[] }
 
 /** One row of a frame over the segments of the row below (absolute order). */
-export function frameRow(segs: Seg[], kind: LayerKind, params: LayerParams, period: number, step: number, forward: boolean, width: number, terms: Terms, arms?: number): FrameRow {
+export function frameRow(segs: Seg[], kind: LayerKind, params: LayerParams, period: number, step: number, forward: boolean, width: number, terms: Terms, arms?: number, stitchMm?: number): FrameRow {
   const def = LAYERS[kind];
   const cs = cornerStitch(kind, params, step);
   const a = arms ?? cornerArms(cs);
@@ -90,7 +90,7 @@ export function frameRow(segs: Seg[], kind: LayerKind, params: LayerParams, peri
     if (sg.kind === 'side') {
       const Ns = width * sg.k + 1;
       ops = [];
-      for (const op of def.ops({ N: Ns, params, period, step, forward })) {
+      for (const op of def.ops({ N: Ns, params, period, step, forward, stitchMm })) {
         if (op.kind === 'tch') continue;
         if (op.kind === 'work') {
           if (op.col === 0 || op.col === Ns - 1) continue;

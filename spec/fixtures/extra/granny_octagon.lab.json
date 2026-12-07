@@ -2,12 +2,12 @@
  "name": "granny_octagon",
  "source": "compiled",
  "class": "flat",
- "A": 0.0085,
- "W": 0.0269,
- "Rg": 54.5632,
- "outer_radius": 68.6502,
- "n_nodes": 257,
- "energy": 0.0553,
+ "A": 0.0002,
+ "W": 0.0033,
+ "Rg": 57.7794,
+ "outer_radius": 71.6623,
+ "n_nodes": 274,
+ "energy": 0.0791,
  "per_round": [
   {
    "round": 0,
@@ -19,23 +19,23 @@
   {
    "round": 1,
    "class": "flat",
-   "A": 0.0003,
-   "W": 0.0025,
-   "Rg": 40.3772
+   "A": 0.0001,
+   "W": 0.0042,
+   "Rg": 40.9232
   },
   {
    "round": 2,
    "class": "flat",
-   "A": 0.0075,
-   "W": 0.0256,
-   "Rg": 46.4345
+   "A": 0.0001,
+   "W": 0.0033,
+   "Rg": 49.2274
   },
   {
    "round": 3,
    "class": "flat",
-   "A": 0.0068,
-   "W": 0.0236,
-   "Rg": 54.6883
+   "A": 0.0002,
+   "W": 0.0033,
+   "Rg": 57.7794
   }
  ],
  "regions": {
@@ -43,80 +43,80 @@
   "overall": "flat",
   "body": {
    "class": "flat",
-   "curl": 0.0256
+   "curl": 0.0029
   },
   "sides": [
    {
     "index": 0,
     "label": "Side 1",
     "class": "flat",
-    "wave": 0.0072,
-    "pull": -0.0816,
-    "excess": 0.1494,
-    "nodes": 9
+    "wave": 0.0328,
+    "pull": 0.0,
+    "excess": 0.0,
+    "nodes": 7
    },
    {
     "index": 1,
     "label": "Side 2",
     "class": "flat",
-    "wave": 0.0067,
-    "pull": -0.0891,
-    "excess": 0.1494,
-    "nodes": 9
+    "wave": 0.0381,
+    "pull": 0.0,
+    "excess": 0.0,
+    "nodes": 7
    },
    {
     "index": 2,
     "label": "Side 3",
     "class": "flat",
-    "wave": 0.0053,
-    "pull": -0.0895,
-    "excess": 0.1494,
-    "nodes": 9
+    "wave": 0.0363,
+    "pull": 0.0,
+    "excess": 0.0,
+    "nodes": 7
    },
    {
     "index": 3,
     "label": "Side 4",
     "class": "flat",
-    "wave": 0.0082,
-    "pull": -0.0878,
-    "excess": 0.1494,
-    "nodes": 9
+    "wave": 0.0341,
+    "pull": 0.0,
+    "excess": 0.0,
+    "nodes": 7
    },
    {
     "index": 4,
     "label": "Side 5",
     "class": "flat",
-    "wave": 0.0092,
-    "pull": -0.0887,
-    "excess": 0.1494,
-    "nodes": 9
+    "wave": 0.0394,
+    "pull": 0.0,
+    "excess": 0.0,
+    "nodes": 7
    },
    {
     "index": 5,
     "label": "Side 6",
     "class": "flat",
-    "wave": 0.0109,
-    "pull": -0.0893,
-    "excess": 0.1494,
-    "nodes": 9
+    "wave": 0.0326,
+    "pull": 0.0,
+    "excess": 0.0,
+    "nodes": 7
    },
    {
     "index": 6,
     "label": "Side 7",
     "class": "flat",
-    "wave": 0.0092,
-    "pull": -0.0874,
-    "excess": 0.1494,
-    "nodes": 9
+    "wave": 0.0384,
+    "pull": 0.0,
+    "excess": 0.0,
+    "nodes": 7
    },
    {
     "index": 7,
     "label": "Side 8",
     "class": "flat",
-    "wave": 0.0201,
-    "pull": -0.0196,
-    "excess": 0.1514,
-    "nodes": 9
+    "wave": 0.0294,
+    "pull": -0.0285,
+    "excess": 0.0,
+    "nodes": 7
    }
   ],
   "corners": [
@@ -124,73 +124,73 @@
     "index": 0,
     "label": "Corner 1",
     "class": "flat",
-    "lift": 0.0018,
-    "wave": 0.0,
-    "perCorner": 0.2853,
-    "nodes": 1
+    "lift": 0.0032,
+    "wave": 0.0231,
+    "perCorner": 0.0036,
+    "nodes": 2
    },
    {
     "index": 1,
     "label": "Corner 2",
     "class": "flat",
-    "lift": 0.0093,
-    "wave": 0.0,
-    "perCorner": 0.2854,
-    "nodes": 1
+    "lift": 0.0068,
+    "wave": 0.0098,
+    "perCorner": 0.0036,
+    "nodes": 2
    },
    {
     "index": 2,
     "label": "Corner 3",
     "class": "flat",
-    "lift": 0.0121,
-    "wave": 0.0,
-    "perCorner": 0.2854,
-    "nodes": 1
+    "lift": 0.001,
+    "wave": 0.0229,
+    "perCorner": 0.0036,
+    "nodes": 2
    },
    {
     "index": 3,
     "label": "Corner 4",
     "class": "flat",
-    "lift": 0.0144,
-    "wave": 0.0,
-    "perCorner": 0.2854,
-    "nodes": 1
+    "lift": 0.0074,
+    "wave": 0.0037,
+    "perCorner": 0.0036,
+    "nodes": 2
    },
    {
     "index": 4,
     "label": "Corner 5",
     "class": "flat",
-    "lift": 0.0097,
-    "wave": 0.0,
-    "perCorner": 0.2854,
-    "nodes": 1
+    "lift": 0.0034,
+    "wave": 0.0206,
+    "perCorner": 0.0036,
+    "nodes": 2
    },
    {
     "index": 5,
     "label": "Corner 6",
     "class": "flat",
-    "lift": 0.008,
-    "wave": 0.0,
-    "perCorner": 0.2854,
-    "nodes": 1
+    "lift": 0.0054,
+    "wave": 0.0161,
+    "perCorner": 0.0036,
+    "nodes": 2
    },
    {
     "index": 6,
     "label": "Corner 7",
     "class": "flat",
-    "lift": 0.0224,
-    "wave": 0.0,
-    "perCorner": 0.2854,
-    "nodes": 1
+    "lift": 0.0066,
+    "wave": 0.0111,
+    "perCorner": 0.0036,
+    "nodes": 2
    },
    {
     "index": 7,
     "label": "Corner 8",
     "class": "flat",
-    "lift": 0.0274,
-    "wave": 0.0,
-    "perCorner": 0.2853,
-    "nodes": 1
+    "lift": 0.0012,
+    "wave": 0.0227,
+    "perCorner": 0.0036,
+    "nodes": 2
    }
   ]
  }

@@ -55,8 +55,12 @@ export function measureRows(g: Graph, P: ParamSet): RowMeasure[] {
     for (const n of nodes) {
       if (n.type === 'picot') { picot = Math.max(picot, stitchParam(P, 'picot').height); continue; }
       if (ringSts.has(n.id)) continue;
+      // a knot stitch lies along the course as long as it is drawn out
+      if (n.tag === 'knot') { course += (n.length ?? 6) / w0; continue; }
       if (!counted(n)) continue;
-      course += stitchParam(P, n.countsAs ?? n.type).width / w0;
+      // a roll stitch lies on its side: about 2 sc wide at 10 wraps, 3 at 15 (docs/round_catalogue.md
+      // #11, an inference from the 1915 description, not a measurement)
+      course += n.tag === 'roll' ? Math.max(1, (n.wraps ?? 10) / 5) : stitchParam(P, n.countsAs ?? n.type).width / w0;
       h = Math.max(h, heightOf(P, n));
     }
     for (const s of g.spaces) {

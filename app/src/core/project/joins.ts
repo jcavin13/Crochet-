@@ -35,14 +35,14 @@
 import type { AlongItem, Item, Span, StitchItem, Target, Unit } from '../notation/ast';
 import { entryMatches, type Entry } from '../graph/targets';
 import type { Anchor, Graph, JoinMethod } from '../graph/types';
-import { facing, seamPoints, type Side } from './sides';
+import { facing, facingWithPicots, seamPoints, type Side } from './sides';
 
 /** Join points of side `x` (new piece) against side `nb` (neighbour): pairs of entry indices. */
 export interface JaygMatch {
   /** index into x.entries, and into facing(nb) */
   pairs: { x: number; f: number; corner: boolean }[];
-  /** what was matched: chain spaces (spaced sides) or stitches */
-  unit: 'chain spaces' | 'stitches';
+  /** what was matched: chain spaces (spaced sides) or stitches; loops / picots (`at loops` / `at picots`) */
+  unit: 'chain spaces' | 'stitches' | 'loops' | 'picots';
   countX: number;
   countNb: number;
   eased: boolean;
@@ -76,8 +76,32 @@ export function easeMap(n: number, m: number): number[] {
 /** May a join ease this difference? At most 10 % of the larger count. */
 export const easingAllowed = (a: number, b: number) => Math.abs(a - b) <= 0.1 * Math.max(a, b);
 
+/**
+ * `joining … at loops` / `at picots` (spec/project.md 4): the join points are only the side's chain
+ * loops (every chain space, the corner spaces included; a corner that is a stitch is not joined), or
+ * only its picots (`Side.picots`), j-th ↔ j-th in facing order. For picots, `x` indexes
+ * `x.picots` and `f` the neighbour's `facingWithPicots` list.
+ */
+function atMatch(x: Side, nb: Side, at: 'loops' | 'picots', easing?: boolean): JaygMatch | JoinMismatch {
+  const F = at === 'picots' ? facingWithPicots(nb, x.orientation) : facing(nb, x.orientation);
+  const want = at === 'picots' ? 'picot' : 'space';
+  const ix = at === 'picots' ? (x.picots ?? []).map((_, k) => k) : x.entries.flatMap((e, i) => (e.kind === 'space' ? [i] : []));
+  const inb = F.flatMap((e, i) => (e.kind === want ? [i] : []));
+  if (!ix.length || !inb.length) {
+    return { countX: ix.length, countNb: inb.length, unit: at, reason: `${ix.length ? 'has' : 'has no'} ${at} to join at, the other side ${inb.length ? `has ${inb.length}` : 'has none'}` };
+  }
+  let map: number[];
+  let eased = false;
+  if (ix.length === inb.length) map = ix.map((_, k) => k);
+  else if (easing && easingAllowed(ix.length, inb.length)) { map = easeMap(ix.length, inb.length); eased = true; }
+  else return { countX: ix.length, countNb: inb.length, unit: at };
+  const pairs = ix.map((xi, k) => ({ x: xi, f: inb[map[k]], corner: at === 'loops' && !!x.entries[xi].corner }));
+  return { pairs, unit: at, countX: ix.length, countNb: inb.length, eased };
+}
+
 /** Match the join points of two sides for join-as-you-go (see the module comment). */
-export function jaygMatch(x: Side, nb: Side, opts: { easing?: boolean } = {}): JaygMatch | JoinMismatch {
+export function jaygMatch(x: Side, nb: Side, opts: { easing?: boolean; at?: 'loops' | 'picots' } = {}): JaygMatch | JoinMismatch {
+  if (opts.at) return atMatch(x, nb, opts.at, opts.easing);
   const F = facing(nb, x.orientation);
   const spaced = x.spaced;
   const ix = interior(x.entries, spaced);
@@ -141,7 +165,7 @@ export function joinItems(piece: string, side: number, F: Entry[], f: number, sp
   const e = F[f];
   let place: Target;
   const nothing = [] as never[];
-  const unitOf = (x: Entry): Unit => (x.kind === 'space' ? { kind: 'space', word: 'sp' } : x.kind === 'rowEnd' ? { kind: 'rowEnd' } : x.kind === 'join' ? { kind: 'join' } : { kind: 'st' });
+  const unitOf = (x: Entry): Unit => (x.kind === 'space' ? { kind: 'space', word: 'sp' } : x.kind === 'rowEnd' ? { kind: 'rowEnd' } : x.kind === 'join' ? { kind: 'join' } : x.kind === 'picot' ? { kind: 'picot' } : { kind: 'st' });
   if (!point && e.corner && f === 0) place = { prep: 'in', place: { kind: 'first', unit: { kind: 'corner' } }, of: { kind: 'it' }, span };
   else if (!point && e.corner && f === F.length - 1) place = { prep: 'in', place: { kind: 'last', unit: { kind: 'corner' } }, of: { kind: 'it' }, span };
   else {
@@ -163,17 +187,31 @@ export interface PlannedJoin {
   pairs: { x: number; f: number }[];
   span: Span;
   point?: boolean;
+  /** `at picots`: pairs[].x indexes side.picots (the picot is shortened by one chain, the join follows it) */
+  at?: 'loops' | 'picots';
 }
 
 /**
  * The join plan of a copy's last round (graph/compile.ts JoinPlan) from its definition compiled on
  * its own (`def`, local ids) and its planned joins (sides in the definition's ids).
  */
-export function buildPlan(def: Graph, joins: PlannedJoin[]): { chains: Map<number, Item[]>; after: Map<number, Item[]>; used: Map<number, number> } {
+export function buildPlan(def: Graph, joins: PlannedJoin[]): { chains: Map<number, Item[]>; after: Map<number, Item[]>; used: Map<number, number>; picots: Set<number> } {
   // per target of the new piece: the joins into it, the side ending there first
   const bySpace = new Map<number, { order: number; items: Item[] }[]>();
   const byNode = new Map<number, { order: number; items: Item[] }[]>();
+  const picots = new Set<number>();
   for (const j of joins) {
+    if (j.at === 'picots') {
+      // a joined picot: one chain fewer, the join slip stitch into the neighbour's picot right after
+      // it ("ch 1, sl st in its picot, ch 1, close" for a ch-3 picot; spec/project.md 4)
+      for (const p of j.pairs) {
+        const node = (j.side.picots![p.x].entry as { node: number }).node;
+        if (picots.has(node)) continue;
+        picots.add(node);
+        byNode.set(node, [{ order: 0, items: joinItems(j.piece, j.toSide, j.F, p.f, j.span) }]);
+      }
+      continue;
+    }
     for (const p of j.pairs) {
       const e = j.side.entries[p.x];
       // the side that ends at a shared corner in WORKING order joins first (a side running against
@@ -200,7 +238,7 @@ export function buildPlan(def: Graph, joins: PlannedJoin[]): { chains: Map<numbe
     for (let t = before + 1; t < before + used; t++) chains.set(ch[t], []);
   }
   for (const [id, js] of byNode) { js.sort((a, b) => a.order - b.order); after.set(id, js.flatMap((x) => x.items)); }
-  return { chains, after, used: usedBy };
+  return { chains, after, used: usedBy, picots };
 }
 
 /** Node type / tag / loop of a seam stitch. */

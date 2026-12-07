@@ -124,17 +124,36 @@ Rnd 4: ch 4 (does not count as st), *(2 tr, ch 2, 2 tr) in next st, dc in next 2
 });
 
 describe('alternate-round corners on a declared octagon (the plain-round window)', () => {
-  const text = readFileSync(extra + 'granny_octagon.cro', 'utf8');
-  it('the plain round has no corner groups; its corners are carried by the chart', () => {
-    const p = compile(text).pattern!;
+  it('the reference octagon (generator 2) has its corners in every round', () => {
+    const p = compile(readFileSync(extra + 'granny_octagon.cro', 'utf8')).pattern!;
     const info = detectPolygon(p.graph)!;
     expect(info.n).toBe(8);
-    expect(info.groups.has(2)).toBe(false);
+    expect([...info.groups.keys()]).toEqual([1, 2, 3]);
     const f = analyzeFlatness(p.graph, paramsFor(p));
     expect(f.rounds.every((r) => r.class === 'flat')).toBe(true);
-    // the chart lays every round out on the octagon
+    expect(f.rounds.slice(1).every((r) => r.shape === 'polygon')).toBe(true);
     const lay = layoutChart(p.graph, paramsFor(p));
     expect(lay.shape).toMatchObject({ kind: 'polygon', n: 8, from: 1 });
+  });
+  it('corners in fewer than half the rounds do not bear out the declaration (issue M12)', () => {
+    // the generator-1 granny octagon, the reference before M12: (3 dc, ch 1, 3 dc) corners in Rnd 2
+    // only, Rnds 3-4 plain granny rounds — 1 of 3 polygon rounds (a third passed, half does not)
+    const text = `title: t\nshape: octagon\nshape-from: Rnd 2\nnotation: 2\n
+Rnd 1: mr, ch 3 (counts as dc), 2 dc in ring, *ch 2, 3 dc in ring* x7, ch 2, join. (24 sts, 8 ch-2 sps)
+Rnd 2: sl st in same st, sl st in next st, sl st in next ch-2 sp, ch 3 (counts as dc), (2 dc, ch 1, 3 dc) in same sp, *(3 dc, ch 1, 3 dc) in next ch-2 sp* x7, join. (48 sts, 8 ch-1 sps)
+Rnd 3: ch 3 (does not count as st), 3 dc in same st, ch 1, sk next 2 sts, *3 dc in next ch-1 sp, ch 1, sk next 3 sts, 3 dc in next st, ch 1, sk next 2 sts* x7, 3 dc in next ch-1 sp, ch 1, sk next 3 sts, join. (48 sts, 16 ch-1 sps)
+Rnd 4: ch 3 (does not count as st), 3 dc in next ch-1 sp, ch 1, *sk next st, dc in next st, (ch 1, 3 dc in next ch-1 sp) x2, ch 1* x7, sk next st, dc in next st, ch 1, 3 dc in next ch-1 sp, ch 1, join, fasten off. (56 sts, 24 ch-1 sps)
+`;
+    const r = compile(text);
+    const p = r.pattern!;
+    const g = guidedPolygon(p.graph, 8, { from: 1 });
+    expect([g.found, g.missing, g.info]).toEqual([[1], [2, 3], null]);
+    expect(g.problem).toMatch(/declared octagon but/);
+    expect(r.diagnostics.map((d) => d.code)).toContain('W_SHAPE');
+    expect(detectPolygon(p.graph)).toBeNull();
+    expect(shapeVerdict(p.graph)).toMatchObject({ shape: 'circle', source: 'default' });
+    // judged as a circle instead: still flat
+    expect(analyzeFlatness(p.graph, paramsFor(p)).rounds.every((x) => x.class === 'flat' && x.shape === 'circle')).toBe(true);
   });
   it('a plain round that lags by one round of corner growth is flat; two in a row cup', () => {
     // dc octagon: corners every other round
@@ -156,7 +175,8 @@ describe('guided detection on the extra references (the same table as lab/tests/
   // asserts the identical values on the same graph files, so the two detectors cannot drift apart
   const GUIDED: Record<string, [number, number, Record<number, number[]>]> = {
     granny_square_3: [4, 1, { 1: [33, 42, 51, 60], 2: [75, 88, 101, 114] }],
-    granny_octagon: [8, 1, { 1: [48, 55, 62, 69, 76, 83, 90, 97] }],
+    // generator 2: (dc, ch 2, dc) corners in every round (issue M12)
+    granny_octagon: [8, 1, { 1: [48, 55, 62, 69, 76, 83, 90, 97], 2: [109, 118, 127, 136, 145, 154, 163, 172], 3: [185, 196, 207, 218, 229, 240, 251, 262] }],
     // arc corners (a bare chain arc is the corner; its group is its chains): Rnd 2's ch-5 arcs,
     // then Rnd 3's (dc, ch 1, dc) found by continuity from them (they tie with the side fans)
     'guided/arc_corner_square': [4, 1, { 1: [25, 33, 41, 49], 2: [62, 70, 78, 86] }],

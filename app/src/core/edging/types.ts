@@ -14,7 +14,7 @@ export type EdgingKind = 'edging' | 'insertion';
 export type HeadingKind = 'sc' | 'dc' | 'mesh' | 'arches';
 export type BodyKind = 'solid' | 'mesh' | 'filet' | 'vstitch' | 'shells' | 'clusters' | 'popcorn' | 'arches' | 'shell-v';
 export type EdgeKind = 'scallops' | 'picot-scallops' | 'shell-picot' | 'points' | 'fringe' | 'crab'
-  | 'arch-fans' | 'graduated-fans' | 'picot-arches' | 'trefoil' | 'rings';
+  | 'arch-fans' | 'graduated-fans' | 'picot-arches' | 'trefoil' | 'rings' | 'knot-loops' | 'roll-fans';
 export type LayerKind = BodyKind | EdgeKind;
 
 export type Height = 'sc' | 'hdc' | 'dc' | 'tr';
@@ -37,6 +37,8 @@ export interface LayerParams {
   /** filet: the motif and its width in meshes */
   motif?: FiletMotif;
   meshes?: number;
+  /** roll fans: wraps of each roll stitch */
+  wraps?: number;
   /** rings: what covers each ring — 10 sc, or a clover of dc parted by picots */
   ring?: 'sc' | 'clover';
 }
@@ -55,6 +57,7 @@ export type LengthSpec =
 /** A crosswise edging: a band of `size` repeats across, a fan worked into a chain loop at the end of
  *  every second row; its length grows two rows (one fan) per repeat. */
 export type CrossBand = 'solid' | 'mesh' | 'vstitch';
+export type CrossShape = 'fan' | 'graduated' | 'picot-point' | 'shell' | 'fan2';
 export interface CrosswiseParams {
   band: CrossBand;
   /** across the band: dc (solid), meshes (mesh) or V-stitches (vstitch) */
@@ -65,6 +68,8 @@ export interface CrosswiseParams {
   loop: number;
   /** picots in the fans */
   picots?: boolean;
+  /** the free side's shape (default: a fan in a loop) */
+  shape?: CrossShape;
 }
 
 export interface EdgingSpec {
@@ -90,14 +95,17 @@ export interface EdgingSpec {
 
 /** One item worked into a place, or made free. US stitch words. */
 export type Item =
-  | { st: StitchWord; n?: number }
+  /** `wraps`: a roll (bullion) stitch's wraps round the hook */
+  | { st: StitchWord; n?: number; wraps?: number }
+  /** knot stitches (Solomon's knots, notation 3.15) drawn out to `mm`: made in the air, not stitches */
+  | { knot: number; n?: number }
   /** chains made in the group; `loop`: a loop off the edge (fringe), not on the row's course */
   | { ch: number; loop?: boolean }
   | { picot: number }
   /** a ring made mid-row on a chain stem and covered at once (notation 3.4/3.13 N1): "ch 8, sl st in
    *  6th ch from hook to form ring, 10 sc in ring, ch 2" — the stem, the ring, its cover, back down */
   | { ring: { stem: number; size: number; cover: Item[] } };
-export type StitchWord = 'sc' | 'hdc' | 'dc' | 'tr' | 'dtr' | 'puff' | 'pc' | 'cl' | 'rsc';
+export type StitchWord = 'sc' | 'hdc' | 'dc' | 'tr' | 'dtr' | 'puff' | 'pc' | 'cl' | 'rsc' | 'roll';
 
 /** An entry a row leaves for the next one to work into (working order). */
 export type Entry = { kind: 'st'; st: StitchWord } | { kind: 'sp'; len: number; loop?: boolean };
@@ -153,6 +161,8 @@ export interface EdgingStats {
   perSide?: number;
   /** frame: repeats along the width and along the height (each worked twice) */
   sides?: [number, number];
+  /** an arch heading's repeat (4: ch-3 arches; 5 or 3 when fitted to the rows above) */
+  headingPeriod?: number;
 }
 
 export interface EdgingResult {

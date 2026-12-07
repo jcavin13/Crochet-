@@ -161,4 +161,21 @@ describe('ovals (issue F3): worked round both sides of a foundation chain', () =
     expect(run([...oval, 'Rnd 4: ch 1, sc in each st around, join. (34)', 'Rnd 5: ch 1, sc in each st around, join. (34)']).rep.rounds.slice(-2).map((r) => r.class)).toEqual(['cup', 'cup']);
     expect(run([...oval.slice(0, 2), 'Rnd 2: ch 1, 2 sc in each st around, join. (44)']).rep.rounds[2].class).toBe('ruffle');
   });
+  it('v0.4.3: the right total with the increases on the straight sides waves; one per side is within tolerance', () => {
+    // 6 increases as in the flat Rnd 2, but 3 on each side and none at the ends: the circle rule's
+    // total is exact, the sides grow by 3 stitches on 8
+    const sides = 'Rnd 2: ch 1, sc in same st, *2 sc in next st, sc in next st* x3, sc in next 2 sts, sc in next 3 sts, *2 sc in next st, sc in next st* x3, sc in next 2 sts, sc in next 2 sts, join. (28)';
+    const r = run([...oval.slice(0, 2), sides]).rep;
+    expect(r.rounds[2]).toMatchObject({ class: 'ruffle' });
+    expect(r.rounds[2].message).toMatch(/^Rnd 2: the straight sides will wave — about 3 stitches per side over the round below \(\+38%\) while the ends fall short; .* \(oval\)\.$/);
+    const sp = compilePattern([...oval.slice(0, 2), sides].join('\n') + '\n').pattern!;
+    expect(analyzeFlatness(sp.graph, paramsFor(sp), { rule: 'v0.4.2' }).rounds[2].class).toBe('flat');
+    const one = 'Rnd 2: ch 1, 2 sc in same st, 2 sc in next st, sc in next 7 sts, 2 sc in next st, sc in next st, 2 sc in next st, 2 sc in next st, sc in next 7 sts, 2 sc in next st, 2 sc in next st, join. (29)';
+    expect(run([...oval.slice(0, 2), one]).rep.rounds[2].class).toBe('flat');
+    // decreases on the sides, the ends taking it all: the sides pull in
+    const dec = 'Rnd 2: ch 1, 3 sc in same st, sc2tog x4, 3 sc in next st, 3 sc in next st, 3 sc in next st, sc2tog x4, 3 sc in next st, 3 sc in next st, join. (26)';
+    const d = run([...oval.slice(0, 2), dec]).rep.rounds[2];
+    expect(d.class).toBe('cup');
+    expect(d.message).toMatch(/the straight sides will pull in — about 4 stitches per side short of the round below \(−50%\)/);
+  });
 });

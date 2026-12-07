@@ -1,0 +1,16 @@
+title: Squares joined at picots and at loops (join at picots / loops reference)
+terms: US
+yarn: thread-10
+hook: 1.5mm
+params: thread-10_1.5mm
+source: written for the notation (spec/project.md 4, "joining side a to side b of P at picots / at loops"), 2026
+license: CC0-1.0
+notes: A picot edge joined only at its picots (Motif 2 to Motif 1: one picot per side, the sc between them stay free) and only at its chain loops (Motif 3 to Motif 2: the two ch-3 corner loops of the side, ch 1, sl st, ch 1). Compare project_granny_2x2_jayg.cro, which joins at every corner, loop and stitch of a side.
+notation: 2
+piece Square:
+shape: square
+Rnd 1: mr, ch 3 (counts as dc), 2 dc in ring, ch 3, *3 dc in ring, ch 3* x3, join. (12 dc, 4 ch-3 sps)
+Rnd 2: ch 1, sc in same st, picot, sc in next 2 sts, (sc, ch 3, sc) in next ch-3 sp, *sc in next st, picot, sc in next 2 sts, (sc, ch 3, sc) in next ch-3 sp* x3, join, fasten off. (20 sc, 4 ch-3 sps, 4 picots)
+make Motif 1: Square.
+make Motif 2: Square, joining side 4 to side 2 of Motif 1 at picots.
+make Motif 3: Square, joining side 4 to side 2 of Motif 2 at loops.

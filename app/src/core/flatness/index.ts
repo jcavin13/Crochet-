@@ -11,6 +11,7 @@ import { polygonCheck, polygonCornerGrowth, edgeFit, fitRowEnds, ruleText, type 
 import { borderListsCached, nodeCounts, anchorId, type Entry } from '../graph/targets';
 import { projectFlatness, type BorderFit, type JoinFit, type PieceFlatness } from './joinfit';
 import { closedLoops, midRingCovers, midRingStalks, midRingStitches } from './midring';
+import { ovalParts } from './oval';
 
 export type ShapeClass = 'flat' | 'cup' | 'ruffle';
 export type RoundClass = ShapeClass | 'n/a';
@@ -203,10 +204,12 @@ export interface FlatnessOptions {
   tol?: number; chainSlackMin?: number; chainNominal?: number;
   /**
    * 'v0.3': the previous rule, unchanged (the designers' solvers predict it; spec/flatness.md v0.3).
-   * Default 'v0.4' (the current v0.4.x, now v0.4.2); 'v0.4.1' reads polygons as before v0.4.2 (no
-   * packing on polygon sides, an undeclared star judged as its detected polygon) — for comparison.
+   * Default 'v0.4' (the current v0.4.x, now v0.4.3); 'v0.4.1' reads polygons as before v0.4.2 (no
+   * packing on polygon sides, an undeclared star judged as its detected polygon), 'v0.4.2' rings and
+   * ovals as before v0.4.3 (no crowded-ring opening, no side check on ovals) — for comparison. (The
+   * declared-shape threshold of v0.4.3, `guidedAccepts`, is detection, the same for every rule.)
    */
-  rule?: 'v0.3' | 'v0.4' | 'v0.4.1';
+  rule?: 'v0.3' | 'v0.4' | 'v0.4.1' | 'v0.4.2';
   packMin?: number; blockTol?: number;
 }
 
@@ -251,10 +254,14 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
   // polygons worked from the centre (spec/flatness.md, "Polygons"); borders round rows ("Borders")
   /** v0.4.2 polygon additions (F5): packing on polygon sides, stars judged as circles */
   const v042 = opts.rule !== 'v0.3' && opts.rule !== 'v0.4.1';
+  /** v0.4.3 (V2): a chain ring opens to the stitches packed on it */
+  const v043 = v042 && opts.rule !== 'v0.4.2';
   // (v0.4.2, F5: an undeclared star — points joined through valleys — is judged as a circle; not for rule 'v0.3')
   const det = inRound ? detectPolygon(graph) : null;
   const poly = inRound ? (det && !(v042 && starPolygon(graph, det)) ? det : null) ?? detectStadiumRectangle(graph) : null;
   const borders = inRound ? new Map<number, RoundFlatness>() : borderRounds(graph, params, nominal);
+  /** (v0.4.3, F3) an oval worked round a foundation chain: side / end label per stitch */
+  const oval = inRound && v043 && !poly ? ovalParts(graph) : null;
 
   const legacy = opts.rule === 'v0.3';
   /** v0.4.2 polygon rounds: width factor of stitches pressed together on a chain (R3), and of the stitches standing on them */
@@ -368,7 +375,7 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
       return a.part ? undefined : ringOfChain.get(a.node);
     };
     const ring = st4.length > 0 && st4.every((n) => ringOf(n) !== undefined);
-    let rho: number, base: number, need: number, kind: CircleFit['kind'] = 'plain';
+    let rho: number, base: number, need: number, kind: CircleFit['kind'] = 'plain', needOpen = 0;
     /** the scalloped round whose stitch tops most of this round is worked into, and the share */
     const onTops = new Map<number, number>();
     /** per scalloped round worked on: the fans whose tops (inside the fan) this round works into */
@@ -386,6 +393,11 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
       base = rho - h;
       need = TAU * rho;
       kind = 'ring';
+      // (v0.4.3, V2) crowded — a ruffle at the ring's own size — the stitches open a chain ring
+      // until their feet fit on it pushed together to pack_min (R3): judged so for the ruffle test
+      // only (e_min); the round's place and what it hands on stay at the ring's own size (a ch-8
+      // ring takes 24 sc)
+      if (v043 && !magic && (pack * sumW) / TAU > r0) needOpen = TAU * ((pack * sumW) / TAU + h);
     } else {
       // R1 what each stitch is worked into: a stitch top of round j sits on that round's outline,
       // a chain loop at its loop radius for the number of stitches sharing it, a ring at its radius
@@ -471,9 +483,11 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
       }
     }
     if (radial.size) kind = 'points';
-    const eMax = cMax / need - 1, eMin = cMin / needMax - 1;
+    // (v0.4.3) the ring opens only when crowded: when the round would ruffle on it at its own size
+    const needLo = needOpen > needMax && cMin / needMax - 1 > tol ? needOpen : needMax;
+    const eMax = cMax / need - 1, eMin = cMin / needLo - 1;
     const e = c < need ? c / need - 1 : c > needMax ? c / needMax - 1 : 0;
-    const packed = cMin / needMax - 1 <= tol && cMinNoPack / needMax - 1 > tol;
+    const packed = cMin / needLo - 1 <= tol && cMinNoPack / needMax - 1 > tol;
     // handed on: the outline of the stitch tops — scallops of its own; or, when (nearly) all of it
     // is worked on the tops of a scalloped round, that round's scallops grown by its height; else a
     // circle of the length it needs
@@ -781,6 +795,29 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
       off = (crowd.need - crowd.have) / crowd.w;
       eMin = Math.max(eMin, crowd.ratio - 1); eMax = Math.max(eMax, eMin);
     }
+    // (v0.4.3, F3) an oval's straight sides only move outward: the stitches standing over them must
+    // match the side stitches of the round below (±1 per side or tol); the rest of the growth is the ends'
+    let ovalNote = '';
+    if (oval && fit && cls === 'flat' && (fit.fit.kind === 'plain' || fit.fit.kind === 'scallop') && !nCh) {
+      const side = (k: number) => {
+        const R = graph.rounds[k];
+        let w = 0, m = 0;
+        for (let id = R.first; id >= 0 && id <= R.last; id++) if (oval.get(id) === 'side') { w += stitchParam(params, graph.nodes[id].countsAs ?? graph.nodes[id].type).width; m++; }
+        return { w, m };
+      };
+      const now = side(round.index), below = round.index >= 2 ? side(round.index - 1) : { w: 0, m: 0 };
+      if (below.m >= 4 && now.m) {
+        const wS = now.w / now.m, eS = now.w / below.w - 1, tolS = Math.max(tol, (2 * wS) / below.w);
+        const extra = Math.round((now.w - below.w) / wS / 2);
+        if (eS > tolS) {
+          cls = 'ruffle'; afterBlocking = false; off = (now.w - below.w) / wS; eMin = Math.max(eMin, eS); eMax = Math.max(eMax, eMin);
+          ovalNote = `${round.label}: the straight sides will wave — about ${extra === 1 ? '1 stitch' : `${extra} stitches`} per side over the round below (${'+' + Math.round(eS * 100)}%) while the ends fall short; work one stitch in each stitch along the sides and put the increases at the two ends (oval).`;
+        } else if (eS < -tolS) {
+          cls = 'cup'; afterBlocking = false; off = (now.w - below.w) / wS; eMax = Math.min(eMax, eS); eMin = Math.min(eMin, eMax);
+          ovalNote = `${round.label}: the straight sides will pull in — about ${-extra === 1 ? '1 stitch' : `${-extra} stitches`} per side short of the round below (−${Math.round(-eS * 100)}%); work one stitch in each stitch along the sides and put the increases at the two ends (oval).`;
+        }
+      }
+    }
     let g: number;
     if (isPoly) {
       const nP = poly!.n;
@@ -843,6 +880,7 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
     } else {
       message = `${round.label} will ruffle: about ${sts(Math.max(1, Math.round(Math.abs(off))))} over flat (${pct(eMin)}).`;
     }
+    if (ovalNote) message = ovalNote;
     if (polygon) {
       polygon.perCorner = nominalOff / polygon.n;
       // flat only with loose loops: the corner group that takes the slack out

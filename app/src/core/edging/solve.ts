@@ -25,6 +25,8 @@ export interface Solved {
   width: number;
   /** adjacent rows whose blocks do not nest */
   clashes: number;
+  /** the heading's period (an arch heading: its arch + 1) */
+  headPeriod: number;
 }
 
 export function headingPeriod(h: HeadingKind): number {
@@ -32,35 +34,55 @@ export function headingPeriod(h: HeadingKind): number {
 }
 
 /**
+ * The periods a heading can take, its default first. An arch heading (sc, ch L, sk L) is ch-3 by
+ * default; when that does not nest with the row above it the solver may take the nearest arch that
+ * does — ch-4 (period 5) or ch-2 (period 3) — rather than leave the clash.
+ */
+export function headingPeriods(h: HeadingKind): number[] {
+  return h === 'arches' ? [4, 5, 3] : [headingPeriod(h)];
+}
+
+/**
  * Choose every layer's parameters so the repeat width is as small as it can be. Fixed parameters
  * (set by the user) are kept; the search is exhaustive over the options (a handful per layer).
+ * Order of preference: fewest clashes, then the default heading, then the narrowest repeat, then
+ * the layers' defaults. `closing`: the last layer is the insertion's closing row, which matches the
+ * heading (an arch heading's closing arches take the heading's arch).
  */
-export function solveRepeat(heading: HeadingKind, layers: Layer[], order?: number[]): Solved {
+export function solveRepeat(heading: HeadingKind, layers: Layer[], order?: number[], closing = false, fixedHeading = false): Solved {
   const opts = layers.map((l) => {
     const def = LAYERS[l.kind];
     const o = def.options(l.params ?? {});
     return o.map((p, i) => ({ params: p, period: def.period(p), cost: i }));
   });
-  let best: { pick: number[]; width: number; cost: number; clash: number } | null = null;
+  const tie = closing && heading === 'arches' && layers.length > 0 && layers[layers.length - 1].kind === 'arches';
+  let best: { pick: number[]; width: number; cost: number; clash: number; head: number; hp: number } | null = null;
   const seq = order ?? layers.map((_, i) => i);
   const pick: number[] = new Array(layers.length).fill(0);
-  const total = opts.reduce((n, o) => n * Math.max(1, o.length), 1);
-  for (let it = 0; it < Math.min(total, 20000); it++) {
-    let x = it;
-    for (let i = 0; i < opts.length; i++) { pick[i] = x % opts[i].length; x = Math.floor(x / opts[i].length); }
-    const width = lcmAll([headingPeriod(heading), ...pick.map((k, i) => opts[i][k].period)]);
-    const cost = pick.reduce((s, k, i) => s + opts[i][k].cost, 0);
-    // rows worked over each other in blocks that do not nest put their stitches into spaces at
-    // shifting places: avoid (period 1 rows fit anything)
-    const ps = [headingPeriod(heading), ...seq.map((i) => opts[i][pick[i]].period)];
-    let clash = 0;
-    for (let j = 1; j < ps.length; j++) if (!nests(ps[j - 1], ps[j])) clash++;
-    if (!best || clash < best.clash || (clash === best.clash && (width < best.width || (width === best.width && cost < best.cost)))) best = { pick: pick.slice(), width, cost, clash };
-  }
-  const b = best ?? { pick: [], width: headingPeriod(heading), cost: 0, clash: 0 };
+  (fixedHeading ? [headingPeriod(heading)] : headingPeriods(heading)).forEach((hp, head) => {
+    if (tie) opts[opts.length - 1] = [{ params: { size: hp - 1 }, period: hp, cost: 0 }];
+    const total = opts.reduce((n, o) => n * Math.max(1, o.length), 1);
+    for (let it = 0; it < Math.min(total, 20000); it++) {
+      let x = it;
+      for (let i = 0; i < opts.length; i++) { pick[i] = x % opts[i].length; x = Math.floor(x / opts[i].length); }
+      const width = lcmAll([hp, ...pick.map((k, i) => opts[i][k].period)]);
+      const cost = pick.reduce((s, k, i) => s + opts[i][k].cost, 0);
+      // rows worked over each other in blocks that do not nest put their stitches into spaces at
+      // shifting places: avoid (period 1 rows fit anything)
+      const ps = [hp, ...seq.map((i) => opts[i][pick[i]].period)];
+      let clash = 0;
+      for (let j = 1; j < ps.length; j++) if (!nests(ps[j - 1], ps[j])) clash++;
+      if (!best || clash < best.clash || (clash === best.clash && (head < best.head || (head === best.head && (width < best.width || (width === best.width && cost < best.cost)))))) {
+        best = { pick: pick.slice(), width, cost, clash, head, hp };
+      }
+    }
+  });
+  const hp0 = headingPeriods(heading)[0];
+  const b = best ?? { pick: [], width: hp0, cost: 0, clash: 0, head: 0, hp: hp0 };
+  if (tie) opts[opts.length - 1] = [{ params: { size: b.hp - 1 }, period: b.hp, cost: 0 }];
   // a repeat of at least MIN_WIDTH stitches (a plain strip counts its length in repeats too)
   const width = b.width * Math.ceil(MIN_WIDTH / b.width);
-  return { layers: b.pick.map((k, i) => ({ params: opts[i][k].params, period: opts[i][k].period })), width, clashes: b.clash };
+  return { layers: b.pick.map((k, i) => ({ params: opts[i][k].params, period: opts[i][k].period })), width, clashes: b.clash, headPeriod: b.hp };
 }
 
 /** Two periods nest when one divides the other (or either is 1). */

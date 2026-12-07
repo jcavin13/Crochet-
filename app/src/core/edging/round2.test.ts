@@ -8,7 +8,7 @@ import { compilePattern, parse, print } from '../notation';
 import { paramSetById, stitchParam } from '../params';
 import { stripSrc, type Pattern } from '../graph';
 import {
-  BODY_ORDER, BODY_ORDER_V1, EDGE_ORDER, EDGE_ORDER_V1, LAYERS, RANDOM_LATEST, columnsOf, countText, fanItems, framePlan, generateEdging,
+  BODY_ORDER, BODY_ORDER_V1, BODY_ORDER_V2, EDGE_ORDER, EDGE_ORDER_V1, EDGE_ORDER_V2, LAYERS, RANDOM_LATEST, columnsOf, countText, fanItems, framePlan, generateEdging,
   measureRows, mergeRuns, randomEdging, solveRepeat, writeRow, type EdgingSpec, type Entry, type LayerKind,
 } from './index';
 
@@ -112,8 +112,8 @@ describe('the row check on the new elements', () => {
 });
 
 describe('surprise me, version 2', () => {
-  it('version 1 is the default and unchanged; version 2 is the latest', () => {
-    expect(RANDOM_LATEST).toBe(2);
+  it('version 1 is the default and unchanged; version 2 stays available (round 3 added version 3)', () => {
+    expect(RANDOM_LATEST).toBe(3);
     expect(randomEdging(7)).toEqual(randomEdging(7, 1));
     expect(randomEdging(7, 2).seedVersion).toBe(2);
     expect(randomEdging(7, 1).seedVersion).toBeUndefined();
@@ -141,7 +141,7 @@ describe('surprise me, version 2', () => {
       heads.add(spec.heading);
       hs.push(hash(r.text));
     }
-    expect([...kinds].sort()).toEqual([...BODY_ORDER, ...EDGE_ORDER].sort());
+    expect([...kinds].sort()).toEqual([...BODY_ORDER_V2, ...EDGE_ORDER_V2].sort());
     expect(heads.size).toBe(4);
     expect(hash(hs.join(','))).toBe('d36b02c0');
   });
@@ -243,8 +243,9 @@ describe('crosswise edgings', () => {
 });
 
 describe('the solver with the arch heading', () => {
-  it('an arch heading has period 4: a V-stitch edge nests, shell-and-V lace does not', () => {
+  it('an arch heading has period 4: a V-stitch edge nests, shell-and-V lace does not (with the heading fixed)', () => {
     expect(solveRepeat('arches', [{ kind: 'vstitch' }]).clashes).toBe(0);
-    expect(solveRepeat('arches', [{ kind: 'shell-v' }]).clashes).toBe(1);
+    expect(solveRepeat('arches', [{ kind: 'vstitch' }]).headPeriod).toBe(4);
+    expect(solveRepeat('arches', [{ kind: 'shell-v' }], undefined, false, true).clashes).toBe(1);
   });
 });

@@ -1,5 +1,5 @@
 // Edging designer UI state: the working spec (persisted), how it was made, the yarn and hook.
-import { EDGING_PRESETS, BODY_ORDER, EDGE_ORDER, RANDOM_LATEST, randomEdging, type CrosswiseParams, type EdgingSpec, type Layer, type LayerKind } from '@/core/edging';
+import { CROSS_SHAPES, EDGING_PRESETS, BODY_ORDER, EDGE_ORDER, RANDOM_LATEST, randomEdging, type CrosswiseParams, type EdgingSpec, type Layer, type LayerKind } from '@/core/edging';
 import { paramSetById, paramsFile } from '@/core/params';
 
 export type Mode = 'build' | 'random' | 'presets';
@@ -23,7 +23,8 @@ const okLayer = (l: unknown): l is Layer => !!l && typeof l === 'object' && KIND
 const okCross = (c: unknown): c is CrosswiseParams => {
   const x = c as CrosswiseParams | undefined;
   return !!x && typeof x === 'object' && ['solid', 'mesh', 'vstitch'].includes(x.band)
-    && [x.size, x.fan, x.loop].every((v) => typeof v === 'number' && Number.isFinite(v) && v >= 1 && v <= 20);
+    && [x.size, x.fan, x.loop].every((v) => typeof v === 'number' && Number.isFinite(v) && v >= 1 && v <= 20)
+    && (x.shape === undefined || CROSS_SHAPES.some((k) => k.id === x.shape));
 };
 
 /** Whatever was stored, a usable state (unknown layers dropped, bad values replaced). */
@@ -44,7 +45,7 @@ export function migrateState(raw: unknown): EdgingUiState {
     ...(s.mirror === false ? { mirror: false } : {}),
     ...(typeof s.seed === 'number' ? { seed: s.seed } : {}),
     ...(typeof s.seedVersion === 'number' ? { seedVersion: s.seedVersion } : {}),
-    ...(okCross(s.crosswise) && s.kind !== 'insertion' ? { crosswise: s.crosswise } : {}),
+    ...(okCross(s.crosswise) ? { crosswise: s.crosswise } : {}),
   } : base;
   return {
     v: 1,

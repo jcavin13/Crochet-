@@ -4,7 +4,7 @@ import { lazy, Suspense, useDeferredValue, useMemo, useState } from 'react';
 import { Badge, Button, Card, Icon, IconButton, Input, Page, PageHeader, SegmentedControl, ShapeBadge, Slider, SplitPane } from '@/ui';
 import { paramsFile, type ParamSet } from '@/core/params';
 import {
-  BODY_ORDER, CROSS_BANDS, DEFAULT_CROSSWISE, EDGE_ORDER, EDGING_PRESETS, HEADINGS, LAYERS, bandWidth, generateEdging, planRows, solveRepeat,
+  BODY_ORDER, CROSS_BANDS, CROSS_SHAPES, DEFAULT_CROSSWISE, EDGE_ORDER, EDGING_PRESETS, HEADINGS, LAYERS, bandWidth, generateEdging, planRows, solveRepeat,
   type CrosswiseParams, type EdgingResult, type EdgingSpec, type HeadingKind, type Layer, type LayerKind, type LayerParams, type LengthSpec,
 } from '@/core/edging';
 import { ChartView } from '@/features/chart/ChartView';
@@ -69,10 +69,12 @@ function LayerParamsEditor({ layer, chosen, onChange }: { layer: Layer; chosen?:
   );
 }
 
-function CrosswiseEditor({ c, onChange }: { c: CrosswiseParams; onChange: (c: CrosswiseParams) => void }) {
+function CrosswiseEditor({ c, insertion, onChange }: { c: CrosswiseParams; insertion: boolean; onChange: (c: CrosswiseParams) => void }) {
+  const sh = c.shape ?? 'fan';
+  const loop = sh === 'fan' || sh === 'graduated' || sh === 'picot-point';
   return (
     <Card className="dz-card stack">
-      <div className="dz-card__head"><span className="dz-label">Crosswise</span><span className="small muted">short rows across; a fan every two rows</span></div>
+      <div className="dz-card__head"><span className="dz-label">Crosswise</span><span className="small muted">{insertion ? 'rows across the band, both sides straight' : 'short rows across; a shape every two rows'}</span></div>
       <div className="eg-field">
         <span className="dz-label">Band</span>
         <div className="row" role="group" aria-label="Band">
@@ -82,13 +84,24 @@ function CrosswiseEditor({ c, onChange }: { c: CrosswiseParams; onChange: (c: Cr
         </div>
       </div>
       <Slider label={c.band === 'solid' ? 'Band (dc across)' : c.band === 'mesh' ? 'Band (meshes across)' : 'Band (V-stitches across)'} min={c.band === 'solid' ? 3 : 1} max={c.band === 'solid' ? 12 : 4} value={c.size} onChange={(v) => onChange({ ...c, size: v })} format={(v) => `${v} → ${bandWidth({ ...c, size: v })} sts`} />
-      <Slider label="Fan (dc)" min={5} max={11} value={c.fan} onChange={(v) => onChange({ ...c, fan: v })} format={(v) => `${v} dc`} />
-      <Slider label="Loop (chains)" min={3} max={7} value={c.loop} onChange={(v) => onChange({ ...c, loop: v })} format={(v) => `ch ${v}`} />
-      <label className="ui-toggle">
-        <input type="checkbox" role="switch" checked={!!c.picots} onChange={(e) => onChange({ ...c, picots: e.target.checked || undefined })} />
-        <span className="ui-toggle__track" aria-hidden="true" />
-        <span>Picots in the fans</span>
-      </label>
+      {!insertion && <>
+        <div className="eg-field">
+          <span className="dz-label">Shape</span>
+          <div className="row" role="group" aria-label="Shape">
+            {CROSS_SHAPES.map((x) => (
+              <button key={x.id} type="button" className="dz-toggle" aria-pressed={sh === x.id} title={x.blurb} onClick={() => onChange({ ...c, shape: x.id === 'fan' ? undefined : x.id })}>{x.label}</button>
+            ))}
+          </div>
+          <span className="small muted">{CROSS_SHAPES.find((x) => x.id === sh)?.blurb}</span>
+        </div>
+        <Slider label={sh === 'shell' ? 'Shell (dc)' : sh === 'fan' || sh === 'fan2' ? 'Fan (dc)' : 'Shape (stitches)'} min={5} max={11} value={c.fan} onChange={(v) => onChange({ ...c, fan: v })} format={(v) => (sh === 'fan' || sh === 'shell' || sh === 'fan2' ? `${v} dc` : `about ${v}`)} />
+        {(loop || sh === 'fan2') && <Slider label="Loop (chains)" min={3} max={7} value={c.loop} onChange={(v) => onChange({ ...c, loop: v })} format={(v) => `ch ${v}`} />}
+        {sh === 'fan' && <label className="ui-toggle">
+          <input type="checkbox" role="switch" checked={!!c.picots} onChange={(e) => onChange({ ...c, picots: e.target.checked || undefined })} />
+          <span className="ui-toggle__track" aria-hidden="true" />
+          <span>Picots in the fans</span>
+        </label>}
+      </>}
     </Card>
   );
 }
@@ -100,9 +113,9 @@ function LengthControls({ spec, result, setLength }: { spec: EdgingSpec; result:
       <SegmentedControl<LengthSpec['mode']>
         label="Length" value={L.mode}
         onChange={(mode) => setLength(mode === 'repeats' ? { mode, repeats: result.stats.repeats || 8 } : mode === 'cm' ? { mode, cm: Math.max(5, Math.round(result.stats.lengthMm / 10)) } : mode === 'frame' ? { mode, widthCm: 20, heightCm: 15 } : { mode, sideCm: 20 })}
-        options={spec.crosswise ? [{ value: 'repeats', label: 'Fans' }, { value: 'cm', label: 'Length (cm)' }] : [{ value: 'repeats', label: 'Repeats' }, { value: 'cm', label: 'Length (cm)' }, { value: 'frame', label: 'Mitred frame' }, { value: 'square', label: 'Eased square' }]}
+        options={spec.crosswise ? [{ value: 'repeats', label: spec.kind === 'insertion' ? 'Repeats' : 'Shapes' }, { value: 'cm', label: 'Length (cm)' }, ...(spec.kind === 'edging' ? [{ value: 'frame' as const, label: 'Frame' }] : [])] : [{ value: 'repeats', label: 'Repeats' }, { value: 'cm', label: 'Length (cm)' }, { value: 'frame', label: 'Mitred frame' }, { value: 'square', label: 'Eased square' }]}
       />
-      {L.mode === 'repeats' && <Slider label={spec.crosswise ? 'Fans' : 'Repeats'} min={1} max={40} value={L.repeats} onChange={(v) => setLength({ mode: 'repeats', repeats: v })} format={(v) => (spec.crosswise ? `${v} fans · ${2 * v + 1} rows · ${cm(result.stats.lengthMm)}` : `${v} × ${result.stats.repeatWidth} sts · ${cm(result.stats.lengthMm)}`)} />}
+      {L.mode === 'repeats' && <Slider label={spec.crosswise && spec.kind === 'edging' ? 'Shapes' : 'Repeats'} min={1} max={40} value={L.repeats} onChange={(v) => setLength({ mode: 'repeats', repeats: v })} format={(v) => (spec.crosswise ? `${v} · ${result.stats.rows} rows · ${cm(result.stats.lengthMm)}` : `${v} × ${result.stats.repeatWidth} sts · ${cm(result.stats.lengthMm)}`)} />}
       {L.mode === 'cm' && <Slider label="Length" min={5} max={120} value={L.cm} onChange={(v) => setLength({ mode: 'cm', cm: v })} format={(v) => `${v} cm → ${result.stats.repeats} repeats, ${cm(result.stats.lengthMm)}`} />}
       {L.mode === 'frame' && (
         <>
@@ -123,9 +136,9 @@ export function EdgingDesigner({ state, setState }: { state: EdgingUiState; setS
   const result = useMemo(() => generateEdging(deferred.spec, params), [deferred.spec, params]);
   // the chart and the 3D view show a short swatch (a long strip drawn whole is a thin line at phone width)
   const swatchReps = deferred.spec.crosswise ? Math.min(result.stats.repeats || 1, 4) : Math.min(result.stats.repeats || 1, Math.max(2, Math.ceil(24 / Math.max(1, result.stats.repeatWidth))));
-  // a frame's swatch is a small frame (two repeats by one), so its corners show
+  // a frame's swatch is a small frame (three repeats by two), so the sides dominate and the corners still show
   const swatchLength: LengthSpec = deferred.spec.length.mode === 'frame' && !deferred.spec.crosswise && result.stats.repeatMm
-    ? { mode: 'frame', widthCm: (2 * result.stats.repeatMm) / 10, heightCm: result.stats.repeatMm / 10 }
+    ? { mode: 'frame', widthCm: (3 * result.stats.repeatMm) / 10, heightCm: (2 * result.stats.repeatMm) / 10 }
     : { mode: 'repeats', repeats: swatchReps };
   const swatchKey = JSON.stringify(swatchLength);
   const swatch = useMemo(() => generateEdging({ ...deferred.spec, length: swatchLength }, params, { yarnPerRepeat: false }), [deferred.spec, params, swatchKey]);
@@ -140,7 +153,7 @@ export function EdgingDesigner({ state, setState }: { state: EdgingUiState; setS
   // what the solver picked for each layer (shown on the "auto" choices)
   const chosen = useMemo(() => {
     const { layers, rows } = planRows(spec);
-    try { return solveRepeat(spec.heading, layers, rows.map((r) => r.layer)).layers.map((l) => l.params); } catch { return []; }
+    try { return solveRepeat(spec.heading, layers, rows.map((r) => r.layer), spec.kind === 'insertion').layers.map((l) => l.params); } catch { return []; }
   }, [spec]);
 
   const bad = result.rows.filter((r) => r.class !== 'flat');
@@ -197,11 +210,11 @@ export function EdgingDesigner({ state, setState }: { state: EdgingUiState; setS
         <>
           <Card className="dz-card stack">
             <SegmentedControl<EdgingSpec['kind']>
-              label="Kind" value={spec.kind} onChange={(kind) => build({ kind, ...(kind === 'edging' && !spec.edge ? { edge: { kind: 'scallops' } } : {}), ...(kind === 'insertion' ? { crosswise: undefined } : {}) })}
+              label="Kind" value={spec.kind} onChange={(kind) => build({ kind, ...(kind === 'edging' && !spec.edge ? { edge: { kind: 'scallops' } } : {}), ...(kind === 'insertion' && spec.length.mode === 'frame' ? { length: { mode: 'repeats', repeats: result.stats.repeats || 8 } } : {}) })}
               options={[{ value: 'edging', label: 'Edging' }, { value: 'insertion', label: 'Insertion' }]}
             />
             <p className="small muted">{spec.kind === 'edging' ? 'One straight side to sew on, one decorated free side.' : 'Straight on both sides, to set between two pieces of fabric; the body rows are worked again in reverse.'}</p>
-            {spec.kind === 'edging' && (
+            {(
               <SegmentedControl<'length' | 'cross'>
                 label="Worked" value={spec.crosswise ? 'cross' : 'length'}
                 onChange={(d) => build({ crosswise: d === 'cross' ? { ...DEFAULT_CROSSWISE } : undefined })}
@@ -218,7 +231,7 @@ export function EdgingDesigner({ state, setState }: { state: EdgingUiState; setS
             </div>}
           </Card>
 
-          {spec.crosswise && <CrosswiseEditor c={spec.crosswise} onChange={(crosswise) => build({ crosswise })} />}
+          {spec.crosswise && <CrosswiseEditor c={spec.crosswise} insertion={spec.kind === 'insertion'} onChange={(crosswise) => build({ crosswise })} />}
 
           {!spec.crosswise && <>
           <Card className="dz-card">
@@ -317,9 +330,9 @@ export function EdgingDesigner({ state, setState }: { state: EdgingUiState; setS
           ? <ChartView pattern={swatch.pattern} params={params} terms={spec.terms ?? 'US'} />
           : <p className="dz-pad">The generated text did not compile — see the warnings below.</p>}
         <p className="small muted dz-pad eg-chart__cap">{spec.crosswise
-          ? <>Chart of {swatch.stats.repeats} fans ({swatch.stats.rows} rows across a band of {swatch.stats.foundation} sts); the pattern works {result.stats.repeats}.</>
+          ? <>Chart of {swatch.stats.repeats} repeat{swatch.stats.repeats > 1 ? 's' : ''} ({swatch.stats.rows} rows across a band of {swatch.stats.foundation} sts); the pattern works {result.stats.sides ? `${result.stats.sides[0]} × ${result.stats.sides[1]} a side, the corners turned in short rows` : result.stats.repeats}.</>
           : swatch.stats.sides
-            ? <>Chart of a small frame ({swatch.stats.sides[0]} × {swatch.stats.sides[1]} repeats a side, drawn straight: the corners are the wedges); the pattern works {result.stats.sides?.[0]} × {result.stats.sides?.[1]}.</>
+            ? <>Chart of a small frame ({swatch.stats.sides[0]} × {swatch.stats.sides[1]} repeats a side, each row turned at the four mitred corners); the pattern works {result.stats.sides?.[0]} × {result.stats.sides?.[1]}.</>
             : <>Chart of {swatchReps} repeat{swatchReps > 1 ? 's' : ''} ({swatch.stats.foundation} sts); the pattern works {result.stats.repeats}.</>}</p>
       </Card>
 

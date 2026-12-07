@@ -57,7 +57,7 @@ export function defaultTitle(spec: EdgingSpec): string {
   return `${main ? LAYERS[main.kind].label : 'Plain'} insertion`;
 }
 
-export function headingRow(h: HeadingKind, N: number, terms: Terms): { text: string; out: Entry[]; chains: number } {
+export function headingRow(h: HeadingKind, N: number, terms: Terms, period = h === 'arches' ? 4 : 1): { text: string; out: Entry[]; chains: number } {
   const sk = skipWord(terms);
   if (h === 'sc') {
     return { text: `ch ${N + 1}, ${word('sc', terms)} in 2nd ch from hook, ${word('sc', terms)} in each ch across`, out: Array.from({ length: N }, () => ({ kind: 'st', st: 'sc' })), chains: N + 1 };
@@ -67,10 +67,10 @@ export function headingRow(h: HeadingKind, N: number, terms: Terms): { text: str
     return { text: `ch ${N + 2}, ${w} in 4th ch from hook (skipped ch count as ${w}), ${w} in each ch across`, out: Array.from({ length: N }, () => ({ kind: 'st', st: 'dc' })), chains: N + 2 };
   }
   if (h === 'arches') {
-    const k = (N - 1) / 4, s = word('sc', terms);
-    const rep = `ch 3, ${sk} next 3 ch, ${s} in next ch`;
+    const L = period - 1, k = (N - 1) / period, s = word('sc', terms);
+    const rep = `ch ${L}, ${sk} next ${L} ch, ${s} in next ch`;
     const out: Entry[] = [{ kind: 'st', st: 'sc' }];
-    for (let i = 0; i < k; i++) out.push({ kind: 'sp', len: 3 }, { kind: 'st', st: 'sc' });
+    for (let i = 0; i < k; i++) out.push({ kind: 'sp', len: L }, { kind: 'st', st: 'sc' });
     return { text: `ch ${N + 1}, ${s} in 2nd ch from hook, ${k > 1 ? `*${rep}* x${k}` : rep}`, out, chains: N + 1 };
   }
   const k = (N - 1) / 3, w = word('dc', terms);
@@ -92,6 +92,7 @@ interface Built {
   repeats: number;
   perSide?: number;
   sides?: [number, number];
+  headPeriod: number;
   capped: boolean;
   chosen: EdgingResult['chosen'];
 }
@@ -99,7 +100,7 @@ interface Built {
 function build(spec: EdgingSpec, P: ParamSet, extraRepeats = 0): Built {
   const terms: Terms = spec.terms ?? 'US';
   const { layers, rows: plan } = planRows(spec);
-  const solved = solveRepeat(spec.heading, layers, plan.map((r) => r.layer));
+  const solved = solveRepeat(spec.heading, layers, plan.map((r) => r.layer), spec.kind === 'insertion');
   const headSt = spec.heading === 'sc' || spec.heading === 'arches' ? 'sc' : 'dc';
   const stitchMm = stitchParam(P, headSt).width;
   const stitchMmSc = stitchParam(P, 'sc').width;
@@ -110,14 +111,14 @@ function build(spec: EdgingSpec, P: ParamSet, extraRepeats = 0): Built {
   const N = columnsFor(solved.width, repeats);
   const warnings: string[] = [];
 
-  const head = headingRow(spec.heading, N, terms);
+  const head = headingRow(spec.heading, N, terms, solved.headPeriod);
   const rows: Built['rows'] = [{
     number: 1, layer: 'heading', role: 'heading', label: 'Row 1', text: '', stitches: head.out.filter((e) => e.kind === 'st').length,
     spaces: head.out.filter((e) => e.kind === 'sp').length, explain: '', summary: inTerms(`${spec.heading} heading`, terms), scallops: false,
   }];
   const lines: string[] = [`Row 1: ${head.text}. ${countText(head.out)}`];
   rows[0].text = lines[0];
-  rows[0].explain = `Row 1 — heading: ${HEADINGS.find((h) => h.id === spec.heading)!.blurb} ${N} stitches${spec.heading === 'mesh' ? ` (${(N - 1) / 3} meshes)` : spec.heading === 'arches' ? ` (${(N - 1) / 4} arches)` : ''} on a chain of ${head.chains}.`;
+  rows[0].explain = `Row 1 — heading: ${HEADINGS.find((h) => h.id === spec.heading)!.blurb} ${N} stitches${spec.heading === 'mesh' ? ` (${(N - 1) / 3} meshes)` : spec.heading === 'arches' ? ` (${(N - 1) / solved.headPeriod} ch-${solved.headPeriod - 1} arches${solved.headPeriod !== 4 ? `: ch-${solved.headPeriod - 1} rather than ch-3, so the heading's arches fit the repeat of the row above` : ''})` : ''} on a chain of ${head.chains}.`;
   rows[0].explain = inTerms(rows[0].explain, terms);
 
   let prev = head.out;
@@ -137,13 +138,13 @@ function build(spec: EdgingSpec, P: ParamSet, extraRepeats = 0): Built {
       prevH = hOf(cs);
       const arms = Math.max(1, Math.round(dist / stitchMmSc) - made);
       made += arms;
-      const f = frameRow(segs, kind, params, period, step, forward, solved.width, terms, arms);
+      const f = frameRow(segs, kind, params, period, step, forward, solved.width, terms, arms, stitchMmSc);
       segs = f.segs;
       w = f;
       corners.push({ st: cs, arms });
     } else {
       const input = prev.slice().reverse();
-      const ops = def.ops({ N, params, period, step, forward });
+      const ops = def.ops({ N, params, period, step, forward, stitchMm: stitchMmSc });
       w = writeRow(input, ops, terms, { uniform: def.uniform });
     }
     const n = rows.length + 1;
@@ -194,7 +195,7 @@ function build(spec: EdgingSpec, P: ParamSet, extraRepeats = 0): Built {
   const text = [...header, ...lines, 'Fasten off.', ''].join('\n');
   const chosen = plan.map((pr) => ({ kind: layers[pr.layer].kind, params: solved.layers[pr.layer].params, period: solved.layers[pr.layer].period }));
   rows.forEach((r, i) => { if (corners[i]) r.corner = corners[i]; });
-  return { text, rows, warnings, chains: head.chains, N, width: solved.width, repeats, perSide: reps.perSide, sides, capped: (fp ?? reps).capped, chosen };
+  return { text, rows, warnings, chains: head.chains, N, width: solved.width, repeats, perSide: reps.perSide, sides, headPeriod: solved.headPeriod, capped: (fp ?? reps).capped, chosen };
 }
 
 export function generateEdging(spec: EdgingSpec, P: ParamSet, opts: { yarnPerRepeat?: boolean } = {}): EdgingResult {
@@ -250,6 +251,9 @@ export function generateEdging(spec: EdgingSpec, P: ParamSet, opts: { yarnPerRep
   if (b.sides) {
     notes.push(`Mitred corners: ${b.sides[0]} repeats along each long side, ${b.sides[1]} along each short side of the inner edge. Every row after Row 1 increases at the three corners in the middle of the strip and at both of its ends; the two ends meet at the fourth corner — sew them together edge to edge.`);
   }
+  if (spec.heading === 'arches' && b.headPeriod !== 4) {
+    notes.push(`Arch heading: ch-${b.headPeriod - 1} arches (sc, ch ${b.headPeriod - 1}, skip ${b.headPeriod - 1}) instead of ch-3, the nearest arch whose repeat of ${b.headPeriod} fits the rows above.`);
+  }
   if (spec.kind === 'insertion') notes.push('An insertion has two straight sides: sew or crochet it between two pieces of fabric.');
 
   const headSt = spec.heading === 'sc' || spec.heading === 'arches' ? 'sc' : 'dc';
@@ -269,7 +273,7 @@ export function generateEdging(spec: EdgingSpec, P: ParamSet, opts: { yarnPerRep
   const stats = {
     repeatWidth: b.width, repeats: b.repeats, foundation: b.N, chains: b.chains, rows: rows.length,
     lengthMm: b.N * w, depthMm: rows.reduce((s, r) => s + r.heightMm, 0), repeatMm: b.width * w,
-    yarnM, yarnG, yarnPerRepeatM: perRep, ...(b.perSide !== undefined ? { perSide: b.perSide } : {}), ...(b.sides ? { sides: b.sides } : {}),
+    yarnM, yarnG, yarnPerRepeatM: perRep, ...(b.perSide !== undefined ? { perSide: b.perSide } : {}), ...(b.sides ? { sides: b.sides } : {}), ...(spec.heading === 'arches' ? { headingPeriod: b.headPeriod } : {}),
   };
   return { spec, text: b.text, pattern, rows, warnings, notes, stats, diagnostics, chosen: b.chosen };
 }

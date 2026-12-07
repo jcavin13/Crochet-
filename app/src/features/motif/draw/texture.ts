@@ -34,7 +34,7 @@ export const STITCHY_OF_LAYER: Record<string, Stitchy> = {
   clusters: 'bobble', bobbles: 'bobble', puffs: 'bobble', popcorns: 'bobble', starburst: 'bobble', 'shape-clusters': 'bobble', 'cluster-row': 'bobble', 'puff-row': 'bobble', 'bobble-row': 'bobble',
   petals: 'petal', flower: 'petal',
   lace: 'arch', 'edge-picot': 'arch',
-  'cross-start': 'granny', 'flower-start': 'bobble', turned: 'ridge', 'mesh-border': 'mesh', 'popcorn-row': 'bobble', 'edge-fringe': 'arch', 'edge-scallop': 'arch',
+  'cross-start': 'granny', 'flower-start': 'bobble', 'wheel-start': 'mesh', bridge: 'granny', 'block-bar': 'mesh', 'edge-fans': 'shell', turned: 'ridge', 'mesh-border': 'mesh', 'popcorn-row': 'bobble', 'edge-fringe': 'arch', 'edge-scallop': 'arch',
 };
 
 export interface BandGeom {
@@ -45,6 +45,12 @@ export interface BandGeom {
   stitchy: Stitchy;
   /** stitch-counting nodes of the round, when known */
   sts?: number;
+  /**
+   * A flower centre (flower-start): its petals, drawn one oval each, evenly round with the motif's
+   * corners (`petalSides` sides) between petal groups — so a 4- or 8-petal flower shows 4 or 8.
+   */
+  petals?: number;
+  petalSides?: number;
 }
 
 export interface Marks {
@@ -64,6 +70,15 @@ const TAU = 2 * Math.PI;
 const f2 = (x: number) => (Math.abs(x) < 1e-9 ? '0' : x.toFixed(2));
 
 export interface TrackPt { x: number; y: number; nx: number; ny: number; tx: number; ty: number }
+
+/** Points of a flower centre's petals: evenly round, the first group starting just past corner 0. */
+function petalPts(count: number, sides: number, r: number): TrackPt[] {
+  const a0 = sides ? vertexAngle(sides, 0) : Math.PI / 2;
+  return Array.from({ length: count }, (_, j) => {
+    const a = a0 + (TAU * (j + 0.5)) / count;
+    return { x: r * Math.cos(a), y: r * Math.sin(a), nx: Math.cos(a), ny: Math.sin(a), tx: -Math.sin(a), ty: Math.cos(a) };
+  });
+}
 
 /** Polygon vertex angle (radians), layout convention. */
 export const vertexAngle = (n: number, k: number) => Math.PI / 2 + Math.PI / n + (TAU * k) / n;
@@ -267,7 +282,7 @@ export function bandMarks(band: BandGeom, lod: Lod, minW = 0.3): Marks {
     }
     case 'bobble': {
       // raised ovals; on small drawings dark dots, which read better than light ones
-      const pts = along(n, rm, pitch(0.85));
+      const pts = b.petals ? petalPts(b.petals, b.petalSides ?? 0, rm) : along(n, rm, pitch(0.85));
       if (full) { for (const p of pts) Lt.push(oval(p, p.x, p.y, t * 0.3, t * 0.22)); }
       else for (const p of pts) Dt.push(dot(p.x, p.y, Math.max(minW * 1.2, t * 0.2)));
       break;

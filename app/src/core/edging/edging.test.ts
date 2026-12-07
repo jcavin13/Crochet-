@@ -31,7 +31,7 @@ function expectValid(r: EdgingResult, what: string) {
   if (!r.spec.crosswise) {
     expect(r.stats.foundation, what).toBe(r.stats.repeatWidth * r.stats.repeats + 1);
     const h = r.spec.heading;
-    expect(r.rows[0].stitches, what).toBe(h === 'mesh' ? (r.stats.foundation - 1) / 3 + 1 : h === 'arches' ? (r.stats.foundation - 1) / 4 + 1 : r.stats.foundation);
+    expect(r.rows[0].stitches, what).toBe(h === 'mesh' ? (r.stats.foundation - 1) / 3 + 1 : h === 'arches' ? (r.stats.foundation - 1) / r.stats.headingPeriod! + 1 : r.stats.foundation);
   }
   // the round rule leaves rows alone (n/a), as docs/edging_designer.md says it must
   expect(roundRuleSilent(r.pattern!, THREAD), what).toBe(true);
@@ -61,6 +61,8 @@ const PINNED: Record<string, string> = {
   'fan-arches': 'ef59c654', 'frame-crab': 'c2857876', 'frame-fan-arches': '805ae95a', 'frame-filet': '355d366c',
   'frame-scallop': '4fb26ef3', 'graduated-fans': '55c1b796', 'picot-arch-lace': '19037fb7', 'ring-trim': '8b93de78',
   'shell-v-insertion': 'ae6042d0', 'trefoil-mesh': '48289650',
+  // round 3 (the twenty-six above are unchanged)
+  'crosswise-frame': '74baa8d6', 'crosswise-insertion': '5bb56e66', 'knot-shell-v': 'b7d9e5c0', 'roll-fans': 'c9d256e5',
 };
 
 describe('edging presets', () => {

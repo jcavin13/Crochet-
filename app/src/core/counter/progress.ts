@@ -3,12 +3,17 @@
  * `(progress, …) → progress`; `now` is passed in so they stay deterministic.
  */
 import type { Graph, Pattern } from '../graph/types';
-import { stepAt, type Granularity, type StepList } from './steps';
+import { stepAt, type Granularity, type Step, type StepList } from './steps';
 
 export interface RoundTime { start?: number; end?: number }
 
 export interface CounterProgress {
-  v: 1;
+  /**
+   * 1: saved before colour steps (issue M13); 2: a colour change at the start of a step is a step of
+   * its own ("Change to B (Sage)"), confirmed with a tap before the stitch. A v1 record is read with
+   * `migrateProgress` and written back as v2.
+   */
+  v: 1 | 2;
   patternId: string;
   /** hash of the notation (or graph) the pointer refers to */
   textHash: string;
@@ -19,8 +24,17 @@ export interface CounterProgress {
   granularity: Granularity;
   startedAt: number;
   updatedAt: number;
-  /** previous pointer values, most recent last (undo) */
+  /**
+   * previous positions, most recent last (undo). A position is a step id: the pointer, plus ½ when
+   * the colour step at that node was already confirmed (v2) — so positions keep the working order
+   * (n: colour step to do, n + ½: colour done, the stitch at n to do, n + 1: …).
+   */
   history: number[];
+  /**
+   * v2: the node whose colour step (a change of yarn at the start of a step) has been confirmed.
+   * Only meaningful while it equals `nodeIndex`; anything else means the colour step there is to do.
+   */
+  colorDone?: number;
   /** per-round timestamps (pace estimate) */
   roundTimes: Record<number, RoundTime>;
   /** per-round notes */
@@ -83,7 +97,7 @@ export function pieceProgress(graph: Graph, nodeIndex: number): { piece: number;
 
 export function newProgress(patternId: string, pattern: Pattern, now: number, granularity: Granularity = 'group'): CounterProgress {
   return {
-    v: 1, patternId, textHash: patternHash(pattern), nodeIndex: 0, nodeCount: pattern.graph.nodes.length,
+    v: 2, patternId, textHash: patternHash(pattern), nodeIndex: 0, nodeCount: pattern.graph.nodes.length,
     granularity, startedAt: now, updatedAt: now, history: [], roundTimes: {}, notes: {},
     anchor: anchorFor(pattern.graph, 0),
   };
@@ -94,12 +108,47 @@ export function moveTo(p: CounterProgress, graph: Graph, nodeIndex: number, now:
   const N = graph.nodes.length;
   const to = Math.max(0, Math.min(N, Math.round(nodeIndex)));
   if (to === p.nodeIndex) return p;
-  const history = record ? [...p.history, p.nodeIndex].slice(-HISTORY_LIMIT) : p.history;
-  return { ...p, nodeIndex: to, nodeCount: N, history, updatedAt: now, anchor: anchorFor(graph, to) };
+  const history = record ? [...p.history, stepIdOf(p)].slice(-HISTORY_LIMIT) : p.history;
+  const { colorDone: _c, ...rest } = p;
+  return { ...rest, nodeIndex: to, nodeCount: N, history, updatedAt: now, anchor: anchorFor(graph, to) };
+}
+
+/** The step id of the pointer: the node index, + ½ once the colour step there is confirmed. */
+export const stepIdOf = (p: CounterProgress): number => p.nodeIndex + (p.colorDone === p.nodeIndex ? 0.5 : 0);
+
+/**
+ * The colour step at the pointer, if one is to do (v2, issue M13): the yarn changes at the first
+ * node of the step the pointer is at the start of, and that change is not confirmed yet. The
+ * piece's first colour (node 0) is no change. A change inside a step (a round step) stays a note on
+ * that step.
+ */
+export function colorStepAt(p: CounterProgress, list: StepList): NonNullable<Step['colorChange']> | undefined {
+  if (p.v !== 2 || p.nodeIndex === 0 || p.colorDone === p.nodeIndex) return undefined;
+  const step = list.steps[stepAt(list, p.nodeIndex)];
+  const c = step?.colorChange;
+  return c && step.first === p.nodeIndex && c.at === p.nodeIndex ? c : undefined;
+}
+
+/**
+ * Read a saved record of any version as v2. v1 kept a node pointer (not a step index), so the
+ * pointer maps unchanged: the colour steps sit between nodes and every node keeps its place. A v1
+ * pointer at a colour change lands on the colour step (to do); before or after one, on the same
+ * stitch as before. History entries of v1 are node pointers, which are valid v2 positions.
+ * Returns null for a record it cannot read (the caller starts afresh).
+ */
+export function migrateProgress(p: unknown): CounterProgress | null {
+  const r = p as Partial<CounterProgress> | null;
+  if (!r || typeof r !== 'object' || typeof r.nodeIndex !== 'number' || !Number.isFinite(r.nodeIndex) || !Array.isArray(r.history)) return null;
+  if (r.v === 2) return r as CounterProgress;
+  if (r.v !== 1) return null;
+  const { colorDone: _c, ...rest } = r as CounterProgress;
+  return { ...rest, v: 2, history: rest.history.filter((h) => Number.isFinite(h)).map((h) => Math.round(h)) };
 }
 
 /** Complete the current step. Records round start/end times when the pointer crosses rounds. */
 export function next(p: CounterProgress, list: StepList, graph: Graph, now: number): CounterProgress {
+  // a colour step to do (v2): confirming it is a step of its own; the pointer stays on the node
+  if (colorStepAt(p, list)) return { ...p, colorDone: p.nodeIndex, history: [...p.history, stepIdOf(p)].slice(-HISTORY_LIMIT), updatedAt: now };
   const s = stepAt(list, p.nodeIndex);
   const step = list.steps[s];
   if (!step) return p;
@@ -129,9 +178,16 @@ export function prev(p: CounterProgress, list: StepList, graph: Graph, now: numb
   const s = stepAt(list, p.nodeIndex);
   const cur = list.steps[s];
   if (cur && p.nodeIndex > cur.first) return moveTo(p, graph, cur.first, now);
+  // back over a confirmed colour step (v2): the colour step is to do again
+  if (p.v === 2 && p.colorDone === p.nodeIndex && cur?.colorChange?.at === p.nodeIndex) {
+    const { colorDone: _c, ...rest } = p;
+    return { ...rest, history: [...p.history, stepIdOf(p)].slice(-HISTORY_LIMIT), updatedAt: now };
+  }
   const before = list.steps[s - 1];
   if (!before) return p;
-  return moveTo(p, graph, before.first, now);
+  const moved = moveTo(p, graph, before.first, now);
+  // the step before was worked after its colour step: that colour is already in hand
+  return p.v === 2 && before.colorChange?.at === before.first ? { ...moved, colorDone: before.first } : moved;
 }
 
 export function jumpToRound(p: CounterProgress, graph: Graph, r: number, now: number): CounterProgress {
@@ -161,8 +217,12 @@ export function reset(p: CounterProgress, graph: Graph, now: number): CounterPro
 export function undo(p: CounterProgress, graph: Graph, now: number): CounterProgress {
   if (!p.history.length) return p;
   const history = p.history.slice(0, -1);
-  const moved = moveTo({ ...p, history }, graph, p.history[p.history.length - 1], now, false);
-  return moved === p ? { ...p, history } : moved;
+  const h = p.history[p.history.length - 1];
+  const node = Math.floor(h), done = h - node >= 0.25;
+  const moved = moveTo({ ...p, history }, graph, node, now, false);
+  const base = moved === p ? { ...p, history } : moved;
+  const { colorDone: _c, ...rest } = base;
+  return done ? { ...rest, colorDone: node, updatedAt: now } : { ...rest, updatedAt: now };
 }
 
 export function setNote(p: CounterProgress, round: number, text: string, now: number): CounterProgress {
@@ -213,8 +273,9 @@ export function reconcile(p: CounterProgress, pattern: Pattern, now: number): Re
   }
   nodeIndex = Math.max(0, Math.min(N, nodeIndex));
   const progress: CounterProgress = {
-    ...p, textHash: hash, nodeCount: N, nodeIndex, history: [], updatedAt: now, anchor: anchorFor(graph, nodeIndex),
+    ...p, textHash: hash, nodeCount: N, nodeIndex, history: [], updatedAt: now, anchor: anchorFor(graph, nodeIndex), colorDone: undefined,
   };
+  delete progress.colorDone;
   return { progress, message, changed: true };
 }
 

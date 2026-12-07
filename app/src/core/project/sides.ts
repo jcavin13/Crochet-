@@ -62,6 +62,12 @@ export interface Side {
   orientation: 1 | -1;
   /** the entries run against the working order of the round they are on (the top of a piece in rows) */
   against?: boolean;
+  /**
+   * The picots of the side's round that lie on this side (pieces worked in rounds), in working
+   * order: each with the index into `entries` it follows (a picot sits on the stitch before it).
+   * Join points of `joining … at picots` (spec/project.md 4). Global ids, as `entries`.
+   */
+  picots?: { entry: Entry; after: number }[];
 }
 
 export interface PieceSides {
@@ -110,6 +116,7 @@ function toGlobal(v: PieceView, e: Entry): Entry {
   if (e.corner) extra.corner = true;
   if ('space' in a) return { kind: 'space', space: a.space, ...extra };
   switch (e.kind) {
+    case 'picot': return { kind: 'picot', node: a.node };
     case 'rowEnd': return { kind: 'rowEnd', node: a.node, row: v.rounds[e.row], ...extra };
     case 'base': return { kind: 'base', node: a.node, ...extra };
     case 'space': return { kind: 'join', node: a.node, ...extra };
@@ -262,6 +269,7 @@ function computeSides(graph: Graph, pieceId: number): PieceSides {
     if (at.length === info.n) {
       const segs = splitCyclic(list, at);
       const sides = segs.map((seg, i) => makeSide(i + 1, seg.map((e, j) => flag(glob(e), j === 0 || j === seg.length - 1)), 'side', graph, chainsOf(seg), orientation));
+      attachPicots(g, last, list, at, sides, glob);
       return { piece: pieceId, shape: 'polygon', n: info.n, sides, angles: at.map(() => polygonAngle(info.n)), round, name: shapeName(info.n), orientation };
     }
   }
@@ -269,7 +277,35 @@ function computeSides(graph: Graph, pieceId: number): PieceSides {
   const entries = list.map((e) => flag(glob(e), false));
   const m = entries.length;
   const points = Array.from({ length: CIRCLE_POINTS }, (_, k) => Math.round((k * m) / CIRCLE_POINTS) % m);
-  return { piece: pieceId, shape: 'circle', n: 0, sides: [makeSide(1, entries, 'round', graph, chainsOf(list), orientation)], angles: [], round, points, name: 'circle', orientation };
+  const circle = makeSide(1, entries, 'round', graph, chainsOf(list), orientation);
+  attachPicots(g, last, list, null, [circle], glob);
+  return { piece: pieceId, shape: 'circle', n: 0, sides: [circle], angles: [], round, points, name: 'circle', orientation };
+}
+
+/**
+ * The picots of round `last` on each side (`Side.picots`): a picot belongs to the side on which
+ * the target before it lies (the target after it, for a picot before the first target of a side
+ * that starts the round); `at` are the sides' first targets (sorted), null for a circle.
+ */
+function attachPicots(g: Graph, last: number, list: Entry[], at: number[] | null, sides: Side[], glob: (e: Entry) => Entry): void {
+  const R = g.rounds[last];
+  const withP = buildTargets(g.nodes, g.spaces, last, R.first, R.last, true);
+  if (withP.length === list.length) return;
+  const L = list.length;
+  let prev = L - 1;
+  for (const e of withP) {
+    if (e.kind !== 'picot') { prev = (prev + 1) % L; continue; }
+    let k = 0, after = prev;
+    if (at) {
+      // the side whose stretch [at[k], at[k+1]) holds `prev` (cyclic)
+      k = at.length - 1;
+      for (let s = 0; s < at.length; s++) if (prev >= at[s]) k = s;
+      after = (prev - at[k] + L) % L;
+    }
+    (sides[k].picots ??= []).push({ entry: glob(e), after });
+  }
+  // a side that wraps round the start of the round met its picots after the start first
+  for (const sd of sides) sd.picots?.sort((a, b) => a.after - b.after);
 }
 
 /**
@@ -362,6 +398,26 @@ function partCorners(g: Graph, last: number, want: number, top: Entry[]): number
  */
 export function facing(nb: Side, own: 1 | -1 = 1): Entry[] {
   return nb.orientation === own ? nb.entries.slice().reverse() : nb.entries.slice();
+}
+
+/**
+ * A side's targets with its picots in place (each right after the target it follows), in the
+ * side's own order — the list explicit joins walk (`sl st in 2nd picot of it`).
+ */
+export function entriesWithPicots(side: Side): Entry[] {
+  if (!side.picots?.length) return side.entries.slice();
+  const out: Entry[] = [];
+  side.entries.forEach((e, i) => {
+    out.push(e);
+    for (const p of side.picots!) if (p.after === i) out.push(p.entry);
+  });
+  return out;
+}
+
+/** `facing` with the side's picots in place (explicit joins and `joining … at picots`). */
+export function facingWithPicots(nb: Side, own: 1 | -1 = 1): Entry[] {
+  const l = entriesWithPicots(nb);
+  return nb.orientation === own ? l.reverse() : l;
 }
 
 /**

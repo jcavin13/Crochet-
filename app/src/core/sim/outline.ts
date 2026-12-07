@@ -754,22 +754,36 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
       }
       return top;
     };
-    const edgeFans = (ids: number[], s: Float64Array, f: number, y0: number): number => {
+    // N8e (round 10): the same for a fan in a chain loop (`7 dc in next ch-5 sp`, a crosswise
+    // edging's scallop, the loop ending the row below), about the loop's chains; and in any row, not
+    // only the last, a fan nothing is worked into but row ends (`leave rem sts unworked` above it): an
+    // edge all the same — there only the fan's own stitches are laid round its base
+    const edgeFans = (ids: number[], s: Float64Array, f: number, y0: number, onlyFree = false): number => {
       const runs: { a: number; ids: number[] }[] = [];
+      let prevSt = -1;
       for (const i of ids) {
         if (!counts(g, i) || !(out.c[i] > 0)) continue;
         const an = g.nodes[i].into;
-        const a = an.length === 1 && 'node' in an[0] && !an[0].part && course.has(an[0].node) ? an[0].node : -1;
+        let a = an.length === 1 && 'node' in an[0] && !an[0].part && course.has(an[0].node) ? an[0].node : -1;
+        if (a < 0 && an.length === 1 && 'space' in an[0] && g.spaces[an[0].space]?.kind === 'chsp' && g.spaces[an[0].space].chains.some((c) => course.has(c) && out.has[c])) a = n + an[0].space;
+        // (consecutive stitches: chains and picots between them are carried along, laid on the arc)
         const rl = runs[runs.length - 1];
-        if (a >= 0 && rl && rl.a === a && rl.ids[rl.ids.length - 1] === i - 1) rl.ids.push(i);
+        if (a >= 0 && rl && rl.a === a && rl.ids[rl.ids.length - 1] === prevSt) rl.ids.push(i);
         else runs.push({ a, ids: [i] });
+        prevSt = i;
       }
-      const fans = runs.filter((rn) => rn.a >= 0 && rn.ids.length >= EDGE_FAN);
+      const free = (rn: { ids: number[] }) => {
+        const inRun = new Set(rn.ids);
+        for (let j = rn.ids[rn.ids.length - 1] + 1; j < n; j++) for (const a of g.nodes[j].into) if ('node' in a && inRun.has(a.node) && a.part !== 'side') return false;
+        return true;
+      };
+      const fans = runs.filter((rn) => rn.a >= 0 && rn.ids.length >= EDGE_FAN && (!onlyFree || free(rn)));
       if (!fans.length) return -Infinity;
       let top = -Infinity;
       const done = new Set<number>();
       for (const rn of fans) {
-        const bx = out.qx[rn.a], by = out.qy[rn.a];
+        const ch = rn.a >= n ? g.spaces[rn.a - n].chains.filter((c) => course.has(c) && out.has[c]) : [];
+        const bx = rn.a >= n ? npMean(ch.map((c) => out.qx[c])) : out.qx[rn.a], by = rn.a >= n ? npMean(ch.map((c) => out.qy[c])) : out.qy[rn.a];
         let L = 0, hm = 0;
         for (const i of rn.ids) { L += out.c[i]; hm += h[i]; }
         hm /= rn.ids.length;
@@ -782,6 +796,28 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
           top = Math.max(top, by + rho * dsin(th));
           done.add(i);
         }
+      }
+      if (onlyFree) {
+        // the row's other stitches stay; the fan meets the one next to it a stitch apart (shifted
+        // whole, its end there), so the course does not span a gap
+        const st = ids.filter((i) => counts(g, i) && out.c[i] > 0);
+        for (const rn of fans) {
+          const k0 = st.indexOf(rn.ids[0]), k1 = st.indexOf(rn.ids[rn.ids.length - 1]);
+          const nb = k1 + 1 < st.length ? st[k1 + 1] : k0 > 0 ? st[k0 - 1] : -1;
+          if (nb < 0) continue;
+          const e = nb > rn.ids[0] ? rn.ids[rn.ids.length - 1] : rn.ids[0];
+          const bxr = rn.a >= n ? npMean(g.spaces[rn.a - n].chains.filter((c) => course.has(c) && out.has[c]).map((c) => out.qx[c])) : out.qx[rn.a];
+          const dx = Math.sign(out.qx[nb] - bxr) || 1;
+          const tx = out.qx[nb] - dx * 0.5 * (out.c[nb] + out.c[e]) - out.qx[e], ty = out.qy[nb] - out.qy[e];
+          for (const i of rn.ids) set(i, out.qx[i] + tx, out.qy[i] + ty);
+        }
+        // the chains and picots between a fan's stitches: on the arc between their neighbours
+        for (const rn of fans) for (let k = 0; k + 1 < rn.ids.length; k++) {
+          const p = rn.ids[k], q = rn.ids[k + 1];
+          for (let i = p + 1; i < q; i++) if (out.has[i]) { const t = (i - p) / (q - p); set(i, out.qx[p] + t * (out.qx[q] - out.qx[p]), out.qy[p] + t * (out.qy[q] - out.qy[p])); done.add(i); }
+        }
+        for (const i of done) out.region[i] = 1;
+        return top;
       }
       const at = ids.filter((i) => done.has(i));
       for (const i of ids) {
@@ -886,7 +922,7 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
         // `7 dc in next st`): a fan of EDGE_FAN or more stitches in one stitch stands round it as a
         // rounded scallop (tops on an arc about the stitch, radius max(height, length/π)), not along
         // the row; the row's other stitches run between the fans
-        const fanTop = r === last && last + 1 >= nR ? edgeFans(ids, s, f, ybase) : -Infinity;
+        const fanTop = r === last && last + 1 >= nR ? edgeFans(ids, s, f, ybase) : edgeFans(ids, s, f, ybase, true);
         ybase += hb;
         let top = fanTop;
         for (const gp of gaps) {
@@ -1507,7 +1543,10 @@ function mitreRows(g: Graph, out: Outline, r1: number, last: number, rowIds: (r:
   }
   const K = cols.length;
   const low = (col: Map<number, number>) => Math.min(...col.keys());
-  if (K < 1 || cols.some((col) => low(col) !== r1)) return;
+  // (round 10) a mitre's corners stack: each column holds corner groups in two rows or more besides its
+  // apex, and a strip turned round a rectangle has at most four (a row of V stitches over a
+  // row, `(dc, ch 1, dc) in next st` ×10 under clover rings, is not ten corners)
+  if (K < 1 || K > 4 || cols.some((col) => low(col) !== r1 || col.size < 3)) return;
   const X = new Map<number, number[]>();
   for (let r = r1; r <= last; r++) if (cols.every((col) => col.has(r))) X.set(r, cols.map((col) => col.get(r)!));
   const ap = X.get(r1)!;

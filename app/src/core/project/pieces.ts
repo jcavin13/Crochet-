@@ -186,6 +186,7 @@ function buildView(graph: Graph, pieceId: number): PieceView {
   // one worked after a stitch of a solid side (into a stitch, between stitches) is dropped
   const converted = new Set<number>();
   const dropped = new Set<number>();
+  const restored = new Set<number>(); // picots joined at their middle chain
   const isJoinNode = (gid: number) => { const n = graph.nodes[gid]; return n.into.length > 0 && !n.into.some(inPiece); };
   const plainCh = (gid: number) => graph.nodes[gid]?.type === 'ch' && !graph.nodes[gid].role;
   for (const gid of gnodes) {
@@ -194,6 +195,12 @@ function buildView(graph: Graph, pieceId: number): PieceView {
     if (P.role !== 'piece') { converted.add(gid); continue; }
     // the compiler records what the join slip stitch did (node.joinAt); graphs written before it
     // are read by the old guess below
+    // a picot joined at its middle chain (spec/project.md 4, `at picots`): the join slip stitch right
+    // after the picot is dropped and the picot gets its chain back
+    const prev = graph.nodes[gid - 1];
+    if (n.joinAt !== 'stitch' && prev?.type === 'picot' && prev.round === n.round && gid - 1 >= P.firstNode) {
+      dropped.add(gid); restored.add(gid - 1); continue;
+    }
     if (n.joinAt) { (n.joinAt === 'chain' ? converted : dropped).add(gid); continue; }
     // the run of join nodes this one belongs to (two at a corner between two joined sides)
     let a = gid, b = gid;
@@ -241,6 +248,7 @@ function buildView(graph: Graph, pieceId: number): PieceView {
     for (const a of n.into) { const b = mapAnchor(a); if (b) into.push(b); }
     const out: Node = { ...n, id, round: n.round - r0, into };
     if (n.tag === 'sewn') delete out.tag;
+    if (restored.has(gid)) out.chains = (n.chains ?? 3) + 1;
     nodes.push(out);
   }
   // rebuild the chain spaces of rounds that had join slip stitches: maximal runs of plain chains

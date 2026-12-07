@@ -117,6 +117,23 @@ const PRESETS: EdgingPreset[] = [
     id: 'frame-crab', label: 'Mitred corded border', blurb: 'An sc band finished with crab stitch, mitred: the plainest firm border for a square.',
     spec: { v: 1, kind: 'edging', heading: 'sc', body: [{ kind: 'solid', params: { st: 'sc' } }, { kind: 'solid', params: { st: 'hdc' } }], edge: { kind: 'crab' }, length: { mode: 'frame', widthCm: 12, heightCm: 12 } },
   },
+  // ---- round 3: vintage stitches, the arch heading fitted to the layer, crosswise shapes, insertion and corners
+  {
+    id: 'knot-shell-v', label: 'Shell-and-V with knot loops', blurb: 'An arch heading sized to the shell-and-V repeat (ch-4 arches), the lace, and drooping loops of knot (Solomon\'s) stitches between sc.',
+    spec: { v: 1, kind: 'edging', heading: 'arches', body: [{ kind: 'shell-v' }], edge: { kind: 'knot-loops', params: { every: 4 } }, length: reps(6) },
+  },
+  {
+    id: 'roll-fans', label: 'Roll-stitch fans', blurb: 'V-stitches and plump fans of roll (bullion) stitches, each set in one stitch.',
+    spec: { v: 1, kind: 'edging', heading: 'sc', body: [{ kind: 'vstitch', params: { st: 'dc' } }], edge: { kind: 'roll-fans', params: { every: 6, wraps: 10 } }, length: reps(8) },
+  },
+  {
+    id: 'crosswise-insertion', label: 'Crosswise V insertion', blurb: 'Worked across, straight on both sides: a V-stitch band row after row, one side finished into the row ends.',
+    spec: { v: 1, kind: 'insertion', heading: 'sc', body: [], crosswise: { band: 'vstitch', size: 2, fan: 7, loop: 5 }, length: reps(10) },
+  },
+  {
+    id: 'crosswise-frame', label: 'Crosswise points frame', blurb: 'Soft graduated points worked across round a small cloth, each corner turned with short rows that open the band like a fan.',
+    spec: { v: 1, kind: 'edging', heading: 'sc', body: [], crosswise: { band: 'solid', size: 5, fan: 7, loop: 5, shape: 'graduated' }, length: { mode: 'frame', widthCm: 12, heightCm: 9 } },
+  },
 ];
 
 /** The presets, each titled with its name. */

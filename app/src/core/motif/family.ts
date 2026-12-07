@@ -107,6 +107,17 @@ export function partialMotif(design: MotifDesign, part: Part, P: ParamSet): Desi
       out.next.forEach((t) => { if (t.kind === 'sp') { if ((k + 1) % fper === 0) t.corner = true; k++; } });
       return out;
     }
+    if (start?.kind === 'wheel-start') {
+      // half a wheel: a spoke at each cut end and s·per − 1 spaces between (per − 1 along each full
+      // side, as in the whole wheel), the s − 1 corners where the whole wheel's sides meet
+      const wper = Number(start.params.per ?? 2), wch = Number(start.params.ch ?? 2), sh = (start.params.st as 'dc' | 'tr') ?? 'tr';
+      R.tchCounts(sh);
+      for (let j = 0; j < s * wper - 1; j++) { R.chain(wch); R.into('ring', [{ st: { t: sh }, n: 1 }]); }
+      const out = R.finish();
+      let k = 0;
+      out.next.forEach((t) => { if (t.kind === 'sp') { if ((k + 1) % wper === 0) t.corner = true; k++; } });
+      return out;
+    }
     const tallH = h === 'sc' ? 'dc' : h;
     R.tchCounts(tallH);
     const sideN = granny ? g : Math.max(1, per - 1);
@@ -134,7 +145,8 @@ export function partialMotif(design: MotifDesign, part: Part, P: ParamSet): Desi
   const body = polyRounds.slice(0, -1).map((r) => ({ kind: asRow(r.kind), params: r.params }));
   const last = polyRounds[polyRounds.length - 1];
   const edge = last ? { kind: asRow(last.kind), params: last.params } : { kind: 'edge' as LayerKind, params: {} };
-  const ctxBase = (prev: Tok[], index: number): Ctx => ({ prev, n, m: plan.m, P, heights: ['sc', 'hdc', 'dc', 'tr'], lacy: 0.5, index, rows: true });
+  // (the generator version goes along for the rows' own choices: generator 3's lacy corners)
+  const ctxBase = (prev: Tok[], index: number): Ctx => ({ prev, n, m: plan.m, P, heights: ['sc', 'hdc', 'dc', 'tr'], lacy: 0.5, index, rows: true, ...(spec.gen ? { gen: spec.gen } : {}) });
   const perSide = (list: Tok[]) => {
     // full sides of a row: between the row ends (outermost stitches excluded) and the corners
     const inner = list.slice(1, -1);

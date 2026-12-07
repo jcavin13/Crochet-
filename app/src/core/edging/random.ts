@@ -4,7 +4,7 @@
  * from each layer's options. Deterministic in the seed; a draw whose repeat comes out wider than
  * MAX_WIDTH stitches is drawn again from the same stream.
  */
-import { LAYERS, BODY_ORDER, BODY_ORDER_V1, EDGE_ORDER, EDGE_ORDER_V1 } from './layers';
+import { LAYERS, BODY_ORDER, BODY_ORDER_V1, BODY_ORDER_V2, EDGE_ORDER, EDGE_ORDER_V1, EDGE_ORDER_V2 } from './layers';
 import { solveRepeat } from './solve';
 import { DEPTH_MAX } from './check';
 import type { EdgingSpec, HeadingKind, Layer, LayerKind } from './types';
@@ -47,6 +47,8 @@ function edgeHeight(l: Layer): number {
     case 'picot-arches': return H.sc + H.picot;
     case 'trefoil': return (p.st === 'tr' ? H.tr : H.dc) + H.picot;
     case 'rings': return p.ring === 'clover' ? 6.6 : 4.1;
+    case 'knot-loops': return 2.5;
+    case 'roll-fans': return H.hdc;
     default: return H.dc;
   }
 }
@@ -65,20 +67,22 @@ function layerOf(r: () => number, kind: LayerKind): Layer {
 }
 
 /** Draws "Surprise me" has made. A seed always makes the same design in the version it was drawn in. */
-export const RANDOM_VERSIONS = [1, 2] as const;
+export const RANDOM_VERSIONS = [1, 2, 3] as const;
 export type RandomVersion = (typeof RANDOM_VERSIONS)[number];
-export const RANDOM_LATEST: RandomVersion = 2;
+export const RANDOM_LATEST: RandomVersion = 3;
 
 /**
  * Version 1: the first catalogue (frozen: BODY_ORDER_V1, EDGE_ORDER_V1). Version 2 adds what was
  * learned from the corpus — the arch heading, chain arches, shell-and-V lace, fans on arches,
- * graduated fans, picot arches, trefoils and rings.
+ * graduated fans, picot arches, trefoils and rings. Version 3 adds knot-stitch scallops and roll-stitch
+ * fans, and lets an arch heading take the nearest arch that fits (ch-2, ch-4) instead of redrawing.
  */
 export function randomEdging(seed: number, version: RandomVersion = 1): EdgingSpec {
   const r = rng(seed);
   const v2 = version >= 2;
-  const bodyOrder = v2 ? BODY_ORDER : BODY_ORDER_V1;
-  const edgeOrder = v2 ? EDGE_ORDER : EDGE_ORDER_V1;
+  const v3 = version >= 3;
+  const bodyOrder = v3 ? BODY_ORDER : v2 ? BODY_ORDER_V2 : BODY_ORDER_V1;
+  const edgeOrder = v3 ? EDGE_ORDER : v2 ? EDGE_ORDER_V2 : EDGE_ORDER_V1;
   const headings: [HeadingKind, number][] = v2 ? [['sc', 3], ['dc', 2], ['mesh', 2], ['arches', 1.5]] : [['sc', 3], ['dc', 2], ['mesh', 2]];
   for (let tries = 0; ; tries++) {
     const kind = r() < 0.65 ? 'edging' as const : 'insertion' as const;
@@ -97,7 +101,8 @@ export function randomEdging(seed: number, version: RandomVersion = 1): EdgingSp
       ...(kind === 'edging' ? { edge: layerOf(r, weighted(r, edgeOrder.map((e) => [e, e === 'crab' || e === 'fringe' ? 0.7 : 1.2] as [LayerKind, number]))) } : {}),
     };
     const layers = [...body, ...(spec.edge ? [spec.edge] : [])];
-    const solved = solveRepeat(heading, layers);
+    // versions 1 and 2 judged a draw with the arch heading fixed at ch-3
+    const solved = solveRepeat(heading, layers, undefined, false, version <= 2);
     const deep = spec.edge ? edgeHeight(spec.edge) > DEPTH_MAX * (HEAD_H[heading] + body.reduce((s, l) => s + bodyHeight(l), 0)) : false;
     if ((solved.width <= MAX_WIDTH && !solved.clashes && !deep) || tries >= 40) {
       // let the solver choose widths where the draw made the repeat too wide

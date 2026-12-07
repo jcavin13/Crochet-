@@ -27,7 +27,9 @@ export function inTerms(text: string, terms: Terms): string {
 export const skipWord = (terms: Terms) => (terms === 'UK' ? 'miss' : 'sk');
 
 export function itemText(it: Item, terms: Terms): string {
+  if ('st' in it && it.st === 'roll') return (it.n ?? 1) > 1 ? `${it.n} roll sts (${it.wraps ?? 10} wraps)` : `roll st (${it.wraps ?? 10} wraps)`;
   if ('st' in it) return (it.n ?? 1) > 1 ? `${it.n} ${word(it.st, terms)}` : word(it.st, terms);
+  if ('knot' in it) return (it.n ?? 1) > 1 ? `${it.n} knot sts (${it.knot} mm)` : `knot st (${it.knot} mm)`;
   if ('ch' in it) return `ch ${it.ch}`;
   if ('ring' in it) {
     const { stem, size, cover } = it.ring;
@@ -110,7 +112,7 @@ export function writeRow(input: Entry[], ops: Op[], terms: Terms, opts: { unifor
     for (const it of items) {
       if ('st' in it) for (let i = 0; i < (it.n ?? 1); i++) out.push({ kind: 'st', st: it.st });
       else if ('ch' in it) out.push({ kind: 'sp', len: it.ch, ...(it.loop ? { loop: true } : {}) });
-      else if ('picot' in it) cuts.add(out.length);
+      else if ('picot' in it || 'knot' in it) cuts.add(out.length);
       else {
         // a ring on a stem: the stem, the stitches covering the ring (they count), the way back
         out.push({ kind: 'sp', len: it.ring.stem });
@@ -154,7 +156,7 @@ export function writeRow(input: Entry[], ops: Op[], terms: Terms, opts: { unifor
       const en = input[a.entry];
       const tgt = en.kind === 'st' ? 'st' : `ch-${en.len} sp`;
       const one = a.items.length === 1 && 'st' in a.items[0] ? a.items[0] : undefined;
-      if (one && (one.n ?? 1) === 1 && en.kind === 'st') phrases.push({ text: `${word(one.st, terms)} in next st`, block: a.block, run: { st: one.st, n: 1 } });
+      if (one && (one.n ?? 1) === 1 && en.kind === 'st' && one.st !== 'roll') phrases.push({ text: `${word(one.st, terms)} in next st`, block: a.block, run: { st: one.st, n: 1 } });
       else if (one) phrases.push({ text: `${itemText(one, terms)} in next ${tgt}`, block: a.block });
       else phrases.push({ text: `(${a.items.map((it) => itemText(it, terms)).join(', ')}) in next ${tgt}`, block: a.block });
     }
@@ -245,7 +247,7 @@ function mergeItems(items: Item[]): Item[] {
   const out: Item[] = [];
   for (const it of items) {
     const last = out[out.length - 1];
-    if (last && 'st' in last && 'st' in it && last.st === it.st && it.st !== 'cl') out[out.length - 1] = { st: it.st, n: (last.n ?? 1) + (it.n ?? 1) };
+    if (last && 'st' in last && 'st' in it && last.st === it.st && it.st !== 'cl' && last.wraps === it.wraps) out[out.length - 1] = { st: it.st, n: (last.n ?? 1) + (it.n ?? 1), ...(it.wraps ? { wraps: it.wraps } : {}) };
     else out.push(it);
   }
   return out;

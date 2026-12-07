@@ -21,6 +21,8 @@ export interface LayerCtx {
   step: number;
   /** working direction: true when working column c is absolute column c (Row 1's direction) */
   forward: boolean;
+  /** the yarn's sc width in mm (knot stitches are drawn out to a length in mm) */
+  stitchMm?: number;
 }
 
 export interface LayerDef {
@@ -396,11 +398,42 @@ export const LAYERS: Record<LayerKind, LayerDef> = {
     summary: (p) => `${p.ring === 'clover' ? 'clover' : 'sc'} rings every ${p.every ?? 4}`,
     credit: 'Beeton, Book of Needlework, 1870 (border No. 252: loops closed mid-row)',
   },
+  'knot-loops': {
+    kind: 'knot-loops', stage: 'edge', label: 'Knot-stitch scallops', scallops: true,
+    blurb: 'Two knot stitches (Solomon\'s knots) drawn out long between sc: airy loops that droop into soft scallops.',
+    options: (f) => grid(f, 'every', [6, 4, 8]),
+    period: (p) => p.every ?? 6,
+    ops: ({ N, period, stitchMm }) => {
+      // each knot a third longer than half the gap it spans: the pair droops into a scallop
+      const mm = Math.max(3, Math.round(0.65 * (period - 1) * (stitchMm ?? 2.4)));
+      return [...start('sc'), ...blocks(N, period, (b) => [free([{ knot: mm, n: 2 }]), work(b + period, [st('sc')])])];
+    },
+    explain: (p) => `an sc, two knot stitches drawn out to about two thirds of the ${(p.every ?? 6) - 1} stitches skipped each, an sc: the knots are 30 % longer than the gap, so they droop into scallops.`,
+    summary: (p) => `knot scallops every ${p.every ?? 6}`,
+    credit: 'Clark\'s / Priscilla, 1908–1915 (knot stitch; docs/round_catalogue.md #30)',
+  },
+  'roll-fans': {
+    kind: 'roll-fans', stage: 'edge', label: 'Roll-stitch fans', scallops: true,
+    blurb: 'A cluster of roll (bullion) stitches in one stitch, an sc between: plump, coiled fans.',
+    options: (f) => grid(f, 'every', [6, 4, 8], { wraps: f.wraps ?? 10 }),
+    period: (p) => p.every ?? 6,
+    ops: ({ N, params, period }) => {
+      const wraps = params.wraps ?? 10;
+      const n = Math.max(1, Math.round((1.25 * period - 1) / Math.max(1, wraps / 5)));
+      return [...start('sc'), ...blocks(N, period, (b) => [work(b + period / 2, [{ st: 'roll', n, wraps }]), work(b + period, [st('sc')])])];
+    },
+    explain: (p) => `skip, a cluster of roll stitches (${p.wraps ?? 10} wraps) in one stitch, skip, an sc: a roll lies about ${Math.max(1, (p.wraps ?? 10) / 5)} sc wide, so the cluster is about a quarter longer than the ${p.every ?? 6} stitches it covers and rounds into a fan.`,
+    summary: (p) => `roll fans every ${p.every ?? 6}`,
+    credit: 'Clark\'s / C&D 1915, Fig. 52 roll-stitch border (docs/round_catalogue.md #11)',
+  },
 };
 
 /** The catalogue as "Surprise me" version 1 drew from it: frozen, so old seeds stay the same. */
 export const BODY_ORDER_V1: LayerKind[] = ['solid', 'mesh', 'filet', 'vstitch', 'shells', 'clusters', 'popcorn'];
 export const EDGE_ORDER_V1: EdgeKind[] = ['scallops', 'picot-scallops', 'shell-picot', 'points', 'fringe', 'crab'];
 export const BODY_ORDER: LayerKind[] = [...BODY_ORDER_V1, 'arches', 'shell-v'];
-export const EDGE_ORDER: EdgeKind[] = [...EDGE_ORDER_V1, 'arch-fans', 'graduated-fans', 'picot-arches', 'trefoil', 'rings'];
+/** The catalogue as "Surprise me" version 2 drew from it: frozen. */
+export const BODY_ORDER_V2: LayerKind[] = [...BODY_ORDER_V1, 'arches', 'shell-v'];
+export const EDGE_ORDER_V2: EdgeKind[] = [...EDGE_ORDER_V1, 'arch-fans', 'graduated-fans', 'picot-arches', 'trefoil', 'rings'];
+export const EDGE_ORDER: EdgeKind[] = [...EDGE_ORDER_V2, 'knot-loops', 'roll-fans'];
 export const layerInfo = (k: LayerKind) => LAYERS[k];

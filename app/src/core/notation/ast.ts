@@ -452,6 +452,10 @@ export interface SideRefAst {
 export interface JoinClauseAst {
   side: number;
   point?: boolean;
+  /** `at loops` / `at picots` (spec/project.md 4): join only at the side's chain loops, or only at its picots */
+  at?: 'loops' | 'picots';
+  /** `picot a to picot b of P` / `loop a to loop b of P`: `side` / `to.side` are the picot (loop) numbers in the last round's working order */
+  unit?: 'picot' | 'loop';
   sideSpan: Span;
   to: SideRefAst;
   span: Span;

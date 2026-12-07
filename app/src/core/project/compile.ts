@@ -31,7 +31,7 @@ import { analyzeFlatness } from '../flatness';
 import { shapeWarning } from '../flatness/corners';
 import { buildPlan, isMismatch, jaygMatch, mismatchMessage, seamPairs, seamStitch, type PlannedJoin } from './joins';
 import { assemblyPerimeter } from './perimeter';
-import { facing, sidesOf, sideWords, type PieceSides } from './sides';
+import { facing, facingWithPicots, sidesOf, sideWords, type PieceSides } from './sides';
 
 const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
 
@@ -196,6 +196,30 @@ export function compileProject(ast: PatternAst, opts: CompileOptions = {}): Comp
     if (allNames.has(norm(name))) throw new TargetError('E_JOIN_ORDER', `${who}: ${name} is made later — a piece can only join pieces made before it; make ${name} first (or join it from ${name}'s own make line).`, span);
     throw new TargetError('E_UNKNOWN_PIECE', `${who}: there is no piece named "${name}" — ${pieceList(pieces)}.`, span);
   };
+  /** The picots / chain loops of a piece's last round in working order, each with the side it lies on (0-based). */
+  const numbered = (S: PieceSides | undefined, unit: 'picot' | 'loop', g: Graph): { side: number; entry: Entry; at: number }[] => {
+    const out: { side: number; entry: Entry; at: number; key: number }[] = [];
+    const seen = new Set<string>();
+    (S?.sides ?? []).forEach((sd, k) => {
+      const list = unit === 'picot' ? (sd.picots ?? []).map((q) => ({ e: q.entry, at: q.after })) : sd.entries.flatMap((e, i) => (e.kind === 'space' ? [{ e, at: i }] : []));
+      for (const { e, at } of list) {
+        const key = e.kind === 'space' ? `s${e.space}` : `n${(e as { node: number }).node}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push({ side: k, entry: e, at, key: e.kind === 'space' ? g.spaces[e.space].chains[0] ?? e.space : (e as { node: number }).node });
+      }
+    });
+    return out.sort((a, b) => a.key - b.key);
+  };
+  const sameEntry = (a: Entry, b: Entry) => a.kind === b.kind && (a.kind === 'space' ? a.space === (b as { space: number }).space : (a as { node: number }).node === (b as { node: number }).node);
+  /** A circle's touch point (1-based) nearest a picot / loop on it. */
+  const touchPoint = (S: PieceSides | undefined, q: { side: number; at: number }): number | undefined => {
+    if (!S || S.shape !== 'circle' || !S.points) return undefined;
+    const m = S.sides[0].entries.length;
+    let best = 0, bd = Infinity;
+    S.points.forEach((p, k) => { const d = Math.min(Math.abs(p - q.at), m - Math.abs(p - q.at)); if (d < bd) { bd = d; best = k; } });
+    return best + 1;
+  };
   const sideOfPiece = (id: number, side: number, span: Span, who: string) => {
     const S = sides(id);
     const P = pieces[id];
@@ -265,8 +289,36 @@ export function compileProject(ast: PatternAst, opts: CompileOptions = {}): Comp
         try {
           const to = findPiece(j.to.piece, j.to.pieceSpan, who);
           if (d.contextual || !d.sides) throw new TargetError('E_SYNTAX', `${where}: ${d.ast.name} writes its own joins ("along side … of …"); it cannot also be joined with "joining …".`, j.span);
+          if (j.unit) {
+            // `joining picot a to picot b of P` / `loop a to loop b` (spec/project.md 4): one join at
+            // the a-th picot (chain loop) of the new piece's last round into the b-th of P's
+            const X = d.sides;
+            const what = j.unit === 'picot' ? 'picots' : 'chain loops';
+            const xs = numbered(X, j.unit, d.graph!);
+            const ns = numbered(sides(to), j.unit, snapshot());
+            if (j.side < 1 || j.side > xs.length) throw new TargetError('E_UNKNOWN_SIDE', `${where}: ${d.ast.name}'s last round has ${xs.length} ${what}${xs.length ? ` (${j.unit} 1 … ${xs.length})` : ''}.`, j.sideSpan);
+            if (j.to.side < 1 || j.to.side > ns.length) throw new TargetError('E_UNKNOWN_SIDE', `${where}: the last round of ${pieces[to].name} has ${ns.length} ${what}${ns.length ? ` (${j.unit} 1 … ${ns.length})` : ''}.`, j.to.sideSpan);
+            const x = xs[j.side - 1], nb = ns[j.to.side - 1];
+            for (const [k, who2] of [[`${id}:${j.unit}${j.side}`, `${j.unit} ${j.side} of ${st.name}`], [`${to}:${j.unit}${j.to.side}`, `${j.unit} ${j.to.side} of ${pieces[to].name}`]] as const) {
+              if (j.unit === 'picot' && joinedSet.has(k)) throw new TargetError('E_SIDE_JOINED_TWICE', `${where}: ${who2} is already joined (${joinedSet.get(k)}) — a picot takes one join.`, j.span);
+              joinedSet.set(k, where);
+            }
+            const xSide = X!.sides[x.side], nSide = sides(to).sides[nb.side];
+            const F = j.unit === 'picot' ? facingWithPicots(nSide, X!.orientation) : facing(nSide, X!.orientation);
+            const f = F.findIndex((e) => sameEntry(e, nb.entry));
+            const xi = j.unit === 'picot' ? xSide.picots!.findIndex((q) => sameEntry(q.entry, x.entry)) : xSide.entries.findIndex((e) => sameEntry(e, x.entry));
+            planned.push({ side: xSide, piece: pieces[to].name, toSide: nb.side + 1, F, pairs: [{ x: xi, f }], span: j.span, at: j.unit === 'picot' ? 'picots' : 'loops' });
+            const pj: PieceJoin = { piece: id, side: x.side + 1, to, toSide: nb.side + 1, method: 'as you go', at: j.unit === 'picot' ? 'picots' : 'loops', index: j.side, toIndex: j.to.side };
+            // circles: placed by the touch points nearest the two picots / loops
+            const pt = touchPoint(X!, x), tp = touchPoint(sides(to), nb);
+            if (pt && tp) { pj.point = pt; pj.toPoint = tp; }
+            joins.push(pj);
+            joinSpan.set(joinKey(pj), j.span);
+            continue;
+          }
           if (j.point || j.to.point) {
             if (!(j.point && j.to.point)) throw new TargetError('E_SYNTAX', `${where}: join a point to a point ("joining point 4 to point 10 of Circle 1").`, j.span);
+            if (j.at) throw new TargetError('E_SYNTAX', `${where}: "at ${j.at}" chooses the join points along a side — a touch point is one join already; join a side instead ("joining side 1 to side 1 of …").`, j.span);
             const X = d.sides;
             if (X.shape !== 'circle' || !X.points) throw new TargetError('E_UNKNOWN_SIDE', `${where}: ${d.ast.name} is a ${X.name}, not a circle — join its sides.`, j.sideSpan);
             if (j.side < 1 || j.side > X.points.length) throw new TargetError('E_UNKNOWN_SIDE', `${where}: a circle has touch points 1 … ${X.points.length}.`, j.sideSpan);
@@ -293,15 +345,16 @@ export function compileProject(ast: PatternAst, opts: CompileOptions = {}): Comp
           for (const [k, what] of [[`${id}:${j.side}`, `side ${j.side} of ${st.name}`], [`${to}:${j.to.side}`, `side ${j.to.side} of ${pieces[to].name}`]] as const) {
             if (joinedSet.has(k)) throw new TargetError('E_SIDE_JOINED_TWICE', `${where}: ${what} is already joined (${joinedSet.get(k)}) — a side can be joined only once.`, j.span);
           }
-          const mt = jaygMatch(xs, ns, { easing: m.easing });
+          const mt = jaygMatch(xs, ns, { easing: m.easing, ...(j.at ? { at: j.at } : {}) });
           if (isMismatch(mt)) {
             throw new TargetError('E_JOIN_MISMATCH', `${where}: ${mismatchMessage(mt, `side ${j.side} of ${st.name} (${d.ast.name})`, `side ${j.to.side} of ${pieces[to].name}`, d.ast.name)}`, j.span);
           }
           joinedSet.set(`${id}:${j.side}`, where);
           joinedSet.set(`${to}:${j.to.side}`, where);
-          planned.push({ side: xs, piece: pieces[to].name, toSide: j.to.side, F: facing(ns, X.orientation), pairs: mt.pairs, span: j.span });
+          planned.push({ side: xs, piece: pieces[to].name, toSide: j.to.side, F: j.at === 'picots' ? facingWithPicots(ns, X.orientation) : facing(ns, X.orientation), pairs: mt.pairs, span: j.span, ...(j.at ? { at: j.at } : {}) });
           const pj: PieceJoin = { piece: id, side: j.side, to, toSide: j.to.side, method: 'as you go' };
           if (mt.eased) pj.easing = true;
+          if (j.at) pj.at = j.at;
           joins.push(pj);
           joinSpan.set(joinKey(pj), j.span);
         } catch (e) { report(e, st.name); }
@@ -314,7 +367,7 @@ export function compileProject(ast: PatternAst, opts: CompileOptions = {}): Comp
         const to = findPiece(name, span, who);
         if (to === id) throw new TargetError('E_UNKNOWN_PIECE', `${who}: a piece cannot join itself.`, span);
         if (point) return { piece: to, name: pieces[to].name, side, point: true, list: [pointOf(to, side, span, who)] };
-        return { piece: to, name: pieces[to].name, side, list: facing(sideOfPiece(to, side, span, who), own) };
+        return { piece: to, name: pieces[to].name, side, list: facingWithPicots(sideOfPiece(to, side, span, who), own) };
       };
       // which way round the new piece numbers its sides (its definition's, else from its rounds)
       const own: 1 | -1 = d.sides?.orientation ?? astOrientation(d.ast);
@@ -410,7 +463,9 @@ export function compileProject(ast: PatternAst, opts: CompileOptions = {}): Comp
       let a = id, b = id;
       while (isJoinNode(a - 1) && G.nodes[a - 1].round === n.round) a--;
       while (isJoinNode(b + 1) && G.nodes[b + 1].round === n.round) b++;
-      n.joinAt = n.into.some((x) => 'space' in x) || plainCh(a - 1, n.round) || plainCh(b + 1, n.round) ? 'chain' : 'stitch';
+      // right after a picot of its round: the picot's middle chain (a picot joined at picots, spec/project.md 4)
+      const afterPicot = G.nodes[a - 1]?.type === 'picot' && G.nodes[a - 1].round === n.round && a - 1 >= P.firstNode;
+      n.joinAt = n.into.some((x) => 'space' in x) || afterPicot || plainCh(a - 1, n.round) || plainCh(b + 1, n.round) ? 'chain' : 'stitch';
     }
   }
 

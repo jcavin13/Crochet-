@@ -59,7 +59,7 @@ export function print(ast: PatternAst, opts: PrintOptions = {}): string {
           let s = `make ${sec.count !== undefined ? `${sec.count} ` : ''}${sec.name}: ${sec.def}`;
           if (sec.colours?.length) s += `, colours ${sec.colours.map((c) => `${c.from}=${c.to}`).join(' ')}`;
           if (sec.joins.length) {
-            s += ', joining ' + sec.joins.map((j) => `${j.point ? 'point' : 'side'} ${j.side} to ${j.to.point ? 'point' : 'side'} ${j.to.side} of ${j.to.piece}`).join(' and ');
+            s += ', joining ' + sec.joins.map((j) => `${j.unit ?? (j.point ? 'point' : 'side')} ${j.side} to ${j.unit ?? (j.to.point ? 'point' : 'side')} ${j.to.side} of ${j.to.piece}${j.at ? ` at ${j.at}` : ''}`).join(' and ');
           }
           if (sec.easing) s += ', easing';
           lines.push(`${s}.`);

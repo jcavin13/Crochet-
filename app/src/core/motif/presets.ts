@@ -160,6 +160,32 @@ export const MOTIF_PRESETS: MotifPreset[] = [
     spec: { v: 1, gen: 2, shape: 'octagon', title: 'Bobble-flower octagon', palette: pal('berry', 4), colorPlan: { kind: 'centre-rings-edge' },
       layers: [{ kind: 'flower-start', params: { st: 'bobble' } }, { kind: 'granny' }, { kind: 'granny' }, { kind: 'granny' }, { kind: 'edge' }] },
   },
+  // generator 3, round four: the vintage elements of docs/round_catalogue.md (#25, #28, #33) and lacy corners
+  {
+    id: 'wheel-square', label: 'Wheel square (bridged corners)', blurb: 'Sixteen tall spokes in a chain ring, squared in one round — groups in three spaces per side, a chain bar over the fourth — then a solid round and a plain edge (after the Priscilla square medallion, 1915).',
+    spec: { v: 1, gen: 3, shape: 'square', title: 'Wheel square', palette: pal('oat', 4), colorPlan: { kind: 'centre-rings-edge' },
+      layers: [{ kind: 'wheel-start', params: { per: 4 } }, { kind: 'bridge' }, { kind: 'solid' }, { kind: 'edge' }] },
+  },
+  {
+    id: 'fan-border-square', label: 'Wheel square with fan border', blurb: 'The wheel square, then blocks and bars and a deep border of treble fans (after the White tidy, 1888).',
+    spec: { v: 1, gen: 3, shape: 'square', title: 'Fan-bordered wheel square', palette: pal('sunset', 4), colorPlan: { kind: 'each' },
+      layers: [{ kind: 'wheel-start', params: { per: 4 } }, { kind: 'bridge' }, { kind: 'solid' }, { kind: 'block-bar' }, { kind: 'edge-fans' }] },
+  },
+  {
+    id: 'spoke-hexagon', label: 'Spoke hexagon', blurb: 'Twelve treble spokes in a chain ring, the corners in every other space, then granny rounds.',
+    spec: { v: 1, gen: 3, shape: 'hexagon', title: 'Spoke hexagon', palette: pal('sea', 4), colorPlan: { kind: 'centre-rings-edge' },
+      layers: [{ kind: 'wheel-start', params: { per: 2 } }, { kind: 'granny' }, { kind: 'granny' }, { kind: 'edge' }] },
+  },
+  {
+    id: 'lacy-corner-square', label: 'Lacy-corner square', blurb: 'A granny start and round, a round of arches with three loops round each corner point, and a plain edge.',
+    spec: { v: 1, gen: 3, shape: 'square', title: 'Lacy-corner square', palette: pal('berry', 3), colorPlan: { kind: 'centre-rings-edge' },
+      layers: [{ kind: 'granny-start' }, { kind: 'granny' }, { kind: 'lace', params: { corner: 'lp-2-3' } }, { kind: 'edge' }] },
+  },
+  {
+    id: 'lacy-mesh-square', label: 'Lacy mesh square', blurb: 'A solid square opened into a mesh border whose corners are three loops, then a plain edge.',
+    spec: { v: 1, gen: 3, shape: 'square', title: 'Lacy mesh square', palette: pal('meadow', 3), colorPlan: { kind: 'centre-rings-edge' },
+      layers: [{ kind: 'granny-start' }, { kind: 'solid' }, { kind: 'mesh-border', params: { corner: 'lp-2-3' } }, { kind: 'edge' }] },
+  },
 ];
 
 export const presetById = (id: string) => MOTIF_PRESETS.find((p) => p.id === id);

@@ -115,6 +115,10 @@ export function roundWords(r: PlannedRound, plan: MotifPlan): string {
     case 'granny-start': return `${p.size} ${st} × ${plan.n} into a ${p.ring === 'chain' ? 'chain ring' : 'magic ring'}, ch ${p.ch} corners${flat}`;
     case 'solid-start': return `${Number(p.per) * plan.n} ${st} into a magic ring${flat}`;
     case 'flower-start': return `${plan.n * Number(p.per ?? 1)} ${({ pc: 'popcorns', cl: 'clusters', puff: 'puffs', bobble: 'bobbles' } as Record<string, string>)[String(p.st)] ?? 'petals'} into a ${p.ring === 'chain' ? 'chain ring' : 'magic ring'}, ch ${p.ch} between${Number(p.per) === 2 ? ' (corners in every other space)' : ''}${flat}`;
+    case 'wheel-start': return `${plan.n * Number(p.per ?? 2)} ${st} spokes into a chain ring, ch ${p.ch} between · a corner every ${Number(p.per) === 2 ? 'other' : `${p.per}th`} space${flat}`;
+    case 'bridge': return `${p.a} ${st} next to the corners, ${p.b} ${st} mid-side, one in every space · a ch-${p.bar} bar over each corner space${per !== undefined ? ` · ${per} sts per side` : ''}${flat}`;
+    case 'block-bar': return `blocks of ${p.block} ${st}, ch ${p.ch} over ${p.skip} skipped · ${corner} corners${flat}`;
+    case 'edge-fans': return `${p.size}-${st} fans in the spaces, ch ${p.ch} bars between · ${corner} corners${flat}`;
     case 'cross-start': return `${p.size} ${st} × ${plan.n} into a ch-${p.ringCh} ring, ch ${p.ch} arcs between${flat}`;
     case 'turned': return `turned round, ${st}${p.loop === 'both' ? '' : ' in the back loop'} · ${corner} corners${per !== undefined ? ` · ${per} sts per side` : ''}${flat}`;
     case 'popcorn-row': return `popcorns, ch ${p.ch} between · ${corner} corners${flat}`;

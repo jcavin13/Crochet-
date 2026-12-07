@@ -1700,10 +1700,16 @@ class RoundParser {
    * and returns the place, or undefined (consuming nothing: `3rd picot of it` is a project place).
    */
   private tryPicotOf(n: number, fromEnd: boolean, unit: Unit): Place | undefined {
-    if (unit.kind !== 'picot' || !this.isWord(this.peek(), 'of')) return undefined;
+    if ((unit.kind !== 'picot' && unit.kind !== 'st') || !this.isWord(this.peek(), 'of')) return undefined;
     const a = this.peek(1);
     const ok = this.isWord(a, 'last', 'first', 'ring', 'next', 'same') || (a?.kind === 'ordinal' && this.isWord(this.peek(2), 'last'));
     if (!ok) return undefined;
+    // `3rd st of next ring` (3.4): the stitches covering a ring made mid-row — rings only
+    if (unit.kind === 'st') {
+      const b = this.peek(2), c = this.peek(3);
+      const ring = this.isWord(a, 'ring') || this.isWord(b, 'ring') || (a?.kind === 'ordinal' && this.isWord(c, 'ring'));
+      if (!ring) return undefined;
+    }
     this.i++;
     const inner = this.parsePlace(false);
     const spaceUnit = (u: Unit) => u.kind === 'space' || u.kind === 'ring';

@@ -314,6 +314,8 @@ export interface JoinPlan {
   after: Map<number, Item[]>;
   /** chains: how many chains of the space the items replace (their first slip stitches take those places; any more were added) */
   used?: Map<number, number>;
+  /** picots joined `at picots`: made one chain shorter, the join slip stitch (in `after`) takes the place of their middle chain */
+  picots?: Set<number>;
 }
 
 /** Is this item a decrease worked over an inner corner (`sc3tog over inner corner`)? */
@@ -1101,6 +1103,13 @@ class Compiler {
       throw new TargetError('E_SYNTAX', '"(counts as leg)" — the chain is the first leg of the decrease or cluster made right after it, but something else follows; write the cluster next, as in "ch 4 (counts as leg), tr5tog".', span);
     }
     this.legTaken = false;
+    // a picot joined at picots (spec/project.md 4): its middle chain becomes the join slip stitch
+    const joinedPicot = !!plan?.picots?.has(this.defPos) && n.type === 'picot';
+    if (joinedPicot) {
+      const k = n.chains ?? 3;
+      if (k < 2) throw new TargetError('E_SYNTAX', `a ch-${k} picot cannot be joined at its middle chain — join at picots of 2 or more chains.`, src);
+      n = { ...n, chains: k - 1 };
+    }
     // a knot stitch (3.15) is made in the air like a chain, but belongs to no chain run
     const knot = n.tag === 'knot';
     if (n.type !== 'ch' || knot) this.closeRun();
@@ -1134,7 +1143,7 @@ class Compiler {
         c.planned = true;
         const from = this.nodes.length;
         this.inject(after);
-        for (let id = from; id < this.nodes.length; id++) if (this.nodes[id].type === 'slst') this.nodes[id].joinAt = 'stitch';
+        for (let id = from; id < this.nodes.length; id++) if (this.nodes[id].type === 'slst') this.nodes[id].joinAt = joinedPicot ? 'chain' : 'stitch';
       }
     }
     return node;
@@ -2603,6 +2612,16 @@ class Compiler {
     const R = this.rounds[S.round];
     const from = S.chains.length ? S.chains[S.chains.length - 1] + 1 : Math.max(0, R?.first ?? 0);
     const found: number[] = [];
+    // `Nth st of next ring` (3.4): the stitches worked into that ring, in working order
+    if (p.unit.kind === 'st') {
+      if (S.kind !== 'ring') throw new TargetError('E_NO_SPACE', '"st of …" names the stitches covering a ring — use a ring ("3rd st of next ring").', t.span);
+      for (let id = from; id < this.nodes.length; id++) if (nodeCounts(this.nodes[id]) && this.nodes[id].into.some((x) => 'space' in x && x.space === S.id)) found.push(id);
+      const k = p.fromEnd ? found.length - p.n : p.n - 1;
+      if (k < 0 || k >= found.length) throw new TargetError('E_NO_TARGET', `"${p.fromEnd ? 'last' : ordinal(p.n)} st of" that ring — it is covered by ${found.length} stitch${found.length === 1 ? '' : 'es'}.`, t.span);
+      const res: Anchor = { node: found[k] };
+      c.lastUsed = res;
+      return res;
+    }
     for (let id = from; id < this.nodes.length; id++) {
       const n = this.nodes[id];
       if (n.type !== 'picot') continue;

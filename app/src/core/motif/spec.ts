@@ -21,6 +21,10 @@ export type LayerKind =
   | 'cross-start'
   // generator 3: a flower of popcorns, clusters, puffs or bobbles in the ring, its spaces the corners
   | 'flower-start'
+  // round four: tall spokes from the ring (vintage wheels, catalogue #33 / principle P11)
+  | 'wheel-start'
+  // round four: circle to square in one round (#25), block-and-bar rounds and deep fan borders (#28)
+  | 'bridge' | 'block-bar' | 'edge-fans'
   // polygon body
   | 'granny' | 'solid' | 'ridge' | 'crunch' | 'moss' | 'mesh' | 'vstitch' | 'shells' | 'cluster-row' | 'puff-row' | 'bobble-row' | 'lace'
   // round three: turned ridge / plain rounds, mesh borders with wide corners, popcorn rows with popcorn corners
@@ -31,9 +35,9 @@ export type LayerKind =
   | 'edge-fringe' | 'edge-scallop';
 
 /** A start that makes the corners in the ring (round 1 is already the polygon). */
-export const isRingStart = (k: LayerKind | string) => k === 'granny-start' || k === 'solid-start' || k === 'cross-start' || k === 'flower-start';
+export const isRingStart = (k: LayerKind | string) => k === 'granny-start' || k === 'solid-start' || k === 'cross-start' || k === 'flower-start' || k === 'wheel-start';
 /** A ring start whose corners are chain spaces (the polygon's corners start as spaces, granny-like). */
-export const isSpaceStart = (k: LayerKind | string) => k === 'granny-start' || k === 'cross-start' || k === 'flower-start';
+export const isSpaceStart = (k: LayerKind | string) => k === 'granny-start' || k === 'cross-start' || k === 'flower-start' || k === 'wheel-start';
 
 export type ParamValue = number | string;
 export type LayerParams = Record<string, ParamValue>;
@@ -82,9 +86,11 @@ export interface MotifSpec {
    * like a real granny (issue M10) — chains between the groups, so every group of the next round goes
    * into a space, and the plain round of the alternate-round scheme keeps the corner a space by
    * splitting its group round the corner chain (`(dc, ch 2, dc)` in the corner sp). Saved designs
-   * without it are made exactly as before.
+   * without it are made exactly as before. 3 adds planner lookahead (issue M14): when a round of the
+   * plan cannot lie flat, the rounds just before it are tried with their other parameter choices and
+   * the plan that lies flat (or comes closest) is kept; everything generator 2 does is kept.
    */
-  gen?: 2;
+  gen?: 2 | 3;
 }
 
 export const DEFAULT_REPEATS: Record<MotifShapeKind, number> = { triangle: 6, square: 8, pentagon: 10, hexagon: 12, octagon: 8, circle: 12 };

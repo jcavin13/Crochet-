@@ -85,6 +85,23 @@ export function buildTargets(nodes: readonly Node[], spaces: readonly Space[], r
 }
 
 /**
+ * A stitch that covers a ring made on its own round's course (notation.md 3.4 N1, `space.mid`):
+ * every leg in that ring. Such stitches lie round the ring, off the line of the round or row, and
+ * a later round's `next st` / `each st across` passes them over, as a crocheter reads "sc in each
+ * st across" after a row of rings (3.4, "Stitches covering a ring made mid-round"); `Nth st of
+ * next ring` / `each st of next ring` work into them explicitly.
+ */
+export function isRingCover(n: Node, spaces: readonly Space[], r: number): boolean {
+  if (!n.into.length) return false;
+  for (const a of n.into) {
+    if (!('space' in a)) return false;
+    const s = spaces[a.space];
+    if (!s || s.kind !== 'ring' || !s.mid || s.round !== r) return false;
+  }
+  return true;
+}
+
+/**
  * `buildTargets`, and with `withSlsts` the round's slip stitches worked into the round below as
  * entries too (a round that works into a slip stitch, notation.md 3.13).
  */
@@ -92,7 +109,7 @@ export function buildTargetsWithSlsts(nodes: readonly Node[], spaces: readonly S
   const items: { pos: number; e: TargetEntry }[] = [];
   if (first >= 0) {
     for (let id = first; id <= last; id++) {
-      if (nodeCounts(nodes[id])) items.push({ pos: id, e: { kind: 'stitch', node: id } });
+      if (nodeCounts(nodes[id]) && !isRingCover(nodes[id], spaces, r)) items.push({ pos: id, e: { kind: 'stitch', node: id } });
       else if (withKnots && nodes[id].tag === 'knot') items.push({ pos: id, e: { kind: 'knot', node: id } });
       else if (withPicots && nodes[id].type === 'picot') items.push({ pos: id, e: { kind: 'picot', node: id } });
       else if (withSlsts && slstIsTarget(nodes, spaces, nodes[id], r)) items.push({ pos: id, e: { kind: 'slst', node: id } });

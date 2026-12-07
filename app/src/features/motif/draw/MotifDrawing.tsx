@@ -53,10 +53,15 @@ export function drawBands(d: DesignLike, colors?: Colors): DrawBand[] {
   const outer = bands[bands.length - 1].rOuter || 1;
   const k = (d.edge.apothemMm || outer) / outer;
   const part = d.part === 'half' || d.part === 'quarter';
-  return bands.map((b, i) => ({
-    rInner: part && i === 0 ? 0 : b.rInner * k, rOuter: b.rOuter * k, n: b.outline === 'polygon' ? n : 0,
-    stitchy: d.bands.length ? stitchyOf(d, i) : 'solid', sts: b.stitches ?? d.rounds?.[b.round]?.stitches, hex: find(b.colorKey)?.hex ?? '#d9d4cb',
-  }));
+  return bands.map((b, i) => {
+    const sts = b.stitches ?? d.rounds?.[b.round]?.stitches;
+    // a whole flower centre: one oval per petal (its stitch count; the chains between do not count)
+    const flower = !part && (b.kind ?? d.rounds?.[b.round]?.kind) === 'flower-start' && sts ? { petals: sts, petalSides: n } : {};
+    return {
+      rInner: part && i === 0 ? 0 : b.rInner * k, rOuter: b.rOuter * k, n: b.outline === 'polygon' ? n : 0,
+      stitchy: d.bands.length ? stitchyOf(d, i) : 'solid', sts, hex: find(b.colorKey)?.hex ?? '#d9d4cb', ...flower,
+    };
+  });
 }
 
 /** Level of detail for a motif shown `px` pixels across. */

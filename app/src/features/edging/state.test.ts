@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { RANDOM_LATEST } from '@/core/edging';
 import { initialState, migrateState, surprise } from './state';
 
 describe('edging designer state', () => {
@@ -13,7 +14,8 @@ describe('edging designer state', () => {
   });
   it('"Surprise me" draws from the latest version; a stored version-1 design is kept as it was', () => {
     const s = surprise(initialState, 7);
-    expect(s.spec.seedVersion).toBe(2);
+    expect(RANDOM_LATEST).toBe(3);
+    expect(s.spec.seedVersion).toBe(3);
     const v1 = { ...initialState, spec: { ...initialState.spec, seed: 7 } };
     expect(migrateState(JSON.parse(JSON.stringify(v1))).spec.seedVersion).toBeUndefined();
   });
@@ -23,5 +25,12 @@ describe('edging designer state', () => {
     const cross = { ...initialState, mode: 'build' as const, spec: { ...initialState.spec, crosswise: { band: 'mesh' as const, size: 2, fan: 7, loop: 5, picots: true } } };
     expect(migrateState(JSON.parse(JSON.stringify(cross)))).toEqual(cross);
     expect(migrateState({ ...cross, spec: { ...cross.spec, crosswise: { band: 'lace', size: 2, fan: 7, loop: 5 } } }).spec.crosswise).toBeUndefined();
+  });
+  it('keeps a crosswise shape and a crosswise insertion; drops an unknown shape', () => {
+    const shell = { ...initialState, mode: 'build' as const, spec: { ...initialState.spec, crosswise: { band: 'solid' as const, size: 5, fan: 7, loop: 5, shape: 'fan2' as const } } };
+    expect(migrateState(JSON.parse(JSON.stringify(shell)))).toEqual(shell);
+    const ins = { ...initialState, mode: 'build' as const, spec: { ...initialState.spec, kind: 'insertion' as const, crosswise: { band: 'vstitch' as const, size: 2, fan: 7, loop: 5 } } };
+    expect(migrateState(JSON.parse(JSON.stringify(ins))).spec.crosswise).toEqual(ins.spec.crosswise);
+    expect(migrateState({ ...shell, spec: { ...shell.spec, crosswise: { ...shell.spec.crosswise, shape: 'wave' } } }).spec.crosswise).toBeUndefined();
   });
 });

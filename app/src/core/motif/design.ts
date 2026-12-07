@@ -393,7 +393,51 @@ export class Planner {
 /** Plan every round (no compile). `steps` replaces the expanded layer list (target solving). */
 export function planMotif(spec: MotifSpec, P: ParamSet, opts: { steps?: Step[] } = {}): MotifPlan {
   const plan = planMotifOnce(spec, P, opts);
-  return (spec.gen ?? 1) >= 2 && plan.n === 8 && !opts.steps ? repairOctagon(spec, P, plan) : plan;
+  const repaired = (spec.gen ?? 1) >= 2 && plan.n === 8 && !opts.steps ? repairOctagon(spec, P, plan) : plan;
+  return (spec.gen ?? 1) >= 3 && !opts.steps ? lookahead(spec, P, repaired) : repaired;
+}
+
+/**
+ * Generator 3 (issue M14): planner lookahead. The planner chooses round by round, so a round can
+ * leave the next nothing that lies flat (a moss round on a 16-dc octagon start, a shell edge after
+ * plain rounds). When a round of the plan does not lie flat, each of the up to two rounds before
+ * it is planned again with each of its other parameter choices (up to LOOKAHEAD_ALTS, in the
+ * planner's own order) pinned, the rest planned as usual; the plan that lies flat with the best
+ * score, else the one with the fewest rounds off, is kept. Every layer must still be worked.
+ */
+const LOOKAHEAD_ALTS = 5;
+function lookahead(spec: MotifSpec, P: ParamSet, plan: MotifPlan): MotifPlan {
+  if (planOk(plan)) return plan;
+  const offOf = (q: MotifPlan) => q.rounds.filter((r) => r.pred.cls !== 'flat' || r.pred.loose).length;
+  const rank = (q: MotifPlan) => (planOk(q) ? 0 : 1000 + 10 * offOf(q)) + q.rounds.reduce((a, r) => a + r.score, 0);
+  const sources = (q: MotifPlan) => [...new Set(q.rounds.filter((x) => !x.auto).map((x) => x.source))].join(',');
+  const pl0 = new Planner(spec, P);
+  const steps0 = expand(spec, pl0.n, pl0.warnings);
+  const bad = plan.rounds.findIndex((r) => r.pred.cls !== 'flat' || r.pred.loose);
+  let best = plan, bestRank = rank(plan);
+  for (let j = bad - 1; j >= Math.max(0, bad - 2) && !planOk(best); j--) {
+    const r = plan.rounds[j];
+    if (r.auto || r.span || r.source < 0) continue;
+    const si = steps0.findIndex((s) => s.source === r.source);
+    if (si < 0) continue;
+    // the planner as it stood before round j: its candidates there, in its own order
+    const pl = new Planner(spec, P);
+    let k = 0;
+    while (k < si && pl.rounds.length < j) pl.add(steps0[k++]);
+    if (k !== si || pl.rounds.length !== j) continue;
+    const seen = new Set([JSON.stringify(r.params)]);
+    const alts = pl.candidates(steps0[si]).map((c) => c.cand.params).filter((q) => { const key = JSON.stringify(q); if (seen.has(key)) return false; seen.add(key); return true; }).slice(0, LOOKAHEAD_ALTS);
+    for (const params of alts) {
+      const steps = steps0.map((s, x) => (x === si ? { ...s, params: { ...params } } : s));
+      const q = planMotifOnce(spec, P, { steps });
+      q.warnings = [...pl0.warnings.filter((w) => !q.warnings.includes(w)), ...q.warnings];
+      if (sources(q) !== sources(plan)) continue;
+      const rk = rank(q);
+      if (rk < bestRank) { best = q; bestRank = rk; }
+      if (planOk(best)) break;
+    }
+  }
+  return best;
 }
 
 const planOk = (plan: MotifPlan) => plan.rounds.every((r) => r.pred.cls === 'flat' && !r.pred.loose);

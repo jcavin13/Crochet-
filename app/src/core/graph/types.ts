@@ -235,6 +235,11 @@ export interface PieceJoin {
   blo?: boolean;
   /** an `easing` join: the two sides offer different numbers of join points (≤ 10 % apart) */
   easing?: boolean;
+  /** `at loops` / `at picots` (spec/project.md 4): joined only at the side's chain loops, or only at its picots */
+  at?: 'loops' | 'picots';
+  /** `joining picot a to picot b of P` / `loop a to loop b`: the picot (loop) numbers joined, in each last round's working order */
+  index?: number;
+  toIndex?: number;
 }
 
 /** Layout hint of a piece (spec/project.md 1, 3): position in mm (x right, y down the page) and rotation in degrees (clockwise on the page). */

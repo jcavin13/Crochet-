@@ -129,6 +129,7 @@ fasten      = ( "fasten off" | "fo" | "finish off" ) , [ "and weave in" , [ "yar
 target      = ( "in" | "into" | "around" | "on" ) , [ loopmod , "of" ] , place ;
 place       = "ring" , [ "just made" ]                                          (* 3.4, N1 *)
             | [ ORDINAL ] , ( "last" , "picot" | ORDINAL , "picot" | "first" , "picot" ) , "of" , place , [ roundref ]   (* 3.13, N1 *)
+            | [ ORDINAL ] , ( "last" , "st" | ORDINAL , "st" | "first" , "st" ) , "of" , place , [ roundref ]   (* 3.4: the place is a ring (next / last / first ring); the stitches covering a ring made mid-round *)
             | "same" , unit , [ "as" , ( "join" | "sl st" ) ]   (* 3.5 *)
             | "first" , unit
             | "top of" , ( "tch" | "turning ch" | "beg ch" [ "-" INT ] | "ch" "-" INT )
@@ -494,6 +495,21 @@ Spaces are first-class graph entities (`graph.spaces`).
     does not include them. Rings left after the cursor at the end of such a round are counted by
     `W_UNWORKED`. In other rounds the lists are as before. `first ring of Rnd 2` is that round's
     first ring and moves no cursor.
+  * **Stitches covering a ring made mid-round (batch 7).** The stitches worked into a ring made on
+    their own round's course (`10 sc in ring just made`: every leg in a `mid` ring of the same
+    round) lie round the ring, off the line of the round or row. They count as stitches of their
+    round (`(33)` for 13 sc and two rings of 10), but they are **not targets of a later round**:
+    `next st`, `each st across`, `sk next st` pass over them, as a crocheter reads "sc in each st
+    across" after a row of rings (13 stitches, not 33). They are worked into by name:
+    `sl st in 5th st of next ring` (a ring of the round worked into; `of next ring of Row 2` for an
+    earlier one), `3rd st of last ring` (a ring made earlier in this round), `last st of next ring`
+    — the ordinal counts the stitches worked into that ring, in working order (`E_NO_TARGET` "it
+    is covered by 10 stitches" when there are fewer; `E_NO_SPACE` for a chain space: this form is
+    for rings). Stitches worked into a ring of an earlier round (Beeton No. 252: rings made in one
+    row, covered by the next) are that round's own line and stay targets, as before; so do the
+    stitches of a starting ring. Every corpus file and fixture compiled to the same graph after
+    this rule (checked over all 1108 texts); the old reading (cover stitches as targets) gave the
+    edging designer 43 stitches where its rows mean 13.
 * **Individual chains** can be addressed with the `ch` unit (`sc in next ch`, `sc in each ch
   across`, `sc in 2nd ch from hook`); the anchor is then the chain node, not the space.
 
@@ -756,7 +772,9 @@ piecedef    = "piece" , NAME , ":" , NEWLINE , { header } , round , { round } ;
 make        = "make" , [ INT ] , NAME , ":" , NAME , { "," , ( colours | joining | "easing" ) } , [ "." ] ;
 colours     = ( "colours" | "colors" ) , KEY , "=" , KEY , { KEY , "=" , KEY } ;
 joining     = "joining" , joinpart , { "and" , joinpart } ;
-joinpart    = ( "side" | "point" ) , INT , "to" , ( "side" | "point" ) , INT , "of" , NAME ;
+joinpart    = ( "side" | "point" ) , INT , "to" , ( "side" | "point" ) , INT , "of" , NAME , [ "at" , ( "loops" | "picots" ) ]
+            | "picot" , INT , "to" , "picot" , INT , "of" , NAME      (* picots numbered in each last round's working order *)
+            | "loop" , INT , "to" , "loop" , INT , "of" , NAME ;      (* chain loops (spaces), likewise; spec/project.md 4 *)
 seam        = "seam" , [ "(" , KEY , ")" ] , ":" , sideref , "to" , sideref , { "," , ( "with" , METHOD | "blo" | "easing" ) } ;
 sideref     = "side" , INT , "of" , NAME ;
 assembly    = "assembly" , ":" , ( ( "grid" | "honeycomb" ) , INT , "x" , INT | "strip" , INT ) , "of" , NAME , [ "as" , NAME ] ,
