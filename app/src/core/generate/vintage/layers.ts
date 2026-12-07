@@ -345,12 +345,23 @@ const picotloops: Motif = {
     const counts = ctx.prev.kind === 'solid'
       ? anchorRange(stitchCount(ctx.prev.entries), 8)
       : [loopsOf(ctx.prev.entries).length];
+    // the anchor arrangements depend only on the count: worked out once, not once per bridge (the same
+    // candidates in the same order; the edge of a large piece had 600 bridges × every count)
+    const arrangements = new Map<number, ReturnType<typeof anchorAll>>();
+    const anchorsFor = (m: number) => {
+      let r = arrangements.get(m);
+      if (!r) { r = anchorAll(ctx.prev, { m, group: () => [st(P('sc'))], chain: 0, maxSkip: 8 }); arrangements.set(m, r); }
+      return r;
+    };
     for (const g of grid(this.params, fixed, ['picots', 'ch', 'mid', 'picot'])) {
       const k = num(g.picots), a = num(g.ch), mid = num(g.mid), p = num(g.picot);
       if (mid && (k < 2 || mid <= a)) continue;
+      // engine 5: the picot is ch 5 unless asked (the others only cost more, and the edge of a large
+      // piece made 2.5 million candidates, a minute of the page's time)
+      if ((ctx.engine ?? 0) >= 5 && !('picot' in fixed) && p !== 5) continue;
       const bridge = picotBridge(k, a, mid, p);
       for (const m of vals(fixed, 'per', counts).map(Number)) {
-        for (const r of anchorAll(ctx.prev, { m, group: () => [st(P('sc'))], chain: 0, maxSkip: 8 })) {
+        for (const r of anchorsFor(m)) {
           const ops: Op[] = [];
           for (const o of r.ops) { ops.push(o); if (o.k === 'into') ops.push(...bridge); }
           out.push({ params: { ...g, per: m }, ops, cost: r.cost + 0.03 * Math.abs(k - 1) + (p === 5 ? 0 : 0.02) + (mid ? 0.05 : 0) });

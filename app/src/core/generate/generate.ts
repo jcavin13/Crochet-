@@ -186,9 +186,13 @@ const missed = (p: Planned) => p.pred.cls !== (p.aim === 'cup' ? 'cup' : p.aim);
 
 /** Engine 4: what losing the mirror costs a candidate (more than any style preference, less than a round off flat). */
 const MIRROR_COST = 2;
+/** Engine 5: the most candidates one round predicts (see scoreAll). */
+const CANDIDATE_CAP = 400;
 /** Engine 4: candidates checked for a mirror axis, best first (at least, and at most when none keeps it). */
 const MIRROR_CHECK = 12;
 const MIRROR_CHECK_MAX = 120;
+/** Engine 5: at most this many (a model per candidate is most of a plan's time). */
+const MIRROR_CHECK_MAX_5 = 40;
 /** Mirror symmetry tracked through the interfaces (engine 4, mirror on). */
 export const tracksMirror = (spec: Pick<DoilySpec, 'engine' | 'mirror'>) => (spec.engine ?? 0) >= 4 && spec.mirror === true;
 /** The model of a candidate round on the rounds below (mirror.ts). */
@@ -385,7 +389,14 @@ function planOnce(spec: DoilySpec, params: ParamSet, overrides: Map<number, numb
     };
     const out: Scored[] = [];
     const motif = MOTIFS[rs.motif];
-    for (const c of motif.candidates(ctx, stepParams(rs.params, step))) {
+    let cands = motif.candidates(ctx, stepParams(rs.params, step));
+    // engine 5: a round predicts at most CANDIDATE_CAP candidates, the cheapest by their own cost
+    // (stable, so ties keep the motif's order). An edge over a large piece offered thousands, and
+    // predicting each, again in every lookahead, took most of a minute
+    if ((spec.engine ?? 0) >= 5 && cands.length > CANDIDATE_CAP) {
+      cands = cands.map((c, i) => ({ c, i })).sort((x, y) => x.c.cost - y.c.cost || x.i - y.i).slice(0, CANDIDATE_CAP).map((x) => x.c);
+    }
+    for (const c of cands) {
       const entries = sectorEntries(c.ops);
       if (!entries.some((e) => e.kind === 'st')) continue;
       const p = predictCandidate(motif, ctx, c, entries, index === 0 ? startState(params, c.ringChains ?? 0) : st, params);
@@ -399,8 +410,9 @@ function planOnce(spec: DoilySpec, params: ParamSet, overrides: Map<number, numb
     // keeps it; the rest are taken as losing it
     if (mirrorOn && !plain && (!hist.length || mirrorStatus(hist[hist.length - 1]) === 'kept')) {
       let checked = 0, kept = 0;
+      const most = (spec.engine ?? 0) >= 5 ? MIRROR_CHECK_MAX_5 : MIRROR_CHECK_MAX;
       for (const x of out) {
-        if ((checked >= MIRROR_CHECK && kept >= want) || checked >= MIRROR_CHECK_MAX) { x.s += MIRROR_COST; continue; }
+        if ((checked >= MIRROR_CHECK && kept >= want) || checked >= most) { x.s += MIRROR_COST; continue; }
         checked++;
         const c = mirrorCost(x, n, hist);
         if (!c) kept++;
