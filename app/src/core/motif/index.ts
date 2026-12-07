@@ -12,7 +12,7 @@ export type * from './types';
 export { SIDES_OF } from './types';
 export type * from './spec';
 export { DEFAULT_REPEATS } from './spec';
-export { designMotif, planMotif, solveTarget, scoreLayer, motifScore, edgeFromGraph, compatibleRepeats, shapesForRepeats, defaultMotifTitle, acrossOf, MOTIF_SHAPES, Planner } from './design';
+export { designMotif, planMotif, solveTarget, scoreLayer, motifScore, edgeFromGraph, compatibleRepeats, shapesForRepeats, defaultMotifTitle, acrossOf, MOTIF_SHAPES, Planner, plannerAccepts } from './design';
 export type { DesignResult, DesignExtras, MotifPlan, PlannedRound, TargetResult, Step } from './design';
 export { LAYERS, LAYER_ORDER, cornerLabel } from './layers';
 export type { LayerInfo, ParamDef } from './layers';

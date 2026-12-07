@@ -1775,7 +1775,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       // ch 1, (2 dc, ch 1, 2 dc) in same sp" — its outer stitches reach sideways from the one place:
       // each no longer than a little over its own length, the tops on an arc, a fan — not a broom of
       // long legs to the round's line)
-      if (radial && it.kind === 'st' && pts.length === 1 && a0 && 'space' in a0 && graph.spaces[a0.space].chains.length <= 2 && spaceSt[a0.space].length >= 4) {
+      if (radial && it.kind === 'st' && pts.length === 1 && a0 && 'space' in a0 && graph.spaces[a0.space].kind === 'chsp' && graph.spaces[a0.space].chains.length >= 1 && graph.spaces[a0.space].chains.length <= 2 && spaceSt[a0.space].length >= 4) {
         const L = Math.hypot(tx - pts[0].x, ty - pts[0].y), Lm = 1.3 * hOf(nd) * Math.max(1, kappa);
         if (L > Lm) { tx = pts[0].x + (tx - pts[0].x) * Lm / L; ty = pts[0].y + (ty - pts[0].y) * Lm / L; }
       }

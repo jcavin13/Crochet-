@@ -44,3 +44,20 @@ per dc round, +3 for sc). The notation writes all of it today.
 
 With those, an oval layer is small on the designer side: an `oval` centre (Rnd 1 above, L from the
 size asked), then the doily layers worked as two sectors with the increases only in the ends.
+
+## Update (designers round 2, 2026-12-07)
+
+The flatness side is now in place: rule v0.4.3 judges ovals (`core/flatness/oval.ts`, spec/flatness.md
+"Ovals": side stitches within 10 % or one stitch per side of the round below). Still not built on the
+designer side, for these reasons:
+
+* **The planner.** `predict.ts` still carries one radius per round (the v0.3 circle rule); an oval
+  layer needs the stadium state (straight length, end radius) there, scored by the same `oval.ts`
+  rule, or every increase choice is solved against the wrong target. This is the main piece of work.
+* **Two sectors.** The generators build n identical sectors round a centre (`MIN_SYMMETRY` = 3); an
+  oval is two sectors (a straight side and a half-disc end each), which the plan / mirror / emit path
+  does not yet accept.
+* **Symmetry.** Whether `analyzeSymmetry` names a stadium D2 was not settled in this round: a
+  hand-written test oval (`ch 13, 7 dc in 4th ch from hook, dc in next 8 ch, 8 dc in last ch, dc in
+  other side of next 8 ch`) needs the "other side" wording the notation accepts, which the next round
+  should take from a corpus oval (C&D Fig. 70) rather than guess.

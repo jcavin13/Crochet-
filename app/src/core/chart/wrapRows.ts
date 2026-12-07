@@ -72,7 +72,9 @@ export function applyWrapRows(out: ChartLayout, graph: Graph, wraps: Wrap[], hOf
     for (const id of W.sts) {
       const n = out.nodes[id], a = graph.nodes[id].into[0] as { node: number };
       const A = out.nodes[a.node];
-      let ux = A.x - c.x, uy = A.y - c.y;
+      // (out along the fan's stitch: from its leg through its top)
+      const B = A.legs[0] ?? c;
+      let ux = A.x - B.x, uy = A.y - B.y;
       const d = Math.hypot(ux, uy) || 1;
       ux /= d; uy /= d;
       const h = hOf(graph.nodes[id]);
@@ -83,7 +85,7 @@ export function applyWrapRows(out: ChartLayout, graph: Graph, wraps: Wrap[], hOf
       n.cx = A.x + ux * h / 2; n.cy = A.y + uy * h / 2;
       n.fan = true;
       moved.set(id, { x: n.x - old.x, y: n.y - old.y });
-      ang.push(Math.atan2(uy, ux)); rad.push(d + h);
+      ang.push(Math.atan2(n.y - c.y, n.x - c.x)); rad.push(Math.hypot(n.x - c.x, n.y - c.y));
       grow(W.k, n.x, n.y);
     }
     // the chains of the run (between its stitches, and one either side): along the arc

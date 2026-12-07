@@ -60,11 +60,12 @@ export function randomMotif(seed: number, c: MotifConstraints = {}): MotifSpec {
   return spec;
 }
 
-/** The made motif lies flat (the checker's verdict, corners included) and is seen as its polygon. */
+/** The made motif lies flat (the checker's verdict, corners included) and is seen as its polygon, with its
+ * corners in at least half its polygon rounds (the planner's generator-3 declaration, M12). */
 function planFlat(spec: MotifSpec, P: ParamSet): boolean {
   try {
     const d = designMotif(spec, P);
-    return d.flat && (spec.shape === 'circle' || !!d.extras.flatness?.polygon);
+    return d.flat && (spec.shape === 'circle' || (!!d.extras.flatness?.polygon && !!d.extras.plan.guided));
   } catch { return false; }
 }
 

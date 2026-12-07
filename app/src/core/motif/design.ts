@@ -14,7 +14,6 @@
  */
 import { compilePattern, generatedNotation2 } from '../notation';
 import { analyzeFlatness, type FlatnessReport } from '../flatness';
-import { guidedAccepts } from '../flatness/corners';
 import { analyzeSymmetry } from '../symmetry';
 import { estimateYarn } from '../yarn';
 import { paramSetById, stitchParam, type ParamSet } from '../params';
@@ -370,7 +369,7 @@ export class Planner {
     const warnings = [...this.warnings];
     const polyRounds = this.rounds.filter((r, i) => r.poly && i >= polyFrom && !(r.base && i === 0));
     const seen = polyRounds.filter((r) => r.pred.guided?.found).length;
-    if (n > 0 && polyFrom >= 0 && polyRounds.length && guidedAccepts(seen, polyRounds.length)) return { rounds: this.rounds, warnings, n, m: this.m, polyFrom, guided: true };
+    if (n > 0 && polyFrom >= 0 && polyRounds.length && plannerAccepts(this.spec.gen ?? 1, seen, polyRounds.length)) return { rounds: this.rounds, warnings, n, m: this.m, polyFrom, guided: true };
     if (n > 0) {
       const det = detectMirror(this.rounds.map((r) => r.facts));
       if (!det) {
@@ -388,6 +387,17 @@ export class Planner {
     }
     return { rounds: this.rounds, warnings, n, m: this.m, polyFrom, guided: false };
   }
+}
+
+/**
+ * When the planner declares the shape (issue M12). Generators 1 and 2 keep the checker's threshold of
+ * v0.4.3 — the corners found in at least a third of the polygon rounds — as a copy of their own, so
+ * their texts stay the same whatever the checker's `guidedAccepts` becomes. Generator 3 asks for half:
+ * its designs are made to carry their corners in at least half of their polygon rounds (the random
+ * sampler of version 6 draws again otherwise), so the checker can raise its threshold to half.
+ */
+export function plannerAccepts(gen: number, found: number, span: number): boolean {
+  return found >= 1 && (gen >= 3 ? 2 * found >= span : 3 * found >= span);
 }
 
 /** Plan every round (no compile). `steps` replaces the expanded layer list (target solving). */
