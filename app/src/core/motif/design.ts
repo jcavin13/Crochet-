@@ -404,7 +404,27 @@ export function plannerAccepts(gen: number, found: number, span: number): boolea
 export function planMotif(spec: MotifSpec, P: ParamSet, opts: { steps?: Step[] } = {}): MotifPlan {
   const plan = planMotifOnce(spec, P, opts);
   const repaired = (spec.gen ?? 1) >= 2 && plan.n === 8 && !opts.steps ? repairOctagon(spec, P, plan) : plan;
-  return (spec.gen ?? 1) >= 3 && !opts.steps ? lookahead(spec, P, repaired) : repaired;
+  if ((spec.gen ?? 1) < 3 || opts.steps) return repaired;
+  // the lookahead's choice is remembered (the same spec is planned again by the sampler, the design
+  // and its checks); a remembered choice is planned once more, so the plan comes out the same
+  const key = `${JSON.stringify(P)}|${JSON.stringify(spec)}`;
+  const known = LOOKAHEAD_MEMO.get(key);
+  if (known !== undefined) return known ? lookaheadPlan(spec, P, structuredClone(known)) : repaired;
+  const res = lookahead(spec, P, repaired);
+  if (LOOKAHEAD_MEMO.size >= 512) LOOKAHEAD_MEMO.delete(LOOKAHEAD_MEMO.keys().next().value!);
+  LOOKAHEAD_MEMO.set(key, res.steps ? structuredClone(res.steps) : null);
+  return res.plan;
+}
+
+const LOOKAHEAD_MEMO = new Map<string, Step[] | null>();
+
+/** A plan with the lookahead's pinned steps; the warnings of the expanded layer list kept. */
+function lookaheadPlan(spec: MotifSpec, P: ParamSet, steps: Step[]): MotifPlan {
+  const pl0 = new Planner(spec, P);
+  expand(spec, pl0.n, pl0.warnings);
+  const q = planMotifOnce(spec, P, { steps });
+  q.warnings = [...pl0.warnings.filter((w) => !q.warnings.includes(w)), ...q.warnings];
+  return q;
 }
 
 /**
@@ -414,14 +434,17 @@ export function planMotif(spec: MotifSpec, P: ParamSet, opts: { steps?: Step[] }
  * to two rounds before the first (the bad rounds themselves included) is planned again with each of
  * its other parameter choices (up to LOOKAHEAD_ALTS, in the planner's own order) pinned, the rest
  * planned as usual. A choice is planned in full only when the rounds up to the one after it then have
- * no more rounds off than the plan has there; at most LOOKAHEAD_PLANS full plans are made. The first
+ * fewer rounds off than the plan has there (none when it has none); at most LOOKAHEAD_TRIES choices are tried and LOOKAHEAD_PLANS
+ * full plans made. The first
  * plan that lies flat, else the best (fewest rounds off, then score), is kept. Every layer must
  * still be worked.
  */
 const LOOKAHEAD_ALTS = 5;
-const LOOKAHEAD_PLANS = 12;
-function lookahead(spec: MotifSpec, P: ParamSet, plan: MotifPlan): MotifPlan {
-  if (planOk(plan)) return plan;
+const LOOKAHEAD_PLANS = 6;
+/** at most this many choices are tried at all (the cheap check included), so a plan nothing mends costs little */
+const LOOKAHEAD_TRIES = 6;
+function lookahead(spec: MotifSpec, P: ParamSet, plan: MotifPlan): { plan: MotifPlan; steps?: Step[] } {
+  if (planOk(plan)) return { plan };
   const off = (r: PlannedRound) => r.pred.cls !== 'flat' || r.pred.loose;
   const offOf = (rs: PlannedRound[]) => rs.filter(off).length;
   const rank = (q: MotifPlan) => (planOk(q) ? 0 : 1000 + 10 * offOf(q.rounds)) + q.rounds.reduce((a, r) => a + r.score, 0);
@@ -429,8 +452,8 @@ function lookahead(spec: MotifSpec, P: ParamSet, plan: MotifPlan): MotifPlan {
   const pl0 = new Planner(spec, P);
   const steps0 = expand(spec, pl0.n, pl0.warnings);
   const offs = plan.rounds.map((r, i) => (off(r) ? i : -1)).filter((i) => i >= 0);
-  let best = plan, bestRank = rank(plan), full = 0;
-  for (let j = offs[offs.length - 1]; j >= Math.max(0, offs[0] - 2) && !planOk(best) && full < LOOKAHEAD_PLANS; j--) {
+  let best = plan, bestRank = rank(plan), full = 0, tries = 0, bestSteps: Step[] | undefined;
+  for (let j = offs[offs.length - 1]; j >= Math.max(0, offs[0] - 2) && !planOk(best) && full < LOOKAHEAD_PLANS && tries < LOOKAHEAD_TRIES; j--) {
     const r = plan.rounds[j];
     if (r.auto || r.span || r.source < 0) continue;
     const si = steps0.findIndex((s) => s.source === r.source);
@@ -444,22 +467,24 @@ function lookahead(spec: MotifSpec, P: ParamSet, plan: MotifPlan): MotifPlan {
     const alts = pl.candidates(steps0[si]).map((c) => c.cand.params).filter((q) => { const key = JSON.stringify(q); if (seen.has(key)) return false; seen.add(key); return true; }).slice(0, LOOKAHEAD_ALTS);
     const upto = Math.min(plan.rounds.length - 1, j + 1);
     for (const params of alts) {
-      if (full >= LOOKAHEAD_PLANS) break;
+      if (full >= LOOKAHEAD_PLANS || tries >= LOOKAHEAD_TRIES) break;
+      tries++;
       const steps = steps0.map((s, x) => (x === si ? { ...s, params: { ...params } } : s));
-      // cheap first: up to the round after this one, no more rounds off than the plan has there
+      // cheap first: up to the round after this one, fewer rounds off than the plan has there (none,
+      // when the plan has none there)
       const pre = new Planner(spec, P);
       for (let x = 0; x < steps.length && pre.rounds.length <= upto; x++) pre.add(steps[x]);
-      if (pre.rounds.length <= upto || offOf(pre.rounds.slice(0, upto + 1)) > offOf(plan.rounds.slice(0, upto + 1))) continue;
+      const was = offOf(plan.rounds.slice(0, upto + 1));
+      if (pre.rounds.length <= upto || offOf(pre.rounds.slice(0, upto + 1)) > (was ? was - 1 : 0)) continue;
       full++;
-      const q = planMotifOnce(spec, P, { steps });
-      q.warnings = [...pl0.warnings.filter((w) => !q.warnings.includes(w)), ...q.warnings];
+      const q = lookaheadPlan(spec, P, structuredClone(steps));
       if (sources(q) !== sources(plan)) continue;
       const rk = rank(q);
-      if (rk < bestRank) { best = q; bestRank = rk; }
+      if (rk < bestRank) { best = q; bestRank = rk; bestSteps = steps; }
       if (planOk(best)) break;
     }
   }
-  return best;
+  return { plan: best, steps: bestSteps };
 }
 
 const planOk = (plan: MotifPlan) => plan.rounds.every((r) => r.pred.cls === 'flat' && !r.pred.loose);

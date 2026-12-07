@@ -791,10 +791,11 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
         for (const r of folds) { const [k, m] = cross.get(r)!, [k0, m0] = cross.get(fr)!; if (k / m > k0 / m0) fr = r; }
         verdict = 'will not block flat'; reason = 'folds';
         message = `${lab(fr)} folds over itself even when pinned out: it would ruffle.`;
-      } else if (shown.wave[0] > wTol && shown.wave[0] > needed) {
+      } else if (shown.wave[0] > wTol && shown.wave[0] > needed && needed <= bc.t2) {
         // N29: a round waving in the plane has more stitches than its room. Pinned, its fullness is
         // pressed out (as `pressed` below): firm pinning beyond t1, never on its own a ruffle — the
-        // evidence pieces with such rounds (White's tidy, trefoil, fringe wheel) do block
+        // evidence pieces with such rounds (White's tidy, trefoil, fringe wheel) do block; and they never
+        // soften a piece that must stretch or cup beyond t2 (the hyperbolic plane)
         const [wv, wvr] = shown.wave;
         needed = wv; needRound = wvr;
         if (wv > bc.t1) {

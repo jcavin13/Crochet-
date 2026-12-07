@@ -881,7 +881,7 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
             fr = max(folds, key=lambda r: (folds[r][0] / folds[r][1], -r))
             verdict, reason = "will not block flat", "folds"
             message = f"{lab(fr)} folds over itself even when pinned out: it would ruffle."
-        elif shown["wave"][0] > w_tol and shown["wave"][0] > needed:
+        elif shown["wave"][0] > w_tol and shown["wave"][0] > needed and needed <= bc["t2"]:
             # N29: a round waving in the plane has more stitches than its room; pinned, its fullness is
             # pressed out: firm pinning beyond t1, never on its own a ruffle
             wv, wvr = shown["wave"]

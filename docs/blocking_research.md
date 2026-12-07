@@ -1245,65 +1245,76 @@ The measure is the windowed sinuosity of the polygon through a round's stitches:
 sixteenth of the round (at least 3 stitches), the summed path over the summed chord. It is taken against
 the same quantity in the reference embedding, so it is scale-free and the designed corners and
 stitch-scale detail divide out. It is then divided by (1 + the round's course stretch), because a round
-pinned taut into points winds more but is stretched by as much. The bisection now asks for compression
-≤ `compression_tol` **and** wave ≤ `wave_tol` (0.05). When waves set the pin-out size, the message gets a
-reason line: "(Where its edge first comes taut, Rnd 7 waves in the plane — its outline 14 % longer than
-its shape: more stitches than its room.)". If the piece still waves at s_max, the verdict is "… still
-waves in the plane … it would ruffle". Lab mirrored (`wave_rounds`, `sinuosity` in `crolab.blocking`).
+pinned taut into points winds more but is stretched by as much. It is reported for every solve
+(`FlatBlockResult.wave` / `waveRound`, `naturalWave`). Lab mirrored (`wave_rounds`, `sinuosity` in
+`crolab.blocking`).
 
 Judged rounds: closed rounds (not rows, ring or loop rounds) of solid fabric (at most 10 % plain
 chains), with 24 or more stitches, **and called too full (class ruffle) by the count rule**. The gate
-is needed because the scan showed that no shape measure alone separates waves from the reshaping that
-pins give lace and pointed rounds. Each candidate was scanned over all 226 pieces:
+is needed because no shape measure alone separates waves from the reshaping that pins give lace and
+pointed rounds. Each candidate was scanned over the whole corpus:
 
 - Raw isoperimetric ratio of the stitch polygon: true-flat pieces reached 40–60 % (centre rounds of
   wheels, star arms, lace rounds).
 - Coarse isoperimetric ratio over groups of 4 stitches: the ridged sc square (flat) read 15 %, the
   tidy square 17 %.
 - Windowed sinuosity, ungated, at tol 5 %: 35 verdicts moved, including true-flat wheel-24, star-16,
-  point-star, leaf-rosette, three-six-twelve, ten-fifteen and star-mesh, all to "will not block flat".
+  point-star, leaf-rosette, three-six-twelve, ten-fifteen and star-mesh.
 
-So the measure confirms and sizes what the count rule predicts; it does not overrule a round the count
-rule calls flat. Known gap: the lab's count rule has the circle rule only (issues F2), so for polygon
-rounds the lab never gates in. The blocking refs contain none (the tidy square is a TS-only test,
-`spec/fixtures/extra/waves/tidy_square.cro`).
+The measure therefore confirms and sizes what the count rule predicts; it never overrules a round the
+count rule calls flat. Known gap: the lab's count rule has the circle rule only (issues F2), so for
+polygon rounds the lab never gates in. No blocking ref has one; the tidy square is a TS-only test
+(`spec/fixtures/extra/waves/tidy_square.cro`, `blocked10.test.ts`).
 
-Every verdict that moves (226-piece scan, before = round 10 without N29):
+Verdict: a wave above `wave_tol` (0.05, a code default in both `blockingConfig` and `blocking_config`)
+that exceeds the other needs, while those are within t2, is fullness to press out:
+
+- above t1, **firm pinning**, reason `full`: "Blocks flat with firm pinning: Rnd 7 waves in the plane —
+  its outline 27 % longer than its shape: it has more stitches than its room, pressed out by the pins";
+- below t1, "Blocks flat. (Rnd N waves a little …)".
+
+Waves alone never make "will not block flat". The "blocking verdict on the evidence" tests hold
+White's tidy, trefoil-3, fringe-wheel-20 and the turned hexagon to blocking. A first version that
+pinned the piece out until it stopped waving sent all four to "will not block flat" (tidy 23 %,
+fringe wheel 30 %, turned hexagon 34 %, trefoil ruffling at s_max), against that evidence. A piece that
+must stretch or cup beyond t2 keeps that verdict (the hyperbolic plane).
+
+Every verdict that moves (228-piece scan, before = round 10 without N29):
 
 | piece | before | after |
 |---|---|---|
-| tidy square (one square, waves fixture) | blocks flat 3.3 % | will not block flat 22.1 % (s 1.221, natural 1.033; Rnd 7 waves 14 %) |
-| projects/vintage-white-tidy-four-squares | blocks flat 0.8 % | will not block flat 23.3 % (Rnd 7 waves 27 %) |
-| vintage-priscilla-gap-shell-rosette-6 | blocks flat 0 % | will not block flat (still waves 24 % at s_max) |
-| vintage-irish-rosette-6 | blocks flat 1.3 % | will not block flat (waves 24 % at s_max) |
-| vintage-white-fringe-wheel-20 | blocks flat 7.6 % | will not block flat 29.6 % (s 1.211) |
-| earlier/turned_hexagon | blocks flat 3.3 % | will not block flat 34 % (s 1.340) |
-| vintage-beeton-doyley-trefoil-3 | firm pinning 11.7 % | will not block flat (Rnd 3 11 % too full at s_max) |
-| vintage-beeton-doyley-gap-wheel-28 | firm pinning 13.3 % | will not block flat (Rnd 2 18 % too full at s_max) |
-| preset doily ruffle-rim | blocks flat 7.0 % | firm pinning 18.2 % |
-| vintage-dillmont-hexagon-6, teaching-ruffle-shell, hyperbolic_plane | will not block flat | will not block flat (needed changes only) |
+| projects/vintage-white-tidy-four-squares | blocks flat 0.8 % | firm pinning 27.4 % (Rnd 7 waves) |
+| (one tidy square, new waves fixture) | (blocks flat 3.3 % in round 9) | firm pinning 13.7 % |
+| vintage-priscilla-gap-shell-rosette-6 | blocks flat 0 % | firm pinning 55 % (Rnd 4) |
+| vintage-irish-rosette-6 | blocks flat 1.3 % | firm pinning 32.3 % (Rnd 2) |
+| vintage-white-fringe-wheel-20 | blocks flat 7.6 % | firm pinning 20.4 % (Rnd 5) |
+| earlier/turned_hexagon | blocks flat 3.3 % | firm pinning 25.4 % (Rnd 4) |
+| preset doily ruffle-rim | blocks flat 7.0 % | firm pinning 19.8 % (Rnd 8) |
+| vintage-beeton-doyley-trefoil-3 | firm pinning 11.7 % | firm pinning 36.4 % (now named: Rnd 3 waves) |
+| vintage-beeton-doyley-gap-wheel-28 | firm pinning 13.3 % | firm pinning 30.6 % (Rnd 2 waves) |
 
-Every one of these has rounds the count rule calls ruffle. No piece whose count rule is flat moves.
+All have rounds the count rule calls ruffle. No piece whose count rule is flat moves, and no
+"will not block flat" moves. (The edging fixes below also move clover-rings 2.3 → 2.7 % and ring-band
+"will not block flat 1.8 %" → blocks flat 1.9 %.)
 
-**Item 2: pinning until no round is left compressed or waving.** Not adopted. Removing `absorbs` changes
-nothing for the three pieces: their springs are within `compression_tol` at the natural size, and the
-buckling is the wave the springs cannot see. Driving the pin-out size by the ungated wave measure at
-tol 5 % helps all three:
+**Item 2: choosing the pinned size so no round is left compressed or waving.** Investigated; not
+adopted. Removing `absorbs` changes nothing for the three pieces: their springs are within
+`compression_tol` at the natural size, and the buckling is the wave the springs cannot see. Driving the
+pin-out size by the ungated wave measure at tol 5 % (strain-corrected) helps all three:
 
-| piece | natural size: s, wave | pinned for waves: s, wave, verdict |
+| piece | natural size: s, wave | pinned out until it stops waving: s, wave, verdict |
 |---|---|---|
 | shell-tier star (preset tiered-star) | 0.815, 23 % | 0.974, 4.2 %, blocks flat 9.6 % (was 5.6 %) |
 | White mat leaves | 0.746, 9.3 % | 0.935, 5.0 %, blocks flat 3.4 % (was 1.7 %) |
 | Rundall fan medallion | 0.830, 5.2 % | 0.838, 4.0 %, blocks flat 1.1 % (was 0.7 %) |
 
-But the same rule moves the 35 pieces above, most of them truly flat. With the count-rule gate, none
-of the three is judged, because their rounds are flat by count. They keep round 9's natural-size view.
-Earlier variants:
+But the same rule moves 35 pieces, most of them truly flat, and gated it pins out the evidence pieces
+above into "will not block flat". With the count-rule gate none of the three is judged, because their
+rounds are flat by count, and they keep round 9's natural-size view. Two earlier variants failed:
 
-- Raw isoperimetric ratio at tol 10 %: the star went to "will not block flat 16.6 %". Pins pull its
-  outer round into points, which a shape measure reads as waves; this is what led to the strain
-  correction.
-- Unnormalised sinuosity: the star was still 14 % "wavy" at s_max for the same reason.
+- Raw isoperimetric ratio at tol 10 %: the star went to "will not block flat 16.6 %", because pins pull
+  its outer round into points, which a shape measure reads as waves (hence the strain correction).
+- Unnormalised sinuosity: the star was still 14 % "wavy" at s_max.
 
 **Crosswise edgings: fans on a side edge (item 3, N8e).** `edgeFans` now also finds fans on a chain
 space and fans in a row that is not the last. A fan of 5 or more stitches into one stitch or space,
@@ -1339,8 +1350,10 @@ ring-trim stays at 2.2 % with its end overhang gone. n9/ring_row_edging stays at
 13 mm. The row layout laid each knot along the row at its drawn-out length, giving long straight lines
 lying back over the row below. Knots now join the standing-chain rule (N8c): between two stitches whose
 legs in the row below are closer than the knots are long, the knots stand as a loop (`loopFrame`) from
-one stitch to the other, and the next row starts above them. The pins then open the loops. knot-shell-v:
-blocks flat 2.2 → 3.8 %. Lab mirrored.
+one stitch to the other, and the next row starts above them. The pins then open the loops. Knots start
+at their drawn-out length in the row coordinate (they had none, so some were left unplaced and filled in
+later), and a stitch worked into a chain space measures its room from the middle of the space's chains
+(knot gaps only). knot-shell-v: blocks flat 2.2 → 5.5 %. Lab mirrored.
 
 **Crosswise frame (short-row wedge corners): not fixed.** Each corner is a short-row wedge (`dc in next
 3 sts, leave rem sts unworked`, then a 3-stitch row). The row layout stacks rows straight and has no

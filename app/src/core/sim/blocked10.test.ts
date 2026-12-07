@@ -29,10 +29,12 @@ describe('edging presets in the blocked view (round 10)', () => {
         if (!o.has[i] || !o.has[i + 3]) continue;
         expect(o.has[i + 1] && o.has[i + 2]).toBeTruthy();
         const d = Math.hypot(o.qx[i + 3] - o.qx[i], o.qy[i + 3] - o.qy[i]);
-        // the two stitches keep what lies between them in the row below, never two knots' length more
-        expect(d).toBeLessThanOrEqual(n.width[i + 1] + n.width[i + 2] + 1e-9);
-        if (d > 0.9 * (n.width[i + 1] + n.width[i + 2])) continue;   // the knots fit along the row there
-        // where they do not fit, the knots are off the line between them (a loop)
+        // the two stitches keep what lies between their legs in the row below, never two knots' length
+        const room = d - 0.5 * (o.c[i] + o.c[i + 3]);
+        const L = n.width[i + 1] + n.width[i + 2];
+        expect(room).toBeLessThanOrEqual(L + 1e-9);
+        if (room > 0.95 * L) continue;   // the knots fit along the row there
+        // where they do not fit, the knots stand off the line between the stitches (a loop)
         const ux = (o.qx[i + 3] - o.qx[i]) / d, uy = (o.qy[i + 3] - o.qy[i]) / d;
         const off = Math.abs((o.qx[i + 1] - o.qx[i]) * uy - (o.qy[i + 1] - o.qy[i]) * ux);
         expect(off).toBeGreaterThan(2);
