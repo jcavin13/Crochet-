@@ -3,7 +3,7 @@ import {
   DEFAULT_MANDALA_PALETTE, MANDALA_PRESETS, generateMandala, planMandala, randomMandala,
   type MandalaColor, type MandalaColorPlan, type MandalaResult, type MandalaRound, type MandalaSpec,
 } from '@/core/generate/mandala';
-import type { Plan, ShapeTarget } from '@/core/generate';
+import type { Engine, Plan, ShapeTarget } from '@/core/generate';
 import { paramSetById, paramsFile, type ParamSet } from '@/core/params';
 import type { Mode } from '../state';
 
@@ -40,7 +40,7 @@ export interface MandalaState {
    * DoilySpec.engine: 2 on designs started from a recipe or a zone-grammar draw (generator fixes
    * opted into); absent on saves and presets from before it, which stay exactly as they were.
    */
-  engine?: 2 | 3 | 4;
+  engine?: Engine;
   /**
    * "Surprise me" version: saves from before the zone grammar have none and keep version 1 (the band
    * grammar), so every saved seed gives the same design; new pages start on 2 (the zone grammar).

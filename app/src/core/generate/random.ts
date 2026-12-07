@@ -249,7 +249,7 @@ function sampleV5(rnd: () => number, c: RandomConstraints): DoilySpec {
   const want = int(rnd, Math.max(4, rLo), Math.max(rLo, rHi)) + 2;
   const rounds: RoundSpec[] = [];
   if (growth === 'vintage') {
-    const heights = (c.heights?.length ? c.heights : (['sc', 'hdc', 'dc', 'tr'] as Height[])).filter((h) => h !== 'tr' && h !== 'dtr');
+    const heights = (c.heights?.length ? c.heights : (['sc', 'hdc', 'dc', 'tr'] as Height[])).filter((h) => h !== 'tr');
     const { blocks, tail, edge } = composeVintage(rnd, { n, mirror, mode: 'doily', accent: false });
     for (const b of blocks) { if (rounds.length + tail.length + edge.length >= want) break; rounds.push(...b); }
     rounds.push(...tail, ...edge);

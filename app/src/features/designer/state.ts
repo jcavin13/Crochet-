@@ -1,7 +1,7 @@
 // Designer page state (persisted with usePersistentState), migrations, and how it becomes a spec.
 import {
   generateDoily, randomSpec, PRESETS, MIN_SYMMETRY, MAX_SYMMETRY,
-  type DoilySpec, type GenerateResult, type Height, type RoundSpec, type ShapeTarget,
+  type DoilySpec, type Engine, type GenerateResult, type Height, type RoundSpec, type ShapeTarget,
 } from '@/core/generate';
 import { SNOWFLAKE_PRESETS, type SnowflakeSpec } from '@/core/generate/snowflake';
 import { paramSetById, paramsFile, type ParamSet } from '@/core/params';
@@ -71,7 +71,7 @@ export interface DesignerState {
    * DoilySpec.engine: 2 on designs started from a recipe or a zone-grammar draw (generator fixes
    * opted into); absent on saves and presets from before it, which stay exactly as they were.
    */
-  engine?: 2 | 3 | 4;
+  engine?: Engine;
 }
 
 /** The first version (before layers, locks, kinds and the size target). */
