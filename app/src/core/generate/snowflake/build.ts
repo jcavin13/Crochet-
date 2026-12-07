@@ -406,7 +406,7 @@ const tautCache = new Map<string, TautArmRound | null>();
 
 function tautArmRound(spec: SnowflakeSpec, planned: SnowPlannedRound[], st: ArmStructure, params: ParamSet): TautArmRound | null {
   const n = spec.points;
-  const key = JSON.stringify([n, params.id, planned.map((p) => [p.ops, p.ringChains, p.prevLead]), st.kinds]);
+  const key = JSON.stringify([n, params.id, planned.map((p) => [p.ops, p.ringChains, p.prevLead]), st.kinds, spec.network ?? 1]);
   if (tautCache.has(key)) return tautCache.get(key)!;
   // the arm round with a picot standing in for each arm: same stitches into the same places
   // bridges of about the right length (the arm round's wale rest lengths depend on its course, N1),
@@ -430,7 +430,7 @@ function tautArmRound(spec: SnowflakeSpec, planned: SnowPlannedRound[], st: ArmS
     const reach = (q: number) => { const k = probe.anchors[q % A]?.kind; return k === 'point' ? spec.arm.length * wch : k === 'minor' ? Math.max(3, spec.minor.length) * wch : 1e3; };
     const pos = groups.length === n * A ? pulledBody(g, params, groups.flatMap((x, q) => (x.first === x.last
       ? [{ node: x.first, force: T, group: q, reach: reach(q) }]
-      : [{ node: x.first, force: T / 2, group: q, reach: reach(q) }, { node: x.last, force: T / 2, group: q, reach: reach(q) }]))) : [];
+      : [{ node: x.first, force: T / 2, group: q, reach: reach(q) }, { node: x.last, force: T / 2, group: q, reach: reach(q) }])), spec.network ?? 1) : [];
     if (groups.length === n * A) {
       const rep = n > 1 ? 1 : 0;
       const anchors = probe.anchors.map((a, q) => {

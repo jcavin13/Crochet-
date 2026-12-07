@@ -79,6 +79,12 @@ export interface SnowflakeSpec {
   seed?: number;
   terms?: 'US' | 'UK';
   notes?: string;
+  /**
+   * The spring-network rules the body pull sizes the arm round with (bodypull.ts): absent, those
+   * origin/main shipped (random v1, the presets and saved designs stay byte-identical); 2, the
+   * current ones (core/sim/network.ts) — set by random version 2.
+   */
+  network?: 2;
 }
 
 /** Role of each chain loop of a repeat, for the round above. */

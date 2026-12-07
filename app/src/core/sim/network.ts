@@ -410,9 +410,19 @@ export const FAN_ON_LOOP = 3;
 /** N20: the fewest stitches in a fan that opens as a sector (a scallop); a granny's `3 dc in next ch-1 sp` is a block of its mesh. */
 export const FAN_SECTOR_MIN = 5;
 
-export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: SimConfig = defaultConfig): Network {
+/**
+ * Options of buildNetwork. `version: 1` builds the network exactly as origin/main did before the
+ * 2026-12 rules (notation 3.15 drop/knot/roll/padding, picot neighbours, N28 loop fill, the rejoin
+ * length and N16 back tiers, knot slack): a generator that sizes stitches from the network (the
+ * snowflake body pull, random v1 and the presets) passes it so old designs stay byte-identical.
+ * Omitted, the current rules.
+ */
+export interface NetworkOptions { version?: 1 }
+
+export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: SimConfig = defaultConfig, opts: NetworkOptions = {}): Network {
   const g: Graph = 'graph' in input ? input.graph : input;
   const cfg = config;
+  const v1 = opts.version === 1;
   // a project (several pieces, real joins): the pieces' own networks + join, seam and border springs
   if (g.pieces && g.pieces.length) return buildProjectNetwork(g, params, cfg, buildNetwork);
   const n = g.nodes.length;
@@ -423,7 +433,7 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
   const h = Float64Array.from(eff, (t) => param(params, t, 'height'));
   // notation 3.15: a drop-loop join adds no height and no loop of its own; a knot stitch is a loop
   // drawn out `length` mm (KNOT_LENGTH when unstated); a roll stitch grows with its wraps
-  for (let i = 0; i < n; i++) {
+  if (!v1) for (let i = 0; i < n; i++) {
     const nd = g.nodes[i];
     if (nd.tag === 'drop') { h[i] = 0; w[i] = 0; wEff[i] = 0; }
     else if (nd.tag === 'knot') { w[i] = wEff[i] = knotLength(nd); }
@@ -485,7 +495,7 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
     if (members.length) ringLen.set(p, (members.length * npMean(members.map((i) => wEff[i]))) / TAU);
     // (a padding ring, 3.15: the wound bundle does not close up — the stitches stand on it, their
     // feet half its thickness out from the centre)
-    if (g.spaces[s].padding) padOf.set(p, 0.5 * paddingBulk(params, g.spaces[s].wraps));
+    if (!v1 && g.spaces[s].padding) padOf.set(p, 0.5 * paddingBulk(params, g.spaces[s].wraps));
   }
   const Lc = (a: number, b: number) => 0.5 * (w[a] + w[b]);
   const tchChain = g.nodes.map((nd) => nd.role === 'tch' && !nd.countsAs);
@@ -639,7 +649,7 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
       if (a >= n || chspChain[a]) continue;              // N4
       // (2026-12-09) nor against a picot's neighbours: a picot is a small closed loop standing out of
       // its round, and a stitch worked into it (a join) sits on its tip, not beside its base
-      if (g.nodes[a].type === 'picot') continue;
+      if (!v1 && g.nodes[a].type === 'picot') continue;
       for (const nb of [a - 1, a + 1]) {
         if (nb >= 0 && nb < n && prounds[nb] === prounds[a] && nb !== i && !(tchChain[nb] || chspChain[nb])) {
           const L = packedLeg(i, a) ? hyp(h[i], Lc(a, nb) * (packF[nb] < 1 ? Math.max(packF[a], packF[nb]) : 1))
@@ -803,7 +813,7 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
   // rule reads such a round ("its stitches pushed together on the chain"), not standing at full width
   // in a strip the chain cannot hold — which would wave in the plane. Course springs and bends between
   // consecutive stitches of the loop take the room along the chain (packing room / Ct, below).
-  {
+  if (!v1) {
     const fillOf = new Int32Array(n).fill(-1), fillF = new Map<number, number>();
     // the perimeter of each loop round at rest: its stitches and its loops' chains
     const perim = new Map<number, number>();
@@ -921,7 +931,7 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
   // cut yarn holds nothing between them (a short tension-only step pulled the ends of the rows
   // together: Beeton's clover border crumpled)
   const rejoinLen = new Map<number, number>();
-  for (const t of rejoin) {
+  if (!v1) for (const t of rejoin) {
     const R = g.rounds[g.nodes[t].round - 1];
     let len = 0;
     for (let i = R.first + 1; i <= R.last && i < n; i++) len += Lc(i - 1, i);
@@ -933,7 +943,7 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
   // that petal, not across its face: the step is tension-only and as long as the petal's top
   // (only in a layered piece: the round after it, or it, is worked behind — a rose's tiers; a granny
   // square's clusters side by side in its spaces are not petals in front)
-  const behind = roundLayers(g).behind;
+  const behind = v1 ? [] : roundLayers(g).behind;
   if (!g.pieces?.length && behind.some((b) => b)) {
     const spaceOf = (i: number): number | undefined => {
       const a = g.nodes[i].into[0];
@@ -995,7 +1005,7 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
     else if ((gt[idx] === COURSE || gt[idx] === BEND_COURSE) && rejoin.size && rejoinIn(a, b)) { slack[s] = 1; L[s] += rejoinExtra(a, b); }
     else if ((gt[idx] === COURSE || gt[idx] === BEND_COURSE) && travel.size && travelOf(a, b) >= 0) slack[s] = 1;
     else if ((gt[idx] === COURSE || gt[idx] === BEND_COURSE) && !(lo !== undefined && lo === loopOwner.get(b)) && !col) {
-      for (let q = a; q <= b && q < n; q++) if (chspChain[q] || g.nodes[q].tag === 'knot') { slack[s] = 1; break; }
+      for (let q = a; q <= b && q < n; q++) if (chspChain[q] || (!v1 && g.nodes[q].tag === 'knot')) { slack[s] = 1; break; }
     }
   });
   const springs: Spring[] = [];

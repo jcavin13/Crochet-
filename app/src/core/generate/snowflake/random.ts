@@ -54,7 +54,7 @@ const int = (rnd: () => number, lo: number, hi: number) => lo + Math.floor(rnd()
  * round becomes solid corners (a body of none gets one) and the spine is worked back in sc.
  */
 function drawV2(rnd: () => number, r2: () => number, c: SnowConstraints): SnowflakeSpec {
-  const s = draw(rnd, c);
+  const s: SnowflakeSpec = { ...draw(rnd, c), network: 2 };
   const bold = c.bold ?? 0.4, spiky = c.spiky ?? 0.6, ornate = c.ornate ?? 0.5;
   const tip = weighted<TipStyle>(r2, {
     [s.arm.tip]: 2, crown: 0.4 + 1.2 * ornate, cluster: 0.2 + (1 - spiky) * (0.4 + ornate), straight: 0.3 + spiky * bold * 2,
