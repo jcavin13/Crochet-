@@ -123,7 +123,13 @@ export function EdgingDesigner({ state, setState }: { state: EdgingUiState; setS
   const result = useMemo(() => generateEdging(deferred.spec, params), [deferred.spec, params]);
   // the chart and the 3D view show a short swatch (a long strip drawn whole is a thin line at phone width)
   const swatchReps = Math.min(result.stats.repeats || 1, Math.max(2, Math.ceil(24 / Math.max(1, result.stats.repeatWidth))));
-  const swatch = useMemo(() => generateEdging({ ...deferred.spec, length: { mode: 'repeats', repeats: swatchReps } }, params, { yarnPerRepeat: false }), [deferred.spec, params, swatchReps]);
+  // a frame's swatch is a small frame (two repeats by one), so its corners show
+  const swatchLength: LengthSpec = deferred.spec.length.mode === 'frame' && !deferred.spec.crosswise && result.stats.repeatMm
+    ? { mode: 'frame', widthCm: (2 * result.stats.repeatMm) / 10, heightCm: result.stats.repeatMm / 10 }
+    : { mode: 'repeats', repeats: swatchReps };
+  const swatchKey = JSON.stringify(swatchLength);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const swatch = useMemo(() => generateEdging({ ...deferred.spec, length: swatchLength }, params, { yarnPerRepeat: false }), [deferred.spec, params, swatchKey]);
   const stale = deferred !== state;
   const { actions, open } = useSaveOpen(result.text);
   const yarn = useDesignYarn(result.pattern, params);
