@@ -73,3 +73,13 @@ describe('the engine-4 recipes offered under new ids (G10)', () => {
     }, 300_000);
   }
 });
+
+describe('the duplicates are not offered', () => {
+  it('double lotus and triple whorl make the text of their live presets on engine 4, so they stay out', () => {
+    for (const id of ['double-lotus', 'triple-whorl']) {
+      expect(OFFERED_RECIPE_IDS.includes(id)).toBe(false);
+      const m4 = MANDALA_RECIPES_4.find((x) => x.id === id)!, m2 = MANDALA_RECIPES.find((x) => x.id === id)!;
+      expect(generateMandala(m4.spec, W).text).toBe(generateMandala(m2.spec, W).text);
+    }
+  }, 120_000);
+});

@@ -172,7 +172,14 @@ export const DOILY_RECIPES_4: (Preset & { recipe: Recipe })[] = [
  * from the stitches (mirror-true D, or honestly rotation only C). Measured 2026-12-12; the tests in
  * engine4.test.ts and zones.test.ts hold every one of them to it.
  */
-export const OFFERED_RECIPE_IDS = [] as readonly string[];
+export const OFFERED_RECIPE_IDS: readonly string[] = [
+  // mirror-symmetric as declared (D)
+  'eight-sixteen', 'star-outline', 'quincunx',
+  // rotation only, declared and read so (C)
+  'three-six-twelve', 'fives', 'four-eight-twelve', 'ten-fifteen', 'annulus', 'sixteen-lobed', 'graded-rings', 'leaning-wings', 'medallion-ring',
+  // not offered: 'double-lotus' and 'triple-whorl' write the same text as their live presets (rotation
+  // only by design, nothing tracked), so a second preset would be a duplicate
+];
 /** The id an offered engine-4 recipe has in the designers (never an id the live presets use). */
 export const offeredId = (id: string) => `${id}-checked`;
 function offered<T extends { id: string; label: string; blurb: string; spec: { mirror?: boolean } }>(p: T): T {

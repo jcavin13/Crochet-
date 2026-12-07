@@ -804,9 +804,11 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
         // (round 11, `roundFans`) or worked round only by the next row, a stitch in each (a crosswise
         // two-row fan: `ch 1, (dc, ch 1) in each st across` round it): that row goes round it too
         const rNext = g.nodes[rn.ids[0]].round + 1;
+        // (only a fan in a chain loop: a shell in a stitch under a row of sc is a row of the band)
+        const inLoop = (rn as { a?: number }).a !== undefined && (rn as { a: number }).a >= n;
         for (let j = rn.ids[rn.ids.length - 1] + 1; j < n; j++) for (const a of g.nodes[j].into) {
           if (!('node' in a) || !inRun.has(a.node) || a.part === 'side') continue;
-          if (opts.roundFans && g.nodes[j].round === rNext && g.rounds[rNext]?.kind === 'row' && counts(g, j) && g.nodes[j].into.length === 1) { rounded.add(rn.ids[0]); continue; }
+          if (opts.roundFans && inLoop && g.nodes[j].round === rNext && g.rounds[rNext]?.kind === 'row' && counts(g, j) && g.nodes[j].into.length === 1) { rounded.add(rn.ids[0]); continue; }
           return false;
         }
         return true;
