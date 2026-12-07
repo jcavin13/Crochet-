@@ -797,6 +797,36 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
       if (lo + 2 < n && tileCol[lo] >= 0 && tileCol[lo + 1] === tileCol[lo] && tileCol[lo + 2] === tileCol[lo]) gk[idx] = kc * Math.min(sCourse[lo], sCourse[lo + 1], sCourse[lo + 2]);
     }
   }
+  // N27 (round 9): a loop filled along its chain (`15 sc in next ch-15 sp`: at least FAN_ON_LOOP
+  // stitches, no more than the loop's chains, so no fan opens, N18) is wider in stitches than in
+  // chains when its stitches are wider than a chain: they are pushed together on it, as the flatness
+  // rule reads such a round ("its stitches pushed together on the chain"), not standing at full width
+  // in a strip the chain cannot hold — which would wave in the plane. Course springs and bends between
+  // consecutive stitches of the loop take the chain's spacing (packing Cb / Ct).
+  {
+    const fillOf = new Int32Array(n).fill(-1), fillF = new Map<number, number>();
+    g.spaces.forEach((sp, k) => {
+      if (sp.kind !== 'chsp' || !sp.chains.length || g.rounds[sp.round]?.kind === 'row') return;
+      const M: number[] = [];
+      for (let i = 0; i < n; i++) if (counting[i] && g.nodes[i].into.some((a) => 'space' in a && a.space === k)) M.push(i);
+      if (M.length < FAN_ON_LOOP || M.length > sp.chains.length || M.some((i) => fillOf[i] !== -1 || standing.has(i))) return;
+      let Ct = 0, Cb = 0;
+      for (const i of M) Ct += wEff[i];
+      for (const c of sp.chains) Cb += w[c];
+      if (!(Ct > Cb)) return;
+      for (const i of M) fillOf[i] = k;
+      fillF.set(k, Cb / Ct);
+    });
+    if (fillF.size) for (let idx = 0; idx < gi.length; idx++) {
+      const t = gt[idx];
+      if (t !== COURSE && t !== BEND_COURSE) continue;
+      const lo = Math.min(gi[idx], gj[idx]), hi = Math.max(gi[idx], gj[idx]);
+      if (hi >= n || fillOf[lo] < 0) continue;
+      let same = true;
+      for (let v = lo + 1; v <= hi; v++) if (fillOf[v] !== fillOf[lo]) same = false;
+      if (same) gL[idx] *= fillF.get(fillOf[lo])!;
+    }
+  }
   // N22 (b): a stitch worked alone into a packed fan stitch (its one leg, the only stitch worked
   // there) packs with it, as spec/flatness.md R3 lets a round worked one into each stitch of a packed
   // round pack: course springs and bends between such stitches take the packing of their anchors

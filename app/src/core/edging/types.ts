@@ -52,6 +52,21 @@ export type LengthSpec =
    *  increased row by row, the strip's two ends meeting at the fourth corner */
   | { mode: 'frame'; widthCm: number; heightCm: number };
 
+/** A crosswise edging: a band of `size` repeats across, a fan worked into a chain loop at the end of
+ *  every second row; its length grows two rows (one fan) per repeat. */
+export type CrossBand = 'solid' | 'mesh' | 'vstitch';
+export interface CrosswiseParams {
+  band: CrossBand;
+  /** across the band: dc (solid), meshes (mesh) or V-stitches (vstitch) */
+  size: number;
+  /** dc in each fan */
+  fan: number;
+  /** chains of the loop each fan is worked into */
+  loop: number;
+  /** picots in the fans */
+  picots?: boolean;
+}
+
 export interface EdgingSpec {
   v: 1;
   kind: EdgingKind;
@@ -67,6 +82,10 @@ export interface EdgingSpec {
   terms?: Terms;
   /** the seed of a "surprise me" design */
   seed?: number;
+  /** worked crosswise instead (short rows across the width; the heading, body and edge are not used) */
+  crosswise?: CrosswiseParams;
+  /** the "surprise me" version that drew it (absent: version 1) */
+  seedVersion?: number;
 }
 
 /** One item worked into a place, or made free. US stitch words. */
@@ -111,6 +130,8 @@ export interface EdgingRow {
   heightMm: number;
   /** abbreviation of the layer and its chosen parameters */
   summary: string;
+  /** frame: the row's corner — its stitch and how many each side of the corner chain */
+  corner?: { st: StitchWord; arms: number };
 }
 
 export interface EdgingStats {

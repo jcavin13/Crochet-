@@ -1296,6 +1296,27 @@ def repeat_structure(net: Network, emb: Embedding) -> tuple[list[int], int]:
     seq = [i for i in g.round_nodes(last) if i not in trav and not np.isnan(P[i, 0])]
     while seq and g.nodes[seq[-1]]["type"] == "slst":
         seq.pop()
+    found = _repeats_of(net, seq)
+    if found > 1:
+        return seq, found
+    # round 9: a round opening with its repeat's own slip stitch (`*sl st in next sp, ch 5, ...* x11`,
+    # fastened off without a join) loses that stitch as travel: count it again with its opening slip stitches
+    lead = []
+    for i in g.round_nodes(last):
+        if i not in trav or g.nodes[i]["type"] != "slst":
+            break
+        if not np.isnan(P[i, 0]):
+            lead.append(i)
+    if lead:
+        seq2 = lead + seq
+        n2 = _repeats_of(net, seq2)
+        if n2 > 1:
+            return seq2, n2
+    return seq, 1
+
+
+def _repeats_of(net: Network, seq: list[int]) -> int:
+    g = net.graph
     sig = []
     prev = None
 
@@ -1326,7 +1347,7 @@ def repeat_structure(net: Network, emb: Embedding) -> tuple[list[int], int]:
             break
     while n_best > REPEAT_MAX:
         n_best = next(d for d in range(REPEAT_MAX, 0, -1) if n_best % d == 0)
-    return seq, n_best
+    return n_best
 
 
 def _extrema(r: list[float], eps: float, want_max: bool) -> list[int]:

@@ -11,9 +11,10 @@
  * fourth corner, split: the first and the last stitch of every row take a extra stitches, and the
  * two ends are sewn together into the fourth mitre.
  *
- * a is the row's height in stitch widths, rounded: a mitred row d from the inner edge is 2·d longer
- * at each corner (8·d round the four), so a row as tall as h needs 2·h more at each corner —
- * sc and hdc: 1 (2 a corner), dc: 2, tr: 3. The row check compares each row with that length.
+ * a mitred row whose centre is d from Row 1's centre is 2·d longer at each corner (8·d round the
+ * four, 8·a stitches added per row), so a_j = round(d_j / stitch width) − (a of the rows before):
+ * the running total of increases follows the distance, about 1 a row for sc, 2 for dc, 3 for tr.
+ * The row check compares each row with that length.
  */
 import type { Terms } from '../graph';
 import { LAYERS, tchChains } from './layers';
@@ -35,7 +36,8 @@ export function cornerStitch(kind: LayerKind, p: LayerParams, step: number): Sti
   }
 }
 
-/** Stitches added each side of a corner's centre: the row's height in stitch widths, rounded. */
+/** Stitches added each side of a corner's centre for a row of this stitch over one as tall: its
+ *  height in stitch widths, rounded (the generator rounds the running total instead). */
 export function cornerArms(cs: StitchWord): number {
   return cs === 'tr' ? 3 : cs === 'dc' || cs === 'pc' || cs === 'cl' || cs === 'puff' ? 2 : 1;
 }
@@ -73,10 +75,10 @@ export function frameSegments(row1: Entry[], width: number, sides: [number, numb
 export interface FrameRow { body: string; segs: Seg[]; out: Entry[] }
 
 /** One row of a frame over the segments of the row below (absolute order). */
-export function frameRow(segs: Seg[], kind: LayerKind, params: LayerParams, period: number, step: number, forward: boolean, width: number, terms: Terms): FrameRow {
+export function frameRow(segs: Seg[], kind: LayerKind, params: LayerParams, period: number, step: number, forward: boolean, width: number, terms: Terms, arms?: number): FrameRow {
   const def = LAYERS[kind];
   const cs = cornerStitch(kind, params, step);
-  const a = cornerArms(cs);
+  const a = arms ?? cornerArms(cs);
   const work = forward ? segs : segs.slice().reverse().map((s) => ({ ...s, entries: s.entries.slice().reverse() }));
   const texts: string[] = [];
   const outs: Seg[] = [];
@@ -129,6 +131,15 @@ export const frameTch = (cs: StitchWord) => tchChains(tchOf(cs));
 /** end, S1, C, S2, C, S3, C, S4, end — a square's equal sides as "[S, C] x3, S". */
 function joinFrame(t: string[]): string {
   const [e0, s1, c1, s2, c2, s3, c3, s4, e1] = t;
-  if (s1 === s2 && s2 === s3 && s3 === s4 && c1 === c2 && c2 === c3) return [e0, `[${s1}, ${c1}] x3`, s4, e1].join(', ');
-  return t.join(', ');
+  if (s1 === s2 && s2 === s3 && s3 === s4 && c1 === c2 && c2 === c3) return mergeRuns([e0, `[${s1}, ${c1}] x3`, s4, e1].join(', '));
+  return mergeRuns(t.join(', '));
+}
+
+/** "dc in next 4 sts, dc in next st" where a side meets a corner → "dc in next 5 sts". */
+export function mergeRuns(text: string): string {
+  const re = /(^|, |\[)([a-z]+) in next (\d+ sts|st), \2 in next (\d+ sts|st)(?=,|\]|$)/;
+  const n = (x: string) => (x === 'st' ? 1 : parseInt(x, 10));
+  let s = text, m: RegExpExecArray | null;
+  while ((m = re.exec(s))) s = s.slice(0, m.index) + `${m[1]}${m[2]} in next ${n(m[3]) + n(m[4])} sts` + s.slice(m.index + m[0].length);
+  return s;
 }

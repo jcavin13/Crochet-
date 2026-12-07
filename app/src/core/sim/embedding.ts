@@ -1281,6 +1281,23 @@ export function repeatStructure(net: Network, emb: Embedding): { seq: number[]; 
   const trav = travelNodes(g);
   const seq = roundNodeIds(g, last).filter((i) => !trav.has(i) && !Number.isNaN(P[2 * i]));
   while (seq.length && g.nodes[seq[seq.length - 1]].type === 'slst') seq.pop();
+  const found = repeatsOf(net, seq);
+  if (found > 1) return { seq, n: found };
+  // round 9: a round that opens with its repeat's own slip stitch (`*sl st in next sp, ch 5, …* x11`,
+  // fastened off without a join) loses that stitch as travel, and its length is no longer a multiple
+  // of the repeat: count the round again with its opening slip stitches
+  const lead: number[] = [];
+  for (const i of roundNodeIds(g, last)) { if (!trav.has(i) || g.nodes[i].type !== 'slst') break; if (!Number.isNaN(P[2 * i])) lead.push(i); }
+  if (lead.length) {
+    const seq2 = [...lead, ...seq];
+    const n2 = repeatsOf(net, seq2);
+    if (n2 > 1) return { seq: seq2, n: n2 };
+  }
+  return { seq, n: 1 };
+}
+
+function repeatsOf(net: Network, seq: number[]): number {
+  const g = net.graph;
   const sig: string[] = [];
   let prev: string | null = null;
   const legsOf = (j: number) => (g.nodes[j]?.into ?? []).map((a) => ('space' in a ? 'S' : a.part === 'base' ? 'B' : 'N')).join('');
@@ -1313,7 +1330,7 @@ export function repeatStructure(net: Network, emb: Embedding): { seq: number[]; 
     while (nBest % d) d--;
     nBest = d;
   }
-  return { seq, n: nBest };
+  return nBest;
 }
 
 /** Cyclic local extrema (plateau runs bounded by strictly lower/higher values give their middle index). */

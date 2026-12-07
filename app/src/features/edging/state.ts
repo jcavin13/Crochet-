@@ -1,5 +1,5 @@
 // Edging designer UI state: the working spec (persisted), how it was made, the yarn and hook.
-import { EDGING_PRESETS, BODY_ORDER, EDGE_ORDER, randomEdging, type EdgingSpec, type Layer, type LayerKind } from '@/core/edging';
+import { EDGING_PRESETS, BODY_ORDER, EDGE_ORDER, RANDOM_LATEST, randomEdging, type CrosswiseParams, type EdgingSpec, type Layer, type LayerKind } from '@/core/edging';
 import { paramSetById, paramsFile } from '@/core/params';
 
 export type Mode = 'build' | 'random' | 'presets';
@@ -20,6 +20,12 @@ export const initialState: EdgingUiState = {
 const KINDS = new Set<LayerKind>([...BODY_ORDER, ...EDGE_ORDER]);
 const okLayer = (l: unknown): l is Layer => !!l && typeof l === 'object' && KINDS.has((l as Layer).kind);
 
+const okCross = (c: unknown): c is CrosswiseParams => {
+  const x = c as CrosswiseParams | undefined;
+  return !!x && typeof x === 'object' && ['solid', 'mesh', 'vstitch'].includes(x.band)
+    && [x.size, x.fan, x.loop].every((v) => typeof v === 'number' && Number.isFinite(v) && v >= 1 && v <= 20);
+};
+
 /** Whatever was stored, a usable state (unknown layers dropped, bad values replaced). */
 export function migrateState(raw: unknown): EdgingUiState {
   if (!raw || typeof raw !== 'object') return initialState;
@@ -29,14 +35,16 @@ export function migrateState(raw: unknown): EdgingUiState {
   const spec: EdgingSpec = s && typeof s === 'object' ? {
     v: 1,
     kind: s.kind === 'insertion' ? 'insertion' : 'edging',
-    heading: s.heading === 'dc' || s.heading === 'mesh' ? s.heading : 'sc',
+    heading: s.heading === 'dc' || s.heading === 'mesh' || s.heading === 'arches' ? s.heading : 'sc',
     body: Array.isArray(s.body) ? s.body.filter(okLayer).filter((l) => BODY_ORDER.includes(l.kind)).slice(0, 8) : base.body,
     ...(okLayer(s.edge) && (EDGE_ORDER as LayerKind[]).includes(s.edge.kind) ? { edge: s.edge } : {}),
-    length: s.length && typeof s.length === 'object' && ['repeats', 'cm', 'square'].includes((s.length as { mode: string }).mode) ? s.length : base.length,
+    length: s.length && typeof s.length === 'object' && ['repeats', 'cm', 'square', 'frame'].includes((s.length as { mode: string }).mode) ? s.length : base.length,
     ...(s.terms === 'UK' ? { terms: 'UK' as const } : {}),
     ...(typeof s.title === 'string' && s.title ? { title: s.title } : {}),
     ...(s.mirror === false ? { mirror: false } : {}),
     ...(typeof s.seed === 'number' ? { seed: s.seed } : {}),
+    ...(typeof s.seedVersion === 'number' ? { seedVersion: s.seedVersion } : {}),
+    ...(okCross(s.crosswise) && s.kind !== 'insertion' ? { crosswise: s.crosswise } : {}),
   } : base;
   return {
     v: 1,
@@ -52,6 +60,6 @@ export const paramsOf = (id: string) => paramSetById(id) ?? paramSetById(paramsF
 
 /** A surprise design for a seed, keeping the user's length, terms and title. */
 export function surprise(state: EdgingUiState, seed: number): EdgingUiState {
-  const spec = randomEdging(seed);
+  const spec = randomEdging(seed, RANDOM_LATEST);
   return { ...state, mode: 'random', seed, presetId: undefined, spec: { ...spec, ...(state.spec.terms ? { terms: state.spec.terms } : {}) } };
 }

@@ -15,9 +15,11 @@ import { stitchParam, type ParamSet } from '../params';
 import type { Terms } from '../graph';
 import { LAYERS } from './layers';
 import { countText, inTerms, skipWord, word, writeRow } from './emit';
-import { columnsFor, repeatsFor, solveRepeat } from './solve';
+import { columnsFor, framePlan, repeatsFor, solveRepeat } from './solve';
+import { generateCrosswise } from './crosswise';
+import { cornerStitch, frameRow, frameSegments, type Seg } from './frame';
 import { classify, DEPTH_MAX, measureRows } from './check';
-import type { EdgingResult, EdgingRow, EdgingSpec, Entry, HeadingKind, Layer, LayerKind, LayerParams } from './types';
+import type { EdgingResult, EdgingRow, EdgingSpec, Entry, HeadingKind, Layer, LayerKind, LayerParams, StitchWord } from './types';
 
 export const HEADINGS: { id: HeadingKind; label: string; blurb: string }[] = [
   { id: 'sc', label: 'sc', blurb: 'A firm row of sc on the foundation chain: the edge you sew on.' },
@@ -55,7 +57,7 @@ export function defaultTitle(spec: EdgingSpec): string {
   return `${main ? LAYERS[main.kind].label : 'Plain'} insertion`;
 }
 
-function headingRow(h: HeadingKind, N: number, terms: Terms): { text: string; out: Entry[]; chains: number } {
+export function headingRow(h: HeadingKind, N: number, terms: Terms): { text: string; out: Entry[]; chains: number } {
   const sk = skipWord(terms);
   if (h === 'sc') {
     return { text: `ch ${N + 1}, ${word('sc', terms)} in 2nd ch from hook, ${word('sc', terms)} in each ch across`, out: Array.from({ length: N }, () => ({ kind: 'st', st: 'sc' })), chains: N + 1 };
@@ -89,6 +91,7 @@ interface Built {
   width: number;
   repeats: number;
   perSide?: number;
+  sides?: [number, number];
   capped: boolean;
   chosen: EdgingResult['chosen'];
 }
@@ -99,8 +102,11 @@ function build(spec: EdgingSpec, P: ParamSet, extraRepeats = 0): Built {
   const solved = solveRepeat(spec.heading, layers, plan.map((r) => r.layer));
   const headSt = spec.heading === 'sc' || spec.heading === 'arches' ? 'sc' : 'dc';
   const stitchMm = stitchParam(P, headSt).width;
+  const stitchMmSc = stitchParam(P, 'sc').width;
   const reps = repeatsFor(spec.length, solved.width, stitchMm);
-  const repeats = reps.repeats + extraRepeats;
+  const fp = spec.length.mode === 'frame' ? framePlan(spec.length, solved.width, stitchMm) : undefined;
+  const sides: [number, number] | undefined = fp ? [fp.sides[0] + extraRepeats, fp.sides[1]] : undefined;
+  const repeats = sides ? 2 * (sides[0] + sides[1]) : reps.repeats + extraRepeats;
   const N = columnsFor(solved.width, repeats);
   const warnings: string[] = [];
 
@@ -116,12 +122,30 @@ function build(spec: EdgingSpec, P: ParamSet, extraRepeats = 0): Built {
 
   let prev = head.out;
   let forward = true;
+  let segs: Seg[] | undefined = sides ? frameSegments(head.out, solved.width, sides) : undefined;
+  const corners: EdgingRow['corner'][] = [undefined];
+  // the running distance of each row's centre from Row 1's, and the increases made so far
+  const hOf = (w: StitchWord) => stitchParam(P, w === 'tr' || w === 'hdc' ? w : w === 'sc' || w === 'rsc' ? 'sc' : 'dc').height;
+  let prevH = hOf(headSt), dist = 0, made = 0;
   const pushRow = (kind: LayerKind, params: LayerParams, period: number, step: number, role: EdgingRow['role'], auto = false) => {
     const def = LAYERS[kind];
     forward = !forward;
-    const input = prev.slice().reverse();
-    const ops = def.ops({ N, params, period, step, forward });
-    const w = writeRow(input, ops, terms, { uniform: def.uniform });
+    let w: { body: string; out: Entry[] };
+    if (segs) {
+      const cs = cornerStitch(kind, params, step);
+      dist += (prevH + hOf(cs)) / 2;
+      prevH = hOf(cs);
+      const arms = Math.max(1, Math.round(dist / stitchMmSc) - made);
+      made += arms;
+      const f = frameRow(segs, kind, params, period, step, forward, solved.width, terms, arms);
+      segs = f.segs;
+      w = f;
+      corners.push({ st: cs, arms });
+    } else {
+      const input = prev.slice().reverse();
+      const ops = def.ops({ N, params, period, step, forward });
+      w = writeRow(input, ops, terms, { uniform: def.uniform });
+    }
     const n = rows.length + 1;
     const line = `Row ${n}: ${def.noTurn ? 'do not turn, ' : ''}${w.body}. ${countText(w.out)}`;
     lines.push(line);
@@ -141,24 +165,27 @@ function build(spec: EdgingSpec, P: ParamSet, extraRepeats = 0): Built {
     const layer = layers[pr.layer];
     const { params, period } = solved.layers[pr.layer];
     const def = LAYERS[layer.kind];
-    if (def.needsSolid && prev.some((e) => e.kind === 'sp')) pushRow('solid', { st: 'sc' }, 1, 0, 'body', true);
+    const below = segs ? segs.filter((g) => g.kind === 'side').flatMap((g) => g.entries) : prev;
+    if (def.needsSolid && below.some((e) => e.kind === 'sp')) pushRow('solid', { st: 'sc' }, 1, 0, 'body', true);
     const n = def.rows ? def.rows(params) : 1;
     for (let s = 0; s < n; s++) pushRow(layer.kind, params, period, s, pr.role);
   }
-  if (reps.capped) warnings.push(`Kept to ${reps.repeats} repeats (${N} stitches) so the chart and the counter stay usable; work more repeats the same way for a longer strip.`);
+  if (fp?.capped) warnings.push(`Kept to ${sides![0]} × ${sides![1]} repeats a side (${N} stitches) so the chart and the counter stay usable: the frame fits a smaller rectangle than asked.`);
+  else if (reps.capped && !fp) warnings.push(`Kept to ${reps.repeats} repeats (${N} stitches) so the chart and the counter stay usable; work more repeats the same way for a longer strip.`);
 
   const title = spec.title?.trim() || defaultTitle(spec);
   const credits = [...new Set(layers.map((l) => LAYERS[l.kind].credit).filter(Boolean))];
   const lengthWord = spec.length.mode === 'square'
     ? ` Round a square: ${reps.perSide} repeats a side and one eased in at each corner, ends joined.`
-    : '';
+    : sides ? ` Mitred round a rectangle: ${sides[0]} repeats along each long side and ${sides[1]} along each short one (as the inner edge runs: ${sides[0]}, ${sides[1]}, ${sides[0]}, ${sides[1]}); the corners increase in every row after Row 1, and the two ends of the strip meet at the fourth corner — sew them together.`
+      : '';
   const header = [
     '# Generated by the edging designer. Edit freely: it is ordinary notation.',
     `title: ${title}`,
     `terms: ${terms}`,
     `hook: ${P.hook_mm}mm`,
     `params: ${P.id}`,
-    `source: generated by the edging designer (${spec.seed !== undefined ? `seed ${spec.seed}` : 'guided'})`,
+    `source: generated by the edging designer (${spec.seed !== undefined ? `seed ${spec.seed}${spec.seedVersion && spec.seedVersion > 1 ? `, surprise v${spec.seedVersion}` : ''}` : 'guided'})`,
     'license: CC0-1.0',
     `notes: ${spec.kind === 'edging' ? 'An edging' : 'An insertion'} worked lengthwise: Row 1 into the foundation chain, then rows along it, ${repeats} repeats of ${solved.width} stitches. Layers: ${rows.slice(1).map((r) => r.summary).filter((s, i, a) => a.indexOf(s) === i).join(', ')}.${lengthWord}${credits.length ? ` Techniques seen in ${credits.join('; ')}.` : ''}`,
     'notation: 2',
@@ -166,10 +193,12 @@ function build(spec: EdgingSpec, P: ParamSet, extraRepeats = 0): Built {
   ];
   const text = [...header, ...lines, 'Fasten off.', ''].join('\n');
   const chosen = plan.map((pr) => ({ kind: layers[pr.layer].kind, params: solved.layers[pr.layer].params, period: solved.layers[pr.layer].period }));
-  return { text, rows, warnings, chains: head.chains, N, width: solved.width, repeats, perSide: reps.perSide, capped: reps.capped, chosen };
+  rows.forEach((r, i) => { if (corners[i]) r.corner = corners[i]; });
+  return { text, rows, warnings, chains: head.chains, N, width: solved.width, repeats, perSide: reps.perSide, sides, capped: (fp ?? reps).capped, chosen };
 }
 
 export function generateEdging(spec: EdgingSpec, P: ParamSet, opts: { yarnPerRepeat?: boolean } = {}): EdgingResult {
+  if (spec.crosswise) return generateCrosswise(spec, P, opts);
   let b: Built;
   const warnings: string[] = [];
   try { b = build(spec, P); } catch (e) {
@@ -186,9 +215,14 @@ export function generateEdging(spec: EdgingSpec, P: ParamSet, opts: { yarnPerRep
   const pattern = compiled.pattern;
   const measures = pattern ? measureRows(pattern.graph, P) : [];
 
+  // a mitred frame: row j must be longer than Row 1 by 2·d at each corner (8·d in all), d its
+  // centre's distance from Row 1's centre
+  const w0 = stitchParam(P, 'sc').width;
+  let dist = 0;
   const rows: EdgingRow[] = b.rows.map((r, i) => {
     const m = measures[i];
-    const e = m?.e ?? 0;
+    if (i > 0) dist += ((measures[i - 1]?.heightMm ?? 0) + (m?.heightMm ?? 0)) / 2;
+    const e = b.sides && m && measures[0] ? m.course / (measures[0].course + (8 * dist) / w0) - 1 : m?.e ?? 0;
     const scallopEdge = r.role === 'edge' && r.scallops;
     const cls = classify(e, scallopEdge);
     const pct = `${e >= 0 ? '+' : '−'}${Math.abs(Math.round(e * 100))} %`;
@@ -196,7 +230,8 @@ export function generateEdging(spec: EdgingSpec, P: ParamSet, opts: { yarnPerRep
       ? (scallopEdge && e > 0.1 ? ` Length ${pct}: the extra goes into the scallops.` : ` Length ${pct}: keeps the strip's length.`)
       : cls === 'ruffle' ? ` Length ${pct}: longer than the strip — it will wave.` : ` Length ${pct}: shorter than the strip — it will pull in.`;
     const { scallops: _s, ...rest } = r;
-    return { ...rest, explain: r.explain + (i ? verdict : ''), e, class: cls, heightMm: (m?.heightMm ?? 0) + (r.role === 'edge' ? m?.picotMm ?? 0 : 0) };
+    const corner = r.corner ? ` Corners: (${r.corner.arms > 1 ? `${r.corner.arms} ` : ''}${r.corner.st}, ch 1, ${r.corner.arms > 1 ? `${r.corner.arms} ` : ''}${r.corner.st}) in each corner, ${r.corner.st} in each stitch either side of it, ${r.corner.arms} more in the end stitches.` : '';
+    return { ...rest, explain: r.explain + (i ? verdict : '') + inTerms(corner, spec.terms ?? 'US'), e, class: cls, heightMm: (m?.heightMm ?? 0) + (r.role === 'edge' ? m?.picotMm ?? 0 : 0) };
   });
   for (const r of rows) if (r.class !== 'flat') warnings.push(`${r.label} (${r.summary}) ${r.class === 'ruffle' ? 'is longer than the strip and will wave' : 'is shorter than the strip and will pull it in'} (${Math.round(r.e * 100)} %).`);
 
@@ -212,6 +247,9 @@ export function generateEdging(spec: EdgingSpec, P: ParamSet, opts: { yarnPerRep
   if (spec.length.mode === 'square') {
     notes.push(`Corners are not turned: a strip worked lengthwise is eased round a square — ${b.perSide} repeats along each side and one more gathered in at each corner, the two ends sewn together. A mitred corner needs short rows, which this designer does not write.`);
   }
+  if (b.sides) {
+    notes.push(`Mitred corners: ${b.sides[0]} repeats along each long side, ${b.sides[1]} along each short side of the inner edge. Every row after Row 1 increases at the three corners in the middle of the strip and at both of its ends; the two ends meet at the fourth corner — sew them together edge to edge.`);
+  }
   if (spec.kind === 'insertion') notes.push('An insertion has two straight sides: sew or crochet it between two pieces of fabric.');
 
   const headSt = spec.heading === 'sc' || spec.heading === 'arches' ? 'sc' : 'dc';
@@ -223,14 +261,15 @@ export function generateEdging(spec: EdgingSpec, P: ParamSet, opts: { yarnPerRep
       yarnM = est.net.meters; yarnG = est.net.grams ?? 0;
       if (opts.yarnPerRepeat !== false) {
         const more = compilePattern(build(spec, P, 1).text).pattern;
-        if (more) perRep = estimateYarn(more, P).net.meters - yarnM;
+        // a frame grows two repeats at a time (one more on each long side)
+        if (more) perRep = (estimateYarn(more, P).net.meters - yarnM) / (b.sides ? 2 : 1);
       }
     } catch { /* no estimate */ }
   }
   const stats = {
     repeatWidth: b.width, repeats: b.repeats, foundation: b.N, chains: b.chains, rows: rows.length,
     lengthMm: b.N * w, depthMm: rows.reduce((s, r) => s + r.heightMm, 0), repeatMm: b.width * w,
-    yarnM, yarnG, yarnPerRepeatM: perRep, ...(b.perSide !== undefined ? { perSide: b.perSide } : {}),
+    yarnM, yarnG, yarnPerRepeatM: perRep, ...(b.perSide !== undefined ? { perSide: b.perSide } : {}), ...(b.sides ? { sides: b.sides } : {}),
   };
   return { spec, text: b.text, pattern, rows, warnings, notes, stats, diagnostics, chosen: b.chosen };
 }
