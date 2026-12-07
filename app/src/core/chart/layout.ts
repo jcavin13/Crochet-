@@ -72,6 +72,7 @@ import { mergeInlineFoundation, splitInlineFoundation } from './foundation';
 import { applyEdging, planEdging } from './edging';
 import { applyClosing, planClosing } from './closing';
 import { applySideRows, sideRowsOf } from './sideRows';
+import { applyMitre, mitreFrameOf } from './mitre';
 import { layoutProject } from './assembly';
 import { spikeSymbol, symbolOf } from './symbols';
 import type { Bounds, ChartArm, ChartLayout, ChartNode, ChartNodeKind, ChartRound, ChartSpace, LayoutOptions, Pt } from './types';
@@ -280,6 +281,12 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
   const isSl = (id: number) => graph.nodes[id].type === 'slst';
   const spaceSt = kids.spaces.map((ids) => ids.filter((id) => !isSl(id)));
   const spaceSl = kids.spaces.map((ids) => ids.filter(isSl));
+  /** a fan into a chain space: more stitches of one kind than the space has chains ("5 dc in next
+   *  ch-3 sp", "7 dc in ch-5 loop") — not a graduated scallop (sc, hdc, 3 dc, hdc, sc) */
+  const fanSpace = kids.spaces.map((_, sp) => {
+    const st = spaceSt[sp].filter((id) => graph.nodes[id].type !== 'picot' && graph.nodes[id].type !== 'ch');
+    return st.length >= 3 && st.length > graph.spaces[sp].chains.length + 1 && st.every((id) => graph.nodes[id].type === graph.nodes[st[0]].type);
+  });
   const posInSpace: Map<number, number>[] = kids.spaces.map((_, s) => new Map([
     ...spaceSt[s].map((id, j) => [id, j + 1] as [number, number]),
     ...spaceSl[s].map((id, j) => [id, j + 1] as [number, number]),
@@ -643,6 +650,13 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
             let sx = 0, sy = 0;
             for (const u of gr) { const q = legPoint(graph.nodes[u], 0, undefined); if (q) { const l = Math.hypot(q.x, q.y) || 1; sx += q.x / l; sy += q.y / l; } }
             if (sx || sy) p = { ...p, x: sx, y: sy };
+          }
+          if (!p && nd.type === 'ch' && gr.some((u) => graph.nodes[u].into.length)) {
+            // (a corner group with its chain in the middle — "(3 dc, ch 2, 3 dc) in next ch-3 sp":
+            // over its stitches' anchors, not between the groups either side of it)
+            let sx = 0, sy = 0, q0: typeof p = null;
+            for (const u of gr) { const q = graph.nodes[u].into.length ? legPoint(graph.nodes[u], 0, undefined) : null; if (q) { q0 ??= q; const l = Math.hypot(q.x, q.y) || 1; sx += q.x / l; sy += q.y / l; } }
+            if (q0 && (sx || sy)) p = { ...q0, x: sx, y: sy };
           }
           if (!p && nd.type === 'ch' && !nd.countsAs) {
             // an arc corner (a bare chain arc, corners.ts `guidedArcs`): over the middle of the
@@ -1013,6 +1027,8 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       return out;
     };
     let resolvedLegs = 0;
+    /** a foundation chain's skipped chains counting as a stitch: stand beyond its last chain */
+    const beyondTch = new Set<number>();
     for (const it of items) {
       if (it.kind !== 'st' && it.kind !== 'tch') continue;
       const n = graph.nodes[it.rep];
@@ -1175,17 +1191,33 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
           if (!k0) return;
           // (not a fan into a loop at the row's end — a crosswise edging's fan stands over its loop)
           const a0 = graph.nodes[items[list[0]].rep].into[0];
-          if (a0 && 'space' in a0 && spaceSt[a0.space].length >= 3 && spaceSt[a0.space].length > graph.spaces[a0.space].chains.length + 1) return;
+          if (a0 && 'space' in a0 && fanSpace[a0.space]) return;
           let m = 1;
           while (m < list.length && keyOf(items[list[m]].rep) === k0) m++;
           if (m < 2 || m === list.length) return;
+          if (beyondTch.has(items[list[0]].rep)) return;
           let off = 0;
           for (let j = 1; j < m; j++) { off += items[list[j - 1]].half + items[list[j]].half; items[list[j]].t = items[list[0]].t + sign * dir * off; }
         };
+        // The skipped chains of a foundation chain counting as a stitch ("dc in 4th ch from hook
+        // (skipped ch count as dc)", "dc in 8th ch from hook (skipped ch count as dc, ch 2)") are
+        // the chain going on: they stand one stitch beyond the chain they rise from, the first dc on
+        // it — not the dc pushed in beside them, which leans the whole row, nor a mesh's end square
+        // a stitch short
+        for (const i of stIdx) {
+          const it = items[i], a = graph.nodes[it.rep].into[0];
+          if (it.kind !== 'tch' || !a || !('node' in a) || a.node !== it.ids[0] - 1) continue;
+          const an = graph.nodes[a.node];
+          if (an.type !== 'ch' || an.round === graph.nodes[it.rep].round) continue;
+          const sg = i === stIdx[0] ? 1 : i === stIdx[stIdx.length - 1] ? -1 : 0;
+          if (!sg) continue;
+          it.t -= sg * dir * 2 * it.half;
+          beyondTch.add(it.rep);
+        }
         straighten(stIdx, 1);
         straighten([...stIdx].reverse(), -1);
         // and the edges hold: what the row adds inside (fans) spreads inwards, not off the edge
-        const fanEnd = (i: number) => { const a = graph.nodes[items[i].rep].into[0]; return !!a && 'space' in a && spaceSt[a.space].length >= 3 && spaceSt[a.space].length > graph.spaces[a.space].chains.length + 1; };
+        const fanEnd = (i: number) => { const a = graph.nodes[items[i].rep].into[0]; return !!a && 'space' in a && fanSpace[a.space]; };
         if (stIdx.length >= 3) for (const i of [stIdx[0], stIdx[stIdx.length - 1]]) if (!fanEnd(i)) items[i].w = 25;
       }
       if (OF && OF.corners >= 3) {
@@ -1379,8 +1411,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         // more stitches than the space has chains, so they stand closer and fan over it)
         if (nd.into.length !== 1 || !a) return '';
         if ('node' in a) return 'n' + a.node;
-        const m = spaceSt[a.space]?.length ?? 0;
-        return m >= 3 && m > graph.spaces[a.space].chains.length + 1 ? 's' + a.space : '';
+        return fanSpace[a.space] ? 's' + a.space : '';
       };
       // (a loop of chains between two stitches worked into the same stitch — the fringe's "(sc, ch 8,
       // sc) in next st" — belongs to that group: it stands up off the row, not along it)
@@ -1572,6 +1603,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         const h = F.height(p.x, p.y);
         sh += h; si += p.ramp; maxH = Math.max(maxH, h);
       }
+      if (beyondTch.has(it.rep) && pts.length) { const [bx, by] = F.pos(s, F.height(pts[0].x, pts[0].y)); pts[0] = { x: bx, y: by }; }
       // (rows: stitches worked together into a chain space — filet's "2 dc in next ch-2 sp" — stand
       // upright, each over its own place in the space, evenly across it: a solid mesh reads as a
       // filled square, not as a V from the space's middle)
@@ -1587,7 +1619,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
           const mid = xs.reduce((x, y) => x + y, 0) / xs.length, sx = F.pos(s, 0)[0];
           // (a fan — more stitches than the space has chains — gathers its legs in the space's middle
           // and spreads its tops over it)
-          const fanSp = spaceSt[a0.space].length >= 3 && spaceSt[a0.space].length > graph.spaces[a0.space].chains.length + 1;
+          const fanSp = fanSpace[a0.space];
           pts[0].x = !sideBySide(a0.space) ? mid
             : fanSp ? Math.min(Math.max(...xs), Math.max(Math.min(...xs), mid + (sx - mid) * 0.35))
             : Math.min(Math.max(...xs) + 0.35, Math.max(Math.min(...xs) - 0.35, sx));
@@ -2816,6 +2848,8 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     if (w) applyWave(out, w);
     const side = sideRowsOf(graph);
     if (side.length) applySideRows(out, graph, side, hOf);
+    // a mitred frame worked lengthwise: turned round its rectangle, the corners opened out
+    else { const M = safe(() => mitreFrameOf(graph, out), null); if (M) applyMitre(out, M, graph); }
   }
   // a closed 3-D piece (a stuffed ball): its closing half seen from the closing end (closing.ts)
   if (radial && shapes) {

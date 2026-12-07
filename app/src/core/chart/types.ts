@@ -246,6 +246,12 @@ export interface ChartLayout {
    * `waveZ`). Heights (`r`, `r0` of the rounds) are before the shear.
    */
   wave?: { x: number[]; z: number[] };
+  /**
+   * A mitred frame worked lengthwise (mitre.ts): the strip drawn turned round its rectangle, each
+   * corner's wedge of increases opened out over its mitre, the two ends meeting at the fourth.
+   * Points are page coordinates; the rounds' heights (`r`, `r0`) are the strip's.
+   */
+  mitre?: { corners: number };
 }
 
 /** Rigid placement of a piece's own layout on the page: chart units; `rot` radians, clockwise on the page (SVG rotate). */

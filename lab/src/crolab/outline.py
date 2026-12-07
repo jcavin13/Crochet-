@@ -770,6 +770,7 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
             course |= set(held)
         for i in span:
             out.region[i] = 1
+        _mitre_rows(g, out, r1, last, row_ids)
         xL, xR = math.inf, -math.inf
         for i in range(n):
             if out.has[i]:
@@ -1735,3 +1736,100 @@ def _half_layout(g: Graph, out: Outline, h) -> bool:
         V = W
         order = nxt if d > 0 else nxt[::-1]
     return out.round_kind[1] == "half"
+
+
+def _mitre_rows(g: Graph, out, r1: int, last: int, row_ids) -> None:
+    """Round 9 (TypeScript `mitreRows`): a strip whose later rows each make the same K >= 1 stacked corner
+    groups `(a sts, ch 1, a sts)` is laid as the rectangle it makes -- turning 90 degrees clockwise at
+    each corner, the foundation the inner edge, each corner group on the mitre."""
+    if last <= r1:
+        return
+    n = len(g.nodes)
+
+    def place(i):
+        into = g.nodes[i]["into"] if 0 <= i < n else []
+        if not into:
+            return ""
+        a = into[0]
+        return f"s{a['space']}" if "space" in a else f"n{a['node']}"
+
+    def groups_of(r):
+        out_ = []
+        for sp in g.spaces:
+            if sp["kind"] != "chsp" or sp["round"] != r or not 1 <= len(sp["chains"]) <= 3:
+                continue
+            a, b = sp["chains"][0] - 1, sp["chains"][-1] + 1
+            if a < 0 or b >= n or not _counts(g, a) or not _counts(g, b) or g.nodes[a]["round"] != r or g.nodes[b]["round"] != r:
+                continue
+            if place(a) == "" or place(a) != place(b) or not all(out.has[c] for c in sp["chains"]):
+                continue
+            out_.append(sp)
+        return out_
+
+    # the corner groups of the highest row that has any, traced down the column they stack in
+    top = next((r for r in range(last, r1, -1) if groups_of(r)), -1)
+    if top < 0:
+        return
+    cols = []
+    for sp0 in sorted(groups_of(top), key=lambda sp: out.qx[sp["chains"][0]]):
+        col: dict[int, float] = {}
+        sp = sp0
+        while sp is not None:
+            col[sp["round"]] = float(np.mean([out.qx[c] for c in sp["chains"]]))
+            into = g.nodes[sp["chains"][0] - 1]["into"]
+            if not into:
+                return
+            a0 = into[0]
+            if "space" in a0:
+                below = g.spaces[a0["space"]]
+                if not any(x is below for x in groups_of(below["round"])):
+                    return
+                sp = below
+            else:
+                if not out.has[a0["node"]]:
+                    return
+                col[g.nodes[a0["node"]]["round"]] = float(out.qx[a0["node"]])
+                sp = None
+        cols.append(col)
+    K = len(cols)
+    if K < 1 or any(min(col) != r1 for col in cols):
+        return
+    X = {r: [col[r] for col in cols] for r in range(r1, last + 1) if all(r in col for col in cols)}
+    ap = X[r1]
+    if any(not ap[j] > ap[j - 1] for j in range(1, K)):
+        return
+    ys = [float(out.qy[i]) for i in range(n) if out.has[i] and g.nodes[i]["round"] <= r1]
+    if not ys:
+        return
+    y0 = min(ys)
+    t = [(1.0, 0.0)]
+    for j in range(K):
+        tx, ty = t[j]
+        t.append((ty, -tx))
+
+    def nrm(j):
+        return (-t[j][1], t[j][0])
+    C = [(ap[0], y0)]
+    for j in range(1, K):
+        d = ap[j] - ap[j - 1]
+        C.append((C[j - 1][0] + t[j][0] * d, C[j - 1][1] + t[j][1] * d))
+
+    def xs_of(r):
+        for q in range(min(r, last), r1 - 1, -1):
+            if q in X:
+                return X[q]
+        return ap
+    for i in range(n):
+        if not out.has[i] or g.nodes[i]["round"] > last:
+            continue
+        xs = xs_of(max(r1, g.nodes[i]["round"]))
+        x, d = float(out.qx[i]), float(out.qy[i]) - y0
+        k = 0
+        while k < K and xs[k] < x:
+            k += 1
+        j = max(0, k - 1)
+        tj = t[0] if k == 0 else t[k]
+        n0, n1 = nrm(j), nrm(j + 1)
+        u = x - xs[j]
+        out.qx[i] = C[j][0] + d * (n0[0] + n1[0]) + u * tj[0]
+        out.qy[i] = C[j][1] + d * (n0[1] + n1[1]) + u * tj[1]

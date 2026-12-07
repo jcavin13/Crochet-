@@ -916,6 +916,7 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
       for (const c of held) course.add(c);
     }
     for (const i of span) out.region[i] = 1;
+    mitreRows(g, out, r1, last, rowIds);
     // body rectangle
     let xL = Infinity, xR = -Infinity;
     for (let i = 0; i < n; i++) if (out.has[i]) { xL = Math.min(xL, out.qx[i] - 0.5 * out.c[i]); xR = Math.max(xR, out.qx[i] + 0.5 * out.c[i]); }
@@ -1463,4 +1464,75 @@ function halfLayout(g: Graph, out: Outline, h: ArrayLike<number>): boolean {
     keys = order;
   }
   return out.roundKind[1] === 'half';
+}
+
+/**
+ * Round 9: a strip mitred round a rectangle (the edging designer's frames): rows worked along a
+ * foundation whose later rows each make the same K ≥ 1 corner groups `(a sts, ch 1, a sts)` stacked
+ * one on the other (row 2 into a stitch of row 1, each later row into the ch-1 space of the row below).
+ * Laid straight, the corners would fan out of the row; a blocker pins the frame as the rectangle it
+ * makes: the strip turns 90° at each corner (clockwise, the rows growing outward), the foundation the
+ * inner edge, each corner group on the mitre (the diagonal: a node d above the inner edge at its
+ * corner stands d out along both sides' normals). The strip's two ends (sewn together, not in the
+ * graph) stay as they fall. Positions only: the layout's lengths are re-read from them (N8).
+ */
+function mitreRows(g: Graph, out: Outline, r1: number, last: number, rowIds: (r: number) => number[]): void {
+  if (last <= r1) return;
+  const n = g.nodes.length;
+  const place = (i: number) => { const a = g.nodes[i]?.into[0]; return a === undefined ? '' : 'space' in a ? `s${a.space}` : `n${a.node}`; };
+  // the corners: the corner groups of the highest row that has any (a lower row may have V stitches
+  // too), traced down the column they stack in — each worked into the ch-1 space of the group below,
+  // the lowest into a stitch: the apex on the inner edge
+  const groupsOf = (r: number) => g.spaces.filter((sp) => {
+    if (sp.kind !== 'chsp' || sp.round !== r || sp.chains.length < 1 || sp.chains.length > 3) return false;
+    const a = sp.chains[0] - 1, b = sp.chains[sp.chains.length - 1] + 1;
+    return a >= 0 && b < n && counts(g, a) && counts(g, b) && g.nodes[a].round === r && g.nodes[b].round === r
+      && place(a) !== '' && place(a) === place(b) && sp.chains.every((c) => out.has[c]);
+  });
+  let top = -1;
+  for (let r = last; r > r1 && top < 0; r--) if (groupsOf(r).length) top = r;
+  if (top < 0) return;
+  const cols: Map<number, number>[] = [];     // per corner: row -> x
+  for (const sp0 of groupsOf(top).sort((p, q) => out.qx[p.chains[0]] - out.qx[q.chains[0]])) {
+    const col = new Map<number, number>();
+    let sp: typeof sp0 | undefined = sp0;
+    while (sp) {
+      col.set(sp.round, npMean(sp.chains.map((c) => out.qx[c])));
+      const a0: Graph['nodes'][number]['into'][number] | undefined = g.nodes[sp.chains[0] - 1].into[0];
+      if (!a0) return;
+      if ('space' in a0) { const below: typeof sp0 = g.spaces[a0.space]; if (!groupsOf(below.round).includes(below)) return; sp = below; }
+      else { if (!out.has[a0.node]) return; col.set(g.nodes[a0.node].round, out.qx[a0.node]); sp = undefined; }
+    }
+    cols.push(col);
+  }
+  const K = cols.length;
+  const low = (col: Map<number, number>) => Math.min(...col.keys());
+  if (K < 1 || cols.some((col) => low(col) !== r1)) return;
+  const X = new Map<number, number[]>();
+  for (let r = r1; r <= last; r++) if (cols.every((col) => col.has(r))) X.set(r, cols.map((col) => col.get(r)!));
+  const ap = X.get(r1)!;
+  if (ap.some((x, j) => j > 0 && !(x > ap[j - 1]))) return;
+  let y0 = Infinity;
+  for (let i = 0; i < n; i++) if (out.has[i] && g.nodes[i].round <= r1) y0 = Math.min(y0, out.qy[i]);
+  if (!Number.isFinite(y0)) return;
+  // directions of the K + 1 runs, the inner corners
+  const t: P2[] = [[1, 0]];
+  for (let j = 0; j < K; j++) { const [tx, ty] = t[j]; t.push([ty, -tx]); }
+  const nrm = (j: number): P2 => [-t[j][1], t[j][0]];
+  const C: P2[] = [[ap[0], y0]];
+  for (let j = 1; j < K; j++) C.push([C[j - 1][0] + t[j][0] * (ap[j] - ap[j - 1]), C[j - 1][1] + t[j][1] * (ap[j] - ap[j - 1])]);
+  const xsOf = (r: number): number[] => { for (let q = Math.min(r, last); q >= r1; q--) if (X.has(q)) return X.get(q)!; return ap; };
+  for (let i = 0; i < n; i++) {
+    if (!out.has[i] || g.nodes[i].round > last) continue;
+    const xs = xsOf(Math.max(r1, g.nodes[i].round));
+    const x = out.qx[i], d = out.qy[i] - y0;
+    let k = 0;
+    while (k < K && xs[k] < x) k++;
+    const j = Math.max(0, k - 1);                     // the corner it is measured from
+    const tj = k === 0 ? t[0] : t[k];
+    const [n0, n1] = [nrm(j), nrm(j + 1)];
+    const u = x - xs[j];
+    out.qx[i] = C[j][0] + d * (n0[0] + n1[0]) + u * tj[0];
+    out.qy[i] = C[j][1] + d * (n0[1] + n1[1]) + u * tj[1];
+  }
 }

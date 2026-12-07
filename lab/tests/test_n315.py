@@ -90,3 +90,19 @@ def test_loop_filled_along_its_chain_packs_onto_it():
             assert abs(net.L[q] - ch) < 0.01 * sc
             k += 1
     assert k == 6 * 14
+
+
+def test_mitred_frame_is_laid_as_its_rectangle():
+    # tests/data/frame_crab.graph.json: the edging designer's frame-crab preset (a strip mitred round a
+    # rectangle, ends sewn), compiled by the app
+    net = build_network(json.loads((DATA / "frame_crab.graph.json").read_text()))
+    o, g = net.outline, net.graph
+    r0 = g.rounds[0]
+    dirs = set()
+    for i in range(r0["first"], r0["last"]):
+        if not (o.has[i] and o.has[i + 1]):
+            continue
+        dx, dy = o.qx[i + 1] - o.qx[i], o.qy[i + 1] - o.qy[i]
+        if abs(dx) + abs(dy) > 1e-9:
+            dirs.add(("E" if dx > 0 else "W") if abs(dx) > abs(dy) else ("N" if dy > 0 else "S"))
+    assert dirs == {"E", "N", "S", "W"}

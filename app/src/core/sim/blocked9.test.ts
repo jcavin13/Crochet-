@@ -5,6 +5,9 @@ import { compilePattern } from '../notation';
 import { paramsFor, simConfig } from '../params';
 import { buildNetwork, COURSE } from './network';
 import { referenceEmbedding, repeatStructure, selectPins } from './embedding';
+import { midRingCovers } from '../flatness/midring';
+import { EDGING_PRESETS, generateEdging } from '../edging';
+import { paramSetById, paramsFile } from '../params';
 
 const N8 = new URL('../../../../spec/fixtures/extra/n8/', import.meta.url).pathname;
 const CORPUS = new URL('../../../../data/corpus/', import.meta.url).pathname;
@@ -59,5 +62,41 @@ describe('a loop filled along its chain packs onto it (N28, round 9)', () => {
       if (sa && sb && 'space' in sa && 'space' in sb && sa.space === sb.space) { expect(n.L[q]).toBeCloseTo(sc * (15 * ch) / (15 * sc), 2); k++; }
     }
     expect(k).toBe(6 * 14);
+  });
+});
+
+// edging designer round 2 (docs/feedback/2026-12-10-edging-round2.jpg)
+const edging = (id: string) => {
+  const P = paramSetById(paramsFile.default_set) ?? paramsFile.sets[0];
+  return net(generateEdging(EDGING_PRESETS.find((p) => p.id === id)!.spec, P).text);
+};
+
+describe('edging presets in the blocked view (round 9)', () => {
+  it('ring trim: a row\'s mid ring is covered round the ring, not along the row', () => {
+    const n = edging('ring-trim'), g = n.graph, o = n.outline!;
+    const covers = [...midRingCovers(g).values()];
+    expect(covers.length).toBe(10);
+    for (const cov of covers) for (const v of cov) expect(o.c[v]).toBe(0);
+    // the ring row is about as long as the band it is worked on (it was 2.5 times as long)
+    const span = (r: number) => { let a = Infinity, b = -Infinity; for (let i = g.rounds[r].first; i <= g.rounds[r].last; i++) if (o.has[i] && o.c[i] > 0) { a = Math.min(a, o.qx[i]); b = Math.max(b, o.qx[i]); } return b - a; };
+    expect(span(2) / span(1)).toBeLessThan(1.5);
+  });
+
+  it('a mitred frame is laid as the rectangle it makes: four sides, each turned 90°', () => {
+    for (const id of ['frame-scallop', 'frame-fan-arches', 'frame-filet', 'frame-crab']) {
+      const n = edging(id), g = n.graph, o = n.outline!;
+      // the foundation (inner edge): its chains run along four directions
+      const r0 = g.rounds[0];
+      const dirs = new Set<string>();
+      for (let i = r0.first; i < r0.last; i++) {
+        if (!o.has[i] || !o.has[i + 1]) continue;
+        const dx = o.qx[i + 1] - o.qx[i], dy = o.qy[i + 1] - o.qy[i];
+        if (Math.hypot(dx, dy) > 1e-9) dirs.add(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'E' : 'W') : (dy > 0 ? 'N' : 'S'));
+      }
+      expect([...dirs].sort().join(''), id).toBe('ENSW');
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (let i = 0; i < n.nNodes; i++) if (o.has[i]) { x0 = Math.min(x0, o.qx[i]); x1 = Math.max(x1, o.qx[i]); y0 = Math.min(y0, o.qy[i]); y1 = Math.max(y1, o.qy[i]); }
+      expect((y1 - y0) / (x1 - x0), id).toBeGreaterThan(0.5);
+    }
   });
 });
