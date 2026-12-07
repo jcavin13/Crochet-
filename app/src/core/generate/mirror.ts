@@ -92,13 +92,17 @@ export function buildModel(ops: Op[], reps: number, hist: readonly (MirrorModel 
   let memo = below ? MODELS.get(below) : FIRST;
   if (memo?.has(key)) return memo.get(key)!;
   const model = buildModelOf(ops, reps, hist as MirrorModel[], opts);
+  // bounded: past MEMO_MAX kept models the first rounds are let go, and with them (weakly held) every
+  // model on them that no plan still holds
+  if (++memoCount > MEMO_MAX) { FIRST.clear(); memoCount = 0; if (!below) memo = FIRST; }
   if (!memo) { memo = new Map(); if (below) MODELS.set(below, memo); }
-  if (!below && memo.size > 2000) memo.clear();
   memo.set(key, model);
   return model;
 }
 const MODELS = new WeakMap<MirrorModel, Map<string, MirrorModel | null>>();
 const FIRST = new Map<string, MirrorModel | null>();
+const MEMO_MAX = 100_000;
+let memoCount = 0;
 
 function buildModelOf(ops: Op[], reps: number, hist: readonly MirrorModel[], opts: { g?: number }): MirrorModel | null {
   const history = hist as MirrorModel[];
