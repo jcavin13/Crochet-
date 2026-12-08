@@ -188,7 +188,7 @@ export function SimView(props: SimViewProps) {
   const [ownRound, setOwnRound] = useState<number>(props.uptoRound ?? nRounds - 1);
   // built-in controls: a piece meant to lie flat opens Blocked, anything else Free (unless the props say)
   const intended = useMemo(() => {
-    try { return flatIntended(pattern.graph, analyzeFlatness(pattern.graph, params), params.id); } catch { return false; }
+    try { return flatIntended(pattern.graph, analyzeFlatness(pattern.graph, params, { rule: 'v0.4.4' }), params.id); } catch { return false; }
   }, [pattern.graph, params]);
   const propMode: ViewMode | undefined = props.blocked !== undefined || props.table !== undefined ? (props.blocked ? 'blocked' : props.table ? 'table' : 'free') : undefined;
   const [ownMode, setOwnMode] = useState<ViewMode>(propMode ?? (intended ? 'blocked' : 'free'));
@@ -205,7 +205,7 @@ export function SimView(props: SimViewProps) {
   const useGl = !forceSvg && !glFailed && webglAvailable();
 
   const roundClass = useMemo<RoundClass[]>(() => {
-    try { return analyzeFlatness(pattern.graph, params).rounds.map((r) => r.class); } catch { return []; }
+    try { return analyzeFlatness(pattern.graph, params, { rule: 'v0.4.4' }).rounds.map((r) => r.class); } catch { return []; }
   }, [pattern.graph, params]);
 
   // orientation: the full piece's axis once known (kept while scrubbing rounds), else +z

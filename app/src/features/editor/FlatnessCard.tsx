@@ -39,9 +39,9 @@ export function FlatnessCard({ pattern, text, params, symmetry, busy, onApply, o
   undoLabel?: string;
   onJump: (line: number) => void;
 }) {
-  const flat = useMemo(() => analyzeFlatness(pattern.graph, params), [pattern.graph, params]);
+  const flat = useMemo(() => analyzeFlatness(pattern.graph, params, { rule: 'v0.4.4' }), [pattern.graph, params]);
   // no declaration and the detector unsure: "This looks like a square — mark it as one"
-  const verdict = useMemo(() => (pattern.graph.shape ? null : shapeVerdict(pattern.graph)), [pattern.graph]);
+  const verdict = useMemo(() => (pattern.graph.shape ? null : shapeVerdict(pattern.graph, { stars: true, seam: true })), [pattern.graph]);
   const [open, setOpen] = useState<number | null>(null);
   const [calc, setCalc] = useState<number | null>(null);
   const [fixes, setFixes] = useState<{ round: number; text: string; list: FixSuggestion[] } | null>(null);

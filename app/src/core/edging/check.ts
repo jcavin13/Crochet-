@@ -121,6 +121,6 @@ export function classify(e: number, scallopEdge: boolean, tol = simConfig.flatne
 
 /** core/flatness on the strip: rows are not judged by the round rule (all n/a). True when it says so. */
 export function roundRuleSilent(p: Pattern, P: ParamSet): boolean {
-  const f = analyzeFlatness(p.graph, P);
+  const f = analyzeFlatness(p.graph, P, { rule: 'v0.4.4' });
   return f.rule.shape === 'rows' && f.rounds.every((r) => r.class === 'n/a');
 }

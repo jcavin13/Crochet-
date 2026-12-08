@@ -71,7 +71,7 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
   // a piece meant to lie flat opens Blocked (pinned out from its chart layout, physics.md §7); a 3D
   // form opens Free. The verdict on each piece of an assembled project is taken resting on a table
   // in Free (core/sim rest.ts, lab/SPEC_NOTES.md P12)
-  const flat0 = useMemo(() => analyzeFlatness(pattern.graph, params), [pattern.graph, params]);
+  const flat0 = useMemo(() => analyzeFlatness(pattern.graph, params, { rule: 'v0.4.4' }), [pattern.graph, params]);
   const intended = useMemo(() => flatIntended(pattern.graph, flat0, params.id), [pattern.graph, flat0, params.id]);
   const [mode, setMode] = useState<SimMode>(intended ? 'blocked' : 'free');
   const blocked = mode === 'blocked';
@@ -81,7 +81,7 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
   const [status, setStatus] = useState<SimStatus | null>(null);
   const onStatus = useCallback((s: SimStatus) => setStatus(s), []);
 
-  const flat = useMemo(() => analyzeFlatness(pattern.graph, params), [pattern.graph, params]);
+  const flat = useMemo(() => analyzeFlatness(pattern.graph, params, { rule: 'v0.4.4' }), [pattern.graph, params]);
   const analyticRound = flat.rounds[round];
   // the rule core/flatness judged this round by: the circle rule, the n-gon corner rule, the border's edge fit
   const ruleName = analyticRound?.shape === 'polygon' ? 'Corner rule' : analyticRound?.shape === 'border' ? 'Edge fit' : analyticRound?.shape === 'rows' ? 'Rows' : 'Count rule';

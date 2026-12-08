@@ -185,7 +185,7 @@ function prepare(text: string, params: ParamSet): Ctx | null {
   if (!map) return null;
   return {
     text, ast: r.ast, li: new LineIndex(text), graph, map, params,
-    flat: analyzeFlatness(graph, params), sym: analyzeSymmetry(graph),
+    flat: analyzeFlatness(graph, params, { rule: 'v0.4.4' }), sym: analyzeSymmetry(graph),
     baseWarn: new Set(r.diagnostics.filter((d) => d.severity === 'warning').map(diagKey)),
   };
 }
@@ -362,7 +362,7 @@ function evaluate(c: Ctx, g: number, d: Draft, before: RoundFlatness): Evaluated
     break;
   }
   if (!graph || !graph.rounds[g]) return null;
-  const res = analyzeFlatness(graph, c.params).rounds[g];
+  const res = analyzeFlatness(graph, c.params, { rule: 'v0.4.4' }).rounds[g];
   if (!res || res.class === 'n/a') return null;
   const dev = (r: RoundFlatness) => Math.abs(r.e);
   const rank = rankOf(res);
@@ -593,7 +593,7 @@ export function suggestCounts(input: CountInput): CountSuggestion {
 export function suggestCountsForRound(graph: Graph, round: number, params: ParamSet, opts: { stitch?: BaseType; order?: number; flatness?: FlatnessReport; symmetry?: SymmetryReport } = {}): CountSuggestion | null {
   const R = graph.rounds[round];
   if (!R || R.kind !== 'round') return null;
-  const flat = opts.flatness ?? analyzeFlatness(graph, params);
+  const flat = opts.flatness ?? analyzeFlatness(graph, params, { rule: 'v0.4.4' });
   const fr = flat.rounds[round];
   if (!fr || fr.class === 'n/a' || isCornered(fr)) return null; // the circle calculator does not apply at corners
   let stitch = opts.stitch;

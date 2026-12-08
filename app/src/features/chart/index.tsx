@@ -104,7 +104,7 @@ function ChartScreen({ id, pattern, title, fixedParams }: {
   const [query] = useSearchParams();
   const [aView, setAView] = useState<AssemblyView>(() => initialAssemblyView(query));
   useEffect(() => { setAView(initialAssemblyView(query)); }, [query]);
-  const flat = useMemo(() => analyzeFlatness(pattern.graph, params), [pattern.graph, params]);
+  const flat = useMemo(() => analyzeFlatness(pattern.graph, params, { rule: 'v0.4.4' }), [pattern.graph, params]);
   const terms = useSettings((s) => s.terms);
   const setSettings = useSettings((s) => s.set);
   const [stored, setPrefs] = usePersistentState<Prefs>('chart:prefs', DEFAULT_PREFS);

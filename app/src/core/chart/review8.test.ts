@@ -8,7 +8,8 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { paramsFor } from '../params';
+import { paramSetById, paramsFor } from '../params';
+import { PRESETS, generateDoily } from '../generate';
 import { compilePattern } from '../notation';
 import { glyph, layoutChart, scFeet } from './index';
 import type { ChartLayout, ChartNode, Pt } from './types';
@@ -102,5 +103,54 @@ describe('a stem standing on a single crochet starts at its cross', () => {
     for (const n of L.nodes.filter((v) => v.round === 1 && v.kind === 'stitch')) expect(feet(n.legs[0])).toBeUndefined();
     // round 4's tr stand in chain spaces
     for (const n of L.nodes.filter((v) => v.round === 3 && v.kind === 'stitch')) expect(feet(n.legs[0])).toBeUndefined();
+  });
+});
+
+/** Distinct leg anchor points of a round's stitches worked into one chain space, per space. */
+const anchorsPerLoop = (L: ChartLayout, round: number): number[] => {
+  const by = new Map<number, Set<string>>();
+  // (consecutive stitches between two chains of the round below share a loop; group them by run)
+  let run = -1, prevId = -2;
+  for (const n of L.nodes) {
+    if (n.round !== round || n.kind !== 'stitch' || n.legs.length !== 1) continue;
+    if (n.id !== prevId + 1) run++;
+    prevId = n.id;
+    const k = `${n.legs[0].x.toFixed(3)},${n.legs[0].y.toFixed(3)}`;
+    (by.get(run) ?? by.set(run, new Set()).get(run)!).add(k);
+  }
+  return [...by.values()].map((v) => v.size);
+};
+
+describe('a round worked entirely over the loops below covers them (over-full rounds, option i-b)', () => {
+  it("Beeton's eight-scallop rosette: 9, 15 and 21 stitches each at its own place along their loop", () => {
+    const L = chartOf('data/corpus/vintage-beeton-doyley-rosette-8.cro');
+    // rounds 6, 9, 12 (indices 5, 8, 11): "*9 / 15 / 21 dc in next ch-5 / 11 / 17 sp* x8" (UK dc)
+    for (const [k, m] of [[5, 9], [8, 15], [11, 21]] as const) {
+      const st = L.nodes.filter((n) => n.round === k && n.kind === 'stitch');
+      expect(st.length).toBe(8 * m);
+      const pts = new Set(st.map((n) => `${n.legs[0].x.toFixed(3)},${n.legs[0].y.toFixed(3)}`));
+      // (fanned, the round had 8 anchor points; seated, every stitch has its own)
+      expect(pts.size).toBe(8 * m);
+    }
+  });
+
+  it("Beeton's six-scallop rosette: round 2's 11 dc in each ch-7 sit along the loop", () => {
+    const L = chartOf('data/corpus/vintage-beeton-doyley-rosette-6.cro');
+    const st = L.nodes.filter((n) => n.round === 1 && n.kind === 'stitch');
+    expect(st.length).toBe(66);
+    expect(new Set(st.map((n) => `${n.legs[0].x.toFixed(3)},${n.legs[0].y.toFixed(3)}`)).size).toBe(66);
+  });
+
+  it('a round with chains of its own keeps its shells as fans (the shell-fan preset)', () => {
+    const T = paramSetById('thread-10_1.5mm')!;
+    const p = generateDoily(PRESETS.find((q) => q.id === 'shell-fan')!.spec, T).pattern!;
+    const L = layoutChart(p.graph, T);
+    let fans = 0;
+    for (const R of L.rounds) for (const c of anchorsPerLoop(L, R.index)) if (c === 1) fans++;
+    expect(fans).toBeGreaterThan(20);
+    // and some fan of 5+ stitches drawn from one point survives
+    const byPt = new Map<string, number>();
+    for (const n of L.nodes) if (n.kind === 'stitch' && n.legs.length === 1) { const k = `${n.round}:${n.legs[0].x.toFixed(3)},${n.legs[0].y.toFixed(3)}`; byPt.set(k, (byPt.get(k) ?? 0) + 1); }
+    expect(Math.max(...byPt.values())).toBeGreaterThanOrEqual(5);
   });
 });
