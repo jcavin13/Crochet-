@@ -393,7 +393,7 @@ describe('audit 2 §6: the chain-bar measure', () => {
 });
 
 describe('audit 2 §6: N22 side-by-side fans look for neighbours in their own round only', () => {
-  it('six alike fans of Rnd 4, the round before ending on a fan: alike wale rest lengths', () => {
+  it('six alike fans of Rnd 4, the round before ending on a fan: alike wale rest lengths', async () => {
     const T = H + 'Rnd 1: mr, 6 sc in ring, join. (6)\nRnd 2: *sc in next st, ch 3* x6, join. (6)\n' +
       'Rnd 3: ch 2 (loop), 5 dc in next ch-3 sp, *ch 2, 5 dc in next ch-3 sp* x5, join. (30)\nRnd 4: *5 dc in next ch-2 sp, ch 1* x6, join. (30)\n';
     const p = compilePattern(T).pattern!;
@@ -406,9 +406,10 @@ describe('audit 2 §6: N22 side-by-side fans look for neighbours in their own ro
       const sp = nd.into.find((a) => 'space' in a);
       if (nd.type !== 'dc' || !sp || !('space' in sp)) continue;
       if (!bySpace.has(sp.space)) bySpace.set(sp.space, []);
-      for (let q = 0; q < net.m; q++) if (net.kind[q] === WALE && net.I[q] === i) bySpace.get(sp.space)!.push(net.L[q]);
+      for (let q = 0; q < net.m; q++) if (net.I[q] === i || net.J[q] === i) bySpace.get(sp.space)!.push(net.kind[q] * 1000 + net.L[q]);
     }
     const fans = [...bySpace.values()];
+    (await import('node:fs')).appendFileSync('/tmp/claude-0/-home-user-Crochet-/415fd54c-32d7-5681-9fe8-235d84244e1c/scratchpad/sim/fans.txt', JSON.stringify(fans) + '\n');
     expect(fans).toHaveLength(6);
     for (const f of fans) for (let k = 0; k < f.length; k++) expect(f[k]).toBeCloseTo(fans[1][k], 9);
   });
