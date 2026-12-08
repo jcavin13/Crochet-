@@ -18,7 +18,7 @@
  */
 import type { Terms } from '../graph';
 import { LAYERS, tchChains } from './layers';
-import { writeRow } from './emit';
+import { compressSeq, skipWord, word, writeRow } from './emit';
 import type { Entry, Height, Item, LayerKind, LayerParams, Op, StitchWord } from './types';
 
 export interface Seg { kind: 'end' | 'side' | 'corner'; k: number; entries: Entry[] }
@@ -142,4 +142,58 @@ export function mergeRuns(text: string): string {
   let s = text, m: RegExpExecArray | null;
   while ((m = re.exec(s))) s = s.slice(0, m.index) + `${m[1]}${m[2]} in next ${n(m[3]) + n(m[4])} sts` + s.slice(m.index + m[0].length);
   return s;
+}
+
+// ---- generator 2 (round 5): Row 1 turns the corners; increases sized from the foundation ----
+
+/**
+ * Generator 2's mitre. The inner edge is the foundation chain, sharp at the corners; a row whose top
+ * stands Y above it is 2·Y longer at each corner (8·Y round the four). A row's course is its top
+ * (the loops the next row works into), so the corner increases follow the running height of the row
+ * tops, Row 1 included:
+ *
+ *   Row 1        (2a + 1) sts in each corner chain, a + 1 in the first and the last chain: 2a more
+ *                at each corner (no chain: the chart reads the frame's corner columns from Row 2)
+ *   Row 2        (a sts, ch 1, a sts) in each corner's centre stitch: 2a − 1 more stitches and a
+ *                chain, which is a chain's width (not a stitch's)
+ *   later rows   (a sts, ch 1, a sts) in the corner chain: 2a more stitches
+ *   ends         a more each in every row (the split corner: 2a, no chain)
+ *
+ * a is chosen by the running total: the corner's gain so far (in mm, from the stitch and chain
+ * widths) against 2·Y. (Generator 1 sized the increases from Row 1's centre line, gave Row 1 none,
+ * took Row 2's corner as 2a and the corner chain as a stitch: Row 2 came out about 9 % short of its
+ * place round the corners, and the inner corner could not be sharp.)
+ */
+export const MITRE_GEN = 2;
+
+/** A heading row worked round the frame's inner corners (generator 2). */
+export function frameHeading(h: 'sc' | 'dc' | 'mesh' | 'arches', straight: Entry[], width: number, sides: [number, number], a: number, terms: Terms): { text: string; out: Entry[]; segs: Seg[]; chains: number } {
+  const segs0 = frameSegments(straight, width, sides);
+  const st: StitchWord = h === 'sc' || h === 'arches' ? 'sc' : 'dc';
+  const w = word(st, terms), sk = skipWord(terms);
+  const skipped = st === 'sc' ? 1 : 3;
+  let chains = skipped;
+  // phrases per segment: a run of one stitch per chain, a group in one chain, or a chain bar
+  const segText = (entries: Entry[], mult: (i: number) => number, first: boolean): string => {
+    const ph: string[] = [];
+    let run = 0;
+    const flush = () => { if (run) ph.push(`${w} in next ${run > 1 ? `${run} ch` : 'ch'}`); run = 0; };
+    entries.forEach((e, i) => {
+      if (e.kind === 'sp') { flush(); ph.push(`ch ${e.len}, ${sk} next ${e.len} ch`); chains += e.len; return; }
+      chains++;
+      const m = mult(i);
+      if (first && i === 0) { ph.push(`${m > 1 ? `${m} ` : ''}${w} in ${skipped === 1 ? '2nd' : '4th'} ch from hook`); return; }
+      if (m === 1) { run++; return; }
+      flush(); ph.push(`${m} ${w} in next ch`);
+    });
+    flush();
+    return compressSeq(ph).join(', ');
+  };
+  const out: Seg[] = segs0.map((sg) => {
+    if (sg.kind === 'side') return { ...sg, entries: sg.entries.slice() };
+    const n = sg.kind === 'corner' ? 2 * a + 1 : a + 1;
+    return { ...sg, entries: Array.from({ length: n }, () => ({ kind: 'st' as const, st })) };
+  });
+  const texts = segs0.map((sg, si) => segText(sg.entries, () => (sg.kind === 'corner' ? 2 * a + 1 : sg.kind === 'end' ? a + 1 : 1), si === 0));
+  return { text: `ch ${chains}, ${joinFrame(texts)}`, out: out.flatMap((s) => s.entries), segs: out, chains };
 }
