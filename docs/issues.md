@@ -8,7 +8,7 @@ made) and `docs/roadmap.md` (planned phases).
 
 | # | Decision | Why it is yours | Where to read more |
 |---|---|---|---|
-| D1 | **Licence for the code.** There is no LICENSE file; the repository is public. Until one is added, others can read the code but not legally reuse it. | Choosing a licence is the owner's call. | `docs/decisions.md` 21 |
+| D1 | **Licence for the code.** There is no LICENSE file; the repository is public. Until one is added, others can read the code but not legally reuse it. | Choosing a licence is the owner's call. **To do:** options are written up in `docs/licence_options.md`. | `docs/decisions.md` 21 |
 
 ## Known issues
 
