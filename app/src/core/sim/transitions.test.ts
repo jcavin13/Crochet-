@@ -51,8 +51,8 @@ describe('verdict transitions (audit 2 §2.4)', () => {
     expect(r[2]).toBe(0);
     monotone(r, -1);
     // what the bars cannot judge is said: a "blocks flat" with its chains pulled past their nominal length names them
-    bs.forEach((b) => { if ((b.rounds.find((x) => x.round === 1)?.barStretch ?? 0) > simConfig.blocking.t1) expect(named(b, 1, 'chain stretch'), b.message).toBe(true); });
-    expect(named(bs[1], 1, 'chain stretch'), bs[1].message).toBe(true);
+    bs.forEach((b) => { if ((b.rounds.find((x) => x.round === 1)?.barStretch ?? 0) > simConfig.blocking.t1) expect(named(b, 1, 'taut chains'), b.message).toBe(true); });
+    expect(named(bs[1], 1, 'taut chains'), bs[1].message).toBe(true);
   }, 600_000);
 
   it('over-long chain loops, sc with ch K between on 6 sc: the measure cannot see excess chain, and says so', () => {

@@ -64,3 +64,42 @@ def test_crowded_rings_do_not_block_flat():
     assert crowd["verdict"] != "blocks flat"
     fit = block_flat(_ring_graph("ring_fit"))
     assert fit["verdict"] == "blocks flat"
+
+
+# ---- audit 2 section 6 -------------------------------------------------------------------------
+
+def test_solve_pinned_with_nothing_free_does_not_crash():
+    # scipy returns success False and an empty jac for a 0-dof problem; np.max of [] raised
+    import numpy as np
+    from crolab.blocking import solve_pinned
+    net = _ring_graph("ring_fit")
+    N = net.n_particles
+    X0 = np.random.default_rng(0).normal(size=(N, 2))
+    inc = np.ones(N, dtype=bool)
+    out, E, ok, nit = solve_pinned(net, X0, inc, np.ones(N, dtype=bool), 1e-5)
+    assert ok and nit == 0 and np.allclose(out, X0)
+
+
+def test_small_grad_of_an_empty_gradient():
+    from types import SimpleNamespace
+    import numpy as np
+    from crolab.sim import _small_grad
+    assert _small_grad(SimpleNamespace(jac=np.zeros(0)), 1e-5)
+
+
+def test_bar_strain_reads_crowding_even_when_taut():
+    # (audit 2 section 6 a) a taut chain no longer hides end stitches pushed onto each other
+    import numpy as np
+    from crolab.blocking import _rest_next, bar_strain, chain_bars
+    from crolab.network import build_network
+    net = build_network(fixture_pattern("chain_space_motif")[0])
+    Y = np.zeros((net.n_particles, 2))
+    inc = np.ones(net.n_particles, dtype=bool)
+    bars = chain_bars(net, inc)
+    rn = _rest_next(net)
+    a, b, rest = next(x for lst in bars.values() for x in lst if x[1] - x[0] > 2)
+    # ends on one spot, the chain pulled out sideways past its rest lengths
+    for i in range(a + 1, b):
+        Y[i] = [3.0 * min(i - a, b - i) * rest, 0.0]
+    x = bar_strain(net, Y, a, b, rest, rn)
+    assert x["taut"] and x["crowd"] < -0.9 * x["need"]

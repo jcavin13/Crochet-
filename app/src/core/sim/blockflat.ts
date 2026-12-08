@@ -38,6 +38,8 @@ export interface RoundStrain {
   bars: number | null;
   /** the most a taut bar's chain is pulled past its nominal length (null: no taut bar) — reported, not judged */
   barStretch: number | null;
+  /** the most a taut bar's ends are drawn into each other, as a share of what they need (≤ 0; null: no taut bar) — reported, not judged */
+  barTautCrowd: number | null;
   /** how many of its bars are slack chains longer than a half circle over their span (their excess is not judged) */
   longBars: number;
   /** of its stitches' wales */
@@ -49,7 +51,7 @@ export interface RoundStrain {
 }
 
 /** (audit 2026-12-08) a round the verdict could not judge, and why. */
-export interface NotJudged { round: number; why: 'ring' | 'loops' | 'unmeasured' | 'chain stretch' | 'loop length' }
+export interface NotJudged { round: number; why: 'ring' | 'loops' | 'unmeasured' | 'taut chains' | 'loop length' }
 
 /**
  * One blocked solve. `converged`: the optimiser met gtol, or stopped with its largest gradient
@@ -444,15 +446,19 @@ export interface BarReading {
 }
 
 /**
- * What a chain bar a…b says at Y (audit 2026-12-08; reworked after audit 2 §6). What it can judge:
- * whether the two stitches it joins are pushed into each other — their tops cannot overlap, so they
- * need (w_a + w_b)/2 between them, and a single chain, a spacer with no room to bow, needs its whole
- * rest length — whether the chain is slack or taut (a taut chain pulled out sideways by a later round
- * can still let its ends meet). What it cannot judge, and says so: (1) a taut chain pulled past its
- * nominal length (`stretch`) — chain rest lengths are nominal (the network's chains are not measured
- * yarn), and reading them as fabric stretch called flat designer pieces cups; (2) a slack chain longer
- * than a half circle over its span (`long`) — the plane has no contact and no bending, so a designed
- * arch and excess chain look the same. The verdict names rounds with either (`NotJudged`).
+ * What a chain bar a…b says at Y (audit 2026-12-08; reworked after audit 2 §6). Its reading, every
+ * time: `crowd` = min(0, chord − need), the two stitches it joins pushed into each other — their tops
+ * cannot overlap, so they need (w_a + w_b)/2 between them; a single chain, a spacer with no room to
+ * bow, needs its whole rest length — and, when a link is longer than its rest (`taut`), `stretch` =
+ * path / rest − 1. What the verdict judges: the crowding of a *slack* bar — yarn to spare between
+ * two stitches pressed together is a round too full. What it cannot judge, and names (`NotJudged`):
+ * (1) a *taut* bar — a chain pulled by the pins or by a later round worked into it; how far it is
+ * pulled past its nominal length cannot be read as fabric stretch (chain rest lengths are nominal:
+ * reading them so called flat designer pieces cups), and how close it draws its two stitches together
+ * cannot be read as fullness (the network has no contact to hold them apart: a leaf's chain running
+ * out and back draws them onto each other in a piece made flat, the White mat's leaves); (2) a slack
+ * chain of two or more longer than a half circle over its span (`long`) — with no contact and no
+ * bending a designed arch and excess chain look the same.
  */
 export function barStrain(net: Network, Y: ArrayLike<number>, a: number, b: number, rest: number, stride = 2): BarReading {
   let taut = false, path = 0;
@@ -483,7 +489,7 @@ function restOf(net: Network, i: number): number {
 }
 
 /** Per round strains of positions Y ([2N] in-plane), crolab.blocking.round_strains. */
-export type RoundReading = { course: number | null; bars: number | null; barStretch: number | null; longBars: number; wale: number | null; loops: number | null };
+export type RoundReading = { course: number | null; bars: number | null; barStretch: number | null; barTautCrowd: number | null; longBars: number; wale: number | null; loops: number | null };
 export function roundStrains(net: Network, Y: ArrayLike<number>, inc: Uint8Array, stride = 2, bars?: Map<number, ChainBar[]>): Map<number, RoundReading> {
   const g = net.graph, n = net.nNodes;
   const trav = travelNodes(g);
@@ -515,14 +521,16 @@ export function roundStrains(net: Network, Y: ArrayLike<number>, inc: Uint8Array
   const out = new Map<number, RoundReading>();
   for (const r of [...new Set([...acc.keys(), ...bs.keys()])].sort((x, y) => x - y)) {
     const e = acc.get(r) ?? [0, 0, 0, 0, 0, 0];
-    let bd = 0, bl = 0, bst: number | null = null, nl = 0;
+    let bd = 0, bl = 0, bst: number | null = null, btc: number | null = null, nl = 0;
     for (const { a, b, rest } of bs.get(r) ?? []) {
       const x = barStrain(net, Y, a, b, rest, stride);
-      bd += x.crowd; bl += x.need;
-      if (x.taut) bst = Math.max(bst ?? 0, x.stretch);
+      // judged: a slack bar's crowding; a taut bar counts as not compressed, its readings reported
+      if (!x.taut) bd += x.crowd;
+      bl += x.need;
+      if (x.taut) { bst = Math.max(bst ?? 0, x.stretch); btc = Math.min(btc ?? 0, x.crowd / x.need); }
       if (x.long) nl++;
     }
-    out.set(r, { course: e[1] > 0 ? e[0] / e[1] - 1 : null, bars: bl > 0 ? bd / bl : null, barStretch: bst, longBars: nl, wale: e[3] > 0 ? e[2] / e[3] - 1 : null, loops: e[5] > 0 ? e[4] / e[5] - 1 : null });
+    out.set(r, { course: e[1] > 0 ? e[0] / e[1] - 1 : null, bars: bl > 0 ? bd / bl : null, barStretch: bst, barTautCrowd: btc, longBars: nl, wale: e[3] > 0 ? e[2] / e[3] - 1 : null, loops: e[5] > 0 ? e[4] / e[5] - 1 : null });
   }
   return out;
 }
@@ -1042,15 +1050,15 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
         anyJudged = true;
         if (loopsR.has(r) && v.bars === null) notJudged.push({ round: r, why: 'loops' });
         // partly judged (audit 2 §6): what the chain bars cannot say
-        if ((v.barStretch ?? 0) > bc.t1) notJudged.push({ round: r, why: 'chain stretch' });
+        if ((v.barStretch ?? 0) > bc.t1 || -(v.barTautCrowd ?? 0) > tol) notJudged.push({ round: r, why: 'taut chains' });
         if (v.longBars > 0) notJudged.push({ round: r, why: 'loop length' });
       }
     });
     if (notJudged.length) {
       const why = {
         ring: 'worked into a ring, its stitches slide on it', loops: 'fans on chain loops with no chain between them, judged for stretch only', unmeasured: 'nothing to measure its course by',
-        'chain stretch': 'its chains are pulled past their nominal length — chain lengths are nominal, so that stretch is not judged',
-        'loop length': 'chain loops longer than a half circle over their span — the plane cannot tell a designed arch from excess chain, so their length is not judged',
+        'taut chains': 'its chains are pulled taut: their stretch, and how close they draw its stitches, are not judged — nominal chain lengths, no contact',
+        'loop length': 'chain loops longer than a half circle over their span: their length is not judged — the plane cannot tell a designed arch from excess chain',
       };
       const list = `Not judged: ${notJudged.map((x) => `${lab(x.round)} (${why[x.why]})`).join('; ')}.`;
       if (!anyJudged) { verdict = 'not judged'; reason = ''; needed = 0; needRound = -1; message = `${list} No round of this piece can be judged blocked.`; }

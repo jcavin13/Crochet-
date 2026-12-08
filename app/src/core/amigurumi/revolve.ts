@@ -385,7 +385,7 @@ export function revolve(opts: RevolveOptions): RevolveResult {
     prev = n;
   }
   // closed end: keep decreasing (beyond the profile) until it can be drawn closed
-  /** Set when the closing gather is left larger than endMax (only for endMax < 2): its size in stitches. */
+  /** Set when the closing gather is left larger than endMax (only for endMax < 1: the closing rounds can always halve down to one stitch): its size in stitches. */
   let openEnd: number | null = null;
   if (closedEnd) {
     let extra = 0;

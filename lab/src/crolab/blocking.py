@@ -657,11 +657,11 @@ def chain_bars(net, inc: np.ndarray) -> dict[int, list[tuple[int, int, float]]]:
 
 def bar_strain(net, Y: np.ndarray, a: int, b: int, rest: float, rest_next: dict[int, float]) -> dict:
     """What a chain bar a..b says at Y (blockflat.ts barStrain; reworked after audit 2 section 6).
-    Judged: whether its two stitches are pushed into each other -- their tops need (w_a + w_b)/2, a
-    single chain (a spacer) its whole rest length -- slack or taut. Not judged, reported: a taut chain
-    pulled past its nominal length ("stretch"; chain rest lengths are nominal) and a slack chain of two
-    or more longer than a half circle over its span ("long"; the plane cannot tell an arch from excess
-    chain). Returns {crowd, need, stretch, taut, long}."""
+    Read every time: crowd = min(0, chord - need), its two stitches pushed into each other (their tops
+    need (w_a + w_b)/2; a single chain, a spacer, its whole rest length), and when taut, stretch =
+    path / rest - 1. Judged: a slack bar's crowding. Named, not judged: a taut bar (nominal chain
+    lengths, no contact) and a slack chain of two or more longer than a half circle over its span.
+    Returns {crowd, need, stretch, taut, long}."""
     taut, path = False, 0.0
     for i in range(a, b):
         d = math.hypot(Y[i + 1, 0] - Y[i, 0], Y[i + 1, 1] - Y[i, 1])
@@ -738,17 +738,20 @@ def round_strains(net, Y: np.ndarray, inc: np.ndarray, bars: dict | None = None)
     for r in sorted(set(acc) | set(bs)):
         e = acc.get(r, [0.0] * 6)
         bd = bl = 0.0
-        bst, nl = None, 0
+        bst, btc, nl = None, None, 0
         for a, b, L in bs.get(r, []):
             x = bar_strain(net, Y, a, b, L, rn)
-            bd += x["crowd"]
+            # judged: a slack bar's crowding; a taut bar counts as not compressed, its readings reported
+            if not x["taut"]:
+                bd += x["crowd"]
             bl += x["need"]
             if x["taut"]:
                 bst = max(bst or 0.0, x["stretch"])
+                btc = min(btc or 0.0, x["crowd"] / x["need"])
             if x["long"]:
                 nl += 1
         out[r] = {"course": e[0] / e[1] - 1 if e[1] > 0 else None,
-                  "bars": bd / bl if bl > 0 else None, "bar_stretch": bst, "long_bars": nl,
+                  "bars": bd / bl if bl > 0 else None, "bar_stretch": bst, "bar_taut_crowd": btc, "long_bars": nl,
                   "wale": e[2] / e[3] - 1 if e[3] > 0 else None,
                   "loops": e[4] / e[5] - 1 if e[5] > 0 else None}
     return out
@@ -1093,16 +1096,17 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
             if r in loops_r and v.get("bars") is None:
                 not_judged.append((r, "loops"))
             # partly judged (audit 2 section 6): what the chain bars cannot say
-            if (v.get("bar_stretch") or 0.0) > bc["t1"]:
-                not_judged.append((r, "chain stretch"))
+            if (v.get("bar_stretch") or 0.0) > bc["t1"] or -(v.get("bar_taut_crowd") or 0.0) > tol:
+                not_judged.append((r, "taut chains"))
             if v.get("long_bars", 0) > 0:
                 not_judged.append((r, "loop length"))
     why = {"ring": "worked into a ring, its stitches slide on it",
            "loops": "fans on chain loops with no chain between them, judged for stretch only",
            "unmeasured": "nothing to measure its course by",
-           "chain stretch": "its chains are pulled past their nominal length — chain lengths are nominal, so that stretch is not judged",
-           "loop length": ("chain loops longer than a half circle over their span — the plane cannot tell a designed "
-                           "arch from excess chain, so their length is not judged")}
+           "taut chains": ("its chains are pulled taut: their stretch, and how close they draw its stitches, are not judged "
+                           "— nominal chain lengths, no contact"),
+           "loop length": ("chain loops longer than a half circle over their span: their length is not judged — the plane "
+                           "cannot tell a designed arch from excess chain")}
     if not_judged:
         lst = "Not judged: " + "; ".join(f"{lab(r)} ({why[w]})" for r, w in not_judged) + "."
         if not any_judged:

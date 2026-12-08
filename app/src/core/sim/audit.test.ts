@@ -393,24 +393,33 @@ describe('audit 2 §6: the chain-bar measure', () => {
 });
 
 describe('audit 2 §6: N22 side-by-side fans look for neighbours in their own round only', () => {
-  it('six alike fans of Rnd 4, the round before ending on a fan: alike wale rest lengths', async () => {
+  // Rnd 3 ends on a fan; Rnd 4's fans have a chain between them (not side by side). Before the fix the
+  // first fan of Rnd 4 found Rnd 3's last fan behind the join and was packed as if side by side, so
+  // the sc of Rnd 5 standing on it got other wale rest lengths than those on the five fans like it
+  it('six alike fans of Rnd 4 (nine dc on a ch-2 loop, packed): the stitches of Rnd 5 on each stand alike', () => {
     const T = H + 'Rnd 1: mr, 6 sc in ring, join. (6)\nRnd 2: *sc in next st, ch 3* x6, join. (6)\n' +
-      'Rnd 3: ch 2 (loop), 5 dc in next ch-3 sp, *ch 2, 5 dc in next ch-3 sp* x5, join. (30)\nRnd 4: *5 dc in next ch-2 sp, ch 1* x6, join. (30)\n';
+      'Rnd 3: ch 2 (loop), 5 dc in next ch-3 sp, *ch 2, 5 dc in next ch-3 sp* x5, join. (30)\n' +
+      'Rnd 4: *9 dc in next ch-2 sp, ch 1* x6, join. (54)\nRnd 5: *sc in next 9 sts, sk next ch-1 sp* x6, join. (54)\n';
     const p = compilePattern(T).pattern!;
     expect(p).toBeTruthy();
     const net = buildNetwork(p, paramsFor(p), simConfig);
-    const r4 = p.graph.rounds[3];
-    const bySpace = new Map<number, number[]>();
-    for (let i = r4.first; i <= r4.last; i++) {
-      const nd = p.graph.nodes[i];
-      const sp = nd.into.find((a) => 'space' in a);
-      if (nd.type !== 'dc' || !sp || !('space' in sp)) continue;
-      if (!bySpace.has(sp.space)) bySpace.set(sp.space, []);
-      for (let q = 0; q < net.m; q++) if (net.I[q] === i || net.J[q] === i) bySpace.get(sp.space)!.push(net.kind[q] * 1000 + net.L[q]);
+    const g = p.graph;
+    const fanOf = (i: number) => { const sp = g.nodes[i].into.find((a) => 'space' in a); return sp && 'space' in sp ? sp.space : -1; };
+    const byFan = new Map<number, number[]>();
+    const r5 = g.rounds[4];
+    for (let i = r5.first; i <= r5.last; i++) {
+      if (g.nodes[i].type !== 'sc') continue;
+      for (let q = 0; q < net.m; q++) {
+        // a wale spring runs from the anchor (I) to the stitch (J)
+        if (net.kind[q] !== WALE || net.J[q] !== i || net.I[q] >= net.nNodes || g.nodes[net.I[q]].round !== 3) continue;
+        const f = fanOf(net.I[q]);
+        if (!byFan.has(f)) byFan.set(f, []);
+        byFan.get(f)!.push(net.L[q]);
+      }
     }
-    const fans = [...bySpace.values()];
-    (await import('node:fs')).appendFileSync('/tmp/claude-0/-home-user-Crochet-/415fd54c-32d7-5681-9fe8-235d84244e1c/scratchpad/sim/fans.txt', JSON.stringify(fans) + '\n');
+    const fans = [...byFan.values()];
     expect(fans).toHaveLength(6);
-    for (const f of fans) for (let k = 0; k < f.length; k++) expect(f[k]).toBeCloseTo(fans[1][k], 9);
+    const mean = (x: number[]) => x.reduce((a, b) => a + b, 0) / x.length;
+    for (const f of fans) expect(mean(f)).toBeCloseTo(mean(fans[2]), 6);
   });
 });

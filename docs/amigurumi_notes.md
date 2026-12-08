@@ -79,7 +79,9 @@ Limits found (not bugs, stated in tests and UI):
   round can have fewer than 4". There are three exceptions. A caller of `revolve` may ask for a
   magic ring of 3 (`startCount`, clamped to at least 3). An open start's chain ring may be 3. The
   closing rounds after the drawing decrease to `endMax` (8) or fewer, so they can end at 3 to 7,
-  and a dc piece with repeats of 12 closes 12 → 6.)*
+  and a dc piece with repeats of 12 closes 12 → 6. And since the second audit, a part of the
+  piece narrower than 3/4 of a symmetric repeat leaves the repeats and gets the count it would
+  have without them, at least 4: §10.)*
 
 ## 2. Tips
 
@@ -233,8 +235,11 @@ node. The chart draws the FLO / BLO arcs. The spring simulation and the flatness
   automatic fold without folding anything.)*
 - **Attachment ridges.** A round marked as a ridge is worked in back loops only (or front loops
   only). The pattern gets a `# Ridge:` line that says how many loops of the round below stay free
-  and for what, and a closing note on where to join the attached part. The attached part (skirt,
-  brim, hair) is **not generated**. Only the ridge and the notes are written.
+  and for what, and a closing note on where to join the attached part. *(Corrected 2026-12-08:
+  this said the attached part "is not generated". Since the skirts of §8, a ridge that carries a
+  part (skirt or brim) has that part generated as its own piece, worked into the free loops. A
+  ridge without a part, or one for hair or anything else, still gets only the ridge and the
+  notes.)*
 - **Texture bands.** A span of rounds in one loop. The rounds keep their counts and the shape is
   unchanged. The schedule lists the band under its section.
 - **Per round or per section, by thumb.** The "Front & back loops" card has big − / + steppers
@@ -376,8 +381,10 @@ flatness checker still calls those rounds flat.
   measured gauges from 2 to 20 per 5 cm, repeats, loop rounds, skirts, loop heights and corner
   angles. None throws, and every step is at most doubling and at most halving.
 - **The unclosed end** is now closed. dc with repeats of 12 used to stop at 12; it now goes 12 → 6.
-  If an opening ever stays larger than asked (only when a caller asks for `endMax` 0), the closing
-  line gives its size in stitches and cm.
+  If an opening ever stays larger than asked, the closing line gives its size in stitches and cm.
+  *(Corrected by the second audit: that happens only when a caller asks for `endMax` below 1, 0
+  or 0.5 say. The closing rounds can always halve down to a single stitch, so with `endMax` ≥ 1 the
+  end always closes. It used to say "only for `endMax` 0", and the code comment said "< 2".)*
 - **Hat finish.** It used to say "sc, hdc, then sl st", which steps back up. It now says "hdc, sc,
   then sl st" for hdc and dc hats, and "a sl st" for sc hats.
 - **Equal-height stepping** (`stepping: 'height'`, a comparison option not used by the UI) now
@@ -425,3 +432,113 @@ wrong before.
    reason. The other 275, and the remaining 784 of the 864, are pinned to the old texts.
 
 `stepping: 'height'` output also changed. It is not a default and not used by the UI.
+
+## 10. Second independent audit (2026-12-08)
+
+The second audit (`docs/audit/2026-12-08-independent-audit-2.md`, §7 problem 3, §7.2 and §2
+problem 3) checked the fixes of §9. Its items, each with a test written first that failed on the
+code before the fix (`core/amigurumi/audit2.test.ts`):
+
+- **Doubling and halving caps.** In the count loop, the halving cap was a second `if`, not
+  `else if`. With repeats of 12 and a ring of 3, the doubling cap asked for 0 (the multiple of 12
+  below 6), and the halving cap then said "capped at halving" on a round that doubled 3 → 6. The
+  counts were right (legalise() held them at doubling); the warning was wrong. Fixed: one or the
+  other, and a doubling round that has no multiple of R below it asks for R, so legalise() caps
+  it at doubling and says it leaves the repeats.
+- **Narrow parts ballooned by repeats.** `snap()` rounded every width to a multiple of the
+  repeat, at least R, and the floor of a round was R. A tube 6 dc around with repeats of 12 was
+  worked at 12, and a 5-dc neck became 12. A width under 3/4 of a repeat now gets the count it
+  would have without repeats (at least 4), and a warning says those rounds leave the repeats.
+  Why 3/4: rounding to the nearest multiple of R is off by at most a factor 4/3 anywhere else
+  (at 1.5 R, one or two repeats); below 0.75 R the multiple R would be off by more. This applies
+  once the piece has been wider than R, or from an open start. Right after a magic ring of R (a
+  cone's tip) the rounds stay at R as before, so all 864 pinned preset patterns are unchanged.
+- **Loop rounds placed on the outline drifted with `loopHeight`.** A mark at 75 % of the outline
+  was given its round number from the plain round spacing, before the taller loop rounds moved
+  every round above them. With a texture band of ×1.3 rounds, a ridge at 75 % landed at 87 %, and
+  at ×1.6 it fell off the end. The marks are now anchored again on the rounds as placed, until
+  they stay put (a few passes). Round-number marks and `loopHeight` 1 are unaffected.
+- **The realised drawing** (§9 and `realiseCounts`):
+  - *The noise threshold was half the size of the noise.* Rounding of one stitch (+1, +2, +1 …)
+    changes the slope by one stitch every band, so its change of curvature (the second difference
+    the fit penalises) is two stitches, not one. The Huber threshold is now two stitches. Ordinary
+    rounding is smoothed at full weight; a real kink still keeps most of its shape.
+  - *The fit was unconstrained.* r ≥ 0 and |r_k − r_{k−1}| ≤ h_k are now constraints of the fit,
+    held by an active set, not clipped afterwards. A magic ring of 6 sc (6.2 mm) is wider than the
+    sc height (6.175 mm), so its first band is now exactly flat.
+  - *How it squares with `revolve()`.* `revolve()` places a closed end's rounds h' = L/G apart
+    (stretched by at most half a round over the piece) and keeps the last h' for the gather. The
+    drawing uses the true h for every band and a flat gather ρ_K across. Both are deliberate: the
+    counts are worked at the true gauge, so the stretch is a small placement error that the drawing
+    shows, not hides. For sc, the gather's width and the arc kept for it agree (6 sc: 6.2 mm
+    against h' ≈ 6.1 mm). For hdc and dc, whose rounds are taller than the gather is wide, the drawn
+    end sits up to h − ρ_K short of the pole. The unused `endDir` input was removed.
+
+  Six shapes again, worsted, heights in cm and distances in mm: original rule → first audit →
+  second audit. Counts and text are identical in all three.
+
+  | shape | stitch | drawn | height | | | furthest off | | |
+  |---|---|---|---|---|---|---|---|---|
+  | | | | original | 1st | 2nd | original | 1st | 2nd |
+  | sphere | sc | 6.2 | 6.2 | 6.4 | 6.4 | 0.8 | 3.0 | 3.0 |
+  | bead | sc | 2.4 | 2.6 | 2.6 | 2.4 | 2.0 | 2.7 | 1.2 |
+  | mushroom | sc | 4.0 | 4.1 | 4.3 | 4.2 | 2.3 | 3.3 | 2.5 |
+  | cone | hdc | 10.0 | 9.6 | 9.7 | 9.7 | 1.9 | 1.8 | 1.8 |
+  | bowl | hdc | 5.0 | 5.5 | 5.6 | 5.6 | 4.9 | 6.6 | 6.6 |
+  | 75° flare | sc | 1.6 | 1.0 | 1.3 | 1.2 | 5.4 | 3.2 | 4.0 |
+
+  **The sphere did not move** (3.0 mm). Its error is not smoothing. Near each pole the counts
+  6 → 12 (wanted 6 → 11.5) ask the first bands to widen by nearly their full height, where the rise
+  √(h² − Δr²) is most sensitive: half a stitch of rounding there moves a band by about 1.6 mm in
+  height. Rigid bands cannot absorb that; real yarn stretches 1–4 % around and does. The bead and
+  the mushroom improved (2.7 → 1.2 mm, 3.3 → 2.5 mm). The 75° flare got a little worse
+  (3.2 → 4.0 mm): its +5/+6 rounding is now smoothed into the mean slope, which is slightly
+  flatter than drawn. The image is `docs/feedback/2026-12-08-amigurumi-realised.jpg`.
+- **Parts** (`parts.ts`):
+  - *Past 90° the drawing went to the wrong side.* A part that turns back (flare > 90°) was drawn
+    in the direction the user picked, not the direction its line goes. It now follows the line.
+  - *One round short, counts one round late.* Round k ≥ 2 was placed (k − 1)·h along the line
+    whatever the angle, so a skirt stopped one round before the end of its line. Round 1 is worked
+    into the free loops, one stitch in each, so it cannot widen: it is a collar whose tops are h
+    along the body's axis, which covers h·|cos a| of the line (all of it for a straight skirt,
+    none for a flat brim). Round k ≥ 2 now sits h·|cos a| + (k − 1)·h along the line, and there are
+    as many rounds as reach its end. A straight skirt keeps its counts; flared ones and brims get
+    one more round and counts that are no longer late. A flat brim is still drawn with its
+    vertical first round: that collar is real (no stitch of round 1 can increase), and the drawing
+    shows it.
+  - *Reverse sc edge.* It was drawn as another band a full round tall. It is a cord on the edge,
+    about half a round thick, and is now drawn so.
+  - *Piece names* were trimmed and then cut to 24 characters, which could leave a space before
+    the colon. Now cut, then trimmed.
+  - *Totals.* `totalStitches`, `yarnMm` (with two more 20 cm tails for each part's new yarn), `dims`
+    and `targetDims` now include the parts. The Shape tab's numbers include the skirt. The
+    calibration card's ±10 % height compares the body alone, since its band is the body's.
+- **The property test now compiles its output** (`audit2.test.ts`, 300 random designs over the
+  Shape tab's ranges, flares to 120°, invdec on some). Each pattern must compile with no warning
+  or error, its compiled counts must be the generator's, `validateGraph` must pass on the whole
+  graph, and for designs with parts each piece must be joined (`worksInto` naming the right body
+  round, no join stitch in the worked round) and its own `pieceGraph` must validate. Every preset
+  with a brim and a skirt in every stitch is compiled the same way.
+
+  One check is set aside, and it is outside this module: `pieceGraph` (core/project/pieces.ts)
+  keeps the stitches of a round worked into another piece but drops their anchors, which are in
+  the body, so `validateGraph` on the part's own view reports `G_ANCHOR_COUNT "sc 0 is not worked
+  into anything"` for each stitch of its first round. The spec's fixture
+  `spec/fixtures/extra/n10/skirt_free_loops.cro` gives the same 12 errors. The test allows exactly
+  those errors (on the view's first round, on stitches with no anchors left) and nothing else.
+
+**Patterns that changed.** Designs with default options and no loop rounds are unchanged: all 864
+pinned preset patterns, and all 1,443 random designs without repeats, parts or a loop height
+(loop rounds included), out of 3,000 random designs checked against the code before this round
+of fixes. The exceptions, each a case the second audit found
+wrong:
+
+1. Designs with symmetric repeats that have a part narrower than 3/4 of a repeat after being
+   wider (a neck, the rounds before a closing end), or an open start that narrow: those rounds
+   leave the repeats (about 6 % of random repeat designs; none of the presets).
+2. Designs with loop rounds placed on the outline and `loopHeight` ≠ 1: the marks land where they
+   were placed (about a third of such random designs).
+3. Every design with a skirt or brim: the part's rounds (one more round for a flared part or a
+   brim, and counts placed one round further on). The body's counts are unchanged.
+
+The realised drawing changed for every design (the fit), but no count or text depends on it.
