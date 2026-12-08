@@ -8,8 +8,13 @@ import { describe, expect, it } from 'vitest';
 import type { Graph, Pattern } from '../graph';
 import { EDGING_PRESETS, generateEdging } from '../edging';
 import { designMotif, presetById } from '../motif';
-import { paramSetById, paramsFile } from '../params';
-import { layoutChart } from './index';
+import { paramSetById, paramsFile, paramsFor, stitchParam } from '../params';
+import { blanketParams } from '../blanket';
+import { designMotif as designOne } from '../motif/design';
+import { presetById as motifPreset } from '../motif/presets';
+import { DEFAULT_SPEC, checkProject, planLayout, type LayoutSpec } from '../motif/layout';
+import { compilePattern } from '../notation';
+import { assemblyPoses, layoutChart } from './index';
 import type { ChartLayout } from './types';
 
 const T = paramSetById('thread-10_1.5mm')!;
@@ -154,4 +159,58 @@ describe('chart round 7', () => {
       }
     }
   });
+});
+
+describe('picot-joined circle packings (round 7 follow-up)', () => {
+  const W = blanketParams('worsted-4_5.0mm');
+  const mk = (id: string) => ({ ...designOne(motifPreset(id)!.spec, W), id });
+  const build = (tiling: 'circle-square' | 'circle-hex') => {
+    const [main, fill] = tiling === 'circle-hex' ? [mk('picot-circle-24'), mk('picot-filler-3')] : [mk('picot-circle-8'), mk('picot-filler-4')];
+    const spec: LayoutSpec = {
+      ...DEFAULT_SPEC, name: 'x', tiling, region: { kind: 'rect', cols: 3, rows: 3 }, options: { fillers: true, fillerJoins: 'picots' },
+      kinds: { C: { designs: [{ id: main.id, weight: 1, colorways: [] }], blocks: 'checkerboard' }, F: { designs: [{ id: fill.id, weight: 1, colorways: [] }], blocks: 'checkerboard' } },
+      join: { method: 'jayg', color: 'E' }, border: { enabled: false, rounds: [] },
+    };
+    const plan = planLayout(spec, [main, fill], W);
+    const c = checkProject(plan, { params: W, noFlatness: true });
+    const p = compilePattern(c.text).pattern!;
+    const params = paramsFor(p);
+    return { main, fill, text: c.text, L: layoutChart(p.graph, params), mm: stitchParam(params, 'sc').width };
+  };
+
+  for (const tiling of ['circle-hex', 'circle-square'] as const) {
+    it(`${tiling}: the chart turns the circles as \`place\` does (no piece off its direction)`, () => {
+      const { text, L } = build(tiling);
+      expect(L.project!.problems.filter((m) => /off the direction/.test(m))).toEqual([]);
+      // one rigid motion maps the places onto the drawn centres: it turns by (almost) nothing
+      const place = new Map<string, { x: number; y: number }>();
+      for (const m of text.slice(text.indexOf('assembly: place')).matchAll(/(Motif \d+) at (-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/g)) place.set(m[1], { x: +m[2], y: +m[3] });
+      const poses = assemblyPoses(L);
+      const pr = L.project!.pieces.filter((P) => poses.has(P.id) && place.has(P.name)).map((P) => ({ P: place.get(P.name)!, Q: poses.get(P.id)! }));
+      expect(pr.length).toBeGreaterThan(9);
+      const n = pr.length;
+      const pc = { x: pr.reduce((a, q) => a + q.P.x, 0) / n, y: pr.reduce((a, q) => a + q.P.y, 0) / n };
+      const qc = { x: pr.reduce((a, q) => a + q.Q.x, 0) / n, y: pr.reduce((a, q) => a + q.Q.y, 0) / n };
+      let sxx = 0, sxy = 0;
+      for (const { P, Q } of pr) {
+        const a = { x: P.x - pc.x, y: P.y - pc.y }, b = { x: Q.x - qc.x, y: Q.y - qc.y };
+        sxx += a.x * b.x + a.y * b.y; sxy += a.x * b.y - a.y * b.x;
+      }
+      expect(Math.abs((Math.atan2(sxy, sxx) * 180) / Math.PI)).toBeLessThan(3);
+    });
+
+    it(`${tiling}: joined circles stand apart by their radii plus at most a picot each`, () => {
+      // the designer spaces picot-joined circles by their stitch radii alone (R1 + R2); the picots
+      // stand beyond that: the chart's spacing lies between the two
+      const { main, fill, L, mm } = build(tiling);
+      const picot = 5.85; // worsted picot height, mm
+      const R = (def?: string) => (def === L.project!.pieces[0].def ? main : fill).edge.circumradiusMm;
+      const reach = (P: (typeof L.project.pieces)[number]) => (P.points ?? []).reduce((a, q) => a + Math.hypot(q.x - P.center.x, q.y - P.center.y), 0) / (P.points?.length || 1) * mm;
+      for (const P of L.project!.pieces) {
+        if (!P.points?.length) continue;
+        expect(reach(P)).toBeGreaterThanOrEqual(R(P.def) - 0.5);
+        expect(reach(P)).toBeLessThanOrEqual(R(P.def) + picot);
+      }
+    });
+  }
 });
