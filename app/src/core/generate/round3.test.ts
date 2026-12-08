@@ -192,3 +192,28 @@ describe('round catalogue #4, #5, #6, #9 as layers (G9): compile, round-trip US/
     for (const id of CATALOGUE3_LAYERS) expect(old.has(id), id).toBe(false);
   }, 300_000);
 });
+
+/**
+ * Six designs of doily v6 / mandala v4 (seeds 1–200 at three sizes) threw "a round cannot start with
+ * skipSp" before the fix: a round of a catalogue-3 layer read from its block (rotateOps) could open by
+ * skipping a chain space and then work a stitch, which emit cannot write. No such rotation is offered now.
+ */
+describe('doily v6 / mandala v4: the designs that threw "a round cannot start with skipSp"', () => {
+  const cases: [string, () => GenerateResult][] = [
+    ['doily v6 12–18 cm seed 43', () => generateDoily(randomSpec(43, { version: 6, params: P, diameterCm: [12, 18] }), P)],
+    ['doily v6 12–18 cm seed 180', () => generateDoily(randomSpec(180, { version: 6, params: P, diameterCm: [12, 18] }), P)],
+    ['doily v6 30–40 cm seed 180', () => generateDoily(randomSpec(180, { version: 6, params: P, diameterCm: [30, 40] }), P)],
+    ['mandala v4 default seed 172', () => generateMandala(randomMandala(172, { version: 4, params: W }), W)],
+    ['mandala v4 45 cm seed 169', () => generateMandala(randomMandala(169, { version: 4, params: W, sizeCm: 45 }), W)],
+    ['mandala v4 45 cm seed 172', () => generateMandala(randomMandala(172, { version: 4, params: W, sizeCm: 45 }), W)],
+  ];
+  for (const [name, gen] of cases) {
+    it(`${name}: generates, compiles with zero diagnostics, flat, the group it declares`, () => {
+      const r = gen();
+      valid(r, name);
+      expect(unflat(r), name).toEqual([]);
+      const { declared, got } = groups(r);
+      expect(got, name).toBe(declared);
+    }, 120_000);
+  }
+});

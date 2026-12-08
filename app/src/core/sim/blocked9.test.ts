@@ -27,9 +27,10 @@ describe('drop_petals: the lab and app networks agree spring for spring', () => 
     const n = buildNetwork(p, paramsFor(p), simConfig);
     const [m, s, k, w] = fingerprint(n.I, n.J, n.L, n.kind, n.slack);
     expect(m).toBe(388);
-    expect(s).toBeCloseTo(3318.158945, 5);
+    // (audit 2026-12-08) the six drop-join wale springs keep MIN_REST·w_ch instead of 0 (lab: same numbers)
+    expect(s).toBeCloseTo(3320.888945, 5);
     expect(k).toBe(69);
-    expect(w / 39486689.51515531).toBeCloseTo(1, 10);
+    expect(w / 39506218.11515531).toBeCloseTo(1, 10);
   });
 });
 

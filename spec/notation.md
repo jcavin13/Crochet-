@@ -580,6 +580,11 @@ Spaces are first-class graph entities (`graph.spaces`).
 
 `(…) in <place>` / `[…] in <place>`: every stitch inside the group that has no target of its own is
 worked into that one place. Chains inside the group are ordinary chains (and form spaces).
+A loop named on the group's place goes to every stitch worked into that place:
+`(sc, ch 2, dc) in flo of next st` is `sc in flo of next st, ch 2, dc in flo of same st` (each
+stitch node gets `loop: "flo"`; the chains and picots get none). A stitch's own loop or its own
+target wins (`(sc, dc blo) in flo of next st`). Compilers before 2026-12-08 dropped the group's
+loop; the text always meant this, so only the graph changed.
 A group followed by `xN` repeats. Groups may nest inside `*…*`; `*…*` does not nest in itself.
 
 **Leg lists** (NOTATION_FEEDBACK M6). A decrease or cluster whose legs go into different places

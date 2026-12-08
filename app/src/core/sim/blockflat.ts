@@ -377,7 +377,8 @@ export function loopRounds(net: Network): Set<number> {
  * (`barStrain` says what each one measures). Left out: a loop whose two ends are worked into
  * the same place and whose yarn is longer than the two stitches' heights (an arch standing out from one
  * stitch, designed to stand out, not to span the round), or that a stitch of it closes on itself (a
- * picot); a stretch through a travel stitch; a pair of
+ * picot); a bar with an end worked into a chain stitch of a tension-only chain (the network lets
+ * that chain crumple, so its stitches' spacing is not modelled); a stretch through a travel stitch; a pair of
  * counting stitches side by side (fabric, measured by `course`). Port: `crolab.blocking.chain_bars`.
  */
 export interface ChainBar { a: number; b: number; rest: number }
@@ -386,6 +387,9 @@ export function chainBars(net: Network, inc: Uint8Array): Map<number, ChainBar[]
   const trav = travelNodes(g);
   const Lof = { get: (i: number) => { const L = restOf(net, i); return Number.isFinite(L) ? L : undefined; } };
   const into = (i: number) => g.nodes[i].into.map((x) => ('node' in x ? `n${x.node}` : `s${x.space}`));
+  // chain nodes on tension-only yarn (a slack course spring touches them)
+  const loose = new Set<number>();
+  for (let q = 0; q < net.m; q++) if (net.kind[q] === COURSE && net.slack[q]) { if (g.nodes[net.I[q]]?.type === 'ch') loose.add(net.I[q]); if (g.nodes[net.J[q]]?.type === 'ch') loose.add(net.J[q]); }
   const out = new Map<number, ChainBar[]>();
   for (const R of g.rounds) {
     if (R.first < 0) continue;
@@ -411,6 +415,9 @@ export function chainBars(net: Network, inc: Uint8Array): Map<number, ChainBar[]
       const ia = into(a), ib = into(b);
       if (ia.some((x) => ib.includes(x)) && rest > net.height[a] + net.height[b]) continue;
       if ([...g.nodes[a].into, ...g.nodes[b].into].some((x) => 'node' in x && x.node > a && x.node < b)) continue;
+      // an end worked into a chain stitch of a loose (tension-only) chain: the planar network lets that
+      // chain crumple (no contact, no bending), so the spacing of its stitches is not modelled
+      if ([...g.nodes[a].into, ...g.nodes[b].into].some((x) => 'node' in x && loose.has(x.node))) continue;
       bars.push({ a, b, rest });
     }
     if (bars.length) out.set(R.index, bars);
@@ -420,7 +427,9 @@ export function chainBars(net: Network, inc: Uint8Array): Map<number, ChainBar[]
 
 /**
  * What a chain bar a…b says at Y, as [excess, weight] (audit 2026-12-08). Taut (a spring along it
- * longer than its rest length): the yarn runs along its chain — [path − rest, rest], a stretch. Slack:
+ * longer than its rest length): [0, rest] — not compressed; how far a tension-only chain is stretched
+ * is not judged (it never was: the chain rest lengths are nominal, and a chain pulled out by the pins
+ * reads as a stretch the yarn does not make). Slack:
  * a chain of two or more takes any shape in the plane — an arch, a horseshoe, a loop a later round
  * fills (real lace is full of them, and the network has no contact to tell one from excess yarn) —
  * so only its two stitches are judged: their tops cannot overlap, they need (w_a + w_b)/2 between
@@ -428,13 +437,12 @@ export function chainBars(net: Network, inc: Uint8Array): Map<number, ChainBar[]
  * rest length. [min(0, chord − need), need]: a compression only when the ends are closer than need.
  */
 export function barStrain(net: Network, Y: ArrayLike<number>, a: number, b: number, rest: number, stride = 2): [number, number] {
-  let path = 0, taut = false;
+  let taut = false;
   for (let i = a; i < b; i++) {
     const d = Math.hypot(Y[stride * (i + 1)] - Y[stride * i], Y[stride * (i + 1) + 1] - Y[stride * i + 1]);
-    path += d;
     if (d > restOf(net, i) * (1 + 1e-9)) taut = true;
   }
-  if (taut) return [path - rest, rest];
+  if (taut) return [0, rest];
   const sw = 0.5 * (net.width[a] + net.width[b]);
   const need = b - a - 1 <= 1 ? Math.max(sw, rest) : sw;
   const chord = Math.hypot(Y[stride * b] - Y[stride * a], Y[stride * b + 1] - Y[stride * a + 1]);

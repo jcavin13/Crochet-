@@ -121,6 +121,12 @@ function rotateOps(ops: Op[], R: number): Op[] | null {
     lead.push(...out.splice(i, 1));
   }
   out.push(...lead);
+  // a round may open by travelling across stitches (slip stitches) — or across stitches and spaces
+  // to work into a space — but emit cannot start a round that skips a space and then works anything
+  // other than that space ("a round cannot start with skipSp"): no such rotation
+  const first = out.findIndex((o) => o.k !== 'skipSt' && o.k !== 'skipSp');
+  const lead0 = first < 0 ? out : out.slice(0, first);
+  if (lead0.some((o) => o.k === 'skipSp') && !(first >= 0 && out[first].k === 'into' && (out[first] as { place: { to: string } }).place.to === 'sp')) return null;
   return out;
 }
 /**

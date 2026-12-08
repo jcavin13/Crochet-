@@ -596,7 +596,8 @@ def chain_bars(net, inc: np.ndarray) -> dict[int, list[tuple[int, int, float]]]:
     stretches of yarn from one stitch (a node worked into something, or a counting stitch) to the next
     across one or more chains, as (a, b, rest length). Left out: a loop whose two ends are worked into
     one place with more yarn than the two stitches' heights (an arch standing out from one stitch), or
-    that an end of it closes on a chain of it (a picot); a stretch through a travel stitch; two counting
+    that an end of it closes on a chain of it (a picot); a bar with an end worked into a chain stitch of
+    a tension-only chain (the network lets it crumple); a stretch through a travel stitch; two counting
     stitches side by side (fabric, measured by the course)."""
     from .embedding import travel_nodes
     g, n = net.graph, net.n_nodes
@@ -605,6 +606,13 @@ def chain_bars(net, inc: np.ndarray) -> dict[int, list[tuple[int, int, float]]]:
 
     def into(i):
         return [("n", x["node"]) if "node" in x else ("s", x["space"]) for x in g.nodes[i]["into"]]
+    # chain nodes on tension-only yarn (a slack course spring touches them)
+    loose = set()
+    for q in range(net.m):
+        if int(net.kind[q]) == COURSE and net.slack[q]:
+            for x in (int(net.i[q]), int(net.j[q])):
+                if x < n and g.nodes[x]["type"] == "ch":
+                    loose.add(x)
     out: dict[int, list] = {}
     for r, R in enumerate(g.rounds):
         if R["first"] < 0:
@@ -636,6 +644,9 @@ def chain_bars(net, inc: np.ndarray) -> dict[int, list[tuple[int, int, float]]]:
                 continue
             if any("node" in x and a < x["node"] < b for x in g.nodes[a]["into"] + g.nodes[b]["into"]):
                 continue
+            # an end worked into a chain stitch of a loose chain: its spacing is not modelled
+            if any("node" in x and x["node"] in loose for x in g.nodes[a]["into"] + g.nodes[b]["into"]):
+                continue
             bars.append((a, b, rest))
         if bars:
             out[r] = bars
@@ -644,17 +655,16 @@ def chain_bars(net, inc: np.ndarray) -> dict[int, list[tuple[int, int, float]]]:
 
 def bar_strain(net, Y: np.ndarray, a: int, b: int, rest: float, rest_next: dict[int, float]) -> tuple[float, float]:
     """What a chain bar a..b says at Y, as (excess, weight) (blockflat.ts barStrain). Taut (a spring
-    along it longer than its rest length): (path - rest, rest). Slack: a chain of two or more takes any
+    along it longer than its rest length): (0, rest) -- a chain's stretch is not judged. Slack: a chain of two or more takes any
     shape in the plane, so only its stitches are judged -- their tops need (w_a + w_b)/2; a single chain
     is a spacer and needs the bar's whole rest length: (min(0, chord - need), need)."""
-    path, taut = 0.0, False
+    taut = False
     for i in range(a, b):
         d = math.hypot(Y[i + 1, 0] - Y[i, 0], Y[i + 1, 1] - Y[i, 1])
-        path += d
         if d > rest_next.get(i, math.inf) * (1 + 1e-9):
             taut = True
     if taut:
-        return path - rest, rest
+        return 0.0, rest
     sw = 0.5 * (float(net.width[a]) + float(net.width[b]))
     need = max(sw, rest) if b - a - 1 <= 1 else sw
     chord = math.hypot(Y[b, 0] - Y[a, 0], Y[b, 1] - Y[a, 1])
