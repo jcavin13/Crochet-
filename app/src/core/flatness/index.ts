@@ -239,8 +239,9 @@ export const CLOSING_E = 0.5;
 /**
  * (rule v0.4.4) The most a crowded chain ring opens: its stitches' packed width up to this many
  * times the ring's own length. The largest crowding on flat printed pieces is 2.57 (24 tr in a
- * ch-8 ring, five pieces; docs/flatness_recalibration.md "Evidence"), so the cap sits just above it
- * — the flat pieces read as before — and a round of twice that many stitches reads as a ruffle.
+ * ch-8 ring: three printed pieces and one designed; docs/flatness_recalibration.md "Evidence"),
+ * so the cap sits just above it — the flat pieces read as before — and a round of twice that many
+ * stitches reads as a ruffle.
  * Not measured on a swatch: a lower bound of where crowding stops lying flat, not a measured limit.
  */
 export const RING_OPEN_MAX = 2.6;

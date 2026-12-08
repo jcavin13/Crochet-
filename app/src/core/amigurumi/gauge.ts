@@ -136,6 +136,7 @@ export interface CircleResult {
 /** A flat circle: a disc profile through the surface-of-revolution generator. */
 export function circle(i: CircleInput): CircleResult {
   const stitch = i.stitch ?? 'sc';
+  if (!(i.diameterCm > 0)) throw new RangeError('Enter a diameter above zero.');
   const params = paramsFromGauge(i.gauge, stitch, i.params, i.params?.hook_mm);
   const R = (i.diameterCm * 10) / 2;
   const res = revolve({
@@ -289,6 +290,7 @@ export const HOOK_SIZES_MM = [2, 2.25, 2.5, 2.75, 3, 3.25, 3.5, 3.75, 4, 4.5, 5,
  * hook size (≈ 0.25–0.5 mm) changes stitch gauge by roughly 5–8%; it varies with yarn and hand.
  */
 export function convertGauge(i: ConvertInput): ConvertResult {
+  if (!(i.pattern.stitches > 0 && i.pattern.rows > 0 && i.mine.stitches > 0 && i.mine.rows > 0)) throw new RangeError('Both gauges must be above zero.');
   const widthFactor = i.pattern.stitches / i.mine.stitches;
   const heightFactor = i.pattern.rows / i.mine.rows;
   const diffPct = (i.mine.stitches / i.pattern.stitches - 1) * 100;

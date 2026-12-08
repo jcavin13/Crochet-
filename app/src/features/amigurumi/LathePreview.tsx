@@ -1,78 +1,94 @@
 // Analytic "3D-ish" preview: the realised profile revolved about the axis and drawn in an oblique
-// view as an SVG lathe — one parallel per round (coloured inc/dec/even), a few meridians, and a
-// shaded silhouette. No physics: this is the shape the stitch counts ask for.
-import { useId } from 'react';
+// view as an SVG lathe — the surface in small facets, one parallel per round (coloured inc/dec/even)
+// and a few meridians. No physics: this is the shape the stitch counts ask for.
+//
+// Depth order (audit 2026-12-08): everything is drawn back to front (the painter's algorithm), so a
+// mushroom's cap hides the stem and the underside behind it, and an open piece shows its inside.
+import { useMemo } from 'react';
 import type { RevolveResult } from '@/core/amigurumi';
 import { KIND_COLOR } from './ProfileEditor';
 
 const TILT = (22 * Math.PI) / 180;
 const S = Math.sin(TILT), C = Math.cos(TILT);
+const SEG = 36;
+/** Light direction (x right, y towards the viewer, z up), normalised. */
+const LIGHT = (() => { const l = [-0.45, 0.55, 0.7]; const n = Math.hypot(...l); return l.map((x) => x / n); })();
+
+type Pt = { r: number; z: number };
+export interface LatheItem {
+  /** Distance towards the viewer (larger = nearer); items are drawn in increasing depth. */
+  depth: number;
+  d: string;
+  kind: 'face' | 'line';
+  fill?: string;
+  stroke?: string;
+  width?: number;
+  opacity?: number;
+}
+
+/** Screen position of (r, z) at angle θ (θ = π/2 faces the viewer, lower on screen). */
+const X = (r: number, th: number) => r * Math.cos(th);
+const Y = (z: number, r: number, th: number) => -z * C + r * Math.sin(th) * S;
+/** Towards the viewer. */
+const depthOf = (z: number, r: number, th: number) => r * Math.sin(th) * C + z * S;
+
+/**
+ * The facets and lines of a surface of revolution through `pts`, with their depths. `tone` picks
+ * the fill colour; `edge(j)` the colour of the parallel at pts[j] (null: none).
+ */
+export function latheItems(pts: Pt[], tone: 'body' | 'part', edge: (j: number) => string | null, sw: number, meridians = true): LatheItem[] {
+  const out: LatheItem[] = [];
+  const th = (i: number) => (2 * Math.PI * i) / SEG;
+  for (let j = 0; j + 1 < pts.length; j++) {
+    const a = pts[j], b = pts[j + 1];
+    if (a.r < 1e-9 && b.r < 1e-9) continue;
+    for (let i = 0; i < SEG; i++) {
+      const t0 = th(i), t1 = th(i + 1), tm = (t0 + t1) / 2;
+      const q = [[a, t0], [a, t1], [b, t1], [b, t0]] as const;
+      const d = q.map(([p, t], k) => `${k ? 'L' : 'M'}${X(p.r, t).toFixed(2)},${Y(p.z, p.r, t).toFixed(2)}`).join('') + 'Z';
+      // facet normal (two-sided: a fabric has no preferred side here) for a simple diffuse shade
+      const P = q.map(([p, t]) => [p.r * Math.cos(t), p.r * Math.sin(t), p.z]);
+      const u = [P[2][0] - P[0][0], P[2][1] - P[0][1], P[2][2] - P[0][2]];
+      const v = [P[3][0] - P[1][0], P[3][1] - P[1][1], P[3][2] - P[1][2]];
+      const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+      const nl = Math.hypot(...n) || 1;
+      const lam = Math.abs((n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]) / nl);
+      const base = tone === 'part' ? 'var(--indigo)' : 'var(--accent-soft)';
+      const fill = `color-mix(in srgb, ${base} ${Math.round(80 - 60 * lam)}%, var(--surface))`;
+      const dep = (depthOf(a.z, a.r, tm) + depthOf(b.z, b.r, tm)) / 2;
+      out.push({ depth: dep, d, kind: 'face', fill, stroke: fill, width: sw * 0.4 });
+      // the parallel of round j+1 along this facet's top edge, just in front of the facet
+      const col = edge(j + 1);
+      if (col) out.push({ depth: dep + 1e-6, d: `M${X(b.r, t0).toFixed(2)},${Y(b.z, b.r, t0).toFixed(2)}L${X(b.r, t1).toFixed(2)},${Y(b.z, b.r, t1).toFixed(2)}`, kind: 'line', stroke: col, width: sw * 1.1 });
+      if (meridians && i % (SEG / 6) === 0) {
+        out.push({ depth: dep + 2e-6, d: `M${X(a.r, t0).toFixed(2)},${Y(a.z, a.r, t0).toFixed(2)}L${X(b.r, t0).toFixed(2)},${Y(b.z, b.r, t0).toFixed(2)}`, kind: 'line', stroke: 'var(--ink-3)', width: sw * 0.5, opacity: 0.6 });
+      }
+    }
+  }
+  return out;
+}
 
 export function LathePreview({ result, height = 260 }: { result: RevolveResult; height?: number }) {
-  const gid = useId().replace(/:/g, '');
   const pts = result.realised;
   const rounds = result.rounds;
   let rMax = 1, zMin = Infinity, zMax = -Infinity;
   for (const p of [...pts, ...result.parts.flatMap((q) => q.realised)]) { rMax = Math.max(rMax, p.r); zMin = Math.min(zMin, p.z); zMax = Math.max(zMax, p.z); }
-  const Y = (z: number, r: number, th: number) => -z * C + r * Math.sin(th) * S;
   const pad = rMax * 0.12 + 4;
   const x0 = -rMax - pad, w = 2 * (rMax + pad);
   const y0 = -zMax * C - rMax * S - pad, h = (zMax - zMin) * C + 2 * rMax * S + 2 * pad;
   const sw = Math.max(w, h) / 260;
-
-  const ellipse = (r: number, z: number, front: boolean) => {
-    // half ellipse: front = θ ∈ [0, π] (towards the viewer, lower on screen)
-    const n = 28, out: string[] = [];
-    for (let i = 0; i <= n; i++) {
-      const th = (front ? 0 : Math.PI) + (Math.PI * i) / n;
-      out.push(`${i ? 'L' : 'M'}${(r * Math.cos(th)).toFixed(2)},${Y(z, r, th).toFixed(2)}`);
-    }
-    return out.join('');
-  };
-  // silhouette: the outline of the parallels' extreme points (±r at each height, plus the ellipse bulge at the ends)
-  const right = pts.map((p) => `${p.r.toFixed(2)},${(-p.z * C).toFixed(2)}`);
-  const left = [...pts].reverse().map((p) => `${(-p.r).toFixed(2)},${(-p.z * C).toFixed(2)}`);
-  const meridians = [Math.PI * 0.15, Math.PI * 0.32, Math.PI * 0.5, Math.PI * 0.68, Math.PI * 0.85];
-  const first = pts[0], last = pts[pts.length - 1];
+  const items = useMemo(() => {
+    const all = latheItems(pts, 'body', (j) => (rounds[j - 1] ? KIND_COLOR[rounds[j - 1].kind] : null), sw);
+    for (const q of result.parts) all.push(...latheItems(q.realised, 'part', (j) => (j > 0 ? 'var(--indigo)' : null), sw, false));
+    return all.sort((a, b) => a.depth - b.depth);
+  }, [pts, rounds, result.parts, sw]);
 
   return (
     <svg className="ami-lathe" viewBox={`${x0} ${y0} ${w} ${h}`} style={{ height }} role="img"
       aria-label={`Preview of the revolved shape: ${(result.dims.heightMm / 10).toFixed(1)} cm tall, ${(result.dims.diameterMm / 10).toFixed(1)} cm wide.`}>
-      <defs>
-        <linearGradient id={`g${gid}`} x1="0" x2="1" y1="0" y2="0">
-          <stop offset="0" stopColor="var(--accent-soft)" stopOpacity="0.35" />
-          <stop offset="0.38" stopColor="var(--surface)" stopOpacity="0.95" />
-          <stop offset="1" stopColor="var(--accent-soft)" stopOpacity="0.9" />
-        </linearGradient>
-      </defs>
-      <polygon points={[...right, ...left].join(' ')} fill={`url(#g${gid})`} />
-      {/* open ends show as ellipses */}
-      {first.r > 0.5 && <path d={ellipse(first.r, first.z, false) + ellipse(first.r, first.z, true).replace('M', 'L')} fill={`url(#g${gid})`} stroke="var(--ink-3)" strokeWidth={sw} />}
-      {last.r > 0.5 && <path d={ellipse(last.r, last.z, false) + ellipse(last.r, last.z, true).replace('M', 'L')} fill="var(--surface-2)" stroke="var(--ink-2)" strokeWidth={sw} />}
-      {/* back halves of the parallels */}
-      <g opacity="0.28">
-        {rounds.map((r) => <path key={`b${r.n}`} d={ellipse(r.realised.r, r.realised.z, false)} fill="none" stroke={KIND_COLOR[r.kind]} strokeWidth={sw * 0.8} />)}
-      </g>
-      {/* meridians on the front */}
-      <g stroke="var(--ink-3)" strokeWidth={sw * 0.6} fill="none" opacity="0.6">
-        {meridians.map((th) => (
-          <path key={th} d={pts.map((p, i) => `${i ? 'L' : 'M'}${(p.r * Math.cos(th)).toFixed(2)},${Y(p.z, p.r, th).toFixed(2)}`).join('')} />
-        ))}
-      </g>
-      {/* front halves of the parallels */}
-      <g>
-        {rounds.map((r) => <path key={`f${r.n}`} d={ellipse(r.realised.r, r.realised.z, true)} fill="none" stroke={KIND_COLOR[r.kind]} strokeWidth={sw * 1.3} />)}
-      </g>
-      {/* parts worked into a ridge (a skirt): silhouette and one parallel per round */}
-      {result.parts.map((q) => (
-        <g key={q.ridge}>
-          <polygon points={[...q.realised.map((p) => `${p.r.toFixed(2)},${(-p.z * C).toFixed(2)}`), ...[...q.realised].reverse().map((p) => `${(-p.r).toFixed(2)},${(-p.z * C).toFixed(2)}`)].join(' ')}
-            fill="var(--indigo)" fillOpacity="0.12" stroke="var(--indigo)" strokeWidth={sw} />
-          {q.realised.slice(1).map((p, i) => <path key={i} d={ellipse(p.r, p.z, true)} fill="none" stroke="var(--indigo)" strokeWidth={sw * 0.9} opacity="0.7" />)}
-        </g>
-      ))}
-      <polyline points={right.join(' ')} fill="none" stroke="var(--ink-2)" strokeWidth={sw * 1.2} />
-      <polyline points={left.join(' ')} fill="none" stroke="var(--ink-2)" strokeWidth={sw * 1.2} />
+      {items.map((it, k) => it.kind === 'face'
+        ? <path key={k} d={it.d} fill={it.fill} stroke={it.stroke} strokeWidth={it.width} strokeLinejoin="round" />
+        : <path key={k} d={it.d} fill="none" stroke={it.stroke} strokeWidth={it.width} strokeLinecap="round" opacity={it.opacity} />)}
     </svg>
   );
 }

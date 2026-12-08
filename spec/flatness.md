@@ -540,8 +540,9 @@ except the labels below (docs/flatness_recalibration.md "Evidence").
    fits, so *no* count of stitches in a chain ring could ever read as a ruffle (200 sc in a ch-6
    ring was flat). v0.4.4 lets the ring open to at most `RING_OPEN_MAX` = 2.6 times its own length
    of packed stitch width (`pack_min · Σw`). The number is the most crowded ring of the flat
-   printed pieces, 2.57 (24 tr in a ch-8 ring: Beeton's wheel-24, the white fringe wheel, the
-   wheel-mesh centrepiece, the Priscilla gap-shell rosette; 67 ring rounds, all flat, all below it).
+   printed pieces, 2.57 (24 tr in a ch-8 ring: Beeton's wheel-24, the white fringe wheel and the
+   Priscilla gap-shell rosette, and the CC0 wheel-mesh centrepiece; of the 67 chain-ring rounds in the
+   corpus none is more crowded).
    It is a **lower bound** of where crowding stops lying flat, not a measurement; a round needs
    about 3.1 ring lengths of packed width before it reads as a ruffle (the blocking band on top).
 2. **A round of points is judged, one-sided** (audit b, confirmed). v0.4.3 set e_min = e_max = 0 for
