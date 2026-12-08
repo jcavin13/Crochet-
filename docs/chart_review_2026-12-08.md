@@ -208,3 +208,60 @@ The code for (b) is a one-line extra condition: `cluster.every((id) => graph.nod
   - Rounds 8, 10 and 12 start with "ch N (loop)" before their first sc, so the first loop of each round spans the seam.
   - Rounds 9, 11 and 13 put a petal into that seam loop, and it is drawn crushed into a narrow strip along the seam (top left on the chart). The round numbers 7-13 float in the empty sector beside it.
   - The other five petals of each round are fine. Not fixed here.
+
+## Independent audit 2, Section 3: fixes (Part A)
+
+Each fix below has a test in `app/src/core/chart/audit2.test.ts` that failed before the fix. The tests were run against the code before this work (commit b0bdb2f).
+
+| Audit item | Finding | Fix |
+|---|---|---|
+| `sideNext` with `R.first < 0` | Real crash: "Row 3: fasten off." after a row with an edge fan threw a TypeError. `sideRowsOf` (sideRows.ts) had the same bug. | Both skip an empty row. |
+| Leaf boundary reading `ROT[-1]` / `ROT[N]` | **Refuted.** A leaf group starts and ends at a stitch, because `attached()` returns −1 for chains and picots. So a chain run inside it has i−1 ≥ G.first and e+1 ≤ G.last. ROT is a zero-filled Float64Array, so even an unplaced id reads 0, never NaN. The NaN sweep over 357 charts finds none. | No change. |
+| `applyWave` regex | Real: a ring made inside a ripple row, `a0.554 0.554 0 1 0 1.108 0`, became `a0.554 0.061 0 0.337 0 0.445 0`. Exponents with `e+` were not matched. | New `mapPathPoints`: it walks the path command by command, makes relative commands absolute, turns H and V into L, and moves only an arc's end point (radii, rotation and flags kept). |
+| Polygons laid out twice | Real: the whole layout ran once only to learn the phase. | The layout restarts as soon as the phase is known, at the first polygon round. Output is byte-identical (all 357 layout hashes match). The 38 motif presets take 917 → 614 ms per pass. |
+| `scFeet` 0.7071 | Real for both crosses, not only `+`. | The stem now starts where its line leaves the cross's outline. For a ×, that outline is a square of half-side a/√2; for a +, a diamond of half-diagonal a. a·√½ was right only for a × under an upright stem and a + under a diagonal one. |
+| `hatches()` with stale L / dir | Real: the slash followed the line to the sc's top, not the stem drawn from the cross. | The slashes follow the drawn stem. |
+| `rollGlyph` skipped `scFeet` | Real: bullions stood 0.37 above the cross. | Roll legs go through `feet`. |
+| Sub-1px font sizes | Real: 0.42px and 0.7px, plus `font-size="0.36"`. | `scaleTexts`: text is set at 100× its size and scaled down round its own anchor. x and y are unchanged; dx, dy and font-size are in the scaled units. Applied in `svg.ts` and `assemblyView.ts`. Every exported SVG changes; no layout does. |
+| viewBox not widened for title or legend | Real: a one-round chart with a long title was 5.0 wide against 20.6 needed. | Every chart, not only the wedge view, is widened for its title, notes and one legend column. |
+| `<pattern id="loose">` | Real collision. `assemblyView`'s `<clipPath id="vb">` had the same problem. | `svgId`: a deterministic hash of the chart, so the same chart gives the same id and different charts different ids. |
+| `startMarkPath` | Real: the mark sat on the last stitch of a packed round, tilted by 23° off the course when the round opens with an increase, and was missing for a round of one stitch. | The arrowhead is centred in the gap between the round's last and first stitch, along the chord across that gap. With one stitch, or when last and first are far apart, it sits just before the first stitch, square to its stem. |
+| No start mark on stadium spirals | Real: `continuous` required `circular`. | Stadium rounds count too. |
+
+**NaN property test:** every corpus and fixture `.cro` (200 files) is checked for a finite number in every node, leg, space, round and bound, and for no NaN or Infinity in any space path or in the SVG. All pass. The flatness record carried on each round (`flat`) is excluded: its `g` is Infinity for round 1 by convention, and it is not geometry.
+
+**Charts changed by Part A:** no layout changes; all 357 SVGs change, because of the text scaling. A stadium spiral also gains its start marks, but none is in the corpus.
+
+## Option (iv): prototype only (Part B)
+
+This was built in a scratch copy; no code is in the repo. The prototype:
+- gives a single-leg sc or rsc a room half-width of 0.22; T-bar stitches keep 0.32;
+- replaces the two `fanJ` cutoffs (the `nCh >= 8` rule and (i-b)) with continuous arc-capacity spreading:
+  - ch-1 to ch-3 loops gather their feet to a point; ch-4 is half-way;
+  - ch-5 and longer spread the feet over 10–90 % of the loop, in proportion to min(arcLen, m × 0.4);
+- clears `fan` for spread feet;
+- places short-stitch coverings (stitches no taller than 1.05, at least 3 in a loop of 5 or more chains) with their tops along the loop's outward normal, as `outlineSp` does, without its `!onSts` guard;
+- draws a stem for a single sc whenever its leg is long, not only for a fan.
+
+Picture: `docs/feedback/2026-12-08-chart-option-iv-prototype.jpg` (current on the left, (iv) on the right, same scale).
+
+- **Charts changed:** 310 of 357 layouts, 142 of them presets or generated pieces.
+- **Smaller pieces:** 25 shrink by more than 5 % and 15 by more than 10 %, none of them presets. The largest drops:
+  - rosette-6 0.67;
+  - hyperbolic_plane 0.72;
+  - ring_overcrowded 0.72;
+  - petal-5 0.76;
+  - flower-4 0.76;
+  - rosette-8 0.81.
+- **Larger pieces:** one grows by more than 5 %, cluster_fans (×1.19).
+- **gap_flower: fans not kept.** Its ch-5 petals spread their feet to 7 points per petal, as under (i-b). The audit's claim that (iv) keeps them does not hold with the stated rule.
+- **shell-fan: mostly kept.** 32 of 41 shells stay one-point fans (40 today); the 8 in ch-5 loops spread.
+- **J1 resolved for sc coverings.** Rosette-8's covering rounds now have mean leg lengths 1.15 / 1.24 / 0.95 (today 2.56 / 3.52 / 3.64). Rosette-6's are 0.95 (today 4.13 / 7.69 / 2.15). Not resolved for tall petals: wheel-10's mean leg stays 2.79.
+- **J2 resolved.** Gap-wheel round 2 sits at r 4.86, its natural height; its V legs go from 2.04 to 0.97.
+- **J4 only half resolved.** The crosses of tiered-star round 7 are now joined to their loops (45 stems drawn, against 5 today), but they still stand far out (longest leg 2.62).
+- **Worse:** 7 chart tests fail.
+  - Overlaps: rosette-6 round 6 has two sc 0.007 apart (outline seating where loops meet). Recipe three-six-twelve round 9 has 9 overlapping sc pairs. Clover-border row 7 has chains 0.18 apart.
+  - Spike stripes: an sc now draws a long stem the test forbids.
+  - The hyperbolic plane's increase V stalks disappear: the stitches sit close enough that none is drawn. This is pinned behaviour, not a defect.
+  - Tiered-star: an sc over a point is 2.62 long, against a limit of 2.6.
+  - The start-mark tangent test misses by 0.002 on one round.

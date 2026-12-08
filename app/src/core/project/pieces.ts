@@ -255,6 +255,12 @@ function buildView(graph: Graph, pieceId: number): PieceView {
     const into: Anchor[] = [];
     for (const a of n.into) { const b = mapAnchor(a); if (b) into.push(b); }
     const out: Node = { ...n, id, round: n.round - r0, into };
+    // a stitch worked into a round of another piece (Piece.worksInto): its anchors are outside the
+    // view; it says what it hangs on instead (spec/project.md 3)
+    if (!into.length && n.into.length && n.type !== 'ch' && n.type !== 'picot') {
+      const r = roundOfAnchor(n.into[0]);
+      if (r !== undefined && worked.has(r)) out.external = { piece: pieceOfRound(graph, r), round: r };
+    }
     if (n.tag === 'sewn') delete out.tag;
     if (restored.has(gid)) out.chains = (n.chains ?? 3) + 1;
     nodes.push(out);

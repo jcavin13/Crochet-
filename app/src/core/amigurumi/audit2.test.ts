@@ -168,20 +168,14 @@ describe('audit-2 §7.3: parts', () => {
 });
 
 /**
- * Errors of validateGraph on one piece's standalone view (project/pieces.ts pieceGraph).
- *
- * KNOWN, OUTSIDE THIS MODULE (reported 2026-12-08): pieceGraph keeps the stitches of a round worked
- * into another piece (`sc in flo of each st of Rnd 11 of Body`) but drops their anchors, which are in
- * the body, so validateGraph reports `G_ANCHOR_COUNT "sc 0 is not worked into anything"` for every
- * stitch of the part's first round. The spec's own fixture spec/fixtures/extra/n10/skirt_free_loops.cro
- * gives the same 12 errors. Exactly that, and nothing else, is set aside here: those errors on the
- * view's first round only. Every other error fails the test, and the full project graph is
- * validated with no exception above.
+ * Errors of validateGraph on one piece's standalone view (project/pieces.ts pieceGraph). The view of
+ * a part worked into the body marks its first-round stitches `external` (they hang on a round of the
+ * body), which the validator accepts; every error fails the test (2026-12-08: the earlier allowance
+ * for G_ANCHOR_COUNT on those stitches is gone).
  */
 function pieceErrors(g: ReturnType<typeof pieceGraph>) {
   return validateGraph(g, { limit: 100000 })
     .filter((x) => x.severity === 'error')
-    .filter((x) => !(x.code === 'G_ANCHOR_COUNT' && x.node !== undefined && g.nodes[x.node].round === 0 && g.nodes[x.node].into.length === 0 && /is not worked into anything/.test(x.message)))
     .map((x) => `${x.code} ${x.message}`);
 }
 

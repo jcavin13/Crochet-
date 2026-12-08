@@ -189,7 +189,14 @@ export function validateGraph(g: Graph, opts: ValidateOptions = {}): GraphIssue[
     const into = Array.isArray(n.into) ? n.into : [];
     if (n.type === 'picot' && into.length) add({ severity: 'error', code: 'G_ANCHOR_COUNT', message: `picot ${id} must have no anchors`, node: id });
     if (n.type === 'ch' && into.length && n.countsAs === undefined) add({ severity: 'error', code: 'G_ANCHOR_COUNT', message: `chain ${id} has anchors but is not a counting turning-chain top`, node: id });
-    if (n.type !== 'ch' && n.type !== 'picot' && into.length === 0) add({ severity: 'error', code: 'G_ANCHOR_COUNT', message: `${n.type} ${id} is not worked into anything`, node: id });
+    // `external` (the view of one piece, spec/project.md 3): the stitch hangs on a round of another
+    // piece, outside this graph — only on an unanchored stitch, and only in a single-piece view
+    const ext = n.external;
+    if (ext !== undefined) {
+      if (into.length || n.type === 'ch' || n.type === 'picot' || pieces !== undefined || !(Number.isInteger(ext.piece) && ext.piece >= 0 && Number.isInteger(ext.round) && ext.round >= 0)) {
+        add({ severity: 'error', code: 'G_ANCHOR_COUNT', message: `${n.type} ${id}: "external" is only for a stitch with no anchors in the view of one piece (it hangs on a round of another piece)`, node: id });
+      }
+    } else if (n.type !== 'ch' && n.type !== 'picot' && into.length === 0) add({ severity: 'error', code: 'G_ANCHOR_COUNT', message: `${n.type} ${id} is not worked into anything`, node: id });
     if (n.countsAs !== undefined) {
       if (n.type !== 'ch' || n.role !== 'tch') add({ severity: 'error', code: 'G_COUNTS_AS', message: `node ${id}: countsAs is only allowed on a turning-chain top (type ch, role tch)`, node: id });
       if (n.countsAs === 'ch' || n.countsAs === 'picot' || n.countsAs === 'slst') add({ severity: 'error', code: 'G_COUNTS_AS', message: `node ${id}: cannot count as ${n.countsAs}`, node: id });

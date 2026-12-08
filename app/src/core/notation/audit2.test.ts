@@ -3,6 +3,8 @@
  * item, written on the code as it was (each failed there unless marked "refuted"), kept after the
  * fix. The names say what the item was; the bodies say what the right graph is.
  */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { revolve, presetProfile, SKIRT0 } from '../amigurumi';
 import type { Graph, Node, Pattern } from '../graph/types';
@@ -260,5 +262,25 @@ describe('audit 2, 1.2 (more)', () => {
     const bad = structuredClone(p.graph);
     bad.pieces![1].worksInto = [{ piece: 0, round: 3 }];
     expect(validateGraph(bad).map((d) => d.message).join(' ')).toMatch(/not a round of Body/);
+  });
+});
+
+describe('audit 2 follow-up: the piece view of a piece worked into another', () => {
+  it('validates cleanly: round-1 stitches hang on the other piece (external), not "worked into nothing"', () => {
+    const text = readFileSync(resolve(__dirname, '../../../../spec/fixtures/extra/n10/skirt_free_loops.cro'), 'utf8');
+    const g = ok(text).graph;
+    const v = pieceGraph(g, 1);
+    expect(validateGraph(v)).toEqual([]);
+    const r1 = v.nodes.filter((n) => n.round === 0);
+    expect(r1).toHaveLength(12);
+    expect(r1.every((n) => n.into.length === 0 && n.external?.piece === 0 && n.external.round === g.pieces![1].worksInto![0].round)).toBe(true);
+    // the validator accepts exactly that: an unanchored stitch without it is still an error, and
+    // `external` on an anchored node is one too
+    const bad = structuredClone(v);
+    delete bad.nodes[r1[0].id].external;
+    expect(validateGraph(bad).map((d) => d.code)).toContain('G_ANCHOR_COUNT');
+    const bad2 = structuredClone(v);
+    bad2.nodes[v.nodes.find((n) => n.round === 1)!.id].external = { piece: 0, round: 2 };
+    expect(validateGraph(bad2).map((d) => d.code)).toContain('G_ANCHOR_COUNT');
   });
 });

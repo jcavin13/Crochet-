@@ -3136,6 +3136,7 @@ export function canonicalNode(n: Node): Node {
   if (n.countsAs !== undefined) o.countsAs = n.countsAs;
   if (n.tag !== undefined) o.tag = n.tag;
   if (n.joinAt !== undefined) o.joinAt = n.joinAt;
+  if (n.external !== undefined) o.external = n.external;
   if (n.legs !== undefined) o.legs = n.legs;
   if (n.loops !== undefined) o.loops = n.loops;
   if (n.chains !== undefined) o.chains = n.chains;
