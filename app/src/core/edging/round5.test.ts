@@ -52,7 +52,7 @@ describe('identity: everything live before round 5 writes the same text', () => 
     }
     for (const [v, s, h] of SEEDS_BEFORE) expect(hash(generateEdging(randomEdging(s, v), THREAD, opts).text), `v${v} seed ${s}`).toBe(h);
   });
-  it('generator 2 changes frames only: every other preset writes the same text with gen 2', () => {
+  it('generator 2 changes frames (and the two-row fan, no preset) only: every other preset writes the same text with gen 2', () => {
     for (const p of EDGING_PRESETS.filter((x) => x.spec.length.mode !== 'frame')) {
       expect(generateEdging({ ...p.spec, gen: 2 }, THREAD, opts).text, p.id).toBe(generateEdging(p.spec, THREAD, opts).text);
     }

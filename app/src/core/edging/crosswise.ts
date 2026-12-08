@@ -57,7 +57,9 @@ export function crossRepeats(spec: EdgingSpec, P: ParamSet): number {
   return Math.max(1, Math.min(60, Math.round(((L.mode === 'square' ? L.sideCm : L.widthCm) * 10) / pair)));
 }
 
-type RowKind = 'heading' | 'A' | 'A0' | 'B' | 'Bs' | 'C' | 'D' | 'Bw' | 'Aw' | 'finish';
+/** generator 2's two-row fan: 'Q' the band back from the loop, 'P' the band out and the fan in the
+ *  loop two rows down, 'R' (dc, ch 1) round the fan and the band back */
+type RowKind = 'heading' | 'A' | 'A0' | 'B' | 'Bs' | 'C' | 'D' | 'Q' | 'P' | 'R' | 'Bw' | 'Aw' | 'finish';
 interface CrossRow { label: string; text: string; out: Entry[]; kind: RowKind; corner?: number; k?: number }
 
 /** The shapes of the free side; the loop shapes are worked into a chain loop made by the row before. */
@@ -182,6 +184,7 @@ function buildCross(spec: EdgingSpec, P: ParamSet, repeats: number): { text: str
   const seq: { kind: RowKind; corner?: number; k?: number }[] = [];
   if (insertion) for (let i = 0; i < 2 * repeats; i++) seq.push({ kind: 'A0' });
   else if (sh === 'shell') { seq.push({ kind: 'A0' }); for (let i = 0; i < repeats; i++) { if (i) seq.push({ kind: 'A0' }); seq.push({ kind: 'Bs' }); } }
+  else if (sh === 'fan2' && gen2) for (let i = 0; i < repeats; i++) seq.push({ kind: 'A' }, { kind: 'Q' }, { kind: 'P' }, { kind: 'R' });
   else if (sh === 'fan2') { seq.push({ kind: 'A' }); for (let i = 0; i < repeats; i++) { if (i) seq.push({ kind: 'A' }); seq.push({ kind: 'B' }, { kind: 'C' }, { kind: 'D' }); } }
   else if (corner && sides) {
     seq.push({ kind: 'A' });
@@ -253,6 +256,32 @@ function buildCross(spec: EdgingSpec, P: ParamSet, repeats: number): { text: str
         for (let i = 0; i < fan; i++) out.push({ kind: 'st', st: 'dc' }, { kind: 'sp', len: 1 });
         break;
       }
+      case 'Q': { // generator 2: back from the free side, the loop passed (the fan goes into it next row)
+        const k = take(input, c.loop + W);
+        const w = writeRow(input.slice(0, k), [{ kind: 'tch', st: 'sc', counts: false }, ...bandOps(c, W, forward, c.loop, false)], terms, { uniform, across: false });
+        body = w.body;
+        out = w.out;
+        break;
+      }
+      case 'P': { // generator 2: the band out, then the fan in the loop two rows down (Row n − 2)
+        const k = take(input, W);
+        const w = writeRow(input.slice(0, k), bandOps(c, W, forward, 0, true), terms, { uniform, across: false });
+        const f = writeRow([{ kind: 'sp', len: c.loop }], [{ kind: 'work', col: 0, items: shapeItems(c) }], terms);
+        body = `${w.body}, ${f.body} of Row ${n - 2}${n > 4 ? ', leave rem sts unworked' : ''}`;
+        out = [...w.out, ...f.out];
+        break;
+      }
+      case 'R': { // generator 2: (dc, ch 1) in each stitch of the fan, then the band back to the straight side
+        const kb = take(input.slice().reverse(), W);
+        const fan = input.slice(0, input.length - kb);
+        if (fan.some((e) => e.kind !== 'st')) throw new Error('the fan is not stitches only');
+        const w = writeRow(input.slice(input.length - kb), bandOps(c, W, forward, 0, false), terms, { uniform, across: false });
+        body = `ch 1, (${word('dc', terms)}, ch 1) in each of next ${fan.length} sts, ${w.body}`;
+        out = [];
+        for (let i = 0; i < fan.length; i++) out.push({ kind: 'st', st: 'dc' }, { kind: 'sp', len: 1 });
+        out.push(...w.out);
+        break;
+      }
       default: { // 'D': slip back over the fan's second row, then the band
         const kb = take(prev, W);
         const fan = prev.slice(kb).filter((e) => e.kind === 'st').length;
@@ -308,6 +337,8 @@ function buildCross(spec: EdgingSpec, P: ParamSet, repeats: number): { text: str
     ? `An insertion worked crosswise: rows across a band of ${W} stitches (${bandWord}), ${2 * repeats + 1} rows; both long sides are row ends, straight. The last row runs along one side into the row ends; the other side is sewn through its row ends (or worked the same way after joining the thread there).`
     : sh === 'fan'
       ? `An edging worked crosswise: short rows across a band of ${W} stitches (${bandWord}), a ${c.fan}-${inTerms('dc', terms)} fan${c.picots ? ' with picots' : ''} in a ch-${c.loop} loop every second row, the fan left out of the row after it; ${repeats} fans. The last row runs along the straight side, into the row ends: the edge you sew on. Work more fans for a longer edging.`
+      : sh === 'fan2' && gen2
+        ? `An edging worked crosswise: short rows across a band of ${W} stitches (${bandWord}), four rows to a repeat: the band out with a ch-${c.loop} loop at the free side; back, passing the loop; out again with a ${c.fan}-${inTerms('dc', terms)} fan in the loop; back with (${inTerms('dc', terms)}, ch 1) in each stitch of the fan, its second row, worked straight on. The next repeat's band leaves the fan out (a short row); ${repeats} repeats. The last row runs along the straight side, into the row ends: the edge you sew on.`
       : `An edging worked crosswise: short rows across a band of ${W} stitches (${bandWord}), ${inTerms(CROSS_SHAPES.find((x) => x.id === sh)!.blurb.toLowerCase(), terms)} The shape is left out of the row after it (a short row); ${corner && sides ? `${sides[0]} and ${sides[1]} shapes along the sides of a frame, each corner turned with ${corner.m} pair${corner.m > 1 ? 's' : ''} of short rows over the outer ${mixed(corner) ? `${corner.ks!.join(', then ')} stitches (a whole shape between pairs of different widths)` : `${W - corner.s} stitches`} (about ${Math.round((corner.angle * 180) / Math.PI)}°), the two ends sewn together at the fourth corner` : `${repeats} repeats`}. The last row runs along the straight side, into the row ends: the edge you sew on.`;
   const header = [
     '# Generated by the edging designer. Edit freely: it is ordinary notation.',
@@ -352,7 +383,7 @@ export function generateCrosswise(spec: EdgingSpec, P: ParamSet, opts: { yarnPer
   const cornerE = b.corner ? b.corner.angle / (Math.PI / 2) - 1 : 0;
   const terms = spec.terms ?? 'US';
   const shapeName = sh === 'fan' ? `${c.fan}-dc fan${c.picots ? ' with picots' : ''}` : CROSS_SHAPES.find((x) => x.id === sh)!.label.toLowerCase();
-  const edgeRow = (k: RowKind) => (sh === 'fan2' ? k === 'C' : k === 'B' || k === 'Bs' || k === 'Bw');
+  const edgeRow = (k: RowKind) => (sh === 'fan2' ? k === 'C' || k === 'R' : k === 'B' || k === 'Bs' || k === 'Bw');
   const firstWedge = new Set<number>();
   b.rows.forEach((r, i) => { if (r.kind === 'Bw' && !b.rows.slice(0, i).some((x) => x.corner === r.corner)) firstWedge.add(i); });
   const rows: EdgingRow[] = b.rows.map((r, i) => {
@@ -367,6 +398,9 @@ export function generateCrosswise(spec: EdgingSpec, P: ParamSet, opts: { yarnPer
         : r.kind === 'A0' ? `${r.label} — the band${sh === 'shell' && i > 1 ? ', the shell below left unworked (a short row)' : ''}.`
           : r.kind === 'A' || r.kind === 'Aw' ? `${r.label} — the band${r.kind === 'Aw' ? ` (the outer ${r.k} stitches: corner ${r.corner})` : ''} back to the free side, a ch-${c.loop} loop there${i > 1 ? ', and the shape below left unworked (a short row): it stands out at the side' : ''}.`
             : r.kind === 'C' ? `${r.label} — the band, then (dc, ch 1) in each stitch of the fan: its second row.${isEdge ? ` Its edge is ${pct(shapeE)} of a half circle on the four rows${cls !== 'flat' ? (cls === 'ruffle' ? ': too full, it will frill' : ': too short, it will pull tight') : ''}.` : ''}`
+              : r.kind === 'Q' ? `${r.label} — the loop passed (the fan goes into it on the next row), then the band back to the straight side.`
+              : r.kind === 'P' ? `${r.label} — the band to the free side, then the fan in the loop of the row two below${i > 4 ? '; the fan of the repeat before is left unworked (a short row)' : ''}.`
+              : r.kind === 'R' ? `${r.label} — (dc, ch 1) in each stitch of the fan: its second row, worked straight on, then the band back to the straight side.${isEdge ? ` Its edge is ${pct(shapeE)} of a half circle on the four rows${cls !== 'flat' ? (cls === 'ruffle' ? ': too full, it will frill' : ': too short, it will pull tight') : ''}.` : ''}`
               : r.kind === 'D' ? `${r.label} — slip stitches back along the fan's second row and into the band's edge stitch, where the counting chain stands; then the band to the straight side.`
                 : `${r.label} — ${r.kind === 'Bs' ? `a ${c.fan}-dc shell in the band's end stitch` : `the ${shapeName} in the loop`}, then the band ${r.kind === 'Bw' ? `over the outer ${r.k} stitches only, leaving the inner ${b.W - r.k!} (a short row: corner ${r.corner})` : 'to the straight side'}.${isCorner ? ` The corner: ${b.corner!.m} pair${b.corner!.m > 1 ? 's' : ''} of short rows open the outer edge by about ${Math.round((b.corner!.angle * 180) / Math.PI)}° (${pct(cornerE)} of a right angle)${cls !== 'flat' ? ' — the band is too narrow or too wide to turn a right angle cleanly' : ''}.` : ''}${isEdge && !isCorner ? ` Its edge is ${pct(shapeE)} of a half circle on its two rows${cls === 'ruffle' ? ': too full, it will frill' : cls === 'cup' ? ': too few stitches, it will pull flat and tight' : ''}.` : ''}`;
     return {
