@@ -453,11 +453,19 @@ export function emitProject(plan: LayoutPlan, opts: EmitOptions = {}): EmitResul
       const dirs = contacts.filter((c) => c.type === 'point' && (c.a === s.id || c.b === s.id) && inText(c.a) && inText(c.b))
         .map((c) => { const o = slots[c.a === s.id ? c.b : c.a]; return Math.atan2(o.cy - s.cy, o.cx - s.cx) / DEG; });
       if (!dirs.length) continue;
-      let best: { rot: number; err: number } | undefined;
+      // of the turns that face picots to the contacts equally well (within 0.5°), the one whose
+      // joined picots lie nearest the circle's touch points: compile places joined circles by touch
+      // point (core/project `touchPoints`, 12 per circle), and a picot half-way between two points
+      // is rounded down for one join and up for the next, turning the circle 30° between its joins
+      // (24 picots in hex packing: the odd picots lie half-way, the even ones on a point)
+      const offGrid = (a: number) => { const t = (90 - a) / 30; return Math.abs(t - Math.round(t)); };
+      let best: { rot: number; err: number; grid: number } | undefined;
       for (const a of ps) {
         const rot = norm180(dirs[0] - a);
-        const err = Math.max(...dirs.map((d) => nearest(ps, rot, d).err));
-        if (!best || err < best.err - 1e-9) best = { rot, err };
+        const near = dirs.map((d) => nearest(ps, rot, d));
+        const err = Math.max(...near.map((x) => x.err));
+        const grid = Math.max(...near.map((x) => offGrid(ps[x.k])));
+        if (!best || err < best.err - 0.5 || (err <= best.err + 0.5 && grid < best.grid - 1e-6)) best = { rot, err, grid };
       }
       if (best && best.err <= PICOT_TOL) maps[s.id] = { ...maps[s.id]!, rot: r1(best.rot) };
     }
