@@ -2,7 +2,7 @@ import { it } from 'vitest';
 import { appendFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { paramSetById, paramsFile } from '../params';
-import { PRESETS, generateDoily, randomSpec } from '.';
+import { MOTIFS, PRESETS, generateDoily, randomSpec } from '.';
 import { MANDALA_PRESETS, generateMandala, randomMandala } from './mandala';
 import { DOILY_RECIPES, MANDALA_RECIPES } from './mandala/recipes';
 import { DOILY_RECIPES_4, MANDALA_RECIPES_4, OFFERED_DOILY_RECIPES, OFFERED_MANDALA_RECIPES } from './mandala/recipes4';
@@ -43,5 +43,28 @@ it('credit hashes', () => {
     rec('mandala-default', s, () => generateMandala(randomMandala(s, { version: 4, params: W }), W));
     rec('mandala-20cm', s, () => generateMandala(randomMandala(s, { version: 4, params: W, sizeCm: 20 }), W));
     rec('mandala-45cm', s, () => generateMandala(randomMandala(s, { version: 4, params: W, sizeCm: 45 }), W));
+  }
+  // crownpoint designs (no sampler or preset uses the layer): the old credit swapped in, the text compared
+  const OLD = { book: 'Crochet and Drawn-Work (Corticelli), 1915', year: 1915, piece: 'Centrepiece with Coronation Cord, Fig. 72', slug: '', rounds: 'Rnds 13–18' };
+  const dc = { motif: 'solid' as const, params: { st: 'dc' } };
+  const hub = { motif: 'hub' as const, params: { form: 'disc' } };
+  const specs: [string, any, any][] = [
+    ['engine5 test design', { symmetry: 8, engine: 5, rounds: [{ motif: 'solid', params: { st: 'sc' } }, { motif: 'solid', params: { st: 'dc' } }, dc, dc, { motif: 'crownpoint', params: { rounds: 4 } }] }, T],
+    ['crownpoint 6-fold mirror e6', { symmetry: 6, mirror: true, engine: 6, rounds: [hub, dc, dc, dc, { motif: 'crownpoint', params: { rounds: 3 } }, { motif: 'filler', params: { st: 'sc' } }] }, T],
+    ['crownpoint 8-fold e4', { symmetry: 8, mirror: true, engine: 4, rounds: [hub, dc, dc, dc, dc, { motif: 'crownpoint' }] }, T],
+    ['crownpoint mandala 10-fold', { symmetry: 10, mode: 'mandala', engine: 5, rounds: [hub, dc, dc, dc, { motif: 'crownpoint', params: { rounds: 4 } }, { motif: 'filler' }] }, W],
+  ];
+  const NEW = MOTIFS.crownpoint.credit;
+  for (const [name, spec, ps] of specs) {
+    let a = '', b = '';
+    try {
+      a = generateDoily(spec, ps).text;
+      (MOTIFS.crownpoint as any).credit = OLD;
+      b = generateDoily(spec, ps).text;
+    } catch (e) { appendFileSync(OUT, `swap\t${name}\tERROR\t${String(e).slice(0, 80)}\n`); continue; } finally { (MOTIFS.crownpoint as any).credit = NEW; }
+    const la = a.split('\n'), lb = b.split('\n');
+    const diff = la.map((l, i) => (l === lb[i] ? null : i)).filter((x) => x !== null);
+    appendFileSync(OUT, `swap\t${name}\tstripped-equal=${strip(a) === strip(b)}\tlines=${la.length}/${lb.length}\tdiffering=${diff.map((i) => la[i!].slice(0, 6)).join(',')}\tusesCrown=${/crowned points after/.test(a)}\n`);
+    if (name === 'engine5 test design') appendFileSync(OUT, `swapnotes\tNEW\t${la[diff[0]!]}\nswapnotes\tOLD\t${lb[diff[0]!]}\n`);
   }
 }, 7_200_000);

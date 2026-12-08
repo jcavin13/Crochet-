@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, appendFileSync } from 'node:fs';
 import { it } from 'vitest';
 import { compilePattern } from '../notation';
 import { paramsFor } from '../params';
@@ -16,6 +16,6 @@ it('probe', () => {
     const o = { n, v: b.verdict, msg: b.message, s: b.s, shownS: b.shownS, nat: b.natural, natB: b.naturalBound, needed: b.needed, nr: b.neededRound,
       st: [b.stretch, b.stretchRound], comp: [b.compression, b.compressionRound], wave: [b.wave, b.waveRound], natWave: [b.naturalWave, b.naturalWaveRound],
       rounds: b.rounds.map((r) => [r.round, r.course?.toFixed?.(3) ?? r.course, (r as any).bars?.toFixed?.(3) ?? (r as any).bars]) };
-    console.log('PROBE ' + JSON.stringify(o));
+    appendFileSync('/tmp/claude-0/-home-user-Crochet-/415fd54c-32d7-5681-9fe8-235d84244e1c/scratchpad/sim/probe.txt', JSON.stringify(o) + '\n');
   }
 }, 900000);
