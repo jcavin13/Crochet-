@@ -263,7 +263,11 @@ one object, not tiles side by side).
 These stitches are not joins (audit 2, 2026-12-08): they get no `node.joinAt` (that field is only
 on join-as-you-go slip stitches, 1), no side join (`as you go`) is derived from them even when the
 named round is the other piece's last, and the piece view (`pieceGraph`) keeps them as the piece's
-own first-round stitches (their anchors lie outside the view). Such a definition is still compiled
+own first-round stitches: their anchors lie outside the view, so there `into` is empty and the node
+says what it hangs on, `external: { piece, round }` (global indices, as in `worksInto`).
+`validateGraph` accepts an unanchored stitch exactly when it carries `external`, and only in a
+graph without `pieces` (a view); `external` on an anchored node, a chain or a picot is
+`G_ANCHOR_COUNT`. A whole-project graph never has it. Such a definition is still compiled
 per piece, but it does not count as one that "writes its own joins": made with `joining …` it is
 `E_SYNTAX` saying it is worked into another piece and has no finished shape to join as you go (write
 its joins out with `along side … of …`). `validateGraph` checks that each `worksInto` entry names a
