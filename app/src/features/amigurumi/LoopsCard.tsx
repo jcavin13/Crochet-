@@ -1,18 +1,38 @@
-// Front / back loop rounds: folds for sharp edges, ridges for attached parts, texture bands.
-// Built for one thumb: big steppers and segmented choices, no drag, no small targets.
+// Folds, ridges and texture: rounds worked through the front or back loop only, placed on the
+// outline (a point of the drawing), plus the skirt or brim worked into a ridge's free loops.
+// Built for one thumb: tap a point in the drawing, then one big button; no drag, no small targets.
 import { Badge, Button, Card, IconButton, Input, SegmentedControl, Slider, Toggle } from '@/ui';
-import { loopOnly, partName, type LoopChoice, type LoopMark, type LoopUse, type RevolveResult } from '@/core/amigurumi';
+import {
+  SKIRT0, loopOnly, partName,
+  type LoopChoice, type LoopMark, type LoopUse, type OutlineAnchor, type PartSpec, type ProfilePoint, type RevolveResult,
+} from '@/core/amigurumi';
 
 export interface LoopDraft { from: number; to: number; use: LoopUse; loop: LoopChoice; for: string }
 export const DRAFT0: LoopDraft = { from: 2, to: 2, use: 'fold', loop: 'blo', for: '' };
 
 const USE_LABEL: Record<LoopUse, string> = { fold: 'Edge fold', ridge: 'Ridge', texture: 'Texture' };
 const rangeText = (a: number, b: number) => (a === b ? `Rnd ${a}` : `Rnds ${a}–${b}`);
+const cm = (mm: number) => (mm / 10).toFixed(1);
 
-export function markText(m: LoopMark): string {
-  const b = m.to ?? m.from;
-  const what = m.use === 'ridge' ? `ridge for ${partName(m.for)}` : m.use === 'texture' ? 'texture' : 'edge fold';
-  return `${rangeText(m.from, b)} · ${loopOnly(m.loop)} · ${what}`;
+/** "the point at r 3.0 · z 0.0 cm" / "60 % along the outline". */
+export function anchorText(a: OutlineAnchor, points: ProfilePoint[]): string {
+  if ('point' in a) {
+    const p = points[a.point];
+    return p ? `the point at r ${cm(p.r)} · z ${cm(p.z)} cm` : 'a point no longer in the drawing';
+  }
+  return `${Math.round(a.t * 100)} % along the outline`;
+}
+
+/** What a loop round does, in plain words, with the rounds it landed on. */
+export function loopText(m: LoopMark, points: ProfilePoint[], rounds: { from: number; to: number } | null | undefined): string {
+  const what = m.use === 'ridge'
+    ? (m.part ? `Loops left for a ${partName(m.for).toLowerCase()}` : `Loops left for ${partName(m.for)}`)
+    : m.use === 'texture' ? 'Texture band' : 'Edge fold';
+  const where = m.at
+    ? (m.use === 'texture' && m.until ? ` from ${anchorText(m.at, points)} to ${anchorText(m.until, points)}` : ` at ${anchorText(m.at, points)}`)
+    : '';
+  const rn = rounds ? rangeText(rounds.from, rounds.to) : 'no round (outside the piece)';
+  return `${what}${where} — ${rn}, ${loopOnly(m.loop)}`;
 }
 
 function Stepper({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (v: number) => void }) {
@@ -29,10 +49,29 @@ function Stepper({ label, value, min, max, onChange }: { label: string; value: n
   );
 }
 
+function PartControls({ part, onPart }: { part: PartSpec; onPart: (p: PartSpec) => void }) {
+  const set = (p: Partial<PartSpec>) => onPart({ ...part, ...p });
+  return (
+    <div className="ami-part">
+      <Slider label="Skirt length" value={Math.round(part.lengthMm)} min={10} max={150} step={5} onChange={(v) => set({ lengthMm: v })} format={(v) => `${cm(v)} cm`} />
+      <Slider label="Flare" value={part.flareDeg} min={0} max={100} step={5} onChange={(v) => set({ flareDeg: v })}
+        format={(v) => `${v}°`} hint="0° hangs straight down the body; 90° sticks straight out, like a hat brim." />
+      <SegmentedControl<'down' | 'up'> label="Skirt points" value={part.down ? 'down' : 'up'} onChange={(v) => set({ down: v === 'down' })}
+        options={[{ value: 'down', label: 'Points down' }, { value: 'up', label: 'Points up' }]} />
+      <SegmentedControl<PartSpec['edge']> label="Edge" value={part.edge} onChange={(v) => set({ edge: v })}
+        options={[{ value: 'plain', label: 'Plain edge' }, { value: 'rsc', label: 'Corded edge', title: 'A last round of reverse sc' }]} />
+    </div>
+  );
+}
+
 export function LoopsCard({
-  result, marks, onMarks, draft, onDraft, loopHeight, onLoopHeight, crisp, onCrisp, cornerDeg, onCornerDeg, onHover,
+  result, points, selected, onSelect, marks, onMarks, draft, onDraft, loopHeight, onLoopHeight, crisp, onCrisp, cornerDeg, onCornerDeg, onHover,
 }: {
-  result: RevolveResult;
+  result: RevolveResult | null;
+  points: ProfilePoint[];
+  /** The selected control point of the drawing, if any. */
+  selected: number | null;
+  onSelect?: (i: number | null) => void;
   marks: LoopMark[];
   onMarks: (m: LoopMark[]) => void;
   draft: LoopDraft;
@@ -45,77 +84,136 @@ export function LoopsCard({
   onCornerDeg: (v: number) => void;
   onHover?: (n: number | null) => void;
 }) {
-  const N = result.rounds.length;
+  const N = result?.rounds.length ?? 0;
   const from = Math.max(2, Math.min(draft.from, N));
   const to = draft.use === 'texture' ? Math.max(from, Math.min(draft.to, N)) : from;
   const set = (p: Partial<LoopDraft>) => onDraft({ ...draft, ...p });
-  const add = () => {
+  const addByRound = () => {
     const m: LoopMark = { from, loop: draft.loop, use: draft.use };
     if (to !== from) m.to = to;
     if (draft.use === 'ridge') m.for = partName(draft.for);
-    // a new mark replaces any it overlaps
-    const keep = marks.filter((x) => (x.to ?? x.from) < from || x.from > to);
-    onMarks([...keep, m].sort((a, b) => a.from - b.from));
+    // replaces round-number entries it overlaps
+    const keep = marks.filter((x) => x.from === undefined || x.at || (x.to ?? x.from) < from || x.from > to);
+    onMarks([...keep, m]);
   };
-  const corners = result.rounds.filter((r) => r.loopUse === 'corner');
-  const below = result.rounds[from - 2];
+  const samePlace = (a?: OutlineAnchor, b?: OutlineAnchor) => !!a && !!b && JSON.stringify(a) === JSON.stringify(b);
+  const place = (m: LoopMark) => onMarks([...marks.filter((x) => !samePlace(x.at, m.at)), m]);
+  const corners = result?.rounds.filter((r) => r.loopUse === 'corner') ?? [];
+  const below = result?.rounds[from - 2];
+  const selPt = selected !== null ? points[selected] : undefined;
+  const at: OutlineAnchor | null = selected !== null && selPt ? { point: selected } : null;
   return (
     <Card className="ami-loops">
-      <h2 className="ui-card__title">Front &amp; back loops</h2>
+      <h2 className="ui-card__title">Folds, ridges and texture</h2>
       <p className="small muted">
-        A round worked in <b>back loops only</b> leaves the front loops of the round below free on the outside, and the
-        fabric folds along it: a crisp edge (base of a cup, a flat foot), or a ridge to crochet a skirt, brim or hair into
-        later. <b>Front loops only</b> leaves the back loops free on the inside and folds the other way.
+        A crochet stitch has two loops on top. A round worked into only the <b>back loop</b> of each stitch below
+        leaves the front loops free on the outside, and the fabric folds along that line: a crisp edge (the base of
+        a cup, a flat foot), or a ridge of loops to crochet a skirt or brim into. <b>Front loops only</b> leaves the
+        back loops free on the inside and folds the other way. Each of these is placed on the outline, so it moves
+        with the drawing.
       </p>
+
+      {result && result.loopProposals.length > 0 && (
+        <div className="ami-loops__offers" aria-label="Suggested folds">
+          {result.loopProposals.map((p) => (
+            <div key={`${p.point}-${p.round}`} className="ami-loops__row">
+              <span className="small">Sharp corner ({p.angleDeg}°){p.point !== undefined ? ` at ${anchorText({ point: p.point }, points)}` : ''}: fold it on <b>Rnd {p.round}</b>{p.change ? ` (${p.change > 0 ? `+${p.change}` : `−${-p.change}`} there, kept)` : ''}?</span>
+              <Button size="sm" onClick={() => place(p.point !== undefined ? { at: { point: p.point }, loop: 'blo', use: 'fold' } : { from: p.round, loop: 'blo', use: 'fold' })}>Fold the edge here</Button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="ami-loops__here">
+        {at && selPt ? (
+          <>
+            <span className="small"><b>At {anchorText(at, points)}</b>{selected! + 1 < points.length ? '' : ' (the end of the outline)'}:</span>
+            <SegmentedControl<LoopChoice> label="Work in" value={draft.loop} onChange={(v) => set({ loop: v })}
+              options={[{ value: 'blo', label: 'Back loops', title: 'Front loops of the round below stay free on the outside' }, { value: 'flo', label: 'Front loops', title: 'Back loops stay free on the inside' }]} />
+            <div className="ami-loops__actions">
+              <Button block onClick={() => place({ at, loop: draft.loop, use: 'fold' })}>Fold the edge here</Button>
+              <Button block onClick={() => place({ at, loop: draft.loop, use: 'ridge', for: 'skirt', part: { ...SKIRT0 } })}>Leave loops for a skirt here</Button>
+              {selected! + 1 < points.length && (
+                <Button block onClick={() => place({ at, until: { point: selected! + 1 }, loop: draft.loop, use: 'texture' })}>Texture from here to the next point</Button>
+              )}
+            </div>
+          </>
+        ) : (
+          <p className="small ami-hint">Tap a point in the drawing to fold the edge there, leave loops for a skirt, or start a texture band. Add a point first where there is none.</p>
+        )}
+      </div>
+
+      {marks.length > 0 && (
+        <>
+          <h3 className="ami-loops__sub">Rounds worked in one loop</h3>
+          <ul className="ami-loops__list">
+            {marks.map((m, i) => {
+              const rr = result?.loopRounds[i];
+              const pt = m.at && 'point' in m.at ? m.at.point : null;
+              return (
+                <li key={i} onPointerEnter={() => onHover?.(rr?.from ?? null)} onPointerLeave={() => onHover?.(null)}>
+                  <div className="ami-loops__item">
+                    <Badge tone={m.use === 'fold' ? 'accent' : m.use === 'ridge' ? 'info' : 'outline'}>{m.loop === 'flo' ? 'Front' : 'Back'}</Badge>
+                    <button type="button" className="ami-loops__text small" onClick={() => pt !== null && onSelect?.(pt)} disabled={pt === null}>{loopText(m, points, rr)}</button>
+                    <IconButton icon="trash" label={`Remove: ${loopText(m, points, rr)}`} onClick={() => onMarks(marks.filter((_, j) => j !== i))} />
+                  </div>
+                  {m.use === 'ridge' && (
+                    <div className="ami-loops__part">
+                      <SegmentedControl<'skirt' | 'note'> label="What goes into the loops" value={m.part ? 'skirt' : 'note'}
+                        onChange={(v) => onMarks(marks.map((x, j) => (j === i ? (v === 'skirt' ? { ...x, part: x.part ?? { ...SKIRT0 }, for: x.for && x.for !== 'a later part' ? x.for : 'skirt' } : { ...x, part: undefined }) : x)))}
+                        options={[{ value: 'skirt', label: 'Make a skirt / brim' }, { value: 'note', label: 'Just a note (hair, ears…)' }]} />
+                      {m.part && <PartControls part={m.part} onPart={(p) => onMarks(marks.map((x, j) => (j === i ? { ...x, part: p } : x)))} />}
+                      {!m.part && (
+                        <label className="ui-field">
+                          <span className="ui-field__label">What goes into the loops</span>
+                          <Input value={m.for ?? ''} maxLength={40} placeholder="hair, ears…" onChange={(e) => onMarks(marks.map((x, j) => (j === i ? { ...x, for: e.target.value } : x)))} />
+                        </label>
+                      )}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
 
       <div className="ami-loops__auto">
         <Toggle label="Fold sharp corners automatically" checked={crisp} onChange={onCrisp} />
         {crisp && (
           <Slider label="Corner sharper than" value={cornerDeg} min={20} max={120} step={5} onChange={onCornerDeg}
-            format={(v) => `${v}°`} hint={corners.length ? `Auto: ${corners.map((r) => `Rnd ${r.n}`).join(', ')} in back loops (the first even round after the corner).` : 'No automatic fold: no corner this sharp is followed by a round that keeps its count.'} />
+            format={(v) => `${v}°`} hint={corners.length ? `Folded by itself: ${corners.map((r) => `Rnd ${r.n}`).join(', ')} (the first round after the corner that keeps its count).` : 'Nothing folded by itself: no corner this sharp is followed by a round that keeps its count.'} />
         )}
-        {result.loopProposals.map((p) => (
-          <div key={p.round} className="ami-loops__row">
-            <span className="small">Corner of {p.angleDeg}° at <b>Rnd {p.round}</b> ({p.change > 0 ? `+${p.change}` : `−${-p.change}`}): not folded, it changes count.</span>
-            <Button size="sm" onClick={() => onMarks([...marks.filter((x) => x.from > p.round || (x.to ?? x.from) < p.round), { from: p.round, loop: 'blo', use: 'fold' }])}>Fold here</Button>
+      </div>
+
+      {N > 1 && (
+        <details className="ami-details">
+          <summary>By round number instead</summary>
+          <div className="ami-loops__form">
+            <p className="small muted">A round chosen by number stays on that number when the drawing or gauge changes; one placed on the outline moves with it.</p>
+            <SegmentedControl<LoopUse> label="Use" value={draft.use} onChange={(v) => set({ use: v })}
+              options={(['fold', 'ridge', 'texture'] as const).map((v) => ({ value: v, label: USE_LABEL[v] }))} />
+            <SegmentedControl<LoopChoice> label="Loop" value={draft.loop} onChange={(v) => set({ loop: v })}
+              options={[{ value: 'blo', label: 'Back loops' }, { value: 'flo', label: 'Front loops' }]} />
+            <div className="ami-loops__steps">
+              <Stepper label={draft.use === 'texture' ? 'From' : 'Round'} value={from} min={2} max={N} onChange={(v) => { set({ from: v, to: Math.max(v, draft.to) }); onHover?.(v); }} />
+              {draft.use === 'texture' && <Stepper label="To" value={to} min={from} max={N} onChange={(v) => { set({ to: v }); onHover?.(v); }} />}
+            </div>
+            {draft.use === 'ridge' && (
+              <label className="ui-field">
+                <span className="ui-field__label">What goes into the loops</span>
+                <Input value={draft.for} maxLength={40} placeholder="skirt, brim, hair…" onChange={(e) => set({ for: e.target.value })} />
+                <span className="ui-field__hint">{below ? `${below.count} free ${draft.loop === 'flo' ? 'back' : 'front'} loops on Rnd ${from - 1}.` : ''}</span>
+              </label>
+            )}
+            <Button variant="primary" block onClick={addByRound}>Work {rangeText(from, to)} in {draft.loop === 'flo' ? 'front' : 'back'} loops</Button>
           </div>
-        ))}
-      </div>
-
-      {marks.length > 0 && (
-        <ul className="ami-loops__list" aria-label="Marked rounds">
-          {marks.map((m, i) => (
-            <li key={`${m.from}-${i}`} onPointerEnter={() => onHover?.(m.from)} onPointerLeave={() => onHover?.(null)}>
-              <Badge tone={m.use === 'fold' ? 'accent' : m.use === 'ridge' ? 'info' : 'outline'}>{m.loop.toUpperCase()}</Badge>
-              <span className="small">{markText(m)}{m.from > N ? ' (past the last round)' : ''}</span>
-              <IconButton icon="trash" label={`Remove ${rangeText(m.from, m.to ?? m.from)}`} onClick={() => onMarks(marks.filter((_, j) => j !== i))} />
-            </li>
-          ))}
-        </ul>
+        </details>
       )}
-
-      <div className="ami-loops__form">
-        <SegmentedControl<LoopUse> label="Use" value={draft.use} onChange={(v) => set({ use: v, loop: v === 'texture' ? draft.loop : 'blo' })}
-          options={(['fold', 'ridge', 'texture'] as const).map((v) => ({ value: v, label: USE_LABEL[v] }))} />
-        <SegmentedControl<LoopChoice> label="Loop" value={draft.loop} onChange={(v) => set({ loop: v })}
-          options={[{ value: 'blo', label: 'Back loops', title: 'BLO: front loops of the round below stay free on the outside' }, { value: 'flo', label: 'Front loops', title: 'FLO: back loops stay free on the inside' }]} />
-        <div className="ami-loops__steps">
-          <Stepper label={draft.use === 'texture' ? 'From' : 'Round'} value={from} min={2} max={N} onChange={(v) => { set({ from: v, to: Math.max(v, draft.to) }); onHover?.(v); }} />
-          {draft.use === 'texture' && <Stepper label="To" value={to} min={from} max={N} onChange={(v) => { set({ to: v }); onHover?.(v); }} />}
-        </div>
-        {draft.use === 'ridge' && (
-          <label className="ui-field">
-            <span className="ui-field__label">What goes on the ridge</span>
-            <Input value={draft.for} maxLength={40} placeholder="skirt, brim, hair…" onChange={(e) => set({ for: e.target.value })} />
-            <span className="ui-field__hint">{below ? `${below.count} free ${draft.loop === 'flo' ? 'back' : 'front'} loops on Rnd ${from - 1}. Only the ridge and a note are written; the part itself is not generated.` : ''}</span>
-          </label>
-        )}
-        <Button variant="primary" block onClick={add}>Mark {rangeText(from, to)}</Button>
-      </div>
 
       <Slider label="Height of a one-loop round" value={loopHeight} min={0.9} max={1.3} step={0.01} onChange={onLoopHeight}
         format={(v) => `×${v.toFixed(2)}`}
-        hint="×1.00 = no adjustment (the default). Nominal, not measured. One-loop rounds are said to come out a little taller and looser; there is no measured figure here, so the default is no adjustment. Set it from your own swatch: it moves only the rounds you mark." />
+        hint="×1.00 = no adjustment (the default). Nominal, not measured. One-loop rounds are said to come out a little taller and looser; there is no measured figure here, so the default is no adjustment. Set it from your own swatch: it moves only the rounds placed here." />
     </Card>
   );
 }

@@ -18,7 +18,8 @@ import { paramSetById, stitchParam } from '../params';
 import { distanceToProfile, endStyles, pointAt, sampleProfile, type EndStyle, type Profile, type SampledProfile } from './profile';
 import { classifyRounds, roundRange, type ScheduleSection } from './sections';
 import { emitPattern, hookLabel, spreadEvenly, compressUnits, type AmiStitch, type EmitRound, type Unit } from './rounds';
-import { loopOnly, markedRounds, resolveLoopMarks, type LoopChoice, type LoopMark, type LoopUse } from './loops';
+import { anchorLoopMarks, loopOnly, markedRounds, resolveLoopMarks, roundAtS, type LoopChoice, type LoopMark, type LoopUse, type PartSpec } from './loops';
+import { generatePart, partPieceName, type PartResult } from './parts';
 
 const TAU = 2 * Math.PI;
 
@@ -129,10 +130,18 @@ export interface RevolveResult {
   targetDims: { heightMm: number; diameterMm: number };
   maxDistance: number;
   warnings: RevolveWarning[];
-  /** Sharp corners that got no automatic back-loop round: the round a fold could be marked on. */
-  loopProposals: { round: number; angleDeg: number; change: number }[];
+  /**
+   * Sharp corners of the outline with no fold yet: an offer, never applied by itself. `round` is
+   * the round a fold there would be worked on (its bottom edge nearest the corner), `point` the
+   * profile point of the corner (anchor a fold to it with `{ at: { point } }`).
+   */
+  loopProposals: { round: number; angleDeg: number; change: number; point?: number }[];
   /** Free loops left for attached parts: on round `of` (the round below the ridge round). */
-  ridges: { round: number; of: number; loop: LoopChoice; loops: number; for: string }[];
+  ridges: { round: number; of: number; loop: LoopChoice; loops: number; for: string; part?: PartSpec }[];
+  /** Where each entry of `loops` landed for this outline and gauge (null: ignored). */
+  loopRounds: ({ from: number; to: number } | null)[];
+  /** Parts generated into ridges' free loops (skirts), each its own piece of the pattern. */
+  parts: PartResult[];
 }
 
 /** Rough yarn per stitch as a multiple of (w + h): a loop count heuristic, not measured. */
@@ -194,9 +203,13 @@ export function revolve(opts: RevolveOptions): RevolveResult {
   // marked one-loop rounds may be given a nominal height other than h (default: no adjustment);
   // taller rounds cover more of the outline, so fewer rounds fit it
   const loopH = opts.loopHeight ?? 1;
-  const marked = markedRounds(opts.loops);
-  const adjust = Number.isFinite(loopH) && loopH > 0 && loopH !== 1 && marked.size > 0;
   const G0 = Math.max(1, Math.round(L / h));
+  // loop rounds placed on the outline get their round numbers here, from the plain round spacing
+  const K0 = closedEnd ? Math.max(1, G0 - 1) : G0, hs0 = closedEnd ? L / G0 : h;
+  const anchored = anchorLoopMarks(opts.loops, Array.from({ length: K0 }, (_, i) => (closedEnd ? Math.min((i + 1) * hs0, L) : (i + 1) * hs0)), sp);
+  const loopMarks = anchored.marks;
+  const marked = markedRounds(loopMarks);
+  const adjust = Number.isFinite(loopH) && loopH > 0 && loopH !== 1 && marked.size > 0;
   const nTall = adjust ? [...marked].filter((n) => n <= (closedEnd ? G0 - 1 : G0)).length : 0;
   const G = adjust ? Math.max(1, Math.round(L / h - nTall * (loopH - 1))) : G0;
   const K = closedEnd ? Math.max(1, G - 1) : G;
@@ -307,7 +320,8 @@ export function revolve(opts: RevolveOptions): RevolveResult {
   if (clampBy.min.length) warnings.push({ severity: 'info', code: 'min', rounds: clampBy.min, message: `${ranges(clampBy.min)}: the profile is narrower than 4 stitches around; kept at 4 (a closed tube).` });
 
   // --- units, stagger, direction
-  const marks = resolveLoopMarks(opts.loops, counts.length);
+  const marks = resolveLoopMarks(loopMarks, counts.length);
+  marks.ignored.unshift(...anchored.ignored);
   const usedCorners = new Set<number>();
   const proposals: (RevolveResult['loopProposals'][number] & { corner: number })[] = [];
   prev = startInfo.kind === 'chain' ? startInfo.count : 0;
@@ -341,10 +355,6 @@ export function revolve(opts: RevolveOptions): RevolveResult {
       const cr = corners.find((co) => !usedCorners.has(co.index) && c.s > co.s && c.s - co.s <= 2.5 * h);
       if (cr) { blo = true; usedCorners.add(cr.index); }
     }
-    if (crisp && !mark && !blo && i > 0) {
-      const cr = corners.find((co) => !usedCorners.has(co.index) && !proposals.some((p) => p.corner === co.index) && c.s > co.s && c.s - co.s <= 2.5 * h);
-      if (cr) proposals.push({ round: i + 1, angleDeg: Math.round((cr.angle * 180) / Math.PI), change: c.count - prev, corner: cr.index });
-    }
     const loop: LoopChoice | undefined = mark?.loop ?? (blo ? 'blo' : undefined);
     const text = i === 0
       ? startInfo.kind === 'ring' ? `mr, ${c.count} ${stitch} in ring` : compressUnits(units, stitch, { intoChain: true })
@@ -377,6 +387,14 @@ export function revolve(opts: RevolveOptions): RevolveResult {
     r.error = r.realised.r - r.target.r;
     r.distance = distanceToProfile(sp, r.realised);
   });
+  // offers: every sharp corner without a fold, on the round whose bottom edge is nearest it
+  const tops = rounds.map((r) => r.s);
+  for (const co of corners) {
+    if (usedCorners.has(co.index)) continue;
+    const rn = roundAtS(co.s, tops);
+    if (rn === null) continue;
+    proposals.push({ round: rn, angleDeg: Math.round((co.angle * 180) / Math.PI), change: rounds[rn - 1].change, corner: co.index, ...(co.point !== undefined ? { point: co.point } : {}) });
+  }
   if (crisp) {
     const missed = corners.filter((co) => !usedCorners.has(co.index));
     if (missed.length) warnings.push({ severity: 'info', code: 'corner', message: `${missed.length === 1 ? 'A sharp corner falls' : `${missed.length} sharp corners fall`} on rounds that change count, so no back-loop round was added there; the corner will be rounded.` });
@@ -398,8 +416,13 @@ export function revolve(opts: RevolveOptions): RevolveResult {
     const r0 = g[0], rs = g.map((r) => r.n);
     const where = r0.loop === 'flo' ? 'back loops' : 'front loops', side = r0.loop === 'flo' ? 'inside' : 'outside';
     if (r0.loopUse === 'ridge') {
-      for (const r of g) ridges.push({ round: r.n, of: r.n - 1, loop: r.loop!, loops: r.prev, for: r.ridgeFor ?? 'a later part' });
-      warnings.push({ severity: 'info', code: 'loops', rounds: rs, message: `${ranges(rs)}: ${loopOnly(r0.loop!)}, so the ${where} of ${g.map((r) => `Rnd ${r.n - 1} (${r.prev})`).join(', ')} stay free on the ${side} — a ridge to crochet ${r0.ridgeFor} into later. Only the ridge is written; the attached part is not generated.` });
+      let withPart = false;
+      for (const r of g) {
+        const part = marks.byRound.get(r.n)?.part;
+        if (part) withPart = true;
+        ridges.push({ round: r.n, of: r.n - 1, loop: r.loop!, loops: r.prev, for: r.ridgeFor ?? 'a later part', ...(part ? { part } : {}) });
+      }
+      warnings.push({ severity: 'info', code: 'loops', rounds: rs, message: `${ranges(rs)}: ${loopOnly(r0.loop!)}, so the ${where} of ${g.map((r) => `Rnd ${r.n - 1} (${r.prev})`).join(', ')} stay free on the ${side} — a ridge to crochet ${r0.ridgeFor} into later. ${withPart ? 'The part is written as its own piece after the body.' : 'Only the ridge is written; the attached part is not generated.'}` });
     } else if (r0.loopUse === 'texture') {
       warnings.push({ severity: 'info', code: 'loops', rounds: rs, message: `${ranges(rs)}: ${loopOnly(r0.loop!)} for texture — a line of free ${where} on the ${side} at every round.` });
     } else {
@@ -501,13 +524,28 @@ export function revolve(opts: RevolveOptions): RevolveResult {
   const after = closedEnd
     ? ['Leave a 20 cm tail, weave it through the front loops of the last round and pull tight to close.']
     : ['Weave in the ends.'];
+  // --- parts worked into the ridges' free loops, each its own piece
+  const parts: PartResult[] = [];
+  for (const rd of ridges) {
+    if (!rd.part) continue;
+    const name = partPieceName(rd.for, ['Body', ...parts.map((x) => x.name)]);
+    const part = generatePart({
+      spec: rd.part, name, of: rd.of, ridge: rd.round, loop: rd.loop, loops: rd.loops,
+      attach: realised[rd.of] ?? realised[realised.length - 1], w, h, stitch, stagger,
+    });
+    parts.push(part);
+    for (const n of part.notes) warnings.push({ severity: 'info', code: 'loops', message: n });
+  }
   for (const rd of ridges) {
     const lp = rd.loop === 'flo' ? 'back' : 'front';
+    const made = parts.find((x) => x.ridge === rd.round);
+    if (made) { after.push(`${made.name}: see piece ${made.name} below, worked into the free ${lp} loops of Rnd ${rd.of}.`); continue; }
     after.push(`${rd.for.charAt(0).toUpperCase()}${rd.for.slice(1)}: join yarn in any free ${lp} loop of Rnd ${rd.of} and work into its ${rd.loops} free ${lp} loops (for example, sc in each free loop around), then continue in rounds as that part needs. Not generated here.`);
   }
   const { text, roundLine } = emitPattern({
     header, preamble, rounds: emitRounds, after,
     foundation: startInfo.kind === 'chain' ? `ch ${startInfo.count}, join with sl st in first ch` : undefined,
+    ...(parts.length ? { bodyName: 'Body', pieces: parts.map((x) => ({ name: x.name, before: x.before, foundation: x.foundation, rounds: x.emit })) } : {}),
   });
   rounds.forEach((r, i) => { r.line = roundLine[i]; });
 
@@ -524,6 +562,12 @@ export function revolve(opts: RevolveOptions): RevolveResult {
     maxDistance, warnings,
     loopProposals: proposals.filter((p) => !usedCorners.has(p.corner)).map(({ corner: _c, ...p }) => p),
     ridges,
+    loopRounds: (loopMarks ?? []).map((m) => {
+      if (m.from === undefined) return null;
+      const a = Math.max(2, Math.round(Math.min(m.from, m.to ?? m.from))), b = Math.min(rounds.length, Math.round(Math.max(m.from, m.to ?? m.from)));
+      return a <= b ? { from: a, to: b } : null;
+    }),
+    parts,
   };
 }
 

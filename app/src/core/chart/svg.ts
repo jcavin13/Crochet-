@@ -8,7 +8,7 @@ import { colorOf, hasColors } from '../graph/queries';
 import { framePath } from './frames';
 import { NOTE_LH, noteLines } from './closing';
 import { boundsUpto } from './layout';
-import { glyph, legendEntries, magicRingGlyph, paddingRingGlyph, sampleGlyph, type SymbolOptions } from './symbols';
+import { glyph, legendEntries, magicRingGlyph, paddingRingGlyph, sampleGlyph, scFeet, type SymbolOptions } from './symbols';
 import type { ChartLayout, ChartNode, ChartRound } from './types';
 import type { WedgeView } from './wedge';
 import { chartTiers, levelBounds, tierLevels } from './tiers';
@@ -401,11 +401,13 @@ export function chartToSvg(full: ChartLayout, o: SvgOptions = {}): string {
     const g = paddingRingGlyph(layout.ring.r, layout.ring.wraps);
     out.push(`<g class="sym" data-sym="pr"><path d="${g.stroke}"/></g>`);
   }
+  // (stems standing on a single crochet start at its cross)
+  const symO: SymbolOptions = { ...o.symbols, feet: scFeet(layout.nodes, o.symbols) };
   if (yarn) {
     // yarn colours: a soft halo under every symbol, one path per colour
     const byId = new Map(layout.nodes.map((n) => [n.id, n] as [number, typeof n]));
     for (const t of c2cTileFills(layout, yarn, upto)) out.push(`<path data-tiles="${esc(t.key)}" d="${t.d}" fill="${t.hex}" fill-opacity="0.45" stroke="none"/>`);
-    for (const h of yarnHalos(layout, yarn, (id) => glyph(byId.get(id)!, o.symbols), upto, W8 && !ghost ? W8.inside : undefined)) {
+    for (const h of yarnHalos(layout, yarn, (id) => glyph(byId.get(id)!, symO), upto, W8 && !ghost ? W8.inside : undefined)) {
       // (a colour close to the paper's: edged in a darker shade of itself, so it still shows)
       if (h.edge) out.push(`<path data-color-edge="${esc(h.key)}" d="${h.d}" fill="none" stroke="${h.edge}" stroke-width="0.46" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.9"/>`);
       out.push(`<path data-color="${esc(h.key)}" d="${h.d}" fill="none" stroke="${h.hex}" stroke-width="0.34" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.9"/>`);
@@ -427,7 +429,7 @@ export function chartToSvg(full: ChartLayout, o: SvgOptions = {}): string {
     if (tLevel && !tLevel[n.id]) continue;
     const lvl = Math.min(W8 ? W8.inside[n.id] : 2, tLevel ? (tLevel[n.id] === 1 ? 1 : 2) : 2);
     if (lvl === 0 && (!ghost || layeredRepeat)) continue;
-    const g = glyph(n, o.symbols);
+    const g = glyph(n, symO);
     const alt = !o.mono && n.round % 2 === 1 ? ' alt' : '';
     // a round worked behind (notation.md 3.13): a layer behind — lighter, its stems dashed
     const bh = n.behind ? (behindDashed(n) ? ' bh dash' : ' bh') : '';

@@ -23,6 +23,12 @@ export interface SymbolOptions {
    * shown small (never past `symbolRoom`, so marks do not collide).
    */
   scale?: number;
+  /**
+   * Where a stem standing on a single crochet starts: given a leg's anchor point (the top of the
+   * stitch it is worked into), the top of that sc's cross, or undefined for any other anchor.
+   * Built for a layout with `scFeet`; without it stems start at their anchor points.
+   */
+  feet?: (p: Pt) => Pt | undefined;
 }
 export interface Glyph { stroke: string; fill: string }
 
@@ -299,21 +305,26 @@ function stitchGlyph(n: ChartNode, o: SymbolOptions, K = 1): Glyph {
   const mean = legsRaw.reduce((a, p) => ({ x: a.x + p.x / legsRaw.length, y: a.y + p.y / legsRaw.length }), { x: 0, y: 0 });
   const dir = norm(sub(T, mean));
   const perp = perpOf(dir);
-  const gapped = legsRaw.map((p) => add(p, norm(sub(T, p)), SYM.gap));
-  const A = add(mean, dir, SYM.gap);
-  const L = Math.max(0.2, len(sub(T, A)));
+  const L = Math.max(0.2, len(sub(T, add(mean, dir, SYM.gap))));
+  // A stem standing on a single crochet starts at the top of its cross (drawn below the sc's top,
+  // the point its leg is anchored to), not in the empty space above it (review 2026-12-08).
+  const legsAt = n.legs.length && o.feet ? legsRaw.map((p) => o.feet!(p) ?? p) : legsRaw;
+  const meanAt = legsAt === legsRaw ? mean : legsAt.reduce((a, p) => ({ x: a.x + p.x / legsAt.length, y: a.y + p.y / legsAt.length }), { x: 0, y: 0 });
+  const gapped = legsAt.map((p) => add(p, norm(sub(T, p)), SYM.gap));
+  const A = add(meanAt, norm(sub(T, meanAt)), SYM.gap);
+  const footA = A;
   let stroke = '';
   let fill = '';
   const base = sp.base;
   const collapsed = gapped.every((p) => len(sub(p, gapped[0])) < 0.08);
 
   if ((base === 'sc' || base === 'rsc') && sp.legs === 1) {
-    const C = add(T, dir, -Math.min(L / 2, 0.42));
-    const a = Math.min(0.21, Math.max(0.12, L * 0.3)) * Math.min(K, Math.max(1, (L * 0.45) / 0.21));
+    const { C, a } = scCross(T, dir, L, K);
     // worked into the same place as its neighbour (inc): join the fan to the anchor; a spike: its
     // long leg down to the round it is worked into
     // (a spike's leg reaches into the symbol of the stitch it is worked into, below that stitch's top)
-    if ((n.fan || sp.spike) && L - Math.min(L / 2, 0.42) - a > (sp.spike ? 0.05 : 0.4)) stroke += line(sp.spike ? add(mean, dir, -SPIKE_DIP) : A, add(C, dir, -a * 0.75));
+    // (a fan's stalk, when drawn, reaches down to the cross of an sc it stands on, like any stem)
+    if ((n.fan || sp.spike) && L - Math.min(L / 2, 0.42) - a > (sp.spike ? 0.05 : 0.4)) stroke += line(sp.spike ? add(mean, dir, -SPIKE_DIP) : footA, add(C, dir, -a * 0.75));
     // The cross itself stays upright on the page (review R23): rotated with the round, a × at
     // 45° reads as a + (and vice versa), so the two conventions would look alike in one chart.
     const k = a * 0.7071;
@@ -439,6 +450,37 @@ function seamGlyph(n: ChartNode, o: SymbolOptions, K = 1): Glyph {
     return { stroke, fill: '' };
   }
   return { stroke, fill: circle(T, r) };
+}
+
+/** An sc's cross: its centre and half-size, for a stitch topped at T whose stem (A → T) is L long along dir. */
+function scCross(T: Pt, dir: Pt, L: number, K: number): { C: Pt; a: number } {
+  const C = add(T, dir, -Math.min(L / 2, 0.42));
+  const a = Math.min(0.21, Math.max(0.12, L * 0.3)) * Math.min(K, Math.max(1, (L * 0.45) / 0.21));
+  return { C, a };
+}
+
+/**
+ * The tops of a layout's single crochets mapped to the tops of their crosses (`SymbolOptions.feet`):
+ * a stem anchored at an sc's top is drawn from the cross, which sits below that point. Spikes, sc
+ * decreases and the low-detail glyphs are left out.
+ */
+export function scFeet(nodes: readonly ChartNode[], o: SymbolOptions = {}): (p: Pt) => Pt | undefined {
+  const K = o.scale ?? 1;
+  const key = (p: Pt) => `${Math.round(p.x * 1e4)},${Math.round(p.y * 1e4)}`;
+  const m = new Map<string, Pt>();
+  for (const n of nodes) {
+    if (n.kind !== 'stitch' || n.symbol.spike || n.symbol.seam || n.symbol.tag || n.symbol.legs !== 1) continue;
+    if (n.symbol.base !== 'sc' && n.symbol.base !== 'rsc') continue;
+    const T: Pt = { x: n.x, y: n.y };
+    const legs = n.legs.length ? n.legs : [add(T, { x: Math.cos(n.rot), y: Math.sin(n.rot) }, -1)];
+    const mean = legs.reduce((a, p) => ({ x: a.x + p.x / legs.length, y: a.y + p.y / legs.length }), { x: 0, y: 0 });
+    const dir = norm(sub(T, mean));
+    const L = Math.max(0.2, len(sub(T, add(mean, dir, SYM.gap))));
+    const { C, a } = scCross(T, dir, L, K);
+    // (the upright cross reaches at least a·√½ along the stem from its centre)
+    m.set(key(T), add(C, dir, a * 0.7071));
+  }
+  return (p) => (m.size ? m.get(key(p)) : undefined);
 }
 
 function smallX(c: Pt, d: Pt, K = 1): string {

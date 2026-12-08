@@ -16,7 +16,7 @@ import { YarnPanel } from '@/features/yarn/YarnPanel';
 import { CalibrationCard } from './CalibrationCard';
 import { ScheduleCard } from './ScheduleCard';
 import { DRAFT0, LoopsCard, type LoopDraft } from './LoopsCard';
-import { DEFAULT_CORNER_DEG, GAUGE0, INITIAL, fromPreset, revolveOptionsOf, specOf, type ShapeState } from './shapeState';
+import { DEFAULT_CORNER_DEG, GAUGE0, INITIAL, fromPreset, remapAnchors, revolveOptionsOf, specOf, type ShapeState } from './shapeState';
 
 const SimView = lazy(() => import('@/features/sim/SimView')) as React.LazyExoticComponent<(p: SimViewProps) => React.ReactNode>;
 
@@ -66,7 +66,8 @@ export function ShapeTab() {
   const setHeight = (mm: number) => set({ points: scaleProfile({ points: st.points }, mm).points });
 
   const selPt = sel !== null ? st.points[sel] : undefined;
-  const updatePoints = (points: ProfilePoint[]) => set({ points, custom: true });
+  // loop rounds placed on control points stay on the same points when one is added or removed
+  const updatePoints = (points: ProfilePoint[]) => setSt((s) => ({ ...s, points, custom: true, loops: remapAnchors(s.loops, s.points, points, s.smooth, s.ends) }));
   const addPoint = () => {
     // after the selected point, or in the middle of the longest span
     const P = st.points;
@@ -143,9 +144,17 @@ export function ShapeTab() {
           <span><i className="ami-dot" style={{ background: KIND_COLOR.inc }} /> inc</span>
           <span><i className="ami-dot" style={{ background: KIND_COLOR.dec }} /> dec</span>
           <span><i className="ami-dot" style={{ background: KIND_COLOR.even }} /> even</span>
+          {result?.rounds.some((r) => r.fold) && <span><i className="ami-swatch ami-swatch--fold" /> edge fold</span>}
+          {result?.rounds.some((r) => r.loopUse === 'ridge' || r.loopUse === 'texture') && <span><i className="ami-swatch ami-swatch--ridge" /> loops left free / texture</span>}
+          {!!result?.parts.length && <span><i className="ami-swatch ami-swatch--band" /> {result.parts.map((p) => p.name.toLowerCase()).join(', ')}</span>}
         </div>
         <p className="small muted ami-editor-help">Drag the points. Tap the curve to add a point; select one to remove it or make it a corner (arrow keys nudge it). The dashed line is the axis the profile is turned around.</p>
       </Card>
+
+      <LoopsCard result={result} points={st.points} selected={sel} onSelect={setSel} marks={st.loops ?? []} onMarks={(m) => set({ loops: m.length ? m : undefined })}
+        draft={draft} onDraft={setDraft} loopHeight={st.loopHeight ?? 1} onLoopHeight={(v) => set({ loopHeight: v === 1 ? undefined : v })}
+        crisp={st.crisp} onCrisp={(v) => set({ crisp: v })} cornerDeg={st.cornerDeg ?? DEFAULT_CORNER_DEG}
+        onCornerDeg={(v) => set({ cornerDeg: v === DEFAULT_CORNER_DEG ? undefined : v })} onHover={setHl} />
 
       <CalibrationCard inputs={gIn} onChange={(patch) => set({ gauge: { ...gIn, ...patch } })} gauge={gauge} nominal={nominalGauge}
         stitch={st.stitch} result={result} band={bands?.heights ?? null} />
@@ -186,10 +195,6 @@ export function ShapeTab() {
 
       <ScheduleCard result={result} onHover={setHl} onPick={pickRounds} />
 
-      <LoopsCard result={result} marks={st.loops ?? []} onMarks={(m) => set({ loops: m.length ? m : undefined })}
-        draft={draft} onDraft={setDraft} loopHeight={st.loopHeight ?? 1} onLoopHeight={(v) => set({ loopHeight: v === 1 ? undefined : v })}
-        crisp={st.crisp} onCrisp={(v) => set({ crisp: v })} cornerDeg={st.cornerDeg ?? DEFAULT_CORNER_DEG}
-        onCornerDeg={(v) => set({ cornerDeg: v === DEFAULT_CORNER_DEG ? undefined : v })} onHover={setHl} />
 
       <Card className="ami-yarn">
         {compiled.pattern && !compiled.pending
@@ -224,6 +229,7 @@ export function ShapeTab() {
           The spring simulation of the compiled pattern, <strong>without stuffing</strong>: a closed piece relaxes like an empty bag
           (often a flattened dome or bell), not into the drawn profile. Read it as which way the shape tends, not as a preview of the
           stuffed toy. It has no gravity or self-collision, and can be slow on large pieces.
+          {!!result.parts.length && <> <strong>The {result.parts.map((p) => p.name.toLowerCase()).join(' and ')} is shown as a separate piece, not attached to the body</strong>: the pattern notation cannot yet say that it is worked into the body's free loops. Back- and front-loop rounds are not modelled as folds there either.</>}
         </p>
         {simOn && (compiled.pattern
           ? <Suspense fallback={<p className="small muted">Loading the 3D view…</p>}>

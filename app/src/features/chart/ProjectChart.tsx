@@ -13,7 +13,7 @@ import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, 
 import type { Pattern, Terms } from '@/core/graph';
 import { colorOf, describeNode } from '@/core/graph';
 import {
-  assemblyViewBounds, buildHitIndex, copiesNote, fitColor, glyph, hitTest, joinSpots, magicRingGlyph, pieceAt, pieceBands, pieceFocus, placeTransform, roundAt,
+  assemblyViewBounds, buildHitIndex, copiesNote, fitColor, glyph, hitTest, joinSpots, magicRingGlyph, pieceAt, scFeet, pieceBands, pieceFocus, placeTransform, roundAt,
   seamKey, symbolRoom, yarnHalos, YARN_FALLBACK, DEFAULT_COLORS,
   type AssemblyView, type ChartLayout, type ChartPiece, type ScGlyph, type SeamFit, type SymbolSet, type YarnColors,
 } from '@/core/chart';
@@ -143,9 +143,11 @@ export function ProjectChart(props: ProjectChartProps) {
   vbRef.current = vb;
 
   // ---- symbol path data (only when drawn: not at low zoom; only the chunks near the viewport)
+  // (stems standing on a single crochet start at its cross)
+  const feet = useMemo(() => (lod ? undefined : scFeet(layout.nodes, { scale: markK })), [layout, markK, lod]);
   const glyphs = useMemo(() => {
     if (lod) return null;
-    const o = { set: symbolSet, sc: scGlyph, scale: markK };
+    const o = { set: symbolSet, sc: scGlyph, scale: markK, feet };
     const stroke: string[] = new Array(layout.nodes.length).fill('');
     const fill: string[] = new Array(layout.nodes.length).fill('');
     for (const c of chunks) {
@@ -157,7 +159,7 @@ export function ProjectChart(props: ProjectChartProps) {
       }
     }
     return { stroke, fill };
-  }, [layout, symbolSet, scGlyph, markK, lod, level, chunks, cull]);
+  }, [layout, symbolSet, scGlyph, markK, lod, level, chunks, cull, feet]);
   const halos = useMemo(() => (yarn && glyphs
     ? yarnHalos(layout, yarn, (id) => ({ stroke: glyphs.stroke[id] ?? '', fill: glyphs.fill[id] ?? '' }), upto, level ? Uint8Array.from(level, (l) => (l === 2 ? 1 : 0)) : undefined)
     : []), [yarn, layout, glyphs, upto, level]);

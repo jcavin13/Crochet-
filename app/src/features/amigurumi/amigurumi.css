@@ -156,3 +156,29 @@
 .ami-stepper__row { display: grid; grid-template-columns: var(--tap) minmax(0, 1fr) var(--tap); gap: var(--s-2); align-items: center; }
 .ami-stepper__row .ui-btn { min-width: var(--tap); min-height: var(--tap); justify-content: center; font-size: 1.25rem; padding: 0; }
 .ami-stepper__value { text-align: center; font-variant-numeric: tabular-nums; font-weight: 600; }
+
+/* ---- loop rounds on the drawing, and parts */
+.ami-spot { pointer-events: none; }
+.ami-spot line, .ami-spot path { fill: none; stroke-linecap: round; }
+.ami-spot--fold line { stroke: var(--ink); }
+.ami-spot--ridge line { stroke: var(--indigo); }
+.ami-spot--texture path { stroke: var(--indigo); opacity: 0.55; stroke-dasharray: 1 1.2; }
+.ami-spot__label { fill: var(--ink-2); font-family: var(--font-body); }
+.ami-realised--part { stroke: var(--indigo); opacity: 0.4; }
+.ami-swatch--fold { border-top: 3px solid var(--ink); width: 10px; }
+.ami-swatch--ridge { border-top: 3px solid var(--indigo); width: 10px; }
+.ami-loops__sub { margin: 0; font-size: var(--text-sm); font-weight: 600; }
+.ami-loops__here { display: grid; gap: var(--s-2); padding: var(--s-3); background: var(--surface-2); border-radius: var(--radius); }
+.ami-loops__here .ui-seg { width: 100%; }
+.ami-loops__here .ui-seg__opt { flex: 1 1 0; min-height: var(--tap); }
+.ami-loops__actions { display: grid; gap: var(--s-2); }
+.ami-loops__actions .ui-btn { min-height: var(--tap); }
+.ami-loops__offers { display: grid; gap: var(--s-2); }
+.ami-loops__list li { flex-direction: column; align-items: stretch; padding: var(--s-1) 0; }
+.ami-loops__item { display: flex; align-items: center; gap: var(--s-2); min-height: var(--tap); }
+.ami-loops__text { flex: 1 1 auto; min-width: 0; text-align: left; background: none; border: 0; padding: 0; color: var(--ink); font: inherit; cursor: pointer; }
+.ami-loops__text:disabled { cursor: default; }
+.ami-loops__part { display: grid; gap: var(--s-2); padding: var(--s-2) 0 var(--s-2) var(--s-3); border-left: 3px solid var(--indigo); margin: var(--s-1) 0 var(--s-2); }
+.ami-loops__part .ui-seg { width: 100%; }
+.ami-loops__part .ui-seg__opt { flex: 1 1 0; min-height: var(--tap); }
+.ami-part { display: grid; gap: var(--s-2); }

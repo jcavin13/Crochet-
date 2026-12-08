@@ -12,7 +12,7 @@ import type { Pattern, Terms } from '@/core/graph';
 import { describeNode } from '@/core/graph';
 import { paramsFor, type ParamSet } from '@/core/params';
 import {
-  bandPath, behindDashed, noteLines, NOTE_LH, roundBandPath, behindLoopPaths, boundsUpto, buildHitIndex, chartTiers, edgePath, glyph, hitTest, levelBounds, lodGlyph, hullPath, layoutChart, magicRingGlyph, paddingRingGlyph, roundAt, symbolRoom, startMarkPath, symmetryWedge, tierLevels, wedgeNote,
+  bandPath, behindDashed, noteLines, NOTE_LH, roundBandPath, behindLoopPaths, boundsUpto, buildHitIndex, chartTiers, edgePath, glyph, hitTest, levelBounds, lodGlyph, hullPath, layoutChart, magicRingGlyph, scFeet, paddingRingGlyph, roundAt, symbolRoom, startMarkPath, symmetryWedge, tierLevels, wedgeNote,
   POINTED_NOTE, yarnHalos, c2cTileFills, type AssemblyView, type ChartLayout, type ScGlyph, type SeamFit, type SymbolSet, type WedgeView, type YarnColors,
 } from '@/core/chart';
 import { ProjectChart } from './ProjectChart';
@@ -295,7 +295,9 @@ function ChartViewInner(props: ChartViewProps) {
 
   // ---- symbol path data, per node (memoised per layout + symbol options)
   const glyphs = useMemo(() => {
-    const o = { set: symbolSet, sc: scGlyph, scale: markK };
+    const o0 = { set: symbolSet, sc: scGlyph, scale: markK };
+    // (stems standing on a single crochet start at its cross)
+    const o = lod ? o0 : { ...o0, feet: scFeet(layout.nodes, o0) };
     const stroke: string[] = new Array(layout.nodes.length);
     const fill: string[] = new Array(layout.nodes.length);
     // (the stems of a round worked behind are drawn dashed)

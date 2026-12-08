@@ -14,3 +14,4 @@ export * from './revolve';
 export * from './sections';
 export * from './gauge';
 export * from './loops';
+export * from './parts';

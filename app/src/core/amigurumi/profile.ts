@@ -56,7 +56,9 @@ export interface SampledProfile {
   pts: SamplePoint[];
   length: number;
   /** Arc length of every sharp point (corner flag or polyline vertex) with its turning angle (rad). */
-  corners: { s: number; angle: number; index: number }[];
+  corners: { s: number; angle: number; index: number; point?: number }[];
+  /** Arc length of every control point of the profile (same indices as `profile.points`). */
+  pointS?: number[];
 }
 
 type P = { r: number; z: number };
@@ -83,7 +85,12 @@ function catmullRom(p0: P, p1: P, p2: P, p3: P, n: number): P[] {
 
 /** Dense polyline of the profile with cumulative arc length. */
 export function sampleProfile(profile: Profile, perSpan = 40): SampledProfile {
-  const raw = profile.points.filter((p, i, a) => i === 0 || dist(p, a[i - 1]) > 1e-9);
+  const rawOf: number[] = []; // original index of each raw point
+  const raw = profile.points.filter((p, i, a) => {
+    const keep = i === 0 || dist(p, a[i - 1]) > 1e-9;
+    if (keep) rawOf.push(i);
+    return keep;
+  });
   if (raw.length === 0) return { pts: [{ r: 0, z: 0, s: 0 }], length: 0, corners: [] };
   const smooth = profile.smooth !== false;
   const styles = endStyles(profile);
@@ -92,6 +99,8 @@ export function sampleProfile(profile: Profile, perSpan = 40): SampledProfile {
   const sharp = (i: number) => i === 0 || i === last || !smooth || !!raw[i].corner;
   const out: P[] = [{ r: raw[0].r, z: raw[0].z }];
   const sharpIdx: number[] = []; // indices into `out` of interior sharp points
+  const sharpRaw: number[] = []; // their raw indices
+  const outOfRaw: number[] = [0]; // index into `out` of each raw point
   for (let i = 0; i < last; i++) {
     const p1 = raw[i], p2 = raw[i + 1];
     if (!smooth) {
@@ -120,7 +129,8 @@ export function sampleProfile(profile: Profile, perSpan = 40): SampledProfile {
       const p3 = sharp(i + 1) ? ghost(p2, p1, i + 1 === last ? styles.end : null) : raw[i + 2];
       out.push(...catmullRom(p0, p1, p2, p3, perSpan));
     }
-    if (i + 1 < last && sharp(i + 1)) sharpIdx.push(out.length - 1);
+    outOfRaw.push(out.length - 1);
+    if (i + 1 < last && sharp(i + 1)) { sharpIdx.push(out.length - 1); sharpRaw.push(i + 1); }
   }
   const pts: SamplePoint[] = [];
   let s = 0;
@@ -128,14 +138,20 @@ export function sampleProfile(profile: Profile, perSpan = 40): SampledProfile {
     if (i > 0) s += dist(out[i], out[i - 1]);
     pts.push({ r: Math.max(0, out[i].r), z: out[i].z, s });
   }
-  const corners = sharpIdx.map((k) => {
+  const corners = sharpIdx.map((k, j) => {
     const a = out[Math.max(0, k - 1)], b = out[k], c = out[Math.min(out.length - 1, k + 1)];
     const a1 = Math.atan2(b.z - a.z, b.r - a.r), a2 = Math.atan2(c.z - b.z, c.r - b.r);
     let d = Math.abs(a2 - a1);
     if (d > Math.PI) d = 2 * Math.PI - d;
-    return { s: pts[k].s, angle: d, index: k };
+    return { s: pts[k].s, angle: d, index: k, point: rawOf[sharpRaw[j]] };
   });
-  return { pts, length: s, corners };
+  // every original point: a duplicate takes the arc length of the point it repeats
+  const pointS: number[] = [];
+  for (let i = 0, j = 0; i < profile.points.length; i++) {
+    while (j + 1 < rawOf.length && rawOf[j + 1] <= i) j++;
+    pointS.push(pts[outOfRaw[j]]?.s ?? 0);
+  }
+  return { pts, length: s, corners, pointS };
 }
 
 /** Point (and unit tangent) at arc length s, clamped to [0, length]. */

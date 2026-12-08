@@ -200,6 +200,12 @@ export interface EmitOptions {
   after?: string[];
   /** 'Rnd' (default) or 'Row'. */
   label?: 'Rnd' | 'Row';
+  /**
+   * Further pieces (notation.md 3.12). When given, the rounds above become `piece <bodyName>:` and
+   * each of these follows as its own piece. Without them the text is a single piece, as before.
+   */
+  pieces?: { name: string; before?: string[]; foundation?: string; rounds: EmitRound[]; after?: string[] }[];
+  bodyName?: string;
 }
 
 /** `.cro` text with `Rnds a-b:` ranges for consecutive identical rounds. Returns line numbers too. */
@@ -208,21 +214,32 @@ export function emitPattern(o: EmitOptions): { text: string; roundLine: number[]
   for (const c of o.preamble ?? []) lines.push(`# ${c}`);
   for (const [k, v] of o.header) lines.push(`${k}: ${v}`);
   lines.push('');
+  const pieces = o.pieces?.length ? o.pieces : null;
+  if (pieces) lines.push(`piece ${o.bodyName ?? 'Body'}:`);
   if (o.foundation) lines.push(`Foundation: ${o.foundation}.`);
   const lab = o.label ?? 'Rnd';
   const roundLine: number[] = [];
-  const rs = o.rounds;
-  for (let i = 0; i < rs.length;) {
-    let j = i;
-    while (j + 1 < rs.length && !rs[j].trailing && !rs[j + 1].trailing && !rs[j + 1].before?.length && rs[j + 1].text === rs[i].text && rs[j + 1].count === rs[i].count) j++;
-    for (const c of rs[i].before ?? []) lines.push(`# ${c}`);
-    const label = j > i ? `${lab}s ${i + 1}-${j + 1}` : `${lab} ${i + 1}`;
-    const body = rs[i].trailing ? `${rs[i].text}, ${rs[i].trailing}` : rs[i].text;
-    lines.push(`${label}: ${body}. (${rs[i].count})`);
-    for (let k = i; k <= j; k++) roundLine[k] = lines.length;
-    i = j + 1;
-  }
+  const writeRounds = (rs: EmitRound[], at?: number[]) => {
+    for (let i = 0; i < rs.length;) {
+      let j = i;
+      while (j + 1 < rs.length && !rs[j].trailing && !rs[j + 1].trailing && !rs[j + 1].before?.length && rs[j + 1].text === rs[i].text && rs[j + 1].count === rs[i].count) j++;
+      for (const c of rs[i].before ?? []) lines.push(`# ${c}`);
+      const label = j > i ? `${lab}s ${i + 1}-${j + 1}` : `${lab} ${i + 1}`;
+      const body = rs[i].trailing ? `${rs[i].text}, ${rs[i].trailing}` : rs[i].text;
+      lines.push(`${label}: ${body}. (${rs[i].count})`);
+      if (at) for (let k = i; k <= j; k++) at[k] = lines.length;
+      i = j + 1;
+    }
+  };
+  writeRounds(o.rounds, roundLine);
   for (const c of o.after ?? []) lines.push(`# ${c}`);
+  for (const p of pieces ?? []) {
+    lines.push('', `piece ${p.name}:`);
+    for (const c of p.before ?? []) lines.push(`# ${c}`);
+    if (p.foundation) lines.push(`Foundation: ${p.foundation}.`);
+    writeRounds(p.rounds);
+    for (const c of p.after ?? []) lines.push(`# ${c}`);
+  }
   // notation 2 (notation.md 3.3); spirals read the same in both, joined rounds may be reworded
   const v2 = generatedNotation2(lines.join('\n') + '\n');
   const shift = v2.text.split('\n').length - lines.length - 1;
