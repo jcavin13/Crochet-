@@ -13,11 +13,12 @@
  * stitches, with the generator's usual limits (at most ≈1.2 × the flat rate more per round, at most
  * doubling or halving, at least 4). An optional last round of reverse sc gives a corded edge.
  *
- * The notation cannot yet name a round of another piece ("the free front loops of Rnd 12 of the
- * Body"): `of Rnd N` (notation.md 3.13) is a round of the same piece, and a piece can join another
- * only along the other's last round (project.md). So the part is written as its own piece whose
- * foundation chain ring of N stands in for the N free loops, with a comment saying so; nothing is
- * invented in the notation.
+ * The part is its own piece, worked straight into the body (notation.md 3.13, spec/project.md
+ * "Working into a round of another piece"): its Rnd 1 is `sc in flo of each st of Rnd 12 of Body`
+ * (`blo` when the free loop is the back one), and the pattern makes both pieces (`make Body: Body.`,
+ * `make Skirt: Skirt.`). The compiler anchors each stitch of that round in the body's stitch, so the
+ * attachment is in the graph. (Until 2026-12-08 the notation could not say this, and the part
+ * started from a stand-in chain ring with a comment.)
  */
 import { compressUnits, spreadEvenly, type AmiStitch, type EmitRound } from './rounds';
 import type { LoopChoice, PartSpec } from './loops';
@@ -41,9 +42,8 @@ export interface PartResult {
   /** Drawn line of the part and what its counts make (mm, the body's frame). */
   target: { r: number; z: number }[];
   realised: { r: number; z: number }[];
-  /** Pattern lines of the piece (comments, foundation, rounds). */
+  /** Pattern lines of the piece (comments, rounds). */
   before: string[];
-  foundation: string;
   emit: EmitRound[];
   notes: string[];
 }
@@ -61,9 +61,13 @@ export function partPieceName(label: string | undefined, taken: string[]): strin
 export function generatePart(o: {
   spec: PartSpec; name: string; of: number; ridge: number; loop: LoopChoice; loops: number;
   attach: { r: number; z: number }; w: number; h: number; stitch: AmiStitch; stagger: boolean;
+  /** The make name of the body piece (the name after "of Rnd n of"). Default 'Body'. */
+  body?: string;
 }): PartResult {
   const { spec, w, h, stitch } = o;
-  const N0 = Math.max(3, o.loops);
+  const body = o.body ?? 'Body';
+  // round 1 has one stitch in each free loop: exactly the count of the body's round
+  const N0 = o.loops;
   const r0 = (N0 * w) / TAU;
   const a = (Math.max(0, Math.min(120, spec.flareDeg)) * Math.PI) / 180;
   const dz = spec.down ? -1 : 1;
@@ -92,10 +96,11 @@ export function generatePart(o: {
 
   const history: number[][] = [];
   const rounds: PartRound[] = [];
+  const free = o.loop === 'flo' ? 'blo' : 'flo'; // the loop the ridge round left free
   const emit: EmitRound[] = [];
   for (let i = 0; i < counts.length; i++) {
     let text: string;
-    if (i === 0) text = `${stitch} in each ch around`;
+    if (i === 0) text = `${stitch} in ${free} of each st of Rnd ${o.of} of ${body}`;
     else {
       const res = spreadEvenly(counts[i - 1], counts[i], { stagger: o.stagger, history });
       if (res.angles.length) history.unshift(res.angles);
@@ -114,7 +119,7 @@ export function generatePart(o: {
   const lp = o.loop === 'flo' ? 'back' : 'front';
   const before = [
     `${o.name}: worked into the ${N0} free ${lp} loops of Rnd ${o.of} of the Body (left free by Rnd ${o.ridge}, worked in ${o.loop === 'flo' ? 'front' : 'back'} loops only).`,
-    `Do not make the chain: join yarn in any free ${lp} loop of Rnd ${o.of} of the Body and work Rnd 1 into those loops, one ${stitch} in each (${N0}). The chain ring below stands in for the ${N0} loops (same count) because the notation cannot yet name a round of another piece.`,
+    `Join new yarn in any free ${lp} loop of Rnd ${o.of} of the ${body} and work Rnd 1 into those loops, one ${stitch} in each (${N0}).`,
     `${spec.flareDeg <= 5 ? 'It hangs straight' : spec.flareDeg >= 85 && spec.flareDeg <= 95 ? 'It sticks straight out, like a brim' : `It flares out at about ${Math.round(spec.flareDeg)}° from the body's axis`}, ${(len / 10).toFixed(1)} cm long, pointing ${spec.down ? 'down' : 'up'} in the drawing.`,
   ];
   if (emit.length) emit[0].before = [...before.slice(2)];
@@ -125,6 +130,6 @@ export function generatePart(o: {
   });
   return {
     name: o.name, spec, of: o.of, ridge: o.ridge, loop: o.loop, loops: N0, rounds, target, realised,
-    before: before.slice(0, 2), foundation: `ch ${N0}, join with sl st in first ch`, emit, notes,
+    before: before.slice(0, 2), emit, notes,
   };
 }

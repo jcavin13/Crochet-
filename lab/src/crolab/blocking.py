@@ -644,9 +644,9 @@ def chain_bars(net, inc: np.ndarray) -> dict[int, list[tuple[int, int, float]]]:
 
 def bar_strain(net, Y: np.ndarray, a: int, b: int, rest: float, rest_next: dict[int, float]) -> tuple[float, float]:
     """What a chain bar a..b says at Y, as (excess, weight) (blockflat.ts barStrain). Taut (a spring
-    along it longer than its rest length): (path - rest, rest). Slack: its k chains may arch, at most
-    into a half circle -- k rigid links span at least f(k) = 1/(k sin(pi/2k)) of their length l -- and
-    the stitches it joins cannot overlap: need = (w_a + w_b)/2 + f(k) l, (min(0, chord - need), need)."""
+    along it longer than its rest length): (path - rest, rest). Slack: a chain of two or more takes any
+    shape in the plane, so only its stitches are judged -- their tops need (w_a + w_b)/2; a single chain
+    is a spacer and needs the bar's whole rest length: (min(0, chord - need), need)."""
     path, taut = 0.0, False
     for i in range(a, b):
         d = math.hypot(Y[i + 1, 0] - Y[i, 0], Y[i + 1, 1] - Y[i, 1])
@@ -656,9 +656,7 @@ def bar_strain(net, Y: np.ndarray, a: int, b: int, rest: float, rest_next: dict[
     if taut:
         return path - rest, rest
     sw = 0.5 * (float(net.width[a]) + float(net.width[b]))
-    k = b - a - 1
-    f = 1.0 / (k * math.sin(math.pi / (2 * k))) if k > 0 else 1.0
-    need = sw + f * max(0.0, rest - sw)
+    need = max(sw, rest) if b - a - 1 <= 1 else sw
     chord = math.hypot(Y[b, 0] - Y[a, 0], Y[b, 1] - Y[a, 1])
     return min(0.0, chord - need), need
 

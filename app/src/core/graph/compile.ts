@@ -281,6 +281,9 @@ interface RoundState {
 
 interface Slot {
   anchor: Anchor;
+  /** the loop named on the group's place (`(sc, ch 2, dc) in flo of next st`, 3.6): the stitches
+   * worked into this slot go into that loop unless they name their own */
+  loop?: LoopMod;
 }
 
 /**
@@ -2248,7 +2251,8 @@ class Compiler {
   compileStitch(it: StitchItem, slot: Slot | undefined): void {
     const times = it.times ?? 1;
     const spec = it.spec;
-    let loop: LoopMod | undefined = it.target?.loop ?? it.loop;
+    // a stitch's own place or loop wins; a stitch worked into its group's place takes the group's loop
+    let loop: LoopMod | undefined = it.target?.loop ?? it.loop ?? (!it.target && !it.legs ? slot?.loop : undefined);
     if ((spec.kind === 'basic' || spec.kind === 'tog') && spec.post) loop = spec.post;
     if (it.legs && (spec.kind === 'tog' || spec.kind === 'cluster')) {
       for (let rep = 0; rep < times; rep++) this.compileLegs(it, spec, loop);
@@ -2691,7 +2695,7 @@ class Compiler {
     const once = () => {
       if (it.target) {
         const r = this.resolve(it.target);
-        for (const a of r.slots) this.compileItems(it.items, { anchor: a });
+        for (const a of r.slots) this.compileItems(it.items, it.target.loop ? { anchor: a, loop: it.target.loop } : { anchor: a });
         this.cur.lastUsed = r.slots[r.slots.length - 1];
       } else {
         this.compileItems(it.items, slot);

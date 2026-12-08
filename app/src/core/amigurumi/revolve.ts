@@ -602,7 +602,7 @@ export function revolve(opts: RevolveOptions): RevolveResult {
     const name = partPieceName(rd.for, ['Body', ...parts.map((x) => x.name)]);
     const part = generatePart({
       spec: rd.part, name, of: rd.of, ridge: rd.round, loop: rd.loop, loops: rd.loops,
-      attach: realised[rd.of] ?? realised[realised.length - 1], w, h, stitch, stagger,
+      attach: realised[rd.of] ?? realised[realised.length - 1], w, h, stitch, stagger, body: 'Body',
     });
     parts.push(part);
     for (const n of part.notes) warnings.push({ severity: 'info', code: 'loops', message: n });
@@ -616,7 +616,7 @@ export function revolve(opts: RevolveOptions): RevolveResult {
   const { text, roundLine } = emitPattern({
     header, preamble, rounds: emitRounds, after,
     foundation: startInfo.kind === 'chain' ? `ch ${startInfo.count}, join with sl st in first ch` : undefined,
-    ...(parts.length ? { bodyName: 'Body', pieces: parts.map((x) => ({ name: x.name, before: x.before, foundation: x.foundation, rounds: x.emit })) } : {}),
+    ...(parts.length ? { bodyName: 'Body', pieces: parts.map((x) => ({ name: x.name, before: x.before, rounds: x.emit })) } : {}),
   });
   rounds.forEach((r, i) => { r.line = roundLine[i]; });
 

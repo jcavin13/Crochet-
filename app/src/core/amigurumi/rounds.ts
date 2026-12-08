@@ -242,6 +242,11 @@ export function emitPattern(o: EmitOptions): { text: string; roundLine: number[]
     writeRounds(p.rounds);
     for (const c of p.after ?? []) lines.push(`# ${c}`);
   }
+  // each piece is made once, under its own name (a later piece names the body as "of Rnd n of Body")
+  if (pieces) {
+    lines.push('');
+    for (const n of [o.bodyName ?? 'Body', ...pieces.map((p) => p.name)]) lines.push(`make ${n}: ${n}.`);
+  }
   // notation 2 (notation.md 3.3); spirals read the same in both, joined rounds may be reworded
   const v2 = generatedNotation2(lines.join('\n') + '\n');
   const shift = v2.text.split('\n').length - lines.length - 1;

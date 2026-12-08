@@ -12,11 +12,18 @@ import {
 const worsted = paramSetById('worsted-4_5.0mm')!;
 const dk = paramSetById('dk-3_4.0mm')!;
 
-/** Compiles with no diagnostics at all, except that a file with a part says its pieces are separate. */
+/**
+ * Compiles with no diagnostics at all. Since notation 3.13 a part is worked into the free loops of a
+ * round of the Body, so a file with parts no longer gets the W_PIECE_UNJOINED info either; `pieces`
+ * is the number of pieces the file declares, and every piece after the first must be joined.
+ */
 function compileOk(text: string, pieces = 1) {
   const c = compilePattern(text);
-  const expected = pieces > 1 ? ['W_PIECE_UNJOINED'] : [];
-  expect(c.diagnostics.map((d) => `${d.severity} ${d.code}${d.severity === 'info' ? '' : ` ${d.message}`}`), text).toEqual(expected.map((x) => `info ${x}`));
+  expect(c.diagnostics.map((d) => `${d.severity} ${d.code} ${d.message}`), text).toEqual([]);
+  if (pieces > 1) {
+    expect(c.pattern!.graph.pieces).toHaveLength(pieces);
+    for (const pc of c.pattern!.graph.pieces!.slice(1)) expect(pc.worksInto, text).toBeDefined();
+  }
   expect(c.pattern).toBeDefined();
   return c.pattern!;
 }
@@ -189,14 +196,17 @@ describe('parts: a skirt worked into a ridge', () => {
     expect(p.name).toBe('Skirt');
     expect(r.text).toMatch(/^piece Body:$/m);
     expect(r.text).toMatch(/^piece Skirt:$/m);
-    expect(r.text).toMatch(new RegExp(`# Do not make the chain: join yarn in any free front loop of Rnd ${rd.of} of the Body`));
-    expect(r.text).toMatch(new RegExp(`^Foundation: ch ${p.loops}, join with sl st in first ch\\.$`, 'm'));
+    // notation 3.13: the first round is worked straight into the free loops; no stand-in chain ring
+    expect(r.text).toMatch(new RegExp(`^Rnd 1: sc in flo of each st of Rnd ${rd.of} of Body\\. \\(${p.loops}\\)$`, 'm'));
+    expect(r.text).not.toMatch(/Foundation|chain/);
+    expect(r.text).toMatch(/^make Body: Body\.\nmake Skirt: Skirt\.$/m);
     const pat = compileOk(r.text, 2);
     expect(pat.graph.pieces!.map((x) => x.name)).toEqual(['Body', 'Skirt']);
     const skirt = pat.graph.pieces![1];
     const counts = pat.graph.rounds.filter((x) => x.piece === 1 && x.stitchCount > 0).map((x) => x.stitchCount);
     expect(counts).toEqual(p.rounds.map((x) => x.count));
     expect(skirt.firstRound).toBeGreaterThan(pat.graph.pieces![0].lastRound);
+    expect(skirt.worksInto).toEqual([{ piece: 0, round: rd.of - 1 }]);
     // the body's own rounds are those of the same design with a plain ridge (no part)
     const plain = revolve({ profile: presetProfile('cylinder'), params: worsted, loops: [{ at: { t: 0.6 }, loop: 'blo', use: 'ridge', for: 'skirt' }] });
     expect(pat.graph.rounds.filter((x) => x.piece === 0).map((x) => x.stitchCount)).toEqual(compileOk(plain.text).graph.rounds.map((x) => x.stitchCount));

@@ -31,9 +31,9 @@ export interface RoundStrain {
   course: number | null;
   /**
    * (audit 2026-12-08) for a round whose stitches are separated by chains (no fabric course spring):
-   * the strain of the straight line from stitch top to stitch top across each chain bar (`chainBars`)
-   * against the bar's rest length; null when the round has no bars. Judged in place of `course` when
-   * `course` is null.
+   * the strain of its chain bars (`chainBars`, `barStrain`: a taut bar's stretch; a slack bar's
+   * stitches pushed into each other, or a single chain's spacer shortened); null when the round has
+   * no bars. Judged in place of `course` when `course` is null.
    */
   bars: number | null;
   /** of its stitches' wales */
@@ -373,8 +373,8 @@ export function loopRounds(net: Network): Set<number> {
  * (audit 2026-12-08) The chain bars of each round: in working order, the stretches of yarn from one
  * stitch (a node worked into something, or a counting stitch) to the next across one or more chains,
  * with their rest length (the sum of the springs along them). A round of `dc, ch 1` has no fabric
- * course spring (two counting stitches side by side): its bars are what holds its stitches apart, and
- * a bar shorter than its yarn has that yarn to spare. Left out: a loop whose two ends are worked into
+ * course spring (two counting stitches side by side): its bars are what holds its stitches apart
+ * (`barStrain` says what each one measures). Left out: a loop whose two ends are worked into
  * the same place and whose yarn is longer than the two stitches' heights (an arch standing out from one
  * stitch, designed to stand out, not to span the round), or that a stitch of it closes on itself (a
  * picot); a stretch through a travel stitch; a pair of
@@ -421,11 +421,11 @@ export function chainBars(net: Network, inc: Uint8Array): Map<number, ChainBar[]
 /**
  * What a chain bar a…b says at Y, as [excess, weight] (audit 2026-12-08). Taut (a spring along it
  * longer than its rest length): the yarn runs along its chain — [path − rest, rest], a stretch. Slack:
- * its k chains may arch in the plane, at most into a half circle (a lace loop, not fullness) — k rigid
- * links bending at their joints span at least f(k) = 1/(k·sin(π/2k)) of their length ℓ (f(1) = 1: a
- * single chain cannot arch; f(2) = 0.71; f(∞) = 2/π) — and the two stitches it joins cannot overlap
- * (their tops need (w_a + w_b)/2). The bar needs need = (w_a + w_b)/2 + f(k)·ℓ between its ends,
- * ℓ = rest − (w_a + w_b)/2: [min(0, chord − need), need], a compression only when its ends are closer.
+ * a chain of two or more takes any shape in the plane — an arch, a horseshoe, a loop a later round
+ * fills (real lace is full of them, and the network has no contact to tell one from excess yarn) —
+ * so only its two stitches are judged: their tops cannot overlap, they need (w_a + w_b)/2 between
+ * them. A single chain is a spacer: it has no joint of its own to fold at, so the bar needs its whole
+ * rest length. [min(0, chord − need), need]: a compression only when the ends are closer than need.
  */
 export function barStrain(net: Network, Y: ArrayLike<number>, a: number, b: number, rest: number, stride = 2): [number, number] {
   let path = 0, taut = false;
@@ -436,8 +436,7 @@ export function barStrain(net: Network, Y: ArrayLike<number>, a: number, b: numb
   }
   if (taut) return [path - rest, rest];
   const sw = 0.5 * (net.width[a] + net.width[b]);
-  const k = b - a - 1;
-  const need = sw + (k > 0 ? 1 / (k * Math.sin(Math.PI / (2 * k))) : 1) * Math.max(0, rest - sw);
+  const need = b - a - 1 <= 1 ? Math.max(sw, rest) : sw;
   const chord = Math.hypot(Y[stride * b] - Y[stride * a], Y[stride * b + 1] - Y[stride * a + 1]);
   return [Math.min(0, chord - need), need];
 }

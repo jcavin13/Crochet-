@@ -242,7 +242,7 @@ export function ShapeTab() {
           The spring simulation of the compiled pattern, <strong>without stuffing</strong>: a closed piece relaxes like an empty bag
           (often a flattened dome or bell), not into the drawn profile. Read it as which way the shape tends, not as a preview of the
           stuffed toy. It has no gravity or self-collision, and can be slow on large pieces.
-          {!!result.parts.length && <> <strong>The {result.parts.map((p) => p.name.toLowerCase()).join(' and ')} is shown as a separate piece, not attached to the body</strong>: the pattern notation cannot yet say that it is worked into the body's free loops. Back- and front-loop rounds are not modelled as folds there either.</>}
+          {!!result.parts.length && <> <strong>The {result.parts.map((p) => p.name.toLowerCase()).join(' and ')} is shown as a separate piece, not attached to the body</strong>: the pattern says it is worked into the body's free loops, but this 3D view does not join it there yet. Back- and front-loop rounds are not modelled as folds there either.</>}
         </p>
         {simOn && (compiled.pattern
           ? <Suspense fallback={<p className="small muted">Loading the 3D view…</p>}>

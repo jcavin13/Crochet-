@@ -290,13 +290,17 @@ The owner's answers: folds on increase or decrease rounds are fine where they he
 - **Skirts and brims** (`parts.ts`). A ridge can carry a part: length, flare from the axis (0°
   hangs straight, 90° is a flat brim), pointing down or up, plain or corded (reverse sc) edge. Its
   Rnd 1 has exactly the free loops of the round below the ridge. Later rounds follow its line,
-  with the usual increase limits. **Notation gap:** the notation cannot say "work into the free
-  front loops of Rnd 11 of the Body". `of Rnd N` names a round of the same piece, and pieces join
-  only along another piece's last round. So the pattern becomes a project with `piece Body:` and
-  `piece Skirt:`. The skirt piece starts from a chain ring with the same count, and a comment says
-  not to chain but to join in the free loops. The compiler reports one info diagnostic
-  (`W_PIECE_UNJOINED`). The 2D drawing and the lathe preview show the skirt attached. The 3D view
-  shows it as a separate, unattached piece, and the UI says so.
+  with the usual increase limits. The part is its own piece, worked straight into the body
+  (notation.md 3.13, spec/project.md "Working into a round of another piece"): its first round is
+  `Rnd 1: sc in flo of each st of Rnd 11 of Body. (29)` (`blo` when the free loop is the back one;
+  the part's own stitch), and the pattern ends with `make Body: Body.` and one `make` line per part.
+  The compiler anchors each stitch of that round in a stitch of the body, so the join is in the
+  stitch graph, and a pattern with a skirt compiles with no diagnostics. *(Until 2026-12-08 the
+  notation could not say this: the part started from a stand-in chain ring with a comment telling
+  the reader not to chain, and the compiler reported `W_PIECE_UNJOINED`. Patterns without a part
+  are unchanged byte for byte.)* The 2D drawing and the lathe preview show the skirt attached. The
+  3D view still shows it as a separate, unattached piece (it does not use the join yet), and the
+  UI says so.
 
 ## 9. Independent audit fixes (2026-12-08)
 

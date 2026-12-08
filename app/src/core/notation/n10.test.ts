@@ -124,3 +124,20 @@ describe('a round of another piece (3.13, spec/project.md 3)', () => {
     expect(r.diagnostics.some((d) => d.code === 'W_PIECE_UNJOINED')).toBe(false);
   });
 });
+
+describe('a loop modifier on a bracketed group (3.6)', () => {
+  const text = `${HEAD}\nRnd 1: mr, ch 1, 12 sc in ring, join. (12)\nRnd 2: ch 1, *(sc, ch 2, dc) in flo of next st* x11, (sc, ch 2, dc) in blo of next st, join. (24 sts, 12 ch-2 sps)\n`;
+  it('every stitch of the group goes into the named loop; the chains take no loop', () => {
+    const ns = roundNodes(ok(text), 'Rnd 2').filter((n) => n.type !== 'ch' && n.type !== 'slst');
+    expect(ns.length).toBe(24);
+    expect(ns.slice(0, 22).every((n) => n.loop === 'flo')).toBe(true);
+    expect(ns.slice(22).map((n) => n.loop)).toEqual(['blo', 'blo']);
+    expect(roundNodes(ok(text), 'Rnd 2').filter((n) => n.type === 'ch').every((n) => n.loop === undefined)).toBe(true);
+  });
+  it('a stitch\'s own loop or own place wins over the group\'s loop', () => {
+    const t = `${HEAD}\nRnd 1: mr, ch 1, 12 sc in ring, join. (12)\nRnd 2: ch 1, *(sc, dc blo) in flo of next st* x12, join. (24)\n`;
+    const ns = roundNodes(ok(t), 'Rnd 2').filter((n) => n.type === 'sc' || n.type === 'dc');
+    expect(ns.filter((n) => n.type === 'sc').every((n) => n.loop === 'flo')).toBe(true);
+    expect(ns.filter((n) => n.type === 'dc').every((n) => n.loop === 'blo')).toBe(true);
+  });
+});
