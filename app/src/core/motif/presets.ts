@@ -200,14 +200,14 @@ export const MOTIF_PRESETS: MotifPreset[] = [
       layers: [{ kind: 'ring', params: { st: 'dc' } }, { kind: 'band' }, { kind: 'band' }, { kind: 'edge-picot', params: { every: 4 } }] },
   },
   {
-    id: 'picot-filler-4', label: 'Picot filler, 4 picots', blurb: 'A small sc round into a ch-4 ring with four picots, one every 90° — the filler for the star-shaped gap between four picot circles (8 picots), joined to each at a picot.',
+    id: 'picot-filler-4', label: 'Picot filler, 4 picots', blurb: 'A small sc ring with four picots, one every 90° — the filler for the star-shaped gap between four picot circles (8 picots), joined to each at a picot.',
     spec: { v: 1, gen: 3, shape: 'circle', repeats: 4, title: 'Picot filler (4 picots)', palette: pal('meadow', 1), colorPlan: { kind: 'single' },
-      layers: [{ kind: 'ring', params: { st: 'sc', per: 2, ring: 'chain' } }, { kind: 'edge-picot', params: { every: 3 } }] },
+      layers: [{ kind: 'ring', params: { st: 'sc' } }, { kind: 'edge-picot', params: { every: 3 } }] },
   },
   {
-    id: 'picot-circle-24', label: 'Picot circle, 24 picots', blurb: 'A large dc circle with a picot edge of twenty-four picots, one every 15° — in hex packing each circle joins its six neighbours and the six tiny fillers between them at every other picot.',
+    id: 'picot-circle-24', label: 'Picot circle, 24 picots', blurb: 'A large dc circle (seven solid rounds) with a picot edge of twenty-four picots, one every 15° — in hex packing each circle joins its six neighbours and the six tiny fillers between them at every other picot; large enough that the smallest picot filler fits the gap its picots leave.',
     spec: { v: 1, gen: 3, shape: 'circle', repeats: 12, title: 'Picot circle (24 picots)', palette: pal('sea', 3), colorPlan: { kind: 'centre-rings-edge' },
-      layers: [{ kind: 'ring', params: { st: 'dc' } }, { kind: 'band' }, { kind: 'band' }, { kind: 'band' }, { kind: 'band' }, { kind: 'band' }, { kind: 'edge-picot', params: { every: 3 } }] },
+      layers: [{ kind: 'ring', params: { st: 'dc' } }, { kind: 'band' }, { kind: 'band' }, { kind: 'band' }, { kind: 'band' }, { kind: 'band' }, { kind: 'band' }, { kind: 'band' }, { kind: 'edge-picot', params: { every: 4 } }] },
   },
   {
     id: 'picot-filler-3', label: 'Picot filler, 6 picots (triangle gaps)', blurb: 'A tiny sc ring with six picots — the filler for the gap between three picot circles (24 picots): three of its picots, every other one, join the three circles.',

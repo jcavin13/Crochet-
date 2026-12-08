@@ -10,8 +10,8 @@ import { MOTIF_PRESETS, presetById } from '../presets';
 import type { MotifDesign } from '../types';
 import { assemblyPoses, layoutChart } from '../../chart';
 import { compilePattern } from '../../notation';
-import { paramsFor } from '../../params';
-import { DEFAULT_SPEC, checkProject, planLayout, type LayoutSpec } from '.';
+import { paramsFor, stitchParam } from '../../params';
+import { DEFAULT_SPEC, checkProject, picotReachMm, planLayout, type LayoutSpec } from '.';
 
 const W = blanketParams('worsted-4_5.0mm');
 type Named = MotifDesign & { id: string };
@@ -32,12 +32,16 @@ describe('picot presets (generator 3)', () => {
       expect(presetById(id)!.spec.gen).toBe(3);
     }
     for (const d of [c8, f4, c24, f3]) expect(d.flat).toBe(true);
-    const dia = (d: MotifDesign) => 2 * d.edge.circumradiusMm;
-    // four circles round a square gap: the gap is (√2 − 1)·D; three in a triangle: (2/√3 − 1)·D
-    expect(dia(f4) / ((Math.SQRT2 - 1) * dia(c8))).toBeGreaterThan(0.9);
-    expect(dia(f4) / ((Math.SQRT2 - 1) * dia(c8))).toBeLessThan(1.05);
-    expect(dia(f3) / ((2 / Math.sqrt(3) - 1) * dia(c24))).toBeGreaterThan(0.9);
-    expect(dia(f3) / ((2 / Math.sqrt(3) - 1) * dia(c24))).toBeLessThan(1.05);
+    // joined picot to picot, each piece reaches its circumradius + its picots' reach (one 3-chain
+    // picot: the parameter set's picot height, 5.85 mm at worsted)
+    for (const d of [c8, f4, c24, f3]) expect(picotReachMm(d, W)).toBeCloseTo(stitchParam(W, 'picot').height, 6);
+    const dia = (d: MotifDesign) => 2 * (d.edge.circumradiusMm + picotReachMm(d, W));
+    // four circles round a square gap: the gap is (√2 − 1)·D; three in a triangle: (2/√3 − 1)·D.
+    // Square: the smallest flat 4-picot filler is about 8 % large (the joins ease it in); hex: the
+    // 24-picot circle is sized so the smallest filler fits within about 6 %
+    const sq = dia(f4) / ((Math.SQRT2 - 1) * dia(c8)), tri = dia(f3) / ((2 / Math.sqrt(3) - 1) * dia(c24));
+    expect(sq).toBeGreaterThan(1.0); expect(sq).toBeLessThan(1.1);
+    expect(tri).toBeGreaterThan(1.0); expect(tri).toBeLessThan(1.08);
   });
 });
 
@@ -91,9 +95,10 @@ describe('placement of picot-joined circles (M14)', () => {
     const nameOf = new Map(c.emit.names.map((n, i) => [n, i] as [string | undefined, number]));
     const design = (name: string) => (plan.slots[nameOf.get(name)!].kind === 'C' ? main : fill);
     const picots = (name: string) => c.emit.defs.find((d) => d.name === c.emit.defOf[nameOf.get(name)!])!.picots!;
-    const R = (name: string) => design(name).edge.circumradiusMm;
-    const D = 2 * main.edge.circumradiusMm;
-    // centres: the main circles on the lattice (one diameter apart; hex: rows √3/2·D apart, offset D/2)
+    // a picot's tip: the circumradius + the picot's reach
+    const R = (name: string) => design(name).edge.circumradiusMm + picotReachMm(design(name), W);
+    const D = 2 * R([...place.keys()].find((n) => design(n) === main)!);
+    // centres: the main circles on the lattice (one diameter, picots included, apart; hex: rows √3/2·D apart, offset D/2)
     const mains = [...place].filter(([n]) => design(n) === main).map(([, p]) => p);
     for (const p of mains) {
       const near = mains.map((q) => Math.hypot(q.x - p.x, q.y - p.y)).filter((d) => d > 1).sort((a, b) => a - b);
@@ -106,8 +111,8 @@ describe('placement of picot-joined circles (M14)', () => {
         expect(Math.abs(th / step - Math.round(th / step))).toBeLessThan(0.01);
       }
     }
-    // every declared join: its two picots meet where the pieces are placed (picot k of a circle faces
-    // its def's picot direction + the piece's rot; it lies on the circle's edge)
+    // every declared join: its two picots' tips meet where the pieces are placed (picot k of a circle
+    // faces its def's picot direction + the piece's rot; its tip lies one picot reach beyond the edge)
     expect(joins.length).toBeGreaterThan(0);
     let worst = 0;
     for (const j of joins) {
@@ -122,15 +127,15 @@ describe('placement of picot-joined circles (M14)', () => {
     return worst;
   };
   it('hex packing: centres on the hex lattice, joined picots within 2 mm', () => { check('circle-hex', c24, f3, 2); });
-  // the square-gap filler is about 7 % small for its gap (30.5 mm in 32.8 mm): its picots reach the circles' within 3 mm
+  // the square-gap filler is about 8 % large for its gap: its picots meet the circles' within 3 mm
   it('square packing: centres on the square lattice, joined picots within 3 mm', () => { check('circle-square', c8, f4, 3); });
 });
 
 describe('the chart places picot-joined circles where the pattern says (M14)', () => {
   // the assembly view places joined pieces from their joins (exact picot positions, core/project
-  // `joinPoint`), not from `place`: after one rigid motion and one uniform scale (the chart draws the
-  // 24-picot circle about 3 % smaller than the designer's predicted size), every filler centre lies
-  // where `assembly: place` puts it
+  // `joinPoint`), not from `place`. Both space a piece by its circumradius + its picots' reach, so
+  // the best similarity between the two has scale 1 (±1 %), and after one rigid motion (no scale)
+  // every centre lies where `assembly: place` puts it
   const fit = (tiling: 'circle-square' | 'circle-hex', main: Named, fill: Named) => {
     const plan = planLayout(specOf(tiling, main, fill, true), [main, fill], W);
     const c = checkProject(plan, { params: W, noFlatness: true });
@@ -153,7 +158,7 @@ describe('the chart places picot-joined circles where the pattern says (M14)', (
     const th = Math.atan2(sxy, sxx), s = Math.hypot(sxx, sxy) / pp;
     const off = new Map(pairs.map(({ name, P, Q }) => {
       const a = { x: P.x - pc.x, y: P.y - pc.y };
-      const r = { x: s * (a.x * Math.cos(th) - a.y * Math.sin(th)) + qc.x, y: s * (a.x * Math.sin(th) + a.y * Math.cos(th)) + qc.y };
+      const r = { x: (a.x * Math.cos(th) - a.y * Math.sin(th)) + qc.x, y: (a.x * Math.sin(th) + a.y * Math.cos(th)) + qc.y };
       return [name, Math.hypot(r.x - Q.x, r.y - Q.y)] as [string, number];
     }));
     const nameOf = new Map(c.emit.names.map((nm, i) => [nm, i] as [string | undefined, number]));
@@ -161,16 +166,16 @@ describe('the chart places picot-joined circles where the pattern says (M14)', (
     expect(fillers.length).toBeGreaterThan(0);
     return { scale: s, fillers: Math.max(...fillers.map(([, d]) => d)), all: Math.max(...off.values()) };
   };
-  it('hex packing: fillers within 2 mm of their place (one rigid motion, one scale)', () => {
+  it('hex packing: scale 1, every piece within 1 mm of its place after one rigid motion', () => {
     const r = fit('circle-hex', c24, f3);
-    expect(Math.abs(r.scale - 1)).toBeLessThan(0.04);
-    expect(r.fillers).toBeLessThan(2);
-    expect(r.all).toBeLessThan(2);
+    expect(Math.abs(r.scale - 1)).toBeLessThan(0.01);
+    expect(r.fillers).toBeLessThan(1);
+    expect(r.all).toBeLessThan(1);
   });
-  it('square packing: fillers within 3 mm of their place', () => {
+  it('square packing: scale 1, every piece within 1 mm of its place after one rigid motion', () => {
     const r = fit('circle-square', c8, f4);
-    expect(Math.abs(r.scale - 1)).toBeLessThan(0.04);
-    expect(r.fillers).toBeLessThan(3);
-    expect(r.all).toBeLessThan(3);
+    expect(Math.abs(r.scale - 1)).toBeLessThan(0.01);
+    expect(r.fillers).toBeLessThan(1);
+    expect(r.all).toBeLessThan(1);
   });
 });

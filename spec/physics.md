@@ -138,7 +138,8 @@ Rules E1–E6 (`crolab/embedding.py` docstring, normative):
   **E1r** (2026-12-12, round 11; TypeScript `outline.ts` `OutlineOptions`, gated off for
   `buildNetwork`'s `version: 1`, decision 55; mirrored in the lab's `outline.py` `build_outline(...,
   opts)`, which `crolab.network` always passes on; pinned by the blocking references
-  `edging_frame_scallop`, `edging_crosswise_frame` and `edging_crosswise_fan2`): three row-layout
+  `edging_frame_scallop`, `edging_frame_filet_2` (the round-12 apex), `edging_crosswise_frame` and
+  `edging_crosswise_fan2`): three row-layout
   rules for edging strips.
   (a) *Mitred frames* (`evenMitre`): the corner apex is Row 1's centre line (the edging designer
   sizes each row's corner increase from it) — or (round 12) the foundation's corner when Row 1

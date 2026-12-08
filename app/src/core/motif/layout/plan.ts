@@ -15,6 +15,7 @@ import type { LayoutContact, Placement, Slot } from './model';
 import { alikePairs, assignColorways, assignDesigns, type PlaceSlot } from './placement';
 import { planBorder, type BorderPlan } from './border';
 import type { KindAssign, LayoutSpec } from './spec';
+import { joinUnitOf } from './emit';
 import { buildPieces, extentOf, finishPieces, fitCounts, kindDef, TILING_BY_ID, type Region, type SlotKindDef, type TilingDef } from './tilings';
 
 export interface CountRow {
@@ -97,6 +98,21 @@ export function tilingSide(d: MotifDesign | undefined): number {
   return d.edge.sideMm || 100;
 }
 
+/**
+ * (M14) How far a circle's picots stand beyond its stitch tops, in mm: circles joined picot to picot
+ * (`fillerJoins: 'picots'`) are held apart by their picots, so each piece reaches its circumradius
+ * plus this. A picot of k chains (`ch-k picot`; 3 by default) folds in half: its height is the
+ * parameter set's picot height (a 3-chain picot) · k / 3. The largest picot of the last round
+ * counts; 0 for a design that does not join at picots (`joinUnitOf`).
+ */
+export function picotReachMm(d: MotifDesign | undefined, params: ParamSet): number {
+  if (!d?.pattern || joinUnitOf(d) !== 'picots') return 0;
+  const g = d.pattern.graph, last = g.rounds.length - 1;
+  let ch = 0;
+  for (const n of g.nodes) if (n.round === last && n.type === 'picot') ch = Math.max(ch, n.chains ?? 3);
+  return ch ? (stitchParam(params, 'picot').height * ch) / 3 : 0;
+}
+
 /** Defaults for kinds without an assignment: the first design of the right shape. */
 export function defaultAssign(def: SlotKindDef, designs: MotifDesign[], mainShape?: MotifShapeKind, refSideMm?: number): KindAssign | undefined {
   const want = def.shape === 'any' ? mainShape : def.shape;
@@ -124,9 +140,12 @@ export function planLayout(spec: LayoutSpec, designs: MotifDesign[], params: Par
     if (k.id === mainDef.id) continue;
     kindsA[k.id] = spec.kinds[k.id]?.designs.some((x) => byId[x.id]) ? spec.kinds[k.id] : defaultAssign(k, designs, shape, mainDesign?.edge.sideMm);
   }
-  const s = tilingSide(mainDesign);
   const P = params;
   const method = JOIN_BY_ID[spec.join.method] ?? JOIN_BY_ID['sc-ridge'];
+  // (M14) circles joined at picots are spaced by their picots' reach too (one per piece and contact:
+  // the fillers' gap is sized from the same spacing; see `picotReachMm`)
+  const picotSpacing = spec.options.fillerJoins === 'picots' && tiling.family === 'circle' && method.kind === 'jayg';
+  const s = tilingSide(mainDesign) + (picotSpacing ? 2 * picotReachMm(mainDesign, P) : 0);
   const wsc = stitchParam(P, 'sc').width;
   const gapMm = tiling.id === 'bunting' ? 0 : method.gapW * wsc;
 
