@@ -7,6 +7,7 @@ import { paramSetById, paramsFor, type ParamSet } from '@/core/params';
 import { categoryKey, estimateYarn, formatLength, formatMass, type YarnEstimate } from '@/core/yarn';
 import { choiceKey, getPersistent, loadPersistent, useSettings, yarnStore, type YarnChoice } from '@/store';
 import { specFromChoice } from '@/features/yarn/useYarn';
+import { yarnStatusWords } from '@/features/yarn/words';
 
 const cache = new Map<string, YarnEstimate | null>();
 
@@ -46,8 +47,8 @@ export function YarnHint({ text, graph }: { text: string; graph?: Pattern }) {
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <span ref={ref} className="lib-yarn" title={est ? `Yarn estimate (${est.status}; likely ${formatLength(est.net.metersLow, units)}–${formatLength(est.net.metersHigh, units)}), without the ${Math.round((est.yarn?.allowance ?? 0.1) * 100)} % allowance` : undefined}>
-      {est ? `≈ ${formatLength(est.net.meters, units)} · ${formatMass(est.net.grams!, units)}` : est === null ? '' : ' '}
+    <span ref={ref} className="lib-yarn" title={est ? `Yarn estimate (${yarnStatusWords(est.status)}; likely ${formatLength(est.net.metersLow, units)}–${formatLength(est.net.metersHigh, units)}), without the ${Math.round((est.yarn?.allowance ?? 0.1) * 100)} % allowance` : undefined}>
+      {est ? `≈ ${formatLength(est.net.meters, units)} · ${formatMass(est.net.grams!, units)}${est.status === 'calibrated' ? '' : ' est.'}` : est === null ? '' : ' '}
     </span>
   );
 }

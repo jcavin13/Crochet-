@@ -1437,6 +1437,8 @@ class RoundParser {
     const a = this.peek(1), b = this.peek(2);
     if (this.isInt(a) && this.isWord(b, 'leg', 'legs')) return true;
     if (this.isWord(a, 'leg') && this.isWord(b, ...PREPS)) return true;
+    // `(between same st and next st, between next 2 sts, …)`: legs in the gaps between stitches (3.13)
+    if (this.isWord(a, 'between') && this.isWord(b, 'same', 'next') || this.isWord(a, 'between') && b?.kind === 'ordinal') return true;
     return this.isWord(a, 'in', 'into') && !!b && !this.isPunct(b, ')');
   }
 
@@ -1463,7 +1465,7 @@ class RoundParser {
         let k = 1;
         if (this.isInt(t) && this.isWord(this.peek(1), 'leg', 'legs')) { k = t.value!; this.i += 2; }
         else if (this.isWord(t, 'leg')) this.i++;
-        if (!this.isWord(this.peek(), ...PREPS) || this.isWord(this.peek(), 'between')) {
+        if (!this.isWord(this.peek(), ...PREPS)) {
           this.fail(`a leg's place, as in "${name} (2 legs in next st, 1 leg in next st)"`);
         }
         if (k < 1) {
@@ -1537,6 +1539,15 @@ class RoundParser {
     if (ref && place.kind === 'picotOf') this.fail(`"," — write the round after the ring or space, as in "2nd picot of next ring of Rnd 2"`);
     if (ref) {
       target.round = ref;
+      // "sc in flo of each st of Rnd 11 of Body": a round of another piece (3.13, spec/project.md 3)
+      if (ref.kind === 'of' && this.isWord(this.peek(), 'of') && !this.isWord(this.peek(1), 'it')) {
+        const save = this.i;
+        this.i++;
+        const nm = this.readName();
+        if (!nm) { this.i = save; this.fail('the name of a piece after "of Rnd N of", as in "sc in flo of each st of Rnd 11 of Body"'); }
+        ref.piece = { name: nm!.name, span: nm!.span };
+        ref.span = this.spanFrom(start);
+      }
       // "sc in each st of Row 1 across": the extent may follow the round
       if (place.kind === 'each' && !place.extent) {
         const ext = this.tryExtent();
@@ -1753,6 +1764,15 @@ class RoundParser {
       // "same st as join", "same st as sl st": the stitch the join went into (at the start of a
       // turned joined round, 3.5); elsewhere the same as "same st"
       let asJoin = false;
+      // "same st as first sl st" (3.5): the stitch of the round below that the round's first slip
+      // stitch went into — the closing slip stitch of a round that began with travelling slip stitches
+      if (this.isWord(this.peek(), 'as') && this.isWord(this.peek(1), 'first')) {
+        const k = this.isWord(this.peek(2), 'sl') && this.isWord(this.peek(3), 'st') ? 4 : this.isWord(this.peek(2), 'slst', 'ss') ? 3 : 0;
+        if (!k) this.fail('"sl st" after "same st as first" (as in "sl st in same st as first sl st")');
+        if (u!.kind !== 'st') this.fail('"same st as first sl st" — a slip stitch goes into a stitch: write "st"');
+        this.i += k;
+        return { kind: 'same', unit: u!, asFirstSlst: true };
+      }
       if (this.isWord(this.peek(), 'as')) {
         if (this.isWord(this.peek(1), 'join', 'joining')) { this.i += 2; asJoin = true; }
         else if (this.isWord(this.peek(1), 'sl') && this.isWord(this.peek(2), 'st')) { this.i += 3; asJoin = true; }

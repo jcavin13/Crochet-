@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Badge, Button, ConfirmDialog, EmptyState, Icon, Input, Menu, Page, PageHeader, Section, ShapeBadge, toast } from '@/ui';
-import { builtins, isVintage, type BuiltinRecord } from '@/app/builtins';
+import { builtins, isVintage, vintageSpan, type BuiltinRecord } from '@/app/builtins';
 import { patternHref, useAllPatterns } from '@/app/hooks';
 import { PatternGlyph } from '@/app/PatternGlyph';
 import { exportPattern, importPatterns } from '@/app/patternActions';
@@ -11,7 +11,7 @@ import type { PatternRecord } from '@/store/types';
 import { YarnHint } from './YarnHint';
 import './library.css';
 
-const originLabel: Record<PatternRecord['origin'], string> = { user: 'Mine', designer: 'Designer', fixture: 'Example', corpus: 'Corpus' };
+const originLabel: Record<PatternRecord['origin'], string> = { user: 'Mine', designer: 'Designed', fixture: 'Example', corpus: 'Example' };
 
 function matches(r: PatternRecord, q: string) {
   if (!q) return true;
@@ -47,7 +47,7 @@ export default function LibraryPage() {
     <Page>
       <PageHeader
         title="Library"
-        description="Your patterns live in this browser (IndexedDB). Download them to keep a copy or move them to another device."
+        description="Your patterns are saved in this browser on this device. Download them to keep a copy or to move them to another device."
         actions={<>
           <Button icon="upload" onClick={onImport}>Import</Button>
           <Button variant="primary" icon="plus" onClick={() => setNewOpen(true)}>New pattern</Button>
@@ -83,12 +83,12 @@ export default function LibraryPage() {
       </Section>
 
       <div className="lib-filter" role="group" aria-label="Show">
-        <button type="button" className="lib-chip" aria-pressed={only === 'all'} onClick={() => setOnly('all')}>All built-ins</button>
-        <button type="button" className="lib-chip" aria-pressed={only === 'vintage'} onClick={() => setOnly('vintage')}>Vintage 1847–1915 <span className="lib-count">{builtins.filter(isVintage).length}</span></button>
-        <Link to="/vintage" className="lib-filter__link">Vintage collection <Icon name="chevron-right" size={14} /></Link>
+        <button type="button" className="lib-chip" aria-pressed={only === 'all'} onClick={() => setOnly('all')}>All examples</button>
+        <button type="button" className="lib-chip" aria-pressed={only === 'vintage'} onClick={() => setOnly('vintage')}>Vintage {vintageSpan} <span className="lib-count">{builtins.filter(isVintage).length}</span></button>
+        <Link to="/vintage" className="lib-filter__link">Vintage patterns, with their original text <Icon name="chevron-right" size={14} /></Link>
       </div>
 
-      <Section title={<>{only === 'vintage' ? 'Vintage' : 'Built-in'} <span className="lib-count">{builtinShown.length}</span></>}>
+      <Section title={<>{only === 'vintage' ? 'Vintage patterns' : 'Example patterns'} <span className="lib-count">{builtinShown.length}</span></>}>
         {builtinShown.length === 0 ? <p className="muted">No match for “{q}”.</p> : (
           <ul className="lib-list">
             {builtinShown.map((r) => <Row key={r.id} r={r} />)}
@@ -126,9 +126,9 @@ function Row({ r, onDelete }: { r: PatternRecord | BuiltinRecord; onDelete?: () 
           <span className="lib-row__title">{r.title}</span>
           <span className="lib-row__meta">
             <Badge tone={r.readOnly ? 'outline' : 'accent'}>{isVintage(r) ? `Vintage ${/\b1[6-9]\d\d\b/.exec(b.source ?? '')?.[0] ?? ''}`.trim() : originLabel[r.origin]}</Badge>
-            {b.expectedShape && <ShapeBadge shape={b.expectedShape} />}
+            {b.expectedShape && <ShapeBadge shape={b.expectedShape} qualifier="expected" />}
             {!r.readOnly && <span>Edited {fmtDate(r.updatedAt)}</span>}
-            {r.graph && <Badge tone="info">graph only</Badge>}
+            {r.graph && <Badge tone="info" title="Imported as stitches only, without written rounds">stitches only</Badge>}
             <YarnHint text={r.text} graph={r.graph} />
           </span>
         </span>

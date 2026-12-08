@@ -24,7 +24,7 @@ export default function DesignHub() {
               const d = navByKey[k];
               return (
                 <div key={k} className="hub-card">
-                  <Link to={d.key === 'lace' ? '/designer?kind=doily' : d.path} className="hub-card__main">
+                  <Link to={d.path} className="hub-card__main">
                     <span className="gal-make__icon"><Icon name={d.icon} size={24} /></span>
                     <span className="hub-card__text">
                       <span className="hub-card__name">{d.label}</span>

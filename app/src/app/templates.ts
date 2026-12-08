@@ -1,4 +1,5 @@
-// Starting points for "New pattern".
+// Starting points for "New pattern". Each names its stitch sizes (params:) so the shape checks judge
+// it in the yarn it says, whatever the default in Settings (audit 3.2 point 5).
 export type Template = { id: string; title: string; description: string; text: string };
 
 export const templates: Template[] = [
@@ -10,6 +11,7 @@ export const templates: Template[] = [
 terms: US
 yarn: crochet cotton no. 10
 hook: 1.5mm
+params: thread-10_1.5mm
 notation: 2
 
 Rnd 1: mr, 6 sc in ring. (6)
@@ -23,6 +25,7 @@ Rnd 1: mr, 6 sc in ring. (6)
 terms: US
 yarn: worsted-4
 hook: 5.0mm
+params: worsted-4_5.0mm
 notation: 2
 
 Rnd 1: mr, 6 sc in ring. (6)

@@ -35,11 +35,11 @@ export function NotationVersionNote({ onUpdate, onDismiss }: { onUpdate: () => v
   return (
     <div className="ed-v1" role="note" aria-label="Notation version">
       <p className="ed-v1__text">
-        <strong>Notation 1.</strong> Here <code>next st</code> right after a join is the join stitch itself.
-        Notation 2 reads it the way crocheters do.
+        <strong>Older wording.</strong> In this pattern, “next st” straight after a join means the stitch you joined into.
+        Most crocheters mean the stitch after it; updating rewords those rounds and keeps the same stitches.
       </p>
       <div className="ed-v1__actions">
-        <Button size="sm" onClick={onUpdate}>Update to notation 2</Button>
+        <Button size="sm" onClick={onUpdate}>Update the wording</Button>
         <Button size="sm" variant="ghost" icon="close" aria-label="Hide this note" title="Hide this note" onClick={onDismiss} />
       </div>
     </div>

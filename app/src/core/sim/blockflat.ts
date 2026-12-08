@@ -59,6 +59,8 @@ export interface FlatBlockResult {
   message: string;
   /** pin-out size relative to the reference embedding (null: still compressed at s_max) */
   s: number | null;
+  /** the pin-out size of the shown state (s, or s_max when no size works; audit 2026-12-08) */
+  shownS: number;
   /**
    * natural size: the smallest pin-out size at which the pins are taut (pull outward with the force
    * that stretches a chain by taut_strain), relative to the reference embedding; `naturalBound`: it is
@@ -971,19 +973,17 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
       else if (!v || judgedStrain(v) === null) notJudged.push({ round: r, why: 'unmeasured' });
       else { anyJudged = true; if (loopsR.has(r) && v.bars === null) notJudged.push({ round: r, why: 'loops' }); }
     });
-    if (!anyJudged) {
-      verdict = 'not judged'; reason = ''; needed = 0; needRound = -1;
-      message = 'Not judged: no round of this piece can be measured when blocked.';
-    }
     if (notJudged.length) {
       const why = { ring: 'worked into a ring, its stitches slide on it', loops: 'fans on chain loops with no chain between them, judged for stretch only', unmeasured: 'nothing to measure its course by' };
-      message += ` Not judged: ${notJudged.map((x) => `${lab(x.round)} (${why[x.why]})`).join('; ')}.`;
-    }
+      const list = `Not judged: ${notJudged.map((x) => `${lab(x.round)} (${why[x.why]})`).join('; ')}.`;
+      if (!anyJudged) { verdict = 'not judged'; reason = ''; needed = 0; needRound = -1; message = `${list} No round of this piece can be judged blocked.`; }
+      else message += ` ${list}`;
+    } else if (!anyJudged) { verdict = 'not judged'; reason = ''; needed = 0; needRound = -1; message = 'Not judged: no round of this piece can be judged blocked.'; }
     const positions = new Float64Array(3 * N).fill(NaN);
     for (let p = 0; p < N; p++) if (inc[p]) { positions[3 * p] = shown.Y[2 * p]; positions[3 * p + 1] = shown.Y[2 * p + 1]; positions[3 * p + 2] = 0; }
     const s = b ? b.s : shown.s;
     return {
-      verdict, reason, message, s: b ? b.s : null, needed, neededRound: needRound,
+      verdict, reason, message, s: b ? b.s : null, shownS: shown.s, needed, neededRound: needRound,
       natural: natural!.s, naturalBound: natural!.s <= sLo ? 'min' : !taut(natural!) ? 'ref' : null,
       stretch: shown.stretch[0], stretchRound: shown.stretch[1], compression: shown.compression[0], compressionRound: shown.compression[1],
       wave: shown.wave[0], waveRound: shown.wave[1], naturalWave: natW[0], naturalWaveRound: natW[1],

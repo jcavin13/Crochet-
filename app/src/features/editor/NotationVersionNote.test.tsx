@@ -23,8 +23,9 @@ describe('notation-1 note', () => {
   it('renders a small note with the offer and a way to hide it', () => {
     const html = renderToStaticMarkup(<NotationVersionNote onUpdate={() => {}} onDismiss={() => {}} />);
     expect(html).toContain('role="note"');
-    expect(html).toContain('Notation 1.');
-    expect(html).toContain('Update to notation 2');
+    // plain wording since 2026-12-08 (was "Notation 1." / "Update to notation 2")
+    expect(html).toContain('Older wording.');
+    expect(html).toContain('Update the wording');
     expect(html).toContain('aria-label="Hide this note"');
   });
   it('the action converts to notation 2 with the same stitches, and says which rounds were reworded', () => {

@@ -593,7 +593,7 @@ export function revolve(opts: RevolveOptions): RevolveResult {
   const after = closedEnd
     ? [openEnd === null
       ? 'Leave a 20 cm tail, weave it through the front loops of the last round and pull tight to close.'
-      : `Leave a 20 cm tail, weave it through the front loops of the last round (${openEnd} stitches, an opening about ${((openEnd * w) / Math.PI / 10).toFixed(1)} cm across) and pull tight; it will not close fully, so stitch it shut.`]
+      : `Leave a 20 cm tail, weave it through the front loops of the last round (${openEnd} stitch${openEnd === 1 ? '' : 'es'}, an opening about ${((openEnd * w) / Math.PI / 10).toFixed(1)} cm across) and pull tight; it will not close fully, so stitch it shut.`]
     : ['Weave in the ends.'];
   // --- parts worked into the ridges' free loops, each its own piece
   const parts: PartResult[] = [];
@@ -678,18 +678,18 @@ export interface RealiseInput {
  * A small elastic fit (replacing, in 2026-12, a rule of neighbour averaging plus a 1 % "flat slack"
  * that drew every band steeper than 81.9° as flat and took 16 % off the rise of a 75° band):
  *
- *   minimise  Σ_k (r_k − ρ_k)²  +  Σ_k λ_k·h̄²·(σ_k − σ_{k−1})²,     σ_k = (r_k − r_{k−1}) / h_k,
+ *   minimise  Σ_k (r_k − ρ_k)²  +  Σ_k λ_k·h̄²·(σ_k − 2σ_{k−1} + σ_{k−2})²,     σ_k = (r_k − r_{k−1}) / h_k,
  *
  * over the radii r_1..r_K (r_0 is the ring's centre or the chain ring). The first term keeps each
- * round at the radius its count makes; the second is a bending penalty on the change of slope
- * σ = sin α between neighbouring bands. Each band then rises Δz_k = ±√(h_k² − Δr_k²), so the drawn
+ * round at the radius its count makes; the second is a bending penalty on the change of CURVATURE
+ * (the second difference of the slope σ = sin α along three neighbouring bands): a steady curve
+ * (a cone, a dome, a bead's rim) costs nothing, a zig-zag of rounding costs a lot. Each band then rises Δz_k = ±√(h_k² − Δr_k²), so the drawn
  * curve has total arc length Σ h_k: the bands keep their length. A band asked to widen by more than
  * its height cannot (it would ruffle) and is drawn flat. There is no flat slack and no dead zone.
  *
- * The bending weight is robust (iteratively reweighted, Huber): a slope change of up to about one
- * stitch a round (the rounding of counts: +1, +2, +1, +2 for 1.5 a round) is penalised fully
- * (λ = 1) and smoothed away; a larger change (a real corner or a bead's rim) is penalised only
- * linearly and survives. No penalty across a deliberate fold, an overhang turning back, or out of
+ * The bending weight is robust (iteratively reweighted, Huber): a change of up to about one stitch
+ * (the rounding of counts: +1, +2, +1, +2 for 1.5 a round) is penalised fully (λ = 0.25) and smoothed
+ * away; a larger one (a real kink) is penalised only linearly and mostly survives. No penalty across a deliberate fold, an overhang turning back, or out of
  * a magic ring (round 1's stitches radiate from the centre). The weights are a modelling choice,
  * not a measurement. The closing gather draws the last round's tops shut: it adds no height.
  *
@@ -717,70 +717,86 @@ export function realiseCounts(i: RealiseInput): { r: number; z: number }[] {
   return out;
 }
 
-/** Bending weight and the slope change (in stitches of radius per band) up to which it applies fully. */
-const BEND = 1, BEND_STITCHES = 1;
+/** Weight of the bending term, and the change of curvature (stitches of radius per band²) up to which it applies fully. */
+const BEND = 0.25, BEND_STITCHES = 1;
+/** Half-bandwidth of the normal equations (a second difference of slopes spans four radii). */
+const BW = 3;
 
-/** The least-squares radii of realiseCounts: a banded linear solve, reweighted a few times. */
+/**
+ * The least-squares radii of realiseCounts: a banded linear solve, reweighted a few times.
+ * The bending term is on the SECOND difference of the slopes (a change of curvature): a zig-zag of
+ * rounding (+1, +2, +1, +2) is all curvature changes and is smoothed away, while a steady dome or a
+ * bead's rim (slopes falling evenly, 6, 5, 3, 0, −3…) costs nothing and is drawn as the counts make it.
+ */
 function fitRadii(rho: number[], r0: number, hk: number[], tied: boolean[], oneStitch: number): number[] {
   const K = rho.length;
   if (K === 0) return [];
   const hbar = hk.reduce((a, b) => a + b, 0) / K;
-  const lam = tied.map((t) => (t ? BEND : 0));
-  const tau = (BEND_STITCHES * oneStitch) / hbar; // one stitch of change, as a slope
+  // terms k = 2..K−1: σ_k − 2σ_{k−1} + σ_{k−2}, where bands k−2, k−1, k are tied together
+  const terms: number[] = [];
+  for (let k = 2; k < K; k++) if (tied[k] && tied[k - 1]) terms.push(k);
+  const lam = new Map<number, number>(terms.map((k) => [k, BEND]));
+  const tau = (BEND_STITCHES * oneStitch) / hbar;
+  /** r-coefficients and the constant of σ_j (r_{−1} = r0). */
+  const sigma = (j: number, f: number, c: Map<number, number>): number => {
+    c.set(j, (c.get(j) ?? 0) + f / hk[j]);
+    if (j - 1 >= 0) { c.set(j - 1, (c.get(j - 1) ?? 0) - f / hk[j]); return 0; }
+    return (-f * r0) / hk[j];
+  };
+  const termOf = (k: number) => {
+    const c = new Map<number, number>();
+    const konst = sigma(k, 1, c) + sigma(k - 1, -2, c) + sigma(k - 2, 1, c);
+    return { c: [...c.entries()], konst };
+  };
+  const built = terms.map(termOf);
   let r = rho.slice();
   for (let it = 0; it < 6; it++) {
-    // normal equations of Σ (r_k − ρ_k)² + Σ λ_k h̄² (σ_k − σ_{k−1})², bandwidth 2
-    const A = Array.from({ length: K }, () => new Float64Array(5)); // A[k][2 + j − k]
+    const A = Array.from({ length: K }, () => new Float64Array(2 * BW + 1)); // A[i][BW + j − i]
     const b = rho.slice();
-    for (let k = 0; k < K; k++) A[k][2] += 1;
-    for (let k = 1; k < K; k++) {
-      if (!lam[k]) continue;
-      // σ_k − σ_{k−1} = r_k/h_k − r_{k−1}(1/h_k + 1/h_{k−1}) + r_{k−2}/h_{k−1}  (r_{−1} = r0)
-      const c: [number, number][] = [[k, 1 / hk[k]], [k - 1, -(1 / hk[k] + 1 / hk[k - 1])]];
-      let konst = 0;
-      if (k - 2 >= 0) c.push([k - 2, 1 / hk[k - 1]]); else konst = r0 / hk[k - 1];
-      const wgt = lam[k] * hbar * hbar;
+    for (let k = 0; k < K; k++) A[k][BW] += 1;
+    terms.forEach((k, t) => {
+      const wgt = lam.get(k)! * hbar * hbar;
+      const { c, konst } = built[t];
       for (const [p, cp] of c) {
-        for (const [q, cq] of c) A[p][2 + q - p] += wgt * cp * cq;
+        for (const [q, cq] of c) A[p][BW + q - p] += wgt * cp * cq;
         b[p] -= wgt * cp * konst;
       }
-    }
+    });
     const next = solveBand(A, b);
-    // Huber reweighting: a slope change beyond tau is penalised linearly
+    // Huber reweighting: a change of curvature beyond tau (more than rounding) is penalised linearly
     let changed = false;
-    for (let k = 1; k < K; k++) {
-      if (!tied[k]) continue;
-      const sk = (next[k] - next[k - 1]) / hk[k], sp = (next[k - 1] - (k >= 2 ? next[k - 2] : r0)) / hk[k - 1];
-      const d = Math.abs(sk - sp);
+    terms.forEach((k, t) => {
+      const { c, konst } = built[t];
+      const d = Math.abs(c.reduce((a, [p, cp]) => a + cp * next[p], konst));
       const l = d <= tau ? BEND : (BEND * tau) / d;
-      if (Math.abs(l - lam[k]) > 1e-3 * BEND) changed = true;
-      lam[k] = l;
-    }
+      if (Math.abs(l - lam.get(k)!) > 1e-3 * BEND) changed = true;
+      lam.set(k, l);
+    });
     r = next;
     if (!changed) break;
   }
   return r;
 }
 
-/** Solve a symmetric positive definite system with half-bandwidth 2 (A[k][2 + j − k]); Gaussian elimination. */
+/** Solve a symmetric positive definite banded system (A[i][BW + j − i]); Gaussian elimination without pivoting. */
 function solveBand(A: Float64Array[], b: number[]): number[] {
   const K = b.length;
   const M = A.map((row) => Float64Array.from(row));
   const y = b.slice();
   for (let k = 0; k < K; k++) {
-    const piv = M[k][2];
-    for (let i = k + 1; i <= Math.min(K - 1, k + 2); i++) {
-      const f = M[i][2 + k - i] / piv;
+    const piv = M[k][BW];
+    for (let i = k + 1; i <= Math.min(K - 1, k + BW); i++) {
+      const f = M[i][BW + k - i] / piv;
       if (f === 0) continue;
-      for (let j = k; j <= Math.min(K - 1, k + 2); j++) M[i][2 + j - i] -= f * M[k][2 + j - k];
+      for (let j = k; j <= Math.min(K - 1, k + BW); j++) M[i][BW + j - i] -= f * M[k][BW + j - k];
       y[i] -= f * y[k];
     }
   }
   const x = new Array<number>(K).fill(0);
   for (let k = K - 1; k >= 0; k--) {
     let s = y[k];
-    for (let j = k + 1; j <= Math.min(K - 1, k + 2); j++) s -= M[k][2 + j - k] * x[j];
-    x[k] = s / M[k][2];
+    for (let j = k + 1; j <= Math.min(K - 1, k + BW); j++) s -= M[k][BW + j - k] * x[j];
+    x[k] = s / M[k][BW];
   }
   return x;
 }

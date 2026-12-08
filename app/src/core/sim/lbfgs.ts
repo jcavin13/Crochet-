@@ -273,10 +273,10 @@ export class Lbfgs {
   }
 }
 
-interface StepState { stx: number; fx: number; gx: number; sty: number; fy: number; gy: number; brackt: boolean }
+export interface StepState { stx: number; fx: number; gx: number; sty: number; fy: number; gy: number; brackt: boolean }
 
 /** MINPACK-2 dcstep: safeguarded cubic/quadratic step; updates the interval in `s`, returns the new step. */
-function dcstep(s: StepState, stp: number, fp: number, dp: number, stpmin: number, stpmax: number, strict = false): number {
+export function dcstep(s: StepState, stp: number, fp: number, dp: number, stpmin: number, stpmax: number, strict = false): number {
   // gamma of the cubic through two points: sc·sqrt((θ/sc)² − (a/sc)(b/sc)); (strict) 0 for a negative
   // radicand (rounding) or an all-zero scale, where MINPACK's unguarded form gives NaN
   const gam = (theta: number, a: number, b: number, sc: number) => {

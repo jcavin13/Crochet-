@@ -66,7 +66,8 @@ describe('audit 2.1/1: loopHeight counts rounds by their real heights', () => {
   });
   it('closing rounds beyond the drawing keep the nominal height of a marked round', () => {
     const cone: Profile = { points: [{ r: 0, z: 0 }, { r: 40, z: 10 }, { r: 0, z: 14 }], smooth: false };
-    const r = revolve({ profile: cone, params: worsted, loops: [{ from: 2, to: 40, loop: 'blo', use: 'texture' }], loopHeight: 1.2 });
+    // a caller asks to close down to 3 stitches: closing rounds beyond the drawing
+    const r = revolve({ profile: cone, params: worsted, loops: [{ from: 2, to: 40, loop: 'blo', use: 'texture' }], loopHeight: 1.2, endMax: 3 });
     const closing = r.rounds.filter((x) => x.exact === 0);
     expect(closing.length).toBeGreaterThan(0);
     for (const x of closing) expect(x.heightFactor).toBe(1.2);
@@ -136,12 +137,16 @@ describe('audit 2.1/2: a closed end with repeats larger than the closing size st
       expect(r.warnings.some((w) => w.code === 'end' && /multiple of 12/.test(w.message)), p.id).toBe(true);
     }
   });
-  it('when the opening cannot be closed small (a caller asks for endMax 2), the pattern and the notes say how large it is', () => {
-    const r = revolve({ profile: presetProfile('sphere'), params: worsted, endMax: 2 });
-    const last = r.rounds[r.rounds.length - 1].count;
-    expect(last).toBeGreaterThan(2);
-    expect(r.text).toMatch(new RegExp(`${last} stitches`));
-    expect(r.text).toMatch(/cm across/);
+  it('every preset, stitch and repeat setting closes to at most 8 stitches', () => {
+    for (const ps of paramsFile.sets) for (const p of PRESETS) for (const stitch of ['sc', 'hdc', 'dc'] as const) for (const rep of [1, startCountFor(ps, stitch)]) {
+      const r = revolve({ profile: presetProfile(p.id), params: ps, stitch, repeat: rep });
+      if (r.closedEnd) expect(r.rounds[r.rounds.length - 1].count, `${ps.id} ${p.id} ${stitch} ${rep}`).toBeLessThanOrEqual(8);
+    }
+  });
+  it('if an opening is ever left larger than asked (a caller asks for endMax 0), the pattern says how large it is', () => {
+    const r = revolve({ profile: presetProfile('sphere'), params: worsted, endMax: 0 });
+    expect(r.rounds[r.rounds.length - 1].count).toBe(1);
+    expect(r.text).toMatch(/\(1 stitch, an opening about 0\.\d cm across\)/);
   });
 });
 
@@ -187,7 +192,10 @@ describe('audit 2.2/6: a held pointed start does not swallow loop rounds', () =>
   it('a texture round inside the held start is listed', () => {
     const spike: Profile = { points: [{ r: 0, z: 0 }, { r: 2, z: 30 }, { r: 25, z: 45 }, { r: 25, z: 70 }], smooth: false };
     const base = revolve({ profile: spike, params: worsted });
-    expect(base.sections[0].to).toBe(5); // held at 4 for five rounds
+    // held at 4 for four rounds, then an automatic fold at the corner: the old code put Rnds 1–5 in
+    // the start and so never listed that fold
+    expect(base.sections[0].to).toBe(4);
+    expect(base.sections[1]).toMatchObject({ from: 5, to: 5, kind: 'corner' });
     const r = revolve({ profile: spike, params: worsted, loops: [{ from: 2, loop: 'flo', use: 'texture' }] });
     const all = r.sections.flatMap((s) => s.loops ?? []);
     expect(all.join(' ')).toMatch(/Rnd 2: front loops only/);
@@ -262,7 +270,7 @@ describe('audit 2.1/1: a measured gauge says so in its parameters', () => {
     expect(g.measured).toBe(true);
     expect(g.params.status).toBe('fitted');
     expect(g.params.hook_mm).toBe(3.5);
-    expect(revolve({ profile: presetProfile('sphere'), params: g.params }).text).toContain('hook: 3.5 mm');
+    expect(revolve({ profile: presetProfile('sphere'), params: g.params }).text).toContain('hook: 3.5mm');
   });
   it('without a hook, the source says the hook was not given (the yarn preset\'s is kept in the header)', () => {
     const g = amigurumiGauge(worsted, 'sc', { mode: 'checks', flatPerRound: 6, tubeStitches: 24, tubeCm: 12 });

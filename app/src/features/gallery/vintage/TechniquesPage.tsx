@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Badge, Card, Icon, Page, PageHeader, buttonClass } from '@/ui';
+import { vintageSpan } from '@/app/builtins';
 import { MOTIFS } from '@/core/generate/motifs';
 import { FAMILY_WORDS, type Family } from '@/core/mine/names';
 import type { CatTechnique } from '@/core/mine/catalogue';
@@ -38,14 +39,14 @@ export default function TechniquesPage() {
   return (
     <Page wide className="vin-page">
       <PageHeader
-        kicker="Mined from the corpus"
+        kicker="Found in the vintage patterns"
         title="Techniques"
-        description={C ? `${C.vintageRounds} rounds of ${C.vintagePatterns} vintage patterns (1847–1915) reduced to their repeats and grouped by structure: ${C.vintageTechniques} techniques. ${C.vintageCoverage.yes} the designer already made, ${C.vintageCoverage.partly} only with other numbers, ${C.vintageCoverage.layer} are new vintage layers, ${C.vintageCoverage.no} are not in the designer yet.` : 'Loading the catalogue…'}
-        actions={<Link className={buttonClass()} to="/vintage"><Icon name="library" size={18} />Vintage collection</Link>}
+        description={C ? `${C.vintageRounds} rounds of ${C.vintagePatterns} vintage patterns (${vintageSpan}) reduced to their repeats and grouped by how they are made: ${C.vintageTechniques} techniques. ${C.vintageCoverage.yes} the designer already made, ${C.vintageCoverage.partly} only with other numbers, ${C.vintageCoverage.layer} are new vintage layers, ${C.vintageCoverage.no} are not in the designer yet.` : 'Loading the catalogue…'}
+        actions={<Link className={buttonClass()} to="/vintage"><Icon name="vintage" size={18} />Vintage patterns</Link>}
       />
       <div className="vin-filter" role="group" aria-label="Which techniques">
         <button type="button" className="vin-chip" aria-pressed={scope === 'vintage'} onClick={() => setScope('vintage')}>Vintage</button>
-        <button type="button" className="vin-chip" aria-pressed={scope === 'all'} onClick={() => setScope('all')}>Whole corpus</button>
+        <button type="button" className="vin-chip" aria-pressed={scope === 'all'} onClick={() => setScope('all')}>All example patterns</button>
         <label className="vin-kind">
           <span className="small muted">Kind</span>
           <select className="ui-select" value={fam} onChange={(e) => setFam(e.target.value as Family | 'any')}>
@@ -57,7 +58,7 @@ export default function TechniquesPage() {
       <ul className="vin-techs">
         {list.map((t) => <TechniqueCard key={t.id} t={t} />)}
       </ul>
-      {cat && <p className="small muted">Counts are over this corpus only — a technique seen once is a single example, not a rule. The full report: <code>docs/technique_mining.md</code> (regenerate with <code>npm run mine:corpus</code>).</p>}
+      {cat && <p className="small muted">Counts are over these patterns only: a technique seen once is a single example, not a rule.</p>}
     </Page>
   );
 }

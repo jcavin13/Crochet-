@@ -94,7 +94,7 @@ export type Place =
    * `same st`. `asJoin`: written `same st as join` (or `as sl st`) — at the start of a turned joined
    * round it is the stitch the round below was joined into (notation.md 3.5, M5).
    */
-  | { kind: 'same'; unit: Unit; asJoin?: true }
+  | { kind: 'same'; unit: Unit; asJoin?: true; asFirstSlst?: true }
   | { kind: 'first'; unit: Unit }
   | { kind: 'topOf'; what: 'tch' | 'beg ch'; chains?: number }
   /** [next] [n] unit; `n` = number of targets (default 1). */
@@ -145,7 +145,8 @@ export type Place =
  *    into, n − 1 rounds further down.
  */
 export type RoundRef =
-  | { kind: 'of'; row: boolean; n: number; span: Span }
+  /** `piece`: `… of Rnd 11 of Body` — a round of another piece of the project (notation.md 3.13, spec/project.md 3) */
+  | { kind: 'of'; row: boolean; n: number; span: Span; piece?: { name: string; span: Span } }
   | { kind: 'below'; row: boolean; n: number; span: Span };
 
 /** `… of it` / `… of Motif 1` after a place (spec/project.md 3): the place is on the side chosen by `along`. */

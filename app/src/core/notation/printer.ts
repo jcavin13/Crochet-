@@ -237,7 +237,7 @@ class Printer {
     const of = t.of ? (t.of.kind === 'it' ? ' of it' : ` of ${t.of.name}`) : '';
     // an earlier round (notation.md 3.13)
     const r = t.round;
-    const ref = !r ? '' : r.kind === 'of' ? ` of ${r.row ? 'Row' : 'Rnd'} ${r.n}` : ` ${r.n} ${r.row ? 'row' : 'rnd'}${r.n === 1 ? '' : 's'} below`;
+    const ref = !r ? '' : r.kind === 'of' ? ` of ${r.row ? 'Row' : 'Rnd'} ${r.n}${r.piece ? ` of ${r.piece.name}` : ''}` : ` ${r.n} ${r.row ? 'row' : 'rnd'}${r.n === 1 ? '' : 's'} below`;
     const w = t.chain;
     const ch = w === undefined ? '' : `${w === 'each' ? 'each' : w === 'middle' ? 'middle' : ordinal(w)} ch of `;
     // "each st of Row 1 across": the extent after the round
@@ -260,7 +260,7 @@ class Printer {
         return `${which} ${this.unit(p.unit, 1)} of ${this.place(p.of)}${r ? ` of ${r.row ? 'Row' : 'Rnd'} ${r.n}` : ''}`;
       }
       case 'same':
-        return `same ${this.unit(p.unit, 1)}${p.asJoin ? ' as join' : ''}`;
+        return `same ${this.unit(p.unit, 1)}${p.asJoin ? ' as join' : p.asFirstSlst ? ` as first ${this.terms === 'UK' ? 'ss' : 'sl st'}` : ''}`;
       case 'first':
         return `first ${this.unit(p.unit, 1)}`;
       case 'topOf':

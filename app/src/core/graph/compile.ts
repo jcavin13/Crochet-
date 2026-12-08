@@ -187,6 +187,12 @@ interface RoundState {
    * (notation.md 3.13). Cleared when the round goes back to the target list.
    */
   chainStack?: ChainCursor[];
+  /**
+   * The round below is a bare foundation chain (a plain chain run, no stitch or space targets): it
+   * stays reachable as `next ch` after this round starts chains of its own (`Foundation: ch 30.`,
+   * `Row 1: *ch 5, sk next 2 ch, sl st in next ch* x10`; notation.md 3.4).
+   */
+  foundation?: ChainRun;
   /** the round works into picots: its target lists include them (notation.md 3.13) */
   picots?: boolean;
   /** some picot was worked into (W_UNWORKED then counts the picots left) */
@@ -297,6 +303,13 @@ export interface PieceContext {
   plan?: JoinPlan;
   /** `along side N of P`: the facing list of that side, or a TargetError */
   sideOf?: (piece: string, side: number, point: boolean, span: Span) => ExtSide;
+  /**
+   * `… of Rnd 11 of Body` (notation.md 3.13): the global index of round `label` (else `alt`, the
+   * same number as a row / round) of a piece made earlier, or a TargetError
+   */
+  roundOfPiece?: (piece: string, label: string, alt: string, span: Span) => number;
+  /** the pieces whose rounds this piece worked into, with those rounds (filled while compiling) */
+  worksInto?: { piece: string; round: number }[];
 }
 
 /** A side of an earlier piece chosen by `along` (entries in facing order, global ids). */
@@ -715,6 +728,10 @@ class Compiler {
       targets.length > 1 && targets[targets.length - 1].kind === 'stitch' && !hasCorners) {
       this.cur.hookJoin = true;
       this.cur.joinLast = true;
+    }
+    {
+      const f = this.foundationRun();
+      if (f && targets.length === 0) this.cur.foundation = f;
     }
     if (rings) this.cur.rings = true;
     if (knots) this.cur.knots = true;
@@ -1580,7 +1597,7 @@ class Compiler {
     // a branch's chains are used up: back to the spine it was worked from (3.13)
     while ((!c.chainCursor || c.chainCursor.pos >= c.chainCursor.chains.length) && c.chainStack?.length) c.chainCursor = c.chainStack.pop();
     if (!c.chainCursor || c.chainCursor.pos >= c.chainCursor.chains.length) {
-      const f = c.inEarlier ? undefined : this.foundationRun();
+      const f = c.inEarlier ? undefined : (this.foundationRun() ?? (c.foundation && !c.foundation.addressed ? c.foundation : undefined));
       if (f) {
         f.addressed = true;
         c.chainCursor = { chains: f.nodes.slice().reverse(), pos: 0 };
@@ -1612,6 +1629,22 @@ class Compiler {
     if (!cc.part) c.chainsWorked.push(id);
     if (setLast) c.lastUsed = a;
     return a;
+  }
+
+  /**
+   * `same st as first sl st` (3.5): the stitch of an earlier round that this round's first slip
+   * stitch went into. It is used again (a closing slip stitch shares it), not taken from the list.
+   */
+  firstSlstBase(span: Span): Anchor {
+    const c = this.cur;
+    for (let id = c.start; id < this.nodes.length; id++) {
+      const n = this.nodes[id];
+      if (n.round !== c.index || n.type !== 'slst' || n.into.length !== 1) continue;
+      const a = n.into[0];
+      if ('node' in a && this.nodes[a.node] && this.nodes[a.node].round < c.index) { c.lastUsed = { node: a.node }; return { node: a.node }; }
+      if ('space' in a && this.spaces[a.space] && this.spaces[a.space].round < c.index) { c.lastUsed = { space: a.space }; return { space: a.space }; }
+    }
+    throw new TargetError('E_NO_TARGET', '"same st as first sl st" needs a slip stitch worked earlier in this round into the round below (as in "sl st in next 4 sts, … , sl st in same st as first sl st").', span);
   }
 
   /** "working along the other side of the chain" (3.9). */
@@ -1649,6 +1682,7 @@ class Compiler {
         return one(a);
       }
       case 'same': {
+        if (p.asFirstSlst) return one(this.firstSlstBase(t.span));
         // "ss in next 2 ch of the loop, 5 tr in same sp": the space those chains belong to (3.13)
         if (c.lastUsed && p.unit.kind === 'space' && 'node' in c.lastUsed && !c.lastUsed.part && this.nodes[c.lastUsed.node].type === 'ch') {
           const sp = this.spaceOfChain(c.lastUsed.node);
@@ -1946,6 +1980,15 @@ class Compiler {
     const c = this.cur;
     const want = `${ref.row ? 'Row' : 'Rnd'} ${ref.n}`;
     const other = `${ref.row ? 'Rnd' : 'Row'} ${ref.n}`;
+    if (ref.kind === 'of' && ref.piece) {
+      if (!this.ctx?.roundOfPiece) {
+        throw new TargetError('E_UNKNOWN_PIECE', `"of ${want} of ${ref.piece.name}" names a round of another piece — that needs a project ("piece ${ref.piece.name}:" with "make" lines, spec/project.md).`, ref.piece.span);
+      }
+      const idx = this.ctx.roundOfPiece(ref.piece.name, want, other, ref.piece.span);
+      const w = this.ctx.worksInto ??= [];
+      if (!w.some((x) => x.round === idx)) w.push({ piece: ref.piece.name, round: idx });
+      return idx;
+    }
     let idx = -1;
     for (let r = c.index - 1; r >= this.pieceStart && idx < 0; r--) if (this.rounds[r].label === want) idx = r;
     for (let r = c.index - 1; r >= this.pieceStart && idx < 0; r--) if (this.rounds[r].label === other) idx = r;

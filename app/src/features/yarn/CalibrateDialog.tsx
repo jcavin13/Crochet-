@@ -136,7 +136,7 @@ export function CalibrateDialog({ open, onClose, params, category, yarns, yarnId
         {ok ? (
           <>
             <p><Badge tone="ok">×{result.factor.toFixed(2)}</Badge>{' '}
-              {Math.abs(pct) < 2 ? 'You use about what the nominal model says.' : `You use about ${Math.abs(pct)} % ${pct > 0 ? 'more' : 'less'} yarn than the nominal model.`}</p>
+              {Math.abs(pct) < 2 ? 'You use about what the typical stitch sizes predict.' : `You use about ${Math.abs(pct)} % ${pct > 0 ? 'more' : 'less'} yarn than the typical stitch sizes predict.`}</p>
             {result.kind === 'split' && <p className="small">Loops ×{result.width!.toFixed(2)} · height ×{result.height!.toFixed(2)} — separate factors from the two stitches.</p>}
             {result.reason && result.kind === 'single' && b && <p className="small muted">{result.reason}</p>}
             <p className="small muted">Estimates for this yarn then show a ±{result.kind === 'split' ? 6 : 8} % range instead of ±20 %. Calibrated against “{params.label}”.</p>

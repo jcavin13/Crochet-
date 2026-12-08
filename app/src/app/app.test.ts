@@ -53,3 +53,11 @@ describe('navigation', () => {
     for (const n of NAV) expect(TABS.some((t) => t.key === n.tab), n.key).toBe(true);
   });
 });
+
+describe('templates', () => {
+  it('each names the stitch sizes of the yarn it is written for', () => {
+    for (const t of templates) expect(t.text, t.title).toMatch(/^params: \S+/m);
+    const circle = templates.find((t) => t.id === 'flat-circle')!;
+    expect(circle.text).toMatch(/^params: worsted-4_5\.0mm$/m);
+  });
+});
