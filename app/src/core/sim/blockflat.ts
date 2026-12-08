@@ -609,7 +609,7 @@ interface SolveRec {
   converged: boolean;
   iters: number;
   ms: number;
-  rounds: Map<number, { course: number | null; bars: number | null; wale: number | null; loops: number | null }>;
+  rounds: Map<number, RoundReading>;
   loose: boolean;
   gnorm: number;
   compression: [number, number];
