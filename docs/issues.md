@@ -86,7 +86,7 @@ made) and `docs/roadmap.md` (planned phases).
 ### Data, docs, infrastructure
 - **I1** — Stitch parameters are nominal; no real swatch measured; the swatch photo tool is validated on synthetic photos only.
 - **I2** — Literature review: citations checked through search metadata; DOIs not resolved live. Unconfirmed items listed at the end of the review.
-- **I3** — `docs/screenshots/` is 105 MB (274 PNGs, 16 referenced). Owner to decide: remove the 258 unreferenced images, recompress all, or leave.
+- **I3** — Closed 2026-12-08: the owner approved deleting screenshots no longer in use; 266 unreferenced PNGs removed from `docs/screenshots/`, the 8 the README and review cite are kept. (The files remain in git history, so a clone does not shrink.)
 - **I5** — Stiffness fitting is a stub (needs load tests).
 
 ### Notation and counter (new 2026-12-05)

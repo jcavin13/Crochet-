@@ -14,7 +14,7 @@ that graph.
 
 <img src="docs/screenshots/counter-midround-phone.png" width="260" alt="Row counter on a phone"> <img src="docs/screenshots/amigurumi-phone.png" width="260" alt="Amigurumi shape tool on a phone"> <img src="docs/screenshots/chart-doily-phone.png" width="260" alt="Chart on a phone">
 
-More screenshots of every feature, desktop and phone: [`docs/screenshots/`](docs/screenshots).
+These are the screenshots kept in the repository; `npm run screenshots` regenerates a full set for every feature locally.
 
 ## Run it
 
