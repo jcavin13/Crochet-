@@ -141,6 +141,15 @@ describe('a round worked entirely over the loops below covers them (over-full ro
     expect(new Set(st.map((n) => `${n.legs[0].x.toFixed(3)},${n.legs[0].y.toFixed(3)}`)).size).toBe(66);
   });
 
+  it("gap_flower's graduated petals, (sc, hdc, 3 dc, hdc, sc) in each loop, stay fans", () => {
+    // (a petal of mixed heights is a fan by design; seated along its loop its stems stood side by
+    // side with the next petal's, and the eight petals read as one comb of spokes)
+    const L = chartOf('spec/fixtures/extra/earlier/gap_flower.cro');
+    const st = L.nodes.filter((n) => n.round === 2 && n.kind === 'stitch');
+    expect(st.length).toBe(56);
+    expect(new Set(st.map((n) => `${n.legs[0].x.toFixed(3)},${n.legs[0].y.toFixed(3)}`)).size).toBe(8);
+  });
+
   it('a round with chains of its own keeps its shells as fans (the shell-fan preset)', () => {
     const T = paramSetById('thread-10_1.5mm')!;
     const p = generateDoily(PRESETS.find((q) => q.id === 'shell-fan')!.spec, T).pattern!;

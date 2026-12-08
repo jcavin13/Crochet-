@@ -309,6 +309,23 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
   }
   // Stitches worked into a space one after another (a shell written out, "3 dc in sp") or as one
   // compound (shell, V, inc) fan from one chain: the mean of their physics.md c_q positions.
+  // A round worked entirely over the loops below — only stitches, no chains or picots of its own,
+  // "*9 dc in next ch-5 sp* x8" — covers those loops: its stitches sit side by side along each loop
+  // (chart review 2026-12-08, over-full rounds option i-b). Drawn as fans from each loop's middle,
+  // such a round had to be pushed far out to give its tops room: a pinwheel of long converging legs.
+  const coverMemo = new Map<number, boolean>();
+  const coversLoops = (k: number): boolean => {
+    let v = coverMemo.get(k);
+    if (v !== undefined) return v;
+    const R = graph.rounds[k];
+    v = !!R && R.kind === 'round' && R.first >= 0;
+    if (v) for (let id = R.first; id <= R.last; id++) {
+      const t = graph.nodes[id];
+      if ((t.type === 'ch' && !t.countsAs) || t.type === 'picot') { v = false; break; }
+    }
+    coverMemo.set(k, v);
+    return v;
+  };
   const fanJ = new Map<number, number>(); // node id -> effective j
   spaceSt.forEach((list, sid) => {
     let cluster: number[] = [];
@@ -318,6 +335,10 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       // ch-8 sp" — cover the loop: each at its own place along it, not fanned from its middle)
       const nCh = graph.spaces[sid]?.chains.length ?? 0;
       if (nCh >= 8 && cluster.length <= nCh - 2) { cluster = []; return; }
+      // (a round covering the loops below, each of 5 chains or more: seated along the loop — unless
+      // the group mixes heights, "(sc, hdc, 3 dc, hdc, sc)", a graduated petal that stays a fan)
+      if (radial && nCh >= 5 && coversLoops(graph.nodes[cluster[0]].round)
+        && cluster.every((id) => graph.nodes[id].type === graph.nodes[cluster[0]].type)) { cluster = []; return; }
       const mj = cluster.reduce((a, id) => a + (posInSpace[sid].get(id) ?? 1), 0) / cluster.length;
       for (const id of cluster) fanJ.set(id * 0x10000 + sid, mj);
       cluster = [];

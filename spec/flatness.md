@@ -530,9 +530,9 @@ round fails that way and the catalogue's examples balance by construction.
 An outside audit (docs/audit/2026-12-08-independent-audit.md §4.1) named four concrete bugs. Each
 was checked against the code with a test that failed under v0.4.3
 (`app/src/core/flatness/audit044.test.ts`); the confirmed ones are fixed as rule **v0.4.4**,
-selected with `rule: 'v0.4.4'` (lab: `rule="v0.4.4"`). The default stays v0.4.3, so every
-existing verdict, preset and golden file reads exactly as before until the app and the designers
-switch. v0.4.4 changes no verdict on the 107 corpus and fixture files or the 80 designer presets
+selected with `rule: 'v0.4.4'` (lab: `rule="v0.4.4"`). The library default stays v0.4.3, so every
+generated design, preset and golden file reads exactly as before; the app's displays use v0.4.4
+(below, "Where v0.4.4 is used"). v0.4.4 changes no verdict on the 107 corpus and fixture files or the 80 designer presets
 except the labels below (docs/flatness_recalibration.md "Evidence").
 
 1. **A crowded chain ring opens only so far** (audit a, confirmed). v0.4.3 let the stitches open a
@@ -572,6 +572,24 @@ except the labels below (docs/flatness_recalibration.md "Evidence").
    tiling U-shaped petals), the envelope is shorter than `grow()`'s estimate by 7–60 % for deep
    petals and longer by 13 % for half-circle scallops: grow() is a rough approximation, not a sign
    error. Left unchanged; a better envelope needs swatch evidence of what such rounds need.
+
+### Where v0.4.4 is used (2026-12-08, owner decision)
+
+The app **shows** v0.4.4: the display callers pass `rule: 'v0.4.4'` — the flatness card and the
+pieces panel (`features/editor`), the 3D view (`features/sim` SimView and index), the chart
+(`features/chart`), the fix suggestions (`core/assist`) and the edging check (`core/edging/check.ts`);
+the flatness card's "judged as" line uses `shapeVerdict(g, { stars: true, seam: true })`, so an
+undeclared star reads "circle", as the rule judges it. The **library default stays v0.4.3**, and the
+designers keep designing to v0.3 and checking with the default (issue F1): no generator output, preset
+or seed changes (`mainidentity.test.ts`). Whether generated designs move to v0.4.4 waits for the seed
+policy. On screen, against v0.4.3: no round of the corpus, the fixtures or the 80 designer presets
+changes flat / cup / ruffle; 17 rounds change label (the ridged square's 8 packed side rounds, twice —
+corpus and fixture — to `flat (packed)`; Beeton's point-star-6 Rnd 3 to `flat (packed)`), and the
+lady star's "judged as" line changes from pentagon to circle.
+
+**No further calibration on vintage pieces** (owner decision, 2026-12-08): the rule's constants are
+not to be tuned again against printed patterns until swatch measurements exist
+(docs/guides/gauge_measurement_sheet.md task 4 and docs/flatness_recalibration.md "Evidence").
 
 ### Monotone checks (v0.4.4)
 
