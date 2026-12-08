@@ -682,12 +682,16 @@ def bar_strain(net, Y: np.ndarray, a: int, b: int, rest: float, rest_next: dict[
 
 
 def judged_compression(v: dict, bars_only: bool = False):
-    """A round's judged compression (audit 2 section 6): the more compressed of its fabric course and
-    its chain bars; a loop round's by its bars only. None: nothing to judge."""
+    """A round's judged compression (audit 2 section 6): with both a fabric course and chain bars, the
+    two together (its whole course, springs and bars in series, length-weighted: "whole"); else
+    whichever it has; a loop round's by its bars only. None: nothing to judge."""
     b = v.get("bars")
     if bars_only or v["course"] is None:
         return b
-    return v["course"] if b is None else min(v["course"], b)
+    if b is None:
+        return v["course"]
+    w = v.get("whole")
+    return min(v["course"], b) if w is None else w
 
 
 def judged_stretch(v: dict):
@@ -756,7 +760,8 @@ def round_strains(net, Y: np.ndarray, inc: np.ndarray, bars: dict | None = None)
                 bst = max(bst or 0.0, x["stretch"])
                 btc = min(btc or 0.0, x["crowd"] / x["need"])
         out[r] = {"course": e[0] / e[1] - 1 if e[1] > 0 else None,
-                  "bars": bd / bl if bl > 0 else None, "bar_stretch": bst, "bar_taut_crowd": btc, "long_bars": nl,
+                  "bars": bd / bl if bl > 0 else None,
+                  "whole": (e[0] - e[1] + bd) / (e[1] + bl) if e[1] > 0 and bl > 0 else None, "bar_stretch": bst, "bar_taut_crowd": btc, "long_bars": nl,
                   "wale": e[2] / e[3] - 1 if e[3] > 0 else None,
                   "loops": e[4] / e[5] - 1 if e[5] > 0 else None}
     return out

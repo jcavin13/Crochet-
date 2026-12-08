@@ -36,6 +36,8 @@ export interface RoundStrain {
    * `course` (the more compressed of the two, `judgedCompression`).
    */
   bars: number | null;
+  /** a round with both: its fabric course and its bars together, length-weighted (Σ excess / Σ length); null otherwise */
+  whole: number | null;
   /** the most a taut bar's chain is pulled past its nominal length (null: no taut bar) — reported, not judged */
   barStretch: number | null;
   /** the most a taut bar's ends are drawn into each other, as a share of what they need (≤ 0; null: no taut bar) — reported, not judged */
@@ -493,7 +495,7 @@ function restOf(net: Network, i: number): number {
 }
 
 /** Per round strains of positions Y ([2N] in-plane), crolab.blocking.round_strains. */
-export type RoundReading = { course: number | null; bars: number | null; barStretch: number | null; barTautCrowd: number | null; longBars: number; wale: number | null; loops: number | null };
+export type RoundReading = { course: number | null; bars: number | null; whole: number | null; barStretch: number | null; barTautCrowd: number | null; longBars: number; wale: number | null; loops: number | null };
 export function roundStrains(net: Network, Y: ArrayLike<number>, inc: Uint8Array, stride = 2, bars?: Map<number, ChainBar[]>): Map<number, RoundReading> {
   const g = net.graph, n = net.nNodes;
   const trav = travelNodes(g);
@@ -534,7 +536,9 @@ export function roundStrains(net: Network, Y: ArrayLike<number>, inc: Uint8Array
       bl += x.need;
       if (x.taut) { bst = Math.max(bst ?? 0, x.stretch); btc = Math.min(btc ?? 0, x.crowd / x.need); }
     }
-    out.set(r, { course: e[1] > 0 ? e[0] / e[1] - 1 : null, bars: bl > 0 ? bd / bl : null, barStretch: bst, barTautCrowd: btc, longBars: nl, wale: e[3] > 0 ? e[2] / e[3] - 1 : null, loops: e[5] > 0 ? e[4] / e[5] - 1 : null });
+    // the whole course of a round with both: its fabric springs and its bars in series, length-weighted
+    const whole = e[1] > 0 && bl > 0 ? (e[0] - e[1] + bd) / (e[1] + bl) : null;
+    out.set(r, { course: e[1] > 0 ? e[0] / e[1] - 1 : null, bars: bl > 0 ? bd / bl : null, whole, barStretch: bst, barTautCrowd: btc, longBars: nl, wale: e[3] > 0 ? e[2] / e[3] - 1 : null, loops: e[5] > 0 ? e[4] / e[5] - 1 : null });
   }
   return out;
 }
@@ -675,16 +679,18 @@ export function waveRounds(net: Network, P: ArrayLike<number>, inc: Uint8Array, 
 
 /** the judged strain of a round: its fabric course, else its chain bars (audit 2026-12-08) */
 /**
- * (audit 2 §6) A round's judged compression: the more compressed of its fabric course and its chain
- * bars (both, when it has both: a round of sc pairs and chain bars is not judged by its sc pairs
- * alone); a loop round's by its bars only. Its judged stretch is its fabric course's (a bar's chain
- * stretch is not judged, `barStrain`). null: nothing to judge.
+ * (audit 2 §6) A round's judged compression: when it has both a fabric course and chain bars, the two
+ * together — its whole course, fabric springs and bars in series, length-weighted (`whole`), so a round
+ * of sc pairs and crushed chain bars is not judged by its sc pairs alone, and one bar between two
+ * shells does not outweigh the shells; else whichever it has; a loop round's by its bars only. Its
+ * judged stretch is its fabric course's (a bar's chain stretch is not judged, `barStrain`). null:
+ * nothing to judge.
  */
-export const judgedCompression = (v: { course: number | null; bars?: number | null }, barsOnly = false): number | null => {
+export const judgedCompression = (v: { course: number | null; bars?: number | null; whole?: number | null }, barsOnly = false): number | null => {
   const b = v.bars ?? null;
   if (barsOnly) return b;
   if (v.course === null) return b;
-  return b === null ? v.course : Math.min(v.course, b);
+  return b === null ? v.course : (v.whole ?? Math.min(v.course, b));
 };
 export const judgedStretch = (v: { course: number | null }) => v.course;
 /** judged at all: a fabric course or chain bars to read */
