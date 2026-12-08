@@ -954,7 +954,14 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
         // soften a piece that must stretch or cup beyond t2 (the hyperbolic plane)
         const [wv, wvr] = shown.wave;
         needed = wv; needRound = wvr;
-        if (wv > bc.t1) {
+        if (edge > 1e-9 && wv > bc.t2) {
+          // (2026-12-08, follow-up to audit §1.1) the pins press a wave out at the natural size (every
+          // evidence piece above is pinned there); a round still waving when the edge has been pulled
+          // out beyond it is fullness the pins did not take up — beyond t2 a ruffle, as a round too
+          // full along its side (the hyperbolic plane: pinned 18 % out, Rnd 6 still 89 % too long)
+          verdict = 'will not block flat'; reason = 'ruffle';
+          message = `${lab(wvr)} still waves in the plane with the edge pinned out ${pct(edge)} % beyond its natural size — its outline ${pct(wv)} % longer than its shape: it would ruffle.`;
+        } else if (wv > bc.t1) {
           verdict = 'firm pinning'; reason = 'full';
           message = `Blocks flat with firm pinning: ${lab(wvr)} waves in the plane — its outline ${pct(wv)} % longer than its shape: it has more stitches than its room, pressed out by the pins.`;
         } else {

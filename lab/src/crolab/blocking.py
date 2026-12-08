@@ -1019,7 +1019,13 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
             # pressed out: firm pinning beyond t1, never on its own a ruffle
             wv, wvr = shown["wave"]
             needed, need_round = wv, wvr
-            if wv > bc["t1"]:
+            if edge > 1e-9 and wv > bc["t2"]:
+                # (2026-12-08, follow-up to audit 1.1) the pins press a wave out at the natural size; a
+                # round still waving with the edge pulled out beyond it is fullness they did not take up
+                verdict, reason = "will not block flat", "ruffle"
+                message = (f"{lab(wvr)} still waves in the plane with the edge pinned out {_js_round(edge * 100)} % beyond "
+                           f"its natural size — its outline {_js_round(wv * 100)} % longer than its shape: it would ruffle.")
+            elif wv > bc["t1"]:
                 verdict, reason = "firm pinning", "full"
                 message = (f"Blocks flat with firm pinning: {lab(wvr)} waves in the plane — its outline {_js_round(wv * 100)} % "
                            "longer than its shape: it has more stitches than its room, pressed out by the pins.")

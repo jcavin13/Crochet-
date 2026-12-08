@@ -145,6 +145,7 @@ def block_free(net, config: str, X0: np.ndarray, gtol: float = 1e-5, maxiter: in
     x = X0.ravel().copy()
     t0 = time.perf_counter()
     iters = 0
+    zmax = []
     for j in range(5):
         kap = kappa0 * 10 ** j
 
@@ -157,11 +158,11 @@ def block_free(net, config: str, X0: np.ndarray, gtol: float = 1e-5, maxiter: in
         res = minimize(f, x, jac=True, method="L-BFGS-B",
                        options={"maxiter": maxiter, "maxcor": 20, "gtol": gtol, "ftol": 1e-15, "maxfun": 2 * maxiter})
         x, iters = res.x, iters + int(res.nit)
+        zmax.append(float(np.max(np.abs(x[2::3]))))
     X3 = x.reshape(n, 3)
-    zmax = float(np.max(np.abs(X3[:, 2])))
     Ep, Xp, okp = planar_energy(net, X3, beta, form, gtol=gtol)
     return {"X3": X3, "X": Xp, "E": Ep, "converged": okp, "iterations": iters,
-            "seconds": time.perf_counter() - t0, "zmax_before_flatten": zmax}
+            "seconds": time.perf_counter() - t0, "zmax": zmax}
 
 
 def run(cache: Path, extra: Path | None, fig_dir: Path | None, pieces=PIECES, configs=CONFIGS) -> list[dict]:
@@ -189,6 +190,8 @@ def run(cache: Path, extra: Path | None, fig_dir: Path | None, pieces=PIECES, co
             b = block_free(net, c, Xs)
             beta, form = parse_config(c)
             Eref, Xref_relaxed, _ = planar_energy(net, ref, beta, form)
+            E2d, X2d, _ = planar_energy(net, Xs, beta, form)   # control: the same start, in the plane only
+            r2d, _, _ = procrustes(X2d[:nn, :2], ref[:nn, :2], scale=False)
             rr, _, _ = procrustes(b["X"][:nn, :2], ref[:nn, :2], scale=False)
             rs, s, _ = procrustes(b["X"][:nn, :2], ref[:nn, :2], scale=True)
             rr2, _, _ = procrustes(b["X"][:nn, :2], Xref_relaxed[:nn, :2], scale=False)
@@ -198,11 +201,13 @@ def run(cache: Path, extra: Path | None, fig_dir: Path | None, pieces=PIECES, co
                    "crossings": crossings(net, b["X"]), "crossings_ref": crossings(net, ref),
                    "crossings_ref_relaxed": crossings(net, Xref_relaxed),
                    "crossings_start": crossings(net, Xs),
+                   "crossings_2d_only": crossings(net, X2d), "rms_2d_only_w": r2d / w, "E_2d_only": E2d,
                    "E_blocked": b["E"], "E_ref_relaxed": Eref, "converged": b["converged"],
                    "iterations": b["iterations"], "seconds": round(b["seconds"] + t_start, 2),
-                   "start_seconds": round(t_start, 2), "zmax_before_flatten_w": b["zmax_before_flatten"] / w}
+                   "start_seconds": round(t_start, 2), "zmax_w": [round(z / w, 4) for z in b["zmax"]]}
             rows.append(row)
             row_fig["res"][c] = b["X"]
+            row_fig.setdefault("res2d", {})[c] = X2d
             row_fig.setdefault("ref_relaxed", {})[c] = Xref_relaxed
             print(json.dumps({k: (round(v, 4) if isinstance(v, float) else v) for k, v in row.items()}), flush=True)
         figs.append(row_fig)
@@ -232,27 +237,29 @@ def draw(figs, fig_dir: Path) -> None:
     for part, chunk in enumerate((figs[:5], figs[5:]), start=1):
         if not chunk:
             continue
-        f, ax = plt.subplots(len(chunk), 4, figsize=(11, 2.8 * len(chunk)), dpi=110)
+        f, ax = plt.subplots(len(chunk), 5, figsize=(13.5, 2.8 * len(chunk)), dpi=110)
         ax = np.atleast_2d(ax)
         for r, d in enumerate(chunk):
             net = d["net"]
             _draw_net(ax[r, 0], net, d["start"], f"{d['name']}\n({d['what']}) start: rings + stress majorisation")
             _draw_net(ax[r, 1], net, d["res"]["straight-0.1"], "blocked: angular straight, beta 0.1, pin z->0")
             _draw_net(ax[r, 2], net, d["res"]["today"], "blocked: today's network, pin z->0")
-            _draw_net(ax[r, 3], net, d["ref"], "app reference embedding (hand-written rules)")
+            _draw_net(ax[r, 3], net, d["res2d"]["straight-0.1"], "control: same start, in-plane relaxation only\n(angular straight, beta 0.1)")
+            _draw_net(ax[r, 4], net, d["ref"], "app reference embedding (hand-written rules)")
         f.tight_layout()
         f.savefig(fig_dir / f"2026-12-08-bending-blocking-{part}.jpg", pil_kwargs={"quality": 85})
         plt.close(f)
 
 
 def table(rows: list[dict]) -> str:
-    out = ["| piece | kind | nodes | count rule | config | crossings: start / blocked / reference / reference relaxed | RMS vs reference (w, rigid) | RMS (w, with scale) | scale | RMS vs relaxed reference (w) | E blocked / E reference relaxed | converged | wall s |",
-           "|---|---|---:|---|---|---|---:|---:|---:|---:|---:|:---:|---:|"]
+    out = ["| piece | kind | nodes | count rule | config | crossings: start / blocked / reference / reference relaxed | RMS vs reference (w, rigid) | RMS (w, with scale) | scale | RMS vs relaxed reference (w) | E blocked / E reference relaxed | max abs z (w) at the softest pin | in-plane only control: crossings / RMS (w) / E ratio | converged | wall s |",
+           "|---|---|---:|---|---|---|---:|---:|---:|---:|---:|---:|---|:---:|---:|"]
     for r in rows:
         ratio = r["E_blocked"] / r["E_ref_relaxed"] if r["E_ref_relaxed"] > 0 else float("nan")
         out.append(f"| {r['name']} | {r['what']} | {r['nodes']} | {r['count_rule']} | {r['config']} | "
                    f"{r['crossings_start']} / {r['crossings']} / {r['crossings_ref']} / {r['crossings_ref_relaxed']} | {r['rms_rigid_w']:.2f} | "
-                   f"{r['rms_similarity_w']:.2f} | {r['scale']:.3f} | {r['rms_vs_relaxed_ref_w']:.2f} | {ratio:.3f} | "
+                   f"{r['rms_similarity_w']:.2f} | {r['scale']:.3f} | {r['rms_vs_relaxed_ref_w']:.2f} | {ratio:.3f} | {r['zmax_w'][0]:.2f} | "
+                   f"{r['crossings_2d_only']} / {r['rms_2d_only_w']:.2f} / {r['E_2d_only'] / r['E_ref_relaxed'] if r['E_ref_relaxed'] > 0 else float('nan'):.3f} | "
                    f"{'yes' if r['converged'] else 'no'} | {r['seconds']:.1f} |")
     return "\n".join(out)
 

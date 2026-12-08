@@ -24,12 +24,15 @@ For the start "report" also E_planar: the energy of the same network after an in
 free solve stopped in a non-flat state that has more energy than a flat one.
 
   uv run python -m crolab.bendproto_corpus --cache DIR [--max-nodes N] [--configs a,b] [--only name]
-  uv run python -m crolab.bendproto_corpus --cache DIR --table      # markdown tables from runs.jsonl
+  uv run python -m crolab.bendproto_corpus --cache DIR --table          # markdown tables from runs.jsonl
+  uv run python -m crolab.bendproto_corpus --cache DIR --energy-table   # flat vs free energies
+  uv run python -m crolab.bendproto_corpus --cache DIR --cost-table     # solve cost against today
 """
 from __future__ import annotations
 
 import argparse
 import json
+import math
 import time
 import zlib
 from pathlib import Path
@@ -238,7 +241,70 @@ def tables(cache: Path) -> str:
                 cc += " (nc)"
             cells.append(cc)
         lines.append(f"| {n} | {idx[n]['nodes']} | {idx[n]['analytic']}{' (loose loops)' if idx[n].get('slackOnly') else ''} | " + " | ".join(cells) + " |")
+    # patterns run with fewer configs / starts (the large ones)
+    part = [n for n in names if n not in full]
+    if part:
+        cs = [c for c in CONFIGS if any((n, c, "report") in by for n in part)]
+        lines += ["", f"Patterns run with a subset of configs, start 'report' only: {len(part)}.", "",
+                  "| pattern | nodes | count rule | " + " | ".join(f"{c} (class, converged, wall s)" for c in cs) + " |",
+                  "|---|---:|---|" + "---|" * len(cs)]
+        for n in sorted(part, key=lambda n: idx[n]["nodes"]):
+            cells = []
+            for c in cs:
+                r = by.get((n, c, "report"))
+                cells.append("—" if r is None else f"{r['class']}{'' if r['class'] == idx[n]['analytic'] else '*'}, "
+                             f"{'yes' if r['converged'] else 'no'}, {r['seconds']:.0f}")
+            lines.append(f"| {n} | {idx[n]['nodes']} | {idx[n]['analytic']} | " + " | ".join(cells) + " |")
     return "\n".join(lines)
+
+
+def cost_table(cache: Path) -> str:
+    """Solve cost against 'today' over the patterns run with every config and both starts."""
+    by = {(d["name"], d["config"], d["start"]): d for d in load_runs(cache)}
+    names = sorted({k[0] for k in by})
+    full = [n for n in names if all((n, c, s) in by for c in CONFIGS for s in STARTS)]
+    out = [f"{len(full)} patterns x {len(STARTS)} starts", "",
+           "| config | total wall s | median wall-time ratio to today | 90th percentile | median iteration ratio | not converged |",
+           "|---|---:|---:|---:|---:|---:|"]
+    for c in CONFIGS:
+        rs = [(by[(n, c, s)], by[(n, "today", s)]) for n in full for s in STARTS]
+        t = [a["seconds"] / max(b["seconds"], 1e-3) for a, b in rs]
+        it = [a["iterations"] / max(b["iterations"], 1) for a, b in rs]
+        out.append(f"| {c} | {sum(a['seconds'] for a, _ in rs):.0f} | {np.median(t):.2f} | {np.percentile(t, 90):.2f} | "
+                   f"{np.median(it):.2f} | {sum(not a['converged'] for a, _ in rs)} of {len(rs)} |")
+    return "\n".join(out)
+
+
+def energy_table(cache: Path, configs=("today", "straight-0.1", "straight-1", "rest-1")) -> str:
+    """Is a flat state available at lower energy than the free solve's result? Per group of patterns
+    (count rule flat and the sim agrees / disagrees; count rule cup or ruffle), start 'report':
+    the median of the energies as an rms-strain equivalent sqrt(2 E / sum(k L)) (the strain every
+    spring would carry if the energy were spread evenly), for the in-plane relaxed reference
+    embedding (E_planar) and the free 3D result, and how often E_planar > E_free."""
+    idx = json.loads((cache / "index.json").read_text())
+    by = {(d["name"], d["config"], d["start"]): d for d in load_runs(cache)}
+    cfg = load_sim_config()
+    kl = {}
+    out = ["| config | group | patterns | median rms-strain equivalent, flat (in-plane relaxed reference) | median, free 3D result | flat state has more energy than the free result |",
+           "|---|---|---:|---:|---:|---:|"]
+    for c in configs:
+        grp: dict[str, list] = {"count rule flat, sim flat": [], "count rule flat, sim not flat": [], "count rule cup or ruffle": []}
+        for (n, cc, s), r in sorted(by.items()):
+            if cc != c or s != "report" or "E_planar" not in r or idx[n]["analytic"] == "n/a":
+                continue
+            if n not in kl:
+                p = G.load(cache / f"{n}.graph.json")
+                net = build_network(p, select_set(p), cfg)
+                kl[n] = float(np.sum(net.k * net.L))
+            a = idx[n]["analytic"]
+            key = "count rule cup or ruffle" if a != "flat" else ("count rule flat, sim flat" if r["class"] == "flat" else "count rule flat, sim not flat")
+            grp[key].append((math.sqrt(2 * r["E_planar"] / kl[n]), math.sqrt(2 * max(r["energy"], 0) / kl[n]), r["E_planar"] > r["energy"]))
+        for k, v in grp.items():
+            if not v:
+                continue
+            v = np.array(v, float)
+            out.append(f"| {c} | {k} | {len(v)} | {np.median(v[:, 0]) * 100:.1f} % | {np.median(v[:, 1]) * 100:.1f} % | {int(v[:, 2].sum())} of {len(v)} |")
+    return "\n".join(out)
 
 
 def main() -> None:
@@ -250,9 +316,15 @@ def main() -> None:
     ap.add_argument("--starts", default="")
     ap.add_argument("--only", default="")
     ap.add_argument("--table", action="store_true")
+    ap.add_argument("--energy-table", action="store_true")
+    ap.add_argument("--cost-table", action="store_true")
     a = ap.parse_args()
     if a.table:
         print(tables(Path(a.cache)))
+    elif a.energy_table:
+        print(energy_table(Path(a.cache)))
+    elif a.cost_table:
+        print(cost_table(Path(a.cache)))
     else:
         main_run(a)
 

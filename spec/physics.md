@@ -431,7 +431,16 @@ nodes plain chains, at least 24 drawn stitches, not a ring or loop round, and cl
 count rule) whose stitches are too many for their room waves in the plane with its springs near rest:
 its windowed sinuosity (windows of a sixteenth of the round) against the reference embedding's, less
 what its own course stretch accounts for. A wave above `wave_tol` and above needed (needed ≤ t2) is
-firm pinning beyond t1, else blocks flat with a note; on its own it is never "will not block flat".
+firm pinning beyond t1, else blocks flat with a note; on its own it is never "will not block flat" —
+when the piece is pinned at its natural size (s* = s_n), where the pins press the wave out (every
+evidence piece with such a round, White's tidy, the trefoil, the fringe wheel, the gap wheel, the Irish
+rosette, is). A round still waving beyond t2 when the edge has had to be pulled out beyond the natural
+size (s* > s_n) is fullness the pins did not take up: "will not block flat" ("Rnd k still waves in the
+plane with the edge pinned out N % beyond its natural size — its outline M % longer than its shape: it
+would ruffle"), as a row too full along its side (2026-12-08, follow-up to audit §1.1 Problem 1: with the
+edge measured from s_n, the hyperbolic plane — s_n 1.08, s* 1.28, Rnd 6 waving 89 % — read firm
+pinning, rescued by this rule; the Dillmont hexagon, s_n 1.10, s* 1.20, wave 21 %, reads will not as
+before the audit).
 
 Natural size and s*. The *pin pull* f(s) = (dE/ds)/Σ|T − c| (E the network energy of the relaxed
 state, the derivative through the pin targets: Σ_pins ∂E/∂x_p·(T_p − c)) is the mean outward force

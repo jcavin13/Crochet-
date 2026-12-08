@@ -8,8 +8,8 @@ import { compilePattern } from '../notation';
 import { paramsFor, simConfig } from '../params';
 import { dcstep, Lbfgs, springEnergy, type SpringSet } from './lbfgs';
 import { buildNetwork, MIN_REST, type Network } from './network';
-import { referenceEmbedding } from './embedding';
-import { blockFlat, chainBars, orderEnergy, orderTurnCap, ringEnergy, roundStrains, type OrderPairs, type RingPairs } from './blockflat';
+import { referenceEmbedding, selectPins } from './embedding';
+import { blockFlat, NO_LAYOUT, chainBars, orderEnergy, orderTurnCap, ringEnergy, roundStrains, type OrderPairs, type RingPairs } from './blockflat';
 
 // a small deterministic generator (tests must not depend on Math.random)
 function rng(seed: number) {
@@ -281,4 +281,23 @@ describe('audit 1.1 Problems 1 and 3: verdict bookkeeping', () => {
       }
     }
   }, 300_000);
+});
+
+describe('audit 1.1 Problem 1: a project with fewer than two pins has no verdict', () => {
+  // a project of two small rectangles; boundary_bins 1–2 leave its outline fewer than 3 nodes, so no
+  // pins (selectPins); with 3 bins it has 3 pins and is judged
+  const P = 'title: t\nterms: US\nyarn: worsted-4\nhook: 5.0mm\nparams: worsted-4_5.0mm\nnotation: 2\n\npiece P:\nshape: rectangle\n' +
+    'Row 1: ch 4, sc in 2nd ch from hook, sc in next ch. (2)\n\nmake P 1: P.\nmake P 2: P.\n';
+  const cfg = (bins: number) => ({ ...simConfig, blocking: { ...simConfig.blocking, boundary_bins: bins } }) as typeof simConfig;
+  it('0 pins: NO_LAYOUT, never a verdict; 3 pins: a verdict', () => {
+    const p = compilePattern(P).pattern!;
+    const net = buildNetwork(p, paramsFor(p), simConfig);
+    expect(net.project).toBeTruthy();
+    for (const bins of [1, 2]) {
+      expect(selectPins(net, referenceEmbedding(net, undefined, cfg(bins)), 'auto', cfg(bins)).nodes.length).toBeLessThan(2);
+      expect(() => blockFlat(net, { config: cfg(bins) })).toThrow(NO_LAYOUT);
+    }
+    expect(selectPins(net, referenceEmbedding(net, undefined, cfg(3)), 'auto', cfg(3)).nodes.length).toBeGreaterThanOrEqual(2);
+    expect(blockFlat(net, { config: cfg(3) }).verdict).not.toBe('not judged');
+  }, 120_000);
 });
