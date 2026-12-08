@@ -8,6 +8,7 @@ import { revolve, presetProfile, SKIRT0 } from '../amigurumi';
 import type { Graph, Node, Pattern } from '../graph/types';
 import { paramSetById } from '../params';
 import { pieceGraph } from '../project/pieces';
+import { validateGraph } from '../graph/index';
 import { compilePattern, parse, print } from './index';
 
 const HEAD = 'title: t\nterms: US\n';
@@ -233,5 +234,31 @@ describe('audit 2, 1.1: parser, lexer and printer', () => {
     expect(ok(print(parse(b).ast)).graph.nodes.map(into)).toEqual(ok(b).graph.nodes.map(into));
     const c = `${HEAD}Rnd 1: mr, ch 1, 6 sc in ring, join. (6)\nRnd 2: ch 1, *dc2tog (1 leg in next st, 1 leg in next st)* x3, join. (3)\n`;
     expect(ok(print(parse(c).ast)).graph.nodes.map(into)).toEqual(ok(c).graph.nodes.map(into));
+  });
+});
+
+describe('audit 2, 1.2 (more)', () => {
+  it('a ring closed from the hook at the start of a row is a ring on the course (mid): the next row passes over its stitches', () => {
+    const g = ok(`${HEAD}Row 1: ch 11, sc in 2nd ch from hook, sc in each ch across. (10)\nRow 2: ch 8, sl st in 8th ch from hook to form ring, 10 sc in ring just made, sc in each st across. (20)\nRow 3: ch 1, sc in each st across. (10)\n`).graph;
+    expect(g.spaces.find((x) => x.kind === 'ring')!.mid).toBe(true);
+    const row2 = roundNodes(g, 1).filter((n) => n.type === 'sc' && 'node' in n.into[0]).map((n) => n.id);
+    expect(roundNodes(g, 2).filter((n) => n.type === 'sc').map((n) => into(n)[0])).toEqual(row2.slice().reverse());
+  });
+
+  it('"working along the other side of the chain" is the side of the chain just worked, not an earlier one', () => {
+    const t = `${HEAD}Row 1: ch 5, sc in 2nd ch from hook, sc in next 3 ch, ch 5, sc in 2nd ch from hook, sc in next 3 ch, working along other side of ch, sc in next 3 ch.\n`;
+    const g = ok(t).graph;
+    const run2 = g.nodes.filter((n) => n.type === 'ch' && n.id >= 9 && n.id <= 13).map((n) => n.id);
+    const last3 = roundNodes(g, 0).slice(-3);
+    expect(last3.every((n) => 'node' in n.into[0] && run2.includes(n.into[0].node))).toBe(true);
+    expect(errs(t.replace('sc in next 3 ch.', 'sc in next 6 ch.'))[0].code).toBe('E_NO_CHAIN');
+  });
+
+  it('validateGraph checks Piece.worksInto', () => {
+    const p = ok(`${N2}${BODY}piece Skirt:\nRnd 1: sc in flo of each st of Rnd 2 of Body. (12)\nmake Body: Body.\nmake Skirt: Skirt.\n`);
+    expect(validateGraph(p.graph)).toEqual([]);
+    const bad = structuredClone(p.graph);
+    bad.pieces![1].worksInto = [{ piece: 0, round: 3 }];
+    expect(validateGraph(bad).map((d) => d.message).join(' ')).toMatch(/not a round of Body/);
   });
 });

@@ -101,7 +101,7 @@ export function compileProject(ast: PatternAst, opts: CompileOptions = {}): Comp
     if (shapeChecked.has(d)) return;
     shapeChecked.add(d);
     const h = d.ast.headers.find((x) => x.key === 'shape');
-    const message = h && g.shape ? shapeWarning(g) : undefined;
+    const message = h && g.shape ? shapeWarning(g, { stars: true, seam: true }) : undefined;
     if (h && message) add('warning', 'W_SHAPE', message, h.span, d.ast.name);
   };
   for (const sec of project.sections) {

@@ -67,6 +67,8 @@ Rnd 3: *sc, inc* x6. (18)
     turning unless an explicit `turn` appears: a `turn` before the round's first stitch — first,
     or after its starting chain, before anything is worked into the round below (`ch 1, turn, sc in each st
     around`) — turns that round; a `turn` after a stitch (`…, join, turn.`) turns the next round.
+    A counting chain is a starting chain too: `ch 3 (counts as dc), turn` turns that round and the
+    chain stands where it stands after `turn, ch 3 (counts as dc)` (audit 2, 2026-12-08).
 * Keywords and stitch names are case-insensitive. `×` and `x` are interchangeable.
 * Item separators inside a round: `,` `;` and `.` are equivalent. A trailing separator is allowed.
 
@@ -153,7 +155,9 @@ loopmod     = "flo" | "blo" ;
 count       = "(" , INT , [ countunit ] , { "," , INT , countunit } , ")" ;   (* last item of the round; only fasten may follow *)
 ```
 
-Articles (`the`, `a`, `an`) and the filler words `of`, `next` where optional are ignored.
+Articles (`the`, `a`, `an`) and the filler words `of`, `next` where optional are ignored. An `a` /
+`A` that ends an item (right before `,` `;` `.` `)` `]` `*` or the end of the text) is not an
+article but a word: a colour key (`change to a.`) or a piece (`along side 1 of A,`).
 `ORDINAL` is `2nd`, `3rd`, `4th`, … or `second`, `third`, `fourth`, `fifth`, `sixth`.
 
 A parenthesised item at the very end of a round that matches `count` is a count annotation, never a group.
@@ -189,7 +193,7 @@ The machine-readable vocabulary is `stitches.json`. Canonical (US) names and wha
 | `picot`, `ch-N picot`, `picot N` | one `picot` node, no anchor, `chains: N` (default 3). It sits on the previous stitch. |
 | `shell`, `N-dc shell` | N dc (default 5) into one place; `group {kind:"shell"}` |
 | `v-st`, `vst`, `v` | `(dc, ch 1, dc)` in one place; `group {kind:"v"}` |
-| `fpdc`, `bpdc`, `fpsc`, `fphdc`, `fptr`, `bp…` | base node with `loop: "fp"` / `"bp"` |
+| `fpdc`, `bpdc`, `fpsc`, `fphdc`, `fptr`, `bp…` | base node with `loop: "fp"` / `"bp"`; `fpdc around post of next dc` is the same. A post stitch takes no `flo`/`blo` (`fpdc in blo of next st` is `E_SYNTAX`), and a plain stitch "around post of" is `E_SYNTAX` (write `fpdc` / `bpdc`) |
 | `sc flo`, `flo sc`, `sc in blo of next st` | base node with `loop: "flo"` / `"blo"` |
 
 **UK terms.** With `terms: UK`, names are translated before anything else:
@@ -237,6 +241,9 @@ the start of a joined round `next st` / `next dc` may be the join stitch itself 
   unit, and a target passed over earlier in the round is not taken again
   (`sc in each of next 2 ch-1 sps` = `sc in next ch-1 sp, sc in next ch-1 sp`).
 * `same st` / `same sp` is the target most recently used in this round (does not move the cursor).
+  Its unit must fit that target: `same sp` (`same ch-3 sp`) after a stitch, `same st` after a
+  chain space, or `same dc` after an sc is `E_NO_TARGET` (2026-12-08; it was silently the last
+  target, whatever it was). `same sp` right after chains of a space is that space, as before.
   At the start of a joined round, before any target has been used, `same st` is the first stitch
   target (the one the join landed in) and it becomes consumed (in notation 2 the join stitch, 3.3.1).
 * `first st` is the first stitch-counting node of the **current** round (used by joins).
@@ -486,7 +493,9 @@ Spaces are first-class graph entities (`graph.spaces`).
     to form ring`).
   * **Rings made on the round's course (N1).** A ring closed after anything else of its round has
     been made (`*sc in next 2 sts, ch 8, join to form ring, 12 sc in ring just made, ch 4* x6`), or
-    closed from the hook as above, is a ring of the round like the starting ring, with one more
+    closed from the hook as above (also at the very start of a row or round that is worked onto a
+    round below: `Row 2: ch 8, sl st in 8th ch from hook to form ring, 10 sc in ring just made, …`,
+    2026-12-08), is a ring of the round like the starting ring, with one more
     field: `mid: true` (schema `space.mid`). It lies along the round, at the
     place it is made, not at the centre; analyses and charts that read a ring space as the centre
     of a piece skip `mid` rings. A starting ring (closed before anything else of its round, the
@@ -607,6 +616,9 @@ sc2tog (in last sc, in next sc of Rnd 3)
   through the 7 d t", is `dtr7tog (between same st and next st, between next 2 sts, … 7 legs)`.
   The leg's anchor is the gap anchor `{ node, between }` as for a single stitch. Example:
   `spec/fixtures/extra/n10/group_treble.cro`.
+* A leg may name a loop (`dc2tog (in flo of next st, in flo of next st)`): the node gets that
+  `loop`. The graph keeps one loop per stitch, so legs naming different loops, or a leg loop
+  other than the stitch's own, are `E_SYNTAX` (2026-12-08; leg loops were dropped before).
 * The legs must add up to the stitch's N (`dc3tog` 3, `cl` its cluster size), else `E_SYNTAX`.
 * The result is one node with one anchor per leg, in the order written (as `dcNtog in next N sts`
   makes now). A cluster (`cl`, `3-dc cl`, `bobble`) written with a leg list is the same decrease
@@ -633,6 +645,12 @@ stitch targets in 3.3). Other units:
 * a stitch name (`16 dc`): stitch-counting nodes of that type, including a turning chain that counts as it;
 * `ch-sps` / `sps` / `loops`: chain spaces created in the round; `ch-N sps`: only those of length N;
 * `cl`, `puff`, `pc`, `picot`: nodes with that tag/type; `shells`, `v-sts`: groups of that kind.
+* a decrease (`3 sc2tog`): nodes of that type with that many anchors (not clusters); a post
+  stitch (`6 fpdc`, `6 bpdc`): nodes of that type with that `loop`. When a count names one of
+  these, a plain `6 sc` / `6 dc` beside it leaves those nodes out (`(6 sc, 3 sc2tog)`,
+  `(6 dc, 6 fpdc)`); on its own a stitch name still counts every node of the type.
+* a roll stitch is never counted as `hdc` (its unit is `roll sts`, 3.15). (Count rules above
+  2026-12-08, audit 2.)
 
 A mismatch is error `E_COUNT_MISMATCH` with the expected and actual numbers. A unit the compiler
 cannot check yields info `I_COUNT_UNVERIFIED`.
@@ -712,7 +730,9 @@ Row 12", "sc in unused loop of foundation ch").
 **Working round both sides of a chain.** `working along the other side of the chain` (also
 `working along opposite side of foundation ch`, `working in unused loops of foundation ch`) turns
 the chain cursor round the end of the chain worked from the hook in this round: it then runs back
-along the unused loops of the chains already worked, not into the last one again. Example (an
+along the unused loops of the chains already worked, not into the last one again. When the round
+works more than one chain from the hook, it is the chain worked most recently (2026-12-08: the
+chains of all of them were pooled, so the cursor ran on into an earlier chain). Example (an
 oval / rectangle in the round):
 `Foundation: ch 11.` `Rnd 1: sc in 2nd ch from hook, sc in next 8 chs, 5 sc in next ch, working
 along the other side of the chain, sc in next 8 chs, 4 sc in next ch, join. (26)`. Those stitches
@@ -876,7 +896,8 @@ in the new piece (a skirt or a brim worked into the free front loops a back-loop
 "Body has no Rnd 14"). The round is walked with a cursor of its own exactly as `of Rnd N` above,
 in the order that round was worked (turns in the new piece do not reverse it). Any place works
 (`next st`, `each st … around`, `next ch-3 sp`, `between next 2 sts`, a leg of a decrease), with
-`flo` / `blo` as usual. The definition that uses it is compiled per piece made from it, like one
+`flo` / `blo` as usual, and an extent or count may follow the piece's name (`… of Rnd 3 of Body
+around`, `sc in next st of Rnd 3 of Body x6`). The definition that uses it is compiled per piece made from it, like one
 that writes its own joins (spec/project.md 3).
 
 *What the graph records.* Each stitch worked this way has the other piece's node as its anchor
@@ -884,7 +905,8 @@ that writes its own joins (spec/project.md 3).
 simulation can draw and pull the two pieces together exactly where they meet. The piece also lists
 the rounds it worked into, `worksInto: [{ piece, round }]` (global round index), so a reader can
 find the attachment without scanning nodes, and a piece attached only this way is not reported as
-unjoined (`W_PIECE_UNJOINED`). The compiler does not check that the loop named is actually free
+unjoined (`W_PIECE_UNJOINED`). These stitches are not joins: they carry no `joinAt`, the piece view
+keeps them, and no side join is derived from them (spec/project.md 3). The compiler does not check that the loop named is actually free
 (that no later round of the other piece used it); the pattern says so. Example:
 `spec/fixtures/extra/n10/skirt_free_loops.cro`.
 
@@ -1019,7 +1041,10 @@ rarely mean it. `describeNode` adds the round ("sc blo in sc of Rnd 1").
 (`st`: any stitch that counts, 3.3; a stitch name: that type, as `next dc` matches; `sl st`: a slip
 stitch). `top of` changes nothing (the anchor is `{node}`, the top of the stitch). The picot idiom
 "ch 3, sl st in top of last dc" reads as written: the chains form a ch-3 sp (a picot written out),
-closed by the slip stitch. Like `last picot`, these move no cursor and take no `of Rnd N`; too few
+closed by the slip stitch. A round or row that ends with it is not joined (`joined` stays false:
+plain chains lie between the slip stitch and the stitch it goes into, which is not the round's
+first; a row is never joined), so the next round is not rotated to a join (3.3.1). Like
+`last picot`, these move no cursor and take no `of Rnd N`; too few
 is `E_NO_TARGET` ("this round has made only 1 dc so far"). The anchor is into the node's own round,
 so the validator warns (`G_ANCHOR_ROUND`), as for `last picot`.
 
@@ -1044,7 +1069,9 @@ last (`E_NO_TARGET`). `of Rnd N` works as for any place (3.13); `N rnds below`, 
 (3.9) and anything but two consecutive ordinals or `next 2` are `E_SYNTAX`. `same st` afterwards
 means the same gap. `between same st and next st` is the gap after the stitch just worked into,
 or — first in a round worked after a join, in notation 2 — after the join stitch the hook sits on
-(3.3.1); a space or gap just used is `E_NO_TARGET`.
+(3.3.1); a space or gap just used is `E_NO_TARGET`, and so is a stitch just worked that is not the
+neighbour of the next one (a stitch skipped or passed over in between, or a stitch of another
+round; 2026-12-08).
 
 **Graph.** A gap is a node anchor with one more field: `{node: a, between: b}` — a and b are the two
 stitches, a the one that comes first in their round's working order and b the stitch after it (at

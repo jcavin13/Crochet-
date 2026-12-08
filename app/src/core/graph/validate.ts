@@ -165,6 +165,12 @@ export function validateGraph(g: Graph, opts: ValidateOptions = {}): GraphIssue[
         for (const j of P.joins ?? []) {
           if (!(j.piece >= 0 && j.piece < pieces.length && j.to >= 0 && j.to < pieces.length)) add({ severity: 'error', code: 'G_PIECE', message: `${P.name}: a join names a piece that does not exist` });
         }
+        // worksInto (notation.md 3.13): an earlier piece, and a round of that piece
+        for (const w of P.worksInto ?? []) {
+          const Q = pieces[w.piece];
+          if (!Q || w.piece >= i) add({ severity: 'error', code: 'G_PIECE', message: `${P.name}: worksInto names piece ${w.piece}, which is not a piece made before it` });
+          else if (!(w.round >= Q.firstRound && w.round <= Q.lastRound)) add({ severity: 'error', code: 'G_PIECE', message: `${P.name}: worksInto names round ${w.round}, which is not a round of ${Q.name}` });
+        }
       });
       if (nextRound !== rounds.length) add({ severity: 'error', code: 'G_PIECE', message: `pieces cover rounds 0..${nextRound - 1} but there are ${rounds.length} rounds` });
       if (nextNode !== nodes.length) add({ severity: 'error', code: 'G_PIECE', message: `pieces cover nodes 0..${nextNode - 1} but there are ${nodes.length} nodes` });

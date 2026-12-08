@@ -2285,6 +2285,9 @@ class Compiler {
         `"${ordinal(ord)} ch from hook" but the chain just made has only ${len} ch.`, span);
     }
     const id = run.nodes[len - ord];
+    // a new chain worked from the hook: "the other side of the chain" is this chain's, not an
+    // earlier one's of the same round
+    if (c.chainsWorked.length && !run.nodes.includes(c.chainsWorked[0])) c.chainsWorked = [];
     c.chainsWorked.push(id);
     // a chain spine closed by a picot at its tip (`ch 9, ch-3 picot, sl st in 2nd ch from hook`) was
     // taken for a chain space; addressed from the hook it is a plain chain like any other (3.13)
