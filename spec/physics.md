@@ -169,6 +169,9 @@ Rules E1–E6 (`crolab/embedding.py` docstring, normative):
   draft of this rule did that and read "blocks flat 6.3 %"). (Before: fan and row lay straight out of
   the band, "will not block flat 27.8 %"; with the rule the two-row fan swatch reads "firm pinning
   14.6 %", the full strip "will not block flat 21.5 %": the rows round the fan are still short.)
+  (Round 12) the fan's loop may be one made further down and skipped since (generator 2: `ch 5`, then
+  `ch 1, sk next ch-5 sp`, then `7 dc in next ch-5 sp of Row 2`): the fan radiates from that loop's
+  chains where they were laid. Reference `edging_crosswise_fan2_gen2`: blocks flat 4.5 %.
 * **E2** circular pieces: every closed course is a circle — round r at the flatness rule's radius
   ρ_r (spec/flatness.md), a chain ring at C/2π; node i at angle φ_g + σ_g·2π·u_i (u the N1 course
   coordinate); σ_g, φ_g fitted to the angles of the first already-placed anchor (in another course)

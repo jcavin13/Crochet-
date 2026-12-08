@@ -61,14 +61,17 @@ describe('edging frames and crosswise corners (round 11)', () => {
     expect(b.needed).toBeLessThan(0.06);
   }, 120000);
 
-  it('a crosswise two-row fan: the row round the fan stands round it, and the edging blocks flat (it read 27.8 %)', () => {
+  it('a crosswise two-row fan (generator 2): the row round the fan stands round it, and the edging blocks flat', () => {
     const s = spec('crosswise-fan');
     s.crosswise!.shape = 'fan2';
+    s.gen = 2;
+    // (round 12) the fan, `7 dc in next ch-5 sp of Row 2`, is worked into a loop two rows down that Row 3
+    // skipped: it still radiates from that loop
     const n = net(generateEdging(s, P).text);
     const g = n.graph, o = n.outline!;
-    // Row 4: (dc, ch 1) in each fan dc — each dc stands out from its fan stitch, away from the loop
+    // Row 5: (dc, ch 1) in each fan dc — each dc stands out from its fan stitch, away from the loop
     let out = 0;
-    const r4 = g.rounds.findIndex((R) => R.label === 'Row 4');
+    const r4 = g.rounds.findIndex((R) => R.label === 'Row 5');
     for (let i = g.rounds[r4].first; i <= g.rounds[r4].last; i++) {
       const nd = g.nodes[i], a = nd.into[0];
       if (nd.type !== 'dc' || !a || !('node' in a) || g.nodes[a.node].round !== r4 - 1 || g.nodes[a.node].into.every((x) => 'node' in x)) continue;
@@ -79,5 +82,13 @@ describe('edging frames and crosswise corners (round 11)', () => {
     const b = blockFlat(n);
     expect(b.verdict).toBe('blocks flat');
     expect(b.needed).toBeLessThan(0.1);
+  }, 120000);
+
+  it('the generator-1 two-row fan (frozen) does not block flat: its 8-sl-st travel row cannot span the fan', () => {
+    const s = spec('crosswise-fan');
+    s.crosswise!.shape = 'fan2';
+    const b = blockFlat(net(generateEdging(s, P).text));
+    expect(b.verdict).not.toBe('blocks flat');
+    expect(b.needed).toBeGreaterThan(0.1);
   }, 120000);
 });

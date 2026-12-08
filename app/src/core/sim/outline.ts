@@ -786,13 +786,22 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
     // only the last, a fan nothing is worked into but row ends (`leave rem sts unworked` above it): an
     // edge all the same — there only the fan's own stitches are laid round its base
     const edgeFans = (ids: number[], s: Float64Array, f: number, y0: number, onlyFree = false): number => {
+      // a loop's chains on the course below; (round 12, `roundFans`) or, when none are, a loop made
+      // further down and skipped since (`ch 5`, then `ch 1, sk next ch-5 sp`, then `7 dc in next ch-5 sp
+      // of Row 2`): its chains where they were laid
+      const loopCh = (sp: number): number[] => {
+        const chs = g.spaces[sp].chains;
+        const on = chs.filter((c) => course.has(c) && out.has[c]);
+        if (on.length || !opts.roundFans) return on;
+        return chs.length && chs.every((c) => out.has[c] && g.nodes[c].round < g.nodes[ids[0]].round) ? chs : [];
+      };
       const runs: { a: number; ids: number[] }[] = [];
       let prevSt = -1;
       for (const i of ids) {
         if (!counts(g, i) || !(out.c[i] > 0)) continue;
         const an = g.nodes[i].into;
         let a = an.length === 1 && 'node' in an[0] && !an[0].part && course.has(an[0].node) ? an[0].node : -1;
-        if (a < 0 && an.length === 1 && 'space' in an[0] && g.spaces[an[0].space]?.kind === 'chsp' && g.spaces[an[0].space].chains.some((c) => course.has(c) && out.has[c])) a = n + an[0].space;
+        if (a < 0 && an.length === 1 && 'space' in an[0] && g.spaces[an[0].space]?.kind === 'chsp' && loopCh(an[0].space).length) a = n + an[0].space;
         // (consecutive stitches: chains and picots between them are carried along, laid on the arc)
         const rl = runs[runs.length - 1];
         if (a >= 0 && rl && rl.a === a && rl.ids[rl.ids.length - 1] === prevSt) rl.ids.push(i);
@@ -818,7 +827,7 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
       let top = -Infinity;
       const done = new Set<number>();
       for (const rn of fans) {
-        const ch = rn.a >= n ? g.spaces[rn.a - n].chains.filter((c) => course.has(c) && out.has[c]) : [];
+        const ch = rn.a >= n ? loopCh(rn.a - n) : [];
         const bx = rn.a >= n ? npMean(ch.map((c) => out.qx[c])) : out.qx[rn.a], by = rn.a >= n ? npMean(ch.map((c) => out.qy[c])) : out.qy[rn.a];
         let L = 0, hm = 0;
         for (const i of rn.ids) { L += out.c[i]; hm += h[i]; }
@@ -842,12 +851,12 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
           const nb = k1 + 1 < st.length ? st[k1 + 1] : k0 > 0 ? st[k0 - 1] : -1;
           if (nb < 0) continue;
           const e = nb > rn.ids[0] ? rn.ids[rn.ids.length - 1] : rn.ids[0];
-          const bxr = rn.a >= n ? npMean(g.spaces[rn.a - n].chains.filter((c) => course.has(c) && out.has[c]).map((c) => out.qx[c])) : out.qx[rn.a];
+          const bxr = rn.a >= n ? npMean(loopCh(rn.a - n).map((c) => out.qx[c])) : out.qx[rn.a];
           const dx = Math.sign(out.qx[nb] - bxr) || 1;
           const tx = out.qx[nb] - dx * 0.5 * (out.c[nb] + out.c[e]) - out.qx[e], ty = out.qy[nb] - out.qy[e];
           for (const i of rn.ids) set(i, out.qx[i] + tx, out.qy[i] + ty);
           if (rounded.has(rn.ids[0])) {
-            const byr = rn.a >= n ? npMean(g.spaces[rn.a - n].chains.filter((c) => course.has(c) && out.has[c]).map((c) => out.qy[c])) : out.qy[rn.a];
+            const byr = rn.a >= n ? npMean(loopCh(rn.a - n).map((c) => out.qy[c])) : out.qy[rn.a];
             for (const i of rn.ids) fanBase.set(i, [bxr + tx, byr + ty]);
           }
         }

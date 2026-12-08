@@ -763,6 +763,15 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float, opts:
             10): the same for a fan in a chain loop (about the loop's chains), and in any row a fan
             nothing is worked into but row ends -- there only the fan's own stitches move, shifted to
             meet the stitch next to it."""
+            def loop_ch(sp):
+                """a loop's chains on the course below; (round 12, `round_fans`) or, when none are, a
+                loop made further down and skipped since: its chains where they were laid"""
+                chs = g.spaces[sp]["chains"]
+                on = [c for c in chs if c in course and out.has[c]]
+                if on or not opts.get("round_fans"):
+                    return on
+                r_ = g.nodes[ids[0]]["round"]
+                return list(chs) if chs and all(out.has[c] and g.nodes[c]["round"] < r_ for c in chs) else []
             runs = []
             prev_st = -1
             for i in ids:
@@ -771,7 +780,7 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float, opts:
                 an = g.nodes[i]["into"]
                 a = an[0]["node"] if (len(an) == 1 and "node" in an[0] and not an[0].get("part") and an[0]["node"] in course) else -1
                 if (a < 0 and len(an) == 1 and "space" in an[0] and g.spaces[an[0]["space"]]["kind"] == "chsp"
-                        and any(c in course and out.has[c] for c in g.spaces[an[0]["space"]]["chains"])):
+                        and loop_ch(an[0]["space"])):
                     a = n + an[0]["space"]
                 if a >= 0 and runs and runs[-1][0] == a and runs[-1][1][-1] == prev_st:
                     runs[-1][1].append(i)
@@ -804,7 +813,7 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float, opts:
 
             def base_of(a):
                 if a >= n:
-                    ch = [c for c in g.spaces[a - n]["chains"] if c in course and out.has[c]]
+                    ch = loop_ch(a - n)
                     return float(np.mean([out.qx[c] for c in ch])), float(np.mean([out.qy[c] for c in ch]))
                 return out.qx[a], out.qy[a]
             for a, rids in fans:
