@@ -390,9 +390,18 @@ the verdict judges, and what it names instead:
   (`judgedCompression`, `whole`) — so sc pairs cannot hide crushed bars, and one crowded bar between
   two long shells does not outweigh the shells (taking the more compressed of the two read three
   made-flat vintage pieces as ruffling); a round with only one, by that one; a loop round's by its
-  bars only; its judged stretch is its fabric course's. Limit: a slack bar is under no force (no
-  contact), so its chord is where the solver left it — fans of dc with ch-1 between (crosswise fan
-  edgings) read their bars crowded under a stretched course.
+  bars only; its judged stretch is its fabric course's. Only bars whose two stitches stand on
+  different places are judged: their feet are held apart by the round below.
+* **named "not judged: fan spread"** — a *slack* bar whose two stitches are worked into one place
+  (one stitch or one space: the legs of a fan, shell or V; `ChainBar.fan`). A slack bar is under no
+  force and the plane has no contact, so its chord is wherever the solver left it, and nothing in
+  the fabric below holds its two ends apart; it is left out of the round's measure. A taut one is
+  read as any taut bar. **Limit, stated plainly:** the rule is structural — same place or not — so a
+  bar whose stitches stand on *different* places that are themselves free to swing together (the dc
+  of the crosswise two-row fan's second row, worked one into each dc of a 7-dc fan below, which all
+  stand in one chain space) is still judged; there the measure reads the fan's bars 23–28 % crowded (generator 1; generator 2 alike)
+  under a course stretched 60 %, and the edging "will not block flat". That reading rests on chords
+  no force sets.
 * **named "not judged: taut chains"** — a round with a taut bar pulled more than t1 past its nominal
   length, or drawing its two stitches into each other by more than compression_tol of their need. A
   taut chain is held by the pins or by a later round worked into it; its stretch cannot be read as

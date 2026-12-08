@@ -642,7 +642,10 @@ def chain_bars(net, inc: np.ndarray, P: np.ndarray | None = None) -> dict[int, l
             if not ok or not rest > 0:
                 continue
             ia, ib = into(a), into(b)
-            if any(x in ib for x in ia) and rest > float(net.height[a]) + float(net.height[b]):
+            # fan: both ends worked into one place (the legs of one fan, shell or V) -- nothing below holds
+            # them apart, so a slack bar's chord there is not judged ("fan spread", round_strains)
+            fan = any(x in ib for x in ia)
+            if fan and rest > float(net.height[a]) + float(net.height[b]):
                 continue
             if any("node" in x and a < x["node"] < b for x in g.nodes[a]["into"] + g.nodes[b]["into"]):
                 continue
@@ -654,7 +657,7 @@ def chain_bars(net, inc: np.ndarray, P: np.ndarray | None = None) -> dict[int, l
             sw = 0.5 * (float(net.width[a]) + float(net.width[b]))
             loop = (P is not None and b - a - 1 >= 2
                     and rest > 0.5 * math.pi * max(math.hypot(P[b, 0] - P[a, 0], P[b, 1] - P[a, 1]), sw))
-            bars.append((a, b, rest, loop))
+            bars.append((a, b, rest, loop, fan))
         if bars:
             out[r] = bars
     return out
@@ -746,12 +749,16 @@ def round_strains(net, Y: np.ndarray, inc: np.ndarray, bars: dict | None = None)
     for r in sorted(set(acc) | set(bs)):
         e = acc.get(r, [0.0] * 6)
         bd = bl = 0.0
-        bst, btc, nl = None, None, 0
-        for a, b, L, loop in bs.get(r, []):
+        bst, btc, nl, nf = None, None, 0, 0
+        for a, b, L, loop, fan in bs.get(r, []):
             if loop:
                 nl += 1
                 continue
             x = bar_strain(net, Y, a, b, L, rn)
+            # a slack bar between two stitches in one place: under no force, nothing below holds its ends apart
+            if fan and not x["taut"]:
+                nf += 1
+                continue
             # judged: a slack bar's crowding; a taut bar counts as not compressed, its readings reported
             if not x["taut"]:
                 bd += x["crowd"]
@@ -761,7 +768,7 @@ def round_strains(net, Y: np.ndarray, inc: np.ndarray, bars: dict | None = None)
                 btc = min(btc or 0.0, x["crowd"] / x["need"])
         out[r] = {"course": e[0] / e[1] - 1 if e[1] > 0 else None,
                   "bars": bd / bl if bl > 0 else None,
-                  "whole": (e[0] - e[1] + bd) / (e[1] + bl) if e[1] > 0 and bl > 0 else None, "bar_stretch": bst, "bar_taut_crowd": btc, "long_bars": nl,
+                  "whole": (e[0] - e[1] + bd) / (e[1] + bl) if e[1] > 0 and bl > 0 else None, "bar_stretch": bst, "bar_taut_crowd": btc, "long_bars": nl, "fan_bars": nf,
                   "wale": e[2] / e[3] - 1 if e[3] > 0 else None,
                   "loops": e[4] / e[5] - 1 if e[5] > 0 else None}
     return out
@@ -1102,7 +1109,8 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
         if r in skip:
             not_judged.append((r, "ring"))
         elif v is None or not is_judged(v):
-            not_judged.append((r, "loop length" if v is not None and v.get("long_bars", 0) > 0 else "unmeasured"))
+            not_judged.append((r, "loop length" if v is not None and v.get("long_bars", 0) > 0
+                               else "fan spread" if v is not None and v.get("fan_bars", 0) > 0 else "unmeasured"))
         else:
             any_judged = True
             if r in loops_r and v.get("bars") is None:
@@ -1112,13 +1120,17 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
                 not_judged.append((r, "taut chains"))
             if v.get("long_bars", 0) > 0:
                 not_judged.append((r, "loop length"))
+            if v.get("fan_bars", 0) > 0:
+                not_judged.append((r, "fan spread"))
     why = {"ring": "worked into a ring, its stitches slide on it",
            "loops": "fans on chain loops with no chain between them, judged for stretch only",
            "unmeasured": "nothing to measure its course by",
            "taut chains": ("its chains are pulled taut: their stretch, and how close they draw its stitches, are not judged "
                            "— nominal chain lengths, no contact"),
            "loop length": ("chain loops longer than a half circle over their span: neither their length nor how close they "
-                           "draw its stitches is judged — the plane cannot tell a designed arch from excess chain")}
+                           "draw its stitches is judged — the plane cannot tell a designed arch from excess chain"),
+           "fan spread": ("slack chains between stitches worked into one place (a fan, shell or V): how far they spread is "
+                          "not judged — nothing below holds them apart and the plane has no contact")}
     if not_judged:
         groups: dict[str, list[int]] = {}
         for r, w in not_judged:

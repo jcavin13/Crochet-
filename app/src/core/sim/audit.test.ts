@@ -359,6 +359,34 @@ describe('audit 2 §6: the chain-bar measure', () => {
     // its crowding is not counted: the round has nothing judged by its bars
     expect(roundStrains(n2, e2.P, i2, 2, chainBars(n2, i2, e2.P)).get(1)!.bars).toBeNull();
   });
+  it('fan spread: a slack bar whose two stitches are worked into one place is not judged; bars on different anchors are', () => {
+    const lace = compilePattern(H + LACE12).pattern!;
+    const nl = buildNetwork(lace, paramsFor(lace), simConfig);
+    const el = referenceEmbedding(nl);
+    const il = Uint8Array.from({ length: nl.nParticles }, (_, q) => (Number.isNaN(el.P[2 * q]) ? 0 : 1));
+    const bs = chainBars(nl, il, el.P).get(1)!;
+    // Rnd 2: (dc, ch 1, dc, ch 1) in each ch-1 sp — the ch 1 inside a V joins two dc in one space (a fan),
+    // the ch 1 after it joins two V's on different spaces (a spacer, judged)
+    const fans = bs.filter((b) => b.fan).length, spacers = bs.filter((b) => !b.fan).length;
+    expect(fans).toBeGreaterThanOrEqual(11);
+    expect(spacers).toBeGreaterThanOrEqual(11);
+    // crush every bar: only the spacers count; the fans' chords are not read while slack
+    const Y = Float64Array.from(el.P);
+    for (const br of bs) { const mx = 0.5 * (Y[2 * br.a] + Y[2 * br.b]), my = 0.5 * (Y[2 * br.a + 1] + Y[2 * br.b + 1]); for (const i of [br.a, br.b]) { Y[2 * i] = 0.9 * Y[2 * i] + 0.1 * mx; Y[2 * i + 1] = 0.9 * Y[2 * i + 1] + 0.1 * my; } }
+    // its chains straight between their crushed ends: slack (shorter than their rest)
+    for (const br of bs) for (let i = br.a + 1; i < br.b; i++) { const t = (i - br.a) / (br.b - br.a); Y[2 * i] = Y[2 * br.a] + t * (Y[2 * br.b] - Y[2 * br.a]); Y[2 * i + 1] = Y[2 * br.a + 1] + t * (Y[2 * br.b + 1] - Y[2 * br.a + 1]); }
+    for (const br of bs) expect(barStrain(nl, Y, br.a, br.b, br.rest).taut).toBe(false);
+    const v = roundStrains(nl, Y, il, 2, bs.length ? new Map([[1, bs]]) : undefined).get(1)!;
+    expect(v.fanBars).toBeGreaterThan(0);
+    expect(v.bars).not.toBeNull();
+    // the same round with the fans ruled out by hand: an identical bar reading
+    const only = new Map([[1, bs.filter((b) => !b.fan)]]);
+    expect(roundStrains(nl, Y, il, 2, only).get(1)!.bars).toBeCloseTo(v.bars!, 12);
+    // and a V-stitch round is named, never a silent 0 %
+    const b = block('Rnd 1: mr, 8 sc in ring, join. (8)\nRnd 2: *(dc, ch 1, dc) in next st* x8, join. (16)\n');
+    expect(b.notJudged.some((x) => x.round === 1 && x.why === 'fan spread') || b.rounds.find((x) => x.round === 1)!.fanBars === 0, b.message).toBe(true);
+    if (b.notJudged.some((x) => x.why === 'fan spread')) expect(b.message).toMatch(/stitches worked into one place/);
+  }, 120_000);
   it('(b) a round of doubled chain loops is named "not judged: loop length", never a silent 0 %', () => {
     const b = block('Rnd 1: mr, 6 sc in ring, join. (6)\nRnd 2: *sc in next st, ch 12* x6, join. (6)\n');
     expect(b.notJudged.some((x) => x.round === 1 && x.why === 'loop length'), b.message).toBe(true);

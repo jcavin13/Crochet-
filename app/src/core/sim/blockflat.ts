@@ -44,6 +44,8 @@ export interface RoundStrain {
   barTautCrowd: number | null;
   /** how many of its bars the design draws as loops (`ChainBar.loop`: neither their crowding nor their length is judged) */
   longBars: number;
+  /** how many slack bars it has whose two stitches stand in one place (`ChainBar.fan`: not judged, "fan spread") */
+  fanBars: number;
   /** of its stitches' wales */
   wale: number | null;
   /** of its chain loops (tension-only; for information) */
@@ -53,7 +55,7 @@ export interface RoundStrain {
 }
 
 /** (audit 2026-12-08) a round the verdict could not judge, and why. */
-export interface NotJudged { round: number; why: 'ring' | 'loops' | 'unmeasured' | 'taut chains' | 'loop length' }
+export interface NotJudged { round: number; why: 'ring' | 'loops' | 'unmeasured' | 'taut chains' | 'loop length' | 'fan spread' }
 
 /**
  * One blocked solve. `converged`: the optimiser met gtol, or stopped with its largest gradient
@@ -396,7 +398,11 @@ export function loopRounds(net: Network): Set<number> {
  * apart by it, so its crowding is not judged, and nor is its length (the plane cannot tell a designed
  * arch from excess chain); the round is named "not judged" for it. Without P no bar is a loop.
  */
-export interface ChainBar { a: number; b: number; rest: number; loop: boolean }
+/** A chain bar a…b of one round (`chainBars`). loop: the design draws it as a loop (not judged).
+ *  fan: its two end stitches are worked into one place (the legs of one fan, shell or V): nothing in
+ *  the fabric below holds them apart, so while the bar is slack its chord is wherever the solver left
+ *  it (no force on it, no contact) — not judged, named "fan spread". */
+export interface ChainBar { a: number; b: number; rest: number; loop: boolean; fan: boolean }
 export function chainBars(net: Network, inc: Uint8Array, P?: ArrayLike<number>): Map<number, ChainBar[]> {
   const g = net.graph, n = net.nNodes;
   const trav = travelNodes(g);
@@ -429,14 +435,15 @@ export function chainBars(net: Network, inc: Uint8Array, P?: ArrayLike<number>):
       // hold apart (an arch standing out from one stitch; a V-stitch's chain spans its two tops), or
       // an end worked into a chain of this stretch (a picot)
       const ia = into(a), ib = into(b);
-      if (ia.some((x) => ib.includes(x)) && rest > net.height[a] + net.height[b]) continue;
+      const fan = ia.some((x) => ib.includes(x));
+      if (fan && rest > net.height[a] + net.height[b]) continue;
       if ([...g.nodes[a].into, ...g.nodes[b].into].some((x) => 'node' in x && x.node > a && x.node < b)) continue;
       // an end worked into a chain stitch of a loose (tension-only) chain: the planar network lets that
       // chain crumple (no contact, no bending), so the spacing of its stitches is not modelled
       if ([...g.nodes[a].into, ...g.nodes[b].into].some((x) => 'node' in x && loose.has(x.node))) continue;
       const sw = 0.5 * (net.width[a] + net.width[b]);
       const loop = !!P && b - a - 1 >= 2 && rest > 0.5 * Math.PI * Math.max(Math.hypot(P[2 * b] - P[2 * a], P[2 * b + 1] - P[2 * a + 1]), sw);
-      bars.push({ a, b, rest, loop });
+      bars.push({ a, b, rest, loop, fan });
     }
     if (bars.length) out.set(R.index, bars);
   }
@@ -496,7 +503,7 @@ function restOf(net: Network, i: number): number {
 }
 
 /** Per round strains of positions Y ([2N] in-plane), crolab.blocking.round_strains. */
-export type RoundReading = { course: number | null; bars: number | null; whole: number | null; barStretch: number | null; barTautCrowd: number | null; longBars: number; wale: number | null; loops: number | null };
+export type RoundReading = { course: number | null; bars: number | null; whole: number | null; barStretch: number | null; barTautCrowd: number | null; longBars: number; fanBars: number; wale: number | null; loops: number | null };
 export function roundStrains(net: Network, Y: ArrayLike<number>, inc: Uint8Array, stride = 2, bars?: Map<number, ChainBar[]>): Map<number, RoundReading> {
   const g = net.graph, n = net.nNodes;
   const trav = travelNodes(g);
@@ -528,10 +535,12 @@ export function roundStrains(net: Network, Y: ArrayLike<number>, inc: Uint8Array
   const out = new Map<number, RoundReading>();
   for (const r of [...new Set([...acc.keys(), ...bs.keys()])].sort((x, y) => x - y)) {
     const e = acc.get(r) ?? [0, 0, 0, 0, 0, 0];
-    let bd = 0, bl = 0, bst: number | null = null, btc: number | null = null, nl = 0;
-    for (const { a, b, rest, loop } of bs.get(r) ?? []) {
+    let bd = 0, bl = 0, bst: number | null = null, btc: number | null = null, nl = 0, nf = 0;
+    for (const { a, b, rest, loop, fan } of bs.get(r) ?? []) {
       if (loop) { nl++; continue; }
       const x = barStrain(net, Y, a, b, rest, stride);
+      // a slack bar between two stitches in one place: under no force, nothing below holds its ends apart
+      if (fan && !x.taut) { nf++; continue; }
       // judged: a slack bar's crowding; a taut bar counts as not compressed, its readings reported
       if (!x.taut) bd += x.crowd;
       bl += x.need;
@@ -539,7 +548,7 @@ export function roundStrains(net: Network, Y: ArrayLike<number>, inc: Uint8Array
     }
     // the whole course of a round with both: its fabric springs and its bars in series, length-weighted
     const whole = e[1] > 0 && bl > 0 ? (e[0] - e[1] + bd) / (e[1] + bl) : null;
-    out.set(r, { course: e[1] > 0 ? e[0] / e[1] - 1 : null, bars: bl > 0 ? bd / bl : null, whole, barStretch: bst, barTautCrowd: btc, longBars: nl, wale: e[3] > 0 ? e[2] / e[3] - 1 : null, loops: e[5] > 0 ? e[4] / e[5] - 1 : null });
+    out.set(r, { course: e[1] > 0 ? e[0] / e[1] - 1 : null, bars: bl > 0 ? bd / bl : null, whole, barStretch: bst, barTautCrowd: btc, longBars: nl, fanBars: nf, wale: e[3] > 0 ? e[2] / e[3] - 1 : null, loops: e[5] > 0 ? e[4] / e[5] - 1 : null });
   }
   return out;
 }
@@ -1058,13 +1067,14 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
       if (st < 2) return;
       const v = shown.rounds.get(r);
       if (skip.has(r)) notJudged.push({ round: r, why: 'ring' });
-      else if (!v || !isJudged(v)) notJudged.push({ round: r, why: v && v.longBars > 0 ? 'loop length' : 'unmeasured' });
+      else if (!v || !isJudged(v)) notJudged.push({ round: r, why: v && v.longBars > 0 ? 'loop length' : v && v.fanBars > 0 ? 'fan spread' : 'unmeasured' });
       else {
         anyJudged = true;
         if (loopsR.has(r) && v.bars === null) notJudged.push({ round: r, why: 'loops' });
         // partly judged (audit 2 §6): what the chain bars cannot say
         if ((v.barStretch ?? 0) > bc.t1 || -(v.barTautCrowd ?? 0) > tol) notJudged.push({ round: r, why: 'taut chains' });
         if (v.longBars > 0) notJudged.push({ round: r, why: 'loop length' });
+        if (v.fanBars > 0) notJudged.push({ round: r, why: 'fan spread' });
       }
     });
     if (notJudged.length) {
@@ -1072,6 +1082,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
         ring: 'worked into a ring, its stitches slide on it', loops: 'fans on chain loops with no chain between them, judged for stretch only', unmeasured: 'nothing to measure its course by',
         'taut chains': 'its chains are pulled taut: their stretch, and how close they draw its stitches, are not judged — nominal chain lengths, no contact',
         'loop length': 'chain loops longer than a half circle over their span: neither their length nor how close they draw its stitches is judged — the plane cannot tell a designed arch from excess chain',
+        'fan spread': 'slack chains between stitches worked into one place (a fan, shell or V): how far they spread is not judged — nothing below holds them apart and the plane has no contact',
       };
       // grouped by reason, in order of first appearance ("Rnd 3, Rnd 5 (…)")
       const groups = new Map<NotJudged['why'], number[]>();
