@@ -1,0 +1,9 @@
+# Lab parity (F5): a declared sc square whose Rnd 3 corners are too big (5 sc) and Rnd 4 a plain round.
+title: Square with corners off
+license: CC0-1.0
+shape: square
+
+Rnd 1: mr, ch 1, 8 sc in ring, join. (8)
+Rnd 2: ch 1, *sc in next st, 3 sc in next st* x4, join. (16)
+Rnd 3: ch 1, sc in next 2 sts, *5 sc in next st, sc in next 3 sts* x3, 5 sc in next st, sc in next st, join. (32)
+Rnd 4: ch 1, sc in each st around, join. (32)

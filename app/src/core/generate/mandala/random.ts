@@ -194,7 +194,7 @@ function randomMandalaV4(seed: number, c: MandalaConstraints, opts: SampleOption
   const later: { spec: MandalaSpec; q: number }[] = [];
   for (let attempt = 0; attempt < V4_DRAWS; attempt++) {
     if (best && best.bad === 0 && (best.miss < 0.12 || plansMade() - start >= SAMPLE_PLANS)) break;
-    if (plansMade() - start >= RESCUE_PLANS) break;
+    if (plansMade() - start >= V4_PLANS) break;
     const { spec, plan, quick } = draw();
     if (quick) { later.push({ spec, q: misses(plan) }); continue; }
     const j = judge(spec);
@@ -202,7 +202,7 @@ function randomMandalaV4(seed: number, c: MandalaConstraints, opts: SampleOption
   }
   if (!best || best.bad > 0) {
     for (const { spec } of later.sort((a, b) => a.q - b.q)) {
-      if (best && plansMade() - start >= RESCUE_PLANS) break;
+      if (best && plansMade() - start >= V4_PLANS) break;
       const j = judge(spec);
       if (!best || j.bad < best.bad || (j.bad === best.bad && j.miss < best.miss - 0.02)) best = j;
       if (best.bad === 0) break;
@@ -211,7 +211,12 @@ function randomMandalaV4(seed: number, c: MandalaConstraints, opts: SampleOption
   return best!.spec;
 }
 /** Version 4: the most draws one sample takes. */
-const V4_DRAWS = 6;
+const V4_DRAWS = 10;
+/**
+ * Version 4: the plans one sample may cost while no flat draw is in hand. A mandala's full plan costs
+ * some 50 plans, so RESCUE_PLANS stopped after two draws (seeds 13 and 38 kept an unflat draw).
+ */
+const V4_PLANS = 8 * SAMPLE_PLANS;
 
 const misses = (plan: Plan) => plan.planned.filter((p) => p.pred.cls !== (p.aim === 'cup' ? 'cup' : p.aim)).length;
 

@@ -1,0 +1,50 @@
+{
+ "name": "rectangle_in_the_round",
+ "rule": {
+  "shape": "polygon",
+  "name": "rectangle",
+  "source": "declared"
+ },
+ "rounds": [
+  {
+   "round": 0,
+   "class": "n/a",
+   "shape": "rows",
+   "e_min": 0,
+   "e_max": 0,
+   "e": 0,
+   "rho": 0,
+   "r": 0
+  },
+  {
+   "round": 1,
+   "class": "flat",
+   "shape": "circle",
+   "e_min": 0,
+   "e_max": 0,
+   "e": 0,
+   "rho": 22.759157,
+   "r": 22.759157
+  },
+  {
+   "round": 2,
+   "class": "flat",
+   "shape": "polygon",
+   "e_min": 0.013514,
+   "e_max": 0.013514,
+   "e": 0.013514,
+   "rho": 28.934157,
+   "r": 28.934157
+  },
+  {
+   "round": 3,
+   "class": "flat",
+   "shape": "polygon",
+   "e_min": 0.021505,
+   "e_max": 0.021505,
+   "e": 0.021505,
+   "rho": 35.109157,
+   "r": 35.109157
+  }
+ ]
+}

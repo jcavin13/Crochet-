@@ -1,0 +1,40 @@
+{
+ "name": "granny_square_3",
+ "rule": {
+  "shape": "polygon",
+  "name": "square",
+  "source": "declared"
+ },
+ "rounds": [
+  {
+   "round": 0,
+   "class": "flat",
+   "shape": "polygon",
+   "e_min": -0.270986,
+   "e_max": -0.062087,
+   "e": -0.106851,
+   "rho": 15.24662,
+   "r": 19.21567
+  },
+  {
+   "round": 1,
+   "class": "flat",
+   "shape": "polygon",
+   "e_min": -0.170213,
+   "e_max": 0.013767,
+   "e": -0.025657,
+   "rho": 31.56567,
+   "r": 33.720861
+  },
+  {
+   "round": 2,
+   "class": "flat",
+   "shape": "polygon",
+   "e_min": -0.165394,
+   "e_max": 0.000848,
+   "e": -0.034775,
+   "rho": 46.070861,
+   "r": 48.035268
+  }
+ ]
+}

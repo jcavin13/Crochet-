@@ -7,14 +7,19 @@
  *
  * It is drawn turned: the strip's inner edge (the row the corners start on) runs round a
  * rectangle — up the left side, along the top, down the right, back along the bottom — each row
- * standing out from it, and at a corner the row's corner stitches (the wedge) open out over the
- * mitre: from the side's end at the row's height to the mitre's diagonal and on to the next side.
+ * standing out from it, and at a corner the row turns on the rectangle's offset by its height,
+ * the corner rounded a little (radius Q·h), the corner chains on the diagonal.
  * A point of the strip (x along it, h above the inner edge) maps to
  *   on a side:    V + (x − xs)·t + h·n                      (V the side's first vertex, t its direction, n outward)
- *   at a corner:  the wedge |x − c| < r(h) — r the half-width the strip gave the corner's stitches at
- *                 that height — stretched over the 2·h + 2·r of the turned row, the diagonal at x = c;
+ *   at a corner:  the zone |x − c| < Z — Z = κ × the frame's height, no more than half the shorter
+ *                 side beside it — laid evenly along the turned row's 2·Z + (2(1 − Q) + Qπ/2)·h,
+ *                 the diagonal at x = c; on the inner edge (h = 0) the zone is the sides' own
+ *                 length, so the cloth's corner stays square;
  *   at the ends:  half a corner each, the two ends meeting on the fourth corner's diagonal.
- * The map is continuous, so legs, chain arcs and the symbols' directions follow.
+ * The map is continuous, so legs, chain arcs and the symbols' directions follow. Before it, each
+ * row's corner stitches are set over what they are worked into at their own width (fanCorners):
+ * in the strip they were squeezed into a few stitches' width, and drawn so the corners crowded
+ * (round 7: up to 38 overlapping symbols a frame) or left the sides' last stitches standing apart.
  */
 import type { Graph } from '../graph';
 import type { Bounds, ChartLayout, Pt } from './types';
@@ -26,13 +31,14 @@ export interface MitreFrame {
   xb: number;
   /** strip y of the inner edge (the base of the row the corners start on) */
   baseY: number;
-  /** half-width of a corner's wedge at height h: (h, r) knots, h increasing */
+  /** half-width the strip gave a corner's stitches at height h: (h, r) knots, h increasing (the
+   *  detection's record: a frame turns its corners on two rows or more) */
   knots: { h: number; r: number }[];
   /** the same for the split corner's halves at the ends */
   endKnots: { h: number; r: number }[];
   /**
    * Row by row, each corner's stitches (and its chain) and each end's, in working order, with the
-   * strip x they centre on and the row's height: re-spaced along the turned row
+   * strip x they centre on and the row's height: the corners' groups, set at their own width
    */
   segs: { k: number; at: number; h: number; ids: number[] }[];
 }
@@ -168,11 +174,12 @@ export function mitreFrameOf(graph: Graph, out: ChartLayout): MitreFrame | null 
 /**
  * How the corners open out. A row at height h above the inner edge runs round the corner on the
  * inner rectangle's offset by h, its corner rounded with radius Q·h (Q = 1: the true offset, a
- * quarter circle round the inner corner; Q = 0: the square mitre). The strip's |u| < κ·h either
- * side of a corner column (u = x − c) is laid along that path, the corner column (the ch-1s) on the
- * diagonal: the whole corner scales with h, so a line of constant u/h is a ray from the inner
- * corner and a stitch standing on the row below fans round the mitre at about its own length (at
- * most √(1 + κ²) and √2·(1 − Q) + Q times it).
+ * quarter circle round the inner corner; Q = 0: the square mitre). The strip's |u| < Z either side
+ * of a corner column (u = x − c; Z = κ × the frame's height, at most half the shorter side) is laid
+ * evenly along that path, the corner column (the ch-1s) on the diagonal. Z is the same at every
+ * height, so a stitch upright in the strip stays upright at the zone's edge and leans in towards
+ * the diagonal through it — the side's last stitches fan round the mitre with the corner's own —
+ * no longer than √2·(1 − Q) + Q times its height on the diagonal.
  */
 const KAPPA = 0.6;
 const Q = 0.6;
@@ -192,7 +199,8 @@ function geometry(M: MitreFrame) {
   // each corner's strip half-width at height h: κ·h, no more than half the shorter side beside it
   // (corners 0–2, then the split corner at the strip's ends; a short side is all corner)
   const cap = [Math.min(len[0], len[1]) / 2, Math.min(len[1], len[2]) / 2, Math.min(len[2], len[3]) / 2, Math.min(len[0], len[3]) / 2];
-  const zone = (q: number, h: number) => Math.min(KAPPA * Math.max(h, 0), cap[q]);
+  const H = Math.max(0, ...M.segs.map((g) => g.h));
+  const zone = (q: number, h: number) => (h > 0 ? Math.min(KAPPA * H, cap[q]) : 0);
   /** a point of corner q's zone: u ∈ [−Z, Z] from side `jin`'s end round to side `jout`'s start */
   const corner = (jin: number, jout: number, v: Pt, u: number, h: number, Z: number): Pt => {
     const a = (1 - Q) * h, la = Z + a, larc = (Q * h * Math.PI) / 2;
@@ -349,64 +357,85 @@ function fanCorners(out: ChartLayout, M: MitreFrame, graph: Graph): void {
     zones.push({ c: M.xb, Z: zone(3, h), pin: -1, end: -1, seg: segOf(M.xb) });
     const moved = new Map<number, number>();
     const keyOf = (id: number) => { const a = nodes[id].into; return a.length === 1 ? anchorKey(a[0]) : ''; };
+    // the row in strip order (it runs one way or the other), in units: what is worked into one
+    // place — a V, a shell, a fan, the chains between its stitches — and a turning chain go as one,
+    // as drawn
+    if (ids.length > 1 && out.nodes[ids[ids.length - 1]].x < out.nodes[ids[0]].x) ids.reverse();
+    const kind = (id: number) => out.nodes[id].kind;
+    const key = ids.map((id) => (kind(id) === 'stitch' ? keyOf(id) : kind(id) === 'tch' ? 'tch' : ''));
+    // (a corner's chain stands on the diagonal on its own, the stitches either side of it apart)
+    const pins = new Set(zones.map((z) => z.pin));
+    ids.forEach((id, i) => {
+      if (kind(id) !== 'chain' || pins.has(id)) return;
+      let x = i - 1, y = i + 1;
+      while (x >= 0 && kind(ids[x]) === 'chain') x--;
+      while (y < ids.length && kind(ids[y]) === 'chain') y++;
+      if (x >= 0 && y < ids.length && key[x] && key[x] !== 'tch' && key[x] === key[y]) key[i] = key[x];
+    });
+    const units: number[][] = [];
+    ids.forEach((id, i) => { if (i && key[i] && key[i] === key[i - 1] && !pins.has(ids[i - 1])) units[units.length - 1].push(id); else units.push([id]); });
+    const xs = (u: number[]) => u.map((id) => out.nodes[id].x);
+    const mean = (v: number[]) => v.reduce((s0, x) => s0 + x, 0) / v.length;
+    const done = new Set<number>();
     for (const zn of zones) {
       if (zn.Z < 0.3) continue;
-      const inZ = (id: number) => {
-        const x = out.nodes[id].x;
-        return zn.seg.has(id) || (zn.end === 1 ? x < zn.c + zn.Z : zn.end === -1 ? x > zn.c - zn.Z : Math.abs(x - zn.c) < zn.Z);
+      const inZ = (u: number[]) => {
+        const x = mean(xs(u));
+        return u.some((id) => zn.seg.has(id)) || (zn.end === 1 ? x < zn.c + zn.Z : zn.end === -1 ? x > zn.c - zn.Z : Math.abs(x - zn.c) < zn.Z);
       };
-      const mem = ids.filter(inZ);
-      if (mem.length < 2) continue;
-      // (a contiguous run in working order)
-      const lo = Math.min(...mem), hi = Math.max(...mem);
-      const run = ids.filter((id) => id >= lo && id <= hi && !moved.has(id));
+      const mem = units.map((u, i) => (inZ(u) ? i : -1)).filter((i) => i >= 0);
+      if (!mem.length) continue;
+      // (a run of whole units, none of another corner's)
+      const run: number[][] = [];
+      for (let i = mem[0]; i <= mem[mem.length - 1]; i++) if (!done.has(i)) { run.push(units[i]); done.add(i); }
       if (run.length < 2) continue;
-      // in strip order: the row runs one way or the other
-      if (out.nodes[run[run.length - 1]].x < out.nodes[run[0]].x) run.reverse();
       // the zone's length on the page, and how much the map stretches it
       const Lp = pathLength(zn.Z, h), sig = Lp / (2 * zn.Z);
-      /** part laid from strip a to b, `len` long on the page: each stitch its own width, a fan (three
-       *  or more stitches in one place) or a turning chain kept together as drawn, the slack
-       *  shared evenly between them; padA / padB room kept before / after */
-      const place = (part: number[], a: number, b: number, len: number, padA: number, padB: number) => {
+      /** units laid between strip a and b, `len` long on the page, each over what it is worked into
+       *  at its own width on the page (less if the corner has not the room); padA / padB room kept
+       *  before / after; `bound` the end that is the diagonal (none cross it) */
+      const place = (part: number[][], a: number, b: number, len: number, padA: number, padB: number, bound: -1 | 1) => {
         if (!part.length) return;
-        // (what is worked into one place — a V, a shell, a fan, the chains between its stitches —
-        // and a turning chain go as one, as drawn)
-        const kind = (id: number) => out.nodes[id].kind;
-        const key = part.map((id) => (kind(id) === 'stitch' ? keyOf(id) : kind(id) === 'tch' ? 'tch' : ''));
-        part.forEach((id, i) => {
-          if (kind(id) !== 'chain') return;
-          let x = i - 1, y = i + 1;
-          while (x >= 0 && kind(part[x]) === 'chain') x--;
-          while (y < part.length && kind(part[y]) === 'chain') y++;
-          if (x >= 0 && y < part.length && key[x] && key[x] !== 'tch' && key[x] === key[y]) key[i] = key[x];
-        });
-        const split: number[][] = [];
-        part.forEach((id, i) => { if (i && key[i] && key[i] === key[i - 1]) split[split.length - 1].push(id); else split.push([id]); });
-        const xs = (u: number[]) => u.map((id) => out.nodes[id].x);
         const wOf = (u: number[]) => (u.length === 1 || kind(u[0]) === 'tch' ? W(u[0]) : Math.max(...xs(u)) - Math.min(...xs(u)) + 1);
-        const ws = split.map(wOf);
+        const ws = part.map(wOf);
         const U = ws.reduce((s0, w) => s0 + w, 0) + padA + padB;
-        const sc = Math.min(1, len / U), gap = (len - U * sc) / split.length;
-        let acc = padA * sc;
-        split.forEach((u, i) => {
-          const mid = acc + (ws[i] * sc + gap) / 2;
-          acc += ws[i] * sc + gap;
-          const at = a + ((b - a) * mid) / len;
-          const c0 = xs(u).reduce((s0, x) => s0 + x, 0) / u.length;
-          for (const id of u) moved.set(id, at + ((out.nodes[id].x - c0) * sc) / sig - out.nodes[id].x);
+        const sc = Math.min(1, len / U), k0 = sc / sig;
+        const hw = ws.map((w) => (w * k0) / 2);
+        // over its legs (which have followed their stitches); a chain, between the units either side
+        const tgt: (number | undefined)[] = part.map((u) => {
+          const ls = u.flatMap((id) => out.nodes[id].legs.map((p) => p.x));
+          return ls.length ? mean(ls) : undefined;
+        });
+        tgt.forEach((t, i) => {
+          if (t !== undefined) return;
+          let x = i - 1, y = i + 1;
+          while (x >= 0 && tgt[x] === undefined) x--;
+          while (y < tgt.length && tgt[y] === undefined) y++;
+          const ta = x >= 0 ? tgt[x]! : a, tb = y < tgt.length ? tgt[y]! : b;
+          for (let q = x + 1; q < y; q++) tgt[q] = ta + ((tb - ta) * (q - x)) / (y - x);
+        });
+        // in order, no two closer than their widths, none across the diagonal (the other way the
+        // row runs on along the side)
+        const lo = bound < 0 ? a + padA * k0 : -Infinity, hi = bound > 0 ? b - padB * k0 : Infinity;
+        const p = tgt.map((t, i) => Math.min(Math.max(t!, lo + hw[i]), hi - hw[i]));
+        for (let i = 1; i < p.length; i++) p[i] = Math.max(p[i], p[i - 1] + hw[i - 1] + hw[i]);
+        for (let i = p.length - 1; i >= 0; i--) p[i] = Math.min(p[i], (i + 1 < p.length ? p[i + 1] - hw[i + 1] : hi) - hw[i]);
+        for (let i = 0; i < p.length; i++) p[i] = Math.max(p[i], (i ? p[i - 1] + hw[i - 1] : lo) + hw[i]);
+        part.forEach((u, i) => {
+          const c0 = mean(xs(u));
+          for (const id of u) moved.set(id, p[i] + (out.nodes[id].x - c0) * k0 - out.nodes[id].x);
         });
       };
-      if (zn.end === 1) place(run, zn.c, zn.c + zn.Z, Lp / 2, 0, 0);
-      else if (zn.end === -1) place(run, zn.c - zn.Z, zn.c, Lp / 2, 0, 0);
+      if (zn.end === 1) place(run, zn.c, zn.c + zn.Z, Lp / 2, 0, 0, -1);
+      else if (zn.end === -1) place(run, zn.c - zn.Z, zn.c, Lp / 2, 0, 0, 1);
       else {
-        const i = zn.pin >= 0 ? run.indexOf(zn.pin) : -1;
-        if (i < 0) place(run, zn.c - zn.Z, zn.c + zn.Z, Lp, 0, 0);
+        const i = zn.pin >= 0 ? run.findIndex((u) => u.includes(zn.pin)) : -1;
+        if (i < 0 || run[i].length > 1) place(run, zn.c - zn.Z, zn.c + zn.Z, Lp, 0, 0, 1);
         else {
           const w2 = W(zn.pin) / 2;
-          place(run.slice(0, i), zn.c - zn.Z, zn.c, Lp / 2, 0, w2);
+          place(run.slice(0, i), zn.c - zn.Z, zn.c, Lp / 2, 0, w2, 1);
           moved.set(zn.pin, zn.c - out.nodes[zn.pin].x);
-          place(run.slice(i + 1), zn.c, zn.c + zn.Z, Lp / 2, w2, 0);
+          place(run.slice(i + 1), zn.c, zn.c + zn.Z, Lp / 2, w2, 0, -1);
         }
       }
     }

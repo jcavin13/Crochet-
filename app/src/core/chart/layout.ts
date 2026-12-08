@@ -143,9 +143,6 @@ const anchorKey = (a: Anchor): string => ('node' in a ? (partOf(a) === 'gap' ? `
 
 /** Set while the rows layout under an edging is made (layoutChart calls itself once). */
 let inEdging = false;
-/** laying a mitred frame's strip out again: its corners' stitches (mitre.ts) take their own room */
-let mitreStrip: Set<number> | null = null;
-const mitreW = new Map<number, number>();
 
 export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions = {}): ChartLayout {
   // a multi-piece pattern: each piece laid out on its own and placed (assembly.ts)
@@ -537,6 +534,9 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     return out;
   };
 
+  /** a filet row's first mesh: its counting chain's column stands one chain beyond the base chain
+   *  it is worked into (the foundation's last base chain, drawn along the base) */
+  const filetFoot = new Set<number>();
   for (const R of graph.rounds) {
     const k = R.index;
     const fl: RoundFlatness | undefined = flat?.rounds[k];
@@ -1063,9 +1063,9 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     if (!items.some((it) => it.kind !== 'ch' && it.kind !== 'tchLoose')) {
       for (const it of items) if (it.kind === 'ch') it.half = DIM.stHalf;
       // (the first mesh of a filet row, "dc in 8th ch from hook (skipped ch count as dc, ch 2)": its
-      // counting chain stands on the last base chain, and the chain it turns from is part of the
-      // mesh's base — drawn upright in the column — so the base chains under the first mesh are one
-      // fewer than under the others: they are spread to the others' width, the square square)
+      // counting chain stands on the last base chain — the chains it turns from rise beside it — so
+      // the base under the first mesh is the last base chain and the one before: both drawn along
+      // the base, as many as under the others, and the column one chain beyond, the square square)
       const chIdx = new Map<number, number>();
       items.forEach((it, i) => { if (it.kind === 'ch') chIdx.set(it.rep, i); });
       for (const nd of graph.nodes) {
@@ -1084,10 +1084,8 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         if (c2 !== c || !s2 || s2.type === 'ch' || s2.into.length !== 1 || !('node' in s2.into[0])) continue;
         const d2 = s2.into[0].node, sg = Math.sign(t - d);
         if (!sg || Math.sign(d - d2) !== sg || Math.abs(d - d2) !== c + 1 || Math.abs(t - d) !== c || !chIdx.has(d)) continue;
-        const n = c - 1;
-        if (n < 1) continue;
-        const h = (DIM.stHalf * c) / n;
-        for (let x = Math.min(d, t) + 1; x < Math.max(d, t); x++) { const i = chIdx.get(x); if (i !== undefined) items[i].half = h; }
+        if (c < 2) continue;
+        filetFoot.add(nd.id);
       }
     }
     const lin = (it: Item) => 2 * it.half;
@@ -1277,6 +1275,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
           const sg = i === stIdx[0] ? 1 : i === stIdx[stIdx.length - 1] ? -1 : 0;
           if (!sg || stIdx.length < 2) continue;
           const nb = items[stIdx[sg > 0 ? 1 : stIdx.length - 2]], b = graph.nodes[nb.rep].into[0];
+          if (filetFoot.has(it.rep)) { it.t -= sg * dir * 2 * DIM.stHalf; continue; }
           if (!b || !('node' in b) || b.node !== a.node) continue;
           it.t -= sg * dir * 0.32;
           // (no room of its own along the row: it stands in the dc's)
@@ -1520,15 +1519,6 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         i = j + 1;
       }
       let over = used - span - 0.5;
-      // (a mitred frame's strip: the room its corners' groups take beyond their width on the row
-      // below is theirs — turned round the rectangle the corners open out — so the fans along its
-      // sides are squeezed as in a straight strip, mitre.ts)
-      if (mitreStrip) {
-        let w = 0;
-        for (let i = 0; i + 1 < n; i++) if (mitreStrip.has(solveItems[i].rep) && mitreStrip.has(solveItems[i + 1].rep)) w += gap[i];
-        mitreW.set(k, w);
-        over -= Math.max(0, w - (mitreW.get(k - 1) ?? 0));
-      }
       if (inner.length && over > 0) {
         const tot = inner.reduce((a, q) => a + gap[q], 0);
         const f = Math.max(0.4, 1 - over / tot);
@@ -1562,8 +1552,11 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
           for (let q = i; q <= j; q++) target[q] = ts[q - i];
         }
         // (and the band's stitch beside it holds its place: the fan spreads away from the band)
+        // (a loop at the row's end — a crosswise edging's "ch 5" the fan comes back into — firmly:
+        // the band's edge stitch pulled a little towards its fan on every such row leans the band)
+        const endLoop = (() => { const S = graph.spaces[s0], Rs = S && graph.rounds[S.round]; return !!Rs && S.chains.length > 0 && S.chains[S.chains.length - 1] === Rs.last; })();
         if (j - i >= 2) for (const q of [i - 1, j + 1]) if (q >= 0 && q < n && solveItems[q].kind === 'st' && sp(q) < 0) {
-          weight[q] = Math.max(weight[q], 10);
+          weight[q] = Math.max(weight[q], endLoop ? 1000 : 10);
           // (its stitch beside the band no wider apart than their tops need)
           gap[Math.min(q, q === i - 1 ? i - 1 : j)] = Math.min(gap[Math.min(q, q === i - 1 ? i - 1 : j)], 0.4);
         }
@@ -3032,22 +3025,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     const side = sideRowsOf(graph);
     if (side.length) applySideRows(out, graph, side, hOf);
     // a mitred frame worked lengthwise: turned round its rectangle, the corners opened out
-    else {
-      const M = safe(() => mitreFrameOf(graph, out), null);
-      if (M) {
-        // (laid out again with its fans as wide as in a straight strip: the rows that turn the
-        // corners are longer than the rows they stand on by the corners' increases, and squeezed
-        // to the row below the fans along the sides stood closer than in a straight edging)
-        if (!mitreStrip) {
-          mitreStrip = new Set(M.segs.flatMap((g) => g.ids));
-          mitreW.clear();
-          let alt: ChartLayout | null = null;
-          try { alt = safe(() => layoutChart(graph, params, opts), null); } finally { mitreStrip = null; }
-          if (alt?.mitre) return alt;
-        }
-        applyMitre(out, M, graph);
-      }
-    }
+    else { const M = safe(() => mitreFrameOf(graph, out), null); if (M) applyMitre(out, M, graph); }
   }
   // a closed 3-D piece (a stuffed ball): its closing half seen from the closing end (closing.ts)
   if (radial && shapes) {

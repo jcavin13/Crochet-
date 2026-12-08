@@ -83,3 +83,53 @@ describe('the duplicates are not offered', () => {
     }
   }, 120_000);
 });
+
+const SURPRISE_DOILY = [0, 1, 12, 32, 49];
+const SURPRISE_MANDALA = [0, 2, 13, 16, 32, 38];
+describe('doily "surprise me" version 6 (G6, G7)', () => {
+  for (const seed of SURPRISE_DOILY) {
+    it(`seed ${seed}: flat by the real check, engine 6, declares the group the stitches have`, () => {
+      const spec = randomSpec(seed, { version: 6, params: P });
+      expect(spec.engine).toBe(6);
+      const r = generateDoily(spec, P);
+      valid(r, `doily v6 seed ${seed}`);
+      expect(unflat(r)).toEqual([]);
+      const { declared, got } = groups(r);
+      expect(got, `seed ${seed}`).toBe(declared);
+      expect(randomSpec(seed, { version: 6, params: P })).toEqual(spec);
+    }, 120_000);
+  }
+  it('version 5 is untouched: its draws stay on engine 5', () => {
+    expect(randomSpec(12, { version: 5, params: P }).engine).toBe(5);
+  }, 120_000);
+});
+
+describe('mandala "surprise me" version 4 (G6, G7)', () => {
+  for (const seed of SURPRISE_MANDALA) {
+    it(`seed ${seed}: flat by the real check, engine 6, declares the group the stitches have`, () => {
+      const spec = randomMandala(seed, { version: 4, params: W });
+      expect(spec.engine).toBe(6);
+      const r = generateMandala(spec, W);
+      valid(r, `mandala v4 seed ${seed}`);
+      expect(unflat(r)).toEqual([]);
+      const { declared, got } = groups(r);
+      expect(got, `seed ${seed}`).toBe(declared);
+      expect(randomMandala(seed, { version: 4, params: W })).toEqual(spec);
+    }, 120_000);
+  }
+});
+
+describe('the oval start (G9, round catalogue #10)', () => {
+  for (const p of OVAL_PRESETS) {
+    it(`${p.id}: valid, every round flat by the oval rule, a stadium`, () => {
+      const r = generateOval({ oval: p.oval, title: p.title }, T);
+      valid(r, p.id);
+      expect(unflat(r)).toEqual([]);
+      expect(r.rounds.length).toBe(p.oval.rounds.length + 1);
+      expect(r.text).toMatch(/working along the other side of the chain/);
+      expect(detectStadium(r.pattern!.graph)).toBe(true);
+      expect(r.flatness!.rounds.slice(1).every((x) => x.class === 'flat')).toBe(true);
+      expect(generateOval({ oval: p.oval, title: p.title }, T).text).toBe(r.text);
+    }, 120_000);
+  }
+});

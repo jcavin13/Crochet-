@@ -135,6 +135,30 @@ verdict; relaxed numbers are not compared across machines).
 Rules E1–E6 (`crolab/embedding.py` docstring, normative):
 
 * **E1** pieces with an outline layout (N8–N10, N16): every node at its reference position Q.
+  **E1r** (2026-12-12, round 11; TypeScript `outline.ts`, gated off for `buildNetwork`'s `version: 1`,
+  decision 55; the lab's `outline.py` does not have it yet, and no fixture or blocking reference has
+  these shapes): three row-layout rules for edging strips.
+  (a) *Mitred frames* (`evenMitre`): the corner apex is Row 1's centre line (the edging designer
+  sizes each row's corner increase from it); each side of a row runs from mitre to mitre — its
+  middle (height d_c above the apex line) spans the inner side plus 2·d_c, its stitches evenly, its
+  tops standing h/2 and half the corner chain's width clear of the mitre, the corner chain on it;
+  with three corners the two end runs reach the fourth corner's mitre likewise (the sewn ends); the
+  foundation runs from inner mitre to inner mitre. (Round 9 laid each side at its straight spacing
+  from the corner before, so every row ended 2d off the next mitre: the corner stitches piled up
+  past it or were torn from it, and the sewn corner was left open.)
+  (b) *Short-row wedges* (`findWedges`, `turnWedges`): stitches of row q that no row works until a
+  row p ≥ q + 2, the rows between all short (`leave rem sts unworked`, then `dc in next 5 sts` over
+  them): rows q+1 … p−1 are a wedge. Its pivot is the boundary between the held and the worked
+  stitches; it turns the strip by θ = H/ρ (H the wedge rows' band height, ρ the pivot's distance to
+  the band's outer edge); each wedge row is turned by its share of θ, every later row by θ with the
+  wedge's straight height taken out, the last wedge first. A row into row ends (the heading) is laid
+  stitch by stitch beside its row end and turns with that row. (Before: the rows stacked straight and
+  the crosswise frame folded on itself, "will not block flat 110 %".)
+  (c) *A fan the next row goes round* (`roundFans`): a fan of ≥ 5 stitches in a chain loop (N8e) that
+  only the next row works into, one stitch in each (`ch 1, (dc, ch 1) in each st across`): the fan is
+  laid as a scallop as N8e lays a free one, and each of those stitches stands its height out from its
+  fan stitch, away from the fan's base, the chains between them on that second arc. (Before: fan and
+  row lay straight out of the band, "will not block flat 27.8 %".)
 * **E2** circular pieces: every closed course is a circle — round r at the flatness rule's radius
   ρ_r (spec/flatness.md), a chain ring at C/2π; node i at angle φ_g + σ_g·2π·u_i (u the N1 course
   coordinate); σ_g, φ_g fitted to the angles of the first already-placed anchor (in another course)

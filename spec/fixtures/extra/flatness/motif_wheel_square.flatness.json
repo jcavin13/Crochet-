@@ -1,0 +1,50 @@
+{
+ "name": "motif_wheel_square",
+ "rule": {
+  "shape": "polygon",
+  "name": "square",
+  "source": "declared"
+ },
+ "rounds": [
+  {
+   "round": 0,
+   "class": "flat",
+   "shape": "circle",
+   "e_min": -0.447674,
+   "e_max": 0.29959,
+   "e": 0.185876,
+   "rho": 30.567395,
+   "r": 34.190871
+  },
+  {
+   "round": 1,
+   "class": "flat",
+   "shape": "polygon",
+   "e_min": -0.120223,
+   "e_max": 0.074841,
+   "e": 0.033041,
+   "rho": 46.540871,
+   "r": 57.169271
+  },
+  {
+   "round": 2,
+   "class": "flat",
+   "shape": "polygon",
+   "e_min": -0.017428,
+   "e_max": 0.034848,
+   "e": 0.023646,
+   "rho": 69.519271,
+   "r": 74.069271
+  },
+  {
+   "round": 3,
+   "class": "flat",
+   "shape": "polygon",
+   "e_min": -0.021152,
+   "e_max": 0.002581,
+   "e": -0.002505,
+   "rho": 80.244271,
+   "r": 82.519271
+  }
+ ]
+}

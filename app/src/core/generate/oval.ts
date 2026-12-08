@@ -156,16 +156,25 @@ function writeRound(n: number, r: OvalRound, acts: Act[], below: El[]): { line: 
     out.push(...act.out);
     i += act.take;
   }
-  // fold runs of "sc in next st" into "sc in next N sts"
+  // fold runs: "sc in next st" into "sc in next N sts" (a picot after the run's last), and
+  // "2 sc in next st" repeated into "2 sc in each of next N sts"
   const folded: string[] = [];
   for (const p of parts) {
-    const m = /^(sc|hdc|dc) in next st$/.exec(p);
     const prev = folded[folded.length - 1];
+    const m = /^(sc|hdc|dc) in next st(, picot)?$/.exec(p);
     const pm = prev ? /^(sc|hdc|dc) in next (\d+ sts|st)$/.exec(prev) : null;
     if (m && pm && pm[1] === m[1]) {
       const c = pm[2] === 'st' ? 1 : Number(pm[2].split(' ')[0]);
-      folded[folded.length - 1] = `${m[1]} in next ${c + 1} sts`;
-    } else folded.push(p);
+      folded[folded.length - 1] = `${m[1]} in next ${c + 1} sts${m[2] ?? ''}`;
+      continue;
+    }
+    const inc = /^(\d+ (?:sc|hdc|dc)) in next st$/.exec(p);
+    const pinc = prev ? /^(\d+ (?:sc|hdc|dc)) in (?:next st|each of next (\d+) sts)$/.exec(prev) : null;
+    if (inc && pinc && pinc[1] === inc[1]) {
+      folded[folded.length - 1] = `${inc[1]} in each of next ${(pinc[2] ? Number(pinc[2]) : 1) + 1} sts`;
+      continue;
+    }
+    folded.push(p);
   }
   const sts = out.filter((e) => e.kind === 'st').length;
   const sps = out.filter((e) => e.kind === 'sp').length;
@@ -242,8 +251,13 @@ export function generateOval(d: OvalDesign, params: ParamSet): GenerateResult {
       if (!res) continue;
       const fr = res.f.rounds[res.f.rounds.length - 1];
       const bad = res.c.diagnostics.some((x) => x.severity === 'error') ? 100 : 0;
-      const score = bad + (fr.class === 'flat' ? 0 : 10) + (fr.slackOnly ? 0.5 : 0) + Math.abs(fr.e);
+      // flat as a plain round: not by its fans scalloping the edge, its stitches packed on a chain,
+      // loose chain loops or blocking — each leaves the next round too much to take up
+      const plain = (fr.slackOnly ? 0.5 : 0) + (fr.afterBlocking ? 0.3 : 0) + (fr.fit?.kind === 'scallop' ? 0.5 : 0) + (fr.fit?.packed ? 0.3 : 0);
+      const score = bad + (fr.class === 'flat' ? 0 : 10) + plain + Math.abs(fr.e);
       if (!best || score < best.score - 1e-9) best = { score, line: w.line, out: w.out };
+      // more increases only make it fuller: stop once past flat with a flat round in hand
+      if (best.score < 10 && fr.e > 0 && (fr.class !== 'flat' || plain > 0)) break;
     }
     if (best) { lines.push(best.line); below = best.out; }
   });

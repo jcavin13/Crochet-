@@ -93,6 +93,7 @@ def analyse(pattern: dict, params: StitchParams | None = None, config: dict | No
         base = {"round": rd["index"], "label": rd["label"], "class": "n/a", "e_min": 0.0, "e_max": 0.0,
                 "e": 0.0, "stitches_off": 0.0, "rho": rho_prev, "rho_prev": rho_prev, "r": r_prev,
                 "g": math.nan, "C_min": 0.0, "C_max": 0.0, "C": 0.0, "after_blocking": False, "fit": None,
+                "shape": "circle" if rd["kind"] == "round" else "rows", "polygon": None,
                 "message": f"{rd['label']}: not worked in the round — flatness does not apply."}
         if not in_round or rd["kind"] != "round" or (not st and n_ch == 0):
             out.append(base)

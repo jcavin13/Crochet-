@@ -14,13 +14,18 @@ Three rules, chosen per round from the graph alone (`RoundFlatness.shape`):
 | `border` | rounds worked round a piece made in rows (notation.md 3.9) | edge fit per side + corner rule per corner ("Borders") |
 | `rows` | rows, foundation chains | none (`n/a`: no centre) |
 
-**TypeScript only for now.** (The lab ports the corner detector, unguided and guided, for the
-sim's reference layout — `lab/src/crolab/outline.py` — but not the polygon flatness rule.)
-The polygon and border rules are implemented in `app/src/core/flatness`
-(`index.ts`, `corners.ts`, `polygon.ts`) only; the lab's Python mirror (`lab/src/crolab/flatness.py`)
-implements the circle rule (v0.4, and v0.3 with `rule="v0.3"`) and is pinned on the 7 fixtures,
-none of which has corners or rows — so for them every round is `circle` (or `rows`). The lab
-mirror of the polygon and border rules is pending (issues F2).
+**Lab mirror** (`lab/src/crolab/flatness.py`, issues F2/F5). The lab mirrors the circle rule
+(v0.4.3 with the crowded chain ring; `rule="v0.3"`, `"v0.4.1"`, `"v0.4.2"` as in the app) and,
+since 2026-12-12, the **polygon rule** below (detection through `outline.polygon_info` — guided and
+unguided, the per-version corner threshold `corners=`, `detect_stadium_rectangle`, `star_polygon`;
+squaring, base and plain rounds; v0.4.2 side packing). Not mirrored: the **border** rules (rows),
+mid-round ring crowding, the oval side check, and the corner edit in polygon messages (the lab says
+"corners are about 2 stitches over", without "use … in each corner"). Pinned two ways: the 7
+fixtures' `<name>.flatness.json` (circle rounds only), and the parity references
+`spec/fixtures/extra/flatness/*.cro` (crowded rings, squares, hexagons, octagons, a star, a
+rectangle in the round, generated motifs; `.half.flatness.json` at `corners: 'half'`), written by
+`app/src/core/flatness/labparity.test.ts` and asserted by `lab/tests/test_flatness.py`
+(`test_lab_parity_with_typescript`): class, shape, e_min, e_max, e, rho, r and the rule.
 
 **v0.4 in one paragraph.** v0.3 compared every round with a circle of radius "the radius handed on
 plus the round's height". On real blocked doilies that was wrong on 70 of 155 calibration rounds,
@@ -118,8 +123,8 @@ bands, and they are not verdicts. What v0.4 changes is `class`, `eMin`, `eMax`, 
   blocked view's rule that a ring round is crowded round its centre, not folded (physics.md §7.3).
   It means a round of stitches into a chain ring practically never ruffles: no committed piece or
   test has a ring round that truly ruffles, so that side is unverified. `rule: 'v0.4.2'` reads rings
-  as before. The lab mirror (`lab/src/crolab/flatness.py`) has not ported it yet; none of the 7
-  fixtures has a crowded ring, so the golden parity holds.
+  as before. Mirrored in the lab (F5; parity references `fringe_wheel`, `point_rosette`,
+  `crowded_ring`).
 * **R3 — packing and loops.** Stitches worked into a chain space or a ring — or, *v0.4.1*, into one
   of its chains ("dc in each ch of next ch-7 sp") — sit on the chain and can
   be pushed together to `pack_min` of their width (C_min); so can stitches worked one into each
@@ -251,7 +256,7 @@ crocheter can still see it.
 `e_min`, `e_max`, `e` (v0.4), `rho`, `r` (v0.3 radii, unchanged) (6 decimals) from this implementation; the lab's
 `test_flatness_matches_typescript_golden` pins the Python mirror to it.
 
-## Polygons (TypeScript only)
+## Polygons (app and lab)
 
 A flat n-gon of apothem a (inradius) has perimeter **2·n·a·tan(π/n)** — a square 8a against the
 circle's 2πa (+27 %), a hexagon 6.93a (+10 %), an octagon 6.63a (+5.5 %). The circle rule would
@@ -283,7 +288,7 @@ generated motif with `(sc, ch 7, sc)` arch corners (which declares its shape) is
 worked round both sides of a foundation chain with four corner groups in its rounds
 (`detectStadiumRectangle`, sides of unequal length) is judged by the same rule with n = 4.
 
-**v0.4.2** (issue F5; app only, like the rest of the polygon rule):
+**v0.4.2** (issue F5; mirrored in the lab since 2026-12-12):
 
 * *Stars are circles.* An **undeclared** piece that the detector calls an n-gon, but one of whose
   rounds from the first cornered one on joins its n corner groups only by chains dipping to a single
@@ -403,8 +408,7 @@ bound is unchanged, and every other round (and every undeclared piece) reads exa
   from what it actually made (as the blanket studio does); r_{k−1} is the v0.3 radius even when
   the round below is a scalloped edge (R4) — the polygon rule does not read the scalloped
   outline (issue F5: a rule from R4's grown length was tried and not adopted, no evidence
-  separates it from this one; docs/flatness_recalibration.md "F5"). The polygon rules are
-  app-only: the lab mirror implements the circle rule (F2);
+  separates it from this one; docs/flatness_recalibration.md "F5");
 * **base round**: round 1 worked into a chain ring with exactly n chain spaces (a granny square's
   "(3 dc, ch 2) ×4 in ring") is judged against the n-gon from the centre, P = 2·n·ρ_1·tan(π/n);
 * loops: the chain spaces along the sides stand out like the circle rule's arc rise (chord
@@ -523,7 +527,7 @@ round fails that way and the catalogue's examples balance by construction.
 
 ## Known approximations
 
-Polygon and border rounds are judged by the rules above (TypeScript only); ovals worked round a
+Polygon and border rounds are judged by the rules above (borders in TypeScript only); ovals worked round a
 chain by the circle rule plus the side check ("Ovals"); pointed rounds are treated as circles; scallops are modelled by
 R4 (circle arcs, at most half circles); tall stitches are assumed upright; blocking is modelled only
 as the `block_tol` band of R6 (the blocking verdict, spec/blocking, is the real model). Chain slack

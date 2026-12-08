@@ -153,11 +153,29 @@ def test_guided_detection_matches_typescript(name):
 
 
 def test_guided_acceptance_matches_typescript():
-    # corners.ts `guidedAccepts`: at least a third of the polygon rounds (issue M12, half, is pending
-    # on the motif designer); 1 of 4 (guided.test.ts's negative example) never fits
-    from crolab.outline import guided_accepts
+    # corners.ts `guidedAccepts`: at least a third of the polygon rounds by default (hand-written
+    # patterns, motif generators 1-2); half for motif generator 3 and later (issue M12, `corners`);
+    # 1 of 4 (guided.test.ts's negative example) never fits
+    from crolab.outline import CORNER_SHARES, guided_accepts
     assert guided_accepts(1, 2) and guided_accepts(1, 3) and guided_accepts(2, 6) and guided_accepts(3, 3)
     assert not guided_accepts(1, 4) and not guided_accepts(2, 7) and not guided_accepts(0, 0)
+    assert CORNER_SHARES == {"third": 3, "half": 2}
+    assert guided_accepts(1, 3, "third") and not guided_accepts(1, 3, "half")
+    assert guided_accepts(2, 4, "half") and not guided_accepts(2, 5, "half") and not guided_accepts(0, 0, "half")
+
+
+def test_guided_threshold_per_version_matches_typescript():
+    # guided.test.ts "the declared-shape threshold is a parameter": 1 of 3 rounds is an octagon at a
+    # third and not at half; the references with corners in every round read the same at either share
+    from crolab.outline import detect_polygon, guided_polygon
+    g = G.Graph(G.load(G.FIXTURES_DIR / "extra" / "flatness" / "octagon_corners_third.graph.json"))
+    assert guided_polygon(g, 8, frm=1)["info"][0] == 8
+    assert guided_polygon(g, 8, frm=1, corners="half")["info"] is None
+    assert detect_polygon(g)[0] == 8 and detect_polygon(g, corners="half") is None
+    for name in GUIDED:
+        h = G.Graph(G.load(EXTRA / f"{name}.graph.json"))
+        third, half = detect_polygon(h), detect_polygon(h, corners="half")
+        assert third is not None and half == third, name
 
 
 def test_guided_mitred_square_sees_the_two_sc_corners():

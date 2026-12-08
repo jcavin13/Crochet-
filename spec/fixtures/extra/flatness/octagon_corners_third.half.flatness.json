@@ -1,0 +1,51 @@
+{
+ "name": "octagon_corners_third",
+ "corners": "half",
+ "rule": {
+  "shape": "circle",
+  "name": "circle",
+  "source": "default"
+ },
+ "rounds": [
+  {
+   "round": 0,
+   "class": "flat",
+   "shape": "circle",
+   "e_min": -0.470167,
+   "e_max": 0.050119,
+   "e": 0,
+   "rho": 34.676679,
+   "r": 37.07354
+  },
+  {
+   "round": 1,
+   "class": "flat",
+   "shape": "circle",
+   "e_min": -0.51181,
+   "e_max": 0.146056,
+   "e": 0,
+   "rho": 49.42354,
+   "r": 51.69854
+  },
+  {
+   "round": 2,
+   "class": "flat",
+   "shape": "circle",
+   "e_min": -0.720928,
+   "e_max": 0.000092,
+   "e": -0.028289,
+   "rho": 64.04854,
+   "r": 64.04854
+  },
+  {
+   "round": 3,
+   "class": "flat",
+   "shape": "circle",
+   "e_min": -0.577688,
+   "e_max": 0.022926,
+   "e": -0.012483,
+   "rho": 76.39854,
+   "r": 76.39854
+  }
+ ]
+}

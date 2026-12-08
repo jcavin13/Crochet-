@@ -1,0 +1,9 @@
+# Lab parity (F5): a dc octagon with corners every other round; Rnd 3 is a plain round (the window).
+title: Alternate-round octagon
+license: CC0-1.0
+shape: octagon
+shape-from: Rnd 2
+
+Rnd 1: mr, ch 3 (does not count as st), 16 dc in ring, join. (16)
+Rnd 2: ch 3 (does not count as st), *(dc, ch 1, dc) in next st, dc in next st* x8, join. (24 sts, 8 ch-1 sps)
+Rnd 3: ch 3 (does not count as st), dc in next st, *dc in next ch-1 sp, dc in next 2 sts* x7, dc in next ch-1 sp, dc in next st, join. (24)
