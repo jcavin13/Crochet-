@@ -15,7 +15,7 @@ export default function AmigurumiPage() {
     <Page wide>
       <PageHeader
         kicker="Amigurumi & sizing"
-        title={tab === 'shape' ? 'Shape of revolution' : 'Gauge calculator'}
+        title={tab === 'shape' ? 'Round shape' : 'Gauge calculator'}
         description={tab === 'shape'
           ? 'Draw half the outline of a round shape; get stitch counts per round for your yarn and hook, with increases spread evenly.'
           : 'Your gauge and a measurement in; stitches, rows and ready-to-work patterns out.'}

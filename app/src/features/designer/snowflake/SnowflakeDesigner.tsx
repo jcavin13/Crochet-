@@ -2,10 +2,10 @@
 // style sliders, seed + "surprise me", a gallery of variations ("more like this"), the snowflake
 // check (body flat · valley web · arm clearance · blocked shape), symmetry, the blocking template,
 // notation, and save / open in Editor, Chart, 3D, Counter.
-import { useDeferredValue, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
-  Badge, Button, Card, Dialog, Icon, IconButton, Input, Page, SegmentedControl, ShapeBadge, Slider, SplitPane, Toggle,
+  Badge, Button, Card, Dialog, Icon, IconButton, Input, Page, SegmentedControl, ShapeBadge, Slider, SplitPane, Toggle, toast,
 } from '@/ui';
 import { ChartView } from '@/features/chart/ChartView';
 import { SimView, type SimStatus } from '@/features/sim/SimView';
@@ -23,7 +23,8 @@ import { DesignerHeader, QuickButton } from '../Header';
 import { TemplateCard } from '../TemplateCard';
 import { YarnPanel } from '@/features/yarn/YarnPanel';
 import { useDesignYarn } from '../yarn';
-import type { SnowState } from '../state';
+import { initialSnow, type SnowState } from '../state';
+import { DesignError, guarded } from '../guard';
 import { SnowPreview } from './SnowPreview';
 import './snowflake.css';
 
@@ -89,7 +90,12 @@ export default function SnowflakeDesigner({ state, setState, kindSwitch }: { sta
 
   const deferred = useDeferredValue(state);
   const params = useMemo(() => paramsOf(deferred.paramsId), [deferred.paramsId]);
-  const res = useMemo(() => generateSnowflake(deferred.spec, params), [deferred.spec, params]);
+  // a design the generator cannot make shows a notice and the last design that worked, instead of
+  // crashing the page on every visit (the state is saved)
+  const lastGood = useRef<ReturnType<typeof generateSnowflake> | null>(null);
+  const made = useMemo(() => guarded(() => generateSnowflake(deferred.spec, params), () => lastGood.current ?? generateSnowflake(initialSnow.spec, params)), [deferred.spec, params]);
+  useEffect(() => { if (!made.error) lastGood.current = made.value; }, [made]);
+  const res = made.value;
   const thread = useDesignYarn(res.pattern, params);
   const stale = deferred !== state;
   const { actions } = useSaveOpen(res.text);
@@ -98,7 +104,12 @@ export default function SnowflakeDesigner({ state, setState, kindSwitch }: { sta
   const title = res.text.match(/^title: (.*)$/m)?.[1] ?? 'Snowflake';
 
   const surprise = (seed = Math.floor(Math.random() * 1_000_000)) => {
-    const s = randomSnowflake(seed, { ...constraints, params });
+    let s: SnowflakeSpec;
+    try { s = randomSnowflake(seed, { ...constraints, params }); } catch (e) {
+      console.error('[snowflake] surprise failed', e);
+      toast('That seed could not make a snowflake. Try again.', { tone: 'error' });
+      return;
+    }
     patch({ seed, spec: s });
   };
 
@@ -209,6 +220,13 @@ export default function SnowflakeDesigner({ state, setState, kindSwitch }: { sta
 
   const controls = (
     <div className="dz-controls">
+      {made.error && (
+        <DesignError
+          message={made.error}
+          onNewSeed={() => surprise()}
+          onStartOver={() => setState(initialSnow)}
+        />
+      )}
       <Card className="dz-card">
         <div className="dz-sym">
           <div>

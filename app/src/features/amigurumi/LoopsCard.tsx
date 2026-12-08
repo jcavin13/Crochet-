@@ -213,7 +213,7 @@ export function LoopsCard({
 
       <Slider label="Height of a one-loop round" value={loopHeight} min={0.9} max={1.3} step={0.01} onChange={onLoopHeight}
         format={(v) => `×${v.toFixed(2)}`}
-        hint="×1.00 = no adjustment (the default). Nominal, not measured. One-loop rounds are said to come out a little taller and looser; there is no measured figure here, so the default is no adjustment. Set it from your own swatch: it moves only the rounds placed here." />
+        hint="×1.00 = no adjustment (the default). Estimated, not measured. One-loop rounds are said to come out a little taller and looser; there is no measured figure here, so the default is no adjustment. Set it from your own swatch: it moves only the rounds placed here." />
     </Card>
   );
 }

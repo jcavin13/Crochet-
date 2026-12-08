@@ -1,0 +1,24 @@
+// "Reset this designer" on the route error screen clears only the working state of the designer
+// on that page, and is not offered on other pages.
+import { describe, expect, it } from 'vitest';
+import { designerStateKeys } from './designerReset';
+import { STATE_KEY as EDGING_KEY } from '@/features/edging/state';
+import { STATE_KEY as MOTIF_KEY } from '@/features/motif/design/state';
+
+describe('designerStateKeys', () => {
+  it('names the saved state of each designer', () => {
+    expect(designerStateKeys('/designer', '?kind=doily')).toEqual(['designer:state']);
+    expect(designerStateKeys('/designer', '?kind=snowflake')).toEqual(['designer:snowflake']);
+    expect(designerStateKeys('/designer', '?kind=mandala&seed=4')).toEqual(['designer:mandala']);
+    expect(designerStateKeys('/designer')).toEqual(['designer:state', 'designer:snowflake', 'designer:mandala']);
+    expect(designerStateKeys('/motifs', '?tab=layout')).toEqual([MOTIF_KEY]);
+    expect(designerStateKeys('/edging')).toEqual([EDGING_KEY]);
+    expect(designerStateKeys('/blanket')).toEqual(['blanket:state']);
+    expect(designerStateKeys('/amigurumi')).toEqual(['amigurumi:shape', 'amigurumi:gauge']);
+  });
+  it('offers nothing on pages that are not designers, and never names saved patterns, yarns or motifs', () => {
+    for (const p of ['/', '/library', '/editor/p-1', '/chart', '/sim', '/counter', '/settings', '/design', '/nope']) expect(designerStateKeys(p)).toEqual([]);
+    const all = ['/designer', '/motifs', '/edging', '/blanket', '/amigurumi'].flatMap((p) => designerStateKeys(p));
+    for (const k of all) expect(k).not.toMatch(/^(pattern:|yarn:|motif:mine|motif:layout|counter:)/);
+  });
+});

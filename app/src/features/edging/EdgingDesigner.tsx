@@ -1,6 +1,6 @@
 // Edging & insertion designer: a strip worked lengthwise in rows — heading, body rows, a finishing
 // row — with the repeat solved so every row divides evenly and keeps the strip's length.
-import { lazy, Suspense, useDeferredValue, useMemo, useState } from 'react';
+import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Badge, Button, Card, Icon, IconButton, Input, Page, PageHeader, SegmentedControl, ShapeBadge, Slider, SplitPane } from '@/ui';
 import { paramsFile, type ParamSet } from '@/core/params';
 import {
@@ -11,7 +11,8 @@ import { ChartView } from '@/features/chart/ChartView';
 import { useSaveOpen, copyText, Stat } from '@/features/designer/DoilyDesigner';
 import { useDesignYarn } from '@/features/designer/yarn';
 import { formatLength } from '@/core/yarn';
-import { paramsOf, surprise, type EdgingUiState, type Mode } from './state';
+import { initialState, paramsOf, surprise, type EdgingUiState, type Mode } from './state';
+import { DesignError, guarded } from '@/features/designer/guard';
 
 const SimView = lazy(() => import('@/features/sim/SimView').then((m) => ({ default: m.SimView })));
 
@@ -133,15 +134,24 @@ export function EdgingDesigner({ state, setState }: { state: EdgingUiState; setS
   const [show3d, setShow3d] = useState(false);
   const deferred = useDeferredValue(state);
   const params: ParamSet = useMemo(() => paramsOf(deferred.paramsId), [deferred.paramsId]);
-  const result = useMemo(() => generateEdging(deferred.spec, params), [deferred.spec, params]);
+  // a design the generator cannot make shows a notice and the last design that worked, instead of
+  // crashing the page on every visit (the state is saved)
+  const lastGood = useRef<{ spec: EdgingSpec; result: ReturnType<typeof generateEdging> } | null>(null);
+  const made = useMemo(() => guarded(
+    () => ({ spec: deferred.spec, result: generateEdging(deferred.spec, params) }),
+    () => lastGood.current ?? { spec: initialState.spec, result: generateEdging(initialState.spec, params) },
+  ), [deferred.spec, params]);
+  useEffect(() => { if (!made.error) lastGood.current = made.value; }, [made]);
+  const result = made.value.result;
+  const shownSpec = made.value.spec;
   // the chart and the 3D view show a short swatch (a long strip drawn whole is a thin line at phone width)
-  const swatchReps = deferred.spec.crosswise ? Math.min(result.stats.repeats || 1, 4) : Math.min(result.stats.repeats || 1, Math.max(2, Math.ceil(24 / Math.max(1, result.stats.repeatWidth))));
+  const swatchReps = shownSpec.crosswise ? Math.min(result.stats.repeats || 1, 4) : Math.min(result.stats.repeats || 1, Math.max(2, Math.ceil(24 / Math.max(1, result.stats.repeatWidth))));
   // a frame's swatch is a small frame (three repeats by two), so the sides dominate and the corners still show
-  const swatchLength: LengthSpec = deferred.spec.length.mode === 'frame' && !deferred.spec.crosswise && result.stats.repeatMm
+  const swatchLength: LengthSpec = shownSpec.length.mode === 'frame' && !shownSpec.crosswise && result.stats.repeatMm
     ? { mode: 'frame', widthCm: (3 * result.stats.repeatMm) / 10, heightCm: (2 * result.stats.repeatMm) / 10 }
     : { mode: 'repeats', repeats: swatchReps };
   const swatchKey = JSON.stringify(swatchLength);
-  const swatch = useMemo(() => generateEdging({ ...deferred.spec, length: swatchLength }, params, { yarnPerRepeat: false }), [deferred.spec, params, swatchKey]);
+  const swatch = useMemo(() => generateEdging({ ...shownSpec, length: swatchLength }, params, { yarnPerRepeat: false }), [shownSpec, params, swatchKey]);
   const stale = deferred !== state;
   const { actions, open } = useSaveOpen(result.text);
   const yarn = useDesignYarn(result.pattern, params);
@@ -173,6 +183,13 @@ export function EdgingDesigner({ state, setState }: { state: EdgingUiState; setS
 
   const controls = (
     <div className="dz-controls">
+      {made.error && (
+        <DesignError
+          message={made.error}
+          onNewSeed={state.mode === 'random' ? () => setState(surprise(state, state.seed + 1)) : undefined}
+          onStartOver={() => setState(initialState)}
+        />
+      )}
       <SegmentedControl<Mode>
         label="How to design" className="dz-modes" value={state.mode}
         onChange={(mode) => (mode === 'random' && state.mode !== 'random' ? setState(surprise(state, state.seed)) : setState({ ...state, mode }))}

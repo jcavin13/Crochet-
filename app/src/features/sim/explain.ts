@@ -76,12 +76,12 @@ export function flatIntended(graph: Graph, flat: { rounds: { closing?: boolean }
 
 /** What each mode shows, in one plain sentence. */
 export const MODE_TEXT: Record<SimMode, string> = {
-  blocked: 'Blocked: pinned flat at its points, as you would on a blocking board — starts from the chart layout, not from a crumpled piece.',
+  blocked: 'Blocked: pinned flat at its points, as you would on a blocking board — starts from the chart layout, not from a loose, unblocked piece.',
   table: 'On a table: laid out flat from the chart layout and let go under a light weight — loose loops relax, cups and ruffles lift.',
   free: 'Free: grown round by round and let go in space, with nothing to hold it — a tendency, not a verdict; lace crumples here because thread has almost no stiffness.',
 };
 
 /** Words for the blocking verdict badge. */
 export const VERDICT_WORD: Record<'blocks flat' | 'firm pinning' | 'will not block flat' | 'not judged', string> = {
-  'blocks flat': 'blocks flat', 'firm pinning': 'blocks flat with firm pinning', 'will not block flat': 'will not block flat', 'not judged': 'not judged',
+  'blocks flat': 'should block flat', 'firm pinning': 'should block flat with firm pinning', 'will not block flat': 'may not block flat', 'not judged': 'not judged',
 };

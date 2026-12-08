@@ -20,12 +20,12 @@ const f1 = (x: number) => String(+x.toFixed(1));
 
 /** Why the numbers above are, or are not, used as a measurement. */
 export function StatusNote({ status, stitch, gauge }: { status: GaugeStatus; stitch: AmiStitch; gauge: AmiGauge }) {
-  const nominalNow = ' Until then the pattern uses the nominal gauge.';
+  const nominalNow = ' Until then the pattern uses a typical gauge (estimated, not measured).';
   if (status.kind === 'measured') {
     return gauge.measured ? null : <p className="small"><Badge tone="warning">Check</Badge> {gauge.error}</p>;
   }
-  if (status.kind === 'prefilled') return <p className="small"><Badge tone="info">Note</Badge> Prefilled with the nominal values for {stitch} — replace them with what you measured.{nominalNow}</p>;
-  if (status.kind === 'partial') return <p className="small"><Badge tone="info">Note</Badge> Still the prefilled nominal value: {status.missing.map((f) => FIELD_LABEL[f]).join(', ')}. Enter what you measured.{nominalNow}</p>;
+  if (status.kind === 'prefilled') return <p className="small"><Badge tone="info">Note</Badge> Prefilled with the typical values for {stitch} — replace them with what you measured.{nominalNow}</p>;
+  if (status.kind === 'partial') return <p className="small"><Badge tone="info">Note</Badge> Still the prefilled typical value: {status.missing.map((f) => FIELD_LABEL[f]).join(', ')}. Enter what you measured.{nominalNow}</p>;
   if (status.kind === 'stale') return <p className="small"><Badge tone="warning">Check</Badge> These numbers were entered for {keyText(status.key)}. Measure again in {stitch} with this yarn and hook, and type the new numbers.{nominalNow}</p>;
   return null;
 }
@@ -69,7 +69,7 @@ export function CalibrationCard({ inputs, onChange, gauge, nominal, stitch, resu
         {status.kind === 'measured' && gauge.measured ? <Badge tone="ok">measured</Badge> : <Badge tone="outline">nominal</Badge>}
       </div>
       <SegmentedControl<GaugeMode> label="Where the gauge comes from" value={inputs.mode} onChange={setMode}
-        options={[{ value: 'nominal', label: 'Nominal' }, { value: 'sample', label: 'Stuffed sample' }, { value: 'checks', label: 'Two checks' }]} />
+        options={[{ value: 'nominal', label: 'Typical' }, { value: 'sample', label: 'Stuffed sample' }, { value: 'checks', label: 'Two checks' }]} />
 
       {inputs.mode === 'nominal' && (
         <p className="small muted">

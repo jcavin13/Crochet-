@@ -19,7 +19,8 @@ import { TemplateCard } from './TemplateCard';
 import { RedoIcon, UndoIcon } from './icons';
 import { YarnPanel } from '@/features/yarn/YarnPanel';
 import { useDesignYarn } from './yarn';
-import { clampSym, compute, resolveUnlocked, shareCode, toLayers, type DesignerState, type Layer } from './state';
+import { clampSym, compute, initialState, resolveUnlocked, shareCode, toLayers, type DesignerState, type Layer } from './state';
+import { DesignError, guarded } from './guard';
 import { AFTER, AfterSource, VintagePresets, VintageRandom, notifyLater, useCatalogue, useVintageEntry } from './vintage';
 import { DOILY_RECIPES } from '@/core/generate/mandala/recipes';
 import { ROUND_RECIPES } from '@/core/generate/mandala/recipes5';
@@ -79,6 +80,12 @@ export function copyText(text: string) {
   navigator.clipboard.writeText(text).then(() => toast('Notation copied'), () => toast('Copy failed — select the text and copy it by hand', { tone: 'error' }));
 }
 
+/** Generate the doily and plan its rounds (both can throw on a design the generator cannot make). */
+function makeDoily(state: DesignerState, cat: Parameters<typeof compute>[1]) {
+  const c = compute(state, cat);
+  return { ...c, plan: planDoily(c.spec, c.params) };
+}
+
 export function DoilyDesigner({ state, setState, kindSwitch }: { state: DesignerState; setState: (s: DesignerState) => void; kindSwitch: ReactNode }) {
   const [pane, setPane] = useState('design');
   const [selected, setSelected] = useState<number | null>(null);
@@ -112,7 +119,12 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
 
   const cat = useCatalogue();
   const deferred = useDeferredValue(state);
-  const { spec, result, params } = useMemo(() => compute(deferred, cat), [deferred, cat]);
+  // the generator runs during render: a design it cannot make shows a notice in the designer and the
+  // last design that worked, instead of crashing the page on every visit (the state is saved)
+  const lastGood = useRef<ReturnType<typeof makeDoily> | null>(null);
+  const made = useMemo(() => guarded(() => makeDoily(deferred, cat), () => lastGood.current ?? makeDoily(initialState, cat)), [deferred, cat]);
+  useEffect(() => { if (!made.error) lastGood.current = made.value; }, [made]);
+  const { spec, result, params, plan } = made.value;
   // entry points from the Vintage collection and the Techniques view (?after=, ?like=, ?add=…)
   const applyEntry = useCallback((c: { state?: Partial<DesignerState>; layers?: Layer[]; append?: Layer[]; message?: string }) => {
     const s = stateRef.current;
@@ -124,7 +136,6 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
     notifyLater(c.message);
   }, [commit]);
   useVintageEntry(cat, applyEntry);
-  const plan = useMemo(() => planDoily(spec, params), [spec, params]);
   const stale = deferred !== state;
   const { actions } = useSaveOpen(result.text);
   const yarn = useDesignYarn(result.pattern, params);
@@ -155,6 +166,14 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
 
   const controls = (
     <div className="dz-controls">
+      {made.error && (
+        <DesignError
+          message={made.error}
+          onNewSeed={state.mode === 'random' ? () => patch({ random: { ...state.random, seed: state.random.seed + 1 } }) : undefined}
+          onUndo={hist.past.length ? doUndo : undefined}
+          onStartOver={() => { setHist(historyOf(designOf(initialState))); setState({ ...initialState, kind: state.kind }); }}
+        />
+      )}
       {state.mode !== 'guided' && (
         <Button size="sm" variant="ghost" icon="chevron-left" className="dz-back" onClick={() => patch({ mode: 'guided' })}>
           {state.mode === 'random' ? 'Back to my layers' : 'Back to building'}

@@ -27,11 +27,12 @@ import { RedoIcon, UndoIcon } from '../icons';
 import { useDesignYarn } from '../yarn';
 import { resolveUnlocked } from '../state';
 import {
-  MANDALA_ORDERS, MANDALA_USUAL, V3_ZONE_ORDERS, ZONE_ORDERS, computeMandala, surpriseConstraints, layersSpec, mandalaParams, surpriseSpec, toMandalaLayers, type MandalaLayer, type MandalaState,
+  MANDALA_ORDERS, MANDALA_USUAL, V3_ZONE_ORDERS, ZONE_ORDERS, computeMandala, initialMandala, surpriseConstraints, layersSpec, mandalaParams, surpriseSpec, toMandalaLayers, type MandalaLayer, type MandalaState,
 } from './state';
 import { MANDALA_RECIPES } from '@/core/generate/mandala/recipes';
 import { OFFERED_MANDALA_RECIPES } from '@/core/generate/mandala/recipes4';
 import { GrowthPicker, MirrorToggle, OrderPicker } from '../ZoneControls';
+import { DesignError, guarded, type Guarded } from '../guard';
 import { ColorStrip, RingPreview, type RingRound } from './RingPreview';
 import { PaletteEditor, PlanPicker, SwatchPicker } from './Colours';
 import './mandala.css';
@@ -81,6 +82,9 @@ function planColorsHex(spec: MandalaSpec, sources: number[]): string[] {
   return keys.map((k) => spec.palette.find((c) => c.key === k)?.hex ?? '#999999');
 }
 
+type MandalaMade = { spec: MandalaSpec } & ReturnType<typeof computeMandala>;
+const makeMandala = (spec: MandalaSpec, params: Parameters<typeof computeMandala>[1]): MandalaMade => ({ spec, ...computeMandala(spec, params) });
+
 export default function MandalaDesigner({ state, setState, kindSwitch }: { state: MandalaState; setState: (s: MandalaState) => void; kindSwitch: ReactNode }) {
   const [pane, setPane] = useState('design');
   const [selected, setSelected] = useState<number | null>(null);
@@ -115,11 +119,21 @@ export default function MandalaDesigner({ state, setState, kindSwitch }: { state
   const params = useMemo(() => mandalaParams(deferred), [deferred.paramsId]); // eslint-disable-line react-hooks/exhaustive-deps
   // the surprise draw depends only on the seed, the size, the yarn and the symmetry
   const surpriseKey = JSON.stringify([deferred.seed, deferred.anySymmetry ? 0 : deferred.symmetry, deferred.targetCm, deferred.paramsId, deferred.target, deferred.terms, deferred.surprise, (deferred.surprise ?? 1) >= 2 ? deferred.mirror : 0, (deferred.surprise ?? 1) >= 3 ? deferred.growth ?? "" : ""]);
-  const drawn = useMemo(() => (deferred.mode === 'random' ? surpriseSpec(deferred) : null), [surpriseKey, deferred.mode]); // eslint-disable-line react-hooks/exhaustive-deps
-  const spec: MandalaSpec = useMemo(() => (drawn
+  // the generator runs during render: a design it cannot make shows a notice in the designer and the
+  // last design that worked, instead of crashing the page on every visit (the state is saved)
+  const drawnG = useMemo(() => (deferred.mode === 'random' ? guarded<MandalaSpec | null>(() => surpriseSpec(deferred), () => null) : { value: null }), [surpriseKey, deferred.mode]); // eslint-disable-line react-hooks/exhaustive-deps
+  const drawn = drawnG.value;
+  const asked: MandalaSpec = useMemo(() => (drawn
     ? { ...drawn, palette: deferred.palette, colorPlan: deferred.colorPlan, title: deferred.title || undefined, terms: deferred.terms }
     : layersSpec(deferred)), [drawn, deferred]);
-  const { result, plan } = useMemo(() => computeMandala(spec, params), [spec, params]);
+  const lastGood = useRef<MandalaMade | null>(null);
+  const made = useMemo((): Guarded<MandalaMade> => {
+    const fallback = () => lastGood.current ?? makeMandala(layersSpec(initialMandala), params);
+    if (drawnG.error) return { value: fallback(), error: drawnG.error };
+    return guarded(() => makeMandala(asked, params), fallback);
+  }, [drawnG, asked, params]);
+  useEffect(() => { if (!made.error) lastGood.current = made.value; }, [made]);
+  const { spec, result, plan } = made.value;
   const eSpec = useMemo(() => engineSpec(spec), [spec]);
   const stale = deferred !== state;
   const { actions } = useSaveOpen(result.text);
@@ -195,6 +209,14 @@ export default function MandalaDesigner({ state, setState, kindSwitch }: { state
 
   const controls = (
     <div className="dz-controls">
+      {made.error && (
+        <DesignError
+          message={made.error}
+          onNewSeed={state.mode === 'random' ? () => patch({ seed: state.seed + 1 }) : undefined}
+          onUndo={hist.past.length ? doUndo : undefined}
+          onStartOver={() => { setHist(historyOf(designOf(initialMandala))); setState(initialMandala); }}
+        />
+      )}
       {state.mode !== 'guided' && (
         <Button size="sm" variant="ghost" icon="chevron-left" className="dz-back" onClick={() => patch({ mode: 'guided' })}>
           {state.mode === 'random' ? 'Back to my rounds' : 'Back to building'}

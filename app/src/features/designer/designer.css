@@ -288,3 +288,16 @@
 /* a mode picker inside the design pane is replaced by the quick starts in the header */
 .dz-view-pick { display: inline-flex; align-items: center; gap: var(--s-2); }
 .dz-view-pick .ui-select { width: auto; }
+
+/* a design the generator could not make (guard.tsx) */
+.dz-error {
+  border: 1px solid var(--error);
+  border-radius: var(--radius);
+  background: var(--surface);
+  padding: var(--s-3);
+  display: grid;
+  gap: var(--s-2);
+}
+.dz-error p { margin: 0; }
+.dz-error__msg { overflow-wrap: anywhere; }
+.dz-error__actions { display: flex; flex-wrap: wrap; gap: var(--s-2); }

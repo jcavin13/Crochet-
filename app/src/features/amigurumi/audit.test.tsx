@@ -25,7 +25,7 @@ describe('gauge card: a number is measured only if typed for this stitch and yar
     const html = renderToStaticMarkup(<CalibrationCard inputs={prefilled} onChange={() => {}} gauge={amigurumiGauge(worsted, 'sc', g.spec)}
       nominal={amigurumiGauge(worsted, 'sc', { mode: 'nominal' })} stitch="sc" result={null} band={null} gaugeKey={sc} status={g.status} />);
     expect(html).not.toContain('>measured<');
-    expect(html).toContain('Prefilled with the nominal values');
+    expect(html).toContain('Prefilled with the typical values');
   });
   it('typed numbers are a measurement for that stitch and yarn only', () => {
     let g = typeGaugeField(prefilled, sc, 'sts5', 11);

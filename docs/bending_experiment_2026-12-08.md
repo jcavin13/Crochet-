@@ -8,10 +8,11 @@ listed in "How to reproduce" at the end._
 
 * **The audit is right about the mathematics.** A 2-hop "bend" spring has zero bending stiffness at
   first order: on a straight 3-node chain its energy grows as the 4th power of the bend angle
-  (measured log-log slope 4.00), and a flat ring held only by course springs and 2-hop springs has
-  every out-of-plane displacement free at first order (12 zero Hessian eigenvalues on a 12-node
-  ring beyond its 3 in-plane rigid motions). An angular energy with a *straight* rest shape removes
-  all of them (slope 2.00; only the 6 rigid motions are left).
+  (measured log-log slope 4.00), and a flat 12-node ring held only by course springs and 2-hop
+  springs has all 12 out-of-plane displacements at zero stiffness (15 zero Hessian eigenvalues, of
+  which only 6 are rigid motions). An angular energy with a *straight* rest shape removes all of
+  them (slope 2.00; only the 6 rigid motions are left). An angular energy with a *curved* rest
+  angle, as the brief suggested for curved rounds, does not: it keeps exactly the same zero modes.
 * **But it is not why the free 3D solve disagrees with the stitch-count rule.** On the 66 corpus
   pieces with up to 2000 stitches, replacing the 2-hop springs with the angular term at a
   physically plausible stiffness (beta = 0.01 or 0.1, defined below) changes the agreement from
@@ -30,17 +31,19 @@ listed in "How to reproduce" at the end._
 * **Blocking without the hand-written layout rules works on simple solid shapes and fails on
   lace.** A start made only from round order and graph distances (stress majorisation), relaxed
   in 3D with angular bending and a soft pin to the plane, reproduces the app's reference layout of
-  a solid sc disc, an oval and a granny square to within 0.1–0.8 stitch widths with no folds. On
-  open mesh, long chain loops, leaves and star points it folds over itself badly (73–998 crossing
-  segments), worse than the same start relaxed in the plane only. Going through 3D did not help
-  untangle anything; it made the lace pieces worse.
+  a solid sc disc, an oval and a granny square to within 0.1–0.8 stitch widths (at most one
+  crossing segment), but rounds off the corners of a hexagon and a square. On open mesh, long
+  chain loops, leaves and star points it folds over itself badly (73–998 crossing pairs of yarn
+  segments, against 2–196 in the reference). Going through 3D did not help untangle anything; on
+  most lace pieces the same start relaxed in the plane only folded less.
 * **Recommendation: do not adopt it as a replacement for the 2-hop springs or for the embedding
   rules.** It is a cheap, correct, well-behaved term and could be used in the 3D *view* at a
   modest stiffness (it makes solves a little steadier: the class changes under a small perturbation
   of the start on 4 of 66 pieces with beta = 0.1 against 13 of 66 today), but it would not let the
   project delete the reference-embedding rules, and it does not make the free 3D shape a better
-  predictor of flatness. Uncertainty: high on the "why" (the energy comparison is clear), moderate
-  on "would a different bending form help" (two forms and three stiffnesses tried; others exist).
+  predictor of flatness. Confidence: high that bending is not the main cause (the energy
+  comparison is clear-cut); moderate that no other bending form would help (two forms and three
+  stiffnesses tried; others exist).
 
 ## Terms
 

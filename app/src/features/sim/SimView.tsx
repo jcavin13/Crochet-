@@ -318,17 +318,17 @@ export function SimView(props: SimViewProps) {
               <span className="sim-readout small" data-verdict={frame.block.flat.verdict}>
                 {frame.block.flat.verdict === 'not judged'
                   ? <em>{VERDICT_WORD['not judged']}</em>
-                  : <ShapeBadge shape={frame.block.flat.verdict === 'blocks flat' ? 'flat' : frame.block.flat.verdict === 'firm pinning' ? 'cup' : 'ruffle'}>{VERDICT_WORD[frame.block.flat.verdict]}</ShapeBadge>} {frame.block.flat.message}
+                  : <ShapeBadge shape={frame.block.flat.verdict === 'blocks flat' ? 'flat' : frame.block.flat.verdict === 'firm pinning' ? 'cup' : 'ruffle'} qualifier="tendency">{VERDICT_WORD[frame.block.flat.verdict]}</ShapeBadge>} {frame.block.flat.message}
               </span>
             )}
             {frame?.metric && ownMode === 'free' && frame.regions && (
               <span className="sim-readout small" data-regions={frame.regions.overall}>
-                <ShapeBadge shape={frame.regions.overall === 'flat' ? 'flat' : 'ruffle'}>{frame.regions.overall === 'flat' ? 'lies flat' : 'not flat'}</ShapeBadge> {regionsSentence(frame.regions)}
+                <ShapeBadge shape={frame.regions.overall === 'flat' ? 'flat' : 'ruffle'} qualifier="tendency">{frame.regions.overall === 'flat' ? 'tends to lie flat' : 'tends not to lie flat'}</ShapeBadge> {regionsSentence(frame.regions)}
               </span>
             )}
             {frame?.metric && ownMode === 'free' && !frame.regions && (
               <span className="sim-readout small">
-                <ShapeBadge shape={frame.metric.class}>{`tends to ${frame.metric.class === 'flat' ? 'lie flat' : frame.metric.class}`}</ShapeBadge> A {fmt(frame.metric.A)} · W {fmt(frame.metric.W)}
+                <ShapeBadge shape={frame.metric.class} qualifier="tendency">{`tends to ${frame.metric.class === 'flat' ? 'lie flat' : frame.metric.class}`}</ShapeBadge> A {fmt(frame.metric.A)} · W {fmt(frame.metric.W)}
                 {(frame.converged === false || frame.accuracy === 'fast') && <> · <em>{frame.converged === false ? 'approximate — did not fully settle' : 'approximate (fast solve)'}</em></>}
               </span>
             )}

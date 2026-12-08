@@ -103,7 +103,7 @@ export function ShapeTab() {
               options={[{ value: 'sc', label: 'sc' }, { value: 'hdc', label: 'hdc' }, { value: 'dc', label: 'dc' }]} />
           </div>
           <Select label="Yarn and hook" value={st.paramsId} onChange={(e) => set({ paramsId: e.target.value })}
-            hint={`${st.stitch} ${params.stitches[st.stitch].width.toFixed(1)} × ${params.stitches[st.stitch].height.toFixed(1)} mm${gauge.measured ? ' (your gauge)' : ' (nominal)'}`}>
+            hint={`${st.stitch} ${params.stitches[st.stitch].width.toFixed(1)} × ${params.stitches[st.stitch].height.toFixed(1)} mm${gauge.measured ? ' (your gauge)' : ' (estimated, not measured)'}`}>
             <option value="">App setting ({appParams.label})</option>
             {sets.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
           </Select>
