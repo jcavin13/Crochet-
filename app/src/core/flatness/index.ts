@@ -822,12 +822,13 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
       // called a cup. Up to v0.4.3 it was flat by construction, whatever its count.
       // R6: cup beyond ±tol (unchanged); too full by tol … block_tol lies flat after blocking (pinned
       // out a little larger — the blocking verdict's firm-pinning range), beyond it ruffles
-      if (fit.fit.kind === 'points' && !v044) { eMin = eMax = e = 0; /* flat by construction: the points stand off the edge (up to v0.4.3) */ }
-      else if (fit.fit.kind === 'points' && eMin <= tolB) { eMax = Math.max(eMax, 0); e = Math.max(e, 0); /* (v0.4.4) judged one-sided, below */ }
+      const points = fit.fit.kind === 'points';
+      if (points && v044) { eMax = Math.max(eMax, 0); e = Math.max(e, 0); }
+      if (points && !v044) { eMin = eMax = e = 0; /* flat by construction: the points stand off the edge (up to v0.4.3) */ }
       else if (eMax < -tol) { cls = 'cup'; off = (fit.cMax - fit.fit.need) / fit.wBar; }
       else if (eMin > tolB) { cls = 'ruffle'; off = (fit.cMin - fit.fit.needMax) / fit.wBar; }
       else if (eMin > tol) { afterBlocking = true; off = (fit.cMin - fit.fit.needMax) / fit.wBar; }
-      nominalOff = fit.fit.kind === 'points' && !v044 ? 0 : fit.c < fit.fit.need ? (fit.c - fit.fit.need) / fit.wBar : fit.c > fit.fit.needMax ? (fit.c - fit.fit.needMax) / fit.wBar : 0;
+      nominalOff = points && (!v044 || fit.c < fit.fit.need) ? 0 : fit.c < fit.fit.need ? (fit.c - fit.fit.need) / fit.wBar : fit.c > fit.fit.needMax ? (fit.c - fit.fit.needMax) / fit.wBar : 0;
     } else if (eMax < -cupTol) { cls = 'cup'; off = (cMax - need) / wBar; }
     else if (eMin > tolK) { cls = 'ruffle'; off = (cMin - carry - packCut - need) / wBar; }
     // rings made mid-round standing side by side on the round: each takes about its covered

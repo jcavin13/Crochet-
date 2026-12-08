@@ -373,8 +373,9 @@ export function loopRounds(net: Network): Set<number> {
  * with their rest length (the sum of the springs along them). A round of `dc, ch 1` has no fabric
  * course spring (two counting stitches side by side): its bars are what holds its stitches apart, and
  * a bar shorter than its yarn has that yarn to spare. Left out: a loop whose two ends are worked into
- * the same place, or that a stitch of it closes on itself (a picot, an arch standing out from one
- * stitch: designed to stand out, not to span the round); a stretch through a travel stitch; a pair of
+ * the same place and whose yarn is longer than the two stitches' heights (an arch standing out from one
+ * stitch, designed to stand out, not to span the round), or that a stitch of it closes on itself (a
+ * picot); a stretch through a travel stitch; a pair of
  * counting stitches side by side (fabric, measured by `course`). Port: `crolab.blocking.chain_bars`.
  */
 export interface ChainBar { a: number; b: number; rest: number }
@@ -402,9 +403,11 @@ export function chainBars(net: Network, inc: Uint8Array): Map<number, ChainBar[]
         if (ok && i < b) { const L = Lof.get(i); if (L === undefined) ok = false; else rest += L; }
       }
       if (!ok || !(rest > 0)) continue;
-      // a loop: both ends worked into one place, or an end worked into a chain of this stretch
+      // a loop: both ends worked into one place with more yarn between them than their two heights can
+      // hold apart (an arch standing out from one stitch; a V-stitch's chain spans its two tops), or
+      // an end worked into a chain of this stretch (a picot)
       const ia = into(a), ib = into(b);
-      if (ia.some((x) => ib.includes(x))) continue;
+      if (ia.some((x) => ib.includes(x)) && rest > net.height[a] + net.height[b]) continue;
       if ([...g.nodes[a].into, ...g.nodes[b].into].some((x) => 'node' in x && x.node > a && x.node < b)) continue;
       bars.push({ a, b, rest });
     }
