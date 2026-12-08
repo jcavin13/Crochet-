@@ -8,6 +8,7 @@ import { paramSetById, paramsFile, type ParamSet } from '@/core/params';
 import { moreLike, vintageSpec } from '@/core/mine/vintage';
 import type { Catalogue } from '@/core/mine/catalogue';
 import { vintagePriors } from '@/core/generate/vintage/priors';
+import { generateOval, type OvalSpec } from '@/core/generate/oval';
 
 export type Mode = 'guided' | 'random' | 'presets';
 export type Kind = 'doily' | 'snowflake' | 'mandala';
@@ -30,11 +31,12 @@ export interface RandomSettings {
    * Sampler version (RandomConstraints.version): saves from before version 2 have none and keep the
    * original grammar, so every saved seed still gives the same design; version 2 saves keep 2; new
    * pages start on 3 (round three's elements); version 4 is the zone grammar of round ornament
-   * (new pages start on it; "Surprise me" moves a page to it).
+   * (new pages start on it; "Surprise me" moves a page to it). Version 6 (designers round 3): the
+   * version 5 draws judged by the real flatness check and declaring the symmetry the stitches have.
    */
-  version?: 1 | 2 | 3 | 4 | 5;
+  version?: 1 | 2 | 3 | 4 | 5 | 6;
   /**
-   * Version 5: the growth style ('vintage': the count held, one late ×3 – ×6 re-cut; 'double': one
+   * Versions 5 and 6: the growth style ('vintage': the count held, one late ×3 – ×6 re-cut; 'double': one
    * ×2 or ×1.5 step). Absent: the seed chooses (vintage growth about two times in three).
    */
   growth?: 'double' | 'vintage';
@@ -77,6 +79,11 @@ export interface DesignerState {
    * opted into); absent on saves and presets from before it, which stay exactly as they were.
    */
   engine?: Engine;
+  /**
+   * The oval start (round catalogue #10): the design is an oval worked round a foundation chain
+   * (core/generate/oval.ts) instead of the layers; absent on every round design.
+   */
+  oval?: OvalSpec;
 }
 
 /** The first version (before layers, locks, kinds and the size target). */
@@ -96,7 +103,7 @@ export const initialState: DesignerState = {
   terms: 'US',
   paramsId: 'thread-10_1.5mm',
   title: '',
-  random: { seed: 2026, roundsMin: 7, roundsMax: 10, maxCm: 0, anySymmetry: false, version: 5 },
+  random: { seed: 2026, roundsMin: 7, roundsMax: 10, maxCm: 0, anySymmetry: false, version: 6 },
   presetId: classic.id,
   targetCm: 0,
 };
@@ -132,10 +139,14 @@ export function migrateState(saved: unknown): DesignerState {
     // v1 had only "largest diameter" in the random settings: carry it over as the size target
     targetCm: s.v === 2 ? num(s.targetCm, 0) : num(random.maxCm, 0),
     ...(typeof s.mirror === 'boolean' ? { mirror: s.mirror } : {}),
-    ...(s.engine === 2 || s.engine === 3 || s.engine === 4 || s.engine === 5 ? { engine: s.engine } : {}),
+    ...(s.engine === 2 || s.engine === 3 || s.engine === 4 || s.engine === 5 || s.engine === 6 ? { engine: s.engine } : {}),
+    ...(okOval(s.oval) ? { oval: s.oval } : {}),
   };
   return out;
 }
+
+const okOval = (x: unknown): x is OvalSpec => isObj(x) && typeof x.length === 'number' && (x.st === 'sc' || x.st === 'hdc' || x.st === 'dc') && Array.isArray(x.rounds)
+  && x.rounds.every((r) => isObj(r) && (r.kind === 'beading' || (r.kind === 'solid' && typeof r.st === 'string') || (r.kind === 'picot' && typeof r.every === 'number')));
 
 export const clampSym = (n: number) => Math.min(MAX_SYMMETRY, Math.max(MIN_SYMMETRY, Math.round(n)));
 
@@ -170,7 +181,7 @@ export function specOf(state: DesignerState, cat?: Catalogue | null): DoilySpec 
     }
     const maxCm = state.targetCm || r.maxCm;
     const spec = randomSpec(r.seed, {
-      symmetry: r.anySymmetry ? (r.version === 4 || r.version === 5 ? [4, 16] : [5, 16]) : clampSym(state.symmetry),
+      symmetry: r.anySymmetry ? (r.version === 4 || r.version === 5 || r.version === 6 ? [4, 16] : [5, 16]) : clampSym(state.symmetry),
       rounds: [lo, hi],
       diameterCm: maxCm > 0 ? [maxCm * 0.8, maxCm * 1.05] : undefined,
       lacy: state.lacy,
@@ -178,9 +189,9 @@ export function specOf(state: DesignerState, cat?: Catalogue | null): DoilySpec 
       target: state.target,
       terms: state.terms,
       params: paramsOf(state),
-      version: r.version === 5 ? 5 : r.version === 4 ? 4 : r.version === 3 ? 3 : r.version === 2 ? 2 : 1,
-      ...((r.version === 4 || r.version === 5) && state.mirror !== undefined ? { mirror: state.mirror } : {}),
-      ...(r.version === 5 && r.growth ? { growth: r.growth } : {}),
+      version: r.version === 6 ? 6 : r.version === 5 ? 5 : r.version === 4 ? 4 : r.version === 3 ? 3 : r.version === 2 ? 2 : 1,
+      ...((r.version === 4 || r.version === 5 || r.version === 6) && state.mirror !== undefined ? { mirror: state.mirror } : {}),
+      ...((r.version === 5 || r.version === 6) && r.growth ? { growth: r.growth } : {}),
     });
     return { ...spec, title: state.title || undefined };
   }
@@ -199,6 +210,8 @@ export function specOf(state: DesignerState, cat?: Catalogue | null): DoilySpec 
 export function compute(state: DesignerState, cat?: Catalogue | null): { spec: DoilySpec; result: GenerateResult; params: ParamSet } {
   const params = paramsOf(state);
   const spec = specOf(state, cat);
+  // the oval start: its own generator (two sectors, solved against the oval check)
+  if (state.oval && state.mode !== 'random') return { spec, result: generateOval({ oval: state.oval, title: state.title || undefined, terms: state.terms }, params), params };
   return { spec, result: generateDoily(spec, params), params };
 }
 
@@ -206,7 +219,7 @@ export function compute(state: DesignerState, cat?: Catalogue | null): { spec: D
 export function shareCode(state: DesignerState, spec: DoilySpec): string {
   const r = state.random;
   return [
-    `seed ${r.seed}${r.version === 5 ? ' (v5)' : r.version === 4 ? ' (v4)' : r.version === 3 ? ' (v3)' : r.version === 2 ? ' (v2)' : ''}`, `${spec.symmetry}-fold`, `${spec.rounds.length} rnds`,
+    `seed ${r.seed}${r.version === 6 ? ' (v6)' : r.version === 5 ? ' (v5)' : r.version === 4 ? ' (v4)' : r.version === 3 ? ' (v3)' : r.version === 2 ? ' (v2)' : ''}`, `${spec.symmetry}-fold`, `${spec.rounds.length} rnds`,
     `lacy ${Math.round(state.lacy * 100)}%`, state.heights.join('/'),
     state.target.shape !== 'flat' ? state.target.shape : '',
   ].filter(Boolean).join(' · ');

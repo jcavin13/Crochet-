@@ -91,6 +91,14 @@ export interface EdgingSpec {
   crosswise?: CrosswiseParams;
   /** the "surprise me" version that drew it (absent: version 1) */
   seedVersion?: number;
+  /**
+   * The generator version that writes it (absent: 1). Version 1 is frozen: every design saved with
+   * it opens unchanged. Version 2 (round 5) changes only mitred frames (Row 1 turns the corners, the
+   * increases are sized from the foundation and the corner chain counts as a chain) and crosswise
+   * frames (corners of mixed short-row wedges that turn a right angle, or a warning); every other
+   * design writes the same text under both.
+   */
+  gen?: number;
 }
 
 /** One item worked into a place, or made free. US stitch words. */

@@ -29,6 +29,7 @@ import {
   MANDALA_ORDERS, MANDALA_USUAL, V3_ZONE_ORDERS, ZONE_ORDERS, computeMandala, surpriseConstraints, layersSpec, mandalaParams, surpriseSpec, toMandalaLayers, type MandalaLayer, type MandalaState,
 } from './state';
 import { MANDALA_RECIPES } from '@/core/generate/mandala/recipes';
+import { OFFERED_MANDALA_RECIPES } from '@/core/generate/mandala/recipes4';
 import { GrowthPicker, MirrorToggle, OrderPicker } from '../ZoneControls';
 import { ColorStrip, RingPreview, type RingRound } from './RingPreview';
 import { PaletteEditor, PlanPicker, SwatchPicker } from './Colours';
@@ -112,7 +113,7 @@ export default function MandalaDesigner({ state, setState, kindSwitch }: { state
   const deferred = useDeferredValue(state);
   const params = useMemo(() => mandalaParams(deferred), [deferred.paramsId]); // eslint-disable-line react-hooks/exhaustive-deps
   // the surprise draw depends only on the seed, the size, the yarn and the symmetry
-  const surpriseKey = JSON.stringify([deferred.seed, deferred.anySymmetry ? 0 : deferred.symmetry, deferred.targetCm, deferred.paramsId, deferred.target, deferred.terms, deferred.surprise, (deferred.surprise ?? 1) >= 2 ? deferred.mirror : 0, deferred.surprise === 3 ? deferred.growth ?? "" : ""]);
+  const surpriseKey = JSON.stringify([deferred.seed, deferred.anySymmetry ? 0 : deferred.symmetry, deferred.targetCm, deferred.paramsId, deferred.target, deferred.terms, deferred.surprise, (deferred.surprise ?? 1) >= 2 ? deferred.mirror : 0, (deferred.surprise ?? 1) >= 3 ? deferred.growth ?? "" : ""]);
   const drawn = useMemo(() => (deferred.mode === 'random' ? surpriseSpec(deferred) : null), [surpriseKey, deferred.mode]); // eslint-disable-line react-hooks/exhaustive-deps
   const spec: MandalaSpec = useMemo(() => (drawn
     ? { ...drawn, palette: deferred.palette, colorPlan: deferred.colorPlan, title: deferred.title || undefined, terms: deferred.terms }
@@ -420,7 +421,8 @@ function SurpriseCard({ state, patch, result, params, toGuided }: {
 }) {
   const seeds = Array.from({ length: 6 }, (_, i) => state.seed + i + 1);
   const v2 = (state.surprise ?? 1) >= 2;
-  const v3 = state.surprise === 3;
+  const v3 = (state.surprise ?? 1) >= 3;
+  const v4 = state.surprise === 4;
   const key = JSON.stringify([seeds, state.anySymmetry ? 0 : state.symmetry, state.targetCm, state.paramsId, state.palette, state.colorPlan, state.surprise, v2 ? state.mirror : 0, v3 ? state.growth ?? '' : '']);
   const thumbs = useRingThumbs(key, () => seeds.map((seed) => {
     const spec = randomMandala(seed, { ...surpriseConstraints(state), sizeCm: state.targetCm || 30, params, colorPlan: state.colorPlan }, { raw: true });
@@ -431,10 +433,10 @@ function SurpriseCard({ state, patch, result, params, toGuided }: {
       <div className="dz-seed">
         <label className="dz-label" htmlFor="mz-seed">Seed</label>
         <Input id="mz-seed" inputMode="numeric" value={String(state.seed)} onChange={(e) => { const v = parseInt(e.target.value.replace(/\D/g, ''), 10); patch({ seed: Number.isFinite(v) ? v : 0 }); }} />
-        <Button variant="primary" icon="sparkle" onClick={() => patch({ seed: Math.floor(Math.random() * 1_000_000) })}>Surprise me</Button>
+        <Button variant="primary" icon="sparkle" onClick={() => patch({ seed: Math.floor(Math.random() * 1_000_000), surprise: 4 })}>Surprise me</Button>
       </div>
-      <SegmentedControl<'3' | '2' | '1'> label="Grammar" value={v3 ? '3' : v2 ? '2' : '1'} onChange={(g) => patch({ surprise: g === '3' ? 3 : g === '2' ? 2 : 1 })}
-        options={[{ value: '3', label: 'Zones' }, { value: '2', label: 'Zones (earlier)' }, { value: '1', label: 'Bands (earlier)' }]} />
+      <SegmentedControl<'4' | '3' | '2' | '1'> label="Grammar" value={v4 ? '4' : v3 ? '3' : v2 ? '2' : '1'} onChange={(g) => patch({ surprise: g === '4' ? 4 : g === '3' ? 3 : g === '2' ? 2 : 1 })}
+        options={[{ value: '4', label: 'Zones' }, { value: '3', label: 'Zones (v3)' }, { value: '2', label: 'Zones (earlier)' }, { value: '1', label: 'Bands (earlier)' }]} />
       {v3 && <GrowthPicker value={state.growth} onChange={(growth) => patch({ growth })} />}
       <Toggle label={`Let the seed choose the symmetry (${(v3 ? V3_ZONE_ORDERS : v2 ? ZONE_ORDERS : MANDALA_ORDERS).join(', ').replace(/, (\d+)$/, ' or $1')})`} checked={state.anySymmetry} onChange={(v) => patch({ anySymmetry: v })} />
       <p className="small muted mz-p">{v2
@@ -468,14 +470,15 @@ function SurpriseCard({ state, patch, result, params, toGuided }: {
 }
 
 function PresetList({ state, params, onPick, toBuild }: { state: MandalaState; params: ReturnType<typeof mandalaParams>; onPick: (p: (typeof MANDALA_PRESETS)[number]) => void; toBuild: () => void }) {
-  const all = [...MANDALA_PRESETS, ...MANDALA_RECIPES];
+  const all = [...MANDALA_PRESETS, ...MANDALA_RECIPES, ...OFFERED_MANDALA_RECIPES];
   const thumbs = useRingThumbs(`presets:${params.id}`, () => all.map((p) => ({ id: p.id, spec: p.spec })), params, true);
   return (
     <div className="dz-presets mz-presets">
       {all.map((p, i) => {
         const t = thumbs?.find((x) => x.id === p.id);
         const recipe = 'recipe' in p ? (p as (typeof MANDALA_RECIPES)[number]).recipe : undefined;
-        const head = i === MANDALA_PRESETS.length ? <p key="recipes" className="dz-presets__group">Recipes after traditional round ornament</p> : null;
+        const head = i === MANDALA_PRESETS.length ? <p key="recipes" className="dz-presets__group">Recipes after traditional round ornament</p>
+          : i === MANDALA_PRESETS.length + MANDALA_RECIPES.length ? <p key="checked" className="dz-presets__group">The same recipes, symmetry checked: every round placed about the mirror lines, or declared rotation only where the stitches turn one way</p> : null;
         return [head, (
           <button key={p.id} type="button" className="dz-preset mz-preset" aria-pressed={state.presetId === p.id} onClick={() => onPick(p)}>
             <span className="mz-preset__thumb">{t ? <RingPreview rounds={t.rings} size={84} detail={false} /> : <span className="mz-var__wait" />}</span>

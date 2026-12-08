@@ -35,6 +35,12 @@ export interface ZoneOptions {
   mode: 'mandala' | 'doily';
   /** Put the accent colour on one band or the hub (mandala). */
   accent: boolean;
+  /**
+   * Doily random v6 / mandala random v4: the feature tier may also be one of the round-catalogue
+   * figures of designers round 3 (lily fans, star lattice, insertion columns, gathered spikes).
+   * Absent: the lists of v5 / v3, so their draws are unchanged.
+   */
+  catalogue3?: boolean;
 }
 
 /**
@@ -152,7 +158,8 @@ export function composeVintage(r: Rnd, o: ZoneOptions): { blocks: MandalaRound[]
   // the body: open rounds each closed by a filling round (P4), dense rounds between (P3); the open
   // runs lengthen outward; one feature tier (P12) in the middle
   // (counterchange wedges, round catalogue #3: a diamond band without colour)
-  const feature = choose(r, lace ? ['wedges', 'petalring', 'wings', 'trellis', 'exchange'] : ['petalring', 'petalring', 'wings', 'trellis', 'exchange']);
+  const more = o.catalogue3 ? (['lily', 'insertion', 'spikegather', 'starlattice'] as const) : [];
+  const feature = choose(r, lace ? ['wedges', 'petalring', 'wings', 'trellis', 'exchange', ...more] : ['petalring', 'petalring', 'wings', 'trellis', 'exchange', ...more]);
   const featureAt = int(r, 1, 2);
   // the band a feature tier stands on: at 11 repeats and more an sc band near the centre can only
   // grow by a whole repeat (+20 – 25 % there) and ruffles or cups; a dc band wants about that much
@@ -168,6 +175,11 @@ export function composeVintage(r: Rnd, o: ZoneOptions): { blocks: MandalaRound[]
           break;
         }
         case 'exchange': blocks.push([Z('solid', { st: band }), Z('exchange', { rounds: 3 }), Z('filler', { st: 'sc' })]); break;
+        // round catalogue #4, #5, #6, #9 (v6 / v4 only): each on a dc band, closed by a filling round
+        case 'lily': blocks.push([Z('solid', { st: 'dc' }), Z('lily', { rounds: 3 }), Z('filler', { st: 'sc' })]); break;
+        case 'insertion': blocks.push([Z('solid', { st: 'dc' }), Z('insertion', { rounds: 3 }), Z('filler', { st: 'sc' })]); break;
+        case 'spikegather': blocks.push([Z('solid', { st: 'dc' }), Z('spikegather'), Z('filler', { st: 'sc' })]); break;
+        case 'starlattice': blocks.push([Z('solid', { st: 'dc' }), Z('starlattice', { rounds: 3 }), Z('filler', { st: 'sc' })]); break;
         default: blocks.push([Z('trellis', { knot: 'sc', rounds: 3 }), Z('filler', { st: 'sc' })]);
       }
       continue;

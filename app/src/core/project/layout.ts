@@ -11,15 +11,19 @@
  *  - Breadth-first from the first piece over the joins: side a of X meets side b of Y facing (the
  *    moving piece's side reversed onto the fixed one, or — when the moving piece numbers its sides
  *    the other way round — as it is; whichever puts the moving piece beyond the fixed side), `gap`
- *    apart (a separate seam's width); a touch point onto a touch point.
+ *    apart (a separate seam's width); a touch point onto a touch point — for a picot / loop join
+ *    between circles, the picots' exact positions (`PlaceEdge.point.xAt / yAt`, `joinPoint`).
  *  - The first piece is turned by the side convention (side 1 faces down at rot 0) plus its
  *    `place.rot`; a piece with several faces (a piece in rows, seen from either side) is tried in
  *    each and placed in the one that agrees best with its other joins.
  *  - A piece no join reaches: at its `place` (scaled by the ratio of placed distances to `place`
  *    distances), else set aside to the right.
+ *  - A piece joined only at picots (exact positions) to two or more placed pieces, from which no
+ *    other piece was placed (a filler), is set where its picots best meet its partners' (least squares).
  *  - Then the joins not used for placing are checked (`loops`: a join loop that does not close),
  *    and each piece placed by its joins against its `place` (`turned`, `offDirection`).
  */
+import type { PieceJoin } from '../graph/types';
 export interface Pt { x: number; y: number }
 
 /** Room between two pieces joined by a separate seam (the seam's stitches sit in it), in sc widths. */
@@ -47,8 +51,9 @@ export interface PlaceEdge {
   y: number; sy: number;
   /** room between the two sides (a separate seam's width), local units */
   gap: number;
-  /** touch points (circles): point of x, point of y */
-  point?: { x: number; y: number };
+  /** touch points (circles): point of x, point of y; `xAt` / `yAt` (picot and loop joins, optional):
+   * the exact positions in point steps (1-based, fractional), used instead of the whole points */
+  point?: { x: number; y: number; xAt?: number; yAt?: number };
 }
 
 export interface PlaceInput {
@@ -126,12 +131,41 @@ export function placeOnSide(a0: Pt, a1: Pt, fixedC: Pt, b0: Pt, b1: Pt, gap: num
   return best!;
 }
 
+/**
+ * The local point at a fractional touch position `at` (1-based point steps: 3.25 lies a quarter of
+ * the way from point 3 to point 4), on the arc through the two neighbouring touch points about the
+ * centre; a whole `at` is that touch point.
+ */
+export function pointAtStep(g: PieceGeo, at: number): Pt | undefined {
+  const pts = g.points;
+  if (!pts?.length) return undefined;
+  const k = pts.length;
+  const t = (((at - 1) % k) + k) % k;
+  const i = Math.floor(t), f = t - i;
+  const a = sub(pts[i], g.centre);
+  if (f < 1e-12) return pts[i];
+  const b = sub(pts[(i + 1) % k], g.centre);
+  let da = ang(b) - ang(a);
+  while (da > Math.PI) da -= 2 * Math.PI;
+  while (da <= -Math.PI) da += 2 * Math.PI;
+  const th = ang(a) + f * da, r = len(a) * (1 - f) + len(b) * f;
+  return { x: g.centre.x + r * Math.cos(th), y: g.centre.y + r * Math.sin(th) };
+}
+
 /** Placement of a circle touching the fixed piece at page point pa (fixed centre fc) with its local point qb (local centre at the origin). */
 export function placeOnPoint(pa: Pt, fc: Pt, qb: Pt): Placement {
   const u = unit(sub(pa, fc));
   const rot = ang({ x: -u.x, y: -u.y }) - ang(qb);
   const c = add(pa, u, len(qb));
   return { x: c.x, y: c.y, rot: wrap(rot) };
+}
+
+/**
+ * The `PlaceEdge.point` of a compiled join at touch points: the whole points, and for a picot / loop
+ * join between circles the exact positions too (`pointAt` / `toPointAt`). x is `to`, y is `piece`.
+ */
+export function joinPoint(j: Pick<PieceJoin, 'point' | 'toPoint' | 'pointAt' | 'toPointAt'>): NonNullable<PlaceEdge['point']> {
+  return { x: j.toPoint ?? 1, y: j.point ?? 1, ...(j.pointAt !== undefined && j.toPointAt !== undefined ? { xAt: j.toPointAt, yAt: j.pointAt } : {}) };
 }
 
 /** Place the pieces (see the module comment). */
@@ -163,8 +197,10 @@ export function solvePlacements(input: PlaceInput): PlaceResult {
     const gf = geo.get(fixed), gm = geo.get(moving);
     if (!gf || !gm) return undefined;
     if (e.point) {
+      const exact = e.point.xAt !== undefined && e.point.yAt !== undefined;
       const fp = from === e.x ? e.point.x : e.point.y, mp = from === e.x ? e.point.y : e.point.x;
-      const pa = gf.points?.[fp - 1], qb = gm.points?.[mp - 1];
+      const pa = exact ? pointAtStep(gf, from === e.x ? e.point.xAt! : e.point.yAt!) : gf.points?.[fp - 1];
+      const qb = exact ? pointAtStep(gm, from === e.x ? e.point.yAt! : e.point.xAt!) : gm.points?.[mp - 1];
       if (!pa || !qb) return undefined;
       const pl = placeOnPoint(placePoint(PF, pa), centreOf(fixed), sub(qb, gm.centre));
       // placeOnPoint puts the moving centre at the origin of its frame: shift by its local centre
@@ -192,6 +228,8 @@ export function solvePlacements(input: PlaceInput): PlaceResult {
     queue.push(p0);
   }
   const used = new Set<PlaceEdge>();
+  /** pieces some other piece was placed from */
+  const parents = new Set<number>();
   const bfs = () => {
     while (queue.length) {
       const id = queue.shift()!;
@@ -218,7 +256,7 @@ export function solvePlacements(input: PlaceInput): PlaceResult {
           geo.set(other, fs[bestF]); face.set(other, bestF);
           pl = bestP;
         }
-        place.set(other, pl); placedBy.set(other, 'join'); used.add(e);
+        place.set(other, pl); placedBy.set(other, 'join'); used.add(e); parents.add(id);
         queue.push(other);
       }
     }
@@ -267,6 +305,31 @@ export function solvePlacements(input: PlaceInput): PlaceResult {
     }
     queue.push(id);
     bfs();
+  }
+  // pieces joined only at picots (exact touch positions) to two or more placed pieces, from which no
+  // other piece was placed (a filler in a gap): set where their picots best meet all their partners'
+  // (least squares over position and rotation) rather than where the first join alone puts them
+  const exactAt = (e: PlaceEdge, id: number): number | undefined => (e.point?.xAt === undefined || e.point.yAt === undefined ? undefined : id === e.x ? e.point.xAt : e.point.yAt);
+  for (const id of placed) {
+    if (placedBy.get(id) !== 'join') continue;
+    const mine = edges.filter((e) => (e.x === id || e.y === id) && e.x !== e.y);
+    if (mine.length < 2 || mine.some((e) => exactAt(e, id) === undefined || !place.has(e.x) || !place.has(e.y))) continue;
+    if (parents.has(id)) continue;
+    const q: Pt[] = [], t: Pt[] = [];
+    for (const e of mine) {
+      const other = e.x === id ? e.y : e.x;
+      const lq = pointAtStep(geo.get(id)!, exactAt(e, id)!), lp = pointAtStep(geo.get(other)!, exactAt(e, other)!);
+      if (!lq || !lp) continue;
+      q.push(lq); t.push(placePoint(place.get(other)!, lp));
+    }
+    if (q.length < 2) continue;
+    const mq = { x: q.reduce((a, p) => a + p.x, 0) / q.length, y: q.reduce((a, p) => a + p.y, 0) / q.length };
+    const mt = { x: t.reduce((a, p) => a + p.x, 0) / t.length, y: t.reduce((a, p) => a + p.y, 0) / t.length };
+    let sc = 0, ss = 0;
+    q.forEach((p, i) => { const a = sub(p, mq), b = sub(t[i], mt); sc += a.x * b.x + a.y * b.y; ss += a.x * b.y - a.y * b.x; });
+    const rot = Math.atan2(ss, sc);
+    const r0 = placePoint({ x: 0, y: 0, rot }, mq);
+    place.set(id, { x: mt.x - r0.x, y: mt.y - r0.y, rot: wrap(rot) });
   }
   // loops: joins not used for placing must agree with the placement
   const loops: PlaceResult['loops'] = [];

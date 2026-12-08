@@ -13,3 +13,4 @@ export * from './rounds';
 export * from './revolve';
 export * from './sections';
 export * from './gauge';
+export * from './loops';

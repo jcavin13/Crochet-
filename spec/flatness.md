@@ -14,13 +14,18 @@ Three rules, chosen per round from the graph alone (`RoundFlatness.shape`):
 | `border` | rounds worked round a piece made in rows (notation.md 3.9) | edge fit per side + corner rule per corner ("Borders") |
 | `rows` | rows, foundation chains | none (`n/a`: no centre) |
 
-**TypeScript only for now.** (The lab ports the corner detector, unguided and guided, for the
-sim's reference layout — `lab/src/crolab/outline.py` — but not the polygon flatness rule.)
-The polygon and border rules are implemented in `app/src/core/flatness`
-(`index.ts`, `corners.ts`, `polygon.ts`) only; the lab's Python mirror (`lab/src/crolab/flatness.py`)
-implements the circle rule (v0.4, and v0.3 with `rule="v0.3"`) and is pinned on the 7 fixtures,
-none of which has corners or rows — so for them every round is `circle` (or `rows`). The lab
-mirror of the polygon and border rules is pending (issues F2).
+**Lab mirror** (`lab/src/crolab/flatness.py`, issues F2/F5). The lab mirrors the circle rule
+(v0.4.3 with the crowded chain ring; `rule="v0.3"`, `"v0.4.1"`, `"v0.4.2"` as in the app) and,
+since 2026-12-12, the **polygon rule** below (detection through `outline.polygon_info` — guided and
+unguided, the per-version corner threshold `corners=`, `detect_stadium_rectangle`, `star_polygon`;
+squaring, base and plain rounds; v0.4.2 side packing). Not mirrored: the **border** rules (rows),
+mid-round ring crowding, the oval side check, and the corner edit in polygon messages (the lab says
+"corners are about 2 stitches over", without "use … in each corner"). Pinned two ways: the 7
+fixtures' `<name>.flatness.json` (circle rounds only), and the parity references
+`spec/fixtures/extra/flatness/*.cro` (crowded rings, squares, hexagons, octagons, a star, a
+rectangle in the round, generated motifs; `.half.flatness.json` at `corners: 'half'`), written by
+`app/src/core/flatness/labparity.test.ts` and asserted by `lab/tests/test_flatness.py`
+(`test_lab_parity_with_typescript`): class, shape, e_min, e_max, e, rho, r and the rule.
 
 **v0.4 in one paragraph.** v0.3 compared every round with a circle of radius "the radius handed on
 plus the round's height". On real blocked doilies that was wrong on 70 of 155 calibration rounds,
@@ -118,8 +123,8 @@ bands, and they are not verdicts. What v0.4 changes is `class`, `eMin`, `eMax`, 
   blocked view's rule that a ring round is crowded round its centre, not folded (physics.md §7.3).
   It means a round of stitches into a chain ring practically never ruffles: no committed piece or
   test has a ring round that truly ruffles, so that side is unverified. `rule: 'v0.4.2'` reads rings
-  as before. The lab mirror (`lab/src/crolab/flatness.py`) has not ported it yet; none of the 7
-  fixtures has a crowded ring, so the golden parity holds.
+  as before. Mirrored in the lab (F5; parity references `fringe_wheel`, `point_rosette`,
+  `crowded_ring`).
 * **R3 — packing and loops.** Stitches worked into a chain space or a ring — or, *v0.4.1*, into one
   of its chains ("dc in each ch of next ch-7 sp") — sit on the chain and can
   be pushed together to `pack_min` of their width (C_min); so can stitches worked one into each
@@ -251,7 +256,7 @@ crocheter can still see it.
 `e_min`, `e_max`, `e` (v0.4), `rho`, `r` (v0.3 radii, unchanged) (6 decimals) from this implementation; the lab's
 `test_flatness_matches_typescript_golden` pins the Python mirror to it.
 
-## Polygons (TypeScript only)
+## Polygons (app and lab)
 
 A flat n-gon of apothem a (inradius) has perimeter **2·n·a·tan(π/n)** — a square 8a against the
 circle's 2πa (+27 %), a hexagon 6.93a (+10 %), an octagon 6.63a (+5.5 %). The circle rule would
@@ -283,7 +288,7 @@ generated motif with `(sc, ch 7, sc)` arch corners (which declares its shape) is
 worked round both sides of a foundation chain with four corner groups in its rounds
 (`detectStadiumRectangle`, sides of unequal length) is judged by the same rule with n = 4.
 
-**v0.4.2** (issue F5; app only, like the rest of the polygon rule):
+**v0.4.2** (issue F5; mirrored in the lab since 2026-12-12):
 
 * *Stars are circles.* An **undeclared** piece that the detector calls an n-gon, but one of whose
   rounds from the first cornered one on joins its n corner groups only by chains dipping to a single
@@ -340,19 +345,34 @@ each round (`guidedPolygon` in `corners.ts`, mirrored by `guided_polygon` in
   re-checked with the real detector).
 * **Start.** `shape-from:` names the polygon's first round; else it is the first round whose n
   corners stand out on their own (without continuity); else round 1.
-* **Acceptance.** The declaration fits when at least a third of the rounds from the start on have
-  their n corners (an alternate-round octagon finds them in about half). Raising it to half (issue
-  M12) is ready in the tests and the reference fixture but not done: the motif designer still makes
-  octagons with corners in fewer than half their polygon rounds (generator 2, random version 4,
-  octagon seeds 6, 45 and 60; random seed 145), which half would judge as circles (the motif
-  tests' predictor agreement and "no octagon judged as a circle" fail). A round without corners
+* **Acceptance** (*v0.4.3, per version — issue M12*). The declaration fits when the n corners are
+  found in at least a **share** of the rounds from the start on: found · d ≥ rounds, with d = 3 (a
+  **third**) or d = 2 (a **half**). The share is a parameter of the check, not of the text
+  (`FlatnessOptions.corners` / `detectPolygon(g, { corners })` / `shapeVerdict(g, { corners })` in
+  `corners.ts` and `index.ts`; `corners=` of `analyse`, `polygon_info`, `detect_polygon` and
+  `guided_polygon` in the lab, `outline.CORNER_SHARES`), carried by whoever made the pattern:
+  * **a third** — the default: hand-written and corpus patterns, every reader that has only the text
+    (editor, chart, sim, projects), and motif generators 1 and 2 (random versions 1–5 and the
+    generator-1/2 presets). An alternate-round octagon finds its corners in about half its rounds,
+    and the old motif seeds below half (random versions 1–2 seed 145; octagon-only v3 seeds 60 and
+    95; v4–v5 seeds 6, 45 and 60: 1–3 of 3–7 rounds) stay polygons;
+  * **a half** — motif generator 3 and later (`MotifSpec.gen` ≥ 3: random version 6 and the
+    generator-3 presets). The designer judges its own text with `corners: 'half'`; generator 3
+    plans for it (`plannerAccepts`) and the version-6 sampler draws again when a plan falls short,
+    so no generator-3 motif changes verdict (2026-12-12: presets in both yarns, seeds 0–99 of
+    random version 6 and octagon-only version 6, identical text and verdicts under either share).
+
+  The share cannot be read from a pattern's text yet: a generator-3 motif pasted into the editor is
+  judged at a third (more lenient, so never a different verdict for a motif that meets a half).
+  Carrying it in the text would need a notation change (a `shape:` qualifier or header), not made.
+  A round without corners
   keeps the corner positions of the round below (chart, sim). A declaration that does not fit is
   warning `W_SHAPE` with what the rounds do instead ("declared square but the rounds repeat 6
   times"), and the piece is judged as if undeclared — unless the unguided rules find the declared
   shape itself: then the declaration is borne out (no warning, `source: declared`; with a
   `shape-from:` naming a round where its corners do not stand out, `W_SHAPE` says so and
   `shapeVerdict(g).fromMismatch` is the round the corners start at). Pieces of a project get the
-  same `W_SHAPE` (notation.md 3.11).
+  same `W_SHAPE` (notation.md 3.11), always at a third (the compiler has only the text).
 * `shape: circle`: no polygon; every round by the circle rule. `shape: rectangle`: four corners,
   not evenly spaced (a rectangle in the round, `detectStadiumRectangle`).
 * `FlatnessReport.rule = {shape, name, source}` says which rule judged the piece and why:
@@ -388,8 +408,7 @@ bound is unchanged, and every other round (and every undeclared piece) reads exa
   from what it actually made (as the blanket studio does); r_{k−1} is the v0.3 radius even when
   the round below is a scalloped edge (R4) — the polygon rule does not read the scalloped
   outline (issue F5: a rule from R4's grown length was tried and not adopted, no evidence
-  separates it from this one; docs/flatness_recalibration.md "F5"). The polygon rules are
-  app-only: the lab mirror implements the circle rule (F2);
+  separates it from this one; docs/flatness_recalibration.md "F5");
 * **base round**: round 1 worked into a chain ring with exactly n chain spaces (a granny square's
   "(3 dc, ch 2) ×4 in ring") is judged against the n-gon from the centre, P = 2·n·ρ_1·tan(π/n);
 * loops: the chain spaces along the sides stand out like the circle rule's arc rise (chord
@@ -508,7 +527,7 @@ round fails that way and the catalogue's examples balance by construction.
 
 ## Known approximations
 
-Polygon and border rounds are judged by the rules above (TypeScript only); ovals worked round a
+Polygon and border rounds are judged by the rules above (borders in TypeScript only); ovals worked round a
 chain by the circle rule plus the side check ("Ovals"); pointed rounds are treated as circles; scallops are modelled by
 R4 (circle arcs, at most half circles); tall stitches are assumed upright; blocking is modelled only
 as the `block_tol` band of R6 (the blocking verdict, spec/blocking, is the real model). Chain slack

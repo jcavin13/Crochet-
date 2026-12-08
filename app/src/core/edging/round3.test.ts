@@ -170,8 +170,8 @@ describe('crosswise shapes, the insertion and corners', () => {
 
 describe('surprise me, version 3', () => {
   it('versions 1 and 2 are unchanged and still drawn by number; 3 stays available (round 4 added version 4)', () => {
-    expect(RANDOM_VERSIONS).toEqual([1, 2, 3, 4]);
-    expect(RANDOM_LATEST).toBe(4);
+    expect(RANDOM_VERSIONS).toEqual([1, 2, 3, 4, 5]);
+    expect(RANDOM_LATEST).toBe(5);
     expect(randomEdging(7, 3).seedVersion).toBe(3);
     expect(randomEdging(7)).toEqual(randomEdging(7, 1));
   });

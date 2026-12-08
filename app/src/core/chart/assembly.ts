@@ -32,7 +32,7 @@ import { heightOf, stitchParam, type ParamSet } from '../params';
 import { piecesOf, pieceView, isJoin, yarnPrev, pieceOfAnchor, type PieceView } from '../project/pieces';
 import { sidesOf, type PieceSides } from '../project/sides';
 import { assemblyPerimeter } from '../project/perimeter';
-import { SEAM_GAP, solvePlacements, type PieceGeo, type PlaceEdge } from '../project/layout';
+import { SEAM_GAP, joinPoint, solvePlacements, type PieceGeo, type PlaceEdge } from '../project/layout';
 import { framePath } from './frames';
 import { layoutChart } from './layout';
 import { solveOrdered } from './solve';
@@ -451,7 +451,7 @@ export function layoutProject(graph: Graph, params: ParamSet, opts: LayoutOption
   for (const P of all) for (const j of P.joins ?? []) {
     edges.push({
       x: j.to, sx: j.toSide, y: j.piece, sy: j.side, method: j.method, gap: gapOf(j.method),
-      ...(j.point !== undefined ? { point: { x: j.toPoint ?? 1, y: j.point } } : {}),
+      ...(j.point !== undefined ? { point: joinPoint(j) } : {}),
       ...(P.role === 'seam' ? { seam: P.id } : {}), join: j,
     });
   }
@@ -459,7 +459,30 @@ export function layoutProject(graph: Graph, params: ParamSet, opts: LayoutOption
   const geoOf = (lp: LocalPiece): PieceGeo => ({ sides: lp.sides.filter((s) => lp.shape !== 'circle'), points: lp.points, centre: centroid(lp.outline), size: outlineSize(lp.outline), polygon: lp.shape === 'polygon' });
   const faces = new Map<number, PieceGeo[]>();
   for (const id of order) faces.set(id, (variants.get(id) ?? [locals.get(id)!]).map(geoOf));
-  const sol = solvePlacements({ order, faces, edges, place: (id) => all[id].place, unitsPerMm: 1 / mmPerUnit });
+  // A circle joined at its touch points (points, picots, loops): `place` turns the project's model of
+  // it (core/project `circleGeo`: point k at 90° − (k − 1)·360°/K on the page, y down), while the
+  // chart draws its last round from where the round starts (point 1 near the top). The placement
+  // is given the turn between the two, so the drawing and `place` agree (without it the whole
+  // assembly came out turned ≈ 173° from its places).
+  const pointJoined = new Set<number>();
+  for (const e of edges) if (e.point) { pointJoined.add(e.x); pointJoined.add(e.y); }
+  const modelTurn = new Map<number, number>();
+  for (const id of order) {
+    const lp = locals.get(id)!;
+    if (lp.shape !== 'circle' || !lp.points?.length || !pointJoined.has(id)) continue;
+    const K = lp.points.length, c = centroid(lp.outline);
+    let sx = 0, sy = 0;
+    lp.points.forEach((p, k) => {
+      const d = ((90 - (k * 360) / K) * Math.PI) / 180 - ang(sub(p, c));
+      sx += Math.cos(d); sy += Math.sin(d);
+    });
+    if (sx || sy) modelTurn.set(id, (Math.atan2(sy, sx) * 180) / Math.PI);
+  }
+  const placeFor = (id: number) => {
+    const p = all[id].place, t = modelTurn.get(id);
+    return p && t !== undefined ? { ...p, rot: p.rot + t } : p;
+  };
+  const sol = solvePlacements({ order, faces, edges, place: placeFor, unitsPerMm: 1 / mmPerUnit });
   for (const [id, k] of sol.face) { const vs = variants.get(id); if (vs) locals.set(id, vs[k]); }
   const place = sol.place;
   const placedBy = sol.placedBy as Map<number, ChartPiece['placedBy']>;

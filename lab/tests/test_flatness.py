@@ -161,3 +161,46 @@ def test_v041_chain_space_made_on_a_point():
     # parity with the app's numbers for this pattern
     assert rs[3]["fit"]["base"] == pytest.approx(41.71992994640874, abs=1e-6)
     assert rs[3]["e"] == pytest.approx(0.05492018237603835, abs=1e-6)
+
+
+# ---- lab parity references (issue F5): spec/fixtures/extra/flatness/<name>.graph.json, judged by the
+# app into <name>.flatness.json (app/src/core/flatness/labparity.test.ts): crowded chain rings (v0.4.3)
+# and the polygon rule (declared / detected, squaring, base and plain rounds, side packing, a star
+# judged as a circle, a stadium rectangle) and the per-version corner threshold (M12, *.half.*)
+PARITY_DIR = G.FIXTURES_DIR / "extra" / "flatness"
+PARITY = sorted(p.name[: -len(".flatness.json")] for p in PARITY_DIR.glob("*.flatness.json"))
+
+
+@pytest.mark.parametrize("ref", PARITY)
+def test_lab_parity_with_typescript(ref):
+    import json
+
+    from crolab.compare import json_diff
+
+    want = json.loads((PARITY_DIR / f"{ref}.flatness.json").read_text(encoding="utf-8"))
+    name = ref[: -len(".half")] if ref.endswith(".half") else ref
+    pattern = G.load(PARITY_DIR / f"{name}.graph.json")
+    fl = analyse(pattern, corners=want.get("corners", "third"))
+    assert fl["rule"] == want["rule"]
+    assert [r["round"] for r in fl["rounds"]] == [r["round"] for r in want["rounds"]]
+    diffs = []
+    for got, w in zip(fl["rounds"], want["rounds"]):
+        have = {"round": got["round"], "class": got["class"], "shape": got["shape"]}
+        for k in ("e_min", "e_max", "e", "rho", "r"):
+            v = round(float(got[k]), 6)
+            have[k] = 0.0 if v == 0 else v
+        diffs += json_diff(have, w, rel=1e-9, abs_=2e-6, path=f"round {got['round']}")
+    assert not diffs, "; ".join(diffs[:8])
+
+
+def test_lab_parity_covers_the_new_rules():
+    """The parity set has a crowded ring, polygons of every kind and the half threshold (else the
+    tests above would pass vacuously)."""
+    assert len(PARITY) >= 15 and "octagon_corners_third.half" in PARITY
+    ring = analyse(G.load(PARITY_DIR / "fringe_wheel.graph.json"))["rounds"][0]
+    old = analyse(G.load(PARITY_DIR / "fringe_wheel.graph.json"), rule="v0.4.2")["rounds"][0]
+    assert ring["class"] == "flat" and ring["e_min"] < old["e_min"] and ring["rho"] == old["rho"]
+    star = analyse(G.load(PARITY_DIR / "lady_star.graph.json"), rule="v0.4.1")
+    assert star["rule"]["shape"] == "polygon"   # v0.4.1 judged the undeclared star as its polygon
+    plain = analyse(G.load(PARITY_DIR / "octagon_plain_round.graph.json"))["rounds"][2]
+    assert plain["polygon"]["plain"] and plain["class"] == "flat"

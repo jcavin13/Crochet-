@@ -9,6 +9,7 @@
  * (written by `python -m crolab.export_network`).
  */
 import type { Graph, Node, Pattern } from '../graph';
+import { isOval, stadiumReference, type Stadium } from './stadium';
 import { analyzeFlatness, closedLoops, knotLength, midRingCovers, midRingStalks, rollHeight } from '../flatness';
 import { roundLayers } from './layers';
 import { borderLists } from '../graph/targets';
@@ -65,6 +66,8 @@ export interface Network {
   c2c?: C2CNet | null;
   /** The reference geometry's courses (N1), single pieces only (used by embedding.ts). */
   course?: CourseGroups;
+  /** (round 12, not version 1) an oval worked round a foundation chain: its stadium reference (E2o, stadium.ts) */
+  stadium?: Stadium;
 }
 
 /** Plain-object view of the springs (for tests and debugging). */
@@ -683,8 +686,35 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
   // layout (outline.ts): wale, shear and wale-bend rest lengths are layout distances; course
   // springs keep the stitch widths, bent by the chord/arc ratio of the reference curve; the
   // foundation span takes the first row's length
-  const outline = buildOutline(g, wEff, w, h, cfg.flatness?.chain_nominal ?? 0.85, cfg.flatness?.tol ?? 0.1);
+  const outline = buildOutline(g, wEff, w, h, cfg.flatness?.chain_nominal ?? 0.85, cfg.flatness?.tol ?? 0.1, v1 ? {} : { evenSides: true, wedges: true, roundFans: true });
   if (outline) applyOutline(outline, g.nodes.map((nd) => nd.round), counting, chspChain, Lc, gi, gj, gL, gt);
+  // E2o (round 12, not for version 1): an oval round a foundation chain takes its wale, shear and
+  // wale-bend rest lengths from its stadium (stadium.ts), its foundation chain the straight sides'
+  // length, and its course bends their chord there (scaled from the stadium path to the stitches' own
+  // length), not from E2's disc
+  const stadium = !v1 && !outline && !c2c && isOval(g) ? stadiumReference(g, cg, w, h, (i) => counting[i]) : null;
+  if (stadium) {
+    const has = (p: number) => p < n && stadium.has[p] === 1;
+    const dist = (a: number, b: number) => hyp(stadium.qx[a] - stadium.qx[b], stadium.qy[a] - stadium.qy[b]);
+    for (let idx = 0; idx < gi.length; idx++) {
+      const a = gi[idx], b = gj[idx], t = gt[idx];
+      if (!has(a) || !has(b)) continue;
+      // (E2's N1 cells drew the chain as a circle of its own length, so a round-1 stitch's wale to its
+      // chain read as long as the disc, and put a side stitch's offset from its anchor as a share of
+      // the round, though a stadium's sides do not grow)
+      if (t === WALE || t === SHEAR || t === BEND_WALE) { if (g.nodes[a].round !== g.nodes[b].round) gL[idx] = dist(a, b); continue; }
+      const lo = Math.min(a, b), hi = Math.max(a, b), r = g.nodes[lo].round, Pk = stadium.per[r];
+      // the foundation chain drawn out to the straight sides' length (straight: its chords are its length)
+      if ((t === COURSE || t === BEND_COURSE) && r === 0 && g.nodes[hi].round === 0) { gL[idx] = Math.max(gL[idx], dist(lo, hi)); continue; }
+      if (t !== BEND_COURSE) continue;
+      if (hi - lo !== 2 || g.nodes[hi].round !== r || !(Pk > 0) || !has(lo + 1)) continue;
+      let path = stadium.S[hi] - stadium.S[lo];
+      path -= Pk * Math.floor(path / Pk + 0.5);
+      path = Math.abs(path);
+      if (path < 1e-9) continue;
+      gL[idx] = (dist(lo, hi) * (Lc(lo, lo + 1) + Lc(lo + 1, hi))) / path;
+    }
+  }
 
   // N5: every spring between two nodes of one spine takes its rest length from the spine's flat
   // reference layout; course bends along the stem and along the return row get course stiffness.
@@ -1014,6 +1044,7 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
     nNodes: n, nParticles, m, I, J, L, k: K, kind, slack, springs,
     particleRound: Int32Array.from(prounds), virtualSpace, spaceParticle, anchors,
     width: w, height: h, graph: g, params, spines, pointedLoops, outline, course: cg, c2c,
+    ...(stadium ? { stadium } : {}),
   };
 }
 

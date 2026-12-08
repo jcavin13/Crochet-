@@ -7,24 +7,31 @@ export const SECTION_COLOR: Record<SectionKind, string> = {
   tube: 'var(--ink-3)', narrowing: 'var(--accent)', closing: 'var(--indigo)', easing: 'var(--indigo)', corner: 'var(--ink)', step: 'var(--ink-3)',
 };
 
-export function ScheduleCard({ result, onHover }: { result: RevolveResult; onHover?: (n: number | null) => void }) {
+export function ScheduleCard({ result, onHover, onPick }: { result: RevolveResult; onHover?: (n: number | null) => void; onPick?: (from: number, to: number) => void }) {
   return (
     <Card className="ami-schedule">
       <h2 className="ui-card__title">What the rounds do</h2>
       <ol className="ami-schedule__list">
         {result.sections.map((s) => (
           <li key={s.from} onPointerEnter={() => onHover?.(s.from)} onPointerLeave={() => onHover?.(null)}>
-            <span className="ami-schedule__rnds">{s.from === s.to ? `Rnd ${s.from}` : `Rnds ${s.from}–${s.to}`}</span>
+            {onPick && s.kind !== 'start'
+              ? <button type="button" className="ami-schedule__rnds ami-schedule__pick" onClick={() => onPick(s.from, s.to)}
+                  title="Pick these rounds for front / back loops">{s.from === s.to ? `Rnd ${s.from}` : `Rnds ${s.from}–${s.to}`}</button>
+              : <span className="ami-schedule__rnds">{s.from === s.to ? `Rnd ${s.from}` : `Rnds ${s.from}–${s.to}`}</span>}
             <span className="ami-schedule__what">
               <b style={{ color: SECTION_COLOR[s.kind] }}>{s.title}</b>
               {s.kind !== 'start' && <span className="muted"> — {s.rule}</span>}
+              {s.loops?.map((l) => <span key={l} className="ami-schedule__loop">{l}</span>)}
             </span>
           </li>
         ))}
       </ol>
       <p className="small muted">
         A cone adds the same number every round (its angle is set by that number); a dome's increases taper off
-        towards its widest round; a tube adds none. These lines are also in the pattern as # notes.
+        towards its widest round; a tube adds none. A round worked in back or front loops only is named here:
+        a fold (corner) is a section of its own, and ridges and texture rounds are listed under their section.
+        {onPick && ' Tap a round number to pick those rounds for front / back loops below.'} These lines are also in
+        the pattern as # notes.
       </p>
     </Card>
   );

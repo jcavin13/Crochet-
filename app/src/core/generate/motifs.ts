@@ -27,12 +27,18 @@ import { ELEMENT3_MOTIFS, ELEMENT3_ORDER } from './vintage/elements3';
 import { BATCH7_MOTIFS, BATCH7_ORDER } from './vintage/batch7';
 import { PINEAPPLE_MOTIFS } from './vintage/pineapple';
 import { BATCH8_MOTIFS } from './vintage/batch8';
+import { CATALOGUE3_MOTIFS, CATALOGUE3_ORDER } from './vintage/catalogue3';
 import { ZONE_MOTIFS } from './mandala/zones';
 
 /** The vintage layers in the order the designer offers them (the 3.13 ones: leaves, layered petals, picot join). */
 export const VINTAGE_ORDER = [...VINTAGE_BASE, 'leaves', 'rose', 'picotjoin', ...ELEMENT_ORDER, ...ELEMENT3_ORDER, ...BATCH7_ORDER] as const;
 /** Vintage rounds of docs/round_catalogue.md not transcribed into the corpus yet (credited to the book, no corpus file). */
 export const CATALOGUE_ORDER = ['pineapple', 'exchange', 'crownpoint'] as const;
+/**
+ * Round catalogue #4, #5, #6, #9 (designers round 3), offered by the layer list and the suggestions; kept
+ * apart from CATALOGUE_ORDER, which the corpus coverage (core/mine) reads, so its numbers stay as they were.
+ */
+export const CATALOGUE3_LAYERS = CATALOGUE3_ORDER;
 
 export { anchorOps, bandOps, spaceSlots, spread } from './motifkit';
 export type { Candidate, Motif, MotifCtx } from './motifkit';
@@ -459,6 +465,8 @@ export const MOTIFS: Record<MotifId, Motif> = {
   // the pineapple panel with a multiplying shell column (round catalogue #1, #2)
   ...PINEAPPLE_MOTIFS,
   ...BATCH8_MOTIFS,
+  // round catalogue #4, #5, #6, #9: lily fans, star lattice, insertion columns, gathered spikes
+  ...CATALOGUE3_MOTIFS,
 };
 /** The zone layers in the order the designers offer them. */
 export const ZONE_ORDER: MotifId[] = ['hub', 'petalring', 'rays', 'wings', 'trellis', 'chequer', 'waveband', 'stations', 'tatring', 'flames'];

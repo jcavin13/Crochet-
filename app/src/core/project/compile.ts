@@ -25,7 +25,7 @@ import { paletteKey } from '../notation/headers';
 import { paramsFor, stitchParam } from '../params';
 import { expandAssembly } from './assembly';
 import { blockedGeometry, type BlockedGeometry } from './geometry';
-import { circleGeo, regularPolygonGeo, SEAM_GAP, solvePlacements, type PieceGeo, type PlaceEdge } from './layout';
+import { circleGeo, joinPoint, regularPolygonGeo, SEAM_GAP, solvePlacements, type PieceGeo, type PlaceEdge } from './layout';
 import { pieceGraph } from './pieces';
 import { analyzeFlatness } from '../flatness';
 import { shapeWarning } from '../flatness/corners';
@@ -219,11 +219,12 @@ export function compileProject(ast: PatternAst, opts: CompileOptions = {}): Comp
    * ways along the shared tangent): of the two points either side of each picot, the pair with the
    * smallest |δ + δ'|.
    */
-  const touchPoints = (SX: PieceSides | undefined, qx: { at: number }, SN: PieceSides | undefined, qn: { at: number }): [number, number] | undefined => {
+  const touchPoints = (SX: PieceSides | undefined, qx: { at: number }, SN: PieceSides | undefined, qn: { at: number }): { points: [number, number]; at: [number, number] } | undefined => {
     if (!SX || !SN || SX.shape !== 'circle' || SN.shape !== 'circle' || !SX.points || !SN.points) return undefined;
+    const turnOf = (S: PieceSides, at: number) => ((at + 0.5) / S.sides[0].entries.length) * S.points!.length; // position in point steps (a picot lies between the target it follows and the next)
     const around = (S: PieceSides, at: number) => {
-      const m = S.sides[0].entries.length, k = S.points!.length;
-      const turn = ((at + 0.5) / m) * k; // position in point steps (a picot lies between the target it follows and the next)
+      const k = S.points!.length;
+      const turn = turnOf(S, at);
       const lo = Math.floor(turn) % k;
       return [lo, (lo + 1) % k].map((p) => ({ p: p + 1, d: turn - Math.floor(turn) - (p === lo ? 0 : 1) }));
     };
@@ -232,7 +233,11 @@ export function compileProject(ast: PatternAst, opts: CompileOptions = {}): Comp
       const d = Math.abs(a.d + b.d);
       if (d < bd - 1e-9) { bd = d; best = [a.p, b.p]; }
     }
-    return best;
+    if (!best) return undefined;
+    // the exact positions (1-based point steps): the whole points above tie whenever the two offsets
+    // are not opposite, so placement uses these (layout.ts, `PlaceEdge.point.xAt / yAt`)
+    const exact = (S: PieceSides, at: number) => { const k = S.points!.length; return (((turnOf(S, at) % k) + k) % k) + 1; };
+    return { points: best, at: [exact(SX, qx.at), exact(SN, qn.at)] };
   };
   const sideOfPiece = (id: number, side: number, span: Span, who: string) => {
     const S = sides(id);
@@ -325,7 +330,7 @@ export function compileProject(ast: PatternAst, opts: CompileOptions = {}): Comp
             const pj: PieceJoin = { piece: id, side: x.side + 1, to, toSide: nb.side + 1, method: 'as you go', at: j.unit === 'picot' ? 'picots' : 'loops', index: j.side, toIndex: j.to.side };
             // circles: placed by the touch points nearest the two picots / loops
             const tps = touchPoints(X!, x, sides(to), nb);
-            if (tps) { pj.point = tps[0]; pj.toPoint = tps[1]; }
+            if (tps) { pj.point = tps.points[0]; pj.toPoint = tps.points[1]; pj.pointAt = round6(tps.at[0]); pj.toPointAt = round6(tps.at[1]); }
             joins.push(pj);
             joinSpan.set(joinKey(pj), j.span);
             continue;
@@ -572,6 +577,9 @@ export function compileProject(ast: PatternAst, opts: CompileOptions = {}): Comp
 
 class Silent extends Error {}
 
+/** A fractional touch position kept to 6 decimals (the compiled graph is JSON). */
+const round6 = (v: number) => Math.round(v * 1e6) / 1e6;
+
 const joinKey = (j: PieceJoin) => `${j.piece}:${j.point ?? j.side}|${j.to}:${j.toPoint ?? j.toSide}`;
 
 /**
@@ -602,7 +610,7 @@ function joinLoops(graph: Graph, params: ReturnType<typeof paramsFor>): { key: s
     if (!faces.has(j.piece) || !faces.has(j.to)) continue;
     const gap = (SEAM_GAP[j.method] ?? 0.7) * wsc;
     edges.push(j.point !== undefined
-      ? { x: j.to, sx: 1, y: j.piece, sy: 1, gap, point: { x: j.toPoint ?? 1, y: j.point }, j }
+      ? { x: j.to, sx: 1, y: j.piece, sy: 1, gap, point: joinPoint(j), j }
       : { x: j.to, sx: j.toSide, y: j.piece, sy: j.side, gap, j });
   }
   if (!edges.length) return [];

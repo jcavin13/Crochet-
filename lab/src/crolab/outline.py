@@ -272,8 +272,12 @@ class Outline:
     lam: np.ndarray = None
 
 
-def build_outline(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Outline | None:
-    out = _build_layout(g, w_eff, w, h, chain_nominal, tol)
+def build_outline(g: Graph, w_eff, w, h, chain_nominal: float, tol: float, opts: dict | None = None) -> Outline | None:
+    """`opts` (TypeScript `OutlineOptions`, round 11): `even_sides` (a mitred strip laid side by side
+    from mitre to mitre), `wedges` (crosswise short-row wedges turn the strip), `round_fans` (a row
+    worked round a side fan in a chain loop goes round it). The app passes all three for every network
+    but the version-1 one; the lab (no version 1) passes all three from `network.build_network`."""
+    out = _build_layout(g, w_eff, w, h, chain_nominal, tol, opts or {})
     if out is not None:
         _tch_columns(g, out, w, h)
     return out
@@ -361,7 +365,8 @@ def _tch_columns(g: Graph, out: Outline, w, h, yarn=None) -> None:
         i = j + 1
 
 
-def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Outline | None:
+def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float, opts: dict | None = None) -> Outline | None:
+    opts = opts or {}
     n, nR = g.n, len(g.rounds)
     out = empty_outline(n, nR)
     chsp = {}
@@ -747,12 +752,26 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
                     setq(i, out.qx[j] + f * (s[i] - s[j]), y0 + hb)
             return top
 
+        # (round 11, `round_fans`) fans the next row goes round (their first stitch), and each such
+        # fan stitch's base point (the loop's centre, shifted with the fan)
+        rounded: set[int] = set()
+        fan_base: dict[int, tuple[float, float]] = {}
+
         def edge_fans(ids, s, f, y0, only_free=False):
             """N8d (TypeScript edgeFans): in the last row of a piece with nothing after it, a fan of
             EDGE_FAN or more stitches in one stitch stands round it as a rounded scallop. N8e (round
             10): the same for a fan in a chain loop (about the loop's chains), and in any row a fan
             nothing is worked into but row ends -- there only the fan's own stitches move, shifted to
             meet the stitch next to it."""
+            def loop_ch(sp):
+                """a loop's chains on the course below; (round 12, `round_fans`) or, when none are, a
+                loop made further down and skipped since: its chains where they were laid"""
+                chs = g.spaces[sp]["chains"]
+                on = [c for c in chs if c in course and out.has[c]]
+                if on or not opts.get("round_fans"):
+                    return on
+                r_ = g.nodes[ids[0]]["round"]
+                return list(chs) if chs and all(out.has[c] and g.nodes[c]["round"] < r_ for c in chs) else []
             runs = []
             prev_st = -1
             for i in ids:
@@ -761,7 +780,7 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
                 an = g.nodes[i]["into"]
                 a = an[0]["node"] if (len(an) == 1 and "node" in an[0] and not an[0].get("part") and an[0]["node"] in course) else -1
                 if (a < 0 and len(an) == 1 and "space" in an[0] and g.spaces[an[0]["space"]]["kind"] == "chsp"
-                        and any(c in course and out.has[c] for c in g.spaces[an[0]["space"]]["chains"])):
+                        and loop_ch(an[0]["space"])):
                     a = n + an[0]["space"]
                 if a >= 0 and runs and runs[-1][0] == a and runs[-1][1][-1] == prev_st:
                     runs[-1][1].append(i)
@@ -769,14 +788,24 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
                     runs.append((a, [i]))
                 prev_st = i
 
-            def free(rids):
+            def free(rn):
+                a0, rids = rn
                 in_run = set(rids)
+                # (round 11, `round_fans`) or worked round only by the next row, a stitch in each (a
+                # crosswise two-row fan), when the fan is in a chain loop: that row goes round it too
+                r_next = g.nodes[rids[0]]["round"] + 1
+                in_loop = a0 >= n
                 for j in range(rids[-1] + 1, n):
                     for a_ in g.nodes[j]["into"]:
-                        if "node" in a_ and a_["node"] in in_run and a_.get("part") != "side":
-                            return False
+                        if "node" not in a_ or a_["node"] not in in_run or a_.get("part") == "side":
+                            continue
+                        if (opts.get("round_fans") and in_loop and g.nodes[j]["round"] == r_next and r_next < nR
+                                and g.rounds[r_next]["kind"] == "row" and _counts(g, j) and len(g.nodes[j]["into"]) == 1):
+                            rounded.add(rids[0])
+                            continue
+                        return False
                 return True
-            fans = [rn for rn in runs if rn[0] >= 0 and len(rn[1]) >= EDGE_FAN and (not only_free or free(rn[1]))]
+            fans = [rn for rn in runs if rn[0] >= 0 and len(rn[1]) >= EDGE_FAN and (not only_free or free(rn))]
             if not fans:
                 return -math.inf
             top = -math.inf
@@ -784,7 +813,7 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
 
             def base_of(a):
                 if a >= n:
-                    ch = [c for c in g.spaces[a - n]["chains"] if c in course and out.has[c]]
+                    ch = loop_ch(a - n)
                     return float(np.mean([out.qx[c] for c in ch])), float(np.mean([out.qy[c] for c in ch]))
                 return out.qx[a], out.qy[a]
             for a, rids in fans:
@@ -817,6 +846,10 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
                     ty = out.qy[nb] - out.qy[e]
                     for i in rids:
                         setq(i, out.qx[i] + tx, out.qy[i] + ty)
+                    if rids[0] in rounded:
+                        byr = base_of(a)[1]
+                        for i in rids:
+                            fan_base[i] = (bxr + tx, byr + ty)
                 for a, rids in fans:
                     for k in range(len(rids) - 1):
                         p, q = rids[k], rids[k + 1]
@@ -847,10 +880,88 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
                     setq(i, out.qx[j] + f * (s[i] - s[j]), y)
             return top
 
+        def round_fan_row(ids):
+            """Round 11 (`round_fans`, TypeScript roundFanRow): a row worked round a fan, a stitch in
+            each fan stitch: each stands its height out from its stitch, away from the fan's base; the
+            chains between them on that arc, midway; a node just before the first or after the last
+            midway between its neighbours."""
+            done = []
+            for i in ids:
+                an = g.nodes[i]["into"]
+                if not _counts(g, i) or len(an) != 1 or "node" not in an[0] or an[0].get("part"):
+                    continue
+                a = an[0]["node"]
+                b = fan_base.get(a)
+                if b is None or not out.has[a]:
+                    continue
+                vx, vy = out.qx[a] - b[0], out.qy[a] - b[1]
+                L = math.hypot(vx, vy)
+                if not L > 0:
+                    continue
+                setq(i, out.qx[a] + float(h[i]) * vx / L, out.qy[a] + float(h[i]) * vy / L)
+                out.region[i] = 1
+                done.append(i)
+            if not done:
+                return
+            bs = [fan_base[g.nodes[i]["into"][0]["node"]] for i in done]
+            bx, by = float(np.mean([p_[0] for p_ in bs])), float(np.mean([p_[1] for p_ in bs]))
+            lo, hi = done[0], done[-1]
+            dset = set(done)
+            for i in ids:
+                if i in dset or i < lo - 1 or i > hi + 1 or _counts(g, i):
+                    continue
+                p, q = -1, -1
+                for j in range(i - 1, -1, -1):
+                    if out.has[j] and (j in dset or g.nodes[j]["round"] == g.nodes[i]["round"]):
+                        p = j
+                        break
+                for j in range(i + 1, n):
+                    if out.has[j] and j in dset:
+                        q = j
+                        break
+                if p < 0 or q < 0:
+                    if p < 0 and q < 0:
+                        continue
+                    # past the arc's end (the ch 1 after its last stitch): on round the arc by half the
+                    # step between its last two stitches (lying on that stitch would give a spring no
+                    # length, whose infinite stiffness poisons the blocked solve)
+                    k_ = p if p >= 0 else q
+                    dk = done.index(k_) if k_ in dset else -1
+                    k2 = -1
+                    if dk >= 0:
+                        e_ = dk - 1 if p >= 0 else dk + 1
+                        k2 = done[e_] if 0 <= e_ < len(done) else -1
+                    vx, vy = out.qx[k_] - bx, out.qy[k_] - by
+                    ux, uy = (out.qx[k2] - bx, out.qy[k2] - by) if k2 >= 0 else (0.0, 0.0)
+                    lv, lu = math.hypot(vx, vy), math.hypot(ux, uy)
+                    mx_, my_ = (ux / lu + vx / lv, uy / lu + vy / lv) if lv > 0 and lu > 0 else (0.0, 0.0)
+                    lm = math.hypot(mx_, my_)
+                    if k2 < 0 or not (lv > 0 and lu > 0 and lm > 0):
+                        setq(i, out.qx[k_], out.qy[k_])
+                        continue
+                    # the half turn from u to v (the bisector m against u), applied to v
+                    rc = (mx_ * ux + my_ * uy) / (lm * lu)
+                    rs = (ux * my_ - uy * mx_) / (lm * lu)
+                    setq(i, bx + rc * vx - rs * vy, by + rs * vx + rc * vy)
+                    continue
+                mx, my = 0.5 * (out.qx[p] + out.qx[q]), 0.5 * (out.qy[p] + out.qy[q])
+                R = 0.5 * (math.hypot(out.qx[p] - bx, out.qy[p] - by) + math.hypot(out.qx[q] - bx, out.qy[q] - by))
+                Lm = math.hypot(mx - bx, my - by)
+                if p in dset and Lm > 0:
+                    setq(i, bx + (mx - bx) * R / Lm, by + (my - by) * R / Lm)
+                else:
+                    setq(i, mx, my)
+                out.region[i] = 1
+
         held: list[int] = []
         stepped = False
+        # (round 11, `wedges`) short-row wedges turn the strip (TypeScript findWedges / turnWedges)
+        wedges = find_wedges(g, r1, last, row_ids) if opts.get("wedges") else []
+        y_start: dict[int, float] = {}
+        heading_rows: list[int] = []
         for r in range(r1, last + 1):
             ids = row_ids(r)
+            y_start[r] = ybase
             # (notation 3.15) a row worked only into row ends runs down one side of the rows before it
             side_st = [i for i in ids if _counts(g, i)]
             if r > r1 and side_st and all(g.nodes[i]["into"] and all("node" in a and a.get("part") == "side" and out.has[a["node"]]
@@ -877,6 +988,7 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
                     setq(i, edge + sg * 0.5 * float(h[j]), out.qy[j] + (1 if (i < j) == down else -1) * 0.5 * out.c[i])
                 out.round_kind[r] = "row"
                 course = set(ids)
+                heading_rows.append(r)
                 continue
             gaps = standing_gaps(ids, r) if r > r1 else gaps1
             s = {}
@@ -932,7 +1044,7 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
                     out.region[i] = 1
                 # (notation 3.15) once a short row has held stitches back, each stitch stands on its own
                 # stitch below; nodes on nothing at the height of the nearest that does
-                if stepped:
+                if stepped and not wedges:
                     y_of = {}
                     for i in ids:
                         if not out.c[i] > 0 or not _counts(g, i):
@@ -969,6 +1081,8 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
                         out.region[v] = 1
                         top = max(top, y)
                 ybase = max(ybase, top)
+            if fan_base:
+                round_fan_row(ids)
             mid_rings(ids, f)
             out.round_kind[r] = "row"
             was = course
@@ -985,7 +1099,9 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
             course |= set(held)
         for i in span:
             out.region[i] = 1
-        _mitre_rows(g, out, r1, last, row_ids)
+        if wedges:
+            _turn_wedges(g, out, wedges, y_start, ybase, heading_rows, h, row_ids)
+        _mitre_rows(g, out, r1, last, row_ids, opts, h)
         xL, xR = math.inf, -math.inf
         for i in range(n):
             if out.has[i]:
@@ -1370,16 +1486,112 @@ def _declared_shape(g: Graph):
     return (g.pattern.get("graph") or {}).get("shape")
 
 
-def detect_polygon(g: Graph):
+def detect_polygon(g: Graph, corners: str = "third"):
     """(n, from, groups) of a polygon worked from the centre, or None (corners.ts `detectPolygon`).
-    With a declared shape (`graph.shape`): guided mode (`guided_polygon`), else the unguided rules."""
+    With a declared shape (`graph.shape`): guided mode (`guided_polygon`), else the unguided rules.
+    `corners`: the declared-shape threshold (CORNER_SHARES)."""
+    info = polygon_info(g, corners)
+    return None if info is None else (info["n"], info["from"], info["groups"])
+
+
+def polygon_info(g: Graph, corners: str = "third"):
+    """corners.ts `detectPolygon` with the whole PolygonInfo: {n, from, groups, declared, plain}, or None."""
     decl = _declared_shape(g)
     if decl is not None:
         if decl["n"] < 3 or decl.get("rect") or detect_stadium(g):
             return None
-        res = guided_polygon(g, decl["n"], frm=decl.get("from"))
-        return res["info"] if res["info"] is not None else detect_polygon_unguided(g)
-    return detect_polygon_unguided(g)
+        res = guided_polygon(g, decl["n"], frm=decl.get("from"), corners=corners)
+        if res["info"] is not None:
+            n, frm, groups = res["info"]
+            return {"n": n, "from": frm, "groups": groups, "declared": True, "plain": res["plain"]}
+    u = detect_polygon_unguided(g)
+    return None if u is None else {"n": u[0], "from": u[1], "groups": u[2], "declared": False, "plain": []}
+
+
+def detect_stadium_rectangle(g: Graph, corners: str = "third"):
+    """corners.ts `detectStadiumRectangle`: a rectangle worked in the round both sides of a foundation
+    chain, as polygon_info's dict with stadium True (declared: guided with four uneven corners), or None."""
+    decl = _declared_shape(g)
+    if decl is not None:
+        if decl["n"] == 0 or not (decl.get("rect") or (decl["n"] == 4 and detect_stadium(g))):
+            return None
+        res = guided_polygon(g, 4, frm=decl.get("from"), even=False, corners=corners)
+        if res["info"] is not None:
+            n, frm, groups = res["info"]
+            return {"n": n, "from": frm, "groups": groups, "declared": True, "plain": res["plain"],
+                    "stadium": detect_stadium(g)}
+    return _detect_stadium_rectangle_unguided(g)
+
+
+def _detect_stadium_rectangle_unguided(g: Graph):
+    if not detect_stadium(g):
+        return None
+    rounds = g.rounds
+
+    def four(k):
+        R = rounds[k] if 0 <= k < len(rounds) else None
+        if k < 1 or R is None or R["first"] < 0 or R["kind"] != "round":
+            return None
+        cg = corner_groups(g, k)
+        if len(cg) != 4:
+            return None
+        total = sum(1 for i in range(R["first"], R["last"] + 1)
+                    if _node_counts(g.nodes[i]) and g.nodes[i]["type"] not in ("slst", "ch"))
+        return cg if total - len({i for ids in cg for i in ids}) >= 4 else None
+    per = [four(k) for k in range(len(rounds))]
+    last = len(rounds) - 1
+    if not per[last]:
+        return None
+    ks = [k for k, c in enumerate(per) if c]
+    if len(ks) < 2 or len(ks) < 0.6 * (last - ks[0] + 1):
+        return None
+    return {"n": 4, "from": ks[0], "groups": {k: per[k] for k in ks}, "declared": False, "plain": [], "stadium": True}
+
+
+def star_polygon(g: Graph, info: dict) -> bool:
+    """corners.ts `starPolygon` (v0.4.2, F5): an undeclared detected polygon one of whose rounds from its
+    first cornered one on is pointed (n corner groups joined only by chains dipping to one slip stitch
+    into an earlier round) is a star: the flatness check judges it by the circle rule."""
+    if info.get("declared") or info.get("stadium"):
+        return False
+    return any(_pointed_round(g, k, info["n"]) for k in range(info["from"], len(g.rounds)))
+
+
+def _pointed_round(g: Graph, k: int, n: int) -> bool:
+    R = g.rounds[k] if 0 <= k < len(g.rounds) else None
+    if R is None or R["first"] < 0 or R["kind"] != "round":
+        return False
+    cg = corner_groups(g, k)
+    if len(cg) != n:
+        return False
+    ids = list(range(R["first"], R["last"] + 1))
+    pos = {i: q for q, i in enumerate(ids)}
+    spans = sorted((pos[gr[0]], pos[gr[-1]]) for gr in cg)
+    for j in range(len(spans)):
+        frm = spans[j][1] + 1
+        to = spans[j + 1][0] if j + 1 < len(spans) else spans[0][0] + len(ids)
+        chains = valleys = 0
+        for q in range(frm, to):
+            m = g.nodes[ids[q % len(ids)]]
+            if m["type"] == "ch":
+                chains += 1
+                continue
+            a = m["into"][0] if m["into"] else None
+            if a is None:
+                earlier = False
+            elif "space" in a:
+                earlier = g.spaces[a["space"]]["round"] < k
+            else:
+                earlier = g.nodes[a["node"]]["round"] < k
+            if m["type"] == "slst" and earlier and len(m["into"]) == 1:
+                valleys += 1
+                continue
+            if m["type"] == "slst" and not earlier:
+                continue
+            return False
+        if valleys != 1 or chains < 2:
+            return False
+    return True
 
 
 # a chain space this long inside a corner group, or under it, makes the group a loop (a rosette's
@@ -1589,14 +1801,23 @@ def _carry_keys(g: Graph, k: int, prev: set) -> set:
     return out
 
 
-def guided_accepts(found: int, span: int) -> bool:
-    return found >= 1 and 3 * found >= span
+#: The share of the polygon rounds that must have their n corners for a declaration to fit, as the
+#: denominator d of found * d >= span (corners.ts `CORNER_SHARES`, spec/flatness.md "Acceptance",
+#: issue M12): "third" for hand-written patterns and motif generators 1-2, "half" for motif
+#: generator 3 (random version 6) and later. Carried by the caller (the generator version).
+CORNER_SHARES = {"third": 3, "half": 2}
 
 
-def guided_polygon(g: Graph, n: int, frm=None, even=True) -> dict:
-    """{info: (n, from, groups) | None, found, missing}: corners.ts `guidedPolygon` (problem text omitted)."""
+def guided_accepts(found: int, span: int, corners: str = "third") -> bool:
+    return found >= 1 and CORNER_SHARES[corners] * found >= span
+
+
+def guided_polygon(g: Graph, n: int, frm=None, even=True, corners: str = "third") -> dict:
+    """{info: (n, from, groups) | None, found, missing, plain}: corners.ts `guidedPolygon` (problem text
+    omitted). `plain`: rounds whose corners do not stand out by increase mass (no heavier than the
+    side places) — plain rounds of an alternate-round scheme (PolygonInfo.plain)."""
     rounds = g.rounds
-    none = {"info": None, "found": [], "missing": []}
+    none = {"info": None, "found": [], "missing": [], "plain": []}
     if len(rounds) < 2 or any(r["kind"] == "row" for r in rounds):
         return none
 
@@ -1613,7 +1834,7 @@ def guided_polygon(g: Graph, n: int, frm=None, even=True) -> dict:
     if start < 0:
         return none
     groups: dict = {}
-    found, missing = [], []
+    found, missing, plain = [], [], []
     corner = None
     for k in range(start, len(rounds)):
         if not is_round(k):
@@ -1623,13 +1844,17 @@ def guided_polygon(g: Graph, n: int, frm=None, even=True) -> dict:
         if gs:
             groups[k] = [p["ids"] for p in gs]
             found.append(k)
+            in_g = {p["key"] for p in gs}
+            side_max = max([0] + [p["mass"] for p in guided_places(g, k, None)[0] if p["key"] not in in_g])
+            if min(p["mass"] for p in gs) <= side_max:
+                plain.append(k)
             corner = _corner_keys_of(g, k, gs)
         else:
             missing.append(k)
             corner = _carry_keys(g, k, corner) if corner is not None else None
-    if not guided_accepts(len(found), len(found) + len(missing)):
-        return {"info": None, "found": found, "missing": missing}
-    return {"info": (n, start, groups), "found": found, "missing": missing}
+    if not guided_accepts(len(found), len(found) + len(missing), corners):
+        return {"info": None, "found": found, "missing": missing, "plain": []}
+    return {"info": (n, start, groups), "found": found, "missing": missing, "plain": plain}
 
 
 def even_heights(g: Graph, r: int, h) -> bool:
@@ -1953,7 +2178,7 @@ def _half_layout(g: Graph, out: Outline, h) -> bool:
     return out.round_kind[1] == "half"
 
 
-def _mitre_rows(g: Graph, out, r1: int, last: int, row_ids) -> None:
+def _mitre_rows(g: Graph, out, r1: int, last: int, row_ids, opts: dict | None = None, h=None) -> None:
     """Round 9 (TypeScript `mitreRows`): a strip whose later rows each make the same K >= 1 stacked corner
     groups `(a sts, ch 1, a sts)` is laid as the rectangle it makes -- turning 90 degrees clockwise at
     each corner, the foundation the inner edge, each corner group on the mitre."""
@@ -1986,11 +2211,14 @@ def _mitre_rows(g: Graph, out, r1: int, last: int, row_ids) -> None:
     if top < 0:
         return
     cols = []
+    corner_ch: set[int] = set()
+    apex_nodes: list[int] = []
     for sp0 in sorted(groups_of(top), key=lambda sp: out.qx[sp["chains"][0]]):
         col: dict[int, float] = {}
         sp = sp0
         while sp is not None:
             col[sp["round"]] = float(np.mean([out.qx[c] for c in sp["chains"]]))
+            corner_ch.add(sp["chains"][0])
             into = g.nodes[sp["chains"][0] - 1]["into"]
             if not into:
                 return
@@ -2004,6 +2232,7 @@ def _mitre_rows(g: Graph, out, r1: int, last: int, row_ids) -> None:
                 if not out.has[a0["node"]]:
                     return
                 col[g.nodes[a0["node"]]["round"]] = float(out.qx[a0["node"]])
+                apex_nodes.append(a0["node"])
                 sp = None
         cols.append(col)
     K = len(cols)
@@ -2041,6 +2270,19 @@ def _mitre_rows(g: Graph, out, r1: int, last: int, row_ids) -> None:
             if q in X:
                 return X[q]
         return ap
+    if (opts or {}).get("even_sides"):
+        # (round 12) Row 1 carries the corner increase (generator 2): each apex stitch is one of three
+        # or more worked into one foundation node, so the apex is the foundation's corner
+        def fan(i):
+            an = g.nodes[i]["into"]
+            if not an or "node" not in an[0]:
+                return 0
+            a = an[0]["node"]
+            return len([j for j in row_ids(r1) if _counts(g, j)
+                        and any("node" in b and b["node"] == a and not b.get("part") for b in g.nodes[j]["into"])])
+        from_foundation = len(apex_nodes) == K and all(fan(i) >= 3 for i in apex_nodes)
+        _even_mitre(g, out, r1, last, row_ids, h, K, t, nrm, ap, X, xs_of, y0, corner_ch, from_foundation)
+        return
     for i in range(n):
         if not out.has[i] or g.nodes[i]["round"] > last:
             continue
@@ -2055,3 +2297,217 @@ def _mitre_rows(g: Graph, out, r1: int, last: int, row_ids) -> None:
         u = x - xs[j]
         out.qx[i] = C[j][0] + d * (n0[0] + n1[0]) + u * tj[0]
         out.qy[i] = C[j][1] + d * (n0[1] + n1[1]) + u * tj[1]
+
+
+def _sgn1(x: float) -> float:
+    """Math.sign(x) || 1"""
+    return 1.0 if x > 0 else -1.0 if x < 0 else 1.0
+
+
+def _even_mitre(g: Graph, out, r1: int, last: int, row_ids, h, K: int, t, nrm, ap, X, xs_of, y0: float, corners: set,
+                from_foundation: bool = False) -> None:
+    """Round 11 (`even_sides`, TypeScript evenMitre): the mitred strip laid side by side from mitre to
+    mitre. The corner apex is Row 1's centre line; each row's run between two corner columns spans the
+    inner side's length plus 2*d_c (d_c its middle's height above that line), its tops h/2 clear of
+    each mitre and leaving the corner chain's width; with three corners the end runs reach the fourth
+    corner's mitre likewise. The foundation lies below the apex line, eased into the inner mitres."""
+    n = len(g.nodes)
+    h_row: dict[int, float] = {}
+    top: dict[int, float] = {}
+    for r in range(0, last + 1):
+        st = [i for i in row_ids(r) if _counts(g, i) and out.has[i]]
+        if not st:
+            continue
+        h_row[r] = float(np.mean([float(h[i]) for i in st])) if h is not None else 0.0
+        top[r] = float(np.mean([float(out.qy[i]) for i in st]))
+    ya = y0 if from_foundation else top.get(r1, y0) - 0.5 * h_row.get(r1, 0.0)
+    C = [(ap[0], ya)]
+    for j in range(1, K):
+        C.append((C[j - 1][0] + t[j][0] * (ap[j] - ap[j - 1]), C[j - 1][1] + t[j][1] * (ap[j] - ap[j - 1])))
+    lo: dict[int, float] = {}
+    hi: dict[int, float] = {}
+    for i in range(n):
+        if not out.has[i] or g.nodes[i]["round"] > last:
+            continue
+        r, c = g.nodes[i]["round"], 0.5 * float(out.c[i])
+        lo[r] = min(lo.get(r, math.inf), float(out.qx[i]) - c)
+        hi[r] = max(hi.get(r, -math.inf), float(out.qx[i]) + c)
+    lo0, hi0 = lo.get(0, ap[0]), hi.get(0, ap[K - 1])
+    cw: dict[int, float] = {}
+    for sp in g.spaces:
+        if (sp["kind"] == "chsp" and sp["round"] in X and sp["round"] > r1 and all(out.has[c] for c in sp["chains"])
+                and sp["chains"][0] in corners):
+            cw[sp["round"]] = float(sum(float(out.c[c]) for c in sp["chains"]))
+    ends = K == 3
+    for i in range(n):
+        if not out.has[i] or g.nodes[i]["round"] > last:
+            continue
+        r = g.nodes[i]["round"]
+        xs = xs_of(max(r1, r))
+        x, d = float(out.qx[i]), float(out.qy[i]) - ya
+        k = 0
+        while k < K and xs[k] < x:
+            k += 1
+        j = max(0, k - 1)
+        tj = t[k]
+        n0, n1 = nrm(j), nrm(j + 1)
+        u = x - xs[j]
+        # (with the apex on the foundation, the foundation chain lies on that line: laid as below it)
+        if d < 0 or (from_foundation and d <= 1e-9):
+            if 1 <= k < K and xs[k] - xs[j] > 1e-9:
+                u *= max(0.5, (ap[k] - ap[j] + 2 * d) / (xs[k] - xs[j]))
+            elif ends and k == 0 and xs[0] - lo.get(r, x) > 1e-9:
+                u *= max(0.5, (ap[0] - lo0 + 2 * d) / (ap[0] - lo0))
+            elif ends and k == K and hi.get(r, x) - xs[K - 1] > 1e-9:
+                u *= max(0.5, (hi0 - ap[K - 1] + 2 * d) / (hi0 - ap[K - 1]))
+        else:
+            hm = h_row.get(r, 0.0)
+            dc = max(0.0, (top[r] - ya if r in top else d) - 0.5 * hm)
+            if 1 <= k < K and xs[k] - xs[j] > 1e-9:
+                Lc, wc = ap[k] - ap[j] + 2 * dc, cw.get(r, 0.0)
+                u = 0.0 if abs(u) < 1e-9 else (Lc + hm if abs(x - xs[k]) < 1e-9 else 0.5 * (hm + wc) + u * (Lc - wc) / (xs[k] - xs[j]))
+            elif ends and k == 0 and xs[0] - lo.get(r, x) > 1e-9:
+                wc = 0.5 * cw.get(r, 0.0)
+                u = 0.0 if abs(u) < 1e-9 else -0.5 * (hm + wc) + u * (ap[0] - lo0 + 2 * dc - wc) / (xs[0] - lo[r])
+            elif ends and k == K and hi.get(r, x) - xs[K - 1] > 1e-9:
+                wc = 0.5 * cw.get(r, 0.0)
+                u = 0.0 if abs(u) < 1e-9 else 0.5 * (hm + wc) + u * (hi0 - ap[K - 1] + 2 * dc - wc) / (hi[r] - xs[K - 1])
+        out.qx[i] = C[j][0] + d * (n0[0] + n1[0]) + u * tj[0]
+        out.qy[i] = C[j][1] + d * (n0[1] + n1[1]) + u * tj[1]
+
+
+def find_wedges(g: Graph, r1: int, last: int, row_ids) -> list[dict]:
+    """Round 11 (`wedges`, TypeScript findWedges): the short-row wedges of a row piece (notation 3.15):
+    a counting stitch of row q that no row works until row p >= q + 2, the rows between all short and
+    as wide (band stitches not in a chain loop): rows q + 1 .. p - 1 are a wedge {a, p, held}.
+    Overlapping (nested) short rows are none."""
+    n = len(g.nodes)
+    first = [-1] * n
+    for j in range(n):
+        r = g.nodes[j]["round"]
+        for a in g.nodes[j]["into"]:
+            if "node" not in a or a.get("part"):
+                continue
+            if first[a["node"]] < 0 or r < first[a["node"]]:
+                first[a["node"]] = r
+
+    def band(r):
+        return len([i for i in row_ids(r) if _counts(g, i) and not any("space" in a for a in g.nodes[i]["into"])])
+    out_: list[dict] = []
+    q = r1
+    while q + 2 <= last:
+        by: dict[int, list[int]] = {}
+        for c in row_ids(q):
+            if not _counts(g, c):
+                continue
+            p = first[c]
+            if p < q + 2 or p > last:
+                continue
+            ok = all(g.rounds[r]["kind"] == "row" and g.rounds[r].get("short") for r in range(q + 1, p))
+            if ok and any(band(r) != band(q + 1) for r in range(q + 2, p)):
+                ok = False
+            if ok:
+                by.setdefault(p, []).append(c)
+        for p, held in by.items():
+            out_.append({"a": q + 1, "p": p, "held": held})
+        q += 1
+    return [w for w in out_ if not any(v is not w and v["a"] < w["p"] and w["a"] < v["p"] for v in out_)]
+
+
+def _turn_wedges(g: Graph, out, wedges: list, y_start: dict, y_end: float, heading_rows: list, h, row_ids) -> None:
+    """Round 11 (TypeScript turnWedges): a strip with short-row wedges is turned at each about its pivot
+    (the boundary of the held and worked stitches of the row under the wedge) by theta = H/rho, each
+    wedge row by its share, every later row by theta, last wedge first; a heading row (into row ends)
+    first laid stitch by stitch beside the row end it is worked into, turning with that row."""
+    n = len(g.nodes)
+
+    def ys(r):
+        return y_start.get(r, y_end)
+    er = [g.nodes[i]["round"] for i in range(n)]
+    for hr in heading_rows:
+        ids = row_ids(hr)
+        st = [i for i in ids if _counts(g, i) and out.has[i] and g.nodes[i]["into"] and "node" in g.nodes[i]["into"][0]]
+        if not st:
+            continue
+        sts = set(st)
+        off = {}
+        for i in ids:
+            if not out.has[i] or i in sts:
+                continue
+            j = st[0]
+            for k in st:
+                if abs(k - i) < abs(j - i):
+                    j = k
+            off[i] = (j, out.qx[i] - out.qx[j], out.qy[i] - out.qy[j])
+
+        def anc(i):
+            return g.nodes[i]["into"][0]["node"]
+        down = out.qy[anc(st[0])] >= out.qy[anc(st[-1])]
+        groups: dict[int, list[int]] = {}
+        for i in st:
+            groups.setdefault(anc(i), []).append(i)
+        for a, grp in groups.items():
+            ha = float(h[a]) if h[a] > 0 else float(np.mean([float(h[i]) for i in grp]))
+            for k, i in enumerate(grp):
+                sg = _sgn1(out.qx[i] - out.qx[a])
+                f = (k + 0.5) / len(grp)
+                out.qx[i] = out.qx[a] + sg * (0.5 * out.c[a] + float(h[i]))
+                out.qy[i] = out.qy[a] - ha + ((1 - f) if down else f) * ha
+                er[i] = g.nodes[a]["round"]
+        for i, (j, dx, dy) in off.items():
+            out.qx[i] = out.qx[j] + dx
+            out.qy[i] = out.qy[j] + dy
+            er[i] = er[j]
+    plan = []
+    for w in wedges:
+        q = w["a"] - 1
+        Y0 = ys(w["a"])
+        dY = ys(w["p"]) - Y0
+        A: list[int] = []
+        for i in row_ids(w["a"]):
+            if _counts(g, i):
+                for a in g.nodes[i]["into"]:
+                    if "node" in a and not a.get("part") and g.nodes[a["node"]]["round"] == q and out.has[a["node"]] and a["node"] not in A:
+                        A.append(a["node"])
+        H = [c for c in w["held"] if out.has[c]]
+        if not A or not H or not dY > 0:
+            plan.append(None)
+            continue
+        sgn = _sgn1(float(np.mean([out.qx[i] for i in A])) - float(np.mean([out.qx[i] for i in H])))
+        if sgn > 0:
+            xh = max(out.qx[i] + 0.5 * out.c[i] for i in H)
+            xa = min(out.qx[i] - 0.5 * out.c[i] for i in A)
+        else:
+            xh = min(out.qx[i] - 0.5 * out.c[i] for i in H)
+            xa = max(out.qx[i] + 0.5 * out.c[i] for i in A)
+        xp = 0.5 * (xh + xa)
+        rho, Hb = 0.0, 0.0
+        for r in range(w["a"], w["p"]):
+            bnd = [i for i in row_ids(r) if _counts(g, i) and out.has[i] and any("node" in a and not a.get("part") for a in g.nodes[i]["into"])]
+            if not bnd:
+                continue
+            Hb += float(np.mean([float(h[i]) for i in bnd]))
+            for i in bnd:
+                rho = max(rho, sgn * (out.qx[i] - xp) + 0.5 * out.c[i])
+        if not rho > 0 or not Hb > 0:
+            plan.append(None)
+            continue
+        plan.append((w, Y0, dY, xp, sgn, Hb / rho))
+    for P in reversed(plan):
+        if P is None:
+            continue
+        w, Y0, dY, xp, sgn, theta = P
+        for i in range(n):
+            if not out.has[i] or er[i] < w["a"]:
+                continue
+            vx = out.qx[i] - xp
+            if er[i] >= w["p"]:
+                ang = sgn * theta
+                vy = out.qy[i] - Y0 - dY
+            else:
+                yr = ys(er[i] + 1)
+                ang = sgn * theta * (yr - Y0) / dY
+                vy = out.qy[i] - yr
+            c, sn = math.cos(ang), math.sin(ang)
+            out.qx[i] = xp + c * vx - sn * vy
+            out.qy[i] = Y0 + sn * vx + c * vy

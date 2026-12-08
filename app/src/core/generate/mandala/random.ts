@@ -16,7 +16,7 @@ import { halveEntries, plansMade, type Plan } from '../generate';
 import { HOPELESS, RESCUE_PLANS, SAMPLE_PLANS, prng } from '../random';
 import type { RoundParams, ShapeTarget } from '../types';
 import { MANDALA_PALETTES, paletteOf, recolourPlan } from './colors';
-import { planMandala } from './generate';
+import { generateMandala, planMandala } from './generate';
 import { composeVintage, composeZones, type Growth } from './grammar';
 import type { MandalaColorPlan, MandalaRound, MandalaSpec } from './types';
 
@@ -41,7 +41,7 @@ export interface MandalaConstraints {
    * alternating, one count change by ×2 or ×1.5, an edge; one colour with an accent unless a colour
    * plan is given.
    */
-  version?: 1 | 2 | 3;
+  version?: 1 | 2 | 3 | 4;
   /** Version 2: false = rotation only (leaning zones allowed); default drawn (mostly mirrored). */
   mirror?: boolean;
   /**
@@ -136,6 +136,7 @@ export interface SampleOptions {
 
 /** A random mandala for `seed` under the constraints (deterministic). */
 export function randomMandala(seed: number, c: MandalaConstraints = {}, opts: SampleOptions = {}): MandalaSpec {
+  if (c.version === 4) return randomMandalaV4(seed, c, opts);
   const params = c.params ?? DEFAULT_PARAMS;
   let best: { spec: MandalaSpec; bad: number; miss: number } | null = null;
   const v2 = c.version === 2, v3 = c.version === 3;
@@ -168,6 +169,54 @@ export function randomMandala(seed: number, c: MandalaConstraints = {}, opts: Sa
   }
   return best!.spec;
 }
+
+/**
+ * Version 4 (docs/issues.md G6, G7): the draws of version 3 on engine 6 (the symmetry declared is the
+ * symmetry the stitches have), judged by the real check of the finished pattern rather than the
+ * plan's prediction: draws in turn until one is flat round by round and keeps its order, the closest
+ * to the size among the flat ones within the plan budget; set-aside draws are searched when none is.
+ */
+function randomMandalaV4(seed: number, c: MandalaConstraints, opts: SampleOptions): MandalaSpec {
+  const params = c.params ?? DEFAULT_PARAMS;
+  const rnd = prng((seed * 2654435761 + 67) >>> 0);
+  const start = plansMade();
+  const want = c.sizeCm ?? 30;
+  const draw = () => sampleV3(rnd, seed, { ...c, version: 3 }, params, 6);
+  if (opts.raw) return draw().spec;
+  const judge = (spec: MandalaSpec) => {
+    const r = generateMandala(spec, params);
+    const bad = r.rounds.filter((x) => x.class !== (x.aim === 'cup' ? 'cup' : x.aim) && x.class !== 'n/a').length + (r.diagnostics.length ? 10 : 0);
+    const order = /^[CD](\d+)/.exec(r.text.match(/^symmetry: (.*)$/m)?.[1] ?? '')?.[1];
+    const lower = order !== undefined && Number(order) % spec.symmetry !== 0 ? 5 : 0;
+    return { spec, bad: bad + lower, miss: Math.abs(r.stats.diameterMm / 10 - want) / want };
+  };
+  let best: { spec: MandalaSpec; bad: number; miss: number } | null = null;
+  const later: { spec: MandalaSpec; q: number }[] = [];
+  for (let attempt = 0; attempt < V4_DRAWS; attempt++) {
+    if (best && best.bad === 0 && (best.miss < 0.12 || plansMade() - start >= SAMPLE_PLANS)) break;
+    if (plansMade() - start >= V4_PLANS) break;
+    const { spec, plan, quick } = draw();
+    if (quick) { later.push({ spec, q: misses(plan) }); continue; }
+    const j = judge(spec);
+    if (!best || j.bad < best.bad || (j.bad === best.bad && j.miss < best.miss - 0.02)) best = j;
+  }
+  if (!best || best.bad > 0) {
+    for (const { spec } of later.sort((a, b) => a.q - b.q)) {
+      if (best && plansMade() - start >= V4_PLANS) break;
+      const j = judge(spec);
+      if (!best || j.bad < best.bad || (j.bad === best.bad && j.miss < best.miss - 0.02)) best = j;
+      if (best.bad === 0) break;
+    }
+  }
+  return best!.spec;
+}
+/** Version 4: the most draws one sample takes. */
+const V4_DRAWS = 10;
+/**
+ * Version 4: the plans one sample may cost while no flat draw is in hand. A mandala's full plan costs
+ * some 50 plans, so RESCUE_PLANS stopped after two draws (seeds 13 and 38 kept an unflat draw).
+ */
+const V4_PLANS = 8 * SAMPLE_PLANS;
 
 const misses = (plan: Plan) => plan.planned.filter((p) => p.pred.cls !== (p.aim === 'cup' ? 'cup' : p.aim)).length;
 
@@ -271,7 +320,7 @@ export const V3_ORDERS = [5, 6, 7, 8, 8, 10, 11, 12, 15];
  * cuts the held-count body where the size less the re-cut tail and the edge is reached, then adds the
  * tail (a solid sc band, the fine net on ×3 – ×6 the count) and the edge.
  */
-function sampleV3(r: R, seed: number, c: MandalaConstraints, params: ParamSet): { spec: MandalaSpec; plan: Plan; quick?: boolean } {
+function sampleV3(r: R, seed: number, c: MandalaConstraints, params: ParamSet, engine: 5 | 6 = 5): { spec: MandalaSpec; plan: Plan; quick?: boolean } {
   const syms = typeof c.symmetry === 'number' ? [c.symmetry] : c.symmetry?.length ? c.symmetry : V3_ORDERS;
   const n = choose(r, syms);
   const mirror = c.mirror ?? r() < 0.75;
@@ -282,10 +331,10 @@ function sampleV3(r: R, seed: number, c: MandalaConstraints, params: ParamSet): 
   const colorPlan: MandalaColorPlan = c.colorPlan ?? { kind: 'single' };
   const accent = colorPlan.kind === 'single' && palette.length > 1;
   const vintage = growth === 'vintage';
-  const z = vintage ? composeVintage(r, { n, mirror, mode: 'mandala', accent }) : { ...composeZones(r, { n, mirror, mode: 'mandala', accent }), tail: [] as MandalaRound[] };
+  const z = vintage ? composeVintage(r, { n, mirror, mode: 'mandala', accent, ...(engine >= 6 ? { catalogue3: true } : {}) }) : { ...composeZones(r, { n, mirror, mode: 'mandala', accent }), tail: [] as MandalaRound[] };
   const base: Omit<MandalaSpec, 'rounds'> = {
     symmetry: n, palette, colorPlan, seed, terms: c.terms ?? 'US', target: c.target ?? { shape: 'flat' },
-    style: { lacy: 0.15, heights: vintage ? ['sc', 'hdc', 'dc'] : ['sc', 'hdc', 'dc', 'tr'] }, mirror, engine: 5,
+    style: { lacy: 0.15, heights: vintage ? ['sc', 'hdc', 'dc'] : ['sc', 'hdc', 'dc', 'tr'] }, mirror, engine,
   };
   const hdc = params.stitches.hdc?.height ?? 8;
   const roughRounds = Math.ceil((want * 10) / 2 / (hdc * 1.1));

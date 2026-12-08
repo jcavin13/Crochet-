@@ -231,6 +231,14 @@ export interface PieceJoin {
   /** circles: the touch point joined (1-based) on `piece` / on `to` */
   point?: number;
   toPoint?: number;
+  /**
+   * picot / loop joins between circles: where the joined picot (loop) lies on each circle, in touch
+   * point steps (1-based, fractional: 3.25 is a quarter of the way from point 3 to point 4); `point`
+   * / `toPoint` are the nearest whole points. The placement solver touches the circles here, so the
+   * picots meet exactly (spec/project.md 4).
+   */
+  pointAt?: number;
+  toPointAt?: number;
   /** through the back loops only (seams) */
   blo?: boolean;
   /** an `easing` join: the two sides offer different numbers of join points (≤ 10 % apart) */

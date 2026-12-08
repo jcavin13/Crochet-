@@ -1,0 +1,6 @@
+# Lab parity (F5, v0.4.3): rounds crowded on a chain ring — 24 sc in a ch-8 ring, 36 dc in a ch-10 ring.
+title: Crowded rings
+license: CC0-1.0
+
+Rnd 1: ch 10, join to form ring, ch 3 (counts as dc), 35 dc in ring, join. (36)
+Rnd 2: ch 3 (counts as dc), dc in same st, dc in next 2 sts, *2 dc in next st, dc in next 2 sts* x11, join. (48)

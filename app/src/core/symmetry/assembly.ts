@@ -22,7 +22,7 @@
 import type { Graph } from '../graph';
 import { piecesOf, pieceGraph, pieceView } from '../project/pieces';
 import { sidesOf } from '../project/sides';
-import { circleGeo, regularPolygonGeo, solvePlacements, type PieceGeo, type PlaceEdge } from '../project/layout';
+import { circleGeo, joinPoint, regularPolygonGeo, solvePlacements, type PieceGeo, type PlaceEdge } from '../project/layout';
 
 type Pt = { x: number; y: number };
 
@@ -93,7 +93,7 @@ export function solvePlaces(graph: Graph): Map<number, PiecePose> {
   const edges: PlaceEdge[] = [];
   for (const P of piecesOf(graph)) for (const j of P.joins ?? []) {
     if (j.point === undefined) edges.push({ x: j.to, sx: j.toSide, y: j.piece, sy: j.side, gap: 0 });
-    else edges.push({ x: j.to, sx: 1, y: j.piece, sy: 1, gap: 0, point: { x: j.toPoint ?? 1, y: j.point } });
+    else edges.push({ x: j.to, sx: 1, y: j.piece, sy: 1, gap: 0, point: joinPoint(j) });
   }
   const sol = solvePlacements({ order: all.map((p) => p.id), faces, edges });
   for (const [id, pl] of sol.place) out.set(id, { x: pl.x, y: pl.y, phi: mod((pl.rot * 180) / Math.PI, 360) });

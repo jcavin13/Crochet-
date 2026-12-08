@@ -26,6 +26,19 @@ import { analyzeFlatness, midRingCovers, midRingStalks, midRingStitches } from '
 import type { RowClass } from './types';
 
 export const SCALLOP_MAX = 0.6;
+
+/**
+ * A roll (bullion) stitch's width along the row, in sc widths: max(1, wraps / ROLL_WRAPS_PER_SC), so
+ * 2 at the default 10 wraps. NOMINAL, not measured: an inference from the proportions of the 1915
+ * roll-stitch border (docs/round_catalogue.md #11). The roll-fan layer sizes its fans with it
+ * (layers.ts) and the row check measures them with it. The blocked view assumes otherwise: the
+ * compiler makes a roll an hdc node (graph/compile.ts), and the network gives it an hdc's width and
+ * only its height grows with the wraps (sim/network.ts, flatness rollHeight) — so it reads a roll-fan
+ * edge as about half as long as this does. Neither side has a measurement; changing this changes the
+ * roll-fan rows of every design that has them.
+ */
+export const ROLL_WRAPS_PER_SC = 5;
+export const rollWidthSc = (wraps = 10): number => Math.max(1, wraps / ROLL_WRAPS_PER_SC);
 export const DEPTH_MAX = 1.5;
 
 export interface RowMeasure {
@@ -58,9 +71,8 @@ export function measureRows(g: Graph, P: ParamSet): RowMeasure[] {
       // a knot stitch lies along the course as long as it is drawn out
       if (n.tag === 'knot') { course += (n.length ?? 6) / w0; continue; }
       if (!counted(n)) continue;
-      // a roll stitch lies on its side: about 2 sc wide at 10 wraps, 3 at 15 (docs/round_catalogue.md
-      // #11, an inference from the 1915 description, not a measurement)
-      course += n.tag === 'roll' ? Math.max(1, (n.wraps ?? 10) / 5) : stitchParam(P, n.countsAs ?? n.type).width / w0;
+      // a roll stitch lies on its side: rollWidthSc (nominal, see above)
+      course += n.tag === 'roll' ? rollWidthSc(n.wraps ?? 10) : stitchParam(P, n.countsAs ?? n.type).width / w0;
       h = Math.max(h, heightOf(P, n));
     }
     for (const s of g.spaces) {

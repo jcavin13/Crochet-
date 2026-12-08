@@ -274,8 +274,15 @@ function entryShare(g: Graph, key: string, sh: Map<number, Share>, P: number): S
 export interface Share { lo: number; hi: number }
 export interface Acc { A: number; B: number; R: number }
 
-export function buildOutline(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h: ArrayLike<number>, chainNominal: number, tol: number): Outline | null {
-  const out = buildLayout(g, wEff, w, h, chainNominal, tol);
+/**
+ * Layout rules newer than `buildNetwork`'s `version: 1` (decision 55): round 11's mitred sides laid
+ * mitre to mitre (`evenSides`), crosswise short-row wedges turned (`wedges`) and a side fan with a
+ * row worked round it laid as two arcs (`roundFans`). Omitted: off.
+ */
+export interface OutlineOptions { evenSides?: boolean; wedges?: boolean; roundFans?: boolean }
+
+export function buildOutline(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h: ArrayLike<number>, chainNominal: number, tol: number, opts: OutlineOptions = {}): Outline | null {
+  const out = buildLayout(g, wEff, w, h, chainNominal, tol, opts);
   if (out) tchColumns(g, out, w, h);
   return out;
 }
@@ -413,7 +420,7 @@ export function loopFrame(ax: number, ay: number, bx: number, by: number, L: num
   };
 }
 
-function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h: ArrayLike<number>, chainNominal: number, tol: number): Outline | null {
+function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h: ArrayLike<number>, chainNominal: number, tol: number, opts: OutlineOptions): Outline | null {
   const n = g.nodes.length, nR = g.rounds.length;
   const out = emptyOutline(n, nR);
   // course contributions: counting nodes w_X, chains of a chain space of their round chain_nominal·w_ch
@@ -583,6 +590,10 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
     // (`firstRoom`); not in a row worked only into spaces (N8b).
     const standing = new Set<number>();
     const extra = new Map<number, number>();
+    // (round 11) fans the next row goes round (`roundFans`): the first stitch of each, and each fan
+    // stitch's base (the centre of its arc)
+    const rounded = new Set<number>();
+    const fanBase = new Map<number, P2>();
     // the first row's stitches: into the same or the next chain of what it is worked on (`(tr, ch 3,
     // tr) in next ch`), its chains between them span nothing; otherwise they are taken to fit
     const firstRoom = (p: number, q: number) => {
@@ -775,22 +786,40 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
     // only the last, a fan nothing is worked into but row ends (`leave rem sts unworked` above it): an
     // edge all the same — there only the fan's own stitches are laid round its base
     const edgeFans = (ids: number[], s: Float64Array, f: number, y0: number, onlyFree = false): number => {
+      // a loop's chains on the course below; (round 12, `roundFans`) or, when none are, a loop made
+      // further down and skipped since (`ch 5`, then `ch 1, sk next ch-5 sp`, then `7 dc in next ch-5 sp
+      // of Row 2`): its chains where they were laid
+      const loopCh = (sp: number): number[] => {
+        const chs = g.spaces[sp].chains;
+        const on = chs.filter((c) => course.has(c) && out.has[c]);
+        if (on.length || !opts.roundFans) return on;
+        return chs.length && chs.every((c) => out.has[c] && g.nodes[c].round < g.nodes[ids[0]].round) ? chs : [];
+      };
       const runs: { a: number; ids: number[] }[] = [];
       let prevSt = -1;
       for (const i of ids) {
         if (!counts(g, i) || !(out.c[i] > 0)) continue;
         const an = g.nodes[i].into;
         let a = an.length === 1 && 'node' in an[0] && !an[0].part && course.has(an[0].node) ? an[0].node : -1;
-        if (a < 0 && an.length === 1 && 'space' in an[0] && g.spaces[an[0].space]?.kind === 'chsp' && g.spaces[an[0].space].chains.some((c) => course.has(c) && out.has[c])) a = n + an[0].space;
+        if (a < 0 && an.length === 1 && 'space' in an[0] && g.spaces[an[0].space]?.kind === 'chsp' && loopCh(an[0].space).length) a = n + an[0].space;
         // (consecutive stitches: chains and picots between them are carried along, laid on the arc)
         const rl = runs[runs.length - 1];
         if (a >= 0 && rl && rl.a === a && rl.ids[rl.ids.length - 1] === prevSt) rl.ids.push(i);
         else runs.push({ a, ids: [i] });
         prevSt = i;
       }
-      const free = (rn: { ids: number[] }) => {
+      const free = (rn: { a: number; ids: number[] }) => {
         const inRun = new Set(rn.ids);
-        for (let j = rn.ids[rn.ids.length - 1] + 1; j < n; j++) for (const a of g.nodes[j].into) if ('node' in a && inRun.has(a.node) && a.part !== 'side') return false;
+        // (round 11, `roundFans`) or worked round only by the next row, a stitch in each (a crosswise
+        // two-row fan: `ch 1, (dc, ch 1) in each st across` round it): that row goes round it too
+        const rNext = g.nodes[rn.ids[0]].round + 1;
+        // (only a fan in a chain loop: a shell in a stitch under a row of sc is a row of the band)
+        const inLoop = rn.a >= n;
+        for (let j = rn.ids[rn.ids.length - 1] + 1; j < n; j++) for (const a of g.nodes[j].into) {
+          if (!('node' in a) || !inRun.has(a.node) || a.part === 'side') continue;
+          if (opts.roundFans && inLoop && g.nodes[j].round === rNext && g.rounds[rNext]?.kind === 'row' && counts(g, j) && g.nodes[j].into.length === 1) { rounded.add(rn.ids[0]); continue; }
+          return false;
+        }
         return true;
       };
       const fans = runs.filter((rn) => rn.a >= 0 && rn.ids.length >= EDGE_FAN && (!onlyFree || free(rn)));
@@ -798,7 +827,7 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
       let top = -Infinity;
       const done = new Set<number>();
       for (const rn of fans) {
-        const ch = rn.a >= n ? g.spaces[rn.a - n].chains.filter((c) => course.has(c) && out.has[c]) : [];
+        const ch = rn.a >= n ? loopCh(rn.a - n) : [];
         const bx = rn.a >= n ? npMean(ch.map((c) => out.qx[c])) : out.qx[rn.a], by = rn.a >= n ? npMean(ch.map((c) => out.qy[c])) : out.qy[rn.a];
         let L = 0, hm = 0;
         for (const i of rn.ids) { L += out.c[i]; hm += h[i]; }
@@ -822,10 +851,14 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
           const nb = k1 + 1 < st.length ? st[k1 + 1] : k0 > 0 ? st[k0 - 1] : -1;
           if (nb < 0) continue;
           const e = nb > rn.ids[0] ? rn.ids[rn.ids.length - 1] : rn.ids[0];
-          const bxr = rn.a >= n ? npMean(g.spaces[rn.a - n].chains.filter((c) => course.has(c) && out.has[c]).map((c) => out.qx[c])) : out.qx[rn.a];
+          const bxr = rn.a >= n ? npMean(loopCh(rn.a - n).map((c) => out.qx[c])) : out.qx[rn.a];
           const dx = Math.sign(out.qx[nb] - bxr) || 1;
           const tx = out.qx[nb] - dx * 0.5 * (out.c[nb] + out.c[e]) - out.qx[e], ty = out.qy[nb] - out.qy[e];
           for (const i of rn.ids) set(i, out.qx[i] + tx, out.qy[i] + ty);
+          if (rounded.has(rn.ids[0])) {
+            const byr = rn.a >= n ? npMean(loopCh(rn.a - n).map((c) => out.qy[c])) : out.qy[rn.a];
+            for (const i of rn.ids) fanBase.set(i, [bxr + tx, byr + ty]);
+          }
         }
         // the chains and picots between a fan's stitches: on the arc between their neighbours
         for (const rn of fans) for (let k = 0; k + 1 < rn.ids.length; k++) {
@@ -846,8 +879,62 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
       }
       return top;
     };
+    // (round 11, `roundFans`) a row worked round a fan, a stitch in each fan stitch: each stands its
+    // height out from the stitch it is worked into, away from the fan's base (a second arc round the
+    // first); the chains between them on that arc, midway; a node before the first or after the last
+    // of them (the chain from the band to the fan) midway between its neighbours
+    const roundFanRow = (ids: number[]) => {
+      const done: number[] = [];
+      for (const i of ids) {
+        const a = g.nodes[i].into[0];
+        if (!counts(g, i) || g.nodes[i].into.length !== 1 || !a || !('node' in a) || a.part) continue;
+        const b = fanBase.get(a.node);
+        if (!b || !out.has[a.node]) continue;
+        const vx = out.qx[a.node] - b[0], vy = out.qy[a.node] - b[1], L = hyp2(vx, vy);
+        if (!(L > 0)) continue;
+        set(i, out.qx[a.node] + (h[i] * vx) / L, out.qy[a.node] + (h[i] * vy) / L); out.region[i] = 1;
+        done.push(i);
+      }
+      if (!done.length) return;
+      const bs = done.map((i) => fanBase.get((g.nodes[i].into[0] as { node: number }).node)!);
+      const bx = npMean(bs.map((p) => p[0])), by = npMean(bs.map((p) => p[1]));
+      const lo = done[0], hi = done[done.length - 1];
+      for (const i of ids) {
+        if (done.includes(i) || i < lo - 1 || i > hi + 1 || counts(g, i)) continue;
+        let p = -1, q = -1;
+        for (let j = i - 1; j >= 0 && p < 0; j--) if (out.has[j] && (done.includes(j) || g.nodes[j].round === g.nodes[i].round)) p = j;
+        for (let j = i + 1; j < n && q < 0; j++) if (out.has[j] && done.includes(j)) q = j;
+        if (p < 0 || q < 0) {
+          if (p < 0 && q < 0) continue;
+          // past the arc's end (the ch 1 after its last stitch): on round the arc by half the step
+          // between its last two stitches (lying on that stitch would give a spring no length, whose
+          // infinite stiffness poisons the blocked solve)
+          const k = p >= 0 ? p : q, dk = done.indexOf(k), k2 = dk < 0 ? -1 : (done[p >= 0 ? dk - 1 : dk + 1] ?? -1);
+          if (k2 < 0) { set(i, out.qx[k], out.qy[k]); continue; }
+          const vx = out.qx[k] - bx, vy = out.qy[k] - by, ux = out.qx[k2] - bx, uy = out.qy[k2] - by;
+          const lv = hyp2(vx, vy), lu = hyp2(ux, uy);
+          const mx_ = ux / lu + vx / lv, my_ = uy / lu + vy / lv, lm = hyp2(mx_, my_);
+          if (!(lv > 0 && lu > 0 && lm > 0)) { set(i, out.qx[k], out.qy[k]); continue; }
+          // the half turn from u to v (the bisector m against u), applied to v
+          const rc = (mx_ * ux + my_ * uy) / (lm * lu), rs = (ux * my_ - uy * mx_) / (lm * lu);
+          set(i, bx + rc * vx - rs * vy, by + rs * vx + rc * vy);
+          continue;
+        }
+        const mx = 0.5 * (out.qx[p] + out.qx[q]), my = 0.5 * (out.qy[p] + out.qy[q]);
+        const R = 0.5 * (hyp2(out.qx[p] - bx, out.qy[p] - by) + hyp2(out.qx[q] - bx, out.qy[q] - by)), Lm = hyp2(mx - bx, my - by);
+        if (done.includes(p) && Lm > 0) set(i, bx + ((mx - bx) * R) / Lm, by + ((my - by) * R) / Lm); else set(i, mx, my);
+        out.region[i] = 1;
+      }
+    };
+    // (round 11, `OutlineOptions.wedges`) short-row wedges: stitches of a row the next row leaves
+    // (`leave rem sts unworked`) and a later row picks up again (`dc in next 5 sts` over the held
+    // ones): the rows between them are a wedge that turns the strip (a crosswise frame's corner)
+    const wedges = opts.wedges ? findWedges(g, r1, last, rowIds) : [];
+    const yStart = new Map<number, number>();
+    const headingRows: number[] = [];
     for (let r = r1; r <= last; r++) {
       const ids = rowIds(r);
+      yStart.set(r, ybase);
       // (notation 3.15) a row worked only into row ends (`2 sc in each row end across`) runs down one
       // side of the rows before it, as a border's side (3.9): its stitches spread evenly from the
       // top row's end to the bottom of the first row, each standing out from the side by its height
@@ -874,6 +961,7 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
         }
         out.roundKind[r] = 'row';
         course = new Set(ids);
+        headingRows.push(r);
         continue;
       }
       const gaps = r > r1 ? standingGaps(ids, r) : gaps1;
@@ -923,7 +1011,7 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
         // (notation 3.15) once a short row has held stitches back, each stitch stands on its own
         // stitch below (the held ones a row or two lower): the rows step where the short rows ended,
         // and the nodes that stand on nothing (a turning chain) at the height of the nearest that does
-        if (stepped) {
+        if (stepped && !wedges.length) {
           const yOf = new Map<number, number>();
           for (const i of ids) {
             if (!(out.c[i] > 0) || !counts(g, i)) continue;
@@ -957,6 +1045,7 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
         // the next row starts above the arcs
         ybase = Math.max(ybase, top);
       }
+      if (fanBase.size) roundFanRow(ids);
       midRings(ids, f);
       closedRowLoops(r);
       out.roundKind[r] = 'row';
@@ -972,7 +1061,8 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
       for (const c of held) course.add(c);
     }
     for (const i of span) out.region[i] = 1;
-    mitreRows(g, out, r1, last, rowIds);
+    if (wedges.length) turnWedges(g, out, wedges, yStart, ybase, headingRows, h, rowIds);
+    mitreRows(g, out, r1, last, rowIds, opts, h);
     // body rectangle
     let xL = Infinity, xR = -Infinity;
     for (let i = 0; i < n; i++) if (out.has[i]) { xL = Math.min(xL, out.qx[i] - 0.5 * out.c[i]); xR = Math.max(xR, out.qx[i] + 0.5 * out.c[i]); }
@@ -1532,7 +1622,7 @@ function halfLayout(g: Graph, out: Outline, h: ArrayLike<number>): boolean {
  * corner stands d out along both sides' normals). The strip's two ends (sewn together, not in the
  * graph) stay as they fall. Positions only: the layout's lengths are re-read from them (N8).
  */
-function mitreRows(g: Graph, out: Outline, r1: number, last: number, rowIds: (r: number) => number[]): void {
+function mitreRows(g: Graph, out: Outline, r1: number, last: number, rowIds: (r: number) => number[], opts: OutlineOptions = {}, h?: ArrayLike<number>): void {
   if (last <= r1) return;
   const n = g.nodes.length;
   const place = (i: number) => { const a = g.nodes[i]?.into[0]; return a === undefined ? '' : 'space' in a ? `s${a.space}` : `n${a.node}`; };
@@ -1549,15 +1639,18 @@ function mitreRows(g: Graph, out: Outline, r1: number, last: number, rowIds: (r:
   for (let r = last; r > r1 && top < 0; r--) if (groupsOf(r).length) top = r;
   if (top < 0) return;
   const cols: Map<number, number>[] = [];     // per corner: row -> x
+  const cornerCh = new Set<number>();          // the first chain of each corner group's chain
+  const apexNodes: number[] = [];              // the stitch each corner column stands on (its apex)
   for (const sp0 of groupsOf(top).sort((p, q) => out.qx[p.chains[0]] - out.qx[q.chains[0]])) {
     const col = new Map<number, number>();
     let sp: typeof sp0 | undefined = sp0;
     while (sp) {
       col.set(sp.round, npMean(sp.chains.map((c) => out.qx[c])));
+      cornerCh.add(sp.chains[0]);
       const a0: Graph['nodes'][number]['into'][number] | undefined = g.nodes[sp.chains[0] - 1].into[0];
       if (!a0) return;
       if ('space' in a0) { const below: typeof sp0 = g.spaces[a0.space]; if (!groupsOf(below.round).includes(below)) return; sp = below; }
-      else { if (!out.has[a0.node]) return; col.set(g.nodes[a0.node].round, out.qx[a0.node]); sp = undefined; }
+      else { if (!out.has[a0.node]) return; col.set(g.nodes[a0.node].round, out.qx[a0.node]); apexNodes.push(a0.node); sp = undefined; }
     }
     cols.push(col);
   }
@@ -1587,6 +1680,19 @@ function mitreRows(g: Graph, out: Outline, r1: number, last: number, rowIds: (r:
   const C: P2[] = [[ap[0], y0]];
   for (let j = 1; j < K; j++) C.push([C[j - 1][0] + t[j][0] * (ap[j] - ap[j - 1]), C[j - 1][1] + t[j][1] * (ap[j] - ap[j - 1])]);
   const xsOf = (r: number): number[] => { for (let q = Math.min(r, last); q >= r1; q--) if (X.has(q)) return X.get(q)!; return ap; };
+  if (opts.evenSides === true) {
+    // (round 12) Row 1 carries the corner increase (`2a+1 sts in` the corner chain, generator 2): each
+    // apex stitch is one of three or more worked into one foundation node — the corners are sized from
+    // the foundation, so the apex is the foundation's corner, not Row 1's centre line
+    const fan = (i: number) => {
+      const a = g.nodes[i].into[0];
+      if (!a || !('node' in a)) return 0;
+      return rowIds(r1).filter((j) => counts(g, j) && g.nodes[j].into.some((b) => 'node' in b && b.node === a.node && !b.part)).length;
+    };
+    const fromFoundation = apexNodes.length === K && apexNodes.every((i) => fan(i) >= 3);
+    evenMitre(g, out, r1, last, rowIds, h, K, t, nrm, ap, X, xsOf, y0, cornerCh, fromFoundation);
+    return;
+  }
   for (let i = 0; i < n; i++) {
     if (!out.has[i] || g.nodes[i].round > last) continue;
     const xs = xsOf(Math.max(r1, g.nodes[i].round));
@@ -1599,5 +1705,211 @@ function mitreRows(g: Graph, out: Outline, r1: number, last: number, rowIds: (r:
     const u = x - xs[j];
     out.qx[i] = C[j][0] + d * (n0[0] + n1[0]) + u * tj[0];
     out.qy[i] = C[j][1] + d * (n0[1] + n1[1]) + u * tj[1];
+  }
+}
+
+/**
+ * Round 11 (`OutlineOptions.evenSides`): the mitred strip laid side by side from mitre to mitre.
+ * The edging designer sizes each row's corner increase by its centre's distance from Row 1's centre
+ * (docs/edging_designer.md, round 2: 8·d more length a row), so the corner apex is Row 1's centre
+ * line, not the foundation: there a row's middle (a stitch's width is taken at its middle) needs the
+ * inner side's length plus 2·d_c, d_c its middle's height above that line. Each row's stitches between
+ * two corner columns span exactly that, evenly; their tops stand h/2 clear of each mitre, where the
+ * corner chain (on the mitre) bridges the opening; the end runs reach the fourth corner's mitre
+ * likewise (three corners: the strip's two ends sewn there). The foundation (below the apex line)
+ * lies straight under Row 1 along each side, its inner corner left a little open. Round 9 laid each
+ * row at its straight spacing from the corner before, so every row ended 2d off the next mitre
+ * (Row 1 short, the corner stitches piled up past it or torn from it) and the ends fell short.
+ */
+function evenMitre(g: Graph, out: Outline, r1: number, last: number, rowIds: (r: number) => number[], h: ArrayLike<number> | undefined,
+  K: number, t: P2[], nrm: (j: number) => P2, ap: number[], X: Map<number, number[]>, xsOf: (r: number) => number[], y0: number, corners: Set<number>,
+  fromFoundation = false): void {
+  const n = g.nodes.length;
+  const hRow = new Map<number, number>(), top = new Map<number, number>();
+  for (let r = 0; r <= last; r++) {
+    const st = rowIds(r).filter((i) => counts(g, i) && out.has[i]);
+    if (!st.length) continue;
+    hRow.set(r, h ? npMean(st.map((i) => h[i])) : 0);
+    top.set(r, npMean(st.map((i) => out.qy[i])));
+  }
+  const ya = fromFoundation ? y0 : (top.get(r1) ?? y0) - 0.5 * (hRow.get(r1) ?? 0);
+  const C: P2[] = [[ap[0], ya]];
+  for (let j = 1; j < K; j++) C.push([C[j - 1][0] + t[j][0] * (ap[j] - ap[j - 1]), C[j - 1][1] + t[j][1] * (ap[j] - ap[j - 1])]);
+  // each row's extent (outer edges of its first and last nodes) and the foundation's, for the end runs
+  const lo = new Map<number, number>(), hi = new Map<number, number>();
+  for (let i = 0; i < n; i++) {
+    if (!out.has[i] || g.nodes[i].round > last) continue;
+    const r = g.nodes[i].round, c = 0.5 * out.c[i];
+    lo.set(r, Math.min(lo.get(r) ?? Infinity, out.qx[i] - c)); hi.set(r, Math.max(hi.get(r) ?? -Infinity, out.qx[i] + c));
+  }
+  const lo0 = lo.get(0) ?? ap[0], hi0 = hi.get(0) ?? ap[K - 1];
+  // the corner chain's width in a row that has corner groups (the designer counts it in the row's
+  // length, as a stitch width): the run leaves it that room at the mitre
+  const cw = new Map<number, number>();
+  for (const sp of g.spaces) if (sp.kind === 'chsp' && X.has(sp.round) && sp.round > r1 && sp.chains.every((c) => out.has[c]) && corners.has(sp.chains[0])) {
+    let L = 0;
+    for (const c of sp.chains) L += out.c[c];
+    cw.set(sp.round, L);
+  }
+  const ends = K === 3;
+  for (let i = 0; i < n; i++) {
+    if (!out.has[i] || g.nodes[i].round > last) continue;
+    const r = g.nodes[i].round;
+    const xs = xsOf(Math.max(r1, r));
+    const x = out.qx[i], d = out.qy[i] - ya;
+    let k = 0;
+    while (k < K && xs[k] < x) k++;
+    const j = Math.max(0, k - 1);
+    const tj = t[k];
+    // (with the apex on the foundation, the foundation chain lies on that line: it is laid as below it)
+    if (d < 0 || (fromFoundation && d <= 1e-9)) {
+      // below the apex line (the foundation, the inner edge): from inner mitre to inner mitre, its
+      // corner shortened by |d| a side (it lies on the inside of the turn, eased in, not crossing)
+      let u = x - xs[j];
+      if (k >= 1 && k < K && xs[k] - xs[j] > 1e-9) u *= Math.max(0.5, (ap[k] - ap[j] + 2 * d) / (xs[k] - xs[j]));
+      else if (ends && k === 0 && xs[0] - (lo.get(r) ?? x) > 1e-9) u *= Math.max(0.5, (ap[0] - lo0 + 2 * d) / (ap[0] - lo0));
+      else if (ends && k === K && (hi.get(r) ?? x) - xs[K - 1] > 1e-9) u *= Math.max(0.5, (hi0 - ap[K - 1] + 2 * d) / (hi0 - ap[K - 1]));
+      const [n0, n1] = [nrm(j), nrm(j + 1)];
+      out.qx[i] = C[j][0] + d * (n0[0] + n1[0]) + u * tj[0];
+      out.qy[i] = C[j][1] + d * (n0[1] + n1[1]) + u * tj[1];
+      continue;
+    }
+    // (the run's length from its row's tops, so a loop standing over the row keeps its shape)
+    const hm = hRow.get(r) ?? 0, dc = Math.max(0, (top.has(r) ? top.get(r)! - ya : d) - 0.5 * hm);
+    let u = x - xs[j];
+    if (k >= 1 && k < K && xs[k] - xs[j] > 1e-9) {
+      const Lc = ap[k] - ap[j] + 2 * dc, wc = cw.get(r) ?? 0;
+      u = Math.abs(u) < 1e-9 ? 0 : Math.abs(x - xs[k]) < 1e-9 ? Lc + hm : 0.5 * (hm + wc) + (u * (Lc - wc)) / (xs[k] - xs[j]);
+    } else if (ends && k === 0 && xs[0] - (lo.get(r) ?? x) > 1e-9) { const wc = 0.5 * (cw.get(r) ?? 0); u = Math.abs(u) < 1e-9 ? 0 : -0.5 * (hm + wc) + (u * (ap[0] - lo0 + 2 * dc - wc)) / (xs[0] - lo.get(r)!); }
+    else if (ends && k === K && (hi.get(r) ?? x) - xs[K - 1] > 1e-9) { const wc = 0.5 * (cw.get(r) ?? 0); u = Math.abs(u) < 1e-9 ? 0 : 0.5 * (hm + wc) + (u * (hi0 - ap[K - 1] + 2 * dc - wc)) / (hi.get(r)! - xs[K - 1]); }
+    const [n0, n1] = [nrm(j), nrm(j + 1)];
+    out.qx[i] = C[j][0] + d * (n0[0] + n1[0]) + u * tj[0];
+    out.qy[i] = C[j][1] + d * (n0[1] + n1[1]) + u * tj[1];
+  }
+}
+
+/** A short-row wedge: rows a..p−1 leave `held` (stitches of row a − 1), row p picks them up again. */
+export interface Wedge { a: number; p: number; held: number[] }
+
+/**
+ * Round 11 (`OutlineOptions.wedges`): the short-row wedges of a row piece (notation 3.15). A counting
+ * stitch of row q that no row works until row p ≥ q + 2 (`leave rem sts unworked`, then `dc in next 5
+ * sts` over it), the rows between all short: rows q + 1 … p − 1 are a wedge (the edging designer's
+ * crosswise corner, docs/edging_designer.md round 3). Stitches held for good (a crosswise fan left out
+ * of every later row) are none: nothing picks them up. Overlapping (nested) short rows are none either.
+ */
+export function findWedges(g: Graph, r1: number, last: number, rowIds: (r: number) => number[]): Wedge[] {
+  const n = g.nodes.length;
+  const firstWorker = new Int32Array(n).fill(-1);
+  for (let j = 0; j < n; j++) for (const a of g.nodes[j].into) {
+    if (!('node' in a) || a.part) continue;
+    const r = g.nodes[j].round;
+    if (firstWorker[a.node] < 0 || r < firstWorker[a.node]) firstWorker[a.node] = r;
+  }
+  const out: Wedge[] = [];
+  for (let q = r1; q + 2 <= last; q++) {
+    const by = new Map<number, number[]>();
+    for (const c of rowIds(q)) {
+      if (!counts(g, c)) continue;
+      const p = firstWorker[c];
+      if (p < q + 2 || p > last) continue;
+      let ok = true;
+      for (let r = q + 1; r < p; r++) if (g.rounds[r].kind !== 'row' || !g.rounds[r].short) ok = false;
+      // … every wedge row as wide (its stitches not in a chain loop): a pair of short rows over the
+      // same outer stitches, not rows each shorter than the last (a bump: N8's stepped rows)
+      const band = (r: number) => rowIds(r).filter((i) => counts(g, i) && !g.nodes[i].into.some((a) => 'space' in a)).length;
+      for (let r = q + 2; r < p; r++) if (band(r) !== band(q + 1)) ok = false;
+      if (ok) by.set(p, [...(by.get(p) ?? []), c]);
+    }
+    for (const [p, held] of by) out.push({ a: q + 1, p, held });
+  }
+  // nested short rows (`sc in next 8 sts, leave rem sts unworked`, then `sc in next 4 sts, leaving 4
+  // sts unworked` inside them: a bump in the middle of a piece, N8's stepped rows) are no wedge: a
+  // wedge's rows hold nothing that a later row picks up, and no two wedges overlap
+  return out.filter((w) => !out.some((v) => v !== w && v.a < w.p && w.a < v.p));
+}
+
+/**
+ * Round 11: a strip with short-row wedges is turned at each, not stacked straight. Row by row the
+ * layout above stacks the rows of a wedge as if they ran the whole band (each its height higher);
+ * but they work only the outer stitches, the held ones the pivot: at the band's outer edge (distance
+ * ρ from the pivot, the boundary between the held and the worked stitches of the row under the wedge)
+ * the wedge stands its rows' height H, at the pivot nothing, so it turns the strip by θ = H/ρ (the
+ * designer's θ = 2·m·h / ((W − s)·w)). Each wedge row is turned about the pivot by its share of θ, every
+ * later row by θ (the wedge's straight height taken out), the last wedge first so the turns compose. A
+ * row worked into row ends (the heading along the straight side) is laid stitch by stitch beside the
+ * row end it is worked into and turns with that row. Positions only: the layout's lengths are re-read.
+ */
+function turnWedges(g: Graph, out: Outline, wedges: Wedge[], yStart: Map<number, number>, yEnd: number, headingRows: number[],
+  h: ArrayLike<number>, rowIds: (r: number) => number[]): void {
+  const n = g.nodes.length;
+  const ys = (r: number) => yStart.get(r) ?? yEnd;
+  const er = new Int32Array(n);
+  for (let i = 0; i < n; i++) er[i] = g.nodes[i].round;
+  // the heading: each stitch beside the row end it is worked into (the straight layout spread them
+  // evenly over the whole side, wedge rows included, which no longer reach it)
+  for (const hr of headingRows) {
+    const ids = rowIds(hr), st = ids.filter((i) => counts(g, i) && out.has[i] && g.nodes[i].into[0] && 'node' in g.nodes[i].into[0]);
+    if (!st.length) continue;
+    const off = new Map<number, [number, number, number]>();
+    for (const i of ids) {
+      if (!out.has[i] || st.includes(i)) continue;
+      let j = st[0];
+      for (const k of st) if (Math.abs(k - i) < Math.abs(j - i)) j = k;
+      off.set(i, [j, out.qx[i] - out.qx[j], out.qy[i] - out.qy[j]]);
+    }
+    const anc = (i: number) => (g.nodes[i].into[0] as { node: number }).node;
+    const down = out.qy[anc(st[0])] >= out.qy[anc(st[st.length - 1])];
+    const groups = new Map<number, number[]>();
+    for (const i of st) groups.set(anc(i), [...(groups.get(anc(i)) ?? []), i]);
+    for (const [a, grp] of groups) {
+      const ha = h[a] > 0 ? h[a] : npMean(grp.map((i) => h[i]));
+      grp.forEach((i, k) => {
+        const sg = Math.sign(out.qx[i] - out.qx[a]) || 1;
+        const f = (k + 0.5) / grp.length;
+        out.qx[i] = out.qx[a] + sg * (0.5 * out.c[a] + h[i]);
+        out.qy[i] = out.qy[a] - ha + (down ? 1 - f : f) * ha;
+        er[i] = g.nodes[a].round;
+      });
+    }
+    for (const [i, [j, dx, dy]] of off) { out.qx[i] = out.qx[j] + dx; out.qy[i] = out.qy[j] + dy; er[i] = er[j]; }
+  }
+  // each wedge's pivot and turn, from the straight layout
+  const plan = wedges.map((w) => {
+    const q = w.a - 1;
+    const Y0 = ys(w.a), dY = ys(w.p) - Y0;
+    const A = new Set<number>();
+    for (const i of rowIds(w.a)) if (counts(g, i)) for (const a of g.nodes[i].into) if ('node' in a && !a.part && g.nodes[a.node].round === q && out.has[a.node]) A.add(a.node);
+    const H = w.held.filter((c) => out.has[c]);
+    if (!A.size || !H.length || !(dY > 0)) return null;
+    const ax = [...A].map((i) => out.qx[i]), hx = H.map((i) => out.qx[i]);
+    const sgn = Math.sign(npMean(ax) - npMean(hx)) || 1;
+    const xh = sgn > 0 ? Math.max(...H.map((i) => out.qx[i] + 0.5 * out.c[i])) : Math.min(...H.map((i) => out.qx[i] - 0.5 * out.c[i]));
+    const xa = sgn > 0 ? Math.min(...[...A].map((i) => out.qx[i] - 0.5 * out.c[i])) : Math.max(...[...A].map((i) => out.qx[i] + 0.5 * out.c[i]));
+    const xp = 0.5 * (xh + xa);
+    // the band: counting stitches of the wedge rows worked into stitches (a fan in a loop is not band)
+    let rho = 0, Hb = 0;
+    for (let r = w.a; r < w.p; r++) {
+      const band = rowIds(r).filter((i) => counts(g, i) && out.has[i] && g.nodes[i].into.some((a) => 'node' in a && !a.part));
+      if (!band.length) continue;
+      Hb += npMean(band.map((i) => h[i]));
+      for (const i of band) rho = Math.max(rho, sgn * (out.qx[i] - xp) + 0.5 * out.c[i]);
+    }
+    if (!(rho > 0) || !(Hb > 0)) return null;
+    return { w, Y0, dY, xp, sgn, theta: Hb / rho };
+  });
+  for (let k = plan.length - 1; k >= 0; k--) {
+    const P = plan[k];
+    if (!P) continue;
+    const { w, Y0, dY, xp, sgn, theta } = P;
+    for (let i = 0; i < n; i++) {
+      if (!out.has[i] || er[i] < w.a) continue;
+      let ang: number, vx = out.qx[i] - xp, vy: number;
+      if (er[i] >= w.p) { ang = sgn * theta; vy = out.qy[i] - Y0 - dY; }
+      else { const yr = ys(er[i] + 1); ang = (sgn * theta * (yr - Y0)) / dY; vy = out.qy[i] - yr; }
+      const c = dcos(ang), sn = dsin(ang);
+      out.qx[i] = xp + c * vx - sn * vy;
+      out.qy[i] = Y0 + sn * vx + c * vy;
+    }
   }
 }

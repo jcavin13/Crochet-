@@ -6,7 +6,7 @@ import type { Graph, Node } from '../graph';
 import { stitchCounting } from '../graph/queries';
 import { simConfig, stitchParam, type ParamSet } from '../params';
 import { heightOf, knotLength } from './stitch315';
-import { cornerGroups, detectPolygon, detectStadiumRectangle, borderCornerGroups, starPolygon, type PolygonInfo } from './corners';
+import { cornerGroups, detectPolygon, detectStadiumRectangle, borderCornerGroups, starPolygon, type CornerShare, type PolygonInfo } from './corners';
 import { polygonCheck, polygonCornerGrowth, edgeFit, fitRowEnds, ruleText, type EdgeClass, type PolygonInput } from './polygon';
 import { borderListsCached, nodeCounts, anchorId, type Entry } from '../graph/targets';
 import { projectFlatness, type BorderFit, type JoinFit, type PieceFlatness } from './joinfit';
@@ -22,7 +22,8 @@ export type RoundClass = ShapeClass | 'n/a';
  */
 export type RoundShape = 'circle' | 'polygon' | 'border' | 'rows';
 
-export { cornerGroups, detectPolygon, detectStadium, detectStadiumRectangle, borderCornerGroups, shapeVerdict, guidedPolygon, starPolygon } from './corners';
+export { cornerGroups, detectPolygon, detectStadium, detectStadiumRectangle, borderCornerGroups, shapeVerdict, guidedPolygon, starPolygon, guidedAccepts, CORNER_SHARES } from './corners';
+export type { CornerShare, DetectOptions } from './corners';
 export type { PolygonInfo, ShapeVerdict, GuidedResult } from './corners';
 export * from './polygon';
 export { KNOT_LENGTH, knotLength, rollHeight } from './stitch315';
@@ -207,9 +208,15 @@ export interface FlatnessOptions {
    * Default 'v0.4' (the current v0.4.x, now v0.4.3); 'v0.4.1' reads polygons as before v0.4.2 (no
    * packing on polygon sides, an undeclared star judged as its detected polygon), 'v0.4.2' rings and
    * ovals as before v0.4.3 (no crowded-ring opening, no side check on ovals) — for comparison. (The
-   * declared-shape threshold of v0.4.3, `guidedAccepts`, is detection, the same for every rule.)
+   * declared-shape threshold, `guidedAccepts`, is detection, the same for every rule: see `corners`.)
    */
   rule?: 'v0.3' | 'v0.4' | 'v0.4.1' | 'v0.4.2';
+  /**
+   * The declared-shape threshold (spec/flatness.md "Acceptance", issue M12): 'third' (default — the
+   * text alone, hand-written patterns, motif generators 1–2) or 'half' (motif generator 3 and later,
+   * passed by the motif designer). Applies to every piece of a project.
+   */
+  corners?: CornerShare;
   packMin?: number; blockTol?: number;
 }
 
@@ -257,8 +264,8 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
   /** v0.4.3 (V2): a chain ring opens to the stitches packed on it */
   const v043 = v042 && opts.rule !== 'v0.4.2';
   // (v0.4.2, F5: an undeclared star — points joined through valleys — is judged as a circle; not for rule 'v0.3')
-  const det = inRound ? detectPolygon(graph) : null;
-  const poly = inRound ? (det && !(v042 && starPolygon(graph, det)) ? det : null) ?? detectStadiumRectangle(graph) : null;
+  const det = inRound ? detectPolygon(graph, { corners: opts.corners }) : null;
+  const poly = inRound ? (det && !(v042 && starPolygon(graph, det)) ? det : null) ?? detectStadiumRectangle(graph, { corners: opts.corners }) : null;
   const borders = inRound ? new Map<number, RoundFlatness>() : borderRounds(graph, params, nominal);
   /** (v0.4.3, F3) an oval worked round a foundation chain: side / end label per stitch */
   const oval = inRound && v043 && !poly ? ovalParts(graph) : null;

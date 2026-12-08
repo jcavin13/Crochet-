@@ -4,8 +4,8 @@ import { Badge, Button, Card, SegmentedControl, Select, Slider, SplitPane, Toggl
 import { useCompiled, useStitchParams } from '@/app';
 import { usePersistentState } from '@/store';
 import {
-  PRESETS, amigurumiGauge, classifyRounds, endStyles, presetById, presetProfile, realiseAt, revolve, scaleProfile, profileBounds, startCountFor,
-  type AmiGaugeSpec, type AmiStitch, type EndStyle, type Profile, type ProfilePoint, type RevolveResult,
+  PRESETS, amigurumiGauge, classifyRounds, endStyles, presetById, realiseAt, revolve, scaleProfile, profileBounds, startCountFor,
+  type EndStyle, type Profile, type ProfilePoint, type RevolveResult,
 } from '@/core/amigurumi';
 import { paramSetById, paramsFile } from '@/core/params';
 import type { SimViewProps } from '@/features/sim/SimView';
@@ -13,37 +13,12 @@ import { KIND_COLOR, ProfileEditor } from './ProfileEditor';
 import { LathePreview } from './LathePreview';
 import { PatternOutput } from './PatternOutput';
 import { YarnPanel } from '@/features/yarn/YarnPanel';
-import { CalibrationCard, type GaugeInputs } from './CalibrationCard';
+import { CalibrationCard } from './CalibrationCard';
 import { ScheduleCard } from './ScheduleCard';
+import { DRAFT0, LoopsCard, type LoopDraft } from './LoopsCard';
+import { DEFAULT_CORNER_DEG, GAUGE0, INITIAL, fromPreset, revolveOptionsOf, specOf, type ShapeState } from './shapeState';
 
 const SimView = lazy(() => import('@/features/sim/SimView')) as React.LazyExoticComponent<(p: SimViewProps) => React.ReactNode>;
-
-interface ShapeState {
-  preset: string;
-  custom: boolean;
-  points: ProfilePoint[];
-  smooth: boolean;
-  /** Tip style of each end on the axis; unset = the default for `smooth`. */
-  ends?: Profile['ends'];
-  stitch: AmiStitch;
-  paramsId: string; // '' = the app setting
-  stagger: boolean;
-  repeat: boolean;
-  crisp: boolean;
-  snap: boolean;
-  gauge?: GaugeInputs;
-}
-
-const GAUGE0: GaugeInputs = { mode: 'nominal', sts5: 0, rnds5: 0, flat: 0, tubeSts: 0, tubeCm: 0, band: false };
-const specOf = (g: GaugeInputs): AmiGaugeSpec => g.mode === 'sample'
-  ? { mode: 'sample', stitchesPer5cm: g.sts5, roundsPer5cm: g.rnds5 }
-  : g.mode === 'checks' ? { mode: 'checks', flatPerRound: g.flat, tubeStitches: g.tubeSts, tubeCm: g.tubeCm } : { mode: 'nominal' };
-
-const fromPreset = (id: string, height?: number): Pick<ShapeState, 'preset' | 'custom' | 'points' | 'smooth' | 'ends'> => {
-  const p = presetProfile(id, height);
-  return { preset: id, custom: false, points: p.points, smooth: p.smooth !== false, ends: p.ends };
-};
-const INITIAL: ShapeState = { ...fromPreset('sphere'), stitch: 'sc', paramsId: '', stagger: true, repeat: false, crisp: true, snap: true };
 
 const cm = (mm: number, d = 1) => `${(mm / 10).toFixed(d)} cm`;
 
@@ -65,20 +40,19 @@ export function ShapeTab() {
   const [sel, setSel] = useState<number | null>(null);
   const [hl, setHl] = useState<number | null>(null);
   const [simOn, setSimOn] = useState(false);
+  const [draft, setDraft] = useState<LoopDraft>(DRAFT0);
+  const pickRounds = (from: number, to: number) => setDraft((d) => ({ ...d, from: Math.max(2, from), to: Math.max(2, to), use: to > from ? 'texture' : d.use }));
 
   const pts = useDeferredValue(st.points);
   const preset = presetById(st.preset);
   const title = st.custom ? `Custom shape (${preset?.label.toLowerCase() ?? 'shape'})` : `${preset?.label ?? 'Shape'} ${cm(profileBounds(pts).zMax - profileBounds(pts).zMin)}`;
   const result = useMemo<RevolveResult | null>(() => {
     try {
-      return revolve({
-        profile: { points: pts, smooth: st.smooth, ends: st.ends }, params, stitch: st.stitch, stagger: st.stagger,
-        crispCorners: st.crisp, repeat: st.repeat ? startCountFor(params, st.stitch) : 1, title,
-      });
+      return revolve(revolveOptionsOf(st, params, title, pts));
     } catch {
       return null;
     }
-  }, [pts, st.smooth, st.ends, params, st.stitch, st.stagger, st.crisp, st.repeat, title]);
+  }, [pts, st.smooth, st.ends, params, st.stitch, st.stagger, st.crisp, st.repeat, st.loops, st.loopHeight, st.cornerDeg, title]); // eslint-disable-line react-hooks/exhaustive-deps
   // the same counts if the true height ÷ width is 10 % lower / higher than assumed
   const bands = useMemo(() => {
     if (!result) return null;
@@ -112,7 +86,7 @@ export function ShapeTab() {
     <div className="stack">
       <Card className="ami-controls">
         <div className="ami-controls__grid">
-          <Select label="Preset" hint={preset && !st.custom ? preset.description : 'Edited by hand — pick a preset to start over.'} value={st.custom ? '' : st.preset} onChange={(e) => { if (e.target.value) { set(fromPreset(e.target.value)); setSel(null); } }}>
+          <Select label="Preset" hint={preset && !st.custom ? preset.description : 'Edited by hand — pick a preset to start over.'} value={st.custom ? '' : st.preset} onChange={(e) => { if (e.target.value) { set({ ...fromPreset(e.target.value), loops: undefined }); setSel(null); } }}>
             {st.custom && <option value="">Custom (edited)</option>}
             {PRESETS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
           </Select>
@@ -187,7 +161,6 @@ export function ShapeTab() {
             stack them deliberately, e.g. for a hexagonal or pointed look.
           </p>
           <Toggle label={`Symmetric repeats (counts in multiples of ${result ? startCountFor(params, st.stitch) : 6})`} checked={st.repeat} onChange={(v) => set({ repeat: v })} />
-          <Toggle label="Crisp corners (back loops only after a sharp corner)" checked={st.crisp} onChange={(v) => set({ crisp: v })} />
         </div>
       </Card>
     </div>
@@ -211,7 +184,12 @@ export function ShapeTab() {
         <CountStrip result={result} onHover={setHl} />
       </Card>
 
-      <ScheduleCard result={result} onHover={setHl} />
+      <ScheduleCard result={result} onHover={setHl} onPick={pickRounds} />
+
+      <LoopsCard result={result} marks={st.loops ?? []} onMarks={(m) => set({ loops: m.length ? m : undefined })}
+        draft={draft} onDraft={setDraft} loopHeight={st.loopHeight ?? 1} onLoopHeight={(v) => set({ loopHeight: v === 1 ? undefined : v })}
+        crisp={st.crisp} onCrisp={(v) => set({ crisp: v })} cornerDeg={st.cornerDeg ?? DEFAULT_CORNER_DEG}
+        onCornerDeg={(v) => set({ cornerDeg: v === DEFAULT_CORNER_DEG ? undefined : v })} onHover={setHl} />
 
       <Card className="ami-yarn">
         {compiled.pattern && !compiled.pending

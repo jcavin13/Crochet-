@@ -194,6 +194,8 @@ export interface EmittedDef {
   orientation?: 1 | -1;
   /** nodes of one copy compiled alone */
   nodes: number;
+  /** a circle: the direction (degrees, atan2 with y down, at rot 0) each picot of its last round faces, picot 1 first */
+  picots?: number[];
 }
 
 export interface EmitResult {
@@ -286,9 +288,9 @@ function shapeOfHalf(d: MotifDesign): string {
   return full === 2 ? 'square' : full === 3 ? 'hexagon' : full === 4 ? 'octagon' : 'hexagon';
 }
 
-const PIECE_OK = new Map<string, { sides: number; nodes: number; why?: string; orientation?: 1 | -1 }>();
+const PIECE_OK = new Map<string, { sides: number; nodes: number; why?: string; orientation?: 1 | -1; picots?: number[] }>();
 /** Compile a definition alone once (cached by text): does core/project read the sides it should? Which way round are they numbered? */
-export function checkDefinition(body: string[], expected: number): { sides: number; nodes: number; why?: string; orientation?: 1 | -1 } {
+export function checkDefinition(body: string[], expected: number): { sides: number; nodes: number; why?: string; orientation?: 1 | -1; picots?: number[] } {
   const key = `${expected}\n${body.join('\n')}`;
   const hit = PIECE_OK.get(key);
   if (hit) return hit;
@@ -296,7 +298,7 @@ export function checkDefinition(body: string[], expected: number): { sides: numb
   for (const l of body) for (const m of l.matchAll(/\(([A-Z][A-Z0-9]{0,3})\)|\b(?:change to|with)\s+([A-Z][A-Z0-9]{0,3})\b/g)) keys.add(m[1] ?? m[2]);
   const colors = [...keys].map((k) => `${k} ${k} #888888`).join('; ');
   const text = `title: check\nnotation: 2\n${colors ? `colors: ${colors}\n` : ''}\npiece Def:\n${body.join('\n')}\n\nmake Def 1: Def.\n`;
-  let out: { sides: number; nodes: number; why?: string; orientation?: 1 | -1 };
+  let out: { sides: number; nodes: number; why?: string; orientation?: 1 | -1; picots?: number[] };
   try {
     const r = compilePattern(text);
     const errs = r.diagnostics.filter((x) => x.severity === 'error');
@@ -306,6 +308,14 @@ export function checkDefinition(body: string[], expected: number): { sides: numb
       const n = S.shape === 'circle' ? 0 : S.sides.length;
       const nodes = r.pattern.graph.nodes.length;
       out = n === expected ? { sides: n, nodes, orientation: S.orientation } : { sides: n, nodes, why: `core/project reads ${n} side${n === 1 ? '' : 's'} on its last ${S.shape === 'rows' ? 'row' : 'round'} (${S.name}), not ${expected}` };
+      // a circle's picots (M14): picot k (numbered as `joining picot k …` counts them: by node, spec/project.md
+      // 4) lies between the target it follows and the next, (after + ½)/m of the way round from point 1,
+      // which faces down (90°) at rot 0; the points run counter-clockwise on the page (core/project)
+      if (S.shape === 'circle' && n === expected && S.sides[0]?.picots?.length) {
+        const m = S.sides[0].entries.length;
+        const node = (e: { kind: string }) => (e as { node?: number }).node ?? -1;
+        out.picots = [...S.sides[0].picots].sort((a, b) => node(a.entry) - node(b.entry)).map((q) => norm180(90 - (360 * (q.after + 0.5)) / m));
+      }
     }
   } catch (e) { out = { sides: 0, nodes: 0, why: `the motif could not be compiled (${(e as Error).message})` }; }
   PIECE_OK.set(key, out);
@@ -357,7 +367,7 @@ export function emitProject(plan: LayoutPlan, opts: EmitOptions = {}): EmitResul
       if (chk.why) { drop(`${d.title.replace(/ \(sample\)$/, '')}: ${chk.why}`, s.id); defByKey.set(key, { name: '', design: d.id!, part, keys: [], sides: -1, nodes: 0 }); continue; }
       const keys = new Set<string>();
       for (const l of body) for (const m of l.matchAll(/\(([A-Z][A-Z0-9]{0,3})\)|\b(?:change to|with)\s+([A-Z][A-Z0-9]{0,3})\b/g)) keys.add(m[1] ?? m[2]);
-      def = { name: defName(d.title + (part !== 'whole' && !new RegExp(part, 'i').test(d.title) ? ` ${part}` : ''), usedNames), design: d.id!, part, keys: [...keys], sides: expected, nodes: chk.nodes, orientation: chk.orientation };
+      def = { name: defName(d.title + (part !== 'whole' && !new RegExp(part, 'i').test(d.title) ? ` ${part}` : ''), usedNames), design: d.id!, part, keys: [...keys], sides: expected, nodes: chk.nodes, orientation: chk.orientation, ...(chk.picots ? { picots: chk.picots } : {}) };
       defByKey.set(key, def);
       defs.push(def);
       bodies.set(def.name, body);
@@ -423,14 +433,59 @@ export function emitProject(plan: LayoutPlan, opts: EmitOptions = {}): EmitResul
   const joinable = bunting || !method ? [] : contacts.map((c, i) => ({ c, i })).filter(({ c }) => !slots[c.a].off && !slots[c.b].off && (!opts.only || (opts.only.has(c.a) && opts.only.has(c.b))));
   if (!bunting && !method && spec.join.method !== 'none') for (const { i } of contacts.map((c, i) => ({ c, i })).filter(({ c }) => !slots[c.a].off && !slots[c.b].off)) say(`${plan.joining.method.name}: ${mm.why}.`, i);
   const jayg = method === 'as you go';
-  type J = { ci: number; a: number; b: number; sa: number; sb: number; point?: boolean };
+  type J = { ci: number; a: number; b: number; sa: number; sb: number; point?: boolean; picot?: boolean };
   const ok: J[] = [];
+  // (M14) circles joined at the picots that face each other (`fillerJoins: 'picots'`): each circle whose
+  // design ends in a picot edge is turned so a picot faces every circle it touches (`rot`), then each
+  // contact is `joining picot a to picot b of P`; a contact no picot faces stays a touch-point join
+  const picotOn = jayg && spec.options.fillerJoins === 'picots' && plan.tiling.family === 'circle';
+  const picotsOf = (i: number) => (picotOn && joinUnitOf(designOf(i)) === 'picots' ? defs.find((x) => x.name === defOf[i])?.picots : undefined);
+  const PICOT_TOL = 6;
+  const nearest = (ps: number[], rot: number, deg: number) => {
+    let best = -1, err = Infinity;
+    ps.forEach((a, k) => { const e = Math.abs(norm180(a + rot - deg)); if (e < err - 1e-9) { err = e; best = k; } });
+    return { k: best, err };
+  };
+  if (picotOn) {
+    for (const s of active) {
+      const ps = picotsOf(s.id);
+      if (!ps || !maps[s.id] || maps[s.id]!.kind !== 'circle') continue;
+      const dirs = contacts.filter((c) => c.type === 'point' && (c.a === s.id || c.b === s.id) && inText(c.a) && inText(c.b))
+        .map((c) => { const o = slots[c.a === s.id ? c.b : c.a]; return Math.atan2(o.cy - s.cy, o.cx - s.cx) / DEG; });
+      if (!dirs.length) continue;
+      // of the turns that face picots to the contacts equally well (within 0.5°), the one whose
+      // joined picots lie nearest the circle's touch points: compile places joined circles by touch
+      // point (core/project `touchPoints`, 12 per circle), and a picot half-way between two points
+      // is rounded down for one join and up for the next, turning the circle 30° between its joins
+      // (24 picots in hex packing: the odd picots lie half-way, the even ones on a point)
+      const offGrid = (a: number) => { const t = (90 - a) / 30; return Math.abs(t - Math.round(t)); };
+      let best: { rot: number; err: number; grid: number } | undefined;
+      for (const a of ps) {
+        const rot = norm180(dirs[0] - a);
+        const near = dirs.map((d) => nearest(ps, rot, d));
+        const err = Math.max(...near.map((x) => x.err));
+        const grid = Math.max(...near.map((x) => offGrid(ps[x.k])));
+        if (!best || err < best.err - 0.5 || (err <= best.err + 0.5 && grid < best.grid - 1e-6)) best = { rot, err, grid };
+      }
+      if (best && best.err <= PICOT_TOL) maps[s.id] = { ...maps[s.id]!, rot: r1(best.rot) };
+    }
+  }
+  const picotToward = (i: number, deg: number): number | undefined => {
+    const ps = picotsOf(i);
+    if (!ps) return undefined;
+    const { k, err } = nearest(ps, maps[i]!.rot, deg);
+    return err <= PICOT_TOL ? k + 1 : undefined;
+  };
   for (const { c, i } of joinable) {
     if (!inText(c.a) || !inText(c.b)) { say('one of the two motifs is not in the compiled project (see above).', i); continue; }
     if (c.type === 'point') {
       if (!jayg) { say(`touch points are joined in words: seams (${method}) join whole sides, and a circle has one side — only join as you go can join at a point.`, i); continue; }
       const A = slots[c.a], B = slots[c.b];
       const th = Math.atan2(B.cy - A.cy, B.cx - A.cx) / DEG;
+      if (picotOn) {
+        const qa = picotToward(c.a, th), qb = picotToward(c.b, th + 180);
+        if (qa !== undefined && qb !== undefined) { ok.push({ ci: i, a: c.a, b: c.b, sa: qa, sb: qb, point: true, picot: true }); continue; }
+      }
       const pa = touchPoint(th), pb = touchPoint(th + 180);
       if (pa === undefined || pb === undefined) { say(`this touch point lies between two of the 12 points (every 30°) a circle can join at — joined in words.`, i); continue; }
       ok.push({ ci: i, a: c.a, b: c.b, sa: pa, sb: pb, point: true });
@@ -483,7 +538,7 @@ export function emitProject(plan: LayoutPlan, opts: EmitOptions = {}): EmitResul
     L.push('');
   }
   const easing = opts.easing ? ', easing' : '';
-  const sideWord = (j: J) => (j.point ? `point ${j.sa} to point ${j.sb}` : `side ${j.sa} to side ${j.sb}`);
+  const sideWord = (j: J) => (j.picot ? `picot ${j.sa} to picot ${j.sb}` : j.point ? `point ${j.sa} to point ${j.sb}` : `side ${j.sa} to side ${j.sb}`);
   for (const s of order) {
     const parts = [`make ${names[s]}: ${defOf[s]}`];
     const m = remap[s];

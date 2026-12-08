@@ -3,7 +3,7 @@
 // one-line reason; edgings to finish; and "suggest the next 3 rounds" in three styles.
 import { useEffect, useState } from 'react';
 import { Badge, Button, ShapeBadge } from '@/ui';
-import { suggestNext, CATALOGUE_ORDER, VINTAGE_ORDER, MOTIFS, type DoilySpec, type MotifId, type Suggestion, type Suggestions as Sug } from '@/core/generate';
+import { suggestNext, CATALOGUE_ORDER, CATALOGUE3_LAYERS, VINTAGE_ORDER, MOTIFS, type DoilySpec, type MotifId, type Suggestion, type Suggestions as Sug } from '@/core/generate';
 import type { ParamSet } from '@/core/params';
 import { DoilyThumb } from './Thumbs';
 import type { Layer } from './state';
@@ -48,7 +48,7 @@ export function SuggestionsPanel({
 }: { spec: DoilySpec; params: ParamSet; targetCm: number; open: boolean; onAdd: (layers: Layer[], label: string) => void; onClose: () => void }) {
   const sug = useSuggestions(spec, params, targetCm, open);
   const [vin, setVin] = useState(false);
-  const vsug = useSuggestions(spec, params, targetCm, open && vin && spec.rounds.length > 0, [...VINTAGE_ORDER, ...CATALOGUE_ORDER] as unknown as MotifId[]);
+  const vsug = useSuggestions(spec, params, targetCm, open && vin && spec.rounds.length > 0, [...VINTAGE_ORDER, ...CATALOGUE_ORDER, ...CATALOGUE3_LAYERS] as unknown as MotifId[]);
   const [more, setMore] = useState(false);
   const [three, setThree] = useState(false);
   if (!open) return null;

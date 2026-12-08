@@ -1,0 +1,70 @@
+{
+ "name": "motif_circle_in_square",
+ "rule": {
+  "shape": "polygon",
+  "name": "square",
+  "source": "declared"
+ },
+ "rounds": [
+  {
+   "round": 0,
+   "class": "flat",
+   "shape": "circle",
+   "e_min": -0.4,
+   "e_max": 0,
+   "e": 0,
+   "rho": 12.414086,
+   "r": 12.414086
+  },
+  {
+   "round": 1,
+   "class": "flat",
+   "shape": "circle",
+   "e_min": 0.002588,
+   "e_max": 0.002588,
+   "e": 0.002588,
+   "rho": 24.764086,
+   "r": 24.764086
+  },
+  {
+   "round": 2,
+   "class": "flat",
+   "shape": "circle",
+   "e_min": 0.003453,
+   "e_max": 0.003453,
+   "e": 0.003453,
+   "rho": 37.114086,
+   "r": 37.114086
+  },
+  {
+   "round": 3,
+   "class": "flat",
+   "shape": "polygon",
+   "e_min": -0.067548,
+   "e_max": 0.006027,
+   "e": -0.009739,
+   "rho": 50.709919,
+   "r": 55.184042
+  },
+  {
+   "round": 4,
+   "class": "flat",
+   "shape": "polygon",
+   "e_min": -0.033549,
+   "e_max": 0.024132,
+   "e": 0.011772,
+   "rho": 67.534042,
+   "r": 71.96333
+  },
+  {
+   "round": 5,
+   "class": "flat",
+   "shape": "polygon",
+   "e_min": -0.024881,
+   "e_max": 0.026998,
+   "e": 0.015881,
+   "rho": 78.13833,
+   "r": 81.669239
+  }
+ ]
+}

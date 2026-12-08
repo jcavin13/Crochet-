@@ -151,6 +151,7 @@ export function ProjectStep({ spec, commit, plan, designs, tool, setTool }: { sp
       </div>
       {t.straighten && <Toggle label={t.straighten} checked={!!(spec.options.straighten ?? t.straightenDefault)} onChange={(straighten) => edit({ options: { ...spec.options, straighten }, mask: [] })} />}
       {t.fillersOption && <Toggle label={t.fillersOption} checked={!!spec.options.fillers} onChange={(fillers) => edit({ options: { ...spec.options, fillers } })} />}
+      {t.family === 'circle' && <Toggle label="Join at picots (picot-edged circles and fillers, joined as you go)" checked={spec.options.fillerJoins === 'picots'} onChange={(on) => { const { fillerJoins: _f, ...rest } = spec.options; edit({ options: on ? { ...rest, fillerJoins: 'picots' } : rest }); }} />}
       {t.id === 'bunting' && <Slider label="Gap between pennants" min={0} max={150} step={5} value={spec.options.gapMm ?? 40} onChange={(gapMm) => edit({ options: { ...spec.options, gapMm } })} format={(v) => fmt(v, units, 1)} />}
       {t.id === 'rows' && <RowsEditor spec={spec} edit={edit} />}
       <div className="ml-two">

@@ -4,7 +4,7 @@ import { lazy, Suspense, useDeferredValue, useMemo, useState } from 'react';
 import { Badge, Button, Card, Icon, IconButton, Input, Page, PageHeader, SegmentedControl, ShapeBadge, Slider, SplitPane } from '@/ui';
 import { paramsFile, type ParamSet } from '@/core/params';
 import {
-  BODY_ORDER, CROSS_BANDS, CROSS_SHAPES, DEFAULT_CROSSWISE, EDGE_ORDER, EDGING_PRESETS, HEADINGS, LAYERS, bandWidth, generateEdging, planRows, solveRepeat,
+  BODY_ORDER, CROSS_BANDS, CROSS_SHAPES, DEFAULT_CROSSWISE, EDGE_ORDER, EDGING_PRESET_GALLERY, GEN_LATEST, HEADINGS, LAYERS, bandWidth, generateEdging, planRows, solveRepeat,
   type CrosswiseParams, type EdgingResult, type EdgingSpec, type HeadingKind, type Layer, type LayerKind, type LayerParams, type LengthSpec,
 } from '@/core/edging';
 import { ChartView } from '@/features/chart/ChartView';
@@ -147,7 +147,11 @@ export function EdgingDesigner({ state, setState }: { state: EdgingUiState; setS
   const yarn = useDesignYarn(result.pattern, params);
   const spec = state.spec;
 
-  const setSpec = (p: Partial<EdgingSpec>, extra: Partial<EdgingUiState> = {}) => setState({ ...state, ...extra, spec: { ...spec, ...p } });
+  // an edit (anything but the terms or the title) is a new design: it is written by the latest
+  // generator; a saved design opens as it was made (spec.gen) until it is changed
+  const setSpec = (p: Partial<EdgingSpec>, extra: Partial<EdgingUiState> = {}) => setState({
+    ...state, ...extra, spec: { ...spec, ...p, ...(Object.keys(p).some((k) => k !== 'terms' && k !== 'title') ? { gen: GEN_LATEST } : {}) },
+  });
   const build = (p: Partial<EdgingSpec>) => setSpec(p, { presetId: undefined });
   const setBody = (body: Layer[]) => build({ body });
   // what the solver picked for each layer (shown on the "auto" choices)
@@ -177,7 +181,7 @@ export function EdgingDesigner({ state, setState }: { state: EdgingUiState; setS
 
       {state.mode === 'presets' && (
         <div className="dz-presets">
-          {EDGING_PRESETS.map((p) => (
+          {EDGING_PRESET_GALLERY.map((p) => (
             <button
               key={p.id} type="button" className="dz-preset" aria-pressed={state.presetId === p.id}
               onClick={() => setState({ ...state, presetId: p.id, spec: { ...p.spec, ...(spec.terms ? { terms: spec.terms } : {}) } })}

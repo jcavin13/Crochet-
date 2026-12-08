@@ -45,6 +45,7 @@ export function migrateState(raw: unknown): EdgingUiState {
     ...(s.mirror === false ? { mirror: false } : {}),
     ...(typeof s.seed === 'number' ? { seed: s.seed } : {}),
     ...(typeof s.seedVersion === 'number' ? { seedVersion: s.seedVersion } : {}),
+    ...(typeof s.gen === 'number' && Number.isInteger(s.gen) && s.gen >= 1 ? { gen: s.gen } : {}),
     ...(okCross(s.crosswise) ? { crosswise: s.crosswise } : {}),
   } : base;
   return {

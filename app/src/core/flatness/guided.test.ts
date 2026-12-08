@@ -11,7 +11,7 @@ import { compilePattern } from '../notation';
 import { layoutChart } from '../chart';
 import { stableJson } from '../graph/json';
 import { sidesOf } from '../project';
-import { guidedPolygon } from './corners';
+import { CORNER_SHARES, guidedAccepts, guidedPolygon } from './corners';
 
 const extra = fileURLToPath(new URL('../../../../spec/fixtures/extra/', import.meta.url));
 const corpus = fileURLToPath(new URL('../../../../data/corpus/', import.meta.url));
@@ -282,5 +282,43 @@ describe('arc corners: a bare chain arc that turns a corner (vintage squares; gu
     const we = explicit.diagnostics.filter((d) => d.code === 'W_SHAPE');
     expect(we.map((d) => [d.piece, d.line])).toEqual([['B', 6]]);
     expect(we[0].message).toMatch(/^declared square but .* judge it as a circle — check the corners or the shape: header\.$/);
+  });
+});
+
+describe('the declared-shape threshold is a parameter (issue M12: a third, or half for motif generator 3)', () => {
+  // the generator-1 granny octagon of the negative example above, without its plain Rnd 5: corners
+  // in Rnd 2 only, 1 of 3 polygon rounds — a third accepts it, half does not
+  const text = `title: t\nshape: octagon\nshape-from: Rnd 2\nnotation: 2\n
+Rnd 1: mr, ch 3 (counts as dc), 2 dc in ring, *ch 2, 3 dc in ring* x7, ch 2, join. (24 sts, 8 ch-2 sps)
+Rnd 2: sl st in same st, sl st in next st, sl st in next ch-2 sp, ch 3 (counts as dc), (2 dc, ch 1, 3 dc) in same sp, *(3 dc, ch 1, 3 dc) in next ch-2 sp* x7, join. (48 sts, 8 ch-1 sps)
+Rnd 3: ch 3 (does not count as st), 3 dc in same st, ch 1, sk next 2 sts, *3 dc in next ch-1 sp, ch 1, sk next 3 sts, 3 dc in next st, ch 1, sk next 2 sts* x7, 3 dc in next ch-1 sp, ch 1, sk next 3 sts, join. (48 sts, 16 ch-1 sps)
+Rnd 4: ch 3 (does not count as st), 3 dc in next ch-1 sp, ch 1, *sk next st, dc in next st, (ch 1, 3 dc in next ch-1 sp) x2, ch 1* x7, sk next st, dc in next st, ch 1, 3 dc in next ch-1 sp, ch 1, join. (56 sts, 24 ch-1 sps)
+`;
+  it('guidedAccepts: found · 3 ≥ rounds (default) or found · 2 ≥ rounds', () => {
+    expect([guidedAccepts(1, 3), guidedAccepts(1, 3, 'third'), guidedAccepts(1, 3, 'half'), guidedAccepts(2, 4, 'half'), guidedAccepts(2, 5, 'half'), guidedAccepts(0, 0, 'half')]).toEqual([true, true, false, true, false, false]);
+    expect(CORNER_SHARES).toEqual({ third: 3, half: 2 });
+  });
+  it('1 of 3 rounds: an octagon at a third (the default, what the editor, chart and sim read), a circle at half', () => {
+    const p = compile(text).pattern!;
+    expect(guidedPolygon(p.graph, 8, { from: 1 }).info?.n).toBe(8);
+    expect(guidedPolygon(p.graph, 8, { from: 1, corners: 'half' }).info).toBeNull();
+    expect(detectPolygon(p.graph)?.n).toBe(8);
+    expect(detectPolygon(p.graph, { corners: 'third' })?.n).toBe(8);
+    expect(detectPolygon(p.graph, { corners: 'half' })).toBeNull();
+    expect(shapeVerdict(p.graph)).toMatchObject({ shape: 'polygon', source: 'declared' });
+    expect(shapeVerdict(p.graph, { corners: 'half' })).toMatchObject({ shape: 'circle', source: 'default' });
+    const P = paramsFor(p);
+    expect(analyzeFlatness(p.graph, P).rule).toMatchObject({ shape: 'polygon', source: 'declared' });
+    expect(analyzeFlatness(p.graph, P, { corners: 'half' }).rule).toMatchObject({ shape: 'circle', source: 'default' });
+    // the default is a third: no caller that passes nothing sees a different verdict
+    expect(stableJson(analyzeFlatness(p.graph, P, { corners: 'third' }).rounds)).toBe(stableJson(analyzeFlatness(p.graph, P).rounds));
+  });
+  it('every reference with a declared shape reads the same at either share (corners in at least half their rounds)', () => {
+    for (const f of ['granny_square_3', 'granny_octagon', 'mitred_square', 'guided/arc_corner_square', 'guided/arc_corner_medallion']) {
+      const p = JSON.parse(readFileSync(extra + `${f}.graph.json`, 'utf8'));
+      const sig = (i: ReturnType<typeof detectPolygon>) => i && JSON.stringify({ ...i, groups: [...i.groups] });
+      expect(detectPolygon(p.graph), f).not.toBeNull();
+      expect(sig(detectPolygon(p.graph, { corners: 'half' })), f).toBe(sig(detectPolygon(p.graph)));
+    }
   });
 });

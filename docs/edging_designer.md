@@ -3,8 +3,81 @@
 Status: **first version built** 2026-12-09 (issue N5): `app/src/core/edging/`, `app/src/features/edging/`
 (route `#/edging`, nav entry "Edgings"); **round 2** 2026-12-10 (corpus vocabulary, mitred frames,
 crosswise edgings); **round 3** 2026-12-11 (knot and roll stitches, fitted arch heading, crosswise shapes,
-insertion and corners); **round 4** 2026-12-11 (ring band, two-row fan travel). The original proposal
-(2026-12-06) follows the "As built" sections.
+insertion and corners); **round 4** 2026-12-11 (ring band, two-row fan travel); **round 5** 2026-12-12
+(generator 2: frames that turn and close). The original proposal (2026-12-06) follows the "As built" sections.
+
+## Round 5 (2026-12-12): generator 2
+
+The blocked view (round 11, `docs/feedback/2026-12-12-blocked-round11.jpg`) found three faults of the
+generator. Decision 55 holds: everything live keeps its text. The fixes are behind a **generator version**
+(`EdgingSpec.gen`. Absent means 1, frozen; `GEN_LATEST = 2`), and generator 2 changes only frames. Every other
+design writes the same text under both. Contact sheet: `docs/feedback/2026-12-12-edging-round5.jpg`.
+
+**Mitred frames (`frame.ts` `frameHeading`, `generate.ts`).** In generator 1 Row 1 had no corner increase, so the
+foundation and Row 1 were a straight strip bent round each corner and the inner corner could not be sharp.
+The increases were sized from Row 1's centre line. Row 2's `(a dc, ch 1, a dc) in next st` gains 2a − 1
+stitches and a chain, not 2a, and the check counted that chain as a stitch. Row 2 came out short of its place:
+the frame-scallop swatch's Row 2 was stretched 9.3 % in the blocked view's reference and 5.4 % blocked.
+Generator 2 takes the foundation as the sharp inner edge. A row's course is its top, so a row whose top stands
+Y above the foundation needs 2·Y more at each corner. Row 1 works (2a + 1) sts in each corner chain and a + 1
+in the first and last. Row 2 works (a, ch 1, a) in each corner's centre stitch, which gains (2a − 1)·w plus a
+chain's width. Later rows work (a, ch 1, a) in the corner chain, and the ends take a more each row. a follows
+the running total in mm against 2·Y. The row check is now (course − 3 corner chains × (1 − ch/sc width)) over
+(foundation + 8·Y), and every row of the four presets is within ±3 %. The chart still finds the ch-1 corner
+stacks from Row 2 and draws the frames mitred. All four headings with five body layers compile, lie flat
+and are drawn mitred (tested).
+
+| frame (small frame swatch, sim) | blocked, old → new | Row 2 strain blocked, old → new |
+|---|---|---|
+| scallop | 5.4 % → 4.6 % | +5.4 % → −0.2 % (reference +9.3 % → −1.7 %) |
+| fans on arches | 3.6 % → 2.8 % | +3.6 % → +1.8 % |
+| filet (insertion, dc heading) | 6.4 % → 6.9 % | +1.1 % → +1.6 % |
+| corded border | 2.8 % → 2.8 % | +2.3 % → +2.5 % |
+
+All four block flat as full patterns too (3.0, 4.0, 5.0, 2.3 %). The split fourth corner is still sewn by
+hand and is open in the blocked view, as before.
+
+**Crosswise corners (`crosswise.ts` `cornerPlan2`).** A pair of short rows over the outer k stitches turns
+the strip by 2h/(k·w), where h/w is about 1.9 for dc. A 5-stitch band can only reach 73° (one pair over 3) or
+109°. The preset's four corners turned about 292° and its ends lay 82° and 16 stitch widths apart. Generator 2
+combines pairs of different widths (up to four, widest first) and takes the sum nearest 90°: 7 sts gives 6 then
+4 (90.7°), and 9–12 sts give within 0.6°. Pairs of different widths are separated by one whole shape, because
+nested short rows of different widths form a bump rather than a wedge (the blocked view's `findWedges` reads
+them the same way). A corner more than `CROSS_CORNER_TOL_DEG` = 1.5° from a right angle is not turned. Bands
+of 3 to 6 stitches (6 reaches only 87°) give a warning that names the nearest band that works, and the
+strip is worked straight to be eased round the corners. The new preset has a 7-stitch band. In the sim's
+reference each corner is 36° + 54°, the ends meet within 3° and it blocks flat (2.7 %). Blocked, the corners
+relax to 83–86° and the open ends lie 16° and 3 stitch widths apart (old: 82°, 16 widths).
+
+**Presets.** `frame-scallop-2`, `frame-fan-arches-2`, `frame-filet-2`, `frame-crab-2` and `crosswise-frame-2`
+replace the faulty five in the gallery (`EDGING_PRESET_GALLERY`, still 31) under the same labels.
+`EDGING_PRESETS` stays the frozen 31. The old ids are `hidden` in `ALL_EDGING_PRESETS` and open unchanged
+by link or saved state (`edgingPresetById`).
+
+**Surprise me version 5** (`RANDOM_LATEST = 5`) draws as version 4 and writes with generator 2. It never
+draws a frame, so its rows are version 4's and only the header says "surprise v5". In the UI, any edit
+other than terms or title writes with the latest generator. A saved design keeps its `gen` until it is
+changed.
+
+**Identity.** Hashes recorded before the change (edging equalled origin/main): the text and the full result
+(rows, warnings, notes, stats) of all 31 presets, and of random v1–v4 seeds 0–99 (400 draws), are
+byte-identical after it. They are pinned in `round5.test.ts` alongside the earlier pins.
+
+**Roll fans: nominal width, not changed.** The blocked view reads roll fans "firm pinning" (10.7 % swatch,
+17.5 % full). The two sides assume different widths and neither has a measurement:
+- the generator takes a roll as `rollWidthSc(w) = max(1, w / ROLL_WRAPS_PER_SC)` sc wide, which is 2 at 10 wraps
+  (`check.ts`, now a named, documented constant). This is an inference from the 1915 border's proportions
+  (`docs/round_catalogue.md` #11), and the layer sizes its fans with it (`layers.ts`).
+- the sim builds a roll as the compiler's hdc node (`graph/compile.ts`) and gives it an hdc's width; only the
+  height grows with the wraps (`sim/network.ts` and `flatness` `rollHeight`). So it reads the fan as about
+  half as long.
+The pattern is unchanged. A sample measured in thread would settle it.
+
+**Left / for other modules.** The blocked view's mitre rule (physics E1r(a), `evenMitre`) puts the corner
+apex on Row 1's centre line, as generator 1 sized it. For generator-2 frames the apex is the foundation, so
+the reference layout crowds Row 1's corner fans (the filet frame's Row 1 is +6.9 % blocked, +6.4 % before).
+The chart draws a crosswise frame straight (the designer's chart shows a straight 4-shape swatch), so its
+corners are seen only in the blocked view.
 
 ## Round 4 (2026-12-11)
 

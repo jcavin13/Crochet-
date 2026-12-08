@@ -222,6 +222,14 @@ def reference_embedding(net: Network, upto_round: int | None = None) -> Embeddin
         # own chains) -- not a circle: drawn by their own rest lengths
         kind = "outline"
         _geodesic_layout(net, inc, P, placed)
+    elif getattr(net, "stadium", None) is not None:
+        # E2o (round 12, crolab.stadium): an oval worked round both sides of a foundation chain is a stadium
+        kind = "outline"
+        st = net.stadium
+        for i in range(n):
+            if inc[i] and st.has[i]:
+                P[i] = (st.qx[i], st.qy[i])
+                placed[i] = True
     else:
         _circle_layout(net, inc, P, placed, radii)
         for p in net.virtual_space:
@@ -1047,6 +1055,10 @@ def _harmonic_fill(net: Network, inc: np.ndarray, P: np.ndarray, placed: np.ndar
     for a, b, L, k in zip(net.i, net.j, net.L, net.k):
         a, b = int(a), int(b)
         if not (inc[a] and inc[b]):
+            continue
+        # (a spring between two placed particles adds nothing; it may have no length: a turning chain
+        # laid on its stitch, outline round_fan_row)
+        if idx[a] < 0 and idx[b] < 0:
             continue
         w = float(k) / float(L)
         for x, y in ((a, b), (b, a)):

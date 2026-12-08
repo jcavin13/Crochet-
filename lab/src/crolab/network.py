@@ -57,6 +57,7 @@ class Network:
     project: object = None  # crolab.project.ProjectNet: multi-piece patterns (SPEC_NOTES N11-N15)
     course: object = None   # CourseGroups of the reference geometry (N1); used by crolab.embedding
     c2c: object = None      # crolab.spine.C2CNet: corner-to-corner tiles on their grid (N23)
+    stadium: object = None  # crolab.stadium.Stadium: (round 12) an oval round a foundation chain (E2o)
 
     @property
     def m(self) -> int:
@@ -759,10 +760,50 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
     if metric:
         from .outline import apply_outline, build_outline
         fl = cfg.get("flatness", {})
-        outline = build_outline(g, w_eff, w, h, fl.get("chain_nominal", 0.85), fl.get("tol", 0.1))
+        # (round 11) the app's current network (not version 1): mitred strips mitre to mitre, crosswise
+        # wedges turned, a row worked round a side fan rounded
+        outline = build_outline(g, w_eff, w, h, fl.get("chain_nominal", 0.85), fl.get("tol", 0.1),
+                                {"even_sides": True, "wedges": True, "round_fans": True})
         if outline is not None:
             counting = [g.counts_as_stitch(i) for i in range(n)]
             apply_outline(outline, [nd["round"] for nd in g.nodes], counting, chsp_chain, Lc, gen, n)
+
+    # E2o (round 12; TypeScript the same, not for its version 1): an oval round a foundation chain
+    # takes its wale, shear and wale-bend rest lengths from its stadium (crolab.stadium), its
+    # foundation chain the straight sides' length, and its course bends their chord there (scaled
+    # from the stadium path to the stitches' own length), not from E2's disc
+    stadium = None
+    if metric and outline is None and c2c is None:
+        from .stadium import is_oval, stadium_reference
+        if is_oval(g):
+            stadium = stadium_reference(g, cg, w, h, g.counts_as_stitch)
+    if stadium is not None:
+        def s_has(p):
+            return p < n and stadium.has[p] == 1
+
+        def s_dist(a, b):
+            return math.hypot(float(stadium.qx[a] - stadium.qx[b]), float(stadium.qy[a] - stadium.qy[b]))
+        for idx, (a, b, L, k, t) in enumerate(gen):
+            if not s_has(a) or not s_has(b):
+                continue
+            if t in (WALE, SHEAR, BEND_WALE):
+                if g.nodes[a]["round"] != g.nodes[b]["round"]:
+                    gen[idx] = (a, b, s_dist(a, b), k, t)
+                continue
+            lo, hi = min(a, b), max(a, b)
+            r = g.nodes[lo]["round"]
+            Pk = float(stadium.per[r])
+            if t in (COURSE, BEND_COURSE) and r == 0 and g.nodes[hi]["round"] == 0:
+                gen[idx] = (a, b, max(L, s_dist(lo, hi)), k, t)
+                continue
+            if t != BEND_COURSE or hi - lo != 2 or g.nodes[hi]["round"] != r or not Pk > 0 or not s_has(lo + 1):
+                continue
+            path = float(stadium.S[hi] - stadium.S[lo])
+            path -= Pk * math.floor(path / Pk + 0.5)
+            path = abs(path)
+            if path < 1e-9:
+                continue
+            gen[idx] = (a, b, s_dist(lo, hi) * (Lc(lo, lo + 1) + Lc(lo + 1, hi)) / path, k, t)
 
     # N5: spines (chains with stitches worked back along them) are doubled cords: every spring
     # between two nodes of one spine takes its rest length from the spine's flat reference layout,
@@ -1086,6 +1127,7 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
         space_particle=space_particle, anchor_particles=anchors, width=w, height=h, graph=g,
         params=params, slack=np.array([is_slack(a[0], a[1], a[4]) for a in arr], dtype=bool),
         spines=spines, pointed_loops=pointed, outline=outline, course=cg, c2c=c2c,
+        stadium=stadium,
     )
 
 

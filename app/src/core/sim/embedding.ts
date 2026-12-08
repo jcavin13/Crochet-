@@ -102,6 +102,11 @@ export function referenceEmbedding(net: Network, uptoRound?: number, config: Sim
     // chains, also when a border round follows its rows) — not a circle: drawn by their own rest lengths
     kind = 'outline';
     geodesicLayout(net, inc, P, placed);
+  } else if (net.stadium) {
+    // E2o (round 12, stadium.ts): an oval worked round both sides of a foundation chain is a stadium
+    kind = 'outline';
+    const st = net.stadium;
+    for (let i = 0; i < n; i++) if (inc[i] && st.has[i]) put(i, st.qx[i], st.qy[i]);
   } else {
     circleLayout(net, inc, P, placed, config, radii);
     for (const p of net.virtualSpace.keys()) if (inc[p]) put(p, 0, 0);

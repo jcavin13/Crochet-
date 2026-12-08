@@ -25,7 +25,7 @@ or space of an earlier piece.
           colors?: Record<string,string>,  // colour-key remap of this copy (def key → palette key)
           shape?: { n, rect?, from?, part? },  // the definition's declared outline (from: global round index; part: half / quarter)
           joins?: PieceJoin[] }         // the side pairs this piece joins (below)
-  PieceJoin { piece, side, to, toSide, method, point?, toPoint?, blo?, easing? }
+  PieceJoin { piece, side, to, toSide, method, point?, toPoint?, pointAt?, toPointAt?, blo?, easing?, at?, index?, toIndex? }
             // side `side` of piece `piece` is joined to side `toSide` of piece `to`; method:
             // "as you go" | "sc seam" | "sl st seam" | "whip stitch" | "mattress"
   ```
@@ -263,12 +263,19 @@ chain loops; the stitches between stay free. The join points are then only those
   combined with `and` (`joining picot 1 to picot 3 of Flower 1 and picot 2 to picot 2 of Flower
   2`). A picot takes one join (`E_SIDE_JOINED_TWICE`); a loop may take two (a corner loop meeting
   two neighbours). For circles the join also records a touch point on each circle (`point` /
-  `toPoint`), so the placement solver places them as for `joining point …`: of the two points
-  either side of each picot (loop), the pair that brings the two picots together (a picot δ past
-  its point on one circle and δ' on the other meet when δ + δ' = 0). Known limit: the solver works
-  from touch points only, so a second join between the same two circles (two picots of one flower
-  to two of the next) is reported `W_JOIN_LOOP`, and three flowers joined in a triangle seldom
-  close within its tolerance; the stitches are right either way.
+  `toPoint`): of the two points either side of each picot (loop), the pair that brings the two
+  picots together (a picot δ past its point on one circle and δ' on the other meet when δ + δ' = 0;
+  when the offsets are not opposite the two candidate pairs tie and the first is kept). It also
+  records where the picot itself lies, in point steps (`pointAt` / `toPointAt`, optional, 1-based
+  and fractional: 3.25 is a quarter of the way from point 3 to point 4). The placement solver
+  (core/project/layout.ts, `joinPoint`) touches the circles at those exact positions, so every
+  joined pair of picots meets; a piece joined at picots to two or more placed pieces, from which no
+  other piece is placed (a filler in a gap), is then set where its picots best meet all its
+  partners' (least squares). Whole points alone could turn a circle 30° from one join to the next
+  (fixed 2026-12-08). The check of a join loop (`W_JOIN_LOOP`) compares where a circle's centre
+  lies, not its rotation. Two picots of one circle joined to two of the next still give
+  `W_JOIN_LOOP` (two circles touch at one point, so both pairs cannot meet); the stitches are right
+  either way.
 * The explicit form is the same text an `at picots` join compiles through: `ch-2 picot, along side
   2 of Motif 1, sl st in 1st picot of it` (picots are on the facing list `along` walks, in place
   after the target each follows; `next / Nth / last picot of it`). It gives the same stitches.

@@ -4122,7 +4122,9 @@
       "index": 1,
       "toIndex": 4,
       "point": 2,
-      "toPoint": 8
+      "toPoint": 8,
+      "pointAt": 1.833333,
+      "toPointAt": 7.833333
      }
     ]
    },
@@ -4146,7 +4148,9 @@
       "index": 1,
       "toIndex": 4,
       "point": 2,
-      "toPoint": 8
+      "toPoint": 8,
+      "pointAt": 1.833333,
+      "toPointAt": 7.833333
      }
     ]
    }

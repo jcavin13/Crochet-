@@ -1,0 +1,50 @@
+{
+ "name": "square_corners_off",
+ "rule": {
+  "shape": "polygon",
+  "name": "square",
+  "source": "declared"
+ },
+ "rounds": [
+  {
+   "round": 0,
+   "class": "flat",
+   "shape": "circle",
+   "e_min": -0.4,
+   "e_max": 0,
+   "e": 0,
+   "rho": 8.276057,
+   "r": 8.276057
+  },
+  {
+   "round": 1,
+   "class": "flat",
+   "shape": "polygon",
+   "e_min": 0.025641,
+   "e_max": 0.025641,
+   "e": 0.025641,
+   "rho": 14.451057,
+   "r": 14.451057
+  },
+  {
+   "round": 2,
+   "class": "ruffle",
+   "shape": "polygon",
+   "e_min": 0.37931,
+   "e_max": 0.37931,
+   "e": 0.37931,
+   "rho": 20.626057,
+   "r": 20.626057
+  },
+  {
+   "round": 3,
+   "class": "flat",
+   "shape": "polygon",
+   "e_min": 0.038961,
+   "e_max": 0.038961,
+   "e": 0.038961,
+   "rho": 26.801057,
+   "r": 26.801057
+  }
+ ]
+}

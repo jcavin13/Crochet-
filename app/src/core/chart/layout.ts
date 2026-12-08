@@ -177,7 +177,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
   const shapes = opts.shapes !== false;
   const borderStart = !radial && shapes ? graph.rounds.findIndex((r, k) => k > 0 && r.kind === 'round' && graph.rounds[k - 1].kind === 'row') : -1;
   const stadium = radial && shapes && safe(() => detectStadium(graph), false);
-  const poly = radial && shapes && !stadium && opts.symmetric !== false ? safe(() => detectPolygon(graph), null) : null;
+  const poly = radial && shapes && !stadium && opts.symmetric !== false ? safe(() => trustedCorners(graph, detectPolygon(graph)), null) : null;
   // a rectangle worked round a foundation chain (corners growing every round): from its first
   // cornered round on, rounded rectangles round the chain instead of stadiums
   const stadRect = stadium ? safe(() => detectStadiumRectangle(graph), null) : null;
@@ -534,6 +534,9 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     return out;
   };
 
+  /** a filet row's first mesh: its counting chain's column stands one chain beyond the base chain
+   *  it is worked into (the foundation's last base chain, drawn along the base) */
+  const filetFoot = new Set<number>();
   for (const R of graph.rounds) {
     const k = R.index;
     const fl: RoundFlatness | undefined = flat?.rounds[k];
@@ -1060,9 +1063,9 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     if (!items.some((it) => it.kind !== 'ch' && it.kind !== 'tchLoose')) {
       for (const it of items) if (it.kind === 'ch') it.half = DIM.stHalf;
       // (the first mesh of a filet row, "dc in 8th ch from hook (skipped ch count as dc, ch 2)": its
-      // counting chain stands on the last base chain, and the chain it turns from is part of the
-      // mesh's base — drawn upright in the column — so the base chains under the first mesh are one
-      // fewer than under the others: they are spread to the others' width, the square square)
+      // counting chain stands on the last base chain — the chains it turns from rise beside it — so
+      // the base under the first mesh is the last base chain and the one before: both drawn along
+      // the base, as many as under the others, and the column one chain beyond, the square square)
       const chIdx = new Map<number, number>();
       items.forEach((it, i) => { if (it.kind === 'ch') chIdx.set(it.rep, i); });
       for (const nd of graph.nodes) {
@@ -1081,10 +1084,8 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         if (c2 !== c || !s2 || s2.type === 'ch' || s2.into.length !== 1 || !('node' in s2.into[0])) continue;
         const d2 = s2.into[0].node, sg = Math.sign(t - d);
         if (!sg || Math.sign(d - d2) !== sg || Math.abs(d - d2) !== c + 1 || Math.abs(t - d) !== c || !chIdx.has(d)) continue;
-        const n = c - 1;
-        if (n < 1) continue;
-        const h = (DIM.stHalf * c) / n;
-        for (let x = Math.min(d, t) + 1; x < Math.max(d, t); x++) { const i = chIdx.get(x); if (i !== undefined) items[i].half = h; }
+        if (c < 2) continue;
+        filetFoot.add(nd.id);
       }
     }
     const lin = (it: Item) => 2 * it.half;
@@ -1274,6 +1275,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
           const sg = i === stIdx[0] ? 1 : i === stIdx[stIdx.length - 1] ? -1 : 0;
           if (!sg || stIdx.length < 2) continue;
           const nb = items[stIdx[sg > 0 ? 1 : stIdx.length - 2]], b = graph.nodes[nb.rep].into[0];
+          if (filetFoot.has(it.rep)) { it.t -= sg * dir * 2 * DIM.stHalf; continue; }
           if (!b || !('node' in b) || b.node !== a.node) continue;
           it.t -= sg * dir * 0.32;
           // (no room of its own along the row: it stands in the dc's)
@@ -1550,8 +1552,11 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
           for (let q = i; q <= j; q++) target[q] = ts[q - i];
         }
         // (and the band's stitch beside it holds its place: the fan spreads away from the band)
+        // (a loop at the row's end — a crosswise edging's "ch 5" the fan comes back into — firmly:
+        // the band's edge stitch pulled a little towards its fan on every such row leans the band)
+        const endLoop = (() => { const S = graph.spaces[s0], Rs = S && graph.rounds[S.round]; return !!Rs && S.chains.length > 0 && S.chains[S.chains.length - 1] === Rs.last; })();
         if (j - i >= 2) for (const q of [i - 1, j + 1]) if (q >= 0 && q < n && solveItems[q].kind === 'st' && sp(q) < 0) {
-          weight[q] = Math.max(weight[q], 10);
+          weight[q] = Math.max(weight[q], endLoop ? 1000 : 10);
           // (its stitch beside the band no wider apart than their tops need)
           gap[Math.min(q, q === i - 1 ? i - 1 : j)] = Math.min(gap[Math.min(q, q === i - 1 ? i - 1 : j)], 0.4);
         }
@@ -1713,7 +1718,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         const h = F.height(p.x, p.y);
         sh += h; si += p.ramp; maxH = Math.max(maxH, h);
       }
-      if (beyondTch.has(it.rep) && pts.length) { const [bx, by] = F.pos(s, F.height(pts[0].x, pts[0].y)); pts[0] = { x: bx, y: by }; }
+      if ((beyondTch.has(it.rep) || filetFoot.has(it.rep)) && pts.length) { const [bx, by] = F.pos(s, F.height(pts[0].x, pts[0].y)); pts[0] = { x: bx, y: by }; }
       // (rows: stitches worked together into a chain space — filet's "2 dc in next ch-2 sp" — stand
       // upright, each over its own place in the space, evenly across it: a solid mesh reads as a
       // filled square, not as a V from the space's middle)
@@ -3620,3 +3625,37 @@ export function outlineRadius(r: ChartRound, theta: number): number {
   const t = f - Math.floor(f);
   return o[i] * (1 - t) + o[(i + 1) % M] * t;
 }
+
+/**
+ * The polygon's corner groups as the chart uses them: a round's groups that the next round's corners
+ * are not worked over are dropped (the round is then cornered under the next round's corners).
+ * (A "bridged" corner — "ch 5, sk next sp" — turned by the round above, while the detector took the
+ * round's fans for its corners: drawn as found, every corner of the round above stood mid-side and the
+ * squared rounds swirled a quarter turn.)
+ */
+function trustedCorners(g: Graph, poly: ReturnType<typeof detectPolygon>): ReturnType<typeof detectPolygon> {
+  if (!poly) return poly;
+  const groups = new Map(poly.groups);
+  const ks = [...groups.keys()].sort((a, b) => b - a);
+  for (const k of ks) {
+    const up = groups.get(k + 1), own = groups.get(k);
+    if (!up || !own || up.length !== own.length) continue;
+    const near = (id: number) => own.some((gr) => id >= Math.min(...gr) - 1 && id <= Math.max(...gr) + 1);
+    // (a corner of the round above that is a bare chain arc, worked into nothing, is no evidence)
+    let over = 0, seen = 0;
+    for (const gr of up) {
+      const ids: number[] = [];
+      for (const u of gr) for (const a of g.nodes[u]?.into ?? []) {
+        if ('node' in a) ids.push(a.node);
+        else ids.push(...(g.spaces[a.space]?.chains ?? []));
+      }
+      const under = ids.filter((id) => g.nodes[id]?.round === k);
+      if (!under.length) continue;
+      seen++;
+      if (under.some(near)) over++;
+    }
+    if (seen && over * 2 < seen) groups.delete(k);
+  }
+  return groups.size === poly.groups.size ? poly : { ...poly, groups };
+}
+
