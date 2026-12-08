@@ -179,3 +179,32 @@ The code for (b) is a one-line extra condition: `cluster.every((id) => graph.nod
 - **On the sheet:** the over-full rosettes become more compact, and their legs are shorter but still long. The trial halves J1 but does not remove it. Flower-4's scallops get crowded at 0.26.
 
 **Cost:** 285 charts change, 133 of them presets, so every saved design's chart would look different. Pattern text is unaffected, since this is drawing only. If wanted, 0.26 is the gentler value. Because 0.22 gains little over 0.26, the effect has nearly saturated: the remaining length comes from the fan geometry, not the room rule.
+
+## Merge blockers fixed, and the four pieces added on 2026-12-08
+
+**vintage-riego-vine-leaf-3, round 3: two chains 0.03 apart (fixed in the layout).**
+- **The round:** round 3 runs "ss in next 2 sts, sk next 4 sts, ss in next 2 sts" down into the notch between two lobes.
+- **The cause:** slip stitches that travel over the round below are placed on their stitches but take no room in the angle solver. The leaf tip next to the notch is crowded, and it pushed the following sc (node 211) 20° back, behind the last slip stitch.
+- **The effect:** the loop "ch 4" that leads to the sc ran backwards past it and met the next loop at the same point.
+- **The fix (`layout.ts`, before `solveOrdered`):** in a closed radial round, the two items either side of such a run keep at least the stretch of course the run covers (from its first to its last stitch below) open between them.
+- **Charts changed:** vintage-riego-vine-leaf-3 only, out of 357 compared.
+- The leaf as a whole is still a poor drawing. It is worked in turned rounds on three unequal loops and drawn on a circle, so round 2's petals are long converging fans. A leaf frame would be a separate task.
+
+**vintage-corticelli-1919-oval-cover: "Foundation span 94 > 2π" (the test's scope, not the layout).**
+- A stadium's foundation chain is laid out on purpose as a straight line, with its course in chart units: 95 chains span 94.
+- The check "a closed round fits in one turn" was applied to this open chain. No corpus piece before had a stadium foundation longer than 7 chains, so the check never fired.
+- In `layout.test.ts`, the span check now applies only to closed rounds. For a stadium's foundation it is replaced by the check that the foundation actually satisfies: every chain lies on the line.
+
+**Review of the four new pieces** (all now pass the chart tests):
+- **corticelli-1919-oval-cover:** reads correctly.
+  - The long sides are clean, and the 6-dc corner fans step out round by round.
+  - The right cap's fans sit about 30° above the axis, while the left cap's sit on it. This follows the round starts in the text, not a fault.
+  - The stitches between the cap fans lean as long slanted legs over two or three round bands. Low severity.
+- **corticelli-1919-wedge-wheel-8:** reads correctly.
+  - The spokes of rounds 2-6 and the 8 wedges are clear.
+  - In rounds 7-9, each wedge's dc converge on one or two points (from "4 dc in next st" growing to 32 per wedge), so the wedge roots are broom-like. Low severity, the same family as J1.
+- **priscilla-1914-fan-medallion-16:** reads correctly. Round 4's shells, "(dc, 5 tr, dc) in ch-3", stay fans, since their loop is under 5 chains.
+- **priscilla-1912-layered-rose-6:** **defect, medium.**
+  - Rounds 8, 10 and 12 start with "ch N (loop)" before their first sc, so the first loop of each round spans the seam.
+  - Rounds 9, 11 and 13 put a petal into that seam loop, and it is drawn crushed into a narrow strip along the seam (top left on the chart). The round numbers 7-13 float in the empty sector beside it.
+  - The other five petals of each round are fine. Not fixed here.
