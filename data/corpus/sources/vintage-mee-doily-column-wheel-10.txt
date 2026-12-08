@@ -1,0 +1,43 @@
+Title:      Sixteenth Doily
+Book:       Crochet Explained and Illustrated. Second Series. With numerous engravings
+Author:     Cornelia Mee
+Publisher:  David Bogue, Fleet Street, London (title page)
+Year:       1846 (title page: "MDCCCXLVI")
+Source:     Internet Archive scan (Google Books scan of a Bodleian Library copy), identifier crochetexplaine01meegoog (https://archive.org/details/crochetexplaine01meegoog), supplied as a PDF by the repository owner; the PDF is not redistributed here
+Retrieved:  2026-12-08 (the archive's OCR text corrected against the page images rendered at 130-200 dpi, word by word)
+Public domain: published 1846 (before 1929); the archive item is marked NOT_IN_COPYRIGHT
+Section:    "Sixteenth Doily", printed pp. 29-30 of the doily section (PDF pp. 116-117)
+Material (introduction to the doilies, printed p. 2, PDF p. 89): Boar's-head cotton, No. 8 or 10, and a crochet needle, No. 16.
+Note:       the doily section, "Directions for Twenty-four Crochet Doilies in very Beautiful Open Patterns", follows the engraved plates of the same volume and has its own pagination from 1; printed page n of the section is PDF page 87 + n. Printed page breaks are marked [p. n]. The introduction (printed pp. 1-2), Mee's note on "chain stitches" and "loops" (printed p. 9) and her 1845 definitions of the two stitches are copied after the pattern, because the transcription depends on them.
+---
+SIXTEENTH DOILY.
+Tie a round of cotton as before.
+First round:—Work a long stitch, make 3 chain stitches; repeat this 20 times.
+Second round:—Work a stitch of double crochet into the chain stitches of last round, make 4 chain stitches, and repeat.
+Third round:—Same as second.
+Fourth round:—Same as second.
+Fifth round:—Same as second, but 5 chain stitches between instead of 4.
+Sixth round:—Work 6 long stitches into successive loops, beginning on the [p. 30] stitch of double crochet in last round, make 4 chain stitches, work a stitch of double crochet into the next chain stitches in last round, make 4 chain stitches, and repeat.
+Seventh round:—Work 4 long stitches over the 6 in last round, beginning on the second, make 5 chain stitches, work a stitch of double crochet, over the 1 in last round, make 5 chain stitches, and repeat.
+Eighth round:—The same as seventh, but 6 chain stitches instead of 5.
+Ninth round:—The same as seventh, but 7 chain stitches instead of 5.
+Tenth round:—Work a long stitch over the stitch of double crochet in last round, make 5 chain stitches, miss 5 loops, work a long stitch into each of the next 8 loops, make 5 chain stitches, and repeat.
+Eleventh round:—Work 10 stitches of double crochet over the 8 long stitches, beginning on the loop before the 8 long stitches in last round, make 6 chain stitches, and repeat.
+Twelfth round:—Work a long stitch into every loop.
+
+[Doily section, printed p. 1 (PDF p. 88), headed "CROCHET." and, in black letter, "Directions for Twenty-four Crochet Doilies in very Beautiful Open Patterns."]
+
+THESE doilies are worked round and round; and, to prevent the commmencement [sic: "commmence-" at the line end] of the different rounds being perceived, it is necessary to begin each separately. Most of the rounds are done in the long stitch used in single open crochet, described under that name in my previous works on Crochet. The commencing stitch for each round that begins with a long stitch is as follows:—Lay the end of your cotton between your work and your forefinger, take the cotton up on the crochet and work into the loop or into the hole (as each row will mention), draw the cotton through; you will now have 2 stitches on your crochet, draw the cotton again through one of these stitches, and then through [p. 2] the two, this makes the 1st stitch; the others are done in the usual way. To fasten off the round, you will find the commencing stitch is deficient the chain stitch at the top; to make this, insert the crochet through the loop of the 2d stitch, and draw the cotton through; this will produce 2 loops on your crochet, draw one through the other, cut off the cotton and draw it through to the right side without taking it again on the crochet, then put your crochet through from the back and take this end to the wrong side, tie the two ends together in a firm knot, and cut them off. Boar's-head cotton, No. 8 or 10, and a crochet needle, No. 16, are recommended.
+
+[Printed p. 9 (PDF p. 96), at the end of the Fourth Doily:]
+In all these doilies, where it says, "work into the chain stitches," it means work into the hole; unless expressed, "work into the loops."
+
+[Stitch definitions referred to above ("described under that name in my previous works"), from Cornelia Mee, Crochet Explained and Illustrated (first series), London, 1845, Internet Archive crochetexplaine00meegoog, supplied as a PDF by the repository owner; checked against the page images rendered at 150 dpi.]
+
+[1845, printed pp. 2-3 (PDF pp. 81-82):]
+DOUBLE CROCHET.
+This may be worked round and round, or in rows; if the latter, you must always break off at the end of every row, as it cannot well be done backwards and forwards, especially if intended to have a pattern on it. After the foundation is made, you will have one loop on your needle; insert the crochet through the next, and then draw your wool or silk through both; this still leaves a [p. 3] loop on your crochet, keep this on it, and draw your wool through the next loop, and then through both. [...]
+
+[1845, printed p. 4 (PDF p. 83):]
+SINGLE OPEN CROCHET.
+Make a chain or foundation as before. Commence with 1 plain stitch, bring the silk round the crochet, and pass it through the next loop of the chain, bringing the silk through. This will produce 3 stitches on the needle; draw the silk through the 2 first, which will leave 2; draw the silk again through these two, this will produce a long firm stitch; make a chain stitch, miss one of the foundation stitches, repeat the stitch just described alternately with the chain stitch.

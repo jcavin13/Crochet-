@@ -6,7 +6,7 @@ import type { Graph, Node } from '../graph';
 import { stitchCounting } from '../graph/queries';
 import { simConfig, stitchParam, type ParamSet } from '../params';
 import { heightOf, knotLength } from './stitch315';
-import { cornerGroups, detectPolygon, detectStadiumRectangle, borderCornerGroups, starPolygon, type CornerShare, type PolygonInfo } from './corners';
+import { cornerGroups, detectPolygon, detectStadiumRectangle, borderCornerGroups, starPolygon, groupSpans, spanIds, type CornerShare, type PolygonInfo } from './corners';
 import { polygonCheck, polygonCornerGrowth, edgeFit, fitRowEnds, ruleText, type EdgeClass, type PolygonInput } from './polygon';
 import { borderListsCached, nodeCounts, anchorId, type Entry } from '../graph/targets';
 import { projectFlatness, type BorderFit, type JoinFit, type PieceFlatness } from './joinfit';
@@ -22,7 +22,7 @@ export type RoundClass = ShapeClass | 'n/a';
  */
 export type RoundShape = 'circle' | 'polygon' | 'border' | 'rows';
 
-export { cornerGroups, detectPolygon, detectStadium, detectStadiumRectangle, borderCornerGroups, shapeVerdict, guidedPolygon, starPolygon, guidedAccepts, CORNER_SHARES } from './corners';
+export { groupSpans, cornerGroups, detectPolygon, detectStadium, detectStadiumRectangle, borderCornerGroups, shapeVerdict, guidedPolygon, starPolygon, guidedAccepts, CORNER_SHARES } from './corners';
 export type { CornerShare, DetectOptions } from './corners';
 export type { PolygonInfo, ShapeVerdict, GuidedResult } from './corners';
 export * from './polygon';
@@ -61,6 +61,12 @@ export interface PolygonDetail {
    * requirement — the next round's corners catch up; the running total stays the judge.
    */
   plain?: boolean;
+  /**
+   * (rule v0.4.4) flat only because its side stitches may be pushed together on the chain they are
+   * worked into (R3 on a polygon side): the verdict reads 'flat (packed)', as on a circle round.
+   * Up to v0.4.3 the message said so but the label read 'flat' (audit 2026-12-08 §4.1 d).
+   */
+  packed?: boolean;
   corner?: CornerEdit;
 }
 
@@ -209,8 +215,12 @@ export interface FlatnessOptions {
    * packing on polygon sides, an undeclared star judged as its detected polygon), 'v0.4.2' rings and
    * ovals as before v0.4.3 (no crowded-ring opening, no side check on ovals) — for comparison. (The
    * declared-shape threshold, `guidedAccepts`, is detection, the same for every rule: see `corners`.)
+   * 'v0.4.4' (opt-in, audit 2026-12-08 §4.1; spec/flatness.md v0.4.4): a crowded chain ring opens
+   * only so far (RING_OPEN_MAX), a round of points is judged on the stitches that stay on its course,
+   * a corner group split at the start / join seam is one corner, a packed polygon round reads
+   * 'flat (packed)'. The default stays v0.4.3 until the app and the designers switch.
    */
-  rule?: 'v0.3' | 'v0.4' | 'v0.4.1' | 'v0.4.2';
+  rule?: 'v0.3' | 'v0.4' | 'v0.4.1' | 'v0.4.2' | 'v0.4.4';
   /**
    * The declared-shape threshold (spec/flatness.md "Acceptance", issue M12): 'third' (default — the
    * text alone, hand-written patterns, motif generators 1–2) or 'half' (motif generator 3 and later,
@@ -226,6 +236,14 @@ const TAU = 2 * Math.PI;
  * on a round flat only by chain slack, "long, floppy loops" rather than loops that sag a little.
  */
 export const CLOSING_E = 0.5;
+/**
+ * (rule v0.4.4) The most a crowded chain ring opens: its stitches' packed width up to this many
+ * times the ring's own length. The largest crowding on flat printed pieces is 2.57 (24 tr in a
+ * ch-8 ring, five pieces; docs/flatness_recalibration.md "Evidence"), so the cap sits just above it
+ * — the flat pieces read as before — and a round of twice that many stitches reads as a ruffle.
+ * Not measured on a swatch: a lower bound of where crowding stops lying flat, not a measured limit.
+ */
+export const RING_OPEN_MAX = 2.6;
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
 
 export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOptions = {}): FlatnessReport {
@@ -263,10 +281,12 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
   const v042 = opts.rule !== 'v0.3' && opts.rule !== 'v0.4.1';
   /** v0.4.3 (V2): a chain ring opens to the stitches packed on it */
   const v043 = v042 && opts.rule !== 'v0.4.2';
+  /** v0.4.4 (audit 2026-12-08 §4.1): ring opening capped, points judged, seam-split corners, packed polygon label */
+  const v044 = v043 && opts.rule === 'v0.4.4';
   // (v0.4.2, F5: an undeclared star — points joined through valleys — is judged as a circle; not for rule 'v0.3')
-  const det = inRound ? detectPolygon(graph, { corners: opts.corners }) : null;
-  const poly = inRound ? (det && !(v042 && starPolygon(graph, det)) ? det : null) ?? detectStadiumRectangle(graph, { corners: opts.corners }) : null;
-  const borders = inRound ? new Map<number, RoundFlatness>() : borderRounds(graph, params, nominal);
+  const det = inRound ? detectPolygon(graph, { corners: opts.corners, seam: v044 }) : null;
+  const poly = inRound ? (det && !(v042 && starPolygon(graph, det, v044)) ? det : null) ?? detectStadiumRectangle(graph, { corners: opts.corners, seam: v044 }) : null;
+  const borders = inRound ? new Map<number, RoundFlatness>() : borderRounds(graph, params, nominal, v044);
   /** (v0.4.3, F3) an oval worked round a foundation chain: side / end label per stitch */
   const oval = inRound && v043 && !poly ? ovalParts(graph) : null;
 
@@ -338,7 +358,28 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
     }
     for (const [id, t] of onPoint) if ((perPoint.get(pointOf.get(t)!) ?? 0) >= 2) radial.add(id);
     const st4 = st.filter((n) => !radial.has(n.id));
-    const sumW = st4.reduce((a, n) => a + W(n), 0);
+    // (v0.4.4) a point's base takes room on the course: the stitches worked back along it nearest its
+    // base lie beside its chain with their height across the course — one such height per point. Up to
+    // v0.4.3 a round of points was flat by construction (audit 2026-12-08 §4.1 b)
+    let baseW = 0;
+    if (v044 && radial.size) {
+      const R = graph.rounds[ri];
+      const runOf = new Map<number, number>();
+      for (let id = R.first, start = -1; id >= 0 && id <= R.last; id++) { if (plainChain(graph.nodes[id])) { if (start < 0) start = id; runOf.set(id, start); } else start = -1; }
+      const nearest = new Map<number, { at: number; h: number }>();
+      for (const id of radial) {
+        const n = graph.nodes[id], a = n.into[0];
+        if (!a || !('node' in a)) continue;
+        const t = graph.nodes[a.node];
+        const key = t.round === ri ? runOf.get(t.id) : pointOf.get(t.id);
+        if (key === undefined) continue;
+        const at = t.round === ri ? t.id - key : pointR.get(t.id) ?? 0;
+        const b = nearest.get(key);
+        if (!b || at < b.at) nearest.set(key, { at, h: heightOf(params, n) });
+      }
+      for (const b of nearest.values()) baseW += b.h;
+    }
+    const sumW = st4.reduce((a, n) => a + W(n), 0) + baseW;
     const h = mean(st4.map((n) => heightOf(params, n)));
     // R3 stitches worked into a chain space or a ring sit on the chain, not on stitch tops: they
     // can be pushed together along it, down to pack_min of their width
@@ -404,7 +445,13 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
       // until their feet fit on it pushed together to pack_min (R3): judged so for the ruffle test
       // only (e_min); the round's place and what it hands on stay at the ring's own size (a ch-8
       // ring takes 24 sc)
-      if (v043 && !magic && (pack * sumW) / TAU > r0) needOpen = TAU * ((pack * sumW) / TAU + h);
+      if (v043 && !magic && (pack * sumW) / TAU > r0) {
+        // (v0.4.4) … but only so far: to RING_OPEN_MAX times its own length, the most a chain ring
+        // is seen to carry on flat printed pieces (docs/flatness_recalibration.md "Evidence"). Up to
+        // v0.4.3 it opened without limit, so no count of stitches in a chain ring could ruffle.
+        const open = v044 ? Math.min(pack * sumW, RING_OPEN_MAX * sp!.chains.length * wch) : pack * sumW;
+        needOpen = TAU * (open / TAU + h);
+      }
     } else {
       // R1 what each stitch is worked into: a stitch top of round j sits on that round's outline,
       // a chain loop at its loop radius for the number of stitches sharing it, a ring at its radius
@@ -466,7 +513,10 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
         let G = 0;
         for (const g of fans) {
           G += g.reduce((a, n) => a + W(n), 0);
-          for (let id = g[0].id; id <= g[g.length - 1].id; id++) if (graph.nodes[id].type === 'ch' && chspOf.has(id)) G += wch * nominal;
+          // (v0.4.4 a fan split at the seam: its chains round the join, not the whole round's)
+          const ids = v044 ? spanIds(groupSpans(graph, g.map((n) => n.id), true)) : [];
+          if (v044) { for (const id of ids) if (graph.nodes[id].type === 'ch' && chspOf.has(id)) G += wch * nominal; }
+          else for (let id = g[0].id; id <= g[g.length - 1].id; id++) if (graph.nodes[id].type === 'ch' && chspOf.has(id)) G += wch * nominal;
         }
         const other = c - G;
         const chord = Math.max(0, need - other) / fans.length;
@@ -668,7 +718,7 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
     if (isPoly) {
       const nP = poly!.n, T = Math.tan(Math.PI / nP);
       const first = !Number.isFinite(aPrev);
-      const gs = poly!.groups.get(round.index) ?? cornerGroups(graph, round.index);
+      const gs = poly!.groups.get(round.index) ?? cornerGroups(graph, round.index, v044);
       const groups = gs.length === nP ? gs : [];
       const inCorner = new Set(groups.flat());
       polyCorner = inCorner;
@@ -699,7 +749,8 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
       // loops along the sides stand out and push the next round out; the corner groups' chain
       // spaces are the corners themselves (they make the polygon's points, not a rise of its edge)
       {
-        const lo = new Map(groups.map((gr) => [gr[0], gr[gr.length - 1]] as [number, number]));
+        // (v0.4.4 a group split at the seam spans the join, `groupSpans`, not the whole round)
+        const lo = v044 ? groups.flatMap((gr) => groupSpans(graph, gr, true)) : groups.map((gr) => [gr[0], gr[gr.length - 1]] as [number, number]);
         // (inclusive: an arc corner's group is its own chains — corners.ts `guidedArcs`; a stitch
         // group never starts or ends with a chain of a space)
         const inCornerSpan = (id: number) => { for (const [a, b] of lo) if (id >= a && id <= b) return true; return false; };
@@ -766,6 +817,7 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
         for (const n of packable) squeeze.set(n.id, q);
       }
       polyPacked = eMin0 > tolK && eMin <= tolK;
+      if (v044 && polyPacked) polygon.packed = true;
     }
     // a plain round of an alternate-round scheme (no corner groups that stand out, and the round
     // grew by less than half of its own requirement): it may lag by that requirement — the next
@@ -787,11 +839,11 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
       ({ eMin, eMax, e } = fit);
       // R6: cup beyond ±tol (unchanged); too full by tol … block_tol lies flat after blocking (pinned
       // out a little larger — the blocking verdict's firm-pinning range), beyond it ruffles
-      if (fit.fit.kind === 'points') { eMin = eMax = e = 0; /* flat by construction: the points stand off the edge */ }
+      if (fit.fit.kind === 'points' && !v044) { eMin = eMax = e = 0; /* flat by construction: the points stand off the edge (up to v0.4.3) */ }
       else if (eMax < -tol) { cls = 'cup'; off = (fit.cMax - fit.fit.need) / fit.wBar; }
       else if (eMin > tolB) { cls = 'ruffle'; off = (fit.cMin - fit.fit.needMax) / fit.wBar; }
       else if (eMin > tol) { afterBlocking = true; off = (fit.cMin - fit.fit.needMax) / fit.wBar; }
-      nominalOff = fit.fit.kind === 'points' ? 0 : fit.c < fit.fit.need ? (fit.c - fit.fit.need) / fit.wBar : fit.c > fit.fit.needMax ? (fit.c - fit.fit.needMax) / fit.wBar : 0;
+      nominalOff = fit.fit.kind === 'points' && !v044 ? 0 : fit.c < fit.fit.need ? (fit.c - fit.fit.need) / fit.wBar : fit.c > fit.fit.needMax ? (fit.c - fit.fit.needMax) / fit.wBar : 0;
     } else if (eMax < -cupTol) { cls = 'cup'; off = (cMax - need) / wBar; }
     else if (eMin > tolK) { cls = 'ruffle'; off = (cMin - carry - packCut - need) / wBar; }
     // rings made mid-round standing side by side on the round: each takes about its covered
@@ -871,7 +923,7 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
       // the corner edit fixes this round's own share (earlier rounds have their own edits)
       const own = Math.sign(ownPerCorner) === (cls === 'cup' ? -1 : 1) && Math.abs(ownPerCorner) >= 0.5 ? Math.round(Math.abs(ownPerCorner)) : q;
       const delta = cls === 'cup' ? own : -own;
-      const ce = cornerNow ? cornerEdit(graph, params, cornerNow.ids, delta) : undefined;
+      const ce = cornerNow ? cornerEdit(graph, params, cornerNow.ids, delta, v044) : undefined;
       polygon.corner = ce;
       const use = ce?.suggest ? `; use ${ce.suggest} in each corner (now ${ce.now})` : cls === 'cup' ? '; use a bigger corner group' : '; use a smaller corner group';
       if (cls === 'ruffle' && !polygon.transition && sideInc >= 1) {
@@ -892,7 +944,7 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
       polygon.perCorner = nominalOff / polygon.n;
       // flat only with loose loops: the corner group that takes the slack out
       const loose = slackOnly && Math.abs(nominalOff / polygon.n) >= 0.5 ? -Math.sign(nominalOff) * Math.max(1, Math.round(Math.abs(nominalOff / polygon.n))) : 0;
-      if (!polygon.corner && cornerNow) polygon.corner = cornerEdit(graph, params, cornerNow.ids, loose);
+      if (!polygon.corner && cornerNow) polygon.corner = cornerEdit(graph, params, cornerNow.ids, loose, v044);
     }
     out.push({
       round: round.index, label: round.label, class: cls, eMin, eMax, e, stitchesOff: off, rho, r: rho + rise, g, cMin, cMax, c,
@@ -1023,9 +1075,13 @@ function stName(n: Node): string {
  * "(3 dc, ch 2, 3 dc)", "3 sc", "(2 sc, picot, 2 sc)" — and the group with `delta` more (+) or
  * fewer (−) stitches. A cluster corner changes its chain instead (a cluster is one stitch wide).
  */
-export function cornerEdit(graph: Graph, params: ParamSet, ids: number[], delta: number): CornerEdit | undefined {
+export function cornerEdit(graph: Graph, params: ParamSet, ids: number[], delta: number, seam = false): CornerEdit | undefined {
   if (!ids.length) return undefined;
   const lo = ids[0], hi = ids[ids.length - 1];
+  /** the group's nodes in working order (v0.4.4: a group split at the seam, round the join) */
+  const walk: number[] = [];
+  if (seam) walk.push(...spanIds(groupSpans(graph, ids, true)));
+  else for (let id = lo; id <= hi; id++) walk.push(id);
   const tally = new Map<string, number>();
   for (const id of ids) tally.set(stName(graph.nodes[id]), (tally.get(stName(graph.nodes[id])) ?? 0) + 1);
   if (tally.size !== 1) return undefined; // mixed stitches: no one-line rewrite
@@ -1034,7 +1090,7 @@ export function cornerEdit(graph: Graph, params: ParamSet, ids: number[], delta:
   // what sits inside the group: chains and picots between the two halves
   const inIds = new Set(ids);
   let before = 0, chains = 0, picot = false, seenMid = false;
-  for (let id = lo; id <= hi; id++) {
+  for (const id of walk) {
     const n = graph.nodes[id];
     if (inIds.has(id)) { if (!seenMid) before++; continue; }
     if (n.type === 'ch' && !n.countsAs) { chains++; seenMid = true; }
@@ -1067,7 +1123,7 @@ const EDGE_NAMES = ['Top edge', 'First side (row ends)', 'Bottom (foundation cha
 const UNIT_NAMES = ['stitch', 'row end', 'foundation ch', 'row end'];
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
 
-function borderRounds(graph: Graph, params: ParamSet, nominal: number): Map<number, RoundFlatness> {
+function borderRounds(graph: Graph, params: ParamSet, nominal: number, seam = false): Map<number, RoundFlatness> {
   const out = new Map<number, RoundFlatness>();
   const lists = borderListsCached(graph);
   if (!lists.size) return out;
@@ -1185,7 +1241,9 @@ function borderRounds(graph: Graph, params: ParamSet, nominal: number): Map<numb
     for (const ids of groups) {
       const lo = ids[0], hi = ids[ids.length - 1];
       let gw = 0;
-      for (let id = lo; id <= hi; id++) gw += ids.includes(id) ? W(graph.nodes[id]) : graph.nodes[id].type === 'ch' ? chW(id) : 0;
+      // (v0.4.4 a corner split at the border round's seam: its nodes round the join, not the whole round)
+      if (seam) for (const id of spanIds(groupSpans(graph, ids, true))) gw += ids.includes(id) ? W(graph.nodes[id]) : graph.nodes[id].type === 'ch' ? chW(id) : 0;
+      else for (let id = lo; id <= hi; id++) gw += ids.includes(id) ? W(graph.nodes[id]) : graph.nodes[id].type === 'ch' ? chW(id) : 0;
       const ti = at.get(anchorId(graph.nodes[lo].into[0]));
       const growth = gw - (ti !== undefined ? entryW(list[ti]) : wR);
       cornerGrowth += growth;
@@ -1245,7 +1303,7 @@ function borderRounds(graph: Graph, params: ParamSet, nominal: number): Map<numb
     const own = cornerOut.length ? cornerOut.reduce((a, c) => a + c.off, 0) / cornerOut.length : 0;
     const step = Math.abs(own) >= 0.5 && Math.sign(own) === Math.sign(pc.perCorner) ? Math.round(Math.abs(own)) : Math.max(1, Math.round(Math.abs(pc.perCorner)));
     const delta = pc.class === 'flat' || sidesCarry ? 0 : pc.perCorner < 0 ? step : -step;
-    const ce = big.length ? cornerEdit(graph, params, big, delta) : undefined;
+    const ce = big.length ? cornerEdit(graph, params, big, delta, seam) : undefined;
     let cornerMessage = pc.message;
     if (ce?.suggest) cornerMessage = cornerMessage.replace(/; use a (bigger|smaller) corner group\.$/, `; use ${ce.suggest} in each corner (now ${ce.now}).`);
     let message: string;
@@ -1281,9 +1339,11 @@ export { roundFeatures, roundTypeOf, type RoundType, type RoundFeatures } from '
  * loops must sag), "ruffle", "cup" — or "n/a".
  */
 export type VerdictLabel = 'flat' | 'flat after blocking' | 'flat (packed)' | 'flat (loose loops)' | 'ruffle' | 'cup' | 'n/a';
-export function verdictLabel(r: Pick<RoundFlatness, 'class' | 'slackOnly' | 'afterBlocking' | 'fit' | 'e'>): VerdictLabel {
+export function verdictLabel(r: Pick<RoundFlatness, 'class' | 'slackOnly' | 'afterBlocking' | 'fit' | 'e'> & Partial<Pick<RoundFlatness, 'polygon'>>): VerdictLabel {
   if (r.class !== 'flat') return r.class;
   if (r.afterBlocking) return 'flat after blocking';
   if (r.slackOnly) return 'flat (loose loops)';
+  // (a polygon round marks `packed` under rule v0.4.4 only: earlier reports read as before)
+  if (r.polygon?.packed) return 'flat (packed)';
   return r.fit?.packed && r.e > simConfig.flatness.tol ? 'flat (packed)' : 'flat';
 }

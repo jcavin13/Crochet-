@@ -4,14 +4,22 @@
 Background (docs/bending_experiment_2026-12-08.md): the spring network resists bending only through
 distance springs between node i and node i-2 (course) and between a node and its grandparent
 (wale). For a straight triple such a spring's energy grows as the fourth power of the bend angle
-(zero linear bending stiffness); for a curved triple, bending *out of the plane* of the triple
-(rotating the middle node about the chord) does not change the chord length at all. This module
+(zero linear bending stiffness); on a curved round, bending out of the plane of the round
+changes the chord lengths only to second order, so it costs energy only at fourth order. This module
 replaces those springs, one for one, with an energy on the angle between the two segments.
 
 Triples. Every BEND_COURSE spring (a, a+2) becomes the course triple (a, a+1, a+2); every
 BEND_WALE spring (i, b) becomes the wale triple (b, a, i) with a the first anchor particle of i and
 b the first anchor particle of a (exactly how crolab.network makes the spring). The middle particle
 is the vertex.
+
+Chain loops. A 2-hop spring across a chain-space chain is tension-only today (SPEC_NOTES N4), so
+it gives a loop no bending resistance at all. Its triple is left out too (`slack_too=False`): the
+chains' own course springs are tension-only, and an angular term on them is minimised by the loop
+shortening (links collapsing onto the straight line between its ends) instead of bowing, which is
+unphysical and stalls L-BFGS (found on vintage-beeton-doyley-wheel-10). Loops therefore stay as
+floppy as they are today; real chain loops are rods that bow, which would need bilateral chain
+springs as well.
 
 Angle. e1 = x_v - x_a, e2 = x_c - x_v, u = e / sqrt(|e|^2 + eps^2) (a regularised unit vector:
 smooth everywhere, also when two nodes coincide, and within (eps/|e|)^2 of the true unit vector;
@@ -24,7 +32,8 @@ Two forms (`form`):
               audit's proposal. It is smooth everywhere and has quadratic stiffness in every
               direction, including out of the plane of a curved round. Its price: a round that is
               curved at rest carries a small in-plane moment that tries to open it.
-  "rest"      E = 1/2 k (theta - theta0)^2   theta0 from the reference geometry the network already
+  "rest"      E = 1/2 k q (theta - theta0)^2, q = |u1|^2 |u2|^2 (= 1 up to (eps/l)^2; it goes to 0
+              when a segment shrinks to a point, where theta is undefined, and makes E C1 there). theta0 from the reference geometry the network already
               encodes: the triple's two segment rest lengths and the rest length of the 2-hop
               spring it replaces give theta0 by the law of cosines. Zero energy at the reference
               shape; linear stiffness also for straight triples. But theta is an *unsigned* angle:
@@ -156,7 +165,7 @@ def _law_of_cosines_turn(l1: float, l2: float, chord: float) -> float:
     return math.pi - math.acos(ci)
 
 
-def build_triples(net: Network, beta: float) -> Triples:
+def build_triples(net: Network, beta: float, slack_too: bool = False) -> Triples:
     """One angular triple per 2-hop bend spring of `net` (module docstring)."""
     pairs = {}
     for a, b, L, k, t, sl in zip(net.i, net.j, net.L, net.k, net.kind, net.slack):
@@ -171,8 +180,10 @@ def build_triples(net: Network, beta: float) -> Triples:
     def seg(p, q, fallback):
         return pairs.get((min(p, q), max(p, q)), (fallback, None))
 
-    for a, b, L, t in zip(net.i, net.j, net.L, net.kind):
+    for a, b, L, t, sl in zip(net.i, net.j, net.L, net.kind, net.slack):
         a, b = int(a), int(b)
+        if sl and not slack_too:
+            continue  # a tension-only bend (chain loop): no angular term (module docstring)
         if t == BEND_COURSE:
             if b - a != 2:
                 continue

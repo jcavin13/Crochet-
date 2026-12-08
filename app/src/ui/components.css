@@ -100,14 +100,14 @@
 /* ---------- SegmentedControl ---------- */
 .ui-seg {
   display: inline-flex;
-  padding: 3px;
+  padding: 2px;
   gap: 2px;
   border-radius: var(--radius);
   background: var(--bg-sunk);
   border: 1px solid var(--border);
 }
 .ui-seg__opt {
-  min-height: 36px;
+  min-height: var(--tap);
   min-width: 44px;
   padding: 0 var(--s-3);
   border: 0;
@@ -121,7 +121,8 @@
 }
 .ui-seg__opt[aria-checked="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-1); }
 .ui-seg__opt:disabled { cursor: not-allowed; opacity: 0.55; }
-@media (pointer: coarse) { .ui-seg__opt { min-height: 40px; } }
+.ui-seg__opt:focus-visible { outline: none; box-shadow: var(--focus); }
+
 
 /* ---------- Field / Slider / Select / Toggle / Input ---------- */
 .ui-field { display: flex; flex-direction: column; gap: var(--s-1); min-width: 0; }
@@ -237,6 +238,9 @@
 .ui-badge--ok { background: var(--ok-soft); color: var(--ok); }
 .ui-badge--accent { background: var(--accent-soft); color: var(--accent); }
 .ui-badge--outline { background: transparent; border-color: var(--border-strong); color: var(--ink-3); }
+/* a softer claim (flat after blocking, a tendency, what a pattern is meant to do): hollow, dashed */
+.ui-badge--hedged { background: transparent; border: 1px dashed currentColor; }
+.ui-badge--hedged .ui-badge__dot { background: transparent; border: 1.5px solid currentColor; }
 
 /* ---------- Toast ---------- */
 .ui-toaster {
@@ -254,12 +258,14 @@
 @media (max-width: 759px) {
   .ui-toaster { bottom: calc(var(--tabbar-h) + var(--s-3) + var(--safe-bottom)); }
 }
+.ui-toaster > div { display: contents; }
 .ui-toast {
   pointer-events: auto;
   display: flex;
   align-items: center;
-  gap: var(--s-3);
-  padding: var(--s-3) var(--s-4);
+  gap: var(--s-2);
+  padding: 0 var(--s-1) 0 var(--s-4);
+  min-height: 48px;
   border-radius: var(--radius);
   background: var(--ink);
   color: var(--bg);
@@ -267,8 +273,11 @@
   font-size: var(--text-sm);
   animation: ui-rise 200ms var(--ease);
 }
-.ui-toast--error { background: var(--error); color: #fff; }
-.ui-toast button { margin-left: auto; color: inherit; background: none; border: 0; font: inherit; font-weight: 700; cursor: pointer; min-height: 32px; }
+.ui-toast__msg { flex: 1; padding: var(--s-2) 0; }
+.ui-toast--error { background: var(--error); color: var(--error-ink); }
+.ui-toast button { color: inherit; background: none; border: 0; font: inherit; font-weight: 700; cursor: pointer; min-height: var(--tap); min-width: var(--tap); padding: 0 var(--s-2); border-radius: var(--radius-sm); }
+.ui-toast button:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
+.ui-toast__close { display: inline-grid; place-items: center; opacity: 0.8; }
 @keyframes ui-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
 /* ---------- Dialog / Sheet ---------- */

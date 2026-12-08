@@ -671,55 +671,118 @@ export interface RealiseInput {
 }
 
 /**
- * The meridian the stitch counts make, if every round is h tall and its stitches w wide: round k
- * sits at radius ρ_k = N_k·w/2π (exact — that is what the count fixes), one round height of fabric
- * above the round below, so it rises Δz = √(h² − Δρ²) where Δρ is the change in radius.
+ * The meridian the stitch counts make, if every round is a band h_k tall (h, or h × its nominal
+ * one-loop height) and its stitches w wide. The count fixes the length of round k's stitch tops, so
+ * the round wants the radius ρ_k = N_k·w/2π; consecutive rounds are one band apart along the fabric.
  *
- * Rounding noise. Counts are rounded, so an exact cone that wants +1.5 a round is worked +1, +2,
- * +1, +2. Taken one round at a time that is a zig-zag of flatter and steeper bands, and because √
- * is concave it also comes out too short (near flat, a step of +6 on a 5.97 flat rate gives
- * Δz = 0, a step of +5 a full 3.4 mm). Real fabric is continuous and spreads the rounding over
- * neighbouring rounds, so a round's Δρ is averaged with the round below and above it — but only
- * with neighbours whose change differs from its own by at most one stitch (rounding), never across
- * real curvature (a bead's rim going +3, 0, −3 is left as it is), never across a back-loop fold (a
- * deliberate crease) or a change of direction (an overhang), and not for the first round out of a
- * magic ring (its stitches radiate from the centre). A step whose Δρ exceeds h is drawn flat
- * (Δz = 0): the real fabric would ruffle there.
+ * A small elastic fit (replacing, in 2026-12, a rule of neighbour averaging plus a 1 % "flat slack"
+ * that drew every band steeper than 81.9° as flat and took 16 % off the rise of a 75° band):
  *
- * Near flat the rigid band model is hypersensitive: a flat rate of 5.03 worked as +5 is 0.6 %
- * short, and √(h² − Δρ²) turns that into a 0.4 mm rise every round — a 12 cm disc that the counts
- * say is flat would be drawn as a 6 mm deep bowl. Fabric absorbs a mismatch that small by
- * stretching, so the rise uses |Δρ| + FLAT_SLACK·h: a band within 1 % of flat lies flat, and a cone
- * moves by well under a degree (30° → 30.7°). The 1 % is an assumption in the spirit of the
- * flatness checker's compliance band, not a measured value.
+ *   minimise  Σ_k (r_k − ρ_k)²  +  Σ_k λ_k·h̄²·(σ_k − σ_{k−1})²,     σ_k = (r_k − r_{k−1}) / h_k,
+ *
+ * over the radii r_1..r_K (r_0 is the ring's centre or the chain ring). The first term keeps each
+ * round at the radius its count makes; the second is a bending penalty on the change of slope
+ * σ = sin α between neighbouring bands. Each band then rises Δz_k = ±√(h_k² − Δr_k²), so the drawn
+ * curve has total arc length Σ h_k: the bands keep their length. A band asked to widen by more than
+ * its height cannot (it would ruffle) and is drawn flat. There is no flat slack and no dead zone.
+ *
+ * The bending weight is robust (iteratively reweighted, Huber): a slope change of up to about one
+ * stitch a round (the rounding of counts: +1, +2, +1, +2 for 1.5 a round) is penalised fully
+ * (λ = 1) and smoothed away; a larger change (a real corner or a bead's rim) is penalised only
+ * linearly and survives. No penalty across a deliberate fold, an overhang turning back, or out of
+ * a magic ring (round 1's stitches radiate from the centre). The weights are a modelling choice,
+ * not a measurement. The closing gather draws the last round's tops shut: it adds no height.
+ *
+ * Only the drawing comes from this: the stitch counts never depend on it.
  */
-export const FLAT_SLACK = 0.01;
 export function realiseCounts(i: RealiseInput): { r: number; z: number }[] {
   const { counts, w, h } = i;
   const K = counts.length;
   const rho = counts.map((n) => (n * w) / TAU);
   const start = { r: i.closedStart ? 0 : i.startRadius, z: i.z0 };
-  const dr = rho.map((r, k) => r - (k === 0 ? start.r : rho[k - 1]));
-  const one = w / TAU + 1e-6; // one stitch of change, as a radius
+  const hk = counts.map((_, k) => (i.heights && i.heights[k] !== undefined && i.heights[k] > 0 ? h * i.heights[k] : h));
   const folds = i.folds ?? [];
+  // may band k's slope be tied to band k−1's?
+  const tied = counts.map((_, k) => k > 0 && !folds[k] && (i.dirs[k] || 1) === (i.dirs[k - 1] || 1) && !(k === 1 && i.closedStart));
+  const r = fitRadii(rho, start.r, hk, tied, w / TAU);
   const out = [start];
-  let z = start.z;
+  let z = start.z, prev = start.r;
   for (let k = 0; k < K; k++) {
-    let sum = dr[k], n = 1;
-    const ringRound = k === 0 && i.closedStart;
-    const near = (j: number) => Math.abs(dr[j] - dr[k]) <= one && i.dirs[j] === i.dirs[k];
-    if (!ringRound && k > 0 && !folds[k] && !(k === 1 && i.closedStart) && near(k - 1)) { sum += dr[k - 1]; n++; }
-    if (!ringRound && k + 1 < K && !folds[k + 1] && near(k + 1)) { sum += dr[k + 1]; n++; }
-    const hk = i.heights && i.heights[k] !== undefined && i.heights[k] !== 1 ? h * i.heights[k] : h;
-    const d = Math.abs(sum / n) + FLAT_SLACK * hk;
-    z += (i.dirs[k] || 1) * Math.sqrt(Math.max(0, hk * hk - d * d));
-    out.push({ r: rho[k], z });
+    const d = r[k] - prev;
+    z += (i.dirs[k] || 1) * Math.sqrt(Math.max(0, hk[k] * hk[k] - d * d));
+    out.push({ r: r[k], z });
+    prev = r[k];
   }
-  if (i.closedEnd) {
-    const r = rho[K - 1] ?? 0;
-    out.push({ r: 0, z: z + (i.endDir ?? i.dirs[K - 1] ?? 1) * Math.sqrt(Math.max(0, h * h - r * r)) });
-  }
+  if (i.closedEnd) out.push({ r: 0, z });
   return out;
+}
+
+/** Bending weight and the slope change (in stitches of radius per band) up to which it applies fully. */
+const BEND = 1, BEND_STITCHES = 1;
+
+/** The least-squares radii of realiseCounts: a banded linear solve, reweighted a few times. */
+function fitRadii(rho: number[], r0: number, hk: number[], tied: boolean[], oneStitch: number): number[] {
+  const K = rho.length;
+  if (K === 0) return [];
+  const hbar = hk.reduce((a, b) => a + b, 0) / K;
+  const lam = tied.map((t) => (t ? BEND : 0));
+  const tau = (BEND_STITCHES * oneStitch) / hbar; // one stitch of change, as a slope
+  let r = rho.slice();
+  for (let it = 0; it < 6; it++) {
+    // normal equations of Σ (r_k − ρ_k)² + Σ λ_k h̄² (σ_k − σ_{k−1})², bandwidth 2
+    const A = Array.from({ length: K }, () => new Float64Array(5)); // A[k][2 + j − k]
+    const b = rho.slice();
+    for (let k = 0; k < K; k++) A[k][2] += 1;
+    for (let k = 1; k < K; k++) {
+      if (!lam[k]) continue;
+      // σ_k − σ_{k−1} = r_k/h_k − r_{k−1}(1/h_k + 1/h_{k−1}) + r_{k−2}/h_{k−1}  (r_{−1} = r0)
+      const c: [number, number][] = [[k, 1 / hk[k]], [k - 1, -(1 / hk[k] + 1 / hk[k - 1])]];
+      let konst = 0;
+      if (k - 2 >= 0) c.push([k - 2, 1 / hk[k - 1]]); else konst = r0 / hk[k - 1];
+      const wgt = lam[k] * hbar * hbar;
+      for (const [p, cp] of c) {
+        for (const [q, cq] of c) A[p][2 + q - p] += wgt * cp * cq;
+        b[p] -= wgt * cp * konst;
+      }
+    }
+    const next = solveBand(A, b);
+    // Huber reweighting: a slope change beyond tau is penalised linearly
+    let changed = false;
+    for (let k = 1; k < K; k++) {
+      if (!tied[k]) continue;
+      const sk = (next[k] - next[k - 1]) / hk[k], sp = (next[k - 1] - (k >= 2 ? next[k - 2] : r0)) / hk[k - 1];
+      const d = Math.abs(sk - sp);
+      const l = d <= tau ? BEND : (BEND * tau) / d;
+      if (Math.abs(l - lam[k]) > 1e-3 * BEND) changed = true;
+      lam[k] = l;
+    }
+    r = next;
+    if (!changed) break;
+  }
+  return r;
+}
+
+/** Solve a symmetric positive definite system with half-bandwidth 2 (A[k][2 + j − k]); Gaussian elimination. */
+function solveBand(A: Float64Array[], b: number[]): number[] {
+  const K = b.length;
+  const M = A.map((row) => Float64Array.from(row));
+  const y = b.slice();
+  for (let k = 0; k < K; k++) {
+    const piv = M[k][2];
+    for (let i = k + 1; i <= Math.min(K - 1, k + 2); i++) {
+      const f = M[i][2 + k - i] / piv;
+      if (f === 0) continue;
+      for (let j = k; j <= Math.min(K - 1, k + 2); j++) M[i][2 + j - i] -= f * M[k][2 + j - k];
+      y[i] -= f * y[k];
+    }
+  }
+  const x = new Array<number>(K).fill(0);
+  for (let k = K - 1; k >= 0; k--) {
+    let s = y[k];
+    for (let j = k + 1; j <= Math.min(K - 1, k + 2); j++) s -= M[k][2 + j - k] * x[j];
+    x[k] = s / M[k][2];
+  }
+  return x;
 }
 
 /** The realised profile of a result at another stitch size (same counts): what a gauge error does. */

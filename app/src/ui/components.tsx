@@ -1,5 +1,7 @@
 import {
+  cloneElement,
   createContext,
+  isValidElement,
   useContext,
   useEffect,
   useId,
@@ -9,6 +11,8 @@ import {
   type CSSProperties,
   type HTMLAttributes,
   type InputHTMLAttributes,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactElement,
   type ReactNode,
   type SelectHTMLAttributes,
 } from 'react';
@@ -102,18 +106,32 @@ export function Tabs<T extends string>({
 export function SegmentedControl<T extends string>({
   options, value, onChange, label, disabled, className,
 }: { options: { value: T; label: ReactNode; title?: string }[]; value: T; onChange: (v: T) => void; label: string; disabled?: boolean; className?: string }) {
+  // a radio group: one tab stop (the checked option), arrow keys move and choose (WAI-ARIA radio group)
+  const refs = useRef<(HTMLButtonElement | null)[]>([]);
+  const current = Math.max(0, options.findIndex((o) => o.value === value));
+  const onKey = (e: ReactKeyboardEvent, i: number) => {
+    const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+    const j = e.key === 'Home' ? 0 : e.key === 'End' ? options.length - 1 : d ? (i + d + options.length) % options.length : -1;
+    if (j < 0) return;
+    e.preventDefault();
+    onChange(options[j].value);
+    refs.current[j]?.focus();
+  };
   return (
-    <div className={cx('ui-seg', className)} role="radiogroup" aria-label={label}>
-      {options.map((o) => (
+    <div className={cx('ui-seg', className)} role="radiogroup" aria-label={label} aria-disabled={disabled || undefined}>
+      {options.map((o, i) => (
         <button
           key={o.value}
+          ref={(el) => { refs.current[i] = el; }}
           type="button"
           role="radio"
           className="ui-seg__opt"
           aria-checked={o.value === value}
+          tabIndex={i === current ? 0 : -1}
           title={o.title}
           disabled={disabled}
           onClick={() => onChange(o.value)}
+          onKeyDown={(e) => onKey(e, i)}
         >
           {o.label}
         </button>
@@ -196,10 +214,30 @@ export function Badge({ tone = 'neutral', dot, className, children, ...rest }: H
 }
 
 export type ShapeClass = 'flat' | 'cup' | 'ruffle';
+/**
+ * How sure a shape label is. A badge must not look more certain than the number behind it:
+ *  - (none): the round-by-round count check says so outright;
+ *  - 'after-blocking': flat only once it is blocked (wetted and pinned);
+ *  - 'loose-loops': flat only because its chain loops can sag or stretch;
+ *  - 'tendency': the 3D preview's reading, a tendency rather than a verdict;
+ *  - 'expected': what the pattern was written to do, not checked here.
+ * Qualified badges are drawn hollow (dashed outline, no fill) so they read as softer claims.
+ */
+export type ShapeQualifier = 'after-blocking' | 'loose-loops' | 'tendency' | 'expected';
 const shapeLabel: Record<ShapeClass, string> = { flat: 'Flat', cup: 'Cups', ruffle: 'Ruffles' };
+const qualifiedLabel: Record<ShapeQualifier, Record<ShapeClass, string>> = {
+  'after-blocking': { flat: 'Flat after blocking', cup: 'Cups', ruffle: 'Ruffles' },
+  'loose-loops': { flat: 'Flat (loose loops)', cup: 'Cups', ruffle: 'Ruffles' },
+  tendency: { flat: 'Tends to lie flat', cup: 'Tends to cup', ruffle: 'Tends to ruffle' },
+  expected: { flat: 'Meant to lie flat', cup: 'Meant to cup', ruffle: 'Meant to ruffle' },
+};
 /** Flat / cup / ruffle badge with the semantic shape colours (always labelled, never colour alone). */
-export function ShapeBadge({ shape, children }: { shape: ShapeClass; children?: ReactNode }) {
-  return <Badge tone={shape} dot>{children ?? shapeLabel[shape]}</Badge>;
+export function ShapeBadge({ shape, qualifier, children }: { shape: ShapeClass; qualifier?: ShapeQualifier; children?: ReactNode }) {
+  return (
+    <Badge tone={shape} dot className={qualifier ? 'ui-badge--hedged' : undefined}>
+      {children ?? (qualifier ? qualifiedLabel[qualifier][shape] : shapeLabel[shape])}
+    </Badge>
+  );
 }
 
 /* ---------------------------------------------------------------- Toast */
@@ -225,16 +263,20 @@ export function toast(message: ReactNode, opts: { tone?: 'default' | 'error'; ac
 export function Toaster() {
   const items = useToasts((s) => s.items);
   const dismiss = useToasts((s) => s.dismiss);
+  const toastEl = (t: ToastItem) => (
+    <div key={t.id} className={cx('ui-toast', t.tone === 'error' && 'ui-toast--error')}>
+      <span className="ui-toast__msg">{t.message}</span>
+      {t.action && (
+        <button type="button" className="ui-toast__btn" onClick={() => { t.action!.onClick(); dismiss(t.id); }}>{t.action.label}</button>
+      )}
+      <button type="button" className="ui-toast__close" aria-label="Dismiss" onClick={() => dismiss(t.id)}><Icon name="close" size={16} /></button>
+    </div>
+  );
+  // errors are announced at once (role=alert); other messages politely
   return (
-    <div className="ui-toaster" role="status" aria-live="polite">
-      {items.map((t) => (
-        <div key={t.id} className={cx('ui-toast', t.tone === 'error' && 'ui-toast--error')}>
-          <span>{t.message}</span>
-          {t.action && (
-            <button type="button" onClick={() => { t.action!.onClick(); dismiss(t.id); }}>{t.action.label}</button>
-          )}
-        </div>
-      ))}
+    <div className="ui-toaster">
+      <div role="alert">{items.filter((t) => t.tone === 'error').map(toastEl)}</div>
+      <div role="status" aria-live="polite">{items.filter((t) => t.tone !== 'error').map(toastEl)}</div>
     </div>
   );
 }
@@ -249,6 +291,7 @@ export function Dialog({
   open, onClose, title, children, footer, sheet, className,
 }: { open: boolean; onClose: () => void; title: ReactNode; children?: ReactNode; footer?: ReactNode; sheet?: boolean; className?: string }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
   useBackToClose(open, onClose);
   useEffect(() => {
     const d = ref.current;
@@ -259,6 +302,7 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
+      aria-labelledby={titleId}
       className={cx('ui-dialog', sheet && 'ui-dialog--sheet', className)}
       onCancel={(e) => { e.preventDefault(); onClose(); }}
       onClick={(e) => { if (e.target === ref.current) onClose(); }}
@@ -266,7 +310,7 @@ export function Dialog({
       {open && (
         <>
           <div className="ui-dialog__head">
-            <h2 className="ui-dialog__title">{title}</h2>
+            <h2 className="ui-dialog__title" id={titleId}>{title}</h2>
             <span className="spacer" />
             <IconButton icon="close" label="Close" onClick={onClose} />
           </div>
@@ -303,26 +347,53 @@ export function ConfirmDialog({
 
 export type MenuItem = { label: ReactNode; icon?: IconName; onSelect: () => void; danger?: boolean; disabled?: boolean } | 'separator';
 
+/**
+ * A menu button (WAI-ARIA menu button pattern): Enter / Space / ArrowDown open it on the first item,
+ * ArrowUp on the last; arrows, Home and End move; Escape closes it and returns focus to the button;
+ * Tab or a tap outside closes it.
+ */
 export function Menu({ label, icon = 'more', items, trigger }: { label: string; icon?: IconName; items: MenuItem[]; trigger?: ReactNode }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<false | 'first' | 'last'>(false);
   const root = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const menuId = useId();
+  const enabled = () => [...(list.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? [])];
+  const focusTrigger = () => root.current?.querySelector<HTMLElement>('[aria-haspopup="menu"]')?.focus();
+  const close = (refocus: boolean) => { setOpen(false); if (refocus) focusTrigger(); };
   useEffect(() => {
     if (!open) return;
+    const el = enabled();
+    (open === 'last' ? el[el.length - 1] : el[0])?.focus();
     const onDown = (e: PointerEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false); };
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
     document.addEventListener('pointerdown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => { document.removeEventListener('pointerdown', onDown); document.removeEventListener('keydown', onKey); };
-  }, [open]);
+    return () => document.removeEventListener('pointerdown', onDown);
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  const onTriggerKey = (e: ReactKeyboardEvent) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); setOpen('first'); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setOpen('last'); }
+  };
+  const onListKey = (e: ReactKeyboardEvent) => {
+    const el = enabled();
+    const i = el.indexOf(document.activeElement as HTMLButtonElement);
+    const go = (j: number) => { e.preventDefault(); el[(j + el.length) % el.length]?.focus(); };
+    if (e.key === 'ArrowDown') go(i + 1);
+    else if (e.key === 'ArrowUp') go(i - 1);
+    else if (e.key === 'Home') go(0);
+    else if (e.key === 'End') go(el.length - 1);
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(true); }
+    else if (e.key === 'Tab') setOpen(false);
+  };
+  const triggerProps = {
+    'aria-haspopup': 'menu' as const, 'aria-expanded': !!open, 'aria-controls': open ? menuId : undefined,
+    onClick: () => setOpen((o) => (o ? false : 'first')), onKeyDown: onTriggerKey,
+  };
   return (
     <div className="ui-menu" ref={root}>
-      {trigger ? (
-        <span onClick={() => setOpen((o) => !o)}>{trigger}</span>
-      ) : (
-        <IconButton icon={icon} label={label} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)} />
-      )}
+      {trigger && isValidElement(trigger)
+        ? cloneElement(trigger as ReactElement<Record<string, unknown>>, triggerProps)
+        : <IconButton icon={icon} label={label} {...triggerProps} />}
       {open && (
-        <div className="ui-menu__list" role="menu">
+        <div className="ui-menu__list" role="menu" id={menuId} aria-label={label} ref={list} onKeyDown={onListKey}>
           {items.map((it, i) =>
             it === 'separator' ? (
               <div key={i} className="ui-menu__sep" role="separator" />
@@ -331,9 +402,10 @@ export function Menu({ label, icon = 'more', items, trigger }: { label: string; 
                 key={i}
                 type="button"
                 role="menuitem"
+                tabIndex={-1}
                 className={cx('ui-menu__item', it.danger && 'ui-menu__item--danger')}
                 disabled={it.disabled}
-                onClick={() => { setOpen(false); it.onSelect(); }}
+                onClick={() => { close(true); it.onSelect(); }}
               >
                 {it.icon && <Icon name={it.icon} size={18} />}
                 {it.label}
