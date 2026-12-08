@@ -13,7 +13,7 @@ import { PRESETS, MOTIFS, compatibleOrders, planDoily, type GenerateResult, type
 import { doilyTemplateSvg } from '@/core/generate/snowflake';
 import { paramsFile } from '@/core/params';
 import { historyOf, record, redo, sync, undo, type History } from './history';
-import { LayerBuilder, paramSummary, pct } from './LayerBuilder';
+import { LayerBuilder, RoundShapeBadge, paramSummary, pct } from './LayerBuilder';
 import { SuggestionsPanel } from './Suggestions';
 import { TemplateCard } from './TemplateCard';
 import { RedoIcon, UndoIcon } from './icons';
@@ -246,7 +246,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
           <div className="dz-picked">
             <div className="dz-label">This design</div>
             <ol className="dz-mini">
-              {result.rounds.map((r) => <li key={r.number}><span>{MOTIFS[r.motif].label}</span><ShapeBadge shape={r.class === 'n/a' ? 'flat' : r.class} /></li>)}
+              {result.rounds.map((r) => <li key={r.number}><span>{MOTIFS[r.motif].label}</span><RoundShapeBadge r={r} /></li>)}
             </ol>
             <Button variant="primary" icon="edit" onClick={toGuided}>Edit layer by layer</Button>
           </div>
@@ -317,7 +317,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
               <span className="dz-preset__blurb">{p.blurb}</span>
             </button>
           ))}
-          <p className="dz-presets__group">Vintage rounds: the growth and figures of the 1870–1915 pieces</p>
+          <p className="dz-presets__group">Vintage rounds: growth and figures from the old pattern books</p>
           {ROUND_RECIPES.map((p) => (
             <button
               key={p.id} type="button" className="dz-preset" aria-pressed={state.presetId === p.id}
@@ -527,7 +527,7 @@ export function FlatTable({ result, onPick, colors }: { result: GenerateResult; 
                 <span className="dz-motif">{MOTIFS[r.motif].label}{r.auto ? <Badge tone="outline">added</Badge> : null}</span>
                 <span className="dz-motif__sum">{paramSummary(r)}</span>
               </td>
-              <td>{r.class === 'n/a' ? '—' : r.afterBlocking ? <ShapeBadge shape="flat">flat after blocking</ShapeBadge> : r.slackOnly ? <ShapeBadge shape="flat">flat (loose loops)</ShapeBadge> : <ShapeBadge shape={r.class} />}{r.aim !== 'flat' && <span className="dz-aim">aimed: {r.aim === 'cup' ? 'cup' : 'ruffle'}</span>}</td>
+              <td>{r.class === 'n/a' ? '—' : r.afterBlocking ? <ShapeBadge shape="flat" qualifier="after-blocking" /> : r.slackOnly ? <ShapeBadge shape="flat" qualifier="loose-loops" /> : <ShapeBadge shape={r.class} />}{r.aim !== 'flat' && <span className="dz-aim">aimed: {r.aim === 'cup' ? 'cup' : 'ruffle'}</span>}</td>
               <td className="dz-num-col" title={`flat window ${pct(r.eMin)} … ${pct(r.eMax)}`}>{pct(r.e)}</td>
               <td className="dz-num-col">{cm(2 * r.r)}</td>
             </tr>

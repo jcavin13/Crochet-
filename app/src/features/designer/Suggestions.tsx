@@ -30,7 +30,7 @@ function Card({ s, onAdd, compact }: { s: Suggestion; onAdd: (layers: Layer[]) =
       <div className="dz-sug__body">
         <div className="dz-sug__top">
           <span className="dz-sug__name">{s.label}</span>
-          {s.flat ? <ShapeBadge shape="flat">{Math.abs(s.e) <= 0.1 ? `flat ${pct(s.e)}` : 'flat (loose)'}</ShapeBadge> : <ShapeBadge shape={s.e < 0 ? 'cup' : 'ruffle'} />}
+          {s.flat ? (Math.abs(s.e) <= 0.1 ? <ShapeBadge shape="flat">{`flat ${pct(s.e)}`}</ShapeBadge> : <ShapeBadge shape="flat" qualifier="loose-loops" />) : <ShapeBadge shape={s.e < 0 ? 'cup' : 'ruffle'} />}
           {s.overTarget && <Badge tone="warning">over your size</Badge>}
         </div>
         <span className="dz-sug__reason">{s.reason}</span>

@@ -96,7 +96,7 @@ export function VintageRandom({ cat, state, patch }: { cat: Catalogue | null; st
   const like = r.like ? cat?.patterns.find((p) => p.slug === r.like) : undefined;
   return (
     <div className="dz-vintage stack">
-      <Toggle label="Vintage style (learned from the 1847–1915 pieces)" checked={!!r.vintage || !!r.like} onChange={(v) => patch({ vintage: v, like: v ? r.like : undefined, ...(v && !r.vintage && !r.like ? { vintageVersion: VINTAGE_PRIORS_LATEST } : {}) })} />
+      <Toggle label="Vintage style (in the manner of the old pattern books)" checked={!!r.vintage || !!r.like} onChange={(v) => patch({ vintage: v, like: v ? r.like : undefined, ...(v && !r.vintage && !r.like ? { vintageVersion: VINTAGE_PRIORS_LATEST } : {}) })} />
       {(r.vintage || r.like) && (
         <>
           {like ? (

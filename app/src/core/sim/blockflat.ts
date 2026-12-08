@@ -419,18 +419,27 @@ export function chainBars(net: Network, inc: Uint8Array): Map<number, ChainBar[]
 }
 
 /**
- * The length a chain bar a…b holds at Y: taut (a spring along it longer than its rest length) the
- * yarn runs along its chain, the summed lengths of its springs; slack, the straight line from end to
- * end — the rest of its yarn is spare, it has nowhere to go but out of the plane (audit 2026-12-08).
+ * What a chain bar a…b says at Y, as [excess, weight] (audit 2026-12-08). Taut (a spring along it
+ * longer than its rest length): the yarn runs along its chain — [path − rest, rest], a stretch. Slack:
+ * its k chains may arch in the plane, at most into a half circle (a lace loop, not fullness) — k rigid
+ * links bending at their joints span at least f(k) = 1/(k·sin(π/2k)) of their length ℓ (f(1) = 1: a
+ * single chain cannot arch; f(2) = 0.71; f(∞) = 2/π) — and the two stitches it joins cannot overlap
+ * (their tops need (w_a + w_b)/2). The bar needs need = (w_a + w_b)/2 + f(k)·ℓ between its ends,
+ * ℓ = rest − (w_a + w_b)/2: [min(0, chord − need), need], a compression only when its ends are closer.
  */
-function barLength(net: Network, Y: ArrayLike<number>, a: number, b: number, stride: number): number {
+export function barStrain(net: Network, Y: ArrayLike<number>, a: number, b: number, rest: number, stride = 2): [number, number] {
   let path = 0, taut = false;
   for (let i = a; i < b; i++) {
     const d = Math.hypot(Y[stride * (i + 1)] - Y[stride * i], Y[stride * (i + 1) + 1] - Y[stride * i + 1]);
     path += d;
     if (d > restOf(net, i) * (1 + 1e-9)) taut = true;
   }
-  return taut ? path : Math.hypot(Y[stride * b] - Y[stride * a], Y[stride * b + 1] - Y[stride * a + 1]);
+  if (taut) return [path - rest, rest];
+  const sw = 0.5 * (net.width[a] + net.width[b]);
+  const k = b - a - 1;
+  const need = sw + (k > 0 ? 1 / (k * Math.sin(Math.PI / (2 * k))) : 1) * Math.max(0, rest - sw);
+  const chord = Math.hypot(Y[stride * b] - Y[stride * a], Y[stride * b + 1] - Y[stride * a + 1]);
+  return [Math.min(0, chord - need), need];
 }
 const restCache = new WeakMap<Network, Map<number, number>>();
 function restOf(net: Network, i: number): number {
@@ -476,8 +485,8 @@ export function roundStrains(net: Network, Y: ArrayLike<number>, inc: Uint8Array
   for (const r of [...new Set([...acc.keys(), ...bs.keys()])].sort((x, y) => x - y)) {
     const e = acc.get(r) ?? [0, 0, 0, 0, 0, 0];
     let bd = 0, bl = 0;
-    for (const { a, b, rest } of bs.get(r) ?? []) { bd += barLength(net, Y, a, b, stride); bl += rest; }
-    out.set(r, { course: e[1] > 0 ? e[0] / e[1] - 1 : null, bars: bl > 0 ? bd / bl - 1 : null, wale: e[3] > 0 ? e[2] / e[3] - 1 : null, loops: e[5] > 0 ? e[4] / e[5] - 1 : null });
+    for (const { a, b, rest } of bs.get(r) ?? []) { const [x, w] = barStrain(net, Y, a, b, rest, stride); bd += x; bl += w; }
+    out.set(r, { course: e[1] > 0 ? e[0] / e[1] - 1 : null, bars: bl > 0 ? bd / bl : null, wale: e[3] > 0 ? e[2] / e[3] - 1 : null, loops: e[5] > 0 ? e[4] / e[5] - 1 : null });
   }
   return out;
 }

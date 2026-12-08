@@ -642,16 +642,25 @@ def chain_bars(net, inc: np.ndarray) -> dict[int, list[tuple[int, int, float]]]:
     return out
 
 
-def bar_length(net, Y: np.ndarray, a: int, b: int, rest_next: dict[int, float]) -> float:
-    """The length a chain bar a..b holds at Y: taut (a spring along it longer than its rest length),
-    the summed lengths of its springs; slack, the straight line from end to end (blockflat.ts barLength)."""
+def bar_strain(net, Y: np.ndarray, a: int, b: int, rest: float, rest_next: dict[int, float]) -> tuple[float, float]:
+    """What a chain bar a..b says at Y, as (excess, weight) (blockflat.ts barStrain). Taut (a spring
+    along it longer than its rest length): (path - rest, rest). Slack: its k chains may arch, at most
+    into a half circle -- k rigid links span at least f(k) = 1/(k sin(pi/2k)) of their length l -- and
+    the stitches it joins cannot overlap: need = (w_a + w_b)/2 + f(k) l, (min(0, chord - need), need)."""
     path, taut = 0.0, False
     for i in range(a, b):
         d = math.hypot(Y[i + 1, 0] - Y[i, 0], Y[i + 1, 1] - Y[i, 1])
         path += d
         if d > rest_next.get(i, math.inf) * (1 + 1e-9):
             taut = True
-    return path if taut else math.hypot(Y[b, 0] - Y[a, 0], Y[b, 1] - Y[a, 1])
+    if taut:
+        return path - rest, rest
+    sw = 0.5 * (float(net.width[a]) + float(net.width[b]))
+    k = b - a - 1
+    f = 1.0 / (k * math.sin(math.pi / (2 * k))) if k > 0 else 1.0
+    need = sw + f * max(0.0, rest - sw)
+    chord = math.hypot(Y[b, 0] - Y[a, 0], Y[b, 1] - Y[a, 1])
+    return min(0.0, chord - need), need
 
 
 def judged_strain(v: dict):
@@ -701,10 +710,13 @@ def round_strains(net, Y: np.ndarray, inc: np.ndarray, bars: dict | None = None)
     out = {}
     for r in sorted(set(acc) | set(bs)):
         e = acc.get(r, [0.0] * 6)
-        bd = sum(bar_length(net, Y, a, b, rn) for a, b, _ in bs.get(r, []))
-        bl = sum(L for _, _, L in bs.get(r, []))
+        bd = bl = 0.0
+        for a, b, L in bs.get(r, []):
+            x, w = bar_strain(net, Y, a, b, L, rn)
+            bd += x
+            bl += w
         out[r] = {"course": e[0] / e[1] - 1 if e[1] > 0 else None,
-                  "bars": bd / bl - 1 if bl > 0 else None,
+                  "bars": bd / bl if bl > 0 else None,
                   "wale": e[2] / e[3] - 1 if e[3] > 0 else None,
                   "loops": e[4] / e[5] - 1 if e[5] > 0 else None}
     return out

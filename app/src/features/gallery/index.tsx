@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Badge, Button, Card, Icon, Page, Section, ShapeBadge, buttonClass } from '@/ui';
-import { builtinById, corpus, fixtures, vintage, type BuiltinRecord } from '@/app/builtins';
+import { builtinById, corpus, fixtures, vintage, vintageSpan, type BuiltinRecord } from '@/app/builtins';
 import { patternHref, useAllPatterns } from '@/app/hooks';
 import { NAV } from '@/app/nav';
 import { PatternGlyph } from '@/app/PatternGlyph';
@@ -80,7 +80,7 @@ export default function HomePage() {
       {vintage.length > 0 && (
         <Section title="Vintage patterns" actions={<Link className="gal-more" to="/vintage">All {vintage.length} <Icon name="chevron-right" size={16} /></Link>}>
           <p className="muted small gal-vintage-note">
-            Doilies, rosettes and stars from books printed 1847–1915, now out of copyright, each written out with its original text.
+            Doilies, rosettes and stars from pattern books printed {vintageSpan}, now out of copyright, each written out with its original text.
             {' '}<Link to="/techniques">The techniques they use</Link>.
           </p>
           <div className="gal-patterns">

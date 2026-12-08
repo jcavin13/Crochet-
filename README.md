@@ -42,22 +42,27 @@ Actions*; after that every push to `main` publishes the app, which you can open 
 
 | Feature | Route | Status |
 |---|---|---|
-| **Gallery** linking every feature, preloaded with fixtures and corpus | `#/` | works |
-| **Editor**: notation → live validation with line/column diagnostics, stitch-count table, US ⇄ UK conversion | `#/editor` | works |
-| **Chart**: radial symbol chart (CYC-style symbols generated from stitch structure), pan/zoom, SVG/PNG export | `#/chart` | works; weak on cornered motifs and closing rounds of spheres |
+| **Home**: carry on with the last pattern, one link per designer, my patterns, example and vintage patterns | `#/` (Home tab) | works |
+| **Design hub**: one card per designer (round lace, motifs, blankets, edgings, amigurumi) | `#/design` (Design tab) | works |
+| **Vintage patterns** with their original text, and the techniques found in them | `#/vintage`, `#/techniques` | works |
+| **Notation guide**: how to write a pattern, inside the app | `#/help/notation` | works |
+| **Editor**: notation → live validation with line/column diagnostics, stitch-count table, US ⇄ UK conversion | `#/editor` (Pattern tab: Editor) | works |
+| **Chart**: radial symbol chart (CYC-style symbols generated from stitch structure), pan/zoom, SVG/PNG export | `#/chart` (Pattern tab: Chart) | works; weak on cornered motifs and closing rounds of spheres |
 | **Flatness checker**: per-round flat / cup / ruffle with "about N stitches over flat", as a colour band on the chart | in Chart, Designer | works; analytic approximation (see below) |
-| **3D view**: spring simulation of the graph, round slider; Blocked (pinned at its points from the chart layout, with a blocking verdict and stretch per round), On a table, Free | `#/sim` | works; approximate physics, nominal parameters |
-| **Doily designer**: layer-by-layer builder with thumbnails, undo/redo and locking; ranked "add a round" suggestions; every round auto-solved for flatness with the alternatives shown; seeded "surprise me"; output is ordinary notation | `#/designer` | works |
+| **3D view**: spring simulation of the graph, round slider; Blocked (pinned at its points from the chart layout, with a blocking prediction and stretch per round), On a table, Free | `#/sim` (Pattern tab: 3D) | works; approximate physics, typical (not measured) stitch sizes |
+| **Doily designer**: layer-by-layer builder with thumbnails, undo/redo and locking; ranked "add a round" suggestions; every round auto-solved for flatness with the alternatives shown; seeded "surprise me"; output is ordinary notation | `#/designer?kind=doily` | works |
 | **Snowflake designer**: point count, centre / body / arm layers, arm editor (tips, branches, minor points), seeded variations gallery, printable pin-out blocking template; judged by how it blocks, not by the circle rule | `#/designer?kind=snowflake` | works; the Chart page still draws arm rounds on a circle (use the Preview tab) |
 | **Motif designer**: design one motif round by round (triangle, square, pentagon, hexagon, octagon, circle; corner groups solved to lie flat; size / stitches-per-side targets; matching fillers; half motifs), then lay copies out into a project (15 tilings, colourways, counts, yarn per colour, project sheet) written as a real multi-piece pattern with checked joins | `#/motifs` | works; brick layouts, braid joins and seams between circles stay in words |
 | **Joined projects**: a pattern can be several pieces in one stitch graph — join-as-you-go, sc / slip-stitch / whip-stitch / mattress seams, a border round the joined piece, colourways per copy; mismatched sides are errors. Assembled chart, 3D with a verdict per seam, counter across pieces | Editor, Chart, 3D, Counter | works; whole sides of a last round only ([`spec/project.md`](spec/project.md)) |
-| **Mandala mode**: textured rounds (ridges, crunch, moss, front-post ribs, popcorns, petals), a colour per round, palettes, presets | `#/designer?kind=mandala` | works; overlay and spike stitches are not expressible |
+| **Mandala mode**: textured rounds (ridges, crunch, moss, front-post ribs, popcorns, petals), a colour per round, palettes, presets | `#/designer?kind=mandala` | works; overlay and spike stitches and layered petals can be written in the Editor but the designer does not make them yet |
 | **Symmetry analysis**: rotation order and mirror symmetry per round and for the whole piece (e.g. "D12"), near-miss detection, sector overlay on the chart | in Chart, Editor, Designer | works |
 | **Flatness assistant**: ranked one-tap fixes for a non-flat round (chain length, stitches per group, increase spacing), "fix all", per-round stitch-budget calculator | in Editor | works; inherits the lenient lace rule |
-| **Row counter**: phone-first, steps through the graph by stitch / item / round, wake lock, persists locally | `#/counter` | works |
+| **Row counter**: phone-first, steps through the graph by stitch / item / round, wake lock, persists locally | `#/counter` (Counter tab) | works |
 | **Amigurumi**: profile curve → surface-of-revolution pattern with evenly spread, staggered increases | `#/amigurumi` | works (stretch goal) |
 | **Gauge calculator**: rectangle, circle, tube, hat, gauge conversion | `#/amigurumi?tab=gauge` | works (stretch goal) |
 | **Library**: local patterns (IndexedDB), import/export `.cro` and graph JSON | `#/library` | works |
+| **Settings**: theme, US/UK terms, yarn and stitch size for the shape checks, units, My yarns, privacy, about | `#/settings` (Settings tab; `#/about` redirects here) | works |
+| **Edging designer** and **Blanket studio** | `#/edging`, `#/blanket` | works |
 
 The core is pure TypeScript in `app/src/core/` (no DOM): `notation` (lexer, recursive-descent
 parser, printer), `graph` (compiler, validator, queries), `flatness`, `chart`, `sim`, `generate`,
@@ -86,10 +91,10 @@ that compiled fixture graphs are not stale. Start at [`spec/README.md`](spec/REA
 
 ### data/ and docs/
 
-* [`data/corpus/`](data/corpus): 16 **original, CC0** lace patterns written for this project
-  (14 flat designs, plus one that ruffles and one that cups on purpose); 13 **public-domain
-  vintage** patterns (1847–1915: Beeton, Lambert, Kerzman, Dillmont, Priscilla) transcribed from
-  scans supplied by the owner, each with its verbatim source text and provenance
+* [`data/corpus/`](data/corpus): original **CC0** lace patterns written for this project
+  (flat designs, plus one that ruffles and one that cups on purpose); 70 **public-domain
+  vintage** patterns (printed 1846–1920: Beeton, Lambert, Kerzman, Dillmont, Priscilla and others),
+  each with its verbatim source text and provenance
   ([`VINTAGE_NOTES.md`](data/corpus/VINTAGE_NOTES.md)); and a few multi-piece project patterns.
   Everything is listed in [`data/MANIFEST.csv`](data/MANIFEST.csv). The scanned books themselves
   are not in the repository.
@@ -173,11 +178,16 @@ header is notation 1 and compiles exactly as before. The editor offers "Update t
 * *Amigurumi*: surfaces of revolution only; poles come out slightly flat; yarn estimates are rules of thumb.
 * *Designer*: 14 motifs; at very high symmetry orders a scalloped edge may not fit a repeat.
 
-**Notation gaps** (planned for v0.2 — `data/corpus/NOTATION_FEEDBACK.md`): working into earlier
-rounds, returning to a chain spine after a chain branch (so snowflake arm branches are picots only
-and arms are always the last round), a picot or a ring's individual chains as targets, stitches above dtr, colour changes,
-joining motifs. After a join, `next st` starts at the stitch the join went into, which is not how
-every crocheter reads "sl st in next st" (decision 15).
+**Notation**: since v0.1 the notation has gained borders, colour changes, a declared shape,
+multi-piece patterns with joins, working into earlier rounds, picots and single chains as targets,
+and more ([`spec/notation.md`](spec/notation.md) 3.9–3.15). Still open: see
+`data/corpus/NOTATION_FEEDBACK.md`. New patterns carry `notation: 2`, where `next st` after a join
+starts after the join stitch, as most crocheters read it (decision 15); older files without the
+line compile exactly as before.
+
+**App navigation**: five bottom tabs (Home, Design, Pattern, Counter, Settings). Pattern is one
+workspace with three views, Editor | Chart | 3D, sharing the pattern. Every older address still
+works; `app/src/app/routes.test.ts` lists where each lands.
 
 **Undecided**: the code has **no licence** yet (the corpus is CC0) — that is the owner's call
 (decision 21). Until one is added, others cannot legally reuse the code.

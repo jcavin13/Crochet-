@@ -169,7 +169,7 @@ export default function SnowflakeDesigner({ state, setState, kindSwitch }: { sta
               <span className="dz-round__text">
                 <span className="dz-round__top">
                   <span className="dz-round__name">{isArms ? `Arms: ${TIP_LABEL[spec.arm.tip].toLowerCase()}` : r.kind === 'centre' ? `Centre: ${CENTRE_LABEL[spec.centre.style].toLowerCase()}` : BODY_LABEL[spec.body[bi].motif]}</span>
-                  {isArms ? <Badge tone="info">pointed — judged by blocking</Badge> : <ShapeBadge shape={r.class === 'flat' || r.class === 'cup' || r.class === 'ruffle' ? r.class : 'flat'} />}
+                  {isArms ? <Badge tone="info">pointed — judged by blocking</Badge> : r.class === 'flat' || r.class === 'cup' || r.class === 'ruffle' ? <ShapeBadge shape={r.class} /> : <Badge tone="outline">not checked</Badge>}
                 </span>
                 <span className="dz-round__sum">
                   {isArms ? armSentence(res.spec, { anchors: [], bridges: sh.bridges.map((b) => ({ from: 0, to: 0, chains: b.chains })) }) : describeParams(r.params)}
@@ -424,7 +424,7 @@ export default function SnowflakeDesigner({ state, setState, kindSwitch }: { sta
               <tr key={r.number}>
                 <td>{r.number}</td>
                 <td><span className="dz-motif">{r.name}</span><span className="dz-motif__sum">{r.kind === 'arms' || r.kind === 'frame' ? `tips at ${cm(r.radiusMm)}` : `${cm(2 * r.radiusMm)} across`}</span></td>
-                <td>{r.class === 'pointed' ? <Badge tone="info">pointed round — judged by blocking</Badge> : <><ShapeBadge shape={r.class === 'n/a' ? 'flat' : r.class} /> <span className="small muted">{pct(r.e)}</span></>}</td>
+                <td>{r.class === 'pointed' ? <Badge tone="info">pointed round — judged by blocking</Badge> : r.class === 'n/a' ? <Badge tone="outline">not checked</Badge> : <><ShapeBadge shape={r.class} /> <span className="small muted">{pct(r.e)}</span></>}</td>
                 <td className="dz-num-col">{r.stitches}</td>
               </tr>
             ))}

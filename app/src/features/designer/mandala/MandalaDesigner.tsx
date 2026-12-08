@@ -19,7 +19,7 @@ import {
 } from '@/core/generate/mandala';
 import { paramsFile } from '@/core/params';
 import { historyOf, record, redo, sync, undo, type History } from '../history';
-import { LayerBuilder } from '../LayerBuilder';
+import { LayerBuilder, RoundShapeBadge } from '../LayerBuilder';
 import { SuggestionsPanel } from '../Suggestions';
 import { FlatTable, OverallBadge, Stat, copyText, useSaveOpen } from '../DoilyDesigner';
 import { DesignerHeader, QuickButton } from '../Header';
@@ -466,7 +466,7 @@ function SurpriseCard({ state, patch, result, params, toGuided }: {
         <div className="dz-label">This design (seed {state.seed})</div>
         <ol className="dz-mini mz-mini">
           {result.rounds.map((r) => (
-            <li key={r.number}><i className="dz-dot" style={{ background: result.used.find((c) => c.key === result.colors[r.number - 1])?.hex }} aria-hidden="true" /><span>{MOTIFS[r.motif].label}</span>{r.class !== 'flat' && <ShapeBadge shape={r.class === 'n/a' ? 'flat' : r.class} />}</li>
+            <li key={r.number}><i className="dz-dot" style={{ background: result.used.find((c) => c.key === result.colors[r.number - 1])?.hex }} aria-hidden="true" /><span>{MOTIFS[r.motif].label}</span>{r.class !== 'flat' && <RoundShapeBadge r={r} />}</li>
           ))}
         </ol>
         <Button variant="primary" icon="edit" onClick={toGuided}>Edit round by round</Button>

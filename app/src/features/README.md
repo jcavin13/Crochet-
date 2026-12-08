@@ -1,21 +1,28 @@
 # app/src/features — one folder per page
 
 Each feature is a lazily loaded page: `src/features/<name>/index.tsx` with a **default export**
-(a React component, no props). The routes live in `src/app/App.tsx`; navigation entries in
-`src/app/nav.ts`. Wave-2 agents replace the placeholder `index.tsx` of their feature and add
-files next to it; they do not need to touch the shell.
+(a React component, no props). Every address is listed once, in `src/app/routes.ts`
+(`ROUTE_TABLE`); `App.tsx` builds the router from it. The five bottom tabs and the pages under
+each live in `src/app/nav.ts`. Old addresses that moved are redirects in the same table, and
+`src/app/routes.test.ts` lists where every old address lands.
 
-| Route | Folder | Status |
-|---|---|---|
-| `#/` | `gallery/` | shell (demo gallery) |
-| `#/library` | `library/` | shell |
-| `#/editor/:id?` | `editor/` | shell (notation editor) |
-| `#/chart/:id?` | `chart/` | placeholder → wave 2 |
-| `#/sim/:id?` | `sim/` | placeholder → wave 2 (3D view) |
-| `#/designer` | `designer/` | placeholder → wave 2 |
-| `#/counter/:id?` | `counter/` | placeholder → wave 2 |
-| `#/amigurumi` | `amigurumi/` | placeholder → wave 2 |
-| `#/about` | `about/` | shell (about + settings) |
+| Tab | Route | Folder | Page |
+|---|---|---|---|
+| Home | `#/` | `gallery/` | Home: carry on, design something new, my and example patterns |
+| Home | `#/library` | `library/` | My patterns |
+| Home | `#/vintage/:slug?`, `#/techniques` | `gallery/vintage/` | Vintage patterns and their techniques |
+| Home | `#/help/notation` (`#/help` redirects) | `about/NotationGuide.tsx` | How to write a pattern |
+| Design | `#/design` | `gallery/DesignHub.tsx` | Design hub: one card per designer |
+| Design | `#/designer?kind=doily\|snowflake\|mandala` | `designer/` | Round lace designers (one route, told apart by `kind`) |
+| Design | `#/motifs`, `#/blanket`, `#/edging`, `#/amigurumi` | `motif/`, `blanket/`, `edging/`, `amigurumi/` | Other designers |
+| Pattern | `#/editor/:id?` (`#/pattern/:id?` redirects) | `editor/` | Workspace view "Editor" |
+| Pattern | `#/chart/:id?` | `chart/` | Workspace view "Chart" |
+| Pattern | `#/sim/:id?` | `sim/` | Workspace view "3D" |
+| Counter | `#/counter/:id?` | `counter/` | Row counter |
+| Settings | `#/settings` (`#/about` redirects) | `about/` | Settings, My yarns, privacy, about |
+
+The three Pattern views share one set of tabs (Editor | Chart | 3D) drawn by the shell
+(`src/app/Layout.tsx`), so a page does not need its own buttons to reach the other two.
 
 ## Getting the current pattern
 
@@ -92,10 +99,11 @@ Controls: `Button` (`variant` default|primary|ghost|danger, `size` md|sm, `icon`
 for styling a `<Link>` as a button, `IconButton` (`icon`, `label` required), `SegmentedControl`
 (`options=[{value,label}]`, e.g. relaxed/blocked), `Slider` (`label`, `value`, `min`, `max`, `step`,
 `format`), `Select` (`label`, native `<option>` children), `Input`, `Toggle`, `Tabs`, `Menu`
-(`items=[{label, icon, onSelect, danger} | 'separator']`).
+(`items=[{label, icon, onSelect, danger} | 'separator']`). `SegmentedControl` and `Menu` follow
+the WAI-ARIA radio-group and menu-button keyboard patterns (arrow keys, Home/End, Escape).
 
 Display: `Card` (`flush`, `interactive`), `Badge` (`tone`: neutral|ok|error|warning|info|accent|outline|flat|cup|ruffle,
-`dot`), `ShapeBadge shape="flat|cup|ruffle"`, `EmptyState`, `Dialog` (`sheet` = bottom sheet on
+`dot`), `ShapeBadge shape="flat|cup|ruffle" qualifier?="after-blocking|loose-loops|tendency|expected"` (a qualified badge is drawn hollow and says the hedge in words), `EmptyState`, `Dialog` (`sheet` = bottom sheet on
 phones), `ConfirmDialog`, `toast(message, { tone })`, `Icon name=…` (see `ui/icons.tsx`), `BrandMark`.
 
 Tokens (CSS variables in `ui/theme.css`, light + dark): `--bg --surface --surface-2 --border --ink
@@ -121,8 +129,13 @@ and re-read when the theme changes (`useSettings((s) => s.theme)` plus `prefers-
 
 * Feature CSS: a plain `.css` file imported by your `index.tsx`, classes prefixed with a short
   feature code (`ch-`, `sim-`, `ctr-`…). No CSS frameworks. Use the tokens; no hard-coded colours.
-* Phones first: touch targets ≥ 44 px (`--tap`), no hover-only affordances, test at 390×844.
-  The bottom tab bar is fixed; `Page` already pads for it.
+* Phones first: touch targets ≥ 44 px (`--tap`; the kit's segmented controls, toast buttons and
+  bottom tabs meet it, check your own chips), no hover-only affordances, test at 390×844.
+  The bottom tab bar is fixed; `Page` already pads for it. Keep at most one row of tabs or
+  segments between the header and the first real control; put long explanations in a
+  collapsed "How this works" (`designer/Header.tsx` has `DesignerHeader` for this).
+* Numbers computed from typical stitch sizes are estimates: say "estimated, not measured" (or
+  "est.") next to them unless the yarn has been measured on a swatch (`yarn/words.ts`).
 * Respect `prefers-reduced-motion` (global CSS shortens transitions; pause auto-running animation
   in JS too, e.g. the sim should not auto-spin).
 * Heavy dependencies (three.js etc.) are only imported from your feature folder so they stay in
