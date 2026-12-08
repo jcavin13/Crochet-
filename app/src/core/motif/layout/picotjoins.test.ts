@@ -11,10 +11,11 @@ import type { MotifDesign } from '../types';
 import { DEFAULT_SPEC, checkProject, planLayout, type LayoutSpec } from '.';
 
 const W = blanketParams('worsted-4_5.0mm');
-const mk = (id: string): MotifDesign => ({ ...designMotif(presetById(id)!.spec, W), id });
+type Named = MotifDesign & { id: string };
+const mk = (id: string): Named => ({ ...designMotif(presetById(id)!.spec, W), id });
 const c8 = mk('picot-circle-8'), f4 = mk('picot-filler-4'), c24 = mk('picot-circle-24'), f3 = mk('picot-filler-3');
 
-const specOf = (tiling: 'circle-square' | 'circle-hex', main: MotifDesign, fill: MotifDesign, picots: boolean): LayoutSpec => ({
+const specOf = (tiling: 'circle-square' | 'circle-hex', main: Named, fill: Named, picots: boolean): LayoutSpec => ({
   ...DEFAULT_SPEC, name: 'x', tiling, region: { kind: 'rect', cols: 3, rows: 3 },
   options: { fillers: true, ...(picots ? { fillerJoins: 'picots' as const } : {}) },
   kinds: { C: { designs: [{ id: main.id, weight: 1, colorways: [] }], blocks: 'checkerboard' }, F: { designs: [{ id: fill.id, weight: 1, colorways: [] }], blocks: 'checkerboard' } },
