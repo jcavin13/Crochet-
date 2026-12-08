@@ -381,8 +381,7 @@ export interface ChainBar { a: number; b: number; rest: number }
 export function chainBars(net: Network, inc: Uint8Array): Map<number, ChainBar[]> {
   const g = net.graph, n = net.nNodes;
   const trav = travelNodes(g);
-  const Lof = new Map<number, number>();
-  for (let q = 0; q < net.m; q++) if (net.J[q] === net.I[q] + 1 && net.J[q] < n) Lof.set(net.I[q], Math.min(Lof.get(net.I[q]) ?? Infinity, net.L[q]));
+  const Lof = { get: (i: number) => { const L = restOf(net, i); return Number.isFinite(L) ? L : undefined; } };
   const into = (i: number) => g.nodes[i].into.map((x) => ('node' in x ? `n${x.node}` : `s${x.space}`));
   const out = new Map<number, ChainBar[]>();
   for (const R of g.rounds) {
@@ -412,6 +411,31 @@ export function chainBars(net: Network, inc: Uint8Array): Map<number, ChainBar[]
     if (bars.length) out.set(R.index, bars);
   }
   return out;
+}
+
+/**
+ * The length a chain bar a…b holds at Y: taut (a spring along it longer than its rest length) the
+ * yarn runs along its chain, the summed lengths of its springs; slack, the straight line from end to
+ * end — the rest of its yarn is spare, it has nowhere to go but out of the plane (audit 2026-12-08).
+ */
+function barLength(net: Network, Y: ArrayLike<number>, a: number, b: number, stride: number): number {
+  let path = 0, taut = false;
+  for (let i = a; i < b; i++) {
+    const d = Math.hypot(Y[stride * (i + 1)] - Y[stride * i], Y[stride * (i + 1) + 1] - Y[stride * i + 1]);
+    path += d;
+    if (d > restOf(net, i) * (1 + 1e-9)) taut = true;
+  }
+  return taut ? path : Math.hypot(Y[stride * b] - Y[stride * a], Y[stride * b + 1] - Y[stride * a + 1]);
+}
+const restCache = new WeakMap<Network, Map<number, number>>();
+function restOf(net: Network, i: number): number {
+  let m = restCache.get(net);
+  if (!m) {
+    m = new Map();
+    for (let q = 0; q < net.m; q++) if (net.J[q] === net.I[q] + 1 && net.J[q] < net.nNodes) m.set(net.I[q], Math.min(m.get(net.I[q]) ?? Infinity, net.L[q]));
+    restCache.set(net, m);
+  }
+  return m.get(i) ?? Infinity;
 }
 
 /** Per round strains of positions Y ([2N] in-plane), crolab.blocking.round_strains. */
@@ -447,7 +471,7 @@ export function roundStrains(net: Network, Y: ArrayLike<number>, inc: Uint8Array
   for (const r of [...new Set([...acc.keys(), ...bs.keys()])].sort((x, y) => x - y)) {
     const e = acc.get(r) ?? [0, 0, 0, 0, 0, 0];
     let bd = 0, bl = 0;
-    for (const { a, b, rest } of bs.get(r) ?? []) { bd += Math.hypot(Y[stride * a] - Y[stride * b], Y[stride * a + 1] - Y[stride * b + 1]); bl += rest; }
+    for (const { a, b, rest } of bs.get(r) ?? []) { bd += barLength(net, Y, a, b, stride); bl += rest; }
     out.set(r, { course: e[1] > 0 ? e[0] / e[1] - 1 : null, bars: bl > 0 ? bd / bl - 1 : null, wale: e[3] > 0 ? e[2] / e[3] - 1 : null, loops: e[5] > 0 ? e[4] / e[5] - 1 : null });
   }
   return out;
@@ -590,10 +614,10 @@ export function waveRounds(net: Network, P: ArrayLike<number>, inc: Uint8Array, 
 /** the judged strain of a round: its fabric course, else its chain bars (audit 2026-12-08) */
 export const judgedStrain = (v: { course: number | null; bars?: number | null }) => v.course ?? v.bars ?? null;
 
-function worst(rs: Map<number, { course: number | null; bars: number | null }>, skip: Set<number>, sign: 1 | -1): [number, number] {
+function worst(rs: Map<number, { course: number | null; bars: number | null }>, skip: Set<number>, sign: 1 | -1, barsOnly?: Set<number>): [number, number] {
   let w = 0, wr = -1;
   for (const [r, v] of rs) {
-    const c = judgedStrain(v);
+    const c = barsOnly?.has(r) ? v.bars : judgedStrain(v);
     if (skip.has(r) || c === null) continue;
     const x = sign * c;
     if (x > w) { w = x; wr = r; }
@@ -653,8 +677,10 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
   const pinned = new Uint8Array(N);
   for (const i of nodes) pinned[i] = 1;
   const skip = ringRounds(net);
-  // a round of fans on chain loops is not judged for compression: its stitches slide and bunch on
-  // their loops (N20), a compliance the network lacks — as a ring round's do on the ring
+  // a round of fans on chain loops is not judged for compression by its fabric course: its stitches
+  // slide and bunch on their loops (N20), a compliance the network lacks — as a ring round's do on the
+  // ring. (audit 2026-12-08) Its chain bars between fans are: sliding moves the yarn, it does not
+  // shorten it, so a bar with yarn to spare is a round too full (`worst(…, loopsR)`)
   const loopsR = loopRounds(net);
   const skipC = new Set([...skip, ...loopsR]);
   const bars = chainBars(net, inc);
@@ -761,7 +787,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
     const strictOk = opt.status === 'converged';
     const rec: SolveRec = {
       s, Y, converged: strictOk || opt.gnorm <= 10 * bc.gtol, loose: !strictOk && opt.gnorm <= 10 * bc.gtol, gnorm: opt.gnorm, iters: opt.iter, ms: clock() - t,
-      rounds, compression: worst(rounds, skipC, -1), stretch: worst(rounds, skip, 1), pull, wave: waveOf(Y, rounds),
+      rounds, compression: worst(rounds, skip, -1, loopsR), stretch: worst(rounds, skip, 1), pull, wave: waveOf(Y, rounds),
     };
     solves.push(rec);
     then(rec);
@@ -940,14 +966,14 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
       const v = shown.rounds.get(r);
       if (skip.has(r)) notJudged.push({ round: r, why: 'ring' });
       else if (!v || judgedStrain(v) === null) notJudged.push({ round: r, why: 'unmeasured' });
-      else { anyJudged = true; if (loopsR.has(r)) notJudged.push({ round: r, why: 'loops' }); }
+      else { anyJudged = true; if (loopsR.has(r) && v.bars === null) notJudged.push({ round: r, why: 'loops' }); }
     });
     if (!anyJudged) {
       verdict = 'not judged'; reason = ''; needed = 0; needRound = -1;
       message = 'Not judged: no round of this piece can be measured when blocked.';
     }
     if (notJudged.length) {
-      const why = { ring: 'worked into a ring, its stitches slide on it', loops: 'fans on chain loops, judged for stretch only', unmeasured: 'nothing to measure its course by' };
+      const why = { ring: 'worked into a ring, its stitches slide on it', loops: 'fans on chain loops with no chain between them, judged for stretch only', unmeasured: 'nothing to measure its course by' };
       message += ` Not judged: ${notJudged.map((x) => `${lab(x.round)} (${why[x.why]})`).join('; ')}.`;
     }
     const positions = new Float64Array(3 * N).fill(NaN);

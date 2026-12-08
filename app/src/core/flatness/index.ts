@@ -358,28 +358,7 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
     }
     for (const [id, t] of onPoint) if ((perPoint.get(pointOf.get(t)!) ?? 0) >= 2) radial.add(id);
     const st4 = st.filter((n) => !radial.has(n.id));
-    // (v0.4.4) a point's base takes room on the course: the stitches worked back along it nearest its
-    // base lie beside its chain with their height across the course — one such height per point. Up to
-    // v0.4.3 a round of points was flat by construction (audit 2026-12-08 §4.1 b)
-    let baseW = 0;
-    if (v044 && radial.size) {
-      const R = graph.rounds[ri];
-      const runOf = new Map<number, number>();
-      for (let id = R.first, start = -1; id >= 0 && id <= R.last; id++) { if (plainChain(graph.nodes[id])) { if (start < 0) start = id; runOf.set(id, start); } else start = -1; }
-      const nearest = new Map<number, { at: number; h: number }>();
-      for (const id of radial) {
-        const n = graph.nodes[id], a = n.into[0];
-        if (!a || !('node' in a)) continue;
-        const t = graph.nodes[a.node];
-        const key = t.round === ri ? runOf.get(t.id) : pointOf.get(t.id);
-        if (key === undefined) continue;
-        const at = t.round === ri ? t.id - key : pointR.get(t.id) ?? 0;
-        const b = nearest.get(key);
-        if (!b || at < b.at) nearest.set(key, { at, h: heightOf(params, n) });
-      }
-      for (const b of nearest.values()) baseW += b.h;
-    }
-    const sumW = st4.reduce((a, n) => a + W(n), 0) + baseW;
+    const sumW = st4.reduce((a, n) => a + W(n), 0);
     const h = mean(st4.map((n) => heightOf(params, n)));
     // R3 stitches worked into a chain space or a ring sit on the chain, not on stitch tops: they
     // can be pushed together along it, down to pack_min of their width
@@ -837,9 +816,14 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
     let nominalOff = (c - need) / wBar;
     if (fit) {
       ({ eMin, eMax, e } = fit);
+      // (v0.4.4, audit 2026-12-08 §4.1 b) a round of points is judged one-sided: its course without
+      // the points' bases is a lower bound of its length (each base takes some course, how much is
+      // not measured), so it ruffles when the stitches on the course alone ruffle, and is never
+      // called a cup. Up to v0.4.3 it was flat by construction, whatever its count.
       // R6: cup beyond ±tol (unchanged); too full by tol … block_tol lies flat after blocking (pinned
       // out a little larger — the blocking verdict's firm-pinning range), beyond it ruffles
       if (fit.fit.kind === 'points' && !v044) { eMin = eMax = e = 0; /* flat by construction: the points stand off the edge (up to v0.4.3) */ }
+      else if (fit.fit.kind === 'points' && eMin <= tolB) { eMax = Math.max(eMax, 0); e = Math.max(e, 0); /* (v0.4.4) judged one-sided, below */ }
       else if (eMax < -tol) { cls = 'cup'; off = (fit.cMax - fit.fit.need) / fit.wBar; }
       else if (eMin > tolB) { cls = 'ruffle'; off = (fit.cMin - fit.fit.needMax) / fit.wBar; }
       else if (eMin > tol) { afterBlocking = true; off = (fit.cMin - fit.fit.needMax) / fit.wBar; }
