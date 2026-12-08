@@ -103,8 +103,8 @@ describe('the ring band: rings made mid-row, rows worked over them', () => {
 });
 
 describe('surprise me, version 4', () => {
-  it('the latest; versions 1-3 unchanged (their pins are in edging, round2 and round3 tests)', () => {
-    expect(RANDOM_LATEST).toBe(4);
+  it('version 4 stays available (round 5 added version 5); versions 1-3 unchanged (their pins are in edging, round2 and round3 tests)', () => {
+    expect(RANDOM_LATEST).toBe(5);
     expect(randomEdging(7, 4).seedVersion).toBe(4);
   });
   it('100 seeds compile clean, lie flat and round-trip; the ring band turns up with rows above it (pinned)', () => {

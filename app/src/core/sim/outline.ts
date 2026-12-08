@@ -895,7 +895,22 @@ function buildLayout(g: Graph, wEff: ArrayLike<number>, w: ArrayLike<number>, h:
         let p = -1, q = -1;
         for (let j = i - 1; j >= 0 && p < 0; j--) if (out.has[j] && (done.includes(j) || g.nodes[j].round === g.nodes[i].round)) p = j;
         for (let j = i + 1; j < n && q < 0; j++) if (out.has[j] && done.includes(j)) q = j;
-        if (p < 0 || q < 0) { if (p >= 0 || q >= 0) { const k = p >= 0 ? p : q; set(i, out.qx[k], out.qy[k]); } continue; }
+        if (p < 0 || q < 0) {
+          if (p < 0 && q < 0) continue;
+          // past the arc's end (the ch 1 after its last stitch): on round the arc by half the step
+          // between its last two stitches (lying on that stitch would give a spring no length, whose
+          // infinite stiffness poisons the blocked solve)
+          const k = p >= 0 ? p : q, dk = done.indexOf(k), k2 = dk < 0 ? -1 : (done[p >= 0 ? dk - 1 : dk + 1] ?? -1);
+          if (k2 < 0) { set(i, out.qx[k], out.qy[k]); continue; }
+          const vx = out.qx[k] - bx, vy = out.qy[k] - by, ux = out.qx[k2] - bx, uy = out.qy[k2] - by;
+          const lv = hyp2(vx, vy), lu = hyp2(ux, uy);
+          const mx_ = ux / lu + vx / lv, my_ = uy / lu + vy / lv, lm = hyp2(mx_, my_);
+          if (!(lv > 0 && lu > 0 && lm > 0)) { set(i, out.qx[k], out.qy[k]); continue; }
+          // the half turn from u to v (the bisector m against u), applied to v
+          const rc = (mx_ * ux + my_ * uy) / (lm * lu), rs = (ux * my_ - uy * mx_) / (lm * lu);
+          set(i, bx + rc * vx - rs * vy, by + rs * vx + rc * vy);
+          continue;
+        }
         const mx = 0.5 * (out.qx[p] + out.qx[q]), my = 0.5 * (out.qy[p] + out.qy[q]);
         const R = 0.5 * (hyp2(out.qx[p] - bx, out.qy[p] - by) + hyp2(out.qx[q] - bx, out.qy[q] - by)), Lm = hyp2(mx - bx, my - by);
         if (done.includes(p) && Lm > 0) set(i, bx + ((mx - bx) * R) / Lm, by + ((my - by) * R) / Lm); else set(i, mx, my);

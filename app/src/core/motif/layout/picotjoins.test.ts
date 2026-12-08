@@ -66,3 +66,59 @@ describe('circles and fillers joined at picots', () => {
   });
 
 });
+
+describe('placement of picot-joined circles (M14)', () => {
+  type Pl = { x: number; y: number; rot: number };
+  /** the emitted `assembly: place` lines and `joining picot a to picot b of P` clauses */
+  const parse = (text: string) => {
+    const place = new Map<string, Pl>();
+    const asm = text.slice(text.indexOf('assembly: place'));
+    for (const m of asm.matchAll(/(Motif \d+) at (-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/g)) place.set(m[1], { x: +m[2], y: +m[3], rot: +m[4] });
+    const joins: { a: string; pa: number; b: string; pb: number }[] = [];
+    for (const line of text.split('\n').filter((l) => l.startsWith('make '))) {
+      const a = line.match(/^make (Motif \d+):/)![1];
+      for (const m of line.matchAll(/picot (\d+) to picot (\d+) of (Motif \d+)/g)) joins.push({ a, pa: +m[1], b: m[3], pb: +m[2] });
+    }
+    return { place, joins };
+  };
+  const check = (tiling: 'circle-square' | 'circle-hex', main: Named, fill: Named, picotTol: number) => {
+    const plan = planLayout(specOf(tiling, main, fill, true), [main, fill], W);
+    const c = checkProject(plan, { params: W, noFlatness: true });
+    const { place, joins } = parse(c.text);
+    const nameOf = new Map(c.emit.names.map((n, i) => [n, i] as [string | undefined, number]));
+    const design = (name: string) => (plan.slots[nameOf.get(name)!].kind === 'C' ? main : fill);
+    const picots = (name: string) => c.emit.defs.find((d) => d.name === c.emit.defOf[nameOf.get(name)!])!.picots!;
+    const R = (name: string) => design(name).edge.circumradiusMm;
+    const D = 2 * main.edge.circumradiusMm;
+    // centres: the main circles on the lattice (one diameter apart; hex: rows √3/2·D apart, offset D/2)
+    const mains = [...place].filter(([n]) => design(n) === main).map(([, p]) => p);
+    for (const p of mains) {
+      const near = mains.map((q) => Math.hypot(q.x - p.x, q.y - p.y)).filter((d) => d > 1).sort((a, b) => a - b);
+      expect(Math.abs(near[0] - D)).toBeLessThan(0.5);
+      for (const q of mains) {
+        const d = Math.hypot(q.x - p.x, q.y - p.y);
+        if (d < 1 || d > D * 1.01) continue;
+        const th = (Math.atan2(q.y - p.y, q.x - p.x) * 180) / Math.PI;
+        const step = tiling === 'circle-hex' ? 60 : 90;
+        expect(Math.abs(th / step - Math.round(th / step))).toBeLessThan(0.01);
+      }
+    }
+    // every declared join: its two picots meet where the pieces are placed (picot k of a circle faces
+    // its def's picot direction + the piece's rot; it lies on the circle's edge)
+    expect(joins.length).toBeGreaterThan(0);
+    let worst = 0;
+    for (const j of joins) {
+      const at = (name: string, k: number) => {
+        const P = place.get(name)!, a = ((picots(name)[k - 1] + P.rot) * Math.PI) / 180;
+        return { x: P.x + R(name) * Math.cos(a), y: P.y + R(name) * Math.sin(a) };
+      };
+      const A = at(j.a, j.pa), B = at(j.b, j.pb);
+      worst = Math.max(worst, Math.hypot(A.x - B.x, A.y - B.y));
+    }
+    expect(worst).toBeLessThan(picotTol);
+    return worst;
+  };
+  it('hex packing: centres on the hex lattice, joined picots within 2 mm', () => { check('circle-hex', c24, f3, 2); });
+  // the square-gap filler is about 12 % small for its gap (29 mm in 32.8 mm): its picots reach the circles' within 3 mm
+  it('square packing: centres on the square lattice, joined picots within 3 mm', () => { check('circle-square', c8, f4, 3); });
+});

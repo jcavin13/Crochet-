@@ -1048,6 +1048,10 @@ def _harmonic_fill(net: Network, inc: np.ndarray, P: np.ndarray, placed: np.ndar
         a, b = int(a), int(b)
         if not (inc[a] and inc[b]):
             continue
+        # (a spring between two placed particles adds nothing; it may have no length: a turning chain
+        # laid on its stitch, outline round_fan_row)
+        if idx[a] < 0 and idx[b] < 0:
+            continue
         w = float(k) / float(L)
         for x, y in ((a, b), (b, a)):
             qx = idx[x]

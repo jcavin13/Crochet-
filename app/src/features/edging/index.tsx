@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { usePersistentState } from '@/store';
-import { EDGING_PRESETS } from '@/core/edging';
+import { edgingPresetById } from '@/core/edging';
 import { EdgingDesigner } from './EdgingDesigner';
 import { STATE_KEY, initialState, migrateState, type EdgingUiState } from './state';
 import '@/features/designer/designer.css';
@@ -18,7 +18,8 @@ export default function EdgingPage() {
     if (!hydrated) return;
     const id = sp.get('preset');
     if (!id) return;
-    const p = EDGING_PRESETS.find((x) => x.id === id);
+    // hidden (replaced) ids still open, unchanged
+    const p = edgingPresetById(id);
     if (p) setRaw((prev: unknown) => ({ ...migrateState(prev), mode: 'presets', presetId: p.id, spec: p.spec }));
     setSp((q) => { const n = new URLSearchParams(q); n.delete('preset'); return n; }, { replace: true });
   }, [hydrated, sp, setSp, setRaw]);

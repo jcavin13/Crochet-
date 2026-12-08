@@ -14,8 +14,9 @@ describe('edging designer state', () => {
   });
   it('"Surprise me" draws from the latest version; a stored version-1 design is kept as it was', () => {
     const s = surprise(initialState, 7);
-    expect(RANDOM_LATEST).toBe(4);
-    expect(s.spec.seedVersion).toBe(4);
+    expect(RANDOM_LATEST).toBe(5);
+    expect(s.spec.seedVersion).toBe(5);
+    expect(s.spec.gen).toBe(2);
     const v1 = { ...initialState, spec: { ...initialState.spec, seed: 7 } };
     expect(migrateState(JSON.parse(JSON.stringify(v1))).spec.seedVersion).toBeUndefined();
   });
@@ -32,5 +33,15 @@ describe('edging designer state', () => {
     const ins = { ...initialState, mode: 'build' as const, spec: { ...initialState.spec, kind: 'insertion' as const, crosswise: { band: 'vstitch' as const, size: 2, fan: 7, loop: 5 } } };
     expect(migrateState(JSON.parse(JSON.stringify(ins))).spec.crosswise).toEqual(ins.spec.crosswise);
     expect(migrateState({ ...shell, spec: { ...shell.spec, crosswise: { ...shell.spec.crosswise, shape: 'wave' } } }).spec.crosswise).toBeUndefined();
+  });
+});
+
+describe('edging designer state, round 5', () => {
+  it('keeps the generator version of a saved design; drops a bad one', () => {
+    const old = { ...initialState, mode: 'build' as const, spec: { ...initialState.spec, length: { mode: 'frame' as const, widthCm: 20, heightCm: 15 } } };
+    expect(migrateState(JSON.parse(JSON.stringify(old))).spec.gen).toBeUndefined();
+    const g2 = { ...old, spec: { ...old.spec, gen: 2 } };
+    expect(migrateState(JSON.parse(JSON.stringify(g2)))).toEqual(g2);
+    expect(migrateState({ ...g2, spec: { ...g2.spec, gen: 'x' } }).spec.gen).toBeUndefined();
   });
 });
