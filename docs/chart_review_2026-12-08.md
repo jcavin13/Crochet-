@@ -1,7 +1,8 @@
 # Chart review, 2026-12-08
 
-Pictures: `docs/feedback/2026-12-08-chart-review.jpg` (defects) and
-`docs/feedback/2026-12-08-chart-overfull.jpg` (over-full options).
+Pictures: `docs/feedback/2026-12-08-chart-review.jpg` (defects),
+`docs/feedback/2026-12-08-chart-overfull.jpg` (over-full options) and
+`docs/feedback/2026-12-08-chart-sc-room-trial.jpg` (sc room trial).
 
 ## What was looked at
 
@@ -22,7 +23,7 @@ Most charts read correctly. The defects found fall into the kinds below.
 | id | kind | severity | where | status |
 |----|------|----------|-------|--------|
 | D1 | A stem standing on a single crochet (sc) starts 0.27 units above the sc's cross. An increase's V hangs the same way over the cross below it. | medium (widespread) | Beeton gap wheel round 3, hyperbolic plane, every row edging with dc on sc | **fixed** |
-| J1 | Over-full fans ("9 dc in next ch-5 sp", UK dc = US sc) are drawn as pinwheels: every stitch starts at one point and the round is pushed far outward. | high (about 20 vintage pieces) | Beeton rosettes 4/6/8, petal-5, trefoil-3, wheel-10, Riego rose, Rundall fan | judgement, see below |
+| J1 | Over-full fans ("9 dc in next ch-5 sp", UK dc = US sc) are drawn as pinwheels: every stitch starts at one point and the round is pushed far outward. | high (about 20 vintage pieces) | Beeton rosettes 4/6/8, petal-5, trefoil-3, wheel-10, Riego rose, Rundall fan | **(i-b) done** (owner's decision); the radius part stays, see below |
 | J2 | "2 dc between next 2 sts" has long V legs. | low | gap wheel round 2 | judgement |
 | J3 | Layered pieces are too busy to read: three or more layers of petals and loops lie on top of each other. | medium | star-petals-8, loop-rose-5, lady-star-5, mat-leaves-8 | judgement |
 | J4 | Round 7's crosses stand well outside the chain arcs they are worked into, with no leg drawn. | medium | `doily:tiered-star` | possible error, not investigated |
@@ -122,6 +123,59 @@ The rounds are over-full only for the drawing. The flatness model calls them fla
 - (i-b) still loses the flower;
 - (iii) does not work for sc.
 
-So the code is left as it is.
+So the code was left as it was at first.
 
 If one is chosen, (i-b) is the safest: no presets change, and the vintage pieces it changes all read better. The flower case would need a second criterion. A real covered loop makes a scallop, with the bases spread along the loop and the tops fanned, which is neither the current drawing nor (i).
+
+## Decision: (i-b) is implemented
+
+The owner chose (i-b). In `layout.ts` (the `fanJ` precompute), a fan in a loop of 5 or more chains is no longer drawn from the loop's middle when its round is a **covering round**. A covering round is a radial round that has no chains and no picots of its own (a counting chain does not count as one of its own). Each stitch of such a fan is seated at its own place along the loop. The fans of every other round are unchanged.
+
+**What changes:** only the start points of the legs. The radii and the stitch tops do not move. (i-b) therefore removes the pinwheel of converging legs, but it does not pull an over-full round back in. Only the room rule does that (see the trial below).
+
+**Charts changed:** 23 of 353, measured by comparing the SVGs with the same tree with (i-b) switched off. No presets or generated pieces change.
+- corpus (16): Beeton antimacassar-circle-8, cone-star-7, layered-rose-6, mesh-wheel-8, petal-rosette-6, point-star-6, rosette-4, rosette-6, rosette-8, star-16, trefoil-3, wheel-10; Caulfeild raised-rose-6 and raised-rose-8; Priscilla star-medallion-8; Riego medieval-rose-6
+- fixtures (7): blocking/vintage_cone_star_7, vintage_petal_rosette_6, vintage_rosette_8, vintage_star_16; earlier/gap_flower, earlier/layered_flower; n10/first_slst_close
+
+The count was 22 when the options were prototyped. Two Caulfeild roses and an n10 fixture have been added to the corpus since then, and they change. The two HNM pieces in the prototype's list do not change with the final rule.
+
+**Tests** (`review8.test.ts`): rosette-8 rounds 6, 9 and 12 have 8·m distinct leg starts, and rosette-6 round 2 has 66. Both tests failed before the change. A third test checks that the shell-fan preset keeps its fans.
+
+### gap_flower under (i-b)
+
+Round 3 of gap_flower is `*(sc, hdc, 3 dc, hdc, sc) in next ch-5 sp* x8`.
+- **Unchanged:** the stitch tops (for example, sc at r 4.72, dc at r 6.91), the round radius (5.91) and the next round.
+- **Changed:** before, all 7 legs of a petal started at one point (r 2.40, the loop's middle). Now they start spread along the loop, over 94.5° to 130.5° for the first petal. The leg lengths go from 2.58 / 3.28 / 4.54 to 2.33 / 3.18 / 4.52.
+- **Result:** the petal keeps its graduated outline at the tops, but it is no longer a fan. It reads as 7 nearly parallel spokes, and these stand next to the spokes of the neighbouring petal. The eight petals merge into one comb.
+
+**Cheap fix tried and not kept: seat only fans of a single stitch type.** It restores gap_flower (one leg start per petal), and it was tested. But it also reverts 10 of the 23 charts:
+- the reverted charts are antimacassar-circle-8, layered-rose-6, petal-rosette-6 (corpus and fixture), point-star-6, wheel-10, Riego medieval-rose-6, both Caulfeild roses and gap_flower; only 13 changes would remain;
+- all of these have graduated petals such as "(dc, 4 tr, dc)";
+- wheel-10's round 4, "(dc, tr, 3 dtr, tr, dc) in ch-7", is built exactly like gap_flower's round 3, and the review had counted wheel-10 as a gain of (i-b).
+
+No one-line rule separates gap_flower from wheel-10, so the owner has to choose:
+- **(a)** keep (i-b) as it is: 23 charts, and gap_flower becomes combs;
+- **(b)** keep graduated petals as fans: 13 charts change, and gap_flower, wheel-10 and the petal rosettes stay fans.
+
+The code for (b) is a one-line extra condition: `cluster.every((id) => graph.nodes[id].type === graph.nodes[cluster[0]].type)`.
+
+## Root-fix trial: less room per sc (report only, no code kept)
+
+**Question:** the radius of a round is at least the room its items need, totalLin / (2π · 0.96). An sc is given a half-width of 0.32, but its drawn cross is only about 0.3 wide. The trial asks what happens if an sc's room is made narrower.
+
+**How it was run:** in a copy of the source tree outside the repo, the room half-width of a plain single-leg sc was changed. Cluster, popcorn and puff stitches, and other stitch types, were left alone. Two values were tried: 0.26 (the cross plus a small gap) and 0.22. All 353 charts were then compared with the current code, with (i-b) in place.
+
+| sc half-width | charts whose SVG changes | of these, presets / generated | pieces more than 5% smaller | more than 10% smaller | slightly larger (≤ 0.8%) |
+|---|---|---|---|---|---|
+| 0.26 | 285 | 133 | 20 | 10 | 36 |
+| 0.22 | 285 | 133 | 24 | 15 | 37 |
+
+- **Most charts change only in spacing.** Their sc stand closer together along the round, and the other items get the freed arc. The radii do not move, because most rounds already sit at their natural height. Examples: flat_sc_circle, sc_sphere, simple_doily, classic-12, classic-granny, uk-terms-wheel-16 and simple-coaster keep every round radius to 2 decimals.
+- **Where the room rule set the radius, the round comes in:**
+  - gap-wheel-28, round 2: r 5.94 → 4.86. This is its natural height, at both widths, and the long V legs of J2 disappear.
+  - rosette-8, outer round: r 7.64 → 6.21 (6.15 at 0.22). The piece goes from 37.4 to 31.9 wide.
+  - rosette-6: rounds r 6.97 / 16.51 / 20.66 → 5.66 / 13.39 / 16.76. The piece goes from 43.2 to 35.6 wide (31.7 at 0.22).
+  - Also smaller: hyperbolic_plane (−18% at 0.26), ring_overcrowded (−17%), petal-5 (−16%), flower-4 (−15%), Dillmont hexagon-6 (−14%).
+- **On the sheet:** the over-full rosettes become more compact, and their legs are shorter but still long. The trial halves J1 but does not remove it. Flower-4's scallops get crowded at 0.26.
+
+**Cost:** 285 charts change, 133 of them presets, so every saved design's chart would look different. Pattern text is unaffected, since this is drawing only. If wanted, 0.26 is the gentler value. Because 0.22 gains little over 0.26, the effect has nearly saturated: the remaining length comes from the fan geometry, not the room rule.
