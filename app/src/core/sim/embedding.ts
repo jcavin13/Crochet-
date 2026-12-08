@@ -102,6 +102,10 @@ export function referenceEmbedding(net: Network, uptoRound?: number, config: Sim
     // chains, also when a border round follows its rows) — not a circle: drawn by their own rest lengths
     kind = 'outline';
     geodesicLayout(net, inc, P, placed);
+  } else if (net.oval) {
+    // E2o (round 12): an oval worked round both sides of a foundation chain is a stadium
+    kind = 'outline';
+    stadiumLayout(net, inc, P, placed);
   } else {
     circleLayout(net, inc, P, placed, config, radii);
     for (const p of net.virtualSpace.keys()) if (inc[p]) put(p, 0, 0);
@@ -113,6 +117,114 @@ export function referenceEmbedding(net: Network, uptoRound?: number, config: Sim
     if (xs.length) centre = [mean(xs), mean(ys)];
   }
   return { P, centre, kind, filled, radii };
+}
+
+/**
+ * E2o (round 12, `Network.oval`): an oval worked round both sides of a foundation chain (flatness
+ * ovalParts: notation 3.9 "working along the other side of the chain", not a rectangle in the round)
+ * is drawn as the stadium it blocks to, not a disc with the chain pulled across its middle. The
+ * foundation chain lies straight at its chain widths; its two end chains (those taking three or more
+ * stitches of round 1, the turns) are the centres of the half-circle ends, the straight sides the
+ * length between them. Round k's stitch tops lie on the stadium at distance d_k (the sum of the mean
+ * stitch heights of rounds 1..k) from that segment, perimeter 2L + 2πd_k, spread by their course
+ * coordinate (N1) all the way round; the round's start and direction are fitted to the stitches below
+ * (each stitch's anchor projected onto its stadium: a side keeps its x, an end its angle; round 1's two
+ * sides by the anchor's `part: base`). Nodes with no course contribution (picots, joining slip stitches,
+ * chains not in a space) are left to the harmonic fill (E5).
+ */
+function stadiumLayout(net: Network, inc: Uint8Array, P: Float64Array, placed: Uint8Array) {
+  const g = net.graph, n = net.nNodes, cg = net.course, nR = g.rounds.length;
+  if (!cg) return;
+  const put = (i: number, x: number, y: number) => { P[2 * i] = x; P[2 * i + 1] = y; placed[i] = 1; };
+  // the foundation chain along x, at its chain widths
+  const R0 = g.rounds[0], R1 = g.rounds[1];
+  const x0 = new Map<number, number>();
+  let cum = 0;
+  for (let i = R0.first; i <= R0.last; i++) { x0.set(i, cum + 0.5 * net.width[i]); cum += net.width[i]; }
+  const per = new Map<number, number>();
+  for (let i = R1.first; i <= R1.last; i++) {
+    if (!countsAsStitch(g.nodes[i])) continue;
+    const a = g.nodes[i].into[0];
+    if (a && 'node' in a && x0.has(a.node)) per.set(a.node, (per.get(a.node) ?? 0) + 1);
+  }
+  const anchored = [...per.keys()].sort((p, q) => p - q);
+  if (!anchored.length) return;
+  const ends = anchored.filter((c) => per.get(c)! >= 3);
+  const ca = ends.length >= 2 ? ends[0] : anchored[0], cb = ends.length >= 2 ? ends[ends.length - 1] : anchored[anchored.length - 1];
+  const xm = 0.5 * (x0.get(ca)! + x0.get(cb)!), a = 0.5 * (x0.get(cb)! - x0.get(ca)!), Ls = 2 * a;
+  for (const [i, x] of x0) if (inc[i]) put(i, x - xm, 0);
+  // the stadium at distance d: s from (−a, −d) anticlockwise (the bottom side, the right end, the top, the left end)
+  const at = (s: number, d: number): [number, number] => {
+    const Pk = 2 * Ls + 2 * Math.PI * d;
+    s = ((s % Pk) + Pk) % Pk;
+    if (s < Ls) return [-a + s, -d];
+    s -= Ls;
+    if (s < Math.PI * d) { const t = s / d - 0.5 * Math.PI; return [a + d * Math.cos(t), d * Math.sin(t)]; }
+    s -= Math.PI * d;
+    if (s < Ls) return [a - s, d];
+    s -= Ls;
+    const t = s / d + 0.5 * Math.PI;
+    return [-a + d * Math.cos(t), d * Math.sin(t)];
+  };
+  const proj = (x: number, y: number, d: number): number => {
+    if (x > a) { const t = Math.atan2(y, x - a); return Ls + d * (t + 0.5 * Math.PI); }
+    if (x < -a) { let t = Math.atan2(y, x + a); if (t < 0) t += 2 * Math.PI; return 2 * Ls + Math.PI * d + d * (t - 0.5 * Math.PI); }
+    return y < 0 ? x + a : Ls + Math.PI * d + (a - x);
+  };
+  const stH = (r: number) => {
+    let sum = 0, m = 0;
+    for (let i = g.rounds[r].first; i >= 0 && i <= g.rounds[r].last; i++) if (countsAsStitch(g.nodes[i])) { sum += net.height[i]; m++; }
+    return m ? sum / m : 0;
+  };
+  const spaceAt = (sp: number): [number, number] | null => {
+    const ch = g.spaces[sp].chains.filter((c) => placed[c]);
+    if (!ch.length) return null;
+    return [mean(ch.map((c) => P[2 * c])), mean(ch.map((c) => P[2 * c + 1]))];
+  };
+  let d = 0;
+  for (let r = 1; r < nR; r++) {
+    const R = g.rounds[r];
+    if (R.first < 0 || R.kind !== 'round') break;
+    d += stH(r);
+    if (!(d > 0)) continue;
+    const Pk = 2 * Ls + 2 * Math.PI * d;
+    const ids: number[] = [];
+    for (let i = R.first; i <= R.last; i++) if (inc[i] && cg.group[i] === r && cg.c[i] > 0) ids.push(i);
+    if (!ids.length) continue;
+    // targets: each stitch's anchor projected onto this stadium (round 1: the chain's two sides, the end chains none)
+    const tg: [number, number, number][] = [];   // [u, target s (side A on the bottom), target s (side A on the top)]
+    for (const i of ids) {
+      const an = g.nodes[i].into[0];
+      if (!an) continue;
+      if (r === 1) {
+        if (!('node' in an) || !x0.has(an.node) || an.node === ca || an.node === cb || per.get(an.node)! >= 3) continue;
+        const x = x0.get(an.node)! - xm;
+        if (Math.abs(x) >= a) continue;
+        const bot = x + a, top = Ls + Math.PI * d + (a - x);
+        tg.push(an.part === 'base' ? [cg.u[i], top, bot] : [cg.u[i], bot, top]);
+        continue;
+      }
+      let p: [number, number] | null = null;
+      if ('node' in an && !an.part && placed[an.node] && g.nodes[an.node].round === r - 1) p = [P[2 * an.node], P[2 * an.node + 1]];
+      else if ('space' in an) p = spaceAt(an.space);
+      if (!p) continue;
+      const t = proj(p[0], p[1], d);
+      tg.push([cg.u[i], t, t]);
+    }
+    // the start and direction that fit them best (circular mean of the offsets)
+    let best: { off: number; dir: number; err: number } | null = null;
+    for (const side of [1, 2]) for (const dir of [1, -1]) {
+      if (r > 1 && side === 2) continue;
+      if (!tg.length) { if (!best) best = { off: 0, dir: 1, err: 0 }; continue; }
+      let cx = 0, cy = 0;
+      for (const t of tg) { const ang = (2 * Math.PI * (t[side] - dir * t[0] * Pk)) / Pk; cx += Math.cos(ang); cy += Math.sin(ang); }
+      const off = (Math.atan2(cy, cx) * Pk) / (2 * Math.PI);
+      let err = 0;
+      for (const t of tg) { let e = (t[side] - (off + dir * t[0] * Pk)) % Pk; if (e < 0) e += Pk; if (e > 0.5 * Pk) e -= Pk; err += e * e; }
+      if (!best || err < best.err - 1e-9) best = { off, dir, err };
+    }
+    for (const i of ids) { const [x, y] = at(best!.off + best!.dir * cg.u[i] * Pk, d); put(i, x, y); }
+  }
 }
 
 function circleLayout(net: Network, inc: Uint8Array, P: Float64Array, placed: Uint8Array, config: SimConfig, radii: Map<number, RoundRadius>) {
