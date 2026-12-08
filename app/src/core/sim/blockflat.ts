@@ -378,8 +378,8 @@ export function loopRounds(net: Network): Set<number> {
  * the same place and whose yarn is longer than the two stitches' heights (an arch standing out from one
  * stitch, designed to stand out, not to span the round), or that a stitch of it closes on itself (a
  * picot); a bar with an end worked into a chain stitch of a tension-only chain (the network lets
- * that chain crumple, so its stitches' spacing is not modelled); a stretch through a travel stitch; a pair of
- * counting stitches side by side (fabric, measured by `course`). Port: `crolab.blocking.chain_bars`.
+ * that chain crumple, so its stitches' spacing is not modelled); a stretch through a travel stitch; two nodes
+ * side by side with no chain between (fabric, measured by `course`, or a join). Port: `crolab.blocking.chain_bars`.
  */
 export interface ChainBar { a: number; b: number; rest: number }
 export function chainBars(net: Network, inc: Uint8Array): Map<number, ChainBar[]> {
@@ -401,7 +401,8 @@ export function chainBars(net: Network, inc: Uint8Array): Map<number, ChainBar[]
     const bars: ChainBar[] = [];
     for (let k = 0; k + 1 < ends.length; k++) {
       const a = ends[k], b = ends[k + 1];
-      if (b === a + 1 && countsAsStitch(g.nodes[a]) && countsAsStitch(g.nodes[b])) continue;
+      // at least one chain between (a stitch next to a join or slip stitch is no bar)
+      if (b === a + 1) continue;
       let ok = inc[a] === 1 && inc[b] === 1, rest = 0;
       for (let i = a; ok && i <= b; i++) {
         if (trav.has(i) || !inc[i]) ok = false;
@@ -444,7 +445,7 @@ export function barStrain(net: Network, Y: ArrayLike<number>, a: number, b: numb
   }
   if (taut) return [0, rest];
   const sw = 0.5 * (net.width[a] + net.width[b]);
-  const need = b - a - 1 <= 1 ? Math.max(sw, rest) : sw;
+  const need = b - a - 1 === 1 ? Math.max(sw, rest) : sw;
   const chord = Math.hypot(Y[stride * b] - Y[stride * a], Y[stride * b + 1] - Y[stride * a + 1]);
   return [Math.min(0, chord - need), need];
 }

@@ -368,21 +368,27 @@ Rnd 4 read 12 % "too full" with the contact energy below).
 (`dc, ch 1`; `sc, ch 3, sc in next sp`) has no fabric course spring, and was judged 0 % whatever its
 fullness (vintage-white-cosy-rosette-8, +353 % by the count rule, read "blocks flat, 0 %"). Its
 *bars* are measured instead: in working order, each stretch of yarn from one stitch (a node worked
-into something, or a counting stitch) to the next across one or more chains, travel stitches out,
-rest length the sum of the springs along it. Left out: a loop whose two ends are worked into one place
-with more yarn between them than the two stitches' heights (an arch standing out from one stitch,
-`(sc, ch 5, sc) in next st`; a V-stitch's chain, shorter, spans its two tops and is a bar), or that
-an end of it closes on a chain of it (a picot). What a bar says in the relaxed state: *taut* (a spring
-along it longer than its rest length) its yarn runs along its chain — excess = path length − rest,
-weight rest (a stretch); *slack*, a chain of two or more takes any shape in the plane (an arch, a
-horseshoe, a loop the next round fills: real lace is full of them, and the network has no contact to
-tell one from excess yarn), so only the two stitches it joins are judged — their tops cannot overlap,
-need = (w_a + w_b)/2 — while a single chain is a spacer with no joint of its own to fold at, need = the
-bar's rest length: excess = min(0, chord − need), weight need. A round's judged strain is its fabric
-course strain, or, when it has none, Σ excess / Σ weight over its bars. (Tried and rejected, 2026-12-08:
-the chord against the whole rest length for every bar, and a half-circle arch allowance for longer
-chains, both read designed loops — the cone star's arches along its arms, the loop rose's ch-7 loops
-behind its petals, both made and blocked flat — as ruffles.) A loop round is judged for compression on its bars between fans (the stitches
+into something, or a counting stitch) to the next across one or more chains, rest length the sum of
+the springs along it. Left out: a loop whose two ends are worked into one place with more yarn between
+them than the two stitches' heights (an arch standing out from one stitch, `(sc, ch 5, sc) in next
+st`; a V-stitch's chain, shorter, spans its two tops and is a bar); a loop an end of which closes on a
+chain of it (a picot); a bar with an end worked into a chain *stitch* of a tension-only chain (the
+planar network lets that chain crumple — no contact, no bending — so its stitches' spacing is not
+modelled: the Kerzman leaf rosette's Rnd 9 mesh, worked into every chain of Rnd 8's loops); a stretch
+through a travel stitch. A bar is judged for compression only. *Taut* (a spring along it longer than
+its rest length): excess 0, weight its rest length — how far a tension-only chain is stretched is not
+judged (it never was; chain rest lengths are nominal). *Slack*: a chain of two or more takes any shape
+in the plane (an arch, a horseshoe, a loop the next round fills — real lace is full of them, and the
+network has no contact to tell one from excess yarn), so only the two stitches it joins are judged:
+their tops cannot overlap, need = (w_a + w_b)/2; a single chain is a spacer with no joint of its own to
+fold at, need = the bar's rest length. Excess = min(0, chord − need), weight need. A round's judged
+strain is its fabric course strain, or, when it has none, Σ excess / Σ weight over its bars (a
+compression, never a stretch). (Tried and rejected, 2026-12-08, on the blocking references: the chord
+against the whole rest length for every bar, a half-circle arch allowance for longer chains, and a
+taut bar's stretch — they read designed loops (the cone star's arches along its arms, the loop rose's
+ch-7 loops behind its petals, both made and blocked flat) as ruffles, and nominal chain lengths as
+cups.) The limit of the measure: an over-full round whose stitches are separated by chains of two or
+more is judged only by its stitches crowding into each other. A loop round is judged for compression on its bars between fans (the stitches
 slide on their loops, which moves the yarn but does not shorten it). The fold check counts crossings
 among a round's bars (straight segments) when it has no fabric segments. A round with two or more
 stitches and neither measure — or worked into a ring — is *not judged*: the message names it ("Not

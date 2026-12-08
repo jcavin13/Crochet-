@@ -609,7 +609,7 @@ def chain_bars(net, inc: np.ndarray) -> dict[int, list[tuple[int, int, float]]]:
     # chain nodes on tension-only yarn (a slack course spring touches them)
     loose = set()
     for q in range(net.m):
-        if int(net.kind[q]) == COURSE and net.slack[q]:
+        if int(net.kind[q]) == 0 and net.slack[q]:   # a slack course spring
             for x in (int(net.i[q]), int(net.j[q])):
                 if x < n and g.nodes[x]["type"] == "ch":
                     loose.add(x)
@@ -621,7 +621,7 @@ def chain_bars(net, inc: np.ndarray) -> dict[int, list[tuple[int, int, float]]]:
         bars = []
         for k in range(len(ends) - 1):
             a, b = ends[k], ends[k + 1]
-            if b == a + 1 and g.counts_as_stitch(a) and g.counts_as_stitch(b):
+            if b == a + 1:   # at least one chain between (a stitch next to a join is no bar)
                 continue
             ok, rest = bool(inc[a] and inc[b]), 0.0
             i = a
@@ -666,7 +666,7 @@ def bar_strain(net, Y: np.ndarray, a: int, b: int, rest: float, rest_next: dict[
     if taut:
         return 0.0, rest
     sw = 0.5 * (float(net.width[a]) + float(net.width[b]))
-    need = max(sw, rest) if b - a - 1 <= 1 else sw
+    need = max(sw, rest) if b - a - 1 == 1 else sw
     chord = math.hypot(Y[b, 0] - Y[a, 0], Y[b, 1] - Y[a, 1])
     return min(0.0, chord - need), need
 
