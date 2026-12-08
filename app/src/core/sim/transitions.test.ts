@@ -45,7 +45,8 @@ describe('verdict transitions (audit 2 §2.4)', () => {
   }, 600_000);
 
   it('tight bars, 12 dc with ch K between on 12 dc: a cup at K = 0, flat by K = 2, one way only; a bar pulled past its chain is named', () => {
-    const bs = [0, 1, 2, 3].map((k) => block(`Rnd 1: mr, ch 3 (counts as dc), 11 dc in ring, join. (12)\nRnd 2: ch 3 (counts as dc), ${k ? `ch ${k}, ` : ''}*dc in next st, ${k ? `ch ${k}, ` : ''}* x11, join. (12)\n`));
+    // (K = 3 is drawn as a loop, more chain than a half circle over its span: not judged, see below)
+    const bs = [0, 1, 2].map((k) => block(`Rnd 1: mr, ch 3 (counts as dc), 11 dc in ring, join. (12)\nRnd 2: ch 3 (counts as dc), ${k ? `ch ${k}, ` : ''}*dc in next st, ${k ? `ch ${k}, ` : ''}* x11, join. (12)\n`));
     const r = ranks(bs);
     expect(r[0]).toBe(2);
     expect(r[2]).toBe(0);
@@ -56,9 +57,14 @@ describe('verdict transitions (audit 2 §2.4)', () => {
   }, 600_000);
 
   it('over-long chain loops, sc with ch K between on 6 sc: the measure cannot see excess chain, and says so', () => {
-    const bs = [3, 12, 24].map((k) => block(`Rnd 1: mr, 6 sc in ring, join. (6)\nRnd 2: *sc in next st, ch ${k}* x6, join. (6)\n`));
-    ranks(bs);
-    // ch-12 and ch-24 loops (2–4 × the ch-6 the round has room for): named, not read as "0 %"
-    for (const b of bs.slice(1)) expect(named(b, 1, 'loop length'), b.message).toBe(true);
+    const bs = [1, 12, 24].map((k) => block(`Rnd 1: mr, 6 sc in ring, join. (6)\nRnd 2: *sc in next st, ch ${k}* x6, join. (6)\n`));
+    // ch 1 over one sc: a spacer, judged
+    expect(Object.keys(RANK), bs[0].message).toContain(bs[0].verdict);
+    // ch-12 and ch-24 loops (2–4 × the ch-6 the round has room for): drawn as loops, named, never "0 %";
+    // the ring round below is not judged either, so the piece as a whole is 'not judged'
+    for (const b of bs.slice(1)) {
+      expect(named(b, 1, 'loop length'), b.message).toBe(true);
+      expect(b.verdict, b.message).toBe('not judged');
+    }
   }, 600_000);
 });

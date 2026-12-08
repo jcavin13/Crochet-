@@ -375,24 +375,45 @@ st`; a V-stitch's chain, shorter, spans its two tops and is a bar); a loop an en
 chain of it (a picot); a bar with an end worked into a chain *stitch* of a tension-only chain (the
 planar network lets that chain crumple — no contact, no bending — so its stitches' spacing is not
 modelled: the Kerzman leaf rosette's Rnd 9 mesh, worked into every chain of Rnd 8's loops); a stretch
-through a travel stitch. A bar is judged for compression only. *Taut* (a spring along it longer than
-its rest length): excess 0, weight its rest length — how far a tension-only chain is stretched is not
-judged (it never was; chain rest lengths are nominal). *Slack*: a chain of two or more takes any shape
-in the plane (an arch, a horseshoe, a loop the next round fills — real lace is full of them, and the
-network has no contact to tell one from excess yarn), so only the two stitches it joins are judged:
-their tops cannot overlap, need = (w_a + w_b)/2; a single chain is a spacer with no joint of its own to
-fold at, need = the bar's rest length. Excess = min(0, chord − need), weight need. A round's judged
-strain is its fabric course strain, or, when it has none, Σ excess / Σ weight over its bars (a
-compression, never a stretch). (Tried and rejected, 2026-12-08, on the blocking references: the chord
-against the whole rest length for every bar, a half-circle arch allowance for longer chains, and a
-taut bar's stretch — they read designed loops (the cone star's arches along its arms, the loop rose's
-ch-7 loops behind its petals, both made and blocked flat) as ruffles, and nominal chain lengths as
-cups.) The limit of the measure: an over-full round whose stitches are separated by chains of two or
-more is judged only by its stitches crowding into each other. A loop round is judged for compression on its bars between fans (the stitches
-slide on their loops, which moves the yarn but does not shorten it). The fold check counts crossings
-among a round's bars (straight segments) when it has no fabric segments. A round with two or more
-stitches and neither measure — or worked into a ring — is *not judged*: the message names it ("Not
-judged: Rnd 1 (worked into a ring, its stitches slide on it)"), and a piece none of whose rounds can be
+through a travel stitch. A bar is judged for compression only.
+
+What a bar is read for (reworked 2026-12-08 after audit 2 §6, which found three holes: a taut link
+zeroed the bar even with its end stitches on top of each other; a chain of any length needed only one
+stitch width; and a round with any fabric course ignored its bars). Every bar is read the same way,
+slack or taut: *crowd* = min(0, chord − need), its two stitches pushed into each other — their tops
+cannot overlap, need = (w_a + w_b)/2; a single chain is a spacer with no room to bow, need = the bar's
+rest length — and, when a link is longer than its rest (*taut*), *stretch* = path / rest − 1. What
+the verdict judges, and what it names instead:
+* **judged** — a *slack* bar's crowding: yarn to spare between two stitches pressed together is a
+  round too full. A round's judged compression is the more compressed of its fabric course and its
+  bars (Σ crowd / Σ need) — both, when it has both (`judgedCompression`); a loop round's by its bars
+  only; its judged stretch is its fabric course's.
+* **named "not judged: taut chains"** — a round with a taut bar pulled more than t1 past its nominal
+  length, or drawing its two stitches into each other by more than compression_tol of their need. A
+  taut chain is held by the pins or by a later round worked into it; its stretch cannot be read as
+  fabric stretch (chain rest lengths are nominal: reading them so called flat designer pieces cups —
+  roll wheel, split legs, the framed snowflake), and how close it draws its stitches cannot be read as
+  fullness (the network has no contact to hold them apart: the White mat's leaf chains, running out
+  and back, draw their stitches onto each other in a piece made and blocked flat). It counts as not
+  compressed.
+* **named "not judged: loop length"** — a bar the design draws as a *loop*: two or more chains longer
+  than a half circle over the span the reference embedding gives it (`ChainBar.loop`). Neither its
+  crowding nor its length is judged — with no contact and no bending the plane cannot tell a designed
+  arch from excess chain (the Priscilla plate doily's Rnd 9 loops draw their stitches 54 % into each
+  other at the natural size in a piece made flat). A round with nothing else to judge it by is not
+  judged for that reason.
+
+(Tried and rejected, 2026-12-08, on the blocking references: the chord against the whole rest length
+for every bar, a half-circle arch allowance for longer chains, and a taut bar's stretch as fabric
+stretch — they read designed loops, the cone star's arches and the loop rose's ch-7 loops, both made
+and blocked flat, as ruffles, and nominal chain lengths as cups.) The limits, plainly: excess chain is
+never judged (a round of over-long loops reads "not judged", see the transition suite,
+`transitions.test.ts`); a tight bar is judged only through what it does to the fabric around it (12
+dc with no chain between on 12 dc cups; with ch 1 between, its taut chains are named). The fold check
+counts crossings among a round's bars (straight segments) when it has no fabric segments. A round
+with two or more stitches and nothing judged — or worked into a ring — is *not judged*; the message
+names rounds by reason ("Not judged: Rnd 1 (worked into a ring, its stitches slide on it); Rnd 3, Rnd
+5 (its chains are pulled taut: …)"), and a piece none of whose rounds can be
 judged has the verdict **not judged** (never "blocks flat, 0 %").
 
 *Contact and order (circle embeddings, 2026-12-05 round 5).* The relaxed energy adds, per round,

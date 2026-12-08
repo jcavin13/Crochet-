@@ -97,7 +97,7 @@ def test_bar_strain_reads_crowding_even_when_taut():
     inc = np.ones(net.n_particles, dtype=bool)
     bars = chain_bars(net, inc)
     rn = _rest_next(net)
-    a, b, rest = next(x for lst in bars.values() for x in lst if x[1] - x[0] > 2)
+    a, b, rest, _ = next(x for lst in bars.values() for x in lst if x[1] - x[0] > 2)
     # ends on one spot, the chain pulled out sideways past its rest lengths
     for i in range(a + 1, b):
         Y[i] = [3.0 * min(i - a, b - i) * rest, 0.0]

@@ -343,21 +343,26 @@ describe('audit 2 §6: the chain-bar measure', () => {
     expect(r.stretch).toBeCloseTo(0.3, 6);
     expect(r.crowd).toBe(0);
   });
-  it('(b) a slack chain longer than a half circle over its span is flagged, not silently 0', () => {
-    const { net, emb, bar } = setup();
-    const Y = Float64Array.from(emb.P);
-    // ends one stitch width apart, the chain bunched between them
-    const sw = 0.5 * (net.width[bar.a] + net.width[bar.b]);
-    Y[2 * bar.b] = Y[2 * bar.a] + 1.01 * sw; Y[2 * bar.b + 1] = Y[2 * bar.a + 1];
-    for (let i = bar.a + 1; i < bar.b; i++) { Y[2 * i] = Y[2 * bar.a] + 0.5 * sw; Y[2 * i + 1] = Y[2 * bar.a + 1] + 0.01 * (i - bar.a); }
-    const r = barStrain(net, Y, bar.a, bar.b, bar.rest);
-    expect(r.taut).toBe(false);
-    expect(r.crowd).toBe(0);           // its stitches do not overlap …
-    expect(r.long).toBe(true);         // … but its excess chain cannot be judged, and says so
+  it('(b) a bar the design draws as a loop (more chain than a half circle over its span) is marked, not read as a spacer', () => {
+    const lace = compilePattern(H + LACE12).pattern!;
+    const nl = buildNetwork(lace, paramsFor(lace), simConfig);
+    const el = referenceEmbedding(nl);
+    const il = Uint8Array.from({ length: nl.nParticles }, (_, q) => (Number.isNaN(el.P[2 * q]) ? 0 : 1));
+    for (const [, bs] of chainBars(nl, il, el.P)) for (const br of bs) expect(br.loop).toBe(false);   // dc, ch 1: spacers
+    const p = compilePattern(H + 'Rnd 1: mr, 6 sc in ring, join. (6)\nRnd 2: *sc in next st, ch 12* x6, join. (6)\n').pattern!;
+    const n2 = buildNetwork(p, paramsFor(p), simConfig);
+    const e2 = referenceEmbedding(n2);
+    const i2 = Uint8Array.from({ length: n2.nParticles }, (_, q) => (Number.isNaN(e2.P[2 * q]) ? 0 : 1));
+    const bs = chainBars(n2, i2, e2.P).get(1)!;
+    expect(bs.length).toBeGreaterThan(0);
+    for (const br of bs) expect(br.loop).toBe(true);
+    // its crowding is not counted: the round has nothing judged by its bars
+    expect(roundStrains(n2, e2.P, i2, 2, chainBars(n2, i2, e2.P)).get(1)!.bars).toBeNull();
   });
   it('(b) a round of doubled chain loops is named "not judged: loop length", never a silent 0 %', () => {
     const b = block('Rnd 1: mr, 6 sc in ring, join. (6)\nRnd 2: *sc in next st, ch 12* x6, join. (6)\n');
     expect(b.notJudged.some((x) => x.round === 1 && x.why === 'loop length'), b.message).toBe(true);
+    expect(b.verdict).toBe('not judged');   // its only other round is worked into a ring
     expect(b.message).toMatch(/Rnd 2 \(chain loops longer than a half circle/);
   }, 120_000);
   it('(c) a round with both fabric course and chain bars is judged by the more compressed of the two', () => {
@@ -381,14 +386,13 @@ describe('audit 2 §6: the chain-bar measure', () => {
     expect(judgedCompression(v)).toBeLessThan(-0.2);
   });
   it('(d) "stays too full even when pinned out N %" counts N from the natural size', () => {
-    let seen = 0;
-    for (const [, , doubled] of CASES) {
-      const b = block(doubled);
-      if (b.s !== null) continue;
-      seen++;
-      expect(b.message).toContain(`pinned out ${Math.round((b.shownS / b.natural - 1) * 100)} % beyond its natural size`);
-    }
-    expect(seen).toBeGreaterThan(0);
+    // compression_tol 0: no size takes the last bit of fullness out, so no s* and the message is the "stays too full" one
+    const cfg = { ...simConfig, blocking: { ...simConfig.blocking, compression_tol: 0 } } as typeof simConfig;
+    const p = compilePattern(H + CASES[0][2]).pattern!;
+    const b = blockFlat(buildNetwork(p, paramsFor(p), simConfig), { config: cfg });
+    expect(b.s).toBeNull();
+    expect(b.natural).not.toBe(1);
+    expect(b.message).toContain(`pinned out ${Math.round((b.shownS / b.natural - 1) * 100)} % beyond its natural size`);
   }, 300_000);
 });
 

@@ -593,7 +593,7 @@ def _rest_next(net) -> dict[int, float]:
     return out
 
 
-def chain_bars(net, inc: np.ndarray) -> dict[int, list[tuple[int, int, float]]]:
+def chain_bars(net, inc: np.ndarray, P: np.ndarray | None = None) -> dict[int, list[tuple[int, int, float, bool]]]:
     """(audit 2026-12-08; blockflat.ts chainBars) The chain bars of each round: in working order, the
     stretches of yarn from one stitch (a node worked into something, or a counting stitch) to the next
     across one or more chains, as (a, b, rest length). Left out: a loop whose two ends are worked into
@@ -649,7 +649,12 @@ def chain_bars(net, inc: np.ndarray) -> dict[int, list[tuple[int, int, float]]]:
             # an end worked into a chain stitch of a loose chain: its spacing is not modelled
             if any("node" in x and x["node"] in loose for x in g.nodes[a]["into"] + g.nodes[b]["into"]):
                 continue
-            bars.append((a, b, rest))
+            # (audit 2 section 6) drawn as a loop by the design: more chain than a half circle over the
+            # span the reference embedding P gives it -- neither its crowding nor its length is judged
+            sw = 0.5 * (float(net.width[a]) + float(net.width[b]))
+            loop = (P is not None and b - a - 1 >= 2
+                    and rest > 0.5 * math.pi * max(math.hypot(P[b, 0] - P[a, 0], P[b, 1] - P[a, 1]), sw))
+            bars.append((a, b, rest, loop))
         if bars:
             out[r] = bars
     return out
@@ -660,8 +665,8 @@ def bar_strain(net, Y: np.ndarray, a: int, b: int, rest: float, rest_next: dict[
     Read every time: crowd = min(0, chord - need), its two stitches pushed into each other (their tops
     need (w_a + w_b)/2; a single chain, a spacer, its whole rest length), and when taut, stretch =
     path / rest - 1. Judged: a slack bar's crowding. Named, not judged: a taut bar (nominal chain
-    lengths, no contact) and a slack chain of two or more longer than a half circle over its span.
-    Returns {crowd, need, stretch, taut, long}."""
+    lengths, no contact); a bar the design draws as a loop is left out by round_strains (chain_bars).
+    Returns {crowd, need, stretch, taut}."""
     taut, path = False, 0.0
     for i in range(a, b):
         d = math.hypot(Y[i + 1, 0] - Y[i, 0], Y[i + 1, 1] - Y[i, 1])
@@ -673,8 +678,7 @@ def bar_strain(net, Y: np.ndarray, a: int, b: int, rest: float, rest_next: dict[
     need = max(sw, rest) if one else sw
     chord = math.hypot(Y[b, 0] - Y[a, 0], Y[b, 1] - Y[a, 1])
     return {"crowd": min(0.0, chord - need), "need": need,
-            "stretch": max(0.0, path / rest - 1) if taut else 0.0, "taut": taut,
-            "long": (not taut) and (not one) and rest > 0.5 * math.pi * max(chord, sw)}
+            "stretch": max(0.0, path / rest - 1) if taut else 0.0, "taut": taut}
 
 
 def judged_compression(v: dict, bars_only: bool = False):
@@ -739,7 +743,10 @@ def round_strains(net, Y: np.ndarray, inc: np.ndarray, bars: dict | None = None)
         e = acc.get(r, [0.0] * 6)
         bd = bl = 0.0
         bst, btc, nl = None, None, 0
-        for a, b, L in bs.get(r, []):
+        for a, b, L, loop in bs.get(r, []):
+            if loop:
+                nl += 1
+                continue
             x = bar_strain(net, Y, a, b, L, rn)
             # judged: a slack bar's crowding; a taut bar counts as not compressed, its readings reported
             if not x["taut"]:
@@ -748,8 +755,6 @@ def round_strains(net, Y: np.ndarray, inc: np.ndarray, bars: dict | None = None)
             if x["taut"]:
                 bst = max(bst or 0.0, x["stretch"])
                 btc = min(btc or 0.0, x["crowd"] / x["need"])
-            if x["long"]:
-                nl += 1
         out[r] = {"course": e[0] / e[1] - 1 if e[1] > 0 else None,
                   "bars": bd / bl if bl > 0 else None, "bar_stretch": bst, "bar_taut_crowd": btc, "long_bars": nl,
                   "wale": e[2] / e[3] - 1 if e[3] > 0 else None,
@@ -811,7 +816,7 @@ def course_crossings(net, Y: np.ndarray, inc: np.ndarray, bars: dict | None = No
     # (audit 2026-12-08) a round with no fabric segments is checked on its chain bars' straight segments
     for r, bs in (chain_bars(net, inc) if bars is None else bars).items():
         if r not in by_round and len(bs) >= 2:
-            by_round[r] = [(a, b) for a, b, _ in bs]
+            by_round[r] = [(a, b) for a, b, *_ in bs]
     out = {}
     for r, segs in sorted(by_round.items()):
         cell = max(math.hypot(Y[a, 0] - Y[b, 0], Y[a, 1] - Y[b, 1]) for a, b in segs) or 1.0
@@ -887,7 +892,7 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
     skip_c = skip | loops_r
     # (audit 2026-12-08) its chain bars between fans are judged for compression: sliding moves the
     # yarn, it does not shorten it
-    bars = chain_bars(net, inc)
+    bars = chain_bars(net, inc, emb.P)
     # fan contact (physics.md §7.3): consecutive fan stitch tops keep their angular order
     k_course = float(load_sim_config()["k_course"] if config is None else config["k_course"])
     order = order_pairs(net, emb, inc, k_course * bc["order_stiffness"])
@@ -1090,7 +1095,7 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
         if r in skip:
             not_judged.append((r, "ring"))
         elif v is None or not is_judged(v):
-            not_judged.append((r, "unmeasured"))
+            not_judged.append((r, "loop length" if v is not None and v.get("long_bars", 0) > 0 else "unmeasured"))
         else:
             any_judged = True
             if r in loops_r and v.get("bars") is None:
@@ -1105,10 +1110,13 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
            "unmeasured": "nothing to measure its course by",
            "taut chains": ("its chains are pulled taut: their stretch, and how close they draw its stitches, are not judged "
                            "— nominal chain lengths, no contact"),
-           "loop length": ("chain loops longer than a half circle over their span: their length is not judged — the plane "
-                           "cannot tell a designed arch from excess chain")}
+           "loop length": ("chain loops longer than a half circle over their span: neither their length nor how close they "
+                           "draw its stitches is judged — the plane cannot tell a designed arch from excess chain")}
     if not_judged:
-        lst = "Not judged: " + "; ".join(f"{lab(r)} ({why[w]})" for r, w in not_judged) + "."
+        groups: dict[str, list[int]] = {}
+        for r, w in not_judged:
+            groups.setdefault(w, []).append(r)
+        lst = "Not judged: " + "; ".join(f"{', '.join(lab(r) for r in rs)} ({why[w]})" for w, rs in groups.items()) + "."
         if not any_judged:
             verdict, reason, needed, need_round = "not judged", "", 0.0, -1
             message = f"{lst} No round of this piece can be judged blocked."

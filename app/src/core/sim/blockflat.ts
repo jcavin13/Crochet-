@@ -40,7 +40,7 @@ export interface RoundStrain {
   barStretch: number | null;
   /** the most a taut bar's ends are drawn into each other, as a share of what they need (≤ 0; null: no taut bar) — reported, not judged */
   barTautCrowd: number | null;
-  /** how many of its bars are slack chains longer than a half circle over their span (their excess is not judged) */
+  /** how many of its bars the design draws as loops (`ChainBar.loop`: neither their crowding nor their length is judged) */
   longBars: number;
   /** of its stitches' wales */
   wale: number | null;
@@ -387,8 +387,14 @@ export function loopRounds(net: Network): Set<number> {
  * that chain crumple, so its stitches' spacing is not modelled); a stretch through a travel stitch; two nodes
  * side by side with no chain between (fabric, measured by `course`, or a join). Port: `crolab.blocking.chain_bars`.
  */
-export interface ChainBar { a: number; b: number; rest: number }
-export function chainBars(net: Network, inc: Uint8Array): Map<number, ChainBar[]> {
+/**
+ * `loop` (audit 2 §6): the bar is drawn as a loop by the design — its chain longer than a half circle
+ * over the span the reference embedding P gives it (an arch, a mesh loop): its stitches are not held
+ * apart by it, so its crowding is not judged, and nor is its length (the plane cannot tell a designed
+ * arch from excess chain); the round is named "not judged" for it. Without P no bar is a loop.
+ */
+export interface ChainBar { a: number; b: number; rest: number; loop: boolean }
+export function chainBars(net: Network, inc: Uint8Array, P?: ArrayLike<number>): Map<number, ChainBar[]> {
   const g = net.graph, n = net.nNodes;
   const trav = travelNodes(g);
   const Lof = { get: (i: number) => { const L = restOf(net, i); return Number.isFinite(L) ? L : undefined; } };
@@ -425,7 +431,9 @@ export function chainBars(net: Network, inc: Uint8Array): Map<number, ChainBar[]
       // an end worked into a chain stitch of a loose (tension-only) chain: the planar network lets that
       // chain crumple (no contact, no bending), so the spacing of its stitches is not modelled
       if ([...g.nodes[a].into, ...g.nodes[b].into].some((x) => 'node' in x && loose.has(x.node))) continue;
-      bars.push({ a, b, rest });
+      const sw = 0.5 * (net.width[a] + net.width[b]);
+      const loop = !!P && b - a - 1 >= 2 && rest > 0.5 * Math.PI * Math.max(Math.hypot(P[2 * b] - P[2 * a], P[2 * b + 1] - P[2 * a + 1]), sw);
+      bars.push({ a, b, rest, loop });
     }
     if (bars.length) out.set(R.index, bars);
   }
@@ -441,8 +449,6 @@ export interface BarReading {
   /** a taut chain pulled past its nominal length: path / rest − 1 (0 when slack) */
   stretch: number;
   taut: boolean;
-  /** a slack chain of two or more longer than a half circle over its span */
-  long: boolean;
 }
 
 /**
@@ -456,9 +462,8 @@ export interface BarReading {
  * pulled past its nominal length cannot be read as fabric stretch (chain rest lengths are nominal:
  * reading them so called flat designer pieces cups), and how close it draws its two stitches together
  * cannot be read as fullness (the network has no contact to hold them apart: a leaf's chain running
- * out and back draws them onto each other in a piece made flat, the White mat's leaves); (2) a slack
- * chain of two or more longer than a half circle over its span (`long`) — with no contact and no
- * bending a designed arch and excess chain look the same.
+ * out and back draws them onto each other in a piece made flat, the White mat's leaves); (2) a bar
+ * the design draws as a loop (`ChainBar.loop`).
  */
 export function barStrain(net: Network, Y: ArrayLike<number>, a: number, b: number, rest: number, stride = 2): BarReading {
   let taut = false, path = 0;
@@ -474,7 +479,6 @@ export function barStrain(net: Network, Y: ArrayLike<number>, a: number, b: numb
   return {
     crowd: Math.min(0, chord - need), need,
     stretch: taut ? Math.max(0, path / rest - 1) : 0, taut,
-    long: !taut && !one && rest > 0.5 * Math.PI * Math.max(chord, sw),
   };
 }
 const restCache = new WeakMap<Network, Map<number, number>>();
@@ -522,13 +526,13 @@ export function roundStrains(net: Network, Y: ArrayLike<number>, inc: Uint8Array
   for (const r of [...new Set([...acc.keys(), ...bs.keys()])].sort((x, y) => x - y)) {
     const e = acc.get(r) ?? [0, 0, 0, 0, 0, 0];
     let bd = 0, bl = 0, bst: number | null = null, btc: number | null = null, nl = 0;
-    for (const { a, b, rest } of bs.get(r) ?? []) {
+    for (const { a, b, rest, loop } of bs.get(r) ?? []) {
+      if (loop) { nl++; continue; }
       const x = barStrain(net, Y, a, b, rest, stride);
       // judged: a slack bar's crowding; a taut bar counts as not compressed, its readings reported
       if (!x.taut) bd += x.crowd;
       bl += x.need;
       if (x.taut) { bst = Math.max(bst ?? 0, x.stretch); btc = Math.min(btc ?? 0, x.crowd / x.need); }
-      if (x.long) nl++;
     }
     out.set(r, { course: e[1] > 0 ? e[0] / e[1] - 1 : null, bars: bl > 0 ? bd / bl : null, barStretch: bst, barTautCrowd: btc, longBars: nl, wale: e[3] > 0 ? e[2] / e[3] - 1 : null, loops: e[5] > 0 ? e[4] / e[5] - 1 : null });
   }
@@ -755,7 +759,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
   // shorten it, so a bar with yarn to spare is a round too full (`worst(…, loopsR)`)
   const loopsR = loopRounds(net);
   const skipC = new Set([...skip, ...loopsR]);
-  const bars = chainBars(net, inc);
+  const bars = chainBars(net, inc, emb.P);
   // N29 (round 10): in-plane waves. A round whose stitches are too many for the room the pins give
   // it is not compressed spring by spring: it waves in the plane, its course length intact. Its
   // outline then winds more than its designed shape does: the sinuosity of the polygon through its
@@ -1045,7 +1049,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
       if (st < 2) return;
       const v = shown.rounds.get(r);
       if (skip.has(r)) notJudged.push({ round: r, why: 'ring' });
-      else if (!v || !isJudged(v)) notJudged.push({ round: r, why: 'unmeasured' });
+      else if (!v || !isJudged(v)) notJudged.push({ round: r, why: v && v.longBars > 0 ? 'loop length' : 'unmeasured' });
       else {
         anyJudged = true;
         if (loopsR.has(r) && v.bars === null) notJudged.push({ round: r, why: 'loops' });
@@ -1058,9 +1062,12 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
       const why = {
         ring: 'worked into a ring, its stitches slide on it', loops: 'fans on chain loops with no chain between them, judged for stretch only', unmeasured: 'nothing to measure its course by',
         'taut chains': 'its chains are pulled taut: their stretch, and how close they draw its stitches, are not judged — nominal chain lengths, no contact',
-        'loop length': 'chain loops longer than a half circle over their span: their length is not judged — the plane cannot tell a designed arch from excess chain',
+        'loop length': 'chain loops longer than a half circle over their span: neither their length nor how close they draw its stitches is judged — the plane cannot tell a designed arch from excess chain',
       };
-      const list = `Not judged: ${notJudged.map((x) => `${lab(x.round)} (${why[x.why]})`).join('; ')}.`;
+      // grouped by reason, in order of first appearance ("Rnd 3, Rnd 5 (…)")
+      const groups = new Map<NotJudged['why'], number[]>();
+      for (const x of notJudged) { if (!groups.has(x.why)) groups.set(x.why, []); groups.get(x.why)!.push(x.round); }
+      const list = `Not judged: ${[...groups].map(([w, rs]) => `${rs.map(lab).join(', ')} (${why[w]})`).join('; ')}.`;
       if (!anyJudged) { verdict = 'not judged'; reason = ''; needed = 0; needRound = -1; message = `${list} No round of this piece can be judged blocked.`; }
       else message += ` ${list}`;
     } else if (!anyJudged) { verdict = 'not judged'; reason = ''; needed = 0; needRound = -1; message = 'Not judged: no round of this piece can be judged blocked.'; }
