@@ -190,7 +190,9 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
                 blk.flat ? (
                   <>
                     <p className="sim-verdict sim-verdict--big" data-verdict={blk.flat.verdict} data-testid="sim-block-verdict">
-                      <ShapeBadge shape={blk.flat.verdict === 'blocks flat' ? 'flat' : blk.flat.verdict === 'firm pinning' ? 'cup' : 'ruffle'}>{VERDICT_WORD[blk.flat.verdict]}</ShapeBadge>
+                      {blk.flat.verdict === 'not judged'
+                        ? <em>{VERDICT_WORD['not judged']}</em>
+                        : <ShapeBadge shape={blk.flat.verdict === 'blocks flat' ? 'flat' : blk.flat.verdict === 'firm pinning' ? 'cup' : 'ruffle'}>{VERDICT_WORD[blk.flat.verdict]}</ShapeBadge>}
                     </p>
                     <p className="sim-explain">{blk.flat.message}</p>
                     <p className="small muted">
@@ -202,7 +204,7 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
                   </>
                 ) : (
                   <>
-                    <p className="sim-verdict" data-verdict={blk.verdict}><Icon name={blk.verdict === 'impossible' ? 'alert' : 'check'} size={18} />{blk.message}</p>
+                    <p className="sim-verdict" data-verdict={blk.verdict}><Icon name={blk.verdict === 'impossible' || blk.verdict === 'unjudged' ? 'alert' : 'check'} size={18} />{blk.message}</p>
                     <p className="small muted">
                       Mean strain {(blk.meanAbsStrain * 100).toFixed(1)} %, max {(blk.maxAbsStrain * 100).toFixed(0)} %;
                       {' '}{(blk.buckleFraction * 100).toFixed(1)} % of the course compressed more than {(simConfig.block_buckle_strain * 100).toFixed(0)} %.

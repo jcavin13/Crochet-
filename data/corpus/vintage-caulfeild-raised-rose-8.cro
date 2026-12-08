@@ -1,0 +1,22 @@
+# Vintage transcription (public domain). Verbatim source: sources/vintage-caulfeild-raised-rose-8.txt
+title: Raised Rose in Crochet Cotton: the large centre rose (Caulfeild and Saward, The Dictionary of Needlework)
+terms: UK
+yarn: Evans' crochet cotton No. 10
+hook: not stated
+params: thread-10_1.5mm
+source: S. F. A. Caulfeild and Blanche C. Saward, The Dictionary of Needlework, an Encyclopaedia of Artistic, Plain, and Fancy Needlework, L. Upcott Gill, London, 1882, article "Crochet", "Raised Rose in Crochet Cotton", the large centre rose, printed p. 113 (Internet Archive dictionaryofneed00caul_1, PDF p. 125)
+license: Public domain (published 1882)
+notes: NEW FOR THE CORPUS: the first piece from the 1882 Dictionary of Needlework, and the corpus's first EIGHT-fold layered rose: five tiers of petals (8 x 6, 7, 9, 11, 13 stitches) on chain loops of 3, 4, 5, 6, 7 chains, each loop round anchored "at the back above the Double Crochet" of the loop round two rounds down (3.13 `of Rnd N`), then a closing round of 7-chain loops from the sixth treble of each petal to the gap between petals (3.13 `between next 2 sts`); 16 -> 8 loops -> 48 -> 8 -> 56 -> 8 -> 72 -> 8 -> 88 -> 8 -> 104 -> 16 loops. The book's own definitions (same article, printed pp. 121-127): Double Crochet = hook through the foundation, cotton drawn through, cotton round and through the two loops (UK dc, US sc; its "Long Double" with a wrap first is the half treble); Treble Crochet = cotton once round, drawn through, worked off two and two (UK tr, US dc). Kept in UK terms. Editorial choices: (1) "Commence with 8 Chain, join round" = ch 8, ss in first ch to form ring; (2) the book prints no joins and no starting chains, so Rnds 1-11 are an unjoined spiral, as printed; (3) "1 Double Crochet, 3 Chain, miss 1, repeat" on 16 stitches gives the printed "eight loops of three Chain"; (4) "at the back above the Double Crochet in the second round" = `dc in next dc of Rnd 2` (3.13), and likewise Rnds 6, 8, 10 into Rnds 4, 6, 8; "at the back" (the loop kept behind the petals) is a placement the graph does not record; (5) Rnd 12 is printed "1 Double Crochet between the two Double Crochet of last round, * 7 Chain, 1 Double Crochet upon the sixth Treble, 7 Chain, 1 Double Crochet between the next two Double Crochet of last round, repeat from *; fasten off at the end of the round": the first gap of a spiral round (between the last dc of petal 8 and the first dc of petal 1) cannot be the first place of the next round in the notation, so the round is written rotated by half a repeat, starting on the sixth treble of petal 1 and closed with ss into its first dc; it makes the same 16 dc (8 on trebles, 8 in gaps) and 16 seven-chain loops; the last gap wraps round to the first dc of the round below; (6) the "mat shown in Fig. 18" [sic; the figure is Fig. 199] joins eight small roses (vintage-caulfeild-raised-rose-6) round this one by single crochets from named chains and adds an outer edge; that assembly is not transcribed (the joins go chain to chain at places the notation's project joins cannot name, see docs/corpus_batch9_books-b.md). Confidence: high (every round is printed with its stitch numbers; only the Rnd 12 rotation is editorial).
+notation: 2
+Rnd 1: ch 8, ss in first ch to form ring, 16 dc in ring. (16)
+Rnd 2: *dc in next st, ch 3, miss next st* x8. (8 dc, 8 ch-3 sps)
+Rnd 3: *(dc, 4 tr, dc) in next ch-3 sp* x8. (48)
+Rnd 4: *dc in next dc of Rnd 2, ch 4* x8. (8 dc, 8 ch-4 sps)
+Rnd 5: *(dc, 5 tr, dc) in next ch-4 sp* x8. (56)
+Rnd 6: *dc in next dc of Rnd 4, ch 5* x8. (8 dc, 8 ch-5 sps)
+Rnd 7: *(dc, 7 tr, dc) in next ch-5 sp* x8. (72)
+Rnd 8: *dc in next dc of Rnd 6, ch 6* x8. (8 dc, 8 ch-6 sps)
+Rnd 9: *(dc, 9 tr, dc) in next ch-6 sp* x8. (88)
+Rnd 10: *dc in next dc of Rnd 8, ch 7* x8. (8 dc, 8 ch-7 sps)
+Rnd 11: *(dc, 11 tr, dc) in next ch-7 sp* x8. (104)
+Rnd 12: *miss next 6 sts, dc in next st, ch 7, miss next 5 sts, dc between next 2 sts, ch 7* x8, ss in first st. (16 dc, 16 ch-7 sps) Fasten off.

@@ -31,6 +31,8 @@ from .spine import arm_bases, c2c_plan, c2c_tiles, find_leaves, find_pointed_loo
 
 COURSE, WALE, SHEAR, BEND_COURSE, BEND_WALE = range(5)
 KIND_NAMES = ("course", "wale", "shear", "bend_course", "bend_wale")
+# the shortest rest length of a spring, as a fraction of a chain's width (audit 2026-12-08; network.ts)
+MIN_REST = 0.1
 
 
 @dataclass
@@ -1119,9 +1121,13 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
         return bool(chsp_chain[lo:hi + 1].any() or knot[lo:hi + 1].any())
     I = np.array([min(a[0], a[1]) for a in arr], dtype=np.int64)
     J = np.array([max(a[0], a[1]) for a in arr], dtype=np.int64)
+    # audit 2026-12-08: no spring of zero rest length (a drop-loop join's wale springs): it keeps
+    # MIN_REST of a chain's width, so that k/L stays finite (network.ts)
+    L_all = np.array([a[2] for a in arr], dtype=float)
+    L_all[~(L_all > 0)] = MIN_REST * params.width("ch")
     return Network(
         n_nodes=n, n_particles=n_particles, i=I, j=J,
-        L=np.array([a[2] for a in arr], dtype=float), k=np.array([a[3] for a in arr], dtype=float),
+        L=L_all, k=np.array([a[3] for a in arr], dtype=float),
         kind=np.array([a[4] for a in arr], dtype=np.int64),
         particle_round=np.array(prounds, dtype=np.int64), virtual_space=virtual_space,
         space_particle=space_particle, anchor_particles=anchors, width=w, height=h, graph=g,

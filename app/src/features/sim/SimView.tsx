@@ -249,9 +249,9 @@ export function SimView(props: SimViewProps) {
   const doneNow = !!frame?.step.done;
   const covered = useMemo(() => (doneNow && solved && blocked && topology && topology.nLayers > 1 ? coveredRounds(solved, topology, rotation) : null), [doneNow, solved, blocked, topology, rotation]);
   const colors = useMemo<ColorInputs>(() => ({
-    by: colorBy, palette, strain: colorBy === 'strain' ? strain : undefined, roundClass, strainScale: sScale, border: topology?.border, yarn,
+    by: colorBy, palette, strain: colorBy === 'strain' ? strain : undefined, slack: network?.slack, roundClass, strainScale: sScale, border: topology?.border, yarn,
     piece: topology?.piece, focus, layer: covered ?? undefined,
-  }), [colorBy, palette, strain, roundClass, sScale, topology, yarn, focus, covered]);
+  }), [colorBy, palette, strain, network, roundClass, sScale, topology, yarn, focus, covered]);
 
   const done = !!frame?.step.done;
   const phase: SimStatus['phase'] = error ? 'error' : frame ? frame.step.phase : 'starting';
@@ -316,7 +316,9 @@ export function SimView(props: SimViewProps) {
               options={[{ value: 'blocked', label: 'Blocked', title: MODE_TEXT.blocked }, { value: 'table', label: 'On a table', title: MODE_TEXT.table }, { value: 'free', label: 'Free', title: MODE_TEXT.free }]} />
             {ownMode === 'blocked' && frame?.block?.flat && (
               <span className="sim-readout small" data-verdict={frame.block.flat.verdict}>
-                <ShapeBadge shape={frame.block.flat.verdict === 'blocks flat' ? 'flat' : frame.block.flat.verdict === 'firm pinning' ? 'cup' : 'ruffle'}>{VERDICT_WORD[frame.block.flat.verdict]}</ShapeBadge> {frame.block.flat.message}
+                {frame.block.flat.verdict === 'not judged'
+                  ? <em>{VERDICT_WORD['not judged']}</em>
+                  : <ShapeBadge shape={frame.block.flat.verdict === 'blocks flat' ? 'flat' : frame.block.flat.verdict === 'firm pinning' ? 'cup' : 'ruffle'}>{VERDICT_WORD[frame.block.flat.verdict]}</ShapeBadge>} {frame.block.flat.message}
               </span>
             )}
             {frame?.metric && ownMode === 'free' && frame.regions && (

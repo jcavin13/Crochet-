@@ -1,0 +1,22 @@
+# Vintage transcription (public domain). Verbatim source: sources/vintage-mee-doily-loop-wheel-10.txt
+title: Fourteenth Doily, Rounds 1-12: loop rounds from 10 to 20 to 40 (Mee, Crochet Explained and Illustrated, Second Series)
+terms: UK
+yarn: Boar's-head cotton No. 8 or 10 (introduction to the doilies, printed p. 2)
+hook: crochet needle No. 16 (old gauge; introduction to the doilies, printed p. 2)
+params: thread-10_1.5mm
+source: Cornelia Mee, Crochet Explained and Illustrated, Second Series, David Bogue, Fleet Street, London, 1846 (title page: MDCCCXLVI), "Directions for Twenty-four Crochet Doilies in very Beautiful Open Patterns", Fourteenth Doily, printed pp. 26-27 of the doily section, which has its own pagination (Internet Archive crochetexplaine01meegoog, PDF pp. 113-114)
+license: Public domain (published 1846)
+notes: NEW FOR THE CORPUS: a doily grown almost entirely from plain-stitch loops: a 10-fold start, a solid plain round, then 20 loops that grow 4 -> 5 -> 6 -> 7 -> 9 chain with one plain stitch "over the 1 in last round" (each plain stitch worked into the plain stitch below, not into the loop), a V-group round that doubles the loops to 40, two rounds of loops in the gaps, and a solid plain round of 200. FAITHFUL SUBSET: printed Rounds 1-12 of 15; not transcribed: Rounds 13-15, because Round 13 does not fit the printed stitch counts: "3 long stitches into successive loops, make 5 chain stitches, miss 4 loops, work a stitch of double crochet, make 5 chain stitches, miss 4 loops" uses 3 + 4 + 1 + 4 = 12 loops a repeat, and Round 12 has 200 loops (40 x (1 + 4)), which 12 does not divide; any repair (miss 3 loops? 5 long?) would be a guess. Rounds 1-12 are complete in themselves (the solid Round 12 is a closed edge). Terminology: Mee's "long stitch" is "the long stitch used in single open crochet, described under that name in my previous works" (doily introduction, printed p. 1, PDF p. 88); her First Series (Crochet Explained and Illustrated, 1845, Internet Archive crochetexplaine00meegoog) defines it on printed p. 4 (PDF p. 83) = UK treble (US dc); "double crochet" (1845, printed pp. 2-3, PDF pp. 81-82) = UK dc (US sc); kept in UK terms. Mee's "loop" is any one stitch or chain of the round below; "into the 2 [9, 5] chain stitches" means into the hole (her note, printed p. 9, PDF p. 96). Editorial choices: (1) "Tie a very small round of cotton" = padding ring `pr` (notation 3.15); wraps and size not printed; confidence high. (2) Every round is begun separately with a standing first stitch and finished by drawing the thread through the top of the 2nd stitch (introduction, printed pp. 1-2); written as a closed round with `join`; confidence high. (3) Rnd 3 and Rnd 12 "into every loop" = into every stitch and every chain (10 x (2 + 4) = 60; 40 x (1 + 4) = 200); confidence high. (4) Rnd 4 "miss 2 loops" gives 60 / 3 = 20 repeats; confidence high. (5) Rnds 5-8 "over the 1 in last round" = into the plain stitch of the round below (`dc in next dc`); confidence high. (6) Rnds 7, 8 and 11 "Same as sixth [tenth]; but N chain stitches instead of ..." written out in full. (7) Rnd 9 "2 long ... 5 chain ... 2 more long stitches into the same place, make 5 chain": a V-group in each 9-chain loop with 5 chain between, so 40 loops of 5; confidence high. Confidence: high for Rounds 1-12 (every count closes); Rounds 13-15 withheld as above.
+notation: 2
+Rnd 1: pr, *tr in ring, ch 2* x10, join. (10 tr, 10 ch-2 sps)
+Rnd 2: *2 tr in next ch-2 sp, ch 4* x10, join. (20 tr, 10 ch-4 sps)
+Rnd 3: dc in same st, dc in next st, dc in each ch of next ch-4 sp, *dc in next 2 sts, dc in each ch of next ch-4 sp* x9, join. (60)
+Rnd 4: dc in same st, ch 4, sk next 2 sts, *dc in next st, ch 4, sk next 2 sts* x19, join. (20 dc, 20 ch-4 sps)
+Rnd 5: dc in same st, ch 5, *dc in next dc, ch 5* x19, join. (20 dc, 20 ch-5 sps)
+Rnd 6: dc in same st, ch 6, *dc in next dc, ch 6* x19, join. (20 dc, 20 ch-6 sps)
+Rnd 7: dc in same st, ch 7, *dc in next dc, ch 7* x19, join. (20 dc, 20 ch-7 sps)
+Rnd 8: dc in same st, ch 9, *dc in next dc, ch 9* x19, join. (20 dc, 20 ch-9 sps)
+Rnd 9: *(2 tr, ch 5, 2 tr) in next ch-9 sp, ch 5* x20, join. (80 tr, 40 ch-5 sps)
+Rnd 10: *dc in next ch-5 sp, ch 5* x40, join. (40 dc, 40 ch-5 sps)
+Rnd 11: *dc in next ch-5 sp, ch 4* x40, join. (40 dc, 40 ch-4 sps)
+Rnd 12: dc in same st, dc in each ch of next ch-4 sp, *dc in next st, dc in each ch of next ch-4 sp* x39, join, fasten off. (200)

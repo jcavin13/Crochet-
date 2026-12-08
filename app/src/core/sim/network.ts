@@ -21,6 +21,8 @@ import { buildOutline, type Outline } from './outline';
 import { c2cPlan, c2cTilesSim, type C2CNet } from './c2c';
 import { buildProjectNetwork, type ProjectNet } from './project';
 
+/** the shortest rest length of a spring, as a fraction of a chain's width (audit 2026-12-08) */
+export const MIN_REST = 0.1;
 export const COURSE = 0, WALE = 1, SHEAR = 2, BEND_COURSE = 3, BEND_WALE = 4;
 export type SpringKind = 0 | 1 | 2 | 3 | 4;
 export const KIND_NAMES = ['course', 'wale', 'shear', 'bend_course', 'bend_wale'] as const;
@@ -1038,6 +1040,12 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
       for (let q = a; q <= b && q < n; q++) if (chspChain[q] || (!v1 && g.nodes[q].tag === 'knot')) { slack[s] = 1; break; }
     }
   });
+  // audit 2026-12-08: no spring of zero rest length. A drop-loop join (notation 3.15) has no height
+  // or width, so its wale springs came out at L = 0, and the solvers' stiffness k/L at Infinity (NaN
+  // energy). Such a spring ties two points that lie on each other: it keeps MIN_REST of a chain's
+  // width (about the yarn's thickness) so that k/L stays finite. Rest lengths above 0 are unchanged
+  const Lmin = MIN_REST * param(params, 'ch', 'width');
+  for (let q = 0; q < m; q++) if (!(L[q] > 0)) L[q] = Lmin;
   const springs: Spring[] = [];
   for (let q = 0; q < m; q++) springs.push({ i: I[q], j: J[q], L: L[q], k: K[q], kind: kind[q] as SpringKind, slack: slack[q] === 1 });
   return {

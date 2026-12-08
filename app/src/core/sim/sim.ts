@@ -391,7 +391,7 @@ export function createSim(input: Pattern | Graph, params: ParamSet, opts: Create
   };
 }
 
-const LEGACY_VERDICT: Record<FlatVerdict, BlockResult['verdict']> = { 'blocks flat': 'easy', 'firm pinning': 'firm', 'will not block flat': 'impossible' };
+const LEGACY_VERDICT: Record<FlatVerdict, BlockResult['verdict']> = { 'blocks flat': 'easy', 'firm pinning': 'firm', 'will not block flat': 'impossible', 'not judged': 'unjudged' };
 
 /** The viewer's summary of a blocked solve from the reference (physics.md §7), with the legacy fields filled. */
 function flatSummary(net: Network, f: FlatBlockResult): BlockSummary {

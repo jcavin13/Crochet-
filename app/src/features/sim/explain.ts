@@ -82,6 +82,6 @@ export const MODE_TEXT: Record<SimMode, string> = {
 };
 
 /** Words for the blocking verdict badge. */
-export const VERDICT_WORD: Record<'blocks flat' | 'firm pinning' | 'will not block flat', string> = {
-  'blocks flat': 'blocks flat', 'firm pinning': 'blocks flat with firm pinning', 'will not block flat': 'will not block flat',
+export const VERDICT_WORD: Record<'blocks flat' | 'firm pinning' | 'will not block flat' | 'not judged', string> = {
+  'blocks flat': 'blocks flat', 'firm pinning': 'blocks flat with firm pinning', 'will not block flat': 'will not block flat', 'not judged': 'not judged',
 };

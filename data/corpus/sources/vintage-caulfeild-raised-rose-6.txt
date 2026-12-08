@@ -1,0 +1,14 @@
+Title:      Raised Rose in Crochet Cotton (the small roses), with the joining text
+Book:       The Dictionary of Needlework, an Encyclopaedia of Artistic, Plain, and Fancy Needlework, dealing fully with the details of all the stitches employed ... illustrated with upwards of 800 wood engravings
+Author:     S. F. A. Caulfeild (plain sewing, textiles, dressmaking, appliances, and terms) and Blanche C. Saward (church embroidery, lace, and ornamental needlework)
+Year:       1882 (title page: "London: L. Upcott Gill, 170, Strand, W.C. 1882.", PDF p. 7, read from the page image)
+Publisher:  L. Upcott Gill, 170, Strand, W.C., London
+Source:     Internet Archive scan, identifier dictionaryofneed00caul_1 (https://archive.org/details/dictionaryofneed00caul_1), supplied as a PDF by the repository owner (batch 9, 2026-12-08); the PDF is not redistributed here
+Public domain: published 1882 (before 1929)
+Retrieved:  2026-12-08 (OCR corrected word by word against the page images rendered at 300 dpi)
+Section:    article "Crochet", entry "Raised Rose in Crochet Cotton", printed p. 113, right-hand column, to p. 114, left-hand column (PDF pp. 125-126); illustration Fig. 199
+Note:       the joining paragraph is copied for reference; the joins are not transcribed. Words in small capitals are written in capitals.
+---
+For the small roses—Begin with 6 Chain, join round, and work 12 Double Crochet in the circle. Second round—1 Double Crochet, 3 Chain, miss 1, repeat (there should be six loops of three Chain). Third round—1 Double Crochet, 4 Treble, 1 Double Crochet, under every loop of three Chain. Fourth round—1 Double Crochet at the back above the Double Crochet in the second round, 4 Chain. Fifth round—1 Double Crochet, 5 Treble, 1 Double Crochet, under every loop of four Chain. Sixth round—1 Double Crochet at the back above the Double Crochet in the fourth round, 5 Chain. Seventh round—1 Double Crochet, 7 Treble, 1 Double Crochet, under every loop of five Chain. Eighth round—1 Double Crochet between the two Double Crochet stitches of last round, * 3 Chain, 1 Double Crochet on the second Treble, 3 Chain, 1 Double Crochet on the fourth Treble, 3 Chain, 1 Double Crochet on the sixth Treble, 3 Chain, 1 Double Crochet between the two next Double Crochet stitches, repeat from *; fasten off at the end of the round.
+
+It requires eight small roses to complete the circle, and they are to be joined to the large rose by a single crochet taken from the first stitch of the second group of Chain of the fourth leaf, into the third Chain from the centre of one of the leaves of the large rose, and again by a single crochet taken from the first stitch of the next group of Chain into the corresponding third Chain on the other side of the same leaf of the large rose, and also they are to be joined to each other by a single crochet on each side, as shown in the illustration (Fig. 199).

@@ -14,7 +14,8 @@ import { hyp, Lbfgs, now as clock, springEnergy, type LbfgsStatus, type SpringSe
 import { eigSym3, networkMetric } from './metrics';
 import { COURSE, WALE, type Network } from './network';
 
-export type BlockVerdict = 'easy' | 'firm' | 'impossible';
+/** 'unjudged': the blocked solve from the reference could judge no round (FlatVerdict 'not judged'). */
+export type BlockVerdict = 'easy' | 'firm' | 'impossible' | 'unjudged';
 
 /**
  * An explicit pin: node `node` is pinned at (x, y) mm in the plane of the blocked piece. The pin

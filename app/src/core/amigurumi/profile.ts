@@ -63,7 +63,13 @@ export interface SampledProfile {
 
 type P = { r: number; z: number };
 const dist = (a: P, b: P) => Math.hypot(a.r - b.r, a.z - b.z);
-const AXIS_EPS = 1e-6;
+/**
+ * A profile point this close to the axis (mm) is ON the axis: an end there is a tip (pointed or
+ * rounded, see `endStyles`). The one threshold for "on the axis" in the designer: the sampler, the
+ * tip controls of the Shape tab and the editor's snap all use it. (Whether an end is CLOSED with a
+ * ring or a gather is a stitch question, decided in revolve.ts: an end on the axis always is.)
+ */
+export const AXIS_MM = 0.5;
 
 /** Centripetal Catmull–Rom (Barry–Goldman), alpha = 0.5, between p1 and p2. */
 function catmullRom(p0: P, p1: P, p2: P, p3: P, n: number): P[] {
@@ -95,7 +101,7 @@ export function sampleProfile(profile: Profile, perSpan = 40): SampledProfile {
   const smooth = profile.smooth !== false;
   const styles = endStyles(profile);
   const last = raw.length - 1;
-  const onAxis = (p: P) => p.r <= AXIS_EPS;
+  const onAxis = (p: P) => p.r <= AXIS_MM;
   const sharp = (i: number) => i === 0 || i === last || !smooth || !!raw[i].corner;
   const out: P[] = [{ r: raw[0].r, z: raw[0].z }];
   const sharpIdx: number[] = []; // indices into `out` of interior sharp points
