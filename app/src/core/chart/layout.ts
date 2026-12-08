@@ -1584,6 +1584,27 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     }
     // (a shell fanned beyond the row's edge keeps the spacing its arc gives it)
     for (let i = 0; i + 1 < n; i++) if (shellOut.has(solveItems[i].rep) && shellOut.has(solveItems[i + 1].rep)) gap[i] = Math.abs(solveItems[i].t - solveItems[i + 1].t);
+    // (slip stitches travelling along the round below between two items of a closed round — "ss in
+    // next 2 sts, sk next 4 sts, ss in next 2 sts" down into the notch between a leaf's lobes — take
+    // no room of their own but stand on their stitches: the items either side keep that stretch of
+    // the course open, so the round does not run back over it, a chain loop doubling back past the
+    // stitch it ends on)
+    if (closed && radial) {
+      for (let i = 0; i + 1 < n; i++) {
+        let c0 = NaN, c1 = NaN;
+        for (let id = Math.max(...solveItems[i].ids) + 1; id < Math.min(...solveItems[i + 1].ids); id++) {
+          const nd = graph.nodes[id], a = nd.into[0];
+          if (nd.type !== 'slst' || role[id] !== 'travel' || nd.into.length !== 1 || !a || !('node' in a) || graph.nodes[a.node]?.round !== k - 1) continue;
+          const c = rawLegCourse(nd);
+          if (c.length !== 1) continue;
+          if (!Number.isFinite(c0)) c0 = c[0];
+          c1 = c[0];
+        }
+        if (!Number.isFinite(c0)) continue;
+        const span = mod(dir * (c1 - c0) + 1e-9, TAU);
+        if (span < Math.PI) gap[i] = Math.max(gap[i], span + toCourse(solveItems[i].half + solveItems[i + 1].half));
+      }
+    }
     const sol = solveOrdered({
       target, weight, gap,
       maxSpan: closed && n > 1 ? TAU - wrapGap : undefined,
