@@ -189,6 +189,8 @@ export function revolve(opts: RevolveOptions): RevolveResult {
   const stagger = opts.stagger ?? true;
   const crisp = opts.crispCorners ?? true;
   const endMax = opts.endMax ?? 8;
+  // invisible decreases: the notation has them for sc only (spec/notation.md 3.1: `invdec` = sc2tog)
+  const invdec = opts.decrease === 'invdec' && stitch === 'sc';
   const sp: SampledProfile = sampleProfile(opts.profile);
   const L = sp.length;
   const warnings: RevolveWarning[] = [];
@@ -269,7 +271,10 @@ export function revolve(opts: RevolveOptions): RevolveResult {
         if ((sp.pts[j + 1].z - sp.pts[j].z) * dir < -1e-6) overhang = true;
         j++;
       }
-      positions.push(sp.pts[j].s);
+      // between the sample points either side of the height zk (a polyline has only its corners)
+      const b = sp.pts[j], a = sp.pts[Math.max(0, j - 1)];
+      const dzab = b.z - a.z;
+      positions.push(j > 0 && Math.abs(dzab) > 1e-12 && (b.z - zk) * dir >= 0 ? a.s + ((zk - a.z) / dzab) * (b.s - a.s) : b.s);
     }
     for (let q = 1; q < sp.pts.length && !overhang; q++) if ((sp.pts[q].z - sp.pts[q - 1].z) * dir < -1e-3) overhang = true;
     if (overhang) warnings.push({ severity: 'warning', code: 'overhang', message: 'The profile turns back on itself in height; equal-height rounds cannot follow it. Step by arc length instead.' });
@@ -286,6 +291,15 @@ export function revolve(opts: RevolveOptions): RevolveResult {
   let prev = 0;
   let startInfo: RevolveResult['start'];
   const counts: { count: number; s: number; target: { r: number; z: number }; exact: number; clamped?: RevolveRound['clamped'] }[] = [];
+  /** Rounds that could not stay a multiple of R (the step would be more than doubling or halving). */
+  const offRepeat: { n: number; count: number }[] = [];
+  /** At most doubling, at most halving: what any round can do, whatever the repeats say. */
+  const legalise = (n: number, from: number, rn: number) => {
+    if (n <= 2 * from && 2 * n >= from) return n;
+    const m = Math.min(2 * from, Math.max(Math.ceil(from / 2), n));
+    if (R > 1) offRepeat.push({ n: rn, count: m });
+    return m;
+  };
   if (closedStart) {
     const t = at(positions[0]);
     const exact = nOf(t.r);
@@ -305,21 +319,13 @@ export function revolve(opts: RevolveOptions): RevolveResult {
     let n1 = snap(nOf(t.r));
     n1 = Math.min(n0 + cap, 2 * n0, Math.max(n0 - cap, Math.ceil(n0 / 2), MIN_RING, n1));
     if (R > 1) n1 = Math.max(R, Math.round(n1 / R) * R);
+    n1 = legalise(n1, n0, 1);
     counts.push({ count: n1, s: positions[0], target: { r: t.r, z: t.z }, exact: nOf(t.r) });
     startInfo = { kind: 'chain', count: n0 };
   }
   prev = counts[0].count;
   let wasWide = prev > 4;
   const clampBy: Record<string, number[]> = { rate: [], double: [], halve: [], min: [] };
-  /** Rounds that could not stay a multiple of R (the step would be more than doubling or halving). */
-  const offRepeat: { n: number; count: number }[] = [];
-  /** At most doubling, at most halving: what any round can do, whatever the repeats say. */
-  const legalise = (n: number, from: number, rn: number) => {
-    if (n <= 2 * from && 2 * n >= from) return n;
-    const m = Math.min(2 * from, Math.max(Math.ceil(from / 2), n));
-    if (R > 1) offRepeat.push({ n: rn, count: m });
-    return m;
-  };
   for (let k = 1; k < positions.length; k++) {
     const t = at(positions[k]);
     const exact = nOf(t.r);
@@ -417,7 +423,7 @@ export function revolve(opts: RevolveOptions): RevolveResult {
     const loop: LoopChoice | undefined = mark?.loop ?? (blo ? 'blo' : undefined);
     const text = i === 0
       ? startInfo.kind === 'ring' ? `mr, ${c.count} ${stitch} in ring` : compressUnits(units, stitch, { intoChain: true })
-      : blo ? `${stitch} blo in each st around` : compressUnits(units, stitch, mark ? { loop: mark.loop } : {});
+      : blo ? `${stitch} blo in each st around` : compressUnits(units, stitch, mark ? { loop: mark.loop } : invdec ? { dec: 'invdec' } : {});
     const extra: Partial<RevolveRound> = {};
     if (mark) {
       extra.loop = mark.loop; extra.loopUse = mark.use;
@@ -461,6 +467,9 @@ export function revolve(opts: RevolveOptions): RevolveResult {
     if (bl.length) warnings.push({ severity: 'info', code: 'corner', rounds: bl, message: `${ranges(bl)}: worked in back loops only, which folds the fabric for a crisp corner.` });
   }
 
+  if (opts.decrease === 'invdec' && stitch !== 'sc' && rounds.some((r) => r.units.includes('dec'))) {
+    warnings.push({ severity: 'info', code: 'decrease', message: `Decreases are written ${stitch}2tog: the pattern notation has an invisible decrease (invdec) for sc only. Work them as invisible decreases if you like (through the front loops of the next two stitches).` });
+  }
   // --- marked one-loop rounds, in plain words
   for (const m of marks.ignored) warnings.push({ severity: 'info', code: 'loops', message: m });
   const ridges: RevolveResult['ridges'] = [];
@@ -529,6 +538,7 @@ export function revolve(opts: RevolveOptions): RevolveResult {
   const sections = classifyRounds(rounds.map((r) => ({
     n: r.n, count: r.count, change: r.change, blo: r.fold,
     ...(r.loop ? { loop: r.loop, loopNote: loopNoteOf(r) } : {}),
+    ...(r.heightFactor !== undefined ? { heightFactor: r.heightFactor } : {}),
   })), rate, startText, Math.max(1, heldStart.length));
 
   // --- what stuffing will do (closed pieces get stuffed)
@@ -581,7 +591,9 @@ export function revolve(opts: RevolveOptions): RevolveResult {
     `Rounds follow the profile by arc length (one ${stitch} height apart); ${stagger ? 'increases and decreases are staggered between rounds so they do not stack into corners' : 'increases are stacked (textbook, gives a slightly polygonal shape)'}.`,
   ];
   const after = closedEnd
-    ? ['Leave a 20 cm tail, weave it through the front loops of the last round and pull tight to close.']
+    ? [openEnd === null
+      ? 'Leave a 20 cm tail, weave it through the front loops of the last round and pull tight to close.'
+      : `Leave a 20 cm tail, weave it through the front loops of the last round (${openEnd} stitches, an opening about ${((openEnd * w) / Math.PI / 10).toFixed(1)} cm across) and pull tight; it will not close fully, so stitch it shut.`]
     : ['Weave in the ends.'];
   // --- parts worked into the ridges' free loops, each its own piece
   const parts: PartResult[] = [];
