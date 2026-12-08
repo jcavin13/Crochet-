@@ -32,7 +32,7 @@ import { heightOf, stitchParam, type ParamSet } from '../params';
 import { piecesOf, pieceView, isJoin, yarnPrev, pieceOfAnchor, type PieceView } from '../project/pieces';
 import { sidesOf, type PieceSides } from '../project/sides';
 import { assemblyPerimeter } from '../project/perimeter';
-import { SEAM_GAP, solvePlacements, type PieceGeo, type PlaceEdge } from '../project/layout';
+import { SEAM_GAP, joinPoint, solvePlacements, type PieceGeo, type PlaceEdge } from '../project/layout';
 import { framePath } from './frames';
 import { layoutChart } from './layout';
 import { solveOrdered } from './solve';
@@ -451,7 +451,7 @@ export function layoutProject(graph: Graph, params: ParamSet, opts: LayoutOption
   for (const P of all) for (const j of P.joins ?? []) {
     edges.push({
       x: j.to, sx: j.toSide, y: j.piece, sy: j.side, method: j.method, gap: gapOf(j.method),
-      ...(j.point !== undefined ? { point: { x: j.toPoint ?? 1, y: j.point } } : {}),
+      ...(j.point !== undefined ? { point: joinPoint(j) } : {}),
       ...(P.role === 'seam' ? { seam: P.id } : {}), join: j,
     });
   }
