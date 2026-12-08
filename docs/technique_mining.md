@@ -1442,7 +1442,7 @@ Each is a motif rule with an interface, free parameters and flatness-aware candi
 | Pair mesh | 1 | The Priscilla Crochet Book: Centrepieces and Doilies, 1915, Doily, Figure 80, Rnd 28 | Solid dc blocks separated by chain bars |
 | Pineapple panel | 5+ | The Priscilla Crochet Book: Centrepieces and Doilies, 1915, Doily ("Figure 71"), Rnds 5–15; not transcribed into the corpus yet | Mixed round |
 | Counterchange wedges | 4+ | The Priscilla Crochet Book: Centrepieces and Doilies, 1915, Plate doily, Figure 49, Rnds 10–13 | Solid dc blocks separated by chain bars; Solid wedges with a growing net of loops between (star points); Solid sc blocks separated by chain bars; Solid wedges narrowing into open bars; Mixed round; Solid wedges with a growing net of loops between (star points) |
-| Crowned points | 4+ | Crochet and Drawn-Work (Corticelli), 1915, 1915, Centrepiece with Coronation Cord, Fig. 72, Rnds 13–18 | — |
+| Crowned points | 4+ | The Priscilla Crochet Book: Centrepieces and Doilies, 1915, Centrepiece with Coronation Cord, Figure 72, Rnds 13–18 | — |
 
 ## Transitions (priors)
 
