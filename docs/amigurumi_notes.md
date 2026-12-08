@@ -384,7 +384,9 @@ flatness checker still calls those rounds flat.
   interpolates between the sample points. A polyline cone used to put every round at its base.
 - **Gauge tab.** Each calculator checks its own inputs. A 0 or negative value says so in that card
   only; before, 0 gave "Infinity %" and a negative diameter reached the circle. `circle` and
-  `convertGauge` also refuse such input.
+  `convertGauge` also refuse such input. Sizes above 250 cm and ease outside −100…100 % are
+  refused too: a 10 m circle took minutes to plan (its rounds grow with the diameter) and froze the
+  tab. The property test over awkward inputs found this.
 - **Reset** now clears the loop rounds. **The sphere note** says "the same 30" only when the sphere
   really has 30 sc at its equator. **The "Saved" label** is shown only for the text that was saved.
 - **Adding a round by number inside a texture band** splits the band around the new round. It used

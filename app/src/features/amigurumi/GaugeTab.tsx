@@ -51,6 +51,11 @@ function RepeatField({ multiple, plus, onChange }: { multiple: number; plus: num
 
 type Card<T> = { ok: true; value: T } | { ok: false; error: string };
 const pos = (x: number) => Number.isFinite(x) && x > 0;
+/** Largest size a card accepts, in cm: a 2.5 m piece is far past any garment, and a much larger
+ *  circle takes seconds to plan (its rounds grow with the diameter), which would freeze the tab. */
+export const MAX_CM = 250;
+const size = (...xs: number[]) => xs.every(pos) && xs.every((x) => x <= MAX_CM);
+const SIZE = `above zero and at most ${MAX_CM} cm`;
 function card<T>(problem: string | null, f: () => T): Card<T> {
   if (problem) return { ok: false, error: problem };
   try { return { ok: true, value: f() }; } catch (e) { return { ok: false, error: e instanceof Error ? e.message : String(e) }; }
@@ -63,15 +68,15 @@ function card<T>(problem: string | null, f: () => T): Card<T> {
  */
 export function gaugeTabResults(st: GaugeState, params: ParamSet) {
   const g = st.gauge;
-  const easeOk = (e: number) => Number.isFinite(e) && e > -100;
+  const easeOk = (e: number) => Number.isFinite(e) && e > -100 && e <= 100;
   return {
-    rect: card(!pos(st.rect.w) || !pos(st.rect.h) ? 'Enter a width and a height above zero.' : !easeOk(st.rect.ease) ? 'The ease must be above −100 %.' : null,
+    rect: card(!size(st.rect.w, st.rect.h) ? `Enter a width and a height ${SIZE}.` : !easeOk(st.rect.ease) ? 'The ease must be between −100 and 100 %.' : null,
       () => rectangle({ gauge: g, widthCm: st.rect.w, heightCm: st.rect.h, easePct: st.rect.ease, stitch: st.stitch, multiple: st.rect.multiple, plus: st.rect.plus, params })),
-    circle: card(!pos(st.circle.d) ? 'Enter a diameter above zero.' : null,
+    circle: card(!size(st.circle.d) ? `Enter a diameter ${SIZE}.` : null,
       () => circle({ gauge: g, diameterCm: st.circle.d, stitch: st.stitch, regular: st.circle.regular, params })),
-    tube: card(!pos(st.tube.c) || !pos(st.tube.h) ? 'Enter a circumference and a length above zero.' : !easeOk(st.tube.ease) ? 'The ease must be above −100 %.' : null,
+    tube: card(!size(st.tube.c, st.tube.h) ? `Enter a circumference and a length ${SIZE}.` : !easeOk(st.tube.ease) ? 'The ease must be between −100 and 100 %.' : null,
       () => tube({ gauge: g, circumferenceCm: st.tube.c, easePct: st.tube.ease, heightCm: st.tube.h, multiple: st.tube.multiple, plus: st.tube.plus, stitch: st.stitch, params })),
-    hat: card(!pos(st.hat.head) || !pos(st.hat.h) ? 'Enter a head size and a height above zero.' : !(Number.isFinite(st.hat.ease) && st.hat.ease < 100 && st.hat.ease > -100) ? 'The negative ease must be between −100 and 100 %.' : null,
+    hat: card(!size(st.hat.head, st.hat.h) ? `Enter a head size and a height ${SIZE}.` : !(Number.isFinite(st.hat.ease) && st.hat.ease < 100 && st.hat.ease > -100) ? 'The negative ease must be between −100 and 100 %.' : null,
       () => hat({ gauge: g, headCm: st.hat.head, negativeEasePct: st.hat.ease, heightCm: st.hat.h, multiple: st.hat.multiple, stitch: st.stitch, params })),
     conv: card(!pos(st.conv.ps) || !pos(st.conv.pr) ? 'Enter the pattern\'s gauge, above zero.' : !(st.conv.sts >= 0 && st.conv.rows >= 0) ? 'The counts cannot be negative.' : !pos(st.conv.hook) ? 'Enter your hook size above zero.' : null,
       () => convertGauge({ pattern: { stitches: st.conv.ps, rows: st.conv.pr }, mine: g, stitches: st.conv.sts, rows: st.conv.rows, hookMm: st.conv.hook })),

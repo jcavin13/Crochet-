@@ -6,7 +6,7 @@ import { paramSetById } from '@/core/params';
 import { amigurumiGauge, presetProfile, revolve, type LoopMark } from '@/core/amigurumi';
 import { CalibrationCard } from './CalibrationCard';
 import { GAUGE0, fromPreset, gaugeKey, gaugeSpecFor, insertRoundMark, revolveOptionsOf, typeGaugeField, type GaugeInputs, type ShapeState } from './shapeState';
-import { GAUGE_TAB_INITIAL, gaugeTabResults } from './GaugeTab';
+import { GAUGE_TAB_INITIAL, MAX_CM, gaugeTabResults } from './GaugeTab';
 import { SphereNote } from './ShapeTab';
 import { latheItems } from './LathePreview';
 import { saveLabel } from './PatternOutput';
@@ -114,6 +114,11 @@ describe('Gauge tab: zero and negative inputs are caught card by card', () => {
         if (x.ok) expect(JSON.stringify(x.value), `${k} ${v}`).not.toMatch(/Infinity|NaN|null/);
       }
     }
+  });
+  it('a huge size is refused rather than freezing the tab (a 100 m circle took minutes to plan)', () => {
+    const r = gaugeTabResults({ ...base, circle: { ...base.circle, d: 1e4 }, rect: { ...base.rect, ease: 1e4 }, tube: { ...base.tube, h: MAX_CM + 1 } }, worsted);
+    expect(r.circle.ok || r.rect.ok || r.tube.ok).toBe(false);
+    expect(gaugeTabResults({ ...base, circle: { ...base.circle, d: MAX_CM } }, worsted).circle.ok).toBe(true);
   });
 });
 

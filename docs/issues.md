@@ -9,6 +9,16 @@ made) and `docs/roadmap.md` (planned phases).
 | # | Decision | Why it is yours | Where to read more |
 |---|---|---|---|
 | D1 | **Licence for the code.** There is no LICENSE file; the repository is public. Until one is added, others can read the code but not legally reuse it. | Choosing a licence is the owner's call. **To do:** options are written up in `docs/licence_options.md`. | `docs/decisions.md` 21 |
+| D2 | **Seed policy.** Keep "every old random seed reproduces forever", or switch to "saved designs and share links carry the pattern text; seeds are not a promise; old generator versions retire after one release". Gates: aligning the designers with the current flatness rule, deleting `network version: 1`. | Recommendation: switch, keeping notation versions and presets frozen. Auditor asked for the counter-argument (audit 2, question 5). | `docs/audit/AUDIT2_BRIEF.md` |
+| D3 | **Over-full chart rounds.** Options in `docs/chart_review_2026-12-08.md`. | Recommendation: (i-b) now (22 charts change, no presets), plus a trial of the root fix (less room per sc). | chart review |
+| D4 | **Fig. 72 credit** names the wrong book (says Corticelli; the scan is The Priscilla Crochet Book: Centrepieces and Doilies, 1915). Correcting it changes the notes text of designs that use the `crownpoint` layer. | Recommendation: correct it. | `generate/vintage/batch8.ts` |
+| D5 | **Antique Pattern Library scans** (CC BY-NC-SA): survey only / transcribe text with credit / find other scans first. | Recommendation: other scans where they exist, else text with credit. | `docs/corpus_batch9_*.md` |
+| D6 | **Three source-dating calls:** Mary Card booklet dated by a library receipt stamp (6 May 1915); undated Priscilla Edgings scan dated by a matching 1913 copy; two Bodleian Mee books marked "In Copyright". | Recommendation: accept the first two, keep the Mee books survey-only. | book reports |
+| D7 | **Flatness v0.4.4 as the displayed rule**, and whether rule changes stop until there are swatch measurements. | Recommendation: show v0.4.4 (it fixes three confirmed bugs); no further calibration on vintage pieces until swatches exist. | `docs/audit/2026-12-08-response-to-audit1.md` |
+| D8 | **Amigurumi changes that alter existing output:** 80 dc designs now close fully, every hat's finishing line, 250 cm size cap, realised outline model. | Recommendation: accept all; they are bug fixes. | amigurumi notes §9 |
+| D9 | **UI behaviours to confirm:** "Surprise me" rerolls on every press; Pattern tab remembers the last view; Editor lost its own Chart/3D buttons (tabs instead); GitHub link removed from About (it shows the username). | Recommendation: keep the first three; restore the link if you are happy for it to be public (the repository already is). | `docs/feedback/2026-12-08-ui-nav.jpg` |
+| D10 | **Merge the development branch** (nothing since PR #13 is live). | Wait for the physics agents and a full-suite run; then your "merge". | |
+| D11 | **Swatches** for gauge and for flatness negatives. | Sheet: `docs/guides/gauge_measurement_sheet.md`. | |
 
 ## Known issues
 
