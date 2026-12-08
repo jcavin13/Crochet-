@@ -123,8 +123,12 @@ describe('the checker\'s declared-shape threshold per generator (M12)', () => {
       expect(detectPolygon(d.pattern!.graph, { corners: 'half' }), label).toBeNull();
     }
   }, 120_000);
-  it('generator 3 judges its own text at half: the generator-3 presets are declared polygons there', () => {
-    for (const p of MOTIF_PRESETS.filter((x) => x.spec.gen === 3)) {
+  it('generator 3 judges its own text at half: the generator-3 polygon presets are declared polygons there', () => {
+    // the M14 picot circles and fillers are gen 3 too, but circles: judged by the circle rule
+    const gen3 = MOTIF_PRESETS.filter((x) => x.spec.gen === 3);
+    expect(gen3.filter((x) => x.spec.shape !== 'circle').length).toBeGreaterThan(0);
+    for (const p of gen3.filter((x) => x.spec.shape === 'circle')) expect(designMotif(p.spec, W).extras.flatness!.rule, p.id).toMatchObject({ shape: 'circle' });
+    for (const p of gen3.filter((x) => x.spec.shape !== 'circle')) {
       const d = designMotif(p.spec, W);
       expect(d.extras.flatness!.rule, p.id).toMatchObject({ shape: 'polygon', source: 'declared' });
       expect(detectPolygon(d.pattern!.graph, { corners: 'half' })?.n, p.id).toBe(d.extras.plan.n);
