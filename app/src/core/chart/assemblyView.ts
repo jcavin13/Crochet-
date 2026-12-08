@@ -9,7 +9,7 @@
  *  - join detail (`joinSpots`, `spotBounds`): one seam or one meeting of corners, enlarged.
  */
 import type { Terms } from '../graph';
-import { bandPath } from './svg';
+import { bandPath, scaleTexts, svgId } from './svg';
 import { placeTransform } from './assembly';
 import { glyph, legendEntries, magicRingGlyph, sampleGlyph, scFeet, type SymbolOptions } from './symbols';
 import { DEFAULT_COLORS, yarnHalos, YARN_FALLBACK, type ChartColors, type YarnColors } from './svg';
@@ -223,13 +223,14 @@ export function assemblyToSvg(layout: ChartLayout, o: AssemblySvgOptions = {}): 
 .lg .n{fill:${C.ink2}}
 </style>`);
   out.push(`<rect x="${f(x0)}" y="${f(y0)}" width="${f(W)}" height="${f(Hh)}" fill="${C.bg}"/>`);
-  out.push(`<defs><clipPath id="vb"><rect x="${f(b.minX)}" y="${f(b.minY)}" width="${f(chartW)}" height="${f(chartH)}"/></clipPath></defs>`);
+  const vbId = svgId('vb', `${f(b.minX)}|${f(b.minY)}|${f(chartW)}|${f(chartH)}|${layout.pieces?.length ?? 0}|${o.title ?? ''}`);
+  out.push(`<defs><clipPath id="${vbId}"><rect x="${f(b.minX)}" y="${f(b.minY)}" width="${f(chartW)}" height="${f(chartH)}"/></clipPath></defs>`);
   if (o.title) out.push(`<text class="ttl" x="${f(x0 + 0.6)}" y="${f(y0 + 0.95)}">${esc(o.title)}</text>`);
   if (view.kind !== 'all') {
     const t = view.kind === 'piece' ? `${A.pieces[view.piece].name} — its joins in full, the neighbours' edges ghosted` : view.label ?? 'Join detail';
     out.push(`<text class="lg" x="${f(x0 + 0.6)}" y="${f(y0 + (o.title ? 1.4 : 0) + 0.6)}"><tspan font-weight="600">${esc(t)}</tspan></text>`);
   }
-  out.push('<g clip-path="url(#vb)">');
+  out.push(`<g clip-path="url(#${vbId})">`);
   // pieces: bands (flatness or alternate rounds) in each piece's own frame, outline
   for (const P of A.pieces) {
     if (P.role !== 'piece' || !P.local || P.firstRound > upto) continue;
@@ -324,7 +325,7 @@ export function assemblyToSvg(layout: ChartLayout, o: AssemblySvgOptions = {}): 
     notes.forEach((t, i) => out.push(`<text class="lg" x="${f(x0 + 0.6)}" y="${f(y + 0.35 + i * 0.7)}">${esc(t)}</text>`));
   }
   out.push('</svg>');
-  return out.join('\n');
+  return scaleTexts(out.join('\n'));
 }
 
 /**

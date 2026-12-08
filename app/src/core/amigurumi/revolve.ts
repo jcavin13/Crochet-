@@ -135,10 +135,13 @@ export interface RevolveResult {
   target: { r: number; z: number }[];
   /** Realised profile: start point + one point per round. */
   realised: { r: number; z: number }[];
+  /** Stitches of the body and of every generated part. */
   totalStitches: number;
-  /** Rough yarn estimate (mm), ±30%. */
+  /** Rough yarn estimate (mm), ±30%, body and parts (each part's two yarn tails included). */
   yarnMm: number;
+  /** Size of what the counts make, body and parts together. */
   dims: { heightMm: number; diameterMm: number };
+  /** Size of the drawing, body and parts' lines together. */
   targetDims: { heightMm: number; diameterMm: number };
   maxDistance: number;
   warnings: RevolveWarning[];
@@ -197,7 +200,18 @@ export function revolve(opts: RevolveOptions): RevolveResult {
   const nOf = (r: number) => (TAU * r) / w;
   // optional symmetric repeats: every count a multiple of R (textbook style "*n sc, inc* x6")
   const R = Math.max(1, Math.round(opts.repeat ?? 1));
-  const snap = (x: number) => (R > 1 ? Math.max(R, Math.round(x / R) * R) : Math.round(x));
+  // A width under 3/4 of a repeat (x < 0.75 R) has no multiple of R near it: R would be more than
+  // 4/3 of it (6 dc around → 12: doubled), worse than the worst rounding to a multiple anywhere else
+  // (at 1.5 R, one or two repeats: 4/3). Rounding up would balloon a narrow neck or tube, so such a
+  // round gets the count it would have without repeats (at least MIN_RING), and the pattern says
+  // that it leaves the repeats.
+  // Near a magic ring of R stitches (a cone's tip) the round stays at R as before: the ring itself
+  // is the narrowest the piece starts at, and dropping below it only to widen again would be silly.
+  // So a round counts as narrow only once the piece has been wider than R (a neck, a closing end),
+  // or from an open start (a narrow tube).
+  let widerThanR = false;
+  const narrow = (x: number) => R > 1 && x < 0.75 * R && widerThanR;
+  const snap = (x: number) => (R > 1 ? (narrow(x) ? Math.max(MIN_RING, Math.round(x)) : Math.round(x / R) * R) : Math.round(x));
   const cap = R > 1 ? Math.max(R, Math.floor(rateCap / R) * R) : rateCap;
   /** The rate cap of a round f × h tall (a taller round can widen more before it ruffles). */
   const capFor = (f: number) => {
@@ -227,18 +241,13 @@ export function revolve(opts: RevolveOptions): RevolveResult {
   const G0 = Math.max(1, Math.round(L / h));
   // loop rounds placed on the outline get their round numbers here, from the plain round spacing
   const K0 = closedEnd ? Math.max(1, G0 - 1) : G0, hs0 = closedEnd ? L / G0 : h;
-  const anchored = anchorLoopMarks(opts.loops, Array.from({ length: K0 }, (_, i) => (closedEnd ? Math.min((i + 1) * hs0, L) : (i + 1) * hs0)), sp);
-  const loopMarks = anchored.marks;
-  const marked = markedRounds(loopMarks);
+  let anchored = anchorLoopMarks(opts.loops, Array.from({ length: K0 }, (_, i) => (closedEnd ? Math.min((i + 1) * hs0, L) : (i + 1) * hs0)), sp);
+  let marked = markedRounds(anchored.marks);
   const adjust = Number.isFinite(loopH) && loopH > 0 && loopH !== 1 && marked.size > 0;
   /** Height of round n as a multiple of h. */
   const fOf = (n: number) => (adjust && marked.has(n) ? loopH : 1);
-  let positions: number[];
-  if (!adjust) {
-    const K = closedEnd ? Math.max(1, G0 - 1) : G0;
-    const hs = closedEnd ? L / G0 : h; // an open end needs no exact landing: keep the true round height
-    positions = Array.from({ length: K }, (_, i) => (closedEnd ? Math.min((i + 1) * hs, L) : (i + 1) * hs));
-  } else {
+  /** Rounds placed by their cumulative heights (loop rounds × loopH): see above. */
+  const placeAdjusted = () => {
     // cumulative heights; a closed end also needs one plain round height for the gather
     const tail = closedEnd ? h : 0;
     const cum: number[] = [];
@@ -252,8 +261,29 @@ export function revolve(opts: RevolveOptions): RevolveResult {
     }
     // a closed end lands exactly: the spacing is stretched (or squeezed) by the same factor everywhere
     const scale = closedEnd ? L / (cum[best - 1] + tail) : 1;
-    positions = cum.slice(0, best).map((x) => (closedEnd ? Math.min(x * scale, L) : x));
+    return cum.slice(0, best).map((x) => (closedEnd ? Math.min(x * scale, L) : x));
+  };
+  let positions: number[];
+  if (!adjust) {
+    const K = closedEnd ? Math.max(1, G0 - 1) : G0;
+    const hs = closedEnd ? L / G0 : h; // an open end needs no exact landing: keep the true round height
+    positions = Array.from({ length: K }, (_, i) => (closedEnd ? Math.min((i + 1) * hs, L) : (i + 1) * hs));
+  } else {
+    positions = placeAdjusted();
+    // Taller loop rounds move every round above them, so a mark placed on the outline (75 % up) is
+    // anchored again on the rounds as placed, until its round stays put (audit 2: anchored once on
+    // the plain spacing, a band of ×1.3 rounds pushed a ridge at 75 % up to 87 %). A few passes settle
+    // it; if two placements keep swapping, the last one is kept.
+    for (let pass = 0; pass < 8; pass++) {
+      const again = anchorLoopMarks(opts.loops, positions, sp);
+      const same = JSON.stringify(again.marks) === JSON.stringify(anchored.marks);
+      anchored = again;
+      if (same) break;
+      marked = markedRounds(anchored.marks);
+      positions = placeAdjusted();
+    }
   }
+  const loopMarks = anchored.marks;
   const at = (s: number) => {
     if (s <= L) return pointAt(sp, s);
     const e = pointAt(sp, L);
@@ -292,7 +322,7 @@ export function revolve(opts: RevolveOptions): RevolveResult {
   let startInfo: RevolveResult['start'];
   const counts: { count: number; s: number; target: { r: number; z: number }; exact: number; clamped?: RevolveRound['clamped'] }[] = [];
   /** Rounds that could not stay a multiple of R (the step would be more than doubling or halving). */
-  const offRepeat: { n: number; count: number }[] = [];
+  const offRepeat: { n: number; count: number; narrow?: boolean }[] = [];
   /** At most doubling, at most halving: what any round can do, whatever the repeats say. */
   const legalise = (n: number, from: number, rn: number) => {
     if (n <= 2 * from && 2 * n >= from) return n;
@@ -312,18 +342,21 @@ export function revolve(opts: RevolveOptions): RevolveResult {
     startInfo = { kind: 'ring', count: n1 };
     if (n1 !== D) warnings.push({ severity: 'info', code: 'start', message: `Starts with ${n1} ${stitch} in the magic ring (a flat start would be ${D}) because the profile begins ${n1 < D ? (tips.start === 'pointed' ? 'as a cone tip' : 'pointed') : 'blunt'}.` });
   } else {
-    const n0 = Math.max(3, R, snap(nOf(p0.r)));
+    widerThanR = true; // an open start: its chain is as narrow as the drawing says
+    const n0 = Math.max(3, narrow(nOf(p0.r)) ? 0 : R, snap(nOf(p0.r)));
     const t = at(positions[0]);
     // the chain sits at the drawn edge (s = 0); round 1, worked into it, has its tops one round
     // height on and may already increase or decrease into the chains (no one-round lag)
     let n1 = snap(nOf(t.r));
     n1 = Math.min(n0 + cap, 2 * n0, Math.max(n0 - cap, Math.ceil(n0 / 2), MIN_RING, n1));
-    if (R > 1) n1 = Math.max(R, Math.round(n1 / R) * R);
+    if (R > 1 && !narrow(n1)) n1 = Math.round(n1 / R) * R;
     n1 = legalise(n1, n0, 1);
+    if (R > 1 && n1 % R) offRepeat.push({ n: 1, count: n1, narrow: true });
     counts.push({ count: n1, s: positions[0], target: { r: t.r, z: t.z }, exact: nOf(t.r) });
     startInfo = { kind: 'chain', count: n0 };
   }
   prev = counts[0].count;
+  if (prev > R) widerThanR = true;
   let wasWide = prev > 4;
   const clampBy: Record<string, number[]> = { rate: [], double: [], halve: [], min: [] };
   for (let k = 1; k < positions.length; k++) {
@@ -332,18 +365,22 @@ export function revolve(opts: RevolveOptions): RevolveResult {
     let n = snap(exact);
     let clamped: RevolveRound['clamped'];
     const last = k === positions.length - 1;
-    const floor = last && closedEnd ? Math.min(prev, D) : Math.min(prev, Math.max(MIN_RING, R));
+    const floor = last && closedEnd ? Math.min(prev, D) : Math.min(prev, Math.max(MIN_RING, narrow(exact) ? 0 : R));
     const capK = capFor(fOf(k + 1));
     let quietMin = false;
     if (n < floor) { n = floor; clamped = 'min'; quietMin = (last && closedEnd) || !wasWide; }
     if (n - prev > capK) { n = prev + capK; clamped = 'rate'; }
     if (prev - n > capK) { n = prev - capK; clamped = 'rate'; }
-    if (n > 2 * prev) { n = R > 1 ? Math.floor((2 * prev) / R) * R : 2 * prev; clamped = 'double'; }
-    if (2 * n < prev) { n = Math.ceil(prev / 2 / R) * R; if (!(last && closedEnd && Math.round(exact) < n)) clamped = 'halve'; }
+    // (else if: a doubling round whose multiple of R rounds down to 0 is still a doubling round;
+    // it asks for R and legalise() below caps it at 2 × prev, off the repeats)
+    if (n > 2 * prev) { n = R > 1 ? Math.max(R, Math.floor((2 * prev) / R) * R) : 2 * prev; clamped = 'double'; }
+    else if (2 * n < prev) { n = R > 1 && !narrow(prev / 2) ? Math.ceil(prev / 2 / R) * R : Math.ceil(prev / 2); if (!(last && closedEnd && Math.round(exact) < n)) clamped = 'halve'; }
     // with repeats of R a small round (a ring of 3 with R = 12) has no legal multiple of R next
     n = legalise(n, prev, k + 1);
+    if (R > 1 && n % R && !offRepeat.some((x) => x.n === k + 1)) offRepeat.push({ n: k + 1, count: n, narrow: true });
     if (clamped && !(clamped === 'min' && quietMin)) clampBy[clamped].push(k + 1);
     if (n > 4) wasWide = true;
+    if (n > R) widerThanR = true;
     counts.push({ count: n, s: positions[k], target: { r: t.r, z: t.z }, exact, clamped });
     prev = n;
   }
@@ -372,9 +409,14 @@ export function revolve(opts: RevolveOptions): RevolveResult {
     else if (extra > 1) warnings.push({ severity: 'warning', code: 'end', rounds: rs, message: `The profile closes faster than crochet can decrease; ${extra} extra decrease rounds were added, so the end is a little longer than drawn.` });
     for (const x of leftRepeat) warnings.push({ severity: 'info', code: 'end', rounds: [x.n], message: `Rnd ${x.n}: ${x.to} sts is not a multiple of ${R}. No multiple of ${R} is smaller than ${x.from}, so the closing round leaves the symmetric repeats and decreases in every pair (${x.from} → ${x.to}) to close the end neatly.` });
   }
-  if (offRepeat.length) {
-    const rs = offRepeat.map((x) => x.n);
-    warnings.push({ severity: 'warning', code: 'repeat', rounds: rs, message: `${ranges(rs)}: cannot stay a multiple of ${R} (the next multiple would be more than doubling or halving the round below), so ${rs.length > 1 ? 'they are' : 'it is'} worked as ${offRepeat.map((x) => x.count).join(', ')} sts.` });
+  const steps = offRepeat.filter((x) => !x.narrow), narrows = offRepeat.filter((x) => x.narrow);
+  if (steps.length) {
+    const rs = steps.map((x) => x.n);
+    warnings.push({ severity: 'warning', code: 'repeat', rounds: rs, message: `${ranges(rs)}: cannot stay a multiple of ${R} (the next multiple would be more than doubling or halving the round below), so ${rs.length > 1 ? 'they are' : 'it is'} worked as ${steps.map((x) => x.count).join(', ')} sts.` });
+  }
+  if (narrows.length) {
+    const rs = narrows.map((x) => x.n);
+    warnings.push({ severity: 'warning', code: 'repeat', rounds: rs, message: `${ranges(rs)}: the piece is narrower there than 3/4 of a repeat (${0.75 * R} stitches around), so ${rs.length > 1 ? 'they leave' : 'it leaves'} the repeats of ${R} and ${rs.length > 1 ? 'are' : 'is'} worked as ${narrows.map((x) => x.count).join(', ')} sts, as without repeats.` });
   }
   if (clampBy.rate.length) warnings.push({ severity: 'warning', code: 'steep', rounds: clampBy.rate, message: `${ranges(clampBy.rate)}: the profile changes width faster than a flat disc (more than ±${cap} stitches a round would ruffle or pucker). Counts are capped, so the realised shape lags behind the drawing there.` });
   if (clampBy.double.length) warnings.push({ severity: 'warning', code: 'double', rounds: clampBy.double, message: `${ranges(clampBy.double)}: would need more than an increase in every stitch; capped at doubling.` });
@@ -445,7 +487,6 @@ export function revolve(opts: RevolveOptions): RevolveResult {
     startRadius: startInfo.kind === 'chain' ? (startInfo.count * w) / TAU : 0, z0: p0.z,
     dirs: rounds.map((r) => r.dir), folds: rounds.map((r) => !!r.fold),
     ...(adjust ? { heights: rounds.map((r) => r.heightFactor ?? 1) } : {}),
-    endDir: Math.sign(pL.z - prevTargetZ) || dir,
   });
   rounds.forEach((r, i) => {
     r.realised = realised[i + 1];
@@ -621,15 +662,21 @@ export function revolve(opts: RevolveOptions): RevolveResult {
   rounds.forEach((r, i) => { r.line = roundLine[i]; });
 
   // --- totals
+  // the parts are worked too: their stitches, their yarn (each joins new yarn: two more 20 cm
+  // tails) and their size count with the body's (audit 2: they were left out)
   const chains = startInfo.kind === 'chain' ? startInfo.count : 0;
-  const totalStitches = rounds.reduce((a, r) => a + r.count, 0);
-  const ch = stitchParam(params, 'ch');
-  const yarnMm = totalStitches * YARN_FACTOR[stitch] * (w + h) + chains * 2.2 * (ch.width + ch.height) + 2 * 200;
-  const rb = boundsOf(realised);
+  const partSts = parts.map((p) => p.rounds.reduce((a, r) => a + r.count, 0));
+  const totalStitches = rounds.reduce((a, r) => a + r.count, 0) + partSts.reduce((a, b) => a + b, 0);
+  const ch = stitchParam(params, 'ch'), sc = stitchParam(params, 'sc');
+  const rscSts = parts.reduce((a, p) => a + (p.spec.edge === 'rsc' ? p.rounds[p.rounds.length - 1].count : 0), 0);
+  const yarnMm = (totalStitches - rscSts) * YARN_FACTOR[stitch] * (w + h) + rscSts * YARN_FACTOR.sc * (sc.width + sc.height)
+    + chains * 2.2 * (ch.width + ch.height) + 2 * 200 * (1 + parts.length);
+  const rb = boundsOf([...realised, ...parts.flatMap((p) => p.realised)]);
+  const tbAll = parts.length ? boundsOf([...sp.pts, ...parts.flatMap((p) => p.target)]) : tb;
   return {
     text, stitch, w, h, flatRate: rate, start: startInfo, closedStart, closedEnd, tips, sections, rounds,
     target: sp.pts.map((p) => ({ r: p.r, z: p.z })), realised, totalStitches, yarnMm,
-    dims: { heightMm: rb.height, diameterMm: rb.diameter }, targetDims: { heightMm: tb.height, diameterMm: tb.diameter },
+    dims: { heightMm: rb.height, diameterMm: rb.diameter }, targetDims: { heightMm: tbAll.height, diameterMm: tbAll.diameter },
     maxDistance, warnings,
     loopProposals: proposals.filter((p) => !usedCorners.has(p.corner)).map(({ corner: _c, ...p }) => p),
     ridges,
@@ -666,8 +713,6 @@ export interface RealiseInput {
   folds?: boolean[];
   /** Per round: height as a multiple of h (nominal one-loop height); default 1 everywhere. */
   heights?: number[];
-  /** Direction of the closing gather after the last round. */
-  endDir?: number;
 }
 
 /**
@@ -691,7 +736,19 @@ export interface RealiseInput {
  * (the rounding of counts: +1, +2, +1, +2 for 1.5 a round) is penalised fully (λ = 0.25) and smoothed
  * away; a larger one (a real kink) is penalised only linearly and mostly survives. No penalty across a deliberate fold, an overhang turning back, or out of
  * a magic ring (round 1's stitches radiate from the centre). The weights are a modelling choice,
- * not a measurement. The closing gather draws the last round's tops shut: it adds no height.
+ * not a measurement. The fit is constrained: r_k ≥ 0, and |r_k − r_{k−1}| ≤ h_k (a band cannot widen
+ * by more than its own length), held by an active set, not clipped afterwards.
+ *
+ * The closing gather draws the last round's tops shut: a flat disc of radius ρ_K, no height.
+ *
+ * How this squares with revolve(), which places the rounds (audit 2, §7.2): revolve() stretches the
+ * spacing of a closed end to h' = L/G so that the last round lands one h' before the pole, keeping
+ * that last arc for the gather. Here every band is drawn h long, the true round height, because the
+ * counts are worked at the true gauge: the stretch (|h − h'| ≤ h/(2G) a round, at most h/2 over
+ * the piece) is a placement error of revolve(), and the drawing shows it rather than hiding it.
+ * The arc kept for the gather is h' along the drawing; the flat gather drawn here is ρ_K across.
+ * For sc the two agree (6 sc: ρ ≈ 6.2 mm, h ≈ 6.2 mm in worsted); for hdc and dc, whose rounds
+ * are taller than the gather is wide, the drawn end sits up to h − ρ_K short of the pole.
  *
  * Only the drawing comes from this: the stitch counts never depend on it.
  */
@@ -736,7 +793,10 @@ function fitRadii(rho: number[], r0: number, hk: number[], tied: boolean[], oneS
   const terms: number[] = [];
   for (let k = 2; k < K; k++) if (tied[k] && tied[k - 1]) terms.push(k);
   const lam = new Map<number, number>(terms.map((k) => [k, BEND]));
-  const tau = (BEND_STITCHES * oneStitch) / hbar;
+  // rounding noise of one stitch (+1, +2, +1 …) changes the slope by ±oneStitch/h̄ every band, so its
+  // SECOND difference σ_k − 2σ_{k−1} + σ_{k−2} is ±2·oneStitch/h̄: that is the size still treated
+  // as noise (audit 2 found the threshold one factor of 2 too small: plain rounding counted as a kink)
+  const tau = (2 * BEND_STITCHES * oneStitch) / hbar;
   /** r-coefficients and the constant of σ_j (r_{−1} = r0). */
   const sigma = (j: number, f: number, c: Map<number, number>): number => {
     c.set(j, (c.get(j) ?? 0) + f / hk[j]);
@@ -749,8 +809,14 @@ function fitRadii(rho: number[], r0: number, hk: number[], tied: boolean[], oneS
     return { c: [...c.entries()], konst };
   };
   const built = terms.map(termOf);
+  // Inequality constraints, by an active set held with a stiff penalty: r_k ≥ 0 (a radius) and
+  // |r_k − r_{k−1}| ≤ h_k (a band cannot widen by more than its own length). A constraint the
+  // unconstrained fit breaks is made active (r_k = 0, or Δr_k = ±h_k) and the fit is solved again.
+  const STIFF = 1e8;
+  const atZero = new Set<number>();
+  const atStep = new Map<number, number>(); // k → ±1: Δr_k = ±h_k
   let r = rho.slice();
-  for (let it = 0; it < 6; it++) {
+  for (let it = 0; it < 24; it++) {
     const A = Array.from({ length: K }, () => new Float64Array(2 * BW + 1)); // A[i][BW + j − i]
     const b = rho.slice();
     for (let k = 0; k < K; k++) A[k][BW] += 1;
@@ -762,6 +828,13 @@ function fitRadii(rho: number[], r0: number, hk: number[], tied: boolean[], oneS
         b[p] -= wgt * cp * konst;
       }
     });
+    for (const k of atZero) A[k][BW] += STIFF;
+    for (const [k, sg] of atStep) {
+      // STIFF·(r_k − r_{k−1} − sg·h_k)², with r_{−1} = r0
+      A[k][BW] += STIFF; b[k] += STIFF * sg * hk[k];
+      if (k > 0) { A[k - 1][BW] += STIFF; A[k][BW - 1] -= STIFF; A[k - 1][BW + 1] -= STIFF; b[k - 1] -= STIFF * sg * hk[k]; }
+      else b[k] += STIFF * r0;
+    }
     const next = solveBand(A, b);
     // Huber reweighting: a change of curvature beyond tau (more than rounding) is penalised linearly
     let changed = false;
@@ -772,8 +845,18 @@ function fitRadii(rho: number[], r0: number, hk: number[], tied: boolean[], oneS
       if (Math.abs(l - lam.get(k)!) > 1e-3 * BEND) changed = true;
       lam.set(k, l);
     });
+    for (let k = 0; k < K; k++) {
+      if (next[k] < -1e-9 && !atZero.has(k)) { atZero.add(k); changed = true; }
+      const d = next[k] - (k ? next[k - 1] : r0);
+      if (Math.abs(d) > hk[k] + 1e-9 && !atStep.has(k)) { atStep.set(k, Math.sign(d)); changed = true; }
+    }
     r = next;
     if (!changed) break;
+  }
+  // the penalty holds an active constraint to within about 1e-7 mm; put it exactly on its bound
+  for (let k = 0; k < K; k++) {
+    const p = k ? r[k - 1] : r0;
+    r[k] = Math.max(0, p - hk[k], Math.min(p + hk[k], r[k]));
   }
   return r;
 }
@@ -809,7 +892,6 @@ export function realiseAt(res: RevolveResult, w: number, h: number): { r: number
     startRadius: res.start.kind === 'chain' ? (res.start.count * w) / TAU : 0, z0: p0?.z ?? 0,
     dirs: res.rounds.map((r) => r.dir), folds: res.rounds.map((r) => !!r.fold),
     ...(res.rounds.some((r) => r.heightFactor) ? { heights: res.rounds.map((r) => r.heightFactor ?? 1) } : {}),
-    endDir: res.realised.length > 1 ? Math.sign(res.realised[res.realised.length - 1].z - res.realised[res.realised.length - 2].z) || res.rounds[res.rounds.length - 1]?.dir || 1 : 1,
   });
 }
 

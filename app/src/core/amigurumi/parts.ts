@@ -50,7 +50,8 @@ export interface PartResult {
 
 /** A piece name the notation accepts: letters, digits and spaces, capitalised; never the body's. */
 export function partPieceName(label: string | undefined, taken: string[]): string {
-  let base = (label ?? '').replace(/[^A-Za-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 24);
+  // cut to 24 characters first, then trim: a cut can end on a space (no space before the colon)
+  let base = (label ?? '').replace(/[^A-Za-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 24).trim();
   if (!base || /^a later part$/i.test(base)) base = 'Skirt';
   base = base.charAt(0).toUpperCase() + base.slice(1);
   let name = base, k = 2;
@@ -75,13 +76,20 @@ export function generatePart(o: {
   const u = { r: Math.sin(a), z: dz * Math.cos(a) };
   const rate = (TAU * h) / w;
   const cap = Math.max(1, Math.round(rate * 1.2));
-  const K = Math.max(1, Math.round(len / h));
+  // Round 1 has one stitch in each free loop, so it cannot widen: it is a collar of N0 stitches whose
+  // tops lie straight above (or below) its bases, h along the body's axis. Along the drawn line that
+  // collar covers h·|cos a| (all of it for a straight skirt, none for a flat brim); round k ≥ 2 sits
+  // (k − 1)·h further on, and there are as many rounds as reach the end of the line nearest. (Audit 2:
+  // round k was placed at (k − 1)·h whatever the angle, so a skirt stopped one round short and a brim
+  // got its counts one round late.)
+  const s1 = h * Math.abs(Math.cos(a));
+  const K = Math.max(1, 1 + Math.round((len - s1) / h));
   const notes: string[] = [];
 
   const counts = [N0];
   let capped = false;
   for (let k = 2; k <= K; k++) {
-    const s = (k - 1) * h;
+    const s = s1 + (k - 1) * h;
     const r = Math.max(0, r0 + u.r * s);
     const prev = counts[counts.length - 1];
     let n = Math.round((TAU * r) / w);
@@ -124,10 +132,19 @@ export function generatePart(o: {
   ];
   if (emit.length) emit[0].before = [...before.slice(2)];
   const target = [{ r: r0, z: o.attach.z }, { r: Math.max(0, r0 + u.r * len), z: o.attach.z + u.z * len }];
+  // the side of the attachment the part goes to: down or up, and past 90° back the other way
+  const side = Math.abs(u.z) > 1e-9 ? Math.sign(u.z) : dz;
   const realised = realiseCounts({
-    counts: rounds.map((r) => r.count), w, h, closedStart: false, closedEnd: false,
-    startRadius: r0, z0: o.attach.z, dirs: rounds.map(() => dz),
+    counts: counts.slice(), w, h, closedStart: false, closedEnd: false,
+    startRadius: r0, z0: o.attach.z, dirs: counts.map(() => side),
   });
+  if (spec.edge === 'rsc') {
+    // reverse sc is a cord along the edge, about half a round thick, not another band a round tall:
+    // drawn as the edge carried on by h/2 in the direction of the last band
+    const e = realised[realised.length - 1], q = realised[realised.length - 2];
+    const d = Math.hypot(e.r - q.r, e.z - q.z) || 1;
+    realised.push({ r: Math.max(0, e.r + ((e.r - q.r) / d) * 0.5 * h), z: e.z + ((e.z - q.z) / d) * 0.5 * h });
+  }
   return {
     name: o.name, spec, of: o.of, ridge: o.ridge, loop: o.loop, loops: N0, rounds, target, realised,
     before: before.slice(0, 2), emit, notes,

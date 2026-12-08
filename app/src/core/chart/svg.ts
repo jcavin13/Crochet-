@@ -9,7 +9,7 @@ import { framePath } from './frames';
 import { NOTE_LH, noteLines } from './closing';
 import { boundsUpto } from './layout';
 import { glyph, legendEntries, magicRingGlyph, paddingRingGlyph, sampleGlyph, scFeet, type SymbolOptions } from './symbols';
-import type { ChartLayout, ChartNode, ChartRound } from './types';
+import type { ChartLayout, ChartNode, ChartRound, Pt } from './types';
 import type { WedgeView } from './wedge';
 import { chartTiers, levelBounds, tierLevels } from './tiers';
 
@@ -242,23 +242,79 @@ export function edgePath(r: ChartRound): string {
 
 /**
  * The start mark of a round worked on without a join (ChartRound `continuous`): a small arrowhead
- * just before its first stitch, pointing the way the round is worked ('' when it has no two stitches).
+ * in the gap between the round's last stitch and its first — where the round ends and the next
+ * begins — pointing the way it is worked, along the course across that gap. (Drawn behind the first
+ * stitch along the chord to the second, it sat on the last stitch of a packed round and tilted off
+ * the course where the round opens with an increase; a round of one stitch had none.) A round whose
+ * last and first stitch are not neighbours, or of one stitch: just before its first stitch, along
+ * the course there.
  */
 export function startMarkPath(layout: ChartLayout, r: ChartRound): string {
   if (!r.continuous || r.first < 0) return '';
-  const tops: { x: number; y: number }[] = [];
-  for (let id = r.first; id <= r.last && tops.length < 2; id++) {
+  const tops: ChartNode[] = [];
+  for (let id = r.first; id <= r.last; id++) {
     const n = layout.nodes[id];
-    if (!n || n.round !== r.index || (n.kind !== 'stitch' && n.kind !== 'tch')) continue;
-    if (tops.length && Math.hypot(n.x - tops[0].x, n.y - tops[0].y) < 0.05) continue;
-    tops.push({ x: n.x, y: n.y });
+    if (n && n.round === r.index && (n.kind === 'stitch' || n.kind === 'tch')) tops.push(n);
   }
-  if (tops.length < 2) return '';
-  const [p, q] = tops, d = Math.hypot(q.x - p.x, q.y - p.y);
-  const ux = (q.x - p.x) / d, uy = (q.y - p.y) / d;
-  const tip = { x: p.x - ux * 0.32, y: p.y - uy * 0.32 }, back = { x: tip.x - ux * 0.3, y: tip.y - uy * 0.3 };
+  if (!tops.length) return '';
+  const p0 = tops[0];
+  let last: ChartNode | undefined;
+  for (let i = tops.length - 1; i > 0 && !last; i--) if (Math.hypot(tops[i].x - p0.x, tops[i].y - p0.y) > 0.05) last = tops[i];
+  let M: Pt, u: Pt;
+  const gap = last ? Math.hypot(p0.x - last.x, p0.y - last.y) : Infinity;
+  if (last && gap < 1.5) {
+    // across the seam: from the last stitch's top to the first's, centred between them
+    M = { x: (p0.x + last.x) / 2, y: (p0.y + last.y) / 2 };
+    u = { x: (p0.x - last.x) / gap, y: (p0.y - last.y) / gap };
+  } else {
+    // along the course at the first stitch: square to its stem, the way the round runs
+    // (radial: s is the counter-clockwise angle; a row or a stadium: along s)
+    let t = { x: -Math.sin(p0.rot), y: Math.cos(p0.rot) };
+    const dir = r.dir || 1;
+    const w = layout.mode === 'radial' && Math.hypot(p0.x, p0.y) > 1e-6 && !r.frame
+      ? { x: -Math.sin(p0.s) * dir, y: -Math.cos(p0.s) * dir }
+      : { x: dir, y: 0 };
+    if (t.x * w.x + t.y * w.y < 0) t = { x: -t.x, y: -t.y };
+    u = t;
+    M = { x: p0.x - u.x * 0.47, y: p0.y - u.y * 0.47 };
+  }
+  const tip = { x: M.x + u.x * 0.15, y: M.y + u.y * 0.15 }, back = { x: M.x - u.x * 0.15, y: M.y - u.y * 0.15 };
   const w = 0.13;
-  return `M${f(tip.x)} ${f(tip.y)}L${f(back.x - uy * w)} ${f(back.y + ux * w)}L${f(back.x + uy * w)} ${f(back.y - ux * w)}Z`;
+  return `M${f(tip.x)} ${f(tip.y)}L${f(back.x - u.y * w)} ${f(back.y + u.x * w)}L${f(back.x + u.y * w)} ${f(back.y - u.x * w)}Z`;
+}
+
+/**
+ * Text is set at 100× its size and scaled down round its own anchor (`transform`), so no font size
+ * is below 1px: a chart unit is a fraction of a pixel, and browsers' and PDF tools' minimum font
+ * size (a user setting in Chrome, Safari and Firefox) blew 0.42px labels up to several units. The
+ * anchor (`x`, `y`) stays where it was; offsets inside the text (`dx`, `dy`) and `font-size`
+ * attributes are in the scaled-up units.
+ */
+export const TEXT_SCALE = 0.01;
+
+/**
+ * An id for a `<defs>` entry of one chart: the same chart gives the same id (the export is
+ * deterministic), different charts different ones — several charts in one page (a gallery, the
+ * project view) each keep their own pattern, where a fixed id let the first chart's win.
+ */
+export function svgId(prefix: string, seed: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < seed.length; i++) { h ^= seed.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return `${prefix}-${h.toString(36)}`;
+}
+export function scaleTexts(svg: string): string {
+  const k = 1 / TEXT_SCALE;
+  const up = (v: string) => f(+v * k);
+  return svg
+    // the style sheet: font sizes and the label halos' stroke widths
+    .replace(/<style>[\s\S]*?<\/style>/, (css) => css.replace(/(font:(?:\d+ )?)(\d*\.?\d+)px/g, (_m, a: string, v: string) => `${a}${up(v)}px`)
+      .replace(/(\.(?:lbl|pname)\{[^}]*stroke-width:)(\d*\.?\d+)px/g, (_m, a: string, v: string) => `${a}${up(v)}px`))
+    .replace(/<text\b([^>]*?) x="(-?[\d.]+)" y="(-?[\d.]+)"([^>]*)>([\s\S]*?)<\/text>/g, (_m, a: string, x: string, y: string, b: string, inner: string) => {
+      const tf = ` transform="matrix(${TEXT_SCALE} 0 0 ${TEXT_SCALE} ${f(+x * (1 - TEXT_SCALE))} ${f(+y * (1 - TEXT_SCALE))})"`;
+      const b2 = b.replace(/font-size="(-?[\d.]+)"/, (_q, v: string) => `font-size="${up(v)}"`);
+      const in2 = inner.replace(/ (dx|dy)="(-?[\d.]+)"/g, (_q, n: string, v: string) => ` ${n}="${up(v)}"`);
+      return `<text${a} x="${x}" y="${y}"${tf}${b2}>${in2}</text>`;
+    });
 }
 
 function wrapWords(text: string, perLine: number): string[] {
@@ -287,16 +343,23 @@ export function chartToSvg(full: ChartLayout, o: SvgOptions = {}): string {
   const tierB = tLevel ? levelBounds(layout, tLevel, W8 ? W8.inside : undefined, 0.8) : null;
   const b = tierB ?? (W8 ? { ...W8.bounds } : boundsUpto(layout, upto, 0.8));
   const tierLine = tierK ? tierNote(tiers[tierK - 1].label, tiers.length, tierK) : '';
-  if (W8) {
-    // a narrow wedge: room for its title and note
-    const need = Math.max(wedgeNote(W8).length * 0.23 + 1.4, (o.title?.length ?? 0) * 0.36 + 1.4, 9);
+  const entries = o.legend === false ? [] : legendEntries(layout, terms, upto);
+  // legend columns sized to the longest entry (≈0.23 units per character at 0.42 font size)
+  const entryW = entries.reduce((m, e) => Math.max(m, 1.2 + (e.abbr.length + e.name.length + 1) * 0.22), 4);
+  {
+    // room for the title, the notes and one legend column, however small the chart (a narrow wedge,
+    // a first round alone): the text ran out of the picture, cut off at the viewBox
+    const yarnW = o.yarn && !o.mono ? o.yarn.palette.reduce((m, e) => Math.max(m, 1.4 + (e.key.length + e.name.length + 1) * 0.22), 0) : 0;
+    const need = Math.max(
+      o.title ? o.title.length * 0.36 + 1.4 : 0,
+      W8 ? Math.max(wedgeNote(W8).length * 0.23 + 1.4, 9) : 0,
+      tierK ? tierLine.length * 0.23 + 1.4 : 0,
+      entries.length ? Math.max(entryW, yarnW) + 0.6 : 0,
+    );
     const w0 = b.maxX - b.minX;
     if (w0 < need) { b.minX -= (need - w0) / 2; b.maxX += (need - w0) / 2; }
   }
   const chartW = b.maxX - b.minX, chartH = b.maxY - b.minY;
-  const entries = o.legend === false ? [] : legendEntries(layout, terms, upto);
-  // legend columns sized to the longest entry (≈0.23 units per character at 0.42 font size)
-  const entryW = entries.reduce((m, e) => Math.max(m, 1.2 + (e.abbr.length + e.name.length + 1) * 0.22), 4);
   const cols = Math.max(1, Math.floor(chartW / entryW));
   const rowsN = Math.ceil(entries.length / cols);
   const looseKey = showFlat && layout.rounds.some((r) => r.flat?.slackOnly && !r.pointed && r.index <= upto);
@@ -332,8 +395,9 @@ export function chartToSvg(full: ChartLayout, o: SvgOptions = {}): string {
 
   // bands ("flat (loose loops)" rounds get a hatch over the flat tint)
   const anyLoose = looseKey;
+  const looseId = svgId('loose', `${C.flat}|${f(x0)}|${f(y0)}|${f(W)}|${f(Hh)}|${layout.nodes.length}|${upto}|${W8 ? W8.order : 0}|${tierK}`);
   if (anyLoose) {
-    out.push(`<defs><pattern id="loose" patternUnits="userSpaceOnUse" width="0.32" height="0.32" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="0.32" stroke="${C.flat}" stroke-width="0.07" stroke-opacity="0.55"/></pattern></defs>`);
+    out.push(`<defs><pattern id="${looseId}" patternUnits="userSpaceOnUse" width="0.32" height="0.32" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="0.32" stroke="${C.flat}" stroke-width="0.07" stroke-opacity="0.55"/></pattern></defs>`);
   }
   if (layout.mode === 'rows' && showFlat) {
     // a body in rows with a border: the border rounds' bands, round the body's rectangle
@@ -363,7 +427,7 @@ export function chartToSvg(full: ChartLayout, o: SvgOptions = {}): string {
         const fill = cls === 'flat' ? C.flatSoft : cls === 'cup' ? C.cupSoft : C.ruffleSoft;
         const edge = cls === 'flat' ? C.flat : cls === 'cup' ? C.cup : C.ruffle;
         out.push(`<path d="${bandPath(layout, r.index)}" fill="${fill}" fill-rule="evenodd" fill-opacity="${r.index % 2 ? 0.55 : 0.9}"><title>${esc(r.flat!.message)}</title></path>`);
-        if (cls === 'flat' && r.flat!.slackOnly) out.push(`<path d="${bandPath(layout, r.index)}" fill="url(#loose)" fill-rule="evenodd"/>`);
+        if (cls === 'flat' && r.flat!.slackOnly) out.push(`<path d="${bandPath(layout, r.index)}" fill="url(#${looseId})" fill-rule="evenodd"/>`);
         if (cls !== 'flat') out.push(`<path d="${edgePath(r)}" fill="none" stroke="${edge}" stroke-width="0.06" stroke-dasharray="${cls === 'cup' ? '0.45 0.3' : '0.1 0.2'}" stroke-linecap="round"/>`);
       } else if (!o.mono && r.index % 2 === 1) {
         out.push(`<path d="${bandPath(layout, r.index)}" fill="${C.band}" fill-rule="evenodd"/>`);
@@ -484,7 +548,7 @@ export function chartToSvg(full: ChartLayout, o: SvgOptions = {}): string {
         const x = x0 + 0.6 + (W >= 15 ? i * (W / keys.length) : 0);
         if (W < 15 && i > 0) y += 0.7;
         out.push(`<rect x="${f(x)}" y="${f(y)}" width="0.6" height="0.45" fill="${fill}" stroke="${C.ink3}" stroke-width="0.03"/>`);
-        if (key === 'loose') out.push(`<rect x="${f(x)}" y="${f(y)}" width="0.6" height="0.45" fill="url(#loose)"/>`);
+        if (key === 'loose') out.push(`<rect x="${f(x)}" y="${f(y)}" width="0.6" height="0.45" fill="url(#${looseId})"/>`);
         out.push(`<text class="lg" x="${f(x + 0.8)}" y="${f(y + 0.35)}">${esc(label)}</text>`);
       });
       y += 0.7;
@@ -502,5 +566,5 @@ export function chartToSvg(full: ChartLayout, o: SvgOptions = {}): string {
     }
   }
   out.push('</svg>');
-  return out.join('\n');
+  return scaleTexts(out.join('\n'));
 }

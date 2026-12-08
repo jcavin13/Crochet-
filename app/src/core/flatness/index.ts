@@ -206,6 +206,12 @@ export interface CircleFit {
   kind: 'ring' | 'scallop' | 'points' | 'plain';
   /** flat only because its stitches may be packed tight on a chain (pack_min) */
   packed: boolean;
+  /**
+   * (rule v0.4.4) the course the ruffle test (e_min) compares with: needMax, or for a round in a
+   * chain ring the ring at its most favourable size — its full length, or opened by the packed feet
+   * up to RING_OPEN_MAX ring lengths — plus 2π·h for the tops. Absent before v0.4.4.
+   */
+  needLo?: number;
 }
 export interface FlatnessOptions {
   tol?: number; chainSlackMin?: number; chainNominal?: number;
@@ -238,11 +244,13 @@ const TAU = 2 * Math.PI;
 export const CLOSING_E = 0.5;
 /**
  * (rule v0.4.4) The most a crowded chain ring opens: its stitches' packed width up to this many
- * times the ring's own length. The largest crowding on flat printed pieces is 2.57 (24 tr in a
- * ch-8 ring: three printed pieces and one designed; docs/flatness_recalibration.md "Evidence"),
- * so the cap sits just above it — the flat pieces read as before — and a round of twice that many
- * stitches reads as a ruffle.
- * Not measured on a swatch: a lower bound of where crowding stops lying flat, not a measured limit.
+ * times the ring's own length. A corpus-fitted PLACEHOLDER, not a measurement (spec/flatness.md
+ * v0.4.4 item 1): set just above 2.57 (24 sc in a ch-8 ring, the white fringe wheel; Beeton's
+ * wheel-24 and two more), yet two flat printed rings carry more (Orr 1915 star doily 4.29,
+ * Corticelli 1919 wedge wheel 4.11) and still read flat, because with the 2π·h of the tops a ring
+ * round ruffles only at 4.5–8.3 ring lengths. To be replaced by feet crowding on the ring radius
+ * r0 with tops at r0 + h, placed by audit-2 §6.2 swatch #2 (ch-6 rings, 12–40 sc, 12–36 tr).
+ * Not retuned until swatches exist (owner decision 2026-12-08).
  */
 export const RING_OPEN_MAX = 2.6;
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
@@ -425,12 +433,17 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
       // until their feet fit on it pushed together to pack_min (R3): judged so for the ruffle test
       // only (e_min); the round's place and what it hands on stay at the ring's own size (a ch-8
       // ring takes 24 sc)
-      if (v043 && !magic && (pack * sumW) / TAU > r0) {
-        // (v0.4.4) … but only so far: to RING_OPEN_MAX times its own length, the most a chain ring
-        // is seen to carry on flat printed pieces (docs/flatness_recalibration.md "Evidence"). Up to
-        // v0.4.3 it opened without limit, so no count of stitches in a chain ring could ruffle.
-        const open = v044 ? Math.min(pack * sumW, RING_OPEN_MAX * sp!.chains.length * wch) : pack * sumW;
-        needOpen = TAU * (open / TAU + h);
+      if (v044 && !magic) {
+        // (v0.4.4, audit 2 §7) for the ruffle test the ring takes the size most favourable to lying
+        // flat, for every count: its own length L, or opened by the feet packed to pack_min up to
+        // RING_OPEN_MAX·L — clamp(pack·Σw, L, RING_OPEN_MAX·L) + 2π·h. Continuous and never falling
+        // as stitches are added (v0.4.3 switched to the opened ring only past +tol, a cliff).
+        const L = sp!.chains.length * wch;
+        needOpen = Math.min(Math.max(pack * sumW, L), RING_OPEN_MAX * L) + TAU * h;
+      } else if (v043 && !magic && (pack * sumW) / TAU > r0) {
+        // (v0.4.3) opened without limit once the packed feet outgrow the ring, so no count of
+        // stitches in a chain ring could ruffle (kept as is: the default rule).
+        needOpen = TAU * ((pack * sumW) / TAU + h);
       }
     } else {
       // R1 what each stitch is worked into: a stitch top of round j sits on that round's outline,
@@ -512,7 +525,11 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
         if (needMax > need * (1 + 1e-9) && chord > 0) {
           kind = 'scallop';
           const tops = new Map<number, number>();
-          fans.forEach((g, f) => { for (let q = 1; q + 1 < g.length; q++) tops.set(g[q].id, f); });
+          // (v0.4.4) in working order: a fan split at the seam runs round the join (audit 2 §7)
+          fans.forEach((g, f) => {
+            const order = v044 ? spanIds(groupSpans(graph, g.map((n) => n.id), true)).filter((id) => g.some((n) => n.id === id)) : g.map((n) => n.id);
+            for (let q = 1; q + 1 < order.length; q++) tops.set(order[q], f);
+          });
           fanTops.set(ri, tops);
           const T = Math.min(Math.max(c, need), needMax);
           scallop = { Rc: rho, n: fans.length, chord, ell: (T - other) / fans.length, other };
@@ -521,7 +538,7 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
     }
     if (radial.size) kind = 'points';
     // (v0.4.3) the ring opens only when crowded: when the round would ruffle on it at its own size
-    const needLo = needOpen > needMax && cMin / needMax - 1 > tol ? needOpen : needMax;
+    const needLo = v044 ? Math.max(needMax, needOpen) : needOpen > needMax && cMin / needMax - 1 > tol ? needOpen : needMax;
     const eMax = cMax / need - 1, eMin = cMin / needLo - 1;
     const e = c < need ? c / need - 1 : c > needMax ? c / needMax - 1 : 0;
     const packed = cMin / needLo - 1 <= tol && cMinNoPack / needMax - 1 > tol;
@@ -604,7 +621,7 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
     const loop = rho + (L > d ? 0.5 * Math.sqrt(L * L - d * d) : 0);
     for (const s of own) spInfo.set(s.id, { top: rho, L: onCourse(s) * wch, d });
     const wBar = st4.length ? sumW / st4.length : wch;
-    return { eMin, eMax, e, c, cMin, cMax, wBar, loop, fit: { base, rho, need, needMax, top, kind, packed } as CircleFit };
+    return { eMin, eMax, e, c, cMin, cMax, wBar, loop, fit: { base, rho, need, needMax, top, kind, packed, ...(v044 ? { needLo } : {}) } as CircleFit };
   }
   /** where the stitches worked into chain space `s` sit: m of them spread along the loop (spec v0.4 R1) */
   function loopRadius(s: number, m: number): number {
@@ -827,8 +844,9 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
       if (points && v044) { eMax = Math.max(eMax, 0); e = Math.max(e, 0); }
       if (points && !v044) { eMin = eMax = e = 0; /* flat by construction: the points stand off the edge (up to v0.4.3) */ }
       else if (eMax < -tol) { cls = 'cup'; off = (fit.cMax - fit.fit.need) / fit.wBar; }
-      else if (eMin > tolB) { cls = 'ruffle'; off = (fit.cMin - fit.fit.needMax) / fit.wBar; }
-      else if (eMin > tol) { afterBlocking = true; off = (fit.cMin - fit.fit.needMax) / fit.wBar; }
+      // (v0.4.4, audit 2 §7) stitches over the course the ruffle test used (the opened ring)
+      else if (eMin > tolB) { cls = 'ruffle'; off = (fit.cMin - (fit.fit.needLo ?? fit.fit.needMax)) / fit.wBar; }
+      else if (eMin > tol) { afterBlocking = true; off = (fit.cMin - (fit.fit.needLo ?? fit.fit.needMax)) / fit.wBar; }
       nominalOff = points && (!v044 || fit.c < fit.fit.need) ? 0 : fit.c < fit.fit.need ? (fit.c - fit.fit.need) / fit.wBar : fit.c > fit.fit.needMax ? (fit.c - fit.fit.needMax) / fit.wBar : 0;
     } else if (eMax < -cupTol) { cls = 'cup'; off = (cMax - need) / wBar; }
     else if (eMin > tolK) { cls = 'ruffle'; off = (cMin - carry - packCut - need) / wBar; }
@@ -877,7 +895,8 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
     if (cls === 'flat') {
       const n = Math.round(nominalOff);
       const shapeNote = polygon ? `${polygon.transition ? 'squaring round, judged against the ' : ''}${poly!.stadium ? 'rectangle' : shapeName(polygon.n)}${polygon.plain ? '; a plain round — the corners catch up next round' : ''}` : '';
-      if (fit?.fit.kind === 'points') {
+      // (v0.4.4) a round of points flat after blocking or packed says so, as its label does
+      if (fit?.fit.kind === 'points' && !(v044 && (afterBlocking || packedFlat))) {
         message = `${round.label} makes points that stand off the edge — they are shaped when the piece is blocked, not by this count.`;
       } else if (afterBlocking) {
         const q = sts(Math.max(1, Math.round(Math.abs(off))));
@@ -1079,7 +1098,8 @@ export function cornerEdit(graph: Graph, params: ParamSet, ids: number[], delta:
   for (const id of walk) {
     const n = graph.nodes[id];
     if (inIds.has(id)) { if (!seenMid) before++; continue; }
-    if (n.type === 'ch' && !n.countsAs) { chains++; seenMid = true; }
+    // (v0.4.4) a turning chain at the round's start is not the corner's (a group split at the seam)
+    if (n.type === 'ch' && !n.countsAs && !(seam && n.role === 'tch')) { chains++; seenMid = true; }
     else if (n.type === 'picot') { picot = true; seenMid = true; }
   }
   const s = ids.length, after = s - before;

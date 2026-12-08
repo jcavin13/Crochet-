@@ -22,7 +22,7 @@ def knot_length(nd: dict) -> float:
 
 TAU = 2 * math.pi
 #: (rule v0.4.4) the most a crowded chain ring opens: its stitches' packed width up to this many ring
-#: lengths (index.ts `RING_OPEN_MAX`; the most crowded flat printed rings carry 2.57)
+#: lengths (index.ts `RING_OPEN_MAX`; a corpus-fitted placeholder, spec/flatness.md v0.4.4 item 1)
 RING_OPEN_MAX = 2.6
 
 
@@ -247,9 +247,9 @@ def analyse(pattern: dict, params: StitchParams | None = None, config: dict | No
             elif e_max < -tol:
                 cls, off = "cup", (fit["c_max"] - ff["need"]) / fit["w_bar"]
             elif e_min > tol_b:
-                cls, off = "ruffle", (fit["c_min"] - ff["need_max"]) / fit["w_bar"]
+                cls, off = "ruffle", (fit["c_min"] - ff.get("need_lo", ff["need_max"])) / fit["w_bar"]
             elif e_min > tol:
-                after_blocking, off = True, (fit["c_min"] - ff["need_max"]) / fit["w_bar"]
+                after_blocking, off = True, (fit["c_min"] - ff.get("need_lo", ff["need_max"])) / fit["w_bar"]
         elif e_max < -cup_tol:
             cls, off = "cup", (cmax - need) / wbar
         elif e_min > tol_k:
@@ -268,7 +268,8 @@ def analyse(pattern: dict, params: StitchParams | None = None, config: dict | No
                        and e > tol_k)
         n_off = max(1, round(abs(off)))
         pl = "" if n_off == 1 else "es"
-        if cls == "flat" and fit and fit["fit"]["kind"] == "points":
+        # (v0.4.4) a round of points flat after blocking or packed says so, as its label does
+        if cls == "flat" and fit and fit["fit"]["kind"] == "points" and not (v044 and (after_blocking or packed_flat)):
             msg = f"{rd['label']} makes points that stand off the edge — they are shaped when the piece is blocked, not by this count."
         elif after_blocking:
             msg = (f"{rd['label']} lies flat after blocking: about {n_off} stitch{pl} over flat ({_pct(e_min)})"
@@ -603,10 +604,13 @@ class _CircleFit:
             # (v0.4.3, V2) crowded — a ruffle at the ring's own size — the stitches open a chain ring
             # until their feet fit on it pushed together to pack_min (R3): judged so for the ruffle test
             # only (e_min); the round's place and what it hands on stay at the ring's own size
-            if self.v043 and not magic and pack * sum_w / TAU > r0:
-                # (v0.4.4) … but only to RING_OPEN_MAX times the ring's own length
-                open_w = min(pack * sum_w, RING_OPEN_MAX * len(sp["chains"]) * wch) if self.v044 else pack * sum_w
-                need_open = TAU * (open_w / TAU + h)
+            if self.v044 and not magic:
+                # (v0.4.4, audit 2 §7) the ring at its most favourable size for every count: its own
+                # length, or opened by the packed feet up to RING_OPEN_MAX lengths (continuous, monotone)
+                L = len(sp["chains"]) * wch
+                need_open = min(max(pack * sum_w, L), RING_OPEN_MAX * L) + TAU * h
+            elif self.v043 and not magic and pack * sum_w / TAU > r0:
+                need_open = TAU * (pack * sum_w / TAU + h)
         else:
             # R1 what each stitch is worked into
             bases = []
@@ -706,13 +710,20 @@ class _CircleFit:
                 need_max = max(need, other + cap)
                 if need_max > need * (1 + 1e-9) and chord > 0:
                     kind = "scallop"
-                    self.fan_tops[ri] = {gr[q]: f for f, gr in enumerate(fans) for q in range(1, len(gr) - 1)}
+                    if self.v044:
+                        # (v0.4.4) in working order: a fan split at the seam runs round the join
+                        from .outline import group_spans, span_ids
+                        orders = [[i for i in span_ids(group_spans(self.g, gr, True)) if i in set(gr)] for gr in fans]
+                    else:
+                        orders = fans
+                    self.fan_tops[ri] = {od[q]: f for f, od in enumerate(orders) for q in range(1, len(od) - 1)}
                     T = min(max(c, need), need_max)
                     scallop = _Outline(rho, len(fans), chord, (T - other) / len(fans), other)
         if radial:
             kind = "points"
         # (v0.4.3) the ring opens only when crowded: when the round would ruffle on it at its own size
-        need_lo = need_open if need_open > need_max and c_min / need_max - 1 > tol else need_max
+        need_lo = (max(need_max, need_open) if self.v044
+                   else need_open if need_open > need_max and c_min / need_max - 1 > tol else need_max)
         e_max, e_min = c_max / need - 1, c_min / need_lo - 1
         e = c / need - 1 if c < need else c / need_max - 1 if c > need_max else 0.0
         packed = c_min / need_lo - 1 <= tol and c_min_no_pack / need_max - 1 > tol
@@ -784,7 +795,7 @@ class _CircleFit:
         w_bar = sum_w / len(st4) if st4 else wch
         return {"e_min": e_min, "e_max": e_max, "e": e, "c": c, "c_min": c_min, "c_max": c_max, "w_bar": w_bar,
                 "loop": loop, "fit": {"base": base, "rho": rho, "need": need, "need_max": need_max, "top": o.Rc,
-                                      "kind": kind, "packed": packed}}
+                                      "kind": kind, "packed": packed, **({"need_lo": need_lo} if self.v044 else {})}}
 
 
 def _pct(x: float) -> str:

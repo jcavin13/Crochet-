@@ -14,7 +14,7 @@
  *     worked into the assembly's perimeter (perimeter.ts).
  */
 import { Compiler, TargetError, type CompileOptions, type CompileResult, type ExtSide, type JoinPlan, type PieceContext } from '../graph/compile';
-import type { Entry } from '../graph/targets';
+import { anchorId, type Entry } from '../graph/targets';
 import type {
   Diagnostic, DiagnosticCode, Graph, JoinMethod, Node, Pattern, Piece, PieceJoin, PiecePlace, Severity,
 } from '../graph/types';
@@ -41,7 +41,12 @@ interface DefInfo {
   graph?: Graph;
   sides?: PieceSides;
   ok: boolean;
+  /** compiled in place, in the project (it writes its own joins, or works into another piece) */
   contextual: boolean;
+  /** it writes its own joins ("along side … of …", "… of it") */
+  explicitJoins: boolean;
+  /** it works into a round of another piece ("… of Rnd 11 of Body") */
+  worksInto: boolean;
   /** diagnostics of the definition: code|line|col */
   keys: Set<string>;
   shape?: Piece['shape'];
@@ -52,14 +57,22 @@ type Step =
   | { kind: 'seam'; ast: SeamAst }
   | { kind: 'border'; ast: BorderAst };
 
+/** Explicit joins: `along side …` or a target `… of it` / `… of Motif 1`. */
 function usesJoins(items: Item[]): boolean {
   for (const it of items) {
     if (it.kind === 'along') return true;
     if ((it.kind === 'stitch' || it.kind === 'group') && it.target?.of) return true;
-    // `… of Rnd 11 of Body`: a round of another piece (notation.md 3.13)
+    if ((it.kind === 'group' || it.kind === 'repeat') && usesJoins(it.items)) return true;
+  }
+  return false;
+}
+
+/** `… of Rnd 11 of Body`: a round of another piece (notation.md 3.13) — not a join. */
+function usesWorksInto(items: Item[]): boolean {
+  for (const it of items) {
     if ((it.kind === 'stitch' || it.kind === 'group') && it.target?.round?.kind === 'of' && it.target.round.piece) return true;
     if (it.kind === 'stitch' && it.legs?.some((l) => l.kind === 'leg' && l.target.round?.kind === 'of' && !!l.target.round.piece)) return true;
-    if ((it.kind === 'group' || it.kind === 'repeat') && usesJoins(it.items)) return true;
+    if ((it.kind === 'group' || it.kind === 'repeat') && usesWorksInto(it.items)) return true;
   }
   return false;
 }
@@ -94,8 +107,10 @@ export function compileProject(ast: PatternAst, opts: CompileOptions = {}): Comp
   for (const sec of project.sections) {
     if (sec.kind !== 'piece') continue;
     if (defs.has(norm(sec.name))) { add('error', 'E_SYNTAX', `"piece ${sec.name}" is defined twice — give each definition its own name.`, sec.nameSpan, sec.name); continue; }
-    const contextual = sec.rounds.some((r) => usesJoins(r.items));
-    const info: DefInfo = { ast: sec, ok: true, contextual, keys: new Set() };
+    const explicitJoins = sec.rounds.some((r) => usesJoins(r.items));
+    const worksInto = sec.rounds.some((r) => usesWorksInto(r.items));
+    const contextual = explicitJoins || worksInto;
+    const info: DefInfo = { ast: sec, ok: true, contextual, explicitJoins, worksInto, keys: new Set() };
     const sh = sec.headers.find((h) => h.key === 'shape');
     const decl = sh ? parsePieceShape(sh.value) : undefined;
     if (decl) info.shape = { n: decl.n, ...(decl.rect ? { rect: true } : {}), ...(decl.part ? { part: decl.part } : {}) };
@@ -310,7 +325,8 @@ export function compileProject(ast: PatternAst, opts: CompileOptions = {}): Comp
         const where = `${who}, joining ${j.point ? 'point' : 'side'} ${j.side} to ${j.to.point ? 'point' : 'side'} ${j.to.side} of ${j.to.piece}`;
         try {
           const to = findPiece(j.to.piece, j.to.pieceSpan, who);
-          if (d.contextual || !d.sides) throw new TargetError('E_SYNTAX', `${where}: ${d.ast.name} writes its own joins ("along side … of …"); it cannot also be joined with "joining …".`, j.span);
+          if (d.worksInto) throw new TargetError('E_SYNTAX', `${where}: ${d.ast.name} is worked into a round of another piece ("… of Rnd N of …"), so it is made in place and has no finished shape to join as you go — write its joins out ("along side … of …").`, j.span);
+          if (d.explicitJoins || !d.sides) throw new TargetError('E_SYNTAX', `${where}: ${d.ast.name} writes its own joins ("along side … of …"); it cannot also be joined with "joining …".`, j.span);
           if (j.unit) {
             // `joining picot a to picot b of P` / `loop a to loop b` (spec/project.md 4): one join at
             // the a-th picot (chain loop) of the new piece's last round into the b-th of P's
@@ -420,9 +436,11 @@ export function compileProject(ast: PatternAst, opts: CompileOptions = {}): Comp
         if (w.length) P.worksInto = w;
       }
       finishPiece(P, firstRound, firstNode, before, d.keys);
-      markJoins(P);
+      // stitches worked into a round of another piece are not joins (spec/project.md 3)
+      const cross = (id: number) => { const n = G.nodes[id]; return !!ctx.crossAnchors && n.into.length > 0 && n.into.every((a) => ctx.crossAnchors!.has(anchorId(a))); };
+      markJoins(P, cross);
+      if (d.explicitJoins) deriveJoins(P, cross);
       if (d.contextual) {
-        deriveJoins(P);
         if (P.shape && !P.shape.part && P.firstNode >= 0) shapeCheck(d, pieceGraph(snapshot(), P.id));
       }
     } else if (st.kind === 'seam') {
@@ -489,10 +507,11 @@ export function compileProject(ast: PatternAst, opts: CompileOptions = {}): Comp
    * its own round, took a chain's place ('chain'); one between stitches, into a stitch, was added
    * after a stitch ('stitch'). (The join plan of `joining …` records exactly what it did.)
    */
-  function markJoins(P: Piece) {
+  function markJoins(P: Piece, cross: (id: number) => boolean) {
     if (P.firstNode < 0) return;
     const pieceOf = (a: { node: number } | { space: number }) => ('node' in a ? G.rounds[G.nodes[a.node].round]?.piece : G.rounds[G.spaces[a.space].round]?.piece);
-    const isJoinNode = (id: number) => { const n = G.nodes[id]; return !!n && id >= P.firstNode && id <= P.lastNode && n.into.length > 0 && n.into.every((a) => pieceOf(a) !== P.id); };
+    // a join is a slip stitch (spec/project.md: `joinAt` is only on join-as-you-go slip stitches)
+    const isJoinNode = (id: number) => { const n = G.nodes[id]; return !!n && id >= P.firstNode && id <= P.lastNode && n.type === 'slst' && n.into.length > 0 && n.into.every((a) => pieceOf(a) !== P.id) && !cross(id); };
     const plainCh = (id: number, round: number) => { const n = G.nodes[id]; return !!n && id >= P.firstNode && id <= P.lastNode && n.round === round && n.type === 'ch' && !n.role && !n.countsAs; };
     for (let id = P.firstNode; id <= P.lastNode; id++) {
       const n = G.nodes[id];
@@ -507,7 +526,7 @@ export function compileProject(ast: PatternAst, opts: CompileOptions = {}): Comp
   }
 
   /** Explicit joins: which of the new piece's sides (and of the neighbour's) the join stitches landed on. */
-  function deriveJoins(P: Piece) {
+  function deriveJoins(P: Piece, cross: (id: number) => boolean) {
     if (P.firstNode < 0) return;
     const snap = snapshot();
     const X = sidesOf(snap, P.id);
@@ -517,7 +536,7 @@ export function compileProject(ast: PatternAst, opts: CompileOptions = {}): Comp
     for (let id = P.firstNode; id <= P.lastNode; id++) {
       const n = G.nodes[id];
       const outside = n.into.filter((a) => ('node' in a ? pieceOf(G.nodes[a.node].round) : pieceOf(G.spaces[a.space].round)) !== P.id);
-      if (!outside.length || outside.length !== n.into.length) continue;
+      if (!outside.length || outside.length !== n.into.length || cross(id)) continue;
       const a = outside[0];
       const to = 'node' in a ? pieceOf(G.nodes[a.node].round) : pieceOf(G.spaces[a.space].round);
       const T = sides(to);

@@ -73,10 +73,16 @@ export function groupSpans(g: Graph, ids: number[], seam = false): Span[] {
   for (let i = 0; i + 1 < s.length; i++) if (other(s[i] + 1, s[i + 1] - 1)) { if (cut >= 0) return [[lo, hi]]; cut = i; }
   return cut < 0 ? [[lo, hi]] : [[s[cut + 1], R.last], [R.first, s[cut]]];
 }
-/** A chain space [first, last chain] lies inside the spans (strictly inside a single span, as before v0.4.4). */
+/**
+ * A chain space [first, last chain] lies inside the spans: strictly between the group's own first
+ * and last node — for a group split at the seam, between its second part's first node and the
+ * round's end, or between the round's start and its first part's last node (the chains round the
+ * join; audit 2 §7: the bounds are strict at the group's members, inclusive only at the seam).
+ */
 export function spansHold(sp: Span[], first: number, last: number): boolean {
   if (sp.length === 1) return first > sp[0][0] && last < sp[0][1];
-  return sp.some(([a, b]) => first >= a && last <= b);
+  const [[s2, end], [start, s1]] = sp;
+  return (first > s2 && last <= end) || (first >= start && last < s1);
 }
 /** Node ids of the spans, in working order (a split group: its second part, the join, then its first part). */
 export function spanIds(sp: Span[]): number[] {
@@ -639,7 +645,9 @@ export function shapeVerdict(g: Graph, opts: DetectOptions = {}): ShapeVerdict {
     const v = guidedPolygon(g, rect ? 4 : decl.n, { from: decl.from, even: !rect, corners: opts.corners, seam: opts.seam });
     const name = decl.rect ? 'rectangle' : SHAPE_WORDS[decl.n] ?? `${decl.n}-gon`;
     if (v.info) return { shape: 'polygon', n: decl.n, name, source: 'declared' };
-    const fall = inRound ? detectPolygonUnguided(g, opts.seam) ?? detectStadiumRectangleUnguided(g, opts.seam) : null;
+    // (opts.stars) a star found by the fallback is judged as a circle by the rule (audit 2 §7)
+    const unguided = inRound ? detectPolygonUnguided(g, opts.seam) : null;
+    const fall = inRound ? (unguided && !(opts.stars && starPolygon(g, unguided, opts.seam)) ? unguided : null) ?? detectStadiumRectangleUnguided(g, opts.seam) : null;
     // the rules for an undeclared piece find the declared shape itself: the declaration is borne
     // out (detectPolygon falls back to those corners), so there is nothing to warn about — a
     // warning that says "declared square … judged as a square" would contradict itself
@@ -686,9 +694,10 @@ export function shapeVerdict(g: Graph, opts: DetectOptions = {}): ShapeVerdict {
  * undefined when it fits — the same text for a single-piece file and for a piece definition of a
  * project (spec/project.md): a declared shape is never dropped silently.
  */
-export function shapeWarning(g: Graph): string | undefined {
+export function shapeWarning(g: Graph, opts: DetectOptions = {}): string | undefined {
   if (!g.shape) return undefined;
-  const v = shapeVerdict(g);
+  // (opts: the rule's detection options, `{ stars: true, seam: true }` for v0.4.4; default as before)
+  const v = shapeVerdict(g, opts);
   if (!v.problem) return undefined;
   if (v.fromMismatch !== undefined) return `${v.problem}, so the flatness check, chart and 3D view judge it as a ${v.name} from ${g.rounds[v.fromMismatch]?.label ?? 'there'} — check the shape-from: header.`;
   return `${v.problem}, so the flatness check, chart and 3D view judge it as ${v.shape === 'circle' ? 'a circle' : `a ${v.name} (detected)`} — check the corners or the shape: header.`;

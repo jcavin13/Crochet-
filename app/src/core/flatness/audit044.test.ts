@@ -29,7 +29,7 @@ describe('audit §4.1 a — a chain ring opens only so far (v0.4.4)', () => {
     for (const n of [36, 100, 400]) expect(last(judge(ring(n))).class, `${n} sc`).toBe('flat');
   });
   it('v0.4.4: a crowded ring ruffles once its stitches need more than RING_OPEN_MAX ring lengths', () => {
-    expect(RING_OPEN_MAX).toBeGreaterThan(2.571); // the most crowded flat printed rings (24 tr in ch 8) stay flat
+    expect(RING_OPEN_MAX).toBeGreaterThan(2.571); // the 2.57 group (24 sc in ch 8: white fringe wheel, Beeton wheel-24, …) stays flat
     for (const n of [36, 100, 400]) expect(last(judge(ring(n), 'v0.4.4')).class, `${n} sc`).toBe('ruffle');
     for (const n of [9, 12, 18]) expect(last(judge(ring(n), 'v0.4.4')).class, `${n} sc`).toBe('flat');
   });

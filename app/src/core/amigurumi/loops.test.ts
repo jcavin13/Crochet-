@@ -184,7 +184,11 @@ describe('loops: the nominal height of one-loop rounds', () => {
     // straight wall rises 1.2 h. (This replaced "rounds 8–12 rise 10 % more than without the setting":
     // since the audit of 2026-12-08 the rounds are counted by their real heights, so with ×1.2 the
     // piece has fewer rounds and rounds 8–12 are no longer all on the wall.)
-    const wall = b.rounds.filter((x) => x.heightFactor === 1.2 && x.change === 0 && b.rounds[x.n - 2]?.change === 0);
+    // (Second audit, 2026-12-08: the fit's noise threshold was doubled to the true size of rounding
+    // noise, so a band right next to a change of count is now smoothed towards it a little more;
+    // "on the wall" therefore also asks that the round after keeps the count. Rnd 10, the last before
+    // the top's first decrease, rises 1.188 h instead of 1.2 h.)
+    const wall = b.rounds.filter((x) => x.heightFactor === 1.2 && x.change === 0 && b.rounds[x.n - 2]?.change === 0 && b.rounds[x.n]?.change === 0);
     expect(wall.length).toBeGreaterThan(1);
     for (const x of wall) expect(Math.abs(b.realised[x.n].z - b.realised[x.n - 1].z - 1.2 * b.h)).toBeLessThan(0.01 * b.h);
     expect(realiseAt(b, b.w, b.h)).toEqual(b.realised);

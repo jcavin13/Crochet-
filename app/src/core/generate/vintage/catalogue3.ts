@@ -358,6 +358,13 @@ function insertionLater(fixed: RoundParams, E: Entry[], step: number, block: (k:
         ops.push({ k: 'into', place: { to: 'sp', len: gl }, items: [st(P('sc'))] });
         pushEach(ops, P('sc'), b);
         ops.push({ k: 'into', place: { to: 'sp', len: gr }, items: [st(P('sc'))] });
+      } else if (want === b) {
+        // the two middle rounds of an even number of rounds (4): the block holds its width — an sc in
+        // each of its stitches, the loops either side passed (it shrank here and the next round found
+        // no block it expected: the layer stopped after 3 of 4, audit 2 §4.3)
+        ops.push({ k: 'skipSp', len: gl });
+        pushEach(ops, P('sc'), b);
+        ops.push({ k: 'skipSp', len: gr });
       } else {
         ops.push({ k: 'skipSp', len: gl });
         pushSkip(ops, 1);

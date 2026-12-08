@@ -105,7 +105,10 @@ function evaluate(spec: DoilySpec, params: ParamSet, add: RoundSpec[], base: Pla
   const worst = added.reduce((w, p) => (Math.abs(p.pred.e) > Math.abs(w) ? p.pred.e : w), 0);
   const diameterMm = 2 * lastR;
   const overTarget = !!opts.targetCm && diameterMm / 10 > opts.targetCm * 1.05;
-  const skipped = plan.warnings.some((w) => /skipped/.test(w));
+  // only a round this suggestion adds counts: a round skipped earlier in the doily is skipped with or
+  // without it (it marked every suggestion as not flat, audit 2 §4.3). The planner's warnings name
+  // the round they skip by its place in spec.rounds ("Round 4: … — skipped.").
+  const skipped = plan.warnings.some((w) => /skipped/.test(w) && Number(/^Round (\d+)/.exec(w)?.[1] ?? Infinity) > spec.rounds.length);
   return {
     plan, added, flat: allOk && added.length > 0 && !skipped, e: worst, growthMm: 2 * (lastR - prevR), diameterMm, overTarget,
     preview: previewOf(plan, first < 0 ? plan.planned.length : first),

@@ -114,6 +114,8 @@ class Printer {
     if (L.color) label += L.color.form === 'in' ? ` in ${L.color.key}` : ` (${L.color.key})`;
     let s = `${label}: ${this.items(r.items)}.`;
     if (r.count) s += ` ${this.count(r.count)}`;
+    // "Rnds 2-3: …" then "Fasten off." on its own line: after the range's last round only
+    if (r.fastenAfter) s += '\nFasten off.';
     return s;
   }
 
@@ -243,10 +245,10 @@ class Printer {
     // "each st of Row 1 across": the extent after the round
     const p = t.place;
     if (r && p.kind === 'each' && p.extent) {
-      return `${t.prep} ${t.loop ? `${t.loop} of ` : ''}${t.other ? 'other side of ' : ''}${ch}${this.place({ ...p, extent: undefined })}${of}${ref} ${extentText(p.extent)}`;
+      return `${t.prep} ${t.loop ? `${t.loop} of ` : ''}${t.post ? 'post of ' : ''}${t.other ? 'other side of ' : ''}${ch}${this.place({ ...p, extent: undefined })}${of}${ref} ${extentText(p.extent)}`;
     }
     const side = t.other ? 'other side of ' : '';
-    return `${t.prep} ${t.loop ? `${t.loop} of ` : ''}${side}${ch}${this.place(t.place)}${of}${ref}`;
+    return `${t.prep} ${t.loop ? `${t.loop} of ` : ''}${t.post ? 'post of ' : ''}${side}${ch}${this.place(t.place)}${of}${ref}`;
   }
 
   place(p: Place): string {
@@ -339,6 +341,8 @@ class Printer {
         return p.text === '' ? `${p.n}` : `${p.n} sts`;
       case 'type':
         if (u.type === 'picot' && u.chains !== undefined) return `${p.n} ch-${u.chains} picot`;
+        if (u.tog !== undefined) return `${p.n} ${this.n(u.type)}${u.tog}tog`;
+        if (u.post !== undefined) return `${p.n} ${u.post}${this.n(u.type)}`;
         return `${p.n} ${u.type === 'popcorn' ? 'pc' : this.n(u.type)}`;
       case 'cl':
         return `${p.n} cl`;

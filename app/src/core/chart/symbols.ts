@@ -149,7 +149,7 @@ export function glyph(n: ChartNode, o: SymbolOptions = {}): Glyph {
   if (n.symbol.seam) return seamGlyph(n, o, K);
   if (n.symbol.tag === 'knot') return knotGlyph(n, K);
   if (n.symbol.tag === 'drop' && n.kind === 'slst') return dropGlyph(n, K);
-  if (n.symbol.tag === 'roll' && n.kind === 'stitch') return rollGlyph(n, K);
+  if (n.symbol.tag === 'roll' && n.kind === 'stitch') return rollGlyph(n, K, o.feet);
   switch (n.kind) {
     case 'chain':
     case 'tch':
@@ -227,9 +227,10 @@ function dropGlyph(n: ChartNode, K: number): Glyph {
  * Roll (bullion) stitch (notation.md 3.15): the hdc's stem and bar with the wraps coiled round it —
  * a long oval round the stem, one crossing line per wrap (up to 12), longer the more wraps.
  */
-function rollGlyph(n: ChartNode, K: number): Glyph {
+function rollGlyph(n: ChartNode, K: number, feet?: SymbolOptions['feet']): Glyph {
   const T: Pt = { x: n.x, y: n.y };
-  const legs = n.legs.length ? n.legs : [add(T, { x: Math.cos(n.rot), y: Math.sin(n.rot) }, -1)];
+  // (standing on a single crochet: from the top of its cross, like any stem)
+  const legs = n.legs.length ? n.legs.map((p) => feet?.(p) ?? p) : [add(T, { x: Math.cos(n.rot), y: Math.sin(n.rot) }, -1)];
   const m = legs.reduce((a, p) => ({ x: a.x + p.x / legs.length, y: a.y + p.y / legs.length }), { x: 0, y: 0 });
   const d = norm(sub(T, m)), q = perpOf(d);
   const A = add(m, d, SYM.gap);
@@ -375,7 +376,9 @@ function stitchGlyph(n: ChartNode, o: SymbolOptions, K = 1): Glyph {
     const cross = base === 'sc';
     if (m === 1) {
       stroke += line(A, T);
-      stroke += hatches(k, (t) => ({ p: add(A, sub(T, A), t), d: dir }), L, K);
+      // (along the stem as drawn — from the cross of an sc it stands on, `feet` — not the sc's top)
+      const dA = norm(sub(T, A));
+      stroke += hatches(k, (t) => ({ p: add(A, sub(T, A), t), d: dA }), Math.max(0.2, len(sub(T, A))), K);
     } else if (collapsed || sp.cluster) {
       // legs from one place fan out and rejoin at the top
       const spread = 0.17 + 0.02 * m;
@@ -478,8 +481,10 @@ export function scFeet(nodes: readonly ChartNode[], o: SymbolOptions = {}): (p: 
     const dir = norm(sub(T, mean));
     const L = Math.max(0.2, len(sub(T, add(mean, dir, SYM.gap))));
     const { C, a } = scCross(T, dir, L, K);
-    // (the upright cross reaches at least a·√½ along the stem from its centre)
-    m.set(key(T), add(C, dir, a * 0.7071));
+    // (the cross stands upright on the page: the farthest its arms reach along the stem — a ×'s
+    // ends at (±a/√2, ±a/√2), a +'s at (±a, 0) and (0, ±a))
+    const reach = (o.sc ?? 'x') === 'plus' ? a * Math.max(Math.abs(dir.x), Math.abs(dir.y)) : a * Math.SQRT1_2 * (Math.abs(dir.x) + Math.abs(dir.y));
+    m.set(key(T), add(C, dir, reach));
   }
   return (p) => (m.size ? m.get(key(p)) : undefined);
 }

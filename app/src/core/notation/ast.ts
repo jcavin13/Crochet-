@@ -156,6 +156,8 @@ export interface Target {
   /** `through`: only after `drop loop` (notation.md 3.15) */
   prep: 'in' | 'into' | 'around' | 'on' | 'over' | 'to' | 'between' | 'through';
   loop?: LoopModAst;
+  /** `around post of next dc`: written with "post of" (only a post stitch, fpdc / bpdc, may; 3.1) */
+  post?: true;
   place: Place;
   /** explicit joins (spec/project.md 3): the place lies on another piece's side */
   of?: PlaceOf;
@@ -351,7 +353,11 @@ export interface CountPart {
 
 export type CountUnit =
   | { kind: 'st' }
-  | { kind: 'type'; type: BaseType | 'rsc' | 'slst' | 'puff' | 'popcorn' | 'picot' | 'ch'; /** `6 ch-5 picots` (notation.md 3.13) */ chains?: number }
+  | {
+    kind: 'type'; type: BaseType | 'rsc' | 'slst' | 'puff' | 'popcorn' | 'picot' | 'ch'; /** `6 ch-5 picots` (notation.md 3.13) */ chains?: number;
+    /** `3 sc2tog`: decreases of that many legs (3.8) */ tog?: number;
+    /** `6 fpdc`: post stitches (3.8) */ post?: 'fp' | 'bp';
+  }
   | { kind: 'cl' }
   | { kind: 'spaces'; chains?: number }
   | { kind: 'group'; group: 'shell' | 'v' }

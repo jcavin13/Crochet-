@@ -13,6 +13,7 @@
  */
 import { paramSetById, paramsFile, type ParamSet } from '../../params';
 import { halveEntries, plansMade, type Plan } from '../generate';
+import { MOTIFS } from '../motifs';
 import { HOPELESS, RESCUE_PLANS, SAMPLE_PLANS, prng } from '../random';
 import type { RoundParams, ShapeTarget } from '../types';
 import { MANDALA_PALETTES, paletteOf, recolourPlan } from './colors';
@@ -65,8 +66,13 @@ const L = (motif: MandalaRound['motif'], prefer?: RoundParams, params?: RoundPar
 const LEAVES_SPACES = new Set(['moss', 'popcorns', 'granny', 'vstitch', 'clusters', 'puffs', 'shells', 'mesh', 'spokes']);
 /** Heavy textures: never two in a row. */
 export const HEAVY = new Set(['crunch', 'moss', 'popcorns', 'accent', 'granny', 'vstitch', 'clusters', 'puffs', 'relief', 'scallops', 'shells']);
-/** Edging rounds. */
-export const EDGES = new Set(['picot', 'fans', 'rim']);
+/**
+ * Edging rounds: the version 1 edgings, and every motif whose texture is an edge (the edgings of
+ * versions 2 – 4: picot loops, graduated points, flames…). Read only by "make it bigger / smaller"
+ * (edgeStart); with the version 1 list alone those appended rounds after a later version's edging
+ * and took the edging off (audit 2 §4.3).
+ */
+export const EDGES = new Set<string>(['picot', 'fans', 'rim', ...Object.values(MOTIFS).filter((m) => m.texture === 'edge').map((m) => m.id)]);
 
 const plain = (r: R): MandalaRound => (r() < 0.3 ? L('ridge', { st: choose(r, ['sc', 'hdc'] as const) }) : L('solid', { st: choose(r, ['sc', 'hdc', 'hdc', 'dc', 'dc'] as const) }));
 
@@ -360,7 +366,9 @@ function sampleV3(r: R, seed: number, c: MandalaConstraints, params: ParamSet, e
 /** Index of the first edging layer (the trailing run of edging rounds), or rounds.length. */
 export function edgeStart(rounds: MandalaRound[]): number {
   let k = rounds.length;
-  while (k > 1 && (EDGES.has(rounds[k - 1].motif) || (k === rounds.length && rounds[k - 1].motif === 'scallops' && rounds[k - 1].params?.form === 'pointed'))) k--;
+  // a last round of scallops is the edging: pointed (version 1, drawn as a preference) or round (the
+  // zone grammars, versions 2 – 4)
+  while (k > 1 && (EDGES.has(rounds[k - 1].motif) || (k === rounds.length && rounds[k - 1].motif === 'scallops' && ['pointed', 'round'].includes(String(rounds[k - 1].params?.form ?? rounds[k - 1].prefer?.form))))) k--;
   return k;
 }
 

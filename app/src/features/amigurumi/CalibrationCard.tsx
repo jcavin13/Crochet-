@@ -31,6 +31,9 @@ export function StatusNote({ status, stitch, gauge }: { status: GaugeStatus; sti
 }
 const f2 = (x: number) => x.toFixed(2);
 
+/** Height of the body alone (the ±10 % band is the body's; result.dims includes any skirt). */
+const bodyHeight = (p: { z: number }[]) => (p.length ? Math.max(...p.map((q) => q.z)) - Math.min(...p.map((q) => q.z)) : 0);
+
 export function CalibrationCard({ inputs, onChange, gauge, nominal, stitch, result, band, gaugeKey, status }: {
   inputs: GaugeInputs;
   onChange: (patch: Partial<GaugeInputs>) => void;
@@ -136,7 +139,7 @@ export function CalibrationCard({ inputs, onChange, gauge, nominal, stitch, resu
               const deg = (x: number | null) => (x === null ? 'flat (ruffles)' : `${Math.round(x)}°`);
               return <li key={s.from}>Rnds {s.from}–{s.to}, {s.kind === 'cone' ? 'cone' : 'narrowing cone'} at {d > 0 ? '+' : '−'}{f1(Math.abs(d))} a round: <b>{deg(b.nominal)}</b> ({deg(b.highRatio)} to {deg(b.lowRatio)})</li>;
             })}
-            {band && result && <li>Height of the piece: <b>{f1(result.dims.heightMm / 10)} cm</b> ({f1(band.low / 10)} to {f1(band.high / 10)} cm)</li>}
+            {band && result && <li>Height of the body: <b>{f1(bodyHeight(result.realised) / 10)} cm</b> ({f1(band.low / 10)} to {f1(band.high / 10)} cm)</li>}
             {!cones.length && <li>No straight cone sections in this shape; domes flatten or sharpen the same way.</li>}
           </ul>
           <Toggle label="Show the ±10 % shapes in the drawing" checked={inputs.band} onChange={(v) => onChange({ band: v })} />

@@ -1430,7 +1430,9 @@ def spans_hold(sp: list, first: int, last: int) -> bool:
     """corners.ts `spansHold`: a chain space [first, last chain] inside the spans (strictly inside a single span)."""
     if len(sp) == 1:
         return first > sp[0][0] and last < sp[0][1]
-    return any(first >= a and last <= b for a, b in sp)
+    (s2, end), (start, s1) = sp
+    # strict at the group's members, inclusive at the seam (audit 2 §7)
+    return (first > s2 and last <= end) or (first >= start and last < s1)
 
 
 def span_ids(sp: list) -> list:

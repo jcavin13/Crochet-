@@ -706,6 +706,15 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
           cx += Math.cos(a); cy += Math.sin(a);
         }
         polyPhase = cx || cy ? Math.atan2(cy, cx) / n : start;
+        // a polygon sits on a side (a square's sides level, a hexagon flat at the bottom): turn the
+        // whole piece by starting round 1 elsewhere (everything after follows its anchors) — known
+        // here, at the first polygon round, so the layout starts again now rather than after
+        // laying out the whole piece once for nothing
+        if (opts.startAngle === undefined) {
+          const step = TAU / n;
+          const d = mod(-Math.PI / 2 + Math.PI / n - polyPhase + step / 2, step) - step / 2;
+          if (Math.abs(d) > 1e-9) return layoutChart(graph, params, { ...opts, startAngle: start + d });
+        }
       }
       const a0 = Math.max(0.05, prevTop * (1 - rcK));
       OF = offsetFrame({ kind: 'offset', core: regularCore(poly!.n, a0, polyPhase), a: a0 }, Math.max(0.05, prevTop * rcK));
@@ -1066,7 +1075,8 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     /** the next row is worked into the row ends (a crosswise edging's heading row) */
     const sideNext = (kk: number) => {
       const R = graph.rounds[kk + 1];
-      if (!R || R.kind !== 'row') return false;
+      // (an empty next row — "Row 3: fasten off." — has no nodes: first = last = -1)
+      if (!R || R.kind !== 'row' || R.first < 0) return false;
       let any = false;
       for (let q = R.first; q <= R.last; q++) for (const a of graph.nodes[q].into) { if ('part' in a && (a as any).part === 'side') any = true; }
       return any;
@@ -1618,7 +1628,8 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     // (the start is marked when the round is part of a spiral — the round before or after it unjoined
     // too; one worked alone after a joined round, ending where it began, closes on itself: no mark)
     const unjoined = (q: number) => { const Rq = graph.rounds[q]; return !!Rq && Rq.kind === 'round' && !Rq.joined; };
-    const continuous = circular && R.kind === 'round' && !R.joined && (k === 0 || unjoined(k - 1) || unjoined(k + 1));
+    // (an oval worked in a spiral round its foundation chain — a stadium — too: amigurumi ovals)
+    const continuous = (circular || isStad) && R.kind === 'round' && !R.joined && (k === 0 || unjoined(k - 1) || unjoined(k + 1));
     const nSym = circular ? symOrder.get(k) ?? 1 : 1;
     if (nSym > 1 && n >= nSym && n % nSym === 0) symmetrize(solveItems, sol, nSym);
     for (let i = 0; i < n; i++) for (const id of solveItems[i].ids) { S[id] = dir * sol[i]; course[id] = 1; }
@@ -3025,14 +3036,6 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
   if (firstRing) growPt(bounds, 0, 0, ringR[firstRing.id] + 0.3);
   if (!Number.isFinite(bounds.minX)) Object.assign(bounds, { minX: -1, minY: -1, maxX: 1, maxY: 1 });
 
-  if (poly && opts.startAngle === undefined && Number.isFinite(polyPhase)) {
-    // a polygon sits on a side (a square's sides level, a hexagon flat at the bottom): turn the
-    // whole piece by starting round 1 elsewhere (everything after follows its anchors)
-    const step = TAU / poly.n;
-    const want = -Math.PI / 2 + Math.PI / poly.n;
-    const d = mod(want - polyPhase + step / 2, step) - step / 2;
-    if (Math.abs(d) > 1e-9) return layoutChart(graph, params, { ...opts, startAngle: start + d });
-  }
   const shape: ChartLayout['shape'] = poly ? { kind: 'polygon', n: poly.n, from: poly.from }
     : stadium ? { kind: 'stadium', from: 1 }
     : borderStart > 0 && rect ? { kind: 'border', from: borderStart, rect: rect.core } : undefined;
@@ -3175,10 +3178,7 @@ function applyWave(L: ChartLayout, w: { x: number[]; z: number[] }) {
     m.y = Y(m.x, m.y); m.cy = Y(m.cx, m.cy);
     m.legs = m.legs.map((p) => ({ x: p.x, y: Y(p.x, p.y) }));
   }
-  for (const sp of L.spaces) {
-    // absolute path commands only (M, L, C, Q): every number pair is a point
-    sp.d = sp.d.replace(/(-?[\d.]+(?:e-?\d+)?)[ ,](-?[\d.]+(?:e-?\d+)?)/g, (_m, a: string, b: string) => `${a} ${r3n(Y(+a, +b))}`);
-  }
+  for (const sp of L.spaces) sp.d = mapPathPoints(sp.d, (x, y) => ({ x, y: r3n(Y(x, y)) }));
   const zMax = Math.max(...w.z), zMin = Math.min(...w.z);
   const grow = (b: Bounds) => { b.minY -= zMax; b.maxY -= zMin; };
   for (const r of L.rounds) {
@@ -3188,6 +3188,45 @@ function applyWave(L: ChartLayout, w: { x: number[]; z: number[] }) {
   }
   grow(L.bounds);
   L.wave = w;
+}
+
+/**
+ * Move every point of an SVG path by `map`, command by command: relative commands are made
+ * absolute first, H / V become L (a moved point need not keep its x or y), and an arc keeps its
+ * radii, rotation and flags — only its end point moves. (A pattern matching every pair of numbers
+ * took an arc's radii and flags for points, and missed exponents such as 1e+21.)
+ */
+export function mapPathPoints(d: string, map: (x: number, y: number) => Pt): string {
+  const tok = d.match(/[MmLlHhVvCcSsQqTtAaZz]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g) ?? [];
+  const ARGS: Record<string, number> = { M: 2, L: 2, H: 1, V: 1, C: 6, S: 4, Q: 4, T: 2, A: 7, Z: 0 };
+  const fmt = (v: number) => String(Math.round(v * 1000) / 1000);
+  const pt = (x: number, y: number) => { const p = map(x, y); return `${fmt(p.x)} ${fmt(p.y)}`; };
+  let out = '', i = 0, cmd = '', cx = 0, cy = 0, sx = 0, sy = 0;
+  while (i < tok.length) {
+    if (/^[A-Za-z]$/.test(tok[i])) cmd = tok[i++];
+    else if (!cmd) { i++; continue; }
+    const C = cmd.toUpperCase(), rel = cmd !== C;
+    if (C === 'Z') { out += 'Z'; cx = sx; cy = sy; continue; }
+    const n = ARGS[C];
+    if (n === undefined || i + n > tok.length) break;
+    const a = tok.slice(i, i + n).map(Number);
+    i += n;
+    const ox = rel ? cx : 0, oy = rel ? cy : 0;
+    if (C === 'H' || C === 'V') {
+      const x = C === 'H' ? a[0] + ox : cx, y = C === 'V' ? a[0] + oy : cy;
+      out += `L${pt(x, y)}`; cx = x; cy = y;
+    } else if (C === 'A') {
+      const x = a[5] + ox, y = a[6] + oy;
+      out += `A${fmt(a[0])} ${fmt(a[1])} ${fmt(a[2])} ${a[3] ? 1 : 0} ${a[4] ? 1 : 0} ${pt(x, y)}`; cx = x; cy = y;
+    } else {
+      const ps: string[] = [];
+      for (let j = 0; j < n; j += 2) ps.push(pt(a[j] + ox, a[j + 1] + oy));
+      out += `${C}${ps.join(' ')}`;
+      cx = a[n - 2] + ox; cy = a[n - 1] + oy;
+      if (C === 'M') { sx = cx; sy = cy; cmd = rel ? 'l' : 'L'; }
+    }
+  }
+  return out;
 }
 
 export function picotRadius(n: Node): number {

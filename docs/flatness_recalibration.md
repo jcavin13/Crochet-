@@ -440,9 +440,11 @@ they lie flat as worked. Transcription choices (what a stitch is worked into, wh
 starts) enter the counts too. The `flat after blocking` band (R6, up to +20 %) exists because of
 this; it also means the rule cannot be wrong about a printed round that is up to 20 % too full.
 
-**The v0.4.4 constants are bounds, not measurements.** `RING_OPEN_MAX` = 2.6 is just above the
-most crowded flat printed ring (2.57); it says where crowding is known to still lie flat, not where
-it stops. The one-sided judgment of points says nothing about a round of points that is too short.
+**The v0.4.4 constants are placeholders, not measurements.** `RING_OPEN_MAX` = 2.6 was set just
+above 2.57 (the white fringe wheel, 24 sc in a ch-8 ring, and three more), but it is not the most
+crowded flat printed ring: Orr 1915 star doily Rnd 1 (4.29) and Corticelli 1919 wedge wheel Rnd 1
+(4.11) carry more and read flat (second audit, corrected 2026-12-08). With the tops' 2π·h a ring
+round reads as a ruffle only at 4.5–8.3 ring lengths (spec/flatness.md v0.4.4 item 1, table). The one-sided judgment of points says nothing about a round of points that is too short.
 
 **What would test the rule.** Measurements on made objects, not more printed patterns:
 
@@ -451,8 +453,10 @@ it stops. The one-sided judgment of points says nothing about a round of points 
    ruffles). The rule predicts the verdict of each disc from the owner's measured gauge (task 1);
    six discs are six blind predictions of R1 and R6, the core of the circle rule. Repeated in
    thread (task 6) they test the thread parameters the vintage corpus is judged with.
-2. Crowded rings: 12, 18, 24, 30 and 36 sc (or tr) into one ch-8 ring, each a separate swatch,
-   reported as flat / ruffled — the one experiment that places `RING_OPEN_MAX`.
+2. Crowded rings (second audit §6.2 #2): 12, 18, 24, 32 and 40 sc and 12, 24 and 36 tr into
+   identical ch-6 rings, in worsted and thread #10, each reported as flat unblocked / flat after
+   blocking / ruffled — the experiment that replaces `RING_OPEN_MAX` (rule's prediction in
+   spec/flatness.md v0.4.4 item 1).
 3. A granny square and a solid sc hexagon worked one stitch per corner over and under the pattern
    (the polygon rule's ±1-per-corner tolerance), reported unblocked and blocked — the polygon rule
    now rests on two printed pieces.

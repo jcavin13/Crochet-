@@ -12,7 +12,7 @@ import type { Bounds, ChartLayout } from './types';
 export function sideRowsOf(graph: Graph): number[] {
   const out: number[] = [];
   graph.rounds.forEach((R, k) => {
-    if (R.kind !== 'row' || k === 0) return;
+    if (R.kind !== 'row' || k === 0 || R.first < 0) return;
     let n = 0;
     for (let id = R.first; id <= R.last; id++) {
       const nd = graph.nodes[id];

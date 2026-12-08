@@ -573,6 +573,16 @@ class RoundParser {
       const w = ts[0].low;
       const b = baseFromWord(w, this.terms) ?? (w.endsWith('s') ? baseFromWord(w.slice(0, -1), this.terms) : undefined);
       if (b) return { kind: 'type', type: b };
+      // `3 sc2tog`, `2 dc3togs`: decreases; `6 fpdc`, `6 bpdcs`: post stitches (3.8)
+      if ((m = /^([a-z]+?)(\d+)togs?$/.exec(w))) {
+        const d = baseFromWord(m[1], this.terms);
+        const n = parseInt(m[2], 10);
+        if (d && d !== 'slst' && n >= 2) return { kind: 'type', type: d, tog: n };
+      }
+      if ((m = /^(fp|bp)([a-z]+?)s?$/.exec(w))) {
+        const d = baseFromWord(m[2], this.terms);
+        if (d && d !== 'slst') return { kind: 'type', type: d, post: m[1] as 'fp' | 'bp' };
+      }
     }
     return { kind: 'unknown' };
   }
@@ -701,13 +711,14 @@ class RoundParser {
           }
           break;
         case 'fo':
-          this.i++;
-          return { kind: 'fasten', span: this.tokSpan(t) };
         case 'fasten':
         case 'finish':
-          if (this.isWord(n1, 'off')) {
+          if (t.low === 'fo' || this.isWord(n1, 'off')) {
             const start = this.i;
-            this.i += 2;
+            this.i += t.low === 'fo' ? 1 : 2;
+            // "fasten off and weave in (yarn) ends" anywhere (articles are dropped by the lexer)
+            const k = this.isWord(this.peek(3), 'yarn') ? 1 : 0;
+            if (this.isWord(this.peek(), 'and') && this.isWord(this.peek(1), 'weave') && this.isWord(this.peek(2), 'in') && this.isWord(this.peek(3 + k), 'ends')) this.i += 4 + k;
             return { kind: 'fasten', span: this.spanFrom(start) };
           }
           break;
@@ -1072,7 +1083,12 @@ class RoundParser {
     // "sk other side of next ch of Rnd 4" (notation.md 3.13)
     const other = this.tryOtherSide();
     if (this.isWord(this.peek(), 'next')) { this.i++; sawSomething = true; }
-    if (this.isInt(this.peek())) { n = this.peek()!.value!; this.i++; sawSomething = true; }
+    if (this.isInt(this.peek())) {
+      n = this.peek()!.value!;
+      if (n === 0) this.fail('a number of at least 1 after "sk" ("sk 0" skips nothing: leave it out)');
+      this.i++;
+      sawSomething = true;
+    }
     const u = this.tryUnit();
     if (u) { unit = u; sawSomething = true; }
     if (!sawSomething) this.fail('what to skip, as in "sk 2" or "sk next ch-3 sp"');
@@ -1277,12 +1293,12 @@ class RoundParser {
     if (w === 'pc' || w === 'popcorn' || w === 'pop') return { spec: { kind: 'popcorn', legs: 5, base: 'dc', explicit: false }, end: at + 1, name: t.text };
     if (w === 'picot' || w === 'p') return { spec: { kind: 'picot', chains: 3 }, end: at + 1, name: t.text };
     // knot stitch / Solomon's knot (notation.md 3.15)
-    if (w === 'knot') {
+    if (w === 'knot' || w === 'knots') {
       if (this.isWord(t1, 'st', 'sts')) return { spec: { kind: 'knot' }, end: at + 2, name: text(at + 2) };
       if (this.isWord(t1, 'stitch', 'stitches')) return { spec: { kind: 'knot', alias: 'knot stitch' }, end: at + 2, name: text(at + 2) };
       return { spec: { kind: 'knot', alias: 'knot' }, end: at + 1, name: t.text };
     }
-    if ((w === "solomon's" || w === 'solomon' || w === 'solomons') && this.isWord(t1, 'knot')) return { spec: { kind: 'knot', alias: "solomon's knot" }, end: at + 2, name: text(at + 2) };
+    if ((w === "solomon's" || w === 'solomon' || w === 'solomons') && this.isWord(t1, 'knot', 'knots')) return { spec: { kind: 'knot', alias: "solomon's knot" }, end: at + 2, name: text(at + 2) };
     // roll / bullion stitch (notation.md 3.15): roll st, bullion st
     if ((w === 'roll' || w === 'bullion') && this.isWord(t1, 'st', 'sts', 'stitch', 'stitches')) {
       const spec: StitchSpec = w === 'bullion' ? { kind: 'roll', alias: 'bullion' } : { kind: 'roll' };
@@ -1350,6 +1366,14 @@ class RoundParser {
     let spec = nm!.spec;
     if (!loop) loop = this.tryLoopMod();
     // `knot st (10 mm)`: the drawn-out loop; `roll st (15 wraps)` (notation.md 3.15)
+    // `knot st (10.5 mm)`: a length with a decimal point (the "." is not a separator here)
+    if (spec.kind === 'knot' && this.isPunct(this.peek(), '(') && this.isInt(this.peek(1)) && this.isPunct(this.peek(2), '.') && this.isInt(this.peek(3)) &&
+      this.isWord(this.peek(4), 'mm') && this.isPunct(this.peek(5), ')') && this.peek(3)!.col === this.peek(2)!.col + 1 && this.peek(2)!.col === this.peek(1)!.col + this.peek(1)!.text.length) {
+      const v = parseFloat(`${this.peek(1)!.text}.${this.peek(3)!.text}`);
+      if (v < 1) this.fail('a loop length of at least 1 mm');
+      spec = { ...spec, length: v };
+      this.i += 6;
+    }
     if ((spec.kind === 'knot' || (spec.kind === 'roll' && spec.wraps === undefined)) && this.isPunct(this.peek(), '(') && this.isInt(this.peek(1)) && this.isPunct(this.peek(3), ')')) {
       const v = this.peek(1)!.value!;
       if (spec.kind === 'knot' && this.isWord(this.peek(2), 'mm')) {
@@ -1367,8 +1391,11 @@ class RoundParser {
     if (count === undefined) {
       const t = this.peek();
       if (this.isInt(t) && !this.isPunct(this.peek(1), '-') && !this.isWord(this.peek(1), 'times', 'time', 'more')) {
-        if (spec.kind === 'picot') spec = { kind: 'picot', chains: t!.value! };
-        else count = t!.value!;
+        if (spec.kind === 'picot') {
+          // "ch-4 picot 5": two lengths for one picot
+          if (/^ch\b|^ch-/i.test(nm!.name)) this.fail(`one length for the picot — "${nm!.name}" already says ${spec.chains} chains; write "${nm!.name}" or "picot ${t!.value!}"`);
+          spec = { kind: 'picot', chains: t!.value! };
+        } else count = t!.value!;
         this.i++;
       } else if (this.isWord(t, 'x') && this.isInt(this.peek(1))) {
         count = this.peek(1)!.value!;
@@ -1441,7 +1468,8 @@ class RoundParser {
     if (this.isWord(a, 'leg') && this.isWord(b, ...PREPS)) return true;
     // `(between same st and next st, between next 2 sts, …)`: legs in the gaps between stitches (3.13)
     if (this.isWord(a, 'between') && this.isWord(b, 'same', 'next') || this.isWord(a, 'between') && b?.kind === 'ordinal') return true;
-    return this.isWord(a, 'in', 'into') && !!b && !this.isPunct(b, ')');
+    // (`around` / `on` / `over` too: the printer writes `dc2tog (around next st, around next st)`)
+    return this.isWord(a, 'in', 'into', 'around', 'on', 'over') && !!b && !this.isPunct(b, ')');
   }
 
   /**
@@ -1515,21 +1543,26 @@ class RoundParser {
     if (prep === 'between') return this.parseBetween(start);
     let loop = this.tryLoopMod();
     if (loop && this.isWord(this.peek(), 'of')) this.i++;
+    let post = false;
     if (this.isWord(this.peek(), 'post')) {
       this.i++;
+      post = true;
       if (this.isWord(this.peek(), 'of')) this.i++;
     }
     // "sc in other side of next 10 ch of Rnd 4" (notation.md 3.13)
     const other = this.tryOtherSide();
     let place: Place;
     this.chainOf = undefined;
-    if (loop && !other && (!this.peek() || this.isSep(this.peek()))) {
+    // (the item ends: a separator, a closing bracket or star, "rep from", or "x6")
+    const ends = (t: Token | undefined) => !t || this.isSep(t) || this.isPunct(t, ')', ']', '*') || this.isRepFrom() || (this.isWord(t, 'x') && this.isInt(this.peek(1)));
+    if (loop && !other && ends(this.peek())) {
       place = { kind: 'next', unit: { kind: 'st' } }; // "sc in blo" == "sc in blo of next st"
     } else {
       place = this.parsePlace(forJoin);
     }
     const target: Target = { prep, place, span: this.spanFrom(start) };
     if (loop) target.loop = loop;
+    if (post) target.post = true;
     if (this.chainOf !== undefined) target.chain = this.chainOf;
     this.chainOf = undefined;
     if (other) {
@@ -1787,6 +1820,14 @@ class RoundParser {
       if (this.isWord(this.peek(), 'ch') && this.isWord(this.peek(1), 'from') && this.isWord(this.peek(2), 'hook')) {
         this.i += 3;
         return { kind: 'fromHook', ordinal: 1 };
+      }
+      // "first ch of next ch-5 sp" = "1st ch of next ch-5 sp" (notation.md 3.13)
+      if (this.isWord(this.peek(), 'ch', 'chain') && this.isWord(this.peek(1), 'of')) {
+        const save0 = this.i;
+        this.i++;
+        const p = this.tryChainOf(1);
+        if (p) return p;
+        this.i = save0;
       }
       const u = this.tryUnit();
       if (!u) this.fail('"st" (or a stitch name) after "first"');

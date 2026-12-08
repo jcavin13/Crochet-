@@ -61,7 +61,12 @@ export function tokenize(text: string, line: number, col: number, opts: { keepAr
       let j = i;
       while (j < text.length && isWordChar(text[j])) j++;
       const w = text.slice(i, j);
-      pushWord(out, w, i, mk, !!opts.keepArticles);
+      // an article never ends a phrase: "a" / "A" right before a separator, a closer or the end of
+      // the text is a word — a colour key ("change to a.") or a piece ("along side 1 of A,")
+      let k = j;
+      while (k < text.length && (text[k] === ' ' || text[k] === '\t')) k++;
+      const atEnd = k >= text.length || ',;.)]*'.includes(text[k]);
+      pushWord(out, w, i, mk, !!opts.keepArticles || (atEnd && /^a$/i.test(w) && out.length > 0 && out[out.length - 1].kind === 'word'));
       i = j;
       continue;
     }
