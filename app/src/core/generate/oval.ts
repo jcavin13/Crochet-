@@ -13,6 +13,7 @@
  */
 import { compilePattern, generatedNotation2 } from '../notation';
 import { analyzeFlatness } from '../flatness';
+import { analyzeSymmetry } from '../symmetry';
 import { stitchParam, type ParamSet } from '../params';
 import { yarnOf } from './generate';
 import type { GenerateResult, GeneratedRound, MotifId } from './types';
@@ -263,8 +264,17 @@ export function generateOval(d: OvalDesign, params: ParamSet): GenerateResult {
   });
   // the last round fastens off
   const conv = generatedNotation2(rawText(lines).replace(/(\n[^\n]*)\. (\([^\n]*\))\n$/, '$1. Fasten off. $2\n'));
-  const text = conv.text;
-  const compiled = compilePattern(text);
+  let text = conv.text;
+  let compiled = compilePattern(text);
+  // the symmetry declared is the symmetry the stitches have (engine 6's rule): the two ends are worked
+  // from a round start that walks, so an oval is often only near-D2; declare what the check finds
+  if (compiled.pattern) {
+    const got = analyzeSymmetry(compiled.pattern.graph, { intended: 'D2' }).group;
+    if (got !== 'D2') {
+      text = text.replace(/^symmetry: D2\n/m, /^[CD]\d+$/.test(got) && got !== 'C1' ? `symmetry: ${got}\n` : '');
+      compiled = compilePattern(text);
+    }
+  }
   const diagnostics = compiled.diagnostics.filter((x) => x.severity !== 'info').map((x) => ({ severity: x.severity, code: x.code, message: x.message }));
   const pattern = compiled.pattern;
   const flatness = pattern ? analyzeFlatness(pattern.graph, params) : undefined;

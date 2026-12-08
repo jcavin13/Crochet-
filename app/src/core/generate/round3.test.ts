@@ -131,6 +131,9 @@ describe('the oval start (G9, round catalogue #10)', () => {
       expect(detectStadium(r.pattern!.graph)).toBe(true);
       expect(r.flatness!.rounds.slice(1).every((x) => x.class === 'flat')).toBe(true);
       expect(generateOval({ oval: p.oval, title: p.title }, T).text).toBe(r.text);
+      // no symmetry is declared that the stitches do not have
+      const declared = declaredSymmetry(r.pattern!.meta);
+      if (declared) expect(analyzeSymmetry(r.pattern!.graph, { intended: declared }).group).toBe(declared);
     }, 120_000);
   }
 });
