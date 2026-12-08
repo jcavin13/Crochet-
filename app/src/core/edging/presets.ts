@@ -5,7 +5,13 @@
  */
 import type { EdgingSpec } from './types';
 
-export interface EdgingPreset { id: string; label: string; blurb: string; spec: EdgingSpec }
+export interface EdgingPreset {
+  id: string; label: string; blurb: string; spec: EdgingSpec;
+  /** an id kept so saved designs and links still open it unchanged, not shown in the gallery */
+  hidden?: true;
+  /** the preset shown in its place */
+  replacedBy?: string;
+}
 
 const reps = (n: number) => ({ mode: 'repeats' as const, repeats: n });
 
@@ -141,5 +147,35 @@ const PRESETS: EdgingPreset[] = [
   },
 ];
 
-/** The presets, each titled with its name. */
-export const EDGING_PRESETS: EdgingPreset[] = PRESETS.map((p) => ({ ...p, spec: { ...p.spec, title: p.label } }));
+const titled = (p: EdgingPreset): EdgingPreset => ({ ...p, spec: { ...p.spec, title: p.label } });
+const byId = (id: string) => PRESETS.find((p) => p.id === id)!;
+
+/**
+ * Round 5 (generator 2): the mitred frames turn their corners from Row 1 and size the increases from
+ * the foundation; the crosswise frame has a 7-stitch band, whose corners turn a right angle (a pair of
+ * short rows over 6, a point, a pair over 4: 91°) — the 5-stitch band turns only 73° and the frame did
+ * not close. Each is shown in the gallery under its old label; the old ids stay loadable, unchanged.
+ */
+const ROUND5: EdgingPreset[] = [
+  ...['frame-scallop', 'frame-fan-arches', 'frame-filet', 'frame-crab'].map((id) => {
+    const p = byId(id);
+    return { ...p, id: `${id}-2`, spec: { ...p.spec, gen: 2 } };
+  }),
+  {
+    id: 'crosswise-frame-2', label: 'Crosswise points frame', blurb: 'Soft graduated points worked across round a small cloth on a 7-stitch band; each corner turned with two pairs of short rows that open the band like a fan, a point between them.',
+    spec: { v: 1, kind: 'edging', heading: 'sc', body: [], crosswise: { band: 'solid', size: 7, fan: 7, loop: 5, shape: 'graduated' }, length: { mode: 'frame', widthCm: 12, heightCm: 9 }, gen: 2 },
+  },
+];
+const REPLACES = new Map(ROUND5.map((p) => [p.id.replace(/-2$/, ''), p.id]));
+
+/** The presets as first published, each titled with its name: frozen (their texts are pinned). */
+export const EDGING_PRESETS: EdgingPreset[] = PRESETS.map(titled);
+/** Every preset id that opens: the frozen ones (those replaced marked hidden) and round 5's. */
+export const ALL_EDGING_PRESETS: EdgingPreset[] = [
+  ...EDGING_PRESETS.map((p) => (REPLACES.has(p.id) ? { ...p, hidden: true as const, replacedBy: REPLACES.get(p.id)! } : p)),
+  ...ROUND5.map(titled),
+];
+/** The gallery: the presets in their order, each replaced one shown by its corrected preset. */
+export const EDGING_PRESET_GALLERY: EdgingPreset[] = EDGING_PRESETS.map((p) => (REPLACES.has(p.id) ? ALL_EDGING_PRESETS.find((q) => q.id === REPLACES.get(p.id))! : p));
+/** A preset by id, hidden ones included (saved designs and links). */
+export const edgingPresetById = (id: string): EdgingPreset | undefined => ALL_EDGING_PRESETS.find((p) => p.id === id);

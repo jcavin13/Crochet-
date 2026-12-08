@@ -272,8 +272,12 @@ class Outline:
     lam: np.ndarray = None
 
 
-def build_outline(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Outline | None:
-    out = _build_layout(g, w_eff, w, h, chain_nominal, tol)
+def build_outline(g: Graph, w_eff, w, h, chain_nominal: float, tol: float, opts: dict | None = None) -> Outline | None:
+    """`opts` (TypeScript `OutlineOptions`, round 11): `even_sides` (a mitred strip laid side by side
+    from mitre to mitre), `wedges` (crosswise short-row wedges turn the strip), `round_fans` (a row
+    worked round a side fan in a chain loop goes round it). The app passes all three for every network
+    but the version-1 one; the lab (no version 1) passes all three from `network.build_network`."""
+    out = _build_layout(g, w_eff, w, h, chain_nominal, tol, opts or {})
     if out is not None:
         _tch_columns(g, out, w, h)
     return out
@@ -361,7 +365,8 @@ def _tch_columns(g: Graph, out: Outline, w, h, yarn=None) -> None:
         i = j + 1
 
 
-def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Outline | None:
+def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float, opts: dict | None = None) -> Outline | None:
+    opts = opts or {}
     n, nR = g.n, len(g.rounds)
     out = empty_outline(n, nR)
     chsp = {}
@@ -747,6 +752,11 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
                     setq(i, out.qx[j] + f * (s[i] - s[j]), y0 + hb)
             return top
 
+        # (round 11, `round_fans`) fans the next row goes round (their first stitch), and each such
+        # fan stitch's base point (the loop's centre, shifted with the fan)
+        rounded: set[int] = set()
+        fan_base: dict[int, tuple[float, float]] = {}
+
         def edge_fans(ids, s, f, y0, only_free=False):
             """N8d (TypeScript edgeFans): in the last row of a piece with nothing after it, a fan of
             EDGE_FAN or more stitches in one stitch stands round it as a rounded scallop. N8e (round
@@ -769,14 +779,24 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
                     runs.append((a, [i]))
                 prev_st = i
 
-            def free(rids):
+            def free(rn):
+                a0, rids = rn
                 in_run = set(rids)
+                # (round 11, `round_fans`) or worked round only by the next row, a stitch in each (a
+                # crosswise two-row fan), when the fan is in a chain loop: that row goes round it too
+                r_next = g.nodes[rids[0]]["round"] + 1
+                in_loop = a0 >= n
                 for j in range(rids[-1] + 1, n):
                     for a_ in g.nodes[j]["into"]:
-                        if "node" in a_ and a_["node"] in in_run and a_.get("part") != "side":
-                            return False
+                        if "node" not in a_ or a_["node"] not in in_run or a_.get("part") == "side":
+                            continue
+                        if (opts.get("round_fans") and in_loop and g.nodes[j]["round"] == r_next and r_next < nR
+                                and g.rounds[r_next]["kind"] == "row" and _counts(g, j) and len(g.nodes[j]["into"]) == 1):
+                            rounded.add(rids[0])
+                            continue
+                        return False
                 return True
-            fans = [rn for rn in runs if rn[0] >= 0 and len(rn[1]) >= EDGE_FAN and (not only_free or free(rn[1]))]
+            fans = [rn for rn in runs if rn[0] >= 0 and len(rn[1]) >= EDGE_FAN and (not only_free or free(rn))]
             if not fans:
                 return -math.inf
             top = -math.inf
@@ -817,6 +837,10 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
                     ty = out.qy[nb] - out.qy[e]
                     for i in rids:
                         setq(i, out.qx[i] + tx, out.qy[i] + ty)
+                    if rids[0] in rounded:
+                        byr = base_of(a)[1]
+                        for i in rids:
+                            fan_base[i] = (bxr + tx, byr + ty)
                 for a, rids in fans:
                     for k in range(len(rids) - 1):
                         p, q = rids[k], rids[k + 1]
@@ -847,10 +871,68 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
                     setq(i, out.qx[j] + f * (s[i] - s[j]), y)
             return top
 
+        def round_fan_row(ids):
+            """Round 11 (`round_fans`, TypeScript roundFanRow): a row worked round a fan, a stitch in
+            each fan stitch: each stands its height out from its stitch, away from the fan's base; the
+            chains between them on that arc, midway; a node just before the first or after the last
+            midway between its neighbours."""
+            done = []
+            for i in ids:
+                an = g.nodes[i]["into"]
+                if not _counts(g, i) or len(an) != 1 or "node" not in an[0] or an[0].get("part"):
+                    continue
+                a = an[0]["node"]
+                b = fan_base.get(a)
+                if b is None or not out.has[a]:
+                    continue
+                vx, vy = out.qx[a] - b[0], out.qy[a] - b[1]
+                L = math.hypot(vx, vy)
+                if not L > 0:
+                    continue
+                setq(i, out.qx[a] + float(h[i]) * vx / L, out.qy[a] + float(h[i]) * vy / L)
+                out.region[i] = 1
+                done.append(i)
+            if not done:
+                return
+            bs = [fan_base[g.nodes[i]["into"][0]["node"]] for i in done]
+            bx, by = float(np.mean([p_[0] for p_ in bs])), float(np.mean([p_[1] for p_ in bs]))
+            lo, hi = done[0], done[-1]
+            dset = set(done)
+            for i in ids:
+                if i in dset or i < lo - 1 or i > hi + 1 or _counts(g, i):
+                    continue
+                p, q = -1, -1
+                for j in range(i - 1, -1, -1):
+                    if out.has[j] and (j in dset or g.nodes[j]["round"] == g.nodes[i]["round"]):
+                        p = j
+                        break
+                for j in range(i + 1, n):
+                    if out.has[j] and j in dset:
+                        q = j
+                        break
+                if p < 0 or q < 0:
+                    if p >= 0 or q >= 0:
+                        k_ = p if p >= 0 else q
+                        setq(i, out.qx[k_], out.qy[k_])
+                    continue
+                mx, my = 0.5 * (out.qx[p] + out.qx[q]), 0.5 * (out.qy[p] + out.qy[q])
+                R = 0.5 * (math.hypot(out.qx[p] - bx, out.qy[p] - by) + math.hypot(out.qx[q] - bx, out.qy[q] - by))
+                Lm = math.hypot(mx - bx, my - by)
+                if p in dset and Lm > 0:
+                    setq(i, bx + (mx - bx) * R / Lm, by + (my - by) * R / Lm)
+                else:
+                    setq(i, mx, my)
+                out.region[i] = 1
+
         held: list[int] = []
         stepped = False
+        # (round 11, `wedges`) short-row wedges turn the strip (TypeScript findWedges / turnWedges)
+        wedges = find_wedges(g, r1, last, row_ids) if opts.get("wedges") else []
+        y_start: dict[int, float] = {}
+        heading_rows: list[int] = []
         for r in range(r1, last + 1):
             ids = row_ids(r)
+            y_start[r] = ybase
             # (notation 3.15) a row worked only into row ends runs down one side of the rows before it
             side_st = [i for i in ids if _counts(g, i)]
             if r > r1 and side_st and all(g.nodes[i]["into"] and all("node" in a and a.get("part") == "side" and out.has[a["node"]]
@@ -877,6 +959,7 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
                     setq(i, edge + sg * 0.5 * float(h[j]), out.qy[j] + (1 if (i < j) == down else -1) * 0.5 * out.c[i])
                 out.round_kind[r] = "row"
                 course = set(ids)
+                heading_rows.append(r)
                 continue
             gaps = standing_gaps(ids, r) if r > r1 else gaps1
             s = {}
@@ -932,7 +1015,7 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
                     out.region[i] = 1
                 # (notation 3.15) once a short row has held stitches back, each stitch stands on its own
                 # stitch below; nodes on nothing at the height of the nearest that does
-                if stepped:
+                if stepped and not wedges:
                     y_of = {}
                     for i in ids:
                         if not out.c[i] > 0 or not _counts(g, i):
@@ -969,6 +1052,8 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
                         out.region[v] = 1
                         top = max(top, y)
                 ybase = max(ybase, top)
+            if fan_base:
+                round_fan_row(ids)
             mid_rings(ids, f)
             out.round_kind[r] = "row"
             was = course
@@ -985,7 +1070,9 @@ def _build_layout(g: Graph, w_eff, w, h, chain_nominal: float, tol: float) -> Ou
             course |= set(held)
         for i in span:
             out.region[i] = 1
-        _mitre_rows(g, out, r1, last, row_ids)
+        if wedges:
+            _turn_wedges(g, out, wedges, y_start, ybase, heading_rows, h, row_ids)
+        _mitre_rows(g, out, r1, last, row_ids, opts, h)
         xL, xR = math.inf, -math.inf
         for i in range(n):
             if out.has[i]:

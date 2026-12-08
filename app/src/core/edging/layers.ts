@@ -10,6 +10,7 @@
  * (docs/edging_designer.md); nothing is transcribed from them.
  */
 import type { EdgeKind, FiletMotif, Height, Item, LayerKind, LayerParams, Op, StitchWord } from './types';
+import { rollWidthSc } from './check';
 
 export interface LayerCtx {
   /** columns of the row below (N = period·blocks + 1) */
@@ -429,10 +430,10 @@ export const LAYERS: Record<LayerKind, LayerDef> = {
     period: (p) => p.every ?? 6,
     ops: ({ N, params, period }) => {
       const wraps = params.wraps ?? 10;
-      const n = Math.max(1, Math.round((1.25 * period - 1) / Math.max(1, wraps / 5)));
+      const n = Math.max(1, Math.round((1.25 * period - 1) / rollWidthSc(wraps)));
       return [...start('sc'), ...blocks(N, period, (b) => [work(b + period / 2, [{ st: 'roll', n, wraps }]), work(b + period, [st('sc')])])];
     },
-    explain: (p) => `skip, a cluster of roll stitches (${p.wraps ?? 10} wraps) in one stitch, skip, an sc: a roll lies about ${Math.max(1, (p.wraps ?? 10) / 5)} sc wide, so the cluster is about a quarter longer than the ${p.every ?? 6} stitches it covers and rounds into a fan.`,
+    explain: (p) => `skip, a cluster of roll stitches (${p.wraps ?? 10} wraps) in one stitch, skip, an sc: a roll lies about ${rollWidthSc(p.wraps ?? 10)} sc wide, so the cluster is about a quarter longer than the ${p.every ?? 6} stitches it covers and rounds into a fan.`,
     summary: (p) => `roll fans every ${p.every ?? 6}`,
     credit: 'Clark\'s / C&D 1915, Fig. 52 roll-stitch border (docs/round_catalogue.md #11)',
   },

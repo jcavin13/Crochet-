@@ -21,6 +21,10 @@ import { cornerStitch, frameHeading, frameRow, frameSegments, type Seg } from '.
 import { classify, DEPTH_MAX, measureRows } from './check';
 import type { EdgingResult, EdgingRow, EdgingSpec, Entry, HeadingKind, Layer, LayerKind, LayerParams, StitchWord } from './types';
 
+/** The generator version new designs are made with (EdgingSpec.gen; absent = 1, frozen). Version 2:
+ *  round 5's mitred and crosswise frames (frame.ts, crosswise.ts); every other design is the same. */
+export const GEN_LATEST = 2;
+
 export const HEADINGS: { id: HeadingKind; label: string; blurb: string }[] = [
   { id: 'sc', label: 'sc', blurb: 'A firm row of sc on the foundation chain: the edge you sew on.' },
   { id: 'dc', label: 'dc', blurb: 'A row of dc: taller, quick, still firm.' },

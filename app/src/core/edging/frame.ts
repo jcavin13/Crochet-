@@ -164,7 +164,6 @@ export function mergeRuns(text: string): string {
  * took Row 2's corner as 2a and the corner chain as a stitch: Row 2 came out about 9 % short of its
  * place round the corners, and the inner corner could not be sharp.)
  */
-export const MITRE_GEN = 2;
 
 /** A heading row worked round the frame's inner corners (generator 2). */
 export function frameHeading(h: 'sc' | 'dc' | 'mesh' | 'arches', straight: Entry[], width: number, sides: [number, number], a: number, terms: Terms): { text: string; out: Entry[]; segs: Seg[]; chains: number } {
