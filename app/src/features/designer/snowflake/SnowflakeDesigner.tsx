@@ -10,7 +10,8 @@ import {
 import { ChartView } from '@/features/chart/ChartView';
 import { SimView, type SimStatus } from '@/features/sim/SimView';
 import { SymmetryPanel } from '@/features/symmetry/SymmetryPanel';
-import { paramSetById, paramsFile } from '@/core/params';
+import { paramsFile } from '@/core/params';
+import { snowParams } from './params';
 import { PIN_OVERSTRETCH } from '@/core/sim';
 import {
   generateSnowflake, snowflakePins, randomSnowflake, snowflakeVariations, planSnowflake, blockedShape, normaliseSpec, armSentence, snowflakeTemplateSvg,
@@ -20,6 +21,10 @@ import {
 import { RoundGlyph } from '../Thumbs';
 import { Stat, copyText, useSaveOpen } from '../DoilyDesigner';
 import { DesignerHeader, QuickButton } from '../Header';
+import { FrozenNote, SeedNote } from '../contract';
+import { useFrozenText } from '@/app/frozen/frozen';
+import snowflakeTexts from '@/app/frozen/texts/snowflake';
+import type { GeneratorCall } from '@/app/frozen/key';
 import { TemplateCard } from '../TemplateCard';
 import { YarnPanel } from '@/features/yarn/YarnPanel';
 import { useDesignYarn } from '../yarn';
@@ -36,8 +41,7 @@ const VIEWS: View[] = ['preview', 'gallery', 'chart', '3d', 'template'];
 const cm = (mm: number) => `${(mm / 10).toFixed(1)} cm`;
 const pct = (x: number) => (Math.round(Math.abs(x) * 100) === 0 ? '±0 %' : `${x >= 0 ? '+' : '−'}${Math.round(Math.abs(x) * 100)} %`);
 
-const THREAD = 'thread-10_1.5mm';
-const paramsOf = (id: string) => paramSetById(id) ?? paramSetById(THREAD) ?? paramsFile.sets[0];
+const paramsOf = snowParams;
 
 function Chips<T extends string>({ value, options, onChange, label }: { value: T; options: { value: T; label: string; title?: string }[]; onChange: (v: T) => void; label: string }) {
   return (
@@ -98,7 +102,10 @@ export default function SnowflakeDesigner({ state, setState, kindSwitch }: { sta
   const res = made.value;
   const thread = useDesignYarn(res.pattern, params);
   const stale = deferred !== state;
-  const { actions } = useSaveOpen(res.text);
+  const call = useMemo<GeneratorCall>(() => ({ generator: 'snowflake', input: { spec: deferred.spec, params } }), [deferred.spec, params]);
+  // a preset opens from its frozen text (data/presets), anything else from the generator
+  const shown = useFrozenText(call, res.text, snowflakeTexts);
+  const { actions } = useSaveOpen(shown.text, { call, entry: shown.latest ? undefined : shown.entry });
   const constraints = { bold: state.bold, spiky: state.spiky, ornate: state.ornate, sizeCm: [Math.max(3, state.sizeCm - 1), state.sizeCm + 1] as [number, number], points: spec.points, version: 2 as const };
   const gallery = useGallery(state.gallerySeed, galleryCount, state.base, constraints, state.paramsId, view === 'gallery');
   const title = res.text.match(/^title: (.*)$/m)?.[1] ?? 'Snowflake';
@@ -107,7 +114,7 @@ export default function SnowflakeDesigner({ state, setState, kindSwitch }: { sta
     let s: SnowflakeSpec;
     try { s = randomSnowflake(seed, { ...constraints, params }); } catch (e) {
       console.error('[snowflake] surprise failed', e);
-      toast('That seed could not make a snowflake. Try again.', { tone: 'error' });
+      toast('That variation could not make a snowflake. Try again.', { tone: 'error' });
       return;
     }
     patch({ seed, spec: s });
@@ -227,6 +234,7 @@ export default function SnowflakeDesigner({ state, setState, kindSwitch }: { sta
           onStartOver={() => setState(initialSnow)}
         />
       )}
+      <FrozenNote chosen={shown} />
       <Card className="dz-card">
         <div className="dz-sym">
           <div>
@@ -297,10 +305,11 @@ export default function SnowflakeDesigner({ state, setState, kindSwitch }: { sta
         <Slider label="Plain ↔ ornate" min={0} max={1} step={0.05} value={state.ornate} format={(v) => (v < 0.34 ? 'plain' : v > 0.66 ? 'ornate' : 'balanced')} onChange={(v) => patch({ ornate: v })} />
         <Slider label="Size across the points" min={4} max={14} value={state.sizeCm} format={(v) => `about ${v} cm`} onChange={(v) => patch({ sizeCm: v })} />
         <div className="dz-seed">
-          <label className="dz-label" htmlFor="sf-seed">Seed</label>
+          <label className="dz-label" htmlFor="sf-seed">Variation</label>
           <Input id="sf-seed" inputMode="numeric" value={String(state.seed)} onChange={(e) => { const v = parseInt(e.target.value.replace(/\D/g, ''), 10); if (Number.isFinite(v)) surprise(v); }} />
           <Button variant="primary" icon="sparkle" onClick={() => surprise()}>Surprise me</Button>
         </div>
+        <SeedNote seed={state.seed} />
         <div className="dz-label">Presets</div>
         <div className="sf-chips">
           {[...SNOWFLAKE_PRESETS, ...SNOWFLAKE_BRANCH_PRESETS].map((p) => <button key={p.id} type="button" className="dz-toggle" title={p.blurb} onClick={() => patch({ spec: p.spec })}>{p.label}</button>)}
@@ -382,6 +391,7 @@ export default function SnowflakeDesigner({ state, setState, kindSwitch }: { sta
             <Button size="sm" icon="sparkle" onClick={() => patch({ base: spec, gallerySeed: state.gallerySeed + 1 })}>More like this one</Button>
             <Button size="sm" onClick={() => patch({ base: undefined, gallerySeed: state.gallerySeed + 1 })}>Fresh ideas</Button>
           </div>
+          <SeedNote seed={state.gallerySeed} what="Ideas set" />
           {!gallery ? <p className="small muted" role="status">Designing {galleryCount} snowflakes…</p> : (
             <ul className="sf-gallery">
               {gallery.map((g, i) => (
@@ -455,9 +465,9 @@ export default function SnowflakeDesigner({ state, setState, kindSwitch }: { sta
           <span className="dz-label">Written pattern</span>
           <span className="small muted">{res.diagnostics.length ? `${res.diagnostics.length} problems` : 'checked: no problems'}</span>
           <span className="spacer" />
-          <Button size="sm" icon="copy" onClick={() => copyText(res.text)}>Copy</Button>
+          <Button size="sm" icon="copy" onClick={() => copyText(shown.text)}>Copy</Button>
         </div>
-        <pre className="dz-code" tabIndex={0} aria-label="The written pattern">{res.text}</pre>
+        <pre className="dz-code" tabIndex={0} aria-label="The written pattern">{shown.text}</pre>
       </Card>
     </div>
   );

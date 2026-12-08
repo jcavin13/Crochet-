@@ -8,7 +8,8 @@ import { paramSetById, paramsFile, type ParamSet } from '@/core/params';
 import { moreLike, vintageSpec } from '@/core/mine/vintage';
 import type { Catalogue } from '@/core/mine/catalogue';
 import { vintagePriors } from '@/core/generate/vintage/priors';
-import { generateOval, type OvalSpec } from '@/core/generate/oval';
+import { generateOval, type OvalDesign, type OvalSpec } from '@/core/generate/oval';
+import type { GeneratorCall } from '@/app/frozen/key';
 
 export type Mode = 'guided' | 'random' | 'presets';
 export type Kind = 'doily' | 'snowflake' | 'mandala';
@@ -207,13 +208,62 @@ export function specOf(state: DesignerState, cat?: Catalogue | null): DoilySpec 
   };
 }
 
-export function compute(state: DesignerState, cat?: Catalogue | null): { spec: DoilySpec; result: GenerateResult; params: ParamSet } {
+/**
+ * The generator and its exact input for the page (no generation): what a frozen preset is looked up
+ * by (app/frozen) and what a saved design keeps so it can be regenerated later.
+ */
+export function doilyCall(state: DesignerState, cat?: Catalogue | null): GeneratorCall & { spec: DoilySpec; params: ParamSet } {
   const params = paramsOf(state);
   const spec = specOf(state, cat);
   // the oval start: its own generator (two sectors, solved against the oval check)
-  if (state.oval && state.mode !== 'random') return { spec, result: generateOval({ oval: state.oval, title: state.title || undefined, terms: state.terms }, params), params };
-  return { spec, result: generateDoily(spec, params), params };
+  if (state.oval && state.mode !== 'random') {
+    const oval: OvalDesign = { oval: state.oval, title: state.title || undefined, terms: state.terms };
+    return { spec, params, generator: 'oval', input: { spec: oval, params } };
+  }
+  return { spec, params, generator: 'doily', input: { spec, params } };
 }
+
+export function compute(state: DesignerState, cat?: Catalogue | null): { spec: DoilySpec; result: GenerateResult; params: ParamSet; call: GeneratorCall } {
+  const { spec, params, ...call } = doilyCall(state, cat);
+  const result = call.generator === 'oval' ? generateOval((call.input as { spec: OvalDesign }).spec, params) : generateDoily(spec, params);
+  return { spec, result, params, call };
+}
+
+/* ------------------------------------------------------------------ presets (pure) */
+
+type PresetLike = { id: string; spec: DoilySpec };
+
+/**
+ * What picking a preset does to the page (the preset list's buttons, and the frozen-preset catalogue
+ * in app/frozen, which must ask the generator for exactly what the page asks). `classic`: the
+ * presets of core/generate/presets.ts (their own target, mirror cleared); `recipe`: the recipe and
+ * catalogue presets (flat, their own mirror).
+ */
+export function presetPick(p: PresetLike, family: 'classic' | 'recipe', state: Pick<DesignerState, 'lacy'>): Pick<DesignerState, 'symmetry' | 'rounds'> & Partial<DesignerState> {
+  return {
+    symmetry: p.spec.symmetry, rounds: p.spec.rounds,
+    presetId: p.id, title: p.spec.title ?? '',
+    target: family === 'classic' ? p.spec.target ?? { shape: 'flat' } : { shape: 'flat' },
+    lacy: p.spec.style?.lacy ?? state.lacy,
+    mirror: family === 'classic' ? undefined : p.spec.mirror,
+    engine: p.spec.engine, oval: undefined,
+  };
+}
+
+/** Picking an oval preset. */
+export function ovalPick(p: { id: string; title: string; oval: OvalSpec }): Partial<DesignerState> {
+  return { presetId: p.id, title: p.title, oval: p.oval, mode: 'presets', target: { shape: 'flat' } };
+}
+
+/** Picking a vintage reconstruction ("After …", the catalogue's `recon`). */
+export function afterPick(slug: string, recon: { spec: DoilySpec }): Pick<DesignerState, 'symmetry' | 'rounds'> & Partial<DesignerState> {
+  return {
+    symmetry: recon.spec.symmetry, rounds: recon.spec.rounds as Layer[],
+    presetId: AFTER_PREFIX + slug, title: recon.spec.title ?? '', target: { shape: 'flat' }, mirror: undefined, engine: recon.spec.engine, oval: undefined,
+  };
+}
+/** Preset ids of vintage reconstructions (vintage.tsx `AFTER`). */
+export const AFTER_PREFIX = 'after:';
 
 /** A short shareable code for a random design: seed + settings. */
 export function shareCode(state: DesignerState, spec: DoilySpec): string {

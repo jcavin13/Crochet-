@@ -7,6 +7,7 @@ import { compilerAvailable, type Diagnostic } from '@/app/coreApi';
 import { patternHref, useCurrentPattern } from '@/app/hooks';
 import { PatternPicker } from '@/app/PatternPicker';
 import { exportPattern } from '@/app/patternActions';
+import { copyShareLink } from '@/app/patternActions';
 import { useLibrary } from '@/store/library';
 import { forkTitle } from '@/store/text';
 import { useSettings } from '@/store/settings';
@@ -64,6 +65,17 @@ function EditorView({ cur, onNew, newDialog }: { cur: ReturnType<typeof useCurre
   const terms = useSettings((s) => s.terms);
   const setSettings = useSettings((s) => s.set);
   const rec = cur.record!;
+  /** A new pattern from today's designer; the saved one stays exactly as it is. */
+  const regenerate = async (r: typeof rec) => {
+    const { regenerateWithLatest } = await import('@/app/frozen/regenerate');
+    const out = await regenerateWithLatest(r);
+    if (out.kind === 'same') toast('The latest designer makes exactly this pattern — nothing to update.');
+    else if (out.kind === 'failed') toast(out.message, { tone: 'error', ms: 6000 });
+    else {
+      toast('Made a new pattern with the latest designer. This one is unchanged.', { ms: 6000 });
+      navigate(patternHref('editor', out.id));
+    }
+  };
   const { selected } = useStitchParams(cur.pattern);
   const params = selected as unknown as ParamSet;
   // a project: each piece's symmetry and the arrangement's (core/symmetry assembly.ts)
@@ -190,6 +202,9 @@ function EditorView({ cur, onNew, newDialog }: { cur: ReturnType<typeof useCurre
               'separator',
               { label: 'Download notation (.cro)', icon: 'download', onSelect: () => exportPattern(rec, 'cro') },
               { label: 'Download graph (.crochet.json)', icon: 'download', onSelect: () => exportPattern(rec, 'json'), disabled: !cur.pattern },
+              { label: 'Copy share link', icon: 'copy', onSelect: () => copyShareLink(cur.text) },
+              // only a design saved with its generator input can be made again; the result is a new pattern
+              ...(rec.design ? [{ label: 'Regenerate with the latest designer', icon: 'sparkle' as const, onSelect: () => void regenerate(rec) }] : []),
               ...(!cur.readOnly ? ['separator' as const, { label: 'Delete…', icon: 'trash' as const, danger: true, onSelect: () => setConfirmDelete(true) }] : []),
             ]}
           />

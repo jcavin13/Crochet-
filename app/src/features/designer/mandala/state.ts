@@ -1,6 +1,6 @@
 // Mandala mode state (persisted as 'designer:mandala'), its migration, and how it becomes a spec.
 import {
-  DEFAULT_MANDALA_PALETTE, MANDALA_PRESETS, generateMandala, planMandala, randomMandala,
+  DEFAULT_MANDALA_PALETTE, MANDALA_PRESETS, type MandalaPreset, generateMandala, planMandala, randomMandala,
   type MandalaColor, type MandalaColorPlan, type MandalaResult, type MandalaRound, type MandalaSpec,
 } from '@/core/generate/mandala';
 import type { Engine, Plan, ShapeTarget } from '@/core/generate';
@@ -164,3 +164,14 @@ export function toMandalaLayers(spec: MandalaSpec): MandalaLayer[] {
 }
 
 export { DEFAULT_MANDALA_PALETTE };
+
+/**
+ * What picking a preset or recipe does to the page (the preset list, and the frozen-preset
+ * catalogue in app/frozen, which must ask the generator for exactly what the page asks).
+ */
+export function mandalaPresetPick(p: MandalaPreset): Partial<MandalaState> {
+  return {
+    symmetry: p.spec.symmetry, rounds: p.spec.rounds, palette: p.spec.palette, colorPlan: p.spec.colorPlan, paletteId: undefined,
+    presetId: p.id, title: p.spec.title ?? '', paramsId: p.paramsId, targetCm: p.sizeCm, target: { shape: 'flat' }, mirror: p.spec.mirror, engine: p.spec.engine,
+  };
+}

@@ -3,7 +3,7 @@
 import { create } from 'zustand';
 import { kv } from './kv';
 import { extractTitle } from './text';
-import type { PatternOrigin, PatternRecord } from './types';
+import type { PatternOrigin, PatternRecord, SavedDesign } from './types';
 import type { Pattern } from '@/app/coreApi';
 
 const KEY = (id: string) => `pattern:${id}`;
@@ -20,7 +20,7 @@ type LibraryState = {
   /** ids with a pending (debounced) write */
   saving: Record<string, true>;
   hydrate: () => Promise<void>;
-  create: (init: { text: string; title?: string; origin?: PatternOrigin; graph?: Pattern }) => PatternRecord;
+  create: (init: { text: string; title?: string; origin?: PatternOrigin; graph?: Pattern; design?: SavedDesign }) => PatternRecord;
   /** Update text; re-derives the title from the `title:` header. Persists debounced. */
   setText: (id: string, text: string) => void;
   rename: (id: string, title: string) => void;
@@ -67,9 +67,9 @@ export const useLibrary = create<LibraryState>((set, get) => {
       set({ records: { ...records, ...get().records }, hydrated: true });
     },
 
-    create: ({ text, title, origin = 'user', graph }) => {
+    create: ({ text, title, origin = 'user', graph, design }) => {
       const now = Date.now();
-      const rec: PatternRecord = { id: newId(), title: title ?? extractTitle(text), text, createdAt: now, updatedAt: now, origin, ...(graph ? { graph } : {}) };
+      const rec: PatternRecord = { id: newId(), title: title ?? extractTitle(text), text, createdAt: now, updatedAt: now, origin, ...(graph ? { graph } : {}), ...(design ? { design } : {}) };
       put(rec);
       void writeNow(rec.id);
       return rec;
@@ -93,7 +93,7 @@ export const useLibrary = create<LibraryState>((set, get) => {
     duplicate: (src, titleSuffix = ' (copy)') => {
       const isBuiltin = src.origin === 'fixture' || src.origin === 'corpus';
       const title = isBuiltin ? src.title : src.title + titleSuffix;
-      return get().create({ text: src.text, title, origin: isBuiltin ? 'user' : src.origin, graph: src.graph });
+      return get().create({ text: src.text, title, origin: isBuiltin ? 'user' : src.origin, graph: src.graph, design: src.design });
     },
 
     remove: async (id) => {
