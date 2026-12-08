@@ -1,0 +1,28 @@
+# Rounds follow the profile by arc length (one sc height apart); increases and decreases are staggered between rounds so they do not stack into corners.
+title: Bowl 5.0 cm
+terms: US
+yarn: medium-4
+hook: 5.0mm
+params: worsted-4_5.0mm
+source: generated (surface of revolution)
+license: CC0-1.0
+notes: Continuous spiral rounds; mark the first stitch of each round. Gauge: sc 6.5 mm wide x 6.2 mm tall.
+notation: 2
+
+# Rnd 1: rounded start — magic ring of 6, like a flat circle
+Rnd 1: mr, 6 sc in ring. (6)
+# Rnds 2–14: dome — increases taper 6, 6 … 2, 1
+Rnd 2: inc x6. (12)
+Rnd 3: *sc, inc* x6. (18)
+Rnd 4: *inc, 2 sc* x6. (24)
+Rnd 5: *2 sc, inc, 2 sc* x3, sc, inc, 4 sc, inc, 2 sc. (29)
+Rnd 6: inc, 5 sc, *inc, 5 sc, inc, 4 sc* x2, sc. (34)
+Rnd 7: *4 sc, inc, 2 sc* x4, 3 sc, inc, 2 sc. (39)
+Rnd 8: *sc, inc, 6 sc* x4, inc, 6 sc. (44)
+Rnd 9: 13 sc, inc, *13 sc, inc, sc* x2. (47)
+Rnd 10: 5 sc, inc, 15 sc, inc, 14 sc, inc, 10 sc. (50)
+Rnd 11: *18 sc, inc, 6 sc* x2. (52)
+Rnd 12: *5 sc, inc, 20 sc* x2. (54)
+Rnd 13: *19 sc, inc, 7 sc* x2. (56)
+Rnd 14: 5 sc, inc, 50 sc, fasten off. (57)
+# Weave in the ends.

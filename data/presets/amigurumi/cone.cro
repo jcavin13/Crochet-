@@ -1,0 +1,31 @@
+# Rounds follow the profile by arc length (one sc height apart); increases and decreases are staggered between rounds so they do not stack into corners.
+title: Cone 10.0 cm
+terms: US
+yarn: medium-4
+hook: 5.0mm
+params: worsted-4_5.0mm
+source: generated (surface of revolution)
+license: CC0-1.0
+notes: Continuous spiral rounds; mark the first stitch of each round. Gauge: sc 6.5 mm wide x 6.2 mm tall.
+notation: 2
+
+# Rnds 1–2: pointed tip — magic ring of 4, held at 4 (the fewest a round takes)
+Rnd 1: mr, 4 sc in ring. (4)
+Rnd 2: sc in each st around. (4)
+# Rnds 3–17: cone, about 16° — +1 or +2 a round (about +1.7)
+Rnd 3: 3 sc, inc. (5)
+Rnd 4: inc, sc, inc, 2 sc. (7)
+Rnd 5: 2 sc, inc, 3 sc, inc. (9)
+Rnd 6: 5 sc, inc, 3 sc. (10)
+Rnd 7: *3 sc, inc, sc* x2. (12)
+Rnd 8: *inc, 5 sc* x2. (14)
+Rnd 9: 11 sc, inc, 2 sc. (15)
+Rnd 10: inc, 6 sc, inc, 7 sc. (17)
+Rnd 11: 4 sc, inc, 7 sc, inc, 4 sc. (19)
+Rnd 12: 9 sc, inc, 8 sc, inc. (21)
+Rnd 13: 3 sc, inc, 17 sc. (22)
+Rnd 14: *9 sc, inc, sc* x2. (24)
+Rnd 15: *3 sc, inc, 8 sc* x2. (26)
+Rnd 16: 10 sc, inc, 15 sc. (27)
+Rnd 17: 3 sc, inc, 13 sc, inc, 9 sc, fasten off. (29)
+# Weave in the ends.
