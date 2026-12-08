@@ -20,12 +20,13 @@ listed in "How to reproduce" at the end._
   100 times a single yarn's bending stiffness) raises it, to 24/66 (flat pieces 17/51), and it
   breaks 5 pieces that agreed before, including a solid sc disc and a pattern the count rule
   calls a cup. The other angular form tried (rest angle taken from the reference geometry) does
-  no better (22–23/66 at its stiffest).
-* **The main cause is the rest lengths, not the bending.** For every one of the 41 flat pieces on
-  which today's sim disagrees, the best flat layout we can find (the app's reference embedding
-  relaxed in the plane) has *more* spring energy than the crumpled 3D result: the network's rest
-  lengths do not fit in a plane without about 4 % strain (median rms-strain equivalent 4.3 %,
-  against 0.9 % for the pieces that agree). A sheet with any realistic bending stiffness buckles
+  no better (22–23/66 at its stiffest). The 7 largest pieces (2000–8000 stitches, run with fewer
+  configurations) agree 3 of 7 whatever the bending model.
+* **The main cause is the rest lengths, not the bending.** For every one of the 45 flat pieces on
+  which today's sim disagrees (all 73 corpus pieces counted), the best flat layout we can find
+  (the app's reference embedding relaxed in the plane) has *more* spring energy than the
+  crumpled 3D result: the network's rest lengths do not fit in a plane without about 4 % strain
+  (median rms-strain equivalent 4.1 %, against 0.9 % for the 13 flat pieces that agree). A sheet with any realistic bending stiffness buckles
   under such a mismatch; the count rule tolerates ±10 %. Bending stiffness can only hide this by
   being so large that it also flattens real cups.
 * **Blocking without the hand-written layout rules works on simple solid shapes and fails on
@@ -245,11 +246,13 @@ command below.
   count rule calls a cup (rundall-point-medallion-8, −26 %) flat, and a solid sc disc
   (spiral-sc-mat-fan-edge) and the dtr sunburst into cups. Nine of its 132 solves did not reach the
   tolerance within the iteration cap.
-* The pieces that disagree under every configuration are mostly the open-lace vintage doilies
-  (beeton antimacassar-circle-8, cone-star-7, fan-rosette-6, flower-4, layered-rose-6,
-  mesh-wheel-8, petal-5, petal-rosette-6, picot-rosette-6, rosette-6, rosette-8, wheel-24,
-  point-rosette-11, irish-rosette-6, lady-star-5, riego-medieval-rose-6, white-wheel-12): the sim
-  ruffles them whatever the bending.
+* 26 pieces disagree under all 14 configuration-start pairs, all of them vintage doilies the
+  count rule calls flat: beeton antimacassar-circle-8, cone-star-7, fan-rosette-6, flower-4, gap-wheel-28, layered-rose-6,
+  mesh-wheel-8, petal-5, petal-rosette-6, picot-rosette-6, point-star-6, rosette-6, rosette-8,
+  star-16, star-petals-8, trefoil-3, wheel-24, point-rosette-11; hnm-1916-rose-medallion-8,
+  irish-rosette-6, kerzman-leaf-rosette-8, lady-star-5, priscilla-star-medallion-8,
+  riego-medieval-rose-6, white-mat-leaves-8, white-wheel-12. Most are open lace with chain loops,
+  petals, leaves or star points.
 * True ruffles: the two the count rule calls ruffle and today's sim calls cup
   (teaching-ruffle-shell-doily, priscilla-gap-shell-rosette-6) come out ruffle with most angular
   configurations. white-cosy-rosette-8 (+353 %) stays "cup" in all of them: its ruffle is so deep
@@ -264,13 +267,28 @@ command below.
 For every piece, the app's reference embedding was relaxed in the plane (z held at 0) with the
 same energy, giving a flat state; its energy E_planar is compared with the energy of the free 3D
 result. Energies are shown as an rms-strain equivalent √(2E / Σ kL), the strain every spring
-would carry if the energy were spread evenly (66 pieces ≤ 2000 stitches plus the large ones run
-so far, report start; n/a pieces left out):
+would carry if the energy were spread evenly (all 73 pieces with the configurations they were run
+with, report start; the 6 n/a pieces left out):
 
-ENERGY_TABLE
+| config | group | patterns | median rms-strain equivalent, flat (in-plane relaxed reference) | median, free 3D result | flat state has more energy than the free result |
+|---|---|---:|---:|---:|---:|
+| today | count rule flat, sim flat | 13 | 0.9 % | 0.8 % | 13 of 13 |
+| today | count rule flat, sim not flat | 45 | 4.1 % | 1.9 % | 45 of 45 |
+| today | count rule cup or ruffle | 9 | 12.7 % | 3.5 % | 9 of 9 |
+| straight-0.1 | count rule flat, sim flat | 13 | 4.7 % | 4.6 % | 12 of 13 |
+| straight-0.1 | count rule flat, sim not flat | 45 | 7.2 % | 6.5 % | 44 of 45 |
+| straight-0.1 | count rule cup or ruffle | 9 | 16.7 % | 12.7 % | 9 of 9 |
+| straight-1 | count rule flat, sim flat | 20 | 13.1 % | 13.1 % | 17 of 20 |
+| straight-1 | count rule flat, sim not flat | 37 | 14.0 % | 12.7 % | 34 of 37 |
+| straight-1 | count rule cup or ruffle | 9 | 30.2 % | 26.9 % | 8 of 9 |
+| rest-1 | count rule flat, sim flat | 18 | 3.9 % | 3.0 % | 18 of 18 |
+| rest-1 | count rule flat, sim not flat | 39 | 9.7 % | 6.6 % | 39 of 39 |
+| rest-1 | count rule cup or ruffle | 9 | 27.3 % | 11.8 % | 9 of 9 |
 
-Read the first line group: for all 41 flat pieces on which today's sim is not flat, the flat
-state carries about 4 % strain where the crumpled 3D result carries about 2 %. The free solve is
+Read the first group of lines: for all 45 flat pieces on which today's sim is not flat, the flat
+state carries about 4 % strain where the crumpled 3D result carries about 2 %. (With the angular
+term the numbers include its bending energy, which for the straight form is never zero on a
+curved round, so they are higher across the board.) The free solve is
 not stuck in a crumpled local minimum next to a cheaper flat one; it has found something cheaper
 than flat. The network's rest lengths (its "metric") are not those of a flat sheet for these
 pieces, by a few percent, while the count rule tolerates ±10 %. A thin sheet with realistic
@@ -279,13 +297,31 @@ with or without the angular term. A bending term large enough to resist this buc
 enough to flatten real cups too (rundall-point-medallion-8 above).
 
 Caveat: E_planar is the energy of *a* flat state, found from the reference embedding; a lower
-flat state may exist. The blocking runs of section 4 found flat states with the same energy to
-within a few percent from a quite different start, which makes it unlikely that a much cheaper
-flat state was missed.
+flat state may exist. In section 4, relaxing a quite different start (stress majorisation) in the
+plane reached the same energy to within 5 % in 25 of 30 cases. It went lower in 3: the hexagon
+with the rest form (0.23 of it, with 4 crossing segments), the cosy rosette with the rest form
+(0.94, 110 crossings) and the oval with today's network (0.91, no crossings); and higher in 2. So a
+much cheaper fold-free flat state is unlikely to have been missed for most pieces, but this is not
+a proof.
 
 ### Large pieces (> 2000 stitches), report start only
 
-LARGE_TABLE
+| pattern | nodes | count rule | today (class, converged, wall s) | straight-0.1 (class, converged, wall s) | straight-1 (class, converged, wall s) | rest-1 (class, converged, wall s) |
+|---|---:|---|---|---|---|---|
+| petal-doily-12 | 2064 | flat | flat, yes, 3 | flat, yes, 2 | flat, yes, 3 | flat, yes, 7 |
+| spiderweb-doily-10 | 2136 | flat | flat, yes, 7 | flat, yes, 5 | flat, yes, 15 | flat, yes, 15 |
+| wheel-mesh-centrepiece-8 | 2612 | flat | flat, yes, 6 | flat, yes, 2 | flat, yes, 5 | flat, yes, 12 |
+| vintage-priscilla-irish-doily-16 | 2666 | flat | ruffle*, yes, 41 | ruffle*, no, 51 | ruffle*, no, 139 | ruffle*, no, 205 |
+| vintage-priscilla-plate-doily-15 | 5768 | flat | ruffle*, no, 85 | ruffle*, yes, 59 | ruffle*, yes, 148 | ruffle*, yes, 163 |
+| vintage-priscilla-star-mesh-doily-5 | 7512 | flat | ruffle*, no, 162 | ruffle*, yes, 392 | ruffle*, no, 795 | ruffle*, no, 993 |
+| vintage-hnm-1915-pinwheel-centrepiece-8 | 8078 | flat | ruffle*, yes, 185 | ruffle*, yes, 310 | — | — |
+
+(`*` = disagrees with the count rule; "converged" refers to the final relaxation; wall times in
+seconds.) On these seven the class does not change with the bending model: the three the sim
+already calls flat stay flat, the four it calls ruffle stay ruffle. The straight form at β = 1 and
+the rest form were not run on vintage-hnm-1915-pinwheel-centrepiece-8: its straight-1 solve was
+stopped after about 30 minutes without finishing. The Python mirror gives the same class as the
+app's report on the six of these that the report contains.
 
 ## 4. Blocking without the hand-written layout rules (`crolab.bendproto_block`)
 
@@ -303,7 +339,8 @@ LARGE_TABLE
 Control: the same start relaxed in the plane only (no 3D phase). Comparison with the app's
 reference embedding (the layout the hand-written rules make): RMS distance between corresponding
 stitches after Procrustes alignment (rotation/reflection and translation; and with one scale
-factor), in sc widths; the number of crossing pairs of course segments (folds; note that the
+factor; the "scale" column is the factor that maps the blocked layout onto the reference, so
+above 1 means the blocked layout is smaller), in sc widths; the number of crossing pairs of course segments (folds; note that the
 reference itself has crossings where rounds legitimately overlap, e.g. layered petals); energy of
 the blocked layout divided by the energy of the reference relaxed in the plane.
 
@@ -358,10 +395,13 @@ embedding. Blue: course springs (the yarn along a round); grey: wale springs.
 * Solid shapes with smooth outlines: the sc disc (RMS 0.30–0.36 w, no folds with the angular
   term), the oval (0.12–0.14 w, no folds, with every configuration) and the granny square
   (0.75 w, 1 crossing with the straight form) come out as sensible flat layouts close to the
-  reference. The stress-majorisation start alone already gets most of the way there.
-* The edging: the free layout is a row of scallops along a gentle curve, which is arguably more
-  sensible than the reference (which stacks the scallops with long straight yarn segments between
-  them); the large RMS (4.6–4.9 w, scale 0.72–0.76) is the reference's oddity, not a failure.
+  reference (the oval keeps a small zigzag at its join, which the reference does not have). The
+  stress-majorisation start alone already gets most of the way there.
+* The edging: the free layout puts the scallops side by side along a line, as an edging is worn;
+  the reference stacks them one above the other. Both have long straight yarn segments between
+  the scallops. The large RMS (4.6–4.9 w; scale factor 0.72–0.76, the free layout being the
+  longer) measures a different arrangement more than a failure; neither layout is obviously the
+  right one.
 * The truly ruffled piece cannot be blocked flat and the recipe says so: forcing it into the
   plane gives 112–343 crossing segments (folds), against 16 in the reference.
 
@@ -374,15 +414,17 @@ embedding. Blue: course springs (the yarn along a round); grey: wale springs.
 * Open mesh, chain loops, leaves, star points: the centre of mesh-wheel-8 collapses into a tangle
   (452 crossings with the straight form against 4 in the reference), the leaves of
   white-mat-leaves-8 overlap (844 against 183), star-16's rounds fold (73 against 2), and the
-  pieces end up 1.2–1.7 times larger than the reference. The blocked layouts often have *lower*
-  energy than the relaxed reference (mesh-wheel 0.64, cosy-rosette with the rest form 0.59): the
+  pieces shrink: the best-fitting scale factor onto the reference is 1.2–1.7, i.e. the blocked
+  layout is that much smaller than the reference, because parts of it lie on top of each other.
+  The blocked layouts often have *lower* energy than the relaxed reference (mesh-wheel 0.64, cosy-rosette with the rest form 0.59): the
   energy rewards folding, because folding is how excess length is stored in a plane. A spring
   network has no term that forbids two parts of the fabric from occupying the same place in the
   plane; the app's blocked solve adds one (`orderEnergy`, `ringEnergy`) and starts from a
   fold-free layout. Bending does not supply that.
-* The 3D phase made it worse, not better. The in-plane-only control from the same start has far
-  fewer folds on the lace pieces (mesh-wheel 16 against 452; star-16 8 against 73; leaves, rest
-  form, 220 against 998). Letting the piece go into 3D lets every region with excess length
+* The 3D phase mostly made it worse. Of the 12 lace comparisons (mesh-wheel, loop-rose, leaves,
+  star-16, each with three networks), the in-plane-only control from the same start folded less in
+  8 (e.g. mesh-wheel 16 against 452 and star-16 8 against 73 with the straight form; leaves, rest
+  form, 220 against 998), about the same in 1, and more in 3 (loop-rose, by 3–15 %). Letting the piece go into 3D lets every region with excess length
   buckle; squeezing it back into the plane then turns the buckles into folds. The audit's hope that
   the third dimension would let folds escape was not borne out with this pinning schedule (only one
   schedule was tried).
@@ -423,12 +465,12 @@ rule, and do not expect it to replace the reference-embedding rules.** Uncertain
 
 * The disagreement is a mismatch between the network's rest lengths and a flat sheet (section 3,
   energy table), which any physically sized bending term leaves alone. This conclusion is solid for
-  the model as it stands (41 of 41 disagreeing flat pieces show it).
+  the model as it stands (45 of 45 disagreeing flat pieces show it).
 * Only an implausibly stiff bending term (β = 1) improves the agreement, from 16/66 to 24/66, and it
   costs correct answers elsewhere. I would not adopt a parameter set chosen because it moves a score
   on a "truth" (the count rule) that itself has no blind test evidence.
-* Blocking: the rule-free recipe gives good layouts for solid round and oval shapes and for an
-  edging, and fails on everything lacy. The failures are about folds and corners, which bending
+* Blocking: the rule-free recipe gives good layouts for solid round and oval shapes and a plausible
+  one for an edging, rounds off corners, and fails on everything lacy. The failures are about folds and corners, which bending
   does not address.
 
 **Possible limited adoption: the 3D view only**, with the straight form at β ≈ 0.1. It is correct
@@ -438,8 +480,9 @@ changes 4/66 instead of 13/66). It should not be presented as making the 3D clas
 adopted, the fan pre-stress of the straight form (false ruffles on bobble-flower-coaster-6 and
 hexagon-motif-6) needs handling, e.g. rest directions for wale triples in a fan.
 
-**What it would let the project delete:** at most the 2-hop bend spring code and its rest-length
-bookkeeping (`circle_chord` for bends, `wale_bend`), and the reasoning in decisions #7 and #18 that
+**What it would let the project delete:** at most the generation of the 2-hop bend springs in the
+network builders and the wale-bend rest-length rule (`Reference.wale_bend` in the lab, its mirror
+in `network.ts`) if the straight form were used, and the reasoning in decisions #7 and #18 that
 bending needs a triangulation. **What it would not let the project delete:** the reference
 embedding (`embedding.ts`, `outline.ts`, `spine.ts`, `stadium.ts`, `c2c.ts`), the blocked solve's
 non-crossing terms (`orderEnergy`, `ringEnergy`), or the rest-length override passes in `network.ts`.
@@ -475,6 +518,7 @@ uv run pytest -q tests/test_bendproto.py                                        
 uv run python -m crolab.bendproto_corpus --cache $S/corpus --max-nodes 2000     # section 3, ~2 h
 uv run python -m crolab.bendproto_corpus --cache $S/corpus --min-nodes 2000 \
     --configs today,straight-0.1,straight-1,rest-1 --starts report             # large pieces
+    # (stopped by hand during vintage-hnm-1915-pinwheel-centrepiece-8 straight-1, after ~30 min)
 uv run python -m crolab.bendproto_corpus --cache $S/corpus --table             # section 3 tables
 uv run python -m crolab.bendproto_corpus --cache $S/corpus --energy-table      # energy table
 uv run python -m crolab.bendproto_corpus --cache $S/corpus --cost-table        # section 5
