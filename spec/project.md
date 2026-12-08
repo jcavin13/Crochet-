@@ -260,6 +260,15 @@ it does for any stitch worked into an earlier round. A piece attached this way i
 `W_PIECE_UNJOINED`. The placement solver (layout.ts) ignores it (pieces worked into each other are
 one object, not tiles side by side).
 
+These stitches are not joins (audit 2, 2026-12-08): they get no `node.joinAt` (that field is only
+on join-as-you-go slip stitches, 1), no side join (`as you go`) is derived from them even when the
+named round is the other piece's last, and the piece view (`pieceGraph`) keeps them as the piece's
+own first-round stitches (their anchors lie outside the view). Such a definition is still compiled
+per piece, but it does not count as one that "writes its own joins": made with `joining …` it is
+`E_SYNTAX` saying it is worked into another piece and has no finished shape to join as you go (write
+its joins out with `along side … of …`). `validateGraph` checks that each `worksInto` entry names a
+piece made before it and a round of that piece (`G_PIECE`).
+
 ## 4. Join methods (rules that expand to graph nodes)
 
 | Method | What is made | Rule |

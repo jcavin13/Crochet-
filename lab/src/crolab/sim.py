@@ -114,7 +114,8 @@ def relax(X0: np.ndarray, I, J, L, k, free: np.ndarray | None = None, gtol: floa
 
 
 def _small_grad(res, gtol) -> bool:
-    return res.jac is not None and float(np.max(np.abs(res.jac))) <= 10 * gtol
+    # (audit 2 section 6) an empty gradient (no free particles) is trivially small
+    return res.jac is not None and (res.jac.size == 0 or float(np.max(np.abs(res.jac))) <= 10 * gtol)
 
 
 # ------------------------------------------------------------------------------------------
@@ -411,6 +412,8 @@ def _place_loops(self, r: int, ids: list[int]) -> None:
         seq = [a] + ch + [b]
         rest = np.array([0.5 * (net.width[seq[k]] + net.width[seq[k + 1]]) for k in range(len(seq) - 1)])
         S = float(rest.sum())
+        if not S > 0:
+            continue  # (audit 2 section 6) no chain length to place them on
         d = X[b] - X[a]
         D = float(np.linalg.norm(d))
         t = np.concatenate([[0.0], np.cumsum(rest)])[1:-1] / S

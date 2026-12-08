@@ -117,7 +117,7 @@ chain       = "ch" , INT , [ countsas ] ;
 countsas    = "(" , "counts" , "as" , [ "first" ] , stname , [ ( "," | "+" | "and" ) , "ch" , INT ] , ")"
             | "(" , "does" , "not" , "count" , "as" , [ "a" ] , ( "st" | "stitch" ) , ")"
             | "(" , "counts" , "as" , [ "1" | "one" | "first" ] , "leg" , ")" ;      (* beginning cluster, 3.4 *)
-skip        = ( "sk" | "skip" | "miss" ) , [ sideof ] , ( INT , [ unit ] | [ "next" ] , [ INT ] , unit ) , [ roundref ] ;   (* 3.13 *)
+skip        = ( "sk" | "skip" | "miss" ) , [ sideof ] , ( INT , [ unit ] | [ "next" ] , [ INT ] , unit ) , [ roundref ] ;   (* 3.13; INT ≥ 1: "sk 0" is E_SYNTAX *)
 join        = "join" , [ "with" , "sl st" ] , [ target ]
             | "join" , "with" , "drop" , ( "loop" | "lp" ) , [ ( "through" | "in" | "into" | "to" | "on" ) , place ]   (* 3.15 *)
             | ( "join" | "sl st in first ch" ) , ( "to form" | "into" | "to make" ) , [ "a" ] , "ring"
@@ -190,7 +190,7 @@ The machine-readable vocabulary is `stitches.json`. Canonical (US) names and wha
 | `cl`, `N-dc cl`, `N-tr cl` (cluster), `bobble` (= `5-dc cl`) | `dcNtog` into a single place (default N=3, default place: next st); node has `tag: "cluster"` |
 | `puff`, `N-loop puff` | one `puff` node, 1 anchor, `loops: N` (default 3) |
 | `pc`, `popcorn`, `N-dc pc` | one `popcorn` node, 1 anchor, `legs: N` (default 5) |
-| `picot`, `ch-N picot`, `picot N` | one `picot` node, no anchor, `chains: N` (default 3). It sits on the previous stitch. |
+| `picot`, `ch-N picot`, `picot N` | one `picot` node, no anchor, `chains: N` (default 3). It sits on the previous stitch. Both lengths at once (`ch-4 picot 5`) is `E_SYNTAX`. |
 | `shell`, `N-dc shell` | N dc (default 5) into one place; `group {kind:"shell"}` |
 | `v-st`, `vst`, `v` | `(dc, ch 1, dc)` in one place; `group {kind:"v"}` |
 | `fpdc`, `bpdc`, `fpsc`, `fphdc`, `fptr`, `bp…` | base node with `loop: "fp"` / `"bp"`; `fpdc around post of next dc` is the same. A post stitch takes no `flo`/`blo` (`fpdc in blo of next st` is `E_SYNTAX`), and a plain stitch "around post of" is `E_SYNTAX` (write `fpdc` / `bpdc`) |

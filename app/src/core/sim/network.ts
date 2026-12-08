@@ -570,10 +570,14 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
   for (let i = 0; i < n; i++) if (counting[i]) roundW.set(g.nodes[i].round, (roundW.get(g.nodes[i].round) ?? 0) + wEff[i]);
   const alphaCap = new Map<number, number>();
   for (const [k, M] of cand) {
+    // (audit 2 §6) the neighbours within the fan's own round only
+    const rm = g.nodes[M[0]].round;
     let a = M[0] - 1;
-    while (a >= 0 && !counting[a] && g.nodes[a].type !== 'ch') a--;
+    while (a >= 0 && g.nodes[a].round === rm && !counting[a] && g.nodes[a].type !== 'ch') a--;
+    if (a >= 0 && g.nodes[a].round !== rm) a = -1;
     let b = M[M.length - 1] + 1;
-    while (b < n && !counting[b] && g.nodes[b].type !== 'ch') b++;
+    while (b < n && g.nodes[b].round === rm && !counting[b] && g.nodes[b].type !== 'ch') b++;
+    if (b < n && g.nodes[b].round !== rm) b = n;
     const side = (a >= 0 && fanOfCand[a] >= 0 && fanOfCand[a] !== k) || (b < n && fanOfCand[b] >= 0 && fanOfCand[b] !== k);
     if (!side) continue;
     let Ct = 0;

@@ -67,15 +67,20 @@ describe('symbols: the feet of stems on single crochets', () => {
   const C = { x: T.x - dir.x * 0.42, y: T.y - dir.y * 0.42 }, a = 0.21;
   const along = (p: Pt) => (p.x - C.x) * dir.x + (p.y - C.y) * dir.y;
 
-  it("a stem starts at the top of the cross, for the '×' and for the '+' cross", () => {
+  it("a stem starts where its line leaves the cross's outline, for the '×' and for the '+' cross", () => {
     const fx = scFeet([sc])(T)!, fp = scFeet([sc], { sc: 'plus' })(T)!;
-    // the farthest reach of each cross along the stem: × arms at (±a/√2, ±a/√2), + arms at (±a, 0), (0, ±a)
-    expect(along(fx)).toBeCloseTo((a / Math.SQRT2) * (Math.abs(dir.x) + Math.abs(dir.y)), 6);
-    expect(along(fp)).toBeCloseTo(a * Math.max(Math.abs(dir.x), Math.abs(dir.y)), 6);
+    // the outline through the arms' ends: a ×'s a square of half-side a/√2, a +'s a diamond of half-diagonal a
+    const ax = Math.abs(dir.x), ay = Math.abs(dir.y);
+    expect(along(fx)).toBeCloseTo(a / Math.SQRT2 / Math.max(ax, ay), 6);
+    expect(along(fp)).toBeCloseTo(a / (ax + ay), 6);
+    // (on that outline: the square's edge, the diamond's edge)
+    expect(Math.max(Math.abs(fx.x - C.x), Math.abs(fx.y - C.y))).toBeCloseTo(a / Math.SQRT2, 6);
+    expect(Math.abs(fp.x - C.x) + Math.abs(fp.y - C.y)).toBeCloseTo(a, 6);
   });
 
   it("a dc standing on an sc: its hatch is slanted across the stem as drawn (from the cross), not the sc's top", () => {
-    const dc = node(1, 'dc', { x: T.x + 1, y: T.y - 2 }, T, sym('dc', 1));
+    // (a short dc leaning across the sc: its stem from the cross turns about 7° from the line to the sc's top)
+    const dc = node(1, 'dc', { x: T.x + 2, y: T.y - 0.6 }, T, sym('dc', 1));
     const feet = scFeet([sc, dc]);
     const s = segs(glyph(dc, { feet }).stroke);
     const [A, Tt] = s[0];
@@ -84,7 +89,8 @@ describe('symbols: the feet of stems on single crochets', () => {
     const [h0, h1] = s[1];
     const hv = { x: h1.x - h0.x, y: h1.y - h0.y };
     // the slash: 0.85 across the stem for every 0.45 along it (symbols.ts hatches)
-    expect(Math.abs((hv.x * u.x + hv.y * u.y) / (hv.x * q.x + hv.y * q.y))).toBeCloseTo(0.45 / 0.85, 3);
+    // (to the rounding of the path's numbers: 3 decimals on a slash 0.2 long; drawn along the old line, 0.69)
+    expect(Math.abs(Math.abs((hv.x * u.x + hv.y * u.y) / (hv.x * q.x + hv.y * q.y)) - 0.45 / 0.85)).toBeLessThan(0.03);
   });
 
   it('a roll (bullion) stitch on an sc starts at the cross too', () => {

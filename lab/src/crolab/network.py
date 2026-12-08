@@ -614,12 +614,18 @@ def build_network(pattern: dict, params: StitchParams | None = None, config: dic
                 r = g.nodes[i]["round"]
                 round_w[r] = round_w.get(r, 0.0) + float(w_eff[i])
         for k, M in cand:
+            # (audit 2 section 6) the neighbours within the fan's own round only
+            rm = g.nodes[M[0]]["round"]
             a = M[0] - 1
-            while a >= 0 and not g.counts_as_stitch(a) and g.nodes[a]["type"] != "ch":
+            while a >= 0 and g.nodes[a]["round"] == rm and not g.counts_as_stitch(a) and g.nodes[a]["type"] != "ch":
                 a -= 1
+            if a >= 0 and g.nodes[a]["round"] != rm:
+                a = -1
             b = M[-1] + 1
-            while b < n and not g.counts_as_stitch(b) and g.nodes[b]["type"] != "ch":
+            while b < n and g.nodes[b]["round"] == rm and not g.counts_as_stitch(b) and g.nodes[b]["type"] != "ch":
                 b += 1
+            if b < n and g.nodes[b]["round"] != rm:
+                b = n
             side = (a >= 0 and fan_of_cand[a] >= 0 and fan_of_cand[a] != k) or (b < n and fan_of_cand[b] >= 0 and fan_of_cand[b] != k)
             if not side:
                 continue

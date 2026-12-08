@@ -481,9 +481,11 @@ export function scFeet(nodes: readonly ChartNode[], o: SymbolOptions = {}): (p: 
     const dir = norm(sub(T, mean));
     const L = Math.max(0.2, len(sub(T, add(mean, dir, SYM.gap))));
     const { C, a } = scCross(T, dir, L, K);
-    // (the cross stands upright on the page: the farthest its arms reach along the stem — a ×'s
-    // ends at (±a/√2, ±a/√2), a +'s at (±a, 0) and (0, ±a))
-    const reach = (o.sc ?? 'x') === 'plus' ? a * Math.max(Math.abs(dir.x), Math.abs(dir.y)) : a * Math.SQRT1_2 * (Math.abs(dir.x) + Math.abs(dir.y));
+    // (the cross stands upright on the page; the stem meets it where the stem's line leaves the
+    // cross's outline: a ×'s ends make a square, half-side a/√2; a +'s a diamond, half-diagonal a.
+    // A fixed a·√½ was right only for a × under an upright stem and a + under a diagonal one.)
+    const ax = Math.abs(dir.x), ay = Math.abs(dir.y);
+    const reach = (o.sc ?? 'x') === 'plus' ? a / Math.max(1e-9, ax + ay) : (a * Math.SQRT1_2) / Math.max(1e-9, ax, ay);
     m.set(key(T), add(C, dir, reach));
   }
   return (p) => (m.size ? m.get(key(p)) : undefined);

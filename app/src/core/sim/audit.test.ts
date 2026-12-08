@@ -7,9 +7,9 @@ import { describe, expect, it } from 'vitest';
 import { compilePattern } from '../notation';
 import { paramsFor, simConfig } from '../params';
 import { dcstep, Lbfgs, springEnergy, type SpringSet } from './lbfgs';
-import { buildNetwork, MIN_REST, type Network } from './network';
+import { buildNetwork, MIN_REST, WALE, type Network } from './network';
 import { referenceEmbedding, selectPins } from './embedding';
-import { blockFlat, NO_LAYOUT, chainBars, orderEnergy, orderTurnCap, ringEnergy, roundStrains, type OrderPairs, type RingPairs } from './blockflat';
+import { barStrain, blockFlat, judgedCompression, NO_LAYOUT, chainBars, orderEnergy, orderTurnCap, ringEnergy, roundStrains, type OrderPairs, type RingPairs } from './blockflat';
 
 // a small deterministic generator (tests must not depend on Math.random)
 function rng(seed: number) {
@@ -300,4 +300,116 @@ describe('audit 1.1 Problem 1: a project with fewer than two pins has no verdict
     expect(selectPins(net, referenceEmbedding(net, undefined, cfg(3)), 'auto', cfg(3)).nodes.length).toBeGreaterThanOrEqual(2);
     expect(blockFlat(net, { config: cfg(3) }).verdict).not.toBe('not judged');
   }, 120_000);
+});
+
+describe('audit 2 §6: the chain-bar measure', () => {
+  // Rnd 2: sc, ch 3 — six bars of three chains; Rnd 3 (mixed): sc pairs and ch-2 bars
+  const T = H + 'Rnd 1: mr, 6 sc in ring, join. (6)\nRnd 2: *sc in next st, ch 3* x6, join. (6)\n';
+  const setup = () => {
+    const p = compilePattern(T).pattern!;
+    const net = buildNetwork(p, paramsFor(p), simConfig);
+    const emb = referenceEmbedding(net);
+    const inc = Uint8Array.from({ length: net.nParticles }, (_, q) => (Number.isNaN(emb.P[2 * q]) ? 0 : 1));
+    const bars = chainBars(net, inc);
+    const bar = bars.get(1)![0];
+    return { net, emb, inc, bars, bar };
+  };
+  const restOfLink = (net: Network, i: number) => { let L = Infinity; for (let q = 0; q < net.m; q++) if (net.I[q] === i && net.J[q] === i + 1) L = Math.min(L, net.L[q]); return L; };
+  it('(a) a taut chain does not hide end stitches pushed onto each other', () => {
+    const { net, emb, bar } = setup();
+    expect(bar.b - bar.a - 1).toBe(3);
+    const Y = Float64Array.from(emb.P);
+    // the end stitches on one spot, the chain pulled out sideways into a taut V (every link past its rest)
+    Y[2 * bar.b] = Y[2 * bar.a]; Y[2 * bar.b + 1] = Y[2 * bar.a + 1];
+    const out = 2 * restOfLink(net, bar.a) * 1.1;
+    for (let i = bar.a + 1; i < bar.b; i++) { const t = Math.min(i - bar.a, bar.b - i); Y[2 * i] = Y[2 * bar.a] + t * out; Y[2 * i + 1] = Y[2 * bar.a + 1]; }
+    const r = barStrain(net, Y, bar.a, bar.b, bar.rest);
+    expect(r.taut).toBe(true);
+    expect(r.crowd).toBeLessThan(-0.9 * r.need);   // chord 0: fully crowded
+  });
+  it('(a) a taut chain pulled past its nominal length reports its stretch (judged: no; named: yes)', () => {
+    const { net, emb, bar } = setup();
+    const Y = Float64Array.from(emb.P);
+    const dx = Y[2 * bar.b] - Y[2 * bar.a], dy = Y[2 * bar.b + 1] - Y[2 * bar.a + 1], d = Math.hypot(dx, dy);
+    const f = (1.3 * bar.rest) / d;
+    for (let i = bar.a + 1; i <= bar.b; i++) {
+      // the bar laid straight, 30 % longer than its rest
+      let along = 0; for (let k = bar.a; k < i; k++) along += restOfLink(net, k);
+      Y[2 * i] = Y[2 * bar.a] + (dx / d) * along * 1.3; Y[2 * i + 1] = Y[2 * bar.a + 1] + (dy / d) * along * 1.3;
+    }
+    expect(f).toBeGreaterThan(0);
+    const r = barStrain(net, Y, bar.a, bar.b, bar.rest);
+    expect(r.taut).toBe(true);
+    expect(r.stretch).toBeCloseTo(0.3, 6);
+    expect(r.crowd).toBe(0);
+  });
+  it('(b) a slack chain longer than a half circle over its span is flagged, not silently 0', () => {
+    const { net, emb, bar } = setup();
+    const Y = Float64Array.from(emb.P);
+    // ends one stitch width apart, the chain bunched between them
+    const sw = 0.5 * (net.width[bar.a] + net.width[bar.b]);
+    Y[2 * bar.b] = Y[2 * bar.a] + 1.01 * sw; Y[2 * bar.b + 1] = Y[2 * bar.a + 1];
+    for (let i = bar.a + 1; i < bar.b; i++) { Y[2 * i] = Y[2 * bar.a] + 0.5 * sw; Y[2 * i + 1] = Y[2 * bar.a + 1] + 0.01 * (i - bar.a); }
+    const r = barStrain(net, Y, bar.a, bar.b, bar.rest);
+    expect(r.taut).toBe(false);
+    expect(r.crowd).toBe(0);           // its stitches do not overlap …
+    expect(r.long).toBe(true);         // … but its excess chain cannot be judged, and says so
+  });
+  it('(b) a round of doubled chain loops is named "not judged: loop length", never a silent 0 %', () => {
+    const b = block('Rnd 1: mr, 6 sc in ring, join. (6)\nRnd 2: *sc in next st, ch 12* x6, join. (6)\n');
+    expect(b.notJudged.some((x) => x.round === 1 && x.why === 'loop length'), b.message).toBe(true);
+    expect(b.message).toMatch(/Rnd 2 \(chain loops longer than a half circle/);
+  }, 120_000);
+  it('(c) a round with both fabric course and chain bars is judged by the more compressed of the two', () => {
+    expect(judgedCompression({ course: 0.01, bars: -0.3 })).toBe(-0.3);
+    expect(judgedCompression({ course: -0.2, bars: -0.05 })).toBe(-0.2);
+    expect(judgedCompression({ course: null, bars: -0.1 })).toBe(-0.1);
+    expect(judgedCompression({ course: 0.02, bars: null })).toBe(0.02);
+    expect(judgedCompression({ course: -0.4, bars: -0.1 }, true)).toBe(-0.1);   // a loop round: its bars only
+    // a round of sc pairs and ch-2 bars, its bars squeezed: the round reads compressed
+    const p = compilePattern(H + 'Rnd 1: mr, 8 sc in ring, join. (8)\nRnd 2: *sc in next 2 sts, ch 2, sk next st, sc in next st* x2, join. (6)\n').pattern!;
+    const net = buildNetwork(p, paramsFor(p), simConfig);
+    const emb = referenceEmbedding(net);
+    const inc = Uint8Array.from({ length: net.nParticles }, (_, q) => (Number.isNaN(emb.P[2 * q]) ? 0 : 1));
+    const bars = chainBars(net, inc);
+    const Y = Float64Array.from(emb.P);
+    for (const br of bars.get(1) ?? []) { for (let i = br.a + 1; i <= br.b; i++) { Y[2 * i] = Y[2 * br.a]; Y[2 * i + 1] = Y[2 * br.a + 1]; } }
+    const v = roundStrains(net, Y, inc, 2, bars).get(1)!;
+    expect(v.bars).not.toBeNull();
+    expect(v.course).not.toBeNull();
+    expect(judgedCompression(v)).toBe(Math.min(v.course!, v.bars!));
+    expect(judgedCompression(v)).toBeLessThan(-0.2);
+  });
+  it('(d) "stays too full even when pinned out N %" counts N from the natural size', () => {
+    let seen = 0;
+    for (const [, , doubled] of CASES) {
+      const b = block(doubled);
+      if (b.s !== null) continue;
+      seen++;
+      expect(b.message).toContain(`pinned out ${Math.round((b.shownS / b.natural - 1) * 100)} % beyond its natural size`);
+    }
+    expect(seen).toBeGreaterThan(0);
+  }, 300_000);
+});
+
+describe('audit 2 §6: N22 side-by-side fans look for neighbours in their own round only', () => {
+  it('six alike fans of Rnd 4, the round before ending on a fan: alike wale rest lengths', () => {
+    const T = H + 'Rnd 1: mr, 6 sc in ring, join. (6)\nRnd 2: *sc in next st, ch 3* x6, join. (6)\n' +
+      'Rnd 3: ch 2 (loop), 5 dc in next ch-3 sp, *ch 2, 5 dc in next ch-3 sp* x5, join. (30)\nRnd 4: *5 dc in next ch-2 sp, ch 1* x6, join. (30)\n';
+    const p = compilePattern(T).pattern!;
+    expect(p).toBeTruthy();
+    const net = buildNetwork(p, paramsFor(p), simConfig);
+    const r4 = p.graph.rounds[3];
+    const bySpace = new Map<number, number[]>();
+    for (let i = r4.first; i <= r4.last; i++) {
+      const nd = p.graph.nodes[i];
+      const sp = nd.into.find((a) => 'space' in a);
+      if (nd.type !== 'dc' || !sp || !('space' in sp)) continue;
+      if (!bySpace.has(sp.space)) bySpace.set(sp.space, []);
+      for (let q = 0; q < net.m; q++) if (net.kind[q] === WALE && net.I[q] === i) bySpace.get(sp.space)!.push(net.L[q]);
+    }
+    const fans = [...bySpace.values()];
+    expect(fans).toHaveLength(6);
+    for (const f of fans) for (let k = 0; k < f.length; k++) expect(f[k]).toBeCloseTo(fans[1][k], 9);
+  });
 });

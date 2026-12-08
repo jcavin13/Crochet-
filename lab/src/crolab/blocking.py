@@ -578,7 +578,9 @@ def solve_pinned(net, X0: np.ndarray, inc: np.ndarray, pinned: np.ndarray, gtol:
                  options={"maxiter": maxiter, "maxcor": 20, "gtol": gtol, "ftol": 1e-15, "maxfun": 2 * maxiter})
     out = X0.copy()
     out[free] = r.x.reshape(-1, 2)
-    return out, float(r.fun), bool(r.success or float(np.max(np.abs(r.jac))) <= 10 * gtol), int(r.nit)
+    # (audit 2 section 6) no free particles: nothing to solve, trivially converged (np.max of an empty jac raises)
+    small = r.jac is None or r.jac.size == 0 or float(np.max(np.abs(r.jac))) <= 10 * gtol
+    return out, float(r.fun), bool(r.success or small), int(r.nit)
 
 
 def _rest_next(net) -> dict[int, float]:
@@ -653,27 +655,44 @@ def chain_bars(net, inc: np.ndarray) -> dict[int, list[tuple[int, int, float]]]:
     return out
 
 
-def bar_strain(net, Y: np.ndarray, a: int, b: int, rest: float, rest_next: dict[int, float]) -> tuple[float, float]:
-    """What a chain bar a..b says at Y, as (excess, weight) (blockflat.ts barStrain). Taut (a spring
-    along it longer than its rest length): (0, rest) -- a chain's stretch is not judged. Slack: a chain of two or more takes any
-    shape in the plane, so only its stitches are judged -- their tops need (w_a + w_b)/2; a single chain
-    is a spacer and needs the bar's whole rest length: (min(0, chord - need), need)."""
-    taut = False
+def bar_strain(net, Y: np.ndarray, a: int, b: int, rest: float, rest_next: dict[int, float]) -> dict:
+    """What a chain bar a..b says at Y (blockflat.ts barStrain; reworked after audit 2 section 6).
+    Judged: whether its two stitches are pushed into each other -- their tops need (w_a + w_b)/2, a
+    single chain (a spacer) its whole rest length -- slack or taut. Not judged, reported: a taut chain
+    pulled past its nominal length ("stretch"; chain rest lengths are nominal) and a slack chain of two
+    or more longer than a half circle over its span ("long"; the plane cannot tell an arch from excess
+    chain). Returns {crowd, need, stretch, taut, long}."""
+    taut, path = False, 0.0
     for i in range(a, b):
         d = math.hypot(Y[i + 1, 0] - Y[i, 0], Y[i + 1, 1] - Y[i, 1])
+        path += d
         if d > rest_next.get(i, math.inf) * (1 + 1e-9):
             taut = True
-    if taut:
-        return 0.0, rest
     sw = 0.5 * (float(net.width[a]) + float(net.width[b]))
-    need = max(sw, rest) if b - a - 1 == 1 else sw
+    one = b - a - 1 == 1
+    need = max(sw, rest) if one else sw
     chord = math.hypot(Y[b, 0] - Y[a, 0], Y[b, 1] - Y[a, 1])
-    return min(0.0, chord - need), need
+    return {"crowd": min(0.0, chord - need), "need": need,
+            "stretch": max(0.0, path / rest - 1) if taut else 0.0, "taut": taut,
+            "long": (not taut) and (not one) and rest > 0.5 * math.pi * max(chord, sw)}
 
 
-def judged_strain(v: dict):
-    """The judged strain of a round: its fabric course, else its chain bars (audit 2026-12-08)."""
-    return v["course"] if v["course"] is not None else v.get("bars")
+def judged_compression(v: dict, bars_only: bool = False):
+    """A round's judged compression (audit 2 section 6): the more compressed of its fabric course and
+    its chain bars; a loop round's by its bars only. None: nothing to judge."""
+    b = v.get("bars")
+    if bars_only or v["course"] is None:
+        return b
+    return v["course"] if b is None else min(v["course"], b)
+
+
+def judged_stretch(v: dict):
+    """A round's judged stretch: its fabric course's (a bar's chain stretch is not judged)."""
+    return v["course"]
+
+
+def is_judged(v: dict) -> bool:
+    return v["course"] is not None or v.get("bars") is not None
 
 
 def round_strains(net, Y: np.ndarray, inc: np.ndarray, bars: dict | None = None) -> dict[int, dict]:
@@ -719,12 +738,17 @@ def round_strains(net, Y: np.ndarray, inc: np.ndarray, bars: dict | None = None)
     for r in sorted(set(acc) | set(bs)):
         e = acc.get(r, [0.0] * 6)
         bd = bl = 0.0
+        bst, nl = None, 0
         for a, b, L in bs.get(r, []):
-            x, w = bar_strain(net, Y, a, b, L, rn)
-            bd += x
-            bl += w
+            x = bar_strain(net, Y, a, b, L, rn)
+            bd += x["crowd"]
+            bl += x["need"]
+            if x["taut"]:
+                bst = max(bst or 0.0, x["stretch"])
+            if x["long"]:
+                nl += 1
         out[r] = {"course": e[0] / e[1] - 1 if e[1] > 0 else None,
-                  "bars": bd / bl if bl > 0 else None,
+                  "bars": bd / bl if bl > 0 else None, "bar_stretch": bst, "long_bars": nl,
                   "wale": e[2] / e[3] - 1 if e[3] > 0 else None,
                   "loops": e[4] / e[5] - 1 if e[5] > 0 else None}
     return out
@@ -745,7 +769,7 @@ def ring_rounds(g) -> set:
 def _compression(rs: dict, bars_only: set | frozenset = frozenset()) -> tuple[float, int]:
     worst, wr = 0.0, -1
     for r, v in rs.items():
-        x = v.get("bars") if r in bars_only else judged_strain(v)
+        x = judged_compression(v, r in bars_only)
         if x is not None and -x > worst:
             worst, wr = -x, r
     return worst, wr
@@ -754,7 +778,7 @@ def _compression(rs: dict, bars_only: set | frozenset = frozenset()) -> tuple[fl
 def _stretch(rs: dict) -> tuple[float, int]:
     worst, wr = 0.0, -1
     for r, v in rs.items():
-        x = judged_strain(v)
+        x = judged_stretch(v)
         if x is not None and x > worst:
             worst, wr = x, r
     return worst, wr
@@ -962,14 +986,15 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
         comp, wr = shown["compression"]
         verdict, reason = "will not block flat", "ruffle"
         message = (f"{lab(wr)} stays {round(comp * 100)} % too full even when pinned out "
-                   f"{round((hi_s - 1) * 100)} % larger: it would ruffle.")
+                   f"{round((shown['s'] / natural['s'] - 1) * 100)} % beyond its natural size: it would ruffle.")
     else:
         st, wr = shown["stretch"]
         comp, cr = shown["compression"]
         # beyond the natural size (audit 2026-12-08: not beyond the reference size)
         edge = shown["s"] / natural["s"] - 1.0
         if edge >= st:
-            needed, need_round = max(0.0, edge), r1["compression"][1]
+            # the round that holds the edge out: the most compressed at the natural size (audit 2: not s = 1)
+            needed, need_round = max(0.0, edge), natural["compression"][1]
         else:
             needed, need_round = st, wr
         # fullness pressed out at the natural size is blocking work too
@@ -1061,15 +1086,23 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
         v = shown["rounds"].get(r)
         if r in skip:
             not_judged.append((r, "ring"))
-        elif v is None or judged_strain(v) is None:
+        elif v is None or not is_judged(v):
             not_judged.append((r, "unmeasured"))
         else:
             any_judged = True
             if r in loops_r and v.get("bars") is None:
                 not_judged.append((r, "loops"))
+            # partly judged (audit 2 section 6): what the chain bars cannot say
+            if (v.get("bar_stretch") or 0.0) > bc["t1"]:
+                not_judged.append((r, "chain stretch"))
+            if v.get("long_bars", 0) > 0:
+                not_judged.append((r, "loop length"))
     why = {"ring": "worked into a ring, its stitches slide on it",
            "loops": "fans on chain loops with no chain between them, judged for stretch only",
-           "unmeasured": "nothing to measure its course by"}
+           "unmeasured": "nothing to measure its course by",
+           "chain stretch": "its chains are pulled past their nominal length — chain lengths are nominal, so that stretch is not judged",
+           "loop length": ("chain loops longer than a half circle over their span — the plane cannot tell a designed "
+                           "arch from excess chain, so their length is not judged")}
     if not_judged:
         lst = "Not judged: " + "; ".join(f"{lab(r)} ({why[w]})" for r, w in not_judged) + "."
         if not any_judged:

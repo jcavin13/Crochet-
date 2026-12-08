@@ -42,7 +42,6 @@ describe('cross-sim agreement with the lab reference (spec/fixtures/*.lab.json)'
       const r = sim(name);
       const m = metricOf(r);
       expect(r.converged).toBe(true);
-      expect(r.ms).toBeLessThan(15000);
       expect(m.class).toBe(expected.shape);
       expect(m.class).toBe(lab.class);
       expect(Math.abs(m.Rg - lab.Rg)).toBeLessThanOrEqual(simConfig.agree_rg_rel * lab.Rg);

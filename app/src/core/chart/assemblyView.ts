@@ -223,7 +223,7 @@ export function assemblyToSvg(layout: ChartLayout, o: AssemblySvgOptions = {}): 
 .lg .n{fill:${C.ink2}}
 </style>`);
   out.push(`<rect x="${f(x0)}" y="${f(y0)}" width="${f(W)}" height="${f(Hh)}" fill="${C.bg}"/>`);
-  const vbId = svgId('vb', `${f(b.minX)}|${f(b.minY)}|${f(chartW)}|${f(chartH)}|${layout.pieces?.length ?? 0}|${o.title ?? ''}`);
+  const vbId = svgId('vb', `${f(b.minX)}|${f(b.minY)}|${f(chartW)}|${f(chartH)}|${layout.nodes.length}|${o.title ?? ''}`);
   out.push(`<defs><clipPath id="${vbId}"><rect x="${f(b.minX)}" y="${f(b.minY)}" width="${f(chartW)}" height="${f(chartH)}"/></clipPath></defs>`);
   if (o.title) out.push(`<text class="ttl" x="${f(x0 + 0.6)}" y="${f(y0 + 0.95)}">${esc(o.title)}</text>`);
   if (view.kind !== 'all') {

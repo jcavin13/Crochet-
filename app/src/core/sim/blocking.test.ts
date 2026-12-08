@@ -22,7 +22,14 @@ function sourceOf(name: string): string | null {
 }
 const refs = readdirSync(BLOCKING).filter((f) => f.endsWith('.blocking.json')).sort();
 const corpus = readdirSync(CORPUS).filter((f) => f.endsWith('.cro')).sort();
-const compile = (f: string) => compilePattern(readFileSync(CORPUS + f, 'utf8')).pattern;
+// (audit 2 §2) a corpus pattern that does not compile fails the test that uses it, never skips it
+const compile = (f: string) => {
+  const c = compilePattern(readFileSync(CORPUS + f, 'utf8'));
+  if (!c.pattern) throw new Error(`${f} does not compile: ${JSON.stringify(c.diagnostics ?? c).slice(0, 400)}`);
+  return c.pattern;
+};
+// (audit 2 §2) a piece made and blocked flat must be judged and must block: 'not judged' fails
+const BLOCKS = ['blocks flat', 'firm pinning'];
 
 describe('reference embedding and pins: TypeScript = lab (spec/fixtures/extra/blocking)', () => {
   it('has references for the fixtures, the single-piece extras and eight vintage doilies (two layered, two with leaves)', () => {
@@ -72,7 +79,6 @@ describe('the reference embedding is a fold-free start', () => {
   for (const f of corpus) {
     it(f, () => {
       const pat = compile(f);
-      if (!pat) return;
       const net = buildNetwork(pat, paramsFor(pat));
       expect(embeddingIssues(net, referenceEmbedding(net))).toEqual(KNOWN[f] ?? []);
     });
@@ -101,7 +107,7 @@ describe('blocking verdict on the evidence (spec/physics.md §7.3, thresholds in
       const pat = compile(`${name}.cro`);
       expect(pat).toBeTruthy();
       const b = blockFlat(buildNetwork(pat!, paramsFor(pat!)));
-      expect(b.verdict, b.message).not.toBe('will not block flat');
+      expect(BLOCKS, b.message).toContain(b.verdict);
     }, 120_000);
   }
   // layered and lace doilies added 2026-12 (Irish-rose tiers worked behind, notation.md 3.13): made and
@@ -117,7 +123,7 @@ describe('blocking verdict on the evidence (spec/physics.md §7.3, thresholds in
       const pat = compile(`${name}.cro`);
       expect(pat).toBeTruthy();
       const b = blockFlat(buildNetwork(pat!, paramsFor(pat!)));
-      expect(b.verdict, b.message).not.toBe('will not block flat');
+      expect(BLOCKS, b.message).toContain(b.verdict);
     }, 120_000);
   }
   // leaves worked up the other side of their chain (notation.md 3.13, physics.md §7.1 E4b) and a wheel
@@ -132,7 +138,7 @@ describe('blocking verdict on the evidence (spec/physics.md §7.3, thresholds in
       const pat = compile(`${name}.cro`);
       expect(pat).toBeTruthy();
       const b = blockFlat(buildNetwork(pat!, paramsFor(pat!)));
-      expect(b.verdict, b.message).not.toBe('will not block flat');
+      expect(BLOCKS, b.message).toContain(b.verdict);
     }, 120_000);
   }
   for (const name of ['teaching-ruffle-shell-doily', 'teaching-cup-basket']) {
@@ -194,7 +200,7 @@ describe('projects block from the reference embedding (spec/physics.md §7.1 E6b
       // known: a square's Rnd 1 into a chain ring (as the granny square above)
       for (const m of embeddingIssues(net, emb)) expect(m).toBe('Rnd 1: 1 crossing course segment pairs');
       for (let i = 0; i < net.nNodes; i++) if (pat.graph.nodes[i].type !== 'ch') expect(Number.isNaN(emb.P[2 * i]), `node ${i}`).toBe(false);
-      expect(blockFlat(net).verdict).not.toBe('will not block flat');
+      { const b = blockFlat(net); expect(BLOCKS, b.message).toContain(b.verdict); }
     }, 120_000);
   }
 });
@@ -230,7 +236,7 @@ describe('White tidy: lace rounds past the polygon outline (spec/physics.md §7.
     gaps.sort((x, y) => x - y);
     expect(gaps.length).toBeGreaterThan(200);
     expect(gaps[Math.floor(gaps.length / 2)]).toBeLessThan(3);   // the seams close (a corner chord may stay open)
-    expect(blockFlat(net).verdict).not.toBe('will not block flat');
+    { const b = blockFlat(net); expect(BLOCKS, b.message).toContain(b.verdict); }
   }, 120_000);
 });
 
@@ -240,7 +246,7 @@ describe('createSim: the viewer blocks and rests from the reference embedding', 
     const sim = createSim(pat, paramsFor(pat), { blocked: true });
     for (let k = 0; k < 2000 && !sim.step(50).done; k++);
     const b = sim.block()!;
-    expect(b.flat?.verdict).not.toBe('will not block flat');
+    expect(BLOCKS, b.flat?.message).toContain(b.flat?.verdict);
     expect(b.pinNodes?.length).toBe(b.flat!.pins.length);
     expect(sim.metric()).toBeUndefined();   // the free state was never grown
     // flat: every particle in one plane
@@ -414,7 +420,7 @@ describe('fans on chain loops (N20) and spine trees (N21) in the blocked solve',
       const m = pat.graph.nodes.filter((nd) => nd.into.some((a) => 'space' in a && a.space === pat.graph.spaces.indexOf(sp)));
       if (m.length <= sp.chains.length) for (const nd of m) expect(fans.has(nd.id), `node ${nd.id}`).toBe(false);
     }
-    expect(blockFlat(net).verdict).not.toBe('will not block flat');
+    { const b = blockFlat(net); expect(BLOCKS, b.message).toContain(b.verdict); }
   });
   it('a round of scallops only (every stitch in a fan) is judged by its pins, not its pressed fullness: rosette-6 blocks flat', () => {
     const pat = compile('vintage-beeton-doyley-rosette-6.cro')!;
