@@ -998,6 +998,8 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
     if best is None:
         comp, wr = shown["compression"]
         verdict, reason = "will not block flat", "ruffle"
+        # needed: at least the stretch tried (a lower bound — no size in range takes the fullness out), not 0
+        needed, need_round = max(0.0, shown["s"] / natural["s"] - 1), wr
         message = (f"{lab(wr)} stays {round(comp * 100)} % too full even when pinned out "
                    f"{round((shown['s'] / natural['s'] - 1) * 100)} % beyond its natural size: it would ruffle.")
     else:

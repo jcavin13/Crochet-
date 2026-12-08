@@ -365,8 +365,9 @@ describe('audit 2 §6: the chain-bar measure', () => {
     expect(b.verdict).toBe('not judged');   // its only other round is worked into a ring
     expect(b.message).toMatch(/Rnd 2 \(chain loops longer than a half circle/);
   }, 120_000);
-  it('(c) a round with both fabric course and chain bars is judged by the more compressed of the two', () => {
-    expect(judgedCompression({ course: 0.01, bars: -0.3 })).toBe(-0.3);
+  it('(c) a round with both fabric course and chain bars is judged by the two together, length-weighted', () => {
+    expect(judgedCompression({ course: 0.01, bars: -0.3, whole: -0.1 })).toBe(-0.1);   // both: the whole course
+    expect(judgedCompression({ course: 0.01, bars: -0.3 })).toBe(-0.3);                // no whole given: the more compressed
     expect(judgedCompression({ course: -0.2, bars: -0.05 })).toBe(-0.2);
     expect(judgedCompression({ course: null, bars: -0.1 })).toBe(-0.1);
     expect(judgedCompression({ course: 0.02, bars: null })).toBe(0.02);
@@ -382,8 +383,13 @@ describe('audit 2 §6: the chain-bar measure', () => {
     const v = roundStrains(net, Y, inc, 2, bars).get(1)!;
     expect(v.bars).not.toBeNull();
     expect(v.course).not.toBeNull();
-    expect(judgedCompression(v)).toBe(Math.min(v.course!, v.bars!));
-    expect(judgedCompression(v)).toBeLessThan(-0.2);
+    expect(v.whole).not.toBeNull();
+    expect(judgedCompression(v)).toBe(v.whole);
+    // a length-weighted mean of the two: never above the course (the crushed bars pull the round down),
+    // never below the bars (one short bar does not outweigh the fabric around it)
+    expect(v.bars!).toBeLessThan(-0.5);
+    expect(v.whole!).toBeLessThan(v.course! - 0.05);
+    expect(v.whole!).toBeGreaterThan(v.bars!);
   });
   it('(d) "stays too full even when pinned out N %" counts N from the natural size', () => {
     // compression_tol 0: no size takes the last bit of fullness out, so no s* and the message is the "stays too full" one

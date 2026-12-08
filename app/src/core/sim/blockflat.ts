@@ -77,7 +77,8 @@ export interface FlatBlockResult {
    */
   natural: number;
   naturalBound: 'min' | 'ref' | null;
-  /** max(s − 1, largest round course stretch at s): what the blocker has to stretch */
+  /** max(s* ÷ natural − 1, largest judged course stretch at s*, pressed compression): what the blocker has to
+   *  stretch beyond the natural size; with no s* (stays too full), a lower bound: the largest stretch tried */
   needed: number;
   neededRound: number;
   stretch: number; stretchRound: number;
@@ -944,6 +945,8 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
     if (!b) {
       const [comp, wr] = shown.compression;
       verdict = 'will not block flat'; reason = 'ruffle';
+      // needed: at least the stretch tried (a lower bound — no size in range takes the fullness out), not 0
+      needed = Math.max(0, shown.s / natural!.s - 1); needRound = wr;
       message = `${lab(wr)} stays ${pct(comp)} % too full even when pinned out ${pct(shown.s / natural!.s - 1)} % beyond its natural size: it would ruffle.`;
     } else {
       const [st, wr] = shown.stretch;

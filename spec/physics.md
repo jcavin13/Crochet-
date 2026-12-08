@@ -385,9 +385,14 @@ cannot overlap, need = (w_a + w_b)/2; a single chain is a spacer with no room to
 rest length — and, when a link is longer than its rest (*taut*), *stretch* = path / rest − 1. What
 the verdict judges, and what it names instead:
 * **judged** — a *slack* bar's crowding: yarn to spare between two stitches pressed together is a
-  round too full. A round's judged compression is the more compressed of its fabric course and its
-  bars (Σ crowd / Σ need) — both, when it has both (`judgedCompression`); a loop round's by its bars
-  only; its judged stretch is its fabric course's.
+  round too full. A round with both a fabric course and bars is judged by the two together — its
+  whole course, springs and bars in series, length-weighted: (Σ(L − L0) + Σ crowd) / (Σ L0 + Σ need)
+  (`judgedCompression`, `whole`) — so sc pairs cannot hide crushed bars, and one crowded bar between
+  two long shells does not outweigh the shells (taking the more compressed of the two read three
+  made-flat vintage pieces as ruffling); a round with only one, by that one; a loop round's by its
+  bars only; its judged stretch is its fabric course's. Limit: a slack bar is under no force (no
+  contact), so its chord is where the solver left it — fans of dc with ch-1 between (crosswise fan
+  edgings) read their bars crowded under a stretched course.
 * **named "not judged: taut chains"** — a round with a taut bar pulled more than t1 past its nominal
   length, or drawing its two stitches into each other by more than compression_tol of their need. A
   taut chain is held by the pins or by a later round worked into it; its stretch cannot be read as
