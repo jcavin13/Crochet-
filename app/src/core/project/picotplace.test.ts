@@ -10,6 +10,7 @@ import { blanketParams } from '../blanket';
 import { designMotif } from '../motif/design';
 import { presetById } from '../motif/presets';
 import { DEFAULT_SPEC, checkProject, planLayout, type LayoutSpec } from '../motif/layout';
+import { picotReachMm } from '../motif/layout/plan';
 import type { MotifDesign } from '../motif/types';
 import { compilePattern } from '../notation';
 import type { Graph } from '../graph/types';
@@ -102,7 +103,8 @@ describe('motif layouts joined at picots (fillerJoins: picots), placed from the 
     const defOf = new Map<string, string>();
     for (const line of bare.split('\n')) { const m = line.match(/^make (Motif \d+): ([^,.]+)/); if (m) defOf.set(m[1], m[2]); }
     const mainDef = defOf.get('Motif 1')!;
-    const rOf = (name: string) => (defOf.get(name) === mainDef ? main : fill).edge.circumradiusMm;
+    // a piece joined at picots touches at its picot tips: circumradius + picot reach (motif/layout/plan.ts)
+    const rOf = (name: string) => { const d = defOf.get(name) === mainDef ? main : fill; return d.edge.circumradiusMm + picotReachMm(d, W); };
     const { place, worst } = fromJoins(g, rOf);
     // the centres match the emitted ones, up to one rigid motion (fixed by Motif 1 and the piece farthest from it)
     const pieces = (g.pieces ?? []).filter((p) => p.role === 'piece');
