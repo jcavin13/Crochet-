@@ -154,6 +154,7 @@
             "piece": {"type": "integer", "minimum": 0}, "side": {"type": "integer", "minimum": 1}, "to": {"type": "integer", "minimum": 0}, "toSide": {"type": "integer", "minimum": 1},
             "method": {"enum": ["as you go", "sc seam", "sl st seam", "whip stitch", "mattress"]},
             "point": {"type": "integer", "minimum": 1}, "toPoint": {"type": "integer", "minimum": 1},
+            "pointAt": {"type": "number", "minimum": 1, "description": "picot / loop joins between circles: the joined picot's position on piece, in touch-point steps (1-based, fractional)"}, "toPointAt": {"type": "number", "minimum": 1, "description": "… on to"},
             "blo": {"type": "boolean"}, "easing": {"type": "boolean"}, "at": {"enum": ["loops", "picots"], "description": "join-as-you-go only at the side's chain loops, or only at its picots (spec/project.md 4)"}, "index": {"type": "integer", "minimum": 1, "description": "joining picot a to picot b / loop a to loop b: a"}, "toIndex": {"type": "integer", "minimum": 1, "description": "… b"}}}}
       }
     }

@@ -2203,6 +2203,7 @@ def _mitre_rows(g: Graph, out, r1: int, last: int, row_ids, opts: dict | None = 
         return
     cols = []
     corner_ch: set[int] = set()
+    apex_nodes: list[int] = []
     for sp0 in sorted(groups_of(top), key=lambda sp: out.qx[sp["chains"][0]]):
         col: dict[int, float] = {}
         sp = sp0
@@ -2222,6 +2223,7 @@ def _mitre_rows(g: Graph, out, r1: int, last: int, row_ids, opts: dict | None = 
                 if not out.has[a0["node"]]:
                     return
                 col[g.nodes[a0["node"]]["round"]] = float(out.qx[a0["node"]])
+                apex_nodes.append(a0["node"])
                 sp = None
         cols.append(col)
     K = len(cols)
@@ -2260,7 +2262,17 @@ def _mitre_rows(g: Graph, out, r1: int, last: int, row_ids, opts: dict | None = 
                 return X[q]
         return ap
     if (opts or {}).get("even_sides"):
-        _even_mitre(g, out, r1, last, row_ids, h, K, t, nrm, ap, X, xs_of, y0, corner_ch)
+        # (round 12) Row 1 carries the corner increase (generator 2): each apex stitch is one of three
+        # or more worked into one foundation node, so the apex is the foundation's corner
+        def fan(i):
+            an = g.nodes[i]["into"]
+            if not an or "node" not in an[0]:
+                return 0
+            a = an[0]["node"]
+            return len([j for j in row_ids(r1) if _counts(g, j)
+                        and any("node" in b and b["node"] == a and not b.get("part") for b in g.nodes[j]["into"])])
+        from_foundation = len(apex_nodes) == K and all(fan(i) >= 3 for i in apex_nodes)
+        _even_mitre(g, out, r1, last, row_ids, h, K, t, nrm, ap, X, xs_of, y0, corner_ch, from_foundation)
         return
     for i in range(n):
         if not out.has[i] or g.nodes[i]["round"] > last:
@@ -2283,7 +2295,8 @@ def _sgn1(x: float) -> float:
     return 1.0 if x > 0 else -1.0 if x < 0 else 1.0
 
 
-def _even_mitre(g: Graph, out, r1: int, last: int, row_ids, h, K: int, t, nrm, ap, X, xs_of, y0: float, corners: set) -> None:
+def _even_mitre(g: Graph, out, r1: int, last: int, row_ids, h, K: int, t, nrm, ap, X, xs_of, y0: float, corners: set,
+                from_foundation: bool = False) -> None:
     """Round 11 (`even_sides`, TypeScript evenMitre): the mitred strip laid side by side from mitre to
     mitre. The corner apex is Row 1's centre line; each row's run between two corner columns spans the
     inner side's length plus 2*d_c (d_c its middle's height above that line), its tops h/2 clear of
@@ -2298,7 +2311,7 @@ def _even_mitre(g: Graph, out, r1: int, last: int, row_ids, h, K: int, t, nrm, a
             continue
         h_row[r] = float(np.mean([float(h[i]) for i in st])) if h is not None else 0.0
         top[r] = float(np.mean([float(out.qy[i]) for i in st]))
-    ya = top.get(r1, y0) - 0.5 * h_row.get(r1, 0.0)
+    ya = y0 if from_foundation else top.get(r1, y0) - 0.5 * h_row.get(r1, 0.0)
     C = [(ap[0], ya)]
     for j in range(1, K):
         C.append((C[j - 1][0] + t[j][0] * (ap[j] - ap[j - 1]), C[j - 1][1] + t[j][1] * (ap[j] - ap[j - 1])))
@@ -2330,7 +2343,8 @@ def _even_mitre(g: Graph, out, r1: int, last: int, row_ids, h, K: int, t, nrm, a
         tj = t[k]
         n0, n1 = nrm(j), nrm(j + 1)
         u = x - xs[j]
-        if d < 0:
+        # (with the apex on the foundation, the foundation chain lies on that line: laid as below it)
+        if d < 0 or (from_foundation and d <= 1e-9):
             if 1 <= k < K and xs[k] - xs[j] > 1e-9:
                 u *= max(0.5, (ap[k] - ap[j] + 2 * d) / (xs[k] - xs[j]))
             elif ends and k == 0 and xs[0] - lo.get(r, x) > 1e-9:

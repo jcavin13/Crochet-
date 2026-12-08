@@ -222,6 +222,14 @@ def reference_embedding(net: Network, upto_round: int | None = None) -> Embeddin
         # own chains) -- not a circle: drawn by their own rest lengths
         kind = "outline"
         _geodesic_layout(net, inc, P, placed)
+    elif getattr(net, "stadium", None) is not None:
+        # E2o (round 12, crolab.stadium): an oval worked round both sides of a foundation chain is a stadium
+        kind = "outline"
+        st = net.stadium
+        for i in range(n):
+            if inc[i] and st.has[i]:
+                P[i] = (st.qx[i], st.qy[i])
+                placed[i] = True
     else:
         _circle_layout(net, inc, P, placed, radii)
         for p in net.virtual_space:

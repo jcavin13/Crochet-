@@ -135,11 +135,16 @@ verdict; relaxed numbers are not compared across machines).
 Rules E1–E6 (`crolab/embedding.py` docstring, normative):
 
 * **E1** pieces with an outline layout (N8–N10, N16): every node at its reference position Q.
-  **E1r** (2026-12-12, round 11; TypeScript `outline.ts`, gated off for `buildNetwork`'s `version: 1`,
-  decision 55; the lab's `outline.py` does not have it yet, and no fixture or blocking reference has
-  these shapes): three row-layout rules for edging strips.
+  **E1r** (2026-12-12, round 11; TypeScript `outline.ts` `OutlineOptions`, gated off for
+  `buildNetwork`'s `version: 1`, decision 55; mirrored in the lab's `outline.py` `build_outline(...,
+  opts)`, which `crolab.network` always passes on; pinned by the blocking references
+  `edging_frame_scallop`, `edging_crosswise_frame` and `edging_crosswise_fan2`): three row-layout
+  rules for edging strips.
   (a) *Mitred frames* (`evenMitre`): the corner apex is Row 1's centre line (the edging designer
-  sizes each row's corner increase from it); each side of a row runs from mitre to mitre — its
+  sizes each row's corner increase from it) — or (round 12) the foundation's corner when Row 1
+  carries the corner increase itself (each apex stitch one of three or more worked into one
+  foundation node: generator 2's `2a+1 sts in` the corner chain, whose increases are sized from the
+  foundation); each side of a row runs from mitre to mitre — its
   middle (height d_c above the apex line) spans the inner side plus 2·d_c, its stitches evenly, its
   tops standing h/2 and half the corner chain's width clear of the mitre, the corner chain on it;
   with three corners the two end runs reach the fourth corner's mitre likewise (the sewn ends); the
@@ -157,13 +162,27 @@ Rules E1–E6 (`crolab/embedding.py` docstring, normative):
   (c) *A fan the next row goes round* (`roundFans`): a fan of ≥ 5 stitches in a chain loop (N8e) that
   only the next row works into, one stitch in each (`ch 1, (dc, ch 1) in each st across`): the fan is
   laid as a scallop as N8e lays a free one, and each of those stitches stands its height out from its
-  fan stitch, away from the fan's base, the chains between them on that second arc. (Before: fan and
-  row lay straight out of the band, "will not block flat 27.8 %".)
+  fan stitch, away from the fan's base, the chains between them on that second arc; a node past the
+  arc's last stitch (the `ch 1` after it) goes on round that arc by half its last step — never onto
+  the stitch (a spring of rest length 0 has k/L = ∞ and turns the blocked solve's energy into NaN; a
+  draft of this rule did that and read "blocks flat 6.3 %"). (Before: fan and row lay straight out of
+  the band, "will not block flat 27.8 %"; with the rule the two-row fan swatch reads "firm pinning
+  14.6 %", the full strip "will not block flat 21.5 %": the rows round the fan are still short.)
 * **E2** circular pieces: every closed course is a circle — round r at the flatness rule's radius
   ρ_r (spec/flatness.md), a chain ring at C/2π; node i at angle φ_g + σ_g·2π·u_i (u the N1 course
   coordinate); σ_g, φ_g fitted to the angles of the first already-placed anchor (in another course)
   of each node: σ = −1 when the wrapped angle steps between consecutive anchors sum negative, φ the
   circular mean of θ_a − σ·2π·u_i.
+* **E2o** (2026-12-12, round 12; TypeScript `embedding.ts` `stadiumLayout`, `Network.oval`, not for
+  `version: 1`; lab `embedding._stadium_layout`): an oval worked round both sides of a foundation
+  chain (flatness `ovalParts`: notation 3.9 "working along the other side of the chain", not a
+  rectangle in the round) is a stadium, not E2's disc (which pulled the chain across its middle):
+  the foundation chain straight at its chain widths, its two end chains (three or more stitches of
+  round 1) the centres of the half-circle ends; round k's nodes with a course contribution on the
+  stadium at distance d_k = Σ_{j≤k} h̄_j from that segment (perimeter 2L + 2πd_k) by their course
+  coordinate u, the start and direction fitted (circular mean) to their anchors projected onto it (a
+  side keeps its x, an end its angle; round 1's two sides by the anchor's `part: base`); the rest
+  (picots, joins) by the harmonic fill. Kind `outline`. Pinned by the blocking reference `oval_mat`.
 * **E3** radial deviation dev: a node inherits the mean dev of its placed anchors in other courses;
   then per round **E3a** the chains of a chain loop of its own round hang between the loop's two end
   nodes as a *taut* bump R_a + (R_b − R_a)t + B·sin πt (t = (k − ½)/m), B fitted (bisection) so the

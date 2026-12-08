@@ -1631,6 +1631,7 @@ function mitreRows(g: Graph, out: Outline, r1: number, last: number, rowIds: (r:
   if (top < 0) return;
   const cols: Map<number, number>[] = [];     // per corner: row -> x
   const cornerCh = new Set<number>();          // the first chain of each corner group's chain
+  const apexNodes: number[] = [];              // the stitch each corner column stands on (its apex)
   for (const sp0 of groupsOf(top).sort((p, q) => out.qx[p.chains[0]] - out.qx[q.chains[0]])) {
     const col = new Map<number, number>();
     let sp: typeof sp0 | undefined = sp0;
@@ -1640,7 +1641,7 @@ function mitreRows(g: Graph, out: Outline, r1: number, last: number, rowIds: (r:
       const a0: Graph['nodes'][number]['into'][number] | undefined = g.nodes[sp.chains[0] - 1].into[0];
       if (!a0) return;
       if ('space' in a0) { const below: typeof sp0 = g.spaces[a0.space]; if (!groupsOf(below.round).includes(below)) return; sp = below; }
-      else { if (!out.has[a0.node]) return; col.set(g.nodes[a0.node].round, out.qx[a0.node]); sp = undefined; }
+      else { if (!out.has[a0.node]) return; col.set(g.nodes[a0.node].round, out.qx[a0.node]); apexNodes.push(a0.node); sp = undefined; }
     }
     cols.push(col);
   }
@@ -1670,7 +1671,19 @@ function mitreRows(g: Graph, out: Outline, r1: number, last: number, rowIds: (r:
   const C: P2[] = [[ap[0], y0]];
   for (let j = 1; j < K; j++) C.push([C[j - 1][0] + t[j][0] * (ap[j] - ap[j - 1]), C[j - 1][1] + t[j][1] * (ap[j] - ap[j - 1])]);
   const xsOf = (r: number): number[] => { for (let q = Math.min(r, last); q >= r1; q--) if (X.has(q)) return X.get(q)!; return ap; };
-  if (opts.evenSides === true) { evenMitre(g, out, r1, last, rowIds, h, K, t, nrm, ap, X, xsOf, y0, cornerCh); return; }
+  if (opts.evenSides === true) {
+    // (round 12) Row 1 carries the corner increase (`2a+1 sts in` the corner chain, generator 2): each
+    // apex stitch is one of three or more worked into one foundation node — the corners are sized from
+    // the foundation, so the apex is the foundation's corner, not Row 1's centre line
+    const fan = (i: number) => {
+      const a = g.nodes[i].into[0];
+      if (!a || !('node' in a)) return 0;
+      return rowIds(r1).filter((j) => counts(g, j) && g.nodes[j].into.some((b) => 'node' in b && b.node === a.node && !b.part)).length;
+    };
+    const fromFoundation = apexNodes.length === K && apexNodes.every((i) => fan(i) >= 3);
+    evenMitre(g, out, r1, last, rowIds, h, K, t, nrm, ap, X, xsOf, y0, cornerCh, fromFoundation);
+    return;
+  }
   for (let i = 0; i < n; i++) {
     if (!out.has[i] || g.nodes[i].round > last) continue;
     const xs = xsOf(Math.max(r1, g.nodes[i].round));
@@ -1700,7 +1713,8 @@ function mitreRows(g: Graph, out: Outline, r1: number, last: number, rowIds: (r:
  * (Row 1 short, the corner stitches piled up past it or torn from it) and the ends fell short.
  */
 function evenMitre(g: Graph, out: Outline, r1: number, last: number, rowIds: (r: number) => number[], h: ArrayLike<number> | undefined,
-  K: number, t: P2[], nrm: (j: number) => P2, ap: number[], X: Map<number, number[]>, xsOf: (r: number) => number[], y0: number, corners: Set<number>): void {
+  K: number, t: P2[], nrm: (j: number) => P2, ap: number[], X: Map<number, number[]>, xsOf: (r: number) => number[], y0: number, corners: Set<number>,
+  fromFoundation = false): void {
   const n = g.nodes.length;
   const hRow = new Map<number, number>(), top = new Map<number, number>();
   for (let r = 0; r <= last; r++) {
@@ -1709,7 +1723,7 @@ function evenMitre(g: Graph, out: Outline, r1: number, last: number, rowIds: (r:
     hRow.set(r, h ? npMean(st.map((i) => h[i])) : 0);
     top.set(r, npMean(st.map((i) => out.qy[i])));
   }
-  const ya = (top.get(r1) ?? y0) - 0.5 * (hRow.get(r1) ?? 0);
+  const ya = fromFoundation ? y0 : (top.get(r1) ?? y0) - 0.5 * (hRow.get(r1) ?? 0);
   const C: P2[] = [[ap[0], ya]];
   for (let j = 1; j < K; j++) C.push([C[j - 1][0] + t[j][0] * (ap[j] - ap[j - 1]), C[j - 1][1] + t[j][1] * (ap[j] - ap[j - 1])]);
   // each row's extent (outer edges of its first and last nodes) and the foundation's, for the end runs
@@ -1738,7 +1752,8 @@ function evenMitre(g: Graph, out: Outline, r1: number, last: number, rowIds: (r:
     while (k < K && xs[k] < x) k++;
     const j = Math.max(0, k - 1);
     const tj = t[k];
-    if (d < 0) {
+    // (with the apex on the foundation, the foundation chain lies on that line: it is laid as below it)
+    if (d < 0 || (fromFoundation && d <= 1e-9)) {
       // below the apex line (the foundation, the inner edge): from inner mitre to inner mitre, its
       // corner shortened by |d| a side (it lies on the inside of the turn, eased in, not crossing)
       let u = x - xs[j];
