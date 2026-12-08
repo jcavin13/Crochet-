@@ -776,6 +776,8 @@ class RoundParser {
       const t = this.toks[this.i];
       if (t.kind === 'punct' && t.low !== '-') break;
       if (this.isRepFrom()) break;
+      // an extent or a repeat count after the name ("… of Rnd 3 of Body around", "… of Body x6")
+      if (this.i > start && (this.isWord(t, 'around', 'across') || this.toCornerLength() || (this.isWord(t, 'to') && this.isWord(this.peek(1), 'end')) || (this.isWord(t, 'x') && this.isInt(this.peek(1))))) break;
       this.i++;
     }
     if (this.i === start) return undefined;

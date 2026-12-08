@@ -313,6 +313,8 @@ export interface PieceContext {
   roundOfPiece?: (piece: string, label: string, alt: string, span: Span) => number;
   /** the pieces whose rounds this piece worked into, with those rounds (filled while compiling) */
   worksInto?: { piece: string; round: number }[];
+  /** the anchors (anchorId) this piece took in those rounds: its stitches there are not joins */
+  crossAnchors?: Set<string>;
 }
 
 /** A side of an earlier piece chosen by `along` (entries in facing order, global ids). */
@@ -1974,6 +1976,7 @@ class Compiler {
     const k = this.earlierCursor(idx, cross);
     const from = into.length;
     const r = this.withCursor(k, () => this.resolve(plain, into));
+    if (cross && this.ctx) { const set = this.ctx.crossAnchors ??= new Set(); for (let j = from; j < into.length; j++) set.add(anchorId(into[j])); }
     c.usedEarlier = true;
     if (into.length > from) c.lastUsed = into[into.length - 1];
     return r;
@@ -2777,7 +2780,10 @@ class Compiler {
     if (r.ref?.kind === 'of') {
       const c = this.cur;
       const idx = this.roundOf(r.ref, c.ast.span);
-      if (idx !== c.index - 1) return this.withCursor(this.earlierCursor(idx), () => this.hasRemaining(r.u));
+      // a round of another piece always has its own cursor, even when it is the round just
+      // before in the project (resolveRound)
+      const cross = !!r.ref.piece;
+      if (idx !== c.index - 1 || cross) return this.withCursor(this.earlierCursor(idx, cross), () => this.hasRemaining(r.u));
     }
     return this.hasRemaining(r.u, limit);
   }
