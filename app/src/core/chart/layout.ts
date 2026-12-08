@@ -177,7 +177,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
   const shapes = opts.shapes !== false;
   const borderStart = !radial && shapes ? graph.rounds.findIndex((r, k) => k > 0 && r.kind === 'round' && graph.rounds[k - 1].kind === 'row') : -1;
   const stadium = radial && shapes && safe(() => detectStadium(graph), false);
-  const poly = radial && shapes && !stadium && opts.symmetric !== false ? safe(() => detectPolygon(graph), null) : null;
+  const poly = radial && shapes && !stadium && opts.symmetric !== false ? safe(() => trustedCorners(graph, detectPolygon(graph)), null) : null;
   // a rectangle worked round a foundation chain (corners growing every round): from its first
   // cornered round on, rounded rectangles round the chain instead of stadiums
   const stadRect = stadium ? safe(() => detectStadiumRectangle(graph), null) : null;
@@ -1718,7 +1718,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         const h = F.height(p.x, p.y);
         sh += h; si += p.ramp; maxH = Math.max(maxH, h);
       }
-      if (beyondTch.has(it.rep) && pts.length) { const [bx, by] = F.pos(s, F.height(pts[0].x, pts[0].y)); pts[0] = { x: bx, y: by }; }
+      if ((beyondTch.has(it.rep) || filetFoot.has(it.rep)) && pts.length) { const [bx, by] = F.pos(s, F.height(pts[0].x, pts[0].y)); pts[0] = { x: bx, y: by }; }
       // (rows: stitches worked together into a chain space — filet's "2 dc in next ch-2 sp" — stand
       // upright, each over its own place in the space, evenly across it: a solid mesh reads as a
       // filled square, not as a V from the space's middle)
@@ -3625,3 +3625,37 @@ export function outlineRadius(r: ChartRound, theta: number): number {
   const t = f - Math.floor(f);
   return o[i] * (1 - t) + o[(i + 1) % M] * t;
 }
+
+/**
+ * The polygon's corner groups as the chart uses them: a round's groups that the next round's corners
+ * are not worked over are dropped (the round is then cornered under the next round's corners).
+ * (A "bridged" corner — "ch 5, sk next sp" — turned by the round above, while the detector took the
+ * round's fans for its corners: drawn as found, every corner of the round above stood mid-side and the
+ * squared rounds swirled a quarter turn.)
+ */
+function trustedCorners(g: Graph, poly: ReturnType<typeof detectPolygon>): ReturnType<typeof detectPolygon> {
+  if (!poly) return poly;
+  const groups = new Map(poly.groups);
+  const ks = [...groups.keys()].sort((a, b) => b - a);
+  for (const k of ks) {
+    const up = groups.get(k + 1), own = groups.get(k);
+    if (!up || !own || up.length !== own.length) continue;
+    const near = (id: number) => own.some((gr) => id >= Math.min(...gr) - 1 && id <= Math.max(...gr) + 1);
+    // (a corner of the round above that is a bare chain arc, worked into nothing, is no evidence)
+    let over = 0, seen = 0;
+    for (const gr of up) {
+      const ids: number[] = [];
+      for (const u of gr) for (const a of g.nodes[u]?.into ?? []) {
+        if ('node' in a) ids.push(a.node);
+        else ids.push(...(g.spaces[a.space]?.chains ?? []));
+      }
+      const under = ids.filter((id) => g.nodes[id]?.round === k);
+      if (!under.length) continue;
+      seen++;
+      if (under.some(near)) over++;
+    }
+    if (seen && over * 2 < seen) groups.delete(k);
+  }
+  return groups.size === poly.groups.size ? poly : { ...poly, groups };
+}
+

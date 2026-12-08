@@ -191,6 +191,29 @@ export const MOTIF_PRESETS: MotifPreset[] = [
     spec: { v: 1, gen: 3, shape: 'square', title: 'Lacy mesh square', palette: pal('meadow', 3), colorPlan: { kind: 'centre-rings-edge' },
       layers: [{ kind: 'granny-start' }, { kind: 'solid' }, { kind: 'mesh-border', params: { corner: 'lp-2-3' } }, { kind: 'edge' }] },
   },
+  // generator 3, round five (issue M14): picot circles and the small fillers that join between them at
+  // picots only (layouts with `fillerJoins: 'picots'`: circles in square packing with a filler in each
+  // star-shaped gap, or in hex packing with a tiny filler in each triangular gap)
+  {
+    id: 'picot-circle-8', label: 'Picot circle, 8 picots', blurb: 'A dc centre and two hdc rounds with a picot edge of eight picots, one every 45° — in square packing each circle joins its four neighbours and the four fillers between them at its picots.',
+    spec: { v: 1, gen: 3, shape: 'circle', repeats: 8, title: 'Picot circle (8 picots)', palette: pal('meadow', 3), colorPlan: { kind: 'centre-rings-edge' },
+      layers: [{ kind: 'ring', params: { st: 'dc' } }, { kind: 'band' }, { kind: 'band' }, { kind: 'edge-picot', params: { every: 4 } }] },
+  },
+  {
+    id: 'picot-filler-4', label: 'Picot filler, 4 picots', blurb: 'A small sc ring with four picots, one every 90° — the filler for the star-shaped gap between four picot circles (8 picots), joined to each at a picot.',
+    spec: { v: 1, gen: 3, shape: 'circle', repeats: 4, title: 'Picot filler (4 picots)', palette: pal('meadow', 1), colorPlan: { kind: 'single' },
+      layers: [{ kind: 'ring', params: { st: 'sc' } }, { kind: 'edge-picot', params: { every: 3 } }] },
+  },
+  {
+    id: 'picot-circle-24', label: 'Picot circle, 24 picots', blurb: 'A large dc circle with a picot edge of twenty-four picots, one every 15° — in hex packing each circle joins its six neighbours and the six tiny fillers between them at every other picot.',
+    spec: { v: 1, gen: 3, shape: 'circle', repeats: 12, title: 'Picot circle (24 picots)', palette: pal('sea', 3), colorPlan: { kind: 'centre-rings-edge' },
+      layers: [{ kind: 'ring', params: { st: 'dc' } }, { kind: 'band' }, { kind: 'band' }, { kind: 'band' }, { kind: 'band' }, { kind: 'band' }, { kind: 'edge-picot', params: { every: 3 } }] },
+  },
+  {
+    id: 'picot-filler-3', label: 'Picot filler, 6 picots (triangle gaps)', blurb: 'A tiny sc ring with six picots — the filler for the gap between three picot circles (24 picots): three of its picots, every other one, join the three circles.',
+    spec: { v: 1, gen: 3, shape: 'circle', repeats: 3, title: 'Picot filler (triangle gap)', palette: pal('sea', 1), colorPlan: { kind: 'single' },
+      layers: [{ kind: 'ring', params: { st: 'sc' } }, { kind: 'edge-picot', params: { every: 3 } }] },
+  },
 ];
 
 export const presetById = (id: string) => MOTIF_PRESETS.find((p) => p.id === id);

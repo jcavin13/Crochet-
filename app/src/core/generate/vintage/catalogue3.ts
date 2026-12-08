@@ -19,7 +19,7 @@
  *               the block, ch L, sc in next sp, ch L`: a solid wheel turned into spikes.
  */
 import type { Entry, Height, Op, ParamValue, RoundParams, Stitch } from '../types';
-import { P, mirrored, num, range, spread, st, stitchCount, type Candidate, type Motif, type MotifCtx } from '../motifkit';
+import { P, mirrored, num, range, spread, st, stAxes, stitchCount, type Candidate, type Motif, type MotifCtx } from '../motifkit';
 
 const fmtCh = (v: ParamValue) => `ch ${v}`;
 const stepOf = (ctx: MotifCtx) => ctx.step ?? 0;
@@ -70,6 +70,103 @@ function withTravel(ctx: MotifCtx, cands: Candidate[]): Candidate[] {
   return out;
 }
 
+/** Entries of the round below an op takes (a cluster over n stitches: n). */
+function consumes(o: Op): number {
+  switch (o.k) {
+    case 'skipSt': return o.n;
+    case 'skipSp': return 1;
+    case 'into': return o.place.to === 'st' || o.place.to === 'sp' ? 1 : 0;
+    case 'each': return o.count;
+    case 'tog': return o.legs;
+    default: return 0;
+  }
+}
+/**
+ * The ops of a sector written from its R-th entry below instead of its first (the same fabric, the
+ * round starting R entries on): split at that entry (a run of stitches or skips may be cut, a cluster
+ * may not: null), turned, and any chain before the first stitch moved to the end (cyclically the same
+ * place). R = 0: the ops as they are.
+ */
+function rotateOps(ops: Op[], R: number): Op[] | null {
+  if (R === 0) return ops;
+  if (ops.some((o) => 'rnd' in o && o.rnd !== undefined)) return null;
+  let at = 0;
+  const head: Op[] = [], tail: Op[] = [];
+  for (const o of ops) {
+    const n = consumes(o);
+    if (at >= R) { tail.push(o); at += n; continue; }
+    if (at + n <= R) { head.push(o); at += n; continue; }
+    // cut inside this op
+    const k = R - at;
+    if (o.k === 'skipSt') { head.push({ k: 'skipSt', n: k }); tail.push({ k: 'skipSt', n: o.n - k }); }
+    else if (o.k === 'each') { head.push({ ...o, count: k }); tail.push({ ...o, count: o.count - k }); }
+    else return null;
+    at += n;
+  }
+  if (at <= R) return null;
+  const out: Op[] = [];
+  const add = (o: Op) => {
+    const l = out[out.length - 1];
+    if (l?.k === 'each' && o.k === 'each' && JSON.stringify(l.s) === JSON.stringify(o.s)) out[out.length - 1] = { ...l, count: l.count + o.count };
+    else if (l?.k === 'skipSt' && o.k === 'skipSt' && l.rnd === undefined && o.rnd === undefined) out[out.length - 1] = { k: 'skipSt', n: l.n + o.n };
+    else out.push(o);
+  };
+  for (const o of [...tail, ...head]) add(o);
+  // chains (and picots) before the first stitch belong at the end
+  const lead: Op[] = [];
+  while (out.length && out.findIndex((o) => o.k !== 'skipSt' && o.k !== 'skipSp') >= 0) {
+    const i = out.findIndex((o) => o.k !== 'skipSt' && o.k !== 'skipSp');
+    const o = out[i];
+    if (o.k !== 'ch' && o.k !== 'picot') break;
+    lead.push(...out.splice(i, 1));
+  }
+  out.push(...lead);
+  return out;
+}
+/**
+ * Engine 4 and later, mirror axes on the solid round below: each candidate again turned so that its
+ * block — `w` stitches, the first its ops make — is centred on an axis (a round of `P` stitches a
+ * repeat). The later rounds of the layer find the block wherever the round starts (`fromBlock`).
+ */
+function onAxes(ctx: MotifCtx, cands: Candidate[], w: (c: Candidate) => number): Candidate[] {
+  if (!mirrored(ctx.prev)) return cands;
+  const Pn = ctx.prev.entries.length;
+  const ax = stAxes(ctx.prev);
+  const out = [...cands];
+  for (const c of cands) {
+    const W = w(c);
+    const starts = new Set<number>();
+    for (const a of ax) for (const cc of [a, a + Pn]) if ((((cc - W + 1) % 2) + 2) % 2 === 0) starts.add((((cc - W + 1) / 2) % Pn + Pn) % Pn);
+    for (const s0 of starts) {
+      if (s0 === 0) continue;
+      const ops = rotateOps(c.ops, (Pn - s0) % Pn);
+      if (ops) out.push({ ...c, ops, cost: c.cost + 0.005 });
+    }
+  }
+  return out;
+}
+/**
+ * A later round of a layer, read from its block: the round below turned so that it starts at the
+ * first rotation the round's own reading (`body`) accepts, and the ops it gives turned back to where
+ * the round below starts.
+ */
+function fromBlock(E: Entry[], body: (N: Entry[]) => Candidate[]): Candidate[] {
+  const Pn = E.length;
+  for (let r = 0; r < Pn; r++) {
+    if (r > 0 && !(E[r].kind === 'st' && E[(r - 1 + Pn) % Pn].kind !== 'st')) continue;
+    const N = [...E.slice(r), ...E.slice(0, r)];
+    const cands = body(N);
+    if (!cands.length) continue;
+    const out: Candidate[] = [];
+    for (const c of cands) {
+      const ops = rotateOps(c.ops, (Pn - r) % Pn);
+      if (ops) out.push({ ...c, ops });
+    }
+    if (out.length) return out;
+  }
+  return [];
+}
+
 /** A repeat of the round below cut into `per` equal parts (null when they differ). */
 function parts(entries: Entry[], per: number): Entry[][] | null {
   if (entries.length % per) return null;
@@ -94,6 +191,7 @@ const spikegather: Motif = {
   ],
   credit: { book: 'The Rundall Book', year: 1915, piece: 'Point medallion, Fig. 14', slug: 'vintage-rundall-point-medallion-8', rounds: 'Rnds 3–4' },
   span: () => 2,
+  sentence: (prm, reps) => `${reps * num(prm.per, 1)} blocks of ${prm.st ?? 'tr'}, each gathered into a spike${prm.upright ? ' with an sc either side' : ''} between ch-${prm.loop ?? 7} loops.`,
   candidates(ctx, fixed) {
     const step = stepOf(ctx);
     const out: Candidate[] = [];
@@ -177,43 +275,58 @@ const insertion: Motif = {
   blurb: 'A radial column of `3 dc, ch 3, (2 dc, ch 3, 2 dc), ch 3, 3 dc` carried round after round, each group in the space below it, with chain loops either side of an sc block between the columns that grows by a stitch each side and shrinks again — little diamonds in the net.',
   params: [
     { key: 'per', label: 'Columns per repeat', values: [1] },
-    { key: 'ch', label: 'Ground loops', values: range(3, 9), format: fmtCh },
+    { key: 'ch', label: 'Ground loops', values: range(2, 9), format: fmtCh },
+    { key: 'ground', label: 'Diamond starts with', values: [1, 2], format: (v) => `${v} sc` },
     { key: 'rounds', label: 'Rounds', values: [3, 4, 5] },
   ],
   credit: { book: 'The Priscilla Crochet Book: Centrepieces and Doilies', year: 1915, piece: 'Doily, Fig. 13', slug: '', rounds: 'rounds 4–8' },
   span: (f) => num(f.rounds, 3),
+  sentence: (prm, reps) => `${reps} insertion columns over ${num(prm.rounds, 3)} rounds, the net between them ch-${prm.ch ?? 5} loops round an sc diamond.`,
   candidates(ctx, fixed) {
     const step = stepOf(ctx), span = ctx.span ?? 3;
     // the sc block of the diamond this round: 1, 3, 5 … up to the middle, then back down
-    const block = (k: number) => 1 + 2 * Math.min(k, span - 1 - k);
+    // the sc block of the diamond this round: b0 (1 or 2), then 2 more a round up to the middle, then back down
+    const b0 = step === 0 ? 1 : num(firstOf(ctx)?.params.ground, 1);
+    const block = (k: number, g = b0) => g + 2 * Math.min(k, span - 1 - k);
     const out: Candidate[] = [];
     if (step === 0) {
       if (!solidBelow(ctx)) return out;
       const a = stitchCount(ctx.prev.entries);
-      // the column takes 9 stitches (3 dc, sk 1, shell in next, sk 1, 3 dc), the ground the rest: ch L, sk x, sc, ch L, sk y
-      const rest = a - 9;
-      if (rest < 3) return out;
-      const x = Math.floor((rest - 1) / 2), y = rest - 1 - x;
-      if (x !== y && !('ch' in fixed)) { /* an odd ground is kept; the sc sits one off the middle */ }
-      for (const L of vals(fixed, 'ch', range(3, 9)).map(Number)) {
-        const ops: Op[] = [];
-        pushEach(ops, S('dc'), 3);
-        ops.push({ k: 'ch', n: 3 });
-        pushSkip(ops, 1);
-        ops.push({ k: 'into', place: { to: 'st' }, items: [st(S('dc'), 2), { k: 'ch', n: 3 }, st(S('dc'), 2)] });
-        ops.push({ k: 'ch', n: 3 });
-        pushSkip(ops, 1);
-        pushEach(ops, S('dc'), 3);
-        ops.push({ k: 'ch', n: L });
-        pushSkip(ops, x);
-        ops.push({ k: 'into', place: { to: 'st' }, items: [st(P('sc'))] });
-        ops.push({ k: 'ch', n: L });
-        pushSkip(ops, y);
-        out.push({ params: { per: 1, ch: L, rounds: span }, ops, cost: 0.02 * Math.abs(L - 5) + (x !== y ? 0.05 : 0) });
+      // the column over 9 stitches (3 dc, sk 1, the shell in the next, sk 1, 3 dc) or 10 (the shell's
+      // halves in two stitches side by side) — the same column above; the ground the rest: ch L, sk x,
+      // sc in each of the next b0 sts, ch L, sk x
+      for (const col of [9, 10]) {
+        for (const g of vals(fixed, 'ground', [1, 2]).map(Number)) {
+          const rest = a - col - g;
+          if (rest < 0 || rest % 2 || col + g + rest < 12) continue;
+          const x = rest / 2;
+          for (const L of vals(fixed, 'ch', range(2, 9)).map(Number)) {
+            const ops: Op[] = [];
+            pushEach(ops, S('dc'), 3);
+            ops.push({ k: 'ch', n: 3 });
+            pushSkip(ops, 1);
+            if (col === 9) ops.push({ k: 'into', place: { to: 'st' }, items: [st(S('dc'), 2), { k: 'ch', n: 3 }, st(S('dc'), 2)] });
+            else ops.push({ k: 'into', place: { to: 'st' }, items: [st(S('dc'), 2)] }, { k: 'ch', n: 3 }, { k: 'into', place: { to: 'st' }, items: [st(S('dc'), 2)] });
+            ops.push({ k: 'ch', n: 3 });
+            pushSkip(ops, 1);
+            pushEach(ops, S('dc'), 3);
+            ops.push({ k: 'ch', n: L });
+            pushSkip(ops, x);
+            pushEach(ops, P('sc'), g);
+            ops.push({ k: 'ch', n: L });
+            pushSkip(ops, x);
+            out.push({ params: { per: 1, ch: L, ground: g, rounds: span }, ops, cost: 0.02 * Math.abs(L - 5) + (col === 10 ? 0.02 : 0) + (g === 2 ? 0.02 : 0) });
+          }
+        }
       }
-      return withTravel(ctx, out);
+      return onAxes(ctx, out, (c) => (c.ops.filter((o) => o.k === 'into').length === 2 ? 10 : 9));
     }
-    const E = ctx.prev.entries;
+    return fromBlock(ctx.prev.entries, (E) => insertionLater(fixed, E, step, block));
+  },
+};
+
+function insertionLater(fixed: RoundParams, E: Entry[], step: number, block: (k: number) => number): Candidate[] {
+    const out: Candidate[] = [];
     // [column (13 entries), sp, block of b sc, sp]
     if (E.length < 16 || keyOf(E.slice(0, 13)) !== COLUMN_KEY) return out;
     const g = E.slice(13);
@@ -251,8 +364,7 @@ const insertion: Motif = {
       out.push({ params: { ch: L }, ops, cost: 0.02 * Math.abs(L - prevL - 1) });
     }
     return out;
-  },
-};
+}
 
 /* ================================================================== lily (#4) */
 
@@ -268,6 +380,7 @@ const lily: Motif = {
   ],
   credit: { book: "Clark's Crochet Book", year: 1915, piece: 'Lily Doily, No. 240', slug: '', rounds: 'rows 3–6' },
   span: (f) => num(f.rounds, 4),
+  sentence: (prm, reps) => `${reps * num(prm.per, 1)} lilies over ${num(prm.rounds, 4)} rounds, between blocks of ${prm.width ?? 'some'} tr that narrow a stitch each side every round.`,
   candidates(ctx, fixed) {
     const step = stepOf(ctx), span = ctx.span ?? 4;
     const out: Candidate[] = [];
@@ -298,12 +411,17 @@ const lily: Motif = {
           }
         }
       }
-      return withTravel(ctx, out);
+      return onAxes(ctx, out, (c) => num(c.params.width, 7));
     }
     const first = firstOf(ctx);
     if (!first) return out;
-    const per = num(first.params.per, 1);
-    const ps = parts(ctx.prev.entries, per);
+    return fromBlock(ctx.prev.entries, (N) => lilyLater(ctx, fixed, N, num(first.params.per, 1), step));
+  },
+};
+
+function lilyLater(ctx: MotifCtx, fixed: RoundParams, N: Entry[], per: number, step: number): Candidate[] {
+    const out: Candidate[] = [];
+    const ps = parts(N, per);
     if (!ps) return out;
     const p = ps[0];
     const W = p.findIndex((e) => e.kind !== 'st');
@@ -371,8 +489,7 @@ const lily: Motif = {
       }
     }
     return out;
-  },
-};
+}
 
 /* ================================================================== star lattice (#5) */
 
@@ -382,10 +499,12 @@ const starlattice: Motif = {
   params: [
     { key: 'width', label: 'First wedge', values: range(5, 17), format: (v) => `${v} tr` },
     { key: 'picot', label: 'Picot', values: [3, 4, 5], format: (v) => `ch-${v} picot` },
+    { key: 'inc', label: 'Wedge increases', values: [0, 2, 4] },
     { key: 'rounds', label: 'Rounds', values: [3, 4, 5] },
   ],
   credit: { book: "Clark's Crochet Book", year: 1915, piece: 'Star Centerpiece, No. 210', slug: '', rounds: 'rows 1–3' },
   span: (f) => num(f.rounds, 4),
+  sentence: (prm, reps) => `${reps} wedges of ${prm.width ?? 'some'} tr${num(prm.inc, 0) ? ` (${prm.inc} increases)` : ''} over ${num(prm.rounds, 4)} rounds, a lattice of dtr columns and ch-${prm.picot ?? 4} picot bars opening between them.`,
   candidates(ctx, fixed) {
     const step = stepOf(ctx), span = ctx.span ?? 4;
     const out: Candidate[] = [];
@@ -400,23 +519,41 @@ const starlattice: Motif = {
         // can sit on an axis through a stitch or between two
         const cols = W % 2 ? 1 : 2;
         const rest = a - W - cols;
-        if (rest < 2 || rest > 4) continue;
+        if (rest < 2 || rest > 8) continue;
         const l = Math.floor(rest / 2), r = rest - l;
-        for (const pc of vals(fixed, 'picot', [3, 4, 5]).map(Number)) {
-          const ops: Op[] = [];
-          pushEach(ops, S('tr'), W); bar(ops, pc); pushSkip(ops, l);
-          if (cols === 1) ops.push({ k: 'into', place: { to: 'st' }, items: [st(S('dtr'))] });
-          else pushEach(ops, S('dtr'), 2);
-          bar(ops, pc); pushSkip(ops, r);
-          out.push({ params: { width: W, picot: pc, rounds: span }, ops, cost: 0.02 * Math.abs(pc - 4) + (l !== r ? 0.05 : 0) + (cols === 2 ? 0.02 : 0) });
+        // the wedge's first round may increase (2 tr in a stitch at mirrored places): a band of tr
+        // over dc needs the room a taller round takes
+        for (const inc of vals(fixed, 'inc', [0, 2, 4]).map(Number)) {
+          if (inc > W - 2) continue;
+          if (W + inc - 2 * (span - 1) < 1) continue;
+          const twice = new Set<number>();
+          for (let j = 0; j < inc / 2; j++) { const i = Math.floor(((j + 0.5) * W) / inc); twice.add(i); twice.add(W - 1 - i); }
+          if (twice.size !== inc) continue;
+          for (const pc of vals(fixed, 'picot', [3, 4, 5]).map(Number)) {
+            const ops: Op[] = [];
+            for (let i = 0; i < W; i++) {
+              if (twice.has(i)) ops.push({ k: 'into', place: { to: 'st' }, items: [st(S('tr'), 2)] });
+              else pushEach(ops, S('tr'), 1);
+            }
+            bar(ops, pc); pushSkip(ops, l);
+            if (cols === 1) ops.push({ k: 'into', place: { to: 'st' }, items: [st(S('dtr'))] });
+            else pushEach(ops, S('dtr'), 2);
+            bar(ops, pc); pushSkip(ops, r);
+            out.push({ params: { width: W, inc, picot: pc, rounds: span }, ops, cost: 0.02 * Math.abs(pc - 4) + (l !== r ? 0.05 : 0) + (cols === 2 ? 0.02 : 0) + 0.02 * Math.max(0, rest - 4) + 0.01 * inc });
+          }
         }
       }
-      return withTravel(ctx, out);
+      return onAxes(ctx, out, (c) => num(c.params.width, 7));
     }
     const first = firstOf(ctx);
     if (!first) return out;
     const pc = num(first.params.picot, 4);
-    const E = ctx.prev.entries;
+    return fromBlock(ctx.prev.entries, (E) => starLater(E, pc, bar));
+  },
+};
+
+function starLater(E: Entry[], pc: number, bar: (ops: Op[], pc: number) => number): Candidate[] {
+    const out: Candidate[] = [];
     const W = E.findIndex((e) => e.kind !== 'st');
     if (W < 3) return out;
     const gore = E.slice(W);
@@ -463,8 +600,7 @@ const starlattice: Motif = {
     bar(ops, pc);
     out.push({ params: {}, ops, cost: 0 });
     return out;
-  },
-};
+}
 
 export const CATALOGUE3_MOTIFS = { lily, starlattice, insertion, spikegather };
 export const CATALOGUE3_ORDER = ['lily', 'starlattice', 'insertion', 'spikegather'] as const;

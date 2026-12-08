@@ -1757,7 +1757,7 @@ export interface Wedge { a: number; p: number; held: number[] }
  * stitch of row q that no row works until row p ≥ q + 2 (`leave rem sts unworked`, then `dc in next 5
  * sts` over it), the rows between all short: rows q + 1 … p − 1 are a wedge (the edging designer's
  * crosswise corner, docs/edging_designer.md round 3). Stitches held for good (a crosswise fan left out
- * of every later row) are none: nothing picks them up.
+ * of every later row) are none: nothing picks them up. Overlapping (nested) short rows are none either.
  */
 export function findWedges(g: Graph, r1: number, last: number, rowIds: (r: number) => number[]): Wedge[] {
   const n = g.nodes.length;
@@ -1776,11 +1776,18 @@ export function findWedges(g: Graph, r1: number, last: number, rowIds: (r: numbe
       if (p < q + 2 || p > last) continue;
       let ok = true;
       for (let r = q + 1; r < p; r++) if (g.rounds[r].kind !== 'row' || !g.rounds[r].short) ok = false;
+      // … every wedge row as wide (its stitches not in a chain loop): a pair of short rows over the
+      // same outer stitches, not rows each shorter than the last (a bump: N8's stepped rows)
+      const band = (r: number) => rowIds(r).filter((i) => counts(g, i) && !g.nodes[i].into.some((a) => 'space' in a)).length;
+      for (let r = q + 2; r < p; r++) if (band(r) !== band(q + 1)) ok = false;
       if (ok) by.set(p, [...(by.get(p) ?? []), c]);
     }
-    for (const [p, held] of by) if (!out.some((w) => w.a <= q + 1 && w.p > q + 1)) out.push({ a: q + 1, p, held });
+    for (const [p, held] of by) out.push({ a: q + 1, p, held });
   }
-  return out;
+  // nested short rows (`sc in next 8 sts, leave rem sts unworked`, then `sc in next 4 sts, leaving 4
+  // sts unworked` inside them: a bump in the middle of a piece, N8's stepped rows) are no wedge: a
+  // wedge's rows hold nothing that a later row picks up, and no two wedges overlap
+  return out.filter((w) => !out.some((v) => v !== w && v.a < w.p && w.a < v.p));
 }
 
 /**

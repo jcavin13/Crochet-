@@ -25,6 +25,7 @@ import { DOILY_RECIPES } from '@/core/generate/mandala/recipes';
 import { ROUND_RECIPES } from '@/core/generate/mandala/recipes5';
 import { OFFERED_DOILY_RECIPES } from '@/core/generate/mandala/recipes4';
 import { OVAL_PRESETS } from '@/core/generate/oval';
+import { CATALOGUE3_PRESETS } from '@/core/generate/vintage/catalogue3-presets';
 import { OvalCard } from './OvalCard';
 import { GrowthPicker, MirrorToggle, OrderPicker } from './ZoneControls';
 
@@ -291,6 +292,19 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
             >
               <span className="dz-preset__name">{p.label}</span>
               <span className="dz-preset__meta">{p.spec.symmetry}-fold{p.spec.mirror === false ? ' · rotation only' : ' · mirror-symmetric'} · {p.spec.rounds.length} layers · recipe {p.recipe.n}{p.recipe.fit === 'adapted' ? ', adapted' : ''}</span>
+              <span className="dz-preset__blurb">{p.blurb}</span>
+            </button>
+          ))}
+          <p className="dz-presets__group">Round catalogue: lily fans, star lattice, insertion columns, gathered spikes</p>
+          {CATALOGUE3_PRESETS.map((p) => (
+            <button
+              key={p.id} type="button" className="dz-preset" aria-pressed={state.presetId === p.id}
+              onClick={() => commit({ symmetry: p.spec.symmetry, rounds: p.spec.rounds }, {
+                presetId: p.id, title: p.spec.title ?? '', target: { shape: 'flat' }, lacy: p.spec.style?.lacy ?? state.lacy, mirror: p.spec.mirror, engine: p.spec.engine, oval: undefined,
+              })}
+            >
+              <span className="dz-preset__name">{p.label}</span>
+              <span className="dz-preset__meta">{p.spec.symmetry}-fold · mirror-symmetric · {p.spec.rounds.length} layers · {MOTIFS[p.layer].label}</span>
               <span className="dz-preset__blurb">{p.blurb}</span>
             </button>
           ))}

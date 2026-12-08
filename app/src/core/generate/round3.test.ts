@@ -14,6 +14,7 @@ import { generateMandala, randomMandala } from './mandala';
 import { DOILY_RECIPES, MANDALA_RECIPES } from './mandala/recipes';
 import { DOILY_RECIPES_4, MANDALA_RECIPES_4, OFFERED_DOILY_RECIPES, OFFERED_MANDALA_RECIPES, OFFERED_RECIPE_IDS, offeredId } from './mandala/recipes4';
 import { OVAL_PRESETS, generateOval } from './oval';
+import { CATALOGUE3_PRESETS } from './vintage/catalogue3-presets';
 
 const T = paramSetById('thread-10_1.5mm')!;
 const W = paramSetById('worsted-4_5.0mm')!;
@@ -132,4 +133,59 @@ describe('the oval start (G9, round catalogue #10)', () => {
       expect(generateOval({ oval: p.oval, title: p.title }, T).text).toBe(r.text);
     }, 120_000);
   }
+});
+
+/** One design per round type, besides the presets (thread and worsted, a leaning form on rotation only). */
+const LAYERS: Record<string, { layer: MotifId; spec: DoilySpec; ps?: 'W' }> = {
+  'lily fans, two per repeat': { layer: 'lily', spec: { symmetry: 4, mirror: true, engine: 6, rounds: [R('hub', { form: 'disc' }), R('solid', { st: 'dc' }), R('solid', { st: 'dc' }), R('solid', { st: 'dc' }), R('solid', { st: 'dc' }), R('solid', { st: 'dc' }), R('solid', { st: 'dc' }), R('lily', { rounds: 3, per: 2 }), R('filler', { st: 'sc' })] } },
+  'star lattice, worsted': { layer: 'starlattice', ps: 'W', spec: { symmetry: 8, mirror: true, engine: 6, mode: 'mandala', rounds: [R('hub', { form: 'disc' }), R('solid', { st: 'dc' }), R('solid', { st: 'dc' }), R('solid', { st: 'dc' }), R('solid', { st: 'dc' }), R('solid', { st: 'dc' }), R('starlattice', { rounds: 3, width: 8, inc: 4 }), R('filler', { st: 'sc' })] } },
+  'insertion columns, a diamond from one sc': { layer: 'insertion', spec: { symmetry: 6, mirror: false, engine: 6, rounds: [R('hub', { form: 'disc' }), R('solid', { st: 'dc' }), R('solid', { st: 'dc' }), R('solid', { st: 'dc' }), R('solid', { st: 'dc' }), R('solid', { st: 'dc' }), R('solid', { st: 'dc' }), R('insertion', { rounds: 3, ground: 1 }), R('filler', { st: 'sc' })] } },
+  'gathered spikes, leaning as the book (rotation only)': { layer: 'spikegather', spec: { symmetry: 8, mirror: false, engine: 6, rounds: [R('hub', { form: 'disc' }), R('solid', { st: 'dc' }), R('solid', { st: 'dc' }), R('solid', { st: 'dc' }), R('spikegather', { upright: 0 }), R('filler', { st: 'sc' })] } },
+};
+
+describe('round catalogue #4, #5, #6, #9 as layers (G9): compile, round-trip US/UK, flat, the group declared', () => {
+  const cases: [string, MotifId, DoilySpec, boolean][] = [
+    ...CATALOGUE3_PRESETS.map((p): [string, MotifId, DoilySpec, boolean] => [`preset ${p.id}`, p.layer, p.spec, false]),
+    ...Object.entries(LAYERS).map(([name, x]): [string, MotifId, DoilySpec, boolean] => [name, x.layer, x.spec, x.ps === 'W']),
+  ];
+  for (const [name, layer, spec, worsted] of cases) {
+    it(name, () => {
+      const r = generateDoily(spec, worsted ? W : T);
+      valid(r, name);
+      expect(unflat(r), name).toEqual([]);
+      expect(r.rounds.some((x) => x.motif === layer), `${name}: ${r.warnings.join(' | ')}`).toBe(true);
+      expect(r.warnings.filter((w) => /skipped|could not|stay/.test(w)), name).toEqual([]);
+      const { declared, got } = groups(r);
+      expect(got, name).toBe(declared);
+      // the presets keep the mirror; a rotation-only design declares C
+      expect(declared, name).toBe(`${spec.mirror === false ? 'C' : 'D'}${spec.symmetry}`);
+      // the layer's card: provenance, blurb, a sentence of its numbers
+      const z = r.rounds.find((x) => x.motif === layer)!;
+      expect(MOTIFS[layer].credit?.year, name).toBe(1915);
+      expect(MOTIFS[layer].blurb.length, name).toBeGreaterThan(40);
+      expect(MOTIFS[layer].sentence!(z.params, z.repeats).length, name).toBeGreaterThan(20);
+      expect(generateDoily(spec, worsted ? W : T).text).toBe(r.text);
+    }, 120_000);
+  }
+  it('every new layer has a preset and is offered with the vintage layers', () => {
+    expect([...CATALOGUE3_LAYERS].sort()).toEqual(['insertion', 'lily', 'spikegather', 'starlattice']);
+    for (const id of CATALOGUE3_LAYERS) expect(CATALOGUE3_PRESETS.some((p) => p.layer === id), id).toBe(true);
+    const ids = new Set(CATALOGUE3_PRESETS.map((p) => p.id));
+    expect(ids.size).toBe(CATALOGUE3_PRESETS.length);
+    for (const p of [...DOILY_RECIPES, ...MANDALA_RECIPES]) expect(ids.has(p.id)).toBe(false);
+  });
+  it('the new samplers draw them: doily v6 and mandala v4 (raw draws, seeds 0–49); the older versions never', () => {
+    const seen = new Set<string>();
+    for (let s = 0; s < 50; s++) {
+      for (const x of randomSpec(s, { version: 6, params: P }, { raw: true }).rounds) seen.add(x.motif);
+      for (const x of randomMandala(s, { version: 4, params: W }, { raw: true }).rounds) seen.add(x.motif);
+    }
+    for (const id of CATALOGUE3_LAYERS) expect(seen.has(id), id).toBe(true);
+    const old = new Set<string>();
+    for (let s = 0; s < 20; s++) {
+      for (const x of randomSpec(s, { version: 5, params: P }, { raw: true }).rounds) old.add(x.motif);
+      for (const x of randomMandala(s, { version: 3, params: W }, { raw: true }).rounds) old.add(x.motif);
+    }
+    for (const id of CATALOGUE3_LAYERS) expect(old.has(id), id).toBe(false);
+  }, 300_000);
 });

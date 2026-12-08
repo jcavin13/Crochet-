@@ -35,6 +35,15 @@ export interface TilingOptions {
   straighten?: boolean;
   /** Circle tilings: small filler circles in the gaps. */
   fillers?: boolean;
+  /**
+   * Circle tilings (issue M14): 'picots' joins every circle contact — circle to circle and filler to
+   * circle — at the picots that face each other (`joining picot a to picot b of P`, spec/project.md
+   * 4) when both designs end in a picot edge (generator 3), with each circle turned so its picots
+   * face its contacts; with `fillers`, circle-hex also gets a small filler in each triangular gap.
+   * Absent: as before (touch points every 30°; the square packing's 45° filler contacts in words;
+   * no fillers in hex packing), so saved layouts compile to the same text.
+   */
+  fillerJoins?: 'picots';
   /** Bunting: gap between pennants, mm. */
   gapMm?: number;
   /** 'rows' tiling: count and offset of each row. */
@@ -85,7 +94,7 @@ export const TILINGS: TilingDef[] = [
   { id: 'trihex', name: 'Hexagons + triangles (3.6.3.6)', family: 'mixed', blurb: 'Hexagons touching point to point, triangles in the gaps (a star-and-hexagon "kagome" look).', kinds: [{ id: 'H', label: 'Hexagons', shape: 'hexagon', role: 'main' }, { id: 'T', label: 'Triangles', shape: 'triangle', role: 'filler' }], regions: ['rect', 'size'], joinNote: 'Every hexagon side meets a triangle; hexagons never meet each other along a side.' },
   { id: 'rhombitrihex', name: 'Hexagons + squares + triangles (3.4.6.4)', family: 'mixed', blurb: 'Hexagons separated by squares, with small triangles where three squares meet.', kinds: [{ id: 'H', label: 'Hexagons', shape: 'hexagon', role: 'main' }, { id: 'S', label: 'Squares', shape: 'square', role: 'filler' }, { id: 'T', label: 'Triangles', shape: 'triangle', role: 'filler' }], regions: ['rect', 'size'], joinNote: 'Hexagons meet squares only; squares meet hexagons and triangles. All three need the same side length.' },
   { id: 'circle-square', name: 'Circles (square packing)', family: 'circle', blurb: 'Circles in rows and columns, joined where they touch; star-shaped gaps between.', kinds: [{ id: 'C', label: 'Circles', shape: 'circle', role: 'main' }, { id: 'F', label: 'Gap fillers', shape: 'circle', role: 'filler' }], regions: ['rect', 'size'], fillersOption: 'Small circles in the gaps (0.41 × the diameter)', pointJoins: true, joinNote: 'Circles touch at four points each: joined at the touch points only. The gaps stay open unless filled.' },
-  { id: 'circle-hex', name: 'Circles (hex packing)', family: 'circle', blurb: 'Circles in offset rows, each touching six; small triangular gaps.', kinds: [{ id: 'C', label: 'Circles', shape: 'circle', role: 'main' }], regions: ['rect', 'size'], pointJoins: true, joinNote: 'Circles touch at six points: joined at the touch points only. The gaps (about 9 % of the area) are too small for filler motifs and stay open.' },
+  { id: 'circle-hex', name: 'Circles (hex packing)', family: 'circle', blurb: 'Circles in offset rows, each touching six; small triangular gaps.', kinds: [{ id: 'C', label: 'Circles', shape: 'circle', role: 'main' }, { id: 'F', label: 'Gap fillers', shape: 'circle', role: 'filler' }], regions: ['rect', 'size'], fillersOption: 'Tiny circles in the triangular gaps (0.15 × the diameter; with joins at picots only)', pointJoins: true, joinNote: 'Circles touch at six points: joined at the touch points only. The gaps (about 9 % of the area) are too small for most filler motifs and stay open, unless the circles join at picots and tiny picot fillers are chosen.' },
   { id: 'strip', name: 'Strip', family: 'line', blurb: 'One to three motifs wide and N long: a scarf, table runner or tote panel.', kinds: [{ id: 'A', label: 'Motifs', shape: 'any', role: 'main' }], regions: ['rect', 'size'], joinNote: 'Motifs joined end to end (and side to side when more than one wide).' },
   { id: 'bunting', name: 'Bunting / garland', family: 'line', blurb: 'Pennants hanging from a chain cord with a gap between them.', kinds: [{ id: 'A', label: 'Pennants', shape: 'any', role: 'main' }], regions: ['rect'], joinNote: 'The motifs do not touch: each hangs from a chain cord worked across its top edge.' },
   { id: 'ring', name: 'Ring / cowl', family: 'line', blurb: 'A strip whose last motif joins back to the first: a cowl, headband or cushion band.', kinds: [{ id: 'A', label: 'Motifs', shape: 'any', role: 'main' }], regions: ['rect'], wrap: true, joinNote: 'Like a strip, plus one closing seam from the last motif back to the first (drawn opened out).' },
@@ -305,6 +314,24 @@ function circles(d: number, cols: number, rows: number, hex: boolean, fillers: b
     const rf = (d * (SQ2 - 1)) / 2;
     for (let r = 1; r < rows; r++) for (let c = 1; c < cols; c++) out.push(piece('F', 'circle', rf, c * d, r * d, 0, c, r));
   }
+  if (hex && fillers) {
+    // (M14, `fillerJoins: 'picots'` only) a small circle in each gap between three touching circles:
+    // at the triangle's centre, radius d/2 · (2/√3 − 1) ≈ 0.077 d; row r and r + 1 make the triangles
+    const rf = (d / 2) * (2 / SQ3 - 1);
+    const at = (r: number, c: number) => [(c + 0.5) * d + (r % 2 ? d / 2 : 0), d / 2 + r * dy];
+    for (let r = 0; r + 1 < rows; r++) {
+      const lo = r % 2 ? 0 : -1; // the row below starts half a circle left (even r) or right (odd r)
+      for (let c = 0; c < cols; c++) {
+        const tris = [[[r, c], [r, c + 1], [r + 1, c + 1 + lo]], [[r + 1, c + lo], [r + 1, c + 1 + lo], [r, c]]] as [number, number][][];
+        tris.forEach(([a, b, e], k) => {
+          if ([a, b, e].some(([rr, cc]) => cc < 0 || cc >= cols || rr >= rows)) return;
+          const [p, q, t] = [at(...a), at(...b), at(...e)];
+          // key F:(2c + k):r — two gaps per circle and row pair
+          out.push(piece('F', 'circle', rf, (p[0] + q[0] + t[0]) / 3, (p[1] + q[1] + t[1]) / 3, 0, 2 * c + k, r));
+        });
+      }
+    }
+  }
   return out;
 }
 
@@ -418,7 +445,7 @@ export function buildPieces(id: TilingId, ctx: BuildCtx): RawPiece[] {
     case 'trihex': return trihex(s, cols, rows);
     case 'rhombitrihex': return rhombitrihex(s, cols, rows);
     case 'circle-square': return circles(s, cols, rows, false, !!ctx.opts.fillers);
-    case 'circle-hex': return circles(s, cols, rows, true, false);
+    case 'circle-hex': return circles(s, cols, rows, true, !!ctx.opts.fillers && ctx.opts.fillerJoins === 'picots');
     case 'strip': case 'ring': return lineOf(ctx, cols, rows);
     case 'bunting': return bunting(ctx, cols);
     case 'rows': return freeRows(ctx);
