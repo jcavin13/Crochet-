@@ -318,6 +318,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       // ch-8 sp" — cover the loop: each at its own place along it, not fanned from its middle)
       const nCh = graph.spaces[sid]?.chains.length ?? 0;
       if (nCh >= 8 && cluster.length <= nCh - 2) { cluster = []; return; }
+      if (process.env.PROTO_OF === 'A' && nCh >= 5 && cluster.length > nCh + 1) { cluster = []; return; }
       const mj = cluster.reduce((a, id) => a + (posInSpace[sid].get(id) ?? 1), 0) / cluster.length;
       for (const id of cluster) fanJ.set(id * 0x10000 + sid, mj);
       cluster = [];
@@ -2657,7 +2658,10 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
           const e = pts[n - 1];
           arc = { pts, d: `M${P.x.toFixed(3)} ${(P.y + 0.15).toFixed(3)}L${(e.x + dir * 0.3).toFixed(3)} ${e.y.toFixed(3)}`, apex: F.height(P.x, P.y), step: pitch };
         } else {
-          arc = chainArc(F, closed, P, Q, runIds.length, S[runIds[0]], dir, behind && circular ? frontTop + 0.5 : undefined);
+          const ofN = process.env.PROTO_OF === 'A' && sp0 >= 0 && radial && graph.spaces[sp0].chains.length === runIds.length && runIds.length >= 5 && spaceSt[sp0].length > runIds.length + 1
+            ? Math.max(runIds.length, (spaceSt[sp0].length * Number(process.env.PROTO_SEAT ?? 0.45) - 2 * DIM.chainEndPad) / DIM.chainPitch) : runIds.length;
+          arc = chainArc(F, closed, P, Q, ofN, S[runIds[0]], dir, behind && circular ? frontTop + 0.5 : undefined);
+          if (ofN !== runIds.length) { const pts = arc.pts; const st = (pts.length - 1) / (runIds.length - 1 || 1); arc = { ...arc, pts: runIds.map((_, q) => pts[Math.min(pts.length - 1, Math.round(q * st))]) }; }
           // (between rings made on the course: a ring joined to the one before leans over the chain
           // between them — that chain dips the other way, under the join, clear of the ring's covering)
           if (podItems.length && circular && !behind) {

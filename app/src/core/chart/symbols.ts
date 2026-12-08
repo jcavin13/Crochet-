@@ -312,7 +312,8 @@ function stitchGlyph(n: ChartNode, o: SymbolOptions, K = 1): Glyph {
   const meanAt = legsAt === legsRaw ? mean : legsAt.reduce((a, p) => ({ x: a.x + p.x / legsAt.length, y: a.y + p.y / legsAt.length }), { x: 0, y: 0 });
   const gapped = legsAt.map((p) => add(p, norm(sub(T, p)), SYM.gap));
   const A = add(meanAt, norm(sub(T, meanAt)), SYM.gap);
-  const footA = A;
+  // (a loop mark — FLO / BLO / FP / BP — stays under the stitch's anchor, clear of the cross below)
+  const A0 = add(mean, dir, SYM.gap);
   let stroke = '';
   let fill = '';
   const base = sp.base;
@@ -324,7 +325,7 @@ function stitchGlyph(n: ChartNode, o: SymbolOptions, K = 1): Glyph {
     // long leg down to the round it is worked into
     // (a spike's leg reaches into the symbol of the stitch it is worked into, below that stitch's top)
     // (a fan's stalk, when drawn, reaches down to the cross of an sc it stands on, like any stem)
-    if ((n.fan || sp.spike) && L - Math.min(L / 2, 0.42) - a > (sp.spike ? 0.05 : 0.4)) stroke += line(sp.spike ? add(mean, dir, -SPIKE_DIP) : footA, add(C, dir, -a * 0.75));
+    if ((n.fan || sp.spike) && L - Math.min(L / 2, 0.42) - a > (sp.spike ? 0.05 : 0.4)) stroke += line(sp.spike ? add(mean, dir, -SPIKE_DIP) : A, add(C, dir, -a * 0.75));
     // The cross itself stays upright on the page (review R23): rotated with the round, a × at
     // 45° reads as a + (and vice versa), so the two conventions would look alike in one chart.
     const k = a * 0.7071;
@@ -402,7 +403,7 @@ function stitchGlyph(n: ChartNode, o: SymbolOptions, K = 1): Glyph {
   // loop modifiers under the stem
   const loop = sp.loop;
   if (loop === 'flo' || loop === 'blo') {
-    const c = add(A, dir, -0.06);
+    const c = add(A0, dir, -0.06);
     if (set === 'jis' && loop === 'blo') {
       stroke += line(add(c, perp, -0.19), add(c, perp, 0.19));
     } else {
@@ -414,9 +415,9 @@ function stitchGlyph(n: ChartNode, o: SymbolOptions, K = 1): Glyph {
     }
   } else if (loop === 'fp' || loop === 'bp') {
     const side = loop === 'fp' ? 1 : -1;
-    const c1 = add(A, dir, -0.16);
-    const end = add(add(A, dir, -0.02), perp, side * 0.18);
-    stroke += `M${P(A)}Q${P(add(c1, perp, side * 0.02))} ${P(add(add(A, dir, -0.12), perp, side * 0.1))}Q${P(add(add(A, dir, -0.16), perp, side * 0.2))} ${P(end)}`;
+    const c1 = add(A0, dir, -0.16);
+    const end = add(add(A0, dir, -0.02), perp, side * 0.18);
+    stroke += `M${P(A0)}Q${P(add(c1, perp, side * 0.02))} ${P(add(add(A0, dir, -0.12), perp, side * 0.1))}Q${P(add(add(A0, dir, -0.16), perp, side * 0.2))} ${P(end)}`;
   }
   return { stroke, fill };
 }

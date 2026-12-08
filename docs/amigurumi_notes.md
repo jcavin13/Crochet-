@@ -212,3 +212,32 @@ in stuffed amigurumi fabric? Measure 10 rounds of each on a tube. (2) Does a BLO
 increase or decrease round hold as crisply as on an even round? The simulation would need a fold
 term (a lower bending stiffness, or a preferred angle, across rounds whose nodes have
 `loop: blo/flo`) before the 3D view could show any of this.
+
+## 8. Loop rounds on the outline, folds on shaped rounds, skirts (2026-12-08)
+
+The owner's answers: folds on increase or decrease rounds are fine where they help the shape;
+"marks" was unclear (they belong on the profile); attached parts are wanted.
+
+- **Placed on the outline.** A loop round can now be placed on the drawing instead of on a round
+  number. The place (`at`) is either a control point of the profile (`{ point }`, for corners) or a
+  fraction of the outline's length (`{ t }`). For each outline and gauge, a fold or ridge goes on
+  the round whose bottom edge is nearest that place. A texture band runs from there to the round
+  whose top is nearest its end (`until`). So the round moves when the drawing, the size or the
+  gauge changes, and stays at the corner. Adding or removing a control point keeps these rounds on
+  the same points. A round placed on a removed point keeps its place as a fraction of the old
+  outline. Round-number entries (`from`/`to`) from earlier saved designs still work unchanged:
+  288 such patterns are pinned by a hash against the previous code.
+- **Folds on shaped rounds.** A fold placed at a corner is worked on that corner's round, even if
+  the round increases or decreases (`inc blo`, `dec blo`). The stitch counts do not change. Every
+  sharp corner without a fold is *offered* ("Fold the edge here"), never applied by itself. The
+  old automatic fold (the first round after the corner that keeps its count) is unchanged.
+- **Skirts and brims** (`parts.ts`). A ridge can carry a part: length, flare from the axis (0°
+  hangs straight, 90° is a flat brim), pointing down or up, plain or corded (reverse sc) edge. Its
+  Rnd 1 has exactly the free loops of the round below the ridge. Later rounds follow its line,
+  with the usual increase limits. **Notation gap:** the notation cannot say "work into the free
+  front loops of Rnd 11 of the Body". `of Rnd N` names a round of the same piece, and pieces join
+  only along another piece's last round. So the pattern becomes a project with `piece Body:` and
+  `piece Skirt:`. The skirt piece starts from a chain ring with the same count, and a comment says
+  not to chain but to join in the free loops. The compiler reports one info diagnostic
+  (`W_PIECE_UNJOINED`). The 2D drawing and the lathe preview show the skirt attached. The 3D view
+  shows it as a separate, unattached piece, and the UI says so.

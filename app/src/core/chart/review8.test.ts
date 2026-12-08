@@ -79,6 +79,22 @@ describe('a stem standing on a single crochet starts at its cross', () => {
     }
   });
 
+  it('an sc on an sc drawn as a plain cross (with its loop mark) is unchanged', () => {
+    // (the cup basket's sc in back loops: the BLO arc stays under the sc's own anchor, clear of the cross below)
+    const L = chartOf('data/corpus/teaching-cup-basket.cro');
+    const feet = scFeet(L.nodes);
+    let n = 0, marked = 0;
+    for (const v of L.nodes) {
+      if (!isSc(v) || !feet(v.legs[0] ?? { x: NaN, y: NaN })) continue;
+      const d = glyph(v).stroke;
+      if (pts(d).length > 4 + (v.symbol.loop ? 3 : 0)) continue;
+      n++; if (v.symbol.loop) marked++;
+      expect(glyph(v, { feet }).stroke).toBe(d);
+    }
+    expect(n).toBeGreaterThan(50);
+    expect(marked).toBeGreaterThan(10);
+  });
+
   it('anchors that are not an sc top are left alone', () => {
     const L = chartOf('data/corpus/vintage-beeton-doyley-gap-wheel-28.cro');
     const feet = scFeet(L.nodes);

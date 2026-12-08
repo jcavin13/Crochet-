@@ -1,0 +1,14 @@
+# Vintage transcription (public domain). Verbatim source: sources/vintage-hnm-1916-rose-medallion-8.txt
+title: Rose medallion of the Rose Luncheon Set, rounds 1-3 (Home Needlework Magazine, October 1916)
+terms: UK
+notation: 2
+yarn: linen thread No. 50
+hook: steel No. 10
+params: thread-10_1.5mm
+source: Home Needlework Magazine, Vol. XVIII No. 10, October 1916, Home Needlework Publishing Company, Boston, p. 1, "Rose Luncheon Set in Crochet" by Viola Shadbolt, Rose Medallions (scan from the University of Arizona weaving/lace archive, PDF p. 7)
+license: Public domain (published 1916, Boston, Mass.)
+notes: An eight-fold medallion of double trebles on long counting chains: 8 trebles round a ring -> 8 fans of 6 double trebles -> 8 fans widened to 8 by working 2 double trebles into the first and the last stitch of each fan, with 4 chains between fans. The printed 4th round (a 7-leg "group treble" worked BETWEEN the 8 stitches of each fan, then 8-chain loops fastened in the centre of the 4-chain spaces) is NOT transcribed: the notation's leg lists do not accept a leg placed between two stitches (parser.ts rejects "between" inside a leg list), so it is recorded as a notation blocker. Terms: the magazine's stitch page (p. 40) defines t = treble (UK tr = US dc) and d t = double treble (UK dtr = US tr); kept in UK terms. Editorial choices: (1) "Chain 6, and join in a ring with a sl st" is written at the start of Rnd 1; (2) Rnd 1 "ch 9 ... (the last 3 ch fasten in the 6th st of the first 9 ch)": the first 6 of the 9 chains stand for the first treble and the last 3 are its space, written ch 6 (counts as tr), ch 3; the closing chain is joined to the top of that counting chain; "Repeat 6 times from * to *" after the first (t, 3 ch) = 7 trebles + the chain = 8 spaces as printed; (3) Rnd 2 "ch 6, 5 d t over ch below": the 6 chains count as the first double treble of the first fan (written on the join stitch, as a counting chain stands; the magazine puts it over the first space); (4) Rnd 3: the repeat "* 8 d t on next 6 d t ... *" does not repeat the "4 ch" printed after the first group; the 4 chains are repeated after every group, as the 4th round's "centre of 4 ch group" for every point requires; the 1-ch spaces of Rnd 2 are passed over; (5) Rounds 2-3 "join" = the sl st into the top of the beginning 6 ch. Confidence: high for rounds 1-3 (all counts printed or implied by "making a group of 8 d t").
+Rnd 1: ch 6, ss in first ch to form ring, ch 6 (counts as tr), ch 3, *tr in ring, ch 3* x7, join. (8, 8 ch-3 sps)
+Rnd 2: ch 6 (counts as dtr), 5 dtr in next ch-3 sp, ch 1, *6 dtr in next ch-3 sp, ch 1* x7, join. (48, 8 ch-1 sps)
+Rnd 3: ch 6 (counts as dtr), dtr in same st, dtr in next 4 sts, 2 dtr in next st, ch 4, *2 dtr in next st, dtr in next 4 sts, 2 dtr in next st, ch 4* x7, join. (64, 8 ch-4 sps)
+Fasten off.

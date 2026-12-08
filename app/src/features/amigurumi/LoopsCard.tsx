@@ -117,7 +117,7 @@ export function LoopsCard({
         <div className="ami-loops__offers" aria-label="Suggested folds">
           {result.loopProposals.map((p) => (
             <div key={`${p.point}-${p.round}`} className="ami-loops__row">
-              <span className="small">Sharp corner ({p.angleDeg}°){p.point !== undefined ? ` at ${anchorText({ point: p.point }, points)}` : ''}: fold it on <b>Rnd {p.round}</b>{p.change ? ` (${p.change > 0 ? `+${p.change}` : `−${-p.change}`} there, kept)` : ''}?</span>
+              <span className="small">Sharp corner ({p.angleDeg}°){p.point !== undefined ? ` at ${anchorText({ point: p.point }, points)}` : ''}: fold it on <b>Rnd {p.round}</b>{p.change ? ` (that round ${p.change > 0 ? 'increases' : 'decreases'} by ${Math.abs(p.change)}; the count stays)` : ''}?</span>
               <Button size="sm" onClick={() => place(p.point !== undefined ? { at: { point: p.point }, loop: 'blo', use: 'fold' } : { from: p.round, loop: 'blo', use: 'fold' })}>Fold the edge here</Button>
             </div>
           ))}
