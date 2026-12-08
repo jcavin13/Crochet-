@@ -70,6 +70,10 @@ made) and `docs/roadmap.md` (planned phases).
 
 - **C-spiral (2026-12-08, dev branch, not live).** Unjoined rounds are now level rings with a start arrow (decision 63). Open: (a) rounds that hold far more stitches than fit (e.g. 9 dc in a ch-5 loop, Beeton rosette-8) are drawn as narrow fans on long stems with gaps between them; the fans are centred, but it reads as a pinwheel; needs a design for over-full rounds. (b) Beeton d'oyley transcriptions stay unjoined spirals as printed; the engraving (ill. 262) is too coarse to show joins. (c) The chart agent stopped on its weekly usage limit (resets 2026-12-11 18:00 UTC); the lead finished this task.
 
+- **C-rose-seam (2026-12-08):** `vintage-priscilla-1912-layered-rose-6`: rounds 8, 10 and 12 begin with a chain loop that crosses the seam, so the petal worked into it (rounds 9, 11, 13) is drawn crushed along the seam; the other five petals are fine. Not fixed.
+- **C-vine-leaf (2026-12-08):** `vintage-riego-vine-leaf-3` is worked in turned rounds on three unequal loops but drawn on a circle (long converging fans in round 2). Needs a leaf-shaped layout.
+- **C-petal-fans (2026-12-08, owner to choose):** the seating change (decision 64) turns graduated petals such as `(sc, hdc, 3 dc, hdc, sc)` in a loop into combs. Option (b), seat only fans of one stitch type, keeps them as fans (13 charts change instead of 23). Branch has (a).
+
 ### Amigurumi
 - **A1** — Gauge is nominal by default (flat-fabric sc); no tight, stuffed, in-the-round gauge has been measured. The new gauge card accepts a stuffed sample or two crocheted checks; the ±10 % band shown is an illustration, not a measured uncertainty.
 - **A2** — No stuffing/pressure model (design in `docs/amigurumi_notes.md`); surfaces of revolution only; increases spread evenly, not by curvature; ball caps are worked flat for the first rounds; closed ends can be half a round off the drawing; the 4-stitch minimum blunts sharp tips (the pattern says by how much).
