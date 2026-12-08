@@ -1,4 +1,4 @@
-# Analytic flatness check, v0.4.3 (v0.3 + the circle rule recalibrated on vintage doilies; v0.4.1: points finished later, single chains, picots, followed scallops; v0.4.2: polygon sides pack, stars are circles; v0.4.3: crowded chain rings, the side check on ovals)
+# Analytic flatness check, v0.4.3 — v0.4.4 opt-in (v0.3 + the circle rule recalibrated on vintage doilies; v0.4.1: points finished later, single chains, picots, followed scallops; v0.4.2: polygon sides pack, stars are circles; v0.4.3: crowded chain rings, the side check on ovals)
 
 A fast, closed-form prediction per round — no simulation — of whether a piece worked in the
 round lies flat, cups (too few stitches: positive curvature) or ruffles (too many: negative
@@ -15,7 +15,7 @@ Three rules, chosen per round from the graph alone (`RoundFlatness.shape`):
 | `rows` | rows, foundation chains | none (`n/a`: no centre) |
 
 **Lab mirror** (`lab/src/crolab/flatness.py`, issues F2/F5). The lab mirrors the circle rule
-(v0.4.3 with the crowded chain ring; `rule="v0.3"`, `"v0.4.1"`, `"v0.4.2"` as in the app) and,
+(v0.4.3 with the crowded chain ring; `rule="v0.3"`, `"v0.4.1"`, `"v0.4.2"` as in the app, and the opt-in `"v0.4.4"`) and,
 since 2026-12-12, the **polygon rule** below (detection through `outline.polygon_info` — guided and
 unguided, the per-version corner threshold `corners=`, `detect_stadium_rectangle`, `star_polygon`;
 squaring, base and plain rounds; v0.4.2 side packing). Not mirrored: the **border** rules (rows),
@@ -23,7 +23,7 @@ mid-round ring crowding, the oval side check, and the corner edit in polygon mes
 "corners are about 2 stitches over", without "use … in each corner"). Pinned two ways: the 7
 fixtures' `<name>.flatness.json` (circle rounds only), and the parity references
 `spec/fixtures/extra/flatness/*.cro` (crowded rings, squares, hexagons, octagons, a star, a
-rectangle in the round, generated motifs; `.half.flatness.json` at `corners: 'half'`), written by
+rectangle in the round, generated motifs; `.half.flatness.json` at `corners: 'half'`; `.v044.flatness.json` under rule v0.4.4 for every file), written by
 `app/src/core/flatness/labparity.test.ts` and asserted by `lab/tests/test_flatness.py`
 (`test_lab_parity_with_typescript`): class, shape, e_min, e_max, e, rho, r and the rule.
 
@@ -524,6 +524,71 @@ round — the wedge's tightening and the gore's growth are summed, which is righ
 gore opens (it would pucker locally while the total reads flat). A per-sector check, like the oval's
 side check, would label each stitch wedge or gore from the first wedge round; not done: no corpus
 round fails that way and the catalogue's examples balance by construction.
+
+## v0.4.4 (opt-in): the outside audit's findings (2026-12-08)
+
+An outside audit (docs/audit/2026-12-08-independent-audit.md §4.1) named four concrete bugs. Each
+was checked against the code with a test that failed under v0.4.3
+(`app/src/core/flatness/audit044.test.ts`); the confirmed ones are fixed as rule **v0.4.4**,
+selected with `rule: 'v0.4.4'` (lab: `rule="v0.4.4"`). The default stays v0.4.3, so every
+existing verdict, preset and golden file reads exactly as before until the app and the designers
+switch. v0.4.4 changes no verdict on the 107 corpus and fixture files or the 80 designer presets
+except the labels below (docs/flatness_recalibration.md "Evidence").
+
+1. **A crowded chain ring opens only so far** (audit a, confirmed). v0.4.3 let the stitches open a
+   chain ring until their feet fit pushed together (R2 above, `needOpen`): the opened ring always
+   fits, so *no* count of stitches in a chain ring could ever read as a ruffle (200 sc in a ch-6
+   ring was flat). v0.4.4 lets the ring open to at most `RING_OPEN_MAX` = 2.6 times its own length
+   of packed stitch width (`pack_min · Σw`). The number is the most crowded ring of the flat
+   printed pieces, 2.57 (24 tr in a ch-8 ring: Beeton's wheel-24, the white fringe wheel, the
+   wheel-mesh centrepiece, the Priscilla gap-shell rosette; 67 ring rounds, all flat, all below it).
+   It is a **lower bound** of where crowding stops lying flat, not a measurement; a round needs
+   about 3.1 ring lengths of packed width before it reads as a ruffle (the blocking band on top).
+2. **A round of points is judged, one-sided** (audit b, confirmed). v0.4.3 set e_min = e_max = 0 for
+   any round with a point (R5), so a round of points was flat by construction whatever its count.
+   The radial stitches are already off the course; what is not known is how much of the course
+   each point's base takes. v0.4.4 judges the stitches that stay on the course as a **lower bound**
+   of the round's length: they alone ruffle → the round ruffles; it is never called a cup (e_max and
+   e are clamped at 0), because the bases may fill any shortfall. A base model (one stitch height
+   per point) was tried and rejected: it read 14 printed, flat leaf and star rounds as cups.
+3. **A corner split at the start / join seam is one corner** (audit c, confirmed). Corner groups,
+   fans and border corners were spans `[first id, last id]`; a group begun at the start of the round
+   ("ch 3, 2 dc in same sp") and finished at its end ("3 dc in first ch-2 sp, ch 2, join") spanned
+   the whole round, moved the corner's position to the middle of the round and swallowed every
+   chain space. The same granny square split or not was found as a square from Rnd 1 or only from
+   Rnd 3, and its Rnd 3 read −12 % or −27 %. v0.4.4 reads such a group as two stretches round the
+   join (`groupSpans` in corners.ts, `group_spans` in outline.py): its position is round the seam,
+   its chains are those next to the join. Applied in detection (unguided and guided), stars, fans
+   (R4), the polygon side rise, the corner edit and border corners.
+4. **Labels and the shape say what the rule does** (audit d, partly). (i) A polygon round flat only
+   because its side stitches pack (v0.4.2) said "pushed together on the chain" but its label read
+   `flat`; under v0.4.4 it carries `polygon.packed` and reads `flat (packed)`. (ii) `shapeVerdict`
+   (the editor's "judged as" line) called an undeclared star a polygon while the rule (v0.4.2 on)
+   judges it as a circle; `shapeVerdict(g, { stars: true })` says circle (and suggests no shape).
+   (iii) "grow() shrinks deep-petal outlines": **refuted as a bug**. The outline a round works over
+   a row of deep petals is the outward envelope of the petals, and that envelope *is* shorter than
+   the petals' own edge — the valleys between petals fill in. Computed exactly (offset curve of
+   tiling U-shaped petals), the envelope is shorter than `grow()`'s estimate by 7–60 % for deep
+   petals and longer by 13 % for half-circle scallops: grow() is a rough approximation, not a sign
+   error. Left unchanged; a better envelope needs swatch evidence of what such rounds need.
+
+### Monotone checks (v0.4.4)
+
+For each family of round, doubling its count should read as a ruffle and halving it as a cup
+(`audit044.test.ts`, "monotone checks"). Solid rounds, shells (fans), polygon sides and oval sides
+do both. The exemptions, and why:
+
+- **Chain ring** (R2): halving stays flat — a chain ring can be pulled closed to `chain_slack_min`
+  of its length and opened to `RING_OPEN_MAX`, so the flat range of a ring round spans more than a
+  factor of two (18 sc in a ch-6 ring and 9 sc both read flat). Doubling from the middle of that range ruffles
+  (v0.4.4); far too few stitches for the closed ring cup.
+- **Points** (R5): never a cup (one-sided, above). Doubling the course stitches ruffles.
+- **Chain loops — mesh and long loops** (R3): doubling the number of loops reads
+  `flat (loose loops)`, not ruffle. A loop longer than the gap it spans stands out as an arc and
+  gives the course only that gap, so extra chain never forces a ruffle; the round ruffles only when
+  the stitches between the loops alone are too many. The message warns ("expect long, floppy
+  loops" beyond +50 %). This is a **finding**, not fixed: how much spare chain a lace round can
+  carry before it waves is not measured, and a threshold would be a guess.
 
 ## Known approximations
 

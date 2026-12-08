@@ -1,0 +1,81 @@
+{
+ "name": "dillmont_hexagon",
+ "version": "v0.4.4",
+ "rule": {
+  "shape": "polygon",
+  "name": "hexagon",
+  "source": "declared"
+ },
+ "rounds": [
+  {
+   "round": 0,
+   "class": "flat",
+   "shape": "circle",
+   "e_min": -0.291968,
+   "e_max": 0.180054,
+   "e": 0.180054,
+   "rho": 3.884282,
+   "r": 3.884282
+  },
+  {
+   "round": 1,
+   "class": "flat",
+   "shape": "polygon",
+   "e_min": 0.291587,
+   "e_max": 0.291587,
+   "e": 0.291587,
+   "rho": 6.164282,
+   "r": 6.164282
+  },
+  {
+   "round": 2,
+   "class": "ruffle",
+   "shape": "polygon",
+   "e_min": 0.430639,
+   "e_max": 0.430639,
+   "e": 0.430639,
+   "rho": 8.444282,
+   "r": 8.444282
+  },
+  {
+   "round": 3,
+   "class": "ruffle",
+   "shape": "polygon",
+   "e_min": 0.512031,
+   "e_max": 0.512031,
+   "e": 0.512031,
+   "rho": 10.724282,
+   "r": 10.724282
+  },
+  {
+   "round": 4,
+   "class": "ruffle",
+   "shape": "polygon",
+   "e_min": 0.565469,
+   "e_max": 0.565469,
+   "e": 0.565469,
+   "rho": 13.004282,
+   "r": 13.004282
+  },
+  {
+   "round": 5,
+   "class": "ruffle",
+   "shape": "polygon",
+   "e_min": 0.603243,
+   "e_max": 0.603243,
+   "e": 0.603243,
+   "rho": 15.284282,
+   "r": 15.284282
+  },
+  {
+   "round": 6,
+   "class": "ruffle",
+   "shape": "polygon",
+   "e_min": 0.631361,
+   "e_max": 0.631361,
+   "e": 0.631361,
+   "rho": 17.564282,
+   "r": 17.564282
+  }
+ ]
+}

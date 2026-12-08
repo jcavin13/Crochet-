@@ -149,6 +149,7 @@
         "colors": {"type": "object", "additionalProperties": {"type": "string"}, "description": "colourway: definition colour key -> palette key"},
         "shape": {"type": "object", "required": ["n"], "additionalProperties": false, "description": "the piece's declared outline (as graph.shape; from is a global round index; part: a half / quarter motif worked in rows, cut from an n-gon)",
           "properties": {"n": {"type": "integer", "minimum": 0, "maximum": 12}, "rect": {"type": "boolean"}, "from": {"type": "integer", "minimum": 0}, "part": {"enum": ["half", "quarter"]}}},
+        "worksInto": {"type": "array", "description": "rounds of other pieces this piece's stitches are worked into (`sc in flo of each st of Rnd 11 of Body`, notation.md 3.13); round is a global round index of piece `piece`", "items": {"type": "object", "required": ["piece", "round"], "additionalProperties": false, "properties": {"piece": {"type": "integer", "minimum": 0}, "round": {"type": "integer", "minimum": 0}}}},
         "joins": {"type": "array", "description": "joined side pairs: side `side` of piece `piece` to side `toSide` of piece `to`",
           "items": {"type": "object", "required": ["piece", "side", "to", "toSide", "method"], "additionalProperties": false, "properties": {
             "piece": {"type": "integer", "minimum": 0}, "side": {"type": "integer", "minimum": 1}, "to": {"type": "integer", "minimum": 0}, "toSide": {"type": "integer", "minimum": 1},

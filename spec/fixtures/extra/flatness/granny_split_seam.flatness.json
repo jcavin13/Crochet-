@@ -1,0 +1,40 @@
+{
+ "name": "granny_split_seam",
+ "rule": {
+  "shape": "polygon",
+  "name": "square",
+  "source": "declared"
+ },
+ "rounds": [
+  {
+   "round": 0,
+   "class": "flat",
+   "shape": "circle",
+   "e_min": -0.397478,
+   "e_max": 0.194188,
+   "e": 0.137192,
+   "rho": 15.24662,
+   "r": 19.21567
+  },
+  {
+   "round": 1,
+   "class": "flat",
+   "shape": "circle",
+   "e_min": -0.492725,
+   "e_max": 0.132847,
+   "e": 0,
+   "rho": 31.56567,
+   "r": 33.720861
+  },
+  {
+   "round": 2,
+   "class": "cup",
+   "shape": "polygon",
+   "e_min": -0.33548,
+   "e_max": -0.266348,
+   "e": -0.281162,
+   "rho": 46.070861,
+   "r": 46.070861
+  }
+ ]
+}

@@ -1,0 +1,71 @@
+{
+ "name": "lady_star",
+ "version": "v0.4.4",
+ "rule": {
+  "shape": "circle",
+  "name": "circle",
+  "source": "default"
+ },
+ "rounds": [
+  {
+   "round": 0,
+   "class": "flat",
+   "shape": "circle",
+   "e_min": -0.529594,
+   "e_max": 0.282925,
+   "e": 0.13325,
+   "rho": 6.699042,
+   "r": 9.62908
+  },
+  {
+   "round": 1,
+   "class": "flat",
+   "shape": "circle",
+   "e_min": -0.497444,
+   "e_max": 0.278786,
+   "e": 0,
+   "rho": 13.42908,
+   "r": 15.624166
+  },
+  {
+   "round": 2,
+   "class": "flat",
+   "shape": "circle",
+   "e_min": -0.654138,
+   "e_max": 0.633499,
+   "e": 0,
+   "rho": 20.184166,
+   "r": 23.332236
+  },
+  {
+   "round": 3,
+   "class": "flat",
+   "shape": "circle",
+   "e_min": -0.565846,
+   "e_max": 0.505731,
+   "e": 0,
+   "rho": 27.322236,
+   "r": 29.84091
+  },
+  {
+   "round": 4,
+   "class": "flat",
+   "shape": "circle",
+   "e_min": -0.610498,
+   "e_max": -0.009742,
+   "e": -0.099259,
+   "rho": 34.40091,
+   "r": 34.40091
+  },
+  {
+   "round": 5,
+   "class": "flat",
+   "shape": "circle",
+   "e_min": -0.163685,
+   "e_max": 0.161548,
+   "e": 0.161548,
+   "rho": 37.59291,
+   "r": 37.59291
+  }
+ ]
+}

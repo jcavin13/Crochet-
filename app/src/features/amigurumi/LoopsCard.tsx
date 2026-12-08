@@ -6,6 +6,7 @@ import {
   SKIRT0, loopOnly, partName,
   type LoopChoice, type LoopMark, type LoopUse, type OutlineAnchor, type PartSpec, type ProfilePoint, type RevolveResult,
 } from '@/core/amigurumi';
+import { insertRoundMark } from './shapeState';
 
 export interface LoopDraft { from: number; to: number; use: LoopUse; loop: LoopChoice; for: string }
 export const DRAFT0: LoopDraft = { from: 2, to: 2, use: 'fold', loop: 'blo', for: '' };
@@ -92,9 +93,8 @@ export function LoopsCard({
     const m: LoopMark = { from, loop: draft.loop, use: draft.use };
     if (to !== from) m.to = to;
     if (draft.use === 'ridge') m.for = partName(draft.for);
-    // replaces round-number entries it overlaps
-    const keep = marks.filter((x) => x.from === undefined || x.at || (x.to ?? x.from) < from || x.from > to);
-    onMarks([...keep, m]);
+    // takes over the rounds it overlaps; a band it lands inside is split around it, not deleted
+    onMarks(insertRoundMark(marks, m));
   };
   const samePlace = (a?: OutlineAnchor, b?: OutlineAnchor) => !!a && !!b && JSON.stringify(a) === JSON.stringify(b);
   const place = (m: LoopMark) => onMarks([...marks.filter((x) => !samePlace(x.at, m.at)), m]);

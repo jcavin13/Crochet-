@@ -16,10 +16,13 @@ function useSaveOnce(text: string) {
   };
 }
 
+/** "Saved" only for the text that was saved: a new text (another shape, another gauge) is not saved yet. */
+export const saveLabel = (saved: { text: string } | null, text: string) => (saved?.text === text ? 'Saved' : 'Save to my patterns');
+
 export function PatternOutput({ text, maxHeight, compact }: { text: string; maxHeight?: number; compact?: boolean }) {
   const navigate = useNavigate();
   const save = useSaveOnce(text);
-  const [savedId, setSavedId] = useState<string | null>(null);
+  const [saved, setSaved] = useState<{ text: string; id: string } | null>(null);
   const compiled = useCompiled(text, 150);
   const problems = compiled.diagnostics.filter((d) => d.severity !== 'info');
   const copy = async () => {
@@ -39,8 +42,8 @@ export function PatternOutput({ text, maxHeight, compact }: { text: string; maxH
           : <Badge tone="error" dot>{problems.length} problem{problems.length > 1 ? 's' : ''}</Badge>}
         <span className="spacer" />
         <Button size="sm" icon="copy" onClick={copy}>Copy</Button>
-        <Button size="sm" variant="primary" icon="download" onClick={() => { const id = save(); setSavedId(id); toast('Saved to My patterns'); }}>
-          {savedId ? 'Saved' : 'Save to my patterns'}
+        <Button size="sm" variant="primary" icon="download" onClick={() => { const id = save(); setSaved({ text, id }); toast('Saved to My patterns'); }}>
+          {saveLabel(saved, text)}
         </Button>
       </div>
       <pre className="ami-code" style={maxHeight ? { maxHeight } : undefined} tabIndex={0} aria-label="Generated pattern">{text}</pre>

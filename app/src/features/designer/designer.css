@@ -248,3 +248,43 @@
 .dz-zone { font-size: var(--text-sm); color: var(--ink-2); margin: 0; }
 .dz-regroup { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
 .dz-presets__group { margin: var(--s-3) 0 0; font-size: var(--text-sm); font-weight: 600; color: var(--ink-2); }
+
+/* ---- header (round lace designers): title + Save / Open in, then kind + quick starts ---- */
+.dz-head { display: flex; flex-direction: column; gap: var(--s-2); margin-bottom: var(--s-3); }
+.dz-head__row { display: flex; align-items: center; gap: var(--s-2); }
+.dz-head__title { margin: 0; flex: 1; min-width: 0; font-size: var(--text-3xl); line-height: 1.1; }
+.dz-head__actions { display: flex; gap: var(--s-2); flex: none; }
+.dz-head__tools { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-2); }
+.dz-kindpick { display: inline-flex; align-items: center; gap: var(--s-2); }
+.dz-kindpick__label { font-size: var(--text-sm); font-weight: 600; color: var(--ink-3); white-space: nowrap; }
+.dz-kindpick .ui-select { width: auto; min-width: 8.5em; font-weight: 650; }
+.dz-quick {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: var(--tap); padding: 0 var(--s-3);
+  border: 1px solid var(--border-strong); border-radius: var(--radius);
+  background: var(--surface); color: var(--ink);
+  font: inherit; font-size: var(--text-sm); font-weight: 600; white-space: nowrap; cursor: pointer;
+}
+.dz-quick svg { color: var(--accent); }
+.dz-quick:hover { background: var(--surface-2); }
+.dz-quick[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+.dz-how { font-size: var(--text-sm); color: var(--ink-2); }
+.dz-how > summary { display: inline-flex; align-items: center; min-height: var(--tap); cursor: pointer; font-weight: 600; color: var(--accent); list-style-position: inside; }
+.dz-how__body { max-width: 70ch; padding: 0 0 var(--s-2); line-height: 1.5; }
+.dz-how__body p { margin: 0 0 var(--s-2); }
+.dz-back { align-self: flex-start; }
+.ui-wide-only { display: inline; }
+.ui-narrow-only { display: none; }
+@media (max-width: 759px) {
+  .dz-head { gap: var(--s-1); margin-bottom: var(--s-2); }
+  .dz-head__title { font-size: var(--text-xl); }
+  .dz-kindpick__label { display: none; }
+  .dz-kindpick .ui-select { min-width: 0; padding-left: var(--s-2); }
+  .dz-quick { padding: 0 var(--s-2); }
+  .ui-wide-only { display: none; }
+  .ui-narrow-only { display: inline; }
+}
+@media (pointer: coarse) { .dz-chip, .dz-toggle { min-height: var(--tap); } }
+/* a mode picker inside the design pane is replaced by the quick starts in the header */
+.dz-view-pick { display: inline-flex; align-items: center; gap: var(--s-2); }
+.dz-view-pick .ui-select { width: auto; }

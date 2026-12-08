@@ -24,7 +24,8 @@ or space of an earlier piece.
           place?: { x, y, rot },        // layout hint: mm, x right, y DOWN the page; rot degrees clockwise on the page
           colors?: Record<string,string>,  // colour-key remap of this copy (def key → palette key)
           shape?: { n, rect?, from?, part? },  // the definition's declared outline (from: global round index; part: half / quarter)
-          joins?: PieceJoin[] }         // the side pairs this piece joins (below)
+          joins?: PieceJoin[],          // the side pairs this piece joins (below)
+          worksInto?: { piece, round }[] }  // rounds of earlier pieces its stitches are worked into (round: global index; notation.md 3.13)
   PieceJoin { piece, side, to, toSide, method, point?, toPoint?, pointAt?, toPointAt?, blo?, easing?, at?, index?, toIndex? }
             // side `side` of piece `piece` is joined to side `toSide` of piece `to`; method:
             // "as you go" | "sc seam" | "sl st seam" | "whip stitch" | "mattress"
@@ -231,6 +232,33 @@ design (half / quarter motifs as row pieces), one `make` line per slot — name,
 colourway (`colours …`), and, for join-as-you-go, the sides joined to slots made earlier — or
 `seam:` lines for sewn / crocheted seams, plus one `assembly: place …` line with every slot's
 `x,y,rot`. The sugar above expands to exactly that.
+
+### 3.x Working into a round of another piece (2026-12-08)
+
+A piece can be worked straight into a round of a piece made before it, with its own yarn:
+
+```
+piece Body:
+Rnd 3: sc in each st around. (12)
+Rnd 4: sc in blo of each st around. (12)      # leaves the front loops of Rnd 3 free
+…
+piece Skirt:
+Rnd 1: sc in flo of each st of Rnd 3 of Body. (12)
+Rnd 2: 2 sc in each st around. (24)
+make Body: Body.
+make Skirt: Skirt.
+```
+
+`of Rnd N of <piece>` names round N of the piece made as `<piece>` (notation.md 3.13: own cursor,
+the round's working order, any place and loop). It is not a side join: no `joining …` clause, no
+join plan; the definition is compiled for each piece made from it. In the graph each stitch of the
+new piece worked this way has the other piece's node as its anchor (the attachment, stitch by
+stitch), and the piece lists `worksInto: [{ piece, round }]`. A reader that places or simulates
+pieces can take the anchors as seams of zero width: the chart can draw the new piece's first round
+on the named round's loops; the simulation can tie each anchored stitch to the stitch it names, as
+it does for any stitch worked into an earlier round. A piece attached this way is not
+`W_PIECE_UNJOINED`. The placement solver (layout.ts) ignores it (pieces worked into each other are
+one object, not tiles side by side).
 
 ## 4. Join methods (rules that expand to graph nodes)
 

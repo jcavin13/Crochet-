@@ -1,0 +1,131 @@
+{
+ "name": "ridged_square",
+ "version": "v0.4.4",
+ "rule": {
+  "shape": "polygon",
+  "name": "square",
+  "source": "declared"
+ },
+ "rounds": [
+  {
+   "round": 0,
+   "class": "flat",
+   "shape": "polygon",
+   "e_min": -0.161116,
+   "e_max": 0.307766,
+   "e": 0.207291,
+   "rho": 11.286423,
+   "r": 18.660946
+  },
+  {
+   "round": 1,
+   "class": "flat",
+   "shape": "polygon",
+   "e_min": 0.041117,
+   "e_max": 0.282535,
+   "e": 0.282535,
+   "rho": 20.940946,
+   "r": 20.940946
+  },
+  {
+   "round": 2,
+   "class": "flat",
+   "shape": "polygon",
+   "e_min": 0.04256,
+   "e_max": 0.253712,
+   "e": 0.253712,
+   "rho": 23.220946,
+   "r": 23.220946
+  },
+  {
+   "round": 3,
+   "class": "flat",
+   "shape": "polygon",
+   "e_min": 0.043682,
+   "e_max": 0.23131,
+   "e": 0.23131,
+   "rho": 25.500946,
+   "r": 25.500946
+  },
+  {
+   "round": 4,
+   "class": "flat",
+   "shape": "polygon",
+   "e_min": -0.463438,
+   "e_max": 0.021338,
+   "e": -0.074323,
+   "rho": 30.060946,
+   "r": 31.016577
+  },
+  {
+   "round": 5,
+   "class": "flat",
+   "shape": "polygon",
+   "e_min": -0.413912,
+   "e_max": 0.115392,
+   "e": 0.008923,
+   "rho": 35.576577,
+   "r": 36.943543
+  },
+  {
+   "round": 6,
+   "class": "flat",
+   "shape": "polygon",
+   "e_min": -0.02673,
+   "e_max": 0.353796,
+   "e": 0.353796,
+   "rho": 39.223543,
+   "r": 39.223543
+  },
+  {
+   "round": 7,
+   "class": "flat",
+   "shape": "polygon",
+   "e_min": 0.003421,
+   "e_max": 0.33422,
+   "e": 0.33422,
+   "rho": 41.503543,
+   "r": 41.503543
+  },
+  {
+   "round": 8,
+   "class": "flat",
+   "shape": "polygon",
+   "e_min": 0.006425,
+   "e_max": 0.317034,
+   "e": 0.317034,
+   "rho": 43.783543,
+   "r": 43.783543
+  },
+  {
+   "round": 9,
+   "class": "flat",
+   "shape": "polygon",
+   "e_min": 0.009083,
+   "e_max": 0.301825,
+   "e": 0.301825,
+   "rho": 46.063543,
+   "r": 46.063543
+  },
+  {
+   "round": 10,
+   "class": "flat",
+   "shape": "polygon",
+   "e_min": 0.011451,
+   "e_max": 0.288271,
+   "e": 0.288271,
+   "rho": 48.343543,
+   "r": 48.343543
+  },
+  {
+   "round": 11,
+   "class": "flat",
+   "shape": "polygon",
+   "e_min": -0.436856,
+   "e_max": 0.045686,
+   "e": -0.0492,
+   "rho": 52.903543,
+   "r": 54.097313
+  }
+ ]
+}

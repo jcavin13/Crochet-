@@ -166,7 +166,9 @@ def test_v041_chain_space_made_on_a_point():
 # ---- lab parity references (issue F5): spec/fixtures/extra/flatness/<name>.graph.json, judged by the
 # app into <name>.flatness.json (app/src/core/flatness/labparity.test.ts): crowded chain rings (v0.4.3)
 # and the polygon rule (declared / detected, squaring, base and plain rounds, side packing, a star
-# judged as a circle, a stadium rectangle) and the per-version corner threshold (M12, *.half.*)
+# judged as a circle, a stadium rectangle) and the per-version corner threshold (M12, *.half.*); rule
+# v0.4.4 (audit 2026-12-08 §4.1) on every file (*.v044.*): capped ring opening, points judged one-sided,
+# corners split at the join seam
 PARITY_DIR = G.FIXTURES_DIR / "extra" / "flatness"
 PARITY = sorted(p.name[: -len(".flatness.json")] for p in PARITY_DIR.glob("*.flatness.json"))
 
@@ -178,9 +180,10 @@ def test_lab_parity_with_typescript(ref):
     from crolab.compare import json_diff
 
     want = json.loads((PARITY_DIR / f"{ref}.flatness.json").read_text(encoding="utf-8"))
-    name = ref[: -len(".half")] if ref.endswith(".half") else ref
+    name = ref.rsplit(".", 1)[0] if ref.endswith((".half", ".v044")) else ref
     pattern = G.load(PARITY_DIR / f"{name}.graph.json")
-    fl = analyse(pattern, corners=want.get("corners", "third"))
+    # (<name>.v044.flatness.json: the same file judged by the opt-in rule v0.4.4, `version`)
+    fl = analyse(pattern, corners=want.get("corners", "third"), rule=want.get("version", "v0.4"))
     assert fl["rule"] == want["rule"]
     assert [r["round"] for r in fl["rounds"]] == [r["round"] for r in want["rounds"]]
     diffs = []
@@ -204,3 +207,17 @@ def test_lab_parity_covers_the_new_rules():
     assert star["rule"]["shape"] == "polygon"   # v0.4.1 judged the undeclared star as its polygon
     plain = analyse(G.load(PARITY_DIR / "octagon_plain_round.graph.json"))["rounds"][2]
     assert plain["polygon"]["plain"] and plain["class"] == "flat"
+
+
+def test_lab_v044_findings():
+    """Rule v0.4.4 (audit 2026-12-08 §4.1): an over-crowded chain ring ruffles, points over too many
+    stitches ruffle, a granny square split at its join seam reads as the same square unsplit."""
+    ring = G.load(PARITY_DIR / "ring_overcrowded.graph.json")
+    assert analyse(ring)["rounds"][0]["class"] == "flat"
+    assert analyse(ring, rule="v0.4.4")["rounds"][0]["class"] == "ruffle"
+    pts = G.load(PARITY_DIR / "points_crowded.graph.json")
+    assert analyse(pts)["rounds"][1]["class"] == "flat" and analyse(pts, rule="v0.4.4")["rounds"][1]["class"] == "ruffle"
+    sq = analyse(G.load(PARITY_DIR / "granny_split_seam.graph.json"), rule="v0.4.4")
+    assert [r["shape"] for r in sq["rounds"]] == ["polygon"] * 3
+    old = analyse(G.load(PARITY_DIR / "granny_split_seam.graph.json"))
+    assert old["rounds"][1]["shape"] == "circle"

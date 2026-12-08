@@ -3,7 +3,7 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Badge, Button, Card, Icon, IconButton, Input, Menu, Page, PageHeader, SegmentedControl, ShapeBadge, Slider, SplitPane, Toggle, toast,
+  Badge, Button, Card, Icon, IconButton, Input, Menu, Page, SegmentedControl, ShapeBadge, Slider, SplitPane, Toggle, toast,
 } from '@/ui';
 import { patternHref } from '@/app';
 import { useLibrary } from '@/store';
@@ -19,7 +19,7 @@ import { TemplateCard } from './TemplateCard';
 import { RedoIcon, UndoIcon } from './icons';
 import { YarnPanel } from '@/features/yarn/YarnPanel';
 import { useDesignYarn } from './yarn';
-import { clampSym, compute, resolveUnlocked, shareCode, toLayers, type DesignerState, type Layer, type Mode } from './state';
+import { clampSym, compute, resolveUnlocked, shareCode, toLayers, type DesignerState, type Layer } from './state';
 import { AFTER, AfterSource, VintagePresets, VintageRandom, notifyLater, useCatalogue, useVintageEntry } from './vintage';
 import { DOILY_RECIPES } from '@/core/generate/mandala/recipes';
 import { ROUND_RECIPES } from '@/core/generate/mandala/recipes5';
@@ -27,6 +27,7 @@ import { OFFERED_DOILY_RECIPES } from '@/core/generate/mandala/recipes4';
 import { OVAL_PRESETS } from '@/core/generate/oval';
 import { CATALOGUE3_PRESETS } from '@/core/generate/vintage/catalogue3-presets';
 import { OvalCard } from './OvalCard';
+import { DesignerHeader, QuickButton } from './Header';
 import { GrowthPicker, MirrorToggle, OrderPicker } from './ZoneControls';
 
 /** Orders the doily designer offers as chips (7, 9 and 11 follow, marked unusual). */
@@ -58,10 +59,10 @@ export function useSaveOpen(text: string) {
   const open = (feature: string) => navigate(patternHref(feature, ensureSaved()));
   const actions = (
     <>
-      <Button variant="primary" icon="library" onClick={save}>Save to my patterns</Button>
+      <Button variant="primary" icon="library" onClick={save} title="Save to my patterns"><span className="ui-wide-only">Save to my patterns</span><span className="ui-narrow-only">Save</span></Button>
       <Menu
         label="Open in…"
-        trigger={<Button icon="more">Open in…</Button>}
+        trigger={<Button icon="more" aria-label="Open in…" title="Open in…"><span className="ui-wide-only">Open in…</span></Button>}
         items={[
           { label: 'Editor', icon: 'edit', onSelect: () => open('editor') },
           { label: 'Chart', icon: 'chart', onSelect: () => open('chart') },
@@ -138,12 +139,11 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
     toast('Opened in the layer builder — every round can be changed.');
   };
 
-  const shape = overallShape(result);
   const summary = (
     <div className="dz-summary" aria-live="polite">
-      <ShapeBadge shape={shape}>{shape === 'flat' ? 'Lies flat' : shape === 'cup' ? 'Cups' : 'Ruffles'}</ShapeBadge>
+      <OverallBadge result={result} />
       <span>{result.stats.rounds} rnds</span>
-      <span>{cm(result.stats.diameterMm)}{state.targetCm ? ` of ${state.targetCm} cm` : ''}</span>
+      <span title="Estimated from typical stitch sizes, not measured">≈ {cm(result.stats.diameterMm)}{state.targetCm ? ` of ${state.targetCm} cm` : ''}</span>
       {stale && <Badge>updating…</Badge>}
     </div>
   );
@@ -155,13 +155,11 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
 
   const controls = (
     <div className="dz-controls">
-      <SegmentedControl<Mode>
-        label="How to design"
-        className="dz-modes"
-        value={state.mode}
-        onChange={(mode) => patch({ mode })}
-        options={[{ value: 'guided', label: 'Build' }, { value: 'random', label: 'Surprise me' }, { value: 'presets', label: 'Presets' }]}
-      />
+      {state.mode !== 'guided' && (
+        <Button size="sm" variant="ghost" icon="chevron-left" className="dz-back" onClick={() => patch({ mode: 'guided' })}>
+          {state.mode === 'random' ? 'Back to my layers' : 'Back to building'}
+        </Button>
+      )}
 
       <Card className="dz-card">
         <div className="dz-sym">
@@ -232,15 +230,15 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
           <div className="dz-seed">
             <label className="dz-label" htmlFor="dz-seed">Seed</label>
             <Input id="dz-seed" inputMode="numeric" value={String(state.random.seed)} onChange={(e) => { const v = parseInt(e.target.value.replace(/\D/g, ''), 10); patchRandom({ seed: Number.isFinite(v) ? v : 0 }); }} />
-            <Button variant="primary" icon="sparkle" onClick={() => patchRandom({ seed: Math.floor(Math.random() * 1_000_000), version: 6 })}>Surprise me</Button>
+            <Button variant="primary" icon="sparkle" onClick={() => patchRandom({ seed: Math.floor(Math.random() * 1_000_000), version: 6 })}>Another one</Button>
           </div>
           {state.random.version === 4 && !state.random.vintage && !state.random.like && (
-            <p className="small muted dz-share">Zones after traditional round ornament: a hub, petal rings, open and solid zones alternating and graded finer outward, one count change by ×2 or ×1.5, an edge.</p>
+            <p className="small muted dz-share">Zones after traditional round ornament: a centre, rings of petals, open and solid zones taking turns and getting finer towards the edge, the repeats doubling (or growing by half) once, then an edge.</p>
           )}
           {(state.random.version === 5 || state.random.version === 6) && !state.random.vintage && !state.random.like && (
             <GrowthPicker value={state.random.growth} onChange={(growth) => patchRandom({ growth })} />
           )}
-          <p className="small muted dz-share">Share: <code>{shareCode(state, spec)}</code></p>
+          <p className="small muted dz-share">Design code (to make the same design again): <code>{shareCode(state, spec)}</code></p>
           <VintageRandom cat={cat} state={state} patch={patchRandom} />
           <Slider label="Fewest rounds" min={3} max={16} value={state.random.roundsMin} onChange={(v) => patchRandom({ roundsMin: v, roundsMax: Math.max(v, state.random.roundsMax) })} />
           <Slider label="Most rounds" min={3} max={16} value={state.random.roundsMax} onChange={(v) => patchRandom({ roundsMax: v, roundsMin: Math.min(v, state.random.roundsMin) })} />
@@ -347,7 +345,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
         <Slider
           label="Target size" min={0} max={60} step={1} value={state.targetCm}
           format={(v) => (v ? `about ${v} cm in ${params.label.split(',')[0].toLowerCase()}` : 'no target')}
-          hint={state.targetCm ? `Now ${cm(result.stats.diameterMm)} across. Suggestions and “surprise me” keep to it.` : 'Suggestions and “surprise me” will keep to it.'}
+          hint={state.targetCm ? `Now about ${cm(result.stats.diameterMm)} across (estimated). Suggestions and “Surprise me” keep to it.` : 'Suggestions and “Surprise me” will keep to it.'}
           onChange={(v) => patch({ targetCm: v })}
         />
         <label className="ui-field">
@@ -406,7 +404,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
       <div className="dz-stats" aria-label="Pattern statistics">
         <Stat k="Rounds" v={String(result.stats.rounds)} />
         <Stat k="Stitches" v={result.stats.stitches.toLocaleString()} />
-        <Stat k="Diameter" v={cm(result.stats.diameterMm)} hint={state.targetCm ? `target ${state.targetCm} cm · ${params.label}` : params.label} />
+        <Stat k="Across (est.)" v={cm(result.stats.diameterMm)} hint={`estimated, not measured · ${state.targetCm ? `target ${state.targetCm} cm · ` : ''}${params.label}`} />
         <Stat k="Yarn" v={yarn.value} hint={yarn.hint} />
       </div>
 
@@ -415,7 +413,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
       <Card flush className="dz-chart">
         {result.pattern
           ? <ChartView pattern={result.pattern} params={params} showFlatness uptoRound={upto} highlightNode={highlight} onRoundClick={(r) => { const g = result.rounds[r]; if (g && !g.auto) setSelected(g.source); setScrub(null); }} />
-          : <p className="dz-pad">The generated text did not compile — see the warnings below.</p>}
+          : <p className="dz-pad">This design could not be written out as a pattern; see the warnings below.</p>}
         <div className="dz-scrub">
           <Slider
             label="Build-up" min={1} max={Math.max(1, total)} value={shownUpto + 1}
@@ -452,12 +450,12 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
 
       <Card className="dz-card">
         <div className="dz-card__head">
-          <span className="dz-label">Notation</span>
-          <span className="small muted">read-only here · {result.diagnostics.length ? `${result.diagnostics.length} problems` : 'checked: 0 errors, 0 warnings'}</span>
+          <span className="dz-label">Written pattern</span>
+          <span className="small muted">read-only here · {result.diagnostics.length ? `${result.diagnostics.length} problems` : 'checked: no problems'}</span>
           <span className="spacer" />
           <Button size="sm" icon="copy" onClick={() => copyText(result.text)}>Copy</Button>
         </div>
-        <pre className="dz-code" tabIndex={0} aria-label="Generated notation">{result.text}</pre>
+        <pre className="dz-code" tabIndex={0} aria-label="The written pattern">{result.text}</pre>
       </Card>
 
       <details className="dz-card ui-card dz-details">
@@ -470,13 +468,21 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
 
   return (
     <Page wide className="dz-page">
-      <PageHeader
-        kicker="Generative designer"
+      <DesignerHeader
         title="Doily designer"
-        description="Build a doily layer by layer: pick motifs (or take a suggestion), and every round's chain lengths, stitch counts and increases are solved so it lies flat. The result is ordinary notation you can edit."
         actions={actions}
+        kind={kindSwitch}
+        tools={<>
+          <QuickButton icon="grid" pressed={state.mode === 'presets'} onClick={() => { patch({ mode: state.mode === 'presets' ? 'guided' : 'presets' }); setPane('design'); }}>Presets</QuickButton>
+          <QuickButton icon="sparkle" pressed={state.mode === 'random'} title="A new design from a random seed"
+            onClick={() => { patch({ mode: 'random', random: { ...state.random, seed: Math.floor(Math.random() * 1_000_000), version: 6 } }); setPane('design'); }}>Surprise me</QuickButton>
+        </>}
+        how={<>
+          <p>Build a doily layer by layer from the centre out: pick a kind of round for each layer, or take one of the suggestions for what fits next. For every round the designer works out the chain lengths, stitch counts and increases so that it should lie flat, and shows the alternatives it considered.</p>
+          <p><strong>Presets</strong> start from a finished design; <strong>Surprise me</strong> makes a new one from a random seed. Either can then be changed layer by layer.</p>
+          <p>Sizes come from typical stitch sizes for the yarn you choose, so they are estimates, not measurements. The result is an ordinary written pattern you can save, edit, chart and count.</p>
+        </>}
       />
-      {kindSwitch}
       <SplitPane
         label="Designer" className="dz-split" columns="minmax(340px, 460px) minmax(0, 1fr)" active={pane} onActiveChange={setPane}
         panes={[
@@ -486,6 +492,18 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
       />
     </Page>
   );
+}
+
+/**
+ * The whole design's shape, as sure as its least sure round: "flat after blocking" when any round
+ * is flat only once blocked, "flat (loose loops)" when any is flat only through chain slack.
+ */
+export function OverallBadge({ result }: { result: GenerateResult }) {
+  const shape = overallShape(result);
+  if (shape !== 'flat') return <ShapeBadge shape={shape}>{shape === 'cup' ? 'Cups' : 'Ruffles'}</ShapeBadge>;
+  if (result.rounds.some((r) => r.class === 'flat' && r.afterBlocking)) return <ShapeBadge shape="flat" qualifier="after-blocking" />;
+  if (result.rounds.some((r) => r.class === 'flat' && r.slackOnly)) return <ShapeBadge shape="flat" qualifier="loose-loops" />;
+  return <ShapeBadge shape="flat">Lies flat</ShapeBadge>;
 }
 
 export function overallShape(r: GenerateResult): 'flat' | 'cup' | 'ruffle' {

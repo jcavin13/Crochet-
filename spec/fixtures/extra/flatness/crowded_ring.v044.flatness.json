@@ -1,0 +1,31 @@
+{
+ "name": "crowded_ring",
+ "version": "v0.4.4",
+ "rule": {
+  "shape": "circle",
+  "name": "circle",
+  "source": "default"
+ },
+ "rounds": [
+  {
+   "round": 0,
+   "class": "flat",
+   "shape": "circle",
+   "e_min": -0.283298,
+   "e_max": 0.900935,
+   "e": 0.900935,
+   "rho": 19.59155,
+   "r": 19.59155
+  },
+  {
+   "round": 1,
+   "class": "ruffle",
+   "shape": "circle",
+   "e_min": 0.24368,
+   "e_max": 0.5546,
+   "e": 0.5546,
+   "rho": 31.94155,
+   "r": 31.94155
+  }
+ ]
+}

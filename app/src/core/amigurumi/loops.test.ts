@@ -22,17 +22,27 @@ describe('loops: old output is unchanged when the options are not used', () => {
   // Every preset × param set × stitch × stagger × repeats × crisp corners, as generated before the
   // loop options existed (HEAD a19fb6f, with the dc-repeat closing loop that never ended stopped at
   // the repeat count: it used to hang, so it had no output to keep). sha256 of the texts in order.
-  it('pinned hash over 864 generated patterns', () => {
-    const hash = createHash('sha256');
-    let n = 0;
+  // Audit of 2026-12-08: the 80 of them that are dc with symmetric repeats (12) on a closed end used
+  // to stop at 12 dc and tell the maker to cinch that opening shut; they now close 12 → 6 in one more
+  // round (the old output was wrong, not a design choice). The other 784 are pinned to the hash of the
+  // old texts (computed from the code before the audit fixes: identical); the 80 to their new texts.
+  // (The single hash over all 864 was 413bce75….)
+  it('pinned hash over 864 generated patterns (784 unchanged, 80 corrected closings)', () => {
+    const hash = createHash('sha256'), fixed = createHash('sha256');
+    let n = 0, nFixed = 0;
     for (const ps of paramsFile.sets) for (const p of PRESETS) for (const stitch of ['sc', 'hdc', 'dc'] as const)
       for (const stagger of [true, false]) for (const rep of [false, true]) for (const crisp of [true, false]) {
         const r = revolve({ profile: presetProfile(p.id), params: ps, stitch, stagger, crispCorners: crisp, repeat: rep ? startCountFor(ps, stitch) : 1, title: p.label });
-        hash.update(r.text);
+        if (stitch === 'dc' && rep && r.closedEnd) {
+          fixed.update(r.text); nFixed++;
+          expect(r.rounds[r.rounds.length - 1].count).toBe(6);
+        } else hash.update(r.text);
         n++;
       }
     expect(n).toBe(864);
-    expect(hash.digest('hex')).toBe('413bce7547ec6bc5a25e8c27f4200a4118ced1367c8c7e9644bf1439870f1a72');
+    expect(nFixed).toBe(80);
+    expect(hash.digest('hex')).toBe('82a8da70a91eff31ab1be4c10c737e9307fff41ff3eaaf89eacb27bba42525d3');
+    expect(fixed.digest('hex')).toBe('087964f5bb48e0f45043b5af0906e82536217aa210cd1f3e16f5ed0935378a52');
   });
 
   it('empty marks, nominal height 1 and the default corner angle change nothing', () => {
@@ -170,9 +180,13 @@ describe('loops: the nominal height of one-loop rounds', () => {
     expect(b.rounds.filter((x) => x.heightFactor === 1.2).map((x) => x.n)).toEqual([8, 9, 10, 11, 12]);
     expect(b.warnings.find((w) => w.code === 'loops' && /nominal/.test(w.message))).toBeDefined();
     expect(a.warnings.find((w) => /nominal/.test(w.message))).toBeUndefined();
-    // the taller band is in the realised profile, and in the ±h/w redraw
-    const tallA = a.realised[12].z - a.realised[7].z, tallB = b.realised[12].z - b.realised[7].z;
-    expect(tallB).toBeGreaterThan(tallA * 1.1);
+    // the taller band is in the realised profile, and in the ±h/w redraw: each marked round on the
+    // straight wall rises 1.2 h. (This replaced "rounds 8–12 rise 10 % more than without the setting":
+    // since the audit of 2026-12-08 the rounds are counted by their real heights, so with ×1.2 the
+    // piece has fewer rounds and rounds 8–12 are no longer all on the wall.)
+    const wall = b.rounds.filter((x) => x.heightFactor === 1.2 && x.change === 0 && b.rounds[x.n - 2]?.change === 0);
+    expect(wall.length).toBeGreaterThan(1);
+    for (const x of wall) expect(Math.abs(b.realised[x.n].z - b.realised[x.n - 1].z - 1.2 * b.h)).toBeLessThan(0.01 * b.h);
     expect(realiseAt(b, b.w, b.h)).toEqual(b.realised);
     // a closed piece still closes at its drawn height: the other rounds are a little shorter
     expect(Math.abs(b.dims.heightMm - a.dims.heightMm)).toBeLessThan(b.h);

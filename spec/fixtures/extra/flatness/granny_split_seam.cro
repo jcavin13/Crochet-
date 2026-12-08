@@ -1,0 +1,11 @@
+# Rule v0.4.4 case (audit 2026-12-08 §4.1 c): a granny square whose first corner is split at the
+# round's start / join seam (begun with "ch 3, 2 dc in same sp", finished with "3 dc in first ch-2 sp
+# of Rnd 1, ch 2, join"). Up to v0.4.3 the split corner spans the whole round and the square is found
+# only from Rnd 3; v0.4.4 reads it as the unsplit square. Synthetic.
+title: granny square, first corner split at the seam
+params: worsted-4_5.0mm
+shape: square
+
+Rnd 1: ch 4, join to form ring, ch 3 (counts as dc), 2 dc in ring, ch 2, *3 dc in ring, ch 2* x3, join. (12 dc, 4 ch-2 sps)
+Rnd 2: sl st in next 2 sts, sl st in next ch-2 sp, ch 3 (counts as dc), 2 dc in same sp, ch 1, *(3 dc, ch 2, 3 dc) in next ch-2 sp, ch 1* x3, 3 dc in first ch-2 sp of Rnd 1, ch 2, join. (24 dc, 4 ch-2 sps, 4 ch-1 sps)
+Rnd 3: sl st in next 2 sts, sl st in next ch-1 sp, ch 3 (counts as dc), 2 dc in same sp, *(3 dc, ch 2, 3 dc) in next ch-2 sp, 3 dc in next ch-1 sp* x3, (3 dc, ch 2, 3 dc) in next ch-2 sp, join. (36 dc, 4 ch-2 sps)

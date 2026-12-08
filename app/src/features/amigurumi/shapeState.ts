@@ -6,7 +6,20 @@ import {
   type AmiGaugeSpec, type AmiStitch, type LoopMark, type OutlineAnchor, type Profile, type ProfilePoint, type RevolveOptions,
 } from '@/core/amigurumi';
 import type { ParamSet } from '@/core/params';
-import type { GaugeInputs } from './CalibrationCard';
+
+export type GaugeMode = 'nominal' | 'sample' | 'checks';
+export interface GaugeInputs {
+  mode: GaugeMode; sts5: number; rnds5: number; flat: number; tubeSts: number; tubeCm: number; band: boolean;
+  /**
+   * Which numbers the user typed, and for which stitch and yarn (`gaugeKey`). A number counts as
+   * measured only if it was typed for the current stitch and yarn; prefilled nominal values never
+   * do. Unset in designs saved before 2026-12-08: their numbers are trusted as before.
+   */
+  entered?: { key: string; fields: GaugeField[] };
+  /** The hook the sample or checks were worked with (mm); unset = not given. */
+  hookMm?: number;
+}
+export type GaugeField = 'sts5' | 'rnds5' | 'flat' | 'tubeSts' | 'tubeCm';
 
 export interface ShapeState {
   preset: string;
@@ -31,14 +44,81 @@ export interface ShapeState {
   loopHeight?: number;
   /** Corners at least this sharp (degrees) get an automatic back-loop round. Unset = 45. */
   cornerDeg?: number;
+  /** Write sc decreases as invisible decreases (`invdec`). Unset = `dec`, as before. */
+  decrease?: 'invdec';
 }
 
 export const DEFAULT_CORNER_DEG = 45;
 
 export const GAUGE0: GaugeInputs = { mode: 'nominal', sts5: 0, rnds5: 0, flat: 0, tubeSts: 0, tubeCm: 0, band: false };
-export const specOf = (g: GaugeInputs): AmiGaugeSpec => g.mode === 'sample'
-  ? { mode: 'sample', stitchesPer5cm: g.sts5, roundsPer5cm: g.rnds5 }
-  : g.mode === 'checks' ? { mode: 'checks', flatPerRound: g.flat, tubeStitches: g.tubeSts, tubeCm: g.tubeCm } : { mode: 'nominal' };
+export const specOf = (g: GaugeInputs): AmiGaugeSpec => {
+  const hook = g.hookMm !== undefined && g.hookMm > 0 ? { hookMm: g.hookMm } : {};
+  return g.mode === 'sample'
+    ? { mode: 'sample', stitchesPer5cm: g.sts5, roundsPer5cm: g.rnds5, ...hook }
+    : g.mode === 'checks' ? { mode: 'checks', flatPerRound: g.flat, tubeStitches: g.tubeSts, tubeCm: g.tubeCm, ...hook } : { mode: 'nominal' };
+};
+
+/** The stitch and yarn a gauge was measured for. */
+export const gaugeKey = (stitch: AmiStitch, paramsId: string) => `${stitch}|${paramsId}`;
+/** The numbers each way of measuring needs. */
+export const GAUGE_FIELDS: Record<Exclude<GaugeMode, 'nominal'>, GaugeField[]> = { sample: ['sts5', 'rnds5'], checks: ['flat', 'tubeSts', 'tubeCm'] };
+
+export type GaugeStatus =
+  | { kind: 'nominal' }
+  /** All numbers typed for this stitch and yarn (or a design saved before this was tracked). */
+  | { kind: 'measured' }
+  /** Still the nominal values the card filled in. */
+  | { kind: 'prefilled' }
+  /** Typed for another stitch or yarn (`key` says which). */
+  | { kind: 'stale'; key: string }
+  /** Some typed, some still prefilled. */
+  | { kind: 'partial'; missing: GaugeField[] };
+
+/**
+ * What the gauge card's numbers may be used for: the spec to generate with, and why. Only numbers
+ * the user typed for the current stitch and yarn are a measurement; anything else generates with
+ * the nominal gauge (and the card says why).
+ */
+export function gaugeSpecFor(g: GaugeInputs, key: string): { spec: AmiGaugeSpec; status: GaugeStatus } {
+  if (g.mode === 'nominal') return { spec: { mode: 'nominal' }, status: { kind: 'nominal' } };
+  if (!g.entered) return { spec: specOf(g), status: { kind: 'measured' } }; // saved before 2026-12-08
+  if (g.entered.fields.length && g.entered.key !== key) return { spec: { mode: 'nominal' }, status: { kind: 'stale', key: g.entered.key } };
+  const need = GAUGE_FIELDS[g.mode];
+  const missing = need.filter((f) => !g.entered!.fields.includes(f));
+  if (!missing.length) return { spec: specOf(g), status: { kind: 'measured' } };
+  return { spec: { mode: 'nominal' }, status: missing.length === need.length ? { kind: 'prefilled' } : { kind: 'partial', missing } };
+}
+
+/** The state after the user typed `field` (for the stitch and yarn `key`). */
+export function typeGaugeField(g: GaugeInputs, key: string, field: GaugeField, value: number): GaugeInputs {
+  const prior = g.entered
+    ? (g.entered.key === key ? g.entered.fields : [])
+    : g.mode === 'nominal' ? [] : GAUGE_FIELDS[g.mode]; // a design saved before: its numbers stand
+  return { ...g, [field]: value, entered: { key, fields: [...new Set([...prior, field])] } };
+}
+
+/**
+ * Add a loop round chosen by round number. Round-number entries it overlaps give up only the
+ * overlapping rounds: a ridge added inside a texture band splits the band around it, instead of
+ * deleting the whole band (audit 2026-12-08). Entries placed on the outline are kept.
+ */
+export function insertRoundMark(marks: LoopMark[], m: LoopMark): LoopMark[] {
+  const from = m.from!, to = m.to ?? m.from!;
+  const out: LoopMark[] = [];
+  for (const x of marks) {
+    if (x.from === undefined || x.at) { out.push(x); continue; }
+    const a = x.from, b = x.to ?? x.from;
+    if (b < from || a > to) { out.push(x); continue; }
+    const piece = (p: number, q: number): LoopMark => {
+      const y: LoopMark = { ...x, from: p };
+      if (q !== p) y.to = q; else delete y.to;
+      return y;
+    };
+    if (a < from) out.push(piece(a, from - 1));
+    if (b > to) out.push(piece(to + 1, b));
+  }
+  return [...out, m];
+}
 
 export const fromPreset = (id: string, height?: number): Pick<ShapeState, 'preset' | 'custom' | 'points' | 'smooth' | 'ends'> => {
   const p = presetProfile(id, height);
@@ -55,6 +135,7 @@ export function revolveOptionsOf(st: ShapeState, params: ParamSet, title: string
   if (st.loops?.length) o.loops = st.loops;
   if (st.loopHeight !== undefined && st.loopHeight !== 1) o.loopHeight = st.loopHeight;
   if (st.cornerDeg !== undefined && st.cornerDeg !== DEFAULT_CORNER_DEG) o.cornerDeg = st.cornerDeg;
+  if (st.decrease === 'invdec') o.decrease = 'invdec';
   return o;
 }
 

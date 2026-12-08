@@ -1,0 +1,71 @@
+{
+ "name": "motif_granny_octagon",
+ "version": "v0.4.4",
+ "rule": {
+  "shape": "polygon",
+  "name": "octagon",
+  "source": "declared"
+ },
+ "rounds": [
+  {
+   "round": 0,
+   "class": "flat",
+   "shape": "circle",
+   "e_min": -0.470167,
+   "e_max": 0.050119,
+   "e": 0,
+   "rho": 34.676679,
+   "r": 37.07354
+  },
+  {
+   "round": 1,
+   "class": "flat",
+   "shape": "polygon",
+   "e_min": -0.19674,
+   "e_max": 0.058291,
+   "e": 0.003641,
+   "rho": 49.42354,
+   "r": 50.597289
+  },
+  {
+   "round": 2,
+   "class": "flat",
+   "shape": "polygon",
+   "e_min": -0.221746,
+   "e_max": 0.039449,
+   "e": -0.016521,
+   "rho": 62.947289,
+   "r": 64.056855
+  },
+  {
+   "round": 3,
+   "class": "flat",
+   "shape": "polygon",
+   "e_min": -0.231864,
+   "e_max": 0.035077,
+   "e": -0.022124,
+   "rho": 76.406855,
+   "r": 77.497659
+  },
+  {
+   "round": 4,
+   "class": "flat",
+   "shape": "polygon",
+   "e_min": -0.146187,
+   "e_max": 0.124893,
+   "e": 0.066805,
+   "rho": 89.847659,
+   "r": 91.849126
+  },
+  {
+   "round": 5,
+   "class": "flat",
+   "shape": "polygon",
+   "e_min": -0.01844,
+   "e_max": 0.05901,
+   "e": 0.042414,
+   "rho": 104.199126,
+   "r": 108.324695
+  }
+ ]
+}

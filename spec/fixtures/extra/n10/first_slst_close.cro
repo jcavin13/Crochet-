@@ -1,0 +1,12 @@
+title: Closing slip stitch into the stitch of the first slip stitch (spiral round below)
+terms: US
+yarn: thread-10
+hook: 1.5mm
+params: thread-10_1.5mm
+source: written for the notation (notation.md 3.5, `same st as first sl st`), 2026
+license: CC0-1.0
+notes: After Robinson's Rose Medallion (Priscilla 1915), round 4: "sl to the fourth of 7 d, *11 t in the 6-ch loop, sl in the 4th of next 7 d*". Rnd 2 is an unjoined round of seven-sc groups and chain loops, so a plain join has no join stitch to go to; the last slip stitch goes into the stitch that holds the round's first slip stitch (`sl st in same st as first sl st`).
+notation: 2
+Rnd 1: mr, ch 1, 56 sc in ring, join. (56)
+Rnd 2: *sc in next 7 sts, ch 6* x8. (56 sc, 8 ch-6 sps)
+Rnd 3: sk next 3 sts, sl st in next st, *11 dc in next ch-6 sp, sk next 3 sts, sl st in next st* x7, 11 dc in next ch-6 sp, sl st in same st as first sl st, fasten off. (88)

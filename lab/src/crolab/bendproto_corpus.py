@@ -208,6 +208,18 @@ def tables(cache: Path) -> str:
             wall = sum(r["seconds"] for r in rs)
             lower = "" if s != "report" else str(sum(1 for r in rs if "E_planar" in r and r["E_planar"] < r["energy"] - 1e-9 * max(1, abs(r["energy"]))))
             lines.append(f"| {c} | {s} | {ag}/{len(rs)} | {agf}/{len(nf)} | {agc}/{len(ncr)} | {cls[0]} / {cls[1]} / {cls[2]} | {conv}/{len(rs)} | {it} | {wall:.0f} | {lower} |")
+    # fidelity of the Python mirror: 'today' / report start against the app's committed report
+    rep = Path(__file__).resolve().parents[3] / "docs" / "sim_corpus_report.md"
+    if rep.exists():
+        ts = {}
+        for ln in rep.read_text().splitlines():
+            c = [x.strip() for x in ln.split("|")]
+            if len(c) > 6 and c[1] in idx:
+                ts[c[1]] = c[5]
+        both = [n for n in full if n in ts]
+        same = [n for n in both if by[(n, "today", "report")]["class"] == ts[n]]
+        lines += ["", f"Python mirror, config today / start report, against the app's docs/sim_corpus_report.md: same class on {len(same)} of {len(both)} patterns"
+                  + (f"; differs on {', '.join(sorted(set(both) - set(same)))}." if len(same) < len(both) else ".")]
     # stability: class changed between the two starts
     lines += ["", "| config | class differs between the two starts | of |", "|---|---:|---:|"]
     for c in configs:

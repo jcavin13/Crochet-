@@ -1,0 +1,41 @@
+{
+ "name": "octagon_plain_round",
+ "version": "v0.4.4",
+ "rule": {
+  "shape": "polygon",
+  "name": "octagon",
+  "source": "declared"
+ },
+ "rounds": [
+  {
+   "round": 0,
+   "class": "flat",
+   "shape": "circle",
+   "e_min": -0.4,
+   "e_max": 0,
+   "e": 0,
+   "rho": 16.552114,
+   "r": 16.552114
+  },
+  {
+   "round": 1,
+   "class": "flat",
+   "shape": "polygon",
+   "e_min": -0.10185,
+   "e_max": 0.035251,
+   "e": 0.005873,
+   "rho": 28.902114,
+   "r": 30.519568
+  },
+  {
+   "round": 2,
+   "class": "flat",
+   "shape": "polygon",
+   "e_min": -0.417252,
+   "e_max": -0.417252,
+   "e": -0.417252,
+   "rho": 42.869568,
+   "r": 42.869568
+  }
+ ]
+}

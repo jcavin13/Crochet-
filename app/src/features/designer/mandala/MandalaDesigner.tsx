@@ -21,10 +21,11 @@ import { paramsFile } from '@/core/params';
 import { historyOf, record, redo, sync, undo, type History } from '../history';
 import { LayerBuilder } from '../LayerBuilder';
 import { SuggestionsPanel } from '../Suggestions';
-import { FlatTable, Stat, copyText, overallShape, useSaveOpen } from '../DoilyDesigner';
+import { FlatTable, OverallBadge, Stat, copyText, useSaveOpen } from '../DoilyDesigner';
+import { DesignerHeader, QuickButton } from '../Header';
 import { RedoIcon, UndoIcon } from '../icons';
 import { useDesignYarn } from '../yarn';
-import { resolveUnlocked, type Mode } from '../state';
+import { resolveUnlocked } from '../state';
 import {
   MANDALA_ORDERS, MANDALA_USUAL, V3_ZONE_ORDERS, ZONE_ORDERS, computeMandala, surpriseConstraints, layersSpec, mandalaParams, surpriseSpec, toMandalaLayers, type MandalaLayer, type MandalaState,
 } from './state';
@@ -40,8 +41,8 @@ const designOf = (s: MandalaState): Design => ({ symmetry: s.symmetry, rounds: s
 const cm = (mm: number) => `${(mm / 10).toFixed(1)} cm`;
 const INK = (hex: string) => (isLight(hex) ? '#1d1a16' : '#fffaf2');
 
-export const MANDALA_INTRO = 'A mandala here is a doily worked dense: textured rounds (ridges, crunch, moss, popcorns, front-post ribs, one-round petals), a colour per round, DK or worsted cotton, 20–60 cm — every round solved to lie flat.';
-export const MANDALA_LIMITS = 'Not yet: overlay / spike stitches and layered petals — they work into earlier rounds, which the notation cannot express.';
+export const MANDALA_INTRO = 'A mandala here is a doily worked dense: textured rounds (ridges, crunch, moss, popcorns, front-post ribs, one-round petals) with a colour per round, in DK or worsted cotton, 20–60 cm across. Every round is sized so that it should lie flat.';
+export const MANDALA_LIMITS = 'Not offered here yet: overlay and spike stitches and layered petals, which are worked down into earlier rounds. Patterns can be written with them (in the Editor); this designer does not make them yet.';
 
 /** Planned rounds → ring preview rounds in their colours. */
 function ringsOf(rounds: Pick<GeneratedRound, 'entries' | 'repeats' | 'rho' | 'r'>[], hexes: string[]): RingRound[] {
@@ -153,12 +154,11 @@ export default function MandalaDesigner({ state, setState, kindSwitch }: { state
     setLayers(next.rounds as MandalaLayer[]);
   };
 
-  const shape = overallShape(result);
   const summary = (
     <div className="dz-summary" aria-live="polite">
-      <ShapeBadge shape={shape}>{shape === 'flat' ? 'Lies flat' : shape === 'cup' ? 'Cups' : 'Ruffles'}</ShapeBadge>
+      <OverallBadge result={result} />
       <span>{result.stats.rounds} rnds</span>
-      <span>{cm(result.stats.diameterMm)}{state.targetCm ? ` of ${state.targetCm} cm` : ''}</span>
+      <span title="Estimated from typical stitch sizes, not measured">≈ {cm(result.stats.diameterMm)}{state.targetCm ? ` of ${state.targetCm} cm` : ''}</span>
       <span>{result.used.length} colour{result.used.length === 1 ? '' : 's'}</span>
       {stale && <Badge>updating…</Badge>}
     </div>
@@ -195,14 +195,11 @@ export default function MandalaDesigner({ state, setState, kindSwitch }: { state
 
   const controls = (
     <div className="dz-controls">
-      <div className="mz-intro">
-        <p className="mz-p">{MANDALA_INTRO}</p>
-        <p className="mz-p mz-limits">{MANDALA_LIMITS}</p>
-      </div>
-      <SegmentedControl<Mode>
-        label="How to design" className="dz-modes" value={state.mode} onChange={(mode) => patch({ mode })}
-        options={[{ value: 'guided', label: 'Build' }, { value: 'random', label: 'Surprise me' }, { value: 'presets', label: 'Presets' }]}
-      />
+      {state.mode !== 'guided' && (
+        <Button size="sm" variant="ghost" icon="chevron-left" className="dz-back" onClick={() => patch({ mode: 'guided' })}>
+          {state.mode === 'random' ? 'Back to my rounds' : 'Back to building'}
+        </Button>
+      )}
 
       <Card className="dz-card">
         <div className="dz-sym">
@@ -313,7 +310,7 @@ export default function MandalaDesigner({ state, setState, kindSwitch }: { state
       <div className="dz-stats" aria-label="Pattern statistics">
         <Stat k="Rounds" v={String(result.stats.rounds)} />
         <Stat k="Stitches" v={result.stats.stitches.toLocaleString()} />
-        <Stat k="Diameter" v={cm(result.stats.diameterMm)} hint={`target ${state.targetCm || 30} cm · ${params.label}`} />
+        <Stat k="Across (est.)" v={cm(result.stats.diameterMm)} hint={`estimated, not measured · target ${state.targetCm || 30} cm · ${params.label}`} />
         <Stat k="Yarn" v={yarn.value} hint={yarn.hint} />
       </div>
 
@@ -332,7 +329,7 @@ export default function MandalaDesigner({ state, setState, kindSwitch }: { state
             <ChartView pattern={result.pattern} params={params} showFlatness={false} yarn={yarnColors} uptoRound={upto} highlightNode={highlight}
               onRoundClick={(r) => { const g = result.rounds[r]; if (g && !g.auto) setSelected(g.source); setScrub(null); }} />
           </div>
-        ) : <p className="dz-pad">The generated text did not compile — see the warnings below.</p>}
+        ) : <p className="dz-pad">This design could not be written out as a pattern; see the warnings below.</p>}
         <div className="dz-scrub">
           <Slider
             label="Build-up" min={1} max={Math.max(1, total)} value={shownUpto + 1}
@@ -343,7 +340,7 @@ export default function MandalaDesigner({ state, setState, kindSwitch }: { state
       </Card>
 
       <Card className="dz-card">
-        <div className="dz-card__head"><span className="dz-label">Yarn per colour</span><span className="small muted">net, nominal; the panel below adds the allowance and balls</span></div>
+        <div className="dz-card__head"><span className="dz-label">Yarn per colour</span><span className="small muted">estimated, not measured, without spare yarn; the panel below adds the allowance and balls</span></div>
         <ul className="mz-bycolor">
           {result.byColor.map((c) => (
             <li key={c.key}>
@@ -385,25 +382,33 @@ export default function MandalaDesigner({ state, setState, kindSwitch }: { state
 
       <Card className="dz-card">
         <div className="dz-card__head">
-          <span className="dz-label">Notation</span>
-          <span className="small muted">read-only here · {result.diagnostics.length ? `${result.diagnostics.length} problems` : 'checked: 0 errors, 0 warnings'}</span>
+          <span className="dz-label">Written pattern</span>
+          <span className="small muted">read-only here · {result.diagnostics.length ? `${result.diagnostics.length} problems` : 'checked: no problems'}</span>
           <span className="spacer" />
           <Button size="sm" icon="copy" onClick={() => copyText(result.text)}>Copy</Button>
         </div>
-        <pre className="dz-code" tabIndex={0} aria-label="Generated notation">{result.text}</pre>
+        <pre className="dz-code" tabIndex={0} aria-label="The written pattern">{result.text}</pre>
       </Card>
     </div>
   );
 
   return (
     <Page wide className="dz-page mz-page">
-      <PageHeader
-        kicker="Generative designer"
+      <DesignerHeader
         title="Mandala designer"
-        description="Dense, textured rounds in a colour each, solved round by round to lie flat. The result is ordinary notation with real colour changes."
         actions={actions}
+        kind={kindSwitch}
+        tools={<>
+          <QuickButton icon="grid" pressed={state.mode === 'presets'} onClick={() => { patch({ mode: state.mode === 'presets' ? 'guided' : 'presets' }); setPane('design'); }}>Presets</QuickButton>
+          <QuickButton icon="sparkle" pressed={state.mode === 'random'} title="A new mandala from a random seed"
+            onClick={() => { patch({ mode: 'random', seed: Math.floor(Math.random() * 1_000_000), surprise: 4 }); setPane('design'); }}>Surprise me</QuickButton>
+        </>}
+        how={<>
+          <p>{MANDALA_INTRO}</p>
+          <p>Build it round by round, start from a preset, or let Surprise me make one. Colour changes are written into the pattern, so the chart, the counter and the yarn amounts follow them. Sizes and yarn amounts are estimated from typical stitch sizes, not measured.</p>
+          <p className="muted">{MANDALA_LIMITS}</p>
+        </>}
       />
-      {kindSwitch}
       <SplitPane
         label="Designer" className="dz-split" columns="minmax(340px, 460px) minmax(0, 1fr)" active={pane} onActiveChange={setPane}
         panes={[
@@ -433,14 +438,15 @@ function SurpriseCard({ state, patch, result, params, toGuided }: {
       <div className="dz-seed">
         <label className="dz-label" htmlFor="mz-seed">Seed</label>
         <Input id="mz-seed" inputMode="numeric" value={String(state.seed)} onChange={(e) => { const v = parseInt(e.target.value.replace(/\D/g, ''), 10); patch({ seed: Number.isFinite(v) ? v : 0 }); }} />
-        <Button variant="primary" icon="sparkle" onClick={() => patch({ seed: Math.floor(Math.random() * 1_000_000), surprise: 4 })}>Surprise me</Button>
+        <Button variant="primary" icon="sparkle" onClick={() => patch({ seed: Math.floor(Math.random() * 1_000_000), surprise: 4 })}>Another one</Button>
       </div>
-      <SegmentedControl<'4' | '3' | '2' | '1'> label="Grammar" value={v4 ? '4' : v3 ? '3' : v2 ? '2' : '1'} onChange={(g) => patch({ surprise: g === '4' ? 4 : g === '3' ? 3 : g === '2' ? 2 : 1 })}
-        options={[{ value: '4', label: 'Zones' }, { value: '3', label: 'Zones (v3)' }, { value: '2', label: 'Zones (earlier)' }, { value: '1', label: 'Bands (earlier)' }]} />
+      <SegmentedControl<'4' | '3' | '2' | '1'> label="Surprise style" value={v4 ? '4' : v3 ? '3' : v2 ? '2' : '1'} onChange={(g) => patch({ surprise: g === '4' ? 4 : g === '3' ? 3 : g === '2' ? 2 : 1 })}
+        options={[{ value: '4', label: 'Zones' }, { value: '3', label: 'Zones II' }, { value: '2', label: 'Zones I' }, { value: '1', label: 'Bands' }]} />
+      <p className="small muted mz-p">Earlier styles are kept so that a design code you saved still gives the same mandala.</p>
       {v3 && <GrowthPicker value={state.growth} onChange={(growth) => patch({ growth })} />}
       <Toggle label={`Let the seed choose the symmetry (${(v3 ? V3_ZONE_ORDERS : v2 ? ZONE_ORDERS : MANDALA_ORDERS).join(', ').replace(/, (\d+)$/, ' or $1')})`} checked={state.anySymmetry} onChange={(v) => patch({ anySymmetry: v })} />
       <p className="small muted mz-p">{v2
-        ? 'Zones after traditional round ornament: a hub → one or two petal rings → open and solid zones alternating (rays, wedges, trellis; plain, patterned and station bands), the open ones graded finer outward, the repeats rising once by ×2 or ×1.5 → an edge. One colour with the accent on one band or the hub, unless you pick a colour plan.'
+        ? 'Zones after traditional round ornament: a centre → one or two rings of petals → open and solid zones taking turns (rays, wedges, trellis; plain, patterned and station bands), the open ones finer towards the edge, the repeats doubling (or growing by half) once → an edge. One colour with the accent on one band or the hub, unless you pick a colour plan.'
         : 'Centre → textured bands between plain or ridge rounds → a petal or shell band → ribs or clusters → edging, with as many bands as the target size needs; never two heavy textures side by side.'}</p>
       <div className="dz-label">Variations</div>
       <ul className="mz-vars" aria-label="Variations: tap one to use it">

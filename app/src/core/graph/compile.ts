@@ -1966,8 +1966,9 @@ class Compiler {
     const idx = this.roundOf(ref, t.span);
     // the round just finished: the ordinary cursor ("sc in next st of Rnd 2" in Rnd 3 = "sc in next st")
     // (`first st of Rnd 2` still means that round's first stitch, not this round's)
-    if (idx === c.index - 1 && !c.inEarlier && t.place.kind !== 'first') return this.resolve(plain, into);
-    const k = this.earlierCursor(idx);
+    const cross = ref.kind === 'of' && !!ref.piece;
+    if (idx === c.index - 1 && !c.inEarlier && t.place.kind !== 'first' && !cross) return this.resolve(plain, into);
+    const k = this.earlierCursor(idx, cross);
     const from = into.length;
     const r = this.withCursor(k, () => this.resolve(plain, into));
     c.usedEarlier = true;
@@ -2003,7 +2004,7 @@ class Compiler {
   }
 
   /** The cursor of this round into earlier round `idx` (made on first use). */
-  earlierCursor(idx: number): EarlierCursor {
+  earlierCursor(idx: number, otherPiece = false): EarlierCursor {
     const c = this.cur;
     c.earlier ??= new Map();
     let k = c.earlier.get(idx);
@@ -2011,8 +2012,9 @@ class Compiler {
       const R = this.rounds[idx];
       const list = buildTargetsWithSlsts(this.nodes, this.spaces, idx, R.first, R.last, !!c.picots, !!c.slsts, !!c.rings, !!c.knots, R.kind);
       // walked in this round's direction: reversed after an odd number of turns since that round
-      let flips = c.turned ? 1 : 0;
-      for (let r = idx + 1; r < c.index; r++) if (this.rounds[r].turned) flips++;
+      // (a round of another piece: in the order it was worked, 3.13)
+      let flips = c.turned && !otherPiece ? 1 : 0;
+      if (!otherPiece) for (let r = idx + 1; r < c.index; r++) if (this.rounds[r].turned) flips++;
       const turned = flips % 2 === 1;
       if (turned) list.reverse();
       k = { index: idx, label: (this.ctx?.prefix ?? '') + R.label, targets: list, cursor: 0, used: [], workedSpaceLens: new Set(), turned };

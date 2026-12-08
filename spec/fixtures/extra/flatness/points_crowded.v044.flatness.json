@@ -1,0 +1,31 @@
+{
+ "name": "points_crowded",
+ "version": "v0.4.4",
+ "rule": {
+  "shape": "circle",
+  "name": "circle",
+  "source": "default"
+ },
+ "rounds": [
+  {
+   "round": 0,
+   "class": "flat",
+   "shape": "circle",
+   "e_min": -0.291968,
+   "e_max": 0.180054,
+   "e": 0.180054,
+   "rho": 10.51993,
+   "r": 10.51993
+  },
+  {
+   "round": 1,
+   "class": "ruffle",
+   "shape": "circle",
+   "e_min": 0.420141,
+   "e_max": 1.230752,
+   "e": 0.420141,
+   "rho": 16.69493,
+   "r": 16.69493
+  }
+ ]
+}

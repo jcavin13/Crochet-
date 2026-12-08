@@ -277,6 +277,12 @@ export interface Piece {
   shape?: ShapeDeclaration & { part?: 'half' | 'quarter' };
   /** Sides this piece joins (join-as-you-go pieces, seams), see PieceJoin. */
   joins?: PieceJoin[];
+  /**
+   * Rounds of other pieces this piece's stitches are worked into (`sc in flo of each st of Rnd 11
+   * of Body`, notation.md 3.13): `round` is a global round index of piece `piece`. The stitches
+   * themselves say where (their `into` anchors name that round's nodes, `loop` the loop used).
+   */
+  worksInto?: { piece: number; round: number }[];
 }
 
 /** One colour of the palette (`colors:` header, notation.md 3.10). */

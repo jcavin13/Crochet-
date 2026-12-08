@@ -1,0 +1,41 @@
+{
+ "name": "point_rosette",
+ "version": "v0.4.4",
+ "rule": {
+  "shape": "circle",
+  "name": "circle",
+  "source": "default"
+ },
+ "rounds": [
+  {
+   "round": 0,
+   "class": "flat",
+   "shape": "circle",
+   "e_min": -0.184405,
+   "e_max": 1.059055,
+   "e": 1.059055,
+   "rho": 8.162367,
+   "r": 8.162367
+  },
+  {
+   "round": 1,
+   "class": "flat",
+   "shape": "circle",
+   "e_min": -0.006147,
+   "e_max": 1.37398,
+   "e": 1.078239,
+   "rho": 10.442367,
+   "r": 16.045731
+  },
+  {
+   "round": 2,
+   "class": "flat",
+   "shape": "circle",
+   "e_min": -1,
+   "e_max": 0,
+   "e": 0,
+   "rho": 21.655731,
+   "r": 21.655731
+  }
+ ]
+}

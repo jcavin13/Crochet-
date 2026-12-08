@@ -3,7 +3,7 @@
 // silhouette, a 1 cm grid, dimensions, and the realised profile with one tick per round.
 import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import type { Profile, ProfilePoint, RevolveResult, RoundKind } from '@/core/amigurumi';
-import { sampleProfile } from '@/core/amigurumi';
+import { AXIS_MM, sampleProfile } from '@/core/amigurumi';
 
 export const KIND_COLOR: Record<RoundKind, string> = {
   start: 'var(--ink-2)', inc: 'var(--accent)', dec: 'var(--indigo)', even: 'var(--ink-3)',
@@ -57,8 +57,10 @@ export function ProfileEditor({ points, smooth, ends, bands, onChange, result, s
   };
   const snapPt = (p: { r: number; z: number }) => {
     let { r, z } = p;
-    if (snap) { r = Math.round(r / 2.5) * 2.5; z = Math.round(z / 2.5) * 2.5; }
-    if (r < 2) r = 0; // snap to the axis
+    // with Snap on, the 2.5 mm grid (and anything within 2 mm of the axis goes onto it); with Snap
+    // off, only a point within AXIS_MM of the axis is put on it, the one threshold the designer uses
+    if (snap) { r = Math.round(r / 2.5) * 2.5; z = Math.round(z / 2.5) * 2.5; if (r < 2) r = 0; }
+    else if (r <= AXIS_MM) r = 0;
     return { r: Math.max(0, +r.toFixed(1)), z: +z.toFixed(1) };
   };
   const move = (i: number, p: { r: number; z: number }) => {

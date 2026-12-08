@@ -13,7 +13,7 @@
  *  3. Seams are seam pieces (one row of seam stitches), the border is a piece whose first round is
  *     worked into the assembly's perimeter (perimeter.ts).
  */
-import { Compiler, TargetError, type CompileOptions, type CompileResult, type ExtSide, type JoinPlan } from '../graph/compile';
+import { Compiler, TargetError, type CompileOptions, type CompileResult, type ExtSide, type JoinPlan, type PieceContext } from '../graph/compile';
 import type { Entry } from '../graph/targets';
 import type {
   Diagnostic, DiagnosticCode, Graph, JoinMethod, Node, Pattern, Piece, PieceJoin, PiecePlace, Severity,
@@ -56,6 +56,9 @@ function usesJoins(items: Item[]): boolean {
   for (const it of items) {
     if (it.kind === 'along') return true;
     if ((it.kind === 'stitch' || it.kind === 'group') && it.target?.of) return true;
+    // `… of Rnd 11 of Body`: a round of another piece (notation.md 3.13)
+    if ((it.kind === 'stitch' || it.kind === 'group') && it.target?.round?.kind === 'of' && it.target.round.piece) return true;
+    if (it.kind === 'stitch' && it.legs?.some((l) => l.kind === 'leg' && l.target.round?.kind === 'of' && !!l.target.round.piece)) return true;
     if ((it.kind === 'group' || it.kind === 'repeat') && usesJoins(it.items)) return true;
   }
   return false;
@@ -399,8 +402,23 @@ export function compileProject(ast: PatternAst, opts: CompileOptions = {}): Comp
           if (k >= 0) P.shape.from = firstRound + roundIndexOf(d.ast, num);
         }
       }
-      G.beginPiece({ index: id, prefix: `${st.name}, `, ...(colorMap ? { colorMap } : {}), ...(plan ? { plan } : {}), sideOf });
+      // `… of Rnd 11 of Body` (notation.md 3.13): a round of a piece made earlier, by its label
+      const roundOfPiece = (name: string, label: string, alt: string, span: Span): number => {
+        const to = findPiece(name, span, who);
+        if (to === id) throw new TargetError('E_UNKNOWN_PIECE', `${who}: "of ${label} of ${name}" — that is this piece; leave "of ${name}" out.`, span);
+        const Q = pieces[to];
+        if (Q.role !== 'piece' || Q.firstNode < 0) throw new TargetError('E_UNKNOWN_PIECE', `${who}: ${name} has no rounds to work into.`, span);
+        for (const want of [label, alt]) for (let r = Q.firstRound; r <= Q.lastRound; r++) if (G.rounds[r]?.label === want) return r;
+        throw new TargetError('E_NO_TARGET', `${who}: ${name} has no ${label} (its rounds are ${G.rounds[Q.firstRound].label} … ${G.rounds[Q.lastRound].label}).`, span);
+      };
+      const ctx: PieceContext = { index: id, prefix: `${st.name}, `, ...(colorMap ? { colorMap } : {}), ...(plan ? { plan } : {}), sideOf, roundOfPiece };
+      G.beginPiece(ctx);
       G.compileRounds(d.ast.rounds);
+      if (ctx.worksInto?.length) {
+        const w: { piece: number; round: number }[] = [];
+        for (const x of ctx.worksInto) { const to = byName.get(norm(x.piece)); if (to !== undefined) w.push({ piece: to, round: x.round }); }
+        if (w.length) P.worksInto = w;
+      }
       finishPiece(P, firstRound, firstNode, before, d.keys);
       markJoins(P);
       if (d.contextual) {
@@ -550,6 +568,7 @@ export function compileProject(ast: PatternAst, opts: CompileOptions = {}): Comp
   if (motifs.length > 1) {
     const linked = new Set<number>();
     for (const p of pieces) for (const j of p.joins ?? []) { linked.add(j.piece); linked.add(j.to); }
+    for (const p of pieces) for (const w of p.worksInto ?? []) { linked.add(p.id); linked.add(w.piece); }
     const any = linked.size > 0;
     for (const p of motifs) {
       if (linked.has(p.id)) continue;

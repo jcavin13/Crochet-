@@ -277,7 +277,7 @@ function LayerDetail({
             ))}
           </div>
         )}
-        {!fixes.length && <p className="dz-msg small muted">{main.message} Nominal excess {pct(main.e)}.</p>}
+        {!fixes.length && <p className="dz-msg small muted">{main.message} Estimated excess {pct(main.e)} (from typical stitch sizes).</p>}
         <p className="dz-budget small"><strong>Next round:</strong> {budget.text}</p>
       </div>
 

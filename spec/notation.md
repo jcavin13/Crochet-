@@ -130,7 +130,7 @@ target      = ( "in" | "into" | "around" | "on" ) , [ loopmod , "of" ] , place ;
 place       = "ring" , [ "just made" ]                                          (* 3.4, N1 *)
             | [ ORDINAL ] , ( "last" , "picot" | ORDINAL , "picot" | "first" , "picot" ) , "of" , place , [ roundref ]   (* 3.13, N1 *)
             | [ ORDINAL ] , ( "last" , "st" | ORDINAL , "st" | "first" , "st" ) , "of" , place , [ roundref ]   (* 3.4: the place is a ring (next / last / first ring); the stitches covering a ring made mid-round *)
-            | "same" , unit , [ "as" , ( "join" | "sl st" ) ]   (* 3.5 *)
+            | "same" , unit , [ "as" , ( "join" | "sl st" | "first" , "sl st" ) ]   (* 3.5 *)
             | "first" , unit
             | "top of" , ( "tch" | "turning ch" | "beg ch" [ "-" INT ] | "ch" "-" INT )
             | [ "next" ] , [ INT ] , unit
@@ -394,6 +394,13 @@ Spaces are first-class graph entities (`graph.spaces`).
     that opens the round stands on the **last chain made** — the 1st chain from the hook — which
     is thereby used up; the round goes on along the rest of the foundation (`next ch` is the 2nd
     chain from the hook). Before batch 5 this was `E_NO_TARGET`. (NOTATION_FEEDBACK M3.)
+    The foundation chain also stays the row below when the row starts chains of its own: in a row
+    worked on a bare foundation chain (the row below made no stitches and no spaces), `next ch`,
+    `sk next 2 ch`, `each ch across` go on along the foundation chain even after the row's own
+    chains (`Foundation: ch 30.` then `Row 1: *ch 5, sk next 2 ch, sl st in next ch* x10.`, the
+    vintage "Make a chain the required length. 1st row: ch 5, 1 sl st in 3d st"). Chains are taken
+    from the hook end, the last chain made first, as above. Before 2026-12-08 this was `E_NO_CHAIN`.
+    Example: `spec/fixtures/extra/n10/foundation_loops.cro`.
   * `ch 5 (counts as dc, ch 2)`: the first h chains (h = `tch` height of the stitch in
     `stitches.json`: sc 1, hdc 2, dc 3, tr 4, dtr 5, trtr 6, qtr 7) are the turning chain as above; the remaining
     chains form an ordinary chain space.
@@ -539,6 +546,19 @@ Spaces are first-class graph entities (`graph.spaces`).
   rises from the join slip stitch of the round below, the join stitch J (last in the list) is where
   the loop stands: a round that leaves only J after its cursor is not reported by `W_UNWORKED`
   (Rundall Fig. 19, Round 2, which opens "ch. 7" and ends on its 4th sc without a join; N7).
+* **Closing on the stitch of the first slip stitch: `sl st in same st as first sl st`** (2026-12-08).
+  A round that opens with travelling slip stitches into the round below and ends back where it
+  began, when the round below is an unjoined spiral (so a plain `join`, which goes to the round's
+  first stitch, does not land there): the place is the stitch (or space) of an earlier round that
+  this round's first slip stitch was worked into. It is used again, not taken from the list.
+  Robinson's rose medallion: "sl to the fourth of 7 d, *11 t in the 6-ch loop, sl in the 4th of
+  next 7 d*" is `sk next 3 sts, sl st in next st, *11 dc in next ch-6 sp, sk next 3 sts, sl st in
+  next st* x7, 11 dc in next ch-6 sp, sl st in same st as first sl st`. With travelling slip
+  stitches into several stitches (`sl st in next 4 sts`) the place is the stitch of the first of
+  them, so write "sl to the 4th" as one slip stitch after a skip when the close goes there.
+  `E_NO_TARGET` when no slip stitch of the round went into the round below before it; `same sp as
+  first sl st` is `E_SYNTAX`. Also `same st as first ss`. Example:
+  `spec/fixtures/extra/n10/first_slst_close.cro`.
 * The join slip stitch is not a stitch target and is not counted.
 * **A turned joined round** (`turn` first in a `Rnd` after a joined round) walks the round below
   backwards from its **last** stitch, the stitch before the join. Written `turn, dc in same st as
@@ -576,6 +596,12 @@ sc2tog (in last sc, in next sc of Rnd 3)
   one place, `N legs in next N sts` one in each. A skip between legs (`sk next 2 sts`) passes
   targets on the cursor like any skip. Any target form is allowed per leg, `of Rnd N` included
   (3.13). The list starts and ends with a leg.
+* **Legs between stitches** (2026-12-08): a leg's place may be a gap, `between next 2 sts`,
+  `between 3rd and 4th sts`, `between same st and next st` (3.13): the "group treble" of the
+  1910s magazines, "1 d t between each d t of preceding row, making 7 d t in all ... draw a loop
+  through the 7 d t", is `dtr7tog (between same st and next st, between next 2 sts, … 7 legs)`.
+  The leg's anchor is the gap anchor `{ node, between }` as for a single stitch. Example:
+  `spec/fixtures/extra/n10/group_treble.cro`.
 * The legs must add up to the stitch's N (`dc3tog` 3, `cl` its cluster size), else `E_SYNTAX`.
 * The result is one node with one anchor per leg, in the order written (as `dcNtog in next N sts`
   makes now). A cluster (`cl`, `3-dc cl`, `bobble`) written with a leg list is the same decrease
@@ -816,7 +842,7 @@ exactly as before.
 
 ```
 target     += … , [ roundref ] ;
-roundref    = "of" , ( "Rnd" | "Round" | "R" | "Row" ) , INT              (* of Rnd 2: that round's own cursor *)
+roundref    = "of" , ( "Rnd" | "Round" | "R" | "Row" ) , INT , [ "of" , piecename ]   (* of Rnd 2: that round's own cursor; of Rnd 11 of Body: another piece's *)
             | INT , ( "rnd" | "rnds" | "round" | "rounds" | "row" | "rows" ) , "below" ;   (* spike *)
 place      += ( ORDINAL | "middle" | "center" | "centre" | "each" ) , "ch" , "of" , chplace ;
 chplace     = "ring" | ( "next" | "same" | "first" ) , [ "ch" , "-" , INT ] , ( "sp" | "loop" | … ) ;
@@ -835,6 +861,27 @@ between     = "next" , "2" , gapunit | ORDINAL , "and" , ORDINAL , gapunit   (* 
 gapunit     = "st" | "sts" | "stitch" | "stitches" | stname ;               (* not sl st *)
 unit       += "sl st" ;      (* next sl st [of Rnd N]: a slip stitch as a target, see below *)
 ```
+
+**A round of another piece: `… of Rnd N of <piece>`** (2026-12-08). In a project (spec/project.md),
+a piece may work into a round of a piece made before it: `sc in flo of each st of Rnd 11 of Body`
+works one sc into the front loop of each stitch of the Body's Rnd 11, with the yarn starting fresh
+in the new piece (a skirt or a brim worked into the free front loops a back-loop round left).
+`<piece>` is the name on a `make` line (`make Body: Body.`), and the piece must be made earlier
+(`E_JOIN_ORDER`; `E_UNKNOWN_PIECE` for a name no make line gives, or outside a project; `E_NO_TARGET`
+"Body has no Rnd 14"). The round is walked with a cursor of its own exactly as `of Rnd N` above,
+in the order that round was worked (turns in the new piece do not reverse it). Any place works
+(`next st`, `each st … around`, `next ch-3 sp`, `between next 2 sts`, a leg of a decrease), with
+`flo` / `blo` as usual. The definition that uses it is compiled per piece made from it, like one
+that writes its own joins (spec/project.md 3).
+
+*What the graph records.* Each stitch worked this way has the other piece's node as its anchor
+(`into`, with `loop` when written): the attachment is stitch by stitch, so the chart and the
+simulation can draw and pull the two pieces together exactly where they meet. The piece also lists
+the rounds it worked into, `worksInto: [{ piece, round }]` (global round index), so a reader can
+find the attachment without scanning nodes, and a piece attached only this way is not reported as
+unjoined (`W_PIECE_UNJOINED`). The compiler does not check that the loop named is actually free
+(that no later round of the other piece used it); the pattern says so. Example:
+`spec/fixtures/extra/n10/skirt_free_loops.cro`.
 
 **An earlier round: `… of Rnd N`.** `sc in next st of Rnd 1`, `sc in blo of next st of Rnd 6`,
 `(sc, ch 3, sc) in next ch-5 sp of Rnd 3`, `*sc in next sc of Rnd 3, ch 5* x8`. The place is looked
@@ -1166,7 +1213,45 @@ node only with `roll` and a whole number ≥ 1.
 cord worked over (stitches with an extra cord inside), crossed trebles, linked rings made one into
 another, the star / loop / tuft stitches and drawn picots, crab-stitch rounds worked onto (N1).
 
-## 4. Diagnostics## 4. Diagnostics
+### 3.16 Not yet expressible: design notes (2026-12-08)
+
+None of these is implemented; each says what it would take.
+
+* **Padding cord carried along a round** (Irish crochet: every stitch of a round is worked over a
+  thick cord held along the round's top, and the cord is pulled to shape the edge). The padding
+  ring (3.15, `pr`) is a closed cord at the start; a cord *along* a round is a second strand that
+  runs through every stitch. Notation: a round-level modifier, `Rnd 5 (over cord): …` or `working
+  over padding cord, …` until `drop cord`. Graph: a node flag `cord: true` on the stitches worked
+  over it (no new nodes; the cord is not a stitch), plus, if the cord is pulled, a per-round
+  `cordPull` length. The flatness and simulation code would need to read the flag (a cord makes
+  the round stiffer and can shorten its edge); the chart would draw a line along the round.
+  Effort: parser and graph small; the physics is the real work and belongs to the sim owner.
+* **Rounds worked round already-joined pieces** (*HNM* Dec. 1915 oval doily: three wheels joined in
+  a line, then rounds round the whole group). The project border (spec/project.md, `border:`)
+  already works round the perimeter of an assembly, but only after all pieces are made and only as
+  a border. What is missing is a `border` over a named subset of pieces in the middle of a project
+  (`border round Wheel 1, Wheel 2, Wheel 3:`) whose rounds can then be joined to later pieces like a
+  piece's own rounds. It needs: the perimeter of a sub-assembly (core/project's
+  `assemblyPerimeter` restricted to the named pieces), the border piece taking a name so that
+  later `make` lines and `of Rnd N of <piece>` can refer to it. Effort: moderate, all in
+  core/project; no new graph fields (a border piece already records its own rounds).
+* **Joins made by working over another piece's chain** (a bar or loop of one motif made by working
+  stitches round a chain of another, rather than slip-stitching into it). In graph terms the
+  stitches' anchor is a chain space of another piece; that is already a place (`sc in next ch-5 sp
+  of it` after `along side N of P`), but only on the side list of a piece's last round. With
+  `of Rnd N of <piece>` (3.13) the same works for any round: `5 sc in next ch-7 sp of Rnd 4 of
+  Wheel 1`. What is missing is the `around` reading (stitches worked *round* the chain, enclosing
+  it, versus *into* its chains) — the graph would mark the anchor `around: true` (as spike / post
+  stitches mark theirs). Effort: small in the notation; the simulation decides whether it matters.
+* **The Clones knot** (a knot made by wrapping the yarn round the hook many times over a chain and
+  drawing through, used as a filler in Irish crochet nets). It is a stitch type of its own: a
+  long chain-like loop with n wraps, like the roll stitch (3.15) but anchored on the chain just
+  made rather than on a stitch below. Notation: `clones knot (10 wraps)` after `ch N`; graph: a
+  `ch` node with `tag: "clones"`, `wraps`, and the following slip stitch closing round it, much as
+  the knot stitch (`tag: "knot"`, `length`) is modelled. Effort: small in parser and graph;
+  `stitches.json` needs its size, and the validator its `G_TAG` rule.
+
+## 4. Diagnostics
 
 Every diagnostic has `severity` (`error` | `warning` | `info`), `code`, `message`, and a source
 span `{line, col, endLine, endCol}` (1-based, columns in UTF-16 code units, end exclusive), plus

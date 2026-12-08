@@ -291,7 +291,7 @@ def order_pairs(net, emb, inc: np.ndarray, k_order: float) -> dict | None:
     direction sigma (the sign of its angular sweep about the centre)."""
     from .embedding import travel_nodes
     g, n = net.graph, net.n_nodes
-    out = {"a": [], "b": [], "p": [], "q": [], "sigma": [], "rho": [], "k": []}
+    out = {"a": [], "b": [], "p": [], "q": [], "sigma": [], "rho": [], "k": [], "thc": []}
     if emb.kind != "circle" or getattr(net, "project", None) is not None or not k_order > 0:
         return None
     fans = fan_stitches(net)
@@ -328,8 +328,10 @@ def order_pairs(net, emb, inc: np.ndarray, k_order: float) -> dict | None:
             if not (near(a) or near(b)):
                 continue
             m1, m2 = A[a][0], A[b][0]
-            if not _turn(P, a, b, m1, m2, sigma) > 0:
+            th0 = _turn(P, a, b, m1, m2, sigma)
+            if not th0 > 0:
                 continue
+            out["thc"].append(order_turn_cap(th0))
             mx, my = 0.5 * (P[m1, 0] + P[m2, 0]), 0.5 * (P[m1, 1] + P[m2, 1])
             out["a"].append(a)
             out["b"].append(b)
@@ -342,6 +344,13 @@ def order_pairs(net, emb, inc: np.ndarray, k_order: float) -> dict | None:
     if not out["a"]:
         return None
     return {key: np.array(v, dtype=np.int64 if key in ("a", "b", "p", "q") else float) for key, v in out.items()}
+
+
+def order_turn_cap(th0: float) -> float:
+    """(audit 2026-12-08; blockflat.ts orderTurnCap) the angle beyond which a pair's forward turn pays
+    too, so that the contact energy is continuous across atan2's branch cut: at least 3 pi/4 and half
+    way from the pair's reference turn to pi (at most pi - 0.01)."""
+    return min(math.pi - 0.01, max(0.75 * math.pi, 0.5 * (th0 + math.pi)))
 
 
 def _js_round(x: float) -> float:
@@ -361,16 +370,23 @@ def order_energy(op: dict | None, X: np.ndarray, s: float) -> tuple[float, np.nd
     u = X[a] - m
     v = X[b] - m
     th = np.arctan2(sg * (u[:, 0] * v[:, 1] - u[:, 1] * v[:, 0]), u[:, 0] * v[:, 0] + u[:, 1] * v[:, 1])
-    act = th < 0
+    tc = op["thc"]
+    back, fwd = th < 0, th > tc
+    act = back | fwd
     if not act.any():
         return 0.0, G
     r = s * op["rho"]
     kk = op["k"] * r * r
-    E = float(np.sum(0.5 * kk[act] * th[act] ** 2))
+    # (audit 2026-12-08) past thc a forward turn pays 1/2 k (s rho)^2 pi^2 ((theta - thc)/(pi - thc))^2,
+    # meeting the turned-back value at +-pi: no drop to 0 across the branch cut
+    w = np.where(fwd, (th - tc) / (math.pi - tc), 0.0)
+    e = np.where(back, 0.5 * kk * th ** 2, np.where(fwd, 0.5 * kk * math.pi ** 2 * w ** 2, 0.0))
+    dE = np.where(back, kk * th, np.where(fwd, kk * math.pi ** 2 * w / (math.pi - tc), 0.0))
+    E = float(np.sum(e[act]))
     u2 = np.sum(u * u, axis=1)
     v2 = np.sum(v * v, axis=1)
     ok = act & (u2 >= 1e-24) & (v2 >= 1e-24)
-    f = np.where(ok, kk * th * sg, 0.0)
+    f = np.where(ok, dE * sg, 0.0)
     u2 = np.where(ok, u2, 1.0)
     v2 = np.where(ok, v2, 1.0)
     gu = np.stack([f * u[:, 1] / u2, -f * u[:, 0] / u2], axis=1)
@@ -565,7 +581,85 @@ def solve_pinned(net, X0: np.ndarray, inc: np.ndarray, pinned: np.ndarray, gtol:
     return out, float(r.fun), bool(r.success or float(np.max(np.abs(r.jac))) <= 10 * gtol), int(r.nit)
 
 
-def round_strains(net, Y: np.ndarray, inc: np.ndarray) -> dict[int, dict]:
+def _rest_next(net) -> dict[int, float]:
+    """Rest length of the spring from node i to node i + 1 (the shortest, if several)."""
+    out: dict[int, float] = {}
+    for q in range(net.m):
+        a, b = int(net.i[q]), int(net.j[q])
+        if b == a + 1 and b < net.n_nodes:
+            out[a] = min(out.get(a, math.inf), float(net.L[q]))
+    return out
+
+
+def chain_bars(net, inc: np.ndarray) -> dict[int, list[tuple[int, int, float]]]:
+    """(audit 2026-12-08; blockflat.ts chainBars) The chain bars of each round: in working order, the
+    stretches of yarn from one stitch (a node worked into something, or a counting stitch) to the next
+    across one or more chains, as (a, b, rest length). Left out: a loop whose two ends are worked into
+    one place with more yarn than the two stitches' heights (an arch standing out from one stitch), or
+    that an end of it closes on a chain of it (a picot); a stretch through a travel stitch; two counting
+    stitches side by side (fabric, measured by the course)."""
+    from .embedding import travel_nodes
+    g, n = net.graph, net.n_nodes
+    trav = travel_nodes(g)
+    Lof = _rest_next(net)
+
+    def into(i):
+        return [("n", x["node"]) if "node" in x else ("s", x["space"]) for x in g.nodes[i]["into"]]
+    out: dict[int, list] = {}
+    for r, R in enumerate(g.rounds):
+        if R["first"] < 0:
+            continue
+        ends = [i for i in range(R["first"], min(R["last"], n - 1) + 1) if g.nodes[i]["into"] or g.counts_as_stitch(i)]
+        bars = []
+        for k in range(len(ends) - 1):
+            a, b = ends[k], ends[k + 1]
+            if b == a + 1 and g.counts_as_stitch(a) and g.counts_as_stitch(b):
+                continue
+            ok, rest = bool(inc[a] and inc[b]), 0.0
+            i = a
+            while ok and i <= b:
+                if i in trav or not inc[i]:
+                    ok = False
+                elif a < i < b and g.nodes[i]["type"] != "ch":
+                    ok = False
+                if ok and i < b:
+                    L = Lof.get(i)
+                    if L is None:
+                        ok = False
+                    else:
+                        rest += L
+                i += 1
+            if not ok or not rest > 0:
+                continue
+            ia, ib = into(a), into(b)
+            if any(x in ib for x in ia) and rest > float(net.height[a]) + float(net.height[b]):
+                continue
+            if any("node" in x and a < x["node"] < b for x in g.nodes[a]["into"] + g.nodes[b]["into"]):
+                continue
+            bars.append((a, b, rest))
+        if bars:
+            out[r] = bars
+    return out
+
+
+def bar_length(net, Y: np.ndarray, a: int, b: int, rest_next: dict[int, float]) -> float:
+    """The length a chain bar a..b holds at Y: taut (a spring along it longer than its rest length),
+    the summed lengths of its springs; slack, the straight line from end to end (blockflat.ts barLength)."""
+    path, taut = 0.0, False
+    for i in range(a, b):
+        d = math.hypot(Y[i + 1, 0] - Y[i, 0], Y[i + 1, 1] - Y[i, 1])
+        path += d
+        if d > rest_next.get(i, math.inf) * (1 + 1e-9):
+            taut = True
+    return path if taut else math.hypot(Y[b, 0] - Y[a, 0], Y[b, 1] - Y[a, 1])
+
+
+def judged_strain(v: dict):
+    """The judged strain of a round: its fabric course, else its chain bars (audit 2026-12-08)."""
+    return v["course"] if v["course"] is not None else v.get("bars")
+
+
+def round_strains(net, Y: np.ndarray, inc: np.ndarray, bars: dict | None = None) -> dict[int, dict]:
     """Per round (physics.md §7.3): length-weighted strain sum|d| / sum L - 1 of (a) its fabric's course
     springs — non-slack course springs with both ends real nodes of the round, travel stitches left
     out — and (b) its wales — wale springs from a stitch-counting node of the round to its anchors;
@@ -602,10 +696,15 @@ def round_strains(net, Y: np.ndarray, inc: np.ndarray) -> dict[int, dict]:
         e = acc.setdefault(r, [0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
         e[slot] += d
         e[slot + 1] += L
+    bs = chain_bars(net, inc) if bars is None else bars
+    rn = _rest_next(net)
     out = {}
-    for r in sorted(acc):
-        e = acc[r]
+    for r in sorted(set(acc) | set(bs)):
+        e = acc.get(r, [0.0] * 6)
+        bd = sum(bar_length(net, Y, a, b, rn) for a, b, _ in bs.get(r, []))
+        bl = sum(L for _, _, L in bs.get(r, []))
         out[r] = {"course": e[0] / e[1] - 1 if e[1] > 0 else None,
+                  "bars": bd / bl - 1 if bl > 0 else None,
                   "wale": e[2] / e[3] - 1 if e[3] > 0 else None,
                   "loops": e[4] / e[5] - 1 if e[5] > 0 else None}
     return out
@@ -623,27 +722,25 @@ def ring_rounds(g) -> set:
     return out
 
 
-def _compression(rs: dict) -> tuple[float, int]:
+def _compression(rs: dict, bars_only: set | frozenset = frozenset()) -> tuple[float, int]:
     worst, wr = 0.0, -1
     for r, v in rs.items():
-        for key in ("course",):
-            x = v[key]
-            if x is not None and -x > worst:
-                worst, wr = -x, r
+        x = v.get("bars") if r in bars_only else judged_strain(v)
+        if x is not None and -x > worst:
+            worst, wr = -x, r
     return worst, wr
 
 
 def _stretch(rs: dict) -> tuple[float, int]:
     worst, wr = 0.0, -1
     for r, v in rs.items():
-        for key in ("course",):
-            x = v[key]
-            if x is not None and x > worst:
-                worst, wr = x, r
+        x = judged_strain(v)
+        if x is not None and x > worst:
+            worst, wr = x, r
     return worst, wr
 
 
-def course_crossings(net, Y: np.ndarray, inc: np.ndarray) -> dict[int, tuple[int, int]]:
+def course_crossings(net, Y: np.ndarray, inc: np.ndarray, bars: dict | None = None) -> dict[int, tuple[int, int]]:
     """Per round: (number of crossing pairs among its fabric's course segments, number of segments).
     Segments: the non-slack course springs between two stitch-counting nodes of the round. Two
     segments sharing a node never cross. A uniform grid (cell = the longest segment) finds the
@@ -664,6 +761,10 @@ def course_crossings(net, Y: np.ndarray, inc: np.ndarray) -> dict[int, tuple[int
         if g.nodes[b]["round"] != r:
             continue
         by_round.setdefault(r, []).append((a, b))
+    # (audit 2026-12-08) a round with no fabric segments is checked on its chain bars' straight segments
+    for r, bs in (chain_bars(net, inc) if bars is None else bars).items():
+        if r not in by_round and len(bs) >= 2:
+            by_round[r] = [(a, b) for a, b, _ in bs]
     out = {}
     for r, segs in sorted(by_round.items()):
         cell = max(math.hypot(Y[a, 0] - Y[b, 0], Y[a, 1] - Y[b, 1]) for a, b in segs) or 1.0
@@ -724,15 +825,22 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
         st = [i for i in range(net.n_nodes) if g.counts_as_stitch(i)
               and (upto_round is None or g.nodes[i]["round"] <= upto_round)]
         drawn = sum(1 for i in st if inc[i])
-        if not st or drawn < 0.9 * len(st) or len(nodes) < 2:
+        if not st or drawn < 0.9 * len(st):
             raise ValueError(NO_LAYOUT)
+    # fewer than two pins hold nothing out (a project's too, audit 2026-12-08): no verdict
+    if len(nodes) < 2:
+        raise ValueError(NO_LAYOUT)
     pinned = np.zeros(net.n_particles, bool)
     pinned[nodes] = True
     solves = []
     skip = ring_rounds(net.graph)
     # a round of fans on chain loops is not judged for compression: its stitches slide and bunch on
     # their loops (N20), a compliance the network lacks -- as a ring round's do on the ring
-    skip_c = skip | loop_rounds(net)
+    loops_r = loop_rounds(net)
+    skip_c = skip | loops_r
+    # (audit 2026-12-08) its chain bars between fans are judged for compression: sliding moves the
+    # yarn, it does not shorten it
+    bars = chain_bars(net, inc)
     # fan contact (physics.md §7.3): consecutive fan stitch tops keep their angular order
     k_course = float(load_sim_config()["k_course"] if config is None else config["k_course"])
     order = order_pairs(net, emb, inc, k_course * bc["order_stiffness"])
@@ -759,11 +867,10 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
         X0 = c + (Z - c) * s if start is None else c + (start - c) * (s / s_start)
         X0[nodes] = c + (T - c) * s
         Y, E, ok, it = solve_pinned(net, X0, inc, pinned, bc["gtol"], order=order, s=s, rings=rings)
-        rs = round_strains(net, Y, inc)
+        rs = round_strains(net, Y, inc, bars)
         judged = {r: v for r, v in rs.items() if r not in skip}
-        judged_c = {r: v for r, v in rs.items() if r not in skip_c}
         rec = {"s": s, "Y": Y, "E": E, "converged": ok, "iters": it, "rounds": rs,
-               "compression": _compression(judged_c), "stretch": _stretch(judged),
+               "compression": _compression(judged, loops_r), "stretch": _stretch(judged),
                "pull": pin_pull(net, Y, inc, nodes, T, c, order, s, rings), "wave": wave_of(Y, rs)}
         solves.append(rec)
         return rec
@@ -811,16 +918,21 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
         rhi = solve(hi_s, r1["Y"], 1.0)
         natural = bisect(1.0, rhi, taut) if taut(rhi) else r1   # never taut: the reference size
     # 2. the pin-out size s* >= the natural size at which no judged round is compressed beyond tol
+    at_hi = None   # the solve at s_max that found the piece still compressed
     if natural["compression"][0] <= tol or absorbs(natural):
         best = natural
     elif natural["s"] >= hi_s:
-        best = None
+        best, at_hi = None, natural
     else:
         rhi = solve(hi_s, natural["Y"], natural["s"])
-        best = None if rhi["compression"][0] > tol else bisect(natural["s"], rhi, lambda r: r["compression"][0] <= tol)
+        if rhi["compression"][0] > tol:
+            best, at_hi = None, rhi
+        else:
+            best = bisect(natural["s"], rhi, lambda r: r["compression"][0] <= tol)
     g = net.graph
-    shown = best if best is not None else solves[-1]
-    cross = course_crossings(net, shown["Y"], inc)
+    # no size works: the solve at s_max (audit 2026-12-08: not the last bisection step below it)
+    shown = best if best is not None else (at_hi if at_hi is not None else solves[-1])
+    cross = course_crossings(net, shown["Y"], inc, bars)
     # a round worked into a ring is reported, not judged (its stitches slide on the ring): its crossings neither
     folds = {r: c_ for r, c_ in cross.items() if c_[1] and c_[0] / c_[1] > bc["fold_tol"] and r not in skip}
     lab = lambda r: g.rounds[r]["label"] if r >= 0 else "The piece"  # noqa: E731
@@ -834,7 +946,8 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
     else:
         st, wr = shown["stretch"]
         comp, cr = shown["compression"]
-        edge = shown["s"] - 1.0
+        # beyond the natural size (audit 2026-12-08: not beyond the reference size)
+        edge = shown["s"] / natural["s"] - 1.0
         if edge >= st:
             needed, need_round = max(0.0, edge), r1["compression"][1]
         else:
@@ -911,10 +1024,41 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
         else:
             verdict, reason = "blocks flat", ""
             message = "Blocks flat."
+    # (audit 2026-12-08) the rounds the verdict could not judge, named in the message; none judged: no verdict
+    not_judged, any_judged = [], False
+    for r, R in enumerate(g.rounds):
+        if R["first"] < 0 or (upto_round is not None and r > upto_round):
+            continue
+        st = sum(1 for i in range(R["first"], min(R["last"], net.n_nodes - 1) + 1) if inc[i] and g.counts_as_stitch(i))
+        if st < 2:
+            continue
+        v = shown["rounds"].get(r)
+        if r in skip:
+            not_judged.append((r, "ring"))
+        elif v is None or judged_strain(v) is None:
+            not_judged.append((r, "unmeasured"))
+        else:
+            any_judged = True
+            if r in loops_r and v.get("bars") is None:
+                not_judged.append((r, "loops"))
+    why = {"ring": "worked into a ring, its stitches slide on it",
+           "loops": "fans on chain loops with no chain between them, judged for stretch only",
+           "unmeasured": "nothing to measure its course by"}
+    if not_judged:
+        lst = "Not judged: " + "; ".join(f"{lab(r)} ({why[w]})" for r, w in not_judged) + "."
+        if not any_judged:
+            verdict, reason, needed, need_round = "not judged", "", 0.0, -1
+            message = f"{lst} No round of this piece can be judged blocked."
+        else:
+            message += " " + lst
+    elif not any_judged:
+        verdict, reason, needed, need_round = "not judged", "", 0.0, -1
+        message = "Not judged: no round of this piece can be judged blocked."
     Y = shown["Y"]
     return {
         "verdict": verdict, "reason": reason, "message": message,
-        "s": shown["s"] if best is not None else None,
+        "s": shown["s"] if best is not None else None, "shown_s": shown["s"],
+        "not_judged": not_judged,
         "stretch": shown["stretch"][0], "stretch_round": shown["stretch"][1],
         "compression": shown["compression"][0], "compression_round": shown["compression"][1],
         "rounds": shown["rounds"], "positions": Y, "embedding": emb, "pins": pins, "pin_nodes": list(nodes),
