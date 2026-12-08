@@ -187,34 +187,6 @@ export function roundBandPath(r0: number, r1: number, c: { x: number; y: number 
   return r0 > 1e-6 ? ring(r1) + ring(r0) : ring(r1);
 }
 
-/** Radius of a round's top edge at angle θ (follows the ramp of a spiral round). */
-export function roundEdge(r: ChartRound, theta: number): number {
-  if (!r.spiral) return r.r;
-  const frac = (((r.dir * (theta - r.s0)) % TAU) + TAU) % TAU / TAU;
-  return r.r + (frac - 0.5) * r.spiral;
-}
-
-/** Sample angles over one turn from `base` (direction `dir`), with breakpoints at the rounds' seams. */
-function turnAngles(base: number, dir: number, seams: number[], M = 144): number[] {
-  const u: number[] = [];
-  for (let i = 0; i <= M; i++) u.push((TAU * i) / M);
-  for (const s0 of seams) {
-    const x = (((dir * (s0 - base)) % TAU) + TAU) % TAU;
-    for (const e of [-1e-4, 1e-4]) { const v = x + e; if (v > 0 && v < TAU) u.push(v); }
-  }
-  u.sort((a, b) => a - b);
-  return u.map((v) => base + dir * v);
-}
-
-function poly(r: ChartRound, angles: number[], reverse: boolean, close: boolean): string {
-  const a = reverse ? [...angles].reverse() : angles;
-  const pts = a.map((t) => {
-    const rr = roundEdge(r, t);
-    return `${f(rr * Math.cos(t))} ${f(-rr * Math.sin(t))}`;
-  });
-  return `M${pts.join('L')}${close ? 'Z' : ''}`;
-}
-
 /** Blocking outline of a pointed round (through the arm tips and the valley pins), closed; '' if none. */
 export function hullPath(r: ChartRound): string {
   const h = r.hull ?? [];
@@ -258,19 +230,35 @@ export function bandPath(layout: ChartLayout, k: number): string {
     const inner = !prev || prev.r <= 1e-6 ? '' : prev.frame ? framePath(prev.frame, prev.r) : ringPath(prev.r);
     return outer + inner;
   }
-  if (!r.spiral && !prev?.spiral) return roundBandPath(prev ? prev.r : 0, r.r);
-  const seams = [r.s0, ...(prev ? [prev.s0] : [])];
-  const angles = turnAngles(r.s0 + 2e-4 * r.dir, r.dir, seams).slice(0, -1);
-  const outer = poly(r, angles, false, true);
-  return prev ? outer + poly(prev, angles, true, true) : outer;
+  return roundBandPath(prev ? prev.r : 0, r.r);
 }
 
-/** The top edge of a round (circle, or spiral segment). */
+/** The top edge of a round. */
 export function edgePath(r: ChartRound): string {
   if (r.center) return roundBandPath(0, r.r, r.center);
   if (r.frame) return framePath(r.frame, r.r);
-  if (!r.spiral) return roundBandPath(0, r.r);
-  return poly(r, turnAngles(r.s0 + 2e-4 * r.dir, r.dir, []).slice(0, -1), false, false);
+  return roundBandPath(0, r.r);
+}
+
+/**
+ * The start mark of a round worked on without a join (ChartRound `continuous`): a small arrowhead
+ * just before its first stitch, pointing the way the round is worked ('' when it has no two stitches).
+ */
+export function startMarkPath(layout: ChartLayout, r: ChartRound): string {
+  if (!r.continuous || r.first < 0) return '';
+  const tops: { x: number; y: number }[] = [];
+  for (let id = r.first; id <= r.last && tops.length < 2; id++) {
+    const n = layout.nodes[id];
+    if (!n || n.round !== r.index || (n.kind !== 'stitch' && n.kind !== 'tch')) continue;
+    if (tops.length && Math.hypot(n.x - tops[0].x, n.y - tops[0].y) < 0.05) continue;
+    tops.push({ x: n.x, y: n.y });
+  }
+  if (tops.length < 2) return '';
+  const [p, q] = tops, d = Math.hypot(q.x - p.x, q.y - p.y);
+  const ux = (q.x - p.x) / d, uy = (q.y - p.y) / d;
+  const tip = { x: p.x - ux * 0.32, y: p.y - uy * 0.32 }, back = { x: tip.x - ux * 0.3, y: tip.y - uy * 0.3 };
+  const w = 0.13;
+  return `M${f(tip.x)} ${f(tip.y)}L${f(back.x - uy * w)} ${f(back.y + ux * w)}L${f(back.x + uy * w)} ${f(back.y - ux * w)}Z`;
 }
 
 function wrapWords(text: string, perLine: number): string[] {
@@ -453,6 +441,13 @@ export function chartToSvg(full: ChartLayout, o: SvgOptions = {}): string {
         if (r.first < 0 || r.index > upto || (tierRounds && !tierRounds.has(r.index))) continue;
         out.push(`<text class="lbl" x="${f(r.labelAt.x)}" y="${f(r.labelAt.y)}">${esc(r.short)}</text>`);
       }
+    }
+    // rounds worked on without a join: where each starts, and which way it runs
+    for (const r of layout.rounds) {
+      if (r.index > upto || (tierRounds && !tierRounds.has(r.index))) continue;
+      if (W8 && !(W8.inside[r.first] > 0)) continue;
+      const m = startMarkPath(layout, r);
+      if (m) out.push(`<path class="start" d="${m}" fill="${C.ink2}" stroke="none"/>`);
     }
   }
   // legend

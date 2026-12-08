@@ -10,7 +10,7 @@ import { compilePattern } from '../notation';
 import { paramSetById, paramsFor } from '../params';
 import type { Graph, Pattern } from '../graph';
 import { generateSnowflake, SNOWFLAKE_BRANCH_PRESETS, SNOWFLAKE_PRESETS } from '../generate/snowflake';
-import { layoutChart } from './index';
+import { layoutChart, startMarkPath } from './index';
 import { planEdging } from './edging';
 import type { ChartLayout, Pt } from './types';
 
@@ -224,7 +224,7 @@ describe('a round of long loops that closes on itself', () => {
     const g = p.graph;
     const L = lay(p);
     const R = L.rounds[3];
-    expect(R.spiral).toBe(0);
+    expect(R.continuous).toBeFalsy();
     const sc = stitches(g, 3);
     expect(sc.length).toBe(6);
     const rr = sc.map((id) => Math.hypot(L.nodes[id].x, L.nodes[id].y));
@@ -243,11 +243,41 @@ describe('a round of long loops that closes on itself', () => {
     expect(Math.max(...apex.slice(1))).toBeLessThan(rr[0] + 1.5);
   });
 
-  it('spiral rounds (unjoined one after another) still rise over the turn', () => {
+  it('spiral rounds (unjoined one after another) are level rings, n-fold, each start marked', () => {
     const text = ['title: spiral', 'terms: US', 'params: worsted-4_5.0mm', '', 'Rnd 1: mr, 6 sc in ring. (6)', 'Rnd 2: 2 sc in each st around. (12)', 'Rnd 3: *sc in next st, 2 sc in next st* x6. (18)', 'Rnd 4: *sc in next 2 sts, 2 sc in next st* x6. (24)'].join('\n') + '\n';
     const p = compilePattern(text).pattern!;
     const L = lay(p);
-    for (const R of L.rounds.slice(1)) expect(R.spiral, R.label).toBeGreaterThan(0);
+    for (const R of L.rounds) {
+      expect(R.continuous, R.label).toBe(true);
+      expect(startMarkPath(L, R), R.label).not.toBe('');
+      const rr = stitches(p.graph, R.index).map((id) => Math.hypot(L.nodes[id].x, L.nodes[id].y));
+      expect(Math.max(...rr) - Math.min(...rr), R.label).toBeLessThan(1e-6);
+    }
+  });
+
+  it("Beeton's 28-fold wheel (unjoined rounds of tall stitches): every double long the same length, no seam step, 28-fold", () => {
+    const p = load(CORPUS + 'vintage-beeton-doyley-gap-wheel-28.cro');
+    const g = p.graph, L = lay(p);
+    const tops = (k: number) => stitches(g, k).filter((id) => L.nodes[id].kind === 'stitch');
+    const dtr = tops(0);
+    expect(dtr.length).toBe(28);
+    const len = dtr.map((id) => dist(L.nodes[id], L.nodes[id].legs[0]));
+    expect(Math.max(...len) - Math.min(...len)).toBeLessThan(1e-6);
+    for (let k = 0; k < g.rounds.length; k++) {
+      const st = tops(k);
+      const rr = st.map((id) => Math.hypot(L.nodes[id].x, L.nodes[id].y));
+      // one radius per stitch kind and place in the repeat: a round's tops take at most 2 radii (the outer tr of a 3-tr fan), none a seam step
+      const uniq = [...new Set(rr.map((r) => r.toFixed(4)))];
+      expect(uniq.length, g.rounds[k].label).toBeLessThanOrEqual(2);
+      // 28-fold: turning the round by 1/28 of a turn maps its tops onto its tops
+      const a = (2 * Math.PI) / 28, c = Math.cos(a), s = Math.sin(a);
+      for (const id of st) {
+        const m = L.nodes[id], x = m.x * c + m.y * s, y = -m.x * s + m.y * c;
+        expect(Math.min(...st.map((q) => Math.hypot(L.nodes[q].x - x, L.nodes[q].y - y))), g.rounds[k].label).toBeLessThan(1e-3);
+      }
+      // rounds 1-4 run on; the last is closed with a slip stitch
+      expect(!!L.rounds[k].continuous, g.rounds[k].label).toBe(k < 4);
+    }
   });
 });
 

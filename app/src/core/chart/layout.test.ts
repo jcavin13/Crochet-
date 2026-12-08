@@ -123,10 +123,7 @@ describe('layoutChart', () => {
         const x = t.x * c + t.y * s, y = -t.x * s + t.y * c;
         let best = Infinity;
         for (const q of T) {
-          // spiral rounds rise over the turn: compare angles at the node's own radius
-          const d = R.spiral
-            ? Math.abs(Math.atan2(Math.sin(Math.atan2(-y, x) - Math.atan2(-q.y, q.x)), Math.cos(Math.atan2(-y, x) - Math.atan2(-q.y, q.x)))) * t.r
-            : Math.hypot(q.x - x, q.y - y);
+          const d = Math.hypot(q.x - x, q.y - y);
           best = Math.min(best, d);
         }
         worst = Math.max(worst, best);
