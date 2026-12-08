@@ -205,7 +205,7 @@ describe('picot-joined circle packings (round 7 follow-up)', () => {
       const { main, fill, L, mm } = build(tiling);
       const picot = 5.85; // worsted picot height, mm
       const R = (def?: string) => (def === L.project!.pieces[0].def ? main : fill).edge.circumradiusMm;
-      const reach = (P: (typeof L.project.pieces)[number]) => (P.points ?? []).reduce((a, q) => a + Math.hypot(q.x - P.center.x, q.y - P.center.y), 0) / (P.points?.length || 1) * mm;
+      const reach = (P: NonNullable<typeof L.project>["pieces"][number]) => (P.points ?? []).reduce((a, q) => a + Math.hypot(q.x - P.center.x, q.y - P.center.y), 0) / (P.points?.length || 1) * mm;
       for (const P of L.project!.pieces) {
         if (!P.points?.length) continue;
         expect(reach(P)).toBeGreaterThanOrEqual(R(P.def) - 0.5);
