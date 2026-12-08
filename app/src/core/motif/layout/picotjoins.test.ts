@@ -8,6 +8,9 @@ import { blanketParams } from '../../blanket';
 import { designMotif } from '../design';
 import { MOTIF_PRESETS, presetById } from '../presets';
 import type { MotifDesign } from '../types';
+import { assemblyPoses, layoutChart } from '../../chart';
+import { compilePattern } from '../../notation';
+import { paramsFor } from '../../params';
 import { DEFAULT_SPEC, checkProject, planLayout, type LayoutSpec } from '.';
 
 const W = blanketParams('worsted-4_5.0mm');
@@ -31,7 +34,7 @@ describe('picot presets (generator 3)', () => {
     for (const d of [c8, f4, c24, f3]) expect(d.flat).toBe(true);
     const dia = (d: MotifDesign) => 2 * d.edge.circumradiusMm;
     // four circles round a square gap: the gap is (√2 − 1)·D; three in a triangle: (2/√3 − 1)·D
-    expect(dia(f4) / ((Math.SQRT2 - 1) * dia(c8))).toBeGreaterThan(0.8);
+    expect(dia(f4) / ((Math.SQRT2 - 1) * dia(c8))).toBeGreaterThan(0.9);
     expect(dia(f4) / ((Math.SQRT2 - 1) * dia(c8))).toBeLessThan(1.05);
     expect(dia(f3) / ((2 / Math.sqrt(3) - 1) * dia(c24))).toBeGreaterThan(0.9);
     expect(dia(f3) / ((2 / Math.sqrt(3) - 1) * dia(c24))).toBeLessThan(1.05);
@@ -119,6 +122,55 @@ describe('placement of picot-joined circles (M14)', () => {
     return worst;
   };
   it('hex packing: centres on the hex lattice, joined picots within 2 mm', () => { check('circle-hex', c24, f3, 2); });
-  // the square-gap filler is about 12 % small for its gap (29 mm in 32.8 mm): its picots reach the circles' within 3 mm
+  // the square-gap filler is about 7 % small for its gap (30.5 mm in 32.8 mm): its picots reach the circles' within 3 mm
   it('square packing: centres on the square lattice, joined picots within 3 mm', () => { check('circle-square', c8, f4, 3); });
+});
+
+describe('the chart places picot-joined circles where the pattern says (M14)', () => {
+  // the assembly view places joined pieces from their joins (exact picot positions, core/project
+  // `joinPoint`), not from `place`: after one rigid motion and one uniform scale (the chart draws the
+  // 24-picot circle about 3 % smaller than the designer's predicted size), every filler centre lies
+  // where `assembly: place` puts it
+  const fit = (tiling: 'circle-square' | 'circle-hex', main: Named, fill: Named) => {
+    const plan = planLayout(specOf(tiling, main, fill, true), [main, fill], W);
+    const c = checkProject(plan, { params: W, noFlatness: true });
+    const place = new Map<string, { x: number; y: number }>();
+    for (const m of c.text.slice(c.text.indexOf('assembly: place')).matchAll(/(Motif \d+) at (-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/g)) place.set(m[1], { x: +m[2], y: +m[3] });
+    const p = compilePattern(c.text).pattern!;
+    const L = layoutChart(p.graph, paramsFor(p));
+    const poses = assemblyPoses(L);
+    const k = L.project!.placeScale;
+    const pairs = L.project!.pieces.filter((P) => poses.has(P.id) && place.has(P.name)).map((P) => ({ name: P.name, P: place.get(P.name)!, Q: { x: poses.get(P.id)!.x / k, y: poses.get(P.id)!.y / k } }));
+    expect(pairs.length).toBe(plan.slots.length);
+    const n = pairs.length;
+    const pc = { x: pairs.reduce((s, q) => s + q.P.x, 0) / n, y: pairs.reduce((s, q) => s + q.P.y, 0) / n };
+    const qc = { x: pairs.reduce((s, q) => s + q.Q.x, 0) / n, y: pairs.reduce((s, q) => s + q.Q.y, 0) / n };
+    let sxx = 0, sxy = 0, pp = 0;
+    for (const { P, Q } of pairs) {
+      const a = { x: P.x - pc.x, y: P.y - pc.y }, b = { x: Q.x - qc.x, y: Q.y - qc.y };
+      sxx += a.x * b.x + a.y * b.y; sxy += a.x * b.y - a.y * b.x; pp += a.x * a.x + a.y * a.y;
+    }
+    const th = Math.atan2(sxy, sxx), s = Math.hypot(sxx, sxy) / pp;
+    const off = new Map(pairs.map(({ name, P, Q }) => {
+      const a = { x: P.x - pc.x, y: P.y - pc.y };
+      const r = { x: s * (a.x * Math.cos(th) - a.y * Math.sin(th)) + qc.x, y: s * (a.x * Math.sin(th) + a.y * Math.cos(th)) + qc.y };
+      return [name, Math.hypot(r.x - Q.x, r.y - Q.y)] as [string, number];
+    }));
+    const nameOf = new Map(c.emit.names.map((nm, i) => [nm, i] as [string | undefined, number]));
+    const fillers = [...off].filter(([nm]) => plan.slots[nameOf.get(nm)!].kind === 'F');
+    expect(fillers.length).toBeGreaterThan(0);
+    return { scale: s, fillers: Math.max(...fillers.map(([, d]) => d)), all: Math.max(...off.values()) };
+  };
+  it('hex packing: fillers within 2 mm of their place (one rigid motion, one scale)', () => {
+    const r = fit('circle-hex', c24, f3);
+    expect(Math.abs(r.scale - 1)).toBeLessThan(0.04);
+    expect(r.fillers).toBeLessThan(2);
+    expect(r.all).toBeLessThan(2);
+  });
+  it('square packing: fillers within 3 mm of their place', () => {
+    const r = fit('circle-square', c8, f4);
+    expect(Math.abs(r.scale - 1)).toBeLessThan(0.04);
+    expect(r.fillers).toBeLessThan(3);
+    expect(r.all).toBeLessThan(3);
+  });
 });
