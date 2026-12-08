@@ -469,7 +469,7 @@ export function layoutProject(graph: Graph, params: ParamSet, opts: LayoutOption
   const modelTurn = new Map<number, number>();
   for (const id of order) {
     const lp = locals.get(id)!;
-    if (lp.shape !== 'circle' || !lp.points?.length || !pointJoined.has(id)) continue;
+    if (process.env.NOTURN || lp.shape !== "circle" || !lp.points?.length || !pointJoined.has(id)) continue;
     const K = lp.points.length, c = centroid(lp.outline);
     let sx = 0, sy = 0;
     lp.points.forEach((p, k) => {
