@@ -12,6 +12,7 @@ each live in `src/app/nav.ts`. Old addresses that moved are redirects in the sam
 | Home | `#/library` | `library/` | My patterns |
 | Home | `#/vintage/:slug?`, `#/techniques` | `gallery/vintage/` | Vintage patterns and their techniques |
 | Home | `#/help/notation` (`#/help` redirects) | `about/NotationGuide.tsx` | How to write a pattern |
+| Home | `#/shared?p=…` | `shared/` | A pattern shared as a link: the link carries the text itself (`store/share.ts`, decision 67) |
 | Design | `#/design` | `gallery/DesignHub.tsx` | Design hub: one card per designer |
 | Design | `#/designer?kind=doily\|snowflake\|mandala` | `designer/` | Round lace designers (one route, told apart by `kind`) |
 | Design | `#/motifs`, `#/blanket`, `#/edging`, `#/amigurumi` | `motif/`, `blanket/`, `edging/`, `amigurumi/` | Other designers |
