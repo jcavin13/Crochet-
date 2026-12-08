@@ -11,6 +11,9 @@ data/
   corpus/NOTATION_FEEDBACK.md    gaps in notation v0.1 found while writing these patterns
   corpus/sources/vintage-*.txt   verbatim source text for each vintage transcription
   corpus/VINTAGE_NOTES.md        provenance of the vintage source books, terminology, candidates
+  presets/<designer>/<id>.cro    frozen text of each curated designer preset (decision 67): the app
+                                 opens presets from these; written by `npm run presets:freeze`
+  presets/manifest.json          index of the frozen presets (generator, input key, sha256)
   synthetic/swatches/            synthetic swatch photos + ground truth (see below)
 ```
 
