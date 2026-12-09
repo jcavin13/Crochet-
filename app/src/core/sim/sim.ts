@@ -16,7 +16,7 @@ import { restOnTable } from './rest';
 import { projectReport, type ProjectReport } from './projectReport';
 import { projectPins } from './projectPins';
 import { GOLDEN, makeGrower } from './solve';
-import { NO_LAYOUT, setupFlatBlock, type FlatBlockJob, type FlatBlockResult, type RoundStrain, type FlatVerdict, type FlatReason } from './blockflat';
+import { NO_LAYOUT, setupFlatBlock, type FlatBlockJob, type FlatBlockResult, type RoundStrain, type FlatVerdict, type FlatReason, type Disagreement } from './blockflat';
 import { referenceEmbedding, travelNodes, type PinMode } from './embedding';
 import { Lbfgs, springEnergy, type SpringSet } from './lbfgs';
 import { addTableEnergy } from './table';
@@ -84,6 +84,8 @@ export interface FlatBlockSummary {
   valleys: boolean;
   solves: number;
   ms: number;
+  /** (2026-12-09) where the blocked verdict and the stitch-count rule disagree (FlatBlockResult.disagrees) */
+  disagrees: Disagreement[];
 }
 
 /**
@@ -411,7 +413,7 @@ function flatSummary(net: Network, f: FlatBlockResult): BlockSummary {
     pinCount: f.pins.length, pinNodes: f.pins.map((p) => p.node),
     flat: {
       verdict: f.verdict, reason: f.reason, message: f.message, needed: f.needed, neededRound: f.neededRound, s: f.s, natural: f.natural, naturalBound: f.naturalBound, rounds: f.rounds,
-      pins: f.pins, pinMode: f.pinMode, repeats: f.repeats, symmetric: f.symmetric, valleys: f.valleys, solves: f.solves.length, ms: f.ms,
+      pins: f.pins, pinMode: f.pinMode, repeats: f.repeats, symmetric: f.symmetric, valleys: f.valleys, solves: f.solves.length, ms: f.ms, disagrees: f.disagrees,
     },
   };
 }
