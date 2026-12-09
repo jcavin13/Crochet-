@@ -1,0 +1,38 @@
+// One entry point to every designer's generator, by name: the input is exactly what the designer
+// page hands its generator (GeneratorCall in key.ts). Used by the freeze script (to write the preset
+// snapshots), by the tripwire test (snapshot text = today's output) and by "Regenerate with the
+// latest designer" on a saved design that kept its spec. Heavy (it imports every generator): the
+// app loads it only on demand.
+import type { ParamSet } from '@/core/params';
+import { generateDoily, type DoilySpec } from '@/core/generate';
+import { generateOval, type OvalDesign } from '@/core/generate/oval';
+import { generateMandala, planMandala, type MandalaSpec } from '@/core/generate/mandala';
+import { generateSnowflake, type SnowflakeSpec } from '@/core/generate/snowflake';
+import { generateEdging, type EdgingSpec } from '@/core/edging';
+import { designMotif, type MotifSpec } from '@/core/motif';
+import { revolve, type RevolveOptions } from '@/core/amigurumi';
+import type { BlanketSpec } from '@/core/blanket';
+import { designWithProject, patternText } from '@/features/blanket/withProject';
+import type { GeneratorCall, GeneratorName } from './key';
+
+type SpecIn<S> = { spec: S; params: ParamSet };
+
+const RUN: Record<GeneratorName, (input: never) => string> = {
+  doily: ({ spec, params }: SpecIn<DoilySpec>) => generateDoily(spec, params).text,
+  oval: ({ spec, params }: SpecIn<OvalDesign>) => generateOval(spec, params).text,
+  mandala: ({ spec, params }: SpecIn<MandalaSpec>) => generateMandala(spec, params, planMandala(spec, params)).text,
+  snowflake: ({ spec, params }: SpecIn<SnowflakeSpec>) => generateSnowflake(spec, params).text,
+  edging: ({ spec, params }: SpecIn<EdgingSpec>) => generateEdging(spec, params).text,
+  motif: ({ spec, params }: SpecIn<MotifSpec>) => designMotif(spec, params).text,
+  amigurumi: ({ options }: { options: RevolveOptions }) => revolve(options).text,
+  blanket: ({ spec }: { spec: BlanketSpec }) => patternText(designWithProject(spec)),
+};
+
+export const GENERATORS = Object.keys(RUN) as GeneratorName[];
+
+/** Run a designer's generator on its exact input (a deep copy, so the caller's data is untouched). */
+export function runGenerator(call: GeneratorCall): string {
+  const run = RUN[call.generator];
+  if (!run) throw new Error(`Unknown designer: ${String(call.generator)}`);
+  return run(structuredClone(call.input) as never);
+}

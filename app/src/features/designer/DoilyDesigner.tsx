@@ -19,8 +19,13 @@ import { TemplateCard } from './TemplateCard';
 import { RedoIcon, UndoIcon } from './icons';
 import { YarnPanel } from '@/features/yarn/YarnPanel';
 import { useDesignYarn } from './yarn';
-import { clampSym, compute, initialState, resolveUnlocked, shareCode, toLayers, type DesignerState, type Layer } from './state';
+import { afterPick, clampSym, compute, initialState, ovalPick, presetPick, resolveUnlocked, shareCode, toLayers, type DesignerState, type Layer } from './state';
 import { DesignError, guarded } from './guard';
+import { FrozenNote, SeedNote, copyShareLink, savedDesign } from './contract';
+import { useFrozenText } from '@/app/frozen/frozen';
+import doilyTexts from '@/app/frozen/texts/doily';
+import type { GeneratorCall } from '@/app/frozen/key';
+import type { FrozenEntry } from '@/app/frozen/manifest';
 import { AFTER, AfterSource, VintagePresets, VintageRandom, notifyLater, useCatalogue, useVintageEntry } from './vintage';
 import { DOILY_RECIPES } from '@/core/generate/mandala/recipes';
 import { ROUND_RECIPES } from '@/core/generate/mandala/recipes5';
@@ -39,18 +44,28 @@ type Design = Pick<DesignerState, 'symmetry' | 'rounds'>;
 const designOf = (s: DesignerState): Design => ({ symmetry: s.symmetry, rounds: s.rounds });
 const cm = (mm: number) => `${(mm / 10).toFixed(1)} cm`;
 
-/** Save / open-in helpers shared by both designers. */
-export function useSaveOpen(text: string) {
+/**
+ * Save the text a designer shows to My patterns (once per text) and return its id. The text is the
+ * pattern from then on (seed contract, decision 65); the generator call is kept beside it only so
+ * the design can be regenerated on request.
+ */
+export function saveDesignText(text: string, source?: { call?: GeneratorCall; entry?: FrozenEntry }): string {
+  const lib = useLibrary.getState();
+  const existing = Object.values(lib.records).find((r) => r.origin === 'designer' && r.text === text);
+  if (existing) return existing.id;
+  return lib.create({ text, origin: 'designer', design: savedDesign(source?.call, source?.entry) }).id;
+}
+
+/** Save / open-in helpers shared by the designers. `source`: the generator call that made `text`. */
+export function useSaveOpen(text: string, source?: { call?: GeneratorCall; entry?: FrozenEntry }) {
   const navigate = useNavigate();
   const saved = useRef<{ text: string; id: string } | null>(null);
   const ensureSaved = () => {
     const lib = useLibrary.getState();
     if (saved.current?.text === text && lib.records[saved.current.id]) return saved.current.id;
-    const existing = Object.values(lib.records).find((r) => r.origin === 'designer' && r.text === text);
-    if (existing) { saved.current = { text, id: existing.id }; return existing.id; }
-    const rec = lib.create({ text, origin: 'designer' });
-    saved.current = { text, id: rec.id };
-    return rec.id;
+    const id = saveDesignText(text, source);
+    saved.current = { text, id };
+    return id;
   };
   const save = () => {
     const again = saved.current?.text === text || Object.values(useLibrary.getState().records).some((r) => r.origin === 'designer' && r.text === text);
@@ -69,6 +84,8 @@ export function useSaveOpen(text: string) {
           { label: 'Chart', icon: 'chart', onSelect: () => open('chart') },
           { label: '3D view', icon: 'cube', onSelect: () => open('sim') },
           { label: 'Counter', icon: 'counter', onSelect: () => open('counter') },
+          'separator',
+          { label: 'Copy share link', icon: 'copy', onSelect: () => copyShareLink(text) },
         ]}
       />
     </>
@@ -97,6 +114,8 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
 
   const patch = (p: Partial<DesignerState>) => setState({ ...state, ...p });
   const patchRandom = (p: Partial<DesignerState['random']>) => patch({ random: { ...state.random, ...p } });
+  /** A preset picked: its layers recorded for undo, the rest of the page set with them. */
+  const pick = ({ symmetry, rounds, ...extra }: ReturnType<typeof presetPick>) => commit({ symmetry, rounds }, extra);
   /** A design change (symmetry or layers): recorded for undo. */
   const commit = useCallback((d: Partial<Design>, extra: Partial<DesignerState> = {}) => {
     const s = stateRef.current;
@@ -124,7 +143,9 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
   const lastGood = useRef<ReturnType<typeof makeDoily> | null>(null);
   const made = useMemo(() => guarded(() => makeDoily(deferred, cat), () => lastGood.current ?? makeDoily(initialState, cat)), [deferred, cat]);
   useEffect(() => { if (!made.error) lastGood.current = made.value; }, [made]);
-  const { spec, result, params, plan } = made.value;
+  const { spec, result, params, plan, call } = made.value;
+  // a preset opens from its frozen text (data/presets), anything else from the generator
+  const shown = useFrozenText(call, result.text, doilyTexts);
   // entry points from the Vintage collection and the Techniques view (?after=, ?like=, ?add=…)
   const applyEntry = useCallback((c: { state?: Partial<DesignerState>; layers?: Layer[]; append?: Layer[]; message?: string }) => {
     const s = stateRef.current;
@@ -137,7 +158,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
   }, [commit]);
   useVintageEntry(cat, applyEntry);
   const stale = deferred !== state;
-  const { actions } = useSaveOpen(result.text);
+  const { actions } = useSaveOpen(shown.text, { call, entry: shown.latest ? undefined : shown.entry });
   const yarn = useDesignYarn(result.pattern, params);
 
   const setLayers = (rounds: Layer[]) => commit({ rounds }, { presetId: undefined });
@@ -174,6 +195,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
           onStartOver={() => { setHist(historyOf(designOf(initialState))); setState({ ...initialState, kind: state.kind }); }}
         />
       )}
+      <FrozenNote chosen={shown} />
       {state.mode !== 'guided' && (
         <Button size="sm" variant="ghost" icon="chevron-left" className="dz-back" onClick={() => patch({ mode: 'guided' })}>
           {state.mode === 'random' ? 'Back to my layers' : 'Back to building'}
@@ -184,7 +206,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
         <div className="dz-sym">
           <div>
             <div className="dz-label">Repeats around</div>
-            <div className="small muted">{seedPicks ? `${n}-fold, chosen by the seed${state.random.vintage || state.random.like ? ' from the vintage pieces' : ''}` : `${n}-fold symmetry: every round is ${n} identical repeats`}</div>
+            <div className="small muted">{seedPicks ? `${n}-fold, chosen by the variation${state.random.vintage || state.random.like ? ' from the vintage pieces' : ''}` : `${n}-fold symmetry: every round is ${n} identical repeats`}</div>
           </div>
           <div className="dz-stepper" role="group" aria-label="Symmetry order">
             <IconButton icon="chevron-left" label="Fewer repeats" disabled={state.symmetry <= 3} onClick={() => commit({ symmetry: clampSym(state.symmetry - 1) })} />
@@ -247,21 +269,22 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
       {state.mode === 'random' && (
         <Card className="dz-card stack">
           <div className="dz-seed">
-            <label className="dz-label" htmlFor="dz-seed">Seed</label>
+            <label className="dz-label" htmlFor="dz-seed">Variation</label>
             <Input id="dz-seed" inputMode="numeric" value={String(state.random.seed)} onChange={(e) => { const v = parseInt(e.target.value.replace(/\D/g, ''), 10); patchRandom({ seed: Number.isFinite(v) ? v : 0 }); }} />
             <Button variant="primary" icon="sparkle" onClick={() => patchRandom({ seed: Math.floor(Math.random() * 1_000_000), version: 6 })}>Another one</Button>
           </div>
+          <SeedNote seed={state.random.seed} />
           {state.random.version === 4 && !state.random.vintage && !state.random.like && (
             <p className="small muted dz-share">Zones after traditional round ornament: a centre, rings of petals, open and solid zones taking turns and getting finer towards the edge, the repeats doubling (or growing by half) once, then an edge.</p>
           )}
           {(state.random.version === 5 || state.random.version === 6) && !state.random.vintage && !state.random.like && (
             <GrowthPicker value={state.random.growth} onChange={(growth) => patchRandom({ growth })} />
           )}
-          <p className="small muted dz-share">Design code (to make the same design again): <code>{shareCode(state, spec)}</code></p>
+          <p className="small muted dz-share">Design code (this version of the app only; to keep the design, save it or copy its share link): <code>{shareCode(state, spec)}</code></p>
           <VintageRandom cat={cat} state={state} patch={patchRandom} />
           <Slider label="Fewest rounds" min={3} max={16} value={state.random.roundsMin} onChange={(v) => patchRandom({ roundsMin: v, roundsMax: Math.max(v, state.random.roundsMax) })} />
           <Slider label="Most rounds" min={3} max={16} value={state.random.roundsMax} onChange={(v) => patchRandom({ roundsMax: v, roundsMin: Math.min(v, state.random.roundsMin) })} />
-          <Toggle label="Let the seed choose the symmetry" checked={state.random.anySymmetry} onChange={(v) => patchRandom({ anySymmetry: v })} />
+          <Toggle label="Let the variation choose the symmetry" checked={state.random.anySymmetry} onChange={(v) => patchRandom({ anySymmetry: v })} />
           <div className="dz-picked">
             <div className="dz-label">This design</div>
             <ol className="dz-mini">
@@ -277,9 +300,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
           {PRESETS.map((p) => (
             <button
               key={p.id} type="button" className="dz-preset" aria-pressed={state.presetId === p.id}
-              onClick={() => commit({ symmetry: p.spec.symmetry, rounds: p.spec.rounds }, {
-                presetId: p.id, title: p.spec.title ?? '', target: p.spec.target ?? { shape: 'flat' }, lacy: p.spec.style?.lacy ?? state.lacy, mirror: undefined, engine: p.spec.engine, oval: undefined,
-              })}
+              onClick={() => pick(presetPick(p, 'classic', state))}
             >
               <span className="dz-preset__name">{p.label}</span>
               <span className="dz-preset__meta">{p.spec.symmetry}-fold · {p.spec.rounds.length} rounds</span>
@@ -290,9 +311,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
           {DOILY_RECIPES.map((p) => (
             <button
               key={p.id} type="button" className="dz-preset" aria-pressed={state.presetId === p.id}
-              onClick={() => commit({ symmetry: p.spec.symmetry, rounds: p.spec.rounds }, {
-                presetId: p.id, title: p.spec.title ?? '', target: { shape: 'flat' }, lacy: p.spec.style?.lacy ?? state.lacy, mirror: p.spec.mirror, engine: p.spec.engine, oval: undefined,
-              })}
+              onClick={() => pick(presetPick(p, 'recipe', state))}
             >
               <span className="dz-preset__name">{p.label}</span>
               <span className="dz-preset__meta">{p.spec.symmetry}-fold{p.spec.mirror === false ? ' · rotation only' : ''} · {p.spec.rounds.length} layers · recipe {p.recipe.n}{p.recipe.fit === 'adapted' ? ', adapted' : ''}</span>
@@ -303,9 +322,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
           {OFFERED_DOILY_RECIPES.map((p) => (
             <button
               key={p.id} type="button" className="dz-preset" aria-pressed={state.presetId === p.id}
-              onClick={() => commit({ symmetry: p.spec.symmetry, rounds: p.spec.rounds }, {
-                presetId: p.id, title: p.spec.title ?? '', target: { shape: 'flat' }, lacy: p.spec.style?.lacy ?? state.lacy, mirror: p.spec.mirror, engine: p.spec.engine, oval: undefined,
-              })}
+              onClick={() => pick(presetPick(p, 'recipe', state))}
             >
               <span className="dz-preset__name">{p.label}</span>
               <span className="dz-preset__meta">{p.spec.symmetry}-fold{p.spec.mirror === false ? ' · rotation only' : ' · mirror-symmetric'} · {p.spec.rounds.length} layers · recipe {p.recipe.n}{p.recipe.fit === 'adapted' ? ', adapted' : ''}</span>
@@ -316,9 +333,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
           {CATALOGUE3_PRESETS.map((p) => (
             <button
               key={p.id} type="button" className="dz-preset" aria-pressed={state.presetId === p.id}
-              onClick={() => commit({ symmetry: p.spec.symmetry, rounds: p.spec.rounds }, {
-                presetId: p.id, title: p.spec.title ?? '', target: { shape: 'flat' }, lacy: p.spec.style?.lacy ?? state.lacy, mirror: p.spec.mirror, engine: p.spec.engine, oval: undefined,
-              })}
+              onClick={() => pick(presetPick(p, 'recipe', state))}
             >
               <span className="dz-preset__name">{p.label}</span>
               <span className="dz-preset__meta">{p.spec.symmetry}-fold · mirror-symmetric · {p.spec.rounds.length} layers · {MOTIFS[p.layer].label}</span>
@@ -329,7 +344,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
           {OVAL_PRESETS.map((p) => (
             <button
               key={p.id} type="button" className="dz-preset" aria-pressed={state.presetId === p.id}
-              onClick={() => patch({ presetId: p.id, title: p.title, oval: p.oval, mode: 'presets', target: { shape: 'flat' } })}
+              onClick={() => patch(ovalPick(p))}
             >
               <span className="dz-preset__name">{p.label}</span>
               <span className="dz-preset__meta">oval · {p.oval.rounds.length + 1} rounds · {p.oval.length} sts of straight side</span>
@@ -340,9 +355,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
           {ROUND_RECIPES.map((p) => (
             <button
               key={p.id} type="button" className="dz-preset" aria-pressed={state.presetId === p.id}
-              onClick={() => commit({ symmetry: p.spec.symmetry, rounds: p.spec.rounds }, {
-                presetId: p.id, title: p.spec.title ?? '', target: { shape: 'flat' }, lacy: p.spec.style?.lacy ?? state.lacy, mirror: p.spec.mirror, engine: p.spec.engine, oval: undefined,
-              })}
+              onClick={() => pick(presetPick(p, 'recipe', state))}
             >
               <span className="dz-preset__name">{p.label}</span>
               <span className="dz-preset__meta">{p.spec.symmetry}-fold{p.spec.mirror === false ? ' · rotation only' : ''} · {p.spec.rounds.length} layers · {p.recipe.shows}</span>
@@ -352,9 +365,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
           <p className="small muted">Picking a preset loads it into <button type="button" className="dz-link" onClick={() => patch({ mode: 'guided' })}>Build</button>, where every round can be changed.</p>
           <VintagePresets
             cat={cat} presetId={state.presetId}
-            onPick={(p) => commit({ symmetry: p.recon!.spec.symmetry, rounds: p.recon!.spec.rounds as Layer[] }, {
-              presetId: AFTER + p.slug, title: p.recon!.spec.title ?? '', target: { shape: 'flat' }, mirror: undefined, engine: p.recon!.spec.engine, oval: undefined,
-            })}
+            onPick={(p) => pick(afterPick(p.slug, p.recon!))}
           />
         </div>
       )}
@@ -472,9 +483,9 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
           <span className="dz-label">Written pattern</span>
           <span className="small muted">read-only here · {result.diagnostics.length ? `${result.diagnostics.length} problems` : 'checked: no problems'}</span>
           <span className="spacer" />
-          <Button size="sm" icon="copy" onClick={() => copyText(result.text)}>Copy</Button>
+          <Button size="sm" icon="copy" onClick={() => copyText(shown.text)}>Copy</Button>
         </div>
-        <pre className="dz-code" tabIndex={0} aria-label="The written pattern">{result.text}</pre>
+        <pre className="dz-code" tabIndex={0} aria-label="The written pattern">{shown.text}</pre>
       </Card>
 
       <details className="dz-card ui-card dz-details">
@@ -498,7 +509,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
         </>}
         how={<>
           <p>Build a doily layer by layer from the centre out: pick a kind of round for each layer, or take one of the suggestions for what fits next. For every round the designer works out the chain lengths, stitch counts and increases so that it should lie flat, and shows the alternatives it considered.</p>
-          <p><strong>Presets</strong> start from a finished design; <strong>Surprise me</strong> makes a new one from a random seed. Either can then be changed layer by layer.</p>
+          <p><strong>Presets</strong> start from a finished design; <strong>Surprise me</strong> makes a new one from a random variation number (a variation is the same only in this version of the app: save the pattern to keep it). Either can then be changed layer by layer.</p>
           <p>Sizes come from typical stitch sizes for the yarn you choose, so they are estimates, not measurements. The result is an ordinary written pattern you can save, edit, chart and count.</p>
         </>}
       />

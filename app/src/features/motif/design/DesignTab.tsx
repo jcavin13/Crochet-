@@ -16,7 +16,10 @@ import {
 import { ChartView } from '@/features/chart/ChartView';
 import { SymmetryPanel } from '@/features/symmetry/SymmetryPanel';
 import { YarnPanel } from '@/features/yarn/YarnPanel';
-import { useSaveOpen, copyText } from '@/features/designer/DoilyDesigner';
+import { useSaveOpen, copyText, saveDesignText } from '@/features/designer/DoilyDesigner';
+import { FrozenNote } from '@/features/designer/contract';
+import type { GeneratorCall } from '@/app/frozen/key';
+import type { FrozenChoice } from '@/app/frozen/frozen';
 import { historyOf, record, redo, sync, undo, type History } from '@/features/designer/history';
 import { RedoIcon, UndoIcon, LockIcon } from '@/features/designer/icons';
 import { useMotifs } from '../useMotifs';
@@ -37,6 +40,10 @@ export interface DesignTabProps {
   setState: (s: MotifUiState | ((p: MotifUiState) => MotifUiState)) => void;
   hydrated: boolean;
   design: DesignResult;
+  /** the generator call that made the design (kept with a saved pattern) */
+  call?: GeneratorCall;
+  /** the frozen-preset choice for the text shown (app/frozen) */
+  frozen?: FrozenChoice;
   stale: boolean;
   params: ParamSet;
   onUseInLayout: () => void;
@@ -44,7 +51,7 @@ export interface DesignTabProps {
   onBackToLayout: () => void;
 }
 
-export function DesignTab({ state, setState, design, stale, params, onUseInLayout, onBackToLayout }: DesignTabProps) {
+export function DesignTab({ state, setState, design, call, frozen, stale, params, onUseInLayout, onBackToLayout }: DesignTabProps) {
   const [pane, setPane] = useState('design');
   const [selected, setSelected] = useState<number | null>(null);
   const [hist, setHist] = useState<History<MotifSpec>>(() => historyOf(state.spec));
@@ -75,12 +82,13 @@ export function DesignTab({ state, setState, design, stale, params, onUseInLayou
 
   const plan = design.extras.plan;
   const saved = useMotifs();
-  const { open } = useSaveOpen(design.text);
+  const source = { call, entry: frozen?.latest ? undefined : frozen?.entry };
+  const { open } = useSaveOpen(design.text, source);
   const saveMotif = async () => {
     const rec = await saved.save({ ...design, id: state.editingId, spec });
     setState((s) => ({ ...s, editingId: rec.id }));
     const lib = useLibrary.getState();
-    if (!Object.values(lib.records).some((r) => r.origin === 'designer' && r.text === design.text)) lib.create({ text: design.text, origin: 'designer' });
+    if (!Object.values(lib.records).some((r) => r.origin === 'designer' && r.text === design.text)) saveDesignText(design.text, source);
     toast(state.editingId ? 'Updated in My motifs (and saved to My patterns)' : 'Saved to My motifs (and to My patterns)');
   };
 
@@ -115,6 +123,7 @@ export function DesignTab({ state, setState, design, stale, params, onUseInLayou
   const controls = (
     <div className="dz-controls mo-controls">
       {backBanner}
+      {frozen && <FrozenNote chosen={frozen} />}
       {/* phones: a compact, sticky preview of the motif above the rounds */}
       <div className="mo-mini" role="group" aria-label="Current motif">
         <button type="button" className="mo-mini__art" onClick={toPreview} aria-label="Show the preview">
@@ -134,7 +143,7 @@ export function DesignTab({ state, setState, design, stale, params, onUseInLayou
         <button type="button" className="mo-head__btn" onClick={() => setSheet('presets')} aria-haspopup="dialog">
           <Icon name="library" size={18} /><span>Presets</span>
         </button>
-        <button type="button" className="mo-head__btn mo-head__btn--accent" onClick={surprise} title={`A new ${SHAPE_LABEL[spec.shape].toLowerCase()} from a random seed — every round still solved to lie flat`}>
+        <button type="button" className="mo-head__btn mo-head__btn--accent" onClick={surprise} title={`A new ${SHAPE_LABEL[spec.shape].toLowerCase()} from a random variation (this version of the app: save it to keep it) — every round still solved to lie flat`}>
           <Icon name="sparkle" size={18} /><span>Surprise</span><span className="mo-wide"> me</span>
         </button>
       </div>

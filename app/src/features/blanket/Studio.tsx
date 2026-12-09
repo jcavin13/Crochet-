@@ -20,6 +20,12 @@ import {
   type BlanketState, type History, type Units,
 } from './state';
 import { useDesign } from './useDesign';
+import { patternText } from './withProject';
+import { FrozenNote, SeedNote, copyShareLink, savedDesign, seedWords } from '@/features/designer/contract';
+import { useFrozenText, type FrozenChoice } from '@/app/frozen/frozen';
+import blanketTexts from '@/app/frozen/texts/blanket';
+import type { GeneratorCall } from '@/app/frozen/key';
+import type { FrozenEntry } from '@/app/frozen/manifest';
 import { DEMOS } from './demos';
 import { BlanketPreview, borderWidened } from './Preview';
 import { CornerCloseUp, StitchThumb } from './Thumbs';
@@ -68,7 +74,11 @@ export function Studio({ state, setState }: { state: BlanketState; setState: (s:
 
   const { design, pending, error } = useDesign(spec);
   const units = state.units;
-  const { actions, openCounter } = useSaveOpen(design);
+  // an example opens from its frozen text (data/presets), anything else from the generator; only
+  // once the design shown is the one asked for (the worker may still be on the previous spec)
+  const call = useMemo<GeneratorCall>(() => ({ generator: 'blanket', input: { spec } }), [spec]);
+  const shown = useFrozenText(pending || !design ? undefined : call, patternText(design), blanketTexts);
+  const { actions, openCounter } = useSaveOpen(design, shown.text, pending ? undefined : { call, entry: shown.latest ? undefined : shown.entry });
   const c2c = spec.construction === 'rect' && spec.body.pattern === C2C_ID;
 
   const summary = design && (
@@ -80,7 +90,7 @@ export function Studio({ state, setState }: { state: BlanketState; setState: (s:
   );
 
   const steps: { title: string; sub: string; body: ReactNode }[] = [
-    { title: 'Shape & construction', sub: spec.construction === 'rect' ? 'Rectangle in rows + border' : spec.construction === 'round' ? `In the round: ${ROUND_STYLE_BY_ID[spec.round.style].name}` : 'Motif blanket (planner)', body: <ShapeStep spec={spec} edit={edit} /> },
+    { title: 'Shape & construction', sub: spec.construction === 'rect' ? 'Rectangle in rows + border' : spec.construction === 'round' ? `In the round: ${ROUND_STYLE_BY_ID[spec.round.style].name}` : 'Motif blanket (planner)', body: <ShapeStep spec={spec} edit={edit} load={commit} /> },
     { title: 'Size, yarn & gauge', sub: design ? `${fmtLen(design.size.achieved.widthCm, units)} × ${fmtLen(design.size.achieved.heightCm, units)} finished` : '', body: <SizeStep state={state} spec={spec} edit={edit} patch={patch} design={design} /> },
     spec.construction === 'rect'
       ? { title: 'Body stitch', sub: c2c ? `Corner-to-corner${design?.c2c ? ` · ${design.c2c.W} × ${design.c2c.H} tiles` : ''}` : STITCH_BY_ID[spec.body.pattern]?.name ?? '', body: <BodyStep spec={spec} edit={edit} design={design} /> }
@@ -94,7 +104,7 @@ export function Studio({ state, setState }: { state: BlanketState; setState: (s:
   const controls = (
     <div className="bk-controls">
       <div className="bk-toolbar">
-        <Button size="sm" icon="sparkle" onClick={() => { const s = randomBlanket(state.seed + 1, { construction: spec.construction }); patch({ seed: state.seed + 1, spec: s }); setHist((h) => record(h, s)); }}>Surprise me</Button>
+        <Button size="sm" icon="sparkle" title={seedWords(state.seed + 1)} onClick={() => { const s = randomBlanket(state.seed + 1, { construction: spec.construction }); patch({ seed: state.seed + 1, spec: s }); setHist((h) => record(h, s)); }}>Surprise me</Button>
         <span className="spacer" />
         <div className="bk-undo" role="group" aria-label="History">
           <IconButton icon="chevron-left" label="Undo" disabled={!hist.past.length} onClick={doUndo} />
@@ -119,7 +129,7 @@ export function Studio({ state, setState }: { state: BlanketState; setState: (s:
   );
 
   const results = design ? (
-    <Results design={design} spec={spec} state={state} patch={patch} edit={edit} pending={pending} openCounter={openCounter} />
+    <Results design={design} spec={spec} state={state} patch={patch} edit={edit} pending={pending} openCounter={openCounter} frozen={shown} />
   ) : (
     <Card className="bk-card"><p className="muted">{error ? `Could not design this blanket: ${error}` : 'Designing…'}</p></Card>
   );
@@ -142,19 +152,16 @@ export function Studio({ state, setState }: { state: BlanketState; setState: (s:
 
 /* ------------------------------------------------------------------ save / open */
 
-/** The text to save / open: a motif blanket's compiled project, else the written pattern. */
-const patternText = (d?: BlanketDesign) => (d?.project?.status === 'ok' ? d.project.text : d?.text ?? '');
 
-function useSaveOpen(design?: BlanketDesign) {
+function useSaveOpen(design: BlanketDesign | undefined, text: string, source?: { call?: GeneratorCall; entry?: FrozenEntry }) {
   const navigate = useNavigate();
-  const text = patternText(design);
   const saved = useRef<{ text: string; id: string } | null>(null);
   const ensureSaved = () => {
     const lib = useLibrary.getState();
     if (saved.current?.text === text && lib.records[saved.current.id]) return saved.current.id;
     const existing = Object.values(lib.records).find((r) => r.origin === 'designer' && r.text === text);
     if (existing) { saved.current = { text, id: existing.id }; return existing.id; }
-    const rec = lib.create({ text, origin: 'designer' });
+    const rec = lib.create({ text, origin: 'designer', design: savedDesign(source?.call, source?.entry) });
     saved.current = { text, id: rec.id };
     return rec.id;
   };
@@ -181,6 +188,8 @@ function useSaveOpen(design?: BlanketDesign) {
         items={[
           { label: 'Editor', icon: 'edit', onSelect: () => design && navigate(patternHref('editor', ensureSaved())) },
           { label: tooBig ? 'Counter (too big — tally instead)' : 'Counter', icon: 'counter', onSelect: openCounter },
+          'separator',
+          { label: 'Copy share link', icon: 'copy', onSelect: () => design && copyShareLink(text) },
         ]}
       />
     </>
@@ -200,7 +209,7 @@ function Chips<T extends string | number>({ value, options, onChange, label }: {
   );
 }
 
-function ShapeStep({ spec, edit }: { spec: BlanketSpec; edit: Edit }) {
+function ShapeStep({ spec, edit, load }: { spec: BlanketSpec; edit: Edit; /** replace the whole spec (an example) */ load: (spec: BlanketSpec) => void }) {
   return (
     <div className="stack">
       <SegmentedControl<BlanketSpec['construction']>
@@ -224,7 +233,7 @@ function ShapeStep({ spec, edit }: { spec: BlanketSpec; edit: Edit }) {
       <details className="small">
         <summary className="muted">Start from an example</summary>
         <div className="bk-chips bk-examples">
-          {DEMOS.filter((d) => d.id !== 'edge-fit').map((d) => <button key={d.id} type="button" className="bk-toggle" onClick={() => edit(d.spec)}>{d.name}</button>)}
+          {DEMOS.filter((d) => d.id !== 'edge-fit').map((d) => <button key={d.id} type="button" className="bk-toggle" onClick={() => load(d.spec)}>{d.name}</button>)}
         </div>
       </details>
     </div>
@@ -434,7 +443,10 @@ function MotifStep({ spec, edit }: { spec: BlanketSpec; edit: Edit }) {
       <div className="ui-field"><span className="ui-field__label"><span>Layout</span></span>
         <Chips label="Layout" value={m.layout} onChange={(layout) => set({ layout })} options={MOTIF_LAYOUTS.map((l) => ({ value: l.id, label: l.name }))} />
       </div>
-      {m.layout === 'random' && <Button size="sm" icon="sparkle" onClick={() => set({ seed: m.seed + 1 })}>Shuffle (seed {m.seed})</Button>}
+      {m.layout === 'random' && <>
+        <Button size="sm" icon="sparkle" onClick={() => set({ seed: m.seed + 1 })}>Shuffle (variation {m.seed})</Button>
+        <SeedNote seed={m.seed} />
+      </>}
       <div className="ui-field"><span className="ui-field__label"><span>Joining</span></span>
         <Chips label="Join" value={m.join} onChange={(join) => set({ join })} options={MOTIF_JOINS.map((j) => ({ value: j.id, label: j.name }))} />
         <p className="small muted bk-p">{MOTIF_JOINS.find((j) => j.id === m.join)?.text}</p>
@@ -499,7 +511,8 @@ function ColorStep({ spec, edit, design, seed, setSeed }: { spec: BlanketSpec; e
             <>
               <Slider label="Shortest stripe" min={1} max={20} value={plan.min} onChange={(min) => setPlan({ ...plan, min, max: Math.max(min, plan.max) })} format={(v) => `${v} ${word}`} />
               <Slider label="Longest stripe" min={1} max={40} value={plan.max} onChange={(max) => setPlan({ ...plan, max, min: Math.min(max, plan.min) })} format={(v) => `${v} ${word}`} />
-              <Button size="sm" icon="sparkle" onClick={() => setPlan({ ...plan, seed: plan.seed + 1 })}>Reshuffle (seed {plan.seed})</Button>
+              <Button size="sm" icon="sparkle" onClick={() => setPlan({ ...plan, seed: plan.seed + 1 })}>Reshuffle (variation {plan.seed})</Button>
+              <SeedNote seed={plan.seed} />
             </>
           )}
           {plan.kind === 'custom' && (
@@ -683,8 +696,10 @@ function perColourEstimate(design: BlanketDesign): YarnEstimate | undefined {
   }
 }
 
-function Results({ design, spec, state, patch, edit, pending, openCounter }: {
+function Results({ design, spec, state, patch, edit, pending, openCounter, frozen }: {
   design: BlanketDesign; spec: BlanketSpec; state: BlanketState; patch: (p: Partial<BlanketState>) => void; edit: Edit; pending: boolean; openCounter: () => void;
+  /** the text saved and copied: an example's frozen text, else the design's */
+  frozen: FrozenChoice;
 }) {
   const units = state.units;
   const estimate = useMemo(() => perColourEstimate(design), [design]);
@@ -773,10 +788,13 @@ function Results({ design, spec, state, patch, edit, pending, openCounter }: {
           <span className="small muted">{design.project?.status === 'ok' ? `the whole blanket as one project: ${design.project.totals?.nodes.toLocaleString('en')} stitches incl. joins, 0 errors${design.project.scaled ? ' (checked on exact patches)' : ''}` : design.compiled === 'full' ? `checked: compiles to ${design.counts.nodes.toLocaleString('en')} stitches, 0 errors` : 'full text; checked on a swatch (too big to compile whole)'}</span>
           <span className="spacer" />
           <SegmentedControl<'US' | 'UK'> label="Terms" value={spec.terms ?? 'US'} onChange={(terms) => edit({ terms })} options={[{ value: 'US', label: 'US' }, { value: 'UK', label: 'UK' }]} />
-          <Button size="sm" icon="copy" onClick={() => navigator.clipboard.writeText(patternText(design)).then(() => toast('Pattern copied'), () => toast('Copy failed', { tone: 'error' }))}>Copy</Button>
+          <Button size="sm" icon="copy" onClick={() => navigator.clipboard.writeText(frozen.text).then(() => toast('Pattern copied'), () => toast('Copy failed', { tone: 'error' }))}>Copy</Button>
           <Button size="sm" onClick={print}>Print</Button>
         </div>
-        {design.project?.status === 'ok' ? (
+        <FrozenNote chosen={frozen} />
+        {frozen.text !== patternText(design) ? (
+          <pre className="bk-code bk-code bk-project" tabIndex={0} aria-label="Example pattern as published">{frozen.text}</pre>
+        ) : design.project?.status === 'ok' ? (
           <pre className="bk-code bk-code bk-project" tabIndex={0} aria-label="Project pattern">{design.project.text}</pre>
         ) : <>
         <pre className="bk-code bk-code" tabIndex={0} aria-label="Pattern header">{design.sections[0]?.text}</pre>

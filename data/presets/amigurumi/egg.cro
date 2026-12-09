@@ -1,0 +1,33 @@
+# Rounds follow the profile by arc length (one sc height apart); increases and decreases are staggered between rounds so they do not stack into corners.
+title: Egg 8.0 cm
+terms: US
+yarn: medium-4
+hook: 5.0mm
+params: worsted-4_5.0mm
+source: generated (surface of revolution)
+license: CC0-1.0
+notes: Continuous spiral rounds; mark the first stitch of each round. Gauge: sc 6.5 mm wide x 6.2 mm tall.
+notation: 2
+
+# Rnd 1: rounded start — magic ring of 6, like a flat circle
+Rnd 1: mr, 6 sc in ring. (6)
+# Rnds 2–8: dome — increases taper 6, 6, 5, 3, 2, 1, 0
+Rnd 2: inc x6. (12)
+Rnd 3: *sc, inc* x6. (18)
+Rnd 4: sc, inc, *3 sc, inc, 2 sc, inc* x2, 2 sc. (23)
+Rnd 5: 5 sc, inc, *7 sc, inc* x2, sc. (26)
+Rnd 6: *8 sc, inc, 4 sc* x2. (28)
+Rnd 7: sc, inc, 26 sc. (29)
+Rnd 8: sc in each st around. (29)
+# Rnds 9–17: closing (dome) — decreases grow 0, 1 … 5, 5
+Rnd 9: sc in each st around. (29)
+Rnd 10: 15 sc, dec, 12 sc. (28)
+Rnd 11: sc, dec, 25 sc. (27)
+Rnd 12: 7 sc, dec, 12 sc, dec, 4 sc. (25)
+Rnd 13: 4 sc, dec, 6 sc, dec, 7 sc, dec, 2 sc. (22)
+Rnd 14: dec, 6 sc, *dec, 5 sc* x2. (19)
+# Stuff firmly now, while the opening is still wide enough; top up as you go.
+Rnd 15: *3 sc, dec, sc* x3, sc. (16)
+Rnd 16: *sc, dec, sc, dec, sc* x2, dec. (11)
+Rnd 17: dec x3, sc, dec x2, fasten off. (6)
+# Leave a 20 cm tail, weave it through the front loops of the last round and pull tight to close.

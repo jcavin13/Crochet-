@@ -1,0 +1,24 @@
+# Rounds follow the profile by arc length (one sc height apart); increases and decreases are staggered between rounds so they do not stack into corners.
+title: Bead 2.4 cm
+terms: US
+yarn: medium-4
+hook: 5.0mm
+params: worsted-4_5.0mm
+source: generated (surface of revolution)
+license: CC0-1.0
+notes: Continuous spiral rounds; mark the first stitch of each round. Gauge: sc 6.5 mm wide x 6.2 mm tall.
+notation: 2
+
+# Rnd 1: rounded start — magic ring of 6, like a flat circle
+Rnd 1: mr, 6 sc in ring. (6)
+# Rnds 2–5: dome — increases taper 6, 5, 3, 0
+Rnd 2: inc x6. (12)
+Rnd 3: *sc, inc* x2, 2 sc, *inc, sc* x3. (17)
+Rnd 4: 2 sc, inc, *5 sc, inc* x2, 2 sc. (20)
+Rnd 5: sc in each st around. (20)
+# Rnds 6–8: closing (dome) — decreases grow 3, 5, 6
+# Stuff firmly now, while the opening is still wide enough; top up as you go.
+Rnd 6: *5 sc, dec* x2, 4 sc, dec. (17)
+Rnd 7: dec, sc, *dec, sc, dec, 2 sc* x2. (12)
+Rnd 8: dec x6, fasten off. (6)
+# Leave a 20 cm tail, weave it through the front loops of the last round and pull tight to close.

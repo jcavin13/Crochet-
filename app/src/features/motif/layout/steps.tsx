@@ -13,6 +13,7 @@ import { Badge, Button, Icon, IconButton, Input, SegmentedControl, Slider, Toggl
 import { MotifGlyph } from './MotifGlyph';
 import type { CheckState } from './projectCheck';
 import { TilingIcon } from './TilingIcon';
+import { SeedNote } from '@/features/designer/contract';
 import { compressSteps } from '@/core/motif/layout/compressSteps';
 
 export type Commit = (next: LayoutSpec | ((prev: LayoutSpec) => LayoutSpec)) => void;
@@ -448,7 +449,8 @@ export function ColoursStep({ spec, commit, plan, brush, setBrush, tool, setTool
             { value: 'gradient-lr', label: 'Gradient →' }, { value: 'gradient-centre', label: 'Gradient from centre' }, { value: 'mirror', label: 'Mirror' },
           ]} />
         {spec.placement.rule.startsWith('gradient') && <Toggle label="Dither the boundaries" checked={spec.placement.dither !== false} onChange={(dither) => edit({ placement: { ...spec.placement, dither } })} />}
-        <p className="small muted ml-p">Seed {spec.placement.seed}{plan.alike.length ? ` · ${plan.alike.length} neighbouring pair${plan.alike.length === 1 ? '' : 's'} alike` : spec.placement.rule === 'no-adjacent' ? ' · no two neighbours alike' : ''}.</p>
+        <p className="small muted ml-p">{plan.alike.length ? `${plan.alike.length} neighbouring pair${plan.alike.length === 1 ? '' : 's'} alike.` : spec.placement.rule === 'no-adjacent' ? 'No two neighbours alike.' : ''}</p>
+        <SeedNote seed={spec.placement.seed} what="Placement variation" />
       </div>
       <div className="ml-note">
         <Icon name="edit" size={16} />
