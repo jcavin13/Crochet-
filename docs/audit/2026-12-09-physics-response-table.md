@@ -28,7 +28,7 @@ Test files are under `app/src/core/sim/` unless a path is given; lab tests are u
 | A1 §1.1 P1 | The wave verdict is capped at "firm pinning", so a 55 %+ wave cannot fail | partly fixed | A round still waving by more than t2 once the edge is pinned out beyond its natural size now reads "will not block flat" (hyperbolic plane 89 %, Dillmont hexagon 21 %). At s* = natural size the cap stands: the ring sweep shows waves of 57–77 % reading "firm pinning" (issues P12) | `blocking.test.ts` evidence suite (hyperbolic_plane "will not block flat") |
 | A1 §1.1 P1 | The verdict tests whether a hand-coded embedding exists (clover rings 150.8 % → 2.7 % by a layout rule; mangled ovals "blocks flat") | not examined | — | none |
 | A1 §1.1 P1 | Edge stretch measured as `shown.s − 1` (from the chart reference), not from the natural size the message names | confirmed and fixed | edge = s*/s_n − 1; the "stays too full" message and the needed round also count from the natural size (audit 2 §6 (d)) | `audit.test.ts` "the edge stretch is measured from the natural size; the shown state of a piece no size works for is s_max"; "(d) 'stays too full even when pinned out N %' counts N from the natural size" |
-| A1 §1.1 P2 | Distance-based 2-hop bend springs have zero linear bending stiffness, which drives the 3D crumpling and the layout sprawl | not examined | Bending is a separate experiment in the lab, outside this work | none |
+| A1 §1.1 P2 | Distance-based 2-hop bend springs have zero linear bending stiffness, which drives the 3D crumpling and the layout sprawl | partly confirmed, not fixed | Examined separately (`03_bending_experiment.md`): the zero linear stiffness is confirmed (θ⁴ against θ², 9 free modes on a flat ring); that it drives the disagreement with the count rule or the layout rules is not supported | `lab/tests/test_bendproto.py` (prototype only) |
 | A1 §1.1 P2 | 7,411 lines / 1,062 branches of layout heuristics | not examined | — | none |
 | A1 §1.1 P3 | L-BFGS reports "converged" after a zero-length line-search step | confirmed and fixed | A zero step is not convergence (strict mode) | `audit.test.ts` "a line search that ends on a step of 0 is not convergence (strict)" |
 | A1 §1.1 P3 | Callers accept `gnorm ≤ 10·gtol` as converged | partly fixed | Blocked solves run strict; the shown result carries a separate `convergedLoose` flag. The 10× acceptance remains for the loose flag | none |
@@ -41,7 +41,7 @@ Test files are under `app/src/core/sim/` unless a path is given; lab tests are u
 | A1 §1.2 Q1 | Solid fabric: excess hides in in-plane waves | partly fixed | Same as the wave rows above | see wave rows |
 | A1 §1.2 Q1 | Long chain loops cannot slide (one chain index per stitch) | not examined | — | none |
 | A1 §1.2 Q1 | Clusters collapse to one wale spring; FLO/BLO and post stitches ignored | not examined | — | none |
-| A1 §1.2 Q2 | Add 3-node angular bending | not examined | Lab experiment outside this work | none |
+| A1 §1.2 Q2 | Add 3-node angular bending | confirmed, not fixed | Prototyped in the lab only (`03_bending_experiment.md`); not adopted in the app; possible use in the 3D view at moderate stiffness | `lab/tests/test_bendproto.py` (prototype only) |
 | A1 §1.2 Q3 | t2, fold_tol and deep_relief chosen after looking | confirmed, not fixed | Unchanged; issues P5. No threshold was tuned in this work | none |
 | A1 §1.2 Q4 | Geodesic stress-majorisation start instead of case rules | not examined | — | none |
 | A1 §1.2 Q5 | detmath incomplete (engine-dependent sin/cos/atan2/hypot) | not examined | — | none |
@@ -118,3 +118,6 @@ Audit 1: 35 rows. Audit 2: 24 rows. 59 rows in all.
 - **A taut chain.** Its stretch is not read as fabric stretch, because chain rest lengths are nominal and not measured. How far it draws its two stitches together is not read as fullness either.
 - **Fullness the plane can absorb.** Since bar contact, a round with too many stitches between chains reads too full only if the extra shows as compression of fabric, an in-plane wave, or segments crossing. If the solver finds room for it in the plane, the round reads flat. The analytic count rule may still say otherwise, and the result then says so.
 - **Real yarn.** Every width, height, stiffness and threshold is nominal. No verdict has been compared with a pinned swatch. The verdict says what this spring model does, not what the yarn will do.
+
+
+Note: the two bending rows (A1 §1.1 P2 and §1.2 Q2) were filled in from the separate bending experiment, not from the simulation work the rest of this table reports; the closing counts above were made before that and still list them as "not examined".
