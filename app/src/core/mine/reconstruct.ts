@@ -327,6 +327,28 @@ export function reconstruct(pattern: MinedPattern): Reconstruction | null {
       push(one.spec, i, i + 1, 'approx');
       i += 2; continue;
     }
+    // ---- Corticelli No. 449's open star: a fan of dc on each spoke, then wedges widened by 2 dc at
+    // both ends a round while the bars between shorten (the first time: 2 dc in each stitch), the
+    // last round perhaps opening a ch-2 hole in each wedge
+    const LONE = /^E\[T\]@st ch$/;
+    const DOUBLE = /^\(G\[T\*\]@st G\[T\*\]@st\)\+ ch$/, WIDER = /^E\[T\*\]@st \(G\[T\*\]@st\)\+ ch \(G\[T\*\]@st\)\+$/;
+    const HOLE = /^E\[T\*\]@st \(G\[T\*\]@st\)\+ ch \(G\[T\*\]@st\)\+ E\[T\*\]@st ch$/;
+    if (i > 0 && r.key === 'G[T*]@st ch' && LONE.test(rs[i - 1].key) && nx && (DOUBLE.test(nx.key) || WIDER.test(nx.key)) && nx.repeats === r.repeats) {
+      let k = 1;
+      while (i + k < rs.length && k < 6 && rs[i + k].repeats === r.repeats && (DOUBLE.test(rs[i + k].key) || WIDER.test(rs[i + k].key))) k++;
+      const hole = i + k < rs.length && k < 6 && rs[i + k].repeats === r.repeats && HOLE.test(rs[i + k].key) ? 1 : 0;
+      const g = groups(u)[0];
+      const params: RoundParams = { fan: g ? stitchesIn(g) : 4, rounds: k + hole, ...(hole ? { hole: 1 } : {}) };
+      for (let j = 0; j < k + hole; j++) params[`ch@${j}`] = chains(rs[i + j].unit)[0]?.n ?? 4;
+      push({ motif: 'wedgefan', params }, i, i + k + hole - 1);
+      i += k + hole; continue;
+    }
+    // ---- stacked spokes (Corticelli No. 449, Rnds 3–6): each spoke into the spoke below, as many as
+    // below — the spokes layer would put them in the spaces
+    if (i > 0 && LONE.test(r.key) && LONE.test(rs[i - 1].key) && r.repeats === rs[i - 1].repeats && runs(u)[0]?.skip === 0) {
+      push({ motif: 'stackspokes', params: { st: H(firstBase(u)), ch: L } }, i, i);
+      i++; continue;
+    }
     // ---- one round each
     const one = single(r, rs[i - 1], n, notes);
     push(one.spec, i, i, one.how);

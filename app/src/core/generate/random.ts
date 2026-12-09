@@ -89,6 +89,8 @@ export const GRAMMAR: Record<MotifId, W> = {
   hub: {}, petalring: {}, rays: {}, wings: {}, trellis: {}, chequer: {}, waveband: {}, stations: {}, tatring: {}, flames: {},
   // corpus batch 7: drawn by no sampler yet
   wedgestar: {}, gaps: {}, gapshells: {}, pairmesh: {}, pineapple: {}, exchange: {}, crownpoint: {},
+  // Corticelli No. 449 (vintage/wedgewheel.ts): drawn by no sampler (the reconstruction and the layer list only)
+  stackspokes: {}, wedgefan: {},
   // round catalogue, designers round 3: drawn by the newer samplers' feature tier only (grammar.ts)
   lily: {}, starlattice: {}, insertion: {}, spikegather: {},
 };
