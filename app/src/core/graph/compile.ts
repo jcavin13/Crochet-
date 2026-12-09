@@ -380,6 +380,8 @@ class Compiler {
   groupSeq = 0;
   /** groups already warned about by W_GROUP_NO_PLACE (a repeat compiles its body many times) */
   warnedGroups = new Set<string>();
+  /** decreases begun by a counting leg and tagged `cluster` by 9-C (a stitch name may still count them) */
+  begunClusters = new Set<number>();
   lastRing?: number;
   lastChainRun?: ChainRun;
   fastened = false;
@@ -1122,7 +1124,12 @@ class Compiler {
           if (u.type === 'picot') actual = nodes.filter((x) => x.type === 'picot' && (u.chains === undefined || (x.chains ?? 3) === u.chains)).length;
           else if (u.type === 'puff' || u.type === 'popcorn') actual = nodes.filter((x) => x.type === u.type).length;
           // `3 sc2tog` / `6 fpdc` (3.8): decreases of that many legs / post stitches of that type
-          else if (u.tog !== undefined) actual = nodes.filter((x) => x.type === u.type && x.tag !== 'cluster' && x.into.length === u.tog).length;
+          else if (u.tog !== undefined) {
+            actual = nodes.filter((x) => x.type === u.type && x.tag !== 'cluster' && x.into.length === u.tog).length;
+            // (a beginning cluster tagged by 9-C was counted as a decrease before: either reading passes)
+            const begun = nodes.filter((x) => x.type === u.type && this.begunClusters.has(x.id) && x.into.length === u.tog).length;
+            if (begun && actual !== p.n && actual + begun === p.n) actual += begun;
+          }
           else if (u.post !== undefined) actual = nodes.filter((x) => x.type === u.type && x.loop === u.post).length;
           else {
             // a plain `6 sc` leaves out what the same count names on its own (`6 sc, 3 sc2tog`, `6 dc,
@@ -1133,6 +1140,9 @@ class Compiler {
             const mine = nodes.filter((x) => nodeCounts(x) && x.tag !== 'roll' && (x.countsAs === u.type || (x.type === u.type && x.tag !== 'cluster' &&
               !(tog && x.into.length >= 2) && !(post && (x.loop === 'fp' || x.loop === 'bp')))));
             actual = mine.length;
+            // a beginning cluster tagged by 9-C was counted by its stitch name before: either reading passes
+            const begun = nodes.filter((x) => x.type === u.type && this.begunClusters.has(x.id) && !tog && !(post && (x.loop === 'fp' || x.loop === 'bp'))).length;
+            if (begun && actual !== p.n && actual + begun === p.n) actual += begun;
             // beside a group kind of the same count (`4 dc, 2 v-sts`), the name may count every dc or
             // only the dc outside those groups: either reading passes (open question 8)
             const kinds = new Set(count.parts.flatMap((q) => (q.unit.kind === 'group' ? [q.unit.group as string] : [])));
@@ -1146,11 +1156,15 @@ class Compiler {
           }
           if (u.type !== 'picot') { typedSum += p.n; anyTyped = true; }
           break;
-        case 'cl':
+        case 'cl': {
           actual = nodes.filter((x) => x.tag === 'cluster').length;
+          // (a beginning cluster tagged by 9-C was not a `cl` before: either reading passes)
+          const begun = nodes.filter((x) => this.begunClusters.has(x.id)).length;
+          if (begun && actual !== p.n && actual - begun === p.n) actual -= begun;
           typedSum += p.n;
           anyTyped = true;
           break;
+        }
         case 'tagged':
           // `12 knots`, `18 roll sts` (3.15); a roll stitch counts as a stitch, a knot does not
           actual = nodes.filter((x) => x.tag === u.tag).length;
@@ -1189,10 +1203,11 @@ class Compiler {
       }
     }
     if (declared === undefined && anyTyped && typedOnly && typedSum === R.stitchCount) declared = typedSum;
-    // every part names a stitch type: together they are all the round's stitches (open question 6-B)
+    // every part names a stitch type: together they should be all the round's stitches (open
+    // question 6-B) — a warning, since such counts were accepted before (decision 65)
     else if (declared === undefined && anyTyped && typedOnly && !partMismatch) {
-      this.diag('error', 'E_COUNT_MISMATCH',
-        `${c.label}: count mismatch — the count names ${typedSum} stitch${typedSum === 1 ? '' : 'es'} but the round makes ${R.stitchCount}: every stitch of the round must be in the count. Name the other stitches too, or give the total, "(${R.stitchCount})".`,
+      this.diag('warning', 'W_COUNT_INCOMPLETE',
+        `${c.label}: the count names ${typedSum} stitch${typedSum === 1 ? '' : 'es'} but the round makes ${R.stitchCount} — every stitch of the round should be in the count: name the other stitches too, or give the total, "(${R.stitchCount})".`,
         count.span, c.index);
     }
     if (declared !== undefined) R.declaredCount = declared;
@@ -1693,9 +1708,30 @@ class Compiler {
     if (this.chainsLeft() > 0 && this.remaining({ kind: 'st' }) === 0) return { kind: 'ch' };
     // a chain of this round worked back from the hook with chains left ("ch 5, sc in 2nd ch from
     // hook, 3 sc"): the stitches go on along it, as worked (open question 11-B, notation.md 3.3)
-    const cc = c.chainCursor;
-    if (cc && !cc.part && !cc.foundation && cc.pos < cc.chains.length && cc.chains.every((id) => this.nodes[id]?.round === c.index)) return { kind: 'ch' };
+    if (this.ownChainOpen()) return { kind: 'ch' };
     return { kind: 'st' };
+  }
+
+  /** 11-B: the chain cursor is on a chain of this round worked back from the hook, with chains left. */
+  ownChainOpen(): boolean {
+    const c = this.cur;
+    const cc = c.chainCursor;
+    return !!cc && !cc.part && !cc.foundation && cc.pos < cc.chains.length && cc.chains.every((id) => this.nodes[id]?.round === c.index);
+  }
+
+  /**
+   * The unit of each of `n` stitches written without a place. Under 11-B only, once this round's
+   * chain is used up the rest go back onto the round below (so "3 sc" never runs off the chain).
+   */
+  takeDefault(n: number, span: Span, out: Anchor[] = []): Anchor[] {
+    const before = this.chainsLeft() > 0 && this.remaining({ kind: 'st' }) === 0;
+    let u = this.defaultUnit();
+    const own = !before && u.kind === 'ch';
+    for (let k = 0; k < n; k++) {
+      if (k > 0 && own && u.kind === 'ch' && !this.ownChainOpen()) u = { kind: 'st' };
+      out.push(this.take(u, span));
+    }
+    return out;
   }
 
   /** Chains left on the chain cursor, and on the spines it branched from (3.13). */
@@ -2502,8 +2538,7 @@ class Compiler {
           slots.push(slot.anchor);
         } else {
           perSlot = 1;
-          const u = this.defaultUnit();
-          for (let k = 0; k < (it.count ?? 1); k++) slots.push(this.take(u, it.span));
+          this.takeDefault(it.count ?? 1, it.span, slots);
         }
       } finally {
         for (const a of slots) for (let k = 0; k < perSlot; k++) this.emitUnit(spec, a, loop, it.span);
@@ -2533,9 +2568,7 @@ class Compiler {
       } else if (slot) {
         legs = Array.from({ length: spec.n }, () => slot.anchor);
       } else {
-        legs = [];
-        const u = this.defaultUnit();
-        for (let j = 0; j < spec.n; j++) legs.push(this.take(u, it.span));
+        legs = this.takeDefault(spec.n, it.span);
       }
       const begun = !!this.cur.pendingLeg;
       const n: Omit<Node, 'id' | 'round'> = { type: spec.base, into: this.withLeg(legs) };
@@ -2543,7 +2576,8 @@ class Compiler {
       // cluster (open question 9-C, notation.md 3.4)
       if (begun && n.into.every((a) => anchorId(a) === anchorId(n.into[0]))) n.tag = 'cluster';
       if (loop) n.loop = loop;
-      this.pushNode(n, it.span);
+      const made = this.pushNode(n, it.span);
+      if (begun && n.tag === 'cluster') this.begunClusters.add(made.id);
     }
   }
 
@@ -2586,9 +2620,11 @@ class Compiler {
       const n: Omit<Node, 'id' | 'round'> = { type: spec.base, into: all };
       // (a decrease begun by a chain that counts as a leg, all in one place: a beginning cluster, 9-C)
       if ((spec.kind === 'cluster' || begun) && all.every((a) => anchorId(a) === anchorId(all[0]))) n.tag = 'cluster';
+      const tagged = spec.kind !== 'cluster' && begun && n.tag === 'cluster';
       if (loop && legLoop && loop !== legLoop) throw new TargetError('E_SYNTAX', `"${it.name}" is worked in ${loop} but its legs name ${legLoop} — write one of them.`, it.span);
       if (loop ?? legLoop) n.loop = loop ?? legLoop;
-      this.pushNode(n, it.span);
+      const made = this.pushNode(n, it.span);
+      if (tagged) this.begunClusters.add(made.id);
     }
   }
 

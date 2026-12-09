@@ -104,8 +104,8 @@ describe('the physical corrections', () => {
     const kz = at('vintage-kerzman-leaf-rosette-8');
     for (const k of [3, 4, 5, 6]) { expect(kz[k].fit?.kind, kz[k].label).toBe('points'); expect(kz[k].class).toBe('flat'); }
     // Rnd 8 joins the leaf tips (one sc in the slip stitch at each tip, as printed): its base is out at
-    // the tips, not at the leaves' feet
-    expect(readFileSync(`${root}data/corpus/vintage-kerzman-leaf-rosette-8.cro`, 'utf8')).toMatch(/^Rnd 8: \*sc in next sl st of Rnd 5,/m);
+    // the tips, not at the leaves' feet. Only skips (which work no stitch) come between the leaf tips.
+    expect(readFileSync(`${root}data/corpus/vintage-kerzman-leaf-rosette-8.cro`, 'utf8')).toMatch(/^Rnd 8: (sk next \d+ sts of Rnd [57], )*\*sc in next sl st of Rnd 5, ch 6, sc in next sl st of Rnd 7, ch 7(, sk next \d+ sts of Rnd [57])*\* x7, sc in next sl st of Rnd 5,/m);
     expect(kz[7].fit!.base).toBeGreaterThan(kz[4].fit!.rho + 10 * 1.5);
     for (const r of kz) expect(r.class, r.message).toBe('flat');
   });

@@ -3,6 +3,7 @@ import { compilePattern, parse, print } from '../notation';
 import { paramSetById } from '../params';
 import { stripSrc, type Pattern } from '../graph';
 import { BODY_ORDER, EDGE_ORDER, EDGING_PRESETS, HEADINGS, generateEdging, randomEdging, roundRuleSilent, type EdgingResult, type EdgingSpec } from './index';
+import { withoutHeadingWarning, withoutHeadingWarningText } from './headingWarning';
 
 const THREAD = paramSetById('thread-10_1.5mm')!;
 const WORSTED = paramSetById('worsted-4_5.0mm')!;
@@ -17,9 +18,9 @@ const graphOf = (p: Pattern) => JSON.stringify(stripSrc(p).graph);
 
 /** Everything a generated design must be: compiles clean, counts as the model says, every row keeps the strip's length. */
 function expectValid(r: EdgingResult, what: string) {
-  expect(r.diagnostics, what).toEqual([]);
+  expect(withoutHeadingWarning(r.diagnostics), what).toEqual([]);
   expect(r.pattern, what).toBeDefined();
-  expect(r.warnings, what).toEqual([]);
+  expect(withoutHeadingWarningText(r.warnings), what).toEqual([]);
   const g = r.pattern!.graph;
   expect(g.rounds.length, what).toBe(r.rows.length);
   r.rows.forEach((row, i) => {
@@ -42,12 +43,12 @@ function expectValid(r: EdgingResult, what: string) {
 /** US and UK texts make the same graph, and the printer's UK translation of the US text does too. */
 function expectRoundTrip(spec: EdgingSpec, us: EdgingResult, what: string) {
   const uk = generateEdging({ ...spec, terms: 'UK' }, THREAD, { yarnPerRepeat: false });
-  expect(uk.diagnostics, what).toEqual([]);
+  expect(withoutHeadingWarning(uk.diagnostics), what).toEqual([]);
   expect(uk.text).toMatch(/^terms: UK$/m);
   expect(graphOf(uk.pattern!), what).toBe(graphOf(us.pattern!));
   const printed = print(parse(us.text).ast, { terms: 'UK' });
   const back = compilePattern(printed);
-  expect(back.diagnostics.filter((d) => d.severity !== 'info'), what).toEqual([]);
+  expect(withoutHeadingWarning(back.diagnostics.filter((d) => d.severity !== 'info')), what).toEqual([]);
   expect(graphOf(back.pattern!), what).toBe(graphOf(us.pattern!));
 }
 
@@ -87,7 +88,7 @@ describe('edging presets', () => {
       expectValid(r, p.id);
       expectRoundTrip(p.spec, r, p.id);
       const w = generateEdging(p.spec, WORSTED, { yarnPerRepeat: false });
-      expect(w.diagnostics, `${p.id} worsted`).toEqual([]);
+      expect(withoutHeadingWarning(w.diagnostics), `${p.id} worsted`).toEqual([]);
       PRESET_HASHES[p.id] = hash(r.text);
     });
   }

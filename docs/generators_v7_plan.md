@@ -155,6 +155,10 @@ Ceiling with all three variants switched on: 38 %. The rest needs items 1 and 2.
 
 Unify the predictor for correctness: one flatness model, the fallback (and its 10 % mirror loss) removed. Do not do it expecting speed alone.
 
+## Notation wording to change with v7
+
+- **Crosswise frame heading: `each of next N row ends`.** The edging generator (`app/src/core/edging/crosswise.ts`, the `fin` line of a cornered frame) writes `2 sc in next 8 row ends`. Since open question 1-C (decision 69) that form is warned `W_COUNT_PLACE` as ambiguous; it still compiles as 2 in each row end. The v7 generator should write `2 sc in each of next 8 row ends` when more than one sc goes in each row end (same graph; checked in `notation/answers.test.ts`). The text stays as it is until then, because generator output is pinned (`74baa8d6` in `edging.test.ts` and `round5.test.ts`); docs/issues.md N21.
+
 ## Done now, without changing any output (for reference)
 
 These fixes are in `app/src/core/generate`, each with a test that failed first (`audit2.test.ts`). Before and after the fixes, 1,928 generated designs are byte-identical: presets, all recipe lists, doily random v1–v6, mandala random v1–v4, and the 1,200 v6/v4 seed runs. `mainidentity.test.ts` passes untouched.

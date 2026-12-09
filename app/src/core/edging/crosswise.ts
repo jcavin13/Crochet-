@@ -311,8 +311,7 @@ function buildCross(spec: EdgingSpec, P: ParamSet, repeats: number): { text: str
       else runs.push([wedge, 1]);
     }
     const sk = terms === 'UK' ? 'miss' : 'sk';
-    // (a count with a counted place says "in each of": "2 sc in each of next 8 row ends", notation.md 3.2)
-    fin = `ch 1, ${runs.map(([w, k]) => `${w ? sk : `${scw} in`} ${k > 1 ? `${!w && perRowEnd > 1 ? 'each of ' : ''}next ${k} row ends` : 'next row end'}`).join(', ')}`;
+    fin = `ch 1, ${runs.map(([w, k]) => `${w ? sk : `${scw} in`} next ${k > 1 ? `${k} row ends` : 'row end'}`).join(', ')}`;
     finCount = perRowEnd * runs.filter(([w]) => !w).reduce((a, [, k]) => a + k, 0);
   }
   rows.push({ label: `Row ${total + 1}`, text: `Row ${total + 1}: ${fin}. (${finCount})`, out: [], kind: 'finish' });

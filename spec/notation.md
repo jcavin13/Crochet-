@@ -105,9 +105,9 @@ reptail     = INT , "more" , "times"        (* total = INT + 1 *)
             | INT , "times"                 (* total = INT (not INT more): see 3.7 *)
             | extent ;
 
-stitch      = [ INT ] , stname , [ loopmod ] , [ target | leglist ]   (* 2 dc in next st; leglist: 3.6; INT > 1 with "next N" (N > 1) is E_SYNTAX, 3.2 *)
+stitch      = [ INT ] , stname , [ loopmod ] , [ target | leglist ]   (* 2 dc in next st; leglist: 3.6; INT > 1 with "next N" (N > 1) is W_COUNT_PLACE, 3.2 *)
             | stname , INT , [ target ]                           (* sc 5  ==  5 sc; sc 6 in ring == 6 sc in ring *)
-            | stname , ( "x" | "×" ) , INT                        (* inc x6 == 6 inc; no target: "sc x3 in next st" is E_SYNTAX, 3.2 *)
+            | stname , ( "x" | "×" ) , INT                        (* inc x6 == 6 inc; "sc x3 in next st" is W_SUFFIX_COUNT, 3.2 *)
             | [ INT ] , knot , [ "(" , NUMBER , "mm" , ")" ]          (* 3.15: no target *)
             | [ INT ] , roll , [ target ] ;                       (* 3.15 *)
 knot        = ( "knot" , [ "st" | "sts" | "stitch" | "stitches" ] | "knots" | "solomon's knot" ) ;
@@ -224,13 +224,15 @@ compound names (`tr3tog`→`dc3tog`, `fptr`→`fpdc`, `3-tr cl`→`3-dc cl`). Th
 * `st in next N sts` / `st in each of next N sts` means N stitches, one per target.
 * `M st in each of next N <unit>` means M stitches into each of the next N targets, M × N in all
   (`2 sc in each of next 8 row ends`, `2 dc in each of next 4 ch-1 sps`). Written without `each of`,
-  a count above 1 with a counted place above 1, `M st in next N <unit>` (`2 sc in next 2 sts`), is
-  `E_SYNTAX`: it could mean M in each or M across the N, so the message names both ways to write
-  it, `2 sc in each of next 2 sts` and `sc in next 2 sts` (open question 1-C, 2026-12-09; before, it
-  was M in each).
-* `sc x5` (`×`) is `5 sc` (1 in each of the next 5 stitches) and takes no place: `sc x3 in next st` is
-  `E_SYNTAX` ("write `3 sc in next st`"), since `sc in next st x3` repeats the stitch, 1 in each of 3
-  stitches (open question 2-B, 2026-12-09; before, `sc x3 in next st` was 3 in one stitch). A plain
+  a count above 1 with a counted place above 1, `M st in next N <unit>` (`2 sc in next 2 sts`),
+  still compiles as M in each (M × N in all), exactly as before, but is warned `W_COUNT_PLACE`: it
+  could mean M in each or M across the N, so the message names both ways to write it,
+  `2 sc in each of next 2 sts` and `sc in next 2 sts` (open question 1-C, 2026-12-09; a warning, not
+  an error, so text that compiled before compiles to the same stitches, decision 65).
+* `sc x5` (`×`) is `5 sc` (1 in each of the next 5 stitches). With a place, `sc x3 in next st` still
+  compiles as 3 in one stitch, as before, but is warned `W_SUFFIX_COUNT` ("write `3 sc in next st`"),
+  since `sc in next st x3` repeats the stitch, 1 in each of 3 stitches (open question 2-B,
+  2026-12-09; a warning, not an error, decision 65). A plain
   number after the name is a count as before, with or without a place: `sc 5` = `5 sc`,
   `sc 6 in ring` = `6 sc in ring`.
 * `N st in each st around` means N stitches into every remaining target of that unit.
@@ -501,7 +503,9 @@ Spaces are first-class graph entities (`graph.spaces`).
     leg), tr5tog in same sp`), the node is tagged `cluster` (3.1, 3.6), so a count such as `(12 cl)`
     counts it with the round's other clusters (`6-tr cl`); with its legs in different places it is a
     decrease, as before (open question 9-C, 2026-12-09; before, a beginning cluster written with
-    `XNtog` was never tagged, and `(12 cl)` counted 11). The next item must be a stitch with legs (`XNtog`, a cluster, a popcorn/bobble/puff, `(…) tog`); a
+    `XNtog` was never tagged, and `(12 cl)` counted 11). A count may name it either way: as a `cl`
+    (`(12 cl)`), or as the stitch it was written as, the way it was counted before (`(1 tr, 11 cl)`,
+    `(1 dec, 11 cl)`), so no count that passed before fails. The next item must be a stitch with legs (`XNtog`, a cluster, a popcorn/bobble/puff, `(…) tog`); a
     plain stitch, a chain or the end of the round right after it is `E_SYNTAX` (the chain "is the
     first leg of the decrease or cluster made right after it"). (NOTATION_FEEDBACK item 7 and N8.)
   * `ch 3 (counts as dc, sp)` — also `(counts as dc, ch-3 sp)`, `(counts as dc and sp)`,
@@ -714,11 +718,13 @@ stitch targets in 3.3). Other units:
 * **The parts add up.** When every part of a count names a stitch type (`sc`, `dc`, `sc2tog`, `fpdc`,
   `cl`, `puff`, `pc`, `roll sts`; parts that count spaces, picots or knots may stand beside them, but
   no bare number, no `sts`, no `ch` / `sl st` and no group kind), those parts together are the
-  round's stitches: their sum must equal the round's stitch count, else `E_COUNT_MISMATCH` ("the
-  count names 6 stitches but the round makes 12: every stitch of the round must be in the count").
-  `Rnd 1: mr, 6 sc in ring, 6 dc in ring, join. (6 sc)` fails; `(6 sc, 6 dc)` and `(12)` pass. This
-  is reported only when each part matches on its own (a part that does not match is already an
-  error) (open question 6-B, 2026-12-09; before, a typed part checked only its own type).
+  round's stitches: their sum should equal the round's stitch count, else warning
+  `W_COUNT_INCOMPLETE` ("the count names 6 stitches but the round makes 12 — every stitch of the
+  round should be in the count: name the other stitches too, or give the total, `(12)`").
+  `Rnd 1: mr, 6 sc in ring, 6 dc in ring, join. (6 sc)` is warned; `(6 sc, 6 dc)` and `(12)` pass.
+  This is reported only when each part matches on its own (a part that does not match is already an
+  error) and the count has no bare total (open question 6-B, 2026-12-09; a warning, not an error,
+  since such counts compiled before, decision 65).
 * **A count that names stitches the round never makes** (`(2 sc, 2 dc)` after a round of sc): the
   `E_COUNT_MISMATCH` message adds that a bracket at the end of a round is a count, and how to write a
   group instead, `(2 sc, 2 dc) in next st` (section 2; open question 3-A).
@@ -1385,7 +1391,7 @@ Rnd 5, line 11 col 18: "next ch-3 sp" — the next space is a ch-5 sp (no ch-3 s
 Codes: `E_SYNTAX`, `E_UNKNOWN_STITCH`, `E_UNCLOSED_REPEAT`, `E_UNCLOSED_GROUP`, `E_ROUND_NUMBER`,
 `E_NO_TARGET`, `E_NO_SPACE`, `E_SPACE_LENGTH`, `E_NO_RING`, `E_NO_CHAIN`, `E_REPEAT_UNEVEN`,
 `E_COUNT_MISMATCH`, `E_AFTER_FASTEN_OFF`, `E_UNKNOWN_COLOR` (3.10), `W_UNWORKED`, `W_UNKNOWN_HEADER`,
-`W_GROUP_NO_PLACE` (3.6),
+`W_GROUP_NO_PLACE` (3.6), `W_COUNT_PLACE`, `W_SUFFIX_COUNT` (3.2), `W_COUNT_INCOMPLETE` (3.8),
 `E_JOIN_MISMATCH`, `E_UNKNOWN_PIECE`, `E_UNKNOWN_SIDE`, `E_SIDE_JOINED_TWICE`, `E_JOIN_ORDER`,
 `W_PIECE_UNJOINED`, `W_JOIN_LOOP`, `E_NO_ASSEMBLY` (3.12, spec/project.md),
 `W_SHAPE` (3.11), `I_COUNT_UNVERIFIED`,

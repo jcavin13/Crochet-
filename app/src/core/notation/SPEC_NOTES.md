@@ -482,20 +482,24 @@ throughout)` / `(… throughout)`; `puff st`, `slip st`, `N-dc bobble`, `magic l
     to identical graph+diagnostic hashes with origin/main's compiler and this one. Pinned by
     spec/fixtures/extra/n9/tatring_round_travel.cro and two tests in n9.test.ts.
 87. **Owner's answers to the notation open questions** (docs/notation_open_questions.md, 2026-12-09;
-    tests in `answers.test.ts`). Parser: `M st in next N <unit>` with M, N > 1 is `E_SYNTAX` (1-C;
-    the message names `M st in each of next N <unit>`, which already parsed, row ends included); an `xN` count followed by a place, `sc x3 in next st`, is `E_SYNTAX`
-    (2-B; `sc 6 in ring` stays 6 sc in the ring); a `colors:` key `RS` / `WS` is `W_UNKNOWN_HEADER` (13-A). Compiler: the empty
+    tests in `answers.test.ts`). Parser: `M st in next N <unit>` with M, N > 1 compiles as before
+    (M in each) with warning `W_COUNT_PLACE` (1-C; the message names `M st in each of next N <unit>`,
+    which parses, row ends included); an `xN` count followed by a place, `sc x3 in next st`, compiles
+    as before (3 in one place) with warning `W_SUFFIX_COUNT` (2-B; `sc 6 in ring` stays 6 sc in the
+    ring, unwarned) — warnings, not errors, under decision 65; a `colors:` key `RS` / `WS` is `W_UNKNOWN_HEADER` (13-A). Compiler: the empty
     round and the count mismatch say how to write a group when the count names stitches (3-A);
     `W_GROUP_NO_PLACE` for a placeless group of counted stitches in mid-round (4-B, once per group);
     `notePass` records one typed `next <stname>` that passed 5 or more stitch entries, on the
     round's own `typedPasses` map (not swapped by `withCursor`, so passes on an earlier round's
-    cursor are kept), reported first in `checkUnworked` (5); typed-only counts must sum to the
-    stitch count, reported only when every part matched (6-B); a plain name beside a group kind
+    cursor are kept), reported first in `checkUnworked` (5); typed-only counts should sum to the
+    stitch count, warning `W_COUNT_INCOMPLETE`, reported only when every part matched (6-B); a plain name beside a group kind
     passes with or without the group members (8); `XNtog` after `(counts as leg)` is tagged
-    `cluster` when every anchor, the base included, is one place (9-C); `ChainCursor.foundation`
+    `cluster` when every anchor, the base included, is one place (9-C; its node id goes in `begunClusters`, and a count passes whether it names it as
+    a `cl` or as the stitch it was written as, so no count that passed before fails); `ChainCursor.foundation`
     marks a walk along a foundation chain and what is left of it is `W_UNWORKED` (10a); the closing
     arc spans at most its chain count + 2 (10b); the earlier-round exemption needs an earlier
     cursor (or other-side cursor) with at most 2 stitch/space entries left (10c); `defaultUnit`
-    takes the next chain while this round's from-hook chain cursor has chains left (11-B).
+    takes the next chain while this round's from-hook chain cursor has chains left, and `takeDefault`
+    goes back to the round below once that chain runs out mid-item (11-B).
     Validator: the short-row exemption only for row t + 3 (10d). Corpus check:
     docs/notation_open_questions_cost.md and its "Implemented" section.

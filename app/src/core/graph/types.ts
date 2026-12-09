@@ -353,6 +353,12 @@ export type DiagnosticCode =
   | 'W_UNKNOWN_HEADER'
   /** `(6 dc)` in the middle of a round: a group of counted stitches with no place (notation.md 3.6). */
   | 'W_GROUP_NO_PLACE'
+  /** `2 sc in next 2 sts`: a count with a counted place, read as that many in each (notation.md 3.2). */
+  | 'W_COUNT_PLACE'
+  /** `sc x3 in next st`: an `xN` count followed by a place, read as N in that place (notation.md 3.2). */
+  | 'W_SUFFIX_COUNT'
+  /** `(6 sc)` for a round of 6 sc and 6 dc: typed count parts that do not add up to the round (notation.md 3.8). */
+  | 'W_COUNT_INCOMPLETE'
   /** A colour key the `colors:` header does not list (notation.md 3.10). */
   | 'E_UNKNOWN_COLOR'
   /** `shape:` / `shape-from:` that do not fit the piece (notation.md 3.11). */

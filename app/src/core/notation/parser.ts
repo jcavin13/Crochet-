@@ -394,6 +394,9 @@ class RoundParser {
   private err(code: DiagnosticCode, message: string, span: Span): void {
     this.diags.push({ severity: 'error', code, message, ...span });
   }
+  private warn(code: DiagnosticCode, message: string, span: Span): void {
+    this.diags.push({ severity: 'warning', code, message, ...span });
+  }
   private tokSpan(t: Token | undefined): Span {
     return t ? this.spanOf(t, t) : this.endSpan();
   }
@@ -1447,21 +1450,21 @@ class RoundParser {
       }
     }
     if (target && count !== undefined) {
-      // "sc x3" and then a place, "sc x3 in next st" (open question 2-B): the count goes first,
-      // "3 sc in next st"; "sc in next st x3" repeats the stitch. ("sc 6 in ring" stays 6 sc in the
-      // ring: printer.test's canonical text has it.)
+      // Both forms below are accepted and compile as they always did (decision 65: a text compiles
+      // to the same stitches forever); they are ambiguous, so they are warned with what to write.
+      // "sc x3 in next st" (open question 2-B): read as 3 sc in that one place; the count goes
+      // first, "3 sc in next st"; "sc in next st x3" repeats the stitch. ("sc 6 in ring" is a plain
+      // count: not warned.)
       if (suffix !== undefined) {
         const place = this.tokText(tStart, this.i);
-        this.err('E_SYNTAX', `"${this.tokText(start, this.i)}": a count after the stitch name cannot be followed by a place — write "${count} ${nm!.name} ${place}" for ${count} stitches in that one place, or "${nm!.name} ${place} x${count}" for 1 stitch in each of ${count} places.`, this.spanFrom(start));
-        throw new ParseError();
+        this.warn('W_SUFFIX_COUNT', `"${this.tokText(start, this.i)}" is ambiguous: it is read as ${count} stitches in that one place — write "${count} ${nm!.name} ${place}" to say so, or "${nm!.name} ${place} x${count}" for 1 stitch in each of ${count} places.`, this.spanFrom(start));
       }
-      // a count and a counted place, "2 sc in next 8 sts" (open question 1-C): 2 in each, or 2 across?
+      // "2 sc in next 8 sts" (open question 1-C): 2 in each, or 2 across? Read as 2 in each.
       const p = target.place;
       if (count > 1 && p.kind === 'next' && (p.n ?? 1) > 1) {
         const rest = this.tokText(tStart, this.i);
         const each = /\bnext\b/i.test(rest) ? rest.replace(/\bnext\b/i, 'each of next') : rest.replace(/(\d)/, 'each of next $1');
-        this.err('E_SYNTAX', `"${this.tokText(start, this.i)}" does not say how many go in each place — write "${count} ${nm!.name} ${each}" for ${count} in each (${count * p.n!} in all), or "${nm!.name} ${rest}" for 1 in each.`, this.spanFrom(start));
-        throw new ParseError();
+        this.warn('W_COUNT_PLACE', `"${this.tokText(start, this.i)}" is ambiguous: it is read as ${count} in each place (${count * p.n!} in all) — write "${count} ${nm!.name} ${each}" to say so, or "${nm!.name} ${rest}" for 1 in each.`, this.spanFrom(start));
       }
     }
     // "sl st in first ch to form ring" / "sl st to form ring" are ring joins (notation.md section 2)

@@ -30,11 +30,14 @@ const msgs = (ds: Diagnostic[]) => ds.map((d) => `${d.code}: ${d.message}`).join
 const RND1 = 'Rnd 1: mr, 6 sc in ring, join. (6)\n';
 
 describe('1-C: a count with a counted place', () => {
-  it('"2 sc in next 2 sts" is E_SYNTAX, and the message names both ways to write it', () => {
-    const e = errs(`${HEAD}${RND1}Rnd 2: ch 1, 2 sc in next 2 sts, sc in next 4 sts, join. (8)\n`);
-    expect(e.map((d) => d.code)).toEqual(['E_SYNTAX']);
-    expect(e[0].message).toContain('"2 sc in each of next 2 sts"');
-    expect(e[0].message).toContain('"sc in next 2 sts"');
+  it('"2 sc in next 2 sts" compiles as before (2 in each place) with W_COUNT_PLACE naming both ways to write it', () => {
+    const r = compilePattern(`${HEAD}${RND1}Rnd 2: ch 1, 2 sc in next 2 sts, sc in next 4 sts, join. (8)\n`);
+    const ds = r.diagnostics.filter((d) => d.severity !== 'info');
+    expect(ds.map((d) => `${d.severity} ${d.code}`)).toEqual(['warning W_COUNT_PLACE']);
+    expect(ds[0].message).toContain('"2 sc in each of next 2 sts"');
+    expect(ds[0].message).toContain('"sc in next 2 sts"');
+    const each = clean(`${HEAD}${RND1}Rnd 2: ch 1, 2 sc in next st, 2 sc in next st, sc in next 4 sts, join. (8)\n`);
+    expect(roundNodes(r.pattern!.graph, 1).map(into)).toEqual(roundNodes(each, 1).map(into));
   });
 
   it('the rewrite the message suggests compiles: 2 in each of the 2 stitches', () => {
@@ -56,24 +59,33 @@ describe('1-C: a count with a counted place', () => {
     expect(noSrc(compilePattern(printed).pattern!.graph)).toEqual(noSrc(g));
   });
 
-  it('the edging designer writes the cornered frame\'s heading with "each of", to the same graph as the fixture', () => {
+  it('the edging designer\'s cornered frame keeps its text (pinned until the v7 generator) and its graph, and carries W_COUNT_PLACE', () => {
     const t = generateEdging(edgingPresetById('crosswise-frame')!.spec, paramSetById('worsted-4_5.0mm')!).text;
-    expect(t).not.toMatch(/\d+ sc in next \d+ row ends/);
-    expect(t).toMatch(/2 sc in each of next 8 row ends/);
+    expect(t).toMatch(/2 sc in next 8 row ends/);
     const fx = resolve(__dirname, '../../../../spec/fixtures/extra/blocking/edging_crosswise_frame');
     expect(readFileSync(`${fx}.cro`, 'utf8')).toBe(t);
-    // the committed graph (unchanged nodes, spaces and rounds; see docs/notation_open_questions_cost.md)
+    const r = compilePattern(t);
+    expect(r.diagnostics.filter((d) => d.severity === 'error')).toEqual([]);
+    expect(r.diagnostics.filter((d) => d.code === 'W_COUNT_PLACE').length).toBeGreaterThan(0);
+    // the committed graph: unchanged nodes, spaces and rounds
     const ref = JSON.parse(readFileSync(`${fx}.graph.json`, 'utf8'));
-    expect(noSrc(clean(t))).toEqual(noSrc(ref.graph));
+    expect(noSrc(r.pattern!.graph)).toEqual(noSrc(ref.graph));
+    // the form the warning suggests gives the same graph
+    const rewritten = t.replace(/(\d+) sc in next (\d+) row ends/g, '$1 sc in each of next $2 row ends');
+    expect(rewritten).not.toBe(t);
+    expect(noSrc(clean(rewritten))).toEqual(noSrc(ref.graph));
   });
 });
 
-describe('2-B: a count after the stitch name takes no place', () => {
+describe('2-B: a count after the stitch name, with a place', () => {
   for (const line of ['sc x3 in next st', 'sc ×3 in next st']) {
-    it(`"${line}" is E_SYNTAX and says to write "3 sc in next st"`, () => {
-      const e = errs(`${HEAD}${RND1}Rnd 2: ch 1, ${line}, sc in next 5 sts, join. (8)\n`);
-      expect(e.map((d) => d.code)).toEqual(['E_SYNTAX']);
-      expect(e[0].message).toContain('"3 sc in next st"');
+    it(`"${line}" compiles as before (3 in one stitch) with W_SUFFIX_COUNT saying to write "3 sc in next st"`, () => {
+      const r = compilePattern(`${HEAD}${RND1}Rnd 2: ch 1, ${line}, sc in next 5 sts, join. (8)\n`);
+      const ds = r.diagnostics.filter((d) => d.severity !== 'info');
+      expect(ds.map((d) => `${d.severity} ${d.code}`)).toEqual(['warning W_SUFFIX_COUNT']);
+      expect(ds[0].message).toContain('"3 sc in next st"');
+      const plain = clean(`${HEAD}${RND1}Rnd 2: ch 1, 3 sc in next st, sc in next 5 sts, join. (8)\n`);
+      expect(roundNodes(r.pattern!.graph, 1).map(into)).toEqual(roundNodes(plain, 1).map(into));
     });
   }
   it('the repeat "sc in next st x3", the counts "sc x3" / "sc 3" with no place, and "sc 3 in next st" still compile', () => {
@@ -132,10 +144,12 @@ describe('5 (variant): one typed "next" passing 5 or more stitches', () => {
 });
 
 describe('6-B: typed parts add up to the round\'s stitches', () => {
-  it('"(6 sc)" for 6 sc and 6 dc is E_COUNT_MISMATCH', () => {
-    const e = errs(`${HEAD}Rnd 1: mr, 6 sc in ring, 6 dc in ring, join. (6 sc)\n`);
-    expect(e.map((d) => d.code)).toEqual(['E_COUNT_MISMATCH']);
-    expect(e[0].message).toContain('names 6 stitches but the round makes 12');
+  it('"(6 sc)" for 6 sc and 6 dc compiles with W_COUNT_INCOMPLETE (not an error: decision 65)', () => {
+    const r = compilePattern(`${HEAD}Rnd 1: mr, 6 sc in ring, 6 dc in ring, join. (6 sc)\n`);
+    const ds = r.diagnostics.filter((d) => d.severity !== 'info');
+    expect(ds.map((d) => `${d.severity} ${d.code}`)).toEqual(['warning W_COUNT_INCOMPLETE']);
+    expect(ds[0].message).toContain('names 6 stitches but the round makes 12');
+    expect(ds[0].message).toContain('"(12)"');
   });
   it('all the parts, a bare total, or spaces beside them pass', () => {
     for (const c of ['(6 sc, 6 dc)', '(12)', '(12 sts)']) clean(`${HEAD}Rnd 1: mr, 6 sc in ring, 6 dc in ring, join. ${c}\n`);
@@ -163,6 +177,12 @@ describe('9-C: a beginning cluster written as a decrease', () => {
     expect(first.tag).toBe('cluster');
     expect(first.into).toHaveLength(6);
     expect(validateGraph(g).filter((v) => v.code === 'G_CLUSTER')).toEqual([]);
+  });
+  it('the count may also name it as the stitch it was written as: "(1 tr, 11 cl, ...)" or "(1 dec, 11 cl, ...)" still pass (guard: both passed before)', () => {
+    const body = 'Rnd 2: sl st in next st, ch 4 (counts as leg), tr5tog in same st, ch 3, *6-tr cl in next st, ch 3* x11, join.';
+    for (const c of ['(1 tr, 11 cl, 12 ch-3 sps)', '(1 dec, 11 cl, 12 ch-3 sps)']) {
+      expect(errs(`${HEAD}${R1}${body} ${c}\n`).map((d) => d.message)).toEqual([]);
+    }
   });
   it('with its legs in different places it stays a decrease (a stitch, not a cl)', () => {
     const g = clean(`${HEAD}${R1}Rnd 2: ch 3 (counts as leg), dc2tog, ch 2, *dc3tog, ch 2* x3, join. (4 sts, 4 ch-2 sps)\n`);
@@ -209,6 +229,18 @@ describe('11-B: a stitch with no place goes on along this round\'s chain from th
     const chains = r.filter((n) => n.type === 'ch' && !n.role).map((n) => n.id);
     const along = r.filter((n) => n.type === 'sc').slice(1, 5);
     expect(along.map((n) => into(n)[0])).toEqual([chains[3], chains[2], chains[1], chains[0]]);
+  });
+});
+
+describe('11-B: when this round\'s chain runs out, the stitches go on into the round below', () => {
+  it('"ch 3, sc in 2nd ch from hook, 3 sc": 1 more into the chain, then 2 into the next stitches', () => {
+    const g = clean(`${HEAD}${RND1}Rnd 2: ch 1, sc in next st, ch 3, sc in 2nd ch from hook, 3 sc, sc in next 3 sts, join. (8)\n`);
+    const r = roundNodes(g, 1);
+    const prev = new Set(roundNodes(g, 0).map((n) => n.id));
+    const sc = r.filter((n) => n.type === 'sc');
+    const chains = r.filter((n) => n.type === 'ch' && !n.role).map((n) => n.id);
+    expect(into(sc[2])[0]).toBe(chains[0]);
+    expect(sc.slice(3, 5).every((n) => prev.has(into(n)[0] as number))).toBe(true);
   });
 });
 

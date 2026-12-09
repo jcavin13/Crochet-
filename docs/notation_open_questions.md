@@ -22,7 +22,10 @@
 Implemented 2026-12-09, with the four narrower variants of docs/notation_open_questions_cost.md
 (5: only one typed `next` passing 5 or more stitches; 8: a stitch name beside a group kind passes
 either way of counting; 10b: a closing arc spans at most its chain count + 2; 10c: earlier-round work
-keeps the exemption only when the round goes all the way round that round). The rules are in
+keeps the exemption only when the round goes all the way round that round). Under decision 65
+(text compiles to the same stitches forever) no answer makes text that compiled before an error:
+1-C and 2-B are warnings (`W_COUNT_PLACE`, `W_SUFFIX_COUNT`) that keep the old reading, 6-B is a
+warning (`W_COUNT_INCOMPLETE`), and 9-C counts either way (decision 69). The rules are in
 spec/notation.md (2, 3.2, 3.3, 3.4, 3.6, 3.8, 3.10, 3.13, 3.15, 4, 4a), the tests in
 app/src/core/notation/answers.test.ts, and the corpus check of the implementation at the end of the
 cost document.
