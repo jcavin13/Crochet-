@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MANDALA_PRESETS } from '@/core/generate/mandala';
 import { initialState, migrateState, migrateSnow, initialSnow, resolveUnlocked } from '../state';
-import { initialMandala, migrateMandala, layersSpec, toMandalaLayers } from './state';
+import { initialMandala, migrateMandala, layersSpec, toMandalaLayers, variationHolds, variationSeeds } from './state';
 
 describe('mandala state', () => {
   it('migrates safely', () => {
@@ -33,5 +33,20 @@ describe('mandala state', () => {
     const spec = layersSpec({ ...initialMandala, rounds: layers.map((l) => ({ ...l, locked: true })) });
     expect(spec.rounds[2]).not.toHaveProperty('locked');
     expect(spec.rounds[2].color).toBe('C');
+  });
+});
+
+describe('variations row', () => {
+  it('stays the same row when one of its six variations is picked', () => {
+    const base = 271058;
+    const row = variationSeeds(base);
+    expect(row).toEqual([271059, 271060, 271061, 271062, 271063, 271064]);
+    for (const seed of row) expect(variationHolds(base, seed)).toBe(true);
+    expect(variationHolds(base, base)).toBe(true);
+  });
+  it('starts a new row for a seed from anywhere else', () => {
+    expect(variationHolds(271058, 271065)).toBe(false);
+    expect(variationHolds(271058, 271057)).toBe(false);
+    expect(variationHolds(271058, 5)).toBe(false);
   });
 });

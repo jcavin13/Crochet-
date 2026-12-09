@@ -164,3 +164,13 @@ export function toMandalaLayers(spec: MandalaSpec): MandalaLayer[] {
 }
 
 export { DEFAULT_MANDALA_PALETTE };
+
+/** The six variation seeds shown under a base seed. */
+export function variationSeeds(base: number): number[] {
+  return Array.from({ length: 6 }, (_, i) => base + i + 1);
+}
+
+/** True while `seed` is the base itself or one of its six variations, so the row need not change. */
+export function variationHolds(base: number, seed: number): boolean {
+  return seed === base || variationSeeds(base).includes(seed);
+}

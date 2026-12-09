@@ -27,7 +27,7 @@ import { RedoIcon, UndoIcon } from '../icons';
 import { useDesignYarn } from '../yarn';
 import { resolveUnlocked } from '../state';
 import {
-  MANDALA_ORDERS, MANDALA_USUAL, V3_ZONE_ORDERS, ZONE_ORDERS, computeMandala, initialMandala, surpriseConstraints, layersSpec, mandalaParams, surpriseSpec, toMandalaLayers, type MandalaLayer, type MandalaState,
+  MANDALA_ORDERS, MANDALA_USUAL, V3_ZONE_ORDERS, ZONE_ORDERS, computeMandala, initialMandala, surpriseConstraints, layersSpec, mandalaParams, surpriseSpec, toMandalaLayers, variationHolds, variationSeeds, type MandalaLayer, type MandalaState,
 } from './state';
 import { MANDALA_RECIPES } from '@/core/generate/mandala/recipes';
 import { OFFERED_MANDALA_RECIPES } from '@/core/generate/mandala/recipes4';
@@ -446,7 +446,11 @@ function SurpriseCard({ state, patch, result, params, toGuided }: {
   state: MandalaState; patch: (p: Partial<MandalaState>) => void; result: ReturnType<typeof computeMandala>['result'];
   params: ReturnType<typeof mandalaParams>; toGuided: () => void;
 }) {
-  const seeds = Array.from({ length: 6 }, (_, i) => state.seed + i + 1);
+  // The six variations hang off a base seed that stays put while one of them is picked, so tapping a
+  // variation does not swap the whole row for six new ones. A seed from anywhere else starts a new row.
+  const [base, setBase] = useState(state.seed);
+  if (!variationHolds(base, state.seed)) setBase(state.seed);
+  const seeds = variationSeeds(variationHolds(base, state.seed) ? base : state.seed);
   const v2 = (state.surprise ?? 1) >= 2;
   const v3 = (state.surprise ?? 1) >= 3;
   const v4 = state.surprise === 4;
@@ -476,7 +480,7 @@ function SurpriseCard({ state, patch, result, params, toGuided }: {
           const t = thumbs?.find((x) => x.id === String(seed));
           return (
             <li key={seed}>
-              <button type="button" className="mz-var" onClick={() => patch({ seed })} aria-label={`Use seed ${seed}`}>
+              <button type="button" className={`mz-var${seed === state.seed ? ' mz-var--on' : ''}`} aria-pressed={seed === state.seed} onClick={() => patch({ seed })} aria-label={`Use seed ${seed}`}>
                 {t ? <RingPreview rounds={t.rings} size={96} detail={false} /> : <span className="mz-var__wait" />}
                 <span className="small muted">{t ? `${t.cm.toFixed(0)} cm · ${t.rounds} rnds` : `seed ${seed}`}</span>
               </button>
@@ -484,6 +488,9 @@ function SurpriseCard({ state, patch, result, params, toGuided }: {
           );
         })}
       </ul>
+      {state.seed !== base && variationHolds(base, state.seed) && (
+        <Button variant="ghost" onClick={() => patch({ seed: base })}>Back to seed {base}</Button>
+      )}
       <div className="dz-picked">
         <div className="dz-label">This design (seed {state.seed})</div>
         <ol className="dz-mini mz-mini">
