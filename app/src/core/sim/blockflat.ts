@@ -22,6 +22,8 @@ export const NO_LAYOUT = 'blocking from the reference: the chart layout does not
  * 'not judged' (audit 2026-12-08): no round of the piece could be judged — every round with stitches
  * is worked into a ring, or has nothing to measure its course by. Never read as 'blocks flat'.
  */
+export interface Disagreement { round: number; countClass: 'flat' | 'cup' | 'ruffle'; e: number }
+
 export type FlatVerdict = 'blocks flat' | 'firm pinning' | 'will not block flat' | 'not judged';
 export type FlatReason = '' | 'ruffle' | 'folds' | 'stretch' | 'cup' | 'full' | 'rings';
 
@@ -100,6 +102,13 @@ export interface FlatBlockResult {
   convergedLoose: boolean;
   /** (audit 2026-12-08) rounds not judged, and why; the message names them */
   notJudged: NotJudged[];
+  /**
+   * (2026-12-09) where the blocked verdict and the analytic stitch-count rule (flatness v0.4.4)
+   * disagree — the sim says the piece blocks (flat or with firm pinning) and the count rule classes a
+   * judged round ruffle or cup, or the sim says it will not and the count rule calls every judged
+   * round flat. It changes no verdict; the message says so. e: the count rule's relative excess.
+   */
+  disagrees: Disagreement[];
   ms: number;
   /** per round: [crossing pairs, segments] of its fabric course in the shown state */
   crossings: Map<number, [number, number]>;
@@ -1125,6 +1134,25 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
       if (!anyJudged) { verdict = 'not judged'; reason = ''; needed = 0; needRound = -1; message = `${list} No round of this piece can be judged blocked.`; }
       else message += ` ${list}`;
     } else if (!anyJudged) { verdict = 'not judged'; reason = ''; needed = 0; needRound = -1; message = 'Not judged: no round of this piece can be judged blocked.'; }
+    // (2026-12-09) the sim and the stitch-count rule disagree: flagged, never silent, no verdict changed
+    const disagrees: Disagreement[] = [];
+    if (verdict !== 'not judged') {
+      const judgedR = [...shown.rounds].filter(([r, v]) => !skip.has(r) && isJudged(v) && (opts.uptoRound === undefined || r <= opts.uptoRound)).map(([r]) => r);
+      const fl = analyzeFlatness(g, net.params, { rule: 'v0.4.4', tol: config.flatness?.tol, chainSlackMin: config.flatness?.chain_slack_min, chainNominal: config.flatness?.chain_nominal });
+      const cls = new Map(fl.rounds.map((x) => [x.round, x]));
+      const read = judgedR.map((r) => cls.get(r)).filter((x): x is NonNullable<typeof x> => !!x && x.class !== 'n/a');
+      if (verdict === 'blocks flat' || verdict === 'firm pinning') {
+        for (const x of read) if (x.class === 'ruffle' || x.class === 'cup') disagrees.push({ round: x.round, countClass: x.class, e: x.e });
+        if (disagrees.length) {
+          const say = disagrees.map((d) => `${lab(d.round)} as ${pct(Math.abs(d.e))} % ${d.countClass === 'ruffle' ? 'over flat (ruffles)' : 'short of flat (cups)'}`).join(', ');
+          message += ` The stitch-count rule reads ${say}; the simulation finds room for ${disagrees.length > 1 ? 'them' : 'it'} in the plane. The two disagree — a swatch would settle it.`;
+        }
+      } else if (read.length && read.every((x) => x.class === 'flat')) {
+        const x = read.find((y) => y.round === needRound) ?? read[read.length - 1];
+        disagrees.push({ round: x.round, countClass: 'flat', e: x.e });
+        message += ' The stitch-count rule reads every judged round as flat; the simulation does not find it blocks. The two disagree — a swatch would settle it.';
+      }
+    }
     const positions = new Float64Array(3 * N).fill(NaN);
     for (let p = 0; p < N; p++) if (inc[p]) { positions[3 * p] = shown.Y[2 * p]; positions[3 * p + 1] = shown.Y[2 * p + 1]; positions[3 * p + 2] = 0; }
     const s = b ? b.s : shown.s;
@@ -1138,7 +1166,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
       pins: nodes.map((node, k) => ({ node, x: at(k, s, 0), y: at(k, s, 1) })),
       pinMode: mode, repeats: pins.repeats, symmetric: pins.symmetric, valleys: pins.valleys,
       solves: solves.map((r) => ({ s: r.s, compression: r.compression[0], stretch: r.stretch[0], iters: r.iters, converged: r.converged, loose: r.loose, gnorm: r.gnorm, ms: r.ms, pull: r.pull })),
-      converged: shown.converged, convergedLoose: shown.loose, notJudged, ms: clock() - t0, crossings: cross, embedding: emb,
+      converged: shown.converged, convergedLoose: shown.loose, notJudged, disagrees, ms: clock() - t0, crossings: cross, embedding: emb,
     };
   }
 

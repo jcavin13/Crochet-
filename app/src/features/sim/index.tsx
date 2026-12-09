@@ -193,6 +193,7 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
                       {blk.flat.verdict === 'not judged'
                         ? <em>{VERDICT_WORD['not judged']}</em>
                         : <ShapeBadge shape={blk.flat.verdict === 'blocks flat' ? 'flat' : blk.flat.verdict === 'firm pinning' ? 'cup' : 'ruffle'} qualifier="tendency">{VERDICT_WORD[blk.flat.verdict]}</ShapeBadge>}
+                      {blk.flat.disagrees?.length ? <span className="small muted" data-testid="sim-block-disputed" title="The simulation and the stitch-count rule give different answers for this piece; a swatch would settle it."> — the stitch-count check disagrees</span> : null}
                     </p>
                     <p className="sim-explain">{blk.flat.message}</p>
                     <p className="small muted">

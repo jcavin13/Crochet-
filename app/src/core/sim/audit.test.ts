@@ -272,7 +272,7 @@ describe('audit 1.1 Problem 1: rounds of stitches separated by chains are judged
     expect(r3.judged).toBe(true);
   });
 
-  it('vintage-white-cosy-rosette-8 (+353 % nominal): its chain-separated rounds are measured, it no longer reads "blocks flat, 0 %"', () => {
+  it('vintage-white-cosy-rosette-8 (+353 % nominal): its chain-separated rounds are measured, and the disagreement with the count rule is flagged', () => {
     const p = compilePattern(readFileSync(new URL('../../../../data/corpus/vintage-white-cosy-rosette-8.cro', import.meta.url).pathname, 'utf8')).pattern!;
     const net = buildNetwork(p, paramsFor(p), simConfig);
     const emb = referenceEmbedding(net);
@@ -282,7 +282,22 @@ describe('audit 1.1 Problem 1: rounds of stitches separated by chains are judged
     // Rnd 2 and Rnd 3: no two counting stitches side by side, so no fabric course; their ch-1 bars are measured
     for (const r of [1, 2]) { expect(rs.get(r)!.course).toBeNull(); expect(rs.get(r)!.bars).not.toBeNull(); }
     const b = blockFlat(net);
-    expect(b.verdict, b.message).not.toBe('blocks flat');
+    // (2026-12-09) This test pinned "not blocks flat" earlier in this batch, on a measure whose
+    // single-chain spacer need was the bar's network rest length (inflated by layout) — a bug, fixed:
+    // need = the stitches' widths, and bar contact sets a slack bar's chord. The sim now finds room for
+    // its rounds in the plane; the count rule says Rnd 4 ruffles (+353 %; it classes Rnd 3 flat). The
+    // piece stays visible as disputed.
+    expect(b.verdict, b.message).toBe('blocks flat');
+    expect(b.disagrees.some((d) => d.round === 3 && d.countClass === 'ruffle'), b.message).toBe(true);
+    expect(b.message).toMatch(/Rnd 4 as \d+ % over flat \(ruffles\).*The two disagree/);
+  }, 120_000);
+  it('no disagreement flag where the sim and the count rule agree: a flat disc, a clearly ruffled disc', () => {
+    const flat = block(SOLID3 + 'Rnd 4: *2 sc, 2 sc in next st* x6, join. (24)\nRnd 5: *3 sc, 2 sc in next st* x6, join. (30)\n');
+    expect(flat.verdict, flat.message).toBe('blocks flat');
+    expect(flat.disagrees, flat.message).toEqual([]);
+    const ruffled = block(SOLID3 + 'Rnd 4: *3 sc in next st* x18, join. (54)\nRnd 5: *2 sc in next st* x54, join. (108)\n');
+    expect(ruffled.verdict, ruffled.message).toBe('will not block flat');
+    expect(ruffled.disagrees, ruffled.message).toEqual([]);
   }, 120_000);
 });
 

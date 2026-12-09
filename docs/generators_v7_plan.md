@@ -155,6 +155,11 @@ Ceiling with all three variants switched on: 38 %. The rest needs items 1 and 2.
 
 Unify the predictor for correctness: one flatness model, the fallback (and its 10 % mirror loss) removed. Do not do it expecting speed alone.
 
+## Waiting for v7: oval headers and the corpus layers (2026-12-09)
+
+- **Oval symmetry header.** The symmetry check now reads an oval's foundation chain as a line, so the half turn of an oval can be recognised. The oval generator still declares its `symmetry:` header from the older ring reading (`analyzeSymmetry(…, { foundation: 'ring' })`), so the three oval presets keep their text. With the line reading, `oval-beaded` would gain the header `symmetry: C2` (its analysis goes from C1 with 1 defect to C2 with 0 defects). `oval-mat-sc` and `oval-runner` would stay C1, with no header; their defects fall from 7 to 0 and from 2 to 1. Switching to the line reading is one argument in `oval.ts` and belongs with the v7 seed decision.
+- **Corticelli No. 449's layers.** Two new layers, stacked spokes and widening wedges (`generate/vintage/wedgewheel.ts`), are used by the reconstruction only. No sampler draws them, no layer list offers them, and the corpus coverage does not count them. Offering them in the layer list, or giving them grammar weights, would change what the samplers can draw, so it waits for v7. `core/mine/catalogue.json` was not regenerated: running `npm run mine:corpus` would add the new reconstruction and the plate doily's improved one (see below) to what the vintage sampler reads.
+
 ## Done now, without changing any output (for reference)
 
 These fixes are in `app/src/core/generate`, each with a test that failed first (`audit2.test.ts`). Before and after the fixes, 1,928 generated designs are byte-identical: presets, all recipe lists, doily random v1–v6, mandala random v1–v4, and the 1,200 v6/v4 seed runs. `mainidentity.test.ts` passes untouched.
