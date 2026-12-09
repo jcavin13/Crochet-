@@ -656,7 +656,13 @@ describe('N1: rings and picots made earlier in the same round as targets', () =>
     const into = nodesOf(p, 'Rnd 2').filter((n) => n.into.length && 'space' in n.into[0]).map((n) => (n.into[0] as { space: number }).space);
     expect(into).toEqual([...Array(8).fill(rings[0].id), ...Array(4).fill(rings[1].id), rings[1].id, ...Array(4).fill(rings[0].id), rings[0].id]);
     // sk next ring / next ring of Rnd 2
-    const q = ok(base + 'Rnd 2: ch 1, *sc in next 2 sts, ch 5, join to form ring, 6 sc in ring just made* x6, join. (48)\nRnd 3: ch 1, *sk next ring of Rnd 2, sc in next ring of Rnd 2, ch 4* x3, join. (3 sc, 3 ch-4 sps)');
+    // the 6 sc around the last ring and the join (7 sts) are left under the closing ch-4: an explicit sk
+    // says so (without it, W_UNWORKED: more than a ch-4 arc spans; the graph is the same either way)
+    const r2text = base + 'Rnd 2: ch 1, *sc in next 2 sts, ch 5, join to form ring, 6 sc in ring just made* x6, join. (48)\n';
+    const q = ok(r2text + 'Rnd 3: ch 1, *sk next ring of Rnd 2, sc in next ring of Rnd 2, ch 4* x3, sk next 7 sts, join. (3 sc, 3 ch-4 sps)');
+    const bare = compilePattern(r2text + 'Rnd 3: ch 1, *sk next ring of Rnd 2, sc in next ring of Rnd 2, ch 4* x3, join. (3 sc, 3 ch-4 sps)');
+    expect(bare.diagnostics.filter((d) => d.severity !== 'info').map((d) => d.code)).toEqual(['W_UNWORKED']);
+    expect(stripSrc(bare.pattern!).graph).toEqual(stripSrc(q).graph);
     const r2 = q.graph.spaces.filter((s) => s.round === 1 && s.kind === 'ring').map((s) => s.id);
     expect(nodesOf(q, 'Rnd 3').filter((n) => n.type === 'sc').map((n) => n.into)).toEqual([[{ space: r2[1] }], [{ space: r2[3] }], [{ space: r2[5] }]]);
     // too few rings, picots, chains

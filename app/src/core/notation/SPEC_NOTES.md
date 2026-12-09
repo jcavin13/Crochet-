@@ -19,7 +19,8 @@ spec owner moves them there. Each item says what the implementation does and why
    wide as the widest step between two anchors inside the same round, and always covers up to two
    unworked entries. This is the usual lace finish, e.g. `simple_doily` Rnd 6: "…ch 4, join" leaves
    a dc and a ch-1 sp of Rnd 5 under the last arc. Previously any number of targets was covered, so a
-   round working 2 of 8 loops and joining gave no warning (review `adv/b02`).
+   round working 2 of 8 loops and joining gave no warning (review `adv/b02`). Since 2026-12-09
+   (open question 10b) the arc also spans at most its own chain count + 2 entries.
    **Unworked spaces.** `W_UNWORKED` also counts trailing *space* targets whose chain length is one
    the round worked into. `hexagon-motif-6` Rnd 5 works into ch-3 sps and passes over the ch-1 side
    spaces everywhere (by design), so its trailing ch-1 sp stays silent; a round that works ch-3 sps
@@ -51,10 +52,9 @@ spec owner moves them there. Each item says what the implementation does and why
    foundation chain, counting from the hook end. Otherwise they enter the next chain space of the
    previous round and walk its chains, reversed if the round is turned.
 8. **Counts-as split.** `ch n (counts as S, ch m)` gives n−m turning chains, the last of which
-   counts as S, followed by an m-chain space. 3.4 uses the `tch` height from stitches.json for the
-   first part. The two agree whenever the note is consistent (tiny: `ch 4 (counts as dc, ch 1)` =
-   3+1). When it is not (`ch 4 (counts as dc, ch 2)`), the chains the pattern names win. If n−m < 1
-   the result is `E_SYNTAX`.
+   counts as S, followed by an m-chain space; 3.4 says the same since 2026-12-09 (open question
+   12-A; it used to name the `tch` height from stitches.json for the first part, which agrees only
+   when n − m is that height). If n−m < 1 the result is `E_SYNTAX`.
 9. **`declaredCount`.** It comes from `(N)` / `(N sts)`. A typed list (`(4 dc, 4 ch-1 sps)`)
    sets it only when the stitch parts are a complete total: their sum equals the round's stitch
    count, and there are no shell, v-st or unknown units. Otherwise the field is omitted.
@@ -163,8 +163,8 @@ throughout)` / `(… throughout)`; `puff st`, `slip st`, `N-dc bobble`, `magic l
     against the palette, `E_UNKNOWN_COLOR`); after `join` only an upper-case key (`A`, `MC`), so
     `join`, `join with sl st`, `join to form ring` are unchanged. The lexer keeps an upper-case `A`
     after `to`, `with`, `colour`, `color`, `join` (elsewhere `a` is an article). A label like
-    `Row 2 (RS):` is read as a colour label and is `E_UNKNOWN_COLOR` ("RS") — before 3.10 it was
-    not a label at all.
+    `Row 2 (RS):` marks the right side, never a colour (the lexer drops `RS` / `WS` as label
+    colours); a `colors:` key `RS` / `WS` is `W_UNKNOWN_HEADER` (open question 13-A, 2026-12-09).
 36. **Declared shape (3.11)**: `graph.shape` is set from `shape:`; `shape-from: Rnd N` resolves to
     the index of the round labelled `Rnd N` worked in the round. The W_SHAPE "declaration does not
     fit" warning is added by `compilePattern` (it needs the flatness module's `shapeVerdict`), not
@@ -212,7 +212,7 @@ throughout)` / `(… throughout)`; `puff st`, `slip st`, `N-dc bobble`, `magic l
     `sk next st of Rnd 2, ch 3 (counts as dc), …` keeps the round's symmetry. When the counting
     chain comes first, its base is the first stitch of the round just finished as before, and that
     single list entry (`tchBase`) does not count against a round that otherwise works only into
-    earlier rounds (no `W_UNWORKED`).
+    earlier rounds (no `W_UNWORKED`, when that round goes all the way round an earlier one: 10c).
 43. **`same sp` after chains of a space** resolves to the space the last-used chain belongs to
     (chain spaces and chain rings), when the unit is a space unit and its length (if given) is that
     space's. `same st` / `same ch` and the `… ch of same sp` form are unchanged. No corpus file or
@@ -444,8 +444,9 @@ throughout)` / `(… throughout)`; `puff st`, `slip st`, `N-dc bobble`, `magic l
     after the items `finishShortRow` holds `targets.slice(cursor)` in `Compiler.held[index]`, checks
     `n` (`E_COUNT_MISMATCH`) and emptiness (`E_NO_TARGET`), sets `Round.short`. `compileRound` appends
     `held[index - 2]` to the (reversed) list of a turned row whose previous row is turned too.
-    `checkUnworked` returns early for a short row. Validator: an anchor into row t from a later row
-    is not `G_ANCHOR_ROUND` when `rounds[t + 1].short`.
+    `checkUnworked` returns early for a short row. Validator: an anchor into row t from row t + 3
+    (the row that picks the held stitches up) is not `G_ANCHOR_ROUND` when `rounds[t + 1].short`
+    (any later row until 2026-12-09, open question 10d).
 81. **Row ends of one side** (3.15). A `Row` whose previous round is a row, not reversed, whose items
     use the `rowEnd` unit, gets `sideRowEnds(nodes, rounds, index - 1, pieceStart)`: one `rowEnd`
     entry per row of the block, last row first, on the side where the last row ended (flip parity
@@ -480,3 +481,25 @@ throughout)` / `(… throughout)`; `puff st`, `slip st`, `N-dc bobble`, `magic l
     mandala presets and seeds, 100+100 tatting-ring zone specs, motif presets and seeds) compile
     to identical graph+diagnostic hashes with origin/main's compiler and this one. Pinned by
     spec/fixtures/extra/n9/tatring_round_travel.cro and two tests in n9.test.ts.
+87. **Owner's answers to the notation open questions** (docs/notation_open_questions.md, 2026-12-09;
+    tests in `answers.test.ts`). Parser: `M st in next N <unit>` with M, N > 1 compiles as before
+    (M in each) with warning `W_COUNT_PLACE` (1-C; the message names `M st in each of next N <unit>`,
+    which parses, row ends included); an `xN` count followed by a place, `sc x3 in next st`, compiles
+    as before (3 in one place) with warning `W_SUFFIX_COUNT` (2-B; `sc 6 in ring` stays 6 sc in the
+    ring, unwarned) — warnings, not errors, under decision 65; a `colors:` key `RS` / `WS` is `W_UNKNOWN_HEADER` (13-A). Compiler: the empty
+    round and the count mismatch say how to write a group when the count names stitches (3-A);
+    `W_GROUP_NO_PLACE` for a placeless group of counted stitches in mid-round (4-B, once per group);
+    `notePass` records one typed `next <stname>` that passed 5 or more stitch entries, on the
+    round's own `typedPasses` map (not swapped by `withCursor`, so passes on an earlier round's
+    cursor are kept), reported first in `checkUnworked` (5); typed-only counts should sum to the
+    stitch count, warning `W_COUNT_INCOMPLETE`, reported only when every part matched (6-B); a plain name beside a group kind
+    passes with or without the group members (8); `XNtog` after `(counts as leg)` is tagged
+    `cluster` when every anchor, the base included, is one place (9-C; its node id goes in `begunClusters`, and a count passes whether it names it as
+    a `cl` or as the stitch it was written as, so no count that passed before fails); `ChainCursor.foundation`
+    marks a walk along a foundation chain and what is left of it is `W_UNWORKED` (10a); the closing
+    arc spans at most its chain count + 2 (10b); the earlier-round exemption needs an earlier
+    cursor (or other-side cursor) with at most 2 stitch/space entries left (10c); `defaultUnit`
+    takes the next chain while this round's from-hook chain cursor has chains left, and `takeDefault`
+    goes back to the round below once that chain runs out mid-item (11-B).
+    Validator: the short-row exemption only for row t + 3 (10d). Corpus check:
+    docs/notation_open_questions_cost.md and its "Implemented" section.

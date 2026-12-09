@@ -11,6 +11,7 @@ import {
   BODY_ORDER, BODY_ORDER_V2, CROSS_SHAPES, EDGE_ORDER, EDGE_ORDER_V2, EDGING_PRESETS, LAYERS, RANDOM_LATEST, RANDOM_VERSIONS, columnsOf, cornerPlan,
   generateEdging, randomEdging, shapeItems, solveRepeat, writeRow, type CrosswiseParams, type EdgingSpec, type Entry, type LayerKind,
 } from './index';
+import { withoutHeadingWarning, withoutHeadingWarningText } from './headingWarning';
 
 const THREAD = paramSetById('thread-10_1.5mm')!;
 const graphOf = (p: Pattern) => JSON.stringify(stripSrc(p).graph);
@@ -26,8 +27,8 @@ const opts = { yarnPerRepeat: false };
 /** compiles clean, counts as written, lies flat, same graph in UK terms and printed back in UK */
 function expectClean(spec: EdgingSpec, what: string) {
   const r = generateEdging(spec, THREAD, opts);
-  expect(r.diagnostics, what).toEqual([]);
-  expect(r.warnings, what).toEqual([]);
+  expect(withoutHeadingWarning(r.diagnostics), what).toEqual([]);
+  expect(withoutHeadingWarningText(r.warnings), what).toEqual([]);
   r.rows.forEach((row, i) => {
     expect(r.pattern!.graph.rounds[i].stitchCount, `${what} ${row.label}`).toBe(row.stitches);
     expect(row.class, `${what} ${row.label} ${row.e}`).toBe('flat');
@@ -156,7 +157,7 @@ describe('crosswise shapes, the insertion and corners', () => {
     for (let size = 3; size <= 12; size++) {
       const plan = cornerPlan(size, THREAD);
       const r = generateEdging(cross({ band: 'solid', size, fan: 7, loop: 5 }, { mode: 'frame', widthCm: 8, heightCm: 6 }), THREAD, opts);
-      expect(r.diagnostics, `${size}`).toEqual([]);
+      expect(withoutHeadingWarning(r.diagnostics), `${size}`).toEqual([]);
       const corner = r.rows.find((x) => /corner/.test(x.summary))!;
       expect(corner.e, `${size}`).toBeCloseTo(plan.angle / (Math.PI / 2) - 1, 5);
       expect(corner.class, `${size}`).toBe('flat');

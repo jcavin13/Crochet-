@@ -155,6 +155,10 @@ Ceiling with all three variants switched on: 38 %. The rest needs items 1 and 2.
 
 Unify the predictor for correctness: one flatness model, the fallback (and its 10 % mirror loss) removed. Do not do it expecting speed alone.
 
+## Notation wording to change with v7
+
+- **Crosswise frame heading: `each of next N row ends`.** The edging generator (`app/src/core/edging/crosswise.ts`, the `fin` line of a cornered frame) writes `2 sc in next 8 row ends`. Since open question 1-C (decision 69) that form is warned `W_COUNT_PLACE` as ambiguous; it still compiles as 2 in each row end. The v7 generator should write `2 sc in each of next 8 row ends` when more than one sc goes in each row end (same graph; checked in `notation/answers.test.ts`). The text stays as it is until then, because generator output is pinned (`74baa8d6` in `edging.test.ts` and `round5.test.ts`); docs/issues.md N21.
+
 ## Waiting for v7: oval headers and the corpus layers (2026-12-09)
 
 - **Oval symmetry header.** The symmetry check now reads an oval's foundation chain as a line, so the half turn of an oval can be recognised. The oval generator still declares its `symmetry:` header from the older ring reading (`analyzeSymmetry(…, { foundation: 'ring' })`), so the three oval presets keep their text. With the line reading, `oval-beaded` would gain the header `symmetry: C2` (its analysis goes from C1 with 1 defect to C2 with 0 defects). `oval-mat-sc` and `oval-runner` would stay C1, with no header; their defects fall from 7 to 0 and from 2 to 1. Switching to the line reading is one argument in `oval.ts` and belongs with the v7 seed decision.

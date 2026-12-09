@@ -105,9 +105,9 @@ reptail     = INT , "more" , "times"        (* total = INT + 1 *)
             | INT , "times"                 (* total = INT (not INT more): see 3.7 *)
             | extent ;
 
-stitch      = [ INT ] , stname , [ loopmod ] , [ target | leglist ]   (* 2 dc in next st; leglist: 3.6 *)
-            | stname , INT                                        (* sc 5  ==  5 sc *)
-            | stname , ( "x" | "×" ) , INT                        (* inc x6 == 6 inc *)
+stitch      = [ INT ] , stname , [ loopmod ] , [ target | leglist ]   (* 2 dc in next st; leglist: 3.6; INT > 1 with "next N" (N > 1) is W_COUNT_PLACE, 3.2 *)
+            | stname , INT , [ target ]                           (* sc 5  ==  5 sc; sc 6 in ring == 6 sc in ring *)
+            | stname , ( "x" | "×" ) , INT                        (* inc x6 == 6 inc; "sc x3 in next st" is W_SUFFIX_COUNT, 3.2 *)
             | [ INT ] , knot , [ "(" , NUMBER , "mm" , ")" ]          (* 3.15: no target *)
             | [ INT ] , roll , [ target ] ;                       (* 3.15 *)
 knot        = ( "knot" , [ "st" | "sts" | "stitch" | "stitches" ] | "knots" | "solomon's knot" ) ;
@@ -136,7 +136,7 @@ place       = "ring" , [ "just made" ]                                          
             | "first" , unit
             | "top of" , ( "tch" | "turning ch" | "beg ch" [ "-" INT ] | "ch" "-" INT )
             | [ "next" ] , [ INT ] , unit
-            | "each" , [ "of" ] , [ "next" , INT ] , unit , [ extent ]
+            | "each" , [ "of" ] , [ "next" , INT ] , unit , [ extent ]      (* 2 sc in each of next 8 row ends: 3.2 *)
             | ORDINAL , "ch from hook" , [ skipnote ] ;
 skipnote    = "(" , ( "skipped" | "sk" ) , "ch" , ( "count" , "as" , stname , [ "," , ( "sp" | "ch" , INT ) ]
                                          | ( "form" | "as" ) , [ "a" ] , [ "ch-" , INT ] , ( "sp" | "loop" ) ) , ")" ;   (* 3.4, 3.14 *)
@@ -163,7 +163,14 @@ article but a word: a colour key (`change to a.`) or a piece (`along side 1 of A
 A parenthesised item at the very end of a round that matches `count` is a count annotation, never a group.
 "The very end" ignores a trailing `fasten off`: `Rnd 9: inc x6. (12) Fasten off.` is a count followed by
 fasten off. A bare count such as `(6)` anywhere else in a round is `E_SYNTAX` ("a count annotation
-… must come last in the round"), not an empty group.
+… must come last in the round"), not an empty group. This holds when the bracket names stitches the
+round never makes or is all the round has (`Rnd 2: ch 1, sc in next 2 sts, (2 sc, 2 dc).`,
+`Rnd 2: (2 sc).`): the round reports `E_COUNT_MISMATCH` or "the round has no instructions", and the
+message says that a bracket at the end of a round is a count and how to write a group instead,
+`(2 sc, 2 dc) in next st` (open question 3-A, 2026-12-09). A group in the middle of a round made only
+of counted stitches with no place, such as `(6 dc)`, is a group (its stitches go 1 in each of the next
+stitches, as without the brackets) and is warned `W_GROUP_NO_PLACE`: it reads like a count that
+strayed from the end of the round, or a group that lost its place (open question 4-B; 3.6).
 
 A line that says only `Fasten off.` (or `Finish off.`, `FO.`, optionally "… and weave in ends") ends
 the last round, wherever it stands after the first round — on its own line, after the count, or
@@ -203,10 +210,31 @@ compound names (`tr3tog`→`dc3tog`, `fptr`→`fpdc`, `3-tr cl`→`3-dc cl`). Th
 ### 3.2 Counts and targets
 
 * `N st` with **no target** means one stitch in each of the next N stitches: `5 sc` = `sc 5` =
-  `sc in next 5 sts`.
+  `sc in next 5 sts`. Along a chain worked from the hook it means the next N chains: after
+  `sc in 2nd ch from hook`, `3 sc` goes on along the chain when no stitch is left to work into (a
+  first row), and also, in a round worked onto another, while a chain of **this** round worked from
+  the hook has chains left (`Rnd 2: …, ch 5, sc in 2nd ch from hook, 3 sc, sc in next st, …`: the
+  3 sc go along the chain, as worked). Before 2026-12-09 (open question 11-B) the second case went
+  back onto the round below. Once the chain is used up, a stitch with no target takes the next
+  stitch of the round below as usual. A chain of the round before (a foundation chain) or the chains
+  of a space are not "this round's chain": there, as before, only `next ch` / `each ch` walk them
+  while stitches are left.
 * `N st in <single place>` means N stitches into that one place: `2 sc in next st`, `15 dc in ring`,
   `3 dc in same sp`.
 * `st in next N sts` / `st in each of next N sts` means N stitches, one per target.
+* `M st in each of next N <unit>` means M stitches into each of the next N targets, M × N in all
+  (`2 sc in each of next 8 row ends`, `2 dc in each of next 4 ch-1 sps`). Written without `each of`,
+  a count above 1 with a counted place above 1, `M st in next N <unit>` (`2 sc in next 2 sts`),
+  still compiles as M in each (M × N in all), exactly as before, but is warned `W_COUNT_PLACE`: it
+  could mean M in each or M across the N, so the message names both ways to write it,
+  `2 sc in each of next 2 sts` and `sc in next 2 sts` (open question 1-C, 2026-12-09; a warning, not
+  an error, so text that compiled before compiles to the same stitches, decision 65).
+* `sc x5` (`×`) is `5 sc` (1 in each of the next 5 stitches). With a place, `sc x3 in next st` still
+  compiles as 3 in one stitch, as before, but is warned `W_SUFFIX_COUNT` ("write `3 sc in next st`"),
+  since `sc in next st x3` repeats the stitch, 1 in each of 3 stitches (open question 2-B,
+  2026-12-09; a warning, not an error, decision 65). A plain
+  number after the name is a count as before, with or without a place: `sc 5` = `5 sc`,
+  `sc 6 in ring` = `6 sc in ring`.
 * `N st in each st around` means N stitches into every remaining target of that unit.
 * `ch N` never has a target. `sk N` consumes N stitch targets without working them.
 
@@ -230,7 +258,12 @@ the start of a joined round `next st` / `next dc` may be the join stitch itself 
 
 * `next st` moves the cursor to the next *stitch* target (silently passing over space targets) and
   consumes it. `next dc` moves to the next stitch target whose type is `dc` (passing over anything
-  else).
+  else). The stitches it passes over are not worked; passing 1 to 4 of them is the printed idiom
+  "1 sc in next sc" and is silent, but when **one** `next dc` (any stitch name) passes over **5 or
+  more** stitches, that is warned (`W_UNWORKED`: "`next dc` passes over 11 stitches of Rnd 1 without
+  working them — if they are meant to be left, write `sk next 11 sts` before it"), also on an
+  earlier round's cursor (`next sl st of Rnd 5`, 3.13) and in a round that works only into earlier
+  rounds. Stitches a `sk` names are never counted (open question 5, 2026-12-09).
 * `next ch-sp` / `next sp` / `next loop` moves to the next *space* target (silently passing over
   stitch targets). `next ch-3 sp` moves to the next space *of 3 chains*, passing over spaces of
   other lengths; only when no ch-3 sp is left but some other space is, it is error
@@ -264,6 +297,13 @@ the start of a joined round `next st` / `next dc` may be the join stitch itself 
   warned; ch-1 sps that a round of `sc in next st` passes over everywhere are not). This applies to
   rows too; when all that is left in a row is a counting turning chain it is info
   `I_UNWORKED_TCH` instead. A closing chain arc may span a few trailing targets (4a).
+* **Foundation chains left unworked.** A row (or round) that works along a foundation chain — a plain
+  chain made in the round before, walked by `next ch` / `each ch`, by `Nth ch from hook`, or by a
+  counting chain standing on it (3.4) — and ends with chains of it left is warned too (`W_UNWORKED`:
+  "14 chains of the foundation chain are left unworked at the end of the row"):
+  `Foundation: ch 20.` then `Row 1: sc in 2nd ch from hook, sc in next 4 ch.` (open question 10a,
+  2026-12-09; before, nothing was said). A chain made in the same row and worked back from the hook
+  (`Row 1: ch 11, sc in 2nd ch from hook, …`, a petal's chain) is not checked this way.
 
 ### 3.3.1 Notation 2: the hook sits on the join stitch
 
@@ -408,9 +448,13 @@ Spaces are first-class graph entities (`graph.spaces`).
     vintage "Make a chain the required length. 1st row: ch 5, 1 sl st in 3d st"). Chains are taken
     from the hook end, the last chain made first, as above. Before 2026-12-08 this was `E_NO_CHAIN`.
     Example: `spec/fixtures/extra/n10/foundation_loops.cro`.
-  * `ch 5 (counts as dc, ch 2)`: the first h chains (h = `tch` height of the stitch in
-    `stitches.json`: sc 1, hdc 2, dc 3, tr 4, dtr 5, trtr 6, qtr 7) are the turning chain as above; the remaining
-    chains form an ordinary chain space.
+  * `ch N (counts as S, ch m)`, e.g. `ch 5 (counts as dc, ch 2)`: the first N − m chains are the
+    turning chain as above (the top one `countsAs` S), and the last m chains form an ordinary chain
+    space. N − m is usually the `tch` height of the stitch in `stitches.json` (sc 1, hdc 2, dc 3,
+    tr 4, dtr 5, trtr 6, qtr 7), but it need not be: `ch 7 (counts as tr, ch 2)` makes a counting
+    chain of 5 (the vintage "5 chains stand for the d t") and a ch-2 sp. (Open question 12-A,
+    2026-12-09: this bullet used to say "the first h chains, h the `tch` height", which differed from
+    the compiler and 4a whenever N − m is not that height.)
   * Without a counts-as note, the turning chain does not count and consumes nothing.
   * A round that opens by skipping a stitch of an earlier round (`sk next st of Rnd 2, ch 3 (counts
     as dc), *ch 4, dc in next st of Rnd 2* x10, …`, 3.13) stands its counting chain on that skipped
@@ -454,8 +498,14 @@ Spaces are first-class graph entities (`graph.spaces`).
     most recently used, else the first stitch target, which is thereby consumed; in notation 2 the
     join stitch), its chains get `role: "tch"` and no `countsAs`, and the cluster's `into` begins
     with that base: `ch 4 (counts as leg), tr5tog` makes one `tr` node with 6 anchors (base + the
-    5 legs' targets), counted as 1 stitch, exactly like the cluster `tr6tog` it stands for. The
-    next item must be a stitch with legs (`XNtog`, a cluster, a popcorn/bobble/puff, `(…) tog`); a
+    5 legs' targets), counted as 1 stitch, exactly like the decrease `tr6tog` it stands for. When
+    every leg, the chain's base included, is in one place (`sl st in next ch-3 sp, ch 4 (counts as
+    leg), tr5tog in same sp`), the node is tagged `cluster` (3.1, 3.6), so a count such as `(12 cl)`
+    counts it with the round's other clusters (`6-tr cl`); with its legs in different places it is a
+    decrease, as before (open question 9-C, 2026-12-09; before, a beginning cluster written with
+    `XNtog` was never tagged, and `(12 cl)` counted 11). A count may name it either way: as a `cl`
+    (`(12 cl)`), or as the stitch it was written as, the way it was counted before (`(1 tr, 11 cl)`,
+    `(1 dec, 11 cl)`), so no count that passed before fails. The next item must be a stitch with legs (`XNtog`, a cluster, a popcorn/bobble/puff, `(…) tog`); a
     plain stitch, a chain or the end of the round right after it is `E_SYNTAX` (the chain "is the
     first leg of the decrease or cluster made right after it"). (NOTATION_FEEDBACK item 7 and N8.)
   * `ch 3 (counts as dc, sp)` — also `(counts as dc, ch-3 sp)`, `(counts as dc and sp)`,
@@ -465,7 +515,7 @@ Spaces are first-class graph entities (`graph.spaces`).
   * **The skipped chains of a filet first mesh.** `dc in 9th ch from hook (skipped ch count as dc,
     ch 2)` (also `, ch-2`): of the chains skipped at the hook end, counted from the hook, the
     first m (`ch m`) are an ordinary chain space (the first mesh's two chains), the next h (the
-    `tch` height of the stitch, as for `ch 5 (counts as dc, ch 2)`) are the counting turning chain
+    `tch` height of the stitch, from `stitches.json`) are the counting turning chain
     (`role: "tch"`, the top one `countsAs` and `into` the foundation chain it stands on), and any
     left over are plain foundation chains (the chains under the mesh; the last of them is the
     turning chain's base, else the chain worked into). In the order made: base chains, turning
@@ -595,6 +645,12 @@ stitch node gets `loop: "flo"`; the chains and picots get none). A stitch's own 
 target wins (`(sc, dc blo) in flo of next st`). Compilers before 2026-12-08 dropped the group's
 loop; the text always meant this, so only the graph changed.
 A group followed by `xN` repeats. Groups may nest inside `*…*`; `*…*` does not nest in itself.
+A group with no place, not inside another group's place and not repeated, whose items are all
+counted stitches with no place of their own (`sc in next 6 sts, (6 dc), join`), changes nothing: its
+stitches go 1 in each of the next stitches, as without the brackets. It is warned
+`W_GROUP_NO_PLACE` ("a count goes at the end of the round, and a group needs its place, as in
+`(6 dc) in next st`"), once per group as written (open question 4-B, 2026-12-09). The last bracket
+of a round is a count annotation, not a group (section 2), so this only meets groups in mid-round.
 
 **Leg lists** (NOTATION_FEEDBACK M6). A decrease or cluster whose legs go into different places
 takes a parenthesised list of its legs' places right after its name, in working order:
@@ -624,7 +680,9 @@ sc2tog (in last sc, in next sc of Rnd 3)
   makes now). A cluster (`cl`, `3-dc cl`, `bobble`) written with a leg list is the same decrease
   node: `tag: "cluster"` means all legs in one place (the validator's `G_CLUSTER`), so it is kept
   only when every leg names the same place; a count annotation counts such a node as a stitch,
-  not as a `cl`. A decrease with legs two or more targets apart is a valid graph (the validator
+  not as a `cl`. A decrease (`XNtog`, with or without a leg list) begun by a chain that counts as a
+  leg (3.4) is tagged `cluster` on the same condition: every leg, the chain's base included, in one
+  place (open question 9-C). A decrease with legs two or more targets apart is a valid graph (the validator
   does not require adjacent legs).
 * Not covered: Kerzman's crossed treble (two legs, chains and a dc into the crossing) and
   Dillmont's double stitch (loops taken "right and left of a stitch") — they need a stitch type of
@@ -642,15 +700,34 @@ ambiguity against the stitch count and writes `N more times` where that is meant
 `(N)` or `(N sts)` asserts the number of stitch-counting nodes in the round (same definition as
 stitch targets in 3.3). Other units:
 
-* a stitch name (`16 dc`): stitch-counting nodes of that type, including a turning chain that counts as it;
+* a stitch name (`16 dc`): stitch-counting nodes of that type, including a turning chain that counts as
+  it, but not clusters (nodes tagged `cluster` are counted by `cl` only, so a beginning cluster that
+  is tagged, 3.4, is a `cl`, not a `tr`);
 * `ch-sps` / `sps` / `loops`: chain spaces created in the round; `ch-N sps`: only those of length N;
 * `cl`, `puff`, `pc`, `picot`: nodes with that tag/type; `shells`, `v-sts`: groups of that kind.
 * a decrease (`3 sc2tog`): nodes of that type with that many anchors (not clusters); a post
   stitch (`6 fpdc`, `6 bpdc`): nodes of that type with that `loop`. When a count names one of
   these, a plain `6 sc` / `6 dc` beside it leaves those nodes out (`(6 sc, 3 sc2tog)`,
   `(6 dc, 6 fpdc)`); on its own a stitch name still counts every node of the type.
+* a stitch name beside a group kind of the same count (`(4 dc, 2 v-sts)`, `(120 dc, 24 shells)`):
+  patterns count both ways — the dc that stand alone, or every dc, the members of the groups
+  included — so either number passes; a mismatch gives both ("the round makes 8 dc (4 outside the
+  v-sts)") (open question 8, 2026-12-09; before, only every dc passed).
 * a roll stitch is never counted as `hdc` (its unit is `roll sts`, 3.15). (Count rules above
   2026-12-08, audit 2.)
+* **The parts add up.** When every part of a count names a stitch type (`sc`, `dc`, `sc2tog`, `fpdc`,
+  `cl`, `puff`, `pc`, `roll sts`; parts that count spaces, picots or knots may stand beside them, but
+  no bare number, no `sts`, no `ch` / `sl st` and no group kind), those parts together are the
+  round's stitches: their sum should equal the round's stitch count, else warning
+  `W_COUNT_INCOMPLETE` ("the count names 6 stitches but the round makes 12 — every stitch of the
+  round should be in the count: name the other stitches too, or give the total, `(12)`").
+  `Rnd 1: mr, 6 sc in ring, 6 dc in ring, join. (6 sc)` is warned; `(6 sc, 6 dc)` and `(12)` pass.
+  This is reported only when each part matches on its own (a part that does not match is already an
+  error) and the count has no bare total (open question 6-B, 2026-12-09; a warning, not an error,
+  since such counts compiled before, decision 65).
+* **A count that names stitches the round never makes** (`(2 sc, 2 dc)` after a round of sc): the
+  `E_COUNT_MISMATCH` message adds that a bracket at the end of a round is a count, and how to write a
+  group instead, `(2 sc, 2 dc) in next st` (section 2; open question 3-A).
 
 A mismatch is error `E_COUNT_MISMATCH` with the expected and actual numbers. A unit the compiler
 cannot check yields info `I_COUNT_UNVERIFIED`.
@@ -755,6 +832,10 @@ is widened to `#rrggbb`, hex is stored lower case). A repeated key keeps its fir
 header is kept as written in `meta.colors` and, when every entry has this form, read into
 `meta.palette` (`[{key, name, hex?}]`); free text (`colors: white and pink`) stays text and has no
 palette. In this header line a `#` followed by a hex colour is part of the value, not a comment.
+`RS` and `WS` are not colour keys: after a round label, `Rnd 3 (RS):` / `Row 4 (WS):` always mark the
+right side or the wrong side of the work (nothing in the graph), never a colour, so a `colors:` line
+(the file's or a piece's) that lists a key `RS` or `WS` is warned `W_UNKNOWN_HEADER` ("give it another
+key"); the entry is kept (open question 13-A, 2026-12-09).
 
 **Changes.** The working colour changes from the **next node made** on:
 
@@ -930,7 +1011,15 @@ in whichever round it was. Typical uses:
 * Victorian "1 double crochet over the double crochet in 1st round": `sc in next st of Rnd 1`.
 
 A round that works **only** into earlier rounds is not warned for leaving the round just finished
-unworked (`W_UNWORKED`); stitches of round N that it leaves are never warned about.
+unworked (`W_UNWORKED`) when it goes **all the way round** one of those rounds — that round's cursor
+(or its cursor along the other side of that round's chains) ends with at most 2 stitches or spaces
+left — as the layered petals above do (behind the petals, every stitch of Rnd 1). A round that works
+into an earlier round only part of the way round is warned about the round just finished ("12
+stitches of Rnd 2 are left unworked — the round works into Rnd 1 but not all the way round it"):
+`Rnd 2: 2 sc in each st around, join.` then `Rnd 3: ch 1, sc in next st of Rnd 1, ch 3, join.`
+(open question 10c, 2026-12-09; before, one stitch of an earlier round exempted the whole round
+below). Stitches of round N that the round leaves after its cursor there are not warned about; a
+single `next <stitch> of Rnd N` that passes over 5 or more of them is (3.3, open question 5).
 
 **Skips.** `sk next st of Rnd 1`, `sk next 2 sts of Rnd 3`, `sk next ch-5 sp of Rnd 2` pass over
 targets on round N's own cursor, exactly as `sk` does on the ordinary cursor. A skip cannot go
@@ -1226,7 +1315,10 @@ Row 5: ch 1, sc in each st across. (12)      (8 of Row 4, then the 4 of Row 2 th
 ```
 
 The anchors of the held stitches are two rows back; the validator does not warn about them
-(`G_ANCHOR_ROUND` is not raised for an anchor into row t when row t+1 is short). `describeNode`
+(`G_ANCHOR_ROUND` is not raised for an anchor of row t + 3, the row that picks the held stitches
+up, into row t when row t+1 is short). Any other row that anchors two or more rows back is still
+warned, short rows or not (open question 10d, 2026-12-09; before, one short row switched the warning
+off for every later row). `describeNode`
 names the row ("sc in sc of Row 1").
 
 **Row ends of one side: `sc in each row end across`.** A row that follows rows (in the same piece,
@@ -1299,6 +1391,7 @@ Rnd 5, line 11 col 18: "next ch-3 sp" — the next space is a ch-5 sp (no ch-3 s
 Codes: `E_SYNTAX`, `E_UNKNOWN_STITCH`, `E_UNCLOSED_REPEAT`, `E_UNCLOSED_GROUP`, `E_ROUND_NUMBER`,
 `E_NO_TARGET`, `E_NO_SPACE`, `E_SPACE_LENGTH`, `E_NO_RING`, `E_NO_CHAIN`, `E_REPEAT_UNEVEN`,
 `E_COUNT_MISMATCH`, `E_AFTER_FASTEN_OFF`, `E_UNKNOWN_COLOR` (3.10), `W_UNWORKED`, `W_UNKNOWN_HEADER`,
+`W_GROUP_NO_PLACE` (3.6), `W_COUNT_PLACE`, `W_SUFFIX_COUNT` (3.2), `W_COUNT_INCOMPLETE` (3.8),
 `E_JOIN_MISMATCH`, `E_UNKNOWN_PIECE`, `E_UNKNOWN_SIDE`, `E_SIDE_JOINED_TWICE`, `E_JOIN_ORDER`,
 `W_PIECE_UNJOINED`, `W_JOIN_LOOP`, `E_NO_ASSEMBLY` (3.12, spec/project.md),
 `W_SHAPE` (3.11), `I_COUNT_UNVERIFIED`,
@@ -1319,8 +1412,10 @@ These refine the sections above (full list: `app/src/core/notation/SPEC_NOTES.md
   this round consumed or skipped, n the length of the list. The arc spans the wrap-around stretch
   n − u_m + u₁; it is accepted when that is at most max(3, the widest step u_{i+1} − u_i used inside
   the round), i.e. no longer than the round's own widest gap between anchors (and always up to two
-  unworked entries, the usual "…ch 4, join" finish over a stitch and a ch-1 sp). A round that works
-  two of eight loops and joins is warned ("6 stitches and 6 chain spaces of Rnd 1 are left
+  unworked entries, the usual "…ch 4, join" finish over a stitch and a ch-1 sp). It also spans at most
+  its own number of chains + 2 of what is left (open question 10b, 2026-12-09): a closing `ch 1, join`
+  covers at most 3 trailing entries, `ch 9, join` at most 11, however wide the round's widest step.
+  A round that works two of eight loops and joins is warned ("6 stitches and 6 chain spaces of Rnd 1 are left
   unworked … more than the closing chain arc can span").
 * `W_UNWORKED` applies to rows too; a trailing unworked turning chain in a row is info `I_UNWORKED_TCH`.
 * Notation 1: the cursor of a joined round starts just before the stitch the join landed in, so

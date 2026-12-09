@@ -42,6 +42,12 @@ import type {
   Severity, Space, StitchType,
 } from './types';
 
+/** A count part that names something made (a stitch type, clusters, shells…), not `sts` or spaces. */
+const countNamesStitches = (u: CountAnn['parts'][number]['unit']): boolean =>
+  (u.kind === 'type' && u.type !== 'ch' && u.type !== 'slst') || u.kind === 'cl' || u.kind === 'group' || u.kind === 'tagged';
+/** A count annotation as written, "(2 sc, 2 dc)". */
+const countText = (count: CountAnn): string => `(${count.parts.map((p) => (p.text ? `${p.n} ${p.text}` : `${p.n}`)).join(', ')})`;
+
 export interface CompileOptions {
   /** Source text, stored as pattern.notation. */
   notation?: string;
@@ -115,7 +121,11 @@ interface ChainRun {
 }
 
 /** A chain cursor: chains addressed one by one (`part: 'base'`: walking the unused loops of a chain). */
-interface ChainCursor { chains: number[]; pos: number; part?: 'base' }
+interface ChainCursor {
+  chains: number[]; pos: number; part?: 'base';
+  /** the foundation chain (a plain chain made in the round before): W_UNWORKED counts what is left of it */
+  foundation?: boolean;
+}
 
 /** A cursor into an earlier round's target list (`… of Rnd 2`, notation.md 3.13). */
 interface EarlierCursor {
@@ -277,6 +287,8 @@ interface RoundState {
   hasBase: boolean;
   /** border rounds: entries (not spaces) passed over without being worked or skipped */
   passedOver: Entry[];
+  /** typed `next <stitch>` places that passed over 5 or more stitches (open question 5), by round, stitch and number */
+  typedPasses?: Map<string, { of: string; what: string; n: number; times: number; span: Span }>;
   /** drop target-family diagnostics (cascade guard) */
   suppress: boolean;
   /** an error (reported or suppressed) happened in this round */
@@ -366,6 +378,10 @@ class Compiler {
   rounds: Round[] = [];
   diags: Diagnostic[] = [];
   groupSeq = 0;
+  /** groups already warned about by W_GROUP_NO_PLACE (a repeat compiles its body many times) */
+  warnedGroups = new Set<string>();
+  /** decreases begun by a counting leg and tagged `cluster` by 9-C (a stitch name may still count them) */
+  begunClusters = new Set<number>();
   lastRing?: number;
   lastChainRun?: ChainRun;
   fastened = false;
@@ -771,8 +787,13 @@ class Compiler {
         `${label}: the pattern was fastened off earlier, so nothing may follow — found another round.`, ast.label.span, index);
       this.fastenRoundReported = true;
     } else if (ast.items.length === 0 && !ast.broken) {
+      // a bracket at the end of a round is a count (notation.md 2), even when it is all there is
+      // (open question 3-A): say so, and how to write it as stitches
+      const named = ast.count?.parts.some((p) => countNamesStitches(p.unit));
       this.diag('error', 'E_SYNTAX',
-        `${label}: the round has no instructions — expected stitches after "${ast.label.word} ${ast.label.from}:".`, ast.label.span, index);
+        `${label}: the round has no instructions — expected stitches after "${ast.label.word} ${ast.label.from}:".` +
+        (named ? ` A bracket at the end of a round, as "${countText(ast.count!)}" here, is the count of the stitches the round makes, not stitches to make; if you meant a group, give it its place: "${countText(ast.count!)} in next st".` : ''),
+        ast.label.span, index);
       this.cur.suppress = true;
     } else {
       try {
@@ -932,12 +953,41 @@ class Compiler {
   checkUnworked(): void {
     const c = this.cur;
     if (c.suppress || c.unreliable) return;
+    const sk = skipWord(this.ast.terms);
+    // a typed `next dc` that went past 5 or more other stitches (open question 5; passes of 1 to 4 are
+    // the printed "1 sc in next sc" idiom and stay silent)
+    for (const p of c.typedPasses?.values() ?? []) {
+      this.diag('warning', 'W_UNWORKED',
+        `${c.label}: "next ${p.what}" passes over ${p.n} stitches of ${p.of} without working them${p.times > 1 ? ` (${p.times} times in this round)` : ''} — if they are meant to be left, write "${sk} next ${p.n} sts" before it; otherwise check the place.`,
+        p.span, c.index);
+    }
     // a short row (3.15) holds what it leaves for a later row
     if (c.leave) return;
+    // chains of the foundation chain left at the end of the row (open question 10a)
+    let fnd = 0;
+    for (const k of [c.chainCursor, ...(c.chainStack ?? [])]) if (k?.foundation && !k.part) fnd += k.chains.length - k.pos;
+    if (fnd > 0) {
+      this.diag('warning', 'W_UNWORKED',
+        `${c.label}: ${fnd} chain${fnd === 1 ? '' : 's'} of the foundation chain ${fnd === 1 ? 'is' : 'are'} left unworked at the end of the ${c.kind === 'row' ? 'row' : 'round'} — expected every chain to be worked into or skipped with "${sk}"; check the number of chains in the foundation.`,
+        c.ast.label.span, c.index);
+    }
     // a round worked only into an earlier round (behind the petals, 3.13) leaves the last one alone
     // (a counting turning chain may stand on its first stitch: "ch 3 (counts as dc), sk next st of Rnd 1, …")
+    // — but only when it goes all the way round that earlier round (or along the other side of its
+    // chain): what is left of it is at most 2 stitches or spaces (open question 10c)
     const onlyBase = c.tchBase !== undefined && c.used.length === 1 && c.used[0] === c.tchBase && c.cursor === c.tchBase + 1;
-    if (c.usedEarlier && ((c.used.length === 0 && c.cursor === 0) || onlyBase)) return;
+    if (c.usedEarlier && ((c.used.length === 0 && c.cursor === 0) || onlyBase)) {
+      const around = [...(c.earlier?.values() ?? [])].some((k) => k.targets.length > 0 && k.targets.slice(k.cursor).filter((e) => e.kind === 'stitch' || e.kind === 'space').length <= 2) ||
+        [...(c.otherSide?.values() ?? [])].some((o) => o.list.length > 0 && o.list.length - o.pos <= 2);
+      if (around) return;
+      const rest = c.targets.slice(c.cursor).filter((e) => e.kind === 'stitch' || e.kind === 'space');
+      if (rest.length === 0) return;
+      const earlier = [...(c.earlier?.values() ?? [])].map((k) => k.label);
+      this.diag('warning', 'W_UNWORKED',
+        `${c.label}: ${this.entriesText(rest)} of ${c.prevLabel} ${rest.length === 1 ? 'is' : 'are'} left unworked — the round works into ${earlier.length ? earlier.join(' and ') : 'an earlier round'} but not all the way round it, so it does not cover ${c.prevLabel}. Work into ${c.prevLabel} too, or skip its stitches with "${sk}".`,
+        c.ast.label.span, c.index);
+      return;
+    }
     if (c.passedOver.length) {
       this.diag('warning', 'W_UNWORKED',
         `${c.label}: ${this.entriesText(c.passedOver)} of ${c.prevLabel} ${c.passedOver.length === 1 ? 'is' : 'are'} passed over without being worked${this.sidesText(c.passedOver)} — expected each to be worked into or skipped with "${skipWord(this.ast.terms)}".`,
@@ -964,7 +1014,10 @@ class Compiler {
     let k = this.nodes.length - 1;
     while (k >= c.start && this.nodes[k].type === 'slst') k--;
     const endsWithArc = k >= c.start && this.nodes[k].type === 'ch' && this.nodes[k].role !== 'tch' && this.nodes[k].tag !== 'knot';
-    if (endsWithArc && this.arcCoversTrailing()) return;
+    // the closing arc spans at most its own chains + 2 of what is left (open question 10b)
+    let arcLen = 0;
+    for (let j = k; j >= c.start && this.nodes[j].type === 'ch' && this.nodes[j].role !== 'tch' && this.nodes[j].tag !== 'knot'; j--) arcLen++;
+    if (endsWithArc && this.arcCoversTrailing() && rest.length <= arcLen + 2) return;
     const span = c.ast.label.span;
     if (c.kind === 'row' && rest.every((e) => e.kind === 'stitch' && this.nodes[e.node].countsAs !== undefined)) {
       this.diag('info', 'I_UNWORKED_TCH',
@@ -1054,8 +1107,10 @@ class Compiler {
     let typedSum = 0;
     let typedOnly = true;
     let anyTyped = false;
+    let partMismatch = false;
     for (const p of count.parts) {
       let actual: number | undefined;
+      let alsoMade = '';
       let noun = p.text;
       const u = p.unit;
       switch (u.kind) {
@@ -1069,7 +1124,12 @@ class Compiler {
           if (u.type === 'picot') actual = nodes.filter((x) => x.type === 'picot' && (u.chains === undefined || (x.chains ?? 3) === u.chains)).length;
           else if (u.type === 'puff' || u.type === 'popcorn') actual = nodes.filter((x) => x.type === u.type).length;
           // `3 sc2tog` / `6 fpdc` (3.8): decreases of that many legs / post stitches of that type
-          else if (u.tog !== undefined) actual = nodes.filter((x) => x.type === u.type && x.tag !== 'cluster' && x.into.length === u.tog).length;
+          else if (u.tog !== undefined) {
+            actual = nodes.filter((x) => x.type === u.type && x.tag !== 'cluster' && x.into.length === u.tog).length;
+            // (a beginning cluster tagged by 9-C was counted as a decrease before: either reading passes)
+            const begun = nodes.filter((x) => x.type === u.type && this.begunClusters.has(x.id) && x.into.length === u.tog).length;
+            if (begun && actual !== p.n && actual + begun === p.n) actual += begun;
+          }
           else if (u.post !== undefined) actual = nodes.filter((x) => x.type === u.type && x.loop === u.post).length;
           else {
             // a plain `6 sc` leaves out what the same count names on its own (`6 sc, 3 sc2tog`, `6 dc,
@@ -1077,16 +1137,34 @@ class Compiler {
             const own = count.parts.filter((q) => q.unit.kind === 'type' && q.unit.type === u.type);
             const tog = own.some((q) => q.unit.kind === 'type' && q.unit.tog !== undefined);
             const post = own.some((q) => q.unit.kind === 'type' && q.unit.post !== undefined);
-            actual = nodes.filter((x) => nodeCounts(x) && x.tag !== 'roll' && (x.countsAs === u.type || (x.type === u.type && x.tag !== 'cluster' &&
-              !(tog && x.into.length >= 2) && !(post && (x.loop === 'fp' || x.loop === 'bp'))))).length;
+            const mine = nodes.filter((x) => nodeCounts(x) && x.tag !== 'roll' && (x.countsAs === u.type || (x.type === u.type && x.tag !== 'cluster' &&
+              !(tog && x.into.length >= 2) && !(post && (x.loop === 'fp' || x.loop === 'bp')))));
+            actual = mine.length;
+            // a beginning cluster tagged by 9-C was counted by its stitch name before: either reading passes
+            const begun = nodes.filter((x) => x.type === u.type && this.begunClusters.has(x.id) && !tog && !(post && (x.loop === 'fp' || x.loop === 'bp'))).length;
+            if (begun && actual !== p.n && actual + begun === p.n) actual += begun;
+            // beside a group kind of the same count (`4 dc, 2 v-sts`), the name may count every dc or
+            // only the dc outside those groups: either reading passes (open question 8)
+            const kinds = new Set(count.parts.flatMap((q) => (q.unit.kind === 'group' ? [q.unit.group as string] : [])));
+            if (kinds.size) {
+              const outside = mine.filter((x) => !(x.group && kinds.has(x.group.kind))).length;
+              if (outside !== actual) {
+                if (outside === p.n) actual = outside;
+                else alsoMade = ` (${outside} outside the ${count.parts.filter((q) => q.unit.kind === 'group').map((q) => q.text).join(' and ')})`;
+              }
+            }
           }
           if (u.type !== 'picot') { typedSum += p.n; anyTyped = true; }
           break;
-        case 'cl':
+        case 'cl': {
           actual = nodes.filter((x) => x.tag === 'cluster').length;
+          // (a beginning cluster tagged by 9-C was not a `cl` before: either reading passes)
+          const begun = nodes.filter((x) => this.begunClusters.has(x.id)).length;
+          if (begun && actual !== p.n && actual - begun === p.n) actual -= begun;
           typedSum += p.n;
           anyTyped = true;
           break;
+        }
         case 'tagged':
           // `12 knots`, `18 roll sts` (3.15); a roll stitch counts as a stitch, a knot does not
           actual = nodes.filter((x) => x.tag === u.tag).length;
@@ -1114,13 +1192,24 @@ class Compiler {
       }
       if (actual !== p.n) {
         const said = u.kind === 'st' && p.text === '' ? (count.parts.length === 1 ? `(${p.n})` : `${p.n} stitches`) : `${p.n} ${p.text}`;
-        const made = u.kind === 'st' ? `${actual} ${actual === 1 ? 'stitch' : 'stitches'}` : `${actual} ${p.text || noun}`;
+        const made = u.kind === 'st' ? `${actual} ${actual === 1 ? 'stitch' : 'stitches'}` : `${actual} ${p.text || noun}${alsoMade}`;
+        // a stitch the round never makes: maybe the bracket was meant as a group (open question 3-A)
+        const group = actual === 0 && countNamesStitches(u) && u.kind !== 'group' && (u.kind !== 'type' || u.type !== 'picot')
+          ? ` A bracket at the end of a round is the count of the stitches the round makes; if "${countText(count)}" is meant as stitches to make, give the group its place: "${countText(count)} in next st".` : '';
         this.diag('error', 'E_COUNT_MISMATCH',
-          `${c.label}: count mismatch — pattern says ${said} but the round makes ${made}.`,
+          `${c.label}: count mismatch — pattern says ${said} but the round makes ${made}.${group}`,
           count.parts.length === 1 ? count.span : p.span, c.index);
+        partMismatch = true;
       }
     }
     if (declared === undefined && anyTyped && typedOnly && typedSum === R.stitchCount) declared = typedSum;
+    // every part names a stitch type: together they should be all the round's stitches (open
+    // question 6-B) — a warning, since such counts were accepted before (decision 65)
+    else if (declared === undefined && anyTyped && typedOnly && !partMismatch) {
+      this.diag('warning', 'W_COUNT_INCOMPLETE',
+        `${c.label}: the count names ${typedSum} stitch${typedSum === 1 ? '' : 'es'} but the round makes ${R.stitchCount} — every stitch of the round should be in the count: name the other stitches too, or give the total, "(${R.stitchCount})".`,
+        count.span, c.index);
+    }
     if (declared !== undefined) R.declaredCount = declared;
   }
 
@@ -1527,6 +1616,25 @@ class Compiler {
     return !c.hasBase || (!!c.chainCursor && c.chainCursor.pos < c.chainCursor.chains.length);
   }
 
+  /**
+   * A typed `next dc` that passed over 5 or more stitches on its way (open question 5): kept for
+   * W_UNWORKED at the end of the round. The cursor may be an earlier round's (`next sl st of Rnd
+   * 5`); the record stays with this round, so the pass is seen when that cursor is put back.
+   */
+  notePass(u: Unit, before: number, span: Span): void {
+    const c = this.cur;
+    const k = c.used[c.used.length - 1];
+    if (k === undefined || k < before) return;
+    let n = 0;
+    for (let q = before; q < k; q++) if (c.targets[q].kind === 'stitch') n++;
+    if (n < 5) return;
+    const key = `${c.prevLabel}|${this.noun(u)}|${n}`;
+    const passes = c.typedPasses ??= new Map();
+    const e = passes.get(key);
+    if (e) e.times++;
+    else passes.set(key, { of: c.prevLabel ?? 'the round before', what: this.noun(u), n, times: 1, span });
+  }
+
   /** Move to the next entry matching `u` and consume it. */
   take(u: Unit, span: Span, setLast = true): Anchor {
     const c = this.cur;
@@ -1598,7 +1706,32 @@ class Compiler {
   defaultUnit(): Unit {
     const c = this.cur;
     if (this.chainsLeft() > 0 && this.remaining({ kind: 'st' }) === 0) return { kind: 'ch' };
+    // a chain of this round worked back from the hook with chains left ("ch 5, sc in 2nd ch from
+    // hook, 3 sc"): the stitches go on along it, as worked (open question 11-B, notation.md 3.3)
+    if (this.ownChainOpen()) return { kind: 'ch' };
     return { kind: 'st' };
+  }
+
+  /** 11-B: the chain cursor is on a chain of this round worked back from the hook, with chains left. */
+  ownChainOpen(): boolean {
+    const c = this.cur;
+    const cc = c.chainCursor;
+    return !!cc && !cc.part && !cc.foundation && cc.pos < cc.chains.length && cc.chains.every((id) => this.nodes[id]?.round === c.index);
+  }
+
+  /**
+   * The unit of each of `n` stitches written without a place. Under 11-B only, once this round's
+   * chain is used up the rest go back onto the round below (so "3 sc" never runs off the chain).
+   */
+  takeDefault(n: number, span: Span, out: Anchor[] = []): Anchor[] {
+    const before = this.chainsLeft() > 0 && this.remaining({ kind: 'st' }) === 0;
+    let u = this.defaultUnit();
+    const own = !before && u.kind === 'ch';
+    for (let k = 0; k < n; k++) {
+      if (k > 0 && own && u.kind === 'ch' && !this.ownChainOpen()) u = { kind: 'st' };
+      out.push(this.take(u, span));
+    }
+    return out;
   }
 
   /** Chains left on the chain cursor, and on the spines it branched from (3.13). */
@@ -1662,7 +1795,7 @@ class Compiler {
       const f = c.inEarlier ? undefined : (this.foundationRun() ?? (c.foundation && !c.foundation.addressed ? c.foundation : undefined));
       if (f) {
         f.addressed = true;
-        c.chainCursor = { chains: f.nodes.slice().reverse(), pos: 0 };
+        c.chainCursor = { chains: f.nodes.slice().reverse(), pos: 0, foundation: true };
       } else {
         // enter the next chain space of the previous round
         let found = false;
@@ -1778,7 +1911,11 @@ class Compiler {
       case 'next': {
         const n = p.n ?? 1;
         const slots = into;
-        for (let k = 0; k < n; k++) slots.push(this.take(p.unit, t.span));
+        for (let k = 0; k < n; k++) {
+          const before = c.cursor;
+          slots.push(this.take(p.unit, t.span));
+          if (p.unit.kind === 'stname' && !c.hasCorners) this.notePass(p.unit, before, t.span);
+        }
         return { slots, single: n === 1 };
       }
       case 'each': {
@@ -2347,7 +2484,7 @@ class Compiler {
     if (cc && !cc.part && cc.pos < cc.chains.length && run.round === c.index && !cc.chains.some((id) => run!.nodes.includes(id))) {
       (c.chainStack ??= []).push(cc);
     }
-    c.chainCursor = { chains: run.nodes.slice(0, len - ord).reverse(), pos: 0 };
+    c.chainCursor = { chains: run.nodes.slice(0, len - ord).reverse(), pos: 0, ...(run.round < c.index ? { foundation: true } : {}) };
     const a = { node: id };
     c.lastUsed = a;
     return a;
@@ -2401,8 +2538,7 @@ class Compiler {
           slots.push(slot.anchor);
         } else {
           perSlot = 1;
-          const u = this.defaultUnit();
-          for (let k = 0; k < (it.count ?? 1); k++) slots.push(this.take(u, it.span));
+          this.takeDefault(it.count ?? 1, it.span, slots);
         }
       } finally {
         for (const a of slots) for (let k = 0; k < perSlot; k++) this.emitUnit(spec, a, loop, it.span);
@@ -2432,13 +2568,16 @@ class Compiler {
       } else if (slot) {
         legs = Array.from({ length: spec.n }, () => slot.anchor);
       } else {
-        legs = [];
-        const u = this.defaultUnit();
-        for (let j = 0; j < spec.n; j++) legs.push(this.take(u, it.span));
+        legs = this.takeDefault(spec.n, it.span);
       }
+      const begun = !!this.cur.pendingLeg;
       const n: Omit<Node, 'id' | 'round'> = { type: spec.base, into: this.withLeg(legs) };
+      // a decrease begun by a chain that counts as a leg, every leg in one place, is a beginning
+      // cluster (open question 9-C, notation.md 3.4)
+      if (begun && n.into.every((a) => anchorId(a) === anchorId(n.into[0]))) n.tag = 'cluster';
       if (loop) n.loop = loop;
-      this.pushNode(n, it.span);
+      const made = this.pushNode(n, it.span);
+      if (begun && n.tag === 'cluster') this.begunClusters.add(made.id);
     }
   }
 
@@ -2476,12 +2615,16 @@ class Compiler {
         }
       }
       this.legAt = undefined;
+      const begun = !!this.cur.pendingLeg;
       const all = this.withLeg(legs);
       const n: Omit<Node, 'id' | 'round'> = { type: spec.base, into: all };
-      if (spec.kind === 'cluster' && all.every((a) => anchorId(a) === anchorId(all[0]))) n.tag = 'cluster';
+      // (a decrease begun by a chain that counts as a leg, all in one place: a beginning cluster, 9-C)
+      if ((spec.kind === 'cluster' || begun) && all.every((a) => anchorId(a) === anchorId(all[0]))) n.tag = 'cluster';
+      const tagged = spec.kind !== 'cluster' && begun && n.tag === 'cluster';
       if (loop && legLoop && loop !== legLoop) throw new TargetError('E_SYNTAX', `"${it.name}" is worked in ${loop} but its legs name ${legLoop} — write one of them.`, it.span);
       if (loop ?? legLoop) n.loop = loop ?? legLoop;
-      this.pushNode(n, it.span);
+      const made = this.pushNode(n, it.span);
+      if (tagged) this.begunClusters.add(made.id);
     }
   }
 
@@ -2657,7 +2800,7 @@ class Compiler {
       f.addressed = true;
       const last = f.nodes[f.nodes.length - 1];
       c.chainsWorked.push(last);
-      c.chainCursor = { chains: f.nodes.slice(0, -1).reverse(), pos: 0 };
+      c.chainCursor = { chains: f.nodes.slice(0, -1).reverse(), pos: 0, foundation: true };
       baseA = { node: last };
     }
     // the round below made no stitch at all (only slip stitches and chain loops, 3.4): the chain
@@ -2825,6 +2968,19 @@ class Compiler {
   // ----- groups and repeats --------------------------------------------------------------------
 
   compileGroup(it: GroupItem, slot: Slot | undefined): void {
+    // `(6 dc)` in the middle of a round: only counted stitches and no place reads like a count that
+    // strayed from the end of the round (open question 4-B)
+    if (!it.target && !it.times && !slot && it.items.length && it.items.every((x) => x.kind === 'stitch' && x.count !== undefined && !x.target && !x.legs && !x.times &&
+      !(x.spec.kind === 'basic' && x.spec.type === 'slst') && x.spec.kind !== 'picot' && x.spec.kind !== 'knot')) {
+      const key = `${it.span.line}:${it.span.col}`;
+      if (!this.warnedGroups.has(key)) {
+        this.warnedGroups.add(key);
+        const first = it.items[0] as StitchItem;
+        this.diag('warning', 'W_GROUP_NO_PLACE',
+          `${this.cur.label}: a bracket of counted stitches with no place, in the middle of the round — a count goes at the end of the round, and a group needs its place, as in "(${first.count} ${first.name}) in next st". As written the brackets change nothing ("${first.count} ${first.name}" is 1 in each of the next ${first.count} stitches); if that is meant, leave them out.`,
+          it.span, this.cur.index);
+      }
+    }
     const once = () => {
       if (it.target) {
         const r = this.resolve(it.target);

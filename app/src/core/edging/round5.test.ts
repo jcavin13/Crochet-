@@ -14,6 +14,7 @@ import {
   ALL_EDGING_PRESETS, CROSS_CORNER_TOL_DEG, EDGING_PRESETS, EDGING_PRESET_GALLERY, GEN_LATEST, RANDOM_LATEST, ROLL_WRAPS_PER_SC,
   cornerPlan, cornerPlan2, edgingPresetById, generateEdging, randomEdging, rollWidthSc, type EdgingSpec, type RandomVersion,
 } from './index';
+import { withoutHeadingWarning, withoutHeadingWarningText } from './headingWarning';
 
 const THREAD = paramSetById('thread-10_1.5mm')!;
 const WORSTED = paramSetById('worsted-4_5.0mm')!;
@@ -82,8 +83,8 @@ describe('presets: the corrected frames under the old labels', () => {
     it(`${id}: compiles clean, lies flat, round-trips US/UK, also in worsted`, () => {
       const p = edgingPresetById(id)!;
       const r = generateEdging(p.spec, THREAD);
-      expect(r.diagnostics, id).toEqual([]);
-      expect(r.warnings, id).toEqual([]);
+      expect(withoutHeadingWarning(r.diagnostics), id).toEqual([]);
+      expect(withoutHeadingWarningText(r.warnings), id).toEqual([]);
       const g = r.pattern!.graph;
       expect(g.rounds.length).toBe(r.rows.length);
       r.rows.forEach((row, i) => {
@@ -91,13 +92,13 @@ describe('presets: the corrected frames under the old labels', () => {
         expect(row.class, `${id} ${row.label} ${row.e}`).toBe('flat');
       });
       const uk = generateEdging({ ...p.spec, terms: 'UK' }, THREAD, opts);
-      expect(uk.diagnostics).toEqual([]);
+      expect(withoutHeadingWarning(uk.diagnostics)).toEqual([]);
       expect(JSON.stringify(stripSrc(uk.pattern!).graph)).toBe(JSON.stringify(stripSrc(r.pattern!).graph));
       const back = compilePattern(print(parse(r.text).ast!, { terms: 'UK' })).pattern!;
       expect(JSON.stringify(stripSrc(back).graph)).toBe(JSON.stringify(stripSrc(r.pattern!).graph));
       const w = generateEdging(p.spec, WORSTED, opts);
-      expect(w.diagnostics, `${id} worsted`).toEqual([]);
-      expect(w.warnings, `${id} worsted`).toEqual([]);
+      expect(withoutHeadingWarning(w.diagnostics), `${id} worsted`).toEqual([]);
+      expect(withoutHeadingWarningText(w.warnings), `${id} worsted`).toEqual([]);
       expect(r.text).not.toBe(generateEdging(edgingPresetById(id.replace(/-2$/, ''))!.spec, THREAD, opts).text);
     });
   }
@@ -161,8 +162,8 @@ describe('crosswise frames, generator 2', () => {
   });
   it('a 7-stitch band turns each corner with a pair over 6, a whole point, a pair over 4; the four corners add to 360° within the tolerance', () => {
     const r = generateEdging(cross(7), THREAD, opts);
-    expect(r.diagnostics).toEqual([]);
-    expect(r.warnings).toEqual([]);
+    expect(withoutHeadingWarning(r.diagnostics)).toEqual([]);
+    expect(withoutHeadingWarningText(r.warnings)).toEqual([]);
     expect(r.rows.every((x) => x.class === 'flat')).toBe(true);
     const corners = r.rows.filter((x) => /^corner/.test(x.summary));
     expect(corners.length).toBe(4);

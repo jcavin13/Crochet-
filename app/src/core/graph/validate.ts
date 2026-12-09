@@ -256,7 +256,9 @@ export function validateGraph(g: Graph, opts: ValidateOptions = {}): GraphIssue[
           if (msg) add({ severity: 'error', code: 'G_ANCHOR_PART', message: `node ${id} is worked between nodes ${a.node} and ${a.between}: ${msg}`, node: id });
         }
         // a short row (notation.md 3.15) left stitches of the row below it for a later row
-        const held = R?.kind === 'row' && t.round < n.round - 1 && rounds[t.round + 1]?.short === true;
+        // — only in the row that picks them up, two rows after the short row (open question 10d: a
+        // short row does not exempt every later row)
+        const held = R?.kind === 'row' && n.round === t.round + 3 && rounds[t.round + 1]?.short === true;
         if (R && t.round !== n.round && t.round !== n.round - 1 && !held) {
 
           add({ severity: 'warning', code: 'G_ANCHOR_ROUND', message: `node ${id} (${R.label}) is worked into node ${a.node} of round ${t.round}, not the previous round`, node: id });

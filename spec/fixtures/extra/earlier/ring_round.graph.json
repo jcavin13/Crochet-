@@ -9,7 +9,7 @@
   "source": "original (notation.md 3.4, 3.13 example, NOTATION_FEEDBACK N1)",
   "license": "CC0-1.0"
  },
- "notation": "# Notation 3.4/3.13 example (original design, CC0): rings made on the round's course (N1). Each ring\n# hangs on a 4-chain stem closed from the hook, is covered with sc and picots in the same round, and\n# Rnd 3 joins into the middle picot of each ring of Rnd 2.\ntitle: Ring round\nterms: US\nyarn: thread-10\nhook: 1.5mm\nsource: original (notation.md 3.4, 3.13 example, NOTATION_FEEDBACK N1)\nlicense: CC0-1.0\nnotation: 2\n\nRnd 1: ch 6, join to form ring, ch 1, 12 sc in ring, join. (12)\nRnd 2: ch 1, *sc in next 2 sts, ch 12, sl st in 8th ch from hook to form ring, (3 sc, picot, 3 sc, picot, 3 sc, picot, 3 sc) in ring just made, ch 4* x6, join. (84 sc, 18 picots)\nRnd 3: ch 1, *sc in 2nd picot of next ring of Rnd 2, ch 9* x6, join, fasten off. (6 sc, 6 ch-9 sps)\n",
+ "notation": "# Notation 3.4/3.13 example (original design, CC0): rings made on the round's course (N1). Each ring\n# hangs on a 4-chain stem closed from the hook, is covered with sc and picots in the same round, and\n# Rnd 3 joins into the middle picot of each ring of Rnd 2 (the last arc's 13 sts written as a skip, 4a).\ntitle: Ring round\nterms: US\nyarn: thread-10\nhook: 1.5mm\nsource: original (notation.md 3.4, 3.13 example, NOTATION_FEEDBACK N1)\nlicense: CC0-1.0\nnotation: 2\n\nRnd 1: ch 6, join to form ring, ch 1, 12 sc in ring, join. (12)\nRnd 2: ch 1, *sc in next 2 sts, ch 12, sl st in 8th ch from hook to form ring, (3 sc, picot, 3 sc, picot, 3 sc, picot, 3 sc) in ring just made, ch 4* x6, join. (84 sc, 18 picots)\nRnd 3: ch 1, *sc in 2nd picot of next ring of Rnd 2, ch 9* x6, sk next 13 sts, join, fasten off. (6 sc, 6 ch-9 sps)\n",
  "graph": {
   "nodes": [
    {
@@ -3944,9 +3944,9 @@
     ],
     "src": {
      "line": 14,
-     "col": 64,
+     "col": 80,
      "endLine": 14,
-     "endCol": 68
+     "endCol": 84
     }
    }
   ],
