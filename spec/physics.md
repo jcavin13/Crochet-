@@ -414,7 +414,22 @@ spacer bars, 6.4 % crowded at the natural size with the corrected need and no co
 "blocks flat" under tol 0.10), read 0.001 % with contact, and it blocks flat at its natural size
 0.83 — the sim says its fullness is taken up in the plane; the count rule and audit 1's doubts
 disagree, and with no blocked swatch neither is evidence. (4) k is one constant for all yarns and
-stitch types; the stitch widths are nominal.
+stitch types; the stitch widths are nominal. (5) The real fix is wider contact: a repulsion between
+every pair of neighbouring stitches along the course (closer than their widths), across slack bars
+and between stitches with no chain between — and between neighbouring rounds — so that no chord in
+the plane is left undetermined. Until then a round whose fullness the sim absorbs in the plane is
+the sim's claim alone.
+
+**Disagreement flag (2026-12-09).** The blocked verdict is never silently at odds with the analytic
+stitch-count rule (flatness v0.4.4, `analyzeFlatness`). When the verdict is "blocks flat" or "firm
+pinning" and the count rule classes any judged round ruffle or cup (beyond its own tolerance), the
+result carries `disagrees: [{round, countClass, e}]` and the message adds "The stitch-count rule
+reads Rnd 4 as 353 % over flat (ruffles); the simulation finds room for it in the plane. The two
+disagree — a swatch would settle it."; likewise when the verdict is "will not block flat" and the
+count rule calls every judged round flat. It changes no verdict. The two models are not independent
+of each other's blind spots (audit 1): the flag marks exactly the pieces where one of them must be
+wrong, and the view says so beside the verdict ("— the stitch-count check disagrees"). The lab's
+count rule reads circles only (issues F2), so the lab flags rows and polygons less often than the app.
 * **named "not judged: taut chains"** — a round with a taut bar pulled more than t1 past its nominal
   length, or drawing its two stitches into each other by more than compression_tol of their need. A
   taut chain is held by the pins or by a later round worked into it; its stretch cannot be read as
