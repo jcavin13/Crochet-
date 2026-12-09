@@ -351,6 +351,8 @@ export type DiagnosticCode =
   | 'E_AFTER_FASTEN_OFF'
   | 'W_UNWORKED'
   | 'W_UNKNOWN_HEADER'
+  /** `(6 dc)` in the middle of a round: a group of counted stitches with no place (notation.md 3.6). */
+  | 'W_GROUP_NO_PLACE'
   /** A colour key the `colors:` header does not list (notation.md 3.10). */
   | 'E_UNKNOWN_COLOR'
   /** `shape:` / `shape-from:` that do not fit the piece (notation.md 3.11). */

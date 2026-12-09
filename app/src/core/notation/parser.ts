@@ -179,10 +179,19 @@ export function parse(text: string): ParseResult {
       else add('error', 'E_SYNTAX', `terms must be "US" or "UK" but found "${h.value}".`, h.span);
     }
   }
+  // "(RS)" / "(WS)" after a round label are always the right / wrong side (open question 13-A)
+  const reservedKeys = (entries: PaletteEntry[] | undefined, span: Span) => {
+    for (const e of entries ?? []) {
+      if (!/^(RS|WS)$/i.test(e.key)) continue;
+      const side = e.key.toUpperCase();
+      add('warning', 'W_UNKNOWN_HEADER', `colors: "${e.key}" cannot be a colour key — "(${side})" after a round label always means the ${side === 'RS' ? 'right' : 'wrong'} side, so "Rnd 3 (${side}):" would never change to this colour; give it another key (e.g. "${side[0]}").`, span);
+    }
+  };
   for (const h of headers) {
     if (h.key === 'terms') continue;
     if (h.key === 'colors') {
       palette = parsePalette(h.value);
+      reservedKeys(palette, h.span);
     } else if (project && h.key === 'join') {
       const m = parseJoinMethod(h.value, terms);
       if (m) joinHeader = { method: m, span: h.span };
@@ -211,6 +220,7 @@ export function parse(text: string): ParseResult {
         const more = parsePalette(h.value);
         if (!more) add('warning', 'W_UNKNOWN_HEADER', `colors: inside "piece ${sec.name}" must list palette entries like "D Rose #d88"; free text is ignored here.`, h.span);
         else {
+          reservedKeys(more, h.span);
           palette = palette ?? [];
           for (const e of more) if (!palette.some((x) => x.key === e.key)) palette.push(e);
         }
@@ -386,6 +396,17 @@ class RoundParser {
   }
   private tokSpan(t: Token | undefined): Span {
     return t ? this.spanOf(t, t) : this.endSpan();
+  }
+  /** The text of tokens [from, to) as written (a space only where the source has one). */
+  private tokText(from: number, to: number): string {
+    let s = '';
+    for (let k = from; k < to; k++) {
+      const t = this.toks[k];
+      const p = this.toks[k - 1];
+      if (k > from && p && (p.endLine !== t.line || p.endCol < t.col)) s += ' ';
+      s += t.text;
+    }
+    return s;
   }
   /** E_SYNTAX at the current token and throw to the item-level recovery. */
   private fail(expected: string): never {
@@ -1388,6 +1409,7 @@ class RoundParser {
     }
 
     // suffix counts: "sc 5", "inc x6", "picot 4" (picot N = chains)
+    let suffix: string | undefined;
     if (count === undefined) {
       const t = this.peek();
       if (this.isInt(t) && !this.isPunct(this.peek(1), '-') && !this.isWord(this.peek(1), 'times', 'time', 'more')) {
@@ -1399,6 +1421,7 @@ class RoundParser {
         this.i++;
       } else if (this.isWord(t, 'x') && this.isInt(this.peek(1))) {
         count = this.peek(1)!.value!;
+        suffix = `${t!.text}${this.peek(1)!.text}`;
         this.i += 2;
       }
     }
@@ -1410,6 +1433,7 @@ class RoundParser {
 
     let target: Target | undefined;
     const t = this.peek();
+    const tStart = this.i;
     if (this.isWord(t, ...PREPS)) {
       if (t!.low === 'around') {
         // "fpdc around next st" (prep) vs. "*...* around" (repeat extent): only a prep if a place follows
@@ -1420,6 +1444,24 @@ class RoundParser {
         if (ok) target = this.parseTarget(false);
       } else {
         target = this.parseTarget(false);
+      }
+    }
+    if (target && count !== undefined) {
+      // "sc x3" and then a place, "sc x3 in next st" (open question 2-B): the count goes first,
+      // "3 sc in next st"; "sc in next st x3" repeats the stitch. ("sc 6 in ring" stays 6 sc in the
+      // ring: printer.test's canonical text has it.)
+      if (suffix !== undefined) {
+        const place = this.tokText(tStart, this.i);
+        this.err('E_SYNTAX', `"${this.tokText(start, this.i)}": a count after the stitch name cannot be followed by a place — write "${count} ${nm!.name} ${place}" for ${count} stitches in that one place, or "${nm!.name} ${place} x${count}" for 1 stitch in each of ${count} places.`, this.spanFrom(start));
+        throw new ParseError();
+      }
+      // a count and a counted place, "2 sc in next 8 sts" (open question 1-C): 2 in each, or 2 across?
+      const p = target.place;
+      if (count > 1 && p.kind === 'next' && (p.n ?? 1) > 1) {
+        const rest = this.tokText(tStart, this.i);
+        const each = /\bnext\b/i.test(rest) ? rest.replace(/\bnext\b/i, 'each of next') : rest.replace(/(\d)/, 'each of next $1');
+        this.err('E_SYNTAX', `"${this.tokText(start, this.i)}" does not say how many go in each place — write "${count} ${nm!.name} ${each}" for ${count} in each (${count * p.n!} in all), or "${nm!.name} ${rest}" for 1 in each.`, this.spanFrom(start));
+        throw new ParseError();
       }
     }
     // "sl st in first ch to form ring" / "sl st to form ring" are ring joins (notation.md section 2)
