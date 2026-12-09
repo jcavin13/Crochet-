@@ -171,15 +171,32 @@ interface Ctx {
   L: number[];
   lab: number[][];
   mir: number[][];
+  /**
+   * A foundation chain (an oval's, worked on both sides): a line of chains, not a cycle. A line
+   * maps onto itself only unchanged or end for end (chain j ↔ chain L − 1 − j); it cannot be shifted.
+   */
+  lin: boolean[];
+}
+
+/** How the legs into a foundation line move: 'id' (unchanged), 'rev' (end for end), or either. */
+type LineMap = 'id' | 'rev';
+/** Of the maps still possible for the legs into a line, those this leg (a → b) allows. */
+function lineMaps(was: Set<LineMap> | undefined, a: number, b: number, Lq: number, gap = 0): Set<LineMap> {
+  const out = new Set<LineMap>();
+  for (const m of was ?? (['id', 'rev'] as LineMap[])) {
+    if (m === 'id' ? a === b : a + b + gap === Lq - 1) out.add(m);
+  }
+  return out;
 }
 
 /**
  * Is round r invariant under shifting its elements by p, with anchors in round q moving by
  * shift(q)? shift(q) === null: any constant shift (determined from the first leg into q).
  */
-function rotOK(c: Ctx, r: number, p: number, shift: (q: number) => number | null): boolean {
+function rotOK(c: Ctx, r: number, p: number, shift: (q: number) => number | null | LineMap): boolean {
   const L = c.L[r], lab = c.lab[r], el = c.seqs[r].elems;
   const D = new Map<number, number>();
+  const M = new Map<number, Set<LineMap>>();
   for (let i = 0; i < L; i++) {
     const j = (i + p) % L;
     if (lab[i] !== lab[j]) return false;
@@ -192,6 +209,14 @@ function rotOK(c: Ctx, r: number, p: number, shift: (q: number) => number | null
       const Lq = c.L[q];
       if (!Lq) continue;
       let s = shift(q);
+      if (c.lin[q]) {
+        // a line is not shifted: its legs stay put or go end for end (the half turn of an oval)
+        const m = lineMaps(s === 'id' || s === 'rev' ? new Set([s]) : M.get(q), a[k].pos, b[k].pos, Lq);
+        if (!m.size) return false;
+        M.set(q, m);
+        continue;
+      }
+      if (s === 'id' || s === 'rev') return false;
       if (s === null) {
         const known = D.get(q);
         const d = mod(b[k].pos - a[k].pos, Lq);
@@ -215,6 +240,7 @@ function mirrorCentres(c: Ctx, r: number, p: number, okPrev: (q: number, cq: num
   for (let cc = 0; cc < Math.min(p, L) && out.length < limit; cc++) {
     let ok = true;
     const C = new Map<number, number>();
+    const Mq = new Map<number, Set<LineMap>>();
     for (let i = 0; i < L && ok; i++) {
       const j = mod(cc - i, L);
       if (lab[j] !== mir[i]) { ok = false; break; }
@@ -227,6 +253,14 @@ function mirrorCentres(c: Ctx, r: number, p: number, okPrev: (q: number, cq: num
         if (bk.round !== q || bk.gap !== a[k].gap) { ok = false; break; }
         const Lq = c.L[q];
         if (!Lq) continue;
+        if (c.lin[q]) {
+          // a mirror of the round leaves a foundation line as it is (the axis along the line) or
+          // turns it end for end (the axis across it); both are symmetries of a line
+          const m = lineMaps(Mq.get(q), a[k].pos, bk.pos, Lq, a[k].gap);
+          if (!m.size) { ok = false; break; }
+          Mq.set(q, m);
+          continue;
+        }
         // a gap leg sits at pos + gap/2: the gap after a[k] mirrors onto the gap after bk
         const cq = mod(a[k].pos + bk.pos + a[k].gap, Lq);
         const known = C.get(q);
@@ -466,6 +500,8 @@ function analyzeSingle(graph: Graph): SymmetryReport {
     L: S.rounds.map((r) => r.elems.length),
     lab: S.rounds.map((r) => r.elems.map((e) => intern.id(fullLabel(e)))),
     mir: S.rounds.map((r) => r.elems.map((e) => intern.id(mirrorLabel(e)))),
+    // a foundation chain of plain chains (an oval's): a line (see Ctx.lin)
+    lin: S.rounds.map((r) => graph.rounds[r.round]?.kind === 'foundation' && r.elems.length > 0 && r.elems.every((e) => e.kind === 'ch' && !e.legs.length)),
   };
   const nR = S.rounds.length;
   const cum: number[] = new Array(nR).fill(0);
@@ -480,6 +516,15 @@ function analyzeSingle(graph: Graph): SymmetryReport {
   for (let r = 0; r < nR; r++) {
     const L = c.L[r];
     if (!L) { cum[r] = cumPrev; cumMirror[r] = mirrorAlive; continue; }
+    if (c.lin[r]) {
+      // a line of chains: the half turn (end for end) and the two mirrors (along it, across it) —
+      // D2 — whatever its length; the rounds on it decide which of these the piece keeps
+      own[r] = 2; ownMirror[r] = true;
+      cum[r] = cumPrev === 0 ? 2 : gcd(2, cumPrev);
+      cumPrev = cum[r];
+      cumMirror[r] = mirrorAlive;
+      continue;
+    }
     // own order
     for (const n of divisorsDesc(L)) if (rotOK(c, r, L / n, () => null)) { own[r] = n; break; }
     // cumulative order
@@ -489,6 +534,8 @@ function analyzeSingle(graph: Graph): SymmetryReport {
     for (const n of divisorsDesc(bound)) {
       const ok = rotOK(c, r, L / n, (q) => {
         const Lq = c.L[q];
+        // a foundation line: unchanged by the whole turn, end for end by the half turn
+        if (c.lin[q]) return n === 1 ? 'id' : n === 2 ? 'rev' : NaN;
         if (Lq % n !== 0) return NaN; // impossible → mismatch
         return mod(dir * S.rounds[q].dir * (Lq / n), Lq);
       });
@@ -501,6 +548,7 @@ function analyzeSingle(graph: Graph): SymmetryReport {
     // cumulative mirror
     if (mirrorAlive) {
       const centres = mirrorCentres(c, r, L / cr, (q, cq) => {
+        if (c.lin[q]) return true;
         const Sq = S_m[q];
         if (!Sq) return true;
         const pq = c.L[q] / cum[q];
@@ -523,6 +571,8 @@ function analyzeSingle(graph: Graph): SymmetryReport {
   for (let r = 0; r < nR; r++) {
     const L = c.L[r];
     if (!L) continue;
+    // a foundation line has no repeat to break: it hands on its own symmetry (the half turn)
+    if (c.lin[r]) { cumBefore = cum[r]; continue; }
     const toks = defectTokens(c, r, repaired, removed, missing, dIntern);
     const t = toks.map((x) => x.id);
     // the order this round "should" have: what the piece had below it, else the next round's own
