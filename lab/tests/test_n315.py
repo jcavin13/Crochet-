@@ -58,8 +58,9 @@ def test_drop_petals_network_matches_the_app_spring_for_spring():
     k = int(net.slack.sum())
     w = sum((int(net.i[q]) + 1) * (int(net.j[q]) + 1) * (int(net.kind[q]) + 1) * float(net.L[q]) * (2 if net.slack[q] else 1) for q in range(m))
     assert m == 388 and k == 69
-    assert abs(s - 3318.158945) < 1e-5
-    assert abs(w / 39486689.51515531 - 1) < 1e-10
+    # (audit 2026-12-08) the six drop-join wale springs keep MIN_REST*w_ch instead of 0; same numbers as the app test
+    assert abs(s - 3320.888945) < 1e-5
+    assert abs(w / 39506218.11515531 - 1) < 1e-10
 
 
 # ---- round 9 (mirror of app/src/core/sim/blocked9.test.ts) --------------------------------------
