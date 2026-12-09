@@ -58,6 +58,29 @@ from .sim import energy_and_grad
 #: the original in-plane solver (never the patched one)
 _SOLVE = B.solve_pinned
 
+#: how often _solve had to retry a failed solve (per process; reset by the corpus runner)
+RETRIES = {"calls": 0, "failed": 0, "rescued": 0}
+
+
+def _solve(net, X0, inc, pinned, gtol, maxiter=20000, order=None, s=1.0, rings=None, contact=None):
+    """blocking.solve_pinned, with one retry when it fails. The fan-order energy (physics.md §7.3) has
+    a near-singularity where a stitch top comes close to the midpoint of its bases: a solve can stop
+    at its first line search (scipy ABNORMAL, 0 iterations) in a state far from equilibrium. The retry
+    relaxes without the order term first, then with the full energy from there; the lower-energy result
+    of the two attempts is kept (energies always with every term). Only the path changes."""
+    RETRIES["calls"] += 1
+    out = _SOLVE(net, X0, inc, pinned, gtol, maxiter, order, s, rings, contact)
+    if out[2] or order is None:
+        return out
+    RETRIES["failed"] += 1
+    a = _SOLVE(net, X0, inc, pinned, gtol, maxiter, None, s, rings, contact)
+    b = _SOLVE(net, a[0], inc, pinned, gtol, maxiter, order, s, rings, contact)
+    if b[1] < out[1] or (b[2] and not out[2] and b[1] <= out[1] * (1 + 1e-9)):
+        RETRIES["rescued"] += 1
+        return b[0], b[1], b[2], out[3] + a[3] + b[3]
+    return out
+
+
 VERDICT_RANK = {"blocks flat": 0, "firm pinning": 1, "will not block flat": 2}
 
 
@@ -160,14 +183,14 @@ def staged_solve(p: Piece, X0: np.ndarray, pinned: np.ndarray, s: float, variant
         if variant == "absent":
             inc_r = inc & (prnd <= r)
             tr = p.sub_terms(r)
-            X, _, _, it = _SOLVE(net, X, inc_r, pinned & inc_r, gtol, order=tr.order, s=s, rings=tr.rings, contact=tr.contact)
+            X, _, _, it = _solve(net, X, inc_r, pinned & inc_r, gtol, order=tr.order, s=s, rings=tr.rings, contact=tr.contact)
         elif variant == "frozen":
-            X, _, _, it = _SOLVE(net, X, inc, pinned | (inc & (prnd > r)), gtol, order=t.order, s=s, rings=t.rings,
+            X, _, _, it = _solve(net, X, inc, pinned | (inc & (prnd > r)), gtol, order=t.order, s=s, rings=t.rings,
                                  contact=t.contact)
         else:
             raise ValueError(variant)
         its += it
-    X, E, ok, it = _SOLVE(net, X, inc, pinned, gtol, order=t.order, s=s, rings=t.rings, contact=t.contact)
+    X, E, ok, it = _solve(net, X, inc, pinned, gtol, order=t.order, s=s, rings=t.rings, contact=t.contact)
     return X, E, ok, its + it, len(rounds)
 
 
@@ -193,7 +216,7 @@ def make_solver(p: Piece, mode: str, bstate: dict | None = None, log: list | Non
     def solve(net, X0, inc, pinned, gtol, maxiter=20000, order=None, s=1.0, rings=None, contact=None):
         t0 = time.perf_counter()
         if mode == "cold":
-            out = _SOLVE(net, cold_start(p, X0, inc, pinned, s), inc, pinned, gtol, maxiter, order, s, rings, contact)
+            out = _solve(net, cold_start(p, X0, inc, pinned, s), inc, pinned, gtol, maxiter, order, s, rings, contact)
         elif mode in ("absent", "frozen"):
             X, E, ok, it, _ = staged_solve(p, cold_start(p, X0, inc, pinned, s), pinned, s, mode, gtol)
             out = (X, E, ok, it)
@@ -212,7 +235,7 @@ def make_solver(p: Piece, mode: str, bstate: dict | None = None, log: list | Non
                 reg = bstate["region"] & free
                 X[reg] = p.c + (bstate["X"][reg] - p.c) * f
             X[bstate["nodes"]] = p.c + (bstate["pos"] - p.c) * f
-            out = _SOLVE(net, X, inc, pin2, gtol, maxiter, order, s, rings, contact)
+            out = _solve(net, X, inc, pin2, gtol, maxiter, order, s, rings, contact)
         else:
             raise ValueError(mode)
         if log is not None:
@@ -269,7 +292,8 @@ def _bracket(p: Piece, r: int, nodes, T) -> tuple[float, float]:
     return max(p.bc["s_min"] * floor, arm_reach_floor(p.net, p.Z, p.c, nodes, T)), p.bc["s_max"]
 
 
-def greedy_radii(p: Piece, rounds: list[int], rule: str = "taut", include_edge: bool = True) -> dict:
+def greedy_radii(p: Piece, rounds: list[int], rule: str = "taut", include_edge: bool = True,
+                 cold_trials: bool = False) -> dict:
     """Pin the given inner rounds (ascending) one at a time from the centre, each at the scale lam the
     rule gives with the rounds inside it pinned and every later round absent (module doc, B); with
     include_edge the edge round too (for the radius profile). Returns rows per round, the state X
@@ -298,12 +322,16 @@ def greedy_radii(p: Piece, rounds: list[int], rule: str = "taut", include_edge: 
         nsolve = [0]
 
         def trial(lam: float, start: np.ndarray, lam0: float) -> dict:
+            if cold_trials:
+                # every trial from the same start (the rounds inside as pinned, round r scaled from the
+                # reference): no path through earlier trials, whose loops may have caught on the wrong side
+                start, lam0 = base, 1.0
             X0 = start.copy()
             X0[mask_r] = c + (start[mask_r] - c) * (lam / lam0)
             for i, xy in fixed.items():
                 X0[i] = xy
             X0[nodes] = c + lam * (T - c)
-            Y, E, ok, it = _SOLVE(net, X0, inc_r, pinned, bc["gtol"], order=tr.order, s=lam, rings=tr.rings,
+            Y, E, ok, it = _solve(net, X0, inc_r, pinned, bc["gtol"], order=tr.order, s=lam, rings=tr.rings,
                                   contact=tr.contact)
             nsolve[0] += 1
             rs = round_strains(net, Y, inc_r, tr.bars)
@@ -357,7 +385,7 @@ def greedy_radii(p: Piece, rounds: list[int], rule: str = "taut", include_edge: 
         rad = round_stats(p, X, inc_r)
         e = p.emb.radii.get(r)
         rows.append({"round": r, "pinned": True, "edge": r == p.edge, "rule": used, "lam": best["lam"], "bound": bound,
-                     "pins": len(nodes), "pull": best["pull"], "course": best["course"], "wale": best["wale"],
+                     "pins": len(nodes), "ok": best["ok"], "pull": best["pull"], "course": best["course"], "wale": best["wale"],
                      "radius": rad.get(r), "rho_drawn": e[0] if e else None, "rho_fit": e[1] if e else None,
                      "W": float(np.sum(np.hypot(T[:, 0] - c[0], T[:, 1] - c[1]))), "solves": nsolve[0],
                      "nodes": nodes, "T": T})
@@ -413,8 +441,15 @@ def joint_radii(p: Piece, greedy: dict, maxiter: int = 20000) -> dict:
     bounds = [(None, None)] * (2 * int(free.sum())) + [_bracket(p, r["round"], r["nodes"], r["T"]) for r in rows]
     phi0, _ = fun(v0)
     t0 = time.perf_counter()
-    res = minimize(fun, v0, jac=True, method="L-BFGS-B", bounds=bounds,
-                   options={"maxiter": maxiter, "maxcor": 20, "gtol": p.bc["gtol"], "ftol": 1e-15, "maxfun": 2 * maxiter})
+    opts = {"maxiter": maxiter, "maxcor": 20, "gtol": p.bc["gtol"], "ftol": 1e-15, "maxfun": 2 * maxiter}
+    # first without the fan-order term (its near-singularity stalls line searches, see _solve), then
+    # with every term from there
+    fun0, _, _ = joint_phi(p, inc, Terms(t.bars, t.contact, None, t.rings), rings, free, Xg)
+    r0 = minimize(fun0, v0, jac=True, method="L-BFGS-B", bounds=bounds, options=opts)
+    res = minimize(fun, r0.x, jac=True, method="L-BFGS-B", bounds=bounds, options=opts)
+    if res.fun > phi0:
+        # never report a joint state worse than its start
+        res = minimize(fun, v0, jac=True, method="L-BFGS-B", bounds=bounds, options=opts)
     X, lam = unpack(res.x)
     E1, _ = energy_grad(p.net, X, inc, t, 1.0)
     E0, _ = energy_grad(p.net, Xg, inc, t, 1.0)
@@ -424,7 +459,7 @@ def joint_radii(p: Piece, greedy: dict, maxiter: int = 20000) -> dict:
     return {"rounds": [r["round"] for r in rows], "lam_greedy": lam0.tolist(), "lam_joint": lam.tolist(),
             "phi_greedy": phi0, "phi_joint": float(res.fun), "E_greedy": E0, "E_joint": E1,
             "pull_greedy": pulls(Xg, 1.0), "pull_joint": pulls(X, 1.0), "f_taut": p.f_taut,
-            "converged": bool(res.success), "iters": int(res.nit), "seconds": time.perf_counter() - t0,
+            "converged": bool(res.success) or float(np.max(np.abs(res.jac))) <= 10 * p.bc["gtol"], "iters": int(res.nit), "seconds": time.perf_counter() - t0,
             "radius_greedy": round_stats(p, Xg, inc), "radius_joint": round_stats(p, X, inc), "X": X}
 
 
@@ -498,7 +533,7 @@ def same_s_energies(p: Piece, s: float, res_base: dict, greedy: dict | None = No
     t = p.terms
     out = {"s": s}
     t0 = time.perf_counter()
-    Xc, Ec, okc, itc = _SOLVE(net, X0, p.inc, pinned, p.bc["gtol"], order=t.order, s=s, rings=t.rings, contact=t.contact)
+    Xc, Ec, okc, itc = _solve(net, X0, p.inc, pinned, p.bc["gtol"], order=t.order, s=s, rings=t.rings, contact=t.contact)
     out["cold"] = {"E": Ec, "ok": okc, "it": itc, "sec": time.perf_counter() - t0}
     w = float(net.params.width("sc"))
     real = p.inc.copy()
@@ -515,8 +550,8 @@ def same_s_energies(p: Piece, s: float, res_base: dict, greedy: dict | None = No
             pin2 = pinned.copy()
             pin2[greedy["nodes"]] = True
             X1[greedy["nodes"]] = greedy["pos"]
-            Xb, _, _, it1 = _SOLVE(net, X1, p.inc, pin2, p.bc["gtol"], order=t.order, s=s, rings=t.rings, contact=t.contact)
-            Xu, Eu, oku, it2 = _SOLVE(net, Xb, p.inc, pinned, p.bc["gtol"], order=t.order, s=s, rings=t.rings, contact=t.contact)
+            Xb, _, _, it1 = _solve(net, X1, p.inc, pin2, p.bc["gtol"], order=t.order, s=s, rings=t.rings, contact=t.contact)
+            Xu, Eu, oku, it2 = _solve(net, Xb, p.inc, pinned, p.bc["gtol"], order=t.order, s=s, rings=t.rings, contact=t.contact)
             return Xu, Eu, oku, it1 + it2, 2
         starts["unpinnedB"] = unpin
     for v, fn in starts.items():

@@ -17,6 +17,10 @@ from .insideout_corpus import load_runs
 RANK = {"blocks flat": 0, "firm pinning": 1, "will not block flat": 2, "not judged": -1}
 SHORT = {"blocks flat": "flat", "firm pinning": "firm", "will not block flat": "will not", "not judged": "n/j"}
 FOCUS_EXTRA = ["vintage-white-cosy-rosette-8", "vintage-priscilla-gap-shell-rosette-6", "hyperbolic_plane"]
+CTAB = ["flat_sc_circle", "flat_dc_circle", "simple_doily", "hyperbolic_plane", "sunburst-dtr-doily-20",
+        "spiral-sc-mat-fan-edge", "vintage-beeton-doyley-mesh-wheel-8", "vintage-white-cosy-rosette-8",
+        "vintage-priscilla-gap-shell-rosette-6", "vintage-beeton-doyley-rosette-8", "wheel-mesh-centrepiece-8",
+        "vintage-lambert-star-bottom-7", "vintage-white-fringe-wheel-20", "vintage-beeton-doyley-star-16"]
 PROFILE = ["sunburst-dtr-doily-20", "vintage-beeton-doyley-mesh-wheel-8", "vintage-white-cosy-rosette-8"]
 
 
@@ -32,7 +36,7 @@ def configs(runs):
     """(label, part, key) of every block_flat variant."""
     return [("cold", "A", "cold"), ("staged absent", "A", "absent"), ("staged frozen", "A", "frozen"),
             ("B taut k=1", "Bt", "k1"), ("B taut k=2", "Bt", "k2"), ("B taut k=3", "Bt", "k3"),
-            ("B taut k=1 fixed", "Bt", "fixed1"),
+            ("B taut k=1 fixed", "Bt", "fixed1"), ("B taut k=1 cold trials", "Btc", "k1"),
             ("B neutral k=1", "Bn", "k1"), ("B neutral k=2", "Bn", "k2"), ("B neutral k=3", "Bn", "k3")]
 
 
@@ -73,8 +77,9 @@ def main(argv=None) -> None:
     print(f"runs: {len(runs)}; corpus pieces with part A: {len(corpus)} of {len(idx)}; fixtures: {fixtures}")
     for n, p, e in errs:
         print(f"ERROR {n} {p}: {e}")
-    missing = [(n, p) for n in idx for p in ("A", "Bt", "Bn") if (n, p) not in runs]
-    print("missing:", missing)
+    missing = sorted({n for n in idx for p in ("A", "Bt", "Bn") if (n, p) not in runs})
+    print("pieces missing a full part:", missing)
+    print("reduced runs:", sorted((n, p) for (n, p) in runs if p in ("A0", "Bt1")))
 
     # parity with the app's verdicts
     if app:
@@ -97,6 +102,22 @@ def main(argv=None) -> None:
         ls = [m for m in moved if RANK[m[2]] > RANK[m[1]]]
         ch = "; ".join(f"{m[0]} ({SHORT[m[1]]} → {SHORT[m[2]]})" for m in moved)
         print(f"| {lab} | {n} | {same} | {len(fl)} | {len(ls)} | {ch} |")
+    print("\nstaged against cold (the same cold start, relaxed all at once):")
+    for var in ("absent", "frozen"):
+        moved = [(n, runs[(n, "A")]["cold"]["verdict"], runs[(n, "A")][var]["verdict"]) for n in corpus
+                 if "cold" in runs[(n, "A")] and runs[(n, "A")]["cold"]["verdict"] != runs[(n, "A")][var]["verdict"]]
+        print(f"  {var}: {len(moved)} of {len(corpus)} differ: " + "; ".join(f"{m[0]} ({SHORT[m[1]]} → {SHORT[m[2]]})" for m in moved))
+    print("\nshown state not converged (corpus + fixtures):")
+    allq = corpus + fixtures
+    for lab, part, key in [("base", "A", "base")] + configs(runs):
+        recs = [runs[(n, part)][key] for n in allq if (n, part) in runs and key in runs[(n, part)]]
+        print(f"  {lab}: {sum(1 for r in recs if not r['converged'])} of {len(recs)}")
+    tot = Counter()
+    for (n, p_), r in runs.items():
+        for k, x in (r.get("retries") or {}).items():
+            tot[(p_, k)] += x
+    print("  solver retries (calls / failed / rescued) per part:",
+          {p_: (tot[(p_, 'calls')], tot[(p_, 'failed')], tot[(p_, 'rescued')]) for p_ in ("A", "Bt", "Bn", "Btc", "Bt1")})
     print("\nfixtures:")
     for name in fixtures:
         A, Bt, Bn = runs.get((name, "A")), runs.get((name, "Bt")), runs.get((name, "Bn"))
@@ -105,10 +126,11 @@ def main(argv=None) -> None:
               f"neutral {v(Bn, 'k1')}/{v(Bn, 'k2')}/{v(Bn, 'k3')}")
 
     # ---- A: same pins, same size: different minimum? ------------------------------------------
-    print("\n### A: final state at the base's pin-out size, against a cold all-at-once solve\n")
+    print("\n### A: final state at the base's pin-out size, against a cold all-at-once solve (both converged)\n")
     allp = corpus + fixtures
     for var in ("absent", "frozen", "unpinnedB"):
-        rows = [runs[(n, "A")]["same_s"][var] for n in allp if (n, "A") in runs and var in runs[(n, "A")].get("same_s", {})]
+        rows = [runs[(n, "A")]["same_s"][var] for n in allp if (n, "A") in runs and var in runs[(n, "A")].get("same_s", {})
+                and runs[(n, "A")]["same_s"]["cold"]["ok"] and runs[(n, "A")]["same_s"][var]["ok"]]
         if not rows:
             continue
         ratio = np.array([r["ratio"] for r in rows if r["ratio"] is not None])
@@ -164,6 +186,9 @@ def main(argv=None) -> None:
     print("|---|---|---|---|---|---|---|---:|---|---|---|")
     for n, why in focus:
         A, Bt, Bn = runs.get((n, "A")), runs.get((n, "Bt")), runs.get((n, "Bn"))
+        if not A and (n, "A0") in runs:
+            A, Bt = runs[(n, "A0")], runs.get((n, "Bt1"))
+            why += " (reduced run)"
         if not A or "base" not in A:
             print(f"| {n} | {why} | not run | | | | | | | | |")
             continue
@@ -224,11 +249,19 @@ def main(argv=None) -> None:
         d = np.abs(np.array(j["lam_joint"]) - np.array(j["lam_greedy"]))
         dl.append((n, float(d.max()), float(np.median(d))))
         pg = max(abs(x / j["f_taut"] - 1) for x in j["pull_greedy"])
+        if n not in CTAB:
+            continue
         print(f"| {n} | {len(d)} | {d.max():.3f} | {np.median(d):.3f} | {j['lam_greedy'][-1]:.3f} / {j['lam_joint'][-1]:.3f} | "
               f"{j['phi_greedy']:.4g} → {j['phi_joint']:.4g} | {j['E_joint'] / j['E_greedy'] if j['E_greedy'] else float('nan'):.3f} | "
               f"{pg:.1f} | {'yes' if j['converged'] else 'no'} |")
     if dl:
+        conv = [n for n in allp if (n, "Bt") in runs and runs[(n, "Bt")].get("joint", {}).get("converged")]
         mx = np.array([x[1] for x in dl])
+        mxc = np.array([x[1] for x in dl if x[0] in conv])
+        pulls = [max(abs(x / runs[(n, "Bt")]["joint"]["f_taut"] - 1) for x in runs[(n, "Bt")]["joint"]["pull_greedy"]) for n, *_ in dl]
+        print(f"\njoint converged on {len(conv)} of {len(dl)}; on those max |dlam| median {np.median(mxc):.3f}, "
+              f"90th pct {np.percentile(mxc, 90):.3f}, <= 0.02: {int(np.sum(mxc <= 0.02))}, <= 0.05: {int(np.sum(mxc <= 0.05))}; "
+              f"greedy end pulls: median worst ring {np.median(pulls):.1f} x f_taut off")
         print(f"\npieces {len(dl)}: max |dlam| median {np.median(mx):.3f}, 90th pct {np.percentile(mx, 90):.3f}; "
               f"<= 0.02: {int(np.sum(mx <= 0.02))}; <= 0.05: {int(np.sum(mx <= 0.05))}")
 
@@ -252,6 +285,33 @@ def main(argv=None) -> None:
             print(f"| {r + 1} | {_f(row.get('rho_drawn'))} | {_f(f.get('fit_rho'))} | {_f(f.get('r'))} | "
                   f"{_f(row.get('lam'), 3)} | {_f(row.get('radius'))} | {_f((k1r.get(str(r)) or {}).get('radius'))} | "
                   f"{_f(jr.get(str(r)))} | {_f((base_r.get(str(r)) or {}).get('radius'))} |")
+
+    print("\n### Greedy radii: warm against cold trial starts (taut, k = 1)\n")
+    dd, vv = [], []
+    for n in allp:
+        Bt, Bc = runs.get((n, "Bt")), runs.get((n, "Btc"))
+        if not Bt or not Bc or "greedy1" not in Bt or "greedy1" not in Bc:
+            continue
+        a_ = {r["round"]: r["lam"] for r in Bt["greedy1"] if r.get("pinned")}
+        b_ = {r["round"]: r["lam"] for r in Bc["greedy1"] if r.get("pinned")}
+        d = [abs(a_[r] - b_[r]) for r in a_ if r in b_]
+        if d:
+            dd.append((n, max(d)))
+        if Bt["k1"]["verdict"] != Bc["k1"]["verdict"]:
+            vv.append((n, Bt["k1"]["verdict"], Bc["k1"]["verdict"]))
+    if dd:
+        m = np.array([x[1] for x in dd])
+        print(f"pieces {len(dd)}: largest |dlam| per piece median {np.median(m):.3f}, 90th pct {np.percentile(m, 90):.3f}, "
+              f"max {m.max():.3f} ({max(dd, key=lambda x: x[1])[0]}); > 0.05 on {int(np.sum(m > 0.05))}")
+        print("verdict differs:", "; ".join(f"{n} ({SHORT[x]} → {SHORT[y]})" for n, x, y in vv) or "none")
+    print("\n### Largest pieces (reduced runs)\n")
+    for n in sorted({n for (n, p_) in runs if p_ in ("A0", "Bt1")}):
+        A0, B1 = runs.get((n, "A0")), runs.get((n, "Bt1"))
+        b = A0.get("base") if A0 else None
+        k = B1.get("k1") if B1 else None
+        print(f"  {n}: edge only {b and SHORT[b['verdict']]} {b and pct(b['needed'])} ({A0 and round(A0['seconds'])} s); "
+              f"B taut k=1 {k and SHORT[k['verdict']]} {k and pct(k['needed'])}, wale stretch {k and pct(k['wale_stretch'])}, "
+              f"inner compression {k and pct(k['inner_compression'])} ({B1 and round(B1['seconds'])} s)")
 
     if a.fig_dir:
         figures(runs, corpus, fixtures, a.fig_dir, a.cache)

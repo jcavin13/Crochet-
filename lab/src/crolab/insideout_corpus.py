@@ -13,6 +13,8 @@ Parts:
   Bt   pins left in, rule "taut", every k = 1, 2, 3 rounds (template), k = 1 with fixed inner pins;
        the greedy radius rows; C: the joint radii for k = 1
   Bn   the same with rule "neutral" (template, k = 1, 2, 3)
+  Btc  sensitivity: Bt's k = 1 (template) with every greedy trial started cold
+  A0, Bt1  reduced parts for the largest pieces: block_flat as it is; B taut k = 1 (template) only
 
   uv run python -m crolab.insideout_corpus --cache DIR [--parts A,Bt,Bn] [--procs 3] [--only a,b] [--max-nodes N]
 """
@@ -70,6 +72,8 @@ def flatness_rows(net) -> dict:
 
 def run_part(name: str, path: str, part: str) -> dict:
     t0 = time.perf_counter()
+    for k in io.RETRIES:
+        io.RETRIES[k] = 0
     net = build_network(G.load(path))
     p = io.prepare(net)
     rec: dict = {"name": name, "part": part, "nodes": net.n_nodes, "kind": p.emb.kind, "edge": p.edge,
@@ -83,6 +87,26 @@ def run_part(name: str, path: str, part: str) -> dict:
                 rec[m] = io.run_block(p, m)[0]
             gr = io.greedy_radii(p, io.pinned_rounds(p, 1), "taut") if p.edge >= 1 else None
             rec["same_s"] = io.same_s_energies(p, base["shown_s"], raw, gr)
+        elif part == "A0":
+            # large pieces: block_flat as it is only
+            rec["base"] = io.run_block(p, "base")[0]
+            rec["flatness"] = flatness_rows(net)
+        elif part == "Bt1":
+            # large pieces: pins in every round, rule taut, template only
+            if p.edge < 1:
+                rec["skipped"] = "not a piece of rounds pinned on a round"
+            else:
+                gr = io.greedy_radii(p, io.pinned_rounds(p, 1), "taut")
+                rec["greedy1"] = gr["rows"]
+                rec["k1"] = io.run_block(p, "B", gr)[0]
+        elif part == "Btc":
+            # sensitivity: the taut greedy search with every trial started cold (no warm start)
+            if p.edge < 1:
+                rec["skipped"] = "not a piece of rounds pinned on a round"
+            else:
+                gr = io.greedy_radii(p, io.pinned_rounds(p, 1), "taut", cold_trials=True)
+                rec["greedy1"] = gr["rows"]
+                rec["k1"] = io.run_block(p, "B", gr)[0]
         elif part in ("Bt", "Bn"):
             rule = "taut" if part == "Bt" else "neutral"
             if p.edge < 1:
@@ -103,6 +127,7 @@ def run_part(name: str, path: str, part: str) -> dict:
     except Exception as e:  # noqa: BLE001
         rec["error"] = repr(e)
         rec["trace"] = traceback.format_exc()
+    rec["retries"] = dict(io.RETRIES)
     rec["seconds"] = time.perf_counter() - t0
     return _clean(rec)
 
