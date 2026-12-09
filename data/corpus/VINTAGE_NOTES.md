@@ -33,7 +33,7 @@ scan are transcribed.
 | 8 | *Old and New Designs in Crochet Work*, Book No. 8 | Sophie T. LaCroix | St. Louis Fancy Work Co. ("Copyrighted and Published by") | **not confirmed**: no date found in the scan; the owner's label "1900" could not be verified; the series list on p. 5 names eleven books | 40 | `oldnewdesignsi00lacr` | edgings, medallions, centerpieces with rose medallions, mats | 0 | **skipped for provenance**: the edition year cannot be established from the scan, so pre-1929 publication is not confirmed |
 | 9 | *The Priscilla Crochet Book; a selection of useful articles from the Modern Priscilla with several new designs never before published* | ed. Lola Burks Hettich | The Priscilla Publishing Company, 85 Broad Street, Boston | 1908 ("Copyright, 1908"; LC stamp FEB 17 1908) | 60 | `priscillacrochet00hett` | wool garments for women and babies (shawls, hoods, sacks, bootees), star and knot stitch | 0 | no doilies or round lace; round items are caps and hoods in star/knot stitch |
 | 10 | *The Priscilla Crochet Book: Centrepieces and Doilies. A collection of beautiful pieces in which are many that are new and novel and many that are old and rare* | ed. Belle Robinson | The Priscilla Publishing Company, 85 Broad Street, Boston | 1915 ("Copyright, 1915") | 52 | `priscillacrochet01robi` | about 100 centrepieces and doilies: solid and mesh doilies, Cluny, roll stitch, knot stitch, medallions, borders for linen centres | **7** (3 + 1 project in batch 2; Figs. 80, 76 and 67 in batch 7) | the richest source; most pieces are borders round a linen centre, joined medallions, or use roll/knot stitches or work into picots |
-| 11 | *The Priscilla Crochet Book: Edgings and Insertions* | (IA metadata: ed. Eliza A. Taylor; no title page in the scan) | The Priscilla Publishing Co., Boston (cover) | **not printed in the scan** (cover and an advertisement only; the advertisement mentions 1911, so after 1911; owner's label 1913) | 46 | `priscillacrochet00tayl` | edgings and insertions worked in rows | 0 | skipped: no pieces in the round; year not confirmed from the scan |
+| 11 | *The Priscilla Crochet Book: Edgings and Insertions* | (IA metadata: ed. Eliza A. Taylor; no title page in the scan) | The Priscilla Publishing Co., Boston (cover) | **not printed in the scan** (cover and an advertisement only; the advertisement mentions 1911, so after 1911; owner's label 1913). **Accepted as 1913 by the owner on 2026-12-08**, through the matching Antique Pattern Library copy, which prints "Copyright, 1913" (`docs/corpus_batch9_decisions.md`) | 46 | `priscillacrochet00tayl` | edgings and insertions worked in rows | 0 | skipped until batch 9: no pieces in the round, year not confirmed; in batch 9 (date accepted) Figs. 8 and 10 were read and skipped (inconsistent counts; scallops joined back to the one below) |
 | 12 | *The Priscilla Filet Crochet Book: a collection of beautiful designs in filet crochet, equally adapted to cross-stitch, beads and canvas, with working directions* | Belle Robinson | The Priscilla Publishing Company, Boston | 1915 ("Copyright, 1915") | 62 | `priscillafiletc00robi` | charted filet designs (rows) | 0 | skipped: charted filet in rows; transcription would mean reading charts from images, and in-the-round pieces had priority |
 | 13 | *Priscilla Wool Crochet Book: a selection of useful articles from the Modern Priscilla* | ed. Lola Burks Hettich | The Priscilla Publishing Company, Boston | 1912 ("1908 Revised 1912"; "Copyright, 1912") | 56 | `priscillawoolcro00hett` | the 1908 wool garments, revised | 0 | skipped: garments, no round lace |
 | 14 | *The Lady's Crochet-Book, containing over three dozen easy patterns* | "Author of The Lady's Knitting-Book" (IA metadata: Elvina Mary Corbould) | Anson D. F. Randolph & Company, 900 Broadway, New York | 1879 ("Copyright, 1879") | 72 | `ladyscrochetbook00corb` | antimacassars, mats, shawls, baby clothes, edgings | **2** (batch 5: Antimacassar star, Handsome Antimacassar ring) | Rose Antimacassar: rounds 3-5 work behind into "the inlet" of round 1 and the roses are joined; mats "increase about every 4 or 5 stitches" over a cord |
@@ -43,7 +43,15 @@ scan are transcribed.
 | 18 | *The Rundall Book of Edgings, Medallions, Insertions and Tatting* | "Collected and arranged by Myrtle V. Rundall" | Needlework, Marion, Iowa (printed by The Torch Press, Cedar Rapids) | 1915 ("Copyright, 1915, by Myrtle V. Rundall", PDF p. 4, read from the image; the OCR reads "1815"); LC stamp "JAN 20 1916", "©CLA418545" | 24 | `rundallbookofedg00rund` | edgings and insertions in rows, round medallions, Hardanger crochet on linen, braid laces, tatting; no printed page numbers | **2** (batch 6: Figs. 14, 19) | most edgings print one repeat or less ("continue"); several need rings made mid-row (N1), the drop-loop join (N2) or short rows (N6); some are on linen or braid (V7) |
 | 19 | *The Priscilla Tatting Book No. 2. A collection of beautiful and useful patterns with directions for working* | "Edited by Julia E. Sanders" (IA metadata: Jessie M. De Witt; the printed editor is recorded) | The Priscilla Publishing Company, 85 Broad Street, Boston | 1915 ("Copyright, 1915", PDF p. 9; LC stamp "AUG -4 1915", "©CLA401984", PDF p. 10). The owner's label "Priscilla Tatting Book 1909" is wrong: this is No. 2 | 64 | `priscillatatting00dewi` | tatting; three small crochet pieces (balls for a bag, a jabot ornament, a butterfly body) | **3** (batch 6) | the rest is tatting (out of scope) |
 | 20 | *The New Maltese Crochet Designs, complete with instructions* | (none printed; IA metadata: Anna Francis) | The Riley-Francis Co., Covington, Kentucky | 1915 ("Copyright, 1915, by The Riley-Francis Co."; LC stamp "DEC 24 1915", "©CLA420062") | 32 | `newmaltesecroche00fran` | hairpin (Maltese) crochet: strips, rosettes, edgings | 0 | blocked: hairpin strip (N3) and knot stitch (N4) |
-| 21 | *The Crochet Book, containing the prize medal antimacassars in raised crochet* (the archive catalogue: seventeenth series) | Mlle. Riego de la Branchardière ("by appointment to H.R.H. the Princess of Wales") | Simpkin, Marshall, and Co., London; "and of the Authoress, 238 Oxford Street" | 1870 (title page "1870.", "Entered at Stationers' Hall") | not downloaded (OCR text only) | `crochetbookseven00rieg` (Boston Public Library copy) | three antimacassars in raised crochet (roses and carnations, Medieval Rose, vine) made of sprays, roses, medallions and joining bars; Greek lace squares and crosses; the book's own stitch definitions (pp. 35-36) | **1** (batch 8: The Medieval Rose) | read from the archive's OCR text (`archive.org/stream/…_djvu.txt`) only: the scan's file hosts were not reachable in batch 8, so no page image was checked |
+| 21 | *The Crochet Book, containing the prize medal antimacassars in raised crochet* (the archive catalogue: seventeenth series) | Mlle. Riego de la Branchardière ("by appointment to H.R.H. the Princess of Wales") | Simpkin, Marshall, and Co., London; "and of the Authoress, 238 Oxford Street" | 1870 (title page "1870.", "Entered at Stationers' Hall") | 56 (the scan was supplied by the owner in batch 9; batch 8 had the OCR text only) | `crochetbookseven00rieg` (Boston Public Library copy) | three antimacassars in raised crochet (roses and carnations, Medieval Rose, vine) made of sprays, roses, medallions and joining bars; Greek lace squares and crosses; the book's own stitch definitions (pp. 35-36) | **2** (batch 8: The Medieval Rose; batch 9: the Vine Pattern's 1st Leaf) | the Medieval Rose was read from the archive's OCR text (`archive.org/stream/…_djvu.txt`) in batch 8, when the scan's file hosts were not reachable; in batch 9 its page was checked against the page image (PDF p. 28, printed p. 20): the text matches (the OCR's "woik" is "work" on the page). The Vine leaf was read from the page images (PDF pp. 30-31) |
+| 22 | *Crochet Explained and Illustrated, Second Series*, with "Directions for Twenty-four Crochet Doilies in very Beautiful Open Patterns" | Cornelia Mee | David Bogue, Fleet Street, London | 1846 (title page "MDCCCXLVI") | n/a | `crochetexplaine01meegoog` (the First Series, 1845, `crochetexplaine00meegoog`, gives the stitch definitions) | 24 numbered doilies with engravings; the doily section has its own pagination | **5** (batch 9: First, Fifth, Sixth, Fourteenth (rounds 1-12) and Sixteenth Doilies) | the earliest book in the corpus; "long stitch" = UK treble, from the First Series p. 4 |
+| 23 | *The Dictionary of Needlework, an Encyclopaedia of Artistic, Plain, and Fancy Needlework* | S. F. A. Caulfeild and Blanche C. Saward | L. Upcott Gill, London | 1882 (title page, PDF p. 7) | 546 | `dictionaryofneed00caul_1` | article "Crochet" (PDF pp. 114-143): stitch definitions and about 15 worked examples | **3** (batch 9: Raised Rose large and small, Wool Aster) | see `docs/corpus_batch9_books-b.md` |
+| 24 | *Edgings, Insertions, Medallions* Crochet Book No. 5 | designed by Anne Orr | J. & P. Coats (R.I.) Incorporated, Pawtucket, R.I. | 1920 ("Copyrighted 1920") | n/a | `jpcoats-5` (Public Domain Mark 1.0) | edgings, insertions, medallions | **1** (batch 9: Medallion No. 20) | skipped in batch 8 from the OCR text alone; read from the page image in batch 9 (`docs/corpus_batch9_trade-a.md`) |
+| 25 | *Center Pieces and Lunch Sets in Crochet Work* | Anne Orr | Anne Orr, Nashville, Tenn. | 1915 ("Copyrighted September, 1915") | n/a | `centerpieceslung00orra` | centrepieces and lunch sets | **1** (batch 9: Star Lunch Set, Small Piece, rows 1-12) | skipped in batch 8 from the OCR text alone |
+| 26 | *Corticelli Lessons in Crochet*, Book No. 5 | (none; publisher) | The Corticelli Silk Mills, Florence, Mass. | 1919 ("Copyright, 1919, by Nonotuck Silk Company") | n/a | none: Antique Pattern Library scan ("Scans donated by Judith Adele, new layout and edit by P.J. Bartl", 06.2011), CC BY-NC-SA | doilies, centrepieces, an oval cover, filet | **2** (batch 9: Oval Cover No. 448b rows 1-8; Doily No. 449 rows 1-12) | text only transcribed, with the Library credited, under the owner's decision of 2026-12-08 (`docs/corpus_batch9_decisions.md`); the Library's pages are a retyped layout of the 1919 text |
+| 27 | *Home Needlework Magazine* (source family: monthly issues) | ed. staff; pieces signed by their designers | Florence Publishing Co., Florence, Mass. (1900, 1902); Home Needlework Publishing Company, 87 Broad Street, Boston (from 1914) | each issue dated on its cover or masthead (13 issues 1900-1916 held as University of Arizona scans, 4 more as APL scans) | n/a | none: University of Arizona weaving and lace archive ("public-domain scans"; no licence stated on the item) | crochet among embroidery and other needlework: doilies, centrepieces, luncheon sets, yokes | **2** (batch 9: January 1915, Pin-Wheel Centrepiece No. 151-36 by Mrs. A. O. L. Wertman, rounds 1-43; October 1916, Rose Luncheon Set by Viola Shadbolt, the rose medallion rounds 1-3) | low-resolution scans (100-150 ppi; October 1916 a clean 360 dpi scan); OCR from good to unusable, so every piece was read from the page image. In magazine usage d = UK dc (US sc), t = UK tr (US dc), d t = UK dtr (US tr). The APL issues (1900, 1902, October and November 1915) were survey only in batch 9 (`docs/corpus_batch9_trade-b.md`) |
+| 28 | *The Priscilla Irish Crochet Book No. 2* | ed. Eliza A. Taylor | The Priscilla Publishing Company, Boston | 1912 ("Copyright, 1912", title page, PDF p. 4) | 52 | none: Antique Pattern Library item 6-JA025, CC BY-NC-SA | about 40 Irish motifs, with yokes, collars and bags made of them | **1** (batch 9: Fig. 26 rose, rows 1-12) | text only, Library credited (owner's decision of 2026-12-08) |
+| 29 | *The Priscilla Bedspread Book* | ed. Helen Garbutt | The Priscilla Publishing Company, Boston | 1914 ("Copyright, 1914", title page, PDF p. 4) | 53 | none: Antique Pattern Library item 6-JA029, CC BY-NC-SA | hexagon spreads, square blocks, medallions, insertions, borders | **1** (batch 9: Fig. 46 medallion) | text only, Library credited (owner's decision of 2026-12-08) |
 
 Total transcribed: **13** patterns from 5 books (1847, 1870, 1883, c. 1890, 1915), all worked in
 the round (the Lambert piece is a spiral disc with a four-round colour border).
@@ -78,6 +86,20 @@ Book No. 2, the corpus's first closed stuffed shapes (two balls and a butterfly 
 **50** files from 12 books. About 10 were hoped for; the Rundall edgings print too little to fix a
 piece (see the batch 6 ledger), Fig. 12's rounds 1 and 3 cannot be settled from text or photograph,
 and Fig. 16 has no instructions.
+
+Beeton No. 252 (added after batch 6, 2026-12-05), batch 7 (2026-12-06/07, **5** pieces from 3 books
+already held) and batch 8 (2026-12-07, **1** piece from a new book, Riego 1870) brought the total to
+**57** files from 13 books; see the batch 7 and 8 ledgers below.
+
+Batch 9 (2026-12-08) used the owner's large new upload of scans (`books5`, surveyed by five agents,
+`docs/corpus_batch9_*.md`) and, after the owner's decisions of 2026-12-08
+(`docs/corpus_batch9_decisions.md`), Antique Pattern Library scans for their pattern text only. It
+added **17** single pieces from 9 sources (1846-1920): five Mee doilies (1846, the earliest pieces in
+the corpus), Caulfeild and Saward's two raised roses and wool aster (1882), Riego's vine leaf (1870),
+two *Home Needlework Magazine* pieces (1915, 1916), the Coats Book No. 5 medallion (1920), Anne Orr's
+star doily (1915), Corticelli's oval cover (the corpus's first oval) and wedge wheel (1919), and the
+Priscilla Irish rose (1912) and Bedspread fan medallion (1914). Total now **74** files (72 single
+pieces, 2 projects) from 20 books and 1 magazine.
 
 ## Transcribed patterns
 
@@ -170,6 +192,28 @@ Batch 7 (2026-12-06, notation 3.15):
 | `vintage-beeton-doyley-gap-wheel-28.cro` | Beeton 1870, D'Oyley No. 1, No. 8 | 234 (256) | a round worked wholly between the stitches below (2 dc in each gap), 28-fold (2026-12-07) | UK |
 | `vintage-priscilla-gap-shell-rosette-6.cro` | Priscilla C&D 1915, Figure 67 doily (rounds 1-4) | 34 (36) | a shell set into the gap in the middle of its group, sl st in the gap between groups (2026-12-07) | US (translated) |
 | `vintage-riego-medieval-rose-6.cro` | Riego 1870, The Medieval Rose (complete) | 20 (OCR only) | a raised rose: three layers of petals whose chain loops are worked between the end stitches of neighbouring petals, kept at the back; a 4-fold last round with stems of three chain rings (batch 8, 2026-12-07) | UK |
+
+Batch 9 (2026-12-08; owner's scans and, by the owner's decision, Antique Pattern Library text with credit):
+
+| File | Book | Page (PDF) | What is new | Terms in file |
+|---|---|---|---|---|
+| `vintage-mee-doily-wedge-wheel-6.cro` | Mee 1846, First Doily | 2-4 of the doily section (89-91; engraving 20) | the earliest piece in the corpus: six tr wedges opened into a 48-fold mesh, V-group and loop edge | UK |
+| `vintage-mee-doily-fan-wheel-8.cro` | Mee 1846, Fifth Doily | 9-11 (96-98) | fans widened "1 beyond on each side" into the chain stitches; V-groups doubling 8 to 16 | UK |
+| `vintage-mee-doily-block-wheel-9.cro` | Mee 1846, Sixth Doily | 11-13 (98-100) | nine blocks of long stitches held between growing loop pairs | UK |
+| `vintage-mee-doily-loop-wheel-10.cro` | Mee 1846, Fourteenth Doily, rounds 1-12 of 15 | 26-27 (113-114) | plain-stitch loops stacked on plain stitches, growing 4 to 9 chains; round 13 does not fit its counts | UK |
+| `vintage-mee-doily-column-wheel-10.cro` | Mee 1846, Sixteenth Doily | 29-30 (116-117) | a 20-loop net turned into 10 columns of long stitches, narrowed and widened into the loop chains | UK |
+| `vintage-caulfeild-raised-rose-8.cro` | Caulfeild and Saward 1882, Raised Rose, large rose | 113 (125) | five tiers of raised petals on loops anchored two rounds down at the back | UK |
+| `vintage-caulfeild-raised-rose-6.cro` | Caulfeild and Saward 1882, Raised Rose, small rose | 113-114 (125-126) | three tiers, then a lace round tied between petals | UK |
+| `vintage-caulfeild-wool-aster-12.cro` | Caulfeild and Saward 1882, Wool Aster | 118-119 (130-131) | picot petals worked into the front loop of single chains; back-loop tiers | UK |
+| `vintage-riego-vine-leaf-3.cro` | Riego 1870, Antimacassar Vine Pattern, 1st Leaf | 22-23 (30-31) | a three-lobed leaf in turned rounds, not closed into a round | UK |
+| `vintage-hnm-1915-pinwheel-centrepiece-8.cro` | *Home Needlework Magazine*, January 1915, Pin-Wheel Centrepiece No. 151-36, rounds 1-43 | 25-26 (30-31) | a pinwheel: each wedge grows on its leading side only | UK |
+| `vintage-hnm-1916-rose-medallion-8.cro` | *Home Needlework Magazine*, October 1916, Rose Luncheon Set, rose medallion rounds 1-3 | 1 (7) | dtr fans on a tr ring | UK |
+| `vintage-coats-1920-medallion-9.cro` | Coats Book No. 5 (Anne Orr) 1920, Medallion No. 20 | 7 (7) | 9 fans gathered into tr5tog clusters; rounds worked on without joins, as printed | US |
+| `vintage-orr-1915-star-doily-10.cro` | Anne Orr 1915, Star Lunch Set, Small Piece, rows 1-12 | Plate No. 10 (20; photograph 21) | ten sc wedges traded stitch for mesh | US |
+| `vintage-corticelli-1919-oval-cover.cro` | Corticelli Book No. 5 1919, Oval Cover No. 448b, rows 1-8 | 25 (26-27; APL layout) | **the first oval**: both sides of a foundation chain, six increase points | US |
+| `vintage-corticelli-1919-wedge-wheel-8.cro` | Corticelli Book No. 5 1919, Doily No. 449, rows 1-12 | 27-28 (28-29; APL layout) | spokes whose bars grow and then shrink while dc wedges grow between them | US |
+| `vintage-priscilla-1912-layered-rose-6.cro` | Priscilla Irish Crochet Book No. 2 1912, Fig. 26, rows 1-12 | 11 (14; APL) | six tiers of petals, 7 to 17 dc | US (translated) |
+| `vintage-priscilla-1914-fan-medallion-16.cro` | Priscilla Bedspread Book 1914, Fig. 46 | 37 (40; APL) | a 16-fold medallion of spokes, a solid round, tr groups and fans | US (translated) |
 
 Rounds, stitch counts, symmetry and techniques are in the table in `data/README.md` section B.
 
@@ -670,3 +714,37 @@ text); the rest skipped as listed.** About 10 were hoped for: without page image
 1915-1920 booklets cannot be read faithfully, and the single-column books found (Gaugain, Riego) are
 mostly assembled pieces or leave increases unplaced. New elements in the corpus: layered petals on
 loops worked between petals (a raised rose), a 6-fold piece finished by a 4-fold round.
+
+## Candidate ledger, batch 9 (2026-12-08)
+
+Batch 9 surveyed the owner's new upload (`books5`, about 100 scans: trade booklets, magazines, early
+English books) with five agents. Each one's survey, choices and skipped pieces are in its report:
+`docs/corpus_batch9_books-b.md` (Weldon, Priscilla, Mary Card, Croly and Caulfeild, dated editions),
+`docs/corpus_batch9_riego.md` (Riego and Mee), `docs/corpus_batch9_trade-a.md` (trade booklets parts 1-2),
+`docs/corpus_batch9_trade-b.md` (trade booklets parts 3-4, *Home Needlework Magazine*, *Needlecraft*) and
+`docs/corpus_batch9_decisions.md` (the owner's source decisions, applied). Licences come from the
+upload's own `ALL_sources.csv`; nothing from a scan (no image, no OCR text) is in the repository
+beyond the verbatim text of each transcribed piece.
+
+New source family: ***Home Needlework Magazine*** (ledger row 27): 17 issues, 1900-1916. The 13 held
+as University of Arizona archive scans state "public-domain scans" and were usable; the 4 held as
+Antique Pattern Library scans were survey only when the batch began. From 1914 the publisher is the Home Needlework
+Publishing Company of Boston, not the Florence Publishing Co. named in the file stems. Most of its
+crochet is worked onto braid or linen, charted, or gives no counts ("widen often enough to lie
+flat"); 2 pieces print every count and were taken.
+
+Owner's decisions of 2026-12-08 (`docs/corpus_batch9_decisions.md`): (a) Antique Pattern Library scans
+(CC BY-NC-SA) may be used for their pattern text, with the Library credited, when no other scan of
+the book is held; (b) Mary Card's *New Crochet for Australasian Fancy-Workers* is dated by its library
+receipt stamp, 6 May 1915; (c) the undated *Priscilla Edgings and Insertions* scan is dated 1913 through
+the matching copy; (d) the two Bodleian Mee books marked "In Copyright" stay survey only. Under (a) four
+pieces were added; under (b) and (c) none (each piece examined is blocked; reasons in the decisions
+note).
+
+Riego's Medieval Rose (batch 8, OCR only) was checked against its page image in batch 9 (PDF p. 28,
+printed p. 20): the text matches.
+
+Counts, batch 9: **17 transcribed** (5 Mee, 3 Caulfeild, 1 Riego, 2 *Home Needlework*, 1 Coats, 1 Orr,
+2 Corticelli, 2 Priscilla); every skipped candidate is listed with its reason in the reports above.
+New elements in the corpus: an oval worked round both sides of a foundation chain; a pinwheel; bars
+stacked on bars that grow and then shrink; the earliest (1846) doilies.

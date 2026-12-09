@@ -92,7 +92,7 @@ that compiled fixture graphs are not stale. Start at [`spec/README.md`](spec/REA
 ### data/ and docs/
 
 * [`data/corpus/`](data/corpus): original **CC0** lace patterns written for this project
-  (flat designs, plus one that ruffles and one that cups on purpose); 70 **public-domain
+  (flat designs, plus one that ruffles and one that cups on purpose); 74 **public-domain
   vintage** patterns (printed 1846–1920: Beeton, Lambert, Kerzman, Dillmont, Priscilla and others),
   each with its verbatim source text and provenance
   ([`VINTAGE_NOTES.md`](data/corpus/VINTAGE_NOTES.md)); and a few multi-piece project patterns.
@@ -136,9 +136,12 @@ header is notation 1 and compiles exactly as before. The editor offers "Update t
   ruffle and cup, the hyperbolic plane, cone and sphere "will not"), but two of its thresholds were
   set after looking at the corpus ([`spec/physics.md`](spec/physics.md) §7,
   [`docs/blocking_research.md`](docs/blocking_research.md)).
-* **Only 13 of 51 vintage candidates could be transcribed.** The rest need things the notation
-  cannot say yet: motifs joined in ways beyond whole sides, a start on linen, braid or cord,
-  working into an earlier round or into a picot.
+* **Most vintage candidates still cannot be transcribed.** 74 public-domain pieces are in the
+  corpus after nine batches, but most of what the surveyed books print needs things the notation
+  cannot say yet (a start on linen, braid or cord; motifs joined as they are made; turned short
+  rows inside a round; a stitch into the base of the round's own beginning chain) or gives no
+  counts ("increase to keep it flat"). The skipped pieces and their reasons are in
+  [`data/corpus/VINTAGE_NOTES.md`](data/corpus/VINTAGE_NOTES.md) and `docs/corpus_batch9_*.md`.
 * **No real swatch has been measured.** `spec/stitch_params.json` holds *nominal* values chosen so
   that the textbook flat circles (6 / 8 / 12 increases per round for sc / hdc / dc) are flat. Every
   size in mm or cm, and every flatness verdict near the threshold, inherits that. The swatch photo
