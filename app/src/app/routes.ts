@@ -5,7 +5,7 @@ import { matchRoutes } from 'react-router-dom';
 export type PageKey =
   | 'home' | 'library' | 'vintage' | 'techniques' | 'help'
   | 'design' | 'lace' | 'motifs' | 'blanket' | 'edging' | 'amigurumi'
-  | 'editor' | 'chart' | 'sim' | 'counter' | 'settings' | 'notfound';
+  | 'editor' | 'chart' | 'sim' | 'counter' | 'settings' | 'shared' | 'notfound';
 
 export type RouteDef =
   | { path: string; page: PageKey }
@@ -31,6 +31,8 @@ export const ROUTE_TABLE: RouteDef[] = [
   // the Pattern tab's own address: the workspace opens on its Editor view
   { path: '/pattern/:id?', redirect: (p, s) => (p.id ? `/editor/${encodeURIComponent(p.id)}${s}` : `/editor${s}`) },
   { path: '/counter/:id?', page: 'counter' },
+  // a pattern shared as a link that carries its text (store/share.ts; seed contract, decision 65)
+  { path: '/shared', page: 'shared' },
   { path: '/settings', page: 'settings' },
   // "About & settings" became Settings (About is a section of it)
   { path: '/about', redirect: (_p, s) => `/settings${s}` },

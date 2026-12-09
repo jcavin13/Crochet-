@@ -20,6 +20,27 @@ export interface LayoutProject {
    * project still opens if one is deleted from "my motifs". Keyed by design id.
    */
   designs?: Record<string, MotifDesign>;
+  /**
+   * The project's pattern text as the planner last wrote it (seed contract, decision 65): `key`
+   * fingerprints what the text was made from. Reopening the same project shows this text, even
+   * if a later planner would write it differently. Added on first open of an older project.
+   */
+  frozen?: FrozenProjectText;
+}
+
+export interface FrozenProjectText { text: string; key: string; at: number }
+
+/** Keep `text` as the project's frozen text, unless the project already holds one for this key. */
+export function freezeProjectText(p: LayoutProject, key: string, text: string, now = Date.now()): LayoutProject {
+  if (p.frozen && p.frozen.key === key) return p;
+  return { ...p, frozen: { text, key, at: now } };
+}
+
+/** The text to show for a project whose current inputs fingerprint to `key`: the frozen one when it
+ *  was made from these same inputs, else the freshly written `live` text. */
+export function keptProjectText(p: LayoutProject, key: string, live: string): { text: string; differs: boolean } {
+  if (p.frozen && p.frozen.key === key) return { text: p.frozen.text, differs: p.frozen.text !== live };
+  return { text: live, differs: false };
 }
 
 export interface PlannerState {
@@ -79,6 +100,7 @@ export function migratePlanner(x: unknown): PlannerState {
     ticks: isObj(p.ticks) ? Object.fromEntries(Object.entries(p.ticks).filter(([, v]) => typeof v === 'number')) as Record<string, number> : {},
     updated: num(p.updated, 0),
     ...(isObj(p.designs) ? { designs: Object.fromEntries(Object.entries(p.designs).filter(([, d]) => isObj(d) && typeof d.shape === 'string' && isObj(d.edge) && Array.isArray(d.bands))) as Record<string, MotifDesign> } : {}),
+    ...(isObj(p.frozen) && typeof p.frozen.text === 'string' && typeof p.frozen.key === 'string' ? { frozen: { text: p.frozen.text, key: p.frozen.key, at: num(p.frozen.at, 0) } } : {}),
   }));
   if (!projects.length) return initialPlanner;
   const current = typeof x.current === 'string' && projects.some((p) => p.id === x.current) ? x.current : projects[0].id;

@@ -1,0 +1,31 @@
+# Rounds follow the profile by arc length (one sc height apart); increases and decreases are staggered between rounds so they do not stack into corners.
+title: Sphere 6.2 cm
+terms: US
+yarn: medium-4
+hook: 5.0mm
+params: worsted-4_5.0mm
+source: generated (surface of revolution)
+license: CC0-1.0
+notes: Continuous spiral rounds; mark the first stitch of each round. Gauge: sc 6.5 mm wide x 6.2 mm tall.
+notation: 2
+
+# Rnd 1: rounded start — magic ring of 6, like a flat circle
+Rnd 1: mr, 6 sc in ring. (6)
+# Rnds 2–8: dome — increases taper 5, 6, 4, 4, 3, 1, 1
+Rnd 2: sc, inc x5. (11)
+Rnd 3: *sc, inc* x5, inc. (17)
+Rnd 4: sc, *inc, 3 sc* x2, *sc, inc, 2 sc* x2. (21)
+Rnd 5: *4 sc, inc* x2, 5 sc, inc, 4 sc, inc. (25)
+Rnd 6: 3 sc, inc, 8 sc, inc, 7 sc, inc, 4 sc. (28)
+Rnd 7: 8 sc, inc, 19 sc. (29)
+Rnd 8: 23 sc, inc, 5 sc. (30)
+# Rnds 9–15: closing (dome) — decreases grow 1, 1, 3, 4, 4, 6, 5
+Rnd 9: 8 sc, dec, 20 sc. (29)
+Rnd 10: 22 sc, dec, 5 sc. (28)
+Rnd 11: *7 sc, dec* x2, 8 sc, dec. (25)
+Rnd 12: *4 sc, dec* x4, sc. (21)
+# Stuff firmly now, while the opening is still wide enough; top up as you go.
+Rnd 13: sc, *dec, 3 sc* x4. (17)
+Rnd 14: *dec, sc, dec, sc, dec* x2, sc. (11)
+Rnd 15: dec x2, sc, dec x3, fasten off. (6)
+# Leave a 20 cm tail, weave it through the front loops of the last round and pull tight to close.

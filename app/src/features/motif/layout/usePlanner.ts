@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePersistentState } from '@/store';
 import type { MotifDesign } from '@/core/motif/types';
 import {
-  DEFAULT_SPEC, historyOf, initialPlanner, migratePlanner, newProject, record, redo, sync, undo,
+  DEFAULT_SPEC, freezeProjectText, historyOf, initialPlanner, migratePlanner, newProject, record, redo, sync, undo,
   type History, type LayoutProject, type LayoutSpec, type PlannerState,
 } from '@/core/motif/layout';
 
@@ -76,12 +76,17 @@ export function usePlanner() {
   const keepDesigns = useCallback((ds: Record<string, MotifDesign>) => write((s) => ({
     ...s, projects: s.projects.map((p) => (p.id === s.current ? { ...p, designs: { ...(p.designs ?? {}), ...ds } } : p)),
   })), [write]);
+  /** Keep the current project's pattern text (seed contract): once per input key, or `force` to
+   *  replace it with the latest planner's text when the user asks. */
+  const freezeText = useCallback((key: string, text: string, force = false) => write((s) => ({
+    ...s, projects: s.projects.map((p) => (p.id === s.current ? (force ? { ...p, frozen: { text, key, at: Date.now() } } : freezeProjectText(p, key, text)) : p)),
+  })), [write]);
   const isFresh = project.id === 'lp-default' && !project.updated;
 
   return {
     hydrated, project, spec: project.spec, step: state.step, setStep, commit, edit,
     undo: doUndo, redo: doRedo, canUndo: hist.h.past.length > 0, canRedo: hist.h.future.length > 0,
-    projects, ticks: project.ticks, setTick, resetTicks, kept: project.designs ?? {}, keepDesigns, isFresh,
+    projects, ticks: project.ticks, setTick, resetTicks, kept: project.designs ?? {}, keepDesigns, freezeText, isFresh,
   };
 }
 

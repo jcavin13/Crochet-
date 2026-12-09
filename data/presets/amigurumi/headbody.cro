@@ -1,0 +1,50 @@
+# Rounds follow the profile by arc length (one sc height apart); increases and decreases are staggered between rounds so they do not stack into corners.
+title: Amigurumi head + body 14.0 cm
+terms: US
+yarn: medium-4
+hook: 5.0mm
+params: worsted-4_5.0mm
+source: generated (surface of revolution)
+license: CC0-1.0
+notes: Continuous spiral rounds; mark the first stitch of each round. Gauge: sc 6.5 mm wide x 6.2 mm tall.
+notation: 2
+
+# Rnd 1: rounded start — magic ring of 6, like a flat circle
+Rnd 1: mr, 6 sc in ring. (6)
+# Rnds 2–7: dome — increases taper 6, 6, 6, 4, 2, 1
+Rnd 2: inc x6. (12)
+Rnd 3: *sc, inc* x6. (18)
+Rnd 4: *inc, 2 sc* x6. (24)
+Rnd 5: *sc, inc, 4 sc* x4. (28)
+Rnd 6: *13 sc, inc* x2. (30)
+Rnd 7: 21 sc, inc, 8 sc. (31)
+# Rnds 8–13: closing (dome) — decreases grow 0, 1, 1, 2, 3, 4
+Rnd 8: sc in each st around. (31)
+Rnd 9: 6 sc, dec, 23 sc. (30)
+Rnd 10: 20 sc, dec, 8 sc. (29)
+Rnd 11: 12 sc, dec, 13 sc, dec. (27)
+Rnd 12: *5 sc, dec, 2 sc* x3. (24)
+Rnd 13: *2 sc, dec, 2 sc* x4. (20)
+# Rnds 14–15: narrowing, then straighter — decreases taper 4, 1
+Rnd 14: *dec, 3 sc* x4. (16)
+Rnd 15: 2 sc, dec, 12 sc. (15)
+# Rnds 16–22: dome — increases taper 4, 5, 4, 3, 3, 2, 1
+Rnd 16: inc, *3 sc, inc* x3, 2 sc. (19)
+Rnd 17: sc, inc, *2 sc, inc, sc* x4, sc. (24)
+Rnd 18: *4 sc, inc, sc* x4. (28)
+Rnd 19: 3 sc, inc, 9 sc, inc, 8 sc, inc, 5 sc. (31)
+Rnd 20: sc, *9 sc, inc* x3. (34)
+Rnd 21: *sc, inc, 15 sc* x2. (36)
+Rnd 22: 29 sc, inc, 6 sc. (37)
+# Rnds 23–31: closing (dome) — decreases grow 0, 1 … 6, 6
+Rnd 23: sc in each st around. (37)
+Rnd 24: 11 sc, dec, 24 sc. (36)
+Rnd 25: *2 sc, dec, 14 sc* x2. (34)
+Rnd 26: *10 sc, dec, 5 sc* x2. (32)
+Rnd 27: *5 sc, dec, sc* x4. (28)
+Rnd 28: *3 sc, dec, 4 sc, dec* x2, 4 sc, dec. (23)
+# Stuff firmly now, while the opening is still wide enough; top up as you go.
+Rnd 29: sc, dec, 2 sc, *dec, 3 sc, dec, 2 sc* x2. (18)
+Rnd 30: *sc, dec* x6. (12)
+Rnd 31: dec x6, fasten off. (6)
+# Leave a 20 cm tail, weave it through the front loops of the last round and pull tight to close.

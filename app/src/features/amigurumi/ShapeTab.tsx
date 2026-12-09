@@ -12,11 +12,15 @@ import type { SimViewProps } from '@/features/sim/SimView';
 import { KIND_COLOR, ProfileEditor } from './ProfileEditor';
 import { LathePreview } from './LathePreview';
 import { PatternOutput } from './PatternOutput';
+import { FrozenNote } from '@/features/designer/contract';
+import { useFrozenText } from '@/app/frozen/frozen';
+import amigurumiTexts from '@/app/frozen/texts/amigurumi';
+import type { GeneratorCall } from '@/app/frozen/key';
 import { YarnPanel } from '@/features/yarn/YarnPanel';
 import { CalibrationCard } from './CalibrationCard';
 import { ScheduleCard } from './ScheduleCard';
 import { DRAFT0, LoopsCard, type LoopDraft } from './LoopsCard';
-import { DEFAULT_CORNER_DEG, GAUGE0, INITIAL, fromPreset, gaugeKey, gaugeSpecFor, remapAnchors, revolveOptionsOf, type ShapeState } from './shapeState';
+import { DEFAULT_CORNER_DEG, GAUGE0, INITIAL, fromPreset, gaugeKey, gaugeSpecFor, remapAnchors, revolveOptionsOf, shapeCall, shapeTitle, type ShapeState } from './shapeState';
 
 const SimView = lazy(() => import('@/features/sim/SimView')) as React.LazyExoticComponent<(p: SimViewProps) => React.ReactNode>;
 
@@ -48,14 +52,17 @@ export function ShapeTab() {
 
   const pts = useDeferredValue(st.points);
   const preset = presetById(st.preset);
-  const title = st.custom ? `Custom shape (${preset?.label.toLowerCase() ?? 'shape'})` : `${preset?.label ?? 'Shape'} ${cm(profileBounds(pts).zMax - profileBounds(pts).zMin)}`;
-  const result = useMemo<RevolveResult | null>(() => {
+  const title = shapeTitle(st, pts);
+  const { result, call } = useMemo<{ result: RevolveResult | null; call: GeneratorCall }>(() => {
+    const options = revolveOptionsOf(st, params, title, pts);
     try {
-      return revolve(revolveOptionsOf(st, params, title, pts));
+      return { result: revolve(options), call: shapeCall(options) };
     } catch {
-      return null;
+      return { result: null, call: shapeCall(options) };
     }
   }, [pts, st.smooth, st.ends, params, st.stitch, st.stagger, st.crisp, st.repeat, st.loops, st.loopHeight, st.cornerDeg, st.decrease, title]); // eslint-disable-line react-hooks/exhaustive-deps
+  // a preset opens from its frozen text (data/presets), anything else from the generator
+  const shown = useFrozenText(call, result?.text ?? '', amigurumiTexts);
   // an end gets a tip control where the generator closes it (on the axis, or a stitch or two off it)
   const tipAt = (which: 'start' | 'end') => (result ? result.tips[which] !== null : onAxis(which === 'start' ? st.points[0] : st.points[st.points.length - 1]));
   // the same counts if the true height ÷ width is 10 % lower / higher than assumed
@@ -229,7 +236,8 @@ export function ShapeTab() {
 
       <Card>
         <h2 className="ui-card__title">Pattern</h2>
-        <PatternOutput text={result.text} maxHeight={360} />
+        <PatternOutput text={shown.text} maxHeight={360} source={{ call, entry: shown.latest ? undefined : shown.entry }} />
+        <FrozenNote chosen={shown} />
       </Card>
 
       <Card>

@@ -60,6 +60,8 @@ export const NAV: NavItem[] = [
   { key: 'vintage', tab: 'home', path: '/vintage', label: 'Vintage patterns', short: 'Vintage', icon: 'vintage', sub: true, blurb: 'Doilies, rosettes and stars from old pattern books, with their original text', match: is('vintage') },
   { key: 'techniques', tab: 'home', path: '/techniques', label: 'Techniques', icon: 'hook', sub: true, blurb: 'The techniques found in the vintage patterns, and where each comes from', match: is('techniques') },
   { key: 'help', tab: 'home', path: '/help/notation', label: 'How to write a pattern', short: 'Notation guide', icon: 'help', blurb: 'The way patterns are written in this app, with examples', match: is('help') },
+  // a shared pattern (a link that carries the text), under Home until it is saved
+  { key: 'shared', tab: 'home', path: '/shared', label: 'Shared pattern', short: 'Shared', icon: 'download', blurb: 'A pattern someone shared as a link', match: is('shared') },
   // Design
   { key: 'design', tab: 'design', path: '/design', label: 'Design', icon: 'sparkle', blurb: 'Make a new pattern from a few choices', match: is('design') },
   { key: 'lace', tab: 'design', path: '/designer', label: 'Round lace', icon: 'doily', sub: true, blurb: 'Doilies, snowflakes and mandalas, worked in the round from the centre', match: is('designer') },

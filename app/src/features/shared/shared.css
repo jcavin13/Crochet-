@@ -1,0 +1,8 @@
+/* A pattern opened from a share link (features/shared). */
+.sh-meta { align-items: center; gap: var(--s-2); flex-wrap: wrap; }
+.sh-actions { flex-wrap: wrap; gap: var(--s-2); }
+.sh-code {
+  margin: 0; padding: var(--s-3); max-height: 60vh; overflow: auto;
+  background: var(--bg-sunk); border: 1px solid var(--border); border-radius: var(--radius);
+  font-family: var(--font-mono); font-size: var(--text-sm); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink);
+}

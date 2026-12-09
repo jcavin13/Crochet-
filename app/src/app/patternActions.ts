@@ -2,6 +2,7 @@
 import { toast } from '@/ui';
 import { downloadFile, exportCro, exportGraphJson, parseImport, pickFiles } from '@/store/io';
 import { useLibrary } from '@/store/library';
+import { shareLink } from '@/store/share';
 import type { PatternRecord } from '@/store/types';
 
 export function exportPattern(rec: PatternRecord, kind: 'cro' | 'json') {
@@ -28,4 +29,12 @@ export async function importPatterns(): Promise<string[]> {
   }
   if (ids.length) toast(ids.length === 1 ? 'Pattern imported' : `${ids.length} patterns imported`);
   return ids;
+}
+
+/** Copy a link that carries the pattern text itself. */
+export function copyShareLink(text: string) {
+  shareLink(text)
+    .then((link) => navigator.clipboard.writeText(link).then(() => link))
+    .then((link) => toast(`Link copied (${link.length.toLocaleString()} characters). It carries the pattern itself, so it opens the same pattern in any version of the app.`, { ms: 6000 }),
+      () => toast('Could not copy the link — save the pattern and share its text instead.', { tone: 'error' }));
 }

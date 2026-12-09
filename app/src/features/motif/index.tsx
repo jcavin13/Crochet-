@@ -11,24 +11,30 @@ import { LayoutTab, type MotifEditRequest } from './layout/LayoutTab';
 import { DesignTab } from './design/DesignTab';
 import { STATE_KEY, bakeTarget, cleanSpec, initialState, migrateState, type MotifUiState } from './design/state';
 import { useMotifs } from './useMotifs';
+import type { GeneratorCall } from '@/app/frozen/key';
+import { useFrozenText } from '@/app/frozen/frozen';
+import motifTexts from '@/app/frozen/texts/motif';
+import { compilePattern } from '@/core/notation';
 import { TextureSheet } from './draw/TextureSheet';
 import '@/features/designer/designer.css';
 import './design/motif.css';
 
 type Tab = 'design' | 'layout';
 
-export function useMotifDesign(state: MotifUiState): { design: DesignResult; stale: boolean; params: ReturnType<typeof paramSetById> & object } {
+export function useMotifDesign(state: MotifUiState): { design: DesignResult; stale: boolean; params: ReturnType<typeof paramSetById> & object; call: GeneratorCall } {
   const deferred = useDeferredValue(state);
   const params = useMemo(() => paramSetById(deferred.paramsId) ?? paramSetById(paramsFile.default_set) ?? paramsFile.sets[0], [deferred.paramsId]);
-  const design = useMemo(() => {
-    try { return designMotif(deferred.spec, params); } catch (e) {
+  const { design, call } = useMemo(() => {
+    // the call that made the design shown (what a frozen preset is looked up by)
+    const callOf = (spec: MotifUiState['spec']): GeneratorCall => ({ generator: 'motif', input: { spec, params } });
+    try { return { design: designMotif(deferred.spec, params), call: callOf(deferred.spec) }; } catch (e) {
       console.warn('[motif] design failed', e);
       const d = designMotif(initialState.spec, params);
       d.warnings.unshift(`This design could not be made (${(e as Error).message}); showing the classic granny square instead.`);
-      return d;
+      return { design: d, call: callOf(initialState.spec) };
     }
   }, [deferred.spec, params]);
-  return { design, stale: deferred !== state, params };
+  return { design, stale: deferred !== state, params, call };
 }
 
 export default function MotifPage() {
@@ -41,7 +47,11 @@ export default function MotifPage() {
   const [raw, setRaw, hydrated] = usePersistentState<unknown>(STATE_KEY, initialState);
   const state = useMemo(() => migrateState(raw), [raw]);
   const setState = useCallback((s: MotifUiState | ((p: MotifUiState) => MotifUiState)) => setRaw((p: unknown) => (typeof s === 'function' ? s(migrateState(p)) : s)), [setRaw]);
-  const { design, stale, params } = useMotifDesign(state);
+  const { design: liveDesign, stale, params, call } = useMotifDesign(state);
+  // a preset opens from its frozen text (data/presets), anything else from the generator; every
+  // consumer below (preview, notation, My motifs, the layout) gets the text shown
+  const shown = useFrozenText(call, liveDesign.text, motifTexts);
+  const design = useMemo(() => (shown.text === liveDesign.text ? liveDesign : { ...liveDesign, text: shown.text, pattern: compilePattern(shown.text).pattern }), [liveDesign, shown.text]);
   // ?preset=<id> (links, screenshots) loads a preset; &view=chart shows the symbol chart
   useEffect(() => {
     if (!hydrated) return;
@@ -113,7 +123,7 @@ export default function MotifPage() {
       />
       <Tabs<Tab> className="mo-tabs" label="Motif designer" value={tab} onChange={setTab} tabs={[{ id: 'design', label: 'Design' }, { id: 'layout', label: 'Layout' }]} />
       {tab === 'design'
-        ? <DesignTab state={state} setState={setState} hydrated={hydrated} design={design} stale={stale} params={params} onUseInLayout={() => void onUseInLayout()} onBackToLayout={() => void onBackToLayout()} />
+        ? <DesignTab state={state} setState={setState} hydrated={hydrated} design={design} call={call} frozen={shown} stale={stale} params={params} onUseInLayout={() => void onUseInLayout()} onBackToLayout={() => void onBackToLayout()} />
         : <LayoutTab current={current} onEditMotif={onEditMotif} useRequest={useReq} onUsed={() => setUseReq(undefined)} />}
     </Page>
   );

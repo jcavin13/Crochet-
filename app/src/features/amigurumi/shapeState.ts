@@ -2,10 +2,11 @@
 // Fields added later are optional, so a design saved before them loads unchanged and generates the
 // same text (shapeState.test.ts).
 import {
-  presetProfile, sampleProfile, startCountFor,
+  amigurumiGauge, presetById, presetProfile, profileBounds, sampleProfile, startCountFor,
   type AmiGaugeSpec, type AmiStitch, type LoopMark, type OutlineAnchor, type Profile, type ProfilePoint, type RevolveOptions,
 } from '@/core/amigurumi';
-import type { ParamSet } from '@/core/params';
+import { paramSetById, type ParamSet } from '@/core/params';
+import type { GeneratorCall } from '@/app/frozen/key';
 
 export type GaugeMode = 'nominal' | 'sample' | 'checks';
 export interface GaugeInputs {
@@ -164,3 +165,20 @@ export function remapAnchors(marks: LoopMark[] | undefined, prev: ProfilePoint[]
   };
   return marks.map((m) => (m.at ? { ...m, at: fix(m.at), ...(m.until ? { until: fix(m.until) } : {}) } : m));
 }
+
+/** The pattern's title: the preset and its height, or "Custom shape (…)" once edited by hand. */
+export function shapeTitle(st: Pick<ShapeState, 'preset' | 'custom'>, points: ProfilePoint[]): string {
+  const preset = presetById(st.preset);
+  const b = profileBounds(points);
+  return st.custom ? `Custom shape (${preset?.label.toLowerCase() ?? 'shape'})` : `${preset?.label ?? 'Shape'} ${((b.zMax - b.zMin) / 10).toFixed(1)} cm`;
+}
+
+/** The yarn and hook the tab uses (its own choice, else the app's), and the gauge they give. */
+export function shapeGauge(st: ShapeState, appParams: ParamSet) {
+  const baseParams = (st.paramsId && paramSetById(st.paramsId)) || appParams;
+  const gStatus = gaugeSpecFor(st.gauge ?? GAUGE0, gaugeKey(st.stitch, baseParams.id));
+  return { baseParams, gStatus, gauge: amigurumiGauge(baseParams, st.stitch, gStatus.spec) };
+}
+
+/** The generator call of the tab's pattern (what a frozen preset is looked up by, and a saved design keeps). */
+export const shapeCall = (options: RevolveOptions): GeneratorCall => ({ generator: 'amigurumi', input: { options } });

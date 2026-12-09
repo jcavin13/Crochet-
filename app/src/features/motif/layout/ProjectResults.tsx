@@ -152,7 +152,7 @@ export function CheckedNumbers({ state, plan, params }: { state: CheckState; pla
 }
 
 /** The real pattern: definitions, how each motif joins, seams, border, the full notation. */
-export function PatternCard({ state, plan }: { state: CheckState; plan: LayoutPlan }) {
+export function PatternCard({ state, plan, onLatest }: { state: CheckState; plan: LayoutPlan; /** set when the latest planner writes this project differently from the kept text */ onLatest?: () => void }) {
   const c = state.check;
   const act = useSaveProject(c);
   if (!c || c.status === 'empty') return null;
@@ -168,6 +168,7 @@ export function PatternCard({ state, plan }: { state: CheckState; plan: LayoutPl
         <span className="small muted">{ok ? 'real notation — compiles with 0 errors' : 'does not compile yet: fix the joins above'}</span>
       </div>
       {!ok && <p className="small ml-warn"><Icon name="alert" size={14} /> The project is not written out until it compiles: fix the joins in step 2 (Motifs) — re-solve a motif, or turn easing on.</p>}
+      {ok && onLatest && <p className="small ml-warn" role="status"><Icon name="info" size={14} /> This is the pattern as this project was first written. The latest planner writes it a little differently. <Button size="sm" onClick={onLatest}>Use the latest planner's version</Button></p>}
       {ok && <>
       <div className="row ml-pattern__actions">
         <Button size="sm" icon="copy" onClick={copy}>Copy</Button>

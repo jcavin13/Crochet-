@@ -1,0 +1,35 @@
+# Rounds follow the profile by arc length (one sc height apart); increases and decreases are staggered between rounds so they do not stack into corners.
+title: Mushroom cap 4.0 cm
+terms: US
+yarn: medium-4
+hook: 5.0mm
+params: worsted-4_5.0mm
+source: generated (surface of revolution)
+license: CC0-1.0
+notes: Continuous spiral rounds; mark the first stitch of each round. Gauge: sc 6.5 mm wide x 6.2 mm tall.
+notation: 2
+
+# Rnd 1: rounded start — magic ring of 6, like a flat circle
+Rnd 1: mr, 6 sc in ring. (6)
+# Rnds 2–12: dome — increases taper 6, 6 … 2, 2
+Rnd 2: inc x6. (12)
+Rnd 3: *sc, inc* x6. (18)
+Rnd 4: *inc, 2 sc* x6. (24)
+Rnd 5: *2 sc, inc, 2 sc* x3, sc, inc, 4 sc, inc, 2 sc. (29)
+Rnd 6: inc, 5 sc, *inc, 5 sc, inc, 4 sc* x2, sc. (34)
+Rnd 7: *4 sc, inc, 2 sc* x4, 3 sc, inc, 2 sc. (39)
+Rnd 8: *sc, inc, 6 sc* x4, inc, 6 sc. (44)
+Rnd 9: *5 sc, inc, 5 sc* x4. (48)
+Rnd 10: *3 sc, inc, 12 sc* x3. (51)
+Rnd 11: 25 sc, inc, 24 sc, inc. (53)
+Rnd 12: 12 sc, inc, 25 sc, inc, 14 sc. (55)
+# Rnds 13–14: closing (dome) — decreases grow 3, 6
+Rnd 13: 7 sc, dec, 16 sc, dec, 17 sc, dec, 9 sc. (52)
+Rnd 14: *3 sc, dec, 7 sc, dec, 6 sc, dec, 4 sc* x2. (46)
+# Rnds 15–19: flat, narrowing — −5 or −6 a round (about −5.8)
+Rnd 15: *6 sc, dec, 6 sc, dec, 5 sc, dec* x2. (40)
+Rnd 16: *dec, 6 sc* x5. (35)
+Rnd 17: 2 sc, dec, 4 sc, dec, *3 sc, dec, sc* x4, sc. (29)
+Rnd 18: *3 sc, dec* x5, 2 sc, dec. (23)
+Rnd 19: sc, *dec, 2 sc, dec, 2 sc, dec, sc* x2, fasten off. (17)
+# Weave in the ends.
