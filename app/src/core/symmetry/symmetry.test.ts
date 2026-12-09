@@ -162,9 +162,11 @@ const EXPECTED: Record<string, string> = {
   // the whole piece keeps only the half turn the two share
   'vintage-riego-medieval-rose-6': 'C2',
   // batch 9 (2026-12-08). Each value is derived from the piece: its rounds, its notes and the printed
-  // text. The analysis agrees with every one; the Corticelli oval is missing from this table on purpose
-  // (see the integration report: the piece is D2, and the analysis cannot follow a foundation chain
-  // worked on both sides).
+  // text. The analysis agrees with every one.
+  // An oval worked on both sides of a 95-chain foundation, with three points at each end: the
+  // foundation is a line, not a ring, so the half turn takes it end for end; the half turn and the two
+  // mirrors (along the foundation and across it) keep every round → D2
+  'vintage-corticelli-1919-oval-cover': 'D2',
   // Caulfeild's raised roses: petals (dc, n tr, dc) in loops anchored on the middle of each petal
   // round below; the last round centres its anchors on each petal (rose 6: on its 5th st, and between
   // petals) → mirror symmetric
@@ -209,8 +211,8 @@ const EXPECTED: Record<string, string> = {
   // one leaf of three divisions (5 + 10, 7 + 7, 10 + 5 trebles about each tip): no rotation. Round 3's
   // "miss 1, plain" runs the same way round both outer divisions, so their posts are not mirror
   // images (1st division: on the 2nd and 4th st after the tip; 3rd: on the 1st and 3rd before it) → C1.
-  // The 2 defects are the analysis fitting a 3-fold repeat to three deliberately unequal divisions
-  // (one "repeat" has 22 and 20 extra items), not printing errors.
+  // No defects: the three divisions are deliberately unequal, and a "3-fold repeat" in which one copy
+  // differs by more than half a repeat (22 and 20 extra items) is not a near-symmetry.
   'vintage-riego-vine-leaf-3': 'C1',
 };
 
@@ -239,8 +241,6 @@ const EXPECTED_DEFECTS: Record<string, number> = {
   'vintage-priscilla-star-mesh-doily-5': 2,
   'vintage-coats-1920-medallion-9': 2, 'vintage-corticelli-1919-wedge-wheel-8': 1, 'vintage-hnm-1916-rose-medallion-8': 1,
   'vintage-priscilla-1912-layered-rose-6': 1,
-  // not printing errors: see EXPECTED (the analysis reads the leaf's unequal divisions as a broken 3-fold)
-  'vintage-riego-vine-leaf-3': 2,
 };
 
 

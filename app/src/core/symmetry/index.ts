@@ -96,6 +96,13 @@ export interface SymmetryOptions {
    * design's intent, not a defect: the report says so (`intended`) and in its summary.
    */
   intended?: string;
+  /**
+   * How a foundation chain (an oval's, worked on both sides) is read: 'line' (default) — a line of
+   * chains, which the half turn takes end for end; 'ring' — a ring of chains that can only be turned,
+   * as the analysis read it before 2026-12-09. The oval generator declares its header from the 'ring'
+   * reading so that its patterns keep their text (docs/generators_v7_plan.md).
+   */
+  foundation?: 'line' | 'ring';
 }
 
 /** What the analysis says about a declared group (SymmetryReport.intended). */
@@ -311,7 +318,9 @@ function defectTokens(c: Ctx, r: number, repaired: string[][], removed: Set<numb
       const pos = at(l.round, l.pos);
       const prev = last.get(l.round);
       last.set(l.round, pos);
-      return prev === undefined ? '?' : `${l.round === r - 1 ? '' : `q${l.round}:`}${mod(pos - prev, Lq)}`;
+      // into a foundation line: how far along it, either way (the half turn runs the line backwards)
+      const step = c.lin[l.round] ? Math.abs(pos - (prev ?? 0)) : mod(pos - (prev ?? 0), Lq);
+      return prev === undefined ? '?' : `${l.round === r - 1 ? '' : `q${l.round}:`}${step}`;
     }).join(',');
     const parts = { base: e.base, tls, deltas };
     return { id: intern.id(`${parts.base}|${tls}|${deltas}`), parts };
@@ -439,7 +448,7 @@ function describeDiff(seg: Tok[], ref: Tok[], humanSeg: string[], humanRef: stri
 // ---------------------------------------------------------------- main
 
 export function analyzeSymmetry(graph: Graph, opts: SymmetryOptions = {}): SymmetryReport {
-  const r = graph.pieces && graph.pieces.length ? analyzeProject(graph, opts) : analyzeSingle(graph);
+  const r = graph.pieces && graph.pieces.length ? analyzeProject(graph, opts) : analyzeSingle(graph, opts);
   if (!opts.intended || !r.applicable) return r;
   // a declared group: say how the stitches bear it out, right after the whole-piece line
   const intended = intendedOf(opts.intended, r.order, r.mirror);
@@ -450,7 +459,7 @@ export function analyzeSymmetry(graph: Graph, opts: SymmetryOptions = {}): Symme
 /** A multi-piece pattern: each definition on its own, and the arrangement (assembly.ts). */
 function analyzeProject(graph: Graph, opts: SymmetryOptions): SymmetryReport {
   const singles = new Map<Graph, SymmetryReport>();
-  const one = (g: Graph) => { let r = singles.get(g); if (!r) { r = analyzeSingle(g); singles.set(g, r); } return r; };
+  const one = (g: Graph) => { let r = singles.get(g); if (!r) { r = analyzeSingle(g, opts); singles.set(g, r); } return r; };
   const pieces = pieceSymmetries(graph, one);
   const assembly = analyzeArrangement(graph, opts.poses);
   const all = piecesOf(graph);
@@ -486,7 +495,7 @@ function analyzeProject(graph: Graph, opts: SymmetryOptions): SymmetryReport {
   return { order, mirror, group: `${mirror ? 'D' : 'C'}${order}`, rounds, defects, summary, applicable: true, pieces, ...(assembly ? { assembly } : {}) };
 }
 
-function analyzeSingle(graph: Graph): SymmetryReport {
+function analyzeSingle(graph: Graph, opts: SymmetryOptions = {}): SymmetryReport {
   const S = buildSequences(graph, { slipLoopAnchors: true });
   if (!S.applicable) {
     return {
@@ -501,7 +510,7 @@ function analyzeSingle(graph: Graph): SymmetryReport {
     lab: S.rounds.map((r) => r.elems.map((e) => intern.id(fullLabel(e)))),
     mir: S.rounds.map((r) => r.elems.map((e) => intern.id(mirrorLabel(e)))),
     // a foundation chain of plain chains (an oval's): a line (see Ctx.lin)
-    lin: S.rounds.map((r) => graph.rounds[r.round]?.kind === 'foundation' && r.elems.length > 0 && r.elems.every((e) => e.kind === 'ch' && !e.legs.length)),
+    lin: S.rounds.map((r) => opts.foundation !== 'ring' && graph.rounds[r.round]?.kind === 'foundation' && r.elems.length > 0 && r.elems.every((e) => e.kind === 'ch' && !e.legs.length)),
   };
   const nR = S.rounds.length;
   const cum: number[] = new Array(nR).fill(0);
@@ -618,6 +627,20 @@ function analyzeSingle(graph: Graph): SymmetryReport {
         const el = S.rounds[r].elems;
         // only surplus: n whole copies and a few items between them (an extra stitch, not a changed one)
         const surplus = b.good === n && badLen === L - n * p && b.bad.every((x) => x.len < p);
+        // a near-symmetry is a round of exact copies with a slip in it: when the items that differ from
+        // the good copies are more than a quarter of the round, the round is not "n-fold except" (three
+        // deliberately unequal divisions are not a broken 3-fold), and nothing is reported. Corpus and
+        // fixtures: the largest slip kept is 4 items of 19 (21%), the smallest dropped 20 of 60 (33%).
+        const differing = (seg: { start: number; len: number }) => {
+          if (surplus) return seg.len;
+          const o = mod(seg.start - b!.wordStart, p);
+          const ref = Array.from({ length: p }, (_, j) => toks[(b!.wordStart + ((o + j) % p)) % L]);
+          const idx = Array.from({ length: seg.len }, (_, j) => toks[(seg.start + j) % L]);
+          if (seg.len === p) return idx.filter((x, j) => x.id !== ref[j].id).length;
+          const [a, z] = commonEnds(idx, ref);
+          return Math.max(seg.len - a - z, p - a - z);
+        };
+        if (4 * b.bad.reduce((x, seg) => x + differing(seg), 0) > L) continue;
         const nodes: number[] = [];
         let msgs: string[] = [];
         let stA = Infinity, stB = -Infinity;
