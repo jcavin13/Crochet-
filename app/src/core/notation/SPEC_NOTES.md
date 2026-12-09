@@ -19,7 +19,8 @@ spec owner moves them there. Each item says what the implementation does and why
    wide as the widest step between two anchors inside the same round, and always covers up to two
    unworked entries. This is the usual lace finish, e.g. `simple_doily` Rnd 6: "…ch 4, join" leaves
    a dc and a ch-1 sp of Rnd 5 under the last arc. Previously any number of targets was covered, so a
-   round working 2 of 8 loops and joining gave no warning (review `adv/b02`).
+   round working 2 of 8 loops and joining gave no warning (review `adv/b02`). Since 2026-12-09
+   (open question 10b) the arc also spans at most its own chain count + 2 entries.
    **Unworked spaces.** `W_UNWORKED` also counts trailing *space* targets whose chain length is one
    the round worked into. `hexagon-motif-6` Rnd 5 works into ch-3 sps and passes over the ch-1 side
    spaces everywhere (by design), so its trailing ch-1 sp stays silent; a round that works ch-3 sps
@@ -492,7 +493,8 @@ throughout)` / `(… throughout)`; `puff st`, `slip st`, `N-dc bobble`, `magic l
     stitch count, reported only when every part matched (6-B); a plain name beside a group kind
     passes with or without the group members (8); `XNtog` after `(counts as leg)` is tagged
     `cluster` when every anchor, the base included, is one place (9-C); `ChainCursor.foundation`
-    marks a walk along a foundation chain and what is left of it is `W_UNWORKED` (10a); the earlier-round exemption needs an earlier
+    marks a walk along a foundation chain and what is left of it is `W_UNWORKED` (10a); the closing
+    arc spans at most its chain count + 2 (10b); the earlier-round exemption needs an earlier
     cursor (or other-side cursor) with at most 2 stitch/space entries left (10c); `defaultUnit`
     takes the next chain while this round's from-hook chain cursor has chains left (11-B).
     Validator: the short-row exemption only for row t + 3 (10d). Corpus check:

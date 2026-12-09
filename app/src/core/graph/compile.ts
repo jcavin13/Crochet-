@@ -1012,7 +1012,10 @@ class Compiler {
     let k = this.nodes.length - 1;
     while (k >= c.start && this.nodes[k].type === 'slst') k--;
     const endsWithArc = k >= c.start && this.nodes[k].type === 'ch' && this.nodes[k].role !== 'tch' && this.nodes[k].tag !== 'knot';
-    if (endsWithArc && this.arcCoversTrailing()) return;
+    // the closing arc spans at most its own chains + 2 of what is left (open question 10b)
+    let arcLen = 0;
+    for (let j = k; j >= c.start && this.nodes[j].type === 'ch' && this.nodes[j].role !== 'tch' && this.nodes[j].tag !== 'knot'; j--) arcLen++;
+    if (endsWithArc && this.arcCoversTrailing() && rest.length <= arcLen + 2) return;
     const span = c.ast.label.span;
     if (c.kind === 'row' && rest.every((e) => e.kind === 'stitch' && this.nodes[e.node].countsAs !== undefined)) {
       this.diag('info', 'I_UNWORKED_TCH',

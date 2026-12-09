@@ -176,6 +176,13 @@ describe('10: the W_UNWORKED family', () => {
     expect(w.map((d) => d.message)).toEqual([expect.stringContaining('14 chains of the foundation chain are left unworked')]);
     clean(`${HEAD}Foundation: ch 6.\nRow 1: sc in 2nd ch from hook, sc in next 4 ch. (5)\n`);
   });
+  it('b: a closing arc spans at most its chain count + 2', () => {
+    const r1 = 'Rnd 1: mr, dc in ring, 4 sc in ring, dc in ring, 4 sc in ring, join. (10)\n';
+    // the widest step inside the round is 5 (next dc to next dc), but "ch 1, join" over 4 sc is more than 1 + 2
+    const w = warns(`${HEAD}${r1}Rnd 2: ch 1, sc in next dc, ch 1, sc in next dc, ch 1, join. (2 sc, 2 ch-1 sps)\n`, 'W_UNWORKED');
+    expect(w.map((d) => d.message)).toEqual([expect.stringContaining('4 stitches of Rnd 1 are left unworked at the end of the round — more than the closing chain arc can span')]);
+    clean(`${HEAD}${r1}Rnd 2: ch 1, sc in next dc, ch 2, sc in next dc, ch 2, join. (2 sc, 2 ch-2 sps)\n`);
+  });
   it('c: work into an earlier round exempts the round below only when it goes all the way round', () => {
     const r12 = `${RND1}Rnd 2: ch 1, 2 sc in each st around, join. (12)\n`;
     const w = warns(`${HEAD}${r12}Rnd 3: ch 1, sc in next st of Rnd 1, ch 3, join.\n`, 'W_UNWORKED');

@@ -1406,7 +1406,10 @@ These refine the sections above (full list: `app/src/core/notation/SPEC_NOTES.md
   this round consumed or skipped, n the length of the list. The arc spans the wrap-around stretch
   n − u_m + u₁; it is accepted when that is at most max(3, the widest step u_{i+1} − u_i used inside
   the round), i.e. no longer than the round's own widest gap between anchors (and always up to two
-  unworked entries, the usual "…ch 4, join" finish over a stitch and a ch-1 sp). A round that works two of eight loops and joins is warned ("6 stitches and 6 chain spaces of Rnd 1 are left
+  unworked entries, the usual "…ch 4, join" finish over a stitch and a ch-1 sp). It also spans at most
+  its own number of chains + 2 of what is left (open question 10b, 2026-12-09): a closing `ch 1, join`
+  covers at most 3 trailing entries, `ch 9, join` at most 11, however wide the round's widest step.
+  A round that works two of eight loops and joins is warned ("6 stitches and 6 chain spaces of Rnd 1 are left
   unworked … more than the closing chain arc can span").
 * `W_UNWORKED` applies to rows too; a trailing unworked turning chain in a row is info `I_UNWORKED_TCH`.
 * Notation 1: the cursor of a joined round starts just before the stitch the join landed in, so
