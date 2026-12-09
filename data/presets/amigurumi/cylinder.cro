@@ -1,0 +1,24 @@
+# Rounds follow the profile by arc length (one sc height apart); increases and decreases are staggered between rounds so they do not stack into corners.
+title: Cylinder with flat base 8.0 cm
+terms: US
+yarn: medium-4
+hook: 5.0mm
+params: worsted-4_5.0mm
+source: generated (surface of revolution)
+license: CC0-1.0
+notes: Continuous spiral rounds; mark the first stitch of each round. Gauge: sc 6.5 mm wide x 6.2 mm tall.
+notation: 2
+
+# Rnd 1: flat start — magic ring of 6, like a flat circle
+Rnd 1: mr, 6 sc in ring. (6)
+# Rnds 2–5: flat base — +5 or +6 a round (about +5.8)
+Rnd 2: inc x6. (12)
+Rnd 3: *sc, inc* x6. (18)
+Rnd 4: *inc, 2 sc* x6. (24)
+Rnd 5: *2 sc, inc, 2 sc* x3, sc, inc, 4 sc, inc, 2 sc. (29)
+# Rnd 6: corner — back loops only, no change — folds the fabric
+Rnd 6: sc blo in each st around. (29)
+# Rnds 7–18: straight tube — no increases
+Rnds 7-17: sc in each st around. (29)
+Rnd 18: sc in each st around, fasten off. (29)
+# Weave in the ends.

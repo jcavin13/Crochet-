@@ -28,6 +28,8 @@ import { BATCH7_MOTIFS, BATCH7_ORDER } from './vintage/batch7';
 import { PINEAPPLE_MOTIFS } from './vintage/pineapple';
 import { BATCH8_MOTIFS } from './vintage/batch8';
 import { CATALOGUE3_MOTIFS, CATALOGUE3_ORDER } from './vintage/catalogue3';
+import { WEDGEWHEEL_MOTIFS } from './vintage/wedgewheel';
+import { BATCH9_MOTIFS } from './vintage/batch9';
 import { ZONE_MOTIFS } from './mandala/zones';
 
 /** The vintage layers in the order the designer offers them (the 3.13 ones: leaves, layered petals, picot join). */
@@ -467,6 +469,10 @@ export const MOTIFS: Record<MotifId, Motif> = {
   ...BATCH8_MOTIFS,
   // round catalogue #4, #5, #6, #9: lily fans, star lattice, insertion columns, gathered spikes
   ...CATALOGUE3_MOTIFS,
+  // Corticelli No. 449's open star: stacked spokes, widening wedges (no sampler draws them)
+  ...WEDGEWHEEL_MOTIFS,
+  // corpus batch 9: the pinwheel, Mee's widening fans, Orr's star into net (no sampler draws them)
+  ...BATCH9_MOTIFS,
 };
 /** The zone layers in the order the designers offer them. */
 export const ZONE_ORDER: MotifId[] = ['hub', 'petalring', 'rays', 'wings', 'trellis', 'chequer', 'waveband', 'stations', 'tatring', 'flames'];

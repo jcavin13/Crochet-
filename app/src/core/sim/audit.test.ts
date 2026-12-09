@@ -9,7 +9,7 @@ import { paramsFor, simConfig } from '../params';
 import { dcstep, Lbfgs, springEnergy, type SpringSet } from './lbfgs';
 import { buildNetwork, MIN_REST, WALE, type Network } from './network';
 import { referenceEmbedding, selectPins } from './embedding';
-import { barStrain, blockFlat, judgedCompression, NO_LAYOUT, chainBars, orderEnergy, orderTurnCap, ringEnergy, roundStrains, type OrderPairs, type RingPairs } from './blockflat';
+import { barEnergy, type BarPairs, barStrain, blockFlat, judgedCompression, NO_LAYOUT, chainBars, orderEnergy, orderTurnCap, ringEnergy, roundStrains, type OrderPairs, type RingPairs } from './blockflat';
 
 // a small deterministic generator (tests must not depend on Math.random)
 function rng(seed: number) {
@@ -205,6 +205,28 @@ describe('audit: finite-difference gradients of every energy term', () => {
     }
     expect(tested).toBeGreaterThan(20);
   });
+
+  it('barEnergy (bar contact) on random pairs: in contact (pressed) and apart (0)', () => {
+    const r = rng(13);
+    let pressed = 0, apart = 0;
+    for (let t = 0; t < 100; t++) {
+      const n = 5;
+      const X = Float64Array.from({ length: 3 * n }, () => 2 * r() - 1);
+      const bp: BarPairs = { a: Int32Array.of(0, 1, 3), b: Int32Array.of(1, 2, 4), need: Float64Array.of(0.5 + r(), 0.5 + r(), 0.5 + r()), k: Float64Array.of(0.5 + r(), 0.5 + r(), 0.5 + r()) };
+      const E = (x: Float64Array, g: Float64Array) => barEnergy(bp, x, g);
+      // away from the kink chord = need the energy is smooth
+      const d = (i: number, j: number) => Math.hypot(X[3 * j] - X[3 * i], X[3 * j + 1] - X[3 * i + 1]);
+      if ([0, 1, 2].some((k) => Math.abs(d(bp.a[k], bp.b[k]) - bp.need[k]) < 0.02)) continue;
+      if (E(X, new Float64Array(3 * n)) > 0) pressed++; else apart++;
+      expect(fdCheck(E, X)).toBeLessThan(1e-5);
+    }
+    expect(pressed).toBeGreaterThan(20);
+    expect(apart).toBeGreaterThan(5);
+    // one pair, need 1: apart → 0; at 0.6 → ½·k·0.4²
+    const one: BarPairs = { a: Int32Array.of(0), b: Int32Array.of(1), need: Float64Array.of(1), k: Float64Array.of(2) };
+    expect(barEnergy(one, Float64Array.of(0, 0, 0, 1.2, 0, 0), new Float64Array(6))).toBe(0);
+    expect(barEnergy(one, Float64Array.of(0, 0, 0, 0.6, 0, 0), new Float64Array(6))).toBeCloseTo(0.5 * 2 * 0.16, 12);
+  });
 });
 
 // monotone tests: a round worked with twice the stitches it needs (+100 %) never reads "blocks flat"
@@ -250,7 +272,7 @@ describe('audit 1.1 Problem 1: rounds of stitches separated by chains are judged
     expect(r3.judged).toBe(true);
   });
 
-  it('vintage-white-cosy-rosette-8 (+353 % nominal): its chain-separated rounds are measured, it no longer reads "blocks flat, 0 %"', () => {
+  it('vintage-white-cosy-rosette-8 (+353 % nominal): its chain-separated rounds are measured, and the disagreement with the count rule is flagged', () => {
     const p = compilePattern(readFileSync(new URL('../../../../data/corpus/vintage-white-cosy-rosette-8.cro', import.meta.url).pathname, 'utf8')).pattern!;
     const net = buildNetwork(p, paramsFor(p), simConfig);
     const emb = referenceEmbedding(net);
@@ -260,7 +282,22 @@ describe('audit 1.1 Problem 1: rounds of stitches separated by chains are judged
     // Rnd 2 and Rnd 3: no two counting stitches side by side, so no fabric course; their ch-1 bars are measured
     for (const r of [1, 2]) { expect(rs.get(r)!.course).toBeNull(); expect(rs.get(r)!.bars).not.toBeNull(); }
     const b = blockFlat(net);
-    expect(b.verdict, b.message).not.toBe('blocks flat');
+    // (2026-12-09) This test pinned "not blocks flat" earlier in this batch, on a measure whose
+    // single-chain spacer need was the bar's network rest length (inflated by layout) — a bug, fixed:
+    // need = the stitches' widths, and bar contact sets a slack bar's chord. The sim now finds room for
+    // its rounds in the plane; the count rule says Rnd 4 ruffles (+353 %; it classes Rnd 3 flat). The
+    // piece stays visible as disputed.
+    expect(b.verdict, b.message).toBe('blocks flat');
+    expect(b.disagrees.some((d) => d.round === 3 && d.countClass === 'ruffle'), b.message).toBe(true);
+    expect(b.message).toMatch(/Rnd 4 as \d+ % over flat \(ruffles\).*The two disagree/);
+  }, 120_000);
+  it('no disagreement flag where the sim and the count rule agree: a flat disc, a clearly ruffled disc', () => {
+    const flat = block(SOLID3 + 'Rnd 4: *2 sc, 2 sc in next st* x6, join. (24)\nRnd 5: *3 sc, 2 sc in next st* x6, join. (30)\n');
+    expect(flat.verdict, flat.message).toBe('blocks flat');
+    expect(flat.disagrees, flat.message).toEqual([]);
+    const ruffled = block(SOLID3 + 'Rnd 4: *3 sc in next st* x18, join. (54)\nRnd 5: *2 sc in next st* x54, join. (108)\n');
+    expect(ruffled.verdict, ruffled.message).toBe('will not block flat');
+    expect(ruffled.disagrees, ruffled.message).toEqual([]);
   }, 120_000);
 });
 
@@ -359,34 +396,6 @@ describe('audit 2 §6: the chain-bar measure', () => {
     // its crowding is not counted: the round has nothing judged by its bars
     expect(roundStrains(n2, e2.P, i2, 2, chainBars(n2, i2, e2.P)).get(1)!.bars).toBeNull();
   });
-  it('fan spread: a slack bar whose two stitches are worked into one place is not judged; bars on different anchors are', () => {
-    const lace = compilePattern(H + LACE12).pattern!;
-    const nl = buildNetwork(lace, paramsFor(lace), simConfig);
-    const el = referenceEmbedding(nl);
-    const il = Uint8Array.from({ length: nl.nParticles }, (_, q) => (Number.isNaN(el.P[2 * q]) ? 0 : 1));
-    const bs = chainBars(nl, il, el.P).get(1)!;
-    // Rnd 2: (dc, ch 1, dc, ch 1) in each ch-1 sp — the ch 1 inside a V joins two dc in one space (a fan),
-    // the ch 1 after it joins two V's on different spaces (a spacer, judged)
-    const fans = bs.filter((b) => b.fan).length, spacers = bs.filter((b) => !b.fan).length;
-    expect(fans).toBeGreaterThanOrEqual(11);
-    expect(spacers).toBeGreaterThanOrEqual(11);
-    // crush every bar: only the spacers count; the fans' chords are not read while slack
-    const Y = Float64Array.from(el.P);
-    for (const br of bs) { const mx = 0.5 * (Y[2 * br.a] + Y[2 * br.b]), my = 0.5 * (Y[2 * br.a + 1] + Y[2 * br.b + 1]); for (const i of [br.a, br.b]) { Y[2 * i] = 0.9 * Y[2 * i] + 0.1 * mx; Y[2 * i + 1] = 0.9 * Y[2 * i + 1] + 0.1 * my; } }
-    // its chains straight between their crushed ends: slack (shorter than their rest)
-    for (const br of bs) for (let i = br.a + 1; i < br.b; i++) { const t = (i - br.a) / (br.b - br.a); Y[2 * i] = Y[2 * br.a] + t * (Y[2 * br.b] - Y[2 * br.a]); Y[2 * i + 1] = Y[2 * br.a + 1] + t * (Y[2 * br.b + 1] - Y[2 * br.a + 1]); }
-    for (const br of bs) expect(barStrain(nl, Y, br.a, br.b, br.rest).taut).toBe(false);
-    const v = roundStrains(nl, Y, il, 2, bs.length ? new Map([[1, bs]]) : undefined).get(1)!;
-    expect(v.fanBars).toBeGreaterThan(0);
-    expect(v.bars).not.toBeNull();
-    // the same round with the fans ruled out by hand: an identical bar reading
-    const only = new Map([[1, bs.filter((b) => !b.fan)]]);
-    expect(roundStrains(nl, Y, il, 2, only).get(1)!.bars).toBeCloseTo(v.bars!, 12);
-    // and a V-stitch round is named, never a silent 0 %
-    const b = block('Rnd 1: mr, 8 sc in ring, join. (8)\nRnd 2: *(dc, ch 1, dc) in next st* x8, join. (16)\n');
-    expect(b.notJudged.some((x) => x.round === 1 && x.why === 'fan spread') || b.rounds.find((x) => x.round === 1)!.fanBars === 0, b.message).toBe(true);
-    if (b.notJudged.some((x) => x.why === 'fan spread')) expect(b.message).toMatch(/stitches worked into one place/);
-  }, 120_000);
   it('(b) a round of doubled chain loops is named "not judged: loop length", never a silent 0 %', () => {
     const b = block('Rnd 1: mr, 6 sc in ring, join. (6)\nRnd 2: *sc in next st, ch 12* x6, join. (6)\n');
     expect(b.notJudged.some((x) => x.round === 1 && x.why === 'loop length'), b.message).toBe(true);

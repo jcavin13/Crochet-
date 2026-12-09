@@ -1,0 +1,2416 @@
+{
+ "version": 1,
+ "about": "Frozen pattern text of the curated presets (seed contract, decision 65). Written by `npm run presets:freeze` (app/scripts/presets-freeze.ts); the app opens a preset from its file when the page asks the generator for the input whose key is listed. Do not edit by hand.",
+ "presets": [
+  {
+   "designer": "amigurumi",
+   "id": "bead",
+   "label": "Bead",
+   "file": "amigurumi/bead.cro",
+   "generator": "amigurumi",
+   "key": "amigurumi:879b4016b65eff01",
+   "sha256": "22125ae71fba52ae",
+   "chars": 1037
+  },
+  {
+   "designer": "amigurumi",
+   "id": "bowl",
+   "label": "Bowl",
+   "file": "amigurumi/bowl.cro",
+   "generator": "amigurumi",
+   "key": "amigurumi:f3124c574447d600",
+   "sha256": "29ad77a25b952f63",
+   "chars": 1104
+  },
+  {
+   "designer": "amigurumi",
+   "id": "cone",
+   "label": "Cone",
+   "file": "amigurumi/cone.cro",
+   "generator": "amigurumi",
+   "key": "amigurumi:1de121f636a8a2ec",
+   "sha256": "f74f698bca47a291",
+   "chars": 1138
+  },
+  {
+   "designer": "amigurumi",
+   "id": "cylinder",
+   "label": "Cylinder with flat base",
+   "file": "amigurumi/cylinder.cro",
+   "generator": "amigurumi",
+   "key": "amigurumi:4eb10445ad18521a",
+   "sha256": "7e044e8f7294b5f6",
+   "chars": 956
+  },
+  {
+   "designer": "amigurumi",
+   "id": "egg",
+   "label": "Egg",
+   "file": "amigurumi/egg.cro",
+   "generator": "amigurumi",
+   "key": "amigurumi:4efd84296cc247bf",
+   "sha256": "12fe0fdc60b08b83",
+   "chars": 1383
+  },
+  {
+   "designer": "amigurumi",
+   "id": "headbody",
+   "label": "Amigurumi head + body",
+   "file": "amigurumi/headbody.cro",
+   "generator": "amigurumi",
+   "key": "amigurumi:662c323918767f1d",
+   "sha256": "d64677ac6ea6ee2a",
+   "chars": 2022
+  },
+  {
+   "designer": "amigurumi",
+   "id": "mushroom",
+   "label": "Mushroom cap",
+   "file": "amigurumi/mushroom.cro",
+   "generator": "amigurumi",
+   "key": "amigurumi:df26e8e186ea43bf",
+   "sha256": "838c121301933b38",
+   "chars": 1480
+  },
+  {
+   "designer": "amigurumi",
+   "id": "pear",
+   "label": "Pear / body",
+   "file": "amigurumi/pear.cro",
+   "generator": "amigurumi",
+   "key": "amigurumi:3bff578de88203cc",
+   "sha256": "a60dd3b8a4666cc1",
+   "chars": 1485
+  },
+  {
+   "designer": "amigurumi",
+   "id": "sphere",
+   "label": "Sphere",
+   "file": "amigurumi/sphere.cro",
+   "generator": "amigurumi",
+   "key": "amigurumi:ce4b9ccac490bc86",
+   "sha256": "3754d0f7952bc887",
+   "chars": 1324
+  },
+  {
+   "designer": "blanket",
+   "id": "c2c-square",
+   "label": "Corner-to-corner square, diagonal stripes",
+   "file": "blanket/c2c-square.cro",
+   "generator": "blanket",
+   "key": "blanket:058cb76e2d7341a1",
+   "sha256": "2c42e8e6393954d9",
+   "chars": 8462
+  },
+  {
+   "designer": "blanket",
+   "id": "c2c-stripes",
+   "label": "Corner-to-corner rectangle, horizontal stripes",
+   "file": "blanket/c2c-stripes.cro",
+   "generator": "blanket",
+   "key": "blanket:423640a5df8c8cea",
+   "sha256": "5071e30ac157085f",
+   "chars": 17713
+  },
+  {
+   "designer": "blanket",
+   "id": "circle-to-square",
+   "label": "Circle to square",
+   "file": "blanket/circle-to-square.cro",
+   "generator": "blanket",
+   "key": "blanket:aad6ab98a76022ff",
+   "sha256": "e44bb490d20d0e1c",
+   "chars": 7846
+  },
+  {
+   "designer": "blanket",
+   "id": "edge-fit",
+   "label": "Edge-fit warning (dc body, 3 sc per row end)",
+   "file": "blanket/edge-fit.cro",
+   "generator": "blanket",
+   "key": "blanket:972babe264342fe6",
+   "sha256": "1541746cd46f0476",
+   "chars": 2502
+  },
+  {
+   "designer": "blanket",
+   "id": "giant-granny",
+   "label": "Giant granny square, 6 colours",
+   "file": "blanket/giant-granny.cro",
+   "generator": "blanket",
+   "key": "blanket:cb52b5495e7e503f",
+   "sha256": "f2c0809b2f79330f",
+   "chars": 10965
+  },
+  {
+   "designer": "blanket",
+   "id": "granny-stripe-baby",
+   "label": "Granny-stripe baby blanket",
+   "file": "blanket/granny-stripe-baby.cro",
+   "generator": "blanket",
+   "key": "blanket:3a43df4feec7e644",
+   "sha256": "170d5702719c5beb",
+   "chars": 21257
+  },
+  {
+   "designer": "blanket",
+   "id": "hexagon",
+   "label": "Hexagon blanket",
+   "file": "blanket/hexagon.cro",
+   "generator": "blanket",
+   "key": "blanket:41916ac6e2750593",
+   "sha256": "2982511054b3baaf",
+   "chars": 6937
+  },
+  {
+   "designer": "blanket",
+   "id": "mandala",
+   "label": "Mandala circle with lace edge",
+   "file": "blanket/mandala.cro",
+   "generator": "blanket",
+   "key": "blanket:6c367a0b33229247",
+   "sha256": "29536ccc9f85ab34",
+   "chars": 9637
+  },
+  {
+   "designer": "blanket",
+   "id": "moss-throw",
+   "label": "Moss-stitch throw, shell border",
+   "file": "blanket/moss-throw.cro",
+   "generator": "blanket",
+   "key": "blanket:a2e4ac3688a257b6",
+   "sha256": "41b2231a2ae2f12a",
+   "chars": 13086
+  },
+  {
+   "designer": "blanket",
+   "id": "motifs",
+   "label": "Granny-square motif blanket",
+   "file": "blanket/motifs.cro",
+   "generator": "blanket",
+   "key": "blanket:9bb3bd90378930aa",
+   "sha256": "01c8eeb1ae9f17f5",
+   "chars": 14876
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-beeton-antimacassar-circle-8",
+   "label": "After Crochet Antimacassar No. 276",
+   "file": "doily/after-vintage-beeton-antimacassar-circle-8.cro",
+   "generator": "doily",
+   "key": "doily:e6ed73976b44c1ee",
+   "sha256": "e73ec23234a2e0ce",
+   "chars": 2451
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-beeton-clover-border",
+   "label": "After No. 252. Crochet Border of clover-leaves, four figures",
+   "file": "doily/after-vintage-beeton-clover-border.cro",
+   "generator": "doily",
+   "key": "doily:da9209efdcfd9c32",
+   "sha256": "68267440d8fc1d8e",
+   "chars": 1486
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-beeton-doyley-cone-star-7",
+   "label": "After D'Oyley No. 5, pattern No. 4",
+   "file": "doily/after-vintage-beeton-doyley-cone-star-7.cro",
+   "generator": "doily",
+   "key": "doily:48f14fd4c52c942a",
+   "sha256": "d6d361a41e39f817",
+   "chars": 1214
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-beeton-doyley-fan-rosette-6",
+   "label": "After D'Oyley No. 8, pattern No. 2",
+   "file": "doily/after-vintage-beeton-doyley-fan-rosette-6.cro",
+   "generator": "doily",
+   "key": "doily:ddc7dca075b809fb",
+   "sha256": "85662f8071c081e9",
+   "chars": 818
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-beeton-doyley-flower-4",
+   "label": "After D'Oyley No. 6, pattern No. 3",
+   "file": "doily/after-vintage-beeton-doyley-flower-4.cro",
+   "generator": "doily",
+   "key": "doily:99daef3b410cc033",
+   "sha256": "0a8a312c35e84d51",
+   "chars": 596
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-beeton-doyley-gap-wheel-28",
+   "label": "After D'Oyley No. 1, pattern No. 8",
+   "file": "doily/after-vintage-beeton-doyley-gap-wheel-28.cro",
+   "generator": "doily",
+   "key": "doily:9f5b5857321bca00",
+   "sha256": "90f1a4b7303b38d4",
+   "chars": 906
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-beeton-doyley-layered-rose-6",
+   "label": "After D'Oyley No. 1, pattern No. 2",
+   "file": "doily/after-vintage-beeton-doyley-layered-rose-6.cro",
+   "generator": "doily",
+   "key": "doily:6ddde04c8e48f97c",
+   "sha256": "2c7397a867b4bf9f",
+   "chars": 1862
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-beeton-doyley-loop-rose-5",
+   "label": "After D'Oyley No. 5, pattern No. 6",
+   "file": "doily/after-vintage-beeton-doyley-loop-rose-5.cro",
+   "generator": "doily",
+   "key": "doily:03dff12b387771eb",
+   "sha256": "d514b5a7071f5bb6",
+   "chars": 2120
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-beeton-doyley-mesh-wheel-8",
+   "label": "After D'Oyley No. 1, pattern No. 1",
+   "file": "doily/after-vintage-beeton-doyley-mesh-wheel-8.cro",
+   "generator": "doily",
+   "key": "doily:a106e37a8af7759f",
+   "sha256": "4867abb718333d0c",
+   "chars": 1358
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-beeton-doyley-petal-5",
+   "label": "After D'Oyley No. 9, pattern No. 3",
+   "file": "doily/after-vintage-beeton-doyley-petal-5.cro",
+   "generator": "doily",
+   "key": "doily:42d61fb1de746973",
+   "sha256": "604c7f0d3bb56068",
+   "chars": 1113
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-beeton-doyley-petal-rosette-6",
+   "label": "After D'Oyley No. 2, pattern No. 6",
+   "file": "doily/after-vintage-beeton-doyley-petal-rosette-6.cro",
+   "generator": "doily",
+   "key": "doily:030370d4dde5ac5f",
+   "sha256": "e18d12c42e7cdf9a",
+   "chars": 1360
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-beeton-doyley-picot-rosette-6",
+   "label": "After D'Oyley No. 6, pattern No. 4",
+   "file": "doily/after-vintage-beeton-doyley-picot-rosette-6.cro",
+   "generator": "doily",
+   "key": "doily:53a38ce98261cc2e",
+   "sha256": "7cf650878b9954e3",
+   "chars": 943
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-beeton-doyley-point-star-6",
+   "label": "After D'Oyley No. 9, pattern No. 1",
+   "file": "doily/after-vintage-beeton-doyley-point-star-6.cro",
+   "generator": "doily",
+   "key": "doily:fe7f8c7cd038bc7f",
+   "sha256": "9db4c1f81b15d27c",
+   "chars": 1529
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-beeton-doyley-rosette-11",
+   "label": "After D'Oyley No. 4, pattern No. 6",
+   "file": "doily/after-vintage-beeton-doyley-rosette-11.cro",
+   "generator": "doily",
+   "key": "doily:b642bca216b20ff4",
+   "sha256": "d6cac936d72989d0",
+   "chars": 1349
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-beeton-doyley-rosette-4",
+   "label": "After D'Oyley No. 5, pattern No. 3",
+   "file": "doily/after-vintage-beeton-doyley-rosette-4.cro",
+   "generator": "doily",
+   "key": "doily:baf5944531790027",
+   "sha256": "4d840abd563c6c79",
+   "chars": 1793
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-beeton-doyley-rosette-6",
+   "label": "After D'Oyley No. 5, Pattern No. 1",
+   "file": "doily/after-vintage-beeton-doyley-rosette-6.cro",
+   "generator": "doily",
+   "key": "doily:5d0cbdb74087d27e",
+   "sha256": "be5216f71089d90b",
+   "chars": 1287
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-beeton-doyley-rosette-8",
+   "label": "After D'Oyley No. 2, Pattern No. 1",
+   "file": "doily/after-vintage-beeton-doyley-rosette-8.cro",
+   "generator": "doily",
+   "key": "doily:73c4c3d904361e6c",
+   "sha256": "8177a2af9b2df25f",
+   "chars": 1922
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-beeton-doyley-star-16",
+   "label": "After D'Oyley No. 6, Pattern No. 1",
+   "file": "doily/after-vintage-beeton-doyley-star-16.cro",
+   "generator": "doily",
+   "key": "doily:5db12b788e421a73",
+   "sha256": "84538d3e7e2f2887",
+   "chars": 2170
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-beeton-doyley-star-petals-8",
+   "label": "After D'Oyley No. 5, pattern No. 2",
+   "file": "doily/after-vintage-beeton-doyley-star-petals-8.cro",
+   "generator": "doily",
+   "key": "doily:278ec36b9adbc9a9",
+   "sha256": "23b535d63cb68872",
+   "chars": 3500
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-beeton-doyley-trefoil-3",
+   "label": "After D'Oyley No. 2, pattern No. 2",
+   "file": "doily/after-vintage-beeton-doyley-trefoil-3.cro",
+   "generator": "doily",
+   "key": "doily:0e936c0b980e2cc4",
+   "sha256": "b08f751fbfb201a9",
+   "chars": 1191
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-beeton-doyley-wheel-10",
+   "label": "After D'Oyley No. 5, pattern No. 9",
+   "file": "doily/after-vintage-beeton-doyley-wheel-10.cro",
+   "generator": "doily",
+   "key": "doily:e34739fceaf8b1b9",
+   "sha256": "1a0f1e8215e4093c",
+   "chars": 795
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-beeton-doyley-wheel-24",
+   "label": "After D'Oyley No. 1, pattern No. 10",
+   "file": "doily/after-vintage-beeton-doyley-wheel-24.cro",
+   "generator": "doily",
+   "key": "doily:e97f8b8fd944b972",
+   "sha256": "236d10dc60b7c040",
+   "chars": 787
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-beeton-point-rosette-11",
+   "label": "After No. 280. Crochet Rosette of eleven points",
+   "file": "doily/after-vintage-beeton-point-rosette-11.cro",
+   "generator": "doily",
+   "key": "doily:60dae40772d58b0f",
+   "sha256": "23746c0b488b00a1",
+   "chars": 950
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-caulfeild-raised-rose-6",
+   "label": "After Raised Rose in Crochet Cotton",
+   "file": "doily/after-vintage-caulfeild-raised-rose-6.cro",
+   "generator": "doily",
+   "key": "doily:5d3f6e75ce664136",
+   "sha256": "c408abdd6b7e8bb5",
+   "chars": 1490
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-caulfeild-raised-rose-8",
+   "label": "After Raised Rose in Crochet Cotton",
+   "file": "doily/after-vintage-caulfeild-raised-rose-8.cro",
+   "generator": "doily",
+   "key": "doily:a3864489fca1e4b2",
+   "sha256": "47466fe83f6256b1",
+   "chars": 1923
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-caulfeild-wool-aster-12",
+   "label": "After Wool Aster in Crochet",
+   "file": "doily/after-vintage-caulfeild-wool-aster-12.cro",
+   "generator": "doily",
+   "key": "doily:445a889f90865fc4",
+   "sha256": "57116ca5dcf890c0",
+   "chars": 1731
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-clark-button-5",
+   "label": "After Buttons, No. 4, rows 1-3",
+   "file": "doily/after-vintage-clark-button-5.cro",
+   "generator": "doily",
+   "key": "doily:185efbf3dd218c73",
+   "sha256": "96f27061be586677",
+   "chars": 610
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-clark-coaster-doily-11",
+   "label": "After No. 221. Coaster Doily",
+   "file": "doily/after-vintage-clark-coaster-doily-11.cro",
+   "generator": "doily",
+   "key": "doily:ac7492f847401223",
+   "sha256": "ef1d89d46c71fa53",
+   "chars": 1071
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-clark-popcorn-belt",
+   "label": "After No. 237. Belt, first ten rows",
+   "file": "doily/after-vintage-clark-popcorn-belt.cro",
+   "generator": "doily",
+   "key": "doily:585e42634f415253",
+   "sha256": "5ae111d6fbbe1dfe",
+   "chars": 1243
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-coats-1920-medallion-9",
+   "label": "After Medallion No. 20",
+   "file": "doily/after-vintage-coats-1920-medallion-9.cro",
+   "generator": "doily",
+   "key": "doily:4230162ca7fd66e9",
+   "sha256": "6655281fca6f36bc",
+   "chars": 1755
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-corticelli-1919-oval-cover",
+   "label": "After Oval Cover No. 448b, rows 1-8",
+   "file": "doily/after-vintage-corticelli-1919-oval-cover.cro",
+   "generator": "doily",
+   "key": "doily:c2a5bdb01db39d79",
+   "sha256": "77e45621b59e76d0",
+   "chars": 1855
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-corticelli-1919-wedge-wheel-8",
+   "label": "After Ornamental Doily with Open Star Center No. 449, rows 1-12",
+   "file": "doily/after-vintage-corticelli-1919-wedge-wheel-8.cro",
+   "generator": "doily",
+   "key": "doily:da102677232e3f2f",
+   "sha256": "c29dcfa7bca1a482",
+   "chars": 1892
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-dillmont-cluster-stitch",
+   "label": "After Cluster stitch, fig. 426, as an insertion between plain rows",
+   "file": "doily/after-vintage-dillmont-cluster-stitch.cro",
+   "generator": "doily",
+   "key": "doily:3c9760ba06da0664",
+   "sha256": "9c6f37ded32992ee",
+   "chars": 857
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-dillmont-coloured-star-6",
+   "label": "After Coloured star worked into a light ground",
+   "file": "doily/after-vintage-dillmont-coloured-star-6.cro",
+   "generator": "doily",
+   "key": "doily:3be7c3449cdb2f80",
+   "sha256": "bfed7803e8e9b0c9",
+   "chars": 1834
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-dillmont-hexagon-6",
+   "label": "After Crochet hexagon, fig. 442",
+   "file": "doily/after-vintage-dillmont-hexagon-6.cro",
+   "generator": "doily",
+   "key": "doily:f73f3f135575b2bd",
+   "sha256": "d74b64b599021424",
+   "chars": 1223
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-hnm-1915-pinwheel-centrepiece-8",
+   "label": "After Pin-Wheel Centrepiece No. 151-36, rounds 1-43",
+   "file": "doily/after-vintage-hnm-1915-pinwheel-centrepiece-8.cro",
+   "generator": "doily",
+   "key": "doily:52ded54a88ba77af",
+   "sha256": "d5584d127ce908b5",
+   "chars": 6654
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-hnm-1916-rose-medallion-8",
+   "label": "After Rose medallion of the Rose Luncheon Set, rounds 1-3",
+   "file": "doily/after-vintage-hnm-1916-rose-medallion-8.cro",
+   "generator": "doily",
+   "key": "doily:9b2bf8eb5cf95f5f",
+   "sha256": "0b330925afdc8016",
+   "chars": 694
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-irish-rosette-6",
+   "label": "After Rosette of the lace Figure 26, Rounds 1-4",
+   "file": "doily/after-vintage-irish-rosette-6.cro",
+   "generator": "doily",
+   "key": "doily:29d871eddad0443f",
+   "sha256": "501b66ed41020f5e",
+   "chars": 729
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-kerzman-leaf-rosette-8",
+   "label": "After Rosette No. VI",
+   "file": "doily/after-vintage-kerzman-leaf-rosette-8.cro",
+   "generator": "doily",
+   "key": "doily:e143413415b16a00",
+   "sha256": "b4482a35769b1f67",
+   "chars": 2849
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-kerzman-ridged-square-4",
+   "label": "After No. I. Square, ridged with mesh borders",
+   "file": "doily/after-vintage-kerzman-ridged-square-4.cro",
+   "generator": "doily",
+   "key": "doily:85119f1420c99d6b",
+   "sha256": "6a6a780fb636b4d4",
+   "chars": 3942
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-kerzman-rosette-8",
+   "label": "After Rosette from the Square for Bedspread, Nos. XI-XII",
+   "file": "doily/after-vintage-kerzman-rosette-8.cro",
+   "generator": "doily",
+   "key": "doily:b1a347b00b35be81",
+   "sha256": "0be041a42c1a0045",
+   "chars": 930
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-kerzman-scallop-edging",
+   "label": "After No. 16. Lace Edging, five scallops",
+   "file": "doily/after-vintage-kerzman-scallop-edging.cro",
+   "generator": "doily",
+   "key": "doily:7dfddae2833e5d88",
+   "sha256": "b32a31c5999e5366",
+   "chars": 1421
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-kerzman-shell-stitch",
+   "label": "After No. XII. Shell Stitch sample, raised clusters",
+   "file": "doily/after-vintage-kerzman-shell-stitch.cro",
+   "generator": "doily",
+   "key": "doily:87ed4cd2c302107c",
+   "sha256": "7aa75940b1df4901",
+   "chars": 976
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-kirchmaier-filet-insertion",
+   "label": "After Filet insertion No. 16, Fig. 2, seven rows",
+   "file": "doily/after-vintage-kirchmaier-filet-insertion.cro",
+   "generator": "doily",
+   "key": "doily:61a2b5fc228a70d3",
+   "sha256": "c7e59bab01de7431",
+   "chars": 1220
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-lady-linked-ring-25",
+   "label": "After Ring of the Handsome Antimacassar, or Couvre-pied",
+   "file": "doily/after-vintage-lady-linked-ring-25.cro",
+   "generator": "doily",
+   "key": "doily:7b5c060b2f46d8b5",
+   "sha256": "ef0ab4bce290d8ed",
+   "chars": 615
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-lady-star-5",
+   "label": "After Antimacassar star of five points",
+   "file": "doily/after-vintage-lady-star-5.cro",
+   "generator": "doily",
+   "key": "doily:b2923e03bee92218",
+   "sha256": "f1647cd9bea187f6",
+   "chars": 1987
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-lambert-star-bottom-7",
+   "label": "After Star-shaped bag bottom with vandyke border",
+   "file": "doily/after-vintage-lambert-star-bottom-7.cro",
+   "generator": "doily",
+   "key": "doily:accf469b3f1bab41",
+   "sha256": "9d83859a924e1378",
+   "chars": 2993
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-mee-doily-block-wheel-9",
+   "label": "After Sixth Doily",
+   "file": "doily/after-vintage-mee-doily-block-wheel-9.cro",
+   "generator": "doily",
+   "key": "doily:1cfdb486ce797b3b",
+   "sha256": "50ef72862f0d3c72",
+   "chars": 2163
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-mee-doily-column-wheel-10",
+   "label": "After Sixteenth Doily",
+   "file": "doily/after-vintage-mee-doily-column-wheel-10.cro",
+   "generator": "doily",
+   "key": "doily:097d861ad19fc68e",
+   "sha256": "fb61accbc8a518db",
+   "chars": 2346
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-mee-doily-fan-wheel-8",
+   "label": "After Fifth Doily",
+   "file": "doily/after-vintage-mee-doily-fan-wheel-8.cro",
+   "generator": "doily",
+   "key": "doily:b13f63cbf277fcce",
+   "sha256": "d53131d94777b710",
+   "chars": 1942
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-mee-doily-loop-wheel-10",
+   "label": "After Fourteenth Doily, Rounds 1-12",
+   "file": "doily/after-vintage-mee-doily-loop-wheel-10.cro",
+   "generator": "doily",
+   "key": "doily:3866cb8f7f9881ca",
+   "sha256": "345f005496d51341",
+   "chars": 2030
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-mee-doily-wedge-wheel-6",
+   "label": "After First Doily",
+   "file": "doily/after-vintage-mee-doily-wedge-wheel-6.cro",
+   "generator": "doily",
+   "key": "doily:75f2565d8af9da24",
+   "sha256": "5b8233ed9e402bce",
+   "chars": 2521
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-orr-1915-star-doily-10",
+   "label": "After Star Lunch Set, Small Piece (doily), rows 1-12",
+   "file": "doily/after-vintage-orr-1915-star-doily-10.cro",
+   "generator": "doily",
+   "key": "doily:b897e6e8da4c6bd4",
+   "sha256": "1ef33d5c8195680e",
+   "chars": 2196
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-priscilla-1912-layered-rose-6",
+   "label": "After Figure 26. Medallion, the rose (rows 1-12)",
+   "file": "doily/after-vintage-priscilla-1912-layered-rose-6.cro",
+   "generator": "doily",
+   "key": "doily:321e46908f2fc321",
+   "sha256": "b3155046a607f848",
+   "chars": 1832
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-priscilla-1914-fan-medallion-16",
+   "label": "After Figure 46. Medallion",
+   "file": "doily/after-vintage-priscilla-1914-fan-medallion-16.cro",
+   "generator": "doily",
+   "key": "doily:36fb3e0cf249b9f7",
+   "sha256": "33e6acc6037fcfcb",
+   "chars": 934
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-priscilla-gap-shell-rosette-6",
+   "label": "After Figure 67. Doily, rounds 1-4",
+   "file": "doily/after-vintage-priscilla-gap-shell-rosette-6.cro",
+   "generator": "doily",
+   "key": "doily:76f615f1dd5b3995",
+   "sha256": "4228fc57264faf3a",
+   "chars": 1027
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-priscilla-irish-doily-16",
+   "label": "After Irish Crochet Doily",
+   "file": "doily/after-vintage-priscilla-irish-doily-16.cro",
+   "generator": "doily",
+   "key": "doily:36c3979fd87b3722",
+   "sha256": "950b9bdfe4dcdcd8",
+   "chars": 3361
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-priscilla-pair-wheel-6",
+   "label": "After Figure 76. Doily, rounds 1-5",
+   "file": "doily/after-vintage-priscilla-pair-wheel-6.cro",
+   "generator": "doily",
+   "key": "doily:b625fcb3a7647a2d",
+   "sha256": "62b59e63bc777134",
+   "chars": 1543
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-priscilla-plate-doily-15",
+   "label": "After Plate Doily",
+   "file": "doily/after-vintage-priscilla-plate-doily-15.cro",
+   "generator": "doily",
+   "key": "doily:4e088e31a35dce3a",
+   "sha256": "1806153dbb547d3e",
+   "chars": 3473
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-priscilla-star-medallion-8",
+   "label": "After Star medallion from Doily Fig. 88",
+   "file": "doily/after-vintage-priscilla-star-medallion-8.cro",
+   "generator": "doily",
+   "key": "doily:3d9a63980ff0077b",
+   "sha256": "3d3d89a4584a570e",
+   "chars": 2902
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-priscilla-star-mesh-doily-5",
+   "label": "After Figure 80. Doily, rounds 1-32",
+   "file": "doily/after-vintage-priscilla-star-mesh-doily-5.cro",
+   "generator": "doily",
+   "key": "doily:8813884da01526ae",
+   "sha256": "ad0da303287035c9",
+   "chars": 11341
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-priscilla-tatting-ball",
+   "label": "After Balls for the Opera Bag",
+   "file": "doily/after-vintage-priscilla-tatting-ball.cro",
+   "generator": "doily",
+   "key": "doily:c9d2ced77b4102ef",
+   "sha256": "8dcf1eadcdb23d20",
+   "chars": 864
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-priscilla-tatting-butterfly-body",
+   "label": "After Figure 115 Butterfly",
+   "file": "doily/after-vintage-priscilla-tatting-butterfly-body.cro",
+   "generator": "doily",
+   "key": "doily:9fec4329ef1f436f",
+   "sha256": "d426f00a6a3da49c",
+   "chars": 1218
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-priscilla-tatting-ornament",
+   "label": "After Crocheted ornament for the Jabot, Figure 29",
+   "file": "doily/after-vintage-priscilla-tatting-ornament.cro",
+   "generator": "doily",
+   "key": "doily:1dbb9866caa15d26",
+   "sha256": "2a386beb234f1267",
+   "chars": 1076
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-riego-medieval-rose-6",
+   "label": "After The Medieval Rose",
+   "file": "doily/after-vintage-riego-medieval-rose-6.cro",
+   "generator": "doily",
+   "key": "doily:ab40c68b7098c800",
+   "sha256": "61f87202af7f8b7f",
+   "chars": 2083
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-riego-vine-leaf-3",
+   "label": "After Vine leaf",
+   "file": "doily/after-vintage-riego-vine-leaf-3.cro",
+   "generator": "doily",
+   "key": "doily:84f42c61d4d02db9",
+   "sha256": "0133a01ddc6d519e",
+   "chars": 545
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-rundall-fan-medallion-4",
+   "label": "After Fig. 19 medallion of four fans",
+   "file": "doily/after-vintage-rundall-fan-medallion-4.cro",
+   "generator": "doily",
+   "key": "doily:9ff6f9c76b063f89",
+   "sha256": "457a50e31a739d6a",
+   "chars": 1070
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-rundall-point-medallion-8",
+   "label": "After Fig. 14 medallion of eight cluster points",
+   "file": "doily/after-vintage-rundall-point-medallion-8.cro",
+   "generator": "doily",
+   "key": "doily:00f6e192519db151",
+   "sha256": "d7c8a0bac21e3355",
+   "chars": 1122
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-white-cosy-rosette-8",
+   "label": "After Rosette in three shades of red, from the Crochet Teapot-Cosy No. 17",
+   "file": "doily/after-vintage-white-cosy-rosette-8.cro",
+   "generator": "doily",
+   "key": "doily:72b9c77aea956619",
+   "sha256": "204f77c4da73cfb0",
+   "chars": 728
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-white-fringe-wheel-20",
+   "label": "After Wheel from the Fringe Tidy No. 24 x",
+   "file": "doily/after-vintage-white-fringe-wheel-20.cro",
+   "generator": "doily",
+   "key": "doily:a816d7cbdac3d485",
+   "sha256": "73794ad258dcb7c4",
+   "chars": 1282
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-white-mat-leaves-8",
+   "label": "After Crochet Mat No. 21",
+   "file": "doily/after-vintage-white-mat-leaves-8.cro",
+   "generator": "doily",
+   "key": "doily:9dcfa28708690f22",
+   "sha256": "de55a1a247a20403",
+   "chars": 2442
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-white-wheel-12",
+   "label": "After Wheel from the tidy No. 19",
+   "file": "doily/after-vintage-white-wheel-12.cro",
+   "generator": "doily",
+   "key": "doily:6fd734755de0a93a",
+   "sha256": "7a3e8e7b85c0cde9",
+   "chars": 1819
+  },
+  {
+   "designer": "doily",
+   "id": "annulus-checked",
+   "label": "Annulus on a plain centre (symmetry checked)",
+   "file": "doily/annulus-checked.cro",
+   "generator": "doily",
+   "key": "doily:7322f5d79d1f0cbc",
+   "sha256": "6c8e842c69cd3b54",
+   "chars": 2441
+  },
+  {
+   "designer": "doily",
+   "id": "annulus",
+   "label": "Annulus on a plain centre",
+   "file": "doily/annulus.cro",
+   "generator": "doily",
+   "key": "doily:fcc1c0b0059537bc",
+   "sha256": "aade6d2dd7e0b5eb",
+   "chars": 2432
+  },
+  {
+   "designer": "doily",
+   "id": "bowl",
+   "label": "Little bowl",
+   "file": "doily/bowl.cro",
+   "generator": "doily",
+   "key": "doily:460a5ff04a441ec3",
+   "sha256": "3fd6c369fab7ea8e",
+   "chars": 1063
+  },
+  {
+   "designer": "doily",
+   "id": "cat3-insertion",
+   "label": "Insertion wheel",
+   "file": "doily/cat3-insertion.cro",
+   "generator": "doily",
+   "key": "doily:eecd427cc7408061",
+   "sha256": "7133aa5a98c41d28",
+   "chars": 3550
+  },
+  {
+   "designer": "doily",
+   "id": "cat3-lily",
+   "label": "Lily wheel",
+   "file": "doily/cat3-lily.cro",
+   "generator": "doily",
+   "key": "doily:40f48e7410bb720c",
+   "sha256": "ca4e9999ca2913a9",
+   "chars": 3874
+  },
+  {
+   "designer": "doily",
+   "id": "cat3-spikegather",
+   "label": "Gathered spikes",
+   "file": "doily/cat3-spikegather.cro",
+   "generator": "doily",
+   "key": "doily:93a2c4da66f1cf3e",
+   "sha256": "b1e50606d2aef2e4",
+   "chars": 2988
+  },
+  {
+   "designer": "doily",
+   "id": "cat3-starlattice",
+   "label": "Star lattice",
+   "file": "doily/cat3-starlattice.cro",
+   "generator": "doily",
+   "key": "doily:8d9bcc19bb573f7c",
+   "sha256": "451a8e737db3fcf8",
+   "chars": 3756
+  },
+  {
+   "designer": "doily",
+   "id": "chain-lace",
+   "label": "Chain-mesh lace",
+   "file": "doily/chain-lace.cro",
+   "generator": "doily",
+   "key": "doily:a3f075de256dc5cf",
+   "sha256": "cfa609c0233b1549",
+   "chars": 1442
+  },
+  {
+   "designer": "doily",
+   "id": "classic-12",
+   "label": "Classic 12-point",
+   "file": "doily/classic-12.cro",
+   "generator": "doily",
+   "key": "doily:49a28cb96ba4980f",
+   "sha256": "eeb01ee7dc2c1fcd",
+   "chars": 1586
+  },
+  {
+   "designer": "doily",
+   "id": "coaster",
+   "label": "Little coaster",
+   "file": "doily/coaster.cro",
+   "generator": "doily",
+   "key": "doily:c1f5aebfc7531634",
+   "sha256": "74c0fffac05be403",
+   "chars": 1066
+  },
+  {
+   "designer": "doily",
+   "id": "crab-coaster",
+   "label": "Crab-edged coaster",
+   "file": "doily/crab-coaster.cro",
+   "generator": "doily",
+   "key": "doily:48a8ff994bbc78ce",
+   "sha256": "ee665c45cfe7352e",
+   "chars": 814
+  },
+  {
+   "designer": "doily",
+   "id": "fringe-rosette",
+   "label": "Fringed rosette",
+   "file": "doily/fringe-rosette.cro",
+   "generator": "doily",
+   "key": "doily:b49adf6265617478",
+   "sha256": "05e6f76cdcb87b2e",
+   "chars": 1078
+  },
+  {
+   "designer": "doily",
+   "id": "graded-rings-checked",
+   "label": "Graded rings (symmetry checked)",
+   "file": "doily/graded-rings-checked.cro",
+   "generator": "doily",
+   "key": "doily:96c54971b08c174e",
+   "sha256": "5715b6dfc314d653",
+   "chars": 2886
+  },
+  {
+   "designer": "doily",
+   "id": "graded-rings",
+   "label": "Graded rings",
+   "file": "doily/graded-rings.cro",
+   "generator": "doily",
+   "key": "doily:f66f5b281c456630",
+   "sha256": "5a3c328b0e71b529",
+   "chars": 2859
+  },
+  {
+   "designer": "doily",
+   "id": "held-count",
+   "label": "Held count, late re-cut",
+   "file": "doily/held-count.cro",
+   "generator": "doily",
+   "key": "doily:8f17f0d07bde5943",
+   "sha256": "4b567ec676acc1dc",
+   "chars": 2801
+  },
+  {
+   "designer": "doily",
+   "id": "irish-rose",
+   "label": "Irish rose",
+   "file": "doily/irish-rose.cro",
+   "generator": "doily",
+   "key": "doily:bf87b02b6dd9ffe7",
+   "sha256": "5a744dac70eeb948",
+   "chars": 1567
+  },
+  {
+   "designer": "doily",
+   "id": "leaf-rosette",
+   "label": "Leaf rosette",
+   "file": "doily/leaf-rosette.cro",
+   "generator": "doily",
+   "key": "doily:481cae5e6e81a6e6",
+   "sha256": "fffd2ebb82ea5b2c",
+   "chars": 2536
+  },
+  {
+   "designer": "doily",
+   "id": "leaning-wings-checked",
+   "label": "Leaning wings (symmetry checked)",
+   "file": "doily/leaning-wings-checked.cro",
+   "generator": "doily",
+   "key": "doily:e591ddf1396e1444",
+   "sha256": "92516e688e00414c",
+   "chars": 3393
+  },
+  {
+   "designer": "doily",
+   "id": "leaning-wings",
+   "label": "Leaning wings",
+   "file": "doily/leaning-wings.cro",
+   "generator": "doily",
+   "key": "doily:c2e13054c96a64d8",
+   "sha256": "23236e3d1696dab0",
+   "chars": 3410
+  },
+  {
+   "designer": "doily",
+   "id": "medallion-ring-checked",
+   "label": "Medallion ring (symmetry checked)",
+   "file": "doily/medallion-ring-checked.cro",
+   "generator": "doily",
+   "key": "doily:1a93ca30565977bf",
+   "sha256": "c7e0168a07765dcf",
+   "chars": 2458
+  },
+  {
+   "designer": "doily",
+   "id": "medallion-ring",
+   "label": "Medallion ring",
+   "file": "doily/medallion-ring.cro",
+   "generator": "doily",
+   "key": "doily:7df6344c52580039",
+   "sha256": "83c68054b6992ca7",
+   "chars": 2467
+  },
+  {
+   "designer": "doily",
+   "id": "oval-beaded",
+   "label": "Beaded oval",
+   "file": "doily/oval-beaded.cro",
+   "generator": "oval",
+   "key": "oval:d26d1860b0f2fc45",
+   "sha256": "0d002ddab36a405b",
+   "chars": 4107
+  },
+  {
+   "designer": "doily",
+   "id": "oval-mat-sc",
+   "label": "Oval mat",
+   "file": "doily/oval-mat-sc.cro",
+   "generator": "oval",
+   "key": "oval:841c5910ad987d2f",
+   "sha256": "225f595590b00f34",
+   "chars": 2536
+  },
+  {
+   "designer": "doily",
+   "id": "oval-runner",
+   "label": "Long oval",
+   "file": "doily/oval-runner.cro",
+   "generator": "oval",
+   "key": "oval:fd61e9a8cc5961b0",
+   "sha256": "ce24203c21221ea9",
+   "chars": 11019
+  },
+  {
+   "designer": "doily",
+   "id": "petal-flower",
+   "label": "Petal flower",
+   "file": "doily/petal-flower.cro",
+   "generator": "doily",
+   "key": "doily:0b4fafb3a584a8f8",
+   "sha256": "286d29a05a46f08b",
+   "chars": 1651
+  },
+  {
+   "designer": "doily",
+   "id": "picot-scallops",
+   "label": "Picot scallops",
+   "file": "doily/picot-scallops.cro",
+   "generator": "doily",
+   "key": "doily:510df3deee469be0",
+   "sha256": "19bb1f46cb2bc416",
+   "chars": 1074
+  },
+  {
+   "designer": "doily",
+   "id": "pineapple-ring",
+   "label": "Pineapple ring",
+   "file": "doily/pineapple-ring.cro",
+   "generator": "doily",
+   "key": "doily:8301007aeb501f42",
+   "sha256": "6e4c9a6b4edcff1e",
+   "chars": 4826
+  },
+  {
+   "designer": "doily",
+   "id": "point-rosette",
+   "label": "Graduated-point rosette",
+   "file": "doily/point-rosette.cro",
+   "generator": "doily",
+   "key": "doily:973ef56f0df30cea",
+   "sha256": "49336de010d9773f",
+   "chars": 798
+  },
+  {
+   "designer": "doily",
+   "id": "popcorn-mandala",
+   "label": "Popcorn mandala",
+   "file": "doily/popcorn-mandala.cro",
+   "generator": "doily",
+   "key": "doily:3ce05d5fb7d16745",
+   "sha256": "04f1796b354dafbd",
+   "chars": 1735
+  },
+  {
+   "designer": "doily",
+   "id": "quincunx-checked",
+   "label": "Quincunx (symmetry checked)",
+   "file": "doily/quincunx-checked.cro",
+   "generator": "doily",
+   "key": "doily:10b24cd2974d0e89",
+   "sha256": "3851ef6a8d1fa3df",
+   "chars": 5612
+  },
+  {
+   "designer": "doily",
+   "id": "quincunx",
+   "label": "Quincunx",
+   "file": "doily/quincunx.cro",
+   "generator": "doily",
+   "key": "doily:90fb13bffa256512",
+   "sha256": "116dc0e574c8c5f5",
+   "chars": 3986
+  },
+  {
+   "designer": "doily",
+   "id": "raised-coaster",
+   "label": "Raised-cluster coaster",
+   "file": "doily/raised-coaster.cro",
+   "generator": "doily",
+   "key": "doily:2666aa2a0b92098f",
+   "sha256": "4c4767cc643a60c8",
+   "chars": 1611
+  },
+  {
+   "designer": "doily",
+   "id": "ridged-rosette",
+   "label": "Ridged popcorn rosette",
+   "file": "doily/ridged-rosette.cro",
+   "generator": "doily",
+   "key": "doily:f9869746e4e23884",
+   "sha256": "0a3b5046d0b5a2bb",
+   "chars": 1318
+  },
+  {
+   "designer": "doily",
+   "id": "ruffle-rim",
+   "label": "Ruffled rim",
+   "file": "doily/ruffle-rim.cro",
+   "generator": "doily",
+   "key": "doily:f338cad297ac2da2",
+   "sha256": "9f0f0308d61cbb21",
+   "chars": 1619
+  },
+  {
+   "designer": "doily",
+   "id": "shell-fan",
+   "label": "Shell fan",
+   "file": "doily/shell-fan.cro",
+   "generator": "doily",
+   "key": "doily:bf3a7b96efd66ab4",
+   "sha256": "bae5eb417c104bb4",
+   "chars": 1513
+  },
+  {
+   "designer": "doily",
+   "id": "sixteen-lobed-checked",
+   "label": "Sixteen-lobed (symmetry checked)",
+   "file": "doily/sixteen-lobed-checked.cro",
+   "generator": "doily",
+   "key": "doily:bd95958cec810ada",
+   "sha256": "4054de9f2d0fda52",
+   "chars": 2245
+  },
+  {
+   "designer": "doily",
+   "id": "sixteen-lobed",
+   "label": "Sixteen-lobed",
+   "file": "doily/sixteen-lobed.cro",
+   "generator": "doily",
+   "key": "doily:15bf9890ec0a33b7",
+   "sha256": "3322ed431407fd36",
+   "chars": 2218
+  },
+  {
+   "designer": "doily",
+   "id": "spiderweb",
+   "label": "Spiderweb",
+   "file": "doily/spiderweb.cro",
+   "generator": "doily",
+   "key": "doily:6debeff3630df203",
+   "sha256": "a7bca8d6144822ec",
+   "chars": 1355
+  },
+  {
+   "designer": "doily",
+   "id": "star-in-mesh",
+   "label": "Star in mesh",
+   "file": "doily/star-in-mesh.cro",
+   "generator": "doily",
+   "key": "doily:01dbdee8d962e385",
+   "sha256": "29b07045e37b61d8",
+   "chars": 10612
+  },
+  {
+   "designer": "doily",
+   "id": "ten-fifteen-checked",
+   "label": "Ten to fifteen (symmetry checked)",
+   "file": "doily/ten-fifteen-checked.cro",
+   "generator": "doily",
+   "key": "doily:73c50ab73c93cf7c",
+   "sha256": "37e4d96dd45195a8",
+   "chars": 2917
+  },
+  {
+   "designer": "doily",
+   "id": "ten-fifteen",
+   "label": "Ten to fifteen",
+   "file": "doily/ten-fifteen.cro",
+   "generator": "doily",
+   "key": "doily:f5577595f59c905b",
+   "sha256": "ebde6c73a17b390b",
+   "chars": 2686
+  },
+  {
+   "designer": "doily",
+   "id": "tiered-star",
+   "label": "Five-point shell star",
+   "file": "doily/tiered-star.cro",
+   "generator": "doily",
+   "key": "doily:8ee7c5f2ced57ad3",
+   "sha256": "315718fc1072ff86",
+   "chars": 1870
+  },
+  {
+   "designer": "doily",
+   "id": "trtr-wheel",
+   "label": "Long-spoke wheel",
+   "file": "doily/trtr-wheel.cro",
+   "generator": "doily",
+   "key": "doily:cae050f92e454c77",
+   "sha256": "514cf53680caa38b",
+   "chars": 1200
+  },
+  {
+   "designer": "doily",
+   "id": "victorian-fans",
+   "label": "Victorian fans",
+   "file": "doily/victorian-fans.cro",
+   "generator": "doily",
+   "key": "doily:9eccf25388884bbf",
+   "sha256": "b4d9f6d0a94bffbd",
+   "chars": 1706
+  },
+  {
+   "designer": "doily",
+   "id": "wedge-star",
+   "label": "Wedge star",
+   "file": "doily/wedge-star.cro",
+   "generator": "doily",
+   "key": "doily:9e26a8978e59b188",
+   "sha256": "6c375dc9bca25dd7",
+   "chars": 5819
+  },
+  {
+   "designer": "edging",
+   "id": "arch-insertion",
+   "label": "Arched insertion",
+   "file": "edging/arch-insertion.cro",
+   "generator": "edging",
+   "key": "edging:0854e0a187787188",
+   "sha256": "acc106fdbfc0f695",
+   "chars": 986
+  },
+  {
+   "designer": "edging",
+   "id": "clover-rings",
+   "label": "Clover rings",
+   "file": "edging/clover-rings.cro",
+   "generator": "edging",
+   "key": "edging:f56114bc491fd7ba",
+   "sha256": "5204c894501488be",
+   "chars": 1034
+  },
+  {
+   "designer": "edging",
+   "id": "cluster-scallop",
+   "label": "Cluster scallops",
+   "file": "edging/cluster-scallop.cro",
+   "generator": "edging",
+   "key": "edging:688e98479016d84d",
+   "sha256": "0265d88b9650c5bc",
+   "chars": 931
+  },
+  {
+   "designer": "edging",
+   "id": "corded-shell",
+   "label": "Corded shells",
+   "file": "edging/corded-shell.cro",
+   "generator": "edging",
+   "key": "edging:5e6c315613f803ef",
+   "sha256": "5133eb850736e864",
+   "chars": 762
+  },
+  {
+   "designer": "edging",
+   "id": "crosswise-fan",
+   "label": "Crosswise fans",
+   "file": "edging/crosswise-fan.cro",
+   "generator": "edging",
+   "key": "edging:aa431e852100e824",
+   "sha256": "4af7fd420832e3c9",
+   "chars": 897
+  },
+  {
+   "designer": "edging",
+   "id": "crosswise-frame-2",
+   "label": "Crosswise points frame",
+   "file": "edging/crosswise-frame-2.cro",
+   "generator": "edging",
+   "key": "edging:5ccc5ae394b37caf",
+   "sha256": "260cce2743bb59df",
+   "chars": 11512
+  },
+  {
+   "designer": "edging",
+   "id": "crosswise-frame",
+   "label": "Crosswise points frame",
+   "file": "edging/crosswise-frame.cro",
+   "generator": "edging",
+   "key": "edging:5b332e6047d8b31e",
+   "sha256": "cf63bb78ce096501",
+   "chars": 9793
+  },
+  {
+   "designer": "edging",
+   "id": "crosswise-insertion",
+   "label": "Crosswise V insertion",
+   "file": "edging/crosswise-insertion.cro",
+   "generator": "edging",
+   "key": "edging:e2ff97d0ea011a4a",
+   "sha256": "89bfea06e787bea1",
+   "chars": 1039
+  },
+  {
+   "designer": "edging",
+   "id": "crosswise-picot-mesh",
+   "label": "Crosswise picot fans",
+   "file": "edging/crosswise-picot-mesh.cro",
+   "generator": "edging",
+   "key": "edging:4c29f40cb3fd9d89",
+   "sha256": "c46664907bc082c3",
+   "chars": 1118
+  },
+  {
+   "designer": "edging",
+   "id": "fan-arches",
+   "label": "Fans on arches",
+   "file": "edging/fan-arches.cro",
+   "generator": "edging",
+   "key": "edging:8a19df2d8a6adb85",
+   "sha256": "8324e40452db3673",
+   "chars": 871
+  },
+  {
+   "designer": "edging",
+   "id": "filet-checks",
+   "label": "Filet checks insertion",
+   "file": "edging/filet-checks.cro",
+   "generator": "edging",
+   "key": "edging:a76fab70a5d17c96",
+   "sha256": "fb81419d3cab4944",
+   "chars": 1157
+  },
+  {
+   "designer": "edging",
+   "id": "filet-diamond",
+   "label": "Filet diamond insertion",
+   "file": "edging/filet-diamond.cro",
+   "generator": "edging",
+   "key": "edging:6022a6c905ac0367",
+   "sha256": "e95e58fab0b77fea",
+   "chars": 2029
+  },
+  {
+   "designer": "edging",
+   "id": "frame-crab-2",
+   "label": "Mitred corded border",
+   "file": "edging/frame-crab-2.cro",
+   "generator": "edging",
+   "key": "edging:5e9c8a10b1d9eff7",
+   "sha256": "3440d130f6a46d04",
+   "chars": 1317
+  },
+  {
+   "designer": "edging",
+   "id": "frame-crab",
+   "label": "Mitred corded border",
+   "file": "edging/frame-crab.cro",
+   "generator": "edging",
+   "key": "edging:484587ce042a7e46",
+   "sha256": "b60faa5980c5d787",
+   "chars": 1222
+  },
+  {
+   "designer": "edging",
+   "id": "frame-fan-arches-2",
+   "label": "Mitred fans on arches",
+   "file": "edging/frame-fan-arches-2.cro",
+   "generator": "edging",
+   "key": "edging:c9ac4fab298a5c88",
+   "sha256": "f0579b0718642a9a",
+   "chars": 6599
+  },
+  {
+   "designer": "edging",
+   "id": "frame-fan-arches",
+   "label": "Mitred fans on arches",
+   "file": "edging/frame-fan-arches.cro",
+   "generator": "edging",
+   "key": "edging:17c74075ce26ca0e",
+   "sha256": "be881d0723507dcb",
+   "chars": 6464
+  },
+  {
+   "designer": "edging",
+   "id": "frame-filet-2",
+   "label": "Mitred filet frame",
+   "file": "edging/frame-filet-2.cro",
+   "generator": "edging",
+   "key": "edging:c662d3f8a87b6fce",
+   "sha256": "8a3660e59c3eaefc",
+   "chars": 6716
+  },
+  {
+   "designer": "edging",
+   "id": "frame-filet",
+   "label": "Mitred filet frame",
+   "file": "edging/frame-filet.cro",
+   "generator": "edging",
+   "key": "edging:638e267874c7c884",
+   "sha256": "dc26e6b786b2b54f",
+   "chars": 6545
+  },
+  {
+   "designer": "edging",
+   "id": "frame-scallop-2",
+   "label": "Mitred scallop frame",
+   "file": "edging/frame-scallop-2.cro",
+   "generator": "edging",
+   "key": "edging:8538021364d18c3c",
+   "sha256": "c9f2b07d69d61c9f",
+   "chars": 4392
+  },
+  {
+   "designer": "edging",
+   "id": "frame-scallop",
+   "label": "Mitred scallop frame",
+   "file": "edging/frame-scallop.cro",
+   "generator": "edging",
+   "key": "edging:b51a23d204f3b7e6",
+   "sha256": "803f1930005fb06d",
+   "chars": 4232
+  },
+  {
+   "designer": "edging",
+   "id": "fringe",
+   "label": "Loop fringe trim",
+   "file": "edging/fringe.cro",
+   "generator": "edging",
+   "key": "edging:23a890f56b83ef56",
+   "sha256": "ca26a87e89f84717",
+   "chars": 750
+  },
+  {
+   "designer": "edging",
+   "id": "graduated-fans",
+   "label": "Graduated fans",
+   "file": "edging/graduated-fans.cro",
+   "generator": "edging",
+   "key": "edging:64a3933947eb99be",
+   "sha256": "92b3223333ab60ac",
+   "chars": 844
+  },
+  {
+   "designer": "edging",
+   "id": "knot-shell-v",
+   "label": "Shell-and-V with knot loops",
+   "file": "edging/knot-shell-v.cro",
+   "generator": "edging",
+   "key": "edging:a23c1528ead9decc",
+   "sha256": "2c973557a15305d5",
+   "chars": 1181
+  },
+  {
+   "designer": "edging",
+   "id": "mesh-picot",
+   "label": "Mesh and picot",
+   "file": "edging/mesh-picot.cro",
+   "generator": "edging",
+   "key": "edging:59410cd70b607e0d",
+   "sha256": "52127f765ce382e3",
+   "chars": 821
+  },
+  {
+   "designer": "edging",
+   "id": "picot-arch-lace",
+   "label": "Shell-and-V lace",
+   "file": "edging/picot-arch-lace.cro",
+   "generator": "edging",
+   "key": "edging:842c83af6e4ff4dc",
+   "sha256": "4b263bd10cdfbb66",
+   "chars": 957
+  },
+  {
+   "designer": "edging",
+   "id": "points",
+   "label": "Pointed lace",
+   "file": "edging/points.cro",
+   "generator": "edging",
+   "key": "edging:7341ed5a87100a76",
+   "sha256": "6b22eff62146eca2",
+   "chars": 911
+  },
+  {
+   "designer": "edging",
+   "id": "popcorn-band",
+   "label": "Popcorn band",
+   "file": "edging/popcorn-band.cro",
+   "generator": "edging",
+   "key": "edging:a26e3f9ef7116ed1",
+   "sha256": "896b32d86e1a5532",
+   "chars": 756
+  },
+  {
+   "designer": "edging",
+   "id": "puff-insertion",
+   "label": "Puff insertion",
+   "file": "edging/puff-insertion.cro",
+   "generator": "edging",
+   "key": "edging:91b5121d58b0a2bc",
+   "sha256": "6f5d008d2e2fbfdb",
+   "chars": 776
+  },
+  {
+   "designer": "edging",
+   "id": "ring-band",
+   "label": "Ring band",
+   "file": "edging/ring-band.cro",
+   "generator": "edging",
+   "key": "edging:f08be3fb6cb23924",
+   "sha256": "90d702f76748987d",
+   "chars": 1133
+  },
+  {
+   "designer": "edging",
+   "id": "ring-trim",
+   "label": "Ring trim",
+   "file": "edging/ring-trim.cro",
+   "generator": "edging",
+   "key": "edging:29b54f7be5eb872a",
+   "sha256": "1f02919a08011ba3",
+   "chars": 765
+  },
+  {
+   "designer": "edging",
+   "id": "roll-fans",
+   "label": "Roll-stitch fans",
+   "file": "edging/roll-fans.cro",
+   "generator": "edging",
+   "key": "edging:c0adb3db5560d3ed",
+   "sha256": "6c2be13232295374",
+   "chars": 902
+  },
+  {
+   "designer": "edging",
+   "id": "scallop",
+   "label": "Simple scallops",
+   "file": "edging/scallop.cro",
+   "generator": "edging",
+   "key": "edging:5bc3ee63ae4a07cd",
+   "sha256": "08cc47b835d48275",
+   "chars": 696
+  },
+  {
+   "designer": "edging",
+   "id": "shell-v-insertion",
+   "label": "Shell-and-V insertion",
+   "file": "edging/shell-v-insertion.cro",
+   "generator": "edging",
+   "key": "edging:aaa98ecf4cc39d42",
+   "sha256": "27e461f5985de3d9",
+   "chars": 907
+  },
+  {
+   "designer": "edging",
+   "id": "trefoil-mesh",
+   "label": "Trefoil points",
+   "file": "edging/trefoil-mesh.cro",
+   "generator": "edging",
+   "key": "edging:ee0e1f743a0080b9",
+   "sha256": "ba63a9b79d97bb05",
+   "chars": 1010
+  },
+  {
+   "designer": "edging",
+   "id": "v-insertion",
+   "label": "V-stitch ladder",
+   "file": "edging/v-insertion.cro",
+   "generator": "edging",
+   "key": "edging:02b45993e3c88bc5",
+   "sha256": "9496fce47c5d9659",
+   "chars": 934
+  },
+  {
+   "designer": "edging",
+   "id": "v-shell",
+   "label": "V-stitch with shells",
+   "file": "edging/v-shell.cro",
+   "generator": "edging",
+   "key": "edging:afb2f4998a66097c",
+   "sha256": "e8f9adb6b4376820",
+   "chars": 887
+  },
+  {
+   "designer": "mandala",
+   "id": "double-lotus",
+   "label": "Double lotus with flame edge",
+   "file": "mandala/double-lotus.cro",
+   "generator": "mandala",
+   "key": "mandala:6f5c28b1d59311c7",
+   "sha256": "782c9c6d6b6dbe1c",
+   "chars": 2829
+  },
+  {
+   "designer": "mandala",
+   "id": "eight-sixteen-checked",
+   "label": "Eight and sixteen (symmetry checked)",
+   "file": "mandala/eight-sixteen-checked.cro",
+   "generator": "mandala",
+   "key": "mandala:5281b85da2438781",
+   "sha256": "43851b01c1ab65ed",
+   "chars": 4842
+  },
+  {
+   "designer": "mandala",
+   "id": "eight-sixteen",
+   "label": "Eight and sixteen",
+   "file": "mandala/eight-sixteen.cro",
+   "generator": "mandala",
+   "key": "mandala:63f321d6d9ba1c0a",
+   "sha256": "926f33de92db784e",
+   "chars": 4942
+  },
+  {
+   "designer": "mandala",
+   "id": "fives-checked",
+   "label": "Fives (symmetry checked)",
+   "file": "mandala/fives-checked.cro",
+   "generator": "mandala",
+   "key": "mandala:a2726f91acfe56c0",
+   "sha256": "cb96e3ce7b281895",
+   "chars": 3085
+  },
+  {
+   "designer": "mandala",
+   "id": "fives",
+   "label": "Fives",
+   "file": "mandala/fives.cro",
+   "generator": "mandala",
+   "key": "mandala:5ab5b4bd3e29071f",
+   "sha256": "ecc91d239037d1b3",
+   "chars": 3076
+  },
+  {
+   "designer": "mandala",
+   "id": "four-eight-twelve-checked",
+   "label": "Four, eight, twelve stations (symmetry checked)",
+   "file": "mandala/four-eight-twelve-checked.cro",
+   "generator": "mandala",
+   "key": "mandala:ce44dad3bbcdf8a9",
+   "sha256": "52025373900e2918",
+   "chars": 5078
+  },
+  {
+   "designer": "mandala",
+   "id": "four-eight-twelve",
+   "label": "Four, eight, twelve stations",
+   "file": "mandala/four-eight-twelve.cro",
+   "generator": "mandala",
+   "key": "mandala:13ac5070c15d31d7",
+   "sha256": "28301b301da2d29d",
+   "chars": 5051
+  },
+  {
+   "designer": "mandala",
+   "id": "granny-mandala",
+   "label": "Granny mandala",
+   "file": "mandala/granny-mandala.cro",
+   "generator": "mandala",
+   "key": "mandala:859d612bd6cb2032",
+   "sha256": "1ff747bc3f009318",
+   "chars": 2216
+  },
+  {
+   "designer": "mandala",
+   "id": "moss-medallion",
+   "label": "Moss medallion",
+   "file": "mandala/moss-medallion.cro",
+   "generator": "mandala",
+   "key": "mandala:4ac511b347945473",
+   "sha256": "67994bc11f43fe76",
+   "chars": 2956
+  },
+  {
+   "designer": "mandala",
+   "id": "petal-wheel",
+   "label": "Petal wheel",
+   "file": "mandala/petal-wheel.cro",
+   "generator": "mandala",
+   "key": "mandala:43f176e93d2df9dd",
+   "sha256": "c8cda269e8dd6f63",
+   "chars": 2421
+  },
+  {
+   "designer": "mandala",
+   "id": "popcorn-garden",
+   "label": "Popcorn garden",
+   "file": "mandala/popcorn-garden.cro",
+   "generator": "mandala",
+   "key": "mandala:6c0497cd5b83b588",
+   "sha256": "ef8140f3ce08ffe9",
+   "chars": 4000
+  },
+  {
+   "designer": "mandala",
+   "id": "rainbow-rings",
+   "label": "Rainbow rings",
+   "file": "mandala/rainbow-rings.cro",
+   "generator": "mandala",
+   "key": "mandala:05ff85f467959a47",
+   "sha256": "5cfa5a0e429bfb64",
+   "chars": 2283
+  },
+  {
+   "designer": "mandala",
+   "id": "ribbed-spokes",
+   "label": "Ribbed spokes",
+   "file": "mandala/ribbed-spokes.cro",
+   "generator": "mandala",
+   "key": "mandala:23d8967fb0a3a56d",
+   "sha256": "327a3498e771b13a",
+   "chars": 3205
+  },
+  {
+   "designer": "mandala",
+   "id": "ripple-rings",
+   "label": "Ripple rings",
+   "file": "mandala/ripple-rings.cro",
+   "generator": "mandala",
+   "key": "mandala:eb10dc7e1322dea0",
+   "sha256": "e32652c6caa48b13",
+   "chars": 2389
+  },
+  {
+   "designer": "mandala",
+   "id": "simple-coaster",
+   "label": "Simple coaster",
+   "file": "mandala/simple-coaster.cro",
+   "generator": "mandala",
+   "key": "mandala:e3fee9fd7b29cf3a",
+   "sha256": "ff6c839fdbf1c86f",
+   "chars": 1058
+  },
+  {
+   "designer": "mandala",
+   "id": "star-outline-checked",
+   "label": "Star outline (symmetry checked)",
+   "file": "mandala/star-outline-checked.cro",
+   "generator": "mandala",
+   "key": "mandala:9c8db5ec31465f98",
+   "sha256": "5739185f139e5575",
+   "chars": 3502
+  },
+  {
+   "designer": "mandala",
+   "id": "star-outline",
+   "label": "Star outline",
+   "file": "mandala/star-outline.cro",
+   "generator": "mandala",
+   "key": "mandala:8710731822fb20a8",
+   "sha256": "394ce3aa078a1ecb",
+   "chars": 3589
+  },
+  {
+   "designer": "mandala",
+   "id": "starburst",
+   "label": "Starburst",
+   "file": "mandala/starburst.cro",
+   "generator": "mandala",
+   "key": "mandala:1375ad06ff81c8a6",
+   "sha256": "8285b64bd0dfed60",
+   "chars": 2302
+  },
+  {
+   "designer": "mandala",
+   "id": "sunburst",
+   "label": "Sunburst",
+   "file": "mandala/sunburst.cro",
+   "generator": "mandala",
+   "key": "mandala:0d83343b77f9e399",
+   "sha256": "7f8165d846876b06",
+   "chars": 2195
+  },
+  {
+   "designer": "mandala",
+   "id": "three-six-twelve-checked",
+   "label": "Three, six, twelve (symmetry checked)",
+   "file": "mandala/three-six-twelve-checked.cro",
+   "generator": "mandala",
+   "key": "mandala:19b318a6b1d106e5",
+   "sha256": "3498d8ad01a9a0d4",
+   "chars": 3879
+  },
+  {
+   "designer": "mandala",
+   "id": "three-six-twelve",
+   "label": "Three, six, twelve",
+   "file": "mandala/three-six-twelve.cro",
+   "generator": "mandala",
+   "key": "mandala:a4c2e3aaedd2dbea",
+   "sha256": "516b8d51b14928dd",
+   "chars": 3852
+  },
+  {
+   "designer": "mandala",
+   "id": "triple-whorl",
+   "label": "Triple whorl",
+   "file": "mandala/triple-whorl.cro",
+   "generator": "mandala",
+   "key": "mandala:13b57cf93a64d6d1",
+   "sha256": "de4b3cb9f6d2446f",
+   "chars": 3158
+  },
+  {
+   "designer": "motif",
+   "id": "bobble-flower-octagon",
+   "label": "Bobble-flower octagon",
+   "file": "motif/bobble-flower-octagon.cro",
+   "generator": "motif",
+   "key": "motif:e99492b1a5215e1d",
+   "sha256": "eea9ea66acfbea5c",
+   "chars": 1394
+  },
+  {
+   "designer": "motif",
+   "id": "circle-in-square",
+   "label": "Circle in a square",
+   "file": "motif/circle-in-square.cro",
+   "generator": "motif",
+   "key": "motif:734e11f1e891178c",
+   "sha256": "b0c2bcf8b3597d6d",
+   "chars": 1509
+  },
+  {
+   "designer": "motif",
+   "id": "classic-granny",
+   "label": "Classic granny square",
+   "file": "motif/classic-granny.cro",
+   "generator": "motif",
+   "key": "motif:f39443e588f8648b",
+   "sha256": "7edfe33c6717af1e",
+   "chars": 1703
+  },
+  {
+   "designer": "motif",
+   "id": "cluster-flower-square",
+   "label": "Eight-petal cluster square",
+   "file": "motif/cluster-flower-square.cro",
+   "generator": "motif",
+   "key": "motif:13f2ad593354031a",
+   "sha256": "53cb6a13f5076fa8",
+   "chars": 1321
+  },
+  {
+   "designer": "motif",
+   "id": "coaster",
+   "label": "Simple circle / coaster",
+   "file": "motif/coaster.cro",
+   "generator": "motif",
+   "key": "motif:1b528cbf9cbec235",
+   "sha256": "1e823125ab64c744",
+   "chars": 981
+  },
+  {
+   "designer": "motif",
+   "id": "crab-square",
+   "label": "Crab-edged granny",
+   "file": "motif/crab-square.cro",
+   "generator": "motif",
+   "key": "motif:7f6fe8bd86d4aed0",
+   "sha256": "5a6753a4a0448c04",
+   "chars": 1484
+  },
+  {
+   "designer": "motif",
+   "id": "fan-border-square",
+   "label": "Wheel square with fan border",
+   "file": "motif/fan-border-square.cro",
+   "generator": "motif",
+   "key": "motif:3e9faa0be8812605",
+   "sha256": "9a1cded4a8704ccb",
+   "chars": 1740
+  },
+  {
+   "designer": "motif",
+   "id": "flower-hexagon",
+   "label": "Flower in a hexagon",
+   "file": "motif/flower-hexagon.cro",
+   "generator": "motif",
+   "key": "motif:9aa971b33fdb7bfd",
+   "sha256": "9fc58a85f84b3cc4",
+   "chars": 1570
+  },
+  {
+   "designer": "motif",
+   "id": "granny-hexagon",
+   "label": "Granny hexagon",
+   "file": "motif/granny-hexagon.cro",
+   "generator": "motif",
+   "key": "motif:dc91c9d85d8dc332",
+   "sha256": "61bf4e9216245f14",
+   "chars": 1348
+  },
+  {
+   "designer": "motif",
+   "id": "granny-octagon",
+   "label": "Granny octagon",
+   "file": "motif/granny-octagon.cro",
+   "generator": "motif",
+   "key": "motif:2d0e9f1690beb4ab",
+   "sha256": "a54167ac4851af55",
+   "chars": 1776
+  },
+  {
+   "designer": "motif",
+   "id": "granny-triangle",
+   "label": "Granny triangle",
+   "file": "motif/granny-triangle.cro",
+   "generator": "motif",
+   "key": "motif:e88df2135a6a198e",
+   "sha256": "b07d1c8d824ea55a",
+   "chars": 1391
+  },
+  {
+   "designer": "motif",
+   "id": "lacy-corner-square",
+   "label": "Lacy-corner square",
+   "file": "motif/lacy-corner-square.cro",
+   "generator": "motif",
+   "key": "motif:545bb16ee8f64b50",
+   "sha256": "a3d32c8aaede12f8",
+   "chars": 1448
+  },
+  {
+   "designer": "motif",
+   "id": "lacy-mesh-square",
+   "label": "Lacy mesh square",
+   "file": "motif/lacy-mesh-square.cro",
+   "generator": "motif",
+   "key": "motif:f9d4bd2aaffdddb5",
+   "sha256": "50940b95169e1ab2",
+   "chars": 1430
+  },
+  {
+   "designer": "motif",
+   "id": "lacy-square",
+   "label": "Lacy square",
+   "file": "motif/lacy-square.cro",
+   "generator": "motif",
+   "key": "motif:cd7c382fe3a7dcd1",
+   "sha256": "496a5490bad63fb5",
+   "chars": 1532
+  },
+  {
+   "designer": "motif",
+   "id": "leaf-square",
+   "label": "Leaf-ring square",
+   "file": "motif/leaf-square.cro",
+   "generator": "motif",
+   "key": "motif:52651cdac5188dc1",
+   "sha256": "e250a65ac0c4c0fd",
+   "chars": 2117
+  },
+  {
+   "designer": "motif",
+   "id": "octagon-square",
+   "label": "Small square (octagon filler)",
+   "file": "motif/octagon-square.cro",
+   "generator": "motif",
+   "key": "motif:a5e5936d67a5a214",
+   "sha256": "f7c55988c70dd249",
+   "chars": 783
+  },
+  {
+   "designer": "motif",
+   "id": "octagon",
+   "label": "Octagon",
+   "file": "motif/octagon.cro",
+   "generator": "motif",
+   "key": "motif:cc9eddf4fe441de1",
+   "sha256": "658514ac997e9900",
+   "chars": 1467
+  },
+  {
+   "designer": "motif",
+   "id": "picot-circle-24",
+   "label": "Picot circle, 24 picots",
+   "file": "motif/picot-circle-24.cro",
+   "generator": "motif",
+   "key": "motif:e3227055a13e3b93",
+   "sha256": "6b1fb7061af4f243",
+   "chars": 1513
+  },
+  {
+   "designer": "motif",
+   "id": "picot-circle-8",
+   "label": "Picot circle, 8 picots",
+   "file": "motif/picot-circle-8.cro",
+   "generator": "motif",
+   "key": "motif:ecda885f22caf6e7",
+   "sha256": "5592b93bdbec4dc4",
+   "chars": 859
+  },
+  {
+   "designer": "motif",
+   "id": "picot-filler-3",
+   "label": "Picot filler, 6 picots (triangle gaps)",
+   "file": "motif/picot-filler-3.cro",
+   "generator": "motif",
+   "key": "motif:f4305059b40a5663",
+   "sha256": "32c4a627201cb92a",
+   "chars": 524
+  },
+  {
+   "designer": "motif",
+   "id": "picot-filler-4",
+   "label": "Picot filler, 4 picots",
+   "file": "motif/picot-filler-4.cro",
+   "generator": "motif",
+   "key": "motif:5453a299683820fe",
+   "sha256": "96eb486e75ea5bde",
+   "chars": 549
+  },
+  {
+   "designer": "motif",
+   "id": "picot-join-square",
+   "label": "Picot-edged granny (joins at picots)",
+   "file": "motif/picot-join-square.cro",
+   "generator": "motif",
+   "key": "motif:ab05384b34b7944c",
+   "sha256": "f042d080bd8eceea",
+   "chars": 1337
+  },
+  {
+   "designer": "motif",
+   "id": "popcorn-flower-square",
+   "label": "Popcorn-flower granny",
+   "file": "motif/popcorn-flower-square.cro",
+   "generator": "motif",
+   "key": "motif:d358d5f1e7853dd7",
+   "sha256": "e19acda3b5ab2a89",
+   "chars": 1294
+  },
+  {
+   "designer": "motif",
+   "id": "popcorn-row-square",
+   "label": "Popcorn-row square",
+   "file": "motif/popcorn-row-square.cro",
+   "generator": "motif",
+   "key": "motif:67b42c7cdad174af",
+   "sha256": "b829d600a55ac24c",
+   "chars": 1626
+  },
+  {
+   "designer": "motif",
+   "id": "popcorn-square",
+   "label": "Popcorn-flower square",
+   "file": "motif/popcorn-square.cro",
+   "generator": "motif",
+   "key": "motif:bbdf4bcd60983016",
+   "sha256": "a84d9c94ed31082c",
+   "chars": 1451
+  },
+  {
+   "designer": "motif",
+   "id": "puff-flower-hexagon",
+   "label": "Puff-flower hexagon",
+   "file": "motif/puff-flower-hexagon.cro",
+   "generator": "motif",
+   "key": "motif:6d5c533b91a86114",
+   "sha256": "7430b15fcd294f83",
+   "chars": 1285
+  },
+  {
+   "designer": "motif",
+   "id": "ridged-cross-square",
+   "label": "Ridged cross square",
+   "file": "motif/ridged-cross-square.cro",
+   "generator": "motif",
+   "key": "motif:6af95181b7cdb69a",
+   "sha256": "0fdd8ca4de938e8e",
+   "chars": 1890
+  },
+  {
+   "designer": "motif",
+   "id": "rose-hexagon",
+   "label": "Rose hexagon",
+   "file": "motif/rose-hexagon.cro",
+   "generator": "motif",
+   "key": "motif:5386069d8f84eb01",
+   "sha256": "9586a79852a51c49",
+   "chars": 2019
+  },
+  {
+   "designer": "motif",
+   "id": "rose-square",
+   "label": "Layered rose square",
+   "file": "motif/rose-square.cro",
+   "generator": "motif",
+   "key": "motif:25d57c3d4d43fbe6",
+   "sha256": "bd11125df2410c91",
+   "chars": 2026
+  },
+  {
+   "designer": "motif",
+   "id": "scallop-square",
+   "label": "Picot-scallop square",
+   "file": "motif/scallop-square.cro",
+   "generator": "motif",
+   "key": "motif:51fe1844e7577c8e",
+   "sha256": "5e313fbd7e598f0c",
+   "chars": 1359
+  },
+  {
+   "designer": "motif",
+   "id": "solid-granny",
+   "label": "Solid granny square",
+   "file": "motif/solid-granny.cro",
+   "generator": "motif",
+   "key": "motif:5e2608e4d655d0d6",
+   "sha256": "5b948fd1dc2590e6",
+   "chars": 1421
+  },
+  {
+   "designer": "motif",
+   "id": "solid-hexagon",
+   "label": "Solid hexagon",
+   "file": "motif/solid-hexagon.cro",
+   "generator": "motif",
+   "key": "motif:336f295c666ee9c2",
+   "sha256": "e90d22e1bc166e6f",
+   "chars": 1296
+  },
+  {
+   "designer": "motif",
+   "id": "solid-triangle",
+   "label": "Solid triangle",
+   "file": "motif/solid-triangle.cro",
+   "generator": "motif",
+   "key": "motif:c586e885724dd585",
+   "sha256": "5362429cb27199c2",
+   "chars": 1332
+  },
+  {
+   "designer": "motif",
+   "id": "spoke-hexagon",
+   "label": "Spoke hexagon",
+   "file": "motif/spoke-hexagon.cro",
+   "generator": "motif",
+   "key": "motif:21e7a55ee94cc73f",
+   "sha256": "47446e019c555c1a",
+   "chars": 1260
+  },
+  {
+   "designer": "motif",
+   "id": "sunburst-square",
+   "label": "Sunburst granny square",
+   "file": "motif/sunburst-square.cro",
+   "generator": "motif",
+   "key": "motif:da2ba75734fa4f25",
+   "sha256": "364fb895068502f4",
+   "chars": 1558
+  },
+  {
+   "designer": "motif",
+   "id": "turned-hexagon",
+   "label": "Turned hexagon",
+   "file": "motif/turned-hexagon.cro",
+   "generator": "motif",
+   "key": "motif:e25c960710464af3",
+   "sha256": "83c128ca2cd526be",
+   "chars": 1188
+  },
+  {
+   "designer": "motif",
+   "id": "wagon-wheel-hexagon",
+   "label": "Wagon-wheel hexagon",
+   "file": "motif/wagon-wheel-hexagon.cro",
+   "generator": "motif",
+   "key": "motif:0e01053d31365c10",
+   "sha256": "45090b1dd2016822",
+   "chars": 1473
+  },
+  {
+   "designer": "motif",
+   "id": "wheel-square",
+   "label": "Wheel square (bridged corners)",
+   "file": "motif/wheel-square.cro",
+   "generator": "motif",
+   "key": "motif:11e438b4705729d6",
+   "sha256": "e48b38d6a3a358cb",
+   "chars": 1257
+  },
+  {
+   "designer": "snowflake",
+   "id": "bold-star",
+   "label": "Bold eight-point star",
+   "file": "snowflake/bold-star.cro",
+   "generator": "snowflake",
+   "key": "snowflake:89ba4ccdb3a5ef15",
+   "sha256": "4b3d61da60b90353",
+   "chars": 1068
+  },
+  {
+   "designer": "snowflake",
+   "id": "branched",
+   "label": "Branched arms",
+   "file": "snowflake/branched.cro",
+   "generator": "snowflake",
+   "key": "snowflake:1dd4f2ac8c970eef",
+   "sha256": "1cd12ff91c4689de",
+   "chars": 1478
+  },
+  {
+   "designer": "snowflake",
+   "id": "double-pointed",
+   "label": "Double-pointed",
+   "file": "snowflake/double-pointed.cro",
+   "generator": "snowflake",
+   "key": "snowflake:253db16512bd6152",
+   "sha256": "ef3d94ac38ed504d",
+   "chars": 1354
+  },
+  {
+   "designer": "snowflake",
+   "id": "fern",
+   "label": "Fern",
+   "file": "snowflake/fern.cro",
+   "generator": "snowflake",
+   "key": "snowflake:4b12b0dc571a9119",
+   "sha256": "6597b365fd3f3e5c",
+   "chars": 1507
+  },
+  {
+   "designer": "snowflake",
+   "id": "framed",
+   "label": "Framed star",
+   "file": "snowflake/framed.cro",
+   "generator": "snowflake",
+   "key": "snowflake:5b31b27d143a28a0",
+   "sha256": "036c31559d5eb805",
+   "chars": 1365
+  },
+  {
+   "designer": "snowflake",
+   "id": "lacy-hexagon",
+   "label": "Lacy hexagon",
+   "file": "snowflake/lacy-hexagon.cro",
+   "generator": "snowflake",
+   "key": "snowflake:3c32aae27e9af636",
+   "sha256": "7240b046735a874e",
+   "chars": 1072
+  },
+  {
+   "designer": "snowflake",
+   "id": "simple-star",
+   "label": "Simple star",
+   "file": "snowflake/simple-star.cro",
+   "generator": "snowflake",
+   "key": "snowflake:2c1779a89f9c3679",
+   "sha256": "1b91c4cbd606eba9",
+   "chars": 1025
+  },
+  {
+   "designer": "snowflake",
+   "id": "tiny",
+   "label": "Tiny ornament",
+   "file": "snowflake/tiny.cro",
+   "generator": "snowflake",
+   "key": "snowflake:5951b6c07bf31660",
+   "sha256": "9b47b0407d918eee",
+   "chars": 872
+  },
+  {
+   "designer": "snowflake",
+   "id": "trefoil",
+   "label": "Trefoil points",
+   "file": "snowflake/trefoil.cro",
+   "generator": "snowflake",
+   "key": "snowflake:96a4496ad822131a",
+   "sha256": "e5b686e6c4108a4d",
+   "chars": 1143
+  }
+ ]
+}

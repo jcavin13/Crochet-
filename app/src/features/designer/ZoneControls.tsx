@@ -57,7 +57,7 @@ export function GrowthPicker({ value, onChange }: { value: GrowthStyle | undefin
         <span className="small muted">Growth:</span>
         {opts.map((o) => <button key={o.label} type="button" className="dz-toggle" aria-pressed={value === o.v} onClick={() => onChange(o.v)}>{o.label}</button>)}
       </div>
-      <p className="small muted dz-share">{value ? GROWTH_WORDS[value] : 'The seed chooses: vintage growth about two times in three, otherwise doubling.'}</p>
+      <p className="small muted dz-share">{value ? GROWTH_WORDS[value] : 'The variation chooses: vintage growth about two times in three, otherwise doubling.'}</p>
     </div>
   );
 }

@@ -162,9 +162,11 @@ const EXPECTED: Record<string, string> = {
   // the whole piece keeps only the half turn the two share
   'vintage-riego-medieval-rose-6': 'C2',
   // batch 9 (2026-12-08). Each value is derived from the piece: its rounds, its notes and the printed
-  // text. The analysis agrees with every one; the Corticelli oval is missing from this table on purpose
-  // (see the integration report: the piece is D2, and the analysis cannot follow a foundation chain
-  // worked on both sides).
+  // text. The analysis agrees with every one.
+  // An oval worked on both sides of a 95-chain foundation, with three points at each end: the
+  // foundation is a line, not a ring, so the half turn takes it end for end; the half turn and the two
+  // mirrors (along the foundation and across it) keep every round → D2
+  'vintage-corticelli-1919-oval-cover': 'D2',
   // Caulfeild's raised roses: petals (dc, n tr, dc) in loops anchored on the middle of each petal
   // round below; the last round centres its anchors on each petal (rose 6: on its 5th st, and between
   // petals) → mirror symmetric
@@ -209,8 +211,8 @@ const EXPECTED: Record<string, string> = {
   // one leaf of three divisions (5 + 10, 7 + 7, 10 + 5 trebles about each tip): no rotation. Round 3's
   // "miss 1, plain" runs the same way round both outer divisions, so their posts are not mirror
   // images (1st division: on the 2nd and 4th st after the tip; 3rd: on the 1st and 3rd before it) → C1.
-  // The 2 defects are the analysis fitting a 3-fold repeat to three deliberately unequal divisions
-  // (one "repeat" has 22 and 20 extra items), not printing errors.
+  // No defects: the three divisions are deliberately unequal, and a "3-fold repeat" in which one copy
+  // differs by more than half a repeat (22 and 20 extra items) is not a near-symmetry.
   'vintage-riego-vine-leaf-3': 'C1',
 };
 
@@ -239,8 +241,6 @@ const EXPECTED_DEFECTS: Record<string, number> = {
   'vintage-priscilla-star-mesh-doily-5': 2,
   'vintage-coats-1920-medallion-9': 2, 'vintage-corticelli-1919-wedge-wheel-8': 1, 'vintage-hnm-1916-rose-medallion-8': 1,
   'vintage-priscilla-1912-layered-rose-6': 1,
-  // not printing errors: see EXPECTED (the analysis reads the leaf's unequal divisions as a broken 3-fold)
-  'vintage-riego-vine-leaf-3': 2,
 };
 
 
@@ -562,5 +562,36 @@ describe('analyzeSymmetry on multi-piece patterns (projects)', () => {
     const r = analyze(fixture('simple_doily')).report;
     expect(r.pieces).toBeUndefined();
     expect(r.assembly).toBeUndefined();
+  });
+});
+
+describe('ovals and near-symmetry limits (2026-12-09)', () => {
+  const corpus = (name: string) => compilePattern(readFileSync(`${CORPUS}${name}.cro`, 'utf8')).pattern!.graph;
+  it('reads an oval\'s foundation chain as a line: the half turn runs it backwards, both mirrors keep it (D2)', () => {
+    const g = corpus('vintage-corticelli-1919-oval-cover');
+    const r = analyzeSymmetry(g);
+    expect(r.group).toBe('D2');
+    expect(r.defects).toEqual([]);
+    // the foundation itself: order 2 with mirrors, whatever its 93 chains would give as a ring
+    expect(r.rounds[0].label).toBe('Foundation');
+    expect([r.rounds[0].order, r.rounds[0].mirror]).toEqual([2, true]);
+    expect(r.rounds.every((x) => x.cumulative === 2 && x.cumulativeMirror)).toBe(true);
+    // the older reading, as a ring of chains that can only be turned (the oval generator's header)
+    const ring = analyzeSymmetry(g, { foundation: 'ring' });
+    expect(ring.group).toBe('D1');
+    expect(ring.rounds[0].order).toBe(93);
+  });
+  it('reports a near-symmetry only when at most a quarter of the round differs', () => {
+    // kept: Rundall's point medallion Rnd 5, 4 of its 19 items differ (21 %) from a 2-fold repeat
+    const kept = analyzeSymmetry(corpus('vintage-rundall-point-medallion-8'));
+    const r5 = kept.rounds.find((x) => x.label === 'Rnd 5')!;
+    expect(r5.elements).toBe(19);
+    expect(r5.nearOrder).toBe(2);
+    expect(kept.defects.some((d) => /^Rnd 5 is 2-fold except/.test(d.message))).toBe(true);
+    // dropped: Riego's vine leaf, three deliberately unequal divisions — Rnd 2 has 41 of 64 items
+    // differing from a 3-fold repeat, Rnd 3 20 of 60 (33 %): no near-symmetry is reported
+    const dropped = analyzeSymmetry(corpus('vintage-riego-vine-leaf-3'));
+    expect(dropped.rounds.map((x) => [x.elements, x.nearOrder])).toEqual([[6, undefined], [64, undefined], [60, undefined]]);
+    expect(dropped.defects).toEqual([]);
   });
 });

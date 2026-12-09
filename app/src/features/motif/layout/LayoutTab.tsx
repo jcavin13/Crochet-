@@ -16,7 +16,7 @@ import { paramSetById } from '@/core/params';
 import { prng } from '@/core/generate/random';
 import { PALETTES } from '@/core/blanket';
 import {
-  COLORWAY_GENS, DEFAULT_SPEC, PROJECT_TEMPLATES, adoptDesignColors, applyTemplate, generateColorways, isSample, planLayout, sampleMotifs, suggestLayouts,
+  COLORWAY_GENS, DEFAULT_SPEC, PROJECT_TEMPLATES, adoptDesignColors, applyTemplate, generateColorways, isSample, planLayout, keptProjectText, sampleMotifs, suggestLayouts,
   type LayoutSpec, type PlacementRule,
 } from '@/core/motif/layout';
 import { useMotifs } from '../useMotifs';
@@ -28,7 +28,7 @@ import { LayoutPreview, type Overlay, type PreviewHandle } from './LayoutPreview
 import { BorderStep, ColoursStep, JoiningStep, MotifsStep, ProjectStep, type Brush, type MotifEditRequest, type Tool, type TrayItem } from './steps';
 import { Checklist, ProjectSheet, Stats, YarnCard, useExport } from './Results';
 import { CheckBanner, CheckedNumbers, PatternCard, ProjectViews, fitMap } from './ProjectResults';
-import { useProjectCheck } from './projectCheck';
+import { checkInputKey, useProjectCheck, type CheckState } from './projectCheck';
 import { MotifGlyph } from './MotifGlyph';
 import { LAYOUT_DEMO_BY_ID } from './demos';
 import './layout.css';
@@ -76,6 +76,17 @@ export function LayoutTab({ current, onEditMotif: onEditMotifRaw, useRequest, on
   const plan = useMemo(() => planLayout(spec, designs, params), [spec, designs, params]);
   // the project compiled (off the main thread): joins checked, real stitches, yarn, border
   const checked = useProjectCheck(spec, designs, params, plan, planner.hydrated);
+  // seed contract (decision 65): the project keeps the text it was written with; reopening it shows
+  // that text, even when a later planner writes the same inputs differently
+  const inputKey = useMemo(() => checkInputKey(spec, designs, params), [spec, designs, params]);
+  const liveOk = checked.check?.status === 'ok' && checked.input === inputKey ? checked.check.text : undefined;
+  const kept = liveOk !== undefined ? keptProjectText(planner.project, inputKey, liveOk) : undefined;
+  useEffect(() => {
+    if (liveOk === undefined || !planner.hydrated) return;
+    if (planner.project.frozen?.key !== inputKey) planner.freezeText(inputKey, liveOk);
+  }, [liveOk, inputKey, planner.hydrated]); // eslint-disable-line react-hooks/exhaustive-deps
+  const patternState: CheckState = kept?.differs && checked.check ? { ...checked, check: { ...checked.check, text: kept.text } } : checked;
+  const useLatestText = kept?.differs && liveOk !== undefined ? () => planner.freezeText(inputKey, liveOk, true) : undefined;
   const fit = useMemo(() => fitMap(checked.check), [checked.check]);
   const [showFit, setShowFit] = useState(true);
 
@@ -259,7 +270,7 @@ export function LayoutTab({ current, onEditMotif: onEditMotifRaw, useRequest, on
 
   if (!planner.hydrated) return <div className="shell-loading" role="progressbar" aria-label="Loading"><span /></div>;
 
-  if (sheet) return <div className="ml ml--sheet"><ProjectSheet plan={plan} check={checked.check} onClose={() => setSheet(false)} /></div>;
+  if (sheet) return <div className="ml ml--sheet"><ProjectSheet plan={plan} check={patternState.check} onClose={() => setSheet(false)} /></div>;
 
   const units = spec.units;
   const fmt = (mm: number, d = 0) => (units === 'cm' ? `${(mm / 10).toFixed(d)} cm` : `${(mm / 25.4).toFixed(d)} in`);
@@ -405,7 +416,7 @@ export function LayoutTab({ current, onEditMotif: onEditMotifRaw, useRequest, on
         <Card className="ml-card"><Stats plan={plan} setPace={(pace) => commit((x) => ({ ...x, pace }))} checked={checked.check?.status === 'ok' && checked.check.totals ? { nodes: checked.check.totals.nodes, scaled: checked.check.scaled } : undefined} /></Card>
         <Checklist plan={plan} ticks={planner.ticks} setTick={planner.setTick} resetTicks={planner.resetTicks} />
         {checked.check?.status === 'ok' ? <CheckedNumbers state={checked} plan={plan} params={params} /> : <YarnCard plan={plan} params={params} />}
-        <PatternCard state={checked} plan={plan} />
+        <PatternCard state={patternState} plan={plan} onLatest={useLatestText} />
         <ProjectViews state={checked} params={params} plan={plan} />
         <Card className="ml-card ml-sheetcta">
           <div>

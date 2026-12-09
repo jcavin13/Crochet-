@@ -26,6 +26,7 @@ const Motifs = page(() => import('@/features/motif/index.tsx'));
 const Edging = page(() => import('@/features/edging/index.tsx'));
 const Vintage = page(() => import('@/features/gallery/vintage/VintagePage.tsx'));
 const Techniques = page(() => import('@/features/gallery/vintage/TechniquesPage.tsx'));
+const Shared = page(() => import('@/features/shared/index.tsx'));
 
 class RouteErrorBoundary extends Component<{ children: ReactNode; resetKey: string; pathname: string; search: string }, { error?: Error; epoch: number; resetting?: boolean }> {
   state: { error?: Error; epoch: number; resetting?: boolean } = { epoch: 0 };
@@ -71,7 +72,7 @@ function NotFound() {
 const PAGES: Record<PageKey, ComponentType> = {
   home: Gallery, library: Library, vintage: Vintage, techniques: Techniques, help: NotationGuide,
   design: DesignHub, lace: Designer, motifs: Motifs, blanket: Blanket, edging: Edging, amigurumi: Amigurumi,
-  editor: Editor, chart: Chart, sim: Sim, counter: Counter, settings: Settings, notfound: NotFound,
+  editor: Editor, chart: Chart, sim: Sim, counter: Counter, settings: Settings, shared: Shared, notfound: NotFound,
 };
 
 /** A route that moved: replace the URL with its new address (old links and bookmarks keep working). */

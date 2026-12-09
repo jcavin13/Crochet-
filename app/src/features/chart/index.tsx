@@ -9,7 +9,7 @@ import { usePersistentState, useSettings } from '@/store';
 import {
   Badge, Button, Card, EmptyState, Icon, Page, PageHeader, SegmentedControl, ShapeBadge, Slider, Toggle, buttonClass, toast,
 } from '@/ui';
-import { ChartTooBig, ChartView, MAX_CHART_NODES, preferWedge, useChartLayout, useChartWedge, wedgeLabel, type ChartViewMode } from './ChartView';
+import { ChartTooBig, ChartView, MAX_CHART_NODES, chartCannotDraw, preferWedge, useChartLayout, useChartWedge, wedgeLabel, type ChartViewMode } from './ChartView';
 import { ChartLegend } from './Legend';
 import { downloadChartPng, downloadChartSvg } from './export';
 import { SymmetryPanel, useSymmetry } from '@/features/symmetry/SymmetryPanel';
@@ -150,6 +150,12 @@ function ChartScreen({ id, pattern, title, fixedParams }: {
   };
   const armWord = wedge?.kind === 'arm' ? 'one arm' : wedge?.kind === 'corner' ? 'the corner detail' : 'one repeat';
   const border = layout.rounds.some((r) => r.border);
+  // a piece the chart cannot draw faithfully (issue C-vine-leaf): a notice instead of the drawing,
+  // and no export or print of it until it is shown anyway
+  const [drawAnyway, setDrawAnyway] = useState(false);
+  useEffect(() => { setDrawAnyway(false); }, [layout]);
+  const cannot = chartCannotDraw(layout, upto) !== undefined;
+  const hidden = cannot && !drawAnyway;
 
   const exportSvg = () => { downloadChartSvg(layout, svgOpts, title); toast('Chart downloaded as SVG'); };
   const exportPng = () => {
@@ -229,12 +235,14 @@ function ChartScreen({ id, pattern, title, fixedParams }: {
                 showOrder={prefs.order}
                 seamFit={seamFit}
                 showBehind={showBehind}
+                drawAnyway={drawAnyway}
+                onDrawAnywayChange={setDrawAnyway}
               />
             </Card>
-            <p className="muted small" style={{ margin: 'var(--s-2) 0 0' }}>
+            {!hidden && <p className="muted small" style={{ margin: 'var(--s-2) 0 0' }}>
               {nodeCount} stitches and chains shown · drag to pan, pinch or scroll to zoom, double-tap to reset · tap a symbol for what it is
               {project ? ' · zoom in for the symbols; tap a piece or a join stitch for its own view' : ''}
-            </p>
+            </p>}
             {project && project.problems.length > 0 && (
               <ul className="ch-problems small" aria-label="Placement notes">
                 {project.problems.map((m, i) => <li key={i}>{m}</li>)}
@@ -397,12 +405,14 @@ function ChartScreen({ id, pattern, title, fixedParams }: {
           <Card>
             <h2>Export</h2>
             <div className="ch-export">
-              <Button size="sm" icon="download" onClick={exportSvg}>SVG</Button>
-              <Button size="sm" icon="download" onClick={exportPng}>PNG</Button>
-              <Button size="sm" onClick={print}>Print…</Button>
+              <Button size="sm" icon="download" onClick={exportSvg} disabled={hidden}>SVG</Button>
+              <Button size="sm" icon="download" onClick={exportPng} disabled={hidden}>PNG</Button>
+              <Button size="sm" onClick={print} disabled={hidden}>Print…</Button>
             </div>
             <p className="muted small" style={{ margin: 'var(--s-2) 0 0' }}>
-              {project
+              {hidden
+                ? <>This piece can&apos;t be charted yet, so there is no drawing to export. Show the drawing anyway to export it as it is drawn.</>
+                : project
                 ? <>Exports the view shown — {aView.kind === 'all' ? 'the whole assembly' : aView.kind === 'piece' ? `${project.pieces[aView.piece]?.name} with its joins` : 'the join detail'} — with its legend. </>
                 : armView
                 ? wedge!.kind === 'corner'

@@ -13,11 +13,12 @@ import { describeNode } from '@/core/graph';
 import { paramsFor, type ParamSet } from '@/core/params';
 import {
   bandPath, behindDashed, noteLines, NOTE_LH, roundBandPath, behindLoopPaths, boundsUpto, buildHitIndex, chartTiers, edgePath, glyph, hitTest, levelBounds, lodGlyph, hullPath, layoutChart, magicRingGlyph, scFeet, paddingRingGlyph, roundAt, symbolRoom, startMarkPath, symmetryWedge, tierLevels, wedgeNote,
-  POINTED_NOTE, yarnHalos, c2cTileFills, type AssemblyView, type ChartLayout, type ScGlyph, type SeamFit, type SymbolSet, type WedgeView, type YarnColors,
+  POINTED_NOTE, yarnHalos, c2cTileFills, chartVerdict, type AssemblyView, type ChartLayout, type ChartVerdict, type ScGlyph, type SeamFit, type SymbolSet, type WedgeView, type YarnColors,
 } from '@/core/chart';
 import { ProjectChart } from './ProjectChart';
 import { analyzeSymmetry, declaredSymmetry, type SymmetryReport } from '@/core/symmetry';
 import { useSettings } from '@/store/settings';
+import { Button } from '@/ui';
 import './chart.css';
 
 export interface ChartViewProps {
@@ -91,6 +92,13 @@ export interface ChartViewProps {
   seamFit?: SeamFit;
   /** The "you are here" mini map in the one-piece view. Default true. */
   miniMap?: boolean;
+  /**
+   * A piece the chart cannot draw faithfully (core/chart faithful.ts, issue C-vine-leaf) shows a
+   * notice instead of the drawing, with a "Show the drawing anyway" button. True draws it anyway.
+   * Controlled when given (with onDrawAnywayChange); otherwise the view keeps its own state.
+   */
+  drawAnyway?: boolean;
+  onDrawAnywayChange?: (v: boolean) => void;
 }
 
 export type ChartViewMode = 'all' | 'arm';
@@ -165,12 +173,73 @@ export function useChartLayout(pattern: Pattern, params?: ParamSet): ChartLayout
 type Tip = { x: number; y: number; title: string; lines: string[]; pinned: boolean };
 type View = { k: number; x: number; y: number };
 
+const verdictCache = new WeakMap<ChartLayout, ChartVerdict>();
+/** Memoised `chartVerdict` of a layout: is it drawn as a faithful chart? */
+export function getChartVerdict(layout: ChartLayout): ChartVerdict {
+  let v = verdictCache.get(layout);
+  if (!v) { v = chartVerdict(layout); verdictCache.set(layout, v); }
+  return v;
+}
+
+/**
+ * The first round, up to `uptoRound` (all when undefined), that the chart cannot draw faithfully;
+ * undefined when every round shown is drawn faithfully.
+ */
+export function chartCannotDraw(layout: ChartLayout, uptoRound?: number): number | undefined {
+  const f = getChartVerdict(layout).failing.map((t) => t.round).filter((r) => uptoRound === undefined || r <= uptoRound);
+  return f.length ? Math.min(...f) : undefined;
+}
+
 /** The chart, or — for a pattern too big to chart here — a message instead (the page stays responsive). */
 export function ChartView(props: ChartViewProps) {
   const n = props.pattern.graph.nodes.length;
   if (!props.layout && n > MAX_CHART_NODES) return <ChartTooBig nodes={n} className={props.className} style={props.style} />;
-  if (props.pattern.graph.pieces?.length) return <ProjectChartHost {...props} />;
-  return <ChartViewInner {...props} />;
+  return <FaithfulGate {...props} />;
+}
+
+/** A piece the chart cannot draw faithfully: the notice, or the drawing when asked for anyway. */
+function FaithfulGate(props: ChartViewProps) {
+  const params = props.params ?? paramsFor(props.pattern);
+  const computed = useChartLayout(props.pattern, params);
+  const layout = props.layout ?? computed;
+  const round = useMemo(() => chartCannotDraw(layout, props.uptoRound), [layout, props.uptoRound]);
+  const [own, setOwn] = useState(false);
+  const anyway = props.drawAnyway ?? own;
+  const setAnyway = (v: boolean) => { if (props.drawAnyway === undefined) setOwn(v); props.onDrawAnywayChange?.(v); };
+  const label = round === undefined ? '' : layout.rounds[round]?.label ?? `round ${round + 1}`;
+  if (round !== undefined && !anyway) {
+    return <ChartCannotDrawNotice roundLabel={label} onShow={() => setAnyway(true)} className={props.className} style={props.style} />;
+  }
+  const chart = props.pattern.graph.pieces?.length ? <ProjectChartHost {...props} /> : <ChartViewInner {...props} />;
+  if (round === undefined) return chart;
+  return (
+    <>
+      <p className="ch-anyway small" role="note">
+        Drawing shown anyway: from {label} on, stitches are not in their real places.{' '}
+        <button type="button" className="ch-linkbtn" onClick={() => setAnyway(false)}>Hide the drawing</button>
+      </p>
+      {chart}
+    </>
+  );
+}
+
+/** The notice shown in place of a drawing the chart cannot make faithfully (issue C-vine-leaf). */
+export function ChartCannotDrawNotice({ roundLabel, onShow, className, style }: {
+  roundLabel: string; onShow: () => void; className?: string; style?: React.CSSProperties;
+}) {
+  return (
+    <div className={`ch-view ch-toobig ch-cannot${className ? ` ${className}` : ''}`} style={style} role="note" aria-label="Chart not drawn">
+      <p>
+        <strong>This piece can&apos;t be charted yet.</strong> The chart lays pieces out on circles, in rows and in a few
+        set shapes. This one is built another way, and from {roundLabel} on its stitches would be drawn in the wrong
+        places, with their stems crossing each other.
+      </p>
+      <p>
+        The written pattern and its stitch counts are not affected: the pattern text, the Counter and the 3D view still work.
+      </p>
+      <Button size="sm" onClick={onShow}>Show the drawing anyway</Button>
+    </div>
+  );
 }
 
 /** A multi-piece pattern: the assembled chart (ProjectChart.tsx). */

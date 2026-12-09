@@ -67,6 +67,8 @@ const NEW_ROUTES: Row[] = [
   ['/help', 'help', '/help/notation', 'home'],
   ['/pattern', 'editor', '/editor', 'pattern'],
   ['/pattern/fixture%3Asimple_doily', 'editor', '/editor/fixture%3Asimple_doily', 'pattern'],
+  // share links that carry the pattern text (decision 65)
+  ['/shared?p=zS0jNyVcozy8tSlEozsxLsVYoLSjJzM9TSEksSVQozshMzs7MS1dIzs8rKUrNSy7JLEotzi9KKVFIzi8pSk0uyS9KLUqtBAA', 'shared', '/shared?p=zS0jNyVcozy8tSlEozsxLsVYoLSjJzM9TSEksSVQozshMzs7MS1dIzs8rKUrNSy7JLEotzi9KKVFIzi8pSk0uyS9KLUqtBAA', 'home'],
 ];
 
 describe('every old route still lands', () => {

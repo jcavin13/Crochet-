@@ -13,6 +13,10 @@ import { useDesignYarn } from '@/features/designer/yarn';
 import { formatLength } from '@/core/yarn';
 import { initialState, paramsOf, surprise, type EdgingUiState, type Mode } from './state';
 import { DesignError, guarded } from '@/features/designer/guard';
+import { FrozenNote, SeedNote } from '@/features/designer/contract';
+import { useFrozenText } from '@/app/frozen/frozen';
+import edgingTexts from '@/app/frozen/texts/edging';
+import type { GeneratorCall } from '@/app/frozen/key';
 
 const SimView = lazy(() => import('@/features/sim/SimView').then((m) => ({ default: m.SimView })));
 
@@ -153,7 +157,10 @@ export function EdgingDesigner({ state, setState }: { state: EdgingUiState; setS
   const swatchKey = JSON.stringify(swatchLength);
   const swatch = useMemo(() => generateEdging({ ...shownSpec, length: swatchLength }, params, { yarnPerRepeat: false }), [shownSpec, params, swatchKey]);
   const stale = deferred !== state;
-  const { actions, open } = useSaveOpen(result.text);
+  const call = useMemo<GeneratorCall>(() => ({ generator: 'edging', input: { spec: shownSpec, params } }), [shownSpec, params]);
+  // a preset opens from its frozen text (data/presets), anything else from the generator
+  const shown = useFrozenText(call, result.text, edgingTexts);
+  const { actions, open } = useSaveOpen(shown.text, { call, entry: shown.latest ? undefined : shown.entry });
   const yarn = useDesignYarn(result.pattern, params);
   const spec = state.spec;
 
@@ -190,6 +197,7 @@ export function EdgingDesigner({ state, setState }: { state: EdgingUiState; setS
           onStartOver={() => setState(initialState)}
         />
       )}
+      <FrozenNote chosen={shown} />
       <SegmentedControl<Mode>
         label="How to design" className="dz-modes" value={state.mode}
         onChange={(mode) => (mode === 'random' && state.mode !== 'random' ? setState(surprise(state, state.seed)) : setState({ ...state, mode }))}
@@ -215,11 +223,12 @@ export function EdgingDesigner({ state, setState }: { state: EdgingUiState; setS
       {state.mode === 'random' && (
         <Card className="dz-card stack">
           <div className="dz-seed">
-            <label className="dz-label" htmlFor="eg-seed">Seed</label>
+            <label className="dz-label" htmlFor="eg-seed">Variation</label>
             <Input id="eg-seed" inputMode="numeric" value={String(state.seed)} onChange={(e) => { const v = parseInt(e.target.value.replace(/\D/g, ''), 10); setState(surprise(state, Number.isFinite(v) ? v : 0)); }} />
             <Button variant="primary" icon="sparkle" onClick={() => setState(surprise(state, Math.floor(Math.random() * 1_000_000)))}>Surprise me</Button>
           </div>
-          <p className="small muted dz-share">A heading, one to three body rows and a finishing row, drawn from the seed; every draw is solved to divide evenly and lie flat.</p>
+          <SeedNote seed={state.seed} />
+          <p className="small muted dz-share">A heading, one to three body rows and a finishing row, drawn from the variation number; every draw is solved to divide evenly and lie flat.</p>
           <ol className="dz-mini">
             {result.rows.map((r) => <li key={r.number}><span>{r.label} · {r.summary}</span><ShapeBadge shape={r.class} /></li>)}
           </ol>
@@ -387,9 +396,9 @@ export function EdgingDesigner({ state, setState }: { state: EdgingUiState; setS
           <span className="dz-label">Pattern</span>
           <span className="small muted">{result.diagnostics.length ? `${result.diagnostics.length} problems` : 'checked: 0 errors, 0 warnings'}</span>
           <span className="spacer" />
-          <Button size="sm" icon="copy" onClick={() => copyText(result.text)}>Copy</Button>
+          <Button size="sm" icon="copy" onClick={() => copyText(shown.text)}>Copy</Button>
         </div>
-        <pre className="dz-code" tabIndex={0} aria-label="Generated notation">{result.text}</pre>
+        <pre className="dz-code" tabIndex={0} aria-label="Generated notation">{shown.text}</pre>
         <div className="row eg-handoff">
           <Button variant="primary" icon="counter" onClick={() => open('counter')}>Crochet it with the counter</Button>
           <Button icon="edit" onClick={() => open('editor')}>Open in the editor</Button>

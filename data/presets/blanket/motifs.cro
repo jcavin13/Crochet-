@@ -1,0 +1,276 @@
+title: Throw motif blanket (8 x 10 squares)
+terms: US
+notation: 2
+params: worsted-4_5.0mm
+colors: A Oatmeal #e9dfcc; B Sage #a3b18a; C Moss #588157; D Clay #c97b5a; E Walnut #6b4f3a
+join: sc seam
+source: layout planner (core/motif/layout emit.ts)
+
+piece Granny square:
+shape: square
+Rnd 1 (A): ch 4, join to form ring, ch 3 (counts as dc), 2 dc in ring, ch 2, *3 dc in ring, ch 2* x3, join. (12 dc, 4 ch-2 sps)
+Rnd 2 (A): sl st in same st, sl st in next 2 sts, sl st in next ch-2 sp, ch 3 (counts as dc), (2 dc, ch 2, 3 dc) in same sp, (ch 1, (3 dc, ch 2, 3 dc) in next ch-2 sp) x3, ch 1, join. (24 sts, 4 ch-1 sps, 4 ch-2 sps)
+Rnd 3 (B): sl st in same st, sl st in next 2 sts, sl st in next ch-2 sp, ch 3 (counts as dc), (2 dc, ch 2, 3 dc) in same sp, *ch 1, 3 dc in next ch-1 sp, ch 1, (3 dc, ch 2, 3 dc) in next ch-2 sp* x3, ch 1, 3 dc in next ch-1 sp, ch 1, join. (36 sts, 8 ch-1 sps, 4 ch-2 sps)
+Rnd 4 (B): sl st in same st, sl st in next 2 sts, sl st in next ch-2 sp, ch 3 (counts as dc), (2 dc, ch 2, 3 dc) in same sp, (ch 1, 3 dc in next ch-1 sp) x2, ch 1, (3 dc, ch 2, 3 dc) in next ch-2 sp, (ch 1, 3 dc in next ch-1 sp) x2, *ch 1, (3 dc, ch 2, 3 dc) in next ch-2 sp, ch 1, 3 dc in next ch-1 sp, ch 1, 3 dc in next ch-1 sp* x2, ch 1, join. (48 sts, 12 ch-1 sps, 4 ch-2 sps)
+Rnd 5 (E): sl st in same st, sl st in next 2 sts, sl st in next ch-2 sp, ch 3 (counts as dc), (2 dc, ch 2, 3 dc) in same sp, *(ch 1, 3 dc in next ch-1 sp) x3, ch 1, (3 dc, ch 2, 3 dc) in next ch-2 sp* x3, ch 1, 3 dc in next ch-1 sp, ch 1, 3 dc in next ch-1 sp, ch 1, 3 dc in next ch-1 sp, ch 1, join. (60 sts, 16 ch-1 sps, 4 ch-2 sps)
+
+make Motif 1: Granny square, colours A=C B=D.
+make Motif 2: Granny square, colours A=D B=A.
+make Motif 3: Granny square, colours A=C B=D.
+make Motif 4: Granny square, colours A=D B=A.
+make Motif 5: Granny square.
+make Motif 6: Granny square, colours A=C B=D.
+make Motif 7: Granny square.
+make Motif 8: Granny square, colours A=C B=D.
+make Motif 9: Granny square, colours A=D B=A.
+make Motif 10: Granny square, colours A=B B=C.
+make Motif 11: Granny square, colours A=D B=A.
+make Motif 12: Granny square.
+make Motif 13: Granny square, colours A=B B=C.
+make Motif 14: Granny square, colours A=D B=A.
+make Motif 15: Granny square, colours A=C B=D.
+make Motif 16: Granny square.
+make Motif 17: Granny square.
+make Motif 18: Granny square, colours A=C B=D.
+make Motif 19: Granny square, colours A=B B=C.
+make Motif 20: Granny square, colours A=C B=D.
+make Motif 21: Granny square, colours A=D B=A.
+make Motif 22: Granny square.
+make Motif 23: Granny square, colours A=D B=A.
+make Motif 24: Granny square, colours A=C B=D.
+make Motif 25: Granny square, colours A=B B=C.
+make Motif 26: Granny square, colours A=D B=A.
+make Motif 27: Granny square.
+make Motif 28: Granny square, colours A=D B=A.
+make Motif 29: Granny square, colours A=B B=C.
+make Motif 30: Granny square, colours A=C B=D.
+make Motif 31: Granny square, colours A=B B=C.
+make Motif 32: Granny square.
+make Motif 33: Granny square, colours A=C B=D.
+make Motif 34: Granny square.
+make Motif 35: Granny square, colours A=B B=C.
+make Motif 36: Granny square.
+make Motif 37: Granny square, colours A=C B=D.
+make Motif 38: Granny square, colours A=B B=C.
+make Motif 39: Granny square, colours A=C B=D.
+make Motif 40: Granny square, colours A=D B=A.
+make Motif 41: Granny square, colours A=D B=A.
+make Motif 42: Granny square, colours A=B B=C.
+make Motif 43: Granny square, colours A=D B=A.
+make Motif 44: Granny square, colours A=B B=C.
+make Motif 45: Granny square, colours A=D B=A.
+make Motif 46: Granny square.
+make Motif 47: Granny square, colours A=B B=C.
+make Motif 48: Granny square.
+make Motif 49: Granny square, colours A=B B=C.
+make Motif 50: Granny square, colours A=C B=D.
+make Motif 51: Granny square, colours A=B B=C.
+make Motif 52: Granny square, colours A=C B=D.
+make Motif 53: Granny square.
+make Motif 54: Granny square, colours A=B B=C.
+make Motif 55: Granny square, colours A=C B=D.
+make Motif 56: Granny square, colours A=B B=C.
+make Motif 57: Granny square, colours A=C B=D.
+make Motif 58: Granny square, colours A=D B=A.
+make Motif 59: Granny square.
+make Motif 60: Granny square, colours A=B B=C.
+make Motif 61: Granny square, colours A=C B=D.
+make Motif 62: Granny square, colours A=D B=A.
+make Motif 63: Granny square.
+make Motif 64: Granny square, colours A=C B=D.
+make Motif 65: Granny square, colours A=B B=C.
+make Motif 66: Granny square.
+make Motif 67: Granny square, colours A=B B=C.
+make Motif 68: Granny square, colours A=C B=D.
+make Motif 69: Granny square, colours A=B B=C.
+make Motif 70: Granny square.
+make Motif 71: Granny square, colours A=B B=C.
+make Motif 72: Granny square.
+make Motif 73: Granny square, colours A=C B=D.
+make Motif 74: Granny square, colours A=D B=A.
+make Motif 75: Granny square.
+make Motif 76: Granny square, colours A=B B=C.
+make Motif 77: Granny square, colours A=C B=D.
+make Motif 78: Granny square, colours A=D B=A.
+make Motif 79: Granny square.
+make Motif 80: Granny square, colours A=C B=D.
+
+# Seam line 1 of 16: 8 sides
+seam (E): side 1 of Motif 41 to side 3 of Motif 49.
+seam (E): side 1 of Motif 42 to side 3 of Motif 50.
+seam (E): side 1 of Motif 43 to side 3 of Motif 51.
+seam (E): side 1 of Motif 44 to side 3 of Motif 52.
+seam (E): side 1 of Motif 45 to side 3 of Motif 53.
+seam (E): side 1 of Motif 46 to side 3 of Motif 54.
+seam (E): side 1 of Motif 47 to side 3 of Motif 55.
+seam (E): side 1 of Motif 48 to side 3 of Motif 56.
+# Seam line 2 of 16: 8 sides
+seam (E): side 1 of Motif 33 to side 3 of Motif 41.
+seam (E): side 1 of Motif 34 to side 3 of Motif 42.
+seam (E): side 1 of Motif 35 to side 3 of Motif 43.
+seam (E): side 1 of Motif 36 to side 3 of Motif 44.
+seam (E): side 1 of Motif 37 to side 3 of Motif 45.
+seam (E): side 1 of Motif 38 to side 3 of Motif 46.
+seam (E): side 1 of Motif 39 to side 3 of Motif 47.
+seam (E): side 1 of Motif 40 to side 3 of Motif 48.
+# Seam line 3 of 16: 8 sides
+seam (E): side 1 of Motif 49 to side 3 of Motif 57.
+seam (E): side 1 of Motif 50 to side 3 of Motif 58.
+seam (E): side 1 of Motif 51 to side 3 of Motif 59.
+seam (E): side 1 of Motif 52 to side 3 of Motif 60.
+seam (E): side 1 of Motif 53 to side 3 of Motif 61.
+seam (E): side 1 of Motif 54 to side 3 of Motif 62.
+seam (E): side 1 of Motif 55 to side 3 of Motif 63.
+seam (E): side 1 of Motif 56 to side 3 of Motif 64.
+# Seam line 4 of 16: 8 sides
+seam (E): side 1 of Motif 1 to side 3 of Motif 9.
+seam (E): side 1 of Motif 2 to side 3 of Motif 10.
+seam (E): side 1 of Motif 3 to side 3 of Motif 11.
+seam (E): side 1 of Motif 4 to side 3 of Motif 12.
+seam (E): side 1 of Motif 5 to side 3 of Motif 13.
+seam (E): side 1 of Motif 6 to side 3 of Motif 14.
+seam (E): side 1 of Motif 7 to side 3 of Motif 15.
+seam (E): side 1 of Motif 8 to side 3 of Motif 16.
+# Seam line 5 of 16: 8 sides
+seam (E): side 1 of Motif 9 to side 3 of Motif 17.
+seam (E): side 1 of Motif 10 to side 3 of Motif 18.
+seam (E): side 1 of Motif 11 to side 3 of Motif 19.
+seam (E): side 1 of Motif 12 to side 3 of Motif 20.
+seam (E): side 1 of Motif 13 to side 3 of Motif 21.
+seam (E): side 1 of Motif 14 to side 3 of Motif 22.
+seam (E): side 1 of Motif 15 to side 3 of Motif 23.
+seam (E): side 1 of Motif 16 to side 3 of Motif 24.
+# Seam line 6 of 16: 8 sides
+seam (E): side 1 of Motif 17 to side 3 of Motif 25.
+seam (E): side 1 of Motif 18 to side 3 of Motif 26.
+seam (E): side 1 of Motif 19 to side 3 of Motif 27.
+seam (E): side 1 of Motif 20 to side 3 of Motif 28.
+seam (E): side 1 of Motif 21 to side 3 of Motif 29.
+seam (E): side 1 of Motif 22 to side 3 of Motif 30.
+seam (E): side 1 of Motif 23 to side 3 of Motif 31.
+seam (E): side 1 of Motif 24 to side 3 of Motif 32.
+# Seam line 7 of 16: 8 sides
+seam (E): side 1 of Motif 25 to side 3 of Motif 33.
+seam (E): side 1 of Motif 26 to side 3 of Motif 34.
+seam (E): side 1 of Motif 27 to side 3 of Motif 35.
+seam (E): side 1 of Motif 28 to side 3 of Motif 36.
+seam (E): side 1 of Motif 29 to side 3 of Motif 37.
+seam (E): side 1 of Motif 30 to side 3 of Motif 38.
+seam (E): side 1 of Motif 31 to side 3 of Motif 39.
+seam (E): side 1 of Motif 32 to side 3 of Motif 40.
+# Seam line 8 of 16: 8 sides
+seam (E): side 1 of Motif 57 to side 3 of Motif 65.
+seam (E): side 1 of Motif 58 to side 3 of Motif 66.
+seam (E): side 1 of Motif 59 to side 3 of Motif 67.
+seam (E): side 1 of Motif 60 to side 3 of Motif 68.
+seam (E): side 1 of Motif 61 to side 3 of Motif 69.
+seam (E): side 1 of Motif 62 to side 3 of Motif 70.
+seam (E): side 1 of Motif 63 to side 3 of Motif 71.
+seam (E): side 1 of Motif 64 to side 3 of Motif 72.
+# Seam line 9 of 16: 8 sides
+seam (E): side 1 of Motif 65 to side 3 of Motif 73.
+seam (E): side 1 of Motif 66 to side 3 of Motif 74.
+seam (E): side 1 of Motif 67 to side 3 of Motif 75.
+seam (E): side 1 of Motif 68 to side 3 of Motif 76.
+seam (E): side 1 of Motif 69 to side 3 of Motif 77.
+seam (E): side 1 of Motif 70 to side 3 of Motif 78.
+seam (E): side 1 of Motif 71 to side 3 of Motif 79.
+seam (E): side 1 of Motif 72 to side 3 of Motif 80.
+# Seam line 10 of 16: 10 sides
+seam (E): side 2 of Motif 7 to side 4 of Motif 8.
+seam (E): side 2 of Motif 15 to side 4 of Motif 16.
+seam (E): side 2 of Motif 23 to side 4 of Motif 24.
+seam (E): side 2 of Motif 31 to side 4 of Motif 32.
+seam (E): side 2 of Motif 39 to side 4 of Motif 40.
+seam (E): side 2 of Motif 47 to side 4 of Motif 48.
+seam (E): side 2 of Motif 55 to side 4 of Motif 56.
+seam (E): side 2 of Motif 63 to side 4 of Motif 64.
+seam (E): side 2 of Motif 71 to side 4 of Motif 72.
+seam (E): side 2 of Motif 79 to side 4 of Motif 80.
+# Seam line 11 of 16: 10 sides
+seam (E): side 2 of Motif 5 to side 4 of Motif 6.
+seam (E): side 2 of Motif 13 to side 4 of Motif 14.
+seam (E): side 2 of Motif 21 to side 4 of Motif 22.
+seam (E): side 2 of Motif 29 to side 4 of Motif 30.
+seam (E): side 2 of Motif 37 to side 4 of Motif 38.
+seam (E): side 2 of Motif 45 to side 4 of Motif 46.
+seam (E): side 2 of Motif 53 to side 4 of Motif 54.
+seam (E): side 2 of Motif 61 to side 4 of Motif 62.
+seam (E): side 2 of Motif 69 to side 4 of Motif 70.
+seam (E): side 2 of Motif 77 to side 4 of Motif 78.
+# Seam line 12 of 16: 10 sides
+seam (E): side 2 of Motif 1 to side 4 of Motif 2.
+seam (E): side 2 of Motif 9 to side 4 of Motif 10.
+seam (E): side 2 of Motif 17 to side 4 of Motif 18.
+seam (E): side 2 of Motif 25 to side 4 of Motif 26.
+seam (E): side 2 of Motif 33 to side 4 of Motif 34.
+seam (E): side 2 of Motif 41 to side 4 of Motif 42.
+seam (E): side 2 of Motif 49 to side 4 of Motif 50.
+seam (E): side 2 of Motif 57 to side 4 of Motif 58.
+seam (E): side 2 of Motif 65 to side 4 of Motif 66.
+seam (E): side 2 of Motif 73 to side 4 of Motif 74.
+# Seam line 13 of 16: 10 sides
+seam (E): side 2 of Motif 6 to side 4 of Motif 7.
+seam (E): side 2 of Motif 14 to side 4 of Motif 15.
+seam (E): side 2 of Motif 22 to side 4 of Motif 23.
+seam (E): side 2 of Motif 30 to side 4 of Motif 31.
+seam (E): side 2 of Motif 38 to side 4 of Motif 39.
+seam (E): side 2 of Motif 46 to side 4 of Motif 47.
+seam (E): side 2 of Motif 54 to side 4 of Motif 55.
+seam (E): side 2 of Motif 62 to side 4 of Motif 63.
+seam (E): side 2 of Motif 70 to side 4 of Motif 71.
+seam (E): side 2 of Motif 78 to side 4 of Motif 79.
+# Seam line 14 of 16: 10 sides
+seam (E): side 2 of Motif 4 to side 4 of Motif 5.
+seam (E): side 2 of Motif 12 to side 4 of Motif 13.
+seam (E): side 2 of Motif 20 to side 4 of Motif 21.
+seam (E): side 2 of Motif 28 to side 4 of Motif 29.
+seam (E): side 2 of Motif 36 to side 4 of Motif 37.
+seam (E): side 2 of Motif 44 to side 4 of Motif 45.
+seam (E): side 2 of Motif 52 to side 4 of Motif 53.
+seam (E): side 2 of Motif 60 to side 4 of Motif 61.
+seam (E): side 2 of Motif 68 to side 4 of Motif 69.
+seam (E): side 2 of Motif 76 to side 4 of Motif 77.
+# Seam line 15 of 16: 10 sides
+seam (E): side 2 of Motif 3 to side 4 of Motif 4.
+seam (E): side 2 of Motif 11 to side 4 of Motif 12.
+seam (E): side 2 of Motif 19 to side 4 of Motif 20.
+seam (E): side 2 of Motif 27 to side 4 of Motif 28.
+seam (E): side 2 of Motif 35 to side 4 of Motif 36.
+seam (E): side 2 of Motif 43 to side 4 of Motif 44.
+seam (E): side 2 of Motif 51 to side 4 of Motif 52.
+seam (E): side 2 of Motif 59 to side 4 of Motif 60.
+seam (E): side 2 of Motif 67 to side 4 of Motif 68.
+seam (E): side 2 of Motif 75 to side 4 of Motif 76.
+# Seam line 16 of 16: 10 sides
+seam (E): side 2 of Motif 2 to side 4 of Motif 3.
+seam (E): side 2 of Motif 10 to side 4 of Motif 11.
+seam (E): side 2 of Motif 18 to side 4 of Motif 19.
+seam (E): side 2 of Motif 26 to side 4 of Motif 27.
+seam (E): side 2 of Motif 34 to side 4 of Motif 35.
+seam (E): side 2 of Motif 42 to side 4 of Motif 43.
+seam (E): side 2 of Motif 50 to side 4 of Motif 51.
+seam (E): side 2 of Motif 58 to side 4 of Motif 59.
+seam (E): side 2 of Motif 66 to side 4 of Motif 67.
+seam (E): side 2 of Motif 74 to side 4 of Motif 75.
+
+assembly: place Motif 1 at 64,64; Motif 2 at 192.1,64; Motif 3 at 320.1,64; Motif 4 at 448.2,64;
+  Motif 5 at 576.2,64; Motif 6 at 704.3,64; Motif 7 at 832.3,64; Motif 8 at 960.4,64;
+  Motif 9 at 64,192.1; Motif 10 at 192.1,192.1; Motif 11 at 320.1,192.1; Motif 12 at 448.2,192.1;
+  Motif 13 at 576.2,192.1; Motif 14 at 704.3,192.1; Motif 15 at 832.3,192.1; Motif 16 at 960.4,192.1;
+  Motif 17 at 64,320.1; Motif 18 at 192.1,320.1; Motif 19 at 320.1,320.1; Motif 20 at 448.2,320.1;
+  Motif 21 at 576.2,320.1; Motif 22 at 704.3,320.1; Motif 23 at 832.3,320.1; Motif 24 at 960.4,320.1;
+  Motif 25 at 64,448.2; Motif 26 at 192.1,448.2; Motif 27 at 320.1,448.2; Motif 28 at 448.2,448.2;
+  Motif 29 at 576.2,448.2; Motif 30 at 704.3,448.2; Motif 31 at 832.3,448.2; Motif 32 at 960.4,448.2;
+  Motif 33 at 64,576.2; Motif 34 at 192.1,576.2; Motif 35 at 320.1,576.2; Motif 36 at 448.2,576.2;
+  Motif 37 at 576.2,576.2; Motif 38 at 704.3,576.2; Motif 39 at 832.3,576.2; Motif 40 at 960.4,576.2;
+  Motif 41 at 64,704.3; Motif 42 at 192.1,704.3; Motif 43 at 320.1,704.3; Motif 44 at 448.2,704.3;
+  Motif 45 at 576.2,704.3; Motif 46 at 704.3,704.3; Motif 47 at 832.3,704.3; Motif 48 at 960.4,704.3;
+  Motif 49 at 64,832.3; Motif 50 at 192.1,832.3; Motif 51 at 320.1,832.3; Motif 52 at 448.2,832.3;
+  Motif 53 at 576.2,832.3; Motif 54 at 704.3,832.3; Motif 55 at 832.3,832.3; Motif 56 at 960.4,832.3;
+  Motif 57 at 64,960.4; Motif 58 at 192.1,960.4; Motif 59 at 320.1,960.4; Motif 60 at 448.2,960.4;
+  Motif 61 at 576.2,960.4; Motif 62 at 704.3,960.4; Motif 63 at 832.3,960.4; Motif 64 at 960.4,960.4;
+  Motif 65 at 64,1088.4; Motif 66 at 192.1,1088.4; Motif 67 at 320.1,1088.4; Motif 68 at 448.2,1088.4;
+  Motif 69 at 576.2,1088.4; Motif 70 at 704.3,1088.4; Motif 71 at 832.3,1088.4; Motif 72 at 960.4,1088.4;
+  Motif 73 at 64,1216.5; Motif 74 at 192.1,1216.5; Motif 75 at 320.1,1216.5; Motif 76 at 448.2,1216.5;
+  Motif 77 at 576.2,1216.5; Motif 78 at 704.3,1216.5; Motif 79 at 832.3,1216.5; Motif 80 at 960.4,1216.5.

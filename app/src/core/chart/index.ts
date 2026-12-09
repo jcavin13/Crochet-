@@ -6,6 +6,7 @@
  *   legendEntries(layout, terms)       → symbols used, with US/UK names
  *   chartToSvg(layout, opts)           → standalone SVG document (export)
  *   hitTest(index, x, y)               → nearest node (pointer / tap)
+ *   chartVerdict(layout)               → is the drawing a faithful chart? (beside the layout; faithful.ts)
  */
 export type * from './types';
 export { layoutChart, boundsUpto, outlineRadius, waveZ, DIM } from './layout';
@@ -33,3 +34,5 @@ export {
 } from './assemblyView';
 export type { AssemblyView, AssemblySvgOptions, SeamFit } from './assemblyView';
 export { planClosing, noteLines, NOTE_LH } from './closing';
+export { chartVerdict, roundTangle, MIN_CROSSINGS, TANGLED_SHARE, MIN_TANGLED } from './faithful';
+export type { ChartVerdict, RoundTangle } from './faithful';

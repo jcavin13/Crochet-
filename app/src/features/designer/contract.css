@@ -1,0 +1,12 @@
+/* seed contract (contract.tsx): what a variation number promises, and a preset kept as published */
+.dz-seednote { margin: 0; overflow-wrap: anywhere; }
+.dz-frozen {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  padding: var(--s-3);
+  display: grid;
+  gap: var(--s-2);
+  justify-items: start;
+}
+.dz-frozen p { margin: 0; }

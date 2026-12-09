@@ -4,13 +4,16 @@ import { useNavigate } from 'react-router-dom';
 import { Badge, Button, toast } from '@/ui';
 import { patternHref, useCompiled } from '@/app';
 import { useLibrary } from '@/store';
+import { copyShareLink, savedDesign } from '@/features/designer/contract';
+import type { GeneratorCall } from '@/app/frozen/key';
+import type { FrozenEntry } from '@/app/frozen/manifest';
 
 /** Save `text` to My patterns once per distinct text; returns the record id. */
-function useSaveOnce(text: string) {
+function useSaveOnce(text: string, source?: DesignSource) {
   const saved = useRef<{ text: string; id: string } | null>(null);
   return () => {
     if (saved.current?.text === text) return saved.current.id;
-    const rec = useLibrary.getState().create({ text, origin: 'designer' });
+    const rec = useLibrary.getState().create({ text, origin: 'designer', design: savedDesign(source?.call, source?.entry) });
     saved.current = { text, id: rec.id };
     return rec.id;
   };
@@ -19,9 +22,12 @@ function useSaveOnce(text: string) {
 /** "Saved" only for the text that was saved: a new text (another shape, another gauge) is not saved yet. */
 export const saveLabel = (saved: { text: string } | null, text: string) => (saved?.text === text ? 'Saved' : 'Save to my patterns');
 
-export function PatternOutput({ text, maxHeight, compact }: { text: string; maxHeight?: number; compact?: boolean }) {
+/** The generator call that made the text (kept with the saved pattern), and the frozen preset it is. */
+type DesignSource = { call?: GeneratorCall; entry?: FrozenEntry };
+
+export function PatternOutput({ text, maxHeight, compact, source }: { text: string; maxHeight?: number; compact?: boolean; source?: DesignSource }) {
   const navigate = useNavigate();
-  const save = useSaveOnce(text);
+  const save = useSaveOnce(text, source);
   const [saved, setSaved] = useState<{ text: string; id: string } | null>(null);
   const compiled = useCompiled(text, 150);
   const problems = compiled.diagnostics.filter((d) => d.severity !== 'info');
@@ -42,6 +48,7 @@ export function PatternOutput({ text, maxHeight, compact }: { text: string; maxH
           : <Badge tone="error" dot>{problems.length} problem{problems.length > 1 ? 's' : ''}</Badge>}
         <span className="spacer" />
         <Button size="sm" icon="copy" onClick={copy}>Copy</Button>
+        <Button size="sm" variant="ghost" onClick={() => copyShareLink(text)} title="A link that carries this pattern itself">Share link</Button>
         <Button size="sm" variant="primary" icon="download" onClick={() => { const id = save(); setSaved({ text, id }); toast('Saved to My patterns'); }}>
           {saveLabel(saved, text)}
         </Button>
