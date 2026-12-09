@@ -75,7 +75,8 @@ made) and `docs/roadmap.md` (planned phases).
   - **What is in place:** the Chart view now shows a plain "can't be charted yet" notice instead of the drawing, with a "Show the drawing anyway" button. Export and print are off until the drawing is shown.
   - **When it applies:** to any piece whose finished layout fails a geometric test (`core/chart/faithful.ts`). A round fails when at least half of its drawn stems, and at least 6, each cross 3 or more other stems of the same round. The layout itself and its output are unchanged.
   - **The leaf's round 2:** 60 of 60 drawn stems fail this way (598 crossing pairs).
-  - **Correct charts:** the highest share among them is 0.09. That covers the corpus, the fixtures, all presets, and 1,100 generated designs.
+  - **Correct charts:** the highest share is 0.09 in the corpus, the fixtures and all presets, and 0.29 in 1,100 generated designs (a random edging whose long stitches cross in X's).
+  - **Generated designs also flagged (2 of 1,100), both visibly tangled:** mandala v4 seed 125 (round 13: 50 of 50 drawn stems tangled) and doily v6 seed 163 (round 13: 88 of 144).
   - **The leaf layout itself is still open.**
 - **C-picot-gather (2026-12-09):** the fixture `earlier/picot_gather` is also flagged by the same test. Round 3's "dc in next ch-2 sp" stems run across the centre: 6 of 6 stems are tangled, 12 crossing pairs. The fixture now shows the notice. The layout bug is not fixed.
 - **C-petal-fans (decided 2026-12-08: option b, decision 66):** the seating change (decision 64) turns graduated petals such as `(sc, hdc, 3 dc, hdc, sc)` in a loop into combs. Option (b), seat only fans of one stitch type, keeps them as fans (13 charts change instead of 23). Branch has (a).

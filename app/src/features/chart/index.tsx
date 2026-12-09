@@ -239,10 +239,10 @@ function ChartScreen({ id, pattern, title, fixedParams }: {
                 onDrawAnywayChange={setDrawAnyway}
               />
             </Card>
-            <p className="muted small" style={{ margin: 'var(--s-2) 0 0' }}>
+            {!hidden && <p className="muted small" style={{ margin: 'var(--s-2) 0 0' }}>
               {nodeCount} stitches and chains shown · drag to pan, pinch or scroll to zoom, double-tap to reset · tap a symbol for what it is
               {project ? ' · zoom in for the symbols; tap a piece or a join stitch for its own view' : ''}
-            </p>
+            </p>}
             {project && project.problems.length > 0 && (
               <ul className="ch-problems small" aria-label="Placement notes">
                 {project.problems.map((m, i) => <li key={i}>{m}</li>)}

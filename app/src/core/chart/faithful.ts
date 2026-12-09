@@ -16,7 +16,8 @@
  *
  * Measured 2026-12-09 over the corpus, the fixtures, every preset and 200 generated designs per
  * designer (docs/issues.md, C-vine-leaf): the vine leaf's round 2 has 60 of 60 drawn stems tangled
- * (598 crossing pairs); the highest share in a correctly drawn chart is 0.09.
+ * (598 crossing pairs). The highest share in a correctly drawn chart is 0.09 in the corpus, fixtures
+ * and presets, and 0.29 in the generated designs (a random edging whose long stitches cross in X's).
  */
 import type { ChartLayout, ChartNode, Pt } from './types';
 

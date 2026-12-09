@@ -280,7 +280,7 @@
 /* a piece the chart cannot draw faithfully (core/chart faithful.ts): the notice in place of the drawing */
 .ch-view.ch-cannot { flex-direction: column; align-items: flex-start; gap: var(--s-3); }
 .ch-cannot p { max-width: 60ch; }
-.ch-anyway { margin: 0 0 var(--s-2); color: var(--ink-2); }
+.ch-anyway { margin: 0; padding: var(--s-2) var(--s-3); color: var(--ink-2); }
 
 /* yarn colours (notation.md 3.10): a soft halo of the yarn colour under each symbol */
 .ch-yarn path { fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-opacity: 0.9; }
