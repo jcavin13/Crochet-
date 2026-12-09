@@ -521,7 +521,8 @@ white-cosy-rosette-8 (solid centre, loop edge):
   - priscilla-plate-doily-15: flat, 1 % → flat, 4 %, with 11 % wale stretch and 4 % inner compression.
   - priscilla-star-mesh-doily-5: flat, 5 % → **firm**, 15 %, with 12 % wale stretch and 8 % inner
     compression. That is one more change in the less-flat direction.
-  - hnm-1915-pinwheel-centrepiece-8: base flat, 9 %. Its B run had not finished when this was written.
+  - hnm-1915-pinwheel-centrepiece-8: base flat, 9 %. Its B run (43 rounds) ended without writing a
+    result, and it was not retried, so its B verdict is unknown.
 
   A, B k = 2 and 3, neutral, cold trials and joint were not run on these three pieces, and they are
   not in the tables above.
