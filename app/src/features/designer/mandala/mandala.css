@@ -78,6 +78,7 @@
   border-radius: var(--radius); background: var(--surface-2); cursor: pointer; font: inherit; color: var(--ink);
 }
 .mz-var:hover { border-color: var(--accent); }
+.mz-var--on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .mz-var .mz-rings { width: 100%; max-width: 96px; }
 .mz-var__wait { display: block; width: 84px; height: 84px; border-radius: 50%; background: var(--border); opacity: 0.4; }
 .mz-mini li { display: flex; align-items: center; gap: 4px; }
