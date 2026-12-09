@@ -593,6 +593,46 @@ def _rest_next(net) -> dict[int, float]:
     return out
 
 
+#: how many rounds down `one_anchor` traces a bar's ends (blockflat.ts ANCHOR_DEPTH)
+ANCHOR_DEPTH = 3
+
+
+def one_anchor(g, a: int, b: int, trav: set) -> bool:
+    """(2026-12-09; blockflat.ts oneAnchor) Whether chain-bar stitches a and b trace down to one anchor
+    place: they share a place they are worked into; or each is worked into exactly one stitch (x, y)
+    of one round, the nodes x..y are all stitches worked into something (course fabric: no chain, no
+    travel stitch), and those share one place, or trace down the same way (up to ANCHOR_DEPTH)."""
+    def key(x):
+        return ("n", x["node"]) if "node" in x else ("s", x["space"])
+    S = [a, b]
+    for depth in range(ANCHOR_DEPTH + 1):
+        sets = [[key(x) for x in g.nodes[i]["into"]] for i in S]
+        if any(not t for t in sets):
+            return False
+        if any(all(x in t for t in sets) for x in sets[0]):
+            return True
+        if depth == ANCHOR_DEPTH:
+            return False
+        t = []
+        for i in S:
+            xs = g.nodes[i]["into"]
+            if len(xs) != 1 or "node" not in xs[0]:
+                return False
+            t.append(xs[0]["node"])
+        lo, hi = min(t), max(t)
+        if lo == hi:
+            return True
+        r = g.nodes[lo]["round"]
+        nxt = []
+        for i in range(lo, hi + 1):
+            nd = g.nodes[i]
+            if nd["round"] != r or i in trav or nd["type"] == "ch" or not nd["into"]:
+                return False
+            nxt.append(i)
+        S = nxt
+    return False
+
+
 def chain_bars(net, inc: np.ndarray, P: np.ndarray | None = None) -> dict[int, list[tuple[int, int, float, bool]]]:
     """(audit 2026-12-08; blockflat.ts chainBars) The chain bars of each round: in working order, the
     stretches of yarn from one stitch (a node worked into something, or a counting stitch) to the next
@@ -644,8 +684,7 @@ def chain_bars(net, inc: np.ndarray, P: np.ndarray | None = None) -> dict[int, l
             ia, ib = into(a), into(b)
             # fan: both ends worked into one place (the legs of one fan, shell or V) -- nothing below holds
             # them apart, so a slack bar's chord there is not judged ("fan spread", round_strains)
-            fan = any(x in ib for x in ia)
-            if fan and rest > float(net.height[a]) + float(net.height[b]):
+            if any(x in ib for x in ia) and rest > float(net.height[a]) + float(net.height[b]):
                 continue
             if any("node" in x and a < x["node"] < b for x in g.nodes[a]["into"] + g.nodes[b]["into"]):
                 continue
@@ -655,6 +694,7 @@ def chain_bars(net, inc: np.ndarray, P: np.ndarray | None = None) -> dict[int, l
             # (audit 2 section 6) drawn as a loop by the design: more chain than a half circle over the
             # span the reference embedding P gives it -- neither its crowding nor its length is judged
             sw = 0.5 * (float(net.width[a]) + float(net.width[b]))
+            fan = one_anchor(g, a, b, trav)
             loop = (P is not None and b - a - 1 >= 2
                     and rest > 0.5 * math.pi * max(math.hypot(P[b, 0] - P[a, 0], P[b, 1] - P[a, 1]), sw))
             bars.append((a, b, rest, loop, fan))
@@ -1098,7 +1138,7 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
             verdict, reason = "blocks flat", ""
             message = "Blocks flat."
     # (audit 2026-12-08) the rounds the verdict could not judge, named in the message; none judged: no verdict
-    not_judged, any_judged = [], False
+    not_judged, any_judged, fan_r = [], False, set()
     for r, R in enumerate(g.rounds):
         if R["first"] < 0 or (upto_round is not None and r > upto_round):
             continue
@@ -1109,8 +1149,11 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
         if r in skip:
             not_judged.append((r, "ring"))
         elif v is None or not is_judged(v):
-            not_judged.append((r, "loop length" if v is not None and v.get("long_bars", 0) > 0
-                               else "fan spread" if v is not None and v.get("fan_bars", 0) > 0 else "unmeasured"))
+            w = ("loop length" if v is not None and v.get("long_bars", 0) > 0
+                 else "fan spread" if v is not None and v.get("fan_bars", 0) > 0 else "unmeasured")
+            not_judged.append((r, w))
+            if w == "fan spread":
+                fan_r.add(r)
         else:
             any_judged = True
             if r in loops_r and v.get("bars") is None:
@@ -1122,6 +1165,7 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
                 not_judged.append((r, "loop length"))
             if v.get("fan_bars", 0) > 0:
                 not_judged.append((r, "fan spread"))
+                fan_r.add(r)
     why = {"ring": "worked into a ring, its stitches slide on it",
            "loops": "fans on chain loops with no chain between them, judged for stretch only",
            "unmeasured": "nothing to measure its course by",
@@ -1129,14 +1173,15 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
                            "— nominal chain lengths, no contact"),
            "loop length": ("chain loops longer than a half circle over their span: neither their length nor how close they "
                            "draw its stitches is judged — the plane cannot tell a designed arch from excess chain"),
-           "fan spread": ("slack chains between stitches worked into one place (a fan, shell or V): how far they spread is "
-                          "not judged — nothing below holds them apart and the plane has no contact")}
+           "fan spread": ("slack chains between stitches fanned in one place (a fan, shell or V, or stitches standing on one): "
+                          "how far they spread is not judged by the sim — nothing below holds them apart and the plane has "
+                          "no contact; read by the count rule")}
     if not_judged:
         groups: dict[str, list[int]] = {}
         for r, w in not_judged:
             groups.setdefault(w, []).append(r)
         lst = "Not judged: " + "; ".join(f"{', '.join(lab(r) for r in rs)} ({why[w]})" for w, rs in groups.items()) + "."
-        if not any_judged:
+        if not any_judged and not fan_r:
             verdict, reason, needed, need_round = "not judged", "", 0.0, -1
             message = f"{lst} No round of this piece can be judged blocked."
         else:
@@ -1144,11 +1189,49 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
     elif not any_judged:
         verdict, reason, needed, need_round = "not judged", "", 0.0, -1
         message = "Not judged: no round of this piece can be judged blocked."
+    # (2026-12-09; blockflat.ts) the "fan spread" rounds read by the count rule (flatness v0.4.4), labelled
+    count_rule = []
+    if fan_r:
+        from .flatness import analyse
+        fl = analyse(g.pattern, net.params, config, rule="v0.4.4")
+        by_r = {row["round"]: row for row in fl["rounds"]}
+        rank = {"not judged": -1, "blocks flat": 0, "firm pinning": 1, "will not block flat": 2}
+        said, worst_c = [], None
+        for r in sorted(fan_r):
+            fr = by_r.get(r)
+            cls = fr["class"] if fr is not None else "n/a"
+            e = float(fr["e"]) if fr is not None and math.isfinite(fr["e"]) else 0.0
+            x = max(0.0, e) if cls == "ruffle" else max(0.0, -e) if cls == "cup" else 0.0
+            v = ("will not block flat" if x > bc["t2"] else "firm pinning") if cls in ("ruffle", "cup") else "blocks flat"
+            c_ = {"round": r, "class": cls, "e": e, "verdict": v}
+            count_rule.append(c_)
+            word = {"ruffle": "ruffles", "cup": "cups", "flat": "flat"}.get(cls, "no reading")
+            said.append(f"{lab(r)}: stitches fanned in one place — read by the count rule: "
+                        f"{'+' if e >= 0 else '−'}{round(abs(e) * 100)} %, {word}")
+            if worst_c is None or rank[v] > rank[worst_c["verdict"]] or (v == worst_c["verdict"] and x > abs(worst_c["e"])):
+                worst_c = c_
+        note = f"Read by the count rule, not the sim: {'; '.join(said)}."
+        base = "blocks flat" if verdict == "not judged" else verdict
+        nj = message[message.index("Not judged:"):] if "Not judged:" in message else ""
+        if worst_c is not None and rank[worst_c["verdict"]] > rank[base]:
+            x = abs(worst_c["e"])
+            verdict = worst_c["verdict"]
+            reason = "cup" if worst_c["class"] == "cup" else "ruffle"
+            needed, need_round = max(needed, x), worst_c["round"]
+            what = "is too short" if worst_c["class"] == "cup" else "is too full"
+            then = (("it would cup" if worst_c["class"] == "cup" else "it would ruffle")
+                    if verdict == "will not block flat" else "it needs firm pinning")
+            message = f"{lab(worst_c['round'])} {what} by the count rule ({round(x * 100)} %): {then}. {note}" + (f" {nj}" if nj else "")
+        else:
+            if verdict == "not judged":
+                verdict, reason, needed, need_round = "blocks flat", "", 0.0, -1
+                message = f"Blocks flat. {nj}"
+            message += " " + note
     Y = shown["Y"]
     return {
         "verdict": verdict, "reason": reason, "message": message,
         "s": shown["s"] if best is not None else None, "shown_s": shown["s"],
-        "not_judged": not_judged,
+        "not_judged": not_judged, "count_rule": count_rule,
         "stretch": shown["stretch"][0], "stretch_round": shown["stretch"][1],
         "compression": shown["compression"][0], "compression_round": shown["compression"][1],
         "rounds": shown["rounds"], "positions": Y, "embedding": emb, "pins": pins, "pin_nodes": list(nodes),
