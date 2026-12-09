@@ -71,7 +71,13 @@ made) and `docs/roadmap.md` (planned phases).
 - **C-spiral (2026-12-08, dev branch, not live).** Unjoined rounds are now level rings with a start arrow (decision 63). Open: (a) rounds that hold far more stitches than fit (e.g. 9 dc in a ch-5 loop, Beeton rosette-8) are drawn as narrow fans on long stems with gaps between them; the fans are centred, but it reads as a pinwheel; needs a design for over-full rounds. (b) Beeton d'oyley transcriptions stay unjoined spirals as printed; the engraving (ill. 262) is too coarse to show joins. (c) The chart agent stopped on its weekly usage limit (resets 2026-12-11 18:00 UTC); the lead finished this task.
 
 - **C-rose-seam (2026-12-08):** `vintage-priscilla-1912-layered-rose-6`: rounds 8, 10 and 12 begin with a chain loop that crosses the seam, so the petal worked into it (rounds 9, 11, 13) is drawn crushed along the seam; the other five petals are fine. Not fixed.
-- **C-vine-leaf (2026-12-08):** `vintage-riego-vine-leaf-3` is worked in turned rounds on three unequal loops but drawn on a circle (long converging fans in round 2). Needs a leaf-shaped layout.
+- **C-vine-leaf (2026-12-08; notice in place 2026-12-09, leaf layout still open):** `vintage-riego-vine-leaf-3` is worked in turned rounds on three unequal loops but drawn on a circle (long converging fans in round 2). Needs a leaf-shaped layout.
+  - **What is in place:** the Chart view now shows a plain "can't be charted yet" notice instead of the drawing, with a "Show the drawing anyway" button. Export and print are off until the drawing is shown.
+  - **When it applies:** to any piece whose finished layout fails a geometric test (`core/chart/faithful.ts`). A round fails when at least half of its drawn stems, and at least 6, each cross 3 or more other stems of the same round. The layout itself and its output are unchanged.
+  - **The leaf's round 2:** 60 of 60 drawn stems fail this way (598 crossing pairs).
+  - **Correct charts:** the highest share among them is 0.09. That covers the corpus, the fixtures, all presets, and 1,100 generated designs.
+  - **The leaf layout itself is still open.**
+- **C-picot-gather (2026-12-09):** the fixture `earlier/picot_gather` is also flagged by the same test. Round 3's "dc in next ch-2 sp" stems run across the centre: 6 of 6 stems are tangled, 12 crossing pairs. The fixture now shows the notice. The layout bug is not fixed.
 - **C-petal-fans (decided 2026-12-08: option b, decision 66):** the seating change (decision 64) turns graduated petals such as `(sc, hdc, 3 dc, hdc, sc)` in a loop into combs. Option (b), seat only fans of one stitch type, keeps them as fans (13 charts change instead of 23). Branch has (a).
 
 ### Amigurumi

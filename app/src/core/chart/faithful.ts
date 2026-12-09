@@ -10,17 +10,18 @@
  * side by side: a stem may touch its neighbours (a fan shares its foot; a crossed pair crosses once)
  * and a few may cross where a round meets its seam, but a stem does not cut through several others.
  * A round fails when at least `MIN_TANGLED` of its stems, and at least `TANGLED_SHARE` of them, each
- * cross `MIN_CROSSINGS` or more other stems of the same round. Counted per leg (stem = leg → top);
- * spikes, whose legs reach down past the round below by design, are left out.
+ * cross `MIN_CROSSINGS` or more other stems of the same round. Only stems that are drawn count, one
+ * per leg (leg → top): a plain single crochet is drawn as its cross alone, and spikes, whose legs
+ * reach down past the round below by design, are left out.
  *
- * Measured 2026-12-09 over the corpus, fixtures, presets and generated designs (docs/chart_review_2026-12-09.md):
- * the vine leaf's round 2 has 61 of 61 stems tangled (618 crossing pairs); the highest share in a
- * correctly drawn chart is 0.33.
+ * Measured 2026-12-09 over the corpus, the fixtures, every preset and 200 generated designs per
+ * designer (docs/issues.md, C-vine-leaf): the vine leaf's round 2 has 60 of 60 drawn stems tangled
+ * (598 crossing pairs); the highest share in a correctly drawn chart is 0.09.
  */
 import type { ChartLayout, ChartNode, Pt } from './types';
 
 /** A stem counts as tangled when it crosses at least this many other stems of its round. */
-export const MIN_CROSSINGS = 2;
+export const MIN_CROSSINGS = 3;
 /** A round fails when at least this share of its stems are tangled… */
 export const TANGLED_SHARE = 0.5;
 /** …and at least this many. */
@@ -54,7 +55,9 @@ export function roundTangle(nodes: ChartNode[], round: number, first: number, la
   const segs: Seg[] = [];
   for (let id = Math.max(0, first); id <= last && id < nodes.length; id++) {
     const n = nodes[id];
-    if (!n || n.round !== round || n.kind !== 'stitch' || n.spike || !n.legs.length) continue;
+    if (!n || n.round !== round || n.kind !== 'stitch' || n.spike || n.symbol.spike || !n.legs.length) continue;
+    // (a plain sc is drawn as its cross at the top only: its leg is not drawn, symbols.ts)
+    if ((n.symbol.base === 'sc' || n.symbol.base === 'rsc') && n.symbol.legs === 1 && !n.fan) continue;
     const b = { x: n.x, y: n.y };
     for (const a of n.legs) {
       if (!Number.isFinite(a.x) || !Number.isFinite(a.y) || !Number.isFinite(b.x) || !Number.isFinite(b.y)) continue;
