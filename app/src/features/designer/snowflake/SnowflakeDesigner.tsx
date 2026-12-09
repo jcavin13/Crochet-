@@ -2,10 +2,10 @@
 // style sliders, seed + "surprise me", a gallery of variations ("more like this"), the snowflake
 // check (body flat · valley web · arm clearance · blocked shape), symmetry, the blocking template,
 // notation, and save / open in Editor, Chart, 3D, Counter.
-import { useDeferredValue, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
-  Badge, Button, Card, Icon, IconButton, Input, Page, PageHeader, SegmentedControl, ShapeBadge, Slider, SplitPane, Tabs, Toggle,
+  Badge, Button, Card, Dialog, Icon, IconButton, Input, Page, SegmentedControl, ShapeBadge, Slider, SplitPane, Toggle, toast,
 } from '@/ui';
 import { ChartView } from '@/features/chart/ChartView';
 import { SimView, type SimStatus } from '@/features/sim/SimView';
@@ -19,14 +19,19 @@ import {
 } from '@/core/generate/snowflake';
 import { RoundGlyph } from '../Thumbs';
 import { Stat, copyText, useSaveOpen } from '../DoilyDesigner';
+import { DesignerHeader, QuickButton } from '../Header';
 import { TemplateCard } from '../TemplateCard';
 import { YarnPanel } from '@/features/yarn/YarnPanel';
 import { useDesignYarn } from '../yarn';
-import type { SnowState } from '../state';
+import { initialSnow, type SnowState } from '../state';
+import { DesignError, guarded } from '../guard';
 import { SnowPreview } from './SnowPreview';
 import './snowflake.css';
 
 type View = 'preview' | 'gallery' | 'chart' | '3d' | 'template';
+const VIEW_OPTIONS: { id: View; label: string }[] = [
+  { id: 'preview', label: 'Preview' }, { id: 'gallery', label: 'Variations' }, { id: 'chart', label: 'Chart' }, { id: '3d', label: '3D' }, { id: 'template', label: 'Blocking template' },
+];
 const VIEWS: View[] = ['preview', 'gallery', 'chart', '3d', 'template'];
 const cm = (mm: number) => `${(mm / 10).toFixed(1)} cm`;
 const pct = (x: number) => (Math.round(Math.abs(x) * 100) === 0 ? '±0 %' : `${x >= 0 ? '+' : '−'}${Math.round(Math.abs(x) * 100)} %`);
@@ -77,6 +82,7 @@ export default function SnowflakeDesigner({ state, setState, kindSwitch }: { sta
   const [onTable, setOnTable] = useState(true);
   const [simStatus, setSimStatus] = useState<SimStatus | null>(null);
   const [galleryCount, setGalleryCount] = useState(12);
+  const [presetsOpen, setPresetsOpen] = useState(false);
 
   const patch = (p: Partial<SnowState>) => setState({ ...state, ...p });
   const setSpec = (s: Partial<SnowflakeSpec>) => patch({ spec: { ...state.spec, ...s, seed: undefined } });
@@ -84,7 +90,12 @@ export default function SnowflakeDesigner({ state, setState, kindSwitch }: { sta
 
   const deferred = useDeferredValue(state);
   const params = useMemo(() => paramsOf(deferred.paramsId), [deferred.paramsId]);
-  const res = useMemo(() => generateSnowflake(deferred.spec, params), [deferred.spec, params]);
+  // a design the generator cannot make shows a notice and the last design that worked, instead of
+  // crashing the page on every visit (the state is saved)
+  const lastGood = useRef<ReturnType<typeof generateSnowflake> | null>(null);
+  const made = useMemo(() => guarded(() => generateSnowflake(deferred.spec, params), () => lastGood.current ?? generateSnowflake(initialSnow.spec, params)), [deferred.spec, params]);
+  useEffect(() => { if (!made.error) lastGood.current = made.value; }, [made]);
+  const res = made.value;
   const thread = useDesignYarn(res.pattern, params);
   const stale = deferred !== state;
   const { actions } = useSaveOpen(res.text);
@@ -93,7 +104,12 @@ export default function SnowflakeDesigner({ state, setState, kindSwitch }: { sta
   const title = res.text.match(/^title: (.*)$/m)?.[1] ?? 'Snowflake';
 
   const surprise = (seed = Math.floor(Math.random() * 1_000_000)) => {
-    const s = randomSnowflake(seed, { ...constraints, params });
+    let s: SnowflakeSpec;
+    try { s = randomSnowflake(seed, { ...constraints, params }); } catch (e) {
+      console.error('[snowflake] surprise failed', e);
+      toast('That seed could not make a snowflake. Try again.', { tone: 'error' });
+      return;
+    }
     patch({ seed, spec: s });
   };
 
@@ -164,7 +180,7 @@ export default function SnowflakeDesigner({ state, setState, kindSwitch }: { sta
               <span className="dz-round__text">
                 <span className="dz-round__top">
                   <span className="dz-round__name">{isArms ? `Arms: ${TIP_LABEL[spec.arm.tip].toLowerCase()}` : r.kind === 'centre' ? `Centre: ${CENTRE_LABEL[spec.centre.style].toLowerCase()}` : BODY_LABEL[spec.body[bi].motif]}</span>
-                  {isArms ? <Badge tone="info">pointed — judged by blocking</Badge> : <ShapeBadge shape={r.class === 'flat' || r.class === 'cup' || r.class === 'ruffle' ? r.class : 'flat'} />}
+                  {isArms ? <Badge tone="info">pointed — judged by blocking</Badge> : r.class === 'flat' || r.class === 'cup' || r.class === 'ruffle' ? <ShapeBadge shape={r.class} /> : <Badge tone="outline">not checked</Badge>}
                 </span>
                 <span className="dz-round__sum">
                   {isArms ? armSentence(res.spec, { anchors: [], bridges: sh.bridges.map((b) => ({ from: 0, to: 0, chains: b.chains })) }) : describeParams(r.params)}
@@ -204,6 +220,13 @@ export default function SnowflakeDesigner({ state, setState, kindSwitch }: { sta
 
   const controls = (
     <div className="dz-controls">
+      {made.error && (
+        <DesignError
+          message={made.error}
+          onNewSeed={() => surprise()}
+          onStartOver={() => setState(initialSnow)}
+        />
+      )}
       <Card className="dz-card">
         <div className="dz-sym">
           <div>
@@ -300,7 +323,7 @@ export default function SnowflakeDesigner({ state, setState, kindSwitch }: { sta
       </Card>
 
       <div className="dz-jump">
-        <span className="dz-summary">{checkOk ? <Badge tone="ok">crisp star</Badge> : <Badge tone="warning">check</Badge>}<span>{cm(sh.acrossMm)} across</span></span>
+        <span className="dz-summary">{checkOk ? <Badge tone="ok" title="Predicted from the pattern, not measured">should block crisply</Badge> : <Badge tone="warning">needs a look</Badge>}<span title="Estimated, not measured">≈ {cm(sh.acrossMm)} across</span></span>
         <Button variant="primary" onClick={() => { setPane('result'); window.scrollTo({ top: 0 }); }}>Snowflake <Icon name="chevron-right" size={18} /></Button>
       </div>
     </div>
@@ -310,7 +333,7 @@ export default function SnowflakeDesigner({ state, setState, kindSwitch }: { sta
     <Card className="dz-card sf-check" data-ok={checkOk}>
       <div className="dz-card__head">
         <span className="dz-label">Snowflake check</span>
-        {checkOk ? <Badge tone="ok" dot>blocks to a crisp star</Badge> : <Badge tone="warning" dot>needs a look</Badge>}
+        {checkOk ? <Badge tone="ok" dot>should block to a crisp star</Badge> : <Badge tone="warning" dot>needs a look</Badge>}
         {simItem && !simItem.ok && <Badge tone="warning" dot>3D view disagrees</Badge>}
         {stale && <Badge>updating…</Badge>}
       </div>
@@ -323,14 +346,9 @@ export default function SnowflakeDesigner({ state, setState, kindSwitch }: { sta
       </ul>
       <p className="small muted">
         The circle rule for flatness only fits the centre and body. The arm round is pointed: it is judged by the predicted pinned-out shape
-        (chains at rest length, picots pinned to points, branches at about 50°). Approximate — the 3D tab pins the simulated piece to these marks as a second opinion.
+        (chains at rest length, picots pinned to points, branches at about 50°). An estimate: the 3D view pins the simulated piece to these marks as a second opinion.
       </p>
     </Card>
-  );
-
-  const resultTabs = (
-    <Tabs<View> label="Snowflake views" className="sf-tabs" value={view} onChange={setView}
-      tabs={[{ id: 'preview', label: 'Preview' }, { id: 'gallery', label: 'Variations' }, { id: 'chart', label: 'Chart' }, { id: '3d', label: '3D' }, { id: 'template', label: 'Template' }]} />
   );
 
   const results = (
@@ -338,10 +356,15 @@ export default function SnowflakeDesigner({ state, setState, kindSwitch }: { sta
       <div className="dz-stats" aria-label="Snowflake statistics">
         <Stat k="Rounds" v={String(res.stats.rounds)} />
         <Stat k="Stitches" v={res.stats.stitches.toLocaleString()} />
-        <Stat k="Across" v={cm(res.stats.diameterMm)} hint={`point to point, blocked · ${params.label}`} />
+        <Stat k="Across (est.)" v={cm(res.stats.diameterMm)} hint={`point to point, blocked; estimated, not measured · ${params.label}`} />
         <Stat k="Thread" v={thread.value} hint={thread.hint} />
       </div>
-      {resultTabs}
+      <label className="dz-view-pick">
+        <span className="dz-label">Show</span>
+        <select className="ui-select" value={view} onChange={(e) => setView(e.target.value as View)} aria-label="Show">
+          {VIEW_OPTIONS.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+        </select>
+      </label>
       {view === 'preview' && (
         <Card flush className="sf-stage">
           <SnowPreview shape={sh} size="100%" pins outline label={`Predicted blocked shape of the ${title}`} />
@@ -376,8 +399,8 @@ export default function SnowflakeDesigner({ state, setState, kindSwitch }: { sta
       )}
       {view === 'chart' && (
         <Card flush className="dz-chart">
-          {res.pattern ? <ChartView pattern={res.pattern} params={params} showFlatness={false} /> : <p className="dz-pad">The generated text did not compile.</p>}
-          <p className="small muted dz-pad">Symbol chart — on a narrow screen one arm is shown enlarged; work it ×{res.spec.points}. Switch to Whole to see the full snowflake.</p>
+          {res.pattern ? <ChartView pattern={res.pattern} params={params} showFlatness={false} /> : <p className="dz-pad">This design could not be written out as a pattern.</p>}
+          <p className="small muted dz-pad">Symbol chart: on a narrow screen one arm is shown enlarged; work it ×{res.spec.points}. Switch to Whole to see the full snowflake.</p>
         </Card>
       )}
       {view === '3d' && res.pattern && (
@@ -419,7 +442,7 @@ export default function SnowflakeDesigner({ state, setState, kindSwitch }: { sta
               <tr key={r.number}>
                 <td>{r.number}</td>
                 <td><span className="dz-motif">{r.name}</span><span className="dz-motif__sum">{r.kind === 'arms' || r.kind === 'frame' ? `tips at ${cm(r.radiusMm)}` : `${cm(2 * r.radiusMm)} across`}</span></td>
-                <td>{r.class === 'pointed' ? <Badge tone="info">pointed round — judged by blocking</Badge> : <><ShapeBadge shape={r.class === 'n/a' ? 'flat' : r.class} /> <span className="small muted">{pct(r.e)}</span></>}</td>
+                <td>{r.class === 'pointed' ? <Badge tone="info">pointed round — judged by blocking</Badge> : r.class === 'n/a' ? <Badge tone="outline">not checked</Badge> : <><ShapeBadge shape={r.class} /> <span className="small muted">{pct(r.e)}</span></>}</td>
                 <td className="dz-num-col">{r.stitches}</td>
               </tr>
             ))}
@@ -429,25 +452,42 @@ export default function SnowflakeDesigner({ state, setState, kindSwitch }: { sta
       </Card>
       <Card className="dz-card">
         <div className="dz-card__head">
-          <span className="dz-label">Notation</span>
-          <span className="small muted">{res.diagnostics.length ? `${res.diagnostics.length} problems` : 'checked: 0 errors, 0 warnings'}</span>
+          <span className="dz-label">Written pattern</span>
+          <span className="small muted">{res.diagnostics.length ? `${res.diagnostics.length} problems` : 'checked: no problems'}</span>
           <span className="spacer" />
           <Button size="sm" icon="copy" onClick={() => copyText(res.text)}>Copy</Button>
         </div>
-        <pre className="dz-code" tabIndex={0} aria-label="Generated notation">{res.text}</pre>
+        <pre className="dz-code" tabIndex={0} aria-label="The written pattern">{res.text}</pre>
       </Card>
     </div>
   );
 
   return (
     <Page wide className="dz-page sf-page">
-      <PageHeader
-        kicker="Generative designer"
+      <DesignerHeader
         title="Snowflake designer"
-        description="Small pointed lace motifs in thread: a flat centre and body, then arms with picot, trefoil or bobble tips and side branches. Checked by how they block, with a printable pin-out template."
         actions={actions}
+        kind={kindSwitch}
+        tools={<>
+          <QuickButton icon="grid" onClick={() => setPresetsOpen(true)}>Presets</QuickButton>
+          <QuickButton icon="sparkle" title="A new snowflake from a random seed, in the style set under Surprise me" onClick={() => { surprise(); setPane('design'); }}>Surprise me</QuickButton>
+        </>}
+        how={<>
+          <p>Small pointed lace motifs in crochet thread: a flat centre and body, then arms with picot, trefoil or bobble tips and side branches.</p>
+          <p>The centre and body are sized so that they should lie flat. The arms are pointed, so they are judged instead by the shape they should take when pinned out to block, with a template to print and pin to. Sizes are estimated from typical stitch sizes, not measured.</p>
+        </>}
       />
-      {kindSwitch}
+      <Dialog open={presetsOpen} onClose={() => setPresetsOpen(false)} title="Snowflake presets" sheet>
+        <div className="dz-presets">
+          {[...SNOWFLAKE_PRESETS, ...SNOWFLAKE_BRANCH_PRESETS].map((p) => (
+            <button key={p.id} type="button" className="dz-preset" onClick={() => { patch({ spec: p.spec }); setPresetsOpen(false); setPane('design'); }}>
+              <span className="dz-preset__name">{p.label}</span>
+              <span className="dz-preset__meta">{p.spec.points} points</span>
+              <span className="dz-preset__blurb">{p.blurb}</span>
+            </button>
+          ))}
+        </div>
+      </Dialog>
       <SplitPane
         label="Snowflake designer" className="dz-split" columns="minmax(340px, 440px) minmax(0, 1fr)" active={pane} onActiveChange={setPane}
         panes={[

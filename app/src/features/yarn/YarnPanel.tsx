@@ -19,6 +19,8 @@ import { useSettings, type YarnCalibration } from '@/store';
 import { CalibrateDialog } from './CalibrateDialog';
 import { NumField } from './fields';
 import { useYarnFor } from './useYarn';
+import { yarnStatusWords } from './words';
+export { yarnStatusWords };
 import './yarn.css';
 
 export interface YarnPanelProps {
@@ -74,7 +76,7 @@ export function YarnPanel(props: YarnPanelProps) {
       ≈ <b>{formatLength(est.net.meters, units)}</b> · {formatMass(est.net.grams!, units)} · <b>{buy.balls} ball{buy.balls === 1 ? '' : 's'}</b>
     </span>
   );
-  const status = <Badge tone={yarn.status === 'calibrated' ? 'ok' : 'outline'} title={yarn.status === 'calibrated' ? 'Calibrated with your swatch' : 'Nominal model: not checked against your yarn'}>{yarn.status}</Badge>;
+  const status = <Badge tone={yarn.status === 'calibrated' ? 'ok' : 'outline'} title={yarn.status === 'calibrated' ? 'Checked against a swatch of your yarn' : 'From typical stitch sizes, not checked against your yarn'}>{yarnStatusWords(yarn.status)}</Badge>;
   const ballWord = `${formatMass(yarn.ballGrams, units)} ball${yarn.defaulted.ballGrams ? ' (typical)' : ''}`;
   const firstBreak = est.ballBreaks?.[0];
 
@@ -100,7 +102,7 @@ export function YarnPanel(props: YarnPanelProps) {
       <div className="yn-row">
         {status}
         <span className="small muted yn-row__grow">
-          {yarn.status === 'calibrated' ? `Calibrated (×${yarn.kWidth === yarn.kHeight ? yarn.kWidth.toFixed(2) : `${yarn.kWidth.toFixed(2)} loops, ×${yarn.kHeight.toFixed(2)} height`}), ±${Math.round((yarn.band.high - 1) * 100)} %` : 'Not yet calibrated: ±20 %'}
+          {yarn.status === 'calibrated' ? `Calibrated (×${yarn.kWidth === yarn.kHeight ? yarn.kWidth.toFixed(2) : `${yarn.kWidth.toFixed(2)} loops, ×${yarn.kHeight.toFixed(2)} height`}), ±${Math.round((yarn.band.high - 1) * 100)} %` : 'Estimated, not measured: may be about 20 % out either way'}
         </span>
         <Button size="sm" icon="hook" onClick={() => setCalOpen(true)}>{yarn.status === 'calibrated' ? 'Recalibrate' : 'Calibrate with a swatch'}</Button>
       </div>

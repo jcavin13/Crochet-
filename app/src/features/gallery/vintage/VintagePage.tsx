@@ -4,7 +4,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Badge, Card, EmptyState, Icon, Page, PageHeader, Section, buttonClass } from '@/ui';
-import { vintage, sourceText, hasSource, builtinById, type BuiltinRecord } from '@/app/builtins';
+import { vintage, vintageSpan, sourceText, hasSource, builtinById, type BuiltinRecord } from '@/app/builtins';
 import { patternHref } from '@/app/hooks';
 import { compilePattern } from '@/app/coreApi';
 import { readHeaders } from '@/store/text';
@@ -33,7 +33,7 @@ export default function VintagePage() {
   return slug ? <Detail slug={slug} /> : <Collection />;
 }
 
-const PROVENANCE = 'Public domain (published 1847–1915). Transcribed into the notation from scans of the books, supplied by the owner of this project; the scans are not included. Each pattern keeps the verbatim text it was read from, and says where the transcription had to choose a reading.';
+const PROVENANCE = `Out of copyright (published ${vintageSpan}). Written out from the printed books, each pattern keeps the original wording it was read from, and says where the original was unclear and a reading had to be chosen.`;
 
 function Collection() {
   const cat = useCatalogue();
@@ -44,11 +44,11 @@ function Collection() {
   return (
     <Page wide className="vin-page">
       <PageHeader
-        kicker="Public domain · 1847–1915"
-        title="Vintage collection"
-        description={`${items.length} doilies, rosettes and stars from Victorian and Edwardian books, each one checked, charted and ready to work — and mined for the techniques the designer learned from them.`}
+        kicker={`Out of copyright · ${vintageSpan}`}
+        title="Vintage patterns"
+        description={`${items.length} doilies, rosettes and stars from Victorian and Edwardian books, each one checked, charted and ready to work. Their techniques taught the doily designer new rounds.`}
         actions={<>
-          <Link className={buttonClass()} to="/techniques"><Icon name="grid" size={18} />Techniques</Link>
+          <Link className={buttonClass()} to="/techniques"><Icon name="hook" size={18} />Techniques</Link>
           <Link className={buttonClass('primary')} to="/designer?kind=doily&vintage=1"><Icon name="sparkle" size={18} />Vintage surprise</Link>
         </>}
       />
@@ -110,14 +110,14 @@ function Detail({ slug }: { slug: string }) {
   const rec = builtinById[`corpus:${slug}`];
   const pattern = useMemo(() => (rec ? compilePattern(rec.text).pattern : undefined), [rec]);
   if (!it || !rec) {
-    return <Page><EmptyState title="No such vintage pattern" actions={<Link className={buttonClass('primary')} to="/vintage">Back to the collection</Link>}>The link does not match a pattern in data/corpus.</EmptyState></Page>;
+    return <Page><EmptyState title="No such vintage pattern" actions={<Link className={buttonClass('primary')} to="/vintage">Back to the collection</Link>}>That link does not match any pattern in the vintage collection.</EmptyState></Page>;
   }
   const h = readHeaders(rec.text);
   const c = it.cat;
   const techName = (id: string) => cat?.techniques.find((t) => t.id === id)?.name ?? id;
   return (
     <Page wide className="vin-page vin-detail">
-      <Link to="/vintage" className="vin-back"><Icon name="chevron-left" size={16} />Vintage collection</Link>
+      <Link to="/vintage" className="vin-back"><Icon name="chevron-left" size={16} />Vintage patterns</Link>
       <PageHeader
         kicker={[it.book, it.year].filter(Boolean).join(' · ')}
         title={it.short}
@@ -137,18 +137,18 @@ function Detail({ slug }: { slug: string }) {
             {src === undefined ? <p className="muted">Loading…</p> : src === null ? <p className="muted">No source text is bundled for this pattern.</p> : (
               <pre className="vin-source" tabIndex={0} aria-label="Original text, verbatim">{src}</pre>
             )}
-            {hasSource(slug) && <p className="small muted">Verbatim from the book (OCR corrected against the page image); bibliographic header first.</p>}
+            {hasSource(slug) && <p className="small muted">Word for word from the book, checked against the page; the book's details first.</p>}
           </Section>
         </div>
         <aside className="vin-detail__side">
           <Card className="stack">
             <div className="dz-label">Provenance</div>
             <p className="small">{h.source}</p>
-            <p className="small"><Badge tone="outline">{h.license ?? 'Public domain'}</Badge> {it.confidence && <Badge>confidence: {it.confidence}</Badge>}</p>
+            <p className="small"><Badge tone="outline">{h.license ?? 'Public domain'}</Badge> {it.confidence && <Badge>reading: {it.confidence}</Badge>}</p>
             <p className="small muted">{PROVENANCE}</p>
             {c?.choices.length ? (
               <>
-                <div className="dz-label">Where the transcription chooses</div>
+                <div className="dz-label">Where the original was unclear</div>
                 <ul className="vin-choices">{c.choices.map((s, i) => <li key={i}>{s}</li>)}</ul>
               </>
             ) : null}
@@ -167,7 +167,7 @@ function Detail({ slug }: { slug: string }) {
           {c?.recon && (
             <Card className="stack">
               <div className="dz-label">After this piece, in the designer</div>
-              <p className="small">A reconstruction from the designer's layers: <strong>{c.recon.exact}</strong> of {c.recon.total} rounds exactly as written, <strong>{c.recon.technique}</strong> with the same technique{c.recon.added ? `; ${c.recon.added} round${c.recon.added > 1 ? 's' : ''} added by the designer` : ''}.</p>
+              <p className="small">Rebuilt from the designer's rounds: <strong>{c.recon.exact}</strong> of {c.recon.total} rounds exactly as written, <strong>{c.recon.technique}</strong> with the same technique{c.recon.added ? `; ${c.recon.added} round${c.recon.added > 1 ? 's' : ''} added by the designer` : ''}.</p>
               {c.recon.notes.length > 0 && <ul className="vin-choices">{c.recon.notes.slice(0, 5).map((s, i) => <li key={i}>{s}</li>)}</ul>}
               <div className="row">
                 <Link className={buttonClass('primary', 'sm')} to={`/designer?kind=doily&after=${slug}`}>Open the reconstruction</Link>
@@ -175,7 +175,7 @@ function Detail({ slug }: { slug: string }) {
               </div>
             </Card>
           )}
-          <Link className={buttonClass('ghost')} to={patternHref('editor', rec.id)}><Icon name="edit" size={18} />Open the notation in the Editor</Link>
+          <Link className={buttonClass('ghost')} to={patternHref('editor', rec.id)}><Icon name="edit" size={18} />Open the written pattern in the Editor</Link>
         </aside>
       </div>
     </Page>

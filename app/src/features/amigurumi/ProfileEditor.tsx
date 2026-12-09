@@ -3,7 +3,7 @@
 // silhouette, a 1 cm grid, dimensions, and the realised profile with one tick per round.
 import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import type { Profile, ProfilePoint, RevolveResult, RoundKind } from '@/core/amigurumi';
-import { sampleProfile } from '@/core/amigurumi';
+import { AXIS_MM, sampleProfile } from '@/core/amigurumi';
 
 export const KIND_COLOR: Record<RoundKind, string> = {
   start: 'var(--ink-2)', inc: 'var(--accent)', dec: 'var(--indigo)', even: 'var(--ink-3)',
@@ -38,7 +38,7 @@ export function ProfileEditor({ points, smooth, ends, bands, onChange, result, s
     const pad = Math.max(8, 0.12 * Math.max(rMax * 2, zMax - zMin));
     return { x0: -rMax - pad, x1: rMax + pad * 1.6, z0: zMin - pad, z1: zMax + pad };
   };
-  const liveFrame = frameFrom([...points, ...(result?.realised ?? [])]);
+  const liveFrame = frameFrom([...points, ...(result?.realised ?? []), ...(result?.parts ?? []).flatMap((p) => [...p.target, ...p.realised])]);
   const frozen = useRef(liveFrame);
   if (!drag.current) frozen.current = liveFrame;
   const f = frozen.current;
@@ -57,8 +57,10 @@ export function ProfileEditor({ points, smooth, ends, bands, onChange, result, s
   };
   const snapPt = (p: { r: number; z: number }) => {
     let { r, z } = p;
-    if (snap) { r = Math.round(r / 2.5) * 2.5; z = Math.round(z / 2.5) * 2.5; }
-    if (r < 2) r = 0; // snap to the axis
+    // with Snap on, the 2.5 mm grid (and anything within 2 mm of the axis goes onto it); with Snap
+    // off, only a point within AXIS_MM of the axis is put on it, the one threshold the designer uses
+    if (snap) { r = Math.round(r / 2.5) * 2.5; z = Math.round(z / 2.5) * 2.5; if (r < 2) r = 0; }
+    else if (r <= AXIS_MM) r = 0;
     return { r: Math.max(0, +r.toFixed(1)), z: +z.toFixed(1) };
   };
   const move = (i: number, p: { r: number; z: number }) => {
@@ -177,6 +179,31 @@ export function ProfileEditor({ points, smooth, ends, bands, onChange, result, s
           ))}
         </g>
       )}
+
+      {/* parts worked into a ridge's free loops (a skirt): drawn line dashed, what the counts make wide */}
+      {result?.parts.map((p) => (
+        <g key={`part${p.ridge}`} className="ami-part-draw">
+          <path d={pathOf(p.target, true)} className="ami-mirror" strokeWidth={unit * 0.4} strokeDasharray={`${unit * 1.2} ${unit * 0.8}`} />
+          <path d={pathOf(p.realised)} className="ami-realised ami-realised--part" strokeWidth={unit * 2.2} />
+          <path d={pathOf(p.target)} className="ami-target" strokeWidth={unit * 0.35} strokeDasharray={`${unit * 1.2} ${unit * 0.8}`} />
+          <text x={p.realised[p.realised.length - 1].r + unit * 2} y={-p.realised[p.realised.length - 1].z} fontSize={fs} className="ami-spot__label" dominantBaseline="middle">{p.name}</text>
+        </g>
+      ))}
+      {/* rounds worked in one loop: a bar across the outline where the fold / free loops are */}
+      {result && result.realised.length > 1 && result.rounds.filter((r) => r.loopUse).map((r) => {
+        const a = result.realised[r.n - 1], b = result.realised[r.n] ?? a;
+        const dr = b.r - a.r, dz = b.z - a.z, L = Math.hypot(dr, dz) || 1;
+        const nx = -dz / L, nz = dr / L, len = unit * 3;
+        const use = r.loopUse === 'corner' ? 'fold' : r.loopUse!;
+        return (
+          <g key={`spot${r.n}`} className={`ami-spot ami-spot--${use}`}>
+            {use === 'texture'
+              ? <path d={pathOf([a, b])} strokeWidth={unit * 1.6} />
+              : <line x1={a.r - nx * len} y1={-(a.z - nz * len)} x2={a.r + nx * len} y2={-(a.z + nz * len)} strokeWidth={unit * (use === 'ridge' ? 1.1 : 0.8)} />}
+            <title>{`Rnd ${r.n}: ${r.loop === 'flo' ? 'front' : 'back'} loops only (${use === 'fold' ? 'edge fold' : use === 'ridge' ? `loops left for ${r.ridgeFor ?? 'a later part'}` : 'texture'})`}</title>
+          </g>
+        );
+      })}
 
       {/* target curve: wide invisible stroke to tap-to-add */}
       <path d={pathOf(target)} className="ami-target-hit" strokeWidth={unit * 5} onPointerDown={(e) => { e.stopPropagation(); addAt(e); }} />

@@ -843,7 +843,7 @@ function RegionsCard({ sim, on, onShow, whole }: { sim?: { regions?: RegionRepor
       {on && !r && (
         <div className="bk-regions__cta">
           <p className="small muted bk-p">{sim?.phase === 'ready' || sim?.phase === 'error' ? 'No per-region verdict for the state shown: the regions are judged on the relaxed piece (“Free” in the 3D view below); a piece without sides and corners has none.' : 'Solving the 3D view…'}</p>
-          {sim?.phase === 'ready' && <Button size="sm" icon="cube" onClick={onShow}>Judge it relaxed</Button>}
+          {sim?.phase === 'ready' && <Button size="sm" icon="cube" onClick={onShow}>Show it relaxed</Button>}
         </div>
       )}
       {r && (

@@ -1,0 +1,11 @@
+title: Group treble on a ring of trebles (legs between stitches)
+terms: US
+yarn: thread-10
+hook: 1.5mm
+params: thread-10_1.5mm
+source: written for the notation (notation.md 3.6, legs between stitches), 2026
+license: CC0-1.0
+notes: Rnd 2 is a "group treble" as printed in the trade magazines of the 1910s: "1 d t between each d t of preceding row, making 7 d t in all ... draw a loop through the 7 d t". Each leg of one double-treble cluster goes into a gap between two trebles of Rnd 1 (`between same st and next st`, then `between next 2 sts`, 3.13); the last gap is between the last treble and the first. Rnd 3 works round the single cluster with chain loops.
+notation: 2
+Rnd 1: mr, ch 4 (counts as tr), 6 tr in ring, join. (7)
+Rnd 2: ch 4 (does not count as st), dtr7tog (between same st and next st, between next 2 sts, between next 2 sts, between next 2 sts, between next 2 sts, between next 2 sts, between next 2 sts), ch 7 (loop), join. (1, 1 ch-7 sp)

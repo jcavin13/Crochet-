@@ -1,0 +1,203 @@
+# Gauge measurement sheet
+
+What to crochet and measure so the tools stop running on nominal numbers. Do as many as you
+like, in this order: each one is useful on its own. The full method, with uncertainty and the
+photo route, is in `lab/swatch/PROTOCOL.md`; this sheet is the short version.
+
+**You need:** a steel ruler with millimetres, a kitchen scale that reads 0.1 g (1 g will do for
+the larger pieces), a few stitch markers or scraps of contrasting yarn, stuffing.
+
+**General rules**
+
+- Use the yarn, hook and tension you use for real projects. Do not crochet "carefully".
+- Let each piece rest flat for an hour before measuring. Do not stretch or block it unless the
+  task says so.
+- Measure in the middle of the fabric, never including an edge stitch, the first row or the
+  last row.
+- Measure across many stitches and report the total. "20 stitches = 96 mm" is far better than
+  "about 5 mm each".
+- Write down once, for each yarn: brand and line, weight class, fibre, metres per 100 g from
+  the label, and the hook size in mm.
+
+**How to report:** type the numbers into the chat in any form, task by task. A photo of the
+piece next to the ruler is welcome but not needed.
+
+---
+
+## 1. Flat swatches (about 1 hour) — the core numbers
+
+Everything in the app scales from the width and height of one stitch.
+
+Make two swatches in your usual worsted yarn, worked back and forth in rows (US terms):
+
+| swatch | chain | rows | measure |
+|---|---|---|---|
+| single crochet | 25 (24 sc) | 24 | width of 20 stitches; height of 20 rows |
+| double crochet | 27 (24 dc + turning ch) | 12 | width of 20 stitches; height of 8 rows |
+
+Report for each: `20 sts = __ mm`, `__ rows = __ mm`.
+
+Then weigh each whole swatch: `__ g`, and tell me its exact stitch count (24 × rows, plus the
+foundation chain). That calibrates the yarn estimates.
+
+## 2. Amigurumi tube (about 1 hour) — stuffed, in-the-round gauge
+
+Amigurumi is worked tighter, in a spiral, and stretched by stuffing, so it needs its own numbers.
+Use the yarn and the (smaller) hook you use for amigurumi.
+
+1. Magic ring, 6 sc. Increase 6 per round until 36 stitches (6 rounds).
+2. Work 20 rounds even (36 sc each), in a spiral, no joins.
+3. Before stuffing, flatten the tube and measure: `width flat = __ mm` (half the circumference)
+   and `10 rounds = __ mm`.
+4. Stuff it as firmly as you stuff a real piece. Measure with a tape or a strip of paper round
+   the middle: `circumference = __ mm`, and `10 rounds = __ mm` along the side.
+
+Keep the tube for task 3.
+
+## 3. Back-loop rounds (15 minutes more) — height of a one-loop round
+
+Continue the tube from task 2:
+
+1. Work 10 rounds in back loops only.
+2. Work 2 more rounds through both loops (so the last back-loop round is not an edge).
+3. Stuffed as before, measure: `10 back-loop rounds = __ mm`. Compare with the 10 ordinary
+   rounds from task 2.
+4. Optional: one more tube section with 10 rounds in front loops only.
+
+## 4. Flat-circle test (about 1 hour) — checks the flatness judge directly
+
+A disc lies flat only when each round adds the right number of stitches. Which number is right
+depends on your stitch's height-to-width ratio, so this measures that ratio with no ruler.
+
+Single crochet: make three discs, 8 rounds each, starting with 5, 6 and 7 stitches in a magic
+ring and adding the same number every round (so the "6" disc goes 6, 12, 18, …).
+Double crochet: three discs, 5 rounds each, with 11, 12 and 13.
+
+Lay each on a table without pressing. Report for each disc one of: **cups** (edge lifts,
+bowl-shaped), **flat**, **ruffles** (edge waves). If two neighbours both look nearly flat, say
+which is closer.
+
+## 5. Chain length (10 minutes)
+
+Chain 100 loosely as you normally would. Lay it straight but relaxed. Measure the middle 80
+chains: `80 ch = __ mm`.
+
+## 6. Thread, if you make doilies (about 1 hour)
+
+Repeat task 1 (double crochet swatch only), task 4 (double crochet discs only) and task 5 in
+size 10 cotton thread with your usual steel hook. If you block doilies, measure the swatch
+twice: at rest, then pinned out damp and dried, and report both.
+
+## 7. Roll (bullion) stitch (20 minutes) — only if you use it
+
+The edging designer assumes a 10-wrap roll stitch is as wide as 2 single crochet; nobody has
+measured it.
+
+Chain 16. Row 1: 15 sc. Row 2: 15 roll stitches with 10 wraps each. Row 3: 15 sc.
+Report: `10 roll stitches = __ mm wide`, `row 2 height = __ mm`, and the width of 10 sc in
+row 1 for comparison.
+
+## 8. Crowded ring (about 45 minutes) — how many stitches a ring will take
+
+The flatness rule lets a chain ring open to 2.6 times its length before it calls the round
+crowded. That number was fitted to old patterns and has never been tested on yarn. This is the
+most useful task on the sheet for doilies.
+
+Make eight small pieces. Each starts `ch 6, sl st to join`, then one round into the ring:
+
+- single crochet: `12`, `18`, `24`, `32` and `40 sc in ring`, joined;
+- treble: `ch 4 (counts as tr)` then `11`, `23` and `35 tr in ring`, joined (12, 24, 36 in all).
+
+Stop when a ring will not take any more and say how many went in. For each piece report:
+
+- at rest on the table: **flat**, **cups** or **ruffles**;
+- pinned out damp and dried, then unpinned: **stays flat** or **ruffles again**;
+- hole diameter and outside diameter in mm, at rest.
+
+Do the set in yarn, and in thread too if you make doilies.
+
+## 9. Wrong-on-purpose discs (about 1 hour) — how far off is still flat
+
+Task 4 finds the right increase. This finds how wrong an increase can be before the piece
+stops lying flat, and whether blocking rescues it. The rule currently tolerates 10 % at rest.
+
+Add to the task 4 discs, same 8 rounds (sc) or 5 rounds (dc):
+
+- single crochet starting with **4**, **8** and **9** stitches, adding that many every round;
+- double crochet starting with **9**, **15** and **18**.
+
+For every disc, including the task 4 ones, report:
+
+- at rest: cups / flat / ruffles;
+- if it ruffles: how many waves round the edge, and the height of the tallest in mm;
+- if it cups: the depth of the bowl in mm;
+- the outside diameter laid as flat as it will go;
+- pinned out damp and dried, then unpinned: stays flat, or goes back.
+
+## 10. Stretch and droop (about 30 minutes) — the only measured stiffness
+
+The 3D view and the blocked view use stiffness numbers that are guesses. Use the task 1
+swatches (sc and dc are enough); nothing new to crochet. Weigh each swatch and note its width
+and height first.
+
+**Droop.** Lay the swatch on a table with a book on it and let exactly 60 mm hang over the
+edge. Measure how far the free edge drops below the table top: `60 mm overhang drops __ mm`.
+If it hangs straight down, use 30 mm and say so. Do it twice: rows parallel to the table
+edge, then rows at right angles to it.
+
+**Stretch.** Mark two points 10 stitches apart along a row in the middle. Clip the swatch up
+by one side edge and hang a weight from the opposite edge (bags of rice or tins: about 100 g,
+300 g, 500 g; say what they weighed). Report the distance between the marks with no weight
+and under each weight. Repeat with marks 10 rows apart and the swatch hung by its top edge.
+
+## 11. Chain-loop rounds (about 45 minutes) — tight bars and overlong loops
+
+The count rule cannot judge rounds made of chain loops, and the simulation's answer for them
+is new and untested. Three small rounds settle which is right.
+
+All three start the same: `ch 4, join`. Rnd 1: `ch 3 (counts as dc), 11 dc in ring, join`
+(12). Rnd 2: `ch 3, dc in same st, 2 dc in each st, join` (24). Then:
+
+| piece | Rnd 3 | Rnd 4 |
+|---|---|---|
+| a, tight | `*sc, ch 2, sk 3; rep from * around` (6 loops) | `2 sc in each loop` |
+| b, middling | `*sc, ch 5, sk 3; rep from * around` (6 loops) | `6 sc in each loop` |
+| c, overlong | `*sc, ch 10, sk 2; rep from * around` (8 loops) | `15 sc in each loop` |
+
+For each, after Rnd 3 and again after Rnd 4, report: cups / flat / ruffles at rest, and
+whether pinning out damp makes it stay flat. For (c), say whether the loops overlap or fold
+over each other when pinned.
+
+## 12. Stuffed ball and cone (about 1 hour) — what stuffing does to the shape
+
+The amigurumi designer assumes each round is a rigid band and that stuffing does not change
+the outline. Neither has been checked.
+
+1. Make the plain ball from the amigurumi designer at its default size, following the
+   pattern as printed. Before closing, measure it empty and pressed flat (width and height),
+   then stuffed lightly, then stuffed firmly: height and widest width each time. A side-on
+   photo against a ruler is ideal.
+2. Cone: `6 sc in ring`, then add 4 stitches every round for 10 rounds (10, 14, … 46). Stuff
+   firmly. Report the base diameter, the height from tip to base, and the length up the side.
+
+---
+
+## What each task fixes
+
+Tasks 8 to 12 were proposed by the second independent audit (2026-12-08, section 6.2). No
+further flatness or blocking constant is tuned until some of these are in.
+
+| task | fixes |
+|---|---|
+| 1 | all sizes, the 3D view, yarn estimates (issues I1, Y1) |
+| 2 | amigurumi size and shape (A1) |
+| 3 | height of front/back-loop rounds in the amigurumi designer (A1 loops) |
+| 4 | the "lies flat / cups / ruffles" verdicts everywhere |
+| 5 | chain spaces and foundation chains |
+| 6 | doily, mandala, snowflake and edging sizes in thread; the blocked view |
+| 7 | roll fans in the edging designer (P13) |
+| 8 | the ring-opening limit in the flatness rule (centres of doilies and mandalas) |
+| 9 | the flat / firm pinning / will not block thresholds |
+| 10 | stiffness in the 3D view and blocked view; whether bending matters |
+| 11 | open-lace verdicts, where the count rule and the simulation disagree |
+| 12 | amigurumi outline and stuffed size |

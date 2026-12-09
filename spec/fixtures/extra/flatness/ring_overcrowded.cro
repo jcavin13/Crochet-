@@ -1,0 +1,7 @@
+# Rule v0.4.4 case (audit 2026-12-08 §4.1 a): 40 sc in a ch-6 ring, far more than the most crowded
+# flat printed ring carries (about 2.6 ring lengths of packed stitches). Up to v0.4.3 the ring opened
+# without limit and no count could ruffle; v0.4.4 caps the opening (RING_OPEN_MAX). Synthetic.
+title: over-crowded chain ring
+params: worsted-4_5.0mm
+
+Rnd 1: ch 6, join to form ring, ch 1, 40 sc in ring, join. (40)

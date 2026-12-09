@@ -187,7 +187,15 @@ function buildView(graph: Graph, pieceId: number): PieceView {
   const converted = new Set<number>();
   const dropped = new Set<number>();
   const restored = new Set<number>(); // picots joined at their middle chain
-  const isJoinNode = (gid: number) => { const n = graph.nodes[gid]; return n.into.length > 0 && !n.into.some(inPiece); };
+  // a stitch worked into a round of another piece (`… of Rnd 3 of Body`, Piece.worksInto) is the
+  // piece's own stitch, not a join: it keeps its place (its anchors there are outside this view)
+  const worked = new Set((P.worksInto ?? []).map((w) => w.round));
+  const roundOfAnchor = (a: Anchor) => ('node' in a ? graph.nodes[a.node]?.round : graph.spaces[a.space]?.round);
+  const isJoinNode = (gid: number) => {
+    const n = graph.nodes[gid];
+    if (!n.into.length || n.into.some(inPiece)) return false;
+    return !!n.joinAt || !n.into.every((a) => worked.has(roundOfAnchor(a) ?? -1));
+  };
   const plainCh = (gid: number) => graph.nodes[gid]?.type === 'ch' && !graph.nodes[gid].role;
   for (const gid of gnodes) {
     if (!isJoinNode(gid)) continue;
@@ -247,6 +255,12 @@ function buildView(graph: Graph, pieceId: number): PieceView {
     const into: Anchor[] = [];
     for (const a of n.into) { const b = mapAnchor(a); if (b) into.push(b); }
     const out: Node = { ...n, id, round: n.round - r0, into };
+    // a stitch worked into a round of another piece (Piece.worksInto): its anchors are outside the
+    // view; it says what it hangs on instead (spec/project.md 3)
+    if (!into.length && n.into.length && n.type !== 'ch' && n.type !== 'picot') {
+      const r = roundOfAnchor(n.into[0]);
+      if (r !== undefined && worked.has(r)) out.external = { piece: pieceOfRound(graph, r), round: r };
+    }
     if (n.tag === 'sewn') delete out.tag;
     if (restored.has(gid)) out.chains = (n.chains ?? 3) + 1;
     nodes.push(out);

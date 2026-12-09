@@ -1,7 +1,7 @@
 /// <reference types="vite-plugin-pwa/client" />
 // Service worker registration (vite-plugin-pwa, autoUpdate). No-op in dev.
 //
-// "Ready to work offline" is shown only when it is true (review R13): every file of the build —
+// "Ready to use offline" is shown only when it is true (review R13): every file of the build —
 // including the lazily loaded 3D view chunk, its CSS and the sim worker — is precached
 // (onOfflineReady fires after the service worker installed the precache), AND the service worker
 // controls this page (on a first visit it takes control via clientsClaim; until then a lazy import
@@ -25,7 +25,11 @@ export function registerPwa() {
       onOfflineReady() {
         void whenControlled().then(() => {
           document.documentElement.dataset.offline = 'ready';
-          toast('Ready to work offline');
+          // said once per device, briefly: on every visit it covered the first screen's content
+          // (audit 3.1, problem 2); Settings shows the state from then on
+          let told = false;
+          try { told = localStorage.getItem('ct:offline-told') === '1'; localStorage.setItem('ct:offline-told', '1'); } catch { /* private mode */ }
+          if (!told) toast('Ready to use offline', { ms: 2500 });
         });
       },
     });

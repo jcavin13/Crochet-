@@ -184,7 +184,7 @@ export function RoundsTable({ pattern, onJump }: { pattern: Pattern; onJump: (li
           <tr>
             <th scope="row">Total</th>
             <td className="num" colSpan={4}>
-              <span className="muted">{nodes.length} nodes · {spaces.filter((s) => s.kind === 'chsp').length} chain spaces</span>
+              <span className="muted">{nodes.length} stitches and chains · {spaces.filter((s) => s.kind === 'chsp').length} chain spaces</span>
             </td>
           </tr>
         </tfoot>

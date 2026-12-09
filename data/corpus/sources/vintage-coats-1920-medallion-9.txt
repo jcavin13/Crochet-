@@ -1,0 +1,29 @@
+Title:      Directions for No. 20 (medallion, Plate 20)
+Book:       J. & P. Coats Edgings, Insertions, Medallions Crochet Book No. 5
+Author:     Anne Orr (designer, named on the cover) for J. & P. Coats
+Publisher:  J. & P. Coats (R.I.) Incorporated, Pawtucket, R.I. ("COPYRIGHTED 1920 BY J. & P. COATS (R. I.) INCORPORATED PAWTUCKET, R. I.", PDF p. 2)
+Year:       1920
+Source:     Internet Archive scan, identifier jpcoats-5 (https://archive.org/details/jpcoats-5), supplied as a PDF by the repository owner; the PDF is not redistributed here
+Retrieved:  2026-12-08 (read from the page image rendered at 200 dpi; the OCR text agrees apart from spacing)
+Public domain: published 1920 in the United States (before 1929)
+Section:    "DIRECTIONS FOR No. 20", printed p. 7 (PDF p. 7); stitch definitions from "Foundation Stitches and How to Make Them", printed p. 4 (PDF p. 4)
+Material:   Coats Mercerized Crochet No. 50 (hook not stated)
+---
+DIRECTIONS FOR No. 20
+
+Use Coats Mercerized Crochet No. 50.
+1st Row—Ch 10, join, 18 tr in ring.
+2d Row—1 tr, * ch 4, tr. *Repeat around. This will make 9 sp.
+3d Row—*5 tr, ch 7. *Repeat in each sp.
+4th Row—H d tr, ch 5, sc in middle of next ch, ch 5. *Repeat around.
+5th Row—Ch 7, sc in middle of next ch.
+6th Row—Sl st to middle of ch, ch 10, tr in middle of ch, * ch 7, tr in middle of next ch. *Repeat around.
+7th Row—Sc in each st.
+8th Row—*Ch 7, sk 3 st, sc in next. *Repeat around.
+9th Row—*Ch 6, p, ch 3, sc in middle of next ch. *Repeat around.
+
+[From "Foundation Stitches and How to Make Them", p. 4:]
+4. TREBLE CROCHET (tr)—Having one loop on the needle, throw thread around the needle, insert the needle in the stitch directed, draw working thread through this stitch, making three loops on needle, draw working thread through two loops and then through the remaining two loops. Three chains equal one treble in measure and in count.
+5. DOUBLE TREBLE CROCHET (d tr)—Is made similarly to the treble, the difference being that the thread is thrown around the needle twice and the loops are worked off two at a time for three repeats.
+8. HALF DOUBLE TREBLE (h d tr)—Is made in the same manner, leaving the last operation of each double treble until the required number have been made and then taking off all the stitches at once.
+9. PICOTS (p)—Are usually made by a chain of three or five, then a slip stitch in the first chain. When there is a variation of the above, it is specifically given in the directions.

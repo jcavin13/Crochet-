@@ -1,0 +1,178 @@
+# Generators v7: plan (ready for when the seed policy is decided)
+
+Status: **report only — nothing here is implemented.** Every change below alters what existing random
+seeds produce, so each needs a new sampler version (doily v7 / mandala v5) or the seed policy of
+independent audit 2 §5. Written 2026-12-08 in answer to audit 2 §4 (docs/audit/2026-12-08-independent-audit-2.md).
+
+Terms used below:
+
+- **D*n*, C*n*:** a design's symmetry group. D*n* = *n*-fold, with mirror lines. C*n* = *n*-fold rotation only.
+- **Plan:** one pass of the planner (`planOnce`), which chooses a candidate stitch layout for every round.
+- **Draw:** one random composition of layers. The sampler (`randomSpecV6`, `randomMandalaV4`) makes up to 8 or 10 draws and keeps the best.
+- **Flat:** the real flatness check (`analyzeFlatness`) classes every round as lying flat.
+
+## How the numbers were measured
+
+- **Isolated copy.** Measurements ran on an instrumented copy of `app/src/core`, kept outside the repository. The product code was not changed for this.
+  - The copy counts draws and plans, and times the planner (`planOnce`), the planner's own nested `generateDoily` (`realMisses`), the "flatness first" fallback search, and the write + compile + analyse step of each judged draw.
+  - Three variants can be switched on: no candidate cap, a mirror cost of 6, and a judge that prefers D.
+- **Samples:**
+  - doily v6: seeds 1–100 at the default size, at 12–18 cm and at 30–40 cm (300 designs);
+  - mandala v4: seeds 1–100 at the default size;
+  - doily v6, default size: slow seeds 556, 447 and 443.
+  - Parameter set: the app default for doilies, worsted for mandalas.
+- **Machine load.** The machine was shared, with a load average of about 10 on 4 cores. Absolute times are therefore inflated. The shares of time are what to read.
+
+## (i) Mirror symmetry: why only 15–34 % of designs come out D*n*
+
+**Baseline.** The sampler asks for a mirror in about 75 % of draws (`rnd() < 0.75`). The finished designs are D*n* in:
+
+- 20–26 % of doily v6 designs (seeds 1–200, three sizes);
+- 15–34 % of mandala v4 designs.
+
+**Method.** For every design that asked for a mirror but came out C*n*, I found the first planned round whose mirror status (the planner's own model, `mirror.ts`) is no longer `kept`.
+
+**Where the mirror is lost** (one row per design that asked for a mirror and came out C*n*):
+
+| first round that loses it | doily v6, 300 designs | mandala v4, 100 designs |
+|---|---|---|
+| `covered` / `net` (vintage layers that never read the axes) | 53 | 10 |
+| `petalring` / `rays` / `hub` and other axis-aware zone layers | 52 | 29 |
+| "flatness first" fallback: the whole design re-planned rotation only (`planSearch`, `realMisses`) | 31 | 7 |
+| model unknown (`V: null`), all at `gradpoints` | 8 | 2 |
+| other layers (`filler`, `exchange`, `fans`) | 7 | 5 |
+| the planner kept the mirror but the real check found C*n* | 0 | 0 |
+| **total C*n* although a mirror was asked** | 151 | 53 |
+
+**Where in the doily it is lost.** 64 of the 151 doily losses happen at round 4: the first feature layer after the hub and the solid band. The losses are not spread through the doily.
+
+**What I tried.** I switched on each change in the auditor's list one at a time (doily v6, default size, seeds 1–100):
+
+| variant | D*n* | mirror asked | plans | total time |
+|---|---|---|---|---|
+| as now | 28 | 76 | 2,025 | 116 s |
+| no `CANDIDATE_CAP` and no `MIRROR_CHECK_MAX_5` (cause 3) | 28 | 76 | 2,020 | 104 s |
+| `MIRROR_COST` 2 → 6, so one loose round no longer gives the mirror up (cause 4, planner half) | 27 | 76 | 2,023 | 97 s |
+| the judge ranks a C*n* result below a flat D*n* draw (cause 4, judge half) | 36 | 69 | 2,581 | 117 s |
+| all three | 38 | 68 | 2,606 | 145 s |
+
+How much of the loss each of the auditor's four causes explains:
+
+1. **`sectorAxes` regrouping and `V: null`.**
+   - Regrouping: not reproduced. No losing round in the 400 designs is a regroup or doubling round. At every losing round I compared `sectorAxes` with a version that also maps the axes `v + k·L/g` (every rotation of each centre), and it never dropped an axis.
+   - `V: null`: reproduced, but small. It accounts for 8 of 151 doily losses (5 %) and 2 of 53 mandala losses, all at the `gradpoints` edging, whose chain points the model does not follow.
+   - Share: about 5 %.
+2. **Motifs that never read `ctx.prev.axes`.**
+   - Reproduced. `covered` alone is the first losing round in 44 doily and 10 mandala designs, and `net` in 9 doily designs.
+   - None of the ten vintage layers in `vintage/layers.ts` reads the axes; the auditor said 8 of 10.
+   - Share: about 35 % of doily losses and 19 % of mandala losses.
+   - Larger still: the axis-aware zone layers read the axes but are still the first losing round in 34 % of doily losses and 55 % of mandala losses (`petalring` 32 + 15, `rays` 9 + 9, `hub` 6 + 2). The likely cause, not yet confirmed: they offer symmetric placements only when the repeat parity suits them (the planner's own comment about "a broad and narrow petal ring needs an even repeat").
+3. **`CANDIDATE_CAP` before the mirror check.**
+   - Not reproduced. Removing both caps gave the same 28 D*n* in 100.
+   - At the losing round, no candidate of that layer keeps the axes at all.
+   - Share: about 0 %.
+4. **Giving up for good after one loose round, and a judge that never penalises D → C.**
+   - Planner half: not reproduced. Raising `MIRROR_COST` from 2 to 6 changed nothing (28 → 27).
+   - Judge half: reproduced. A judge that prefers D*n* among equally flat draws raises the D*n* count from 28 to 36 per 100. It costs about 28 % more plans (2,025 → 2,581) and asks for a mirror in fewer finished designs (76 → 69): when no draw keeps its mirror, it settles more often on a draw that asked for rotation only.
+   - Related loss, not on the auditor's list: the "flatness first" fallback. When tracking the mirror leaves a round that the real check (not the predictor) finds unflat, `planSearch` re-plans the whole design without the mirror. That happens in 31 of 300 doilies (10 %) and 7 of 100 mandalas. It exists only because the predictor and the real check disagree; see (iii).
+   - Share: about 20 % for the fallback (31 of 151 doily losses, 7 of 53 mandala losses). The judge half recovers 8 D*n* designs per 100.
+
+**For v7, in order of expected gain:**
+
+1. Teach `covered` and `net` to place by the axes (`stAxes` / `spAxes`, as the zone layers do).
+2. Find why `petalring` and `rays` have no axis-keeping candidate at round 4. Check the repeat parity the hub leaves, and let the hub choose an increase that leaves both axis types.
+3. Have the judge prefer D*n*.
+4. Remove the fallback through (iii).
+
+Ceiling with all three variants switched on: 38 %. The rest needs items 1 and 2.
+
+## (ii) Size as a running radius budget
+
+**What happens now** (doily v6; `sampleV5` never reads `diameterCm`):
+
+| size asked | draws taken: 1 / 2 / 3–8 | final diameter in range | judged draws ≤ 18 cm | final diameter p10 / p50 / p90 |
+|---|---|---|---|---|
+| none | 53 / 27 / 20 | (any) | 2 of 120 | 24.1 / 30.7 / 41.7 cm |
+| 12–18 cm | 3 / 25 / 72 | **2 of 100** | 3 of 246 | 20.5 / 28.1 / 35.7 cm |
+| 30–40 cm | 25 / 30 / 45 | 64 of 100 | 2 of 181 | 27.1 / 32.6 / 40.0 cm |
+
+**Correction to the audit.**
+
+- Claim: "v6 frequently exits on draw #1". That is true only at the default size (53 %). With a size asked, v6 rarely stops after one draw: 3 % at 12–18 cm, 25 % at 30–40 cm.
+- The real defect is that the draws themselves ignore size. The median judged draw is 31–32 cm whatever is asked; only 3 of 246 judged draws were 18 cm or less.
+- More draws cannot fix this. Of the 100 samples asked for 12–18 cm, 97 never judged a draw in range, and 95 of those stopped by the rule "a flat draw in hand and 30 plans spent".
+
+**Mandala v4.** It already cuts the body where the planned diameter reaches the target less an edging allowance (`sampleOnce` / `sampleV3`, `edgeMm`). The change below is mostly for the doily.
+
+**Sketch of the change** (doily v7; mandala v5 the same, with the `e >= 3` floor dropped):
+
+1. **Target and edging allowance.**
+   - The target radius is `targetR = 5 · diameterCm` (mm). With no size asked, use the midpoint of the current distribution, about 15 cm, so seeds without a size keep today's character.
+   - Reserve `edgeR` for the edging and the tail drawn: their round count × `params` stitch height, as `edgeMm` does in the mandala sampler.
+2. **Compose and plan together.** Draw blocks in grammar order. After each block, plan only the new rounds on top of the plan so far: `planDoily(spec, params, { prefix: { plan, layers } })`, the same prefix mechanism the mandala suggestions use. This gives the radius `r` and the next round's interface.
+3. **Stop at the budget.**
+   - Stop adding body blocks when `r + Δr(next block) > targetR − edgeR`.
+   - Estimate `Δr` from the block's round count × the mean `params` height of its stitches. The lookahead plan replaces the estimate once the block is placed.
+   - Then choose the tail and edging from the drawn edgings, the one whose planned radius lands closest to `targetR`.
+4. **Small sizes.** When less than about 4 dc heights of radius remain:
+   - prefer 1–2-round layers to 3–4-round ones (`lily`, `starlattice`, `insertion`);
+   - allow a 1-round hub.
+5. **Keep only size-feasible draws.** The judge ranks only draws within ±10 % of `targetR`; flatness first, then symmetry (see (i)).
+
+**Cost.** One prefix plan per block, instead of one full plan per draw. That should cost no more than today's first plan of a draw, because each round is planned once.
+
+## (iii) Unifying `predict.ts` with flatness v0.4.4
+
+**What it would remove** (code that exists only because `predict.ts`, v0.3, and `analyzeFlatness` can disagree):
+
+1. In `planSearch`, `realMisses`: the full `generateDoily(spec, params, { plan })` (write, two to three compiles, symmetry check, flatness, yarn) run inside planning for every mirror-tracking plan.
+2. In `planSearch`, the "flatness first" fallback: a rotation-only re-plan (`planPlain`, up to 10 more plans) whenever (1) finds a missed round the predictor did not.
+3. In `randomSpecV6` and `randomMandalaV4`, `judge`: a full `generateDoily` per judged draw. With one model, the plan's own predictions (`pred.cls`, `pred.r`) are the verdict, and only the chosen draw is written.
+4. In `generateDoily`, the ruffle retry loop (`missedAim` → generate again with more fullness). It exists because v0.3 does not model fans scalloping the edge.
+
+**Measured cost of those parts** (share of the whole sample time; the fallback's plans are also counted inside the planner's share):
+
+| sample | planner (`planOnce`) | nested `generateDoily` (1) | fallback search (2) | judge write + compile (3) |
+|---|---|---|---|---|
+| doily v6, default size, seeds 1–100 | 93.2 % | 2.3 % | 4.7 % (245 plans) | 2.3 % |
+| doily v6, 12–18 cm | 94.8 % | 2.1 % | 3.5 % (424 plans) | 2.3 % |
+| doily v6, 30–40 cm | 94.3 % | 2.1 % | 4.4 % (322 plans) | 2.2 % |
+| seed 556 (17.7 s, 68 plans) | 97.6 % | 1.1 % | 28 % (11 plans, 5.0 s) | 1.1 % |
+| seed 447 (12.2 s, 48 plans) | 98.4 % | 0.4 % | 2.9 % (11 plans) | 0.6 % |
+| seed 443 (10.3 s, 23 plans) | 97.3 % | 0.8 % | 0 % | 0.9 % |
+
+**Expected speed-up from unifying alone:** about 8–9 % on a typical sample, and about 30 % on seed 556, the one whose time is mostly the fallback. Almost nothing (2–4 %) on seeds 447 and 443.
+
+**Correction to the audit.** Audit 2 says the mismatch "wastes 50–70 % of sampling time" and "directly explains" the 10–11 s stalls. The measurements do not support that:
+
+- 93–98 % of the time is the planner itself.
+- The slow seeds are slow because they make many plans (23–68) at 0.25–0.43 s each. Each plan predicts up to 400 candidates per round, a lookahead over the next round for 10 of them, and up to 40 mirror models.
+
+**The real speed levers for v7:**
+
+- **Fewer plans per sample.** The size budget in (ii) plans each round once instead of re-planning whole draws. The judge can stop at the first flat draw that keeps its mirror and fits the size.
+- **Cheaper plans.** Drop `JSON.stringify` keys in the lookahead and the model memo (`generate.ts` lookahead `seen` key, `mirror.ts` `buildModel` key). Predict once per distinct entries list (already done where `byEntries` applies), and extend that to motifs with their own `predict`.
+
+Unify the predictor for correctness: one flatness model, the fallback (and its 10 % mirror loss) removed. Do not do it expecting speed alone.
+
+## Waiting for v7: oval headers and the corpus layers (2026-12-09)
+
+- **Oval symmetry header.** The symmetry check now reads an oval's foundation chain as a line, so the half turn of an oval can be recognised. The oval generator still declares its `symmetry:` header from the older ring reading (`analyzeSymmetry(…, { foundation: 'ring' })`), so the three oval presets keep their text. With the line reading, `oval-beaded` would gain the header `symmetry: C2` (its analysis goes from C1 with 1 defect to C2 with 0 defects). `oval-mat-sc` and `oval-runner` would stay C1, with no header; their defects fall from 7 to 0 and from 2 to 1. Switching to the line reading is one argument in `oval.ts` and belongs with the v7 seed decision.
+- **Corticelli No. 449's layers, and three more for batch 9.** Two new layers, stacked spokes and widening wedges (`generate/vintage/wedgewheel.ts`), and three in `generate/vintage/batch9.ts` (the pinwheel, Mee's fans widening into the gaps, Orr's star eaten by net) are used by the reconstruction only. No sampler draws them, no layer list offers them, and the corpus coverage does not count them. Offering them in the layer list, or giving them grammar weights, would change what the samplers can draw, so it waits for v7. `core/mine/catalogue.json` was not regenerated: running `npm run mine:corpus` would bring in the new and improved reconstructions: Corticelli No. 449, the plate doily, the pinwheel, Mee's fan wheel, Orr's star doily, and the two pieces whose ring start is now a granny centre (Kerzman's ridged square and Mee's wedge wheel). The vintage sampler reads that catalogue.
+
+## Done now, without changing any output (for reference)
+
+These fixes are in `app/src/core/generate`, each with a test that failed first (`audit2.test.ts`). Before and after the fixes, 1,928 generated designs are byte-identical: presets, all recipe lists, doily random v1–v6, mandala random v1–v4, and the 1,200 v6/v4 seed runs. `mainidentity.test.ts` passes untouched.
+
+- **emit.** Rounds whose opener is not a stitch now write as the vintage pieces do; before, they threw "a round cannot start with …" or "the first item of a round must be a stitch". A chain opener is written `ch n (loop)`.
+- **emit.** A joined hook-ring whose joining picot is first or last no longer writes `()`.
+- **emit.** A single-repeat round that travels to its first space no longer writes the travelled skips a second time.
+- **predict.** A round with nothing in it at the centre gives e = 0, not 0/0.
+- **suggest.** A round skipped earlier in the doily no longer marks every suggestion as not flat.
+- **Mandala edit actions.** "Make it bigger / smaller" know the edgings of versions 2–4: `EDGES` includes every edge-texture motif, and a last round of scallops counts as an edging.
+- **Insertion columns** over 4 rounds: all four rounds are worked. The diamond holds its width in the two middle rounds; before, the layer stopped after 3.
+
+Not fixed, because the text was already valid:
+
+- `noJoin` is ignored outside the chain-loop and special-op paths. Its only producer (`gradpoints`) takes the special-op path, so no output is affected.
+- Post stitches in a group are written `(fpdc, ch 1, fpdc) in next st` rather than `around`. That text compiles to the same stitch graph, and none of the 1,928 designs contains it.

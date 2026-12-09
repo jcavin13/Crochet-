@@ -1,0 +1,114 @@
+// "How to write a pattern" (#/help/notation): the notation explained for crocheters, with examples.
+// A short, plain version of the full grammar (spec/notation.md in the source repository).
+import { Link } from 'react-router-dom';
+import { Page, PageHeader, buttonClass } from '@/ui';
+import './about.css';
+
+const TOC: [string, string][] = [
+  ['start', 'A first pattern'], ['top', 'The lines at the top'], ['rounds', 'Rounds and rows'], ['stitches', 'Stitch names'],
+  ['places', 'Where a stitch goes'], ['repeats', 'Repeats'], ['spaces', 'Chain spaces and rings'], ['counts', 'Stitch counts'],
+  ['colours', 'Colours'], ['checks', 'What the checks mean'],
+];
+
+export default function NotationGuide() {
+  return (
+    <Page>
+      <PageHeader
+        title="How to write a pattern"
+        description="Patterns here are written the way printed patterns are, one round per line. The app reads every stitch, checks the counts, and draws the chart and the 3D preview from the same text."
+        actions={<Link className={buttonClass('primary')} to="/editor">Open the Editor</Link>}
+      />
+      <div className="guide">
+        <ul className="guide-toc">{TOC.map(([id, t]) => <li key={id}><a href={`#${id}`} onClick={(e) => { e.preventDefault(); document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }); }}>{t}</a></li>)}</ul>
+
+        <h2 id="start">A first pattern</h2>
+        <pre>{`title: My flat circle
+terms: US
+yarn: worsted
+hook: 5.0mm
+
+Rnd 1: mr, 6 sc in ring. (6)
+Rnd 2: inc x6. (12)
+Rnd 3: *sc, inc* x6. (18)`}</pre>
+        <p>Each round starts with its label (<code>Rnd 3:</code>), lists what to work, and may end with the stitch count in brackets. When the count you wrote and the count the round really makes disagree, the Editor says so on that round.</p>
+
+        <h2 id="top">The lines at the top</h2>
+        <p>Lines of the form <code>name: value</code> before the first round describe the pattern. None is required.</p>
+        <table>
+          <tbody>
+            <tr><td>title:</td><td>The pattern's name.</td></tr>
+            <tr><td>terms: US</td><td>US or UK stitch names (UK: <code>dc</code> means US <code>sc</code>, <code>tr</code> means US <code>dc</code>, and so on). The Editor's US / UK switch rewrites the whole pattern for you.</td></tr>
+            <tr><td>yarn:, hook:</td><td>What you work it in, as you would write it on a pattern.</td></tr>
+            <tr><td>colors:</td><td>The colours, each with a letter: <code>colors: A Cream; B Sage; C Clay</code>.</td></tr>
+            <tr><td>notation: 2</td><td>New patterns carry this line. It means that after you join a round with a slip stitch, the hook is on that join stitch, so “sc in next st” goes into the stitch after it, as most crocheters read it. Older patterns without the line still open exactly as before; the Editor offers to update them.</td></tr>
+            <tr><td>params:</td><td>Which typical stitch sizes the shape checks use (for example <code>params: thread-10_1.5mm</code> for crochet cotton no. 10). Without it, the yarn chosen in Settings is used.</td></tr>
+          </tbody>
+        </table>
+        <p>A line starting with <code>#</code> is a note to yourself and is ignored.</p>
+
+        <h2 id="rounds">Rounds and rows</h2>
+        <ul>
+          <li><code>Rnd 4:</code> (also <code>Round 4:</code>) is worked in the round without turning. Rounds are numbered 1, 2, 3… with no gaps.</li>
+          <li><code>Row 2:</code> is worked flat; the work is turned between rows for you.</li>
+          <li><code>Rnds 6-10:</code> repeats the same instruction for each round of the range.</li>
+          <li><code>Foundation: ch 20.</code> is a starting chain before row or round 1.</li>
+          <li>A round may run over several lines; it ends where the next label starts.</li>
+          <li><code>join</code> means “sl st in first st”. A round without a join is a spiral.</li>
+        </ul>
+
+        <h2 id="stitches">Stitch names</h2>
+        <table>
+          <tbody>
+            <tr><td>ch 5</td><td>five chains</td></tr>
+            <tr><td>sl st</td><td>slip stitch</td></tr>
+            <tr><td>sc, hdc, dc, tr, dtr</td><td>the usual stitches (US names)</td></tr>
+            <tr><td>inc, dec</td><td>two sc in one stitch; sc two together</td></tr>
+            <tr><td>dc3tog</td><td>three dc worked together (any stitch and number)</td></tr>
+            <tr><td>3-dc cl, bobble, puff, popcorn</td><td>clusters and bobbles</td></tr>
+            <tr><td>picot, ch-4 picot</td><td>a picot on the stitch just made</td></tr>
+            <tr><td>shell, v-st</td><td>5 dc in one place; (dc, ch 1, dc) in one place</td></tr>
+            <tr><td>fpdc, bpdc, sc blo, sc flo</td><td>post stitches; back or front loop only</td></tr>
+          </tbody>
+        </table>
+
+        <h2 id="places">Where a stitch goes</h2>
+        <ul>
+          <li><code>5 sc</code> means one sc in each of the next 5 stitches.</li>
+          <li><code>3 dc in next st</code> puts all three into one stitch; <code>15 dc in ring</code> into the ring.</li>
+          <li><code>sc in next ch-3 sp</code> goes into the next space made of 3 chains; <code>sk 2</code> skips two stitches.</li>
+          <li><code>(3 dc, ch 2, 3 dc) in next ch-2 sp</code>: everything in the brackets goes into that one place.</li>
+          <li><code>same st</code>, <code>same sp</code>: the place you just used.</li>
+          <li><code>dc in next st of Rnd 2</code> works down into an earlier round (spike stitches, overlays).</li>
+        </ul>
+
+        <h2 id="repeats">Repeats</h2>
+        <ul>
+          <li><code>*sc, inc* x6</code> works the part between the stars six times in all.</li>
+          <li><code>*sc, ch 3, sk 1; rep from * 7 more times</code> works it eight times in all.</li>
+          <li><code>*…* around</code> repeats until the round is used up.</li>
+        </ul>
+
+        <h2 id="spaces">Chain spaces and rings</h2>
+        <ul>
+          <li>Chains made inside a round become a chain space that the next round can work into (<code>ch-3 sp</code>).</li>
+          <li><code>ch 3 (counts as dc)</code> at the start of a round is a turning chain that counts as a stitch.</li>
+          <li><code>mr</code> is a magic ring; <code>ch 6, join to form ring</code> a chain ring.</li>
+        </ul>
+
+        <h2 id="counts">Stitch counts</h2>
+        <p>The count at the end of a round is checked: <code>(18)</code> counts stitches, <code>(16 dc, 16 ch-1 sps)</code> counts dc and spaces of one chain. Chains and slip stitches are not stitches in a count, unless a turning chain counts as one.</p>
+
+        <h2 id="colours">Colours</h2>
+        <p>Name the colours at the top (<code>colors: A Cream; B Sage</code>), then write <code>Rnd 3 (B):</code> for a round worked in B, or <code>change to B</code> in the middle of a round. The chart, the counter and the yarn amounts follow the changes.</p>
+
+        <h2 id="checks">What the checks mean</h2>
+        <ul>
+          <li><strong>Errors</strong> stop the pattern being drawn: a count that does not match, a stitch with nowhere to go, a repeat that does not fit.</li>
+          <li><strong>Warnings</strong> are things worth a look, such as stitches left unworked at the end of a round.</li>
+          <li><strong>Flat, cups, ruffles</strong> come from comparing each round's length with the room it has, using typical stitch sizes. They are estimates, not measurements: lace in particular often lies flat only after blocking. A swatch in your own yarn is the real test.</li>
+        </ul>
+        <p className="muted small">This guide covers the everyday parts. The full rules, including joined motifs and borders, are in the notation specification in the app's source code.</p>
+      </div>
+    </Page>
+  );
+}

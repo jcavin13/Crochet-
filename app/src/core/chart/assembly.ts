@@ -726,7 +726,7 @@ export function layoutProject(graph: Graph, params: ParamSet, opts: LayoutOption
     const labelAt = first ? { x: first.x, y: first.y } : { x: 0, y: 0 };
     return {
       index: gi, label: R.label, short: '', kind: R.kind === 'row' ? 'row' : 'round', r: 0, r0: 0, rOuter: 0, dir: 1, joined: false,
-      labelAt, first: R.first, last: R.last, bounds: Number.isFinite(b.minX) ? b : { minX: labelAt.x, minY: labelAt.y, maxX: labelAt.x, maxY: labelAt.y }, spiral: 0, s0: 0,
+      labelAt, first: R.first, last: R.last, bounds: Number.isFinite(b.minX) ? b : { minX: labelAt.x, minY: labelAt.y, maxX: labelAt.x, maxY: labelAt.y }, s0: 0,
     };
   });
 
@@ -924,7 +924,7 @@ function layoutBorder(
     const k = gi - B.firstRound + 1;
     rounds.push({
       index: gi, label: R.label, short: `B${k}`, kind: 'round', r: h, r0: h0, rOuter: h + 0.3, dir: 1, joined: true,
-      labelAt, first: R.first, last: R.last, bounds: rb, spiral: 0, s0: first.s, border: true,
+      labelAt, first: R.first, last: R.last, bounds: rb, s0: first.s, border: true,
     });
     courses.push({ round: gi, h, d: coursePath(C) });
     h0 = h;

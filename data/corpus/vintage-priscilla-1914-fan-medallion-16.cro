@@ -1,0 +1,14 @@
+# Vintage transcription (public-domain text; scan credit below). Verbatim source: sources/vintage-priscilla-1914-fan-medallion-16.txt
+title: Figure 46. Medallion (The Priscilla Bedspread Book)
+terms: US
+yarn: Cordonnet crochet cotton No. 10 (Fig. 45, Medallion Bedspread)
+hook: not stated
+params: thread-10_1.5mm
+source: The Priscilla Bedspread Book, ed. Helen Garbutt, The Priscilla Publishing Company, Boston, "Copyright, 1914" (title page, PDF p. 4), printed p. 37, "Figure 46. Medallion" (for Fig. 45, Medallion Bedspread). Scan source: Antique Pattern Library (antiquepatternlibrary.org), item 6-JA029, PDF p. 40
+license: Public domain text (published 1914, United States). The scan is the Antique Pattern Library's, CC BY-NC-SA: only the pattern text is transcribed here, with this credit (owner's decision, 2026-12-08); no image is copied
+notes: NEW FOR THE CORPUS: a sixteen-fold medallion that turns 16 tall spokes into 16 fans by way of a solid sc round: 16 tr with ch-2 spaces, 4 sc in each space (64), 16 groups of 3 tr with ch-3 gaps over every 4th sc, and a fan (dc, 5 tr, dc) in each gap, the tr groups left bare between fans. 16 -> 64 -> 48 tr -> 16 fans. Terms (Priscilla house usage; this book prints no glossary): "d" = US sc, "t" = US dc, "d t" (double treble, thread over twice) = US tr. Editorial choices: (1) row 1 "Chain 7 … join into 5th of 1st ch made" is `ch 7 (counts as tr, ch 2)`: 5 chains stand for the d t, 2 make its space, (2) rows 2 and 4 print no join and no starting chain, so none is added: row 2 is worked straight on from row 1's join, and row 3's "Chain 5" stands on the last sc of row 2, (3) row 3 "ch 3 and join to 5th st of the first 5 ch" passes over the last sc (the 64th) as the other gaps do: "There should be 16 groups of d t" (the book's check) holds, (4) the medallions are "sewed together and a lace 'spider web' worked in the open space between them"; that needlework is not crochet and is not transcribed. Confidence: high (every row is fully counted).
+notation: 2
+Rnd 1: ch 10, join to form ring, ch 7 (counts as tr, ch 2), [tr in ring, ch 2] x15, join. (16 tr, 16 ch-2 sps)
+Rnd 2: *4 sc in next ch-2 sp* x16. (64 sc)
+Rnd 3: ch 5 (counts as tr), tr in next 2 sts, *ch 3, sk next st, tr in next 3 sts* x15, ch 3, sk next st, join. (48 tr, 16 ch-3 sps)
+Rnd 4: *(dc, 5 tr, dc) in next ch-3 sp* x16. (32 dc, 80 tr)

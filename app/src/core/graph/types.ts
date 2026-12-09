@@ -102,6 +102,13 @@ export interface Node {
    * that chain); 'stitch': it was added right after a stitch (`pieceGraph` drops it).
    */
   joinAt?: 'chain' | 'stitch';
+  /**
+   * Only in the view of one piece (`pieceGraph`, spec/project.md 3): a stitch of a piece worked into
+   * a round of another piece (`… of Rnd 3 of Body`, `Piece.worksInto`). Its anchors lie in that other
+   * piece, outside the view, so `into` is empty there; this says what it hangs on: the other piece
+   * and the round (global indices, as in `worksInto`). Never in a whole-project graph.
+   */
+  external?: { piece: number; round: number };
   /** popcorn: number of dc inside (default 5). */
   legs?: number;
   /** puff: number of loops (default 3). */
@@ -277,6 +284,12 @@ export interface Piece {
   shape?: ShapeDeclaration & { part?: 'half' | 'quarter' };
   /** Sides this piece joins (join-as-you-go pieces, seams), see PieceJoin. */
   joins?: PieceJoin[];
+  /**
+   * Rounds of other pieces this piece's stitches are worked into (`sc in flo of each st of Rnd 11
+   * of Body`, notation.md 3.13): `round` is a global round index of piece `piece`. The stitches
+   * themselves say where (their `into` anchors name that round's nodes, `loop` the loop used).
+   */
+  worksInto?: { piece: number; round: number }[];
 }
 
 /** One colour of the palette (`colors:` header, notation.md 3.10). */

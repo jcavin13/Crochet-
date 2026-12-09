@@ -4,7 +4,7 @@ export {
   Badge, ShapeBadge, Toaster, toast, useToasts, Dialog, ConfirmDialog, Menu, EmptyState, YarnBall,
   SplitPane, useSplitPane, BrandMark,
 } from './components';
-export type { ButtonProps, TabItem, BadgeTone, ShapeClass, MenuItem } from './components';
+export type { ButtonProps, TabItem, BadgeTone, ShapeClass, ShapeQualifier, MenuItem } from './components';
 export { useBackToClose } from './history';
 export { Icon } from './icons';
 export type { IconName } from './icons';

@@ -281,6 +281,8 @@ export interface ColorInputs {
   palette: Palette;
   /** per spring strain (NaN unknown) */
   strain?: Float32Array;
+  /** per spring: 1 = tension-only (a chain): shortened it carries no force, so it is never shown compressed */
+  slack?: Uint8Array;
   /** analytic class per round (for 'flatness') */
   roundClass?: RoundClass[];
   /** full-colour strain (default 0.1) */
@@ -347,6 +349,8 @@ function segmentColor0(s: Segments, k: number, nRounds: number, c: ColorInputs, 
     const q = s.spring[k];
     const e = q >= 0 && c.strain ? c.strain[q] : NaN;
     if (!Number.isFinite(e)) return p.neutral;
+    // a slack chain shorter than its rest length is loose, not compressed (audit 2026-12-08)
+    if (e < 0 && q >= 0 && c.slack?.[q]) return p.neutral;
     const t = Math.max(-1, Math.min(1, e / (c.strainScale ?? 0.1)));
     return t >= 0 ? mix(p.neutral, p.tension, t) : mix(p.neutral, p.compression, -t);
   }

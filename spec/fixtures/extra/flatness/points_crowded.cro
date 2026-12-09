@@ -1,0 +1,7 @@
+# Rule v0.4.4 case (audit 2026-12-08 §4.1 b): points over a round with twice the stitches it needs
+# between them. Up to v0.4.3 any round with points was flat by construction; v0.4.4 judges its course
+# stitches one-sided (they alone ruffle here). Synthetic.
+title: points over a crowded round
+params: worsted-4_5.0mm
+Rnd 1: ch 6, join to form ring, ch 1, 12 sc in ring, join. (12)
+Rnd 2: ch 1, *3 sc in next st, ch 4, sl st in 2nd ch from hook, sc in next 2 ch, 3 sc in next st* x6, join. (48)

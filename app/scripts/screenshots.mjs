@@ -214,7 +214,7 @@ export const ROUTES = [
     path: '/designer',
     wait: '.dz-controls',
     prepare: async (page) => {
-      await page.getByRole('radio', { name: 'Surprise me' }).click();
+      await page.getByRole('button', { name: 'Surprise me', exact: true }).first().click();
       await page.waitForTimeout(600);
     },
   },
@@ -302,7 +302,7 @@ export const ROUTES = [
       if (await tab.isVisible().catch(() => false)) { await tab.click(); await page.waitForTimeout(400); }
     };
     const preset = (label) => async (page) => {
-      await page.getByRole('radio', { name: 'Presets' }).click();
+      await page.getByRole('button', { name: 'Presets', exact: true }).first().click();
       await page.waitForSelector('.mz-preset .mz-rings', { timeout: 30_000 });
       await page.locator('.mz-preset', { hasText: label }).click();
       await page.waitForTimeout(1200);
@@ -324,7 +324,7 @@ export const ROUTES = [
         await toPane(page, '.dz-round[data-open="true"]');
       } },
       { name: 'mandala-presets', path: M, wait: '.dz-controls', only: 'desktop', prepare: async (page) => {
-        await page.getByRole('radio', { name: 'Presets' }).click();
+        await page.getByRole('button', { name: 'Presets', exact: true }).first().click();
         await page.waitForSelector('.mz-preset:last-of-type .mz-rings', { timeout: 30_000 });
         await page.waitForTimeout(500);
         await toPane(page, '.mz-presets');
@@ -344,13 +344,13 @@ export const ROUTES = [
         await toPane(page, '.dz-swatchpick');
       } },
       { name: 'mandala-surprise', path: M, wait: '.dz-controls', prepare: async (page) => {
-        await page.getByRole('radio', { name: 'Surprise me' }).click();
+        await page.getByRole('button', { name: 'Surprise me', exact: true }).first().click();
         await page.waitForSelector('.mz-vars li:nth-child(6) .mz-rings', { timeout: 60_000 });
         await page.waitForTimeout(800);
         await toPane(page, '.mz-vars');
       } },
       { name: 'mandala-surprise-preview', path: M, wait: '.dz-controls', only: 'desktop', prepare: async (page) => {
-        await page.getByRole('radio', { name: 'Surprise me' }).click();
+        await page.getByRole('button', { name: 'Surprise me', exact: true }).first().click();
         await page.waitForSelector('.mz-vars li:nth-child(6) .mz-rings', { timeout: 60_000 });
         await page.locator('.mz-var').nth(2).click();
         await page.waitForTimeout(2500);
@@ -518,7 +518,9 @@ export const ROUTES = [
   { name: 'amigurumi', path: '/amigurumi', wait: '.ami-editor' },
   { name: 'amigurumi-pattern', path: '/amigurumi', wait: '.ami-editor', only: 'phone', prepare: async (page) => { await page.getByRole('tab', { name: /^Pattern/ }).click(); await page.waitForTimeout(300); } },
   { name: 'gauge', path: '/amigurumi?tab=gauge', wait: '.ami-gauge' },
-  { name: 'about', path: '/about', wait: 'main h1' },
+  { name: 'settings', path: '/settings', wait: 'main h1' },
+  { name: 'design-hub', path: '/design', wait: 'main h1' },
+  { name: 'help-notation', path: '/help/notation', wait: 'main h1' },
   // blanket studio: examples loaded with #/blanket?demo=<id>; the results pane is the hero on desktop
   ...(() => {
     const ready = async (page) => { await page.waitForSelector('.bk-hero__svg', { timeout: 30_000, state: 'attached' }); await page.waitForTimeout(900); };
@@ -745,7 +747,7 @@ export const ROUTES = [
         },
       },
       {
-        name: 'yarn-settings', path: '/about', wait: 'main h1', only: 'desktop',
+        name: 'yarn-settings', path: '/settings', wait: 'main h1', only: 'desktop',
         prepare: async (page) => {
           await page.getByRole('button', { name: 'Add a yarn' }).first().click();
           let d = dlg(page);

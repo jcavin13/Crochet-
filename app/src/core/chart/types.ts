@@ -136,8 +136,11 @@ export interface ChartRound {
   last: number;
   /** Bounds of this round's symbols (inclusive of earlier rounds is up to the caller). */
   bounds: Bounds;
-  /** Spiral (unjoined) round: the radius rises by this much over the turn, from s0 (0 = closed round). */
-  spiral: number;
+  /**
+   * Worked on without a join (a spiral, "do not join"): drawn level like a joined round, with a
+   * small arrow at its first stitch pointing the way it is worked.
+   */
+  continuous?: boolean;
   /** Course coordinate where the round starts. */
   s0: number;
   /** Analytic flatness for this round (radial only). */

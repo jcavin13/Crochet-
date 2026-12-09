@@ -40,7 +40,7 @@ export function compilePattern(text: string): CompilePatternResult {
   // a shape: declaration the stitches do not bear out (notation.md 3.11): say so at the header
   // (a project's piece definitions get the same warning in core/project/compile.ts)
   if (c.pattern?.graph.shape) {
-    const message = shapeWarning(c.pattern.graph);
+    const message = shapeWarning(c.pattern.graph, { stars: true, seam: true });
     const h = p.ast.headers.find((x) => x.key === 'shape');
     if (message && h) c.diagnostics.push({ severity: 'warning', code: 'W_SHAPE', ...h.span, message });
   }

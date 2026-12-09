@@ -46,8 +46,60 @@ function soleAnchor(n: Node): Anchor | null {
   return n.into[0];
 }
 
+/**
+ * The stretches of working order a group of round k covers (rule v0.4.4, audit 2026-12-08 §4.1 c):
+ * one [first, last] node id — or, for a group split at the round's start / join seam (begun at the
+ * start of the round, "ch 3, 2 dc in same sp", and finished at its end, "3 dc in first sp, ch 2,
+ * join"), two: from its second part to the round's last node, and from the round's first node to the
+ * end of its first part. A group is split at the seam when it is two runs of the round's counting
+ * stitches with only other stitches between them and none before its first or after its last.
+ * Without `seam` (rules up to v0.4.3) always [[first, last]] — which, for a split group, is the
+ * whole round.
+ */
+export type Span = [number, number];
+export function groupSpans(g: Graph, ids: number[], seam = false): Span[] {
+  const lo = ids[0], hi = ids[ids.length - 1];
+  if (!seam || ids.length < 2) return [[lo, hi]];
+  const R = g.rounds[g.nodes[lo]?.round ?? -1];
+  if (!R || R.first < 0) return [[lo, hi]];
+  const inG = new Set(ids);
+  const other = (a: number, b: number) => {
+    for (let id = a; id <= b; id++) { const n = g.nodes[id]; if (!inG.has(id) && nodeCounts(n) && n.type !== 'slst' && n.type !== 'ch') return true; }
+    return false;
+  };
+  if (other(R.first, lo - 1) || other(hi + 1, R.last)) return [[lo, hi]];
+  const s = [...ids].sort((a, b) => a - b);
+  let cut = -1;
+  for (let i = 0; i + 1 < s.length; i++) if (other(s[i] + 1, s[i + 1] - 1)) { if (cut >= 0) return [[lo, hi]]; cut = i; }
+  return cut < 0 ? [[lo, hi]] : [[s[cut + 1], R.last], [R.first, s[cut]]];
+}
+/**
+ * A chain space [first, last chain] lies inside the spans: strictly between the group's own first
+ * and last node — for a group split at the seam, between its second part's first node and the
+ * round's end, or between the round's start and its first part's last node (the chains round the
+ * join; audit 2 §7: the bounds are strict at the group's members, inclusive only at the seam).
+ */
+export function spansHold(sp: Span[], first: number, last: number): boolean {
+  if (sp.length === 1) return first > sp[0][0] && last < sp[0][1];
+  const [[s2, end], [start, s1]] = sp;
+  return (first > s2 && last <= end) || (first >= start && last < s1);
+}
+/** Node ids of the spans, in working order (a split group: its second part, the join, then its first part). */
+export function spanIds(sp: Span[]): number[] {
+  const out: number[] = [];
+  for (const [a, b] of sp) for (let id = a; id <= b; id++) out.push(id);
+  return out;
+}
+/** Position of a group in a round of `total` counting stitches (`at`: id -> index): the middle of its span, round the seam for a split group. */
+function spanMid(sp: Span[], ids: number[], at: Map<number, number>, total: number): number {
+  if (sp.length === 1) return ((at.get(ids[0]) ?? 0) + (at.get(ids[ids.length - 1]) ?? 0)) / 2;
+  // (the second part starts, and the first part ends, on members of the group: counting stitches)
+  const p2 = sp[0][0], p1 = sp[1][1];
+  return (((at.get(p2) ?? 0) + (at.get(p1) ?? 0) + total) / 2) % total;
+}
+
 /** Groups of stitch-counting nodes of round k worked into one place (working order), with the round's chain spaces. */
-function groupsOf(g: Graph, k: number): { key: string; ids: number[]; chainInside: boolean }[] {
+function groupsOf(g: Graph, k: number, seam = false): { key: string; ids: number[]; chainInside: boolean }[] {
   const R = g.rounds[k];
   if (!R || R.first < 0) return [];
   const by = new Map<string, number[]>();
@@ -67,15 +119,15 @@ function groupsOf(g: Graph, k: number): { key: string; ids: number[]; chainInsid
   const spaces = g.spaces.filter((s) => s.round === k && s.kind === 'chsp' && s.chains.length);
   return order.map((key) => {
     const ids = by.get(key)!;
-    const lo = ids[0], hi = ids[ids.length - 1];
-    const chainInside = ids.length >= 2 && spaces.some((s) => s.chains[0] > lo && s.chains[s.chains.length - 1] < hi);
+    const sp = groupSpans(g, ids, seam);
+    const chainInside = ids.length >= 2 && spaces.some((s) => spansHold(sp, s.chains[0], s.chains[s.chains.length - 1]));
     return { key, ids, chainInside };
   });
 }
 
 /** Corner groups of round k (see the module comment); [] when the round has none. */
-export function cornerGroups(g: Graph, k: number): number[][] {
-  const gs = groupsOf(g, k);
+export function cornerGroups(g: Graph, k: number, seam = false): number[][] {
+  const gs = groupsOf(g, k, seam);
   const A = gs.filter((x) => x.chainInside);
   if (A.length) return A.map((x) => x.ids);
   let max = 0;
@@ -86,7 +138,7 @@ export function cornerGroups(g: Graph, k: number): number[][] {
 }
 
 /** Corner groups evenly spaced round the round (by stitch count), and stitches between them. */
-function evenWithSides(g: Graph, k: number, groups: number[][]): boolean {
+function evenWithSides(g: Graph, k: number, groups: number[][], seam = false): boolean {
   const n = groups.length;
   const R = g.rounds[k];
   const counting: number[] = [];
@@ -96,7 +148,7 @@ function evenWithSides(g: Graph, k: number, groups: number[][]): boolean {
   const inGroup = new Set(groups.flat());
   if (total - inGroup.size < n) return false; // no sides
   const at = new Map(counting.map((id, i) => [id, i] as [number, number]));
-  const mid = groups.map((ids) => ((at.get(ids[0]) ?? 0) + (at.get(ids[ids.length - 1]) ?? 0)) / 2).sort((a, b) => a - b);
+  const mid = groups.map((ids) => spanMid(groupSpans(g, ids, seam), ids, at, total)).sort((a, b) => a - b);
   const want = total / n;
   for (let j = 0; j < n; j++) {
     const gap = j + 1 < n ? mid[j + 1] - mid[j] : mid[0] + total - mid[n - 1];
@@ -123,14 +175,14 @@ export function detectStadium(g: Graph): boolean {
 export const LOOP_CHAINS = 7;
 
 /** Some corner group of round k has a chain space of ≥ LOOP_CHAINS chains inside it or is worked into one. */
-function loopGroups(g: Graph, k: number, cg: number[][]): boolean {
+function loopGroups(g: Graph, k: number, cg: number[][], seam = false): boolean {
   const long = g.spaces.filter((s) => s.kind === 'chsp' && s.chains.length >= LOOP_CHAINS);
   if (!long.length) return false;
   const longIds = new Set(long.map((s) => s.id));
   const longChain = new Set(long.flatMap((s) => s.chains));
   for (const ids of cg) {
-    const lo = ids[0], hi = ids[ids.length - 1];
-    if (long.some((s) => s.round === k && s.chains[0] > lo && s.chains[s.chains.length - 1] < hi)) return true;
+    const sp = groupSpans(g, ids, seam);
+    if (long.some((s) => s.round === k && spansHold(sp, s.chains[0], s.chains[s.chains.length - 1]))) return true;
     for (const id of ids) {
       const a = soleAnchor(g.nodes[id]);
       if (a && ('space' in a ? longIds.has(a.space) : longChain.has(a.node))) return true;
@@ -139,29 +191,34 @@ function loopGroups(g: Graph, k: number, cg: number[][]): boolean {
   return false;
 }
 
-/** Options of the detectors: the declared-shape threshold (`CornerShare`, default a third). */
-export interface DetectOptions { corners?: CornerShare }
+/**
+ * Options of the detectors: the declared-shape threshold (`CornerShare`, default a third); `seam`
+ * (rule v0.4.4): a corner group split at the round's start / join seam is read as one corner there
+ * (`groupSpans`); `stars` (`shapeVerdict` only): an undeclared star is reported as the circle the
+ * flatness rule judges it as (v0.4.2 on; audit 2026-12-08 §4.1 d).
+ */
+export interface DetectOptions { corners?: CornerShare; seam?: boolean; stars?: boolean }
 
 /** Polygon worked from the centre, or null (see the module comment). */
 export function detectPolygon(g: Graph, opts: DetectOptions = {}): PolygonInfo | null {
   if (g.shape) {
     if (g.shape.n < 3 || g.shape.rect || detectStadium(g)) return null;
-    const v = guidedPolygon(g, g.shape.n, { from: g.shape.from, corners: opts.corners });
-    return v.info ?? detectPolygonUnguided(g);
+    const v = guidedPolygon(g, g.shape.n, { from: g.shape.from, corners: opts.corners, seam: opts.seam });
+    return v.info ?? detectPolygonUnguided(g, opts.seam);
   }
-  return detectPolygonUnguided(g);
+  return detectPolygonUnguided(g, opts.seam);
 }
 
 /** The detector without a declaration (the rules of the module comment). */
-export function detectPolygonUnguided(g: Graph): PolygonInfo | null {
+export function detectPolygonUnguided(g: Graph, seam = false): PolygonInfo | null {
   const rounds = g.rounds;
   if (rounds.length < 3 || rounds.some((r) => r.kind === 'row')) return null;
   if (detectStadium(g)) return null;
   const per: (number[][] | null)[] = rounds.map((R, k) => {
     if (k === 0 || R.first < 0 || R.kind !== 'round') return null;
-    const cg = cornerGroups(g, k);
-    if (cg.length < 3 || cg.length > 8 || loopGroups(g, k, cg)) return null;
-    return evenWithSides(g, k, cg) ? cg : null;
+    const cg = cornerGroups(g, k, seam);
+    if (cg.length < 3 || cg.length > 8 || loopGroups(g, k, cg, seam)) return null;
+    return evenWithSides(g, k, cg, seam) ? cg : null;
   });
   const last = rounds.length - 1;
   const nLast = per[last]?.length ?? 0;
@@ -177,12 +234,12 @@ export function detectPolygonUnguided(g: Graph): PolygonInfo | null {
   // earlier rounds that are all corners (a granny square's round 2: corner groups only) start the polygon
   const allCorners = (k: number) => {
     if (k < 1 || rounds[k].kind !== 'round') return false;
-    const cg = cornerGroups(g, k);
+    const cg = cornerGroups(g, k, seam);
     return cg.length === n;
   };
   while (from - 1 >= 1 && allCorners(from - 1)) { from--; ks.unshift(from); }
   const groups = new Map<number, number[][]>();
-  for (const k of ks) groups.set(k, per[k] ?? cornerGroups(g, k));
+  for (const k of ks) groups.set(k, per[k] ?? cornerGroups(g, k, seam));
   return { n, from, groups };
 }
 
@@ -193,9 +250,9 @@ export function detectPolygonUnguided(g: Graph): PolygonInfo | null {
  * to point, not along straight sides, so the flatness check judges it by the circle rule (its points
  * scallop the edge, R4). The detector itself (chart, sim) still calls it a polygon.
  */
-export function starPolygon(g: Graph, info: PolygonInfo): boolean {
+export function starPolygon(g: Graph, info: PolygonInfo, seam = false): boolean {
   if (info.declared || info.stadium) return false;
-  for (let k = info.from; k < g.rounds.length; k++) if (pointedRound(g, k, info.n)) return true;
+  for (let k = info.from; k < g.rounds.length; k++) if (pointedRound(g, k, info.n, seam)) return true;
   return false;
 }
 
@@ -204,15 +261,16 @@ export function starPolygon(g: Graph, info: PolygonInfo): boolean {
  * (the last one wrapping round to the first) holds chains and exactly one slip stitch worked into an
  * earlier round — the valley the chains dip to — and no other stitch.
  */
-function pointedRound(g: Graph, k: number, n: number): boolean {
+function pointedRound(g: Graph, k: number, n: number, seam = false): boolean {
   const R = g.rounds[k];
   if (!R || R.first < 0 || R.kind !== 'round') return false;
-  const cg = cornerGroups(g, k);
+  const cg = cornerGroups(g, k, seam);
   if (cg.length !== n) return false;
   const ids: number[] = [];
   for (let id = R.first; id <= R.last; id++) ids.push(id);
   const pos = new Map(ids.map((id, i) => [id, i] as [number, number]));
-  const spans = cg.map((gr) => [pos.get(gr[0])!, pos.get(gr[gr.length - 1])!] as [number, number]).sort((a, b) => a[0] - b[0]);
+  // (v0.4.4 a group split at the seam: from its second part, round the join, to the end of its first)
+  const spans = cg.map((gr) => { const sp = groupSpans(g, gr, seam); return sp.length === 1 ? [pos.get(gr[0])!, pos.get(gr[gr.length - 1])!] as [number, number] : [pos.get(sp[0][0])!, pos.get(sp[1][1])! + ids.length] as [number, number]; }).sort((a, b) => a[0] - b[0]);
   for (let j = 0; j < spans.length; j++) {
     const from = spans[j][1] + 1, to = j + 1 < spans.length ? spans[j + 1][0] : spans[0][0] + ids.length;
     let chains = 0, valleys = 0;
@@ -268,20 +326,20 @@ export function borderCornerGroups(g: Graph): Map<number, number[][]> {
 export function detectStadiumRectangle(g: Graph, opts: DetectOptions = {}): PolygonInfo | null {
   if (g.shape) {
     if (g.shape.n === 0 || !(g.shape.rect || (g.shape.n === 4 && detectStadium(g)))) return null;
-    const v = guidedPolygon(g, 4, { from: g.shape.from, even: false, corners: opts.corners });
+    const v = guidedPolygon(g, 4, { from: g.shape.from, even: false, corners: opts.corners, seam: opts.seam });
     if (v.info) return { ...v.info, stadium: detectStadium(g) || undefined };
-    return detectStadiumRectangleUnguided(g);
+    return detectStadiumRectangleUnguided(g, opts.seam);
   }
-  return detectStadiumRectangleUnguided(g);
+  return detectStadiumRectangleUnguided(g, opts.seam);
 }
 
-function detectStadiumRectangleUnguided(g: Graph): PolygonInfo | null {
+function detectStadiumRectangleUnguided(g: Graph, seam = false): PolygonInfo | null {
   if (!detectStadium(g)) return null;
   const rounds = g.rounds;
   const four = (k: number): number[][] | null => {
     const R = rounds[k];
     if (k < 1 || !R || R.first < 0 || R.kind !== 'round') return null;
-    const cg = cornerGroups(g, k);
+    const cg = cornerGroups(g, k, seam);
     if (cg.length !== 4) return null;
     let total = 0;
     for (let id = R.first; id <= R.last; id++) { const m = g.nodes[id]; if (nodeCounts(m) && m.type !== 'slst' && m.type !== 'ch') total++; }
@@ -338,7 +396,7 @@ function countingIds(g: Graph, k: number): number[] {
 }
 
 /** Places of round k (see above), in working order; `corner` = anchor keys that continue a corner. */
-export function guidedPlaces(g: Graph, k: number, corner: Set<string> | null): { places: GuidedPlace[]; total: number } {
+export function guidedPlaces(g: Graph, k: number, corner: Set<string> | null, seam = false): { places: GuidedPlace[]; total: number } {
   const ids = countingIds(g, k);
   const at = new Map(ids.map((id, i) => [id, i] as [number, number]));
   const by = new Map<string, number[]>();
@@ -357,11 +415,11 @@ export function guidedPlaces(g: Graph, k: number, corner: Set<string> | null): {
   for (const s of g.spaces) if (s.round === k && s.kind === 'chsp') for (const c of s.chains) chsp.add(c);
   const places = order.map((key) => {
     const l = by.get(key)!;
-    const lo = l[0], hi = l[l.length - 1];
+    const sp = groupSpans(g, l, seam);
     let inside = 0;
-    for (let id = lo + 1; id < hi; id++) if (chsp.has(id)) inside++;
+    for (const id of spanIds(sp)) if (chsp.has(id) && spansHold(sp, id, id)) inside++;
     const mass = l.length - 1 + inside;
-    return { key, ids: l, mass, pos: ((at.get(lo) ?? 0) + (at.get(hi) ?? 0)) / 2, cont: mass >= 1 && !!corner && corner.has(key) };
+    return { key, ids: l, mass, pos: spanMid(sp, l, at, ids.length), cont: mass >= 1 && !!corner && corner.has(key) };
   });
   return { places, total: ids.length };
 }
@@ -391,16 +449,16 @@ const evenOk = (pos: number[], total: number, n: number) => gapError(pos, total,
  * every place's increase mass (`ch 5` arcs among `ch 3` arcs, `ch 8` arcs among 5-dc groups),
  * and evenly spaced (not for a rectangle). The corner target is the arc (its chain space).
  */
-export function guidedArcs(g: Graph, k: number, n: number, places: GuidedPlace[], total: number, even: boolean): GuidedPlace[] | null {
+export function guidedArcs(g: Graph, k: number, n: number, places: GuidedPlace[], total: number, even: boolean, seam = false): GuidedPlace[] | null {
   const R = g.rounds[k];
   if (!R || R.first < 0 || !total) return null;
-  const spans = places.filter((p) => p.ids.length >= 2).map((p) => [p.ids[0], p.ids[p.ids.length - 1]] as [number, number]);
+  const spans = places.filter((p) => p.ids.length >= 2).map((p) => groupSpans(g, p.ids, seam));
   const ids = countingIds(g, k);
   const arcs: GuidedPlace[] = [];
   for (const sp of g.spaces) {
     if (sp.round !== k || sp.kind !== 'chsp' || !sp.chains.length) continue;
     const lo = sp.chains[0], hi = sp.chains[sp.chains.length - 1];
-    if (spans.some(([a, b]) => lo > a && hi < b)) continue; // inside a place: part of a group
+    if (spans.some((sp) => spansHold(sp, lo, hi))) continue; // inside a place: part of a group
     let before = 0;
     for (const id of ids) if (id < lo) before++;
     arcs.push({ key: `s${sp.id}`, ids: sp.chains.slice(), mass: sp.chains.length, pos: before - 0.5, cont: false, arc: sp.id });
@@ -420,8 +478,8 @@ export function guidedArcs(g: Graph, k: number, n: number, places: GuidedPlace[]
  * The n corners of one round (place lists in working order), or null. `strict`: only when they
  * stand out without continuing the round below's corners (used to find where the polygon starts).
  */
-export function guidedRound(g: Graph, k: number, n: number, corner: Set<string> | null, opts: { strict?: boolean; even?: boolean } = {}): GuidedPlace[] | null {
-  const { places, total } = guidedPlaces(g, k, corner);
+export function guidedRound(g: Graph, k: number, n: number, corner: Set<string> | null, opts: { strict?: boolean; even?: boolean; seam?: boolean } = {}): GuidedPlace[] | null {
+  const { places, total } = guidedPlaces(g, k, corner, opts.seam);
   const even = opts.even !== false;
   const byMass = (): GuidedPlace[] | null => {
     const cand = places.filter((p) => p.mass >= 1);
@@ -439,11 +497,11 @@ export function guidedRound(g: Graph, k: number, n: number, corner: Set<string> 
     return [...chosen].sort((a, b) => a.ids[0] - b.ids[0]);
   };
   // no corners by increase mass: the round may turn its corners with bare chain arcs
-  return byMass() ?? guidedArcs(g, k, n, places, total, even);
+  return byMass() ?? guidedArcs(g, k, n, places, total, even, opts.seam);
 }
 
 /** Anchor keys that continue the corners of round k into round k+1: its groups' nodes and the chain spaces inside them. */
-function cornerKeysOf(g: Graph, k: number, groups: GuidedPlace[]): Set<string> {
+function cornerKeysOf(g: Graph, k: number, groups: GuidedPlace[], seam = false): Set<string> {
   const out = new Set<string>();
   for (const p of groups) {
     if (p.arc !== undefined) {
@@ -452,9 +510,9 @@ function cornerKeysOf(g: Graph, k: number, groups: GuidedPlace[]): Set<string> {
       for (const id of p.ids) out.add(`n${id}`);
       continue;
     }
-    const lo = p.ids[0], hi = p.ids[p.ids.length - 1];
-    for (let id = lo; id <= hi; id++) out.add(`n${id}`);
-    for (const s of g.spaces) if (s.round === k && s.kind === 'chsp' && s.chains.length && s.chains[0] > lo && s.chains[s.chains.length - 1] < hi) out.add(`s${s.id}`);
+    const sp = groupSpans(g, p.ids, seam);
+    for (const id of spanIds(sp)) out.add(`n${id}`);
+    for (const s of g.spaces) if (s.round === k && s.kind === 'chsp' && s.chains.length && spansHold(sp, s.chains[0], s.chains[s.chains.length - 1])) out.add(`s${s.id}`);
   }
   return out;
 }
@@ -498,8 +556,8 @@ export interface GuidedResult {
 }
 
 /** Natural repeat of round k: the number of places sharing the round's largest increase mass, if they are evenly spaced. */
-function naturalFold(g: Graph, k: number): number {
-  const { places, total } = guidedPlaces(g, k, null);
+function naturalFold(g: Graph, k: number, seam = false): number {
+  const { places, total } = guidedPlaces(g, k, null, seam);
   let max = 0;
   for (const p of places) max = Math.max(max, p.mass);
   if (max < 1) return 0;
@@ -508,7 +566,8 @@ function naturalFold(g: Graph, k: number): number {
 }
 
 /** Guided detection for a declared n-gon (see above). */
-export function guidedPolygon(g: Graph, n: number, opts: { from?: number; even?: boolean; corners?: CornerShare } = {}): GuidedResult {
+export function guidedPolygon(g: Graph, n: number, opts: { from?: number; even?: boolean; corners?: CornerShare; seam?: boolean } = {}): GuidedResult {
+  const seam = !!opts.seam;
   const rounds = g.rounds;
   const even = opts.even !== false;
   const word = n === 4 && !even ? 'rectangle' : (SHAPE_WORDS[n] ?? `${n}-gon`);
@@ -517,7 +576,7 @@ export function guidedPolygon(g: Graph, n: number, opts: { from?: number; even?:
   const isRound = (k: number) => k >= 1 && rounds[k].kind === 'round' && rounds[k].first >= 0;
   let from = opts.from !== undefined && opts.from >= 1 ? opts.from : -1;
   if (from < 0) {
-    for (let k = 1; k < rounds.length && from < 0; k++) if (isRound(k) && guidedRound(g, k, n, null, { strict: true, even })) from = k;
+    for (let k = 1; k < rounds.length && from < 0; k++) if (isRound(k) && guidedRound(g, k, n, null, { strict: true, even, seam })) from = k;
   }
   if (from < 0) from = rounds.findIndex((_r, k) => isRound(k));
   if (from < 0) return none();
@@ -526,14 +585,14 @@ export function guidedPolygon(g: Graph, n: number, opts: { from?: number; even?:
   let corner: Set<string> | null = null;
   for (let k = from; k < rounds.length; k++) {
     if (!isRound(k)) { corner = null; continue; }
-    const gs = guidedRound(g, k, n, corner, { even });
+    const gs = guidedRound(g, k, n, corner, { even, seam });
     if (gs) {
       groups.set(k, gs.map((p) => p.ids));
       found.push(k);
       const inG = new Set(gs.map((p) => p.key));
-      const sideMax = Math.max(0, ...guidedPlaces(g, k, null).places.filter((p) => !inG.has(p.key)).map((p) => p.mass));
+      const sideMax = Math.max(0, ...guidedPlaces(g, k, null, seam).places.filter((p) => !inG.has(p.key)).map((p) => p.mass));
       if (Math.min(...gs.map((p) => p.mass)) <= sideMax) plain.push(k);
-      corner = cornerKeysOf(g, k, gs);
+      corner = cornerKeysOf(g, k, gs, seam);
     } else {
       missing.push(k);
       corner = corner ? carryKeys(g, k, corner) : null;
@@ -542,7 +601,7 @@ export function guidedPolygon(g: Graph, n: number, opts: { from?: number; even?:
   const span = found.length + missing.length;
   if (!guidedAccepts(found.length, span, opts.corners)) {
     const folds = new Map<number, number>();
-    for (let k = from; k < rounds.length; k++) if (isRound(k)) { const f = naturalFold(g, k); if (f) folds.set(f, (folds.get(f) ?? 0) + 1); }
+    for (let k = from; k < rounds.length; k++) if (isRound(k)) { const f = naturalFold(g, k, seam); if (f) folds.set(f, (folds.get(f) ?? 0) + 1); }
     const top = [...folds].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0];
     const what = top && top[0] !== n ? `the rounds repeat ${top[0]} times` : `no ${n} corners stand out in most rounds`;
     return { info: null, found, missing, problem: `declared ${word} but ${what}` };
@@ -583,10 +642,12 @@ export function shapeVerdict(g: Graph, opts: DetectOptions = {}): ShapeVerdict {
   if (decl) {
     if (decl.n === 0) return { shape: 'circle', n: 0, name: 'circle', source: 'declared' };
     const rect = !!decl.rect || (decl.n === 4 && detectStadium(g));
-    const v = guidedPolygon(g, rect ? 4 : decl.n, { from: decl.from, even: !rect, corners: opts.corners });
+    const v = guidedPolygon(g, rect ? 4 : decl.n, { from: decl.from, even: !rect, corners: opts.corners, seam: opts.seam });
     const name = decl.rect ? 'rectangle' : SHAPE_WORDS[decl.n] ?? `${decl.n}-gon`;
     if (v.info) return { shape: 'polygon', n: decl.n, name, source: 'declared' };
-    const fall = inRound ? detectPolygonUnguided(g) ?? detectStadiumRectangleUnguided(g) : null;
+    // (opts.stars) a star found by the fallback is judged as a circle by the rule (audit 2 §7)
+    const unguided = inRound ? detectPolygonUnguided(g, opts.seam) : null;
+    const fall = inRound ? (unguided && !(opts.stars && starPolygon(g, unguided, opts.seam)) ? unguided : null) ?? detectStadiumRectangleUnguided(g, opts.seam) : null;
     // the rules for an undeclared piece find the declared shape itself: the declaration is borne
     // out (detectPolygon falls back to those corners), so there is nothing to warn about — a
     // warning that says "declared square … judged as a square" would contradict itself
@@ -605,21 +666,23 @@ export function shapeVerdict(g: Graph, opts: DetectOptions = {}): ShapeVerdict {
       ? { shape: 'polygon', n: fall.n, name: fallName, source: 'detected', problem: v.problem }
       : { shape: 'circle', n: 0, name: 'circle', source: 'default', problem: v.problem };
   }
-  const p = inRound ? detectPolygonUnguided(g) ?? detectStadiumRectangleUnguided(g) : null;
+  const det = inRound ? detectPolygonUnguided(g, opts.seam) : null;
+  // (opts.stars) an undeclared star is judged as a circle by the flatness rule (v0.4.2 on): say so
+  const p = (det && !(opts.stars && starPolygon(g, det, opts.seam)) ? det : null) ?? (inRound ? detectStadiumRectangleUnguided(g, opts.seam) : null);
   if (p) return { shape: 'polygon', n: p.n, name: p.stadium ? 'rectangle' : SHAPE_WORDS[p.n] ?? `${p.n}-gon`, source: 'detected' };
   const out: ShapeVerdict = { shape: 'circle', n: 0, name: 'circle', source: 'default' };
-  if (!inRound || g.rounds.length < 2) return out;
+  if (!inRound || g.rounds.length < 2 || det) return out; // (det: a star, judged as a circle — not a shape to declare)
   // corner-like structure: some round has 3–8 corner groups (the unguided detector's groups)
   const tally = new Map<number, number>();
   for (let k = 1; k < g.rounds.length; k++) {
     if (g.rounds[k].kind !== 'round') continue;
-    const c = cornerGroups(g, k).length;
+    const c = cornerGroups(g, k, opts.seam).length;
     if (c >= 3 && c <= 8) tally.set(c, (tally.get(c) ?? 0) + 1);
   }
   const stadium = detectStadium(g);
   for (const [c] of [...tally].sort((a, b) => b[1] - a[1] || a[0] - b[0])) {
     if (stadium && c !== 4) continue;
-    const v = guidedPolygon(g, c, { even: !stadium, corners: opts.corners });
+    const v = guidedPolygon(g, c, { even: !stadium, corners: opts.corners, seam: opts.seam });
     const last = g.rounds.length - 1;
     if (v.info && v.found.includes(last)) return { ...out, suggest: { n: c, name: stadium ? 'rectangle' : SHAPE_WORDS[c] ?? `${c}-gon` } };
   }
@@ -631,9 +694,10 @@ export function shapeVerdict(g: Graph, opts: DetectOptions = {}): ShapeVerdict {
  * undefined when it fits — the same text for a single-piece file and for a piece definition of a
  * project (spec/project.md): a declared shape is never dropped silently.
  */
-export function shapeWarning(g: Graph): string | undefined {
+export function shapeWarning(g: Graph, opts: DetectOptions = {}): string | undefined {
   if (!g.shape) return undefined;
-  const v = shapeVerdict(g);
+  // (opts: the rule's detection options, `{ stars: true, seam: true }` for v0.4.4; default as before)
+  const v = shapeVerdict(g, opts);
   if (!v.problem) return undefined;
   if (v.fromMismatch !== undefined) return `${v.problem}, so the flatness check, chart and 3D view judge it as a ${v.name} from ${g.rounds[v.fromMismatch]?.label ?? 'there'} — check the shape-from: header.`;
   return `${v.problem}, so the flatness check, chart and 3D view judge it as ${v.shape === 'circle' ? 'a circle' : `a ${v.name} (detected)`} — check the corners or the shape: header.`;

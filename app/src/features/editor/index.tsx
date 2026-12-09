@@ -178,18 +178,8 @@ function EditorView({ cur, onNew, newDialog }: { cur: ReturnType<typeof useCurre
             onChange={(v) => convertTerms(v)}
             options={[{ value: 'US', label: 'US', title: 'US terms (sc, dc…)' }, { value: 'UK', label: 'UK', title: 'UK terms (dc, tr…)' }]}
           />
+          {/* Chart and 3D are the workspace's other tabs (top bar); the counter is its own tab */}
           <div className="ed-open" role="group" aria-label="Open this pattern in">
-            {cur.pattern?.graph.pieces ? (
-              <>
-                <Link className={buttonClass('default', 'sm')} to={patternHref('chart', cur.id!)} title="The assembled chart: every piece placed, joins and seams drawn"><Icon name="chart" size={18} />Chart</Link>
-                <Link className={buttonClass('default', 'sm')} to={patternHref('sim', cur.id!)} title="The assembled 3D view: every piece grown, placed and joined"><Icon name="cube" size={18} />3D</Link>
-              </>
-            ) : (
-              <>
-                <Link className={buttonClass('default', 'sm')} to={patternHref('chart', cur.id!)}><Icon name="chart" size={18} />Chart</Link>
-                <Link className={buttonClass('default', 'sm')} to={patternHref('sim', cur.id!)}><Icon name="cube" size={18} />3D</Link>
-              </>
-            )}
             <Link className={buttonClass('default', 'sm')} to={patternHref('counter', cur.id!)}><Icon name="counter" size={18} />Counter</Link>
           </div>
           <Menu
@@ -209,7 +199,7 @@ function EditorView({ cur, onNew, newDialog }: { cur: ReturnType<typeof useCurre
       {cur.readOnly && (
         <div className="ed-banner">
           <Icon name="info" />
-          <span>This is a built-in example. Start typing to make your own copy, or <button type="button" className="ed-linkbtn" onClick={() => { cur.duplicate(); toast('Copied to My patterns'); }}>duplicate it</button>.</span>
+          <span>This is an example pattern. Start typing to make your own copy, or <button type="button" className="ed-linkbtn" onClick={() => { cur.duplicate(); toast('Copied to My patterns'); }}>duplicate it</button>.</span>
         </div>
       )}
 
@@ -304,7 +294,7 @@ function EditorView({ cur, onNew, newDialog }: { cur: ReturnType<typeof useCurre
         ]}
       />
       <p className="ed-hint muted small">
-        Notation guide: <code>spec/notation.md</code>. Saved automatically in this browser · <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>S</kbd> saves now.
+        <Link to="/help/notation">How to write a pattern</Link> · Saved automatically on this device<span className="ed-hint__keys"> · <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>S</kbd> saves now</span>.
       </p>
 
       {newDialog}

@@ -1,9 +1,12 @@
-import { Component, Suspense, lazy, useEffect, type ComponentType, type ReactNode } from 'react';
-import { HashRouter, Link, Route, Routes, useLocation } from 'react-router-dom';
+import { Component, Fragment, Suspense, lazy, useEffect, type ComponentType, type ReactNode } from 'react';
+import { HashRouter, Link, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { Button, EmptyState, buttonClass } from '@/ui';
 import { useLibrary } from '@/store/library';
 import { useSettings } from '@/store/settings';
+import { deletePersistent } from '@/store/persistentState';
+import { designerStateKeys } from './designerReset';
 import { Layout } from './Layout';
+import { ROUTE_TABLE, type PageKey, type RouteDef } from './routes';
 
 // Each feature is a lazily loaded page: src/features/<name>/index.tsx, default export.
 const page = (load: () => Promise<{ default: ComponentType }>) => lazy(load);
@@ -15,28 +18,43 @@ const Sim = page(() => import('@/features/sim/index.tsx'));
 const Designer = page(() => import('@/features/designer/index.tsx'));
 const Counter = page(() => import('@/features/counter/index.tsx'));
 const Amigurumi = page(() => import('@/features/amigurumi/index.tsx'));
-const About = page(() => import('@/features/about/index.tsx'));
+const Settings = page(() => import('@/features/about/index.tsx'));
+const NotationGuide = page(() => import('@/features/about/NotationGuide.tsx'));
+const DesignHub = page(() => import('@/features/gallery/DesignHub.tsx'));
 const Blanket = page(() => import('@/features/blanket/index.tsx'));
 const Motifs = page(() => import('@/features/motif/index.tsx'));
 const Edging = page(() => import('@/features/edging/index.tsx'));
 const Vintage = page(() => import('@/features/gallery/vintage/VintagePage.tsx'));
 const Techniques = page(() => import('@/features/gallery/vintage/TechniquesPage.tsx'));
 
-class RouteErrorBoundary extends Component<{ children: ReactNode; resetKey: string }, { error?: Error }> {
-  state: { error?: Error } = {};
+class RouteErrorBoundary extends Component<{ children: ReactNode; resetKey: string; pathname: string; search: string }, { error?: Error; epoch: number; resetting?: boolean }> {
+  state: { error?: Error; epoch: number; resetting?: boolean } = { epoch: 0 };
   static getDerivedStateFromError(error: Error) { return { error }; }
   componentDidCatch(error: Error) { console.error('[route] crashed', error); }
   componentDidUpdate(prev: { resetKey: string }) {
     if (prev.resetKey !== this.props.resetKey && this.state.error) this.setState({ error: undefined });
   }
+  /** Clear the designer's saved working state (it may be what crashes the page), then draw it afresh. */
+  resetDesigner = async (keys: string[]) => {
+    this.setState({ resetting: true });
+    try { await Promise.all(keys.map((k) => deletePersistent(k))); } catch (e) { console.warn('[route] reset failed', e); }
+    this.setState((s) => ({ error: undefined, resetting: false, epoch: s.epoch + 1 }));
+  };
   render() {
-    if (!this.state.error) return this.props.children;
+    // a new epoch remounts the page, so its saved state is read again from storage
+    if (!this.state.error) return <Fragment key={this.state.epoch}>{this.props.children}</Fragment>;
+    const keys = designerStateKeys(this.props.pathname, this.props.search);
     return (
       <EmptyState
         title="This page hit a snag"
-        actions={<><Button onClick={() => this.setState({ error: undefined })}>Try again</Button><Link className={buttonClass('primary')} to="/">Go home</Link></>}
+        actions={<>
+          {keys.length > 0 && <Button variant="primary" disabled={this.state.resetting} onClick={() => void this.resetDesigner(keys)}>Reset this designer</Button>}
+          <Button onClick={() => this.setState({ error: undefined })}>Try again</Button>
+          <Link className={buttonClass(keys.length ? 'default' : 'primary')} to="/">Go home</Link>
+        </>}
       >
         {this.state.error.message || 'Something went wrong while drawing this page.'} Your patterns are safe — they are stored separately.
+        {keys.length > 0 && ' Reset this designer clears only the design you were working on here, so it opens with its starting design.'}
       </EmptyState>
     );
   }
@@ -47,7 +65,20 @@ function PageLoading() {
 }
 
 function NotFound() {
-  return <EmptyState title="Nothing on this page" actions={<Link className={buttonClass('primary')} to="/">Back to the gallery</Link>}>That link doesn't lead anywhere in Crochet Tools.</EmptyState>;
+  return <EmptyState title="Nothing on this page" actions={<Link className={buttonClass('primary')} to="/">Go home</Link>}>That link doesn't lead anywhere in Crochet Tools.</EmptyState>;
+}
+
+const PAGES: Record<PageKey, ComponentType> = {
+  home: Gallery, library: Library, vintage: Vintage, techniques: Techniques, help: NotationGuide,
+  design: DesignHub, lace: Designer, motifs: Motifs, blanket: Blanket, edging: Edging, amigurumi: Amigurumi,
+  editor: Editor, chart: Chart, sim: Sim, counter: Counter, settings: Settings, notfound: NotFound,
+};
+
+/** A route that moved: replace the URL with its new address (old links and bookmarks keep working). */
+function Redirect({ to }: { to: Extract<RouteDef, { redirect: unknown }>['redirect'] }) {
+  const params = useParams();
+  const { search } = useLocation();
+  return <Navigate to={to(params, search)} replace />;
 }
 
 function useThemeEffect() {
@@ -74,29 +105,20 @@ function ScrollToTop() {
 }
 
 function RoutedApp() {
-  const { pathname } = useLocation();
-  const seg = pathname.split('/')[1] ?? '';
+  const { pathname, search } = useLocation();
   return (
     <Layout>
       <ScrollToTop />
-      <RouteErrorBoundary resetKey={seg}>
+      {/* a crashed page recovers when you go anywhere else, including another pattern (:id) or
+          another mode of the same page (?kind=…) */}
+      <RouteErrorBoundary resetKey={pathname + search} pathname={pathname} search={search}>
         <Suspense fallback={<PageLoading />}>
           <Routes>
-            <Route path="/" element={<Gallery />} />
-            <Route path="/library" element={<Library />} />
-            <Route path="/editor/:id?" element={<Editor />} />
-            <Route path="/chart/:id?" element={<Chart />} />
-            <Route path="/sim/:id?" element={<Sim />} />
-            <Route path="/designer" element={<Designer />} />
-            <Route path="/counter/:id?" element={<Counter />} />
-            <Route path="/amigurumi" element={<Amigurumi />} />
-            <Route path="/blanket" element={<Blanket />} />
-            <Route path="/motifs" element={<Motifs />} />
-            <Route path="/edging" element={<Edging />} />
-            <Route path="/vintage/:slug?" element={<Vintage />} />
-            <Route path="/techniques" element={<Techniques />} />
-            <Route path="/about" element={<About />} />
-            <Route path="*" element={<NotFound />} />
+            {ROUTE_TABLE.map((r) => {
+              if ('redirect' in r) return <Route key={r.path} path={r.path} element={<Redirect to={r.redirect} />} />;
+              const Page = PAGES[r.page];
+              return <Route key={r.path} path={r.path} element={<Page />} />;
+            })}
           </Routes>
         </Suspense>
       </RouteErrorBoundary>

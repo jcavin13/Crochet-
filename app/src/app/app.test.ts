@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { builtins, defaultPatternId, fixtures } from './builtins';
 import { compilePattern, compilerAvailable } from './coreApi';
-import { NAV } from './nav';
+import { NAV, TABS } from './nav';
 import { templates } from './templates';
 
 describe('built-in patterns', () => {
@@ -48,6 +48,16 @@ describe('core adapter', () => {
 describe('navigation', () => {
   it('has one entry per route and unique paths', () => {
     expect(new Set(NAV.map((n) => n.path)).size).toBe(NAV.length);
-    expect(NAV.filter((n) => n.primary).length).toBeLessThanOrEqual(4); // + "More" = 5 tabs on phones
+    // five destinations on phones (was: four primary entries + "More"); see routes.test.ts
+    expect(TABS.length).toBe(5);
+    for (const n of NAV) expect(TABS.some((t) => t.key === n.tab), n.key).toBe(true);
+  });
+});
+
+describe('templates', () => {
+  it('each names the stitch sizes of the yarn it is written for', () => {
+    for (const t of templates) expect(t.text, t.title).toMatch(/^params: \S+/m);
+    const circle = templates.find((t) => t.id === 'flat-circle')!;
+    expect(circle.text).toMatch(/^params: worsted-4_5\.0mm$/m);
   });
 });

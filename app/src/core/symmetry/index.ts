@@ -96,6 +96,13 @@ export interface SymmetryOptions {
    * design's intent, not a defect: the report says so (`intended`) and in its summary.
    */
   intended?: string;
+  /**
+   * How a foundation chain (an oval's, worked on both sides) is read: 'line' (default) — a line of
+   * chains, which the half turn takes end for end; 'ring' — a ring of chains that can only be turned,
+   * as the analysis read it before 2026-12-09. The oval generator declares its header from the 'ring'
+   * reading so that its patterns keep their text (docs/generators_v7_plan.md).
+   */
+  foundation?: 'line' | 'ring';
 }
 
 /** What the analysis says about a declared group (SymmetryReport.intended). */
@@ -171,15 +178,32 @@ interface Ctx {
   L: number[];
   lab: number[][];
   mir: number[][];
+  /**
+   * A foundation chain (an oval's, worked on both sides): a line of chains, not a cycle. A line
+   * maps onto itself only unchanged or end for end (chain j ↔ chain L − 1 − j); it cannot be shifted.
+   */
+  lin: boolean[];
+}
+
+/** How the legs into a foundation line move: 'id' (unchanged), 'rev' (end for end), or either. */
+type LineMap = 'id' | 'rev';
+/** Of the maps still possible for the legs into a line, those this leg (a → b) allows. */
+function lineMaps(was: Set<LineMap> | undefined, a: number, b: number, Lq: number, gap = 0): Set<LineMap> {
+  const out = new Set<LineMap>();
+  for (const m of was ?? (['id', 'rev'] as LineMap[])) {
+    if (m === 'id' ? a === b : a + b + gap === Lq - 1) out.add(m);
+  }
+  return out;
 }
 
 /**
  * Is round r invariant under shifting its elements by p, with anchors in round q moving by
  * shift(q)? shift(q) === null: any constant shift (determined from the first leg into q).
  */
-function rotOK(c: Ctx, r: number, p: number, shift: (q: number) => number | null): boolean {
+function rotOK(c: Ctx, r: number, p: number, shift: (q: number) => number | null | LineMap): boolean {
   const L = c.L[r], lab = c.lab[r], el = c.seqs[r].elems;
   const D = new Map<number, number>();
+  const M = new Map<number, Set<LineMap>>();
   for (let i = 0; i < L; i++) {
     const j = (i + p) % L;
     if (lab[i] !== lab[j]) return false;
@@ -192,6 +216,14 @@ function rotOK(c: Ctx, r: number, p: number, shift: (q: number) => number | null
       const Lq = c.L[q];
       if (!Lq) continue;
       let s = shift(q);
+      if (c.lin[q]) {
+        // a line is not shifted: its legs stay put or go end for end (the half turn of an oval)
+        const m = lineMaps(s === 'id' || s === 'rev' ? new Set([s]) : M.get(q), a[k].pos, b[k].pos, Lq);
+        if (!m.size) return false;
+        M.set(q, m);
+        continue;
+      }
+      if (s === 'id' || s === 'rev') return false;
       if (s === null) {
         const known = D.get(q);
         const d = mod(b[k].pos - a[k].pos, Lq);
@@ -215,6 +247,7 @@ function mirrorCentres(c: Ctx, r: number, p: number, okPrev: (q: number, cq: num
   for (let cc = 0; cc < Math.min(p, L) && out.length < limit; cc++) {
     let ok = true;
     const C = new Map<number, number>();
+    const Mq = new Map<number, Set<LineMap>>();
     for (let i = 0; i < L && ok; i++) {
       const j = mod(cc - i, L);
       if (lab[j] !== mir[i]) { ok = false; break; }
@@ -227,6 +260,14 @@ function mirrorCentres(c: Ctx, r: number, p: number, okPrev: (q: number, cq: num
         if (bk.round !== q || bk.gap !== a[k].gap) { ok = false; break; }
         const Lq = c.L[q];
         if (!Lq) continue;
+        if (c.lin[q]) {
+          // a mirror of the round leaves a foundation line as it is (the axis along the line) or
+          // turns it end for end (the axis across it); both are symmetries of a line
+          const m = lineMaps(Mq.get(q), a[k].pos, bk.pos, Lq, a[k].gap);
+          if (!m.size) { ok = false; break; }
+          Mq.set(q, m);
+          continue;
+        }
         // a gap leg sits at pos + gap/2: the gap after a[k] mirrors onto the gap after bk
         const cq = mod(a[k].pos + bk.pos + a[k].gap, Lq);
         const known = C.get(q);
@@ -277,7 +318,9 @@ function defectTokens(c: Ctx, r: number, repaired: string[][], removed: Set<numb
       const pos = at(l.round, l.pos);
       const prev = last.get(l.round);
       last.set(l.round, pos);
-      return prev === undefined ? '?' : `${l.round === r - 1 ? '' : `q${l.round}:`}${mod(pos - prev, Lq)}`;
+      // into a foundation line: how far along it, either way (the half turn runs the line backwards)
+      const step = c.lin[l.round] ? Math.abs(pos - (prev ?? 0)) : mod(pos - (prev ?? 0), Lq);
+      return prev === undefined ? '?' : `${l.round === r - 1 ? '' : `q${l.round}:`}${step}`;
     }).join(',');
     const parts = { base: e.base, tls, deltas };
     return { id: intern.id(`${parts.base}|${tls}|${deltas}`), parts };
@@ -405,7 +448,7 @@ function describeDiff(seg: Tok[], ref: Tok[], humanSeg: string[], humanRef: stri
 // ---------------------------------------------------------------- main
 
 export function analyzeSymmetry(graph: Graph, opts: SymmetryOptions = {}): SymmetryReport {
-  const r = graph.pieces && graph.pieces.length ? analyzeProject(graph, opts) : analyzeSingle(graph);
+  const r = graph.pieces && graph.pieces.length ? analyzeProject(graph, opts) : analyzeSingle(graph, opts);
   if (!opts.intended || !r.applicable) return r;
   // a declared group: say how the stitches bear it out, right after the whole-piece line
   const intended = intendedOf(opts.intended, r.order, r.mirror);
@@ -416,7 +459,7 @@ export function analyzeSymmetry(graph: Graph, opts: SymmetryOptions = {}): Symme
 /** A multi-piece pattern: each definition on its own, and the arrangement (assembly.ts). */
 function analyzeProject(graph: Graph, opts: SymmetryOptions): SymmetryReport {
   const singles = new Map<Graph, SymmetryReport>();
-  const one = (g: Graph) => { let r = singles.get(g); if (!r) { r = analyzeSingle(g); singles.set(g, r); } return r; };
+  const one = (g: Graph) => { let r = singles.get(g); if (!r) { r = analyzeSingle(g, opts); singles.set(g, r); } return r; };
   const pieces = pieceSymmetries(graph, one);
   const assembly = analyzeArrangement(graph, opts.poses);
   const all = piecesOf(graph);
@@ -452,7 +495,7 @@ function analyzeProject(graph: Graph, opts: SymmetryOptions): SymmetryReport {
   return { order, mirror, group: `${mirror ? 'D' : 'C'}${order}`, rounds, defects, summary, applicable: true, pieces, ...(assembly ? { assembly } : {}) };
 }
 
-function analyzeSingle(graph: Graph): SymmetryReport {
+function analyzeSingle(graph: Graph, opts: SymmetryOptions = {}): SymmetryReport {
   const S = buildSequences(graph, { slipLoopAnchors: true });
   if (!S.applicable) {
     return {
@@ -466,6 +509,8 @@ function analyzeSingle(graph: Graph): SymmetryReport {
     L: S.rounds.map((r) => r.elems.length),
     lab: S.rounds.map((r) => r.elems.map((e) => intern.id(fullLabel(e)))),
     mir: S.rounds.map((r) => r.elems.map((e) => intern.id(mirrorLabel(e)))),
+    // a foundation chain of plain chains (an oval's): a line (see Ctx.lin)
+    lin: S.rounds.map((r) => opts.foundation !== 'ring' && graph.rounds[r.round]?.kind === 'foundation' && r.elems.length > 0 && r.elems.every((e) => e.kind === 'ch' && !e.legs.length)),
   };
   const nR = S.rounds.length;
   const cum: number[] = new Array(nR).fill(0);
@@ -480,6 +525,15 @@ function analyzeSingle(graph: Graph): SymmetryReport {
   for (let r = 0; r < nR; r++) {
     const L = c.L[r];
     if (!L) { cum[r] = cumPrev; cumMirror[r] = mirrorAlive; continue; }
+    if (c.lin[r]) {
+      // a line of chains: the half turn (end for end) and the two mirrors (along it, across it) —
+      // D2 — whatever its length; the rounds on it decide which of these the piece keeps
+      own[r] = 2; ownMirror[r] = true;
+      cum[r] = cumPrev === 0 ? 2 : gcd(2, cumPrev);
+      cumPrev = cum[r];
+      cumMirror[r] = mirrorAlive;
+      continue;
+    }
     // own order
     for (const n of divisorsDesc(L)) if (rotOK(c, r, L / n, () => null)) { own[r] = n; break; }
     // cumulative order
@@ -489,6 +543,8 @@ function analyzeSingle(graph: Graph): SymmetryReport {
     for (const n of divisorsDesc(bound)) {
       const ok = rotOK(c, r, L / n, (q) => {
         const Lq = c.L[q];
+        // a foundation line: unchanged by the whole turn, end for end by the half turn
+        if (c.lin[q]) return n === 1 ? 'id' : n === 2 ? 'rev' : NaN;
         if (Lq % n !== 0) return NaN; // impossible → mismatch
         return mod(dir * S.rounds[q].dir * (Lq / n), Lq);
       });
@@ -501,6 +557,7 @@ function analyzeSingle(graph: Graph): SymmetryReport {
     // cumulative mirror
     if (mirrorAlive) {
       const centres = mirrorCentres(c, r, L / cr, (q, cq) => {
+        if (c.lin[q]) return true;
         const Sq = S_m[q];
         if (!Sq) return true;
         const pq = c.L[q] / cum[q];
@@ -523,6 +580,8 @@ function analyzeSingle(graph: Graph): SymmetryReport {
   for (let r = 0; r < nR; r++) {
     const L = c.L[r];
     if (!L) continue;
+    // a foundation line has no repeat to break: it hands on its own symmetry (the half turn)
+    if (c.lin[r]) { cumBefore = cum[r]; continue; }
     const toks = defectTokens(c, r, repaired, removed, missing, dIntern);
     const t = toks.map((x) => x.id);
     // the order this round "should" have: what the piece had below it, else the next round's own
@@ -568,6 +627,20 @@ function analyzeSingle(graph: Graph): SymmetryReport {
         const el = S.rounds[r].elems;
         // only surplus: n whole copies and a few items between them (an extra stitch, not a changed one)
         const surplus = b.good === n && badLen === L - n * p && b.bad.every((x) => x.len < p);
+        // a near-symmetry is a round of exact copies with a slip in it: when the items that differ from
+        // the good copies are more than a quarter of the round, the round is not "n-fold except" (three
+        // deliberately unequal divisions are not a broken 3-fold), and nothing is reported. Corpus and
+        // fixtures: the largest slip kept is 4 items of 19 (21%), the smallest dropped 20 of 60 (33%).
+        const differing = (seg: { start: number; len: number }) => {
+          if (surplus) return seg.len;
+          const o = mod(seg.start - b!.wordStart, p);
+          const ref = Array.from({ length: p }, (_, j) => toks[(b!.wordStart + ((o + j) % p)) % L]);
+          const idx = Array.from({ length: seg.len }, (_, j) => toks[(seg.start + j) % L]);
+          if (seg.len === p) return idx.filter((x, j) => x.id !== ref[j].id).length;
+          const [a, z] = commonEnds(idx, ref);
+          return Math.max(seg.len - a - z, p - a - z);
+        };
+        if (4 * b.bad.reduce((x, seg) => x + differing(seg), 0) > L) continue;
         const nodes: number[] = [];
         let msgs: string[] = [];
         let stA = Infinity, stB = -Infinity;

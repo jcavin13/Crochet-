@@ -240,7 +240,7 @@ export function DesignTab({ state, setState, design, stale, params, onUseInLayou
               <tr key={r.index} className="dz-row-pick" onClick={() => { if (r.source >= 0 && !r.auto) { setSelected(r.source); setPane('design'); } }}>
                 <td>{r.index + 1}</td>
                 <td><span className="dz-motif">{LAYERS[r.kind as keyof typeof LAYERS]?.label ?? r.kind}{r.auto ? <Badge tone="outline">added</Badge> : null}</span><span className="dz-motif__sum">{r.shape === 'polygon' ? 'polygon rule' : 'circle rule'} · {r.stitches} sts</span></td>
-                <td>{r.class === 'n/a' ? '—' : r.loose ? <ShapeBadge shape="flat">flat (loose loops)</ShapeBadge> : <ShapeBadge shape={r.class} />}</td>
+                <td>{r.class === 'n/a' ? '—' : r.loose ? <ShapeBadge shape="flat" qualifier="loose-loops" /> : <ShapeBadge shape={r.class} />}</td>
                 <td className="dz-num-col">{pct(r.e)}</td>
                 <td className="dz-num-col">{cm(r.acrossMm)}</td>
               </tr>
@@ -391,7 +391,7 @@ function LayerList({ design, spec, params, palette, selected, onSelect, onLayers
                   <span className="dz-round__top">
                     <span className="dz-round__name">{info.label}</span>
                     {main && <span className="mo-round__cm">{cm(main.acrossMm)}</span>}
-                    {main && (main.loose ? <ShapeBadge shape="flat">loose loops</ShapeBadge> : <ShapeBadge shape={main.class === 'n/a' ? 'flat' : main.class} />)}
+                    {main && (main.loose ? <ShapeBadge shape="flat" qualifier="loose-loops" /> : <ShapeBadge shape={main.class === 'n/a' ? 'flat' : main.class} />)}
                     {ly.locked && <Badge tone="outline"><LockIcon size={12} /> locked</Badge>}
                   </span>
                   <span className="dz-round__sum">{pr ? roundWords(pr, plan) : 'could not be placed'}</span>

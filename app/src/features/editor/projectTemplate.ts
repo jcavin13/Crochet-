@@ -7,6 +7,7 @@ export const MOTIF_BLANKET_TEMPLATE = {
 terms: US
 yarn: worsted-4
 hook: 5.0mm
+params: worsted-4_5.0mm
 colors: A Cream #f2ead8; B Sage #a3b18a; C Clay #c97b5a
 join: as you go
 notation: 2

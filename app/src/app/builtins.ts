@@ -69,3 +69,9 @@ export const builtinById: Record<string, BuiltinRecord> = Object.fromEntries(bui
 
 /** Default pattern for routes opened without an id. */
 export const defaultPatternId = builtinById['fixture:simple_doily'] ? 'fixture:simple_doily' : builtins[0]?.id;
+
+/** First and last publication year of the vintage collection, e.g. "1846–1920" (from each file's headers). */
+export const vintageSpan: string = (() => {
+  const ys = vintage.map((b) => Number(/\b1[6-9]\d\d\b/.exec(`${b.license ?? ''} ${b.source ?? ''}`)?.[0])).filter((y) => y > 0);
+  return ys.length ? `${Math.min(...ys)}–${Math.max(...ys)}` : '';
+})();

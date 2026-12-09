@@ -134,7 +134,7 @@ const crownpoint: Motif = {
     { key: 'tall', label: 'Crown stitch', values: ['tr', 'dtr'] },
     { key: 'rounds', label: 'Rounds', values: [3, 4, 5, 6] },
   ],
-  credit: { book: 'Crochet and Drawn-Work (Corticelli), 1915', year: 1915, piece: 'Centrepiece with Coronation Cord, Fig. 72', slug: '', rounds: 'Rnds 13–18' },
+  credit: { book: 'The Priscilla Crochet Book: Centrepieces and Doilies', year: 1915, piece: 'Centrepiece with Coronation Cord, Figure 72', slug: '', rounds: 'Rnds 13–18' },
   span: (f) => num(f.rounds, 4),
   candidates(ctx, fixed) {
     const step = stepOf(ctx), span = ctx.span ?? 4;

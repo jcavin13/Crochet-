@@ -49,8 +49,8 @@ export function MyYarnsManager({ appParams }: { appParams: ParamSet }) {
                       {y.ballGrams && <span>{y.ballGrams} g balls</span>}
                       {y.fibre && <span>{y.fibre}</span>}
                       {c
-                        ? <Badge tone="ok" title={`Against ${paramSetById(c.paramsId)?.label ?? c.paramsId}, ${fmtDate(c.date)}`}>calibrated ×{c.factor.toFixed(2)}{c.kind === 'split' ? ` (loops ×${c.width!.toFixed(2)}, height ×${c.height!.toFixed(2)})` : ''}</Badge>
-                        : <Badge tone="outline">nominal</Badge>}
+                        ? <Badge tone="ok" title={`Against ${paramSetById(c.paramsId)?.label ?? c.paramsId}, ${fmtDate(c.date)}`}>measured ×{c.factor.toFixed(2)}{c.kind === 'split' ? ` (loops ×${c.width!.toFixed(2)}, height ×${c.height!.toFixed(2)})` : ''}</Badge>
+                        : <Badge tone="outline" title="No swatch yet: amounts are estimated from typical stitch sizes">not measured</Badge>}
                     </span>
                   </div>
                   <Menu label={`Actions for ${y.label}`} items={[

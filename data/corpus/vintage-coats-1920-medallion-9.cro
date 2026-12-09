@@ -1,0 +1,19 @@
+# Vintage transcription (public domain). Verbatim source: sources/vintage-coats-1920-medallion-9.txt
+title: Medallion No. 20 (J. & P. Coats Edgings, Insertions, Medallions Crochet Book No. 5)
+terms: US
+yarn: Coats Mercerized Crochet No. 50
+hook: not stated
+params: thread-10_1.5mm
+source: J. & P. Coats Edgings, Insertions, Medallions Crochet Book No. 5, designed by Anne Orr, J. & P. Coats (R.I.) Incorporated, Pawtucket, R.I., copyrighted 1920, printed p. 7, "Directions for No. 20" (photograph Plate 20 on the same page) (Internet Archive jpcoats-5, PDF p. 7)
+license: Public domain (published 1920)
+notes: NEW FOR THE CORPUS: a NINE-fold medallion (the corpus has few odd folds) that turns 18 dc into 9 cluster petals: 9 single dc posts with ch-4 spaces, 5-dc fans in the spaces, then each fan is drawn together into one five-leg cluster ("H d tr") flanked by ch-5 loops, so a solid round becomes a star of 9 points; then a loop net doubles to 18 loops, a dc-and-ch-7 round, a solid 144-sc round, a 36-loop round and a 36-picot edge. 18 -> 9 dc -> 45 dc -> 9 clusters + 9 sc -> 18 loops -> 18 dc -> 144 sc -> 36 loops -> 36 picots. The rounds are printed without joins (a spiral), as here. Terms: the book's "tr" (thread over once, "three chains equal one treble", p. 4) = US dc; "sc" is used in the directions and is read as US sc; "H d tr" (half double treble: double trebles "leaving the last operation of each … until the required number have been made and then taking off all the stitches at once", p. 4) = a US tr cluster; picot "a chain of three or five, then a slip stitch in the first chain" (p. 4). Editorial choices: (1) no joins or starting chains are added; each round is worked on from where the last ended, as printed, (2) Rnd 2 "1 tr, * ch 4, tr" is read with one st skipped between dc, from "This will make 9 sp" on 18 sts, (3) Rnd 4 "H d tr" is taken over the 5 dc of the fan below (tr5tog in next 5 sts); the book does not say how many legs, but each fan is 5 sts and the round repeats once per fan, (4) Rnd 5 "Ch 7, sc in middle of next ch" is written sc-first, `sc in middle ch of next ch-5 sp, ch 7`, so the round starts on a stitch; the stitches made are the same, (5) Rnd 6 "ch 10" is read as dc + ch 7 (the book's own rule, ch 3 = one tr); the closing ch 7 back to the ch 10 is not printed and is supplied from Rnd 7's need for 18 loops (144 = 18 x 8), (6) Rnd 7 "Sc in each st" is read as one sc in each dc and in each chain (18 + 126 = 144), which Rnd 8 ("sk 3 st, sc in next") needs to divide by 4 (36 loops), (7) the picot length is taken as ch 3 (the book allows 3 or 5), (8) the photograph (Plate 20, same page) shows a cluster star of about 9 petals at the centre and a picot edge. Confidence: medium-high (every round is printed; choices 2, 3 and 5 fill counts the book leaves to the worker).
+notation: 2
+Rnd 1: ch 10, join to form ring, 18 dc in ring. (18)
+Rnd 2: *dc in next st, ch 4, sk next st* x9. (9 dc, 9 ch-4 sps)
+Rnd 3: *5 dc in next ch-4 sp, ch 7* x9. (45 dc, 9 ch-7 sps)
+Rnd 4: *tr5tog in next 5 sts, ch 5, sc in middle ch of next ch-7 sp, ch 5* x9. (9 tr, 9 sc, 18 ch-5 sps)
+Rnd 5: *sc in middle ch of next ch-5 sp, ch 7* x18. (18 sc, 18 ch-7 sps)
+Rnd 6: sl st in middle ch of next ch-7 sp, ch 10 (counts as dc, ch 7), dc in middle ch of next ch-7 sp, *ch 7, dc in middle ch of next ch-7 sp* x16, ch 7. (18 dc, 18 ch-7 sps)
+Rnd 7: *sc in next st, sc in each ch of next ch-7 sp* x18. (144 sc)
+Rnd 8: ch 7 (loop), sk next 3 sts, sc in next st, *ch 7, sk next 3 sts, sc in next st* x35. (36 sc, 36 ch-7 sps)
+Rnd 9: ch 6 (loop), picot, ch 3, sc in middle ch of next ch-7 sp, *ch 6, picot, ch 3, sc in middle ch of next ch-7 sp* x35. (36 sc, 36 picots)

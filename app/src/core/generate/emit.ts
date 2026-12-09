@@ -199,7 +199,10 @@ class Writer {
           this.lastKind = 'ring';
           const p = o.join ? o.items.findIndex((it) => it.k === 'picot') : -1;
           if (p < 0) return `${close}, ${this.items(o.items, 'ring just made')}`;
-          return `${close}, ${this.items(o.items.slice(0, p), 'ring just made')}, ${this.slst()} in last picot of 2nd last ring, ${this.items(o.items.slice(p + 1), 'ring just made')}`;
+          // a joining picot first or last in the ring has nothing on that side of it: no empty `()` group
+          const before = o.items.slice(0, p), after = o.items.slice(p + 1);
+          return [close, ...(before.length ? [this.items(before, 'ring just made')] : []), `${this.slst()} in last picot of 2nd last ring`,
+            ...(after.length ? [this.items(after, 'ring just made')] : [])].join(', ');
         }
         // the tatting ring (notation 3.13 "chain loops made earlier in this round"): closed on the place just used
         const close = `ch ${o.ch}, ${this.slst()} in same ${this.lastKind === 'sp' ? 'sp' : 'st'}`;
@@ -292,6 +295,12 @@ class Writer {
   }
 }
 
+/**
+ * An op a round can open with through `Writer.start`: a stitch (or stitches) worked into the next
+ * place, or a decrease. Any other op there made the writer throw ("a round cannot start with …").
+ */
+const startable = (o: Op | undefined): boolean => !!o && (o.k === 'each' || o.k === 'tog' || (o.k === 'into' && o.items[0]?.k === 'st'));
+
 /** An op that makes reverse sc (a crab-stitch round, notation 3.14). */
 export const isCrab = (o: Op) => (o.k === 'each' && o.s.t === 'rsc') || (o.k === 'into' && o.items.some((it) => it.k === 'st' && it.s.t === 'rsc'));
 
@@ -370,13 +379,44 @@ export function writeRound(opts: {
   }
   // a round that opens on an earlier round, a picot or the other side of a chain (notation 3.13):
   // written as the vintage pieces write it, the repeat from its first stitch, no turning chain
+  const literal = () => {
+    const R = new Writer(terms);
+    const rep = unit.map((o) => R.op(o)).join(', ');
+    parts.push(total > 1 ? `*${rep}* x${total}` : rep);
+    if (!opts.noJoin) parts.push('join');
+    if (opts.fastenOff) parts.push('fasten off');
+    return parts.join(', ');
+  };
   {
     let i = 0;
     while (i < unit.length && (unit[i].k === 'skipSt' || unit[i].k === 'skipSp') && !isSpecialOp(unit[i])) i++;
-    if (unit.length && (isSpecialOp(unit[Math.min(i, unit.length - 1)]) || unit.slice(0, i).some(isSpecialOp))) {
-      const R = new Writer(terms);
-      const rep = unit.map((o) => R.op(o)).join(', ');
-      parts.push(total > 1 ? `*${rep}* x${total}` : rep);
+    if (unit.length && (isSpecialOp(unit[Math.min(i, unit.length - 1)]) || unit.slice(0, i).some(isSpecialOp))) return literal();
+  }
+  // the op each idiom below would open the round with; when it is not a stitch (a space skipped and
+  // then a stitch, a chain, a slip stitch, a picot, a ring…) every idiom below threw "a round cannot
+  // start with …" (audit 2 §4): write the repeat as it stands instead, from its first op, as the
+  // vintage pieces do. A chain made first (or a group that opens with one) is the round's loop,
+  // written once as such (notation 3.4 `ch 5 (loop)`), as a round that starts with a chain is above.
+  {
+    let i = 0;
+    while (i < unit.length && (unit[i].k === 'skipSt' || unit[i].k === 'skipSp')) i++;
+    const viaMoved = i > 0 && i < unit.length && unit[i].k === 'into' && (unit[i] as { place: Place }).place.to === 'sp';
+    const viaSkip = !viaMoved && unit[0]?.k === 'skipSt' && unit.length > 1 && !(unit[1].k === 'into' && unit[1].place.to !== 'st');
+    const opener = viaMoved ? unit[i] : viaSkip ? unit[1] : unit[0];
+    if (unit.length && !startable(opener)) {
+      const head = unit.slice();
+      const o = head[i];
+      if (o?.k === 'into' && o.items[0]?.k === 'ch' && o.items.some((it) => it.k === 'st')) {
+        const k = o.items.findIndex((it) => it.k !== 'ch');
+        head.splice(i, 1, ...o.items.slice(0, k).map((it) => ({ k: 'ch', n: (it as { n: number }).n }) as Op), { ...o, items: o.items.slice(k) });
+      }
+      if (head[i]?.k !== 'ch') return literal();
+      const F = new Writer(terms);
+      parts.push(head.map((x, j) => (j === i ? `${F.op(x)} (loop)` : F.op(x))).join(', '));
+      if (total > 1) {
+        const R = new Writer(terms);
+        parts.push(`*${unit.map((x) => R.op(x)).join(', ')}* x${total - 1}`);
+      }
       if (!opts.noJoin) parts.push('join');
       if (opts.fastenOff) parts.push('fasten off');
       return parts.join(', ');
@@ -454,7 +494,8 @@ export function writeRound(opts: {
     parts.push(...travelSp);
     const { pieces, used } = W.start(unit, 1);
     parts.push(...pieces);
-    for (const o of unit.slice(used)) parts.push(W.op(o));
+    // a single repeat is also the last: its moved skips are the travelled stitches and spaces
+    for (const o of unit.slice(used, total === 1 ? unit.length - moved : unit.length)) parts.push(W.op(o));
     const R = new Writer(terms);
     R.lastKind = W.lastKind;
     const rep = unit.map((o) => R.op(o)).join(', ');
@@ -467,7 +508,7 @@ export function writeRound(opts: {
   } else {
     const { pieces, used } = W.start(unit, opts.prevLead);
     parts.push(...pieces);
-    for (const o of unit.slice(used)) parts.push(W.op(o));
+    for (const o of unit.slice(used, total === 1 && moved ? unit.length - moved : unit.length)) parts.push(W.op(o));
     const R = new Writer(terms);
     R.lastKind = W.lastKind;
     // inside the repeat "same" refers to what the repeat itself worked into

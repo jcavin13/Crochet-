@@ -387,3 +387,81 @@ first gathers its base (N11), the second is now right. Not changed.
   graph owners. The row-end fix of the border edge fit is now offered for crab-stitch sides too
   ("use 2 rsc per row end"; `ruleText` takes the stitch, default sc, so the blanket studio's text is
   unchanged). New test in `polygon.test.ts`.
+
+## Evidence: what the rule rests on (2026-12-08, after the outside audit)
+
+This section answers the audit (docs/audit/2026-12-08-independent-audit.md §4.1) on what the
+flatness rule is fitted to and what would test it. Terms: a *piece* is one pattern file; a *round*
+is one round of it; a *branch* is one part of the rule (R2 rings, R3 chain loops and packing, R4
+fans, R5 points, R6 the blocking band, the polygon rule and its additions). Counts are over the 84
+pattern files in `data/corpus/` on 2026-12-08 (78 of them have rounds the rule judges, 62 vintage,
+16 others),
+rule v0.4.3, scripts in the session scratchpad (`branch.ts`, `diff.ts`).
+
+**Pieces per branch.** A branch "rests on" the pieces where it decides or shapes a verdict.
+
+| branch | pieces (vintage / other) | rounds |
+|---|---|---|
+| all judged rounds | 78 (62 / 16) | 677 |
+| R2 round worked into a ring | 76 (61 / 15) | 76 |
+| R2 crowded ring opened (v0.4.3) | **3** (3 / 0): point-rosette-11, orr star-doily-10, white-fringe-wheel-20 | 3 |
+| R3 flat only through chain slack ("loose loops") | 65 (53 / 12) | 233 |
+| R3 flat only through packing on a chain | 40 (40 / 0) | 92 |
+| R4 fans scallop | 52 (42 / 10) | 101 |
+| R5 points (exempt up to v0.4.3) | 7 (7 / 0) | 19 |
+| R6 flat after blocking | 11 (11 / 0) | 23 |
+| polygon rule | **4** (2 / 2): dillmont-hexagon-6, kerzman-ridged-square-4, granny-square-motif, hexagon-motif-6 | 27 |
+| polygon side packing (v0.4.2) | **1**: kerzman-ridged-square-4 | 8 |
+| undeclared star judged as a circle (v0.4.2) | **1**: lady-star-5 | 1 |
+| mid-round ring crowding | **1**: riego-medieval-rose-6 | 1 |
+| polygon plain rounds, squaring rounds, the oval side check (v0.4.3), border rules | **0** — only synthetic fixtures and generated designs | — |
+
+So the circle rule's main branches (R2–R4) rest on dozens of printed pieces; the crowded-ring
+opening on three; and every polygon-specific addition on one piece or none. The polygon rule as a
+whole rests on two printed pieces (one of which, the Dillmont hexagon, it reads as ruffling from
+Rnd 3 on) and two CC0 designs that nobody has made and measured.
+
+**The true non-flat set is small and mostly synthetic.** The rule's cups and ruffles are checked
+against 29 rounds: two CC0 teaching pieces (a ruffle and a basket) and three synthetic fixtures (a
+hyperbolic plane, a cone, a sphere). No printed piece in the corpus is used as a known cup or ruffle (the ball- and button-shaped
+tatting and Clark pieces are 3D objects, not tests of the flat rule), so
+the rule's sensitivity to real mistakes — a round with one stitch too many per repeat — has never
+been tested on a made object.
+
+**No blind hold-out remains.** The 7-piece hold-out was partly seen while v0.4 was built (above,
+"Ground truth"), and after v0.4.1 the hold-out and batch-4 files have all been looked at in
+detail. Every vintage piece in the corpus has now informed some decision. Any accuracy figure
+quoted for v0.4.x is a fit, not a prediction.
+
+**"Printed in a book" is not proof of lying flat.** The ground truth for 62 pieces is that they
+were published. A published doily was made and blocked flat at least once, by someone, in thread
+and tension we approximate; that is evidence the stitch counts *can* be blocked flat, not that
+they lie flat as worked. Transcription choices (what a stitch is worked into, where the round
+starts) enter the counts too. The `flat after blocking` band (R6, up to +20 %) exists because of
+this; it also means the rule cannot be wrong about a printed round that is up to 20 % too full.
+
+**The v0.4.4 constants are placeholders, not measurements.** `RING_OPEN_MAX` = 2.6 was set just
+above 2.57 (the white fringe wheel, 24 sc in a ch-8 ring, and three more), but it is not the most
+crowded flat printed ring: Orr 1915 star doily Rnd 1 (4.29) and Corticelli 1919 wedge wheel Rnd 1
+(4.11) carry more and read flat (second audit, corrected 2026-12-08). With the tops' 2π·h a ring
+round reads as a ruffle only at 4.5–8.3 ring lengths (spec/flatness.md v0.4.4 item 1, table). The one-sided judgment of points says nothing about a round of points that is too short.
+
+**What would test the rule.** Measurements on made objects, not more printed patterns:
+
+1. The flat-circle test of docs/guides/gauge_measurement_sheet.md **task 4** (three sc discs
+   starting 5, 6, 7 and three dc discs starting 11, 12, 13; each reported as cups / flat /
+   ruffles). The rule predicts the verdict of each disc from the owner's measured gauge (task 1);
+   six discs are six blind predictions of R1 and R6, the core of the circle rule. Repeated in
+   thread (task 6) they test the thread parameters the vintage corpus is judged with.
+2. Crowded rings (second audit §6.2 #2): 12, 18, 24, 32 and 40 sc and 12, 24 and 36 tr into
+   identical ch-6 rings, in worsted and thread #10, each reported as flat unblocked / flat after
+   blocking / ruffled — the experiment that replaces `RING_OPEN_MAX` (rule's prediction in
+   spec/flatness.md v0.4.4 item 1).
+3. A granny square and a solid sc hexagon worked one stitch per corner over and under the pattern
+   (the polygon rule's ±1-per-corner tolerance), reported unblocked and blocked — the polygon rule
+   now rests on two printed pieces.
+4. One printed doily from the corpus worked as written, photographed unblocked and blocked —
+   the first check of the "printed means flat" assumption.
+
+Until such measurements exist, v0.4.x is a description of what flat printed pieces have in
+common, with the true non-flat set as its only test of failure.

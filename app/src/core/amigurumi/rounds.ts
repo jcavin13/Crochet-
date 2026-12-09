@@ -90,19 +90,20 @@ export function specialGaps(units: Unit[]): number[] {
 
 /* ------------------------------------------------------------------ compression */
 
-export function unitName(u: Unit, stitch: AmiStitch): string {
+export function unitName(u: Unit, stitch: AmiStitch, dec: 'dec' | 'invdec' = 'dec'): string {
   if (u === 'st') return stitch;
   if (u === 'inc') return stitch === 'sc' ? 'inc' : `${stitch} inc`;
-  return stitch === 'sc' ? 'dec' : `${stitch}2tog`;
+  return stitch === 'sc' ? dec : `${stitch}2tog`;
 }
-function runText(u: Unit, n: number, stitch: AmiStitch, intoChain = false, loop?: 'blo' | 'flo'): string {
+function runText(u: Unit, n: number, stitch: AmiStitch, intoChain = false, loop?: 'blo' | 'flo', dec: 'dec' | 'invdec' = 'dec'): string {
   if (intoChain) {
     // round 1 worked into the foundation chain: every chain is addressed explicitly
     if (u === 'st') return n === 1 ? `${stitch} in next ch` : `${stitch} in next ${n} ch`;
     if (u === 'inc') return n === 1 ? `2 ${stitch} in next ch` : `2 ${stitch} in each of next ${n} ch`;
     return `${stitch}2tog over next 2 ch${n > 1 ? ` x${n}` : ''}`;
   }
-  const name = loop ? `${unitName(u, stitch)} ${loop}` : unitName(u, stitch);
+  // an invisible decrease is itself worked through front loops: a one-loop round keeps `dec blo`
+  const name = loop ? `${unitName(u, stitch)} ${loop}` : unitName(u, stitch, dec);
   if (n === 1) return name;
   return u === 'st' ? `${n} ${name}` : `${name} x${n}`;
 }
@@ -123,11 +124,12 @@ const MAX_PERIOD = 96;
  * repeats where a block recurs (no nesting, per the notation). Dynamic programming over
  * positions; cost = number of items (a repeat costs its block's items + 1).
  */
-export function compressUnits(units: Unit[], stitch: AmiStitch, opts: { intoChain?: boolean; loop?: 'blo' | 'flo' } = {}): string {
+export function compressUnits(units: Unit[], stitch: AmiStitch, opts: { intoChain?: boolean; loop?: 'blo' | 'flo'; dec?: 'dec' | 'invdec' } = {}): string {
   const m = units.length;
   const ic = !!opts.intoChain;
   // one loop only (notation 3.1: `sc blo`, `inc blo`, `hdc2tog flo`); never into a chain
   const lp = ic ? undefined : opts.loop;
+  const dec = opts.dec ?? 'dec';
   if (m === 0) return '';
   if (units.every((u) => u === 'st')) return ic ? `${stitch} in each ch around` : lp ? `${stitch} ${lp} in each st around` : `${stitch} in each st around`;
   // longest common extension of suffixes i and j (j > i), only for j - i <= MAX_PERIOD
@@ -170,9 +172,9 @@ export function compressUnits(units: Unit[], stitch: AmiStitch, opts: { intoChai
   const items: string[] = [];
   for (let i = 0; i < m;) {
     const ch = choice[i];
-    if (ch.kind === 'run') { items.push(runText(units[i], ch.len, stitch, ic, lp)); i += ch.len; }
+    if (ch.kind === 'run') { items.push(runText(units[i], ch.len, stitch, ic, lp, dec)); i += ch.len; }
     else {
-      const block = runsOf(units, i, i + ch.p).map(([u, n]) => runText(u, n, stitch, ic, lp)).join(', ');
+      const block = runsOf(units, i, i + ch.p).map(([u, n]) => runText(u, n, stitch, ic, lp, dec)).join(', ');
       items.push(`*${block}* x${ch.n}`);
       i += ch.p * ch.n;
     }
@@ -200,6 +202,12 @@ export interface EmitOptions {
   after?: string[];
   /** 'Rnd' (default) or 'Row'. */
   label?: 'Rnd' | 'Row';
+  /**
+   * Further pieces (notation.md 3.12). When given, the rounds above become `piece <bodyName>:` and
+   * each of these follows as its own piece. Without them the text is a single piece, as before.
+   */
+  pieces?: { name: string; before?: string[]; foundation?: string; rounds: EmitRound[]; after?: string[] }[];
+  bodyName?: string;
 }
 
 /** `.cro` text with `Rnds a-b:` ranges for consecutive identical rounds. Returns line numbers too. */
@@ -208,21 +216,37 @@ export function emitPattern(o: EmitOptions): { text: string; roundLine: number[]
   for (const c of o.preamble ?? []) lines.push(`# ${c}`);
   for (const [k, v] of o.header) lines.push(`${k}: ${v}`);
   lines.push('');
+  const pieces = o.pieces?.length ? o.pieces : null;
+  if (pieces) lines.push(`piece ${o.bodyName ?? 'Body'}:`);
   if (o.foundation) lines.push(`Foundation: ${o.foundation}.`);
   const lab = o.label ?? 'Rnd';
   const roundLine: number[] = [];
-  const rs = o.rounds;
-  for (let i = 0; i < rs.length;) {
-    let j = i;
-    while (j + 1 < rs.length && !rs[j].trailing && !rs[j + 1].trailing && !rs[j + 1].before?.length && rs[j + 1].text === rs[i].text && rs[j + 1].count === rs[i].count) j++;
-    for (const c of rs[i].before ?? []) lines.push(`# ${c}`);
-    const label = j > i ? `${lab}s ${i + 1}-${j + 1}` : `${lab} ${i + 1}`;
-    const body = rs[i].trailing ? `${rs[i].text}, ${rs[i].trailing}` : rs[i].text;
-    lines.push(`${label}: ${body}. (${rs[i].count})`);
-    for (let k = i; k <= j; k++) roundLine[k] = lines.length;
-    i = j + 1;
-  }
+  const writeRounds = (rs: EmitRound[], at?: number[]) => {
+    for (let i = 0; i < rs.length;) {
+      let j = i;
+      while (j + 1 < rs.length && !rs[j].trailing && !rs[j + 1].trailing && !rs[j + 1].before?.length && rs[j + 1].text === rs[i].text && rs[j + 1].count === rs[i].count) j++;
+      for (const c of rs[i].before ?? []) lines.push(`# ${c}`);
+      const label = j > i ? `${lab}s ${i + 1}-${j + 1}` : `${lab} ${i + 1}`;
+      const body = rs[i].trailing ? `${rs[i].text}, ${rs[i].trailing}` : rs[i].text;
+      lines.push(`${label}: ${body}. (${rs[i].count})`);
+      if (at) for (let k = i; k <= j; k++) at[k] = lines.length;
+      i = j + 1;
+    }
+  };
+  writeRounds(o.rounds, roundLine);
   for (const c of o.after ?? []) lines.push(`# ${c}`);
+  for (const p of pieces ?? []) {
+    lines.push('', `piece ${p.name}:`);
+    for (const c of p.before ?? []) lines.push(`# ${c}`);
+    if (p.foundation) lines.push(`Foundation: ${p.foundation}.`);
+    writeRounds(p.rounds);
+    for (const c of p.after ?? []) lines.push(`# ${c}`);
+  }
+  // each piece is made once, under its own name (a later piece names the body as "of Rnd n of Body")
+  if (pieces) {
+    lines.push('');
+    for (const n of [o.bodyName ?? 'Body', ...pieces.map((p) => p.name)]) lines.push(`make ${n}: ${n}.`);
+  }
   // notation 2 (notation.md 3.3); spirals read the same in both, joined rounds may be reworded
   const v2 = generatedNotation2(lines.join('\n') + '\n');
   const shift = v2.text.split('\n').length - lines.length - 1;

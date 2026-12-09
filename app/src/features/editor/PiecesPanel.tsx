@@ -86,7 +86,7 @@ export function PiecesPanel({ pattern, params, onJump, recordId }: { pattern: Pa
   const [current, setCurrent] = useState(0);
   const rows = useMemo(() => pieceSummary(graph), [graph]);
   const fits = useMemo(() => {
-    try { return analyzeFlatness(graph, params).joinFit ?? []; } catch { return []; }
+    try { return analyzeFlatness(graph, params, { rule: 'v0.4.4' }).joinFit ?? []; } catch { return []; }
   }, [graph, params]);
   const defs = useMemo(() => {
     const m = new Map<string, number>();

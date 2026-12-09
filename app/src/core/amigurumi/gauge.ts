@@ -136,6 +136,7 @@ export interface CircleResult {
 /** A flat circle: a disc profile through the surface-of-revolution generator. */
 export function circle(i: CircleInput): CircleResult {
   const stitch = i.stitch ?? 'sc';
+  if (!(i.diameterCm > 0)) throw new RangeError('Enter a diameter above zero.');
   const params = paramsFromGauge(i.gauge, stitch, i.params, i.params?.hook_mm);
   const R = (i.diameterCm * 10) / 2;
   const res = revolve({
@@ -245,7 +246,10 @@ export function hat(i: HatInput): HatResult {
   const { text } = emitPattern({
     header: header(i.title ?? `Top-down hat for a ${fmt(i.headCm)} cm head`, i.params, [['notes', `Spiral rounds from the crown. Gauge ${fmt(i.gauge.stitches)} sts x ${fmt(i.gauge.rows)} rows = 10 cm in ${stitch}; ${fmt(i.negativeEasePct ?? 8)}% negative ease.`]]),
     rounds: rs,
-    after: ['Finish with sc, hdc, then sl st over the last 3 sts to smooth the spiral step; weave in the ends.'],
+    // smoothing the spiral step means stepping DOWN in height to the round below: hdc, sc, sl st
+    after: [stitch === 'sc'
+      ? 'Finish with a sl st in the next st to smooth the spiral step; weave in the ends.'
+      : 'Finish with hdc, sc, then sl st over the next 3 sts to step down and smooth the spiral step; weave in the ends.'],
   });
   return {
     stitches: N, crownRounds, bodyRounds: counts.length - crownRounds, counts, perRound: rate,
@@ -286,6 +290,7 @@ export const HOOK_SIZES_MM = [2, 2.25, 2.5, 2.75, 3, 3.25, 3.5, 3.75, 4, 4.5, 5,
  * hook size (≈ 0.25–0.5 mm) changes stitch gauge by roughly 5–8%; it varies with yarn and hand.
  */
 export function convertGauge(i: ConvertInput): ConvertResult {
+  if (!(i.pattern.stitches > 0 && i.pattern.rows > 0 && i.mine.stitches > 0 && i.mine.rows > 0)) throw new RangeError('Both gauges must be above zero.');
   const widthFactor = i.pattern.stitches / i.mine.stitches;
   const heightFactor = i.pattern.rows / i.mine.rows;
   const diffPct = (i.mine.stitches / i.pattern.stitches - 1) * 100;
@@ -328,8 +333,8 @@ export function convertGauge(i: ConvertInput): ConvertResult {
  */
 export type AmiGaugeSpec =
   | { mode: 'nominal' }
-  | { mode: 'sample'; stitchesPer5cm: number; roundsPer5cm: number }
-  | { mode: 'checks'; flatPerRound: number; tubeStitches: number; tubeCm: number };
+  | { mode: 'sample'; stitchesPer5cm: number; roundsPer5cm: number; hookMm?: number }
+  | { mode: 'checks'; flatPerRound: number; tubeStitches: number; tubeCm: number; hookMm?: number };
 
 export interface AmiGauge {
   params: ParamSet;
@@ -365,7 +370,14 @@ export function amigurumiGauge(base: ParamSet, stitch: AmiStitch, spec: AmiGauge
     h = (w * spec.flatPerRound) / TAU;
     source = `checks: flat circle +${fmt(spec.flatPerRound)}/rnd, tube ${spec.tubeStitches} sts = ${fmt(spec.tubeCm)} cm`;
   }
-  const params = { ...paramsFromGauge({ stitches: 100 / w, rows: 100 / h }, stitch, base, base.hook_mm), id: 'amigurumi-gauge', label: `My amigurumi gauge (${source})`, provenance: `Entered by the user: ${source}.` };
+  // the hook is what the user says they used; without it the yarn preset's hook stays in the
+  // pattern header, and the source says it was not given (it is not part of the measurement)
+  const hook = spec.hookMm !== undefined && spec.hookMm > 0 ? spec.hookMm : undefined;
+  source += hook ? `, ${fmt(hook)} mm hook` : `; hook not given (the yarn preset's ${fmt(base.hook_mm)} mm is assumed)`;
+  const params: ParamSet = {
+    ...paramsFromGauge({ stitches: 100 / w, rows: 100 / h }, stitch, base, hook ?? base.hook_mm),
+    id: 'amigurumi-gauge', label: `My amigurumi gauge (${source})`, provenance: `Entered by the user: ${source}.`, status: 'fitted',
+  };
   return { params, w, h, ratio: h / w, flatRate: (TAU * h) / w, measured: true, source };
 }
 

@@ -68,16 +68,21 @@ describe('exact cases', () => {
         compiles(r);
       });
 
-      it('flat disc: N_k = round(k·2πh/w), realised flat', () => {
+      it('flat disc: N_k = round(k·2πh/w), realised flat or the shallow cone the counts make', () => {
         const R = 15 * h;
         const r = revolve({ profile: { points: [{ r: 0, z: 0 }, { r: R, z: 0 }], smooth: false }, params });
         r.rounds.forEach((x, i) => expect(x.count, `Rnd ${i + 1}`).toBe(Math.round(((i + 1) * TAU * h) / w)));
-        // the flatness checker (with its compliance band) calls every round flat. The rigid band model
-        // of `realised` is steeper near flat: a rate of 5.03 worked as +5 is 0.6 % short and shows as
-        // a shallow cup (√(h² − Δρ²) changes fast near Δρ = h); real fabric stretches that much.
+        // the flatness checker (with its compliance band) calls every round flat. The drawing is the
+        // rigid band model with no flat slack (audit 2026-12-08): a rate of 5.03 worked as +5 is
+        // 0.6 % short and is drawn as the shallow cone that makes, √(h² − Δρ²) a round; real fabric
+        // that close to flat usually lies flat (it stretches that much), which the drawing does not
+        // model. (This replaced "every point within 0.1 R of flat", which the 1 % slack produced.)
         const f = analyzeFlatness(compilePattern(r.text).pattern!.graph, params);
         expect(f.rounds.every((x) => x.class === 'flat')).toBe(true);
-        for (const p of r.realised) expect(Math.abs(p.z)).toBeLessThan(0.1 * R);
+        let rigid = 0;
+        r.rounds.forEach((x) => { const d = (x.change * w) / TAU; rigid += Math.sqrt(Math.max(0, h * h - d * d)); });
+        for (const p of r.realised) expect(Math.abs(p.z)).toBeLessThanOrEqual(1.05 * rigid + 0.01 * R);
+        if (rigid < 0.01 * R) for (const p of r.realised) expect(Math.abs(p.z)).toBeLessThan(0.02 * R);
         expect(r.sections[1].kind).toBe('flat');
         compiles(r);
       });

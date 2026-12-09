@@ -34,10 +34,11 @@ export function paramSummary(r: Pick<GeneratedRound, 'motif' | 'params' | 'repea
   return plainSentence(r.motif, r.params, r.repeats ?? 1);
 }
 
-function Badges({ r }: { r: GeneratedRound }) {
+/** A round's shape badge, hedged when the round is only flat after blocking or on loose loops. */
+export function RoundShapeBadge({ r }: { r: Pick<GeneratedRound, 'class' | 'afterBlocking' | 'slackOnly'> }) {
   if (r.class === 'n/a') return null;
-  if (r.afterBlocking) return <ShapeBadge shape="flat">flat after blocking</ShapeBadge>;
-  if (r.slackOnly) return <ShapeBadge shape="flat">flat (loose loops)</ShapeBadge>;
+  if (r.afterBlocking) return <ShapeBadge shape="flat" qualifier="after-blocking" />;
+  if (r.slackOnly) return <ShapeBadge shape="flat" qualifier="loose-loops" />;
   return <ShapeBadge shape={r.class} />;
 }
 
@@ -106,7 +107,7 @@ export function LayerBuilder({ layers, spec, plan, result, params, selected, onS
                   <NumDisc r={a} color={roundColor?.(a)} />
                   <RoundGlyph entries={a.entries} repeats={a.repeats} tone={a.class === 'flat' ? 'flat' : 'off'} size={44} />
                   <span>{MOTIFS[a.motif].label} <span className="muted">— added: {MOTIFS[ly.motif].label.toLowerCase()} {REASON[a.autoReason ?? 'spaces']}</span></span>
-                  <Badges r={a} />
+                  <RoundShapeBadge r={a} />
                 </div>
               ))}
               <div className="dz-round__row">
@@ -117,7 +118,7 @@ export function LayerBuilder({ layers, spec, plan, result, params, selected, onS
                   <span className="dz-round__text">
                     <span className="dz-round__top">
                       <span className="dz-round__name">{MOTIFS[ly.motif].label}</span>
-                      {main && <Badges r={main} />}
+                      {main && <RoundShapeBadge r={main} />}
                       {ly.locked && <Badge tone="outline"><LockIcon size={12} /> locked</Badge>}
                       {main?.doubled && <Badge tone="info">×2 repeats</Badge>}
                       {main?.span && main.span > 1 && <Badge tone="info">{outs.filter((r) => !r.auto).length} rounds</Badge>}
@@ -213,7 +214,7 @@ function LayerDetail({
           {order === MOTIF_ORDER ? (
             <>
               <optgroup label="Doily motifs">{order.filter((id) => id !== 'centre').map((id) => <option key={id} value={id}>{MOTIFS[id].label}</option>)}</optgroup>
-              <optgroup label="Vintage techniques (1847–1915)">{[...VINTAGE_ORDER, ...CATALOGUE_ORDER, ...CATALOGUE3_LAYERS].map((id) => <option key={id} value={id}>{MOTIFS[id].label} — after {MOTIFS[id].credit!.book.replace(/^The /, '').split(/[:(]/)[0].trim()}</option>)}</optgroup>
+              <optgroup label="Vintage techniques (from old pattern books)">{[...VINTAGE_ORDER, ...CATALOGUE_ORDER, ...CATALOGUE3_LAYERS].map((id) => <option key={id} value={id}>{MOTIFS[id].label} — after {MOTIFS[id].credit!.book.replace(/^The /, '').split(/[:(]/)[0].trim()}</option>)}</optgroup>
             </>
           ) : <optgroup label="Mandala rounds">{order.filter((id) => id !== 'centre').map((id) => <option key={id} value={id}>{MOTIFS[id].label}</option>)}</optgroup>}
           {ZONE_GROUPS.map((g) => (
@@ -277,7 +278,7 @@ function LayerDetail({
             ))}
           </div>
         )}
-        {!fixes.length && <p className="dz-msg small muted">{main.message} Nominal excess {pct(main.e)}.</p>}
+        {!fixes.length && <p className="dz-msg small muted">{main.message} Estimated excess {pct(main.e)} (from typical stitch sizes).</p>}
         <p className="dz-budget small"><strong>Next round:</strong> {budget.text}</p>
       </div>
 

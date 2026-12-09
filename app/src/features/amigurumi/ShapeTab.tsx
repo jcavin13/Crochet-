@@ -4,7 +4,7 @@ import { Badge, Button, Card, SegmentedControl, Select, Slider, SplitPane, Toggl
 import { useCompiled, useStitchParams } from '@/app';
 import { usePersistentState } from '@/store';
 import {
-  PRESETS, amigurumiGauge, classifyRounds, endStyles, presetById, realiseAt, revolve, scaleProfile, profileBounds, startCountFor,
+  AXIS_MM, PRESETS, amigurumiGauge, classifyRounds, endStyles, presetById, realiseAt, revolve, scaleProfile, profileBounds, startCountFor,
   type EndStyle, type Profile, type ProfilePoint, type RevolveResult,
 } from '@/core/amigurumi';
 import { paramSetById, paramsFile } from '@/core/params';
@@ -16,7 +16,7 @@ import { YarnPanel } from '@/features/yarn/YarnPanel';
 import { CalibrationCard } from './CalibrationCard';
 import { ScheduleCard } from './ScheduleCard';
 import { DRAFT0, LoopsCard, type LoopDraft } from './LoopsCard';
-import { DEFAULT_CORNER_DEG, GAUGE0, INITIAL, fromPreset, revolveOptionsOf, specOf, type ShapeState } from './shapeState';
+import { DEFAULT_CORNER_DEG, GAUGE0, INITIAL, fromPreset, gaugeKey, gaugeSpecFor, remapAnchors, revolveOptionsOf, type ShapeState } from './shapeState';
 
 const SimView = lazy(() => import('@/features/sim/SimView')) as React.LazyExoticComponent<(p: SimViewProps) => React.ReactNode>;
 
@@ -31,11 +31,14 @@ export function ShapeTab() {
   const baseParams = (st.paramsId && paramSetById(st.paramsId)) || appParams;
   const gIn = st.gauge ?? GAUGE0;
   const nominalGauge = useMemo(() => amigurumiGauge(baseParams, st.stitch, { mode: 'nominal' }), [baseParams, st.stitch]);
-  const gauge = useMemo(() => amigurumiGauge(baseParams, st.stitch, specOf(gIn)), [baseParams, st.stitch, gIn]);
+  // numbers count as a measurement only if typed for this stitch and yarn (audit 2026-12-08)
+  const gKey = gaugeKey(st.stitch, baseParams.id);
+  const gStatus = useMemo(() => gaugeSpecFor(gIn, gKey), [gIn, gKey]);
+  const gauge = useMemo(() => amigurumiGauge(baseParams, st.stitch, gStatus.spec), [baseParams, st.stitch, gStatus]);
   const params = gauge.params;
   const profile: Profile = { points: st.points, smooth: st.smooth, ends: st.ends };
   const tipStyles = endStyles(profile);
-  const onAxis = (p?: ProfilePoint) => !!p && p.r < 0.5;
+  const onAxis = (p?: ProfilePoint) => !!p && p.r <= AXIS_MM;
   const setTip = (which: 'start' | 'end', v: EndStyle) => set({ ends: { ...st.ends, [which]: v }, custom: true });
   const [sel, setSel] = useState<number | null>(null);
   const [hl, setHl] = useState<number | null>(null);
@@ -52,7 +55,9 @@ export function ShapeTab() {
     } catch {
       return null;
     }
-  }, [pts, st.smooth, st.ends, params, st.stitch, st.stagger, st.crisp, st.repeat, st.loops, st.loopHeight, st.cornerDeg, title]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pts, st.smooth, st.ends, params, st.stitch, st.stagger, st.crisp, st.repeat, st.loops, st.loopHeight, st.cornerDeg, st.decrease, title]); // eslint-disable-line react-hooks/exhaustive-deps
+  // an end gets a tip control where the generator closes it (on the axis, or a stitch or two off it)
+  const tipAt = (which: 'start' | 'end') => (result ? result.tips[which] !== null : onAxis(which === 'start' ? st.points[0] : st.points[st.points.length - 1]));
   // the same counts if the true height ÷ width is 10 % lower / higher than assumed
   const bands = useMemo(() => {
     if (!result) return null;
@@ -66,7 +71,8 @@ export function ShapeTab() {
   const setHeight = (mm: number) => set({ points: scaleProfile({ points: st.points }, mm).points });
 
   const selPt = sel !== null ? st.points[sel] : undefined;
-  const updatePoints = (points: ProfilePoint[]) => set({ points, custom: true });
+  // loop rounds placed on control points stay on the same points when one is added or removed
+  const updatePoints = (points: ProfilePoint[]) => setSt((s) => ({ ...s, points, custom: true, loops: remapAnchors(s.loops, s.points, points, s.smooth, s.ends) }));
   const addPoint = () => {
     // after the selected point, or in the middle of the longest span
     const P = st.points;
@@ -97,7 +103,7 @@ export function ShapeTab() {
               options={[{ value: 'sc', label: 'sc' }, { value: 'hdc', label: 'hdc' }, { value: 'dc', label: 'dc' }]} />
           </div>
           <Select label="Yarn and hook" value={st.paramsId} onChange={(e) => set({ paramsId: e.target.value })}
-            hint={`${st.stitch} ${params.stitches[st.stitch].width.toFixed(1)} × ${params.stitches[st.stitch].height.toFixed(1)} mm${gauge.measured ? ' (your gauge)' : ' (nominal)'}`}>
+            hint={`${st.stitch} ${params.stitches[st.stitch].width.toFixed(1)} × ${params.stitches[st.stitch].height.toFixed(1)} mm${gauge.measured ? ' (your gauge)' : ' (estimated, not measured)'}`}>
             <option value="">App setting ({appParams.label})</option>
             {sets.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
           </Select>
@@ -116,16 +122,15 @@ export function ShapeTab() {
           <span className="spacer" />
           <Toggle label="Snap" checked={st.snap} onChange={(v) => set({ snap: v })} />
           <Toggle label="Smooth" checked={st.smooth} onChange={(v) => set({ smooth: v, custom: true })} />
-          {st.custom && <Button size="sm" variant="ghost" onClick={() => { set(fromPreset(st.preset)); setSel(null); }}>Reset</Button>}
+          {st.custom && <Button size="sm" variant="ghost" onClick={() => { set({ ...fromPreset(st.preset), loops: undefined }); setSel(null); }}>Reset</Button>}
         </div>
         <ProfileEditor points={st.points} smooth={st.smooth} ends={st.ends} onChange={updatePoints} result={result ?? undefined}
           snap={st.snap} selected={sel} onSelect={setSel} highlightRound={hl}
           bands={gIn.band && bands ? [bands.lo, bands.hi] : undefined} />
-        {(onAxis(st.points[0]) || onAxis(st.points[st.points.length - 1])) && (
+        {(tipAt('start') || tipAt('end')) && (
           <div className="ami-tips">
             {(['start', 'end'] as const).map((which) => {
-              const p = which === 'start' ? st.points[0] : st.points[st.points.length - 1];
-              if (!onAxis(p)) return null;
+              if (!tipAt(which)) return null;
               return (
                 <div key={which} className="ami-tips__row">
                   <span className="small">{which === 'start' ? 'Tip where you start (Rnd 1)' : 'Tip where you finish'}</span>
@@ -143,12 +148,20 @@ export function ShapeTab() {
           <span><i className="ami-dot" style={{ background: KIND_COLOR.inc }} /> inc</span>
           <span><i className="ami-dot" style={{ background: KIND_COLOR.dec }} /> dec</span>
           <span><i className="ami-dot" style={{ background: KIND_COLOR.even }} /> even</span>
+          {result?.rounds.some((r) => r.fold) && <span><i className="ami-swatch ami-swatch--fold" /> edge fold</span>}
+          {result?.rounds.some((r) => r.loopUse === 'ridge' || r.loopUse === 'texture') && <span><i className="ami-swatch ami-swatch--ridge" /> loops left free / texture</span>}
+          {!!result?.parts.length && <span><i className="ami-swatch ami-swatch--band" /> {result.parts.map((p) => p.name.toLowerCase()).join(', ')}</span>}
         </div>
         <p className="small muted ami-editor-help">Drag the points. Tap the curve to add a point; select one to remove it or make it a corner (arrow keys nudge it). The dashed line is the axis the profile is turned around.</p>
       </Card>
 
+      <LoopsCard result={result} points={st.points} selected={sel} onSelect={setSel} marks={st.loops ?? []} onMarks={(m) => set({ loops: m.length ? m : undefined })}
+        draft={draft} onDraft={setDraft} loopHeight={st.loopHeight ?? 1} onLoopHeight={(v) => set({ loopHeight: v === 1 ? undefined : v })}
+        crisp={st.crisp} onCrisp={(v) => set({ crisp: v })} cornerDeg={st.cornerDeg ?? DEFAULT_CORNER_DEG}
+        onCornerDeg={(v) => set({ cornerDeg: v === DEFAULT_CORNER_DEG ? undefined : v })} onHover={setHl} />
+
       <CalibrationCard inputs={gIn} onChange={(patch) => set({ gauge: { ...gIn, ...patch } })} gauge={gauge} nominal={nominalGauge}
-        stitch={st.stitch} result={result} band={bands?.heights ?? null} />
+        stitch={st.stitch} result={result} band={bands?.heights ?? null} gaugeKey={gKey} status={gStatus.status} />
 
       <Card>
         <div className="stack">
@@ -161,6 +174,15 @@ export function ShapeTab() {
             stack them deliberately, e.g. for a hexagonal or pointed look.
           </p>
           <Toggle label={`Symmetric repeats (counts in multiples of ${result ? startCountFor(params, st.stitch) : 6})`} checked={st.repeat} onChange={(v) => set({ repeat: v })} />
+          {st.stitch === 'sc' && (
+            <>
+              <Toggle label="Write decreases as invisible decreases (invdec)" checked={st.decrease === 'invdec'} onChange={(v) => set({ decrease: v ? 'invdec' : undefined })} />
+              <p className="small muted ami-explain">
+                An invisible decrease is worked through the front loops of the next two stitches only; it hides the
+                decrease on the outside. Same stitch counts. Rounds worked in one loop keep the plain decrease.
+              </p>
+            </>
+          )}
         </div>
       </Card>
     </div>
@@ -186,10 +208,6 @@ export function ShapeTab() {
 
       <ScheduleCard result={result} onHover={setHl} onPick={pickRounds} />
 
-      <LoopsCard result={result} marks={st.loops ?? []} onMarks={(m) => set({ loops: m.length ? m : undefined })}
-        draft={draft} onDraft={setDraft} loopHeight={st.loopHeight ?? 1} onLoopHeight={(v) => set({ loopHeight: v === 1 ? undefined : v })}
-        crisp={st.crisp} onCrisp={(v) => set({ crisp: v })} cornerDeg={st.cornerDeg ?? DEFAULT_CORNER_DEG}
-        onCornerDeg={(v) => set({ cornerDeg: v === DEFAULT_CORNER_DEG ? undefined : v })} onHover={setHl} />
 
       <Card className="ami-yarn">
         {compiled.pattern && !compiled.pending
@@ -224,6 +242,7 @@ export function ShapeTab() {
           The spring simulation of the compiled pattern, <strong>without stuffing</strong>: a closed piece relaxes like an empty bag
           (often a flattened dome or bell), not into the drawn profile. Read it as which way the shape tends, not as a preview of the
           stuffed toy. It has no gravity or self-collision, and can be slow on large pieces.
+          {!!result.parts.length && <> <strong>The {result.parts.map((p) => p.name.toLowerCase()).join(' and ')} is shown as a separate piece, not attached to the body</strong>: the pattern says it is worked into the body's free loops, but this 3D view does not join it there yet. Back- and front-loop rounds are not modelled as folds there either.</>}
         </p>
         {simOn && (compiled.pattern
           ? <Suspense fallback={<p className="small muted">Loading the 3D view…</p>}>
@@ -285,16 +304,19 @@ function RoundTable({ result, onHover }: { result: RevolveResult; onHover: (n: n
 
 const TEXTBOOK = [6, 12, 18, 24, 30, 30, 30, 30, 30, 30, 24, 18, 12, 6];
 
-function SphereNote({ result }: { result: RevolveResult }) {
+export function SphereNote({ result }: { result: RevolveResult }) {
   const counts = result.rounds.map((r) => r.count);
+  const max = Math.max(...counts);
   const words = (secs: ReturnType<typeof classifyRounds>) => secs.slice(1).map((s) => `${s.title} (Rnds ${s.from}–${s.to})`).join(' → ');
   const tb = classifyRounds(TEXTBOOK.map((c, i) => ({ n: i + 1, count: c, change: i ? c - TEXTBOOK[i - 1] : c })), 6);
+  // the comparison is "same size" only when this sphere's equator really is the textbook's 30 sts
+  const same = max === 30 && result.stitch === 'sc';
   return (
     <Card className="ami-note">
       <h2 className="ui-card__title">Compared with the textbook ball</h2>
       <p className="small">
-        Textbook (fixture <span className="mono">sc_sphere</span>): <span className="mono">6, 12, 18, 24, 30 ×6, 24, 18, 12, 6</span> — 14 rounds, 300 sts.<br />
-        This sphere: <span className="mono">{counts.join(', ')}</span> — {counts.length} rounds, {result.totalStitches} sts.
+        Textbook (fixture <span className="mono">sc_sphere</span>): <span className="mono">6, 12, 18, 24, 30 ×6, 24, 18, 12, 6</span> — 14 rounds of sc, 300 sts, 30 at the equator.<br />
+        This sphere: <span className="mono">{counts.join(', ')}</span> — {counts.length} rounds of {result.stitch}, {result.totalStitches} sts, {max} at the equator.
       </p>
       <p className="small">
         In shape words — textbook: {words(tb)}. This sphere: {words(result.sections)}.
@@ -302,9 +324,11 @@ function SphereNote({ result }: { result: RevolveResult }) {
       <p className="small muted">
         The textbook ball grows at the flat-disc rate (+6 a round) to its equator, works even, and closes the same way:
         a flat disc, a short tube and a flat disc that stuffing pushes round. A true sphere widens like a sine —
-        fast at the poles, slowing towards the equator — so its counts creep up to the same 30. Same size, about the
-        same stitches; the true one needs less stuffing pressure to look round. Turn on symmetric repeats and turn off
-        staggering to get counts in sixes and textbook-style rounds.
+        fast at the poles, slowing towards the equator — so its counts creep up to the equator instead.{' '}
+        {same
+          ? 'This one reaches the same 30: same size, about the same stitches; the true one needs less stuffing pressure to look round.'
+          : `This one reaches ${max} ${result.stitch}, not 30 sc, so it is a different size${result.stitch === 'sc' ? '' : ' and stitch'} from the textbook ball; compare the shape words, not the numbers.`}
+        {' '}Turn on symmetric repeats and turn off staggering to get counts in{' '}{result.stitch === 'sc' ? 'sixes' : 'multiples of the start count'} and textbook-style rounds.
       </p>
     </Card>
   );

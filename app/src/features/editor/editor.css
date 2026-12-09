@@ -266,3 +266,4 @@
 .ed-pieces__fit { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: .85rem; }
 .ed-pieces__fit li { display: flex; gap: 6px; align-items: baseline; }
 .ed-pieces__note { font-size: .82rem; margin: 0; }
+@media (pointer: coarse) { .ed-hint__keys { display: none; } }

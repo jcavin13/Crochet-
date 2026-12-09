@@ -63,6 +63,18 @@ export interface LbfgsOptions {
   /** Stop when the relative decrease <= ftol. Default 1e-15. */
   ftol?: number;
   maxIter?: number;
+  /**
+   * The audit fixes (2026-12-08), off by default so that callers pinned to scipy's L-BFGS-B
+   * (the grower's lab parity, the snowflake generator's pattern text) are unchanged:
+   * - a line search that ends on a step of 0 (x unchanged) is a failed line search (memory
+   *   refreshed, or `stalled` when there is none), never `converged` by the relative-decrease test;
+   * - the first trial step after a memory refresh is scaled as the very first one, min(1/|d|, 1e10)
+   *   (scipy uses 1 there: a steepest-descent step of the gradient's length);
+   * - a trial step whose energy is not finite caps the steps that follow (half way back towards the
+   *   best step), without marking the interval bracketed by a point it never evaluated;
+   * - dcstep's cubic steps guard sqrt of a negative and the all-zero scale (no NaN step).
+   */
+  strict?: boolean;
 }
 
 export type LbfgsStatus = 'running' | 'converged' | 'stalled' | 'maxiter';
@@ -81,6 +93,7 @@ export class Lbfgs {
   private readonly gtol: number;
   private readonly ftol: number;
   private readonly maxIter: number;
+  private readonly strict: boolean;
   private S: Float64Array[] = [];
   private Y: Float64Array[] = [];
   private rho: number[] = [];
@@ -95,6 +108,7 @@ export class Lbfgs {
     this.gtol = opts.gtol ?? 1e-6;
     this.ftol = opts.ftol ?? 1e-15;
     this.maxIter = opts.maxIter ?? 20000;
+    this.strict = !!opts.strict;
     this.x = Float64Array.from(x0);
     this.g = new Float64Array(n);
     this.f = fg(this.x, this.g);
@@ -147,10 +161,11 @@ export class Lbfgs {
       return this.status;
     }
     const dn = Math.sqrt(dot(d, d));
-    const step0 = this.iter === 0 && !this.refreshed ? Math.min(1 / dn, 1e10) : 1;
+    const step0 = (this.strict ? k === 0 : this.iter === 0 && !this.refreshed) ? Math.min(1 / dn, 1e10) : 1;
     const f0 = this.f;
     const stp = this.lineSearch(f0, dg, step0);
-    if (stp === null) {
+    if (stp === null || (this.strict && !(stp > 0))) {
+      // (strict) a step of 0 leaves x where it was: no progress, not convergence
       // restore x, g (still in x / g) and refresh the memory; give up if there was none
       if (k === 0) { this.status = 'stalled'; return this.status; }
       this.resetMemory();
@@ -201,11 +216,19 @@ export class Lbfgs {
     let width = stpmax - stpmin, width1 = width / 0.5;
     const st: StepState = { stx: 0, fx: finit, gx: ginit, sty: 0, fy: finit, gy: ginit, brackt: false };
     let stmin = 0, stmax = stp + xtrapu * stp;
+    // (strict) the smallest step whose energy was not finite: later trial steps stay below it
+    let cap = Infinity;
     for (let nfev = 1; nfev <= 20; nfev++) {
       const f = this.phi(stp);
       const gp = dot(this.gt, this.d);
       if (!Number.isFinite(f)) {
         // outside the domain: shrink (not in MINPACK; protects against overflow)
+        if (this.strict) {
+          cap = Math.min(cap, stp);
+          stp = st.stx + 0.5 * (stp - st.stx);
+          if (!brackt) stmax = Math.min(stmax, cap);
+          continue;
+        }
         stp = st.stx + 0.5 * (stp - st.stx);
         brackt = true; st.brackt = true; stmax = stp * 2;
         continue;
@@ -225,12 +248,12 @@ export class Lbfgs {
           stx: st.stx, fx: st.fx - st.stx * gtest, gx: st.gx - gtest,
           sty: st.sty, fy: st.fy - st.sty * gtest, gy: st.gy - gtest, brackt,
         };
-        stp = dcstep(m, stp, fm, gp - gtest, stmin, stmax);
+        stp = dcstep(m, stp, fm, gp - gtest, stmin, stmax, this.strict);
         st.stx = m.stx; st.sty = m.sty; st.brackt = m.brackt;
         st.fx = m.fx + m.stx * gtest; st.fy = m.fy + m.sty * gtest;
         st.gx = m.gx + gtest; st.gy = m.gy + gtest;
       } else {
-        stp = dcstep(st, stp, f, gp, stmin, stmax);
+        stp = dcstep(st, stp, f, gp, stmin, stmax, this.strict);
       }
       brackt = st.brackt;
       if (brackt) {
@@ -243,23 +266,30 @@ export class Lbfgs {
         stmax = stp + xtrapu * (stp - st.stx);
       }
       stp = Math.min(Math.max(stp, stpmin), stpmax);
+      if (this.strict && stp >= cap) stp = st.stx + 0.5 * (cap - st.stx);
       if ((brackt && (stp <= stmin || stp >= stmax)) || (brackt && stmax - stmin <= xtol * stmax)) stp = st.stx;
     }
     return null;
   }
 }
 
-interface StepState { stx: number; fx: number; gx: number; sty: number; fy: number; gy: number; brackt: boolean }
+export interface StepState { stx: number; fx: number; gx: number; sty: number; fy: number; gy: number; brackt: boolean }
 
 /** MINPACK-2 dcstep: safeguarded cubic/quadratic step; updates the interval in `s`, returns the new step. */
-function dcstep(s: StepState, stp: number, fp: number, dp: number, stpmin: number, stpmax: number): number {
+export function dcstep(s: StepState, stp: number, fp: number, dp: number, stpmin: number, stpmax: number, strict = false): number {
+  // gamma of the cubic through two points: sc·sqrt((θ/sc)² − (a/sc)(b/sc)); (strict) 0 for a negative
+  // radicand (rounding) or an all-zero scale, where MINPACK's unguarded form gives NaN
+  const gam = (theta: number, a: number, b: number, sc: number) => {
+    if (!strict) return sc * Math.sqrt(sq(theta / sc) - (a / sc) * (b / sc));
+    return sc > 0 ? sc * Math.sqrt(Math.max(0, sq(theta / sc) - (a / sc) * (b / sc))) : 0;
+  };
   const { stx, fx, gx: dx, sty, fy, gy: dy } = s;
   const sgnd = dp * (dx / Math.abs(dx));
   let stpf: number;
   if (fp > fx) {
     const theta = (3 * (fx - fp)) / (stp - stx) + dx + dp;
     const sc = Math.max(Math.abs(theta), Math.abs(dx), Math.abs(dp));
-    let gamma = sc * Math.sqrt(sq(theta / sc) - (dx / sc) * (dp / sc));
+    let gamma = gam(theta, dx, dp, sc);
     if (stp < stx) gamma = -gamma;
     const p = gamma - dx + theta, q = gamma - dx + gamma + dp, r = p / q;
     const stpc = stx + r * (stp - stx);
@@ -269,7 +299,7 @@ function dcstep(s: StepState, stp: number, fp: number, dp: number, stpmin: numbe
   } else if (sgnd < 0) {
     const theta = (3 * (fx - fp)) / (stp - stx) + dx + dp;
     const sc = Math.max(Math.abs(theta), Math.abs(dx), Math.abs(dp));
-    let gamma = sc * Math.sqrt(sq(theta / sc) - (dx / sc) * (dp / sc));
+    let gamma = gam(theta, dx, dp, sc);
     if (stp > stx) gamma = -gamma;
     const p = gamma - dp + theta, q = gamma - dp + gamma + dx, r = p / q;
     const stpc = stp + r * (stx - stp);
@@ -298,12 +328,14 @@ function dcstep(s: StepState, stp: number, fp: number, dp: number, stpmin: numbe
     if (s.brackt) {
       const theta = (3 * (fp - fy)) / (sty - stp) + dy + dp;
       const sc = Math.max(Math.abs(theta), Math.abs(dy), Math.abs(dp));
-      let gamma = sc * Math.sqrt(sq(theta / sc) - (dy / sc) * (dp / sc));
+      let gamma = gam(theta, dy, dp, sc);
       if (stp > sty) gamma = -gamma;
       const p = gamma - dp + theta, q = gamma - dp + gamma + dy, r = p / q;
       stpf = stp + r * (sty - stp);
     } else stpf = stp > stx ? stpmax : stpmin;
   }
+  // (strict) a step the formulas could not give (0/0): the midpoint of the interval kept
+  if (strict && !Number.isFinite(stpf)) stpf = fp > fx || s.brackt ? 0.5 * (stx + stp) : stp;
   if (fp > fx) { s.sty = stp; s.fy = fp; s.gy = dp; }
   else {
     if (sgnd < 0) { s.sty = stx; s.fy = fx; s.gy = dx; }

@@ -13,7 +13,7 @@ export function FeaturePlaceholder({ feature, description, usesPattern = true }:
     <Page wide>
       <PageHeader kicker="Coming in wave 2" title={nav?.label ?? feature} description={description} />
       {usesPattern ? <PatternPanel feature={feature} /> : (
-        <EmptyState title="Not built yet" actions={<Link to="/" className={buttonClass('primary')}>Back to the gallery</Link>}>
+        <EmptyState title="Not built yet" actions={<Link to="/" className={buttonClass('primary')}>Go home</Link>}>
           This tool is being built. Meanwhile, try the Editor with one of the example patterns.
         </EmptyState>
       )}

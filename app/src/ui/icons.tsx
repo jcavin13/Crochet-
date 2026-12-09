@@ -4,7 +4,8 @@ import type { SVGProps } from 'react';
 export type IconName =
   | 'home' | 'library' | 'edit' | 'chart' | 'cube' | 'sparkle' | 'counter' | 'ami' | 'info'
   | 'sun' | 'moon' | 'auto' | 'plus' | 'search' | 'upload' | 'download' | 'trash' | 'copy'
-  | 'more' | 'close' | 'check' | 'alert' | 'error' | 'chevron-right' | 'chevron-left' | 'grid' | 'hook';
+  | 'more' | 'close' | 'check' | 'alert' | 'error' | 'chevron-right' | 'chevron-left' | 'grid' | 'hook'
+  | 'pattern' | 'gear' | 'vintage' | 'help' | 'doily' | 'blanket' | 'edging' | 'chevron-down';
 
 const paths: Record<IconName, string> = {
   home: 'M4 11l8-7 8 7v8.5a.5.5 0 0 1-.5.5H15v-6H9v6H4.5a.5.5 0 0 1-.5-.5z',
@@ -34,6 +35,19 @@ const paths: Record<IconName, string> = {
   'chevron-left': 'M15 5l-7 7 7 7',
   grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   hook: 'M16 3v11a4 4 0 0 1-8 0v-1.5M8 12.5L10.5 15',
+  // a page of written pattern with a small rosette
+  pattern: 'M6 3h9l4 4v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM15 3v4h4M8.5 11h7M8.5 14.5h7M8.5 18h4',
+  gear: 'M12 15a3 3 0 1 1 0-6 3 3 0 0 1 0 6zM19.4 13.5l1.6 1.2-2 3.4-1.9-.7a7.4 7.4 0 0 1-2.1 1.2L14.7 21h-4l-.3-2.4a7.4 7.4 0 0 1-2.1-1.2l-1.9.7-2-3.4 1.6-1.2a7.6 7.6 0 0 1 0-2.6L4.4 9.7l2-3.4 1.9.7a7.4 7.4 0 0 1 2.1-1.2L10.7 3h4l.3 2.4a7.4 7.4 0 0 1 2.1 1.2l1.9-.7 2 3.4-1.6 1.2a7.6 7.6 0 0 1 0 2.6z',
+  // an open book
+  vintage: 'M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5zM12 6.5v13',
+  help: 'M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7v.5M12 17h.01',
+  // a six-loop rosette
+  doily: 'M12 14a2 2 0 1 1 0-4 2 2 0 0 1 0 4zM12 10c-2-2.5-2-5 0-7 2 2 2 4.5 0 7zM12 14c2 2.5 2 5 0 7-2-2-2-4.5 0-7zM10.3 11c-3.1-.5-5.2-1.7-5.9-4.5 2.8-.7 4.9.6 5.9 4.5zM13.7 13c3.1.5 5.2 1.7 5.9 4.5-2.8.7-4.9-.6-5.9-4.5zM13.7 11c1-3.9 3.1-5.2 5.9-4.5-.7 2.8-2.8 4-5.9 4.5zM10.3 13c-1 3.9-3.1 5.2-5.9 4.5.7-2.8 2.8-4 5.9-4.5z',
+  // a striped blanket with a fringe
+  blanket: 'M4 5h16v12H4zM4 9h16M4 13h16M6 17v3M10 17v3M14 17v3M18 17v3',
+  // a straight edge with scallops below
+  edging: 'M3 7h18M3 7v3a3 3 0 0 0 6 0V7M9 10a3 3 0 0 0 6 0M15 10a3 3 0 0 0 6 0V7M6 16.5h.01M12 16.5h.01M18 16.5h.01',
+  'chevron-down': 'M5 9l7 7 7-7',
 };
 
 export function Icon({ name, size = 20, ...rest }: { name: IconName; size?: number } & SVGProps<SVGSVGElement>) {

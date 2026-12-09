@@ -4,12 +4,12 @@ import { Badge, Button, Card, SegmentedControl, Toggle } from '@/ui';
 import { useStitchParams } from '@/app';
 import { usePersistentState } from '@/store';
 import { circle, convertGauge, gaugeFromParams, hat, paramsFromGauge, rectangle, tube, type AmiStitch, type Gauge } from '@/core/amigurumi';
-import { paramSetById, paramsFile } from '@/core/params';
+import { paramSetById, paramsFile, type ParamSet } from '@/core/params';
 import { PatternOutput } from './PatternOutput';
 import { Num } from './fields';
 import { YarnPanel } from '@/features/yarn/YarnPanel';
 
-interface GaugeState {
+export interface GaugeState {
   stitch: AmiStitch;
   gauge: Gauge;
   rect: { w: number; h: number; ease: number; multiple: number; plus: number };
@@ -19,7 +19,7 @@ interface GaugeState {
   conv: { ps: number; pr: number; sts: number; rows: number; hook: number };
 }
 
-const INITIAL: GaugeState = {
+export const GAUGE_TAB_INITIAL: GaugeState = {
   stitch: 'sc',
   gauge: { stitches: 16, rows: 17 },
   rect: { w: 10, h: 10, ease: 0, multiple: 1, plus: 0 },
@@ -49,6 +49,44 @@ function RepeatField({ multiple, plus, onChange }: { multiple: number; plus: num
   );
 }
 
+type Card<T> = { ok: true; value: T } | { ok: false; error: string };
+const pos = (x: number) => Number.isFinite(x) && x > 0;
+/** Largest size a card accepts, in cm: a 2.5 m piece is far past any garment, and a much larger
+ *  circle takes seconds to plan (its rounds grow with the diameter), which would freeze the tab. */
+export const MAX_CM = 250;
+const size = (...xs: number[]) => xs.every(pos) && xs.every((x) => x <= MAX_CM);
+const SIZE = `above zero and at most ${MAX_CM} cm`;
+function card<T>(problem: string | null, f: () => T): Card<T> {
+  if (problem) return { ok: false, error: problem };
+  try { return { ok: true, value: f() }; } catch (e) { return { ok: false, error: e instanceof Error ? e.message : String(e) }; }
+}
+
+/**
+ * Every calculator of the tab, each checked on its own: a zero, negative or impossible input in one
+ * card says so in that card and leaves the others working (audit 2026-12-08: a 0 reached the gauge
+ * conversion as "Infinity %", a negative diameter reached the circle).
+ */
+export function gaugeTabResults(st: GaugeState, params: ParamSet) {
+  const g = st.gauge;
+  const easeOk = (e: number) => Number.isFinite(e) && e > -100 && e <= 100;
+  return {
+    rect: card(!size(st.rect.w, st.rect.h) ? `Enter a width and a height ${SIZE}.` : !easeOk(st.rect.ease) ? 'The ease must be between −100 and 100 %.' : null,
+      () => rectangle({ gauge: g, widthCm: st.rect.w, heightCm: st.rect.h, easePct: st.rect.ease, stitch: st.stitch, multiple: st.rect.multiple, plus: st.rect.plus, params })),
+    circle: card(!size(st.circle.d) ? `Enter a diameter ${SIZE}.` : null,
+      () => circle({ gauge: g, diameterCm: st.circle.d, stitch: st.stitch, regular: st.circle.regular, params })),
+    tube: card(!size(st.tube.c, st.tube.h) ? `Enter a circumference and a length ${SIZE}.` : !easeOk(st.tube.ease) ? 'The ease must be between −100 and 100 %.' : null,
+      () => tube({ gauge: g, circumferenceCm: st.tube.c, easePct: st.tube.ease, heightCm: st.tube.h, multiple: st.tube.multiple, plus: st.tube.plus, stitch: st.stitch, params })),
+    hat: card(!size(st.hat.head, st.hat.h) ? `Enter a head size and a height ${SIZE}.` : !(Number.isFinite(st.hat.ease) && st.hat.ease < 100 && st.hat.ease > -100) ? 'The negative ease must be between −100 and 100 %.' : null,
+      () => hat({ gauge: g, headCm: st.hat.head, negativeEasePct: st.hat.ease, heightCm: st.hat.h, multiple: st.hat.multiple, stitch: st.stitch, params })),
+    conv: card(!pos(st.conv.ps) || !pos(st.conv.pr) ? 'Enter the pattern\'s gauge, above zero.' : !(st.conv.sts >= 0 && st.conv.rows >= 0) ? 'The counts cannot be negative.' : !pos(st.conv.hook) ? 'Enter your hook size above zero.' : null,
+      () => convertGauge({ pattern: { stitches: st.conv.ps, rows: st.conv.pr }, mine: g, stitches: st.conv.sts, rows: st.conv.rows, hookMm: st.conv.hook })),
+  };
+}
+
+function Problem({ error }: { error: string }) {
+  return <p className="small"><Badge tone="warning">Check</Badge> {error}</p>;
+}
+
 function Out({ items }: { items: [ReactNode, ReactNode][] }) {
   return <dl className="ami-results">{items.map(([k, v], i) => <div key={i}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
 }
@@ -63,7 +101,7 @@ function PatternDetails({ text, label = 'Pattern' }: { text: string; label?: str
 }
 
 export function GaugeTab() {
-  const [st, setSt] = usePersistentState<GaugeState>('amigurumi:gauge', INITIAL);
+  const [st, setSt] = usePersistentState<GaugeState>('amigurumi:gauge', GAUGE_TAB_INITIAL);
   const { selectedId } = useStitchParams();
   const params = paramSetById(selectedId) ?? paramsFile.sets[0];
   const patch = <K extends keyof GaugeState>(k: K, v: Partial<GaugeState[K]>) =>
@@ -72,20 +110,7 @@ export function GaugeTab() {
   const valid = g.stitches > 0 && g.rows > 0;
   const w = 100 / g.stitches, h = 100 / g.rows;
 
-  const res = useMemo(() => {
-    if (!valid) return null;
-    try {
-      return {
-        rect: rectangle({ gauge: g, widthCm: st.rect.w, heightCm: st.rect.h, easePct: st.rect.ease, stitch: st.stitch, multiple: st.rect.multiple, plus: st.rect.plus, params }),
-        circle: circle({ gauge: g, diameterCm: st.circle.d, stitch: st.stitch, regular: st.circle.regular, params }),
-        tube: tube({ gauge: g, circumferenceCm: st.tube.c, easePct: st.tube.ease, heightCm: st.tube.h, multiple: st.tube.multiple, plus: st.tube.plus, stitch: st.stitch, params }),
-        hat: hat({ gauge: g, headCm: st.hat.head, negativeEasePct: st.hat.ease, heightCm: st.hat.h, multiple: st.hat.multiple, stitch: st.stitch, params }),
-        conv: convertGauge({ pattern: { stitches: st.conv.ps, rows: st.conv.pr }, mine: g, stitches: st.conv.sts, rows: st.conv.rows, hookMm: st.conv.hook }),
-      };
-    } catch {
-      return null;
-    }
-  }, [st, g, valid, params]);
+  const res = useMemo(() => (valid ? gaugeTabResults(st, params) : null), [st, valid, params]);
 
   // yarn from stitch counts at *your* gauge (the calculators can describe pieces too big to compile)
   const gp = useMemo(() => (valid ? paramsFromGauge(g, st.stitch, params) : params), [g, st.stitch, params, valid]);
@@ -94,13 +119,13 @@ export function GaugeTab() {
     const s = st.stitch;
     const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
     return {
-      rect: { ch: res.rect.foundationChain, [s]: res.rect.stitches * res.rect.rows, 'turning ch': (res.rect.rows - 1) * res.rect.turningChain },
-      circle: { [s]: sum(res.circle.counts) },
-      tube: { ch: res.tube.stitches, 'sl st': 1, [s]: res.tube.stitches * res.tube.rounds },
-      hat: { [s]: sum(res.hat.counts) },
+      rect: res.rect.ok ? { ch: res.rect.value.foundationChain, [s]: res.rect.value.stitches * res.rect.value.rows, 'turning ch': (res.rect.value.rows - 1) * res.rect.value.turningChain } : null,
+      circle: res.circle.ok ? { [s]: sum(res.circle.value.counts) } : null,
+      tube: res.tube.ok ? { ch: res.tube.value.stitches, 'sl st': 1, [s]: res.tube.value.stitches * res.tube.value.rounds } : null,
+      hat: res.hat.ok ? { [s]: sum(res.hat.value.counts) } : null,
     };
   }, [res, st.stitch]);
-  const yarn = (k: keyof NonNullable<typeof yarnCounts>) => yarnCounts && <YarnPanel counts={yarnCounts[k]} params={gp} compact className="ami-yarnline" />;
+  const yarn = (k: keyof NonNullable<typeof yarnCounts>) => { const c = yarnCounts?.[k]; return c && <YarnPanel counts={c} params={gp} compact className="ami-yarnline" />; };
 
   return (
     <div className="ami-gauge">
@@ -140,32 +165,36 @@ export function GaugeTab() {
               <Num label="Ease" unit="%" value={st.rect.ease} onChange={(v) => patch('rect', { ease: v })} />
               <RepeatField multiple={st.rect.multiple} plus={st.rect.plus} onChange={(multiple, plus) => patch('rect', { multiple, plus })} />
             </div>
-            <Out items={[
-              ['Stitches', <b key="s">{res.rect.stitches}</b>],
-              ['Rows', <b key="r">{res.rect.rows}</b>],
-              ['Foundation chain', `${res.rect.foundationChain} (incl. ${res.rect.turningChain} turning ch)`],
-              ['Finished size', `${f1(res.rect.actualWidthCm)} × ${f1(res.rect.actualHeightCm)} cm`],
-            ]} />
-            {yarn('rect')}
-            <PatternDetails text={res.rect.text} />
+            {!res.rect.ok ? <Problem error={res.rect.error} /> : <>
+              <Out items={[
+                ['Stitches', <b key="s">{res.rect.value.stitches}</b>],
+                ['Rows', <b key="r">{res.rect.value.rows}</b>],
+                ['Foundation chain', `${res.rect.value.foundationChain} (incl. ${res.rect.value.turningChain} turning ch)`],
+                ['Finished size', `${f1(res.rect.value.actualWidthCm)} × ${f1(res.rect.value.actualHeightCm)} cm`],
+              ]} />
+              {yarn('rect')}
+              <PatternDetails text={res.rect.value.text} />
+            </>}
           </Card>
 
           <Card>
             <h2 className="ui-card__title">Flat circle</h2>
             <div className="ami-form">
               <Num label="Diameter" unit="cm" value={st.circle.d} onChange={(v) => patch('circle', { d: v })} />
-              <div className="ami-form__full"><Toggle label={`Textbook increases (+${res.circle.startCount} every round)`} checked={st.circle.regular} onChange={(v) => patch('circle', { regular: v })} /></div>
+              <div className="ami-form__full"><Toggle label={res.circle.ok ? `Textbook increases (+${res.circle.value.startCount} every round)` : 'Textbook increases'} checked={st.circle.regular} onChange={(v) => patch('circle', { regular: v })} /></div>
             </div>
-            <Out items={[
-              ['Rounds', <b key="r">{res.circle.rounds}</b>],
-              ['Start', `magic ring, ${res.circle.startCount} ${st.stitch}`],
-              ['Flat rate', `${f1(res.circle.perRound)} sts / round (2π·h/w)`],
-              ['Last round', `${res.circle.counts[res.circle.counts.length - 1]} sts`],
-              ['Finished', `⌀ ${f1(res.circle.actualDiameterCm)} cm`],
-            ]} />
-            <p className="small muted mono ami-seq">{res.circle.counts.join(' · ')}</p>
-            {yarn('circle')}
-            <PatternDetails text={res.circle.text} />
+            {!res.circle.ok ? <Problem error={res.circle.error} /> : <>
+              <Out items={[
+                ['Rounds', <b key="r">{res.circle.value.rounds}</b>],
+                ['Start', `magic ring, ${res.circle.value.startCount} ${st.stitch}`],
+                ['Flat rate', `${f1(res.circle.value.perRound)} sts / round (2π·h/w)`],
+                ['Last round', `${res.circle.value.counts[res.circle.value.counts.length - 1]} sts`],
+                ['Finished', `⌀ ${f1(res.circle.value.actualDiameterCm)} cm`],
+              ]} />
+              <p className="small muted mono ami-seq">{res.circle.value.counts.join(' · ')}</p>
+              {yarn('circle')}
+              <PatternDetails text={res.circle.value.text} />
+            </>}
           </Card>
 
           <Card>
@@ -177,13 +206,15 @@ export function GaugeTab() {
               <Num label="Length" unit="cm" value={st.tube.h} onChange={(v) => patch('tube', { h: v })} />
               <RepeatField multiple={st.tube.multiple} plus={st.tube.plus} onChange={(multiple, plus) => patch('tube', { multiple, plus })} />
             </div>
-            <Out items={[
-              ['Stitches', <b key="s">{res.tube.stitches}</b>],
-              ['Rounds', <b key="r">{res.tube.rounds}</b>],
-              ['Finished', `${f1(res.tube.actualCircumferenceCm)} cm around × ${f1(res.tube.actualHeightCm)} cm`],
-            ]} />
-            {yarn('tube')}
-            <PatternDetails text={res.tube.text} />
+            {!res.tube.ok ? <Problem error={res.tube.error} /> : <>
+              <Out items={[
+                ['Stitches', <b key="s">{res.tube.value.stitches}</b>],
+                ['Rounds', <b key="r">{res.tube.value.rounds}</b>],
+                ['Finished', `${f1(res.tube.value.actualCircumferenceCm)} cm around × ${f1(res.tube.value.actualHeightCm)} cm`],
+              ]} />
+              {yarn('tube')}
+              <PatternDetails text={res.tube.value.text} />
+            </>}
           </Card>
 
           <Card>
@@ -194,15 +225,17 @@ export function GaugeTab() {
               <Num label="Height" unit="cm" value={st.hat.h} onChange={(v) => patch('hat', { h: v })} hint="crown to brim" />
               <Num label="Body sts: multiple of" value={st.hat.multiple} min={1} onChange={(v) => patch('hat', { multiple: Math.max(1, Math.round(v)) })} />
             </div>
-            <Out items={[
-              ['Body stitches', <b key="s">{res.hat.stitches}</b>],
-              ['Crown', `${res.hat.crownRounds} rounds (⌀ ${f1(res.hat.crownDiameterCm)} cm)`],
-              ['Then even', `${res.hat.bodyRounds} rounds`],
-              ['Finished', `${f1(res.hat.actualCircumferenceCm)} cm around, ${f1(res.hat.actualHeightCm)} cm tall`],
-            ]} />
-            {res.hat.warnings.map((m, i) => <p key={i} className="small"><Badge tone="warning">Check</Badge> {m}</p>)}
-            {yarn('hat')}
-            <PatternDetails text={res.hat.text} />
+            {!res.hat.ok ? <Problem error={res.hat.error} /> : <>
+              <Out items={[
+                ['Body stitches', <b key="s">{res.hat.value.stitches}</b>],
+                ['Crown', `${res.hat.value.crownRounds} rounds (⌀ ${f1(res.hat.value.crownDiameterCm)} cm)`],
+                ['Then even', `${res.hat.value.bodyRounds} rounds`],
+                ['Finished', `${f1(res.hat.value.actualCircumferenceCm)} cm around, ${f1(res.hat.value.actualHeightCm)} cm tall`],
+              ]} />
+              {res.hat.value.warnings.map((m, i) => <p key={i} className="small"><Badge tone="warning">Check</Badge> {m}</p>)}
+              {yarn('hat')}
+              <PatternDetails text={res.hat.value.text} />
+            </>}
           </Card>
 
           <Card className="ami-gauge__wide">
@@ -215,12 +248,14 @@ export function GaugeTab() {
               <Num label="… and rows" value={st.conv.rows} onChange={(v) => patch('conv', { rows: v })} />
               <Num label="My hook" unit="mm" value={st.conv.hook} step={0.25} onChange={(v) => patch('conv', { hook: v })} />
             </div>
-            <Out items={[
-              ['Work instead', <b key="a">{res.conv.stitches} sts × {res.conv.rows} rows</b>],
-              ['If you keep the counts', `${f1(res.conv.widthFactor * 100)}% wide × ${f1(res.conv.heightFactor * 100)}% tall`],
-              ['Hook to try', res.conv.suggestedHookMm ? `${res.conv.suggestedHookMm} mm (a guess)` : 'keep yours'],
-            ]} />
-            <p className="small ami-hint">{res.conv.hint}</p>
+            {!res.conv.ok ? <Problem error={res.conv.error} /> : <>
+              <Out items={[
+                ['Work instead', <b key="a">{res.conv.value.stitches} sts × {res.conv.value.rows} rows</b>],
+                ['If you keep the counts', `${f1(res.conv.value.widthFactor * 100)}% wide × ${f1(res.conv.value.heightFactor * 100)}% tall`],
+                ['Hook to try', res.conv.value.suggestedHookMm ? `${res.conv.value.suggestedHookMm} mm (a guess)` : 'keep yours'],
+              ]} />
+              <p className="small ami-hint">{res.conv.value.hint}</p>
+            </>}
           </Card>
         </div>
       )}

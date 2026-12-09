@@ -33,9 +33,9 @@ Everything is a view of the **stitch graph** (`spec/pattern.schema.json`):
 |---|---|---|
 | `spec/` | JSON / Markdown | The contracts: notation, vocabulary, graph schema, physics model, flatness rule, fixtures |
 | `app/src/core/` | TypeScript, no DOM | notation → AST → graph, validation, flatness, chart layout, real-time sim, doily generator, counter steps, amigurumi (surfaces of revolution, gauge) |
-| `app/src/features/`, `app/src/app/` | React | editor, chart, 3D view, designer, counter, gallery; PWA shell |
+| `app/src/features/`, `app/src/app/` | React | Home, design hub and designers (lace, motifs, blankets, edgings, amigurumi), pattern workspace (editor, chart, 3D view), counter, library, settings; PWA shell |
 | `lab/src/crolab/` | Python | reference sim, discrete curvature, parameter fitting, swatch photo analysis, reports |
-| `data/` | text | pattern corpus in the notation (currently 16 original CC0 patterns; the public-domain vintage corpus is not yet gathered), with `MANIFEST.csv` |
+| `data/` | text | pattern corpus in the notation (original CC0 patterns, 70 public-domain vintage patterns with their source text, project patterns), with `MANIFEST.csv` |
 
 ## Contracts between lab/ and app/
 
@@ -54,7 +54,23 @@ Everything is a view of the **stitch graph** (`spec/pattern.schema.json`):
 graph (plus `stitch_params`) and is a pure function of it: `flatness(graph, params)`,
 `layoutChart(graph)`, `simulate(graph, params, {uptoRound, blocked})`. The designer produces
 notation text (so its output is editable and goes through the same validator). Persistence is
-local only: IndexedDB for the pattern library and counter progress; import/export as files.
+local only: IndexedDB for the pattern library and counter progress, local storage for settings
+and the designers' last state; import/export as files.
+
+## App shell and navigation
+
+`app/src/app/routes.ts` is the one list of addresses (`ROUTE_TABLE`, used by `App.tsx` to build
+a `HashRouter`); addresses that moved are redirect entries in the same table, so old links and
+bookmarks keep working (`routes.test.ts` checks every one). `app/src/app/nav.ts` groups the pages
+under five bottom tabs: Home (`/`, library, vintage patterns, techniques, notation guide), Design
+(`/design` hub, `/designer?kind=doily|snowflake|mandala`, motifs, blanket, edging, amigurumi),
+Pattern (one workspace, three views: `/editor`, `/chart`, `/sim`, sharing the pattern id),
+Counter, and Settings (`/settings`, which also holds My yarns and the about text). The active
+tab and page are worked out from the path and, for the lace designers, the `kind` query.
+`Layout.tsx` draws the phone top bar (or the Editor | Chart | 3D views on pattern pages), the
+bottom tabs and, on wide screens, a side rail. Overlays (dialogs, sheets) close on the phone's
+back gesture through `ui/history.ts`, which wraps `history.pushState` only while an overlay is
+open (see the comment there for why the router's own blocking is not used).
 
 ## Why these choices
 

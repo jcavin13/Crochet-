@@ -316,7 +316,7 @@ function analyse(text: string, events: HookEvent[] = [], graph = true): Analysis
   const diags = [...p.diagnostics, ...c.diagnostics];
   const err = diags.some((d) => d.severity === 'error');
   const g = !graph ? '-' : err || !c.pattern ? 'none' : JSON.stringify(c.pattern.graph, (k, v) => (k === 'src' ? undefined : v));
-  if (!err && c.pattern?.graph.shape && shapeWarning(c.pattern.graph)) diags.push({ severity: 'warning', code: 'W_SHAPE', message: shapeWarning(c.pattern.graph)!, line: 0, col: 0, endLine: 0, endCol: 0 });
+  if (!err && c.pattern?.graph.shape && shapeWarning(c.pattern.graph, { stars: true, seam: true })) diags.push({ severity: 'warning', code: 'W_SHAPE', message: shapeWarning(c.pattern.graph, { stars: true, seam: true })!, line: 0, col: 0, endLine: 0, endCol: 0 });
   const ds = diags.map((d: Diagnostic) => `${d.severity} ${d.code} ${d.round ?? ''} ${d.piece ?? ''} ${d.message}`).sort();
   const rounds = allRounds(p.ast);
   const byRound = new Map<number, string[]>();

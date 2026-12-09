@@ -181,7 +181,6 @@ export function applyClosing(out: ChartLayout, g: Graph, plan: ClosingPlan): voi
     const r = R[k];
     r.center = C;
     r.r = newTop[k]; r.r0 = newTop[k - 1]; r.rOuter = newTop[k - 1];
-    r.spiral = 0;
     r.labelAt = mv(r.labelAt);
     const b: Bounds = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
     for (let id = r.first; id <= r.last; id++) { const m = out.nodes[id]; for (const p of [m, ...m.legs]) grow(b, p.x, p.y, 0.4); }

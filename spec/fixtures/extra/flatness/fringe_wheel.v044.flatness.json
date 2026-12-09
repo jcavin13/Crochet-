@@ -1,0 +1,81 @@
+{
+ "name": "fringe_wheel",
+ "version": "v0.4.4",
+ "rule": {
+  "shape": "circle",
+  "name": "circle",
+  "source": "default"
+ },
+ "rounds": [
+  {
+   "round": 0,
+   "class": "flat",
+   "shape": "circle",
+   "e_min": -0.293044,
+   "e_max": 1.074505,
+   "e": 1.074505,
+   "rho": 4.419042,
+   "r": 4.419042
+  },
+  {
+   "round": 1,
+   "class": "flat",
+   "shape": "circle",
+   "e_min": -0.176844,
+   "e_max": 0.552724,
+   "e": 0.396388,
+   "rho": 8.979042,
+   "r": 11.141997
+  },
+  {
+   "round": 2,
+   "class": "flat",
+   "shape": "circle",
+   "e_min": -0.477946,
+   "e_max": 0.858098,
+   "e": 0,
+   "rho": 13.421997,
+   "r": 13.421997
+  },
+  {
+   "round": 3,
+   "class": "flat",
+   "shape": "circle",
+   "e_min": 0.065465,
+   "e_max": 0.065465,
+   "e": 0.065465,
+   "rho": 17.981997,
+   "r": 17.981997
+  },
+  {
+   "round": 4,
+   "class": "ruffle",
+   "shape": "circle",
+   "e_min": 0.330124,
+   "e_max": 0.330124,
+   "e": 0.330124,
+   "rho": 22.541997,
+   "r": 22.541997
+  },
+  {
+   "round": 5,
+   "class": "flat",
+   "shape": "circle",
+   "e_min": -0.316231,
+   "e_max": -0.033637,
+   "e": -0.094193,
+   "rho": 27.101997,
+   "r": 27.101997
+  },
+  {
+   "round": 6,
+   "class": "flat",
+   "shape": "circle",
+   "e_min": -0.471162,
+   "e_max": 0.244325,
+   "e": 0.135447,
+   "rho": 30.521997,
+   "r": 31.700611
+  }
+ ]
+}

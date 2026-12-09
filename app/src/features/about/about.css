@@ -14,3 +14,24 @@
 .about-docs dd { margin: 0; color: var(--ink-2); }
 @media (max-width: 559px) { .about-docs > div { grid-template-columns: 1fr; gap: 0; } }
 .about-settings hr { margin: 0; }
+.about-h3 { font-size: var(--text-lg); margin: var(--s-5) 0 var(--s-2); }
+.about-prose .about-setting { margin-bottom: var(--s-4); }
+.about-link {
+  display: flex; align-items: center; gap: var(--s-3);
+  padding: var(--s-3) var(--s-4); min-height: var(--tap);
+  border: 1px solid var(--border); border-radius: var(--radius-lg);
+  background: var(--surface); color: var(--ink); text-decoration: none;
+}
+.about-link > span { display: flex; flex-direction: column; gap: 2px; flex: 1; }
+.about-link > svg:first-child { color: var(--accent); }
+.about-link:hover { color: var(--ink); border-color: var(--border-strong); }
+
+/* ---- notation guide ---- */
+.guide { max-width: 72ch; }
+.guide h2 { margin-top: var(--s-6); }
+.guide pre { background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); padding: var(--s-3); overflow-x: auto; font-size: var(--text-sm); line-height: 1.5; }
+.guide table { border-collapse: collapse; width: 100%; font-size: var(--text-sm); }
+.guide th, .guide td { text-align: left; padding: var(--s-2); border-bottom: 1px solid var(--border); vertical-align: top; }
+.guide td:first-child { white-space: nowrap; font-family: var(--font-mono); }
+.guide-toc { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: 0 0 var(--s-4); padding: 0; list-style: none; }
+.guide-toc a { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 var(--s-3); border: 1px solid var(--border); border-radius: 999px; background: var(--surface); font-size: var(--text-sm); text-decoration: none; }

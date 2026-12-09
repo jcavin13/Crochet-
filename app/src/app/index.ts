@@ -7,7 +7,7 @@ export type { CurrentPattern, StitchParam, StitchParamSet, StitchParamsFile } fr
 export { PatternPicker } from './PatternPicker';
 export { PatternGlyph } from './PatternGlyph';
 export { FeaturePlaceholder } from './FeaturePlaceholder';
-export { builtins, builtinById, fixtures, corpus, vintage, isVintage, sourceText, hasSource, defaultPatternId } from './builtins';
+export { builtins, builtinById, fixtures, corpus, vintage, vintageSpan, isVintage, sourceText, hasSource, defaultPatternId } from './builtins';
 export type { BuiltinRecord } from './builtins';
 export { templates } from './templates';
 export { NAV, navByKey } from './nav';

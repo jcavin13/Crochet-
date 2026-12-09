@@ -1,0 +1,18 @@
+# Vintage transcription (public domain). Verbatim source: sources/vintage-caulfeild-raised-rose-6.txt
+title: Raised Rose in Crochet Cotton: one of the eight small roses (Caulfeild and Saward, The Dictionary of Needlework)
+terms: UK
+yarn: Evans' crochet cotton No. 10
+hook: not stated
+params: thread-10_1.5mm
+source: S. F. A. Caulfeild and Blanche C. Saward, The Dictionary of Needlework, an Encyclopaedia of Artistic, Plain, and Fancy Needlework, L. Upcott Gill, London, 1882, article "Crochet", "Raised Rose in Crochet Cotton", the small roses, printed pp. 113-114 (Internet Archive dictionaryofneed00caul_1, PDF pp. 125-126)
+license: Public domain (published 1882)
+notes: The small rose of the same mat as vintage-caulfeild-raised-rose-8: three tiers of six petals (6 x 6, 7, 9 stitches) on loops of 3, 4, 5 chains anchored behind in the double crochet of the loop round two rounds down (3.13 `of Rnd N`), then a lace round of 3-chain loops tied to the 2nd, 4th and 6th treble of each petal and to the gap between petals (3.13 `between next 2 sts`): 12 -> 6 loops -> 36 -> 6 -> 42 -> 6 -> 54 -> 24 loops. The rose is used eight times round the large rose; on its own it is a complete six-petal rose. Terms as in vintage-caulfeild-raised-rose-8 (the book's Double Crochet = UK dc, US sc; Treble = UK tr, US dc), kept in UK terms. Editorial choices: (1) "Begin with 6 Chain, join round" = ch 6, ss in first ch to form ring; (2) Rnds 1-7 are an unjoined spiral, as printed; (3) "at the back above the Double Crochet in the second round" = `dc in next dc of Rnd 2` (3.13), Rnd 6 likewise into Rnd 4; "at the back" is not in the graph; (4) Rnd 8 is printed starting "between the two Double Crochet stitches of last round"; as in the large rose the round is written rotated, starting at the second treble of petal 1 (`miss next 2 sts`: the petal's first dc and first treble), and closed with ss into its first dc; the stitches are the printed ones: on each petal dc on the 2nd, 4th and 6th treble, one dc in the gap to the next petal, four 3-chain loops; (5) the joins to the large rose and to the neighbouring small roses ("by a single crochet taken from the first stitch of the second group of Chain of the fourth leaf ...") are not transcribed. Confidence: high.
+notation: 2
+Rnd 1: ch 6, ss in first ch to form ring, 12 dc in ring. (12)
+Rnd 2: *dc in next st, ch 3, miss next st* x6. (6 dc, 6 ch-3 sps)
+Rnd 3: *(dc, 4 tr, dc) in next ch-3 sp* x6. (36)
+Rnd 4: *dc in next dc of Rnd 2, ch 4* x6. (6 dc, 6 ch-4 sps)
+Rnd 5: *(dc, 5 tr, dc) in next ch-4 sp* x6. (42)
+Rnd 6: *dc in next dc of Rnd 4, ch 5* x6. (6 dc, 6 ch-5 sps)
+Rnd 7: *(dc, 7 tr, dc) in next ch-5 sp* x6. (54)
+Rnd 8: *miss next 2 sts, dc in next st, ch 3, miss next st, dc in next st, ch 3, miss next st, dc in next st, ch 3, miss next st, dc between next 2 sts, ch 3* x6, ss in first st. (24 dc, 24 ch-3 sps) Fasten off.

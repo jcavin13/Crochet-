@@ -119,7 +119,7 @@ export function yarnOfCheck(c: WireCheck, plan: LayoutPlan, params: ParamSet): Y
       `From the compiled project: every stitch of the ${t.pieces} motifs, ${t.seams ? `${t.seams} seams` : 'the join stitches'}${c.border.compiled ? ' and the border' : ''}${c.scaled ? ' (scaled exactly from a representative patch)' : ''}, through each motif's colourway.`,
       wordsM ? `Joins in words (not compiled): ${formatLength(wordsM)} estimated as before.` : '',
       borderWords ? `Border in words (not compiled): ${formatLength(borderWords)} estimated as before.` : '',
-      ry.status === 'nominal' ? 'Nominal yarn model — weigh a swatch to calibrate.' : 'Calibrated with your swatch.',
+      ry.status === 'nominal' ? 'Estimated, not measured — weigh a swatch to measure it.' : 'Calibrated with your swatch.',
       `Allowance of ${Math.round(ry.allowance * 100)} % on top.`,
     ].filter(Boolean),
     status: ry.status, yarn: ry, stitches: t.nodes * copies,

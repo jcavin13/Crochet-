@@ -1397,7 +1397,56 @@ def _node_counts(n: dict) -> bool:
     return node_counts(n)
 
 
-def _groups_of(g: Graph, k: int):
+def group_spans(g: Graph, ids: list, seam: bool = False) -> list:
+    """corners.ts `groupSpans` (rule v0.4.4, audit 2026-12-08 §4.1 c): the stretches of working order a
+    corner group covers — [(first, last)], or for a group split at the round's start / join seam (two
+    runs of the round's counting stitches, only other stitches between them, none before its first or
+    after its last) two: (second part, round's last node) and (round's first node, end of first part)."""
+    lo, hi = ids[0], ids[-1]
+    if not seam or len(ids) < 2:
+        return [(lo, hi)]
+    k = g.nodes[lo]["round"]
+    R = g.rounds[k] if 0 <= k < len(g.rounds) else None
+    if R is None or R["first"] < 0:
+        return [(lo, hi)]
+    in_g = set(ids)
+
+    def other(a, b):
+        return any(i not in in_g and _node_counts(g.nodes[i]) and g.nodes[i]["type"] not in ("slst", "ch")
+                   for i in range(a, b + 1))
+    if other(R["first"], lo - 1) or other(hi + 1, R["last"]):
+        return [(lo, hi)]
+    s = sorted(ids)
+    cut = -1
+    for i in range(len(s) - 1):
+        if other(s[i] + 1, s[i + 1] - 1):
+            if cut >= 0:
+                return [(lo, hi)]
+            cut = i
+    return [(lo, hi)] if cut < 0 else [(s[cut + 1], R["last"]), (R["first"], s[cut])]
+
+
+def spans_hold(sp: list, first: int, last: int) -> bool:
+    """corners.ts `spansHold`: a chain space [first, last chain] inside the spans (strictly inside a single span)."""
+    if len(sp) == 1:
+        return first > sp[0][0] and last < sp[0][1]
+    (s2, end), (start, s1) = sp
+    # strict at the group's members, inclusive at the seam (audit 2 §7)
+    return (first > s2 and last <= end) or (first >= start and last < s1)
+
+
+def span_ids(sp: list) -> list:
+    """corners.ts `spanIds`: node ids of the spans in working order."""
+    return [i for a, b in sp for i in range(a, b + 1)]
+
+
+def _span_mid(sp: list, ids: list, at: dict, total: int) -> float:
+    if len(sp) == 1:
+        return (at.get(ids[0], 0) + at.get(ids[-1], 0)) / 2
+    return ((at.get(sp[0][0], 0) + at.get(sp[1][1], 0) + total) / 2) % total
+
+
+def _groups_of(g: Graph, k: int, seam: bool = False):
     R = g.rounds[k] if 0 <= k < len(g.rounds) else None
     if R is None or R["first"] < 0:
         return []
@@ -1424,14 +1473,14 @@ def _groups_of(g: Graph, k: int):
     out = []
     for key in order:
         ids = by[key]
-        lo, hi = ids[0], ids[-1]
-        inside = len(ids) >= 2 and any(s["chains"][0] > lo and s["chains"][-1] < hi for s in spaces)
+        sp = group_spans(g, ids, seam)
+        inside = len(ids) >= 2 and any(spans_hold(sp, s["chains"][0], s["chains"][-1]) for s in spaces)
         out.append((key, ids, inside))
     return out
 
 
-def corner_groups(g: Graph, k: int) -> list:
-    gs = _groups_of(g, k)
+def corner_groups(g: Graph, k: int, seam: bool = False) -> list:
+    gs = _groups_of(g, k, seam)
     A = [x for x in gs if x[2]]
     if A:
         return [x[1] for x in A]
@@ -1441,7 +1490,7 @@ def corner_groups(g: Graph, k: int) -> list:
     return [x[1] for x in gs if len(x[1]) == mx]
 
 
-def _even_with_sides(g: Graph, k: int, groups: list) -> bool:
+def _even_with_sides(g: Graph, k: int, groups: list, seam: bool = False) -> bool:
     n = len(groups)
     R = g.rounds[k]
     counting = [i for i in range(R["first"], R["last"] + 1)
@@ -1453,7 +1502,7 @@ def _even_with_sides(g: Graph, k: int, groups: list) -> bool:
     if total - len(in_group) < n:
         return False
     at = {i: q for q, i in enumerate(counting)}
-    mid = sorted((at.get(ids[0], 0) + at.get(ids[-1], 0)) / 2 for ids in groups)
+    mid = sorted(_span_mid(group_spans(g, ids, seam), ids, at, total) for ids in groups)
     want = total / n
     for j in range(n):
         gap = mid[j + 1] - mid[j] if j + 1 < n else mid[0] + total - mid[n - 1]
@@ -1486,44 +1535,44 @@ def _declared_shape(g: Graph):
     return (g.pattern.get("graph") or {}).get("shape")
 
 
-def detect_polygon(g: Graph, corners: str = "third"):
+def detect_polygon(g: Graph, corners: str = "third", seam: bool = False):
     """(n, from, groups) of a polygon worked from the centre, or None (corners.ts `detectPolygon`).
     With a declared shape (`graph.shape`): guided mode (`guided_polygon`), else the unguided rules.
     `corners`: the declared-shape threshold (CORNER_SHARES)."""
-    info = polygon_info(g, corners)
+    info = polygon_info(g, corners, seam)
     return None if info is None else (info["n"], info["from"], info["groups"])
 
 
-def polygon_info(g: Graph, corners: str = "third"):
+def polygon_info(g: Graph, corners: str = "third", seam: bool = False):
     """corners.ts `detectPolygon` with the whole PolygonInfo: {n, from, groups, declared, plain}, or None."""
     decl = _declared_shape(g)
     if decl is not None:
         if decl["n"] < 3 or decl.get("rect") or detect_stadium(g):
             return None
-        res = guided_polygon(g, decl["n"], frm=decl.get("from"), corners=corners)
+        res = guided_polygon(g, decl["n"], frm=decl.get("from"), corners=corners, seam=seam)
         if res["info"] is not None:
             n, frm, groups = res["info"]
             return {"n": n, "from": frm, "groups": groups, "declared": True, "plain": res["plain"]}
-    u = detect_polygon_unguided(g)
+    u = detect_polygon_unguided(g, seam)
     return None if u is None else {"n": u[0], "from": u[1], "groups": u[2], "declared": False, "plain": []}
 
 
-def detect_stadium_rectangle(g: Graph, corners: str = "third"):
+def detect_stadium_rectangle(g: Graph, corners: str = "third", seam: bool = False):
     """corners.ts `detectStadiumRectangle`: a rectangle worked in the round both sides of a foundation
     chain, as polygon_info's dict with stadium True (declared: guided with four uneven corners), or None."""
     decl = _declared_shape(g)
     if decl is not None:
         if decl["n"] == 0 or not (decl.get("rect") or (decl["n"] == 4 and detect_stadium(g))):
             return None
-        res = guided_polygon(g, 4, frm=decl.get("from"), even=False, corners=corners)
+        res = guided_polygon(g, 4, frm=decl.get("from"), even=False, corners=corners, seam=seam)
         if res["info"] is not None:
             n, frm, groups = res["info"]
             return {"n": n, "from": frm, "groups": groups, "declared": True, "plain": res["plain"],
                     "stadium": detect_stadium(g)}
-    return _detect_stadium_rectangle_unguided(g)
+    return _detect_stadium_rectangle_unguided(g, seam)
 
 
-def _detect_stadium_rectangle_unguided(g: Graph):
+def _detect_stadium_rectangle_unguided(g: Graph, seam: bool = False):
     if not detect_stadium(g):
         return None
     rounds = g.rounds
@@ -1532,7 +1581,7 @@ def _detect_stadium_rectangle_unguided(g: Graph):
         R = rounds[k] if 0 <= k < len(rounds) else None
         if k < 1 or R is None or R["first"] < 0 or R["kind"] != "round":
             return None
-        cg = corner_groups(g, k)
+        cg = corner_groups(g, k, seam)
         if len(cg) != 4:
             return None
         total = sum(1 for i in range(R["first"], R["last"] + 1)
@@ -1548,25 +1597,29 @@ def _detect_stadium_rectangle_unguided(g: Graph):
     return {"n": 4, "from": ks[0], "groups": {k: per[k] for k in ks}, "declared": False, "plain": [], "stadium": True}
 
 
-def star_polygon(g: Graph, info: dict) -> bool:
+def star_polygon(g: Graph, info: dict, seam: bool = False) -> bool:
     """corners.ts `starPolygon` (v0.4.2, F5): an undeclared detected polygon one of whose rounds from its
     first cornered one on is pointed (n corner groups joined only by chains dipping to one slip stitch
     into an earlier round) is a star: the flatness check judges it by the circle rule."""
     if info.get("declared") or info.get("stadium"):
         return False
-    return any(_pointed_round(g, k, info["n"]) for k in range(info["from"], len(g.rounds)))
+    return any(_pointed_round(g, k, info["n"], seam) for k in range(info["from"], len(g.rounds)))
 
 
-def _pointed_round(g: Graph, k: int, n: int) -> bool:
+def _pointed_round(g: Graph, k: int, n: int, seam: bool = False) -> bool:
     R = g.rounds[k] if 0 <= k < len(g.rounds) else None
     if R is None or R["first"] < 0 or R["kind"] != "round":
         return False
-    cg = corner_groups(g, k)
+    cg = corner_groups(g, k, seam)
     if len(cg) != n:
         return False
     ids = list(range(R["first"], R["last"] + 1))
     pos = {i: q for q, i in enumerate(ids)}
-    spans = sorted((pos[gr[0]], pos[gr[-1]]) for gr in cg)
+
+    def span(gr):
+        sp = group_spans(g, gr, seam)
+        return (pos[gr[0]], pos[gr[-1]]) if len(sp) == 1 else (pos[sp[0][0]], pos[sp[1][1]] + len(ids))
+    spans = sorted(span(gr) for gr in cg)
     for j in range(len(spans)):
         frm = spans[j][1] + 1
         to = spans[j + 1][0] if j + 1 < len(spans) else spans[0][0] + len(ids)
@@ -1599,7 +1652,7 @@ def _pointed_round(g: Graph, k: int, n: int) -> bool:
 LOOP_CHAINS = 7
 
 
-def _loop_groups(g: Graph, k: int, cg: list) -> bool:
+def _loop_groups(g: Graph, k: int, cg: list, seam: bool = False) -> bool:
     """Some corner group of round k has a chain space of >= LOOP_CHAINS chains inside it or is worked
     into one (corners.ts `loopGroups`): a rosette of loops, not a polygon."""
     long = [s for s in g.spaces if s["kind"] == "chsp" and len(s["chains"]) >= LOOP_CHAINS]
@@ -1608,8 +1661,8 @@ def _loop_groups(g: Graph, k: int, cg: list) -> bool:
     long_ids = {s["id"] for s in long}
     long_chain = {c for s in long for c in s["chains"]}
     for ids in cg:
-        lo, hi = ids[0], ids[-1]
-        if any(s["round"] == k and s["chains"][0] > lo and s["chains"][-1] < hi for s in long):
+        sp = group_spans(g, ids, seam)
+        if any(s["round"] == k and spans_hold(sp, s["chains"][0], s["chains"][-1]) for s in long):
             return True
         for i in ids:
             a = _sole_anchor(g.nodes[i])
@@ -1618,7 +1671,7 @@ def _loop_groups(g: Graph, k: int, cg: list) -> bool:
     return False
 
 
-def detect_polygon_unguided(g: Graph):
+def detect_polygon_unguided(g: Graph, seam: bool = False):
     """The detector without a declaration (corners.ts `detectPolygonUnguided`): rosettes of loops
     (`_loop_groups`) stay circles."""
     rounds = g.rounds
@@ -1631,8 +1684,8 @@ def detect_polygon_unguided(g: Graph):
         if k == 0 or R["first"] < 0 or R["kind"] != "round":
             per.append(None)
             continue
-        cg = corner_groups(g, k)
-        per.append(cg if 3 <= len(cg) <= 8 and not _loop_groups(g, k, cg) and _even_with_sides(g, k, cg) else None)
+        cg = corner_groups(g, k, seam)
+        per.append(cg if 3 <= len(cg) <= 8 and not _loop_groups(g, k, cg, seam) and _even_with_sides(g, k, cg, seam) else None)
     last = len(rounds) - 1
     n = len(per[last]) if per[last] else 0
     if not n:
@@ -1649,11 +1702,11 @@ def detect_polygon_unguided(g: Graph):
             return None
 
     def all_corners(k):
-        return k >= 1 and rounds[k]["kind"] == "round" and len(corner_groups(g, k)) == n
+        return k >= 1 and rounds[k]["kind"] == "round" and len(corner_groups(g, k, seam)) == n
     while frm - 1 >= 1 and all_corners(frm - 1):
         frm -= 1
         ks.insert(0, frm)
-    groups = {k: (per[k] if per[k] else corner_groups(g, k)) for k in ks}
+    groups = {k: (per[k] if per[k] else corner_groups(g, k, seam)) for k in ks}
     return n, frm, groups
 
 
@@ -1665,7 +1718,7 @@ def _counting_ids(g: Graph, k: int) -> list:
     return [i for i in range(R["first"], R["last"] + 1) if _node_counts(g.nodes[i]) and g.nodes[i]["type"] != "slst"]
 
 
-def guided_places(g: Graph, k: int, corner):
+def guided_places(g: Graph, k: int, corner, seam: bool = False):
     """Places of round k: (key, ids, mass, pos, cont) in working order, and the counting total."""
     ids = _counting_ids(g, k)
     at = {i: q for q, i in enumerate(ids)}
@@ -1689,10 +1742,10 @@ def guided_places(g: Graph, k: int, corner):
     places = []
     for key in order:
         lst = by[key]
-        lo, hi = lst[0], lst[-1]
-        inside = sum(1 for i in range(lo + 1, hi) if i in chsp)
+        sp = group_spans(g, lst, seam)
+        inside = sum(1 for i in span_ids(sp) if i in chsp and spans_hold(sp, i, i))
         mass = len(lst) - 1 + inside
-        places.append({"key": key, "ids": lst, "mass": mass, "pos": (at.get(lo, 0) + at.get(hi, 0)) / 2,
+        places.append({"key": key, "ids": lst, "mass": mass, "pos": _span_mid(sp, lst, at, len(ids)),
                        "cont": mass >= 1 and corner is not None and key in corner})
     return places, len(ids)
 
@@ -1732,20 +1785,20 @@ def _guided_by_mass(places, total, n, strict, even):
     return sorted(chosen, key=lambda p: p["ids"][0])
 
 
-def guided_arcs(g: Graph, k: int, n: int, places, total, even=True):
+def guided_arcs(g: Graph, k: int, n: int, places, total, even=True, seam: bool = False):
     """Arc corners (corners.ts `guidedArcs`): the round's free chain arcs (not inside a place); the n
     longest when strictly longer than every other free arc and every place's mass, evenly spaced."""
     R = g.rounds[k] if 0 <= k < len(g.rounds) else None
     if R is None or R["first"] < 0 or not total:
         return None
-    spans = [(p["ids"][0], p["ids"][-1]) for p in places if len(p["ids"]) >= 2]
+    spans = [group_spans(g, p["ids"], seam) for p in places if len(p["ids"]) >= 2]
     ids = _counting_ids(g, k)
     arcs = []
     for sp in g.spaces:
         if sp["round"] != k or sp["kind"] != "chsp" or not sp["chains"]:
             continue
         lo, hi = sp["chains"][0], sp["chains"][-1]
-        if any(lo > a and hi < b for a, b in spans):
+        if any(spans_hold(sp, lo, hi) for sp in spans):
             continue
         before = sum(1 for i in ids if i < lo)
         arcs.append({"key": f"s{sp['id']}", "ids": list(sp["chains"]), "mass": len(sp["chains"]),
@@ -1764,25 +1817,25 @@ def guided_arcs(g: Graph, k: int, n: int, places, total, even=True):
     return sorted(chosen, key=lambda p: p["ids"][0])
 
 
-def guided_round(g: Graph, k: int, n: int, corner, strict=False, even=True):
-    places, total = guided_places(g, k, corner)
+def guided_round(g: Graph, k: int, n: int, corner, strict=False, even=True, seam: bool = False):
+    places, total = guided_places(g, k, corner, seam)
     got = _guided_by_mass(places, total, n, strict, even)
     # no corners by increase mass: the round may turn its corners with bare chain arcs
-    return got if got else guided_arcs(g, k, n, places, total, even)
+    return got if got else guided_arcs(g, k, n, places, total, even, seam)
 
 
-def _corner_keys_of(g: Graph, k: int, groups) -> set:
+def _corner_keys_of(g: Graph, k: int, groups, seam: bool = False) -> set:
     out = set()
     for p in groups:
         if p.get("arc") is not None:
             out.add(f"s{p['arc']}")
             out.update(f"n{i}" for i in p["ids"])
             continue
-        lo, hi = p["ids"][0], p["ids"][-1]
-        for i in range(lo, hi + 1):
+        sp = group_spans(g, p["ids"], seam)
+        for i in span_ids(sp):
             out.add(f"n{i}")
         for s in g.spaces:
-            if s["round"] == k and s["kind"] == "chsp" and s["chains"] and s["chains"][0] > lo and s["chains"][-1] < hi:
+            if s["round"] == k and s["kind"] == "chsp" and s["chains"] and spans_hold(sp, s["chains"][0], s["chains"][-1]):
                 out.add(f"s{s['id']}")
     return out
 
@@ -1812,7 +1865,7 @@ def guided_accepts(found: int, span: int, corners: str = "third") -> bool:
     return found >= 1 and CORNER_SHARES[corners] * found >= span
 
 
-def guided_polygon(g: Graph, n: int, frm=None, even=True, corners: str = "third") -> dict:
+def guided_polygon(g: Graph, n: int, frm=None, even=True, corners: str = "third", seam: bool = False) -> dict:
     """{info: (n, from, groups) | None, found, missing, plain}: corners.ts `guidedPolygon` (problem text
     omitted). `plain`: rounds whose corners do not stand out by increase mass (no heavier than the
     side places) — plain rounds of an alternate-round scheme (PolygonInfo.plain)."""
@@ -1826,7 +1879,7 @@ def guided_polygon(g: Graph, n: int, frm=None, even=True, corners: str = "third"
     start = frm if frm is not None and frm >= 1 else -1
     if start < 0:
         for k in range(1, len(rounds)):
-            if is_round(k) and guided_round(g, k, n, None, strict=True, even=even):
+            if is_round(k) and guided_round(g, k, n, None, strict=True, even=even, seam=seam):
                 start = k
                 break
     if start < 0:
@@ -1840,15 +1893,15 @@ def guided_polygon(g: Graph, n: int, frm=None, even=True, corners: str = "third"
         if not is_round(k):
             corner = None
             continue
-        gs = guided_round(g, k, n, corner, even=even)
+        gs = guided_round(g, k, n, corner, even=even, seam=seam)
         if gs:
             groups[k] = [p["ids"] for p in gs]
             found.append(k)
             in_g = {p["key"] for p in gs}
-            side_max = max([0] + [p["mass"] for p in guided_places(g, k, None)[0] if p["key"] not in in_g])
+            side_max = max([0] + [p["mass"] for p in guided_places(g, k, None, seam)[0] if p["key"] not in in_g])
             if min(p["mass"] for p in gs) <= side_max:
                 plain.append(k)
-            corner = _corner_keys_of(g, k, gs)
+            corner = _corner_keys_of(g, k, gs, seam)
         else:
             missing.append(k)
             corner = _carry_keys(g, k, corner) if corner is not None else None

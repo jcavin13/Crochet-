@@ -37,8 +37,11 @@ Everything numeric in this document is in `sim_config.json`; both sims read that
 ## 2. Parameters
 
 From `stitch_params.json`, set chosen by `meta.params` or `default_set`: for each stitch type
-`width` w, `height` h, `stiffness` s. A turning-chain top with `countsAs: X` uses the *height* of
-X for its wale spring but its own (chain) width for course springs.
+`width` w, `height` h, `stiffness` s. A turning-chain top with `countsAs: X` uses the height *and
+the width* of X (its effective type: `effectiveType` in network.ts, the lab's default `metric`
+variant, SPEC_NOTES N2) for its wale and course springs; only its course stiffness stays the chain's.
+(Corrected 2026-12-08, audit §1.4: this section used to say the course springs keep the chain's
+width — true only of the lab's `spec` variant, which the app never uses.)
 
 ## 3. Springs
 
@@ -54,6 +57,10 @@ Energy of a spring between particles a, b with rest length L and stiffness k:
 | **bend (wale)** | node i and the first anchor particle of its first anchor particle (when both are node particles) | h_i + h_anchor | `k_bend` |
 
 Duplicate pairs keep the stiffest spring. Repeated legs into the same anchor (clusters) give one spring.
+No spring has a rest length of 0 (2026-12-08, audit §1.1 Problem 3): a drop-loop join (notation
+3.15) has no height or width, so its wale spring came out at L = 0 and its stiffness k/L at
+infinity (a NaN energy); a rest length that comes out ≤ 0 is set to `MIN_REST` = 0.1 chain widths
+(about the yarn's thickness). Rest lengths above 0 are untouched.
 
 **Anchor → particle.**
 
@@ -329,6 +336,21 @@ every stitch of the outer round (chains and slip stitches aside) is worked into 
 frame lies on a circle, relief 0, and was pinned at 8 even angles between its 6 tips). Mode `every`: every local
 radial maximum (every loop and picot) where it is.
 
+Further pin rules (2026-12-09…10; listed here 2026-12-08, audit §1.4, `selectPins`):
+
+* *Mid-ring joins* (E4c): an outer round whose stitches (chains and slip stitches aside) are all worked
+  into rings made mid-round is pinned at the ring nodes those stitches are worked into, one symmetric
+  group; pins on one ring move together with the pin-out size (`ringPinAnchors`), so the ring is
+  translated, not squeezed.
+* *Twin points*: in a symmetric circular edge, the repeat's other local maxima are pinned too when they
+  are as far out (within `pin_twin` = 2 % of the point's radius, or within the point band of the
+  repeat's relief), the edge dips at least a third of the way to the valley between them and the point,
+  they are at least two sc widths from it, they are not chains or on a mid-round ring's cover, and the
+  edge has at most `TWIN_MAX_REPEATS` (24) repeats — the two picots of a fan, not every picot of a small repeat.
+* *Edging tips*: the last row of a row piece with nothing after it (an edging), when its relief is at
+  least half a stitch high: one pin per run of the row standing in the upper half of its relief, at the
+  run's highest node (the middle one of a level top).
+
 ### 7.3 Solve and verdict
 
 For a pin-out scale s: pins at c + s·(T − c), every other included particle starts at c + s·(E − c)
@@ -336,11 +358,105 @@ For a pin-out scale s: pins at c + s·(T − c), every other included particle s
 tension-only springs as in §4). Per round: the length-weighted strain Σ|d|/ΣL − 1 of its fabric
 course (non-slack course springs between two stitch-counting nodes of the round, travel stitches out)
 and of its stitches' wales; rounds whose stitches are all worked into a ring are reported, not judged
-(their stitches slide on the ring, a compliance the network lacks); nor, for compression, are *loop
-rounds* — every counting stitch (travel stitches aside) a stitch of a fan on a chain loop (N20:
-≥ `FAN_ON_LOOP` worked into the space, more than its chains): their scallops crowd one another
-side by side when pinned, a contact the course springs read as compression (rosette-6's Rnd 4
-read 12 % "too full" with the contact energy below).
+(their stitches slide on the ring, a compliance the network lacks); nor, for compression, is the
+fabric course of *loop rounds* — every counting stitch (travel stitches aside) a stitch of a fan on a
+chain loop (N20: ≥ `FAN_ON_LOOP` worked into the space, more than its chains): their scallops crowd
+one another side by side when pinned, a contact the course springs read as compression (rosette-6's
+Rnd 4 read 12 % "too full" with the contact energy below).
+
+*Chain bars* (2026-12-08, audit §1.1 Problem 1). A round whose stitches are all separated by chains
+(`dc, ch 1`; `sc, ch 3, sc in next sp`) has no fabric course spring, and was judged 0 % whatever its
+fullness (vintage-white-cosy-rosette-8, +353 % by the count rule, read "blocks flat, 0 %"). Its
+*bars* are measured instead: in working order, each stretch of yarn from one stitch (a node worked
+into something, or a counting stitch) to the next across one or more chains, rest length the sum of
+the springs along it. Left out: a loop whose two ends are worked into one place with more yarn between
+them than the two stitches' heights (an arch standing out from one stitch, `(sc, ch 5, sc) in next
+st`; a V-stitch's chain, shorter, spans its two tops and is a bar); a loop an end of which closes on a
+chain of it (a picot); a bar with an end worked into a chain *stitch* of a tension-only chain (the
+planar network lets that chain crumple — no contact, no bending — so its stitches' spacing is not
+modelled: the Kerzman leaf rosette's Rnd 9 mesh, worked into every chain of Rnd 8's loops); a stretch
+through a travel stitch. A bar is judged for compression only.
+
+What a bar is read for (reworked 2026-12-08 after audit 2 §6, which found three holes: a taut link
+zeroed the bar even with its end stitches on top of each other; a chain of any length needed only one
+stitch width; and a round with any fabric course ignored its bars). Every bar is read the same way,
+slack or taut: *crowd* = min(0, chord − need), its two stitches pushed into each other — their tops
+cannot overlap, need = (w_a + w_b)/2 for every bar (2026-12-09: the single-chain "spacer" need of
+the bar's rest length is gone — a layout pass can lengthen a link, fan2 Row 5's 15.87 against 6.01,
+and the measure read that as required spacing; the bar's own chains add nothing, chains sag) — and,
+when a link is longer than its rest (*taut*), *stretch* = path / rest − 1. What
+the verdict judges, and what it names instead:
+* **judged** — a *slack* bar's crowding: yarn to spare between two stitches pressed together is a
+  round too full. A round with both a fabric course and bars is judged by the two together — its
+  whole course, springs and bars in series, length-weighted: (Σ(L − L0) + Σ crowd) / (Σ L0 + Σ need)
+  (`judgedCompression`, `whole`) — so sc pairs cannot hide crushed bars, and one crowded bar between
+  two long shells does not outweigh the shells (taking the more compressed of the two read three
+  made-flat vintage pieces as ruffling); a round with only one, by that one; a loop round's by its
+  bars only; its judged stretch is its fabric course's.
+
+**Bar contact (2026-12-09).** Without contact a slack bar is under no force, and its chord is
+wherever the solver left it: two exclusion rules built on that (a same-place "fan spread", then an
+anchor trace with a count-rule fallback) each failed an expected verdict and were withdrawn. The
+blocked solve now carries a one-sided contact energy on every chain bar (`barPairs`, `barEnergy`):
+½·k·(need − chord)² when chord < need, need = (w_a + w_b)/2, k = k_course·`order_stiffness`/need —
+the fan-contact constant of the order energy, not fitted; where a pair is both a fan order pair and
+a bar, bar contact replaces the order energy for it (one contact per pair). Its gradient is
+checked by finite differences (audit.test.ts).
+
+**Limits, plainly.** (1) Contact is along the course only, between the two stitches of one bar —
+not between stitches with no chain between them (their course spring holds them), not between
+neighbouring bars, rounds or fans, and not out of the plane. (2) With contact a bar's crowding can
+no longer exceed a small penetration (force over k), so a round too full no longer shows as crushed
+bars: its fullness must come out as fabric compression, a wave or a fold (the doubled open-lace
+round now "folds over itself"); where it does not, the sim calls the round flat. (3) That is what
+happens to the White cosy rosette (vintage-white-cosy-rosette-8, count rule +353 %): its Rnd 3
+spacer bars, 6.4 % crowded at the natural size with the corrected need and no contact (then already
+"blocks flat" under tol 0.10), read 0.001 % with contact, and it blocks flat at its natural size
+0.83 — the sim says its fullness is taken up in the plane; the count rule and audit 1's doubts
+disagree, and with no blocked swatch neither is evidence. (4) k is one constant for all yarns and
+stitch types; the stitch widths are nominal. (5) The real fix is wider contact: a repulsion between
+every pair of neighbouring stitches along the course (closer than their widths), across slack bars
+and between stitches with no chain between — and between neighbouring rounds — so that no chord in
+the plane is left undetermined. Until then a round whose fullness the sim absorbs in the plane is
+the sim's claim alone.
+
+**Disagreement flag (2026-12-09).** The blocked verdict is never silently at odds with the analytic
+stitch-count rule (flatness v0.4.4, `analyzeFlatness`). When the verdict is "blocks flat" or "firm
+pinning" and the count rule classes any judged round ruffle or cup (beyond its own tolerance), the
+result carries `disagrees: [{round, countClass, e}]` and the message adds "The stitch-count rule
+reads Rnd 4 as 353 % over flat (ruffles); the simulation finds room for it in the plane. The two
+disagree — a swatch would settle it."; likewise when the verdict is "will not block flat" and the
+count rule calls every judged round flat. It changes no verdict. The two models are not independent
+of each other's blind spots (audit 1): the flag marks exactly the pieces where one of them must be
+wrong, and the view says so beside the verdict ("— the stitch-count check disagrees"). The lab's
+count rule reads circles only (issues F2), so the lab flags rows and polygons less often than the app.
+* **named "not judged: taut chains"** — a round with a taut bar pulled more than t1 past its nominal
+  length, or drawing its two stitches into each other by more than compression_tol of their need. A
+  taut chain is held by the pins or by a later round worked into it; its stretch cannot be read as
+  fabric stretch (chain rest lengths are nominal: reading them so called flat designer pieces cups —
+  roll wheel, split legs, the framed snowflake), and how close it draws its stitches cannot be read as
+  fullness (the network has no contact to hold them apart: the White mat's leaf chains, running out
+  and back, draw their stitches onto each other in a piece made and blocked flat). It counts as not
+  compressed.
+* **named "not judged: loop length"** — a bar the design draws as a *loop*: two or more chains longer
+  than a half circle over the span the reference embedding gives it (`ChainBar.loop`). Neither its
+  crowding nor its length is judged — with no contact and no bending the plane cannot tell a designed
+  arch from excess chain (the Priscilla plate doily's Rnd 9 loops draw their stitches 54 % into each
+  other at the natural size in a piece made flat). A round with nothing else to judge it by is not
+  judged for that reason.
+
+(Tried and rejected, 2026-12-08, on the blocking references: the chord against the whole rest length
+for every bar, a half-circle arch allowance for longer chains, and a taut bar's stretch as fabric
+stretch — they read designed loops, the cone star's arches and the loop rose's ch-7 loops, both made
+and blocked flat, as ruffles, and nominal chain lengths as cups.) The limits, plainly: excess chain is
+never judged (a round of over-long loops reads "not judged", see the transition suite,
+`transitions.test.ts`); a tight bar is judged only through what it does to the fabric around it (12
+dc with no chain between on 12 dc cups; with ch 1 between, its taut chains are named). The fold check
+counts crossings among a round's bars (straight segments) when it has no fabric segments. A round
+with two or more stitches and nothing judged — or worked into a ring — is *not judged*; the message
+names rounds by reason ("Not judged: Rnd 1 (worked into a ring, its stitches slide on it); Rnd 3, Rnd
+5 (its chains are pulled taut: …)"), and a piece none of whose rounds can be
+judged has the verdict **not judged** (never "blocks flat, 0 %").
 
 *Contact and order (circle embeddings, 2026-12-05 round 5).* The relaxed energy adds, per round,
 for each pair of consecutive counting stitches (a, b) (travel stitches and arm stitches aside, the
@@ -351,8 +467,43 @@ energy ½·k·(s·ρ)²·θ², ρ the drawn mean distance of a and b from m, k =
 (10) / mean width. It holds a fan's stitches in working order round its loop — a fan cannot swing
 over its neighbour (the picot rosette's pinwheel) nor curl past its own loop (the point star's shells
 in the valleys) — and is zero for every piece drawn in order. Pairs are drawn from the reference
-embedding (included where the turn is positive there). Compression C(s) = the largest
-judged round course compression; stretch S(s) = the largest judged round course stretch.
+embedding (included where the turn is positive there). Past a forward cap θc = min(π − 0.01,
+max(3π/4, (θ0 + π)/2)) (θ0 the pair's drawn turn) the pair pays ½·k·(s·ρ)²·π²·((θ − θc)/(π − θc))²,
+which meets the turned-back value at θ = ±π: the energy is continuous across atan2's branch cut, and
+a pair turned back past −π no longer drops to 0 (2026-12-08, audit §1.1 Problem 3). Compression
+C(s) = the largest judged round compression; stretch S(s) = the largest judged round stretch (judged
+strain: course, else bars, above).
+
+*Ring contact* (N9, 2026-12-09; blockflat.ts `ringPairs`/`ringEnergy`). Rings made mid-round are
+covered discs of diameter D = (R + 2)/π cover-stitch widths (R its chains); two neighbouring rings
+of one round (the last and the first too, in a closed round of three or more) closer than (Dᵢ + Dⱼ)/2
+pay ½·k·gap² between their centres (the mean of each ring's chains and cover), k =
+k_course·`ring_stiffness`/mean diameter, shared among each ring's particles. Pins on one ring move
+together with the pin-out size (`ringPinAnchors`). In the verdict, rings still overlapping by more than
+`fold_tol`, or touching (most of a round's pairs within 0.5 %) while needed > t1, are *crowded*: they
+stand up out of the plane ("its rings are crowded", reason `rings`).
+
+*Side fullness* (2026-12-10; `sideRuns`). A run of three or more counting stitches of one round all
+worked into row ends (`part: "side"`) is compared, in the blocked state, with the side it covers
+(the summed distance between the row ends it is worked into, plus half the end rows' heights): a run
+too full by more than compression_tol and t1 is firm pinning, beyond t2 "will not block flat" ("Row k
+is N % too full along the side it is worked on").
+
+*In-plane waves* (N29, round 10; `waveRounds`). A solid round (at most `WAVE_SOLID` = 10 % of its
+nodes plain chains, at least 24 drawn stitches, not a ring or loop round, and classed ruffle by the
+count rule) whose stitches are too many for their room waves in the plane with its springs near rest:
+its windowed sinuosity (windows of a sixteenth of the round) against the reference embedding's, less
+what its own course stretch accounts for. A wave above `wave_tol` and above needed (needed ≤ t2) is
+firm pinning beyond t1, else blocks flat with a note; on its own it is never "will not block flat" —
+when the piece is pinned at its natural size (s* = s_n), where the pins press the wave out (every
+evidence piece with such a round, White's tidy, the trefoil, the fringe wheel, the gap wheel, the Irish
+rosette, is). A round still waving beyond t2 when the edge has had to be pulled out beyond the natural
+size (s* > s_n) is fullness the pins did not take up: "will not block flat" ("Rnd k still waves in the
+plane with the edge pinned out N % beyond its natural size — its outline M % longer than its shape: it
+would ruffle"), as a row too full along its side (2026-12-08, follow-up to audit §1.1 Problem 1: with the
+edge measured from s_n, the hyperbolic plane — s_n 1.08, s* 1.28, Rnd 6 waving 89 % — read firm
+pinning, rescued by this rule; the Dillmont hexagon, s_n 1.10, s* 1.20, wave 21 %, reads will not as
+before the audit).
 
 Natural size and s*. The *pin pull* f(s) = (dE/ds)/Σ|T − c| (E the network energy of the relaxed
 state, the derivative through the pin targets: Σ_pins ∂E/∂x_p·(T_p − c)) is the mean outward force
@@ -369,8 +520,11 @@ else the smallest s in (s_n, `s_max`] with C(s) ≤ compression_tol (s_max first
 no s*, "will not block flat" — then `search_steps` bisection steps). *Absorbed fullness*: s* = s_n
 also when C(s_n) ≤ `t2`, the most compressed round is not the pinned round, and the pinned round's
 analytic class (v0.4.1) is neither ruffle nor "flat after blocking" — an over-full inner round inside
-a flat edge is pressed out by the pins, not pulled out by them. needed = max(s* − 1, S(s*), C(s*)
-when C(s*) > compression_tol): a pressed-out fullness counts as firm pinning ("Rnd k is N % too full —
+a flat edge is pressed out by the pins, not pulled out by them. needed = max(s*/s_n − 1, S(s*), C(s*)
+when C(s*) > compression_tol) — the edge stretch is measured from the natural size s_n, as the
+message ("pinned out N % beyond its natural size") says (2026-12-08, audit §1.1 Problem 1: it was
+s* − 1, from the chart's reference size: a lace piece taut at s_n = 0.80 pinned to s* = 1.00 read 0 %,
+a piece with s_n = s* = 1.21 read 21 %): a pressed-out fullness counts as firm pinning ("Rnd k is N % too full —
 pinned at its natural size, the fullness is pressed out"), so the verdict lines are unchanged.
 (2026-12-05, `docs/blocking_research.md` §11: the search used to pull an over-full inner round out
 from the edge — rosette-8's Rnd 3, +20 % by the count rule, needed s 1.03 to shave its compression
@@ -385,13 +539,29 @@ share of the chart size and where the pins come taut ("pinned out to 103 % of th
 at ≤ 85 %"; "… the smallest tried; it comes taut smaller still" when s* = s_n = s_min).
 
 * **will not block flat** — C(s_max) > compression_tol ("Rnd k stays N % too full even when pinned
-  out: it would ruffle"); or more than `fold_tol` of a judged round's fabric course segments cross in
+  out: it would ruffle"; the state shown is the solve at s_max — before 2026-12-08, when s_n itself
+  was s_max, the last bisection step below it was shown); or more than `fold_tol` of a judged round's fabric course segments cross in
   the pinned state ("folds over itself"; a round worked into a ring is not judged here either: 24 sc
   in a ch-8 ring bunch on it, a compliance the network lacks — the White fringe wheel's Rnd 1, 30 %
   crossed, was reported as a fold before 2026-12-04); or needed > `t2` ("would have to stretch N %: it would cup", or
   "the edge would have to be pinned out N %");
 * **firm pinning** — t1 < needed ≤ t2;
-* **blocks flat** — otherwise.
+* **blocks flat** — otherwise;
+* **not judged** — no round of the piece can be judged (above).
+
+Pins and their count (2026-12-08): fewer than two pins hold nothing out, so the piece has no verdict
+(`NO_LAYOUT`) — a project's too (it used to be solved and could read "blocks flat").
+
+Convergence (2026-12-08, audit §1.1 Problem 3). The blocked solves use the L-BFGS option `strict`
+(lbfgs.ts): a line search ending on a step of 0 is a failed line search (memory refreshed, or
+`stalled`), never "converged" by the relative-decrease test; the first step after a memory refresh is
+scaled like the first one, min(1/|d|, 10¹⁰) (scipy's L-BFGS-B uses 1 there); a trial step with a
+non-finite energy caps the later steps instead of marking the interval bracketed; and MINPACK's
+cubic step guards the square root of a negative and the all-zero scale. A solve stopped with its
+largest gradient component within 10 × gtol still counts as converged, and says so: `FlatSolve.loose`
+and `FlatBlockResult.convergedLoose`. The free grower keeps scipy's behaviour (its placements are
+checked against the lab's scipy runs), as does the snowflake generator, whose pattern text depends on
+it.
 
 Layers and the fold metric: the crossings counted are those among one round's own fabric course
 segments, so they are always within one tier; segments of different tiers (E2L) crossing — a petal
@@ -409,4 +579,7 @@ deep_relief and t1/t2 were set after looking at the corpus:
 
 The reference embedding of the shown rounds, lifted by the deterministic ½·perturb_eps·w̄·(1 +
 sin(2.399963(p+1))), relaxed in 3D with the table energy of `table.ts` (weight 0.002 per particle,
-one-sided penalty, table at −1e-3). Never used by `simulate()` or any verdict.
+one-sided penalty, table at −1e-3). The view itself is not used by `simulate()` or a verdict, but the
+same table energy is: a project's shape report rests each piece on the table (`restOnTable`, rest.ts,
+P12) and judges every piece's shape class and the project's `overall` verdict from it (decision 36).
+(Corrected 2026-12-08, audit §1.4: this section used to say "never used by any verdict".)

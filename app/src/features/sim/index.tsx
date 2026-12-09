@@ -71,7 +71,7 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
   // a piece meant to lie flat opens Blocked (pinned out from its chart layout, physics.md §7); a 3D
   // form opens Free. The verdict on each piece of an assembled project is taken resting on a table
   // in Free (core/sim rest.ts, lab/SPEC_NOTES.md P12)
-  const flat0 = useMemo(() => analyzeFlatness(pattern.graph, params), [pattern.graph, params]);
+  const flat0 = useMemo(() => analyzeFlatness(pattern.graph, params, { rule: 'v0.4.4' }), [pattern.graph, params]);
   const intended = useMemo(() => flatIntended(pattern.graph, flat0, params.id), [pattern.graph, flat0, params.id]);
   const [mode, setMode] = useState<SimMode>(intended ? 'blocked' : 'free');
   const blocked = mode === 'blocked';
@@ -81,7 +81,7 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
   const [status, setStatus] = useState<SimStatus | null>(null);
   const onStatus = useCallback((s: SimStatus) => setStatus(s), []);
 
-  const flat = useMemo(() => analyzeFlatness(pattern.graph, params), [pattern.graph, params]);
+  const flat = useMemo(() => analyzeFlatness(pattern.graph, params, { rule: 'v0.4.4' }), [pattern.graph, params]);
   const analyticRound = flat.rounds[round];
   // the rule core/flatness judged this round by: the circle rule, the n-gon corner rule, the border's edge fit
   const ruleName = analyticRound?.shape === 'polygon' ? 'Corner rule' : analyticRound?.shape === 'border' ? 'Edge fit' : analyticRound?.shape === 'rows' ? 'Rows' : 'Count rule';
@@ -159,7 +159,7 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
               {proj ? (
                 <>
                   <p className="sim-explain">
-                    <ShapeBadge shape={proj.overall === 'flat' ? 'flat' : 'ruffle'}>{proj.overall === 'flat' ? 'lies flat' : 'not flat'}</ShapeBadge>{' '}
+                    <ShapeBadge shape={proj.overall === 'flat' ? 'flat' : 'ruffle'} qualifier="tendency">{proj.overall === 'flat' ? 'tends to lie flat' : 'tends not to lie flat'}</ShapeBadge>{' '}
                     {proj.pieces.filter((p) => p.role === 'piece').length} pieces · {proj.pieces.filter((p) => p.role === 'piece' && p.metric.class === 'flat').length} lie flat
                     {' · '}{proj.joins.filter((j) => j.verdict === 'flat').length} of {proj.joins.length} joins flat
                   </p>
@@ -169,7 +169,7 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
                       <li key={k}>
                         <button type="button" className="sim-join" aria-pressed={focusJoin === k} data-verdict={j.verdict}
                           onClick={() => setFocusJoin(focusJoin === k ? null : k)}>
-                          <ShapeBadge shape={j.verdict === 'flat' ? 'flat' : j.verdict === 'puckers' ? 'cup' : 'ruffle'}>{j.verdict === 'flat' ? 'flat' : j.verdict}</ShapeBadge>
+                          <ShapeBadge shape={j.verdict === 'flat' ? 'flat' : j.verdict === 'puckers' ? 'cup' : 'ruffle'} qualifier="tendency">{j.verdict === 'flat' ? 'flat' : j.verdict}</ShapeBadge>
                           <span>{j.message}</span>
                         </button>
                       </li>
@@ -190,7 +190,10 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
                 blk.flat ? (
                   <>
                     <p className="sim-verdict sim-verdict--big" data-verdict={blk.flat.verdict} data-testid="sim-block-verdict">
-                      <ShapeBadge shape={blk.flat.verdict === 'blocks flat' ? 'flat' : blk.flat.verdict === 'firm pinning' ? 'cup' : 'ruffle'}>{VERDICT_WORD[blk.flat.verdict]}</ShapeBadge>
+                      {blk.flat.verdict === 'not judged'
+                        ? <em>{VERDICT_WORD['not judged']}</em>
+                        : <ShapeBadge shape={blk.flat.verdict === 'blocks flat' ? 'flat' : blk.flat.verdict === 'firm pinning' ? 'cup' : 'ruffle'} qualifier="tendency">{VERDICT_WORD[blk.flat.verdict]}</ShapeBadge>}
+                      {blk.flat.disagrees?.length ? <span className="small muted" data-testid="sim-block-disputed" title="The simulation and the stitch-count rule give different answers for this piece; a swatch would settle it."> — the stitch-count check disagrees</span> : null}
                     </p>
                     <p className="sim-explain">{blk.flat.message}</p>
                     <p className="small muted">
@@ -202,7 +205,7 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
                   </>
                 ) : (
                   <>
-                    <p className="sim-verdict" data-verdict={blk.verdict}><Icon name={blk.verdict === 'impossible' ? 'alert' : 'check'} size={18} />{blk.message}</p>
+                    <p className="sim-verdict" data-verdict={blk.verdict}><Icon name={blk.verdict === 'impossible' || blk.verdict === 'unjudged' ? 'alert' : 'check'} size={18} />{blk.message}</p>
                     <p className="small muted">
                       Mean strain {(blk.meanAbsStrain * 100).toFixed(1)} %, max {(blk.maxAbsStrain * 100).toFixed(0)} %;
                       {' '}{(blk.buckleFraction * 100).toFixed(1)} % of the course compressed more than {(simConfig.block_buckle_strain * 100).toFixed(0)} %.
@@ -227,7 +230,7 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
             <dl className="sim-shape">
               <dt>{table ? 'On a table' : 'Free 3D (tendency)'}</dt>
               <dd>
-                {m ? <><ShapeBadge shape={m.class}>{`tends to ${m.class === 'flat' ? 'lie flat' : m.class}`}</ShapeBadge><span className="small">A {m.A.toFixed(2)} · W {m.W.toFixed(2)}</span>
+                {m ? <><ShapeBadge shape={m.class} qualifier="tendency">{`tends to ${m.class === 'flat' ? 'lie flat' : m.class}`}</ShapeBadge><span className="small">A {m.A.toFixed(2)} · W {m.W.toFixed(2)}</span>
                   {approximate && <Badge tone="warning">{unsettled ? 'approximate — did not fully settle' : 'approximate (fast solve)'}</Badge>}</>
                   : <span className="small muted">{status?.phase === 'error' ? 'failed' : blocked ? 'switch to Free or On a table' : 'solving…'}</span>}
               </dd>
@@ -243,13 +246,13 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
               <div className="sim-regions" data-overall={status.regions.overall}>
                 <p className="sim-explain">{regionsSentence(status.regions)}</p>
                 <ul className="sim-regions__list">
-                  <li><ShapeBadge shape={status.regions.body.class === 'flat' ? 'flat' : 'cup'}>{status.regions.body.class === 'flat' ? 'flat' : 'curls'}</ShapeBadge> {status.regions.kind === 'rows' ? 'Body (rows)' : 'Body'}</li>
+                  <li><ShapeBadge shape={status.regions.body.class === 'flat' ? 'flat' : 'cup'} qualifier="tendency">{status.regions.body.class === 'flat' ? 'flat' : 'curls'}</ShapeBadge> {status.regions.kind === 'rows' ? 'Body (rows)' : 'Body'}</li>
                   {status.regions.sides.map((sd) => (
-                    <li key={`s${sd.index}`}><ShapeBadge shape={sd.class === 'flat' ? 'flat' : sd.class === 'waves' ? 'ruffle' : 'cup'}>{sd.class}</ShapeBadge> {sd.label}
+                    <li key={`s${sd.index}`}><ShapeBadge shape={sd.class === 'flat' ? 'flat' : sd.class === 'waves' ? 'ruffle' : 'cup'} qualifier="tendency">{sd.class}</ShapeBadge> {sd.label}
                       <span className="small muted"> {sd.excess >= 0 ? '+' : '−'}{Math.abs(sd.excess * 100).toFixed(0)} % edge length</span></li>
                   ))}
                   {status.regions.corners.map((c) => (
-                    <li key={`c${c.index}`}><ShapeBadge shape={c.class === 'flat' ? 'flat' : c.class === 'ruffle' ? 'ruffle' : 'cup'}>{c.class}</ShapeBadge> {c.label} corner
+                    <li key={`c${c.index}`}><ShapeBadge shape={c.class === 'flat' ? 'flat' : c.class === 'ruffle' ? 'ruffle' : 'cup'} qualifier="tendency">{c.class}</ShapeBadge> {c.label} corner
                       <span className="small muted"> {c.perCorner >= 0 ? '+' : '−'}{Math.abs(c.perCorner).toFixed(1)} st</span></li>
                   ))}
                 </ul>
@@ -296,14 +299,14 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
             <p className="small">Each stitch is a post from where it was worked to its top; the yarn runs through the tops. Thin grey arcs are chain loops. Drag to turn, pinch or scroll to zoom, two fingers to pan.</p>
             <ul className="sim-limits">
               <li>Stitch-level springs, not yarn: it shows the shape, not the drape or the texture.</li>
-              <li>Nominal stitch sizes for the chosen yarn and hook; your tension will differ.</li>
+              <li>Typical stitch sizes for the chosen yarn and hook (estimated, not measured); your tension will differ.</li>
               <li>No gravity, no stuffing, and no self-collision: strong ruffles may pass through themselves, and closed shapes relax like an empty bag.</li>
               <li>It reacts to mismatches of a few percent; the count rule tolerates ±{Math.round(simConfig.flatness.tol * 100)} %. When they differ, neither is the final word: the 3D shape is a tendency, not a verdict.</li>
               <li>Ruffled and closed shapes have several stable forms; the one shown is one of them.</li>
             </ul>
             {status && (
               <p className="small muted">
-                {status.nNodes} stitches · {status.mode === 'worker' ? 'solved in a background worker' : 'solved on the page'} · {status.renderer === 'webgl' ? '3D' : 'flat projection'}
+                {status.nNodes} stitches · {status.renderer === 'webgl' ? '3D' : 'flat projection'}
                 {status.accuracy === 'fast' && ' · large piece: solved to a looser tolerance, so A and W are approximate'}
                 {status.converged === false && ' · did not fully settle'}
               </p>

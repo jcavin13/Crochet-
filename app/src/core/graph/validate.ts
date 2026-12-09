@@ -165,6 +165,12 @@ export function validateGraph(g: Graph, opts: ValidateOptions = {}): GraphIssue[
         for (const j of P.joins ?? []) {
           if (!(j.piece >= 0 && j.piece < pieces.length && j.to >= 0 && j.to < pieces.length)) add({ severity: 'error', code: 'G_PIECE', message: `${P.name}: a join names a piece that does not exist` });
         }
+        // worksInto (notation.md 3.13): an earlier piece, and a round of that piece
+        for (const w of P.worksInto ?? []) {
+          const Q = pieces[w.piece];
+          if (!Q || w.piece >= i) add({ severity: 'error', code: 'G_PIECE', message: `${P.name}: worksInto names piece ${w.piece}, which is not a piece made before it` });
+          else if (!(w.round >= Q.firstRound && w.round <= Q.lastRound)) add({ severity: 'error', code: 'G_PIECE', message: `${P.name}: worksInto names round ${w.round}, which is not a round of ${Q.name}` });
+        }
       });
       if (nextRound !== rounds.length) add({ severity: 'error', code: 'G_PIECE', message: `pieces cover rounds 0..${nextRound - 1} but there are ${rounds.length} rounds` });
       if (nextNode !== nodes.length) add({ severity: 'error', code: 'G_PIECE', message: `pieces cover nodes 0..${nextNode - 1} but there are ${nodes.length} nodes` });
@@ -183,7 +189,14 @@ export function validateGraph(g: Graph, opts: ValidateOptions = {}): GraphIssue[
     const into = Array.isArray(n.into) ? n.into : [];
     if (n.type === 'picot' && into.length) add({ severity: 'error', code: 'G_ANCHOR_COUNT', message: `picot ${id} must have no anchors`, node: id });
     if (n.type === 'ch' && into.length && n.countsAs === undefined) add({ severity: 'error', code: 'G_ANCHOR_COUNT', message: `chain ${id} has anchors but is not a counting turning-chain top`, node: id });
-    if (n.type !== 'ch' && n.type !== 'picot' && into.length === 0) add({ severity: 'error', code: 'G_ANCHOR_COUNT', message: `${n.type} ${id} is not worked into anything`, node: id });
+    // `external` (the view of one piece, spec/project.md 3): the stitch hangs on a round of another
+    // piece, outside this graph — only on an unanchored stitch, and only in a single-piece view
+    const ext = n.external;
+    if (ext !== undefined) {
+      if (into.length || n.type === 'ch' || n.type === 'picot' || pieces !== undefined || !(Number.isInteger(ext.piece) && ext.piece >= 0 && Number.isInteger(ext.round) && ext.round >= 0)) {
+        add({ severity: 'error', code: 'G_ANCHOR_COUNT', message: `${n.type} ${id}: "external" is only for a stitch with no anchors in the view of one piece (it hangs on a round of another piece)`, node: id });
+      }
+    } else if (n.type !== 'ch' && n.type !== 'picot' && into.length === 0) add({ severity: 'error', code: 'G_ANCHOR_COUNT', message: `${n.type} ${id} is not worked into anything`, node: id });
     if (n.countsAs !== undefined) {
       if (n.type !== 'ch' || n.role !== 'tch') add({ severity: 'error', code: 'G_COUNTS_AS', message: `node ${id}: countsAs is only allowed on a turning-chain top (type ch, role tch)`, node: id });
       if (n.countsAs === 'ch' || n.countsAs === 'picot' || n.countsAs === 'slst') add({ severity: 'error', code: 'G_COUNTS_AS', message: `node ${id}: cannot count as ${n.countsAs}`, node: id });

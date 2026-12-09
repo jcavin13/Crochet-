@@ -1,0 +1,21 @@
+{
+ "name": "ring_overcrowded",
+ "version": "v0.4.4",
+ "rule": {
+  "shape": "circle",
+  "name": "circle",
+  "source": "default"
+ },
+ "rounds": [
+  {
+   "round": 0,
+   "class": "ruffle",
+   "shape": "circle",
+   "e_min": 0.421041,
+   "e_max": 2.933513,
+   "e": 2.933513,
+   "rho": 10.51993,
+   "r": 10.51993
+  }
+ ]
+}

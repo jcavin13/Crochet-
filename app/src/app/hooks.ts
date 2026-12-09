@@ -74,6 +74,11 @@ export function useFeatureBase(): string {
 
 export const patternHref = (feature: string, id: string) => `/${feature}/${encodeURIComponent(id)}`;
 
+/** decodeURIComponent that returns its input instead of throwing on a malformed escape ("100%"). */
+export function safeDecode(s: string): string {
+  try { return decodeURIComponent(s); } catch { return s; }
+}
+
 /**
  * The pattern the current route is about. Works on any route with an optional `:id` param.
  * Compilation is debounced (250 ms) and cached across components.
@@ -86,7 +91,9 @@ export function useCurrentPattern(): CurrentPattern {
   const hydrated = useLibrary((s) => s.hydrated);
   const userRecords = useLibrary((s) => s.records);
 
-  const param = params.id ? decodeURIComponent(params.id) : undefined;
+  // React Router has already decoded the :id segment once (an id may itself contain '%', so it
+  // must not be decoded a second time: decodeURIComponent('a%b') throws).
+  const param = params.id || undefined;
   const lastValid = lastId && (builtinById[lastId] || userRecords[lastId] || !hydrated) ? lastId : undefined;
   const id = param ?? lastValid ?? defaultPatternId;
   const record = id ? builtinById[id] ?? userRecords[id] : undefined;

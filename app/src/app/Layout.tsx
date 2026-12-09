@@ -1,8 +1,9 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { BrandMark, Dialog, Icon, IconButton, Toaster } from '@/ui';
+import { BrandMark, Icon, IconButton, Toaster } from '@/ui';
 import { useSettings, type ThemePref } from '@/store/settings';
-import { NAV, type NavItem } from './nav';
+import { NAV, PATTERN_VIEWS, TABS, activePage, pageTitle, type MainTab } from './nav';
+import { patternHref, safeDecode } from './hooks';
 
 const nextTheme: Record<ThemePref, ThemePref> = { system: 'light', light: 'dark', dark: 'system' };
 const themeIcon = { system: 'auto', light: 'sun', dark: 'moon' } as const;
@@ -11,93 +12,105 @@ const themeLabel = { system: 'Theme: follow system', light: 'Theme: light', dark
 export function ThemeButton() {
   const theme = useSettings((s) => s.theme);
   const set = useSettings((s) => s.set);
-  return <IconButton icon={themeIcon[theme]} label={`${themeLabel[theme]} (click to change)`} onClick={() => set({ theme: nextTheme[theme] })} />;
+  return <IconButton icon={themeIcon[theme]} label={`${themeLabel[theme]} (tap to change)`} onClick={() => set({ theme: nextTheme[theme] })} />;
 }
 
-function activeKey(pathname: string): string {
-  const seg = pathname.split('/')[1] ?? '';
-  return seg === '' ? 'gallery' : seg;
-}
-
-function Brand() {
+function Brand({ compact }: { compact?: boolean }) {
   return (
     <Link to="/" className="shell-brand" aria-label="Crochet Tools — home">
       <span className="shell-brand__mark"><BrandMark size={30} /></span>
-      <span className="shell-brand__name">Crochet Tools</span>
+      {!compact && <span className="shell-brand__name">Crochet Tools</span>}
     </Link>
   );
 }
 
-function SideLink({ item, active }: { item: NavItem; active: boolean }) {
+/** The pattern id a pattern page is about: its :id segment, else the last pattern opened. */
+function useWorkspaceId(pathname: string): string | undefined {
+  const lastId = useSettings((s) => s.lastPatternId);
+  const raw = pathname.split('/')[2];
+  return raw ? safeDecode(raw) : lastId;
+}
+
+/**
+ * Editor | Chart | 3D: the three views of the current pattern, as one workspace. Links (not tabs
+ * in the ARIA sense): each view has its own address, so old links such as #/chart/<id> still work.
+ */
+function PatternViews({ pathname, className }: { pathname: string; className: string }) {
+  const id = useWorkspaceId(pathname);
+  const here = pathname.split('/')[1];
   return (
-    <Link to={item.path} className="shell-side__link" aria-current={active ? 'page' : undefined}>
-      <Icon name={item.icon} size={20} />
-      <span>{item.label}</span>
-    </Link>
+    <nav className={className} aria-label="Pattern views">
+      {PATTERN_VIEWS.map((v) => (
+        <Link key={v.key} to={id ? patternHref(v.path.slice(1), id) : v.path} className="shell-views__tab" aria-current={here === v.path.slice(1) ? 'page' : undefined}>
+          <Icon name={v.icon} size={18} />
+          <span>{v.label}</span>
+        </Link>
+      ))}
+    </nav>
   );
 }
 
 export function Layout({ children }: { children: ReactNode }) {
-  const { pathname } = useLocation();
-  const key = activeKey(pathname);
-  const [moreOpen, setMoreOpen] = useState(false);
-  const primary = NAV.filter((n) => n.primary);
-  const more = NAV.filter((n) => !n.primary);
-  const moreActive = more.some((n) => n.key === key);
-  const current = NAV.find((n) => n.key === key);
+  const { pathname, search } = useLocation();
+  const page = activePage(pathname, search);
+  const tab = page?.tab;
+  const onPattern = tab === 'pattern';
+  // the Pattern tab returns to the pattern view you were last on (with its pattern)
+  const lastPatternPath = useRef('/editor');
+  useEffect(() => { if (onPattern) lastPatternPath.current = pathname + search; }, [onPattern, pathname, search]);
+  const tabHref = (t: MainTab) => (t.key === 'pattern' ? (onPattern ? pathname + search : lastPatternPath.current) : t.path);
+  const title = pageTitle(pathname, search);
 
   return (
-    <div className="shell">
+    <div className="shell" data-tab={tab ?? 'none'}>
       <a className="shell-skip" href="#main">Skip to content</a>
 
-      {/* desktop sidebar */}
+      {/* desktop rail: the five destinations, with the pages of the open one beneath it */}
       <aside className="shell-side">
         <Brand />
         <nav className="shell-side__nav" aria-label="Main">
-          {NAV.filter((n) => n.key !== 'about').map((n) => <SideLink key={n.key} item={n} active={n.key === key} />)}
+          {TABS.map((t) => (
+            <div key={t.key} className="shell-side__group">
+              <Link to={tabHref(t)} className="shell-side__link" aria-current={tab === t.key ? (page?.path === t.path && !page.sub ? 'page' : 'true') : undefined}>
+                <Icon name={t.icon} size={20} />
+                <span>{t.label}</span>
+              </Link>
+              {tab === t.key && t.key !== 'pattern' && NAV.some((n) => n.tab === t.key && n.sub) && (
+                <div className="shell-side__sub">
+                  {NAV.filter((n) => n.tab === t.key && n.sub).map((n) => (
+                    <Link key={n.key} to={n.path} className="shell-side__sublink" aria-current={page?.key === n.key ? 'page' : undefined}>{n.label}</Link>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
         </nav>
-        <div className="shell-side__foot">
-          <SideLink item={NAV.find((n) => n.key === 'about')!} active={key === 'about'} />
-          <ThemeButton />
-        </div>
+        <div className="shell-side__foot"><ThemeButton /></div>
       </aside>
 
-      {/* phone top bar */}
+      {/* phone top bar: on a pattern page it carries the Editor | Chart | 3D switch */}
       <header className="shell-top">
-        <Brand />
-        <span className="shell-top__title">{current && current.key !== 'gallery' ? current.short ?? current.label : ''}</span>
+        <Brand compact={onPattern} />
+        {onPattern
+          ? <PatternViews pathname={pathname} className="shell-views shell-views--top" />
+          : <span className="shell-top__title">{title}</span>}
         <ThemeButton />
       </header>
 
-      <main id="main" className="shell-main" tabIndex={-1}>{children}</main>
+      <main id="main" className="shell-main" tabIndex={-1}>
+        {onPattern && <PatternViews pathname={pathname} className="shell-views shell-views--desk" />}
+        {children}
+      </main>
 
       {/* phone tab bar */}
       <nav className="shell-tabs" aria-label="Main">
-        {primary.map((n) => (
-          <Link key={n.key} to={n.path} className="shell-tabs__tab" aria-current={n.key === key ? 'page' : undefined}>
-            <Icon name={n.icon} size={22} />
-            <span>{n.short ?? n.label}</span>
+        {TABS.map((t) => (
+          <Link key={t.key} to={tabHref(t)} className="shell-tabs__tab" aria-current={tab === t.key ? 'page' : undefined}>
+            <Icon name={t.icon} size={22} />
+            <span>{t.label}</span>
           </Link>
         ))}
-        <button type="button" className="shell-tabs__tab" aria-current={moreActive ? 'page' : undefined} aria-haspopup="dialog" onClick={() => setMoreOpen(true)}>
-          <Icon name="grid" size={22} />
-          <span>More</span>
-        </button>
       </nav>
-
-      <Dialog open={moreOpen} onClose={() => setMoreOpen(false)} title="More tools" sheet>
-        <div className="shell-more">
-          {more.map((n) => (
-            <Link key={n.key} to={n.path} className="shell-more__item" onClick={() => setMoreOpen(false)} aria-current={n.key === key ? 'page' : undefined}>
-              <span className="shell-more__icon"><Icon name={n.icon} size={22} /></span>
-              <span>
-                <strong>{n.label}</strong>
-                <span className="muted small">{n.blurb}</span>
-              </span>
-            </Link>
-          ))}
-        </div>
-      </Dialog>
 
       <Toaster />
     </div>

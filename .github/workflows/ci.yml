@@ -56,3 +56,5 @@ jobs:
       - run: uv run pytest -q
       - name: Reference spring networks (TypeScript parity contract) are current
         run: uv run python -m crolab.export_network --check
+      - name: Blocking reference verdicts (TypeScript parity contract) are current
+        run: uv run python -m crolab.blocking_refs --check

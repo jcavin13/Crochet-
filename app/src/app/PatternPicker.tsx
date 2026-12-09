@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { Select } from '@/ui';
 import { useAllPatterns, useFeatureBase, patternHref } from './hooks';
+import { isVintage, vintageSpan } from './builtins';
 
 /**
  * Dropdown of all patterns (mine + built-ins). Choosing one navigates the current feature route
@@ -10,8 +11,9 @@ export function PatternPicker({ value, onSelect, label = 'Pattern', feature }: {
   const { mine, builtins } = useAllPatterns();
   const navigate = useNavigate();
   const base = useFeatureBase();
-  const fixtures = builtins.filter((b) => b.origin === 'fixture');
-  const corpus = builtins.filter((b) => b.origin === 'corpus');
+  // examples: the teaching pieces and the original patterns written for the app; then the vintage ones
+  const examples = builtins.filter((b) => !isVintage(b));
+  const old = builtins.filter((b) => isVintage(b));
   const choose = (id: string) => (onSelect ? onSelect(id) : navigate(patternHref(feature ?? base, id)));
   return (
     <div className="pattern-picker">
@@ -23,12 +25,12 @@ export function PatternPicker({ value, onSelect, label = 'Pattern', feature }: {
             {mine.map((r) => <option key={r.id} value={r.id}>{r.title}</option>)}
           </optgroup>
         )}
-        <optgroup label="Examples">
-          {fixtures.map((r) => <option key={r.id} value={r.id}>{r.title}</option>)}
+        <optgroup label="Example patterns">
+          {examples.map((r) => <option key={r.id} value={r.id}>{r.title}</option>)}
         </optgroup>
-        {corpus.length > 0 && (
-          <optgroup label="Corpus (public domain)">
-            {corpus.map((r) => <option key={r.id} value={r.id}>{r.title}</option>)}
+        {old.length > 0 && (
+          <optgroup label={`Vintage patterns (${vintageSpan})`}>
+            {old.map((r) => <option key={r.id} value={r.id}>{r.title}</option>)}
           </optgroup>
         )}
       </Select>

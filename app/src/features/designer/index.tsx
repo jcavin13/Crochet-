@@ -1,8 +1,8 @@
-// Designer page: Doily | Snowflake | Mandala. They share the layer idea, the checks and the save /
-// open flow; the mandala mode is the doily engine with dense rounds and a colour per round.
-import { lazy, Suspense, useMemo } from 'react';
+// Round lace designer page: Doily | Snowflake | Mandala. They share the layer idea, the checks and the
+// save / open flow; the mandala mode is the doily designer with dense rounds and a colour per round.
+import { lazy, Suspense, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { SegmentedControl } from '@/ui';
+import { KindPicker } from './Header';
 import { usePersistentState } from '@/store';
 import { DoilyDesigner } from './DoilyDesigner';
 import { initialSnow, initialState, migrateSnow, migrateState, type DesignerState, type Kind, type SnowState } from './state';
@@ -22,9 +22,17 @@ export default function DesignerPage() {
   const state = useMemo(() => migrateState(raw), [raw]);
   const snow = useMemo(() => migrateSnow(rawSnow), [rawSnow]);
   const mandala = useMemo(() => migrateMandala(rawMandala), [rawMandala]);
-  if (!hydrated || !snowHydrated || !mandalaHydrated) return <Loading />;
   const urlKind = params.get('kind');
-  const kind: Kind = urlKind === 'snowflake' || urlKind === 'doily' || urlKind === 'mandala' ? urlKind : state.kind;
+  const named = urlKind === 'snowflake' || urlKind === 'doily' || urlKind === 'mandala';
+  // #/designer without ?kind= opens the kind you used last; name it in the address so the page
+  // title, the back button and a shared link all say which designer this is
+  // (only on a bare #/designer: links that carry other parameters are left to the designer to read)
+  const bare = !named && [...params.keys()].length === 0;
+  useEffect(() => {
+    if (hydrated && bare) setParams(new URLSearchParams({ kind: state.kind }), { replace: true });
+  }, [hydrated, bare, setParams, state.kind]);
+  if (!hydrated || !snowHydrated || !mandalaHydrated) return <Loading />;
+  const kind: Kind = named ? (urlKind as Kind) : state.kind;
   const setKind = (k: Kind) => {
     setState({ ...state, kind: k });
     const next = new URLSearchParams(params);
@@ -32,12 +40,7 @@ export default function DesignerPage() {
     next.delete('view');
     setParams(next, { replace: true });
   };
-  const kindSwitch = (
-    <SegmentedControl<Kind>
-      label="What to design" className="dz-kind" value={kind} onChange={setKind}
-      options={[{ value: 'doily', label: 'Doily' }, { value: 'snowflake', label: 'Snowflake' }, { value: 'mandala', label: 'Mandala' }]}
-    />
-  );
+  const kindSwitch = <KindPicker value={kind} onChange={setKind} />;
   if (kind === 'mandala') {
     return (
       <Suspense fallback={<Loading />}>

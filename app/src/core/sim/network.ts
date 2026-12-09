@@ -21,6 +21,8 @@ import { buildOutline, type Outline } from './outline';
 import { c2cPlan, c2cTilesSim, type C2CNet } from './c2c';
 import { buildProjectNetwork, type ProjectNet } from './project';
 
+/** the shortest rest length of a spring, as a fraction of a chain's width (audit 2026-12-08) */
+export const MIN_REST = 0.1;
 export const COURSE = 0, WALE = 1, SHEAR = 2, BEND_COURSE = 3, BEND_WALE = 4;
 export type SpringKind = 0 | 1 | 2 | 3 | 4;
 export const KIND_NAMES = ['course', 'wale', 'shear', 'bend_course', 'bend_wale'] as const;
@@ -568,10 +570,14 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
   for (let i = 0; i < n; i++) if (counting[i]) roundW.set(g.nodes[i].round, (roundW.get(g.nodes[i].round) ?? 0) + wEff[i]);
   const alphaCap = new Map<number, number>();
   for (const [k, M] of cand) {
+    // (audit 2 §6) the neighbours within the fan's own round only
+    const rm = g.nodes[M[0]].round;
     let a = M[0] - 1;
-    while (a >= 0 && !counting[a] && g.nodes[a].type !== 'ch') a--;
+    while (a >= 0 && g.nodes[a].round === rm && !counting[a] && g.nodes[a].type !== 'ch') a--;
+    if (a >= 0 && g.nodes[a].round !== rm) a = -1;
     let b = M[M.length - 1] + 1;
-    while (b < n && !counting[b] && g.nodes[b].type !== 'ch') b++;
+    while (b < n && g.nodes[b].round === rm && !counting[b] && g.nodes[b].type !== 'ch') b++;
+    if (b < n && g.nodes[b].round !== rm) b = n;
     const side = (a >= 0 && fanOfCand[a] >= 0 && fanOfCand[a] !== k) || (b < n && fanOfCand[b] >= 0 && fanOfCand[b] !== k);
     if (!side) continue;
     let Ct = 0;
@@ -1038,6 +1044,12 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
       for (let q = a; q <= b && q < n; q++) if (chspChain[q] || (!v1 && g.nodes[q].tag === 'knot')) { slack[s] = 1; break; }
     }
   });
+  // audit 2026-12-08: no spring of zero rest length. A drop-loop join (notation 3.15) has no height
+  // or width, so its wale springs came out at L = 0, and the solvers' stiffness k/L at Infinity (NaN
+  // energy). Such a spring ties two points that lie on each other: it keeps MIN_REST of a chain's
+  // width (about the yarn's thickness) so that k/L stays finite. Rest lengths above 0 are unchanged
+  const Lmin = MIN_REST * param(params, 'ch', 'width');
+  for (let q = 0; q < m; q++) if (!(L[q] > 0)) L[q] = Lmin;
   const springs: Spring[] = [];
   for (let q = 0; q < m; q++) springs.push({ i: I[q], j: J[q], L: L[q], k: K[q], kind: kind[q] as SpringKind, slack: slack[q] === 1 });
   return {

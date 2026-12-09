@@ -1,0 +1,1551 @@
+{
+ "format": "crochet-pattern",
+ "version": "0.1",
+ "meta": {
+  "title": "points over a crowded round",
+  "terms": "US",
+  "params": "worsted-4_5.0mm"
+ },
+ "notation": "# Rule v0.4.4 case (audit 2026-12-08 §4.1 b): points over a round with twice the stitches it needs\n# between them. Up to v0.4.3 any round with points was flat by construction; v0.4.4 judges its course\n# stitches one-sided (they alone ruffle here). Synthetic.\ntitle: points over a crowded round\nparams: worsted-4_5.0mm\nRnd 1: ch 6, join to form ring, ch 1, 12 sc in ring, join. (12)\nRnd 2: ch 1, *3 sc in next st, ch 4, sl st in 2nd ch from hook, sc in next 2 ch, 3 sc in next st* x6, join. (48)\n",
+ "graph": {
+  "nodes": [
+   {
+    "id": 0,
+    "type": "ch",
+    "round": 0,
+    "into": [],
+    "src": {
+     "line": 6,
+     "col": 8,
+     "endLine": 6,
+     "endCol": 12
+    }
+   },
+   {
+    "id": 1,
+    "type": "ch",
+    "round": 0,
+    "into": [],
+    "src": {
+     "line": 6,
+     "col": 8,
+     "endLine": 6,
+     "endCol": 12
+    }
+   },
+   {
+    "id": 2,
+    "type": "ch",
+    "round": 0,
+    "into": [],
+    "src": {
+     "line": 6,
+     "col": 8,
+     "endLine": 6,
+     "endCol": 12
+    }
+   },
+   {
+    "id": 3,
+    "type": "ch",
+    "round": 0,
+    "into": [],
+    "src": {
+     "line": 6,
+     "col": 8,
+     "endLine": 6,
+     "endCol": 12
+    }
+   },
+   {
+    "id": 4,
+    "type": "ch",
+    "round": 0,
+    "into": [],
+    "src": {
+     "line": 6,
+     "col": 8,
+     "endLine": 6,
+     "endCol": 12
+    }
+   },
+   {
+    "id": 5,
+    "type": "ch",
+    "round": 0,
+    "into": [],
+    "src": {
+     "line": 6,
+     "col": 8,
+     "endLine": 6,
+     "endCol": 12
+    }
+   },
+   {
+    "id": 6,
+    "type": "slst",
+    "round": 0,
+    "into": [
+     {
+      "node": 0
+     }
+    ],
+    "src": {
+     "line": 6,
+     "col": 14,
+     "endLine": 6,
+     "endCol": 31
+    }
+   },
+   {
+    "id": 7,
+    "type": "ch",
+    "round": 0,
+    "into": [],
+    "role": "tch",
+    "src": {
+     "line": 6,
+     "col": 33,
+     "endLine": 6,
+     "endCol": 37
+    }
+   },
+   {
+    "id": 8,
+    "type": "sc",
+    "round": 0,
+    "into": [
+     {
+      "space": 0
+     }
+    ],
+    "src": {
+     "line": 6,
+     "col": 39,
+     "endLine": 6,
+     "endCol": 52
+    }
+   },
+   {
+    "id": 9,
+    "type": "sc",
+    "round": 0,
+    "into": [
+     {
+      "space": 0
+     }
+    ],
+    "src": {
+     "line": 6,
+     "col": 39,
+     "endLine": 6,
+     "endCol": 52
+    }
+   },
+   {
+    "id": 10,
+    "type": "sc",
+    "round": 0,
+    "into": [
+     {
+      "space": 0
+     }
+    ],
+    "src": {
+     "line": 6,
+     "col": 39,
+     "endLine": 6,
+     "endCol": 52
+    }
+   },
+   {
+    "id": 11,
+    "type": "sc",
+    "round": 0,
+    "into": [
+     {
+      "space": 0
+     }
+    ],
+    "src": {
+     "line": 6,
+     "col": 39,
+     "endLine": 6,
+     "endCol": 52
+    }
+   },
+   {
+    "id": 12,
+    "type": "sc",
+    "round": 0,
+    "into": [
+     {
+      "space": 0
+     }
+    ],
+    "src": {
+     "line": 6,
+     "col": 39,
+     "endLine": 6,
+     "endCol": 52
+    }
+   },
+   {
+    "id": 13,
+    "type": "sc",
+    "round": 0,
+    "into": [
+     {
+      "space": 0
+     }
+    ],
+    "src": {
+     "line": 6,
+     "col": 39,
+     "endLine": 6,
+     "endCol": 52
+    }
+   },
+   {
+    "id": 14,
+    "type": "sc",
+    "round": 0,
+    "into": [
+     {
+      "space": 0
+     }
+    ],
+    "src": {
+     "line": 6,
+     "col": 39,
+     "endLine": 6,
+     "endCol": 52
+    }
+   },
+   {
+    "id": 15,
+    "type": "sc",
+    "round": 0,
+    "into": [
+     {
+      "space": 0
+     }
+    ],
+    "src": {
+     "line": 6,
+     "col": 39,
+     "endLine": 6,
+     "endCol": 52
+    }
+   },
+   {
+    "id": 16,
+    "type": "sc",
+    "round": 0,
+    "into": [
+     {
+      "space": 0
+     }
+    ],
+    "src": {
+     "line": 6,
+     "col": 39,
+     "endLine": 6,
+     "endCol": 52
+    }
+   },
+   {
+    "id": 17,
+    "type": "sc",
+    "round": 0,
+    "into": [
+     {
+      "space": 0
+     }
+    ],
+    "src": {
+     "line": 6,
+     "col": 39,
+     "endLine": 6,
+     "endCol": 52
+    }
+   },
+   {
+    "id": 18,
+    "type": "sc",
+    "round": 0,
+    "into": [
+     {
+      "space": 0
+     }
+    ],
+    "src": {
+     "line": 6,
+     "col": 39,
+     "endLine": 6,
+     "endCol": 52
+    }
+   },
+   {
+    "id": 19,
+    "type": "sc",
+    "round": 0,
+    "into": [
+     {
+      "space": 0
+     }
+    ],
+    "src": {
+     "line": 6,
+     "col": 39,
+     "endLine": 6,
+     "endCol": 52
+    }
+   },
+   {
+    "id": 20,
+    "type": "slst",
+    "round": 0,
+    "into": [
+     {
+      "node": 8
+     }
+    ],
+    "src": {
+     "line": 6,
+     "col": 54,
+     "endLine": 6,
+     "endCol": 58
+    }
+   },
+   {
+    "id": 21,
+    "type": "ch",
+    "round": 1,
+    "into": [],
+    "role": "tch",
+    "src": {
+     "line": 7,
+     "col": 8,
+     "endLine": 7,
+     "endCol": 12
+    }
+   },
+   {
+    "id": 22,
+    "type": "sc",
+    "round": 1,
+    "into": [
+     {
+      "node": 8
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 15,
+     "endLine": 7,
+     "endCol": 30
+    }
+   },
+   {
+    "id": 23,
+    "type": "sc",
+    "round": 1,
+    "into": [
+     {
+      "node": 8
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 15,
+     "endLine": 7,
+     "endCol": 30
+    }
+   },
+   {
+    "id": 24,
+    "type": "sc",
+    "round": 1,
+    "into": [
+     {
+      "node": 8
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 15,
+     "endLine": 7,
+     "endCol": 30
+    }
+   },
+   {
+    "id": 25,
+    "type": "ch",
+    "round": 1,
+    "into": [],
+    "src": {
+     "line": 7,
+     "col": 32,
+     "endLine": 7,
+     "endCol": 36
+    }
+   },
+   {
+    "id": 26,
+    "type": "ch",
+    "round": 1,
+    "into": [],
+    "src": {
+     "line": 7,
+     "col": 32,
+     "endLine": 7,
+     "endCol": 36
+    }
+   },
+   {
+    "id": 27,
+    "type": "ch",
+    "round": 1,
+    "into": [],
+    "src": {
+     "line": 7,
+     "col": 32,
+     "endLine": 7,
+     "endCol": 36
+    }
+   },
+   {
+    "id": 28,
+    "type": "ch",
+    "round": 1,
+    "into": [],
+    "src": {
+     "line": 7,
+     "col": 32,
+     "endLine": 7,
+     "endCol": 36
+    }
+   },
+   {
+    "id": 29,
+    "type": "slst",
+    "round": 1,
+    "into": [
+     {
+      "node": 27
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 38,
+     "endLine": 7,
+     "endCol": 63
+    }
+   },
+   {
+    "id": 30,
+    "type": "sc",
+    "round": 1,
+    "into": [
+     {
+      "node": 26
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 65,
+     "endLine": 7,
+     "endCol": 80
+    }
+   },
+   {
+    "id": 31,
+    "type": "sc",
+    "round": 1,
+    "into": [
+     {
+      "node": 25
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 65,
+     "endLine": 7,
+     "endCol": 80
+    }
+   },
+   {
+    "id": 32,
+    "type": "sc",
+    "round": 1,
+    "into": [
+     {
+      "node": 9
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 82,
+     "endLine": 7,
+     "endCol": 97
+    }
+   },
+   {
+    "id": 33,
+    "type": "sc",
+    "round": 1,
+    "into": [
+     {
+      "node": 9
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 82,
+     "endLine": 7,
+     "endCol": 97
+    }
+   },
+   {
+    "id": 34,
+    "type": "sc",
+    "round": 1,
+    "into": [
+     {
+      "node": 9
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 82,
+     "endLine": 7,
+     "endCol": 97
+    }
+   },
+   {
+    "id": 35,
+    "type": "sc",
+    "round": 1,
+    "into": [
+     {
+      "node": 10
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 15,
+     "endLine": 7,
+     "endCol": 30
+    }
+   },
+   {
+    "id": 36,
+    "type": "sc",
+    "round": 1,
+    "into": [
+     {
+      "node": 10
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 15,
+     "endLine": 7,
+     "endCol": 30
+    }
+   },
+   {
+    "id": 37,
+    "type": "sc",
+    "round": 1,
+    "into": [
+     {
+      "node": 10
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 15,
+     "endLine": 7,
+     "endCol": 30
+    }
+   },
+   {
+    "id": 38,
+    "type": "ch",
+    "round": 1,
+    "into": [],
+    "src": {
+     "line": 7,
+     "col": 32,
+     "endLine": 7,
+     "endCol": 36
+    }
+   },
+   {
+    "id": 39,
+    "type": "ch",
+    "round": 1,
+    "into": [],
+    "src": {
+     "line": 7,
+     "col": 32,
+     "endLine": 7,
+     "endCol": 36
+    }
+   },
+   {
+    "id": 40,
+    "type": "ch",
+    "round": 1,
+    "into": [],
+    "src": {
+     "line": 7,
+     "col": 32,
+     "endLine": 7,
+     "endCol": 36
+    }
+   },
+   {
+    "id": 41,
+    "type": "ch",
+    "round": 1,
+    "into": [],
+    "src": {
+     "line": 7,
+     "col": 32,
+     "endLine": 7,
+     "endCol": 36
+    }
+   },
+   {
+    "id": 42,
+    "type": "slst",
+    "round": 1,
+    "into": [
+     {
+      "node": 40
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 38,
+     "endLine": 7,
+     "endCol": 63
+    }
+   },
+   {
+    "id": 43,
+    "type": "sc",
+    "round": 1,
+    "into": [
+     {
+      "node": 39
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 65,
+     "endLine": 7,
+     "endCol": 80
+    }
+   },
+   {
+    "id": 44,
+    "type": "sc",
+    "round": 1,
+    "into": [
+     {
+      "node": 38
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 65,
+     "endLine": 7,
+     "endCol": 80
+    }
+   },
+   {
+    "id": 45,
+    "type": "sc",
+    "round": 1,
+    "into": [
+     {
+      "node": 11
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 82,
+     "endLine": 7,
+     "endCol": 97
+    }
+   },
+   {
+    "id": 46,
+    "type": "sc",
+    "round": 1,
+    "into": [
+     {
+      "node": 11
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 82,
+     "endLine": 7,
+     "endCol": 97
+    }
+   },
+   {
+    "id": 47,
+    "type": "sc",
+    "round": 1,
+    "into": [
+     {
+      "node": 11
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 82,
+     "endLine": 7,
+     "endCol": 97
+    }
+   },
+   {
+    "id": 48,
+    "type": "sc",
+    "round": 1,
+    "into": [
+     {
+      "node": 12
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 15,
+     "endLine": 7,
+     "endCol": 30
+    }
+   },
+   {
+    "id": 49,
+    "type": "sc",
+    "round": 1,
+    "into": [
+     {
+      "node": 12
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 15,
+     "endLine": 7,
+     "endCol": 30
+    }
+   },
+   {
+    "id": 50,
+    "type": "sc",
+    "round": 1,
+    "into": [
+     {
+      "node": 12
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 15,
+     "endLine": 7,
+     "endCol": 30
+    }
+   },
+   {
+    "id": 51,
+    "type": "ch",
+    "round": 1,
+    "into": [],
+    "src": {
+     "line": 7,
+     "col": 32,
+     "endLine": 7,
+     "endCol": 36
+    }
+   },
+   {
+    "id": 52,
+    "type": "ch",
+    "round": 1,
+    "into": [],
+    "src": {
+     "line": 7,
+     "col": 32,
+     "endLine": 7,
+     "endCol": 36
+    }
+   },
+   {
+    "id": 53,
+    "type": "ch",
+    "round": 1,
+    "into": [],
+    "src": {
+     "line": 7,
+     "col": 32,
+     "endLine": 7,
+     "endCol": 36
+    }
+   },
+   {
+    "id": 54,
+    "type": "ch",
+    "round": 1,
+    "into": [],
+    "src": {
+     "line": 7,
+     "col": 32,
+     "endLine": 7,
+     "endCol": 36
+    }
+   },
+   {
+    "id": 55,
+    "type": "slst",
+    "round": 1,
+    "into": [
+     {
+      "node": 53
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 38,
+     "endLine": 7,
+     "endCol": 63
+    }
+   },
+   {
+    "id": 56,
+    "type": "sc",
+    "round": 1,
+    "into": [
+     {
+      "node": 52
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 65,
+     "endLine": 7,
+     "endCol": 80
+    }
+   },
+   {
+    "id": 57,
+    "type": "sc",
+    "round": 1,
+    "into": [
+     {
+      "node": 51
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 65,
+     "endLine": 7,
+     "endCol": 80
+    }
+   },
+   {
+    "id": 58,
+    "type": "sc",
+    "round": 1,
+    "into": [
+     {
+      "node": 13
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 82,
+     "endLine": 7,
+     "endCol": 97
+    }
+   },
+   {
+    "id": 59,
+    "type": "sc",
+    "round": 1,
+    "into": [
+     {
+      "node": 13
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 82,
+     "endLine": 7,
+     "endCol": 97
+    }
+   },
+   {
+    "id": 60,
+    "type": "sc",
+    "round": 1,
+    "into": [
+     {
+      "node": 13
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 82,
+     "endLine": 7,
+     "endCol": 97
+    }
+   },
+   {
+    "id": 61,
+    "type": "sc",
+    "round": 1,
+    "into": [
+     {
+      "node": 14
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 15,
+     "endLine": 7,
+     "endCol": 30
+    }
+   },
+   {
+    "id": 62,
+    "type": "sc",
+    "round": 1,
+    "into": [
+     {
+      "node": 14
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 15,
+     "endLine": 7,
+     "endCol": 30
+    }
+   },
+   {
+    "id": 63,
+    "type": "sc",
+    "round": 1,
+    "into": [
+     {
+      "node": 14
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 15,
+     "endLine": 7,
+     "endCol": 30
+    }
+   },
+   {
+    "id": 64,
+    "type": "ch",
+    "round": 1,
+    "into": [],
+    "src": {
+     "line": 7,
+     "col": 32,
+     "endLine": 7,
+     "endCol": 36
+    }
+   },
+   {
+    "id": 65,
+    "type": "ch",
+    "round": 1,
+    "into": [],
+    "src": {
+     "line": 7,
+     "col": 32,
+     "endLine": 7,
+     "endCol": 36
+    }
+   },
+   {
+    "id": 66,
+    "type": "ch",
+    "round": 1,
+    "into": [],
+    "src": {
+     "line": 7,
+     "col": 32,
+     "endLine": 7,
+     "endCol": 36
+    }
+   },
+   {
+    "id": 67,
+    "type": "ch",
+    "round": 1,
+    "into": [],
+    "src": {
+     "line": 7,
+     "col": 32,
+     "endLine": 7,
+     "endCol": 36
+    }
+   },
+   {
+    "id": 68,
+    "type": "slst",
+    "round": 1,
+    "into": [
+     {
+      "node": 66
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 38,
+     "endLine": 7,
+     "endCol": 63
+    }
+   },
+   {
+    "id": 69,
+    "type": "sc",
+    "round": 1,
+    "into": [
+     {
+      "node": 65
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 65,
+     "endLine": 7,
+     "endCol": 80
+    }
+   },
+   {
+    "id": 70,
+    "type": "sc",
+    "round": 1,
+    "into": [
+     {
+      "node": 64
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 65,
+     "endLine": 7,
+     "endCol": 80
+    }
+   },
+   {
+    "id": 71,
+    "type": "sc",
+    "round": 1,
+    "into": [
+     {
+      "node": 15
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 82,
+     "endLine": 7,
+     "endCol": 97
+    }
+   },
+   {
+    "id": 72,
+    "type": "sc",
+    "round": 1,
+    "into": [
+     {
+      "node": 15
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 82,
+     "endLine": 7,
+     "endCol": 97
+    }
+   },
+   {
+    "id": 73,
+    "type": "sc",
+    "round": 1,
+    "into": [
+     {
+      "node": 15
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 82,
+     "endLine": 7,
+     "endCol": 97
+    }
+   },
+   {
+    "id": 74,
+    "type": "sc",
+    "round": 1,
+    "into": [
+     {
+      "node": 16
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 15,
+     "endLine": 7,
+     "endCol": 30
+    }
+   },
+   {
+    "id": 75,
+    "type": "sc",
+    "round": 1,
+    "into": [
+     {
+      "node": 16
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 15,
+     "endLine": 7,
+     "endCol": 30
+    }
+   },
+   {
+    "id": 76,
+    "type": "sc",
+    "round": 1,
+    "into": [
+     {
+      "node": 16
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 15,
+     "endLine": 7,
+     "endCol": 30
+    }
+   },
+   {
+    "id": 77,
+    "type": "ch",
+    "round": 1,
+    "into": [],
+    "src": {
+     "line": 7,
+     "col": 32,
+     "endLine": 7,
+     "endCol": 36
+    }
+   },
+   {
+    "id": 78,
+    "type": "ch",
+    "round": 1,
+    "into": [],
+    "src": {
+     "line": 7,
+     "col": 32,
+     "endLine": 7,
+     "endCol": 36
+    }
+   },
+   {
+    "id": 79,
+    "type": "ch",
+    "round": 1,
+    "into": [],
+    "src": {
+     "line": 7,
+     "col": 32,
+     "endLine": 7,
+     "endCol": 36
+    }
+   },
+   {
+    "id": 80,
+    "type": "ch",
+    "round": 1,
+    "into": [],
+    "src": {
+     "line": 7,
+     "col": 32,
+     "endLine": 7,
+     "endCol": 36
+    }
+   },
+   {
+    "id": 81,
+    "type": "slst",
+    "round": 1,
+    "into": [
+     {
+      "node": 79
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 38,
+     "endLine": 7,
+     "endCol": 63
+    }
+   },
+   {
+    "id": 82,
+    "type": "sc",
+    "round": 1,
+    "into": [
+     {
+      "node": 78
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 65,
+     "endLine": 7,
+     "endCol": 80
+    }
+   },
+   {
+    "id": 83,
+    "type": "sc",
+    "round": 1,
+    "into": [
+     {
+      "node": 77
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 65,
+     "endLine": 7,
+     "endCol": 80
+    }
+   },
+   {
+    "id": 84,
+    "type": "sc",
+    "round": 1,
+    "into": [
+     {
+      "node": 17
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 82,
+     "endLine": 7,
+     "endCol": 97
+    }
+   },
+   {
+    "id": 85,
+    "type": "sc",
+    "round": 1,
+    "into": [
+     {
+      "node": 17
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 82,
+     "endLine": 7,
+     "endCol": 97
+    }
+   },
+   {
+    "id": 86,
+    "type": "sc",
+    "round": 1,
+    "into": [
+     {
+      "node": 17
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 82,
+     "endLine": 7,
+     "endCol": 97
+    }
+   },
+   {
+    "id": 87,
+    "type": "sc",
+    "round": 1,
+    "into": [
+     {
+      "node": 18
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 15,
+     "endLine": 7,
+     "endCol": 30
+    }
+   },
+   {
+    "id": 88,
+    "type": "sc",
+    "round": 1,
+    "into": [
+     {
+      "node": 18
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 15,
+     "endLine": 7,
+     "endCol": 30
+    }
+   },
+   {
+    "id": 89,
+    "type": "sc",
+    "round": 1,
+    "into": [
+     {
+      "node": 18
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 15,
+     "endLine": 7,
+     "endCol": 30
+    }
+   },
+   {
+    "id": 90,
+    "type": "ch",
+    "round": 1,
+    "into": [],
+    "src": {
+     "line": 7,
+     "col": 32,
+     "endLine": 7,
+     "endCol": 36
+    }
+   },
+   {
+    "id": 91,
+    "type": "ch",
+    "round": 1,
+    "into": [],
+    "src": {
+     "line": 7,
+     "col": 32,
+     "endLine": 7,
+     "endCol": 36
+    }
+   },
+   {
+    "id": 92,
+    "type": "ch",
+    "round": 1,
+    "into": [],
+    "src": {
+     "line": 7,
+     "col": 32,
+     "endLine": 7,
+     "endCol": 36
+    }
+   },
+   {
+    "id": 93,
+    "type": "ch",
+    "round": 1,
+    "into": [],
+    "src": {
+     "line": 7,
+     "col": 32,
+     "endLine": 7,
+     "endCol": 36
+    }
+   },
+   {
+    "id": 94,
+    "type": "slst",
+    "round": 1,
+    "into": [
+     {
+      "node": 92
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 38,
+     "endLine": 7,
+     "endCol": 63
+    }
+   },
+   {
+    "id": 95,
+    "type": "sc",
+    "round": 1,
+    "into": [
+     {
+      "node": 91
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 65,
+     "endLine": 7,
+     "endCol": 80
+    }
+   },
+   {
+    "id": 96,
+    "type": "sc",
+    "round": 1,
+    "into": [
+     {
+      "node": 90
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 65,
+     "endLine": 7,
+     "endCol": 80
+    }
+   },
+   {
+    "id": 97,
+    "type": "sc",
+    "round": 1,
+    "into": [
+     {
+      "node": 19
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 82,
+     "endLine": 7,
+     "endCol": 97
+    }
+   },
+   {
+    "id": 98,
+    "type": "sc",
+    "round": 1,
+    "into": [
+     {
+      "node": 19
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 82,
+     "endLine": 7,
+     "endCol": 97
+    }
+   },
+   {
+    "id": 99,
+    "type": "sc",
+    "round": 1,
+    "into": [
+     {
+      "node": 19
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 82,
+     "endLine": 7,
+     "endCol": 97
+    }
+   },
+   {
+    "id": 100,
+    "type": "slst",
+    "round": 1,
+    "into": [
+     {
+      "node": 22
+     }
+    ],
+    "src": {
+     "line": 7,
+     "col": 103,
+     "endLine": 7,
+     "endCol": 107
+    }
+   }
+  ],
+  "spaces": [
+   {
+    "id": 0,
+    "kind": "ring",
+    "round": 0,
+    "chains": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5
+    ]
+   }
+  ],
+  "rounds": [
+   {
+    "index": 0,
+    "label": "Rnd 1",
+    "kind": "round",
+    "joined": true,
+    "turned": false,
+    "first": 0,
+    "last": 20,
+    "stitchCount": 12,
+    "declaredCount": 12,
+    "src": {
+     "line": 6,
+     "endLine": 6
+    }
+   },
+   {
+    "index": 1,
+    "label": "Rnd 2",
+    "kind": "round",
+    "joined": true,
+    "turned": false,
+    "first": 21,
+    "last": 100,
+    "stitchCount": 48,
+    "declaredCount": 48,
+    "src": {
+     "line": 7,
+     "endLine": 7
+    }
+   }
+  ]
+ }
+}

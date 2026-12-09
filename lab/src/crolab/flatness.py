@@ -1,7 +1,7 @@
 """Analytic per-round flatness check (`spec/flatness.md` v0.4), mirroring the TypeScript reference
 `app/src/core/flatness/index.ts` line for line (same course elements, same radii, same rounding
 free floats) for the circle rule — v0.4 by default (now v0.4.3: crowded chain rings), v0.3 with
-rule="v0.3", "v0.4.1" / "v0.4.2" for comparison as in the app — and for the polygon rule of pieces
+rule="v0.3", "v0.4.1" / "v0.4.2" for comparison as in the app, "v0.4.4" opt-in (audit 2026-12-08) — and for the polygon rule of pieces
 worked from the centre (spec/flatness.md "Polygons": detection by `outline.polygon_info`, guided or
 unguided, stars judged as circles, the squaring and base rounds, packing on polygon sides, plain
 rounds of a declared alternate-round polygon). `rho`, `r`, `C_min`, `C_max` and `C` keep their v0.3
@@ -21,6 +21,9 @@ def knot_length(nd: dict) -> float:
     return _k(nd)
 
 TAU = 2 * math.pi
+#: (rule v0.4.4) the most a crowded chain ring opens: its stitches' packed width up to this many ring
+#: lengths (index.ts `RING_OPEN_MAX`; a corpus-fitted placeholder, spec/flatness.md v0.4.4 item 1)
+RING_OPEN_MAX = 2.6
 
 
 def analyse(pattern: dict, params: StitchParams | None = None, config: dict | None = None,
@@ -60,17 +63,21 @@ def analyse(pattern: dict, params: StitchParams | None = None, config: dict | No
     # sides, an undeclared star judged as a circle; v0.4.3: crowded chain rings
     v042 = rule not in ("v0.3", "v0.4.1")
     v043 = v042 and rule != "v0.4.2"
-    from .outline import detect_stadium_rectangle, polygon_info, star_polygon
+    # v0.4.4 (opt-in; audit 2026-12-08 §4.1): a crowded ring opens only to RING_OPEN_MAX ring lengths, a
+    # round of points is judged one-sided, a corner split at the start / join seam is one corner
+    v044 = v043 and rule == "v0.4.4"
+    from .outline import detect_stadium_rectangle, group_spans, polygon_info, star_polygon
     poly = None
     if in_round:
-        det = polygon_info(g, corners)
-        poly = det if det is not None and not (v042 and star_polygon(g, det)) else None
+        det = polygon_info(g, corners, v044)
+        poly = det if det is not None and not (v042 and star_polygon(g, det, v044)) else None
         if poly is None:
-            poly = detect_stadium_rectangle(g, corners)
+            poly = detect_stadium_rectangle(g, corners, v044)
 
     fit_of = _CircleFit(g, params, wch, slack, nominal, pack, tol, tol_b, chsp_of)
     fit_of.stalk = stalk
     fit_of.v043 = v043
+    fit_of.v044 = v044
     #: v0.4.2 polygon rounds: width factor of stitches pressed together on a chain, and of those on them
     squeeze: dict[int, float] = {}
 
@@ -124,7 +131,7 @@ def analyse(pattern: dict, params: StitchParams | None = None, config: dict | No
             nP = poly["n"]
             T = math.tan(math.pi / nP)
             first = not math.isfinite(a_prev)
-            gs = poly["groups"].get(ri) or _corner_groups(g, ri)
+            gs = poly["groups"].get(ri) or _corner_groups(g, ri, v044)
             groups = gs if len(gs) == nP else []
             in_corner = {i for gr in groups for i in gr}
             poly_corner = in_corner
@@ -146,7 +153,8 @@ def analyse(pattern: dict, params: StitchParams | None = None, config: dict | No
             tol_k = max(tol, nP * wbar / need)
             top = a
             # loops along the sides stand out; the corner groups' chain spaces are the corners themselves
-            spans = [(gr[0], gr[-1]) for gr in groups]
+            # (v0.4.4 a group split at the seam spans the join, `group_spans`, not the whole round)
+            spans = [sp for gr in groups for sp in group_spans(g, gr, True)] if v044 else [(gr[0], gr[-1]) for gr in groups]
             side_sp: set = set()
             side_ch = corner_ch = 0
             for i in nodes:
@@ -213,6 +221,8 @@ def analyse(pattern: dict, params: StitchParams | None = None, config: dict | No
                 for i in packable:
                     squeeze[i] = q
             poly_packed = e_min0 > tol_k and e_min <= tol_k
+            if v044 and poly_packed:
+                polygon["packed"] = True   # (v0.4.4) the verdict reads 'flat (packed)'
         # a plain round of a declared alternate-round polygon may lag by its own share
         cup_tol = tol_k
         no_corner_inc = poly is not None and poly["declared"] and (ri not in poly["groups"] or ri in poly["plain"])
@@ -228,14 +238,18 @@ def analyse(pattern: dict, params: StitchParams | None = None, config: dict | No
             # R6: cup beyond tol; too full by tol … block_tol lies flat after blocking; beyond, ruffle
             e_min, e_max, e = fit["e_min"], fit["e_max"], fit["e"]
             ff = fit["fit"]
-            if ff["kind"] == "points":
+            points = ff["kind"] == "points"
+            if points and v044:
+                # (v0.4.4) judged one-sided: the course without the points' bases is a lower bound
+                e_max, e = max(e_max, 0.0), max(e, 0.0)
+            if points and not v044:
                 e_min = e_max = e = 0.0
             elif e_max < -tol:
                 cls, off = "cup", (fit["c_max"] - ff["need"]) / fit["w_bar"]
             elif e_min > tol_b:
-                cls, off = "ruffle", (fit["c_min"] - ff["need_max"]) / fit["w_bar"]
+                cls, off = "ruffle", (fit["c_min"] - ff.get("need_lo", ff["need_max"])) / fit["w_bar"]
             elif e_min > tol:
-                after_blocking, off = True, (fit["c_min"] - ff["need_max"]) / fit["w_bar"]
+                after_blocking, off = True, (fit["c_min"] - ff.get("need_lo", ff["need_max"])) / fit["w_bar"]
         elif e_max < -cup_tol:
             cls, off = "cup", (cmax - need) / wbar
         elif e_min > tol_k:
@@ -248,13 +262,14 @@ def analyse(pattern: dict, params: StitchParams | None = None, config: dict | No
         nominal_off = (c - need) / wbar
         if fit:
             ff = fit["fit"]
-            nominal_off = (0.0 if ff["kind"] == "points" else (fit["c"] - ff["need"]) / fit["w_bar"] if fit["c"] < ff["need"]
+            nominal_off = (0.0 if ff["kind"] == "points" and (not v044 or fit["c"] < ff["need"]) else (fit["c"] - ff["need"]) / fit["w_bar"] if fit["c"] < ff["need"]
                            else (fit["c"] - ff["need_max"]) / fit["w_bar"] if fit["c"] > ff["need_max"] else 0.0)
         packed_flat = (cls == "flat" and not after_blocking and (bool(fit and fit["fit"]["packed"]) or poly_packed)
                        and e > tol_k)
         n_off = max(1, round(abs(off)))
         pl = "" if n_off == 1 else "es"
-        if cls == "flat" and fit and fit["fit"]["kind"] == "points":
+        # (v0.4.4) a round of points flat after blocking or packed says so, as its label does
+        if cls == "flat" and fit and fit["fit"]["kind"] == "points" and not (v044 and (after_blocking or packed_flat)):
             msg = f"{rd['label']} makes points that stand off the edge — they are shaped when the piece is blocked, not by this count."
         elif after_blocking:
             msg = (f"{rd['label']} lies flat after blocking: about {n_off} stitch{pl} over flat ({_pct(e_min)})"
@@ -328,9 +343,9 @@ def _shape_name(n: int) -> str:
     return _SHAPE_NAMES.get(n, f"{n}-gon")
 
 
-def _corner_groups(g: Graph, k: int) -> list:
+def _corner_groups(g: Graph, k: int, seam: bool = False) -> list:
     from .outline import corner_groups
-    return corner_groups(g, k)
+    return corner_groups(g, k, seam)
 
 
 def _mean(xs) -> float:
@@ -456,6 +471,8 @@ class _CircleFit:
         self.loop_prev = 0.0
         #: v0.4.3 crowded chain rings (rule "v0.4.2" reads rings as before)
         self.v043 = True
+        #: v0.4.4 (audit 2026-12-08 §4.1): capped ring opening, seam-split fans
+        self.v044 = False
 
     def W(self, i: int) -> float:
         return self.params.width(self.g.effective_type(i))
@@ -587,7 +604,12 @@ class _CircleFit:
             # (v0.4.3, V2) crowded — a ruffle at the ring's own size — the stitches open a chain ring
             # until their feet fit on it pushed together to pack_min (R3): judged so for the ruffle test
             # only (e_min); the round's place and what it hands on stay at the ring's own size
-            if self.v043 and not magic and pack * sum_w / TAU > r0:
+            if self.v044 and not magic:
+                # (v0.4.4, audit 2 §7) the ring at its most favourable size for every count: its own
+                # length, or opened by the packed feet up to RING_OPEN_MAX lengths (continuous, monotone)
+                L = len(sp["chains"]) * wch
+                need_open = min(max(pack * sum_w, L), RING_OPEN_MAX * L) + TAU * h
+            elif self.v043 and not magic and pack * sum_w / TAU > r0:
                 need_open = TAU * (pack * sum_w / TAU + h)
         else:
             # R1 what each stitch is worked into
@@ -669,7 +691,9 @@ class _CircleFit:
                 G = 0.0
                 for gr in fans:
                     G += sum(self.W(i) for i in gr)
-                    for nid in range(gr[0], gr[-1] + 1):
+                    from .outline import group_spans, span_ids
+                    walk = span_ids(group_spans(self.g, gr, True)) if self.v044 else range(gr[0], gr[-1] + 1)
+                    for nid in walk:
                         if nodes[nid]["type"] == "ch" and nid in self.chsp_of:
                             G += wch * nominal
                 other = c - G
@@ -686,13 +710,20 @@ class _CircleFit:
                 need_max = max(need, other + cap)
                 if need_max > need * (1 + 1e-9) and chord > 0:
                     kind = "scallop"
-                    self.fan_tops[ri] = {gr[q]: f for f, gr in enumerate(fans) for q in range(1, len(gr) - 1)}
+                    if self.v044:
+                        # (v0.4.4) in working order: a fan split at the seam runs round the join
+                        from .outline import group_spans, span_ids
+                        orders = [[i for i in span_ids(group_spans(self.g, gr, True)) if i in set(gr)] for gr in fans]
+                    else:
+                        orders = fans
+                    self.fan_tops[ri] = {od[q]: f for f, od in enumerate(orders) for q in range(1, len(od) - 1)}
                     T = min(max(c, need), need_max)
                     scallop = _Outline(rho, len(fans), chord, (T - other) / len(fans), other)
         if radial:
             kind = "points"
         # (v0.4.3) the ring opens only when crowded: when the round would ruffle on it at its own size
-        need_lo = need_open if need_open > need_max and c_min / need_max - 1 > tol else need_max
+        need_lo = (max(need_max, need_open) if self.v044
+                   else need_open if need_open > need_max and c_min / need_max - 1 > tol else need_max)
         e_max, e_min = c_max / need - 1, c_min / need_lo - 1
         e = c / need - 1 if c < need else c / need_max - 1 if c > need_max else 0.0
         packed = c_min / need_lo - 1 <= tol and c_min_no_pack / need_max - 1 > tol
@@ -764,7 +795,7 @@ class _CircleFit:
         w_bar = sum_w / len(st4) if st4 else wch
         return {"e_min": e_min, "e_max": e_max, "e": e, "c": c, "c_min": c_min, "c_max": c_max, "w_bar": w_bar,
                 "loop": loop, "fit": {"base": base, "rho": rho, "need": need, "need_max": need_max, "top": o.Rc,
-                                      "kind": kind, "packed": packed}}
+                                      "kind": kind, "packed": packed, **({"need_lo": need_lo} if self.v044 else {})}}
 
 
 def _pct(x: float) -> str:

@@ -26,6 +26,12 @@ export function ScheduleCard({ result, onHover, onPick }: { result: RevolveResul
           </li>
         ))}
       </ol>
+      {result.parts.map((p) => (
+        <p key={p.ridge} className="small ami-schedule__partline">
+          <b>{p.name}</b> (its own piece, worked later into the {p.loops} free {p.loop === 'flo' ? 'back' : 'front'} loops of Rnd {p.of}):
+          {' '}{p.rounds.length} rounds, {p.rounds[0].count} → {p.rounds[p.rounds.length - 1].count} sts{p.spec.edge === 'rsc' ? ', last round reverse sc' : ''}.
+        </p>
+      ))}
       <p className="small muted">
         A cone adds the same number every round (its angle is set by that number); a dome's increases taper off
         towards its widest round; a tube adds none. A round worked in back or front loops only is named here:

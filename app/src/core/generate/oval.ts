@@ -267,9 +267,11 @@ export function generateOval(d: OvalDesign, params: ParamSet): GenerateResult {
   let text = conv.text;
   let compiled = compilePattern(text);
   // the symmetry declared is the symmetry the stitches have (engine 6's rule): the two ends are worked
-  // from a round start that walks, so an oval is often only near-D2; declare what the check finds
+  // from a round start that walks, so an oval is often only near-D2; declare what the check finds.
+  // (The check reads the foundation as a ring here, as it did when these patterns were first made, so
+  // their text stays as it was; read as a line, more ovals bear out C2 or D2 — docs/generators_v7_plan.md.)
   if (compiled.pattern) {
-    const got = analyzeSymmetry(compiled.pattern.graph, { intended: 'D2' }).group;
+    const got = analyzeSymmetry(compiled.pattern.graph, { intended: 'D2', foundation: 'ring' }).group;
     if (got !== 'D2') {
       text = text.replace(/^symmetry: D2\n/m, /^[CD]\d+$/.test(got) && got !== 'C1' ? `symmetry: ${got}\n` : '');
       compiled = compilePattern(text);

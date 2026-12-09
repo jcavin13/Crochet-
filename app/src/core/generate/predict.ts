@@ -48,6 +48,9 @@ export function predictRound(entries: Entry[], repeats: number, state: FlatState
     if (L > d) rise = 0.5 * Math.sqrt(L * L - d * d);
   }
   const need = TAU * rho;
+  // a round that makes nothing at the centre (r = 0, no stitch, no chain) needs nothing and makes
+  // nothing: no excess (was 0/0 = NaN, audit 2 §4.4)
+  if (need === 0 && cMax === 0) return { e: 0, eMin: 0, eMax: 0, cls: 'flat', rho, r: rho + rise, next: { k: state.k + 1, r: rho + rise } };
   const eMax = cMax / need - 1, eMin = cMin / need - 1, e = c / need - 1;
   const cls = eMax < -tol ? 'cup' : eMin > tol ? 'ruffle' : 'flat';
   return { e, eMin, eMax, cls, rho, r: rho + rise, next: { k: state.k + 1, r: rho + rise } };

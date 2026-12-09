@@ -104,7 +104,7 @@ function ChartScreen({ id, pattern, title, fixedParams }: {
   const [query] = useSearchParams();
   const [aView, setAView] = useState<AssemblyView>(() => initialAssemblyView(query));
   useEffect(() => { setAView(initialAssemblyView(query)); }, [query]);
-  const flat = useMemo(() => analyzeFlatness(pattern.graph, params), [pattern.graph, params]);
+  const flat = useMemo(() => analyzeFlatness(pattern.graph, params, { rule: 'v0.4.4' }), [pattern.graph, params]);
   const terms = useSettings((s) => s.terms);
   const setSettings = useSettings((s) => s.set);
   const [stored, setPrefs] = usePersistentState<Prefs>('chart:prefs', DEFAULT_PREFS);
@@ -182,7 +182,6 @@ function ChartScreen({ id, pattern, title, fixedParams }: {
         title={title}
         actions={id ? (
           <div className="row">
-            <Link className={buttonClass('default', 'sm')} to={patternHref('editor', id)}><Icon name="edit" size={18} />Editor</Link>
             <Link className={buttonClass('default', 'sm')} to={patternHref('counter', id)}><Icon name="counter" size={18} />Counter</Link>
           </div>
         ) : (
@@ -359,7 +358,7 @@ function ChartScreen({ id, pattern, title, fixedParams }: {
                   {worst
                     ? <><ShapeBadge shape={worst.class as 'cup' | 'ruffle'} /> <strong>Worst: {worst.message}</strong></>
                     : loose.length
-                      ? <><ShapeBadge shape="flat">flat (loose loops)</ShapeBadge> Every round passes the count rule, but {looseList} only if {loose.length === 1 ? 'its' : 'their'} chain loops sag or stretch to take up the difference (hatched in the band).</>
+                      ? <><ShapeBadge shape="flat" qualifier="loose-loops" /> Every round passes the count rule, but {looseList} only if {loose.length === 1 ? 'its' : 'their'} chain loops sag or stretch to take up the difference (hatched in the band).</>
                       : pointed.size
                         ? <><ShapeBadge shape="flat" /> The rounds before the arms lie flat; the pointed {pointed.size === 1 ? 'round is' : 'rounds are'} judged by blocking.</>
                         : <><ShapeBadge shape="flat" /> Every round lies flat.</>}
@@ -382,7 +381,7 @@ function ChartScreen({ id, pattern, title, fixedParams }: {
                       <button type="button" onClick={() => setUpto(r.round)} aria-label={`Show up to ${r.label}`}>
                         {pointed.has(r.round) ? <Badge tone="outline">Pointed</Badge>
                           : r.class === 'n/a' ? <Badge tone="outline">n/a</Badge>
-                          : r.class === 'flat' && verdictLabel(r) !== 'flat' ? <ShapeBadge shape="flat">{verdictLabel(r)}</ShapeBadge>
+                          : r.class === 'flat' && verdictLabel(r) !== 'flat' ? <ShapeBadge shape="flat" qualifier={verdictLabel(r).includes('loose') ? 'loose-loops' : 'after-blocking'}>{verdictLabel(r)}</ShapeBadge>
                           : <ShapeBadge shape={r.class} />}
                         <span>{pointed.has(r.round) ? `${r.label}: pointed round — judged by blocking: its arms are stiffened and pinned out to the dashed star (tips and valleys), not laid on a circle.` : border && r.shape === 'rows' ? 'Foundation and rows: worked in rows — not judged (no centre).' : r.message}</span>
                       </button>

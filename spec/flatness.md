@@ -1,4 +1,4 @@
-# Analytic flatness check, v0.4.3 (v0.3 + the circle rule recalibrated on vintage doilies; v0.4.1: points finished later, single chains, picots, followed scallops; v0.4.2: polygon sides pack, stars are circles; v0.4.3: crowded chain rings, the side check on ovals)
+# Analytic flatness check, v0.4.3 — v0.4.4 opt-in (v0.3 + the circle rule recalibrated on vintage doilies; v0.4.1: points finished later, single chains, picots, followed scallops; v0.4.2: polygon sides pack, stars are circles; v0.4.3: crowded chain rings, the side check on ovals)
 
 A fast, closed-form prediction per round — no simulation — of whether a piece worked in the
 round lies flat, cups (too few stitches: positive curvature) or ruffles (too many: negative
@@ -15,7 +15,7 @@ Three rules, chosen per round from the graph alone (`RoundFlatness.shape`):
 | `rows` | rows, foundation chains | none (`n/a`: no centre) |
 
 **Lab mirror** (`lab/src/crolab/flatness.py`, issues F2/F5). The lab mirrors the circle rule
-(v0.4.3 with the crowded chain ring; `rule="v0.3"`, `"v0.4.1"`, `"v0.4.2"` as in the app) and,
+(v0.4.3 with the crowded chain ring; `rule="v0.3"`, `"v0.4.1"`, `"v0.4.2"` as in the app, and the opt-in `"v0.4.4"`) and,
 since 2026-12-12, the **polygon rule** below (detection through `outline.polygon_info` — guided and
 unguided, the per-version corner threshold `corners=`, `detect_stadium_rectangle`, `star_polygon`;
 squaring, base and plain rounds; v0.4.2 side packing). Not mirrored: the **border** rules (rows),
@@ -23,7 +23,7 @@ mid-round ring crowding, the oval side check, and the corner edit in polygon mes
 "corners are about 2 stitches over", without "use … in each corner"). Pinned two ways: the 7
 fixtures' `<name>.flatness.json` (circle rounds only), and the parity references
 `spec/fixtures/extra/flatness/*.cro` (crowded rings, squares, hexagons, octagons, a star, a
-rectangle in the round, generated motifs; `.half.flatness.json` at `corners: 'half'`), written by
+rectangle in the round, generated motifs; `.half.flatness.json` at `corners: 'half'`; `.v044.flatness.json` under rule v0.4.4 for every file), written by
 `app/src/core/flatness/labparity.test.ts` and asserted by `lab/tests/test_flatness.py`
 (`test_lab_parity_with_typescript`): class, shape, e_min, e_max, e, rho, r and the rule.
 
@@ -524,6 +524,167 @@ round — the wedge's tightening and the gore's growth are summed, which is righ
 gore opens (it would pucker locally while the total reads flat). A per-sector check, like the oval's
 side check, would label each stitch wedge or gore from the first wedge round; not done: no corpus
 round fails that way and the catalogue's examples balance by construction.
+
+## v0.4.4 (opt-in): the outside audit's findings (2026-12-08)
+
+An outside audit (docs/audit/2026-12-08-independent-audit.md §4.1) named four concrete bugs. Each
+was checked against the code with a test that failed under v0.4.3
+(`app/src/core/flatness/audit044.test.ts`); the confirmed ones are fixed as rule **v0.4.4**,
+selected with `rule: 'v0.4.4'` (lab: `rule="v0.4.4"`). The library default stays v0.4.3, so every
+generated design, preset and golden file reads exactly as before; the app's displays use v0.4.4
+(below, "Where v0.4.4 is used"). v0.4.4 changes no verdict on the 107 corpus and fixture files or the 80 designer presets
+except the labels below (docs/flatness_recalibration.md "Evidence").
+
+1. **A crowded chain ring opens only so far** (audit a, confirmed). v0.4.3 let the stitches open a
+   chain ring until their feet fit pushed together (R2 above, `needOpen`): the opened ring always
+   fits, so *no* count of stitches in a chain ring could ever read as a ruffle (200 sc in a ch-6
+   ring was flat). v0.4.4 lets the ring open to at most `RING_OPEN_MAX` = 2.6 times its own length
+   L of packed stitch width (`pack_min · Σw`): the course the round needs is never less than
+   `need_lo = max(need_max, clamp(pack_min · Σw, L, RING_OPEN_MAX · L) + 2π·h)`, and e_min is
+   judged against it (`CircleFit.needLo`). This form (second audit, 2026-12-08, §7 problem 1) is
+   continuous and never falls as stitches are added; the first v0.4.4 switched to the opened ring
+   only once the round was already past +tol, which made e_min drop by more than 30 points between
+   21 and 22 sc in a ch-8 ring (`audit044b.test.ts`, "monotone sweep" over ch-4/6/8/12 rings and
+   sc/dc/tr). "Stitches over flat" in the message is counted against the same `need_lo`.
+
+   **Where the cap puts the thresholds.** The 2π·h term matters: the tops sit a stitch height
+   outside the ring, so a round reads as too full only when its packed width exceeds the capped
+   ring *plus* 2π·h by more than the tolerance. The first count that reads `flat after blocking`
+   and `ruffle` (pack_min 0.6, the same for worsted and thread #10), with the packed width in ring
+   lengths in brackets:
+
+   | ring | stitch | flat after blocking from | ruffle from |
+   |---|---|---|---|
+   | ch 6 | sc | 31 (4.43) | 34 (4.86) |
+   | ch 6 | dc | 42 (6.00) | 46 (6.57) |
+   | ch 6 | tr | 53 (7.57) | 58 (8.29) |
+   | ch 8 | sc | 38 (4.07) | 42 (4.50) |
+   | ch 8 | dc | 49 (5.25) | 53 (5.68) |
+   | ch 8 | tr | 59 (6.32) | 65 (6.96) |
+
+   So a ring round reads as a ruffle at 4.5–8.3 ring lengths of packed width, depending on stitch
+   height and ring size — not at "about 3.1 ring lengths", as this section first said (that figure
+   left out the 2π·h term).
+
+   **Corpus evidence (corrected).** The cap was set just above 2.57, the crowding
+   (`pack_min · Σw / L`) of Beeton's doyley wheel-24 (24 dtr, ch-1 between, ch-8 ring), the white
+   fringe wheel (24 **sc** in a ch-8 ring — not 24 tr, as first written), the Priscilla gap-shell
+   rosette and the CC0 wheel-mesh centrepiece. That was not the most crowded flat printed ring:
+   of the 79 chain-ring rounds now in the corpus, two printed flat rounds sit above the cap —
+   Orr 1915 star doily Rnd 1 (30 sc in a ch-6 ring, 4.29) and Corticelli 1919 wedge wheel Rnd 1
+   (24 sc in a ch-5 ring, 4.11). Both still read flat under v0.4.4, because the ruffle threshold
+   lies well above the cap (table). They are evidence that a chain ring carries more than 2.6 ring
+   lengths and lies flat, and against reading the cap as a physical limit.
+
+   **`RING_OPEN_MAX` is a corpus-fitted placeholder** (owner decision 2026-12-08: not retuned
+   until swatches exist). It has no physical meaning; a chain ring does not stretch to 2.6 times
+   its length. The model that should replace it: the ring's chains do not open far; the stitch
+   **feet crowd on the ring radius r0** = L/2π (packing, overlapping, tilting outward), and the
+   **tops sit at r0 + h**, so the course the round has to fill is about 2π(r0 + h) — the crowding
+   limit is then how much packed foot width fits on 2π·r0 (a `pack_min` question) and how much top
+   width the 2π(r0 + h) circle takes before it waves. The experiment that decides it is the second
+   audit's §6.2 swatch #2: into identical ch-6 rings work 12, 18, 24, 32 and 40 sc and 12, 24 and
+   36 tr, in two yarns (worsted #4 and cotton thread #10), and record for each whether it lies flat
+   unblocked, flat after blocking, or ruffles for good (with `ch 30` relaxed vs taut for
+   `chain_slack_min` and the chain width). The table above is the rule's blind prediction for that
+   sweep (both yarns alike): 12, 18 and 24 sc flat, 32 sc flat after blocking, 40 sc ruffle;
+   12 tr cup, 24 and 36 tr flat. (v0.4.3 calls every sc swatch flat.)
+2. **A round of points is judged, one-sided** (audit b, confirmed). v0.4.3 set e_min = e_max = 0 for
+   any round with a point (R5), so a round of points was flat by construction whatever its count.
+   The radial stitches are already off the course; what is not known is how much of the course
+   each point's base takes. v0.4.4 judges the stitches that stay on the course as a **lower bound**
+   of the round's length: they alone ruffle → the round ruffles; it is never called a cup (e_max and
+   e are clamped at 0), because the bases may fill any shortfall. A base model (one stitch height
+   per point) was tried and rejected: it read 14 printed, flat leaf and star rounds as cups.
+3. **A corner split at the start / join seam is one corner** (audit c, confirmed). Corner groups,
+   fans and border corners were spans `[first id, last id]`; a group begun at the start of the round
+   ("ch 3, 2 dc in same sp") and finished at its end ("3 dc in first ch-2 sp, ch 2, join") spanned
+   the whole round, moved the corner's position to the middle of the round and swallowed every
+   chain space. The same granny square split or not was found as a square from Rnd 1 or only from
+   Rnd 3, and its Rnd 3 read −12 % or −27 %. v0.4.4 reads such a group as two stretches round the
+   join (`groupSpans` in corners.ts, `group_spans` in outline.py): its position is round the seam,
+   its chains are those next to the join. Applied in detection (unguided and guided), stars, fans
+   (R4), the polygon side rise, the corner edit and border corners.
+4. **Labels and the shape say what the rule does** (audit d, partly). (i) A polygon round flat only
+   because its side stitches pack (v0.4.2) said "pushed together on the chain" but its label read
+   `flat`; under v0.4.4 it carries `polygon.packed` and reads `flat (packed)`. (ii) `shapeVerdict`
+   (the editor's "judged as" line) called an undeclared star a polygon while the rule (v0.4.2 on)
+   judges it as a circle; `shapeVerdict(g, { stars: true })` says circle (and suggests no shape).
+   (iii) "grow() shrinks deep-petal outlines": **refuted as a bug**. The outline a round works over
+   a row of deep petals is the outward envelope of the petals, and that envelope *is* shorter than
+   the petals' own edge — the valleys between petals fill in. Computed exactly (offset curve of
+   tiling U-shaped petals), the envelope is shorter than `grow()`'s estimate by 7–60 % for deep
+   petals and longer by 13 % for half-circle scallops: grow() is a rough approximation, not a sign
+   error. Left unchanged; a better envelope needs swatch evidence of what such rounds need.
+
+### Second audit (2026-12-08): fixes inside v0.4.4
+
+A second outside audit (docs/audit/2026-12-08-independent-audit-2.md §7 problems 1–2, §7.1) found
+bugs in v0.4.4. Each was first shown by a test (`app/src/core/flatness/audit044b.test.ts`, which
+also pins the as-found v0.4.3 behaviour); all fixes are inside the v0.4.4 path, so v0.4.3 (the
+library default and every generator, preset and seed) reads exactly as before.
+
+- **Ring cliff** (confirmed, fixed): `need_lo` is continuous and never falls (item 1 above).
+- **Stitches over flat** (confirmed, fixed): the ruffle / after-blocking count was taken against
+  `need_max` (the ring pulled closed), not the `need_lo` e_min is judged against, so the count
+  overstated the +% printed beside it (60 sc in a ch-8 ring). It now uses `need_lo`.
+- **Fans at the seam** (confirmed, fixed): R4 takes a fan's middle stitches as its tops; a fan
+  split at the join had its "middle" taken in id order (the ends of the round), so the round above
+  worked into the wrong stitches as fan tops and a split shell round needed less than the same
+  round unsplit. v0.4.4 orders a fan's stitches in working order round the join (`groupSpans`).
+- **Corner edit at the seam** (confirmed, fixed): a seam-split corner counted the round's turning
+  chain as a corner chain, so the suggested corner differed from the same square unsplit; turning
+  chains are no longer counted on a split corner (the sc square's corner reads "4 sc" either way).
+- **Border corner targets** (`cornerTargets`, core/graph/targets.ts; confirmed in code, fixed):
+  still used the `[first, last]` span of a corner group; now reads a split group round the join.
+  Not reachable from notation today (the compiler rejects a seam-split border corner), so no
+  compiled graph changes (checked on 274 files).
+- **`spansHold` bounds** (refuted as a behaviour bug): the mixed inclusive / strict bounds give the
+  same set of held spaces as the intended reading (strict at the group's stitches, inclusive at the
+  seam); rewritten in that explicit form, with a test.
+- **Judged-as line** (confirmed, fixed): `shapeVerdict`'s fallback for a declared shape that is
+  not found ignored `stars`, so a declared hexagon star read as hexagon while the rule judges a
+  circle; `shapeWarning(g, opts)` now takes the same options (its callers in core/notation and
+  core/project still pass none: their owner decides). No declared corpus file changes.
+- **Points messages** (confirmed, fixed): a points round labelled `flat after blocking` or
+  `flat (packed)` printed the points message instead; under v0.4.4 the label's own message wins.
+
+### Where v0.4.4 is used (2026-12-08, owner decision)
+
+The app **shows** v0.4.4: the display callers pass `rule: 'v0.4.4'` — the flatness card and the
+pieces panel (`features/editor`), the 3D view (`features/sim` SimView and index), the chart
+(`features/chart`), the fix suggestions (`core/assist`) and the edging check (`core/edging/check.ts`);
+the flatness card's "judged as" line uses `shapeVerdict(g, { stars: true, seam: true })`, so an
+undeclared star reads "circle", as the rule judges it. The **library default stays v0.4.3**, and the
+designers keep designing to v0.3 and checking with the default (issue F1): no generator output, preset
+or seed changes (`mainidentity.test.ts`). Whether generated designs move to v0.4.4 waits for the seed
+policy. On screen, against v0.4.3: no round of the corpus, the fixtures or the 80 designer presets
+changes flat / cup / ruffle; 17 rounds change label (the ridged square's 8 packed side rounds, twice —
+corpus and fixture — to `flat (packed)`; Beeton's point-star-6 Rnd 3 to `flat (packed)`), and the
+lady star's "judged as" line changes from pentagon to circle.
+
+**No further calibration on vintage pieces** (owner decision, 2026-12-08): the rule's constants are
+not to be tuned again against printed patterns until swatch measurements exist
+(docs/guides/gauge_measurement_sheet.md task 4 and docs/flatness_recalibration.md "Evidence").
+
+### Monotone checks (v0.4.4)
+
+For each family of round, doubling its count should read as a ruffle and halving it as a cup
+(`audit044.test.ts`, "monotone checks"). Solid rounds, shells (fans), polygon sides and oval sides
+do both. The exemptions, and why:
+
+- **Chain ring** (R2): halving stays flat — a chain ring can be pulled closed to `chain_slack_min`
+  of its length and opened to `RING_OPEN_MAX`, so the flat range of a ring round spans more than a
+  factor of two (18 sc in a ch-6 ring and 9 sc both read flat). Doubling from the middle of that range ruffles
+  (v0.4.4); far too few stitches for the closed ring cup. Adding stitches never lowers e_min or
+  the class (sweep over ch-4/6/8/12 rings, sc/dc/tr, 2 to 20 stitches per chain; `audit044b.test.ts`).
+- **Points** (R5): never a cup (one-sided, above). Doubling the course stitches ruffles.
+- **Chain loops — mesh and long loops** (R3): doubling the number of loops reads
+  `flat (loose loops)`, not ruffle. A loop longer than the gap it spans stands out as an arc and
+  gives the course only that gap, so extra chain never forces a ruffle; the round ruffles only when
+  the stitches between the loops alone are too many. The message warns ("expect long, floppy
+  loops" beyond +50 %). This is a **finding**, not fixed: how much spare chain a lace round can
+  carry before it waves is not measured, and a threshold would be a guess.
 
 ## Known approximations
 

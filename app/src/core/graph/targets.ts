@@ -339,12 +339,35 @@ export function cornerTargets(nodes: readonly Node[], spaces: readonly Space[], 
       }
     }
     if (!group.length) continue;
+    // a group split at the round's start / join seam (begun at the start, finished at the end, only
+    // other stitches between) is one corner round the join, not the whole round (flatness v0.4.4,
+    // audit 2 §7; corners.ts `groupSpans`): its chains are those round the join, its middle there
+    const split = seamSplit(nodes, R, group);
     const lo = group[0], hi = group[group.length - 1];
-    const inside = spaces.filter((s) => s.round === r && s.kind === 'chsp' && s.chains.length > 0 && s.chains[0] > lo && s.chains[s.chains.length - 1] < hi);
-    const k = inside.length ? pos.get(`s${inside[Math.floor((inside.length - 1) / 2)].id}`) : pos.get(`n${group[Math.floor(group.length / 2)]}`);
+    const inside = spaces.filter((s) => s.round === r && s.kind === 'chsp' && s.chains.length > 0 && (split
+      ? (s.chains[0] > split.s2 && s.chains[s.chains.length - 1] <= R.last) || (s.chains[0] >= R.first && s.chains[s.chains.length - 1] < split.s1)
+      : s.chains[0] > lo && s.chains[s.chains.length - 1] < hi));
+    if (split) inside.sort((x, y) => (x.chains[0] < split.s2 ? x.chains[0] + R.last : x.chains[0]) - (y.chains[0] < split.s2 ? y.chains[0] + R.last : y.chains[0]));
+    const order = split ? [...group.filter((id) => id >= split.s2), ...group.filter((id) => id <= split.s1)] : group;
+    const k = inside.length ? pos.get(`s${inside[Math.floor((inside.length - 1) / 2)].id}`) : pos.get(`n${order[Math.floor(order.length / 2)]}`);
     if (k !== undefined) list[k] = innerKeys?.has(key) ? { ...list[k], corner: true, inner: true } : { ...list[k], corner: true };
   }
   return list;
+}
+
+/**
+ * A corner group of round R split at the start / join seam: two runs of R's counting stitches with
+ * only other nodes (chains, slip stitches, non-counting stitches) between them and none before the
+ * first or after the last. Returns the second part's first node (s2) and the first part's last (s1).
+ */
+function seamSplit(nodes: readonly Node[], R: RoundLike, group: number[]): { s1: number; s2: number } | null {
+  if (group.length < 2) return null;
+  const inG = new Set(group);
+  const other = (a: number, b: number) => { for (let id = a; id <= b; id++) { const n = nodes[id]; if (!inG.has(id) && nodeCounts(n) && n.type !== 'slst' && n.type !== 'ch') return true; } return false; };
+  if (other(R.first, group[0] - 1) || other(group[group.length - 1] + 1, R.last)) return null;
+  let cut = -1;
+  for (let i = 0; i + 1 < group.length; i++) if (other(group[i] + 1, group[i + 1] - 1)) { if (cut >= 0) return null; cut = i; }
+  return cut < 0 ? null : { s1: group[cut], s2: group[cut + 1] };
 }
 
 /**

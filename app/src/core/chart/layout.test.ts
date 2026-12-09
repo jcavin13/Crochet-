@@ -54,7 +54,11 @@ function checkLayout(L: ChartLayout, label: string) {
     const course = L.nodes.slice(R.first, R.last + 1).filter((n) => n.course);
     // a closed round fits in one turn (the join sits in the gap between the last and first stitch)
     const body = course.filter((n) => n.role !== 'join');
-    if (L.mode === 'radial' && body.length > 1) {
+    // (a foundation chain worked round both sides — a stadium's — is no closed round: a straight
+    // line through the middle, its course in chart units along it)
+    if (L.mode === 'radial' && R.kind === 'foundation' && L.shape?.kind === 'stadium') {
+      for (const nd of body) expect(Math.abs(nd.y), `${label} ${R.label}: node ${nd.id} on the line`).toBeLessThan(1e-9);
+    } else if (L.mode === 'radial' && body.length > 1) {
       expect(R.dir * (body[body.length - 1].s - body[0].s), `${label} ${R.label} span`).toBeLessThanOrEqual(2 * Math.PI + 1e-6);
     }
   }
@@ -123,10 +127,7 @@ describe('layoutChart', () => {
         const x = t.x * c + t.y * s, y = -t.x * s + t.y * c;
         let best = Infinity;
         for (const q of T) {
-          // spiral rounds rise over the turn: compare angles at the node's own radius
-          const d = R.spiral
-            ? Math.abs(Math.atan2(Math.sin(Math.atan2(-y, x) - Math.atan2(-q.y, q.x)), Math.cos(Math.atan2(-y, x) - Math.atan2(-q.y, q.x)))) * t.r
-            : Math.hypot(q.x - x, q.y - y);
+          const d = Math.hypot(q.x - x, q.y - y);
           best = Math.min(best, d);
         }
         worst = Math.max(worst, best);

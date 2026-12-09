@@ -42,7 +42,11 @@ export interface ScheduleSection {
  * `blo`: a deliberate fold (a piece of its own). `loop`: the loop a fold is worked in (default back),
  * and for other one-loop rounds `loopNote` says what they are for (listed on their section).
  */
-export interface ScheduleRound { n: number; count: number; change: number; blo?: boolean; loop?: 'blo' | 'flo'; loopNote?: string }
+export interface ScheduleRound {
+  n: number; count: number; change: number; blo?: boolean; loop?: 'blo' | 'flo'; loopNote?: string;
+  /** Height of the round as a multiple of h (a one-loop round given a nominal height); default 1. */
+  heightFactor?: number;
+}
 
 const PENALTY = 3;
 
@@ -83,12 +87,33 @@ const listChanges = (ch: number[]) => {
  * Sections of a schedule. `rate` is the flat-disc rate 2π·h/w. Round 1 is described as the start
  * (`startText`), the rest by their changes.
  */
+/** One-loop rounds that are not folds, rounds a..b of `rs`, grouped: "Rnds 3–5: front loops only (texture)". */
+function loopNotes(rs: ScheduleRound[], a: number, b: number): string[] {
+  const loops: string[] = [];
+  for (let i = a; i <= b;) {
+    const note = rs[i].loopNote;
+    if (!note) { i++; continue; }
+    let j = i;
+    while (j + 1 <= b && rs[j + 1].loopNote === note) j++;
+    loops.push(`${roundRange(rs[i].n, rs[j].n)}: ${note}`);
+    i = j + 1;
+  }
+  return loops;
+}
+
 export function classifyRounds(rounds: ScheduleRound[], rate: number, startText?: string, startRounds = 1): ScheduleSection[] {
   const out: ScheduleSection[] = [];
   if (rounds.length === 0) return out;
-  const k0 = Math.max(1, Math.min(startRounds, rounds.length));
+  let k0 = Math.max(1, Math.min(startRounds, rounds.length));
+  // a fold inside a held start is a section of its own (the start ends before it)
+  for (let i = 1; i < k0; i++) if (rounds[i].blo) { k0 = i; break; }
   const r1 = rounds[0], rk = rounds[k0 - 1];
-  out.push({ from: r1.n, to: rk.n, kind: 'start', title: startText ?? 'start', rule: `${r1.count} sts`, changes: rounds.slice(1, k0).map((r) => r.change), text: `${roundRange(r1.n, rk.n)}: ${startText ?? 'start'}` });
+  const startLoops = loopNotes(rounds, 0, k0 - 1);
+  out.push({
+    from: r1.n, to: rk.n, kind: 'start', title: startText ?? 'start', rule: `${r1.count} sts`, changes: rounds.slice(1, k0).map((r) => r.change),
+    text: `${roundRange(r1.n, rk.n)}: ${startText ?? 'start'}${startLoops.length ? `; ${startLoops.join('; ')}` : ''}`,
+    ...(startLoops.length ? { loops: startLoops } : {}),
+  });
   const rs = rounds.slice(k0);
   const m = rs.length;
   if (m === 0) return out;
@@ -146,7 +171,9 @@ export function classifyRounds(rounds: ScheduleRound[], rate: number, startText?
     } else if (len === 1) {
       kind = 'step'; title = mean > 0 ? 'widening' : 'narrowing'; rule = `${fmtD(ch[0])} in one round`;
     } else if (Math.abs(slope) * (len - 1) <= 1.6) {
-      const s = Math.min(1, Math.abs(mean) / rate);
+      // sin α = Δn / (2π·h_k/w): a taller round (a nominal one-loop height) has a larger flat rate
+      const hf = rs.slice(a, b + 1).reduce((x, r) => x + (r.heightFactor ?? 1), 0) / len;
+      const s = Math.min(1, Math.abs(mean) / (rate * hf));
       angleDeg = (Math.asin(s) * 180) / Math.PI;
       rule = rateText(ch);
       if (s >= 0.9) { kind = 'flat'; title = mean > 0 ? (n0 === 2 ? 'flat base' : 'flat, widening') : 'flat, narrowing'; }
@@ -161,15 +188,7 @@ export function classifyRounds(rounds: ScheduleRound[], rate: number, startText?
       kind = 'easing'; title = 'narrowing, then straighter'; rule = `decreases taper ${listChanges(ch)}`;
     }
     // one-loop rounds that do not fold (ridges, texture) ride along with their section
-    const loops: string[] = [];
-    for (let i = a; i <= b;) {
-      const note = rs[i].loopNote;
-      if (!note) { i++; continue; }
-      let j = i;
-      while (j + 1 <= b && rs[j + 1].loopNote === note) j++;
-      loops.push(`${roundRange(rs[i].n, rs[j].n)}: ${note}`);
-      i = j + 1;
-    }
+    const loops = loopNotes(rs, a, b);
     const text = `${roundRange(n0, n1)}: ${title} — ${rule}${loops.length ? `; ${loops.join('; ')}` : ''}`;
     out.push({ from: n0, to: n1, kind, title, rule, changes: ch, angleDeg, text, ...(loops.length ? { loops } : {}) });
   }
