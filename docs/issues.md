@@ -98,6 +98,9 @@ made) and `docs/roadmap.md` (planned phases).
 - **F4** — (not reproduced 2026-12-09: the motif designer declares its shape, so detection runs guided.)
 - **F5 — Polygon rounds: rule v0.4.2 adopted (app only).** Side stitches worked one into each chain may pack as on a circle; an undeclared star is judged as a circle. Ridged square (8 rounds) and lady star Rnd 5 now read flat; no other corpus or generated round changed. Both changes were fitted on batch 5, not tested on unseen data. New open item: `vintage-white-tidy-four-squares` Rnds 2–7 read ruffle under both versions (projects were never in the calibration tables); needs the source page.
 
+### Symmetry check
+- **S1 — Near-symmetry cut-off rests on a narrow margin (2026-12-09).** A round is reported as "n-fold except …" only when the items that differ from the good copies are at most a quarter of the round. The cut-off is a judgement, not a measurement. In the corpus and fixtures, the largest slip still reported is 4 items of 19 (21 %, `vintage-rundall-point-medallion-8` Rnd 5). The smallest dropped is 20 items of 60 (33 %, `vintage-riego-vine-leaf-3` Rnd 3, three deliberately unequal divisions). A new piece with a real slip of 26–33 % of a short round would lose its defect, and a design of unequal divisions differing by 22–25 % would get one. Both cases are covered by tests in `core/symmetry/symmetry.test.ts`. Revisit if a new corpus piece lands between them.
+
 ### Data, docs, infrastructure
 - **I1** — Stitch parameters are nominal; no real swatch measured; the swatch photo tool is validated on synthetic photos only.
 - **I2** — Literature review: citations checked through search metadata; DOIs not resolved live. Unconfirmed items listed at the end of the review.

@@ -564,3 +564,34 @@ describe('analyzeSymmetry on multi-piece patterns (projects)', () => {
     expect(r.assembly).toBeUndefined();
   });
 });
+
+describe('ovals and near-symmetry limits (2026-12-09)', () => {
+  const corpus = (name: string) => compilePattern(readFileSync(`${CORPUS}${name}.cro`, 'utf8')).pattern!.graph;
+  it('reads an oval\'s foundation chain as a line: the half turn runs it backwards, both mirrors keep it (D2)', () => {
+    const g = corpus('vintage-corticelli-1919-oval-cover');
+    const r = analyzeSymmetry(g);
+    expect(r.group).toBe('D2');
+    expect(r.defects).toEqual([]);
+    // the foundation itself: order 2 with mirrors, whatever its 93 chains would give as a ring
+    expect(r.rounds[0].label).toBe('Foundation');
+    expect([r.rounds[0].order, r.rounds[0].mirror]).toEqual([2, true]);
+    expect(r.rounds.every((x) => x.cumulative === 2 && x.cumulativeMirror)).toBe(true);
+    // the older reading, as a ring of chains that can only be turned (the oval generator's header)
+    const ring = analyzeSymmetry(g, { foundation: 'ring' });
+    expect(ring.group).toBe('D1');
+    expect(ring.rounds[0].order).toBe(93);
+  });
+  it('reports a near-symmetry only when at most a quarter of the round differs', () => {
+    // kept: Rundall's point medallion Rnd 5, 4 of its 19 items differ (21 %) from a 2-fold repeat
+    const kept = analyzeSymmetry(corpus('vintage-rundall-point-medallion-8'));
+    const r5 = kept.rounds.find((x) => x.label === 'Rnd 5')!;
+    expect(r5.elements).toBe(19);
+    expect(r5.nearOrder).toBe(2);
+    expect(kept.defects.some((d) => /^Rnd 5 is 2-fold except/.test(d.message))).toBe(true);
+    // dropped: Riego's vine leaf, three deliberately unequal divisions — Rnd 2 has 41 of 64 items
+    // differing from a 3-fold repeat, Rnd 3 20 of 60 (33 %): no near-symmetry is reported
+    const dropped = analyzeSymmetry(corpus('vintage-riego-vine-leaf-3'));
+    expect(dropped.rounds.map((x) => [x.elements, x.nearOrder])).toEqual([[6, undefined], [64, undefined], [60, undefined]]);
+    expect(dropped.defects).toEqual([]);
+  });
+});

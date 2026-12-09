@@ -165,6 +165,8 @@ export type MotifId =
   | 'exchange' | 'crownpoint'
   // Corticelli No. 449's open star (vintage/wedgewheel.ts): stacked spokes, widening wedges
   | 'stackspokes' | 'wedgefan'
+  // corpus batch 9 pieces (vintage/batch9.ts): the pinwheel
+  | 'pinwheel' | 'widefan' | 'meshstar'
   // the pineapple panel with its shell column (vintage/pineapple.ts; round catalogue #1, #2)
   | 'pineapple'
   // round catalogue #4, #5, #6, #9 (vintage/catalogue3.ts): lily fans, star lattice, insertion columns, gathered spikes

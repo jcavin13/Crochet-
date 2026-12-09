@@ -180,6 +180,12 @@ export function reconstruct(pattern: MinedPattern): Reconstruction | null {
       push({ motif: 'covered', params }, i, to);
       i = to + 1; continue;
     }
+    // a ring start of groups with chains between (`3 sc in ring, ch 2`): the granny centre makes it
+    if (i === 0 && /^G\[[ST]\*\]@ring ch$/.test(r.key) && (groups(u)[0] ? stitchesIn(groups(u)[0]) : 0) >= 2 && L >= 1 && r.repeats % n === 0) {
+      const params: RoundParams = { style: 'granny', st: H(firstBase(u)), per: stitchesIn(groups(u)[0]), ch: L, ...(piece.ringChains ? { ring: 'chain', ringCh: piece.ringChains } : { ring: 'mr' }) };
+      push({ motif: 'centre', params }, 0, 0);
+      i++; continue;
+    }
     if (i === 0) {
       // a ring start the rules above did not take: a spoked centre
       const h = H(firstBase(u));
@@ -326,6 +332,63 @@ export function reconstruct(pattern: MinedPattern): Reconstruction | null {
       notes.push(`${r.label}–${nx.label}: a leaf made in two rounds (${r.label} works back along a ${pch ?? ''}-chain, ${nx.label} finishes it up the chain's other side); the designer's chain points make the first half only, as single points.`);
       push(one.spec, i, i + 1, 'approx');
       i += 2; continue;
+    }
+    // ---- a pinwheel (HNM 1915, Pin-Wheel Centrepiece): a solid band opened into arms, then arms that
+    // grow by 2 (sc on the arm, 2 sc in the space), move round a stitch (the first passed over, 1 sc
+    // in the space) and move and grow by 1 (2 sc in the space), in that order
+    const ARMS = /^E\[S\*?\]@st ch G\[S\*\]@st$|^G\[S\*\]@st (E\[S\*?\]@st )?ch$/;
+    if (i > 0 && ARMS.test(r.key) && /^(SOLID|RING)\[/.test(rs[i - 1].key) && nx && /^E\[S\*\]@st G\[S\*?\]@sp ch$/.test(nx.key)) {
+      const phaseOf = (rr: MinedRound) => {
+        const e = runs(rr.unit)[0], g = groups(rr.unit)[0];
+        if (!e || !g || rr.repeats !== r.repeats || (chains(rr.unit)[0]?.n ?? 0) !== L) return null;
+        const inSp = stitchesIn(g);
+        if (e.skip === 0 && inSp === 2) return 0;
+        if (e.skip === 1 && inSp === 1) return 1;
+        if (e.skip === 1 && inSp === 2) return 2;
+        return null;
+      };
+      const ph: number[] = [];
+      while (i + 1 + ph.length < rs.length) {
+        const p = phaseOf(rs[i + 1 + ph.length]);
+        if (p === null || (ph.length && p < ph[ph.length - 1])) break;
+        ph.push(p);
+      }
+      const w = r.stitches / r.repeats - 1;
+      const params: RoundParams = {
+        st: H(firstBase(u)), ...(Number.isInteger(w) && w >= 1 ? { width: w } : {}), ch: L, rounds: ph.length + 1,
+        grow: ph.filter((x) => x === 0).length, shift: ph.filter((x) => x === 1).length,
+      };
+      push({ motif: 'pinwheel', params }, i, i + ph.length);
+      i += ph.length + 1; continue;
+    }
+    // ---- fans widening into the gaps (Mee 1846, Fifth Doily): a group in the middle chain of each
+    // loop, then a tall stitch on each of the fan and one in the first and last chain of each gap,
+    // perhaps closed by a plain round into every stitch and chain
+    const WIDEN = /^E\[T\*\]@st G\[T\]@ch ch G\[T\]@ch$/;
+    if (i > 0 && r.key === 'G[T*]@ch ch' && nx && WIDEN.test(nx.key) && nx.repeats === r.repeats) {
+      let k = 1;
+      while (i + k < rs.length && k < 5 && rs[i + k].repeats === r.repeats && WIDEN.test(rs[i + k].key)) k++;
+      const close = i + k < rs.length && k < 5 && rs[i + k].key === 'FILL[S]' ? 1 : 0;
+      const g = groups(u)[0];
+      const params: RoundParams = { st: H(firstBase(u)), fan: g ? stitchesIn(g) : 3, ch: L || 3, rounds: k + close, ...(close ? { close: 1 } : {}) };
+      push({ motif: 'widefan', params }, i, i + k + close - 1);
+      i += k + close; continue;
+    }
+    // ---- a solid star eaten by net (Orr 1915, Plate No. 10): sc wedges growing by 2 between ch gaps,
+    // then each round two end stitches of each wedge become posts of a growing net
+    const STAR_GROW = /^E\[S\]@st G\[S\*\]@st ch G\[S\*\]@st$|^E\[S\*\]@st G\[S\*\]@st ch G\[S\*\]@st$/;
+    const STAR_TRADE = /^E\[S\*\]@st ch (E\[S\]@st ch|\(E\[S\]@st ch\)\+)$/;
+    if (i > 0 && STAR_GROW.test(r.key) && nx && (STAR_GROW.test(nx.key) || STAR_TRADE.test(nx.key))) {
+      let g = 1;
+      while (i + g < rs.length && rs[i + g].repeats === r.repeats && STAR_GROW.test(rs[i + g].key)) g++;
+      let t = 0;
+      while (i + g + t < rs.length && rs[i + g + t].repeats === r.repeats && STAR_TRADE.test(rs[i + g + t].key)) t++;
+      // the last trade leaves single-sc points: the net is all the round has (the same key as a mesh)
+      if (t && i + g + t < rs.length && rs[i + g + t].key === 'E[S]@st ch' && rs[i + g + t].repeats % r.repeats === 0) t++;
+      if (t) {
+        push({ motif: 'meshstar', params: { ch: L || 2, grow: g, rounds: g + t } }, i, i + g + t - 1);
+        i += g + t; continue;
+      }
     }
     // ---- Corticelli No. 449's open star: a fan of dc on each spoke, then wedges widened by 2 dc at
     // both ends a round while the bars between shorten (the first time: 2 dc in each stitch), the
