@@ -182,6 +182,23 @@ the outline. Neither has been checked.
 
 ---
 
+## 13. Yarn itself (about 45 minutes) — inputs for a yarn-level model
+
+Asked for by the outside yarn-level study (`docs/audit/2026-12-09-yarn-level-report.md`). The first
+two need only a ruler; do those first.
+
+* **a. Yarn per stitch.** From the middle of a flat swatch, mark 20 stitches in one row with two
+  pins, unravel exactly those, and measure the freed yarn laid straight without stretching. Repeat
+  for ch, sc, dc and tr. Record mm per 20 stitches.
+* **b. Yarn thickness.** Wrap 20 turns side by side on a pencil, just touching. Measure the width
+  of the 20 turns; repeat with the yarn pulled firm.
+* **c. Yarn stretch.** Hang a 1 m strand with 0, 100, 300 and 500 g. Record the length each time.
+* **d. Yarn-on-yarn grip.** Wrap a dowel in the yarn. Pass one strand once round it with 100 g on
+  one end; add weight to the other end until it slips. Record that weight dry, wet with plain
+  water, and wet with wool wash.
+* **e. How much blocking holds.** Pin a wet sc swatch stretched 15 % wider than it rests. Let it
+  dry, unpin, wait a day, and measure the width.
+
 ## What each task fixes
 
 Tasks 8 to 12 were proposed by the second independent audit (2026-12-08, section 6.2). No
@@ -201,3 +218,4 @@ further flatness or blocking constant is tuned until some of these are in.
 | 10 | stiffness in the 3D view and blocked view; whether bending matters |
 | 11 | open-lace verdicts, where the count rule and the simulation disagree |
 | 12 | amigurumi outline and stuffed size |
+| 13 | yarn-length estimates (a); the inputs a yarn-level blocking model would need (b–e) |
