@@ -424,6 +424,36 @@
   },
   {
    "designer": "doily",
+   "id": "after:vintage-caulfeild-raised-rose-6",
+   "label": "After Raised Rose in Crochet Cotton",
+   "file": "doily/after-vintage-caulfeild-raised-rose-6.cro",
+   "generator": "doily",
+   "key": "doily:5d3f6e75ce664136",
+   "sha256": "c408abdd6b7e8bb5",
+   "chars": 1490
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-caulfeild-raised-rose-8",
+   "label": "After Raised Rose in Crochet Cotton",
+   "file": "doily/after-vintage-caulfeild-raised-rose-8.cro",
+   "generator": "doily",
+   "key": "doily:a3864489fca1e4b2",
+   "sha256": "47466fe83f6256b1",
+   "chars": 1923
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-caulfeild-wool-aster-12",
+   "label": "After Wool Aster in Crochet",
+   "file": "doily/after-vintage-caulfeild-wool-aster-12.cro",
+   "generator": "doily",
+   "key": "doily:445a889f90865fc4",
+   "sha256": "57116ca5dcf890c0",
+   "chars": 1731
+  },
+  {
+   "designer": "doily",
    "id": "after:vintage-clark-button-5",
    "label": "After Buttons, No. 4, rows 1-3",
    "file": "doily/after-vintage-clark-button-5.cro",
@@ -454,6 +484,36 @@
   },
   {
    "designer": "doily",
+   "id": "after:vintage-coats-1920-medallion-9",
+   "label": "After Medallion No. 20",
+   "file": "doily/after-vintage-coats-1920-medallion-9.cro",
+   "generator": "doily",
+   "key": "doily:4230162ca7fd66e9",
+   "sha256": "6655281fca6f36bc",
+   "chars": 1755
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-corticelli-1919-oval-cover",
+   "label": "After Oval Cover No. 448b, rows 1-8",
+   "file": "doily/after-vintage-corticelli-1919-oval-cover.cro",
+   "generator": "doily",
+   "key": "doily:c2a5bdb01db39d79",
+   "sha256": "77e45621b59e76d0",
+   "chars": 1855
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-corticelli-1919-wedge-wheel-8",
+   "label": "After Ornamental Doily with Open Star Center No. 449, rows 1-12",
+   "file": "doily/after-vintage-corticelli-1919-wedge-wheel-8.cro",
+   "generator": "doily",
+   "key": "doily:da102677232e3f2f",
+   "sha256": "c29dcfa7bca1a482",
+   "chars": 1892
+  },
+  {
+   "designer": "doily",
    "id": "after:vintage-dillmont-cluster-stitch",
    "label": "After Cluster stitch, fig. 426, as an insertion between plain rows",
    "file": "doily/after-vintage-dillmont-cluster-stitch.cro",
@@ -481,6 +541,26 @@
    "key": "doily:f73f3f135575b2bd",
    "sha256": "d74b64b599021424",
    "chars": 1223
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-hnm-1915-pinwheel-centrepiece-8",
+   "label": "After Pin-Wheel Centrepiece No. 151-36, rounds 1-43",
+   "file": "doily/after-vintage-hnm-1915-pinwheel-centrepiece-8.cro",
+   "generator": "doily",
+   "key": "doily:52ded54a88ba77af",
+   "sha256": "d5584d127ce908b5",
+   "chars": 6654
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-hnm-1916-rose-medallion-8",
+   "label": "After Rose medallion of the Rose Luncheon Set, rounds 1-3",
+   "file": "doily/after-vintage-hnm-1916-rose-medallion-8.cro",
+   "generator": "doily",
+   "key": "doily:9b2bf8eb5cf95f5f",
+   "sha256": "0b330925afdc8016",
+   "chars": 694
   },
   {
    "designer": "doily",
@@ -584,6 +664,86 @@
   },
   {
    "designer": "doily",
+   "id": "after:vintage-mee-doily-block-wheel-9",
+   "label": "After Sixth Doily",
+   "file": "doily/after-vintage-mee-doily-block-wheel-9.cro",
+   "generator": "doily",
+   "key": "doily:1cfdb486ce797b3b",
+   "sha256": "50ef72862f0d3c72",
+   "chars": 2163
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-mee-doily-column-wheel-10",
+   "label": "After Sixteenth Doily",
+   "file": "doily/after-vintage-mee-doily-column-wheel-10.cro",
+   "generator": "doily",
+   "key": "doily:097d861ad19fc68e",
+   "sha256": "fb61accbc8a518db",
+   "chars": 2346
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-mee-doily-fan-wheel-8",
+   "label": "After Fifth Doily",
+   "file": "doily/after-vintage-mee-doily-fan-wheel-8.cro",
+   "generator": "doily",
+   "key": "doily:b13f63cbf277fcce",
+   "sha256": "d53131d94777b710",
+   "chars": 1942
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-mee-doily-loop-wheel-10",
+   "label": "After Fourteenth Doily, Rounds 1-12",
+   "file": "doily/after-vintage-mee-doily-loop-wheel-10.cro",
+   "generator": "doily",
+   "key": "doily:3866cb8f7f9881ca",
+   "sha256": "345f005496d51341",
+   "chars": 2030
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-mee-doily-wedge-wheel-6",
+   "label": "After First Doily",
+   "file": "doily/after-vintage-mee-doily-wedge-wheel-6.cro",
+   "generator": "doily",
+   "key": "doily:75f2565d8af9da24",
+   "sha256": "5b8233ed9e402bce",
+   "chars": 2521
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-orr-1915-star-doily-10",
+   "label": "After Star Lunch Set, Small Piece (doily), rows 1-12",
+   "file": "doily/after-vintage-orr-1915-star-doily-10.cro",
+   "generator": "doily",
+   "key": "doily:b897e6e8da4c6bd4",
+   "sha256": "1ef33d5c8195680e",
+   "chars": 2196
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-priscilla-1912-layered-rose-6",
+   "label": "After Figure 26. Medallion, the rose (rows 1-12)",
+   "file": "doily/after-vintage-priscilla-1912-layered-rose-6.cro",
+   "generator": "doily",
+   "key": "doily:321e46908f2fc321",
+   "sha256": "b3155046a607f848",
+   "chars": 1832
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-priscilla-1914-fan-medallion-16",
+   "label": "After Figure 46. Medallion",
+   "file": "doily/after-vintage-priscilla-1914-fan-medallion-16.cro",
+   "generator": "doily",
+   "key": "doily:36fb3e0cf249b9f7",
+   "sha256": "33e6acc6037fcfcb",
+   "chars": 934
+  },
+  {
+   "designer": "doily",
    "id": "after:vintage-priscilla-gap-shell-rosette-6",
    "label": "After Figure 67. Doily, rounds 1-4",
    "file": "doily/after-vintage-priscilla-gap-shell-rosette-6.cro",
@@ -681,6 +841,16 @@
    "key": "doily:ab40c68b7098c800",
    "sha256": "61f87202af7f8b7f",
    "chars": 2083
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-riego-vine-leaf-3",
+   "label": "After Vine leaf",
+   "file": "doily/after-vintage-riego-vine-leaf-3.cro",
+   "generator": "doily",
+   "key": "doily:84f42c61d4d02db9",
+   "sha256": "0133a01ddc6d519e",
+   "chars": 545
   },
   {
    "designer": "doily",
