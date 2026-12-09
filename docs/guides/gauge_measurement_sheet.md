@@ -97,9 +97,95 @@ Chain 16. Row 1: 15 sc. Row 2: 15 roll stitches with 10 wraps each. Row 3: 15 sc
 Report: `10 roll stitches = __ mm wide`, `row 2 height = __ mm`, and the width of 10 sc in
 row 1 for comparison.
 
+## 8. Crowded ring (about 45 minutes) — how many stitches a ring will take
+
+The flatness rule lets a chain ring open to 2.6 times its length before it calls the round
+crowded. That number was fitted to old patterns and has never been tested on yarn. This is the
+most useful task on the sheet for doilies.
+
+Make eight small pieces. Each starts `ch 6, sl st to join`, then one round into the ring:
+
+- single crochet: `12`, `18`, `24`, `32` and `40 sc in ring`, joined;
+- treble: `ch 4 (counts as tr)` then `11`, `23` and `35 tr in ring`, joined (12, 24, 36 in all).
+
+Stop when a ring will not take any more and say how many went in. For each piece report:
+
+- at rest on the table: **flat**, **cups** or **ruffles**;
+- pinned out damp and dried, then unpinned: **stays flat** or **ruffles again**;
+- hole diameter and outside diameter in mm, at rest.
+
+Do the set in yarn, and in thread too if you make doilies.
+
+## 9. Wrong-on-purpose discs (about 1 hour) — how far off is still flat
+
+Task 4 finds the right increase. This finds how wrong an increase can be before the piece
+stops lying flat, and whether blocking rescues it. The rule currently tolerates 10 % at rest.
+
+Add to the task 4 discs, same 8 rounds (sc) or 5 rounds (dc):
+
+- single crochet starting with **4**, **8** and **9** stitches, adding that many every round;
+- double crochet starting with **9**, **15** and **18**.
+
+For every disc, including the task 4 ones, report:
+
+- at rest: cups / flat / ruffles;
+- if it ruffles: how many waves round the edge, and the height of the tallest in mm;
+- if it cups: the depth of the bowl in mm;
+- the outside diameter laid as flat as it will go;
+- pinned out damp and dried, then unpinned: stays flat, or goes back.
+
+## 10. Stretch and droop (about 30 minutes) — the only measured stiffness
+
+The 3D view and the blocked view use stiffness numbers that are guesses. Use the task 1
+swatches (sc and dc are enough); nothing new to crochet. Weigh each swatch and note its width
+and height first.
+
+**Droop.** Lay the swatch on a table with a book on it and let exactly 60 mm hang over the
+edge. Measure how far the free edge drops below the table top: `60 mm overhang drops __ mm`.
+If it hangs straight down, use 30 mm and say so. Do it twice: rows parallel to the table
+edge, then rows at right angles to it.
+
+**Stretch.** Mark two points 10 stitches apart along a row in the middle. Clip the swatch up
+by one side edge and hang a weight from the opposite edge (bags of rice or tins: about 100 g,
+300 g, 500 g; say what they weighed). Report the distance between the marks with no weight
+and under each weight. Repeat with marks 10 rows apart and the swatch hung by its top edge.
+
+## 11. Chain-loop rounds (about 45 minutes) — tight bars and overlong loops
+
+The count rule cannot judge rounds made of chain loops, and the simulation's answer for them
+is new and untested. Three small rounds settle which is right.
+
+All three start the same: `ch 4, join`. Rnd 1: `ch 3 (counts as dc), 11 dc in ring, join`
+(12). Rnd 2: `ch 3, dc in same st, 2 dc in each st, join` (24). Then:
+
+| piece | Rnd 3 | Rnd 4 |
+|---|---|---|
+| a, tight | `*sc, ch 2, sk 3; rep from * around` (6 loops) | `2 sc in each loop` |
+| b, middling | `*sc, ch 5, sk 3; rep from * around` (6 loops) | `6 sc in each loop` |
+| c, overlong | `*sc, ch 10, sk 2; rep from * around` (8 loops) | `15 sc in each loop` |
+
+For each, after Rnd 3 and again after Rnd 4, report: cups / flat / ruffles at rest, and
+whether pinning out damp makes it stay flat. For (c), say whether the loops overlap or fold
+over each other when pinned.
+
+## 12. Stuffed ball and cone (about 1 hour) — what stuffing does to the shape
+
+The amigurumi designer assumes each round is a rigid band and that stuffing does not change
+the outline. Neither has been checked.
+
+1. Make the plain ball from the amigurumi designer at its default size, following the
+   pattern as printed. Before closing, measure it empty and pressed flat (width and height),
+   then stuffed lightly, then stuffed firmly: height and widest width each time. A side-on
+   photo against a ruler is ideal.
+2. Cone: `6 sc in ring`, then add 4 stitches every round for 10 rounds (10, 14, … 46). Stuff
+   firmly. Report the base diameter, the height from tip to base, and the length up the side.
+
 ---
 
 ## What each task fixes
+
+Tasks 8 to 12 were proposed by the second independent audit (2026-12-08, section 6.2). No
+further flatness or blocking constant is tuned until some of these are in.
 
 | task | fixes |
 |---|---|
@@ -110,3 +196,8 @@ row 1 for comparison.
 | 5 | chain spaces and foundation chains |
 | 6 | doily, mandala, snowflake and edging sizes in thread; the blocked view |
 | 7 | roll fans in the edging designer (P13) |
+| 8 | the ring-opening limit in the flatness rule (centres of doilies and mandalas) |
+| 9 | the flat / firm pinning / will not block thresholds |
+| 10 | stiffness in the 3D view and blocked view; whether bending matters |
+| 11 | open-lace verdicts, where the count rule and the simulation disagree |
+| 12 | amigurumi outline and stuffed size |

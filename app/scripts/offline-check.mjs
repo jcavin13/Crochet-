@@ -16,7 +16,7 @@ const APP = fileURLToPath(new URL('..', import.meta.url));
 const ROUTES = [
   ['/', '.gal-hero'], ['/library', '.lib-list'], ['/editor/fixture%3Asimple_doily', '.ed-box'],
   ['/chart/fixture%3Asimple_doily', '.ch-svg'], ['/sim/fixture%3Asc_cone', '.sim-stage'], ['/designer', 'main h1'],
-  ['/counter', 'main'], ['/amigurumi', '.ami-editor'], ['/amigurumi?tab=gauge', '.ami-gauge'], ['/about', 'main h1'],
+  ['/counter', 'main'], ['/amigurumi', '.ami-editor'], ['/amigurumi?tab=gauge', '.ami-gauge'], ['/settings', 'main h1'],
   ['/no-such-page', 'main'],
 ];
 

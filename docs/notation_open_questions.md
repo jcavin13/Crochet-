@@ -1,5 +1,27 @@
 # Notation: open questions for the owner (from audit 2, 2026-12-08)
 
+## Owner's answers (2026-12-08)
+
+| # | Question | Answer |
+|---|---|---|
+| 1 | `2 sc in next 2 sts` | **C**: `E_SYNTAX`, with a message that names `2 sc in each of next 2 sts` / `sc in next 2 sts` |
+| 2 | `sc x3 in next st` | **B**: reject `stname x INT <place>` (`E_SYNTAX`) |
+| 3 | trailing group read as a count | **A**: keep the rule, with a better message |
+| 4 | `(6 dc)` in mid-round | **B**: a warning |
+| 5 | typed `next` passing over stitches | **B**: stitches passed over count as unworked (`W_UNWORKED`) |
+| 6 | completeness of typed counts | **B**: typed parts must add up to the stitch count |
+| 7 | `(N ch)` / `(N sl st)` | **A**: keep (information only) |
+| 8 | shells / v-sts with plain names | **B**: a plain stitch name leaves out members of groups named in the same count |
+| 9 | beginning cluster | **C**: a decrease begun by a chain that counts as a leg, all legs in one place, is a cluster |
+| 10 | `W_UNWORKED` family | **narrow all five**: warn on unworked foundation chains; a closing arc covers at most its own chain count; working a stitch of an earlier round suppresses `W_UNWORKED` only for the targets actually worked; a short row does not switch off `G_ANCHOR_ROUND` for later rows (and typed `next`, as 5) |
+| 11 | stitch with no place after a from-hook chain | **B**: take the next chain while the chain cursor is open |
+| 12 | `tchHeight` against `n − m` | **A**: `N − m`; fix the 3.4 wording |
+| 13 | `(RS)` / `(WS)` and palette keys | **A**: keep; `RS` / `WS` as colour keys are `W_UNKNOWN_HEADER` |
+| 14 | `of <piece>` elsewhere | wait for a pattern that needs it |
+
+None is implemented yet. The cost of each on the corpus, fixtures, presets and generator output is
+in docs/notation_open_questions_cost.md.
+
 Independent audit 2 (docs/audit/2026-12-08-independent-audit-2.md, Section 1) reported several
 behaviours as bugs. For the items below, the spec is silent or contradicts itself, or the code does
 exactly what the spec says and the question is whether the spec is right. Nothing was changed for

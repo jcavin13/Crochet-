@@ -161,6 +161,59 @@ const EXPECTED: Record<string, string> = {
   // batch 8: a 6-fold three-layer rose (Rnds 1-7) under a 4-fold round of loops and dots (Rnd 8), so
   // the whole piece keeps only the half turn the two share
   'vintage-riego-medieval-rose-6': 'C2',
+  // batch 9 (2026-12-08). Each value is derived from the piece: its rounds, its notes and the printed
+  // text. The analysis agrees with every one.
+  // An oval worked on both sides of a 95-chain foundation, with three points at each end: the
+  // foundation is a line, not a ring, so the half turn takes it end for end; the half turn and the two
+  // mirrors (along the foundation and across it) keep every round → D2
+  'vintage-corticelli-1919-oval-cover': 'D2',
+  // Caulfeild's raised roses: petals (dc, n tr, dc) in loops anchored on the middle of each petal
+  // round below; the last round centres its anchors on each petal (rose 6: on its 5th st, and between
+  // petals) → mirror symmetric
+  'vintage-caulfeild-raised-rose-6': 'D6',
+  'vintage-caulfeild-raised-rose-8': 'D8',
+  // 12 picot petals per tier, each worked into one chain or stacked on one stitch below → D12
+  'vintage-caulfeild-wool-aster-12': 'D12',
+  // 9 cluster petals, then the printed round start: Rnd 6 opens with a travelling slip stitch ("sl st
+  // in middle of next ch") that Rnd 7's first sc passes over (choice 1: no joins are added) → 2 defects;
+  // otherwise 9-fold
+  'vintage-coats-1920-medallion-9': 'C1',
+  // printed "Ch. 8" in row 3 makes the first bar ch 5 where the other seven are ch 6 (notes choice 1):
+  // a mirror through that bar survives, no rotation → D1, 1 defect; otherwise 8-fold mirror symmetric
+  'vintage-corticelli-1919-wedge-wheel-8': 'D1',
+  // a pinwheel: each wedge gains its 2 sts in the loop on its leading side only → chiral
+  'vintage-hnm-1915-pinwheel-centrepiece-8': 'C8',
+  // Rnd 2's counting ch 6 rises from the join stitch (a treble) where the other seven fans are in the
+  // spaces (notes choice 3; as rundall-point-medallion-8) → 1 defect; otherwise D8
+  'vintage-hnm-1916-rose-medallion-8': 'C1',
+  // 9 solid blocks between growing loops; every block and loop centred on the one below → D9
+  'vintage-mee-doily-block-wheel-9': 'D9',
+  // Rnd 6 "6 long stitches into successive loops, beginning on the" dc: each column covers a dc and
+  // the five chains on one side of it → chiral from Rnd 6
+  'vintage-mee-doily-column-wheel-10': 'C10',
+  // Rnd 2 "3 long stitches into the 2d of the 4 chain stitches" (of 4: off centre) → chiral
+  'vintage-mee-doily-fan-wheel-8': 'C8',
+  // Rnd 4 "dc, 4 chain, miss 2 loops" counted from the first stitch of each 6-st sector (2 tr, 4 ch)
+  // sets the 20 loops one stitch off any axis of the 10 tr below → chiral
+  'vintage-mee-doily-loop-wheel-10': 'C10',
+  // wedges widened by 2 tr at both ends, the gaps' trebles in the 1st and 4th chains → D6
+  'vintage-mee-doily-wedge-wheel-6': 'D6',
+  // Rnd 7 on (the book's "17th row"): each mesh post stands on the 1st sc of the next wedge, at one
+  // edge of the gap → chiral; 10 wedges throughout
+  'vintage-orr-1915-star-doily-10': 'C10',
+  // printed Rnd 2 (book row 1) opens with "ch 6" where the other five loops are ch 5: a mirror
+  // through that loop survives → D1, 1 defect; otherwise six mirror-symmetric tiers (D6)
+  'vintage-priscilla-1912-layered-rose-6': 'D1',
+  // 16 trebles, 4 sc in each space, then 3 tr over 3 of each 4 sc with 1 passed: a group of 3 is
+  // centred on a stitch where the spokes and spaces below are centred on gaps between stitches, half
+  // a stitch apart, so no mirror axis is common to both → C16 (each round alone is mirror symmetric)
+  'vintage-priscilla-1914-fan-medallion-16': 'C16',
+  // one leaf of three divisions (5 + 10, 7 + 7, 10 + 5 trebles about each tip): no rotation. Round 3's
+  // "miss 1, plain" runs the same way round both outer divisions, so their posts are not mirror
+  // images (1st division: on the 2nd and 4th st after the tip; 3rd: on the 1st and 3rd before it) → C1.
+  // No defects: the three divisions are deliberately unequal, and a "3-fold repeat" in which one copy
+  // differs by more than half a repeat (22 and 20 extra items) is not a near-symmetry.
+  'vintage-riego-vine-leaf-3': 'C1',
 };
 
 /** Pieces worked in rows: the analysis reports C1 and says it does not apply. */
@@ -177,6 +230,8 @@ const NAME_ORDER_EXCEPTIONS = [
   'vintage-kerzman-leaf-rosette-8', 'vintage-white-fringe-wheel-20', 'vintage-white-mat-leaves-8',
   'vintage-rundall-point-medallion-8', 'vintage-rundall-fan-medallion-4', 'vintage-clark-button-5',
   'vintage-priscilla-star-mesh-doily-5', 'vintage-riego-medieval-rose-6',
+  'vintage-coats-1920-medallion-9', 'vintage-corticelli-1919-wedge-wheel-8', 'vintage-hnm-1916-rose-medallion-8',
+  'vintage-priscilla-1912-layered-rose-6', 'vintage-riego-vine-leaf-3',
 ];
 /** Defects the analysis reports in corpus files (faithful copies of the original, see EXPECTED). */
 const EXPECTED_DEFECTS: Record<string, number> = {
@@ -184,6 +239,8 @@ const EXPECTED_DEFECTS: Record<string, number> = {
   'vintage-kerzman-leaf-rosette-8': 3, 'vintage-white-fringe-wheel-20': 2, 'vintage-white-mat-leaves-8': 2,
   'vintage-rundall-point-medallion-8': 3, 'vintage-rundall-fan-medallion-4': 1, 'vintage-clark-button-5': 1,
   'vintage-priscilla-star-mesh-doily-5': 2,
+  'vintage-coats-1920-medallion-9': 2, 'vintage-corticelli-1919-wedge-wheel-8': 1, 'vintage-hnm-1916-rose-medallion-8': 1,
+  'vintage-priscilla-1912-layered-rose-6': 1,
 };
 
 
@@ -505,5 +562,36 @@ describe('analyzeSymmetry on multi-piece patterns (projects)', () => {
     const r = analyze(fixture('simple_doily')).report;
     expect(r.pieces).toBeUndefined();
     expect(r.assembly).toBeUndefined();
+  });
+});
+
+describe('ovals and near-symmetry limits (2026-12-09)', () => {
+  const corpus = (name: string) => compilePattern(readFileSync(`${CORPUS}${name}.cro`, 'utf8')).pattern!.graph;
+  it('reads an oval\'s foundation chain as a line: the half turn runs it backwards, both mirrors keep it (D2)', () => {
+    const g = corpus('vintage-corticelli-1919-oval-cover');
+    const r = analyzeSymmetry(g);
+    expect(r.group).toBe('D2');
+    expect(r.defects).toEqual([]);
+    // the foundation itself: order 2 with mirrors, whatever its 93 chains would give as a ring
+    expect(r.rounds[0].label).toBe('Foundation');
+    expect([r.rounds[0].order, r.rounds[0].mirror]).toEqual([2, true]);
+    expect(r.rounds.every((x) => x.cumulative === 2 && x.cumulativeMirror)).toBe(true);
+    // the older reading, as a ring of chains that can only be turned (the oval generator's header)
+    const ring = analyzeSymmetry(g, { foundation: 'ring' });
+    expect(ring.group).toBe('D1');
+    expect(ring.rounds[0].order).toBe(93);
+  });
+  it('reports a near-symmetry only when at most a quarter of the round differs', () => {
+    // kept: Rundall's point medallion Rnd 5, 4 of its 19 items differ (21 %) from a 2-fold repeat
+    const kept = analyzeSymmetry(corpus('vintage-rundall-point-medallion-8'));
+    const r5 = kept.rounds.find((x) => x.label === 'Rnd 5')!;
+    expect(r5.elements).toBe(19);
+    expect(r5.nearOrder).toBe(2);
+    expect(kept.defects.some((d) => /^Rnd 5 is 2-fold except/.test(d.message))).toBe(true);
+    // dropped: Riego's vine leaf, three deliberately unequal divisions — Rnd 2 has 41 of 64 items
+    // differing from a 3-fold repeat, Rnd 3 20 of 60 (33 %): no near-symmetry is reported
+    const dropped = analyzeSymmetry(corpus('vintage-riego-vine-leaf-3'));
+    expect(dropped.rounds.map((x) => [x.elements, x.nearOrder])).toEqual([[6, undefined], [64, undefined], [60, undefined]]);
+    expect(dropped.defects).toEqual([]);
   });
 });

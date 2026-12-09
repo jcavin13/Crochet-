@@ -9,7 +9,7 @@ import { paramsFor, simConfig } from '../params';
 import { dcstep, Lbfgs, springEnergy, type SpringSet } from './lbfgs';
 import { buildNetwork, MIN_REST, WALE, type Network } from './network';
 import { referenceEmbedding, selectPins } from './embedding';
-import { barStrain, blockFlat, judgedCompression, NO_LAYOUT, chainBars, orderEnergy, orderTurnCap, ringEnergy, roundStrains, type OrderPairs, type RingPairs } from './blockflat';
+import { barEnergy, type BarPairs, barStrain, blockFlat, judgedCompression, NO_LAYOUT, chainBars, orderEnergy, orderTurnCap, ringEnergy, roundStrains, type OrderPairs, type RingPairs } from './blockflat';
 
 // a small deterministic generator (tests must not depend on Math.random)
 function rng(seed: number) {
@@ -205,6 +205,28 @@ describe('audit: finite-difference gradients of every energy term', () => {
     }
     expect(tested).toBeGreaterThan(20);
   });
+
+  it('barEnergy (bar contact) on random pairs: in contact (pressed) and apart (0)', () => {
+    const r = rng(13);
+    let pressed = 0, apart = 0;
+    for (let t = 0; t < 100; t++) {
+      const n = 5;
+      const X = Float64Array.from({ length: 3 * n }, () => 2 * r() - 1);
+      const bp: BarPairs = { a: Int32Array.of(0, 1, 3), b: Int32Array.of(1, 2, 4), need: Float64Array.of(0.5 + r(), 0.5 + r(), 0.5 + r()), k: Float64Array.of(0.5 + r(), 0.5 + r(), 0.5 + r()) };
+      const E = (x: Float64Array, g: Float64Array) => barEnergy(bp, x, g);
+      // away from the kink chord = need the energy is smooth
+      const d = (i: number, j: number) => Math.hypot(X[3 * j] - X[3 * i], X[3 * j + 1] - X[3 * i + 1]);
+      if ([0, 1, 2].some((k) => Math.abs(d(bp.a[k], bp.b[k]) - bp.need[k]) < 0.02)) continue;
+      if (E(X, new Float64Array(3 * n)) > 0) pressed++; else apart++;
+      expect(fdCheck(E, X)).toBeLessThan(1e-5);
+    }
+    expect(pressed).toBeGreaterThan(20);
+    expect(apart).toBeGreaterThan(5);
+    // one pair, need 1: apart → 0; at 0.6 → ½·k·0.4²
+    const one: BarPairs = { a: Int32Array.of(0), b: Int32Array.of(1), need: Float64Array.of(1), k: Float64Array.of(2) };
+    expect(barEnergy(one, Float64Array.of(0, 0, 0, 1.2, 0, 0), new Float64Array(6))).toBe(0);
+    expect(barEnergy(one, Float64Array.of(0, 0, 0, 0.6, 0, 0), new Float64Array(6))).toBeCloseTo(0.5 * 2 * 0.16, 12);
+  });
 });
 
 // monotone tests: a round worked with twice the stitches it needs (+100 %) never reads "blocks flat"
@@ -250,7 +272,7 @@ describe('audit 1.1 Problem 1: rounds of stitches separated by chains are judged
     expect(r3.judged).toBe(true);
   });
 
-  it('vintage-white-cosy-rosette-8 (+353 % nominal): its chain-separated rounds are measured, it no longer reads "blocks flat, 0 %"', () => {
+  it('vintage-white-cosy-rosette-8 (+353 % nominal): its chain-separated rounds are measured, and the disagreement with the count rule is flagged', () => {
     const p = compilePattern(readFileSync(new URL('../../../../data/corpus/vintage-white-cosy-rosette-8.cro', import.meta.url).pathname, 'utf8')).pattern!;
     const net = buildNetwork(p, paramsFor(p), simConfig);
     const emb = referenceEmbedding(net);
@@ -260,7 +282,22 @@ describe('audit 1.1 Problem 1: rounds of stitches separated by chains are judged
     // Rnd 2 and Rnd 3: no two counting stitches side by side, so no fabric course; their ch-1 bars are measured
     for (const r of [1, 2]) { expect(rs.get(r)!.course).toBeNull(); expect(rs.get(r)!.bars).not.toBeNull(); }
     const b = blockFlat(net);
-    expect(b.verdict, b.message).not.toBe('blocks flat');
+    // (2026-12-09) This test pinned "not blocks flat" earlier in this batch, on a measure whose
+    // single-chain spacer need was the bar's network rest length (inflated by layout) — a bug, fixed:
+    // need = the stitches' widths, and bar contact sets a slack bar's chord. The sim now finds room for
+    // its rounds in the plane; the count rule says Rnd 4 ruffles (+353 %; it classes Rnd 3 flat). The
+    // piece stays visible as disputed.
+    expect(b.verdict, b.message).toBe('blocks flat');
+    expect(b.disagrees.some((d) => d.round === 3 && d.countClass === 'ruffle'), b.message).toBe(true);
+    expect(b.message).toMatch(/Rnd 4 as \d+ % over flat \(ruffles\).*The two disagree/);
+  }, 120_000);
+  it('no disagreement flag where the sim and the count rule agree: a flat disc, a clearly ruffled disc', () => {
+    const flat = block(SOLID3 + 'Rnd 4: *2 sc, 2 sc in next st* x6, join. (24)\nRnd 5: *3 sc, 2 sc in next st* x6, join. (30)\n');
+    expect(flat.verdict, flat.message).toBe('blocks flat');
+    expect(flat.disagrees, flat.message).toEqual([]);
+    const ruffled = block(SOLID3 + 'Rnd 4: *3 sc in next st* x18, join. (54)\nRnd 5: *2 sc in next st* x54, join. (108)\n');
+    expect(ruffled.verdict, ruffled.message).toBe('will not block flat');
+    expect(ruffled.disagrees, ruffled.message).toEqual([]);
   }, 120_000);
 });
 
@@ -365,8 +402,9 @@ describe('audit 2 §6: the chain-bar measure', () => {
     expect(b.verdict).toBe('not judged');   // its only other round is worked into a ring
     expect(b.message).toMatch(/Rnd 2 \(chain loops longer than a half circle/);
   }, 120_000);
-  it('(c) a round with both fabric course and chain bars is judged by the more compressed of the two', () => {
-    expect(judgedCompression({ course: 0.01, bars: -0.3 })).toBe(-0.3);
+  it('(c) a round with both fabric course and chain bars is judged by the two together, length-weighted', () => {
+    expect(judgedCompression({ course: 0.01, bars: -0.3, whole: -0.1 })).toBe(-0.1);   // both: the whole course
+    expect(judgedCompression({ course: 0.01, bars: -0.3 })).toBe(-0.3);                // no whole given: the more compressed
     expect(judgedCompression({ course: -0.2, bars: -0.05 })).toBe(-0.2);
     expect(judgedCompression({ course: null, bars: -0.1 })).toBe(-0.1);
     expect(judgedCompression({ course: 0.02, bars: null })).toBe(0.02);
@@ -382,8 +420,13 @@ describe('audit 2 §6: the chain-bar measure', () => {
     const v = roundStrains(net, Y, inc, 2, bars).get(1)!;
     expect(v.bars).not.toBeNull();
     expect(v.course).not.toBeNull();
-    expect(judgedCompression(v)).toBe(Math.min(v.course!, v.bars!));
-    expect(judgedCompression(v)).toBeLessThan(-0.2);
+    expect(v.whole).not.toBeNull();
+    expect(judgedCompression(v)).toBe(v.whole);
+    // a length-weighted mean of the two: never above the course (the crushed bars pull the round down),
+    // never below the bars (one short bar does not outweigh the fabric around it)
+    expect(v.bars!).toBeLessThan(-0.5);
+    expect(v.whole!).toBeLessThan(v.course! - 0.05);
+    expect(v.whole!).toBeGreaterThan(v.bars!);
   });
   it('(d) "stays too full even when pinned out N %" counts N from the natural size', () => {
     // compression_tol 0: no size takes the last bit of fullness out, so no s* and the message is the "stays too full" one

@@ -60,9 +60,23 @@ symmetry panel and problems list, and the flatness assistant (which must not low
 * Stacked increases (`*sc, inc*`) are chiral — the inc's second stitch is on one side — so solid
   circles come out `C_n`, not `D_n`. That is what the graph says, and true of the fabric's twist.
 * Structure only: colour, stitch height variation through tension, and geometry are ignored.
-* Rows → `applicable: false`. Foundation-chain ovals are analysed as rings and come out low-order.
+* Rows → `applicable: false`.
+* **Ovals.** A foundation chain worked on both sides (an oval) is a line, not a ring. A line has
+  three symmetries besides doing nothing: the half turn, which takes chain j to chain K − j (K is
+  the index of the last chain), and the two mirrors, one along the line (each chain stays put) and
+  one across it (chain j goes to chain K − j). So the foundation counts as order 2, mirror
+  symmetric (D2). The rounds worked on it are then tested with the half turn running the line
+  backwards, and their legs into it are compared by distance along the line, not direction.
+  Corticelli's oval cover comes out D2 with no defects. `{ foundation: 'ring' }` gives the older
+  reading, as a ring of chains that can only be turned; the oval generator's symmetry header uses
+  it, so its patterns keep their text.
 * Defect search tries the orders suggested by neighbouring rounds only, and accepts at most
   max(1, n/6) stray stretches, so a heavily mangled round is reported as simply low-order.
+* A near-symmetry is reported only when the items that differ from the good copies are at most a
+  quarter of the round. Beyond that, the round is a different design, not a slip. Example: the
+  three deliberately unequal divisions of Riego's vine leaf, where one "repeat" carries 41 of 64
+  or 20 of 60 differing items. In the corpus and fixtures, the largest slip still reported is 4
+  items of 19 (21 %).
 
 ## Multi-piece patterns (assembly.ts)
 

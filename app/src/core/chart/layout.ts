@@ -335,8 +335,11 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       // ch-8 sp" — cover the loop: each at its own place along it, not fanned from its middle)
       const nCh = graph.spaces[sid]?.chains.length ?? 0;
       if (nCh >= 8 && cluster.length <= nCh - 2) { cluster = []; return; }
-      // (a round covering the loops below, each of 5 chains or more: seated along the loop)
-      if (radial && nCh >= 5 && coversLoops(graph.nodes[cluster[0]].round)) { cluster = []; return; }
+      // (a round covering the loops below, each of 5 chains or more: seated along the loop — but only
+      // a run of one stitch type, "9 dc"; a graduated petal, "(sc, hdc, 3 dc, hdc, sc)", stays a fan:
+      // owner decision (b), chart review 2026-12-08)
+      if (radial && nCh >= 5 && coversLoops(graph.nodes[cluster[0]].round)
+        && cluster.every((id) => graph.nodes[id].type === graph.nodes[cluster[0]].type)) { cluster = []; return; }
       const mj = cluster.reduce((a, id) => a + (posInSpace[sid].get(id) ?? 1), 0) / cluster.length;
       for (const id of cluster) fanJ.set(id * 0x10000 + sid, mj);
       cluster = [];

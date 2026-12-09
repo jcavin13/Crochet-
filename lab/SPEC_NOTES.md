@@ -441,6 +441,15 @@ arbitrary allowance of 0.5 or 1 rad (B: rosette-8 16 % or "will not" at 31 %), a
 side-by-side fans (rosette-8, trefoil, the medallion, antimacassar, point star, …) and the fixtures
 `vintage_rosette_8`, `vintage_petal_rosette_6`, `gap_flower`, `layered_flower`, `slip_loops`.
 
+**N22 addendum — the neighbour scan stays in the fan's round.** (2026-12-08, audit 2 §2.4 item 1.)
+The walk past non-counting nodes to the counting stitch just before a fan's first stitch or after
+its last stopped only at the ends of the node list, so at the first or last fan of a round it could
+step into the round below or above and call a fan of that round a side-by-side neighbour. It now
+stops at the fan's own round (`network.ts` / `network.py`: a stitch of another round ends the scan,
+no neighbour on that side). No fixture or reference network changed (blocking_refs and
+export_network checks unchanged); a test that builds a fan next to a round boundary passes on old
+and new code, so the case is fixed by reading, not shown by a failing test.
+
 **N23 — corner-to-corner tiles.** (2026-12-05, round 6.) `c2cTilesSim` / `c2c_tiles` read the tiles
 of a piece worked in rows of `ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next
 2 ch` (a tile on its own chains) and `sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same

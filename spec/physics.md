@@ -381,13 +381,55 @@ What a bar is read for (reworked 2026-12-08 after audit 2 §6, which found three
 zeroed the bar even with its end stitches on top of each other; a chain of any length needed only one
 stitch width; and a round with any fabric course ignored its bars). Every bar is read the same way,
 slack or taut: *crowd* = min(0, chord − need), its two stitches pushed into each other — their tops
-cannot overlap, need = (w_a + w_b)/2; a single chain is a spacer with no room to bow, need = the bar's
-rest length — and, when a link is longer than its rest (*taut*), *stretch* = path / rest − 1. What
+cannot overlap, need = (w_a + w_b)/2 for every bar (2026-12-09: the single-chain "spacer" need of
+the bar's rest length is gone — a layout pass can lengthen a link, fan2 Row 5's 15.87 against 6.01,
+and the measure read that as required spacing; the bar's own chains add nothing, chains sag) — and,
+when a link is longer than its rest (*taut*), *stretch* = path / rest − 1. What
 the verdict judges, and what it names instead:
 * **judged** — a *slack* bar's crowding: yarn to spare between two stitches pressed together is a
-  round too full. A round's judged compression is the more compressed of its fabric course and its
-  bars (Σ crowd / Σ need) — both, when it has both (`judgedCompression`); a loop round's by its bars
-  only; its judged stretch is its fabric course's.
+  round too full. A round with both a fabric course and bars is judged by the two together — its
+  whole course, springs and bars in series, length-weighted: (Σ(L − L0) + Σ crowd) / (Σ L0 + Σ need)
+  (`judgedCompression`, `whole`) — so sc pairs cannot hide crushed bars, and one crowded bar between
+  two long shells does not outweigh the shells (taking the more compressed of the two read three
+  made-flat vintage pieces as ruffling); a round with only one, by that one; a loop round's by its
+  bars only; its judged stretch is its fabric course's.
+
+**Bar contact (2026-12-09).** Without contact a slack bar is under no force, and its chord is
+wherever the solver left it: two exclusion rules built on that (a same-place "fan spread", then an
+anchor trace with a count-rule fallback) each failed an expected verdict and were withdrawn. The
+blocked solve now carries a one-sided contact energy on every chain bar (`barPairs`, `barEnergy`):
+½·k·(need − chord)² when chord < need, need = (w_a + w_b)/2, k = k_course·`order_stiffness`/need —
+the fan-contact constant of the order energy, not fitted; where a pair is both a fan order pair and
+a bar, bar contact replaces the order energy for it (one contact per pair). Its gradient is
+checked by finite differences (audit.test.ts).
+
+**Limits, plainly.** (1) Contact is along the course only, between the two stitches of one bar —
+not between stitches with no chain between them (their course spring holds them), not between
+neighbouring bars, rounds or fans, and not out of the plane. (2) With contact a bar's crowding can
+no longer exceed a small penetration (force over k), so a round too full no longer shows as crushed
+bars: its fullness must come out as fabric compression, a wave or a fold (the doubled open-lace
+round now "folds over itself"); where it does not, the sim calls the round flat. (3) That is what
+happens to the White cosy rosette (vintage-white-cosy-rosette-8, count rule +353 %): its Rnd 3
+spacer bars, 6.4 % crowded at the natural size with the corrected need and no contact (then already
+"blocks flat" under tol 0.10), read 0.001 % with contact, and it blocks flat at its natural size
+0.83 — the sim says its fullness is taken up in the plane; the count rule and audit 1's doubts
+disagree, and with no blocked swatch neither is evidence. (4) k is one constant for all yarns and
+stitch types; the stitch widths are nominal. (5) The real fix is wider contact: a repulsion between
+every pair of neighbouring stitches along the course (closer than their widths), across slack bars
+and between stitches with no chain between — and between neighbouring rounds — so that no chord in
+the plane is left undetermined. Until then a round whose fullness the sim absorbs in the plane is
+the sim's claim alone.
+
+**Disagreement flag (2026-12-09).** The blocked verdict is never silently at odds with the analytic
+stitch-count rule (flatness v0.4.4, `analyzeFlatness`). When the verdict is "blocks flat" or "firm
+pinning" and the count rule classes any judged round ruffle or cup (beyond its own tolerance), the
+result carries `disagrees: [{round, countClass, e}]` and the message adds "The stitch-count rule
+reads Rnd 4 as 353 % over flat (ruffles); the simulation finds room for it in the plane. The two
+disagree — a swatch would settle it."; likewise when the verdict is "will not block flat" and the
+count rule calls every judged round flat. It changes no verdict. The two models are not independent
+of each other's blind spots (audit 1): the flag marks exactly the pieces where one of them must be
+wrong, and the view says so beside the verdict ("— the stitch-count check disagrees"). The lab's
+count rule reads circles only (issues F2), so the lab flags rows and polygons less often than the app.
 * **named "not judged: taut chains"** — a round with a taut bar pulled more than t1 past its nominal
   length, or drawing its two stitches into each other by more than compression_tol of their need. A
   taut chain is held by the pins or by a later round worked into it; its stretch cannot be read as

@@ -159,6 +159,32 @@ No one-line rule separates gap_flower from wheel-10, so the owner has to choose:
 
 The code for (b) is a one-line extra condition: `cluster.every((id) => graph.nodes[id].type === graph.nodes[cluster[0]].type)`.
 
+### Decision: (b) is implemented (graduated petals stay fans)
+
+The owner chose (b). In `layout.ts` (`fanJ`), a fan in a covering round is seated along its loop only when all its stitches are the same type ("9 dc"). A graduated petal such as "(sc, hdc, 3 dc, hdc, sc)" is drawn as a fan from the loop's middle again, exactly as before (i-b).
+
+**Charts changed against the code without (i-b): 12 of 357.** All are vintage loop-covering pieces. No presets or generated pieces change.
+- corpus (8): Beeton cone-star-7, mesh-wheel-8, rosette-4, rosette-6, rosette-8, star-16, trefoil-3; Priscilla star-medallion-8
+- fixtures (4): blocking/vintage_cone_star_7, vintage_rosette_8, vintage_star_16; n10/first_slst_close
+
+**12 charts are back to their pre-(i-b) layouts, byte for byte:**
+- Beeton antimacassar-circle-8, layered-rose-6, petal-rosette-6 and point-star-6
+- Beeton wheel-10
+- Caulfeild raised-rose-6 and raised-rose-8
+- Priscilla 1912 layered-rose-6
+- Riego medieval-rose-6
+- the fixtures blocking/vintage_petal_rosette_6, earlier/gap_flower and earlier/layered_flower
+
+The decision expected 13 charts, not 12. The earlier count of 10 reverted charts missed two pieces:
+- **layered_flower:** rounds 4 and 6 are "(sc, hdc, 3 or 5 dc, hdc, sc)" petals, the same build as gap_flower.
+- **Priscilla 1912 layered-rose-6:** it was added to the corpus after the 23-chart count.
+
+So (b) reverts 12 charts, and the 24 charts that (a) changes today become 12.
+
+**Tests** (`review8.test.ts`):
+- **New test:** gap_flower round 3 has 56 stitches with 8 distinct leg starts, one per petal. It fails without the condition (56 distinct leg starts).
+- **Still passing:** the rosette-8 and rosette-6 seating tests and the shell-fan test.
+
 ## Root-fix trial: less room per sc (report only, no code kept)
 
 **Question:** the radius of a round is at least the room its items need, totalLin / (2π · 0.96). An sc is given a half-width of 0.32, but its drawn cross is only about 0.3 wide. The trial asks what happens if an sc's room is made narrower.

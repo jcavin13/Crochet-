@@ -175,3 +175,13 @@ export function mandalaPresetPick(p: MandalaPreset): Partial<MandalaState> {
     presetId: p.id, title: p.spec.title ?? '', paramsId: p.paramsId, targetCm: p.sizeCm, target: { shape: 'flat' }, mirror: p.spec.mirror, engine: p.spec.engine,
   };
 }
+
+/** The six variation seeds shown under a base seed. */
+export function variationSeeds(base: number): number[] {
+  return Array.from({ length: 6 }, (_, i) => base + i + 1);
+}
+
+/** True while `seed` is the base itself or one of its six variations, so the row need not change. */
+export function variationHolds(base: number, seed: number): boolean {
+  return seed === base || variationSeeds(base).includes(seed);
+}

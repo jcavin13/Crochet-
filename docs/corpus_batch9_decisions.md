@@ -68,7 +68,11 @@ Editorial choices are listed in each file's `notes:`. The ones that matter most:
 * **No. 449, row 3.** The opening "Ch. 8" gives a first bar of 5 chains against 6 in the others. It
   is kept as printed.
 * **Oval, row 1.** Each end chain takes 3 dc on each side, so each end has 6 dc. Row 2 requires this.
-* **Oval, row 2.** "1 d.c. in each first 3 st." is read as the 3 stitches after the starting chain.
+* **Oval, row 2.** "Ch. 5, 1 d.c. in each first 3 st." is read so that every end group is 3
+  stitches, as printed ("3 end st."), and both sides keep row 1's 91: the first 3 are the join stitch
+  and the 2 after it, and the 2 extra chains of "Ch. 5" are written as the hole that closes the
+  round. (Revised during integration: the first reading put the 3 after the starting chain, which
+  left a group of 4 at one end and sides of 90 and 91, so the two ends did not match.)
 * **Oval, rows 4, 6 and 8.** Each new hole is placed over the middle 2 dc of each 6-dc group; the
   book does not say where.
 * **Irish rose, row numbering.** The book's 1st row (18 sc, then 6 loops into them) is split into
