@@ -69,3 +69,72 @@ describe('C-rows-bow: a body in rows over chain spaces stays level and square', 
     }
   });
 });
+
+describe('C6: an increase in a row fans out from its stitch', () => {
+  const SWATCH = [
+    'title: inc swatch',
+    'notation: 2',
+    'Row 1: ch 11, sc in 2nd ch from hook, sc in each ch across. (10)',
+    'Row 2: ch 1, sc in next 4 sts, 3 sc in next st, sc in next 5 sts. (12)',
+    'Row 3: ch 1, sc in next 5 sts, 2 sc in next st, sc in next 6 sts. (13)',
+    'Row 4: ch 1, sc in each st across. (13)',
+  ].join('\n');
+  const round = (L: ChartLayout, label: string) => L.rounds.find((q) => q.label === label)!;
+  /** The stitches of a row worked into one stitch of the row below. */
+  const group = (L: ChartLayout, p: Pattern, label: string) => {
+    const R = round(L, label);
+    const by = new Map<number, number[]>();
+    for (let id = R.first; id <= R.last; id++) {
+      const a = p.graph.nodes[id].into;
+      if (p.graph.nodes[id].type !== 'sc' || a.length !== 1 || !('node' in a[0])) continue;
+      by.set(a[0].node, [...(by.get(a[0].node) ?? []), id]);
+    }
+    return [...by.values()].find((g) => g.length > 1)!.map((id) => L.nodes[id]);
+  };
+
+  it.each([['Row 2', 3], ['Row 3', 2]] as const)('%s: its %i stitches stand from one point, their tops about a stitch apart', (label, m) => {
+    const { L, p } = lay(SWATCH);
+    const g = group(L, p, label);
+    expect(g.length).toBe(m);
+    // (the legs meet at the stitch worked into)
+    for (const n of g) {
+      expect(n.legs.length).toBe(1);
+      expect(Math.hypot(n.legs[0].x - g[0].legs[0].x, n.legs[0].y - g[0].legs[0].y)).toBeLessThan(1e-6);
+    }
+    // (the tops at about the row's pitch: they were 0.255 apart for "3 sc in next st", one blob)
+    const xs = g.map((n) => n.x).sort((a, b) => a - b);
+    for (let i = 1; i < xs.length; i++) expect(xs[i] - xs[i - 1]).toBeGreaterThan(0.5);
+    // (the tops level with the row's other tops)
+    const R = round(L, label);
+    const other = L.nodes.slice(R.first, R.last + 1).find((n) => p.graph.nodes[n.id].type === 'sc' && !g.includes(n))!;
+    for (const n of g) expect(Math.abs(n.y - other.y)).toBeLessThan(0.05);
+  });
+
+  it('the row widens a little either side, and the row below stays where it was', () => {
+    const { L, p } = lay(SWATCH);
+    const xs = (label: string) => {
+      const R = round(L, label);
+      return L.nodes.slice(R.first, R.last + 1).filter((n) => p.graph.nodes[n.id].type === 'sc').map((n) => n.x);
+    };
+    const r1 = xs('Row 1'), r2 = xs('Row 2');
+    // (Row 1 a plain row on its chain, a stitch apart)
+    expect(Math.min(...r1)).toBeCloseTo(0.32, 2);
+    expect(Math.max(...r1)).toBeCloseTo(6.08, 2);
+    // (Row 2, two stitches more: wider, shared either side, by less than a stitch each side)
+    const grow = Math.max(...r2) - Math.min(...r2) - (Math.max(...r1) - Math.min(...r1));
+    expect(grow).toBeGreaterThan(0.4);
+    expect(Math.min(...r1) - Math.min(...r2)).toBeLessThan(0.45);
+    expect(Math.max(...r2) - Math.max(...r1)).toBeLessThan(0.45);
+  });
+
+  it('a shell over skipped stitches still fans over its stitch: the row keeps over the one below', () => {
+    const { L, p } = lay([
+      'title: shells', 'notation: 2',
+      'Row 1: ch 20, sc in 2nd ch from hook, sc in each ch across. (19)',
+      'Row 2: ch 1, sc in next st, *sk 2 sts, 7 dc in next st, sk 2 sts, sc in next st* x3. (25)',
+    ].join('\n'));
+    const xs = (label: string) => { const R = round(L, label); return L.nodes.slice(R.first, R.last + 1).filter((n) => p.graph.nodes[n.id].type !== 'ch').map((n) => n.x); };
+    expect(Math.min(...xs('Row 2'))).toBeGreaterThan(Math.min(...xs('Row 1')) - 0.35);
+    expect(Math.max(...xs('Row 2'))).toBeLessThan(Math.max(...xs('Row 1')) + 0.35);
+  });
+});

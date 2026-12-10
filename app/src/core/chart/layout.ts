@@ -73,7 +73,7 @@ import { applyEdging, planEdging } from './edging';
 import { applyClosing, planClosing } from './closing';
 import { applySideRows, sideRowsOf } from './sideRows';
 import { applyWrapRows, wrapRowsOf } from './wrapRows';
-import { applyMitre, mitreFrameOf } from './mitre';
+import { applyMitre, mitreFrameOf, mitreStacks } from './mitre';
 import { applyLobes, planLobes } from './lobes';
 import { layoutProject } from './assembly';
 import { spikeSymbol, symbolOf } from './symbols';
@@ -201,6 +201,8 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
   let rect: FrameSpec | undefined; // the body's rectangle (border) / the chain (stadium)
   // corner-to-corner tiles (c2c.ts): the body is drawn as a grid of tiles (placed before a border round it)
   const c2cPlan = !radial && shapes ? safe(() => { const t = c2cTiles(graph); return t ? planC2C(t) : null; }, null) : null;
+  /** a mitred frame worked lengthwise (mitre.ts): its corners' and ends' increases are opened out round the mitre afterwards */
+  const mitred = !radial && shapes && !!safe(() => mitreStacks(graph), null);
   let c2cPlaced: C2CPlaced | null = null;
   let polyPhase = NaN;
   const minGap = opts.minRoundGap ?? 0.8;
@@ -1606,15 +1608,45 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         while (b < n && solveItems[b].kind === 'ch') b++;
         if (a >= 0 && b < n && keys[a] && keys[a] === keys[b]) keys[i] = keys[a];
       }
+      // An increase — several stitches in one stitch with no stitches skipped either side, "sc in next
+      // 4 sts, 3 sc in next st, sc in next 5 sts" — is not crowded: the row grows by its stitches, so
+      // it is drawn wider, the group fanned from its stitch with its tops at the row's pitch, as
+      // printed charts draw it. Crowded over its stitch to keep the row over the one below, a "3 sc
+      // in next st" stood at 0.4 of a stitch's width, its crosses one blob (issue C6). A fan with
+      // room skipped beside it (a shell, "sk 2 sts, 7 dc in next st, sk 2 sts") still fans over it.
+      const isSt = (q: number) => (solveItems[q].kind === 'st' || solveItems[q].kind === 'tch') && Number.isFinite(solveItems[q].t);
+      const sumGap = (a: number, b: number) => { let s = 0; for (let q = a; q < b; q++) s += gap[q]; return s; };
+      const roomBeside = (i: number, j: number, tA: number, side: -1 | 1): number => {
+        let p = side < 0 ? i - 1 : j + 1;
+        while (p >= 0 && p < n && !isSt(p)) p += side;
+        if (p < 0 || p >= n) return 0;
+        // (how much further off its neighbour's place the group's stitch is than one step: stitches skipped)
+        return Math.abs(tA - solveItems[p].t) - (side < 0 ? sumGap(p, i) : sumGap(j, p));
+      };
       const inner: number[] = [];
+      let grown = 0;
       for (let i = 0; i + 1 < n;) {
         const kk = keys[i];
         let j = i;
         while (kk && j + 1 < n && keys[j + 1] === kk) j++;
-        if (j > i) for (let q = i; q < j; q++) inner.push(q);
+        if (j > i) {
+          // (stitches only: a group parted by chains — a V, a mitre's corner "(2 dc, ch 1, 2 dc) in
+          // next st", a fringe's loop — is a shape of its own, drawn as before)
+          // (nor a mitred frame's: its corner and end fans are opened out round the mitre, mitre.ts)
+          let inc = !mitred && kk.startsWith('n');
+          for (let q = i; q <= j && inc; q++) if (solveItems[q].kind === 'ch') inc = false;
+          if (inc) {
+            const ts: number[] = [];
+            for (let q = i; q <= j; q++) if (isSt(q)) ts.push(solveItems[q].t);
+            const tA = ts.length ? ts.reduce((a, b) => a + b, 0) / ts.length : NaN;
+            inc = Number.isFinite(tA) && roomBeside(i, j, tA, -1) < DIM.stHalf && roomBeside(i, j, tA, 1) < DIM.stHalf;
+          }
+          if (inc) grown += sumGap(i, j);
+          else for (let q = i; q < j; q++) inner.push(q);
+        }
         i = j + 1;
       }
-      let over = used - span - 0.5;
+      let over = used - span - 0.5 - grown;
       if (inner.length && over > 0) {
         const tot = inner.reduce((a, q) => a + gap[q], 0);
         const f = Math.max(0.4, 1 - over / tot);
@@ -1625,11 +1657,15 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       // a repeat — every stitch a little narrower, down to 0.6 of its width)
       // (between stitches only: a row of chain loops, "dc in next ch, ch 2, ch-5 picot, ch 2", keeps
       // its chains apart)
+      // (a row that grows by increases: a little narrower too, so the stitches either side of an
+      // increase lean only a little, but no narrower than 0.85 of their width — the rest of the growth
+      // widens the row)
+      if (grown > 0) over += grown;
       if (over > 0) {
         const stG = (i: number) => solveItems[i].kind !== 'ch' && solveItems[i + 1].kind !== 'ch';
         let pool = 0;
         for (let i = 0; i + 1 < n; i++) if (stG(i)) pool += gap[i];
-        const f = Math.max(0.6, 1 - over / Math.max(1e-9, pool));
+        const f = Math.max(grown > 0 ? 0.85 : 0.6, 1 - over / Math.max(1e-9, pool));
         for (let i = 0; i + 1 < n; i++) if (stG(i)) gap[i] *= f;
       }
     }
