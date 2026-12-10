@@ -10,6 +10,13 @@ export interface DriverOptions {
   schedule: (fn: () => void) => void;
   emit: (f: SimFrame) => void;
   error: (job: number, message: string) => void;
+  /**
+   * (A1, 2026-12-10) Send the next in-between frame only once the last one has been acknowledged
+   * (`ack`, after the page painted it). Without it a big piece's frames (49k stitches) queued up
+   * faster than the page could draw them and the page stopped answering. Finished states are always
+   * sent. Display only: the solve is the same.
+   */
+  backpressure?: boolean;
 }
 
 export function createDriver(o: DriverOptions) {
@@ -17,6 +24,7 @@ export function createDriver(o: DriverOptions) {
   let job = -1;
   let running = false;
   let lastSent = 0;
+  let inFlight = false;
 
   const metricOf = (s: SimHandle): MetricSummary | undefined => {
     const m = s.metric();
@@ -37,8 +45,9 @@ export function createDriver(o: DriverOptions) {
     const ms = performance.now() - t0;
     const t = performance.now();
     // throttle intermediate frames to ~30/s; always send the finished state
-    if (st.done || t - lastSent > 30) {
+    if (st.done || (t - lastSent > 30 && !(o.backpressure && inFlight))) {
       lastSent = t;
+      if (!st.done) inFlight = true;
       o.emit({
         job, positions: Float32Array.from(sim.positions), step: st, ms, accuracy: sim.accuracy,
         strain: st.done ? sim.strain() : undefined,
@@ -59,6 +68,7 @@ export function createDriver(o: DriverOptions) {
       if (msg.type === 'init') {
         sim?.dispose();
         job = msg.job;
+        inFlight = false;
         try {
           sim = createSim(msg.graph, msg.params, { config: msg.config, uptoRound: msg.uptoRound, blocked: msg.blocked, table: msg.table, pins: msg.pins, pinMode: msg.pinMode });
         } catch (e) {
@@ -70,6 +80,7 @@ export function createDriver(o: DriverOptions) {
         return;
       }
       if (msg.job !== job || !sim) return;
+      if (msg.type === 'ack') { inFlight = false; return; }
       if (msg.type === 'upto') { sim.setUptoRound(msg.round); kick(); }
       else if (msg.type === 'blocked') { sim.setBlocked(msg.blocked); kick(); }
       else if (msg.type === 'dispose') { sim.dispose(); sim = null; }
