@@ -16,6 +16,7 @@ import { useFrozenText } from '@/app/frozen/frozen';
 import motifTexts from '@/app/frozen/texts/motif';
 import { compilePattern } from '@/core/notation';
 import { TextureSheet } from './draw/TextureSheet';
+import { useSaveOpen } from '@/features/designer/DoilyDesigner';
 import '@/features/designer/designer.css';
 import './design/motif.css';
 
@@ -63,6 +64,9 @@ export default function MotifPage() {
   }, [hydrated, sp, setSp, setState]);
 
   const current = useMemo<MotifDesign>(() => ({ ...design, id: state.editingId ?? 'current' }), [design, state.editingId]);
+  // (D5) the same Save / "Open in…" header actions as the other designers, for the motif's pattern
+  // (the same text and source the Design tab saves; "Save to my motifs" stays in Preview & pattern)
+  const { actions } = useSaveOpen(design.text, { call, entry: shown.latest ? undefined : shown.entry });
 
   const saved = useMotifs();
   /** "Use in a layout →": the motif is saved first (a project refers to saved motifs by id), then the Layout tab puts it in the first slot kind it fits. */
@@ -120,6 +124,7 @@ export default function MotifPage() {
         kicker="Motifs"
         title="Motif designer"
         description="Design one motif — granny square, hexagon, triangle, octagon, circle — round by round, every round solved to lie flat; then lay copies out into a blanket, scarf or bunting."
+        actions={tab === 'design' ? actions : undefined}
       />
       <Tabs<Tab> className="mo-tabs" label="Motif designer" value={tab} onChange={setTab} tabs={[{ id: 'design', label: 'Design' }, { id: 'layout', label: 'Layout' }]} />
       {tab === 'design'
