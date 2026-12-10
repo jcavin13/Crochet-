@@ -57,8 +57,10 @@ def f_taut(net, config=None) -> float:
     return float(cfg["k_course"]) * float(net.params.stiffness("ch")) * B.blocking_config(cfg)["taut_strain"]
 
 
-def run_piece(name: str, path: str, kind: str) -> dict:
+def run_piece(name: str, path: str, kind: str, retry: bool = True) -> dict:
     rec: dict = {"name": name, "set": kind}
+    if hasattr(B, "SOLVE_RETRY"):
+        B.SOLVE_RETRY = retry
     log: list = []
     real = B.minimize
 
@@ -137,6 +139,7 @@ def main(argv=None) -> None:
     ap.add_argument("--tag", default="")
     ap.add_argument("--procs", type=int, default=2)
     ap.add_argument("--only", default="")
+    ap.add_argument("--no-retry", action="store_true", help="solve_pinned without its retry fallback")
     ap.add_argument("--table", default="", help="two tags, before,after: print the comparison table")
     a = ap.parse_args(argv)
     if a.table:
@@ -146,7 +149,7 @@ def main(argv=None) -> None:
     out = a.cache / f"{a.tag}.jsonl"
     done = load(out)
     only = {x for x in a.only.split(",") if x}
-    todo = [t for t in sources(a.cache) if t[0] not in done and (not only or t[0] in only)]
+    todo = [t + (not a.no_retry,) for t in sources(a.cache) if t[0] not in done and (not only or t[0] in only)]
     # the largest last, so that a stopped run has the most pieces
     todo.sort(key=lambda t: len(G.load(t[1])["graph"]["nodes"]))
     with Pool(a.procs) as pool, out.open("a") as fh:

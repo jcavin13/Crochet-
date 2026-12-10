@@ -142,6 +142,21 @@ describe('3D page wording (review R1/R2/R24)', async () => {
   });
 });
 
+describe('the blocked verdict says when its solve did not settle (2026-12-10)', async () => {
+  const { BlockVerdict, UNSETTLED_NOTE } = await import('./BlockVerdict');
+  const conv = (converged: boolean) => ({ converged, gradRel: converged ? 0.001 : 40, iters: 12, status: converged ? 'converged' as const : 'line search' as const, retried: !converged, solves: 8, solvesConverged: converged ? 8 : 7 });
+  it('a converged solve: the verdict alone', () => {
+    const html = renderToStaticMarkup(<BlockVerdict flat={{ verdict: 'blocks flat', disagrees: [], convergence: conv(true) }} />);
+    expect(html).toContain('data-verdict="blocks flat"');
+    expect(html).not.toContain(UNSETTLED_NOTE);
+  });
+  it('an unconverged solve: the plain note beside the verdict', () => {
+    const html = renderToStaticMarkup(<BlockVerdict flat={{ verdict: 'firm pinning', disagrees: [], convergence: conv(false) }} />);
+    expect(html).toContain('data-testid="sim-block-unsettled"');
+    expect(html).toContain('the solve did not settle; treat this verdict as uncertain');
+  });
+});
+
 describe('convergence is reported (review R12)', () => {
   it('the incremental sim says whether the shown state settled', async () => {
     const { createSim } = await import('@/core/sim');
