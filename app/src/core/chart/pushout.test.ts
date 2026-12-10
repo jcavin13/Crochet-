@@ -57,4 +57,14 @@ describe('a run too wide to fan from one point is seated along its loop (C-loop-
     // (fanned, their median stem was 4.8 sc heights)
     expect(median(st.map(stem))).toBeLessThan(2.5);
   });
+
+  it('a turning chain that counts as a dc is of the run it starts: all three loops are seated alike', () => {
+    const L = chartOf('data/presets/doily/after-vintage-beeton-doyley-trefoil-3.cro');
+    // round 2: "ch 3 (counts as dc), 11 dc in same sp, … 12 dc in next ch-7 sp …": the first loop's run
+    // held the counting chain, so it stayed a fan from one point while the other two were seated
+    const st = stitchesOf(L, 1).filter((n) => n.type === 'dc');
+    expect(st.length).toBe(35);
+    const pts = new Set(st.map((n) => `${n.legs[0].x.toFixed(3)},${n.legs[0].y.toFixed(3)}`));
+    expect(pts.size).toBeGreaterThanOrEqual(33);
+  });
 });

@@ -350,8 +350,10 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       // "20 dc in next ch-17 sp" (UK dc): side by side its stitches need more room than a half disc of
       // their height gives, m × width > π × height, so a fan from one point stood them on legs many
       // times their height; a graduated petal stays a fan, decision (b) above)
-      if (radial && nCh >= 5 && cluster.every((id) => graph.nodes[id].type === graph.nodes[cluster[0]].type)) {
-        const n0 = graph.nodes[cluster[0]];
+      // (a turning chain that counts as a stitch, "ch 3 (counts as dc)", is of that stitch's type)
+      const kind = (id: number) => { const n = graph.nodes[id]; return n.type === 'ch' && n.countsAs ? n.countsAs : n.type; };
+      if (radial && nCh >= 5 && cluster.every((id) => kind(id) === kind(cluster[0]))) {
+        const n0 = graph.nodes[cluster.find((id) => graph.nodes[id].type !== 'ch') ?? cluster[0]];
         if (coversLoops(n0.round) || cluster.length * 2 * DIM.stHalf * Math.max(1, wRel(n0)) > Math.PI * hOf(n0)) { cluster = []; return; }
       }
       const mj = cluster.reduce((a, id) => a + (posInSpace[sid].get(id) ?? 1), 0) / cluster.length;
