@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useCurrentPattern, patternHref, useStitchParams } from '@/app';
-import { usePersistentState, useSettings } from '@/store';
+import { usePersistentState, useSettings, type Terms } from '@/store';
 import {
   Button, ConfirmDialog, Dialog, EmptyState, Icon, Menu, SegmentedControl, buttonClass, toast,
 } from '@/ui';
@@ -254,7 +254,13 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
   const note = p?.notes[curRound];
   const lines = roundLines(pattern, curRound);
   const inStepDone = step && nodeIndex > step.first ? nodeIndex - step.first : 0;
-  const nextLabel = nextS && nextS.round !== step?.round ? `${rl(nextS.round)}: ` : '';
+  // a round step already starts with its label ("Rnd 2: …"): not "Rnd 2: Rnd 2: …"
+  const withLabel = (s: Step) => (s.round !== step?.round && !s.text.startsWith(`${graph.rounds[s.round]?.label}:`) ? `${rl(s.round)}: ${s.text}` : s.text);
+  const nextLabel = nextS && nextS.round !== step?.round && !nextS.text.startsWith(`${graph.rounds[nextS.round]?.label}:`) ? `${rl(nextS.round)}: ` : '';
+  // the terms rule (A3): the pattern is shown as written, in its own terms; the steps, counts and
+  // prompts are the app's words, in the reader's setting. When the two differ, both are labelled.
+  const textTerms: Terms = pattern.meta.terms === 'UK' ? 'UK' : 'US';
+  const mixedTerms = textTerms !== terms;
   const highlightGlobal = Math.min(nodeIndex, N - 1);
   const highlightNode = highlightGlobal;
   const repeat = step?.repeat;
@@ -295,7 +301,7 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
     { label: pieces ? 'Jump to piece or round…' : 'Jump to round…', icon: 'grid' as const, onSelect: () => setRoundsOpen(true) },
     { label: note ? `Edit note for ${graph.rounds[curRound]?.label}` : `Add a note to ${graph.rounds[curRound]?.label}`, icon: 'edit' as const, onSelect: () => setNoteOpen(true) },
     'separator' as const,
-    { label: `Terms: ${terms} (switch to ${terms === 'US' ? 'UK' : 'US'})`, icon: 'auto' as const, onSelect: () => useSettings.getState().set({ terms: terms === 'US' ? 'UK' : 'US' }) },
+    { label: `Stitch names in ${terms} terms (switch to ${terms === 'US' ? 'UK' : 'US'})`, icon: 'auto' as const, onSelect: () => useSettings.getState().set({ terms: terms === 'US' ? 'UK' : 'US' }) },
     { label: `Click sound: ${P.sound ? 'on' : 'off'}`, icon: 'sparkle' as const, onSelect: () => { const v = !P.sound; setPrefs((x) => ({ ...DEFAULT_PREFS, ...x, sound: v })); if (v) click(); } },
     { label: vibrateSupported() ? `Vibrate on tap: ${P.haptics ? 'on' : 'off'}` : 'Vibrate on tap (not available here)', icon: 'counter' as const, disabled: !vibrateSupported(), onSelect: () => setPrefs((x) => ({ ...DEFAULT_PREFS, ...x, haptics: !P.haptics })) },
     'separator' as const,
@@ -378,7 +384,8 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
 
         {notationText && lines && (
           <div className="ctr-phone-only ctr-src-wrap">
-            <NotationLine strip text={notationText} lines={[{ ...lines, key: curRound }]} hl={step?.src} rep={step?.repeatSrc} label="Round as written" />
+            {mixedTerms && <p className="ctr-terms" data-terms-note>As written, in {textTerms} terms · steps below in {terms} terms</p>}
+            <NotationLine strip text={notationText} lines={[{ ...lines, key: curRound }]} hl={step?.src} rep={step?.repeatSrc} label={`Round as written (${textTerms} terms)`} />
           </div>
         )}
         {note && (
@@ -425,7 +432,7 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
             </div>
           ) : colorStep ? (
             <>
-              <p className="ctr-prev" aria-hidden="true">{prevS ? (prevS.round !== step?.round ? `${rl(prevS.round)}: ${prevS.text}` : prevS.text) : ' '}</p>
+              <p className="ctr-prev" aria-hidden="true">{prevS ? withLabel(prevS) : ' '}</p>
               <div className="ctr-now ctr-colourstep">
                 <i className="ctr-colourstep__swatch" style={{ background: colorStep.hex ?? YARN_FALLBACK }} aria-hidden="true" />
                 <p className={`ctr-now__text ${sizeClass(`Change to ${colorStep.key}`)}`} aria-live="polite">Change to {colorStep.key}{colorStep.name !== colorStep.key ? ` (${colorStep.name})` : ''}</p>
@@ -436,7 +443,7 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
             </>
           ) : (
             <>
-              <p className="ctr-prev" aria-hidden="true">{prevS ? (prevS.round !== step?.round ? `${rl(prevS.round)}: ${prevS.text}` : prevS.text) : ' '}</p>
+              <p className="ctr-prev" aria-hidden="true">{prevS ? withLabel(prevS) : ' '}</p>
               {step?.join && granularity !== 'round' && (
                 <p className="ctr-join" role="status"><Icon name="hook" size={16} /><span>Join to <b>{step.join.join(' and ')}</b></span></p>
               )}
@@ -478,7 +485,7 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
         <div className="ctr-card ctr-chart">{chart(true)}</div>
         {notationText && (
           <div className="ctr-card">
-            <h2 className="ctr-card__title">Pattern <small>as written{pattern.meta.terms ? ` (${pattern.meta.terms} terms)` : ''}</small></h2>
+            <h2 className="ctr-card__title">Pattern <small data-terms-note>as written ({textTerms} terms){mixedTerms ? ` · steps in ${terms} terms` : ''}</small></h2>
             <NotationLine
               text={notationText}
               lines={graph.rounds.map((Rr, r) => (Rr.src ? { from: Rr.src.line, to: Rr.src.endLine ?? Rr.src.line, current: r === curRound, key: r } : null)).filter((x, i, a) => x && a.findIndex((y) => y && y.from === x.from) === i) as { from: number; to: number; current?: boolean; key: number }[]}

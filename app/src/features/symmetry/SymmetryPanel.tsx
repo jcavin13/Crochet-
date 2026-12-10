@@ -36,12 +36,26 @@ export function useSymmetry(pattern: Pattern | undefined): SymmetryReport | unde
   return useMemo(() => (pattern ? symmetryOf(pattern) : undefined), [pattern]);
 }
 
-/** "D12 · 12-fold, mirror" */
+/**
+ * "12-fold, mirrored" (issue A5: no "D12 ·" on screen; the group's name is kept for the tooltip,
+ * `groupTitle`, for a reader who knows it).
+ */
 export function groupText(r: SymmetryReport): string {
-  if (!r.applicable) return 'rows — n/a';
-  if (r.order <= 1) return r.mirror ? `${r.group} · mirror only` : `${r.group} · no repeat`;
-  return `${r.group} · ${r.order}-fold${r.mirror ? ', mirror' : ''}`;
+  if (!r.applicable) return 'worked in rows';
+  return orderWords(r.order, r.mirror);
 }
+/** "8-fold", "8-fold, mirrored", "mirror only", "no repeat". */
+export function orderWords(order: number, mirror: boolean): string {
+  if (order <= 1) return mirror ? 'mirror only' : 'no repeat';
+  return `${order}-fold${mirror ? ', mirrored' : ''}`;
+}
+/** A group name ("C8", "D4") in words; anything else as it is. */
+export function groupWords(group: string): string {
+  const m = /^([CD])(\d+)$/.exec(group.trim());
+  return m ? orderWords(Number(m[2]), m[1] === 'D') : group;
+}
+/** Tooltip: the name a symmetry text would use ("symmetry group D12"). */
+export const groupTitle = (group: string) => `Symmetry group ${group} (${group.startsWith('D') ? 'rotations and mirrors' : 'rotations only'})`;
 
 /** A tiny rosette: n petals; mirror-symmetric petals for D_n, swirled ones for C_n. */
 export function SymmetryGlyph({ order, mirror, size = 28, className }: { order: number; mirror: boolean; size?: number; className?: string }) {
@@ -81,8 +95,8 @@ export function SymmetryPanel(props: SymmetryPanelProps) {
     <div className="sy-head">
       <SymmetryGlyph order={r.order} mirror={r.mirror} size={compact ? 26 : 34} />
       <div className="sy-head__text">
-        <Badge tone={r.defects.length ? 'warning' : r.order > 1 ? 'accent' : 'outline'} className="sy-badge">{groupText(r)}</Badge>
-        {r.intended && <Badge tone={r.intended.status === 'lower order' ? 'warning' : 'outline'} className="sy-badge" title={r.intended.message}>{r.intended.status === 'as declared' ? `${r.intended.group} by design` : `designed ${r.intended.group}`}</Badge>}
+        <Badge tone={r.defects.length ? 'warning' : r.order > 1 ? 'accent' : 'outline'} className="sy-badge" title={r.applicable ? groupTitle(r.group) : undefined}>{groupText(r)}</Badge>
+        {r.intended && <Badge tone={r.intended.status === 'lower order' ? 'warning' : 'outline'} className="sy-badge" title={r.intended.message}>{r.intended.status === 'as declared' ? `${groupWords(r.intended.group)} by design` : `designed ${groupWords(r.intended.group)}`}</Badge>}
         <span className="sy-head__line">{r.summary[1] ?? r.summary[0]}</span>
       </div>
     </div>
@@ -135,7 +149,7 @@ export function SymmetryPanel(props: SymmetryPanelProps) {
                     </span>
                     <span className="sy-round__n">
                       {x.cumulative}-fold{x.cumulativeMirror && x.cumulative! > 1 ? <span className="sy-m" title="mirror"> ⟷</span> : null}
-                      {more && <span className="muted"> ({x.order}× own)</span>}
+                      {more && <span className="muted"> (this round alone repeats {x.order}×)</span>}
                     </span>
                     {drop && <span className="sy-mark" title={`${x.label} lowers the order from ${prev} to ${x.cumulative}`}>↓{x.cumulative}</span>}
                     {x.defects.length > 0 && <span className="sy-mark sy-mark--defect" title={x.defects[0].message}>≈{x.nearOrder}</span>}
@@ -163,7 +177,7 @@ function ProjectSymmetry({ r, compact, className, onSelectNodes, showLabel }: {
       <SymmetryGlyph order={r.order} mirror={r.mirror} size={compact ? 26 : 34} />
       <div className="sy-head__text">
         <Badge tone={r.defects.length ? 'warning' : r.order > 1 ? 'accent' : 'outline'} className="sy-badge">
-          Layout {A ? (colour ? `${A.group} · ${A.colorGroup} with colours` : A.group) : r.group}
+          Layout {A ? (colour ? `${groupWords(A.group)} · ${groupWords(A.colorGroup)} with colours` : groupWords(A.group)) : groupWords(r.group)}
         </Badge>
         <span className="sy-head__line">{(r.pieces ?? []).map((e) => e.text).join(' · ')}</span>
       </div>
@@ -191,7 +205,7 @@ function ProjectSymmetry({ r, compact, className, onSelectNodes, showLabel }: {
         <ul className="sy-notes" aria-label="Symmetry of the pieces and the layout">
           {(r.pieces ?? []).map((e) => (
             <li key={e.def}>
-              <strong>{e.def}</strong>: {e.group === 'rows' ? 'worked in rows' : `${e.group}${e.order > 1 ? ` (${e.order}-fold${e.mirror ? ', mirror' : ''})` : ''}`}
+              <strong>{e.def}</strong>: {e.group === 'rows' ? 'worked in rows' : orderWords(e.order, e.mirror)}
               {e.pieces.length > 1 ? ` — ${e.pieces.length} copies, joins do not change it` : ''}
               {e.variants?.length ? `; ${e.variants.length} cop${e.variants.length === 1 ? 'y differs' : 'ies differ'}` : ''}
             </li>

@@ -106,6 +106,9 @@ reptail     = INT , "more" , "times"        (* total = INT + 1 *)
             | extent ;
 
 stitch      = [ INT ] , stname , [ loopmod ] , [ target | leglist ]   (* 2 dc in next st; leglist: 3.6; INT > 1 with "next N" (N > 1) is W_COUNT_PLACE, 3.2 *)
+            | stname , [ loopmod ] , ( "in" | "into" ) , ORDINAL , "ch from hook" , [ skipnote ] ,
+              "and" , [ "in" | "into" ] , "each" , ( "ch" | "chs" | "chain" | "chains" ) , ( "across" | "to" , "end" )
+                                                                  (* 3.3: == stname in … from hook, stname in each ch across *)
             | stname , INT , [ target ]                           (* sc 5  ==  5 sc; sc 6 in ring == 6 sc in ring *)
             | stname , ( "x" | "×" ) , INT                        (* inc x6 == 6 inc; "sc x3 in next st" is W_SUFFIX_COUNT, 3.2 *)
             | [ INT ] , knot , [ "(" , NUMBER , "mm" , ")" ]          (* 3.15: no target *)
@@ -287,6 +290,17 @@ the start of a joined round `next st` / `next dc` may be the join stitch itself 
   one), counting back from the hook. After it, `next ch` / `each ch across` continue along that
   chain away from the hook. Chains skipped at the hook end of a foundation chain are a turning
   chain (4a).
+* **`… from hook and each ch across`.** The commonest printed first row,
+  `Row 1: ch 11, sc in 2nd ch from hook and each ch across.`, is the same as
+  `Row 1: ch 11, sc in 2nd ch from hook, sc in each ch across.`: two items, the same stitch (and loop
+  modifier) first in the chain counted from the hook, then in each chain left. Also
+  `… and in each ch across`, `… and into each ch across`, `… and each ch to end`, and after a
+  skipped-chain note (`dc in 4th ch from hook (skipped ch count as dc) and in each ch across`). It
+  takes no count (`2 sc in 2nd ch from hook and each ch across` is `E_SYNTAX`: 2 in the first chain
+  only, or 2 in every chain?) and no other place after `and` (`… and next ch`, `… and each st
+  across`, `… and each of next 3 ch` are `E_SYNTAX`, the message naming the form to write). Before
+  this form was added every such text was `E_SYNTAX`, so no text that compiled before changes
+  (decision 65; app pass 2026-12-10, E3).
 * Running out of targets is error `E_NO_TARGET` ("Rnd 4 needs a stitch to work into but Rnd 3 has
   none left"; "has none" / "made none" when the previous round never had that kind of target).
 * `*…* around` / `across` / `to end` repeats the body until the stitch and space targets the body

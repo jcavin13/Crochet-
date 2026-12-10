@@ -378,7 +378,7 @@ function outcomeText(r: RoundFlatness): string {
   if (r.class === 'flat' && r.afterBlocking) return `lies flat after blocking (${pct(r.e)})`;
   if (r.class === 'flat' && verdictLabel(r) === 'flat (packed)') return `lies flat, stitches pushed together on the chain (${pct(r.e)} at full width)`;
   if (r.class === 'flat' && !r.slackOnly) return `lies flat (${pct(r.e)})`;
-  if (r.class === 'flat') return `flat with loose loops (${pct(r.e)} at nominal loop length)`;
+  if (r.class === 'flat') return `flat with loose loops (${pct(r.e)} with the loops at their usual length)`;
   return r.class === 'cup' ? `still cups, less (${pct(r.eMax)})` : `still ruffles, less (${pct(r.eMin)})`;
 }
 

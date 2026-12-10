@@ -6,7 +6,7 @@
 // results (flatness, symmetry, yarn per colour, pattern, half / quarter motifs, 3D); save / open.
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Badge, Button, Card, Dialog, Icon, IconButton, Input, SegmentedControl, ShapeBadge, SplitPane, Toggle, toast } from '@/ui';
-import { useLibrary } from '@/store';
+import { useLibrary, useCopy } from '@/store';
 import { paramsFile, type ParamSet } from '@/core/params';
 import {
   COLOR_PLANS, LAYERS, LAYER_ORDER, MOTIF_PALETTES, MOTIF_PRESETS, MOTIF_SHAPES, SIDES_OF, compatibleRepeats, designMotif, explainLayer, fillerFor,
@@ -25,6 +25,8 @@ import { RedoIcon, UndoIcon, LockIcon } from '@/features/designer/icons';
 import { useMotifs } from '../useMotifs';
 import { TryJoin } from './TryJoin';
 import { CornerThumb, MotifArt, Peek, ShapeGlyph } from './MotifArt';
+import { TermsNote } from '@/app/TermsNote';
+import { plainFlatness } from '@/core/flatness';
 import {
   bakeTarget, changeShape, cleanSpec, duplicateLayer, insertLayer, lockLayer, moveLayer, removeLayer, setLayerColor, setLayerParam, unlockLayer, type MotifUiState,
 } from './state';
@@ -52,6 +54,7 @@ export interface DesignTabProps {
 }
 
 export function DesignTab({ state, setState, design, call, frozen, stale, params, onUseInLayout, onBackToLayout }: DesignTabProps) {
+  const copy = useCopy();
   const [pane, setPane] = useState('design');
   const [selected, setSelected] = useState<number | null>(null);
   const [hist, setHist] = useState<History<MotifSpec>>(() => historyOf(state.spec));
@@ -131,7 +134,7 @@ export function DesignTab({ state, setState, design, call, frozen, stale, params
         </button>
         <span className="mo-mini__text">
           <strong className="mo-mini__title">{design.title}</strong>
-          <span className="mo-mini__meta"><ShapeBadge shape={flatShape}>{allFlat ? 'flat' : 'not flat'}</ShapeBadge><span>{cm(across)}</span><span className="muted">{design.edge.sides ? `${design.edge.stitchesPerSide} ${design.edge.stitch}/side` : `${design.edge.stitchesPerSide} sts`}</span>{stale && <span className="muted">…</span>}</span>
+          <span className="mo-mini__meta"><ShapeBadge shape={flatShape}>{allFlat ? 'flat' : 'not flat'}</ShapeBadge><span>{cm(across)}</span><span className="muted">{design.edge.sides ? `${design.edge.stitchesPerSide} ${copy(design.edge.stitch)}/side` : `${design.edge.stitchesPerSide} sts`}</span>{stale && <span className="muted">…</span>}</span>
         </span>
         <Button size="sm" variant="primary" onClick={toPreview}>Preview</Button>
       </div>
@@ -170,7 +173,7 @@ export function DesignTab({ state, setState, design, call, frozen, stale, params
         <AddRounds spec={spec} params={params} onAdd={(s) => { setLayers(insertLayer(spec.layers, s.at, s.add)); setSelected(s.at + s.add.length - 1); }} />
       </Card>
 
-      <Fold id="size" title="Size" sub={`${cm(across)} across${n ? ` · ${design.edge.stitchesPerSide} ${design.edge.stitch} per side` : ''}`}>
+      <Fold id="size" title="Size" sub={`${cm(across)} across${n ? ` · ${design.edge.stitchesPerSide} ${copy(design.edge.stitch)} per side` : ''}`}>
         <SizeYarn state={state} design={design} saved={saved.motifs} params={params} onApply={(next, note) => commit(next, { targetNote: note || undefined })} />
       </Fold>
 
@@ -240,15 +243,15 @@ export function DesignTab({ state, setState, design, call, frozen, stale, params
       <TryJoin design={design} params={params} />
 
       <Card className="dz-card">
-        <div className="dz-card__head"><span className="dz-label">Flatness</span><span className="small muted">{flatCount} of {design.rounds?.length ?? 0} rounds lie flat · circle rule for the centre, {n ? `${SHAPE_LABEL[spec.shape].toLowerCase()} rule from the corners on` : 'all rounds'}</span></div>
+        <div className="dz-card__head"><span className="dz-label">Flatness</span><span className="small muted">{flatCount} of {design.rounds?.length ?? 0} rounds lie flat · {n ? `the centre judged as a circle, then as a ${SHAPE_LABEL[spec.shape].toLowerCase()} from the corners on` : 'every round judged as a circle'}</span></div>
         {design.warnings.length > 0 && <ul className="dz-warn">{design.warnings.map((w, i) => <li key={i}><Icon name="alert" size={16} /> <span>{w}</span></li>)}</ul>}
         <table className="dz-table">
-          <thead><tr><th scope="col">Rnd</th><th scope="col">Round</th><th scope="col">Shape</th><th scope="col" className="dz-num-col">Excess</th><th scope="col" className="dz-num-col">Across</th></tr></thead>
+          <thead><tr><th scope="col">Rnd</th><th scope="col">Round</th><th scope="col">Shape</th><th scope="col" className="dz-num-col" title="How far the round's length is from what lies flat: + too long (ruffles), − too short (cups)">Off flat</th><th scope="col" className="dz-num-col">Across</th></tr></thead>
           <tbody>
             {design.rounds?.map((r) => (
               <tr key={r.index} className="dz-row-pick" onClick={() => { if (r.source >= 0 && !r.auto) { setSelected(r.source); setPane('design'); } }}>
                 <td>{r.index + 1}</td>
-                <td><span className="dz-motif">{LAYERS[r.kind as keyof typeof LAYERS]?.label ?? r.kind}{r.auto ? <Badge tone="outline">added</Badge> : null}</span><span className="dz-motif__sum">{r.shape === 'polygon' ? 'polygon rule' : 'circle rule'} · {r.stitches} sts</span></td>
+                <td><span className="dz-motif">{LAYERS[r.kind as keyof typeof LAYERS]?.label ?? r.kind}{r.auto ? <Badge tone="outline">added</Badge> : null}</span><span className="dz-motif__sum">{r.shape === 'polygon' ? 'judged at the corners' : 'judged as a circle'} · {r.stitches} sts</span></td>
                 <td>{r.class === 'n/a' ? '—' : r.loose ? <ShapeBadge shape="flat" qualifier="loose-loops" /> : <ShapeBadge shape={r.class} />}</td>
                 <td className="dz-num-col">{pct(r.e)}</td>
                 <td className="dz-num-col">{cm(r.acrossMm)}</td>
@@ -276,6 +279,7 @@ export function DesignTab({ state, setState, design, call, frozen, stale, params
           <Button size="sm" icon="copy" onClick={() => copyText(design.text)}>Copy</Button>
           <Button size="sm" icon="download" onClick={() => printText(design.title, design.text)}>Print</Button>
         </div>
+        <TermsNote text={design.text} />
         <pre className="dz-code" tabIndex={0} aria-label="Generated notation">{design.text}</pre>
       </Card>
 
@@ -334,6 +338,7 @@ function Fold({ id, title, sub, children }: { id: string; title: string; sub?: R
 
 const presetCache = new Map<string, MotifDesign>();
 function PresetGallery({ open, current, params, onPick }: { open: boolean; current?: string; params: ParamSet; onPick: (id: string) => void }) {
+  const copy = useCopy();
   const [, force] = useState(0);
   // thumbnails are made one at a time once the sheet is open
   useEffect(() => {
@@ -355,7 +360,7 @@ function PresetGallery({ open, current, params, onPick }: { open: boolean; curre
       {MOTIF_PRESETS.map((p) => {
         const d = presetCache.get(`${p.id}|${params.id}`);
         return (
-          <button key={p.id} type="button" className="mo-preset" aria-pressed={current === p.id} onClick={() => onPick(p.id)} title={p.blurb}>
+          <button key={p.id} type="button" className="mo-preset" aria-pressed={current === p.id} onClick={() => onPick(p.id)} title={copy(p.blurb)}>
             <span className="mo-preset__art">{d ? <MotifArt design={d} size={64} /> : <ShapeGlyph shape={p.spec.shape} size={40} />}</span>
             <span className="mo-preset__name">{p.label}</span>
           </button>
@@ -370,6 +375,7 @@ function PresetGallery({ open, current, params, onPick }: { open: boolean; curre
 function LayerList({ design, spec, params, palette, selected, onSelect, onLayers }: {
   design: DesignResult; spec: MotifSpec; params: ParamSet; palette: MotifColor[]; selected: number | null; onSelect: (i: number | null) => void; onLayers: (l: MotifLayer[]) => void;
 }) {
+  const copy = useCopy();
   const plan = design.extras.plan;
   const rounds = design.rounds ?? [];
   return (
@@ -403,7 +409,7 @@ function LayerList({ design, spec, params, palette, selected, onSelect, onLayers
                     {main && (main.loose ? <ShapeBadge shape="flat" qualifier="loose-loops" /> : <ShapeBadge shape={main.class === 'n/a' ? 'flat' : main.class} />)}
                     {ly.locked && <Badge tone="outline"><LockIcon size={12} /> locked</Badge>}
                   </span>
-                  <span className="dz-round__sum">{pr ? roundWords(pr, plan) : 'could not be placed'}</span>
+                  <span className="dz-round__sum">{pr ? copy(roundWords(pr, plan)) : 'could not be placed'}</span>
                 </span>
                 {main && <span className="dz-round__side"><span className="dz-round__dia" title="Across after this round">{cm(main.acrossMm)}</span></span>}
               </button>
@@ -435,6 +441,7 @@ function ColorDot({ color, palette, onPick }: { color?: MotifColor; palette: Mot
 function LayerDetail({ i, spec, params, design, roundIndex, onLayers, onSelect }: {
   i: number; spec: MotifSpec; params: ParamSet; design: DesignResult; roundIndex: number; onLayers: (l: MotifLayer[]) => void; onSelect: (i: number | null) => void;
 }) {
+  const copy = useCopy();
   const plan = design.extras.plan;
   const ly = spec.layers[i];
   const info = LAYERS[ly.kind];
@@ -446,7 +453,7 @@ function LayerDetail({ i, spec, params, design, roundIndex, onLayers, onSelect }
   const set = (key: string, v: number | string | undefined) => onLayers(setLayerParam(spec.layers, i, key, v));
   return (
     <div className="dz-params">
-      <p className="dz-blurb">{info.blurb.replace(/`/g, "")}{info.sides && n && !info.sides.includes(n) ? ` It grows too fast for a ${n}-sided motif and will ruffle.` : ''}</p>
+      <p className="dz-blurb">{copy(info.blurb.replace(/`/g, ""))}{info.sides && n && !info.sides.includes(n) ? ` It grows too fast for a ${n}-sided motif and will ruffle.` : ''}</p>
       <div className="dz-detail__tools" role="group" aria-label="Round tools">
         <IconButton icon="chevron-left" className="dz-up" label="Move inwards" disabled={i < 1} onClick={() => { onLayers(moveLayer(spec.layers, i, -1)); onSelect(i - 1); }} />
         <IconButton icon="chevron-right" className="dz-down" label="Move outwards" disabled={i >= spec.layers.length - 1} onClick={() => { onLayers(moveLayer(spec.layers, i, 1)); onSelect(i + 1); }} />
@@ -490,11 +497,11 @@ function LayerDetail({ i, spec, params, design, roundIndex, onLayers, onSelect }
         ))}
         {fixes.length > 0 && (
           <div className="dz-fixes" role="group" aria-label="Fixes">
-            <span className="small">{r?.message}</span>
+            <span className="small">{plainFlatness(r?.message ?? '')}</span>
             {fixes.map((f) => <Button key={f.key} size="sm" variant="primary" onClick={() => (f.value === 'auto' ? onLayers(spec.layers.map((l, j) => (j === i ? { kind: l.kind, color: l.color } : l))) : set(f.key, f.value))}>{f.text}</Button>)}
           </div>
         )}
-        {!fixes.length && <p className="dz-msg small muted">{r?.message}</p>}
+        {!fixes.length && <p className="dz-msg small muted">{plainFlatness(r?.message ?? '')}</p>}
       </div>
       {Object.keys(ly.params ?? {}).length > 0 && !ly.locked && <Button size="sm" variant="ghost" onClick={() => onLayers(spec.layers.map((l, j) => (j === i ? { kind: l.kind, color: l.color } : l)))}>Put every number back on auto</Button>}
     </div>
@@ -550,12 +557,13 @@ function AddRounds({ spec, params, onAdd }: { spec: MotifSpec; params: ParamSet;
 /* ------------------------------------------------------------------ size & edge */
 
 function EdgeReadout({ design }: { design: MotifDesign }) {
+  const copy = useCopy();
   const e = design.edge;
   if (!e.sides) return <p className="mo-edge"><strong>Edge:</strong> {e.stitchesPerSide} {e.stitch} round, {cm(2 * e.apothemMm)} across.</p>;
   const corner = e.cornerKind === 'ch-sp' ? `ch-${e.cornerChains} corners` : e.cornerKind === 'stitch' ? 'stitch corners' : 'no marked corners';
   return (
     <p className="mo-edge">
-      <strong>Edge:</strong> {e.stitchesPerSide} {e.stitch} per side, {corner}, side {cm(e.sideMm)}{e.hasChainSpaces ? ` (with ${e.spacesPerSide} chain spaces per side)` : ''} — joins with any motif that has {e.stitchesPerSide} stitches per side.
+      <strong>Edge:</strong> {e.stitchesPerSide} {copy(e.stitch)} per side, {corner}, side {cm(e.sideMm)}{e.hasChainSpaces ? ` (with ${e.spacesPerSide} chain spaces per side)` : ''} — joins with any motif that has {e.stitchesPerSide} stitches per side.
       <span className="muted"> {cm(2 * e.apothemMm)} flat to flat, {cm(2 * e.circumradiusMm)} corner to corner.</span>
     </p>
   );

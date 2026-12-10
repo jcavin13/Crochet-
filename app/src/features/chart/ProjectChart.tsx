@@ -22,6 +22,7 @@ import { analyzeSymmetry } from '@/core/symmetry';
 import { pieceGraph } from '@/core/project';
 import { symmetryGeometry } from './ChartView';
 import './chart.css';
+import { plainFlatness } from '@/core/flatness';
 
 export interface ProjectChartProps {
   pattern: Pattern;
@@ -281,7 +282,7 @@ export function ProjectChart(props: ProjectChartProps) {
       const P = graph.pieces?.[R?.piece ?? -1];
       const LR = layout.rounds[n.round];
       const lines = [`${P ? `${P.name}, ` : ''}${R?.label ?? ''}`];
-      if (showFlatness && LR?.flat && LR.flat.class !== 'n/a') lines.push(LR.flat.message);
+      if (showFlatness && LR?.flat && LR.flat.class !== 'n/a') lines.push(plainFlatness(LR.flat.message));
       const J = A.joins.find((j) => j.id === id);
       return { tip: { ...at, title: describeNode(graph, id, { terms }), lines, pinned, piece: R?.piece, join: J ? J.at : undefined }, node: id };
     }

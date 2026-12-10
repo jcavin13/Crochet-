@@ -9,6 +9,8 @@ import { useLibrary } from '@/store/library';
 import { decodeShare } from '@/store/share';
 import { extractTitle } from '@/store/text';
 import './shared.css';
+import { PatternAbout, splitHeader } from '@/app/PatternAbout';
+import { summaryLine, textSummary } from '@/store/text';
 
 /** The user's pattern with exactly this text, else a new one. Returns its id. */
 export function saveShared(text: string): { id: string; existed: boolean } {
@@ -36,7 +38,7 @@ export default function SharedPage() {
   const text = loaded.status === 'ok' ? loaded.text : '';
   const compiled = useCompiled(text, 0);
   const title = useMemo(() => extractTitle(text, 'Shared pattern'), [text]);
-  const rounds = compiled.pattern?.graph.rounds.length;
+  const split = useMemo(() => splitHeader(text), [text]);
   const errors = compiled.diagnostics.filter((d) => d.severity === 'error').length;
 
   if (loaded.status === 'loading') return <div className="shell-loading" role="progressbar" aria-label="Opening the shared pattern"><span /></div>;
@@ -65,16 +67,23 @@ export default function SharedPage() {
           {compiled.pending ? <Badge tone="outline">Checking…</Badge>
             : errors ? <Badge tone="error" dot>{errors} error{errors > 1 ? 's' : ''}</Badge>
             : <Badge tone="ok" dot>checks out</Badge>}
-          {rounds !== undefined && <span className="small muted">{rounds} round{rounds === 1 ? '' : 's'}</span>}
-          <span className="small muted">{text.length.toLocaleString('en')} characters</span>
+          <span className="small muted">{summaryLine(textSummary(text))}</span>
         </div>
+        <PatternAbout text={text} />
         <div className="row sh-actions">
           <Button variant="primary" icon="library" onClick={() => keep()}>Save to my patterns</Button>
           <Button icon="edit" onClick={() => keep('editor')}>Open in Editor</Button>
           <Button icon="chart" onClick={() => keep('chart')}>Chart</Button>
           <Button icon="counter" onClick={() => keep('counter')}>Counter</Button>
         </div>
-        <pre className="sh-code" tabIndex={0} aria-label="The shared pattern">{text}</pre>
+        {/* the header lines behind a disclosure, the rounds first (issue A5); together they are the text */}
+        {split.header && (
+          <details className="sh-header">
+            <summary className="small">Pattern details (the header lines as written)</summary>
+            <pre className="sh-code" tabIndex={0} aria-label="The shared pattern's header lines">{split.header}</pre>
+          </details>
+        )}
+        <pre className="sh-code" tabIndex={0} aria-label="The shared pattern">{split.body}</pre>
       </Card>
     </Page>
   );

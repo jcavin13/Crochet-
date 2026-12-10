@@ -7,7 +7,7 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import type { Pattern } from '@/core/graph';
-import { analyzeFlatness, shapeVerdict, verdictLabel, type RoundFlatness } from '@/core/flatness';
+import { analyzeFlatness, plainFlatness, shapeVerdict, verdictLabel, type RoundFlatness } from '@/core/flatness';
 import { setHeader } from '@/core/notation';
 import type { ParamSet } from '@/core/params';
 import type { SymmetryReport } from '@/core/symmetry';
@@ -53,9 +53,9 @@ export function FlatnessCard({ pattern, text, params, symmetry, busy, onApply, o
   }
   const how = flat.rule.source === 'declared' ? 'declared' : flat.rule.source === 'detected' ? 'detected' : '';
   const shapeNote = flat.polygon
-    ? `Judged as a ${flat.polygon.stadium ? 'rectangle' : SHAPE_WORD[flat.polygon.n] ?? `${flat.polygon.n}-gon`} (${how}) from ${pattern.graph.rounds[flat.polygon.from]?.label ?? 'its first cornered round'} on: the corners carry the increases (polygon rule), the rounds before by the circle rule.`
-    : flat.rounds.some((r) => r.shape === 'border') ? 'Rows are not judged; the border rounds by the edge fit (each side) and the polygon rule (each corner).'
-      : `Judged as a circle${how === 'declared' ? ' (declared)' : ''} — every round by the circle rule.`;
+    ? `Judged as a ${flat.polygon.stadium ? 'rectangle' : SHAPE_WORD[flat.polygon.n] ?? `${flat.polygon.n}-gon`} (${how}) from ${pattern.graph.rounds[flat.polygon.from]?.label ?? 'its first cornered round'} on: the corners should carry the increases, and the rounds before are judged as a flat circle.`
+    : flat.rounds.some((r) => r.shape === 'border') ? 'Rows are not judged; the border rounds are, side by side (enough stitches for the edge) and corner by corner (enough increases to turn it flat).'
+      : `Judged as a circle${how === 'declared' ? ' (declared)' : ''}: every round should add what a flat circle needs.`;
   const bad = flat.rounds.filter((r) => needsFix(r));
   const suggest = (round: number) => {
     setOpen(round);
@@ -114,7 +114,7 @@ export function FlatnessCard({ pattern, text, params, symmetry, busy, onApply, o
             <li key={r.round} className={needs ? 'is-off' : undefined}>
               <div className="ed-flat__row">
                 <RoundBadge r={r} />
-                <button type="button" className="ed-flat__msg" onClick={() => line && onJump(line)} title={line ? `Go to line ${line}` : undefined}>{r.message}</button>
+                <button type="button" className="ed-flat__msg" onClick={() => line && onJump(line)} title={line ? `Go to line ${line}` : undefined}>{plainFlatness(r.message)}</button>
                 {r.class !== 'n/a' && !isCornered(r) ? (
                   <button type="button" className={`ed-flat__calc${calc === r.round ? ' is-on' : ''}`} aria-expanded={calc === r.round} onClick={() => setCalc(calc === r.round ? null : r.round)} title="What should this round be?" aria-label={`What should ${r.label} be?`}>
                     ≈?

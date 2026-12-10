@@ -1,8 +1,8 @@
 // Shape tab: profile → round-by-round amigurumi pattern.
-import { Suspense, lazy, useDeferredValue, useMemo, useState } from 'react';
-import { Badge, Button, Card, SegmentedControl, Select, Slider, SplitPane, Toggle } from '@/ui';
+import { Suspense, lazy, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { Badge, Button, Card, SegmentedControl, Select, Slider, SplitPane, Toggle, toast } from '@/ui';
 import { useCompiled, useStitchParams } from '@/app';
-import { usePersistentState } from '@/store';
+import { usePersistentState, useCopy } from '@/store';
 import {
   AXIS_MM, PRESETS, amigurumiGauge, classifyRounds, endStyles, presetById, realiseAt, revolve, scaleProfile, profileBounds, startCountFor,
   type EndStyle, type Profile, type ProfilePoint, type RevolveResult,
@@ -20,14 +20,24 @@ import { YarnPanel } from '@/features/yarn/YarnPanel';
 import { CalibrationCard } from './CalibrationCard';
 import { ScheduleCard } from './ScheduleCard';
 import { DRAFT0, LoopsCard, type LoopDraft } from './LoopsCard';
-import { DEFAULT_CORNER_DEG, GAUGE0, INITIAL, fromPreset, gaugeKey, gaugeSpecFor, remapAnchors, revolveOptionsOf, shapeCall, shapeTitle, type ShapeState } from './shapeState';
+import { DEFAULT_CORNER_DEG, GAUGE0, INITIAL, REPAIRED_NOTICE, sanitizeShapeState, fromPreset, gaugeKey, gaugeSpecFor, remapAnchors, revolveOptionsOf, shapeCall, shapeTitle, type ShapeState } from './shapeState';
 
 const SimView = lazy(() => import('@/features/sim/SimView')) as React.LazyExoticComponent<(p: SimViewProps) => React.ReactNode>;
 
 const cm = (mm: number, d = 1) => `${(mm / 10).toFixed(d)} cm`;
 
 export function ShapeTab() {
-  const [st, setSt] = usePersistentState<ShapeState>('amigurumi:shape', INITIAL);
+  const copy = useCopy();
+  const [stored, setStored, hydrated] = usePersistentState<ShapeState>('amigurumi:shape', INITIAL);
+  // a saved state is checked before use: a damaged one falls back to defaults, with a notice (A6)
+  const checked = useMemo(() => sanitizeShapeState(stored), [stored]);
+  const st = checked.state;
+  const setSt = useCallback((fn: (s: ShapeState) => ShapeState) => setStored((s) => fn(sanitizeShapeState(s).state)), [setStored]);
+  useEffect(() => {
+    if (!hydrated || !checked.repaired) return;
+    setStored(checked.state);
+    toast(REPAIRED_NOTICE, { ms: 9000 });
+  }, [hydrated, checked]); // eslint-disable-line react-hooks/exhaustive-deps
   const set = (patch: Partial<ShapeState>) => setSt((s) => ({ ...s, ...patch }));
   const { selectedId: appParamsId } = useStitchParams();
   const appParams = paramSetById(appParamsId) ?? paramsFile.sets[0];
@@ -99,7 +109,7 @@ export function ShapeTab() {
     <div className="stack">
       <Card className="ami-controls">
         <div className="ami-controls__grid">
-          <Select label="Preset" hint={preset && !st.custom ? preset.description : 'Edited by hand — pick a preset to start over.'} value={st.custom ? '' : st.preset} onChange={(e) => { if (e.target.value) { set({ ...fromPreset(e.target.value), loops: undefined }); setSel(null); } }}>
+          <Select label="Preset" hint={preset && !st.custom ? copy(preset.description) : 'Edited by hand — pick a preset to start over.'} value={st.custom ? '' : st.preset} onChange={(e) => { if (e.target.value) { set({ ...fromPreset(e.target.value), loops: undefined }); setSel(null); } }}>
             {st.custom && <option value="">Custom (edited)</option>}
             {PRESETS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
           </Select>
@@ -107,10 +117,10 @@ export function ShapeTab() {
           <div className="ui-field">
             <span className="ui-field__label">Stitch</span>
             <SegmentedControl label="Stitch" value={st.stitch} onChange={(v) => set({ stitch: v })}
-              options={[{ value: 'sc', label: 'sc' }, { value: 'hdc', label: 'hdc' }, { value: 'dc', label: 'dc' }]} />
+              options={[{ value: 'sc', label: copy('sc') }, { value: 'hdc', label: copy('hdc') }, { value: 'dc', label: copy('dc') }]} />
           </div>
           <Select label="Yarn and hook" value={st.paramsId} onChange={(e) => set({ paramsId: e.target.value })}
-            hint={`${st.stitch} ${params.stitches[st.stitch].width.toFixed(1)} × ${params.stitches[st.stitch].height.toFixed(1)} mm${gauge.measured ? ' (your gauge)' : ' (estimated, not measured)'}`}>
+            hint={`${copy(st.stitch)} ${params.stitches[st.stitch].width.toFixed(1)} × ${params.stitches[st.stitch].height.toFixed(1)} mm${gauge.measured ? ' (your gauge)' : ' (estimated, not measured)'}`}>
             <option value="">App setting ({appParams.label})</option>
             {sets.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
           </Select>

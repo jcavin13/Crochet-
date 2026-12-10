@@ -6,7 +6,7 @@ import {
   Badge, Button, Card, Icon, IconButton, Input, Menu, Page, SegmentedControl, ShapeBadge, Slider, SplitPane, Toggle, toast,
 } from '@/ui';
 import { patternHref } from '@/app';
-import { useLibrary } from '@/store';
+import { useLibrary, useCopy } from '@/store';
 import type { SavedSettings } from '@/store/types';
 import { ChartView } from '@/features/chart/ChartView';
 import { SymmetryPanel } from '@/features/symmetry/SymmetryPanel';
@@ -36,6 +36,7 @@ import { CATALOGUE3_PRESETS } from '@/core/generate/vintage/catalogue3-presets';
 import { OvalCard } from './OvalCard';
 import { DesignerHeader, QuickButton } from './Header';
 import { GrowthPicker, MirrorToggle, OrderPicker } from './ZoneControls';
+import { TermsNote } from '@/app/TermsNote';
 
 /** Orders the doily designer offers as chips (7, 9 and 11 follow, marked unusual). */
 const DOILY_USUAL = [4, 5, 6, 8, 10, 12, 16];
@@ -108,6 +109,7 @@ function makeDoily(state: DesignerState, cat: Parameters<typeof compute>[1]) {
 }
 
 export function DoilyDesigner({ state, setState, kindSwitch }: { state: DesignerState; setState: (s: DesignerState) => void; kindSwitch: ReactNode }) {
+  const copy = useCopy();
   const [pane, setPane] = useState('design');
   const [selected, setSelected] = useState<number | null>(null);
   const [addOpen, setAddOpen] = useState(false);
@@ -311,7 +313,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
             >
               <span className="dz-preset__name">{p.label}</span>
               <span className="dz-preset__meta">{p.spec.symmetry}-fold · {p.spec.rounds.length} rounds</span>
-              <span className="dz-preset__blurb">{p.blurb}</span>
+              <span className="dz-preset__blurb">{copy(p.blurb)}</span>
             </button>
           ))}
           <p className="dz-presets__group">Recipes after traditional round ornament and the lace books</p>
@@ -322,7 +324,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
             >
               <span className="dz-preset__name">{p.label}</span>
               <span className="dz-preset__meta">{p.spec.symmetry}-fold{p.spec.mirror === false ? ' · rotation only' : ''} · {p.spec.rounds.length} layers · recipe {p.recipe.n}{p.recipe.fit === 'adapted' ? ', adapted' : ''}</span>
-              <span className="dz-preset__blurb">{p.blurb}</span>
+              <span className="dz-preset__blurb">{copy(p.blurb)}</span>
             </button>
           ))}
           <p className="dz-presets__group">The same recipes, symmetry checked: every round placed about the mirror lines, or declared rotation only where the stitches turn one way</p>
@@ -333,7 +335,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
             >
               <span className="dz-preset__name">{p.label}</span>
               <span className="dz-preset__meta">{p.spec.symmetry}-fold{p.spec.mirror === false ? ' · rotation only' : ' · mirror-symmetric'} · {p.spec.rounds.length} layers · recipe {p.recipe.n}{p.recipe.fit === 'adapted' ? ', adapted' : ''}</span>
-              <span className="dz-preset__blurb">{p.blurb}</span>
+              <span className="dz-preset__blurb">{copy(p.blurb)}</span>
             </button>
           ))}
           <p className="dz-presets__group">Round catalogue: lily fans, star lattice, insertion columns, gathered spikes</p>
@@ -344,7 +346,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
             >
               <span className="dz-preset__name">{p.label}</span>
               <span className="dz-preset__meta">{p.spec.symmetry}-fold · mirror-symmetric · {p.spec.rounds.length} layers · {MOTIFS[p.layer].label}</span>
-              <span className="dz-preset__blurb">{p.blurb}</span>
+              <span className="dz-preset__blurb">{copy(p.blurb)}</span>
             </button>
           ))}
           <p className="dz-presets__group">Ovals: a foundation chain worked round both sides, the increases at the ends</p>
@@ -355,7 +357,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
             >
               <span className="dz-preset__name">{p.label}</span>
               <span className="dz-preset__meta">oval · {p.oval.rounds.length + 1} rounds · {p.oval.length} sts of straight side</span>
-              <span className="dz-preset__blurb">{p.blurb}</span>
+              <span className="dz-preset__blurb">{copy(p.blurb)}</span>
             </button>
           ))}
           <p className="dz-presets__group">Vintage rounds: growth and figures from the old pattern books</p>
@@ -366,7 +368,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
             >
               <span className="dz-preset__name">{p.label}</span>
               <span className="dz-preset__meta">{p.spec.symmetry}-fold{p.spec.mirror === false ? ' · rotation only' : ''} · {p.spec.rounds.length} layers · {p.recipe.shows}</span>
-              <span className="dz-preset__blurb">{p.blurb}</span>
+              <span className="dz-preset__blurb">{copy(p.blurb)}</span>
             </button>
           ))}
           <p className="small muted">Picking a preset loads it into <button type="button" className="dz-link" onClick={() => patch({ mode: 'guided' })}>Build</button>, where every round can be changed.</p>
@@ -391,7 +393,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
             {paramsFile.sets.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
           </select>
         </label>
-        <SegmentedControl<'US' | 'UK'> label="Terms" value={state.terms} onChange={(terms) => patch({ terms })} options={[{ value: 'US', label: 'US terms' }, { value: 'UK', label: 'UK terms' }]} />
+        <SegmentedControl<'US' | 'UK'> label="Pattern written in" value={state.terms} onChange={(terms) => patch({ terms })} options={[{ value: 'US', label: 'US terms' }, { value: 'UK', label: 'UK terms' }]} />
         <label className="ui-field">
           <span className="ui-field__label"><span>Title</span></span>
           <Input value={state.title} placeholder={result.text.match(/^title: (.*)$/m)?.[1] ?? ''} onChange={(e) => patch({ title: e.target.value })} />
@@ -419,7 +421,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
               return (
                 <button key={h} type="button" className="dz-toggle" aria-pressed={on}
                   onClick={() => { const next = on ? state.heights.filter((x) => x !== h) : HEIGHTS.filter((x) => x === h || state.heights.includes(x)); if (next.length) patch({ heights: next }); }}>
-                  {state.terms === 'UK' ? ({ sc: 'dc', hdc: 'htr', dc: 'tr', tr: 'dtr' } as const)[h] : h}
+                  {copy(h)}
                 </button>
               );
             })}
@@ -492,6 +494,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
           <span className="spacer" />
           <Button size="sm" icon="copy" onClick={() => copyText(shown.text)}>Copy</Button>
         </div>
+        <TermsNote text={shown.text} />
         <pre className="dz-code" tabIndex={0} aria-label="The written pattern">{shown.text}</pre>
       </Card>
 
@@ -550,19 +553,20 @@ export function overallShape(r: GenerateResult): 'flat' | 'cup' | 'ruffle' {
 }
 
 export function FlatTable({ result, onPick, colors }: { result: GenerateResult; onPick: (i: number) => void; colors?: (string | undefined)[] }) {
+  const copy = useCopy();
   const [showAll, setShowAll] = useState(false);
   const rows = showAll || result.rounds.length <= 12 ? result.rounds : result.rounds.slice(-8);
   return (
     <>
       <table className="dz-table">
-        <thead><tr><th scope="col">Rnd</th><th scope="col">Motif</th><th scope="col">Shape</th><th scope="col" className="dz-num-col">Excess</th><th scope="col" className="dz-num-col">Across</th></tr></thead>
+        <thead><tr><th scope="col">Rnd</th><th scope="col">Motif</th><th scope="col">Shape</th><th scope="col" className="dz-num-col" title="How far the round's length is from what lies flat: + too long (ruffles), − too short (cups)">Off flat</th><th scope="col" className="dz-num-col">Across</th></tr></thead>
         <tbody>
           {rows.map((r) => (
             <tr key={r.number} onClick={() => onPick(r.number - 1)} className="dz-row-pick">
               <td>{colors?.[r.number - 1] && <i className="dz-dot" style={{ background: colors[r.number - 1] }} aria-hidden="true" />}{r.number}</td>
               <td>
                 <span className="dz-motif">{MOTIFS[r.motif].label}{r.auto ? <Badge tone="outline">added</Badge> : null}</span>
-                <span className="dz-motif__sum">{paramSummary(r)}</span>
+                <span className="dz-motif__sum">{copy(paramSummary(r))}</span>
               </td>
               <td>{r.class === 'n/a' ? '—' : r.afterBlocking ? <ShapeBadge shape="flat" qualifier="after-blocking" /> : r.slackOnly ? <ShapeBadge shape="flat" qualifier="loose-loops" /> : <ShapeBadge shape={r.class} />}{r.aim !== 'flat' && <span className="dz-aim">aimed: {r.aim === 'cup' ? 'cup' : 'ruffle'}</span>}</td>
               <td className="dz-num-col" title={`flat window ${pct(r.eMin)} … ${pct(r.eMax)}`}>{pct(r.e)}</td>

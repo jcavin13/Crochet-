@@ -17,6 +17,8 @@ import { FrozenNote, SeedNote } from '@/features/designer/contract';
 import { useFrozenText } from '@/app/frozen/frozen';
 import edgingTexts from '@/app/frozen/texts/edging';
 import type { GeneratorCall } from '@/app/frozen/key';
+import { useCopy } from '@/store';
+import { TermsNote } from '@/app/TermsNote';
 
 const SimView = lazy(() => import('@/features/sim/SimView').then((m) => ({ default: m.SimView })));
 
@@ -75,6 +77,7 @@ function LayerParamsEditor({ layer, chosen, onChange }: { layer: Layer; chosen?:
 }
 
 function CrosswiseEditor({ c, insertion, onChange }: { c: CrosswiseParams; insertion: boolean; onChange: (c: CrosswiseParams) => void }) {
+  const copy = useCopy();
   const sh = c.shape ?? 'fan';
   const loop = sh === 'fan' || sh === 'graduated' || sh === 'picot-point';
   return (
@@ -94,10 +97,10 @@ function CrosswiseEditor({ c, insertion, onChange }: { c: CrosswiseParams; inser
           <span className="dz-label">Shape</span>
           <div className="row" role="group" aria-label="Shape">
             {CROSS_SHAPES.map((x) => (
-              <button key={x.id} type="button" className="dz-toggle" aria-pressed={sh === x.id} title={x.blurb} onClick={() => onChange({ ...c, shape: x.id === 'fan' ? undefined : x.id })}>{x.label}</button>
+              <button key={x.id} type="button" className="dz-toggle" aria-pressed={sh === x.id} title={copy(x.blurb)} onClick={() => onChange({ ...c, shape: x.id === 'fan' ? undefined : x.id })}>{x.label}</button>
             ))}
           </div>
-          <span className="small muted">{CROSS_SHAPES.find((x) => x.id === sh)?.blurb}</span>
+          <span className="small muted">{copy(CROSS_SHAPES.find((x) => x.id === sh)?.blurb ?? "")}</span>
         </div>
         <Slider label={sh === 'shell' ? 'Shell (dc)' : sh === 'fan' || sh === 'fan2' ? 'Fan (dc)' : 'Shape (stitches)'} min={5} max={11} value={c.fan} onChange={(v) => onChange({ ...c, fan: v })} format={(v) => (sh === 'fan' || sh === 'shell' || sh === 'fan2' ? `${v} dc` : `about ${v}`)} />
         {(loop || sh === 'fan2') && <Slider label="Loop (chains)" min={3} max={7} value={c.loop} onChange={(v) => onChange({ ...c, loop: v })} format={(v) => `ch ${v}`} />}
@@ -134,6 +137,7 @@ function LengthControls({ spec, result, setLength }: { spec: EdgingSpec; result:
 }
 
 export function EdgingDesigner({ state, setState }: { state: EdgingUiState; setState: (s: EdgingUiState) => void }) {
+  const copy = useCopy();
   const [pane, setPane] = useState('design');
   const [show3d, setShow3d] = useState(false);
   const deferred = useDeferredValue(state);
@@ -213,7 +217,7 @@ export function EdgingDesigner({ state, setState }: { state: EdgingUiState; setS
             >
               <span className="dz-preset__name">{p.label}</span>
               <span className="dz-preset__meta">{p.spec.kind === 'edging' ? 'Edging' : 'Insertion'} · {p.spec.body.length + 1 + (p.spec.edge ? 1 : 0)} layers</span>
-              <span className="dz-preset__blurb">{p.blurb}</span>
+              <span className="dz-preset__blurb">{copy(p.blurb)}</span>
             </button>
           ))}
           <p className="small muted">Picking a preset loads it into <button type="button" className="dz-link" onClick={() => setState({ ...state, mode: 'build' })}>Build</button>, where every row can be changed.</p>
@@ -230,7 +234,7 @@ export function EdgingDesigner({ state, setState }: { state: EdgingUiState; setS
           <SeedNote seed={state.seed} />
           <p className="small muted dz-share">A heading, one to three body rows and a finishing row, drawn from the variation number; every draw is solved to divide evenly and lie flat.</p>
           <ol className="dz-mini">
-            {result.rows.map((r) => <li key={r.number}><span>{r.label} · {r.summary}</span><ShapeBadge shape={r.class} /></li>)}
+            {result.rows.map((r) => <li key={r.number}><span>{r.label} · {copy(r.summary)}</span><ShapeBadge shape={r.class} /></li>)}
           </ol>
           <Button variant="primary" icon="edit" onClick={() => setState({ ...state, mode: 'build' })}>Edit row by row</Button>
         </Card>
@@ -255,7 +259,7 @@ export function EdgingDesigner({ state, setState }: { state: EdgingUiState; setS
               <span className="dz-label">Heading (Row 1)</span>
               <div className="row" role="group" aria-label="Heading">
                 {HEADINGS.map((h) => (
-                  <button key={h.id} type="button" className="dz-toggle" aria-pressed={spec.heading === h.id} title={h.blurb} onClick={() => build({ heading: h.id as HeadingKind })}>{h.label}</button>
+                  <button key={h.id} type="button" className="dz-toggle" aria-pressed={spec.heading === h.id} title={copy(h.blurb)} onClick={() => build({ heading: h.id as HeadingKind })}>{h.label}</button>
                 ))}
               </div>
             </div>}
@@ -283,7 +287,7 @@ export function EdgingDesigner({ state, setState }: { state: EdgingUiState; setS
                     <IconButton icon="close" label="Remove" onClick={() => setBody(spec.body.filter((_, j) => j !== i))} />
                   </div>
                   <LayerParamsEditor layer={l} chosen={chosen[i]} onChange={(p) => setBody(spec.body.map((x, j) => (j === i ? { ...x, params: p } : x)))} />
-                  <p className="small muted eg-layer__blurb">{LAYERS[l.kind].blurb}</p>
+                  <p className="small muted eg-layer__blurb">{copy(LAYERS[l.kind].blurb)}</p>
                 </li>
               ))}
             </ol>
@@ -313,7 +317,7 @@ export function EdgingDesigner({ state, setState }: { state: EdgingUiState; setS
               {spec.edge && (
                 <>
                   <LayerParamsEditor layer={spec.edge} chosen={chosen[spec.body.length]} onChange={(p) => build({ edge: { ...spec.edge!, params: p } })} />
-                  <p className="small muted eg-layer__blurb">{LAYERS[spec.edge.kind].blurb}</p>
+                  <p className="small muted eg-layer__blurb">{copy(LAYERS[spec.edge.kind].blurb)}</p>
                 </>
               )}
             </Card>
@@ -331,7 +335,7 @@ export function EdgingDesigner({ state, setState }: { state: EdgingUiState; setS
             {paramsFile.sets.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
           </select>
         </label>
-        <SegmentedControl<'US' | 'UK'> label="Terms" value={spec.terms ?? 'US'} onChange={(terms) => setSpec({ terms })} options={[{ value: 'US', label: 'US terms' }, { value: 'UK', label: 'UK terms' }]} />
+        <SegmentedControl<'US' | 'UK'> label="Pattern written in" value={spec.terms ?? 'US'} onChange={(terms) => setSpec({ terms })} options={[{ value: 'US', label: 'US terms' }, { value: 'UK', label: 'UK terms' }]} />
         <label className="ui-field">
           <span className="ui-field__label"><span>Title</span></span>
           <Input value={spec.title ?? ''} placeholder={result.text.match(/^title: (.*)$/m)?.[1] ?? ''} onChange={(e) => setSpec({ title: e.target.value })} />
@@ -357,7 +361,7 @@ export function EdgingDesigner({ state, setState }: { state: EdgingUiState; setS
 
       <Card flush className="dz-chart eg-chart">
         {swatch.pattern
-          ? <ChartView pattern={swatch.pattern} params={params} terms={spec.terms ?? 'US'} />
+          ? <ChartView pattern={swatch.pattern} params={params} />
           : <p className="dz-pad">The generated text did not compile — see the warnings below.</p>}
         <p className="small muted dz-pad eg-chart__cap">{spec.crosswise
           ? <>Chart of {swatch.stats.repeats} repeat{swatch.stats.repeats > 1 ? 's' : ''} ({swatch.stats.rows} rows across a band of {swatch.stats.foundation} sts); the pattern works {result.stats.sides ? `${result.stats.sides[0]} × ${result.stats.sides[1]} a side, the corners turned in short rows` : result.stats.repeats}.</>
@@ -382,7 +386,7 @@ export function EdgingDesigner({ state, setState }: { state: EdgingUiState; setS
             {result.rows.map((r) => (
               <tr key={r.number}>
                 <td>{r.number}</td>
-                <td><span className="dz-motif">{r.summary}{r.auto ? <Badge tone="outline">added</Badge> : null}</span></td>
+                <td><span className="dz-motif">{copy(r.summary)}{r.auto ? <Badge tone="outline">added</Badge> : null}</span></td>
                 <td><ShapeBadge shape={r.class}>{r.class === 'flat' ? 'flat' : r.class === 'ruffle' ? 'waves' : 'pulls in'}</ShapeBadge></td>
                 <td className="dz-num-col">{r.number === 1 ? 'base' : pct(r.e)}</td>
               </tr>
@@ -398,6 +402,7 @@ export function EdgingDesigner({ state, setState }: { state: EdgingUiState; setS
           <span className="spacer" />
           <Button size="sm" icon="copy" onClick={() => copyText(shown.text)}>Copy</Button>
         </div>
+        <TermsNote text={shown.text} />
         <pre className="dz-code" tabIndex={0} aria-label="Generated notation">{shown.text}</pre>
         <div className="row eg-handoff">
           <Button variant="primary" icon="counter" onClick={() => open('counter')}>Crochet it with the counter</Button>
@@ -407,7 +412,7 @@ export function EdgingDesigner({ state, setState }: { state: EdgingUiState; setS
 
       <Card className="dz-card">
         <div className="dz-label">Row by row</div>
-        <ol className="eg-explain">{result.rows.map((r) => <li key={r.number}>{r.explain}</li>)}</ol>
+        <ol className="eg-explain">{result.rows.map((r) => <li key={r.number}>{copy(r.explain)}</li>)}</ol>
       </Card>
 
       <details className="dz-card ui-card dz-details" onToggle={(e) => setShow3d((e.target as HTMLDetailsElement).open)}>

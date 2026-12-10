@@ -1,6 +1,7 @@
 // Colour controls of the mandala mode: the palette editor (swatch, name, remove, add), the ready
 // palettes, the colour planners, "recolour", and the per-layer swatch picker.
 import { Button, IconButton } from '@/ui';
+import { useCopy } from '@/store';
 import {
   COLOR_PLANS, KEYS, MANDALA_PALETTES, isLight, paletteOf, type ColorPlanKind, type MandalaColor, type MandalaColorPlan,
 } from '@/core/generate/mandala';
@@ -42,18 +43,19 @@ export function PaletteEditor({ palette, paletteId, onChange }: { palette: Manda
 }
 
 export function PlanPicker({ plan, keys, onChange }: { plan: MandalaColorPlan; keys: number; onChange: (p: MandalaColorPlan) => void }) {
+  const copy = useCopy();
   const info = COLOR_PLANS.find((p) => p.kind === plan.kind);
   return (
     <div className="mz-plans">
       <div className="mz-chips" role="radiogroup" aria-label="Colour plan">
         {COLOR_PLANS.map((p) => (
-          <button key={p.kind} type="button" role="radio" aria-checked={plan.kind === p.kind} className="dz-toggle" title={p.blurb}
+          <button key={p.kind} type="button" role="radio" aria-checked={plan.kind === p.kind} className="dz-toggle" title={copy(p.blurb)}
             onClick={() => onChange({ kind: p.kind as ColorPlanKind, ...(p.kind === 'bands' ? { band: plan.band ?? 2 } : {}), ...(p.kind === 'random' ? { seed: plan.seed ?? 1 } : {}) })}>
             {p.name}
           </button>
         ))}
       </div>
-      <p className="small muted mz-p">{info?.blurb}</p>
+      <p className="small muted mz-p">{copy(info?.blurb ?? "")}</p>
       {plan.kind === 'bands' && (
         <div className="mz-chips" role="radiogroup" aria-label="Rounds per band">
           {[2, 3].map((b) => <button key={b} type="button" role="radio" aria-checked={(plan.band ?? 2) === b} className="dz-toggle" onClick={() => onChange({ ...plan, band: b })}>{b} rounds per colour</button>)}

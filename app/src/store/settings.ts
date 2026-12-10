@@ -1,5 +1,6 @@
 // App settings. Kept in localStorage (small, synchronous — the theme must be known before first paint).
 import { create } from 'zustand';
+import { copyIn } from '@/core/notation/copyTerms';
 
 export type ThemePref = 'system' | 'light' | 'dark';
 export type Terms = 'US' | 'UK';
@@ -42,3 +43,14 @@ export const useSettings = create<SettingsState>((set, get) => ({
   },
   reset: () => { set({ ...defaultSettings }); save(defaultSettings); },
 }));
+
+/**
+ * The terms rule (A3; features/README.md "Stitch terms"): the app's own words follow the reader's
+ * setting. Returns a function that shows a piece of app copy (written in US terms) in the chosen
+ * terms. Never pass pattern text through it.
+ */
+export function useCopy(): (text: string) => string {
+  const terms = useSettings((s) => s.terms);
+  return terms === 'US' ? identity : (text: string) => copyIn(text, terms);
+}
+const identity = (text: string) => text;
