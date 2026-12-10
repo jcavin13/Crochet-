@@ -11,6 +11,7 @@ import {
   Badge, Button, Card, EmptyState, Icon, IconButton, Page, PageHeader, SegmentedControl, Select, ShapeBadge, Slider, buttonClass,
 } from '@/ui';
 import { SimView, usePalette, type ColorBy, type SimStatus } from './SimView';
+import { BlockVerdict } from './BlockVerdict';
 import { closedShapeNote, explainDisagreement, flatIntended, MODE_TEXT, regionsSentence, VERDICT_WORD, type SimMode } from './explain';
 import type { PinMode } from '@/core/sim';
 import { pieceColor, roundColor, toCss, type Palette } from './topology';
@@ -189,12 +190,7 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
               blk ? (
                 blk.flat ? (
                   <>
-                    <p className="sim-verdict sim-verdict--big" data-verdict={blk.flat.verdict} data-testid="sim-block-verdict">
-                      {blk.flat.verdict === 'not judged'
-                        ? <em>{VERDICT_WORD['not judged']}</em>
-                        : <ShapeBadge shape={blk.flat.verdict === 'blocks flat' ? 'flat' : blk.flat.verdict === 'firm pinning' ? 'cup' : 'ruffle'} qualifier="tendency">{VERDICT_WORD[blk.flat.verdict]}</ShapeBadge>}
-                      {blk.flat.disagrees?.length ? <span className="small muted" data-testid="sim-block-disputed" title="The simulation and the stitch-count rule give different answers for this piece; a swatch would settle it."> — the stitch-count check disagrees</span> : null}
-                    </p>
+                    <BlockVerdict flat={blk.flat} />
                     <p className="sim-explain">{blk.flat.message}</p>
                     <p className="small muted">
                       {blk.flat.pins.length} pins{blk.flat.repeats ? ` at the ${blk.flat.repeats} points${blk.flat.valleys ? ' and the valleys between them' : ''}${blk.flat.pins.length > blk.flat.repeats * (blk.flat.valleys ? 2 : 1) ? ' and along the sides' : ''}` : ' evenly round the edge'}{blk.flat.symmetric ? ', placed symmetrically' : ''}.
