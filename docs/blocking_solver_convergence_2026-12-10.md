@@ -230,10 +230,42 @@ each one (ran `why` diagnostics on the before and after states):
 - `python -m crolab.blocking_refs` rewrote one record: vintage_rosette_8, firm pinning as before,
   needed 0.109 → 0.110, s 1.0 → 0.922, now from a converged solve. `--check` passes.
 - `export_network --check` passes, unchanged.
-- No pinned verdict in the app tests changed:
-  - rosette-11 and star-medallion-8 are in the "flat or firm" list;
-  - rosette-6 stays "blocks flat";
-  - the vine leaf is pinned nowhere.
+- One pinned verdict in the app tests changed:
+  - `app/src/core/sim/blocked6.test.ts` (N22) pinned star-medallion-8 at "blocks flat". That reading
+    came from a shown solve stopped by a failed line search.
+  - It is now pinned at "firm pinning", the converged verdict (Rnd 3, 10 %). The test also requires
+    the solve to converge, and that Rnd 4 is not the round that stretches, which is N22's own claim.
+- Other pins:
+  - In `blocking.test.ts`, rosette-11 and star-medallion-8 are in the "flat or firm" list and still
+    pass.
+  - rosette-6 stays "blocks flat".
+  - The vine leaf is pinned nowhere.
+- One pinned assertion was loosened, with its verdict kept: rosette-6's crossings in
+  `blocking.test.ts` (N20).
+  - The test asked that no round's course cross in more than half of fold_tol.
+  - Before, the shown solve stopped after 1 iteration (13.7 f_taut), next to the chart layout, and
+    crossed nothing.
+  - Converged at s = 0.846 (lab) or 0.840 (app), Rnd 5 has 3 (lab) or 4 (app) of its 38 course
+    segments crossing. That is 0.079 or 0.105, against the test's 0.10 and the verdict's own fold_tol
+    of 0.20.
+  - The test now requires the solve to converge. It keeps half fold_tol for every other round, and
+    holds Rnd 5 to fold_tol.
+- I checked whether the fade causes those crossings (ran, scratch diagnostic):
+  - In the converged state, 21 of 224 order pairs are violated:
+    - 9 have one top within 0.0015·s·ρ of m, turned back by 0.45 to 1.75 rad, all at fan boundaries
+      of Rnd 4;
+    - 2 more there have a top within 0.02·s·ρ, turned back by 0.04 rad;
+    - the other 10 are turned back by at most 0.013 rad.
+  - The faded order energy there is 5.7e-4. The unfaded form gives 133 at the same positions.
+  - Reflecting the 9 tops closest to m through it (moves of at most 0.003·s·ρ) brings the unfaded
+    energy to 16. The rest comes from 2 pairs whose reflected top lands past θc; a turn of the same
+    size clears those. So the unfaded energy also costs about nothing within 0.003·s·ρ of this state.
+  - The crossings are unchanged by those moves.
+  - Conclusion: tops that collapse onto their pair's pivot are allowed by the 2026-12-08 turn-about-m
+    form itself, and the fade only removes the jump. The Rnd 5 crossings belong to the converged state
+    of that energy. A fade of 0.25 gives 4 of 38 too.
+  - The real limit is the formulation: a turn about the midpoint of two bases does not resist a top
+    reaching that midpoint (§6).
 
 ## 5. The slow test (ran)
 
@@ -276,12 +308,19 @@ each one (ran `why` diagnostics on the before and after states):
 ## 6. Limits
 
 - **Physics changed only near the pivot.** The fade changes the energy where a violated pair has an
-  arm shorter than ½·s·ρ. In the converged shown states inspected (§4), such pairs sat at θ ≈ 0 or
-  at θc, at about 1e-5 energy. I did not audit every piece's shown state for inside-fade active
-  pairs.
+  arm shorter than ½·s·ρ.
+  - On the three converged-before pieces of §4, such pairs sat at θ ≈ 0 or at θc, at about 1e-5
+    energy.
+  - On rosette-6 they hold tops collapsed onto their pivots, which the unfaded form also allows to
+    within 0.003·s·ρ (§4).
+  - I did not audit every piece's shown state for inside-fade active pairs.
 - **An escape route.** Inside the fade a violated pair can lower its energy by bringing a top
-  toward m. Before, it could cross m for free. Squeezed states show this: rosette-6 at s = 0.589
-  ends with several tops at 1e-4 ρ from m.
+  toward m. Before, it could cross m for free.
+  - Converged states show this. rosette-6's shown state (s = 0.846) has 9 tops parked within
+    0.0015·s·ρ of their pivots, at fan boundaries of Rnd 4.
+  - The pivot formulation, not the fade, allows it (§4).
+  - A formulation without a pivot, such as segment contact between neighbouring stitches, would
+    close it. That is a physics change for the owner to decide.
 - **The forward cap is still steep.** π − θc can be as small as 0.01. The longer line search copes
   on this corpus. A less steep, symmetric form ("distance to the in-order arc") would change active
   forward pairs on converged pieces, so I did not adopt it.
