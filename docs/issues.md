@@ -78,7 +78,7 @@ made) and `docs/roadmap.md` (planned phases).
   - **Correct charts:** the highest share is 0.09 in the corpus, the fixtures and all presets, and 0.29 in 1,100 generated designs (a random edging whose long stitches cross in X's).
   - **Generated designs also flagged (2 of 1,100), both visibly tangled:** mandala v4 seed 125 (round 13: 50 of 50 drawn stems tangled) and doily v6 seed 163 (round 13: 88 of 144).
   - **The leaf layout itself is still open.**
-- **C-picot-gather (2026-12-09):** the fixture `earlier/picot_gather` is also flagged by the same test. Round 3's "dc in next ch-2 sp" stems run across the centre: 6 of 6 stems are tangled, 12 crossing pairs. The fixture now shows the notice. The layout bug is not fixed. **Still open 2026-12-10: not a lobe piece; round 3's dc are placed about 150° from their anchors (angle or seam solve around the sl st into the top of the last dc).**
+- **C-picot-gather (2026-12-09):** the fixture `earlier/picot_gather` is also flagged by the same test. Round 3's "dc in next ch-2 sp" stems run across the centre: 6 of 6 stems are tangled, 12 crossing pairs. The fixture now shows the notice. The layout bug is not fixed. **Still open 2026-12-10: not a lobe piece; round 3's dc are placed about 150° from their anchors (angle or seam solve around the sl st into the top of the last dc).** **Resolved 2026-12-10: a loop closed onto its own stitch is no longer read as the round's join.**
 - **C-petal-fans (decided 2026-12-08: option b, decision 66):** the seating change (decision 64) turns graduated petals such as `(sc, hdc, 3 dc, hdc, sc)` in a loop into combs. Option (b), seat only fans of one stitch type, keeps them as fans (13 charts change instead of 23). Branch has (a).
 
 ### Amigurumi
@@ -230,6 +230,10 @@ Closed in these batches: **three breaks of old seeds found before merge and fixe
 
 ## Chart follow-ups (2026-12-10)
 
-- **C-blanket-notice — Blanket and project charts are flagged by the chart verdict.** Four presets (circle-to-square, granny-stripe-baby, hexagon, moss-throw) and 35 of 200 blanket-designer seeds have tangled assembled or joined rounds, so the app shows the "can't be charted yet" notice for them. Not covered by the earlier 193-preset sweep. Open.
-- **C-verdict-fans — The chart verdict misses converging fans.** A rounds layout whose stems fan from one point across the circle passes, because the stems converge rather than cross. Needs a separate stem-length or angle criterion. Open.
+- **C-blanket-notice — Blanket and project charts are flagged by the chart verdict.** Four presets (circle-to-square, granny-stripe-baby, hexagon, moss-throw) and 35 of 200 blanket-designer seeds have tangled assembled or joined rounds, so the app shows the "can't be charted yet" notice for them. Not covered by the earlier 193-preset sweep. Open. **Resolved 2026-12-10: corner pins are honoured by the round unwrap, and the first border round is held on the top edge for chain spaces too. Flagged: presets 4 → 0, blanket seeds 35 → 0 of 200.**
+- **C-verdict-fans — The chart verdict misses converging fans.** A rounds layout whose stems fan from one point across the circle passes, because the stems converge rather than cross. Needs a separate stem-length or angle criterion. Open. **Still open 2026-12-10: stem-offset and stem-length statistics overlap between correct and wrong charts, so no criterion was added.**
+- **C-push-out — Rounds pushed far outward to fit their circumference pass the chart verdict.** Seen on preset blanket/mandala round 52 (sc stems about 35× their height), blanket seeds 82, 124, 62, 185, 16, 123, mandala seeds 8, 42, 4, 145, 90, 154, 188, 39, 120 (last shell round at about 2.5× its radius) and doily seeds 26, 148, 142. Open.
+- **C-loop-fans — Fans worked into long chain loops converge to a point** instead of sitting along the loop: vintage petal-5 round 3 (20 dc in a ch-17 loop); probably also Beeton rosettes 4/6/8, point-star-6, star-petals-8, cosy rosette-8. Open.
+- **C-rows-bow — Row bodies bow and drift near the top corners** in the granny-stripe and moss blankets, leaving empty corner areas. Open.
+- **C-square-corners — Circle-to-square outer corners are drawn rounded,** with long curving stems near them. Open.
 

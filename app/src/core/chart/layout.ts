@@ -1056,8 +1056,12 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         if (p && p.resolved) {
           // the first border round's top: stitches of the last row are on the top edge, however low
           // they stand below the row's tallest (a sc beside a bobble)
+          // (and so are its chain spaces — a granny stripe's or a moss stitch's ch-1 spaces, drawn a
+          // little below its tallest tops: projected as they stand, those near a corner fell on the
+          // side beside it, a step back that turned the whole border round the body once more)
           const a = n.into[l];
-          if (isBorder && k === borderStart && !c2cPlaced && 'node' in a && !a.part && graph.nodes[a.node]?.round === k - 1) {
+          const lastRow = 'node' in a ? !a.part && graph.nodes[a.node]?.round === k - 1 : graph.spaces[a.space]?.kind === 'chsp' && graph.spaces[a.space].round === k - 1;
+          if (isBorder && k === borderStart && !c2cPlaced && lastRow) {
             const yTop = Math.min(...rect!.core.map((q) => q.y));
             out.push(F.course(p.x, Math.min(p.y, yTop - 1e-3)));
           } else out.push(F.course(p.x, p.y));
@@ -1321,6 +1325,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         const fanEnd = (i: number) => { const a = graph.nodes[items[i].rep].into[0]; return !!a && 'space' in a && fanSpace[a.space]; };
         if (stIdx.length >= 3) for (const i of [stIdx[0], stIdx[stIdx.length - 1]]) if (!fanEnd(i) && !shellOut.has(items[i].rep)) items[i].w = 25;
       }
+      const cornerPinned = new Set<Item>();
       if (OF && OF.corners >= 3) {
         // corner groups fan round their corner: centred on the corner's bisector
         for (const it of items) {
@@ -1332,6 +1337,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
           // 3.9 — only a group by the piece's own corner turns it)
           if (c2cPlaced && c.d > prevTop + 0.6) continue;
           it.t = OF.cornerS(c.j);
+          cornerPinned.add(it);
         }
       }
       if (OF && !isPoly) {
@@ -1349,21 +1355,36 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       // (round a C2C grid, a corner group's anchors and the stitches beside them can fall a little
       // either side of the corner: a step back that small is not a turn)
       const eps = c2cPlaced && isBorder ? Math.PI / 4 : Math.min(Math.PI / 3, (0.4 * TAU) / nSt);
-      let ref = NaN;
-      for (const it of items) {
+      // (a corner group's place is its corner's, not its anchor's: it can fall a little behind the
+      // stitch before it, or the stitch after it a little behind the corner — up to half a side, as
+      // the corner is the one nearest its anchor. A step back that small next to a corner is not a
+      // turn: taken as one, every corner added a turn and the round swirled round the piece.)
+      const epsCorner = OF && OF.corners >= 3 ? Math.max(eps, Math.PI / OF.corners) : eps;
+      const stCount = items.filter((q) => q.kind === 'st' || q.kind === 'tch').length;
+      let ref = NaN, refPinned = false;
+      for (const [i, it] of items.entries()) {
         if (it.kind === 'join') {
           const n = graph.nodes[it.rep];
           const a = n.into[0];
           const ti = a && 'node' in a ? itemOf[a.node - first] : -1;
-          if (ti >= 0 && Number.isFinite(items[ti].t)) it.t = items[ti].t + (closed ? dir * TAU : 0);
-          if (Number.isFinite(it.t)) ref = it.t;
+          // (a turn only for the join that closes the round: a sl st into the top of the stitch just
+          // made — "dc, ch 4, sl st in top of last dc", a loop closed back onto its stitch on the way —
+          // stays where that stitch is. Taken as the round's join, each such loop added a turn and the
+          // round's stitches stood far round the circle from their anchors.)
+          const onTheWay = ti >= 0 && stCount > 1
+            && items.slice(ti + 1, i).every((q) => q.kind !== 'st' && q.kind !== 'tch');
+          if (ti >= 0 && Number.isFinite(items[ti].t)) it.t = items[ti].t + (closed && !onTheWay ? dir * TAU : 0);
+          if (Number.isFinite(it.t)) { ref = it.t; refPinned = false; }
           continue;
         }
         if (!Number.isFinite(it.t)) continue;
-        if (closed) {
-          if (Number.isFinite(ref)) it.t = ref + dir * (mod(dir * (it.t - ref) + eps, TAU) - eps);
+        const pinned = cornerPinned.has(it);
+        if (closed && Number.isFinite(ref)) {
+          const back = mod(dir * (ref - it.t), TAU);
+          it.t = ref + dir * (mod(dir * (it.t - ref) + eps, TAU) - eps);
+          if ((pinned || refPinned) && back > eps && back <= epsCorner) it.t -= dir * TAU;
         }
-        ref = it.t;
+        ref = it.t; refPinned = pinned;
       }
       // interpolate the rest by width
       const cum: number[] = [];
@@ -1675,6 +1696,11 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         const gapC = Math.max(0, dir * (end - sa));
         v = end - dir * Math.min(lenC(0.24, Math.max(rho, 0.5)), 0.45 * gapC);
       }
+      // (a loop closed back onto the stitch just made, "ch 4, sl st in top of last dc": the sl st on
+      // that stitch's top, where the loop closes — not half-way to the next stitch)
+      const ti = a0 && 'node' in a0 && a0.node >= first && a0.node <= last ? itemOf[a0.node - first] : -1;
+      if (closed && b >= 0 && ti >= 0 && ti < i && Number.isFinite(tgt) && inArm < 0
+        && (items[ti].kind === 'st' || items[ti].kind === 'tch') && items.slice(ti + 1, i).every((q) => q.kind !== 'st' && q.kind !== 'tch')) v = tgt;
       for (const id of it.ids) { S[id] = v; course[id] = 1; }
     });
 
