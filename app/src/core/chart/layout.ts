@@ -1633,7 +1633,10 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
           // (stitches only: a group parted by chains — a V, a mitre's corner "(2 dc, ch 1, 2 dc) in
           // next st", a fringe's loop — is a shape of its own, drawn as before)
           // (nor a mitred frame's: its corner and end fans are opened out round the mitre, mitre.ts)
-          let inc = !mitred && kk.startsWith('n');
+          // (nor stitches worked into a row end, a chain's other side or a gap: "2 sc in each row end
+          // across" runs along the piece's side, drawn by sideRows.ts)
+          const a0 = graph.nodes[solveItems[i].rep].into[0];
+          let inc = !mitred && kk.startsWith('n') && !!a0 && 'node' in a0 && !partOf(a0);
           for (let q = i; q <= j && inc; q++) if (solveItems[q].kind === 'ch') inc = false;
           if (inc) {
             const ts: number[] = [];
