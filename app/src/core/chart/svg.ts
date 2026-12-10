@@ -271,7 +271,10 @@ export function startMarkPath(layout: ChartLayout, r: ChartRound): string {
     // (radial: s is the counter-clockwise angle; a row or a stadium: along s)
     let t = { x: -Math.sin(p0.rot), y: Math.cos(p0.rot) };
     const dir = r.dir || 1;
-    const w = layout.mode === 'radial' && Math.hypot(p0.x, p0.y) > 1e-6 && !r.frame
+    // (lobes, lobes.ts: the way to the round's next stitch)
+    const p1 = r.lobed ? tops.find((q) => Math.hypot(q.x - p0.x, q.y - p0.y) > 0.05) : undefined;
+    const w = p1 ? { x: p1.x - p0.x, y: p1.y - p0.y }
+      : layout.mode === 'radial' && Math.hypot(p0.x, p0.y) > 1e-6 && !r.frame
       ? { x: -Math.sin(p0.s) * dir, y: -Math.cos(p0.s) * dir }
       : { x: dir, y: 0 };
     if (t.x * w.x + t.y * w.y < 0) t = { x: -t.x, y: -t.y };
@@ -332,7 +335,9 @@ export function chartToSvg(full: ChartLayout, o: SvgOptions = {}): string {
   const ghost = W8 ? (o.ghost ?? !o.mono) : false;
   const upto = o.uptoRound ?? layout.rounds.length - 1;
   const scale = o.scale ?? 28;
-  const showFlat = (o.showFlatness ?? true) && !o.mono && (layout.mode === 'radial' || layout.rounds.some((r) => r.border && r.flat && r.flat.class !== 'n/a'));
+  // (a piece laid out as lobes has no flatness bands: the circle rule does not describe it)
+  const showFlat = (o.showFlatness ?? true) && !o.mono && (layout.mode === 'radial' || layout.rounds.some((r) => r.border && r.flat && r.flat.class !== 'n/a'))
+    && !layout.rounds.some((r) => r.lobed);
   const showLabels = o.showLabels ?? true;
   const terms = o.terms ?? 'US';
   // tier view: one tier, the tier in front ghosted
@@ -414,6 +419,8 @@ export function chartToSvg(full: ChartLayout, o: SvgOptions = {}): string {
   if (layout.mode === 'radial') {
     for (const r of layout.rounds) {
       if (r.first < 0 || r.index > upto || (tierRounds && !tierRounds.has(r.index))) continue;
+      // (lobes: drawn by their symbols alone, lobes.ts)
+      if (r.lobed) continue;
       if (r.pointed) {
         // judged by blocking, not by the circle rule: no tint (a filled star reads as a flower), only
         // the faint dashed outline it is pinned out to — through the arm tips and the valley pins

@@ -173,6 +173,12 @@ export interface ChartRound {
    * into free loops): laid out at the height it is worked to and drawn as a layer behind. No band.
    */
   behind?: boolean;
+  /**
+   * Laid out as lobes (lobes.ts): chain loops thrown out from the ring and covered on both sides, and
+   * the rounds round their outline. Not a ring about the centre: no flatness band; drawn by its
+   * symbols alone.
+   */
+  lobed?: boolean;
   /** Pointed rounds: the arms (base angle, base radius and tip radius) in working order. */
   arms?: ChartArm[];
   /**
