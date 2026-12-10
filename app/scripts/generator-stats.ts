@@ -21,6 +21,9 @@ import { compilePattern } from '../src/core/notation';
 import type { ParamSet } from '../src/core/params';
 import { initialState, paramsOf, specOf } from '../src/features/designer/state';
 import { initialMandala, mandalaParams, surpriseSpec } from '../src/features/designer/mandala/state';
+import { initialSnow } from '../src/features/designer/state';
+import { snowParams } from '../src/features/designer/snowflake/params';
+import { generateSnowflake, randomSnowflake } from '../src/core/generate/snowflake';
 
 const arg = (k: string) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : undefined; };
 const designer = arg('--designer') ?? 'doily';
@@ -35,6 +38,8 @@ interface Row {
   faithful: boolean; tangled: number[]; ms: number; errors: number; plans?: number;
   /** first planned round whose mirror model is not `kept` (asked for a mirror, came out C) */
   loss?: string;
+  /** snowflake: the designer's own check (body flat by the default rule, bridges, arms, crisp) */
+  checkOk?: boolean;
 }
 
 function lossOf(plan: Plan): string {
@@ -82,7 +87,26 @@ function mandala(seed: number): Row {
   return withPlans(plans, judge(seed, r.text, spec.mirror, params, size || 30, ms, r.stats.diameterMm / 10, () => plan));
 }
 
-const run = designer === 'mandala' ? mandala : doily;
+/**
+ * Snowflakes are mirror-symmetric by construction (every one "asks"); only the body rounds (not
+ * the pointed arm round or the frame) are judged by the flatness rule, as the page does.
+ */
+function snowflake(seed: number): Row {
+  const st = { ...initialSnow, sizeCm: size || initialSnow.sizeCm };
+  const params = snowParams(st.paramsId);
+  const t = performance.now();
+  const spec = randomSnowflake(seed, { bold: st.bold, spiky: st.spiky, ornate: st.ornate, sizeCm: [Math.max(3, st.sizeCm - 1), st.sizeCm + 1], params, version: (version ?? 2) as never });
+  const r = generateSnowflake(spec, params);
+  const ms = performance.now() - t;
+  const row = judge(seed, r.text, true, params, st.sizeCm, ms, r.stats.diameterMm / 10);
+  const g = r.pattern!.graph;
+  const flat = analyzeFlatness(g, params, { rule: 'v0.4.4' });
+  const body = r.rounds.map((x, i) => ({ x, f: flat.rounds[i] })).filter(({ x }) => x.kind !== 'arms' && x.kind !== 'frame' && x.class !== 'pointed');
+  const bad = body.filter(({ f }) => f && f.class !== 'n/a' && f.class !== 'flat');
+  return { ...row, flat: bad.length === 0, checkOk: r.check.ok, flatRounds: body.length - bad.length, rounds: body.length };
+}
+
+const run = designer === 'mandala' ? mandala : designer === 'snowflake' ? snowflake : doily;
 const rows: Row[] = [];
 for (let s = s0; s <= s1; s++) {
   try { rows.push(run(s)); } catch (e) { console.error(`seed ${s}: ${(e as Error).message}`); }
@@ -102,6 +126,7 @@ console.log(JSON.stringify({
   flat044: pct(rows.filter((r) => r.flat).length, rows.length),
   chartTangled: pct(rows.filter((r) => !r.faithful).length, rows.length), tangledSeeds: rows.filter((r) => !r.faithful).map((r) => r.seed),
   losses: Object.entries(rows.reduce((m, r) => { if (r.loss) { const k = r.loss.replace(/@\d+/, '').replace(/\/\d+/, ''); m[k] = (m[k] ?? 0) + 1; } return m; }, {} as Record<string, number>)).sort((a, b) => b[1] - a[1]),
+  ...(designer === 'snowflake' ? { snowCheckOk: pct(rows.filter((r) => r.checkOk).length, rows.length) } : {}),
   compileErrors: rows.filter((r) => r.errors).length,
   plansP50: q(rows.map((r) => r.plans ?? 0), 0.5), plansP90: q(rows.map((r) => r.plans ?? 0), 0.9),
   msP50: Math.round(q(ms, 0.5)), msP90: Math.round(q(ms, 0.9)), msMax: Math.round(Math.max(...ms)), msTotal: Math.round(ms.reduce((a, b) => a + b, 0)),
