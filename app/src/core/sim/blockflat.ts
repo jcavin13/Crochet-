@@ -898,11 +898,13 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
   };
   const free: number[] = [];
   for (let p = 0; p < N; p++) if (inc[p] && !pinned[p]) free.push(p);
+  // (2026-12-10) the energy and gradient loops index a typed copy (the solve spends most of its time there)
+  const freeIdx = Int32Array.from(free), nFree = freeIdx.length;
   const Y3 = new Float64Array(3 * N), G3 = new Float64Array(3 * N);
   let base = new Float64Array(2 * N);   // the fixed coordinates (pins) and start
   const load = (x: Float64Array) => {
     for (let p = 0; p < N; p++) { Y3[3 * p] = base[2 * p]; Y3[3 * p + 1] = base[2 * p + 1]; Y3[3 * p + 2] = 0; }
-    free.forEach((p, q) => { Y3[3 * p] = x[2 * q]; Y3[3 * p + 1] = x[2 * q + 1]; });
+    for (let q = 0; q < nFree; q++) { const p = freeIdx[q]; Y3[3 * p] = x[2 * q]; Y3[3 * p + 1] = x[2 * q + 1]; }
   };
   // fan contact (physics.md §7.3): consecutive fan stitch tops keep their angular order
   const contact = barPairs(net, bars, config.k_course * bc.order_stiffness);
@@ -916,7 +918,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
     if (order.a.length) E += orderEnergy(order, Y3, G3, sNow);
     if (contact.a.length) E += barEnergy(contact, Y3, G3);
     if (rings.a.length) E += ringEnergy(rings, Y3, G3);
-    free.forEach((p, q) => { g[2 * q] = G3[3 * p]; g[2 * q + 1] = G3[3 * p + 1]; });
+    for (let q = 0; q < nFree; q++) { const p = freeIdx[q]; g[2 * q] = G3[3 * p]; g[2 * q + 1] = G3[3 * p + 1]; }
     return E;
   };
 

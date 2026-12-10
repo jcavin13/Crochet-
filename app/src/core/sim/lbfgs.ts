@@ -100,6 +100,11 @@ export class Lbfgs {
   private S: Float64Array[] = [];
   private Y: Float64Array[] = [];
   private rho: number[] = [];
+  /** per stored pair: s'y and y'y (the newest pair's ratio scales H0) */
+  private sy: number[] = [];
+  private yy: number[] = [];
+  /** (2026-12-10) arrays of dropped pairs, reused for new ones (no allocation per iteration) */
+  private spare: Float64Array[] = [];
   private d: Float64Array;
   private xt: Float64Array;
   private gt: Float64Array;
@@ -139,32 +144,55 @@ export class Lbfgs {
     if (this.status !== 'running') return this.status;
     const { x, g, d } = this;
     const n = x.length;
-    // search direction d = -H g (two-loop recursion; H0 = s'y / y'y of the newest pair)
-    for (let i = 0; i < n; i++) d[i] = -g[i];
+    // search direction d = -H g (two-loop recursion; H0 = s'y / y'y of the newest pair).
+    // (2026-12-10) Each pass over d also forms the dot product the next step needs, summed in the same
+    // order as dot() over the same values, and s'y, y'y are kept from when the pair was stored: the
+    // same arithmetic as one loop per operation (bit for bit), with about half the passes over memory.
     const k = this.S.length;
-    for (let j = k - 1; j >= 0; j--) {
-      const a = this.rho[j] * dot(this.S[j], d);
-      this.alphaBuf[j] = a;
-      const y = this.Y[j];
-      for (let i = 0; i < n; i++) d[i] -= a * y[i];
+    const { S, Y, rho, alphaBuf: al } = this;
+    let acc = 0;   // the next dot product
+    if (k > 0) {
+      const sn = S[k - 1];
+      for (let i = 0; i < n; i++) { const v = -g[i]; d[i] = v; acc += sn[i] * v; }
+    } else {
+      for (let i = 0; i < n; i++) d[i] = -g[i];
+    }
+    for (let j = k - 1; j >= 1; j--) {
+      const a = rho[j] * acc;
+      al[j] = a;
+      const y = Y[j], sn = S[j - 1];
+      acc = 0;
+      for (let i = 0; i < n; i++) { const v = d[i] - a * y[i]; d[i] = v; acc += sn[i] * v; }
     }
     if (k > 0) {
-      const gamma = dot(this.S[k - 1], this.Y[k - 1]) / dot(this.Y[k - 1], this.Y[k - 1]);
-      for (let i = 0; i < n; i++) d[i] *= gamma;
+      // the last pair, then the scaling by gamma = s'y / y'y, then y_0'd
+      const a = rho[0] * acc;
+      al[0] = a;
+      const y = Y[0], y0 = Y[0];
+      const gamma = this.sy[k - 1] / this.yy[k - 1];
+      acc = 0;
+      for (let i = 0; i < n; i++) { const v = (d[i] - a * y[i]) * gamma; d[i] = v; acc += y0[i] * v; }
     }
+    let dg = 0, dd = 0;
     for (let j = 0; j < k; j++) {
-      const b = this.rho[j] * dot(this.Y[j], d);
-      const s = this.S[j], a = this.alphaBuf[j];
-      for (let i = 0; i < n; i++) d[i] += s[i] * (a - b);
+      const b = rho[j] * acc;
+      const s = S[j], c = al[j] - b;
+      acc = 0;
+      if (j + 1 < k) {
+        const yn = Y[j + 1];
+        for (let i = 0; i < n; i++) { const v = d[i] + s[i] * c; d[i] = v; acc += yn[i] * v; }
+      } else {
+        for (let i = 0; i < n; i++) { const v = d[i] + s[i] * c; d[i] = v; dg += v * g[i]; dd += v * v; }
+      }
     }
-    const dg = dot(d, g);
+    if (k === 0) for (let i = 0; i < n; i++) { const v = d[i]; dg += v * g[i]; dd += v * v; }
     if (!(dg < 0)) {
       // not a descent direction: refresh the memory (L-BFGS-B does the same)
       if (k === 0) { this.status = 'stalled'; return this.status; }
       this.resetMemory();
       return this.status;
     }
-    const dn = Math.sqrt(dot(d, d));
+    const dn = Math.sqrt(dd);
     const step0 = (this.strict ? k === 0 : this.iter === 0 && !this.refreshed) ? Math.min(1 / dn, 1e10) : 1;
     const f0 = this.f;
     const stp = this.lineSearch(f0, dg, step0);
@@ -176,7 +204,7 @@ export class Lbfgs {
       return this.status;
     }
     // accept: s = xt - x, y = gt - g
-    const s = new Float64Array(n), y = new Float64Array(n);
+    const s = this.spare.pop() ?? new Float64Array(n), y = this.spare.pop() ?? new Float64Array(n);
     for (let i = 0; i < n; i++) { s[i] = this.xt[i] - x[i]; y[i] = this.gt[i] - g[i]; }
     const sg0 = stp * dg;   // s'g_old
     x.set(this.xt);
@@ -189,14 +217,22 @@ export class Lbfgs {
     // L-BFGS-B skips the update when s'y <= eps * (-s'g_old)
     const sy = dot(s, y);
     if (sy > 2.220446049250313e-16 * -sg0) {
-      if (this.S.length === this.mMax) { this.S.shift(); this.Y.shift(); this.rho.shift(); }
-      this.S.push(s); this.Y.push(y); this.rho.push(1 / sy);
+      if (this.S.length === this.mMax) {
+        this.spare.push(this.S.shift()!, this.Y.shift()!);
+        this.rho.shift(); this.sy.shift(); this.yy.shift();
+      }
+      this.S.push(s); this.Y.push(y); this.rho.push(1 / sy); this.sy.push(sy); this.yy.push(dot(y, y));
+    } else {
+      this.spare.push(s, y);
     }
     return this.status;
   }
 
   private refreshed = false;
-  private resetMemory() { this.S = []; this.Y = []; this.rho = []; this.refreshed = true; }
+  private resetMemory() {
+    this.spare.push(...this.S, ...this.Y);
+    this.S = []; this.Y = []; this.rho = []; this.sy = []; this.yy = []; this.refreshed = true;
+  }
 
   /** Evaluate at x + a d into xt/gt; returns f. */
   private phi(a: number): number {
