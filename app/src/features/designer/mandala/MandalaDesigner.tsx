@@ -31,7 +31,7 @@ import { RedoIcon, UndoIcon } from '../icons';
 import { useDesignYarn } from '../yarn';
 import { resolveUnlocked } from '../state';
 import {
-  MANDALA_USUAL, SURPRISE_ORDERS, computeMandala, initialMandala, mandalaPresetPick, surpriseConstraints, layersSpec, mandalaParams, surpriseSpec, toMandalaLayers, variationHolds, variationSeeds, type MandalaLayer, type MandalaState,
+  MANDALA_USUAL, SURPRISE_ORDERS, computeMandala, dressDrawn, initialMandala, mandalaPresetPick, mandalaSettings, surpriseConstraints, layersSpec, mandalaParams, surpriseSpec, toMandalaLayers, variationHolds, variationSeeds, type MandalaLayer, type MandalaState,
 } from './state';
 import { MANDALA_RECIPES } from '@/core/generate/mandala/recipes';
 import { OFFERED_MANDALA_RECIPES } from '@/core/generate/mandala/recipes4';
@@ -127,9 +127,7 @@ export default function MandalaDesigner({ state, setState, kindSwitch }: { state
   // last design that worked, instead of crashing the page on every visit (the state is saved)
   const drawnG = useMemo(() => (deferred.mode === 'random' ? guarded<MandalaSpec | null>(() => surpriseSpec(deferred), () => null) : { value: null }), [surpriseKey, deferred.mode]); // eslint-disable-line react-hooks/exhaustive-deps
   const drawn = drawnG.value;
-  const asked: MandalaSpec = useMemo(() => (drawn
-    ? { ...drawn, palette: deferred.palette, colorPlan: deferred.colorPlan, title: deferred.title || undefined, terms: deferred.terms }
-    : layersSpec(deferred)), [drawn, deferred]);
+  const asked: MandalaSpec = useMemo(() => (drawn ? dressDrawn(drawn, deferred) : layersSpec(deferred)), [drawn, deferred]);
   const lastGood = useRef<MandalaMade | null>(null);
   const made = useMemo((): Guarded<MandalaMade> => {
     const fallback = () => lastGood.current ?? makeMandala(layersSpec(initialMandala), params);
@@ -143,7 +141,8 @@ export default function MandalaDesigner({ state, setState, kindSwitch }: { state
   const call = useMemo<GeneratorCall>(() => ({ generator: 'mandala', input: { spec, params } }), [spec, params]);
   // a preset opens from its frozen text (data/presets), anything else from the generator
   const shown = useFrozenText(call, result.text, mandalaTexts);
-  const { actions } = useSaveOpen(shown.text, { call, entry: shown.latest ? undefined : shown.entry });
+  // a "surprise me" draw keeps the settings that drew it (only when the shown spec is that draw)
+  const { actions } = useSaveOpen(shown.text, { call, entry: shown.latest ? undefined : shown.entry, settings: drawn && !drawnG.error && !made.error ? mandalaSettings(deferred) : undefined });
   const yarn = useDesignYarn(result.pattern, params);
   const yarnColors = useMemo(() => (result.pattern ? yarnColorsOf(result.pattern) : undefined), [result.pattern]);
 

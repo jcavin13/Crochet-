@@ -6,6 +6,8 @@ import {
 import type { Engine, Plan, ShapeTarget } from '@/core/generate';
 import { paramSetById, paramsFile, type ParamSet } from '@/core/params';
 import type { Mode } from '../state';
+import type { GeneratorCall } from '@/app/frozen/key';
+import type { SavedSettings } from '@/store/types';
 
 /** A layer of the mandala stack: a round spec, its hand-tapped colour, and the lock flag. */
 export interface MandalaLayer extends MandalaRound {
@@ -146,6 +148,25 @@ export function surpriseSpec(state: MandalaState): MandalaSpec {
   const params = mandalaParams(state);
   const spec = randomMandala(state.seed, { ...surpriseConstraints(state), sizeCm: state.targetCm || 30, params, target: state.target, terms: state.terms, colorPlan: state.colorPlan });
   return { ...spec, palette: state.palette, colorPlan: state.colorPlan, title: state.title || undefined };
+}
+
+/** The page's spec for a "surprise me" draw: the draw dressed in the page's colours, title and terms. */
+export const dressDrawn = (drawn: MandalaSpec, state: MandalaState): MandalaSpec =>
+  ({ ...drawn, palette: state.palette, colorPlan: state.colorPlan, title: state.title || undefined, terms: state.terms });
+
+/**
+ * The page settings a saved "surprise me" mandala keeps, so "Regenerate with the latest designer" can
+ * draw them again with the sampler of the day (issues G9); undefined for a layer stack or a preset.
+ */
+export function mandalaSettings(state: MandalaState): SavedSettings | undefined {
+  return state.mode === 'random' ? { designer: 'mandala', state } : undefined;
+}
+
+/** The page's call for saved settings, with today's sampler and engine (issues G9). */
+export function latestMandalaCall(saved: unknown): GeneratorCall {
+  const state = migrateMandala(saved);
+  const params = mandalaParams(state);
+  return { generator: 'mandala', input: { spec: dressDrawn(surpriseSpec(state), state), params } };
 }
 
 export function computeMandala(spec: MandalaSpec, params: ParamSet): { result: MandalaResult; plan: Plan } {
