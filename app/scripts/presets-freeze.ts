@@ -1,30 +1,38 @@
 /**
- * Freeze the curated presets (seed contract, decision 65, guarantee 2): write each preset's pattern
- * text, as today's generator makes it, to data/presets/<designer>/<id>.cro, list them in
- * data/presets/manifest.json (with the key of the exact generator input the page asks for), and keep
- * one row per file in data/MANIFEST.csv (data/README.md). The app opens a preset from this text.
+ * The curated presets as frozen text (seed contract, decision 65, guarantee 2): each preset's pattern
+ * text lives in data/presets/<designer>/<id>.cro, listed in data/presets/manifest.json with the key of
+ * the exact generator input the page asks for, and one row per file in data/MANIFEST.csv
+ * (data/README.md). The app opens a preset from this text.
  *
- *   npm run presets:freeze                 write every snapshot (only files that changed are touched)
- *   npm run presets:freeze -- --check      change nothing; exit 1 if a snapshot, the manifest or a
- *                                          MANIFEST.csv row is missing, stale or extra
+ *   npm run presets:freeze -- --check      change nothing; exit 1 when a catalogue preset is missing
+ *                                          from the manifest (or listed under another key), a snapshot
+ *                                          is missing, extra, or not the text the manifest recorded
+ *                                          (sha256, length), a snapshot no longer compiles to the stitch
+ *                                          graph recorded in app/src/app/frozen/compiled.json, or a
+ *                                          MANIFEST.csv row is stale
+ *   npm run presets:freeze                 freeze presets that are NEW to the catalogue (their text as
+ *                                          today's generator makes it) and record their compiled graph;
+ *                                          a snapshot already frozen is never rewritten
  *   npm run presets:freeze -- --only doily one designer (with --check too)
  *
- * A snapshot that differs from today's output is a preset that would change for the people who use
- * it: re-freezing it is a conscious decision (phase 2 of the contract), never a routine step.
+ * The check reads the snapshots and compiles them; it never re-runs a generator, so a new designer
+ * version (generators v7) changes what a seed makes without touching any preset. A frozen preset is
+ * text forever: to change one, add a preset under a new id.
  */
-import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DESIGNERS, presetCatalog, type Designer } from '../src/app/frozen/catalog';
 import { runGenerator } from '../src/app/frozen/generators';
 import { presetKey } from '../src/app/frozen/key';
+import { sha16, stitchFingerprint, type CompiledRecord } from '../src/app/frozen/compiled';
 import { MANIFEST_VERSION, type FrozenManifest, type FrozenEntry } from '../src/app/frozen/manifest';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DIR = join(ROOT, 'data', 'presets');
 const MANIFEST_JSON = join(DIR, 'manifest.json');
 const MANIFEST_CSV = join(ROOT, 'data', 'MANIFEST.csv');
+const COMPILED_JSON = join(ROOT, 'app', 'src', 'app', 'frozen', 'compiled.json');
 const DATE = '2026-12-08';
 
 const check = process.argv.includes('--check');
@@ -32,59 +40,69 @@ const onlyArg = process.argv.indexOf('--only');
 const only = onlyArg > 0 ? (process.argv[onlyArg + 1] as Designer) : undefined;
 if (only && !DESIGNERS.includes(only)) { console.error(`--only: one of ${DESIGNERS.join(', ')}`); process.exit(2); }
 
-const sha = (s: string) => createHash('sha256').update(s).digest('hex').slice(0, 16);
 const rel = (p: string) => relative(ROOT, p).split('\\').join('/');
 const problems: string[] = [];
-
-// 1. today's text of every preset
 const t0 = Date.now();
-const fresh: { entry: FrozenEntry; text: string }[] = [];
-for (const e of presetCatalog(only)) {
-  const t = Date.now();
+
+const old: FrozenManifest = existsSync(MANIFEST_JSON) ? JSON.parse(readFileSync(MANIFEST_JSON, 'utf8')) : { version: MANIFEST_VERSION, about: '', presets: [] };
+const compiled: CompiledRecord = existsSync(COMPILED_JSON) ? JSON.parse(readFileSync(COMPILED_JSON, 'utf8')) : { about: '', presets: {} };
+const byFile = new Map(old.presets.map((e) => [e.file, e]));
+const catalog = presetCatalog(only);
+const files = new Set(catalog.map((e) => `${e.designer}/${e.file}.cro`));
+if (files.size !== catalog.length) problems.push('two presets of one designer map to the same file name');
+
+// 1. every catalogue preset: listed under the page's key, its snapshot the recorded text
+const added: FrozenEntry[] = [];
+let wrote = 0;
+for (const e of catalog) {
+  const file = `${e.designer}/${e.file}.cro`;
+  const path = join(DIR, file);
+  const listed = byFile.get(file);
+  const key = presetKey(e.call);
+  if (listed) {
+    if (listed.key !== key) problems.push(`${file}: the page now asks the generator for another input (key ${key}, frozen under ${listed.key}) — the preset would no longer open from its snapshot`);
+    if (listed.generator !== e.call.generator) problems.push(`${file}: listed for the ${listed.generator} generator, the page uses ${e.call.generator}`);
+    if (!existsSync(path)) { problems.push(`${file}: missing`); continue; }
+    const text = readFileSync(path, 'utf8');
+    if (sha16(text) !== listed.sha256 || text.length !== listed.chars) problems.push(`${file}: not the text the manifest recorded (sha256 ${listed.sha256}, ${listed.chars} chars)`);
+    const fp = stitchFingerprint(text);
+    const want = compiled.presets[file];
+    if (want === undefined) {
+      if (check) problems.push(`${file}: no compiled graph recorded in ${rel(COMPILED_JSON)}`);
+      else { compiled.presets[file] = fp; wrote++; }
+    } else if (want !== fp) problems.push(`${file}: compiles to other stitches than when it was frozen (${want} → ${fp}): a notation or compiler change broke guarantee 1`);
+    continue;
+  }
+  // a preset new to the catalogue: frozen now, from today's generator
+  if (check) { problems.push(`${file}: not frozen (a new preset: run npm run presets:freeze)`); continue; }
   let text: string;
   try { text = runGenerator(e.call); } catch (err) { problems.push(`${e.designer}/${e.id}: the generator failed: ${(err as Error).message}`); continue; }
-  // stored exactly as generated (no newline added): the page shows and saves this very text
-  const file = `${e.designer}/${e.file}.cro`;
-  fresh.push({ entry: { designer: e.designer, id: e.id, label: e.label, file, generator: e.call.generator, key: presetKey(e.call), sha256: sha(text), chars: text.length }, text });
-  const ms = Date.now() - t;
-  if (ms > 2000) console.log(`  slow: ${file} ${(ms / 1000).toFixed(1)} s`);
-}
-const files = new Set(fresh.map((f) => f.entry.file));
-if (files.size !== fresh.length) problems.push('two presets of one designer map to the same file name');
-
-// 2. the snapshots
-const old: FrozenManifest | undefined = existsSync(MANIFEST_JSON) ? JSON.parse(readFileSync(MANIFEST_JSON, 'utf8')) : undefined;
-const kept = (old?.presets ?? []).filter((p) => only && p.designer !== only);
-const manifest: FrozenManifest = {
-  version: MANIFEST_VERSION,
-  about: 'Frozen pattern text of the curated presets (seed contract, decision 65). Written by `npm run presets:freeze` (app/scripts/presets-freeze.ts); the app opens a preset from its file when the page asks the generator for the input whose key is listed. Do not edit by hand.',
-  presets: [...kept, ...fresh.map((f) => f.entry)].sort((a, b) => a.file.localeCompare(b.file)),
-};
-let wrote = 0;
-for (const { entry, text } of fresh) {
-  const path = join(DIR, entry.file);
-  const now = existsSync(path) ? readFileSync(path, 'utf8') : undefined;
-  if (now === text) continue;
-  if (check) { problems.push(now === undefined ? `${entry.file}: missing` : `${entry.file}: differs from what the generator makes today`); continue; }
+  if (existsSync(path) && readFileSync(path, 'utf8') !== text) { problems.push(`${file}: a file of that name exists and is not listed; remove it by hand if it is stale`); continue; }
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, text);
+  compiled.presets[file] = stitchFingerprint(text);
+  added.push({ designer: e.designer, id: e.id, label: e.label, file, generator: e.call.generator, key, sha256: sha16(text), chars: text.length });
   wrote++;
 }
-// files no preset owns any more
+
+// 2. nothing frozen that the catalogue no longer offers, no stray files
+for (const p of old.presets) if ((!only || p.designer === only) && !files.has(p.file)) problems.push(`${p.file}: frozen, but no catalogue preset of that name (a preset is never dropped silently: saved links open it)`);
 for (const d of only ? [only] : DESIGNERS) {
   const dir = join(DIR, d);
   if (!existsSync(dir)) continue;
-  for (const f of readdirSync(dir)) {
-    if (files.has(`${d}/${f}`)) continue;
-    if (check) problems.push(`${d}/${f}: no preset of that name`);
-    else { rmSync(join(dir, f)); wrote++; }
-  }
+  for (const f of readdirSync(dir)) if (!byFile.has(`${d}/${f}`) && !added.some((a) => a.file === `${d}/${f}`)) problems.push(`${d}/${f}: no manifest entry for it`);
 }
-const manifestText = JSON.stringify(manifest, null, 1) + '\n';
-if (!existsSync(MANIFEST_JSON) || readFileSync(MANIFEST_JSON, 'utf8') !== manifestText) {
-  if (check) problems.push('data/presets/manifest.json: stale (keys, labels or files changed)');
-  else { mkdirSync(DIR, { recursive: true }); writeFileSync(MANIFEST_JSON, manifestText); wrote++; }
-}
+for (const f of Object.keys(compiled.presets)) if (!byFile.has(f) && !added.some((a) => a.file === f)) problems.push(`${rel(COMPILED_JSON)}: ${f} is not a frozen preset`);
+
+const manifest: FrozenManifest = added.length
+  ? { ...old, version: MANIFEST_VERSION, presets: [...old.presets, ...added].sort((a, b) => a.file.localeCompare(b.file)) }
+  : old;
+if (added.length) { writeFileSync(MANIFEST_JSON, JSON.stringify(manifest, null, 1) + '\n'); wrote++; }
+const compiledText = JSON.stringify({
+  about: 'What each frozen preset (data/presets) compiles to: a hash of its stitch graph and its warning codes (app/src/app/frozen/compiled.ts). Checked by npm run presets:freeze -- --check and the frozen-preset tests (seed contract, decision 65, guarantee 1). Never rewritten for an existing preset.',
+  presets: Object.fromEntries(Object.entries(compiled.presets).sort(([a], [b]) => a.localeCompare(b))),
+}, null, 1) + '\n';
+if (!check && (!existsSync(COMPILED_JSON) || readFileSync(COMPILED_JSON, 'utf8') !== compiledText)) writeFileSync(COMPILED_JSON, compiledText);
 
 // 3. data/MANIFEST.csv: one row per file in data/presets/
 const csv = (s: string) => (/[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
@@ -113,4 +131,4 @@ if (problems.length) {
   console.error(`presets:freeze${check ? ' --check' : ''}: ${problems.length} problem(s)\n  ${problems.join('\n  ')}`);
   process.exit(1);
 }
-console.log(`${fresh.length} presets ${check ? 'match their frozen text' : `frozen (${wrote} file(s) written)`} in ${secs} s — ${rel(DIR)}`);
+console.log(`${catalog.length} presets ${check ? "match their frozen text and compiled graphs" : `checked (${added.length} new preset(s) frozen, ${wrote} file(s) written)`} in ${secs} s — ${rel(DIR)}`);
