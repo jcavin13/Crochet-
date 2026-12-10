@@ -105,6 +105,24 @@ export function nodesInSpace(g: Graph, s: number): number[] {
   for (const n of g.nodes) if (n.into.some((a) => 'space' in a && a.space === s)) out.push(n.id);
   return out;
 }
+/**
+ * `nodesInSpace` for every space at once, in one pass over the nodes (the same lists, in the same
+ * order): calling it per space is quadratic, and a 49k-stitch moss-stitch throw with thousands of
+ * ch-1 spaces spent 25 s there (app pass 2026-12-10, A1).
+ */
+export function spaceMembers(g: Graph): number[][] {
+  const out: number[][] = g.spaces.map(() => []);
+  for (const n of g.nodes) {
+    for (let k = 0; k < n.into.length; k++) {
+      const a = n.into[k];
+      if (!('space' in a)) continue;
+      const list = out[a.space];
+      // distinct: a node with two legs into one space is listed once (its id is the last one pushed)
+      if (list && list[list.length - 1] !== n.id) list.push(n.id);
+    }
+  }
+  return out;
+}
 export const isMagicRing = (g: Graph, s: number) => g.spaces[s].kind === 'ring' && g.spaces[s].chains.length === 0;
 
 function param(set: ParamSet, t: string, key: 'width' | 'height' | 'stiffness'): number {
@@ -122,11 +140,11 @@ function param(set: ParamSet, t: string, key: 'width' | 'height' | 'stiffness'):
  * chain of the first of them (it only carries the hook to where the round's first stitch is made;
  * stitches worked into a space slide along the loop, so the arm sits where it sits in every repeat).
  */
-export function seamSlipStitches(g: Graph, bases: Set<number>): Map<number, number> {
+export function seamSlipStitches(g: Graph, bases: Set<number>, members: number[][] = spaceMembers(g)): Map<number, number> {
   const out = new Map<number, number>();
   for (const s of g.spaces) {
     if (s.kind !== 'chsp') continue;
-    const mem = nodesInSpace(g, s.id);
+    const mem = members[s.id];
     if (mem.length < 2 || !mem.some((v) => bases.has(v))) continue;
     const f = mem[0], nd = g.nodes[f];
     if (nd.type !== 'slst') continue;
@@ -143,13 +161,13 @@ export function tchSpace(g: Graph, chains: number[]): boolean {
   return chains.length > 0 && chains.every((c) => g.nodes[c].role === 'tch');
 }
 
-export function resolveAnchorParticles(g: Graph, spaceParticle: Map<number, number>, seam: Map<number, number> = new Map()): number[][] {
+export function resolveAnchorParticles(g: Graph, spaceParticle: Map<number, number>, seam: Map<number, number> = new Map(), members: number[][] = spaceMembers(g)): number[][] {
   const orderInSpace = new Map<number, Map<number, number>>();
   for (const s of g.spaces) {
     const m = new Map<number, number>();
     // N7: a seam slip stitch of an arm space takes no share; it attaches where the first other member does
     const sl = seam.get(s.id);
-    nodesInSpace(g, s.id).filter((v) => v !== sl).forEach((nid, idx) => m.set(nid, idx + 1));
+    members[s.id].filter((v) => v !== sl).forEach((nid, idx) => m.set(nid, idx + 1));
     orderInSpace.set(s.id, m);
   }
   // N23: only in a C2C piece (the chart's rule) is a turning-chain space a tile, entered from its top
@@ -460,7 +478,8 @@ export function buildNetwork(input: Pattern | Graph, params: ParamSet, config: S
   }
   const nParticles = n + spaceParticle.size;
   const pointedLoops = findPointedLoops(g, w);
-  const anchors = resolveAnchorParticles(g, spaceParticle, seamSlipStitches(g, armBases(g, pointedLoops)));
+  const members = spaceMembers(g);
+  const anchors = resolveAnchorParticles(g, spaceParticle, seamSlipStitches(g, armBases(g, pointedLoops), members), members);
 
   // N24: a spike ("sc in next st 2 rnds below") draws its loop up past the rounds it skips: it is as
   // tall as its own height plus the stitches it passes down through (the path from the round
