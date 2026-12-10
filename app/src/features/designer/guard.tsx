@@ -31,11 +31,11 @@ export function DesignError({ message, onNewSeed, onUndo, onStartOver, children 
 }) {
   return (
     <div className="dz-error" role="alert">
-      <p className="dz-error__title"><strong>This design could not be made. Try another seed.</strong></p>
+      <p className="dz-error__title"><strong>This design could not be made. Try another variation.</strong></p>
       <p className="small">The preview below is the last design that worked; the settings above are kept so you can change them.</p>
       <p className="small muted dz-error__msg">{message}</p>
       <div className="dz-error__actions">
-        {onNewSeed && <Button size="sm" variant="primary" onClick={onNewSeed}>Another seed</Button>}
+        {onNewSeed && <Button size="sm" variant="primary" onClick={onNewSeed}>Another variation</Button>}
         {onUndo && <Button size="sm" onClick={onUndo}>Undo the last change</Button>}
         {onStartOver && <Button size="sm" onClick={onStartOver}>Start over</Button>}
         {children}

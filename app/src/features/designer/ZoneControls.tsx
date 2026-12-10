@@ -50,7 +50,7 @@ const GROWTH_WORDS: Record<GrowthStyle, string> = {
   vintage: 'Vintage growth: the count held from the centre, the chains growing longer, one late re-cut by ×3 – ×6 onto a solid round, then a fine net to the edge.',
 };
 export function GrowthPicker({ value, onChange }: { value: GrowthStyle | undefined; onChange: (v: GrowthStyle | undefined) => void }) {
-  const opts: { v: GrowthStyle | undefined; label: string }[] = [{ v: undefined, label: 'Seed chooses' }, { v: 'double', label: 'Doubling' }, { v: 'vintage', label: 'Vintage growth' }];
+  const opts: { v: GrowthStyle | undefined; label: string }[] = [{ v: undefined, label: 'Variation chooses' }, { v: 'double', label: 'Doubling' }, { v: 'vintage', label: 'Vintage growth' }];
   return (
     <div className="stack zc-growth">
       <div className="dz-orders zc-orders" role="group" aria-label="Growth">
