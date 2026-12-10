@@ -80,4 +80,22 @@ describe('flatness messages in plain words (display only)', () => {
     }
     expect(plainFlatness('Rnd 1 lies flat.')).toBe('Rnd 1 lies flat.');
   });
+  it('E7: "(−1 sts, within tolerance)" in plain words', () => {
+    expect(plainFlatness('Rnd 7 lies flat (+3 sts, within tolerance).')).toBe('Rnd 7 lies flat (3 sts over, close enough to lie flat).');
+    expect(plainFlatness('Rnd 4 lies flat (−1 sts, within tolerance).')).toBe('Rnd 4 lies flat (1 st short, close enough to lie flat).');
+    expect(plainFlatness('Rnd 4 lies flat (circle; −2 sts, within tolerance).')).toBe('Rnd 4 lies flat (circle; 2 sts short, close enough to lie flat).');
+    expect(plainFlatness('Rnd 3: corners lie flat (+0.5 st per corner, within tolerance).')).toBe('Rnd 3: corners lie flat (0.5 st per corner over, close enough to lie flat).');
+    expect(plainFlatness('Top — fits (+2, within tolerance).')).toBe('Top — fits (2 over, close enough to lie flat).');
+    // every built-in's round messages: none keeps the internal phrase
+    let seen = 0;
+    for (const t of ALL) {
+      const { pattern } = compilePattern(t);
+      if (!pattern) continue;
+      for (const r of analyzeFlatness(pattern.graph, paramsFor(pattern)).rounds) {
+        if (/within tolerance/.test(r.message)) seen++;
+        expect(plainFlatness(r.message)).not.toMatch(/within tolerance/);
+      }
+    }
+    expect(seen).toBeGreaterThan(0);
+  }, 60_000);
 });

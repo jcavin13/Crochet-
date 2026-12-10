@@ -261,7 +261,13 @@ const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.l
  * layout and its SVG export (`chartToSvg` titles), whose hashes stay as they are.
  */
 export function plainFlatness(message: string): string {
-  return message.replace(/ at nominal loop length/g, ' with the loops at their usual length');
+  // (E7, 2026-12-10) "(−1 sts, within tolerance)" reads "(1 st short, close enough to lie flat)"
+  const off = (sign: string, n: string, unit: string) => `${n}${unit} ${sign === '+' ? 'over' : 'short'}, close enough to lie flat`;
+  return message
+    .replace(/ at nominal loop length/g, ' with the loops at their usual length')
+    .replace(/([+−-])(\d+) sts?, within tolerance/g, (_m, s: string, n: string) => off(s, n, n === '1' ? ' st' : ' sts'))
+    .replace(/([+−-])([\d.]+) st per corner, within tolerance/g, (_m, s: string, n: string) => off(s, n, ' st per corner'))
+    .replace(/([+−-])(\d+), within tolerance/g, (_m, s: string, n: string) => off(s, n, ''));
 }
 
 export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOptions = {}): FlatnessReport {
