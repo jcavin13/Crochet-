@@ -216,6 +216,7 @@ Closed in these batches: **three breaks of old seeds found before merge and fixe
 - **P24 — rosette-6's smallest-size solve hits the iteration cap** (not the shown state). Open.
 - **P25 — Path dependence:** medieval-rose-6 needs 1.0 % in the lab and 8.8 % in the app (same verdict); rundall fan-medallion-4 moved 0.8 → 2.2 %. Open.
 - **P26 — The plate-doily blocking test** now takes about 46 s alone (was 74 s) but still runs near its 120 s limit under load. Open.
+- **P27 — Two Beeton motifs draw tangled in the Blocked view while reading "blocks flat"** (owner's screenshots, 2026-12-10): `vintage-beeton-doyley-rosette-6` is lopsided with its outer rounds overlapping; `vintage-beeton-doyley-star-petals-8` is piled and twisted, pinned at only 8 points. Neither is caught by the "can't judge this piece" rule (decision 83). Likely related to A7 (the reference layout puts every round on a circle); the star's four petal tiers do overlap in the real piece, so some overlap there is correct. Open; no physics change before swatch data.
 
 ## Generators v7 follow-ups (2026-12-10)
 
