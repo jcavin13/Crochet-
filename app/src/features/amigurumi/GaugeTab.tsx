@@ -1,6 +1,6 @@
 // Gauge calculator tab: gauge + measurements → stitch counts (and patterns where it makes sense).
-import { useId, useMemo, type ReactNode } from 'react';
-import { Badge, Button, Card, SegmentedControl, Toggle } from '@/ui';
+import { useCallback, useEffect, useId, useMemo, type ReactNode } from 'react';
+import { Badge, Button, Card, SegmentedControl, Toggle, toast } from '@/ui';
 import { useStitchParams } from '@/app';
 import { usePersistentState, useCopy } from '@/store';
 import { circle, convertGauge, gaugeFromParams, hat, paramsFromGauge, rectangle, tube, type AmiStitch, type Gauge } from '@/core/amigurumi';
@@ -30,6 +30,26 @@ export const GAUGE_TAB_INITIAL: GaugeState = {
 };
 
 const f1 = (x: number) => String(+x.toFixed(1));
+
+/**
+ * A saved Gauge-tab state as it can be used (issue A6): each part must be an object of the right
+ * kind of values, else it takes its default; `repaired` says something was replaced. A valid state
+ * comes back as the same object.
+ */
+export function sanitizeGaugeState(raw: unknown): { state: GaugeState; repaired: boolean } {
+  const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
+  if (!isObj(raw)) return { state: GAUGE_TAB_INITIAL, repaired: raw !== undefined && raw !== null };
+  let repaired = false;
+  const out = { ...raw } as unknown as GaugeState;
+  if (!['sc', 'hdc', 'dc'].includes(raw.stitch as string)) { out.stitch = GAUGE_TAB_INITIAL.stitch; repaired = true; }
+  for (const k of ['gauge', 'rect', 'circle', 'tube', 'hat', 'conv'] as const) {
+    const d = GAUGE_TAB_INITIAL[k] as Record<string, unknown>;
+    const v = raw[k];
+    const ok = isObj(v) && Object.entries(d).every(([f, dv]) => typeof v[f] === typeof dv && (typeof dv !== 'number' || Number.isFinite(v[f] as number)));
+    if (!ok) { (out as unknown as Record<string, unknown>)[k] = d; repaired = true; }
+  }
+  return { state: repaired ? out : (raw as unknown as GaugeState), repaired };
+}
 
 function RepeatField({ multiple, plus, onChange }: { multiple: number; plus: number; onChange: (m: number, p: number) => void }) {
   const id = useId();
@@ -102,7 +122,15 @@ function PatternDetails({ text, label = 'Pattern' }: { text: string; label?: str
 
 export function GaugeTab() {
   const copy = useCopy();
-  const [st, setSt] = usePersistentState<GaugeState>('amigurumi:gauge', GAUGE_TAB_INITIAL);
+  const [stored, setStored, hydrated] = usePersistentState<GaugeState>('amigurumi:gauge', GAUGE_TAB_INITIAL);
+  const checked = useMemo(() => sanitizeGaugeState(stored), [stored]);
+  const st = checked.state;
+  const setSt = useCallback((fn: (s: GaugeState) => GaugeState) => setStored((s) => fn(sanitizeGaugeState(s).state)), [setStored]);
+  useEffect(() => {
+    if (!hydrated || !checked.repaired) return;
+    setStored(checked.state);
+    toast('Your saved gauge numbers could not be read in full, so the parts that could not be read were reset to the defaults.', { ms: 9000 });
+  }, [hydrated, checked]); // eslint-disable-line react-hooks/exhaustive-deps
   const { selectedId } = useStitchParams();
   const params = paramSetById(selectedId) ?? paramsFile.sets[0];
   const patch = <K extends keyof GaugeState>(k: K, v: Partial<GaugeState[K]>) =>

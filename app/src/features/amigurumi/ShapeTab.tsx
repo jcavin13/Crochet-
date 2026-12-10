@@ -1,6 +1,6 @@
 // Shape tab: profile → round-by-round amigurumi pattern.
-import { Suspense, lazy, useDeferredValue, useMemo, useState } from 'react';
-import { Badge, Button, Card, SegmentedControl, Select, Slider, SplitPane, Toggle } from '@/ui';
+import { Suspense, lazy, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { Badge, Button, Card, SegmentedControl, Select, Slider, SplitPane, Toggle, toast } from '@/ui';
 import { useCompiled, useStitchParams } from '@/app';
 import { usePersistentState, useCopy } from '@/store';
 import {
@@ -20,7 +20,7 @@ import { YarnPanel } from '@/features/yarn/YarnPanel';
 import { CalibrationCard } from './CalibrationCard';
 import { ScheduleCard } from './ScheduleCard';
 import { DRAFT0, LoopsCard, type LoopDraft } from './LoopsCard';
-import { DEFAULT_CORNER_DEG, GAUGE0, INITIAL, fromPreset, gaugeKey, gaugeSpecFor, remapAnchors, revolveOptionsOf, shapeCall, shapeTitle, type ShapeState } from './shapeState';
+import { DEFAULT_CORNER_DEG, GAUGE0, INITIAL, REPAIRED_NOTICE, sanitizeShapeState, fromPreset, gaugeKey, gaugeSpecFor, remapAnchors, revolveOptionsOf, shapeCall, shapeTitle, type ShapeState } from './shapeState';
 
 const SimView = lazy(() => import('@/features/sim/SimView')) as React.LazyExoticComponent<(p: SimViewProps) => React.ReactNode>;
 
@@ -28,7 +28,16 @@ const cm = (mm: number, d = 1) => `${(mm / 10).toFixed(d)} cm`;
 
 export function ShapeTab() {
   const copy = useCopy();
-  const [st, setSt] = usePersistentState<ShapeState>('amigurumi:shape', INITIAL);
+  const [stored, setStored, hydrated] = usePersistentState<ShapeState>('amigurumi:shape', INITIAL);
+  // a saved state is checked before use: a damaged one falls back to defaults, with a notice (A6)
+  const checked = useMemo(() => sanitizeShapeState(stored), [stored]);
+  const st = checked.state;
+  const setSt = useCallback((fn: (s: ShapeState) => ShapeState) => setStored((s) => fn(sanitizeShapeState(s).state)), [setStored]);
+  useEffect(() => {
+    if (!hydrated || !checked.repaired) return;
+    setStored(checked.state);
+    toast(REPAIRED_NOTICE, { ms: 9000 });
+  }, [hydrated, checked]); // eslint-disable-line react-hooks/exhaustive-deps
   const set = (patch: Partial<ShapeState>) => setSt((s) => ({ ...s, ...patch }));
   const { selectedId: appParamsId } = useStitchParams();
   const appParams = paramSetById(appParamsId) ?? paramsFile.sets[0];
