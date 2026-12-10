@@ -623,31 +623,16 @@ def pin_pull(net, Y: np.ndarray, inc: np.ndarray, nodes: list, T: np.ndarray, c:
 #: and interpolations do not always reach the accepted step (blockflat.ts LINE_SEARCH_MAX)
 LINE_SEARCH_MAX = 50
 
-#: (2026-12-10) retry a solve whose line search failed (solve_pinned); a switch for the before/after runs
-SOLVE_RETRY = True
-
-
 def solve_pinned(net, X0: np.ndarray, inc: np.ndarray, pinned: np.ndarray, gtol: float, maxiter: int = 20000,
                  order=None, s: float = 1.0, rings=None, contact=None, report: dict | None = None):
     """In-plane relaxation (2 dof per particle) of the included particles with the pinned ones fixed:
     L-BFGS on the spring energy (tension-only springs as in the free solve). Returns (positions,
     energy, converged, iterations); `report`, when given, is filled with the convergence report
-    (`_solve_report`): grad (the final largest gradient component over the free coordinates — the
-    projected gradient of an unbounded problem), status, iterations, retried."""
+    (`_solve_once`): grad (the final largest gradient component over the free coordinates — the
+    projected gradient of an unbounded problem), status (converged, line search, iteration cap) and
+    iterations."""
     out = _solve_once(net, X0, inc, pinned, gtol, maxiter, order, s, rings, contact)
     rep = out[4]
-    # (2026-12-10) fallback: a line search that failed before convergence (not the iteration cap) is
-    # retried once from the same start, relaxed without the order energy first, then with every term
-    # from there (as insideout._solve); the retry is kept when it converged and the first did not, or
-    # when neither did and it ended lower
-    if SOLVE_RETRY and not out[2] and order is not None and rep["status"] == "line search":
-        a = _solve_once(net, X0, inc, pinned, gtol, maxiter, None, s, rings, contact)
-        b = _solve_once(net, a[0], inc, pinned, gtol, maxiter, order, s, rings, contact)
-        rb = dict(b[4], iters=rep["iters"] + a[4]["iters"] + b[4]["iters"], retried=True)
-        if b[2] or b[1] < out[1]:
-            out, rep = b, rb
-        else:
-            rep = dict(rep, retried=True, iters=rb["iters"])
     if report is not None:
         report.update(rep)
     return out[0], out[1], out[2], int(rep["iters"])
@@ -693,7 +678,7 @@ def _solve_once(net, X0, inc, pinned, gtol, maxiter, order, s, rings, contact):
     msg = str(r.message)
     status = ("converged" if r.success else "iteration cap" if r.status == 1 else
               "line search" if "ABNORMAL" in msg else "stopped")
-    rep = {"grad": grad, "status": status, "iters": int(r.nit), "retried": False}
+    rep = {"grad": grad, "status": status, "iters": int(r.nit)}
     return out, float(r.fun), ok, int(r.nit), rep
 
 
@@ -1299,12 +1284,12 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
 
 def solve_report(r: dict, f_taut: float) -> dict:
     """One solve's convergence: s, converged, iterations, the final largest gradient component over the
-    free coordinates relative to the force scale f_taut (None from a stand-in solver), status, retried."""
+    free coordinates relative to the force scale f_taut (None from a stand-in solver), status."""
     rep = r.get("report") or {}
     g = rep.get("grad")
     return {"s": float(r["s"]), "converged": bool(r["converged"]), "iters": int(r["iters"]),
             "grad_rel": None if g is None or not f_taut > 0 else g / f_taut,
-            "status": rep.get("status"), "retried": bool(rep.get("retried", False))}
+            "status": rep.get("status")}
 
 
 def convergence_report(shown: dict, solves: list, f_taut: float) -> dict:
@@ -1314,7 +1299,7 @@ def convergence_report(shown: dict, solves: list, f_taut: float) -> dict:
     search, how many there were and how many converged (each step's choice rests on one)."""
     sh = solve_report(shown, f_taut)
     return {"converged": sh["converged"], "grad_rel": sh["grad_rel"], "iters": sh["iters"],
-            "status": sh["status"], "retried": sh["retried"],
+            "status": sh["status"],
             "solves": len(solves), "solves_converged": sum(1 for r in solves if r["converged"])}
 
 

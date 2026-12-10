@@ -144,7 +144,7 @@ describe('3D page wording (review R1/R2/R24)', async () => {
 
 describe('the blocked verdict says when its solve did not settle (2026-12-10)', async () => {
   const { BlockVerdict, UNSETTLED_NOTE } = await import('./BlockVerdict');
-  const conv = (converged: boolean) => ({ converged, gradRel: converged ? 0.001 : 40, iters: 12, status: converged ? 'converged' as const : 'line search' as const, retried: !converged, solves: 8, solvesConverged: converged ? 8 : 7 });
+  const conv = (converged: boolean) => ({ converged, gradRel: converged ? 0.001 : 40, iters: 12, status: converged ? 'converged' as const : 'line search' as const, solves: 8, solvesConverged: converged ? 8 : 7 });
   it('a converged solve: the verdict alone', () => {
     const html = renderToStaticMarkup(<BlockVerdict flat={{ verdict: 'blocks flat', disagrees: [], convergence: conv(true) }} />);
     expect(html).toContain('data-verdict="blocks flat"');

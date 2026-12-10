@@ -61,7 +61,7 @@ export interface NotJudged { round: number; why: 'ring' | 'loops' | 'unmeasured'
  * One blocked solve. `converged`: the optimiser met gtol, or stopped with its largest gradient
  * component within 10 × gtol (`loose` then says so; audit 2026-12-08); `gnorm` that component.
  */
-export interface FlatSolve { s: number; compression: number; stretch: number; iters: number; converged: boolean; loose: boolean; gnorm: number; ms: number; pull: number; status: SolveStatus; retried: boolean }
+export interface FlatSolve { s: number; compression: number; stretch: number; iters: number; converged: boolean; loose: boolean; gnorm: number; ms: number; pull: number; status: SolveStatus }
 
 /** How a blocked solve ended (2026-12-10): met its tolerance, its line search failed, or it hit the iteration cap. */
 export type SolveStatus = 'converged' | 'line search' | 'iteration cap' | 'running';
@@ -74,17 +74,15 @@ const STATUS_WORD: Record<LbfgsStatus, SolveStatus> = { converged: 'converged', 
  */
 export const LINE_SEARCH_MAX = 50;
 
-/** (2026-12-10) retry a solve whose line search failed (`setupFlatBlock` advanceRetry; crolab.blocking.SOLVE_RETRY); a switch for the before/after runs */
-export const solveSettings = { retry: true };
 
 /**
  * (2026-12-10) The blocked result's convergence report (= crolab.blocking.convergence_report): the
  * shown solve's success flag (within 10 × gtol counts), its final largest gradient component over the
  * free coordinates relative to the pins' taut force f_taut = k_course × chain stiffness × taut_strain,
- * its iterations (a retry's included), how it ended and whether it was retried; and over every solve
+ * its iterations and how it ended; and over every solve
  * of the search how many there were and how many converged (each step's choice rests on one).
  */
-export interface FlatConvergence { converged: boolean; gradRel: number; iters: number; status: SolveStatus; retried: boolean; solves: number; solvesConverged: number }
+export interface FlatConvergence { converged: boolean; gradRel: number; iters: number; status: SolveStatus; solves: number; solvesConverged: number }
 
 export interface FlatBlockResult {
   verdict: FlatVerdict;
@@ -708,7 +706,6 @@ export function courseCrossings(net: Network, Y: ArrayLike<number>, inc: Uint8Ar
 interface SolveRec {
   s: number;
   status: SolveStatus;
-  retried: boolean;
   Y: Float64Array;           // [2N]
   converged: boolean;
   iters: number;
@@ -913,12 +910,10 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
   // ring contact (N9): neighbouring rings made mid-round do not pass through each other
   const rings = ringPairs(net, inc, config.k_course * bc.ring_stiffness);
   let sNow = 1;
-  // (2026-12-10) off only for the first half of a retry (`advanceRetry`)
-  let useOrder = true;
   const fg = (x: Float64Array, g: Float64Array) => {
     load(x);
     let E = springEnergy(springs, Y3, G3);
-    if (useOrder && order.a.length) E += orderEnergy(order, Y3, G3, sNow);
+    if (order.a.length) E += orderEnergy(order, Y3, G3, sNow);
     if (contact.a.length) E += barEnergy(contact, Y3, G3);
     if (rings.a.length) E += ringEnergy(rings, Y3, G3);
     free.forEach((p, q) => { g[2 * q] = G3[3 * p]; g[2 * q + 1] = G3[3 * p + 1]; });
@@ -941,9 +936,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
   // fullness inside an edge the count rule calls flat is pressed out at the natural size, not pulled
   // out by stretching the whole piece (§7.3): within t2, a judged round other than the pinned one
   const absorbs = (r: SolveRec) => !!edge && !edge.full && r.compression[0] <= bc.t2 && r.compression[1] !== pr;
-  // phase (2026-12-10): 0 the solve; 1, 2 its retry (without the order energy, then with it); first:
-  // the failed first attempt; extra: iterations of the attempts not kept
-  let cur: { s: number; opt: Lbfgs; t: number; then: (r: SolveRec) => void; x0: Float64Array; phase: 0 | 1 | 2; first: Lbfgs | null; extra: number; retried: boolean } | null = null;
+  let cur: { s: number; opt: Lbfgs; t: number; then: (r: SolveRec) => void } | null = null;
   let finished: FlatBlockResult | null = null;
   // the planned number of solves (for progress): 2 + search steps
   const planned = 3 + 2 * bc.search_steps;
@@ -961,40 +954,12 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
     nodes.forEach((i, k) => { base[2 * i] = at(k, s, 0); base[2 * i + 1] = at(k, s, 1); });
     const x0 = new Float64Array(2 * free.length);
     free.forEach((p, q) => { x0[2 * q] = base[2 * p]; x0[2 * q + 1] = base[2 * p + 1]; });
-    useOrder = true;
-    cur = { s, opt: new Lbfgs(fg, x0, { gtol: bc.gtol, maxIter: 20000, strict: true, maxLs: LINE_SEARCH_MAX }), t: clock(), then, x0, phase: 0, first: null, extra: 0, retried: false };
+    cur = { s, opt: new Lbfgs(fg, x0, { gtol: bc.gtol, maxIter: 20000, strict: true, maxLs: LINE_SEARCH_MAX }), t: clock(), then };
   };
   let pinArm = 0;
   nodes.forEach((_, k) => { pinArm += Math.sqrt((A[2 * k] - c[0]) ** 2 + (A[2 * k + 1] - c[1]) ** 2); });
-  const lbfgsOk = (opt: Lbfgs) => opt.status === 'converged' || opt.gnorm <= 10 * bc.gtol;
-  /**
-   * (2026-12-10) fallback, as crolab.blocking.solve_pinned: a solve whose line search failed before
-   * convergence (`stalled`, not the iteration cap) is retried once from the same start, relaxed without
-   * the order energy first, then with every term from there; the retry is kept when it converged or
-   * ended lower than the failed attempt. Returns true when it started the next phase.
-   */
-  const advanceRetry = (): boolean => {
-    const c = cur!;
-    if (c.phase === 0) {
-      if (!solveSettings.retry || c.opt.status !== 'stalled' || lbfgsOk(c.opt) || !order.a.length) return false;
-      c.first = c.opt; c.phase = 1; c.retried = true;
-      useOrder = false;
-      c.opt = new Lbfgs(fg, c.x0, { gtol: bc.gtol, maxIter: 20000, strict: true, maxLs: LINE_SEARCH_MAX });
-      return true;
-    }
-    if (c.phase === 1) {
-      c.extra += c.opt.iter; c.phase = 2;
-      useOrder = true;
-      c.opt = new Lbfgs(fg, Float64Array.from(c.opt.x), { gtol: bc.gtol, maxIter: 20000, strict: true, maxLs: LINE_SEARCH_MAX });
-      return true;
-    }
-    const first = c.first!;
-    if (lbfgsOk(c.opt) || c.opt.f < first.f) c.extra += first.iter;
-    else { c.extra += c.opt.iter; c.opt = first; }
-    return false;
-  };
   const finishSolve = () => {
-    const { s, opt, t, then, extra, retried } = cur!;
+    const { s, opt, t, then } = cur!;
     cur = null;
     // the pins' pull: dE/ds = sum over pins of dE/dx_pin . (A - c) (A = T but for pins on one ring)
     fg(opt.x, new Float64Array(opt.x.length));
@@ -1007,8 +972,8 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
     // within 10 × gtol counts as converged, and says so (`loose`)
     const strictOk = opt.status === 'converged';
     const rec: SolveRec = {
-      s, Y, converged: strictOk || opt.gnorm <= 10 * bc.gtol, loose: !strictOk && opt.gnorm <= 10 * bc.gtol, gnorm: opt.gnorm, iters: opt.iter + extra, ms: clock() - t,
-      status: STATUS_WORD[opt.status], retried,
+      s, Y, converged: strictOk || opt.gnorm <= 10 * bc.gtol, loose: !strictOk && opt.gnorm <= 10 * bc.gtol, gnorm: opt.gnorm, iters: opt.iter, ms: clock() - t,
+      status: STATUS_WORD[opt.status],
       rounds, compression: worst(rounds, skip, -1, loopsR), stretch: worst(rounds, skip, 1), pull, wave: waveOf(Y, rounds),
     };
     solves.push(rec);
@@ -1250,10 +1215,10 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
       positions,
       pins: nodes.map((node, k) => ({ node, x: at(k, s, 0), y: at(k, s, 1) })),
       pinMode: mode, repeats: pins.repeats, symmetric: pins.symmetric, valleys: pins.valleys,
-      solves: solves.map((r) => ({ s: r.s, compression: r.compression[0], stretch: r.stretch[0], iters: r.iters, converged: r.converged, loose: r.loose, gnorm: r.gnorm, ms: r.ms, pull: r.pull, status: r.status, retried: r.retried })),
+      solves: solves.map((r) => ({ s: r.s, compression: r.compression[0], stretch: r.stretch[0], iters: r.iters, converged: r.converged, loose: r.loose, gnorm: r.gnorm, ms: r.ms, pull: r.pull, status: r.status })),
       converged: shown.converged, convergedLoose: shown.loose,
       convergence: {
-        converged: shown.converged, gradRel: fTaut > 0 ? shown.gnorm / fTaut : NaN, iters: shown.iters, status: shown.status, retried: shown.retried,
+        converged: shown.converged, gradRel: fTaut > 0 ? shown.gnorm / fTaut : NaN, iters: shown.iters, status: shown.status,
         solves: solves.length, solvesConverged: solves.filter((r) => r.converged).length,
       }, notJudged, disagrees, ms: clock() - t0, crossings: cross, embedding: emb,
     };
@@ -1267,7 +1232,6 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
         if (!cur) break;
         const st = cur.opt.run(deadline);
         if (st === 'running') return 'running';
-        if (advanceRetry()) continue;
         finishSolve();
         if (deadline !== Infinity && clock() >= deadline && !finished) return 'running';
       }
