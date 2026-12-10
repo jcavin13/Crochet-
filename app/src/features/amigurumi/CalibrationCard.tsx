@@ -71,7 +71,7 @@ export function CalibrationCard({ inputs, onChange, gauge, nominal, stitch, resu
     <Card className="ami-cal">
       <div className="ami-cal__head">
         <h2 className="ui-card__title">Amigurumi gauge</h2>
-        {status.kind === 'measured' && gauge.measured ? <Badge tone="ok">measured</Badge> : <Badge tone="outline">nominal</Badge>}
+        {status.kind === 'measured' && gauge.measured ? <Badge tone="ok">measured</Badge> : <Badge tone="outline">typical</Badge>}
       </div>
       <SegmentedControl<GaugeMode> label="Where the gauge comes from" value={inputs.mode} onChange={setMode}
         options={[{ value: 'nominal', label: 'Typical' }, { value: 'sample', label: 'Stuffed sample' }, { value: 'checks', label: 'Two checks' }]} />
@@ -123,7 +123,7 @@ export function CalibrationCard({ inputs, onChange, gauge, nominal, stitch, resu
 
       <dl className="ami-results">
         <div><dt>One {copy(stitch)}</dt><dd>{f1(gauge.w)} × {f1(gauge.h)} mm</dd></div>
-        <div><dt>Height ÷ width</dt><dd>{f2(gauge.ratio)}{gauge.measured ? <span className="muted"> (nominal {f2(nominal.ratio)})</span> : null}</dd></div>
+        <div><dt>Height ÷ width</dt><dd>{f2(gauge.ratio)}{gauge.measured ? <span className="muted"> (typical {f2(nominal.ratio)})</span> : null}</dd></div>
         <div><dt>Flat circle adds</dt><dd>{f1(gauge.flatRate)} a round</dd></div>
       </dl>
 
