@@ -21,8 +21,11 @@ const chartOf = (rel: string): ChartLayout => {
 const T = paramSetById('thread-10_1.5mm')!;
 
 describe('a drawing that is not a faithful chart is recognised', () => {
+  // (the leaf is now laid out as lobes, lobes.ts; its rounds layout — the drawing the owner saw,
+  // byte-identical with the shapes off — is still the test's case)
   it("Riego's vine leaf (three unequal loops in turned rounds, put on a circle): round 2 fails", () => {
-    const L = chartOf('data/corpus/vintage-riego-vine-leaf-3.cro');
+    const p = compilePattern(readFileSync(ROOT + 'data/corpus/vintage-riego-vine-leaf-3.cro', 'utf8')).pattern!;
+    const L = layoutChart(p.graph, paramsFor(p), { shapes: false });
     const v = chartVerdict(L);
     expect(v.faithful).toBe(false);
     expect(v.failing.map((t) => t.round)).toEqual([1]);
@@ -31,6 +34,19 @@ describe('a drawing that is not a faithful chart is recognised', () => {
     expect(t.stems).toBe(60);
     expect(t.tangled).toBe(60);
     expect(t.pairs).toBeGreaterThan(500);
+  });
+
+  it('the gathered picots fixture (C-picot-gather): round 3 fails, all 6 stems tangled', () => {
+    const v = chartVerdict(chartOf('spec/fixtures/extra/earlier/picot_gather.cro'));
+    expect(v.faithful).toBe(false);
+    expect(v.failing.map((t) => [t.round, t.stems, t.tangled, t.pairs])).toEqual([[2, 6, 6, 12]]);
+  });
+
+  it('the vine leaf laid out as lobes is a faithful chart: no stem of any round crosses another', () => {
+    const v = chartVerdict(chartOf('data/corpus/vintage-riego-vine-leaf-3.cro'));
+    expect(v.faithful).toBe(true);
+    expect(v.failing).toEqual([]);
+    expect(v.worst).toBeUndefined();
   });
 
   it('the verdict sits beside the layout and does not change it', () => {

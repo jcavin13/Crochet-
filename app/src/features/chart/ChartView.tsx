@@ -414,7 +414,8 @@ function ChartViewInner(props: ChartViewProps) {
         cls: r.flat!.class, message: r.flat!.message, loose: false,
       }));
     }
-    return layout.rounds.filter((r) => r.first >= 0 && (r.r > r.r0 || r.pointed || !!r.center)).map((r) => (r.pointed
+    // (lobes, lobes.ts: no band — drawn by their symbols alone)
+    return layout.rounds.filter((r) => r.first >= 0 && !r.lobed && (r.r > r.r0 || r.pointed || !!r.center)).map((r) => (r.pointed
       // a pointed round is judged by blocking: no tint (a filled star reads as a flower), only the
       // faint dashed outline it is pinned out to (tips and valley pins)
       ? { index: r.index, d: '', edge: W8 ? wedgeHull(r.hull ?? [], W8.half) : hullPath(r), cls: 'pointed', message: POINTED_NOTE, loose: false }

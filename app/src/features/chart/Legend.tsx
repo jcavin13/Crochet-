@@ -50,7 +50,7 @@ export const ChartLegend = memo(function ChartLegend({ layout, terms, symbolSet 
           </span>
         </p>
       )}
-      {showFlatness && (layout.mode === 'radial' || border) && (
+      {showFlatness && (layout.mode === 'radial' || border) && !layout.rounds.some((r) => r.lobed) && (
         <div className="ch-shapekey" aria-label="Flatness band">
           <span><i className="ch-swatch ch-swatch--flat" aria-hidden="true" />lies flat</span>
           {loose && (

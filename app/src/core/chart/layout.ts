@@ -74,6 +74,7 @@ import { applyClosing, planClosing } from './closing';
 import { applySideRows, sideRowsOf } from './sideRows';
 import { applyWrapRows, wrapRowsOf } from './wrapRows';
 import { applyMitre, mitreFrameOf } from './mitre';
+import { applyLobes, planLobes } from './lobes';
 import { layoutProject } from './assembly';
 import { spikeSymbol, symbolOf } from './symbols';
 import type { Bounds, ChartArm, ChartLayout, ChartNode, ChartNodeKind, ChartRound, ChartSpace, LayoutOptions, Pt } from './types';
@@ -3065,6 +3066,12 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     if (side.length) applySideRows(out, graph, side, hOf);
     // a mitred frame worked lengthwise: turned round its rectangle, the corners opened out
     else { const M = safe(() => mitreFrameOf(graph, out), null); if (M) applyMitre(out, M, graph); }
+  }
+  // a piece of lobes (chain loops from the ring, each covered on both sides): each loop drawn as a
+  // lobe, later rounds along their outline (lobes.ts; issue C-vine-leaf)
+  if (radial && shapes) {
+    const lp = safe(() => planLobes(graph), null);
+    if (lp) safe(() => applyLobes(out, graph, lp, hOf, pitch), undefined);
   }
   // a closed 3-D piece (a stuffed ball): its closing half seen from the closing end (closing.ts)
   if (radial && shapes) {
