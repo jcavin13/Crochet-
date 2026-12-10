@@ -84,23 +84,23 @@ describe('suggest: a round skipped earlier in the doily (audit 2 §4.3)', () => 
   }, 120_000);
 });
 
-describe('mandala "make it bigger / smaller" on version 2–4 mandalas (audit 2 §4.3)', () => {
+// generators v7: versions 2–4 were removed; the zone edgings the band grammar's list did not know are
+// drawn by version 5, so the picks come from it
+describe('mandala "make it bigger / smaller" on zone-grammar mandalas (audit 2 §4.3)', () => {
   const edgeIds = (rs: { motif: string }[], k: number) => rs.slice(k).map((r) => r.motif);
-  // the first seeds whose draws end in an edging the version 1 list did not know
-  const picks: { v: 2 | 3 | 4; seed: number }[] = [];
-  for (const v of [2, 3, 4] as const) {
-    for (let s = 0, got = 0; s < 40 && got < 2; s++) {
-      const spec = randomMandala(s, { version: v, params: W }, { raw: true });
-      const last = spec.rounds[spec.rounds.length - 1].motif;
-      if (MOTIFS[last]?.texture === 'edge' && !['picot', 'fans', 'rim'].includes(last)) { picks.push({ v, seed: s }); got++; }
-    }
+  // the first seeds whose draws end in an edging the band grammar's list did not know
+  const picks: { seed: number }[] = [];
+  for (let s = 0, got = 0; s < 40 && got < 4; s++) {
+    const spec = randomMandala(s, { params: W }, { raw: true });
+    const last = spec.rounds[spec.rounds.length - 1].motif;
+    if (MOTIFS[last]?.texture === 'edge' && !['picot', 'fans', 'rim'].includes(last)) { picks.push({ seed: s }); got++; }
   }
-  it('there are such mandalas in every version', () => {
-    expect(new Set(picks.map((p) => p.v))).toEqual(new Set([2, 3, 4]));
+  it('there are such mandalas', () => {
+    expect(picks.length).toBeGreaterThanOrEqual(2);
   });
-  for (const { v, seed } of picks) {
-    it(`version ${v} seed ${seed}: the edging stays last`, () => {
-      const spec = randomMandala(seed, { version: v, params: W }, { raw: true });
+  for (const { seed } of picks) {
+    it(`seed ${seed}: the edging stays last`, () => {
+      const spec = randomMandala(seed, { params: W }, { raw: true });
       const k = edgeStart(spec.rounds);
       expect(k).toBeLessThan(spec.rounds.length);
       const edge = edgeIds(spec.rounds, k);

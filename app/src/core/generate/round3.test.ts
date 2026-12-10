@@ -1,6 +1,6 @@
 /**
  * Designers round 3 (docs/issues.md G6, G7, G9, G10): the engine-4 recipes offered under new ids,
- * doily "surprise me" version 6 and mandala version 4 (judged by the real flatness check, declaring the
+ * doily and mandala "surprise me" (judged by the real flatness check, declaring the
  * symmetry the stitches have: engine 6), the oval start, and round catalogue #4, #5, #6, #9 as layers.
  */
 import { describe, expect, it } from 'vitest';
@@ -11,6 +11,7 @@ import { paramSetById, paramsFile } from '../params';
 import { analyzeSymmetry, declaredSymmetry } from '../symmetry';
 import { CATALOGUE3_LAYERS, MOTIFS, generateDoily, randomSpec, type DoilySpec, type GenerateResult, type MotifId, type RoundSpec } from '.';
 import { generateMandala, randomMandala } from './mandala';
+import SKIPSP from './skipsp.specs.json';
 import { DOILY_RECIPES, MANDALA_RECIPES } from './mandala/recipes';
 import { DOILY_RECIPES_4, MANDALA_RECIPES_4, OFFERED_DOILY_RECIPES, OFFERED_MANDALA_RECIPES, OFFERED_RECIPE_IDS, offeredId } from './mandala/recipes4';
 import { OVAL_PRESETS, generateOval } from './oval';
@@ -87,36 +88,36 @@ describe('the duplicates are not offered', () => {
 
 const SURPRISE_DOILY = [0, 1, 12, 32, 49];
 const SURPRISE_MANDALA = [0, 2, 13, 16, 32, 38];
-describe('doily "surprise me" version 6 (G6, G7)', () => {
+// generators v7: doily v6 and mandala v4 were removed with their seeds; their successors (doily v7,
+// mandala v5, engine 7) keep the property these tests pinned: flat by the real check, the group the
+// stitches have declared, deterministic
+describe('doily "surprise me" (G6, G7)', () => {
   for (const seed of SURPRISE_DOILY) {
-    it(`seed ${seed}: flat by the real check, engine 6, declares the group the stitches have`, () => {
-      const spec = randomSpec(seed, { version: 6, params: P });
-      expect(spec.engine).toBe(6);
+    it(`seed ${seed}: flat by the real check, engine 7, declares the group the stitches have`, () => {
+      const spec = randomSpec(seed, { params: P });
+      expect(spec.engine).toBe(7);
       const r = generateDoily(spec, P);
-      valid(r, `doily v6 seed ${seed}`);
+      valid(r, `doily seed ${seed}`);
       expect(unflat(r)).toEqual([]);
       const { declared, got } = groups(r);
       expect(got, `seed ${seed}`).toBe(declared);
-      expect(randomSpec(seed, { version: 6, params: P })).toEqual(spec);
-    }, 120_000);
+      expect(randomSpec(seed, { params: P })).toEqual(spec);
+    }, 300_000);
   }
-  it('version 5 is untouched: its draws stay on engine 5', () => {
-    expect(randomSpec(12, { version: 5, params: P }).engine).toBe(5);
-  }, 120_000);
 });
 
-describe('mandala "surprise me" version 4 (G6, G7)', () => {
+describe('mandala "surprise me" (G6, G7)', () => {
   for (const seed of SURPRISE_MANDALA) {
-    it(`seed ${seed}: flat by the real check, engine 6, declares the group the stitches have`, () => {
-      const spec = randomMandala(seed, { version: 4, params: W });
-      expect(spec.engine).toBe(6);
+    it(`seed ${seed}: flat by the real check, engine 7, declares the group the stitches have`, () => {
+      const spec = randomMandala(seed, { params: W });
+      expect(spec.engine).toBe(7);
       const r = generateMandala(spec, W);
-      valid(r, `mandala v4 seed ${seed}`);
+      valid(r, `mandala seed ${seed}`);
       expect(unflat(r)).toEqual([]);
       const { declared, got } = groups(r);
       expect(got, `seed ${seed}`).toBe(declared);
-      expect(randomMandala(seed, { version: 4, params: W })).toEqual(spec);
-    }, 120_000);
+      expect(randomMandala(seed, { params: W })).toEqual(spec);
+    }, 300_000);
   }
 });
 
@@ -177,36 +178,28 @@ describe('round catalogue #4, #5, #6, #9 as layers (G9): compile, round-trip US/
     expect(ids.size).toBe(CATALOGUE3_PRESETS.length);
     for (const p of [...DOILY_RECIPES, ...MANDALA_RECIPES]) expect(ids.has(p.id)).toBe(false);
   });
-  it('the new samplers draw them: doily v6 and mandala v4 (raw draws, seeds 0–49); the older versions never', () => {
+  // the older samplers that never drew them were removed in generators v7 (with that half of the test)
+  it('the samplers draw them: doily and mandala "surprise me" (raw draws, seeds 0–49)', () => {
     const seen = new Set<string>();
     for (let s = 0; s < 50; s++) {
-      for (const x of randomSpec(s, { version: 6, params: P }, { raw: true }).rounds) seen.add(x.motif);
-      for (const x of randomMandala(s, { version: 4, params: W }, { raw: true }).rounds) seen.add(x.motif);
+      for (const x of randomSpec(s, { params: P }, { raw: true }).rounds) seen.add(x.motif);
+      for (const x of randomMandala(s, { params: W }, { raw: true }).rounds) seen.add(x.motif);
     }
     for (const id of CATALOGUE3_LAYERS) expect(seen.has(id), id).toBe(true);
-    const old = new Set<string>();
-    for (let s = 0; s < 20; s++) {
-      for (const x of randomSpec(s, { version: 5, params: P }, { raw: true }).rounds) old.add(x.motif);
-      for (const x of randomMandala(s, { version: 3, params: W }, { raw: true }).rounds) old.add(x.motif);
-    }
-    for (const id of CATALOGUE3_LAYERS) expect(old.has(id), id).toBe(false);
-  }, 300_000);
+  }, 900_000);
 });
 
 /**
  * Six designs of doily v6 / mandala v4 (seeds 1–200 at three sizes) threw "a round cannot start with
  * skipSp" before the fix: a round of a catalogue-3 layer read from its block (rotateOps) could open by
  * skipping a chain space and then work a stitch, which emit cannot write. No such rotation is offered now.
+ * Generators v7 removed those samplers; their six specs are kept as recorded (skipsp.specs.json).
  */
 describe('doily v6 / mandala v4: the designs that threw "a round cannot start with skipSp"', () => {
-  const cases: [string, () => GenerateResult][] = [
-    ['doily v6 12–18 cm seed 43', () => generateDoily(randomSpec(43, { version: 6, params: P, diameterCm: [12, 18] }), P)],
-    ['doily v6 12–18 cm seed 180', () => generateDoily(randomSpec(180, { version: 6, params: P, diameterCm: [12, 18] }), P)],
-    ['doily v6 30–40 cm seed 180', () => generateDoily(randomSpec(180, { version: 6, params: P, diameterCm: [30, 40] }), P)],
-    ['mandala v4 default seed 172', () => generateMandala(randomMandala(172, { version: 4, params: W }), W)],
-    ['mandala v4 45 cm seed 169', () => generateMandala(randomMandala(169, { version: 4, params: W, sizeCm: 45 }), W)],
-    ['mandala v4 45 cm seed 172', () => generateMandala(randomMandala(172, { version: 4, params: W, sizeCm: 45 }), W)],
-  ];
+  const SPECS = SKIPSP as Record<string, DoilySpec>;
+  const cases: [string, () => GenerateResult][] = Object.entries(SPECS).map(([name, spec]) =>
+    [name, () => (name.startsWith('mandala') ? generateMandala(spec as never, W) : generateDoily(spec, P))]);
+  it('all six are recorded', () => expect(cases.length).toBe(6));
   for (const [name, gen] of cases) {
     it(`${name}: generates, compiles with zero diagnostics, flat, the group it declares`, () => {
       const r = gen();

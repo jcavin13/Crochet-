@@ -96,7 +96,8 @@ export interface EdgingSpec {
    * it opens unchanged. Version 2 (round 5) changes only mitred frames (Row 1 turns the corners, the
    * increases are sized from the foundation and the corner chain counts as a chain) and crosswise
    * frames (corners of mixed short-row wedges that turn a right angle, or a warning); every other
-   * design writes the same text under both.
+   * design writes the same text under both. Version 3 (generators v7) writes a cornered crosswise
+   * frame's last row `M sc in each of next N row ends`; every other design as version 2.
    */
   gen?: number;
 }

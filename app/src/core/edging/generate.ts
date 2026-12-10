@@ -21,9 +21,11 @@ import { cornerStitch, frameHeading, frameRow, frameSegments, type Seg } from '.
 import { classify, DEPTH_MAX, measureRows } from './check';
 import type { EdgingResult, EdgingRow, EdgingSpec, Entry, HeadingKind, Layer, LayerKind, LayerParams, StitchWord } from './types';
 
-/** The generator version new designs are made with (EdgingSpec.gen; absent = 1, frozen). Version 2:
- *  round 5's mitred and crosswise frames (frame.ts, crosswise.ts); every other design is the same. */
-export const GEN_LATEST = 2;
+/** The generator version new designs are made with (EdgingSpec.gen; absent = 1). Version 2:
+ *  round 5's mitred and crosswise frames (frame.ts, crosswise.ts); every other design is the same.
+ *  Version 3 (generators v7): a cornered crosswise frame's last row writes `2 sc in each of next 8 row
+ *  ends` (no W_COUNT_PLACE warning; the same stitches); every other design is the same as version 2. */
+export const GEN_LATEST = 3;
 
 export const HEADINGS: { id: HeadingKind; label: string; blurb: string }[] = [
   { id: 'sc', label: 'sc', blurb: 'A firm row of sc on the foundation chain: the edge you sew on.' },

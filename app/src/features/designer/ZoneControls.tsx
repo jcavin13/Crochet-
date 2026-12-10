@@ -40,7 +40,7 @@ export function MirrorToggle({ mirror, n, onChange }: { mirror: boolean | undefi
 }
 
 /**
- * Growth style of the newer "Surprise me" versions (doily 5, mandala 3): the seed's choice, the
+ * Growth style of the doily and mandala "Surprise me": the seed's choice, the
  * doubling style (one ×2 or ×1.5 step), or vintage growth (docs/design_principles.md P1, P2: the count
  * held, the chains lengthening, one late ×3 – ×6 re-cut onto a solid band before a fine net).
  */

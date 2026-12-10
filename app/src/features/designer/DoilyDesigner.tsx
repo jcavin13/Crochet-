@@ -215,7 +215,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
           </div>
         </div>
         {!seedPicks && <OrderPicker usual={DOILY_USUAL} value={n} onPick={(o) => commit({ symmetry: o })} />}
-        {((state.mode === 'guided' && !state.oval) || state.random.version === 4 || state.random.version === 5 || state.random.version === 6) && !state.random.vintage && !state.random.like && (
+        {!(state.mode === 'guided' && state.oval) && !state.random.vintage && !state.random.like && (
           <MirrorToggle mirror={state.mode === 'random' ? spec.mirror : state.mirror} n={n} onChange={(v) => patch({ mirror: v })} />
         )}
         {state.mode === 'guided' && (orders.divisors.length > 0 || orders.multiples.length > 0) && (
@@ -271,13 +271,10 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
           <div className="dz-seed">
             <label className="dz-label" htmlFor="dz-seed">Variation</label>
             <Input id="dz-seed" inputMode="numeric" value={String(state.random.seed)} onChange={(e) => { const v = parseInt(e.target.value.replace(/\D/g, ''), 10); patchRandom({ seed: Number.isFinite(v) ? v : 0 }); }} />
-            <Button variant="primary" icon="sparkle" onClick={() => patchRandom({ seed: Math.floor(Math.random() * 1_000_000), version: 6 })}>Another one</Button>
+            <Button variant="primary" icon="sparkle" onClick={() => patchRandom({ seed: Math.floor(Math.random() * 1_000_000), version: 7 })}>Another one</Button>
           </div>
           <SeedNote seed={state.random.seed} />
-          {state.random.version === 4 && !state.random.vintage && !state.random.like && (
-            <p className="small muted dz-share">Zones after traditional round ornament: a centre, rings of petals, open and solid zones taking turns and getting finer towards the edge, the repeats doubling (or growing by half) once, then an edge.</p>
-          )}
-          {(state.random.version === 5 || state.random.version === 6) && !state.random.vintage && !state.random.like && (
+          {!state.random.vintage && !state.random.like && (
             <GrowthPicker value={state.random.growth} onChange={(growth) => patchRandom({ growth })} />
           )}
           <p className="small muted dz-share">Design code (this version of the app only; to keep the design, save it or copy its share link): <code>{shareCode(state, spec)}</code></p>
@@ -505,7 +502,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
         tools={<>
           <QuickButton icon="grid" pressed={state.mode === 'presets'} onClick={() => { patch({ mode: state.mode === 'presets' ? 'guided' : 'presets' }); setPane('design'); }}>Presets</QuickButton>
           <QuickButton icon="sparkle" pressed={state.mode === 'random'} title="A new design from a random seed"
-            onClick={() => { patch({ mode: 'random', random: { ...state.random, seed: Math.floor(Math.random() * 1_000_000), version: 6 } }); setPane('design'); }}>Surprise me</QuickButton>
+            onClick={() => { patch({ mode: 'random', random: { ...state.random, seed: Math.floor(Math.random() * 1_000_000), version: 7 } }); setPane('design'); }}>Surprise me</QuickButton>
         </>}
         how={<>
           <p>Build a doily layer by layer from the centre out: pick a kind of round for each layer, or take one of the suggestions for what fits next. For every round the designer works out the chain lengths, stitch counts and increases so that it should lie flat, and shows the alternatives it considered.</p>

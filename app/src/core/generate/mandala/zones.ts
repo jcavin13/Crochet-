@@ -253,7 +253,18 @@ const rays: Motif = {
               if (m < 1 || m * (w + 1) > a) continue;
               const ops: Op[] = [];
               for (const len of spread(a, m)) { pushEach(ops, S(h), w); ops.push({ k: 'ch', n: L }); pushSkip(ops, len - w); }
-              out.push({ params: { st: h, w, ch: L, per: m, rounds: ctx.span ?? 2 }, ops, cost: 0.02 * Math.abs(L - 3) + 0.05 * Math.abs(a / m - w - 2) });
+              const cost = 0.02 * Math.abs(L - 3) + 0.05 * Math.abs(a / m - w - 2);
+              // engine 7, mirror axes on the round below: the rays also at every symmetric spacing
+              // (a ray of w stitches mirrors a ray), so a ray ring no longer loses the mirror the hub
+              // and the petals kept (docs/generators_v7_plan.md (i))
+              const sym = (ctx.engine ?? 0) >= 7 && mirrored(ctx.prev) ? symBlocks(a, m, w, stAxes(ctx.prev)) : [];
+              for (const xs of sym) {
+                const so: Op[] = [];
+                pushSkip(so, xs[0]);
+                xs.forEach((x, k) => { pushEach(so, S(h), w); so.push({ k: 'ch', n: L }); pushSkip(so, (k + 1 < xs.length ? xs[k + 1] : a) - x - w); });
+                out.push({ params: { st: h, w, ch: L, per: m, rounds: ctx.span ?? 2 }, ops: so, cost: cost + (new Set(xs.map((x, k) => (k + 1 < xs.length ? xs[k + 1] : xs[0] + a) - x)).size > 1 ? 0.05 : 0) });
+              }
+              if (!sym.length) out.push({ params: { st: h, w, ch: L, per: m, rounds: ctx.span ?? 2 }, ops, cost });
             }
           }
         }

@@ -1,8 +1,8 @@
 // One entry point to every designer's generator, by name: the input is exactly what the designer
-// page hands its generator (GeneratorCall in key.ts). Used by the freeze script (to write the preset
-// snapshots), by the tripwire test (snapshot text = today's output) and by "Regenerate with the
-// latest designer" on a saved design that kept its spec. Heavy (it imports every generator): the
-// app loads it only on demand.
+// page hands its generator (GeneratorCall in key.ts). Used by the freeze script (to freeze presets
+// new to the catalogue), by the tripwire test (every preset's input still makes a pattern) and by
+// "Regenerate with the latest designer" on a saved design that kept its spec. Heavy (it imports every
+// generator): the app loads it only on demand.
 import type { ParamSet } from '@/core/params';
 import { generateDoily, type DoilySpec } from '@/core/generate';
 import { generateOval, type OvalDesign } from '@/core/generate/oval';

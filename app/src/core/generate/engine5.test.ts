@@ -1,8 +1,8 @@
 /**
  * Engine 5 and the newer samplers: vintage growth (docs/design_principles.md P1, P2; round catalogue
  * #31), the vintage covering ratios (P4), the pineapple panel (#1, #2), the wedge star of corpus
- * batch 7 and its trade into mesh, the gap round and the pair mesh, doily "surprise me" version 5 and
- * mandala version 3.
+ * batch 7 and its trade into mesh, the gap round and the pair mesh, and the vintage growth of the
+ * doily and mandala "surprise me" draws.
  */
 import { describe, expect, it } from 'vitest';
 import { compilePattern, parse, print } from '../notation';
@@ -76,31 +76,29 @@ describe('vintage growth (P1, P2)', () => {
     expect(pos).toBeLessThanOrEqual(0.95);
   }, 300_000);
 
-  it('doily version 5 draws vintage growth often, on engine 5, odd orders included', () => {
-    const specs = Array.from({ length: 12 }, (_, s) => randomSpec(s, { version: 5, params: P }, { raw: true }));
-    for (const s of specs) expect(s.engine).toBe(5);
+  // generators v7: versions 5 (doily) and 3 (mandala) were removed with their seeds; their draws live
+  // on in doily version 7 and mandala version 5 (engine 7), which keep these properties
+  it('doily "surprise me" draws vintage growth often, odd orders included', () => {
+    const specs = Array.from({ length: 12 }, (_, s) => randomSpec(s, { params: P }, { raw: true }));
+    for (const s of specs) expect(s.engine).toBe(7);
     const vintage = specs.filter((s) => s.rounds.some((r) => r.motif === 'mesh' && r.regroup !== undefined));
     expect(vintage.length).toBeGreaterThanOrEqual(5);
     // the growth style can be fixed; the same seed gives the same design
-    const v = randomSpec(3, { version: 5, params: P, growth: 'vintage' }, { raw: true });
+    const v = randomSpec(3, { params: P, growth: 'vintage' }, { raw: true });
     expect(v.rounds.some((r) => r.motif === 'mesh' && r.regroup !== undefined)).toBe(true);
     expect(v.style?.heights).not.toContain('tr');
-    const d = randomSpec(3, { version: 5, params: P, growth: 'double' }, { raw: true });
+    const d = randomSpec(3, { params: P, growth: 'double' }, { raw: true });
     expect(d.rounds.some((r) => r.motif === 'mesh' && r.regroup !== undefined)).toBe(false);
-    expect(randomSpec(3, { version: 5, params: P, growth: 'vintage' }, { raw: true })).toEqual(v);
-    // version 4 is untouched: engine 2 as on main (saved seeds keep their text), its own stream
-    expect(randomSpec(3, { version: 4, params: P }, { raw: true }).engine).toBe(2);
-    const orders = new Set(Array.from({ length: 30 }, (_, s) => randomSpec(s, { version: 5, params: P, symmetry: [4, 16] }, { raw: true }).symmetry));
+    expect(randomSpec(3, { params: P, growth: 'vintage' }, { raw: true })).toEqual(v);
+    const orders = new Set(Array.from({ length: 30 }, (_, s) => randomSpec(s, { params: P, symmetry: [4, 16] }, { raw: true }).symmetry));
     expect([...orders].some((n) => n === 7 || n === 11 || n === 15)).toBe(true);
   });
 
-  it('mandala version 3: engine 5, vintage growth with a late re-cut', () => {
-    const m = randomMandala(2, { params: W, version: 3, growth: 'vintage', mirror: true }, { raw: true });
-    expect(m.engine).toBe(5);
+  it('mandala "surprise me": vintage growth with one late re-cut', () => {
+    const m = randomMandala(2, { params: W, growth: 'vintage', mirror: true }, { raw: true });
+    expect(m.engine).toBe(7);
     expect(m.rounds.filter((r) => r.regroup !== undefined)).toHaveLength(1);
-    // version 2 is untouched: engine 2 as on main
-    expect(randomMandala(2, { params: W, version: 2 }, { raw: true }).engine).toBe(2);
-  });
+  }, 300_000);
 
   it('engine 5 plans a design once for the sampler and the page (cached), engine 4 is not cached', () => {
     const p = ROUND_RECIPES.find((x) => x.id === 'held-count')!;
@@ -228,7 +226,7 @@ describe('counterchange wedges and crowned points (round catalogue #3, #7)', () 
   }, 300_000);
 });
 
-describe('mandala version 3 at 11 repeats and more (hub arithmetic)', () => {
+describe('mandala hubs at 11 repeats and more (hub arithmetic)', () => {
   it('the disc hub\'s second round is dc at 12 and 15 repeats (an sc round off the centre cannot grow by a whole repeat flat)', async () => {
     const { generateMandala } = await import('./mandala');
     for (const n of [12, 15]) {

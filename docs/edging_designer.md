@@ -99,7 +99,7 @@ feet bridge the 2 skipped stitches, so the row keeps the length (|e| < 2 %); the
 band, not at an edge, so the depth rule does not count them. Checked with dc, V-stitch and sc rows above, in
 an insertion (mirrored), and round a mitred frame (corner stitch sc). In "Surprise me" **version 4**
 (`RANDOM_LATEST = 4`; `BODY_ORDER_V3` / `EDGE_ORDER_V3` freeze version 3); versions 1–3 are byte-identical
-(pinned). Preset **Ring band** (dc heading, ring band, dc row, scallops). The preset gallery's bound in the
+(pinned; generators v7 removed versions 1–5 and their pins, see below). Preset **Ring band** (dc heading, ring band, dc row, scallops). The preset gallery's bound in the
 test is now 31.
 
 **Joins (docs/notation_for_motif_and_edging.md).** Not offered; note only:
@@ -204,6 +204,9 @@ rings, arched insertion, shell-and-V insertion, two crosswise and four mitred fr
 `randomEdging(seed, version)`: version 1 (the default argument) draws from the frozen version-1 catalogue
 (`BODY_ORDER_V1`, `EDGE_ORDER_V1`) and every old seed's text is byte-identical (pinned); version 2 (the UI's)
 adds the arch heading and the new layers and records `seedVersion: 2` (header "seed N, surprise v2").
+*Generators v7 (2026-12-10):* only the latest draw is kept — `randomEdging(seed)` draws version 6 (the
+whole catalogue, generator 3); versions 1–5 and the frozen `*_ORDER_V*` lists were removed under the seed
+contract (decision 65). Saved edgings keep their spec and text; presets are frozen as text.
 
 **Mitred corners** (`frame.ts`, length mode "Mitred frame" {widthCm, heightCm}). Row 1 is the ordinary
 heading round the inner edge: 2·kW + 2·kH whole repeats + 1, so every corner is a block boundary — a stitch

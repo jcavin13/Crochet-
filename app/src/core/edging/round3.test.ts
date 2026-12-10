@@ -8,8 +8,8 @@ import { compilePattern, parse, print } from '../notation';
 import { paramSetById } from '../params';
 import { stripSrc, type Pattern } from '../graph';
 import {
-  BODY_ORDER, BODY_ORDER_V2, CROSS_SHAPES, EDGE_ORDER, EDGE_ORDER_V2, EDGING_PRESETS, LAYERS, RANDOM_LATEST, RANDOM_VERSIONS, columnsOf, cornerPlan,
-  generateEdging, randomEdging, shapeItems, solveRepeat, writeRow, type CrosswiseParams, type EdgingSpec, type Entry, type LayerKind,
+  BODY_ORDER, CROSS_SHAPES, EDGE_ORDER, EDGING_PRESETS, LAYERS, columnsOf, cornerPlan,
+  generateEdging, shapeItems, solveRepeat, writeRow, type CrosswiseParams, type EdgingSpec, type Entry, type LayerKind,
 } from './index';
 import { withoutHeadingWarning, withoutHeadingWarningText } from './headingWarning';
 
@@ -41,9 +41,7 @@ function expectClean(spec: EdgingSpec, what: string) {
 }
 
 describe('knot-stitch and roll-stitch edges', () => {
-  it('come after the version-2 catalogue', () => {
-    expect(EDGE_ORDER.slice(0, EDGE_ORDER_V2.length)).toEqual(EDGE_ORDER_V2);
-    expect(BODY_ORDER.slice(0, BODY_ORDER_V2.length)).toEqual(BODY_ORDER_V2);
+  it('are in the catalogue', () => {
     for (const k of NEW) expect(EDGE_ORDER).toContain(k);
   });
   for (const k of NEW) {
@@ -166,39 +164,6 @@ describe('crosswise shapes, the insertion and corners', () => {
     expect(shell.diagnostics).toEqual([]);
     expect(shell.text).not.toMatch(/leave rem sts unworked.*\n.*leave rem sts unworked.*\n/);
     expect(shell.notes.some((n) => /Corners are turned only/.test(n))).toBe(true);
-  });
-});
-
-describe('surprise me, version 3', () => {
-  it('versions 1 and 2 are unchanged and still drawn by number; 3 stays available (round 4 added version 4)', () => {
-    expect(RANDOM_VERSIONS).toEqual([1, 2, 3, 4, 5]);
-    expect(RANDOM_LATEST).toBe(5);
-    expect(randomEdging(7, 3).seedVersion).toBe(3);
-    expect(randomEdging(7)).toEqual(randomEdging(7, 1));
-  });
-  it('100 seeds compile clean, lie flat and round-trip; the new edges and the fitted arch turn up (pinned)', () => {
-    const hs: string[] = [];
-    const kinds = new Set<string>();
-    let fitted = 0;
-    for (let s = 0; s < 100; s++) {
-      const spec = randomEdging(s, 3);
-      const r = generateEdging(spec, THREAD, opts);
-      expect(r.diagnostics, `seed ${s}`).toEqual([]);
-      expect(r.warnings, `seed ${s}`).toEqual([]);
-      for (const row of r.rows) expect(row.class, `seed ${s} ${row.label}`).toBe('flat');
-      r.rows.forEach((row, i) => expect(r.pattern!.graph.rounds[i].stitchCount, `seed ${s} ${row.label}`).toBe(row.stitches));
-      expect(r.text).toMatch(new RegExp(`seed ${s}, surprise v3`));
-      if (s % 10 === 0) {
-        const back = compilePattern(print(parse(r.text).ast, { terms: 'UK' }));
-        expect(graphOf(back.pattern!), `seed ${s}`).toBe(graphOf(r.pattern!));
-      }
-      for (const l of [...spec.body, ...(spec.edge ? [spec.edge] : [])]) kinds.add(l.kind);
-      if (r.stats.headingPeriod && r.stats.headingPeriod !== 4) fitted++;
-      hs.push(hash(r.text));
-    }
-    for (const k of NEW) expect(kinds.has(k), k).toBe(true);
-    expect(fitted).toBeGreaterThan(0);
-    expect(hash(hs.join(','))).toBe('305ac7c2');
   });
 });
 

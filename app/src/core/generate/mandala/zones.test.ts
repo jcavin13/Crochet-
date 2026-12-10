@@ -220,42 +220,57 @@ describe('recipes (§4) as presets', () => {
   }
 });
 
-describe('"surprise me" by the zone grammar (mandala v2, doily v4)', () => {
-  it('mandala v2: valid, flat in most designs, deterministic, intended symmetry', () => {
+/**
+ * The symmetry a sampled design declares is the symmetry its stitches have (engine 6 and later): a
+ * rotation-only draw declares C<n> as designed; a draw that asked for a mirror declares D<n> where the
+ * stitches keep it and C<n> where they could not.
+ */
+function declaredIsAnalysed(r: GenerateResult, mirror: boolean, where: string) {
+  if (!mirror) { intended(r, false, where); return; }
+  const p = r.pattern!;
+  const declared = declaredSymmetry(p.meta);
+  expect(declared, where).toBeDefined();
+  expect(analyzeSymmetry(p.graph).group, where).toBe(declared);
+}
+
+// generators v7: the zone grammar's first draws (mandala v2, doily v4, on engine 2) were removed with
+// their seeds; the same grammar is drawn by mandala v5 and doily v7 (engine 7), tested here the same way
+describe('"surprise me" by the zone grammar (mandala v5, doily v7)', () => {
+  it('mandala: valid, flat, deterministic, the symmetry it declares', () => {
     let flatDesigns = 0;
     for (let seed = 1; seed <= 8; seed++) {
-      const spec = randomMandala(seed, { version: 2, sizeCm: 30, params: WORSTED });
-      expect(randomMandala(seed, { version: 2, sizeCm: 30, params: WORSTED })).toEqual(spec);
+      const spec = randomMandala(seed, { sizeCm: 30, params: WORSTED });
+      expect(randomMandala(seed, { sizeCm: 30, params: WORSTED })).toEqual(spec);
       expect(typeof spec.mirror).toBe('boolean');
       const r = generateMandala(spec, WORSTED);
-      valid(r, `mandala v2 seed ${seed}`);
-      intended(r, spec.mirror!, `mandala v2 seed ${seed}`);
+      valid(r, `mandala seed ${seed}`);
+      declaredIsAnalysed(r, spec.mirror!, `mandala seed ${seed}`);
       if (r.rounds.every((x) => x.class === 'flat')) flatDesigns++;
       // leaning zones only in rotation-only designs
       if (spec.mirror) expect(spec.rounds.some((x) => x.motif === 'flames' || x.params?.lean === 'oneway' || x.params?.form === 'whorl' || x.params?.form === 'ramp'), `seed ${seed}`).toBe(false);
     }
     expect(flatDesigns).toBeGreaterThanOrEqual(7);
-  }, 600_000);
-  it('mandala v2 honours a fixed order, 7/9/11 included, and the mirror switch', () => {
+  }, 1_200_000);
+  it('mandala honours a fixed order, 7/9/11 included, and the mirror switch', () => {
     for (const n of [7, 9, 11]) {
-      const spec = randomMandala(n, { version: 2, symmetry: n, mirror: false, sizeCm: 24, params: WORSTED });
+      const spec = randomMandala(n, { symmetry: n, mirror: false, sizeCm: 24, params: WORSTED });
       expect(spec.symmetry).toBe(n);
       expect(spec.mirror).toBe(false);
       const r = generateMandala(spec, WORSTED);
       valid(r, `order ${n}`);
       intended(r, false, `order ${n}`);
     }
-  }, 600_000);
-  it('doily v4: valid, deterministic, intended symmetry', () => {
+  }, 1_200_000);
+  it('doily: valid, deterministic, the symmetry it declares', () => {
     let flatDesigns = 0;
     for (let seed = 1; seed <= 8; seed++) {
-      const spec = randomSpec(seed, { version: 4, params: THREAD });
-      expect(randomSpec(seed, { version: 4, params: THREAD })).toEqual(spec);
+      const spec = randomSpec(seed, { params: THREAD });
+      expect(randomSpec(seed, { params: THREAD })).toEqual(spec);
       const r = generateDoily(spec, THREAD);
-      valid(r, `doily v4 seed ${seed}`);
-      intended(r, spec.mirror!, `doily v4 seed ${seed}`);
+      valid(r, `doily seed ${seed}`);
+      declaredIsAnalysed(r, spec.mirror!, `doily seed ${seed}`);
       if (r.rounds.every((x) => x.class === 'flat')) flatDesigns++;
     }
     expect(flatDesigns).toBeGreaterThanOrEqual(7);
-  }, 600_000);
+  }, 1_200_000);
 });

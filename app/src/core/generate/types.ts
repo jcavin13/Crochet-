@@ -286,8 +286,12 @@ export interface RoundSpec {
  * 6: the symmetry declared is the symmetry the stitches have (docs/issues.md G7): a design meant to be
  *    mirror-symmetric whose finished rounds the symmetry check reads as rotation only declares
  *    `symmetry: C<n> (rotation only)`, and the other way round (doily random v6, mandala random v4).
+ * 7: generators v7 (seed contract phase 2, docs/generators_v7_plan.md): the covered arches, the deep
+ *    loop net and narrow rays on solid fabric place by the mirror axes; every plan is judged by the
+ *    displayed flatness rule (v0.4.4) on its compiled rounds and backtracks on those rounds, keeping
+ *    the mirror (no rotation-only re-plan); the finished pattern is judged by rule v0.4.4 too.
  */
-export type Engine = 2 | 3 | 4 | 5 | 6;
+export type Engine = 2 | 3 | 4 | 5 | 6 | 7;
 /** The engine level of a spec or context (0: none). */
 export const engineOf = (x: { engine?: Engine } | undefined): number => x?.engine ?? 0;
 
