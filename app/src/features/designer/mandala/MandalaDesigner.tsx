@@ -180,7 +180,7 @@ export default function MandalaDesigner({ state, setState, kindSwitch }: { state
       <span>{result.stats.rounds} rnds</span>
       <span title="Estimated from typical stitch sizes, not measured">≈ {cm(result.stats.diameterMm)}{state.targetCm ? ` of ${state.targetCm} cm` : ''}</span>
       <span>{result.used.length} colour{result.used.length === 1 ? '' : 's'}</span>
-      {stale && <Badge>updating…</Badge>}
+      {stale && <Badge>designing…</Badge>}
     </div>
   );
 
@@ -285,7 +285,7 @@ export default function MandalaDesigner({ state, setState, kindSwitch }: { state
         </Card>
       )}
 
-      {state.mode === 'random' && <SurpriseCard state={state} patch={patch} result={result} params={params} toGuided={toGuided} />}
+      {state.mode === 'random' && <SurpriseCard state={state} patch={patch} result={result} params={params} toGuided={toGuided} stale={stale} />}
 
       {state.mode === 'presets' && (
         <PresetList state={state} params={params} onPick={(p) => {
@@ -447,9 +447,9 @@ export default function MandalaDesigner({ state, setState, kindSwitch }: { state
   );
 }
 
-function SurpriseCard({ state, patch, result, params, toGuided }: {
+function SurpriseCard({ state, patch, result, params, toGuided, stale }: {
   state: MandalaState; patch: (p: Partial<MandalaState>) => void; result: ReturnType<typeof computeMandala>['result'];
-  params: ReturnType<typeof mandalaParams>; toGuided: () => void;
+  params: ReturnType<typeof mandalaParams>; toGuided: () => void; stale: boolean;
 }) {
   // The six variations hang off a base seed that stays put while one of them is picked, so tapping a
   // variation does not swap the whole row for six new ones. A seed from anywhere else starts a new row.
@@ -466,7 +466,7 @@ function SurpriseCard({ state, patch, result, params, toGuided }: {
       <div className="dz-seed">
         <label className="dz-label" htmlFor="mz-seed">Variation</label>
         <Input id="mz-seed" inputMode="numeric" value={String(state.seed)} onChange={(e) => { const v = parseInt(e.target.value.replace(/\D/g, ''), 10); patch({ seed: Number.isFinite(v) ? v : 0 }); }} />
-        <Button variant="primary" icon="sparkle" onClick={() => patch({ seed: Math.floor(Math.random() * 1_000_000), surprise: 5 })}>Another one</Button>
+        <Button variant="primary" icon="sparkle" disabled={stale} aria-busy={stale} onClick={() => patch({ seed: Math.floor(Math.random() * 1_000_000), surprise: 5 })}>{stale ? 'Designing…' : 'Another one'}</Button>
       </div>
       <SeedNote seed={state.seed} />
       <GrowthPicker value={state.growth} onChange={(growth) => patch({ growth })} />

@@ -180,7 +180,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
       <OverallBadge result={result} />
       <span>{result.stats.rounds} rnds</span>
       <span title="Estimated from typical stitch sizes, not measured">≈ {cm(result.stats.diameterMm)}{state.targetCm ? ` of ${state.targetCm} cm` : ''}</span>
-      {stale && <Badge>updating…</Badge>}
+      {stale && <Badge>designing…</Badge>}
     </div>
   );
 
@@ -275,7 +275,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
           <div className="dz-seed">
             <label className="dz-label" htmlFor="dz-seed">Variation</label>
             <Input id="dz-seed" inputMode="numeric" value={String(state.random.seed)} onChange={(e) => { const v = parseInt(e.target.value.replace(/\D/g, ''), 10); patchRandom({ seed: Number.isFinite(v) ? v : 0 }); }} />
-            <Button variant="primary" icon="sparkle" onClick={() => patchRandom({ seed: Math.floor(Math.random() * 1_000_000), version: 7 })}>Another one</Button>
+            <Button variant="primary" icon="sparkle" disabled={stale} aria-busy={stale} onClick={() => patchRandom({ seed: Math.floor(Math.random() * 1_000_000), version: 7 })}>{stale ? 'Designing…' : 'Another one'}</Button>
           </div>
           <SeedNote seed={state.random.seed} />
           {!state.random.vintage && !state.random.like && (
