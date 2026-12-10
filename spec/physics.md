@@ -478,7 +478,9 @@ from m the energy is exactly the one above; closer, the contact fades out, reach
 gradient) when a top is on m. The turn about m means nothing there: without the fade θ flips by π as
 a top crosses m — an energy jump — and its gradient grows as 1/|u|, which stopped the blocked solve at
 its first line searches (docs/blocking_solver_convergence_2026-12-10.md). The energy is C¹ in the
-positions except at θ = ±π (the continuous ridge above). A solve whose line search still fails is
+positions except at θ = ±π (the continuous ridge above). The blocked solve allows 50 energy
+evaluations per line search (the optimiser default is 20; a solve whose line searches all end within
+20 is unchanged by this). A solve whose line search still fails is
 retried once from the same start, relaxed without the order energy first, then with every term from
 there; the retry is kept when it converged or ended lower. The blocked result carries a convergence
 report (the shown solve converged within 10 × gtol or not, its largest gradient component over the

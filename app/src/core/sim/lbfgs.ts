@@ -63,6 +63,8 @@ export interface LbfgsOptions {
   /** Stop when the relative decrease <= ftol. Default 1e-15. */
   ftol?: number;
   maxIter?: number;
+  /** Evaluations per line search (scipy maxls). Default 20. (2026-12-10) The blocked solve uses more. */
+  maxLs?: number;
   /**
    * The audit fixes (2026-12-08), off by default so that callers pinned to scipy's L-BFGS-B
    * (the grower's lab parity, the snowflake generator's pattern text) are unchanged:
@@ -93,6 +95,7 @@ export class Lbfgs {
   private readonly gtol: number;
   private readonly ftol: number;
   private readonly maxIter: number;
+  private readonly maxLs: number;
   private readonly strict: boolean;
   private S: Float64Array[] = [];
   private Y: Float64Array[] = [];
@@ -108,6 +111,7 @@ export class Lbfgs {
     this.gtol = opts.gtol ?? 1e-6;
     this.ftol = opts.ftol ?? 1e-15;
     this.maxIter = opts.maxIter ?? 20000;
+    this.maxLs = opts.maxLs ?? 20;
     this.strict = !!opts.strict;
     this.x = Float64Array.from(x0);
     this.g = new Float64Array(n);
@@ -204,7 +208,7 @@ export class Lbfgs {
 
   /**
    * More–Thuente line search (MINPACK-2 dcsrch) with L-BFGS-B's settings: ftol 1e-3, gtol 0.9,
-   * xtol 0.1, stpmin 0, stpmax 1e10, at most 20 evaluations. Warnings count as success, as in
+   * xtol 0.1, stpmin 0, stpmax 1e10, at most `maxLs` evaluations (20). Warnings count as success, as in
    * L-BFGS-B. Returns the accepted step (xt, gt, f hold the new point) or null on failure.
    */
   private lineSearch(finit: number, ginit: number, stp0: number): number | null {
@@ -218,7 +222,7 @@ export class Lbfgs {
     let stmin = 0, stmax = stp + xtrapu * stp;
     // (strict) the smallest step whose energy was not finite: later trial steps stay below it
     let cap = Infinity;
-    for (let nfev = 1; nfev <= 20; nfev++) {
+    for (let nfev = 1; nfev <= this.maxLs; nfev++) {
       const f = this.phi(stp);
       const gp = dot(this.gt, this.d);
       if (!Number.isFinite(f)) {

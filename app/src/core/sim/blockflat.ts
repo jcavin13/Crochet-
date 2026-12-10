@@ -67,6 +67,13 @@ export interface FlatSolve { s: number; compression: number; stretch: number; it
 export type SolveStatus = 'converged' | 'line search' | 'iteration cap' | 'running';
 const STATUS_WORD: Record<LbfgsStatus, SolveStatus> = { converged: 'converged', stalled: 'line search', maxiter: 'iteration cap', running: 'running' };
 
+/**
+ * (2026-12-10) Evaluations allowed per line search of the blocked solve (the optimiser's default 20).
+ * A line search that needs more has failed at 20 (memory refreshed, then `stalled`); raising the cap
+ * changes nothing for a solve whose line searches all end within 20. Port: crolab.blocking.LINE_SEARCH_MAX.
+ */
+export const LINE_SEARCH_MAX = 50;
+
 /** (2026-12-10) retry a solve whose line search failed (`setupFlatBlock` advanceRetry; crolab.blocking.SOLVE_RETRY); a switch for the before/after runs */
 export const solveSettings = { retry: true };
 
@@ -955,7 +962,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
     const x0 = new Float64Array(2 * free.length);
     free.forEach((p, q) => { x0[2 * q] = base[2 * p]; x0[2 * q + 1] = base[2 * p + 1]; });
     useOrder = true;
-    cur = { s, opt: new Lbfgs(fg, x0, { gtol: bc.gtol, maxIter: 20000, strict: true }), t: clock(), then, x0, phase: 0, first: null, extra: 0, retried: false };
+    cur = { s, opt: new Lbfgs(fg, x0, { gtol: bc.gtol, maxIter: 20000, strict: true, maxLs: LINE_SEARCH_MAX }), t: clock(), then, x0, phase: 0, first: null, extra: 0, retried: false };
   };
   let pinArm = 0;
   nodes.forEach((_, k) => { pinArm += Math.sqrt((A[2 * k] - c[0]) ** 2 + (A[2 * k + 1] - c[1]) ** 2); });
@@ -972,13 +979,13 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
       if (!solveSettings.retry || c.opt.status !== 'stalled' || lbfgsOk(c.opt) || !order.a.length) return false;
       c.first = c.opt; c.phase = 1; c.retried = true;
       useOrder = false;
-      c.opt = new Lbfgs(fg, c.x0, { gtol: bc.gtol, maxIter: 20000, strict: true });
+      c.opt = new Lbfgs(fg, c.x0, { gtol: bc.gtol, maxIter: 20000, strict: true, maxLs: LINE_SEARCH_MAX });
       return true;
     }
     if (c.phase === 1) {
       c.extra += c.opt.iter; c.phase = 2;
       useOrder = true;
-      c.opt = new Lbfgs(fg, Float64Array.from(c.opt.x), { gtol: bc.gtol, maxIter: 20000, strict: true });
+      c.opt = new Lbfgs(fg, Float64Array.from(c.opt.x), { gtol: bc.gtol, maxIter: 20000, strict: true, maxLs: LINE_SEARCH_MAX });
       return true;
     }
     const first = c.first!;

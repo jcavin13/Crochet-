@@ -616,6 +616,13 @@ def pin_pull(net, Y: np.ndarray, inc: np.ndarray, nodes: list, T: np.ndarray, c:
     return dEds / tot if tot > 0 else 0.0
 
 
+#: (2026-12-10) evaluations allowed per line search (scipy's default 20). A line search that needs more
+#: has failed at 20: L-BFGS-B refreshes its memory and, with none, stops ABNORMAL. Raising the cap
+#: changes nothing for a solve whose line searches all end within 20 evaluations; past the cap the
+#: contact walls (the order energy's forward cap, physics.md section 7.3) are steep enough that 20 halvings
+#: and interpolations do not always reach the accepted step (blockflat.ts LINE_SEARCH_MAX)
+LINE_SEARCH_MAX = 50
+
 #: (2026-12-10) retry a solve whose line search failed (solve_pinned); a switch for the before/after runs
 SOLVE_RETRY = True
 
@@ -676,7 +683,8 @@ def _solve_once(net, X0, inc, pinned, gtol, maxiter, order, s, rings, contact):
             g[:, :2] += Gb
         return E, g[free, :2].ravel()
     r = minimize(fun, P[free].ravel(), jac=True, method="L-BFGS-B",
-                 options={"maxiter": maxiter, "maxcor": 20, "gtol": gtol, "ftol": 1e-15, "maxfun": 2 * maxiter})
+                 options={"maxiter": maxiter, "maxcor": 20, "gtol": gtol, "ftol": 1e-15, "maxfun": 2 * maxiter,
+                          "maxls": LINE_SEARCH_MAX})
     out = X0.copy()
     out[free] = r.x.reshape(-1, 2)
     # (audit 2 section 6) no free particles: nothing to solve, trivially converged (np.max of an empty jac raises)
