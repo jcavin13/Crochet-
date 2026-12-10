@@ -778,8 +778,8 @@ function summarize(rounds: RoundSymmetry[], order: number, mirror: boolean, grou
   const rs = rounds.filter((r) => (r.elements ?? 0) > 0);
   if (!rs.length) return ['No rounds to analyse.'];
   out.push(order > 1
-    ? `Whole piece: ${order}-fold${mirror ? ' with mirror symmetry' : ''} (${group}).`
-    : mirror ? `Whole piece: no rotational repeat, but mirror-symmetric (${group}).` : `Whole piece: no rotational symmetry (${group}).`);
+    ? `Whole piece: ${order}-fold${mirror ? ' with mirror symmetry' : ''}.`
+    : mirror ? 'Whole piece: no rotational repeat, but mirror-symmetric.' : 'Whole piece: no rotational symmetry.');
   const cums = rs.map((r) => r.cumulative ?? 1);
   if (cums.every((x) => x === cums[0])) {
     if (rs.length > 1) out.push(`Every round keeps it ${cums[0]}-fold.`);

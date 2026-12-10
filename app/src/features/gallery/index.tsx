@@ -12,6 +12,7 @@ import { readHeaders, summaryLine, textSummary } from '@/store/text';
 import { useSettings } from '@/store/settings';
 import type { PatternRecord } from '@/store/types';
 import './gallery.css';
+import { plainYarnHook } from '@/store/headerWords';
 
 /** The designers, in the order the Design tab lists them (Edgings included). */
 const DESIGNERS = NAV.filter((n) => n.tab === 'design' && n.sub);
@@ -114,7 +115,7 @@ function PatternCard({ p, vintageLink }: { p: BuiltinRecord | PatternRecord; vin
           <span className="gal-card__title">{p.title}</span>
           <span className="gal-card__meta">
             {line}
-            {h.yarn && <><br />{h.yarn}{h.hook && `, ${h.hook}`}</>}
+            {plainYarnHook(h) && <><br />{plainYarnHook(h)}</>}
           </span>
           <span className="row">
             {/* the shape the example was written to have: what the book or the test piece says, not a measurement here */}

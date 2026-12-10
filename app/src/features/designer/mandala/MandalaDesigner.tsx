@@ -8,7 +8,7 @@ import {
   Badge, Button, Card, Icon, IconButton, Input, Page, PageHeader, SegmentedControl, ShapeBadge, Slider, SplitPane, Toggle, toast,
 } from '@/ui';
 import { ChartView } from '@/features/chart/ChartView';
-import { SymmetryPanel } from '@/features/symmetry/SymmetryPanel';
+import { SymmetryPanel, groupWords } from '@/features/symmetry/SymmetryPanel';
 import { YarnPanel } from '@/features/yarn/YarnPanel';
 import { yarnColorsOf } from '@/core/chart';
 import { formatLength, formatMass } from '@/core/yarn';
@@ -347,7 +347,7 @@ export default function MandalaDesigner({ state, setState, kindSwitch }: { state
         <div className="mz-hero__bar">
           <SegmentedControl<'rings' | 'chart'> label="Preview" value={view} onChange={setView}
             options={[{ value: 'rings', label: 'Colour rings' }, { value: 'chart', label: 'Chart' }]} />
-          <span className="small muted">{result.symmetry ? `${result.symmetry.group} · ` : ''}{result.used.length} colours</span>
+          <span className="small muted">{result.symmetry ? `${groupWords(result.symmetry.group)} · ` : ''}{result.used.length} colours</span>
         </div>
         {view === 'rings' ? (
           <div className="mz-hero__rings">

@@ -40,7 +40,7 @@ export interface LayerExplain {
   round: number;
   params: ParamExplain[];
   sentence: string;
-  /** "square rule" / "circle rule" */
+  /** "judged as a square" / "judged as a circle" */
   rule: string;
 }
 export interface Fix { key: string; value: ParamValue | 'auto'; text: string; e: number }
@@ -85,7 +85,7 @@ export function explainLayer(spec: MotifSpec, P: ParamSet, i: number, plan: Moti
     if (alts.length <= 1 && !(d.key in pinned)) continue;
     out.push({ key: d.key, label: d.label, auto: !(d.key in pinned), chosen: r.params[d.key], chosenLabel: fmt(info, d.key, r.params[d.key]), alts });
   }
-  const rule = r.poly ? `${shapeWord(plan.n)} rule` : 'circle rule';
+  const rule = r.poly ? `judged as a ${shapeWord(plan.n)}` : 'judged as a circle';
   return { round: i, params: out, sentence: roundWords(r, plan), rule };
 }
 

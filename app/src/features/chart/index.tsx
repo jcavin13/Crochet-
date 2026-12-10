@@ -5,7 +5,7 @@ import { analyzeFlatness, verdictLabel } from '@/core/flatness';
 import type { ParamSet } from '@/core/params';
 import { assemblyPoses, joinSpots, seamKey, yarnColorsOf, type AssemblyView, type ScGlyph, type SeamFit, type SymbolSet } from '@/core/chart';
 import { analyzeSymmetry } from '@/core/symmetry';
-import { usePersistentState, useSettings } from '@/store';
+import { usePersistentState, useSettings, useCopy } from '@/store';
 import {
   Badge, Button, Card, EmptyState, Icon, Page, PageHeader, SegmentedControl, ShapeBadge, Slider, Toggle, buttonClass, toast,
 } from '@/ui';
@@ -98,6 +98,7 @@ function ChartScreen({ id, pattern, title, fixedParams }: {
   /** '' for a pattern that is not in the library (a blanket swatch): no Editor / Counter links. */
   id: string; pattern: NonNullable<ReturnType<typeof useCurrentPattern>['pattern']>; title: string; fixedParams?: ParamSet;
 }) {
+  const copy = useCopy();
   const { selected } = useStitchParams(pattern);
   const params = fixedParams ?? (selected as unknown as ParamSet);
   const layout = useChartLayout(pattern, params);
@@ -287,21 +288,21 @@ function ChartScreen({ id, pattern, title, fixedParams }: {
                 value={prefs.set}
                 onChange={(v) => set({ set: v })}
                 options={[
-                  { value: 'cyc', label: 'CYC', title: 'Craft Yarn Council symbols' },
-                  { value: 'jis', label: 'JIS (unverified)', title: 'Japanese-style chart conventions — unverified: drawn from secondary sources, not checked against the JIS standard (see app/src/core/chart/SYMBOLS.md)' },
+                  { value: 'cyc', label: 'Standard', title: 'The symbols of the Craft Yarn Council (CYC), as in most English-language charts' },
+                  { value: 'jis', label: 'Japanese style', title: 'Japanese-style chart symbols (after the JIS conventions), as in Japanese pattern books' },
                 ]}
               />
               {prefs.set === 'jis' && (
                 <p className="muted small" style={{ margin: 0 }}>
-                  The Japanese-style set is <strong>unverified</strong>: it follows common practice in Japanese-published charts,
-                  not the text of the JIS standard (caveat in <code>app/src/core/chart/SYMBOLS.md</code>).
+                  These follow the symbols common in Japanese pattern books. They have not been checked against
+                  the Japanese standard itself (JIS), so a symbol may differ from your book.
                 </p>
               )}
               <SegmentedControl
-                label="Single crochet symbol"
+                label={copy('Single crochet drawn as')}
                 value={prefs.sc}
                 onChange={(v) => set({ sc: v })}
-                options={[{ value: 'x', label: 'sc ×', title: 'sc as ×' }, { value: 'plus', label: 'sc +', title: 'sc as +' }]}
+                options={[{ value: 'x', label: '×', title: copy('sc drawn as × (most charts)') }, { value: 'plus', label: '+', title: copy('sc drawn as + (some charts, often Japanese)') }]}
               />
               <SegmentedControl
                 label="Stitch names"
@@ -374,7 +375,7 @@ function ChartScreen({ id, pattern, title, fixedParams }: {
                   {worst
                     ? <><ShapeBadge shape={worst.class as 'cup' | 'ruffle'} /> <strong>Worst: {worst.message}</strong></>
                     : loose.length
-                      ? <><ShapeBadge shape="flat" qualifier="loose-loops" /> Every round passes the count rule, but {looseList} only if {loose.length === 1 ? 'its' : 'their'} chain loops sag or stretch to take up the difference (hatched in the band).</>
+                      ? <><ShapeBadge shape="flat" qualifier="loose-loops" /> Every round has the stitch count to lie flat, but {looseList} only if {loose.length === 1 ? 'its' : 'their'} chain loops sag or stretch to take up the difference (hatched in the band).</>
                       : pointed.size
                         ? <><ShapeBadge shape="flat" /> The rounds before the arms lie flat; the pointed {pointed.size === 1 ? 'round is' : 'rounds are'} judged by blocking.</>
                         : <><ShapeBadge shape="flat" /> Every round lies flat.</>}
@@ -387,8 +388,8 @@ function ChartScreen({ id, pattern, title, fixedParams }: {
                 {(flat.polygon || border) && (
                   <p className="muted small" style={{ margin: '0 0 var(--s-2)' }}>
                     {flat.polygon
-                      ? <>Cornered piece: from {rounds[flat.polygon.from]?.label} on, each round is judged against a flat {flat.polygon.stadium ? 'rectangle' : ({ 3: 'triangle', 4: 'square', 5: 'pentagon', 6: 'hexagon', 8: 'octagon' } as Record<number, string>)[flat.polygon.n] ?? `${flat.polygon.n}-gon`} (the corners carry the increases: 2·n·h·tan(π/n) more per round), not a circle.</>
-                      : <>The rows are not judged (no centre). The border rounds (R1, R2…): each side by the edge fit, each corner by the polygon rule.</>}
+                      ? <>Cornered piece: from {rounds[flat.polygon.from]?.label} on, each round is judged against a flat {flat.polygon.stadium ? 'rectangle' : ({ 3: 'triangle', 4: 'square', 5: 'pentagon', 6: 'hexagon', 8: 'octagon' } as Record<number, string>)[flat.polygon.n] ?? `${flat.polygon.n}-gon`} (the corners carry the increases), not a circle.</>
+                      : <>The rows are not judged (no centre). The border rounds (R1, R2…) are: each side by whether it has enough stitches for the edge, each corner by whether it adds enough to turn flat.</>}
                   </p>
                 )}
                 <ul className="ch-report">
@@ -396,7 +397,7 @@ function ChartScreen({ id, pattern, title, fixedParams }: {
                     <li key={r.round} className={worst && worst.round === r.round ? 'is-worst' : undefined}>
                       <button type="button" onClick={() => setUpto(r.round)} aria-label={`Show up to ${r.label}`}>
                         {pointed.has(r.round) ? <Badge tone="outline">Pointed</Badge>
-                          : r.class === 'n/a' ? <Badge tone="outline">n/a</Badge>
+                          : r.class === 'n/a' ? <Badge tone="outline">not judged</Badge>
                           : r.class === 'flat' && verdictLabel(r) !== 'flat' ? <ShapeBadge shape="flat" qualifier={verdictLabel(r).includes('loose') ? 'loose-loops' : 'after-blocking'}>{verdictLabel(r)}</ShapeBadge>
                           : <ShapeBadge shape={r.class} />}
                         <span>{pointed.has(r.round) ? `${r.label}: pointed round — judged by blocking: its arms are stiffened and pinned out to the dashed star (tips and valleys), not laid on a circle.` : border && r.shape === 'rows' ? 'Foundation and rows: worked in rows — not judged (no centre).' : r.message}</span>
@@ -405,7 +406,7 @@ function ChartScreen({ id, pattern, title, fixedParams }: {
                   ))}
                 </ul>
                 <p className="muted small" style={{ margin: 'var(--s-2) 0 0' }}>
-                  Analytic check (rounds treated as circles; cornered motifs read slightly “over”). Tap a round to show the chart up to it.
+                  Worked out from the stitch counts (rounds treated as circles, so cornered motifs read slightly “over”). Tap a round to show the chart up to it.
                 </p>
               </>
             )}

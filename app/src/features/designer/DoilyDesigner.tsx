@@ -559,7 +559,7 @@ export function FlatTable({ result, onPick, colors }: { result: GenerateResult; 
   return (
     <>
       <table className="dz-table">
-        <thead><tr><th scope="col">Rnd</th><th scope="col">Motif</th><th scope="col">Shape</th><th scope="col" className="dz-num-col">Excess</th><th scope="col" className="dz-num-col">Across</th></tr></thead>
+        <thead><tr><th scope="col">Rnd</th><th scope="col">Motif</th><th scope="col">Shape</th><th scope="col" className="dz-num-col" title="How far the round's length is from what lies flat: + too long (ruffles), − too short (cups)">Off flat</th><th scope="col" className="dz-num-col">Across</th></tr></thead>
         <tbody>
           {rows.map((r) => (
             <tr key={r.number} onClick={() => onPick(r.number - 1)} className="dz-row-pick">

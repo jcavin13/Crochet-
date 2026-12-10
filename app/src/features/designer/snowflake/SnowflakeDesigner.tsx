@@ -357,7 +357,7 @@ export default function SnowflakeDesigner({ state, setState, kindSwitch }: { sta
         {simItem && <li key="sim" data-ok={simItem.ok}><Icon name={simItem.ok ? 'check' : 'alert'} size={16} /><span>{simItem.text}</span></li>}
       </ul>
       <p className="small muted">
-        The circle rule for flatness only fits the centre and body. The arm round is pointed: it is judged by the predicted pinned-out shape
+        Judging a round as a flat circle only fits the centre and body. The arm round is pointed: it is judged by the predicted pinned-out shape
         (chains at rest length, picots pinned to points, branches at about 50°). An estimate: the 3D view pins the simulated piece to these marks as a second opinion.
       </p>
     </Card>

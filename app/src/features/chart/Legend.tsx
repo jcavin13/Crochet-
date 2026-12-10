@@ -38,14 +38,14 @@ export const ChartLegend = memo(function ChartLegend({ layout, terms, symbolSet 
       )}
       {pointed && (
         <p className="ch-shapekey" aria-label="Pointed round">
-          <span title="The arms stand off the circle (chain spines, pointed loops): such a round is stiffened and pinned out, so it is judged by how it blocks, not by the circle rule.">
+          <span title="The arms stand off the circle (chain spines, pointed loops): such a round is stiffened and pinned out, so it is judged by how it blocks, not by its stitch count.">
             <i className="ch-swatch ch-swatch--pointed" aria-hidden="true" />pointed round: pin the arm tips and the valleys out to the dashed star — judged by blocking
           </span>
         </p>
       )}
       {border && (
         <p className="ch-shapekey" aria-label="Border rounds">
-          <span title="Rounds worked round the rows (R1, R2…): each side is judged by the edge fit (stitches placed vs the length of the edge) and each corner by the polygon rule (2·h·tan(π/n) of growth per corner per round). The rows themselves have no centre and are not judged.">
+          <span title="Rounds worked round the rows (R1, R2…): each side is judged by the edge fit (stitches placed vs the length of the edge) and each corner by whether it adds the stitches a flat corner needs. The rows themselves have no centre and are not judged.">
             R1, R2… {BORDER_NOTE}
           </span>
         </p>
@@ -54,7 +54,7 @@ export const ChartLegend = memo(function ChartLegend({ layout, terms, symbolSet 
         <div className="ch-shapekey" aria-label="Flatness band">
           <span><i className="ch-swatch ch-swatch--flat" aria-hidden="true" />lies flat</span>
           {loose && (
-            <span title="Flat by the count rule only if the chain loops sag or stretch to take up the difference — expect long, floppy (or strained) loops.">
+            <span title="Flat by its stitch count only if the chain loops sag or stretch to take up the difference — expect long, floppy (or strained) loops.">
               <i className="ch-swatch ch-swatch--loose" aria-hidden="true" />flat (loose loops)
             </span>
           )}

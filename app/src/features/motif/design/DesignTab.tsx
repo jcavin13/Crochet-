@@ -242,15 +242,15 @@ export function DesignTab({ state, setState, design, call, frozen, stale, params
       <TryJoin design={design} params={params} />
 
       <Card className="dz-card">
-        <div className="dz-card__head"><span className="dz-label">Flatness</span><span className="small muted">{flatCount} of {design.rounds?.length ?? 0} rounds lie flat · circle rule for the centre, {n ? `${SHAPE_LABEL[spec.shape].toLowerCase()} rule from the corners on` : 'all rounds'}</span></div>
+        <div className="dz-card__head"><span className="dz-label">Flatness</span><span className="small muted">{flatCount} of {design.rounds?.length ?? 0} rounds lie flat · {n ? `the centre judged as a circle, then as a ${SHAPE_LABEL[spec.shape].toLowerCase()} from the corners on` : 'every round judged as a circle'}</span></div>
         {design.warnings.length > 0 && <ul className="dz-warn">{design.warnings.map((w, i) => <li key={i}><Icon name="alert" size={16} /> <span>{w}</span></li>)}</ul>}
         <table className="dz-table">
-          <thead><tr><th scope="col">Rnd</th><th scope="col">Round</th><th scope="col">Shape</th><th scope="col" className="dz-num-col">Excess</th><th scope="col" className="dz-num-col">Across</th></tr></thead>
+          <thead><tr><th scope="col">Rnd</th><th scope="col">Round</th><th scope="col">Shape</th><th scope="col" className="dz-num-col" title="How far the round's length is from what lies flat: + too long (ruffles), − too short (cups)">Off flat</th><th scope="col" className="dz-num-col">Across</th></tr></thead>
           <tbody>
             {design.rounds?.map((r) => (
               <tr key={r.index} className="dz-row-pick" onClick={() => { if (r.source >= 0 && !r.auto) { setSelected(r.source); setPane('design'); } }}>
                 <td>{r.index + 1}</td>
-                <td><span className="dz-motif">{LAYERS[r.kind as keyof typeof LAYERS]?.label ?? r.kind}{r.auto ? <Badge tone="outline">added</Badge> : null}</span><span className="dz-motif__sum">{r.shape === 'polygon' ? 'polygon rule' : 'circle rule'} · {r.stitches} sts</span></td>
+                <td><span className="dz-motif">{LAYERS[r.kind as keyof typeof LAYERS]?.label ?? r.kind}{r.auto ? <Badge tone="outline">added</Badge> : null}</span><span className="dz-motif__sum">{r.shape === 'polygon' ? 'judged at the corners' : 'judged as a circle'} · {r.stitches} sts</span></td>
                 <td>{r.class === 'n/a' ? '—' : r.loose ? <ShapeBadge shape="flat" qualifier="loose-loops" /> : <ShapeBadge shape={r.class} />}</td>
                 <td className="dz-num-col">{pct(r.e)}</td>
                 <td className="dz-num-col">{cm(r.acrossMm)}</td>

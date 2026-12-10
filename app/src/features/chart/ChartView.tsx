@@ -506,7 +506,7 @@ function ChartViewInner(props: ChartViewProps) {
     const r = roundAt(layout, c.x, c.y, upto);
     if (r >= 0) {
       const R = layout.rounds[r];
-      const msg = R.pointed ? `Pointed round — judged by blocking, not by the flatness rule` : showFlatness && R.flat && R.flat.class !== 'n/a' ? R.flat.message : '';
+      const msg = R.pointed ? `Pointed round — judged by how it blocks, not by its stitch count` : showFlatness && R.flat && R.flat.class !== 'n/a' ? R.flat.message : '';
       return { tip: { ...at, title: R.label, lines: msg ? [msg] : [], pinned }, node: -1, round: r };
     }
     return { tip: null, node: -1, round: -1 };

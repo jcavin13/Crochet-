@@ -262,7 +262,7 @@ describe('explain and suggest', () => {
     expect(corner.alts.some((a) => a.chosen)).toBe(true);
     expect(corner.alts.length).toBeGreaterThan(1);
     expect(ex.sentence).toMatch(/corners/);
-    expect(ex.rule).toBe('square rule');
+    expect(ex.rule).toBe('judged as a square');
   });
   it('offers fixes for a round pushed off flat', () => {
     const bad: MotifSpec = { ...spec, layers: spec.layers.map((l, i) => (i === 2 ? { ...l, params: { corner: '5-3' } } : l)) };

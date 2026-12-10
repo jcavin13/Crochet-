@@ -879,7 +879,7 @@ function RegionsCard({ sim, on, onShow, whole }: { sim?: { regions?: RegionRepor
           ))}
         </ul>
       )}
-      {r && <p className="small muted bk-p">From the 3D view of the {whole ? 'whole blanket' : 'swatch'} (relaxed): a second model with its own sensitivity — the edge and corner checks in the Border step are the count rule.</p>}
+      {r && <p className="small muted bk-p">From the 3D view of the {whole ? 'whole blanket' : 'swatch'} (relaxed): a second model with its own sensitivity — the edge and corner checks in the Border step count stitches instead.</p>}
     </Card>
   );
 }

@@ -26,6 +26,7 @@ import { NotationVersionNote, showsNotation1Note, updateToNotation2 } from './No
 import './editor.css';
 import { TermsNote } from '@/app/TermsNote';
 import { stepsText } from '@/store/text';
+import { aboutParts } from '@/app/PatternAbout';
 
 /** Patterns whose notation-1 note was hidden in this session (by record id). */
 const hiddenV1Notes = new Set<string>();
@@ -229,7 +230,8 @@ function EditorView({ cur, onNew, newDialog }: { cur: ReturnType<typeof useCurre
       {cur.readOnly && (
         <div className="ed-banner">
           <Icon name="info" />
-          <span>This is an example pattern. Start typing to make your own copy, or <button type="button" className="ed-linkbtn" onClick={() => { cur.duplicate(); toast('Copied to My patterns'); }}>duplicate it</button>.</span>
+          <span>This is an example pattern. Start typing to make your own copy, or <button type="button" className="ed-linkbtn" onClick={() => { cur.duplicate(); toast('Copied to My patterns'); }}>duplicate it</button>.
+            {aboutParts(cur.text).length > 0 && <><br /><span className="muted small" data-about>{aboutParts(cur.text).join(' · ')}</span></>}</span>
         </div>
       )}
 

@@ -12,6 +12,7 @@ import { provenance } from '@/core/mine/corpus';
 import type { CatPattern } from '@/core/mine/catalogue';
 import { ChartThumb, shortBook, useCatalogue } from './shared';
 import './vintage.css';
+import { plainLicence } from '@/store/headerWords';
 
 const ChartView = lazy(() => import('@/features/chart/ChartView').then((m) => ({ default: m.ChartView })));
 
@@ -144,7 +145,7 @@ function Detail({ slug }: { slug: string }) {
           <Card className="stack">
             <div className="dz-label">Provenance</div>
             <p className="small">{h.source}</p>
-            <p className="small vin-prov-badges"><Badge tone="outline">{h.license ?? 'Public domain'}</Badge> {it.confidence && <Badge>reading: {it.confidence}</Badge>}</p>
+            <p className="small vin-prov-badges"><Badge tone="outline">{plainLicence(h.license) ?? 'Public domain'}</Badge> {it.confidence && <Badge>reading: {it.confidence}</Badge>}</p>
             <p className="small muted">{PROVENANCE}</p>
             {c?.choices.length ? (
               <>
