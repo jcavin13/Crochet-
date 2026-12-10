@@ -194,7 +194,7 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
                     <p className="sim-explain">{blk.flat.message}</p>
                     <p className="small muted">
                       {blk.flat.pins.length} pins{blk.flat.repeats ? ` at the ${blk.flat.repeats} points${blk.flat.valleys ? ' and the valleys between them' : ''}${blk.flat.pins.length > blk.flat.repeats * (blk.flat.valleys ? 2 : 1) ? ' and along the sides' : ''}` : ' evenly round the edge'}{blk.flat.symmetric ? ', placed symmetrically' : ''}.
-                      {' '}Needs {Math.round(blk.flat.needed * 100)} % stretch to block
+                      {' '}{Math.round(blk.flat.needed * 100) === 0 ? 'Needs no stretch to block' : `Needs ${Math.round(blk.flat.needed * 100)} % stretch to block`}
                       {blk.flat.s !== null ? ` (${pinnedOut(blk.flat.s, blk.flat.natural, blk.flat.naturalBound)})` : ''}.
                     </p>
                     <RoundStrains rounds={blk.flat.rounds} labels={pattern.graph.rounds.map((r) => r.label)} />

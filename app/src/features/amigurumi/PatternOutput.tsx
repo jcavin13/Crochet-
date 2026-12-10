@@ -44,7 +44,7 @@ export function PatternOutput({ text, maxHeight, compact, source }: { text: stri
     <div className="ami-out">
       <div className="ami-out__bar">
         {compiled.pending ? <Badge tone="outline">Checking…</Badge>
-          : problems.length === 0 ? <Badge tone="ok" dot>Compiles cleanly</Badge>
+          : problems.length === 0 ? <Badge tone="ok" dot>checks out</Badge>
           : <Badge tone="error" dot>{problems.length} problem{problems.length > 1 ? 's' : ''}</Badge>}
         <span className="spacer" />
         <Button size="sm" icon="copy" onClick={copy}>Copy</Button>

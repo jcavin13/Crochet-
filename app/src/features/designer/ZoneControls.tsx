@@ -32,8 +32,8 @@ export function MirrorToggle({ mirror, n, onChange }: { mirror: boolean | undefi
       <Toggle label="Mirror symmetry" checked={on} onChange={onChange} />
       <span className="small muted">
         {on
-          ? `D${n}: every zone reads the same both ways. Turn off for leaning wings, one-way flames, ramps and a whorl.`
-          : `C${n}, rotation only by design: leaning zones are offered, and the symmetry check reports C${n} as intended.`}
+          ? 'Every zone reads the same both ways. Turn off for leaning wings, one-way flames, ramps and a whorl.'
+          : `Rotation only, by design: leaning zones are offered, and the symmetry check reports the ${n}-fold turn as intended.`}
       </span>
     </div>
   );

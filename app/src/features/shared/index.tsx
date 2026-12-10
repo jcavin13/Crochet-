@@ -64,7 +64,7 @@ export default function SharedPage() {
         <div className="row sh-meta">
           {compiled.pending ? <Badge tone="outline">Checking…</Badge>
             : errors ? <Badge tone="error" dot>{errors} error{errors > 1 ? 's' : ''}</Badge>
-            : <Badge tone="ok" dot>Compiles cleanly</Badge>}
+            : <Badge tone="ok" dot>checks out</Badge>}
           {rounds !== undefined && <span className="small muted">{rounds} round{rounds === 1 ? '' : 's'}</span>}
           <span className="small muted">{text.length.toLocaleString('en')} characters</span>
         </div>

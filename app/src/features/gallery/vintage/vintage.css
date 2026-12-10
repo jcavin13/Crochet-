@@ -40,7 +40,7 @@
 
 .vin-back { display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-sm); font-weight: 600; margin: var(--s-2) 0; color: var(--ink-2); text-decoration: none; }
 .vin-detail__grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); gap: var(--s-4); align-items: start; }
-@media (max-width: 899px) { .vin-detail__grid { grid-template-columns: 1fr; } }
+@media (max-width: 899px) { .vin-detail__grid { grid-template-columns: minmax(0, 1fr); } }
 .vin-detail__main { display: flex; flex-direction: column; gap: var(--s-3); min-width: 0; }
 .vin-detail__side { display: flex; flex-direction: column; gap: var(--s-3); min-width: 0; }
 .vin-detail__chart { height: min(60vh, 520px); min-height: 280px; overflow: hidden; }
@@ -82,3 +82,6 @@
   .vin-detail__chart { order: 2; }
   .vin-detail .ui-pagehead__actions { width: 100%; }
 }
+/* the provenance badges carry sentences ("reading: high for the counts (each closes…)"): let them wrap
+   inside the side column instead of widening the page on a phone */
+.vin-prov-badges .ui-badge { white-space: normal; height: auto; min-height: 22px; padding-block: 2px; max-width: 100%; }
