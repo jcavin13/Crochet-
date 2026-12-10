@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { PatternPicker, patternHref, useCurrentPattern, useStitchParams } from '@/app';
-import { analyzeFlatness, verdictLabel } from '@/core/flatness';
+import { analyzeFlatness, plainFlatness, verdictLabel } from '@/core/flatness';
 import type { ParamSet } from '@/core/params';
 import { assemblyPoses, joinSpots, seamKey, yarnColorsOf, type AssemblyView, type ScGlyph, type SeamFit, type SymbolSet } from '@/core/chart';
 import { analyzeSymmetry } from '@/core/symmetry';
@@ -373,7 +373,7 @@ function ChartScreen({ id, pattern, title, fixedParams }: {
               <>
                 <p className="ch-worst">
                   {worst
-                    ? <><ShapeBadge shape={worst.class as 'cup' | 'ruffle'} /> <strong>Worst: {worst.message}</strong></>
+                    ? <><ShapeBadge shape={worst.class as 'cup' | 'ruffle'} /> <strong>Worst: {plainFlatness(worst.message)}</strong></>
                     : loose.length
                       ? <><ShapeBadge shape="flat" qualifier="loose-loops" /> Every round has the stitch count to lie flat, but {looseList} only if {loose.length === 1 ? 'its' : 'their'} chain loops sag or stretch to take up the difference (hatched in the band).</>
                       : pointed.size
@@ -400,7 +400,7 @@ function ChartScreen({ id, pattern, title, fixedParams }: {
                           : r.class === 'n/a' ? <Badge tone="outline">not judged</Badge>
                           : r.class === 'flat' && verdictLabel(r) !== 'flat' ? <ShapeBadge shape="flat" qualifier={verdictLabel(r).includes('loose') ? 'loose-loops' : 'after-blocking'}>{verdictLabel(r)}</ShapeBadge>
                           : <ShapeBadge shape={r.class} />}
-                        <span>{pointed.has(r.round) ? `${r.label}: pointed round — judged by blocking: its arms are stiffened and pinned out to the dashed star (tips and valleys), not laid on a circle.` : border && r.shape === 'rows' ? 'Foundation and rows: worked in rows — not judged (no centre).' : r.message}</span>
+                        <span>{pointed.has(r.round) ? `${r.label}: pointed round — judged by blocking: its arms are stiffened and pinned out to the dashed star (tips and valleys), not laid on a circle.` : border && r.shape === 'rows' ? 'Foundation and rows: worked in rows — not judged (no centre).' : plainFlatness(r.message)}</span>
                       </button>
                     </li>
                   ))}

@@ -32,6 +32,7 @@ import { CornerCloseUp, StitchThumb } from './Thumbs';
 import type { SimStatus } from '@/features/sim/SimView';
 import type { RegionReport } from '@/core/sim';
 import { TermsNote } from '@/app/TermsNote';
+import { plainFlatness } from '@/core/flatness';
 
 const SimView = lazy(() => import('@/features/sim/SimView').then((m) => ({ default: m.SimView })));
 
@@ -661,7 +662,7 @@ function BorderStep({ spec, edit, design }: { spec: BlanketSpec; edit: Edit; des
                 <CornerCloseUp design={design} palette={spec.palette} size={190} />
                 <ul className="bk-checklist">
                   {edges.map((e) => <li key={e.side} className={`is-${e.class}`}><Icon name={e.class === 'ok' ? 'check' : 'alert'} size={16} /> <span>{e.message}</span></li>)}
-                  {design.checks.polygon.map((p) => <li key={p.label} className={`is-${p.class === 'flat' || p.intended ? 'ok' : 'off'}`}><Icon name={p.class === 'flat' || p.intended ? 'check' : 'alert'} size={16} /> <span>{p.message}</span></li>)}
+                  {design.checks.polygon.map((p) => <li key={p.label} className={`is-${p.class === 'flat' || p.intended ? 'ok' : 'off'}`}><Icon name={p.class === 'flat' || p.intended ? 'check' : 'alert'} size={16} /> <span>{plainFlatness(p.message)}</span></li>)}
                 </ul>
               </div>
               {badEdge && <Button variant="primary" size="sm" icon="auto" onClick={() => setBorder({ rowEnds: 'auto' })}>Fix the sides: {badEdge.fix ?? 'fitted row ends'}</Button>}

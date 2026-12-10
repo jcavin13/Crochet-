@@ -255,6 +255,15 @@ export const CLOSING_E = 0.5;
 export const RING_OPEN_MAX = 2.6;
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
 
+/**
+ * A round's flatness message in the words the app shows (issue A5): "at nominal loop length" reads
+ * "with the loops at their usual length". Display only — the message itself is part of the chart
+ * layout and its SVG export (`chartToSvg` titles), whose hashes stay as they are.
+ */
+export function plainFlatness(message: string): string {
+  return message.replace(/ at nominal loop length/g, ' with the loops at their usual length');
+}
+
 export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOptions = {}): FlatnessReport {
   if (graph.pieces?.length) return projectFlatness(graph, params, opts, analyzeFlatness);
   const tol = opts.tol ?? simConfig.flatness.tol;
@@ -904,11 +913,11 @@ export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOp
       } else if (packedFlat) {
         message = `${round.label} lies flat with its stitches pushed together on the chain (${pct(e)} at full stitch width).`;
       } else if (slackOnly && e > CLOSING_E) {
-        message = `${round.label} lies flat only if its chain loops take up the slack (${pct(e)} with the loops at their usual length) — expect long, floppy loops.`;
+        message = `${round.label} lies flat only if its chain loops take up the slack (${pct(e)} at nominal loop length) — expect long, floppy loops.`;
       } else if (slackOnly && e > 0) {
-        message = `${round.label} lies flat only if its chain loops sag a little (${pct(e)} with the loops at their usual length).`;
+        message = `${round.label} lies flat only if its chain loops sag a little (${pct(e)} at nominal loop length).`;
       } else if (slackOnly) {
-        message = `${round.label} lies flat only if its chain loops are pulled taut (${pct(e)} with the loops at their usual length) — expect tight, strained loops.`;
+        message = `${round.label} lies flat only if its chain loops are pulled taut (${pct(e)} at nominal loop length) — expect tight, strained loops.`;
       } else if (polygon) {
         message = n === 0 ? `${round.label} lies flat (${shapeNote}).` : `${round.label} lies flat (${shapeNote}; ${n > 0 ? '+' : '−'}${Math.abs(n)} sts, within tolerance).`;
       } else if (fit?.fit.kind === 'scallop' && fit.c > fit.fit.need * (1 + tol)) {

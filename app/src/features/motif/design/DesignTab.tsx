@@ -26,6 +26,7 @@ import { useMotifs } from '../useMotifs';
 import { TryJoin } from './TryJoin';
 import { CornerThumb, MotifArt, Peek, ShapeGlyph } from './MotifArt';
 import { TermsNote } from '@/app/TermsNote';
+import { plainFlatness } from '@/core/flatness';
 import {
   bakeTarget, changeShape, cleanSpec, duplicateLayer, insertLayer, lockLayer, moveLayer, removeLayer, setLayerColor, setLayerParam, unlockLayer, type MotifUiState,
 } from './state';
@@ -496,11 +497,11 @@ function LayerDetail({ i, spec, params, design, roundIndex, onLayers, onSelect }
         ))}
         {fixes.length > 0 && (
           <div className="dz-fixes" role="group" aria-label="Fixes">
-            <span className="small">{r?.message}</span>
+            <span className="small">{plainFlatness(r?.message ?? '')}</span>
             {fixes.map((f) => <Button key={f.key} size="sm" variant="primary" onClick={() => (f.value === 'auto' ? onLayers(spec.layers.map((l, j) => (j === i ? { kind: l.kind, color: l.color } : l))) : set(f.key, f.value))}>{f.text}</Button>)}
           </div>
         )}
-        {!fixes.length && <p className="dz-msg small muted">{r?.message}</p>}
+        {!fixes.length && <p className="dz-msg small muted">{plainFlatness(r?.message ?? '')}</p>}
       </div>
       {Object.keys(ly.params ?? {}).length > 0 && !ly.locked && <Button size="sm" variant="ghost" onClick={() => onLayers(spec.layers.map((l, j) => (j === i ? { kind: l.kind, color: l.color } : l)))}>Put every number back on auto</Button>}
     </div>

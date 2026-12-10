@@ -7,7 +7,7 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import type { Pattern } from '@/core/graph';
-import { analyzeFlatness, shapeVerdict, verdictLabel, type RoundFlatness } from '@/core/flatness';
+import { analyzeFlatness, plainFlatness, shapeVerdict, verdictLabel, type RoundFlatness } from '@/core/flatness';
 import { setHeader } from '@/core/notation';
 import type { ParamSet } from '@/core/params';
 import type { SymmetryReport } from '@/core/symmetry';
@@ -114,7 +114,7 @@ export function FlatnessCard({ pattern, text, params, symmetry, busy, onApply, o
             <li key={r.round} className={needs ? 'is-off' : undefined}>
               <div className="ed-flat__row">
                 <RoundBadge r={r} />
-                <button type="button" className="ed-flat__msg" onClick={() => line && onJump(line)} title={line ? `Go to line ${line}` : undefined}>{r.message}</button>
+                <button type="button" className="ed-flat__msg" onClick={() => line && onJump(line)} title={line ? `Go to line ${line}` : undefined}>{plainFlatness(r.message)}</button>
                 {r.class !== 'n/a' && !isCornered(r) ? (
                   <button type="button" className={`ed-flat__calc${calc === r.round ? ' is-on' : ''}`} aria-expanded={calc === r.round} onClick={() => setCalc(calc === r.round ? null : r.round)} title="What should this round be?" aria-label={`What should ${r.label} be?`}>
                     ≈?

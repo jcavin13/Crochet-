@@ -7,6 +7,9 @@ import { readHeaders } from '@/store/text';
 import { aboutParts, splitHeader } from './PatternAbout';
 import { groupText, groupWords, orderWords } from '@/features/symmetry/SymmetryPanel';
 import type { SymmetryReport } from '@/core/symmetry';
+import { analyzeFlatness, plainFlatness } from '@/core/flatness';
+import { compilePattern } from '@/core/notation';
+import { paramsFor } from '@/core/params';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const cro = (dir: string) => readdirSync(ROOT + dir).filter((f) => f.endsWith('.cro')).map((f) => readFileSync(`${ROOT}${dir}/${f}`, 'utf8'));
@@ -61,5 +64,20 @@ describe('symmetry in words (no "C8 ·")', () => {
     const r = { applicable: true, order: 8, mirror: false, group: 'C8' } as SymmetryReport;
     expect(groupText(r)).toBe('8-fold');
     expect(groupText(r)).not.toMatch(/C8/);
+  });
+});
+
+describe('flatness messages in plain words (display only)', () => {
+  it('"at nominal loop length" reads "with the loops at their usual length"; the stored message is unchanged', () => {
+    const { pattern } = compilePattern(readFileSync(ROOT + 'spec/fixtures/chain_space_motif.cro', 'utf8'));
+    const msgs = analyzeFlatness(pattern!.graph, paramsFor(pattern)).rounds.map((r) => r.message);
+    const raw = msgs.filter((m) => / at nominal loop length/.test(m));
+    expect(raw.length).toBeGreaterThan(0); // the layout (and its SVG export) keep the original words
+    for (const m of raw) {
+      const p = plainFlatness(m);
+      expect(p).not.toMatch(/nominal/);
+      expect(p).toMatch(/with the loops at their usual length/);
+    }
+    expect(plainFlatness('Rnd 1 lies flat.')).toBe('Rnd 1 lies flat.');
   });
 });

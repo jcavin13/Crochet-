@@ -20,6 +20,7 @@ import {
 import { LockIcon } from './icons';
 import { creditLine } from './vintage';
 import { useCopy } from '@/store';
+import { plainFlatness } from '@/core/flatness';
 
 export const pct = (x: number) => (Math.round(Math.abs(x) * 100) === 0 ? '±0 %' : `${x >= 0 ? '+' : '−'}${Math.round(Math.abs(x) * 100)} %`);
 const cm = (mm: number) => `${(mm / 10).toFixed(1)} cm`;
@@ -272,7 +273,7 @@ function LayerDetail({
         })}
         {fixes.length > 0 && (
           <div className="dz-fixes" role="group" aria-label="Fixes">
-            <span className="small">{main.message}</span>
+            <span className="small">{plainFlatness(main.message)}</span>
             {fixes.map((f) => (
               <Button key={f.key} size="sm" variant="primary" onClick={() => {
                 if (f.value === 'auto') set({ ...keepColor(ly), motif: ly.motif, ...(ly.double ? { double: true } : {}) }, 'fix');
@@ -281,7 +282,7 @@ function LayerDetail({
             ))}
           </div>
         )}
-        {!fixes.length && <p className="dz-msg small muted">{main.message} Estimated excess {pct(main.e)} (from typical stitch sizes).</p>}
+        {!fixes.length && <p className="dz-msg small muted">{plainFlatness(main.message)} Estimated excess {pct(main.e)} (from typical stitch sizes).</p>}
         <p className="dz-budget small"><strong>Next round:</strong> {budget.text}</p>
       </div>
 
