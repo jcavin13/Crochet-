@@ -360,6 +360,8 @@ export function isFastenOffLine(line: string): boolean {
 
 class RoundParser {
   private i = 0;
+  /** the second stitch item of "sc in 2nd ch from hook and each ch across" (3.4), pushed after the first */
+  private andEach?: StitchItem;
   constructor(private toks: Token[], private terms: Terms, private diags: Diagnostic[],
     private colorKey: (key: string, span: Span) => string | undefined = () => undefined) {}
 
@@ -626,8 +628,11 @@ class RoundParser {
           this.err('E_SYNTAX', '"rep from *" but no "*" was opened earlier in this round.', this.tokSpan(t));
           throw new ParseError();
         }
+        this.andEach = undefined;
         const item = this.parseItem(ctx);
         if (item) items.push(item);
+        if (item && this.andEach) items.push(this.andEach);
+        this.andEach = undefined;
         const n = this.peek();
         if (n && !this.isSep(n) && !this.isStopper(n, ctx)) {
           if (this.isPunct(n, ')', ']') && !ctx.inGroup) break; // reported by the caller
@@ -1497,12 +1502,45 @@ class RoundParser {
     if (loop) item.loop = loop;
     if (target) item.target = target;
     if (legs) item.legs = legs;
+    // "sc in 2nd ch from hook and each ch across" (notation.md 3.3): the commonest printed first
+    // row; the same as "sc in 2nd ch from hook, sc in each ch across" — two items, one stitch on
+    // the chain counted from the hook and then one in each chain left.
+    if (target?.place.kind === 'fromHook' && !target.round && count === undefined && this.isWord(this.peek(), 'and')) {
+      item.span = this.spanFrom(start);
+      this.andEach = this.parseAndEach(item);
+      return item;
+    }
     // "dc in next st x3": repeat of the item
     if (this.isWord(this.peek(), 'x') && this.isInt(this.peek(1))) {
       item.times = this.peek(1)!.value!;
       this.i += 2;
     }
     item.span = this.spanFrom(start);
+    return item;
+  }
+
+  /**
+   * `and [in | into] each ch across` / `… to end` after `<st> in Nth ch from hook` (notation.md 3.3).
+   * The cursor is on "and". Only this one continuation is read: no count, no other place, so it has
+   * a single reading — the same stitch in each chain left along the foundation.
+   */
+  private parseAndEach(first: StitchItem): StitchItem {
+    const start = this.i;
+    this.i++; // and
+    const tStart = this.i;
+    const prep = this.isWord(this.peek(), 'in', 'into') ? this.peek()!.low as Target['prep'] : undefined;
+    if (prep) this.i++;
+    const what = `"each ch across" (or "each ch to end") after "and", as in "${first.name} in ${ordinal((first.target!.place as { ordinal: number }).ordinal)} ch from hook and each ch across"`;
+    if (!this.isWord(this.peek(), 'each')) this.fail(what);
+    const save = this.i;
+    this.i++;
+    const unit = this.tryUnit();
+    if (!unit || unit.kind !== 'ch') { this.i = save; this.fail(what); }
+    const extent = this.tryExtent();
+    if (extent !== 'across' && extent !== 'end') { this.i = save; this.fail(what); }
+    const target: Target = { prep: prep ?? 'in', place: { kind: 'each', unit: unit!, extent: extent! }, span: this.spanFrom(tStart) };
+    const item: StitchItem = { kind: 'stitch', spec: first.spec, name: first.name, target, span: this.spanFrom(start) };
+    if (first.loop) item.loop = first.loop;
     return item;
   }
 
