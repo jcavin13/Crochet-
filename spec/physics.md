@@ -470,7 +470,20 @@ in the valleys) — and is zero for every piece drawn in order. Pairs are drawn 
 embedding (included where the turn is positive there). Past a forward cap θc = min(π − 0.01,
 max(3π/4, (θ0 + π)/2)) (θ0 the pair's drawn turn) the pair pays ½·k·(s·ρ)²·π²·((θ − θc)/(π − θc))²,
 which meets the turned-back value at θ = ±π: the energy is continuous across atan2's branch cut, and
-a pair turned back past −π no longer drops to 0 (2026-12-08, audit §1.1 Problem 3). Compression
+a pair turned back past −π no longer drops to 0 (2026-12-08, audit §1.1 Problem 3). *Fade at the
+pivot (2026-12-10, issues P18).* With u = a − m and v = b − m, the pair pays f(θ)·ψ(|u|/δ)·ψ(|v|/δ),
+f(θ) the energy above (turned back, past the cap, or 0), δ = ½·s·ρ (`ORDER_FADE` = 0.5) and
+ψ(t) = 3t² − 2t³ for t < 1, ψ = 1 from t = 1 on. Where both tops are at least half their drawn reach
+from m the energy is exactly the one above; closer, the contact fades out, reaching 0 (with zero
+gradient) when a top is on m. The turn about m means nothing there: without the fade θ flips by π as
+a top crosses m — an energy jump — and its gradient grows as 1/|u|, which stopped the blocked solve at
+its first line searches (docs/blocking_solver_convergence_2026-12-10.md). The energy is C¹ in the
+positions except at θ = ±π (the continuous ridge above). The blocked solve allows 50 energy
+evaluations per line search (the optimiser default is 20; a solve whose line searches all end within
+20 is unchanged by this). The blocked result carries a convergence
+report (the shown solve converged within 10 × gtol or not, its largest gradient component over the
+free coordinates relative to f_taut, its iterations; and how many of the search's solves converged),
+and the blocked view says so beside a verdict whose shown solve did not converge. Compression
 C(s) = the largest judged round compression; stretch S(s) = the largest judged round stretch (judged
 strain: course, else bars, above).
 

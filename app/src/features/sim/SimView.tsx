@@ -318,7 +318,7 @@ export function SimView(props: SimViewProps) {
               <span className="sim-readout small" data-verdict={frame.block.flat.verdict}>
                 {frame.block.flat.verdict === 'not judged'
                   ? <em>{VERDICT_WORD['not judged']}</em>
-                  : <ShapeBadge shape={frame.block.flat.verdict === 'blocks flat' ? 'flat' : frame.block.flat.verdict === 'firm pinning' ? 'cup' : 'ruffle'} qualifier="tendency">{VERDICT_WORD[frame.block.flat.verdict]}</ShapeBadge>}{frame.block.flat.disagrees?.length ? ' (the stitch-count check disagrees)' : ''} {frame.block.flat.message}
+                  : <ShapeBadge shape={frame.block.flat.verdict === 'blocks flat' ? 'flat' : frame.block.flat.verdict === 'firm pinning' ? 'cup' : 'ruffle'} qualifier="tendency">{VERDICT_WORD[frame.block.flat.verdict]}</ShapeBadge>}{frame.block.flat.disagrees?.length ? ' (the stitch-count check disagrees)' : ''}{frame.block.flat.convergence?.converged === false ? <em data-testid="sim-block-unsettled"> (the solve did not settle; treat this verdict as uncertain)</em> : ''} {frame.block.flat.message}
               </span>
             )}
             {frame?.metric && ownMode === 'free' && frame.regions && (

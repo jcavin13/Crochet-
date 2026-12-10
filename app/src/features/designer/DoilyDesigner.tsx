@@ -7,6 +7,7 @@ import {
 } from '@/ui';
 import { patternHref } from '@/app';
 import { useLibrary } from '@/store';
+import type { SavedSettings } from '@/store/types';
 import { ChartView } from '@/features/chart/ChartView';
 import { SymmetryPanel } from '@/features/symmetry/SymmetryPanel';
 import { PRESETS, MOTIFS, compatibleOrders, planDoily, type GenerateResult, type Height, type TargetShape } from '@/core/generate';
@@ -19,7 +20,7 @@ import { TemplateCard } from './TemplateCard';
 import { RedoIcon, UndoIcon } from './icons';
 import { YarnPanel } from '@/features/yarn/YarnPanel';
 import { useDesignYarn } from './yarn';
-import { afterPick, clampSym, compute, initialState, ovalPick, presetPick, resolveUnlocked, shareCode, toLayers, type DesignerState, type Layer } from './state';
+import { afterPick, clampSym, compute, doilySettings, initialState, ovalPick, presetPick, resolveUnlocked, shareCode, sizeCmOf, sizeSetsRounds, toLayers, type DesignerState, type Layer } from './state';
 import { DesignError, guarded } from './guard';
 import { FrozenNote, SeedNote, copyShareLink, savedDesign } from './contract';
 import { useFrozenText } from '@/app/frozen/frozen';
@@ -49,15 +50,18 @@ const cm = (mm: number) => `${(mm / 10).toFixed(1)} cm`;
  * pattern from then on (seed contract, decision 65); the generator call is kept beside it only so
  * the design can be regenerated on request.
  */
-export function saveDesignText(text: string, source?: { call?: GeneratorCall; entry?: FrozenEntry }): string {
+export function saveDesignText(text: string, source?: DesignSource): string {
   const lib = useLibrary.getState();
   const existing = Object.values(lib.records).find((r) => r.origin === 'designer' && r.text === text);
   if (existing) return existing.id;
-  return lib.create({ text, origin: 'designer', design: savedDesign(source?.call, source?.entry) }).id;
+  return lib.create({ text, origin: 'designer', design: savedDesign(source?.call, source?.entry, source?.settings) }).id;
 }
 
+/** What made a designer's text: the generator call, the frozen preset it is, the page settings that drew it. */
+export type DesignSource = { call?: GeneratorCall; entry?: FrozenEntry; settings?: SavedSettings };
+
 /** Save / open-in helpers shared by the designers. `source`: the generator call that made `text`. */
-export function useSaveOpen(text: string, source?: { call?: GeneratorCall; entry?: FrozenEntry }) {
+export function useSaveOpen(text: string, source?: DesignSource) {
   const navigate = useNavigate();
   const saved = useRef<{ text: string; id: string } | null>(null);
   const ensureSaved = () => {
@@ -158,7 +162,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
   }, [commit]);
   useVintageEntry(cat, applyEntry);
   const stale = deferred !== state;
-  const { actions } = useSaveOpen(shown.text, { call, entry: shown.latest ? undefined : shown.entry });
+  const { actions } = useSaveOpen(shown.text, { call, entry: shown.latest ? undefined : shown.entry, settings: doilySettings(deferred) });
   const yarn = useDesignYarn(result.pattern, params);
 
   const setLayers = (rounds: Layer[]) => commit({ rounds }, { presetId: undefined });
@@ -176,7 +180,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
       <OverallBadge result={result} />
       <span>{result.stats.rounds} rnds</span>
       <span title="Estimated from typical stitch sizes, not measured">≈ {cm(result.stats.diameterMm)}{state.targetCm ? ` of ${state.targetCm} cm` : ''}</span>
-      {stale && <Badge>updating…</Badge>}
+      {stale && <Badge>designing…</Badge>}
     </div>
   );
 
@@ -271,7 +275,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
           <div className="dz-seed">
             <label className="dz-label" htmlFor="dz-seed">Variation</label>
             <Input id="dz-seed" inputMode="numeric" value={String(state.random.seed)} onChange={(e) => { const v = parseInt(e.target.value.replace(/\D/g, ''), 10); patchRandom({ seed: Number.isFinite(v) ? v : 0 }); }} />
-            <Button variant="primary" icon="sparkle" onClick={() => patchRandom({ seed: Math.floor(Math.random() * 1_000_000), version: 7 })}>Another one</Button>
+            <Button variant="primary" icon="sparkle" disabled={stale} aria-busy={stale} onClick={() => patchRandom({ seed: Math.floor(Math.random() * 1_000_000), version: 7 })}>{stale ? 'Designing…' : 'Another one'}</Button>
           </div>
           <SeedNote seed={state.random.seed} />
           {!state.random.vintage && !state.random.like && (
@@ -279,8 +283,14 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
           )}
           <p className="small muted dz-share">Design code (this version of the app only; to keep the design, save it or copy its share link): <code>{shareCode(state, spec)}</code></p>
           <VintageRandom cat={cat} state={state} patch={patchRandom} />
-          <Slider label="Fewest rounds" min={3} max={16} value={state.random.roundsMin} onChange={(v) => patchRandom({ roundsMin: v, roundsMax: Math.max(v, state.random.roundsMax) })} />
-          <Slider label="Most rounds" min={3} max={16} value={state.random.roundsMax} onChange={(v) => patchRandom({ roundsMax: v, roundsMin: Math.min(v, state.random.roundsMin) })} />
+          {sizeSetsRounds(state)
+            ? <p className="small muted" data-rounds-by-size>Rounds: the target size ({sizeCmOf(state)} cm) decides how many. Set the size to “no target” to choose a range.</p>
+            : (
+              <>
+                <Slider label="Fewest rounds" min={3} max={16} value={state.random.roundsMin} onChange={(v) => patchRandom({ roundsMin: v, roundsMax: Math.max(v, state.random.roundsMax) })} />
+                <Slider label="Most rounds" min={3} max={16} value={state.random.roundsMax} onChange={(v) => patchRandom({ roundsMax: v, roundsMin: Math.min(v, state.random.roundsMin) })} />
+              </>
+            )}
           <Toggle label="Let the variation choose the symmetry" checked={state.random.anySymmetry} onChange={(v) => patchRandom({ anySymmetry: v })} />
           <div className="dz-picked">
             <div className="dz-label">This design</div>

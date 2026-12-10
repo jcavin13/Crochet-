@@ -9,7 +9,7 @@
  * the state at that size. Resumable (`run(deadline)`) so the viewer never blocks.
  */
 import { simConfig as defaultConfig, type SimConfig } from '../params';
-import { Lbfgs, now as clock, springEnergy, type SpringSet } from './lbfgs';
+import { Lbfgs, type LbfgsStatus, now as clock, springEnergy2, type SpringSet } from './lbfgs';
 import { COURSE, FAN_ON_LOOP, WALE, countsAsStitch, type Network } from './network';
 import { onArm } from './spine';
 import { analyzeFlatness, midRingCovers } from '../flatness';
@@ -61,7 +61,28 @@ export interface NotJudged { round: number; why: 'ring' | 'loops' | 'unmeasured'
  * One blocked solve. `converged`: the optimiser met gtol, or stopped with its largest gradient
  * component within 10 × gtol (`loose` then says so; audit 2026-12-08); `gnorm` that component.
  */
-export interface FlatSolve { s: number; compression: number; stretch: number; iters: number; converged: boolean; loose: boolean; gnorm: number; ms: number; pull: number }
+export interface FlatSolve { s: number; compression: number; stretch: number; iters: number; converged: boolean; loose: boolean; gnorm: number; ms: number; pull: number; status: SolveStatus }
+
+/** How a blocked solve ended (2026-12-10): met its tolerance, its line search failed, or it hit the iteration cap. */
+export type SolveStatus = 'converged' | 'line search' | 'iteration cap' | 'running';
+const STATUS_WORD: Record<LbfgsStatus, SolveStatus> = { converged: 'converged', stalled: 'line search', maxiter: 'iteration cap', running: 'running' };
+
+/**
+ * (2026-12-10) Evaluations allowed per line search of the blocked solve (the optimiser's default 20).
+ * A line search that needs more has failed at 20 (memory refreshed, then `stalled`); raising the cap
+ * changes nothing for a solve whose line searches all end within 20. Port: crolab.blocking.LINE_SEARCH_MAX.
+ */
+export const LINE_SEARCH_MAX = 50;
+
+
+/**
+ * (2026-12-10) The blocked result's convergence report (= crolab.blocking.convergence_report): the
+ * shown solve's success flag (within 10 × gtol counts), its final largest gradient component over the
+ * free coordinates relative to the pins' taut force f_taut = k_course × chain stiffness × taut_strain,
+ * its iterations and how it ended; and over every solve
+ * of the search how many there were and how many converged (each step's choice rests on one).
+ */
+export interface FlatConvergence { converged: boolean; gradRel: number; iters: number; status: SolveStatus; solves: number; solvesConverged: number }
 
 export interface FlatBlockResult {
   verdict: FlatVerdict;
@@ -100,6 +121,8 @@ export interface FlatBlockResult {
   /** the shown solve converged (see FlatSolve: within 10 × gtol counts, `convergedLoose` says so) */
   converged: boolean;
   convergedLoose: boolean;
+  /** (2026-12-10) the convergence report; the blocked view says the verdict is uncertain when it did not converge */
+  convergence: FlatConvergence;
   /** (audit 2026-12-08) rounds not judged, and why; the message names them */
   notJudged: NotJudged[];
   /**
@@ -261,6 +284,26 @@ export function barEnergy(bp: BarPairs, X: ArrayLike<number>, G: Float64Array, s
   return E;
 }
 
+/**
+ * (2026-12-10, physics.md §7.3) The order contact fades in over the first ORDER_FADE·s·ρ of each
+ * arm's length: a top within half its drawn reach of its pair's pivot m (the midpoint of the two
+ * bases) has no meaningful turn about m. Without the fade the energy jumps where a top crosses m
+ * (θ flips by π) and its gradient grows as 1/|u|: the solve stalled there (issues P18).
+ * Port: `crolab.blocking.ORDER_FADE`.
+ */
+export const ORDER_FADE = 0.5;
+
+/** ψ(r/d) = smoothstep 3t² − 2t³ (t = min(r/d, 1)) and dψ/dr: 0 at r = 0, 1 from r = d, both with zero slope. */
+export function orderFade(r: number, d: number): [number, number] {
+  const t = Math.min(r / d, 1);
+  return [t * t * (3 - 2 * t), (6 * t * (1 - t)) / d];
+}
+
+/**
+ * Fan-order contact energy at pin-out size s, its gradient added into G: per pair f(θ)·ψ(|u|/δ)·ψ(|v|/δ),
+ * u = a − m, v = b − m, δ = ORDER_FADE·s·ρ; f = ½·k·(s·ρ·θ)² turned back (σθ < 0), past the forward
+ * cap θc ½·k·(s·ρ)²·π²·((θ − θc)/(π − θc))², else 0.
+ */
 export function orderEnergy(op: OrderPairs, X: ArrayLike<number>, G: Float64Array, s: number, stride = 3): number {
   let E = 0;
   for (let k = 0; k < op.a.length; k++) {
@@ -271,17 +314,22 @@ export function orderEnergy(op: OrderPairs, X: ArrayLike<number>, G: Float64Arra
     const th = Math.atan2(sg * (ux * vy - uy * vx), ux * vx + uy * vy);
     const tc = op.thc[k];
     if (!(th < 0) && !(th > tc)) continue;
+    const u2 = ux * ux + uy * uy, v2 = vx * vx + vy * vy;
+    const nu = Math.sqrt(u2), nv = Math.sqrt(v2);
+    if (!(nu > 0) || !(nv > 0)) continue;
     const r = s * op.rho[k];
     const kk = op.k[k] * r * r;
-    // dE/dθ: k·θ turned back; past θc, k·π²·(θ − θc)/(π − θc)²
-    let dE: number;
-    if (th < 0) { E += 0.5 * kk * th * th; dE = kk * th; }
-    else { const w = (th - tc) / (Math.PI - tc); E += 0.5 * kk * Math.PI * Math.PI * w * w; dE = (kk * Math.PI * Math.PI * w) / (Math.PI - tc); }
-    const u2 = ux * ux + uy * uy, v2 = vx * vx + vy * vy;
-    if (u2 < 1e-24 || v2 < 1e-24) continue;
-    const f = dE * sg;
-    // dθ/du = −σ(−u_y, u_x)/|u|², dθ/dv = σ(−v_y, v_x)/|v|², dθ/dm = −(dθ/du + dθ/dv), m = (p + q)/2
-    const gux = f * (uy / u2), guy = f * (-ux / u2), gvx = f * (-vy / v2), gvy = f * (vx / v2);
+    // f and df/dθ: k·θ turned back; past θc, k·π²·(θ − θc)/(π − θc)²
+    let f: number, dE: number;
+    if (th < 0) { f = 0.5 * kk * th * th; dE = kk * th; }
+    else { const w = (th - tc) / (Math.PI - tc); f = 0.5 * kk * Math.PI * Math.PI * w * w; dE = (kk * Math.PI * Math.PI * w) / (Math.PI - tc); }
+    const d = ORDER_FADE * r;
+    const [pu, dpu] = orderFade(nu, d), [pv, dpv] = orderFade(nv, d);
+    E += f * pu * pv;
+    const ft = dE * sg * pu * pv;
+    const cu = (f * dpu * pv) / nu, cv = (f * pu * dpv) / nv;
+    // dθ/du = −σ(−u_y, u_x)/|u|², dθ/dv = σ(−v_y, v_x)/|v|², d|u|/du = u/|u|; dE/dm = −(dE/du + dE/dv), m = (p + q)/2
+    const gux = ft * (uy / u2) + cu * ux, guy = ft * (-ux / u2) + cu * uy, gvx = ft * (-vy / v2) + cv * vx, gvy = ft * (vx / v2) + cv * vy;
     G[stride * a] += gux; G[stride * a + 1] += guy;
     G[stride * b] += gvx; G[stride * b + 1] += gvy;
     const gmx = -0.5 * (gux + gvx), gmy = -0.5 * (guy + gvy);
@@ -657,6 +705,7 @@ export function courseCrossings(net: Network, Y: ArrayLike<number>, inc: Uint8Ar
 
 interface SolveRec {
   s: number;
+  status: SolveStatus;
   Y: Float64Array;           // [2N]
   converged: boolean;
   iters: number;
@@ -849,11 +898,14 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
   };
   const free: number[] = [];
   for (let p = 0; p < N; p++) if (inc[p] && !pinned[p]) free.push(p);
-  const Y3 = new Float64Array(3 * N), G3 = new Float64Array(3 * N);
+  // (2026-12-10) the energy and gradient loops index a typed copy (the solve spends most of its time there)
+  const freeIdx = Int32Array.from(free), nFree = freeIdx.length;
+  // (2026-12-10) the plane only: z is 0 throughout and adds nothing (springEnergy2)
+  const Y2 = new Float64Array(2 * N), G2 = new Float64Array(2 * N);
   let base = new Float64Array(2 * N);   // the fixed coordinates (pins) and start
   const load = (x: Float64Array) => {
-    for (let p = 0; p < N; p++) { Y3[3 * p] = base[2 * p]; Y3[3 * p + 1] = base[2 * p + 1]; Y3[3 * p + 2] = 0; }
-    free.forEach((p, q) => { Y3[3 * p] = x[2 * q]; Y3[3 * p + 1] = x[2 * q + 1]; });
+    Y2.set(base);
+    for (let q = 0; q < nFree; q++) { const p = freeIdx[q]; Y2[2 * p] = x[2 * q]; Y2[2 * p + 1] = x[2 * q + 1]; }
   };
   // fan contact (physics.md §7.3): consecutive fan stitch tops keep their angular order
   const contact = barPairs(net, bars, config.k_course * bc.order_stiffness);
@@ -863,11 +915,11 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
   let sNow = 1;
   const fg = (x: Float64Array, g: Float64Array) => {
     load(x);
-    let E = springEnergy(springs, Y3, G3);
-    if (order.a.length) E += orderEnergy(order, Y3, G3, sNow);
-    if (contact.a.length) E += barEnergy(contact, Y3, G3);
-    if (rings.a.length) E += ringEnergy(rings, Y3, G3);
-    free.forEach((p, q) => { g[2 * q] = G3[3 * p]; g[2 * q + 1] = G3[3 * p + 1]; });
+    let E = springEnergy2(springs, Y2, G2);
+    if (order.a.length) E += orderEnergy(order, Y2, G2, sNow, 2);
+    if (contact.a.length) E += barEnergy(contact, Y2, G2, 2);
+    if (rings.a.length) E += ringEnergy(rings, Y2, G2, 2);
+    for (let q = 0; q < nFree; q++) { const p = freeIdx[q]; g[2 * q] = G2[2 * p]; g[2 * q + 1] = G2[2 * p + 1]; }
     return E;
   };
 
@@ -905,7 +957,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
     nodes.forEach((i, k) => { base[2 * i] = at(k, s, 0); base[2 * i + 1] = at(k, s, 1); });
     const x0 = new Float64Array(2 * free.length);
     free.forEach((p, q) => { x0[2 * q] = base[2 * p]; x0[2 * q + 1] = base[2 * p + 1]; });
-    cur = { s, opt: new Lbfgs(fg, x0, { gtol: bc.gtol, maxIter: 20000, strict: true }), t: clock(), then };
+    cur = { s, opt: new Lbfgs(fg, x0, { gtol: bc.gtol, maxIter: 20000, strict: true, maxLs: LINE_SEARCH_MAX }), t: clock(), then };
   };
   let pinArm = 0;
   nodes.forEach((_, k) => { pinArm += Math.sqrt((A[2 * k] - c[0]) ** 2 + (A[2 * k + 1] - c[1]) ** 2); });
@@ -915,7 +967,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
     // the pins' pull: dE/ds = sum over pins of dE/dx_pin . (A - c) (A = T but for pins on one ring)
     fg(opt.x, new Float64Array(opt.x.length));
     let dEds = 0;
-    nodes.forEach((i, k) => { dEds += G3[3 * i] * (A[2 * k] - c[0]) + G3[3 * i + 1] * (A[2 * k + 1] - c[1]); });
+    nodes.forEach((i, k) => { dEds += G2[2 * i] * (A[2 * k] - c[0]) + G2[2 * i + 1] * (A[2 * k + 1] - c[1]); });
     const pull = pinArm > 0 ? dEds / pinArm : 0;
     const Y = Float64Array.from(base);
     free.forEach((p, q) => { Y[2 * p] = opt.x[2 * q]; Y[2 * p + 1] = opt.x[2 * q + 1]; });
@@ -924,6 +976,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
     const strictOk = opt.status === 'converged';
     const rec: SolveRec = {
       s, Y, converged: strictOk || opt.gnorm <= 10 * bc.gtol, loose: !strictOk && opt.gnorm <= 10 * bc.gtol, gnorm: opt.gnorm, iters: opt.iter, ms: clock() - t,
+      status: STATUS_WORD[opt.status],
       rounds, compression: worst(rounds, skip, -1, loopsR), stretch: worst(rounds, skip, 1), pull, wave: waveOf(Y, rounds),
     };
     solves.push(rec);
@@ -1165,8 +1218,12 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
       positions,
       pins: nodes.map((node, k) => ({ node, x: at(k, s, 0), y: at(k, s, 1) })),
       pinMode: mode, repeats: pins.repeats, symmetric: pins.symmetric, valleys: pins.valleys,
-      solves: solves.map((r) => ({ s: r.s, compression: r.compression[0], stretch: r.stretch[0], iters: r.iters, converged: r.converged, loose: r.loose, gnorm: r.gnorm, ms: r.ms, pull: r.pull })),
-      converged: shown.converged, convergedLoose: shown.loose, notJudged, disagrees, ms: clock() - t0, crossings: cross, embedding: emb,
+      solves: solves.map((r) => ({ s: r.s, compression: r.compression[0], stretch: r.stretch[0], iters: r.iters, converged: r.converged, loose: r.loose, gnorm: r.gnorm, ms: r.ms, pull: r.pull, status: r.status })),
+      converged: shown.converged, convergedLoose: shown.loose,
+      convergence: {
+        converged: shown.converged, gradRel: fTaut > 0 ? shown.gnorm / fTaut : NaN, iters: shown.iters, status: shown.status,
+        solves: solves.length, solvesConverged: solves.filter((r) => r.converged).length,
+      }, notJudged, disagrees, ms: clock() - t0, crossings: cross, embedding: emb,
     };
   }
 

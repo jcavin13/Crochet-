@@ -53,6 +53,36 @@ export function springEnergy(s: SpringSet, x: Float64Array, g: Float64Array): nu
 }
 let scratch: Float64Array | null = null;
 
+/**
+ * (2026-12-10) springEnergy for points in the plane (x [2n], g [2n]): the same arithmetic on x and y
+ * as springEnergy with every z = 0 (dz² = 0 adds nothing to r²), bit for bit, without the z pass.
+ */
+export function springEnergy2(s: SpringSet, x: Float64Array, g: Float64Array): number {
+  const n2 = 2 * s.n;
+  if (!scratch2 || scratch2.length < n2) scratch2 = new Float64Array(n2);
+  const gJ = scratch2;
+  g.fill(0);
+  gJ.fill(0, 0, n2);
+  let sum = 0;
+  const { I, J, L, kL, slack, m } = s;
+  for (let q = 0; q < m; q++) {
+    const a = 2 * I[q], b = 2 * J[q];
+    const dx = x[a] - x[b], dy = x[a + 1] - x[b + 1];
+    const r = Math.sqrt(dx * dx + dy * dy);
+    let e = r - L[q];
+    if (slack[q] && e < 0) e = 0;
+    const k = kL[q];
+    sum += k * (e * e);
+    const c = (k * e) / (r > 1e-12 ? r : 1e-12);
+    const fx = dx * c, fy = dy * c;
+    g[a] += fx; g[a + 1] += fy;
+    gJ[b] += fx; gJ[b + 1] += fy;
+  }
+  for (let i = 0; i < n2; i++) g[i] -= gJ[i];
+  return 0.5 * sum;
+}
+let scratch2: Float64Array | null = null;
+
 export type Objective = (x: Float64Array, g: Float64Array) => number;
 
 export interface LbfgsOptions {
@@ -63,6 +93,8 @@ export interface LbfgsOptions {
   /** Stop when the relative decrease <= ftol. Default 1e-15. */
   ftol?: number;
   maxIter?: number;
+  /** Evaluations per line search (scipy maxls). Default 20. (2026-12-10) The blocked solve uses more. */
+  maxLs?: number;
   /**
    * The audit fixes (2026-12-08), off by default so that callers pinned to scipy's L-BFGS-B
    * (the grower's lab parity, the snowflake generator's pattern text) are unchanged:
@@ -93,10 +125,16 @@ export class Lbfgs {
   private readonly gtol: number;
   private readonly ftol: number;
   private readonly maxIter: number;
+  private readonly maxLs: number;
   private readonly strict: boolean;
   private S: Float64Array[] = [];
   private Y: Float64Array[] = [];
   private rho: number[] = [];
+  /** per stored pair: s'y and y'y (the newest pair's ratio scales H0) */
+  private sy: number[] = [];
+  private yy: number[] = [];
+  /** (2026-12-10) arrays of dropped pairs, reused for new ones (no allocation per iteration) */
+  private spare: Float64Array[] = [];
   private d: Float64Array;
   private xt: Float64Array;
   private gt: Float64Array;
@@ -108,6 +146,7 @@ export class Lbfgs {
     this.gtol = opts.gtol ?? 1e-6;
     this.ftol = opts.ftol ?? 1e-15;
     this.maxIter = opts.maxIter ?? 20000;
+    this.maxLs = opts.maxLs ?? 20;
     this.strict = !!opts.strict;
     this.x = Float64Array.from(x0);
     this.g = new Float64Array(n);
@@ -135,32 +174,55 @@ export class Lbfgs {
     if (this.status !== 'running') return this.status;
     const { x, g, d } = this;
     const n = x.length;
-    // search direction d = -H g (two-loop recursion; H0 = s'y / y'y of the newest pair)
-    for (let i = 0; i < n; i++) d[i] = -g[i];
+    // search direction d = -H g (two-loop recursion; H0 = s'y / y'y of the newest pair).
+    // (2026-12-10) Each pass over d also forms the dot product the next step needs, summed in the same
+    // order as dot() over the same values, and s'y, y'y are kept from when the pair was stored: the
+    // same arithmetic as one loop per operation (bit for bit), with about half the passes over memory.
     const k = this.S.length;
-    for (let j = k - 1; j >= 0; j--) {
-      const a = this.rho[j] * dot(this.S[j], d);
-      this.alphaBuf[j] = a;
-      const y = this.Y[j];
-      for (let i = 0; i < n; i++) d[i] -= a * y[i];
+    const { S, Y, rho, alphaBuf: al } = this;
+    let acc = 0;   // the next dot product
+    if (k > 0) {
+      const sn = S[k - 1];
+      for (let i = 0; i < n; i++) { const v = -g[i]; d[i] = v; acc += sn[i] * v; }
+    } else {
+      for (let i = 0; i < n; i++) d[i] = -g[i];
+    }
+    for (let j = k - 1; j >= 1; j--) {
+      const a = rho[j] * acc;
+      al[j] = a;
+      const y = Y[j], sn = S[j - 1];
+      acc = 0;
+      for (let i = 0; i < n; i++) { const v = d[i] - a * y[i]; d[i] = v; acc += sn[i] * v; }
     }
     if (k > 0) {
-      const gamma = dot(this.S[k - 1], this.Y[k - 1]) / dot(this.Y[k - 1], this.Y[k - 1]);
-      for (let i = 0; i < n; i++) d[i] *= gamma;
+      // the last pair, then the scaling by gamma = s'y / y'y, then y_0'd
+      const a = rho[0] * acc;
+      al[0] = a;
+      const y = Y[0], y0 = Y[0];
+      const gamma = this.sy[k - 1] / this.yy[k - 1];
+      acc = 0;
+      for (let i = 0; i < n; i++) { const v = (d[i] - a * y[i]) * gamma; d[i] = v; acc += y0[i] * v; }
     }
+    let dg = 0, dd = 0;
     for (let j = 0; j < k; j++) {
-      const b = this.rho[j] * dot(this.Y[j], d);
-      const s = this.S[j], a = this.alphaBuf[j];
-      for (let i = 0; i < n; i++) d[i] += s[i] * (a - b);
+      const b = rho[j] * acc;
+      const s = S[j], c = al[j] - b;
+      acc = 0;
+      if (j + 1 < k) {
+        const yn = Y[j + 1];
+        for (let i = 0; i < n; i++) { const v = d[i] + s[i] * c; d[i] = v; acc += yn[i] * v; }
+      } else {
+        for (let i = 0; i < n; i++) { const v = d[i] + s[i] * c; d[i] = v; dg += v * g[i]; dd += v * v; }
+      }
     }
-    const dg = dot(d, g);
+    if (k === 0) for (let i = 0; i < n; i++) { const v = d[i]; dg += v * g[i]; dd += v * v; }
     if (!(dg < 0)) {
       // not a descent direction: refresh the memory (L-BFGS-B does the same)
       if (k === 0) { this.status = 'stalled'; return this.status; }
       this.resetMemory();
       return this.status;
     }
-    const dn = Math.sqrt(dot(d, d));
+    const dn = Math.sqrt(dd);
     const step0 = (this.strict ? k === 0 : this.iter === 0 && !this.refreshed) ? Math.min(1 / dn, 1e10) : 1;
     const f0 = this.f;
     const stp = this.lineSearch(f0, dg, step0);
@@ -172,7 +234,7 @@ export class Lbfgs {
       return this.status;
     }
     // accept: s = xt - x, y = gt - g
-    const s = new Float64Array(n), y = new Float64Array(n);
+    const s = this.spare.pop() ?? new Float64Array(n), y = this.spare.pop() ?? new Float64Array(n);
     for (let i = 0; i < n; i++) { s[i] = this.xt[i] - x[i]; y[i] = this.gt[i] - g[i]; }
     const sg0 = stp * dg;   // s'g_old
     x.set(this.xt);
@@ -185,14 +247,22 @@ export class Lbfgs {
     // L-BFGS-B skips the update when s'y <= eps * (-s'g_old)
     const sy = dot(s, y);
     if (sy > 2.220446049250313e-16 * -sg0) {
-      if (this.S.length === this.mMax) { this.S.shift(); this.Y.shift(); this.rho.shift(); }
-      this.S.push(s); this.Y.push(y); this.rho.push(1 / sy);
+      if (this.S.length === this.mMax) {
+        this.spare.push(this.S.shift()!, this.Y.shift()!);
+        this.rho.shift(); this.sy.shift(); this.yy.shift();
+      }
+      this.S.push(s); this.Y.push(y); this.rho.push(1 / sy); this.sy.push(sy); this.yy.push(dot(y, y));
+    } else {
+      this.spare.push(s, y);
     }
     return this.status;
   }
 
   private refreshed = false;
-  private resetMemory() { this.S = []; this.Y = []; this.rho = []; this.refreshed = true; }
+  private resetMemory() {
+    this.spare.push(...this.S, ...this.Y);
+    this.S = []; this.Y = []; this.rho = []; this.sy = []; this.yy = []; this.refreshed = true;
+  }
 
   /** Evaluate at x + a d into xt/gt; returns f. */
   private phi(a: number): number {
@@ -204,7 +274,7 @@ export class Lbfgs {
 
   /**
    * More–Thuente line search (MINPACK-2 dcsrch) with L-BFGS-B's settings: ftol 1e-3, gtol 0.9,
-   * xtol 0.1, stpmin 0, stpmax 1e10, at most 20 evaluations. Warnings count as success, as in
+   * xtol 0.1, stpmin 0, stpmax 1e10, at most `maxLs` evaluations (20). Warnings count as success, as in
    * L-BFGS-B. Returns the accepted step (xt, gt, f hold the new point) or null on failure.
    */
   private lineSearch(finit: number, ginit: number, stp0: number): number | null {
@@ -218,7 +288,7 @@ export class Lbfgs {
     let stmin = 0, stmax = stp + xtrapu * stp;
     // (strict) the smallest step whose energy was not finite: later trial steps stay below it
     let cap = Infinity;
-    for (let nfev = 1; nfev <= 20; nfev++) {
+    for (let nfev = 1; nfev <= this.maxLs; nfev++) {
       const f = this.phi(stp);
       const gp = dot(this.gt, this.d);
       if (!Number.isFinite(f)) {

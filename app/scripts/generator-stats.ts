@@ -4,12 +4,15 @@
  * flatness rule (v0.4.4), how many charts the chart check flags as tangled, and how long each takes.
  * Every design is made the way the designer page makes it (its own state → spec functions).
  *
- *   npx tsx scripts/generator-stats.ts --designer doily|mandala|snowflake|edging [--version N]
+ *   npx tsx scripts/generator-stats.ts --designer doily|mandala|snowflake [--version N]
  *        [--seeds 1-200] [--size 30] [--out file.json]
  *
- * Prints one summary line; `--out` keeps one row per seed.
+ * Prints one summary line; `--out` keeps one row per seed. `hash` (per row, and over all rows in the
+ * summary) is a SHA-256 of the spec and the pattern text: equal hashes before and after a change
+ * prove the change kept every seed's design (issues G8).
  */
 import { writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { analyzeFlatness } from '../src/core/flatness';
 import { analyzeSymmetry } from '../src/core/symmetry';
 import { chartVerdict, layoutChart } from '../src/core/chart';
@@ -36,6 +39,8 @@ interface Row {
   seed: number; mirrorAsked: boolean | null; group: string; declared: string; dn: boolean;
   cm: number; target: number; err: number | null; flat: boolean; flatRounds: number; rounds: number;
   faithful: boolean; tangled: number[]; ms: number; errors: number; plans?: number;
+  /** SHA-256 (first 16 hex digits) of the spec and the pattern text */
+  hash?: string;
   /** first planned round whose mirror model is not `kept` (asked for a mirror, came out C) */
   loss?: string;
   /** snowflake: the designer's own check (body flat by the default rule, bridges, arms, crisp) */
@@ -65,6 +70,7 @@ function judge(seed: number, text: string, mirror: boolean | undefined, params: 
 }
 
 const withPlans = (plans: number, row: Row): Row => ({ ...row, plans });
+const hashOf = (spec: unknown, text: string) => createHash('sha256').update(JSON.stringify(spec)).update('\n').update(text).digest('hex').slice(0, 16);
 
 function doily(seed: number): Row {
   const st = { ...initialState, mode: 'random' as const, targetCm: size, random: { ...initialState.random, seed, ...(version ? { version: version as never } : {}) } };
@@ -73,7 +79,7 @@ function doily(seed: number): Row {
   const params = paramsOf(st);
   const r = generateDoily(spec, params);
   const ms = performance.now() - t, plans = plansMade() - p0;
-  return withPlans(plans, judge(seed, r.text, spec.mirror, params, size, ms, r.stats.diameterMm / 10, () => planDoily(spec, params)));
+  return { ...withPlans(plans, judge(seed, r.text, spec.mirror, params, size, ms, r.stats.diameterMm / 10, () => planDoily(spec, params))), hash: hashOf(spec, r.text) };
 }
 
 function mandala(seed: number): Row {
@@ -84,7 +90,7 @@ function mandala(seed: number): Row {
   const plan = planMandala(spec, params);
   const r = generateMandala(spec, params, plan);
   const ms = performance.now() - t, plans = plansMade() - p0;
-  return withPlans(plans, judge(seed, r.text, spec.mirror, params, size || 30, ms, r.stats.diameterMm / 10, () => plan));
+  return { ...withPlans(plans, judge(seed, r.text, spec.mirror, params, size || 30, ms, r.stats.diameterMm / 10, () => plan)), hash: hashOf(spec, r.text) };
 }
 
 /**
@@ -103,7 +109,7 @@ function snowflake(seed: number): Row {
   const flat = analyzeFlatness(g, params, { rule: 'v0.4.4' });
   const body = r.rounds.map((x, i) => ({ x, f: flat.rounds[i] })).filter(({ x }) => x.kind !== 'arms' && x.kind !== 'frame' && x.class !== 'pointed');
   const bad = body.filter(({ f }) => f && f.class !== 'n/a' && f.class !== 'flat');
-  return { ...row, flat: bad.length === 0, checkOk: r.check.ok, flatRounds: body.length - bad.length, rounds: body.length };
+  return { ...row, flat: bad.length === 0, checkOk: r.check.ok, flatRounds: body.length - bad.length, rounds: body.length, hash: hashOf(spec, r.text) };
 }
 
 const run = designer === 'mandala' ? mandala : designer === 'snowflake' ? snowflake : doily;
@@ -129,6 +135,7 @@ console.log(JSON.stringify({
   ...(designer === 'snowflake' ? { snowCheckOk: pct(rows.filter((r) => r.checkOk).length, rows.length) } : {}),
   compileErrors: rows.filter((r) => r.errors).length,
   plansP50: q(rows.map((r) => r.plans ?? 0), 0.5), plansP90: q(rows.map((r) => r.plans ?? 0), 0.9),
+  hash: createHash('sha256').update(rows.map((r) => `${r.seed}:${r.hash}`).join('\n')).digest('hex').slice(0, 16),
   msP50: Math.round(q(ms, 0.5)), msP90: Math.round(q(ms, 0.9)), msMax: Math.round(Math.max(...ms)), msTotal: Math.round(ms.reduce((a, b) => a + b, 0)),
 }));
 if (out) writeFileSync(out, JSON.stringify(rows, null, 1));

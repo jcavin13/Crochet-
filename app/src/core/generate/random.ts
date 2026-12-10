@@ -10,8 +10,8 @@
  * stays, as the "what comes next" weights the layer suggestions read (suggest.ts).
  */
 import { paramSetById, paramsFile, type ParamSet } from '../params';
-import { generateDoily, planDoily, plansMade, realMissesOf } from './generate';
-import type { DoilySpec, Height, MotifId, RoundSpec, ShapeTarget } from './types';
+import { generateDoily, handOffResult, planDoily, plansMade, realMissesOf } from './generate';
+import type { DoilySpec, GenerateResult, Height, MotifId, RoundSpec, ShapeTarget } from './types';
 import { composeVintage, composeZones, type Growth } from './mandala/grammar';
 import { cutToSize } from './size';
 
@@ -136,10 +136,16 @@ function randomSpecV7(seed: number, c: RandomConstraints, opts: { raw?: boolean 
     return spec;
   };
   if (opts.raw) return draw();
-  return judgeDraws(draw, (spec) => {
+  const judged = new Map<DoilySpec, GenerateResult>();
+  const won = judgeDraws(draw, (spec) => {
     const r = generateDoily(spec, params);
+    judged.set(spec, r);
     return { bad: badOf(r), cm: r.stats.diameterMm / 10, text: r.text, spec };
   }, { target, mirror, start, symmetry: (s) => s.symmetry, quick: (s) => realMissesOf(s, params, planDoily(s, params, { backtrack: false })).length });
+  // the page generates the design it is handed next: it gets the judge's result (issues G8)
+  const r = judged.get(won);
+  if (r) handOffResult(won, params, r);
+  return won;
 }
 
 /** A judged draw (version 7 doily, version 5 mandala). */

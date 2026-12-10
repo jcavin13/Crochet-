@@ -9,7 +9,7 @@ import { paramsFor, simConfig } from '../params';
 import { dcstep, Lbfgs, springEnergy, type SpringSet } from './lbfgs';
 import { buildNetwork, MIN_REST, WALE, type Network } from './network';
 import { referenceEmbedding, selectPins } from './embedding';
-import { barEnergy, type BarPairs, barStrain, blockFlat, judgedCompression, NO_LAYOUT, chainBars, orderEnergy, orderTurnCap, ringEnergy, roundStrains, type OrderPairs, type RingPairs } from './blockflat';
+import { barEnergy, type BarPairs, barStrain, blockFlat, judgedCompression, NO_LAYOUT, chainBars, orderEnergy, orderTurnCap, ORDER_FADE, ringEnergy, roundStrains, type OrderPairs, type RingPairs } from './blockflat';
 
 // a small deterministic generator (tests must not depend on Math.random)
 function rng(seed: number) {
@@ -185,6 +185,42 @@ describe('audit: finite-difference gradients of every energy term', () => {
     expect(at(-Math.PI + e)).toBeCloseTo(0.5 * Math.PI ** 2, 5);
     // in order (between 0 and θc): no contact
     expect(at(0.4)).toBe(0);
+  });
+
+  it('orderEnergy is C¹ at its pivot: a top coming onto m fades the contact out (2026-12-10, issues P18)', () => {
+    // p = q at the origin, b's top at (1, 0), a's top at distance ε from m in every direction: the old
+    // form jumped there (θ flips by π) with a gradient growing as 1/ε
+    const op: OrderPairs = { a: Int32Array.of(0), b: Int32Array.of(1), p: Int32Array.of(2), q: Int32Array.of(2), sigma: Float64Array.of(1), rho: Float64Array.of(1), k: Float64Array.of(1), thc: Float64Array.of(orderTurnCap(0.4)) };
+    let gAll = 0, gTiny = 0;
+    for (const eps of [1e-2, 1e-4, 1e-6, 1e-8]) {
+      for (let j = 0; j <= 36; j++) {
+        const phi = -Math.PI + (2 * Math.PI * j) / 36;
+        const G = new Float64Array(9);
+        const E = orderEnergy(op, Float64Array.of(eps * Math.cos(phi), eps * Math.sin(phi), 0, 1, 0, 0, 0, 0, 0), G, 1);
+        expect(E).toBeLessThanOrEqual(0.5 * Math.PI ** 2 * 3 * (eps / ORDER_FADE) ** 2 + 1e-15);
+        const g = Math.max(...Array.from(G, Math.abs));
+        gAll = Math.max(gAll, g);
+        if (eps === 1e-8) gTiny = Math.max(gTiny, g);
+      }
+    }
+    expect(gAll).toBeLessThan(10);
+    expect(gTiny).toBeLessThan(1e-5);
+    // inside the fade the gradient matches finite differences too
+    const r = rng(17);
+    let tested = 0;
+    for (let t = 0; t < 300; t++) {
+      const X = Float64Array.from({ length: 12 }, () => 2 * r() - 1);
+      const op2: OrderPairs = { ...op, p: Int32Array.of(2), q: Int32Array.of(3), thc: Float64Array.of(orderTurnCap(Math.PI * r())) };
+      const mx = 0.5 * (X[6] + X[9]), my = 0.5 * (X[7] + X[10]);
+      const ux = X[0] - mx, uy = X[1] - my, vx = X[3] - mx, vy = X[4] - my;
+      const th = Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy);
+      const nu = Math.hypot(ux, uy), nv = Math.hypot(vx, vy);
+      if (Math.min(nu, nv) >= ORDER_FADE || Math.abs(nu - ORDER_FADE) < 0.02 || Math.abs(nv - ORDER_FADE) < 0.02) continue;
+      if (Math.abs(th) < 0.05 || Math.abs(th - op2.thc[0]) < 0.05 || Math.PI - Math.abs(th) < 0.05) continue;
+      expect(fdCheck((x, g) => orderEnergy(op2, x, g, 1), X)).toBeLessThan(1e-4);
+      tested++;
+    }
+    expect(tested).toBeGreaterThan(20);
   });
 
   it('ringEnergy (ring contact) on random ring pairs', () => {

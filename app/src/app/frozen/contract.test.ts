@@ -11,12 +11,17 @@ import { decodeShare, encodeShare, shareLink, shareRoute, SHARE_PATH } from '@/s
 import type { PatternRecord } from '@/store/types';
 import { resolveRoute } from '@/app/routes';
 import { saveShared } from '@/features/shared';
-import { initialState, doilyCall, presetPick } from '@/features/designer/state';
+import { initialState, doilyCall, doilySettings, presetPick } from '@/features/designer/state';
+import { initialMandala, latestMandalaCall, mandalaSettings } from '@/features/designer/mandala/state';
+import { savedDesign } from '@/features/designer/contract';
 import { PRESETS } from '@/core/generate/presets';
+import { LATEST_ENGINE } from '@/core/generate/types';
+import type { MandalaSpec } from '@/core/generate/mandala';
+import { GEN_LATEST } from '@/core/edging/generate';
 import { DESIGNERS, presetCatalog, type Designer } from './catalog';
 import { chooseText, frozenEntry, type FrozenTexts } from './frozen';
 import { presetKey } from './key';
-import { regenerateWithLatest } from './regenerate';
+import { regenerateAction, regenerateWithLatest } from './regenerate';
 import doilyTexts from './texts/doily';
 import mandalaTexts from './texts/mandala';
 import snowflakeTexts from './texts/snowflake';
@@ -110,12 +115,15 @@ describe('a saved design reopens byte-identical', () => {
     const r = await regenerateWithLatest(rec);
     expect(r.kind).toBe('new');
     if (r.kind !== 'new') return;
-    expect(runGenerator).toHaveBeenCalledWith({ generator: 'doily', input: call.input });
+    // saved with its layers only: the same layers, on the latest engine (issues G9)
+    const latest = { ...(call.input as { spec: object }), spec: { ...(call.input as { spec: object }).spec, engine: LATEST_ENGINE } };
+    expect(runGenerator).toHaveBeenCalledWith({ generator: 'doily', input: latest });
     const records = await reopen();
     expect(records[rec.id].text).toBe(SAVED);
+    expect(records[rec.id].design?.input).toEqual(call.input);
     expect(records[r.id].text).toBe(CHANGED);
     expect(records[r.id].title).toBe('My doily (latest designer)');
-    expect(records[r.id].design?.input).toEqual(call.input);
+    expect(records[r.id].design?.input).toEqual(latest);
   });
 
   it('says so when the latest designer writes the same text, and adds nothing', async () => {
@@ -138,6 +146,78 @@ describe('a saved design reopens byte-identical', () => {
     const copy = useLibrary.getState().duplicate(rec);
     expect(copy.text).toBe(SAVED);
     expect(copy.design).toEqual(rec.design);
+  });
+});
+
+describe('"Regenerate with the latest designer" asks the latest designer (issues G9)', () => {
+  /** A doily "surprise me" page as it was saved, with a design made by an older sampler and engine. */
+  const page = { ...initialState, mode: 'random' as const, targetCm: 15, random: { ...initialState.random, seed: 12 } };
+  const OLD_INPUT = { spec: { symmetry: 8, rounds: [{ motif: 'centre' }, { motif: 'mesh' }], engine: 5, seed: 12 }, params: { id: 'thread' } };
+
+  it('a "surprise me" design saved with its settings is drawn again by today\'s sampler, as a new copy', async () => {
+    const rec = useLibrary.getState().create({ text: SAVED, title: 'Mine', origin: 'designer', design: { generator: 'doily', input: OLD_INPUT, madeAt: 1, settings: { designer: 'doily', state: page } } });
+    expect(regenerateAction(rec.design)).toEqual({ how: 'settings', label: 'Regenerate with the latest designer' });
+    const r = await regenerateWithLatest(rec);
+    expect(r.kind).toBe('new');
+    if (r.kind !== 'new') return;
+    // the call is the one today's page makes for those settings: today's sampler, the latest engine
+    const { spec, params: _p, ...today } = doilyCall(page);
+    expect(runGenerator).toHaveBeenCalledWith(today);
+    expect(spec.engine).toBe(LATEST_ENGINE);
+    expect(spec.seed).toBe(12);
+    const records = await reopen();
+    // the saved one is untouched: its text, its input and its settings
+    expect(records[rec.id].text).toBe(SAVED);
+    expect(records[rec.id].design?.input).toEqual(OLD_INPUT);
+    expect(records[r.id].design?.input).toEqual(today.input);
+    expect(records[r.id].design?.settings).toEqual({ designer: 'doily', state: page });
+  });
+
+  it('a mandala "surprise me" design saved with its settings is drawn again too', async () => {
+    const st = { ...initialMandala, mode: 'random' as const, seed: 3, targetCm: 20 };
+    const rec = useLibrary.getState().create({ text: SAVED, origin: 'designer', design: { generator: 'mandala', input: OLD_INPUT, madeAt: 1, settings: mandalaSettings(st) } });
+    await regenerateWithLatest(rec);
+    const want = latestMandalaCall(st);
+    expect(runGenerator).toHaveBeenCalledWith(want);
+    const spec = (want.input as { spec: MandalaSpec }).spec;
+    expect(spec.engine).toBe(LATEST_ENGINE);
+    expect(spec.palette).toEqual(st.palette);
+  });
+
+  it('a design saved with its layers only keeps them and is solved by the latest engine; the label says so', async () => {
+    const rec = useLibrary.getState().create({ text: SAVED, origin: 'designer', design: { generator: 'doily', input: OLD_INPUT, madeAt: 1 } });
+    expect(regenerateAction(rec.design)).toEqual({ how: 'layers', label: 'Re-solve its layers with the latest designer' });
+    await regenerateWithLatest(rec);
+    expect(runGenerator).toHaveBeenCalledWith({ generator: 'doily', input: { ...OLD_INPUT, spec: { ...OLD_INPUT.spec, engine: LATEST_ENGINE } } });
+  });
+
+  it('an edging is written by the latest edging generator', async () => {
+    const e = presetCatalog('edging')[0];
+    const rec = useLibrary.getState().create({ text: SAVED, origin: 'designer', design: { generator: 'edging', input: e.call.input, madeAt: 1 } });
+    await regenerateWithLatest(rec);
+    const input = e.call.input as { spec: object };
+    expect(runGenerator).toHaveBeenCalledWith({ generator: 'edging', input: { ...input, spec: { ...input.spec, gen: GEN_LATEST } } });
+  });
+
+  it('what the latest designer cannot express has no button, and is never run', async () => {
+    expect(regenerateAction(undefined)).toBeNull();
+    expect(regenerateAction({ generator: 'quilt', input: {}, madeAt: 1 })).toBeNull();
+    // a doily input without its layers
+    const rec = useLibrary.getState().create({ text: SAVED, origin: 'designer', design: { generator: 'doily', input: { x: 1 }, madeAt: 1 } });
+    expect(regenerateAction(rec.design)).toBeNull();
+    expect((await regenerateWithLatest(rec)).kind).toBe('failed');
+    expect(runGenerator).not.toHaveBeenCalled();
+  });
+
+  it('the pages keep their settings only for a "surprise me" draw', () => {
+    expect(doilySettings(page)).toEqual({ designer: 'doily', state: page });
+    expect(doilySettings({ ...page, mode: 'guided' })).toBeUndefined();
+    // the vintage draws need the catalogue: they keep their layers
+    expect(doilySettings({ ...page, random: { ...page.random, vintage: true } })).toBeUndefined();
+    expect(mandalaSettings({ ...initialMandala, mode: 'guided' })).toBeUndefined();
+    // a preset is never saved with settings
+    expect(savedDesign({ generator: 'doily', input: {} }, frozenEntry(presetCatalog('doily')[0].call), doilySettings(page))?.settings).toBeUndefined();
+    expect(savedDesign({ generator: 'doily', input: {} }, undefined, doilySettings(page))?.settings).toEqual({ designer: 'doily', state: page });
   });
 });
 
