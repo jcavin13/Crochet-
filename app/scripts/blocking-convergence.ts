@@ -1,5 +1,5 @@
 /**
- * npx tsx scripts/blocking-convergence.ts OUT.jsonl [--shard i/n] [--only a,b]
+ * npx tsx scripts/blocking-convergence.ts OUT.jsonl [--shard i/n] [--only a,b] [--no-retry]
  *
  * The blocked view's solver convergence (docs/blocking_solver_convergence_2026-12-10.md): runs
  * `blockFlat` as it is on every data/corpus/*.cro, every canonical fixture and every source of the
@@ -13,6 +13,7 @@ import { appendFileSync, existsSync, readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { compilePattern } from '../src/core/notation/index';
 import { blockFlat, buildNetwork } from '../src/core/sim/index';
+import { solveSettings } from '../src/core/sim/blockflat';
 import { paramsFor, simConfig } from '../src/core/params/index';
 import { now } from '../src/core/sim/lbfgs';
 import type { Pattern } from '../src/core/graph/types';
@@ -22,6 +23,7 @@ const args = process.argv.slice(2);
 const out = args[0];
 const shardArg = args.indexOf('--shard') >= 0 ? args[args.indexOf('--shard') + 1] : '1/1';
 const [si, sn] = shardArg.split('/').map(Number);
+if (args.includes('--no-retry')) solveSettings.retry = false;
 const only = new Set((args.indexOf('--only') >= 0 ? args[args.indexOf('--only') + 1] : '').split(',').filter(Boolean));
 
 const done = new Set<string>();
@@ -61,8 +63,10 @@ for (const s of list) {
     Object.assign(rec, {
       verdict: b.verdict, reason: b.reason, needed: b.needed, s: b.s, shown_s: b.shownS, natural: b.natural,
       converged: b.converged, disagrees: b.disagrees.length, f_taut: fTaut,
-      convergence: (b as unknown as { convergence?: unknown }).convergence ?? (shown ? { converged: b.converged, grad_rel: shown.gnorm / fTaut, iters: shown.iters } : null),
-      solves: b.solves.map((x) => ({ s: x.s, iters: x.iters, converged: x.converged, grad_rel: x.gnorm / fTaut, ms: x.ms })),
+      convergence: b.convergence
+        ? { converged: b.convergence.converged, grad_rel: b.convergence.gradRel, iters: b.convergence.iters, status: b.convergence.status, retried: b.convergence.retried, solves: b.convergence.solves, solves_converged: b.convergence.solvesConverged }
+        : (shown ? { converged: b.converged, grad_rel: shown.gnorm / fTaut, iters: shown.iters } : null),
+      solves: b.solves.map((x) => ({ s: x.s, iters: x.iters, converged: x.converged, grad_rel: x.gnorm / fTaut, ms: x.ms, status: x.status, retried: x.retried })),
     });
   } catch (e) {
     rec.error = String(e);

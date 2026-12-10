@@ -67,8 +67,8 @@ export interface FlatSolve { s: number; compression: number; stretch: number; it
 export type SolveStatus = 'converged' | 'line search' | 'iteration cap' | 'running';
 const STATUS_WORD: Record<LbfgsStatus, SolveStatus> = { converged: 'converged', stalled: 'line search', maxiter: 'iteration cap', running: 'running' };
 
-/** (2026-12-10) retry a solve whose line search failed (`setupFlatBlock` advanceRetry; crolab.blocking.SOLVE_RETRY) */
-export const SOLVE_RETRY = true;
+/** (2026-12-10) retry a solve whose line search failed (`setupFlatBlock` advanceRetry; crolab.blocking.SOLVE_RETRY); a switch for the before/after runs */
+export const solveSettings = { retry: true };
 
 /**
  * (2026-12-10) The blocked result's convergence report (= crolab.blocking.convergence_report): the
@@ -969,7 +969,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
   const advanceRetry = (): boolean => {
     const c = cur!;
     if (c.phase === 0) {
-      if (!SOLVE_RETRY || c.opt.status !== 'stalled' || lbfgsOk(c.opt) || !order.a.length) return false;
+      if (!solveSettings.retry || c.opt.status !== 'stalled' || lbfgsOk(c.opt) || !order.a.length) return false;
       c.first = c.opt; c.phase = 1; c.retried = true;
       useOrder = false;
       c.opt = new Lbfgs(fg, c.x0, { gtol: bc.gtol, maxIter: 20000, strict: true });
