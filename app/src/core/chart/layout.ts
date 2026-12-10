@@ -1620,6 +1620,8 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         let p = side < 0 ? i - 1 : j + 1;
         while (p >= 0 && p < n && !isSt(p)) p += side;
         if (p < 0 || p >= n) return 0;
+        // (the same stitch's group beyond a picot — "(2 dc, ch-3 picot, 2 dc) in next st": parted, a shape of its own)
+        if (keys[p] && keys[p] === keys[i]) return Infinity;
         // (how much further off its neighbour's place the group's stitch is than one step: stitches skipped)
         return Math.abs(tA - solveItems[p].t) - (side < 0 ? sumGap(p, i) : sumGap(j, p));
       };
@@ -1630,8 +1632,8 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         let j = i;
         while (kk && j + 1 < n && keys[j + 1] === kk) j++;
         if (j > i) {
-          // (stitches only: a group parted by chains — a V, a mitre's corner "(2 dc, ch 1, 2 dc) in
-          // next st", a fringe's loop — is a shape of its own, drawn as before)
+          // (stitches only: a group parted by chains or picots — a V, a mitre's corner "(2 dc, ch 1,
+          // 2 dc) in next st", a fringe's loop, a picot shell — is a shape of its own, drawn as before)
           // (nor a mitred frame's: its corner and end fans are opened out round the mitre, mitre.ts)
           // (nor stitches worked into a row end, a chain's other side or a gap: "2 sc in each row end
           // across" runs along the piece's side, drawn by sideRows.ts)
