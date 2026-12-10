@@ -25,6 +25,7 @@ import { YarnPanel } from '@/features/yarn/YarnPanel';
 import { NotationVersionNote, showsNotation1Note, updateToNotation2 } from './NotationVersionNote';
 import './editor.css';
 import { TermsNote } from '@/app/TermsNote';
+import { stepsText } from '@/store/text';
 
 /** Patterns whose notation-1 note was hidden in this session (by record id). */
 const hiddenV1Notes = new Set<string>();
@@ -194,7 +195,7 @@ function EditorView({ cur, onNew, newDialog }: { cur: ReturnType<typeof useCurre
           <h1>{rec.title}</h1>
           <div className="row ed-head__status">{status}{check}{rounds && (cur.pattern?.graph.pieces
             ? <span className="muted small">{cur.pattern.graph.pieces.length} pieces · {cur.pattern.graph.nodes.length} stitches and chains</span>
-            : <span className="muted small">{rounds.length} rounds · {rounds[rounds.length - 1]?.stitchCount ?? 0} sts in the last</span>)}</div>
+            : <span className="muted small">{stepsText(rounds.filter((r) => r.kind === 'row').length, rounds.filter((r) => r.kind === 'round').length)} · {rounds[rounds.length - 1]?.stitchCount ?? 0} sts in the last</span>)}</div>
           <TermsNote terms={textTerms} editor />
         </div>
         <div className="ed-head__actions">

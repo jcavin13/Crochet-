@@ -8,7 +8,7 @@ import { patternHref, useAllPatterns } from '@/app/hooks';
 import { NAV } from '@/app/nav';
 import { PatternGlyph } from '@/app/PatternGlyph';
 import { NewPatternDialog } from '@/features/editor/NewPatternDialog';
-import { declaredCounts, readHeaders } from '@/store/text';
+import { readHeaders, summaryLine, textSummary } from '@/store/text';
 import { useSettings } from '@/store/settings';
 import type { PatternRecord } from '@/store/types';
 import './gallery.css';
@@ -103,8 +103,8 @@ export default function HomePage() {
 }
 
 function PatternCard({ p, vintageLink }: { p: BuiltinRecord | PatternRecord; vintageLink?: boolean }) {
-  const { counts, h } = useMemo(() => ({ counts: declaredCounts(p.text), h: readHeaders(p.text) }), [p.text]);
-  const last = [...counts].reverse().find((n) => n != null);
+  // rows called rows, rounds rounds, and a project its pieces (issue A4)
+  const { line, h } = useMemo(() => ({ line: summaryLine(textSummary(p.text)), h: readHeaders(p.text) }), [p.text]);
   const b = p as BuiltinRecord;
   return (
     <Card flush interactive className="gal-card">
@@ -113,7 +113,7 @@ function PatternCard({ p, vintageLink }: { p: BuiltinRecord | PatternRecord; vin
         <span className="gal-card__head">
           <span className="gal-card__title">{p.title}</span>
           <span className="gal-card__meta">
-            {counts.length} rounds{last != null && <> · {last} sts</>}
+            {line}
             {h.yarn && <><br />{h.yarn}{h.hook && `, ${h.hook}`}</>}
           </span>
           <span className="row">

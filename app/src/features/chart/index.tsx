@@ -15,6 +15,7 @@ import { downloadChartPng, downloadChartSvg } from './export';
 import { SymmetryPanel, useSymmetry } from '@/features/symmetry/SymmetryPanel';
 import { swatchFromQuery } from './swatch';
 import './chart.css';
+import { chartStepLabel } from './stepLabel';
 
 type Prefs = { flatness: boolean; labels: boolean; set: SymbolSet; sc: ScGlyph; print: boolean; symmetry: boolean; colors: boolean; order: boolean; behind: boolean };
 const DEFAULT_PREFS: Prefs = { flatness: true, labels: true, set: 'cyc', sc: 'x', print: false, symmetry: false, colors: true, order: false, behind: true };
@@ -148,6 +149,10 @@ function ChartScreen({ id, pattern, title, fixedParams }: {
     const P = R && pattern.graph.pieces?.[R.piece ?? -1];
     return P ? `${P.name}, ${R.label}` : R?.label ?? '';
   };
+  const stepLabel = (v: number) => chartStepLabel(rounds, v);
+  // a piece worked in rows: no flatness band (unless it has a border), no symmetry, no one-repeat
+  // view — those switches cannot apply, so they are not offered (issue A4)
+  const rowsPiece = layout.mode !== 'radial' && !project;
   const armWord = wedge?.kind === 'arm' ? 'one arm' : wedge?.kind === 'corner' ? 'the corner detail' : 'one repeat';
   const border = layout.rounds.some((r) => r.border);
   // a piece the chart cannot draw faithfully (issue C-vine-leaf): a notice instead of the drawing,
@@ -207,7 +212,7 @@ function ChartScreen({ id, pattern, title, fixedParams }: {
                 min={0}
                 max={Math.max(0, rounds.length - 1)}
                 onChange={setUpto}
-                format={(v) => (project ? `${roundLabel(v)} (${v + 1} of ${rounds.length})` : `${rounds[v]?.label ?? ''} of ${rounds.length}`)}
+                format={(v) => (project ? `${roundLabel(v)} (${v + 1} of ${rounds.length})` : stepLabel(v))}
               />
             </div>
           </div>
@@ -262,13 +267,13 @@ function ChartScreen({ id, pattern, title, fixedParams }: {
           <Card>
             <h2>Display</h2>
             <div className="ch-toggles">
-              <Toggle label="Flatness band" checked={prefs.flatness} onChange={(v) => set({ flatness: v })} disabled={(layout.mode !== 'radial' && !border) || prefs.print} />
-              <Toggle label="Round numbers" checked={prefs.labels} onChange={(v) => set({ labels: v })} />
+              {!(rowsPiece && !border) && <Toggle label="Flatness band" checked={prefs.flatness} onChange={(v) => set({ flatness: v })} disabled={(layout.mode !== 'radial' && !border) || prefs.print} />}
+              <Toggle label={rowsPiece ? "Row numbers" : "Round numbers"} checked={prefs.labels} onChange={(v) => set({ labels: v })} />
               <Toggle label="Colours" checked={!!yarnAll && prefs.colors} onChange={(v) => set({ colors: v })} disabled={!yarnAll || prefs.print} />
               <Toggle label="Layers behind" checked={hasBehind && prefs.behind} onChange={(v) => set({ behind: v })} disabled={!hasBehind} />
-              <Toggle label="Symmetry" checked={prefs.symmetry} onChange={(v) => set({ symmetry: v })} disabled={layout.mode !== 'radial' || prefs.print || !sym?.applicable} />
+              {!rowsPiece && <Toggle label="Symmetry" checked={prefs.symmetry} onChange={(v) => set({ symmetry: v })} disabled={layout.mode !== 'radial' || prefs.print || !sym?.applicable} />}
               {project && <Toggle label="Assembly order numbers" checked={prefs.order} onChange={(v) => set({ order: v })} />}
-              {!project && <Toggle
+              {!project && !(rowsPiece && !wedge) && <Toggle
                 label={wedge?.kind === 'corner' ? 'Corner detail' : wedge?.kind === 'arm' ? `One arm (×${wedge.order})` : wedge ? `One repeat (×${wedge.order})` : 'One repeat'}
                 checked={armView}
                 onChange={(v) => setView(v ? 'arm' : 'all')}
@@ -341,7 +346,7 @@ function ChartScreen({ id, pattern, title, fixedParams }: {
               )}
             </Card>
           )}
-          <Card className="ch-symcard">
+          {!rowsPiece && <Card className="ch-symcard">
             <h2>Symmetry</h2>
             <SymmetryPanel
               pattern={pattern}
@@ -349,7 +354,7 @@ function ChartScreen({ id, pattern, title, fixedParams }: {
               onSelectRound={(r) => setUpto(r)}
               onSelectNodes={(nodes) => { setEmphasis(nodes); setUpto(rounds.length - 1); if (!prefs.symmetry) set({ symmetry: true }); }}
             />
-          </Card>
+          </Card>}
           <Card>
             <h2>Legend</h2>
             <p className="muted small" style={{ margin: '0 0 var(--s-2)' }} data-terms-note>
@@ -357,7 +362,7 @@ function ChartScreen({ id, pattern, title, fixedParams }: {
             </p>
             <ChartLegend layout={layout} terms={terms} symbolSet={prefs.set} scGlyph={prefs.sc} upto={upto} showFlatness={showFlat} yarn={yarn} />
           </Card>
-          <Card>
+          {!(rowsPiece && !border && !flat.applicable) && <Card>
             <h2>Flatness by round</h2>
             {!flat.applicable ? (
               <p className="muted small" style={{ margin: 0 }}>
@@ -404,7 +409,7 @@ function ChartScreen({ id, pattern, title, fixedParams }: {
                 </p>
               </>
             )}
-          </Card>
+          </Card>}
           <Card>
             <h2>Export</h2>
             <div className="ch-export">
