@@ -119,7 +119,12 @@ export function predictCandidate(motif: Motif, ctx: MotifCtx, cand: Candidate, e
 
 export const st = (s: Stitch, n = 1): Item => ({ k: 'st', s, n });
 export const P = (t: Height | 'dtr'): Stitch => ({ t });
-export const range = (a: number, b: number) => Array.from({ length: Math.max(0, b - a + 1) }, (_, i) => a + i);
+export const range = (a: number, b: number): number[] => {
+  // a plain loop: Array.from({ length }, fn) was a measurable share of a plan (issues G8)
+  const out: number[] = [];
+  for (let x = a; x <= b; x++) out.push(x);
+  return out;
+};
 
 /** Split `total` into `parts` near-equal integers, the larger ones first-spread (ceil form). */
 export function spread(total: number, parts: number): number[] {

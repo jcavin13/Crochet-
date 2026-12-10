@@ -36,4 +36,12 @@ export type SavedDesign = {
   madeAt: number;
   /** the frozen preset it was (data/presets/manifest.json), if any */
   preset?: { designer: string; id: string };
+  /**
+   * The page settings that drew it, for a "surprise me" design (doily or mandala page state: the
+   * seed, the size, the symmetry…): "Regenerate with the latest designer" draws them again with
+   * today's sampler (issues G9). Absent: the design's own layers are re-solved instead.
+   */
+  settings?: SavedSettings;
 };
+
+export type SavedSettings = { designer: 'doily' | 'mandala'; state: unknown };

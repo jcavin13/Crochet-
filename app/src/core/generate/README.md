@@ -41,9 +41,13 @@ pattern keeps its text.
 Kept:
 
 - **Engine levels 0–6** in the planner. The presets, recipes, "after this vintage piece"
-  reconstructions and saved designs carry them in their generator input; "Regenerate with the latest
-  designer" runs today's code on that input, engine level included. A preset's text is frozen in
+  reconstructions and saved designs carry them in their generator input. A preset's text is frozen in
   `data/presets/` whatever the engine does.
+- **"Regenerate with the latest designer"** (`app/frozen/latest.ts`, issues G9) never reruns a saved
+  design's own engine: a "surprise me" design saved with its page settings (seed, size, symmetry…)
+  is drawn again by today's sampler; a doily or mandala saved with its layers only ("Re-solve its
+  layers with the latest designer") keeps the layers and is solved on `LATEST_ENGINE`; an edging is
+  written by the latest edging generator. Always a new copy; the saved text is never replaced.
 - **`testing/fuzz.ts`**: the first doily grammar (versions 1–3) and the mandala band grammar, as test
   inputs only — the planner tests' broadest source of engine-0 designs. Not exported, not on any page.
 - **`GRAMMAR`** in `random.ts`: no sampler draws from it; the layer suggestions rank with it.

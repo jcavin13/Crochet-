@@ -4,7 +4,7 @@ import type { DoilySpec } from '@/core/generate/types';
 import { historyOf, record, redo, undo, HISTORY_LIMIT } from './history';
 import {
   initialState, migrateState, migrateSnow, initialSnow, lockLayer, resolveUnlocked, moveLayer, duplicateLayer, insertLayer, removeLayer,
-  specOf, toLayers, type DesignerStateV1,
+  sizeSetsRounds, specOf, toLayers, type DesignerStateV1,
 } from './state';
 
 describe('designer state migration', () => {
@@ -127,5 +127,23 @@ describe('vintage style in the designer state', () => {
     // migrating a saved page keeps it on version 1
     const { migrateState } = await import('./state');
     expect(migrateState(JSON.parse(JSON.stringify(st))).random.vintageVersion).toBeUndefined();
+  });
+});
+
+describe('round-count setting under a size (issues G11)', () => {
+  const at = (targetCm: number, roundsMin: number, roundsMax: number, more: Partial<typeof initialState.random> = {}) =>
+    ({ ...initialState, mode: 'random' as const, targetCm, random: { ...initialState.random, seed: 7, roundsMin, roundsMax, ...more } });
+
+  it('says when the size decides the layers', () => {
+    expect(sizeSetsRounds(at(15, 3, 4))).toBe(true);
+    expect(sizeSetsRounds(at(0, 3, 4))).toBe(false);
+    // a version 1 save's largest diameter is a size too
+    expect(sizeSetsRounds(at(0, 3, 4, { maxCm: 20 }))).toBe(true);
+    // the vintage draws take no size: the range stays theirs
+    expect(sizeSetsRounds(at(15, 3, 4, { vintage: true }))).toBe(false);
+  });
+
+  it('what the page hides at a size is truly unread: any range gives the same design', () => {
+    expect(specOf(at(15, 3, 4))).toEqual(specOf(at(15, 12, 16)));
   });
 });

@@ -7,6 +7,7 @@ import { compilerAvailable, type Diagnostic } from '@/app/coreApi';
 import { patternHref, useCurrentPattern } from '@/app/hooks';
 import { PatternPicker } from '@/app/PatternPicker';
 import { exportPattern } from '@/app/patternActions';
+import { regenerateAction, regenerateWithLatest } from '@/app/frozen/regenerate';
 import { copyShareLink } from '@/app/patternActions';
 import { useLibrary } from '@/store/library';
 import { forkTitle } from '@/store/text';
@@ -66,14 +67,26 @@ function EditorView({ cur, onNew, newDialog }: { cur: ReturnType<typeof useCurre
   const setSettings = useSettings((s) => s.set);
   const rec = cur.record!;
   /** A new pattern from today's designer; the saved one stays exactly as it is. */
+  const regenAction = regenerateAction(rec.design);
+  const regenerating = useRef(false);
   const regenerate = async (r: typeof rec) => {
-    const { regenerateWithLatest } = await import('@/app/frozen/regenerate');
-    const out = await regenerateWithLatest(r);
-    if (out.kind === 'same') toast('The latest designer makes exactly this pattern — nothing to update.');
-    else if (out.kind === 'failed') toast(out.message, { tone: 'error', ms: 6000 });
-    else {
-      toast('Made a new pattern with the latest designer. This one is unchanged.', { ms: 6000 });
-      navigate(patternHref('editor', out.id));
+    // the designer runs on this thread for a few seconds: say so first, and take one press at a time
+    if (regenerating.current) return;
+    regenerating.current = true;
+    try {
+      toast('Designing with the latest designer…', { ms: 3000 });
+      await new Promise((ok) => setTimeout(ok, 60));
+      const out = await regenerateWithLatest(r);
+      if (out.kind === 'same') toast('The latest designer makes exactly this pattern — nothing to update.');
+      else if (out.kind === 'failed') toast(out.message, { tone: 'error', ms: 6000 });
+      else {
+        toast(regenAction?.how === 'layers'
+          ? 'Made a new pattern from its layers with the latest designer. This one is unchanged.'
+          : 'Made a new pattern with the latest designer. This one is unchanged.', { ms: 6000 });
+        navigate(patternHref('editor', out.id));
+      }
+    } finally {
+      regenerating.current = false;
     }
   };
   const { selected } = useStitchParams(cur.pattern);
@@ -204,7 +217,7 @@ function EditorView({ cur, onNew, newDialog }: { cur: ReturnType<typeof useCurre
               { label: 'Download graph (.crochet.json)', icon: 'download', onSelect: () => exportPattern(rec, 'json'), disabled: !cur.pattern },
               { label: 'Copy share link', icon: 'copy', onSelect: () => copyShareLink(cur.text) },
               // only a design saved with its generator input can be made again; the result is a new pattern
-              ...(rec.design ? [{ label: 'Regenerate with the latest designer', icon: 'sparkle' as const, onSelect: () => void regenerate(rec) }] : []),
+              ...(regenAction ? [{ label: regenAction.label, icon: 'sparkle' as const, onSelect: () => void regenerate(rec) }] : []),
               ...(!cur.readOnly ? ['separator' as const, { label: 'Delete…', icon: 'trash' as const, danger: true, onSelect: () => setConfirmDelete(true) }] : []),
             ]}
           />

@@ -4,7 +4,7 @@ import { Button } from '@/ui';
 export { copyShareLink } from '@/app/patternActions';
 import type { GeneratorCall } from '@/app/frozen/key';
 import type { FrozenEntry } from '@/app/frozen/manifest';
-import type { SavedDesign } from '@/store/types';
+import type { SavedDesign, SavedSettings } from '@/store/types';
 import './contract.css';
 
 /** The words beside every seed control. */
@@ -32,7 +32,11 @@ export function FrozenNote({ chosen }: { chosen: { entry?: FrozenEntry; differs:
 }
 
 /** What a saved design keeps beside its text (store/types.ts SavedDesign). */
-export function savedDesign(call: GeneratorCall | undefined, entry?: FrozenEntry): SavedDesign | undefined {
+export function savedDesign(call: GeneratorCall | undefined, entry?: FrozenEntry, settings?: SavedSettings): SavedDesign | undefined {
   if (!call) return undefined;
-  return { generator: call.generator, input: call.input, madeAt: Date.now(), ...(entry ? { preset: { designer: entry.designer, id: entry.id } } : {}) };
+  return {
+    generator: call.generator, input: call.input, madeAt: Date.now(),
+    ...(entry ? { preset: { designer: entry.designer, id: entry.id } } : {}),
+    ...(settings && !entry ? { settings: structuredClone(settings) } : {}),
+  };
 }

@@ -292,6 +292,8 @@ export interface RoundSpec {
  *    the mirror (no rotation-only re-plan); the finished pattern is judged by rule v0.4.4 too.
  */
 export type Engine = 2 | 3 | 4 | 5 | 6 | 7;
+/** The engine new "surprise me" designs use ("Regenerate with the latest designer" solves saved layers on it). */
+export const LATEST_ENGINE: Engine = 7;
 /** The engine level of a spec or context (0: none). */
 export const engineOf = (x: { engine?: Engine } | undefined): number => x?.engine ?? 0;
 

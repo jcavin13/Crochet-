@@ -10,6 +10,7 @@ import type { Catalogue } from '@/core/mine/catalogue';
 import { vintagePriors } from '@/core/generate/vintage/priors';
 import { generateOval, type OvalDesign, type OvalSpec } from '@/core/generate/oval';
 import type { GeneratorCall } from '@/app/frozen/key';
+import type { SavedSettings } from '@/store/types';
 
 export type Mode = 'guided' | 'random' | 'presets';
 export type Kind = 'doily' | 'snowflake' | 'mandala';
@@ -165,6 +166,16 @@ export function priorsOf(r: Pick<RandomSettings, 'book' | 'vintageVersion'>) {
   return vintagePriors(r.vintageVersion, r.book);
 }
 
+/** The size "Surprise me" cuts to, cm (0: none): the target size, or a version 1 save's largest diameter. */
+export const sizeCmOf = (state: Pick<DesignerState, 'targetCm' | 'random'>): number => state.targetCm || state.random.maxCm;
+
+/**
+ * "Surprise me" with a size: the size decides the layers (size.ts), so the round-count range is not
+ * read (issues G11). The vintage draws ("vintage", "more like") take no size and keep the range.
+ */
+export const sizeSetsRounds = (state: Pick<DesignerState, 'targetCm' | 'random'>): boolean =>
+  sizeCmOf(state) > 0 && !state.random.vintage && !state.random.like;
+
 export function specOf(state: DesignerState, cat?: Catalogue | null): DoilySpec {
   const style = { lacy: state.lacy, heights: state.heights };
   if (state.mode === 'random') {
@@ -178,7 +189,7 @@ export function specOf(state: DesignerState, cat?: Catalogue | null): DoilySpec 
         : vintageSpec(r.seed, priorsOf(r), { params, rounds: [lo, hi], terms: state.terms });
       return { ...spec, terms: state.terms, style, title: state.title || spec.title };
     }
-    const maxCm = state.targetCm || r.maxCm;
+    const maxCm = sizeCmOf(state);
     const spec = randomSpec(r.seed, {
       symmetry: r.anySymmetry ? [4, 16] : clampSym(state.symmetry),
       rounds: [lo, hi],
@@ -220,6 +231,22 @@ export function doilyCall(state: DesignerState, cat?: Catalogue | null): Generat
     return { spec, params, generator: 'oval', input: { spec: oval, params } };
   }
   return { spec, params, generator: 'doily', input: { spec, params } };
+}
+
+/**
+ * The page settings a saved "surprise me" design keeps, so "Regenerate with the latest designer" can
+ * draw them again with the sampler of the day (issues G9); undefined for anything else (layers,
+ * presets, and the vintage draws, which need the catalogue: those keep their layers).
+ */
+export function doilySettings(state: DesignerState): SavedSettings | undefined {
+  if (state.mode !== 'random' || state.random.vintage || state.random.like) return undefined;
+  return { designer: 'doily', state };
+}
+
+/** The page's call for saved settings, with today's sampler and engine (issues G9). */
+export function latestDoilyCall(saved: unknown): GeneratorCall {
+  const { spec: _s, params: _p, ...call } = doilyCall(migrateState(saved));
+  return call;
 }
 
 export function compute(state: DesignerState, cat?: Catalogue | null): { spec: DoilySpec; result: GenerateResult; params: ParamSet; call: GeneratorCall } {
