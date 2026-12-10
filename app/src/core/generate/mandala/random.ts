@@ -12,12 +12,13 @@
  * once part-way out where a plain round allows it (8 → 16, 6 → 12). Deterministic per seed.
  */
 import { paramSetById, paramsFile, type ParamSet } from '../../params';
-import { halveEntries, plansMade, type Plan } from '../generate';
+import { halveEntries, plansMade, realMissesOf, type Plan } from '../generate';
 import { MOTIFS } from '../motifs';
-import { HOPELESS, RESCUE_PLANS, SAMPLE_PLANS, prng } from '../random';
+import { HOPELESS, RESCUE_PLANS, SAMPLE_PLANS, badOf, judgeDraws, prng } from '../random';
+import { cutToSize } from '../size';
 import type { RoundParams, ShapeTarget } from '../types';
 import { MANDALA_PALETTES, paletteOf, recolourPlan } from './colors';
-import { generateMandala, planMandala } from './generate';
+import { engineSpec, generateMandala, planMandala } from './generate';
 import { composeVintage, composeZones, type Growth } from './grammar';
 import type { MandalaColorPlan, MandalaRound, MandalaSpec } from './types';
 
@@ -42,7 +43,7 @@ export interface MandalaConstraints {
    * alternating, one count change by ×2 or ×1.5, an edge; one colour with an accent unless a colour
    * plan is given.
    */
-  version?: 1 | 2 | 3 | 4;
+  version?: 1 | 2 | 3 | 4 | 5;
   /** Version 2: false = rotation only (leaning zones allowed); default drawn (mostly mirrored). */
   mirror?: boolean;
   /**
@@ -142,6 +143,7 @@ export interface SampleOptions {
 
 /** A random mandala for `seed` under the constraints (deterministic). */
 export function randomMandala(seed: number, c: MandalaConstraints = {}, opts: SampleOptions = {}): MandalaSpec {
+  if (c.version === 5) return randomMandalaV5(seed, c, opts);
   if (c.version === 4) return randomMandalaV4(seed, c, opts);
   const params = c.params ?? DEFAULT_PARAMS;
   let best: { spec: MandalaSpec; bad: number; miss: number } | null = null;
@@ -216,6 +218,51 @@ function randomMandalaV4(seed: number, c: MandalaConstraints, opts: SampleOption
   }
   return best!.spec;
 }
+/**
+ * Version 5 (generators v7, docs/generators_v7_plan.md): the compositions of version 4 on engine 7.
+ * The mirror is chosen once per seed (three in four ask for one); each draw is cut where its finished
+ * radius, tail and edge included, lands closest to the size asked (size.ts), instead of at the first
+ * zone end past the size less a fixed edging allowance; draws are judged by the displayed flatness
+ * rule (v0.4.4), then size (within 10 %), then whether they kept their mirror (judgeDraws).
+ */
+function randomMandalaV5(seed: number, c: MandalaConstraints, opts: SampleOptions): MandalaSpec {
+  const params = c.params ?? DEFAULT_PARAMS;
+  const rnd = prng((seed * 2654435761 + 73) >>> 0);
+  const start = plansMade();
+  const want = Math.max(8, c.sizeCm ?? 30);
+  const mirror = c.mirror ?? rnd() < 0.75;
+  const draw = () => sampleV5(rnd, seed, { ...c, mirror }, params, want);
+  if (opts.raw) return draw();
+  return judgeDraws(draw, (spec) => {
+    const r = generateMandala(spec, params);
+    return { spec, bad: badOf(r), cm: r.stats.diameterMm / 10, text: r.text };
+  }, { target: want, mirror, start, draws: V4_DRAWS, symmetry: (s) => s.symmetry, quick: (s) => realMissesOf(engineSpec(s), params, planMandala(s, params, { backtrack: false })).length });
+}
+
+/** Version 5's draw: version 4's compositions (round-catalogue figures included), cut to the size. */
+function sampleV5(r: R, seed: number, c: MandalaConstraints, params: ParamSet, want: number): MandalaSpec {
+  const syms = typeof c.symmetry === 'number' ? [c.symmetry] : c.symmetry?.length ? c.symmetry : V3_ORDERS;
+  const n = choose(r, syms);
+  const mirror = c.mirror ?? true;
+  const growth: Growth = c.growth ?? (r() < 0.65 ? 'vintage' : 'double');
+  const pal = c.paletteId ? MANDALA_PALETTES.find((p) => p.id === c.paletteId) ?? MANDALA_PALETTES[0] : choose(r, MANDALA_PALETTES);
+  const palette = paletteOf(pal.colors);
+  const colorPlan: MandalaColorPlan = c.colorPlan ?? { kind: 'single' };
+  const accent = colorPlan.kind === 'single' && palette.length > 1;
+  const vintage = growth === 'vintage';
+  const cycles = 10;
+  const z = vintage
+    ? composeVintage(r, { n, mirror, mode: 'mandala', accent, catalogue3: true, cycles })
+    : { ...composeZones(r, { n, mirror, mode: 'mandala', accent, cycles }), tail: [] as MandalaRound[] };
+  const base: Omit<MandalaSpec, 'rounds'> = {
+    symmetry: n, palette, colorPlan, seed, terms: c.terms ?? 'US', target: c.target ?? { shape: 'flat' },
+    style: { lacy: 0.15, heights: vintage ? ['sc', 'hdc', 'dc'] : ['sc', 'hdc', 'dc', 'tr'] }, mirror, engine: 7,
+  };
+  const { rounds: _r, ...es } = engineSpec({ ...base, rounds: [] });
+  const sized = cutToSize(es, z.blocks, [...z.tail, ...z.edge], (want * 10) / 2, params);
+  return { ...base, rounds: sized.rounds };
+}
+
 /** Version 4: the most draws one sample takes. */
 const V4_DRAWS = 10;
 /**

@@ -10,10 +10,11 @@
  * Deterministic: the same seed and constraints always give the same spec.
  */
 import { paramSetById, paramsFile, type ParamSet } from '../params';
-import { generateDoily, planDoily, plansMade } from './generate';
+import { generateDoily, planDoily, plansMade, realMissesOf } from './generate';
 import type { DoilySpec, Height, MotifId, RoundParams, RoundSpec, ShapeTarget } from './types';
 import { MOTIFS } from './motifs';
 import { composeVintage, composeZones, type Growth } from './mandala/grammar';
+import { cutToSize } from './size';
 
 /** mulberry32: small, fast, good enough for design sampling. */
 export function prng(seed: number): () => number {
@@ -50,7 +51,12 @@ export interface RandomConstraints {
    * 4: the zone grammar of round ornament (mandala/grammar.ts): hub, petal rings, open and solid
    * zones alternating and graded, one count change by ×2 or ×1.5, an edge. Versions 1–3 unchanged.
    */
-  version?: 1 | 2 | 3 | 4 | 5 | 6;
+  version?: 1 | 2 | 3 | 4 | 5 | 6 | 7;
+  /**
+   * Version 7: the finished diameter wanted, cm. The design is cut where its planned radius, with the
+   * tail and edge, lands closest to it (size.ts). Absent: the layer count decides, as before.
+   */
+  sizeCm?: number;
   /** Version 4: false = rotation only (leaning zones allowed); default drawn (mostly mirrored). */
   mirror?: boolean;
   /**
@@ -286,6 +292,7 @@ const DEFAULT_PARAMS = paramSetById(paramsFile.default_set) ?? paramsFile.sets[0
  * the first draw unfiltered (used by the tests to measure the solver on its own).
  */
 export function randomSpec(seed: number, constraints: RandomConstraints = {}, opts: { raw?: boolean } = {}): DoilySpec {
+  if (constraints.version === 7) return randomSpecV7(seed, constraints, opts);
   if (constraints.version === 6) return randomSpecV6(seed, constraints, opts);
   const rnd = prng(seed);
   const params = constraints.params ?? DEFAULT_PARAMS;
@@ -380,6 +387,124 @@ function randomSpecV6(seed: number, c: RandomConstraints, opts: { raw?: boolean 
 }
 /** Version 6: the most draws one sample takes. */
 const V6_DRAWS = 8;
+
+/**
+ * Version 7 (generators v7, docs/generators_v7_plan.md): the compositions of version 6 on engine 7.
+ *
+ * - The mirror is chosen once per seed (three in four ask for one), not per draw, so the share of
+ *   designs that are mirror-symmetric is what the seed asked for, as far as the stitches allow.
+ * - With a size asked, each draw is cut where its finished radius lands closest to it (size.ts).
+ * - Every draw is judged by the displayed flatness rule (v0.4.4) on its compiled pattern, then by
+ *   size (within 10 %), then by whether it kept the mirror it asked for, then by how close it lands.
+ *   A draw that keeps its mirror, lies flat and fits ends the search.
+ */
+function randomSpecV7(seed: number, c: RandomConstraints, opts: { raw?: boolean }): DoilySpec {
+  const rnd = prng((seed * 2654435761 + 71) >>> 0);
+  const params = c.params ?? DEFAULT_PARAMS;
+  const target = c.sizeCm && c.sizeCm > 0 ? c.sizeCm : undefined;
+  const mirror = c.mirror ?? rnd() < 0.75;
+  const start = plansMade();
+  const draw = (): DoilySpec => {
+    const spec = { ...sampleV7(rnd, { ...c, mirror }, params, target), engine: 7 as const };
+    spec.seed = seed;
+    return spec;
+  };
+  if (opts.raw) return draw();
+  return judgeDraws(draw, (spec) => {
+    const r = generateDoily(spec, params);
+    return { bad: badOf(r), cm: r.stats.diameterMm / 10, text: r.text, spec };
+  }, { target, mirror, start, symmetry: (s) => s.symmetry, quick: (s) => realMissesOf(s, params, planDoily(s, params, { backtrack: false })).length });
+}
+
+/** A judged draw (version 7 doily, version 5 mandala). */
+export interface Judged<S> { spec: S; bad: number; cm: number; text: string }
+/** Rounds off their aim (as the generator reports them), 10 for a pattern with diagnostics, 5 for a lower order than drawn. */
+export function badOf(r: { rounds: { class: string; aim: string }[]; diagnostics: unknown[] }): number {
+  return r.rounds.filter((x) => x.class !== (x.aim === 'cup' ? 'cup' : x.aim) && x.class !== 'n/a').length + (r.diagnostics.length ? 10 : 0);
+}
+
+/**
+ * The draw loop of the v7 samplers: draws in turn (a draw whose quick plan misses more than HOPELESS
+ * rounds as the real check reads it is set aside), each judged; the best by (unflat rounds, outside
+ * ±10 % of the size, lost its mirror, distance to the size) is kept. Stops at a draw that is flat, fits
+ * and keeps its mirror; at one that is flat and fits once the sample has cost SAMPLE_PLANS plans; or
+ * when RESCUE_PLANS are spent. When no judged draw is flat, the set-aside ones are judged too.
+ */
+export function judgeDraws<S>(draw: () => S, judge: (s: S) => Judged<S>, o: { target?: number; mirror: boolean; start: number; symmetry: (s: S) => number; quick?: (s: S) => number; draws?: number }): S {
+  const key = (j: Judged<S>) => {
+    const order = /^[CD](\d+)/.exec(j.text.match(/^symmetry: (.*)$/m)?.[1] ?? '')?.[1];
+    const lower = order !== undefined && Number(order) % o.symmetry(j.spec) !== 0 ? 5 : 0;
+    const lost = o.mirror && /^symmetry: C/m.test(j.text) ? 1 : 0;
+    const miss = o.target ? Math.abs(j.cm - o.target) / o.target : 0;
+    return [j.bad + lower, miss > 0.1 ? 1 : 0, lost, miss];
+  };
+  const less = (a: number[], b: number[]) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i]; return false; };
+  let best: { s: S; k: number[] } | null = null;
+  const take = (s: S) => { const k = key(judge(s)); if (!best || less(k, best.k)) best = { s, k }; };
+  const spent = () => plansMade() - o.start;
+  const later: { s: S; q: number }[] = [];
+  for (let attempt = 0; attempt < (o.draws ?? 8); attempt++) {
+    if (best) {
+      const b = best as { k: number[] };
+      // flat, fits and keeps its mirror: done; flat and fits: done once the sample has cost SAMPLE_PLANS
+      if (b.k[0] === 0 && b.k[1] === 0 && (b.k[2] === 0 || spent() >= SAMPLE_PLANS)) break;
+      if (spent() >= RESCUE_PLANS) break;
+    }
+    const s = draw();
+    // a draw whose quick plan misses more than HOPELESS rounds is set aside (the search mends one or two)
+    const q = o.quick ? o.quick(s) : 0;
+    if (q > HOPELESS) { later.push({ s, q }); continue; }
+    take(s);
+  }
+  if (!best || (best as { k: number[] }).k[0] > 0) {
+    for (const { s } of later.sort((a, b) => a.q - b.q)) {
+      if (best && spent() >= RESCUE_PLANS) break;
+      take(s);
+      if ((best as unknown as { k: number[] }).k[0] === 0) break;
+    }
+  }
+  return (best as unknown as { s: S }).s;
+}
+
+/**
+ * Version 7's draw: version 6's compositions (vintage growth about two times in three, else the zone
+ * grammar's doubling; the round-catalogue figures in the feature tier), cut to the size asked or, with
+ * none, at the layer count as before.
+ */
+function sampleV7(rnd: () => number, c: RandomConstraints, params: ParamSet, target?: number): DoilySpec {
+  const lacy = c.lacy ?? 0.6;
+  let n: number;
+  if (typeof c.symmetry === 'number') n = c.symmetry;
+  else {
+    const [lo, hi] = c.symmetry ?? [4, 16];
+    const common = V5_ORDERS.filter((x) => x >= lo && x <= hi);
+    n = common.length ? common[int(rnd, 0, common.length - 1)] : int(rnd, lo, hi);
+  }
+  const mirror = c.mirror ?? true;
+  const growth: Growth = c.growth ?? (rnd() < 0.65 ? 'vintage' : 'double');
+  const [rLo, rHi] = c.rounds ?? [6, 10];
+  const want = int(rnd, Math.max(4, rLo), Math.max(rLo, rHi)) + 2;
+  const vintage = growth === 'vintage';
+  const heightsAll = c.heights?.length ? c.heights : (['sc', 'hdc', 'dc', 'tr'] as Height[]);
+  const vh = heightsAll.filter((h) => h !== 'tr');
+  const heights = vintage ? (vh.length ? vh : (['sc', 'dc'] as Height[])) : heightsAll;
+  const cycles = target ? 10 : 6;
+  const z = vintage
+    ? composeVintage(rnd, { n, mirror, mode: 'doily', accent: false, catalogue3: true, cycles })
+    : { ...composeZones(rnd, { n, mirror, mode: 'doily', accent: false, cycles }), tail: [] as RoundSpec[] };
+  const base: Omit<DoilySpec, 'rounds'> = {
+    symmetry: n, seed: undefined, terms: c.terms ?? 'US', target: c.target ?? { shape: 'flat' },
+    style: { lacy, heights }, mirror, engine: 7,
+  };
+  if (target) {
+    const sized = cutToSize(base, z.blocks, [...z.tail, ...z.edge], (target * 10) / 2, params);
+    return { ...base, rounds: sized.rounds };
+  }
+  const rounds: RoundSpec[] = [];
+  for (const b of z.blocks) { if (rounds.length + z.tail.length + z.edge.length >= want) break; rounds.push(...b); }
+  rounds.push(...z.tail, ...z.edge);
+  return { ...base, rounds };
+}
 
 /** Version 5 (and mandala version 3): misses in a draw's first plan beyond which it is not searched. */
 export const HOPELESS = 2;

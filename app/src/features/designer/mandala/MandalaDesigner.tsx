@@ -431,7 +431,7 @@ export default function MandalaDesigner({ state, setState, kindSwitch }: { state
         tools={<>
           <QuickButton icon="grid" pressed={state.mode === 'presets'} onClick={() => { patch({ mode: state.mode === 'presets' ? 'guided' : 'presets' }); setPane('design'); }}>Presets</QuickButton>
           <QuickButton icon="sparkle" pressed={state.mode === 'random'} title="A new mandala from a random seed"
-            onClick={() => { patch({ mode: 'random', seed: Math.floor(Math.random() * 1_000_000), surprise: 4 }); setPane('design'); }}>Surprise me</QuickButton>
+            onClick={() => { patch({ mode: 'random', seed: Math.floor(Math.random() * 1_000_000), surprise: 5 }); setPane('design'); }}>Surprise me</QuickButton>
         </>}
         how={<>
           <p>{MANDALA_INTRO}</p>
@@ -461,7 +461,7 @@ function SurpriseCard({ state, patch, result, params, toGuided }: {
   const seeds = variationSeeds(variationHolds(base, state.seed) ? base : state.seed);
   const v2 = (state.surprise ?? 1) >= 2;
   const v3 = (state.surprise ?? 1) >= 3;
-  const v4 = state.surprise === 4;
+  const v4 = (state.surprise ?? 1) >= 4;
   const key = JSON.stringify([seeds, state.anySymmetry ? 0 : state.symmetry, state.targetCm, state.paramsId, state.palette, state.colorPlan, state.surprise, v2 ? state.mirror : 0, v3 ? state.growth ?? '' : '']);
   const thumbs = useRingThumbs(key, () => seeds.map((seed) => {
     const spec = randomMandala(seed, { ...surpriseConstraints(state), sizeCm: state.targetCm || 30, params, colorPlan: state.colorPlan }, { raw: true });
@@ -472,10 +472,10 @@ function SurpriseCard({ state, patch, result, params, toGuided }: {
       <div className="dz-seed">
         <label className="dz-label" htmlFor="mz-seed">Variation</label>
         <Input id="mz-seed" inputMode="numeric" value={String(state.seed)} onChange={(e) => { const v = parseInt(e.target.value.replace(/\D/g, ''), 10); patch({ seed: Number.isFinite(v) ? v : 0 }); }} />
-        <Button variant="primary" icon="sparkle" onClick={() => patch({ seed: Math.floor(Math.random() * 1_000_000), surprise: 4 })}>Another one</Button>
+        <Button variant="primary" icon="sparkle" onClick={() => patch({ seed: Math.floor(Math.random() * 1_000_000), surprise: 5 })}>Another one</Button>
       </div>
       <SeedNote seed={state.seed} />
-      <SegmentedControl<'4' | '3' | '2' | '1'> label="Surprise style" value={v4 ? '4' : v3 ? '3' : v2 ? '2' : '1'} onChange={(g) => patch({ surprise: g === '4' ? 4 : g === '3' ? 3 : g === '2' ? 2 : 1 })}
+      <SegmentedControl<'4' | '3' | '2' | '1'> label="Surprise style" value={v4 ? '4' : v3 ? '3' : v2 ? '2' : '1'} onChange={(g) => patch({ surprise: g === '4' ? 5 : g === '3' ? 3 : g === '2' ? 2 : 1 })}
         options={[{ value: '4', label: 'Zones' }, { value: '3', label: 'Zones II' }, { value: '2', label: 'Zones I' }, { value: '1', label: 'Bands' }]} />
       <p className="small muted mz-p">Earlier styles are still offered in this version of the app. A variation is the same only in this version: save the pattern to keep it.</p>
       {v3 && <GrowthPicker value={state.growth} onChange={(growth) => patch({ growth })} />}

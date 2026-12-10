@@ -35,7 +35,7 @@ export interface RandomSettings {
    * (new pages start on it; "Surprise me" moves a page to it). Version 6 (designers round 3): the
    * version 5 draws judged by the real flatness check and declaring the symmetry the stitches have.
    */
-  version?: 1 | 2 | 3 | 4 | 5 | 6;
+  version?: 1 | 2 | 3 | 4 | 5 | 6 | 7;
   /**
    * Versions 5 and 6: the growth style ('vintage': the count held, one late ×3 – ×6 re-cut; 'double': one
    * ×2 or ×1.5 step). Absent: the seed chooses (vintage growth about two times in three).
@@ -104,7 +104,7 @@ export const initialState: DesignerState = {
   terms: 'US',
   paramsId: 'thread-10_1.5mm',
   title: '',
-  random: { seed: 2026, roundsMin: 7, roundsMax: 10, maxCm: 0, anySymmetry: false, version: 6 },
+  random: { seed: 2026, roundsMin: 7, roundsMax: 10, maxCm: 0, anySymmetry: false, version: 7 },
   presetId: classic.id,
   targetCm: 0,
 };
@@ -140,7 +140,7 @@ export function migrateState(saved: unknown): DesignerState {
     // v1 had only "largest diameter" in the random settings: carry it over as the size target
     targetCm: s.v === 2 ? num(s.targetCm, 0) : num(random.maxCm, 0),
     ...(typeof s.mirror === 'boolean' ? { mirror: s.mirror } : {}),
-    ...(s.engine === 2 || s.engine === 3 || s.engine === 4 || s.engine === 5 || s.engine === 6 ? { engine: s.engine } : {}),
+    ...(s.engine === 2 || s.engine === 3 || s.engine === 4 || s.engine === 5 || s.engine === 6 || s.engine === 7 ? { engine: s.engine } : {}),
     ...(okOval(s.oval) ? { oval: s.oval } : {}),
   };
   return out;
@@ -182,17 +182,18 @@ export function specOf(state: DesignerState, cat?: Catalogue | null): DoilySpec 
     }
     const maxCm = state.targetCm || r.maxCm;
     const spec = randomSpec(r.seed, {
-      symmetry: r.anySymmetry ? (r.version === 4 || r.version === 5 || r.version === 6 ? [4, 16] : [5, 16]) : clampSym(state.symmetry),
+      symmetry: r.anySymmetry ? ((r.version ?? 1) >= 4 ? [4, 16] : [5, 16]) : clampSym(state.symmetry),
       rounds: [lo, hi],
-      diameterCm: maxCm > 0 ? [maxCm * 0.8, maxCm * 1.05] : undefined,
+      // version 7 cuts to the size itself (size.ts); earlier versions draw again until one fits a range
+      ...(r.version === 7 ? (maxCm > 0 ? { sizeCm: maxCm } : {}) : { diameterCm: maxCm > 0 ? [maxCm * 0.8, maxCm * 1.05] as [number, number] : undefined }),
       lacy: state.lacy,
       heights: state.heights,
       target: state.target,
       terms: state.terms,
       params: paramsOf(state),
-      version: r.version === 6 ? 6 : r.version === 5 ? 5 : r.version === 4 ? 4 : r.version === 3 ? 3 : r.version === 2 ? 2 : 1,
-      ...((r.version === 4 || r.version === 5 || r.version === 6) && state.mirror !== undefined ? { mirror: state.mirror } : {}),
-      ...((r.version === 5 || r.version === 6) && r.growth ? { growth: r.growth } : {}),
+      version: r.version === 7 ? 7 : r.version === 6 ? 6 : r.version === 5 ? 5 : r.version === 4 ? 4 : r.version === 3 ? 3 : r.version === 2 ? 2 : 1,
+      ...((r.version ?? 1) >= 4 && state.mirror !== undefined ? { mirror: state.mirror } : {}),
+      ...((r.version ?? 1) >= 5 && r.growth ? { growth: r.growth } : {}),
     });
     return { ...spec, title: state.title || undefined };
   }
@@ -269,7 +270,7 @@ export const AFTER_PREFIX = 'after:';
 export function shareCode(state: DesignerState, spec: DoilySpec): string {
   const r = state.random;
   return [
-    `seed ${r.seed}${r.version === 6 ? ' (v6)' : r.version === 5 ? ' (v5)' : r.version === 4 ? ' (v4)' : r.version === 3 ? ' (v3)' : r.version === 2 ? ' (v2)' : ''}`, `${spec.symmetry}-fold`, `${spec.rounds.length} rnds`,
+    `seed ${r.seed}${r.version === 7 ? ' (v7)' : r.version === 6 ? ' (v6)' : r.version === 5 ? ' (v5)' : r.version === 4 ? ' (v4)' : r.version === 3 ? ' (v3)' : r.version === 2 ? ' (v2)' : ''}`, `${spec.symmetry}-fold`, `${spec.rounds.length} rnds`,
     `lacy ${Math.round(state.lacy * 100)}%`, state.heights.join('/'),
     state.target.shape !== 'flat' ? state.target.shape : '',
   ].filter(Boolean).join(' · ');

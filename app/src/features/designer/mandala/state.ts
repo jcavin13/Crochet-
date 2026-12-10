@@ -47,7 +47,7 @@ export interface MandalaState {
    * Version 4 (designers round 3): the version 3 draws judged by the real flatness check and declaring
    * the symmetry the stitches have; new pages and "Surprise me" start on it.
    */
-  surprise?: 1 | 2 | 3 | 4;
+  surprise?: 1 | 2 | 3 | 4 | 5;
   /**
    * Surprise version 3: the growth style ('vintage': the count held, one late ×3 – ×6 re-cut;
    * 'double': one ×2 or ×1.5 step). Absent: the seed chooses.
@@ -73,7 +73,7 @@ export const initialMandala: MandalaState = {
   seed: 7,
   anySymmetry: false,
   presetId: first.id,
-  surprise: 4,
+  surprise: 5,
 };
 
 /** Orders "let the seed choose" draws from: version 1 (kept for its saved seeds), version 2. */
@@ -112,9 +112,9 @@ export function migrateMandala(saved: unknown): MandalaState {
     anySymmetry: s.anySymmetry === true,
     presetId: typeof s.presetId === 'string' ? s.presetId : undefined,
     ...(typeof s.mirror === 'boolean' ? { mirror: s.mirror } : {}),
-    ...(s.engine === 2 || s.engine === 3 || s.engine === 4 || s.engine === 5 || s.engine === 6 ? { engine: s.engine } : {}),
+    ...(s.engine === 2 || s.engine === 3 || s.engine === 4 || s.engine === 5 || s.engine === 6 || s.engine === 7 ? { engine: s.engine } : {}),
     // a save from before the zone grammar drew its seed with version 1: keep it there
-    surprise: s.surprise === 4 ? 4 : s.surprise === 3 ? 3 : s.surprise === 2 ? 2 : 1,
+    surprise: s.surprise === 5 ? 5 : s.surprise === 4 ? 4 : s.surprise === 3 ? 3 : s.surprise === 2 ? 2 : 1,
     ...(s.growth === 'double' || s.growth === 'vintage' ? { growth: s.growth } : {}),
   };
 }
@@ -141,7 +141,7 @@ export function surpriseConstraints(state: Pick<MandalaState, 'surprise' | 'anyS
   const orders = v >= 3 ? V3_ZONE_ORDERS : v === 2 ? ZONE_ORDERS : MANDALA_ORDERS;
   return {
     symmetry: state.anySymmetry ? orders : state.symmetry,
-    ...(v >= 2 ? { version: v as 2 | 3 | 4, ...(state.mirror !== undefined ? { mirror: state.mirror } : {}) } : {}),
+    ...(v >= 2 ? { version: v as 2 | 3 | 4 | 5, ...(state.mirror !== undefined ? { mirror: state.mirror } : {}) } : {}),
     ...(v >= 3 && state.growth ? { growth: state.growth } : {}),
   };
 }
