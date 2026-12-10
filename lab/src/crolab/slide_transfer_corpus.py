@@ -13,6 +13,7 @@ longer than --big seconds get no "both" variant, no sensitivity runs and no tier
 after --deadline minutes; the ones left are written as {"skipped": "deadline"}.
 
   uv run python -m crolab.slide_transfer_corpus --cache DIR [--procs 4] [--deadline 170] [--noise 0.05]
+      [--stage focus|focusB|rest|sens]   (one stage at a time; the write-up's run used these in this order)
 """
 from __future__ import annotations
 
@@ -116,6 +117,8 @@ def main(argv=None) -> None:
     ap.add_argument("--noise", type=float, default=0.05)
     ap.add_argument("--only", default="")
     ap.add_argument("--variants", default="")
+    ap.add_argument("--stage", default="", choices=("", "focus", "focusB", "rest", "sens"),
+                    help="run one stage only (default: every stage in the order above)")
     ap.add_argument("--level0", type=Path, default=None,
                     help="an earlier run's jsonl (e.g. insideout.jsonl) for Level 0 times, to order and size tasks")
     a = ap.parse_args(argv)
@@ -145,9 +148,23 @@ def main(argv=None) -> None:
             for sd in seeds:
                 if (name, v, noise, sd) not in done:
                     tasks.append((name, str(path), v, noise, sd, deadline))
+    tier_a = lambda name: [v for v in TIER_A if not (v.startswith("both") and cost[name] > a.big)]  # noqa: E731
     if a.variants:
         for name, path in first + rest:
             add(name, path, [v for v in a.variants.split(",") if v])
+    elif a.stage == "focus":        # fixtures and focus pieces, tier A, whatever their size
+        for name, path in first:
+            add(name, path, tier_a(name))
+    elif a.stage == "focusB":       # fixtures and focus pieces, tier B ("both" only up to --big)
+        for name, path in first:
+            add(name, path, [v for v in TIER_B if not (v.startswith("both") and cost[name] > a.big)])
+    elif a.stage == "rest":         # the rest of the corpus, tier A, smallest first
+        for name, path in rest:
+            add(name, path, tier_a(name))
+    elif a.stage == "sens":         # perturbed cold starts, fixtures and focus pieces up to --big
+        for name, path in first:
+            if cost[name] <= a.big:
+                add(name, path, SENS, a.noise, (1, 2, 3))
     else:
         # 1. fixtures and focus pieces, tier A (the costliest variant left out on pieces above --big)
         for name, path in first:

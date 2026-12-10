@@ -55,6 +55,16 @@ def pct(x, d=0):
     return "–" if x is None else f"{100 * x:.{d}f}"
 
 
+def geom_reading(g: dict) -> str:
+    """The Level 0 thresholds applied to the shown state read against the original yarn (no s search)."""
+    if not g:
+        return "–"
+    if (g.get("compression") or 0) > 0.10:
+        return "will not (compressed)"
+    s = g.get("stretch") or 0
+    return "flat" if s <= 0.10 else "firm" if s <= 0.20 else "will not (stretched)"
+
+
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--cache", required=True, type=Path)
@@ -68,10 +78,9 @@ def main(argv=None) -> None:
                                  "vintage-riego-vine-leaf-3", "hyperbolic_plane"})
 
     def count(n):
-        if n in idx:
-            return idx[n].get("analytic", "n/a")
         b = plain.get((n, "base"))
-        return (b or {}).get("count_rule", {}).get("final", "n/a")
+        cr = (b or {}).get("count_rule", {}).get("final")
+        return cr if cr else (idx[n].get("analytic", "n/a") if n in idx else "n/a")
 
     # ---- convergence ----------------------------------------------------------------------
     print("## Convergence by variant\n")
@@ -229,6 +238,28 @@ def main(argv=None) -> None:
             rows.append(f"{n} ({v(c)} → {v(r)}: {', '.join(flags) if flags else 'no flag'})")
         if rows:
             print(f"* {var}: " + "; ".join(rows))
+    print("\n## Every verdict change, read against the original yarn\n")
+    print("The shown state of the variant, its strains read against the *original* rest lengths (no yarn moved). "
+          "'Reading' applies the thresholds to that state only (compression > tol 0.10 → will not; else the "
+          "largest course stretch against t1 / t2); it is not a new s search.\n")
+    print("| piece | variant | cold | variant verdict | course stretch / compression vs moved yarn % | "
+          "vs original yarn % | wale stretch vs original % | reading vs original yarn |")
+    print("|---|---|---|---|---|---|---|---|")
+    for var in ALLV:
+        for n in changes.get(var, []):
+            c, r = plain[(n, "cold")], plain[(n, var)]
+            g = r.get("geom") or {}
+            print(f"| {n} | {var} | {v(c)} | {v(r)} | {pct(r['stretch'], 1)} / {pct(r['compression'], 1)} | "
+                  f"{pct(g.get('stretch'), 1)} / {pct(g.get('compression'), 1)} | {pct(g.get('wale_stretch'), 1)} | "
+                  f"{geom_reading(g) if g else 'same yarn'} |")
+    print("\nHyperbolic plane under every variant that moves yarn through all stitches:\n")
+    for var in ("xb05a", "xb10a", "xb20a", "xq1a", "xq01a", "both10a"):
+        r = plain.get(("hyperbolic_plane", var))
+        if r and "error" not in r:
+            g = r.get("geom") or {}
+            print(f"* {var}: {v(r)} (reason {r['reason'] or '-'}, converged {r.get('all_converged')}); against the original yarn "
+                  f"stretch {pct(g.get('stretch'), 1)} %, compression {pct(g.get('compression'), 1)} %, wale {pct(g.get('wale_stretch'), 1)} % "
+                  f"→ {geom_reading(g)}; yarn max {pct(r.get('yarn_max_frac'), 1)} % of a node, moved {r.get('yarn_moved_mm', 0):.0f} mm")
     wl = Counter()
     for (n, vv), r in plain.items():
         if ok(r) and r["verdict"] in ("blocks flat", "firm pinning") and r["wale_stretch"] > 0.2:
