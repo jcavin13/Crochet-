@@ -200,7 +200,7 @@ def main(argv=None) -> None:
 
     # ---- how far things move, corpus-wide -------------------------------------------------------
     print("\n## How far feet slide and yarn moves (converged runs)\n")
-    print("| variant | runs | median / max slide mm | median / max slide fraction | median / max yarn % of a node | median moved mm | median moved % of the piece's yarn | max flux mm |")
+    print("| variant | runs | median / max slide mm | median / max slide fraction | median / max yarn % of a node | median moved mm | median moved % of the yarn free to move | max flux mm |")
     print("|---|---:|---|---|---|---:|---:|---:|")
     for var in ALLV:
         rs = [r for (n, vv), r in plain.items() if vv == var and ok(r)]
@@ -304,7 +304,7 @@ def main(argv=None) -> None:
         print(f"* {var}: " + "; ".join(xs))
 
     # ---- cost ------------------------------------------------------------------------------------
-    print("\n## Cost against Level 0 (seconds of one block_flat call, same machine, 4 processes)\n")
+    print("\n## Cost against Level 0 (seconds of one block_flat call, same machine, 4 and later 2 processes)\n")
     print("| variant | pieces | total s | median ratio to Level 0 | max ratio |")
     print("|---|---:|---:|---:|---:|")
     for var in ("base", "cold") + ALLV:
@@ -333,6 +333,32 @@ def main(argv=None) -> None:
     for n in names:
         b = plain.get((n, "base"))
         print(f"| {n} | {(b or {}).get('nodes', '')} | {count(n)} | " + " | ".join(v(plain.get((n, c))) for c in cols) + " |")
+
+    print("\n## Every piece run: what moved\n")
+    print("Worst (needed) round of the cold control; slide: furthest foot mm (fraction of its space); "
+          "xb10a / xb10c: yarn moved mm (% of the yarn free to move: the nodes of its transfer groups); worst wale stretch % cold / slide / xb10a "
+          "(each against its own rest lengths) and xb10a against the original yarn. – = not run or no feet / "
+          "no transfer group; * = that run did not converge.\n")
+    print("| piece | needed round | slide mm (frac) | xb10a moved mm (%) | xb10c moved mm (%) | wale % cold / slide / xb10a / xb10a orig |")
+    print("|---|---:|---|---|---|---|")
+
+    def mv(r):
+        if not r or "error" in r or r.get("yarn_moved_mm") is None:
+            return "–"
+        s = f"{r['yarn_moved_mm']:.0f} ({100 * r['yarn_moved_mm'] / max(r['yarn_total_mm'], 1e-9):.1f})"
+        return s + ("" if r.get("all_converged") else "*")
+
+    def wl(r, geom=False):
+        if not r or "error" in r:
+            return "–"
+        x = (r.get("geom") or {}).get("wale_stretch") if geom else r.get("wale_stretch")
+        return "–" if x is None else f"{100 * x:.0f}" + ("" if r.get("all_converged") else "*")
+    for n in names:
+        c, s_, xa, xc = (plain.get((n, k)) for k in ("cold", "slide", "xb10a", "xb10c"))
+        sl = (f"{s_['slide_max_mm']:.1f} ({s_['slide_max_frac']:.2f})" + ("" if s_.get("all_converged") else "*")
+              if s_ and s_.get("slide_max_mm") is not None else "–")
+        print(f"| {n} | {(c or {}).get('needed_round', '–')} | {sl} | {mv(xa)} | {mv(xc)} | "
+              f"{wl(c)} / {wl(s_)} / {wl(xa)} / {wl(xa, True)} |")
 
     if a.fig_dir:
         figures(plain, names, a.fig_dir)
@@ -378,13 +404,15 @@ def figures(plain, names, out: Path) -> None:
 
     # 2. the transfer sweep: verdict changes against the bound, all vs chains; and yarn moved
     fig, axs = plt.subplots(1, 2, figsize=(10, 3.6))
+    sweep = ("cold",) + tuple(f"xb{b_}{m_}" for b_ in ("05", "10", "20") for m_ in "ac")
+    common = [n for n in names if all(ok(plain.get((n, k))) for k in sweep)]
     for mode, col, lab in (("a", orange, "through every stitch"), ("c", aqua, "through chains only")):
         xs, fl, lf = [], [], []
         for beta in ("05", "10", "20"):
             var = f"xb{beta}{mode}"
             f_ = l_ = 0
             n_ = 0
-            for n in names:
+            for n in common:
                 c, r = plain.get((n, "cold")), plain.get((n, var))
                 if ok(c) and ok(r):
                     n_ += 1
@@ -400,8 +428,8 @@ def figures(plain, names, out: Path) -> None:
         axs[0].plot(xs, lf, "--s", color=col, lw=2, ms=6, label=f"less flat, {lab}")
         ys = []
         for beta in ("05", "10", "20"):
-            vals = [100 * r["yarn_moved_mm"] / r["yarn_total_mm"] for (n, vv), r in plain.items()
-                    if vv == f"xb{beta}{mode}" and ok(r) and r.get("yarn_total_mm")]
+            vals = [100 * r["yarn_moved_mm"] / r["yarn_total_mm"] for n in common
+                    for r in [plain[(n, f"xb{beta}{mode}")]] if r.get("yarn_total_mm")]
             ys.append(S.median(vals) if vals else math.nan)
         axs[1].plot([5, 10, 20], ys, "-o", color=col, lw=2, ms=6, label=lab)
     axs[0].set_xlabel("bound on each stitch's yarn change (± %)")
@@ -410,10 +438,12 @@ def figures(plain, names, out: Path) -> None:
     axs[0].legend(frameon=False, fontsize=7.5)
     axs[0].set_title("Verdict changes against the cold control", fontsize=9, color=ink)
     axs[1].set_xlabel("bound on each stitch's yarn change (± %)")
-    axs[1].set_ylabel("yarn moved, median (% of the piece)")
+    axs[1].set_ylabel("yarn moved, median (% of the yarn free to move)")
     axs[1].set_xticks([5, 10, 20])
     axs[1].legend(frameon=False, fontsize=8)
     axs[1].set_title("How much yarn the solve moves", fontsize=9, color=ink)
+    fig.suptitle(f"Bounded yarn transfer, the same {len(common)} pieces at every bound (all runs converged)",
+                 fontsize=10, color=ink)
     fig.tight_layout()
     fig.savefig(out / "2026-12-09-sliding-transfer-sweep.jpg", dpi=150)
     plt.close(fig)
