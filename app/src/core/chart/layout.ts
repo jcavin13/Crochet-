@@ -98,6 +98,13 @@ export const DIM = {
   hubR: 0.3,
 } as const;
 
+/**
+ * How far beyond its natural height a round may be pushed out to give its symbols room, in its
+ * stitches' mean height (issue C-push-out, 2026-12-10). Past that the round's symbols are crowded
+ * closer along the course instead.
+ */
+export const ROOM_PUSH = 1;
+
 type ItemKind = 'st' | 'tch' | 'tchLoose' | 'ch' | 'join' | 'picot' | 'arm' | 'leaf' | 'pod';
 interface Item { ids: number[]; rep: number; kind: ItemKind; half: number; w: number; t: number }
 
@@ -339,8 +346,16 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       // (a round covering the loops below, each of 5 chains or more: seated along the loop — but only
       // a run of one stitch type, "9 dc"; a graduated petal, "(sc, hdc, 3 dc, hdc, sc)", stays a fan:
       // owner decision (b), chart review 2026-12-08)
-      if (radial && nCh >= 5 && coversLoops(graph.nodes[cluster[0]].round)
-        && cluster.every((id) => graph.nodes[id].type === graph.nodes[cluster[0]].type)) { cluster = []; return; }
+      // (and, in any round, a run of one stitch type too wide to open as a fan over its own height —
+      // "20 dc in next ch-17 sp" (UK dc): side by side its stitches need more room than a half disc of
+      // their height gives, m × width > π × height, so a fan from one point stood them on legs many
+      // times their height; a graduated petal stays a fan, decision (b) above)
+      // (a turning chain that counts as a stitch, "ch 3 (counts as dc)", is of that stitch's type)
+      const kind = (id: number) => { const n = graph.nodes[id]; return n.type === 'ch' && n.countsAs ? n.countsAs : n.type; };
+      if (radial && nCh >= 5 && cluster.every((id) => kind(id) === kind(cluster[0]))) {
+        const n0 = graph.nodes[cluster.find((id) => graph.nodes[id].type !== 'ch') ?? cluster[0]];
+        if (coversLoops(n0.round) || cluster.length * 2 * DIM.stHalf * Math.max(1, wRel(n0)) > Math.PI * hOf(n0)) { cluster = []; return; }
+      }
       const mj = cluster.reduce((a, id) => a + (posInSpace[sid].get(id) ?? 1), 0) / cluster.length;
       for (const id of cluster) fanJ.set(id * 0x10000 + sid, mj);
       cluster = [];
@@ -1172,34 +1187,47 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     const meanNat = stItems.length ? natSum / stItems.length : prevTop + 0.5;
     /** a layer behind: the mean height of what it is worked into */
     const anchorTop = stItems.length ? anchorSum / stItems.length : prevTop;
-    let rho: number;
+    // The round's radius: at least its stitches' natural height (`base`: standing on what they are
+    // worked into, a gap above the round before, the flatness radius) and at least the radius whose
+    // course gives every item its room (`room`).
+    let base: number, room = 0;
     if (isPoly) {
       // a polygon of inradius h has a course κ·2πh long
       const n = poly!.n;
       const kap = (2 * n * (1 - rcK) * Math.tan(Math.PI / n)) / TAU + rcK;
+      room = totalLin / (TAU * fill * kap);
       if (squaring) {
         // the squaring round: its shortest stitches (mid-side) stand their own height above the
         // circle, the taller ones reach out to the corners
         let minH = Infinity;
         for (const it of stItems) minH = Math.min(minH, hOf(graph.nodes[it.rep]));
-        rho = Math.max(prevTop + Math.max(minGap, Number.isFinite(minH) ? minH : 0), totalLin / (TAU * fill * kap));
-      } else rho = Math.max(meanNat, prevTop + minGap, totalLin / (TAU * fill * kap), arms.length ? 0 : flatTarget(k) / unit / kap);
+        base = prevTop + Math.max(minGap, Number.isFinite(minH) ? minH : 0);
+      } else base = Math.max(meanNat, prevTop + minGap, arms.length ? 0 : flatTarget(k) / unit / kap);
     } else if (isRect) {
       // course at height h round the rectangle: 2 × the chain + 8(1 − rc)h + 2π·rc·h
       const c = rect!.core, len = Math.abs(c[1].x - c[0].x);
-      rho = Math.max(meanNat, prevTop + minGap, (totalLin / fill - 2 * len) / (8 * (1 - rcK) + TAU * rcK));
+      base = Math.max(meanNat, prevTop + minGap);
+      room = (totalLin / fill - 2 * len) / (8 * (1 - rcK) + TAU * rcK);
     } else if (OF) {
       // round a rectangle / a chain: the core's perimeter plus the corner arcs
-      rho = Math.max(meanNat, prevTop + minGap, (totalLin / fill - OF.circ(0)) / TAU);
+      base = Math.max(meanNat, prevTop + minGap);
+      room = (totalLin / fill - OF.circ(0)) / TAU;
     } else if (radial) {
       // a pointed round's arms stand off the circle: its flatness radius (which counts every chain of
       // the arms as circumference) does not apply
-      rho = behind
-        ? Math.max(meanNat, totalLin / (TAU * fill))
-        : Math.max(meanNat, prevTop + minGap, totalLin / (TAU * fill), arms.length || afterPointed || podItems.length ? 0 : flatTarget(k) / unit);
+      base = behind ? meanNat : Math.max(meanNat, prevTop + minGap, arms.length || afterPointed || podItems.length ? 0 : flatTarget(k) / unit);
+      room = totalLin / (TAU * fill);
     } else {
-      rho = Math.max(meanNat, prevTop + minGap);
+      base = Math.max(meanNat, prevTop + minGap);
     }
+    const hMean = stItems.length ? stItems.reduce((a, it) => a + hOf(graph.nodes[it.rep]), 0) / stItems.length : 1;
+    // (an over-full round — more stitches than its course has room for side by side, "(2 sc, picot,
+    // 2 sc) in each ch-3 sp", "(hdc, 3 dc, hdc) in next ch-1 sp" all round — is drawn at its own
+    // height, its symbols crowded closer along the course, as a crocheter draws a ruffled edge: pushed
+    // out until its tops had room, it floated many times its stitches' height off the round it is
+    // worked into, on long thin stems. It may stand off by at most one stitch height for room.)
+    // (rings made on the course are not symbols to crowd: each is a loop of its own size, side by side)
+    const rho = Math.max(base, podItems.length ? room : Math.min(room, base + ROOM_PUSH * Math.max(0.3, hMean)));
     // the round's final frame: corner arcs measured at its top
     if (isPoly) {
       const a0 = rho * (1 - rcK);
@@ -1214,7 +1242,6 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     }
     // Push-out beyond the natural radius, shared in proportion to stitch height (a sc in a valley
     // stays short while the tall stitches of the round reach the round's radius).
-    const hMean = stItems.length ? stItems.reduce((a, it) => a + hOf(graph.nodes[it.rep]), 0) / stItems.length : 1;
     const kappa = 1 + Math.max(0, rho - meanNat) / Math.max(0.3, hMean);
     // A solid round (a stitch in each stitch, no chains, no fans) over an uneven top — the scallops
     // of a round of shells — evens it out by half: the stitches over the shells' tall middles are
