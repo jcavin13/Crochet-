@@ -299,10 +299,10 @@ function ChartScreen({ id, pattern, title, fixedParams }: {
                 options={[{ value: 'x', label: 'sc ×', title: 'sc as ×' }, { value: 'plus', label: 'sc +', title: 'sc as +' }]}
               />
               <SegmentedControl
-                label="Terminology"
+                label="Stitch names"
                 value={terms}
                 onChange={(v) => setSettings({ terms: v })}
-                options={[{ value: 'US', label: 'US', title: 'US names (sc, dc…)' }, { value: 'UK', label: 'UK', title: 'UK names (dc, tr…)' }]}
+                options={[{ value: 'US', label: 'US terms', title: 'US names (sc, dc…) — the setting used across the app' }, { value: 'UK', label: 'UK terms', title: 'UK names (dc, tr…) — the setting used across the app' }]}
               />
             </div>
           </Card>
@@ -352,6 +352,9 @@ function ChartScreen({ id, pattern, title, fixedParams }: {
           </Card>
           <Card>
             <h2>Legend</h2>
+            <p className="muted small" style={{ margin: '0 0 var(--s-2)' }} data-terms-note>
+              Stitch names in {terms} terms{(pattern.meta.terms === 'UK' ? 'UK' : 'US') !== terms ? ` · the pattern is written in ${pattern.meta.terms === 'UK' ? 'UK' : 'US'} terms` : ''}
+            </p>
             <ChartLegend layout={layout} terms={terms} symbolSet={prefs.set} scGlyph={prefs.sc} upto={upto} showFlatness={showFlat} yarn={yarn} />
           </Card>
           <Card>

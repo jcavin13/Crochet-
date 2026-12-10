@@ -1,5 +1,5 @@
 export { useLibrary, sortedRecords, newId } from './library';
-export { useSettings, defaultSettings } from './settings';
+export { useSettings, defaultSettings, useCopy } from './settings';
 export type { Settings, ThemePref, Terms } from './settings';
 export { usePersistentState, getPersistent, setPersistent, deletePersistent, loadPersistent } from './persistentState';
 export { parseImport, exportCro, exportGraphJson, downloadFile, pickFiles, slugify } from './io';

@@ -5,6 +5,7 @@ import { coneAngleBand, type AmiGauge, type AmiStitch, type RevolveResult } from
 import { paramSetById } from '@/core/params';
 import { Num } from './fields';
 import { typeGaugeField, type GaugeField, type GaugeInputs, type GaugeMode, type GaugeStatus } from './shapeState';
+import { useCopy } from '@/store';
 
 export type { GaugeInputs, GaugeMode } from './shapeState';
 
@@ -49,6 +50,7 @@ export function CalibrationCard({ inputs, onChange, gauge, nominal, stitch, resu
   /** Whether the numbers shown are a measurement for this stitch and yarn (shapeState `gaugeSpecFor`). */
   status: GaugeStatus;
 }) {
+  const copy = useCopy();
   const setMode = (mode: GaugeMode) => {
     // prefill from the nominal values the first time (clearly not a measurement, and recorded as such)
     const pre: Partial<GaugeInputs> = {};
@@ -76,7 +78,7 @@ export function CalibrationCard({ inputs, onChange, gauge, nominal, stitch, resu
 
       {inputs.mode === 'nominal' && (
         <p className="small muted">
-          The yarn preset's {stitch}, not measured. It assumes the textbook flat circle (+6 sc a round) lies flat.
+          {copy(`The yarn preset's ${stitch}, not measured. It assumes the textbook flat circle (+6 sc a round) lies flat.`)}
           Amigurumi is worked tighter, in a spiral, and stuffed, so your stitches may be shorter or longer
           relative to their width — by how much is unknown until you measure. The shape depends on that ratio
           (height ÷ width of a stitch); the size depends on the width.
@@ -120,7 +122,7 @@ export function CalibrationCard({ inputs, onChange, gauge, nominal, stitch, resu
       {inputs.mode !== 'nominal' && <StatusNote status={status} stitch={stitch} gauge={gauge} />}
 
       <dl className="ami-results">
-        <div><dt>One {stitch}</dt><dd>{f1(gauge.w)} × {f1(gauge.h)} mm</dd></div>
+        <div><dt>One {copy(stitch)}</dt><dd>{f1(gauge.w)} × {f1(gauge.h)} mm</dd></div>
         <div><dt>Height ÷ width</dt><dd>{f2(gauge.ratio)}{gauge.measured ? <span className="muted"> (nominal {f2(nominal.ratio)})</span> : null}</dd></div>
         <div><dt>Flat circle adds</dt><dd>{f1(gauge.flatRate)} a round</dd></div>
       </dl>

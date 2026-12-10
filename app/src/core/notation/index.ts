@@ -23,6 +23,7 @@ export { print } from './printer';
 export type { PrintOptions } from './printer';
 export { tokenize } from './lexer';
 export type { Token } from './lexer';
+export { copyIn, termsLabel } from './copyTerms';
 export { baseFromWord, nameOf, suggestions, tchHeight, typeCounts, unknownStitchHint } from './vocab';
 
 export interface CompilePatternResult {

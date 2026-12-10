@@ -2,7 +2,7 @@
 import { useId, useMemo, type ReactNode } from 'react';
 import { Badge, Button, Card, SegmentedControl, Toggle } from '@/ui';
 import { useStitchParams } from '@/app';
-import { usePersistentState } from '@/store';
+import { usePersistentState, useCopy } from '@/store';
 import { circle, convertGauge, gaugeFromParams, hat, paramsFromGauge, rectangle, tube, type AmiStitch, type Gauge } from '@/core/amigurumi';
 import { paramSetById, paramsFile, type ParamSet } from '@/core/params';
 import { PatternOutput } from './PatternOutput';
@@ -101,6 +101,7 @@ function PatternDetails({ text, label = 'Pattern' }: { text: string; label?: str
 }
 
 export function GaugeTab() {
+  const copy = useCopy();
   const [st, setSt] = usePersistentState<GaugeState>('amigurumi:gauge', GAUGE_TAB_INITIAL);
   const { selectedId } = useStitchParams();
   const params = paramSetById(selectedId) ?? paramsFile.sets[0];
@@ -136,7 +137,7 @@ export function GaugeTab() {
           <div className="ui-field">
             <span className="ui-field__label">Stitch</span>
             <SegmentedControl label="Stitch" value={st.stitch} onChange={(v) => setSt((s) => ({ ...s, stitch: v }))}
-              options={[{ value: 'sc', label: 'sc' }, { value: 'hdc', label: 'hdc' }, { value: 'dc', label: 'dc' }]} />
+              options={[{ value: 'sc', label: copy('sc') }, { value: 'hdc', label: copy('hdc') }, { value: 'dc', label: copy('dc') }]} />
           </div>
           <Num label="Stitches / 10 cm" value={g.stitches} step={0.5} min={1} onChange={(v) => patch('gauge', { stitches: v })} />
           <Num label="Rows / 10 cm" value={g.rows} step={0.5} min={1} onChange={(v) => patch('gauge', { rows: v })} />
@@ -186,7 +187,7 @@ export function GaugeTab() {
             {!res.circle.ok ? <Problem error={res.circle.error} /> : <>
               <Out items={[
                 ['Rounds', <b key="r">{res.circle.value.rounds}</b>],
-                ['Start', `magic ring, ${res.circle.value.startCount} ${st.stitch}`],
+                ['Start', `magic ring, ${res.circle.value.startCount} ${copy(st.stitch)}`],
                 ['Flat rate', `${f1(res.circle.value.perRound)} sts / round (2π·h/w)`],
                 ['Last round', `${res.circle.value.counts[res.circle.value.counts.length - 1]} sts`],
                 ['Finished', `⌀ ${f1(res.circle.value.actualDiameterCm)} cm`],

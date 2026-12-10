@@ -6,7 +6,7 @@ import {
   Badge, Button, Card, Icon, IconButton, Input, Menu, Page, PageHeader, SegmentedControl, ShapeBadge, Slider, SplitPane, Toggle, buttonClass, toast,
 } from '@/ui';
 import { patternHref } from '@/app';
-import { useLibrary } from '@/store';
+import { useLibrary, useCopy } from '@/store';
 import { ChartView } from '@/features/chart/ChartView';
 import { YarnPanel } from '@/features/yarn/YarnPanel';
 import { estimateYarnFromCounts, resolveYarn, yarnAmount, type YarnEstimate } from '@/core/yarn';
@@ -31,6 +31,7 @@ import { BlanketPreview, borderWidened } from './Preview';
 import { CornerCloseUp, StitchThumb } from './Thumbs';
 import type { SimStatus } from '@/features/sim/SimView';
 import type { RegionReport } from '@/core/sim';
+import { TermsNote } from '@/app/TermsNote';
 
 const SimView = lazy(() => import('@/features/sim/SimView').then((m) => ({ default: m.SimView })));
 
@@ -210,6 +211,7 @@ function Chips<T extends string | number>({ value, options, onChange, label }: {
 }
 
 function ShapeStep({ spec, edit, load }: { spec: BlanketSpec; edit: Edit; /** replace the whole spec (an example) */ load: (spec: BlanketSpec) => void }) {
+  const copy = useCopy();
   return (
     <div className="stack">
       <SegmentedControl<BlanketSpec['construction']>
@@ -226,7 +228,7 @@ function ShapeStep({ spec, edit, load }: { spec: BlanketSpec; edit: Edit; /** re
               <span className="bk-style__name">{s.name}</span>
             </button>
           ))}
-          <p className="small muted bk-p">{ROUND_STYLE_BY_ID[spec.round.style].blurb}</p>
+          <p className="small muted bk-p">{copy(ROUND_STYLE_BY_ID[spec.round.style].blurb)}</p>
         </div>
       )}
       {spec.construction === 'motif' && <p className="small muted bk-p">A grid of squares or hexagons in several colourways, written as one project: every motif, its colourway and its joins (join as you go, sc seams or whip stitch) compiled and checked.</p>}
@@ -316,6 +318,7 @@ function SizeStep({ state, spec, edit, patch, design }: { state: BlanketState; s
 }
 
 function BodyStep({ spec, edit, design }: { spec: BlanketSpec; edit: Edit; design?: BlanketDesign }) {
+  const copy = useCopy();
   const pat = STITCH_BY_ID[spec.body.pattern];
   const rows = design?.lines.filter((l) => l.label === 'Row') ?? [];
   const preview = rows.slice(0, 1 + (pat?.rowRepeat ?? 1));
@@ -339,7 +342,7 @@ function BodyStep({ spec, edit, design }: { spec: BlanketSpec; edit: Edit; desig
       {isC2C && <C2CInfo spec={spec} edit={edit} design={design} />}
       {pat && (
         <div className="bk-patinfo">
-          <p className="bk-p">{pat.blurb}</p>
+          <p className="bk-p">{copy(pat.blurb)}</p>
           <dl className="bk-dl">
             <dt>Multiple</dt><dd>{pat.multiple === 1 ? 'any number' : `${pat.multiple}${pat.plus ? ` + ${pat.plus}` : ''}`} sts</dd>
             <dt>Row repeat</dt><dd>{pat.rowRepeat === 1 ? 'every row the same' : `${pat.rowRepeat} rows`}</dd>
@@ -787,7 +790,7 @@ function Results({ design, spec, state, patch, edit, pending, openCounter, froze
           <span className="bk-label">Written pattern</span>
           <span className="small muted">{design.project?.status === 'ok' ? `the whole blanket as one project: ${design.project.totals?.nodes.toLocaleString('en')} stitches incl. joins, 0 errors${design.project.scaled ? ' (checked on exact patches)' : ''}` : design.compiled === 'full' ? `checked: compiles to ${design.counts.nodes.toLocaleString('en')} stitches, 0 errors` : 'full text; checked on a swatch (too big to compile whole)'}</span>
           <span className="spacer" />
-          <SegmentedControl<'US' | 'UK'> label="Terms" value={spec.terms ?? 'US'} onChange={(terms) => edit({ terms })} options={[{ value: 'US', label: 'US' }, { value: 'UK', label: 'UK' }]} />
+          <SegmentedControl<'US' | 'UK'> label="Pattern written in" value={spec.terms ?? 'US'} onChange={(terms) => edit({ terms })} options={[{ value: 'US', label: 'US' }, { value: 'UK', label: 'UK' }]} />
           <Button size="sm" icon="copy" onClick={() => navigator.clipboard.writeText(frozen.text).then(() => toast('Pattern copied'), () => toast('Copy failed', { tone: 'error' }))}>Copy</Button>
           <Button size="sm" onClick={print}>Print</Button>
         </div>
@@ -795,7 +798,8 @@ function Results({ design, spec, state, patch, edit, pending, openCounter, froze
         {frozen.text !== patternText(design) ? (
           <pre className="bk-code bk-code bk-project" tabIndex={0} aria-label="Example pattern as published">{frozen.text}</pre>
         ) : design.project?.status === 'ok' ? (
-          <pre className="bk-code bk-code bk-project" tabIndex={0} aria-label="Project pattern">{design.project.text}</pre>
+          <><TermsNote text={design.project.text} />
+          <pre className="bk-code bk-code bk-project" tabIndex={0} aria-label="Project pattern">{design.project.text}</pre></>
         ) : <>
         <pre className="bk-code bk-code" tabIndex={0} aria-label="Pattern header">{design.sections[0]?.text}</pre>
         {sections.map((s, i) => (

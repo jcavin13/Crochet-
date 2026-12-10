@@ -19,6 +19,7 @@ import {
 } from './state';
 import { LockIcon } from './icons';
 import { creditLine } from './vintage';
+import { useCopy } from '@/store';
 
 export const pct = (x: number) => (Math.round(Math.abs(x) * 100) === 0 ? '±0 %' : `${x >= 0 ? '+' : '−'}${Math.round(Math.abs(x) * 100)} %`);
 const cm = (mm: number) => `${(mm / 10).toFixed(1)} cm`;
@@ -82,6 +83,7 @@ function NumDisc({ r, color, onClick, open, label }: { r?: GeneratedRound; color
 }
 
 export function LayerBuilder({ layers, spec, plan, result, params, selected, onSelect, onChange, onAdd, yarnPerRound, yarnUnits = 'metric', order, insertMotif, roundColor, swatchPicker }: LayerBuilderProps) {
+  const copy = useCopy();
   const [picking, setPicking] = useState<number | null>(null);
   const made = (i: number) => result.rounds.filter((r) => r.source === i);
   /** yarn of a layer: its main round and the rounds added for it */
@@ -127,7 +129,7 @@ export function LayerBuilder({ layers, spec, plan, result, params, selected, onS
                       {main?.regroupedFrom && <Badge tone="info">{main.regroupedFrom} → {main.repeats} repeats</Badge>}
                     </span>
                     <span className="dz-round__sum">
-                      {main ? <>{plainSentence(main.motif, main.params, main.repeats)}{anyAuto ? <span className="dz-why"> — chosen to lie flat</span> : <span className="dz-why"> — your numbers</span>}</> : 'could not be placed'}
+                      {main ? <>{copy(plainSentence(main.motif, main.params, main.repeats))}{anyAuto ? <span className="dz-why"> — chosen to lie flat</span> : <span className="dz-why"> — your numbers</span>}</> : 'could not be placed'}
                     </span>
                   </span>
                   {main && (
@@ -163,6 +165,7 @@ const keepColor = (ly: Layer): { color?: string } => {
 function LayerDetail({
   i, layers, spec, plan, result, main, params, onChange, onSelect, order = MOTIF_ORDER, insertMotif = 'mesh',
 }: { i: number; layers: Layer[]; spec: DoilySpec; plan: Plan; result: GenerateResult; main: GeneratedRound; params: ParamSet; onChange: LayerBuilderProps['onChange']; onSelect: LayerBuilderProps['onSelect']; order?: MotifId[]; insertMotif?: MotifId }) {
+  const copy = useCopy();
   const ly = layers[i];
   const m = MOTIFS[ly.motif];
   const planIndex = main.number - 1;
@@ -185,7 +188,7 @@ function LayerDetail({
   };
   return (
     <div className="dz-params">
-      <p className="dz-blurb">{m.blurb}</p>
+      <p className="dz-blurb">{copy(m.blurb)}</p>
       {creditLine(ly.motif)}
       {m.zone && <p className="dz-zone">Zone: {m.zone.toLowerCase()} — {m.after}{m.leans && spec.mirror !== false ? ' · leans one way: turn mirror symmetry off to use it as designed' : ''}</p>}
       <div className="dz-detail__tools" role="group" aria-label={`Round ${main.number} tools`}>

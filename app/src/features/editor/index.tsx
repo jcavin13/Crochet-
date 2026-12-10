@@ -11,7 +11,6 @@ import { regenerateAction, regenerateWithLatest } from '@/app/frozen/regenerate'
 import { copyShareLink } from '@/app/patternActions';
 import { useLibrary } from '@/store/library';
 import { forkTitle } from '@/store/text';
-import { useSettings } from '@/store/settings';
 import { NotationEditor, type NotationEditorHandle } from './NotationEditor';
 import { migrateColorComments, parse, print } from '@/core/notation';
 import { compile, stripSrc, type Terms } from '@/core/graph';
@@ -25,6 +24,7 @@ import { PiecesPanel, openPiece } from './PiecesPanel';
 import { YarnPanel } from '@/features/yarn/YarnPanel';
 import { NotationVersionNote, showsNotation1Note, updateToNotation2 } from './NotationVersionNote';
 import './editor.css';
+import { TermsNote } from '@/app/TermsNote';
 
 /** Patterns whose notation-1 note was hidden in this session (by record id). */
 const hiddenV1Notes = new Set<string>();
@@ -63,8 +63,6 @@ function EditorView({ cur, onNew, newDialog }: { cur: ReturnType<typeof useCurre
   const [pane, setPane] = useState('notation');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const saving = useLibrary((s) => (cur.id ? !!s.saving[cur.id] : false));
-  const terms = useSettings((s) => s.terms);
-  const setSettings = useSettings((s) => s.set);
   const rec = cur.record!;
   /** A new pattern from today's designer; the saved one stays exactly as it is. */
   const regenAction = regenerateAction(rec.design);
@@ -163,11 +161,13 @@ function EditorView({ cur, onNew, newDialog }: { cur: ReturnType<typeof useCurre
 
   // US/UK: rewrite the notation in the other dialect (parse → print), keeping the compiled graph.
   const textTerms = useMemo<Terms>(() => (/^\s*terms\s*:\s*UK\b/im.test(headerBlock(cur.text)) ? 'UK' : 'US'), [cur.text]);
+  // The terms rule (A3): this switch says which terms the text is written in and rewrites it (a
+  // lossless parse → print, refused when the stitches would change). It does not change the
+  // reader's setting (Settings → Stitch terms), which the app's own words follow.
   const convertTerms = (v: Terms) => {
-    if (v === textTerms) { if (terms !== v) setSettings({ terms: v }); return; }
+    if (v === textTerms) return;
     const res = convertNotationTerms(cur.text, v);
     if (!res.ok) { toast(res.reason, { tone: 'error' }); return; }
-    setSettings({ terms: v });
     onChange(res.text);
     if (!cur.readOnly) toast(`Converted to ${v} terms${res.droppedComments ? ' (comments inside the rounds were removed)' : ''}.`);
   };
@@ -195,13 +195,14 @@ function EditorView({ cur, onNew, newDialog }: { cur: ReturnType<typeof useCurre
           <div className="row ed-head__status">{status}{check}{rounds && (cur.pattern?.graph.pieces
             ? <span className="muted small">{cur.pattern.graph.pieces.length} pieces · {cur.pattern.graph.nodes.length} stitches and chains</span>
             : <span className="muted small">{rounds.length} rounds · {rounds[rounds.length - 1]?.stitchCount ?? 0} sts in the last</span>)}</div>
+          <TermsNote terms={textTerms} editor />
         </div>
         <div className="ed-head__actions">
           <SegmentedControl
-            label="Terminology"
+            label="Written in"
             value={textTerms}
             onChange={(v) => convertTerms(v)}
-            options={[{ value: 'US', label: 'US', title: 'US terms (sc, dc…)' }, { value: 'UK', label: 'UK', title: 'UK terms (dc, tr…)' }]}
+            options={[{ value: 'US', label: 'US', title: 'Written in US terms (sc, dc…) — choose to rewrite the pattern in US terms; the stitches stay the same' }, { value: 'UK', label: 'UK', title: 'Written in UK terms (dc, tr…) — choose to rewrite the pattern in UK terms; the stitches stay the same' }]}
           />
           {/* Chart and 3D are the workspace's other tabs (top bar); the counter is its own tab */}
           <div className="ed-open" role="group" aria-label="Open this pattern in">
