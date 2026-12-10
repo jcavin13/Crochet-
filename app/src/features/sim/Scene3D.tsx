@@ -209,12 +209,26 @@ function Piece({ topology: t, positions, rotation, colors, highlightNode }: Omit
   );
 }
 
+/**
+ * Whether the camera is fitted to the piece again: 'new' when the view's key changed, 'grew' when
+ * the piece grew or shrank a lot (auto-fit, not after the viewer moved the camera), 'none' otherwise.
+ * (A4, 2026-12-10) A fit made before the orbit controls were mounted counts as new once they are:
+ * the controls aim the camera at their own target (the origin), which undid it — a piece that
+ * reached its one fit early (solved, cached) was drawn off-centre and turned (a rows swatch's
+ * rows running up the screen).
+ */
+export function needsFit(prev: { key: string; r: number; controls: boolean } | null, key: string, r: number, controls: boolean, autoFit: boolean, touched: boolean): 'new' | 'grew' | 'none' {
+  if (!prev || prev.key !== key || (!prev.controls && controls)) return 'new';
+  const grew = r > prev.r * 1.12 || r < prev.r * 0.7;
+  return autoFit && grew && !touched ? 'grew' : 'none';
+}
+
 function CameraRig({ topology, positions, rotation, fitKey, autoFit, elevation = 35 }: Pick<Scene3DProps, 'topology' | 'positions' | 'rotation' | 'fitKey' | 'autoFit' | 'elevation'>) {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
   const controls = useThree((s) => s.controls) as unknown as OrbitControlsImpl | null;
   const invalidate = useThree((s) => s.invalidate);
   const touched = useRef(false);
-  const lastFit = useRef<{ key: string; r: number } | null>(null);
+  const lastFit = useRef<{ key: string; r: number; controls: boolean } | null>(null);
 
   useEffect(() => {
     if (!controls) return;
@@ -227,12 +241,10 @@ function CameraRig({ topology, positions, rotation, fitKey, autoFit, elevation =
     if (!positions) return;
     const b = boundsOf(positions, topology.nParticles, rotation);
     if (!b) return;
-    const prev = lastFit.current;
-    const keyChanged = !prev || prev.key !== fitKey;
-    if (keyChanged) touched.current = false;
-    const grew = prev && (b.r > prev.r * 1.12 || b.r < prev.r * 0.7);
-    if (!keyChanged && !(autoFit && grew && !touched.current)) return;
-    lastFit.current = { key: fitKey, r: b.r };
+    const fit = needsFit(lastFit.current, fitKey, b.r, !!controls, !!autoFit, touched.current);
+    if (fit === 'none') return;
+    if (fit === 'new') touched.current = false;
+    lastFit.current = { key: fitKey, r: b.r, controls: !!controls };
     const fov = (camera.fov * Math.PI) / 180;
     const aspect = Math.max(0.3, Math.min(1, camera.aspect || 1));
     const dist = (b.r / Math.sin(fov / 2)) / aspect * 0.95 + b.r * 0.2;

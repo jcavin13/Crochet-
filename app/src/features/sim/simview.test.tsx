@@ -17,6 +17,7 @@ import type { SimFrame } from './protocol';
 import { BlockVerdict } from './BlockVerdict';
 import { ClosedAssembly } from './ClosedAssembly';
 import { LargePieceNotice } from './SimView';
+import { needsFit } from './Scene3D';
 import { CANT_JUDGE, largePieceText, modeText, pieceKind, pinsSentence, SIM_AUTO_MAX_NODES, verdictReliability } from './explain';
 import { rotationToY, uprightRows } from './topology';
 
@@ -160,6 +161,19 @@ describe('A4: pieces in rows get row words and are drawn upright', () => {
       const det = U[0] * (U[4] * U[8] - U[5] * U[7]) - U[1] * (U[3] * U[8] - U[5] * U[6]) + U[2] * (U[3] * U[7] - U[4] * U[6]);
       expect(det).toBeCloseTo(1, 9);
     }
+  });
+  it('the camera fit made before the orbit controls mount is made again once they do', () => {
+    // the one fit of a piece solved at once came before the controls, which then aimed the camera at
+    // the origin: the swatch was drawn off-centre and turned
+    const early = { key: 'k', r: 30, controls: false };
+    expect(needsFit(early, 'k', 30, true, true, false)).toBe('new');
+    expect(needsFit({ ...early, controls: true }, 'k', 30, true, true, false)).toBe('none');
+    // unchanged otherwise: a new key fits, a big growth fits unless the viewer moved the camera
+    expect(needsFit(null, 'k', 30, false, true, false)).toBe('new');
+    expect(needsFit({ ...early, controls: true }, 'k2', 30, true, true, true)).toBe('new');
+    expect(needsFit({ ...early, controls: true }, 'k', 40, true, true, false)).toBe('grew');
+    expect(needsFit({ ...early, controls: true }, 'k', 40, true, true, true)).toBe('none');
+    expect(needsFit({ ...early, controls: true }, 'k', 40, true, false, false)).toBe('none');
   });
 });
 
