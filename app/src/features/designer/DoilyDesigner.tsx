@@ -215,7 +215,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
           </div>
         </div>
         {!seedPicks && <OrderPicker usual={DOILY_USUAL} value={n} onPick={(o) => commit({ symmetry: o })} />}
-        {((state.mode === 'guided' && !state.oval) || state.random.version === 4 || state.random.version === 5 || state.random.version === 6 || state.random.version === 7) && !state.random.vintage && !state.random.like && (
+        {!(state.mode === 'guided' && state.oval) && !state.random.vintage && !state.random.like && (
           <MirrorToggle mirror={state.mode === 'random' ? spec.mirror : state.mirror} n={n} onChange={(v) => patch({ mirror: v })} />
         )}
         {state.mode === 'guided' && (orders.divisors.length > 0 || orders.multiples.length > 0) && (
@@ -274,10 +274,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
             <Button variant="primary" icon="sparkle" onClick={() => patchRandom({ seed: Math.floor(Math.random() * 1_000_000), version: 7 })}>Another one</Button>
           </div>
           <SeedNote seed={state.random.seed} />
-          {state.random.version === 4 && !state.random.vintage && !state.random.like && (
-            <p className="small muted dz-share">Zones after traditional round ornament: a centre, rings of petals, open and solid zones taking turns and getting finer towards the edge, the repeats doubling (or growing by half) once, then an edge.</p>
-          )}
-          {(state.random.version === 5 || state.random.version === 6 || state.random.version === 7) && !state.random.vintage && !state.random.like && (
+          {!state.random.vintage && !state.random.like && (
             <GrowthPicker value={state.random.growth} onChange={(growth) => patchRandom({ growth })} />
           )}
           <p className="small muted dz-share">Design code (this version of the app only; to keep the design, save it or copy its share link): <code>{shareCode(state, spec)}</code></p>

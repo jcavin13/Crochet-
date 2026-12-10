@@ -1,15 +1,16 @@
 /**
  * Byte-identity proof for the designers: a SHA-256 over every preset's generated text and over the
- * spec and text of 100 seeds per designer and per "surprise me" version. Run before and after a
- * change to a designer; the lines must match for everything that existed before.
+ * spec and text of the first seeds of each designer's "surprise me". Run before and after a change to
+ * a designer; the lines must match for everything the change should not touch. (Under the seed
+ * contract, decision 65, a seed may change between versions of the app; presets are frozen as text in
+ * data/presets/ and checked by `npm run presets:freeze -- --check`, not by this script.)
  *
  *   npx tsx scripts/designer-hashes.ts [--seeds 100] [--only doily|mandala|snowflake] [--new] [--each]
  *
- * `--new` also hashes what the zone grammar added (recipe presets, their engine-4 versions, mandala v2,
- * doily v4), as the
- * baseline for later changes; with `--each`, one line per recipe. `--v5` hashes what engine 5 added
- * (the vintage-round recipes, doily v5, mandala v3). `--v6` hashes what designers round 3 added (the
- * offered engine-4 recipes, the oval presets, doily v6, mandala v4) as the baseline for later changes.
+ * `--new` also hashes the zone-grammar recipe presets and their engine-4 versions (with `--each`, one
+ * line per recipe); `--v5` the vintage-round recipes; `--v6` the offered engine-4 recipes and the oval
+ * presets. `--random` hashes the surprise draws (doily version 7, mandala version 5: slow, a few
+ * seconds a seed). `--live` lists one line per seed at the generators' defaults and the pages' settings.
  */
 import { createHash } from 'node:crypto';
 import { paramSetById, paramsFile } from '../src/core/params';
@@ -40,19 +41,10 @@ if (!LIVE && (!only || only === 'doily')) {
   group('doily presets', function* () { for (const p of PRESETS) yield p.id + h(generateDoily(p.spec, P).text); });
   // `--each`: one line per doily preset, to say which presets a change touched
   if (process.argv.includes('--each')) for (const p of PRESETS) console.log(`  ${p.id.padEnd(26)} ${h(generateDoily(p.spec, P).text)}`);
-  for (const version of [1, 2, 3] as const) {
-    group(`doily random v${version}`, function* () {
-      for (let s = 0; s < SEEDS; s++) { const spec = randomSpec(s, { version, params: P }); yield h(JSON.stringify(spec)) + h(generateDoily(spec, P).text); }
-    });
-  }
 }
 if (!LIVE && (!only || only === 'mandala')) {
   group('mandala presets', function* () {
     for (const p of MANDALA_PRESETS) yield p.id + h(generateMandala(p.spec, paramSetById(p.paramsId) ?? P).text);
-  });
-  group('mandala random (v1)', function* () {
-    const W = paramSetById('worsted-4_5.0mm') ?? P;
-    for (let s = 0; s < SEEDS; s++) { const spec = randomMandala(s, { params: W }); yield h(JSON.stringify(spec)) + h(generateMandala(spec, W).text); }
   });
 }
 if (!LIVE && (!only || only === 'snowflake')) {
@@ -80,49 +72,45 @@ if (process.argv.includes('--new')) {
     for (const p of MANDALA_RECIPES_4) yield p.id + h(generateMandala(p.spec, paramSetById(p.paramsId) ?? W).text);
     for (const p of DOILY_RECIPES_4) yield p.id + h(generateDoily(p.spec, T).text);
   });
-  group('mandala random v2', function* () {
-    for (let s = 0; s < SEEDS; s++) { const spec = randomMandala(s, { params: W, version: 2 }); yield h(JSON.stringify(spec)) + h(generateMandala(spec, W).text); }
-  });
-  group('doily random v4', function* () {
-    for (let s = 0; s < SEEDS; s++) { const spec = randomSpec(s, { version: 4, params: P }); yield h(JSON.stringify(spec)) + h(generateDoily(spec, P).text); }
-  });
 }
 if (process.argv.includes('--v5')) {
   const W = paramSetById('worsted-4_5.0mm') ?? P;
   const T = paramSetById('thread-10_1.5mm') ?? P;
   group('vintage-round recipes', function* () { for (const p of ROUND_RECIPES) yield p.id + h(generateDoily(p.spec, T).text); });
-  group('doily random v5', function* () {
-    for (let s = 0; s < SEEDS; s++) { const spec = randomSpec(s, { version: 5, params: P }); yield h(JSON.stringify(spec)) + h(generateDoily(spec, P).text); }
+}
+if (process.argv.includes('--random')) {
+  const W = paramSetById('worsted-4_5.0mm') ?? P;
+  if (!only || only === 'doily') group('doily random v7', function* () {
+    for (let s = 0; s < SEEDS; s++) { const spec = randomSpec(s, { params: P }); yield h(JSON.stringify(spec)) + h(generateDoily(spec, P).text); }
   });
-  group('mandala random v3', function* () {
-    for (let s = 0; s < SEEDS; s++) { const spec = randomMandala(s, { params: W, version: 3 }); yield h(JSON.stringify(spec)) + h(generateMandala(spec, W).text); }
+  if (!only || only === 'mandala') group('mandala random v5', function* () {
+    for (let s = 0; s < SEEDS; s++) { const spec = randomMandala(s, { params: W }); yield h(JSON.stringify(spec)) + h(generateMandala(spec, W).text); }
   });
 }
 /**
- * `--live` (alone): one line per seed for the versions live after the 2026-12-12 merge (doily v5, mandala v3,
- * snowflake v2), at the generators' defaults and at the designer pages' own settings. A later change
- * must reproduce every line (decision 55); `--seeds` sets how many (default 50 here).
+ * `--live` (alone): one line per seed for the live versions (doily v7, mandala v5, snowflake v2), at the
+ * generators' defaults and at the designer pages' own settings; `--seeds` sets how many (default 50).
  */
 if (process.argv.includes('--live')) {
   const N = Number(arg('--seeds') ?? 50);
   const W = paramSetById('worsted-4_5.0mm') ?? P;
   const T = paramSetById('thread-10_1.5mm') ?? P;
   const line = (name: string, s: number, spec: unknown, text: string) => console.log(`${name.padEnd(22)} ${String(s).padStart(3)}  ${h(JSON.stringify(spec))} ${h(text)}`);
-  const ui = { symmetry: PRESETS[0].spec.symmetry, rounds: [7, 10] as [number, number], lacy: 0.6, heights: ['sc', 'hdc', 'dc', 'tr'] as never, target: { shape: 'flat' as const }, terms: 'US' as const, params: T, version: 5 as const };
+  const ui = { symmetry: PRESETS[0].spec.symmetry, rounds: [7, 10] as [number, number], lacy: 0.6, heights: ['sc', 'hdc', 'dc', 'tr'] as never, target: { shape: 'flat' as const }, terms: 'US' as const, params: T, version: 7 as const };
   const first = MANDALA_PRESETS.find((p) => p.id === 'ripple-rings') ?? MANDALA_PRESETS[0];
   const FP = paramSetById(first.paramsId) ?? W;
-  const mui = { symmetry: first.spec.symmetry, sizeCm: first.sizeCm || 30, params: FP, target: { shape: 'flat' as const }, terms: 'US' as const, colorPlan: first.spec.colorPlan, version: 3 as const };
+  const mui = { symmetry: first.spec.symmetry, sizeCm: first.sizeCm || 30, params: FP, target: { shape: 'flat' as const }, terms: 'US' as const, colorPlan: first.spec.colorPlan, version: 5 as const };
   const sui = { bold: 0.4, spiky: 0.6, ornate: 0.5, sizeCm: [7, 9] as [number, number], points: SNOWFLAKE_PRESETS[1].spec.points, params: T, version: 2 as const };
   const which = (k: string) => !only || only === k;
   for (let s = 0; s < N; s++) {
     if (which('doily')) {
-      let spec = randomSpec(s, { version: 5, params: P }); line('doily v5', s, spec, generateDoily(spec, P).text);
-      spec = randomSpec(s, ui); line('doily v5 ui', s, spec, generateDoily(spec, T).text);
-      spec = randomSpec(s, { ...ui, mirror: false }); line('doily v5 ui rot', s, spec, generateDoily(spec, T).text);
+      let spec = randomSpec(s, { params: P }); line('doily v7', s, spec, generateDoily(spec, P).text);
+      spec = randomSpec(s, ui); line('doily v7 ui', s, spec, generateDoily(spec, T).text);
+      spec = randomSpec(s, { ...ui, mirror: false }); line('doily v7 ui rot', s, spec, generateDoily(spec, T).text);
     }
     if (which('mandala')) {
-      let m = randomMandala(s, { params: W, version: 3 }); line('mandala v3', s, m, generateMandala(m, W).text);
-      m = randomMandala(s, mui); line('mandala v3 ui', s, m, generateMandala(m, FP).text);
+      let m = randomMandala(s, { params: W }); line('mandala v5', s, m, generateMandala(m, W).text);
+      m = randomMandala(s, mui); line('mandala v5 ui', s, m, generateMandala(m, FP).text);
     }
     if (which('snowflake')) {
       let f = randomSnowflake(s, { version: 2 }); line('snowflake v2', s, f, generateSnowflake(f, P).text);
@@ -139,10 +127,4 @@ if (process.argv.includes('--v6')) {
     for (const p of OFFERED_DOILY_RECIPES) yield p.id + h(generateDoily(p.spec, T).text);
   });
   group('oval presets', function* () { for (const p of OVAL_PRESETS) yield p.id + h(generateOval({ oval: p.oval, title: p.title }, T).text); });
-  group('doily random v6', function* () {
-    for (let s = 0; s < SEEDS; s++) { const spec = randomSpec(s, { version: 6, params: P }); yield h(JSON.stringify(spec)) + h(generateDoily(spec, P).text); }
-  });
-  group('mandala random v4', function* () {
-    for (let s = 0; s < SEEDS; s++) { const spec = randomMandala(s, { params: W, version: 4 }); yield h(JSON.stringify(spec)) + h(generateMandala(spec, W).text); }
-  });
 }

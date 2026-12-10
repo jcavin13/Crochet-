@@ -29,16 +29,14 @@ export interface RandomSettings {
   /** "More like this": vary the reconstruction of this vintage piece (corpus slug). */
   like?: string;
   /**
-   * Sampler version (RandomConstraints.version): saves from before version 2 have none and keep the
-   * original grammar, so every saved seed still gives the same design; version 2 saves keep 2; new
-   * pages start on 3 (round three's elements); version 4 is the zone grammar of round ornament
-   * (new pages start on it; "Surprise me" moves a page to it). Version 6 (designers round 3): the
-   * version 5 draws judged by the real flatness check and declaring the symmetry the stitches have.
+   * Sampler version (RandomConstraints.version): 7 (generators v7) is the only one. A save made with
+   * an earlier version opens on 7: a seed is the same design only within one version of the app
+   * (decision 65), and a saved pattern keeps its text.
    */
-  version?: 1 | 2 | 3 | 4 | 5 | 6 | 7;
+  version?: 7;
   /**
-   * Versions 5 and 6: the growth style ('vintage': the count held, one late ×3 – ×6 re-cut; 'double': one
-   * ×2 or ×1.5 step). Absent: the seed chooses (vintage growth about two times in three).
+   * The growth style ('vintage': the count held, one late ×3 – ×6 re-cut; 'double': one ×2 or ×1.5
+   * step). Absent: the seed chooses (vintage growth about two times in three).
    */
   growth?: 'double' | 'vintage';
   /**
@@ -121,8 +119,8 @@ export function migrateState(saved: unknown): DesignerState {
   if (saved.v !== 1 && saved.v !== 2) return initialState;
   const s = saved as Partial<DesignerState> & Record<string, unknown>;
   const num = (x: unknown, d: number) => (typeof x === 'number' && Number.isFinite(x) ? x : d);
-  // a saved seed without a sampler version was drawn by version 1: keep it there
-  const random = isObj(s.random) ? { ...initialState.random, version: 1 as const, ...(s.random as Partial<RandomSettings>) } : initialState.random;
+  // every save opens on the one sampler left (generators v7): its seed draws today's design
+  const random = isObj(s.random) ? { ...initialState.random, ...(s.random as Partial<RandomSettings>), version: 7 as const } : initialState.random;
   const out: DesignerState = {
     v: 2,
     kind: s.v === 2 && (s.kind === 'snowflake' || s.kind === 'doily' || s.kind === 'mandala') ? s.kind : 'doily',
@@ -182,18 +180,18 @@ export function specOf(state: DesignerState, cat?: Catalogue | null): DoilySpec 
     }
     const maxCm = state.targetCm || r.maxCm;
     const spec = randomSpec(r.seed, {
-      symmetry: r.anySymmetry ? ((r.version ?? 1) >= 4 ? [4, 16] : [5, 16]) : clampSym(state.symmetry),
+      symmetry: r.anySymmetry ? [4, 16] : clampSym(state.symmetry),
       rounds: [lo, hi],
-      // version 7 cuts to the size itself (size.ts); earlier versions draw again until one fits a range
-      ...(r.version === 7 ? (maxCm > 0 ? { sizeCm: maxCm } : {}) : { diameterCm: maxCm > 0 ? [maxCm * 0.8, maxCm * 1.05] as [number, number] : undefined }),
+      // the sampler cuts the design to the size itself (size.ts)
+      ...(maxCm > 0 ? { sizeCm: maxCm } : {}),
       lacy: state.lacy,
       heights: state.heights,
       target: state.target,
       terms: state.terms,
       params: paramsOf(state),
-      version: r.version === 7 ? 7 : r.version === 6 ? 6 : r.version === 5 ? 5 : r.version === 4 ? 4 : r.version === 3 ? 3 : r.version === 2 ? 2 : 1,
-      ...((r.version ?? 1) >= 4 && state.mirror !== undefined ? { mirror: state.mirror } : {}),
-      ...((r.version ?? 1) >= 5 && r.growth ? { growth: r.growth } : {}),
+      version: 7,
+      ...(state.mirror !== undefined ? { mirror: state.mirror } : {}),
+      ...(r.growth ? { growth: r.growth } : {}),
     });
     return { ...spec, title: state.title || undefined };
   }
@@ -270,7 +268,7 @@ export const AFTER_PREFIX = 'after:';
 export function shareCode(state: DesignerState, spec: DoilySpec): string {
   const r = state.random;
   return [
-    `seed ${r.seed}${r.version === 7 ? ' (v7)' : r.version === 6 ? ' (v6)' : r.version === 5 ? ' (v5)' : r.version === 4 ? ' (v4)' : r.version === 3 ? ' (v3)' : r.version === 2 ? ' (v2)' : ''}`, `${spec.symmetry}-fold`, `${spec.rounds.length} rnds`,
+    `seed ${r.seed} (v7)`, `${spec.symmetry}-fold`, `${spec.rounds.length} rnds`,
     `lacy ${Math.round(state.lacy * 100)}%`, state.heights.join('/'),
     state.target.shape !== 'flat' ? state.target.shape : '',
   ].filter(Boolean).join(' · ');

@@ -42,15 +42,14 @@ export interface MandalaState {
    */
   engine?: Engine;
   /**
-   * "Surprise me" version: saves from before the zone grammar have none and keep version 1 (the band
-   * grammar), so every saved seed gives the same design; new pages start on 2 (the zone grammar).
-   * Version 4 (designers round 3): the version 3 draws judged by the real flatness check and declaring
-   * the symmetry the stitches have; new pages and "Surprise me" start on it.
+   * "Surprise me" version: 5 (generators v7) is the only one. A save made with an earlier version
+   * opens on 5: a seed is the same design only within one version of the app (decision 65), and a
+   * saved pattern keeps its text.
    */
-  surprise?: 1 | 2 | 3 | 4 | 5;
+  surprise?: 5;
   /**
-   * Surprise version 3: the growth style ('vintage': the count held, one late ×3 – ×6 re-cut;
-   * 'double': one ×2 or ×1.5 step). Absent: the seed chooses.
+   * The growth style ('vintage': the count held, one late ×3 – ×6 re-cut; 'double': one ×2 or ×1.5
+   * step). Absent: the seed chooses.
    */
   growth?: 'double' | 'vintage';
 }
@@ -76,11 +75,8 @@ export const initialMandala: MandalaState = {
   surprise: 5,
 };
 
-/** Orders "let the seed choose" draws from: version 1 (kept for its saved seeds), version 2. */
-export const MANDALA_ORDERS = [6, 8, 12, 16];
-export const ZONE_ORDERS = [4, 5, 6, 8, 10, 12];
-/** Version 3 (P16: odd orders as freely as even ones). */
-export const V3_ZONE_ORDERS = [5, 6, 7, 8, 10, 11, 12, 15];
+/** Orders "let the variation choose the symmetry" draws from (P16: odd orders as freely as even ones). */
+export const SURPRISE_ORDERS = [5, 6, 7, 8, 10, 11, 12, 15];
 /** Orders offered as chips (7, 9 and 11 follow, marked unusual). */
 export const MANDALA_USUAL = [4, 5, 6, 8, 10, 12, 16];
 const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -113,8 +109,8 @@ export function migrateMandala(saved: unknown): MandalaState {
     presetId: typeof s.presetId === 'string' ? s.presetId : undefined,
     ...(typeof s.mirror === 'boolean' ? { mirror: s.mirror } : {}),
     ...(s.engine === 2 || s.engine === 3 || s.engine === 4 || s.engine === 5 || s.engine === 6 || s.engine === 7 ? { engine: s.engine } : {}),
-    // a save from before the zone grammar drew its seed with version 1: keep it there
-    surprise: s.surprise === 5 ? 5 : s.surprise === 4 ? 4 : s.surprise === 3 ? 3 : s.surprise === 2 ? 2 : 1,
+    // every save opens on the one sampler left (generators v7): its seed draws today's design
+    surprise: 5,
     ...(s.growth === 'double' || s.growth === 'vintage' ? { growth: s.growth } : {}),
   };
 }
@@ -135,14 +131,13 @@ export function layersSpec(state: MandalaState): MandalaSpec {
   };
 }
 
-/** The sampler version, orders and growth of the page's "surprise me" draws. */
-export function surpriseConstraints(state: Pick<MandalaState, 'surprise' | 'anySymmetry' | 'symmetry' | 'mirror' | 'growth'>) {
-  const v = state.surprise ?? 1;
-  const orders = v >= 3 ? V3_ZONE_ORDERS : v === 2 ? ZONE_ORDERS : MANDALA_ORDERS;
+/** The orders, mirror and growth of the page's "surprise me" draws. */
+export function surpriseConstraints(state: Pick<MandalaState, 'anySymmetry' | 'symmetry' | 'mirror' | 'growth'>) {
   return {
-    symmetry: state.anySymmetry ? orders : state.symmetry,
-    ...(v >= 2 ? { version: v as 2 | 3 | 4 | 5, ...(state.mirror !== undefined ? { mirror: state.mirror } : {}) } : {}),
-    ...(v >= 3 && state.growth ? { growth: state.growth } : {}),
+    symmetry: state.anySymmetry ? SURPRISE_ORDERS : state.symmetry,
+    version: 5 as const,
+    ...(state.mirror !== undefined ? { mirror: state.mirror } : {}),
+    ...(state.growth ? { growth: state.growth } : {}),
   };
 }
 

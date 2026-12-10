@@ -11,7 +11,8 @@ import { buildSequences } from '../../symmetry';
 import { roundSignature } from '../../mine/signature';
 import { analyzeFlatness } from '../../flatness';
 import { paramSetById } from '../../params';
-import { GRAMMAR, GRAMMAR_V2, generateDoily, MOTIFS, PRESETS, randomSpec, suggestNext, type DoilySpec, type GenerateResult, type MotifId, type RoundSpec } from '..';
+import { GRAMMAR, generateDoily, MOTIFS, PRESETS, suggestNext, type DoilySpec, type GenerateResult, type MotifId, type RoundSpec } from '..';
+import { GRAMMAR_V2, grammarDoily } from '../testing/fuzz';
 import { ELEMENT_MOTIFS } from './elements';
 
 const ps = paramSetById('thread-10_1.5mm')!;
@@ -205,11 +206,12 @@ describe('round-two elements in the designer', () => {
   });
 });
 
-describe('"surprise me": version 2 draws the new elements, version 1 is unchanged', () => {
+// the first "surprise me" grammar (versions 1–3), kept as a test input since generators v7 (testing/fuzz.ts)
+describe('the round grammar: version 2 draws the new elements, version 1 is unchanged', () => {
   it('version 1 (the default) never draws them; its weights are the old grammar', () => {
     for (let seed = 1; seed <= 40; seed++) {
-      const a = randomSpec(seed, {}, { raw: true });
-      expect(randomSpec(seed, { version: 1 }, { raw: true })).toEqual(a);
+      const a = grammarDoily(seed, {}, { raw: true });
+      expect(grammarDoily(seed, { version: 1 }, { raw: true })).toEqual(a);
       for (const r of a.rounds) expect(Object.keys(ELEMENT_MOTIFS)).not.toContain(r.motif);
     }
     for (const k of Object.keys(GRAMMAR) as MotifId[]) for (const [m, w] of Object.entries(GRAMMAR[k])) expect(GRAMMAR_V2[k][m as MotifId]).toBe(w);
@@ -217,7 +219,7 @@ describe('"surprise me": version 2 draws the new elements, version 1 is unchange
   it('version 2 draws them, and every draw compiles with zero errors and the US/UK texts agree', () => {
     const seen = new Set<string>();
     for (let seed = 1; seed <= 40; seed++) {
-      const spec = randomSpec(seed, { version: 2, params: ps }, { raw: true });
+      const spec = grammarDoily(seed, { version: 2, params: ps }, { raw: true });
       for (const r of spec.rounds) seen.add(r.motif);
       const r = generateDoily(spec, ps);
       expect(r.diagnostics, `seed ${seed}`).toEqual([]);
