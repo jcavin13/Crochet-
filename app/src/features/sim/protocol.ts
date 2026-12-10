@@ -15,7 +15,9 @@ export type ToWorker =
   | { type: 'init'; job: number; graph: Graph; params: ParamSet; config?: SimConfig; uptoRound: number; blocked: boolean; table?: boolean; pins?: BlockPin[]; pinMode?: PinMode }
   | { type: 'upto'; job: number; round: number }
   | { type: 'blocked'; job: number; blocked: boolean }
-  | { type: 'dispose'; job: number };
+  | { type: 'dispose'; job: number }
+  /** the page has drawn the last in-between frame: the next may be sent (driver backpressure) */
+  | { type: 'ack'; job: number };
 
 export interface SimFrame {
   job: number;
