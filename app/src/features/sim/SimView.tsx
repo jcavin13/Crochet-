@@ -7,14 +7,18 @@
  * and stitch tops; a 2D projected SVG when WebGL is unavailable.
  */
 import { Component, Suspense, lazy, useEffect, useMemo, useState, type ReactNode } from 'react';
-import type { Pattern } from '@/core/graph';
-import { analyzeFlatness, type RoundClass } from '@/core/flatness';
+import type { Graph, Pattern } from '@/core/graph';
+import { analyzeFlatness, plainFlatness, type RoundClass } from '@/core/flatness';
 import { paramsFor, type ParamSet } from '@/core/params';
 import { outlinePins, projectPins, type BlockPin, type BlockSummary, type Network, type PinMode, type ProjectReport, type RegionReport, type SimPhase } from '@/core/sim';
 import { useSettings } from '@/store';
 import { SegmentedControl, ShapeBadge, Slider, buttonClass } from '@/ui';
 import type { MetricSummary } from './protocol';
-import { CANT_JUDGE, flatIntended, largePieceText, modeText, pieceKind, regionsSentence, SIM_AUTO_MAX_NODES, VERDICT_WORD, type SimMode as ViewMode } from './explain';
+import {
+  APPROX_FAST, APPROX_FAST_TITLE, APPROX_UNSETTLED, CANT_JUDGE, flatIntended, largePieceText, modeText, pieceKind, regionsSentence, shapeMeasures, SIM_AUTO_MAX_NODES, VERDICT_WORD,
+  type SimMode as ViewMode,
+} from './explain';
+import { chartStepLabel } from '@/features/chart/stepLabel';
 import { reliabilityOf } from './BlockVerdict';
 import { SvgView } from './SvgView';
 import { buildTopology, coveredRounds, tierOffset, hexRgb, readPalette, rotationToY, strainScale, uprightRows, type ColorBy, type ColorInputs, type Palette } from './topology';
@@ -180,8 +184,6 @@ export function usePalette(): Palette {
   return useMemo(() => readPalette(), [theme, tick]);
 }
 
-const fmt = (x: number) => x.toFixed(2);
-
 export function SimView(props: SimViewProps) {
   const { pattern, controls = false, className, style, highlightNode, colorBy = 'round', onStatus, resetViewKey, forceSvg, focusNodes } = props;
   const params = props.params ?? paramsFor(pattern);
@@ -323,7 +325,7 @@ export function SimView(props: SimViewProps) {
         {solving && (
           <div className="sim-busy" role="status" aria-live="polite">
             <span className="sim-busy__spin" aria-hidden="true" />
-            {label} {frame && phase === 'growing' ? roundProgressLabel(pattern.graph, Math.min(frame.step.roundsGrown, nRounds - 1)) : ''}
+            {label} {frame && phase === 'growing' ? stepLabel(pattern.graph, Math.min(frame.step.roundsGrown, nRounds - 1)) : ''}
           </div>
         )}
       </div>
@@ -331,7 +333,7 @@ export function SimView(props: SimViewProps) {
         <div className="sim-controls">
           {nRounds > 1 && (
             <Slider label={sliderLabel(pattern.graph.rounds)} min={0} max={nRounds - 1} value={ownRound} onChange={setOwnRound}
-              format={(v) => roundProgressLabel(pattern.graph, v)} />
+              format={(v) => stepLabel(pattern.graph, v)} />
           )}
           <div className="sim-controls__row">
             <SegmentedControl<ViewMode> label="Show" value={ownMode} onChange={setOwnMode}
@@ -342,7 +344,7 @@ export function SimView(props: SimViewProps) {
                   ? <em>{CANT_JUDGE}</em>
                   : frame.block.flat.verdict === 'not judged'
                   ? <em>{VERDICT_WORD['not judged']}</em>
-                  : <ShapeBadge shape={frame.block.flat.verdict === 'blocks flat' ? 'flat' : frame.block.flat.verdict === 'firm pinning' ? 'cup' : 'ruffle'} qualifier="tendency">{VERDICT_WORD[frame.block.flat.verdict]}</ShapeBadge>}{frame.block.flat.disagrees?.length ? ' (the stitch-count check disagrees)' : ''}{frame.block.flat.convergence?.converged === false ? <em data-testid="sim-block-unsettled"> (the solve did not settle; treat this verdict as uncertain)</em> : ''} {frame.block.flat.message}
+                  : <ShapeBadge shape={frame.block.flat.verdict === 'blocks flat' ? 'flat' : frame.block.flat.verdict === 'firm pinning' ? 'cup' : 'ruffle'} qualifier="tendency">{VERDICT_WORD[frame.block.flat.verdict]}</ShapeBadge>}{frame.block.flat.disagrees?.length ? ' (the stitch-count check disagrees)' : ''}{frame.block.flat.convergence?.converged === false ? <em data-testid="sim-block-unsettled"> (the solve did not settle; treat this verdict as uncertain)</em> : ''} {plainFlatness(frame.block.flat.message)}
               </span>
             )}
             {frame?.metric && ownMode === 'free' && frame.regions && (
@@ -352,8 +354,8 @@ export function SimView(props: SimViewProps) {
             )}
             {frame?.metric && ownMode === 'free' && !frame.regions && (
               <span className="sim-readout small">
-                <ShapeBadge shape={frame.metric.class} qualifier="tendency">{`tends to ${frame.metric.class === 'flat' ? 'lie flat' : frame.metric.class}`}</ShapeBadge> A {fmt(frame.metric.A)} · W {fmt(frame.metric.W)}
-                {(frame.converged === false || frame.accuracy === 'fast') && <> · <em>{frame.converged === false ? 'approximate — did not fully settle' : 'approximate (fast solve)'}</em></>}
+                <ShapeBadge shape={frame.metric.class} qualifier="tendency">{`tends to ${frame.metric.class === 'flat' ? 'lie flat' : frame.metric.class}`}</ShapeBadge> <span title={shapeMeasures(frame.metric).title}>{shapeMeasures(frame.metric).text}</span>
+                {(frame.converged === false || frame.accuracy === 'fast') && <> · <em title={frame.converged === false ? undefined : APPROX_FAST_TITLE}>{frame.converged === false ? APPROX_UNSETTLED : APPROX_FAST}</em></>}
               </span>
             )}
             {ownMode === 'blocked' && frame?.block && !frame.block.flat && <span className="sim-readout small">{frame.block.message}</span>}
@@ -381,6 +383,15 @@ export function LargePieceNotice({ stitches, blocked, onRun }: { stitches: numbe
       <button type="button" className={buttonClass('primary')} onClick={onRun}>Run anyway</button>
     </div>
   );
+}
+
+/**
+ * The progress slider's step: a project names the piece ("Motif 3 of 9 · Rnd 2 of 5"); a single
+ * piece reads as the chart slider does (C5: a blanket's body rows and border rounds counted apart,
+ * "Row 4 of 250", "Border round 4 of 4", not "Rnd 4 of 254").
+ */
+function stepLabel(graph: Graph, v: number): string {
+  return graph.pieces?.length ? roundProgressLabel(graph, v) : chartStepLabel(graph.rounds, Math.max(0, Math.min(graph.rounds.length - 1, v)));
 }
 
 /** The progress slider's name: Rows for a piece worked in rows, Rounds for rounds, both for a mix

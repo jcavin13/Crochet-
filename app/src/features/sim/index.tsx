@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { PatternPicker, patternHref, useCurrentPattern, useStitchParams } from '@/app';
 import type { Pattern } from '@/core/graph';
-import { analyzeFlatness, verdictLabel, type RoundClass } from '@/core/flatness';
+import { analyzeFlatness, plainFlatness, verdictLabel, type RoundClass } from '@/core/flatness';
 import { paramSetById, paramsFile, simConfig, type ParamSet } from '@/core/params';
 import { usePersistentState } from '@/store';
 import {
@@ -13,7 +13,11 @@ import {
 import { SimView, usePalette, type ColorBy, type SimStatus } from './SimView';
 import { BlockVerdict } from './BlockVerdict';
 import { ClosedAssembly } from './ClosedAssembly';
-import { closedShapeNote, explainDisagreement, flatIntended, modeText, pieceKind, pinsSentence, regionsSentence, unitWord, verdictReliability, type PieceKind, type SimMode } from './explain';
+import {
+  APPROX_FAST, APPROX_FAST_TITLE, APPROX_UNSETTLED, BLOCKED_SHAPE_NOTE, checkAgrees, checkName, closedShapeNote, explainDisagreement, flatIntended, modeText, pieceKind,
+  pinsSentence, regionsSentence, shapeMeasures, shapeRowLabel, sizeWords, unitWord, verdictReliability, type PieceKind, type SimMode,
+} from './explain';
+import { chartStepLabel } from '@/features/chart/stepLabel';
 import type { PinMode } from '@/core/sim';
 import { pieceColor, roundColor, toCss, type Palette } from './topology';
 import './sim.css';
@@ -63,6 +67,8 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
   const prefs = { ...DEFAULT_PREFS, ...stored };
   const params = ((prefs.paramsId && paramSetById(prefs.paramsId)) || auto.selected) as unknown as ParamSet;
   const nRounds = pattern.graph.rounds.length;
+  // (C5) a blanket's body rows and border rounds are counted apart, as on the chart slider
+  const rowsAndRounds = pattern.graph.rounds.some((r) => r.kind === 'row') && pattern.graph.rounds.some((r) => r.kind === 'round');
   const [round, setRound] = useState(nRounds - 1);
   // a project (several pieces): the progress slider steps through the pieces (the blanket assembles
   // piece by piece); each step shows everything up to that piece's last round
@@ -87,7 +93,7 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
 
   const analyticRound = flat.rounds[round];
   // the rule core/flatness judged this round by: the circle rule, the n-gon corner rule, the border's edge fit
-  const ruleName = analyticRound?.shape === 'polygon' ? 'Corner rule' : analyticRound?.shape === 'border' ? 'Edge fit' : analyticRound?.shape === 'rows' ? 'Rows' : 'Count rule';
+  const ruleName = checkName(analyticRound?.shape);
   const ready = status?.phase === 'ready' && status.shownRound === round;
 
   // play: step through the rounds (a project: the pieces), waiting for each one to be solved
@@ -149,7 +155,7 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
             ) : (
               <Slider label="Show up to" min={0} max={Math.max(0, nRounds - 1)} value={round}
                 onChange={(v) => { setPlaying(false); setRound(v); }}
-                format={(v) => `${pattern.graph.rounds[v]?.label ?? v + 1} (${v + 1} of ${nRounds})`} />
+                format={(v) => (rowsAndRounds ? chartStepLabel(pattern.graph.rounds, v) : `${pattern.graph.rounds[v]?.label ?? v + 1} (${v + 1} of ${nRounds})`)} />
             )}
           </div>
           <Legend by={prefs.colorBy} nRounds={nRounds} kind={kind} palette={palette} scale={status?.strainScale ?? 0.1} yarn={pattern.meta.palette}
@@ -196,7 +202,7 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
                   <>
                     <BlockVerdict flat={blk.flat} />
                     {reliability && <p className="sim-explain sim-unreliable" role="note" data-testid="sim-block-unreliable">{reliability.note}</p>}
-                    <p className="sim-explain">{blk.flat.message}</p>
+                    <p className="sim-explain">{plainFlatness(blk.flat.message)}</p>
                     <p className="small muted">
                       {pinsSentence(blk.flat, kind)}
                       {' '}{Math.round(blk.flat.needed * 100) === 0 ? 'Needs no stretch to block' : `Needs ${Math.round(blk.flat.needed * 100)} % stretch to block`}
@@ -229,11 +235,11 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
           <Card>
             <h2 className="ui-card__title">Shape</h2>
             <dl className="sim-shape">
-              <dt>{table ? 'On a table' : 'Free 3D (tendency)'}</dt>
+              <dt>{shapeRowLabel(mode)}</dt>
               <dd>
-                {m ? <><ShapeBadge shape={m.class} qualifier="tendency">{`tends to ${m.class === 'flat' ? 'lie flat' : m.class}`}</ShapeBadge><span className="small">A {m.A.toFixed(2)} · W {m.W.toFixed(2)}</span>
-                  {approximate && <Badge tone="warning">{unsettled ? 'approximate — did not fully settle' : 'approximate (fast solve)'}</Badge>}</>
-                  : <span className="small muted">{status?.phase === 'error' ? 'failed' : blocked ? 'switch to Free or On a table' : held ? 'not started (large piece)' : 'solving…'}</span>}
+                {m ? <><ShapeBadge shape={m.class} qualifier="tendency">{`tends to ${m.class === 'flat' ? 'lie flat' : m.class}`}</ShapeBadge><span className="small" title={shapeMeasures(m).title} data-testid="sim-shape-measures">{shapeMeasures(m).text}</span>
+                  {approximate && <Badge tone="warning" title={unsettled ? undefined : APPROX_FAST_TITLE}>{unsettled ? APPROX_UNSETTLED : APPROX_FAST}</Badge>}</>
+                  : <span className="small muted">{status?.phase === 'error' ? 'failed' : blocked ? BLOCKED_SHAPE_NOTE : held ? 'not started (large piece)' : 'solving…'}</span>}
               </dd>
               <dt>{ruleName}</dt>
               <dd>
@@ -241,7 +247,7 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
                   ? <><ShapeBadge shape={analyticRound.class}>{analyticRound.class === 'flat' && verdictLabel(analyticRound) !== 'flat' ? verdictLabel(analyticRound) : undefined}</ShapeBadge>{analyticRound.shape === 'circle' && <span className="small">{pct(analyticRound.e)}</span>}</>
                   : <Badge>n/a</Badge>}
               </dd>
-              {m && <><dt>Size</dt><dd className="small">Rg {(m.Rg / 10).toFixed(1)} cm · edge radius {(m.outer_radius / 10).toFixed(1)} cm</dd></>}
+              {m && <><dt>Size</dt><dd className="small" title={sizeWords(m).title}>{sizeWords(m).text}</dd></>}
             </dl>
             {status?.regions && round === nRounds - 1 && (
               <div className="sim-regions" data-overall={status.regions.overall}>
@@ -262,21 +268,21 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
             {m && (
               <p className="sim-explain">
                 {pattern.graph.rounds[round]?.label ?? 'This round'}: the simulated piece {CLASS_WORD[m.class]}
-                {m.class === 'flat' ? '' : m.class === 'cup' ? ` (depth A = ${m.A.toFixed(2)} of its size)` : ` (waviness W = ${m.W.toFixed(2)})`}.
-                {' '}{explanation ?? (approximate ? `The ${ruleName.toLowerCase()} points the same way, but this state is approximate.` : `The ${ruleName.toLowerCase()} points the same way.`)}
+                {m.class === 'flat' ? '' : m.class === 'cup' ? ` (about ${Math.round(m.A * 100)} % as deep as its size)` : ` (the edge waves by about ${Math.round(m.W * 100)} % of its size)`}.
+                {' '}{explanation ?? checkAgrees(analyticRound?.shape, approximate)}
               </p>
             )}
             {approximate && (
               <p className="sim-explain sim-approx" role="note">
                 <Icon name="alert" size={16} />{' '}
                 {unsettled
-                  ? 'Approximate — the solver did not fully settle (it hit its iteration limit), so A, W and the shape class may still change. Treat them as a rough tendency.'
-                  : 'Approximate — this large piece was solved to a looser tolerance, so A and W are rough and a shape with several stable forms may settle differently.'}
+                  ? 'Approximate — the solver did not fully settle (it hit its iteration limit), so the shape and its depth and edge-wave measures may still change. Treat them as a rough tendency.'
+                  : 'Approximate — this large piece was solved to a looser tolerance, so its depth and edge-wave measures are rough and a shape with several stable forms may settle differently.'}
               </p>
             )}
             {closedNote && <p className="sim-explain muted">{closedNote}</p>}
             {analyticRound && analyticRound.class !== 'n/a' && (analyticRound.class !== 'flat' || analyticRound.slackOnly || analyticRound.afterBlocking || analyticRound.shape !== 'circle') && (
-              <p className="sim-explain muted">{analyticRound.message}</p>
+              <p className="sim-explain muted">{plainFlatness(analyticRound.message)}</p>
             )}
           </Card>
 
@@ -302,13 +308,13 @@ function SimScreen({ id, pattern, title }: { id: string; pattern: Pattern; title
               <li>Stitch-level springs, not yarn: it shows the shape, not the drape or the texture.</li>
               <li>Typical stitch sizes for the chosen yarn and hook (estimated, not measured); your tension will differ.</li>
               <li>No gravity, no stuffing, and no self-collision: strong ruffles may pass through themselves, and closed shapes relax like an empty bag.</li>
-              <li>It reacts to mismatches of a few percent; the count rule tolerates ±{Math.round(simConfig.flatness.tol * 100)} %. When they differ, neither is the final word: the 3D shape is a tendency, not a verdict.</li>
+              <li>It reacts to mismatches of a few percent; the stitch-count check allows ±{Math.round(simConfig.flatness.tol * 100)} %. When they differ, neither is the final word: the 3D shape is a tendency, not a verdict.</li>
               <li>Ruffled and closed shapes have several stable forms; the one shown is one of them.</li>
             </ul>
             {status && (
               <p className="small muted">
                 {status.nNodes} stitches · {status.renderer === 'webgl' ? '3D' : 'flat projection'}
-                {status.accuracy === 'fast' && ' · large piece: solved to a looser tolerance, so A and W are approximate'}
+                {status.accuracy === 'fast' && ' · large piece: solved to a looser tolerance, so the shape measures are approximate'}
                 {status.converged === false && ' · did not fully settle'}
               </p>
             )}
