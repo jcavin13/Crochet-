@@ -237,7 +237,7 @@ export function generateOval(d: OvalDesign, params: ParamSet): GenerateResult {
   const rawText = (ls: string[]) => [...head, ...ls].join('\n') + '\n';
   const check = (ls: string[]) => {
     const c = compilePattern(generatedNotation2(rawText(ls)).text);
-    return c.pattern ? { c, f: analyzeFlatness(c.pattern.graph, params) } : null;
+    return c.pattern ? { c, f: analyzeFlatness(c.pattern.graph, params, { rule: 'v0.4.4' }) } : null;
   };
   o.rounds.forEach((r, i) => {
     const ends = endRuns(below).map(([, len]) => len);
@@ -268,10 +268,10 @@ export function generateOval(d: OvalDesign, params: ParamSet): GenerateResult {
   let compiled = compilePattern(text);
   // the symmetry declared is the symmetry the stitches have (engine 6's rule): the two ends are worked
   // from a round start that walks, so an oval is often only near-D2; declare what the check finds.
-  // (The check reads the foundation as a ring here, as it did when these patterns were first made, so
-  // their text stays as it was; read as a line, more ovals bear out C2 or D2 — docs/generators_v7_plan.md.)
+  // Generators v7: the check reads the foundation chain as a line (as the symmetry page does), so the
+  // half turn of an oval is recognised (the frozen oval presets keep the text the ring reading gave)
   if (compiled.pattern) {
-    const got = analyzeSymmetry(compiled.pattern.graph, { intended: 'D2', foundation: 'ring' }).group;
+    const got = analyzeSymmetry(compiled.pattern.graph, { intended: 'D2' }).group;
     if (got !== 'D2') {
       text = text.replace(/^symmetry: D2\n/m, /^[CD]\d+$/.test(got) && got !== 'C1' ? `symmetry: ${got}\n` : '');
       compiled = compilePattern(text);
@@ -279,7 +279,8 @@ export function generateOval(d: OvalDesign, params: ParamSet): GenerateResult {
   }
   const diagnostics = compiled.diagnostics.filter((x) => x.severity !== 'info').map((x) => ({ severity: x.severity, code: x.code, message: x.message }));
   const pattern = compiled.pattern;
-  const flatness = pattern ? analyzeFlatness(pattern.graph, params) : undefined;
+  // generators v7: judged by the rule the app displays (v0.4.4)
+  const flatness = pattern ? analyzeFlatness(pattern.graph, params, { rule: 'v0.4.4' }) : undefined;
   const roundLines = text.split('\n').filter((l) => /^Rnd \d+/.test(l));
   const kinds: OvalRound[] = [{ kind: 'solid', st: o.st }, ...o.rounds];
   const rounds: GeneratedRound[] = roundLines.map((line, i) => {
