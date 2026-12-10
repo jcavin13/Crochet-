@@ -85,10 +85,11 @@ export const MODE_TEXT: Record<SimMode, string> = {
 /**
  * (A4, A6, 2026-12-10) What kind of piece the view shows, for its wording only (no physics):
  * `rows` — worked in rows (`border`: rows with border rounds round them); `closed` — a 3D form (a
- * round closes the shape: amigurumi, spheres); `lace` — chain spaces or thread, where the free state's
- * crumpling is the thread's lack of stiffness.
+ * round closes the shape: amigurumi, spheres); `lace` — chain spaces (open work); `thread` — worked
+ * in crochet cotton, where the free state's crumpling is the thread's lack of stiffness (a moss-stitch
+ * throw in worsted has chain spaces but is not thread).
  */
-export interface PieceKind { rows: boolean; border: boolean; closed: boolean; lace: boolean }
+export interface PieceKind { rows: boolean; border: boolean; closed: boolean; lace: boolean; thread?: boolean }
 
 export function pieceKind(graph: Graph, flat: { rounds: { closing?: boolean }[] } | null, paramsId?: string): PieceKind {
   const kinds = graph.rounds.map((r) => r.kind);
@@ -98,6 +99,7 @@ export function pieceKind(graph: Graph, flat: { rounds: { closing?: boolean }[] 
     border: nRows > 0 && nRows < kinds.length,
     closed: !!flat?.rounds.some((r) => r.closing),
     lace: graph.spaces.some((s) => s.kind === 'chsp') || !!paramsId?.startsWith('thread'),
+    thread: !!paramsId?.startsWith('thread'),
   };
 }
 
@@ -114,7 +116,8 @@ export function modeText(mode: SimMode, k: PieceKind): string {
   const grown = k.rows ? (k.border ? 'grown row by row, then its border' : 'grown row by row') : 'grown round by round';
   const why = k.closed
     ? 'it has no stuffing, so a closed form relaxes like an empty bag'
-    : k.lace ? 'lace crumples here because thread has almost no stiffness' : 'a flat piece may crumple a little here';
+    : k.thread ? 'lace crumples here because thread has almost no stiffness'
+      : k.lace ? 'open work may crumple here' : 'a flat piece may crumple a little here';
   return `Free: ${grown} and let go in space, with nothing to hold it — a tendency, not a verdict; ${why}.`;
 }
 

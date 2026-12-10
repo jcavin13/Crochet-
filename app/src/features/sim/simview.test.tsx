@@ -126,6 +126,11 @@ describe('A4: pieces in rows get row words and are drawn upright', () => {
     expect(modeText('blocked', k)).toMatch(/pinned flat round its edge/);
     expect(modeText('free', k)).toMatch(/grown row by row/);
     expect(modeText('free', k)).not.toMatch(/lace/);
+    // the thread note only for thread: a worsted piece with chain spaces (a moss throw) is not told about thread
+    expect(pieceKind(p.graph, null, 'thread-10_1.5mm').thread).toBe(true);
+    expect(pieceKind(p.graph, null, 'worsted-4_5.0mm').thread).toBe(false);
+    expect(modeText('free', { rows: false, border: false, closed: false, lace: true, thread: true })).toMatch(/thread has almost no stiffness/);
+    expect(modeText('free', { rows: false, border: false, closed: false, lace: true, thread: false })).not.toMatch(/thread/);
     // a round piece keeps its points and valleys
     const round = { rows: false, border: false, closed: false, lace: true };
     expect(pinsSentence({ pins: new Array(12).fill({ node: 0, x: 0, y: 0 }), repeats: 6, valleys: true, symmetric: true }, round)).toBe('12 pins at the 6 points and the valleys between them, placed symmetrically.');
