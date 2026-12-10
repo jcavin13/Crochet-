@@ -54,8 +54,10 @@ class RouteErrorBoundary extends Component<{ children: ReactNode; resetKey: stri
           <Link className={buttonClass(keys.length ? 'default' : 'primary')} to="/">Go home</Link>
         </>}
       >
-        {this.state.error.message || 'Something went wrong while drawing this page.'} Your patterns are safe — they are stored separately.
+        {/* plain words first; the error's own text (often a programmer's message) after, as a detail */}
+        Something went wrong while drawing this page. Your patterns are safe — they are stored separately.
         {keys.length > 0 && ' Reset this designer clears only the design you were working on here, so it opens with its starting design.'}
+        {this.state.error.message && <><br /><span className="small muted route-error__detail">Details: {this.state.error.message}</span></>}
       </EmptyState>
     );
   }

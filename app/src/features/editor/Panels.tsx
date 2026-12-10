@@ -4,6 +4,8 @@ import { colorRuns } from '@/core/graph';
 
 const sevIcon = { error: 'error', warning: 'alert', info: 'info' } as const;
 const sevOrder = { error: 0, warning: 1, info: 2 } as const;
+/** What the line under a problem says instead of its internal code. */
+export const sevWord = { error: 'error', warning: 'check this', info: 'note' } as const;
 
 /** A non-compiler hint with a position (e.g. a symmetry defect), shown apart from diagnostics. */
 export interface Hint { message: string; line: number; col: number; endLine: number; endCol: number; kind: string }
@@ -86,14 +88,15 @@ function DiagItems({ diagnostics: sorted, onJump }: { diagnostics: Diagnostic[];
     <ul className="ed-diags">
       {sorted.map((d, i) => (
         <li key={i}>
-          <button type="button" className="ed-diag" data-sev={d.severity} onClick={() => onJump(d)}>
+          {/* the diagnostic code (E_SYNTAX…) is for reports, not for reading: kept as a data attribute */}
+          <button type="button" className="ed-diag" data-sev={d.severity} data-code={d.code} onClick={() => onJump(d)}>
             <Icon name={sevIcon[d.severity]} size={18} />
             <span className="ed-diag__body">
               <span className="ed-diag__msg">{d.message}</span>
               <span className="ed-diag__meta">
                 line {d.line}, col {d.col}
                 <span aria-hidden="true"> · </span>
-                <code>{d.code}</code>
+                {sevWord[d.severity]}
               </span>
             </span>
           </button>

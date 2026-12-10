@@ -1,6 +1,6 @@
 // Doily designer: a layer-by-layer builder with suggestions, visible automatic sizing, undo/redo,
 // a build-up scrubber on the chart, symmetry analysis and a blocking template.
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Badge, Button, Card, Icon, IconButton, Input, Menu, Page, SegmentedControl, ShapeBadge, Slider, SplitPane, Toggle, toast,
@@ -582,7 +582,8 @@ export function Stat({ k, v, hint }: { k: string; v: string; hint?: string }) {
   return (
     <div className="dz-stat" title={hint}>
       <span className="dz-stat__k">{k}</span>
-      <span className="dz-stat__v">{v}</span>
+      {/* a narrow tile breaks a long value only after a "·" ("≈ 9.2 m ·" / "1.6 g") */}
+      <span className="dz-stat__v">{v.split(' · ').map((part, i, all) => <Fragment key={i}>{i > 0 && ' '}<span className="dz-stat__part">{part}{i < all.length - 1 ? ' ·' : ''}</span></Fragment>)}</span>
       {hint && <span className="dz-stat__h">{hint}</span>}
     </div>
   );
