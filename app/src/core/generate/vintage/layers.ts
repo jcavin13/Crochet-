@@ -10,7 +10,7 @@
  */
 import type { Entry, Height, Item, Op, ParamValue, RoundParams } from '../types';
 import {
-  P, allowedHeights, anchorAll, anchorOps, bandOps, grid, num, range, spaceSlots, spread, st, stitchCount,
+  P, allowedHeights, anchorAll, anchorOps, bandOps, grid, mirrored, num, range, spaceSlots, spread, st, stitchCount,
   type Candidate, type Motif, type MotifCtx,
 } from '../motifkit';
 import { sectorEntries } from '../emit';
@@ -26,6 +26,18 @@ const firstSpLen = (prev: Entry[]) => (prev.find((e) => e.kind === 'sp') as { le
 const leadRun = (prev: Entry[]) => { let n = 0; for (const e of prev) { if (e.kind !== 'st') break; n++; } return n; };
 /** Anchor counts per repeat on `a` stitches with at most `maxSkip` skipped between. */
 const anchorRange = (a: number, maxSkip: number, hi = a) => range(Math.max(1, Math.ceil(a / (maxSkip + 1))), Math.min(a, hi));
+/**
+ * Engine 7: the anchors of a loop round placed by the mirror axes of the round below, every symmetric
+ * arrangement (anchorAll), where the round below has axes; else (or when no arrangement is symmetric)
+ * the one ordinary arrangement.
+ * Before engine 7 these layers never read the axes, the first round to lose a planned mirror in a
+ * third of the doilies that lost it (docs/generators_v7_plan.md (i)).
+ */
+function anchorsOf(ctx: MotifCtx, o: Parameters<typeof anchorOps>[1]): { ops: Op[]; cost: number }[] {
+  if ((ctx.engine ?? 0) >= 7 && mirrored(ctx.prev)) { const all = anchorAll(ctx.prev, o); if (all.length) return all; }
+  const r = anchorOps(ctx.prev, o);
+  return r ? [r] : [];
+}
 
 /* ================================================================== covered arches (Beeton) */
 
@@ -69,8 +81,7 @@ const covered: Motif = {
         } else if (ctx.prev.kind === 'solid') {
           const a = stitchCount(ctx.prev.entries);
           for (const per of vals(fixed, 'per', anchorRange(a, 20, Math.max(1, Math.floor(a / 2)))).map(Number)) {
-            const r = anchorOps(ctx.prev, { m: per, group: () => [st(P('sc'))], chain: L, maxSkip: 20 });
-            if (r) out.push({ params: { ch: L, per }, ops: r.ops, cost: lcost + r.cost });
+            for (const r of anchorsOf(ctx, { m: per, group: () => [st(P('sc'))], chain: L, maxSkip: 20 })) out.push({ params: { ch: L, per }, ops: r.ops, cost: lcost + r.cost });
           }
         } else {
           // on lace: an anchor in every loop, or only in the longest loops of each repeat
@@ -79,8 +90,7 @@ const covered: Motif = {
           const longest = slots.filter((x) => x.len === top).length;
           for (const m of vals(fixed, 'per', [...new Set([slots.length, longest])]).map(Number)) {
             if (m === slots.length) {
-              const r = anchorOps(ctx.prev, { m, group: () => [st(P('sc'))], chain: L });
-              if (r) out.push({ params: { ch: L, per: m }, ops: r.ops, cost: lcost + r.cost });
+              for (const r of anchorsOf(ctx, { m, group: () => [st(P('sc'))], chain: L })) out.push({ params: { ch: L, per: m }, ops: r.ops, cost: lcost + r.cost });
             } else if (m === longest) {
               const ops: Op[] = [];
               for (const sl of slots) {
@@ -169,14 +179,12 @@ const net: Motif = {
         if (ctx.prev.kind === 'solid') {
           const a = stitchCount(ctx.prev.entries);
           for (const per of vals(fixed, 'per', anchorRange(a, 6)).map(Number)) {
-            const r = anchorOps(ctx.prev, { m: per, group: () => [st(P('sc'))], chain: L, maxSkip: 6 });
-            if (r) out.push({ params: { ch: L, per }, ops: r.ops, cost: lcost + r.cost });
+            for (const r of anchorsOf(ctx, { m: per, group: () => [st(P('sc'))], chain: L, maxSkip: 6 })) out.push({ params: { ch: L, per }, ops: r.ops, cost: lcost + r.cost });
           }
         } else {
           const p = loopsOf(ctx.prev.entries).length;
           for (const m of vals(fixed, 'per', [p, 2 * p]).map(Number)) {
-            const r = anchorOps(ctx.prev, { m, group: () => [st(P('sc'))], chain: L, double: true });
-            if (r) out.push({ params: { ch: L, per: m }, ops: r.ops, cost: lcost + r.cost });
+            for (const r of anchorsOf(ctx, { m, group: () => [st(P('sc'))], chain: L, double: true })) out.push({ params: { ch: L, per: m }, ops: r.ops, cost: lcost + r.cost });
           }
         }
       }
