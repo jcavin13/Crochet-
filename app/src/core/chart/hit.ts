@@ -70,7 +70,8 @@ export function roundAt(layout: ChartLayout, x: number, y: number, upto?: number
   // a mitred frame (turned round its rectangle) or rows turned beside the block (a crosswise
   // edging's heading row): the rows' heights are the strip's, not the page's — the row is the one
   // of the stitch (or chain) under the point
-  if (layout.mitre || layout.rounds.some((r) => r.side)) return nearestRound(layout, x, y, upto);
+  // (lobes, lobes.ts: no round is a ring about the centre — the round of the nearest symbol)
+  if (layout.mitre || layout.rounds.some((r) => r.side || r.lobed)) return nearestRound(layout, x, y, upto);
   const h0 = layout.mode === 'radial' ? Math.hypot(x, y) : -(layout.wave ? y + waveZ(layout.wave, x) : y);
   // a body in rows with a border round it: rows only over the body, border rounds round it
   const body = layout.shape?.kind === 'border' ? layout.shape.rect : null;
