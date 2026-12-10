@@ -9,7 +9,7 @@
  * the state at that size. Resumable (`run(deadline)`) so the viewer never blocks.
  */
 import { simConfig as defaultConfig, type SimConfig } from '../params';
-import { Lbfgs, type LbfgsStatus, now as clock, springEnergy, type SpringSet } from './lbfgs';
+import { Lbfgs, type LbfgsStatus, now as clock, springEnergy2, type SpringSet } from './lbfgs';
 import { COURSE, FAN_ON_LOOP, WALE, countsAsStitch, type Network } from './network';
 import { onArm } from './spine';
 import { analyzeFlatness, midRingCovers } from '../flatness';
@@ -900,11 +900,12 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
   for (let p = 0; p < N; p++) if (inc[p] && !pinned[p]) free.push(p);
   // (2026-12-10) the energy and gradient loops index a typed copy (the solve spends most of its time there)
   const freeIdx = Int32Array.from(free), nFree = freeIdx.length;
-  const Y3 = new Float64Array(3 * N), G3 = new Float64Array(3 * N);
+  // (2026-12-10) the plane only: z is 0 throughout and adds nothing (springEnergy2)
+  const Y2 = new Float64Array(2 * N), G2 = new Float64Array(2 * N);
   let base = new Float64Array(2 * N);   // the fixed coordinates (pins) and start
   const load = (x: Float64Array) => {
-    for (let p = 0; p < N; p++) { Y3[3 * p] = base[2 * p]; Y3[3 * p + 1] = base[2 * p + 1]; Y3[3 * p + 2] = 0; }
-    for (let q = 0; q < nFree; q++) { const p = freeIdx[q]; Y3[3 * p] = x[2 * q]; Y3[3 * p + 1] = x[2 * q + 1]; }
+    Y2.set(base);
+    for (let q = 0; q < nFree; q++) { const p = freeIdx[q]; Y2[2 * p] = x[2 * q]; Y2[2 * p + 1] = x[2 * q + 1]; }
   };
   // fan contact (physics.md §7.3): consecutive fan stitch tops keep their angular order
   const contact = barPairs(net, bars, config.k_course * bc.order_stiffness);
@@ -914,11 +915,11 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
   let sNow = 1;
   const fg = (x: Float64Array, g: Float64Array) => {
     load(x);
-    let E = springEnergy(springs, Y3, G3);
-    if (order.a.length) E += orderEnergy(order, Y3, G3, sNow);
-    if (contact.a.length) E += barEnergy(contact, Y3, G3);
-    if (rings.a.length) E += ringEnergy(rings, Y3, G3);
-    for (let q = 0; q < nFree; q++) { const p = freeIdx[q]; g[2 * q] = G3[3 * p]; g[2 * q + 1] = G3[3 * p + 1]; }
+    let E = springEnergy2(springs, Y2, G2);
+    if (order.a.length) E += orderEnergy(order, Y2, G2, sNow, 2);
+    if (contact.a.length) E += barEnergy(contact, Y2, G2, 2);
+    if (rings.a.length) E += ringEnergy(rings, Y2, G2, 2);
+    for (let q = 0; q < nFree; q++) { const p = freeIdx[q]; g[2 * q] = G2[2 * p]; g[2 * q + 1] = G2[2 * p + 1]; }
     return E;
   };
 
@@ -966,7 +967,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
     // the pins' pull: dE/ds = sum over pins of dE/dx_pin . (A - c) (A = T but for pins on one ring)
     fg(opt.x, new Float64Array(opt.x.length));
     let dEds = 0;
-    nodes.forEach((i, k) => { dEds += G3[3 * i] * (A[2 * k] - c[0]) + G3[3 * i + 1] * (A[2 * k + 1] - c[1]); });
+    nodes.forEach((i, k) => { dEds += G2[2 * i] * (A[2 * k] - c[0]) + G2[2 * i + 1] * (A[2 * k + 1] - c[1]); });
     const pull = pinArm > 0 ? dEds / pinArm : 0;
     const Y = Float64Array.from(base);
     free.forEach((p, q) => { Y[2 * p] = opt.x[2 * q]; Y[2 * p + 1] = opt.x[2 * q + 1]; });

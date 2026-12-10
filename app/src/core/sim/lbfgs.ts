@@ -53,6 +53,36 @@ export function springEnergy(s: SpringSet, x: Float64Array, g: Float64Array): nu
 }
 let scratch: Float64Array | null = null;
 
+/**
+ * (2026-12-10) springEnergy for points in the plane (x [2n], g [2n]): the same arithmetic on x and y
+ * as springEnergy with every z = 0 (dz² = 0 adds nothing to r²), bit for bit, without the z pass.
+ */
+export function springEnergy2(s: SpringSet, x: Float64Array, g: Float64Array): number {
+  const n2 = 2 * s.n;
+  if (!scratch2 || scratch2.length < n2) scratch2 = new Float64Array(n2);
+  const gJ = scratch2;
+  g.fill(0);
+  gJ.fill(0, 0, n2);
+  let sum = 0;
+  const { I, J, L, kL, slack, m } = s;
+  for (let q = 0; q < m; q++) {
+    const a = 2 * I[q], b = 2 * J[q];
+    const dx = x[a] - x[b], dy = x[a + 1] - x[b + 1];
+    const r = Math.sqrt(dx * dx + dy * dy);
+    let e = r - L[q];
+    if (slack[q] && e < 0) e = 0;
+    const k = kL[q];
+    sum += k * (e * e);
+    const c = (k * e) / (r > 1e-12 ? r : 1e-12);
+    const fx = dx * c, fy = dy * c;
+    g[a] += fx; g[a + 1] += fy;
+    gJ[b] += fx; gJ[b + 1] += fy;
+  }
+  for (let i = 0; i < n2; i++) g[i] -= gJ[i];
+  return 0.5 * sum;
+}
+let scratch2: Float64Array | null = null;
+
 export type Objective = (x: Float64Array, g: Float64Array) => number;
 
 export interface LbfgsOptions {
