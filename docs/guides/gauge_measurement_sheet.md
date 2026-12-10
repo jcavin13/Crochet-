@@ -28,7 +28,10 @@ piece next to the ruler is welcome but not needed.
 
 Everything in the app scales from the width and height of one stitch.
 
-Make two swatches in your usual worsted yarn, worked back and forth in rows (US terms):
+Make two swatches in your usual worsted yarn, worked back and forth in rows (US terms). "Usual
+worsted" means the medium-weight yarn you use most (US weight 4; aran or 10-ply elsewhere) with
+the hook you normally use for it. If you mostly use another weight, use that, and note the weight,
+fibre and hook size at the top; use the same yarn and hook for every task you want to compare.
 
 | swatch | chain | rows | measure |
 |---|---|---|---|

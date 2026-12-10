@@ -208,3 +208,14 @@ Closed in these batches: **three breaks of old seeds found before merge and fixe
 - Review findings R3, R5, R6, R10, R11, R13–R16, R19, R21, R23 → fixed (see `docs/review.md` and the README).
 - **Batch of 2026-12-05 (dev branch):** stitches between two stitches, `trtr`/`qtr`, four vintage forms restored incl. Kerzman Rnd 8; symmetry reads gap legs (Clark coaster D11); flatness: slip stitch and ch-1 at a point tip sit on the point; one-round leaves compile (`other side of` a chain made in the same round); chart: picots on top (C3), join ties at every zoom (J4), wider 12-point arm view (S5), ripple border legs (C1), C2C tiles, reversed rounds, tier in export, 50,000-stitch cap; "Copy as text" folds repeats and back button closes sheets (M6); doily designer leaves / layered petals / picot join / spikes; C2C 3D no longer blank with a false verdict; between-stitch anchors placed midway in the sim.
 - **Batch of 2026-12-06 (dev branch):** corpus batch 5 (11 pieces); notation: filet first mesh, hook-end loops, `turn, dc in same st as join`, unturned rows, leg lists; C2C generator in the blanket studio; designers: picot scallops, shell and loop crown, long-spoke wheel, loop fringe, chain mesh, crab edge, popcorn / puff rings, raised clusters, turned ridges, graduated points, shell-tier star; chart: C2C grids with borders, crosswise edging layout, upright filet, level unjoined rounds, distinct crab glyph, load-calibrated timing tests; blocked view: side-by-side fans, C2C tiles, leaf-ring square, framed star, crab square, row pieces; motif travel bug over spaces fixed (no sampler seed gives compiler diagnostics); symmetry reads an unjoined round that opens with a slip stitch.
+
+## Generators v7 follow-ups (2026-12-10)
+
+- **G8 — v7 generation is slower.** Doily median 2.9–7.5 s, 90th percentile up to 17.5 s (was 1.2–1.9 s); mandala 2.3 s (was 1.4 s), measured on a loaded machine. Open.
+- **G9 — "Regenerate with the latest designer" reruns the saved settings on the design's own engine,** not the newest. Open.
+- **G10 — Doily mirror rate at a set size is 42–47 %** (71 % with no size). Mirrors are lost mostly in rays, exchange, petal ring and net layers. Open.
+- **G11 — Doily round-count setting is loose** now that size decides the number of layers. Open.
+- **G12 — `core/mine/catalogue.json` not regenerated:** doing so changes the "after vintage piece" preset keys. Open.
+- **G13 — Converter wording:** the notation converter writes `sl st in same st, sl st in next N sts` where the generator writes `sl st in next N sts` (same stitches). Open.
+- **G14 — Tatting-ring spaces:** the generator counts only arcs as spaces; the compiler also counts the rings. Open.
+- The two tangled generated charts (mandala v4 seed 125, doily v6 seed 163) came from removed samplers; 0 of 200 per designer under v7. Closed.
