@@ -384,10 +384,31 @@ describe('rows (1, 3.3)', () => {
     expect(r3[r3.length - 1].into).toEqual([{ node: r2[2].id }]);
   });
 
-  it('explicit turn in a row is accepted and redundant (info)', () => {
+  it('explicit turn at the end or start of a row is accepted without a note (E4) and changes nothing', () => {
     const r = compilePattern('Row 1: ch 6, sc in 2nd ch from hook, sc in each ch across, turn. (5)\nRow 2: ch 1, sc in each st across. (5)');
-    expect(r.diagnostics.map((d) => d.code)).toEqual(['I_REDUNDANT_TURN']);
+    expect(r.diagnostics.map((d) => d.code)).toEqual([]);
     expect(r.pattern!.graph.rounds[1].turned).toBe(true);
+    // the usual ways rows are written: the first-row form with a turn, `ch 1, turn, …`, `turn, ch 1, …`, `…, ch 1, turn.`
+    const plain = 'Row 1: ch 11, sc in 2nd ch from hook and each ch across. (10)\nRow 2: ch 1, sc in each st across. (10)\nRow 3: ch 1, sc in each st across. (10)';
+    const forms = [
+      'Row 1: ch 11, sc in 2nd ch from hook and each ch across, turn. (10)\nRow 2: ch 1, turn, sc in each st across. (10)\nRow 3: turn, ch 1, sc in each st across. (10)',
+      'Row 1: ch 11, sc in 2nd ch from hook and each ch across. (10)\nRows 2-3: ch 1, turn, sc in each st across, turn. (10)',
+    ];
+    const base = compilePattern(plain);
+    expect(base.diagnostics).toEqual([]);
+    const strip = (g: Graph) => JSON.stringify(g, (k, v) => (k === 'src' || k === 'span' ? undefined : v));
+    for (const t of forms) {
+      const f = compilePattern(t);
+      expect(f.diagnostics.map((d) => d.code), t).toEqual([]);
+      expect(strip(f.pattern!.graph)).toBe(strip(base.pattern!.graph));
+    }
+  });
+
+  it('a turn in the middle of a row, with stitches after it, is still noted (info)', () => {
+    const r = compilePattern('Row 1: ch 6, sc in 2nd ch from hook, sc in next 2 ch, turn, sc in each ch across. (5)');
+    expect(r.diagnostics.map((d) => d.code)).toEqual(['I_REDUNDANT_TURN']);
+    expect(r.diagnostics[0].severity).toBe('info');
+    expect(r.pattern).toBeDefined();
   });
 
   it('a trailing unworked counting turning chain in a row is an info, not a warning', () => {
