@@ -144,7 +144,7 @@ function Detail({ slug }: { slug: string }) {
           <Card className="stack">
             <div className="dz-label">Provenance</div>
             <p className="small">{h.source}</p>
-            <p className="small"><Badge tone="outline">{h.license ?? 'Public domain'}</Badge> {it.confidence && <Badge>reading: {it.confidence}</Badge>}</p>
+            <p className="small vin-prov-badges"><Badge tone="outline">{h.license ?? 'Public domain'}</Badge> {it.confidence && <Badge>reading: {it.confidence}</Badge>}</p>
             <p className="small muted">{PROVENANCE}</p>
             {c?.choices.length ? (
               <>
