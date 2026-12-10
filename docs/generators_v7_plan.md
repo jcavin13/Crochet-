@@ -1,10 +1,11 @@
 # Generators v7: plan, and what was done (2026-12-10)
 
 Written 2026-12-08 in answer to audit 2 §4 (docs/audit/2026-12-08-independent-audit-2.md) as a report.
-**Status 2026-12-10: part A implemented** under the seed contract (decision 65): doily "surprise me"
-version 7, mandala version 5 (both on engine 7), edging generator 3, the oval line reading. Frozen
-presets are checked as text (`presets:freeze --check` no longer re-runs generators), so none of this
-touched `data/presets/`. Measured with `app/scripts/generator-stats.ts` (UI defaults: doily thread,
+**Status 2026-12-10: part A implemented, part B mostly** under the seed contract (decision 65):
+doily "surprise me" version 7, mandala version 5 (both on engine 7), edging generator 3, the oval line
+reading; the older samplers and the mandala page's four style tabs removed. Frozen presets are checked
+as text (`presets:freeze --check` no longer re-runs generators), so none of this touched
+`data/presets/`. Measured with `app/scripts/generator-stats.ts` (UI defaults: doily thread,
 fixed order, 7–10 layers; mandala worsted, 30 cm).
 
 | measure | before (doily v6 / mandala v4) | after (doily v7 / mandala v5) |
@@ -14,10 +15,12 @@ fixed order, 7–10 layers; mandala worsted, 30 cm).
 | mandala 30 cm, seeds 1–200: D*n* of asked | 73/151 (48 %) | 125/155 (81 %) |
 | mandala 30 cm: \|size error\| p50 / p90; within 10 % | 9.9 % / 22.8 %; 51 % | 4.4 % / 8.6 %; 97 % |
 | doily 15 cm: \|size error\| p50 / p90; within 10 % | 16.2 % / 31.2 %; 27 % | 5.3 % / 9.9 %; 92 % |
-| doily 30 cm: within 10 % | 0 % (median 13.4 cm) | see the hand-off report |
+| doily 30 cm, seeds 1–100: D*n* of asked; within 10 % | 11/84 (13 %); 0 % (median 13.4 cm) | 35/74 (47 %); 99 % (median 29.9 cm, \|err\| p90 8 %) |
 | flat by rule v0.4.4 (doily no size; mandala) | 98 %; 100 % | 100 %; 100 % |
 | chart tangled (`chartVerdict`), UI defaults | 0/200; 0/200 | 0/200; 0/200 |
 | time per sample p50 / p90 (shared, loaded machine) | 1.2 / 2.9 s; 1.4 / 3.9 s | 2.9 / 9.3 s; 2.3 / 9.5 s |
+| time, doily 15 cm / 30 cm, p50 / p90 | 1.9 / 3.9 s; – | 5.8 / 17.5 s; 7.5 / 16.9 s |
+| snowflake (not changed), seeds 1–200, 8 cm: body flat v0.4.4; within 10 %; tangled | 100 %; 97 %; 0/200 | (same) |
 
 Done: (i) items 1, 2 (rays; covered and net), 3 (judge prefers the mirror; the mirror is chosen once
 per seed), 4 (no fallback); (ii) as sketched, with block-end cuts measured by prefix plans (`size.ts`);
@@ -25,11 +28,31 @@ per seed), 4 (no fallback); (ii) as sketched, with block-end cuts measured by pr
 rounds (`realMissesOf`), the rotation-only fallback is gone; `predict.ts` (v0.3 closed form) still
 ranks each round's candidates — porting v0.4.4 to a closed form is not done; the ruffle retry loop
 stays; notation wording (edging generator 3); oval header (line reading).
-Not done: deleting the older samplers and engines (part B of phase 2), the snowflake designer (it
-still predicts with `predict.ts` and judges with the default rule), `core/mine/catalogue.json`
-(regenerating it changes the "after vintage pieces" presets' generator inputs, so it waits for a
-decision on those presets), offering the reconstruction-only layers to the samplers, and the
-speed levers below (v7 is slower: it spends plans on keeping the mirror and fitting the size).
+Part B done: doily samplers 1–6, mandala 1–4 and edging 1–5 removed (the latest draws are
+byte-identical to before); the mandala page has one designer (no Zones / Zones II / Zones I / Bands
+tabs); saved pages open on the latest sampler; the first doily grammar and the mandala band grammar
+survive only as test inputs (`core/generate/testing/fuzz.ts`). See `app/src/core/generate/README.md`.
+
+Not done:
+- **Engine levels 0–6** stay in the planner: presets, recipes, reconstructions and saved designs carry
+  them in their generator input, and `mine.test.ts`'s floors rest on them. Collapsing them would change
+  what "Regenerate with the latest designer" makes for those inputs (allowed by decision 65) but needs
+  its own measurement; not attempted.
+- **The snowflake designer** still plans with `predict.ts` and judges with the default rule. Measured
+  (seeds 1–200 at the page's 8 cm): body rounds 100 % flat by v0.4.4, 97 % within 10 % of the size, no
+  tangled chart, so no new snowflake version was made. The symmetry check reads 89 % of snowflakes as
+  C*n* (the arm is worked out and back along one side); they are pinned to a D*n* template.
+- `predict.ts` still ranks candidates (the closed-form v0.4.4 port of (iii)); `core/mine/catalogue.json`
+  (regenerating it changes the "after vintage pieces" presets' generator inputs, so it waits for a
+  decision on those presets); offering the reconstruction-only layers to the samplers; the speed levers
+  below (v7 is slower: it spends plans on keeping the mirror and fitting the size); the motif and
+  blanket samplers (not in this plan).
+
+Found while doing it: for rounds that open with a slip-stitch travel, the notation-2 converter writes
+`sl st in same st, sl st in next 2 sts` where the generator writes `sl st in next 2 sts` (the same
+graph) — in designs on engines 4–7, so `notation2.generators.test.ts` covers only the engine-0 grammar
+seeds. A tatting ring round's rings are chain spaces to the compiler, the generator counts only the arcs
+(issues N13 b).
 
 The rest of this document is the original plan (2026-12-08).
 
