@@ -58,7 +58,10 @@ function expectValid(r: GenerateResult, spec: DoilySpec, where: string) {
     expect(spaces % n, `${where} ${round.label} spaces`).toBe(0);
     // the generator's own bookkeeping agrees with the compiler
     expect(r.rounds[i].stitches).toBe(round.stitchCount);
-    expect(r.rounds[i].spaces).toBe(spaces);
+    // a tatting ring round's rings are chain spaces to the compiler (docs/issues.md N13 b: there is no
+    // way to say a ring is a ring); the generator counts only the arcs between them
+    if (r.rounds[i].motif === 'tatring') expect((spaces - r.rounds[i].spaces) % n, `${where} ${round.label} rings`).toBe(0);
+    else expect(r.rounds[i].spaces).toBe(spaces);
     if (round.declaredCount !== undefined) expect(round.declaredCount).toBe(round.stitchCount);
     expect(r.rounds[i].text).toMatch(/\)\s*$/); // every round carries a count annotation
     // every round is joined, except a last round that closes on itself without a join (checked)
