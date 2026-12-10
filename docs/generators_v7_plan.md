@@ -1,8 +1,37 @@
-# Generators v7: plan (ready for when the seed policy is decided)
+# Generators v7: plan, and what was done (2026-12-10)
 
-Status: **report only — nothing here is implemented.** Every change below alters what existing random
-seeds produce, so each needs a new sampler version (doily v7 / mandala v5) or the seed policy of
-independent audit 2 §5. Written 2026-12-08 in answer to audit 2 §4 (docs/audit/2026-12-08-independent-audit-2.md).
+Written 2026-12-08 in answer to audit 2 §4 (docs/audit/2026-12-08-independent-audit-2.md) as a report.
+**Status 2026-12-10: part A implemented** under the seed contract (decision 65): doily "surprise me"
+version 7, mandala version 5 (both on engine 7), edging generator 3, the oval line reading. Frozen
+presets are checked as text (`presets:freeze --check` no longer re-runs generators), so none of this
+touched `data/presets/`. Measured with `app/scripts/generator-stats.ts` (UI defaults: doily thread,
+fixed order, 7–10 layers; mandala worsted, 30 cm).
+
+| measure | before (doily v6 / mandala v4) | after (doily v7 / mandala v5) |
+|---|---|---|
+| doily, no size, seeds 1–200: D*n* of those asking a mirror | 28/152 (18 %) | 106/149 (71 %) |
+| doily, 15 cm, seeds 1–100: D*n* of asked | 13/80 (16 %) | 31/74 (42 %) |
+| mandala 30 cm, seeds 1–200: D*n* of asked | 73/151 (48 %) | 125/155 (81 %) |
+| mandala 30 cm: \|size error\| p50 / p90; within 10 % | 9.9 % / 22.8 %; 51 % | 4.4 % / 8.6 %; 97 % |
+| doily 15 cm: \|size error\| p50 / p90; within 10 % | 16.2 % / 31.2 %; 27 % | 5.3 % / 9.9 %; 92 % |
+| doily 30 cm: within 10 % | 0 % (median 13.4 cm) | see the hand-off report |
+| flat by rule v0.4.4 (doily no size; mandala) | 98 %; 100 % | 100 %; 100 % |
+| chart tangled (`chartVerdict`), UI defaults | 0/200; 0/200 | 0/200; 0/200 |
+| time per sample p50 / p90 (shared, loaded machine) | 1.2 / 2.9 s; 1.4 / 3.9 s | 2.9 / 9.3 s; 2.3 / 9.5 s |
+
+Done: (i) items 1, 2 (rays; covered and net), 3 (judge prefers the mirror; the mirror is chosen once
+per seed), 4 (no fallback); (ii) as sketched, with block-end cuts measured by prefix plans (`size.ts`);
+(iii) partly: the plan search and the finished pattern are judged by rule v0.4.4 on the compiled
+rounds (`realMissesOf`), the rotation-only fallback is gone; `predict.ts` (v0.3 closed form) still
+ranks each round's candidates — porting v0.4.4 to a closed form is not done; the ruffle retry loop
+stays; notation wording (edging generator 3); oval header (line reading).
+Not done: deleting the older samplers and engines (part B of phase 2), the snowflake designer (it
+still predicts with `predict.ts` and judges with the default rule), `core/mine/catalogue.json`
+(regenerating it changes the "after vintage pieces" presets' generator inputs, so it waits for a
+decision on those presets), offering the reconstruction-only layers to the samplers, and the
+speed levers below (v7 is slower: it spends plans on keeping the mirror and fitting the size).
+
+The rest of this document is the original plan (2026-12-08).
 
 Terms used below:
 
