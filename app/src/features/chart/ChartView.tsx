@@ -20,6 +20,7 @@ import { analyzeSymmetry, declaredSymmetry, type SymmetryReport } from '@/core/s
 import { useSettings } from '@/store/settings';
 import { Button } from '@/ui';
 import './chart.css';
+import { plainFlatness } from '@/core/flatness';
 
 export interface ChartViewProps {
   pattern: Pattern;
@@ -108,6 +109,16 @@ const MIN_PX_PER_UNIT = 22;
 /** Below this many screen pixels per chart unit a crowded chart (≥ LOD_NODES) is drawn in plain strokes until zoomed in. */
 const LOD_PX = 9;
 const LOD_NODES = 700;
+/**
+ * Round numbers are drawn 0.42 chart units tall (chart.css). Below this many screen pixels they
+ * cannot be read (about 3 px on a big chart on a phone, issue A6): they are left out until the
+ * chart is zoomed in far enough, and a tap on a stitch names its round. Display only: the layout
+ * and the SVG export are unchanged.
+ */
+export const LABEL_UNITS = 0.42;
+export const MIN_LABEL_PX = 8;
+/** Are round numbers legible at this many screen pixels per chart unit? */
+export const labelsLegible = (pxPerUnit: number) => !(pxPerUnit > 0) || LABEL_UNITS * pxPerUnit >= MIN_LABEL_PX;
 /** On screens narrower than this a pointed chart opens on one arm, a bordered piece on its corner. */
 const NARROW_PX = 600;
 /** A bordered piece of at least this many stitches opens on its corner detail on a narrow screen. */
@@ -358,6 +369,7 @@ function ChartViewInner(props: ChartViewProps) {
   const want = fitPx > 0 ? MIN_PX_PER_UNIT / (fitPx * zoomQ) : 1;
   // level of detail: a crowded chart shown small draws plain stems and chain strokes (lodGlyph)
   const lod = !W8 && fitPx > 0 && fitPx * zoomQ < LOD_PX && layout.nodes.length >= LOD_NODES;
+  const labelsShown = showLabels && labelsLegible(fitPx * zoomQ);
   const markK = lod ? 1 : Math.round(Math.max(1, Math.min(room, want)) * 10) / 10;
   // lines thicken a little more than the marks grow (thicker strokes do not collide)
   const strokeK = Math.round(Math.max(1, Math.min(1.5, want)) * 10) / 10;
@@ -411,7 +423,7 @@ function ChartViewInner(props: ChartViewProps) {
       // a body in rows: only its border rounds have a band (edge fit + corner rule), and only with the flatness band on
       return layout.rounds.filter((r) => r.border && r.frame && r.first >= 0 && r.flat && r.flat.class !== 'n/a').map((r) => ({
         index: r.index, d: bandPath(layout, r.index), edge: r.flat!.class !== 'flat' ? edgePath(r) : '',
-        cls: r.flat!.class, message: r.flat!.message, loose: false,
+        cls: r.flat!.class, message: plainFlatness(r.flat!.message), loose: false,
       }));
     }
     // (lobes, lobes.ts: no band — drawn by their symbols alone)
@@ -421,7 +433,7 @@ function ChartViewInner(props: ChartViewProps) {
       ? { index: r.index, d: '', edge: W8 ? wedgeHull(r.hull ?? [], W8.half) : hullPath(r), cls: 'pointed', message: POINTED_NOTE, loose: false }
       : {
         index: r.index, d: bandPath(layout, r.index), edge: r.flat && r.flat.class !== 'flat' && r.flat.class !== 'n/a' ? edgePath(r) : '',
-        cls: r.flat?.class ?? 'n/a', message: r.flat?.message ?? '', loose: !!r.flat?.slackOnly,
+        cls: r.flat?.class ?? 'n/a', message: plainFlatness(r.flat?.message ?? ''), loose: !!r.flat?.slackOnly,
       }));
   }, [layout, W8]);
 
@@ -500,13 +512,13 @@ function ChartViewInner(props: ChartViewProps) {
     if (id >= 0) {
       const n = graph.nodes[id];
       const R = layout.rounds[n.round];
-      const lines = [R?.pointed ? `${R.label}: ${POINTED_NOTE}` : showFlatness && R?.flat && R.flat.class !== 'n/a' ? R.flat.message : R?.label ?? ''];
+      const lines = [R?.pointed ? `${R.label}: ${POINTED_NOTE}` : showFlatness && R?.flat && R.flat.class !== 'n/a' ? plainFlatness(R.flat.message) : R?.label ?? ''];
       return { tip: { ...at, title: describeNode(graph, id, { terms }), lines, pinned }, node: id, round: n.round };
     }
     const r = roundAt(layout, c.x, c.y, upto);
     if (r >= 0) {
       const R = layout.rounds[r];
-      const msg = R.pointed ? `Pointed round — judged by blocking, not by the flatness rule` : showFlatness && R.flat && R.flat.class !== 'n/a' ? R.flat.message : '';
+      const msg = R.pointed ? `Pointed round — judged by how it blocks, not by its stitch count` : showFlatness && R.flat && R.flat.class !== 'n/a' ? plainFlatness(R.flat.message) : '';
       return { tip: { ...at, title: R.label, lines: msg ? [msg] : [], pinned }, node: -1, round: r };
     }
     return { tip: null, node: -1, round: -1 };
@@ -718,7 +730,7 @@ function ChartViewInner(props: ChartViewProps) {
               />
             );
           })}
-          {showLabels && (W8
+          {labelsShown && (W8
             ? <g className="ch-labels" aria-hidden="true">{W8.labels.filter((l) => !tierRounds || layout.rounds.some((r) => tierRounds.own.has(r.index) && r.short === l.text)).map((l, i) => <text key={i} x={l.x} y={l.y}>{l.text}</text>)}</g>
             : <Labels layout={layout} upto={upto} keep={tierRounds?.own} />)}
           {emph.length > 0 && (
@@ -767,6 +779,7 @@ function ChartViewInner(props: ChartViewProps) {
         </div>
       )}
       {W8 && !showBar && <p className="ch-viewnote">{wedgeNote(W8)}</p>}
+      {showLabels && !labelsShown && <p className="ch-labelhint" data-labels-hidden>Round numbers appear when you zoom in · tap a stitch for its round</p>}
       {zoomed && (
         <button type="button" className="ch-reset" onClick={() => { reset(); setTip(null); }} aria-label={W8 ? (W8.kind === 'corner' ? 'Fit the corner' : 'Fit the arm') : 'Fit the whole chart'}>
           {W8 ? (W8.kind === 'arm' ? 'Fit arm' : W8.kind === 'corner' ? 'Fit corner' : 'Fit repeat') : 'Fit all'}

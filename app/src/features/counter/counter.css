@@ -317,3 +317,4 @@
 /* a colour step (issue M13): the change of yarn as a step of its own */
 .ctr-colourstep { display: flex; align-items: center; justify-content: center; gap: 0.6em; }
 .ctr-colourstep__swatch { display: inline-block; width: 1.6em; height: 1.6em; border-radius: 50%; border: 2px solid var(--ink-2); flex: none; }
+.ctr-terms { margin: 0 0 var(--s-1); font-size: var(--text-xs, 0.75rem); color: var(--ink-3); }

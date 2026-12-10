@@ -3,7 +3,7 @@
 // note says so once, small, and offers "Update to notation 2" (an explicit action, never automatic:
 // same stitches, the rounds that start on the join stitch reworded). Dismissed per pattern.
 import { Button } from '@/ui';
-import { toNotation2 } from '@/core/notation';
+import { compilePattern, toNotation2 } from '@/core/notation';
 
 const ROUND_LINE = /^\s*(Rnds?|Rounds?|R|Rows?|Foundation|Start|Setup)\b[^:\n]*:/im;
 
@@ -14,9 +14,22 @@ export function notationVersion(text: string): 1 | 2 {
   return /^\s*notation\s*:\s*2\s*(#.*)?$/im.test(head) ? 2 : 1;
 }
 
-/** Show the note? A notation-1 text that has rounds (a graph-only import has none). */
+/**
+ * Does the text really use an older form — a round that starts on the stitch it joined into
+ * ("next st" straight after a join, a counting chain on the join stitch)? That is what the note
+ * is for (issue A6): a notation-1 text is read differently from notation 2 only there. Answered by
+ * the converter: a round it would reword, or one it cannot reword (no notation-2 wording for it). A
+ * text that does not compile is not judged (its errors come first).
+ */
+export function usesOlderWording(text: string): boolean {
+  const r = toNotation2(text, { verify: false });
+  if (r.ok) return !r.already && r.changed.length > 0;
+  return !!compilePattern(text).pattern;
+}
+
+/** Show the note? A notation-1 text with rounds (a graph-only import has none) that uses an older form. */
 export function showsNotation1Note(text: string): boolean {
-  return notationVersion(text) === 1 && ROUND_LINE.test(text);
+  return notationVersion(text) === 1 && ROUND_LINE.test(text) && usesOlderWording(text);
 }
 
 /**

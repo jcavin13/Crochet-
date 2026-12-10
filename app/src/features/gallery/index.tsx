@@ -8,10 +8,11 @@ import { patternHref, useAllPatterns } from '@/app/hooks';
 import { NAV } from '@/app/nav';
 import { PatternGlyph } from '@/app/PatternGlyph';
 import { NewPatternDialog } from '@/features/editor/NewPatternDialog';
-import { declaredCounts, readHeaders } from '@/store/text';
+import { readHeaders, summaryLine, textSummary } from '@/store/text';
 import { useSettings } from '@/store/settings';
 import type { PatternRecord } from '@/store/types';
 import './gallery.css';
+import { plainYarnHook } from '@/store/headerWords';
 
 /** The designers, in the order the Design tab lists them (Edgings included). */
 const DESIGNERS = NAV.filter((n) => n.tab === 'design' && n.sub);
@@ -103,8 +104,8 @@ export default function HomePage() {
 }
 
 function PatternCard({ p, vintageLink }: { p: BuiltinRecord | PatternRecord; vintageLink?: boolean }) {
-  const { counts, h } = useMemo(() => ({ counts: declaredCounts(p.text), h: readHeaders(p.text) }), [p.text]);
-  const last = [...counts].reverse().find((n) => n != null);
+  // rows called rows, rounds rounds, and a project its pieces (issue A4)
+  const { line, h } = useMemo(() => ({ line: summaryLine(textSummary(p.text)), h: readHeaders(p.text) }), [p.text]);
   const b = p as BuiltinRecord;
   return (
     <Card flush interactive className="gal-card">
@@ -113,8 +114,8 @@ function PatternCard({ p, vintageLink }: { p: BuiltinRecord | PatternRecord; vin
         <span className="gal-card__head">
           <span className="gal-card__title">{p.title}</span>
           <span className="gal-card__meta">
-            {counts.length} rounds{last != null && <> · {last} sts</>}
-            {h.yarn && <><br />{h.yarn}{h.hook && `, ${h.hook}`}</>}
+            {line}
+            {plainYarnHook(h) && <><br />{plainYarnHook(h)}</>}
           </span>
           <span className="row">
             {/* the shape the example was written to have: what the book or the test piece says, not a measurement here */}

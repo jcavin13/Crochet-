@@ -182,3 +182,56 @@ export function shapeGauge(st: ShapeState, appParams: ParamSet) {
 
 /** The generator call of the tab's pattern (what a frozen preset is looked up by, and a saved design keeps). */
 export const shapeCall = (options: RevolveOptions): GeneratorCall => ({ generator: 'amigurumi', input: { options } });
+
+const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
+const fin = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
+const okPoint = (p: unknown): p is ProfilePoint => isObj(p) && fin(p.r) && fin(p.z) && p.r >= 0 && (p.corner === undefined || typeof p.corner === 'boolean');
+const STITCHES: AmiStitch[] = ['sc', 'hdc', 'dc'];
+const MODES: GaugeMode[] = ['nominal', 'sample', 'checks'];
+const ENDS = ['pointed', 'rounded'];
+
+/**
+ * A saved Shape-tab state as it can be used (issue A6, D11): a value that is not one — a damaged
+ * or hand-edited `amigurumi:shape`, `{ points: 7 }` — crashed the designer. Each field is checked;
+ * a bad optional field is dropped, a bad required one takes its default, and an unusable outline
+ * starts from the default shape. `repaired` says something was replaced, for a notice. A valid
+ * state comes back as the same object (so a design saved earlier generates the same text).
+ */
+export function sanitizeShapeState(raw: unknown): { state: ShapeState; repaired: boolean } {
+  if (!isObj(raw)) return { state: INITIAL, repaired: raw !== undefined && raw !== null };
+  const pointsOk = Array.isArray(raw.points) && raw.points.length >= 2 && raw.points.every(okPoint);
+  if (!pointsOk) return { state: INITIAL, repaired: true };
+  let repaired = false;
+  const pick = <T,>(ok: boolean, v: unknown, d: T): T => { if (ok) return v as T; repaired = true; return d; };
+  const out: ShapeState = {
+    preset: pick(typeof raw.preset === 'string', raw.preset, INITIAL.preset),
+    custom: pick(typeof raw.custom === 'boolean', raw.custom, true),
+    points: raw.points as ProfilePoint[],
+    smooth: pick(typeof raw.smooth === 'boolean', raw.smooth, INITIAL.smooth),
+    stitch: pick(STITCHES.includes(raw.stitch as AmiStitch), raw.stitch, INITIAL.stitch),
+    paramsId: pick(typeof raw.paramsId === 'string', raw.paramsId, INITIAL.paramsId),
+    stagger: pick(typeof raw.stagger === 'boolean', raw.stagger, INITIAL.stagger),
+    repeat: pick(typeof raw.repeat === 'boolean', raw.repeat, INITIAL.repeat),
+    crisp: pick(typeof raw.crisp === 'boolean', raw.crisp, INITIAL.crisp),
+    snap: pick(typeof raw.snap === 'boolean', raw.snap, INITIAL.snap),
+  };
+  const opt = <K extends keyof ShapeState>(k: K, ok: (v: unknown) => boolean) => {
+    if (!(k in raw) || raw[k] === undefined) return;
+    if (ok(raw[k])) out[k] = raw[k] as ShapeState[K]; else repaired = true;
+  };
+  opt('ends', (v) => isObj(v) && Object.values(v).every((e) => e === undefined || ENDS.includes(e as string)));
+  opt('gauge', (v) => isObj(v) && MODES.includes(v.mode as GaugeMode) && ['sts5', 'rnds5', 'flat', 'tubeSts', 'tubeCm'].every((f) => fin(v[f])) && typeof v.band === 'boolean'
+    && (v.entered === undefined || (isObj(v.entered) && typeof v.entered.key === 'string' && Array.isArray(v.entered.fields)))
+    && (v.hookMm === undefined || fin(v.hookMm)));
+  opt('loops', (v) => Array.isArray(v) && v.every((m) => isObj(m) && typeof m.loop === 'string' && typeof m.use === 'string'
+    && (m.from === undefined || fin(m.from)) && (m.to === undefined || fin(m.to))));
+  opt('loopHeight', fin);
+  opt('cornerDeg', fin);
+  opt('decrease', (v) => v === 'invdec');
+  // keep any other key the state may carry today, untouched
+  for (const k of Object.keys(raw)) if (!(k in out) && !['ends', 'gauge', 'loops', 'loopHeight', 'cornerDeg', 'decrease'].includes(k)) (out as unknown as Record<string, unknown>)[k] = raw[k];
+  return { state: repaired ? out : (raw as unknown as ShapeState), repaired };
+}
+
+/** The notice shown once when a saved state had to be repaired. */
+export const REPAIRED_NOTICE = 'Your saved amigurumi design could not be read in full, so the parts that could not be read were reset to the defaults.';

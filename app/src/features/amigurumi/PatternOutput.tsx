@@ -7,6 +7,7 @@ import { useLibrary } from '@/store';
 import { copyShareLink, savedDesign } from '@/features/designer/contract';
 import type { GeneratorCall } from '@/app/frozen/key';
 import type { FrozenEntry } from '@/app/frozen/manifest';
+import { TermsNote } from '@/app/TermsNote';
 
 /** Save `text` to My patterns once per distinct text; returns the record id. */
 function useSaveOnce(text: string, source?: DesignSource) {
@@ -53,6 +54,7 @@ export function PatternOutput({ text, maxHeight, compact, source }: { text: stri
           {saveLabel(saved, text)}
         </Button>
       </div>
+      <TermsNote text={text} />
       <pre className="ami-code" style={maxHeight ? { maxHeight } : undefined} tabIndex={0} aria-label="Generated pattern">{text}</pre>
       {problems.length > 0 && (
         <ul className="ami-problems">{problems.map((d, i) => <li key={i}>{d.message}</li>)}</ul>

@@ -8,7 +8,7 @@ import {
   Badge, Button, Card, Icon, IconButton, Input, Page, PageHeader, SegmentedControl, ShapeBadge, Slider, SplitPane, Toggle, toast,
 } from '@/ui';
 import { ChartView } from '@/features/chart/ChartView';
-import { SymmetryPanel } from '@/features/symmetry/SymmetryPanel';
+import { SymmetryPanel, groupWords } from '@/features/symmetry/SymmetryPanel';
 import { YarnPanel } from '@/features/yarn/YarnPanel';
 import { yarnColorsOf } from '@/core/chart';
 import { formatLength, formatMass } from '@/core/yarn';
@@ -40,6 +40,8 @@ import { DesignError, guarded, type Guarded } from '../guard';
 import { ColorStrip, RingPreview, type RingRound } from './RingPreview';
 import { PaletteEditor, PlanPicker, SwatchPicker } from './Colours';
 import './mandala.css';
+import { useCopy } from '@/store';
+import { TermsNote } from '@/app/TermsNote';
 
 type Design = Pick<MandalaState, 'symmetry' | 'rounds' | 'palette' | 'colorPlan' | 'paletteId'>;
 const designOf = (s: MandalaState): Design => ({ symmetry: s.symmetry, rounds: s.rounds, palette: s.palette, colorPlan: s.colorPlan, paletteId: s.paletteId });
@@ -316,7 +318,7 @@ export default function MandalaDesigner({ state, setState, kindSwitch }: { state
           options={[{ value: 'flat', label: 'Flat mandala' }, { value: 'bowl', label: 'Bowl / basket' }]}
         />
         {state.target.shape === 'bowl' && <p className="small muted mz-p">A flat base whose last three rounds stop increasing, so the sides rise into a bowl (the same target shape as the doily designer's bowl).</p>}
-        <SegmentedControl<'US' | 'UK'> label="Terms" value={state.terms} onChange={(terms) => patch({ terms })} options={[{ value: 'US', label: 'US terms' }, { value: 'UK', label: 'UK terms' }]} />
+        <SegmentedControl<'US' | 'UK'> label="Pattern written in" value={state.terms} onChange={(terms) => patch({ terms })} options={[{ value: 'US', label: 'US terms' }, { value: 'UK', label: 'UK terms' }]} />
         <label className="ui-field">
           <span className="ui-field__label"><span>Title</span></span>
           <Input value={state.title} placeholder={result.text.match(/^title: (.*)$/m)?.[1] ?? ''} onChange={(e) => patch({ title: e.target.value })} />
@@ -345,7 +347,7 @@ export default function MandalaDesigner({ state, setState, kindSwitch }: { state
         <div className="mz-hero__bar">
           <SegmentedControl<'rings' | 'chart'> label="Preview" value={view} onChange={setView}
             options={[{ value: 'rings', label: 'Colour rings' }, { value: 'chart', label: 'Chart' }]} />
-          <span className="small muted">{result.symmetry ? `${result.symmetry.group} · ` : ''}{result.used.length} colours</span>
+          <span className="small muted">{result.symmetry ? `${groupWords(result.symmetry.group)} · ` : ''}{result.used.length} colours</span>
         </div>
         {view === 'rings' ? (
           <div className="mz-hero__rings">
@@ -414,6 +416,7 @@ export default function MandalaDesigner({ state, setState, kindSwitch }: { state
           <span className="spacer" />
           <Button size="sm" icon="copy" onClick={() => copyText(shown.text)}>Copy</Button>
         </div>
+        <TermsNote text={shown.text} />
         <pre className="dz-code" tabIndex={0} aria-label="The written pattern">{shown.text}</pre>
       </Card>
     </div>
@@ -503,6 +506,7 @@ function SurpriseCard({ state, patch, result, params, toGuided, stale }: {
 }
 
 function PresetList({ state, params, onPick, toBuild }: { state: MandalaState; params: ReturnType<typeof mandalaParams>; onPick: (p: (typeof MANDALA_PRESETS)[number]) => void; toBuild: () => void }) {
+  const copy = useCopy();
   const all = [...MANDALA_PRESETS, ...MANDALA_RECIPES, ...OFFERED_MANDALA_RECIPES];
   const thumbs = useRingThumbs(`presets:${params.id}`, () => all.map((p) => ({ id: p.id, spec: p.spec })), params, true);
   return (
@@ -518,7 +522,7 @@ function PresetList({ state, params, onPick, toBuild }: { state: MandalaState; p
             <span className="mz-preset__text">
               <span className="dz-preset__name">{p.label}</span>
               <span className="dz-preset__meta">{p.spec.symmetry}-fold{p.spec.mirror === false ? ' · rotation only' : ''} · {p.spec.rounds.length} {recipe ? 'layers' : 'rounds'} · about {p.sizeCm} cm · {/dk/.test(p.paramsId) ? 'DK' : 'worsted'}{recipe ? ` · recipe ${recipe.n}${recipe.fit === 'adapted' ? ', adapted' : ''}` : ''}</span>
-              <span className="dz-preset__blurb">{p.blurb}</span>
+              <span className="dz-preset__blurb">{copy(p.blurb)}</span>
             </span>
           </button>
         )];

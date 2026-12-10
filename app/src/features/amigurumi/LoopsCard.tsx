@@ -19,7 +19,7 @@ const cm = (mm: number) => (mm / 10).toFixed(1);
 export function anchorText(a: OutlineAnchor, points: ProfilePoint[]): string {
   if ('point' in a) {
     const p = points[a.point];
-    return p ? `the point at r ${cm(p.r)} · z ${cm(p.z)} cm` : 'a point no longer in the drawing';
+    return p ? `the point ${cm(p.r)} cm out from the middle, ${cm(p.z)} cm up` : 'a point no longer in the drawing';
   }
   return `${Math.round(a.t * 100)} % along the outline`;
 }

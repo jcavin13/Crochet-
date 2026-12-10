@@ -71,11 +71,31 @@ Selection: the user's setting (About & settings) unless it is `'auto'`; then the
 `params:` header (`pattern.meta.params`, or pass the text / an id); else `default_set`.
 `setSelectedId('auto' | id)` changes the global setting.
 
+## Stitch terms (the rule, issue A3)
+
+- **Pattern text is shown as written**, in the terms of its own `terms:` line (US when there is
+  none). The app never rewrites stored text to match the setting. The Editor's "Written in" switch
+  is the one place that rewrites a pattern in the other terms, on request, through the printer
+  (lossless: refused when the stitches would change), and it does not change the setting.
+- **Everything the app writes itself follows Settings → Stitch terms**: chart legend and stitch
+  tips (and the SVG/PNG export), counter steps, round lines and counts, designer summaries and
+  preset descriptions, stitch names in labels and tooltips. App copy is written in US terms and
+  shown through `useCopy()` (`copyIn` in `core/notation/copyTerms.ts`); generated step text comes
+  from the printer with the setting's terms.
+- **A check about the text quotes the text in its own terms** (the Editor's Check tab): the word a
+  message suggests is the word to type into that text.
+- **Where both appear on one screen and they differ, the screen says which terms each uses**
+  (`TermsNote` in `app/TermsNote.tsx`; the counter's "As written, in US terms · steps below in UK
+  terms"; the chart legend's "Stitch names in UK terms · the pattern is written in US terms").
+- A designer's "Pattern written in" switch chooses the terms of the pattern it writes; its
+  summaries still follow the setting.
+
 ## Settings and per-feature persistence
 
 ```ts
 import { useSettings, usePersistentState } from '@/store';
-const terms = useSettings((s) => s.terms);              // 'US' | 'UK' — the printer should honour it
+const terms = useSettings((s) => s.terms);              // 'US' | 'UK' — the app's own stitch names (see below)
+const copy = useCopy();                                  // app copy written in US terms → the setting's terms
 const theme = useSettings((s) => s.theme);              // 'system' | 'light' | 'dark'
 const [progress, setProgress, hydrated] = usePersistentState(`counter:${id}`, { round: 0, stitch: 0 });
 ```

@@ -26,6 +26,9 @@ describe('gauge card: a number is measured only if typed for this stitch and yar
       nominal={amigurumiGauge(worsted, 'sc', { mode: 'nominal' })} stitch="sc" result={null} band={null} gaugeKey={sc} status={g.status} />);
     expect(html).not.toContain('>measured<');
     expect(html).toContain('Prefilled with the typical values');
+    // plain words (issue A5): the badge says "typical", not the internal "nominal"
+    expect(html).toContain('>typical<');
+    expect(html).not.toContain('>nominal<');
   });
   it('typed numbers are a measurement for that stitch and yarn only', () => {
     let g = typeGaugeField(prefilled, sc, 'sts5', 11);

@@ -32,6 +32,8 @@ import { initialSnow, type SnowState } from '../state';
 import { DesignError, guarded } from '../guard';
 import { SnowPreview } from './SnowPreview';
 import './snowflake.css';
+import { useCopy } from '@/store';
+import { TermsNote } from '@/app/TermsNote';
 
 type View = 'preview' | 'gallery' | 'chart' | '3d' | 'template';
 const VIEW_OPTIONS: { id: View; label: string }[] = [
@@ -78,6 +80,7 @@ function useGallery(seed: number, count: number, base: SnowflakeSpec | undefined
 }
 
 export default function SnowflakeDesigner({ state, setState, kindSwitch }: { state: SnowState; setState: (s: SnowState) => void; kindSwitch: ReactNode }) {
+  const copy = useCopy();
   const [search, setSearch] = useSearchParams();
   const view: View = VIEWS.includes(search.get('view') as View) ? (search.get('view') as View) : 'preview';
   const setView = (v: View) => { const n = new URLSearchParams(search); n.set('view', v); setSearch(n, { replace: true }); };
@@ -190,7 +193,7 @@ export default function SnowflakeDesigner({ state, setState, kindSwitch }: { sta
                   {isArms ? <Badge tone="info">pointed — judged by blocking</Badge> : r.class === 'flat' || r.class === 'cup' || r.class === 'ruffle' ? <ShapeBadge shape={r.class} /> : <Badge tone="outline">not checked</Badge>}
                 </span>
                 <span className="dz-round__sum">
-                  {isArms ? armSentence(res.spec, { anchors: [], bridges: sh.bridges.map((b) => ({ from: 0, to: 0, chains: b.chains })) }) : describeParams(r.params)}
+                  {copy(isArms ? armSentence(res.spec, { anchors: [], bridges: sh.bridges.map((b) => ({ from: 0, to: 0, chains: b.chains })) }) : describeParams(r.params))}
                   {!isArms && <span className="dz-why"> — chosen to lie flat ({pct(r.e)})</span>}
                 </span>
               </span>
@@ -312,7 +315,7 @@ export default function SnowflakeDesigner({ state, setState, kindSwitch }: { sta
         <SeedNote seed={state.seed} />
         <div className="dz-label">Presets</div>
         <div className="sf-chips">
-          {[...SNOWFLAKE_PRESETS, ...SNOWFLAKE_BRANCH_PRESETS].map((p) => <button key={p.id} type="button" className="dz-toggle" title={p.blurb} onClick={() => patch({ spec: p.spec })}>{p.label}</button>)}
+          {[...SNOWFLAKE_PRESETS, ...SNOWFLAKE_BRANCH_PRESETS].map((p) => <button key={p.id} type="button" className="dz-toggle" title={copy(p.blurb)} onClick={() => patch({ spec: p.spec })}>{p.label}</button>)}
         </div>
       </Card>
 
@@ -324,7 +327,7 @@ export default function SnowflakeDesigner({ state, setState, kindSwitch }: { sta
             {paramsFile.sets.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
           </select>
         </label>
-        <SegmentedControl<'US' | 'UK'> label="Terms" value={spec.terms ?? 'US'} onChange={(terms) => patch({ spec: { ...spec, terms } })} options={[{ value: 'US', label: 'US terms' }, { value: 'UK', label: 'UK terms' }]} />
+        <SegmentedControl<'US' | 'UK'> label="Pattern written in" value={spec.terms ?? 'US'} onChange={(terms) => patch({ spec: { ...spec, terms } })} options={[{ value: 'US', label: 'US terms' }, { value: 'UK', label: 'UK terms' }]} />
         <label className="ui-field">
           <span className="ui-field__label"><span>Title</span></span>
           <Input value={spec.title ?? ''} placeholder={title} onChange={(e) => patch({ spec: { ...spec, title: e.target.value || undefined } })} />
@@ -354,7 +357,7 @@ export default function SnowflakeDesigner({ state, setState, kindSwitch }: { sta
         {simItem && <li key="sim" data-ok={simItem.ok}><Icon name={simItem.ok ? 'check' : 'alert'} size={16} /><span>{simItem.text}</span></li>}
       </ul>
       <p className="small muted">
-        The circle rule for flatness only fits the centre and body. The arm round is pointed: it is judged by the predicted pinned-out shape
+        Judging a round as a flat circle only fits the centre and body. The arm round is pointed: it is judged by the predicted pinned-out shape
         (chains at rest length, picots pinned to points, branches at about 50°). An estimate: the 3D view pins the simulated piece to these marks as a second opinion.
       </p>
     </Card>
@@ -467,6 +470,7 @@ export default function SnowflakeDesigner({ state, setState, kindSwitch }: { sta
           <span className="spacer" />
           <Button size="sm" icon="copy" onClick={() => copyText(shown.text)}>Copy</Button>
         </div>
+        <TermsNote text={shown.text} />
         <pre className="dz-code" tabIndex={0} aria-label="The written pattern">{shown.text}</pre>
       </Card>
     </div>
@@ -493,7 +497,7 @@ export default function SnowflakeDesigner({ state, setState, kindSwitch }: { sta
             <button key={p.id} type="button" className="dz-preset" onClick={() => { patch({ spec: p.spec }); setPresetsOpen(false); setPane('design'); }}>
               <span className="dz-preset__name">{p.label}</span>
               <span className="dz-preset__meta">{p.spec.points} points</span>
-              <span className="dz-preset__blurb">{p.blurb}</span>
+              <span className="dz-preset__blurb">{copy(p.blurb)}</span>
             </button>
           ))}
         </div>

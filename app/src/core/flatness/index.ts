@@ -255,6 +255,15 @@ export const CLOSING_E = 0.5;
 export const RING_OPEN_MAX = 2.6;
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
 
+/**
+ * A round's flatness message in the words the app shows (issue A5): "at nominal loop length" reads
+ * "with the loops at their usual length". Display only — the message itself is part of the chart
+ * layout and its SVG export (`chartToSvg` titles), whose hashes stay as they are.
+ */
+export function plainFlatness(message: string): string {
+  return message.replace(/ at nominal loop length/g, ' with the loops at their usual length');
+}
+
 export function analyzeFlatness(graph: Graph, params: ParamSet, opts: FlatnessOptions = {}): FlatnessReport {
   if (graph.pieces?.length) return projectFlatness(graph, params, opts, analyzeFlatness);
   const tol = opts.tol ?? simConfig.flatness.tol;
