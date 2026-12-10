@@ -13,6 +13,7 @@ import { useSettings } from '@/store/settings';
 import type { PatternRecord } from '@/store/types';
 import './gallery.css';
 import { plainYarnHook } from '@/store/headerWords';
+import { sameTitleMarks } from '@/features/library/titles';
 
 /** The designers, in the order the Design tab lists them (Edgings included). */
 const DESIGNERS = NAV.filter((n) => n.tab === 'design' && n.sub);
@@ -23,6 +24,7 @@ export default function HomePage() {
   const [newOpen, setNewOpen] = useState(false);
   const last = lastId ? builtinById[lastId] ?? mine.find((r) => r.id === lastId) : undefined;
   const examples = corpus.filter((p) => !p.slug.startsWith('vintage-'));
+  const marks = useMemo(() => sameTitleMarks(mine), [mine]);
   return (
     <Page className="gal">
       <section className="gal-hero">
@@ -56,7 +58,7 @@ export default function HomePage() {
         </div>
       </Section>
 
-      <Section title={<>My patterns <span className="lib-count">{mine.length}</span></>} actions={<Link className="gal-more" to="/library">Library <Icon name="chevron-right" size={16} /></Link>}>
+      <Section title={<>My patterns <span className="ui-count">{mine.length}</span></>} actions={<Link className="gal-more" to="/library">Library <Icon name="chevron-right" size={16} /></Link>}>
         {!hydrated ? <p className="muted">Loading…</p> : mine.length === 0 ? (
           <Card className="gal-empty">
             <p className="muted" style={{ margin: 0 }}>
@@ -66,7 +68,7 @@ export default function HomePage() {
           </Card>
         ) : (
           <div className="gal-patterns">
-            {mine.slice(0, 4).map((p) => <PatternCard key={p.id} p={p} />)}
+            {mine.slice(0, 4).map((p) => <PatternCard key={p.id} p={p} mark={marks.get(p.id)} />)}
           </div>
         )}
       </Section>
@@ -103,7 +105,7 @@ export default function HomePage() {
   );
 }
 
-function PatternCard({ p, vintageLink }: { p: BuiltinRecord | PatternRecord; vintageLink?: boolean }) {
+function PatternCard({ p, vintageLink, mark }: { p: BuiltinRecord | PatternRecord; vintageLink?: boolean; mark?: string }) {
   // rows called rows, rounds rounds, and a project its pieces (issue A4)
   const { line, h } = useMemo(() => ({ line: summaryLine(textSummary(p.text)), h: readHeaders(p.text) }), [p.text]);
   const b = p as BuiltinRecord;
@@ -112,7 +114,7 @@ function PatternCard({ p, vintageLink }: { p: BuiltinRecord | PatternRecord; vin
       <Link to={vintageLink && b.slug ? `/vintage/${b.slug}` : patternHref('editor', p.id)} className="gal-card__top">
         <span className="gal-card__glyph"><PatternGlyph text={p.text} pattern={p.graph} size={84} /></span>
         <span className="gal-card__head">
-          <span className="gal-card__title">{p.title}</span>
+          <span className="gal-card__title">{p.title}{mark && <span className="muted"> {mark}</span>}</span>
           <span className="gal-card__meta">
             {line}
             {plainYarnHook(h) && <><br />{plainYarnHook(h)}</>}

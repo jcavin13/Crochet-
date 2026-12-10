@@ -63,7 +63,9 @@ Rnd 3: *sc, inc* x6. (18)
   * A round's text continues until the next label, header or end of file, so long rounds may wrap
     across lines.
   * `Row` lines are worked flat: the work is turned between consecutive rows automatically
-    (explicit `turn` is accepted and redundant). `Rnd` lines are worked in the round without
+    (an explicit `turn` is accepted and changes nothing: at the start of a row, `ch 1, turn, …`, or
+    at its end, `…, turn.`, it is the usual way rows are written and draws no note; a `turn` with
+    stitches after it in the same row is `I_REDUNDANT_TURN`). `Rnd` lines are worked in the round without
     turning unless an explicit `turn` appears: a `turn` before the round's first stitch — first,
     or after its starting chain, before anything is worked into the round below (`ch 1, turn, sc in each st
     around`) — turns that round; a `turn` after a stitch (`…, join, turn.`) turns the next round.

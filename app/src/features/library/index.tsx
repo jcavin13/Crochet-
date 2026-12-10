@@ -1,14 +1,16 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Badge, Button, ConfirmDialog, EmptyState, Icon, Input, Menu, Page, PageHeader, Section, ShapeBadge, toast } from '@/ui';
+import { Badge, Button, ConfirmDialog, Dialog, EmptyState, Icon, Input, Menu, Page, PageHeader, Section, ShapeBadge, toast } from '@/ui';
 import { builtins, isVintage, vintageSpan, type BuiltinRecord } from '@/app/builtins';
 import { patternHref, useAllPatterns } from '@/app/hooks';
 import { PatternGlyph } from '@/app/PatternGlyph';
 import { exportPattern, importPatterns } from '@/app/patternActions';
+import { TITLE_MAX, renamePatternText } from '@/app/renamePattern';
 import { NewPatternDialog } from '@/features/editor/NewPatternDialog';
 import { useLibrary } from '@/store/library';
 import type { PatternRecord } from '@/store/types';
 import { YarnHint } from './YarnHint';
+import { sameTitleMarks } from './titles';
 import './library.css';
 
 const originLabel: Record<PatternRecord['origin'], string> = { user: 'Mine', designer: 'Designed', fixture: 'Example', corpus: 'Example' };
@@ -33,9 +35,12 @@ export default function LibraryPage() {
   const [only, setOnly] = useState<'all' | 'vintage'>(() => (new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('only') === 'vintage' ? 'vintage' : 'all'));
   const [newOpen, setNewOpen] = useState(false);
   const [toDelete, setToDelete] = useState<PatternRecord | null>(null);
+  const [toRename, setToRename] = useState<PatternRecord | null>(null);
   const navigate = useNavigate();
 
   const mineShown = useMemo(() => mine.filter((r) => matches(r, q)), [mine, q]);
+  // (H4) my patterns that share a title are marked (2), (3)… by when they were added
+  const marks = useMemo(() => sameTitleMarks(mine), [mine]);
   const builtinShown = useMemo(() => builtins.filter((r) => matches(r, q) && (only === 'all' || isVintage(r))), [q, only]);
 
   const onImport = async () => {
@@ -59,7 +64,7 @@ export default function LibraryPage() {
         <Input type="search" placeholder="Search titles and notation…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search patterns" />
       </div>
 
-      <Section title={<>My patterns <span className="lib-count">{mine.length}</span></>}>
+      <Section title={<>My patterns <span className="ui-count">{mine.length}</span></>}>
         {!hydrated ? (
           <p className="muted">Loading…</p>
         ) : mine.length === 0 ? (
@@ -76,7 +81,7 @@ export default function LibraryPage() {
         ) : (
           <ul className="lib-list">
             {mineShown.map((r) => (
-              <Row key={r.id} r={r} onDelete={() => setToDelete(r)} />
+              <Row key={r.id} r={r} mark={marks.get(r.id)} onDelete={() => setToDelete(r)} onRename={() => setToRename(r)} />
             ))}
           </ul>
         )}
@@ -84,11 +89,11 @@ export default function LibraryPage() {
 
       <div className="lib-filter" role="group" aria-label="Show">
         <button type="button" className="lib-chip" aria-pressed={only === 'all'} onClick={() => setOnly('all')}>All examples</button>
-        <button type="button" className="lib-chip" aria-pressed={only === 'vintage'} onClick={() => setOnly('vintage')}>Vintage {vintageSpan} <span className="lib-count">{builtins.filter(isVintage).length}</span></button>
+        <button type="button" className="lib-chip" aria-pressed={only === 'vintage'} onClick={() => setOnly('vintage')}>Vintage {vintageSpan} <span className="ui-count">{builtins.filter(isVintage).length}</span></button>
         <Link to="/vintage" className="lib-filter__link">Vintage patterns, with their original text <Icon name="chevron-right" size={14} /></Link>
       </div>
 
-      <Section title={<>{only === 'vintage' ? 'Vintage patterns' : 'Example patterns'} <span className="lib-count">{builtinShown.length}</span></>}>
+      <Section title={<>{only === 'vintage' ? 'Vintage patterns' : 'Example patterns'} <span className="ui-count">{builtinShown.length}</span></>}>
         {builtinShown.length === 0 ? <p className="muted">No match for “{q}”.</p> : (
           <ul className="lib-list">
             {builtinShown.map((r) => <Row key={r.id} r={r} />)}
@@ -97,6 +102,7 @@ export default function LibraryPage() {
       </Section>
 
       <NewPatternDialog open={newOpen} onClose={() => setNewOpen(false)} />
+      <RenameDialog rec={toRename} onClose={() => setToRename(null)} />
       <ConfirmDialog
         open={!!toDelete}
         onClose={() => setToDelete(null)}
@@ -110,7 +116,41 @@ export default function LibraryPage() {
   );
 }
 
-function Row({ r, onDelete }: { r: PatternRecord | BuiltinRecord; onDelete?: () => void }) {
+/** (H5) Rename one of my patterns: the new name goes into its `title:` line; refused if the stitches would change. */
+function RenameDialog({ rec, onClose }: { rec: PatternRecord | null; onClose: () => void }) {
+  const [value, setValue] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [forId, setForId] = useState<string | null>(null);
+  if (rec && rec.id !== forId) { setForId(rec.id); setValue(rec.title); setError(null); }
+  const save = () => {
+    if (!rec) return;
+    const r = renamePatternText(rec.text, value);
+    if (!r.ok) { setError(r.reason); return; }
+    if (r.title !== rec.title || r.text !== rec.text) {
+      useLibrary.getState().retitle(rec.id, r.title, r.text);
+      toast(`Renamed to “${r.title}”`);
+    }
+    onClose();
+  };
+  return (
+    <Dialog
+      open={!!rec}
+      onClose={() => { setForId(null); onClose(); }}
+      title="Rename pattern"
+      footer={<><Button onClick={() => { setForId(null); onClose(); }}>Cancel</Button><Button variant="primary" onClick={save}>Rename</Button></>}
+    >
+      <form onSubmit={(e) => { e.preventDefault(); save(); }}>
+        <label className="lib-rename__label" htmlFor="lib-rename">Name</label>
+        <Input id="lib-rename" value={value} maxLength={TITLE_MAX} autoFocus onChange={(e) => { setValue(e.target.value); setError(null); }} aria-describedby="lib-rename-note" />
+        {error
+          ? <p className="small lib-rename__error" role="alert" id="lib-rename-note">{error}</p>
+          : <p className="small muted" id="lib-rename-note">The name is the pattern’s “title:” line; the stitches stay as they are.</p>}
+      </form>
+    </Dialog>
+  );
+}
+
+function Row({ r, mark, onDelete, onRename }: { r: PatternRecord | BuiltinRecord; mark?: string; onDelete?: () => void; onRename?: () => void }) {
   const navigate = useNavigate();
   const b = r as BuiltinRecord;
   const duplicate = () => {
@@ -123,7 +163,7 @@ function Row({ r, onDelete }: { r: PatternRecord | BuiltinRecord; onDelete?: () 
       <Link to={patternHref('editor', r.id)} className="lib-row__main">
         <span className="lib-row__glyph"><PatternGlyph text={r.text} pattern={r.graph} size={48} /></span>
         <span className="lib-row__text">
-          <span className="lib-row__title">{r.title}</span>
+          <span className="lib-row__title">{r.title}{mark && <span className="lib-row__mark" title="Another of your patterns has this title; this one was added later"> {mark}</span>}</span>
           <span className="lib-row__meta">
             <Badge tone={r.readOnly ? 'outline' : 'accent'}>{isVintage(r) ? `Vintage ${/\b1[6-9]\d\d\b/.exec(b.source ?? '')?.[0] ?? ''}`.trim() : originLabel[r.origin]}</Badge>
             {b.expectedShape && <ShapeBadge shape={b.expectedShape} qualifier="expected" />}
@@ -143,6 +183,7 @@ function Row({ r, onDelete }: { r: PatternRecord | BuiltinRecord; onDelete?: () 
             { label: 'Open in 3D', icon: 'cube', onSelect: () => navigate(patternHref('sim', r.id)) },
             { label: 'Open in Counter', icon: 'counter', onSelect: () => navigate(patternHref('counter', r.id)) },
             'separator',
+            ...(onRename ? [{ label: 'Rename…', icon: 'edit' as const, onSelect: onRename }] : []),
             { label: r.readOnly ? 'Duplicate to My patterns' : 'Duplicate', icon: 'copy', onSelect: duplicate },
             { label: 'Download .cro', icon: 'download', onSelect: () => exportPattern(r, 'cro') },
             { label: 'Download .crochet.json', icon: 'download', onSelect: () => exportPattern(r, 'json') },

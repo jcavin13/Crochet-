@@ -52,7 +52,7 @@ const rows: Row[] = [
   ['unworked stitches', `${R1}Rnd 2: 5 sc.`, 'W_UNWORKED', 2, 1, 2, 6, '1 stitch of Rnd 1 is left unworked'],
   ['unknown header', 'colour: red\nRnd 1: mr, 6 sc in ring.', 'W_UNKNOWN_HEADER', 1, 1, 1, 12, 'unknown header "colour"'],
   ['count unit not checked', `${R1}Rnd 2: inc x6. (12, 6 incs)`, 'I_COUNT_UNVERIFIED', 2, 21, 2, 27, 'cannot check "6 incs"'],
-  ['turn in a row', 'Row 1: ch 3, sc in 2nd ch from hook, sc, turn.', 'I_REDUNDANT_TURN', 1, 42, 1, 46, '"turn" is not needed'],
+  ['turn in the middle of a row', 'Row 1: ch 4, sc in 2nd ch from hook, turn, sc, sc.', 'I_REDUNDANT_TURN', 1, 38, 1, 42, '"turn" is not needed'],
   ['unworked counting tch in a row', 'Row 1: ch 8, dc in 4th ch from hook, dc in each ch across. (5)\nRow 2: ch 3 (counts as dc), dc in next 4 sts. (5)\nRow 3: ch 3 (counts as dc), dc in next 3 sts. (4)', 'I_UNWORKED_TCH', 3, 1, 3, 6, 'turning chain at the end of Row 2'],
 ];
 

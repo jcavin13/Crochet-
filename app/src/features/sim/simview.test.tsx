@@ -18,7 +18,11 @@ import { BlockVerdict } from './BlockVerdict';
 import { ClosedAssembly } from './ClosedAssembly';
 import { LargePieceNotice } from './SimView';
 import { needsFit } from './Scene3D';
-import { CANT_JUDGE, largePieceText, modeText, pieceKind, pinsSentence, SIM_AUTO_MAX_NODES, verdictReliability } from './explain';
+import {
+  APPROX_FAST, BLOCKED_SHAPE_NOTE, CANT_JUDGE, checkAgrees, checkName, explainDisagreement, largePieceText, modeText, pieceKind, pinsSentence, SENSITIVITY_NOTE,
+  shapeMeasures, shapeRowLabel, SIM_AUTO_MAX_NODES, sizeWords, verdictReliability,
+} from './explain';
+import { chartStepLabel } from '@/features/chart/stepLabel';
 import { rotationToY, uprightRows } from './topology';
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url));
@@ -193,5 +197,37 @@ describe('A6: a 3D form made of pieces gets no flat-lace words', () => {
     expect(html).toContain('2 pieces · 1 join');
     expect(html).toContain('Join Body – Skirt');
     expect(html).not.toMatch(/lie flat|lies flat|puckers|joins flat/);
+  });
+});
+
+describe('S5/S6: the Shape card in plain words, numbers kept in the tooltip', () => {
+  it('depth and edge wave as percentages; A and W in the title', () => {
+    const m = shapeMeasures({ A: 0.13, W: 0.52 });
+    expect(m.text).toBe('depth 13 % · edge wave 52 % of its size');
+    expect(m.text).not.toMatch(/\bA\b|\bW\b/);
+    expect(m.title).toContain('A (depth) 0.13');
+    expect(m.title).toContain('W (edge wave) 0.52');
+    const z = sizeWords({ Rg: 28, outer_radius: 31 });
+    expect(z.text).toBe('about 6.2 cm across (simulated)');
+    expect(z.text).not.toMatch(/Rg|radius/);
+    expect(z.title).toBe('Rg (radius of gyration) 2.8 cm · edge radius 3.1 cm');
+  });
+  it('no "count rule", no "fast solve", and a row label that matches its value in each mode', () => {
+    expect(checkName('circle')).toBe('Stitch count');
+    expect(checkName('polygon')).toBe('Stitch count (corners)');
+    expect(checkAgrees('circle', false)).toBe('The stitch-count check points the same way.');
+    for (const s of ['flat', 'cup', 'ruffle'] as const) for (const a of ['flat', 'cup', 'ruffle', 'n/a'] as const) {
+      expect(explainDisagreement(s, a) ?? '').not.toMatch(/count rule|\bA and W\b/i);
+    }
+    expect(SENSITIVITY_NOTE).not.toMatch(/count rule/i);
+    expect(APPROX_FAST).not.toMatch(/fast solve/);
+    expect(shapeRowLabel('blocked')).toBe('Unpinned shape');
+    expect(BLOCKED_SHAPE_NOTE).toMatch(/Free or On a table/);
+    expect(shapeRowLabel('free')).not.toMatch(/tendency/);
+  });
+  it("C5: a blanket's 3D slider counts body rows and border rounds apart, as the chart does", () => {
+    const rounds = [...Array.from({ length: 250 }, (_, i) => ({ kind: 'row' as const, label: `Row ${i + 1}` })), ...[1, 2, 3, 4].map((i) => ({ kind: 'round' as const, label: `Rnd ${i}` }))];
+    expect(chartStepLabel(rounds, 253)).toBe('Border round 4 of 4');
+    expect(chartStepLabel(rounds, 3)).toBe('Row 4 of 250');
   });
 });

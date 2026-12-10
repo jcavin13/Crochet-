@@ -1,10 +1,10 @@
 // Counter feature. Routes:  #/counter (landing: continue list, start, tally)  ·  #/counter/tally
 // (pattern-free "+1" counters)  ·  #/counter/<pattern id> (the counter itself).
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { PatternPicker, builtinById, patternHref, useAllPatterns } from '@/app';
+import { Link, useLocation, useParams } from 'react-router-dom';
+import { PatternPicker, builtinById, patternHref, useAllPatterns, usePatternRecord } from '@/app';
 import { deletePersistent, usePersistentState } from '@/store';
-import { ConfirmDialog, IconButton, Page, PageHeader, Section, buttonClass } from '@/ui';
+import { ConfirmDialog, Icon, IconButton, Page, PageHeader, Section, buttonClass } from '@/ui';
 import { CounterScreen } from './CounterScreen';
 import { TallyScreen } from './Tally';
 import { CtrIcon } from './icons';
@@ -27,6 +27,16 @@ function ago(t: number): string {
   return d === 1 ? 'yesterday' : `${d} days ago`;
 }
 
+/**
+ * (K1) What the landing page offers for the pattern the Counter tab came from: "Count this pattern:
+ * <title>", or "Carry on counting: <title>" with where you are when it has progress.
+ */
+export function counterOffer(id: string, title: string, index: CounterIndex): { id: string; label: string; where?: string } {
+  const e = index[id];
+  if (e && !e.finished) return { id, label: `Carry on counting: ${title}`, where: e.where };
+  return { id, label: `Count this pattern: ${title}` };
+}
+
 function Landing() {
   const [index, , hydrated] = usePersistentState<CounterIndex>(INDEX_KEY, {});
   const { mine, hydrated: libHydrated } = useAllPatterns();
@@ -35,6 +45,11 @@ function Landing() {
   const entries = Object.values(index ?? {}).filter((e) => exists(e.id)).sort((a, b) => b.updatedAt - a.updatedAt);
   const inProgress = entries.filter((e) => !e.finished);
   const finished = entries.filter((e) => e.finished);
+  // (K1) arrived from a pattern through the Counter tab: offer that pattern first
+  const from = (useLocation().state as { fromPattern?: unknown } | null)?.fromPattern;
+  const fromId = typeof from === 'string' ? from : undefined;
+  const fromRecord = usePatternRecord(fromId);
+  const offer = fromId && fromRecord ? counterOffer(fromId, fromRecord.title, index ?? {}) : null;
 
   const row = (e: CounterIndex[string]) => (
     <li key={e.id} className="ctr-cont">
@@ -55,6 +70,14 @@ function Landing() {
         title="Row & stitch counter"
         description="Follows the pattern stitch by stitch: what to make next, what it goes into, and how many you should have at the end of each round. Saved on this device; works offline."
       />
+      {offer && (
+        <Section title="The pattern you were on">
+          <Link to={patternHref('counter', offer.id)} className="ctr-offer" data-testid="ctr-offer">
+            <span className="ctr-offer__icon"><Icon name="counter" size={24} /></span>
+            <span className="ctr-offer__text"><b>{offer.label}</b>{offer.where && <span className="ctr-muted"> · {offer.where}</span>}</span>
+          </Link>
+        </Section>
+      )}
       <Section title="Continue where you left off">
         {!hydrated ? <p className="ctr-muted">Loading…</p> : inProgress.length ? (
           <ul className="ctr-conts">{inProgress.map(row)}</ul>

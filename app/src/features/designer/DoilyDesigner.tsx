@@ -514,7 +514,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
         kind={kindSwitch}
         tools={<>
           <QuickButton icon="grid" pressed={state.mode === 'presets'} onClick={() => { patch({ mode: state.mode === 'presets' ? 'guided' : 'presets' }); setPane('design'); }}>Presets</QuickButton>
-          <QuickButton icon="sparkle" pressed={state.mode === 'random'} title="A new design from a random seed"
+          <QuickButton icon="sparkle" pressed={state.mode === 'random'} title="A new design: a random variation"
             onClick={() => { patch({ mode: 'random', random: { ...state.random, seed: Math.floor(Math.random() * 1_000_000), version: 7 } }); setPane('design'); }}>Surprise me</QuickButton>
         </>}
         how={<>

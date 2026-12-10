@@ -55,9 +55,9 @@ describe('a seed the generator cannot make', () => {
     const { initialState } = await import('./state');
     const at = (seed: number) => ({ ...initialState, mode: 'random' as const, random: { ...initialState.random, seed } });
     const bad = html(<DoilyDesigner state={at(BAD_SEED)} setState={() => {}} kindSwitch={null} />);
-    expect(bad).toContain('This design could not be made. Try another seed.');
+    expect(bad).toContain('This design could not be made. Try another variation.');
     expect(bad).toContain('mock generator failure');
-    expect(bad).toContain('Another seed');
+    expect(bad).toContain('Another variation');
     expect(bad).toContain('Fewer repeats');
     expect(bad).toContain('Save');
     const good = html(<DoilyDesigner state={at(BAD_SEED + 1)} setState={() => {}} kindSwitch={null} />);
@@ -71,8 +71,8 @@ describe('a seed the generator cannot make', () => {
     const { initialMandala } = await import('./mandala/state');
     const at = (seed: number) => ({ ...initialMandala, mode: 'random' as const, seed });
     const bad = html(<MandalaDesigner state={at(BAD_SEED)} setState={() => {}} kindSwitch={null} />);
-    expect(bad).toContain('This design could not be made. Try another seed.');
-    expect(bad).toContain('Another seed');
+    expect(bad).toContain('This design could not be made. Try another variation.');
+    expect(bad).toContain('Another variation');
     expect(bad).toContain('Fewer repeats');
     const good = html(<MandalaDesigner state={at(BAD_SEED + 1)} setState={() => {}} kindSwitch={null} />);
     expect(good).not.toContain('This design could not be made');

@@ -105,7 +105,8 @@ structured-cloneable). Namespace keys with your feature name. Writes are immedia
 the same key share the value. `hydrated` is false until the stored value has been read — do not
 let the user write before that if overwriting matters.
 
-The pattern library itself: `useLibrary` (`create`, `setText`, `duplicate`, `remove`, `flush`) from
+The pattern library itself: `useLibrary` (`create`, `setText`, `retitle`, `duplicate`, `remove`, `flush`; rename through
+`renamePatternText` in `app/renamePattern.ts`, which refuses a rename that would change a stitch) from
 `@/store`. The designer saves generated patterns with
 `useLibrary.getState().create({ text, origin: 'designer' })` and can navigate to
 `patternHref('editor', rec.id)`.

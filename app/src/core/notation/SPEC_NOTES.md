@@ -70,7 +70,8 @@ spec owner moves them there. Each item says what the implementation does and why
 13. **`joined`.** A round is joined when its last node is a sl st into a stitch-counting node of
     the same round. That covers `join`, `sl st in first st` and `sl st in top of ch-3`.
 14. **`turn`.** As the first item of a Rnd, it turns that round. Anywhere else, it turns the next
-    round. In a Row it is always `I_REDUNDANT_TURN` and has no further effect.
+    round. In a Row it has no effect; it is `I_REDUNDANT_TURN` only when stitches other than
+    chains follow it in the same row (E4, 2026-12-10: `ch 1, turn, …` and `…, turn.` draw no note).
 15. **`*…* around` termination.** The repeat stops when none of the units the body consumes has a
     match left. A body that consumes nothing (`*ch 3* around`) is `E_REPEAT_UNEVEN` ("would never
     end"). A repetition that runs out part-way is `E_REPEAT_UNEVEN`, and later target errors in

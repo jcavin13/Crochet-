@@ -31,6 +31,12 @@ function useWorkspaceId(pathname: string): string | undefined {
   return raw ? safeDecode(raw) : lastId;
 }
 
+/** The pattern the Counter tab carries to the counter's landing page (K1), as router state. */
+export interface CounterTabState { fromPattern: string }
+export function counterTabState(tab: string, onPattern: boolean, id: string | undefined): CounterTabState | undefined {
+  return tab === 'counter' && onPattern && id ? { fromPattern: id } : undefined;
+}
+
 /**
  * Editor | Chart | 3D: the three views of the current pattern, as one workspace. Links (not tabs
  * in the ARIA sense): each view has its own address, so old links such as #/chart/<id> still work.
@@ -59,6 +65,9 @@ export function Layout({ children }: { children: ReactNode }) {
   const lastPatternPath = useRef('/editor');
   useEffect(() => { if (onPattern) lastPatternPath.current = pathname + search; }, [onPattern, pathname, search]);
   const tabHref = (t: MainTab) => (t.key === 'pattern' ? (onPattern ? pathname + search : lastPatternPath.current) : t.path);
+  // (K1) the Counter tab, tapped on a pattern, offers that pattern on the counter's landing page
+  const workspaceId = useWorkspaceId(pathname);
+  const tabState = (t: MainTab) => counterTabState(t.key, onPattern, workspaceId);
   const title = pageTitle(pathname, search);
 
   return (
@@ -71,7 +80,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <nav className="shell-side__nav" aria-label="Main">
           {TABS.map((t) => (
             <div key={t.key} className="shell-side__group">
-              <Link to={tabHref(t)} className="shell-side__link" aria-current={tab === t.key ? (page?.path === t.path && !page.sub ? 'page' : 'true') : undefined}>
+              <Link to={tabHref(t)} state={tabState(t)} className="shell-side__link" aria-current={tab === t.key ? (page?.path === t.path && !page.sub ? 'page' : 'true') : undefined}>
                 <Icon name={t.icon} size={20} />
                 <span>{t.label}</span>
               </Link>
@@ -105,7 +114,7 @@ export function Layout({ children }: { children: ReactNode }) {
       {/* phone tab bar */}
       <nav className="shell-tabs" aria-label="Main">
         {TABS.map((t) => (
-          <Link key={t.key} to={tabHref(t)} className="shell-tabs__tab" aria-current={tab === t.key ? 'page' : undefined}>
+          <Link key={t.key} to={tabHref(t)} state={tabState(t)} className="shell-tabs__tab" aria-current={tab === t.key ? 'page' : undefined}>
             <Icon name={t.icon} size={22} />
             <span>{t.label}</span>
           </Link>

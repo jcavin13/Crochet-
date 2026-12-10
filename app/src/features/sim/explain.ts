@@ -11,24 +11,24 @@ import { blockingConfig, type FlatBlockSummary } from '@/core/sim';
  * verdict. Never tell the user to trust one over the other.
  */
 export const SENSITIVITY_NOTE =
-  `The two models have different sensitivity: the simulation already reacts to a mismatch of a few percent, while the count rule tolerates ±${Math.round(simConfig.flatness.tol * 100)} %, and the simulation has no stuffing, no gravity and no self-collision. Read the 3D shape as a tendency, not a verdict.`;
+  `The two models have different sensitivity: the simulation already reacts to a mismatch of a few percent, while the stitch-count check allows ±${Math.round(simConfig.flatness.tol * 100)} %, and the simulation has no stuffing, no gravity and no self-collision. Read the 3D shape as a tendency, not a verdict.`;
 
 export function explainDisagreement(sim: 'flat' | 'cup' | 'ruffle', analytic: RoundClass): string | null {
-  if (analytic === 'n/a') return 'The count rule does not apply here (rows, or a round with nothing to measure); the simulation is the only check, and it shows a tendency, not a verdict.';
+  if (analytic === 'n/a') return 'The stitch-count check does not apply here (rows, or a round with nothing to measure); the simulation is the only check, and it shows a tendency, not a verdict.';
   if (sim === analytic) return null;
   if (analytic === 'cup' && sim === 'ruffle') {
-    return `The count rule sees too few stitches; in the simulation the short edge can first pull the piece out of plane so the edge waves before a cup forms. ${SENSITIVITY_NOTE}`;
+    return `The stitch-count check sees too few stitches; in the simulation the short edge can first pull the piece out of plane so the edge waves before a cup forms. ${SENSITIVITY_NOTE}`;
   }
   if (analytic === 'ruffle' && sim === 'cup') {
-    return `The count rule sees too many stitches. The simulation's shape measure calls a strongly ruffled piece that is deeper than it is wavy a cup, so look at the edge in the 3D view. ${SENSITIVITY_NOTE}`;
+    return `The stitch-count check sees too many stitches. The simulation's shape measure calls a strongly ruffled piece that is deeper than it is wavy a cup, so look at the edge in the 3D view. ${SENSITIVITY_NOTE}`;
   }
   if (analytic === 'flat') {
-    return `Each round is within the count rule's flat band, but the simulation adds stitch heights and lean, and lets small mismatches add up over rounds, enough to make the piece ${sim === 'cup' ? 'cup' : 'wave'} a little. ${SENSITIVITY_NOTE} Blocking usually removes a gentle ${sim === 'cup' ? 'cup' : 'ruffle'}.`;
+    return `Each round is within the stitch-count check's flat band, but the simulation adds stitch heights and lean, and lets small mismatches add up over rounds, enough to make the piece ${sim === 'cup' ? 'cup' : 'wave'} a little. ${SENSITIVITY_NOTE} Blocking usually removes a gentle ${sim === 'cup' ? 'cup' : 'ruffle'}.`;
   }
   if (sim === 'flat') {
-    return `The count rule flags this round, but in the simulation the neighbouring rounds absorb the difference (or the piece is still small), so it stays within the simulation's flat band (A and W below ${simConfig.tau_flat}). ${SENSITIVITY_NOTE}`;
+    return `The stitch-count check flags this round, but in the simulation the neighbouring rounds absorb the difference (or the piece is still small), so its depth and edge wave both stay under ${Math.round(simConfig.tau_flat * 100)} % of its size, which the simulation counts as flat. ${SENSITIVITY_NOTE}`;
   }
-  return `The count rule looks at one round at a time, the simulation at the whole piece. ${SENSITIVITY_NOTE}`;
+  return `The stitch-count check looks at one round at a time, the simulation at the whole piece. ${SENSITIVITY_NOTE}`;
 }
 
 /** The shape is closed or closing (an amigurumi-style 3D form): it relaxes like an empty bag without stuffing. */
@@ -203,4 +203,46 @@ export function verdictReliability(f: ReliabilityInput, t2 = blockingConfig(simC
     }
   }
   return null;
+}
+
+/**
+ * (S5, 2026-12-10) The Shape card in a crocheter's words. The measures A (depth) and W (edge wave)
+ * are fractions of the piece's size (its radius of gyration, Rg); they are shown as percentages,
+ * and the raw numbers stay in the tooltip. Display only.
+ */
+export function shapeMeasures(m: { A: number; W: number }): { text: string; title: string } {
+  const p = (x: number) => `${Math.round(x * 100)} %`;
+  return {
+    text: `depth ${p(m.A)} · edge wave ${p(m.W)} of its size`,
+    title: `Simulated shape measures: A (depth) ${m.A.toFixed(2)}, W (edge wave) ${m.W.toFixed(2)}, each relative to the piece’s size (radius of gyration). Both under ${simConfig.tau_flat} counts as flat.`,
+  };
+}
+
+/** The simulated piece's size: "about 6.2 cm across"; the radius of gyration and edge radius in the tooltip. */
+export function sizeWords(m: { Rg: number; outer_radius: number }): { text: string; title: string } {
+  return {
+    text: `about ${((2 * m.outer_radius) / 10).toFixed(1)} cm across (simulated)`,
+    title: `Rg (radius of gyration) ${(m.Rg / 10).toFixed(1)} cm · edge radius ${(m.outer_radius / 10).toFixed(1)} cm`,
+  };
+}
+
+/** The badge for a solve that is only approximate: the solver stopped at its cap, or a large piece's quicker solve. */
+export const APPROX_UNSETTLED = 'rough — did not fully settle';
+export const APPROX_FAST = 'rough — large piece, quicker solve';
+export const APPROX_FAST_TITLE = 'This large piece was solved to a looser tolerance (a fast solve), so the shape and its measures are approximate.';
+
+/** (S6) The Shape card's row for the simulated shape, by mode. Blocked solves only the pinned piece. */
+export const shapeRowLabel = (mode: SimMode) => (mode === 'table' ? 'On a table' : mode === 'free' ? 'Free, in space' : 'Unpinned shape');
+/** …and what that row says in Blocked, where it has nothing to show. */
+export const BLOCKED_SHAPE_NOTE = 'not solved while pinned; choose Free or On a table to see it';
+
+/** The stitch-count check's name on the Shape card, by the rule that judged the round (core/flatness). */
+export function checkName(shape: string | undefined): string {
+  return shape === 'polygon' ? 'Stitch count (corners)' : shape === 'border' ? 'Edge fit' : shape === 'rows' ? 'Rows' : 'Stitch count';
+}
+
+/** "The stitch-count check points the same way." in the words of the check that judged the round. */
+export function checkAgrees(shape: string | undefined, approximate: boolean): string {
+  const who = shape === 'polygon' ? 'The corner stitch count' : shape === 'border' ? 'The edge-fit check' : shape === 'rows' ? 'The rows check' : 'The stitch-count check';
+  return approximate ? `${who} points the same way, but this state is approximate.` : `${who} points the same way.`;
 }

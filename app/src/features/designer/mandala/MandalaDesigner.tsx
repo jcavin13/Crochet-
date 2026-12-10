@@ -430,7 +430,7 @@ export default function MandalaDesigner({ state, setState, kindSwitch }: { state
         kind={kindSwitch}
         tools={<>
           <QuickButton icon="grid" pressed={state.mode === 'presets'} onClick={() => { patch({ mode: state.mode === 'presets' ? 'guided' : 'presets' }); setPane('design'); }}>Presets</QuickButton>
-          <QuickButton icon="sparkle" pressed={state.mode === 'random'} title="A new mandala from a random seed"
+          <QuickButton icon="sparkle" pressed={state.mode === 'random'} title="A new mandala: a random variation"
             onClick={() => { patch({ mode: 'random', seed: Math.floor(Math.random() * 1_000_000), surprise: 5 }); setPane('design'); }}>Surprise me</QuickButton>
         </>}
         how={<>

@@ -183,6 +183,12 @@ interface RoundState {
   /** a node other than ch / sl st has been made in this round */
   madeStitch: boolean;
   /**
+   * (E4, 2026-12-10) A `turn` written in a row after its first stitch: where it was written and how
+   * many nodes there were then. It is noted (I_REDUNDANT_TURN) at the end of the row only when
+   * stitches other than chains follow it; a turn at the end of a row is the usual way to write one.
+   */
+  rowTurn?: { span: Span; at: number };
+  /**
    * The round is made only of slip stitches and chains, in two or more chain runs: every chain run
    * is a chain loop of the round, none a turning chain (notation.md 3.4).
    */
@@ -805,6 +811,11 @@ class Compiler {
       }
     }
     this.closeRun();
+    // (E4) a turn written in the middle of a row, with stitches after it: rows turn by themselves
+    const rt = this.cur.rowTurn;
+    if (rt && this.nodes.slice(rt.at).some((n) => n.type !== 'ch')) {
+      this.diag('info', 'I_REDUNDANT_TURN', `${this.cur.label}: "turn" is not needed — rows are turned automatically.`, rt.span, index);
+    }
     if (this.cur.pendingLeg && !this.cur.unreliable) {
       this.err('E_SYNTAX', '"(counts as leg)" — the chain is the first leg of a decrease or cluster, but none follows it; write the cluster right after the chain, as in "ch 4 (counts as leg), tr5tog".', this.cur.pendingLeg.span);
     }
@@ -1535,7 +1546,9 @@ class Compiler {
     const c = this.cur;
     if (c.reversed) return; // E_SYNTAX from checkReverse (3.14)
     if (c.kind === 'row') {
-      this.diag('info', 'I_REDUNDANT_TURN', `${c.label}: "turn" is not needed — rows are turned automatically.`, span, c.index);
+      // (E4) rows are turned automatically, and `ch 1, turn, …` at the start of a row or `…, turn.` at
+      // its end is how rows are usually written: no note. Diagnostic only; the row is the same either way.
+      if (c.madeStitch) c.rowTurn ??= { span, at: this.nodes.length };
       return;
     }
     if (this.nodes.length === c.start) return; // handled at round start

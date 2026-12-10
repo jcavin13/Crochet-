@@ -3,7 +3,13 @@
 //
 // The types below mirror spec/pattern.schema.json and the core contract. Assigning the core
 // compiler's result to `CompileResult` (below) makes tsc flag any drift between the two.
-import { compilePattern as coreCompile } from '@/core/notation';
+import { compilePattern as coreCompile, parse as coreParse } from '@/core/notation';
+
+/** The header lines the notation parser reads (key lower-cased, value, and where it was written). */
+export type HeaderLine = { key: string; value: string; span: { line: number; col: number; endLine: number; endCol: number } };
+export function parseHeaders(text: string): HeaderLine[] {
+  return coreParse(text).ast.headers.map((h) => ({ key: h.key, value: h.value, span: h.span }));
+}
 
 export type Severity = 'error' | 'warning' | 'info';
 

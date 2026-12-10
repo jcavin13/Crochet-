@@ -28,7 +28,7 @@ export function BlockVerdict({ flat }: { flat: VerdictInput }) {
         : flat.verdict === 'not judged'
         ? <em>{VERDICT_WORD['not judged']}</em>
         : <ShapeBadge shape={flat.verdict === 'blocks flat' ? 'flat' : flat.verdict === 'firm pinning' ? 'cup' : 'ruffle'} qualifier="tendency">{VERDICT_WORD[flat.verdict]}</ShapeBadge>}
-      {flat.disagrees?.length ? <span className="small muted" data-testid="sim-block-disputed" title="The simulation and the stitch-count rule give different answers for this piece; a swatch would settle it."> — the stitch-count check disagrees</span> : null}
+      {flat.disagrees?.length ? <span className="small muted" data-testid="sim-block-disputed" title="The simulation and the stitch-count check give different answers for this piece; a swatch would settle it."> — the stitch-count check disagrees</span> : null}
       {flat.convergence?.converged === false ? <span className="small sim-unsettled" data-testid="sim-block-unsettled" title={UNSETTLED_TITLE}> — {UNSETTLED_NOTE}</span> : null}
     </p>
   );

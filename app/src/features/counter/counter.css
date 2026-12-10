@@ -318,3 +318,12 @@
 .ctr-colourstep { display: flex; align-items: center; justify-content: center; gap: 0.6em; }
 .ctr-colourstep__swatch { display: inline-block; width: 1.6em; height: 1.6em; border-radius: 50%; border: 2px solid var(--ink-2); flex: none; }
 .ctr-terms { margin: 0 0 var(--s-1); font-size: var(--text-xs, 0.75rem); color: var(--ink-3); }
+
+/* (K1) the pattern the Counter tab came from, offered above the in-progress list */
+.ctr-offer {
+  display: flex; align-items: center; gap: var(--s-3); min-height: var(--tap);
+  padding: var(--s-3) var(--s-4); border-radius: var(--radius); border: 1px solid var(--accent);
+  background: var(--accent-soft); color: var(--ink); text-decoration: none;
+}
+.ctr-offer__icon { display: inline-flex; color: var(--accent); flex: none; }
+.ctr-offer__text { min-width: 0; overflow-wrap: anywhere; }
