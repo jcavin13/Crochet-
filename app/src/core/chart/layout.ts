@@ -272,6 +272,8 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
   const NX = new Float64Array(N).fill(NaN), NY = new Float64Array(N).fill(NaN);
   /** the way the outline runs on at a stitch worked round a leaf (the loops either side of it part there) */
   const TRX = new Float64Array(N).fill(NaN), TRY = new Float64Array(N).fill(NaN);
+  /** rows: how far a chain's drawn bow lifts it off the row's top (a chain space's stitches stand on the top) */
+  const LX = new Float64Array(N), LY = new Float64Array(N);
   /** a chain worked into from its other side (its unused bottom loop) */
   const baseKid = new Uint8Array(N);
   for (const nd of graph.nodes) for (const a of nd.into) if ('node' in a && a.part === 'base' && a.node >= 0 && a.node < N) baseKid[a.node] = 1;
@@ -521,7 +523,8 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     const q0 = Math.floor(qf), q1 = Math.min(nCh, q0 + 1), f = qf - q0;
     const c0 = sp.chains[q0 - 1], c1 = sp.chains[q1 - 1];
     if (!placed[c0] || !placed[c1]) return null;
-    return { x: X[c0] + (X[c1] - X[c0]) * f, y: Y[c0] + (Y[c1] - Y[c0]) * f, resolved: true };
+    const x0 = X[c0] - LX[c0], y0 = Y[c0] - LY[c0], x1 = X[c1] - LX[c1], y1 = Y[c1] - LY[c1];
+    return { x: x0 + (x1 - x0) * f, y: y0 + (y1 - y0) * f, resolved: true };
   };
 
   /** Row end of the row whose edge stitch is t (border rounds): on the body's edge, at the row's mid-height. */
@@ -1350,7 +1353,19 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         straighten([...stIdx].reverse(), -1);
         // and the edges hold: what the row adds inside (fans) spreads inwards, not off the edge
         const fanEnd = (i: number) => { const a = graph.nodes[items[i].rep].into[0]; return !!a && 'space' in a && fanSpace[a.space]; };
-        if (stIdx.length >= 3) for (const i of [stIdx[0], stIdx[stIdx.length - 1]]) if (!fanEnd(i) && !shellOut.has(items[i].rep)) items[i].w = 25;
+        // (an edge stitch worked into the edge stitch of the row below — "dc in top of tch", a turning
+        // chain over the last dc — firmly: the piece's side is straight. Held as the others, it gave
+        // way a little to a fan beside it every row — a granny stripe's "ch 3, 2 dc in next ch-1 sp" —
+        // and the rows drifted outwards, more and more up the piece, issue C-rows-bow)
+        const Rp = graph.rounds[k - 1];
+        let eLo = Infinity, eHi = -Infinity;
+        if (Rp && Rp.kind === 'row' && Rp.first >= 0) for (let id = Rp.first; id <= Rp.last; id++) if (placed[id] && course[id] && isStitchNode(id)) { eLo = Math.min(eLo, X[id]); eHi = Math.max(eHi, X[id]); }
+        const onEdge = (i: number) => {
+          const nd = graph.nodes[items[i].rep], a = nd.into[0];
+          if (nd.into.length !== 1 || !a || !('node' in a) || a.part || graph.nodes[a.node]?.round !== k - 1 || !placed[a.node] || !isStitchNode(a.node)) return false;
+          return Math.abs(X[a.node] - eLo) < 1e-6 || Math.abs(X[a.node] - eHi) < 1e-6;
+        };
+        if (stIdx.length >= 3) for (const i of [stIdx[0], stIdx[stIdx.length - 1]]) if (!fanEnd(i) && !shellOut.has(items[i].rep)) items[i].w = onEdge(i) ? 1000 : 25;
       }
       const cornerPinned = new Set<Item>();
       if (OF && OF.corners >= 3) {
@@ -2731,7 +2746,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         const P = partAt(runIds[0] - 1, endpoint(runIds[0] - 1, first, last, true), 1);
         const Q = partAt(runIds[runIds.length - 1] + 1, endpoint(runIds[runIds.length - 1] + 1, first, last, false), -1);
         // a pointed round's chains between the arms are valley bridges: drawn pinned out (a V to a pin), not a scallop
-        let arc: { pts: { x: number; y: number; rot: number }[]; d: string; apex: number; step?: number };
+        let arc: { pts: { x: number; y: number; rot: number }[]; d: string; apex: number; step?: number; lift?: Pt[] };
         let petal = false;
         let corner = false;
         const grp = cornerOfNode.get(runIds[0]);
@@ -2790,9 +2805,13 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         // (a corner arc turns at the vertex: the ovals either side of it point at each other, tip to
         // tip, closer than the step along the arc — a granny's corner ch-2 drawn touching)
         if (corner || (isPoly && turnsSharply(arc.pts))) shrink = Math.min(shrink, ovalsGap(arc.pts));
+        // (rows: the gentle bow of a chain no longer than its gap is drawing only — the chain lies
+        // along the row's top, and what is worked into it stands there, issue C-rows-bow)
+        const lifted = !radial && !OF && arc.lift ? arc.lift : null;
         runIds.forEach((id, q) => {
           const c = arc.pts[q];
           place(id, c.x, c.y, c.rot); if (shrink < 1) gScale[id] = shrink;
+          if (lifted) { LX[id] = lifted[q].x; LY[id] = lifted[q].y; }
           // (a petal's loop: the petal stands on it, square to it, outward)
           if (petal) { const l = Math.hypot(c.x, c.y) || 1; NX[id] = c.x / l; NY[id] = c.y / l; }
         });
@@ -3381,7 +3400,8 @@ function chainArc(F: Frame, radial: boolean, P: Pt, Q: Pt, n: number, sHint: num
     return { pts, cum, c1, c2 };
   };
   // gentle sag-free bow when the chord is long enough; otherwise solve the bulge for the length
-  let h = Math.max(minBow, Math.min(0.25, c * 0.08));
+  const gentle = Math.min(0.25, c * 0.08);
+  let h = Math.max(minBow, gentle);
   let sm = sample(h);
   if (sm.cum[M] < L) {
     let lo = h, hi = Math.max(1, L);
@@ -3404,6 +3424,10 @@ function chainArc(F: Frame, radial: boolean, P: Pt, Q: Pt, n: number, sHint: num
   const pad = Math.min(DIM.chainEndPad, total * 0.18);
   const pitch = (total - 2 * pad) / n;
   const pts: { x: number; y: number; rot: number }[] = [];
+  // (how far the gentle bow alone lifts each chain off the line the arc would take without it: the
+  // control points both move by h along the bulge, so a point at parameter t moves by 3t(1 − t)·h)
+  const lift: Pt[] = [];
+  const hG = Math.min(gentle, h);
   let j = 1;
   for (let q = 0; q < n; q++) {
     const target = pad + (q + 0.5) * pitch;
@@ -3412,12 +3436,14 @@ function chainArc(F: Frame, radial: boolean, P: Pt, Q: Pt, n: number, sHint: num
     const seg = sm.cum[j] - sm.cum[j - 1] || 1;
     const f = (target - sm.cum[j - 1]) / seg;
     pts.push({ x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, rot: Math.atan2(b.y - a.y, b.x - a.x) });
+    const t = (j - 1 + f) / M, w = 3 * t * (1 - t) * hG;
+    lift.push({ x: ox * w, y: oy * w });
   }
   let apex = 0;
   for (const p of sm.pts) apex = Math.max(apex, F.height(p.x, p.y));
   const f3 = (v: number) => (Math.round(v * 1000) / 1000).toString();
   const d = `M${f3(P.x)} ${f3(P.y)}C${f3(sm.c1.x)} ${f3(sm.c1.y)} ${f3(sm.c2.x)} ${f3(sm.c2.y)} ${f3(Q.x)} ${f3(Q.y)}`;
-  return { pts, d, apex };
+  return { pts, d, apex, lift };
 }
 
 /**
