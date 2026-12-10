@@ -45,40 +45,39 @@ export interface MitreFrame {
 
 const anchorKey = (a: { node: number } | { space: number }) => ('node' in a ? `n${a.node}` : `s${a.space}`);
 
-/**
- * The corner columns of a mitred frame: three stacks of ch-1 corners, one per row from the row they
- * start on to the last, each worked between stitches into the corner below. Null for anything else
- * (a V-stitch row's ch-1 spaces are not worked the same way on the row after; a swatch of exactly
- * three shells would be, but its ends do not increase and its sides are not two pairs).
- */
-export function mitreFrameOf(graph: Graph, out: ChartLayout): MitreFrame | null {
-  if (out.mode !== 'rows' || out.project || out.shape || out.wave || graph.pieces) return null;
-  const R = graph.rounds;
-  if (R.length < 3 || R.some((r) => r.kind !== 'row' && r.kind !== 'foundation')) return null;
+/** The ch-1 corners of round k: chain-space id → the anchor key both its neighbours are worked into. */
+function cornersOf(graph: Graph, k: number): Map<number, string> {
   const nodes = graph.nodes;
-  /** the ch-1 corners of round k: chain id → the anchor key both its neighbours are worked into */
-  const cornersOf = (k: number): Map<number, string> => {
-    const m = new Map<number, string>();
-    for (const sp of graph.spaces) {
-      if (sp.round !== k || sp.kind !== 'chsp' || sp.chains.length !== 1) continue;
-      const c = sp.chains[0], a = nodes[c - 1], b = nodes[c + 1];
-      if (!a || !b || a.round !== k || b.round !== k || a.into.length !== 1 || b.into.length !== 1) continue;
-      if (a.type === 'ch' || b.type === 'ch') continue;
-      const ka = anchorKey(a.into[0]), kb = anchorKey(b.into[0]);
-      if (ka === kb) m.set(sp.id, ka);
-    }
-    return m;
-  };
+  const m = new Map<number, string>();
+  for (const sp of graph.spaces) {
+    if (sp.round !== k || sp.kind !== 'chsp' || sp.chains.length !== 1) continue;
+    const c = sp.chains[0], a = nodes[c - 1], b = nodes[c + 1];
+    if (!a || !b || a.round !== k || b.round !== k || a.into.length !== 1 || b.into.length !== 1) continue;
+    if (a.type === 'ch' || b.type === 'ch') continue;
+    const ka = anchorKey(a.into[0]), kb = anchorKey(b.into[0]);
+    if (ka === kb) m.set(sp.id, ka);
+  }
+  return m;
+}
+
+/**
+ * The corner stacks of a mitred frame, from the graph alone (the rows layout reads it before it lays
+ * the rows out): each stack the ch-1 corners of one column, top row first, and the row they start
+ * on. Null for anything else.
+ */
+export function mitreStacks(graph: Graph): { stacks: number[][]; r0: number } | null {
+  const R = graph.rounds;
+  if (graph.pieces || R.length < 3 || R.some((r) => r.kind !== 'row' && r.kind !== 'foundation')) return null;
   const last = R.length - 1;
   // stacks from the top row down
-  let stacks: number[][] = [...cornersOf(last).keys()].map((s) => [s]);
+  let stacks: number[][] = [...cornersOf(graph, last).keys()].map((s) => [s]);
   for (let k = last - 1; k >= 1 && stacks.length; k--) {
-    const below = cornersOf(k);
+    const below = cornersOf(graph, k);
     if (!below.size) break;
     const next: number[][] = [];
     let grew = false;
     for (const st of stacks) {
-      const key = cornersOf(k + 1).get(st[st.length - 1]);
+      const key = cornersOf(graph, k + 1).get(st[st.length - 1]);
       const s = key?.startsWith('s') ? +key.slice(1) : -1;
       if (s >= 0 && below.has(s)) { next.push([...st, s]); grew = true; } else next.push(st);
     }
@@ -88,11 +87,27 @@ export function mitreFrameOf(graph: Graph, out: ChartLayout): MitreFrame | null 
   if (stacks.length !== 3) return null;
   const r0s = stacks.map((st) => graph.spaces[st[st.length - 1]].round);
   if (r0s.some((r) => r !== r0s[0]) || r0s[0] >= last || stacks.some((st) => st.length !== last - r0s[0] + 1)) return null;
-  const r0 = r0s[0];
+  return { stacks, r0: r0s[0] };
+}
+
+/**
+ * The corner columns of a mitred frame: three stacks of ch-1 corners, one per row from the row they
+ * start on to the last, each worked between stitches into the corner below. Null for anything else
+ * (a V-stitch row's ch-1 spaces are not worked the same way on the row after; a swatch of exactly
+ * three shells would be, but its ends do not increase and its sides are not two pairs).
+ */
+export function mitreFrameOf(graph: Graph, out: ChartLayout): MitreFrame | null {
+  if (out.mode !== 'rows' || out.project || out.shape || out.wave || graph.pieces) return null;
+  const R = graph.rounds;
+  const nodes = graph.nodes;
+  const ms = mitreStacks(graph);
+  if (!ms) return null;
+  const { stacks, r0 } = ms;
+  const last = R.length - 1;
   // the corner's first stitch below: the node both stitches round the first ch-1 are worked into
   const c: number[] = [];
   for (const st of stacks) {
-    const key = cornersOf(r0).get(st[st.length - 1]);
+    const key = cornersOf(graph, r0).get(st[st.length - 1]);
     if (!key?.startsWith('n')) return null;
     const n = out.nodes[+key.slice(1)];
     if (!n) return null;
@@ -135,7 +150,7 @@ export function mitreFrameOf(graph: Graph, out: ChartLayout): MitreFrame | null 
   };
   const b0 = sts;
   // per corner (and the two ends): the keys its stitches below are known by
-  const segKeys: Set<string>[] = stacks.map((st) => new Set([cornersOf(r0).get(st[st.length - 1])!]));
+  const segKeys: Set<string>[] = stacks.map((st) => new Set([cornersOf(graph, r0).get(st[st.length - 1])!]));
   segKeys.push(new Set([`n${b0[0]}`]), new Set([`n${b0[b0.length - 1]}`]));
   const centre = [...stacks.map((st) => out.nodes[graph.spaces[st[st.length - 1]].chains[0]].x), out.nodes[b0[0]].x, out.nodes[b0[b0.length - 1]].x];
   const knots: { h: number; r: number }[] = [{ h: 0, r: 0.05 }];
