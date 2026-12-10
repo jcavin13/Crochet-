@@ -11,8 +11,8 @@ import { paramSetById } from '../params';
 import { stripSrc } from '../graph';
 import { layoutChart } from '../chart';
 import {
-  ALL_EDGING_PRESETS, CROSS_CORNER_TOL_DEG, EDGING_PRESETS, EDGING_PRESET_GALLERY, GEN_LATEST, RANDOM_LATEST, ROLL_WRAPS_PER_SC,
-  cornerPlan, cornerPlan2, edgingPresetById, generateEdging, randomEdging, rollWidthSc, type EdgingSpec, type RandomVersion,
+  ALL_EDGING_PRESETS, CROSS_CORNER_TOL_DEG, EDGING_PRESETS, EDGING_PRESET_GALLERY, GEN_LATEST, ROLL_WRAPS_PER_SC,
+  cornerPlan, cornerPlan2, edgingPresetById, generateEdging, rollWidthSc, type EdgingSpec,
 } from './index';
 import { withoutHeadingWarning, withoutHeadingWarningText } from './headingWarning';
 
@@ -34,9 +34,6 @@ const BEFORE: Record<string, string> = {
   'crosswise-picot-mesh': 'dbc7fdf4', 'frame-scallop': '4fb26ef3', 'frame-fan-arches': '805ae95a', 'frame-filet': '355d366c', 'frame-crab': 'c2857876',
   'knot-shell-v': 'b7d9e5c0', 'roll-fans': 'c9d256e5', 'ring-band': '607c029d', 'crosswise-insertion': '5bb56e66', 'crosswise-frame': '74baa8d6',
 };
-/** per version: the hash of the 100 text hashes of seeds 0-99, and single seeds */
-const RANDOM_BEFORE: Record<number, string> = { 1: 'c3a7fc4a', 2: 'd36b02c0', 3: '305ac7c2', 4: 'ccfd168a' };
-const SEEDS_BEFORE: [RandomVersion, number, string][] = [[1, 7, '87bbd0cd'], [2, 42, '64358538'], [3, 13, '6b5e5f31'], [4, 99, '442c1694']];
 const REPLACED = ['frame-scallop', 'frame-fan-arches', 'frame-filet', 'frame-crab', 'crosswise-frame'];
 
 describe('identity: everything live before round 5 writes the same text', () => {
@@ -44,14 +41,6 @@ describe('identity: everything live before round 5 writes the same text', () => 
     expect(EDGING_PRESETS.length).toBe(31);
     for (const p of EDGING_PRESETS) expect(hash(generateEdging(p.spec, THREAD, opts).text), p.id).toBe(BEFORE[p.id]);
     for (const id of Object.keys(BEFORE)) expect(hash(generateEdging(edgingPresetById(id)!.spec, THREAD, opts).text), id).toBe(BEFORE[id]);
-  });
-  it('Surprise me versions 1-4, seeds 0-99', () => {
-    for (const v of [1, 2, 3, 4] as RandomVersion[]) {
-      const hs: string[] = [];
-      for (let s = 0; s < 100; s++) hs.push(hash(generateEdging(randomEdging(s, v), THREAD, opts).text));
-      expect(hash(hs.join(',')), `v${v}`).toBe(RANDOM_BEFORE[v]);
-    }
-    for (const [v, s, h] of SEEDS_BEFORE) expect(hash(generateEdging(randomEdging(s, v), THREAD, opts).text), `v${v} seed ${s}`).toBe(h);
   });
   it('generator 2 changes frames (and the two-row fan, no preset) only: every other preset writes the same text with gen 2', () => {
     for (const p of EDGING_PRESETS.filter((x) => x.spec.length.mode !== 'frame')) {
@@ -181,18 +170,6 @@ describe('crosswise frames, generator 2', () => {
       expect(r.warnings.some((w) => /cannot turn a right angle.*frame would not close.*a band of 7 stitches turns its corners/.test(w)), `${size}`).toBe(true);
       expect(r.rows.some((x) => /^corner/.test(x.summary)), `${size}`).toBe(false);
       expect(r.stats.sides, `${size}`).toBeUndefined();
-    }
-  });
-});
-
-describe('surprise me, version 5', () => {
-  it('version 4\'s draw, written by generator 2 (same rows; only the header names v5)', () => {
-    expect(RANDOM_LATEST).toBe(6);
-    for (let s = 0; s < 100; s++) {
-      const a = randomEdging(s, 4), b = randomEdging(s, 5);
-      expect(b.gen, `${s}`).toBe(2);
-      expect({ ...b, gen: undefined, seedVersion: 4 }).toEqual({ ...a, gen: undefined });
-      expect(generateEdging(b, THREAD, opts).text.replace('surprise v5', 'surprise v4'), `${s}`).toBe(generateEdging(a, THREAD, opts).text);
     }
   });
 });

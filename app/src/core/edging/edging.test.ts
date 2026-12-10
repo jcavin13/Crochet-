@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { compilePattern, parse, print } from '../notation';
 import { paramSetById } from '../params';
 import { stripSrc, type Pattern } from '../graph';
-import { BODY_ORDER, EDGE_ORDER, EDGING_PRESETS, HEADINGS, generateEdging, randomEdging, roundRuleSilent, type EdgingResult, type EdgingSpec } from './index';
+import { BODY_ORDER, EDGE_ORDER, EDGING_PRESETS, GEN_LATEST, HEADINGS, RANDOM_LATEST, generateEdging, randomEdging, roundRuleSilent, type EdgingResult, type EdgingSpec } from './index';
 import { withoutHeadingWarning, withoutHeadingWarningText } from './headingWarning';
 
 const THREAD = paramSetById('thread-10_1.5mm')!;
@@ -102,23 +102,34 @@ describe('surprise me', () => {
     expect(randomEdging(42)).toEqual(randomEdging(42));
     expect(JSON.stringify(randomEdging(1))).not.toBe(JSON.stringify(randomEdging(2)));
   });
-  it('100 seeds compile clean, lie flat and round-trip (pinned)', () => {
-    const hs: string[] = [];
+  // generators v7 removed the draws of versions 1-5 (and their pinned hashes); this keeps the
+  // properties those tests protected, for the one draw left: clean, flat, counted, round-tripping,
+  // the whole catalogue drawn, the arch heading fitted, rings with rows worked over them
+  it('200 seeds compile clean, lie flat and round-trip; the whole catalogue turns up', () => {
     const kinds = new Set<string>();
-    for (let s = 0; s < 100; s++) {
+    const heads = new Set<string>();
+    let fitted = 0, rings = 0;
+    for (let s = 0; s < 200; s++) {
       const spec = randomEdging(s);
+      expect(spec.seedVersion, `seed ${s}`).toBe(RANDOM_LATEST);
+      expect(spec.gen, `seed ${s}`).toBe(GEN_LATEST);
       const r = generateEdging(spec, THREAD, { yarnPerRepeat: s % 10 === 0 });
       expect(r.diagnostics, `seed ${s}`).toEqual([]);
       expect(r.warnings, `seed ${s}`).toEqual([]);
       for (const row of r.rows) expect(row.class, `seed ${s} ${row.label}`).toBe('flat');
       r.rows.forEach((row, i) => expect(r.pattern!.graph.rounds[i].stitchCount, `seed ${s} ${row.label}`).toBe(row.stitches));
+      expect(r.text).toMatch(new RegExp(`seed ${s}, surprise v${RANDOM_LATEST}`));
       if (s % 10 === 0) expectRoundTrip(spec, r, `seed ${s}`);
       for (const l of [...spec.body, ...(spec.edge ? [spec.edge] : [])]) kinds.add(l.kind);
-      hs.push(hash(r.text));
+      heads.add(spec.heading);
+      if (r.stats.headingPeriod && r.stats.headingPeriod !== 4) fitted++;
+      const i = r.rows.findIndex((x) => x.layer === 'ring-band');
+      if (i >= 0 && i < r.rows.length - 1) rings++;
     }
-    // every layer turns up somewhere in the first hundred seeds
-    expect(kinds.size).toBe(13);
-    expect(hash(hs.join(','))).toBe('c3a7fc4a');
+    expect([...kinds].sort()).toEqual([...BODY_ORDER, ...EDGE_ORDER].sort());
+    expect(heads.size).toBe(4);
+    expect(fitted).toBeGreaterThan(0);
+    expect(rings).toBeGreaterThan(0);
   });
 });
 

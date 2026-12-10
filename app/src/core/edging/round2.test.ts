@@ -8,8 +8,8 @@ import { compilePattern, parse, print } from '../notation';
 import { paramSetById, stitchParam } from '../params';
 import { stripSrc, type Pattern } from '../graph';
 import {
-  BODY_ORDER, BODY_ORDER_V1, BODY_ORDER_V2, EDGE_ORDER, EDGE_ORDER_V1, EDGE_ORDER_V2, LAYERS, RANDOM_LATEST, columnsOf, countText, fanItems, framePlan, generateEdging,
-  measureRows, mergeRuns, randomEdging, solveRepeat, writeRow, type EdgingSpec, type Entry, type LayerKind,
+  BODY_ORDER, EDGE_ORDER, LAYERS, columnsOf, countText, fanItems, framePlan, generateEdging,
+  measureRows, mergeRuns, solveRepeat, writeRow, type EdgingSpec, type Entry, type LayerKind,
 } from './index';
 
 const THREAD = paramSetById('thread-10_1.5mm')!;
@@ -23,11 +23,7 @@ const sts = (n: number, st: 'sc' | 'dc' = 'sc'): Entry[] => Array.from({ length:
 const NEW: LayerKind[] = ['arches', 'shell-v', 'arch-fans', 'graduated-fans', 'picot-arches', 'trefoil', 'rings'];
 
 describe('new layers: repeat arithmetic', () => {
-  it('the version-1 catalogue is a frozen prefix; the new kinds come after it', () => {
-    expect(BODY_ORDER_V1).toEqual(['solid', 'mesh', 'filet', 'vstitch', 'shells', 'clusters', 'popcorn']);
-    expect(EDGE_ORDER_V1).toEqual(['scallops', 'picot-scallops', 'shell-picot', 'points', 'fringe', 'crab']);
-    expect(BODY_ORDER.slice(0, 7)).toEqual(BODY_ORDER_V1);
-    expect(EDGE_ORDER.slice(0, 6)).toEqual(EDGE_ORDER_V1);
+  it('the new kinds are in the catalogue', () => {
     for (const k of NEW) expect([...BODY_ORDER, ...EDGE_ORDER]).toContain(k);
   });
   // a body row (and every row of an edge but its last) keeps exactly N columns: what each block covers it leaves
@@ -108,42 +104,6 @@ describe('the row check on the new elements', () => {
     expect(c.diagnostics.filter((d) => d.severity !== 'info')).toEqual([]);
     const m = measureRows(c.pattern!.graph, THREAD);
     expect(m[1].course).toBeCloseTo(m[0].course, 5);
-  });
-});
-
-describe('surprise me, version 2', () => {
-  it('version 1 is the default and unchanged; version 2 stays available (round 3 added version 3)', () => {
-    expect(RANDOM_LATEST).toBe(6);
-    expect(randomEdging(7)).toEqual(randomEdging(7, 1));
-    expect(randomEdging(7, 2).seedVersion).toBe(2);
-    expect(randomEdging(7, 1).seedVersion).toBeUndefined();
-    expect(randomEdging(42, 2)).toEqual(randomEdging(42, 2));
-  });
-  it('100 seeds compile clean, lie flat and round-trip; every layer and heading turns up (pinned)', () => {
-    const hs: string[] = [];
-    const kinds = new Set<string>();
-    const heads = new Set<string>();
-    for (let s = 0; s < 100; s++) {
-      const spec = randomEdging(s, 2);
-      const r = generateEdging(spec, THREAD, { yarnPerRepeat: false });
-      expect(r.diagnostics, `seed ${s}`).toEqual([]);
-      expect(r.warnings, `seed ${s}`).toEqual([]);
-      for (const row of r.rows) expect(row.class, `seed ${s} ${row.label}`).toBe('flat');
-      r.rows.forEach((row, i) => expect(r.pattern!.graph.rounds[i].stitchCount, `seed ${s} ${row.label}`).toBe(row.stitches));
-      expect(r.text).toMatch(new RegExp(`seed ${s}, surprise v2`));
-      if (s % 10 === 0) {
-        const uk = generateEdging({ ...spec, terms: 'UK' }, THREAD, { yarnPerRepeat: false });
-        expect(graphOf(uk.pattern!), `seed ${s}`).toBe(graphOf(r.pattern!));
-        const back = compilePattern(print(parse(r.text).ast, { terms: 'UK' }));
-        expect(graphOf(back.pattern!), `seed ${s}`).toBe(graphOf(r.pattern!));
-      }
-      for (const l of [...spec.body, ...(spec.edge ? [spec.edge] : [])]) kinds.add(l.kind);
-      heads.add(spec.heading);
-      hs.push(hash(r.text));
-    }
-    expect([...kinds].sort()).toEqual([...BODY_ORDER_V2, ...EDGE_ORDER_V2].sort());
-    expect(heads.size).toBe(4);
-    expect(hash(hs.join(','))).toBe('d36b02c0');
   });
 });
 

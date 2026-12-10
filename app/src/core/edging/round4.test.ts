@@ -7,8 +7,8 @@ import { compilePattern, parse, print } from '../notation';
 import { paramSetById } from '../params';
 import { stripSrc, type Pattern } from '../graph';
 import {
-  BODY_ORDER, BODY_ORDER_V3, CROSS_BANDS, EDGE_ORDER, EDGE_ORDER_V3, EDGING_PRESETS, LAYERS, RANDOM_LATEST, columnsOf, countText, generateEdging,
-  randomEdging, writeRow, type EdgingSpec, type Entry,
+  BODY_ORDER, CROSS_BANDS, EDGE_ORDER, EDGING_PRESETS, LAYERS, columnsOf, countText, generateEdging,
+  writeRow, type EdgingSpec, type Entry,
 } from './index';
 
 const THREAD = paramSetById('thread-10_1.5mm')!;
@@ -57,10 +57,8 @@ describe('the two-row fan: the band keeps its place', () => {
 });
 
 describe('the ring band: rings made mid-row, rows worked over them', () => {
-  it('a body layer after the version-3 catalogue', () => {
-    expect(BODY_ORDER.slice(0, BODY_ORDER_V3.length)).toEqual(BODY_ORDER_V3);
+  it('a body layer of the catalogue', () => {
     expect(BODY_ORDER).toContain('ring-band');
-    expect(EDGE_ORDER).toEqual(EDGE_ORDER_V3);
     expect(LAYERS['ring-band'].stage).toBe('body');
   });
   for (const p of LAYERS['ring-band'].options({})) {
@@ -102,31 +100,3 @@ describe('the ring band: rings made mid-row, rows worked over them', () => {
   });
 });
 
-describe('surprise me, version 4', () => {
-  it('version 4 stays available (round 5 added version 5); versions 1-3 unchanged (their pins are in edging, round2 and round3 tests)', () => {
-    expect(RANDOM_LATEST).toBe(6);
-    expect(randomEdging(7, 4).seedVersion).toBe(4);
-  });
-  it('100 seeds compile clean, lie flat and round-trip; the ring band turns up with rows above it (pinned)', () => {
-    const hs: string[] = [];
-    let rings = 0;
-    for (let s = 0; s < 100; s++) {
-      const spec = randomEdging(s, 4);
-      const r = generateEdging(spec, THREAD, opts);
-      expect(r.diagnostics, `seed ${s}`).toEqual([]);
-      expect(r.warnings, `seed ${s}`).toEqual([]);
-      for (const row of r.rows) expect(row.class, `seed ${s} ${row.label}`).toBe('flat');
-      r.rows.forEach((row, i) => expect(r.pattern!.graph.rounds[i].stitchCount, `seed ${s} ${row.label}`).toBe(row.stitches));
-      expect(r.text).toMatch(new RegExp(`seed ${s}, surprise v4`));
-      if (s % 10 === 0) {
-        const back = compilePattern(print(parse(r.text).ast, { terms: 'UK' }));
-        expect(graphOf(back.pattern!), `seed ${s}`).toBe(graphOf(r.pattern!));
-      }
-      const i = r.rows.findIndex((x) => x.layer === 'ring-band');
-      if (i >= 0 && i < r.rows.length - 1) rings++;
-      hs.push(hash(r.text));
-    }
-    expect(rings).toBeGreaterThan(0);
-    expect(hash(hs.join(','))).toBe('ccfd168a');
-  });
-});

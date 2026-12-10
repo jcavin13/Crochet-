@@ -1,5 +1,5 @@
 // Edging designer UI state: the working spec (persisted), how it was made, the yarn and hook.
-import { CROSS_SHAPES, EDGING_PRESETS, BODY_ORDER, EDGE_ORDER, RANDOM_LATEST, randomEdging, type CrosswiseParams, type EdgingSpec, type Layer, type LayerKind } from '@/core/edging';
+import { CROSS_SHAPES, EDGING_PRESETS, BODY_ORDER, EDGE_ORDER, randomEdging, type CrosswiseParams, type EdgingSpec, type Layer, type LayerKind } from '@/core/edging';
 import { paramSetById, paramsFile } from '@/core/params';
 
 export type Mode = 'build' | 'random' | 'presets';
@@ -62,6 +62,6 @@ export const paramsOf = (id: string) => paramSetById(id) ?? paramSetById(paramsF
 
 /** A surprise design for a seed, keeping the user's length, terms and title. */
 export function surprise(state: EdgingUiState, seed: number): EdgingUiState {
-  const spec = randomEdging(seed, RANDOM_LATEST);
+  const spec = randomEdging(seed);
   return { ...state, mode: 'random', seed, presetId: undefined, spec: { ...spec, ...(state.spec.terms ? { terms: state.spec.terms } : {}) } };
 }

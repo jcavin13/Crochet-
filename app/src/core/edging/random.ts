@@ -4,7 +4,7 @@
  * from each layer's options. Deterministic in the seed; a draw whose repeat comes out wider than
  * MAX_WIDTH stitches is drawn again from the same stream.
  */
-import { LAYERS, BODY_ORDER, BODY_ORDER_V1, BODY_ORDER_V2, BODY_ORDER_V3, EDGE_ORDER, EDGE_ORDER_V1, EDGE_ORDER_V2, EDGE_ORDER_V3 } from './layers';
+import { LAYERS, BODY_ORDER, EDGE_ORDER } from './layers';
 import { solveRepeat } from './solve';
 import { DEPTH_MAX } from './check';
 import type { EdgingSpec, HeadingKind, Layer, LayerKind } from './types';
@@ -66,29 +66,19 @@ function layerOf(r: () => number, kind: LayerKind): Layer {
   return { kind, params: pickOf(r, opts) };
 }
 
-/** Draws "Surprise me" has made. A seed always makes the same design in the version it was drawn in. */
-export const RANDOM_VERSIONS = [1, 2, 3, 4, 5, 6] as const;
-export type RandomVersion = (typeof RANDOM_VERSIONS)[number];
-export const RANDOM_LATEST: RandomVersion = 6;
-
 /**
- * Version 1: the first catalogue (frozen: BODY_ORDER_V1, EDGE_ORDER_V1). Version 2 adds what was
- * learned from the corpus — the arch heading, chain arches, shell-and-V lace, fans on arches,
- * graduated fans, picot arches, trefoils and rings. Version 3 adds knot-stitch scallops and roll-stitch
- * fans, and lets an arch heading take the nearest arch that fits (ch-2, ch-4) instead of redrawing.
- * Version 4 adds the ring band: rings made mid-row in a body row, with rows worked above them.
- * Version 5 draws as version 4 and writes with generator 2 (`gen: 2`, round 5): the draw never makes a
- * frame, so its rows are version 4's; a frame made from it in Build turns its corners as generator 2 does.
- * Version 6 (generators v7) draws as version 5 and writes with generator 3 (`gen: 3`): a crosswise
- * frame made from it in Build writes `each of next N row ends`.
+ * The "Surprise me" version: written into each draw's spec (`seedVersion`) and its pattern header.
+ * Only the latest draw is kept (seed contract, decision 65: a seed is the same design only within one
+ * version of the app; a saved edging keeps its spec and text, not its seed). Version 6 (generators v7)
+ * draws from the whole catalogue (the arch heading taking the nearest arch that fits, the ring band,
+ * knot-stitch and roll-stitch edges) and writes with generator 3: a crosswise frame made from it in
+ * Build writes `each of next N row ends`. Versions 1–5 were removed in generators v7.
  */
-export function randomEdging(seed: number, version: RandomVersion = 1): EdgingSpec {
+export const RANDOM_LATEST = 6;
+
+export function randomEdging(seed: number): EdgingSpec {
   const r = rng(seed);
-  const v2 = version >= 2;
-  const v3 = version >= 3, v4 = version >= 4;
-  const bodyOrder = v4 ? BODY_ORDER : v3 ? BODY_ORDER_V3 : v2 ? BODY_ORDER_V2 : BODY_ORDER_V1;
-  const edgeOrder = v4 ? EDGE_ORDER : v3 ? EDGE_ORDER_V3 : v2 ? EDGE_ORDER_V2 : EDGE_ORDER_V1;
-  const headings: [HeadingKind, number][] = v2 ? [['sc', 3], ['dc', 2], ['mesh', 2], ['arches', 1.5]] : [['sc', 3], ['dc', 2], ['mesh', 2]];
+  const headings: [HeadingKind, number][] = [['sc', 3], ['dc', 2], ['mesh', 2], ['arches', 1.5]];
   for (let tries = 0; ; tries++) {
     const kind = r() < 0.65 ? 'edging' as const : 'insertion' as const;
     const heading = weighted<HeadingKind>(r, headings);
@@ -96,22 +86,21 @@ export function randomEdging(seed: number, version: RandomVersion = 1): EdgingSp
     const body: Layer[] = [];
     let lacy = heading === 'mesh' || heading === 'arches';
     for (let i = 0; i < n; i++) {
-      const k = weighted<LayerKind>(r, bodyOrder.map((b) => [b, b === 'solid' ? (lacy ? 4 : 1.5) : b === 'filet' ? (kind === 'insertion' ? 2 : 0.6) : lacy && (b === 'mesh' || b === 'arches') ? 0.6 : 1.2] as [LayerKind, number]));
+      const k = weighted<LayerKind>(r, BODY_ORDER.map((b) => [b, b === 'solid' ? (lacy ? 4 : 1.5) : b === 'filet' ? (kind === 'insertion' ? 2 : 0.6) : lacy && (b === 'mesh' || b === 'arches') ? 0.6 : 1.2] as [LayerKind, number]));
       body.push(layerOf(r, k));
       lacy = k !== 'solid' && k !== 'popcorn';
     }
     const spec: EdgingSpec = {
-      v: 1, kind, heading, body, seed, ...(v2 ? { seedVersion: version } : {}), ...(version >= 6 ? { gen: 3 } : version >= 5 ? { gen: 2 } : {}),
+      v: 1, kind, heading, body, seed, seedVersion: RANDOM_LATEST, gen: 3,
       length: { mode: 'repeats', repeats: 4 + Math.floor(r() * 9) },
-      ...(kind === 'edging' ? { edge: layerOf(r, weighted(r, edgeOrder.map((e) => [e, e === 'crab' || e === 'fringe' ? 0.7 : 1.2] as [LayerKind, number]))) } : {}),
+      ...(kind === 'edging' ? { edge: layerOf(r, weighted(r, EDGE_ORDER.map((e) => [e, e === 'crab' || e === 'fringe' ? 0.7 : 1.2] as [LayerKind, number]))) } : {}),
     };
     const layers = [...body, ...(spec.edge ? [spec.edge] : [])];
-    // versions 1 and 2 judged a draw with the arch heading fixed at ch-3
-    const solved = solveRepeat(heading, layers, undefined, false, version <= 2);
+    const solved = solveRepeat(heading, layers);
     const deep = spec.edge ? edgeHeight(spec.edge) > DEPTH_MAX * (HEAD_H[heading] + body.reduce((s, l) => s + bodyHeight(l), 0)) : false;
     if ((solved.width <= MAX_WIDTH && !solved.clashes && !deep) || tries >= 40) {
       // let the solver choose widths where the draw made the repeat too wide
-      if (tries >= 40) for (const l of layers) l.params = l.kind === 'filet' ? { motif: l.params?.motif } : l.kind === 'clusters' ? { cluster: l.params?.cluster } : v2 && (l.kind === 'rings' || l.kind === 'ring-band') ? { ring: l.params?.ring } : {};
+      if (tries >= 40) for (const l of layers) l.params = l.kind === 'filet' ? { motif: l.params?.motif } : l.kind === 'clusters' ? { cluster: l.params?.cluster } : (l.kind === 'rings' || l.kind === 'ring-band') ? { ring: l.params?.ring } : {};
       return spec;
     }
   }
