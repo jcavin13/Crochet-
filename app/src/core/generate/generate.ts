@@ -923,6 +923,12 @@ function writeDoily(spec: DoilySpec, params: ParamSet, hooks: WriteHooks, verdic
   // engine 7: judged by the rule the app displays (v0.4.4); earlier engines by the default rule
   const flatness = pattern ? analyzeFlatness(pattern.graph, params, engineOf(spec) >= 7 ? { rule: 'v0.4.4' } : {}) : undefined;
 
+  let chspByRound: number[] | undefined;
+  if (pattern) {
+    chspByRound = pattern.graph.rounds.map(() => 0);
+    for (const s of pattern.graph.spaces) if (s.kind === 'chsp' && s.round !== undefined && s.round < chspByRound.length) chspByRound[s.round]++;
+  }
+
   const rounds: GeneratedRound[] = planned.map((p, i) => {
     // a pointed round (points pinned out when blocking) is judged by the solver's own measure
     const pointed = MOTIFS[p.motif].judge === 'pointed' && (MOTIFS[p.motif].judgeStep?.(p.step ?? 0) ?? true);
@@ -933,7 +939,9 @@ function writeDoily(spec: DoilySpec, params: ParamSet, hooks: WriteHooks, verdic
       e: f?.e ?? p.pred.e, eMin: f?.eMin ?? p.pred.eMin, eMax: f?.eMax ?? p.pred.eMax,
       class: f?.class ?? p.pred.cls, aim: p.aim, slackOnly: f?.slackOnly || undefined, afterBlocking: f?.afterBlocking || undefined,
       stitches: gr?.stitchCount ?? p.entries.filter((e) => e.kind === 'st').length * p.reps,
-      spaces: p.entries.filter((e) => e.kind === 'sp').length * p.reps,
+      // the compiler's count (issues G14: a tatting ring round's rings are chain spaces too, as the
+      // compiler reads them; the written count annotation still names the arcs only)
+      spaces: chspByRound?.[i] ?? p.entries.filter((e) => e.kind === 'sp').length * p.reps,
       message: f?.message ?? (pointed
         ? `Rnd ${i + 1}: pointed round — the points are pinned out when blocking; judged by the chain between anchors (${p.pred.e >= 0 ? '+' : '−'}${Math.abs(Math.round(p.pred.e * 100))} %).`
         : ''),
