@@ -1,9 +1,10 @@
 // The curated presets the designers offer, each as the exact generator call its page makes when the
 // preset is picked on a fresh page (default yarn, terms and settings). `npm run presets:freeze`
 // writes each one's text to data/presets/<designer>/<id>.cro; the pages then open a preset from
-// that frozen text (seed contract, decision 65, guarantee 2), and frozen.test.ts checks that the
-// text is still what the generator makes today — the tripwire a generator change must update on
-// purpose. Every call is built with the page's own pick function, so page and catalogue agree.
+// that frozen text (seed contract, decision 65, guarantee 2); the tripwire (tripwire.ts) checks that
+// each snapshot is still the recorded text and compiles to the recorded stitches, and that the page
+// still asks for the key it was frozen under. Every call is built with the page's own pick function,
+// so page and catalogue agree.
 import { PRESETS } from '@/core/generate';
 import { DOILY_RECIPES, MANDALA_RECIPES } from '@/core/generate/mandala/recipes';
 import { OFFERED_DOILY_RECIPES, OFFERED_MANDALA_RECIPES } from '@/core/generate/mandala/recipes4';

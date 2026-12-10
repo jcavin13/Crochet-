@@ -311,7 +311,11 @@ function buildCross(spec: EdgingSpec, P: ParamSet, repeats: number): { text: str
       else runs.push([wedge, 1]);
     }
     const sk = terms === 'UK' ? 'miss' : 'sk';
-    fin = `ch 1, ${runs.map(([w, k]) => `${w ? sk : `${scw} in`} next ${k > 1 ? `${k} row ends` : 'row end'}`).join(', ')}`;
+    // generator 3 (v7): more than one sc into each of several row ends is `M sc in each of next N row
+    // ends` (notation open question 1-C, decision 69: `M sc in next N row ends` is warned W_COUNT_PLACE
+    // as ambiguous, though it compiles to the same stitches); generators 1 and 2 keep their text
+    const each = (spec.gen ?? 1) >= 3 && perRowEnd > 1;
+    fin = `ch 1, ${runs.map(([w, k]) => `${w ? sk : `${scw} in${k > 1 && each ? ' each of' : ''}`} next ${k > 1 ? `${k} row ends` : 'row end'}`).join(', ')}`;
     finCount = perRowEnd * runs.filter(([w]) => !w).reduce((a, [, k]) => a + k, 0);
   }
   rows.push({ label: `Row ${total + 1}`, text: `Row ${total + 1}: ${fin}. (${finCount})`, out: [], kind: 'finish' });

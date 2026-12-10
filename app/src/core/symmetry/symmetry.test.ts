@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { generateDoily, PRESETS, randomSpec } from '../generate';
+import { generateDoily, PRESETS } from '../generate';
+import { grammarDoily } from '../generate/testing/fuzz';
 import { compilePattern } from '../notation';
 import { paramSetById, paramsFile } from '../params';
 import { analyzeSymmetry, buildSequences, type SymmetryReport } from './index';
@@ -420,7 +421,8 @@ describe('designer output', () => {
   }
   it('seeded random designs are n-fold for their n', () => {
     for (let seed = 1; seed <= 25; seed++) {
-      const spec = randomSpec(seed, {});
+      // the first "surprise me" grammar, kept as a test input (generate/testing/fuzz.ts)
+      const spec = grammarDoily(seed, {});
       const g = generateDoily(spec, params);
       if (!g.pattern) continue;
       expect(analyzeSymmetry(g.pattern.graph).order, `seed ${seed}`).toBe(spec.symmetry);

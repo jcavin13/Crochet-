@@ -186,6 +186,12 @@ const missed = (p: Planned) => p.pred.cls !== (p.aim === 'cup' ? 'cup' : p.aim);
 
 /** Engine 4: what losing the mirror costs a candidate (more than any style preference, less than a round off flat). */
 const MIRROR_COST = 2;
+/**
+ * Engine 7: losing the mirror costs more than a flat-only-by-loose-loops round (+5), less than a round
+ * off flat (10 and more). With the vintage layers and rays now offering symmetric placements, this
+ * raised the mirror-symmetric share of doily v7 draws (31 seeds that asked: 16 → 18) at no flatness cost.
+ */
+const MIRROR_COST_7 = 6;
 /** Engine 5: the most candidates one round predicts (see scoreAll). */
 const CANDIDATE_CAP = 400;
 /** Engine 4: candidates checked for a mirror axis, best first (at least, and at most when none keeps it). */
@@ -251,7 +257,66 @@ export function planDoily(spec: DoilySpec, params: ParamSet, opts: PlanOptions =
   return planSearch(spec, params, opts);
 }
 
+/**
+ * Engine 7: the rounds of a plan that miss their aim as the displayed flatness rule (v0.4.4) reads the
+ * compiled pattern (indices into `planned`), as generateDoily reports them. A mandala is read as a
+ * circle (`shape: circle`), as its own header declares.
+ */
+const REAL = new WeakMap<Plan, number[]>();
+export function realMissesOf(spec: DoilySpec, params: ParamSet, plan: Plan): number[] {
+  const hit = REAL.get(plan);
+  if (hit) return hit;
+  const r = generateDoily(spec, params, {
+    plan,
+    ...(spec.mode === 'mandala' ? { header: ({ title }: { title: string }) => [`title: ${title}`, `terms: ${spec.terms ?? 'US'}`, 'shape: circle'] } : {}),
+  });
+  // a plan whose text does not compile misses every round
+  const out = !r.pattern ? r.rounds.map((_, i) => i)
+    : r.rounds.map((x, i) => (x.class !== (x.aim === 'cup' ? 'cup' : x.aim) && x.class !== 'n/a' ? i : -1)).filter((i) => i >= 0);
+  REAL.set(plan, out);
+  return out;
+}
+
+/**
+ * Engine 7: one flatness model. The search mends the rounds the real check (v0.4.4) finds off their
+ * aim, not those the closed-form predictor finds, and keeps the mirror while it does; there is no
+ * rotation-only re-plan (engine 4 – 6's "flatness first" fallback, which existed only because the
+ * predictor and the real check disagreed). The predictor still ranks a round's candidates.
+ */
+function planSearch7(spec: DoilySpec, params: ParamSet, opts: PlanOptions): Plan {
+  const track = opts.track !== false;
+  const once = (ov: Map<number, number>) => planOnce(spec, params, ov, opts.prefix, track);
+  let best = once(new Map());
+  if (opts.backtrack === false) return best;
+  let left = PLAN_BUDGET;
+  const bad = (pl: Plan) => realMissesOf(spec, params, pl).length;
+  const lost = (pl: Plan) => (pl.mirrorLost === undefined || pl.mirrorLost < 0 ? Infinity : pl.mirrorLost);
+  const better = (a: Plan, b: Plan) => bad(a) < bad(b) || (bad(a) === bad(b) && (lost(a) > lost(b) || (lost(a) === lost(b) && a.score < b.score - 1e-9)));
+  const from = opts.prefix ? opts.prefix.plan.planned.filter((p) => p.source < opts.prefix!.layers).length : 0;
+  // a lost mirror alone gets one round of search (the steps below it, three ranks each): the
+  // sampler's judge can also take another draw that keeps it
+  for (let tries = 0, mirrorTries = 0; tries < 5 && left > 0 && (bad(best) > 0 || (lost(best) < Infinity && mirrorTries++ < 1)); tries++) {
+    const forMirror = bad(best) === 0;
+    const j = forMirror ? lost(best) : realMissesOf(spec, params, best)[0];
+    let improved = false;
+    for (const step of forMirror ? [j - 1, j - 2, j] : [j - 1, j, j - 2, j - 3]) {
+      if (step < from) continue;
+      for (let r = 1; r <= (forMirror ? 3 : 4) && left > 0; r++, left--) {
+        if (best.overrides.get(step) === r) continue;
+        const ov = new Map(best.overrides);
+        ov.set(step, r);
+        const cand = once(ov);
+        if (better(cand, best)) { best = cand; improved = true; }
+      }
+      if (improved) break;
+    }
+    if (!improved) break;
+  }
+  return best;
+}
+
 function planSearch(spec: DoilySpec, params: ParamSet, opts: PlanOptions): Plan {
+  if (engineOf(spec) >= 7) return planSearch7(spec, params, opts);
   if (opts.track === false) return planPlain(spec, params, opts);
   // engine 5 caps the mirror-only search (one round of it, a smaller second budget): mirror on cost
   // 2 – 2.5× the time of a rotation-only plan, too slow for "Surprise me" on a phone
@@ -357,6 +422,7 @@ function planOnce(spec: DoilySpec, params: ParamSet, overrides: Map<number, numb
   const total = user.length;
   // engine 4, mirror on: the rounds as the symmetry check reads them (parallel to `planned`)
   const mirrorOn = track && tracksMirror(spec);
+  const MC = engineOf(spec) >= 7 ? MIRROR_COST_7 : MIRROR_COST;
   const models: (MirrorModel | null)[] = [];
   let mirrorLost = -1;
 
@@ -371,7 +437,7 @@ function planOnce(spec: DoilySpec, params: ParamSet, overrides: Map<number, numb
   const mirrorCost = (sc: Scored, r: number, hist: (MirrorModel | null)[]): number => {
     if (!mirrorOn || (hist.length && mirrorStatus(hist[hist.length - 1]) !== 'kept')) return 0;
     if (sc.m === undefined) sc.m = modelOf(sc.c, r, hist);
-    return mirrorStatus(sc.m) === 'lost' ? MIRROR_COST : 0;
+    return mirrorStatus(sc.m) === 'lost' ? MC : 0;
   };
   const aimFor = (userIndex: number, auto: boolean): GeneratedRound['aim'] =>
     offRounds && total - 1 - userIndex < offRounds && !auto ? (target.shape === 'ruffle' ? 'ruffle' : 'cup') : 'flat';
@@ -396,7 +462,7 @@ function planOnce(spec: DoilySpec, params: ParamSet, overrides: Map<number, numb
       let checked = 0, kept = 0;
       const most = (spec.engine ?? 0) >= 5 ? MIRROR_CHECK_MAX_5 : MIRROR_CHECK_MAX;
       for (const x of out) {
-        if ((checked >= MIRROR_CHECK && kept >= want) || checked >= most) { x.s += MIRROR_COST; continue; }
+        if ((checked >= MIRROR_CHECK && kept >= want) || checked >= most) { x.s += MC; continue; }
         checked++;
         const c = mirrorCost(x, n, hist);
         if (!c) kept++;
@@ -721,7 +787,8 @@ export function generateDoily(spec: DoilySpec, params: ParamSet, hooks: WriteHoo
     .map((d) => ({ severity: d.severity, code: d.code, message: d.message }));
   for (const d of diagnostics) warnings.push(`Compiler ${d.severity}: ${d.message}`);
   const pattern = compiled.pattern;
-  const flatness = pattern ? analyzeFlatness(pattern.graph, params) : undefined;
+  // engine 7: judged by the rule the app displays (v0.4.4); earlier engines by the default rule
+  const flatness = pattern ? analyzeFlatness(pattern.graph, params, engineOf(spec) >= 7 ? { rule: 'v0.4.4' } : {}) : undefined;
 
   const rounds: GeneratedRound[] = planned.map((p, i) => {
     // a pointed round (points pinned out when blocking) is judged by the solver's own measure

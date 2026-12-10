@@ -41,6 +41,12 @@ export interface ZoneOptions {
    * Absent: the lists of v5 / v3, so their draws are unchanged.
    */
   catalogue3?: boolean;
+  /**
+   * Open-and-solid cycles in the draft (default 6). Generators v7 draw more, so a large size asked
+   * can be reached before the draft runs out; the extra cycles come after the default ones, so the
+   * first six are drawn as before.
+   */
+  cycles?: number;
 }
 
 /**
@@ -85,7 +91,7 @@ export function composeZones(r: Rnd, o: ZoneOptions): { blocks: MandalaRound[][]
   blocks.push([Z('solid', { st: 'dc' }), Z('solid', { st: choose(r, ['dc', 'hdc'] as const) }, up ? { regroup: up } : {})]);
   // open and solid zones alternating, the open ones graded (3, 2, 1 rounds)
   let grade = 3;
-  for (let cycle = 0; cycle < 6; cycle++) {
+  for (let cycle = 0; cycle < (o.cycles ?? 6); cycle++) {
     const open = choose(r, lace
       ? ['rays', 'wings', 'trellis', 'trellis', 'mesh', 'tatring']
       : ['rays', 'wings', 'wings', 'trellis']);
@@ -164,7 +170,7 @@ export function composeVintage(r: Rnd, o: ZoneOptions): { blocks: MandalaRound[]
   // the band a feature tier stands on: at 11 repeats and more an sc band near the centre can only
   // grow by a whole repeat (+20 – 25 % there) and ruffles or cups; a dc band wants about that much
   const band = wide ? 'dc' : 'sc';
-  for (let cycle = 0; cycle < 6; cycle++) {
+  for (let cycle = 0; cycle < (o.cycles ?? 6); cycle++) {
     if (cycle === featureAt) {
       switch (feature) {
         case 'wedges': blocks.push([Z('solid', { st: band }), Z('wedges', { st: 'sc' }), Z('filler', { st: 'sc' })]); break;

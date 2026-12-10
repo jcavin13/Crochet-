@@ -439,15 +439,13 @@ export const LAYERS: Record<LayerKind, LayerDef> = {
   },
 };
 
-/** The catalogue as "Surprise me" version 1 drew from it: frozen, so old seeds stay the same. */
-export const BODY_ORDER_V1: LayerKind[] = ['solid', 'mesh', 'filet', 'vstitch', 'shells', 'clusters', 'popcorn'];
-export const EDGE_ORDER_V1: EdgeKind[] = ['scallops', 'picot-scallops', 'shell-picot', 'points', 'fringe', 'crab'];
-export const BODY_ORDER: LayerKind[] = [...BODY_ORDER_V1, 'arches', 'shell-v', 'ring-band'];
-/** The catalogue as "Surprise me" version 2 drew from it: frozen. */
-export const BODY_ORDER_V2: LayerKind[] = [...BODY_ORDER_V1, 'arches', 'shell-v'];
-export const EDGE_ORDER_V2: EdgeKind[] = [...EDGE_ORDER_V1, 'arch-fans', 'graduated-fans', 'picot-arches', 'trefoil', 'rings'];
-export const EDGE_ORDER: EdgeKind[] = [...EDGE_ORDER_V2, 'knot-loops', 'roll-fans'];
-/** version 3 (frozen) */
-export const BODY_ORDER_V3: LayerKind[] = [...BODY_ORDER_V2];
-export const EDGE_ORDER_V3: EdgeKind[] = [...EDGE_ORDER_V2, 'knot-loops', 'roll-fans'];
+/**
+ * The catalogue in the order "Surprise me" draws from it (the order is part of the draw: a seed's
+ * design depends on it). New kinds go at the end, in a new sampler version.
+ */
+export const BODY_ORDER: LayerKind[] = ['solid', 'mesh', 'filet', 'vstitch', 'shells', 'clusters', 'popcorn', 'arches', 'shell-v', 'ring-band'];
+export const EDGE_ORDER: EdgeKind[] = [
+  'scallops', 'picot-scallops', 'shell-picot', 'points', 'fringe', 'crab', 'arch-fans', 'graduated-fans', 'picot-arches', 'trefoil', 'rings',
+  'knot-loops', 'roll-fans',
+];
 export const layerInfo = (k: LayerKind) => LAYERS[k];

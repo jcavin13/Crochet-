@@ -1,0 +1,611 @@
+{
+ "doily v6 12–18 cm seed 43": {
+  "symmetry": 12,
+  "rounds": [
+   {
+    "motif": "hub",
+    "params": {
+     "form": "picots"
+    }
+   },
+   {
+    "motif": "rays",
+    "params": {
+     "rounds": 2,
+     "st": "dc"
+    }
+   },
+   {
+    "motif": "filler",
+    "params": {
+     "st": "sc"
+    }
+   },
+   {
+    "motif": "covered",
+    "params": {
+     "form": "fan",
+     "st": "sc",
+     "crest": 0
+    }
+   },
+   {
+    "motif": "solid",
+    "params": {
+     "st": "sc"
+    }
+   },
+   {
+    "motif": "net",
+    "params": {
+     "rounds": 2,
+     "grow": 1
+    }
+   },
+   {
+    "motif": "filler",
+    "params": {
+     "st": "sc"
+    }
+   },
+   {
+    "motif": "solid",
+    "params": {
+     "st": "sc"
+    }
+   },
+   {
+    "motif": "mesh",
+    "params": {
+     "per": 1
+    },
+    "regroup": 36
+   },
+   {
+    "motif": "picotloops"
+   }
+  ],
+  "seed": 43,
+  "terms": "US",
+  "target": {
+   "shape": "flat"
+  },
+  "style": {
+   "lacy": 0.6,
+   "heights": [
+    "sc",
+    "hdc",
+    "dc"
+   ]
+  },
+  "mirror": true,
+  "engine": 6
+ },
+ "doily v6 12–18 cm seed 180": {
+  "symmetry": 11,
+  "rounds": [
+   {
+    "motif": "hub",
+    "params": {
+     "form": "disc"
+    }
+   },
+   {
+    "motif": "rays",
+    "params": {
+     "rounds": 2,
+     "st": "dc"
+    }
+   },
+   {
+    "motif": "filler",
+    "params": {
+     "st": "sc"
+    }
+   },
+   {
+    "motif": "covered",
+    "params": {
+     "form": "solid",
+     "st": "sc",
+     "crest": 0
+    }
+   },
+   {
+    "motif": "solid",
+    "params": {
+     "st": "sc"
+    }
+   },
+   {
+    "motif": "mesh",
+    "params": {
+     "per": 1
+    },
+    "regroup": 33
+   },
+   {
+    "motif": "mesh"
+   },
+   {
+    "motif": "picotloops"
+   }
+  ],
+  "seed": 180,
+  "terms": "US",
+  "target": {
+   "shape": "flat"
+  },
+  "style": {
+   "lacy": 0.6,
+   "heights": [
+    "sc",
+    "hdc",
+    "dc"
+   ]
+  },
+  "mirror": true,
+  "engine": 6
+ },
+ "doily v6 30–40 cm seed 180": {
+  "symmetry": 10,
+  "rounds": [
+   {
+    "motif": "hub",
+    "params": {
+     "form": "disc"
+    }
+   },
+   {
+    "motif": "rays",
+    "params": {
+     "rounds": 2,
+     "st": "dc"
+    }
+   },
+   {
+    "motif": "filler",
+    "params": {
+     "st": "sc"
+    }
+   },
+   {
+    "motif": "rays",
+    "params": {
+     "rounds": 2,
+     "st": "dc"
+    }
+   },
+   {
+    "motif": "filler",
+    "params": {
+     "st": "sc"
+    }
+   },
+   {
+    "motif": "solid",
+    "params": {
+     "st": "dc"
+    }
+   },
+   {
+    "motif": "petalring",
+    "params": {
+     "form": "ogee"
+    }
+   },
+   {
+    "motif": "filler",
+    "params": {
+     "st": "sc"
+    }
+   },
+   {
+    "motif": "solid",
+    "params": {
+     "st": "sc"
+    }
+   },
+   {
+    "motif": "mesh",
+    "params": {
+     "per": 1
+    },
+    "regroup": 30
+   },
+   {
+    "motif": "mesh"
+   },
+   {
+    "motif": "picot"
+   }
+  ],
+  "seed": 180,
+  "terms": "US",
+  "target": {
+   "shape": "flat"
+  },
+  "style": {
+   "lacy": 0.6,
+   "heights": [
+    "sc",
+    "hdc",
+    "dc"
+   ]
+  },
+  "mirror": true,
+  "engine": 6
+ },
+ "mandala v4 default seed 172": {
+  "symmetry": 5,
+  "palette": [
+   {
+    "key": "A",
+    "name": "Cream",
+    "hex": "#f3ead8"
+   },
+   {
+    "key": "B",
+    "name": "Blush",
+    "hex": "#e3b5a4"
+   },
+   {
+    "key": "C",
+    "name": "Rust",
+    "hex": "#b5562f"
+   },
+   {
+    "key": "D",
+    "name": "Olive",
+    "hex": "#7a7d3c"
+   },
+   {
+    "key": "E",
+    "name": "Teal",
+    "hex": "#2f6f6a"
+   },
+   {
+    "key": "F",
+    "name": "Plum",
+    "hex": "#5d3a52"
+   }
+  ],
+  "colorPlan": {
+   "kind": "single"
+  },
+  "seed": 172,
+  "terms": "US",
+  "target": {
+   "shape": "flat"
+  },
+  "style": {
+   "lacy": 0.15,
+   "heights": [
+    "sc",
+    "hdc",
+    "dc"
+   ]
+  },
+  "mirror": true,
+  "engine": 6,
+  "rounds": [
+   {
+    "motif": "hub",
+    "params": {
+     "form": "disc"
+    }
+   },
+   {
+    "motif": "solid",
+    "params": {
+     "st": "sc"
+    }
+   },
+   {
+    "motif": "rays",
+    "params": {
+     "rounds": 2,
+     "st": "dc"
+    }
+   },
+   {
+    "motif": "filler",
+    "params": {
+     "st": "sc"
+    }
+   },
+   {
+    "motif": "solid",
+    "params": {
+     "st": "dc"
+    }
+   },
+   {
+    "motif": "lily",
+    "params": {
+     "rounds": 3
+    }
+   },
+   {
+    "motif": "filler",
+    "params": {
+     "st": "sc"
+    }
+   },
+   {
+    "motif": "solid",
+    "params": {
+     "st": "sc"
+    }
+   },
+   {
+    "motif": "mesh",
+    "params": {
+     "per": 1
+    },
+    "regroup": 30
+   },
+   {
+    "motif": "mesh"
+   },
+   {
+    "motif": "picot"
+   }
+  ]
+ },
+ "mandala v4 45 cm seed 169": {
+  "symmetry": 8,
+  "palette": [
+   {
+    "key": "A",
+    "name": "Sand",
+    "hex": "#e8d8b8"
+   },
+   {
+    "key": "B",
+    "name": "Terracotta",
+    "hex": "#c46a4a"
+   },
+   {
+    "key": "C",
+    "name": "Mustard",
+    "hex": "#d9a441"
+   },
+   {
+    "key": "D",
+    "name": "Sage",
+    "hex": "#8fa685"
+   },
+   {
+    "key": "E",
+    "name": "Dusty rose",
+    "hex": "#c99a9e"
+   },
+   {
+    "key": "F",
+    "name": "Slate",
+    "hex": "#4f5d6b"
+   }
+  ],
+  "colorPlan": {
+   "kind": "single"
+  },
+  "seed": 169,
+  "terms": "US",
+  "target": {
+   "shape": "flat"
+  },
+  "style": {
+   "lacy": 0.15,
+   "heights": [
+    "sc",
+    "hdc",
+    "dc"
+   ]
+  },
+  "mirror": true,
+  "engine": 6,
+  "rounds": [
+   {
+    "motif": "hub",
+    "params": {
+     "form": "disc"
+    }
+   },
+   {
+    "motif": "rays",
+    "params": {
+     "rounds": 2,
+     "st": "dc"
+    }
+   },
+   {
+    "motif": "filler",
+    "params": {
+     "st": "sc"
+    }
+   },
+   {
+    "motif": "covered",
+    "params": {
+     "form": "solid",
+     "st": "sc",
+     "crest": 0
+    }
+   },
+   {
+    "motif": "solid",
+    "params": {
+     "st": "dc"
+    }
+   },
+   {
+    "motif": "solid",
+    "params": {
+     "st": "dc"
+    }
+   },
+   {
+    "motif": "insertion",
+    "params": {
+     "rounds": 3
+    }
+   },
+   {
+    "motif": "filler",
+    "params": {
+     "st": "sc"
+    }
+   },
+   {
+    "motif": "solid",
+    "params": {
+     "st": "sc"
+    }
+   },
+   {
+    "motif": "mesh",
+    "params": {
+     "per": 1
+    },
+    "regroup": 24
+   },
+   {
+    "motif": "mesh"
+   },
+   {
+    "motif": "picotloops"
+   }
+  ]
+ },
+ "mandala v4 45 cm seed 172": {
+  "symmetry": 5,
+  "palette": [
+   {
+    "key": "A",
+    "name": "Cream",
+    "hex": "#f3ead8"
+   },
+   {
+    "key": "B",
+    "name": "Blush",
+    "hex": "#e3b5a4"
+   },
+   {
+    "key": "C",
+    "name": "Rust",
+    "hex": "#b5562f"
+   },
+   {
+    "key": "D",
+    "name": "Olive",
+    "hex": "#7a7d3c"
+   },
+   {
+    "key": "E",
+    "name": "Teal",
+    "hex": "#2f6f6a"
+   },
+   {
+    "key": "F",
+    "name": "Plum",
+    "hex": "#5d3a52"
+   }
+  ],
+  "colorPlan": {
+   "kind": "single"
+  },
+  "seed": 172,
+  "terms": "US",
+  "target": {
+   "shape": "flat"
+  },
+  "style": {
+   "lacy": 0.15,
+   "heights": [
+    "sc",
+    "hdc",
+    "dc"
+   ]
+  },
+  "mirror": true,
+  "engine": 6,
+  "rounds": [
+   {
+    "motif": "hub",
+    "params": {
+     "form": "disc"
+    }
+   },
+   {
+    "motif": "solid",
+    "params": {
+     "st": "sc"
+    }
+   },
+   {
+    "motif": "rays",
+    "params": {
+     "rounds": 2,
+     "st": "dc"
+    }
+   },
+   {
+    "motif": "filler",
+    "params": {
+     "st": "sc"
+    }
+   },
+   {
+    "motif": "solid",
+    "params": {
+     "st": "dc"
+    }
+   },
+   {
+    "motif": "lily",
+    "params": {
+     "rounds": 3
+    }
+   },
+   {
+    "motif": "filler",
+    "params": {
+     "st": "sc"
+    }
+   },
+   {
+    "motif": "rays",
+    "params": {
+     "rounds": 2,
+     "st": "dc"
+    }
+   },
+   {
+    "motif": "filler",
+    "params": {
+     "st": "sc"
+    }
+   },
+   {
+    "motif": "solid",
+    "params": {
+     "st": "sc"
+    }
+   },
+   {
+    "motif": "mesh",
+    "params": {
+     "per": 1
+    },
+    "regroup": 30
+   },
+   {
+    "motif": "mesh"
+   },
+   {
+    "motif": "picot"
+   }
+  ]
+ }
+}
