@@ -27,9 +27,9 @@
  *    quarter turn apart for three (2π/(m+1)), wider when their stitches would meet; the stitches of
  *    the loop round stand on the ring between them, at the lobes' feet;
  *  - each loop is drawn as long as the stitches covering it need (their bases side by side) and is
- *    made of two arcs that meet at the lobe's tip: the tip is where the covering round turns (the
- *    chains it makes there), so a lobe with more stitches on one side than the other bends, as the
- *    worked leaf does (Riego: "the outer lobes lean away from the middle one");
+ *    made of two arcs that meet at the lobe's tip, half way along it: the covering round turns there
+ *    (the chains it makes at the tip arch over it); a side with more stitches than the other has
+ *    them closer together (a lobe bent by its counts bowed into its neighbour);
  *  - the covering round's stitches are seated along their loop in working order (the "seat along the
  *    loop" rule of the rounds layout: each at its own place on the loop, standing square to it on its
  *    outer side, its own height); in the notch between two lobes they lean towards their lobe's tip
@@ -41,6 +41,7 @@
  * leaf) and are drawn by their symbols alone.
  */
 import type { Graph, Node } from '../graph';
+import { roundTangle } from './faithful';
 import type { ChartLayout, ChartNode, Pt } from './types';
 
 /** Fewest chains in a loop that makes a lobe. */
@@ -261,6 +262,12 @@ const TIP_GAP = 0.5;
 const MAX_LEAN = (68 * Math.PI) / 180;
 /** Air kept between the reach of two stitches facing each other across a notch. */
 const NOTCH_AIR = 0.35;
+/** Half the angle a lobe's side subtends at the bow LOBE_BOW (θ / sin θ = LOBE_BOW). */
+const BOW_HALF = (() => { let lo = 1e-6, hi = Math.PI - 1e-6; for (let i = 0; i < 64; i++) { const md = (lo + hi) / 2; if (md / Math.sin(md) < LOBE_BOW) lo = md; else hi = md; } return (lo + hi) / 2; })();
+/** A side leaving a notch keeps this angle (radians) from the notch's middle line. */
+const NOTCH_EPS = (14 * Math.PI) / 180;
+/** A covering stitch leans at most this much where the notch's middle line demands it. */
+const NOTCH_LEAN = (86 * Math.PI) / 180;
 
 interface Seat { id: number; u: number; h: number }
 
@@ -330,20 +337,37 @@ export function applyLobes(out: ChartLayout, graph: Graph, plan: LobePlan, hOf: 
       const { L, uTip } = seatsOf[i];
       const a = uTip, b = L - uTip;
       const M = add(fa, sub(fb, fa), 0.5);
-      // the tip on the lobe's axis, as far out as gives both sides the bow LOBE_BOW
+      // the tip on the lobe's axis, the nearest that gives each side at most the bow LOBE_BOW; a side
+      // leaving a notch (a foot shared with the next lobe) bows less, so that it leaves the foot on
+      // its own side of the notch's middle line, NOTCH_EPS clear of it (bowing as much, two lobes'
+      // sides met in a narrow notch)
       const ax = dirOf(phi[i]);
       const T = (D: number) => add(M, ax, D);
-      const ratio = (D: number) => Math.min(a / len(sub(T(D), fa)), b / len(sub(T(D), fb)));
-      let lo = 0.1, hi = L;
-      for (let it = 0; it < 60; it++) { const md = (lo + hi) / 2; if (ratio(md) > LOBE_BOW) lo = md; else hi = md; }
-      const tip = T((lo + hi) / 2);
+      const bisA = i > 0 ? dirOf(footAng(i)) : null, bisB = i < m - 1 ? dirOf(footAng(i + 1)) : null;
+      const bowMax = (foot: Pt, tipP: Pt, bis: Pt | null) => {
+        if (!bis) return LOBE_BOW;
+        const c = unit(sub(tipP, foot));
+        const g = Math.acos(Math.max(-1, Math.min(1, dot(c, bis))));
+        const th = Math.min(BOW_HALF, g - NOTCH_EPS);
+        return th <= 1e-3 ? 1 : th / Math.sin(th);
+      };
+      const fits = (D: number) => {
+        const t = T(D);
+        return a / len(sub(t, fa)) <= bowMax(fa, t, bisA) && b / len(sub(t, fb)) <= bowMax(fb, t, bisB);
+      };
+      let lo = 0.1, hi = 2 * L + 4;
+      if (fits(lo)) hi = lo;
+      for (let it = 0; it < 60; it++) { const md = (lo + hi) / 2; if (fits(md)) hi = md; else lo = md; }
+      const tip = T(hi);
       // each side bows away from the other
       const sideA = arcPQ(fa, tip, a, sub(fa, fb));
       const sideB = arcPQ(tip, fb, b, sub(fb, fa));
       const at = (u: number): Station => (u <= a ? sideA.at(u) : sideB.at(u - a));
       const poly: Pt[] = [];
       for (let s = 0; s <= 48; s++) poly.push(at((L * s) / 48).p);
-      return { fa, fb, tip, L, a, at, poly, ax };
+      // the notches' middle lines (through the centre), each with the sign of this lobe's side of it
+      const notches = [bisA, bisB].filter((q): q is Pt => !!q).map((q) => ({ q, sg: Math.sign(q.x * tip.y - q.y * tip.x) || 1 }));
+      return { fa, fb, tip, L, a, at, poly, ax, notches };
     });
     return { phi, footAng, curves };
   };
@@ -370,7 +394,15 @@ export function applyLobes(out: ChartLayout, graph: Graph, plan: LobePlan, hOf: 
         let room = Infinity;
         for (const poly of others) room = Math.min(room, rayHit(st.p, nrm, poly));
         const avail = room / 2 - NOTCH_AIR / 2;
-        const lean = avail >= s.h ? 0 : Math.min(MAX_LEAN, Math.acos(Math.max(0, avail) / s.h));
+        let lean = avail >= s.h ? 0 : Math.min(MAX_LEAN, Math.acos(Math.max(0, avail) / s.h));
+        // (in a notch, the stitch's top stays on its own lobe's side of the notch's middle line: the
+        // stitch facing it from the other lobe does the same, so their stems do not cross)
+        const dAt = (lm: number) => unit(add({ x: nrm.x * Math.cos(lm), y: nrm.y * Math.cos(lm) }, toTip, Math.sin(lm)));
+        const clear = (lm: number) => C.notches.every(({ q, sg }) => {
+          const tp = add(st.p, dAt(lm), s.h);
+          return dot(tp, q) <= 0 || sg * (q.x * tp.y - q.y * tp.x) >= NOTCH_AIR / 2;
+        });
+        while (lean < NOTCH_LEAN && !clear(lean)) lean = Math.min(NOTCH_LEAN, lean + Math.PI / 360);
         return { id: s.id, base: st.p, nrm, toTip, lean, u: s.u, avail, h: s.h };
       });
       // the lean only grows towards a foot (from the tip outwards on each side): no stem crosses the next
@@ -518,7 +550,10 @@ export function applyLobes(out: ChartLayout, graph: Graph, plan: LobePlan, hOf: 
       if (!hasA && !hasB) return;
       if (hasA && hasB) {
         const o = unit(add(OUT.get(a)!, OUT.get(b)!));
-        chainsOn(topOf(a), topOf(b), run.length, o, pitch).forEach((c, q) => setChain(run[q], c.p, c.rot, c.nrm));
+        // (each arch starts a little to its own side of the stitch it leaves: two arches meeting at
+        // a stitch rise from it in a V, not up the same line)
+        const pa = topOf(a), pb = topOf(b), e = unit(sub(pb, pa)), dl = Math.min(0.25, len(sub(pb, pa)) / 4);
+        chainsOn(add(pa, e, dl), add(pb, e, -dl), run.length, o, pitch).forEach((c, q) => setChain(run[q], c.p, c.rot, c.nrm));
       } else {
         // (chains at an end of the round: stacked straight out from the stitch beside them)
         const s = hasA ? a : b, d = OUT.get(s)!, p0 = topOf(s);
@@ -535,6 +570,19 @@ export function applyLobes(out: ChartLayout, graph: Graph, plan: LobePlan, hOf: 
     const q = P.get(id);
     if (!q) return;
     for (const v of [q.x, q.y, q.rot, q.cx, q.cy, ...(q.legs ?? []).flatMap((p) => [p.x, p.y])]) if (!Number.isFinite(v as number)) return;
+  }
+  // drawn only if it is clean: no stem of a lobed round crosses another, no loop crosses another
+  // (else the rounds layout stays, and the chart's verdict judges that)
+  {
+    const tmp = out.nodes.map((n, id) => (P.has(id) ? { ...n, ...P.get(id) } as ChartNode : n));
+    for (const k of [k0, k1, ...plan.outer]) if (roundTangle(tmp, k, graph.rounds[k].first, graph.rounds[k].last).pairs) return;
+    const lines = plan.loops.map((l) => [l.before, ...l.chains, l.after].map((id) => ({ x: tmp[id].cx, y: tmp[id].cy })));
+    const o = (p: Pt, q: Pt, r: Pt) => Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x));
+    const cut = (a: Pt, b: Pt, c: Pt, d: Pt) => o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0;
+    for (let i = 0; i < m; i++) for (let j = i + 1; j < m; j++) {
+      const A = lines[i], B = lines[j];
+      for (let s = 0; s + 1 < A.length; s++) for (let t = 0; t + 1 < B.length; t++) if (cut(A[s], A[s + 1], B[t], B[t + 1])) return;
+    }
   }
   for (let id = 0; id < N; id++) {
     const q = P.get(id);
