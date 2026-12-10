@@ -1626,6 +1626,8 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         return Math.abs(tA - solveItems[p].t) - (side < 0 ? sumGap(p, i) : sumGap(j, p));
       };
       const inner: number[] = [];
+      /** the gaps inside increases: kept at the row's pitch (their stitches lean, they need the room) */
+      const incGap = new Set<number>();
       let grown = 0;
       for (let i = 0; i + 1 < n;) {
         const kk = keys[i];
@@ -1646,7 +1648,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
             const tA = ts.length ? ts.reduce((a, b) => a + b, 0) / ts.length : NaN;
             inc = Number.isFinite(tA) && roomBeside(i, j, tA, -1) < DIM.stHalf && roomBeside(i, j, tA, 1) < DIM.stHalf;
           }
-          if (inc) grown += sumGap(i, j);
+          if (inc) { grown += sumGap(i, j); for (let q = i; q < j; q++) incGap.add(q); }
           else for (let q = i; q < j; q++) inner.push(q);
         }
         i = j + 1;
@@ -1662,12 +1664,12 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       // a repeat — every stitch a little narrower, down to 0.6 of its width)
       // (between stitches only: a row of chain loops, "dc in next ch, ch 2, ch-5 picot, ch 2", keeps
       // its chains apart)
-      // (a row that grows by increases: a little narrower too, so the stitches either side of an
-      // increase lean only a little, but no narrower than 0.85 of their width — the rest of the growth
-      // widens the row)
+      // (a row that grows by increases: its other stitches a little narrower too, so those either side
+      // of an increase lean only a little, but no narrower than 0.85 of their width — the rest of the
+      // growth widens the row; the increases' own stitches keep the row's pitch)
       if (grown > 0) over += grown;
       if (over > 0) {
-        const stG = (i: number) => solveItems[i].kind !== 'ch' && solveItems[i + 1].kind !== 'ch';
+        const stG = (i: number) => solveItems[i].kind !== 'ch' && solveItems[i + 1].kind !== 'ch' && !incGap.has(i);
         let pool = 0;
         for (let i = 0; i + 1 < n; i++) if (stG(i)) pool += gap[i];
         const f = Math.max(grown > 0 ? 0.85 : 0.6, 1 - over / Math.max(1e-9, pool));
