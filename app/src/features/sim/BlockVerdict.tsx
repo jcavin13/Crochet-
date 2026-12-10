@@ -2,16 +2,30 @@
 // rule's disagreement and (2026-12-10) a plain note when the shown solve did not settle.
 import type { FlatBlockSummary } from '@/core/sim';
 import { ShapeBadge } from '@/ui';
-import { VERDICT_WORD } from './explain';
+import { CANT_JUDGE, VERDICT_WORD, verdictReliability } from './explain';
 
 /** Beside a blocked verdict whose shown solve did not converge (FlatBlockResult.convergence). */
 export const UNSETTLED_NOTE = 'the solve did not settle; treat this verdict as uncertain';
 const UNSETTLED_TITLE = 'The blocked solve stopped before the forces balanced, so the shape shown and the verdict drawn from it may change with a better solve.';
 
-export function BlockVerdict({ flat }: { flat: Pick<FlatBlockSummary, 'verdict' | 'disagrees' | 'convergence'> }) {
+type VerdictInput = Pick<FlatBlockSummary, 'verdict' | 'disagrees' | 'convergence'> & Partial<Pick<FlatBlockSummary, 's' | 'shownS' | 'natural' | 'naturalBound' | 'notJudged' | 'rounds'>>;
+
+/** (A2, 2026-12-10) The reliability rule needs the pin-out sizes and the rounds judged; without them, none. */
+export function reliabilityOf(flat: VerdictInput) {
+  const { s, shownS, natural, naturalBound, rounds } = flat;
+  if (s === undefined || shownS === undefined || natural === undefined || naturalBound === undefined || !rounds) return null;
+  return verdictReliability({ verdict: flat.verdict, s, shownS, natural, naturalBound, rounds, notJudged: flat.notJudged ?? [] });
+}
+
+export function BlockVerdict({ flat }: { flat: VerdictInput }) {
+  // (A2) a verdict the solver's own readings do not support is shown as "can't judge this piece";
+  // the note under it says why (the page renders it from the same rule)
+  const unreliable = reliabilityOf(flat);
   return (
-    <p className="sim-verdict sim-verdict--big" data-verdict={flat.verdict} data-testid="sim-block-verdict">
-      {flat.verdict === 'not judged'
+    <p className="sim-verdict sim-verdict--big" data-verdict={flat.verdict} data-unreliable={unreliable?.why} data-testid="sim-block-verdict">
+      {unreliable
+        ? <em>{CANT_JUDGE}</em>
+        : flat.verdict === 'not judged'
         ? <em>{VERDICT_WORD['not judged']}</em>
         : <ShapeBadge shape={flat.verdict === 'blocks flat' ? 'flat' : flat.verdict === 'firm pinning' ? 'cup' : 'ruffle'} qualifier="tendency">{VERDICT_WORD[flat.verdict]}</ShapeBadge>}
       {flat.disagrees?.length ? <span className="small muted" data-testid="sim-block-disputed" title="The simulation and the stitch-count rule give different answers for this piece; a swatch would settle it."> — the stitch-count check disagrees</span> : null}

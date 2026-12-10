@@ -44,7 +44,7 @@ export {
 } from './embedding';
 export type { Embedding, Pins, PinMode, BlockingConfig } from './embedding';
 export { blockFlat, setupFlatBlock, roundStrains, courseCrossings, ringRounds } from './blockflat';
-export type { FlatBlockResult, FlatVerdict, FlatReason, RoundStrain, FlatBlockJob } from './blockflat';
+export type { FlatBlockResult, FlatVerdict, FlatReason, RoundStrain, FlatBlockJob, NotJudged } from './blockflat';
 export { buildProjectNetwork, SEWN_FRACTION, pieceCorners, placeRigid, fitRigid } from './project';
 export type { ProjectNet, ProjectJoin, PieceNet, PieceCorner, Rigid } from './project';
 export { ProjectGrower, pieceTransform, placePiece } from './projectGrow';

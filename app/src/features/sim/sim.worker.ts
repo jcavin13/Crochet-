@@ -7,6 +7,7 @@ const post = (m: FromWorker, transfer: Transferable[] = []) => (self as unknown 
 
 const driver = createDriver({
   budget: 24,
+  backpressure: true,
   schedule: (fn) => setTimeout(fn, 0),
   emit: (f) => post({ type: 'frame', ...f }, [f.positions.buffer, ...(f.strain ? [f.strain.buffer] : [])]),
   error: (job, message) => post({ type: 'error', job, message }),

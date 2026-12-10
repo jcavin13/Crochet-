@@ -2,6 +2,7 @@
 import type { RoundClass } from '@/core/flatness';
 import type { Graph } from '@/core/graph';
 import { simConfig } from '@/core/params';
+import { blockingConfig, type FlatBlockSummary } from '@/core/sim';
 
 /**
  * Why the two models disagree. Review R1/R2: the sim is not the arbiter. The two models have
@@ -76,12 +77,130 @@ export function flatIntended(graph: Graph, flat: { rounds: { closing?: boolean }
 
 /** What each mode shows, in one plain sentence. */
 export const MODE_TEXT: Record<SimMode, string> = {
-  blocked: 'Blocked: pinned flat at its points, as you would on a blocking board — starts from the chart layout, not from a loose, unblocked piece.',
-  table: 'On a table: laid out flat from the chart layout and let go under a light weight — loose loops relax, cups and ruffles lift.',
+  blocked: 'Blocked: pinned flat at its points, as you would on a blocking board — starts from a flat layout of its stitches, not from a loose, unblocked piece.',
+  table: 'On a table: laid out flat and let go under a light weight — loose loops relax, cups and ruffles lift.',
   free: 'Free: grown round by round and let go in space, with nothing to hold it — a tendency, not a verdict; lace crumples here because thread has almost no stiffness.',
 };
+
+/**
+ * (A4, A6, 2026-12-10) What kind of piece the view shows, for its wording only (no physics):
+ * `rows` — worked in rows (`border`: rows with border rounds round them); `closed` — a 3D form (a
+ * round closes the shape: amigurumi, spheres); `lace` — chain spaces (open work); `thread` — worked
+ * in crochet cotton, where the free state's crumpling is the thread's lack of stiffness (a moss-stitch
+ * throw in worsted has chain spaces but is not thread).
+ */
+export interface PieceKind { rows: boolean; border: boolean; closed: boolean; lace: boolean; thread?: boolean }
+
+export function pieceKind(graph: Graph, flat: { rounds: { closing?: boolean }[] } | null, paramsId?: string): PieceKind {
+  const kinds = graph.rounds.map((r) => r.kind);
+  const nRows = kinds.filter((k) => k === 'row').length;
+  return {
+    rows: nRows > 0 && nRows * 2 >= kinds.length,
+    border: nRows > 0 && nRows < kinds.length,
+    closed: !!flat?.rounds.some((r) => r.closing),
+    lace: graph.spaces.some((s) => s.kind === 'chsp') || !!paramsId?.startsWith('thread'),
+    thread: !!paramsId?.startsWith('thread'),
+  };
+}
+
+/** The mode's sentence, in the piece's own words (rows or rounds; the lace note only for lace). */
+export function modeText(mode: SimMode, k: PieceKind): string {
+  if (mode === 'blocked') {
+    return k.closed
+      ? 'Blocked: pinned out flat, as you would on a blocking board — a 3D form is not meant to lie flat, so read this as how its pieces open out, not as a verdict.'
+      : k.rows
+        ? 'Blocked: pinned flat round its edge, as you would on a blocking board — starts from a flat layout of its stitches, not from a loose, unblocked piece.'
+        : MODE_TEXT.blocked;
+  }
+  if (mode === 'table') return MODE_TEXT.table;
+  const grown = k.rows ? (k.border ? 'grown row by row, then its border' : 'grown row by row') : 'grown round by round';
+  const why = k.closed
+    ? 'it has no stuffing, so a closed form relaxes like an empty bag'
+    : k.thread ? 'lace crumples here because thread has almost no stiffness'
+      : k.lace ? 'open work may crumple here' : 'a flat piece may crumple a little here';
+  return `Free: ${grown} and let go in space, with nothing to hold it — a tendency, not a verdict; ${why}.`;
+}
+
+/** Where the blocked piece is pinned, in the piece's words ("8 pins round the edge" for rows). */
+export function pinsSentence(f: Pick<FlatBlockSummary, 'pins' | 'repeats' | 'valleys' | 'symmetric'>, k: PieceKind): string {
+  const sym = f.symmetric ? ', placed symmetrically' : '';
+  if (k.rows) return `${f.pins.length} pins round the edge${sym}.`;
+  const where = f.repeats
+    ? ` at the ${f.repeats} points${f.valleys ? ' and the valleys between them' : ''}${f.pins.length > f.repeats * (f.valleys ? 2 : 1) ? ' and along the sides' : ''}`
+    : ' evenly round the edge';
+  return `${f.pins.length} pins${where}${sym}.`;
+}
+
+/** "rows" or "rounds" for the legend and the strain list. */
+export const unitWord = (k: PieceKind) => (k.rows ? 'rows' : 'rounds');
 
 /** Words for the blocking verdict badge. */
 export const VERDICT_WORD: Record<'blocks flat' | 'firm pinning' | 'will not block flat' | 'not judged', string> = {
   'blocks flat': 'should block flat', 'firm pinning': 'should block flat with firm pinning', 'will not block flat': 'may not block flat', 'not judged': 'not judged',
 };
+
+/**
+ * (A1, 2026-12-10) Above this many stitches (graph nodes) the 3D view does not start the simulation
+ * on its own: it says how big the piece is and offers "Run anyway". Chosen from timings measured in
+ * node on a desktop CPU (2026-12-10, A1), each piece in the mode the view opens it in. Budget: one
+ * minute on a phone, taken as 4 × a desktop CPU (Chrome's mid-tier mobile CPU throttling), so 15 s
+ * on the desktop. The blanket presets and sizes measured: up to 9,039 stitches all finished inside it
+ * (moss rows 9,039: 11 s; hexagon 8,630: 11.4 s); the next size up that overran was the giant granny
+ * square, 11,656 stitches, 143 s (the mandala blanket, 14,556: 218 s; moss rows 17,221: 25 s; the
+ * default throw, 49,349: 99 s). 10,000 is the round number in that gap. Held back above it but
+ * measured inside the budget: circle-to-square 12,594 and 15,830 (11–13 s) and edge-fit 15,772
+ * (12.7 s): one tap. Every built-in doily and corpus piece is below it (the largest, 8,078); lace
+ * costs more per stitch (Priscilla plate doily, 5,768: 40 s), so such pieces still run on their
+ * own, with progress, off the main thread.
+ */
+export const SIM_AUTO_MAX_NODES = 10_000;
+
+/** The notice in place of the 3D stage for a piece held back (SIM_AUTO_MAX_NODES). */
+export function largePieceText(stitches: number, blocked: boolean): string {
+  return `This piece has ${stitches.toLocaleString('en')} stitches; the ${blocked ? 'blocked' : '3D'} simulation would take a long time (minutes on a computer, longer on a phone), so it has not been started.`;
+}
+
+/** Why a blocked verdict cannot be relied on (verdictReliability). */
+export type Unreliable = 'floor' | 'ceiling' | 'unjudged';
+
+/** The words shown in place of the verdict when it cannot be relied on. */
+export const CANT_JUDGE = 'can’t judge this piece';
+
+type ReliabilityInput = Pick<FlatBlockSummary, 'verdict' | 's' | 'shownS' | 'natural' | 'naturalBound' | 'notJudged' | 'rounds'>;
+
+/**
+ * (A2, 2026-12-10) Can the blocked verdict be relied on? Display only: the solver's verdict, its
+ * message and the lab are unchanged. It cannot when one of these holds (each read from what the
+ * solver reports; t2 from spec/sim_config.json, no other threshold):
+ *
+ * - **floor**: the verdict says the piece blocks ("blocks flat" or "firm pinning") and the shown state
+ *   is the smallest pin-out size tried, where the pins were already taut (`naturalBound` "min" and
+ *   s = natural). The natural size then lies below the range, so the stretch from it is known only
+ *   from below, and a verdict that it is small enough is not supported.
+ * - **ceiling**: the verdict says it will not block because a round stays too full at the largest
+ *   size tried (s null: shown at s_max), and that size is no more than t2 beyond the natural size
+ *   (shownS / natural − 1 ≤ t2). The stretch it needs is then known only to exceed a value inside the
+ *   firm-pinning range, so "will not" is not supported. (Beyond t2 it is: any size that takes the
+ *   fullness out lies further out still.)
+ * - **unjudged**: the verdict says the piece blocks and no round is fully judged: every round with
+ *   stitches is not judged or only partly judged (`notJudged`: worked into a ring, loop length, taut
+ *   chains, …). The verdict would rest on partial readings only. (The solver's own "not judged" is
+ *   the limit case: no round judged at all.)
+ */
+export function verdictReliability(f: ReliabilityInput, t2 = blockingConfig(simConfig).t2): { why: Unreliable; note: string } | null {
+  const positive = f.verdict === 'blocks flat' || f.verdict === 'firm pinning';
+  const p = (x: number) => `${Math.round(x * 100)} %`;
+  if (positive && f.naturalBound === 'min' && f.s !== null && Math.abs(f.s - f.natural) < 1e-9) {
+    return { why: 'floor', note: `The pins already pull at the smallest size the solver tries (${p(f.s)} of the chart size), so this piece’s natural size is not known and the stretch it needs may be larger than shown.` };
+  }
+  if (f.verdict === 'will not block flat' && f.s === null && f.shownS / f.natural - 1 <= t2 + 1e-12) {
+    return { why: 'ceiling', note: `A round is still too full at the largest size the solver tries (${p(f.shownS)} of the chart size, ${p(f.shownS / f.natural - 1)} beyond its natural size), so it cannot tell whether firm pinning would take the fullness out.` };
+  }
+  if (positive) {
+    const partly = new Set((f.notJudged ?? []).map((x) => x.round));
+    if (!f.rounds.some((r) => r.judged && !partly.has(r.round))) {
+      return { why: 'unjudged', note: 'No round of this piece can be fully judged blocked (see “Not judged” below), so the verdict would rest on partial readings only.' };
+    }
+  }
+  return null;
+}
