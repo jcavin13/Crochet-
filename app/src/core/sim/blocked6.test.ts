@@ -18,10 +18,15 @@ const BLOCKING = `${SPEC}extra/blocking/`;
 const compile = (p: string) => compilePattern(readFileSync(p, 'utf8')).pattern!;
 
 describe('N22: side-by-side fans share their round', () => {
-  it('the star medallion blocks flat (its Rnd 5 fans no longer stretch Rnd 4)', () => {
+  // 2026-12-10 (docs/blocking_solver_convergence_2026-12-10.md §4): this read "blocks flat" from a shown
+  // solve that stopped on a failed line search (largest gradient ~2e3 f_taut). Solved to convergence it
+  // needs firm pinning, for Rnd 3 (10 %, just over t1); its Rnd 5 fans still do not stretch Rnd 4.
+  it('the star medallion: its Rnd 5 fans no longer stretch Rnd 4; converged, it needs firm pinning for Rnd 3', () => {
     const pat = compile(`${CORPUS}vintage-priscilla-star-medallion-8.cro`);
     const b = blockFlat(buildNetwork(pat, paramsFor(pat)));
-    expect(b.verdict, b.message).toBe('blocks flat');
+    expect(b.convergence.converged, b.message).toBe(true);
+    expect(b.verdict, b.message).toBe('firm pinning');
+    expect(b.message).not.toMatch(/Rnd 4 stretches/);
   }, 120_000);
   it('the antimacassar stays flat', () => {
     const pat = compile(`${CORPUS}vintage-beeton-antimacassar-circle-8.cro`);
