@@ -240,3 +240,14 @@ Closed in these batches: **three breaks of old seeds found before merge and fixe
 - **C-seated-height — Stitches seated on a loop are drawn about 2× their height,** and some rounds seated on a loop are topped well above it (mandala seed 6 round 8, stems about 4×). Open.
 - **C-long-stems — Still long or crowded after the fix:** cosy-rosette-8 round 4 (its sc now overlap round 3's loops), Irish doily round 8, rosette-8 rounds 9 and 12, flower-4, petal-5 tips; star-petals-8 and point-star-6 are not reached by the new rules. Open.
 
+## App pass (2026-12-10)
+
+Full table: `docs/app_pass_2026-12-10.md` (44 findings; 8 fixed, 36 open). The ones tracked here:
+
+- **A1 — A big blanket freezes the page in 3D.** The default throw (49,349 stitches) blocks the page for about 19 s before any progress shows; pinning out reached 27 % after about 40 s. Open.
+- **A2 — Riego vine leaf, Blocked view:** shows a collapsed tangle pinned to 55 % of the chart size with the verdict "should block flat", beside a count-rule note of +57 %. Open.
+- **A3 — Stitch terms disagree across views.** With UK terms set, the chart legend converts a US pattern's stitches but the Counter, Editor and designers do not. Open.
+- **A4 — Rows pieces get round-piece wording** ("4 rounds"; flatness, symmetry and one-repeat switches; "points and valleys", "odd/even rounds" in the Blocked view; swatch drawn tilted). Open.
+- **A5 — Internal words on screen** ("C8 · 8-fold", "A 0.13 · W 0.52", "Rg", "count rule", "polygon rule", "Excess −11 %", fixture and params headers on examples). Open.
+- **A6 — Smaller open items:** "Older wording" banner on pasted text with no `notation: 2` line; `sc in 2nd ch from hook and each ch across` is a syntax error; blanket chart slider counts rows and border rounds together; amigurumi skirt gets flatness wording in 3D; multi-piece examples show "0 rounds" and an empty thumbnail on Home; licence badges show "(owner's decision, 2026-12-08)"; round numbers about 3 px tall on a big chart; the amigurumi designer crashes on corrupted saved state (recoverable by reset). Open.
+
