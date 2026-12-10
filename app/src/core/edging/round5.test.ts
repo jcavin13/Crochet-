@@ -74,7 +74,7 @@ describe('presets: the corrected frames under the old labels', () => {
       expect(old.spec.gen, id).toBeUndefined();
       const n = edgingPresetById(old.replacedBy!)!;
       expect(n.id, id).toBe(`${id}-2`);
-      expect(n.spec.gen, id).toBe(GEN_LATEST);
+      expect(n.spec.gen, id).toBe(2);
       expect(n.label).toBe(old.label);
       expect(EDGING_PRESET_GALLERY.indexOf(n)).toBe(EDGING_PRESETS.findIndex((p) => p.id === id));
     }
@@ -186,8 +186,8 @@ describe('crosswise frames, generator 2', () => {
 });
 
 describe('surprise me, version 5', () => {
-  it('the latest: version 4\'s draw, written by generator 2 (same rows; only the header names v5)', () => {
-    expect(RANDOM_LATEST).toBe(5);
+  it('version 4\'s draw, written by generator 2 (same rows; only the header names v5)', () => {
+    expect(RANDOM_LATEST).toBe(6);
     for (let s = 0; s < 100; s++) {
       const a = randomEdging(s, 4), b = randomEdging(s, 5);
       expect(b.gen, `${s}`).toBe(2);

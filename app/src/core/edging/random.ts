@@ -67,9 +67,9 @@ function layerOf(r: () => number, kind: LayerKind): Layer {
 }
 
 /** Draws "Surprise me" has made. A seed always makes the same design in the version it was drawn in. */
-export const RANDOM_VERSIONS = [1, 2, 3, 4, 5] as const;
+export const RANDOM_VERSIONS = [1, 2, 3, 4, 5, 6] as const;
 export type RandomVersion = (typeof RANDOM_VERSIONS)[number];
-export const RANDOM_LATEST: RandomVersion = 5;
+export const RANDOM_LATEST: RandomVersion = 6;
 
 /**
  * Version 1: the first catalogue (frozen: BODY_ORDER_V1, EDGE_ORDER_V1). Version 2 adds what was
@@ -79,6 +79,8 @@ export const RANDOM_LATEST: RandomVersion = 5;
  * Version 4 adds the ring band: rings made mid-row in a body row, with rows worked above them.
  * Version 5 draws as version 4 and writes with generator 2 (`gen: 2`, round 5): the draw never makes a
  * frame, so its rows are version 4's; a frame made from it in Build turns its corners as generator 2 does.
+ * Version 6 (generators v7) draws as version 5 and writes with generator 3 (`gen: 3`): a crosswise
+ * frame made from it in Build writes `each of next N row ends`.
  */
 export function randomEdging(seed: number, version: RandomVersion = 1): EdgingSpec {
   const r = rng(seed);
@@ -99,7 +101,7 @@ export function randomEdging(seed: number, version: RandomVersion = 1): EdgingSp
       lacy = k !== 'solid' && k !== 'popcorn';
     }
     const spec: EdgingSpec = {
-      v: 1, kind, heading, body, seed, ...(v2 ? { seedVersion: version } : {}), ...(version >= 5 ? { gen: 2 } : {}),
+      v: 1, kind, heading, body, seed, ...(v2 ? { seedVersion: version } : {}), ...(version >= 6 ? { gen: 3 } : version >= 5 ? { gen: 2 } : {}),
       length: { mode: 'repeats', repeats: 4 + Math.floor(r() * 9) },
       ...(kind === 'edging' ? { edge: layerOf(r, weighted(r, edgeOrder.map((e) => [e, e === 'crab' || e === 'fringe' ? 0.7 : 1.2] as [LayerKind, number]))) } : {}),
     };
