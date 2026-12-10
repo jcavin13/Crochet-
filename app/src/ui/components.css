@@ -404,3 +404,12 @@
 .ui-section:first-child { margin-top: 0; }
 .ui-section__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-3); flex-wrap: wrap; margin-bottom: var(--s-3); }
 .ui-section__title { margin: 0; font-size: var(--text-xl); }
+
+/* A count beside a section title ("My patterns 3"): a small pill, so it does not read as part of
+   the title (app pass H1). */
+.ui-count {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 1.75em; height: 1.5em;
+  padding: 0 0.5em; margin-left: var(--s-2); border-radius: 999px; vertical-align: 0.15em;
+  background: var(--surface-2); border: 1px solid var(--border); color: var(--ink-2);
+  font-family: var(--font-body); font-size: var(--text-xs); font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums;
+}

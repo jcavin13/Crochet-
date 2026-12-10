@@ -24,6 +24,11 @@ type LibraryState = {
   /** Update text; re-derives the title from the `title:` header. Persists debounced. */
   setText: (id: string, text: string) => void;
   rename: (id: string, title: string) => void;
+  /**
+   * Rename with the text's `title:` line already rewritten (app/renamePattern.ts, which checks the
+   * stitches are unchanged). Unlike setText, an imported stitches-only graph is kept: only its name changed.
+   */
+  retitle: (id: string, title: string, text: string) => void;
   /** Copy any record (incl. a read-only built-in) into the user's library. */
   duplicate: (src: PatternRecord, titleSuffix?: string) => PatternRecord;
   remove: (id: string) => Promise<void>;
@@ -87,6 +92,13 @@ export const useLibrary = create<LibraryState>((set, get) => {
       const rec = get().records[id];
       if (!rec) return;
       put({ ...rec, title, updatedAt: Date.now() });
+      schedule(id);
+    },
+
+    retitle: (id, title, text) => {
+      const rec = get().records[id];
+      if (!rec || rec.readOnly) return;
+      put({ ...rec, title, text, updatedAt: Date.now() });
       schedule(id);
     },
 
