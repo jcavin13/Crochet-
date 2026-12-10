@@ -12,11 +12,12 @@ import { analyzeFlatness, type RoundClass } from '@/core/flatness';
 import { paramsFor, type ParamSet } from '@/core/params';
 import { outlinePins, projectPins, type BlockPin, type BlockSummary, type Network, type PinMode, type ProjectReport, type RegionReport, type SimPhase } from '@/core/sim';
 import { useSettings } from '@/store';
-import { SegmentedControl, ShapeBadge, Slider } from '@/ui';
+import { SegmentedControl, ShapeBadge, Slider, buttonClass } from '@/ui';
 import type { MetricSummary } from './protocol';
-import { flatIntended, MODE_TEXT, regionsSentence, VERDICT_WORD, type SimMode as ViewMode } from './explain';
+import { CANT_JUDGE, flatIntended, largePieceText, modeText, pieceKind, regionsSentence, SIM_AUTO_MAX_NODES, VERDICT_WORD, type SimMode as ViewMode } from './explain';
+import { reliabilityOf } from './BlockVerdict';
 import { SvgView } from './SvgView';
-import { buildTopology, coveredRounds, tierOffset, hexRgb, readPalette, rotationToY, strainScale, type ColorBy, type ColorInputs, type Palette } from './topology';
+import { buildTopology, coveredRounds, tierOffset, hexRgb, readPalette, rotationToY, strainScale, uprightRows, type ColorBy, type ColorInputs, type Palette } from './topology';
 import { colorOf, hasColors } from '@/core/graph';
 import { roundProgressLabel } from '@/core/project';
 import { useSimulation, type SimMode } from './useSimulation';
@@ -27,7 +28,8 @@ const Scene3D = lazy(() => import('./Scene3D'));
 export type { ColorBy } from './topology';
 
 export interface SimStatus {
-  phase: SimPhase | 'starting' | 'error';
+  /** 'held': a large piece not started until the person asks (SIM_AUTO_MAX_NODES) */
+  phase: SimPhase | 'starting' | 'error' | 'held';
   nRounds: number;
   roundsGrown: number;
   shownRound: number;
@@ -186,10 +188,13 @@ export function SimView(props: SimViewProps) {
   const nRounds = pattern.graph.rounds.length;
   // built-in controls own their state, seeded from the props
   const [ownRound, setOwnRound] = useState<number>(props.uptoRound ?? nRounds - 1);
-  // built-in controls: a piece meant to lie flat opens Blocked, anything else Free (unless the props say)
-  const intended = useMemo(() => {
-    try { return flatIntended(pattern.graph, analyzeFlatness(pattern.graph, params, { rule: 'v0.4.4' }), params.id); } catch { return false; }
+  // the count rule's reading of the piece (once: it walks every stitch)
+  const flatness = useMemo(() => {
+    try { return analyzeFlatness(pattern.graph, params, { rule: 'v0.4.4' }); } catch { return null; }
   }, [pattern.graph, params]);
+  // built-in controls: a piece meant to lie flat opens Blocked, anything else Free (unless the props say)
+  const intended = useMemo(() => !!flatness && flatIntended(pattern.graph, flatness, params.id), [pattern.graph, flatness, params.id]);
+  const kind = useMemo(() => pieceKind(pattern.graph, flatness, params.id), [pattern.graph, flatness, params.id]);
   const propMode: ViewMode | undefined = props.blocked !== undefined || props.table !== undefined ? (props.blocked ? 'blocked' : props.table ? 'table' : 'free') : undefined;
   const [ownMode, setOwnMode] = useState<ViewMode>(propMode ?? (intended ? 'blocked' : 'free'));
   useEffect(() => { setOwnRound(props.uptoRound ?? nRounds - 1); }, [props.uptoRound, nRounds]);
@@ -198,15 +203,19 @@ export function SimView(props: SimViewProps) {
   const blocked = controls ? ownMode === 'blocked' : !!props.blocked;
   const table = controls ? ownMode === 'table' : !!props.table;
 
-  const { network, error, frame, mode } = useSimulation(pattern, params, upto, blocked, { table, pins: props.pins, pinMode: props.pinMode });
+  // (A1, 2026-12-10) a piece too big to simulate in reasonable time on a phone is not started until
+  // the person asks; the choice holds for this pattern while the page is open
+  const nStitches = pattern.graph.nodes.length;
+  const [runAnyway, setRunAnyway] = useState(() => allowedLarge.has(pattern.graph));
+  const held = nStitches > SIM_AUTO_MAX_NODES && !runAnyway && !allowedLarge.has(pattern.graph);
+  const allowLarge = () => { allowedLarge.add(pattern.graph); setRunAnyway(true); };
+  const { network, error, frame, mode } = useSimulation(pattern, params, upto, blocked, { table, pins: props.pins, pinMode: props.pinMode, enabled: !held });
   const topology = useMemo(() => (network ? buildTopology(network) : null), [network]);
   const palette = usePalette();
   const [glFailed, setGlFailed] = useState(false);
   const useGl = !forceSvg && !glFailed && webglAvailable();
 
-  const roundClass = useMemo<RoundClass[]>(() => {
-    try { return analyzeFlatness(pattern.graph, params, { rule: 'v0.4.4' }).rounds.map((r) => r.class); } catch { return []; }
-  }, [pattern.graph, params]);
+  const roundClass = useMemo<RoundClass[]>(() => flatness?.rounds.map((r) => r.class) ?? [], [flatness]);
 
   // orientation: the full piece's axis once known (kept while scrubbing rounds), else +z
   const [axis, setAxis] = useState<[number, number, number]>([0, 0, 1]);
@@ -217,7 +226,18 @@ export function SimView(props: SimViewProps) {
     // can point anywhere in its plane
     if (fm && frame && frame.step.shownRound === nRounds - 1 && !blocked && !table) setAxis(fm.axis);
   }, [fm, frame, nRounds, blocked, table]);
-  const rotation = useMemo(() => rotationToY(axis), [axis]);
+  // (A4) blocked and on a table the piece lies in the plane z = 0, whatever the free state's axis was
+  // (kept from Free, that axis tilted a blocked piece into perspective)
+  const flatView = blocked || table;
+  const baseRotation = useMemo(() => rotationToY(flatView ? [0, 0, 1] : axis), [flatView, axis]);
+  // (A4) a piece in rows is turned in its plane so its rows run across and Row 1 is at the bottom
+  // (from its finished state; kept while scrubbing rows)
+  const [upright, setUpright] = useState<number[] | null>(null);
+  useEffect(() => { setUpright(null); }, [network, baseRotation]);
+  useEffect(() => {
+    if (kind.rows && frame?.step.done && frame.step.shownRound === nRounds - 1) setUpright(uprightRows(pattern.graph.rounds, frame.positions, baseRotation));
+  }, [kind.rows, frame, nRounds, pattern.graph.rounds, baseRotation]);
+  const rotation = upright ?? baseRotation;
   // flat pieces (and blocked ones) are best seen from well above, 3D shapes from the side
   const [elevation, setElevation] = useState(55);
   // a flat piece with an outline (rows, a border, a polygon) is shown from straight above
@@ -254,17 +274,17 @@ export function SimView(props: SimViewProps) {
   }), [colorBy, palette, strain, network, roundClass, sScale, topology, yarn, focus, covered]);
 
   const done = !!frame?.step.done;
-  const phase: SimStatus['phase'] = error ? 'error' : frame ? frame.step.phase : 'starting';
+  const phase: SimStatus['phase'] = held ? 'held' : error ? 'error' : frame ? frame.step.phase : 'starting';
   useEffect(() => {
     onStatus?.({
       phase, nRounds, roundsGrown: frame?.step.roundsGrown ?? 0, shownRound: frame?.step.shownRound ?? upto,
       metric: frame?.metric, block: frame?.block, error: error ?? undefined, mode, renderer: useGl ? 'webgl' : 'svg',
-      nNodes: network?.nNodes ?? 0, accuracy: frame?.accuracy, converged: frame?.converged, strainScale: sScale, regions: frame?.regions,
+      nNodes: network?.nNodes ?? nStitches, accuracy: frame?.accuracy, converged: frame?.converged, strainScale: sScale, regions: frame?.regions,
       project: frame?.project,
     });
   }, [phase, frame?.step.roundsGrown, frame?.step.shownRound, frame?.metric, frame?.block, frame?.converged, frame?.regions, frame?.project, error, mode, useGl, nRounds, upto, network, onStatus, sScale]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const fitKey = `${network ? network.nNodes : 0}|${resetViewKey ?? ''}|${blocked}|${done ? 'done' : 'live'}|${axis.join(',')}|${elev}`;
+  const fitKey = `${network ? network.nNodes : 0}|${resetViewKey ?? ''}|${blocked}|${done ? 'done' : 'live'}|${axis.join(',')}|${elev}|${upright ? 'upright' : ''}`;
   // a piece with an outline blocks to its reference outline (core/sim createSim); draw that outline
   // legacy blocking of outline pieces and projects (when not blocked from the reference): their reference outline
   const autoPins = useMemo(() => (network && !props.pins?.length && !frame?.block?.flat ? (network.project ? projectPins(network) : outlinePins(network)) : null), [network, props.pins, frame?.block?.flat]);
@@ -276,14 +296,16 @@ export function SimView(props: SimViewProps) {
   const markSize = useMemo(() => (network ? 0.9 * Array.from(network.width).reduce((a, b) => a + b, 0) / Math.max(1, network.nNodes) : 1), [network]);
   const marks = useMemo(() => (pinNodes?.length && positions ? pinMarks(pinNodes, positions, markSize) : null), [pinNodes, positions, markSize]);
   const svg = topology && <SvgView topology={topology} positions={positions} rotation={rotation} colors={colors} highlightNode={highlightNode} elevation={elev} overlay={overlay3} marks={marks} />;
-  const solving = !error && !done;
+  const solving = !held && !error && !done;
   const prog = frame?.step.progress;
   const label = phase === 'blocking' ? `Pinning out…${prog !== undefined ? ` ${Math.round(prog * 100)} %` : ''}` : phase === 'relaxing' ? 'Relaxing…' : 'Solving…';
 
   return (
     <div className={['sim-view', controls && 'sim-view--controls', className].filter(Boolean).join(' ')} style={style}>
       <div className="sim-stage" data-state={done ? 'ready' : 'solving'} data-renderer={useGl ? 'webgl' : 'svg'}>
-        {error ? (
+        {held ? (
+          <LargePieceNotice stitches={nStitches} blocked={blocked} onRun={allowLarge} />
+        ) : error ? (
           <div className="sim-msg" role="alert">The simulation could not run: {error}</div>
         ) : topology ? (
           useGl ? (
@@ -295,7 +317,7 @@ export function SimView(props: SimViewProps) {
             </GlBoundary>
           ) : svg
         ) : null}
-        {!useGl && !error && (
+        {!useGl && !error && !held && (
           <p className="sim-note small">3D needs WebGL, which this browser does not offer — showing a flat projection.</p>
         )}
         {solving && (
@@ -313,10 +335,12 @@ export function SimView(props: SimViewProps) {
           )}
           <div className="sim-controls__row">
             <SegmentedControl<ViewMode> label="Show" value={ownMode} onChange={setOwnMode}
-              options={[{ value: 'blocked', label: 'Blocked', title: MODE_TEXT.blocked }, { value: 'table', label: 'On a table', title: MODE_TEXT.table }, { value: 'free', label: 'Free', title: MODE_TEXT.free }]} />
+              options={[{ value: 'blocked', label: 'Blocked', title: modeText('blocked', kind) }, { value: 'table', label: 'On a table', title: modeText('table', kind) }, { value: 'free', label: 'Free', title: modeText('free', kind) }]} />
             {ownMode === 'blocked' && frame?.block?.flat && (
               <span className="sim-readout small" data-verdict={frame.block.flat.verdict}>
-                {frame.block.flat.verdict === 'not judged'
+                {reliabilityOf(frame.block.flat)
+                  ? <em>{CANT_JUDGE}</em>
+                  : frame.block.flat.verdict === 'not judged'
                   ? <em>{VERDICT_WORD['not judged']}</em>
                   : <ShapeBadge shape={frame.block.flat.verdict === 'blocks flat' ? 'flat' : frame.block.flat.verdict === 'firm pinning' ? 'cup' : 'ruffle'} qualifier="tendency">{VERDICT_WORD[frame.block.flat.verdict]}</ShapeBadge>}{frame.block.flat.disagrees?.length ? ' (the stitch-count check disagrees)' : ''}{frame.block.flat.convergence?.converged === false ? <em data-testid="sim-block-unsettled"> (the solve did not settle; treat this verdict as uncertain)</em> : ''} {frame.block.flat.message}
               </span>
@@ -334,7 +358,7 @@ export function SimView(props: SimViewProps) {
             )}
             {ownMode === 'blocked' && frame?.block && !frame.block.flat && <span className="sim-readout small">{frame.block.message}</span>}
           </div>
-          <p className="sim-mode-note small muted">{MODE_TEXT[ownMode]}</p>
+          <p className="sim-mode-note small muted">{modeText(ownMode, kind)}</p>
         </div>
       )}
     </div>
@@ -342,6 +366,22 @@ export function SimView(props: SimViewProps) {
 }
 
 export default SimView;
+
+/** Graphs the person chose to simulate although they are large ("Run anyway"), while the page is open. */
+const allowedLarge = new WeakSet<object>();
+
+/**
+ * (A1, 2026-12-10) In place of the 3D stage for a piece above SIM_AUTO_MAX_NODES: its size, why the
+ * simulation is not started, and a button that starts it.
+ */
+export function LargePieceNotice({ stitches, blocked, onRun }: { stitches: number; blocked: boolean; onRun: () => void }) {
+  return (
+    <div className="sim-large" role="note" data-testid="sim-large">
+      <p>{largePieceText(stitches, blocked)}</p>
+      <button type="button" className={buttonClass('primary')} onClick={onRun}>Run anyway</button>
+    </div>
+  );
+}
 
 /** The progress slider's name: Rows for a piece worked in rows, Rounds for rounds, both for a mix
  *  (a row piece with a border round). */

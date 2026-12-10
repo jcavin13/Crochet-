@@ -466,6 +466,52 @@ export function rotationToY(axis: [number, number, number]): number[] {
   ];
 }
 
+/**
+ * (A4, 2026-12-10) A piece worked in rows, drawn upright: R (the plane's normal → +Y) followed by a
+ * turn about +Y that takes the rows' growth — the first row's centre to the last row's — to the
+ * screen's up (−Z, the far side seen from the camera above), so the rows run across the screen and
+ * Row 1 is at the bottom. Display only. null when there are not two rows with drawn stitches.
+ */
+export function uprightRows(rounds: readonly { kind: string; first: number; last: number }[], pos: ArrayLike<number>, R: number[]): number[] | null {
+  const centre = (r: { first: number; last: number }): [number, number, number] | null => {
+    let k = 0; const c = [0, 0, 0];
+    for (let i = r.first; i <= r.last; i++) {
+      const x = pos[3 * i], y = pos[3 * i + 1], z = pos[3 * i + 2];
+      if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) continue;
+      c[0] += x; c[1] += y; c[2] += z; k++;
+    }
+    return k ? [c[0] / k, c[1] / k, c[2] / k] : null;
+  };
+  const rows = rounds.filter((r) => r.kind === 'row' && r.first >= 0);
+  if (rows.length < 2) return null;
+  const a = centre(rows[0]), b = centre(rows[rows.length - 1]);
+  if (!a || !b) return null;
+  // in the screen plane (X, Z after R): the growth v, and the rows' direction u (each row's first
+  // drawn stitch to its last, turned rows reversed to agree with the first)
+  const xz = (d: number[]): [number, number] => [R[0] * d[0] + R[1] * d[1] + R[2] * d[2], R[6] * d[0] + R[7] * d[1] + R[8] * d[2]];
+  const [vx, vz] = xz([b[0] - a[0], b[1] - a[1], b[2] - a[2]]);
+  if (Math.hypot(vx, vz) < 1e-9) return null;
+  let ux = 0, uz = 0;
+  for (const r of rows) {
+    let i = r.first, j = r.last;
+    while (i < j && !Number.isFinite(pos[3 * i])) i++;
+    while (j > i && !Number.isFinite(pos[3 * j])) j--;
+    if (i >= j) continue;
+    const [dx, dz] = xz([pos[3 * j] - pos[3 * i], pos[3 * j + 1] - pos[3 * i + 1], pos[3 * j + 2] - pos[3 * i + 2]]);
+    const sg = ux * dx + uz * dz < 0 ? -1 : 1;
+    ux += sg * dx; uz += sg * dz;
+  }
+  // turn about +Y by φ (x' = x cos φ + z sin φ, z' = −x sin φ + z cos φ): the rows across the screen,
+  // turned half round when that puts the growth down the screen; without a row direction, the growth up
+  let phi = Math.hypot(ux, uz) > 1e-9 ? Math.atan2(uz, ux) : Math.atan2(vx, -vz);
+  if (-vx * Math.sin(phi) + vz * Math.cos(phi) > 0) phi += Math.PI;
+  const c = Math.cos(phi), s = Math.sin(phi);
+  const T = [c, 0, s, 0, 1, 0, -s, 0, c];
+  const out: number[] = [];
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) out.push(T[3 * i] * R[j] + T[3 * i + 1] * R[3 + j] + T[3 * i + 2] * R[6 + j]);
+  return out;
+}
+
 /** Bounding sphere (centre, radius) of the finite points of a flat [3n] array after rotation R. */
 export function boundsOf(pos: ArrayLike<number>, count: number, R: number[]): { c: [number, number, number]; r: number } | null {
   let k = 0;
