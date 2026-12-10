@@ -36,10 +36,27 @@ describe('a drawing that is not a faithful chart is recognised', () => {
     expect(t.pairs).toBeGreaterThan(500);
   });
 
-  it('the gathered picots fixture (C-picot-gather): round 3 fails, all 6 stems tangled', () => {
-    const v = chartVerdict(chartOf('spec/fixtures/extra/earlier/picot_gather.cro'));
-    expect(v.faithful).toBe(false);
-    expect(v.failing.map((t) => [t.round, t.stems, t.tangled, t.pairs])).toEqual([[2, 6, 6, 12]]);
+  it('the gathered picots fixture (C-picot-gather): drawn faithfully, each dc of round 3 over its ch-2 space', () => {
+    // (it failed, all 6 stems of round 3 tangled, until 2026-12-10: each "ch 4, sl st in top of last
+    // dc" was taken for the round's join, a turn each, and the dc stood about 150 degrees round the
+    // circle from their spaces)
+    const L = chartOf('spec/fixtures/extra/earlier/picot_gather.cro');
+    const v = chartVerdict(L);
+    expect(v.faithful).toBe(true);
+    expect(v.worst).toBeUndefined();
+    const R = L.rounds[2];
+    const dcs = L.nodes.slice(R.first, R.last + 1).filter((n) => n.type === 'dc');
+    expect(dcs.length).toBe(6);
+    for (const n of dcs) {
+      const d = Math.atan2(n.y, n.x) - Math.atan2(n.legs[0].y, n.legs[0].x);
+      expect(Math.abs(Math.atan2(Math.sin(d), Math.cos(d))), `dc ${n.id}`).toBeLessThan((10 * Math.PI) / 180);
+    }
+    // the sl st closing each ch-4 loop sits on the top of its dc, not half-way to the next
+    for (const n of L.nodes.slice(R.first, R.last)) {
+      if (n.type !== 'slst' || n.role !== 'join' || n.id === R.last) continue;
+      const dc = dcs.filter((q) => q.id < n.id).pop()!;
+      expect(Math.hypot(n.x - dc.x, n.y - dc.y), `sl st ${n.id}`).toBeLessThan(1);
+    }
   });
 
   it('the vine leaf laid out as lobes is a faithful chart: no stem of any round crosses another', () => {

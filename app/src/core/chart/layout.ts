@@ -1360,13 +1360,20 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       // the corner is the one nearest its anchor. A step back that small next to a corner is not a
       // turn: taken as one, every corner added a turn and the round swirled round the piece.)
       const epsCorner = OF && OF.corners >= 3 ? Math.max(eps, Math.PI / OF.corners) : eps;
+      const stCount = items.filter((q) => q.kind === 'st' || q.kind === 'tch').length;
       let ref = NaN, refPinned = false;
-      for (const it of items) {
+      for (const [i, it] of items.entries()) {
         if (it.kind === 'join') {
           const n = graph.nodes[it.rep];
           const a = n.into[0];
           const ti = a && 'node' in a ? itemOf[a.node - first] : -1;
-          if (ti >= 0 && Number.isFinite(items[ti].t)) it.t = items[ti].t + (closed ? dir * TAU : 0);
+          // (a turn only for the join that closes the round: a sl st into the top of the stitch just
+          // made — "dc, ch 4, sl st in top of last dc", a loop closed back onto its stitch on the way —
+          // stays where that stitch is. Taken as the round's join, each such loop added a turn and the
+          // round's stitches stood far round the circle from their anchors.)
+          const onTheWay = ti >= 0 && stCount > 1
+            && items.slice(ti + 1, i).every((q) => q.kind !== 'st' && q.kind !== 'tch');
+          if (ti >= 0 && Number.isFinite(items[ti].t)) it.t = items[ti].t + (closed && !onTheWay ? dir * TAU : 0);
           if (Number.isFinite(it.t)) { ref = it.t; refPinned = false; }
           continue;
         }
@@ -1689,6 +1696,11 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         const gapC = Math.max(0, dir * (end - sa));
         v = end - dir * Math.min(lenC(0.24, Math.max(rho, 0.5)), 0.45 * gapC);
       }
+      // (a loop closed back onto the stitch just made, "ch 4, sl st in top of last dc": the sl st on
+      // that stitch's top, where the loop closes — not half-way to the next stitch)
+      const ti = a0 && 'node' in a0 && a0.node >= first && a0.node <= last ? itemOf[a0.node - first] : -1;
+      if (closed && b >= 0 && ti >= 0 && ti < i && Number.isFinite(tgt) && inArm < 0
+        && (items[ti].kind === 'st' || items[ti].kind === 'tch') && items.slice(ti + 1, i).every((q) => q.kind !== 'st' && q.kind !== 'tch')) v = tgt;
       for (const id of it.ids) { S[id] = v; course[id] = 1; }
     });
 
