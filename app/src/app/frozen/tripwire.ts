@@ -61,5 +61,5 @@ export function tripwire(designer: Designer): void {
       if (!c.pattern || c.diagnostics.some((d) => d.severity === 'error')) failed.push(`${e.id}: does not compile`);
     }
     expect(failed).toEqual([]);
-  });
+  }, 600_000); // every preset of the designer is generated: over a minute for the 117 doilies on a loaded machine
 }
