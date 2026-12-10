@@ -403,10 +403,26 @@ def _js_round(x: float) -> float:
     return math.floor(x + 0.5)
 
 
+#: (2026-12-10, physics.md §7.3) the order contact fades in over the first ORDER_FADE x s x rho of
+#: each arm's length: a top that comes within half its drawn reach of its pair's pivot m (the midpoint
+#: of the two bases) has no meaningful turn about m, and the energy is C1 there instead of jumping
+ORDER_FADE = 0.5
+
+
+def order_fade(r: np.ndarray, d: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """psi(r/d) = smoothstep (3 t^2 - 2 t^3, t = min(r/d, 1)) and its derivative in r: 0 at r = 0 with
+    zero slope, 1 from r = d on with zero slope (blockflat.ts orderFade)."""
+    t = np.minimum(r / d, 1.0)
+    return t * t * (3.0 - 2.0 * t), 6.0 * t * (1.0 - t) / d
+
+
 def order_energy(op: dict | None, X: np.ndarray, s: float) -> tuple[float, np.ndarray]:
-    """Contact energy of `order_pairs` at pin-out size s and its gradient over X [N, 2]: 1/2 k (s rho
-    theta)^2 for a pair turned back past its neighbour (sigma theta < 0, theta the signed angle from
-    a's top to b's about the midpoint of their bases), 0 otherwise."""
+    """Contact energy of `order_pairs` at pin-out size s and its gradient over X [N, 2]: f(theta)
+    psi(|u|/delta) psi(|v|/delta), theta the signed angle from a's top to b's about the midpoint m of
+    their bases (u = a - m, v = b - m), f = 1/2 k (s rho theta)^2 for a pair turned back past its
+    neighbour (sigma theta < 0), past the forward cap thc 1/2 k (s rho)^2 pi^2 ((theta - thc)/(pi - thc))^2,
+    0 otherwise; delta = ORDER_FADE s rho (2026-12-10: without the fade the energy jumps where a top
+    crosses m and its gradient grows as 1/|u|, which stalled the solve)."""
     G = np.zeros_like(X)
     if op is None:
         return 0.0, G
@@ -417,7 +433,9 @@ def order_energy(op: dict | None, X: np.ndarray, s: float) -> tuple[float, np.nd
     th = np.arctan2(sg * (u[:, 0] * v[:, 1] - u[:, 1] * v[:, 0]), u[:, 0] * v[:, 0] + u[:, 1] * v[:, 1])
     tc = op["thc"]
     back, fwd = th < 0, th > tc
-    act = back | fwd
+    nu = np.sqrt(np.sum(u * u, axis=1))
+    nv = np.sqrt(np.sum(v * v, axis=1))
+    act = (back | fwd) & (nu > 0) & (nv > 0)
     if not act.any():
         return 0.0, G
     r = s * op["rho"]
@@ -425,17 +443,21 @@ def order_energy(op: dict | None, X: np.ndarray, s: float) -> tuple[float, np.nd
     # (audit 2026-12-08) past thc a forward turn pays 1/2 k (s rho)^2 pi^2 ((theta - thc)/(pi - thc))^2,
     # meeting the turned-back value at +-pi: no drop to 0 across the branch cut
     w = np.where(fwd, (th - tc) / (math.pi - tc), 0.0)
-    e = np.where(back, 0.5 * kk * th ** 2, np.where(fwd, 0.5 * kk * math.pi ** 2 * w ** 2, 0.0))
-    dE = np.where(back, kk * th, np.where(fwd, kk * math.pi ** 2 * w / (math.pi - tc), 0.0))
-    E = float(np.sum(e[act]))
-    u2 = np.sum(u * u, axis=1)
-    v2 = np.sum(v * v, axis=1)
-    ok = act & (u2 >= 1e-24) & (v2 >= 1e-24)
-    f = np.where(ok, dE * sg, 0.0)
-    u2 = np.where(ok, u2, 1.0)
-    v2 = np.where(ok, v2, 1.0)
-    gu = np.stack([f * u[:, 1] / u2, -f * u[:, 0] / u2], axis=1)
-    gv = np.stack([-f * v[:, 1] / v2, f * v[:, 0] / v2], axis=1)
+    f = np.where(back, 0.5 * kk * th ** 2, np.where(fwd, 0.5 * kk * math.pi ** 2 * w ** 2, 0.0))
+    df = np.where(back, kk * th, np.where(fwd, kk * math.pi ** 2 * w / (math.pi - tc), 0.0))
+    d = ORDER_FADE * r
+    pu, dpu = order_fade(nu, d)
+    pv, dpv = order_fade(nv, d)
+    E = float(np.sum((f * pu * pv)[act]))
+    nu = np.where(act, nu, 1.0)
+    nv = np.where(act, nv, 1.0)
+    # d theta/du = -sigma (-u_y, u_x)/|u|^2, d theta/dv = sigma (-v_y, v_x)/|v|^2; d|u|/du = u/|u|
+    ft = np.where(act, df * sg * pu * pv, 0.0)
+    cu = np.where(act, f * dpu * pv / nu, 0.0)
+    cv = np.where(act, f * pu * dpv / nv, 0.0)
+    u2, v2 = nu * nu, nv * nv
+    gu = np.stack([ft * u[:, 1] / u2 + cu * u[:, 0], -ft * u[:, 0] / u2 + cu * u[:, 1]], axis=1)
+    gv = np.stack([-ft * v[:, 1] / v2 + cv * v[:, 0], ft * v[:, 0] / v2 + cv * v[:, 1]], axis=1)
     gm = -0.5 * (gu + gv)
     for idx, gg in ((a, gu), (b, gv), (p, gm), (q, gm)):
         np.add.at(G, idx, gg)
@@ -594,10 +616,38 @@ def pin_pull(net, Y: np.ndarray, inc: np.ndarray, nodes: list, T: np.ndarray, c:
     return dEds / tot if tot > 0 else 0.0
 
 
+#: (2026-12-10) retry a solve whose line search failed (solve_pinned); a switch for the before/after runs
+SOLVE_RETRY = True
+
+
 def solve_pinned(net, X0: np.ndarray, inc: np.ndarray, pinned: np.ndarray, gtol: float, maxiter: int = 20000,
-                 order=None, s: float = 1.0, rings=None, contact=None):
+                 order=None, s: float = 1.0, rings=None, contact=None, report: dict | None = None):
     """In-plane relaxation (2 dof per particle) of the included particles with the pinned ones fixed:
-    L-BFGS on the spring energy (tension-only springs as in the free solve)."""
+    L-BFGS on the spring energy (tension-only springs as in the free solve). Returns (positions,
+    energy, converged, iterations); `report`, when given, is filled with the convergence report
+    (`_solve_report`): grad (the final largest gradient component over the free coordinates — the
+    projected gradient of an unbounded problem), status, iterations, retried."""
+    out = _solve_once(net, X0, inc, pinned, gtol, maxiter, order, s, rings, contact)
+    rep = out[4]
+    # (2026-12-10) fallback: a line search that failed before convergence (not the iteration cap) is
+    # retried once from the same start, relaxed without the order energy first, then with every term
+    # from there (as insideout._solve); the retry is kept when it converged and the first did not, or
+    # when neither did and it ended lower
+    if SOLVE_RETRY and not out[2] and order is not None and rep["status"] == "line search":
+        a = _solve_once(net, X0, inc, pinned, gtol, maxiter, None, s, rings, contact)
+        b = _solve_once(net, a[0], inc, pinned, gtol, maxiter, order, s, rings, contact)
+        rb = dict(b[4], iters=rep["iters"] + a[4]["iters"] + b[4]["iters"], retried=True)
+        if b[2] or b[1] < out[1]:
+            out, rep = b, rb
+        else:
+            rep = dict(rep, retried=True, iters=rb["iters"])
+    if report is not None:
+        report.update(rep)
+    return out[0], out[1], out[2], int(rep["iters"])
+
+
+def _solve_once(net, X0, inc, pinned, gtol, maxiter, order, s, rings, contact):
+    """One L-BFGS-B run of `solve_pinned`: (positions, energy, converged, iterations, report)."""
     N = net.n_particles
     both = inc[net.i] & inc[net.j]
     I, J, L, k, sl = net.i[both], net.j[both], net.L[both], net.k[both], net.slack[both]
@@ -630,8 +680,16 @@ def solve_pinned(net, X0: np.ndarray, inc: np.ndarray, pinned: np.ndarray, gtol:
     out = X0.copy()
     out[free] = r.x.reshape(-1, 2)
     # (audit 2 section 6) no free particles: nothing to solve, trivially converged (np.max of an empty jac raises)
-    small = r.jac is None or r.jac.size == 0 or float(np.max(np.abs(r.jac))) <= 10 * gtol
-    return out, float(r.fun), bool(r.success or small), int(r.nit)
+    grad = 0.0 if r.jac is None or r.jac.size == 0 else float(np.max(np.abs(r.jac)))
+    ok = bool(r.success or grad <= 10 * gtol)
+    msg = str(r.message)
+    status = ("converged" if r.success else "iteration cap" if r.status == 1 else
+              "line search" if "ABNORMAL" in msg else "stopped")
+    rep = {"grad": grad, "status": status, "iters": int(r.nit), "retried": False}
+    return out, float(r.fun), ok, int(r.nit), rep
+
+
+_SOLVE_PINNED = solve_pinned
 
 
 def _rest_next(net) -> dict[int, float]:
@@ -974,10 +1032,14 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
     def solve(s: float, start: np.ndarray | None, s_start: float):
         X0 = c + (Z - c) * s if start is None else c + (start - c) * (s / s_start)
         X0[nodes] = c + (T - c) * s
-        Y, E, ok, it = solve_pinned(net, X0, inc, pinned, bc["gtol"], order=order, s=s, rings=rings, contact=contact)
+        # (2026-12-10) the convergence report of each solve; a stand-in solver (the experiments patch
+        # solve_pinned) gives none
+        rep: dict = {}
+        kw = {"report": rep} if solve_pinned is _SOLVE_PINNED else {}
+        Y, E, ok, it = solve_pinned(net, X0, inc, pinned, bc["gtol"], order=order, s=s, rings=rings, contact=contact, **kw)
         rs = round_strains(net, Y, inc, bars)
         judged = {r: v for r, v in rs.items() if r not in skip}
-        rec = {"s": s, "Y": Y, "E": E, "converged": ok, "iters": it, "rounds": rs,
+        rec = {"s": s, "Y": Y, "E": E, "converged": ok, "iters": it, "rounds": rs, "report": rep,
                "compression": _compression(judged, loops_r), "stretch": _stretch(judged),
                "pull": pin_pull(net, Y, inc, nodes, T, c, order, s, rings, contact), "wave": wave_of(Y, rs)}
         solves.append(rec)
@@ -1219,10 +1281,33 @@ def block_flat(net, upto_round: int | None = None, mode: str = "auto", config: d
         "pin_targets": c + (T - c) * shown["s"],
         "solves": [(r["s"], r["compression"][0], r["stretch"][0], r["iters"], r["converged"]) for r in solves],
         "converged": shown["converged"], "seconds": time.perf_counter() - t0,
+        "convergence": convergence_report(shown, solves, f_taut),
+        "solve_reports": [solve_report(r, f_taut) for r in solves],
         "crossings": cross, "needed": needed, "needed_round": need_round, "natural": natural["s"],
         "wave": shown["wave"][0], "wave_round": shown["wave"][1],
         "natural_wave": nat_w[0], "natural_wave_round": nat_w[1],
     }
+
+
+def solve_report(r: dict, f_taut: float) -> dict:
+    """One solve's convergence: s, converged, iterations, the final largest gradient component over the
+    free coordinates relative to the force scale f_taut (None from a stand-in solver), status, retried."""
+    rep = r.get("report") or {}
+    g = rep.get("grad")
+    return {"s": float(r["s"]), "converged": bool(r["converged"]), "iters": int(r["iters"]),
+            "grad_rel": None if g is None or not f_taut > 0 else g / f_taut,
+            "status": rep.get("status"), "retried": bool(rep.get("retried", False))}
+
+
+def convergence_report(shown: dict, solves: list, f_taut: float) -> dict:
+    """(2026-12-10) The blocked result's convergence report (= blockflat.ts `convergence`): the shown
+    solve's success flag, its final largest gradient component relative to f_taut (k_course x chain
+    stiffness x taut_strain, the pins' taut force) and its iterations; and over every solve of the
+    search, how many there were and how many converged (each step's choice rests on one)."""
+    sh = solve_report(shown, f_taut)
+    return {"converged": sh["converged"], "grad_rel": sh["grad_rel"], "iters": sh["iters"],
+            "status": sh["status"], "retried": sh["retried"],
+            "solves": len(solves), "solves_converged": sum(1 for r in solves if r["converged"])}
 
 
 def arm_reach_floor(net, P, c, nodes, T) -> float:

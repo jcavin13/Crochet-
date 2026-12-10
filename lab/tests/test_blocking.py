@@ -132,3 +132,120 @@ def test_bar_energy_gradient_and_values():
     one = {"a": np.array([0]), "b": np.array([1]), "need": np.array([1.0]), "k": np.array([2.0])}
     assert bar_energy(one, np.array([[0.0, 0.0], [1.2, 0.0]]))[0] == 0.0
     assert abs(bar_energy(one, np.array([[0.0, 0.0], [0.6, 0.0]]))[0] - 0.16) < 1e-12
+
+
+# ---- fan-order energy near its pivot (2026-12-10; docs/blocking_solver_convergence_2026-12-10.md) --
+
+def _one_pair(thc=3 * 3.141592653589793 / 4):
+    import numpy as np
+    return {"a": np.array([0]), "b": np.array([1]), "p": np.array([2]), "q": np.array([2]),
+            "sigma": np.array([1.0]), "rho": np.array([1.0]), "k": np.array([1.0]), "thc": np.array([thc])}
+
+
+def test_order_energy_is_c1_at_its_pivot():
+    """A top that comes onto its pair's pivot m (here the shared base) used to make the energy jump
+    (theta flips by pi across m) with a gradient growing as 1/|u|: the stall of issues P18. With the
+    fade the gradient stays bounded and goes to 0 at m, and so does the energy."""
+    import math
+    import numpy as np
+    from crolab.blocking import order_energy
+    op = _one_pair()
+    gmax = []
+    for eps in (1e-2, 1e-4, 1e-6, 1e-8):
+        for phi in np.linspace(-math.pi, math.pi, 37):
+            # b's top at (1, 0); a's top at distance eps from m on the ray phi (turned back for phi > 0)
+            X = np.array([[eps * math.cos(phi), eps * math.sin(phi)], [1.0, 0.0], [0.0, 0.0]])
+            E, G = order_energy(op, X, 1.0)
+            gmax.append(float(np.abs(G).max()))
+            assert E <= 0.5 * math.pi ** 2 * 3 * (eps / 0.5) ** 2 + 1e-15
+    # bounded by a few k s rho (the turned-back force at the reference reach is k s rho theta <= pi)
+    assert max(gmax) < 10.0
+    assert max(gmax[-37:]) < 1e-5
+
+
+def test_order_energy_unchanged_beyond_the_fade():
+    """Where both arms are at least ORDER_FADE s rho long the energy is the 2026-12-08 one exactly."""
+    import math
+    import numpy as np
+    from crolab.blocking import ORDER_FADE, order_energy
+    rng = np.random.default_rng(7)
+    seen = 0
+    for _ in range(300):
+        op = _one_pair(thc=float(rng.uniform(0.75 * math.pi, math.pi - 0.01)))
+        s = float(rng.uniform(0.8, 1.3))
+        X = rng.uniform(-2, 2, (3, 2))
+        u, v = X[0] - X[2], X[1] - X[2]
+        if min(np.hypot(*u), np.hypot(*v)) < ORDER_FADE * s:
+            continue
+        th = math.atan2(u[0] * v[1] - u[1] * v[0], u @ v)
+        kk = s * s
+        tc = float(op["thc"][0])
+        want = 0.5 * kk * th * th if th < 0 else (0.5 * kk * math.pi ** 2 * ((th - tc) / (math.pi - tc)) ** 2 if th > tc else 0.0)
+        assert abs(order_energy(op, X, s)[0] - want) < 1e-12
+        seen += want > 0
+    assert seen > 50
+
+
+def test_order_energy_gradient_inside_and_outside_the_fade():
+    import math
+    import numpy as np
+    from crolab.blocking import order_energy
+    rng = np.random.default_rng(11)
+    tested = 0
+    for _ in range(400):
+        op = _one_pair(thc=float(rng.uniform(0.75 * math.pi, math.pi - 0.01)))
+        op["q"] = np.array([3])
+        X = rng.uniform(-1, 1, (4, 2))
+        m = 0.5 * (X[2] + X[3])
+        u, v = X[0] - m, X[1] - m
+        th = math.atan2(u[0] * v[1] - u[1] * v[0], u @ v)
+        # away from the kinks of f (theta = 0, thc, +-pi) and of the fade (|u|, |v| = delta)
+        if min(abs(th), abs(th - float(op["thc"][0])), math.pi - abs(th)) < 0.05:
+            continue
+        if min(abs(np.hypot(*u) - 0.5), abs(np.hypot(*v) - 0.5)) < 0.02:
+            continue
+        E, G = order_energy(op, X, 1.0)
+        h = 1e-6
+        for i in range(4):
+            for j in range(2):
+                Xp, Xm = X.copy(), X.copy()
+                Xp[i, j] += h
+                Xm[i, j] -= h
+                fd = (order_energy(op, Xp, 1.0)[0] - order_energy(op, Xm, 1.0)[0]) / (2 * h)
+                assert abs(fd - G[i, j]) < 1e-5 * max(1.0, abs(fd))
+        tested += E > 0
+    assert tested > 50
+
+
+def test_blocked_solve_of_a_fan_rosette_converges():
+    """Issues P18: the first blocked solve of the Beeton rosette (vintage_rosette_8, s = 1) stopped at
+    iteration 64 with an abnormal line search, its largest gradient 13 x f_taut. It now converges."""
+    import json
+    import numpy as np
+    from crolab import blocking as B
+    from crolab.embedding import pin_targets, reference_embedding, select_pins
+    from crolab.export_network import EXTRA_DIR
+    from crolab.network import build_network
+    from crolab.params import load_sim_config
+    net = build_network(json.loads((EXTRA_DIR / "blocking" / "vintage_rosette_8.graph.json").read_text()))
+    cfg = load_sim_config()
+    bc = B.blocking_config(cfg)
+    emb = reference_embedding(net)
+    inc = ~np.isnan(emb.P[:, 0])
+    c = np.array(emb.centre, float)
+    pins = select_pins(net, emb)
+    T = pin_targets(pins, emb.P, (float(c[0]), float(c[1])))
+    pinned = np.zeros(net.n_particles, bool)
+    pinned[pins.nodes] = True
+    bars = B.chain_bars(net, inc, emb.P)
+    k = cfg["k_course"] * bc["order_stiffness"]
+    contact = B.bar_pairs(net, bars, k)
+    order = B.order_pairs(net, emb, inc, k, contact)
+    rings = B.ring_pairs(net, inc, cfg["k_course"] * bc["ring_stiffness"])
+    X0 = emb.P.copy()
+    X0[pins.nodes] = T
+    rep: dict = {}
+    _, _, ok, _ = B.solve_pinned(net, X0, inc, pinned, bc["gtol"], order=order, s=1.0, rings=rings,
+                                 contact=contact, report=rep)
+    assert ok, rep
+    assert rep["grad"] <= 10 * bc["gtol"]
