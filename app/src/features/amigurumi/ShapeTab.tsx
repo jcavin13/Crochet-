@@ -323,7 +323,7 @@ export function SphereNote({ result }: { result: RevolveResult }) {
     <Card className="ami-note">
       <h2 className="ui-card__title">Compared with the textbook ball</h2>
       <p className="small">
-        Textbook (fixture <span className="mono">sc_sphere</span>): <span className="mono">6, 12, 18, 24, 30 ×6, 24, 18, 12, 6</span> — 14 rounds of sc, 300 sts, 30 at the equator.<br />
+        Textbook ball (the Sc sphere example): <span className="mono">6, 12, 18, 24, 30 ×6, 24, 18, 12, 6</span> — 14 rounds of sc, 300 sts, 30 at the equator.<br />
         This sphere: <span className="mono">{counts.join(', ')}</span> — {counts.length} rounds of {result.stitch}, {result.totalStitches} sts, {max} at the equator.
       </p>
       <p className="small">
