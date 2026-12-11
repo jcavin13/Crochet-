@@ -229,9 +229,9 @@
   border: 1px solid transparent;
 }
 .ui-badge__dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
-.ui-badge--flat { background: var(--shape-flat-soft); color: var(--shape-flat); }
+.ui-badge--flat { background: var(--shape-flat-soft); color: var(--shape-flat-text, var(--shape-flat)); }
 .ui-badge--cup { background: var(--shape-cup-soft); color: var(--shape-cup); }
-.ui-badge--ruffle { background: var(--shape-ruffle-soft); color: var(--shape-ruffle); }
+.ui-badge--ruffle { background: var(--shape-ruffle-soft); color: var(--shape-ruffle-text, var(--shape-ruffle)); }
 .ui-badge--error { background: var(--error-soft); color: var(--error); }
 .ui-badge--warning { background: var(--warning-soft); color: var(--warning); }
 .ui-badge--info { background: var(--info-soft); color: var(--info); }

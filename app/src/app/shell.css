@@ -103,10 +103,11 @@
     display: grid; grid-template-columns: repeat(5, 1fr);
     height: calc(var(--tabbar-h) + var(--safe-bottom));
     padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left);
-    background: color-mix(in srgb, var(--surface) 94%, transparent);
-    backdrop-filter: saturate(1.4) blur(10px);
-    -webkit-backdrop-filter: saturate(1.4) blur(10px);
+    /* opaque, like the top bar (app pass H2): at 94 % the page text showed faintly through the
+       tab labels on phones; a soft shadow keeps the bar reading as raised over the page */
+    background: var(--surface);
     border-top: 1px solid var(--border);
+    box-shadow: 0 -2px 10px color-mix(in srgb, var(--ink) 7%, transparent);
   }
   .shell-tabs__tab {
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
@@ -155,3 +156,11 @@
 
 /* "New" badge after a navigation label (src/app/NewBadge.tsx) */
 .ui-badge.new-badge { height: 18px; padding: 0 6px; margin-left: 6px; font-size: 11px; vertical-align: middle; }
+
+/* ---- a designer's written pattern: header lines behind "Pattern details" ---- */
+.written-details { margin: 0 0 var(--s-2); font-size: var(--text-sm); }
+.written-details > summary { display: flex; align-items: center; min-height: var(--tap); cursor: pointer; font-weight: 600; color: var(--ink-2); }
+.written-details > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-sm); }
+.written-details__list { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-1); margin: 0 0 var(--s-2); }
+.written-details__row { display: grid; grid-template-columns: minmax(6.5rem, max-content) minmax(0, 1fr); gap: var(--s-3); }
+@media (max-width: 480px) { .written-details__row { grid-template-columns: minmax(0, 1fr); gap: 0; } }

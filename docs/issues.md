@@ -216,6 +216,7 @@ Closed in these batches: **three breaks of old seeds found before merge and fixe
 - **P24 — rosette-6's smallest-size solve hits the iteration cap** (not the shown state). Open.
 - **P25 — Path dependence:** medieval-rose-6 needs 1.0 % in the lab and 8.8 % in the app (same verdict); rundall fan-medallion-4 moved 0.8 → 2.2 %. Open.
 - **P26 — The plate-doily blocking test** now takes about 46 s alone (was 74 s) but still runs near its 120 s limit under load. Open.
+- **P27 — Two Beeton motifs draw tangled in the Blocked view while reading "blocks flat"** (owner's screenshots, 2026-12-10): `vintage-beeton-doyley-rosette-6` is lopsided with its outer rounds overlapping; `vintage-beeton-doyley-star-petals-8` is piled and twisted, pinned at only 8 points. Neither is caught by the "can't judge this piece" rule (decision 83). Likely related to A7 (the reference layout puts every round on a circle); the star's four petal tiers do overlap in the real piece, so some overlap there is correct. Open; no physics change before swatch data.
 
 ## Generators v7 follow-ups (2026-12-10)
 
@@ -251,4 +252,28 @@ Full table: `docs/app_pass_2026-12-10.md` (44 findings; 8 fixed, 36 open). The o
 - **A4 — Rows pieces get round-piece wording** ("4 rounds"; flatness, symmetry and one-repeat switches; "points and valleys", "odd/even rounds" in the Blocked view; swatch drawn tilted). **Partly fixed 2026-12-10:** chart, counter, slider and Home wording done; the 3D and Blocked views remain open. Blocked and 3D row wording and the tilted swatch (a camera-fit bug) fixed 2026-12-10.
 - **A5 — Internal words on screen** ("C8 · 8-fold", "A 0.13 · W 0.52", "Rg", "count rule", "polygon rule", "Excess −11 %", fixture and params headers on examples). **Partly fixed 2026-12-10:** symmetry, flatness, chart and amigurumi wording and example headers done; the 3D and Blocked views ("A · W", "Rg", "count rule") remain open. The SVG export keeps "at nominal loop length" because it is hashed. Still open in the 3D view after the sim batch: "A · W", "Rg", "waviness W", "count rule" in the explanation text. **Fixed 2026-12-10 (polish batch):** the 3D Shape card and explanations use plain words, with the numbers kept in tooltips.
 - **A6 — Smaller open items:** "Older wording" banner on pasted text with no `notation: 2` line; `sc in 2nd ch from hook and each ch across` is a syntax error; blanket chart slider counts rows and border rounds together; amigurumi skirt gets flatness wording in 3D; multi-piece examples show "0 rounds" and an empty thumbnail on Home; licence badges show "(owner's decision, 2026-12-08)"; round numbers about 3 px tall on a big chart; the amigurumi designer crashes on corrupted saved state (recoverable by reset). Open. **2026-12-10:** older-wording banner, licence badges, chart round-number size, amigurumi saved-state repair and the `and each ch across` form fixed. Still open: raw header lines in the Editor text, round-label size in project charts, the "turn is not needed" note on the new first-row form, and the app-pass items H1–H5, E4, E7, C6, K1, D3, D5. **Polish batch 2026-12-10:** fixed the "turn is not needed" note (decision 84), Counter tab offer, "variation" wording, Library count, wrapping titles, duplicate markers, Rename (decision 85), Motifs header actions and the "(−1 sts, within tolerance)" wording. Still open: **C6** (a rows chart squeezes `3 sc in next st` into one stitch's slot; a fix changes every rows chart with increases); the Library glyph for a rows pattern is drawn as a round rosette; the mandala colour button still says "Shuffle (seed N)"; raw header lines in the Editor text; H2 (deliberate style).
+
+### App pass 2026-12-11 (polish 2)
+- Fixed: E5 (header shown as "Pattern details"), H2 (tab bar opaque), D3 ("Shuffle colours (variation N)"), rows glyph in the Library, post-stitch names in the designer round panel follow the round's stitch and Settings terms; wording sweep; contrast and touch-target fixes.
+- Open: "Worsted (CYC 4)" stitch-size labels (data decision); "Symmetry group C8 / D12" tooltips; "Re-solve all unlocked layers" wording; vintage provenance says "repository owner"; inline text links under 44 px; typing into a built-in example at machine speed loses keystrokes while it is copied into My patterns (also on main, normal typing fine).
+
+### Notation 3.17 follow-ups (2026-12-11)
+- Chart, flatness and 3D ignore the new marks: draw a Clones knot as a ball on its chain, a line along stitches worked over a cord, maybe a marker for `around`; a round over a ring should keep the ring's size (needed by hoop-mounted pixel pieces).
+- Not yet expressible: stitches over a cord alone with no anchor (`24 sc over cord`).
+- `roll st (8 wraps)` at the very end of a round is read as a count note and loses its wraps; can't change without altering texts that compile today.
+- Test infra: heavy property tests (`project/regressions` "100 random motifs" and others) time out at 60 s under parallel load; they pass alone.
+
+### Chart sprint 2026-12-11
+- C-inc-touch: fixed (increase crosses upright, consistent stalks).
+- C-seated-height: fixed, narrowed; mandala 6 rounds 9–10 no longer float out. Still open: mandala 6 round 13 stems longer (median 2.66, was 2.10) and rosette-8 round 12 (2.50, was 2.38), because the round after a pulled-in run covers the gap.
+- C-square-corners: fixed; also tightens motif-designer pieces with a round centre squared off 3+ rounds before the edge. Outer corner-fan stems up to 3.8.
+- C-ripple-valley: not reproduced (seeds 11, 26, 27, 39); guard test kept.
+- C-inc-lean: open (option c, no change).
+- C-long-stems: petal-5 round 4 fixed; open for flower-4, star-petals-8, point-star-6 (arm outlines), cosy-rosette-8 round 4, Irish doily round 8, rosette-8 rounds 9/12.
+
+### Generator sprint 2026-12-11
+- G10: mirror kept at a set size 46 % → 81 % at 15 cm, 47 % → 77 % at 30 cm; size and flatness held or improved. Still open: petal rings with one-stitch petals on between-stitch axes (about 17 of 200 seeds), star lattice (6).
+- G12 ovals: done (all D2, 118 of 120 grid ovals).
+- New: an oval with extra side increases reads "ruffled" by the stitch-count rule but "Blocks flat" in the blocking sim (the sim rounds it toward an ellipse). The blocking verdict should say when the shape it reaches is not the intended outline. No change to the flatness rule or the sim before swatches.
+- G12 catalogue: plan in `docs/generators_v7_plan.md` (pin slug → spec first, then regenerate, new pieces as new preset ids). Needs the owner's OK to go above 241 presets.
 

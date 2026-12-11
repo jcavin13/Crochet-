@@ -31,6 +31,17 @@ const fmt = (m: MotifId, key: string, v: ParamValue) => {
   return def?.format ? def.format(v) : String(v);
 };
 
+/**
+ * A round's description with its own post stitch: the front-post ribs blurb is written with
+ * `fpdc`, but the round may use fptr (app pass, item 4). Display only; the generator is unchanged.
+ */
+export function layerBlurb(motif: MotifId, chosen?: Record<string, ParamValue>): string {
+  const b = MOTIFS[motif].blurb;
+  const post = chosen?.post;
+  if (typeof post !== 'string' || !MOTIFS[motif].params.some((d) => d.key === 'post')) return b;
+  return b.replace(/\b(fp|bp)(sc|hdc|dc|tr|dtr)\b/g, (_, side: string) => `${side}${post}`);
+}
+
 /** Short human summary of the parameters a round ended up with (used by the results table). */
 export function paramSummary(r: Pick<GeneratedRound, 'motif' | 'params' | 'repeats'>): string {
   return plainSentence(r.motif, r.params, r.repeats ?? 1);
@@ -189,7 +200,7 @@ function LayerDetail({
   };
   return (
     <div className="dz-params">
-      <p className="dz-blurb">{copy(m.blurb)}</p>
+      <p className="dz-blurb">{copy(layerBlurb(ly.motif, main.params))}</p>
       {creditLine(ly.motif)}
       {m.zone && <p className="dz-zone">Zone: {m.zone.toLowerCase()} — {m.after}{m.leans && spec.mirror !== false ? ' · leans one way: turn mirror symmetry off to use it as designed' : ''}</p>}
       <div className="dz-detail__tools" role="group" aria-label={`Round ${main.number} tools`}>
@@ -252,7 +263,7 @@ function LayerDetail({
                 {!p.auto && (
                   <select className="ui-select dz-param__sel" aria-label={p.label} value={String(fixed ?? p.chosen)} disabled={ly.locked}
                     onChange={(e) => setParam(p.key, typeof def.values[0] === 'number' ? Number(e.target.value) : e.target.value)}>
-                    {def.values.map((v) => <option key={String(v)} value={String(v)}>{fmt(ly.motif, p.key, v)}</option>)}
+                    {def.values.map((v) => <option key={String(v)} value={String(v)}>{copy(fmt(ly.motif, p.key, v))}</option>)}
                   </select>
                 )}
               </div>
@@ -264,7 +275,7 @@ function LayerDetail({
                     title={a.cls === 'flat' ? (a.loose ? 'flat only with loose / taut loops' : 'lies flat') : a.cls === 'cup' ? 'would cup' : 'would ruffle'}
                     onClick={() => setParam(p.key, a.value)}
                   >
-                    <span>{a.label}</span> <span className="dz-alt__e">→ {pct(a.e)}</span>{a.chosen && <span aria-label="chosen"> ✓</span>}
+                    <span>{copy(a.label)}</span> <span className="dz-alt__e">→ {pct(a.e)}</span>{a.chosen && <span aria-label="chosen"> ✓</span>}
                   </button>
                 ))}
               </div>

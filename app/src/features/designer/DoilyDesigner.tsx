@@ -1,5 +1,6 @@
 // Doily designer: a layer-by-layer builder with suggestions, visible automatic sizing, undo/redo,
 // a build-up scrubber on the chart, symmetry analysis and a blocking template.
+import { WrittenText } from '@/app/WrittenText';
 import { Fragment, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -277,7 +278,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
           <div className="dz-seed">
             <label className="dz-label" htmlFor="dz-seed">Variation</label>
             <Input id="dz-seed" inputMode="numeric" value={String(state.random.seed)} onChange={(e) => { const v = parseInt(e.target.value.replace(/\D/g, ''), 10); patchRandom({ seed: Number.isFinite(v) ? v : 0 }); }} />
-            <Button variant="primary" icon="sparkle" disabled={stale} aria-busy={stale} onClick={() => patchRandom({ seed: Math.floor(Math.random() * 1_000_000), version: 7 })}>{stale ? 'Designing…' : 'Another one'}</Button>
+            <Button variant="primary" icon="sparkle" disabled={stale} aria-busy={stale} onClick={() => patchRandom({ seed: Math.floor(Math.random() * 1_000_000), version: 8 })}>{stale ? 'Designing…' : 'Another one'}</Button>
           </div>
           <SeedNote seed={state.random.seed} />
           {!state.random.vintage && !state.random.like && (
@@ -415,7 +416,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
         <Slider label="Texture" min={0} max={1} step={0.05} value={state.lacy} onChange={(v) => patch({ lacy: v })} format={(v) => (v < 0.34 ? 'solid' : v > 0.66 ? 'lacy' : 'balanced')} hint="Breaks ties between flat choices: longer chains when lacy." />
         <div className="ui-field">
           <span className="ui-field__label"><span>Stitch heights</span></span>
-          <div className="row" role="group" aria-label="Stitch heights the solver may use">
+          <div className="row" role="group" aria-label="Stitch heights the designer may use">
             {HEIGHTS.map((h) => {
               const on = state.heights.includes(h);
               return (
@@ -495,7 +496,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
           <Button size="sm" icon="copy" onClick={() => copyText(shown.text)}>Copy</Button>
         </div>
         <TermsNote text={shown.text} />
-        <pre className="dz-code" tabIndex={0} aria-label="The written pattern">{shown.text}</pre>
+        <WrittenText className="dz-code" ariaLabel="The written pattern" text={shown.text} />
       </Card>
 
       <details className="dz-card ui-card dz-details">
@@ -515,7 +516,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
         tools={<>
           <QuickButton icon="grid" pressed={state.mode === 'presets'} onClick={() => { patch({ mode: state.mode === 'presets' ? 'guided' : 'presets' }); setPane('design'); }}>Presets</QuickButton>
           <QuickButton icon="sparkle" pressed={state.mode === 'random'} title="A new design: a random variation"
-            onClick={() => { patch({ mode: 'random', random: { ...state.random, seed: Math.floor(Math.random() * 1_000_000), version: 7 } }); setPane('design'); }}>Surprise me</QuickButton>
+            onClick={() => { patch({ mode: 'random', random: { ...state.random, seed: Math.floor(Math.random() * 1_000_000), version: 8 } }); setPane('design'); }}>Surprise me</QuickButton>
         </>}
         how={<>
           <p>Build a doily layer by layer from the centre out: pick a kind of round for each layer, or take one of the suggestions for what fits next. For every round the designer works out the chain lengths, stitch counts and increases so that it should lie flat, and shows the alternatives it considered.</p>

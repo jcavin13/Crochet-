@@ -259,7 +259,7 @@ const pct = (x: number) => `${Math.round(Math.abs(x) * 100)} %`;
 function baseNotes(yarn: ResolvedYarn): string[] {
   const notes: string[] = [];
   if (yarn.status === 'nominal') {
-    notes.push(`Nominal estimate from stitch sizes and a model of how each stitch is built — not yet checked against real yarn. Your tension can easily move it by ${pct(yarn.band.high - 1)}; weigh a swatch to calibrate.`);
+    notes.push(`Estimated from typical stitch sizes and a model of how each stitch is built — not yet checked against real yarn. Your tension can easily move it by ${pct(yarn.band.high - 1)}; weigh a swatch to calibrate.`);
   } else {
     notes.push(`Calibrated with your swatch${yarn.kWidth !== yarn.kHeight ? 'es' : ''} (×${yarn.kWidth.toFixed(2)}${yarn.kWidth !== yarn.kHeight ? ` loops, ×${yarn.kHeight.toFixed(2)} height` : ''}); expect about ±${pct(yarn.band.high - 1)}.`);
   }

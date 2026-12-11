@@ -29,5 +29,9 @@
     "shell":  {"pattern": "N-dc shell", "expands": "N dc in one target", "group": "shell", "default": 5},
     "v-st":   {"expands": "(dc, ch 1, dc) in one target", "group": "v"}
   },
+  "tags": {
+    "$comment": "Stitches stored as a base node type with a tag (pattern.schema.json node.tag); readers that ignore the tag see the base type. Only entries whose size is not the base type's are listed. 'rel' as in types: nominal rest size in sc widths, unfitted.",
+    "clones": {"name": "Clones knot", "on": "ch", "us": ["clones knot"], "uk": ["clones knot"], "counts": false, "anchors": 0, "rel": {"width": 1.50, "height": 1.50}, "cyc": "no CYC symbol; charts draw a small filled ball on the chain loop", "jis": "none known", "note": "notation.md 3.17: the chain before it drawn out long, the yarn wrapped `wraps` times (about 10) round it and drawn through all, caught down by a slip stitch in that chain. rel: a ball of wraps about 1.5 sc across with 10 wraps (nominal: not measured; more wraps, a bigger ball). The drawn-out chain is the chain before the knot, sized as a chain."}
+  },
   "uk_to_us": {"dc": "sc", "htr": "hdc", "tr": "dc", "dtr": "tr", "trtr": "dtr", "ttr": "dtr", "qtr": "trtr", "quadtr": "trtr", "quintr": "qtr", "rdc": "rsc", "reverse dc": "rsc", "ss": "slst", "miss": "sk"}
 }

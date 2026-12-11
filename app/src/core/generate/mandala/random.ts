@@ -1,6 +1,6 @@
 /**
  * "Surprise me" for mandalas: a seeded composition by the zone grammar (grammar.ts), cut to a target
- * diameter, on engine 7 (generators v7). Deterministic per seed within one version of the app (seed
+ * diameter, on engine 8 (version 6, issues G10). Deterministic per seed within one version of the app (seed
  * contract, decision 65); the earlier samplers (versions 1–4: the band grammar, the zone grammar's
  * first three draws) were removed in generators v7. Also the layer-stack helpers "make it bigger /
  * smaller", which draw a textured band of their own.
@@ -30,10 +30,10 @@ export interface MandalaConstraints {
   target?: ShapeTarget;
   terms?: 'US' | 'UK';
   /**
-   * Sampler version: 5 is the only one left (generators v7). Kept in the constraints so a caller
-   * can say which draw it means; any other value draws version 5.
+   * Sampler version: 6 is the only one left (version 5's draws on engine 8, issues G10). Kept in the
+   * constraints so a caller can say which draw it means; any other value draws version 6.
    */
-  version?: 5;
+  version?: 6;
   /** false = rotation only (leaning zones allowed); default drawn once per seed (three in four mirrored). */
   mirror?: boolean;
   /**
@@ -86,7 +86,8 @@ export interface SampleOptions {
 
 /**
  * A random mandala for `seed` under the constraints, deterministic within one version of the app.
- * Version 5 (generators v7, docs/generators_v7_plan.md), on engine 7: the mirror is chosen once per
+ * Version 6 (2026-12-11, issues G10): version 5's draws and judge on engine 8. Version 5 (generators
+ * v7, docs/generators_v7_plan.md), on engine 7: the mirror is chosen once per
  * seed (three in four ask for one); each draw is cut where its finished radius, tail and edge
  * included, lands closest to the size asked (size.ts); draws are judged by the displayed flatness
  * rule (v0.4.4), then size (within 10 %), then whether they kept their mirror (judgeDraws).
@@ -125,7 +126,7 @@ function sampleV5(r: R, seed: number, c: MandalaConstraints, params: ParamSet, w
     : { ...composeZones(r, { n, mirror, mode: 'mandala', accent, cycles }), tail: [] as MandalaRound[] };
   const base: Omit<MandalaSpec, 'rounds'> = {
     symmetry: n, palette, colorPlan, seed, terms: c.terms ?? 'US', target: c.target ?? { shape: 'flat' },
-    style: { lacy: 0.15, heights: vintage ? ['sc', 'hdc', 'dc'] : ['sc', 'hdc', 'dc', 'tr'] }, mirror, engine: 7,
+    style: { lacy: 0.15, heights: vintage ? ['sc', 'hdc', 'dc'] : ['sc', 'hdc', 'dc', 'tr'] }, mirror, engine: 8,
   };
   const { rounds: _r, ...es } = engineSpec({ ...base, rounds: [] });
   const sized = cutToSize(es, z.blocks, [...z.tail, ...z.edge], (want * 10) / 2, params);

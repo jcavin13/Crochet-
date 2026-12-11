@@ -3,6 +3,8 @@
 // suggestions, automatic sizing, undo/redo, palette + colour planners + recolour, bigger /
 // smaller, seeded "surprise me" with variations, presets, colour-ring preview, chart in colour,
 // yarn per colour, symmetry, save / open.
+import { inkOn } from './ink';
+import { WrittenText } from '@/app/WrittenText';
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Badge, Button, Card, Icon, IconButton, Input, Page, PageHeader, SegmentedControl, ShapeBadge, Slider, SplitPane, Toggle, toast,
@@ -14,7 +16,7 @@ import { yarnColorsOf } from '@/core/chart';
 import { formatLength, formatMass } from '@/core/yarn';
 import { MOTIFS, type GeneratedRound } from '@/core/generate';
 import {
-  MANDALA_ORDER, MANDALA_PRESETS, biggerMandala, engineSpec, isLight, planMandala, randomMandala, recolourPlan, roundColorsOf, smallerMandala,
+  MANDALA_ORDER, MANDALA_PRESETS, biggerMandala, engineSpec, planMandala, randomMandala, recolourPlan, roundColorsOf, smallerMandala,
   type MandalaColor, type MandalaColorPlan, type MandalaSpec,
 } from '@/core/generate/mandala';
 import { paramsFile } from '@/core/params';
@@ -46,7 +48,7 @@ import { TermsNote } from '@/app/TermsNote';
 type Design = Pick<MandalaState, 'symmetry' | 'rounds' | 'palette' | 'colorPlan' | 'paletteId'>;
 const designOf = (s: MandalaState): Design => ({ symmetry: s.symmetry, rounds: s.rounds, palette: s.palette, colorPlan: s.colorPlan, paletteId: s.paletteId });
 const cm = (mm: number) => `${(mm / 10).toFixed(1)} cm`;
-const INK = (hex: string) => (isLight(hex) ? '#1d1a16' : '#fffaf2');
+const INK = inkOn;
 
 export const MANDALA_INTRO = 'A mandala here is a doily worked dense: textured rounds (ridges, crunch, moss, popcorns, front-post ribs, one-round petals) with a colour per round, in DK or worsted cotton, 20–60 cm across. Every round is sized so that it should lie flat.';
 export const MANDALA_LIMITS = 'Not offered here yet: overlay and spike stitches and layered petals, which are worked down into earlier rounds. Patterns can be written with them (in the Editor); this designer does not make them yet.';
@@ -417,7 +419,7 @@ export default function MandalaDesigner({ state, setState, kindSwitch }: { state
           <Button size="sm" icon="copy" onClick={() => copyText(shown.text)}>Copy</Button>
         </div>
         <TermsNote text={shown.text} />
-        <pre className="dz-code" tabIndex={0} aria-label="The written pattern">{shown.text}</pre>
+        <WrittenText className="dz-code" ariaLabel="The written pattern" text={shown.text} />
       </Card>
     </div>
   );
@@ -431,7 +433,7 @@ export default function MandalaDesigner({ state, setState, kindSwitch }: { state
         tools={<>
           <QuickButton icon="grid" pressed={state.mode === 'presets'} onClick={() => { patch({ mode: state.mode === 'presets' ? 'guided' : 'presets' }); setPane('design'); }}>Presets</QuickButton>
           <QuickButton icon="sparkle" pressed={state.mode === 'random'} title="A new mandala: a random variation"
-            onClick={() => { patch({ mode: 'random', seed: Math.floor(Math.random() * 1_000_000), surprise: 5 }); setPane('design'); }}>Surprise me</QuickButton>
+            onClick={() => { patch({ mode: 'random', seed: Math.floor(Math.random() * 1_000_000), surprise: 6 }); setPane('design'); }}>Surprise me</QuickButton>
         </>}
         how={<>
           <p>{MANDALA_INTRO}</p>
@@ -469,7 +471,7 @@ function SurpriseCard({ state, patch, result, params, toGuided, stale }: {
       <div className="dz-seed">
         <label className="dz-label" htmlFor="mz-seed">Variation</label>
         <Input id="mz-seed" inputMode="numeric" value={String(state.seed)} onChange={(e) => { const v = parseInt(e.target.value.replace(/\D/g, ''), 10); patch({ seed: Number.isFinite(v) ? v : 0 }); }} />
-        <Button variant="primary" icon="sparkle" disabled={stale} aria-busy={stale} onClick={() => patch({ seed: Math.floor(Math.random() * 1_000_000), surprise: 5 })}>{stale ? 'Designing…' : 'Another one'}</Button>
+        <Button variant="primary" icon="sparkle" disabled={stale} aria-busy={stale} onClick={() => patch({ seed: Math.floor(Math.random() * 1_000_000), surprise: 6 })}>{stale ? 'Designing…' : 'Another one'}</Button>
       </div>
       <SeedNote seed={state.seed} />
       <GrowthPicker value={state.growth} onChange={(growth) => patch({ growth })} />

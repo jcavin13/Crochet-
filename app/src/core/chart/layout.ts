@@ -124,6 +124,14 @@ export const POLY_RC = 0.2;
  * the excess each round, so the piece turns from round to square as it is worked, not in one step.
  */
 const POLY_RC0 = 0.5;
+/**
+ * Corner arc radius (chart units) a circle-to-square piece settles at once it has turned square: its
+ * corners sharpen towards it, halving the excess each round. As a share of the inradius the arc grew
+ * with every round, to about 14 units at a blanket's edge (issue C-square-corners).
+ */
+const POLY_RC_ABS = 2;
+/** rounds past the squaring round before the corner arc's radius sharpens (circle to square) */
+const POLY_RC_AFTER = 3;
 const radialFrame: Frame = {
   pos: (s, h) => [h * Math.cos(s), -h * Math.sin(s)],
   height: (x, y) => Math.hypot(x, y),
@@ -143,6 +151,11 @@ const rowFrame: Frame = {
 const mod = (a: number, m: number) => ((a % m) + m) % m;
 /** The analyses the layout reads (flatness, corners) on notation they may not know yet: the chart is still drawn without them. */
 function safe<T>(f: () => T, fallback: T): T { try { return f(); } catch { return fallback; } }
+/** A stitch drawn as a single crochet's cross (an sc or reverse sc on one leg). */
+function isScCross(nd: Node): boolean {
+  const sp = symbolOf(nd);
+  return (sp.base === 'sc' || sp.base === 'rsc') && sp.legs === 1 && !sp.spike && !sp.tag && !sp.seam;
+}
 
 /** Anchor part as written (the notation may add parts this layout does not know yet: read as the top). */
 const partOf = (a: Anchor): string | undefined => ('node' in a ? (a.part as string | undefined) : undefined);
@@ -194,6 +207,8 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
   const lastK = graph.rounds.length - 1;
   const blendFrom = poly && poly.from >= 2 && poly.from < lastK ? poly.from : stadRect && stadRect.from < lastK ? stadRect.from : -1;
   const rcOf = (k: number) => (blendFrom >= 0 && k >= blendFrom ? POLY_RC + (POLY_RC0 - POLY_RC) * 0.5 ** (k - blendFrom) : POLY_RC);
+  /** circle to square: the corner arc radius of the last polygon round (chart units) */
+  let rcAbs = NaN;
   const cornerOfNode = new Map<number, number[]>(); // node id -> its corner group (border / polygon rounds)
   if (borderStart > 0) for (const groups of safe(() => borderCornerGroups(graph), new Map<number, number[][]>()).values()) for (const gr of groups) for (const id of gr) cornerOfNode.set(id, gr);
   if (poly) for (const groups of poly.groups.values()) for (const gr of groups) for (const id of gr) cornerOfNode.set(id, gr);
@@ -247,6 +262,8 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
   const spikeOf = new Uint8Array(N), behindOf = new Uint8Array(N);
   /** stitches of a fan in a row drawn closer than their width (their tops on an arc over the stitch) */
   const fanRow = new Uint8Array(N);
+  /** single crochets of a row that grows by increases: their crosses drawn straight under their tops (ChartNode `incRow`) */
+  const incRow = new Uint8Array(N);
   /** the last round with nodes before the one being laid out (−1 before the first) */
   let lastWorked = -1;
   /** radial: the furthest round so far that is not a layer behind (a band starts there after one) */
@@ -339,6 +356,8 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     return v;
   };
   const fanJ = new Map<number, number>(); // node id -> effective j
+  /** radial: rounds with a run of stitches seated along a chain loop (not fanned from its middle) */
+  const seatedRounds = new Set<number>();
   spaceSt.forEach((list, sid) => {
     let cluster: number[] = [];
     const flush = () => {
@@ -346,7 +365,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       // (clearly fewer stitches than a long loop has chains — "15 dc in next ch-17 sp", "6 sc in next
       // ch-8 sp" — cover the loop: each at its own place along it, not fanned from its middle)
       const nCh = graph.spaces[sid]?.chains.length ?? 0;
-      if (nCh >= 8 && cluster.length <= nCh - 2) { cluster = []; return; }
+      if (nCh >= 8 && cluster.length <= nCh - 2) { if (radial) seatedRounds.add(graph.nodes[cluster[0]].round); cluster = []; return; }
       // (a round covering the loops below, each of 5 chains or more: seated along the loop — but only
       // a run of one stitch type, "9 dc"; a graduated petal, "(sc, hdc, 3 dc, hdc, sc)", stays a fan:
       // owner decision (b), chart review 2026-12-08)
@@ -358,7 +377,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       const kind = (id: number) => { const n = graph.nodes[id]; return n.type === 'ch' && n.countsAs ? n.countsAs : n.type; };
       if (radial && nCh >= 5 && cluster.every((id) => kind(id) === kind(cluster[0]))) {
         const n0 = graph.nodes[cluster.find((id) => graph.nodes[id].type !== 'ch') ?? cluster[0]];
-        if (coversLoops(n0.round) || cluster.length * 2 * DIM.stHalf * Math.max(1, wRel(n0)) > Math.PI * hOf(n0)) { cluster = []; return; }
+        if (coversLoops(n0.round) || cluster.length * 2 * DIM.stHalf * Math.max(1, wRel(n0)) > Math.PI * hOf(n0)) { seatedRounds.add(n0.round); cluster = []; return; }
       }
       const mj = cluster.reduce((a, id) => a + (posInSpace[sid].get(id) ?? 1), 0) / cluster.length;
       for (const id of cluster) fanJ.set(id * 0x10000 + sid, mj);
@@ -554,6 +573,29 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     const rise = pr && pr.class !== 'n/a' ? Math.max(0, pr.r - pr.rho) : 0;
     return fl.rho - rise;
   };
+  // Radial: how far the round just laid out stands below its flatness radius because it is seated
+  // along chain loops drawn lying on the round below, not raised as the flatness model raises them
+  // (chart units). The model keeps that rise for every later round; the chart takes it off the
+  // seated round (`flatTarget`) and, from it, off the rounds worked on it in turn, each into the
+  // round before: taken off one round only, the next round was pushed back up to the model's
+  // radius, on stems four times its height (issue C-seated-height, mandala seed 6 round 9).
+  let flatLag = 0;
+  /** Every stitch of round k worked into round k − 1 only (its stitches or its spaces). */
+  const onRoundBefore = (k: number): boolean => {
+    const R = graph.rounds[k];
+    if (!R || R.first < 0 || k < 1) return false;
+    let any = false;
+    for (let id = R.first; id <= R.last; id++) {
+      const nd = graph.nodes[id];
+      if (nd.type === 'ch' || nd.type === 'picot') continue;
+      for (const a of nd.into) {
+        const r = 'node' in a ? graph.nodes[a.node]?.round : graph.spaces[a.space]?.round;
+        if (r !== k - 1) { if (nd.type === 'slst') continue; return false; }
+        if (nd.type !== 'slst') any = true;
+      }
+    }
+    return any;
+  };
 
   /** Outer outline of a pointed round: per angle, the furthest symbol, falling off sideways (a star hull). */
   const outlineOf = (ids: number[], rBase: number): number[] => {
@@ -603,7 +645,13 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     const isRect = !!stadRect && isStad && k >= stadRect.from;
     /** the squaring round: the first polygon round on a round centre (its tops on the polygon, its bases on the circle) */
     const squaring = isPoly && k === blendFrom;
-    const rcK = rcOf(k);
+    let rcK = rcOf(k);
+    // (circle to square: once the blend has played out (three rounds past the squaring round) the
+    // corner arc's radius itself sharpens, not its share of the round; a medallion squared off in
+    // its last round or two keeps the blend)
+    if (poly && blendFrom >= 0 && k >= blendFrom + POLY_RC_AFTER && Number.isFinite(rcAbs) && prevTop > 0) {
+      rcK = Math.min(rcK, (POLY_RC_ABS + (rcAbs - POLY_RC_ABS) * 0.5) / prevTop);
+    }
     /** Rectangle core round the chain, `a` out from it on every side (ends included). */
     const rectCore = (a: number): FrameSpec => {
       const c = rect!.core, x0 = Math.min(c[0].x, c[1].x), x1 = Math.max(c[0].x, c[1].x);
@@ -1220,7 +1268,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     } else if (radial) {
       // a pointed round's arms stand off the circle: its flatness radius (which counts every chain of
       // the arms as circumference) does not apply
-      base = behind ? meanNat : Math.max(meanNat, prevTop + minGap, arms.length || afterPointed || podItems.length ? 0 : flatTarget(k) / unit);
+      base = behind ? meanNat : Math.max(meanNat, prevTop + minGap, arms.length || afterPointed || podItems.length ? 0 : flatTarget(k) / unit - (flatLag > 0 && onRoundBefore(k) ? flatLag : 0));
       room = totalLin / (TAU * fill);
     } else {
       base = Math.max(meanNat, prevTop + minGap);
@@ -1237,6 +1285,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     if (isPoly) {
       const a0 = rho * (1 - rcK);
       OF = offsetFrame({ kind: 'offset', core: regularCore(poly!.n, a0, polyPhase), a: a0 }, rho * rcK);
+      if (blendFrom >= 0 && k >= blendFrom) rcAbs = Math.max(POLY_RC_ABS, rho * rcK);
       F = OF;
     } else if (isRect) {
       OF = offsetFrame(rectCore(rho * (1 - rcK)), rho * rcK);
@@ -1668,6 +1717,10 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       // of an increase lean only a little, but no narrower than 0.85 of their width — the rest of the
       // growth widens the row; the increases' own stitches keep the row's pitch)
       if (grown > 0) over += grown;
+      // (its single crochets' crosses drawn straight under their tops, at the row's pitch: down
+      // their lean, towards their stitches, an increase's crosses and those beside it nearly touched,
+      // issue C-inc-touch)
+      if (grown > 0) for (const it of solveItems) for (const id of it.ids) if (it.kind === 'st' && isScCross(graph.nodes[id])) incRow[id] = 1;
       if (over > 0) {
         const stG = (i: number) => solveItems[i].kind !== 'ch' && solveItems[i + 1].kind !== 'ch' && !incGap.has(i);
         let pool = 0;
@@ -2967,6 +3020,16 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       ...(!armsOut.length && (groups.length || (outlined && armsSeen)) ? { pointed: true, outline: outlineOf(ids, rMean) } : {}),
       ...(behind ? { behind: true } : {}),
     });
+    // (started by a round seated on loops the model raises; carried on while each round is worked
+    // into the one before; a round that is not a plain circle round, or has no flatness radius, ends it)
+    {
+      const fl = flat?.rounds[k], pr = k > 0 ? flat?.rounds[k - 1] : undefined;
+      const rise = pr && pr.class !== 'n/a' ? Math.max(0, pr.r - pr.rho) : 0;
+      const plain = radial && !behind && !isPoly && !isRect && !OF && !arms.length && !afterPointed && !podItems.length && !!fl && fl.class !== 'n/a' && fl.shape !== 'border';
+      const starts = seatedRounds.has(k) && rise > 0;
+      const goesOn = flatLag > 0 && onRoundBefore(k);
+      flatLag = plain && (starts || goesOn) ? Math.max(0, fl!.rho / unit - rMean) : 0;
+    }
     prevTop = rMean;
     // (the work was not turned for a reversed round: the round after it goes on the way the work faces)
     prevDir = reversed && !R.turned ? (-dir as 1 | -1) : dir;
@@ -3077,6 +3140,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     };
     if (role[id]) out.role = role[id];
     if (fan[id]) out.fan = true;
+    if (incRow[id]) out.incRow = true;
     if (spikeOf[id]) out.spike = true;
     if (behindOf[id]) out.behind = true;
     if (armRole[id]) out.arm = armRole[id];

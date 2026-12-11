@@ -11,8 +11,9 @@ import { readHeaders } from '@/store/text';
 import { provenance } from '@/core/mine/corpus';
 import type { CatPattern } from '@/core/mine/catalogue';
 import { ChartThumb, shortBook, useCatalogue } from './shared';
+import { useCopy } from '@/store/settings';
 import './vintage.css';
-import { plainLicence } from '@/store/headerWords';
+import { plainLicence, plainNote } from '@/store/headerWords';
 
 const ChartView = lazy(() => import('@/features/chart/ChartView').then((m) => ({ default: m.ChartView })));
 
@@ -23,7 +24,7 @@ function itemsOf(cat: ReturnType<typeof useCatalogue>): Item[] {
     const h = readHeaders(rec.text);
     const p = provenance(rec.title, h.source);
     const c = cat?.patterns.find((x) => x.slug === rec.slug);
-    const note = c?.note ?? (h.notes ?? '').split(/(?<=\.)\s/)[0];
+    const note = plainNote(c?.note ?? (h.notes ?? '').split(/(?<=\.)\s/)[0]);
     const confidence = c?.confidence ?? /confidence:\s*([^.;(]+)/i.exec(h.notes ?? '')?.[1]?.trim();
     return { rec, slug: rec.slug, short: c?.short ?? p.short, book: c?.book ?? p.book, year: c?.year ?? p.year, note, confidence, project: /^\s*piece\s/m.test(rec.text), cat: c };
   });
@@ -105,6 +106,7 @@ function VintageCard({ it }: { it: Item }) {
 
 function Detail({ slug }: { slug: string }) {
   const cat = useCatalogue();
+  const copy = useCopy();
   const it = useMemo(() => itemsOf(cat).find((x) => x.slug === slug), [cat, slug]);
   const [src, setSrc] = useState<string | null | undefined>(undefined);
   useEffect(() => { let live = true; setSrc(undefined); void sourceText(slug).then((t) => { if (live) setSrc(t ?? null); }); return () => { live = false; }; }, [slug]);
@@ -115,7 +117,7 @@ function Detail({ slug }: { slug: string }) {
   }
   const h = readHeaders(rec.text);
   const c = it.cat;
-  const techName = (id: string) => cat?.techniques.find((t) => t.id === id)?.name ?? id;
+  const techName = (id: string) => copy(cat?.techniques.find((t) => t.id === id)?.name ?? id);
   return (
     <Page wide className="vin-page vin-detail">
       <Link to="/vintage" className="vin-back"><Icon name="chevron-left" size={16} />Vintage patterns</Link>
@@ -150,7 +152,7 @@ function Detail({ slug }: { slug: string }) {
             {c?.choices.length ? (
               <>
                 <div className="dz-label">Where the original was unclear</div>
-                <ul className="vin-choices">{c.choices.map((s, i) => <li key={i}>{s}</li>)}</ul>
+                <ul className="vin-choices">{c.choices.map((s, i) => <li key={i}>{plainNote(s)}</li>)}</ul>
               </>
             ) : null}
           </Card>

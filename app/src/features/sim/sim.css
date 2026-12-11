@@ -113,3 +113,6 @@
 .sim-roundstrain__bar > span { display: block; height: 100%; }
 .sim-roundstrain li[data-sign='compressed'] .sim-roundstrain__bar > span { background: var(--shape-ruffle); }
 .sim-roundstrain li[data-sign='stretched'] .sim-roundstrain__bar > span { background: var(--shape-cup); }
+
+/* touch: the whole "Show the pins" line is the target, 44 px tall (a11y pass 2026-12-11) */
+@media (pointer: coarse) { .sim-check { min-height: var(--tap); margin-top: 0.25rem; } .sim-check input { width: 20px; height: 20px; } }

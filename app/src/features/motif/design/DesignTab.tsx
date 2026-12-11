@@ -4,6 +4,7 @@
 // round" suggestions and "the next 3 rounds"); size & edge (target across, stitches per side,
 // match another motif); colours; the live preview (drawn motif or symbol chart) with a 3 × 3 peek;
 // results (flatness, symmetry, yarn per colour, pattern, half / quarter motifs, 3D); save / open.
+import { WrittenText } from '@/app/WrittenText';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Badge, Button, Card, Dialog, Icon, IconButton, Input, SegmentedControl, ShapeBadge, SplitPane, Toggle, toast } from '@/ui';
 import { useLibrary, useCopy } from '@/store';
@@ -280,7 +281,7 @@ export function DesignTab({ state, setState, design, call, frozen, stale, params
           <Button size="sm" icon="download" onClick={() => printText(design.title, design.text)}>Print</Button>
         </div>
         <TermsNote text={design.text} />
-        <pre className="dz-code" tabIndex={0} aria-label="Generated notation">{design.text}</pre>
+        <WrittenText className="dz-code" ariaLabel="Generated notation" text={design.text} />
       </Card>
 
       <PartsCard design={design} params={params} palette={palette} />

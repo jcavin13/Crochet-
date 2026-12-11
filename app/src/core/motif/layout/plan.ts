@@ -351,7 +351,7 @@ export function planLayout(spec: LayoutSpec, designs: MotifDesign[], params: Par
     byStitch: Object.fromEntries(Object.entries({ motifs: motifM, joins: joinM, border: borderM }).filter(([, m]) => m > 0)),
     byColor: Object.fromEntries(Object.entries(byColor).map(([k, m]) => [k, yarnAmount(m, ry)])),
     notes: [
-      ry.status === 'nominal' ? 'Nominal estimate from the motifs\' own yarn figures (stitch sizes and a model of each stitch) — not checked against real yarn; your tension can move it by 20 %. Weigh a swatch to calibrate.' : 'Calibrated with your swatch.',
+      ry.status === 'nominal' ? 'Estimated from the motifs\' own yarn figures (stitch sizes and a model of each stitch) — not checked against real yarn; your tension can move it by 20 %. Weigh a swatch to calibrate.' : 'Calibrated with your swatch.',
       `Allowance of ${Math.round(ry.allowance * 100)} % on top for tails, the gauge swatch and tension drift.`,
       'Estimated from counts: motifs × their per-colour yarn, plus joins and border.',
       method.kind === 'sewn' ? `Sewn seams: ${method.lengthFactor} × the seam length, plus tails.` : '',

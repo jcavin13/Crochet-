@@ -98,3 +98,6 @@
 .mz-limits-d { margin-top: var(--s-1); font-size: var(--text-sm); color: var(--ink-3); }
 .mz-limits-d > summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; }
 .mz-hero__chart { display: flex; flex-direction: column; overflow: hidden; min-height: 360px; position: relative; }
+
+/* touch: the colour name fields reach 44 px (a11y pass 2026-12-11) */
+@media (pointer: coarse) { .mz-swatch__name { min-height: var(--tap); } }

@@ -1,9 +1,10 @@
 // Colour controls of the mandala mode: the palette editor (swatch, name, remove, add), the ready
 // palettes, the colour planners, "recolour", and the per-layer swatch picker.
+import { inkOn } from './ink';
 import { Button, IconButton } from '@/ui';
 import { useCopy } from '@/store';
 import {
-  COLOR_PLANS, KEYS, MANDALA_PALETTES, isLight, paletteOf, type ColorPlanKind, type MandalaColor, type MandalaColorPlan,
+  COLOR_PLANS, KEYS, MANDALA_PALETTES, paletteOf, type ColorPlanKind, type MandalaColor, type MandalaColorPlan,
 } from '@/core/generate/mandala';
 
 export const MAX_COLOURS = 8;
@@ -19,7 +20,7 @@ export function PaletteEditor({ palette, paletteId, onChange }: { palette: Manda
       <ul className="mz-swatches" aria-label="Palette">
         {palette.map((c, i) => (
           <li key={c.key} className="mz-swatch">
-            <label className="mz-swatch__chip" style={{ background: c.hex, color: isLight(c.hex) ? '#1d1a16' : '#fffaf2' }} title={`Change ${c.name}`}>
+            <label className="mz-swatch__chip" style={{ background: c.hex, color: inkOn(c.hex) }} title={`Change ${c.name}`}>
               <span aria-hidden="true">{c.key}</span>
               <input type="color" value={c.hex} aria-label={`Colour ${c.key}: ${c.name}`} onChange={(e) => set(i, { hex: e.target.value.toLowerCase() })} />
             </label>
@@ -70,7 +71,7 @@ export function PlanPicker({ plan, keys, onChange }: { plan: MandalaColorPlan; k
         </div>
       )}
       {plan.kind === 'random' && (
-        <Button size="sm" icon="sparkle" onClick={() => onChange({ ...plan, seed: ((plan.seed ?? 1) * 48271) % 2147483647 })}>Shuffle (seed {plan.seed ?? 1})</Button>
+        <Button size="sm" icon="sparkle" onClick={() => onChange({ ...plan, seed: ((plan.seed ?? 1) * 48271) % 2147483647 })}>Shuffle colours (variation {plan.seed ?? 1})</Button>
       )}
     </div>
   );
@@ -81,7 +82,7 @@ export function SwatchPicker({ palette, value, onPick, onClose }: { palette: Man
   return (
     <div className="mz-pick" role="group" aria-label="Colour of this round">
       {palette.map((c) => (
-        <button key={c.key} type="button" className="mz-pick__sw" aria-pressed={value === c.key} style={{ background: c.hex, color: isLight(c.hex) ? '#1d1a16' : '#fffaf2' }}
+        <button key={c.key} type="button" className="mz-pick__sw" aria-pressed={value === c.key} style={{ background: c.hex, color: inkOn(c.hex) }}
           onClick={() => { onPick(c.key); onClose(); }} aria-label={`${c.key} ${c.name}`} title={c.name}>{c.key}</button>
       ))}
       <Button size="sm" variant="ghost" onClick={() => { onPick(undefined); onClose(); }} disabled={value === undefined}>Use the colour plan</Button>

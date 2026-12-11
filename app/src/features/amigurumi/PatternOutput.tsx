@@ -1,4 +1,5 @@
 // Generated notation with copy / save / open-in actions (shared by the Shape and Gauge tabs).
+import { WrittenText } from '@/app/WrittenText';
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Badge, Button, toast } from '@/ui';
@@ -55,7 +56,7 @@ export function PatternOutput({ text, maxHeight, compact, source }: { text: stri
         </Button>
       </div>
       <TermsNote text={text} />
-      <pre className="ami-code" style={maxHeight ? { maxHeight } : undefined} tabIndex={0} aria-label="Generated pattern">{text}</pre>
+      <WrittenText className="ami-code" style={maxHeight ? { maxHeight } : undefined} ariaLabel="Generated pattern" text={text} />
       {problems.length > 0 && (
         <ul className="ami-problems">{problems.map((d, i) => <li key={i}>{d.message}</li>)}</ul>
       )}

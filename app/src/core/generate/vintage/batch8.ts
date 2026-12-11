@@ -13,7 +13,7 @@
  *              between — the point turns into a scallop.
  */
 import type { Entry, Height, Op, ParamValue, RoundParams, Stitch } from '../types';
-import { P, allowedHeights, num, range, spread, st, stitchCount, type Candidate, type Motif, type MotifCtx } from '../motifkit';
+import { P, allowedHeights, mirrored, num, range, spread, st, stAxes, stitchCount, symBlocks, type Candidate, type Motif, type MotifCtx } from '../motifkit';
 
 const fmtCh = (v: ParamValue) => `ch ${v}`;
 const stepOf = (ctx: MotifCtx) => ctx.step ?? 0;
@@ -44,6 +44,19 @@ function runs(prev: Entry[]): { run: number; sp: number }[] | null {
   return run === 0 && out.length ? out : null;
 }
 
+/**
+ * Engine 8: the starts of `per` wedges of `W` stitches on `a` stitches symmetric about a mirror axis
+ * of the band below, with 1 – 3 stitches skipped after each wedge (the last gap runs on into the
+ * leading skip of the next repeat).
+ */
+export function symWedges(ctx: MotifCtx, a: number, per: number, W: number, gaps: [number, number] = [1, 3]): number[][] {
+  if ((ctx.engine ?? 0) < 8 || !mirrored(ctx.prev)) return [];
+  return symBlocks(a, per, W, stAxes(ctx.prev)).filter((xs) => xs.every((x, k) => {
+    const g = (k + 1 < xs.length ? xs[k + 1] : a + xs[0]) - x - W;
+    return g >= gaps[0] && g <= gaps[1];
+  }));
+}
+
 /** The first round of both layers: wedges of W stitches on a solid band, `ch L` over a short skip (plate doily Rnd 10). */
 function wedgeRound(ctx: MotifCtx, fixed: RoundParams, hs: Height[], minW: (span: number) => number, extra: (W: number, L: number, g: number) => number, params: (h: Height, W: number, per: number, L: number) => RoundParams): Candidate[] {
   const out: Candidate[] = [];
@@ -60,6 +73,15 @@ function wedgeRound(ctx: MotifCtx, fixed: RoundParams, hs: Height[], minW: (span
           const ops: Op[] = [];
           for (const len of seg) { pushEach(ops, S(h), W); ops.push({ k: 'ch', n: L }); pushSkip(ops, len - W); }
           out.push({ params: params(h, W, per, L), ops, cost: extra(W, L, seg[0] - W) });
+          // engine 8, mirror axes on the band: the wedges also centred on every axis (a leading skip;
+          // the later rounds narrow each wedge evenly both sides, so they keep it) — issues G10
+          for (const xs of symWedges(ctx, a, per, W)) {
+            if (xs[0] === 0) continue;
+            const so: Op[] = [];
+            pushSkip(so, xs[0]);
+            xs.forEach((x, k) => { pushEach(so, S(h), W); so.push({ k: 'ch', n: L }); pushSkip(so, (k + 1 < xs.length ? xs[k + 1] : a) - x - W); });
+            out.push({ params: params(h, W, per, L), ops: so, cost: extra(W, L, seg[0] - W) + 0.02 });
+          }
         }
       }
     }

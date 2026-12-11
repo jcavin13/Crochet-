@@ -2,6 +2,7 @@
 // style sliders, seed + "surprise me", a gallery of variations ("more like this"), the snowflake
 // check (body flat · valley web · arm clearance · blocked shape), symmetry, the blocking template,
 // notation, and save / open in Editor, Chart, 3D, Counter.
+import { WrittenText } from '@/app/WrittenText';
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
@@ -471,7 +472,7 @@ export default function SnowflakeDesigner({ state, setState, kindSwitch }: { sta
           <Button size="sm" icon="copy" onClick={() => copyText(shown.text)}>Copy</Button>
         </div>
         <TermsNote text={shown.text} />
-        <pre className="dz-code" tabIndex={0} aria-label="The written pattern">{shown.text}</pre>
+        <WrittenText className="dz-code" ariaLabel="The written pattern" text={shown.text} />
       </Card>
     </div>
   );
@@ -484,7 +485,7 @@ export default function SnowflakeDesigner({ state, setState, kindSwitch }: { sta
         kind={kindSwitch}
         tools={<>
           <QuickButton icon="grid" onClick={() => setPresetsOpen(true)}>Presets</QuickButton>
-          <QuickButton icon="sparkle" title="A new snowflake from a random seed, in the style set under Surprise me" onClick={() => { surprise(); setPane('design'); }}>Surprise me</QuickButton>
+          <QuickButton icon="sparkle" title="A new snowflake: a random variation, in the style set under Surprise me" onClick={() => { surprise(); setPane('design'); }}>Surprise me</QuickButton>
         </>}
         how={<>
           <p>Small pointed lace motifs in crochet thread: a flat centre and body, then arms with picot, trefoil or bobble tips and side branches.</p>

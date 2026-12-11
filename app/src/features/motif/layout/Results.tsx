@@ -1,5 +1,6 @@
 // Results: the numbers (size, pieces, stitches, time), the "make this many" checklist (ticked
 // while making, persisted), yarn per colour (YarnPanel), and the printable project sheet.
+import { yarnStatusWords } from '@/features/yarn/words';
 import { useMemo, useRef } from 'react';
 import { paramSetById, type ParamSet } from '@/core/params';
 import { ballsNeeded, formatLength, formatMass } from '@/core/yarn';
@@ -209,7 +210,7 @@ export function ProjectSheet({ plan, onClose, check }: { plan: LayoutPlan; onClo
           </section>
         )}
         <footer className="ml-sheet__foot small muted">
-          <Icon name="info" size={14} /> {ok ? `${checkBadge(check as never).text}. The joins and the border above are taken from the compiled project; copy or download the full notation from the planner.` : 'Joins and the border are written in words here (the project did not compile yet), so they are not checked.'} Yarn is a {y.status} estimate. {plan.warnings.concat(plan.notes).join(' ')}
+          <Icon name="info" size={14} /> {ok ? `${checkBadge(check as never).text}. The joins and the border above are taken from the checked project; copy or download the full notation from the planner.` : 'Joins and the border are written in words here (the project could not be checked yet), so they are not checked.'} Yarn: {yarnStatusWords(y.status === 'calibrated' ? 'calibrated' : 'nominal')}. {plan.warnings.concat(plan.notes).join(' ')}
         </footer>
       </article>
     </div>

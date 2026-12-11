@@ -1,5 +1,6 @@
 // The blanket studio: guided steps on the left (shape, size, body, colours, border), the blanket
 // on the right (colour preview at scale, checks, yarn per colour, the written pattern, the swatch).
+import { WrittenText } from '@/app/WrittenText';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -661,7 +662,7 @@ function BorderStep({ spec, edit, design }: { spec: BlanketSpec; edit: Edit; des
               <div className="bk-checks__row">
                 <CornerCloseUp design={design} palette={spec.palette} size={190} />
                 <ul className="bk-checklist">
-                  {edges.map((e) => <li key={e.side} className={`is-${e.class}`}><Icon name={e.class === 'ok' ? 'check' : 'alert'} size={16} /> <span>{e.message}</span></li>)}
+                  {edges.map((e) => <li key={e.side} className={`is-${e.class}`}><Icon name={e.class === 'ok' ? 'check' : 'alert'} size={16} /> <span>{plainFlatness(e.message)}</span></li>)}
                   {design.checks.polygon.map((p) => <li key={p.label} className={`is-${p.class === 'flat' || p.intended ? 'ok' : 'off'}`}><Icon name={p.class === 'flat' || p.intended ? 'check' : 'alert'} size={16} /> <span>{plainFlatness(p.message)}</span></li>)}
                 </ul>
               </div>
@@ -753,7 +754,7 @@ function Results({ design, spec, state, patch, edit, pending, openCounter, froze
       {(shown.length > 0 || design.checks.notes.length > 0) && (
         <Card className="bk-card">
           {shown.length > 0 && <ul className="bk-warn">{shown.map((w, i) => <li key={i}><Icon name="alert" size={16} /> <span>{w}</span></li>)}</ul>}
-          <ul className="bk-notes">{design.checks.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>
+          <ul className="bk-notes">{design.checks.notes.map((n, i) => <li key={i}>{plainFlatness(n)}</li>)}</ul>
         </Card>
       )}
 
@@ -789,7 +790,7 @@ function Results({ design, spec, state, patch, edit, pending, openCounter, froze
       <Card className="bk-card bk-print">
         <div className="bk-card__head">
           <span className="bk-label">Written pattern</span>
-          <span className="small muted">{design.project?.status === 'ok' ? `the whole blanket as one project: ${design.project.totals?.nodes.toLocaleString('en')} stitches incl. joins, 0 errors${design.project.scaled ? ' (checked on exact patches)' : ''}` : design.compiled === 'full' ? `checked: compiles to ${design.counts.nodes.toLocaleString('en')} stitches, 0 errors` : 'full text; checked on a swatch (too big to compile whole)'}</span>
+          <span className="small muted">{design.project?.status === 'ok' ? `the whole blanket as one project: ${design.project.totals?.nodes.toLocaleString('en')} stitches incl. joins, no errors${design.project.scaled ? ' (checked on exact patches)' : ''}` : design.compiled === 'full' ? `checked: ${design.counts.nodes.toLocaleString('en')} stitches and chains, no errors` : 'full text; checked on a swatch (too big to compile whole)'}</span>
           <span className="spacer" />
           <SegmentedControl<'US' | 'UK'> label="Pattern written in" value={spec.terms ?? 'US'} onChange={(terms) => edit({ terms })} options={[{ value: 'US', label: 'US' }, { value: 'UK', label: 'UK' }]} />
           <Button size="sm" icon="copy" onClick={() => navigator.clipboard.writeText(frozen.text).then(() => toast('Pattern copied'), () => toast('Copy failed', { tone: 'error' }))}>Copy</Button>
@@ -800,9 +801,9 @@ function Results({ design, spec, state, patch, edit, pending, openCounter, froze
           <pre className="bk-code bk-code bk-project" tabIndex={0} aria-label="Example pattern as published">{frozen.text}</pre>
         ) : design.project?.status === 'ok' ? (
           <><TermsNote text={design.project.text} />
-          <pre className="bk-code bk-code bk-project" tabIndex={0} aria-label="Project pattern">{design.project.text}</pre></>
+          <WrittenText className="bk-code bk-code bk-project" ariaLabel="Project pattern" text={design.project.text} /></>
         ) : <>
-        <pre className="bk-code bk-code" tabIndex={0} aria-label="Pattern header">{design.sections[0]?.text}</pre>
+        <WrittenText className="bk-code bk-code" ariaLabel="Pattern header" text={design.sections[0]?.text ?? ''} headerOnly />
         {sections.map((s, i) => (
           <details key={i} className="bk-section" open={i < 2 || undefined}>
             <summary className="bk-label">{s.title}</summary>

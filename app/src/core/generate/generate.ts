@@ -796,8 +796,11 @@ export function zoneNote(planned: { motif: MotifId }[]): string {
 
 export function generateDoily(spec: DoilySpec, params: ParamSet, hooks: WriteHooks = {}): GenerateResult {
   if (HANDOFF && HANDOFF.params === params && Object.keys(hooks).length === 0 && HANDOFF.key === JSON.stringify(spec)) {
-    const { result } = HANDOFF;
+    const { result, plans } = HANDOFF;
     HANDOFF = null;
+    // the plans it took count again, as a cached plan's do, so a sampler run after the hand-off (the
+    // judge of the next "surprise me") spends the same budget and draws the same design
+    PLANS += plans;
     return result;
   }
   return writeDoily(spec, params, hooks, false);
@@ -807,11 +810,13 @@ export function generateDoily(spec: DoilySpec, params: ParamSet, hooks: WriteHoo
  * The sampler's judged result for the draw it returns, handed once to the next generateDoily of the
  * same spec and parameter set (the page generates the design it was just handed: issues G8). The
  * judge made it with this very call, so it is the same result; it is taken, not shared: the slot is
- * emptied on use, so no two callers ever hold one result object.
+ * emptied on use, so no two callers ever hold one result object. `plans` is what making it cost
+ * (plansMade before and after); taking it counts them, so plansMade, and every sampler decision made
+ * on it, does not depend on whether the result was handed off.
  */
-let HANDOFF: { key: string; params: ParamSet; result: GenerateResult } | null = null;
-export function handOffResult(spec: DoilySpec, params: ParamSet, result: GenerateResult): void {
-  HANDOFF = { key: JSON.stringify(spec), params, result };
+let HANDOFF: { key: string; params: ParamSet; result: GenerateResult; plans: number } | null = null;
+export function handOffResult(spec: DoilySpec, params: ParamSet, result: GenerateResult, plans: number): void {
+  HANDOFF = { key: JSON.stringify(spec), params, result, plans };
 }
 
 /**

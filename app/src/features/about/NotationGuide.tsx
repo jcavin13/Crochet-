@@ -7,7 +7,7 @@ import './about.css';
 const TOC: [string, string][] = [
   ['start', 'A first pattern'], ['top', 'The lines at the top'], ['rounds', 'Rounds and rows'], ['stitches', 'Stitch names'],
   ['places', 'Where a stitch goes'], ['repeats', 'Repeats'], ['spaces', 'Chain spaces and rings'], ['counts', 'Stitch counts'],
-  ['colours', 'Colours'], ['checks', 'What the checks mean'],
+  ['colours', 'Colours'], ['lace', 'Knots, cords and joins'], ['checks', 'What the checks mean'],
 ];
 
 export default function NotationGuide() {
@@ -100,6 +100,32 @@ Rnd 3: *sc, inc* x6. (18)`}</pre>
 
         <h2 id="colours">Colours</h2>
         <p>Name the colours at the top (<code>colors: A Cream; B Sage</code>), then write <code>Rnd 3 (B):</code> for a round worked in B, or <code>change to B</code> in the middle of a round. The chart, the counter and the yarn amounts follow the changes.</p>
+
+        <h2 id="lace">Knots, cords and joins</h2>
+        <p>A few things from Irish crochet and lace, each with an example you can paste into the Editor.</p>
+        <ul>
+          <li><strong>Clones knot.</strong> <code>ch 5, clones knot (10 wraps)</code>: draw the last chain out long, wrap the yarn round it 10 times, draw through all the wraps, and catch the knot down with a slip stitch in that chain. Write the chains right before each knot. The number of wraps may be left out.</li>
+        </ul>
+        <pre>{`Rnd 1: ch 8, join to form ring.
+Rnd 2: ch 1, 16 sc in ring, join. (16)
+Rnd 3: *ch 5, clones knot (10 wraps), ch 2, sk next st, sc in next st* x8, join.`}</pre>
+        <ul>
+          <li><strong>Working over another piece's chain.</strong> <code>5 sc working over next ch-7 sp of Rnd 2 of Wheel 1</code> encloses a chain loop of another piece in the stitches: the two pieces are joined by it. It works with any chain space (<code>working over next ch-5 sp</code>, <code>working over each ch-3 sp around</code>).</li>
+        </ul>
+        <pre>{`notation: 2
+piece Wheel:
+Rnd 1: mr, ch 1, 6 sc in ring, join. (6)
+Rnd 2: *sc in next st, ch 7* x6, join. (6 sc, 6 ch-7 sps) Fasten off.
+piece Bar:
+Rnd 1: ch 3, 5 sc working over next ch-7 sp of Rnd 2 of Wheel 1, ch 3.
+make Wheel 1: Wheel.
+make Bar 1: Bar.`}</pre>
+        <ul>
+          <li><strong>Over a cord or a ring.</strong> <code>Rnd 5 (over cord):</code> works every stitch of the round over a padding cord as well; <code>Rnd 5 (over ring):</code> over a ring or hoop. In the middle of a round, <code>working over cord</code> takes the cord up and <code>drop cord</code> puts it down; it stays in the stitches from round to round until you drop it. The stitches are marked in the pattern; the shape checks and the 3D view do not yet allow for the cord.</li>
+        </ul>
+        <pre>{`Rnd 1: mr, 6 sc in ring, join. (6)
+Rnd 2 (over ring): ch 1, 2 sc in each st around, join. (12)
+Rnd 3: ch 1, working over cord, sc in each st around, drop cord, join. (12)`}</pre>
 
         <h2 id="checks">What the checks mean</h2>
         <ul>

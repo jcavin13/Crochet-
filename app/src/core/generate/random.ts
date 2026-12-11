@@ -1,7 +1,7 @@
 /**
  * "Surprise me" for doilies: a seeded composition by the zone grammar (mandala/grammar.ts) — vintage
  * growth (the count held, one late re-cut onto a solid band before a fine net) about two times in
- * three, else the zone grammar's ×2 / ×1.5 doubling — on engine 7, cut to the size asked
+ * three, else the zone grammar's ×2 / ×1.5 doubling — on engine 8, cut to the size asked
  * (size.ts) and judged by the displayed flatness rule (v0.4.4) on the compiled pattern.
  *
  * Deterministic: the same seed and constraints give the same spec within one version of the app
@@ -40,10 +40,10 @@ export interface RandomConstraints {
   /** Parameter set used to check flatness and the size (default: the default set). */
   params?: ParamSet;
   /**
-   * Sampler version: 7 (generators v7) is the only one left. Kept in the constraints so a caller can
-   * say which draw it means; it changes nothing.
+   * Sampler version: 8 (issues G10: version 7's draws on engine 8) is the only one left. Kept in the
+   * constraints so a caller can say which draw it means; it changes nothing.
    */
-  version?: 7;
+  version?: 8;
   /**
    * The finished diameter wanted, cm. The design is cut where its planned radius, with the tail and
    * edge, lands closest to it (size.ts). Absent: the layer count decides.
@@ -107,15 +107,18 @@ export const V5_ORDERS = [4, 5, 6, 7, 8, 8, 10, 11, 12, 15] as const;
 const DEFAULT_PARAMS = paramSetById(paramsFile.default_set) ?? paramsFile.sets[0];
 
 /**
- * A plausible random design for `seed` under the constraints (version 7). `raw: true` returns the
+ * A plausible random design for `seed` under the constraints (version 8). `raw: true` returns the
  * first draw unjudged (used by the tests to measure the planner on its own).
  */
 export function randomSpec(seed: number, constraints: RandomConstraints = {}, opts: { raw?: boolean } = {}): DoilySpec {
-  return randomSpecV7(seed, constraints, opts);
+  return randomSpecV8(seed, constraints, opts);
 }
 
 /**
- * Version 7 (generators v7, docs/generators_v7_plan.md): the compositions of version 6 on engine 7.
+ * Version 8 (issues G10, 2026-12-11): version 7's draws and judge on engine 8, whose rays, loop
+ * anchors, wedges and parallel petals can also sit on mirror axes that fall between two stitches (the
+ * commonest place a v7 doily with a size lost its mirror). Version 7 (generators v7,
+ * docs/generators_v7_plan.md) was the compositions of version 6 on engine 7:
  *
  * - The mirror is chosen once per seed (three in four ask for one), not per draw, so the share of
  *   designs that are mirror-symmetric is what the seed asked for, as far as the stitches allow.
@@ -124,31 +127,32 @@ export function randomSpec(seed: number, constraints: RandomConstraints = {}, op
  *   size (within 10 %), then by whether it kept the mirror it asked for, then by how close it lands.
  *   A draw that keeps its mirror, lies flat and fits ends the search.
  */
-function randomSpecV7(seed: number, c: RandomConstraints, opts: { raw?: boolean }): DoilySpec {
+function randomSpecV8(seed: number, c: RandomConstraints, opts: { raw?: boolean }): DoilySpec {
   const rnd = prng((seed * 2654435761 + 71) >>> 0);
   const params = c.params ?? DEFAULT_PARAMS;
   const target = c.sizeCm && c.sizeCm > 0 ? c.sizeCm : undefined;
   const mirror = c.mirror ?? rnd() < 0.75;
   const start = plansMade();
   const draw = (): DoilySpec => {
-    const spec = { ...sampleV7(rnd, { ...c, mirror }, params, target), engine: 7 as const };
+    const spec = { ...sampleV7(rnd, { ...c, mirror }, params, target), engine: 8 as const };
     spec.seed = seed;
     return spec;
   };
   if (opts.raw) return draw();
-  const judged = new Map<DoilySpec, GenerateResult>();
+  const judged = new Map<DoilySpec, { r: GenerateResult; plans: number }>();
   const won = judgeDraws(draw, (spec) => {
+    const p0 = plansMade();
     const r = generateDoily(spec, params);
-    judged.set(spec, r);
+    judged.set(spec, { r, plans: plansMade() - p0 });
     return { bad: badOf(r), cm: r.stats.diameterMm / 10, text: r.text, spec };
-  }, { target, mirror, start, symmetry: (s) => s.symmetry, quick: (s) => realMissesOf(s, params, planDoily(s, params, { backtrack: false })).length });
+  }, { target, mirror, start, fitPlans: FIT_PLANS, symmetry: (s) => s.symmetry, quick: (s) => realMissesOf(s, params, planDoily(s, params, { backtrack: false })).length });
   // the page generates the design it is handed next: it gets the judge's result (issues G8)
-  const r = judged.get(won);
-  if (r) handOffResult(won, params, r);
+  const j = judged.get(won);
+  if (j) handOffResult(won, params, j.r, j.plans);
   return won;
 }
 
-/** A judged draw (version 7 doily, version 5 mandala). */
+/** A judged draw (version 8 doily, version 5 mandala). */
 export interface Judged<S> { spec: S; bad: number; cm: number; text: string }
 /** Rounds off their aim (as the generator reports them), 10 for a pattern with diagnostics, 5 for a lower order than drawn. */
 export function badOf(r: { rounds: { class: string; aim: string }[]; diagnostics: unknown[] }): number {
@@ -160,9 +164,10 @@ export function badOf(r: { rounds: { class: string; aim: string }[]; diagnostics
  * rounds as the real check reads it is set aside), each judged; the best by (unflat rounds, outside
  * ±10 % of the size, lost its mirror, distance to the size) is kept. Stops at a draw that is flat, fits
  * and keeps its mirror; at one that is flat and fits once the sample has cost SAMPLE_PLANS plans; or
- * when RESCUE_PLANS are spent. When no judged draw is flat, the set-aside ones are judged too.
+ * when RESCUE_PLANS are spent (`fitPlans`, when given: while the best draw is flat but misses the size,
+ * drawing goes on until that many). When no judged draw is flat, the set-aside ones are judged too.
  */
-export function judgeDraws<S>(draw: () => S, judge: (s: S) => Judged<S>, o: { target?: number; mirror: boolean; start: number; symmetry: (s: S) => number; quick?: (s: S) => number; draws?: number }): S {
+export function judgeDraws<S>(draw: () => S, judge: (s: S) => Judged<S>, o: { target?: number; mirror: boolean; start: number; symmetry: (s: S) => number; quick?: (s: S) => number; draws?: number; fitPlans?: number }): S {
   const key = (j: Judged<S>) => {
     const order = /^[CD](\d+)/.exec(j.text.match(/^symmetry: (.*)$/m)?.[1] ?? '')?.[1];
     const lower = order !== undefined && Number(order) % o.symmetry(j.spec) !== 0 ? 5 : 0;
@@ -180,7 +185,8 @@ export function judgeDraws<S>(draw: () => S, judge: (s: S) => Judged<S>, o: { ta
       const b = best as { k: number[] };
       // flat, fits and keeps its mirror: done; flat and fits: done once the sample has cost SAMPLE_PLANS
       if (b.k[0] === 0 && b.k[1] === 0 && (b.k[2] === 0 || spent() >= SAMPLE_PLANS)) break;
-      if (spent() >= RESCUE_PLANS) break;
+      // a flat draw outside ±10 % of the size: drawing goes on to FIT_PLANS (doily version 8), else to RESCUE_PLANS
+      if (spent() >= (o.fitPlans && b.k[0] === 0 && b.k[1] === 1 ? o.fitPlans : RESCUE_PLANS)) break;
     }
     const s = draw();
     // a draw whose quick plan misses more than HOPELESS rounds is set aside (the search mends one or two)
@@ -199,7 +205,7 @@ export function judgeDraws<S>(draw: () => S, judge: (s: S) => Judged<S>, o: { ta
 }
 
 /**
- * Version 7's draw: vintage growth about two times in three, else the zone grammar's doubling; the
+ * Version 7's draw (version 8 draws the same, on engine 8): vintage growth about two times in three, else the zone grammar's doubling; the
  * round-catalogue figures in the feature tier; cut to the size asked or, with none, at the layer count.
  */
 function sampleV7(rnd: () => number, c: RandomConstraints, params: ParamSet, target?: number): DoilySpec {
@@ -225,7 +231,7 @@ function sampleV7(rnd: () => number, c: RandomConstraints, params: ParamSet, tar
     : { ...composeZones(rnd, { n, mirror, mode: 'doily', accent: false, cycles }), tail: [] as RoundSpec[] };
   const base: Omit<DoilySpec, 'rounds'> = {
     symmetry: n, seed: undefined, terms: c.terms ?? 'US', target: c.target ?? { shape: 'flat' },
-    style: { lacy, heights }, mirror, engine: 7,
+    style: { lacy, heights }, mirror, engine: 8,
   };
   if (target) {
     const sized = cutToSize(base, z.blocks, [...z.tail, ...z.edge], (target * 10) / 2, params);
@@ -239,6 +245,12 @@ function sampleV7(rnd: () => number, c: RandomConstraints, params: ParamSet, tar
 
 /** Rounds a draw's quick plan may miss (as the real check reads them) before it is set aside. */
 export const HOPELESS = 2;
+/**
+ * Doily version 8: while the best draw is flat but lands outside ±10 % of the size asked, the sample
+ * may cost this many plans (else RESCUE_PLANS) — engine 8's mirror placements can move a draw's cut
+ * past 10 % (worsted, 18 cm, seed 9: 16.3 → 19.8 cm), and a later draw usually fits.
+ */
+export const FIT_PLANS = 150;
 /** The plans one sample may cost before a flat, fitting draw ends it even if it lost its mirror. */
 export const SAMPLE_PLANS = 30;
 /**
