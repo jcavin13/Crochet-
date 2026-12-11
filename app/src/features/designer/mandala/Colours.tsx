@@ -70,7 +70,7 @@ export function PlanPicker({ plan, keys, onChange }: { plan: MandalaColorPlan; k
         </div>
       )}
       {plan.kind === 'random' && (
-        <Button size="sm" icon="sparkle" onClick={() => onChange({ ...plan, seed: ((plan.seed ?? 1) * 48271) % 2147483647 })}>Shuffle (seed {plan.seed ?? 1})</Button>
+        <Button size="sm" icon="sparkle" onClick={() => onChange({ ...plan, seed: ((plan.seed ?? 1) * 48271) % 2147483647 })}>Shuffle colours (variation {plan.seed ?? 1})</Button>
       )}
     </div>
   );

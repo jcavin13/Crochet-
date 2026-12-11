@@ -484,7 +484,7 @@ export default function SnowflakeDesigner({ state, setState, kindSwitch }: { sta
         kind={kindSwitch}
         tools={<>
           <QuickButton icon="grid" onClick={() => setPresetsOpen(true)}>Presets</QuickButton>
-          <QuickButton icon="sparkle" title="A new snowflake from a random seed, in the style set under Surprise me" onClick={() => { surprise(); setPane('design'); }}>Surprise me</QuickButton>
+          <QuickButton icon="sparkle" title="A new snowflake: a random variation, in the style set under Surprise me" onClick={() => { surprise(); setPane('design'); }}>Surprise me</QuickButton>
         </>}
         how={<>
           <p>Small pointed lace motifs in crochet thread: a flat centre and body, then arms with picot, trefoil or bobble tips and side branches.</p>
