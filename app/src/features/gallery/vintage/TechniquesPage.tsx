@@ -99,7 +99,7 @@ function TechniqueCard({ t }: { t: CatTechnique }) {
         )}
         <p className="small muted">
           {fmt(t.ranges.chain) && <>chains {fmt(t.ranges.chain)} · </>}{fmt(t.ranges.group) && <>groups of {fmt(t.ranges.group)} · </>}{fmt(t.ranges.repeats)} repeats around
-          {t.vintageCount > 0 && <> · flatness rule: {off ? <strong>{off} of {t.vintageCount} judged {t.flat.ruffle >= t.flat.cup ? 'ruffle' : 'cup'}</strong> : t.flat.loose ? `flat with loose loops (${t.flat.loose})` : 'flat'} ({pct(t.flat.eLo)} … {pct(t.flat.eHi)}){off ? ', yet these pieces lie flat when blocked' : ''}</>}
+          {t.vintageCount > 0 && <> · stitch-count check: {off ? <strong>{off} of {t.vintageCount} judged {t.flat.ruffle >= t.flat.cup ? 'ruffle' : 'cup'}</strong> : t.flat.loose ? `flat with loose loops (${t.flat.loose})` : 'flat'} ({pct(t.flat.eLo)} … {pct(t.flat.eHi)}){off ? ', yet these pieces lie flat when blocked' : ''}</>}
         </p>
         {cov.status === 'partly' && cov.gap && <p className="small muted">Designer: {by.join(', ')} — but {copy(cov.gap)}.</p>}
         {(add || start) && (
