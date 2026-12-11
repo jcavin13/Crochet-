@@ -131,6 +131,16 @@ function activeSymmetryLabel(state: PixelEditorState): string | null {
   return null;
 }
 
+/**
+ * The terms line over the row-by-row guide and the chart: both quote the pattern's stitches, so
+ * they use the pattern's own terms (features/README.md "Stitch terms": a screen showing both says
+ * which terms each uses).
+ */
+export function pixelTermsLabel(patternTerms: 'US' | 'UK', appTerms: 'US' | 'UK'): string {
+  const own = `Stitch names in ${patternTerms} terms, as the pattern is written`;
+  return patternTerms === appTerms ? `${own}.` : `${own} · the app’s own notes use ${appTerms} terms (Settings).`;
+}
+
 export function PixelEditor({
   state,
   setState,
@@ -302,9 +312,13 @@ export function PixelEditor({
     [state.grid, params, flatness, compiled.pattern],
   );
 
+  // The guide and the chart legend name the stitches of THIS pattern, so they use the pattern's own
+  // terms (the "Pattern written in" switch), and say so when the app setting differs.
+  const patternTerms = state.terms;
+  const termsLabel = pixelTermsLabel(patternTerms, appTerms);
   const rowGuide = useMemo(
-    () => buildRowByRowGuide(state.grid, appTerms),
-    [state.grid, appTerms],
+    () => buildRowByRowGuide(state.grid, patternTerms),
+    [state.grid, patternTerms],
   );
 
   const chartSvg = useMemo(
@@ -312,7 +326,7 @@ export function PixelEditor({
       pixelChartToSvg(state.grid, {
         params,
         trueAspect: state.trueAspect,
-        terms: appTerms,
+        terms: patternTerms,
         symmetryOrder:
           state.grid.shape === 'round'
             ? state.roundSymmetry === 'rot' || state.roundSymmetry === 'rot-mirror'
@@ -320,7 +334,7 @@ export function PixelEditor({
               : state.grid.symmetryOrder
             : undefined,
       }),
-    [state.grid, params, state.trueAspect, appTerms, state.roundSymmetry, effectiveFold],
+    [state.grid, params, state.trueAspect, patternTerms, state.roundSymmetry, effectiveFold],
   );
 
   const dims = useMemo(() => gridDimensionsMm(state.grid, params), [state.grid, params]);
@@ -1042,6 +1056,7 @@ export function PixelEditor({
             Save grid file
           </Button>
         </div>
+        <p className="muted small terms-note" data-terms-label="chart">{termsLabel}</p>
         <div className="px-chart-box" dangerouslySetInnerHTML={{ __html: chartSvg }} />
       </Card>
 
@@ -1071,6 +1086,7 @@ export function PixelEditor({
               </Button>
             )}
           </div>
+          <p className="muted small terms-note" data-terms-label="guide">{termsLabel}</p>
           <ul className="px-guide-list" aria-label="Row-by-row counting guide">
             {rowGuide.map((entry) => {
               const done = doneRows.has(entry.rowNumber);

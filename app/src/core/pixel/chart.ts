@@ -31,7 +31,7 @@ export interface GridChartOptions {
   repeatCols?: [number, number];
   /** Override rotational repeat order on round grids (defaults to `grid.symmetryOrder`). */
   symmetryOrder?: number;
-  /** Terms used for legend labels ('US' | 'UK', default 'US'). */
+  /** Terms of the legend's stitch names: the pattern's own terms ('US' | 'UK', default 'US'); the legend says which. */
   terms?: 'US' | 'UK';
   /** Chart title (rendered in SVG `<title>`). */
   title?: string;
@@ -210,24 +210,28 @@ function renderLegendSvg(
   x0: number,
   y0: number,
   maxWidth: number,
+  terms: 'US' | 'UK',
 ): { svg: string; height: number } {
   if (!entries.length) return { svg: '', height: 0 };
   const itemW = Math.min(150, Math.max(105, maxWidth / Math.min(entries.length, 4)));
   const cols = Math.max(1, Math.floor(maxWidth / itemW));
   const rowH = 22;
+  const headH = 18;
   const parts: string[] = ['<g class="px-legend" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#2c333a">'];
+  // The legend names the pattern's stitches in the terms it is drawn with: say which
+  parts.push(`<text class="px-legend__terms" x="${fmt(x0)}" y="${fmt(y0 + 11)}" font-weight="600">Key (${terms} terms)</text>`);
   entries.forEach((e, idx) => {
     const col = idx % cols;
     const row = Math.floor(idx / cols);
     const x = x0 + col * itemW;
-    const y = y0 + row * rowH;
+    const y = y0 + headH + row * rowH;
     parts.push(`<rect x="${fmt(x)}" y="${fmt(y)}" width="14" height="14" rx="2" fill="${esc(e.fill)}" stroke="#555" stroke-width="0.8"/>`);
     if (e.relief) parts.push(reliefMarkSvg(e.relief, x + 7, y + 7, 14));
     parts.push(`<text x="${fmt(x + 20)}" y="${fmt(y + 11)}">${esc(e.label)}</text>`);
   });
   parts.push('</g>');
   const rows = Math.ceil(entries.length / cols);
-  return { svg: parts.join('\n'), height: rows * rowH + 8 };
+  return { svg: parts.join('\n'), height: headH + rows * rowH + 8 };
 }
 
 /** Working-direction caption lines (seen from the right side, right-handed). */
@@ -271,7 +275,7 @@ function renderRectChartSvg(grid: RectGrid, opts: GridChartOptions): string {
   const caption = renderCaptionSvg(directionCaption(grid), padL, padT + gridH + padB);
   const legendEntries = showLegend ? buildLegendEntries(grid, terms) : [];
   const legend = showLegend
-    ? renderLegendSvg(legendEntries, padL, padT + gridH + padB + caption.height + 4, Math.max(240, gridW))
+    ? renderLegendSvg(legendEntries, padL, padT + gridH + padB + caption.height + 4, Math.max(240, gridW), terms)
     : { svg: '', height: 0 };
 
   const svgW = Math.max(290, padL + gridW + padR);
@@ -398,7 +402,7 @@ function renderRoundChartSvg(grid: RoundGrid, opts: GridChartOptions): string {
   const caption = renderCaptionSvg(directionCaption(grid), 18, chartSize);
   const legendEntries = showLegend ? buildLegendEntries(grid, terms) : [];
   const legend = showLegend
-    ? renderLegendSvg(legendEntries, 18, chartSize + caption.height + 4, chartSize - 36)
+    ? renderLegendSvg(legendEntries, 18, chartSize + caption.height + 4, chartSize - 36, terms)
     : { svg: '', height: 0 };
 
   const svgW = chartSize;
