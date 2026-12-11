@@ -29,6 +29,8 @@ import {
   gridTechnique,
   imageToRectGrid,
   imageToRoundGrid,
+  PIXEL_CHART_PRINT,
+  PIXEL_CHART_THEME,
   pixelChartToSvg,
   serializeGrid,
   writePixelPattern,
@@ -321,20 +323,25 @@ export function PixelEditor({
     [state.grid, patternTerms],
   );
 
-  const chartSvg = useMemo(
-    () =>
-      pixelChartToSvg(state.grid, {
-        params,
-        trueAspect: state.trueAspect,
-        terms: patternTerms,
-        symmetryOrder:
-          state.grid.shape === 'round'
-            ? state.roundSymmetry === 'rot' || state.roundSymmetry === 'rot-mirror'
-              ? effectiveFold
-              : state.grid.symmetryOrder
-            : undefined,
-      }),
+  const chartOptions = useMemo(
+    () => ({
+      params,
+      trueAspect: state.trueAspect,
+      terms: patternTerms,
+      symmetryOrder:
+        state.grid.shape === 'round'
+          ? state.roundSymmetry === 'rot' || state.roundSymmetry === 'rot-mirror'
+            ? effectiveFold
+            : state.grid.symmetryOrder
+          : undefined,
+    }),
     [state.grid, params, state.trueAspect, patternTerms, state.roundSymmetry, effectiveFold],
+  );
+  // On screen the chart uses the app's theme tokens (light / dark); the downloaded file keeps fixed
+  // light colours so it stays legible outside the app and in print.
+  const chartSvg = useMemo(
+    () => pixelChartToSvg(state.grid, { ...chartOptions, colors: PIXEL_CHART_THEME }),
+    [state.grid, chartOptions],
   );
 
   const dims = useMemo(() => gridDimensionsMm(state.grid, params), [state.grid, params]);
@@ -1034,7 +1041,7 @@ export function PixelEditor({
             onClick={() =>
               downloadFile({
                 name: `${(state.grid.title ?? 'pixel-chart').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.svg`,
-                content: chartSvg,
+                content: pixelChartToSvg(state.grid, { ...chartOptions, colors: PIXEL_CHART_PRINT }),
                 mime: 'image/svg+xml',
               })
             }

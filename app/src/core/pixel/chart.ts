@@ -35,22 +35,119 @@ export interface GridChartOptions {
   terms?: 'US' | 'UK';
   /** Chart title (rendered in SVG `<title>`). */
   title?: string;
+  /**
+   * Neutral colours of the chart (background, grid lines, numbers, legend text, neutral fills):
+   * `PIXEL_CHART_THEME` on screen (app CSS tokens, follows light/dark), `PIXEL_CHART_PRINT` for a
+   * standalone file (default). Yarn colours always come from the palette.
+   */
+  colors?: PixelChartColors;
 }
 
-const RELIEF_META: Record<
-  PixelStitchKind,
-  { label: string; fill: string; mark: string }
-> = {
-  plain: { label: 'Plain stitch', fill: '#f4f1ea', mark: '' },
-  fp: { label: 'Front post (fpdc)', fill: '#d6e4f0', mark: 'vbar' },
-  bp: { label: 'Back post (bpdc)', fill: '#e8dff0', mark: 'vbar-dash' },
-  blo: { label: 'Back loop (blo)', fill: '#dcecdf', mark: 'hbar-top' },
-  flo: { label: 'Front loop (flo)', fill: '#f2e8cf', mark: 'hbar-bot' },
-  bobble: { label: 'Bobble (5-dc cl)', fill: '#f5d0c5', mark: 'dot' },
-  popcorn: { label: 'Popcorn (pc)', fill: '#f3c19d', mark: 'ring' },
-  puff: { label: 'Puff stitch', fill: '#e9d8a6', mark: 'diamond' },
-  short: { label: 'Short stitch (sc)', fill: '#dde2e5', mark: 'minus' },
-  tall: { label: 'Tall stitch (tr)', fill: '#cfe0dc', mark: 'plus' },
+/** Neutral colours of a pixel chart. Yarn colours are never here: they come from the palette. */
+export interface PixelChartColors {
+  /** chart background */
+  bg: string;
+  /** legend text, round numbers */
+  text: string;
+  /** row / column numbers, direction caption */
+  textMuted: string;
+  /** round-number badge fill and edge */
+  badge: string;
+  badgeLine: string;
+  /** cell edges, 5-cell major grid lines, ring circles */
+  cellLine: string;
+  gridLine: string;
+  ringLine: string;
+  /** filet: filled block (when the ring has no yarn colour) and open mesh */
+  filetFilled: string;
+  filetOpen: string;
+  /** relief cell fills by stitch kind, and the marks drawn on them */
+  relief: Record<PixelStitchKind, string>;
+  mark: string;
+  /** legend swatch edge */
+  swatchLine: string;
+  /** repeat bracket, seam ray, repeat wedge */
+  repeat: string;
+  seam: string;
+  wedge: string;
+}
+
+/** Standalone / printable chart: fixed light colours, legible outside the app. */
+export const PIXEL_CHART_PRINT: PixelChartColors = {
+  bg: '#ffffff',
+  text: '#2c333a',
+  textMuted: '#4b5563',
+  badge: '#ffffff',
+  badgeLine: 'rgba(0,0,0,0.18)',
+  cellLine: 'rgba(25,25,25,0.22)',
+  gridLine: 'rgba(20,25,35,0.45)',
+  ringLine: 'rgba(25,30,40,0.6)',
+  filetFilled: '#2b3a4a',
+  filetOpen: '#fbfaf7',
+  relief: {
+    plain: '#f4f1ea',
+    fp: '#d6e4f0',
+    bp: '#e8dff0',
+    blo: '#dcecdf',
+    flo: '#f2e8cf',
+    bobble: '#f5d0c5',
+    popcorn: '#f3c19d',
+    puff: '#e9d8a6',
+    short: '#dde2e5',
+    tall: '#cfe0dc',
+  },
+  mark: '#222831',
+  swatchLine: '#555555',
+  repeat: '#b54728',
+  seam: '#c53030',
+  wedge: '#2b6cb0',
+};
+
+const tok = (name: string, fallback: string) => `var(${name}, ${fallback})`;
+const inkMix = (pct: number) => `color-mix(in srgb, var(--ink, #2a241d) ${pct}%, transparent)`;
+
+/** On-screen chart: the app's theme tokens (ui/theme.css), so it follows light and dark mode. */
+export const PIXEL_CHART_THEME: PixelChartColors = {
+  bg: tok('--surface', '#fffcf5'),
+  text: tok('--ink', '#2a241d'),
+  textMuted: tok('--ink-2', '#554b3f'),
+  badge: tok('--surface', '#fffcf5'),
+  badgeLine: tok('--border-strong', '#c3b59c'),
+  cellLine: inkMix(22),
+  gridLine: inkMix(50),
+  ringLine: inkMix(60),
+  filetFilled: tok('--ink', '#2a241d'),
+  filetOpen: tok('--surface-2', '#f9f4ea'),
+  relief: {
+    plain: tok('--surface-2', '#f9f4ea'),
+    fp: tok('--info-soft', '#dde5ef'),
+    bp: tok('--accent-soft', '#f3dfd5'),
+    blo: tok('--shape-flat-soft', '#d4ede4'),
+    flo: tok('--shape-ruffle-soft', '#f7e0cf'),
+    bobble: tok('--shape-cup-soft', '#d6e6f3'),
+    popcorn: tok('--warning-soft', '#f6e7c4'),
+    puff: tok('--ok-soft', '#dcebdc'),
+    short: tok('--bg-sunk', '#ebe4d5'),
+    tall: tok('--error-soft', '#f8dcd8'),
+  },
+  mark: tok('--ink', '#2a241d'),
+  swatchLine: tok('--ink-3', '#7a6e5f'),
+  repeat: tok('--accent', '#a3412a'),
+  seam: tok('--error', '#b3261e'),
+  wedge: tok('--indigo', '#2f4f78'),
+};
+
+const RELIEF_META: Record<PixelStitchKind, { label: string; mark: string }> = {
+  plain: { label: 'Plain stitch', mark: '' },
+  fp: { label: 'Front post (fpdc)', mark: 'vbar' },
+  bp: { label: 'Back post (bpdc)', mark: 'vbar-dash' },
+  blo: { label: 'Back loop (blo)', mark: 'hbar-top' },
+  flo: { label: 'Front loop (flo)', mark: 'hbar-bot' },
+  bobble: { label: 'Bobble (5-dc cl)', mark: 'dot' },
+  popcorn: { label: 'Popcorn (pc)', mark: 'ring' },
+  puff: { label: 'Puff stitch', mark: 'diamond' },
+  short: { label: 'Short stitch (sc)', mark: 'minus' },
+  tall: { label: 'Tall stitch (tr)', mark: 'plus' },
 };
 
 function esc(s: string): string {
@@ -61,32 +158,31 @@ function fmt(n: number): string {
   return Number(n.toFixed(2)).toString();
 }
 
-function colorForCell(grid: PixelGrid, cell: CellValue, ringIdx?: number): { fill: string; stroke: string; relief?: PixelStitchKind } {
+function colorForCell(grid: PixelGrid, cell: CellValue, C: PixelChartColors, ringIdx?: number): { fill: string; stroke: string; relief?: PixelStitchKind } {
   if (cell.kind === 'color') {
     const p = grid.palette.find((x) => x.key === cell.key);
-    return { fill: p?.hex ?? '#cccccc', stroke: 'rgba(25,25,25,0.22)' };
+    return { fill: p?.hex ?? '#cccccc', stroke: C.cellLine };
   }
   if (cell.kind === 'filet') {
     if (cell.filled) {
-      let fill = '#2b3a4a';
+      let fill = C.filetFilled;
       if (grid.shape === 'round' && grid.ringColors && ringIdx !== undefined) {
         const key = grid.ringColors[ringIdx];
         const p = grid.palette.find((x) => x.key === key);
         if (p) fill = p.hex;
       }
-      return { fill, stroke: 'rgba(20,25,30,0.45)' };
+      return { fill, stroke: C.cellLine };
     }
-    return { fill: '#fbfaf7', stroke: 'rgba(40,50,60,0.35)' };
+    return { fill: C.filetOpen, stroke: C.cellLine };
   }
-  const m = RELIEF_META[cell.stitch];
-  return { fill: m.fill, stroke: 'rgba(30,30,35,0.32)', relief: cell.stitch };
+  return { fill: C.relief[cell.stitch], stroke: C.cellLine, relief: cell.stitch };
 }
 
-function reliefMarkSvg(kind: PixelStitchKind, cx: number, cy: number, size: number): string {
+function reliefMarkSvg(kind: PixelStitchKind, cx: number, cy: number, size: number, C: PixelChartColors): string {
   const m = RELIEF_META[kind].mark;
   if (!m) return '';
   const r = size * 0.28;
-  const stroke = '#222831';
+  const stroke = C.mark;
   switch (m) {
     case 'vbar':
       return `<line x1="${fmt(cx)}" y1="${fmt(cy - r)}" x2="${fmt(cx)}" y2="${fmt(cy + r)}" stroke="${stroke}" stroke-width="${fmt(Math.max(1.4, size * 0.14))}" stroke-linecap="round"/>`;
@@ -163,7 +259,7 @@ function detectRectRepeat(grid: RectGrid): [number, number] | undefined {
   return undefined;
 }
 
-function buildLegendEntries(grid: PixelGrid, terms: 'US' | 'UK'): { fill: string; label: string; relief?: PixelStitchKind }[] {
+function buildLegendEntries(grid: PixelGrid, terms: 'US' | 'UK', C: PixelChartColors): { fill: string; label: string; relief?: PixelStitchKind }[] {
   const stLabel = copyIn(grid.baseStitch, terms);
   if (grid.mode === 'color') {
     const used = new Set<string>();
@@ -183,8 +279,8 @@ function buildLegendEntries(grid: PixelGrid, terms: 'US' | 'UK'): { fill: string
   }
   if (grid.mode === 'filet') {
     const entries: { fill: string; label: string }[] = [
-      { fill: '#2b3a4a', label: copyIn(`Filled (${grid.baseStitch})`, terms) },
-      { fill: '#fbfaf7', label: copyIn('Open (ch space)', terms) },
+      { fill: C.filetFilled, label: copyIn(`Filled (${grid.baseStitch})`, terms) },
+      { fill: C.filetOpen, label: copyIn('Open (ch space)', terms) },
     ];
     if (grid.shape === 'round' && grid.ringColors?.length) {
       const used = new Set(grid.ringColors);
@@ -199,7 +295,7 @@ function buildLegendEntries(grid: PixelGrid, terms: 'US' | 'UK'): { fill: string
     for (const c of row) if (c.kind === 'stitch') usedKinds.add(c.stitch);
   }
   return Array.from(usedKinds).map((k) => ({
-    fill: RELIEF_META[k].fill,
+    fill: C.relief[k],
     label: copyIn(RELIEF_META[k].label, terms),
     relief: k,
   }));
@@ -211,13 +307,14 @@ function renderLegendSvg(
   y0: number,
   maxWidth: number,
   terms: 'US' | 'UK',
+  C: PixelChartColors,
 ): { svg: string; height: number } {
   if (!entries.length) return { svg: '', height: 0 };
   const itemW = Math.min(150, Math.max(105, maxWidth / Math.min(entries.length, 4)));
   const cols = Math.max(1, Math.floor(maxWidth / itemW));
   const rowH = 22;
   const headH = 18;
-  const parts: string[] = ['<g class="px-legend" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#2c333a">'];
+  const parts: string[] = [`<g class="px-legend" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="${C.text}">`];
   // The legend names the pattern's stitches in the terms it is drawn with: say which
   parts.push(`<text class="px-legend__terms" x="${fmt(x0)}" y="${fmt(y0 + 11)}" font-weight="600">Key (${terms} terms)</text>`);
   entries.forEach((e, idx) => {
@@ -225,8 +322,8 @@ function renderLegendSvg(
     const row = Math.floor(idx / cols);
     const x = x0 + col * itemW;
     const y = y0 + headH + row * rowH;
-    parts.push(`<rect x="${fmt(x)}" y="${fmt(y)}" width="14" height="14" rx="2" fill="${esc(e.fill)}" stroke="#555" stroke-width="0.8"/>`);
-    if (e.relief) parts.push(reliefMarkSvg(e.relief, x + 7, y + 7, 14));
+    parts.push(`<rect x="${fmt(x)}" y="${fmt(y)}" width="14" height="14" rx="2" fill="${esc(e.fill)}" stroke="${C.swatchLine}" stroke-width="0.8"/>`);
+    if (e.relief) parts.push(reliefMarkSvg(e.relief, x + 7, y + 7, 14, C));
     parts.push(`<text x="${fmt(x + 20)}" y="${fmt(y + 11)}">${esc(e.label)}</text>`);
   });
   parts.push('</g>');
@@ -246,9 +343,9 @@ function directionCaption(grid: PixelGrid): string[] {
   return ['Seen from the right side: rounds are worked ↺', '(counter-clockwise) from the seam.'];
 }
 
-function renderCaptionSvg(lines: string[], x0: number, y0: number): { svg: string; height: number } {
+function renderCaptionSvg(lines: string[], x0: number, y0: number, C: PixelChartColors): { svg: string; height: number } {
   const lineH = 13;
-  const parts = ['<g class="px-direction" font-family="system-ui, -apple-system, sans-serif" font-size="10" fill="#4b5563">'];
+  const parts = [`<g class="px-direction" font-family="system-ui, -apple-system, sans-serif" font-size="10" fill="${C.textMuted}">`];
   lines.forEach((l, i) => parts.push(`<text x="${fmt(x0)}" y="${fmt(y0 + 10 + i * lineH)}">${esc(l)}</text>`));
   parts.push('</g>');
   return { svg: parts.join('\n'), height: lines.length * lineH + 4 };
@@ -272,10 +369,11 @@ function renderRectChartSvg(grid: RectGrid, opts: GridChartOptions): string {
 
   const gridW = grid.width * cellW;
   const gridH = grid.height * cellH;
-  const caption = renderCaptionSvg(directionCaption(grid), padL, padT + gridH + padB);
-  const legendEntries = showLegend ? buildLegendEntries(grid, terms) : [];
+  const C = opts.colors ?? PIXEL_CHART_PRINT;
+  const caption = renderCaptionSvg(directionCaption(grid), padL, padT + gridH + padB, C);
+  const legendEntries = showLegend ? buildLegendEntries(grid, terms, C) : [];
   const legend = showLegend
-    ? renderLegendSvg(legendEntries, padL, padT + gridH + padB + caption.height + 4, Math.max(240, gridW), terms)
+    ? renderLegendSvg(legendEntries, padL, padT + gridH + padB + caption.height + 4, Math.max(240, gridW), terms, C)
     : { svg: '', height: 0 };
 
   const svgW = Math.max(290, padL + gridW + padR);
@@ -285,7 +383,7 @@ function renderRectChartSvg(grid: RectGrid, opts: GridChartOptions): string {
   const parts: string[] = [
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${fmt(svgW)} ${fmt(svgH)}" width="${Math.round(svgW)}" height="${Math.round(svgH)}" role="img">`,
     `<title>${esc(opts.title ?? grid.title ?? 'Rectangular pixel grid chart')}</title>`,
-    `<rect width="${fmt(svgW)}" height="${fmt(svgH)}" fill="#ffffff"/>`,
+    `<rect class="px-bg" width="${fmt(svgW)}" height="${fmt(svgH)}" fill="${C.bg}"/>`,
     `<g class="px-cells">`,
   ];
 
@@ -294,19 +392,19 @@ function renderRectChartSvg(grid: RectGrid, opts: GridChartOptions): string {
     const y = padT + (grid.height - 1 - r) * cellH;
     for (let c = 0; c < grid.width; c++) {
       const x = padL + c * cellW;
-      const style = colorForCell(grid, grid.cells[r][c]);
+      const style = colorForCell(grid, grid.cells[r][c], C);
       parts.push(
         `<rect x="${fmt(x)}" y="${fmt(y)}" width="${fmt(cellW)}" height="${fmt(cellH)}" fill="${esc(style.fill)}" stroke="${esc(style.stroke)}" stroke-width="0.7"/>`,
       );
       if (style.relief) {
-        parts.push(reliefMarkSvg(style.relief, x + cellW / 2, y + cellH / 2, Math.min(cellW, cellH)));
+        parts.push(reliefMarkSvg(style.relief, x + cellW / 2, y + cellH / 2, Math.min(cellW, cellH), C));
       }
     }
   }
   parts.push('</g>');
 
   // Crisp 5-cell major gridlines
-  parts.push('<g class="px-major" stroke="rgba(20,25,35,0.45)" stroke-width="1.1" fill="none">');
+  parts.push(`<g class="px-major" stroke="${C.gridLine}" stroke-width="1.1" fill="none">`);
   parts.push(`<rect x="${fmt(padL)}" y="${fmt(padT)}" width="${fmt(gridW)}" height="${fmt(gridH)}"/>`);
   for (let c = 5; c < grid.width; c += 5) {
     const x = padL + c * cellW;
@@ -324,16 +422,16 @@ function renderRectChartSvg(grid: RectGrid, opts: GridChartOptions): string {
     const rx1 = padL + (repeat[1] + 1) * cellW;
     const ry = padT - 6;
     parts.push(
-      `<g class="px-repeat" stroke="#b54728" stroke-width="1.6" fill="none">`,
+      `<g class="px-repeat" stroke="${C.repeat}" stroke-width="1.6" fill="none">`,
       `<path d="M${fmt(rx0)} ${fmt(ry + 4)} V${fmt(ry)} H${fmt(rx1)} V${fmt(ry + 4)}"/>`,
-      `<text x="${fmt((rx0 + rx1) / 2)}" y="${fmt(ry - 4)}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" fill="#b54728" stroke="none">repeat (${repeat[1] - repeat[0] + 1})</text>`,
+      `<text x="${fmt((rx0 + rx1) / 2)}" y="${fmt(ry - 4)}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" fill="${C.repeat}" stroke="none">repeat (${repeat[1] - repeat[0] + 1})</text>`,
       `</g>`,
     );
   }
 
   // Row and column numbers (matching the written pattern's exact row numbers for relief & C2C, E10)
   if (showNums) {
-    parts.push('<g class="px-nums" font-family="system-ui, -apple-system, sans-serif" font-size="10" fill="#4b5563">');
+    parts.push(`<g class="px-nums" font-family="system-ui, -apple-system, sans-serif" font-size="10" fill="${C.textMuted}">`);
     if (grid.c2c) {
       // C2C diagonal row numbers 1..W+H-1 along bottom edge (cols 0..W-1 -> Rows 1..W)
       // and right edge (rows 1..H-1 -> Rows W+1..W+H-1)
@@ -399,10 +497,11 @@ function renderRoundChartSvg(grid: RoundGrid, opts: GridChartOptions): string {
   const cy = outerPx + pad;
   const chartSize = 2 * (outerPx + pad);
 
-  const caption = renderCaptionSvg(directionCaption(grid), 18, chartSize);
-  const legendEntries = showLegend ? buildLegendEntries(grid, terms) : [];
+  const C = opts.colors ?? PIXEL_CHART_PRINT;
+  const caption = renderCaptionSvg(directionCaption(grid), 18, chartSize, C);
+  const legendEntries = showLegend ? buildLegendEntries(grid, terms, C) : [];
   const legend = showLegend
-    ? renderLegendSvg(legendEntries, 18, chartSize + caption.height + 4, chartSize - 36, terms)
+    ? renderLegendSvg(legendEntries, 18, chartSize + caption.height + 4, chartSize - 36, terms, C)
     : { svg: '', height: 0 };
 
   const svgW = chartSize;
@@ -415,7 +514,7 @@ function renderRoundChartSvg(grid: RoundGrid, opts: GridChartOptions): string {
   const parts: string[] = [
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${fmt(svgW)} ${fmt(svgH)}" width="${Math.round(svgW)}" height="${Math.round(svgH)}" role="img">`,
     `<title>${esc(opts.title ?? grid.title ?? 'Round pixel grid chart')}</title>`,
-    `<rect width="${fmt(svgW)}" height="${fmt(svgH)}" fill="#ffffff"/>`,
+    `<rect class="px-bg" width="${fmt(svgW)}" height="${fmt(svgH)}" fill="${C.bg}"/>`,
     `<g class="px-round-cells">`,
   ];
 
@@ -429,7 +528,7 @@ function renderRoundChartSvg(grid: RoundGrid, opts: GridChartOptions): string {
     for (let s = 0; s < p.sectors; s++) {
       const a0 = s * dTheta;
       const a1 = (s + 1) * dTheta;
-      const style = colorForCell(grid, grid.cells[r][s], r);
+      const style = colorForCell(grid, grid.cells[r][s], C, r);
       const d = roundCellPath(cx, cy, rIn, rOut, a0, a1);
       parts.push(`<path d="${d}" fill="${esc(style.fill)}" stroke="${esc(style.stroke)}" stroke-width="0.75"/>`);
       if (style.relief) {
@@ -438,7 +537,7 @@ function renderRoundChartSvg(grid: RoundGrid, opts: GridChartOptions): string {
         const mx = cx + midR * Math.cos(midA);
         const my = cy - midR * Math.sin(midA);
         const arcW = midR * dTheta;
-        parts.push(reliefMarkSvg(style.relief, mx, my, Math.min(rOut - rIn, arcW) * 0.9));
+        parts.push(reliefMarkSvg(style.relief, mx, my, Math.min(rOut - rIn, arcW) * 0.9, C));
       }
     }
   }
@@ -450,11 +549,11 @@ function renderRoundChartSvg(grid: RoundGrid, opts: GridChartOptions): string {
     const p = grid.plan[r];
     if (p.splitFromPrev) {
       parts.push(
-        `<circle cx="${fmt(cx)}" cy="${fmt(cy)}" r="${fmt(p.innerRadiusMm * scale)}" stroke="rgba(40,60,90,0.55)" stroke-width="1.2"/>`,
+        `<circle cx="${fmt(cx)}" cy="${fmt(cy)}" r="${fmt(p.innerRadiusMm * scale)}" stroke="${C.ringLine}" stroke-width="1.2"/>`,
       );
     }
   }
-  parts.push(`<circle cx="${fmt(cx)}" cy="${fmt(cy)}" r="${fmt(outerPx)}" stroke="rgba(25,30,40,0.6)" stroke-width="1.3"/>`);
+  parts.push(`<circle cx="${fmt(cx)}" cy="${fmt(cy)}" r="${fmt(outerPx)}" stroke="${C.ringLine}" stroke-width="1.3"/>`);
   parts.push('</g>');
 
   // Repeat sector marker (symmetry wedge)
@@ -468,8 +567,8 @@ function renderRoundChartSvg(grid: RoundGrid, opts: GridChartOptions): string {
     const ly = cy - (outerPx + 18) * Math.sin(midA);
     parts.push(
       `<g class="px-repeat-wedge">`,
-      `<line x1="${fmt(cx)}" y1="${fmt(cy)}" x2="${fmt(x1)}" y2="${fmt(y1)}" stroke="#2b6cb0" stroke-width="1.8" stroke-dasharray="5 3"/>`,
-      `<text x="${fmt(lx)}" y="${fmt(ly + 3)}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="600" fill="#2b6cb0">one repeat</text>`,
+      `<line x1="${fmt(cx)}" y1="${fmt(cy)}" x2="${fmt(x1)}" y2="${fmt(y1)}" stroke="${C.wedge}" stroke-width="1.8" stroke-dasharray="5 3"/>`,
+      `<text x="${fmt(lx)}" y="${fmt(ly + 3)}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="600" fill="${C.wedge}">one repeat</text>`,
       `</g>`,
     );
   }
@@ -482,8 +581,8 @@ function renderRoundChartSvg(grid: RoundGrid, opts: GridChartOptions): string {
     const ty = cy - (outerPx + 22) * Math.sin(seamAngle);
     parts.push(
       `<g class="px-seam">`,
-      `<line x1="${fmt(cx)}" y1="${fmt(cy)}" x2="${fmt(sx)}" y2="${fmt(sy)}" stroke="#c53030" stroke-width="2" stroke-dasharray="4 3"/>`,
-      `<text x="${fmt(tx)}" y="${fmt(ty + 3)}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="600" fill="#c53030">seam</text>`,
+      `<line x1="${fmt(cx)}" y1="${fmt(cy)}" x2="${fmt(sx)}" y2="${fmt(sy)}" stroke="${C.seam}" stroke-width="2" stroke-dasharray="4 3"/>`,
+      `<text x="${fmt(tx)}" y="${fmt(ty + 3)}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="600" fill="${C.seam}">seam</text>`,
       `</g>`,
     );
   }
@@ -492,14 +591,14 @@ function renderRoundChartSvg(grid: RoundGrid, opts: GridChartOptions): string {
   if (showNums) {
     const numAngle = seamAngle - 0.14;
     const step = grid.rings > 14 ? 2 : 1;
-    parts.push('<g class="px-round-nums" font-family="system-ui, sans-serif" font-size="9.5" fill="#1f2937">');
+    parts.push(`<g class="px-round-nums" font-family="system-ui, sans-serif" font-size="9.5" fill="${C.text}">`);
     for (let r = 0; r < grid.rings; r += step) {
       const p = grid.plan[r];
       const midR = 0.5 * (p.innerRadiusMm + p.radiusMm) * scale;
       const nx = cx + midR * Math.cos(numAngle);
       const ny = cy - midR * Math.sin(numAngle);
       parts.push(
-        `<circle cx="${fmt(nx)}" cy="${fmt(ny)}" r="6.5" fill="rgba(255,255,255,0.85)" stroke="rgba(0,0,0,0.18)" stroke-width="0.6"/>`,
+        `<circle cx="${fmt(nx)}" cy="${fmt(ny)}" r="6.5" fill="${C.badge}" fill-opacity="0.85" stroke="${C.badgeLine}" stroke-width="0.6"/>`,
         `<text x="${fmt(nx)}" y="${fmt(ny + 3.2)}" text-anchor="middle">${p.ring}</text>`,
       );
     }

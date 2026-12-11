@@ -106,8 +106,8 @@ export {
   rgbToHex,
 } from './image';
 
-export type { GridChartOptions } from './chart';
-export { pixelChartToSvg, roundCellPath } from './chart';
+export type { GridChartOptions, PixelChartColors } from './chart';
+export { PIXEL_CHART_PRINT, PIXEL_CHART_THEME, pixelChartToSvg, roundCellPath } from './chart';
 
 export type {
   GenerateRectOptions,

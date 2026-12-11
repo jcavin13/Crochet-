@@ -184,3 +184,22 @@ describe('stitch terms of the row-by-row guide and the chart legend (pattern ter
     expect(pixelTermsLabel('UK', 'US')).toBe('Stitch names in UK terms, as the pattern is written · the app’s own notes use US terms (Settings).');
   });
 });
+
+describe('the on-screen grid chart follows the theme (dark mode)', () => {
+  it('draws the chart with theme tokens, not a hard-coded white box or fixed text colours', () => {
+    for (const id of ['rect-tapestry-mountain-sunset-42', 'round-filet-compass-medallion', 'rect-relief-fpdc-lattice']) {
+      const ex = PIXEL_EXAMPLES.find((e) => e.id === id)!;
+      const html = renderToStaticMarkup(
+        <MemoryRouter>
+          <PixelEditor state={{ ...initialPixelState(), grid: ex.build(), paramsId: ex.paramsId }} setState={() => {}} />
+        </MemoryRouter>,
+      );
+      const a = html.indexOf('class="px-chart-box"');
+      const chart = html.slice(a, html.indexOf('</svg>', a));
+      expect(chart, id).toContain('class="px-bg"');
+      expect(chart, id).toMatch(/class="px-bg"[^>]*fill="var\(--surface/);
+      expect(chart, id).not.toMatch(/fill="#ffffff"|fill="#fff"|#2c333a|#4b5563|#1f2937|rgba\(/);
+      expect(chart, id).toMatch(/class="px-legend"[^>]*fill="var\(--ink/);
+    }
+  });
+});
