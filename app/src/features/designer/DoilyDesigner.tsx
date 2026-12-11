@@ -375,7 +375,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
           <p className="small muted">Picking a preset loads it into <button type="button" className="dz-link" onClick={() => patch({ mode: 'guided' })}>Build</button>, where every round can be changed.</p>
           <VintagePresets
             cat={cat} presetId={state.presetId}
-            onPick={(p) => pick(afterPick(p.slug, p.recon!))}
+            onPick={(p) => pick(afterPick(p.id, p.recon))}
           />
         </div>
       )}
@@ -448,7 +448,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
         <Stat k="Yarn" v={yarn.value} hint={yarn.hint} />
       </div>
 
-      {state.mode !== 'random' && state.presetId?.startsWith(AFTER) && <AfterSource cat={cat} slug={state.presetId.slice(AFTER.length)} made={result.pattern} />}
+      {state.mode !== 'random' && state.presetId?.startsWith(AFTER) && <AfterSource cat={cat} id={state.presetId} made={result.pattern} />}
 
       <Card flush className="dz-chart">
         {result.pattern

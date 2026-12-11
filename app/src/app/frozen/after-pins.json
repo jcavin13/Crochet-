@@ -1,0 +1,5070 @@
+{
+ "about": "The \"After vintage pieces\" presets of the doily designer, pinned (app/src/app/frozen/after.ts; generators_v7_plan.md, G12). Append-only: a pin is never edited, reordered or removed, because its preset is frozen text (data/presets, decision 65). Written by npm run after:pins.",
+ "pins": [
+  {
+   "id": "after:vintage-beeton-antimacassar-circle-8",
+   "slug": "vintage-beeton-antimacassar-circle-8",
+   "label": "After Crochet Antimacassar No. 276",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 8,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "spoked",
+        "st": "dc",
+        "ch": 1,
+        "per": 1,
+        "ring": "chain",
+        "ringCh": 4
+       }
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "covered",
+       "params": {
+        "ch": 7,
+        "per": 1,
+        "st": "dc",
+        "form": "fan",
+        "ends": 2,
+        "anchor": 0,
+        "fill": 9
+       }
+      },
+      {
+       "motif": "spokes",
+       "params": {
+        "st": "dc",
+        "ch": 9,
+        "per": 1
+       }
+      },
+      {
+       "motif": "picot"
+      },
+      {
+       "motif": "picotjoin",
+       "params": {
+        "crown": 0,
+        "st": "dc",
+        "ch": 12
+       }
+      },
+      {
+       "motif": "solid"
+      }
+     ],
+     "terms": "UK",
+     "title": "After Crochet Antimacassar No. 276: one circle",
+     "notes": "A reconstruction, by the designer's layers, of Beeton's Book of Needlework, 1870, Crochet Antimacassar No. 276 (corpus: vintage-beeton-antimacassar-circle-8); not the original pattern."
+    },
+    "exact": 2,
+    "technique": 2,
+    "total": 8,
+    "added": 1
+   }
+  },
+  {
+   "id": "after:vintage-beeton-clover-border",
+   "slug": "vintage-beeton-clover-border",
+   "label": "After No. 252. Crochet Border of clover-leaves, four figures",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 4,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "spoked",
+        "st": "dc",
+        "per": 2,
+        "ring": "mr"
+       }
+      },
+      {
+       "motif": "picot"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "mesh",
+       "params": {
+        "ch": 7
+       }
+      },
+      {
+       "motif": "picotloops",
+       "params": {
+        "picots": 1,
+        "ch": 2,
+        "mid": 0,
+        "picot": 5
+       }
+      }
+     ],
+     "terms": "UK",
+     "title": "After No. 252. Crochet Border of clover-leaves, four figures",
+     "notes": "A reconstruction, by the designer's layers, of Beeton's Book of Needlework, 1870, No. 252. Crochet Border of clover-leaves, four figures (corpus: vintage-beeton-clover-border); not the original pattern."
+    },
+    "exact": 0,
+    "technique": 1,
+    "total": 7,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-beeton-doyley-cone-star-7",
+   "slug": "vintage-beeton-doyley-cone-star-7",
+   "label": "After D'Oyley No. 5, pattern No. 4",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 7,
+     "rounds": [
+      {
+       "motif": "covered",
+       "params": {
+        "ch": 7,
+        "per": 1,
+        "st": "sc",
+        "form": "solid",
+        "anchor": 0,
+        "fill": 5,
+        "ringCh": 14
+       }
+      },
+      {
+       "motif": "points",
+       "params": {
+        "ch": 8,
+        "tall": "tr",
+        "per": 1
+       }
+      },
+      {
+       "motif": "mesh",
+       "params": {
+        "ch": 4,
+        "per": 6
+       }
+      }
+     ],
+     "terms": "UK",
+     "title": "After D'Oyley No. 5, pattern No. 4: seven-point star with loop-edged points",
+     "notes": "A reconstruction, by the designer's layers, of Beeton's Book of Needlework, 1870, D'Oyley No. 5, pattern No. 4 (corpus: vintage-beeton-doyley-cone-star-7); not the original pattern."
+    },
+    "exact": 2,
+    "technique": 3,
+    "total": 4,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-beeton-doyley-fan-rosette-6",
+   "slug": "vintage-beeton-doyley-fan-rosette-6",
+   "label": "After D'Oyley No. 8, pattern No. 2",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 6,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "solid",
+        "st": "sc",
+        "per": 2,
+        "ring": "chain",
+        "ringCh": 6
+       }
+      },
+      {
+       "motif": "mesh",
+       "params": {
+        "ch": 9,
+        "per": 1
+       }
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      }
+     ],
+     "terms": "UK",
+     "title": "After D'Oyley No. 8, pattern No. 2: six-fan rosette",
+     "notes": "A reconstruction, by the designer's layers, of Beeton's Book of Needlework, 1870, D'Oyley No. 8, pattern No. 2 (corpus: vintage-beeton-doyley-fan-rosette-6); not the original pattern."
+    },
+    "exact": 2,
+    "technique": 2,
+    "total": 4,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-beeton-doyley-flower-4",
+   "slug": "vintage-beeton-doyley-flower-4",
+   "label": "After D'Oyley No. 6, pattern No. 3",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 4,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "spoked",
+        "st": "sc",
+        "ch": 11,
+        "per": 1,
+        "ring": "chain",
+        "ringCh": 8
+       }
+      },
+      {
+       "motif": "picot"
+      }
+     ],
+     "terms": "UK",
+     "title": "After D'Oyley No. 6, pattern No. 3: four-petal picot flower",
+     "notes": "A reconstruction, by the designer's layers, of Beeton's Book of Needlework, 1870, D'Oyley No. 6, pattern No. 3 (corpus: vintage-beeton-doyley-flower-4); not the original pattern."
+    },
+    "exact": 1,
+    "technique": 1,
+    "total": 2,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-beeton-doyley-gap-wheel-28",
+   "slug": "vintage-beeton-doyley-gap-wheel-28",
+   "label": "After D'Oyley No. 1, pattern No. 8",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 14,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "solid",
+        "st": "tr",
+        "per": 2,
+        "ring": "chain",
+        "ringCh": 10
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 2
+       }
+      },
+      {
+       "motif": "spokes",
+       "params": {
+        "st": "dc",
+        "ch": 2,
+        "per": 2
+       }
+      },
+      {
+       "motif": "shells",
+       "params": {
+        "size": 3,
+        "gap": 0,
+        "ch": 1,
+        "alt": 0,
+        "per": 2
+       }
+      },
+      {
+       "motif": "mesh",
+       "params": {
+        "ch": 5,
+        "per": 2
+       }
+      }
+     ],
+     "terms": "UK",
+     "title": "After D'Oyley No. 1, pattern No. 8: wheel of double long stitches",
+     "notes": "A reconstruction, by the designer's layers, of Beeton's Book of Needlework, 1870, D'Oyley No. 1, pattern No. 8 (corpus: vintage-beeton-doyley-gap-wheel-28); not the original pattern."
+    },
+    "exact": 5,
+    "technique": 5,
+    "total": 5,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-beeton-doyley-layered-rose-6",
+   "slug": "vintage-beeton-doyley-layered-rose-6",
+   "label": "After D'Oyley No. 1, pattern No. 2",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 6,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "spoked",
+        "st": "sc",
+        "ch": 4,
+        "per": 1,
+        "ring": "chain",
+        "ringCh": 6
+       }
+      },
+      {
+       "motif": "rose",
+       "params": {
+        "petal": "fan",
+        "fill@0": 4,
+        "ch@1": 6,
+        "fill@2": 6,
+        "ch@3": 8,
+        "fill@4": 8,
+        "ch@5": 10,
+        "fill@6": 10,
+        "ch@7": 12,
+        "fill@8": 12,
+        "ch@9": 14,
+        "fill@10": 14,
+        "ch@11": 14,
+        "tiers": 6,
+        "back": 1
+       }
+      }
+     ],
+     "terms": "UK",
+     "title": "After D'Oyley No. 1, pattern No. 2: six-petal layered rose in six tiers",
+     "notes": "A reconstruction, by the designer's layers, of Beeton's Book of Needlework, 1870, D'Oyley No. 1, pattern No. 2 (corpus: vintage-beeton-doyley-layered-rose-6); not the original pattern."
+    },
+    "exact": 13,
+    "technique": 13,
+    "total": 13,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-beeton-doyley-loop-rose-5",
+   "slug": "vintage-beeton-doyley-loop-rose-5",
+   "label": "After D'Oyley No. 5, pattern No. 6",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 5,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "spoked",
+        "st": "sc",
+        "ch": 5,
+        "per": 1,
+        "ring": "chain",
+        "ringCh": 5
+       }
+      },
+      {
+       "motif": "rose",
+       "params": {
+        "petal": "loops",
+        "fill@0": 4,
+        "a": 3,
+        "ch@1": 7,
+        "fill@2": 4,
+        "a@2": 3,
+        "ch@3": 7,
+        "fill@4": 4,
+        "a@4": 3,
+        "ch@5": 7,
+        "fill@6": 4,
+        "a@6": 4,
+        "ch@7": 8,
+        "fill@8": 4,
+        "a@8": 5,
+        "tiers": 5,
+        "back": 0
+       }
+      }
+     ],
+     "terms": "UK",
+     "title": "After D'Oyley No. 5, pattern No. 6: five-petal rose of chain loops in four tiers",
+     "notes": "A reconstruction, by the designer's layers, of Beeton's Book of Needlework, 1870, D'Oyley No. 5, pattern No. 6 (corpus: vintage-beeton-doyley-loop-rose-5); not the original pattern."
+    },
+    "exact": 10,
+    "technique": 10,
+    "total": 10,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-beeton-doyley-mesh-wheel-8",
+   "slug": "vintage-beeton-doyley-mesh-wheel-8",
+   "label": "After D'Oyley No. 1, pattern No. 1",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 4,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "spoked",
+        "st": "sc",
+        "ch": 9,
+        "per": 2,
+        "ring": "chain",
+        "ringCh": 8
+       }
+      },
+      {
+       "motif": "shells",
+       "params": {
+        "size": 5,
+        "gap": 0,
+        "ch": 1,
+        "alt": 0,
+        "per": 2
+       }
+      },
+      {
+       "motif": "spokes",
+       "params": {
+        "st": "dc",
+        "ch": 9,
+        "per": 2
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "fill": 1.11
+       }
+      },
+      {
+       "motif": "net",
+       "params": {
+        "ch": 5,
+        "per": 11,
+        "rounds": 3,
+        "grow@1": 0,
+        "grow@2": 0
+       }
+      }
+     ],
+     "terms": "UK",
+     "title": "After D'Oyley No. 1, pattern No. 1: eight-fan wheel with a loop-mesh edge",
+     "notes": "A reconstruction, by the designer's layers, of Beeton's Book of Needlework, 1870, D'Oyley No. 1, pattern No. 1 (corpus: vintage-beeton-doyley-mesh-wheel-8); not the original pattern.",
+     "engine": 2
+    },
+    "exact": 6,
+    "technique": 7,
+    "total": 7,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-beeton-doyley-petal-5",
+   "slug": "vintage-beeton-doyley-petal-5",
+   "label": "After D'Oyley No. 9, pattern No. 3",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 5,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "spoked",
+        "st": "dc",
+        "ch": 3,
+        "per": 2,
+        "ring": "chain",
+        "ringCh": 8
+       }
+      },
+      {
+       "motif": "pointmesh",
+       "params": {
+        "point": 17,
+        "bar": 1,
+        "every": 2
+       }
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "picot"
+      }
+     ],
+     "terms": "UK",
+     "title": "After D'Oyley No. 9, pattern No. 3: five-petal flower with picots",
+     "notes": "A reconstruction, by the designer's layers, of Beeton's Book of Needlework, 1870, D'Oyley No. 9, pattern No. 3 (corpus: vintage-beeton-doyley-petal-5); not the original pattern.",
+     "engine": 2
+    },
+    "exact": 2,
+    "technique": 2,
+    "total": 4,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-beeton-doyley-petal-rosette-6",
+   "slug": "vintage-beeton-doyley-petal-rosette-6",
+   "label": "After D'Oyley No. 2, pattern No. 6",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 6,
+     "rounds": [
+      {
+       "motif": "covered",
+       "params": {
+        "ch": 5,
+        "per": 1,
+        "st": "dc",
+        "form": "fan",
+        "ends": 1,
+        "anchor": 0,
+        "fill": 5,
+        "ringCh": 6
+       }
+      },
+      {
+       "motif": "covered",
+       "params": {
+        "ch": 7,
+        "per": 1,
+        "st": "dc",
+        "form": "fan",
+        "ends": 2,
+        "anchor": 0,
+        "fill": 11
+       }
+      },
+      {
+       "motif": "covered",
+       "params": {
+        "ch": 11,
+        "per": 1,
+        "st": "dc",
+        "form": "fan",
+        "ends": 3,
+        "anchor": 0,
+        "fill": 15
+       }
+      }
+     ],
+     "terms": "UK",
+     "title": "After D'Oyley No. 2, pattern No. 6: six-petal rosette in three tiers",
+     "notes": "A reconstruction, by the designer's layers, of Beeton's Book of Needlework, 1870, D'Oyley No. 2, pattern No. 6 (corpus: vintage-beeton-doyley-petal-rosette-6); not the original pattern."
+    },
+    "exact": 6,
+    "technique": 6,
+    "total": 6,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-beeton-doyley-picot-rosette-6",
+   "slug": "vintage-beeton-doyley-picot-rosette-6",
+   "label": "After D'Oyley No. 6, pattern No. 4",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 6,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "spoked",
+        "st": "dc",
+        "ch": 4,
+        "per": 1,
+        "ring": "chain",
+        "ringCh": 6
+       }
+      },
+      {
+       "motif": "vstitch",
+       "params": {
+        "gap": 4,
+        "ch": 2,
+        "per": 1
+       }
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "picot"
+      }
+     ],
+     "terms": "UK",
+     "title": "After D'Oyley No. 6, pattern No. 4: six-loop rosette with picot trefoils",
+     "notes": "A reconstruction, by the designer's layers, of Beeton's Book of Needlework, 1870, D'Oyley No. 6, pattern No. 4 (corpus: vintage-beeton-doyley-picot-rosette-6); not the original pattern."
+    },
+    "exact": 2,
+    "technique": 2,
+    "total": 4,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-beeton-doyley-point-star-6",
+   "slug": "vintage-beeton-doyley-point-star-6",
+   "label": "After D'Oyley No. 9, pattern No. 1",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 6,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "spoked",
+        "st": "dc",
+        "ch": 3,
+        "per": 2,
+        "ring": "chain",
+        "ringCh": 10
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "fill": 1
+       }
+      },
+      {
+       "motif": "points",
+       "params": {
+        "ch": 11,
+        "tall": "dc",
+        "per": 1
+       }
+      },
+      {
+       "motif": "mesh",
+       "params": {
+        "ch": 5,
+        "per": 8
+       }
+      },
+      {
+       "motif": "fans",
+       "params": {
+        "form": "scallop",
+        "size": 7,
+        "ch": 0
+       }
+      }
+     ],
+     "terms": "UK",
+     "title": "After D'Oyley No. 9, pattern No. 1: six-point star with scalloped points",
+     "notes": "A reconstruction, by the designer's layers, of Beeton's Book of Needlework, 1870, D'Oyley No. 9, pattern No. 1 (corpus: vintage-beeton-doyley-point-star-6); not the original pattern.",
+     "engine": 2
+    },
+    "exact": 1,
+    "technique": 4,
+    "total": 5,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-beeton-doyley-rosette-11",
+   "slug": "vintage-beeton-doyley-rosette-11",
+   "label": "After D'Oyley No. 4, pattern No. 6",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 11,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "solid",
+        "st": "sc",
+        "per": 2,
+        "ring": "chain",
+        "ringCh": 11
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 0
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 1
+       }
+      },
+      {
+       "motif": "webarches",
+       "params": {
+        "st": "dc",
+        "pairs": 2,
+        "per": 1,
+        "ch@0": 5,
+        "fill@1": 3,
+        "bar@1": 4,
+        "picot": 3,
+        "ch@2": 7,
+        "fill@3": 4,
+        "bar@3": 4
+       }
+      }
+     ],
+     "terms": "UK",
+     "title": "After D'Oyley No. 4, pattern No. 6: eleven-point rosette",
+     "notes": "A reconstruction, by the designer's layers, of Beeton's Book of Needlework, 1870, D'Oyley No. 4, pattern No. 6 (corpus: vintage-beeton-doyley-rosette-11); not the original pattern."
+    },
+    "exact": 7,
+    "technique": 7,
+    "total": 7,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-beeton-doyley-rosette-4",
+   "slug": "vintage-beeton-doyley-rosette-4",
+   "label": "After D'Oyley No. 5, pattern No. 3",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 4,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "solid",
+        "st": "sc",
+        "per": 6,
+        "ring": "chain",
+        "ringCh": 16
+       }
+      },
+      {
+       "motif": "picot",
+       "params": {
+        "picot": 5,
+        "ch": 0,
+        "per": 1
+       }
+      },
+      {
+       "motif": "covered",
+       "params": {
+        "ch": 13,
+        "per": 1,
+        "st": "sc",
+        "form": "solid",
+        "anchor": 0,
+        "fill": 17
+       }
+      },
+      {
+       "motif": "spokes",
+       "params": {
+        "st": "dc",
+        "ch": 1
+       }
+      },
+      {
+       "motif": "pointmesh",
+       "params": {
+        "point": 5,
+        "bar": 1,
+        "every": 2
+       }
+      }
+     ],
+     "terms": "UK",
+     "title": "After D'Oyley No. 5, pattern No. 3: four-scallop rosette",
+     "notes": "A reconstruction, by the designer's layers, of Beeton's Book of Needlework, 1870, D'Oyley No. 5, pattern No. 3 (corpus: vintage-beeton-doyley-rosette-4); not the original pattern."
+    },
+    "exact": 4,
+    "technique": 6,
+    "total": 6,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-beeton-doyley-rosette-6",
+   "slug": "vintage-beeton-doyley-rosette-6",
+   "label": "After D'Oyley No. 5, Pattern No. 1",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 3,
+     "rounds": [
+      {
+       "motif": "covered",
+       "params": {
+        "ch": 7,
+        "per": 2,
+        "st": "sc",
+        "form": "solid",
+        "anchor": 0,
+        "fill": 11,
+        "ringCh": 8
+       }
+      },
+      {
+       "motif": "covered",
+       "params": {
+        "ch": 9,
+        "per": 4,
+        "st": "sc",
+        "form": "solid",
+        "anchor": 0,
+        "fill": 13
+       }
+      },
+      {
+       "motif": "covered",
+       "params": {
+        "ch": 7,
+        "per": 13,
+        "st": "sc",
+        "form": "solid",
+        "anchor": 0,
+        "fill": 5
+       }
+      }
+     ],
+     "terms": "UK",
+     "title": "After D'Oyley No. 5, Pattern No. 1: six-loop rosette",
+     "notes": "A reconstruction, by the designer's layers, of Beeton's Book of Needlework, 1870, D'Oyley No. 5, Pattern No. 1 (corpus: vintage-beeton-doyley-rosette-6); not the original pattern."
+    },
+    "exact": 6,
+    "technique": 6,
+    "total": 6,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-beeton-doyley-rosette-8",
+   "slug": "vintage-beeton-doyley-rosette-8",
+   "label": "After D'Oyley No. 2, Pattern No. 1",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 8,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "solid",
+        "st": "sc",
+        "per": 1,
+        "ring": "chain",
+        "ringCh": 4
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 1
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 1
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 0
+       }
+      },
+      {
+       "motif": "covered",
+       "params": {
+        "ch": 5,
+        "per": 1,
+        "st": "sc",
+        "form": "solid",
+        "anchor": 0,
+        "fill": 9,
+        "crest": 1,
+        "picot": 5
+       }
+      },
+      {
+       "motif": "covered",
+       "params": {
+        "ch": 11,
+        "per": 1,
+        "st": "sc",
+        "form": "solid",
+        "anchor": 0,
+        "fill": 15,
+        "crest": 1,
+        "picot": 5
+       }
+      },
+      {
+       "motif": "covered",
+       "params": {
+        "ch": 17,
+        "per": 1,
+        "st": "sc",
+        "form": "solid",
+        "anchor": 0,
+        "fill": 21
+       }
+      }
+     ],
+     "terms": "UK",
+     "title": "After D'Oyley No. 2, Pattern No. 1: eight-scallop rosette",
+     "notes": "A reconstruction, by the designer's layers, of Beeton's Book of Needlework, 1870, D'Oyley No. 2, Pattern No. 1 (corpus: vintage-beeton-doyley-rosette-8); not the original pattern."
+    },
+    "exact": 12,
+    "technique": 12,
+    "total": 12,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-beeton-doyley-star-16",
+   "slug": "vintage-beeton-doyley-star-16",
+   "label": "After D'Oyley No. 6, Pattern No. 1",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 6,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "solid",
+        "st": "sc",
+        "ring": "chain",
+        "ringCh": 7
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc"
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc"
+       }
+      },
+      {
+       "motif": "picot",
+       "params": {
+        "picot": 4,
+        "ch": 0,
+        "per": 1
+       }
+      },
+      {
+       "motif": "covered",
+       "params": {
+        "ch": 11,
+        "per": 1,
+        "st": "sc",
+        "form": "solid",
+        "anchor": 1,
+        "fill": 11,
+        "crest": 1,
+        "picot": 5
+       }
+      },
+      {
+       "motif": "covered",
+       "params": {
+        "ch": 15,
+        "per": 1,
+        "st": "sc",
+        "form": "solid",
+        "anchor": 1,
+        "fill": 15
+       }
+      },
+      {
+       "motif": "points",
+       "params": {
+        "ch": 7,
+        "tall": "tr"
+       }
+      }
+     ],
+     "terms": "UK",
+     "title": "After D'Oyley No. 6, Pattern No. 1: sixteen-point star",
+     "notes": "A reconstruction, by the designer's layers, of Beeton's Book of Needlework, 1870, D'Oyley No. 6, Pattern No. 1 (corpus: vintage-beeton-doyley-star-16); not the original pattern."
+    },
+    "exact": 4,
+    "technique": 10,
+    "total": 10,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-beeton-doyley-star-petals-8",
+   "slug": "vintage-beeton-doyley-star-petals-8",
+   "label": "After D'Oyley No. 5, pattern No. 2",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 8,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "spoked",
+        "st": "sc",
+        "ch": 5,
+        "per": 1,
+        "ring": "chain",
+        "ringCh": 8
+       }
+      },
+      {
+       "motif": "points",
+       "params": {
+        "ch": 6,
+        "tall": "dc",
+        "per": 1
+       }
+      },
+      {
+       "motif": "mesh",
+       "params": {
+        "ch": 5
+       }
+      },
+      {
+       "motif": "points",
+       "params": {
+        "ch": 7,
+        "tall": "tr",
+        "per": 1
+       }
+      },
+      {
+       "motif": "mesh",
+       "params": {
+        "ch": 5
+       }
+      },
+      {
+       "motif": "points",
+       "params": {
+        "ch": 7,
+        "tall": "tr",
+        "per": 1
+       }
+      },
+      {
+       "motif": "mesh",
+       "params": {
+        "ch": 6
+       }
+      },
+      {
+       "motif": "points",
+       "params": {
+        "ch": 8,
+        "tall": "tr",
+        "per": 1
+       }
+      },
+      {
+       "motif": "mesh",
+       "params": {
+        "ch": 6
+       }
+      },
+      {
+       "motif": "points",
+       "params": {
+        "ch": 8,
+        "tall": "tr",
+        "per": 1
+       }
+      }
+     ],
+     "terms": "UK",
+     "title": "After D'Oyley No. 5, pattern No. 2: eight-point star of petals in four tiers",
+     "notes": "A reconstruction, by the designer's layers, of Beeton's Book of Needlework, 1870, D'Oyley No. 5, pattern No. 2 (corpus: vintage-beeton-doyley-star-petals-8); not the original pattern."
+    },
+    "exact": 1,
+    "technique": 6,
+    "total": 10,
+    "added": 5
+   }
+  },
+  {
+   "id": "after:vintage-beeton-doyley-trefoil-3",
+   "slug": "vintage-beeton-doyley-trefoil-3",
+   "label": "After D'Oyley No. 2, pattern No. 2",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 3,
+     "rounds": [
+      {
+       "motif": "covered",
+       "params": {
+        "ch": 7,
+        "per": 1,
+        "st": "dc",
+        "form": "solid",
+        "anchor": 0,
+        "fill": 12,
+        "ringCh": 7
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "dc",
+        "inc": 12
+       }
+      },
+      {
+       "motif": "spokes",
+       "params": {
+        "st": "dc",
+        "ch": 2,
+        "per": 8
+       }
+      },
+      {
+       "motif": "shells",
+       "params": {
+        "size": 2,
+        "gap": 0,
+        "ch": 1,
+        "alt": 0,
+        "per": 8
+       }
+      },
+      {
+       "motif": "mesh",
+       "params": {
+        "ch": 5,
+        "per": 8
+       }
+      }
+     ],
+     "terms": "UK",
+     "title": "After D'Oyley No. 2, pattern No. 2: three-lobed round",
+     "notes": "A reconstruction, by the designer's layers, of Beeton's Book of Needlework, 1870, D'Oyley No. 2, pattern No. 2 (corpus: vintage-beeton-doyley-trefoil-3); not the original pattern."
+    },
+    "exact": 6,
+    "technique": 6,
+    "total": 6,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-beeton-doyley-wheel-10",
+   "slug": "vintage-beeton-doyley-wheel-10",
+   "label": "After D'Oyley No. 5, pattern No. 9",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 10,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "solid",
+        "st": "dc",
+        "per": 2,
+        "ring": "chain",
+        "ringCh": 10
+       }
+      },
+      {
+       "motif": "mesh",
+       "params": {
+        "ch": 9,
+        "per": 1
+       }
+      },
+      {
+       "motif": "mesh",
+       "params": {
+        "ch": 7,
+        "per": 1
+       }
+      },
+      {
+       "motif": "fans",
+       "params": {
+        "form": "scallop",
+        "size": 7,
+        "ch": 0
+       }
+      }
+     ],
+     "terms": "UK",
+     "title": "After D'Oyley No. 5, pattern No. 9: ten-petal wheel",
+     "notes": "A reconstruction, by the designer's layers, of Beeton's Book of Needlework, 1870, D'Oyley No. 5, pattern No. 9 (corpus: vintage-beeton-doyley-wheel-10); not the original pattern."
+    },
+    "exact": 4,
+    "technique": 4,
+    "total": 4,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-beeton-doyley-wheel-24",
+   "slug": "vintage-beeton-doyley-wheel-24",
+   "label": "After D'Oyley No. 1, pattern No. 10",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 24,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "spoked",
+        "st": "tr",
+        "ch": 1,
+        "per": 1,
+        "ring": "chain",
+        "ringCh": 8
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "fill": 1
+       }
+      },
+      {
+       "motif": "spokes",
+       "params": {
+        "st": "dc",
+        "ch": 2,
+        "per": 1
+       }
+      },
+      {
+       "motif": "mesh",
+       "params": {
+        "ch": 5,
+        "per": 1
+       }
+      }
+     ],
+     "terms": "UK",
+     "title": "After D'Oyley No. 1, pattern No. 10: twenty-four-spoke wheel",
+     "notes": "A reconstruction, by the designer's layers, of Beeton's Book of Needlework, 1870, D'Oyley No. 1, pattern No. 10 (corpus: vintage-beeton-doyley-wheel-24); not the original pattern."
+    },
+    "exact": 3,
+    "technique": 4,
+    "total": 4,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-beeton-point-rosette-11",
+   "slug": "vintage-beeton-point-rosette-11",
+   "label": "After No. 280. Crochet Rosette of eleven points",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 11,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "solid",
+        "st": "sc",
+        "per": 4,
+        "ring": "chain",
+        "ringCh": 22
+       }
+      },
+      {
+       "motif": "mesh",
+       "params": {
+        "ch": 7,
+        "per": 1
+       }
+      },
+      {
+       "motif": "points",
+       "params": {
+        "ch": 5,
+        "tall": "tr",
+        "per": 1
+       }
+      }
+     ],
+     "terms": "UK",
+     "title": "After No. 280. Crochet Rosette of eleven points",
+     "notes": "A reconstruction, by the designer's layers, of Beeton's Book of Needlework, 1870, No. 280. Crochet Rosette of eleven points (corpus: vintage-beeton-point-rosette-11); not the original pattern."
+    },
+    "exact": 2,
+    "technique": 2,
+    "total": 3,
+    "added": 1
+   }
+  },
+  {
+   "id": "after:vintage-caulfeild-raised-rose-6",
+   "slug": "vintage-caulfeild-raised-rose-6",
+   "label": "After Raised Rose in Crochet Cotton",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 6,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "solid",
+        "st": "sc",
+        "per": 2,
+        "ring": "chain",
+        "ringCh": 6
+       }
+      },
+      {
+       "motif": "mesh",
+       "params": {
+        "ch": 3,
+        "per": 1
+       }
+      },
+      {
+       "motif": "rose",
+       "params": {
+        "petal": "fan",
+        "fill@0": 4,
+        "ch@1": 4,
+        "fill@2": 5,
+        "ch@3": 5,
+        "fill@4": 7,
+        "tiers": 3,
+        "back": 0
+       }
+      },
+      {
+       "motif": "mesh",
+       "params": {
+        "ch": 3,
+        "per": 4
+       }
+      }
+     ],
+     "terms": "UK",
+     "title": "After Raised Rose in Crochet Cotton: one of the eight small roses",
+     "notes": "A reconstruction, by the designer's layers, of Caulfeild and Saward, The Dictionary of Needlework, 1882, Raised Rose in Crochet Cotton (corpus: vintage-caulfeild-raised-rose-6); not the original pattern."
+    },
+    "exact": 8,
+    "technique": 8,
+    "total": 8,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-caulfeild-raised-rose-8",
+   "slug": "vintage-caulfeild-raised-rose-8",
+   "label": "After Raised Rose in Crochet Cotton",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 8,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "solid",
+        "st": "sc",
+        "per": 2,
+        "ring": "chain",
+        "ringCh": 8
+       }
+      },
+      {
+       "motif": "mesh",
+       "params": {
+        "ch": 3,
+        "per": 1
+       }
+      },
+      {
+       "motif": "rose",
+       "params": {
+        "petal": "fan",
+        "fill@0": 4,
+        "ch@1": 4,
+        "fill@2": 5,
+        "ch@3": 5,
+        "fill@4": 7,
+        "ch@5": 6,
+        "fill@6": 9,
+        "ch@7": 7,
+        "fill@8": 11,
+        "tiers": 5,
+        "back": 0
+       }
+      },
+      {
+       "motif": "mesh",
+       "params": {
+        "ch": 7
+       }
+      }
+     ],
+     "terms": "UK",
+     "title": "After Raised Rose in Crochet Cotton: the large centre rose",
+     "notes": "A reconstruction, by the designer's layers, of Caulfeild and Saward, The Dictionary of Needlework, 1882, Raised Rose in Crochet Cotton (corpus: vintage-caulfeild-raised-rose-8); not the original pattern."
+    },
+    "exact": 11,
+    "technique": 12,
+    "total": 12,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-caulfeild-wool-aster-12",
+   "slug": "vintage-caulfeild-wool-aster-12",
+   "label": "After Wool Aster in Crochet",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 12,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "solid",
+        "st": "sc",
+        "per": 1,
+        "ring": "chain",
+        "ringCh": 5
+       }
+      },
+      {
+       "motif": "mesh",
+       "params": {
+        "ch": 1,
+        "per": 1
+       }
+      },
+      {
+       "motif": "picot"
+      },
+      {
+       "motif": "mesh",
+       "params": {
+        "ch": 1
+       }
+      },
+      {
+       "motif": "picot"
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "fill": 1
+       }
+      },
+      {
+       "motif": "mesh",
+       "params": {
+        "ch": 2,
+        "per": 1
+       }
+      },
+      {
+       "motif": "picot"
+      },
+      {
+       "motif": "picot"
+      },
+      {
+       "motif": "picot"
+      }
+     ],
+     "terms": "UK",
+     "title": "After Wool Aster in Crochet",
+     "notes": "A reconstruction, by the designer's layers, of Caulfeild and Saward, The Dictionary of Needlework, 1882, Wool Aster in Crochet (corpus: vintage-caulfeild-wool-aster-12); not the original pattern."
+    },
+    "exact": 2,
+    "technique": 5,
+    "total": 10,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-clark-button-5",
+   "slug": "vintage-clark-button-5",
+   "label": "After Buttons, No. 4, rows 1-3",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 5,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "solid",
+        "st": "dc",
+        "per": 3,
+        "ring": "mr"
+       }
+      },
+      {
+       "motif": "spokes",
+       "params": {
+        "st": "dc",
+        "ch": 4,
+        "per": 1
+       }
+      },
+      {
+       "motif": "fans",
+       "params": {
+        "form": "scallop",
+        "size": 7,
+        "ch": 0
+       }
+      }
+     ],
+     "terms": "US",
+     "title": "After Buttons, No. 4, rows 1-3",
+     "notes": "A reconstruction, by the designer's layers, of Clark's Crochet Book, 1915, Buttons, No. 4, rows 1-3 (corpus: vintage-clark-button-5); not the original pattern."
+    },
+    "exact": 2,
+    "technique": 3,
+    "total": 3,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-clark-coaster-doily-11",
+   "slug": "vintage-clark-coaster-doily-11",
+   "label": "After No. 221. Coaster Doily",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 11,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "solid",
+        "st": "sc",
+        "per": 2,
+        "ring": "chain",
+        "ringCh": 10
+       }
+      },
+      {
+       "motif": "spokes",
+       "params": {
+        "st": "dc",
+        "ch": 2,
+        "per": 1
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "fill": 1
+       }
+      },
+      {
+       "motif": "spokes",
+       "params": {
+        "st": "dc",
+        "ch": 4
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "fill": 1.25
+       }
+      },
+      {
+       "motif": "mesh",
+       "params": {
+        "ch": 6,
+        "per": 2
+       }
+      },
+      {
+       "motif": "mesh",
+       "params": {
+        "ch": 6,
+        "per": 2
+       }
+      }
+     ],
+     "terms": "US",
+     "title": "After No. 221. Coaster Doily",
+     "notes": "A reconstruction, by the designer's layers, of Clark's Crochet Book, 1915, No. 221. Coaster Doily (corpus: vintage-clark-coaster-doily-11); not the original pattern."
+    },
+    "exact": 3,
+    "technique": 6,
+    "total": 7,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-clark-popcorn-belt",
+   "slug": "vintage-clark-popcorn-belt",
+   "label": "After No. 237. Belt, first ten rows",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 13,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "spoked",
+        "st": "dc",
+        "ring": "mr"
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "dc",
+        "inc": 0
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "dc",
+        "inc": 0
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "dc",
+        "inc": 0
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "dc",
+        "inc": 0
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "dc",
+        "inc": 0
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "dc",
+        "inc": 0
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "dc",
+        "inc": 0
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "dc",
+        "inc": 0
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "dc",
+        "inc": 0
+       }
+      }
+     ],
+     "terms": "US",
+     "title": "After No. 237. Belt, first ten rows",
+     "notes": "A reconstruction, by the designer's layers, of Clark's Crochet Book, 1915, No. 237. Belt, first ten rows (corpus: vintage-clark-popcorn-belt); not the original pattern."
+    },
+    "exact": 0,
+    "technique": 7,
+    "total": 10,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-coats-1920-medallion-9",
+   "slug": "vintage-coats-1920-medallion-9",
+   "label": "After Medallion No. 20",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 9,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "solid",
+        "st": "dc",
+        "per": 2,
+        "ring": "chain",
+        "ringCh": 10
+       }
+      },
+      {
+       "motif": "spokes",
+       "params": {
+        "st": "dc",
+        "ch": 4,
+        "per": 1
+       }
+      },
+      {
+       "motif": "shells",
+       "params": {
+        "size": 5,
+        "gap": 0,
+        "ch": 7,
+        "alt": 0,
+        "per": 1
+       }
+      },
+      {
+       "motif": "clusters"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "fill": 1
+       }
+      },
+      {
+       "motif": "mesh",
+       "params": {
+        "ch": 7,
+        "per": 4
+       }
+      },
+      {
+       "motif": "picotloops",
+       "params": {
+        "picots": 1,
+        "ch": 3,
+        "mid": 6,
+        "picot": 3,
+        "per": 4
+       }
+      }
+     ],
+     "terms": "US",
+     "title": "After Medallion No. 20",
+     "notes": "A reconstruction, by the designer's layers, of J. & P. Coats Edgings, Insertions, Medallions Crochet Book No. 5, 1920, Medallion No. 20 (corpus: vintage-coats-1920-medallion-9); not the original pattern."
+    },
+    "exact": 3,
+    "technique": 4,
+    "total": 9,
+    "added": 1
+   }
+  },
+  {
+   "id": "after:vintage-corticelli-1919-oval-cover",
+   "slug": "vintage-corticelli-1919-oval-cover",
+   "label": "After Oval Cover No. 448b, rows 1-8",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 6,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "spoked",
+        "st": "dc",
+        "ring": "mr"
+       }
+      },
+      {
+       "motif": "wedges",
+       "params": {
+        "st": "dc",
+        "width": 3,
+        "ch": 2,
+        "rounds": 1
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "dc",
+        "fill": 1
+       }
+      },
+      {
+       "motif": "wedges",
+       "params": {
+        "st": "dc",
+        "width": 7,
+        "ch": 2,
+        "rounds": 1
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "dc",
+        "fill": 1
+       }
+      },
+      {
+       "motif": "wedges",
+       "params": {
+        "st": "dc",
+        "width": 11,
+        "ch": 2,
+        "rounds": 1
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "dc",
+        "fill": 1
+       }
+      },
+      {
+       "motif": "wedges",
+       "params": {
+        "st": "dc",
+        "width": 103,
+        "ch": 2,
+        "rounds": 1
+       }
+      }
+     ],
+     "terms": "US",
+     "title": "After Oval Cover No. 448b, rows 1-8",
+     "notes": "A reconstruction, by the designer's layers, of Corticelli Lessons in Crochet, Book No. 5, 1919, Oval Cover No. 448b, rows 1-8 (corpus: vintage-corticelli-1919-oval-cover); not the original pattern."
+    },
+    "exact": 0,
+    "technique": 5,
+    "total": 8,
+    "added": 3
+   }
+  },
+  {
+   "id": "after:vintage-corticelli-1919-wedge-wheel-8",
+   "slug": "vintage-corticelli-1919-wedge-wheel-8",
+   "label": "After Ornamental Doily with Open Star Center No. 449, rows 1-12",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 8,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "solid",
+        "st": "sc",
+        "per": 3,
+        "ring": "chain",
+        "ringCh": 5
+       }
+      },
+      {
+       "motif": "spokes",
+       "params": {
+        "st": "dc",
+        "ch": 3,
+        "per": 1
+       }
+      },
+      {
+       "motif": "spokes",
+       "params": {
+        "st": "dc",
+        "ch": 6,
+        "per": 1
+       }
+      },
+      {
+       "motif": "spokes",
+       "params": {
+        "st": "dc",
+        "ch": 8,
+        "per": 1
+       }
+      },
+      {
+       "motif": "spokes",
+       "params": {
+        "st": "dc",
+        "ch": 10,
+        "per": 1
+       }
+      },
+      {
+       "motif": "spokes",
+       "params": {
+        "st": "dc",
+        "ch": 12,
+        "per": 1
+       }
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      }
+     ],
+     "terms": "US",
+     "title": "After Ornamental Doily with Open Star Center No. 449, rows 1-12",
+     "notes": "A reconstruction, by the designer's layers, of Corticelli Lessons in Crochet, Book No. 5, 1919, Ornamental Doily with Open Star Center No. 449, rows 1-12 (corpus: vintage-corticelli-1919-wedge-wheel-8); not the original pattern."
+    },
+    "exact": 2,
+    "technique": 2,
+    "total": 12,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-dillmont-cluster-stitch",
+   "slug": "vintage-dillmont-cluster-stitch",
+   "label": "After Cluster stitch, fig. 426, as an insertion between plain rows",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 21,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "spoked",
+        "st": "sc",
+        "ring": "mr"
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 0
+       }
+      },
+      {
+       "motif": "clusters"
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "fill": 0.91
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 0
+       }
+      }
+     ],
+     "terms": "UK",
+     "title": "After Cluster stitch, fig. 426, as an insertion between plain rows",
+     "notes": "A reconstruction, by the designer's layers, of Dillmont, Encyclopedia of Needlework, 1890, Cluster stitch, fig. 426, as an insertion between plain rows (corpus: vintage-dillmont-cluster-stitch); not the original pattern."
+    },
+    "exact": 0,
+    "technique": 2,
+    "total": 5,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-dillmont-coloured-star-6",
+   "slug": "vintage-dillmont-coloured-star-6",
+   "label": "After Coloured star worked into a light ground",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 6,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "solid",
+        "st": "sc",
+        "per": 1,
+        "ring": "chain",
+        "ringCh": 3
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 1
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 1
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 1
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 1
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 1
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 1
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 1
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 1
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 1
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 1
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 1
+       }
+      }
+     ],
+     "terms": "UK",
+     "title": "After Coloured star worked into a light ground",
+     "notes": "A reconstruction, by the designer's layers, of Dillmont, Encyclopedia of Needlework, 1890, Coloured star worked into a light ground (corpus: vintage-dillmont-coloured-star-6); not the original pattern."
+    },
+    "exact": 1,
+    "technique": 12,
+    "total": 12,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-dillmont-hexagon-6",
+   "slug": "vintage-dillmont-hexagon-6",
+   "label": "After Crochet hexagon, fig. 442",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 6,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "solid",
+        "st": "sc",
+        "per": 2,
+        "ring": "chain",
+        "ringCh": 6
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 2
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 2
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 2
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 2
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 2
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 2
+       }
+      }
+     ],
+     "terms": "UK",
+     "title": "After Crochet hexagon, fig. 442",
+     "notes": "A reconstruction, by the designer's layers, of Dillmont, Encyclopedia of Needlework, 1890, Crochet hexagon, fig. 442 (corpus: vintage-dillmont-hexagon-6); not the original pattern."
+    },
+    "exact": 1,
+    "technique": 7,
+    "total": 7,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-hnm-1915-pinwheel-centrepiece-8",
+   "slug": "vintage-hnm-1915-pinwheel-centrepiece-8",
+   "label": "After Pin-Wheel Centrepiece No. 151-36, rounds 1-43",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 8,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "solid",
+        "st": "sc",
+        "per": 1,
+        "ring": "chain",
+        "ringCh": 3
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 1
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 1
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 1
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 1
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 1
+       }
+      },
+      {
+       "motif": "mesh"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      }
+     ],
+     "terms": "UK",
+     "title": "After Pin-Wheel Centrepiece No. 151-36, rounds 1-43",
+     "notes": "A reconstruction, by the designer's layers, of Home Needlework Magazine, January 1915, 1915, Pin-Wheel Centrepiece No. 151-36, rounds 1-43 (corpus: vintage-hnm-1915-pinwheel-centrepiece-8); not the original pattern."
+    },
+    "exact": 6,
+    "technique": 6,
+    "total": 43,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-hnm-1916-rose-medallion-8",
+   "slug": "vintage-hnm-1916-rose-medallion-8",
+   "label": "After Rose medallion of the Rose Luncheon Set, rounds 1-3",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 8,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "spoked",
+        "st": "dc",
+        "ch": 3,
+        "per": 1,
+        "ring": "chain",
+        "ringCh": 6
+       }
+      },
+      {
+       "motif": "shells",
+       "params": {
+        "size": 6,
+        "gap": 0,
+        "ch": 1,
+        "alt": 0
+       }
+      },
+      {
+       "motif": "solid"
+      }
+     ],
+     "terms": "UK",
+     "title": "After Rose medallion of the Rose Luncheon Set, rounds 1-3",
+     "notes": "A reconstruction, by the designer's layers, of Home Needlework Magazine, October 1916, 1916, Rose medallion of the Rose Luncheon Set, rounds 1-3 (corpus: vintage-hnm-1916-rose-medallion-8); not the original pattern."
+    },
+    "exact": 1,
+    "technique": 2,
+    "total": 3,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-irish-rosette-6",
+   "slug": "vintage-irish-rosette-6",
+   "label": "After Rosette of the lace Figure 26, Rounds 1-4",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 6,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "solid",
+        "st": "sc",
+        "per": 4,
+        "ring": "mr"
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "dc",
+        "inc": 4
+       }
+      },
+      {
+       "motif": "mesh"
+      },
+      {
+       "motif": "mesh",
+       "params": {
+        "ch": 16,
+        "per": 1
+       }
+      }
+     ],
+     "terms": "US",
+     "title": "After Rosette of the lace Figure 26, Rounds 1-4",
+     "notes": "A reconstruction, by the designer's layers, of Designs and Instructions for Irish Crochet Lace, 1910, Rosette of the lace Figure 26, Rounds 1-4 (corpus: vintage-irish-rosette-6); not the original pattern."
+    },
+    "exact": 2,
+    "technique": 3,
+    "total": 4,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-kerzman-leaf-rosette-8",
+   "slug": "vintage-kerzman-leaf-rosette-8",
+   "label": "After Rosette No. VI",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 8,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "solid",
+        "st": "sc",
+        "per": 2,
+        "ring": "chain",
+        "ringCh": 8
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 0
+       }
+      },
+      {
+       "motif": "spokes",
+       "params": {
+        "st": "dc",
+        "ch": 1,
+        "per": 2
+       }
+      },
+      {
+       "motif": "leaves",
+       "params": {
+        "ch": 11,
+        "shape": "graded",
+        "finish": "sc",
+        "tiers": 2,
+        "join": 0,
+        "every": 2
+       }
+      },
+      {
+       "motif": "mesh",
+       "params": {
+        "ch": 6,
+        "per": 2
+       }
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "vstitch",
+       "params": {
+        "gap": 3,
+        "ch": 3
+       }
+      },
+      {
+       "motif": "picot"
+      }
+     ],
+     "terms": "US",
+     "title": "After Rosette No. VI: two tiers of eight leaves with a trefoil edge",
+     "notes": "A reconstruction, by the designer's layers, of Kerzman, Crochet Series No. 3, 1883, Rosette No. VI (corpus: vintage-kerzman-leaf-rosette-8); not the original pattern."
+    },
+    "exact": 3,
+    "technique": 6,
+    "total": 11,
+    "added": 1
+   }
+  },
+  {
+   "id": "after:vintage-kerzman-ridged-square-4",
+   "slug": "vintage-kerzman-ridged-square-4",
+   "label": "After No. I. Square, ridged with mesh borders",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 4,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "spoked",
+        "st": "tr",
+        "ch": 9,
+        "per": 1,
+        "ring": "chain",
+        "ringCh": 9
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "fill": 1.22
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 2
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 2
+       }
+      },
+      {
+       "motif": "mesh"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "fill": 1.5
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 2
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 2
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 2
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 2
+       }
+      },
+      {
+       "motif": "mesh"
+      }
+     ],
+     "terms": "US",
+     "title": "After No. I. Square, ridged with mesh borders",
+     "notes": "A reconstruction, by the designer's layers, of Kerzman, Crochet Series No. 3, 1883, No. I. Square, ridged with mesh borders (corpus: vintage-kerzman-ridged-square-4); not the original pattern."
+    },
+    "exact": 0,
+    "technique": 7,
+    "total": 12,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-kerzman-rosette-8",
+   "slug": "vintage-kerzman-rosette-8",
+   "label": "After Rosette from the Square for Bedspread, Nos. XI-XII",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 8,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "solid",
+        "st": "sc",
+        "per": 1,
+        "ring": "chain",
+        "ringCh": 4
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 1
+       }
+      },
+      {
+       "motif": "spokes",
+       "params": {
+        "st": "dc",
+        "ch": 5,
+        "per": 1
+       }
+      },
+      {
+       "motif": "trefoil",
+       "params": {
+        "st": "dc",
+        "picots": 3,
+        "picot": 5,
+        "ch": 3
+       }
+      }
+     ],
+     "terms": "US",
+     "title": "After Rosette from the Square for Bedspread, Nos. XI-XII",
+     "notes": "A reconstruction, by the designer's layers, of Kerzman, Crochet Series No. 3, 1883, Rosette from the Square for Bedspread, Nos. XI-XII (corpus: vintage-kerzman-rosette-8); not the original pattern."
+    },
+    "exact": 4,
+    "technique": 4,
+    "total": 4,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-kerzman-scallop-edging",
+   "slug": "vintage-kerzman-scallop-edging",
+   "label": "After No. 16. Lace Edging, five scallops",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 3,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "spoked",
+        "st": "dc",
+        "ch": 4,
+        "ring": "mr"
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "fill": 1.25
+       }
+      },
+      {
+       "motif": "spokes",
+       "params": {
+        "st": "dc",
+        "ch": 4
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "fill": 1.25
+       }
+      },
+      {
+       "motif": "spokes",
+       "params": {
+        "st": "dc",
+        "ch": 4
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "fill": 1.25
+       }
+      },
+      {
+       "motif": "spokes",
+       "params": {
+        "st": "dc",
+        "ch": 4
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "fill": 1.25
+       }
+      },
+      {
+       "motif": "spokes",
+       "params": {
+        "st": "dc",
+        "ch": 4
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "fill": 1.25
+       }
+      }
+     ],
+     "terms": "US",
+     "title": "After No. 16. Lace Edging, five scallops",
+     "notes": "A reconstruction, by the designer's layers, of Kerzman, Crochet Series No. 4, 1883, No. 16. Lace Edging, five scallops (corpus: vintage-kerzman-scallop-edging); not the original pattern."
+    },
+    "exact": 0,
+    "technique": 5,
+    "total": 10,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-kerzman-shell-stitch",
+   "slug": "vintage-kerzman-shell-stitch",
+   "label": "After No. XII. Shell Stitch sample, raised clusters",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 20,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "spoked",
+        "st": "sc",
+        "ring": "mr"
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 0
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 0
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 0
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 0
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 0
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 0
+       }
+      }
+     ],
+     "terms": "US",
+     "title": "After No. XII. Shell Stitch sample, raised clusters",
+     "notes": "A reconstruction, by the designer's layers, of Kerzman, Crochet Series No. 1, 1883, No. XII. Shell Stitch sample, raised clusters (corpus: vintage-kerzman-shell-stitch); not the original pattern."
+    },
+    "exact": 0,
+    "technique": 2,
+    "total": 7,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-kirchmaier-filet-insertion",
+   "slug": "vintage-kirchmaier-filet-insertion",
+   "label": "After Filet insertion No. 16, Fig. 2, seven rows",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 22,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "spoked",
+        "st": "dc",
+        "ring": "mr"
+       }
+      },
+      {
+       "motif": "mesh"
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "dc"
+       }
+      },
+      {
+       "motif": "spokes",
+       "params": {
+        "st": "dc",
+        "ch": 2
+       }
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "dc"
+       }
+      },
+      {
+       "motif": "spokes",
+       "params": {
+        "st": "dc",
+        "ch": 2
+       }
+      }
+     ],
+     "terms": "US",
+     "title": "After Filet insertion No. 16, Fig. 2, seven rows",
+     "notes": "A reconstruction, by the designer's layers, of The New Filet Crochet Book, 1912, Filet insertion No. 16, Fig. 2, seven rows (corpus: vintage-kirchmaier-filet-insertion); not the original pattern."
+    },
+    "exact": 0,
+    "technique": 2,
+    "total": 7,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-lady-linked-ring-25",
+   "slug": "vintage-lady-linked-ring-25",
+   "label": "After Ring of the Handsome Antimacassar, or Couvre-pied",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 5,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "solid",
+        "st": "sc",
+        "per": 5,
+        "ring": "chain",
+        "ringCh": 25
+       }
+      },
+      {
+       "motif": "mesh",
+       "params": {
+        "ch": 1,
+        "per": 5
+       }
+      },
+      {
+       "motif": "mesh",
+       "params": {
+        "ch": 1,
+        "per": 5
+       }
+      }
+     ],
+     "terms": "UK",
+     "title": "After Ring of the Handsome Antimacassar, or Couvre-pied",
+     "notes": "A reconstruction, by the designer's layers, of The Lady's Crochet-Book, 1879, Ring of the Handsome Antimacassar, or Couvre-pied (corpus: vintage-lady-linked-ring-25); not the original pattern."
+    },
+    "exact": 3,
+    "technique": 3,
+    "total": 3,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-lady-star-5",
+   "slug": "vintage-lady-star-5",
+   "label": "After Antimacassar star of five points",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 5,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "spoked",
+        "st": "dc",
+        "ch": 5,
+        "per": 1,
+        "ring": "chain",
+        "ringCh": 8
+       }
+      },
+      {
+       "motif": "shells",
+       "params": {
+        "size": 4,
+        "gap": 3,
+        "ch": 0,
+        "alt": 0,
+        "per": 1
+       }
+      },
+      {
+       "motif": "shells",
+       "params": {
+        "size": 6,
+        "gap": 3,
+        "ch": 5,
+        "alt": 1
+       }
+      },
+      {
+       "motif": "shells",
+       "params": {
+        "size": 6,
+        "gap": 3,
+        "ch": 5,
+        "alt": 1
+       }
+      },
+      {
+       "motif": "shells",
+       "params": {
+        "size": 6,
+        "gap": 3,
+        "ch": 5,
+        "alt": 1
+       }
+      },
+      {
+       "motif": "fans",
+       "params": {
+        "form": "scallop",
+        "ch": 0
+       }
+      }
+     ],
+     "terms": "UK",
+     "title": "After Antimacassar star of five points",
+     "notes": "A reconstruction, by the designer's layers, of The Lady's Crochet-Book, 1879, Antimacassar star of five points (corpus: vintage-lady-star-5); not the original pattern."
+    },
+    "exact": 1,
+    "technique": 2,
+    "total": 6,
+    "added": 1
+   }
+  },
+  {
+   "id": "after:vintage-lambert-star-bottom-7",
+   "slug": "vintage-lambert-star-bottom-7",
+   "label": "After Star-shaped bag bottom with vandyke border",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 7,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "solid",
+        "st": "sc",
+        "per": 2,
+        "ring": "chain",
+        "ringCh": 14
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 1
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 1
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 1
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 1
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 1
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 1
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 1
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 1
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 1
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 1
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 1
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 1
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 1
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 1
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 1
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 1
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 0
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 0
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 0
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 0
+       }
+      }
+     ],
+     "terms": "UK",
+     "title": "After Star-shaped bag bottom with vandyke border",
+     "notes": "A reconstruction, by the designer's layers, of Miss Lambert, My Crochet Sampler, 1847, Star-shaped bag bottom with vandyke border (corpus: vintage-lambert-star-bottom-7); not the original pattern."
+    },
+    "exact": 18,
+    "technique": 21,
+    "total": 21,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-mee-doily-block-wheel-9",
+   "slug": "vintage-mee-doily-block-wheel-9",
+   "label": "After Sixth Doily",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 9,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "spoked",
+        "st": "sc",
+        "ch": 4,
+        "per": 1,
+        "ring": "mr"
+       }
+      },
+      {
+       "motif": "net",
+       "params": {
+        "ch": 4,
+        "per": 1,
+        "rounds": 3,
+        "grow@1": 1,
+        "grow@2": 1
+       }
+      },
+      {
+       "motif": "shells",
+       "params": {
+        "size": 6,
+        "gap": 0,
+        "ch": 3,
+        "alt": 0,
+        "per": 1
+       }
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "mesh",
+       "params": {
+        "ch": 4
+       }
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "dc",
+        "fill": 1
+       }
+      }
+     ],
+     "terms": "UK",
+     "title": "After Sixth Doily: nine blocks of long stitches in a widening open ground",
+     "notes": "A reconstruction, by the designer's layers, of Mee, Crochet Explained and Illustrated, Second Series, 1846, Sixth Doily (corpus: vintage-mee-doily-block-wheel-9); not the original pattern."
+    },
+    "exact": 5,
+    "technique": 5,
+    "total": 12,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-mee-doily-column-wheel-10",
+   "slug": "vintage-mee-doily-column-wheel-10",
+   "label": "After Sixteenth Doily",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 10,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "spoked",
+        "st": "dc",
+        "ch": 3,
+        "per": 2,
+        "ring": "mr"
+       }
+      },
+      {
+       "motif": "net",
+       "params": {
+        "ch": 4,
+        "per": 2,
+        "rounds": 4,
+        "grow@1": 0,
+        "grow@2": 0,
+        "grow@3": 1
+       }
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "mesh",
+       "params": {
+        "ch": 5
+       }
+      },
+      {
+       "motif": "mesh",
+       "params": {
+        "ch": 6
+       }
+      },
+      {
+       "motif": "mesh",
+       "params": {
+        "ch": 7
+       }
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "dc",
+        "fill": 1
+       }
+      }
+     ],
+     "terms": "UK",
+     "title": "After Sixteenth Doily: ten columns of long stitches between growing loops",
+     "notes": "A reconstruction, by the designer's layers, of Mee, Crochet Explained and Illustrated, Second Series, 1846, Sixteenth Doily (corpus: vintage-mee-doily-column-wheel-10); not the original pattern.",
+     "engine": 2
+    },
+    "exact": 5,
+    "technique": 5,
+    "total": 12,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-mee-doily-fan-wheel-8",
+   "slug": "vintage-mee-doily-fan-wheel-8",
+   "label": "After Fifth Doily",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 8,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "spoked",
+        "st": "dc",
+        "ch": 4,
+        "per": 1,
+        "ring": "mr"
+       }
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "fill": 1
+       }
+      },
+      {
+       "motif": "mesh"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "dc",
+        "fill": 0.5
+       }
+      }
+     ],
+     "terms": "UK",
+     "title": "After Fifth Doily: eight widening fans that split into sixteen V-groups",
+     "notes": "A reconstruction, by the designer's layers, of Mee, Crochet Explained and Illustrated, Second Series, 1846, Fifth Doily (corpus: vintage-mee-doily-fan-wheel-8); not the original pattern."
+    },
+    "exact": 1,
+    "technique": 1,
+    "total": 10,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-mee-doily-loop-wheel-10",
+   "slug": "vintage-mee-doily-loop-wheel-10",
+   "label": "After Fourteenth Doily, Rounds 1-12",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 10,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "spoked",
+        "st": "dc",
+        "ch": 2,
+        "per": 1,
+        "ring": "mr"
+       }
+      },
+      {
+       "motif": "shells",
+       "params": {
+        "size": 2,
+        "gap": 0,
+        "ch": 4,
+        "alt": 0,
+        "per": 1
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "fill": 1
+       }
+      },
+      {
+       "motif": "mesh",
+       "params": {
+        "ch": 4,
+        "per": 2
+       }
+      },
+      {
+       "motif": "mesh",
+       "params": {
+        "ch": 5,
+        "per": 2
+       }
+      },
+      {
+       "motif": "mesh",
+       "params": {
+        "ch": 6,
+        "per": 2
+       }
+      },
+      {
+       "motif": "mesh",
+       "params": {
+        "ch": 7,
+        "per": 2
+       }
+      },
+      {
+       "motif": "mesh",
+       "params": {
+        "ch": 9,
+        "per": 2
+       }
+      },
+      {
+       "motif": "shells",
+       "params": {
+        "size": 4,
+        "gap": 5,
+        "ch": 5,
+        "alt": 0,
+        "per": 2
+       }
+      },
+      {
+       "motif": "mesh",
+       "params": {
+        "ch": 5,
+        "per": 4
+       }
+      },
+      {
+       "motif": "covered",
+       "params": {
+        "ch": 4,
+        "per": 4,
+        "st": "sc",
+        "form": "solid",
+        "anchor": 1,
+        "fill": 1
+       }
+      }
+     ],
+     "terms": "UK",
+     "title": "After Fourteenth Doily, Rounds 1-12: loop rounds from 10 to 20 to 40",
+     "notes": "A reconstruction, by the designer's layers, of Mee, Crochet Explained and Illustrated, Second Series, 1846, Fourteenth Doily, Rounds 1-12 (corpus: vintage-mee-doily-loop-wheel-10); not the original pattern."
+    },
+    "exact": 6,
+    "technique": 8,
+    "total": 12,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-mee-doily-wedge-wheel-6",
+   "slug": "vintage-mee-doily-wedge-wheel-6",
+   "label": "After First Doily",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 6,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "spoked",
+        "st": "dc",
+        "ch": 3,
+        "per": 1,
+        "ring": "mr"
+       }
+      },
+      {
+       "motif": "wedges",
+       "params": {
+        "st": "dc",
+        "width": 3,
+        "ch": 4,
+        "rounds": 1
+       }
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "spokes",
+       "params": {
+        "st": "dc",
+        "ch": 2,
+        "per": 8
+       }
+      },
+      {
+       "motif": "spokes",
+       "params": {
+        "st": "dc",
+        "ch": 2,
+        "per": 8
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "dc",
+        "fill": 1
+       }
+      },
+      {
+       "motif": "mesh",
+       "params": {
+        "ch": 7,
+        "per": 8
+       }
+      },
+      {
+       "motif": "shells",
+       "params": {
+        "size": 4,
+        "gap": 3,
+        "ch": 2,
+        "alt": 0,
+        "per": 8
+       }
+      },
+      {
+       "motif": "mesh",
+       "params": {
+        "ch": 8,
+        "per": 8
+       }
+      }
+     ],
+     "terms": "UK",
+     "title": "After First Doily: six solid wedges opening into a mesh, with a loop edge",
+     "notes": "A reconstruction, by the designer's layers, of Mee, Crochet Explained and Illustrated, Second Series, 1846, First Doily (corpus: vintage-mee-doily-wedge-wheel-6); not the original pattern."
+    },
+    "exact": 3,
+    "technique": 6,
+    "total": 13,
+    "added": 1
+   }
+  },
+  {
+   "id": "after:vintage-orr-1915-star-doily-10",
+   "slug": "vintage-orr-1915-star-doily-10",
+   "label": "After Star Lunch Set, Small Piece (doily), rows 1-12",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 10,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "spoked",
+        "st": "sc",
+        "ch": 2,
+        "per": 1,
+        "ring": "chain",
+        "ringCh": 6
+       }
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "mesh",
+       "params": {
+        "ch": 2
+       }
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "mesh",
+       "params": {
+        "ch": 2,
+        "per": 12
+       }
+      }
+     ],
+     "terms": "US",
+     "title": "After Star Lunch Set, Small Piece (doily), rows 1-12",
+     "notes": "A reconstruction, by the designer's layers, of Anne Orr, Center Pieces and Lunch Sets in Crochet Work, Plate No. 10, 1915, Star Lunch Set, Small Piece (doily), rows 1-12 (corpus: vintage-orr-1915-star-doily-10); not the original pattern."
+    },
+    "exact": 0,
+    "technique": 1,
+    "total": 12,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-priscilla-1912-layered-rose-6",
+   "slug": "vintage-priscilla-1912-layered-rose-6",
+   "label": "After Figure 26. Medallion, the rose (rows 1-12)",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 6,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "solid",
+        "st": "sc",
+        "per": 3,
+        "ring": "chain",
+        "ringCh": 7
+       }
+      },
+      {
+       "motif": "mesh",
+       "params": {
+        "ch": 5,
+        "per": 1
+       }
+      },
+      {
+       "motif": "rose",
+       "params": {
+        "petal": "fan",
+        "fill@0": 7,
+        "ch@1": 6,
+        "fill@2": 9,
+        "ch@3": 7,
+        "fill@4": 11,
+        "ch@5": 8,
+        "fill@6": 13,
+        "ch@7": 9,
+        "fill@8": 15,
+        "ch@9": 10,
+        "fill@10": 17,
+        "tiers": 6,
+        "back": 0
+       }
+      }
+     ],
+     "terms": "US",
+     "title": "After Figure 26. Medallion, the rose (rows 1-12)",
+     "notes": "A reconstruction, by the designer's layers, of The Priscilla Irish Crochet Book No. 2, 1912, Figure 26. Medallion, the rose (rows 1-12) (corpus: vintage-priscilla-1912-layered-rose-6); not the original pattern."
+    },
+    "exact": 13,
+    "technique": 13,
+    "total": 13,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-priscilla-1914-fan-medallion-16",
+   "slug": "vintage-priscilla-1914-fan-medallion-16",
+   "label": "After Figure 46. Medallion",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 16,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "spoked",
+        "st": "tr",
+        "ch": 2,
+        "per": 1,
+        "ring": "chain",
+        "ringCh": 10
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "fill": 1.5
+       }
+      },
+      {
+       "motif": "wedges",
+       "params": {
+        "st": "dc",
+        "width": 3,
+        "ch": 3,
+        "rounds": 1
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "dc",
+        "fill": 1.33
+       }
+      }
+     ],
+     "terms": "US",
+     "title": "After Figure 46. Medallion",
+     "notes": "A reconstruction, by the designer's layers, of The Priscilla Bedspread Book, 1914, Figure 46. Medallion (corpus: vintage-priscilla-1914-fan-medallion-16); not the original pattern."
+    },
+    "exact": 2,
+    "technique": 4,
+    "total": 4,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-priscilla-gap-shell-rosette-6",
+   "slug": "vintage-priscilla-gap-shell-rosette-6",
+   "label": "After Figure 67. Doily, rounds 1-4",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 6,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "solid",
+        "st": "sc",
+        "per": 2,
+        "ring": "chain",
+        "ringCh": 4
+       }
+      },
+      {
+       "motif": "covered",
+       "params": {
+        "ch": 3,
+        "per": 1,
+        "st": "dc",
+        "form": "solid",
+        "anchor": 0,
+        "fill": 6
+       }
+      },
+      {
+       "motif": "gapshells",
+       "params": {
+        "st": "dc",
+        "size": 12,
+        "per": 1
+       }
+      }
+     ],
+     "terms": "US",
+     "title": "After Figure 67. Doily, rounds 1-4",
+     "notes": "A reconstruction, by the designer's layers, of Priscilla Crochet Book: Centrepieces and Doilies, 1915, Figure 67. Doily, rounds 1-4 (corpus: vintage-priscilla-gap-shell-rosette-6); not the original pattern."
+    },
+    "exact": 4,
+    "technique": 4,
+    "total": 4,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-priscilla-irish-doily-16",
+   "slug": "vintage-priscilla-irish-doily-16",
+   "label": "After Irish Crochet Doily",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 16,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "solid",
+        "st": "dc",
+        "ring": "chain",
+        "ringCh": 8
+       }
+      },
+      {
+       "motif": "spokes",
+       "params": {
+        "st": "dc",
+        "ch": 3
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "dc",
+        "fill": 1
+       }
+      },
+      {
+       "motif": "spokes",
+       "params": {
+        "st": "dc",
+        "ch": 3
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "dc",
+        "fill": 1
+       }
+      },
+      {
+       "motif": "picotloops",
+       "params": {
+        "picots": 4,
+        "ch": 2,
+        "mid": 7,
+        "picot": 5,
+        "per": 1
+       }
+      },
+      {
+       "motif": "covered",
+       "params": {
+        "ch": 10,
+        "per": 1,
+        "st": "dc",
+        "form": "solid",
+        "anchor": 1,
+        "fill": 11
+       }
+      },
+      {
+       "motif": "wedges",
+       "params": {
+        "st": "sc",
+        "width": 7,
+        "ch": 5,
+        "rounds": 4,
+        "taper@1": 2,
+        "taper@2": 2,
+        "taper@3": 1
+       }
+      },
+      {
+       "motif": "picotloops",
+       "params": {
+        "picots": 1,
+        "ch": 3,
+        "mid": 0,
+        "picot": 5,
+        "per": 4
+       }
+      }
+     ],
+     "terms": "US",
+     "title": "After Irish Crochet Doily",
+     "notes": "A reconstruction, by the designer's layers, of Priscilla Centrepieces and Doilies, 1915, Irish Crochet Doily (corpus: vintage-priscilla-irish-doily-16); not the original pattern."
+    },
+    "exact": 7,
+    "technique": 13,
+    "total": 13,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-priscilla-pair-wheel-6",
+   "slug": "vintage-priscilla-pair-wheel-6",
+   "label": "After Figure 76. Doily, rounds 1-5",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 6,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "solid",
+        "st": "dc",
+        "per": 3,
+        "ring": "chain",
+        "ringCh": 8
+       }
+      },
+      {
+       "motif": "vstitch",
+       "params": {
+        "gap": 3,
+        "ch": 2,
+        "per": 1
+       }
+      },
+      {
+       "motif": "shells",
+       "params": {
+        "size": 7,
+        "gap": 0,
+        "ch": 1,
+        "alt": 0,
+        "per": 1
+       }
+      },
+      {
+       "motif": "spokes",
+       "params": {
+        "st": "dc",
+        "ch": 1,
+        "per": 7
+       }
+      },
+      {
+       "motif": "shells",
+       "params": {
+        "size": 2,
+        "gap": 0,
+        "ch": 1,
+        "alt": 0,
+        "per": 6
+       }
+      }
+     ],
+     "terms": "US",
+     "title": "After Figure 76. Doily, rounds 1-5",
+     "notes": "A reconstruction, by the designer's layers, of Priscilla Crochet Book: Centrepieces and Doilies, 1915, Figure 76. Doily, rounds 1-5 (corpus: vintage-priscilla-pair-wheel-6); not the original pattern."
+    },
+    "exact": 5,
+    "technique": 5,
+    "total": 5,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-priscilla-plate-doily-15",
+   "slug": "vintage-priscilla-plate-doily-15",
+   "label": "After Plate Doily",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 15,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "solid",
+        "st": "dc",
+        "per": 1,
+        "ring": "chain",
+        "ringCh": 8
+       }
+      },
+      {
+       "motif": "spokes",
+       "params": {
+        "st": "dc",
+        "ch": 2,
+        "per": 1
+       }
+      },
+      {
+       "motif": "spokes",
+       "params": {
+        "st": "dc",
+        "ch": 3,
+        "per": 1
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "fill": 1
+       }
+      },
+      {
+       "motif": "mesh",
+       "params": {
+        "ch": 5,
+        "per": 1
+       }
+      },
+      {
+       "motif": "widen",
+       "params": {
+        "st": "dc",
+        "size": 5,
+        "ch": 3,
+        "per": 1,
+        "gap": "v",
+        "rounds": 3,
+        "close": 2
+       }
+      },
+      {
+       "motif": "wedges",
+       "params": {
+        "st": "dc",
+        "width": 9,
+        "ch": 3,
+        "rounds": 1
+       }
+      },
+      {
+       "motif": "wedges",
+       "params": {
+        "st": "dc",
+        "width": 7,
+        "ch": 5,
+        "rounds": 1
+       }
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "dc",
+        "fill": 1
+       }
+      },
+      {
+       "motif": "net",
+       "params": {
+        "ch": 12,
+        "rounds": 6,
+        "grow@1": 0,
+        "grow@2": 0,
+        "grow@3": 0,
+        "grow@4": 0,
+        "grow@5": 0
+       }
+      }
+     ],
+     "terms": "US",
+     "title": "After Plate Doily",
+     "notes": "A reconstruction, by the designer's layers, of Priscilla Centrepieces and Doilies, 1915, Plate Doily (corpus: vintage-priscilla-plate-doily-15); not the original pattern."
+    },
+    "exact": 8,
+    "technique": 15,
+    "total": 20,
+    "added": 1
+   }
+  },
+  {
+   "id": "after:vintage-priscilla-star-medallion-8",
+   "slug": "vintage-priscilla-star-medallion-8",
+   "label": "After Star medallion from Doily Fig. 88",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 8,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "spoked",
+        "st": "tr",
+        "ch": 5,
+        "per": 1,
+        "ring": "chain",
+        "ringCh": 8
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "fill": 1.4
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "dc",
+        "inc": 0
+       }
+      },
+      {
+       "motif": "gathered",
+       "params": {
+        "base": "tr",
+        "legs": 3,
+        "ch": 6,
+        "per": 2
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "fill": 1.17
+       }
+      },
+      {
+       "motif": "wedges",
+       "params": {
+        "st": "dc",
+        "width": 12,
+        "ch": 5,
+        "rounds": 5,
+        "taper@1": 0,
+        "taper@2": 0,
+        "taper@3": 4,
+        "taper@4": 4
+       }
+      }
+     ],
+     "terms": "US",
+     "title": "After Star medallion from Doily Fig. 88",
+     "notes": "A reconstruction, by the designer's layers, of Priscilla Centrepieces and Doilies, 1915, Star medallion from Doily Fig. 88 (corpus: vintage-priscilla-star-medallion-8); not the original pattern."
+    },
+    "exact": 8,
+    "technique": 10,
+    "total": 10,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-priscilla-star-mesh-doily-5",
+   "slug": "vintage-priscilla-star-mesh-doily-5",
+   "label": "After Figure 80. Doily, rounds 1-32",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 5,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "spoked",
+        "st": "sc",
+        "ch": 5,
+        "per": 1,
+        "ring": "chain",
+        "ringCh": 5
+       }
+      },
+      {
+       "motif": "wedgestar",
+       "params": {
+        "grow": 10,
+        "taper": 10,
+        "form": "spiral",
+        "q": 3,
+        "c": 3,
+        "ch": 5
+       }
+      },
+      {
+       "motif": "mesh",
+       "params": {
+        "ch": 5,
+        "per": 11
+       }
+      },
+      {
+       "motif": "covered",
+       "params": {
+        "ch": 7,
+        "per": 11,
+        "st": "dc",
+        "form": "solid",
+        "anchor": 0,
+        "fill": 4
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "dc",
+        "inc": 11
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "dc",
+        "inc": 0
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "dc",
+        "inc": 11
+       }
+      },
+      {
+       "motif": "pairmesh",
+       "params": {
+        "st": "tr",
+        "ch": 2,
+        "skip": 1
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "dc",
+        "fill": 1
+       }
+      },
+      {
+       "motif": "mesh",
+       "params": {
+        "ch": 5
+       }
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      }
+     ],
+     "terms": "US",
+     "title": "After Figure 80. Doily, rounds 1-32",
+     "notes": "A reconstruction, by the designer's layers, of Priscilla Crochet Book: Centrepieces and Doilies, 1915, Figure 80. Doily, rounds 1-32 (corpus: vintage-priscilla-star-mesh-doily-5); not the original pattern."
+    },
+    "exact": 23,
+    "technique": 28,
+    "total": 32,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-priscilla-tatting-ball",
+   "slug": "vintage-priscilla-tatting-ball",
+   "label": "After Balls for the Opera Bag",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 10,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "solid",
+        "st": "sc",
+        "per": 1,
+        "ring": "chain",
+        "ringCh": 4
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 1
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 0
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 0
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 0
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc"
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc"
+       }
+      }
+     ],
+     "terms": "US",
+     "title": "After Balls for the Opera Bag",
+     "notes": "A reconstruction, by the designer's layers, of Priscilla Tatting Book No. 2, 1915, Balls for the Opera Bag (corpus: vintage-priscilla-tatting-ball); not the original pattern."
+    },
+    "exact": 5,
+    "technique": 6,
+    "total": 7,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-priscilla-tatting-butterfly-body",
+   "slug": "vintage-priscilla-tatting-butterfly-body",
+   "label": "After Figure 115 Butterfly",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 8,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "solid",
+        "st": "sc",
+        "per": 1,
+        "ring": "chain",
+        "ringCh": 4
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 1
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 0
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 0
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc"
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 1
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 0
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 0
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc"
+       }
+      }
+     ],
+     "terms": "US",
+     "title": "After Figure 115 Butterfly: body in crochet, rounds 1-9",
+     "notes": "A reconstruction, by the designer's layers, of Priscilla Tatting Book No. 2, 1915, Figure 115 Butterfly (corpus: vintage-priscilla-tatting-butterfly-body); not the original pattern."
+    },
+    "exact": 4,
+    "technique": 7,
+    "total": 9,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-priscilla-tatting-ornament",
+   "slug": "vintage-priscilla-tatting-ornament",
+   "label": "After Crocheted ornament for the Jabot, Figure 29",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 10,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "solid",
+        "st": "sc",
+        "per": 1,
+        "ring": "chain",
+        "ringCh": 4
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 1
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 0
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 0
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 0
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 0
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "inc": 0
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc"
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc"
+       }
+      }
+     ],
+     "terms": "US",
+     "title": "After Crocheted ornament for the Jabot, Figure 29",
+     "notes": "A reconstruction, by the designer's layers, of Priscilla Tatting Book No. 2, 1915, Crocheted ornament for the Jabot, Figure 29 (corpus: vintage-priscilla-tatting-ornament); not the original pattern."
+    },
+    "exact": 7,
+    "technique": 7,
+    "total": 9,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-riego-medieval-rose-6",
+   "slug": "vintage-riego-medieval-rose-6",
+   "label": "After The Medieval Rose",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 3,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "solid",
+        "st": "sc",
+        "per": 4,
+        "ring": "chain",
+        "ringCh": 6
+       }
+      },
+      {
+       "motif": "covered",
+       "params": {
+        "ch": 4,
+        "per": 2,
+        "st": "dc",
+        "form": "fan",
+        "ends": 1,
+        "anchor": 0,
+        "fill": 6
+       }
+      },
+      {
+       "motif": "covered",
+       "params": {
+        "ch": 4,
+        "per": 2,
+        "st": "dc",
+        "form": "fan",
+        "ends": 1,
+        "anchor": 0,
+        "fill": 9
+       }
+      },
+      {
+       "motif": "covered",
+       "params": {
+        "ch": 6,
+        "per": 2,
+        "st": "dc",
+        "form": "fan",
+        "ends": 1,
+        "anchor": 0,
+        "fill": 12
+       }
+      },
+      {
+       "motif": "mesh"
+      }
+     ],
+     "terms": "UK",
+     "title": "After The Medieval Rose",
+     "notes": "A reconstruction, by the designer's layers, of Riego, The Crochet Book: Prize Medal Antimacassars, 1870, The Medieval Rose (corpus: vintage-riego-medieval-rose-6); not the original pattern."
+    },
+    "exact": 7,
+    "technique": 7,
+    "total": 8,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-riego-vine-leaf-3",
+   "slug": "vintage-riego-vine-leaf-3",
+   "label": "After Vine leaf",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 3,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "spoked",
+        "st": "sc",
+        "ch": 11,
+        "per": 1,
+        "ring": "chain",
+        "ringCh": 7
+       }
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "mesh",
+       "params": {
+        "ch": 4
+       }
+      }
+     ],
+     "terms": "UK",
+     "title": "After Vine leaf: three-lobed leaf in turned rounds",
+     "notes": "A reconstruction, by the designer's layers, of Riego, The Crochet Book: Prize Medal Antimacassars, Antimacassar Vine Pattern, 1st Leaf, 1870, Vine leaf (corpus: vintage-riego-vine-leaf-3); not the original pattern."
+    },
+    "exact": 0,
+    "technique": 1,
+    "total": 3,
+    "added": 1
+   }
+  },
+  {
+   "id": "after:vintage-rundall-fan-medallion-4",
+   "slug": "vintage-rundall-fan-medallion-4",
+   "label": "After Fig. 19 medallion of four fans",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 4,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "solid",
+        "st": "sc",
+        "per": 5,
+        "ring": "chain",
+        "ringCh": 10
+       }
+      },
+      {
+       "motif": "mesh",
+       "params": {
+        "ch": 7
+       }
+      },
+      {
+       "motif": "shells",
+       "params": {
+        "size": 12,
+        "gap": 3,
+        "ch": 0,
+        "alt": 0
+       }
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "picot"
+      }
+     ],
+     "terms": "US",
+     "title": "After Fig. 19 medallion of four fans",
+     "notes": "A reconstruction, by the designer's layers, of Rundall, 1915, Fig. 19 medallion of four fans (corpus: vintage-rundall-fan-medallion-4); not the original pattern."
+    },
+    "exact": 1,
+    "technique": 3,
+    "total": 5,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-rundall-point-medallion-8",
+   "slug": "vintage-rundall-point-medallion-8",
+   "label": "After Fig. 14 medallion of eight cluster points",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 8,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "spoked",
+        "st": "tr",
+        "ch": 4,
+        "per": 1,
+        "ring": "chain",
+        "ringCh": 8
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "dc",
+        "fill": 1.25
+       }
+      },
+      {
+       "motif": "mesh"
+      },
+      {
+       "motif": "clusters"
+      },
+      {
+       "motif": "mesh",
+       "params": {
+        "ch": 9,
+        "per": 1
+       }
+      },
+      {
+       "motif": "picot"
+      }
+     ],
+     "terms": "US",
+     "title": "After Fig. 14 medallion of eight cluster points",
+     "notes": "A reconstruction, by the designer's layers, of Rundall, 1915, Fig. 14 medallion of eight cluster points (corpus: vintage-rundall-point-medallion-8); not the original pattern."
+    },
+    "exact": 1,
+    "technique": 3,
+    "total": 6,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-white-cosy-rosette-8",
+   "slug": "vintage-white-cosy-rosette-8",
+   "label": "After Rosette in three shades of red, from the Crochet Teapot-Cosy No. 17",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 8,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "solid",
+        "st": "sc",
+        "per": 1,
+        "ring": "chain",
+        "ringCh": 5
+       }
+      },
+      {
+       "motif": "mesh"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      }
+     ],
+     "terms": "US",
+     "title": "After Rosette in three shades of red, from the Crochet Teapot-Cosy No. 17",
+     "notes": "A reconstruction, by the designer's layers, of Instructions for Crochet Work, 1888, 1888, Rosette in three shades of red, from the Crochet Teapot-Cosy No. 17 (corpus: vintage-white-cosy-rosette-8); not the original pattern."
+    },
+    "exact": 1,
+    "technique": 1,
+    "total": 4,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-white-fringe-wheel-20",
+   "slug": "vintage-white-fringe-wheel-20",
+   "label": "After Wheel from the Fringe Tidy No. 24 x",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 20,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "solid",
+        "st": "sc",
+        "ring": "chain",
+        "ringCh": 8
+       }
+      },
+      {
+       "motif": "spokes",
+       "params": {
+        "st": "dc",
+        "ch": 3
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "fill": 1.33
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "dc",
+        "inc": 0
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "dc",
+        "inc": 1
+       }
+      },
+      {
+       "motif": "spokes",
+       "params": {
+        "st": "dc",
+        "ch": 1,
+        "per": 2
+       }
+      },
+      {
+       "motif": "trefoil",
+       "params": {
+        "st": "sc",
+        "picots": 3,
+        "picot": 4,
+        "ch": 2
+       }
+      }
+     ],
+     "terms": "US",
+     "title": "After Wheel from the Fringe Tidy No. 24 x",
+     "notes": "A reconstruction, by the designer's layers, of Instructions for Crochet Work, 1888, 1888, Wheel from the Fringe Tidy No. 24 x (corpus: vintage-white-fringe-wheel-20); not the original pattern."
+    },
+    "exact": 0,
+    "technique": 6,
+    "total": 7,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-white-mat-leaves-8",
+   "slug": "vintage-white-mat-leaves-8",
+   "label": "After Crochet Mat No. 21",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 8,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "solid",
+        "st": "sc",
+        "per": 2,
+        "ring": "chain",
+        "ringCh": 6
+       }
+      },
+      {
+       "motif": "spokes",
+       "params": {
+        "st": "dc",
+        "ch": 1,
+        "per": 2
+       }
+      },
+      {
+       "motif": "leaves",
+       "params": {
+        "ch": 10,
+        "shape": "even",
+        "finish": "slst",
+        "tiers": 2,
+        "join": 0,
+        "every": 2
+       }
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "vstitch",
+       "params": {
+        "gap": 2,
+        "ch": 3,
+        "per": 3
+       }
+      },
+      {
+       "motif": "trefoil",
+       "params": {
+        "st": "sc",
+        "picots": 3,
+        "picot": 4,
+        "ch": 2
+       }
+      }
+     ],
+     "terms": "US",
+     "title": "After Crochet Mat No. 21: the centre wheel of sixteen leaves",
+     "notes": "A reconstruction, by the designer's layers, of Instructions for Crochet Work, 1888, 1888, Crochet Mat No. 21 (corpus: vintage-white-mat-leaves-8); not the original pattern."
+    },
+    "exact": 6,
+    "technique": 7,
+    "total": 9,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-white-wheel-12",
+   "slug": "vintage-white-wheel-12",
+   "label": "After Wheel from the tidy No. 19",
+   "like": 1,
+   "recon": {
+    "spec": {
+     "symmetry": 12,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "solid",
+        "st": "dc",
+        "per": 2,
+        "ring": "chain",
+        "ringCh": 8
+       }
+      },
+      {
+       "motif": "vstitch",
+       "params": {
+        "gap": 1,
+        "ch": 1,
+        "per": 1
+       }
+      },
+      {
+       "motif": "picotjoin",
+       "params": {
+        "crown": 1,
+        "tall": "dc",
+        "picots": 3,
+        "picot": 4,
+        "a": 2,
+        "per": 1,
+        "st": "sc",
+        "ch": 7
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "dc",
+        "fill": 1
+       }
+      },
+      {
+       "motif": "vstitch",
+       "params": {
+        "gap": 2,
+        "ch": 3,
+        "per": 2
+       }
+      },
+      {
+       "motif": "trefoil",
+       "params": {
+        "st": "sc",
+        "picots": 3,
+        "picot": 4,
+        "ch": 2
+       }
+      }
+     ],
+     "terms": "US",
+     "title": "After Wheel from the tidy No. 19",
+     "notes": "A reconstruction, by the designer's layers, of Instructions for Crochet Work, 1888, 1888, Wheel from the tidy No. 19 (corpus: vintage-white-wheel-12); not the original pattern."
+    },
+    "exact": 5,
+    "technique": 6,
+    "total": 7,
+    "added": 0
+   }
+  }
+ ]
+}

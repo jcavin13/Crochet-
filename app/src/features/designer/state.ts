@@ -8,6 +8,7 @@ import { paramSetById, paramsFile, type ParamSet } from '@/core/params';
 import { moreLike, vintageSpec } from '@/core/mine/vintage';
 import type { Catalogue } from '@/core/mine/catalogue';
 import { vintagePriors } from '@/core/generate/vintage/priors';
+import { likeBase } from '@/app/frozen/after';
 import { generateOval, type OvalDesign, type OvalSpec } from '@/core/generate/oval';
 import type { GeneratorCall } from '@/app/frozen/key';
 import type { SavedSettings } from '@/store/types';
@@ -183,7 +184,9 @@ export function specOf(state: DesignerState, cat?: Catalogue | null): DoilySpec 
     const lo = Math.min(r.roundsMin, r.roundsMax), hi = Math.max(r.roundsMin, r.roundsMax);
     if ((r.vintage || r.like) && cat) {
       const params = paramsOf(state);
-      const base = r.like ? cat.patterns.find((p) => p.slug === r.like)?.recon?.spec : undefined;
+      // the piece's pinned reconstruction for the page's version (app/frozen/after.ts), not the live
+      // catalogue's, so regenerating the catalogue moves no "more like this" seed
+      const base = r.like ? likeBase(r.like, r.vintageVersion) : undefined;
       const spec = base
         ? moreLike(base, r.seed, priorsOf(r), { params })
         : vintageSpec(r.seed, priorsOf(r), { params, rounds: [lo, hi], terms: state.terms });
@@ -281,11 +284,11 @@ export function ovalPick(p: { id: string; title: string; oval: OvalSpec }): Part
   return { presetId: p.id, title: p.title, oval: p.oval, mode: 'presets', target: { shape: 'flat' } };
 }
 
-/** Picking a vintage reconstruction ("After …", the catalogue's `recon`). */
-export function afterPick(slug: string, recon: { spec: DoilySpec }): Pick<DesignerState, 'symmetry' | 'rounds'> & Partial<DesignerState> {
+/** Picking a vintage reconstruction ("After …", a pinned `recon`, app/frozen/after.ts) by its preset id. */
+export function afterPick(id: string, recon: { spec: DoilySpec }): Pick<DesignerState, 'symmetry' | 'rounds'> & Partial<DesignerState> {
   return {
     symmetry: recon.spec.symmetry, rounds: recon.spec.rounds as Layer[],
-    presetId: AFTER_PREFIX + slug, title: recon.spec.title ?? '', target: { shape: 'flat' }, mirror: undefined, engine: recon.spec.engine, oval: undefined,
+    presetId: id, title: recon.spec.title ?? '', target: { shape: 'flat' }, mirror: undefined, engine: recon.spec.engine, oval: undefined,
   };
 }
 /** Preset ids of vintage reconstructions (vintage.tsx `AFTER`). */

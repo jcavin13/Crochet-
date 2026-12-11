@@ -17,8 +17,6 @@ import { ALL_EDGING_PRESETS } from '@/core/edging';
 import { MOTIF_PRESETS } from '@/core/motif';
 import { PRESETS as SHAPE_PRESETS } from '@/core/amigurumi';
 import { paramSetById, paramsFile } from '@/core/params';
-import type { Catalogue } from '@/core/mine/catalogue';
-import catalogueJson from '@/core/mine/catalogue.json';
 import { afterPick, doilyCall, initialState, initialSnow, ovalPick, presetPick, type DesignerState } from '@/features/designer/state';
 import { initialMandala, layersSpec, mandalaParams, mandalaPresetPick, type MandalaState } from '@/features/designer/mandala/state';
 import { snowParams } from '@/features/designer/snowflake/params';
@@ -27,6 +25,7 @@ import { initialState as motifInitial } from '@/features/motif/design/state';
 import { INITIAL as SHAPE_INITIAL, fromPreset, revolveOptionsOf, shapeCall, shapeGauge, shapeTitle, type ShapeState } from '@/features/amigurumi/shapeState';
 import { DEMOS } from '@/features/blanket/demos';
 import type { GeneratorCall } from './key';
+import { AFTER_PINS } from './after';
 
 export type Designer = 'doily' | 'mandala' | 'snowflake' | 'edging' | 'motif' | 'amigurumi' | 'blanket';
 export const DESIGNERS: Designer[] = ['doily', 'mandala', 'snowflake', 'edging', 'motif', 'amigurumi', 'blanket'];
@@ -43,18 +42,23 @@ export interface CatalogEntry {
 
 const fileOf = (id: string) => id.replace(/[^a-z0-9-]+/gi, '-').replace(/^-+|-+$/g, '').toLowerCase();
 
+/** The doily page's generator call for a preset picked on a fresh page. */
+export function doilyPresetCall(patch: Partial<DesignerState>): GeneratorCall {
+  const { spec: _s, params: _p, ...call } = doilyCall({ ...initialState, mode: 'presets', ...patch });
+  return call;
+}
+
 function doily(): CatalogEntry[] {
   const out: CatalogEntry[] = [];
   const add = (id: string, label: string, patch: Partial<DesignerState>) => {
-    const { spec: _s, params: _p, ...call } = doilyCall({ ...initialState, mode: 'presets', ...patch });
-    out.push({ designer: 'doily', id, label, file: fileOf(id), call });
+    out.push({ designer: 'doily', id, label, file: fileOf(id), call: doilyPresetCall(patch) });
   };
   for (const p of PRESETS) add(p.id, p.label, presetPick(p, 'classic', initialState));
   for (const p of [...DOILY_RECIPES, ...OFFERED_DOILY_RECIPES, ...CATALOGUE3_PRESETS, ...ROUND_RECIPES]) add(p.id, p.label, presetPick(p, 'recipe', initialState));
   for (const p of OVAL_PRESETS) add(p.id, p.label, ovalPick(p));
-  // the vintage reconstructions offered under "After vintage pieces" (vintage.tsx afterPieces)
-  const cat = catalogueJson as unknown as Catalogue;
-  for (const p of cat.patterns.filter((x) => x.vintage && x.recon)) add(`after:${p.slug}`, `After ${p.short.split(':')[0]}`, afterPick(p.slug, p.recon!));
+  // the vintage reconstructions offered under "After vintage pieces" (vintage.tsx), from their pins
+  // (after.ts), never from the live catalogue: regenerating it cannot move a frozen preset's key
+  for (const p of AFTER_PINS) add(p.id, p.label, afterPick(p.id, p.recon));
   return out;
 }
 
