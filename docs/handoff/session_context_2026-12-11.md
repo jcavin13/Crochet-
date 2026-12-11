@@ -39,6 +39,7 @@ standing instructions, and how batches are integrated. The owner is not named he
   copied into the repo, never reproduced, the designer never named in repo files.
 
 - 2026-12-11: round 2 arrived (about 10,900 lines, 68 files), unpacked at `<scratchpad>/pixel_in2`, not incorporated. Two Opus reviewers are verifying it item by item against the round-2 prompt (core/tests/claims; editor/design). Note: it puts node scripts with file side effects (`build-examples.ts`, `export-contact-data.ts`, `sweep.ts`) inside `app/src/core/pixel/`, which breaks the core-is-pure rule unless moved to `app/scripts/`.
+- 2026-12-11: round 2 reviewed: core mergeable after small fixes (A1–A7 confirmed fixed), product partly. Round-3 prompt at `docs/handoff/pixel_expansion_round3_prompt_2026-12-11.md`; it tells Gemini to start from an updated snapshot. The owner asked (via another session) for three fixes in-house, no merge without their okay: RS rows right to left (pictures not mirrored), guide and legend follow the pattern's terms, chart follows dark mode. An Opus agent is doing these in a local worktree (round 2 committed as received, then one commit per fix). When it reports: review, then build the updated snapshot zip for Gemini (round-2 files + fixes) to send with the round-3 prompt. Do not push pixel code to the dev branch or merge without the owner's okay.
 
 ## Waiting on the owner
 
