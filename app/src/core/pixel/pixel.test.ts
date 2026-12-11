@@ -19,6 +19,9 @@ import {
   DEFAULT_CHECK_THRESHOLDS,
   FILET_HDC_MAX_START_SECTORS,
   FILET_HOLD_BEFORE_SPLIT,
+  FILET_SPLIT_NEXT_TOL,
+  FILET_SPLIT_NEXT_TOL_EARLY,
+  FILET_SPLIT_NOW_TOL,
   FILET_SOLVER_OPEN_SWITCH,
   FLOATED_BAND_GAP_ROWS,
   PIXEL_EXAMPLES,
@@ -59,6 +62,7 @@ import {
   validateRoundPlanOptions,
   writePixelPattern,
   type PixelGrid,
+  type PixelStitchKind,
   type RectGrid,
   type RoundGrid,
 } from './index';
@@ -778,7 +782,7 @@ describe('C2, R5 & Q1: deterministic seeded generators, variety gate & 35 golden
       'rect-relief': ['f51163ef', '3c91de2f', '8fe29ba7', '4063be03', 'fbf0bd3c'],
       'round-tapestry': ['9d079f9e', '45fa416b', '0957a2c4', '6704c0af', '3ac792ab'],
       'round-filet': ['c90baf60', '21327a92', 'c1a8cc3c', '2e547b3f', '9bddbd78'],
-      'round-relief': ['31d599c5', '314c76f9', '804c3654', '69fdbc55', '4831668a'],
+      'round-relief': ['c53474ce', 'a36858f7', '68ac4b46', 'f949618c', '4831668a'],
     });
   });
 });
@@ -902,6 +906,16 @@ describe('round-3 fix 3: round relief increases are worked as plain stitches, po
     expect(verifyPixelGraph(pat.graph, g, WORSTED).wrongCells).toBe(0);
     const flat = analyzeFlatness(pat.graph, WORSTED, { rule: 'v0.4.4' });
     expect(flat.rounds.every((r) => r.class === 'flat' && !r.slackOnly)).toBe(true);
+  });
+
+  it('does not bunch increases into one plain gap (core review: bunched increases drift the picture)', () => {
+    // 24 -> 30: six increases, even spacing 4. A single plain gap of 6 stitches must not take them all;
+    // neighbouring increases stay at least 2 (half the spacing) apart.
+    const kinds: PixelStitchKind[] = [];
+    for (let i = 0; i < 30; i++) kinds.push(i >= 12 && i < 18 ? 'plain' : 'fp');
+    const incs = [...reliefIncreaseTargets(kinds, 24, 30, 6)].sort((a, b) => a - b);
+    expect(incs).toHaveLength(6);
+    for (let q = 1; q < incs.length; q++) expect(incs[q] - incs[q - 1], `gap ${q}`).toBeGreaterThanOrEqual(2);
   });
 
   it('places increases on plain pairs when the round has room, textured stitch first otherwise', () => {
@@ -1085,5 +1099,54 @@ describe('round-3 fix 5: counts and labels agree', () => {
   it('the colour key names only the colours (no stitch abbreviation tacked onto colour A)', () => {
     const svg = pixelChartToSvg(buildPixelExample('rect-tapestry-diamond-coaster')!, {});
     expect(svg).not.toMatch(/A: [^<]*\((sc|hdc|dc|tile)\)/);
+  });
+});
+
+describe('core review pins: severities, seam wording, split tolerance', () => {
+  it('WIDE_RELIEF is a warning (adjacent popcorns, and a row more than 10% too wide)', () => {
+    const adj = createRectGrid({ width: 8, height: 4, mode: 'stitch', baseStitch: 'dc' });
+    adj.cells[1][3] = { kind: 'stitch', stitch: 'popcorn' };
+    adj.cells[1][4] = { kind: 'stitch', stitch: 'popcorn' };
+    const a = checkPixelGrid(adj, WORSTED);
+    expect(a.warnings.find((w) => w.code === 'WIDE_RELIEF')?.severity).toBe('warning');
+    expect(a.ok).toBe(false);
+
+    const wide = createRectGrid({ width: 8, height: 4, mode: 'stitch', baseStitch: 'dc' });
+    for (const c of [0, 2, 4, 6]) wide.cells[1][c] = { kind: 'stitch', stitch: 'popcorn' }; // +20%, none adjacent
+    const w = checkPixelGrid(wide, WORSTED);
+    const found = w.warnings.find((x) => x.code === 'WIDE_RELIEF');
+    expect(found?.severity).toBe('warning');
+    expect(found?.message).toMatch(/expand a row by \+\d+%/);
+  });
+
+  it('RING1_RELIEF_FALLBACK is a warning', () => {
+    const g = createRoundGrid({ rings: 3, mode: 'stitch', baseStitch: 'dc', params: WORSTED });
+    g.cells[0][0] = { kind: 'stitch', stitch: 'bp' };
+    const found = checkPixelGrid(g, WORSTED).warnings.find((w) => w.code === 'RING1_RELIEF_FALLBACK');
+    expect(found?.severity).toBe('warning');
+  });
+
+  it('filet split tolerances: the hdc 14-spoke plan holds 14 spokes through Round 7 (a 0.10 "split now" tolerance would split a round early)', () => {
+    expect([FILET_SPLIT_NOW_TOL, FILET_SPLIT_NEXT_TOL_EARLY, FILET_SPLIT_NEXT_TOL, FILET_HOLD_BEFORE_SPLIT]).toEqual([0.08, 0.08, 0.14, 5]);
+    const sectors = (st: 'dc' | 'hdc', S: number) => planRoundFilet(20, WORSTED, { stitch: st, startSectors: S }).map((r) => r.sectors);
+    // Round 7 -> 8 is the first split: at Round 7, |e'| lies between 0.08 and 0.10
+    expect(sectors('hdc', 14)).toEqual([...Array(7).fill(14), ...Array(9).fill(28), ...Array(4).fill(56)]);
+  });
+
+  it('seam crossing every-round-full-ring case: info with the full-ring wording; a part ring with no better spoke: info with the other wording', () => {
+    // Every round one colour all round (rounds 2 and 4 in colour B): no join position avoids them
+    const full = createRoundGrid({ rings: 5, mode: 'color', baseStitch: 'sc', startSectors: 6, palette: PAL.slice(0, 2), params: WORSTED });
+    for (const r of [1, 3]) for (let s = 0; s < full.cells[r].length; s++) full.cells[r][s] = { kind: 'color', key: PAL[1].key };
+    const f = checkPixelGrid(full, WORSTED).warnings.find((w) => w.code === 'SEAM_CUTS_MOTIF');
+    expect(f?.severity).toBe('info');
+    expect(f?.message).toMatch(/^Every round is a full ring of one colour, so the join seam runs through the colour on 2 rounds\.$/);
+
+    // Round 2 all B except one cell: not every round is full, but no aligned spoke crosses fewer rounds
+    const part = createRoundGrid({ rings: 5, mode: 'color', baseStitch: 'sc', startSectors: 6, palette: PAL.slice(0, 2), params: WORSTED });
+    for (let s = 0; s < part.cells[1].length; s++) part.cells[1][s] = { kind: 'color', key: PAL[1].key };
+    part.cells[2][3] = { kind: 'color', key: PAL[1].key };
+    const p = checkPixelGrid(part, WORSTED).warnings.find((w) => w.code === 'SEAM_CUTS_MOTIF');
+    expect(p?.severity).toBe('info');
+    expect(p?.message).toMatch(/every aligned join position crosses at least as many/);
   });
 });

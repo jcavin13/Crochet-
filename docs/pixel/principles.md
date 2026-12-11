@@ -207,8 +207,9 @@ From `spec/sim_config.json → flatness` and `spec/flatness.md`:
     `ch 2, sk 2` (+ closing post `dc`), filled cell = `2 dc` (+ closing post `dc`). Matches
     `app/src/core/edging/layers.ts` (`filet`).
   - **Compact 2-column filet (`meshWidth = 2`):** open cell = `ch 1, sk 1` (+ closing post `dc`),
-    filled cell = `1 dc` (+ closing post `dc`). Nearly square under nominal stitch parameters
-    ($2.00 u \times 1.90 u$, aspect 1.053).
+    filled cell = `1 dc` (+ closing post `dc`). Narrower than square: the grid uses the unverified
+    shared-pitch assumption of Section 2 ($0.85\,h_{\text{dc}} = 1.615 u$ wide $\times$ $1.90 u$
+    tall, aspect `0.85`, `FILET_2COL_PITCH_RATIO`), not the raw unblocked filled width $2.00 u$.
 - **Exact shared-post arithmetic (critical):**
   Let $M$ be the number of mesh cells in a row and $s \in \{2, 3\}$ be `meshWidth` ($s - 1$ interior
   units per cell).
@@ -301,6 +302,12 @@ From `spec/sim_config.json → flatness` and `spec/flatness.md`:
     anchored with zero angular drift. Both unturned and turned rounds assign cells by tracking each
     emitted stitch's physical CCW angle around the circle, preventing off-by-one stitch errors when
     an increase straddles the join.
+  - **What the cell match does and does not prove:** the cell-by-cell check (`verifyPixelGraph`)
+    places each stitch at the angle of the stitch it is worked into. In yarn, the stitches of a
+    round spread out evenly instead, so the stitches beside each increase drift sideways; in the
+    core review's measurement that drift reaches about 0.9 of a cell by Round 7. "0 wrong cells" means
+    every stitch is worked into the right parent, not that a colour edge lands to the exact cell in
+    the finished piece (unverified in real yarn).
 - **Working direction in the round:** right-handed rounds are worked **counter-clockwise seen
   from the right side** (Round 1 faces the RS). Sector angles on the grid and chart increase
   counter-clockwise from the seam, and every unturned round emits its cells in that order, so the
@@ -380,9 +387,20 @@ from `spec/stitch_params.json`:
      **every** ring is flat for all-open, all-filled, and every arbitrary filled/open picture in
      between!
 3. **Clean power-of-two sector doubling ($S_k \to 2 S_k$).**
-   As $k$ increases, $W_k$ grows linearly with $\rho_k$. When $f_{k-1} \ge 3$ AND halving $W_k$
-   gives a clean post-split cell width $W_k / 2 \ge 2.75 u$ (so the new ring starts comfortably at
-   $f_k = 2$, $c_k = 3$ with near-zero error), the planner doubles the spoke count $S_k = 2 S_{k-1}$:
+   As $k$ increases, $W_k$ grows linearly with $\rho_k$. `planRoundFilet` (`app/src/core/pixel/planner.ts`)
+   doubles the spoke count $S_k = 2 S_{k-1}$ when either rule below holds. With $S' = 2S_{k-1}$,
+   $f' = \max(1, \text{round}(2\pi\rho_k / (S' w) - 1))$ and $e' = S'(1 + f')w / (2\pi\rho_k) - 1$
+   (and $e'_{\text{next}}$ the same on ring $k+1$):
+   - **Late split:** $f_{k-1} \ge 3$, the filled count the ring would need *without* splitting is
+     at least the hold threshold (`FILET_HOLD_BEFORE_SPLIT = 5`; a caller's `maxFilledBeforeSplit`
+     may change it but never below 3), $|e'| \le 0.08$ (`FILET_SPLIT_NOW_TOL`) and
+     $|e'_{\text{next}}| \le 0.14$ (`FILET_SPLIT_NEXT_TOL`).
+   - **Early split:** on ring 2 only, when $S_1 \le 6$, $|e'| \le 0.08$ and
+     $|e'_{\text{next}}| \le 0.08$ (`FILET_SPLIT_NEXT_TOL_EARLY`). This is how a 6-spoke start
+     becomes 12 spokes on Round 2; the daughter cells then hold $f' = 1$ interior stitch.
+   - There is no separate "$f' \ge 2$" condition: $f'$ is clamped to at least 1, and a ring too
+     small for two cells per parent shows up as a large positive $e'$, which the tolerances reject.
+   When a split happens:
    - Every existing spoke $j$ continues straight outward as spoke $2j$.
    - Every cell $j$ splits into two daughter cells $2j$ and $2j+1$, separated by a **new mid-spoke**
      $2j+1$:
@@ -391,6 +409,8 @@ from `spec/stitch_params.json`:
      - If parent cell $j$ was **filled** ($f_{k-1} \ge 3$ interior `dc` stitches), the middle
        interior stitch anchors the new mid-spoke, leaving $L = \lfloor f_{k-1}/2 \rfloor \ge 1$
        stitches under sub-cell $2j$ and $R = f_{k-1} - 1 - L \ge 1$ stitches under sub-cell $2j+1$!
+       On the early split the parent has only $f_1 = 1$ interior stitch, so the new spokes and
+       interior stitches are worked as increases into the stitches below (`dc in same st`).
    - **1-ring lookahead & per-grid v0.4.4 refinement:** `planRoundFilet` verifies that doubling $S$
      leaves a clean flat integer $f$ on **both** ring $k$ and ring $k+1$ (so shorter `hdc` posts
      hold $S = 6$ through rings 2–3 and double cleanly at ring 4 instead of cupping on ring 3).
@@ -411,7 +431,7 @@ from `spec/stitch_params.json`:
      verifying `hdc` `startSectors = 16` is refused on all **4 / 4** parameter sets:
      **2,400 / 2,400 (100.00%)** compile cleanly, converge (`flatnessConverged === true`), and pass
      v0.4.4 flatness (**25,504 / 25,504** rounds), with **0** taut-chain rounds, **0** loose-loop
-     rounds, **336** grids using `afterBlocking`, and **0** wrong cells out of **562,680**
+     rounds, **335** grids using `afterBlocking`, and **0** wrong cells out of **562,680**
      reconstructed cells. Solid rounds across rings `1..20` pass **180 / 180** (`3 / 3` cupping
      starts refused), and rect relief across **every width `1..9` × every height `1..9`** (81 sizes
      × 3 base stitches × 6 kinds) passes **1,458 / 1,458** with **0 / 36,450** wrong cells. (We do
@@ -464,6 +484,14 @@ mesh provides a tidy rim, and a comment notes optional hoop attachment.
     dense bobbles add thickness **(unverified)**.
   - The checker computes the exact fraction of wide stitches per round and warns when a round
     exceeds safe density or fails compiled v0.4.4 flatness.
+- **Where increases go (`reliefIncreaseTargets`):** each increase may move up to
+  $\max(2, \lceil \text{spacing} \rceil - 1)$ stitches from its evenly spread place to land on
+  plain stitches, so post stitches mostly stay single and increases are worked as plain stitches. Pair
+  costs: plain + plain 0, post then plain (`fpdc in next st, dc in same st`) 1, plain then post 2,
+  two posts 10, plus 1 per stitch moved. Neighbouring increases are kept at least half the even
+  spacing apart unless that would add a doubled or reused post stitch: bunching them into one plain
+  gap makes a local bulge and drifts the picture. Over generated round relief seeds 1–30 this
+  writes 23 doubled post stitches (140 with evenly spread increases).
 
 ---
 
@@ -483,8 +511,15 @@ Converting a raster RGBA image into a crochetable grid is **not** nearest-neighb
    over the cell's true physical footprint, preventing aliasing even as cells widen with radius.
 3. **Palette reduction.** Colour distance uses perceptual redmean-weighted RGB distance (a fast,
    zero-dependency approximation to CIE perceptual spacing). Either map directly to a chosen yarn
-   palette (recommended for crochet — yarn comes in discrete dye lots) or quantize to $K$
-   representative colours via deterministic median-cut / k-means++ seeded from the image histogram.
+   palette (recommended for crochet — yarn comes in discrete dye lots) or extract up to $K$ colours
+   (default 4) with deterministic k-means++ (12 Lloyd iterations) on up to 16,384 of the image's own
+   pixels (`extractImagePalette`). Extracted colours that cover under 2% of the image, or under 12%
+   while lying within 12% of the colour distance between two larger colours (the pink between a red
+   heart and white, the grey round a black letter), are anti-aliasing blends and are dropped
+   (`pruneEdgeBlendColours`; at least 2 colours stay).
+   Each cell then takes the majority palette colour of its 16 sub-samples (ties go to the colour
+   nearest the cell's average), so an edge cell becomes one of the two colours either side of it,
+   never the blend between them. With dithering on, cells match their average colour instead.
 4. **Dithering off by default.** Error-diffusion dithering (Floyd–Steinberg) is supported as an
    explicit opt-in flag (`dither: false` by default). In crochet tapestry and filet, dithering
    creates 1-cell alternating speckles that dramatically increase colour changes, float stress, and
@@ -493,6 +528,30 @@ Converting a raster RGBA image into a crochetable grid is **not** nearest-neighb
 5. **Noise clean-up (despeckling).** Optional majority clean-up replaces isolated 1-cell islands
    (cells with 0 matching 4-neighbours) with their dominant neighbour value, enforcing a practical
    minimum feature size before writing notation.
+
+---
+
+## 5A. Generated Designs ("Surprise me")
+
+`generatePixelDesign` (`app/src/core/pixel/generate.ts`, seed contract `PIXEL_GENERATOR_VERSION = 3`)
+draws a layout family for each seed from a seeded shuffle (not seed mod the number of families) and
+all of the family's proportions from a seeded hash, then keeps the first draw (up to
+`MAX_GENERATOR_ATTEMPTS = 12`, the assigned family first) that passes `passesGeneratorQuality`:
+
+- `checkPixelGrid` reports `ok`, with no lone single cells (except relief), no corner-only filet
+  blocks and no Round 1 post/loop fallback;
+- the share of non-background cells lies in `[0.08, 0.92]` (`GENERATOR_MIN_CONTRAST`,
+  `GENERATOR_MAX_CONTRAST`);
+- round: not a plain bullseye (more than `GENERATOR_MAX_UNIFORM_RING_SHARE = 0.65` of rounds one
+  colour all round), and fewer than `GENERATOR_MAX_UNIFORM_RING_SHARE_SURPRISE = 0.5` of rounds
+  plain; no round more than half bobbles, popcorns or puffs;
+- rectangle: not "filler" (`isSeparableFiller`: 3 or fewer distinct row patterns and 3 or fewer
+  distinct column patterns, i.e. plaids, checkerboards, stripes and bare frames).
+
+Titles come from `generatedDesignTitle` ("Chevron filet panel", "Star tapestry doily"), never an
+internal id. `pixel.test.ts` pins variety on seeds 1–40 per technique: at most 20% of seeds have a
+near-duplicate (`gridPictureSimilarity` ≥ 0.95, after colour relabelling, flips and, for rounds,
+rotations) and at most 20% are filler.
 
 ---
 
@@ -539,5 +598,3 @@ that informs the maker without marking a valid pattern broken). Severity depends
 | `FILET_CORNER_ONLY` | — | `warning` | — | Diagonal filet blocks touching only at a shared post are structurally delicate. |
 | `ISOLATED_CELLS` | `warning` | `warning` | **`info`** | Single-cell colour dots add colour changes and confetti, and stray filet dots muddy mesh pictures, whereas scattered single bobbles/puffs/popcorns are a standard relief texture. |
 | `NARROW_FEATURE` | **`info`** | **`info`** | *(omitted)* | Section 4.1 explicitly notes 1-stitch lines are legible in high contrast; 1-stitch relief ribs/lines are intentional. |
-| `MIXED_HEIGHT` | — | — | **`info`** | Mixing `short`/`tall` with base stitches changes row height locally; intentional when balanced. |
-| `ROUND_BLOCKING_NOTE` | `info` | `info` | `info` | Round is flat after blocking ($0.10 < e_{\min} \le 0.20$). |

@@ -249,6 +249,9 @@ export function planRoundFilet(
     const prevF = plan[plan.length - 1].filledInterior;
 
     // Evaluate 2x spoke doubling with 1-ring lookahead so ring k and ring k+1 both have flat f_k
+    // f2 is clamped to >= 1, so a ring too small for two cells per parent shows up as a large positive
+    // e2 and the tolerances below reject it; no separate f2 guard is needed. (Round 3 had "f2 >= 1",
+    // always true; requiring f2 >= 2 would forbid the 6 -> 12 split on Round 2, whose cells hold 1.)
     const S2 = S * 2;
     const f2 = Math.max(1, Math.round(need / (S2 * w) - 1));
     const e2 = (S2 * (1 + f2) * w) / need - 1;
@@ -259,13 +262,11 @@ export function planRoundFilet(
     const canSplitEarly =
       k === 2 &&
       S <= 6 &&
-      f2 >= 1 &&
       Math.abs(e2) <= FILET_SPLIT_NOW_TOL &&
       Math.abs(e2Next) <= FILET_SPLIT_NEXT_TOL_EARLY;
     const canSplitLater =
       prevF >= 3 &&
       fHold >= holdThreshold &&
-      f2 >= 1 &&
       Math.abs(e2) <= FILET_SPLIT_NOW_TOL &&
       Math.abs(e2Next) <= FILET_SPLIT_NEXT_TOL;
 

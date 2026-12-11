@@ -921,6 +921,9 @@ export function reliefIncreaseTargets(kinds: readonly PixelStitchKind[], prevN: 
     const e = t + q; // emitted index of the first stitch of this increase
     return cost(kinds[e] ?? 'plain', kinds[e + 1] ?? 'plain') * 100 + Math.abs(t - base[q]);
   };
+  // Keep neighbouring increases at least about half the even spacing apart, so moving them off
+  // textured stitches never bunches them into one plain gap (a local bulge, and the picture drifts).
+  const solve = (minGap: number): number[] | null => {
   const best: number[][] = [];
   const from: number[][] = [];
   for (let q = 0; q < delta; q++) {
@@ -933,7 +936,7 @@ export function reliefIncreaseTargets(kinds: readonly PixelStitchKind[], prevN: 
         return;
       }
       cands[q - 1].forEach((tp, j) => {
-        if (tp < t && best[q - 1][j] + own < best[q][i]) {
+        if (t - tp >= minGap && best[q - 1][j] + own < best[q][i]) {
           best[q][i] = best[q - 1][j] + own;
           from[q][i] = j;
         }
@@ -941,13 +944,22 @@ export function reliefIncreaseTargets(kinds: readonly PixelStitchKind[], prevN: 
     });
   }
   let i = best[delta - 1].indexOf(Math.min(...best[delta - 1]));
-  if (!Number.isFinite(best[delta - 1][i])) return new Set(base);
+  if (!Number.isFinite(best[delta - 1][i])) return null;
   const chosen: number[] = new Array(delta);
   for (let q = delta - 1; q >= 0; q--) {
     chosen[q] = cands[q][i];
     i = from[q][i];
   }
-  return new Set(chosen);
+  return chosen;
+  };
+  // A post stitch worked into a stitch already used ("dc in next st, fpdc in same st") or doubled
+  // ("2 fpdc in next st") is what the spacing must never add: keep the spaced placement only when it
+  // has no more of those than the unspaced one ("fpdc in next st, dc in same st" is fine).
+  const awkward = (ts: number[]) => ts.filter((t, q) => cost(kinds[t + q] ?? 'plain', kinds[t + q + 1] ?? 'plain') >= 2).length;
+  const free = solve(1);
+  const spaced = solve(Math.max(1, Math.ceil(spacing / 2)));
+  const chosen = spaced && (!free || awkward(spaced) <= awkward(free)) ? spaced : free;
+  return new Set(chosen ?? base);
 }
 
 /**

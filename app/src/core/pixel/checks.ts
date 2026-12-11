@@ -932,7 +932,9 @@ export function checkPixelGrid(
 
     const allRingsFull = grid.cells.every((row) => row.every((c) => cellKey(c) === cellKey(row[0])));
     if (seamCutsMotif) {
-      if (!allRingsFull && bestCross < seamMotifRings) {
+      // When every round is one colour all round, every aligned spoke crosses the same rounds, so
+      // bestCross < seamMotifRings cannot hold there; allRingsFull only picks the wording below.
+      if (bestCross < seamMotifRings) {
         warnings.push({
           code: 'SEAM_CUTS_MOTIF',
           severity: 'warning',
