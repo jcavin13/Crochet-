@@ -1,0 +1,9 @@
+// "New" labels for features that have just been added. Each is switched by one flag here: set the
+// flag to false and every "New" badge and note for that feature disappears, with nothing else to edit.
+
+/** The pixel grid designer is new: a "New" badge wherever it is listed, and the round-piece note. */
+export const PIXEL_IS_NEW = true;
+
+/** Shown in the pixel designer for round pieces while `PIXEL_IS_NEW` is on. */
+export const ROUND_PIXEL_UNTRIED_NOTE =
+  "New: round pixel pieces haven't been tried in yarn yet, so how flat they lie is a prediction.";

@@ -89,6 +89,10 @@ Selection: the user's setting (About & settings) unless it is `'auto'`; then the
   terms"; the chart legend's "Stitch names in UK terms · the pattern is written in US terms").
 - A designer's "Pattern written in" switch chooses the terms of the pattern it writes; its
   summaries still follow the setting.
+- The pixel grid's row-by-row guide and grid-chart legend are read stitch by stitch against the
+  pattern beside them, so they use the pattern's own terms (its "Pattern written in" switch), and
+  each carries a line saying so ("Stitch names in UK terms, as the pattern is written · the app's
+  own notes use US terms (Settings)"; `pixelTermsLabel`); the chart's key is titled with its terms.
 
 ## Settings and per-feature persistence
 

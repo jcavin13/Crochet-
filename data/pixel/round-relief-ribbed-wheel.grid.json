@@ -1,0 +1,1133 @@
+{
+  "version": 1,
+  "shape": "round",
+  "mode": "stitch",
+  "rings": 6,
+  "plan": [
+    {
+      "ring": 1,
+      "sectors": 12,
+      "splitFromPrev": false,
+      "filledInterior": 0,
+      "openChains": 0,
+      "cellWidthMm": 6.5,
+      "cellHeightMm": 12.35,
+      "radiusMm": 12.414085561167836,
+      "innerRadiusMm": 0,
+      "expectedEFilled": 0
+    },
+    {
+      "ring": 2,
+      "sectors": 24,
+      "splitFromPrev": false,
+      "filledInterior": 0,
+      "openChains": 0,
+      "cellWidthMm": 6.5,
+      "cellHeightMm": 12.35,
+      "radiusMm": 24.764085561167835,
+      "innerRadiusMm": 12.414085561167836,
+      "expectedEFilled": 0.0025878428262389175
+    },
+    {
+      "ring": 3,
+      "sectors": 36,
+      "splitFromPrev": false,
+      "filledInterior": 0,
+      "openChains": 0,
+      "cellWidthMm": 6.5,
+      "cellHeightMm": 12.35,
+      "radiusMm": 37.11408556116783,
+      "innerRadiusMm": 24.764085561167835,
+      "expectedEFilled": 0.0034534360849181045
+    },
+    {
+      "ring": 4,
+      "sectors": 48,
+      "splitFromPrev": false,
+      "filledInterior": 0,
+      "openChains": 0,
+      "cellWidthMm": 6.5,
+      "cellHeightMm": 12.35,
+      "radiusMm": 49.464085561167835,
+      "innerRadiusMm": 37.11408556116783,
+      "expectedEFilled": 0.0038867934446249475
+    },
+    {
+      "ring": 5,
+      "sectors": 60,
+      "splitFromPrev": false,
+      "filledInterior": 0,
+      "openChains": 0,
+      "cellWidthMm": 6.5,
+      "cellHeightMm": 12.35,
+      "radiusMm": 61.814085561167836,
+      "innerRadiusMm": 49.464085561167835,
+      "expectedEFilled": 0.004146987573207417
+    },
+    {
+      "ring": 6,
+      "sectors": 72,
+      "splitFromPrev": false,
+      "filledInterior": 0,
+      "openChains": 0,
+      "cellWidthMm": 6.5,
+      "cellHeightMm": 12.35,
+      "radiusMm": 74.16408556116784,
+      "innerRadiusMm": 61.814085561167836,
+      "expectedEFilled": 0.004320525270616438
+    }
+  ],
+  "cells": [
+    [
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      }
+    ],
+    [
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      }
+    ],
+    [
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      }
+    ],
+    [
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      }
+    ],
+    [
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      }
+    ],
+    [
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      }
+    ]
+  ],
+  "palette": [
+    {
+      "key": "A",
+      "name": "Oatmeal",
+      "hex": "#e9dfcc"
+    },
+    {
+      "key": "B",
+      "name": "Sage",
+      "hex": "#a3b18a"
+    },
+    {
+      "key": "C",
+      "name": "Moss",
+      "hex": "#588157"
+    },
+    {
+      "key": "D",
+      "name": "Clay",
+      "hex": "#c97b5a"
+    },
+    {
+      "key": "E",
+      "name": "Walnut",
+      "hex": "#6b4f3a"
+    }
+  ],
+  "baseStitch": "dc",
+  "symmetryOrder": 6,
+  "title": "Ribbed Post-Stitch Wheel Mat",
+  "seamSpoke": 0
+}

@@ -1,0 +1,33 @@
+title: Filet Diamond Lattice Insertion
+terms: US
+notation: 2
+params: thread-10_1.5mm
+source: Original geometric pixel crochet pattern
+license: CC0-1.0
+notes: Row 1 is the right side: read odd (RS) rows of the chart from right to left and even (WS) rows from left to right. Estimated size 8.0 cm x 5.0 cm (Crochet cotton no. 10, 1.5 mm steel hook; estimated gauge, not measured).
+
+Foundation: ch 52.
+# Row 1's ch 3 rises from the last foundation ch and counts as the first dc, so the rest of the row works into (or skips) the other 51 ch: no ch is left over.
+# Row 1 meshes (RS, right to left): 17 filled.
+Row 1: ch 3 (counts as dc), dc in next 51 ch. (52)
+# Row 2 meshes (WS, left to right): 17 open.
+Row 2: ch 3 (counts as dc), *ch 2, sk next 2 sts, dc in next st* x17. (18)
+# Row 3 meshes (RS, right to left): 4 open, 1 filled, 7 open, 1 filled, 4 open.
+Row 3: ch 3 (counts as dc), *ch 2, dc in next st, ch 2, dc in next st, ch 2, dc in next st, ch 2, dc in next st, 2 dc in next ch-2 sp, dc in next st, ch 2, dc in next st, ch 2, dc in next st, ch 2, dc in next st* x2, ch 2, dc in next st. (22)
+# Row 4 meshes (WS, left to right): 3 open, 3 filled, 5 open, 3 filled, 3 open.
+Row 4: ch 3 (counts as dc), *ch 2, dc in next st, ch 2, dc in next st, ch 2, dc in next st, 2 dc in next ch-2 sp, dc in next 4 sts, 2 dc in next ch-2 sp, dc in next st, ch 2, dc in next st, ch 2, dc in next st* x2, ch 2, dc in next st. (30)
+# Row 5 meshes (RS, right to left): 2 open, 2 filled, 1 open, 2 filled, 3 open, 2 filled, 1 open, 2 filled, 2 open.
+Row 5: ch 3 (counts as dc), *ch 2, dc in next st, ch 2, dc in next st, 2 dc in next ch-2 sp, dc in next 4 sts, ch 2, sk next 2 sts, dc in next 4 sts, 2 dc in next ch-2 sp, dc in next st, ch 2, dc in next st* x2, ch 2, dc in next st. (34)
+# Row 6 meshes (WS, left to right): 1 open, 2 filled, 3 open, 2 filled, 1 open, 2 filled, 3 open, 2 filled, 1 open.
+Row 6: ch 3 (counts as dc), *ch 2, dc in next st, 2 dc in next ch-2 sp, dc in next 4 sts, ch 2, sk next 2 sts, dc in next st, ch 2, dc in next st, ch 2, sk next 2 sts, dc in next 4 sts, 2 dc in next ch-2 sp, dc in next st* x2, ch 2, dc in next st. (34)
+# Row 7 meshes (RS, right to left): 2 open, 2 filled, 1 open, 2 filled, 3 open, 2 filled, 1 open, 2 filled, 2 open.
+Row 7: ch 3 (counts as dc), *ch 2, dc in next st, ch 2, sk next 2 sts, dc in next 4 sts, 2 dc in next ch-2 sp, dc in next st, ch 2, dc in next st, 2 dc in next ch-2 sp, dc in next 4 sts, ch 2, sk next 2 sts, dc in next st* x2, ch 2, dc in next st. (34)
+# Row 8 meshes (WS, left to right): 3 open, 3 filled, 5 open, 3 filled, 3 open.
+Row 8: ch 3 (counts as dc), *ch 2, dc in next st, ch 2, dc in next st, ch 2, sk next 2 sts, dc in next 4 sts, 2 dc in next ch-2 sp, dc in next 4 sts, ch 2, sk next 2 sts, dc in next st, ch 2, dc in next st* x2, ch 2, dc in next st. (30)
+# Row 9 meshes (RS, right to left): 4 open, 1 filled, 7 open, 1 filled, 4 open.
+Row 9: ch 3 (counts as dc), *ch 2, dc in next st, ch 2, dc in next st, ch 2, dc in next st, ch 2, sk next 2 sts, dc in next 4 sts, ch 2, sk next 2 sts, dc in next st, ch 2, dc in next st, ch 2, dc in next st* x2, ch 2, dc in next st. (22)
+# Row 10 meshes (WS, left to right): 17 open.
+Row 10: ch 3 (counts as dc), *ch 2, dc in next st, ch 2, dc in next st, ch 2, dc in next st, ch 2, dc in next st, ch 2, sk next 2 sts, dc in next st, ch 2, dc in next st, ch 2, dc in next st, ch 2, dc in next st* x2, ch 2, dc in next st. (18)
+# Row 11 meshes (RS, right to left): 17 filled.
+Row 11: ch 3 (counts as dc), *2 dc in next ch-2 sp, dc in next st* x17. (52)
+Fasten off.

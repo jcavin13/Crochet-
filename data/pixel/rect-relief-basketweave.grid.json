@@ -1,0 +1,832 @@
+{
+  "version": 1,
+  "shape": "rect",
+  "mode": "stitch",
+  "width": 16,
+  "height": 12,
+  "cells": [
+    [
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      }
+    ],
+    [
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      }
+    ],
+    [
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      }
+    ],
+    [
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      }
+    ],
+    [
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      }
+    ],
+    [
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      }
+    ],
+    [
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      }
+    ],
+    [
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      }
+    ],
+    [
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      }
+    ],
+    [
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      }
+    ],
+    [
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      }
+    ],
+    [
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "fp"
+      }
+    ]
+  ],
+  "palette": [
+    {
+      "key": "A",
+      "name": "Oatmeal",
+      "hex": "#e9dfcc"
+    },
+    {
+      "key": "B",
+      "name": "Sage",
+      "hex": "#a3b18a"
+    },
+    {
+      "key": "C",
+      "name": "Moss",
+      "hex": "#588157"
+    },
+    {
+      "key": "D",
+      "name": "Clay",
+      "hex": "#c97b5a"
+    },
+    {
+      "key": "E",
+      "name": "Walnut",
+      "hex": "#6b4f3a"
+    }
+  ],
+  "baseStitch": "dc",
+  "reliefRowsPerCell": 1,
+  "rightSideAware": true,
+  "title": "Basketweave Relief Panel"
+}

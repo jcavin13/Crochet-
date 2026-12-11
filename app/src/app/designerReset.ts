@@ -11,6 +11,7 @@ const KEYS: Record<string, string[]> = {
   blanket: ['blanket:state'],
   edging: ['edging:state'],
   amigurumi: ['amigurumi:shape', 'amigurumi:gauge'],
+  pixel: ['pixel:state'],
 };
 
 /** The saved-state keys of the designer at this address, or [] when the page is not a designer. */

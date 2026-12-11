@@ -1,0 +1,831 @@
+{
+  "version": 1,
+  "shape": "round",
+  "mode": "stitch",
+  "rings": 5,
+  "plan": [
+    {
+      "ring": 1,
+      "sectors": 12,
+      "splitFromPrev": false,
+      "filledInterior": 0,
+      "openChains": 0,
+      "cellWidthMm": 5,
+      "cellHeightMm": 9.5,
+      "radiusMm": 9.549296585513721,
+      "innerRadiusMm": 0,
+      "expectedEFilled": 0
+    },
+    {
+      "ring": 2,
+      "sectors": 24,
+      "splitFromPrev": false,
+      "filledInterior": 0,
+      "openChains": 0,
+      "cellWidthMm": 5,
+      "cellHeightMm": 9.5,
+      "radiusMm": 19.049296585513723,
+      "innerRadiusMm": 9.549296585513721,
+      "expectedEFilled": 0.0025878428262389175
+    },
+    {
+      "ring": 3,
+      "sectors": 36,
+      "splitFromPrev": false,
+      "filledInterior": 0,
+      "openChains": 0,
+      "cellWidthMm": 5,
+      "cellHeightMm": 9.5,
+      "radiusMm": 28.549296585513723,
+      "innerRadiusMm": 19.049296585513723,
+      "expectedEFilled": 0.0034534360849178825
+    },
+    {
+      "ring": 4,
+      "sectors": 48,
+      "splitFromPrev": false,
+      "filledInterior": 0,
+      "openChains": 0,
+      "cellWidthMm": 5,
+      "cellHeightMm": 9.5,
+      "radiusMm": 38.04929658551372,
+      "innerRadiusMm": 28.549296585513723,
+      "expectedEFilled": 0.0038867934446247254
+    },
+    {
+      "ring": 5,
+      "sectors": 60,
+      "splitFromPrev": false,
+      "filledInterior": 0,
+      "openChains": 0,
+      "cellWidthMm": 5,
+      "cellHeightMm": 9.5,
+      "radiusMm": 47.54929658551372,
+      "innerRadiusMm": 38.04929658551372,
+      "expectedEFilled": 0.004146987573207417
+    }
+  ],
+  "cells": [
+    [
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      }
+    ],
+    [
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      }
+    ],
+    [
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bobble"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bobble"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bobble"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bobble"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bobble"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bobble"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bobble"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bobble"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bobble"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bobble"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bobble"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bobble"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      }
+    ],
+    [
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      }
+    ],
+    [
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bobble"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bobble"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bobble"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bobble"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bobble"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bobble"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bobble"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bobble"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bobble"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bobble"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bobble"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bobble"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bobble"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bobble"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bobble"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bobble"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bobble"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bobble"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bobble"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bobble"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bobble"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bobble"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bobble"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "bobble"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
+      }
+    ]
+  ],
+  "palette": [
+    {
+      "key": "A",
+      "name": "Oatmeal",
+      "hex": "#e9dfcc"
+    },
+    {
+      "key": "B",
+      "name": "Sage",
+      "hex": "#a3b18a"
+    },
+    {
+      "key": "C",
+      "name": "Moss",
+      "hex": "#588157"
+    },
+    {
+      "key": "D",
+      "name": "Clay",
+      "hex": "#c97b5a"
+    },
+    {
+      "key": "E",
+      "name": "Walnut",
+      "hex": "#6b4f3a"
+    }
+  ],
+  "baseStitch": "dc",
+  "symmetryOrder": 6,
+  "title": "Bobble Ring Relief Medallion",
+  "seamSpoke": 0
+}

@@ -154,6 +154,9 @@
 .kv dt { color: var(--ink-3); }
 .kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 
+/* "New" badge after a navigation label (src/app/NewBadge.tsx) */
+.ui-badge.new-badge { height: 18px; padding: 0 6px; margin-left: 6px; font-size: 11px; vertical-align: middle; }
+
 /* ---- a designer's written pattern: header lines behind "Pattern details" ---- */
 .written-details { margin: 0 0 var(--s-2); font-size: var(--text-sm); }
 .written-details > summary { display: flex; align-items: center; min-height: var(--tap); cursor: pointer; font-weight: 600; color: var(--ink-2); }

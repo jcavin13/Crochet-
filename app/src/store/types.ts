@@ -44,4 +44,4 @@ export type SavedDesign = {
   settings?: SavedSettings;
 };
 
-export type SavedSettings = { designer: 'doily' | 'mandala'; state: unknown };
+export type SavedSettings = { designer: 'doily' | 'mandala' | 'pixel'; state: unknown };

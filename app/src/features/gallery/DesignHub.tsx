@@ -3,11 +3,13 @@
 import { Link } from 'react-router-dom';
 import { Icon, Page, PageHeader } from '@/ui';
 import { LACE_KINDS, navByKey } from '@/app/nav';
+import { LabelWithNew } from '@/app/NewBadge';
 import './gallery.css';
 
 const GROUPS: { title: string; keys: string[] }[] = [
   { title: 'In the round', keys: ['lace'] },
   { title: 'Motifs and blankets', keys: ['motifs', 'blanket'] },
+  { title: 'Picture grids', keys: ['pixel'] },
   { title: 'Edges', keys: ['edging'] },
   { title: 'Stuffed shapes', keys: ['amigurumi'] },
 ];
@@ -27,7 +29,7 @@ export default function DesignHub() {
                   <Link to={d.path} className="hub-card__main">
                     <span className="gal-make__icon"><Icon name={d.icon} size={24} /></span>
                     <span className="hub-card__text">
-                      <span className="hub-card__name">{d.label}</span>
+                      <span className="hub-card__name"><LabelWithNew label={d.label} isNew={d.isNew} /></span>
                       <span className="hub-card__blurb">{d.blurb}</span>
                     </span>
                     <Icon name="chevron-right" className="hub-card__chev" />

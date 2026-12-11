@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { BrandMark, Icon, IconButton, Toaster } from '@/ui';
 import { useSettings, type ThemePref } from '@/store/settings';
+import { LabelWithNew } from './NewBadge';
 import { NAV, PATTERN_VIEWS, TABS, activePage, pageTitle, type MainTab } from './nav';
 import { patternHref, safeDecode } from './hooks';
 
@@ -87,7 +88,7 @@ export function Layout({ children }: { children: ReactNode }) {
               {tab === t.key && t.key !== 'pattern' && NAV.some((n) => n.tab === t.key && n.sub) && (
                 <div className="shell-side__sub">
                   {NAV.filter((n) => n.tab === t.key && n.sub).map((n) => (
-                    <Link key={n.key} to={n.path} className="shell-side__sublink" aria-current={page?.key === n.key ? 'page' : undefined}>{n.label}</Link>
+                    <Link key={n.key} to={n.path} className="shell-side__sublink" aria-current={page?.key === n.key ? 'page' : undefined}><LabelWithNew label={n.label} isNew={n.isNew} /></Link>
                   ))}
                 </div>
               )}
