@@ -44,7 +44,14 @@ export type StitchSpec =
    * drawn through all the wraps at once (`15-wrap roll st`, `roll st (15 wraps)`). `alias`: written
    * `bullion st`; `form`: how the wraps were written.
    */
-  | { kind: 'roll'; wraps?: number; alias?: 'bullion'; form?: 'prefix' | 'paren' };
+  | { kind: 'roll'; wraps?: number; alias?: 'bullion'; form?: 'prefix' | 'paren' }
+  /**
+   * Clones knot (notation.md 3.17): the chain just made drawn out long, the yarn wrapped `wraps`
+   * times round it and drawn through all the wraps, then caught down with a slip stitch in the
+   * chain at its base (`ch 4, clones knot (10 wraps)`). No target, no count; `ch N` must come
+   * right before it.
+   */
+  | { kind: 'clones'; wraps?: number };
 
 /** A unit in a place: what kind of target is meant. */
 export type Unit =

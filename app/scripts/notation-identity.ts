@@ -10,7 +10,8 @@
  * examples), plus every string literal in app/src (*.ts, *.tsx, tests included) that looks like
  * pattern text (a round label `Rnd 1:`, `Row 2:`, `Foundation:` … or a `piece` / `make` line), so the
  * snippets the tests and the app's templates and guide pages compile are covered too; with
- * `--seeds N`, also each designer's "surprise me" text for seeds 1..N (generated, then compiled). With
+ * `--seeds N`, also each designer's "surprise me" text for seeds 1..N (generated, then compiled;
+ * `--cache` keeps the generated texts in a file and reads them from it next time). With
  * `--compare`, prints the texts whose hash differs and exits 1 when any does.
  */
 import { createHash } from 'node:crypto';

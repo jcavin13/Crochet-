@@ -232,6 +232,9 @@ class Printer {
         if (s.wraps === undefined) return w;
         return s.form === 'paren' ? `${w} (${s.wraps} wraps)` : `${s.wraps}-wrap ${w}`;
       }
+      case 'clones':
+        // Clones knot (notation.md 3.17)
+        return s.wraps !== undefined ? `clones knot (${s.wraps} wraps)` : 'clones knot';
     }
   }
 

@@ -1264,8 +1264,9 @@ class Compiler {
       if (k < 2) throw new TargetError('E_SYNTAX', `a ch-${k} picot cannot be joined at its middle chain — join at picots of 2 or more chains.`, src);
       n = { ...n, chains: k - 1 };
     }
-    // a knot stitch (3.15) is made in the air like a chain, but belongs to no chain run
-    const knot = n.tag === 'knot';
+    // a knot stitch (3.15) or a Clones knot (3.17) is made in the air like a chain, but belongs to
+    // no chain run
+    const knot = n.tag === 'knot' || n.tag === 'clones';
     if (n.type !== 'ch' || knot) this.closeRun();
     const node = { id: this.nodes.length, round: c.index, ...n, src: toSrc(src) } as Node;
     if (this.pendingColor !== undefined) {
@@ -2129,7 +2130,7 @@ class Compiler {
       let run: number[] | undefined;
       for (let id = R.first; id >= 0 && id <= R.last; id++) {
         const n = this.nodes[id];
-        const plain = n.type === 'ch' && !n.role && n.countsAs === undefined && !inSpace.has(id) && n.tag !== 'knot';
+        const plain = n.type === 'ch' && !n.role && n.countsAs === undefined && !inSpace.has(id) && n.tag !== 'knot' && n.tag !== 'clones';
         if (plain) {
           if (!run) runs.push((run = []));
           run.push(id);
@@ -2536,6 +2537,10 @@ class Compiler {
         }
         continue;
       }
+      if (spec.kind === 'clones') {
+        this.compileClones(it, spec);
+        continue;
+      }
       if (spec.kind === 'tog') {
         this.compileTog(it, spec, slot, loop);
         continue;
@@ -2730,8 +2735,27 @@ class Compiler {
       case 'picot':
       case 'tog':
       case 'knot':
+      case 'clones':
         return; // handled by the caller
     }
+  }
+
+  /**
+   * A Clones knot (notation.md 3.17): the last chain made is drawn out long, the yarn wrapped round
+   * it and drawn through all the wraps (a `ch` node tagged clones, no anchor), then caught down with
+   * a slip stitch in that chain, at the base of the knot. The chain must be the last node made, in an
+   * open chain run of this round (`ch 4, clones knot`); the knot ends the run, as a knot stitch does.
+   */
+  compileClones(it: StitchItem, spec: Extract<StitchSpec, { kind: 'clones' }>): void {
+    const run = this.cur.openRun;
+    const base = run?.nodes[run.nodes.length - 1];
+    if (run === undefined || base === undefined || base !== this.nodes.length - 1) {
+      throw new TargetError('E_SYNTAX', `a Clones knot is wrapped over the chain just made — write "ch N" right before it, as in "ch 4, clones knot (10 wraps)" (notation.md 3.17).`, it.span);
+    }
+    const n: Omit<Node, 'id' | 'round'> = { type: 'ch', into: [], tag: 'clones' };
+    if (spec.wraps !== undefined) n.wraps = spec.wraps;
+    this.pushNode(n, it.span);
+    this.pushNode({ type: 'slst', into: [{ node: base }] }, it.span);
   }
 
   // ----- chains --------------------------------------------------------------------------------
@@ -3311,6 +3335,7 @@ export function canonicalNode(n: Node): Node {
   if (n.chains !== undefined) o.chains = n.chains;
   if (n.length !== undefined) o.length = n.length;
   if (n.wraps !== undefined) o.wraps = n.wraps;
+  if (n.over !== undefined) o.over = n.over;
   if (n.group !== undefined) o.group = n.group;
 
   if (n.color !== undefined) o.color = n.color;

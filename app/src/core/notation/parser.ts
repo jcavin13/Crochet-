@@ -538,6 +538,9 @@ class RoundParser {
       }
     }
     if (open < 0) return undefined;
+    // `…, ch 4, clones knot (10 wraps).`: the wraps of a Clones knot that ends the round, not a
+    // count (notation.md 3.17; such a text was an unknown stitch before)
+    if (open >= 2 && this.isWord(this.toks[open - 2], 'clones') && this.isWord(this.toks[open - 1], 'knot', 'knots')) return undefined;
     const inner = this.toks.slice(open + 1, end - 1);
     const parts = this.parseCountParts(inner);
     if (!parts) return undefined;
@@ -1328,6 +1331,8 @@ class RoundParser {
       return { spec: { kind: 'knot', alias: 'knot' }, end: at + 1, name: t.text };
     }
     if ((w === "solomon's" || w === 'solomon' || w === 'solomons') && this.isWord(t1, 'knot', 'knots')) return { spec: { kind: 'knot', alias: "solomon's knot" }, end: at + 2, name: text(at + 2) };
+    // Clones knot (notation.md 3.17): clones knot
+    if (w === 'clones' && this.isWord(t1, 'knot', 'knots')) return { spec: { kind: 'clones' }, end: at + 2, name: text(at + 2) };
     // roll / bullion stitch (notation.md 3.15): roll st, bullion st
     if ((w === 'roll' || w === 'bullion') && this.isWord(t1, 'st', 'sts', 'stitch', 'stitches')) {
       const spec: StitchSpec = w === 'bullion' ? { kind: 'roll', alias: 'bullion' } : { kind: 'roll' };
@@ -1403,7 +1408,7 @@ class RoundParser {
       spec = { ...spec, length: v };
       this.i += 6;
     }
-    if ((spec.kind === 'knot' || (spec.kind === 'roll' && spec.wraps === undefined)) && this.isPunct(this.peek(), '(') && this.isInt(this.peek(1)) && this.isPunct(this.peek(3), ')')) {
+    if ((spec.kind === 'knot' || spec.kind === 'clones' || (spec.kind === 'roll' && spec.wraps === undefined)) && this.isPunct(this.peek(), '(') && this.isInt(this.peek(1)) && this.isPunct(this.peek(3), ')')) {
       const v = this.peek(1)!.value!;
       if (spec.kind === 'knot' && this.isWord(this.peek(2), 'mm')) {
         if (v < 1) this.fail('a loop length of at least 1 mm');
@@ -1412,6 +1417,11 @@ class RoundParser {
       } else if (spec.kind === 'roll' && this.isWord(this.peek(2), 'wraps', 'wrap', 'times')) {
         if (v < 1) this.fail('a number of wraps of at least 1');
         spec = { ...spec, wraps: v, form: 'paren' };
+        this.i += 4;
+      } else if (spec.kind === 'clones' && this.isWord(this.peek(2), 'wraps', 'wrap', 'times')) {
+        // `clones knot (10 wraps)` (notation.md 3.17)
+        if (v < 1) this.fail('a number of wraps of at least 1');
+        spec = { kind: 'clones', wraps: v };
         this.i += 4;
       }
     }
@@ -1491,6 +1501,18 @@ class RoundParser {
     if (spec.kind === 'picot' && target) {
       this.err('E_SYNTAX', 'a picot is not worked into anything — it sits on the previous stitch; remove the target.', target.span);
       throw new ParseError();
+    }
+    if (spec.kind === 'clones') {
+      // a Clones knot (notation.md 3.17) is wrapped over the chain just made and caught down at its
+      // base: one knot at a time, in no other place
+      if (target) {
+        this.err('E_SYNTAX', 'a Clones knot is wrapped over the chain just made and caught down at its base — it is not worked into anything; remove the place (write "ch 4, clones knot (10 wraps)", notation.md 3.17).', target.span);
+        throw new ParseError();
+      }
+      if (count !== undefined || (this.isWord(this.peek(), 'x') && this.isInt(this.peek(1)))) {
+        this.err('E_SYNTAX', `one Clones knot at a time — each is wrapped over a chain of its own: write "ch 4, clones knot" for each knot, or repeat them, as in "*ch 4, clones knot (10 wraps), ch 4, sc in next sp* x6" (notation.md 3.17).`, this.spanFrom(start));
+        throw new ParseError();
+      }
     }
     if (spec.kind === 'knot' && target) {
       this.err('E_SYNTAX', 'a knot stitch is made in the air, like a chain — it is not worked into anything; remove the target (the next stitch fastens it: "sc in next knot", notation.md 3.15).', target.span);
