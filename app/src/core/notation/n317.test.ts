@@ -15,7 +15,8 @@ import { describe, expect, it } from 'vitest';
 import Ajv2020 from 'ajv/dist/2020';
 import { compile, describeNode, stripSrc, validateGraph } from '../graph/index';
 import type { Node, Pattern } from '../graph/types';
-import { compilePattern, parse, print } from './index';
+import { buildSteps } from '../counter/steps';
+import { compilePattern, parse, print, toNotation2 } from './index';
 
 const schema = JSON.parse(readFileSync(resolve(__dirname, '../../../../spec/pattern.schema.json'), 'utf8'));
 const validateSchema = new Ajv2020({ allErrors: true, strict: false }).compile(schema);
@@ -253,5 +254,28 @@ describe('a round worked over a cord or a ring (3.17)', () => {
     const ch = nodesOf(p, 'Rnd 2').find((n) => n.type === 'ch')!;
     g.nodes[ch.id].over = 'cord';
     expect(validateGraph(g).filter((i) => i.code === 'G_TAG')[0].message).toMatch(/only on a stitch/);
+  });
+});
+
+describe('the additions in the rest of the app (3.17)', () => {
+  const texts = [
+    `${RING}Rnd 3: *ch 5, clones knot (10 wraps), ch 2, sk next st, sc in next st* x8, join.\n`,
+    'Rnd 1: mr, *sc in ring, ch 7* x6, join.\nRnd 2: *3 sc working over next ch-7 sp, 3 dc in same sp* x6, join.\n',
+    'Rnd 1: mr, 6 sc in ring, join. (6)\nRnd 2 (over ring): ch 1, 2 sc in each st around, join. (12)\nRnd 3: ch 1, working over cord, sc in each st around, drop cord, join. (12)\n',
+  ];
+
+  it('"Update to notation 2" keeps the stitches', () => {
+    for (const t of texts) {
+      const r = toNotation2(t);
+      expect(r.ok, t).toBe(true);
+      expect(graphOf(r.text)).toBe(graphOf(t));
+    }
+  });
+
+  it('the row counter makes a step of each, and puts "working over cord" before its stitches', () => {
+    const clones = (buildSteps(compilePattern(texts[0]).pattern!) as unknown as { steps: { text: string }[] }).steps.map((x) => x.text);
+    expect(clones).toContain('clones knot (10 wraps)');
+    const cord = (buildSteps(compilePattern('Rnd 1: mr, 6 sc in ring. (6)\nRnd 2: sc in next st, working over cord, 2 sc in next 2 sts, drop cord, sc in next 3 sts.\n').pattern!) as unknown as { steps: { text: string }[] }).steps.map((x) => x.text);
+    expect(cord).toEqual(['magic ring, 6 sc in ring', 'sc in next st', 'working over cord, 2 sc in next 2 sts, drop cord', 'sc in next 3 sts']);
   });
 });
