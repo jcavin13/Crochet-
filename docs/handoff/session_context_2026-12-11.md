@@ -38,6 +38,8 @@ standing instructions, and how batches are integrated. The owner is not named he
 - The owner's reference photos are a living designer's work: technique reference only, never
   copied into the repo, never reproduced, the designer never named in repo files.
 
+- 2026-12-11: round 2 arrived (about 10,900 lines, 68 files), unpacked at `<scratchpad>/pixel_in2`, not incorporated. Two Opus reviewers are verifying it item by item against the round-2 prompt (core/tests/claims; editor/design). Note: it puts node scripts with file side effects (`build-examples.ts`, `export-contact-data.ts`, `sweep.ts`) inside `app/src/core/pixel/`, which breaks the core-is-pure rule unless moved to `app/scripts/`.
+
 ## Waiting on the owner
 
 - Swatches (`docs/guides/gauge_measurement_sheet.md`; tasks 8, 9, 13a–b first). All remaining
