@@ -110,7 +110,7 @@ export function migrateMandala(saved: unknown): MandalaState {
     anySymmetry: s.anySymmetry === true,
     presetId: typeof s.presetId === 'string' ? s.presetId : undefined,
     ...(typeof s.mirror === 'boolean' ? { mirror: s.mirror } : {}),
-    ...(s.engine === 2 || s.engine === 3 || s.engine === 4 || s.engine === 5 || s.engine === 6 || s.engine === 7 ? { engine: s.engine } : {}),
+    ...(s.engine === 2 || s.engine === 3 || s.engine === 4 || s.engine === 5 || s.engine === 6 || s.engine === 7 || s.engine === 8 ? { engine: s.engine } : {}),
     // every save opens on the one sampler left (generators v7): its seed draws today's design
     surprise: 5,
     ...(s.growth === 'double' || s.growth === 'vintage' ? { growth: s.growth } : {}),

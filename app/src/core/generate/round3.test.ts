@@ -89,13 +89,13 @@ describe('the duplicates are not offered', () => {
 const SURPRISE_DOILY = [0, 1, 12, 32, 49];
 const SURPRISE_MANDALA = [0, 2, 13, 16, 32, 38];
 // generators v7: doily v6 and mandala v4 were removed with their seeds; their successors (doily v7,
-// mandala v5, engine 7) keep the property these tests pinned: flat by the real check, the group the
-// stitches have declared, deterministic
+// mandala v5, engine 7; doily v8 on engine 8 since issues G10) keep the property these tests pinned:
+// flat by the real check, the group the stitches have declared, deterministic
 describe('doily "surprise me" (G6, G7)', () => {
   for (const seed of SURPRISE_DOILY) {
-    it(`seed ${seed}: flat by the real check, engine 7, declares the group the stitches have`, () => {
+    it(`seed ${seed}: flat by the real check, engine 8, declares the group the stitches have`, () => {
       const spec = randomSpec(seed, { params: P });
-      expect(spec.engine).toBe(7);
+      expect(spec.engine).toBe(8);
       const r = generateDoily(spec, P);
       valid(r, `doily seed ${seed}`);
       expect(unflat(r)).toEqual([]);

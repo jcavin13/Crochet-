@@ -290,10 +290,16 @@ export interface RoundSpec {
  *    loop net and narrow rays on solid fabric place by the mirror axes; every plan is judged by the
  *    displayed flatness rule (v0.4.4) on its compiled rounds and backtracks on those rounds, keeping
  *    the mirror (no rotation-only re-plan); the finished pattern is judged by rule v0.4.4 too.
+ * 8: mirror axes between two stitches (issues G10, 2026-12-11): after a doubling round every axis
+ *    of the piece falls between two stitches, where a one-stitch ray, a single loop anchor or a wedge
+ *    of odd width cannot sit. Narrow rays may stand side by side (no stitch skipped); covered arches
+ *    and the deep loop net may anchor a loop by `sc in next 2 sts` centred on such an axis; star-point
+ *    and counterchange wedges, and parallel petals, are also centred on every axis (a leading skip).
+ *    Only adds candidates, and only where the round below keeps a mirror axis.
  */
-export type Engine = 2 | 3 | 4 | 5 | 6 | 7;
+export type Engine = 2 | 3 | 4 | 5 | 6 | 7 | 8;
 /** The engine new "surprise me" designs use ("Regenerate with the latest designer" solves saved layers on it). */
-export const LATEST_ENGINE: Engine = 7;
+export const LATEST_ENGINE: Engine = 8;
 /** The engine level of a spec or context (0: none). */
 export const engineOf = (x: { engine?: Engine } | undefined): number => x?.engine ?? 0;
 

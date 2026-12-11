@@ -187,6 +187,22 @@ const petalring: Motif = {
                 pushEach(ops, S('sc'), len - 2);
               }
               out.push({ params: { form, alt, ch: c, per: m }, ops, cost: 0.05 * Math.abs(a / m - 4) + 0.1 * c + (new Set(spread(a, m)).size > 1 ? 0.1 : 0) });
+              // engine 8, mirror axes on the round below: the petals (each a pair of bases) also centred
+              // on every axis between two stitches; with no chain after them a petal is its own mirror
+              // image (issues G10)
+              if (c === 0 && (ctx.engine ?? 0) >= 8 && mirrored(ctx.prev)) {
+                for (const xs of symBlocks(a, m, 2, stAxes(ctx.prev))) {
+                  const gaps = xs.map((x, k) => (k + 1 < xs.length ? xs[k + 1] : a + xs[0]) - x - 2);
+                  if (gaps.some((g) => g < 1)) continue;
+                  const so: Op[] = [];
+                  pushEach(so, S('sc'), xs[0]);
+                  xs.forEach((x, k) => {
+                    so.push({ k: 'into', place: { to: 'st' }, items: [dc(), tr()] }, { k: 'into', place: { to: 'st' }, items: [tr(), dc()] });
+                    pushEach(so, S('sc'), (k + 1 < xs.length ? xs[k + 1] : a) - x - 2);
+                  });
+                  out.push({ params: { form, alt, ch: c, per: m }, ops: so, cost: 0.05 * Math.abs(a / m - 4) + (new Set(gaps).size > 1 ? 0.1 : 0) + 0.02 });
+                }
+              }
             }
             continue;
           }
@@ -248,9 +264,15 @@ const rays: Motif = {
               for (const r of anchorAll(ctx.prev, { m: p, group: () => [st(S(h), w)], chain: L })) out.push({ params: { st: h, w, ch: L, per: p, rounds: ctx.span ?? 2 }, ops: r.ops, cost: r.cost + 0.02 * Math.abs(L - 3) });
               continue;
             }
-            const pers = 'per' in fixed ? [num(fixed.per)] : range(Math.max(1, Math.ceil(a / (w + 4))), Math.floor(a / (w + 1)));
+            // engine 8, mirror axes on the round below: rays may stand side by side (no stitch skipped
+            // between). After a doubling round ("2 dc in each st") every axis falls between two
+            // stitches, where a one-stitch ray with a skip beside it can never sit; a ray of two
+            // stitches over the pair, or a ray on every stitch, can (issues G10: the commonest loss)
+            const close = (ctx.engine ?? 0) >= 8 && mirrored(ctx.prev);
+            const pers = 'per' in fixed ? [num(fixed.per)] : range(Math.max(1, Math.ceil(a / (w + 4))), Math.floor(a / (close ? w : w + 1)));
             for (const m of pers) {
-              if (m < 1 || m * (w + 1) > a) continue;
+              if (m < 1 || m * (close ? w : w + 1) > a) continue;
+              const tight = m * (w + 1) > a;
               const ops: Op[] = [];
               for (const len of spread(a, m)) { pushEach(ops, S(h), w); ops.push({ k: 'ch', n: L }); pushSkip(ops, len - w); }
               const cost = 0.02 * Math.abs(L - 3) + 0.05 * Math.abs(a / m - w - 2);
@@ -258,6 +280,7 @@ const rays: Motif = {
               // (a ray of w stitches mirrors a ray), so a ray ring no longer loses the mirror the hub
               // and the petals kept (docs/generators_v7_plan.md (i))
               const sym = (ctx.engine ?? 0) >= 7 && mirrored(ctx.prev) ? symBlocks(a, m, w, stAxes(ctx.prev)) : [];
+              if (tight && !sym.length) continue;
               for (const xs of sym) {
                 const so: Op[] = [];
                 pushSkip(so, xs[0]);

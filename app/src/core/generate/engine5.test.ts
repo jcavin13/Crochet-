@@ -77,10 +77,10 @@ describe('vintage growth (P1, P2)', () => {
   }, 300_000);
 
   // generators v7: versions 5 (doily) and 3 (mandala) were removed with their seeds; their draws live
-  // on in doily version 7 and mandala version 5 (engine 7), which keep these properties
+  // on in doily version 8 (engine 8, issues G10) and mandala version 5 (engine 7), which keep these properties
   it('doily "surprise me" draws vintage growth often, odd orders included', () => {
     const specs = Array.from({ length: 12 }, (_, s) => randomSpec(s, { params: P }, { raw: true }));
-    for (const s of specs) expect(s.engine).toBe(7);
+    for (const s of specs) expect(s.engine).toBe(8);
     const vintage = specs.filter((s) => s.rounds.some((r) => r.motif === 'mesh' && r.regroup !== undefined));
     expect(vintage.length).toBeGreaterThanOrEqual(5);
     // the growth style can be fixed; the same seed gives the same design

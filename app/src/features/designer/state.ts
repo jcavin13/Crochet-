@@ -30,11 +30,11 @@ export interface RandomSettings {
   /** "More like this": vary the reconstruction of this vintage piece (corpus slug). */
   like?: string;
   /**
-   * Sampler version (RandomConstraints.version): 7 (generators v7) is the only one. A save made with
-   * an earlier version opens on 7: a seed is the same design only within one version of the app
+   * Sampler version (RandomConstraints.version): 8 (issues G10) is the only one. A save made with
+   * an earlier version opens on 8: a seed is the same design only within one version of the app
    * (decision 65), and a saved pattern keeps its text.
    */
-  version?: 7;
+  version?: 8;
   /**
    * The growth style ('vintage': the count held, one late ×3 – ×6 re-cut; 'double': one ×2 or ×1.5
    * step). Absent: the seed chooses (vintage growth about two times in three).
@@ -103,7 +103,7 @@ export const initialState: DesignerState = {
   terms: 'US',
   paramsId: 'thread-10_1.5mm',
   title: '',
-  random: { seed: 2026, roundsMin: 7, roundsMax: 10, maxCm: 0, anySymmetry: false, version: 7 },
+  random: { seed: 2026, roundsMin: 7, roundsMax: 10, maxCm: 0, anySymmetry: false, version: 8 },
   presetId: classic.id,
   targetCm: 0,
 };
@@ -120,8 +120,8 @@ export function migrateState(saved: unknown): DesignerState {
   if (saved.v !== 1 && saved.v !== 2) return initialState;
   const s = saved as Partial<DesignerState> & Record<string, unknown>;
   const num = (x: unknown, d: number) => (typeof x === 'number' && Number.isFinite(x) ? x : d);
-  // every save opens on the one sampler left (generators v7): its seed draws today's design
-  const random = isObj(s.random) ? { ...initialState.random, ...(s.random as Partial<RandomSettings>), version: 7 as const } : initialState.random;
+  // every save opens on the one sampler left (version 8): its seed draws today's design
+  const random = isObj(s.random) ? { ...initialState.random, ...(s.random as Partial<RandomSettings>), version: 8 as const } : initialState.random;
   const out: DesignerState = {
     v: 2,
     kind: s.v === 2 && (s.kind === 'snowflake' || s.kind === 'doily' || s.kind === 'mandala') ? s.kind : 'doily',
@@ -139,7 +139,7 @@ export function migrateState(saved: unknown): DesignerState {
     // v1 had only "largest diameter" in the random settings: carry it over as the size target
     targetCm: s.v === 2 ? num(s.targetCm, 0) : num(random.maxCm, 0),
     ...(typeof s.mirror === 'boolean' ? { mirror: s.mirror } : {}),
-    ...(s.engine === 2 || s.engine === 3 || s.engine === 4 || s.engine === 5 || s.engine === 6 || s.engine === 7 ? { engine: s.engine } : {}),
+    ...(s.engine === 2 || s.engine === 3 || s.engine === 4 || s.engine === 5 || s.engine === 6 || s.engine === 7 || s.engine === 8 ? { engine: s.engine } : {}),
     ...(okOval(s.oval) ? { oval: s.oval } : {}),
   };
   return out;
@@ -200,7 +200,7 @@ export function specOf(state: DesignerState, cat?: Catalogue | null): DoilySpec 
       target: state.target,
       terms: state.terms,
       params: paramsOf(state),
-      version: 7,
+      version: 8,
       ...(state.mirror !== undefined ? { mirror: state.mirror } : {}),
       ...(r.growth ? { growth: r.growth } : {}),
     });
@@ -295,7 +295,7 @@ export const AFTER_PREFIX = 'after:';
 export function shareCode(state: DesignerState, spec: DoilySpec): string {
   const r = state.random;
   return [
-    `seed ${r.seed} (v7)`, `${spec.symmetry}-fold`, `${spec.rounds.length} rnds`,
+    `seed ${r.seed} (v8)`, `${spec.symmetry}-fold`, `${spec.rounds.length} rnds`,
     `lacy ${Math.round(state.lacy * 100)}%`, state.heights.join('/'),
     state.target.shape !== 'flat' ? state.target.shape : '',
   ].filter(Boolean).join(' · ');
