@@ -1,0 +1,74 @@
+// "New" labels (round-3 fix 8): the pixel grid designer carries a small "New" badge wherever it is
+// listed, and round pixel pieces carry a plain note that their flatness is a prediction. Both hang
+// on one flag, PIXEL_IS_NEW, so they can be removed by setting it to false.
+import { describe, expect, it, vi } from 'vitest';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { MemoryRouter } from 'react-router-dom';
+import { NAV, navByKey } from './nav';
+import { PIXEL_IS_NEW, ROUND_PIXEL_UNTRIED_NOTE } from './newFeatures';
+import { LabelWithNew } from './NewBadge';
+
+const visible = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/&#x27;|&#39;/g, "'").replace(/\s+/g, ' ').trim();
+
+describe('"New" labels for the pixel grid designer', () => {
+  it('is on, and the note reads as agreed', () => {
+    expect(PIXEL_IS_NEW).toBe(true);
+    expect(ROUND_PIXEL_UNTRIED_NOTE).toBe(
+      "New: round pixel pieces haven't been tried in yarn yet, so how flat they lie is a prediction.",
+    );
+  });
+
+  it('marks only the pixel grid entry as new in the navigation model', () => {
+    expect(navByKey.pixel.isNew).toBe(PIXEL_IS_NEW);
+    expect(NAV.filter((n) => n.isNew).map((n) => n.key)).toEqual(['pixel']);
+  });
+
+  it('puts the badge after a label only when asked', () => {
+    expect(visible(renderToStaticMarkup(<LabelWithNew label="Pixel grid" isNew />))).toBe('Pixel grid New');
+    expect(visible(renderToStaticMarkup(<LabelWithNew label="Pixel grid" />))).toBe('Pixel grid');
+  });
+
+  it('shows the badge on the Design page card and the home page designer list', async () => {
+    const { default: DesignHub } = await import('@/features/gallery/DesignHub');
+    const hub = visible(renderToStaticMarkup(<MemoryRouter><DesignHub /></MemoryRouter>));
+    expect(hub).toContain('Pixel grid New');
+    expect(hub.match(/\bNew\b/g)?.length).toBe(1);
+  });
+
+  it('shows the round-piece note on round pixel grids only', async () => {
+    const { PixelEditor } = await import('@/features/pixel/PixelEditor');
+    const { initialPixelState, switchTechnique } = await import('@/features/pixel/state');
+    const { paramSetById } = await import('@/core/params');
+    const W = paramSetById('worsted-4_5.0mm')!;
+    const base = initialPixelState();
+    const render = (grid: typeof base.grid) =>
+      visible(renderToStaticMarkup(<MemoryRouter><PixelEditor state={{ ...base, grid }} setState={() => {}} /></MemoryRouter>));
+    for (const t of ['round-tapestry', 'round-filet', 'round-relief'] as const) {
+      expect(render(switchTechnique(base.grid, t, W)), t).toContain(ROUND_PIXEL_UNTRIED_NOTE);
+    }
+    expect(render(base.grid)).not.toContain(ROUND_PIXEL_UNTRIED_NOTE);
+  });
+});
+
+describe('with the flag off', () => {
+  it('drops every badge and the note', async () => {
+    vi.resetModules();
+    vi.doMock('./newFeatures', async (orig) => ({ ...(await orig<typeof import('./newFeatures')>()), PIXEL_IS_NEW: false }));
+    try {
+      const nav = await import('./nav');
+      expect(nav.NAV.some((n) => n.isNew)).toBe(false);
+      const { default: DesignHub } = await import('@/features/gallery/DesignHub');
+      expect(visible(renderToStaticMarkup(<MemoryRouter><DesignHub /></MemoryRouter>))).not.toMatch(/\bNew\b/);
+      const { PixelEditor } = await import('@/features/pixel/PixelEditor');
+      const { initialPixelState, switchTechnique } = await import('@/features/pixel/state');
+      const { paramSetById } = await import('@/core/params');
+      const base = initialPixelState();
+      const grid = switchTechnique(base.grid, 'round-tapestry', paramSetById('worsted-4_5.0mm')!);
+      const html = renderToStaticMarkup(<MemoryRouter><PixelEditor state={{ ...base, grid }} setState={() => {}} /></MemoryRouter>);
+      expect(visible(html)).not.toContain('tried in yarn');
+    } finally {
+      vi.doUnmock('./newFeatures');
+      vi.resetModules();
+    }
+  });
+});

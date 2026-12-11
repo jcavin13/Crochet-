@@ -14,6 +14,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { patternHref } from '@/app';
+import { PIXEL_IS_NEW, ROUND_PIXEL_UNTRIED_NOTE } from '@/app/newFeatures';
 import { TermsNote } from '@/app/TermsNote';
 import { PALETTES, paletteFrom } from '@/core/blanket/colors';
 import { analyzeFlatness, plainFlatness } from '@/core/flatness';
@@ -1277,6 +1278,10 @@ export function PixelEditor({
                 </Button>
               </div>
             )}
+
+          {PIXEL_IS_NEW && state.grid.shape === 'round' && (
+            <p className="small muted px-new-note">{ROUND_PIXEL_UNTRIED_NOTE}</p>
+          )}
 
           {flatness && flatness.applicable && (
             <div className="px-col" style={{ gap: 'var(--s-2)' }}>

@@ -6,6 +6,7 @@ import { Badge, Button, Card, Icon, Page, Section, ShapeBadge, buttonClass } fro
 import { builtinById, corpus, fixtures, vintage, vintageSpan, type BuiltinRecord } from '@/app/builtins';
 import { patternHref, useAllPatterns } from '@/app/hooks';
 import { NAV } from '@/app/nav';
+import { LabelWithNew } from '@/app/NewBadge';
 import { PatternGlyph } from '@/app/PatternGlyph';
 import { NewPatternDialog } from '@/features/editor/NewPatternDialog';
 import { readHeaders, summaryLine, textSummary } from '@/store/text';
@@ -52,7 +53,7 @@ export default function HomePage() {
           {DESIGNERS.map((d) => (
             <Link key={d.key} to={d.path} className="gal-make__item">
               <span className="gal-make__icon"><Icon name={d.icon} size={22} /></span>
-              <span>{d.label}</span>
+              <span><LabelWithNew label={d.label} isNew={d.isNew} /></span>
             </Link>
           ))}
         </div>
