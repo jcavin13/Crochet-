@@ -112,6 +112,8 @@ class Printer {
     else if (L.range) label = `${L.kind === 'row' ? 'Rows' : 'Rnds'} ${L.from}-${L.to}${L.parity ? ` (${L.parity})` : ''}`;
     else label = `${L.kind === 'row' ? 'Row' : 'Rnd'} ${L.from}`;
     if (L.color) label += L.color.form === 'in' ? ` in ${L.color.key}` : ` (${L.color.key})`;
+    // "Rnd 5 (over cord):" (notation.md 3.17)
+    if (L.over) label += ` (over ${L.over.word})`;
     let s = `${label}: ${this.items(r.items)}.`;
     if (r.count) s += ` ${this.count(r.count)}`;
     // "Rnds 2-3: …" then "Fasten off." on its own line: after the range's last round only
@@ -174,6 +176,9 @@ class Printer {
         return 'working along the other side of the chain';
       case 'fasten':
         return 'fasten off';
+      case 'cord':
+        // a padding cord or a ring held along the round (notation.md 3.17)
+        return it.action === 'start' ? `working over ${it.word}` : `drop ${it.word}`;
       case 'color':
         return it.form === 'change' ? `change to ${it.key}` : `${it.form} ${it.key}`;
       case 'group': {
@@ -232,6 +237,9 @@ class Printer {
         if (s.wraps === undefined) return w;
         return s.form === 'paren' ? `${w} (${s.wraps} wraps)` : `${s.wraps}-wrap ${w}`;
       }
+      case 'clones':
+        // Clones knot (notation.md 3.17)
+        return s.wraps !== undefined ? `clones knot (${s.wraps} wraps)` : 'clones knot';
     }
   }
 
@@ -244,11 +252,13 @@ class Printer {
     const ch = w === undefined ? '' : `${w === 'each' ? 'each' : w === 'middle' ? 'middle' : ordinal(w)} ch of `;
     // "each st of Row 1 across": the extent after the round
     const p = t.place;
+    // `working over next ch-7 sp` (notation.md 3.17)
+    const prep = t.around ? 'working over' : t.prep;
     if (r && p.kind === 'each' && p.extent) {
-      return `${t.prep} ${t.loop ? `${t.loop} of ` : ''}${t.post ? 'post of ' : ''}${t.other ? 'other side of ' : ''}${ch}${this.place({ ...p, extent: undefined })}${of}${ref} ${extentText(p.extent)}`;
+      return `${prep} ${t.loop ? `${t.loop} of ` : ''}${t.post ? 'post of ' : ''}${t.other ? 'other side of ' : ''}${ch}${this.place({ ...p, extent: undefined })}${of}${ref} ${extentText(p.extent)}`;
     }
     const side = t.other ? 'other side of ' : '';
-    return `${t.prep} ${t.loop ? `${t.loop} of ` : ''}${t.post ? 'post of ' : ''}${side}${ch}${this.place(t.place)}${of}${ref}`;
+    return `${prep} ${t.loop ? `${t.loop} of ` : ''}${t.post ? 'post of ' : ''}${side}${ch}${this.place(t.place)}${of}${ref}`;
   }
 
   place(p: Place): string {

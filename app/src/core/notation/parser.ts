@@ -102,6 +102,9 @@ export function parse(text: string): ParseResult {
         span: { line: lineNo, col: label.start + 1, endLine: lineNo, endCol: label.labelEnd + 1 },
       };
       if (label.parity) labelAst.parity = label.parity;
+      if (label.over) {
+        labelAst.over = { what: label.over.what, word: label.over.word, span: { line: lineNo, col: label.over.start + 1, endLine: lineNo, endCol: label.over.end + 1 } };
+      }
       if (label.color) {
         labelAst.color = {
           key: label.color.key, form: /\(\s*$/.test(line.slice(0, label.color.start)) ? 'paren' : 'in',
@@ -538,6 +541,9 @@ class RoundParser {
       }
     }
     if (open < 0) return undefined;
+    // `…, ch 4, clones knot (10 wraps).`: the wraps of a Clones knot that ends the round, not a
+    // count (notation.md 3.17; such a text was an unknown stitch before)
+    if (open >= 2 && this.isWord(this.toks[open - 2], 'clones') && this.isWord(this.toks[open - 1], 'knot', 'knots')) return undefined;
     const inner = this.toks.slice(open + 1, end - 1);
     const parts = this.parseCountParts(inner);
     if (!parts) return undefined;
@@ -701,6 +707,8 @@ class RoundParser {
         // a drop-loop join (notation.md 3.15): `drop loop through top of last dc`
         case 'drop':
           if (this.isWord(n1, 'loop', 'lp')) return this.parseDrop();
+          // `drop cord` / `drop ring` (notation.md 3.17)
+          if (this.cordAt(1)) return this.parseCord('drop', 1);
           break;
         // short rows (notation.md 3.15): `leave rem sts unworked`, `leaving 5 sts unworked`
         case 'leave':
@@ -752,6 +760,8 @@ class RoundParser {
           }
           break;
         case 'working':
+          // `working over cord` / `working over ring` (notation.md 3.17)
+          if (this.isWord(n1, 'over') && this.cordAt(2)) return this.parseCord('start', 2);
           return this.parseOtherSide();
         case 'along':
           if (this.isWord(n1, 'side', 'point')) return this.parseAlong();
@@ -787,6 +797,27 @@ class RoundParser {
     if (!this.isWord(this.peek(), 'ch', 'chain', 'chs', 'chains')) this.fail('"chain" (the side of which chain)');
     this.i++;
     return { kind: 'otherSide', span: this.spanFrom(start) };
+  }
+
+  /**
+   * `cord`, `padding cord` or `ring` at offset k, ending the item (notation.md 3.17): the number of
+   * words, or 0.
+   */
+  private cordAt(k: number): number {
+    const t = this.peek(k);
+    const n = this.isWord(t, 'padding') && this.isWord(this.peek(k + 1), 'cord') ? 2 : this.isWord(t, 'cord', 'ring') ? 1 : 0;
+    if (!n) return 0;
+    const after = this.peek(k + n);
+    return !after || this.isSep(after) || this.isPunct(after, ')', ']', '*') || this.isRepFrom(k + n) ? n : 0;
+  }
+
+  /** `working over cord` / `drop ring` (notation.md 3.17); the word is at offset k. */
+  private parseCord(action: 'start' | 'drop', k: number): Item {
+    const start = this.i;
+    const n = this.cordAt(k);
+    const word = (n === 2 ? 'padding cord' : this.peek(k)!.low) as 'cord' | 'padding cord' | 'ring';
+    this.i += k + n;
+    return { kind: 'cord', action, what: word === 'ring' ? 'ring' : 'cord', word, span: this.spanFrom(start) };
   }
 
   /** `along side 2 of Motif 1` / `along point 3 of Circle 1` (spec/project.md 3). */
@@ -1328,6 +1359,8 @@ class RoundParser {
       return { spec: { kind: 'knot', alias: 'knot' }, end: at + 1, name: t.text };
     }
     if ((w === "solomon's" || w === 'solomon' || w === 'solomons') && this.isWord(t1, 'knot', 'knots')) return { spec: { kind: 'knot', alias: "solomon's knot" }, end: at + 2, name: text(at + 2) };
+    // Clones knot (notation.md 3.17): clones knot
+    if (w === 'clones' && this.isWord(t1, 'knot', 'knots')) return { spec: { kind: 'clones' }, end: at + 2, name: text(at + 2) };
     // roll / bullion stitch (notation.md 3.15): roll st, bullion st
     if ((w === 'roll' || w === 'bullion') && this.isWord(t1, 'st', 'sts', 'stitch', 'stitches')) {
       const spec: StitchSpec = w === 'bullion' ? { kind: 'roll', alias: 'bullion' } : { kind: 'roll' };
@@ -1403,7 +1436,7 @@ class RoundParser {
       spec = { ...spec, length: v };
       this.i += 6;
     }
-    if ((spec.kind === 'knot' || (spec.kind === 'roll' && spec.wraps === undefined)) && this.isPunct(this.peek(), '(') && this.isInt(this.peek(1)) && this.isPunct(this.peek(3), ')')) {
+    if ((spec.kind === 'knot' || spec.kind === 'clones' || (spec.kind === 'roll' && spec.wraps === undefined)) && this.isPunct(this.peek(), '(') && this.isInt(this.peek(1)) && this.isPunct(this.peek(3), ')')) {
       const v = this.peek(1)!.value!;
       if (spec.kind === 'knot' && this.isWord(this.peek(2), 'mm')) {
         if (v < 1) this.fail('a loop length of at least 1 mm');
@@ -1412,6 +1445,11 @@ class RoundParser {
       } else if (spec.kind === 'roll' && this.isWord(this.peek(2), 'wraps', 'wrap', 'times')) {
         if (v < 1) this.fail('a number of wraps of at least 1');
         spec = { ...spec, wraps: v, form: 'paren' };
+        this.i += 4;
+      } else if (spec.kind === 'clones' && this.isWord(this.peek(2), 'wraps', 'wrap', 'times')) {
+        // `clones knot (10 wraps)` (notation.md 3.17)
+        if (v < 1) this.fail('a number of wraps of at least 1');
+        spec = { kind: 'clones', wraps: v };
         this.i += 4;
       }
     }
@@ -1442,7 +1480,9 @@ class RoundParser {
     let target: Target | undefined;
     const t = this.peek();
     const tStart = this.i;
-    if (this.isWord(t, ...PREPS)) {
+    if (this.startsWorkingOver()) {
+      target = this.parseWorkingOver();
+    } else if (this.isWord(t, ...PREPS)) {
       if (t!.low === 'around') {
         // "fpdc around next st" (prep) vs. "*...* around" (repeat extent): only a prep if a place follows
         const save = this.i;
@@ -1491,6 +1531,18 @@ class RoundParser {
     if (spec.kind === 'picot' && target) {
       this.err('E_SYNTAX', 'a picot is not worked into anything — it sits on the previous stitch; remove the target.', target.span);
       throw new ParseError();
+    }
+    if (spec.kind === 'clones') {
+      // a Clones knot (notation.md 3.17) is wrapped over the chain just made and caught down at its
+      // base: one knot at a time, in no other place
+      if (target) {
+        this.err('E_SYNTAX', 'a Clones knot is wrapped over the chain just made and caught down at its base — it is not worked into anything; remove the place (write "ch 4, clones knot (10 wraps)", notation.md 3.17).', target.span);
+        throw new ParseError();
+      }
+      if (count !== undefined || (this.isWord(this.peek(), 'x') && this.isInt(this.peek(1)))) {
+        this.err('E_SYNTAX', `one Clones knot at a time — each is wrapped over a chain of its own: write "ch 4, clones knot" for each knot, or repeat them, as in "*ch 4, clones knot (10 wraps), ch 4, sc in next sp* x6" (notation.md 3.17).`, this.spanFrom(start));
+        throw new ParseError();
+      }
     }
     if (spec.kind === 'knot' && target) {
       this.err('E_SYNTAX', 'a knot stitch is made in the air, like a chain — it is not worked into anything; remove the target (the next stitch fastens it: "sc in next knot", notation.md 3.15).', target.span);
@@ -1686,6 +1738,40 @@ class RoundParser {
     } else if (place.kind === 'nth' || (place.kind === 'last' && !this.lastHere(place))) {
       this.fail(`"of it" (or "of Motif 1") — "${place.kind === 'last' ? 'last' : ordinal(place.n)} ${'…'}" names a place along another piece's side`);
     }
+    target.span = this.spanFrom(start);
+    return target;
+  }
+
+  /**
+   * `working over <place>` right after a stitch or a group (notation.md 3.17): `5 sc working over next
+   * ch-7 sp of Rnd 4 of Wheel 1`. Only when a place follows (`sc, working over cord, …` is the item
+   * that starts a stretch worked over a cord).
+   */
+  private startsWorkingOver(): boolean {
+    if (!this.isWord(this.peek(), 'working') || !this.isWord(this.peek(1), 'over')) return false;
+    const save = this.i;
+    this.i += 2;
+    const ok = this.startsPlace();
+    this.i = save;
+    return ok;
+  }
+
+  /**
+   * The target `working over <space place>` (notation.md 3.17): the stitches enclose the chain of a
+   * chain space (or chain loop), so the place must name spaces — `next ch-7 sp`, `same sp`, `each
+   * ch-5 sp around`, `last ch-9 sp`, optionally `of Rnd N [of <piece>]` or `of it`.
+   */
+  private parseWorkingOver(): Target {
+    const start = this.i;
+    this.i++; // working (the cursor is now on "over", read as the preposition)
+    const target = this.parseTarget(false);
+    const p = target.place;
+    const spaceUnit = (p.kind === 'next' || p.kind === 'same' || p.kind === 'first' || p.kind === 'each' || p.kind === 'last' || p.kind === 'nth') && p.unit.kind === 'space';
+    if (!spaceUnit || target.chain !== undefined || target.other || target.loop || target.post || target.round?.kind === 'below') {
+      this.err('E_SYNTAX', `"working over" names the chain a stitch encloses — a chain space or loop, as in "5 sc working over next ch-7 sp" or "… of Rnd 4 of Wheel 1"; for a stitch, a single chain or a ring write "in" (notation.md 3.17).`, this.spanFrom(start));
+      throw new ParseError();
+    }
+    target.around = true;
     target.span = this.spanFrom(start);
     return target;
   }
@@ -2199,7 +2285,9 @@ class RoundParser {
       throw new ParseError();
     }
     const g: GroupItem = { kind: 'group', bracket: open.low as '(' | '[', items, span: this.spanFrom(start) };
-    if (this.isWord(this.peek(), ...PREPS)) {
+    if (this.startsWorkingOver()) {
+      g.target = this.parseWorkingOver();
+    } else if (this.isWord(this.peek(), ...PREPS)) {
       const tt = this.peek()!;
       let isPrep = true;
       if (tt.low === 'around') {

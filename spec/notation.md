@@ -1,4 +1,4 @@
-# Crochet notation (`.cro`) — grammar and semantics, v0.1 (+ border extension 3.9, colour changes 3.10, declared shape 3.11, multi-piece patterns 3.12, earlier rounds, picots and single chains as targets 3.13, between two stitches and stitches of the same round 3.13, reverse sc and corner-to-corner tiles 3.14, drop-loop joins, knot and roll stitches, padding rings, short rows and row ends of one side 3.15)
+# Crochet notation (`.cro`) — grammar and semantics, v0.1 (+ border extension 3.9, colour changes 3.10, declared shape 3.11, multi-piece patterns 3.12, earlier rounds, picots and single chains as targets 3.13, between two stitches and stitches of the same round 3.13, reverse sc and corner-to-corner tiles 3.14, drop-loop joins, knot and roll stitches, padding rings, short rows and row ends of one side 3.15, Clones knots, joins worked over a chain and rounds worked over a cord or ring 3.17)
 
 This is the text notation the editor, corpus and fixtures use. It is deliberately close to how
 patterns are written in English (US terms by default) but is strict enough to compile
@@ -54,6 +54,9 @@ Rnd 3: *sc, inc* x6. (18)
     round in the range.
   * A label may name the colour its round starts in: `Rnd 3 (B):`, `Rnd 3 in B:`,
     `Rows 13-18 (B):`, `Rows 2-120 (even) (B):`, `Foundation (A):` (3.10).
+  * A round label (not `Foundation`) may say that every stitch of the round is worked over a cord or
+    a ring as well: `Rnd 5 (over cord):`, `Rnd 5 (over padding cord):`, `Rnd 12 (over ring):`,
+    after the colour if there is one (`Rnd 5 (B) (over cord):`) (3.17).
   * An **odd/even range** `Rows 2-120 (even):` / `Rows 3-121 (odd):` repeats the instruction on the
     rows of that parity only. Consecutive odd/even labels of the same kind form one block whose rows
     are worked in number order (2, 3, 4, …), each from its own label — the usual way to write a
@@ -81,13 +84,16 @@ pattern     = { header } , round , { round } ;
 header      = KEY , ":" , TEXT , NEWLINE ;                 (* notation: 1 | 2 — 3.3.1 *)
 round       = label , ":" , sequence , [ count ] , [ SEP ] , [ fasten , [ SEP ] ] ;
 label       = ( ( "Rnd" | "Round" | "R" | "Row" | "Rnds" | "Rounds" | "Rows" ) , INT , [ "-" , INT , [ "(" , ( "odd" | "even" ) , ")" ] ]
-              | "Foundation" | "Start" | "Setup" ) , [ labelcolor ] ;
+              | "Foundation" | "Start" | "Setup" ) , [ labelcolor ] , [ labelover ] ;   (* labelover: not on Foundation *)
 labelcolor  = "(" , KEY , ")" | "in" , KEY ;                                      (* 3.10 *)
+labelover   = "(" , "over" , ( "cord" | "padding" , "cord" | "ring" ) , ")" ;    (* 3.17 *)
 
 sequence    = item , { SEP , item } , [ SEP ] ;
 SEP         = "," | ";" | "." ;
 item        = repeat | group | stitch | chain | skip | join | ring | turn | fasten | otherside | color
-            | drop | leave ;                                                         (* 3.15 *)
+            | drop | leave                                                           (* 3.15 *)
+            | cord ;                                                                 (* 3.17 *)
+cord        = ( "working" , "over" | "drop" ) , ( "cord" | "padding" , "cord" | "ring" ) ;  (* 3.17 *)
 drop        = "drop" , ( "loop" | "lp" ) , [ "and" ] , [ ( "pull" | "draw" ) , [ "it" ] ] ,
               ( "through" | "in" | "into" | "to" ) , place ;                         (* 3.15 *)
 leave       = ( "leave" | "leaving" ) , ( INT | "rem" | "remaining" | "rest" , [ "of" ] ) ,
@@ -114,7 +120,8 @@ stitch      = [ INT ] , stname , [ loopmod ] , [ target | leglist ]   (* 2 dc in
             | stname , INT , [ target ]                           (* sc 5  ==  5 sc; sc 6 in ring == 6 sc in ring *)
             | stname , ( "x" | "×" ) , INT                        (* inc x6 == 6 inc; "sc x3 in next st" is W_SUFFIX_COUNT, 3.2 *)
             | [ INT ] , knot , [ "(" , NUMBER , "mm" , ")" ]          (* 3.15: no target *)
-            | [ INT ] , roll , [ target ] ;                       (* 3.15 *)
+            | [ INT ] , roll , [ target ]                         (* 3.15 *)
+            | "clones" , "knot" , [ "(" , INT , ( "wraps" | "wrap" | "times" ) , ")" ] ;   (* 3.17: right after "ch N"; no count, no target *)
 knot        = ( "knot" , [ "st" | "sts" | "stitch" | "stitches" ] | "knots" | "solomon's knot" ) ;
 roll        = [ INT , "-wrap" ] , ( "roll" | "bullion" ) , ( "st" | "sts" | "stitch" | "stitches" ) ,
               [ "(" , INT , ( "wraps" | "wrap" | "times" ) , ")" ] ;
@@ -133,7 +140,8 @@ ring        = "mr" | "magic ring" | "magic circle"
 turn        = "turn" ;
 fasten      = ( "fasten off" | "fo" | "finish off" ) , [ "and weave in" , [ "yarn" ] , "ends" ] ;
 
-target      = ( "in" | "into" | "around" | "on" ) , [ loopmod , "of" ] , place ;
+target      = ( "in" | "into" | "around" | "on" ) , [ loopmod , "of" ] , place
+            | "working" , "over" , place ;                     (* 3.17: a place of chain spaces only *)
 place       = "ring" , [ "just made" ]                                          (* 3.4, N1 *)
             | [ ORDINAL ] , ( "last" , "picot" | ORDINAL , "picot" | "first" , "picot" ) , "of" , place , [ roundref ]   (* 3.13, N1 *)
             | [ ORDINAL ] , ( "last" , "st" | ORDINAL , "st" | "first" , "st" ) , "of" , place , [ roundref ]   (* 3.4: the place is a ring (next / last / first ring); the stitches covering a ring made mid-round *)
@@ -1349,23 +1357,17 @@ row ends`, `sk next row end` work as usual; running out is `E_NO_TARGET`, stoppi
 role, no `countsAs`), `roll` only on an `hdc`; `length` only with `knot` and positive; `wraps` on a
 node only with `roll` and a whole number ≥ 1.
 
-**Not in the notation yet** (data/corpus/NOTATION_FEEDBACK.md, "Batch 7"): hairpin lace, padding
-cord worked over (stitches with an extra cord inside), crossed trebles, linked rings made one into
-another, the star / loop / tuft stitches and drawn picots, crab-stitch rounds worked onto (N1).
+**Not in the notation yet** (data/corpus/NOTATION_FEEDBACK.md, "Batch 7"): hairpin lace, stitches
+worked over a padding cord alone (with no stitch below; stitches worked over a cord *and* into the
+round below are 3.17), crossed trebles, linked rings made one into another, the star / loop / tuft
+stitches and drawn picots, crab-stitch rounds worked onto (N1).
 
 ### 3.16 Not yet expressible: design notes (2026-12-08)
 
-None of these is implemented; each says what it would take.
+None of these is implemented; each says what it would take. (Three items of the first list — the
+Clones knot, joins made by working over another piece's chain, and rounds worked over a cord — are
+in the notation since 2026-12-11: 3.17. What remains of them is listed there under *Not yet*.)
 
-* **Padding cord carried along a round** (Irish crochet: every stitch of a round is worked over a
-  thick cord held along the round's top, and the cord is pulled to shape the edge). The padding
-  ring (3.15, `pr`) is a closed cord at the start; a cord *along* a round is a second strand that
-  runs through every stitch. Notation: a round-level modifier, `Rnd 5 (over cord): …` or `working
-  over padding cord, …` until `drop cord`. Graph: a node flag `cord: true` on the stitches worked
-  over it (no new nodes; the cord is not a stitch), plus, if the cord is pulled, a per-round
-  `cordPull` length. The flatness and simulation code would need to read the flag (a cord makes
-  the round stiffer and can shorten its edge); the chart would draw a line along the round.
-  Effort: parser and graph small; the physics is the real work and belongs to the sim owner.
 * **Rounds worked round already-joined pieces** (*HNM* Dec. 1915 oval doily: three wheels joined in
   a line, then rounds round the whole group). The project border (spec/project.md, `border:`)
   already works round the perimeter of an assembly, but only after all pieces are made and only as
@@ -1375,21 +1377,111 @@ None of these is implemented; each says what it would take.
   `assemblyPerimeter` restricted to the named pieces), the border piece taking a name so that
   later `make` lines and `of Rnd N of <piece>` can refer to it. Effort: moderate, all in
   core/project; no new graph fields (a border piece already records its own rounds).
-* **Joins made by working over another piece's chain** (a bar or loop of one motif made by working
-  stitches round a chain of another, rather than slip-stitching into it). In graph terms the
-  stitches' anchor is a chain space of another piece; that is already a place (`sc in next ch-5 sp
-  of it` after `along side N of P`), but only on the side list of a piece's last round. With
-  `of Rnd N of <piece>` (3.13) the same works for any round: `5 sc in next ch-7 sp of Rnd 4 of
-  Wheel 1`. What is missing is the `around` reading (stitches worked *round* the chain, enclosing
-  it, versus *into* its chains) — the graph would mark the anchor `around: true` (as spike / post
-  stitches mark theirs). Effort: small in the notation; the simulation decides whether it matters.
-* **The Clones knot** (a knot made by wrapping the yarn round the hook many times over a chain and
-  drawing through, used as a filler in Irish crochet nets). It is a stitch type of its own: a
-  long chain-like loop with n wraps, like the roll stitch (3.15) but anchored on the chain just
-  made rather than on a stitch below. Notation: `clones knot (10 wraps)` after `ch N`; graph: a
-  `ch` node with `tag: "clones"`, `wraps`, and the following slip stitch closing round it, much as
-  the knot stitch (`tag: "knot"`, `length`) is modelled. Effort: small in parser and graph;
-  `stitches.json` needs its size, and the validator its `G_TAG` rule.
+
+### 3.17 Clones knots, joins worked over a chain, rounds worked over a cord or ring (extension to v0.1, 2026-12-11)
+
+Three items of the design notes of 3.16, each new wording that was an error before (an unknown
+stitch, or `E_SYNTAX`), so no text that compiled before changes (decision 65; checked by compiling
+every built-in text before and after, `app/scripts/notation-identity.ts`). The graph gains only
+optional fields: the node tag `clones` (with `wraps`), the space-anchor flag `around`, and the node
+field `over`. A reader that ignores them sees a chain and a slip stitch, an ordinary stitch in a
+chain space, and ordinary stitches. The flatness check, the chart and the 3D view do not read them
+yet (*Not yet*, below).
+
+**The Clones knot: `ch 5, clones knot (10 wraps)`.** Irish crochet's filler knot: the last chain is
+drawn out long, the yarn wrapped round it N times and drawn through all the wraps, and the knot is
+caught down with a slip stitch in that chain, at its base. Written `clones knot`, optionally
+followed by `(N wraps)` (also `(N wrap)`, `(N times)`), N ≥ 1, in US and UK terms alike. It must
+come right after a chain of its round (`ch N, clones knot`); it takes no place (`clones knot in next
+st` is `E_SYNTAX`) and no count (`2 clones knots`, `clones knot x2` are `E_SYNTAX`: each knot is
+wrapped over a chain of its own, so write `*ch 5, clones knot, …* xN`). Without a chain right before
+it, it is `E_SYNTAX` ("write `ch N` right before it"). `(N wraps)` at the very end of a round belongs
+to the knot, not a count annotation.
+
+```
+Rnd 1: ch 8, join to form ring.
+Rnd 2: ch 1, 16 sc in ring, join. (16)
+Rnd 3: *ch 5, clones knot (10 wraps), ch 2, sk next st, sc in next st* x8, join.
+```
+
+The graph has two nodes per knot: a `ch` with `tag: "clones"`, no anchor, optional `wraps`, and
+right after it a `slst` anchored into the chain before the knot (`{node: <that chain>}`), which
+closes the knot at its base. Like a knot stitch (3.15) the Clones knot ends a chain run (the chains
+before and after it are classified by 3.4 as if it were a stitch: in a round, two chain spaces),
+does not count as a stitch, belongs to no chain space and is not a target of the next round. A
+count annotation `(8 clones knots)` is not checked (`I_COUNT_UNVERIFIED`, as before the knot
+existed: such a count on a round that compiled must keep compiling). `describeNode` says "clones
+knot (10 wraps)" and "sl st in ch (closing the Clones knot)"; `stitches.json` (`tags.clones`)
+gives its nominal size. Validator (`G_TAG`): `clones` only on a plain `ch` with no anchor, right
+after a `ch` of its round and followed by a `slst` into that chain; `wraps` only with `roll` or
+`clones`, a whole number ≥ 1.
+
+**Joins made by working over another piece's chain: `5 sc working over next ch-7 sp of Rnd 4 of
+Wheel 1`.** A bar or loop of one piece made by working its stitches round a chain loop of another,
+enclosing it (Richardson's octagons, "joined by making 10 s c in 10 ch of preceding octagon").
+`working over <place>` takes the place of `in <place>` after a stitch or a group, and the place must
+name chain spaces (`next ch-7 sp`, `same sp`, `each ch-3 sp around`, `last ch-9 sp`, `3rd sp of it`),
+optionally of an earlier round or another piece (`of Rnd 4`, `of Rnd 4 of Wheel 1`, 3.13; `of it`,
+spec/project.md 3). The stitches are placed exactly as with `in`; every space anchor they get is
+marked `around: true` (`{space: 12, around: true}`). A later `same sp` is an ordinary stitch in the
+space (not marked). A stitch, a single chain (`3rd ch of next ch-7 sp`), a ring, a loop modifier
+or a spike (`… 2 rnds below`) after `working over` is `E_SYNTAX` (write `in`).
+
+```
+piece Bar:
+Rnd 1: ch 3, 5 sc working over next ch-7 sp of Rnd 2 of Wheel 1, ch 3.
+```
+
+*Why not `around`.* `5 sc around next ch-7 sp of Rnd 4 of Wheel 1` (and `over …`) already compiled
+before this extension, as an ordinary stitch in the space: `around` and `over` are prepositions
+like `in`. Giving it the mark now would change the graph of a text that compiled (decision 65), so
+it stays as it was and the mark needs the explicit wording. In a crocheter's terms both forms are
+the same stitch — any stitch "in a chain space" goes under its chain — so the mark only records that
+the pattern says the chain is enclosed (a join by enclosing rather than a slip-stitch or picot join);
+whether that matters to the shape is for the simulation to decide.
+
+**Rounds worked over a cord or a ring: `Rnd 5 (over cord):`, `working over ring, … drop ring`.**
+Irish crochet works whole rounds over a padding cord (a thick strand held along the top of the round
+below, which the stitches enclose), and a hoop or bone ring is covered by working over it. Two
+forms:
+
+* **The label**: `Rnd 5 (over cord):`, `Rnd 5 (over padding cord):`, `Rnd 12 (over ring):`, after
+  the colour if any (`Rnd 5 (B) (over cord):`), also on a range (`Rnds 3-5 (over cord):`, each round
+  of it). Every stitch of that round is worked over the cord or ring, unless `drop cord` (`drop
+  ring`) in the round puts it down; the next round is not.
+* **The items** `working over cord` (`working over padding cord`, `working over ring`) and `drop
+  cord` (`drop padding cord`, `drop ring`): the stitches made between them are worked over it. The
+  cord is held across rounds, from the round it is taken up in until `drop …` or the end of the piece
+  (a project's next piece starts without one).
+
+```
+Rnd 1: mr, 6 sc in ring, join. (6)
+Rnd 2 (over ring): ch 1, 2 sc in each st around, join. (12)
+Rnd 3: ch 1, working over cord, sc in each st around, drop cord, join. (12)
+```
+
+A `cord` (`padding cord`) is an open strand, a `ring` a closed one (a ring or hoop that is not part
+of the crochet — the round's own `mr` / chain ring is still `in ring`). The stitches are compiled
+exactly as without the note; every node made while it is held, except chains and picots (made in
+the air), gets `over: "cord"` or `over: "ring"`. No node stands for the cord, and nothing is added
+to the round. `describeNode` adds "(over cord)". Errors (`E_SYNTAX`): `working over cord` while one
+is already held (from the label or an earlier item), a label `(over …)` on a round when a cord taken
+up earlier is still held, `drop cord` with nothing held, `drop ring` while a cord is held. A label
+note that is not `cord`, `padding cord` or `ring`, or that comes before the colour, is not a label
+(as before). Validator (`G_TAG`): `over` is `cord` or `ring`, and only on a node that is not a `ch`
+or `picot`.
+
+*Not yet* (proposals, owners in brackets):
+
+* stitches worked over a cord *alone*, with no stitch below (`24 sc over cord`, NOTATION_FEEDBACK
+  M1): a place with no anchor — new graph semantics (every consumer assumes a stitch has an anchor);
+* a pulled cord (`draw up the cord to fit`): a per-round `cordPull` length, read by the physics
+  (sim owner);
+* the shape: a round worked over a cord is stiffer and can be drawn in, a round over a ring keeps
+  the ring's size — the flatness check and the simulation ignore `over` for now (flatness / sim
+  owners); the chart could draw the cord as a line along the marked stitches and the Clones knot as
+  a ball (chart owner);
+* the Clones knot as a target (`sc in next clones knot`): not asked for by any pattern in hand.
 
 ## 4. Diagnostics
 

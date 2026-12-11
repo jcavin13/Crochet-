@@ -133,9 +133,14 @@ export interface LabelMatch {
   parity?: 'odd' | 'even';
   /** "Rnd 3 (B):" / "Rnd 3 in B:" — the round is worked in colour B (notation.md 3.10); 0-based index of the key */
   color?: { key: string; start: number; end: number };
+  /**
+   * "Rnd 5 (over cord):" / "Rnd 12 (over ring):" — every stitch of the round is worked over a padding
+   * cord or a ring as well (notation.md 3.17); 0-based index of the word after "over".
+   */
+  over?: { what: 'cord' | 'ring'; word: 'cord' | 'padding cord' | 'ring'; start: number; end: number };
 }
 
-const LABEL_RE = /^(\s*)(rnds?|rounds?|r|rows?)\s*(\d+)(?:\s*(?:-|–|—|to)\s*(\d+)(?:\s*\(\s*(odd|even)\s*\))?)?(?:(\s*\(\s*)(?!(?:odd|even)\s*\))([A-Za-z][A-Za-z0-9]*)\s*\)|(\s+in\s+)([A-Za-z][A-Za-z0-9]*))?\s*:/i;
+const LABEL_RE = /^(\s*)(rnds?|rounds?|r|rows?)\s*(\d+)(?:\s*(?:-|–|—|to)\s*(\d+)(?:\s*\(\s*(odd|even)\s*\))?)?(?:(\s*\(\s*)(?!(?:odd|even)\s*\))([A-Za-z][A-Za-z0-9]*)\s*\)|(\s+in\s+)([A-Za-z][A-Za-z0-9]*))?(\s*\(\s*over\s+)?(?:(padding\s+cord|cord|ring)\s*\))?\s*:/i;
 const FOUNDATION_RE = /^(\s*)(foundation|start|setup)(?:(\s*\(\s*)([A-Za-z][A-Za-z0-9]*)\s*\)|(\s+in\s+)([A-Za-z][A-Za-z0-9]*))?\s*:/i;
 const HEADER_RE = /^(\s*)([A-Za-z][\w-]*)\s*:(.*)$/;
 
@@ -152,14 +157,25 @@ export function matchLabel(line: string): LabelMatch | undefined {
       start: m[1].length, end: m[0].length, labelEnd: m[0].replace(/\s*:$/, '').length,
     };
     if (m[5]) out.parity = m[5].toLowerCase() as 'odd' | 'even';
+    // "(over cord)" / "(over ring)" (notation.md 3.17): both halves or neither (a lone "(over" stays
+    // what it was before: no label)
+    if ((m[10] === undefined) !== (m[11] === undefined)) return undefined;
+    // the match up to the "(over …)" group, where the colour key is looked for
+    const head = m[10] !== undefined ? m[0].slice(0, m[0].length - m[0].slice(m[0].lastIndexOf('(')).length) : m[0];
+    if (m[10] !== undefined) {
+      const word = m[11].toLowerCase().replace(/\s+/g, ' ') as 'cord' | 'padding cord' | 'ring';
+      const start = head.length + m[10].length;
+      out.over = { what: word === 'ring' ? 'ring' : 'cord', word, start, end: start + m[11].length };
+      out.labelEnd = head.replace(/\s*$/, '').length;
+    }
     // "(RS)" / "(WS)" after a label mark the right / wrong side of the work, not a colour.
     const rawKey = m[7] ?? m[9];
     const key = rawKey && /^(RS|WS)$/i.test(rawKey) ? undefined : rawKey;
     if (key) {
       // position of the key: after everything before it in the match
-      const pre = m[0].length - m[0].slice(m[0].lastIndexOf(key)).length;
+      const pre = head.length - head.slice(head.lastIndexOf(key)).length;
       out.color = { key, start: pre, end: pre + key.length };
-      out.labelEnd = m[0].slice(0, pre).replace(/\s*(\(\s*|\s+in\s+)$/i, '').length;
+      out.labelEnd = head.slice(0, pre).replace(/\s*(\(\s*|\s+in\s+)$/i, '').length;
     }
     return out;
   }

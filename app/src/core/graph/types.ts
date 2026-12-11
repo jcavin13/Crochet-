@@ -49,7 +49,13 @@ export type Anchor = NodeAnchor | SpaceAnchor;
  */
 export interface NodeAnchor { node: number; part?: AnchorPart; between?: number }
 export type AnchorPart = 'side' | 'base';
-export interface SpaceAnchor { space: number }
+/**
+ * `around` (optional, notation.md 3.17): the stitch is worked over the chain of the space,
+ * enclosing it (`5 sc working over next ch-7 sp of Rnd 4 of Wheel 1`: a join made by working round
+ * another piece's chain). Absent: an ordinary stitch in the space (which also goes under its chain;
+ * the flag records that the pattern says the chain is enclosed).
+ */
+export interface SpaceAnchor { space: number; around?: true }
 
 export type GroupKind = 'inc' | 'shell' | 'v';
 
@@ -64,9 +70,14 @@ export type GroupKind = 'inc' | 'shell' | 'v';
  *    `length` mm and locked with an sc in its back strand; it is not part of any chain space and
  *    does not count as a stitch;
  *  - 'roll' (3.15): a roll / bullion stitch, an `hdc` node — `wraps` turns of yarn round the hook
- *    drawn through at once (a consumer that does not know the tag sees an hdc).
+ *    drawn through at once (a consumer that does not know the tag sees an hdc);
+ *  - 'clones' (3.17): a Clones knot, a `ch` node with no anchor — the chain before it drawn out long,
+ *    the yarn wrapped `wraps` times round it and drawn through; the `slst` node right after it,
+ *    into that chain, catches it down at its base. Like a knot stitch it is not part of any chain
+ *    space and does not count as a stitch (a consumer that does not know the tag sees a chain and a
+ *    slip stitch).
  */
-export type NodeTag = 'cluster' | 'sewn' | 'drop' | 'knot' | 'roll';
+export type NodeTag = 'cluster' | 'sewn' | 'drop' | 'knot' | 'roll' | 'clones';
 
 
 /** Span in the notation text (1-based; columns in UTF-16 code units; end exclusive). */
@@ -120,8 +131,20 @@ export interface Node {
    * pattern states it. Absent: not stated (a consumer picks a default, about 3 sc heights).
    */
   length?: number;
-  /** A roll / bullion stitch (`tag: 'roll'`, notation.md 3.15): the wraps round the hook, when stated. */
+  /**
+   * A roll / bullion stitch (`tag: 'roll'`, notation.md 3.15): the wraps round the hook; a Clones
+   * knot (`tag: 'clones'`, 3.17): the wraps round its drawn-out chain — when stated.
+   */
   wraps?: number;
+  /**
+   * The stitch is worked over a cord or a ring held along the round as well as into its anchors
+   * (notation.md 3.17): `Rnd 5 (over cord): …`, `working over ring, … drop ring`. 'cord': a
+   * padding cord (Irish crochet), an open strand carried in the stitches; 'ring': a closed ring
+   * (bone, metal or plastic ring, an embroidery hoop) covered by them. On every node made while the
+   * cord or ring is held except chains and picots, which are made in the air. No node stands for
+   * the cord itself.
+   */
+  over?: 'cord' | 'ring';
   /** Nodes produced by one compound (inc / shell / V-stitch) share a group id. */
   group?: { kind: GroupKind; id: number };
   /**

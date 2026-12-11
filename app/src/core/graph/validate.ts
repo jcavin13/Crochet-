@@ -208,7 +208,21 @@ export function validateGraph(g: Graph, opts: ValidateOptions = {}): GraphIssue[
     if (n.tag === 'knot' && (n.type !== 'ch' || n.role !== undefined || n.countsAs !== undefined)) add({ severity: 'error', code: 'G_TAG', message: `node ${id}: tag knot (a knot stitch) is only allowed on a plain ch`, node: id });
     if (n.tag === 'roll' && n.type !== 'hdc') add({ severity: 'error', code: 'G_TAG', message: `node ${id}: tag roll (a roll stitch) is only allowed on an hdc`, node: id });
     if (n.length !== undefined && (n.tag !== 'knot' || !(n.length > 0))) add({ severity: 'error', code: 'G_TAG', message: `node ${id}: length is only for a knot stitch, and must be positive`, node: id });
-    if (n.wraps !== undefined && (n.tag !== 'roll' || !Number.isInteger(n.wraps) || n.wraps < 1)) add({ severity: 'error', code: 'G_TAG', message: `node ${id}: wraps is only for a roll stitch, and must be a whole number of at least 1`, node: id });
+    if (n.wraps !== undefined && ((n.tag !== 'roll' && n.tag !== 'clones') || !Number.isInteger(n.wraps) || n.wraps < 1)) add({ severity: 'error', code: 'G_TAG', message: `node ${id}: wraps is only for a roll stitch or a Clones knot, and must be a whole number of at least 1`, node: id });
+    // a Clones knot (notation.md 3.17): a plain ch wrapped over the chain before it, caught down by
+    // the slip stitch right after it, into that chain
+    if (n.tag === 'clones') {
+      const prev = nodes[id - 1], next = nodes[id + 1];
+      const caught = !!next && next.type === 'slst' && next.into.length === 1 && 'node' in next.into[0] && next.into[0].node === id - 1;
+      if (n.type !== 'ch' || n.role !== undefined || n.countsAs !== undefined || into.length !== 0) add({ severity: 'error', code: 'G_TAG', message: `node ${id}: tag clones (a Clones knot) is only allowed on a plain ch with no anchor`, node: id });
+      else if (!prev || prev.type !== 'ch' || prev.round !== n.round || !caught) add({ severity: 'error', code: 'G_TAG', message: `node ${id}: a Clones knot must follow a chain of its round and be caught down by the next node, a slst into that chain`, node: id });
+    }
+    // worked over a cord or ring (notation.md 3.17): stitches only, never chains or picots
+    if (n.over !== undefined && ((n.over !== 'cord' && n.over !== 'ring') || n.type === 'ch' || n.type === 'picot')) add({ severity: 'error', code: 'G_TAG', message: `node ${id}: over is "cord" or "ring", and only on a stitch (not a ${n.type})`, node: id });
+    for (const a of into) {
+      const ar = (a as { around?: unknown }).around;
+      if (ar !== undefined && (ar !== true || !('space' in a))) add({ severity: 'error', code: 'G_TAG', message: `node ${id}: around (worked over the chain, enclosing it) is only true, and only on a space anchor`, node: id });
+    }
     if (n.tag === 'cluster') {
       if (into.length < 2) add({ severity: 'error', code: 'G_CLUSTER', message: `cluster ${id} needs at least 2 legs`, node: id });
       const k0 = JSON.stringify(into[0]);
