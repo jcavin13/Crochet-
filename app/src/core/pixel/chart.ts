@@ -86,8 +86,8 @@ export const PIXEL_CHART_PRINT: PixelChartColors = {
   filetOpen: '#fbfaf7',
   relief: {
     plain: '#f4f1ea',
-    fp: '#d6e4f0',
-    bp: '#e8dff0',
+    fp: '#b7cbe2',
+    bp: '#e6c3b3',
     blo: '#dcecdf',
     flo: '#f2e8cf',
     bobble: '#f5d0c5',
@@ -107,6 +107,10 @@ const tok = (name: string, fallback: string) => `var(${name}, ${fallback})`;
 // Lines between cells sit on yarn colours of any lightness, so they use the theme's mid ink (--ink-3)
 // rather than full ink: visible on cream and on dark yarn in both themes.
 const inkMix = (pct: number) => `color-mix(in srgb, var(--ink-3, #7a6e5f) ${pct}%, transparent)`;
+// Post-stitch fills: a theme hue mixed into the surface, so front post and back post differ clearly
+// from plain cells and from each other in light and dark while the ink marks on them stay legible.
+const hueMix = (hue: string, fallback: string, pct: number) =>
+  `color-mix(in srgb, var(${hue}, ${fallback}) ${pct}%, var(--surface, #fffcf5))`;
 
 /** On-screen chart: the app's theme tokens (ui/theme.css), so it follows light and dark mode. */
 export const PIXEL_CHART_THEME: PixelChartColors = {
@@ -122,8 +126,8 @@ export const PIXEL_CHART_THEME: PixelChartColors = {
   filetOpen: tok('--surface-2', '#f9f4ea'),
   relief: {
     plain: tok('--surface-2', '#f9f4ea'),
-    fp: tok('--info-soft', '#dde5ef'),
-    bp: tok('--accent-soft', '#f3dfd5'),
+    fp: hueMix('--info', '#2f4f78', 32),
+    bp: hueMix('--accent', '#a3412a', 30),
     blo: tok('--shape-flat-soft', '#d4ede4'),
     flo: tok('--shape-ruffle-soft', '#f7e0cf'),
     bobble: tok('--shape-cup-soft', '#d6e6f3'),
@@ -186,10 +190,17 @@ function reliefMarkSvg(kind: PixelStitchKind, cx: number, cy: number, size: numb
   const r = size * 0.28;
   const stroke = C.mark;
   switch (m) {
-    case 'vbar':
-      return `<line x1="${fmt(cx)}" y1="${fmt(cy - r)}" x2="${fmt(cx)}" y2="${fmt(cy + r)}" stroke="${stroke}" stroke-width="${fmt(Math.max(1.4, size * 0.14))}" stroke-linecap="round"/>`;
-    case 'vbar-dash':
-      return `<line x1="${fmt(cx)}" y1="${fmt(cy - r)}" x2="${fmt(cx)}" y2="${fmt(cy + r)}" stroke="${stroke}" stroke-width="${fmt(Math.max(1.2, size * 0.11))}" stroke-dasharray="2 2"/>`;
+    case 'vbar': {
+      // front post: a bold solid bar
+      const h = size * 0.34;
+      return `<line x1="${fmt(cx)}" y1="${fmt(cy - h)}" x2="${fmt(cx)}" y2="${fmt(cy + h)}" stroke="${stroke}" stroke-width="${fmt(Math.max(2, size * 0.2))}" stroke-linecap="round"/>`;
+    }
+    case 'vbar-dash': {
+      // back post: an open bar (outline), as tall as the front-post bar and as easy to see
+      const h = size * 0.34;
+      const w = Math.max(3, size * 0.24);
+      return `<rect x="${fmt(cx - w / 2)}" y="${fmt(cy - h)}" width="${fmt(w)}" height="${fmt(2 * h)}" rx="${fmt(w / 2)}" fill="none" stroke="${stroke}" stroke-width="${fmt(Math.max(1.3, size * 0.09))}"/>`;
+    }
     case 'hbar-top':
       return `<line x1="${fmt(cx - r)}" y1="${fmt(cy - r * 0.55)}" x2="${fmt(cx + r)}" y2="${fmt(cy - r * 0.55)}" stroke="${stroke}" stroke-width="${fmt(Math.max(1.3, size * 0.12))}" stroke-linecap="round"/>`;
     case 'hbar-bot':
@@ -312,7 +323,9 @@ function renderLegendSvg(
   C: PixelChartColors,
 ): { svg: string; height: number } {
   if (!entries.length) return { svg: '', height: 0 };
-  const itemW = Math.min(150, Math.max(105, maxWidth / Math.min(entries.length, 4)));
+  // each column is wide enough for its longest label (about 6.2 px per character at 11 px) so labels never run into the next swatch
+  const longest = Math.max(...entries.map((e) => e.label.length));
+  const itemW = Math.min(Math.max(150, maxWidth), Math.max(105, 30 + longest * 6.2, Math.min(150, maxWidth / Math.min(entries.length, 4))));
   const cols = Math.max(1, Math.floor(maxWidth / itemW));
   const rowH = 22;
   const headH = 18;

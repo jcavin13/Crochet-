@@ -146,7 +146,7 @@ export const PIXEL_EXAMPLES: readonly PixelExampleSpec[] = [
     technique: 'round-tapestry',
     matrixCell: 'Round colour (turned)',
     paramsId: 'worsted-4_5.0mm',
-    summary: 'Six-fold mirror-symmetric star worked in joined turned sc rounds to cancel lean, with the join seam hidden in the background.',
+    summary: 'Six-point oatmeal star on a moss ground, worked in joined turned sc rounds to cancel lean, with the join seam along a star point.',
     build: FROZEN(roundTapestryStar),
   },
   {
@@ -155,7 +155,7 @@ export const PIXEL_EXAMPLES: readonly PixelExampleSpec[] = [
     technique: 'round-tapestry',
     matrixCell: 'Round colour (back loop)',
     paramsId: 'dk-3_4.0mm',
-    summary: 'Six-fold rotational pinwheel worked unturned in back-loop-only sc rounds (right side always facing).',
+    summary: 'Six curved pinwheel vanes that lean further round each round, worked unturned in back-loop-only sc rounds (right side always facing).',
     build: FROZEN(roundTapestryPinwheel),
   },
   {
@@ -178,20 +178,20 @@ export const PIXEL_EXAMPLES: readonly PixelExampleSpec[] = [
   },
   {
     id: 'round-filet-compass-medallion',
-    title: 'Radial Filet Compass Medallion',
+    title: 'Radial Filet Block Wheel',
     technique: 'round-filet',
     matrixCell: 'Round filet lace',
     paramsId: 'thread-10_1.5mm',
-    summary: 'Eight-ring held-spoke radial filet (8 → 16 → 32) with four long cardinal compass points, four minor points, and a clean background join seam.',
+    summary: 'Eight-ring held-spoke radial filet (8 → 16 → 32): a wheel of four long and four short solid blocks round an open centre, with a clean background join seam.',
     build: FROZEN(roundFiletCompass),
   },
   {
     id: 'round-filet-ring-gradient-wreath',
-    title: 'Ring-Gradient Filet Petal Wreath',
+    title: 'Ring-Gradient Filet Notched Wreath',
     technique: 'round-filet',
     matrixCell: 'Round filet + colour by ring',
     paramsId: 'fingering-1_2.75mm',
-    summary: 'Eight-ring radial filet six-petal wreath changing colour every two rounds (zero carried yarn, join seam in open background).',
+    summary: 'Eight-ring radial filet wreath: a solid ring notched six times, changing colour every two rounds (zero carried yarn, join seam in open background).',
     build: FROZEN(roundFiletWreath),
   },
   {

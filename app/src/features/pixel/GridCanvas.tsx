@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
 import type { ParamSet } from '@/core/params';
 import {
+  PIXEL_CHART_THEME,
   normalizeSeamSpoke,
   rectCellAspect,
   roundCellPath,
@@ -31,8 +32,9 @@ import {
 
 const RELIEF_FILL: Record<PixelStitchKind, string> = {
   plain: 'var(--surface)',
-  fp: 'var(--info-soft, var(--surface-2))',
-  bp: 'var(--accent-soft, var(--surface-2))',
+  // post stitches share the chart's stronger fills so a front-post / back-post picture reads in both themes
+  fp: PIXEL_CHART_THEME.relief.fp,
+  bp: PIXEL_CHART_THEME.relief.bp,
   blo: 'var(--shape-flat-soft, var(--surface-2))',
   flo: 'var(--shape-ruffle-soft, var(--surface-2))',
   bobble: 'var(--shape-cup-soft, var(--surface-2))',

@@ -404,22 +404,27 @@ function buildAllExamples(): BuiltExampleMeta[] {
     });
   }
 
-  // 12. Round tapestry (turned): 6-point Star Mat (7 rings, sc, turned, 2 colours, seam strictly in background — Q3)
+  // 12. Round tapestry (turned): 6-point Star Mat (8 rings, sc, turned, 2 colours). The star is drawn in the
+  // background colour against six inward-pointing field triangles, so its points run along the spokes
+  // and the join seam stays in the background (Q3) while the star's sides stay straight (round-3 fix 2:
+  // the old star had to narrow at its base to keep the seam clear and read as six trees).
   {
     const pal = [PAL_OAT_SAGE[0], PAL_OAT_SAGE[2]];
     const g = createRoundGrid({
-      rings: 7, mode: 'color', baseStitch: 'sc', startSectors: 6, leanRemedy: 'turn',
+      rings: 8, mode: 'color', baseStitch: 'sc', startSectors: 6, leanRemedy: 'turn',
       yarnHandling: 'carried', palette: pal, symmetryOrder: 6, title: 'Turned Round Tapestry Star Mat',
       params: WORSTED,
     });
     for (let r = 0; r < g.rings; r++) {
       const S = g.cells[r].length;
+      const perWedge = S / 6;
       const rn = (r + 0.5) / g.rings;
       for (let s = 0; s < S; s++) {
         const wedge = ((s + 0.5) / S * 6) % 1;
-        const mirrorPos = Math.abs(wedge - 0.5) * 2; // 0 at wedge centre, 1 at seam spoke
-        const inStar = r >= 2 && rn <= 0.34 + 0.62 * (1 - mirrorPos) && mirrorPos < 0.64;
-        g.cells[r][s] = { kind: 'color', key: inStar ? pal[1].key : pal[0].key };
+        const mirrorPos = Math.abs(wedge - 0.5) * 2; // 0 between two star points, 1 along a point (spoke)
+        const t = (rn - 0.4) / 0.6; // field triangles start at 40% of the radius and widen to the rim
+        const field = t > 0 && mirrorPos <= 1.1 * t && mirrorPos < 1 - 1.5 / perWedge;
+        g.cells[r][s] = { kind: 'color', key: field ? pal[1].key : pal[0].key };
       }
     }
     setBestSeam(g, 'worsted-4_5.0mm');
@@ -429,7 +434,7 @@ function buildAllExamples(): BuiltExampleMeta[] {
       technique: 'round-tapestry',
       matrixCell: 'Round tapestry (turned)',
       paramsId: 'worsted-4_5.0mm',
-      summary: 'Six-fold mirror-symmetric star worked in joined turned sc rounds to cancel lean, with the join seam cleanly in the background (0 motif crossings).',
+      summary: 'Six-point oatmeal star on a moss ground, worked in joined turned sc rounds to cancel lean, with the join seam along a star point (0 motif crossings).',
       grid: g,
     });
   }
@@ -444,13 +449,14 @@ function buildAllExamples(): BuiltExampleMeta[] {
     });
     for (let r = 0; r < g.rings; r++) {
       const S = g.cells[r].length;
-      const rn = (r + 0.5) / g.rings;
+      const perWedge = S / 6;
       for (let s = 0; s < S; s++) {
         const wedge = ((s + 0.5) / S * 6) % 1;
-        // Curved pinwheel vanes sweeping inside each 1/6 wedge, keeping spoke 0 in background on every ring
-        const startA = 0.10 + (1 - rn) * 0.24;
-        const endA = Math.min(0.86, startA + 0.52);
-        const inVane = r >= 2 && wedge >= startA && wedge <= endA;
+        // Vanes that lean further round each round outward (the twist that makes it a pinwheel),
+        // never touching the wedge edges so the join seam stays in the background
+        const t = (r - 2) / (g.rings - 3);
+        const startA = 0.1 + 0.3 * t;
+        const inVane = r >= 2 && wedge >= startA && wedge <= startA + 0.45 && wedge > 1 / perWedge && wedge < 1 - 1 / perWedge;
         g.cells[r][s] = { kind: 'color', key: inVane ? pal[1].key : pal[0].key };
       }
     }
@@ -461,7 +467,7 @@ function buildAllExamples(): BuiltExampleMeta[] {
       technique: 'round-tapestry',
       matrixCell: 'Round tapestry (back loop)',
       paramsId: 'dk-3_4.0mm',
-      summary: 'Six-fold rotational pinwheel worked unturned in back-loop-only sc rounds (right side always facing, join seam in background).',
+      summary: 'Six curved pinwheel vanes that lean further round each round, worked unturned in back-loop-only sc rounds (right side always facing, join seam in background).',
       grid: g,
     });
   }
@@ -521,11 +527,12 @@ function buildAllExamples(): BuiltExampleMeta[] {
     });
   }
 
-  // 16. Round filet: 4-Major + 4-Minor Compass Medallion (8 rings, 8-start dc + sc border, seam in background — Q2/Q3)
+  // 16. Round filet: Block Wheel (8 rings, 8-start dc + sc border, seam in background). Retitled from "Compass
+  // Medallion" (round-3 fix 2): radial filet this coarse cannot taper a compass point, so it is a wheel of blocks.
   {
     const g = createRoundGrid({
       rings: 8, mode: 'filet', baseStitch: 'dc', startSectors: 8, finishingRound: true,
-      symmetryOrder: 4, title: 'Radial Filet Compass Medallion', params: THREAD,
+      symmetryOrder: 4, title: 'Radial Filet Block Wheel', params: THREAD,
     });
     for (let r = 0; r < g.rings; r++) {
       const S = g.cells[r].length;
@@ -546,22 +553,23 @@ function buildAllExamples(): BuiltExampleMeta[] {
     setBestSeam(g, 'thread-10_1.5mm');
     list.push({
       id: 'round-filet-compass-medallion',
-      title: 'Radial Filet Compass Medallion',
+      title: 'Radial Filet Block Wheel',
       technique: 'round-filet',
       matrixCell: 'Round filet lace',
       paramsId: 'thread-10_1.5mm',
-      summary: 'Eight-ring held-spoke radial filet (8 → 16 → 32) with four long cardinal compass points, four minor points, and a clean background join seam.',
+      summary: 'Eight-ring held-spoke radial filet (8 → 16 → 32): a wheel of four long and four short solid blocks round an open centre, with a clean background join seam.',
       grid: g,
     });
   }
 
-  // 17. Round filet + colour by ring: Ring-Gradient Filet Petal Wreath (retitled honestly to match picture — Q2/Q3)
+  // 17. Round filet + colour by ring: Ring-Gradient Filet Notched Wreath (retitled from "Petal Wreath", round-3 fix 2:
+  // two spaces per wedge cannot draw a petal; the picture is a notched ring)
   {
     const pal = PAL_BERRY.slice(0, 4);
     const ringColors = [pal[0].key, pal[0].key, pal[1].key, pal[1].key, pal[2].key, pal[2].key, pal[3].key, pal[3].key];
     const g = createRoundGrid({
       rings: 8, mode: 'filet', baseStitch: 'dc', startSectors: 6, finishingRound: true,
-      palette: pal, ringColors, symmetryOrder: 6, title: 'Ring-Gradient Filet Petal Wreath', params: FINGERING,
+      palette: pal, ringColors, symmetryOrder: 6, title: 'Ring-Gradient Filet Notched Wreath', params: FINGERING,
     });
     for (let r = 0; r < g.rings; r++) {
       const S = g.cells[r].length;
@@ -577,11 +585,11 @@ function buildAllExamples(): BuiltExampleMeta[] {
     setBestSeam(g, 'fingering-1_2.75mm');
     list.push({
       id: 'round-filet-ring-gradient-wreath',
-      title: 'Ring-Gradient Filet Petal Wreath',
+      title: 'Ring-Gradient Filet Notched Wreath',
       technique: 'round-filet',
       matrixCell: 'Round filet lace (colour by ring)',
       paramsId: 'fingering-1_2.75mm',
-      summary: 'Eight-ring radial filet six-petal wreath changing colour every two rounds (zero carried yarn, join seam in open background).',
+      summary: 'Eight-ring radial filet wreath: a solid ring notched six times, changing colour every two rounds (zero carried yarn, join seam in open background).',
       grid: g,
     });
   }

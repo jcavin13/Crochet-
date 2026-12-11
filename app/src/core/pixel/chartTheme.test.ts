@@ -40,6 +40,14 @@ function resolve(value: string, T: Record<string, string>): string {
     const [r, g, b] = rgb(mix[1]);
     return `rgba(${r},${g},${b},${Number(mix[2]) / 100})`;
   }
+  // two opaque colours mixed: an opaque hex
+  const mix2 = /^color-mix\(in srgb, (#[0-9a-f]{6}) (\d+)%, (#[0-9a-f]{6})\)$/i.exec(v);
+  if (mix2) {
+    const p = Number(mix2[2]) / 100;
+    const a = rgb(mix2[1]);
+    const b = rgb(mix2[3]);
+    return `#${a.map((x, i) => Math.round(x * p + b[i] * (1 - p)).toString(16).padStart(2, '0')).join('')}`;
+  }
   return v;
 }
 
@@ -129,6 +137,14 @@ describe('pixel grid chart follows the app theme on screen; the file stays print
       const rsvg = pixelChartToSvg(relief.grid, { params: paramSetById(relief.paramsId)!, colors: PIXEL_CHART_THEME });
       expect(rsvg).toContain(`fill="${PIXEL_CHART_THEME.relief.plain}"`);
       expect(contrast(resolve(PIXEL_CHART_THEME.mark, T), resolve(PIXEL_CHART_THEME.relief.fp, T))).toBeGreaterThanOrEqual(4.5);
+      // round-3 fix 2: post-stitch cells stand apart from plain cells and from each other (the
+      // "Diamond Cloth" chart was faint in light and nearly invisible in dark), marks legible on both
+      const [plain, fp, bp] = (['plain', 'fp', 'bp'] as const).map((k) => resolve(PIXEL_CHART_THEME.relief[k], T));
+      expect(contrast(resolve(PIXEL_CHART_THEME.mark, T), bp), `${name} mark on bp`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(fp, plain), `${name} fp vs plain`).toBeGreaterThanOrEqual(1.3);
+      expect(contrast(bp, plain), `${name} bp vs plain`).toBeGreaterThanOrEqual(1.3);
+      const hueGap = rgb(fp).reduce((d, x, i) => d + Math.abs(x - rgb(bp)[i]), 0);
+      expect(hueGap, `${name} fp vs bp colour difference`).toBeGreaterThanOrEqual(60);
     });
   }
 
