@@ -128,6 +128,28 @@ describe('vintage style in the designer state', () => {
     const { migrateState } = await import('./state');
     expect(migrateState(JSON.parse(JSON.stringify(st))).random.vintageVersion).toBeUndefined();
   });
+
+  it('"more like this" varies the piece\'s pinned reconstruction of the page\'s version, not the live catalogue\'s', async () => {
+    const { specOf, initialState, paramsOf } = await import('./state');
+    const { moreLike } = await import('@/core/mine/vintage');
+    const { VINTAGE_PRIORS } = await import('@/core/generate/vintage/priors');
+    const { pinsOf } = await import('@/app/frozen/after');
+    const cat = (await import('@/core/mine/catalogue.json')).default as unknown as import('@/core/mine/catalogue').Catalogue;
+    // Mee's fan wheel: rebuilt better by the regenerated catalogue, pinned again for version 4
+    const slug = 'vintage-mee-doily-fan-wheel-8';
+    const [first, second] = pinsOf(slug);
+    expect(second.like).toBe(4);
+    const live = cat.patterns.find((p) => p.slug === slug)!.recon!.spec;
+    expect(live).toEqual(second.recon.spec);
+    expect(live).not.toEqual(first.recon.spec);
+    const st = { ...initialState, mode: 'random' as const, random: { ...initialState.random, seed: 9, like: slug } };
+    const want = (base: typeof live, v: 1 | 2 | 3 | 4) => moreLike(base, 9, VINTAGE_PRIORS[v].all, { params: paramsOf(st) }).rounds;
+    // a save without a version, and versions 1–3, keep the reconstruction they were made with
+    expect(specOf(st, cat).rounds).toEqual(want(first.recon.spec, 1));
+    expect(specOf({ ...st, random: { ...st.random, vintageVersion: 3 } }, cat).rounds).toEqual(want(first.recon.spec, 3));
+    // version 4 varies the newer one
+    expect(specOf({ ...st, random: { ...st.random, vintageVersion: 4 } }, cat).rounds).toEqual(want(second.recon.spec, 4));
+  });
 });
 
 describe('round-count setting under a size (issues G11)', () => {

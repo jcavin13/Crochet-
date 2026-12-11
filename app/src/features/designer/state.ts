@@ -44,8 +44,10 @@ export interface RandomSettings {
   /**
    * Version of the pinned vintage weights (core/generate/vintage/priors.ts). Saves without one sample
    * from version 1, the weights before the catalogue was regenerated, so their seeds keep their design.
+   * It also picks the pinned reconstruction "more like this" varies (app/frozen/after.ts `likeBase`):
+   * versions 1–3 the pieces' first pins, version 4 their newest as of 2026-12-11.
    */
-  vintageVersion?: 1 | 2 | 3;
+  vintageVersion?: 1 | 2 | 3 | 4;
 }
 
 /** A layer of the stack: a round spec plus UI flags. */
@@ -298,7 +300,7 @@ export const AFTER_PREFIX = 'after:';
 export function shareCode(state: DesignerState, spec: DoilySpec): string {
   const r = state.random;
   return [
-    `seed ${r.seed} (v8)`, `${spec.symmetry}-fold`, `${spec.rounds.length} rnds`,
+    `seed ${r.seed} (${r.vintage || r.like ? `vintage v${r.vintageVersion ?? 1}` : 'v8'})`, `${spec.symmetry}-fold`, `${spec.rounds.length} rnds`,
     `lacy ${Math.round(state.lacy * 100)}%`, state.heights.join('/'),
     state.target.shape !== 'flat' ? state.target.shape : '',
   ].filter(Boolean).join(' · ');

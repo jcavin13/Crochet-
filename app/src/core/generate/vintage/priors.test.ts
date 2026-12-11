@@ -24,13 +24,21 @@ describe('pinned vintage priors', () => {
     expect(VINTAGE_PRIORS[3].all.pieces).toBe(54);
     expect(Object.keys(VINTAGE_PRIORS[3].books)).toHaveLength(8);
     expect(hash(VINTAGE_PRIORS[3])).toBe('e29c4dcc45d1338e');
-    expect(VINTAGE_PRIORS_LATEST).toBe(3);
+    // version 4: the catalogue regenerated with the generators of 2026-12-11 (72 pieces, 10 books)
+    expect(VINTAGE_PRIORS[4].all.pieces).toBe(72);
+    expect(Object.keys(VINTAGE_PRIORS[4].books)).toHaveLength(10);
+    expect(hash(VINTAGE_PRIORS[4])).toBe('1f019fd2b80f5d56');
+    // new vintage pages start on version 4 (was 3 until the G12 catalogue rebuild)
+    expect(VINTAGE_PRIORS_LATEST).toBe(4);
   });
 
   it('a save without a version samples from version 1, whatever the shipped catalogue holds now', () => {
     expect(vintagePriorTable(undefined)).toBe(VINTAGE_PRIORS[1]);
     expect(vintagePriors(undefined)).toBe(VINTAGE_PRIORS[1].all);
     expect(vintagePriors(2)).toBe(VINTAGE_PRIORS[2].all);
+    expect(vintagePriors(4)).toBe(VINTAGE_PRIORS[4].all);
+    // a version this app does not know (a save from a later app) falls back to version 1
+    expect(vintagePriorTable(5)).toBe(VINTAGE_PRIORS[1]);
     // a book the version does not know falls back to all of that version's books
     expect(vintagePriors(1, "Clark's Crochet Book")).toBe(VINTAGE_PRIORS[1].all);
     expect(vintagePriors(2, "Clark's Crochet Book")).toBe(VINTAGE_PRIORS[2].books["Clark's Crochet Book"]);
