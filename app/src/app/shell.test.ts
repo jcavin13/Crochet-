@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 const css = readFileSync(fileURLToPath(new URL('./shell.css', import.meta.url)), 'utf8');
 const rule = (sel: string) => {
-  const i = css.indexOf(`${sel} {`);
+  const i = css.lastIndexOf(`${sel} {`); // the phone rule comes last
   expect(i, sel).toBeGreaterThan(-1);
   return css.slice(i, css.indexOf('}', i));
 };
