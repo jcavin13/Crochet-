@@ -130,6 +130,8 @@ const POLY_RC0 = 0.5;
  * with every round, to about 14 units at a blanket's edge (issue C-square-corners).
  */
 const POLY_RC_ABS = 2;
+/** rounds past the squaring round before the corner arc's radius sharpens (circle to square) */
+const POLY_RC_AFTER = 3;
 const radialFrame: Frame = {
   pos: (s, h) => [h * Math.cos(s), -h * Math.sin(s)],
   height: (x, y) => Math.hypot(x, y),
@@ -644,9 +646,10 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     /** the squaring round: the first polygon round on a round centre (its tops on the polygon, its bases on the circle) */
     const squaring = isPoly && k === blendFrom;
     let rcK = rcOf(k);
-    // (circle to square: after the squaring round the corner arc's radius itself sharpens, not its
-    // share of the round)
-    if (poly && blendFrom >= 0 && k > blendFrom && Number.isFinite(rcAbs) && prevTop > 0) {
+    // (circle to square: once the blend has played out (three rounds past the squaring round) the
+    // corner arc's radius itself sharpens, not its share of the round; a medallion squared off in
+    // its last round or two keeps the blend)
+    if (poly && blendFrom >= 0 && k >= blendFrom + POLY_RC_AFTER && Number.isFinite(rcAbs) && prevTop > 0) {
       rcK = Math.min(rcK, (POLY_RC_ABS + (rcAbs - POLY_RC_ABS) * 0.5) / prevTop);
     }
     /** Rectangle core round the chain, `a` out from it on every side (ends included). */
