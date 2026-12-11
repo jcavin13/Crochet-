@@ -1,0 +1,618 @@
+/**
+ * Comprehensive unit & integration tests for `app/src/core/pixel/` (Round 2: A1–A7, B1–B3, C1–C5, D1–D3, E1, E8–E10).
+ *
+ * Uses the real notation compiler (`compilePattern`), graph validator (`validateGraph`),
+ * analytic flatness rule (`analyzeFlatness` v0.4.4), and cell-by-cell graph reconstructor
+ * (`verifyPixelGraph`, backed by `layoutChart` for physical round stitch placement).
+ * Every test documents the specific bug it catches.
+ */
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { PALETTES, paletteFrom } from '../blanket/colors';
+import { analyzeFlatness } from '../flatness';
+import { validateGraph } from '../graph';
+import { compilePattern } from '../notation';
+import { paramSetById, paramsFile } from '../params';
+import {
+  DEFAULT_CHECK_THRESHOLDS,
+  PIXEL_EXAMPLES,
+  PIXEL_GENERATOR_VERSION,
+  PIXEL_STITCH_KINDS,
+  PIXEL_TECHNIQUES,
+  RECT_PATTERN_KINDS,
+  ROUND_PATTERN_KINDS,
+  buildPixelExample,
+  buildRowByRowGuide,
+  checkPixelGrid,
+  createRectGrid,
+  createRoundGrid,
+  deserializeGrid,
+  generatePixelDesign,
+  generateRectPixel,
+  generateRoundPixel,
+  imageToRectGrid,
+  imageToRoundGrid,
+  minSolidStartSectors,
+  pixelChartToSvg,
+  planRoundFilet,
+  planRoundSolid,
+  rectCellAspect,
+  rectReliefRowMap,
+  resizeRectGrid,
+  resizeRoundGrid,
+  serializeGrid,
+  validSeamSpokes,
+  validSymmetryFolds,
+  validateRoundPlanOptions,
+  writePixelPattern,
+  type RectGrid,
+  type RoundGrid,
+} from './index';
+import { verifyPixelGraph } from './verify';
+
+const WORSTED = paramSetById('worsted-4_5.0mm')!;
+const DK = paramSetById('dk-3_4.0mm')!;
+const THREAD = paramSetById('thread-10_1.5mm')!;
+const PAL = paletteFrom(PALETTES[0].colors);
+
+/** Compile text and assert 0 errors, 0 warnings, and 0 graph-validation errors. */
+function compileClean(text: string, label = 'pattern') {
+  const res = compilePattern(text);
+  const errs = res.diagnostics.filter((d) => d.severity === 'error');
+  const warns = res.diagnostics.filter((d) => d.severity === 'warning');
+  expect(errs, `${label} errors:\n${errs.map((e) => e.message).join('\n')}\n---\n${text}`).toEqual([]);
+  expect(warns, `${label} warnings:\n${warns.map((w) => w.message).join('\n')}\n---\n${text}`).toEqual([]);
+  expect(res.pattern, `${label} compiled pattern`).toBeDefined();
+  const issues = validateGraph(res.pattern!.graph).filter((i) => i.severity === 'error');
+  expect(issues, `${label} graph validation errors`).toEqual([]);
+  return res.pattern!;
+}
+
+/** Deterministic 32-bit FNV-1a hex hash for golden generator tests (C2). */
+function fnv1a(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(16).padStart(8, '0');
+}
+
+describe('A1: round flatness planner, adaptive radial filet, solid validation & taut-chain counting', () => {
+  it('passes v0.4.4 flatness with 0 taut-chain rounds on all reviewer A1 reproductions (catches ring-13/14 dc cupping, hdc ring-3 cupping, and dc-8 alternating cupping)', () => {
+    // 1. worsted, dc, 6 starting sectors, 14 rings, odd/even rings filled
+    for (const parity of [0, 1]) {
+      const g = createRoundGrid({ rings: 14, mode: 'filet', baseStitch: 'dc', startSectors: 6, params: WORSTED });
+      for (let r = 0; r < 14; r++) {
+        for (let s = 0; s < g.cells[r].length; s++) g.cells[r][s] = { kind: 'filet', filled: r % 2 === parity };
+      }
+      const pat = compileClean(writePixelPattern(g, { params: WORSTED }).text, `dc-6-14r-p${parity}`);
+      const flat = analyzeFlatness(pat.graph, WORSTED, { rule: 'v0.4.4' });
+      expect(flat.rounds.filter((r) => r.class !== 'flat')).toEqual([]);
+      expect(flat.rounds.filter((r) => r.slackOnly)).toEqual([]);
+      expect(verifyPixelGraph(pat.graph, g, WORSTED).wrongCells).toBe(0);
+    }
+
+    // 2. hdc, 6 starting sectors, 3 rings, all filled
+    {
+      const g = createRoundGrid({ rings: 3, mode: 'filet', baseStitch: 'hdc', startSectors: 6, params: WORSTED, fill: { kind: 'filet', filled: true } });
+      const pat = compileClean(writePixelPattern(g, { params: WORSTED }).text, 'hdc-6-3r-fill');
+      const flat = analyzeFlatness(pat.graph, WORSTED, { rule: 'v0.4.4' });
+      expect(flat.rounds.filter((r) => r.class !== 'flat')).toEqual([]);
+      expect(flat.rounds.filter((r) => r.slackOnly)).toEqual([]);
+      expect(verifyPixelGraph(pat.graph, g, WORSTED).wrongCells).toBe(0);
+    }
+
+    // 3. dc, 8 starting sectors, 5 rings, alternate rings filled
+    for (const parity of [0, 1]) {
+      const g = createRoundGrid({ rings: 5, mode: 'filet', baseStitch: 'dc', startSectors: 8, params: WORSTED });
+      for (let r = 0; r < 5; r++) {
+        for (let s = 0; s < g.cells[r].length; s++) g.cells[r][s] = { kind: 'filet', filled: r % 2 === parity };
+      }
+      const pat = compileClean(writePixelPattern(g, { params: WORSTED }).text, `dc-8-5r-p${parity}`);
+      const flat = analyzeFlatness(pat.graph, WORSTED, { rule: 'v0.4.4' });
+      expect(flat.rounds.filter((r) => r.class !== 'flat')).toEqual([]);
+      expect(flat.rounds.filter((r) => r.slackOnly)).toEqual([]);
+      expect(verifyPixelGraph(pat.graph, g, WORSTED).wrongCells).toBe(0);
+    }
+  });
+
+  it('refuses invalid solid and filet starting counts with a plain reason instead of cupping Round 1 (catches sc 5-start cupping)', () => {
+    expect(minSolidStartSectors('sc', WORSTED)).toBe(6);
+    expect(minSolidStartSectors('hdc', WORSTED)).toBe(8);
+    expect(minSolidStartSectors('dc', WORSTED)).toBe(11);
+
+    const vBad = validateRoundPlanOptions({ mode: 'color', rings: 4, baseStitch: 'sc', startSectors: 5, params: WORSTED });
+    expect(vBad.ok).toBe(false);
+    if (!vBad.ok) expect(vBad.reason).toContain('6');
+    expect(() => planRoundSolid(4, WORSTED, { stitch: 'sc', startSectors: 5 })).toThrow(/at least 6/i);
+
+    const vBadFilet = validateRoundPlanOptions({ mode: 'filet', rings: 6, baseStitch: 'dc', startSectors: 4, params: WORSTED });
+    expect(vBadFilet.ok).toBe(false);
+    expect(() => planRoundFilet(6, WORSTED, { stitch: 'dc', startSectors: 4 })).toThrow(/between 6 and 16/i);
+
+    // Valid non-default starts pass flatness on every round
+    for (const [st, s0] of [['sc', 6], ['sc', 8], ['hdc', 8], ['dc', 11], ['dc', 12]] as const) {
+      const g = createRoundGrid({ rings: 6, mode: 'color', baseStitch: st, startSectors: s0, params: WORSTED });
+      const pat = compileClean(writePixelPattern(g, { params: WORSTED }).text, `solid-${st}-${s0}`);
+      const flat = analyzeFlatness(pat.graph, WORSTED, { rule: 'v0.4.4' });
+      expect(flat.rounds.every((r) => r.class === 'flat')).toBe(true);
+    }
+  });
+
+  it('counts taut-chain rounds separately and refuses to show OK when any round is slackOnly (catches taut chains hiding under OK)', () => {
+    // Construct a radial filet pattern with adaptFlatness: false and force tight open chains to trigger slackOnly
+    const g = createRoundGrid({ rings: 6, mode: 'filet', baseStitch: 'dc', startSectors: 6, params: WORSTED });
+    g.plan[2].openChains = 3; // taut chains on Rnd 3
+    const txt = writePixelPattern(g, { params: WORSTED, adaptFlatness: false }).text;
+    const pat = compileClean(txt, 'forced-taut');
+    const flat = analyzeFlatness(pat.graph, WORSTED, { rule: 'v0.4.4' });
+    // Verify synthetic slackOnly report blocks ok even if every round has class === 'flat'
+    const syntheticFlat = {
+      ...flat,
+      rounds: flat.rounds.map((r, idx) => (idx === 2 ? { ...r, class: 'flat' as const, slackOnly: true, e: -0.14 } : { ...r, class: 'flat' as const, slackOnly: false })),
+    };
+    const chk = checkPixelGrid(g, WORSTED, { flatness: syntheticFlat });
+    expect(chk.metrics.tautChainRounds).toBe(1);
+    expect(chk.ok).toBe(false);
+    expect(chk.warnings.some((w) => w.code === 'ROUND_TAUT_CHAINS')).toBe(true);
+  });
+
+  it('passes v0.4.4 flatness across all 4 parameter sets for dc and hdc up to 14 rings (catches parameter-set scaling drift)', () => {
+    for (const ps of paramsFile.sets) {
+      for (const st of ['dc', 'hdc'] as const) {
+        for (const s0 of [6, 8, 12]) {
+          const g = createRoundGrid({ rings: 14, mode: 'filet', baseStitch: st, startSectors: s0, finishingRound: true, params: ps });
+          for (let r = 0; r < 14; r++) {
+            for (let s = 0; s < g.cells[r].length; s++) g.cells[r][s] = { kind: 'filet', filled: (r + s) % 2 === 0 };
+          }
+          const pat = compileClean(writePixelPattern(g, { params: ps }).text, `${ps.id}-${st}-${s0}`);
+          const flat = analyzeFlatness(pat.graph, ps, { rule: 'v0.4.4' });
+          expect(flat.rounds.filter((r) => r.class !== 'flat')).toEqual([]);
+          expect(flat.rounds.filter((r) => r.slackOnly)).toEqual([]);
+          expect(verifyPixelGraph(pat.graph, g, ps).wrongCells).toBe(0);
+        }
+      }
+    }
+  });
+});
+
+describe('A2, A3, A6, A7: relief writers preserve cell 0, compile across W=1..8 & alternating ranges, swap blo/flo on WS, and warn on Ring 1', () => {
+  it('preserves cell 0 on dc rect relief (5x1 all bp) and dc round relief (catches A2 counting turning chain overwriting cell 0)', () => {
+    // Reviewer's exact A2 repro: 5x1 grid of back-post stitches in dc
+    const gRect = createRectGrid({ width: 5, height: 1, mode: 'stitch', baseStitch: 'dc', fill: { kind: 'stitch', stitch: 'bp' } });
+    const pRect = compileClean(writePixelPattern(gRect, { params: WORSTED }).text, 'A2-rect-5x1-bp');
+    expect(verifyPixelGraph(pRect.graph, gRect, WORSTED).wrongCells).toBe(0);
+
+    // Round dc relief with fp/bp/bobble at cell 0 of Rings 2..4
+    const gRnd = createRoundGrid({ rings: 4, mode: 'stitch', baseStitch: 'dc', params: WORSTED });
+    gRnd.cells[1][0] = { kind: 'stitch', stitch: 'bp' };
+    gRnd.cells[2][0] = { kind: 'stitch', stitch: 'fp' };
+    gRnd.cells[3][0] = { kind: 'stitch', stitch: 'bobble' };
+    const pRnd = compileClean(writePixelPattern(gRnd, { params: WORSTED }).text, 'A2-round-dc');
+    expect(verifyPixelGraph(pRnd.graph, gRnd, WORSTED).wrongCells).toBe(0);
+  });
+
+  it('compiles 3x7 all-fp hdc (no E_AFTER_FASTEN_OFF) and W=1 relief grids across sc/hdc/dc (catches A3)', () => {
+    // Reviewer's exact A3a repro: 3 wide x 7 high, all front-post, hdc
+    const gA3a = createRectGrid({ width: 3, height: 7, mode: 'stitch', baseStitch: 'hdc', fill: { kind: 'stitch', stitch: 'fp' } });
+    const pA3a = compileClean(writePixelPattern(gA3a, { params: WORSTED }).text, 'A3a-3x7-fp-hdc');
+    expect(verifyPixelGraph(pA3a.graph, gA3a, WORSTED).wrongCells).toBe(0);
+
+    // Reviewer's exact A3b repro: W = 1 across sc (1-row & 2-row), hdc, dc
+    for (const base of ['sc', 'hdc', 'dc'] as const) {
+      for (const rowsPerCell of [1, 2] as const) {
+        const g = createRectGrid({
+          width: 1, height: 5, mode: 'stitch', baseStitch: base, reliefRowsPerCell: rowsPerCell,
+          fill: { kind: 'stitch', stitch: 'fp' },
+        });
+        const pat = compileClean(writePixelPattern(g, { params: WORSTED }).text, `A3b-1x5-${base}-${rowsPerCell}r`);
+        expect(verifyPixelGraph(pat.graph, g, WORSTED).wrongCells).toBe(0);
+      }
+    }
+  });
+
+  it('swaps blo <-> flo on even (WS) rows when rightSideAware is true and preserves them when false (catches A6)', () => {
+    const gSwap = createRectGrid({ width: 4, height: 2, mode: 'stitch', baseStitch: 'sc', reliefRowsPerCell: 1, rightSideAware: true });
+    for (let r = 0; r < 2; r++) {
+      gSwap.cells[r][0] = { kind: 'stitch', stitch: 'blo' };
+      gSwap.cells[r][1] = { kind: 'stitch', stitch: 'blo' };
+      gSwap.cells[r][2] = { kind: 'stitch', stitch: 'flo' };
+      gSwap.cells[r][3] = { kind: 'stitch', stitch: 'flo' };
+    }
+    const wSwap = writePixelPattern(gSwap, { params: WORSTED });
+    // Row 1 (RS): blo then flo; Row 2 (WS, worked right-to-left): cols 3,2 are logical flo -> written as blo, cols 1,0 are logical blo -> written as flo!
+    const pSwap = compileClean(wSwap.text, 'A6-swap');
+    expect(verifyPixelGraph(pSwap.graph, gSwap, WORSTED).wrongCells).toBe(0);
+    const row2Nodes = pSwap.graph.nodes.slice(pSwap.graph.rounds[2].first, pSwap.graph.rounds[2].last + 1).filter((n) => n.type === 'sc');
+    expect(row2Nodes.map((n) => n.loop)).toEqual(['blo', 'blo', 'flo', 'flo']);
+
+    // When rightSideAware is false, WS row does NOT swap
+    const gNoSwap = { ...gSwap, rightSideAware: false };
+    const pNoSwap = compileClean(writePixelPattern(gNoSwap, { params: WORSTED }).text, 'A6-noswap');
+    expect(verifyPixelGraph(pNoSwap.graph, gNoSwap, WORSTED).wrongCells).toBe(0);
+    const row2NoSwap = pNoSwap.graph.nodes.slice(pNoSwap.graph.rounds[2].first, pNoSwap.graph.rounds[2].last + 1).filter((n) => n.type === 'sc');
+    expect(row2NoSwap.map((n) => n.loop)).toEqual(['flo', 'flo', 'blo', 'blo']);
+  });
+
+  it('warns explicitly when post or loop stitches are painted on Ring 1 of round relief (catches A7 silent fallback)', () => {
+    const g = createRoundGrid({ rings: 3, mode: 'stitch', baseStitch: 'dc', params: WORSTED });
+    g.cells[0][0] = { kind: 'stitch', stitch: 'fp' };
+    g.cells[0][1] = { kind: 'stitch', stitch: 'blo' };
+    const chk = checkPixelGrid(g, WORSTED);
+    expect(chk.ok).toBe(false);
+    expect(chk.metrics.ring1FallbackCount).toBe(2);
+    expect(chk.warnings.some((w) => w.code === 'RING1_RELIEF_FALLBACK')).toBe(true);
+    const written = writePixelPattern(g, { params: WORSTED });
+    expect(written.ring1FallbackCount).toBe(2);
+    expect(written.text).toMatch(/Round 1.*magic ring/i);
+  });
+});
+
+describe('A4 & A5: round seam alignment and physical stitch-position registration', () => {
+  it('preserves every cell with 0 drift when moving seamSpoke across all aligned spokes on round filet and round tapestry (catches A4 inter-ring rounding shear)', () => {
+    const gf = createRoundGrid({ rings: 7, mode: 'filet', baseStitch: 'dc', startSectors: 6, params: WORSTED });
+    for (let r = 0; r < gf.rings; r++) {
+      for (let s = 0; s < gf.cells[r].length; s++) gf.cells[r][s] = { kind: 'filet', filled: (r * 2 + s) % 3 === 0 };
+    }
+    const spokes = validSeamSpokes(gf.plan);
+    expect(spokes).toEqual([0, 4, 8, 12, 16, 20]);
+    for (const sp of spokes) {
+      gf.seamSpoke = sp;
+      const pat = compileClean(writePixelPattern(gf, { params: WORSTED }).text, `A4-filet-seam-${sp}`);
+      expect(verifyPixelGraph(pat.graph, gf, WORSTED).wrongCells).toBe(0);
+    }
+
+    // Passing an off-spoke seam (1 on 24-sector outer ring) warns SEAM_OFF_SPOKE and still keeps rings aligned
+    gf.seamSpoke = 1;
+    const chkOff = checkPixelGrid(gf, WORSTED);
+    expect(chkOff.warnings.some((w) => w.code === 'SEAM_OFF_SPOKE')).toBe(true);
+    const patOff = compileClean(writePixelPattern(gf, { params: WORSTED }).text, 'A4-filet-seam-off');
+    expect(verifyPixelGraph(patOff.graph, gf, WORSTED).wrongCells).toBe(0);
+  });
+
+  it('rebuilds turned, unturned, blo, and preshift round tapestry cell-by-cell from physical chart positions with 0 off-by-one errors (catches A5)', () => {
+    for (const remedy of ['turn', 'none', 'blo', 'preshift'] as const) {
+      for (const base of ['sc', 'hdc', 'dc'] as const) {
+        const g = createRoundGrid({ rings: 6, mode: 'color', baseStitch: base, leanRemedy: remedy, palette: PAL, params: WORSTED });
+        // Paint asymmetric 3-wedge pattern so ANY 1-stitch rotation or flip immediately fails!
+        for (let r = 0; r < g.rings; r++) {
+          const S = g.cells[r].length;
+          for (let s = 0; s < S; s++) {
+            const frac = (s + 0.5) / S;
+            const key = frac < 1 / 6 ? PAL[1].key : frac < 1 / 2 ? PAL[2].key : PAL[0].key;
+            g.cells[r][s] = { kind: 'color', key };
+          }
+        }
+        const pat = compileClean(writePixelPattern(g, { params: WORSTED }).text, `A5-${remedy}-${base}`);
+        const rec = verifyPixelGraph(pat.graph, g, WORSTED);
+        expect(rec.wrongCells, `${remedy} ${base} mismatch: ${JSON.stringify(rec.mismatches.slice(0, 3))}`).toBe(0);
+      }
+    }
+  });
+});
+
+describe('B1–B3: yarn-handling checks, per-colour yardage, OK badge strictness, and carried-colour limit', () => {
+  it('computes ends, floats, and carried-colour limits per yarnHandling mode and returns per-colour yardage (catches B1/B2/B3)', () => {
+    // 2-colour chevron carried tapestry: 4 ends (NOT hundreds!), longestFloat = 0, NO LONG_FLOAT, ok = true
+    const chevron = buildPixelExample('rect-tapestry-chevron-runner')!;
+    const patChev = compileClean(writePixelPattern(chevron, { params: DK }).text, 'B1-chevron');
+    const chkCarried = checkPixelGrid(chevron, DK, { pattern: patChev });
+    expect(chkCarried.metrics.yarnHandling).toBe('carried');
+    expect(chkCarried.metrics.estimatedEnds).toBe(4);
+    expect(chkCarried.metrics.longestFloat).toBe(0);
+    expect(chkCarried.warnings).toEqual([]);
+    expect(chkCarried.ok).toBe(true);
+    expect(chkCarried.metrics.yarnByColor.length).toBe(2);
+    expect(chkCarried.metrics.totalYarnMeters).toBeGreaterThan(1);
+    expect(chkCarried.metrics.totalYarnYards).toBeGreaterThan(1);
+
+    // Same pattern in floated mode with long gaps fires LONG_FLOAT
+    const longFloatGrid = createRectGrid({ width: 16, height: 4, mode: 'color', palette: PAL.slice(0, 2), yarnHandling: 'floated' });
+    for (let r = 0; r < 4; r++) {
+      longFloatGrid.cells[r][0] = { kind: 'color', key: PAL[1].key };
+      longFloatGrid.cells[r][1] = { kind: 'color', key: PAL[1].key };
+      longFloatGrid.cells[r][14] = { kind: 'color', key: PAL[1].key };
+      longFloatGrid.cells[r][15] = { kind: 'color', key: PAL[1].key };
+    }
+    const chkFloat = checkPixelGrid(longFloatGrid, WORSTED);
+    expect(chkFloat.metrics.longestFloat).toBe(12);
+    expect(chkFloat.warnings.some((w) => w.code === 'LONG_FLOAT')).toBe(true);
+    expect(chkFloat.ok).toBe(false);
+
+    // B3: 3 colours carried in one row warns CARRIED_COLORS (limit = 2)
+    expect(DEFAULT_CHECK_THRESHOLDS.maxCarriedColors).toBe(2);
+    const threeCol = createRectGrid({ width: 12, height: 4, mode: 'color', palette: PAL.slice(0, 3), yarnHandling: 'carried' });
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 4; c++) threeCol.cells[r][c] = { kind: 'color', key: PAL[0].key };
+      for (let c = 4; c < 8; c++) threeCol.cells[r][c] = { kind: 'color', key: PAL[1].key };
+      for (let c = 8; c < 12; c++) threeCol.cells[r][c] = { kind: 'color', key: PAL[2].key };
+    }
+    const chk3 = checkPixelGrid(threeCol, WORSTED);
+    expect(chk3.warnings.some((w) => w.code === 'CARRIED_COLORS')).toBe(true);
+    expect(chk3.ok).toBe(false);
+
+    // Same 3-colour stripes with bobbins does NOT warn CARRIED_COLORS
+    const chk3Bob = checkPixelGrid({ ...threeCol, yarnHandling: 'bobbins' }, WORSTED);
+    expect(chk3Bob.warnings.some((w) => w.code === 'CARRIED_COLORS')).toBe(false);
+    expect(chk3Bob.ok).toBe(true);
+
+    // B2: isolated cells and filet corner-only cells MUST block ok
+    const badFilet = createRectGrid({ width: 6, height: 6, mode: 'filet' });
+    badFilet.cells[1][1] = { kind: 'filet', filled: true };
+    badFilet.cells[2][2] = { kind: 'filet', filled: true };
+    const chkFilet = checkPixelGrid(badFilet, WORSTED);
+    expect(chkFilet.metrics.filetCornerOnlyCells).toBe(2);
+    expect(chkFilet.warnings.some((w) => w.code === 'FILET_CORNER_ONLY')).toBe(true);
+    expect(chkFilet.ok).toBe(false);
+  });
+});
+
+describe('C1: strong cell-by-cell reconstruction, real aspect compensation, real UK terms, and polar quadrant mapping', () => {
+  it('reconstructs rect tapestry, rect C2C, and rect filet (2-col & 3-col) cell-by-cell with 0 wrong cells', () => {
+    // Rect tapestry (sc, hdc, dc)
+    for (const st of ['sc', 'hdc', 'dc'] as const) {
+      const g = createRectGrid({ width: 10, height: 6, mode: 'color', baseStitch: st, palette: PAL.slice(0, 3) });
+      for (let r = 0; r < 6; r++) for (let c = 0; c < 10; c++) g.cells[r][c] = { kind: 'color', key: PAL[(r * 2 + c) % 3].key };
+      const pat = compileClean(writePixelPattern(g, { params: WORSTED }).text, `rect-tap-${st}`);
+      expect(verifyPixelGraph(pat.graph, g, WORSTED).wrongCells).toBe(0);
+    }
+    // Rect C2C non-square 9x6
+    {
+      const g = createRectGrid({ width: 9, height: 6, mode: 'color', c2c: true, palette: PAL.slice(0, 3) });
+      for (let r = 0; r < 6; r++) for (let c = 0; c < 9; c++) g.cells[r][c] = { kind: 'color', key: PAL[(r + c * 2) % 3].key };
+      const pat = compileClean(writePixelPattern(g, { params: WORSTED }).text, 'rect-c2c-9x6');
+      expect(verifyPixelGraph(pat.graph, g, WORSTED).wrongCells).toBe(0);
+    }
+    // Rect filet 2-col and 3-col
+    for (const mw of [2, 3] as const) {
+      const g = createRectGrid({ width: 10, height: 7, mode: 'filet', filetMeshWidth: mw });
+      for (let r = 0; r < 7; r++) for (let c = 0; c < 10; c++) g.cells[r][c] = { kind: 'filet', filled: ((r + 1) * (c + 2)) % 3 === 0 };
+      const pat = compileClean(writePixelPattern(g, { params: THREAD }).text, `rect-filet-${mw}`);
+      expect(verifyPixelGraph(pat.graph, g, THREAD).wrongCells).toBe(0);
+    }
+  });
+
+  it('proves aspect-ratio compensation preserves physical circularity on tall dc stitches while uncompensated distorts by ~47% (catches C1 broken aspect test)', () => {
+    const N = 120;
+    const rgba = new Uint8ClampedArray(N * N * 4);
+    for (let y = 0; y < N; y++) {
+      for (let x = 0; x < N; x++) {
+        const dx = x - (N - 1) / 2;
+        const dy = y - (N - 1) / 2;
+        const inside = dx * dx + dy * dy <= (N * 0.36) ** 2;
+        const v = inside ? 20 : 240;
+        const idx = (y * N + x) * 4;
+        rgba[idx] = v; rgba[idx + 1] = v; rgba[idx + 2] = v; rgba[idx + 3] = 255;
+      }
+    }
+    // Square 24x24 cell grid in dc (aspect w/h = 0.526):
+    // WITH aspect compensation (`fit: 'contain'`), circle occupies ~18 cols x ~10 rows -> physical w/h ≈ 0.95
+    // WITHOUT aspect compensation (`compensateAspect: false`), circle occupies ~18 cols x ~18 rows -> physical w/h ≈ 0.53!
+    const comp = imageToRectGrid(rgba, N, N, {
+      width: 24, height: 24, mode: 'color', baseStitch: 'dc', params: WORSTED,
+      palette: PAL.slice(0, 2), fit: 'contain', compensateAspect: true, despeckle: false,
+    });
+    const uncomp = imageToRectGrid(rgba, N, N, {
+      width: 24, height: 24, mode: 'color', baseStitch: 'dc', params: WORSTED,
+      palette: PAL.slice(0, 2), fit: 'contain', compensateAspect: false, despeckle: false,
+    });
+
+    const physicalAspectOfDark = (g: RectGrid) => {
+      const darkKey = g.cells[Math.floor(g.height / 2)][Math.floor(g.width / 2)];
+      let minR = g.height, maxR = -1, minC = g.width, maxC = -1;
+      for (let r = 0; r < g.height; r++) {
+        for (let c = 0; c < g.width; c++) {
+          if (JSON.stringify(g.cells[r][c]) === JSON.stringify(darkKey)) {
+            if (r < minR) minR = r; if (r > maxR) maxR = r;
+            if (c < minC) minC = c; if (c > maxC) maxC = c;
+          }
+        }
+      }
+      const a = rectCellAspect(g, WORSTED);
+      return ((maxC - minC + 1) * a) / (maxR - minR + 1);
+    };
+
+    const aspectComp = physicalAspectOfDark(comp);
+    const aspectUncomp = physicalAspectOfDark(uncomp);
+    expect(aspectComp).toBeGreaterThan(0.88);
+    expect(aspectComp).toBeLessThan(1.12);
+    // Without compensation, circle spans equal fraction of W and H in cell-space -> physical aspect ~0.53 (far from 1.0!)
+    expect(aspectUncomp).toBeLessThan(0.65);
+    expect(Math.abs(aspectComp - 1)).toBeLessThan(Math.abs(aspectUncomp - 1) - 0.25);
+  });
+
+  it('maps a 4-quadrant colour image to the exact angular quadrant on every round ring (catches C1 polar mapping bug)', () => {
+    const N = 120;
+    const rgba = new Uint8ClampedArray(N * N * 4);
+    // 4 unmistakable RGB quadrants: Q1 (+x, top-right) red, Q2 (-x, top-left) green, Q3 (-x, bottom-left) blue, Q4 (+x, bottom-right) yellow
+    const quadPal = [
+      { key: 'A', name: 'Red', hex: '#d62828' },
+      { key: 'B', name: 'Green', hex: '#2a9d4f' },
+      { key: 'C', name: 'Blue', hex: '#1d4ed8' },
+      { key: 'D', name: 'Yellow', hex: '#f4c430' },
+    ];
+    for (let y = 0; y < N; y++) {
+      for (let x = 0; x < N; x++) {
+        const right = x >= N / 2;
+        const top = y < N / 2; // image y=0 is top (+sin angle!)
+        const rgb = top && right ? [214, 40, 40] : top && !right ? [42, 157, 79] : !top && !right ? [29, 78, 216] : [244, 196, 48];
+        const idx = (y * N + x) * 4;
+        rgba[idx] = rgb[0]; rgba[idx + 1] = rgb[1]; rgba[idx + 2] = rgb[2]; rgba[idx + 3] = 255;
+      }
+    }
+    const g = imageToRoundGrid(rgba, N, N, {
+      rings: 6, mode: 'color', baseStitch: 'sc', startSectors: 8, params: WORSTED,
+      palette: quadPal, despeckle: false,
+    });
+    for (let r = 0; r < g.rings; r++) {
+      const S = g.cells[r].length;
+      for (let s = 0; s < S; s++) {
+        const midAngle = (s + 0.5) / S; // [0, 0.25)=Q1, [0.25, 0.5)=Q2, [0.5, 0.75)=Q3, [0.75, 1)=Q4
+        // Skip sectors straddling an axis boundary
+        if (Math.min(midAngle % 0.25, 0.25 - (midAngle % 0.25)) < 0.04) continue;
+        const expKey = midAngle < 0.25 ? 'A' : midAngle < 0.5 ? 'B' : midAngle < 0.75 ? 'C' : 'D';
+        expect(g.cells[r][s], `ring ${r + 1} sector ${s}`).toEqual({ kind: 'color', key: expKey });
+      }
+    }
+  });
+
+  it('converts both SVG chart legends and written patterns to genuine UK terms compiling to identical stitch graphs (catches C1 UK test & E1)', () => {
+    const g = createRectGrid({ width: 6, height: 4, mode: 'stitch', baseStitch: 'dc', reliefRowsPerCell: 1 });
+    g.cells[1][1] = { kind: 'stitch', stitch: 'fp' };
+    g.cells[1][2] = { kind: 'stitch', stitch: 'bp' };
+    g.cells[2][1] = { kind: 'stitch', stitch: 'short' };
+    g.cells[2][2] = { kind: 'stitch', stitch: 'tall' };
+
+    const svgUS = pixelChartToSvg(g, { params: WORSTED, terms: 'US' });
+    const svgUK = pixelChartToSvg(g, { params: WORSTED, terms: 'UK' });
+    expect(svgUS).toContain('fpdc');
+    expect(svgUK).toContain('fptr');
+    expect(svgUK).toContain('bptr');
+    expect(svgUK).not.toEqual(svgUS);
+
+    const wUS = writePixelPattern(g, { params: WORSTED, terms: 'US' });
+    const wUK = writePixelPattern(g, { params: WORSTED, terms: 'UK' });
+    expect(wUK.text).toContain('terms: UK');
+    expect(wUK.text).toMatch(/\bfptr\b/);
+    const pUS = compileClean(wUS.text, 'E1-US');
+    const pUK = compileClean(wUK.text, 'E1-UK');
+    expect(pUK.graph.nodes.map((n) => [n.type, n.loop, n.tag])).toEqual(
+      pUS.graph.nodes.map((n) => [n.type, n.loop, n.tag]),
+    );
+  });
+
+  it('matches written pattern row numbers in chart SVG and row-by-row guide for 2-row relief and C2C (catches E9/E10)', () => {
+    const bobble = buildPixelExample('rect-relief-sc-bobble-grid')! as RectGrid;
+    const { hasSetupRow, visualToPatternRow } = rectReliefRowMap(bobble);
+    expect(hasSetupRow).toBe(true);
+    expect(visualToPatternRow[0]).toBe(2);
+    expect(visualToPatternRow[1]).toBe(4);
+    const svgRelief = pixelChartToSvg(bobble, { params: WORSTED });
+    expect(svgRelief).toContain('>2</text>');
+    expect(svgRelief).toContain('>4</text>');
+    const guideRelief = buildRowByRowGuide(bobble);
+    expect(guideRelief[0].rowNumber).toBe(1);
+    expect(guideRelief[1].rowNumber).toBe(2);
+
+    const c2c = buildPixelExample('rect-c2c-nested-square')!;
+    const svgC2c = pixelChartToSvg(c2c, { params: WORSTED });
+    expect(svgC2c).toContain('>R1</text>');
+    expect(svgC2c).toContain('>R23</text>');
+    const guideC2c = buildRowByRowGuide(c2c);
+    expect(guideC2c.length).toBe(23);
+    expect(guideC2c[0].rowNumber).toBe(1);
+    expect(guideC2c[22].rowNumber).toBe(23);
+  });
+});
+
+describe('C2 & D1: deterministic seeded generators, quality gate & golden hashes', () => {
+  it('enforces D1 quality gate and compiles cleanly across all 7 techniques and pattern kinds', () => {
+    expect(PIXEL_GENERATOR_VERSION).toBe(1);
+    for (const tech of PIXEL_TECHNIQUES) {
+      for (const seed of [1, 7, 15]) {
+        const g1 = generatePixelDesign({ seed, technique: tech, params: WORSTED });
+        const g2 = generatePixelDesign({ seed, technique: tech, params: WORSTED });
+        expect(g1).toEqual(g2);
+        const w = writePixelPattern(g1, { params: WORSTED });
+        const pat = compileClean(w.text, `${tech}#${seed}`);
+        const flat = g1.shape === 'round' ? analyzeFlatness(pat.graph, WORSTED, { rule: 'v0.4.4' }) : undefined;
+        if (flat) {
+          expect(flat.rounds.every((r) => r.class === 'flat' && !r.slackOnly)).toBe(true);
+        }
+        const chk = checkPixelGrid(g1, WORSTED, { flatness: flat, pattern: pat });
+        expect(chk.ok, `${tech}#${seed} warnings: ${chk.warnings.map((x) => x.code).join(',')}`).toBe(true);
+        expect(verifyPixelGraph(pat.graph, g1, WORSTED).wrongCells).toBe(0);
+      }
+    }
+    // Check explicit kind overrides across all 7 rect and 7 round kinds
+    for (const kind of RECT_PATTERN_KINDS) {
+      const g = generateRectPixel({ seed: 3, technique: 'rect-tapestry', kind, params: WORSTED });
+      const pat = compileClean(writePixelPattern(g, { params: WORSTED }).text, `rect-${kind}`);
+      expect(verifyPixelGraph(pat.graph, g, WORSTED).wrongCells).toBe(0);
+    }
+    for (const kind of ROUND_PATTERN_KINDS) {
+      const g = generateRoundPixel({ seed: 3, technique: 'round-filet', kind, params: WORSTED });
+      const pat = compileClean(writePixelPattern(g, { params: WORSTED }).text, `round-${kind}`);
+      expect(verifyPixelGraph(pat.graph, g, WORSTED).wrongCells).toBe(0);
+    }
+  });
+
+  it('matches golden generator hashes within PIXEL_GENERATOR_VERSION = 1 (C2 tripwire against accidental generator drift)', () => {
+    const actual: Record<string, string> = {};
+    for (const tech of PIXEL_TECHNIQUES) {
+      const g = generatePixelDesign({ seed: 1, technique: tech, params: WORSTED });
+      const w = writePixelPattern(g, { params: WORSTED });
+      actual[tech] = fnv1a(`${serializeGrid(g)}\n---\n${w.text}`);
+    }
+    // Pin exact deterministic hashes for seed 1 across all 7 techniques
+    expect(actual).toEqual({
+      'rect-tapestry': '38ae7fff',
+      'rect-c2c': '0851be7d',
+      'rect-filet': '0c1dc030',
+      'rect-relief': '1fd9a27d',
+      'round-tapestry': 'a5e37db8',
+      'round-filet': 'd84b6727',
+      'round-relief': '06a6ec9f',
+    });
+  });
+});
+
+describe('C5 & D1: frozen example patterns on disk (data/pixel/)', () => {
+  const DATA_DIR = fileURLToPath(new URL('../../../../data/pixel/', import.meta.url));
+
+  it('loads all 19 frozen examples identically to disk with 0 errors, 0 wrong cells, 0 warnings, and 0 taut rounds', () => {
+    expect(PIXEL_EXAMPLES.length).toBeGreaterThanOrEqual(18);
+    // Verify required D1 additions are present
+    const ids = new Set(PIXEL_EXAMPLES.map((e) => e.id));
+    expect(ids.has('round-color-by-ring-bullseye')).toBe(true);
+    expect(ids.has('round-tapestry-preshift-compass')).toBe(true);
+    expect(ids.has('rect-tapestry-mountain-sunset-42')).toBe(true);
+    expect(ids.has('rect-filet-pine-silhouette')).toBe(true);
+
+    for (const ex of PIXEL_EXAMPLES) {
+      const ps = paramSetById(ex.paramsId)!;
+      const diskCro = readFileSync(`${DATA_DIR}${ex.id}.cro`, 'utf8').trim();
+      const diskGrid = deserializeGrid(readFileSync(`${DATA_DIR}${ex.id}.grid.json`, 'utf8'));
+      const builtGrid = ex.build();
+      // C5: runtime example equals frozen disk JSON identically
+      expect(builtGrid, `${ex.id} frozen JSON parity`).toEqual(diskGrid);
+
+      const regen = writePixelPattern(builtGrid, {
+        params: ps,
+        title: ex.title,
+        source: 'Original geometric pixel crochet pattern',
+        license: 'CC0-1.0',
+      }).text.trim();
+      expect(regen, `${ex.id} .cro parity`).toBe(diskCro);
+
+      const pat = compileClean(diskCro, ex.id);
+      expect(verifyPixelGraph(pat.graph, builtGrid, ps).wrongCells, `${ex.id} reconstruction`).toBe(0);
+
+      const flat = builtGrid.shape === 'round' ? analyzeFlatness(pat.graph, ps, { rule: 'v0.4.4' }) : undefined;
+      if (flat) {
+        expect(flat.rounds.every((r) => r.class === 'flat' && !r.slackOnly), `${ex.id} flatness`).toBe(true);
+      }
+      const chk = checkPixelGrid(builtGrid, ps, { flatness: flat, pattern: pat });
+      expect(chk.ok, `${ex.id} check warnings: ${chk.warnings.map((w) => w.code).join(', ')}`).toBe(true);
+      expect(chk.warnings).toEqual([]);
+    }
+  });
+});
+
+describe('grid model, serialisation, symmetry folds, and resizing', () => {
+  it('round-trips rect and round grids through JSON and computes exact valid symmetry folds (catches E2 uneven fold bug)', () => {
+    const rect = createRectGrid({ width: 6, height: 4, mode: 'color', palette: PAL, title: 'Test rect' });
+    rect.cells[1][2] = { kind: 'color', key: 'B' };
+    expect(deserializeGrid(serializeGrid(rect))).toEqual(rect);
+    expect(resizeRectGrid(rect, 8, 6).cells[1][2]).toEqual({ kind: 'color', key: 'B' });
+
+    const rnd = createRoundGrid({ rings: 7, mode: 'color', baseStitch: 'sc', startSectors: 6, params: WORSTED });
+    // Rings have sectors 6, 12, 18, 24, 30, 36, 42 -> gcd is 6 -> valid folds are [2, 3, 6] (NOT 8!)
+    const folds = validSymmetryFolds(rnd.plan);
+    expect(folds).toEqual([2, 3, 6]);
+    expect(folds.includes(8)).toBe(false);
+    expect(resizeRoundGrid(rnd, 9, WORSTED).rings).toBe(9);
+  });
+});

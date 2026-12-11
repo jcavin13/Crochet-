@@ -4,7 +4,7 @@ import { matchRoutes } from 'react-router-dom';
 
 export type PageKey =
   | 'home' | 'library' | 'vintage' | 'techniques' | 'help'
-  | 'design' | 'lace' | 'motifs' | 'blanket' | 'edging' | 'amigurumi'
+  | 'design' | 'lace' | 'motifs' | 'blanket' | 'edging' | 'amigurumi' | 'pixel'
   | 'editor' | 'chart' | 'sim' | 'counter' | 'settings' | 'shared' | 'notfound';
 
 export type RouteDef =
@@ -25,6 +25,7 @@ export const ROUTE_TABLE: RouteDef[] = [
   { path: '/blanket', page: 'blanket' },
   { path: '/edging', page: 'edging' },
   { path: '/amigurumi', page: 'amigurumi' },
+  { path: '/pixel', page: 'pixel' },
   { path: '/editor/:id?', page: 'editor' },
   { path: '/chart/:id?', page: 'chart' },
   { path: '/sim/:id?', page: 'sim' },

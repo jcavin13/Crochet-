@@ -1,0 +1,1299 @@
+/**
+ * Pixel Grid Pattern Editor page (`#/pixel`).
+ *
+ * Interactive rectangular and round pixel crochet designer supporting:
+ * - Paint, erase, flood fill, pan, zoom (1x–6x), continuous drag interpolation, undo/redo (Ctrl/Cmd+Z/Y);
+ * - Mirror and valid-divisor rotational symmetry while painting (defaults to Off; clear badge when active);
+ * - Editable yarn palette (edit colour, rename, add/remove up to 12 colours, or pick presets);
+ * - Yarn-handling choice (carried, bobbins, floated) and round stitch-lean options (turn, blo, preshift, continuous);
+ * - Technique conversion preserving the painted picture; seeded "Surprise me" keeping user size;
+ * - 19 frozen original examples, reopening saved pixel designs, and image import;
+ * - Live grid chart SVG, interactive Row-by-row counting guide, plain-language checks + per-colour yarn estimate,
+ *   and written pattern with US/UK "Pattern written in" switch.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { patternHref } from '@/app';
+import { TermsNote } from '@/app/TermsNote';
+import { PALETTES, paletteFrom } from '@/core/blanket/colors';
+import { analyzeFlatness, plainFlatness } from '@/core/flatness';
+import { compilePattern } from '@/core/notation';
+import { paramsFile } from '@/core/params';
+import {
+  PIXEL_EXAMPLES,
+  PIXEL_STITCH_KINDS,
+  buildRowByRowGuide,
+  checkPixelGrid,
+  effectiveYarnHandling,
+  gridDimensionsMm,
+  gridTechnique,
+  imageToRectGrid,
+  imageToRoundGrid,
+  pixelChartToSvg,
+  serializeGrid,
+  writePixelPattern,
+  type BaseStitch,
+  type LeanRemedy,
+  type PixelGrid,
+  type PixelStitchKind,
+  type PixelTechnique,
+  type RectGrid,
+  type RoundGrid,
+  type YarnHandling,
+} from '@/core/pixel';
+import { SeedNote, copyShareLink, seedWords } from '@/features/designer/contract';
+import { useCopy, useLibrary, useSettings } from '@/store';
+import { downloadFile } from '@/store/io';
+import {
+  Badge,
+  Button,
+  Card,
+  Icon,
+  IconButton,
+  Input,
+  Menu,
+  Page,
+  PageHeader,
+  SegmentedControl,
+  Select,
+  ShapeBadge,
+  Slider,
+  SplitPane,
+  Toggle,
+  toast,
+} from '@/ui';
+import { GridCanvas } from './GridCanvas';
+import {
+  addPaletteColor,
+  applySurprise,
+  availableRoundFolds,
+  brushValue,
+  clampRoundSymOrder,
+  clearGrid,
+  createHistory,
+  floodFillRect,
+  floodFillRound,
+  paintRectStroke,
+  paintRoundStroke,
+  pixelSavedDesign,
+  pushHistory,
+  redoHistory,
+  removePaletteColor,
+  replanForParams,
+  resolveParams,
+  restoreSavedPixelState,
+  switchTechnique,
+  undoHistory,
+  updateGridOptions,
+  updatePaletteColor,
+  type HistoryStack,
+  type PaintTool,
+  type PixelEditorState,
+  type RectSymmetry,
+  type RoundSymmetry,
+} from './state';
+
+const TECHNIQUE_LABELS: { id: PixelTechnique; label: string }[] = [
+  { id: 'rect-tapestry', label: 'Flat tapestry (colourwork)' },
+  { id: 'rect-c2c', label: 'Corner-to-corner tiles' },
+  { id: 'rect-filet', label: 'Flat filet lace (blocks & spaces)' },
+  { id: 'rect-relief', label: 'Flat relief (stitch texture)' },
+  { id: 'round-tapestry', label: 'In-the-round tapestry (colourwork)' },
+  { id: 'round-filet', label: 'In-the-round filet lace' },
+  { id: 'round-relief', label: 'In-the-round relief (stitch texture)' },
+];
+
+const RELIEF_LABELS: Record<PixelStitchKind, string> = {
+  plain: 'Plain stitch',
+  fp: 'Front post (fpdc)',
+  bp: 'Back post (bpdc)',
+  blo: 'Back loop (blo)',
+  flo: 'Front loop (flo)',
+  bobble: 'Bobble (5-dc cl)',
+  popcorn: 'Popcorn (pc)',
+  puff: 'Puff stitch',
+  short: 'Short (sc)',
+  tall: 'Tall (tr)',
+};
+
+const COUNTER_MAX = 50_000;
+
+function activeSymmetryLabel(state: PixelEditorState): string | null {
+  if (state.grid.shape === 'rect') {
+    if (state.rectSymmetry === 'mirror-x') return 'Symmetry on: Left / Right';
+    if (state.rectSymmetry === 'mirror-y') return 'Symmetry on: Top / Bottom';
+    if (state.rectSymmetry === 'mirror-xy') return 'Symmetry on: 4-way mirror';
+    return null;
+  }
+  if (state.roundSymmetry === 'mirror') return 'Symmetry on: Mirror';
+  if (state.roundSymmetry === 'rot') return `Symmetry on: ${state.roundSymOrder}-fold repeat`;
+  if (state.roundSymmetry === 'rot-mirror') return `Symmetry on: ${state.roundSymOrder}-fold repeat & mirror`;
+  return null;
+}
+
+export function PixelEditor({
+  state,
+  setState,
+}: {
+  state: PixelEditorState;
+  setState: (next: PixelEditorState) => void;
+}) {
+  const copy = useCopy();
+  const appTerms = useSettings((s) => s.terms);
+  const records = useLibrary((s) => s.records);
+  const navigate = useNavigate();
+
+  const [pane, setPane] = useState('canvas');
+  const [editingPalette, setEditingPalette] = useState(false);
+  const [doneRows, setDoneRows] = useState<Set<number>>(() => new Set());
+  const [importDither, setImportDither] = useState(false);
+  const [importDespeckle, setImportDespeckle] = useState(true);
+  const [importMaxColors, setImportMaxColors] = useState(4);
+  const [importInvert, setImportInvert] = useState(false);
+
+  const [hist, setHist] = useState<HistoryStack<PixelGrid>>(() => createHistory(state.grid));
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const strokeBeforeRef = useRef<PixelGrid | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const savedRef = useRef<{ text: string; id: string } | null>(null);
+
+  const params = useMemo(() => resolveParams(state.paramsId), [state.paramsId]);
+  const tech = gridTechnique(state.grid);
+
+  // Saved pixel designs from My patterns that can be reopened in this editor (E5)
+  const savedPixelRecords = useMemo(
+    () =>
+      Object.values(records)
+        .filter((r) => r.design?.settings?.designer === 'pixel')
+        .sort((a, b) => b.updatedAt - a.updatedAt),
+    [records],
+  );
+
+  // Valid exact rotational folds for the current round grid (E2)
+  const validFolds = useMemo(
+    () => (state.grid.shape === 'round' ? availableRoundFolds(state.grid) : []),
+    [state.grid],
+  );
+  const effectiveFold = useMemo(
+    () => (state.grid.shape === 'round' ? clampRoundSymOrder(state.grid, state.roundSymOrder) : state.roundSymOrder),
+    [state.grid, state.roundSymOrder],
+  );
+
+  const patchState = useCallback(
+    (patch: Partial<PixelEditorState>) => {
+      setState({ ...stateRef.current, ...patch });
+    },
+    [setState],
+  );
+
+  const commitGrid = useCallback(
+    (nextGrid: PixelGrid, extraPatch?: Partial<PixelEditorState>) => {
+      const s = stateRef.current;
+      if (nextGrid === s.grid && !extraPatch) return;
+      if (nextGrid !== s.grid) setHist((h) => pushHistory(h, nextGrid));
+      const nextOrder =
+        nextGrid.shape === 'round'
+          ? clampRoundSymOrder(nextGrid, extraPatch?.roundSymOrder ?? s.roundSymOrder)
+          : (extraPatch?.roundSymOrder ?? s.roundSymOrder);
+      setState({ ...s, ...extraPatch, grid: nextGrid, roundSymOrder: nextOrder });
+    },
+    [setState],
+  );
+
+  const doUndo = useCallback(() => {
+    setHist((h) => {
+      const next = undoHistory(h);
+      if (next !== h) setState({ ...stateRef.current, grid: next.present });
+      return next;
+    });
+  }, [setState]);
+
+  const doRedo = useCallback(() => {
+    setHist((h) => {
+      const next = redoHistory(h);
+      if (next !== h) setState({ ...stateRef.current, grid: next.present });
+      return next;
+    });
+  }, [setState]);
+
+  // Keyboard shortcuts: Ctrl/Cmd+Z (Undo) and Ctrl/Cmd+Shift+Z / Ctrl+Y (Redo)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) {
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) doRedo();
+        else doUndo();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        doRedo();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [doUndo, doRedo]);
+
+  // Interactive painting / erasing / flood fill handler with stroke interpolation (E3)
+  const handleCellsAction = useCallback(
+    (cells: [number, number][], isStart: boolean) => {
+      if (!cells.length) return;
+      const s = stateRef.current;
+      if (s.tool === 'pan') return;
+      const val = brushValue(s);
+      if (s.tool === 'fill') {
+        if (!isStart) return;
+        const [a, b] = cells[0];
+        const filled =
+          s.grid.shape === 'rect'
+            ? floodFillRect(s.grid, a, b, val, s.rectSymmetry)
+            : floodFillRound(s.grid, a, b, val, s.roundSymmetry, clampRoundSymOrder(s.grid, s.roundSymOrder));
+        commitGrid(filled);
+        return;
+      }
+
+      if (isStart) {
+        strokeBeforeRef.current = s.grid;
+      }
+      const next =
+        s.grid.shape === 'rect'
+          ? paintRectStroke(s.grid, cells, val, s.rectSymmetry)
+          : paintRoundStroke(s.grid, cells, val, s.roundSymmetry, clampRoundSymOrder(s.grid, s.roundSymOrder));
+      if (next !== s.grid) {
+        setState({ ...s, grid: next });
+      }
+    },
+    [commitGrid, setState],
+  );
+
+  const handleStrokeEnd = useCallback(() => {
+    const before = strokeBeforeRef.current;
+    strokeBeforeRef.current = null;
+    const after = stateRef.current.grid;
+    if (before && after !== before) {
+      setHist((h) => pushHistory({ ...h, present: before }, after));
+    }
+  }, []);
+
+  // Live pattern generation (E1: respects state.terms), compilation, v0.4.4 flatness, checks, guide, SVG chart
+  const written = useMemo(
+    () =>
+      writePixelPattern(state.grid, {
+        params,
+        terms: state.terms,
+        source: 'original (written for this app)',
+        license: 'CC0-1.0',
+      }),
+    [state.grid, params, state.terms],
+  );
+
+  const compiled = useMemo(() => compilePattern(written.text), [written.text]);
+
+  const flatness = useMemo(() => {
+    if (!compiled.pattern || state.grid.shape !== 'round') return undefined;
+    return analyzeFlatness(compiled.pattern.graph, params, { rule: 'v0.4.4' });
+  }, [compiled.pattern, state.grid.shape, params]);
+
+  const checks = useMemo(
+    () => checkPixelGrid(state.grid, params, { flatness, pattern: compiled.pattern }),
+    [state.grid, params, flatness, compiled.pattern],
+  );
+
+  const rowGuide = useMemo(
+    () => buildRowByRowGuide(state.grid, appTerms),
+    [state.grid, appTerms],
+  );
+
+  const chartSvg = useMemo(
+    () =>
+      pixelChartToSvg(state.grid, {
+        params,
+        trueAspect: state.trueAspect,
+        terms: appTerms,
+        symmetryOrder:
+          state.grid.shape === 'round'
+            ? state.roundSymmetry === 'rot' || state.roundSymmetry === 'rot-mirror'
+              ? effectiveFold
+              : state.grid.symmetryOrder
+            : undefined,
+      }),
+    [state.grid, params, state.trueAspect, appTerms, state.roundSymmetry, effectiveFold],
+  );
+
+  const dims = useMemo(() => gridDimensionsMm(state.grid, params), [state.grid, params]);
+  const compileErrors = compiled.diagnostics.filter((d) => d.severity === 'error');
+  const nodeCount = compiled.pattern?.graph.nodes.length ?? written.estimatedStitches;
+  const tooBigForCounter = nodeCount > COUNTER_MAX;
+  const symBadge = activeSymmetryLabel({ ...state, roundSymOrder: effectiveFold });
+  const currentYarnHandling = effectiveYarnHandling(state.grid);
+
+  // Save & "Open in…" (E5: keeps written text as the canonical pattern, attaches settings for reopening)
+  const ensureSaved = () => {
+    const lib = useLibrary.getState();
+    if (savedRef.current?.text === written.text && lib.records[savedRef.current.id]) {
+      return savedRef.current.id;
+    }
+    const existing = Object.values(lib.records).find(
+      (r) => r.origin === 'designer' && r.text === written.text && r.design?.settings?.designer === 'pixel',
+    );
+    if (existing) {
+      savedRef.current = { text: written.text, id: existing.id };
+      return existing.id;
+    }
+    const rec = lib.create({
+      text: written.text,
+      origin: 'designer',
+      design: pixelSavedDesign(stateRef.current),
+    });
+    savedRef.current = { text: written.text, id: rec.id };
+    return rec.id;
+  };
+
+  const handleSave = () => {
+    const id = ensureSaved();
+    toast('Saved to My patterns', { action: { label: 'Open', onClick: () => navigate(patternHref('editor', id)) } });
+  };
+
+  // Image import -> offscreen canvas -> pure imageToRectGrid / imageToRoundGrid
+  const handleImageFile = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const url = URL.createObjectURL(file);
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error('Could not decode image file'));
+        el.src = url;
+      });
+      URL.revokeObjectURL(url);
+
+      const maxDim = 256;
+      const scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight, 1));
+      const w = Math.max(1, Math.round(img.naturalWidth * scale));
+      const h = Math.max(1, Math.round(img.naturalHeight * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('Canvas unavailable in this browser');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(img, 0, 0, w, h);
+      const rgba = ctx.getImageData(0, 0, w, h).data;
+
+      const cur = stateRef.current.grid;
+      const nextGrid =
+        cur.shape === 'rect'
+          ? imageToRectGrid(rgba, w, h, {
+              width: cur.width,
+              height: cur.height,
+              mode: cur.mode,
+              params,
+              baseStitch: cur.baseStitch,
+              c2c: cur.c2c,
+              filetMeshWidth: cur.filetMeshWidth,
+              maxColors: importMaxColors,
+              dither: importDither,
+              despeckle: importDespeckle,
+              invertFilet: importInvert,
+              title: file.name.replace(/\.[^.]+$/, ''),
+            })
+          : imageToRoundGrid(rgba, w, h, {
+              rings: cur.rings,
+              mode: cur.mode,
+              params,
+              baseStitch: cur.baseStitch,
+              startSectors: cur.plan[0]?.sectors,
+              leanRemedy: cur.leanRemedy,
+              maxColors: importMaxColors,
+              dither: importDither,
+              despeckle: importDespeckle,
+              invertFilet: importInvert,
+              finishingRound: cur.finishingRound,
+              title: file.name.replace(/\.[^.]+$/, ''),
+            });
+
+      commitGrid(nextGrid);
+      setDoneRows(new Set());
+      toast('Image mapped onto grid');
+    } catch (err) {
+      toast((err as Error).message || 'Could not import image', { tone: 'error' });
+    }
+  };
+
+  // E4: Surprise me keeps the user's current grid size
+  const handleSurprise = () => {
+    const next = applySurprise(stateRef.current, params);
+    setHist((h) => pushHistory(h, next.grid));
+    setState(next);
+    setDoneRows(new Set());
+  };
+
+  const toggleRowDone = (rowNum: number) => {
+    setDoneRows((prev) => {
+      const next = new Set(prev);
+      if (next.has(rowNum)) next.delete(rowNum);
+      else next.add(rowNum);
+      return next;
+    });
+  };
+
+  const sizeLabel =
+    dims.diameterMm !== undefined
+      ? `≈ ${(dims.diameterMm / 10).toFixed(1)} cm diameter (est., not measured)`
+      : `≈ ${(dims.widthMm / 10).toFixed(1)} × ${(dims.heightMm / 10).toFixed(1)} cm (est., not measured)`;
+
+  const headerActions = (
+    <>
+      <Button variant="primary" icon="library" onClick={handleSave}>
+        Save to my patterns
+      </Button>
+      <Menu
+        label="Open in…"
+        trigger={<Button icon="more">Open in…</Button>}
+        items={[
+          { label: 'Editor', icon: 'edit', onSelect: () => navigate(patternHref('editor', ensureSaved())) },
+          { label: 'Symbol chart', icon: 'chart', onSelect: () => navigate(patternHref('chart', ensureSaved())) },
+          {
+            label: tooBigForCounter ? 'Counter (too big — tally instead)' : 'Counter',
+            icon: 'counter',
+            onSelect: () =>
+              navigate(tooBigForCounter ? '/counter/tally' : patternHref('counter', ensureSaved())),
+          },
+          'separator',
+          { label: 'Copy share link', icon: 'copy', onSelect: () => copyShareLink(written.text) },
+        ]}
+      />
+    </>
+  );
+
+  // Left pane: interactive painting canvas + tools + settings
+  const canvasPane = (
+    <div className="px-col">
+      <Card className="px-canvas-card">
+        <div className="px-toolbar">
+          <SegmentedControl<PaintTool>
+            label="Canvas tool"
+            value={state.tool}
+            onChange={(tool) => patchState({ tool })}
+            options={[
+              { value: 'paint', label: 'Paint' },
+              { value: 'erase', label: 'Erase' },
+              { value: 'fill', label: 'Fill' },
+              { value: 'pan', label: 'Pan' },
+            ]}
+          />
+          <span className="px-toolbar__spacer" />
+          <div className="px-history" role="group" aria-label="Undo and redo">
+            <IconButton icon="undo" label="Undo" disabled={!hist.past.length} onClick={doUndo} />
+            <IconButton icon="redo" label="Redo" disabled={!hist.future.length} onClick={doRedo} />
+          </div>
+          <Button size="sm" icon="sparkle" title={seedWords(state.seed + 1)} onClick={handleSurprise}>
+            Surprise me
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => commitGrid(clearGrid(state.grid))}>
+            Clear
+          </Button>
+        </div>
+
+        {/* Palette / Brush selector (E6: editable colours & names) */}
+        {state.grid.mode === 'color' && (
+          <>
+            <div className="px-palette-row" role="group" aria-label="Yarn colours">
+              {state.grid.palette.map((c) => {
+                const active = state.tool !== 'erase' && state.tool !== 'pan' && state.activeColorKey === c.key;
+                return (
+                  <button
+                    key={c.key}
+                    type="button"
+                    className={`px-swatch${active ? ' px-swatch--active' : ''}`}
+                    aria-pressed={active}
+                    onClick={() =>
+                      patchState({
+                        activeColorKey: c.key,
+                        tool: state.tool === 'erase' || state.tool === 'pan' ? 'paint' : state.tool,
+                      })
+                    }
+                  >
+                    <span className="px-swatch__dot" style={{ background: c.hex }} />
+                    <span>{c.key} · {c.name}</span>
+                  </button>
+                );
+              })}
+              <Button
+                size="sm"
+                variant="ghost"
+                icon="edit"
+                onClick={() => setEditingPalette((v) => !v)}
+              >
+                {editingPalette ? 'Done editing' : 'Edit colours'}
+              </Button>
+            </div>
+
+            {editingPalette && (
+              <div className="px-palette-editor" aria-label="Edit yarn palette">
+                {state.grid.palette.map((c, idx) => (
+                  <div key={c.key} className="px-palette-edit-row">
+                    <span className="px-palette-key">{c.key}</span>
+                    <input
+                      type="color"
+                      className="px-color-input"
+                      aria-label={`Shade for yarn ${c.key}`}
+                      value={c.hex}
+                      onChange={(e) => commitGrid(updatePaletteColor(state.grid, c.key, { hex: e.target.value }))}
+                    />
+                    <Input
+                      aria-label={`Name for yarn ${c.key}`}
+                      value={c.name}
+                      onChange={(e) => commitGrid(updatePaletteColor(state.grid, c.key, { name: e.target.value }))}
+                    />
+                    <IconButton
+                      icon="trash"
+                      label={`Remove yarn ${c.key}`}
+                      disabled={idx === 0 || state.grid.palette.length <= 2}
+                      onClick={() => {
+                        const nextGrid = removePaletteColor(state.grid, c.key);
+                        const nextKey =
+                          state.activeColorKey === c.key ? (nextGrid.palette[1]?.key ?? nextGrid.palette[0].key) : state.activeColorKey;
+                        commitGrid(nextGrid, { activeColorKey: nextKey });
+                      }}
+                    />
+                  </div>
+                ))}
+                <div className="px-actions-row">
+                  <Button
+                    size="sm"
+                    icon="plus"
+                    disabled={state.grid.palette.length >= 12}
+                    onClick={() => {
+                      const added = addPaletteColor(state.grid);
+                      if (added.key) commitGrid(added.grid, { activeColorKey: added.key });
+                    }}
+                  >
+                    Add colour
+                  </Button>
+                  <span className="small muted">Yarn A is the background shade.</span>
+                </div>
+              </div>
+            )}
+          </>
+        )}
+
+        {state.grid.mode === 'filet' && (
+          <div className="px-palette-row">
+            <Badge tone="neutral">Tap or drag with Paint to fill blocks; Erase opens them into spaces.</Badge>
+          </div>
+        )}
+
+        {state.grid.mode === 'stitch' && (
+          <div className="px-palette-row" role="group" aria-label="Relief stitch kind">
+            {PIXEL_STITCH_KINDS.map((k) => {
+              const active = state.tool !== 'erase' && state.tool !== 'pan' && state.activeStitch === k;
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  className={`px-swatch${active ? ' px-swatch--active' : ''}`}
+                  aria-pressed={active}
+                  onClick={() =>
+                    patchState({
+                      activeStitch: k,
+                      tool: state.tool === 'erase' || state.tool === 'pan' ? 'paint' : state.tool,
+                    })
+                  }
+                >
+                  <span>{copy(RELIEF_LABELS[k])}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {symBadge && (
+          <div className="px-actions-row">
+            <Badge tone="accent">{symBadge}</Badge>
+          </div>
+        )}
+
+        {/* Interactive Zoomable / Pannable Canvas (E3) */}
+        <GridCanvas
+          grid={state.grid}
+          params={params}
+          trueAspect={state.trueAspect}
+          tool={state.tool}
+          rectSymmetry={state.rectSymmetry}
+          roundSymmetry={state.roundSymmetry}
+          roundSymOrder={effectiveFold}
+          onCellsAction={handleCellsAction}
+          onStrokeEnd={handleStrokeEnd}
+        />
+
+        {/* Symmetry controls while painting (E2: only exact ring divisors on round grids) */}
+        {state.grid.shape === 'rect' ? (
+          <div className="px-toolbar">
+            <span className="small muted">Symmetry:</span>
+            <SegmentedControl<RectSymmetry>
+              label="Mirror symmetry"
+              value={state.rectSymmetry}
+              onChange={(rectSymmetry) => patchState({ rectSymmetry })}
+              options={[
+                { value: 'none', label: 'Off' },
+                { value: 'mirror-x', label: 'Left / Right' },
+                { value: 'mirror-y', label: 'Top / Bottom' },
+                { value: 'mirror-xy', label: '4-way' },
+              ]}
+            />
+          </div>
+        ) : (
+          <div className="px-toolbar">
+            <span className="small muted">Symmetry:</span>
+            <SegmentedControl<RoundSymmetry>
+              label="Round symmetry"
+              value={state.roundSymmetry}
+              onChange={(roundSymmetry) => patchState({ roundSymmetry, roundSymOrder: effectiveFold })}
+              options={[
+                { value: 'none', label: 'Off' },
+                { value: 'mirror', label: 'Mirror' },
+                { value: 'rot', label: 'Repeat' },
+                { value: 'rot-mirror', label: 'Repeat & mirror' },
+              ]}
+            />
+            {(state.roundSymmetry === 'rot' || state.roundSymmetry === 'rot-mirror') && validFolds.length > 0 && (
+              <Select
+                aria-label="Matching repeat folds"
+                value={effectiveFold}
+                onChange={(e) => patchState({ roundSymOrder: Number(e.target.value) })}
+              >
+                {validFolds.map((n) => (
+                  <option key={n} value={n}>{n}-fold</option>
+                ))}
+              </Select>
+            )}
+          </div>
+        )}
+
+        <div className="px-stat-strip" aria-live="polite">
+          <b>{sizeLabel}</b>
+          <span>· {written.estimatedStitches.toLocaleString('en')} sts</span>
+          <span>· {written.rowCount} {state.grid.shape === 'rect' ? 'rows' : 'rounds'}</span>
+        </div>
+        <SeedNote seed={state.seed} />
+      </Card>
+
+      {/* Technique, grid size & gauge */}
+      <details className="ui-card px-details" open>
+        <summary>
+          <span>Technique, size &amp; gauge</span>
+          <Icon name="chevron-down" size={18} />
+        </summary>
+        <div className="px-details__body">
+          <Select
+            label="Technique (converts your current picture)"
+            value={tech}
+            onChange={(e) => {
+              const nextTech = e.target.value as PixelTechnique;
+              const converted = switchTechnique(state.grid, nextTech, params);
+              commitGrid(converted);
+              setDoneRows(new Set());
+            }}
+          >
+            {TECHNIQUE_LABELS.map((t) => (
+              <option key={t.id} value={t.id}>{copy(t.label)}</option>
+            ))}
+          </Select>
+
+          <div className="px-field-grid">
+            <Select
+              label="Yarn &amp; hook (typical gauge)"
+              value={state.paramsId}
+              onChange={(e) => {
+                const nextId = e.target.value;
+                const nextParams = resolveParams(nextId);
+                const nextGrid = replanForParams(state.grid, nextParams);
+                setHist((h) => pushHistory(h, nextGrid));
+                setState({ ...state, paramsId: nextId, grid: nextGrid });
+              }}
+            >
+              {paramsFile.sets.map((s) => (
+                <option key={s.id} value={s.id}>{s.label}</option>
+              ))}
+            </Select>
+
+            {state.grid.mode === 'color' && (
+              <Select
+                label="Palette preset"
+                value=""
+                onChange={(e) => {
+                  const chosen = PALETTES.find((p) => p.id === e.target.value);
+                  if (!chosen) return;
+                  const nextPal = paletteFrom(chosen.colors);
+                  const next = { ...state.grid, palette: nextPal };
+                  commitGrid(next, { activeColorKey: nextPal[1]?.key ?? 'A' });
+                }}
+              >
+                <option value="">Choose a preset…</option>
+                {PALETTES.map((p) => (
+                  <option key={p.id} value={p.id}>{p.name}</option>
+                ))}
+              </Select>
+            )}
+          </div>
+
+          {state.grid.shape === 'rect' ? (
+            <div className="px-field-grid">
+              <Slider
+                label={state.grid.mode === 'filet' ? 'Meshes wide' : state.grid.c2c ? 'Tiles wide' : 'Stitches wide'}
+                min={4}
+                max={state.grid.c2c ? 24 : state.grid.mode === 'filet' ? 28 : 42}
+                value={state.grid.width}
+                onChange={(width) => commitGrid(updateGridOptions(state.grid, params, { width }))}
+              />
+              <Slider
+                label={state.grid.mode === 'filet' ? 'Rows tall' : state.grid.c2c ? 'Tiles tall' : 'Rows tall'}
+                min={4}
+                max={state.grid.c2c ? 24 : 42}
+                value={state.grid.height}
+                onChange={(height) => commitGrid(updateGridOptions(state.grid, params, { height }))}
+              />
+            </div>
+          ) : (
+            <div className="px-field-grid">
+              <Slider
+                label="Rings (rounds)"
+                min={4}
+                max={14}
+                value={state.grid.rings}
+                onChange={(rings) => commitGrid(updateGridOptions(state.grid, params, { rings }))}
+              />
+              {state.grid.mode === 'filet' && (
+                <Select
+                  label="Starting spokes"
+                  value={state.grid.plan[0]?.sectors ?? 6}
+                  onChange={(e) =>
+                    commitGrid(updateGridOptions(state.grid, params, { startSectors: Number(e.target.value) }))
+                  }
+                >
+                  <option value={6}>6 spokes (3-fold / 6-fold)</option>
+                  <option value={8}>8 spokes (4-fold / 8-fold)</option>
+                  <option value={12}>12 spokes (6-fold / 12-fold)</option>
+                </Select>
+              )}
+            </div>
+          )}
+
+          {/* Technique-specific options */}
+          {tech === 'rect-tapestry' && (
+            <div className="px-field-grid">
+              <Select
+                label="Base stitch"
+                value={state.grid.baseStitch}
+                onChange={(e) =>
+                  commitGrid(updateGridOptions(state.grid, params, { baseStitch: e.target.value as BaseStitch }))
+                }
+              >
+                <option value="sc">{copy('Single crochet (sc — nearly square)')}</option>
+                <option value="hdc">{copy('Half double crochet (hdc)')}</option>
+                <option value="dc">{copy('Double crochet (dc — tall)')}</option>
+              </Select>
+              <Select
+                label="How unused yarn is handled"
+                value={currentYarnHandling}
+                onChange={(e) =>
+                  commitGrid(updateGridOptions(state.grid, params, { yarnHandling: e.target.value as YarnHandling }))
+                }
+              >
+                <option value="carried">Carried inside stitches (tapestry)</option>
+                <option value="bobbins">Separate bobbins per colour block</option>
+                <option value="floated">Floated across the back</option>
+              </Select>
+            </div>
+          )}
+
+          {tech === 'rect-filet' && (
+            <Select
+              label="Filet mesh width"
+              value={(state.grid as RectGrid).filetMeshWidth ?? 3}
+              onChange={(e) =>
+                commitGrid(updateGridOptions(state.grid, params, { filetMeshWidth: Number(e.target.value) as 2 | 3 }))
+              }
+            >
+              <option value={3}>{copy('Classic 3-column mesh (dc, ch 2)')}</option>
+              <option value={2}>{copy('Compact 2-column mesh (dc, ch 1 — near square)')}</option>
+            </Select>
+          )}
+
+          {tech === 'rect-relief' && (
+            <Select
+              label="Relief construction"
+              value={(state.grid as RectGrid).reliefRowsPerCell ?? 1}
+              onChange={(e) => {
+                const rpc = Number(e.target.value) as 1 | 2;
+                commitGrid(
+                  updateGridOptions(state.grid, params, {
+                    reliefRowsPerCell: rpc,
+                    baseStitch: rpc === 2 ? 'sc' : 'dc',
+                  }),
+                );
+              }}
+            >
+              <option value={1}>{copy('1 row per cell (dc with post & loop relief)')}</option>
+              <option value={2}>{copy('2 rows per cell (sc bobble + plain sc return)')}</option>
+            </Select>
+          )}
+
+          {tech === 'round-tapestry' && (
+            <div className="px-field-grid">
+              <Select
+                label="Base stitch"
+                value={state.grid.baseStitch}
+                onChange={(e) =>
+                  commitGrid(updateGridOptions(state.grid, params, { baseStitch: e.target.value as BaseStitch }))
+                }
+              >
+                <option value="sc">{copy('Single crochet (sc)')}</option>
+                <option value="hdc">{copy('Half double crochet (hdc)')}</option>
+                <option value="dc">{copy('Double crochet (dc)')}</option>
+              </Select>
+              <Select
+                label="How rounds keep straight"
+                value={(state.grid as RoundGrid).leanRemedy ?? 'turn'}
+                onChange={(e) =>
+                  commitGrid(updateGridOptions(state.grid, params, { leanRemedy: e.target.value as LeanRemedy }))
+                }
+              >
+                <option value="turn">Turn every round (cancels slant)</option>
+                <option value="blo">{copy('Back loop only (blo — right side facing)')}</option>
+                <option value="preshift">Pre-shift pattern against slant (unturned)</option>
+                <option value="none">Continuous unturned rounds</option>
+              </Select>
+              <Select
+                label="How unused yarn is handled"
+                value={currentYarnHandling}
+                onChange={(e) =>
+                  commitGrid(updateGridOptions(state.grid, params, { yarnHandling: e.target.value as YarnHandling }))
+                }
+              >
+                <option value="carried">Carried inside stitches (tapestry)</option>
+                <option value="bobbins">Separate bobbins per colour block</option>
+                <option value="floated">Floated across the back</option>
+              </Select>
+            </div>
+          )}
+
+          {tech === 'round-filet' && (
+            <div className="px-actions-row">
+              <Toggle
+                label={copy('Add sc finishing rim')}
+                checked={!!(state.grid as RoundGrid).finishingRound}
+                onChange={(finishingRound) => commitGrid(updateGridOptions(state.grid, params, { finishingRound }))}
+              />
+              <Toggle
+                label="Colour stripes by ring"
+                checked={!!(state.grid as RoundGrid).ringColors?.length}
+                onChange={(ringStripes) => commitGrid(updateGridOptions(state.grid, params, { ringStripes }))}
+              />
+              <Toggle
+                label="Hoop mounting note"
+                checked={!!(state.grid as RoundGrid).hoopNote}
+                onChange={(hoopNote) => commitGrid(updateGridOptions(state.grid, params, { hoopNote }))}
+              />
+            </div>
+          )}
+
+          {state.grid.shape === 'rect' && (
+            <Toggle
+              label="Show true stitch proportions"
+              checked={state.trueAspect}
+              onChange={(trueAspect) => patchState({ trueAspect })}
+            />
+          )}
+        </div>
+      </details>
+
+      {/* Examples, saved pixel designs (E5) & image import */}
+      <details className="ui-card px-details">
+        <summary>
+          <span>Examples, saved grids &amp; image import</span>
+          <Icon name="chevron-down" size={18} />
+        </summary>
+        <div className="px-details__body">
+          {savedPixelRecords.length > 0 && (
+            <Select
+              label="Reopen one of your saved pixel grids"
+              value=""
+              onChange={(e) => {
+                const rec = savedPixelRecords.find((r) => r.id === e.target.value);
+                const restored = restoreSavedPixelState(rec);
+                if (!restored || !rec) return;
+                setHist((h) => pushHistory(h, restored.grid));
+                setState(restored);
+                setDoneRows(new Set());
+                toast(`Reopened “${rec.title}”`);
+              }}
+            >
+              <option value="">Choose a saved design…</option>
+              {savedPixelRecords.map((r) => (
+                <option key={r.id} value={r.id}>{r.title}</option>
+              ))}
+            </Select>
+          )}
+
+          <Select
+            label="Load an original example"
+            value=""
+            onChange={(e) => {
+              const ex = PIXEL_EXAMPLES.find((x) => x.id === e.target.value);
+              if (!ex) return;
+              const nextGrid = ex.build();
+              setHist((h) => pushHistory(h, nextGrid));
+              setState({
+                ...state,
+                grid: nextGrid,
+                paramsId: ex.paramsId,
+                activeColorKey: nextGrid.palette[1]?.key ?? nextGrid.palette[0]?.key ?? 'A',
+                roundSymOrder:
+                  nextGrid.shape === 'round'
+                    ? clampRoundSymOrder(nextGrid, state.roundSymOrder)
+                    : state.roundSymOrder,
+              });
+              setDoneRows(new Set());
+              toast(`Loaded ${ex.title}`);
+            }}
+          >
+            <option value="">Choose one of {PIXEL_EXAMPLES.length} examples…</option>
+            {PIXEL_EXAMPLES.map((ex) => (
+              <option key={ex.id} value={ex.id}>
+                {ex.title} — {copy(ex.matrixCell)}
+              </option>
+            ))}
+          </Select>
+
+          <hr className="px-divider" />
+
+          <div className="px-actions-row">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              className="px-file-input"
+              onChange={(e) => void handleImageFile(e)}
+            />
+            <Button icon="upload" onClick={() => fileInputRef.current?.click()}>
+              Import image onto grid
+            </Button>
+            <Toggle label="Smooth single dots" checked={importDespeckle} onChange={setImportDespeckle} />
+            <Toggle label="Blend shades (more colour changes)" checked={importDither} onChange={setImportDither} />
+            {state.grid.mode === 'filet' && (
+              <Toggle label="Swap filled and open" checked={importInvert} onChange={setImportInvert} />
+            )}
+          </div>
+          {state.grid.mode === 'color' && (
+            <Slider
+              label="Colours extracted from image"
+              min={2}
+              max={6}
+              value={importMaxColors}
+              onChange={setImportMaxColors}
+            />
+          )}
+        </div>
+      </details>
+    </div>
+  );
+
+  // Right pane: stacked cards (no nested tab bar — E7!) for Chart, Row-by-row guide, Checks, Written pattern
+  const outputPane = (
+    <div className="px-col">
+      {/* 1. Grid chart */}
+      <Card className="px-canvas-card">
+        <div className="px-toolbar">
+          <strong>Grid chart</strong>
+          <span className="px-toolbar__spacer" />
+          <Button
+            size="sm"
+            icon="download"
+            onClick={() =>
+              downloadFile({
+                name: `${(state.grid.title ?? 'pixel-chart').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.svg`,
+                content: chartSvg,
+                mime: 'image/svg+xml',
+              })
+            }
+          >
+            Download chart
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            icon="download"
+            onClick={() =>
+              downloadFile({
+                name: `${(state.grid.title ?? 'pixel-grid').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.grid.json`,
+                content: serializeGrid(state.grid),
+                mime: 'application/json',
+              })
+            }
+          >
+            Save grid file
+          </Button>
+        </div>
+        <div className="px-chart-box" dangerouslySetInnerHTML={{ __html: chartSvg }} />
+      </Card>
+
+      {/* 2. Row-by-row counting guide (E9) */}
+      <details className="ui-card px-details" open>
+        <summary>
+          <span>
+            Row-by-row guide{' '}
+            <Badge tone="neutral">{rowGuide.length} {state.grid.shape === 'rect' ? 'rows' : 'rounds'}</Badge>
+          </span>
+          <Icon name="chevron-down" size={18} />
+        </summary>
+        <div className="px-details__body">
+          <div className="px-actions-row">
+            <span className="small muted">
+              Follow each line in working direction. Tap a row to cross it off as you crochet.
+            </span>
+            {doneRows.size > 0 && (
+              <Button size="sm" variant="ghost" onClick={() => setDoneRows(new Set())}>
+                Reset ticks
+              </Button>
+            )}
+          </div>
+          <ul className="px-guide-list" aria-label="Row-by-row counting guide">
+            {rowGuide.map((entry) => {
+              const done = doneRows.has(entry.rowNumber);
+              return (
+                <li key={entry.rowNumber}>
+                  <button
+                    type="button"
+                    className={`px-guide-row${done ? ' px-guide-row--done' : ''}`}
+                    aria-pressed={done}
+                    onClick={() => toggleRowDone(entry.rowNumber)}
+                  >
+                    <span className="px-guide-row__label">{entry.label}</span>
+                    <span className="px-guide-row__dir">{entry.direction}</span>
+                    <span className="px-guide-row__runs">{entry.runs}</span>
+                    <span className="px-guide-row__total">{entry.totalLabel}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      </details>
+
+      {/* 3. Craft & flatness checks + per-colour yarn estimate (B1-B3) */}
+      <details className="ui-card px-details" open>
+        <summary>
+          <span>
+            Craft &amp; flatness checks{' '}
+            {checks.ok && compileErrors.length === 0 ? (
+              <Badge tone="ok">OK</Badge>
+            ) : (
+              <Badge tone="warning">
+                {checks.warnings.length + (compileErrors.length > 0 ? 1 : 0)} to check
+              </Badge>
+            )}
+          </span>
+          <Icon name="chevron-down" size={18} />
+        </summary>
+        <div className="px-details__body">
+          <div className="px-metrics">
+            {state.grid.mode === 'color' && (
+              <>
+                <div className="px-metric">
+                  <span className="px-metric__label">
+                    Colours / {state.grid.shape === 'rect' ? 'row' : 'round'}
+                  </span>
+                  <span className="px-metric__val">{checks.metrics.maxColorsPerRow}</span>
+                </div>
+                {currentYarnHandling === 'floated' && (
+                  <div className="px-metric">
+                    <span className="px-metric__label">Longest float</span>
+                    <span className="px-metric__val">{checks.metrics.longestFloat} sts</span>
+                  </div>
+                )}
+                <div className="px-metric">
+                  <span className="px-metric__label">Est. ends to weave</span>
+                  <span className="px-metric__val">{checks.metrics.estimatedEnds}</span>
+                </div>
+              </>
+            )}
+            <div className="px-metric">
+              <span className="px-metric__label">Isolated single cells</span>
+              <span className="px-metric__val">{checks.metrics.isolatedCells}</span>
+            </div>
+            {state.grid.shape === 'round' && (
+              <div className="px-metric">
+                <span className="px-metric__label">Join seam touches motif</span>
+                <span className="px-metric__val">{checks.metrics.seamMotifRings} rounds</span>
+              </div>
+            )}
+            <div className="px-metric">
+              <span className="px-metric__label">Pattern check</span>
+              <span className="px-metric__val">
+                {compileErrors.length === 0 ? 'Ready' : `${compileErrors.length} issues`}
+              </span>
+            </div>
+          </div>
+
+          {checks.metrics.yarnByColor.length > 0 && (
+            <div className="px-col" style={{ gap: 'var(--s-1)' }}>
+              <span className="small muted">
+                Yarn estimate (est., not measured — total ≈ {checks.metrics.totalYarnMeters.toFixed(0)} m /{' '}
+                {checks.metrics.totalYarnYards.toFixed(0)} yd):
+              </span>
+              <ul className="px-yarn-list">
+                {checks.metrics.yarnByColor.map((y) => (
+                  <li key={y.key} className="px-yarn-item">
+                    <span className="px-swatch__dot" style={{ background: y.hex }} />
+                    <span>
+                      <b>{y.key}</b> ({y.name}): ≈ {y.meters.toFixed(1)} m ({y.yards.toFixed(0)} yd)
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {state.grid.shape === 'round' &&
+            checks.metrics.seamCutsMotif &&
+            checks.metrics.suggestedSeamSpoke !== (state.grid.seamSpoke ?? 0) && (
+              <div>
+                <Button
+                  size="sm"
+                  onClick={() =>
+                    commitGrid(updateGridOptions(state.grid, params, { seamSpoke: checks.metrics.suggestedSeamSpoke }))
+                  }
+                >
+                  Move join seam to spoke {checks.metrics.suggestedSeamSpoke + 1} (into background)
+                </Button>
+              </div>
+            )}
+
+          {flatness && flatness.applicable && (
+            <div className="px-col" style={{ gap: 'var(--s-2)' }}>
+              <div className="px-actions-row">
+                <strong className="small">Flatness check:</strong>
+                <ShapeBadge
+                  shape={flatness.worst ? (flatness.worst.class === 'cup' ? 'cup' : 'ruffle') : 'flat'}
+                  qualifier={
+                    !flatness.worst && flatness.rounds.some((r) => r.afterBlocking)
+                      ? 'after-blocking'
+                      : !flatness.worst && flatness.rounds.some((r) => r.slackOnly)
+                        ? 'loose-loops'
+                        : undefined
+                  }
+                />
+              </div>
+              <ul className="px-warn-list">
+                {flatness.rounds.map((r) => (
+                  <li key={r.round} className="px-warn-item">
+                    <span>{copy(plainFlatness(r.message))}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {checks.warnings.length === 0 ? (
+            <p className="small muted">No craft warnings for this grid.</p>
+          ) : (
+            <ul className="px-warn-list">
+              {checks.warnings.map((w, idx) => (
+                <li
+                  key={`${w.code}-${idx}`}
+                  className={`px-warn-item${w.severity === 'warning' ? ' px-warn-item--warning' : ''}`}
+                >
+                  <Badge tone={w.severity === 'warning' ? 'warning' : 'info'}>
+                    {w.severity === 'warning' ? 'Warning' : 'Note'}
+                  </Badge>
+                  <span>{copy(w.message)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </details>
+
+      {/* 4. Written pattern with US/UK switch (E1, E8) */}
+      <details className="ui-card px-details" open>
+        <summary>
+          <span>Written pattern ({state.terms} terms)</span>
+          <Icon name="chevron-down" size={18} />
+        </summary>
+        <div className="px-details__body">
+          <div className="px-toolbar">
+            <SegmentedControl<'US' | 'UK'>
+              label="Pattern written in"
+              value={state.terms}
+              onChange={(terms) => patchState({ terms })}
+              options={[
+                { value: 'US', label: 'US terms' },
+                { value: 'UK', label: 'UK terms' },
+              ]}
+            />
+            <span className="px-toolbar__spacer" />
+            <Button
+              size="sm"
+              icon="copy"
+              onClick={() => {
+                void navigator.clipboard.writeText(written.text).then(
+                  () => toast('Pattern copied'),
+                  () => toast('Could not copy pattern', { tone: 'error' }),
+                );
+              }}
+            >
+              Copy pattern
+            </Button>
+            <Button
+              size="sm"
+              icon="download"
+              onClick={() =>
+                downloadFile({
+                  name: `${(state.grid.title ?? 'pixel-pattern').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.cro`,
+                  content: written.text + '\n',
+                  mime: 'text/plain;charset=utf-8',
+                })
+              }
+            >
+              Download pattern
+            </Button>
+          </div>
+          <TermsNote text={written.text} />
+          <pre className="px-pattern-pre">{written.text}</pre>
+        </div>
+      </details>
+    </div>
+  );
+
+  return (
+    <Page wide className="px-page">
+      <PageHeader
+        kicker="Design studio"
+        title="Pixel grid"
+        description={copy(
+          'Paint tapestry, corner-to-corner, filet lace or relief stitch pictures on flat or round grids. Every design builds a checked written pattern.',
+        )}
+        actions={headerActions}
+      />
+      <SplitPane
+        label="Pixel grid editor"
+        className="px-split"
+        columns="minmax(320px, 500px) minmax(0, 1fr)"
+        active={pane}
+        onActiveChange={setPane}
+        panes={[
+          { id: 'canvas', label: 'Paint & setup', content: canvasPane },
+          { id: 'output', label: 'Chart & pattern', content: outputPane },
+        ]}
+      />
+    </Page>
+  );
+}

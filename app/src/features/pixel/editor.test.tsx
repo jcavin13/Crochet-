@@ -1,0 +1,115 @@
+/**
+ * SSR / render tests for `PixelEditor` and `GridCanvas` (covering E1, E2, E3, E6, E7, E8, E9, E10).
+ *
+ * Uses `react-dom/server` (`renderToStaticMarkup`) inside Vitest's node environment to verify
+ * all 7 techniques, US/UK "Pattern written in" switch, zoom/pan controls, Row-by-row guide,
+ * per-colour yardage, chart numbering, and zero forbidden coding jargon on screen.
+ */
+import { describe, expect, it } from 'vitest';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { MemoryRouter } from 'react-router-dom';
+import { copyIn } from '@/core/notation';
+import { paramSetById } from '@/core/params';
+import { PIXEL_EXAMPLES, PIXEL_TECHNIQUES, pixelChartToSvg } from '@/core/pixel';
+import { PixelEditor } from './PixelEditor';
+import { initialPixelState, switchTechnique } from './state';
+
+const WORSTED = paramSetById('worsted-4_5.0mm')!;
+
+const FORBIDDEN_SCREEN_JARGON = [
+  'Pattern compile',
+  'grid JSON',
+  'Download .cro',
+  '1/6 rep',
+  'Rot + Mirror',
+  '(nominal)',
+  'Stitch-lean remedy',
+  'Clean 1-cell noise',
+  'Rectangular × Colour',
+  'Round × Colour',
+];
+
+describe('PixelEditor component rendering (E1–E10)', () => {
+  it('renders cleanly across all 7 techniques with zoom/pan, Row-by-row guide, Pattern written in switch, and zero forbidden jargon (catches E1/E3/E7/E9)', () => {
+    const base = initialPixelState();
+    for (const technique of PIXEL_TECHNIQUES) {
+      const grid = switchTechnique(base.grid, technique, WORSTED);
+      const html = renderToStaticMarkup(
+        <MemoryRouter>
+          <PixelEditor state={{ ...base, grid }} setState={() => {}} />
+        </MemoryRouter>,
+      );
+      expect(html, technique).toContain('Pixel grid');
+      expect(html, technique).toContain('px-canvas-svg');
+      expect(html, technique).toContain('Save to my patterns');
+      expect(html, technique).toContain('est., not measured');
+      expect(html, technique).toContain('Row-by-row guide');
+      expect(html, technique).toContain('Pattern written in');
+      expect(html, technique).toContain('Zoom in');
+      expect(html, technique).toContain('Zoom out');
+      expect(html, technique).toContain('Pan');
+
+      for (const bad of FORBIDDEN_SCREEN_JARGON) {
+        expect(html, `${technique} leaked "${bad}"`).not.toContain(bad);
+      }
+    }
+  });
+
+  it('writes genuine UK terms in the Written pattern card when Pattern written in is set to UK (catches E1)', () => {
+    const base = initialPixelState();
+    const ukHtml = renderToStaticMarkup(
+      <MemoryRouter>
+        <PixelEditor state={{ ...base, terms: 'UK' }} setState={() => {}} />
+      </MemoryRouter>,
+    );
+    expect(ukHtml).toContain('Written pattern (UK terms)');
+    expect(ukHtml).toContain('terms: UK');
+    expect(ukHtml).toContain('dc in next');
+    expect(ukHtml).toContain('Yarn estimate (est., not measured');
+  });
+
+  it('shows only valid symmetry folds for round grids and displays an active-symmetry badge when symmetry is on (catches E2)', () => {
+    const base = initialPixelState();
+    const roundGrid = switchTechnique(base.grid, 'round-tapestry', WORSTED);
+    const htmlOn = renderToStaticMarkup(
+      <MemoryRouter>
+        <PixelEditor
+          state={{ ...base, grid: roundGrid, roundSymmetry: 'rot-mirror', roundSymOrder: 6 }}
+          setState={() => {}}
+        />
+      </MemoryRouter>,
+    );
+    expect(htmlOn).toContain('Symmetry on: 6-fold repeat &amp; mirror');
+    expect(htmlOn).toContain('6-fold');
+    expect(htmlOn).not.toContain('8-fold');
+  });
+
+  it('renders matching written row numbers in the chart and Row-by-row guide for 2-row relief and C2C (catches E9/E10)', () => {
+    const bobbleEx = PIXEL_EXAMPLES.find((e) => e.id === 'rect-relief-sc-bobble-grid')!;
+    const bobbleGrid = bobbleEx.build();
+    const bobbleParams = paramSetById(bobbleEx.paramsId) ?? WORSTED;
+    const html = renderToStaticMarkup(
+      <MemoryRouter>
+        <PixelEditor state={{ ...initialPixelState(), grid: bobbleGrid, paramsId: bobbleEx.paramsId }} setState={() => {}} />
+      </MemoryRouter>,
+    );
+    // 2-row bobble relief grid has 10 grid rows -> 21 written rows, bobble rows 2, 4, ..., 20
+    expect(html).toContain('Row 20');
+    expect(html).toContain('>20</text>');
+
+    // C2C chart labels diagonals with written row numbers R1..R23
+    const c2cEx = PIXEL_EXAMPLES.find((e) => e.id === 'rect-c2c-nested-square')!;
+    const c2cHtml = renderToStaticMarkup(
+      <MemoryRouter>
+        <PixelEditor state={{ ...initialPixelState(), grid: c2cEx.build(), paramsId: c2cEx.paramsId }} setState={() => {}} />
+      </MemoryRouter>,
+    );
+    expect(c2cHtml).toContain('R1');
+    expect(c2cHtml).toContain('R23');
+
+    // Verify UK chart legend conversion
+    expect(copyIn('Front post (fpdc)', 'UK')).toBe('Front post (fptr)');
+    const ukSvg = pixelChartToSvg(bobbleGrid, { params: bobbleParams, terms: 'UK' });
+    expect(ukSvg).not.toContain('fpdc');
+  });
+});

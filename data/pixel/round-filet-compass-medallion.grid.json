@@ -1,0 +1,666 @@
+{
+  "version": 1,
+  "shape": "round",
+  "mode": "filet",
+  "rings": 8,
+  "plan": [
+    {
+      "ring": 1,
+      "sectors": 6,
+      "splitFromPrev": false,
+      "filledInterior": 1,
+      "openChains": 2,
+      "cellWidthMm": 4.799999999999999,
+      "cellHeightMm": 4.56,
+      "radiusMm": 4.583662361046585,
+      "innerRadiusMm": 0,
+      "expectedEFilled": 2.220446049250313e-16,
+      "expectedEOpen": 0.0950000000000002
+    },
+    {
+      "ring": 2,
+      "sectors": 12,
+      "splitFromPrev": true,
+      "filledInterior": 1,
+      "openChains": 2,
+      "cellWidthMm": 4.787610416728241,
+      "cellHeightMm": 4.56,
+      "radiusMm": 9.143662361046584,
+      "innerRadiusMm": 4.583662361046585,
+      "expectedEFilled": 0.0025878428262391395,
+      "expectedEOpen": 0.09783368789473212
+    },
+    {
+      "ring": 3,
+      "sectors": 12,
+      "splitFromPrev": false,
+      "filledInterior": 2,
+      "openChains": 3,
+      "cellWidthMm": 7.175220833456483,
+      "cellHeightMm": 4.56,
+      "radiusMm": 13.703662361046582,
+      "innerRadiusMm": 9.143662361046584,
+      "expectedEFilled": 0.0034534360849183265,
+      "expectedEOpen": -0.06846072683450077
+    },
+    {
+      "ring": 4,
+      "sectors": 12,
+      "splitFromPrev": false,
+      "filledInterior": 3,
+      "openChains": 5,
+      "cellWidthMm": 9.562831250184725,
+      "cellHeightMm": 4.56,
+      "radiusMm": 18.26366236104658,
+      "innerRadiusMm": 13.703662361046582,
+      "expectedEFilled": 0.0038867934446249475,
+      "expectedEOpen": -0.0023874990144038266
+    },
+    {
+      "ring": 5,
+      "sectors": 12,
+      "splitFromPrev": false,
+      "filledInterior": 4,
+      "openChains": 7,
+      "cellWidthMm": 11.950441666912967,
+      "cellHeightMm": 4.56,
+      "radiusMm": 22.82366236104658,
+      "innerRadiusMm": 18.26366236104658,
+      "expectedEFilled": 0.004146987573207861,
+      "expectedEOpen": 0.03728383816312375
+    },
+    {
+      "ring": 6,
+      "sectors": 24,
+      "splitFromPrev": true,
+      "filledInterior": 2,
+      "openChains": 3,
+      "cellWidthMm": 7.169026041820604,
+      "cellHeightMm": 4.56,
+      "radiusMm": 27.38366236104658,
+      "innerRadiusMm": 22.82366236104658,
+      "expectedEFilled": 0.00432052527061666,
+      "expectedEOpen": -0.06765577904044418
+    },
+    {
+      "ring": 7,
+      "sectors": 24,
+      "splitFromPrev": false,
+      "filledInterior": 2,
+      "openChains": 4,
+      "cellWidthMm": 8.362831250184726,
+      "cellHeightMm": 4.56,
+      "radiusMm": 31.943662361046577,
+      "innerRadiusMm": 27.38366236104658,
+      "expectedEFilled": -0.1390475564312076,
+      "expectedEOpen": -0.02999358024582721
+    },
+    {
+      "ring": 8,
+      "sectors": 24,
+      "splitFromPrev": false,
+      "filledInterior": 3,
+      "openChains": 5,
+      "cellWidthMm": 9.556636458548848,
+      "cellHeightMm": 4.56,
+      "radiusMm": 36.50366236104658,
+      "innerRadiusMm": 31.943662361046577,
+      "expectedEFilled": 0.004537531760179014,
+      "expectedEOpen": -0.0017408278133219657
+    }
+  ],
+  "cells": [
+    [
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      }
+    ],
+    [
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      }
+    ],
+    [
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      }
+    ],
+    [
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      }
+    ],
+    [
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      }
+    ],
+    [
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": true
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      }
+    ],
+    [
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      }
+    ],
+    [
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      },
+      {
+        "kind": "filet",
+        "filled": false
+      }
+    ]
+  ],
+  "palette": [
+    {
+      "key": "A",
+      "name": "Oatmeal",
+      "hex": "#e9dfcc"
+    },
+    {
+      "key": "B",
+      "name": "Sage",
+      "hex": "#a3b18a"
+    },
+    {
+      "key": "C",
+      "name": "Moss",
+      "hex": "#588157"
+    },
+    {
+      "key": "D",
+      "name": "Clay",
+      "hex": "#c97b5a"
+    },
+    {
+      "key": "E",
+      "name": "Walnut",
+      "hex": "#6b4f3a"
+    }
+  ],
+  "baseStitch": "dc",
+  "finishingRound": true,
+  "symmetryOrder": 6,
+  "title": "Radial Filet Compass Medallion",
+  "seamSpoke": 0
+}

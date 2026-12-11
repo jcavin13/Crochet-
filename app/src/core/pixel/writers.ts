@@ -1,0 +1,1575 @@
+/**
+ * Pattern writers and row-by-row counting guide for pixel crochet grids.
+ *
+ * Turns any `RectGrid` or `RoundGrid` (colour, C2C, filet, or relief stitch-kind) into
+ * clean, readable `notation: 2` `.cro` text that compiles with zero errors and zero warnings
+ * on the real compiler (`core/notation`).
+ *
+ * Reuses `c2cBodyLines` / `c2cCell` from `core/blanket/c2c.ts` (without modifying it) and
+ * `writeSegs` / `colorsHeader` from `core/blanket/write.ts` & `colors.ts`.
+ */
+import { c2cBodyLines, c2cCell, c2cRows } from '../blanket/c2c';
+import { colorsHeader } from '../blanket/colors';
+import { writeSegs, type RowLine, type Seg } from '../blanket/write';
+import { analyzeFlatness } from '../flatness';
+import { compilePattern, parse, print } from '../notation';
+import { copyIn } from '../notation/copyTerms';
+import { simConfig, stitchParam, type ParamSet } from '../params';
+import {
+  DEFAULT_LEAN_PER_ROUND_STITCHES,
+  effectiveYarnHandling,
+  gridDimensionsMm,
+  normalizeSeamSpoke,
+  type BaseStitch,
+  type CellValue,
+  type LeanRemedy,
+  type PixelGrid,
+  type PixelStitchKind,
+  type RectGrid,
+  type RoundGrid,
+  type RoundRingPlan,
+} from './types';
+
+const TAU = 2 * Math.PI;
+
+export interface WritePixelOptions {
+  /** Override pattern title (defaults to grid.title or technique name). */
+  title?: string;
+  /** Parameter set used for size comments and header `params:`. */
+  params: ParamSet;
+  /** Pattern dialect written out (`'US'` default, or `'UK'` via the lossless AST printer). */
+  terms?: 'US' | 'UK';
+  /** Include source & license headers (useful for example patterns). */
+  source?: string;
+  license?: string;
+  /** Extra notes header line. */
+  notes?: string;
+  /** Compress intra-row/round periodic patterns into `*…* xN` (default true). */
+  compressRepeats?: boolean;
+  /**
+   * Refine per-ring `(filledInterior, openChains)` on radial filet grids against `analyzeFlatness`
+   * v0.4.4 so actual painted grids pass without cupping, ruffling, or taut chains (default true).
+   */
+  adaptFlatness?: boolean;
+}
+
+export interface WrittenPixelPattern {
+  text: string;
+  title: string;
+  terms: 'US' | 'UK';
+  widthMm: number;
+  heightMm: number;
+  diameterMm?: number;
+  rowCount: number;
+  estimatedStitches: number;
+  /** Effective radial filet plan after flatness refinement (present for `round-filet`). */
+  effectivePlan?: RoundRingPlan[];
+  /** Count of Ring 1 post/loop relief cells that fell back to plain stitches (`round-relief`). */
+  ring1FallbackCount?: number;
+}
+
+export interface RowGuideEntry {
+  /** Written pattern row/round number (matches `.cro` text). */
+  rowNumber: number;
+  /** Display label, e.g. "Row 1", "Rnd 4". */
+  label: string;
+  /** Working direction arrow & side hint, e.g. "→ (RS)", "← (WS)", "↗ (diag)", "↺ (CCW)", "↻ (CW)". */
+  direction: string;
+  /** Concise run-length summary in working order, e.g. "3 Oatmeal, 4 Sage, 3 Oatmeal" or "2 open, 3 filled, 2 open". */
+  runs: string;
+  /** Total cells / blocks / stitches on this row or round. */
+  totalLabel: string;
+}
+
+const ORDINAL = ['', '1st', '2nd', '3rd', '4th', '5th'];
+
+function fmtCm(mm: number): string {
+  return `${(mm / 10).toFixed(1)} cm`;
+}
+
+/**
+ * Safe row/round range formatter (replaces `core/blanket/write.ts`'s `rowRanges` for pixel grids
+ * without touching `blanket/write.ts`).
+ *
+ * Guarantees the final emitted line ALWAYS ends on the highest row number so `Fasten off.` never
+ * attaches to an earlier odd/even line (fixing `E_AFTER_FASTEN_OFF` on alternating stretches like
+ * `Rows 2-8 (even)` followed by `Rows 3-7 (odd)`).
+ */
+export function formatRowRanges(rows: RowLine[], word: 'Row' | 'Rnd'): string[] {
+  const out: string[] = [];
+  const plural = word === 'Row' ? 'Rows' : 'Rnds';
+  const body = (r: RowLine) => `${r.text}.${r.count ? ` ${r.count}` : ''}`;
+  let i = 0;
+  const starts = (r: RowLine) => !!(r.comments && r.comments.length) || r.color !== undefined;
+
+  while (i < rows.length) {
+    for (const c of rows[i].comments ?? []) out.push(`# ${c}`);
+    let j = i + 1;
+    while (j < rows.length && !starts(rows[j])) j++;
+    const block = rows.slice(i, j);
+    const first = out.length;
+    let k = 0;
+
+    while (k < block.length) {
+      const a = block[k];
+      // Identical consecutive run
+      let e = k + 1;
+      while (e < block.length && body(block[e]) === body(a)) e++;
+      if (e - k >= 2 || k + 1 >= block.length) {
+        out.push(e - k === 1 ? `${word} ${a.n}: ${body(a)}` : `${plural} ${a.n}-${block[e - 1].n}: ${body(a)}`);
+        k = e;
+        continue;
+      }
+      // Alternating run a, b, a, b, ...
+      const b = block[k + 1];
+      let f = k + 2;
+      while (f < block.length && body(block[f]) === body(block[f - 2])) f++;
+      let len = f - k;
+      // Keep alternating range length EVEN so the second line ends strictly AFTER the first line
+      // (lastB.n === lastA.n + 1), ensuring Fasten off. attaches to the true final row.
+      if (len >= 5 && len % 2 === 1) {
+        len -= 1;
+        f -= 1;
+      }
+      if (len >= 4 && len % 2 === 0 && body(a) !== body(b)) {
+        const lastA = block[f - 2];
+        const lastB = block[f - 1];
+        const par = (n: number) => (n % 2 === 0 ? 'even' : 'odd');
+        out.push(`${plural} ${a.n}-${lastA.n} (${par(a.n)}): ${body(a)}`);
+        out.push(`${plural} ${b.n}-${lastB.n} (${par(b.n)}): ${body(b)}`);
+        k = f;
+        continue;
+      }
+      out.push(`${word} ${a.n}: ${body(a)}`);
+      k++;
+    }
+
+    const col = rows[i].color;
+    if (col !== undefined && out.length > first) {
+      out[first] = out[first].replace(/^([^:]*?):/, `$1 (${col}):`);
+    }
+    i = j;
+  }
+
+  return out;
+}
+
+/** Convert a canonical US `.cro` pattern to UK terms via the real parser + lossless AST printer. */
+function maybeConvertToUK(usText: string, terms: 'US' | 'UK'): string {
+  if (terms === 'US') return usText;
+  const parsed = parse(usText);
+  if (!parsed.ast || parsed.diagnostics.some((d) => d.severity === 'error')) return usText;
+  // Convert any stitch abbreviations inside header notes cleanly too
+  const ast = {
+    ...parsed.ast,
+    headers: parsed.ast.headers.map((h) =>
+      h.key === 'notes' ? { ...h, value: copyIn(h.value, 'UK') } : h,
+    ),
+  };
+  let uk = print(ast, { terms: 'UK' }).trimEnd();
+  if (!/fasten off\b/i.test(uk) && /fasten off\b/i.test(usText)) {
+    uk += '\nFasten off.';
+  }
+  return uk;
+}
+
+function makeHeaders(
+  grid: PixelGrid,
+  opts: WritePixelOptions,
+  usedColors: Set<string>,
+  dims: { widthMm: number; heightMm: number; diameterMm?: number },
+  extra: string[] = [],
+): string[] {
+  const title = opts.title ?? grid.title ?? 'Pixel crochet pattern';
+  const lines: string[] = [
+    `title: ${title}`,
+    `terms: US`,
+    `notation: 2`,
+    `params: ${opts.params.id}`,
+  ];
+  if (usedColors.size > 0) {
+    const hdr = colorsHeader(grid.palette, usedColors);
+    if (hdr) lines.push(`colors: ${hdr}`);
+  }
+  if (grid.shape === 'round') {
+    lines.push('shape: circle');
+  }
+  if (opts.source) lines.push(`source: ${opts.source}`);
+  if (opts.license) lines.push(`license: ${opts.license}`);
+  const sizeNote =
+    dims.diameterMm !== undefined
+      ? `Estimated diameter ${fmtCm(dims.diameterMm)} (${opts.params.label}; estimated gauge, not measured).`
+      : `Estimated size ${fmtCm(dims.widthMm)} x ${fmtCm(dims.heightMm)} (${opts.params.label}; estimated gauge, not measured).`;
+  lines.push(`notes: ${opts.notes ? `${opts.notes} ${sizeNote}` : sizeNote}`);
+  for (const e of extra) lines.push(e);
+  return lines;
+}
+
+function stInNextSeg(stitchPhrase: string, countKey: string, unitOne = 'st', unitMany = 'sts'): Seg {
+  return {
+    key: `st:${countKey}:${unitOne}`,
+    n: 1,
+    phrase: (n) => (n === 1 ? `${stitchPhrase} in next ${unitOne}` : `${stitchPhrase} in next ${n} ${unitMany}`),
+  };
+}
+
+function fixedSeg(key: string, text: string): Seg {
+  return { key, n: 1, fixed: true, phrase: () => text };
+}
+
+function colorKeyOf(cell: CellValue, fallback: string): string {
+  return cell.kind === 'color' ? cell.key : fallback;
+}
+
+function filledOf(cell: CellValue): boolean {
+  return cell.kind === 'filet' ? cell.filled : false;
+}
+
+function stitchKindOf(cell: CellValue): PixelStitchKind {
+  return cell.kind === 'stitch' ? cell.stitch : 'plain';
+}
+
+/**
+ * Map a logical relief stitch kind to `.cro` stitch wording for a given ground stitch & side.
+ * When `rightSideAware` is true on wrong-side (WS) rows, BOTH post stitches (`fp` <-> `bp`) AND
+ * loop-only stitches (`blo` <-> `flo`) swap so surface ridges stay consistently on the right side.
+ */
+export function reliefWord(kind: PixelStitchKind, base: BaseStitch, isWS: boolean, rightSideAware: boolean): string {
+  const flip = rightSideAware && isWS;
+  switch (kind) {
+    case 'plain':
+      return base;
+    case 'fp':
+      return base === 'sc' ? (flip ? 'bpsc' : 'fpsc') : base === 'hdc' ? (flip ? 'bphdc' : 'fphdc') : (flip ? 'bpdc' : 'fpdc');
+    case 'bp':
+      return base === 'sc' ? (flip ? 'fpsc' : 'bpsc') : base === 'hdc' ? (flip ? 'fphdc' : 'bphdc') : (flip ? 'fpdc' : 'bpdc');
+    case 'blo':
+      return flip ? `${base} flo` : `${base} blo`;
+    case 'flo':
+      return flip ? `${base} blo` : `${base} flo`;
+    case 'bobble':
+      return 'bobble';
+    case 'popcorn':
+      return 'pc';
+    case 'puff':
+      return 'puff';
+    case 'short':
+      return 'sc';
+    case 'tall':
+      return base === 'dc' ? 'tr' : 'dc';
+  }
+}
+
+/** Distribute `count` identical stitches across `targets` consecutive stitches of the round below. */
+function distributeStitches(segs: Seg[], st: string, count: number, targets: number): void {
+  if (targets <= 0) {
+    if (count > 0) segs.push(fixedSeg(`same:${st}:${count}`, count === 1 ? `${st} in same st` : `${count} ${st} in same st`));
+    return;
+  }
+  if (count <= 0) {
+    segs.push(fixedSeg(`sk:${targets}`, targets === 1 ? 'sk next st' : `sk next ${targets} sts`));
+    return;
+  }
+  if (count === targets) {
+    for (let i = 0; i < targets; i++) segs.push(stInNextSeg(st, st));
+    return;
+  }
+  if (count > targets) {
+    const base = Math.floor(count / targets);
+    const rem = count % targets;
+    const extraSet = new Set<number>();
+    for (let q = 0; q < rem; q++) {
+      extraSet.add(Math.floor(((q + 0.5) * targets) / rem));
+    }
+    for (let i = 0; i < targets; i++) {
+      const m = base + (extraSet.has(i) ? 1 : 0);
+      if (m === 1) segs.push(stInNextSeg(st, st));
+      else segs.push(fixedSeg(`inc:${m}:${st}`, `${m} ${st} in next st`));
+    }
+    return;
+  }
+  const skipCount = targets - count;
+  const skipSet = new Set<number>();
+  for (let q = 0; q < skipCount; q++) {
+    skipSet.add(Math.floor(((q + 0.5) * targets) / skipCount));
+  }
+  for (let i = 0; i < targets; i++) {
+    if (skipSet.has(i)) segs.push(fixedSeg('sk:1', 'sk next st'));
+    else segs.push(stInNextSeg(st, st));
+  }
+}
+
+/** Format a human-readable filet block/space summary for a row or round in working order. */
+function filetRunSummary(filledFlags: boolean[]): string {
+  if (!filledFlags.length) return '';
+  const parts: string[] = [];
+  let cur = filledFlags[0];
+  let cnt = 1;
+  for (let i = 1; i < filledFlags.length; i++) {
+    if (filledFlags[i] === cur) cnt++;
+    else {
+      parts.push(`${cnt} ${cur ? 'filled' : 'open'}`);
+      cur = filledFlags[i];
+      cnt = 1;
+    }
+  }
+  parts.push(`${cnt} ${cur ? 'filled' : 'open'}`);
+  return parts.join(', ');
+}
+
+const COLOR_CHANGE_NOTE =
+  'Change colour on the last yarn-over and pull-through of the stitch immediately before the new colour.';
+
+/* ------------------------------------------------------------------ 1. Rect tapestry */
+
+export function writeRectTapestry(grid: RectGrid, opts: WritePixelOptions): WrittenPixelPattern {
+  const W = grid.width;
+  const H = grid.height;
+  const st = grid.baseStitch;
+  const fallback = grid.palette[0]?.key ?? 'A';
+  const compress = opts.compressRepeats ?? true;
+  const terms = opts.terms ?? 'US';
+
+  const used = new Set<string>();
+  for (let r = 0; r < H; r++) {
+    for (let c = 0; c < W; c++) used.add(colorKeyOf(grid.cells[r][c], fallback));
+  }
+
+  const skip = st === 'sc' ? 1 : st === 'hdc' ? 2 : 3;
+  const startColor = colorKeyOf(grid.cells[0][0], fallback);
+  const rows: RowLine[] = [];
+  let yarn = startColor;
+
+  for (let r = 0; r < H; r++) {
+    const rowNum = r + 1;
+    const forward = r % 2 === 0;
+    const seq: string[] = [];
+    for (let i = 0; i < W; i++) {
+      const col = forward ? i : W - 1 - i;
+      seq.push(colorKeyOf(grid.cells[r][col], fallback));
+    }
+
+    const rowStartColor = seq[0];
+    const labelColor = rowNum === 1 ? undefined : rowStartColor !== yarn ? rowStartColor : undefined;
+    yarn = rowStartColor;
+
+    const segs: Seg[] = [];
+    if (rowNum === 1) {
+      if (st === 'dc') {
+        segs.push(fixedSeg('r1:tch', 'ch 3 (counts as dc)'));
+        for (let i = 1; i < W; i++) {
+          if (seq[i] !== yarn) {
+            segs.push(fixedSeg(`col:${seq[i]}`, `change to ${seq[i]}`));
+            yarn = seq[i];
+          }
+          segs.push(stInNextSeg('dc', `dc:${yarn}`, 'ch', 'ch'));
+        }
+      } else {
+        const ord = ORDINAL[skip + 1];
+        segs.push(fixedSeg('r1:first', `${st} in ${ord} ch from hook`));
+        for (let i = 1; i < W; i++) {
+          if (seq[i] !== yarn) {
+            segs.push(fixedSeg(`col:${seq[i]}`, `change to ${seq[i]}`));
+            yarn = seq[i];
+          }
+          segs.push(stInNextSeg(st, `${st}:${yarn}`, 'ch', 'ch'));
+        }
+      }
+    } else {
+      if (st === 'dc') {
+        segs.push(fixedSeg('tch:dc', 'ch 3 (counts as dc)'));
+        for (let i = 1; i < W; i++) {
+          if (seq[i] !== yarn) {
+            segs.push(fixedSeg(`col:${seq[i]}`, `change to ${seq[i]}`));
+            yarn = seq[i];
+          }
+          segs.push(stInNextSeg('dc', `dc:${yarn}`));
+        }
+      } else {
+        segs.push(fixedSeg(`tch:${st}`, `ch ${skip}`));
+        for (let i = 0; i < W; i++) {
+          if (seq[i] !== yarn) {
+            segs.push(fixedSeg(`col:${seq[i]}`, `change to ${seq[i]}`));
+            yarn = seq[i];
+          }
+          segs.push(stInNextSeg(st, `${st}:${yarn}`));
+        }
+      }
+    }
+
+    rows.push({
+      n: rowNum,
+      text: writeSegs(segs, compress),
+      count: `(${W})`,
+      ...(labelColor ? { color: labelColor } : {}),
+    });
+  }
+
+  const dims = gridDimensionsMm(grid, opts.params);
+  const foundChains = st === 'dc' ? W : W + skip;
+  const handling = effectiveYarnHandling(grid);
+  const handlingNote =
+    handling === 'carried'
+      ? `Tapestry colourwork (unused yarn carried inside stitches). ${COLOR_CHANGE_NOTE}`
+      : handling === 'bobbins'
+        ? `Intarsia colourwork (separate bobbins per colour area). ${COLOR_CHANGE_NOTE}`
+        : `Stranded colourwork (unused yarn floated across the wrong side). ${COLOR_CHANGE_NOTE}`;
+  const noteText = opts.notes ? `${opts.notes} ${handlingNote}` : handlingNote;
+  const headers = makeHeaders(grid, { ...opts, notes: noteText }, used, dims);
+  const body = formatRowRanges(rows, 'Row');
+  const usText = [...headers, '', `Foundation (${startColor}): ch ${foundChains}.`, ...body, 'Fasten off.'].join('\n');
+  const text = maybeConvertToUK(usText, terms);
+
+  return {
+    text,
+    title: opts.title ?? grid.title ?? 'Tapestry crochet pattern',
+    terms,
+    widthMm: dims.widthMm,
+    heightMm: dims.heightMm,
+    rowCount: H,
+    estimatedStitches: W * H,
+  };
+}
+
+/* ------------------------------------------------------------------ 2. Rect C2C */
+
+export function writeRectC2C(grid: RectGrid, opts: WritePixelOptions): WrittenPixelPattern {
+  const W = grid.width;
+  const H = grid.height;
+  const fallback = grid.palette[0]?.key ?? 'A';
+  const terms = opts.terms ?? 'US';
+  const used = new Set<string>();
+  const tileColors: string[][] = Array.from({ length: W }, (_, i) =>
+    Array.from({ length: H }, (_, j) => {
+      const key = colorKeyOf(grid.cells[j][i], fallback);
+      used.add(key);
+      return key;
+    }),
+  );
+
+  const cell = c2cCell(opts.params);
+  const c2cLines = c2cBodyLines(W, H, tileColors, cell, true);
+  let prevColor: string | undefined;
+  const rows: RowLine[] = c2cLines.map((line) => {
+    const labelColor = line.color !== prevColor ? line.color : undefined;
+    prevColor = line.endColor ?? line.color;
+    return {
+      n: line.n,
+      text: line.text,
+      count: line.count,
+      ...(labelColor ? { color: labelColor } : {}),
+    };
+  });
+
+  const dims = gridDimensionsMm(grid, opts.params);
+  const c2cNote = `Corner-to-corner tiles worked diagonally from bottom-left to top-right. ${COLOR_CHANGE_NOTE}`;
+  const headers = makeHeaders(grid, { ...opts, notes: opts.notes ? `${opts.notes} ${c2cNote}` : c2cNote }, used, dims);
+  const body = formatRowRanges(rows, 'Row');
+  const usText = [...headers, '', ...body, 'Fasten off.'].join('\n');
+  const text = maybeConvertToUK(usText, terms);
+
+  return {
+    text,
+    title: opts.title ?? grid.title ?? 'Corner-to-corner picture',
+    terms,
+    widthMm: dims.widthMm,
+    heightMm: dims.heightMm,
+    rowCount: W + H - 1,
+    estimatedStitches: W * H * 4,
+  };
+}
+
+/* ------------------------------------------------------------------ 3. Rect Filet */
+
+export function writeRectFilet(grid: RectGrid, opts: WritePixelOptions): WrittenPixelPattern {
+  const M = grid.width;
+  const H = grid.height;
+  const step = grid.filetMeshWidth ?? 3;
+  const inner = step - 1;
+  const W = step * M + 1;
+  const compress = opts.compressRepeats ?? true;
+  const terms = opts.terms ?? 'US';
+
+  const rows: RowLine[] = [];
+  let totalSts = 0;
+
+  for (let r = 0; r < H; r++) {
+    const rowNum = r + 1;
+    const forward = r % 2 === 0;
+    const curRow = Array.from({ length: M }, (_, i) => filledOf(grid.cells[r][forward ? i : M - 1 - i]));
+    const prevRow =
+      r > 0 ? Array.from({ length: M }, (_, i) => filledOf(grid.cells[r - 1][forward ? i : M - 1 - i])) : null;
+
+    const filledCount = curRow.filter(Boolean).length;
+    const rowSts = M + 1 + filledCount * inner;
+    totalSts += rowSts;
+
+    const segs: Seg[] = [fixedSeg('tch', 'ch 3 (counts as dc)')];
+
+    if (rowNum === 1) {
+      for (let j = 0; j < M; j++) {
+        if (curRow[j]) {
+          for (let q = 0; q < step; q++) segs.push(stInNextSeg('dc', 'dc:ch', 'ch', 'ch'));
+        } else {
+          segs.push(fixedSeg(`open1:${inner}`, `ch ${inner}, sk next ${inner === 1 ? 'ch' : `${inner} ch`}`));
+          segs.push(stInNextSeg('dc', 'dc:ch', 'ch', 'ch'));
+        }
+      }
+    } else {
+      for (let j = 0; j < M; j++) {
+        const cur = curRow[j];
+        const below = prevRow![j];
+        if (cur && below) {
+          for (let q = 0; q < step; q++) segs.push(stInNextSeg('dc', 'dc:st'));
+        } else if (cur && !below) {
+          segs.push(
+            fixedSeg(
+              `fillsp:${inner}`,
+              inner === 1 ? `dc in next ch-1 sp` : `${inner} dc in next ch-${inner} sp`,
+            ),
+          );
+          segs.push(stInNextSeg('dc', 'dc:st'));
+        } else if (!cur && below) {
+          segs.push(
+            fixedSeg(
+              `openf:${inner}`,
+              `ch ${inner}, sk next ${inner === 1 ? 'st' : `${inner} sts`}`,
+            ),
+          );
+          segs.push(stInNextSeg('dc', 'dc:st'));
+        } else {
+          segs.push(fixedSeg(`openo:${inner}`, `ch ${inner}`));
+          segs.push(stInNextSeg('dc', 'dc:st'));
+        }
+      }
+    }
+
+    rows.push({
+      n: rowNum,
+      text: writeSegs(segs, compress),
+      count: `(${rowSts})`,
+      comments: [`Row ${rowNum} meshes (${forward ? 'RS →' : 'WS ←'}): ${filetRunSummary(curRow)}.`],
+    });
+  }
+
+  const dims = gridDimensionsMm(grid, opts.params);
+  const headers = makeHeaders(grid, opts, new Set(), dims);
+  const body = formatRowRanges(rows, 'Row');
+  const usText = [...headers, '', `Foundation: ch ${W}.`, ...body, 'Fasten off.'].join('\n');
+  const text = maybeConvertToUK(usText, terms);
+
+  return {
+    text,
+    title: opts.title ?? grid.title ?? 'Filet crochet pattern',
+    terms,
+    widthMm: dims.widthMm,
+    heightMm: dims.heightMm,
+    rowCount: H,
+    estimatedStitches: totalSts,
+  };
+}
+
+/* ------------------------------------------------------------------ 4. Rect Relief */
+
+/**
+ * Compute whether a rectangular relief grid prepends a plain Row 1 foundation before visual row 0,
+ * and return the written pattern row number for each visual grid row `r` (0-based from bottom).
+ */
+export function rectReliefRowMap(grid: RectGrid): { hasSetupRow: boolean; visualToPatternRow: number[] } {
+  const rowsPerCell = grid.reliefRowsPerCell ?? (grid.baseStitch === 'sc' ? 2 : 1);
+  const hasSetupRow =
+    rowsPerCell === 2 ||
+    grid.cells[0].some((c) => {
+      const k = stitchKindOf(c);
+      return k === 'fp' || k === 'bp';
+    });
+  const visualToPatternRow: number[] = [];
+  let rowNum = hasSetupRow ? 1 : 0;
+  for (let r = 0; r < grid.height; r++) {
+    rowNum++;
+    visualToPatternRow.push(rowNum);
+    if (rowsPerCell === 2) rowNum++;
+  }
+  return { hasSetupRow, visualToPatternRow };
+}
+
+export function writeRectRelief(grid: RectGrid, opts: WritePixelOptions): WrittenPixelPattern {
+  const W = grid.width;
+  const H = grid.height;
+  const base = grid.baseStitch;
+  const rowsPerCell = grid.reliefRowsPerCell ?? (base === 'sc' ? 2 : 1);
+  const rsAware = grid.rightSideAware ?? true;
+  const compress = opts.compressRepeats ?? true;
+  const terms = opts.terms ?? 'US';
+
+  const rows: RowLine[] = [];
+  let rowNum = 0;
+
+  // Non-counting turning chain on dc relief (`ch 2`, Foundation `ch (W + 2)`) ensures EVERY cell
+  // 0..W-1 keeps its exact relief stitch kind (fixing A2: dc turning chain losing cell 0).
+  const skip = base === 'sc' ? 1 : 2;
+  const foundChains = W + skip;
+  const { hasSetupRow } = rectReliefRowMap(grid);
+
+  if (hasSetupRow) {
+    rowNum++;
+    const setupText =
+      W === 1
+        ? `${base} in ${ORDINAL[skip + 1]} ch from hook`
+        : `${base} in ${ORDINAL[skip + 1]} ch from hook, ${base} in each ch across`;
+    rows.push({ n: rowNum, text: setupText, count: `(${W})` });
+  }
+
+  for (let r = 0; r < H; r++) {
+    rowNum++;
+    const isWS = rowNum % 2 === 0;
+    const forward = !isWS;
+
+    const segs: Seg[] = [];
+    if (rowNum === 1) {
+      const w0 = reliefWord(stitchKindOf(grid.cells[r][0]), base, false, rsAware);
+      segs.push(fixedSeg('r1:first', `${w0} in ${ORDINAL[skip + 1]} ch from hook`));
+      for (let i = 1; i < W; i++) {
+        const w = reliefWord(stitchKindOf(grid.cells[r][i]), base, false, rsAware);
+        segs.push(stInNextSeg(w, `r1:${w}`, 'ch', 'ch'));
+      }
+    } else {
+      segs.push(fixedSeg(`tch:${base}`, `ch ${skip}`));
+      for (let i = 0; i < W; i++) {
+        const col = forward ? i : W - 1 - i;
+        const w = reliefWord(stitchKindOf(grid.cells[r][col]), base, isWS, rsAware);
+        segs.push(stInNextSeg(w, `st:${w}`));
+      }
+    }
+
+    rows.push({ n: rowNum, text: writeSegs(segs, compress), count: `(${W})` });
+
+    if (rowsPerCell === 2) {
+      rowNum++;
+      const retText = W === 1 ? `ch ${skip}, ${base} in next st` : `ch ${skip}, ${base} in each st across`;
+      rows.push({ n: rowNum, text: retText, count: `(${W})` });
+    }
+  }
+
+  const dims = gridDimensionsMm(grid, opts.params);
+  const headers = makeHeaders(grid, opts, new Set(), dims);
+  const body = formatRowRanges(rows, 'Row');
+  const usText = [...headers, '', `Foundation: ch ${foundChains}.`, ...body, 'Fasten off.'].join('\n');
+  const text = maybeConvertToUK(usText, terms);
+
+  return {
+    text,
+    title: opts.title ?? grid.title ?? 'Relief stitch pixel pattern',
+    terms,
+    widthMm: dims.widthMm,
+    heightMm: dims.heightMm,
+    rowCount: rows.length,
+    estimatedStitches: rows.length * W,
+  };
+}
+
+/* ------------------------------------------------------------------ Round Registration Helpers */
+
+/**
+ * Pick `delta` distinct target indices in working order `0..prevN-1`, staggered by ring parity.
+ * Uses phase 0.5 (even) / 0.75 (odd) so target 0 (the seam join stitch) only doubles when
+ * `nextN === 2 * prevN` (e.g. Ring 2), keeping the seam stitch anchored without drift on Rings 3+.
+ */
+export function increaseTargets(prevN: number, nextN: number, ringNum: number): Set<number> {
+  const delta = Math.max(0, nextN - prevN);
+  const set = new Set<number>();
+  if (delta <= 0 || prevN <= 0) return set;
+  // Centred sector increases (phase = 0.5): never doubles target 0 (the seam join stitch) for k >= 3,
+  // stays symmetric around the circle, and naturally shifts as prevN/delta grows each round.
+  const phase = 0.5;
+  for (let q = 0; q < delta; q++) {
+    let idx = Math.floor(((q + phase) * prevN) / delta) % prevN;
+    while (set.has(idx)) idx = (idx + 1) % prevN;
+    set.add(idx);
+  }
+  return set;
+}
+
+/**
+ * Rotate a ring's cells by an EXACT aligned common spoke so EVERY ring rotates by the identical
+ * physical angle (zero inter-ring rounding shear, fixing A4).
+ */
+export function rotatedRing<T>(
+  ring: readonly T[],
+  seamSpoke: number | undefined,
+  plan: readonly RoundRingPlan[],
+): T[] {
+  if (!ring.length || !plan.length) return [...ring];
+  const outerSectors = plan[plan.length - 1].sectors;
+  const normSeam = normalizeSeamSpoke(plan, seamSpoke);
+  if (!normSeam || outerSectors <= 0) return [...ring];
+  const shift = Math.round((normSeam * ring.length) / outerSectors) % ring.length;
+  const k = ((shift % ring.length) + ring.length) % ring.length;
+  if (k === 0) return [...ring];
+  return [...ring.slice(k), ...ring.slice(0, k)];
+}
+
+/** Circularly shift a ring clockwise by `shift` cells (for pre-shifting against unturned lean, D3). */
+function preshiftRing<T>(ring: readonly T[], shiftCW: number): T[] {
+  const N = ring.length;
+  if (N === 0 || shiftCW === 0) return [...ring];
+  const k = ((shiftCW % N) + N) % N;
+  if (k === 0) return [...ring];
+  return [...ring.slice(k), ...ring.slice(0, k)];
+}
+
+/**
+ * Track physical CCW angles (in `[0, 1)` turns from the seam ray) of every emitted stitch across
+ * solid rounds (both unturned and turned) and return the mapping `emittedIndex -> cellIndex`.
+ *
+ * Guarantees exact angular registration on turned rounds (fixing A5 off-by-one from Rnd 2) and
+ * unturned rounds alike, even when `2 sc in same st` straddles the join stitch.
+ */
+export function computeSolidRoundRegistration(
+  plan: readonly RoundRingPlan[],
+  turned: boolean,
+): { emittedToCell: number[][]; angles: number[][] } {
+  const emittedToCell: number[][] = [];
+  const angles: number[][] = [];
+
+  for (let r = 0; r < plan.length; r++) {
+    const N = plan[r].sectors;
+    if (r === 0) {
+      const a0 = Array.from({ length: N }, (_, i) => (i + 0.5) / N);
+      angles.push(a0);
+      emittedToCell.push(Array.from({ length: N }, (_, i) => i));
+      continue;
+    }
+    const prevAngles = angles[r - 1];
+    const prevN = prevAngles.length;
+    const incs = increaseTargets(prevN, N, r + 1);
+    const isEven = (r + 1) % 2 === 0;
+    const dir = turned && isEven ? -1 : 1; // +1 CCW, -1 CW
+    const stepEps = 0.25 / N;
+
+    const ringAngles: number[] = [];
+    for (let step = 0; step < prevN; step++) {
+      // Turned rounds always reverse direction from the previous round starting at J (prev index 0)
+      const t = turned ? (step === 0 ? 0 : prevN - step) : step;
+      const base = prevAngles[t];
+      const countHere = incs.has(step) ? 2 : 1;
+      if (countHere === 1) {
+        ringAngles.push(base);
+      } else if (dir === 1) {
+        ringAngles.push(base - stepEps);
+        ringAngles.push(base + stepEps);
+      } else {
+        ringAngles.push(base + stepEps);
+        ringAngles.push(base - stepEps);
+      }
+    }
+
+    // Wrap into [0, 1) cleanly and rank in CCW order 0..N-1
+    const wrapped = ringAngles.map((a) => ((a % 1) + 1) % 1);
+    const order = Array.from({ length: N }, (_, i) => i).sort((a, b) => wrapped[a] - wrapped[b]);
+    const map = new Array<number>(N);
+    for (let rank = 0; rank < N; rank++) {
+      map[order[rank]] = rank;
+    }
+    angles.push(wrapped);
+    emittedToCell.push(map);
+  }
+
+  return { emittedToCell, angles };
+}
+
+/* ------------------------------------------------------------------ 5. Round Tapestry */
+
+export function writeRoundTapestry(grid: RoundGrid, opts: WritePixelOptions): WrittenPixelPattern {
+  const st = grid.baseStitch;
+  const remedy: LeanRemedy = grid.leanRemedy ?? 'turn';
+  const leanRate = grid.leanPerRoundStitches ?? DEFAULT_LEAN_PER_ROUND_STITCHES;
+  const fallback = grid.palette[0]?.key ?? 'A';
+  const compress = opts.compressRepeats ?? true;
+  const terms = opts.terms ?? 'US';
+
+  const used = new Set<string>();
+  for (let r = 0; r < grid.rings; r++) {
+    for (const cell of grid.cells[r]) used.add(colorKeyOf(cell, fallback));
+  }
+
+  const stWord = remedy === 'blo' ? `${st} blo` : st;
+  const skip = st === 'sc' ? 1 : st === 'hdc' ? 2 : 2;
+  const { emittedToCell } = computeSolidRoundRegistration(grid.plan, remedy === 'turn');
+
+  const lines: RowLine[] = [];
+  let yarn = '';
+  let totalSts = 0;
+
+  for (let r = 0; r < grid.rings; r++) {
+    const ringNum = r + 1;
+    let rawColors = rotatedRing(
+      grid.cells[r].map((c) => colorKeyOf(c, fallback)),
+      grid.seamSpoke,
+      grid.plan,
+    );
+    if (remedy === 'preshift' && r > 0) {
+      rawColors = preshiftRing(rawColors, Math.round(r * leanRate));
+    }
+    const N = rawColors.length;
+    totalSts += N;
+
+    const map = emittedToCell[r];
+    const seq = Array.from({ length: N }, (_, idx) => rawColors[map[idx]]);
+
+    const ringStartColor = seq[0];
+    const labelColor = ringStartColor !== yarn ? ringStartColor : undefined;
+    yarn = ringStartColor;
+
+    const segs: Seg[] = [];
+    const isTurned = remedy === 'turn' && ringNum >= 2;
+
+    if (ringNum === 1) {
+      segs.push(fixedSeg('mr', 'mr'));
+      // Use non-counting ch 2 for dc as well so all N stitches carry explicit colour changes cleanly
+      segs.push(fixedSeg('tch', `ch ${skip}`));
+      for (let i = 0; i < N; i++) {
+        if (seq[i] !== yarn) {
+          segs.push(fixedSeg(`col:${seq[i]}`, `change to ${seq[i]}`));
+          yarn = seq[i];
+        }
+        segs.push({
+          key: `ring:${st}:${yarn}`,
+          n: 1,
+          phrase: (n) => (n === 1 ? `${st} in ring` : `${n} ${st} in ring`),
+        });
+      }
+      segs.push(fixedSeg('join', 'join'));
+    } else {
+      const prevN = grid.plan[r - 1].sectors;
+      const incs = increaseTargets(prevN, N, ringNum);
+      segs.push(fixedSeg('tch', isTurned ? `ch ${skip}, turn` : `ch ${skip}`));
+
+      let cellIdx = 0;
+      for (let step = 0; step < prevN; step++) {
+        const countHere = incs.has(step) ? 2 : 1;
+        if (step === 0) {
+          const c0 = seq[cellIdx++];
+          if (c0 !== yarn) {
+            segs.push(fixedSeg(`col:${c0}`, `change to ${c0}`));
+            yarn = c0;
+          }
+          if (countHere === 2) {
+            const c1 = seq[cellIdx++];
+            if (c1 === yarn) {
+              segs.push(fixedSeg(`same2:${stWord}:${yarn}`, `2 ${stWord} in same st`));
+            } else {
+              segs.push(fixedSeg(`same1a:${stWord}:${yarn}`, `${stWord} in same st`));
+              segs.push(fixedSeg(`col:${c1}`, `change to ${c1}`));
+              yarn = c1;
+              segs.push(fixedSeg(`same1b:${stWord}:${yarn}`, `${stWord} in same st`));
+            }
+          } else {
+            segs.push(fixedSeg(`same1:${stWord}:${yarn}`, `${stWord} in same st`));
+          }
+        } else if (countHere === 1) {
+          const c0 = seq[cellIdx++];
+          if (c0 !== yarn) {
+            segs.push(fixedSeg(`col:${c0}`, `change to ${c0}`));
+            yarn = c0;
+          }
+          segs.push(stInNextSeg(stWord, `${stWord}:${yarn}`));
+        } else {
+          const c0 = seq[cellIdx++];
+          const c1 = seq[cellIdx++];
+          if (c0 !== yarn) {
+            segs.push(fixedSeg(`col:${c0}`, `change to ${c0}`));
+            yarn = c0;
+          }
+          if (c1 === yarn) {
+            segs.push(fixedSeg(`inc2:${stWord}:${yarn}`, `2 ${stWord} in next st`));
+          } else {
+            segs.push(stInNextSeg(stWord, `${stWord}:${yarn}`));
+            segs.push(fixedSeg(`col:${c1}`, `change to ${c1}`));
+            yarn = c1;
+            segs.push(fixedSeg(`sameb:${stWord}:${yarn}`, `${stWord} in same st`));
+          }
+        }
+      }
+      segs.push(fixedSeg('join', 'join'));
+    }
+
+    lines.push({
+      n: ringNum,
+      text: writeSegs(segs, compress),
+      count: `(${N})`,
+      ...(labelColor ? { color: labelColor } : {}),
+    });
+  }
+
+  const dims = gridDimensionsMm(grid, opts.params);
+  const remedyNote =
+    remedy === 'turn'
+      ? `Joined turned rounds (alternating direction cancels stitch lean; rounds show alternate right and wrong sides of the stitch). ${COLOR_CHANGE_NOTE}`
+      : remedy === 'blo'
+        ? `Worked in back loop only to reduce stitch lean (unverified assumption). ${COLOR_CHANGE_NOTE}`
+        : remedy === 'preshift'
+          ? `Unturned rounds pre-shifted against stitch lean (assumed ${leanRate.toFixed(2)} sts/round, unverified). ${COLOR_CHANGE_NOTE}`
+          : `Worked in unturned joined rounds. ${COLOR_CHANGE_NOTE}`;
+  const headers = makeHeaders(grid, { ...opts, notes: opts.notes ? `${opts.notes} ${remedyNote}` : remedyNote }, used, dims);
+  const body = formatRowRanges(lines, 'Rnd');
+  const usText = [...headers, '', ...body, 'Fasten off.'].join('\n');
+  const text = maybeConvertToUK(usText, terms);
+
+  return {
+    text,
+    title: opts.title ?? grid.title ?? 'Round tapestry pattern',
+    terms,
+    widthMm: dims.widthMm,
+    heightMm: dims.heightMm,
+    diameterMm: dims.diameterMm,
+    rowCount: grid.rings,
+    estimatedStitches: totalSts,
+  };
+}
+
+/* ------------------------------------------------------------------ 6. Round Filet */
+
+function emitRoundFiletUs(
+  grid: RoundGrid,
+  plan: RoundRingPlan[],
+  opts: WritePixelOptions,
+  rimExtraOffset = 0,
+): { usText: string; rowCount: number; estimatedStitches: number } {
+  const st: 'dc' | 'hdc' = grid.baseStitch === 'hdc' ? 'hdc' : 'dc';
+  const compress = opts.compressRepeats ?? true;
+
+  const used = new Set<string>();
+  if (grid.ringColors?.length) {
+    for (let r = 0; r < grid.rings; r++) {
+      const k = grid.ringColors[r];
+      if (k) used.add(k);
+    }
+  }
+
+  const lines: RowLine[] = [];
+  let prevColor: string | undefined;
+  let totalSts = 0;
+  let prevCells: boolean[] = [];
+
+  for (let r = 0; r < grid.rings; r++) {
+    const p = plan[r];
+    const ringNum = p.ring;
+    const S = p.sectors;
+    const f = p.filledInterior;
+    const c = p.openChains;
+
+    const curCells = rotatedRing(
+      grid.cells[r].map((v) => filledOf(v)),
+      grid.seamSpoke,
+      plan,
+    );
+    const filledCount = curCells.filter(Boolean).length;
+    const ringSts = S + filledCount * f;
+    totalSts += ringSts;
+
+    const ringCol = grid.ringColors?.[r];
+    const labelColor = ringCol && ringCol !== prevColor ? ringCol : undefined;
+    if (ringCol) prevColor = ringCol;
+
+    const segs: Seg[] = [];
+
+    if (ringNum === 1) {
+      segs.push(fixedSeg('mr', 'mr'));
+      segs.push(fixedSeg('tch', st === 'dc' ? 'ch 3 (counts as dc)' : 'ch 2 (counts as hdc)'));
+      for (let j = 0; j < S; j++) {
+        const isLast = j === S - 1;
+        if (curCells[j]) {
+          for (let q = 0; q < f; q++) {
+            segs.push({ key: `ring:${st}`, n: 1, phrase: (n) => (n === 1 ? `${st} in ring` : `${n} ${st} in ring`) });
+          }
+        } else {
+          segs.push(fixedSeg(`ch:${c}`, `ch ${c}`));
+        }
+        if (!isLast) {
+          segs.push({ key: `ring:${st}`, n: 1, phrase: (n) => (n === 1 ? `${st} in ring` : `${n} ${st} in ring`) });
+        }
+      }
+      segs.push(fixedSeg('join', 'join'));
+    } else {
+      const prevPlan = plan[r - 1];
+      const prevF = prevPlan.filledInterior;
+      const prevC = prevPlan.openChains;
+
+      segs.push(fixedSeg('tch', st === 'dc' ? 'ch 3 (counts as dc)' : 'ch 2 (counts as hdc)'));
+
+      if (!p.splitFromPrev) {
+        for (let j = 0; j < S; j++) {
+          const isLast = j === S - 1;
+          const isFilled = curCells[j];
+          const wasFilled = prevCells[j];
+
+          if (isFilled && !wasFilled) {
+            segs.push(fixedSeg(`fsp:${f}:${prevC}`, f === 1 ? `${st} in next ch-${prevC} sp` : `${f} ${st} in next ch-${prevC} sp`));
+          } else if (isFilled && wasFilled) {
+            distributeStitches(segs, st, f, prevF);
+          } else if (!isFilled && !wasFilled) {
+            segs.push(fixedSeg(`ch:${c}`, `ch ${c}`));
+          } else {
+            segs.push(fixedSeg(`openf:${c}:${prevF}`, `ch ${c}, sk next ${prevF === 1 ? 'st' : `${prevF} sts`}`));
+          }
+
+          if (!isLast) {
+            segs.push(stInNextSeg(st, st));
+          }
+        }
+      } else {
+        const prevS = prevPlan.sectors;
+        for (let q = 0; q < prevS; q++) {
+          const isLastParent = q === prevS - 1;
+          const wasFilled = prevCells[q];
+          const leftFilled = curCells[2 * q];
+          const rightFilled = curCells[2 * q + 1];
+
+          if (!wasFilled) {
+            if (leftFilled) {
+              segs.push(
+                fixedSeg(
+                  `sfL:${f}:${prevC}`,
+                  f === 1 ? `${st} in next ch-${prevC} sp` : `${f} ${st} in next ch-${prevC} sp`,
+                ),
+              );
+              segs.push(fixedSeg(`midSame:${st}`, `${st} in same sp`));
+            } else {
+              segs.push(fixedSeg(`ch:${c}`, `ch ${c}`));
+              segs.push(fixedSeg(`midSp:${prevC}`, `${st} in next ch-${prevC} sp`));
+            }
+            if (rightFilled) {
+              segs.push(fixedSeg(`sfR:${f}`, f === 1 ? `${st} in same sp` : `${f} ${st} in same sp`));
+            } else {
+              segs.push(fixedSeg(`ch:${c}`, `ch ${c}`));
+            }
+          } else if (prevF === 1) {
+            if (leftFilled) {
+              segs.push(fixedSeg(`s1L:${f}`, f === 1 ? `${st} in same st` : `${f} ${st} in same st`));
+            } else {
+              segs.push(fixedSeg(`ch:${c}`, `ch ${c}`));
+            }
+            segs.push(stInNextSeg(st, st));
+            if (rightFilled) {
+              segs.push(fixedSeg(`s1R:${f}`, f === 1 ? `${st} in same st` : `${f} ${st} in same st`));
+            } else {
+              segs.push(fixedSeg(`ch:${c}`, `ch ${c}`));
+            }
+          } else {
+            const L = Math.floor(prevF / 2);
+            const R = prevF - 1 - L;
+            if (leftFilled) distributeStitches(segs, st, f, L);
+            else segs.push(fixedSeg(`sopenL:${c}:${L}`, L === 0 ? `ch ${c}` : `ch ${c}, sk next ${L === 1 ? 'st' : `${L} sts`}`));
+            segs.push(stInNextSeg(st, st));
+            if (rightFilled) distributeStitches(segs, st, f, R);
+            else segs.push(fixedSeg(`sopenR:${c}:${R}`, R === 0 ? `ch ${c}` : `ch ${c}, sk next ${R === 1 ? 'st' : `${R} sts`}`));
+          }
+
+          if (!isLastParent) {
+            segs.push(stInNextSeg(st, st));
+          }
+        }
+      }
+
+      segs.push(fixedSeg('join', 'join'));
+    }
+
+    lines.push({
+      n: ringNum,
+      text: writeSegs(segs, compress),
+      count: `(${ringSts})`,
+      ...(labelColor ? { color: labelColor } : {}),
+    });
+    prevCells = curCells;
+  }
+
+  if (grid.finishingRound && grid.rings > 0) {
+    const lastPlan = plan[grid.rings - 1];
+    const S = lastPlan.sectors;
+    const f = lastPlan.filledInterior;
+    const c = lastPlan.openChains;
+    const rimRadius = lastPlan.radiusMm + stitchParam(opts.params, 'sc').height;
+    const idealRim = Math.round((TAU * rimRadius) / stitchParam(opts.params, 'sc').width) + rimExtraOffset;
+    const baseRim = S * (1 + f);
+    const deltaRim = idealRim - baseRim;
+    const extraSpokes = Math.max(0, Math.min(S, deltaRim));
+    const incSpokes = increaseTargets(S, S + extraSpokes, grid.rings + 1);
+    const spaceCount = Math.max(1, f + (deltaRim < 0 ? Math.ceil(deltaRim / Math.max(1, S)) : 0));
+
+    const segs: Seg[] = [fixedSeg('tch', 'ch 1')];
+    let rimSts = 0;
+    for (let j = 0; j < S; j++) {
+      const spokeCount = incSpokes.has(j) ? 2 : 1;
+      if (j === 0) {
+        segs.push(fixedSeg(`rim0:${spokeCount}`, spokeCount === 2 ? '2 sc in same st' : 'sc in same st'));
+      } else if (spokeCount === 2) {
+        segs.push(fixedSeg('riminc', '2 sc in next st'));
+      } else {
+        segs.push(stInNextSeg('sc', 'rim:sc'));
+      }
+      rimSts += spokeCount;
+      if (prevCells[j]) {
+        const fillRim = deltaRim < 0 ? Math.max(1, Math.min(f, spaceCount)) : f;
+        distributeStitches(segs, 'sc', fillRim, f);
+        rimSts += fillRim;
+      } else {
+        const scInSp = Math.max(1, deltaRim > S ? f + Math.floor((deltaRim - S) / S) : spaceCount);
+        segs.push(fixedSeg(`rimsp:${scInSp}:${c}`, scInSp === 1 ? `sc in next ch-${c} sp` : `${scInSp} sc in next ch-${c} sp`));
+        rimSts += scInSp;
+      }
+    }
+    segs.push(fixedSeg('join', 'join'));
+    totalSts += rimSts;
+
+    lines.push({
+      n: grid.rings + 1,
+      text: writeSegs(segs, compress),
+      count: `(${rimSts})`,
+      ...(grid.hoopNote ? { comments: [`Hoop mounting: work this final round over a ${fmtCm(2 * rimRadius)} metal hoop.`] } : {}),
+    });
+  }
+
+  const dims = gridDimensionsMm({ ...grid, plan }, opts.params);
+  const hoopComment =
+    grid.hoopNote && !grid.finishingRound
+      ? [`# Hoop mounting: work an optional final sc round over a ${fmtCm(dims.diameterMm ?? dims.widthMm)} metal hoop.`]
+      : [];
+  const headers = makeHeaders(grid, opts, used, dims);
+  const body = formatRowRanges(lines, 'Rnd');
+  const usText = [...headers, ...hoopComment, '', ...body, 'Fasten off.'].join('\n');
+  return { usText, rowCount: lines.length, estimatedStitches: totalSts };
+}
+
+export function writeRoundFilet(grid: RoundGrid, opts: WritePixelOptions): WrittenPixelPattern {
+  const terms = opts.terms ?? 'US';
+  const adapt = opts.adaptFlatness ?? true;
+  const st: 'dc' | 'hdc' = grid.baseStitch === 'hdc' ? 'hdc' : 'dc';
+  const plan = grid.plan.map((p) => ({ ...p }));
+  let rimExtraOffset = 0;
+
+  let built = emitRoundFiletUs(grid, plan, opts, rimExtraOffset);
+
+  if (adapt && grid.rings > 0) {
+    const w = stitchParam(opts.params, st).width;
+    const wch = stitchParam(opts.params, 'ch').width;
+    const wsc = stitchParam(opts.params, 'sc').width;
+    const chNom = simConfig.flatness.chain_nominal;
+
+    for (let pass = 0; pass < grid.rings + 8; pass++) {
+      const compiled = compilePattern(built.usText);
+      if (!compiled.pattern) break;
+      const rep = analyzeFlatness(compiled.pattern.graph, opts.params, { rule: 'v0.4.4' });
+      const idx = rep.rounds.findIndex((r) => r.class !== 'flat' || r.slackOnly);
+      if (idx < 0) break;
+
+      const r = rep.rounds[idx];
+      const need = r.fit?.need ?? TAU * r.rho;
+      const delta = need - r.c;
+
+      if (idx >= grid.rings) {
+        // Finishing sc rim round
+        const step = Math.round(delta / wsc);
+        const adj = step === 0 ? (delta > 0 ? 1 : -1) : step;
+        if (adj === 0) break;
+        rimExtraOffset += adj;
+        built = emitRoundFiletUs(grid, plan, opts, rimExtraOffset);
+        continue;
+      }
+
+      const p = plan[idx];
+      const curCells = rotatedRing(
+        grid.cells[idx].map((v) => filledOf(v)),
+        grid.seamSpoke,
+        plan,
+      );
+      const nFilled = curCells.filter(Boolean).length;
+      const nOpen = p.sectors - nFilled;
+      let changed = false;
+
+      if (nOpen > 0 && (r.slackOnly || nFilled === 0 || Math.abs(delta) < nFilled * w * 0.7)) {
+        const step = nOpen * chNom * wch;
+        let dc = Math.round(delta / step);
+        if (dc === 0) dc = delta > 0 ? 1 : -1;
+        const nextC = Math.max(1, p.openChains + dc);
+        if (nextC !== p.openChains) {
+          p.openChains = nextC;
+          changed = true;
+        }
+      }
+      if (!changed && nFilled > 0) {
+        const step = nFilled * w;
+        let df = Math.round(delta / step);
+        if (df === 0) df = delta > 0 ? 1 : -1;
+        const nextF = Math.max(1, p.filledInterior + df);
+        if (nextF !== p.filledInterior) {
+          p.filledInterior = nextF;
+          changed = true;
+        }
+      }
+      if (!changed && nOpen > 0) {
+        const nextC = Math.max(1, p.openChains + (delta > 0 ? 1 : -1));
+        if (nextC !== p.openChains) {
+          p.openChains = nextC;
+          changed = true;
+        }
+      }
+      if (!changed) break;
+      built = emitRoundFiletUs(grid, plan, opts, rimExtraOffset);
+    }
+  }
+
+  const dims = gridDimensionsMm({ ...grid, plan }, opts.params);
+  const text = maybeConvertToUK(built.usText, terms);
+
+  return {
+    text,
+    title: opts.title ?? grid.title ?? 'Radial filet pattern',
+    terms,
+    widthMm: dims.widthMm,
+    heightMm: dims.heightMm,
+    diameterMm: dims.diameterMm,
+    rowCount: built.rowCount,
+    estimatedStitches: built.estimatedStitches,
+    effectivePlan: plan,
+  };
+}
+
+/* ------------------------------------------------------------------ 7. Round Relief */
+
+export function writeRoundRelief(grid: RoundGrid, opts: WritePixelOptions): WrittenPixelPattern {
+  const base = grid.baseStitch;
+  const compress = opts.compressRepeats ?? true;
+  const terms = opts.terms ?? 'US';
+  // Non-counting ch 2 on dc rounds ensures cell 0 keeps its exact relief stitch kind (fixing A2).
+  const skip = base === 'sc' ? 1 : 2;
+  const { emittedToCell } = computeSolidRoundRegistration(grid.plan, false);
+
+  const lines: RowLine[] = [];
+  let totalSts = 0;
+  let ring1FallbackCount = 0;
+
+  for (let r = 0; r < grid.rings; r++) {
+    const ringNum = r + 1;
+    const rawKinds = rotatedRing(
+      grid.cells[r].map((c) => stitchKindOf(c)),
+      grid.seamSpoke,
+      grid.plan,
+    );
+    const N = rawKinds.length;
+    totalSts += N;
+
+    const map = emittedToCell[r];
+    const kinds = Array.from({ length: N }, (_, idx) => rawKinds[map[idx]]);
+
+    const segs: Seg[] = [];
+
+    if (ringNum === 1) {
+      // Ring 1 works into a magic ring, which has no stitch posts or top loops yet.
+      // Post/loop cells fall back to plain stitches and are counted & reported in notes + checks (A7).
+      segs.push(fixedSeg('mr', 'mr'));
+      segs.push(fixedSeg('tch', `ch ${skip}`));
+      for (let i = 0; i < N; i++) {
+        const k = kinds[i];
+        const unsupported = k === 'fp' || k === 'bp' || k === 'flo' || k === 'blo';
+        if (unsupported) ring1FallbackCount++;
+        const w = unsupported ? base : reliefWord(k, base, false, false);
+        segs.push({ key: `ring:${w}`, n: 1, phrase: (n) => (n === 1 ? `${w} in ring` : `${n} ${w} in ring`) });
+      }
+      segs.push(fixedSeg('join', 'join'));
+    } else {
+      const prevN = grid.plan[r - 1].sectors;
+      const incs = increaseTargets(prevN, N, ringNum);
+      segs.push(fixedSeg('tch', `ch ${skip}`));
+
+      let idx = 0;
+      for (let step = 0; step < prevN; step++) {
+        const countHere = incs.has(step) ? 2 : 1;
+        if (step === 0) {
+          const w0 = reliefWord(kinds[idx++], base, false, false);
+          if (countHere === 2) {
+            const w1 = reliefWord(kinds[idx++], base, false, false);
+            if (w0 === w1) segs.push(fixedSeg(`s02:${w0}`, `2 ${w0} in same st`));
+            else {
+              segs.push(fixedSeg(`s0a:${w0}`, `${w0} in same st`));
+              segs.push(fixedSeg(`s0b:${w1}`, `${w1} in same st`));
+            }
+          } else {
+            segs.push(fixedSeg(`s01:${w0}`, `${w0} in same st`));
+          }
+        } else if (countHere === 1) {
+          const w0 = reliefWord(kinds[idx++], base, false, false);
+          segs.push(stInNextSeg(w0, `st:${w0}`));
+        } else {
+          const w0 = reliefWord(kinds[idx++], base, false, false);
+          const w1 = reliefWord(kinds[idx++], base, false, false);
+          if (w0 === w1) segs.push(fixedSeg(`inc:${w0}`, `2 ${w0} in next st`));
+          else {
+            segs.push(stInNextSeg(w0, `st:${w0}`));
+            segs.push(fixedSeg(`same:${w1}`, `${w1} in same st`));
+          }
+        }
+      }
+      segs.push(fixedSeg('join', 'join'));
+    }
+
+    lines.push({ n: ringNum, text: writeSegs(segs, compress), count: `(${N})` });
+  }
+
+  const dims = gridDimensionsMm(grid, opts.params);
+  const fallbackNote =
+    ring1FallbackCount > 0
+      ? `Note: ${ring1FallbackCount} post/loop stitch${ring1FallbackCount === 1 ? '' : 'es'} on Round 1 worked as plain ${base} because Round 1 works into a magic ring.`
+      : '';
+  const notes = [opts.notes, fallbackNote].filter(Boolean).join(' ') || undefined;
+  const headers = makeHeaders(grid, { ...opts, notes }, new Set(), dims);
+  const body = formatRowRanges(lines, 'Rnd');
+  const usText = [...headers, '', ...body, 'Fasten off.'].join('\n');
+  const text = maybeConvertToUK(usText, terms);
+
+  return {
+    text,
+    title: opts.title ?? grid.title ?? 'Round relief stitch pattern',
+    terms,
+    widthMm: dims.widthMm,
+    heightMm: dims.heightMm,
+    diameterMm: dims.diameterMm,
+    rowCount: grid.rings,
+    estimatedStitches: totalSts,
+    ring1FallbackCount,
+  };
+}
+
+/* ------------------------------------------------------------------ Dispatch */
+
+export function writePixelPattern(grid: PixelGrid, opts: WritePixelOptions): WrittenPixelPattern {
+  if (grid.shape === 'rect') {
+    if (grid.mode === 'color') return grid.c2c ? writeRectC2C(grid, opts) : writeRectTapestry(grid, opts);
+    if (grid.mode === 'filet') return writeRectFilet(grid, opts);
+    return writeRectRelief(grid, opts);
+  }
+  if (grid.mode === 'color') return writeRoundTapestry(grid, opts);
+  if (grid.mode === 'filet') return writeRoundFilet(grid, opts);
+  return writeRoundRelief(grid, opts);
+}
+
+/* ------------------------------------------------------------------ Row-by-Row Counting View (E9) */
+
+function summarizeRuns(labels: string[]): string {
+  if (!labels.length) return '';
+  const parts: string[] = [];
+  let cur = labels[0];
+  let cnt = 1;
+  for (let i = 1; i < labels.length; i++) {
+    if (labels[i] === cur) cnt++;
+    else {
+      parts.push(`${cnt} ${cur}`);
+      cur = labels[i];
+      cnt = 1;
+    }
+  }
+  parts.push(`${cnt} ${cur}`);
+  return parts.join(', ');
+}
+
+const RELIEF_PLAIN_LABEL: Record<PixelStitchKind, string> = {
+  plain: 'plain',
+  fp: 'front post',
+  bp: 'back post',
+  blo: 'back loop',
+  flo: 'front loop',
+  bobble: 'bobble',
+  popcorn: 'popcorn',
+  puff: 'puff',
+  short: 'short',
+  tall: 'tall',
+};
+
+/**
+ * Build a row-by-row / round-by-round counting guide in exact working direction (E9).
+ * Returns colour runs, filet blocks & spaces, or relief runs matching the written pattern's row numbers.
+ */
+export function buildRowByRowGuide(grid: PixelGrid, terms: 'US' | 'UK' = 'US'): RowGuideEntry[] {
+  const colorName = (key: string) => {
+    const p = grid.palette.find((c) => c.key === key);
+    return p ? `${p.name} (${p.key})` : key;
+  };
+  const fallback = grid.palette[0]?.key ?? 'A';
+
+  if (grid.shape === 'rect') {
+    if (grid.mode === 'color' && grid.c2c) {
+      const diagRows = c2cRows(grid.width, grid.height);
+      return diagRows.map((dr) => {
+        const labels = dr.cells.map(([i, j]) => colorName(colorKeyOf(grid.cells[j][i], fallback)));
+        return {
+          rowNumber: dr.r,
+          label: `Row ${dr.r}`,
+          direction: dr.r % 2 === 1 ? '↗ (odd)' : '↙ (even)',
+          runs: summarizeRuns(labels),
+          totalLabel: `${dr.cells.length} ${dr.cells.length === 1 ? 'tile' : 'tiles'}`,
+        };
+      });
+    }
+
+    if (grid.mode === 'color') {
+      const out: RowGuideEntry[] = [];
+      for (let r = 0; r < grid.height; r++) {
+        const forward = r % 2 === 0;
+        const labels: string[] = [];
+        for (let i = 0; i < grid.width; i++) {
+          const col = forward ? i : grid.width - 1 - i;
+          labels.push(colorName(colorKeyOf(grid.cells[r][col], fallback)));
+        }
+        out.push({
+          rowNumber: r + 1,
+          label: `Row ${r + 1}`,
+          direction: forward ? '→ (RS)' : '← (WS)',
+          runs: summarizeRuns(labels),
+          totalLabel: `${grid.width} sts`,
+        });
+      }
+      return out;
+    }
+
+    if (grid.mode === 'filet') {
+      const out: RowGuideEntry[] = [];
+      for (let r = 0; r < grid.height; r++) {
+        const forward = r % 2 === 0;
+        const flags: boolean[] = [];
+        for (let i = 0; i < grid.width; i++) {
+          const col = forward ? i : grid.width - 1 - i;
+          flags.push(filledOf(grid.cells[r][col]));
+        }
+        out.push({
+          rowNumber: r + 1,
+          label: `Row ${r + 1}`,
+          direction: forward ? '→ (RS)' : '← (WS)',
+          runs: filetRunSummary(flags),
+          totalLabel: `${grid.width} meshes`,
+        });
+      }
+      return out;
+    }
+
+    // Rect relief
+    const { hasSetupRow, visualToPatternRow } = rectReliefRowMap(grid);
+    const rowsPerCell = grid.reliefRowsPerCell ?? (grid.baseStitch === 'sc' ? 2 : 1);
+    const rsAware = grid.rightSideAware ?? true;
+    const out: RowGuideEntry[] = [];
+    if (hasSetupRow) {
+      out.push({
+        rowNumber: 1,
+        label: 'Row 1',
+        direction: '→ (setup)',
+        runs: `${grid.width} plain ${copyIn(grid.baseStitch, terms)}`,
+        totalLabel: `${grid.width} sts`,
+      });
+    }
+    for (let r = 0; r < grid.height; r++) {
+      const patRow = visualToPatternRow[r];
+      const isWS = patRow % 2 === 0;
+      const forward = !isWS;
+      const labels: string[] = [];
+      for (let i = 0; i < grid.width; i++) {
+        const col = forward ? i : grid.width - 1 - i;
+        const k = stitchKindOf(grid.cells[r][col]);
+        labels.push(copyIn(reliefWord(k, grid.baseStitch, isWS, rsAware), terms));
+      }
+      out.push({
+        rowNumber: patRow,
+        label: `Row ${patRow}`,
+        direction: forward ? '→ (RS)' : '← (WS)',
+        runs: summarizeRuns(labels),
+        totalLabel: `${grid.width} sts`,
+      });
+      if (rowsPerCell === 2) {
+        const retRow = patRow + 1;
+        out.push({
+          rowNumber: retRow,
+          label: `Row ${retRow}`,
+          direction: retRow % 2 === 0 ? '← (return)' : '→ (return)',
+          runs: `${grid.width} plain ${copyIn(grid.baseStitch, terms)}`,
+          totalLabel: `${grid.width} sts`,
+        });
+      }
+    }
+    return out;
+  }
+
+  // Round grids
+  const out: RowGuideEntry[] = [];
+  if (grid.mode === 'color') {
+    const remedy = grid.leanRemedy ?? 'turn';
+    const leanRate = grid.leanPerRoundStitches ?? DEFAULT_LEAN_PER_ROUND_STITCHES;
+    const { emittedToCell } = computeSolidRoundRegistration(grid.plan, remedy === 'turn');
+    for (let r = 0; r < grid.rings; r++) {
+      let raw = rotatedRing(
+        grid.cells[r].map((c) => colorKeyOf(c, fallback)),
+        grid.seamSpoke,
+        grid.plan,
+      );
+      if (remedy === 'preshift' && r > 0) raw = preshiftRing(raw, Math.round(r * leanRate));
+      const seq = emittedToCell[r].map((cellIdx) => colorName(raw[cellIdx]));
+      const isCW = remedy === 'turn' && (r + 1) % 2 === 0;
+      out.push({
+        rowNumber: r + 1,
+        label: `Rnd ${r + 1}`,
+        direction: isCW ? '↻ (WS)' : '↺ (RS)',
+        runs: summarizeRuns(seq),
+        totalLabel: `${seq.length} sts`,
+      });
+    }
+    return out;
+  }
+
+  if (grid.mode === 'filet') {
+    for (let r = 0; r < grid.rings; r++) {
+      const flags = rotatedRing(
+        grid.cells[r].map((v) => filledOf(v)),
+        grid.seamSpoke,
+        grid.plan,
+      );
+      const colPrefix = grid.ringColors?.[r] ? `${colorName(grid.ringColors[r])}: ` : '';
+      out.push({
+        rowNumber: r + 1,
+        label: `Rnd ${r + 1}`,
+        direction: '↺',
+        runs: `${colPrefix}${filetRunSummary(flags)}`,
+        totalLabel: `${flags.length} spaces`,
+      });
+    }
+    if (grid.finishingRound) {
+      out.push({
+        rowNumber: grid.rings + 1,
+        label: `Rnd ${grid.rings + 1}`,
+        direction: '↺ (rim)',
+        runs: `Solid ${copyIn('sc', terms)} finishing rim`,
+        totalLabel: 'rim',
+      });
+    }
+    return out;
+  }
+
+  // Round relief
+  const { emittedToCell } = computeSolidRoundRegistration(grid.plan, false);
+  for (let r = 0; r < grid.rings; r++) {
+    const raw = rotatedRing(
+      grid.cells[r].map((c) => stitchKindOf(c)),
+      grid.seamSpoke,
+      grid.plan,
+    );
+    const seq = emittedToCell[r].map((cellIdx) => {
+      const k = raw[cellIdx];
+      if (r === 0 && (k === 'fp' || k === 'bp' || k === 'flo' || k === 'blo')) return 'plain';
+      return RELIEF_PLAIN_LABEL[k];
+    });
+    out.push({
+      rowNumber: r + 1,
+      label: `Rnd ${r + 1}`,
+      direction: '↺',
+      runs: summarizeRuns(seq),
+      totalLabel: `${seq.length} sts`,
+    });
+  }
+  return out;
+}

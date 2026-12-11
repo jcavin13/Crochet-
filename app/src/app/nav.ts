@@ -69,6 +69,7 @@ export const NAV: NavItem[] = [
   { key: 'blanket', tab: 'design', path: '/blanket', label: 'Blankets', icon: 'blanket', sub: true, blurb: 'Blankets sized from your gauge: in rows with a border, in the round, or from motifs', match: is('blanket') },
   { key: 'edging', tab: 'design', path: '/edging', label: 'Edgings', icon: 'edging', sub: true, blurb: 'Lace edgings and insertions worked lengthwise, with repeats that fit your length', match: is('edging') },
   { key: 'amigurumi', tab: 'design', path: '/amigurumi', label: 'Amigurumi', icon: 'ami', sub: true, blurb: 'Draw a rounded shape — ball, egg, cone, body — and get its counts round by round', match: is('amigurumi') },
+  { key: 'pixel', tab: 'design', path: '/pixel', label: 'Pixel grid', icon: 'pixel', sub: true, blurb: 'Tapestry, corner-to-corner, filet lace and relief stitch pictures on rectangular or round grids', match: is('pixel') },
   // Pattern workspace: one place, three views of the current pattern
   { key: 'editor', tab: 'pattern', path: '/editor', label: 'Editor', icon: 'edit', takesPattern: true, sub: true, blurb: 'The written pattern, checked round by round as you type', match: is('editor', 'pattern') },
   { key: 'chart', tab: 'pattern', path: '/chart', label: 'Chart', icon: 'chart', takesPattern: true, sub: true, blurb: 'The pattern drawn as a round symbol chart', match: is('chart') },

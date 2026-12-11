@@ -182,6 +182,9 @@ function Row({ r, mark, onDelete, onRename }: { r: PatternRecord | BuiltinRecord
             { label: 'Open in Chart', icon: 'chart', onSelect: () => navigate(patternHref('chart', r.id)) },
             { label: 'Open in 3D', icon: 'cube', onSelect: () => navigate(patternHref('sim', r.id)) },
             { label: 'Open in Counter', icon: 'counter', onSelect: () => navigate(patternHref('counter', r.id)) },
+            ...(r.design?.settings?.designer === 'pixel'
+              ? [{ label: 'Open in Pixel grid', icon: 'pixel' as const, onSelect: () => navigate(`/pixel?saved=${encodeURIComponent(r.id)}`) }]
+              : []),
             'separator',
             ...(onRename ? [{ label: 'Rename…', icon: 'edit' as const, onSelect: onRename }] : []),
             { label: r.readOnly ? 'Duplicate to My patterns' : 'Duplicate', icon: 'copy', onSelect: duplicate },

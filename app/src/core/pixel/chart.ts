@@ -1,0 +1,490 @@
+/**
+ * Pixel grid chart SVG renderer (rectangular and round).
+ *
+ * Separate from the symbol chart (`core/chart/`): draws coloured, filled/open, or relief-marked
+ * cells with row/round numbers, working-direction cues, a marked round seam, and repeat markers.
+ * Pure TypeScript, zero React, zero DOM.
+ */
+import { copyIn } from '../notation/copyTerms';
+import type { ParamSet } from '../params';
+import {
+  normalizeSeamSpoke,
+  rectCellAspect,
+  type CellValue,
+  type PixelGrid,
+  type PixelStitchKind,
+  type RectGrid,
+  type RoundGrid,
+} from './types';
+import { rectReliefRowMap } from './writers';
+
+export interface GridChartOptions {
+  /** Parameter set for true physical cell aspect ratio (rectangular) and scale. */
+  params?: ParamSet;
+  /** Render rectangular cells at their nominal physical aspect ratio (default true). */
+  trueAspect?: boolean;
+  /** Show row/column or round numbers (default true). */
+  showNumbers?: boolean;
+  /** Show a legend below the chart (default true). */
+  showLegend?: boolean;
+  /** Highlight a horizontal column repeat `[startCol, endCol]` (0-based, inclusive) on rect grids. */
+  repeatCols?: [number, number];
+  /** Override rotational repeat order on round grids (defaults to `grid.symmetryOrder`). */
+  symmetryOrder?: number;
+  /** Terms used for legend labels ('US' | 'UK', default 'US'). */
+  terms?: 'US' | 'UK';
+  /** Chart title (rendered in SVG `<title>`). */
+  title?: string;
+}
+
+const RELIEF_META: Record<
+  PixelStitchKind,
+  { label: string; fill: string; mark: string }
+> = {
+  plain: { label: 'Plain stitch', fill: '#f4f1ea', mark: '' },
+  fp: { label: 'Front post (fpdc)', fill: '#d6e4f0', mark: 'vbar' },
+  bp: { label: 'Back post (bpdc)', fill: '#e8dff0', mark: 'vbar-dash' },
+  blo: { label: 'Back loop (blo)', fill: '#dcecdf', mark: 'hbar-top' },
+  flo: { label: 'Front loop (flo)', fill: '#f2e8cf', mark: 'hbar-bot' },
+  bobble: { label: 'Bobble (5-dc cl)', fill: '#f5d0c5', mark: 'dot' },
+  popcorn: { label: 'Popcorn (pc)', fill: '#f3c19d', mark: 'ring' },
+  puff: { label: 'Puff stitch', fill: '#e9d8a6', mark: 'diamond' },
+  short: { label: 'Short stitch (sc)', fill: '#dde2e5', mark: 'minus' },
+  tall: { label: 'Tall stitch (tr)', fill: '#cfe0dc', mark: 'plus' },
+};
+
+function esc(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function fmt(n: number): string {
+  return Number(n.toFixed(2)).toString();
+}
+
+function colorForCell(grid: PixelGrid, cell: CellValue, ringIdx?: number): { fill: string; stroke: string; relief?: PixelStitchKind } {
+  if (cell.kind === 'color') {
+    const p = grid.palette.find((x) => x.key === cell.key);
+    return { fill: p?.hex ?? '#cccccc', stroke: 'rgba(25,25,25,0.22)' };
+  }
+  if (cell.kind === 'filet') {
+    if (cell.filled) {
+      let fill = '#2b3a4a';
+      if (grid.shape === 'round' && grid.ringColors && ringIdx !== undefined) {
+        const key = grid.ringColors[ringIdx];
+        const p = grid.palette.find((x) => x.key === key);
+        if (p) fill = p.hex;
+      }
+      return { fill, stroke: 'rgba(20,25,30,0.45)' };
+    }
+    return { fill: '#fbfaf7', stroke: 'rgba(40,50,60,0.35)' };
+  }
+  const m = RELIEF_META[cell.stitch];
+  return { fill: m.fill, stroke: 'rgba(30,30,35,0.32)', relief: cell.stitch };
+}
+
+function reliefMarkSvg(kind: PixelStitchKind, cx: number, cy: number, size: number): string {
+  const m = RELIEF_META[kind].mark;
+  if (!m) return '';
+  const r = size * 0.28;
+  const stroke = '#222831';
+  switch (m) {
+    case 'vbar':
+      return `<line x1="${fmt(cx)}" y1="${fmt(cy - r)}" x2="${fmt(cx)}" y2="${fmt(cy + r)}" stroke="${stroke}" stroke-width="${fmt(Math.max(1.4, size * 0.14))}" stroke-linecap="round"/>`;
+    case 'vbar-dash':
+      return `<line x1="${fmt(cx)}" y1="${fmt(cy - r)}" x2="${fmt(cx)}" y2="${fmt(cy + r)}" stroke="${stroke}" stroke-width="${fmt(Math.max(1.2, size * 0.11))}" stroke-dasharray="2 2"/>`;
+    case 'hbar-top':
+      return `<line x1="${fmt(cx - r)}" y1="${fmt(cy - r * 0.55)}" x2="${fmt(cx + r)}" y2="${fmt(cy - r * 0.55)}" stroke="${stroke}" stroke-width="${fmt(Math.max(1.3, size * 0.12))}" stroke-linecap="round"/>`;
+    case 'hbar-bot':
+      return `<line x1="${fmt(cx - r)}" y1="${fmt(cy + r * 0.55)}" x2="${fmt(cx + r)}" y2="${fmt(cy + r * 0.55)}" stroke="${stroke}" stroke-width="${fmt(Math.max(1.3, size * 0.12))}" stroke-linecap="round"/>`;
+    case 'dot':
+      return `<circle cx="${fmt(cx)}" cy="${fmt(cy)}" r="${fmt(r * 0.82)}" fill="${stroke}"/>`;
+    case 'ring':
+      return `<circle cx="${fmt(cx)}" cy="${fmt(cy)}" r="${fmt(r * 0.85)}" fill="none" stroke="${stroke}" stroke-width="${fmt(Math.max(1.3, size * 0.12))}"/><circle cx="${fmt(cx)}" cy="${fmt(cy)}" r="${fmt(r * 0.3)}" fill="${stroke}"/>`;
+    case 'diamond':
+      return `<polygon points="${fmt(cx)},${fmt(cy - r)} ${fmt(cx + r * 0.8)},${fmt(cy)} ${fmt(cx)},${fmt(cy + r)} ${fmt(cx - r * 0.8)},${fmt(cy)}" fill="none" stroke="${stroke}" stroke-width="${fmt(Math.max(1.2, size * 0.11))}"/>`;
+    case 'minus':
+      return `<line x1="${fmt(cx - r * 0.7)}" y1="${fmt(cy)}" x2="${fmt(cx + r * 0.7)}" y2="${fmt(cy)}" stroke="${stroke}" stroke-width="${fmt(Math.max(1.2, size * 0.11))}" stroke-linecap="round"/>`;
+    case 'plus':
+      return `<path d="M${fmt(cx)} ${fmt(cy - r)}v${fmt(2 * r)}M${fmt(cx - r * 0.75)} ${fmt(cy)}h${fmt(1.5 * r)}" stroke="${stroke}" stroke-width="${fmt(Math.max(1.2, size * 0.11))}" stroke-linecap="round"/>`;
+    default:
+      return '';
+  }
+}
+
+/** SVG annular-sector wedge path for round cell `(ringIdx, sectorIdx)` in standard chart coords. */
+export function roundCellPath(
+  cx: number,
+  cy: number,
+  rIn: number,
+  rOut: number,
+  a0: number,
+  a1: number,
+): string {
+  // Angle 0 points right (3 o'clock), increasing counter-clockwise (SVG y goes down, so y = cy - r*sin(a))
+  const large = a1 - a0 > Math.PI ? 1 : 0;
+  const x0o = cx + rOut * Math.cos(a0);
+  const y0o = cy - rOut * Math.sin(a0);
+  const x1o = cx + rOut * Math.cos(a1);
+  const y1o = cy - rOut * Math.sin(a1);
+  if (rIn <= 0.01) {
+    return `M${fmt(cx)} ${fmt(cy)} L${fmt(x0o)} ${fmt(y0o)} A${fmt(rOut)} ${fmt(rOut)} 0 ${large} 0 ${fmt(x1o)} ${fmt(y1o)} Z`;
+  }
+  const x1i = cx + rIn * Math.cos(a1);
+  const y1i = cy - rIn * Math.sin(a1);
+  const x0i = cx + rIn * Math.cos(a0);
+  const y0i = cy - rIn * Math.sin(a0);
+  return (
+    `M${fmt(x0o)} ${fmt(y0o)} ` +
+    `A${fmt(rOut)} ${fmt(rOut)} 0 ${large} 0 ${fmt(x1o)} ${fmt(y1o)} ` +
+    `L${fmt(x1i)} ${fmt(y1i)} ` +
+    `A${fmt(rIn)} ${fmt(rIn)} 0 ${large} 1 ${fmt(x0i)} ${fmt(y0i)} Z`
+  );
+}
+
+/** Auto-detect a clean repeating horizontal period (2..W/2) on a rect grid for repeat markers. */
+function detectRectRepeat(grid: RectGrid): [number, number] | undefined {
+  const W = grid.width;
+  if (W < 6) return undefined;
+  for (let p = 2; p <= Math.floor(W / 2); p++) {
+    if (W % p !== 0) continue;
+    let ok = true;
+    for (let r = 0; r < grid.height && ok; r++) {
+      for (let c = p; c < W; c++) {
+        const a = grid.cells[r][c];
+        const b = grid.cells[r][c % p];
+        if (JSON.stringify(a) !== JSON.stringify(b)) {
+          ok = false;
+          break;
+        }
+      }
+    }
+    if (ok) return [0, p - 1];
+  }
+  return undefined;
+}
+
+function buildLegendEntries(grid: PixelGrid, terms: 'US' | 'UK'): { fill: string; label: string; relief?: PixelStitchKind }[] {
+  const stLabel = copyIn(grid.baseStitch, terms);
+  if (grid.mode === 'color') {
+    const used = new Set<string>();
+    for (const row of grid.cells) {
+      for (const c of row) if (c.kind === 'color') used.add(c.key);
+    }
+    const entries = grid.palette
+      .filter((p) => used.has(p.key))
+      .map((p) => ({ fill: p.hex, label: `${p.key}: ${p.name}` }));
+    if (entries.length) {
+      entries[0] = {
+        ...entries[0],
+        label: `${entries[0].label} (${grid.shape === 'rect' && grid.c2c ? copyIn('dc tile', terms) : stLabel})`,
+      };
+    }
+    return entries;
+  }
+  if (grid.mode === 'filet') {
+    const entries: { fill: string; label: string }[] = [
+      { fill: '#2b3a4a', label: copyIn(`Filled (${grid.baseStitch})`, terms) },
+      { fill: '#fbfaf7', label: copyIn('Open (ch space)', terms) },
+    ];
+    if (grid.shape === 'round' && grid.ringColors?.length) {
+      const used = new Set(grid.ringColors);
+      for (const p of grid.palette) {
+        if (used.has(p.key)) entries.push({ fill: p.hex, label: `Ring ${p.key}: ${p.name}` });
+      }
+    }
+    return entries;
+  }
+  const usedKinds = new Set<PixelStitchKind>();
+  for (const row of grid.cells) {
+    for (const c of row) if (c.kind === 'stitch') usedKinds.add(c.stitch);
+  }
+  return Array.from(usedKinds).map((k) => ({
+    fill: RELIEF_META[k].fill,
+    label: copyIn(RELIEF_META[k].label, terms),
+    relief: k,
+  }));
+}
+
+function renderLegendSvg(
+  entries: { fill: string; label: string; relief?: PixelStitchKind }[],
+  x0: number,
+  y0: number,
+  maxWidth: number,
+): { svg: string; height: number } {
+  if (!entries.length) return { svg: '', height: 0 };
+  const itemW = Math.min(150, Math.max(105, maxWidth / Math.min(entries.length, 4)));
+  const cols = Math.max(1, Math.floor(maxWidth / itemW));
+  const rowH = 22;
+  const parts: string[] = ['<g class="px-legend" font-family="system-ui, -apple-system, sans-serif" font-size="11" fill="#2c333a">'];
+  entries.forEach((e, idx) => {
+    const col = idx % cols;
+    const row = Math.floor(idx / cols);
+    const x = x0 + col * itemW;
+    const y = y0 + row * rowH;
+    parts.push(`<rect x="${fmt(x)}" y="${fmt(y)}" width="14" height="14" rx="2" fill="${esc(e.fill)}" stroke="#555" stroke-width="0.8"/>`);
+    if (e.relief) parts.push(reliefMarkSvg(e.relief, x + 7, y + 7, 14));
+    parts.push(`<text x="${fmt(x + 20)}" y="${fmt(y + 11)}">${esc(e.label)}</text>`);
+  });
+  parts.push('</g>');
+  const rows = Math.ceil(entries.length / cols);
+  return { svg: parts.join('\n'), height: rows * rowH + 8 };
+}
+
+function renderRectChartSvg(grid: RectGrid, opts: GridChartOptions): string {
+  const showNums = opts.showNumbers ?? true;
+  const showLegend = opts.showLegend ?? true;
+  const terms = opts.terms ?? 'US';
+  const aspect = (opts.trueAspect ?? true) && opts.params ? rectCellAspect(grid, opts.params) : 1;
+
+  // Target nice cell pixel size so SVG stays crisp around ~360–560 px wide
+  const baseCellH = Math.max(10, Math.min(26, Math.round(360 / Math.max(grid.width * aspect, grid.height))));
+  const cellW = Math.max(8, baseCellH * aspect);
+  const cellH = baseCellH;
+
+  const padL = showNums ? 34 : 12;
+  const padR = showNums ? 34 : 12;
+  const padT = 24;
+  const padB = showNums ? 28 : 12;
+
+  const gridW = grid.width * cellW;
+  const gridH = grid.height * cellH;
+  const legendEntries = showLegend ? buildLegendEntries(grid, terms) : [];
+  const legend = showLegend
+    ? renderLegendSvg(legendEntries, padL, padT + gridH + padB + 4, Math.max(240, gridW))
+    : { svg: '', height: 0 };
+
+  const svgW = Math.max(260, padL + gridW + padR);
+  const svgH = padT + gridH + padB + legend.height + 6;
+  const repeat = opts.repeatCols ?? detectRectRepeat(grid);
+
+  const parts: string[] = [
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${fmt(svgW)} ${fmt(svgH)}" width="${Math.round(svgW)}" height="${Math.round(svgH)}" role="img">`,
+    `<title>${esc(opts.title ?? grid.title ?? 'Rectangular pixel grid chart')}</title>`,
+    `<rect width="${fmt(svgW)}" height="${fmt(svgH)}" fill="#ffffff"/>`,
+    `<g class="px-cells">`,
+  ];
+
+  // Draw cells (row 0 = bottom, row height-1 = top)
+  for (let r = 0; r < grid.height; r++) {
+    const y = padT + (grid.height - 1 - r) * cellH;
+    for (let c = 0; c < grid.width; c++) {
+      const x = padL + c * cellW;
+      const style = colorForCell(grid, grid.cells[r][c]);
+      parts.push(
+        `<rect x="${fmt(x)}" y="${fmt(y)}" width="${fmt(cellW)}" height="${fmt(cellH)}" fill="${esc(style.fill)}" stroke="${esc(style.stroke)}" stroke-width="0.7"/>`,
+      );
+      if (style.relief) {
+        parts.push(reliefMarkSvg(style.relief, x + cellW / 2, y + cellH / 2, Math.min(cellW, cellH)));
+      }
+    }
+  }
+  parts.push('</g>');
+
+  // Crisp 5-cell major gridlines
+  parts.push('<g class="px-major" stroke="rgba(20,25,35,0.45)" stroke-width="1.1" fill="none">');
+  parts.push(`<rect x="${fmt(padL)}" y="${fmt(padT)}" width="${fmt(gridW)}" height="${fmt(gridH)}"/>`);
+  for (let c = 5; c < grid.width; c += 5) {
+    const x = padL + c * cellW;
+    parts.push(`<line x1="${fmt(x)}" y1="${fmt(padT)}" x2="${fmt(x)}" y2="${fmt(padT + gridH)}"/>`);
+  }
+  for (let r = 5; r < grid.height; r += 5) {
+    const y = padT + (grid.height - r) * cellH;
+    parts.push(`<line x1="${fmt(padL)}" y1="${fmt(y)}" x2="${fmt(padL + gridW)}" y2="${fmt(y)}"/>`);
+  }
+  parts.push('</g>');
+
+  // Repeat bracket marker (top of chart)
+  if (repeat && repeat[1] >= repeat[0] && repeat[1] < grid.width) {
+    const rx0 = padL + repeat[0] * cellW;
+    const rx1 = padL + (repeat[1] + 1) * cellW;
+    const ry = padT - 6;
+    parts.push(
+      `<g class="px-repeat" stroke="#b54728" stroke-width="1.6" fill="none">`,
+      `<path d="M${fmt(rx0)} ${fmt(ry + 4)} V${fmt(ry)} H${fmt(rx1)} V${fmt(ry + 4)}"/>`,
+      `<text x="${fmt((rx0 + rx1) / 2)}" y="${fmt(ry - 4)}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" fill="#b54728" stroke="none">repeat (${repeat[1] - repeat[0] + 1})</text>`,
+      `</g>`,
+    );
+  }
+
+  // Row and column numbers (matching the written pattern's exact row numbers for relief & C2C, E10)
+  if (showNums) {
+    parts.push('<g class="px-nums" font-family="system-ui, -apple-system, sans-serif" font-size="10" fill="#4b5563">');
+    if (grid.c2c) {
+      // C2C diagonal row numbers 1..W+H-1 along bottom edge (cols 0..W-1 -> Rows 1..W)
+      // and right edge (rows 1..H-1 -> Rows W+1..W+H-1)
+      const colStep = grid.width > 25 ? 5 : grid.width > 12 ? 2 : 1;
+      for (let c = 0; c < grid.width; c++) {
+        const diagNum = c + 1;
+        if (diagNum === 1 || diagNum === grid.width || diagNum % colStep === 0) {
+          const x = padL + (c + 0.5) * cellW;
+          parts.push(`<text x="${fmt(x)}" y="${fmt(padT + gridH + 15)}" text-anchor="middle">R${diagNum}</text>`);
+        }
+      }
+      const rowStep = grid.height > 25 ? 5 : grid.height > 12 ? 2 : 1;
+      for (let r = 1; r < grid.height; r++) {
+        const diagNum = grid.width + r;
+        if (r === grid.height - 1 || r % rowStep === 0) {
+          const y = padT + (grid.height - 1 - r) * cellH + cellH * 0.68;
+          parts.push(`<text x="${fmt(padL + gridW + 6)}" y="${fmt(y)}" text-anchor="start">R${diagNum}</text>`);
+        }
+      }
+      // Also label column index 1 on left edge for bottom-left corner start
+      parts.push(`<text x="${fmt(padL - 6)}" y="${fmt(padT + (grid.height - 1) * cellH + cellH * 0.68)}" text-anchor="end">↗1</text>`);
+    } else {
+      const rowStep = grid.height > 28 ? 2 : 1;
+      const reliefRows = grid.mode === 'stitch' ? rectReliefRowMap(grid).visualToPatternRow : null;
+      for (let r = 0; r < grid.height; r += rowStep) {
+        const rowNum = reliefRows ? reliefRows[r] : r + 1;
+        const y = padT + (grid.height - 1 - r) * cellH + cellH * 0.68;
+        if (rowNum % 2 === 1) {
+          // Odd pattern rows worked left-to-right (start marker on left)
+          parts.push(`<text x="${fmt(padL - 6)}" y="${fmt(y)}" text-anchor="end">${rowNum}</text>`);
+        } else {
+          // Even pattern rows worked right-to-left (start marker on right)
+          parts.push(`<text x="${fmt(padL + gridW + 6)}" y="${fmt(y)}" text-anchor="start">${rowNum}</text>`);
+        }
+      }
+      const colStep = grid.width > 25 ? 5 : grid.width > 12 ? 2 : 1;
+      for (let c = 0; c < grid.width; c++) {
+        const colNum = c + 1;
+        if (colNum === 1 || colNum === grid.width || colNum % colStep === 0) {
+          const x = padL + (c + 0.5) * cellW;
+          parts.push(`<text x="${fmt(x)}" y="${fmt(padT + gridH + 15)}" text-anchor="middle">${colNum}</text>`);
+        }
+      }
+    }
+    parts.push('</g>');
+  }
+
+  if (legend.svg) parts.push(legend.svg);
+  parts.push('</svg>');
+  return parts.join('\n');
+}
+
+function renderRoundChartSvg(grid: RoundGrid, opts: GridChartOptions): string {
+  const showNums = opts.showNumbers ?? true;
+  const showLegend = opts.showLegend ?? true;
+  const terms = opts.terms ?? 'US';
+  const maxRmm = grid.plan[grid.plan.length - 1]?.radiusMm || 1;
+  const outerPx = 190;
+  const scale = outerPx / maxRmm;
+  const pad = 34;
+  const cx = outerPx + pad;
+  const cy = outerPx + pad;
+  const chartSize = 2 * (outerPx + pad);
+
+  const legendEntries = showLegend ? buildLegendEntries(grid, terms) : [];
+  const legend = showLegend
+    ? renderLegendSvg(legendEntries, 18, chartSize + 4, chartSize - 36)
+    : { svg: '', height: 0 };
+
+  const svgW = chartSize;
+  const svgH = chartSize + legend.height + 6;
+  const outerS = grid.plan[grid.plan.length - 1]?.sectors ?? 1;
+  const seamSpoke = normalizeSeamSpoke(grid.plan, grid.seamSpoke);
+  const seamAngle = (seamSpoke / outerS) * 2 * Math.PI;
+  const symOrder = opts.symmetryOrder ?? grid.symmetryOrder;
+
+  const parts: string[] = [
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${fmt(svgW)} ${fmt(svgH)}" width="${Math.round(svgW)}" height="${Math.round(svgH)}" role="img">`,
+    `<title>${esc(opts.title ?? grid.title ?? 'Round pixel grid chart')}</title>`,
+    `<rect width="${fmt(svgW)}" height="${fmt(svgH)}" fill="#ffffff"/>`,
+    `<g class="px-round-cells">`,
+  ];
+
+  // Draw each ring's annular sectors
+  for (let r = 0; r < grid.rings; r++) {
+    const p = grid.plan[r];
+    const rIn = p.innerRadiusMm * scale;
+    const rOut = p.radiusMm * scale;
+    const dTheta = (2 * Math.PI) / p.sectors;
+
+    for (let s = 0; s < p.sectors; s++) {
+      const a0 = s * dTheta;
+      const a1 = (s + 1) * dTheta;
+      const style = colorForCell(grid, grid.cells[r][s], r);
+      const d = roundCellPath(cx, cy, rIn, rOut, a0, a1);
+      parts.push(`<path d="${d}" fill="${esc(style.fill)}" stroke="${esc(style.stroke)}" stroke-width="0.75"/>`);
+      if (style.relief) {
+        const midR = 0.5 * (rIn + rOut);
+        const midA = 0.5 * (a0 + a1);
+        const mx = cx + midR * Math.cos(midA);
+        const my = cy - midR * Math.sin(midA);
+        const arcW = midR * dTheta;
+        parts.push(reliefMarkSvg(style.relief, mx, my, Math.min(rOut - rIn, arcW) * 0.9));
+      }
+    }
+  }
+  parts.push('</g>');
+
+  // Highlight ring boundaries where spokes double (radial filet)
+  parts.push('<g class="px-rings" fill="none">');
+  for (let r = 0; r < grid.rings; r++) {
+    const p = grid.plan[r];
+    if (p.splitFromPrev) {
+      parts.push(
+        `<circle cx="${fmt(cx)}" cy="${fmt(cy)}" r="${fmt(p.innerRadiusMm * scale)}" stroke="rgba(40,60,90,0.55)" stroke-width="1.2"/>`,
+      );
+    }
+  }
+  parts.push(`<circle cx="${fmt(cx)}" cy="${fmt(cy)}" r="${fmt(outerPx)}" stroke="rgba(25,30,40,0.6)" stroke-width="1.3"/>`);
+  parts.push('</g>');
+
+  // Repeat sector marker (symmetry wedge)
+  if (symOrder && symOrder >= 2 && symOrder <= outerS) {
+    const repA0 = seamAngle;
+    const repA1 = seamAngle + (2 * Math.PI) / symOrder;
+    const x1 = cx + (outerPx + 10) * Math.cos(repA1);
+    const y1 = cy - (outerPx + 10) * Math.sin(repA1);
+    const midA = 0.5 * (repA0 + repA1);
+    const lx = cx + (outerPx + 18) * Math.cos(midA);
+    const ly = cy - (outerPx + 18) * Math.sin(midA);
+    parts.push(
+      `<g class="px-repeat-wedge">`,
+      `<line x1="${fmt(cx)}" y1="${fmt(cy)}" x2="${fmt(x1)}" y2="${fmt(y1)}" stroke="#2b6cb0" stroke-width="1.8" stroke-dasharray="5 3"/>`,
+      `<text x="${fmt(lx)}" y="${fmt(ly + 3)}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="600" fill="#2b6cb0">one repeat</text>`,
+      `</g>`,
+    );
+  }
+
+  // Seam ray marker (at seamAngle)
+  {
+    const sx = cx + (outerPx + 12) * Math.cos(seamAngle);
+    const sy = cy - (outerPx + 12) * Math.sin(seamAngle);
+    const tx = cx + (outerPx + 22) * Math.cos(seamAngle);
+    const ty = cy - (outerPx + 22) * Math.sin(seamAngle);
+    parts.push(
+      `<g class="px-seam">`,
+      `<line x1="${fmt(cx)}" y1="${fmt(cy)}" x2="${fmt(sx)}" y2="${fmt(sy)}" stroke="#c53030" stroke-width="2" stroke-dasharray="4 3"/>`,
+      `<text x="${fmt(tx)}" y="${fmt(ty + 3)}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="600" fill="#c53030">seam</text>`,
+      `</g>`,
+    );
+  }
+
+  // Round numbers along a clean axis slightly offset from the seam
+  if (showNums) {
+    const numAngle = seamAngle - 0.14;
+    const step = grid.rings > 14 ? 2 : 1;
+    parts.push('<g class="px-round-nums" font-family="system-ui, sans-serif" font-size="9.5" fill="#1f2937">');
+    for (let r = 0; r < grid.rings; r += step) {
+      const p = grid.plan[r];
+      const midR = 0.5 * (p.innerRadiusMm + p.radiusMm) * scale;
+      const nx = cx + midR * Math.cos(numAngle);
+      const ny = cy - midR * Math.sin(numAngle);
+      parts.push(
+        `<circle cx="${fmt(nx)}" cy="${fmt(ny)}" r="6.5" fill="rgba(255,255,255,0.85)" stroke="rgba(0,0,0,0.18)" stroke-width="0.6"/>`,
+        `<text x="${fmt(nx)}" y="${fmt(ny + 3.2)}" text-anchor="middle">${p.ring}</text>`,
+      );
+    }
+    parts.push('</g>');
+  }
+
+  if (legend.svg) parts.push(legend.svg);
+  parts.push('</svg>');
+  return parts.join('\n');
+}
+
+/** Render any rectangular or round pixel grid as a standalone SVG grid chart. */
+export function pixelChartToSvg(grid: PixelGrid, opts: GridChartOptions = {}): string {
+  return grid.shape === 'rect' ? renderRectChartSvg(grid, opts) : renderRoundChartSvg(grid, opts);
+}

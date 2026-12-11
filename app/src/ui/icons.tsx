@@ -5,7 +5,8 @@ export type IconName =
   | 'home' | 'library' | 'edit' | 'chart' | 'cube' | 'sparkle' | 'counter' | 'ami' | 'info'
   | 'sun' | 'moon' | 'auto' | 'plus' | 'search' | 'upload' | 'download' | 'trash' | 'copy'
   | 'more' | 'close' | 'check' | 'alert' | 'error' | 'chevron-right' | 'chevron-left' | 'grid' | 'hook'
-  | 'pattern' | 'gear' | 'vintage' | 'help' | 'doily' | 'blanket' | 'edging' | 'chevron-down';
+  | 'pattern' | 'gear' | 'vintage' | 'help' | 'doily' | 'blanket' | 'edging' | 'pixel' | 'chevron-down'
+  | 'undo' | 'redo' | 'zoom-in' | 'zoom-out' | 'move';
 
 const paths: Record<IconName, string> = {
   home: 'M4 11l8-7 8 7v8.5a.5.5 0 0 1-.5.5H15v-6H9v6H4.5a.5.5 0 0 1-.5-.5z',
@@ -47,7 +48,14 @@ const paths: Record<IconName, string> = {
   blanket: 'M4 5h16v12H4zM4 9h16M4 13h16M6 17v3M10 17v3M14 17v3M18 17v3',
   // a straight edge with scallops below
   edging: 'M3 7h18M3 7v3a3 3 0 0 0 6 0V7M9 10a3 3 0 0 0 6 0M15 10a3 3 0 0 0 6 0V7M6 16.5h.01M12 16.5h.01M18 16.5h.01',
+  // a 3x3 pixel grid with staggered squares
+  pixel: 'M4 4h4v4H4zM10 10h4v4h-4zM16 4h4v4h-4zM4 16h4v4H4zM16 16h4v4h-4z',
   'chevron-down': 'M5 9l7 7 7-7',
+  undo: 'M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11',
+  redo: 'M15 14l5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13',
+  'zoom-in': 'M11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14zM16 16l4.5 4.5M11 8v6M8 11h6',
+  'zoom-out': 'M11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14zM16 16l4.5 4.5M8 11h6',
+  move: 'M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20',
 };
 
 export function Icon({ name, size = 20, ...rest }: { name: IconName; size?: number } & SVGProps<SVGSVGElement>) {
