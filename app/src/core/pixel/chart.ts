@@ -104,7 +104,9 @@ export const PIXEL_CHART_PRINT: PixelChartColors = {
 };
 
 const tok = (name: string, fallback: string) => `var(${name}, ${fallback})`;
-const inkMix = (pct: number) => `color-mix(in srgb, var(--ink, #2a241d) ${pct}%, transparent)`;
+// Lines between cells sit on yarn colours of any lightness, so they use the theme's mid ink (--ink-3)
+// rather than full ink: visible on cream and on dark yarn in both themes.
+const inkMix = (pct: number) => `color-mix(in srgb, var(--ink-3, #7a6e5f) ${pct}%, transparent)`;
 
 /** On-screen chart: the app's theme tokens (ui/theme.css), so it follows light and dark mode. */
 export const PIXEL_CHART_THEME: PixelChartColors = {
@@ -113,9 +115,9 @@ export const PIXEL_CHART_THEME: PixelChartColors = {
   textMuted: tok('--ink-2', '#554b3f'),
   badge: tok('--surface', '#fffcf5'),
   badgeLine: tok('--border-strong', '#c3b59c'),
-  cellLine: inkMix(22),
-  gridLine: inkMix(50),
-  ringLine: inkMix(60),
+  cellLine: inkMix(55),
+  gridLine: tok('--ink-2', '#554b3f'),
+  ringLine: tok('--ink-2', '#554b3f'),
   filetFilled: tok('--ink', '#2a241d'),
   filetOpen: tok('--surface-2', '#f9f4ea'),
   relief: {
