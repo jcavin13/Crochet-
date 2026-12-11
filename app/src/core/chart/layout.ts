@@ -561,6 +561,13 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     const rise = pr && pr.class !== 'n/a' ? Math.max(0, pr.r - pr.rho) : 0;
     return fl.rho - rise;
   };
+  // Radial: how far the round just laid out stands below its flatness radius because loops under it
+  // were drawn lying along the round below, not raised as the flatness model raises them (chart
+  // units). The model keeps that rise for every later round; the chart takes it off the round worked
+  // into the loops (`flatTarget`) and, from it, off the rounds after it too: taken off one round only,
+  // the next round was pushed back up to the model's radius, on stems four times its height
+  // (issue C-seated-height, mandala seed 6 round 9).
+  let flatLag = 0;
 
   /** Outer outline of a pointed round: per angle, the furthest symbol, falling off sideways (a star hull). */
   const outlineOf = (ids: number[], rBase: number): number[] => {
@@ -1227,7 +1234,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     } else if (radial) {
       // a pointed round's arms stand off the circle: its flatness radius (which counts every chain of
       // the arms as circumference) does not apply
-      base = behind ? meanNat : Math.max(meanNat, prevTop + minGap, arms.length || afterPointed || podItems.length ? 0 : flatTarget(k) / unit);
+      base = behind ? meanNat : Math.max(meanNat, prevTop + minGap, arms.length || afterPointed || podItems.length ? 0 : flatTarget(k) / unit - flatLag);
       room = totalLin / (TAU * fill);
     } else {
       base = Math.max(meanNat, prevTop + minGap);
@@ -2978,6 +2985,14 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       ...(!armsOut.length && (groups.length || (outlined && armsSeen)) ? { pointed: true, outline: outlineOf(ids, rMean) } : {}),
       ...(behind ? { behind: true } : {}),
     });
+    // (carried on while the rounds follow the round on the loops; a round that is not a plain circle
+    // round, or has no flatness radius, ends it)
+    if (!behind) {
+      const fl = flat?.rounds[k], pr = k > 0 ? flat?.rounds[k - 1] : undefined;
+      const rise = pr && pr.class !== 'n/a' ? Math.max(0, pr.r - pr.rho) : 0;
+      flatLag = radial && !isPoly && !isRect && !OF && !arms.length && !afterPointed && !podItems.length && fl && fl.class !== 'n/a' && fl.shape !== 'border' && (rise > 0 || flatLag > 0)
+        ? Math.max(0, fl.rho / unit - rMean) : 0;
+    }
     prevTop = rMean;
     // (the work was not turned for a reversed round: the round after it goes on the way the work faces)
     prevDir = reversed && !R.turned ? (-dir as 1 | -1) : dir;
