@@ -282,3 +282,10 @@ Full table: `docs/app_pass_2026-12-10.md` (44 findings; 8 fixed, 36 open). The o
 - New: node and Chromium differ in the last bits of the blocked result for the same piece (e.g. Mee fan-wheel-8); already on main before this change; verdicts agree on 7 pieces checked; `blocking-hash` covers node only. Suspect `**` / `Math.hypot` differing between V8 versions. Not diagnosed.
 - P26 (plate-doily test time): still open; helpers don't apply in tests.
 
+### Pixel crochet (2026-12-11, labelled New)
+- Verify in yarn: round tapestry or relief, and round filet; remove the "New" label (`PIXEL_IS_NEW`) once swatches agree.
+- Round colourwork/relief: the cell match assumes each stitch sits at its parent's angle; with increases spreading evenly, drift reaches ~0.9 cell by round 7. Round relief trade-off open: spacing increases further cuts mismatches (64 → 8) but brings back "fpdc in same st".
+- Corner-to-corner text still long (longest line 611 characters).
+- Filet foundation: one chain is counted inside Row 1's "ch 3"; explained in a comment line, count unchanged.
+- Chart, flatness and 3D don't yet read notation 3.17's "worked over a ring" (hoop-mounted pieces).
+
