@@ -662,7 +662,7 @@ function BorderStep({ spec, edit, design }: { spec: BlanketSpec; edit: Edit; des
               <div className="bk-checks__row">
                 <CornerCloseUp design={design} palette={spec.palette} size={190} />
                 <ul className="bk-checklist">
-                  {edges.map((e) => <li key={e.side} className={`is-${e.class}`}><Icon name={e.class === 'ok' ? 'check' : 'alert'} size={16} /> <span>{e.message}</span></li>)}
+                  {edges.map((e) => <li key={e.side} className={`is-${e.class}`}><Icon name={e.class === 'ok' ? 'check' : 'alert'} size={16} /> <span>{plainFlatness(e.message)}</span></li>)}
                   {design.checks.polygon.map((p) => <li key={p.label} className={`is-${p.class === 'flat' || p.intended ? 'ok' : 'off'}`}><Icon name={p.class === 'flat' || p.intended ? 'check' : 'alert'} size={16} /> <span>{plainFlatness(p.message)}</span></li>)}
                 </ul>
               </div>
