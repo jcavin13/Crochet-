@@ -97,10 +97,16 @@ describe('edging generator 3: the crosswise frame heading', () => {
 });
 
 describe('ovals read with the foundation as a line', () => {
-  it('the beaded oval declares the half turn it has (C2)', () => {
-    const p = OVAL_PRESETS.find((x) => x.id === 'oval-beaded')!;
-    expect(generateOval({ oval: p.oval, title: p.title }, THREAD).text).toMatch(/^symmetry: C2$/m);
-  });
+  // issues G12 (2026-12-11): the increases, beads, skips and picots are placed symmetrically about
+  // both axes of the oval, so every preset is mirror-symmetric and says so (before: the beaded oval
+  // C2, the other two no header at all)
+  for (const p of OVAL_PRESETS) {
+    it(`${p.id} declares the two mirrors it has (D2)`, () => {
+      const r = generateOval({ oval: p.oval, title: p.title }, THREAD);
+      expect(r.text).toMatch(/^symmetry: D2$/m);
+      expect(analyzeSymmetry(r.pattern!.graph).group).toBe('D2');
+    });
+  }
 });
 
 describe('engine 8: layers on mirror axes between two stitches (issues G10)', () => {
