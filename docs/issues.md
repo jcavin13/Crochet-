@@ -257,3 +257,9 @@ Full table: `docs/app_pass_2026-12-10.md` (44 findings; 8 fixed, 36 open). The o
 - Fixed: E5 (header shown as "Pattern details"), H2 (tab bar opaque), D3 ("Shuffle colours (variation N)"), rows glyph in the Library, post-stitch names in the designer round panel follow the round's stitch and Settings terms; wording sweep; contrast and touch-target fixes.
 - Open: "Worsted (CYC 4)" stitch-size labels (data decision); "Symmetry group C8 / D12" tooltips; "Re-solve all unlocked layers" wording; vintage provenance says "repository owner"; inline text links under 44 px; typing into a built-in example at machine speed loses keystrokes while it is copied into My patterns (also on main, normal typing fine).
 
+### Notation 3.17 follow-ups (2026-12-11)
+- Chart, flatness and 3D ignore the new marks: draw a Clones knot as a ball on its chain, a line along stitches worked over a cord, maybe a marker for `around`; a round over a ring should keep the ring's size (needed by hoop-mounted pixel pieces).
+- Not yet expressible: stitches over a cord alone with no anchor (`24 sc over cord`).
+- `roll st (8 wraps)` at the very end of a round is read as a count note and loses its wraps; can't change without altering texts that compile today.
+- Test infra: heavy property tests (`project/regressions` "100 random motifs" and others) time out at 60 s under parallel load; they pass alone.
+
