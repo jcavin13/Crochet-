@@ -704,6 +704,8 @@ export function courseCrossings(net: Network, Y: ArrayLike<number>, inc: Uint8Ar
 }
 
 interface SolveRec {
+  /** (2026-12-11) which solve this is: its size, start and start size (`solveKey`) */
+  key: string;
   s: number;
   status: SolveStatus;
   Y: Float64Array;           // [2N]
@@ -813,7 +815,47 @@ export interface FlatBlockOptions {
   uptoRound?: number;
   mode?: PinMode;
   config?: SimConfig;
+  /**
+   * (2026-12-11) Helpers that solve ahead (`FlatSolvePool`): while the job solves the size its search
+   * needs, they solve the sizes it would need next if that solve turns out the way that does not need
+   * its result (the bisection's lower half keeps the same warm start). A solve is a function of its
+   * size, start and start size only, so a helper's result is the job's own, bit for bit; a guess that
+   * turns out wrong is dropped. Speed only: without a pool the job solves every size itself.
+   */
+  pool?: FlatSolvePool;
+  /** (2026-12-11) a helper's own job (`FlatBlockJob.solve`): set up, but no search started */
+  serve?: boolean;
 }
+
+/** (2026-12-11) One blocked solve: its size s, its start (null: the reference embedding) and the start's size. */
+export interface FlatSolveRequest { key: string; s: number; start: Float64Array | null; sStart: number }
+
+/** (2026-12-11) A finished solve as the search reads it; the per-round readings are derived from Y. */
+export interface FlatSolveRaw {
+  /** [2 nParticles] the solved positions (the pins, the free particles; 0 off the piece) */
+  Y: Float64Array;
+  iters: number; gnorm: number; status: LbfgsStatus;
+  /** the pins' mean outward pull */
+  pull: number;
+  ms: number;
+}
+
+/**
+ * (2026-12-11) Helpers that run blocked solves for a job (see FlatBlockOptions.pool). `want` replaces
+ * the list of solves worth having (most wanted first) and names the one the job needs now; `take`
+ * returns a finished one, 'busy' while one is being solved, undefined when it is not held.
+ */
+export interface FlatSolvePool {
+  /** `need`: the solve the job needs now — kept (being solved or solved) but not started for it */
+  want(reqs: FlatSolveRequest[], need: string): void;
+  take(key: string): FlatSolveRaw | 'busy' | undefined;
+}
+
+/** A solve's identity: its size, the identity of the solve it starts from ('ref': the reference embedding) and that solve's size. */
+export const solveKey = (s: number, startKey: string, sStart: number) => `${s}|${sStart}|${startKey}`;
+
+/** (2026-12-11) A helper's solve (FlatBlockJob.solve): run until done or the deadline; the result once done. */
+export interface FlatServeJob { run(deadline?: number): FlatSolveRaw | null }
 
 export interface FlatBlockJob {
   /** Work until done or the deadline (ms, performance clock). */
@@ -826,6 +868,8 @@ export interface FlatBlockJob {
   result(): FlatBlockResult | null;
   readonly embedding: Embedding;
   readonly pins: Pins;
+  /** (2026-12-11) one solve, for a helper (`serve`): only one at a time per job */
+  solve(s: number, start: Float64Array | null, sStart: number): FlatServeJob;
 }
 
 /** Prepare the blocked solve from the reference embedding (crolab.blocking.block_flat). */
@@ -940,12 +984,17 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
   // fullness inside an edge the count rule calls flat is pressed out at the natural size, not pulled
   // out by stretching the whole piece (§7.3): within t2, a judged round other than the pinned one
   const absorbs = (r: SolveRec) => !!edge && !edge.full && r.compression[0] <= bc.t2 && r.compression[1] !== pr;
-  let cur: { s: number; opt: Lbfgs; t: number; then: (r: SolveRec) => void } | null = null;
+  // the solve the search needs now; `opt` once this job solves it itself (not before: a helper may have it)
+  let cur: { key: string; s: number; start: SolveRec | null; sStart: number; opt: Lbfgs | null; t: number; then: (r: SolveRec) => void } | null = null;
   let finished: FlatBlockResult | null = null;
   // the planned number of solves (for progress): 2 + search steps
   const planned = 3 + 2 * bc.search_steps;
+  // (2026-12-11) every solve made, by key: the search can ask for one twice (the natural size is the
+  // reference size, then s_max from it again), and gets the same solve
+  const made = new Map<string, FlatSolveRaw>();
 
-  const startSolve = (s: number, start: Float64Array | null, sStart: number, then: (r: SolveRec) => void) => {
+  /** Set up the optimiser for size s from `start` (null: the reference embedding) at size sStart. */
+  const makeOpt = (s: number, start: Float64Array | null, sStart: number): Lbfgs => {
     sNow = s;
     base = new Float64Array(2 * N);
     for (let p = 0; p < N; p++) {
@@ -959,13 +1008,23 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
     Y2.set(base);
     const x0 = new Float64Array(2 * free.length);
     free.forEach((p, q) => { x0[2 * q] = base[2 * p]; x0[2 * q + 1] = base[2 * p + 1]; });
-    cur = { s, opt: new Lbfgs(fg, x0, { gtol: bc.gtol, maxIter: 20000, strict: true, maxLs: LINE_SEARCH_MAX }), t: clock(), then };
+    return new Lbfgs(fg, x0, { gtol: bc.gtol, maxIter: 20000, strict: true, maxLs: LINE_SEARCH_MAX });
+  };
+  const keyOf = (s: number, start: SolveRec | null, sStart: number) => solveKey(s, start ? start.key : 'ref', sStart);
+  const request = (s: number, start: SolveRec | null, sStart: number): FlatSolveRequest => ({ key: keyOf(s, start, sStart), s, start: start ? start.Y : null, sStart });
+  /**
+   * Ask for the solve at s from `start`; `then` receives it. `ahead`: the solves the search would ask
+   * for next if this one decides the way that does not need its result (for the helpers).
+   */
+  const startSolve = (s: number, start: SolveRec | null, sStart: number, then: (r: SolveRec) => void, ahead: FlatSolveRequest[] = []) => {
+    const key = keyOf(s, start, sStart);
+    cur = { key, s, start, sStart, opt: null, t: clock(), then };
+    if (opts.pool) opts.pool.want(ahead.filter((r) => r.key !== key && !made.has(r.key)), key);
   };
   let pinArm = 0;
   nodes.forEach((_, k) => { pinArm += Math.sqrt((A[2 * k] - c[0]) ** 2 + (A[2 * k + 1] - c[1]) ** 2); });
-  const finishSolve = () => {
-    const { s, opt, t, then } = cur!;
-    cur = null;
+  /** The solve the optimiser reached (fg's state is this solve's: no other evaluation since). */
+  const rawOf = (opt: Lbfgs, t: number): FlatSolveRaw => {
     // the pins' pull: dE/ds = sum over pins of dE/dx_pin . (A - c) (A = T but for pins on one ring)
     fg(opt.x, new Float64Array(opt.x.length));
     let dEds = 0;
@@ -973,13 +1032,20 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
     const pull = pinArm > 0 ? dEds / pinArm : 0;
     const Y = Float64Array.from(base);
     free.forEach((p, q) => { Y[2 * p] = opt.x[2 * q]; Y[2 * p + 1] = opt.x[2 * q + 1]; });
+    return { Y, iters: opt.iter, gnorm: opt.gnorm, status: opt.status, pull, ms: clock() - t };
+  };
+  const finishSolve = (raw: FlatSolveRaw) => {
+    const { key, s, then } = cur!;
+    cur = null;
+    made.set(key, raw);
+    const { Y, gnorm } = raw;
     const rounds = roundStrains(net, Y, inc, 2, bars);
     // within 10 × gtol counts as converged, and says so (`loose`)
-    const strictOk = opt.status === 'converged';
+    const strictOk = raw.status === 'converged';
     const rec: SolveRec = {
-      s, Y, converged: strictOk || opt.gnorm <= 10 * bc.gtol, loose: !strictOk && opt.gnorm <= 10 * bc.gtol, gnorm: opt.gnorm, iters: opt.iter, ms: clock() - t,
-      status: STATUS_WORD[opt.status],
-      rounds, compression: worst(rounds, skip, -1, loopsR), stretch: worst(rounds, skip, 1), pull, wave: waveOf(Y, rounds),
+      key, s, Y, converged: strictOk || gnorm <= 10 * bc.gtol, loose: !strictOk && gnorm <= 10 * bc.gtol, gnorm, iters: raw.iters, ms: raw.ms,
+      status: STATUS_WORD[raw.status],
+      rounds, compression: worst(rounds, skip, -1, loopsR), stretch: worst(rounds, skip, 1), pull: raw.pull, wave: waveOf(Y, rounds),
     };
     solves.push(rec);
     then(rec);
@@ -993,44 +1059,59 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
   // the pins are taut when each pulls outward with the force that stretches a chain by taut_strain
   const fTaut = config.k_course * (net.params.stitches.ch?.stiffness ?? 1) * bc.taut_strain;
   const taut = (r: SolveRec) => r.pull >= fTaut;
+  // (2026-12-11) what a bisection from (lo, hi) with `left` steps asks for while every step turns out
+  // the way that keeps hi (each next mid from hi's solve), then what follows it (`end`)
+  const keepHi = (lo: number, hi: SolveRec, left: number, end: (hi: SolveRec) => FlatSolveRequest[]): FlatSolveRequest[] => {
+    const out: FlatSolveRequest[] = [];
+    for (let l = lo, k = left; k > 0; k--) { const mid = 0.5 * (l + hi.s); out.push(request(mid, hi, hi.s)); l = mid; }
+    return [...out, ...end(hi)];
+  };
+  // after the natural size: s_max from it, unless the search ends there (step 2 below)
+  const afterNatural = (nat: SolveRec): FlatSolveRequest[] =>
+    nat.compression[0] <= tol || absorbs(nat) || nat.s >= sHi ? [] : [request(sHi, nat, nat.s)];
+  const none = (): FlatSolveRequest[] => [];
   // 1. the natural size: the smallest s in [s_min, s_max] at which the pins are taut
   //    (bisection on the pull, warm-started from the nearest taut solve)
   const findNatural = (then: () => void) => {
     const bisectNat = (lo: number, hi: SolveRec, left: number) => {
       if (left <= 0) { natural = hi; then(); return; }
       const mid = 0.5 * (lo + hi.s);
-      startSolve(mid, hi.Y, hi.s, (rm) => { if (taut(rm)) bisectNat(lo, rm, left - 1); else bisectNat(mid, hi, left - 1); });
+      startSolve(mid, hi, hi.s, (rm) => { if (taut(rm)) bisectNat(lo, rm, left - 1); else bisectNat(mid, hi, left - 1); },
+        keepHi(mid, hi, left - 1, afterNatural));
     };
     const rec = r1!;
     if (taut(rec)) {
-      startSolve(sLo, rec.Y, 1, (rlo) => { if (taut(rlo)) { natural = rlo; then(); } else bisectNat(sLo, rec, bc.search_steps); });
+      startSolve(sLo, rec, 1, (rlo) => { if (taut(rlo)) { natural = rlo; then(); } else bisectNat(sLo, rec, bc.search_steps); },
+        keepHi(sLo, rec, bc.search_steps, afterNatural));
     } else {
-      startSolve(sHi, rec.Y, 1, (rhi) => {
+      startSolve(sHi, rec, 1, (rhi) => {
         if (!taut(rhi)) { natural = rec; then(); return; }   // never taut: the reference size
         // smallest taut s in (1, s_max]
         const up = (lo: number, hi: SolveRec, left: number) => {
           if (left <= 0) { natural = hi; then(); return; }
           const mid = 0.5 * (lo + hi.s);
-          startSolve(mid, hi.Y, hi.s, (rm) => { if (taut(rm)) up(lo, rm, left - 1); else up(mid, hi, left - 1); });
+          startSolve(mid, hi, hi.s, (rm) => { if (taut(rm)) up(lo, rm, left - 1); else up(mid, hi, left - 1); },
+            keepHi(mid, hi, left - 1, afterNatural));
         };
         up(1, rhi, bc.search_steps);
-      });
+      }, afterNatural(rec));
     }
   };
   // 2. the pin-out size s* >= the natural size at which no judged round is compressed beyond tol
   const bisect = (lo: number, hi: SolveRec, left: number) => {
     if (left <= 0) { best = hi; finalize(); return; }
     const mid = 0.5 * (lo + hi.s);
-    startSolve(mid, hi.Y, hi.s, (rm) => { if (rm.compression[0] <= tol) bisect(lo, rm, left - 1); else bisect(mid, hi, left - 1); });
+    startSolve(mid, hi, hi.s, (rm) => { if (rm.compression[0] <= tol) bisect(lo, rm, left - 1); else bisect(mid, hi, left - 1); },
+      keepHi(mid, hi, left - 1, none));
   };
   const finalize = () => { finished = verdictOf(); };
-  startSolve(1, null, 1, (rec) => {
+  if (!opts.serve) startSolve(1, null, 1, (rec) => {
     r1 = rec;
     findNatural(() => {
       const nat = natural!;
       if (nat.compression[0] <= tol || absorbs(nat)) { best = nat; finalize(); return; }
       if (nat.s >= sHi) { best = null; atHi = nat; finalize(); return; }
-      startSolve(sHi, nat.Y, nat.s, (rhi) => {
+      startSolve(sHi, nat, nat.s, (rhi) => {
         if (rhi.compression[0] > tol) { best = null; atHi = rhi; finalize(); } else bisect(nat.s, rhi, bc.search_steps);
       });
     });
@@ -1235,9 +1316,17 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
     run(deadline = Infinity) {
       while (!finished) {
         if (!cur) break;
+        if (!cur.opt) {
+          // made already (asked for twice), or by a helper; while a helper is on it, wait for it
+          // (it started earlier) — unless this call may not return before the end
+          const got = made.get(cur.key) ?? opts.pool?.take(cur.key);
+          if (got === 'busy' && deadline !== Infinity) return 'running';
+          if (got && got !== 'busy') { finishSolve(got); continue; }
+          cur.opt = makeOpt(cur.s, cur.start ? cur.start.Y : null, cur.sStart);
+        }
         const st = cur.opt.run(deadline);
         if (st === 'running') return 'running';
-        finishSolve();
+        finishSolve(rawOf(cur.opt, cur.t));
         if (deadline !== Infinity && clock() >= deadline && !finished) return 'running';
       }
       return 'done';
@@ -1247,9 +1336,21 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
       const out = new Float64Array(3 * N).fill(NaN);
       if (finished) return (finished as FlatBlockResult).positions;
       const src = Float64Array.from(base);
-      if (cur) free.forEach((p, q) => { src[2 * p] = cur!.opt.x[2 * q]; src[2 * p + 1] = cur!.opt.x[2 * q + 1]; });
+      const opt = cur?.opt;
+      if (opt) free.forEach((p, q) => { src[2 * p] = opt.x[2 * q]; src[2 * p + 1] = opt.x[2 * q + 1]; });
       for (let p = 0; p < N; p++) if (inc[p]) { out[3 * p] = src[2 * p]; out[3 * p + 1] = src[2 * p + 1]; out[3 * p + 2] = 0; }
       return out;
+    },
+    solve(s: number, start: Float64Array | null, sStart: number): FlatServeJob {
+      const t = clock();
+      const opt = makeOpt(s, start, sStart);
+      let raw: FlatSolveRaw | null = null;
+      return {
+        run(deadline = Infinity) {
+          if (!raw && opt.run(deadline) !== 'running') raw = rawOf(opt, t);
+          return raw;
+        },
+      };
     },
     result() { return finished; },
   };

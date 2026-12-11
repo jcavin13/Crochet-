@@ -2,6 +2,7 @@
 // on the main thread. No React, no DOM beyond timers.
 import { createSim, type SimHandle } from '@/core/sim';
 import type { MetricSummary, SimFrame, ToWorker } from './protocol';
+import type { FlatPool, HelperInit } from './flatPool';
 
 export interface DriverOptions {
   /** ms of work per slice. */
@@ -17,6 +18,13 @@ export interface DriverOptions {
    * sent. Display only: the solve is the same.
    */
   backpressure?: boolean;
+  /**
+   * (2026-12-11) schedule the next slice after one that did (almost) no work — the blocked job waiting
+   * for a helper's solve — so that waiting does not spin. Default: `schedule`.
+   */
+  idle?: (fn: () => void) => void;
+  /** (2026-12-11) helpers for the blocked solve (flatPool.ts); speed only, the result is the same */
+  flatPool?: (init: HelperInit) => FlatPool | null;
 }
 
 export function createDriver(o: DriverOptions) {
@@ -59,7 +67,7 @@ export function createDriver(o: DriverOptions) {
       });
     }
     if (st.done) { running = false; return; }
-    o.schedule(pump);
+    if (ms < 1 && o.idle) o.idle(pump); else o.schedule(pump);
   }
   function kick() { if (!running && sim) { running = true; o.schedule(pump); } }
 
@@ -70,7 +78,11 @@ export function createDriver(o: DriverOptions) {
         job = msg.job;
         inFlight = false;
         try {
-          sim = createSim(msg.graph, msg.params, { config: msg.config, uptoRound: msg.uptoRound, blocked: msg.blocked, table: msg.table, pins: msg.pins, pinMode: msg.pinMode });
+          const pool = o.flatPool;
+          sim = createSim(msg.graph, msg.params, {
+            config: msg.config, uptoRound: msg.uptoRound, blocked: msg.blocked, table: msg.table, pins: msg.pins, pinMode: msg.pinMode,
+            flatPool: pool && ((round) => pool({ graph: msg.graph, params: msg.params, config: msg.config, uptoRound: round, pinMode: msg.pinMode ?? 'auto' })),
+          });
         } catch (e) {
           sim = null;
           o.error(job, e instanceof Error ? e.message : String(e));
