@@ -234,8 +234,8 @@ function declaredIsAnalysed(r: GenerateResult, mirror: boolean, where: string) {
 }
 
 // generators v7: the zone grammar's first draws (mandala v2, doily v4, on engine 2) were removed with
-// their seeds; the same grammar is drawn by mandala v5 (engine 7) and doily v8 (engine 8), tested here the same way
-describe('"surprise me" by the zone grammar (mandala v5, doily v8)', () => {
+// their seeds; the same grammar is drawn by mandala v6 and doily v8 (engine 8), tested here the same way
+describe('"surprise me" by the zone grammar (mandala v6, doily v8)', () => {
   it('mandala: valid, flat, deterministic, the symmetry it declares', () => {
     let flatDesigns = 0;
     for (let seed = 1; seed <= 8; seed++) {

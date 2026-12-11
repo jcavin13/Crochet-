@@ -14,9 +14,37 @@ the snowflake designer lives in `snowflake/`, the edging designer in `core/edgin
   "surprise me" sampler, which turns a seed into a spec; its `version` is recorded but no longer
   selects anything.
 
+## Doily version 8, engine 8 (issues G10, G12; 2026-12-11)
+
+What new designs use now: doily "surprise me" **version 8** and mandala "surprise me" **version 6**,
+both on **engine 8** (`LATEST_ENGINE`; each the previous version's draws and judge on the new engine),
+edging generator 3, the oval generator.
+
+- **Why doilies at a size lost the mirror (G10).** Measured with `generator-stats.ts` (doily, 15 cm,
+  seeds 1–200, the first planned round whose mirror model is lost): rays 28, petal ring 12, wedges 10,
+  covered 9, filler 8, star lattice 5 of 81 losses; 28 at round 3 alone, all the same case. A hub or
+  solid round that doubles (`2 dc in each st`) leaves every mirror axis between two stitches (an even
+  repeat with centre odd); a one-stitch ray with a skip beside it, a single loop anchor, an odd wedge
+  or a petal on one stitch can only sit on an axis through a stitch, so the layer had no candidate
+  that kept the mirror. Without a size the judge drew again until a draw kept it (71 %); with a size
+  each draw costs the size cut's plans too, so the judge stopped at the first flat, fitting draw.
+- **Engine 8** adds candidates, only where the round below keeps an axis: rays side by side (no skip),
+  loops anchored by `sc in next 2 sts` (`covered`, `net`), star-point and counterchange wedges and
+  parallel petals centred on every axis (`symWedges`, a leading skip). Engine 0–7 output is unchanged
+  (200-seed hashes at 15 cm equal). Doily version 8 = version 7's draws and judge on engine 8.
+- **Ovals (G12).** An end's increases are spread symmetrically about its middle (an odd count on an
+  even end, which cannot be, costs a little), the side beads land alike from either end of the side,
+  a skip past an end's middle is written `sk next st, dc in next st, ch 1`, picots are placed within
+  each side and end symmetrically, and the chain space after an end's last bead counts with the side.
+  All three oval presets and 118 of 120 grid ovals read and declare D2 (before: none; C2 or no
+  header). The frozen oval presets keep their text.
+
+Numbers before → after (doily, the page's defaults, seeds 1–200; same shared machine): see
+`docs/generators_v7_plan.md` "Follow-up G10 / G12".
+
 ## Generators v7 (seed contract phase 2, 2026-12-10)
 
-What new designs use: doily "surprise me" **version 7**, mandala "surprise me" **version 5**, both on
+What new designs used: doily "surprise me" **version 7**, mandala "surprise me" **version 5**, both on
 **engine 7**; edging **generator 3** ("surprise me" version 6); the oval generator. See
 `docs/generators_v7_plan.md` for the measurements.
 
@@ -34,6 +62,8 @@ measures mirror share, size error, flatness (v0.4.4), chart tangles and time per
 
 ## Older versions
 
+Removed on 2026-12-11: doily "surprise me" version 7 and mandala version 5 (their draws live on in
+doily version 8 and mandala version 6, on engine 8).
 Removed in generators v7: doily "surprise me" versions 1–6, mandala versions 1–4 (and the mandala
 page's four style tabs), edging versions 1–5. A saved page opens on the one sampler left; a saved
 pattern keeps its text.

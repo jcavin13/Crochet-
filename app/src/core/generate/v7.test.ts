@@ -51,11 +51,12 @@ describe('doily random v8 at a size keeps the mirror it asks for (issues G10)', 
   }, 300_000);
 });
 
-describe('mandala random v5', () => {
+// mandala random v5 became version 6 (issues G10, 2026-12-11): the same draws and judge on engine 8
+describe('mandala random v6', () => {
   for (const seed of [2, 5]) {
     it(`seed ${seed}: within 10 % of 30 cm, flat by rule v0.4.4`, () => {
-      const spec = randomMandala(seed, { version: 5, params: WORSTED, sizeCm: 30, symmetry: 8 });
-      expect(spec.engine).toBe(7);
+      const spec = randomMandala(seed, { version: 6, params: WORSTED, sizeCm: 30, symmetry: 8 });
+      expect(spec.engine).toBe(8);
       const r = generateMandala(spec, WORSTED, planMandala(spec, WORSTED));
       expect(Math.abs(r.stats.diameterMm / 10 - 30) / 30).toBeLessThan(0.1);
       expect(r.rounds.filter((x) => x.class !== 'flat' && x.class !== 'n/a')).toEqual([]);

@@ -77,7 +77,7 @@ describe('vintage growth (P1, P2)', () => {
   }, 300_000);
 
   // generators v7: versions 5 (doily) and 3 (mandala) were removed with their seeds; their draws live
-  // on in doily version 8 (engine 8, issues G10) and mandala version 5 (engine 7), which keep these properties
+  // on in doily version 8 (engine 8, issues G10) and mandala version 6 (engine 8), which keep these properties
   it('doily "surprise me" draws vintage growth often, odd orders included', () => {
     const specs = Array.from({ length: 12 }, (_, s) => randomSpec(s, { params: P }, { raw: true }));
     for (const s of specs) expect(s.engine).toBe(8);
@@ -96,7 +96,7 @@ describe('vintage growth (P1, P2)', () => {
 
   it('mandala "surprise me": vintage growth with one late re-cut', () => {
     const m = randomMandala(2, { params: W, growth: 'vintage', mirror: true }, { raw: true });
-    expect(m.engine).toBe(7);
+    expect(m.engine).toBe(8);
     expect(m.rounds.filter((r) => r.regroup !== undefined)).toHaveLength(1);
   }, 300_000);
 

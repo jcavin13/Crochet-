@@ -431,7 +431,7 @@ export default function MandalaDesigner({ state, setState, kindSwitch }: { state
         tools={<>
           <QuickButton icon="grid" pressed={state.mode === 'presets'} onClick={() => { patch({ mode: state.mode === 'presets' ? 'guided' : 'presets' }); setPane('design'); }}>Presets</QuickButton>
           <QuickButton icon="sparkle" pressed={state.mode === 'random'} title="A new mandala: a random variation"
-            onClick={() => { patch({ mode: 'random', seed: Math.floor(Math.random() * 1_000_000), surprise: 5 }); setPane('design'); }}>Surprise me</QuickButton>
+            onClick={() => { patch({ mode: 'random', seed: Math.floor(Math.random() * 1_000_000), surprise: 6 }); setPane('design'); }}>Surprise me</QuickButton>
         </>}
         how={<>
           <p>{MANDALA_INTRO}</p>
@@ -469,7 +469,7 @@ function SurpriseCard({ state, patch, result, params, toGuided, stale }: {
       <div className="dz-seed">
         <label className="dz-label" htmlFor="mz-seed">Variation</label>
         <Input id="mz-seed" inputMode="numeric" value={String(state.seed)} onChange={(e) => { const v = parseInt(e.target.value.replace(/\D/g, ''), 10); patch({ seed: Number.isFinite(v) ? v : 0 }); }} />
-        <Button variant="primary" icon="sparkle" disabled={stale} aria-busy={stale} onClick={() => patch({ seed: Math.floor(Math.random() * 1_000_000), surprise: 5 })}>{stale ? 'Designing…' : 'Another one'}</Button>
+        <Button variant="primary" icon="sparkle" disabled={stale} aria-busy={stale} onClick={() => patch({ seed: Math.floor(Math.random() * 1_000_000), surprise: 6 })}>{stale ? 'Designing…' : 'Another one'}</Button>
       </div>
       <SeedNote seed={state.seed} />
       <GrowthPicker value={state.growth} onChange={(growth) => patch({ growth })} />
