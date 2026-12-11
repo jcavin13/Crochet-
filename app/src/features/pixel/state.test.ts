@@ -9,12 +9,14 @@ import { paramSetById } from '@/core/params';
 import { createRectGrid, createRoundGrid, type RectGrid, type RoundGrid } from '@/core/pixel';
 import type { PatternRecord } from '@/store/types';
 import {
+  UNDO_GROUP_WINDOW_MS,
   addPaletteColor,
   applySurprise,
   availableRoundFolds,
   clampRoundSymOrder,
   clearGrid,
   createHistory,
+  detachExampleTitle,
   floodFillRect,
   floodFillRound,
   initialPixelState,
@@ -24,6 +26,7 @@ import {
   paintRectStroke,
   paintRoundCell,
   pixelSavedDesign,
+  pushGroupedHistory,
   pushHistory,
   rectSymmetryCoords,
   redoHistory,
@@ -31,8 +34,10 @@ import {
   restoreSavedPixelState,
   roundSymmetrySectors,
   switchTechnique,
+  switchTechniqueWithNotice,
   undoHistory,
   updateGridOptions,
+  updateGridTitle,
   updatePaletteColor,
 } from './state';
 
@@ -227,5 +232,76 @@ describe('pixel editor state & editing operations (E1–E6)', () => {
 
     const cleared = clearGrid(init.grid) as RectGrid;
     expect(cleared.cells.every((row) => row.every((c) => c.kind === 'color' && c.key === cleared.palette[0].key))).toBe(true);
+  });
+
+  it('maps rect <-> round geometrically, keeps 24-wide C2C grids without shrinking to 20, and returns a conversion notice (catches Q4)', () => {
+    // 1. 24x24 flat tapestry -> C2C must keep width 24 (not shrink to 20)
+    const bigRect = createRectGrid({ width: 24, height: 24, mode: 'color', baseStitch: 'sc' });
+    const c2cConv = switchTechniqueWithNotice(bigRect, 'rect-c2c', WORSTED);
+    expect((c2cConv.grid as RectGrid).width).toBe(24);
+    expect((c2cConv.grid as RectGrid).height).toBe(24);
+
+    // 2. Rectangular vertical stripe -> round -> back to rect preserves geometric orientation instead of concentric rings
+    let stripe = createRectGrid({ width: 16, height: 16, mode: 'color', baseStitch: 'sc' });
+    const fg = stripe.palette[1].key;
+    for (let r = 0; r < 16; r++) {
+      for (let c = 6; c < 10; c++) stripe = paintRectCell(stripe, r, c, { kind: 'color', key: fg }, 'none');
+    }
+    const toRound = switchTechniqueWithNotice(stripe, 'round-tapestry', WORSTED);
+    expect(toRound.note).toMatch(/round grid/i);
+    const rg = toRound.grid as RoundGrid;
+    // Outer ring should NOT be a uniform concentric ring (top/bottom sectors are fg, left/right sectors are bg!)
+    const outer = rg.cells[rg.rings - 1];
+    const outerFg = outer.filter((c) => c.kind === 'color' && c.key === fg).length;
+    expect(outerFg).toBeGreaterThan(0);
+    expect(outerFg).toBeLessThan(outer.length);
+
+    const backRect = switchTechniqueWithNotice(rg, 'rect-tapestry', WORSTED);
+    expect(backRect.note).toMatch(/flat square/i);
+    const br = backRect.grid as RectGrid;
+    // Centre of recovered grid stays foreground; left/right outer edges stay background
+    expect(br.cells[Math.floor(br.height / 2)][Math.floor(br.width / 2)]).toEqual({ kind: 'color', key: fg });
+    expect(br.cells[Math.floor(br.height / 2)][0]).toEqual({ kind: 'color', key: br.palette[0].key });
+  });
+
+  it('groups rapid typing/slider/colour edits into one undo step within UNDO_GROUP_WINDOW_MS (catches W4)', () => {
+    expect(UNDO_GROUP_WINDOW_MS).toBe(1500);
+    let h = createHistory('Sage');
+    // Typing "R", "Ru", "Rus", "Rust" within 1.5s records ONE undo step
+    h = pushGroupedHistory(h, 'R', 'palette-name:B', 1000);
+    h = pushGroupedHistory(h, 'Ru', 'palette-name:B', 1100);
+    h = pushGroupedHistory(h, 'Rus', 'palette-name:B', 1200);
+    h = pushGroupedHistory(h, 'Rust', 'palette-name:B', 1300);
+    expect(h.present).toBe('Rust');
+    expect(h.past).toEqual(['Sage']);
+    h = undoHistory(h);
+    expect(h.present).toBe('Sage');
+
+    // Different group key or expired window records a new undo step
+    h = pushGroupedHistory(h, 'Rust', 'palette-name:B', 2000);
+    h = pushGroupedHistory(h, 'Rusty', 'palette-name:B', 4000); // > 1500ms gap
+    expect(h.past).toEqual(['Sage', 'Rust']);
+    h = pushGroupedHistory(h, '#a04020', 'palette-hex:B', 4100); // different group key
+    expect(h.past).toEqual(['Sage', 'Rust', 'Rusty']);
+  });
+
+  it('clears the loaded example title once edited or converted and preserves custom titles (catches W5)', () => {
+    const init = initialPixelState();
+    expect(init.sourceKind).toBe('example');
+    expect(init.grid.title).toBe('Tapestry Diamond Coaster');
+
+    // Editing detaches the example title so it won't save a round mat as "Tapestry Diamond Coaster"
+    const detached = detachExampleTitle(init.grid, init.sourceKind);
+    expect(detached.grid.title).toBeUndefined();
+    expect(detached.sourceKind).toBe('custom');
+
+    // Custom titles survive subsequent edits
+    const named = updateGridTitle(detached.grid, 'My round mat');
+    expect(named.title).toBe('My round mat');
+    expect(detachExampleTitle(named, 'custom').grid.title).toBe('My round mat');
+
+    // Surprise me sets sourceKind to 'seed'
+    const seeded = applySurprise(init, WORSTED);
+    expect(seeded.sourceKind).toBe('seed');
   });
 });

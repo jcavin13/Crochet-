@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-Render PNG contact sheets for all frozen Pixel Crochet examples and 20 seeds per generator (D1).
+Render PNG contact sheets for all frozen Pixel Crochet examples and 24 seeds per generator (Q1/Q2).
 
 Usage:
-  cd repo/app && npx tsx src/core/pixel/export-contact-data.ts
+  cd repo/app && npm run pixel:contacts
   python3 ../docs/pixel/render_contact_sheets.py
 """
 import json
@@ -147,7 +147,7 @@ def render_sheet(title: str, items: list[dict], cols: int, out_file: Path, tile_
 def main():
     raw = json.loads(DATA.read_text("utf-8"))
     render_sheet(
-        "Pixel Crochet - All 19 Frozen Examples (D1)",
+        "Pixel Crochet - All 19 Frozen Examples (Q2/Q3)",
         raw["examples"],
         cols=5,
         out_file=ROOT / "contact-sheet-examples.png",
@@ -160,9 +160,9 @@ def main():
         for it in items:
             rect_flat.append({"label": f"{tech}: {it['label']}", "sub": it["sub"], "grid": it["grid"]})
     render_sheet(
-        "Pixel Crochet - Rectangular Generators (20 Seeds x 4 Techniques = 80 Designs)",
+        "Pixel Crochet - Rectangular Generators (24 Seeds x 4 Techniques = 96 Designs)",
         rect_flat,
-        cols=10,
+        cols=8,
         out_file=ROOT / "contact-sheet-rect-seeds.png",
         tile_w=175,
         tile_h=195,
@@ -173,9 +173,9 @@ def main():
         for it in items:
             round_flat.append({"label": f"{tech}: {it['label']}", "sub": it["sub"], "grid": it["grid"]})
     render_sheet(
-        "Pixel Crochet - Round Generators (20 Seeds x 3 Techniques = 60 Designs)",
+        "Pixel Crochet - Round Generators (24 Seeds x 3 Techniques = 72 Designs)",
         round_flat,
-        cols=10,
+        cols=8,
         out_file=ROOT / "contact-sheet-round-seeds.png",
         tile_w=175,
         tile_h=195,

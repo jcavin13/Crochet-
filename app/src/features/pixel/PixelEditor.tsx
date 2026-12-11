@@ -73,20 +73,23 @@ import {
   clampRoundSymOrder,
   clearGrid,
   createHistory,
+  detachExampleTitle,
   floodFillRect,
   floodFillRound,
   paintRectStroke,
   paintRoundStroke,
   pixelSavedDesign,
+  pushGroupedHistory,
   pushHistory,
   redoHistory,
   removePaletteColor,
   replanForParams,
   resolveParams,
   restoreSavedPixelState,
-  switchTechnique,
+  switchTechniqueWithNotice,
   undoHistory,
   updateGridOptions,
+  updateGridTitle,
   updatePaletteColor,
   type HistoryStack,
   type PaintTool,
@@ -111,11 +114,11 @@ const RELIEF_LABELS: Record<PixelStitchKind, string> = {
   bp: 'Back post (bpdc)',
   blo: 'Back loop (blo)',
   flo: 'Front loop (flo)',
-  bobble: 'Bobble (5-dc cl)',
-  popcorn: 'Popcorn (pc)',
+  bobble: 'Bobble stitch (5-dc cluster)',
+  popcorn: 'Popcorn stitch',
   puff: 'Puff stitch',
-  short: 'Short (sc)',
-  tall: 'Tall (tr)',
+  short: 'Short stitch (sc)',
+  tall: 'Tall stitch (tr)',
 };
 
 const COUNTER_MAX = 50_000;
@@ -128,8 +131,8 @@ function activeSymmetryLabel(state: PixelEditorState): string | null {
     return null;
   }
   if (state.roundSymmetry === 'mirror') return 'Symmetry on: Mirror';
-  if (state.roundSymmetry === 'rot') return `Symmetry on: ${state.roundSymOrder}-fold repeat`;
-  if (state.roundSymmetry === 'rot-mirror') return `Symmetry on: ${state.roundSymOrder}-fold repeat & mirror`;
+  if (state.roundSymmetry === 'rot') return `Symmetry on: ${state.roundSymOrder} repeats`;
+  if (state.roundSymmetry === 'rot-mirror') return `Symmetry on: ${state.roundSymOrder} repeats & mirror`;
   return null;
 }
 
@@ -200,15 +203,30 @@ export function PixelEditor({
   );
 
   const commitGrid = useCallback(
-    (nextGrid: PixelGrid, extraPatch?: Partial<PixelEditorState>) => {
+    (nextGrid: PixelGrid, extraPatch?: Partial<PixelEditorState>, opts?: { keepExample?: boolean; groupKey?: string }) => {
       const s = stateRef.current;
       if (nextGrid === s.grid && !extraPatch) return;
-      if (nextGrid !== s.grid) setHist((h) => pushHistory(h, nextGrid));
+      let finalGrid = nextGrid;
+      let nextSource = extraPatch?.sourceKind ?? s.sourceKind;
+      if (!opts?.keepExample && extraPatch?.sourceKind === undefined && s.sourceKind === 'example') {
+        const detached = detachExampleTitle(finalGrid, s.sourceKind);
+        finalGrid = detached.grid;
+        nextSource = detached.sourceKind;
+      } else if (!opts?.keepExample && extraPatch?.sourceKind === undefined && s.sourceKind === 'seed') {
+        nextSource = 'custom';
+      }
+      if (finalGrid !== s.grid) {
+        if (opts?.groupKey) {
+          setHist((h) => pushGroupedHistory(h, finalGrid, opts.groupKey!));
+        } else {
+          setHist((h) => pushHistory(h, finalGrid));
+        }
+      }
       const nextOrder =
-        nextGrid.shape === 'round'
-          ? clampRoundSymOrder(nextGrid, extraPatch?.roundSymOrder ?? s.roundSymOrder)
+        finalGrid.shape === 'round'
+          ? clampRoundSymOrder(finalGrid, extraPatch?.roundSymOrder ?? s.roundSymOrder)
           : (extraPatch?.roundSymOrder ?? s.roundSymOrder);
-      setState({ ...s, ...extraPatch, grid: nextGrid, roundSymOrder: nextOrder });
+      setState({ ...s, ...extraPatch, grid: finalGrid, sourceKind: nextSource, roundSymOrder: nextOrder });
     },
     [setState],
   );
@@ -270,12 +288,13 @@ export function PixelEditor({
       if (isStart) {
         strokeBeforeRef.current = s.grid;
       }
-      const next =
+      const painted =
         s.grid.shape === 'rect'
           ? paintRectStroke(s.grid, cells, val, s.rectSymmetry)
           : paintRoundStroke(s.grid, cells, val, s.roundSymmetry, clampRoundSymOrder(s.grid, s.roundSymOrder));
-      if (next !== s.grid) {
-        setState({ ...s, grid: next });
+      if (painted !== s.grid) {
+        const detached = s.sourceKind === 'example' ? detachExampleTitle(painted, s.sourceKind) : { grid: painted, sourceKind: 'custom' as const };
+        setState({ ...s, grid: detached.grid, sourceKind: detached.sourceKind });
       }
     },
     [commitGrid, setState],
@@ -289,6 +308,15 @@ export function PixelEditor({
       setHist((h) => pushHistory({ ...h, present: before }, after));
     }
   }, []);
+
+  // Roll back any stray single-finger tap if the user places a second finger to pinch-zoom (W3)
+  const handleStrokeCancel = useCallback(() => {
+    const before = strokeBeforeRef.current;
+    strokeBeforeRef.current = null;
+    if (before && stateRef.current.grid !== before) {
+      setState({ ...stateRef.current, grid: before });
+    }
+  }, [setState]);
 
   // Live pattern generation (E1: respects state.terms), compilation, v0.4.4 flatness, checks, guide, SVG chart
   const written = useMemo(
@@ -310,8 +338,14 @@ export function PixelEditor({
   }, [compiled.pattern, state.grid.shape, params]);
 
   const checks = useMemo(
-    () => checkPixelGrid(state.grid, params, { flatness, pattern: compiled.pattern }),
-    [state.grid, params, flatness, compiled.pattern],
+    () =>
+      checkPixelGrid(state.grid, params, {
+        flatness,
+        pattern: compiled.pattern,
+        effectivePlan: written.effectivePlan,
+        flatnessConverged: written.flatnessConverged,
+      }),
+    [state.grid, params, flatness, compiled.pattern, written.effectivePlan, written.flatnessConverged],
   );
 
   // The guide and the chart legend name the stitches of THIS pattern, so they use the pattern's own
@@ -566,12 +600,20 @@ export function PixelEditor({
                       className="px-color-input"
                       aria-label={`Shade for yarn ${c.key}`}
                       value={c.hex}
-                      onChange={(e) => commitGrid(updatePaletteColor(state.grid, c.key, { hex: e.target.value }))}
+                      onChange={(e) =>
+                        commitGrid(updatePaletteColor(state.grid, c.key, { hex: e.target.value }), undefined, {
+                          groupKey: `palette:hex:${c.key}`,
+                        })
+                      }
                     />
                     <Input
                       aria-label={`Name for yarn ${c.key}`}
                       value={c.name}
-                      onChange={(e) => commitGrid(updatePaletteColor(state.grid, c.key, { name: e.target.value }))}
+                      onChange={(e) =>
+                        commitGrid(updatePaletteColor(state.grid, c.key, { name: e.target.value }), undefined, {
+                          groupKey: `palette:name:${c.key}`,
+                        })
+                      }
                     />
                     <IconButton
                       icon="trash"
@@ -641,7 +683,7 @@ export function PixelEditor({
           </div>
         )}
 
-        {/* Interactive Zoomable / Pannable Canvas (E3) */}
+        {/* Interactive Zoomable / Pannable Canvas (E3 / W3) */}
         <GridCanvas
           grid={state.grid}
           params={params}
@@ -652,6 +694,7 @@ export function PixelEditor({
           roundSymOrder={effectiveFold}
           onCellsAction={handleCellsAction}
           onStrokeEnd={handleStrokeEnd}
+          onStrokeCancel={handleStrokeCancel}
         />
 
         {/* Symmetry controls while painting (E2: only exact ring divisors on round grids) */}
@@ -686,12 +729,12 @@ export function PixelEditor({
             />
             {(state.roundSymmetry === 'rot' || state.roundSymmetry === 'rot-mirror') && validFolds.length > 0 && (
               <Select
-                aria-label="Matching repeat folds"
+                aria-label="Matching repeats around"
                 value={effectiveFold}
                 onChange={(e) => patchState({ roundSymOrder: Number(e.target.value) })}
               >
                 {validFolds.map((n) => (
-                  <option key={n} value={n}>{n}-fold</option>
+                  <option key={n} value={n}>{n} repeats</option>
                 ))}
               </Select>
             )}
@@ -700,10 +743,10 @@ export function PixelEditor({
 
         <div className="px-stat-strip" aria-live="polite">
           <b>{sizeLabel}</b>
-          <span>· {written.estimatedStitches.toLocaleString('en')} sts</span>
+          <span>· {written.estimatedStitches.toLocaleString('en')} stitches</span>
           <span>· {written.rowCount} {state.grid.shape === 'rect' ? 'rows' : 'rounds'}</span>
         </div>
-        <SeedNote seed={state.seed} />
+        {state.sourceKind === 'seed' && <SeedNote seed={state.seed} />}
       </Card>
 
       {/* Technique, grid size & gauge */}
@@ -713,14 +756,31 @@ export function PixelEditor({
           <Icon name="chevron-down" size={18} />
         </summary>
         <div className="px-details__body">
+          <div className="px-field-grid">
+            <label className="ui-field">
+              <span className="ui-label">Pattern name</span>
+              <Input
+                placeholder="Untitled pixel grid"
+                value={state.grid.title ?? ''}
+                onChange={(e) =>
+                  commitGrid(updateGridTitle(state.grid, e.target.value), { sourceKind: 'custom' }, {
+                    keepExample: true,
+                    groupKey: 'grid:title',
+                  })
+                }
+              />
+            </label>
+          </div>
+
           <Select
             label="Technique (converts your current picture)"
             value={tech}
             onChange={(e) => {
               const nextTech = e.target.value as PixelTechnique;
-              const converted = switchTechnique(state.grid, nextTech, params);
+              const { grid: converted, note } = switchTechniqueWithNotice(state.grid, nextTech, params);
               commitGrid(converted);
               setDoneRows(new Set());
+              if (note) toast(note);
             }}
           >
             {TECHNIQUE_LABELS.map((t) => (
@@ -772,36 +832,36 @@ export function PixelEditor({
                 min={4}
                 max={state.grid.c2c ? 24 : state.grid.mode === 'filet' ? 28 : 42}
                 value={state.grid.width}
-                onChange={(width) => commitGrid(updateGridOptions(state.grid, params, { width }))}
+                onChange={(width) => commitGrid(updateGridOptions(state.grid, params, { width }), undefined, { groupKey: 'slider:width' })}
               />
               <Slider
                 label={state.grid.mode === 'filet' ? 'Rows tall' : state.grid.c2c ? 'Tiles tall' : 'Rows tall'}
                 min={4}
                 max={state.grid.c2c ? 24 : 42}
                 value={state.grid.height}
-                onChange={(height) => commitGrid(updateGridOptions(state.grid, params, { height }))}
+                onChange={(height) => commitGrid(updateGridOptions(state.grid, params, { height }), undefined, { groupKey: 'slider:height' })}
               />
             </div>
           ) : (
             <div className="px-field-grid">
               <Slider
-                label="Rings (rounds)"
+                label="Rounds"
                 min={4}
                 max={14}
                 value={state.grid.rings}
-                onChange={(rings) => commitGrid(updateGridOptions(state.grid, params, { rings }))}
+                onChange={(rings) => commitGrid(updateGridOptions(state.grid, params, { rings }), undefined, { groupKey: 'slider:rings' })}
               />
               {state.grid.mode === 'filet' && (
                 <Select
-                  label="Starting spokes"
+                  label="Starting spaces"
                   value={state.grid.plan[0]?.sectors ?? 6}
                   onChange={(e) =>
                     commitGrid(updateGridOptions(state.grid, params, { startSectors: Number(e.target.value) }))
                   }
                 >
-                  <option value={6}>6 spokes (3-fold / 6-fold)</option>
-                  <option value={8}>8 spokes (4-fold / 8-fold)</option>
-                  <option value={12}>12 spokes (6-fold / 12-fold)</option>
+                  <option value={6}>6 spaces (3 or 6 repeats)</option>
+                  <option value={8}>8 spaces (4 or 8 repeats)</option>
+                  <option value={12}>12 spaces (6 or 12 repeats)</option>
                 </Select>
               )}
             </div>
@@ -844,7 +904,7 @@ export function PixelEditor({
               }
             >
               <option value={3}>{copy('Classic 3-column mesh (dc, ch 2)')}</option>
-              <option value={2}>{copy('Compact 2-column mesh (dc, ch 1 — near square)')}</option>
+              <option value={2}>{copy('Compact 2-column mesh (dc, ch 1 — narrower mesh)')}</option>
             </Select>
           )}
 
@@ -862,8 +922,8 @@ export function PixelEditor({
                 );
               }}
             >
-              <option value={1}>{copy('1 row per cell (dc with post & loop relief)')}</option>
-              <option value={2}>{copy('2 rows per cell (sc bobble + plain sc return)')}</option>
+              <option value={1}>{copy('1 row per square (dc with post & loop stitches)')}</option>
+              <option value={2}>{copy('2 rows per square (sc bobble + plain sc return)')}</option>
             </Select>
           )}
 
@@ -894,13 +954,12 @@ export function PixelEditor({
               </Select>
               <Select
                 label="How unused yarn is handled"
-                value={currentYarnHandling}
+                value={currentYarnHandling === 'bobbins' ? 'carried' : currentYarnHandling}
                 onChange={(e) =>
                   commitGrid(updateGridOptions(state.grid, params, { yarnHandling: e.target.value as YarnHandling }))
                 }
               >
                 <option value="carried">Carried inside stitches (tapestry)</option>
-                <option value="bobbins">Separate bobbins per colour block</option>
                 <option value="floated">Floated across the back</option>
               </Select>
             </div>
@@ -909,7 +968,7 @@ export function PixelEditor({
           {tech === 'round-filet' && (
             <div className="px-actions-row">
               <Toggle
-                label={copy('Add sc finishing rim')}
+                label={copy('Add sc finishing border')}
                 checked={!!(state.grid as RoundGrid).finishingRound}
                 onChange={(finishingRound) => commitGrid(updateGridOptions(state.grid, params, { finishingRound }))}
               />
@@ -976,6 +1035,7 @@ export function PixelEditor({
                 ...state,
                 grid: nextGrid,
                 paramsId: ex.paramsId,
+                sourceKind: 'example',
                 activeColorKey: nextGrid.palette[1]?.key ?? nextGrid.palette[0]?.key ?? 'A',
                 roundSymOrder:
                   nextGrid.shape === 'round'
@@ -1060,7 +1120,7 @@ export function PixelEditor({
               })
             }
           >
-            Save grid file
+            Save grid copy
           </Button>
         </div>
         <p className="muted small terms-note" data-terms-label="chart">{termsLabel}</p>
@@ -1138,36 +1198,36 @@ export function PixelEditor({
               <>
                 <div className="px-metric">
                   <span className="px-metric__label">
-                    Colours / {state.grid.shape === 'rect' ? 'row' : 'round'}
+                    Most colours in one {state.grid.shape === 'rect' ? 'row' : 'round'}
                   </span>
                   <span className="px-metric__val">{checks.metrics.maxColorsPerRow}</span>
                 </div>
                 {currentYarnHandling === 'floated' && (
                   <div className="px-metric">
                     <span className="px-metric__label">Longest float</span>
-                    <span className="px-metric__val">{checks.metrics.longestFloat} sts</span>
+                    <span className="px-metric__val">{checks.metrics.longestFloat} stitches</span>
                   </div>
                 )}
                 <div className="px-metric">
-                  <span className="px-metric__label">Est. ends to weave</span>
+                  <span className="px-metric__label">Yarn ends to weave in (est.)</span>
                   <span className="px-metric__val">{checks.metrics.estimatedEnds}</span>
                 </div>
               </>
             )}
             <div className="px-metric">
-              <span className="px-metric__label">Isolated single cells</span>
+              <span className="px-metric__label">Lone single stitches</span>
               <span className="px-metric__val">{checks.metrics.isolatedCells}</span>
             </div>
             {state.grid.shape === 'round' && (
               <div className="px-metric">
-                <span className="px-metric__label">Join seam touches motif</span>
+                <span className="px-metric__label">Join seam crosses motif</span>
                 <span className="px-metric__val">{checks.metrics.seamMotifRings} rounds</span>
               </div>
             )}
             <div className="px-metric">
-              <span className="px-metric__label">Pattern check</span>
+              <span className="px-metric__label">Pattern status</span>
               <span className="px-metric__val">
-                {compileErrors.length === 0 ? 'Ready' : `${compileErrors.length} issues`}
+                {compileErrors.length === 0 ? 'Good to crochet' : `${compileErrors.length} issues`}
               </span>
             </div>
           </div>
@@ -1201,7 +1261,7 @@ export function PixelEditor({
                     commitGrid(updateGridOptions(state.grid, params, { seamSpoke: checks.metrics.suggestedSeamSpoke }))
                   }
                 >
-                  Move join seam to spoke {checks.metrics.suggestedSeamSpoke + 1} (into background)
+                  Move join seam to position {checks.metrics.suggestedSeamSpoke + 1} (into background)
                 </Button>
               </div>
             )}

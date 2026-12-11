@@ -23,14 +23,16 @@ import {
 
 const TAU = 2 * Math.PI;
 
-/** Tolerance within which `planRoundSolid` prefers clean multiples of `startSectors` (derived: inside v0.4.4 tol = 0.10). */
+/** Tolerance within which `planRoundSolid` prefers clean multiples of `startSectors` (heuristic inside v0.4.4 tol = 0.10). */
 export const SOLID_MULTIPLE_TOL = 0.08;
-/** Lookahead error limits for radial filet spoke doubling (derived: inside v0.4.4 tol = 0.10 / block_tol = 0.20). */
+/** Lookahead error limits for radial filet spoke doubling (heuristics inside v0.4.4 tol = 0.10 / block_tol = 0.20). */
 export const FILET_SPLIT_NOW_TOL = 0.08;
 export const FILET_SPLIT_NEXT_TOL_EARLY = 0.08;
 export const FILET_SPLIT_NEXT_TOL = 0.14;
-/** Minimum held-sector interior dc count before considering a mid-piece 2x split (assumed for readable cell aspect). */
+/** Minimum held-sector interior stitch count before a mid-piece 2x split (assumed heuristic; floor 3). */
 export const FILET_HOLD_BEFORE_SPLIT = 5;
+/** Maximum starting spaces supported for hdc radial filet (derived: above 14, one chain step jumps over ±10% on Round 2). */
+export const FILET_HDC_MAX_START_SECTORS = 14;
 
 const STITCH_NAME: Record<BaseStitch, string> = {
   sc: 'Single crochet',
@@ -77,11 +79,15 @@ export function validateRoundPlanOptions(opts: {
     if (st !== 'dc' && st !== 'hdc') {
       return { ok: false, reason: 'Radial filet uses double crochet or half double crochet posts.' };
     }
+    const maxS0 = st === 'hdc' ? FILET_HDC_MAX_START_SECTORS : 16;
     const s0 = Math.floor(opts.startSectors ?? 6);
-    if (!Number.isFinite(s0) || s0 < 6 || s0 > 16) {
+    if (!Number.isFinite(s0) || s0 < 6 || s0 > maxS0) {
       return {
         ok: false,
-        reason: 'Radial filet needs between 6 and 16 starting spaces so open and filled rounds can stay flat.',
+        reason:
+          st === 'hdc'
+            ? `Half double crochet radial filet supports 6 to ${maxS0} starting spaces so open and filled rounds can both lie flat without taut or sagging chains.`
+            : 'Radial filet needs between 6 and 16 starting spaces so open and filled rounds can stay flat.',
       };
     }
     return { ok: true };
@@ -259,7 +265,7 @@ export function planRoundFilet(
     const canSplitLater =
       prevF >= 3 &&
       fHold >= holdThreshold &&
-      f2 >= 2 &&
+      f2 >= 1 &&
       Math.abs(e2) <= FILET_SPLIT_NOW_TOL &&
       Math.abs(e2Next) <= FILET_SPLIT_NEXT_TOL;
 

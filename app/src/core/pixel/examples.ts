@@ -124,11 +124,11 @@ export const PIXEL_EXAMPLES: readonly PixelExampleSpec[] = [
   },
   {
     id: 'rect-relief-sc-bobble-grid',
-    title: 'Bobble Chevron Relief Swatch',
+    title: 'Bobble Diamond Relief Swatch',
     technique: 'rect-relief',
     matrixCell: 'Flat surface texture',
     paramsId: 'worsted-4_5.0mm',
-    summary: 'Two-row sc bobble relief swatch (texture rows alternate with plain sc return rows) forming a framed centre diamond.',
+    summary: 'Two-row sc bobble relief swatch (bobble rows alternate with plain sc return rows) forming a bold centre diamond.',
     build: FROZEN(rectReliefBobble),
   },
   {
@@ -182,16 +182,16 @@ export const PIXEL_EXAMPLES: readonly PixelExampleSpec[] = [
     technique: 'round-filet',
     matrixCell: 'Round filet lace',
     paramsId: 'thread-10_1.5mm',
-    summary: 'Eight-ring held-spoke radial filet (6 → 12 → 24 spokes) with six-fold compass points and an sc finishing rim.',
+    summary: 'Eight-ring held-spoke radial filet (8 → 16 → 32) with four long cardinal compass points, four minor points, and a clean background join seam.',
     build: FROZEN(roundFiletCompass),
   },
   {
     id: 'round-filet-ring-gradient-wreath',
-    title: 'Ring-Gradient Filet Diamond Wreath',
+    title: 'Ring-Gradient Filet Petal Wreath',
     technique: 'round-filet',
     matrixCell: 'Round filet + colour by ring',
     paramsId: 'fingering-1_2.75mm',
-    summary: 'Eight-ring radial filet diamond wreath changing colour every two rounds (zero carried yarn) with an sc rim.',
+    summary: 'Eight-ring radial filet six-petal wreath changing colour every two rounds (zero carried yarn, join seam in open background).',
     build: FROZEN(roundFiletWreath),
   },
   {
@@ -200,7 +200,7 @@ export const PIXEL_EXAMPLES: readonly PixelExampleSpec[] = [
     technique: 'round-relief',
     matrixCell: 'Round surface texture',
     paramsId: 'worsted-4_5.0mm',
-    summary: 'Six-ring flat dc wheel with 12 raised front-post radial ribs and a recessed back-loop ring (plain Ring 1).',
+    summary: 'Six-ring flat dc wheel with 6 bold front-post spokes and a back-post outer rim (plain Ring 1, join seam in plain background).',
     build: FROZEN(roundReliefWheel),
   },
   {

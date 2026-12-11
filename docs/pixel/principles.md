@@ -80,14 +80,14 @@ and adds bulk **(unverified)**.
 | Rect tapestry (`hdc`) | 1 `hdc` × 1 row | $1.00 u$ | $1.30 u$ | 0.769 | +30.0% taller than wide |
 | Rect tapestry (`dc`) | 1 `dc` × 1 row | $1.00 u$ | $1.90 u$ | 0.526 | +90.0% taller than wide |
 | C2C tiles (`dc`) | 1 tile (`ch 3` + 3 `dc`), alternating axes | $2.45 u$ | $2.45 u$ | 1.000 | Square (`(3w_dc + h_dc)/2`, `c2c.ts`) |
-| Rect filet (3-col `dc`) | 1 shared post + 2 interior (`2 dc` or `ch 2`) | $1.90 u$ shared pitch* (unblocked nom: $3.00 u$ solid / $2.19 u$ open) | $1.90 u$ | 1.000* | Near-square shared blocked pitch (unverified) |
-| Rect filet (2-col `dc`) | 1 shared post + 1 interior (`1 dc` or `ch 1`) | $1.615 u$ shared pitch* (unblocked nom: $2.00 u$ solid / $1.595 u$ open) | $1.90 u$ | 0.850* | Slightly taller than wide (unverified) |
+| Rect filet (3-col `dc`) | 1 shared post + 2 interior (`2 dc` or `ch 2`) | $1.90 u$ shared pitch* (unblocked nom: $3.00 u$ solid / $2.19 u$ open) | $1.90 u$ | 1.000* | Unverified blocked pitch assumption (1.00× height) |
+| Rect filet (2-col `dc`) | 1 shared post + 1 interior (`1 dc` or `ch 1`) | $1.615 u$ shared pitch* (unblocked nom: $2.00 u$ solid / $1.595 u$ open) | $1.90 u$ | 0.850* | Unverified blocked pitch assumption (0.85× height) |
 | Rect relief (1-row `dc`) | 1 stitch (`dc`/`fpdc`/`bpdc`/etc.) × 1 row | $1.00 u$ (1.20 puff, 1.40 pc) | $1.90 u$ | 0.526 | +90.0% taller than wide |
 | Rect relief (2-row `sc` bobble) | 1 stitch × 2 rows (RS texture + WS plain `sc`) | $1.00 u$ | $1.90 u$ | 0.526 | +90.0% taller than wide |
 | Round tapestry (`sc`) | 1 `sc` on ring $k$ | $1.00 u$ | $0.95 u$ | 1.053 | Nearly square at every ring |
 | Round filet (`dc`, held-spoke + doubling) | 1 spoke + $f_k$ `dc` or $c_k$ `ch` | $2.0 u \dots 5.5 u$ (varies by ring) | $1.90 u$ | $1.05 \dots 2.89$ | Varies per ring; polar resampling compensates |
 
-*\*Filet shared-pitch model (unverified): raw nominal `stitch_params.json` gives $3.00 u$ for three `dc` stitches vs $2.19 u$ for a post plus two nominal chains (which would imply filled runs sit 58% wider than open runs). In real rectangular filet fabric, open and filled meshes within the same row share one uniform horizontal pitch and are conventionally near square when blocked. We therefore model one shared pitch per row: $1.00\,h_{\text{dc}} = 1.90 u$ (aspect `1.00`) for classic 3-column filet and $0.85\,h_{\text{dc}} = 1.615 u$ (aspect `0.85`, midway between nominal solid and open widths) for compact 2-column filet. Both shared pitches are unverified craft conventions until measured on real swatches.*
+*\*Filet shared-pitch assumption (unverified): raw unblocked nominal widths from `stitch_params.json` give $3.00 u$ (filled) vs $2.19 u$ (open) for 3-column `dc` filet, and $2.00 u$ (filled) vs $1.595 u$ (open, midpoint $1.7975 u = 0.946 h_{\text{dc}}$) for 2-column `dc` filet. In real rectangular filet fabric, open and filled meshes within the same row share one horizontal pitch determined by tension and blocking; both widths are narrower when blocked vertically than three unblocked `dc` posts laid flat. Because this repository contains no swatch measurements, we adopt two explicit **unverified blocking assumptions** for grid aspect and image resampling: $1.00\,h_{\text{dc}} = 1.90 u$ (aspect `1.00`) for classic 3-column filet and $0.85\,h_{\text{dc}} = 1.615 u$ (aspect `0.85`, narrower than the raw unblocked midpoint of `0.946`) for compact 2-column filet.*
 
 Because cells are rarely 1:1 squares, image-to-grid conversion **must** sample source images using
 the target cell aspect ratio (and for round grids, in polar coordinates using each ring's true
@@ -145,16 +145,28 @@ From `spec/sim_config.json → flatness` and `spec/flatness.md`:
     **2 colours** per row works cleanly; **3 or more colours** in one row become noticeably stiff
     and prone to show-through. Default checker warning threshold: **`> 2` distinct colours** (warns
     at 3+). Because unused yarn is encased inside stitches, loose floats are `0` (no float warning
-    fires), and loose ends are counted as `2` per contiguous vertical row band of each colour
-    (typically `2` per colour, not `2` per island).
-  - *Separate bobbins / intarsia (`'bobbins'`, default for C2C):* each connected colour region uses
-    its own bobbin (`2` ends per region). No carried-strand bulk or loose-float warning applies;
-    `MANY_ENDS` warns when estimated ends exceed `30`.
+    fires). Loose ends are counted as `2` per vertical row band of each colour, starting a new band
+    when a colour is absent for **`> 2` consecutive rows** (`CARRIED_BAND_GAP_ROWS = 2`, unverified
+    craft assumption — carrying a resting colour up 1–2 edge rows is practical, longer gaps are cut).
+    Each cell a colour is carried inside another colour's stitches adds **`1.00 × w_stitch`** of
+    straight horizontal travel yarn (`CARRIED_STRAND_WIDTH_FACTOR = 1.0`, unverified).
+  - *Separate bobbins / intarsia (`'bobbins'`, default for C2C; **flat rows only**):* each connected
+    colour region uses its own bobbin (`2` ends per region). No carried-strand bulk, extra travel
+    yarn, or loose-float warning applies; `MANY_ENDS` warns when estimated ends exceed `30`. Bobbins
+    are **not offered for joined rounds** (working separate bobbins around a closed spiral/joined
+    circle is impractical because each round crosses the same join) and explicitly trigger
+    `ROUND_BOBBINS_IMPRACTICAL` if passed programmatically.
   - *Floated / stranded (`'floated'`):* unused yarn is stranded loosely across the wrong side.
     Floats longer than **7 stitches** warn (`LONG_FLOAT`), and `> 2` colours in one row warn of
-    tangling (`CARRIED_COLORS`).
-  - *Per-colour yardage:* estimated via `core/yarn` (`estimateYarn` on the compiled graph, or
-    `estimateYarnFromCounts` before compilation), subject to the app's ±20% uncalibrated model band.
+    tangling (`CARRIED_COLORS`). Because carrying a floating strand vertically across rows snags
+    more easily than an encased carry, a new band starts when a colour is absent for **`> 1`
+    consecutive row** (`FLOATED_BAND_GAP_ROWS = 1`, unverified craft assumption), and each floated
+    span adds **`1.08 × w_stitch`** per bridged cell (`FLOATED_STRAND_WIDTH_FACTOR = 1.08`,
+    unverified slack allowance so floats do not pucker).
+  - *Per-colour yardage:* stitch yarn is estimated via `core/yarn` (`estimateYarn` on the compiled
+    graph, or `estimateYarnFromCounts` using the solver's effective radial filet plan when present),
+    plus the carried or floated travel allowance above, subject to the app's ±20% uncalibrated model
+    band.
 - **Good vs bad design:**
   - Minimum feature/line width: **1 stitch** is legible for high-contrast vertical/horizontal lines;
     **2 stitches** is safer for diagonals and curves so stepped corners do not break apart visually.
@@ -335,8 +347,17 @@ count, lengthen the chains, re-cut once), our radial filet planner constructs a 
 from `spec/stitch_params.json`:
 
 1. **Centre ring & initial spokes.** Start with a magic ring (`mr`) and $S_1$ spokes
-   ($S_1 \in \{6, 8, 12\}$, default $S_1 = 6$, which doubles cleanly $6 \to 12 \to 24 \to 48$).
-   - Each ring $k$ ($1 \dots R$) has $S_k$ cells separated by $S_k$ radial spokes (`dc` posts).
+   ($S_1 \in \{6, 8, 12, 16\}$ for `dc`; $S_1 \in \{6, 8, 12, 14\}$ for `hdc`, default $S_1 = 6$,
+   which doubles cleanly $6 \to 12 \to 24 \to 48$).
+   - **Maximum `hdc` start spokes (`FILET_HDC_MAX_START_SECTORS = 14`):** On shorter `hdc`
+     rounds ($h = 1.30 u$), starting with `startSectors > 14` (e.g. `16`) makes each single chain
+     step on Round 2 jump by $16 \times 0.85 \times 0.70 u = 9.52 u$ (`23.5%` of Round 2's ideal
+     circumference $40.48 u$), leaping completely over the `[-10%, +10%]` flat band on alternating
+     filled/open grids (`c = 2` is taut at `e = -0.128`, `c = 3` is loose at `e = +0.109`). The
+     planner therefore refuses `hdc` radial filet with `startSectors > 14` with an explicit reason
+     rather than emitting a non-flat round.
+   - Each ring $k$ ($1 \dots R$) has $S_k$ cells separated by $S_k$ radial spokes (`dc` or `hdc`
+     posts).
    - Cell $j \in \{0, \dots, S_k - 1\}$ spans from spoke $j$ to spoke $(j+1) \bmod S_k$.
 2. **Independent filled count $f_k$ and open chain count $c_k$ per ring.**
    At ring $k$, the ideal stitch-top radius is $\rho_k = \rho_1 + (k - 1) h_{\text{dc}}$ and the
@@ -375,15 +396,27 @@ from `spec/stitch_params.json`:
      hold $S = 6$ through rings 2–3 and double cleanly at ring 4 instead of cupping on ring 3).
      Because alternating open and filled rounds accumulate real circular-arc loop rises and R4
      scallop growth under v0.4.4, `writeRoundFilet` refines per-ring $(f_k, c_k)$ directly against
-     `analyzeFlatness(..., { rule: 'v0.4.4' })` without changing sector counts or painted cells,
-     eliminating both cupping/ruffling AND `slackOnly` (taut-chain / loose-loop) rounds.
-   - **Measured sweep (`app/src/core/pixel/sweep.ts`):** across **3,072** radial filet grids (all 4
-     parameter sets × `dc` and `hdc` × `startSectors` ∈ {6, 8, 12} × rings 3–14 × finishing rim
-     on/off × 8 fill patterns including all-open, all-filled, odd/even alternating, checker, radial
-     spokes, half-sector, and random 50%): **3,072 / 3,072 (100.00%)** compile cleanly and pass
-     v0.4.4 flatness (**25,344 / 25,344** rounds), with **0** taut-chain rounds, **0** loose-loop
-     rounds, and **0** wrong cells out of **388,608** reconstructed cells. (We do not claim "flat by
-     construction" without proof; this is a measured sweep reproduced by running `sweep.ts`.)
+     `analyzeFlatness(..., { rule: 'v0.4.4' })` (up to `rings + 8` passes, adjusting `openChains`
+     whenever `r.slackOnly`, `nFilled === 0`, or $|\Delta| < 0.7 \cdot n_{\text{filled}} w$,
+     `FILET_SOLVER_OPEN_SWITCH = 0.7`) without changing sector counts or painted cells,
+     eliminating both cupping/ruffling AND `slackOnly` (taut-chain / loose-loop) rounds. If the
+     solver cannot converge, `writeRoundFilet` sets `flatnessConverged: false` and `checkPixelGrid`
+     raises a `SOLVER_NOT_CONVERGED` warning (`ok = false`).
+   - **Measured sweep (`app/scripts/pixel-sweep.ts`, run via `npm run pixel:sweep`):** across
+     **2,400** radial filet grids covering **every ring count `1..20`** (all 20 counts, including
+     ring 13) on `worsted-4_5.0mm` (`dc` `startSectors ∈ {6, 8, 12, 16}`, `hdc`
+     `startSectors ∈ {6, 8, 12, 14}`, 8 fill patterns without rim + 4 core patterns with finishing
+     rim = 1,920 grids) plus cross-parameter-set parity across `dk-3_4.0mm`, `fingering-1_2.75mm`,
+     and `thread-10_1.5mm` (rings `{1, 5, 10, 13, 20}` × 4 core patterns = 480 grids), and
+     verifying `hdc` `startSectors = 16` is refused on all **4 / 4** parameter sets:
+     **2,400 / 2,400 (100.00%)** compile cleanly, converge (`flatnessConverged === true`), and pass
+     v0.4.4 flatness (**25,504 / 25,504** rounds), with **0** taut-chain rounds, **0** loose-loop
+     rounds, **336** grids using `afterBlocking`, and **0** wrong cells out of **562,680**
+     reconstructed cells. Solid rounds across rings `1..20` pass **180 / 180** (`3 / 3` cupping
+     starts refused), and rect relief across **every width `1..9` × every height `1..9`** (81 sizes
+     × 3 base stitches × 6 kinds) passes **1,458 / 1,458** with **0 / 36,450** wrong cells. (We do
+     not claim "flat by construction" without proof; these are measured sweeps reproduced by
+     `npm run pixel:sweep`.)
 
 4. **Same-ring vs ring-to-ring spoke alignment and join arithmetic:**
    - Spoke 0 is `ch 3 (counts as dc)` standing on the join stitch J (`notation: 2` §3.3.1).
@@ -480,3 +513,31 @@ Our writers produce idiomatic, human-followable `.cro` notation that still compi
 - **Notation 2 & exact counts:** Every generated pattern carries `notation: 2`, full headers
   (`title`, `terms`, `params`, `colors` when applicable, `shape: circle` for round grids, `source`,
   `license`), and verified count annotations `(N)` on every row and round.
+
+---
+
+## 7. Craft Check Severity Rules by Technique
+
+`checkPixelGrid` classifies every finding as either **`warning`** (a real structural, geometry,
+or craft problem that sets `ok = false`) or **`info`** (a style note or unavoidable observation
+that informs the maker without marking a valid pattern broken). Severity depends on technique:
+
+| Check code | Colourwork (Tapestry / C2C / Round colour) | Filet (Flat & Round) | Relief (Flat & Round) | Rationale |
+|---|---|---|---|---|
+| `ROUND_NOT_FLAT` | `warning` | `warning` | `warning` | Compiled round cups or ruffles under v0.4.4. |
+| `ROUND_TAUT_CHAINS` | — | `warning` | — | Open chains rely on taut slack (`slackOnly`, $e < 0$). |
+| `ROUND_LOOSE_LOOPS` | — | `warning` | — | Open chains rely on loose slack (`slackOnly`, $e > 0$). |
+| `SOLVER_NOT_CONVERGED` | — | `warning` | — | Radial filet flatness solver failed to converge. |
+| `SEAM_OFF_SPOKE` | `warning` | `warning` | `warning` | Seam spoke does not divide every ring evenly (causes inter-ring shear). |
+| `SEAM_CUTS_MOTIF` | `warning` if a cleaner aligned spoke exists; `info` otherwise | `warning` if a cleaner aligned spoke exists; `info` otherwise | `warning` if a cleaner aligned spoke exists; `info` otherwise | Surfaces every motif-crossing seam while distinguishing movable seams from all-ring/concentric motifs where no aligned spoke avoids it. |
+| `CARRIED_COLORS` | `warning` (`> 2` colours in one row/round under carried/floated) | — | — | Too many carried/stranded yarns add bulk or tangle. |
+| `LONG_FLOAT` | `warning` (`> 7` stitches under floated) | — | — | Long back strands snag easily. |
+| `MANY_ENDS` | `warning` (`> 30` estimated ends) | — | — | Excessive yarn tails to weave in. |
+| `ROUND_BOBBINS_IMPRACTICAL` | `warning` (round colourwork with `bobbins`) | — | — | Separate bobbins are impractical around joined rounds. |
+| `WIDE_RELIEF` | — | — | `warning` (excess width `> 10%` or adjacent `popcorn`/`puff`) | Wide textured stitches distort flat row/round width. |
+| `RING1_RELIEF_FALLBACK` | — | — | `warning` | Magic ring has no posts or top loops; Ring 1 `fp`/`bp`/`blo`/`flo` fall back to plain stitches. |
+| `FILET_CORNER_ONLY` | — | `warning` | — | Diagonal filet blocks touching only at a shared post are structurally delicate. |
+| `ISOLATED_CELLS` | `warning` | `warning` | **`info`** | Single-cell colour dots add colour changes and confetti, and stray filet dots muddy mesh pictures, whereas scattered single bobbles/puffs/popcorns are a standard relief texture. |
+| `NARROW_FEATURE` | **`info`** | **`info`** | *(omitted)* | Section 4.1 explicitly notes 1-stitch lines are legible in high contrast; 1-stitch relief ribs/lines are intentional. |
+| `MIXED_HEIGHT` | — | — | **`info`** | Mixing `short`/`tall` with base stitches changes row height locally; intentional when balanced. |
+| `ROUND_BLOCKING_NOTE` | `info` | `info` | `info` | Round is flat after blocking ($0.10 < e_{\min} \le 0.20$). |

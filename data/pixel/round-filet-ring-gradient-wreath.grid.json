@@ -239,57 +239,57 @@
     [
       {
         "kind": "filet",
-        "filled": true
+        "filled": false
       },
       {
         "kind": "filet",
-        "filled": true
+        "filled": false
       },
       {
         "kind": "filet",
-        "filled": true
+        "filled": false
       },
       {
         "kind": "filet",
-        "filled": true
+        "filled": false
       },
       {
         "kind": "filet",
-        "filled": true
+        "filled": false
       },
       {
         "kind": "filet",
-        "filled": true
+        "filled": false
       },
       {
         "kind": "filet",
-        "filled": true
+        "filled": false
       },
       {
         "kind": "filet",
-        "filled": true
+        "filled": false
       },
       {
         "kind": "filet",
-        "filled": true
+        "filled": false
       },
       {
         "kind": "filet",
-        "filled": true
+        "filled": false
       },
       {
         "kind": "filet",
-        "filled": true
+        "filled": false
       },
       {
         "kind": "filet",
-        "filled": true
+        "filled": false
       }
     ],
     [
       {
         "kind": "filet",
-        "filled": true
+        "filled": false
       },
       {
         "kind": "filet",
@@ -333,7 +333,7 @@
       },
       {
         "kind": "filet",
-        "filled": true
+        "filled": false
       }
     ],
     [
@@ -666,6 +666,6 @@
     "D",
     "D"
   ],
-  "title": "Ring-Gradient Filet Diamond Wreath",
+  "title": "Ring-Gradient Filet Petal Wreath",
   "seamSpoke": 0
 }

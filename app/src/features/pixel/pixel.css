@@ -52,6 +52,11 @@
   gap: var(--s-1);
 }
 
+.px-zoom-reset {
+  min-width: var(--tap);
+  min-height: var(--tap);
+}
+
 .px-canvas-wrap {
   width: 100%;
   max-width: 520px;

@@ -16,6 +16,7 @@ import {
   type PixelGrid,
   type RectGrid,
   type RoundGrid,
+  type RoundRingPlan,
   type YarnHandling,
 } from './types';
 
@@ -35,7 +36,9 @@ export interface PixelCheckWarning {
     | 'RING1_RELIEF_FALLBACK'
     | 'ROUND_NOT_FLAT'
     | 'ROUND_TAUT_CHAINS'
-    | 'ROUND_LOOSE_LOOPS';
+    | 'ROUND_LOOSE_LOOPS'
+    | 'SOLVER_NOT_CONVERGED'
+    | 'ROUND_BOBBINS_IMPRACTICAL';
   severity: CheckSeverity;
   /** Plain-language message suitable for showing on screen (written in US terms). */
   message: string;
@@ -117,6 +120,17 @@ export const DEFAULT_CHECK_THRESHOLDS: Required<CheckThresholds> = {
   maxEnds: 30,
   minFeatureWidth: 2,
 };
+
+/** Maximum absent rows before carried yarn is assumed cut and rejoined (+2 ends; unverified assumption). */
+export const CARRIED_BAND_GAP_ROWS = 2;
+/** Maximum absent rows before floated yarn is assumed cut and rejoined (+2 ends; unverified assumption). */
+export const FLOATED_BAND_GAP_ROWS = 1;
+/** Assumed extra yarn length factor per stitch width carried horizontally inside stitches (unverified). */
+export const CARRIED_STRAND_WIDTH_FACTOR = 1.0;
+/** Assumed extra yarn length factor per stitch width floated loosely across the back (unverified ease). */
+export const FLOATED_STRAND_WIDTH_FACTOR = 1.08;
+/** Relative relief row width expansion limit (+10%) before warning (unverified heuristic). */
+export const MAX_RELIEF_WIDTH_EXCESS = 0.1;
 
 /** Determine the most frequent cell key (used as the background value for motif/seam checks). */
 export function backgroundKeyOf(grid: PixelGrid): string {
@@ -223,10 +237,11 @@ function roundColorIslands(grid: RoundGrid): number {
 
 /**
  * Count ends for carried or floated colourwork: 2 ends per contiguous vertical row/round band of
- * each colour (a colour carried across rows 1..16 contributes 2 ends, not 2 per colour island).
- * A gap of >= 2 rows without that colour starts a new band (+2 ends).
+ * each colour. A gap larger than `CARRIED_BAND_GAP_ROWS` (2) for carried yarn or
+ * `FLOATED_BAND_GAP_ROWS` (1) for floated yarn starts a new band (+2 ends; unverified assumptions).
  */
-function carriedOrFloatedEnds(grid: PixelGrid): number {
+function carriedOrFloatedEnds(grid: PixelGrid, handling: YarnHandling): number {
+  const maxGap = handling === 'floated' ? FLOATED_BAND_GAP_ROWS : CARRIED_BAND_GAP_ROWS;
   const rowsByColor = new Map<string, number[]>();
   const R = grid.shape === 'rect' ? grid.height : grid.rings;
   for (let r = 0; r < R; r++) {
@@ -244,7 +259,8 @@ function carriedOrFloatedEnds(grid: PixelGrid): number {
   for (const rows of rowsByColor.values()) {
     let bands = 1;
     for (let i = 1; i < rows.length; i++) {
-      if (rows[i] - rows[i - 1] > 2) bands++;
+      const absentRows = rows[i] - rows[i - 1] - 1;
+      if (absentRows > maxGap) bands++;
     }
     ends += 2 * bands;
   }
@@ -489,31 +505,95 @@ function evaluateSeamAt(grid: RoundGrid, outerSpoke: number, bg: string): number
   return crossings;
 }
 
-/** Estimate yarn usage per colour (using `core/yarn` from compiled Pattern when available). */
+/**
+ * Estimate extra horizontal yarn travel (in metres) per colour for carried or floated colourwork
+ * (R6): carried yarn runs inside non-K stitches on multi-colour rows/rounds; floated yarn spans
+ * non-K stitches between appearances of K with `FLOATED_STRAND_WIDTH_FACTOR` ease. Bobbins = 0.
+ */
+function extraTravelMetersByColor(grid: PixelGrid, params: ParamSet): Map<string, number> {
+  const extra = new Map<string, number>();
+  if (grid.mode !== 'color') return extra;
+  const handling = effectiveYarnHandling(grid);
+  if (handling === 'bobbins') return extra;
+
+  const stitchW = stitchParam(params, grid.baseStitch).width; // mm per stitch
+  const R = grid.shape === 'rect' ? grid.height : grid.rings;
+  const isRound = grid.shape === 'round';
+  const fallback = grid.palette[0]?.key ?? 'A';
+
+  for (let r = 0; r < R; r++) {
+    const keys = grid.cells[r].map((c) => (c.kind === 'color' ? c.key : fallback));
+    const distinct = new Set(keys);
+    if (distinct.size <= 1) continue;
+    const n = keys.length;
+
+    for (const k of distinct) {
+      let travelSts = 0;
+      if (handling === 'carried') {
+        // Carried inside every non-K stitch on this multi-colour row/round
+        for (let i = 0; i < n; i++) if (keys[i] !== k) travelSts++;
+      } else {
+        // Floated: bridges non-K stitches between first & last appearance (or shortest cyclic span)
+        let first = -1;
+        let last = -1;
+        let countK = 0;
+        for (let i = 0; i < n; i++) {
+          if (keys[i] === k) {
+            if (first < 0) first = i;
+            last = i;
+            countK++;
+          }
+        }
+        if (isRound) {
+          // Around a joined round, float spans all non-K stitches except the single longest gap if dropped,
+          // or all non-K stitches when carried continuously round to round
+          travelSts = n - countK;
+        } else if (last > first) {
+          travelSts = last - first + 1 - countK;
+        }
+      }
+      if (travelSts > 0) {
+        const factor = handling === 'floated' ? FLOATED_STRAND_WIDTH_FACTOR : CARRIED_STRAND_WIDTH_FACTOR;
+        const meters = (travelSts * stitchW * factor) / 1000;
+        extra.set(k, (extra.get(k) ?? 0) + meters);
+      }
+    }
+  }
+  return extra;
+}
+
+/** Estimate yarn usage per colour (using `core/yarn`, plus carried/floated strand travel and effectivePlan fallback). */
 function computeYarnUsage(
   grid: PixelGrid,
   params: ParamSet,
   pattern?: Pattern,
+  effectivePlan?: readonly RoundRingPlan[],
 ): { yarnByColor: ColorYarnUsage[]; totalYarnMeters: number; totalYarnYards: number } {
   const palByKey = new Map(grid.palette.map((p) => [p.key, p]));
+  const extraTravel = extraTravelMetersByColor(grid, params);
 
   if (pattern) {
     const est = estimateYarn(pattern, params);
     const yarnByColor: ColorYarnUsage[] = [];
+    let totalMeters = 0;
     if (est.byColor && Object.keys(est.byColor).length > 0) {
       for (const [key, amt] of Object.entries(est.byColor)) {
         const pal = palByKey.get(key);
+        const addM = extraTravel.get(key) ?? 0;
+        const meters = amt.meters + addM;
+        totalMeters += meters;
         yarnByColor.push({
           key,
           name: pal?.name ?? (key === 'main' ? 'Main yarn' : `Color ${key}`),
           hex: pal?.hex ?? '#888888',
-          meters: amt.meters,
-          yards: metersToYards(amt.meters),
-          grams: amt.grams,
+          meters,
+          yards: metersToYards(meters),
+          grams: amt.grams !== undefined && amt.meters > 0 ? amt.grams * (meters / amt.meters) : amt.grams,
         });
       }
     } else {
       const p0 = grid.palette[0];
+      totalMeters = est.total.meters;
       yarnByColor.push({
         key: p0?.key ?? 'A',
         name: p0?.name ?? 'Main yarn',
@@ -525,12 +605,13 @@ function computeYarnUsage(
     }
     return {
       yarnByColor,
-      totalYarnMeters: est.total.meters,
-      totalYarnYards: metersToYards(est.total.meters),
+      totalYarnMeters: totalMeters,
+      totalYarnYards: metersToYards(totalMeters),
     };
   }
 
   // Fallback when no compiled Pattern is passed: estimate per colour from cell stitch counts
+  // (using the flatness solver's `effectivePlan` when supplied for round filet — R6)
   const countsByKey = new Map<string, Record<string, number>>();
   const addCount = (key: string, st: string, n: number) => {
     let rec = countsByKey.get(key);
@@ -558,15 +639,16 @@ function computeYarnUsage(
           if (!filled) addCount(fallbackKey, 'ch', step - 1);
         } else {
           const k = cell.kind === 'stitch' ? cell.stitch : 'plain';
-          const st = k === 'bobble' ? 'dc' : k === 'popcorn' ? 'pc' : k === 'puff' ? 'puff' : k === 'short' ? 'sc' : k === 'tall' ? (grid.baseStitch === 'dc' ? 'tr' : 'dc') : grid.baseStitch;
+          const st = k === 'bobble' ? 'dc' : k === 'popcorn' ? 'popcorn' : k === 'puff' ? 'puff' : k === 'short' ? 'sc' : k === 'tall' ? (grid.baseStitch === 'dc' ? 'tr' : 'dc') : grid.baseStitch;
           addCount(fallbackKey, st, 1);
           if ((grid.reliefRowsPerCell ?? 1) === 2) addCount(fallbackKey, grid.baseStitch, 1);
         }
       }
     }
   } else {
+    const plan = effectivePlan ?? grid.plan;
     for (let r = 0; r < grid.rings; r++) {
-      const p = grid.plan[r];
+      const p = plan[r] ?? grid.plan[r];
       const ringKey = grid.ringColors?.[r] ?? fallbackKey;
       for (const cell of grid.cells[r]) {
         if (grid.mode === 'color') {
@@ -588,14 +670,16 @@ function computeYarnUsage(
   for (const [key, counts] of countsByKey) {
     const est = estimateYarnFromCounts(counts, params);
     const pal = palByKey.get(key);
-    totalMeters += est.total.meters;
+    const addM = extraTravel.get(key) ?? 0;
+    const meters = est.total.meters + addM;
+    totalMeters += meters;
     yarnByColor.push({
       key,
       name: pal?.name ?? `Color ${key}`,
       hex: pal?.hex ?? '#888888',
-      meters: est.total.meters,
-      yards: metersToYards(est.total.meters),
-      grams: est.total.grams,
+      meters,
+      yards: metersToYards(meters),
+      grams: est.total.grams !== undefined && est.total.meters > 0 ? est.total.grams * (meters / est.total.meters) : est.total.grams,
     });
   }
   return {
@@ -613,6 +697,10 @@ export function checkPixelGrid(
     thresholds?: CheckThresholds;
     flatness?: FlatnessReport;
     pattern?: Pattern;
+    /** Effective radial filet plan from `writeRoundFilet` (used by yardage fallback — R6). */
+    effectivePlan?: readonly RoundRingPlan[];
+    /** Whether the radial filet flatness solver converged (from `writeRoundFilet` — R3). */
+    flatnessConverged?: boolean;
   } = {},
 ): PixelCheckReport {
   const th: Required<CheckThresholds> = { ...DEFAULT_CHECK_THRESHOLDS, ...(opts.thresholds ?? {}) };
@@ -648,10 +736,17 @@ export function checkPixelGrid(
     }
 
     if (yarnHandling === 'bobbins') {
+      if (isRound) {
+        warnings.push({
+          code: 'ROUND_BOBBINS_IMPRACTICAL',
+          severity: 'warning',
+          message: 'Separate bobbins tangle in joined rounds — carry unused yarn inside stitches or float it across the back instead.',
+        });
+      }
       const islands = grid.shape === 'rect' ? rectColorIslands(grid) : roundColorIslands(grid);
       estimatedEnds = Math.max(2, islands * 2);
     } else {
-      estimatedEnds = Math.max(2, carriedOrFloatedEnds(grid));
+      estimatedEnds = Math.max(2, carriedOrFloatedEnds(grid, yarnHandling));
     }
 
     if (badColorRows.length > 0) {
@@ -727,7 +822,7 @@ export function checkPixelGrid(
       adjacentWideStitches += rowAdj;
       const excess = (sumW - n * baseW) / (n * baseW);
       if (excess > maxReliefWidthExcess) maxReliefWidthExcess = excess;
-      if (rowAdj > 0 || excess > 0.1) wideRows.push(r + 1);
+      if (rowAdj > 0 || excess > MAX_RELIEF_WIDTH_EXCESS) wideRows.push(r + 1);
     }
 
     if (wideRows.length > 0) {
@@ -760,7 +855,10 @@ export function checkPixelGrid(
     }
   }
 
-  // Isolated cells, filet corner-only cells, and narrow features (now real warnings per B2 & D1!)
+  // Per-technique severity rules (R4, documented in docs/pixel/principles.md):
+  // - FILET_CORNER_ONLY: warning (mesh structure weakens without orthogonal bridges)
+  // - ISOLATED_CELLS: warning on colourwork & filet (extra ends / floating block), info on relief (scattered bobbles/texture are standard)
+  // - NARROW_FEATURE: info on colourwork & filet (1-stitch lines are legible, widening is stylistic), omitted on relief
   const isolatedCells = countIsolatedCells(grid, bg);
   const filetCornerOnlyCells = countFiletCornerOnlyCells(grid);
   const narrowFeatures = countNarrowFeatures(grid, bg, th.minFeatureWidth);
@@ -769,25 +867,36 @@ export function checkPixelGrid(
     warnings.push({
       code: 'FILET_CORNER_ONLY',
       severity: 'warning',
-      message: `${filetCornerOnlyCells} filled filet cell${filetCornerOnlyCells === 1 ? '' : 's'} connect only at diagonal corners — add orthogonal bridges so the shape holds together.`,
+      message: `${filetCornerOnlyCells} filled filet block${filetCornerOnlyCells === 1 ? '' : 's'} touch only at corners — add side-by-side bridges so the lace holds its shape.`,
     });
   }
   if (isolatedCells > 0) {
-    warnings.push({
-      code: 'ISOLATED_CELLS',
-      severity: 'warning',
-      message: `${isolatedCells} single isolated cell${isolatedCells === 1 ? '' : 's'} with no matching neighbour — remove stray dots or widen them to at least 2 cells.`,
-    });
+    if (grid.mode === 'stitch') {
+      warnings.push({
+        code: 'ISOLATED_CELLS',
+        severity: 'info',
+        message: `${isolatedCells} single textured stitch${isolatedCells === 1 ? '' : 'es'} surrounded by plain stitches (scattered relief texture).`,
+      });
+    } else {
+      warnings.push({
+        code: 'ISOLATED_CELLS',
+        severity: 'warning',
+        message:
+          grid.mode === 'filet'
+            ? `${isolatedCells} lone filled block${isolatedCells === 1 ? '' : 's'} with no neighbouring block — connect it or widen it to at least 2 blocks.`
+            : `${isolatedCells} lone single-stitch dot${isolatedCells === 1 ? '' : 's'} — remove stray dots or widen them to at least 2 stitches.`,
+      });
+    }
   }
   if (narrowFeatures > 0 && grid.mode !== 'stitch') {
     warnings.push({
       code: 'NARROW_FEATURE',
-      severity: 'warning',
-      message: `${narrowFeatures} 1-cell-wide feature run${narrowFeatures === 1 ? '' : 's'} — widening motifs to at least 2 cells improves clarity.`,
+      severity: 'info',
+      message: `${narrowFeatures} single-stitch-wide line${narrowFeatures === 1 ? '' : 's'} — fine lines still show, though 2 or more stitches wide reads more boldly.`,
     });
   }
 
-  // Round seam placement check (A4: only aligned common spokes!)
+  // Round seam placement check (A4: only aligned common spokes; Q3: always surface seam crossings honestly)
   let seamCutsMotif = false;
   let seamMotifRings = 0;
   let suggestedSeamSpoke = 0;
@@ -803,7 +912,7 @@ export function checkPixelGrid(
       warnings.push({
         code: 'SEAM_OFF_SPOKE',
         severity: 'warning',
-        message: `Join seam position ${wrappedRaw} does not align across all rounds; it was snapped to shared spoke ${effectiveSpoke} (valid positions: ${alignedSpokes.join(', ')}).`,
+        message: `Join seam position ${wrappedRaw + 1} does not line up across all rounds; snapped to shared position ${effectiveSpoke + 1}.`,
       });
     }
 
@@ -821,21 +930,38 @@ export function checkPixelGrid(
     }
     suggestedSeamSpoke = bestSpoke;
 
-    // Warn if seam cuts the motif AND there is a strictly cleaner aligned spoke (or seam cuts >= half the rings when not a solid ring)
     const allRingsFull = grid.cells.every((row) => row.every((c) => cellKey(c) === cellKey(row[0])));
-    if (seamCutsMotif && !allRingsFull && bestCross < seamMotifRings) {
-      warnings.push({
-        code: 'SEAM_CUTS_MOTIF',
-        severity: 'warning',
-        message: `Join seam passes through foreground cells on ${seamMotifRings} round${seamMotifRings === 1 ? '' : 's'} — move the join seam to spoke ${bestSpoke} (${bestCross} crossing${bestCross === 1 ? '' : 's'}).`,
-      });
+    if (seamCutsMotif) {
+      if (!allRingsFull && bestCross < seamMotifRings) {
+        warnings.push({
+          code: 'SEAM_CUTS_MOTIF',
+          severity: 'warning',
+          message: `The join seam crosses the motif on ${seamMotifRings} round${seamMotifRings === 1 ? '' : 's'} — move it to position ${bestSpoke + 1} (${bestCross} crossing${bestCross === 1 ? '' : 's'}).`,
+        });
+      } else {
+        warnings.push({
+          code: 'SEAM_CUTS_MOTIF',
+          severity: 'info',
+          message: allRingsFull
+            ? `Every round is a full ring of one colour, so the join seam crosses ${seamMotifRings} motif round${seamMotifRings === 1 ? '' : 's'}.`
+            : `The join seam crosses the motif on ${seamMotifRings} round${seamMotifRings === 1 ? '' : 's'} (every aligned join position crosses at least as many).`,
+        });
+      }
     }
   }
 
-  // Optional flatness check (A1: count taut-chain & loose-loop rounds separately and block OK!)
+  // Optional flatness check (A1 & R3: count taut-chain & loose-loop rounds and flag non-convergence!)
   let tautChainRounds = 0;
   let looseLoopRounds = 0;
   let blockingRounds = 0;
+
+  if (opts.flatnessConverged === false) {
+    warnings.push({
+      code: 'SOLVER_NOT_CONVERGED',
+      severity: 'warning',
+      message: 'Could not find a flat stitch count without taut or sagging chains for every round of this radial filet grid — try fewer starting spaces or a different stitch.',
+    });
+  }
 
   if (opts.flatness && opts.flatness.applicable) {
     const badRounds = opts.flatness.rounds.filter((r) => r.class === 'cup' || r.class === 'ruffle');
@@ -873,7 +999,12 @@ export function checkPixelGrid(
     }
   }
 
-  const { yarnByColor, totalYarnMeters, totalYarnYards } = computeYarnUsage(grid, params, opts.pattern);
+  const { yarnByColor, totalYarnMeters, totalYarnYards } = computeYarnUsage(
+    grid,
+    params,
+    opts.pattern,
+    opts.effectivePlan,
+  );
   const ok = warnings.every((w) => w.severity !== 'warning');
 
   return {

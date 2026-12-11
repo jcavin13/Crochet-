@@ -2,7 +2,7 @@
  * Authoring & freezing script for all 19 original Pixel Crochet example patterns (Phase 4 / C5 / D1).
  *
  * Run with:
- *   cd repo/app && npx tsx src/core/pixel/build-examples.ts
+ *   cd repo/app && npm run pixel:examples
  *
  * Writes frozen `data/pixel/<id>.grid.json`, `data/pixel/<id>.cro`, and `data/pixel/MANIFEST_PROPOSED.csv`,
  * asserting for every single pattern:
@@ -14,11 +14,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PALETTES, paletteFrom } from '../blanket/colors';
-import { analyzeFlatness } from '../flatness';
-import { validateGraph } from '../graph';
-import { compilePattern } from '../notation';
-import { paramSetById } from '../params';
+import { PALETTES, paletteFrom } from '../src/core/blanket/colors';
+import { analyzeFlatness } from '../src/core/flatness';
+import { validateGraph } from '../src/core/graph';
+import { compilePattern } from '../src/core/notation';
+import { paramSetById } from '../src/core/params';
 import {
   checkPixelGrid,
   createRectGrid,
@@ -30,8 +30,8 @@ import {
   type PixelTechnique,
   type RectGrid,
   type RoundGrid,
-} from './index';
-import { verifyPixelGraph } from './verify';
+} from '../src/core/pixel';
+import { verifyPixelGraph } from '../src/core/pixel/verify';
 
 const WORSTED = paramSetById('worsted-4_5.0mm')!;
 const DK = paramSetById('dk-3_4.0mm')!;
@@ -192,7 +192,7 @@ function buildAllExamples(): BuiltExampleMeta[] {
     });
   }
 
-  // 5. Rect C2C: Hourglass geometric panel (12x12, dc tiles, 2 colours, bobbins)
+  // 5. Rect C2C: Hourglass geometric panel (12x12, dc tiles, 2 colours, bobbins) — crisp tapered hourglass (Q2)
   {
     const pal = [PAL_BERRY[0], PAL_BERRY[2]];
     const g = createRectGrid({
@@ -201,10 +201,10 @@ function buildAllExamples(): BuiltExampleMeta[] {
     });
     for (let r = 0; r < 12; r++) {
       for (let c = 0; c < 12; c++) {
-        // Clean 2-tile-stepped hourglass: rows 0-1 & 10-11 full width, rows 2-3 & 8-9 width 8, rows 4-7 waist width 4!
+        // Tapered diagonal hourglass: wide 12-tile caps tapering smoothly 10 -> 8 -> 6 -> 4 -> 2 waist
         const dr = Math.abs(r - 5.5);
-        const halfW = dr > 3.8 ? 6 : dr > 1.8 ? 4 : 2;
-        const inGlass = Math.abs(c - 5.5) < halfW;
+        const dc = Math.abs(c - 5.5);
+        const inGlass = dc <= dr + 0.6;
         g.cells[r][c] = { kind: 'color', key: inGlass ? pal[1].key : pal[0].key };
       }
     }
@@ -212,25 +212,26 @@ function buildAllExamples(): BuiltExampleMeta[] {
       id: 'rect-c2c-hourglass-panel',
       title: 'Hourglass Tile C2C Panel',
       technique: 'rect-c2c',
-      matrixCell: 'Rectangular × Colour (C2C tiles)',
+      matrixCell: 'Corner-to-corner tiles',
       paramsId: 'dk-3_4.0mm',
-      summary: 'Corner-to-corner dc tile panel forming a bold stepped two-colour hourglass.',
+      summary: 'Corner-to-corner dc tile panel forming a crisp diagonally tapered two-colour hourglass.',
       grid: g,
     });
   }
 
-  // 6. Rect filet (3-col): Orthogonally bridged twin-diamond insertion (16x10, even-centred -> >= 2 wide tips!)
+  // 6. Rect filet (3-col): Crisp twin hollow diamond insertion (17x11, pointed diamonds with orthogonal bridges — Q2)
   {
     const g = createRectGrid({
-      width: 16, height: 10, mode: 'filet', baseStitch: 'dc', filetMeshWidth: 3,
+      width: 17, height: 11, mode: 'filet', baseStitch: 'dc', filetMeshWidth: 3,
       title: 'Filet Diamond Lattice Insertion',
     });
-    for (let r = 0; r < 10; r++) {
-      for (let c = 0; c < 16; c++) {
-        const border = r === 0 || r === 9;
-        const d1 = Math.abs(c - 3.5) + Math.abs(r - 4.5);
-        const d2 = Math.abs(c - 11.5) + Math.abs(r - 4.5);
-        const filled = border || (d1 <= 3.1 && r >= 2 && r <= 7) || (d2 <= 3.1 && r >= 2 && r <= 7);
+    for (let r = 0; r < 11; r++) {
+      for (let c = 0; c < 17; c++) {
+        const border = r === 0 || r === 10;
+        const d1 = Math.abs(c - 4) + Math.abs(r - 5);
+        const d2 = Math.abs(c - 12) + Math.abs(r - 5);
+        // Hollow pointed diamonds with 2-cell orthogonal wall thickness (zero corner-only cells, crisp points)
+        const filled = border || (d1 >= 2 && d1 <= 3) || (d2 >= 2 && d2 <= 3);
         g.cells[r][c] = { kind: 'filet', filled };
       }
     }
@@ -238,9 +239,9 @@ function buildAllExamples(): BuiltExampleMeta[] {
       id: 'rect-filet-diamond-insertion',
       title: 'Filet Diamond Lattice Insertion',
       technique: 'rect-filet',
-      matrixCell: 'Rectangular × Stitch vs space (3-col dc filet)',
+      matrixCell: 'Flat filet lace',
       paramsId: 'thread-10_1.5mm',
-      summary: 'Classic 3-column dc filet lace insertion with twin solid diamonds framed by top and bottom solid borders.',
+      summary: 'Classic 3-column dc filet lace insertion with twin open-centred pointed diamonds between solid borders.',
       grid: g,
     });
   }
@@ -325,7 +326,7 @@ function buildAllExamples(): BuiltExampleMeta[] {
     });
   }
 
-  // 9. Rect relief (1-row dc): Post-Stitch Relief Diamond Cloth (16x14, dc + fpdc)
+  // 9. Rect relief (1-row dc): Post-Stitch Relief Diamond Cloth (16x14, bold fp raised diamond on bp recessed field — Q2)
   {
     const g = createRectGrid({
       width: 16, height: 14, mode: 'stitch', baseStitch: 'dc', reliefRowsPerCell: 1, rightSideAware: true,
@@ -334,32 +335,33 @@ function buildAllExamples(): BuiltExampleMeta[] {
     const cx = 7.5, cy = 6.5;
     for (let r = 0; r < 14; r++) {
       for (let c = 0; c < 16; c++) {
-        const margin = Math.min(r, 13 - r, c, 15 - c);
         const md = Math.abs(c - cx) + Math.abs(r - cy);
-        const raised = margin === 1 || (md <= 5.2 && md >= 3.0) || md <= 1.5;
-        g.cells[r][c] = { kind: 'stitch', stitch: raised ? 'fp' : 'plain' };
+        const outerFrame = r === 0 || r === 13 || c === 0 || c === 15;
+        const diamondWall = md >= 3.0 && md <= 5.2;
+        const centrePip = md <= 1.6;
+        const st = outerFrame || diamondWall || centrePip ? 'fp' : md < 3.0 ? 'plain' : 'bp';
+        g.cells[r][c] = { kind: 'stitch', stitch: st };
       }
     }
     list.push({
       id: 'rect-relief-fpdc-lattice',
       title: 'Post-Stitch Relief Diamond Cloth',
       technique: 'rect-relief',
-      matrixCell: 'Rectangular × Stitch kind (1-row dc relief)',
+      matrixCell: 'Flat relief (post stitch)',
       paramsId: 'worsted-4_5.0mm',
-      summary: 'Monochrome dc cloth with right-side-aware front-post/back-post framed relief diamond.',
+      summary: 'High-contrast dc relief cloth with a bold front-post diamond and frame over a recessed back-post field (right-side aware).',
       grid: g,
     });
   }
 
-  // 10. Rect relief (2-row sc bobble): Bobble Chevron Relief Swatch (16x10, 2-row sc bobble)
+  // 10. Rect relief (2-row sc bobble): Bobble Diamond Relief Swatch (retitled honestly to match picture — Q2)
   {
     const g = createRectGrid({
       width: 16, height: 10, mode: 'stitch', baseStitch: 'sc', reliefRowsPerCell: 2, rightSideAware: true,
-      title: 'Bobble Chevron Relief Swatch',
+      title: 'Bobble Diamond Relief Swatch',
     });
     for (let r = 0; r < 10; r++) {
       for (let c = 0; c < 16; c++) {
-        // Bold 2-wide raised bobble diamond bars (every bobble has a neighbouring bobble -> 0 isolated cells)
         const cx = 7.5, cy = 4.5;
         const md = Math.abs(c - cx) + Math.abs(r - cy);
         const bob = (md >= 2.8 && md <= 4.6) || (Math.abs(c - cx) <= 0.6 && Math.abs(r - cy) <= 0.6);
@@ -368,11 +370,11 @@ function buildAllExamples(): BuiltExampleMeta[] {
     }
     list.push({
       id: 'rect-relief-sc-bobble-grid',
-      title: 'Bobble Chevron Relief Swatch',
+      title: 'Bobble Diamond Relief Swatch',
       technique: 'rect-relief',
-      matrixCell: 'Rectangular × Stitch kind (2-row sc bobble relief)',
+      matrixCell: 'Flat relief (bobbles)',
       paramsId: 'worsted-4_5.0mm',
-      summary: 'Two-row sc bobble relief swatch (texture rows alternate with plain sc return rows) forming a framed centre diamond.',
+      summary: 'Two-row sc bobble relief swatch (bobble rows alternate with plain sc return rows) forming a bold centre diamond.',
       grid: g,
     });
   }
@@ -402,7 +404,7 @@ function buildAllExamples(): BuiltExampleMeta[] {
     });
   }
 
-  // 12. Round tapestry (turned): 6-point Star Mat (7 rings, sc, turned, 2 colours, seam in background)
+  // 12. Round tapestry (turned): 6-point Star Mat (7 rings, sc, turned, 2 colours, seam strictly in background — Q3)
   {
     const pal = [PAL_OAT_SAGE[0], PAL_OAT_SAGE[2]];
     const g = createRoundGrid({
@@ -415,20 +417,8 @@ function buildAllExamples(): BuiltExampleMeta[] {
       const rn = (r + 0.5) / g.rings;
       for (let s = 0; s < S; s++) {
         const wedge = ((s + 0.5) / S * 6) % 1;
-        const mirrorPos = Math.abs(wedge - 0.5) * 2; // 0 at wedge centre, 1 at seam spoke!
-        const inStar = r === 0 || (rn <= 0.28 + 0.66 * (1 - mirrorPos) && mirrorPos < 0.72);
-        g.cells[r][s] = { kind: 'color', key: inStar ? pal[1].key : pal[0].key };
-      }
-    }
-    // Keep Ring 1 solid background at the seam? Wait: if Ring 1 is all foreground, seam crosses Rnd 1;
-    // leaving Ring 1 background & Rings 2..6 bold star wedges makes seamCrossings = 0 on EVERY ring!
-    for (let r = 0; r < g.rings; r++) {
-      const S = g.cells[r].length;
-      const rn = (r + 0.5) / g.rings;
-      for (let s = 0; s < S; s++) {
-        const wedge = ((s + 0.5) / S * 6) % 1;
-        const mirrorPos = Math.abs(wedge - 0.5) * 2;
-        const inStar = r >= 1 && rn <= 0.30 + 0.65 * (1 - mirrorPos) && mirrorPos < 0.68;
+        const mirrorPos = Math.abs(wedge - 0.5) * 2; // 0 at wedge centre, 1 at seam spoke
+        const inStar = r >= 2 && rn <= 0.34 + 0.62 * (1 - mirrorPos) && mirrorPos < 0.64;
         g.cells[r][s] = { kind: 'color', key: inStar ? pal[1].key : pal[0].key };
       }
     }
@@ -437,14 +427,14 @@ function buildAllExamples(): BuiltExampleMeta[] {
       id: 'round-tapestry-star-mat',
       title: 'Turned Round Tapestry Star Mat',
       technique: 'round-tapestry',
-      matrixCell: 'In the round × Colour (tapestry sc, turned)',
+      matrixCell: 'Round tapestry (turned)',
       paramsId: 'worsted-4_5.0mm',
-      summary: 'Six-fold mirror-symmetric star worked in joined turned sc rounds to cancel lean, with the join seam hidden in the background.',
+      summary: 'Six-fold mirror-symmetric star worked in joined turned sc rounds to cancel lean, with the join seam cleanly in the background (0 motif crossings).',
       grid: g,
     });
   }
 
-  // 13. Round tapestry (blo unturned): Back-Loop Pinwheel Mat (6 rings, sc blo, 2 colours)
+  // 13. Round tapestry (blo unturned): Back-Loop Pinwheel Mat (6 rings, sc blo, 2 colours, seam in background — Q3)
   {
     const pal = [PAL_SEA[0], PAL_SEA[3]];
     const g = createRoundGrid({
@@ -457,9 +447,10 @@ function buildAllExamples(): BuiltExampleMeta[] {
       const rn = (r + 0.5) / g.rings;
       for (let s = 0; s < S; s++) {
         const wedge = ((s + 0.5) / S * 6) % 1;
-        const shifted = (wedge - rn * 0.22 + 1) % 1;
-        // Wide vanes (>= 2 cells on every motif ring r = 2..5) with clean background gap at spoke 0
-        const inVane = r >= 2 && shifted >= 0.12 && shifted <= 0.80;
+        // Curved pinwheel vanes sweeping inside each 1/6 wedge, keeping spoke 0 in background on every ring
+        const startA = 0.10 + (1 - rn) * 0.24;
+        const endA = Math.min(0.86, startA + 0.52);
+        const inVane = r >= 2 && wedge >= startA && wedge <= endA;
         g.cells[r][s] = { kind: 'color', key: inVane ? pal[1].key : pal[0].key };
       }
     }
@@ -468,9 +459,9 @@ function buildAllExamples(): BuiltExampleMeta[] {
       id: 'round-tapestry-blo-pinwheel',
       title: 'Back-Loop Round Pinwheel Mat',
       technique: 'round-tapestry',
-      matrixCell: 'In the round × Colour (tapestry sc blo)',
+      matrixCell: 'Round tapestry (back loop)',
       paramsId: 'dk-3_4.0mm',
-      summary: 'Six-fold rotational pinwheel worked unturned in back-loop-only sc rounds (right side always facing).',
+      summary: 'Six-fold rotational pinwheel worked unturned in back-loop-only sc rounds (right side always facing, join seam in background).',
       grid: g,
     });
   }
@@ -489,8 +480,8 @@ function buildAllExamples(): BuiltExampleMeta[] {
       for (let s = 0; s < S; s++) {
         const wedge = ((s + 0.5) / S * 6) % 1;
         const mirrorPos = Math.abs(wedge - 0.5) * 2;
-        // Bold 6-petal rosette on rings 3..6 (>= 2 cells wide on every petal ring, seam clean in background)
-        const inPetal = r >= 2 && r <= 5 && mirrorPos < (r === 2 ? 0.68 : r === 5 ? 0.55 : 0.72);
+        // Bold 6-petal rosette on rings 3..6 (join seam cleanly in background -> 0 crossings)
+        const inPetal = r >= 2 && r <= 5 && mirrorPos < (r === 2 ? 0.58 : r === 5 ? 0.52 : 0.68);
         g.cells[r][s] = { kind: 'color', key: inPetal ? pal[1].key : pal[0].key };
       }
     }
@@ -530,20 +521,25 @@ function buildAllExamples(): BuiltExampleMeta[] {
     });
   }
 
-  // 16. Round filet: Compass Medallion (8 rings, dc + sc rim, 6-fold solid petals, seam in open background!)
+  // 16. Round filet: 4-Major + 4-Minor Compass Medallion (8 rings, 8-start dc + sc border, seam in background — Q2/Q3)
   {
     const g = createRoundGrid({
-      rings: 8, mode: 'filet', baseStitch: 'dc', startSectors: 6, finishingRound: true,
-      symmetryOrder: 6, title: 'Radial Filet Compass Medallion', params: THREAD,
+      rings: 8, mode: 'filet', baseStitch: 'dc', startSectors: 8, finishingRound: true,
+      symmetryOrder: 4, title: 'Radial Filet Compass Medallion', params: THREAD,
     });
     for (let r = 0; r < g.rings; r++) {
       const S = g.cells[r].length;
       const rn = (r + 0.5) / g.rings;
       for (let s = 0; s < S; s++) {
-        const wedge = ((s + 0.5) / S * 6) % 1;
-        const mirrorPos = Math.abs(wedge - 0.5) * 2; // 0 at wedge centre, 1 at spoke 0
-        // Bold solid compass points leaving spoke 0 open on rings 1..7 (and ring 0 alternating 3-fold or open!)
-        const filled = r >= 1 && rn <= 0.30 + 0.62 * (1 - mirrorPos) && mirrorPos < 0.68;
+        // 8 sub-wedges rotated so spoke 0 (s = 0) lies cleanly in an open valley on EVERY ring (seamCross = 0!)
+        const shiftedAng = (((s + 0.5) / S) + 0.5 / 8) % 1;
+        const subIdx = Math.floor(shiftedAng * 8);
+        const subPos = (shiftedAng * 8) % 1;
+        const mPos = Math.abs(subPos - 0.5) * 2;
+        const isCardinal = subIdx % 2 === 1;
+        const reach = isCardinal ? 0.96 : 0.64;
+        const maxWidth = isCardinal ? 0.64 * (1 - 0.38 * rn) : 0.56 * (1 - 0.30 * rn);
+        const filled = r >= 2 && rn <= reach && mPos < maxWidth && s !== 0;
         g.cells[r][s] = { kind: 'filet', filled };
       }
     }
@@ -552,20 +548,20 @@ function buildAllExamples(): BuiltExampleMeta[] {
       id: 'round-filet-compass-medallion',
       title: 'Radial Filet Compass Medallion',
       technique: 'round-filet',
-      matrixCell: 'In the round × Stitch vs space (radial filet)',
+      matrixCell: 'Round filet lace',
       paramsId: 'thread-10_1.5mm',
-      summary: 'Eight-ring held-spoke radial filet (6 → 12 → 24 spokes) with six-fold compass points and an sc finishing rim.',
+      summary: 'Eight-ring held-spoke radial filet (8 → 16 → 32) with four long cardinal compass points, four minor points, and a clean background join seam.',
       grid: g,
     });
   }
 
-  // 17. Round filet + colour by ring: Ring-Gradient Filet Diamond Wreath (8 rings, dc + sc rim)
+  // 17. Round filet + colour by ring: Ring-Gradient Filet Petal Wreath (retitled honestly to match picture — Q2/Q3)
   {
     const pal = PAL_BERRY.slice(0, 4);
     const ringColors = [pal[0].key, pal[0].key, pal[1].key, pal[1].key, pal[2].key, pal[2].key, pal[3].key, pal[3].key];
     const g = createRoundGrid({
       rings: 8, mode: 'filet', baseStitch: 'dc', startSectors: 6, finishingRound: true,
-      palette: pal, ringColors, symmetryOrder: 6, title: 'Ring-Gradient Filet Diamond Wreath', params: FINGERING,
+      palette: pal, ringColors, symmetryOrder: 6, title: 'Ring-Gradient Filet Petal Wreath', params: FINGERING,
     });
     for (let r = 0; r < g.rings; r++) {
       const S = g.cells[r].length;
@@ -573,27 +569,27 @@ function buildAllExamples(): BuiltExampleMeta[] {
       for (let s = 0; s < S; s++) {
         const wedge = ((s + 0.5) / S * 6) % 1;
         const mirrorPos = Math.abs(wedge - 0.5) * 2;
-        const dr = Math.abs(rn - 0.56) / 0.32;
-        const filled = r >= 1 && dr + mirrorPos * 1.1 <= 1.02;
+        const dr = Math.abs(rn - 0.58) / 0.30;
+        const filled = r >= 2 && dr + mirrorPos * 1.05 <= 0.95 && mirrorPos < 0.62 && s !== 0 && s !== S - 1;
         g.cells[r][s] = { kind: 'filet', filled };
       }
     }
     setBestSeam(g, 'fingering-1_2.75mm');
     list.push({
       id: 'round-filet-ring-gradient-wreath',
-      title: 'Ring-Gradient Filet Diamond Wreath',
+      title: 'Ring-Gradient Filet Petal Wreath',
       technique: 'round-filet',
-      matrixCell: 'In the round × Stitch vs space + colour by ring',
+      matrixCell: 'Round filet lace (colour by ring)',
       paramsId: 'fingering-1_2.75mm',
-      summary: 'Eight-ring radial filet diamond wreath changing colour every two rounds (zero carried yarn) with an sc rim.',
+      summary: 'Eight-ring radial filet six-petal wreath changing colour every two rounds (zero carried yarn, join seam in open background).',
       grid: g,
     });
   }
 
-  // 18. Round relief: Ribbed Post-Stitch Wheel Mat (6 rings, dc; Ring 1 plain dc -> 0 A7 warnings!)
+  // 18. Round relief: Ribbed Post-Stitch Wheel Mat (6 bold fp spokes + bp outer ring, high legibility & 0 seam crossings — Q2/Q3)
   {
     const g = createRoundGrid({
-      rings: 6, mode: 'stitch', baseStitch: 'dc', startSectors: 12, symmetryOrder: 12,
+      rings: 6, mode: 'stitch', baseStitch: 'dc', startSectors: 12, symmetryOrder: 6,
       title: 'Ribbed Post-Stitch Wheel Mat', params: WORSTED,
     });
     for (let r = 0; r < g.rings; r++) {
@@ -602,10 +598,12 @@ function buildAllExamples(): BuiltExampleMeta[] {
         if (r === 0) {
           g.cells[r][s] = { kind: 'stitch', stitch: 'plain' };
         } else {
-          // 12 bold radial fpdc ribs offset away from spoke 0 (at wedge centre), plus blo ring on Rnd 4
-          const wedge = ((s + 0.5) / S * 12) % 1;
-          const isRib = Math.abs(wedge - 0.5) < 0.24;
-          const st = isRib ? 'fp' : r === 3 ? 'blo' : 'plain';
+          // 6 bold, unmistakable fpdc wheel spokes centred in each 1/6 wedge (spoke 0 stays plain!)
+          const wedge = ((s + 0.5) / S * 6) % 1;
+          const mirrorPos = Math.abs(wedge - 0.5) * 2;
+          const isSpoke = mirrorPos < 0.36;
+          const isRimBand = r === 5 && mirrorPos < 0.80;
+          const st = isSpoke ? 'fp' : isRimBand ? 'bp' : 'plain';
           g.cells[r][s] = { kind: 'stitch', stitch: st };
         }
       }
@@ -615,9 +613,9 @@ function buildAllExamples(): BuiltExampleMeta[] {
       id: 'round-relief-ribbed-wheel',
       title: 'Ribbed Post-Stitch Wheel Mat',
       technique: 'round-relief',
-      matrixCell: 'In the round × Stitch kind (dc relief)',
+      matrixCell: 'Round relief (post stitch)',
       paramsId: 'worsted-4_5.0mm',
-      summary: 'Six-ring flat dc wheel with 12 raised front-post radial ribs and a recessed back-loop ring (plain Ring 1).',
+      summary: 'Six-ring flat dc wheel with 6 bold front-post spokes and a back-post outer rim (plain Ring 1, join seam in plain background).',
       grid: g,
     });
   }
@@ -652,7 +650,7 @@ function buildAllExamples(): BuiltExampleMeta[] {
   return list;
 }
 
-const DATA_DIR = fileURLToPath(new URL('../../../../data/pixel/', import.meta.url));
+const DATA_DIR = fileURLToPath(new URL('../../data/pixel/', import.meta.url));
 fs.mkdirSync(DATA_DIR, { recursive: true });
 // Clean old files in data/pixel so no stale example remains
 for (const f of fs.readdirSync(DATA_DIR)) {
@@ -680,11 +678,18 @@ for (const ex of examples) {
   const warns = compiled.diagnostics.filter((d) => d.severity === 'warning');
   const gIssues = compiled.pattern ? validateGraph(compiled.pattern.graph).filter((i) => i.severity === 'error') : [];
   const flat = compiled.pattern ? analyzeFlatness(compiled.pattern.graph, ps, { rule: 'v0.4.4' }) : undefined;
-  const check = checkPixelGrid(ex.grid, ps, { flatness: flat, pattern: compiled.pattern });
+  const check = checkPixelGrid(ex.grid, ps, {
+    flatness: flat,
+    pattern: compiled.pattern,
+    effectivePlan: written.effectivePlan,
+    flatnessConverged: written.flatnessConverged,
+  });
   const rec = compiled.pattern ? verifyPixelGraph(compiled.pattern.graph, ex.grid, ps) : { totalCells: 0, wrongCells: 999, mismatches: [] };
 
   const badFlat = flat?.applicable ? flat.rounds.filter((r) => r.class !== 'flat') : [];
   const tautFlat = flat?.applicable ? flat.rounds.filter((r) => r.slackOnly) : [];
+  const hardWarns = check.warnings.filter((w) => w.severity === 'warning');
+  const infos = check.warnings.filter((w) => w.severity === 'info');
 
   const pass =
     errs.length === 0 &&
@@ -693,8 +698,9 @@ for (const ex of examples) {
     rec.wrongCells === 0 &&
     badFlat.length === 0 &&
     tautFlat.length === 0 &&
+    written.flatnessConverged !== false &&
     check.ok &&
-    check.warnings.length === 0;
+    hardWarns.length === 0;
 
   if (!pass) {
     allOk = false;
@@ -706,11 +712,13 @@ for (const ex of examples) {
       firstMismatch: rec.mismatches[0],
       badFlat: badFlat.map((r) => r.label + ' ' + r.class),
       tautFlat: tautFlat.map((r) => r.label),
-      checkWarnings: check.warnings.map((w) => w.code + ': ' + w.message),
+      checkWarnings: hardWarns.map((w) => w.code + ': ' + w.message),
     });
   } else {
+    const seamTag = ex.grid.shape === 'round' ? ` | seamCross=${check.metrics.seamMotifRings}` : '';
+    const infoTag = infos.length ? ` (${infos.map((i) => i.code).join(',')})` : '';
     console.log(
-      `OK   ${ex.id.padEnd(36)} | ${written.rowCount} rows/rnds | ${written.estimatedStitches} sts | ${rec.totalCells} cells (0 wrong) | 0 warnings | ${
+      `OK   ${ex.id.padEnd(36)} | ${written.rowCount} rows/rnds | ${written.estimatedStitches} sts | ${rec.totalCells} cells (0 wrong) | 0 warnings${infoTag}${seamTag} | ${
         flat?.applicable ? `flat ${flat.rounds.length}/${flat.rounds.length} (0 taut)` : 'rows'
       }`,
     );

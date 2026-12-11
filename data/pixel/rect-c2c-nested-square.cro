@@ -5,29 +5,52 @@ params: worsted-4_5.0mm
 colors: A Butter #f6d98b; B Apricot #f3a96b; C Coral #e76f51
 source: Original geometric pixel crochet pattern
 license: CC0-1.0
-notes: Corner-to-corner tiles worked diagonally from bottom-left to top-right, seen from the right side (the side facing you on Row 1). Row 1 starts in the bottom-left corner; odd rows are worked up and to the left, even rows down and to the right. Change colour on the last yarn-over and pull-through of the stitch immediately before the new colour. Estimated size 19.1 cm x 19.1 cm (Worsted (CYC 4), 5.0 mm hook; estimated gauge, not measured).
+notes: Corner-to-corner tiles worked diagonally from bottom-left to top-right, seen from the right side (the side facing you on Row 1). Row 1 starts in the bottom-left corner; odd rows are worked up and to the left, even rows down and to the right. Each tile is sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp. Change colour on the last yarn-over and pull-through of the stitch immediately before the new colour. Estimated size 19.1 cm x 19.1 cm (Worsted (CYC 4), 5.0 mm hook; estimated gauge, not measured).
 
+# Row 1 tiles: 1 Butter (A).
 Row 1 (A): ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next 2 ch. (1 ch-3 sp)
+# Row 2 tiles: 2 Butter (A).
 Row 2: ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next 2 ch, sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp. (2 ch-3 sps)
+# Row 3 tiles: 3 Butter (A).
 Row 3: ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next 2 ch, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2. (3 ch-3 sps)
+# Row 4 tiles: 4 Butter (A).
 Row 4: ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next 2 ch, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x3. (4 ch-3 sps)
+# Row 5 tiles: 2 Butter (A), 1 Apricot (B), 2 Butter (A).
 Row 5: ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next 2 ch, sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp, change to B, sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp, change to A, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2. (5 ch-3 sps)
+# Row 6 tiles: 2 Butter (A), 2 Apricot (B), 2 Butter (A).
 Row 6: ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next 2 ch, sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp, change to B, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2, change to A, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2. (6 ch-3 sps)
+# Row 7 tiles: 2 Butter (A), 3 Apricot (B), 2 Butter (A).
 Row 7: ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next 2 ch, sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp, change to B, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x3, change to A, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2. (7 ch-3 sps)
+# Row 8 tiles: 2 Butter (A), 4 Apricot (B), 2 Butter (A).
 Row 8: ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next 2 ch, sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp, change to B, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x4, change to A, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2. (8 ch-3 sps)
+# Row 9 tiles: 2 Butter (A), 2 Apricot (B), 1 Coral (C), 2 Apricot (B), 2 Butter (A).
 Row 9: ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next 2 ch, sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp, change to B, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2, change to C, sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp, change to B, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2, change to A, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2. (9 ch-3 sps)
+# Row 10 tiles: 2 Butter (A), 2 Apricot (B), 2 Coral (C), 2 Apricot (B), 2 Butter (A).
 Row 10: ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next 2 ch, sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp, change to B, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2, change to C, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2, change to B, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2, change to A, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2. (10 ch-3 sps)
+# Row 11 tiles: 2 Butter (A), 2 Apricot (B), 3 Coral (C), 2 Apricot (B), 2 Butter (A).
 Row 11: ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next 2 ch, sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp, change to B, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2, change to C, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x3, change to B, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2, change to A, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2. (11 ch-3 sps)
+# Row 12 tiles: 2 Butter (A), 2 Apricot (B), 4 Coral (C), 2 Apricot (B), 2 Butter (A).
 Row 12: ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next 2 ch, sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp, change to B, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2, change to C, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x4, change to B, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2, change to A, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2. (12 ch-3 sps)
+# Row 13 tiles: 2 Butter (A), 2 Apricot (B), 3 Coral (C), 2 Apricot (B), 2 Butter (A).
 Row 13: sl st in next 3 sts, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2, change to B, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2, change to C, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x3, change to B, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2, change to A, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2, sk next ch-3 sp. (11 ch-3 sps)
+# Row 14 tiles: 2 Butter (A), 2 Apricot (B), 2 Coral (C), 2 Apricot (B), 2 Butter (A).
 Row 14: sl st in next 3 sts, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2, change to B, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2, change to C, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2, change to B, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2, change to A, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2, sk next ch-3 sp. (10 ch-3 sps)
+# Row 15 tiles: 2 Butter (A), 2 Apricot (B), 1 Coral (C), 2 Apricot (B), 2 Butter (A).
 Row 15: sl st in next 3 sts, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2, change to B, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2, change to C, sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp, change to B, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2, change to A, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2, sk next ch-3 sp. (9 ch-3 sps)
+# Row 16 tiles: 2 Butter (A), 4 Apricot (B), 2 Butter (A).
 Row 16: sl st in next 3 sts, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2, change to B, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x4, change to A, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2, sk next ch-3 sp. (8 ch-3 sps)
+# Row 17 tiles: 2 Butter (A), 3 Apricot (B), 2 Butter (A).
 Row 17: sl st in next 3 sts, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2, change to B, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x3, change to A, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2, sk next ch-3 sp. (7 ch-3 sps)
+# Row 18 tiles: 2 Butter (A), 2 Apricot (B), 2 Butter (A).
 Row 18: sl st in next 3 sts, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2, change to B, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2, change to A, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2, sk next ch-3 sp. (6 ch-3 sps)
+# Row 19 tiles: 2 Butter (A), 1 Apricot (B), 2 Butter (A).
 Row 19: sl st in next 3 sts, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2, change to B, sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp, change to A, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2, sk next ch-3 sp. (5 ch-3 sps)
+# Row 20 tiles: 4 Butter (A).
 Row 20: sl st in next 3 sts, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x4, sk next ch-3 sp. (4 ch-3 sps)
+# Row 21 tiles: 3 Butter (A).
 Row 21: sl st in next 3 sts, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x3, sk next ch-3 sp. (3 ch-3 sps)
+# Row 22 tiles: 2 Butter (A).
 Row 22: sl st in next 3 sts, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2, sk next ch-3 sp. (2 ch-3 sps)
+# Row 23 tiles: 1 Butter (A).
 Row 23: sl st in next 3 sts, sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp, sk next ch-3 sp. (1 ch-3 sp)
 Fasten off.

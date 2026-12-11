@@ -15,7 +15,12 @@ import { validateGraph } from '../graph';
 import { compilePattern } from '../notation';
 import { paramSetById, paramsFile } from '../params';
 import {
+  CARRIED_BAND_GAP_ROWS,
   DEFAULT_CHECK_THRESHOLDS,
+  FILET_HDC_MAX_START_SECTORS,
+  FILET_HOLD_BEFORE_SPLIT,
+  FILET_SOLVER_OPEN_SWITCH,
+  FLOATED_BAND_GAP_ROWS,
   PIXEL_EXAMPLES,
   PIXEL_GENERATOR_VERSION,
   PIXEL_STITCH_KINDS,
@@ -31,8 +36,10 @@ import {
   generatePixelDesign,
   generateRectPixel,
   generateRoundPixel,
+  gridMaskSimilarity,
   imageToRectGrid,
   imageToRoundGrid,
+  isPlainBullseye,
   minSolidStartSectors,
   pixelChartToSvg,
   planRoundFilet,
@@ -46,6 +53,7 @@ import {
   validSymmetryFolds,
   validateRoundPlanOptions,
   writePixelPattern,
+  type PixelGrid,
   type RectGrid,
   type RoundGrid,
 } from './index';
@@ -141,22 +149,78 @@ describe('A1: round flatness planner, adaptive radial filet, solid validation & 
     }
   });
 
-  it('counts taut-chain rounds separately and refuses to show OK when any round is slackOnly (catches taut chains hiding under OK)', () => {
-    // Construct a radial filet pattern with adaptFlatness: false and force tight open chains to trigger slackOnly
+  it('counts REAL taut-chain rounds separately and refuses to show OK when any round is slackOnly (catches R5 synthetic-only taut test)', () => {
+    // Real taut-chain round from compiling an unadapted alternating radial filet grid (no synthetic mock!)
     const g = createRoundGrid({ rings: 6, mode: 'filet', baseStitch: 'dc', startSectors: 6, params: WORSTED });
-    g.plan[2].openChains = 3; // taut chains on Rnd 3
-    const txt = writePixelPattern(g, { params: WORSTED, adaptFlatness: false }).text;
-    const pat = compileClean(txt, 'forced-taut');
+    for (let r = 0; r < 6; r++) {
+      for (let s = 0; s < g.cells[r].length; s++) g.cells[r][s] = { kind: 'filet', filled: r % 2 === 0 };
+    }
+    const unadapted = writePixelPattern(g, { params: WORSTED, adaptFlatness: false });
+    expect(unadapted.flatnessConverged).toBe(false);
+    const pat = compileClean(unadapted.text, 'real-taut');
     const flat = analyzeFlatness(pat.graph, WORSTED, { rule: 'v0.4.4' });
-    // Verify synthetic slackOnly report blocks ok even if every round has class === 'flat'
-    const syntheticFlat = {
-      ...flat,
-      rounds: flat.rounds.map((r, idx) => (idx === 2 ? { ...r, class: 'flat' as const, slackOnly: true, e: -0.14 } : { ...r, class: 'flat' as const, slackOnly: false })),
-    };
-    const chk = checkPixelGrid(g, WORSTED, { flatness: syntheticFlat });
-    expect(chk.metrics.tautChainRounds).toBe(1);
+    const realTaut = flat.rounds.filter((r) => r.class === 'flat' && r.slackOnly && r.e < 0);
+    expect(realTaut.length).toBeGreaterThanOrEqual(1);
+
+    const chk = checkPixelGrid(g, WORSTED, { flatness: flat, flatnessConverged: unadapted.flatnessConverged });
+    expect(chk.metrics.tautChainRounds).toBeGreaterThanOrEqual(1);
     expect(chk.ok).toBe(false);
-    expect(chk.warnings.some((w) => w.code === 'ROUND_TAUT_CHAINS')).toBe(true);
+    expect(chk.warnings.some((w) => w.code === 'ROUND_TAUT_CHAINS' && w.severity === 'warning')).toBe(true);
+    expect(chk.warnings.some((w) => w.code === 'SOLVER_NOT_CONVERGED' && w.severity === 'warning')).toBe(true);
+  });
+
+  it('refuses hdc radial filet with startSectors > 14 and reports convergence flag cleanly (catches R3 silent solver failure)', () => {
+    expect(FILET_HDC_MAX_START_SECTORS).toBe(14);
+    const bad = validateRoundPlanOptions({ mode: 'filet', rings: 3, baseStitch: 'hdc', startSectors: 16, params: WORSTED });
+    expect(bad.ok).toBe(false);
+    if (!bad.ok) expect(bad.reason).toContain('14');
+    expect(() => planRoundFilet(3, WORSTED, { stitch: 'hdc', startSectors: 16 })).toThrow(/14/);
+
+    // hdc 14 and dc 16 both converge cleanly across alternating rings
+    for (const [st, s0] of [['hdc', 14], ['dc', 16]] as const) {
+      const g = createRoundGrid({ rings: 4, mode: 'filet', baseStitch: st, startSectors: s0, params: WORSTED });
+      for (let r = 0; r < 4; r++) {
+        for (let s = 0; s < g.cells[r].length; s++) g.cells[r][s] = { kind: 'filet', filled: r % 2 === 0 };
+      }
+      const w = writePixelPattern(g, { params: WORSTED });
+      expect(w.flatnessConverged, `${st} s0=${s0}`).toBe(true);
+      const pat = compileClean(w.text, `r3-${st}-${s0}`);
+      const flat = analyzeFlatness(pat.graph, WORSTED, { rule: 'v0.4.4' });
+      expect(flat.rounds.every((r) => r.class === 'flat' && !r.slackOnly)).toBe(true);
+    }
+  });
+
+  it('pins FILET_HOLD_BEFORE_SPLIT = 5 and FILET_SOLVER_OPEN_SWITCH = 0.7 against silent mutation (catches R5)', () => {
+    expect(FILET_HOLD_BEFORE_SPLIT).toBe(5);
+    expect(FILET_SOLVER_OPEN_SWITCH).toBe(0.7);
+
+    // 1. Mutating FILET_HOLD_BEFORE_SPLIT from 5 -> 3 splits dc s0=8 early at Ring 11 (64 instead of 32)
+    //    and hdc s0=8 early at Ring 7 (32 instead of 16).
+    const pDcDefault = planRoundFilet(12, WORSTED, { stitch: 'dc', startSectors: 8 });
+    const pDcMut3 = planRoundFilet(12, WORSTED, { stitch: 'dc', startSectors: 8, maxFilledBeforeSplit: 3 });
+    expect(pDcDefault[10].sectors).toBe(32);
+    expect(pDcMut3[10].sectors).toBe(64);
+
+    const pHdcDefault = planRoundFilet(8, WORSTED, { stitch: 'hdc', startSectors: 8 });
+    const pHdcMut3 = planRoundFilet(8, WORSTED, { stitch: 'hdc', startSectors: 8, maxFilledBeforeSplit: 3 });
+    expect(pHdcDefault[6].sectors).toBe(16);
+    expect(pHdcMut3[6].sectors).toBe(32);
+
+    // 2. Mutating FILET_SOLVER_OPEN_SWITCH from 0.7 -> 0.3 flips Ring 5 of hdc s0=8 R=5
+    //    (14 filled, 2 open; |delta| / (nFilled * w) ≈ 0.43) from adjusting openChains (3 -> 8,
+    //    keeping filledInterior = 2) to adjusting filledInterior instead!
+    const g = createRoundGrid({ rings: 5, mode: 'filet', baseStitch: 'hdc', startSectors: 8, params: WORSTED });
+    for (let r = 0; r < 5; r++) {
+      const S = g.cells[r].length;
+      const k = Math.round(S * 0.9);
+      for (let s = 0; s < S; s++) {
+        g.cells[r][s] = { kind: 'filet', filled: r === 4 ? s < k : r % 2 === 0 };
+      }
+    }
+    const w = writePixelPattern(g, { params: WORSTED });
+    expect(w.flatnessConverged).toBe(true);
+    expect(w.effectivePlan![4].filledInterior).toBe(2);
+    expect(w.effectivePlan![4].openChains).toBeGreaterThan(g.plan[4].openChains);
   });
 
   it('passes v0.4.4 flatness across all 4 parameter sets for dc and hdc up to 14 rings (catches parameter-set scaling drift)', () => {
@@ -339,14 +403,118 @@ describe('B1–B3: yarn-handling checks, per-colour yardage, OK badge strictness
     expect(chk3Bob.warnings.some((w) => w.code === 'CARRIED_COLORS')).toBe(false);
     expect(chk3Bob.ok).toBe(true);
 
-    // B2: isolated cells and filet corner-only cells MUST block ok
+    // B2 / R4: filet corner-only cells MUST warn and block ok
     const badFilet = createRectGrid({ width: 6, height: 6, mode: 'filet' });
     badFilet.cells[1][1] = { kind: 'filet', filled: true };
     badFilet.cells[2][2] = { kind: 'filet', filled: true };
     const chkFilet = checkPixelGrid(badFilet, WORSTED);
     expect(chkFilet.metrics.filetCornerOnlyCells).toBe(2);
-    expect(chkFilet.warnings.some((w) => w.code === 'FILET_CORNER_ONLY')).toBe(true);
+    expect(chkFilet.warnings.find((w) => w.code === 'FILET_CORNER_ONLY')?.severity).toBe('warning');
+    expect(chkFilet.warnings.find((w) => w.code === 'ISOLATED_CELLS')?.severity).toBe('warning');
     expect(chkFilet.ok).toBe(false);
+  });
+
+  it('pins per-technique check severities (R4 & R5: MANY_ENDS/ISOLATED_CELLS cannot silently downgrade to info, relief bobbles stay info, 1-cell lines stay info)', () => {
+    // 1. MANY_ENDS must be 'warning' and set ok = false (catches R5 MANY_ENDS -> info)
+    const manyEnds = createRectGrid({ width: 20, height: 14, mode: 'color', palette: PAL.slice(0, 2), yarnHandling: 'bobbins' });
+    // 16 disconnected 2x2 islands of colour B (spaced by 1-cell gaps) -> 32+2 = 34 ends (> 30) with 0 isolated cells
+    for (let br = 0; br < 4; br++) {
+      for (let bc = 0; bc < 4; bc++) {
+        const r0 = br * 3 + 1;
+        const c0 = bc * 4 + 1;
+        manyEnds.cells[r0][c0] = { kind: 'color', key: PAL[1].key };
+        manyEnds.cells[r0][c0 + 1] = { kind: 'color', key: PAL[1].key };
+        manyEnds.cells[r0 + 1][c0] = { kind: 'color', key: PAL[1].key };
+        manyEnds.cells[r0 + 1][c0 + 1] = { kind: 'color', key: PAL[1].key };
+      }
+    }
+    const chkMany = checkPixelGrid(manyEnds, WORSTED);
+    expect(chkMany.metrics.estimatedEnds).toBeGreaterThan(30);
+    expect(chkMany.warnings.find((w) => w.code === 'MANY_ENDS')?.severity).toBe('warning');
+    expect(chkMany.ok).toBe(false);
+
+    // 2. Colourwork isolated single cells must be 'warning' and set ok = false (catches R5 ISOLATED_CELLS -> info)
+    const strayColor = createRectGrid({ width: 8, height: 8, mode: 'color', palette: PAL.slice(0, 2), yarnHandling: 'carried' });
+    strayColor.cells[3][3] = { kind: 'color', key: PAL[1].key };
+    const chkStrayColor = checkPixelGrid(strayColor, WORSTED);
+    expect(chkStrayColor.warnings.find((w) => w.code === 'ISOLATED_CELLS')?.severity).toBe('warning');
+    expect(chkStrayColor.ok).toBe(false);
+
+    // 3. Relief scattered single bobbles are standard texture -> ISOLATED_CELLS must be 'info' and keep ok = true (R4)
+    const bobbles = createRectGrid({ width: 8, height: 6, mode: 'stitch', baseStitch: 'sc', reliefRowsPerCell: 2 });
+    bobbles.cells[1][2] = { kind: 'stitch', stitch: 'bobble' };
+    bobbles.cells[1][5] = { kind: 'stitch', stitch: 'bobble' };
+    bobbles.cells[4][3] = { kind: 'stitch', stitch: 'bobble' };
+    const chkBob = checkPixelGrid(bobbles, WORSTED);
+    expect(chkBob.warnings.find((w) => w.code === 'ISOLATED_CELLS')?.severity).toBe('info');
+    expect(chkBob.ok).toBe(true);
+
+    // 4. 1-cell-wide line in colourwork/filet is legible -> NARROW_FEATURE is 'info' and keeps ok = true (R4)
+    const thinLine = createRectGrid({ width: 10, height: 6, mode: 'color', palette: PAL.slice(0, 2), yarnHandling: 'carried' });
+    for (let r = 1; r < 5; r++) thinLine.cells[r][4] = { kind: 'color', key: PAL[1].key };
+    const chkThin = checkPixelGrid(thinLine, WORSTED);
+    expect(chkThin.warnings.find((w) => w.code === 'NARROW_FEATURE')?.severity).toBe('info');
+    expect(chkThin.ok).toBe(true);
+
+    // 5. SEAM_CUTS_MOTIF: 'warning' when a cleaner aligned spoke exists, 'info' on concentric bullseye (Q3 & R4)
+    const movable = createRoundGrid({ rings: 5, mode: 'color', baseStitch: 'sc', startSectors: 6, seamSpoke: 0, palette: PAL.slice(0, 2), params: WORSTED });
+    for (let r = 0; r < 5; r++) {
+      movable.cells[r][0] = { kind: 'color', key: PAL[1].key };
+      movable.cells[r][1] = { kind: 'color', key: PAL[1].key };
+    }
+    const chkMov = checkPixelGrid(movable, WORSTED);
+    expect(chkMov.warnings.find((w) => w.code === 'SEAM_CUTS_MOTIF')?.severity).toBe('warning');
+    expect(chkMov.ok).toBe(false);
+
+    const bullseye = buildPixelExample('round-color-by-ring-bullseye')!;
+    const chkBull = checkPixelGrid(bullseye, DK);
+    expect(chkBull.warnings.find((w) => w.code === 'SEAM_CUTS_MOTIF')?.severity).toBe('info');
+    expect(chkBull.ok).toBe(true);
+  });
+
+  it('handles yarn-mode band gaps, carried/floated travel yardage, effectivePlan fallback, and round bobbins refusal (catches R6)', () => {
+    expect(CARRIED_BAND_GAP_ROWS).toBe(2);
+    expect(FLOATED_BAND_GAP_ROWS).toBe(1);
+
+    // 1. Gap of 2 rows between colour B bands: carried bridges <= 2 rows (4 ends total), floated splits > 1 row (6 ends total)
+    const gapGrid = createRectGrid({ width: 8, height: 6, mode: 'color', palette: PAL.slice(0, 2), yarnHandling: 'carried' });
+    for (const r of [0, 1, 4, 5]) {
+      for (let c = 2; c < 6; c++) gapGrid.cells[r][c] = { kind: 'color', key: PAL[1].key };
+    }
+    const chkGapCarried = checkPixelGrid(gapGrid, WORSTED);
+    const chkGapFloated = checkPixelGrid({ ...gapGrid, yarnHandling: 'floated' }, WORSTED);
+    expect(chkGapCarried.metrics.estimatedEnds).toBe(4);
+    expect(chkGapFloated.metrics.estimatedEnds).toBe(6);
+
+    // 2. Carried and floated travel yarn both strictly exceed bobbins on the same 2-colour motif
+    const motif = createRectGrid({ width: 16, height: 8, mode: 'color', palette: PAL.slice(0, 2), yarnHandling: 'bobbins' });
+    for (let r = 1; r < 7; r++) {
+      for (let c = 2; c < 6; c++) motif.cells[r][c] = { kind: 'color', key: PAL[1].key };
+      for (let c = 10; c < 14; c++) motif.cells[r][c] = { kind: 'color', key: PAL[1].key };
+    }
+    const mBob = checkPixelGrid(motif, WORSTED).metrics.totalYarnMeters;
+    const mCar = checkPixelGrid({ ...motif, yarnHandling: 'carried' }, WORSTED).metrics.totalYarnMeters;
+    const mFlo = checkPixelGrid({ ...motif, yarnHandling: 'floated' }, WORSTED).metrics.totalYarnMeters;
+    expect(mCar).toBeGreaterThan(mBob);
+    expect(mFlo).toBeGreaterThan(mBob);
+    expect(mFlo).not.toBe(mCar);
+
+    // 3. Round filet yardage fallback uses solver effectivePlan when pattern is not passed
+    const rf = createRoundGrid({ rings: 10, mode: 'filet', baseStitch: 'dc', startSectors: 6, params: WORSTED });
+    for (let r = 0; r < 10; r++) {
+      for (let s = 0; s < rf.cells[r].length; s++) rf.cells[r][s] = { kind: 'filet', filled: r % 2 === 0 };
+    }
+    const wRf = writePixelPattern(rf, { params: WORSTED });
+    expect(wRf.effectivePlan).toBeDefined();
+    const fallbackOrig = checkPixelGrid(rf, WORSTED).metrics.totalYarnMeters;
+    const fallbackEff = checkPixelGrid(rf, WORSTED, { effectivePlan: wRf.effectivePlan }).metrics.totalYarnMeters;
+    expect(fallbackEff).not.toBe(fallbackOrig);
+
+    // 4. Bobbins on round colourwork emits ROUND_BOBBINS_IMPRACTICAL warning
+    const rndBob = createRoundGrid({ rings: 4, mode: 'color', baseStitch: 'sc', palette: PAL.slice(0, 2), yarnHandling: 'bobbins', params: WORSTED });
+    const chkRndBob = checkPixelGrid(rndBob, WORSTED);
+    expect(chkRndBob.warnings.find((w) => w.code === 'ROUND_BOBBINS_IMPRACTICAL')?.severity).toBe('warning');
+    expect(chkRndBob.ok).toBe(false);
   });
 });
 
@@ -508,26 +676,51 @@ describe('C1: strong cell-by-cell reconstruction, real aspect compensation, real
   });
 });
 
-describe('C2 & D1: deterministic seeded generators, quality gate & golden hashes', () => {
-  it('enforces D1 quality gate and compiles cleanly across all 7 techniques and pattern kinds', () => {
-    expect(PIXEL_GENERATOR_VERSION).toBe(1);
+describe('C2, R5 & Q1: deterministic seeded generators, variety gate & 35 golden hashes', () => {
+  it('enforces Q1 variety gate across 24 seeds per technique (0 bullseyes, <= 20% family & Jaccard-0.85 cluster cap) and compiles cleanly', () => {
+    expect(PIXEL_GENERATOR_VERSION).toBe(2);
     for (const tech of PIXEL_TECHNIQUES) {
-      for (const seed of [1, 7, 15]) {
+      const grids: PixelGrid[] = [];
+      const famCounts = new Map<string, number>();
+      for (let seed = 1; seed <= 24; seed++) {
         const g1 = generatePixelDesign({ seed, technique: tech, params: WORSTED });
-        const g2 = generatePixelDesign({ seed, technique: tech, params: WORSTED });
-        expect(g1).toEqual(g2);
-        const w = writePixelPattern(g1, { params: WORSTED });
-        const pat = compileClean(w.text, `${tech}#${seed}`);
-        const flat = g1.shape === 'round' ? analyzeFlatness(pat.graph, WORSTED, { rule: 'v0.4.4' }) : undefined;
-        if (flat) {
-          expect(flat.rounds.every((r) => r.class === 'flat' && !r.slackOnly)).toBe(true);
+        if (seed <= 3) {
+          const g2 = generatePixelDesign({ seed, technique: tech, params: WORSTED });
+          expect(g1).toEqual(g2);
         }
-        const chk = checkPixelGrid(g1, WORSTED, { flatness: flat, pattern: pat });
-        expect(chk.ok, `${tech}#${seed} warnings: ${chk.warnings.map((x) => x.code).join(',')}`).toBe(true);
-        expect(verifyPixelGraph(pat.graph, g1, WORSTED).wrongCells).toBe(0);
+        grids.push(g1);
+        expect(isPlainBullseye(g1), `${tech}#${seed} bullseye`).toBe(false);
+        const fam = (g1.title ?? '').replace(/ #\d+$/, '');
+        famCounts.set(fam, (famCounts.get(fam) ?? 0) + 1);
+
+        const chkQuick = checkPixelGrid(g1, WORSTED);
+        expect(chkQuick.ok, `${tech}#${seed} warnings: ${chkQuick.warnings.map((x) => `${x.code}:${x.severity}`).join(',')}`).toBe(true);
+
+        if (seed <= 5) {
+          const w = writePixelPattern(g1, { params: WORSTED });
+          const pat = compileClean(w.text, `${tech}#${seed}`);
+          const flat = g1.shape === 'round' ? analyzeFlatness(pat.graph, WORSTED, { rule: 'v0.4.4' }) : undefined;
+          if (flat) {
+            expect(flat.rounds.every((r) => r.class === 'flat' && !r.slackOnly)).toBe(true);
+          }
+          expect(verifyPixelGraph(pat.graph, g1, WORSTED).wrongCells).toBe(0);
+        }
       }
+      const maxFam = Math.max(...famCounts.values());
+      expect(maxFam / 24, `${tech} max family share`).toBeLessThanOrEqual(0.2);
+
+      let maxCluster = 1;
+      for (let i = 0; i < grids.length; i++) {
+        let cluster = 1;
+        for (let j = 0; j < grids.length; j++) {
+          if (i !== j && gridMaskSimilarity(grids[i], grids[j]) >= 0.85) cluster++;
+        }
+        if (cluster > maxCluster) maxCluster = cluster;
+      }
+      expect(maxCluster / 24, `${tech} max Jaccard>=0.85 cluster share`).toBeLessThanOrEqual(0.2);
     }
-    // Check explicit kind overrides across all 7 rect and 7 round kinds
+
+    // Check explicit kind overrides across all 10 rect and 8 round kinds
     for (const kind of RECT_PATTERN_KINDS) {
       const g = generateRectPixel({ seed: 3, technique: 'rect-tapestry', kind, params: WORSTED });
       const pat = compileClean(writePixelPattern(g, { params: WORSTED }).text, `rect-${kind}`);
@@ -540,38 +733,86 @@ describe('C2 & D1: deterministic seeded generators, quality gate & golden hashes
     }
   });
 
-  it('matches golden generator hashes within PIXEL_GENERATOR_VERSION = 1 (C2 tripwire against accidental generator drift)', () => {
-    const actual: Record<string, string> = {};
+  it('matches 35 golden generator hashes (5 seeds x 7 techniques) within PIXEL_GENERATOR_VERSION = 2 (R5 tripwire)', () => {
+    const actual: Record<string, string[]> = {};
     for (const tech of PIXEL_TECHNIQUES) {
-      const g = generatePixelDesign({ seed: 1, technique: tech, params: WORSTED });
-      const w = writePixelPattern(g, { params: WORSTED });
-      actual[tech] = fnv1a(`${serializeGrid(g)}\n---\n${w.text}`);
+      actual[tech] = [];
+      for (let seed = 1; seed <= 5; seed++) {
+        const g = generatePixelDesign({ seed, technique: tech, params: WORSTED });
+        const w = writePixelPattern(g, { params: WORSTED });
+        actual[tech].push(fnv1a(`${serializeGrid(g)}\n---\n${w.text}`));
+      }
     }
-    // Pin exact deterministic hashes for seed 1 across all 7 techniques
-    // (re-pinned when RS rows became right-to-left and the direction notes were added; grids unchanged)
     expect(actual).toEqual({
-      'rect-tapestry': '891e05d8',
-      'rect-c2c': '736faa36',
-      'rect-filet': 'b1491d47',
-      'rect-relief': 'c2075021',
-      'round-tapestry': '8a8362af',
-      'round-filet': '9412cf2d',
-      'round-relief': 'b708cd95',
+      'rect-tapestry': ['a2d247d9', 'd6a47f46', 'bc2040da', 'aeb66ec7', '38e0de0f'],
+      'rect-c2c': ['f2adb3a3', 'dbbac425', '231450a9', 'a793fda6', '0b40529f'],
+      'rect-filet': ['d371bc3d', '90dce5af', '0931568a', '8bfee2bd', 'b79eb5ae'],
+      'rect-relief': ['264839ac', '3f126cd1', 'ed800c7b', 'a54b8dd9', '3d97e578'],
+      'round-tapestry': ['0d23f265', '2b8e876d', '9f866d2c', '37c67b8c', '2e2c6e82'],
+      'round-filet': ['f992799c', '2e04044f', 'c2a0069a', '4159f72c', 'c430cfdc'],
+      'round-relief': ['78c2dca7', 'e70ac9e5', 'd0eb829f', 'ab1b8e4b', 'b109333d'],
     });
   });
 });
 
-describe('C5 & D1: frozen example patterns on disk (data/pixel/)', () => {
+describe('W2: readable written pattern compression, combined split stitches, uniform syntax & special-stitch notes', () => {
+  it('combines round-filet split-into-open-space stitches, compresses both sides of Pine Row 2 with *...* xN, unifies plain rows, and defines bobble/pc/puff', () => {
+    // 1. Round filet split into open space writes "3 dc in next ch-2 sp" instead of "dc in next ch-2 sp, dc in same sp, dc in same sp"
+    const rf = createRoundGrid({ rings: 3, mode: 'filet', baseStitch: 'dc', startSectors: 6, params: WORSTED });
+    for (let s = 0; s < rf.cells[0].length; s++) rf.cells[0][s] = { kind: 'filet', filled: false };
+    for (let s = 0; s < rf.cells[1].length; s++) rf.cells[1][s] = { kind: 'filet', filled: true };
+    const rfText = writePixelPattern(rf, { params: WORSTED }).text;
+    expect(rfText).toContain('3 dc in next ch-2 sp');
+    expect(rfText).not.toContain('dc in same sp, dc in same sp');
+    compileClean(rfText, 'w2-rf-split');
+
+    // 2. Pine silhouette Row 2 compresses both sides cleanly (*...* x6 and *...* x7) with no ( ... ) xN brackets
+    const pine = buildPixelExample('rect-filet-pine-silhouette')!;
+    const pineText = writePixelPattern(pine, { params: THREAD }).text;
+    const row2 = pineText.split('\n').find((l) => l.startsWith('Row 2:'))!;
+    expect(row2).toContain('*ch 2, sk next 2 sts, dc in next st* x6');
+    expect(row2).toContain('*ch 2, sk next 2 sts, dc in next st* x7');
+    expect(pineText).not.toMatch(/\([^)]+\) x\d/);
+
+    // 3. Plain relief rows use uniform "in each st across" wording and bobble/pc/puff grids define special stitches in US & UK
+    const bobble = buildPixelExample('rect-relief-sc-bobble-grid')!;
+    const bobUs = writePixelPattern(bobble, { params: WORSTED, terms: 'US' }).text;
+    const bobUk = writePixelPattern(bobble, { params: WORSTED, terms: 'UK' }).text;
+    expect(bobUs).toContain('sc in each st across');
+    expect(bobUs).toContain('Special stitch — bobble: 5-dc cluster');
+    expect(bobUk).toContain('Special stitch — bobble: 5-tr cluster');
+    compileClean(bobUs, 'w2-bob-us');
+    compileClean(bobUk, 'w2-bob-uk');
+
+    // 4. C2C adds per-row tile guide comments
+    const c2c = buildPixelExample('rect-c2c-hourglass-panel')!;
+    const c2cText = writePixelPattern(c2c, { params: WORSTED }).text;
+    expect(c2cText).toContain('# Row 1 tiles:');
+    compileClean(c2cText, 'w2-c2c');
+
+    // 5. Flat and round relief row-by-row guides use consistent stitch names in US and UK
+    const rndRel = buildPixelExample('round-relief-ribbed-wheel')!;
+    const guideRndUs = buildRowByRowGuide(rndRel, 'US');
+    const guideRndUk = buildRowByRowGuide(rndRel, 'UK');
+    expect(guideRndUs.some((e) => e.runs.includes('fpdc'))).toBe(true);
+    expect(guideRndUk.some((e) => e.runs.includes('fptr'))).toBe(true);
+  });
+});
+
+describe('C5, Q2 & Q3: frozen example patterns on disk (data/pixel/)', () => {
   const DATA_DIR = fileURLToPath(new URL('../../../../data/pixel/', import.meta.url));
 
-  it('loads all 19 frozen examples identically to disk with 0 errors, 0 wrong cells, 0 warnings, and 0 taut rounds', () => {
+  it('loads all 19 frozen examples identically to disk with 0 errors, 0 wrong cells, 0 blocking warnings, 0 taut rounds, and clean Q3 seams', () => {
     expect(PIXEL_EXAMPLES.length).toBeGreaterThanOrEqual(18);
-    // Verify required D1 additions are present
+    // Verify required additions & Q2 retitled examples are present
     const ids = new Set(PIXEL_EXAMPLES.map((e) => e.id));
     expect(ids.has('round-color-by-ring-bullseye')).toBe(true);
     expect(ids.has('round-tapestry-preshift-compass')).toBe(true);
     expect(ids.has('rect-tapestry-mountain-sunset-42')).toBe(true);
     expect(ids.has('rect-filet-pine-silhouette')).toBe(true);
+
+    let roundCleanSeams = 0;
+    let roundTotal = 0;
 
     for (const ex of PIXEL_EXAMPLES) {
       const ps = paramSetById(ex.paramsId)!;
@@ -581,13 +822,16 @@ describe('C5 & D1: frozen example patterns on disk (data/pixel/)', () => {
       // C5: runtime example equals frozen disk JSON identically
       expect(builtGrid, `${ex.id} frozen JSON parity`).toEqual(diskGrid);
 
-      const regen = writePixelPattern(builtGrid, {
+      const written = writePixelPattern(builtGrid, {
         params: ps,
         title: ex.title,
         source: 'Original geometric pixel crochet pattern',
         license: 'CC0-1.0',
-      }).text.trim();
-      expect(regen, `${ex.id} .cro parity`).toBe(diskCro);
+      });
+      expect(written.text.trim(), `${ex.id} .cro parity`).toBe(diskCro);
+      if (builtGrid.shape === 'round' && builtGrid.mode === 'filet') {
+        expect(written.flatnessConverged, `${ex.id} flatnessConverged`).toBe(true);
+      }
 
       const pat = compileClean(diskCro, ex.id);
       expect(verifyPixelGraph(pat.graph, builtGrid, ps).wrongCells, `${ex.id} reconstruction`).toBe(0);
@@ -596,10 +840,27 @@ describe('C5 & D1: frozen example patterns on disk (data/pixel/)', () => {
       if (flat) {
         expect(flat.rounds.every((r) => r.class === 'flat' && !r.slackOnly), `${ex.id} flatness`).toBe(true);
       }
-      const chk = checkPixelGrid(builtGrid, ps, { flatness: flat, pattern: pat });
-      expect(chk.ok, `${ex.id} check warnings: ${chk.warnings.map((w) => w.code).join(', ')}`).toBe(true);
-      expect(chk.warnings).toEqual([]);
+      const chk = checkPixelGrid(builtGrid, ps, {
+        flatness: flat,
+        pattern: pat,
+        effectivePlan: written.effectivePlan,
+        flatnessConverged: written.flatnessConverged,
+      });
+      expect(chk.ok, `${ex.id} check warnings: ${chk.warnings.map((w) => `${w.code}:${w.severity}`).join(', ')}`).toBe(true);
+      expect(chk.warnings.filter((w) => w.severity === 'warning'), `${ex.id} blocking warnings`).toEqual([]);
+
+      if (builtGrid.shape === 'round') {
+        roundTotal++;
+        if (chk.metrics.seamMotifRings === 0) roundCleanSeams++;
+        else {
+          // Concentric bullseye cannot avoid crossing rings, so it must surface SEAM_CUTS_MOTIF as info
+          expect(ex.id).toBe('round-color-by-ring-bullseye');
+          expect(chk.warnings.some((w) => w.code === 'SEAM_CUTS_MOTIF' && w.severity === 'info')).toBe(true);
+        }
+      }
     }
+    expect(roundTotal).toBe(8);
+    expect(roundCleanSeams).toBe(7);
   });
 });
 

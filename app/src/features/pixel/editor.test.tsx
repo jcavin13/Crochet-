@@ -28,6 +28,26 @@ const FORBIDDEN_SCREEN_JARGON = [
   'Clean 1-cell noise',
   'Rectangular × Colour',
   'Round × Colour',
+  // Round 3 W1 plain-words audit
+  'Save grid file',
+  '1-cell-wide',
+  'Isolated single cells',
+  'Join seam touches motif',
+  'Pattern check:',
+  'Est. ends to weave',
+  'Colours /',
+  'Rings (rounds)',
+  'Starting spokes',
+  '-fold',
+  '1 row per cell (',
+  '2 rows per cell (',
+  'Short (sc)',
+  'Tall (tr)',
+  'Popcorn (pc)',
+  'Bobble (5-dc cl)',
+  '(dc tile)',
+  '(rim)',
+  'near square',
 ];
 
 describe('PixelEditor component rendering (E1–E10)', () => {
@@ -69,7 +89,7 @@ describe('PixelEditor component rendering (E1–E10)', () => {
     expect(ukHtml).toContain('Yarn estimate (est., not measured');
   });
 
-  it('shows only valid symmetry folds for round grids and displays an active-symmetry badge when symmetry is on (catches E2)', () => {
+  it('shows only valid symmetry repeats for round grids and displays an active-symmetry badge when symmetry is on (catches E2 & W1)', () => {
     const base = initialPixelState();
     const roundGrid = switchTechnique(base.grid, 'round-tapestry', WORSTED);
     const htmlOn = renderToStaticMarkup(
@@ -80,9 +100,38 @@ describe('PixelEditor component rendering (E1–E10)', () => {
         />
       </MemoryRouter>,
     );
-    expect(htmlOn).toContain('Symmetry on: 6-fold repeat &amp; mirror');
-    expect(htmlOn).toContain('6-fold');
-    expect(htmlOn).not.toContain('8-fold');
+    expect(htmlOn).toContain('Symmetry on: 6 repeats &amp; mirror');
+    expect(htmlOn).toContain('6 repeats');
+    expect(htmlOn).not.toContain('8 repeats');
+    expect(htmlOn).not.toContain('-fold');
+    // R6: bobbins must NOT be offered for joined rounds
+    expect(htmlOn).not.toContain('Separate bobbins');
+  });
+
+  it('hides SeedNote on examples/hand-painted grids, shows it only for generated seeds, includes editable pattern name, and keeps Fit button >= 44px class (catches W1/W3/W5)', () => {
+    const base = initialPixelState();
+    const exHtml = renderToStaticMarkup(
+      <MemoryRouter>
+        <PixelEditor state={{ ...base, sourceKind: 'example' }} setState={() => {}} />
+      </MemoryRouter>,
+    );
+    expect(exHtml).not.toContain('Variation 1');
+    expect(exHtml).toContain('Pattern name');
+    expect(exHtml).toContain('px-zoom-reset');
+
+    const customHtml = renderToStaticMarkup(
+      <MemoryRouter>
+        <PixelEditor state={{ ...base, sourceKind: 'custom' }} setState={() => {}} />
+      </MemoryRouter>,
+    );
+    expect(customHtml).not.toContain('Variation 1');
+
+    const seedHtml = renderToStaticMarkup(
+      <MemoryRouter>
+        <PixelEditor state={{ ...base, sourceKind: 'seed', seed: 7 }} setState={() => {}} />
+      </MemoryRouter>,
+    );
+    expect(seedHtml).toContain('Variation 7');
   });
 
   it('renders matching written row numbers in the chart and Row-by-row guide for 2-row relief and C2C (catches E9/E10)', () => {

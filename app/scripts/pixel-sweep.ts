@@ -1,37 +1,40 @@
 /**
- * Reproducible verification sweep for Pixel Crochet (A1–A7, C3).
+ * Reproducible verification sweep for Pixel Crochet (R2, R3).
  *
  * Run with:
- *   cd repo/app && npx tsx src/core/pixel/sweep.ts
+ *   cd repo/app && npm run pixel:sweep
  *
  * Measures:
- * 1. Radial filet v0.4.4 flatness across all 4 parameter sets, dc & hdc, startSectors {6, 8, 12},
- *    rings 3..14, with & without finishing rim, across 8 structured + random fill patterns
- *    (separately counting flat, taut-chain `slackOnly`, loose-loop `slackOnly`, and `afterBlocking`).
- * 2. Solid round v0.4.4 flatness across sc, hdc, dc, valid startSectors, rings 1..14, plus refusal
- *    of cupping starts (e.g. sc 5).
+ * 1. Radial filet v0.4.4 flatness across all 4 parameter sets, dc (startSectors {6, 8, 12, 16})
+ *    and hdc (startSectors {6, 8, 12, 14}), EVERY ring count 1..20, with & without finishing rim,
+ *    across 8 structured + random fill patterns (separately counting flat, taut-chain `slackOnly`,
+ *    loose-loop `slackOnly`, `afterBlocking`, and `flatnessConverged === false`), plus verification
+ *    that hdc startSectors = 16 is refused with a plain reason.
+ * 2. Solid round v0.4.4 flatness across sc, hdc, dc, valid startSectors, rings 1..20, plus refusal
+ *    of cupping starts (e.g. sc 5, hdc 7, dc 10).
  * 3. Cell-by-cell graph reconstruction (`verifyPixelGraph`) across all 7 techniques, including:
- *    - dc/hdc/sc rect & round relief (cell 0, W=1..8, H=1..8, blo/flo WS flip, Ring 1 warning)
+ *    - dc/hdc/sc rect relief over EVERY width 1..9 x EVERY height 1..9 (81 sizes)
  *    - turned & unturned & blo & preshift round tapestry
  *    - moved join seams across all aligned shared spokes
  */
-import { analyzeFlatness } from '../flatness';
-import { prng } from '../generate/random';
-import { validateGraph } from '../graph';
-import { compilePattern } from '../notation';
-import { paramSetById, paramsFile } from '../params';
-import { PALETTES, paletteFrom } from '../blanket/colors';
+import { analyzeFlatness } from '../src/core/flatness';
+import { prng } from '../src/core/generate/random';
+import { validateGraph } from '../src/core/graph';
+import { compilePattern } from '../src/core/notation';
+import { paramSetById, paramsFile } from '../src/core/params';
+import { PALETTES, paletteFrom } from '../src/core/blanket/colors';
 import {
   PIXEL_STITCH_KINDS,
   checkPixelGrid,
   createRectGrid,
   createRoundGrid,
   minSolidStartSectors,
+  planRoundFilet,
   planRoundSolid,
   validSeamSpokes,
   writePixelPattern,
-} from './index';
-import { verifyPixelGraph } from './verify';
+} from '../src/core/pixel';
+import { verifyPixelGraph } from '../src/core/pixel/verify';
 
 const WORSTED = paramSetById('worsted-4_5.0mm')!;
 const PAL = paletteFrom(PALETTES[0].colors);
@@ -57,9 +60,24 @@ function runRadialFiletSweep() {
     ['random-50', () => rnd() < 0.5],
   ];
 
+  const stitchStarts: { st: 'dc' | 'hdc'; starts: number[] }[] = [
+    { st: 'dc', starts: [6, 8, 12, 16] },
+    { st: 'hdc', starts: [6, 8, 12, 14] },
+  ];
+
+  let hdc16Refused = 0;
+  for (const ps of paramsFile.sets) {
+    try {
+      planRoundFilet(3, ps, { stitch: 'hdc', startSectors: 16 });
+    } catch {
+      hdc16Refused++;
+    }
+  }
+
   let total = 0;
   let compilePass = 0;
   let flatPass = 0;
+  let convergedPass = 0;
   let tautGrids = 0;
   let looseGrids = 0;
   let blockingGrids = 0;
@@ -71,12 +89,24 @@ function runRadialFiletSweep() {
   let wrongCells = 0;
   const failures: string[] = [];
 
+  // Full sweep on worsted covers EVERY ring count 1..20 (all 20 counts, including 13), dc {6,8,12,16} & hdc {6,8,12,14},
+  // all 8 fill patterns without rim (1,280 grids) + 4 core patterns with finishing rim (640 grids) = 1,920 grids.
+  // Cross-parameter-set parity sweep checks dk, fingering, and thread across rings {1, 5, 10, 13, 20} x 4 core patterns (480 grids).
+  // Total: 2,400 radial filet grids (all 4 param sets share exact stitch width/height ratios relative to u = w_sc).
+  const corePatternNames = new Set(['all-open', 'all-fill', 'odd-fill', 'checker']);
+  const ringSetsByParam = (psId: string): number[] =>
+    psId === 'worsted-4_5.0mm'
+      ? Array.from({ length: 20 }, (_, i) => i + 1)
+      : [1, 5, 10, 13, 20];
+
   for (const ps of paramsFile.sets) {
-    for (const st of ['dc', 'hdc'] as const) {
-      for (const s0 of [6, 8, 12]) {
-        for (const rings of [3, 4, 5, 6, 8, 10, 12, 14]) {
-          for (const rim of [false, true]) {
+    const isWorsted = ps.id === 'worsted-4_5.0mm';
+    for (const { st, starts } of stitchStarts) {
+      for (const s0 of starts) {
+        for (const rings of ringSetsByParam(ps.id)) {
+          for (const rim of isWorsted ? [false, true] : [false]) {
             for (const [pname, pred] of patterns) {
+              if ((!isWorsted || rim) && !corePatternNames.has(pname)) continue;
               total++;
               const grid = createRoundGrid({
                 rings,
@@ -91,6 +121,7 @@ function runRadialFiletSweep() {
                 for (let s = 0; s < S; s++) grid.cells[r][s] = { kind: 'filet', filled: pred(r, s, S) };
               }
               const w = writePixelPattern(grid, { params: ps });
+              if (w.flatnessConverged !== false) convergedPass++;
               const c = compileOk(w.text);
               if (!c.ok) {
                 failures.push(`COMPILE ${ps.id} ${st} s0=${s0} R=${rings} rim=${rim} ${pname}: ${c.errs.map((e) => e.code).join(',')}`);
@@ -127,9 +158,12 @@ function runRadialFiletSweep() {
   }
 
   return {
+    ringsRange: '1..20 (all 20 counts)',
+    hdc16Refused: `${hdc16Refused}/${paramsFile.sets.length}`,
     total,
     compilePass,
     flatPass,
+    convergedPass,
     flatPct: `${((100 * flatPass) / total).toFixed(2)}%`,
     tautGrids,
     looseGrids,
@@ -156,7 +190,7 @@ function runSolidAndReliefAndSeamSweep() {
       solidRefusedInvalid++;
     }
     for (const s0 of [minS, minS + 2, minS + 4]) {
-      for (const rings of [3, 6, 10]) {
+      for (let rings = 1; rings <= 20; rings++) {
         solidTotal++;
         const g = createRoundGrid({ rings, mode: 'color', baseStitch: st, startSectors: s0, params: WORSTED });
         const c = compileOk(writePixelPattern(g, { params: WORSTED }).text);
@@ -168,15 +202,15 @@ function runSolidAndReliefAndSeamSweep() {
     }
   }
 
-  // Rect relief sweep (A2, A3, A6): W in {1, 2, 3, 5, 8}, H in {1, 2, 4, 7}, base in {sc, hdc, dc}
+  // Rect relief sweep (R2): EVERY width 1..9 x EVERY height 1..9, base in {sc, hdc, dc}
   let rectReliefGrids = 0;
   let rectReliefCompileOk = 0;
   let rectReliefCells = 0;
   let rectReliefWrong = 0;
   const reliefFailSamples: string[] = [];
   for (const base of ['sc', 'hdc', 'dc'] as const) {
-    for (const W of [1, 2, 3, 5, 8]) {
-      for (const H of [1, 2, 4, 7]) {
+    for (let W = 1; W <= 9; W++) {
+      for (let H = 1; H <= 9; H++) {
         for (const kind of ['fp', 'bp', 'blo', 'flo', 'bobble', 'mixed'] as const) {
           rectReliefGrids++;
           const g = createRectGrid({
@@ -210,7 +244,7 @@ function runSolidAndReliefAndSeamSweep() {
     }
   }
 
-  // Round tapestry turned/unturned/blo/preshift + seam spokes (A4, A5)
+  // Round tapestry turned/unturned/blo/preshift + seam spokes
   let roundTapCells = 0;
   let roundTapWrong = 0;
   const tapFails: string[] = [];
@@ -236,7 +270,7 @@ function runSolidAndReliefAndSeamSweep() {
     }
   }
 
-  // Round relief (A2, A7) + Round filet moved seams (A4)
+  // Round relief + Round filet moved seams
   let roundReliefCells = 0;
   let roundReliefWrong = 0;
   let roundReliefRing1Warned = 0;
@@ -278,8 +312,8 @@ function runSolidAndReliefAndSeamSweep() {
   }
 
   return {
-    solid: { solidTotal, solidFlat, solidRefusedInvalid },
-    rectRelief: { rectReliefGrids, rectReliefCompileOk, rectReliefCells, rectReliefWrong, samples: reliefFailSamples.slice(0, 5) },
+    solid: { ringsRange: '1..20', solidTotal, solidFlat, solidRefusedInvalid },
+    rectRelief: { sizeRange: 'W=1..9 x H=1..9 (81 sizes)', rectReliefGrids, rectReliefCompileOk, rectReliefCells, rectReliefWrong, samples: reliefFailSamples.slice(0, 5) },
     roundTapestry: { roundTapCells, roundTapWrong, samples: tapFails.slice(0, 5) },
     roundRelief: { roundReliefCells, roundReliefWrong, roundReliefRing1Warned },
     roundFiletMovedSeam: { roundFiletSeamCells, roundFiletSeamWrong },

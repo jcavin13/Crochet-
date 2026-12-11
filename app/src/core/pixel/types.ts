@@ -50,10 +50,12 @@ export const DEFAULT_LEAN_PER_ROUND_STITCHES = 0.35;
 
 /**
  * Shared rectangular filet cell width as a multiple of nominal `dc` height (`h_dc = 1.90u`).
- * In real blocked rectangular filet fabric, open and filled meshes share one pitch along a row
- * rather than filled runs sitting 58% wider than open runs. Classic 3-col filet is conventionally
- * near-square (1.00 * h_dc); compact 2-col filet is slightly narrower (0.85 * h_dc, between nominal
- * 2.00u solid and 1.595u open). Both are unverified craft conventions (not swatch-measured).
+ * Both values are **unverified blocking assumptions** (not swatch-measured and not the unblocked
+ * nominal midpoint): from `stitch_params.json` (`w_dc = 1.00u`, `w_ch = 0.70u`, `ch_nom = 0.85`),
+ * unblocked 3-col meshes span `2.19u` open (`1.15h`) to `3.00u` filled (`1.58h`), and unblocked
+ * 2-col meshes span `1.595u` open (`0.84h`) to `2.00u` filled (`1.05h`, midpoint `0.946h`).
+ * Blocked filet stretches vertically so classic 3-col charts are conventionally assumed square
+ * (`1.00 * h_dc`) and compact 2-col meshes narrower than square (`0.85 * h_dc`).
  */
 export const FILET_3COL_PITCH_RATIO = 1.0;
 export const FILET_2COL_PITCH_RATIO = 0.85;

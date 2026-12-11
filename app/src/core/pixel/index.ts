@@ -49,6 +49,7 @@ export {
 
 export type { FiletRoundPlanOptions, RoundPlanValidation, SolidRoundPlanOptions } from './planner';
 export {
+  FILET_HDC_MAX_START_SECTORS,
   FILET_HOLD_BEFORE_SPLIT,
   FILET_SPLIT_NEXT_TOL,
   FILET_SPLIT_NEXT_TOL_EARLY,
@@ -65,6 +66,7 @@ export {
 
 export type { RowGuideEntry, WritePixelOptions, WrittenPixelPattern } from './writers';
 export {
+  FILET_SOLVER_OPEN_SWITCH,
   buildRowByRowGuide,
   computeSolidRoundRegistration,
   formatRowRanges,
@@ -90,7 +92,16 @@ export type {
   PixelCheckReport,
   PixelCheckWarning,
 } from './checks';
-export { DEFAULT_CHECK_THRESHOLDS, backgroundKeyOf, checkPixelGrid } from './checks';
+export {
+  CARRIED_BAND_GAP_ROWS,
+  CARRIED_STRAND_WIDTH_FACTOR,
+  DEFAULT_CHECK_THRESHOLDS,
+  FLOATED_BAND_GAP_ROWS,
+  FLOATED_STRAND_WIDTH_FACTOR,
+  MAX_RELIEF_WIDTH_EXCESS,
+  backgroundKeyOf,
+  checkPixelGrid,
+} from './checks';
 
 export type { ImageToRectOptions, ImageToRoundOptions, RGB } from './image';
 export {
@@ -116,12 +127,19 @@ export type {
   RoundPatternKind,
 } from './generate';
 export {
+  GENERATOR_MAX_CONTRAST,
+  GENERATOR_MAX_UNIFORM_RING_SHARE,
+  GENERATOR_MIN_CONTRAST,
+  MAX_GENERATOR_ATTEMPTS,
   PIXEL_GENERATOR_VERSION,
   RECT_PATTERN_KINDS,
   ROUND_PATTERN_KINDS,
   generatePixelDesign,
   generateRectPixel,
   generateRoundPixel,
+  gridMaskSimilarity,
+  isPlainBullseye,
+  passesGeneratorQuality,
 } from './generate';
 
 export type { PixelExampleSpec } from './examples';

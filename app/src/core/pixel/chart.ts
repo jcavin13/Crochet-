@@ -145,8 +145,8 @@ const RELIEF_META: Record<PixelStitchKind, { label: string; mark: string }> = {
   bp: { label: 'Back post (bpdc)', mark: 'vbar-dash' },
   blo: { label: 'Back loop (blo)', mark: 'hbar-top' },
   flo: { label: 'Front loop (flo)', mark: 'hbar-bot' },
-  bobble: { label: 'Bobble (5-dc cl)', mark: 'dot' },
-  popcorn: { label: 'Popcorn (pc)', mark: 'ring' },
+  bobble: { label: 'Bobble', mark: 'dot' },
+  popcorn: { label: 'Popcorn', mark: 'ring' },
   puff: { label: 'Puff stitch', mark: 'diamond' },
   short: { label: 'Short stitch (sc)', mark: 'minus' },
   tall: { label: 'Tall stitch (tr)', mark: 'plus' },
@@ -274,7 +274,7 @@ function buildLegendEntries(grid: PixelGrid, terms: 'US' | 'UK', C: PixelChartCo
     if (entries.length) {
       entries[0] = {
         ...entries[0],
-        label: `${entries[0].label} (${grid.shape === 'rect' && grid.c2c ? copyIn('dc tile', terms) : stLabel})`,
+        label: `${entries[0].label} (${grid.shape === 'rect' && grid.c2c ? 'tile' : stLabel})`,
       };
     }
     return entries;

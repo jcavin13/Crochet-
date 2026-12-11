@@ -36,6 +36,7 @@ import type { PatternRecord, SavedDesign } from '@/store/types';
 export type PaintTool = 'paint' | 'erase' | 'fill' | 'pan';
 export type RectSymmetry = 'none' | 'mirror-x' | 'mirror-y' | 'mirror-xy';
 export type RoundSymmetry = 'none' | 'mirror' | 'rot' | 'rot-mirror';
+export type GridSourceKind = 'example' | 'seed' | 'custom';
 
 export interface PixelEditorState {
   version: 2;
@@ -50,15 +51,21 @@ export interface PixelEditorState {
   roundSymOrder: number;
   trueAspect: boolean;
   seed: number;
+  /** Tracks whether the current picture is an unmodified example, a seeded variation, or custom/edited (W1/W5). */
+  sourceKind: GridSourceKind;
 }
 
 export interface HistoryStack<T> {
   past: T[];
   present: T;
   future: T[];
+  /** Active grouping window for rapid continuous edits (typing a name, colour picker, sliders — W4). */
+  lastGroup?: { key: string; at: number };
 }
 
 const MAX_HISTORY = 60;
+/** Time window (ms) within which rapid edits with the same group key coalesce into one undo step (W4). */
+export const UNDO_GROUP_WINDOW_MS = 1500;
 const EXTRA_PALETTE_DEFAULTS: readonly { name: string; hex: string }[] = [
   { name: 'Terracotta', hex: '#c85a3a' },
   { name: 'Sage', hex: '#7a9a7e' },
@@ -84,6 +91,33 @@ export function pushHistory<T>(h: HistoryStack<T>, next: T): HistoryStack<T> {
     past: [...h.past.slice(-(MAX_HISTORY - 1)), h.present],
     present: next,
     future: [],
+    lastGroup: undefined,
+  };
+}
+
+/**
+ * Push an edit onto the undo stack, coalescing consecutive rapid changes sharing `groupKey`
+ * (e.g. typing a colour name, dragging a colour picker, or sliding a size control) into one step (W4).
+ */
+export function pushGroupedHistory<T>(
+  h: HistoryStack<T>,
+  next: T,
+  groupKey: string,
+  now = Date.now(),
+): HistoryStack<T> {
+  if (h.lastGroup && h.lastGroup.key === groupKey && now - h.lastGroup.at <= UNDO_GROUP_WINDOW_MS) {
+    return {
+      past: h.past,
+      present: next,
+      future: [],
+      lastGroup: { key: groupKey, at: now },
+    };
+  }
+  return {
+    past: [...h.past.slice(-(MAX_HISTORY - 1)), h.present],
+    present: next,
+    future: [],
+    lastGroup: { key: groupKey, at: now },
   };
 }
 
@@ -94,6 +128,7 @@ export function undoHistory<T>(h: HistoryStack<T>): HistoryStack<T> {
     past: h.past.slice(0, -1),
     present: previous,
     future: [h.present, ...h.future.slice(0, MAX_HISTORY - 1)],
+    lastGroup: undefined,
   };
 }
 
@@ -104,6 +139,7 @@ export function redoHistory<T>(h: HistoryStack<T>): HistoryStack<T> {
     past: [...h.past, h.present],
     present: next,
     future: h.future.slice(1),
+    lastGroup: undefined,
   };
 }
 
@@ -150,6 +186,7 @@ export function initialPixelState(): PixelEditorState {
     roundSymOrder: 6,
     trueAspect: true,
     seed: 1,
+    sourceKind: 'example',
   };
 }
 
@@ -160,11 +197,16 @@ export function migratePixelState(raw: unknown): PixelEditorState {
   if (!s.grid || (s.grid.shape !== 'rect' && s.grid.shape !== 'round') || !Array.isArray(s.grid.cells)) {
     return fallback;
   }
+  const sourceKind: GridSourceKind =
+    s.sourceKind === 'example' || s.sourceKind === 'seed' || s.sourceKind === 'custom'
+      ? s.sourceKind
+      : 'custom';
   const merged: PixelEditorState = {
     ...fallback,
     ...s,
     terms: s.terms === 'UK' ? 'UK' : 'US',
     tool: s.tool === 'paint' || s.tool === 'erase' || s.tool === 'fill' || s.tool === 'pan' ? s.tool : 'paint',
+    sourceKind,
     version: 2,
   };
   if (merged.grid.shape === 'round') {
@@ -642,35 +684,92 @@ function sampleSourceCell(src: PixelGrid, uNorm: number, vNorm: number): CellVal
   return src.cells[ringIdx][sec];
 }
 
+/** Rename the grid title without altering any cells (W5). */
+export function updateGridTitle<T extends PixelGrid>(grid: T, title: string): T {
+  const cleaned = title.replace(/\r?\n/g, ' ').slice(0, 80);
+  if ((grid.title ?? '') === cleaned) return grid;
+  const next = cloneGrid(grid);
+  next.title = cleaned.trim() ? cleaned : undefined;
+  return next;
+}
+
 /**
- * Switch the grid to another technique while CONVERTING the existing painted picture
- * (rect <-> round resampling and colour <-> filet <-> relief translation) rather than clearing it (E4).
+ * Clear an inherited example title once the user edits or converts the picture so a custom design
+ * is never accidentally saved under an unrelated example's name (W5).
  */
-export function switchTechnique(
+export function detachExampleTitle<T extends PixelGrid>(
+  grid: T,
+  sourceKind: GridSourceKind,
+): { grid: T; sourceKind: GridSourceKind } {
+  if (sourceKind !== 'example') return { grid, sourceKind: 'custom' };
+  if (!grid.title) return { grid, sourceKind: 'custom' };
+  const next = cloneGrid(grid);
+  delete next.title;
+  return { grid: next, sourceKind: 'custom' };
+}
+
+/** Majority-vote over a small batch of sampled CellValues (preserves crisp edges during geometric resampling — Q4). */
+function majorityCell(samples: CellValue[]): CellValue {
+  const counts = new Map<string, { n: number; cell: CellValue }>();
+  for (const s of samples) {
+    const k = s.kind === 'color' ? `c:${s.key}` : s.kind === 'filet' ? (s.filled ? 'f:1' : 'f:0') : `s:${s.stitch}`;
+    const cur = counts.get(k);
+    if (cur) cur.n++;
+    else counts.set(k, { n: 1, cell: s });
+  }
+  let best = samples[0];
+  let bestN = -1;
+  for (const v of counts.values()) {
+    if (v.n > bestN) {
+      bestN = v.n;
+      best = v.cell;
+    }
+  }
+  return best;
+}
+
+/**
+ * Switch the grid to another technique while geometrically converting the existing painted picture
+ * via 3×3 area supersampling and returning an honest notice whenever shape/size/mode changes
+ * cannot be represented 1-to-1 (Q4 / E4).
+ */
+export function switchTechniqueWithNotice(
   current: PixelGrid,
   technique: PixelTechnique,
   params: ParamSet,
-): PixelGrid {
-  if (gridTechnique(current) === technique) return current;
+): { grid: PixelGrid; note?: string } {
+  if (gridTechnique(current) === technique) return { grid: current };
   const palette = current.palette.map((c) => ({ ...c }));
+  const notes: string[] = [];
+
+  const roundToRectDim = current.shape === 'round' ? Math.max(12, Math.min(24, current.rings * 2)) : 16;
+  const rectToRoundRings =
+    current.shape === 'rect'
+      ? Math.max(6, Math.min(12, Math.round(Math.min(current.width, current.height) / 2)))
+      : 7;
 
   let dst: PixelGrid;
   switch (technique) {
     case 'rect-tapestry':
       dst = createRectGrid({
-        width: current.shape === 'rect' ? current.width : 16,
-        height: current.shape === 'rect' ? current.height : 16,
+        width: current.shape === 'rect' ? current.width : roundToRectDim,
+        height: current.shape === 'rect' ? current.height : roundToRectDim,
         mode: 'color',
         palette,
         baseStitch: 'sc',
-        yarnHandling: current.yarnHandling ?? 'carried',
+        yarnHandling: current.yarnHandling === 'bobbins' ? 'bobbins' : (current.yarnHandling ?? 'carried'),
         title: current.title,
       });
       break;
-    case 'rect-c2c':
+    case 'rect-c2c': {
+      const targetW = current.shape === 'rect' ? Math.min(24, current.width) : Math.min(24, roundToRectDim);
+      const targetH = current.shape === 'rect' ? Math.min(24, current.height) : Math.min(24, roundToRectDim);
+      if (current.shape === 'rect' && (targetW < current.width || targetH < current.height)) {
+        notes.push(`Resized from ${current.width}×${current.height} to ${targetW}×${targetH} tiles to fit corner-to-corner.`);
+      }
       dst = createRectGrid({
-        width: current.shape === 'rect' ? Math.min(20, current.width) : 12,
-        height: current.shape === 'rect' ? Math.min(20, current.height) : 12,
+        width: targetW,
+        height: targetH,
         mode: 'color',
         palette,
         baseStitch: 'dc',
@@ -679,20 +778,27 @@ export function switchTechnique(
         title: current.title,
       });
       break;
-    case 'rect-filet':
+    }
+    case 'rect-filet': {
+      const targetW = current.shape === 'rect' ? Math.min(28, current.width) : Math.min(24, roundToRectDim);
+      const targetH = current.shape === 'rect' ? Math.min(42, current.height) : Math.min(24, roundToRectDim);
+      if (current.shape === 'rect' && (targetW < current.width || targetH < current.height)) {
+        notes.push(`Resized from ${current.width}×${current.height} to ${targetW}×${targetH} meshes to fit flat filet.`);
+      }
       dst = createRectGrid({
-        width: current.shape === 'rect' ? Math.min(24, current.width) : 15,
-        height: current.shape === 'rect' ? Math.min(24, current.height) : 11,
+        width: targetW,
+        height: targetH,
         mode: 'filet',
         palette,
         filetMeshWidth: 3,
         title: current.title,
       });
       break;
+    }
     case 'rect-relief':
       dst = createRectGrid({
-        width: current.shape === 'rect' ? Math.min(24, current.width) : 14,
-        height: current.shape === 'rect' ? Math.min(24, current.height) : 10,
+        width: current.shape === 'rect' ? Math.min(42, current.width) : roundToRectDim,
+        height: current.shape === 'rect' ? Math.min(42, current.height) : roundToRectDim,
         mode: 'stitch',
         palette,
         baseStitch: 'dc',
@@ -702,20 +808,21 @@ export function switchTechnique(
       break;
     case 'round-tapestry':
       dst = createRoundGrid({
-        rings: current.shape === 'round' ? current.rings : 7,
+        rings: current.shape === 'round' ? current.rings : rectToRoundRings,
         mode: 'color',
         params,
         palette,
         baseStitch: 'sc',
         leanRemedy: 'turn',
-        yarnHandling: current.yarnHandling ?? 'carried',
+        // Bobbins are impractical in joined rounds (R6)
+        yarnHandling: current.yarnHandling === 'floated' ? 'floated' : 'carried',
         symmetryOrder: 6,
         title: current.title,
       });
       break;
     case 'round-filet':
       dst = createRoundGrid({
-        rings: current.shape === 'round' ? current.rings : 8,
+        rings: current.shape === 'round' ? current.rings : Math.max(6, Math.min(12, rectToRoundRings)),
         mode: 'filet',
         params,
         palette,
@@ -728,7 +835,7 @@ export function switchTechnique(
       break;
     case 'round-relief':
       dst = createRoundGrid({
-        rings: current.shape === 'round' ? current.rings : 6,
+        rings: current.shape === 'round' ? current.rings : Math.max(5, Math.min(10, rectToRoundRings)),
         mode: 'stitch',
         params,
         palette,
@@ -740,43 +847,122 @@ export function switchTechnique(
       break;
   }
 
-  // Convert the picture onto the new grid
-  if (dst.shape === 'rect') {
+  // Convert the picture geometrically with 3×3 area supersampling
+  const SUB = [0.2, 0.5, 0.8];
+  if (dst.shape === 'rect' && current.shape === 'rect') {
     for (let r = 0; r < dst.height; r++) {
-      const vNorm = (r + 0.5) / dst.height;
       for (let c = 0; c < dst.width; c++) {
-        const uNorm = (c + 0.5) / dst.width;
-        const srcCell = sampleSourceCell(current, uNorm, vNorm);
-        dst.cells[r][c] = translateCellValue(srcCell, current.palette, dst, r);
+        if (dst.width === current.width && dst.height === current.height) {
+          dst.cells[r][c] = translateCellValue(current.cells[r][c], current.palette, dst, r);
+        } else {
+          const samples: CellValue[] = [];
+          for (const dy of SUB) {
+            const vNorm = (r + dy) / dst.height;
+            for (const dx of SUB) {
+              const uNorm = (c + dx) / dst.width;
+              samples.push(sampleSourceCell(current, uNorm, vNorm));
+            }
+          }
+          dst.cells[r][c] = translateCellValue(majorityCell(samples), current.palette, dst, r);
+        }
       }
     }
-  } else if (current.shape === 'round') {
-    // Round -> round: preserve by normalized ring & angle
-    for (let r = 0; r < dst.rings; r++) {
-      const srcR = Math.min(current.rings - 1, Math.floor(((r + 0.5) / dst.rings) * current.rings));
-      const srcRow = current.cells[srcR];
-      const dstRow = dst.cells[r];
-      for (let s = 0; s < dstRow.length; s++) {
-        const srcS = Math.min(srcRow.length - 1, Math.floor(((s + 0.5) / dstRow.length) * srcRow.length));
-        dstRow[s] = translateCellValue(srcRow[srcS], current.palette, dst, r);
+  } else if (dst.shape === 'rect' && current.shape === 'round') {
+    // Round -> Rect: geometric disk-to-square mapping using true radial proportions + 3×3 supersampling
+    const maxRmm = current.plan[current.plan.length - 1]?.radiusMm || 1;
+    for (let r = 0; r < dst.height; r++) {
+      for (let c = 0; c < dst.width; c++) {
+        const samples: CellValue[] = [];
+        for (const dy of SUB) {
+          const ny = ((r + dy) / dst.height) * 2 - 1;
+          for (const dx of SUB) {
+            const nx = ((c + dx) / dst.width) * 2 - 1;
+            const rad = Math.hypot(nx, ny);
+            if (rad > 1) {
+              samples.push(defaultCell(current.mode, current.palette));
+            } else {
+              const rMm = rad * maxRmm;
+              let ri = current.plan.findIndex((p) => rMm >= p.innerRadiusMm && rMm <= p.radiusMm + 1e-4);
+              if (ri < 0) ri = rMm <= 0 ? 0 : current.rings - 1;
+              let ang = Math.atan2(ny, nx);
+              if (ang < 0) ang += 2 * Math.PI;
+              const S = current.plan[ri].sectors;
+              const sec = Math.min(S - 1, Math.floor((ang / (2 * Math.PI)) * S));
+              samples.push(current.cells[ri][sec]);
+            }
+          }
+        }
+        dst.cells[r][c] = translateCellValue(majorityCell(samples), current.palette, dst, r);
       }
     }
-  } else {
-    // Rect -> round: sample inside inscribed circle of source rectangle
+    notes.push('Mapped the round picture onto a flat square — corners outside the circle are filled with background.');
+  } else if (dst.shape === 'round' && current.shape === 'round') {
+    // Round -> Round: geometric radial & angular 3×3 supersampling
+    const srcMaxR = current.plan[current.plan.length - 1]?.radiusMm || 1;
+    const dstMaxR = dst.plan[dst.plan.length - 1]?.radiusMm || 1;
     for (let r = 0; r < dst.rings; r++) {
-      const rNorm = (r + 0.5) / dst.rings;
+      const dp = dst.plan[r];
       const dstRow = dst.cells[r];
       for (let s = 0; s < dstRow.length; s++) {
-        const ang = ((s + 0.5) / dstRow.length) * 2 * Math.PI;
-        const uNorm = Math.max(0, Math.min(0.9999, 0.5 + 0.5 * rNorm * Math.cos(ang)));
-        const vNorm = Math.max(0, Math.min(0.9999, 0.5 + 0.5 * rNorm * Math.sin(ang)));
-        const srcCell = sampleSourceCell(current, uNorm, vNorm);
-        dstRow[s] = translateCellValue(srcCell, current.palette, dst, r);
+        const samples: CellValue[] = [];
+        for (const dr of SUB) {
+          const rFrac = (dp.innerRadiusMm + dr * (dp.radiusMm - dp.innerRadiusMm)) / dstMaxR;
+          const rSrcMm = rFrac * srcMaxR;
+          let srcR = current.plan.findIndex((p) => rSrcMm >= p.innerRadiusMm && rSrcMm <= p.radiusMm + 1e-4);
+          if (srcR < 0) srcR = rSrcMm <= 0 ? 0 : current.rings - 1;
+          const srcRow = current.cells[srcR];
+          for (const da of SUB) {
+            const angFrac = (s + da) / dstRow.length;
+            const srcS = Math.min(srcRow.length - 1, Math.floor(angFrac * srcRow.length));
+            samples.push(srcRow[srcS]);
+          }
+        }
+        dstRow[s] = translateCellValue(majorityCell(samples), current.palette, dst, r);
       }
+    }
+  } else if (dst.shape === 'round' && current.shape === 'rect') {
+    // Rect -> Round: inscribed disk using exact physical ring radii + 3×3 supersampling per annular sector
+    const dstMaxR = dst.plan[dst.plan.length - 1]?.radiusMm || 1;
+    for (let r = 0; r < dst.rings; r++) {
+      const dp = dst.plan[r];
+      const dstRow = dst.cells[r];
+      for (let s = 0; s < dstRow.length; s++) {
+        const samples: CellValue[] = [];
+        for (const dr of SUB) {
+          const rNorm = (dp.innerRadiusMm + dr * (dp.radiusMm - dp.innerRadiusMm)) / dstMaxR;
+          for (const da of SUB) {
+            const ang = ((s + da) / dstRow.length) * 2 * Math.PI;
+            const uNorm = Math.max(0, Math.min(0.9999, 0.5 + 0.5 * rNorm * Math.cos(ang)));
+            const vNorm = Math.max(0, Math.min(0.9999, 0.5 + 0.5 * rNorm * Math.sin(ang)));
+            samples.push(sampleSourceCell(current, uNorm, vNorm));
+          }
+        }
+        dstRow[s] = translateCellValue(majorityCell(samples), current.palette, dst, r);
+      }
+    }
+    notes.push('Fitted the flat picture into a round grid — outer corners were cropped and fine lines may soften.');
+  }
+
+  if (current.mode === 'color' && dst.mode !== 'color') {
+    const used = new Set<string>();
+    for (const row of current.cells) for (const c of row) if (c.kind === 'color') used.add(c.key);
+    if (used.size > 2) {
+      notes.push(`Collapsed ${used.size} yarn colours into foreground and background.`);
     }
   }
 
-  return dst;
+  return { grid: dst, ...(notes.length ? { note: notes.join(' ') } : {}) };
+}
+
+/**
+ * Switch the grid to another technique while converting the existing painted picture (E4 / Q4).
+ */
+export function switchTechnique(
+  current: PixelGrid,
+  technique: PixelTechnique,
+  params: ParamSet,
+): PixelGrid {
+  return switchTechniqueWithNotice(current, technique, params).grid;
 }
 
 /** Generate a fresh seeded "Surprise me" design while keeping the user's current grid size (E4). */
@@ -817,6 +1003,7 @@ export function applySurprise(state: PixelEditorState, params: ParamSet): PixelE
     ...state,
     seed: nextSeed,
     grid: generated,
+    sourceKind: 'seed',
     roundSymOrder:
       generated.shape === 'round' ? clampRoundSymOrder(generated, state.roundSymOrder) : state.roundSymOrder,
   };

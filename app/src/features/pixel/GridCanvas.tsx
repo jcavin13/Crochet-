@@ -8,7 +8,7 @@
  * - Pointer capture + `touch-action: none` so dragging paints cleanly on 412 px phones without page scroll;
  * - CSS-token colours throughout for crisp light & dark mode support.
  */
-import { useCallback, useEffect, useRef, useState, type PointerEvent, type WheelEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
 import type { ParamSet } from '@/core/params';
 import {
   normalizeSeamSpoke,
@@ -98,6 +98,8 @@ export interface GridCanvasProps {
   roundSymOrder: number;
   onCellsAction: (cells: [number, number][], isStart: boolean) => void;
   onStrokeEnd: () => void;
+  /** Called if a single-finger stroke is upgraded to a two-finger pinch gesture so any stray tap rolls back (W3). */
+  onStrokeCancel?: () => void;
 }
 
 export function GridCanvas({
@@ -110,15 +112,30 @@ export function GridCanvas({
   roundSymOrder,
   onCellsAction,
   onStrokeEnd,
+  onStrokeCancel,
 }: GridCanvasProps) {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const dragging = useRef(false);
   const panning = useRef(false);
   const lastCell = useRef<[number, number] | null>(null);
   const panOrigin = useRef<{ clientX: number; clientY: number; panX: number; panY: number } | null>(null);
+  const activePointers = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const pinchOrigin = useRef<{
+    dist: number;
+    midX: number;
+    midY: number;
+    zoom: number;
+    panX: number;
+    panY: number;
+  } | null>(null);
+  const suppressPaintUntilAllUp = useRef(false);
 
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
+  const panRef = useRef(pan);
+  panRef.current = pan;
 
   const { vbW, vbH } = baseCanvasSize(grid, params, trueAspect);
   const shapeKey =
@@ -217,11 +234,59 @@ export function GridCanvas({
     [grid, vbW, vbH],
   );
 
+  // Non-passive native wheel listener so wheel zooming never scrolls the page at the same time (W3)
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const onNativeWheel = (e: globalThis.WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey && zoomRef.current === 1 && e.deltaY > 0) return;
+      e.preventDefault();
+      const factor = e.deltaY < 0 ? 1.25 : 0.8;
+      applyZoom(zoomRef.current * factor);
+    };
+    svg.addEventListener('wheel', onNativeWheel, { passive: false });
+    return () => svg.removeEventListener('wheel', onNativeWheel);
+  }, [applyZoom, grid.shape]);
+
+  const startPinch = () => {
+    const pts = Array.from(activePointers.current.values());
+    if (pts.length < 2) return;
+    const [a, b] = pts;
+    const dist = Math.max(1, Math.hypot(b.x - a.x, b.y - a.y));
+    const curZ = zoomRef.current;
+    const curP = clampPan(panRef.current.x, panRef.current.y, curZ);
+    pinchOrigin.current = {
+      dist,
+      midX: (a.x + b.x) / 2,
+      midY: (a.y + b.y) / 2,
+      zoom: curZ,
+      panX: curP.x,
+      panY: curP.y,
+    };
+  };
+
   const handlePointerDown = (e: PointerEvent<SVGSVGElement>) => {
     const isPanGesture = tool === 'pan' || e.button === 1 || (e.button === 0 && e.altKey);
     if (!isPanGesture && e.button !== 0 && e.pointerType === 'mouse') return;
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
+    activePointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    // Two or more fingers -> cancel any active paint stroke and start pinch-zoom + two-finger pan (W3)
+    if (activePointers.current.size >= 2) {
+      if (dragging.current) {
+        dragging.current = false;
+        lastCell.current = null;
+        onStrokeCancel?.();
+      }
+      panning.current = false;
+      panOrigin.current = null;
+      suppressPaintUntilAllUp.current = true;
+      startPinch();
+      return;
+    }
+
+    if (suppressPaintUntilAllUp.current) return;
 
     if (isPanGesture) {
       panning.current = true;
@@ -244,6 +309,41 @@ export function GridCanvas({
   };
 
   const handlePointerMove = (e: PointerEvent<SVGSVGElement>) => {
+    if (activePointers.current.has(e.pointerId)) {
+      activePointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+
+    // Pinch zoom + two-finger pan (W3)
+    if (activePointers.current.size >= 2 && pinchOrigin.current) {
+      e.preventDefault();
+      const svg = svgRef.current;
+      if (!svg) return;
+      const rect = svg.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const [a, b] = Array.from(activePointers.current.values());
+      const curDist = Math.max(1, Math.hypot(b.x - a.x, b.y - a.y));
+      const curMidX = (a.x + b.x) / 2;
+      const curMidY = (a.y + b.y) / 2;
+
+      const origin = pinchOrigin.current;
+      const nextZ = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.round(origin.zoom * (curDist / origin.dist) * 100) / 100));
+      const origViewW = vbW / origin.zoom;
+      const origViewH = vbH / origin.zoom;
+      const nextViewW = vbW / nextZ;
+      const nextViewH = vbH / nextZ;
+
+      const anchorSvgX = origin.panX + ((origin.midX - rect.left) / rect.width) * origViewW;
+      const anchorSvgY = origin.panY + ((origin.midY - rect.top) / rect.height) * origViewH;
+      const nextPanX = anchorSvgX - ((curMidX - rect.left) / rect.width) * nextViewW;
+      const nextPanY = anchorSvgY - ((curMidY - rect.top) / rect.height) * nextViewH;
+
+      setZoom(nextZ);
+      setPan(clampPan(nextPanX, nextPanY, nextZ));
+      return;
+    }
+
+    if (suppressPaintUntilAllUp.current) return;
+
     if (panning.current && panOrigin.current) {
       e.preventDefault();
       const svg = svgRef.current;
@@ -274,7 +374,14 @@ export function GridCanvas({
     if (cells.length) onCellsAction(cells, false);
   };
 
-  const finishPointer = () => {
+  const finishPointer = (e: PointerEvent<SVGSVGElement>) => {
+    activePointers.current.delete(e.pointerId);
+    if (activePointers.current.size < 2) {
+      pinchOrigin.current = null;
+    }
+    if (activePointers.current.size === 0) {
+      suppressPaintUntilAllUp.current = false;
+    }
     if (panning.current) {
       panning.current = false;
       panOrigin.current = null;
@@ -286,13 +393,6 @@ export function GridCanvas({
     onStrokeEnd();
   };
 
-  const handleWheel = (e: WheelEvent<SVGSVGElement>) => {
-    if (!e.ctrlKey && !e.metaKey && zoom === 1 && e.deltaY > 0) return;
-    e.preventDefault();
-    const factor = e.deltaY < 0 ? 1.25 : 0.8;
-    applyZoom(zoom * factor);
-  };
-
   const zoomControls = (
     <div className="px-zoom-bar" role="group" aria-label="Canvas zoom">
       <IconButton
@@ -301,7 +401,13 @@ export function GridCanvas({
         disabled={zoom <= MIN_ZOOM}
         onClick={() => applyZoom(zoom / 1.5)}
       />
-      <Button size="sm" variant="ghost" onClick={resetView} aria-label="Reset zoom to fit">
+      <Button
+        size="sm"
+        variant="ghost"
+        className="px-zoom-reset"
+        onClick={resetView}
+        aria-label="Reset zoom to fit"
+      >
         {zoom === 1 ? 'Fit' : `${Math.round(zoom * 100)}%`}
       </Button>
       <IconButton
@@ -310,7 +416,7 @@ export function GridCanvas({
         disabled={zoom >= MAX_ZOOM}
         onClick={() => applyZoom(zoom * 1.5)}
       />
-      {zoom > 1 && <span className="small muted">Use Pan to move around</span>}
+      {zoom > 1 && <span className="small muted">Pinch or use Pan to move around</span>}
     </div>
   );
 
@@ -331,7 +437,6 @@ export function GridCanvas({
             onPointerMove={handlePointerMove}
             onPointerUp={finishPointer}
             onPointerCancel={finishPointer}
-            onWheel={handleWheel}
           />
         ) : (
           <RoundCanvasSvg
@@ -345,7 +450,6 @@ export function GridCanvas({
             onPointerMove={handlePointerMove}
             onPointerUp={finishPointer}
             onPointerCancel={finishPointer}
-            onWheel={handleWheel}
           />
         )}
       </div>
@@ -365,7 +469,6 @@ function RectCanvasSvg({
   onPointerMove,
   onPointerUp,
   onPointerCancel,
-  onWheel,
 }: {
   svgRef: React.RefObject<SVGSVGElement | null>;
   grid: RectGrid;
@@ -376,9 +479,8 @@ function RectCanvasSvg({
   panCursor: boolean;
   onPointerDown: (e: PointerEvent<SVGSVGElement>) => void;
   onPointerMove: (e: PointerEvent<SVGSVGElement>) => void;
-  onPointerUp: () => void;
-  onPointerCancel: () => void;
-  onWheel: (e: WheelEvent<SVGSVGElement>) => void;
+  onPointerUp: (e: PointerEvent<SVGSVGElement>) => void;
+  onPointerCancel: (e: PointerEvent<SVGSVGElement>) => void;
 }) {
   const aspect = trueAspect ? rectCellAspect(grid, params) : 1;
   const pad = 16;
@@ -403,7 +505,6 @@ function RectCanvasSvg({
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerCancel}
-      onWheel={onWheel}
     >
       <rect width={vbW} height={vbH} fill="var(--surface)" />
       {grid.cells.map((row, r) => {
@@ -491,7 +592,6 @@ function RoundCanvasSvg({
   onPointerMove,
   onPointerUp,
   onPointerCancel,
-  onWheel,
 }: {
   svgRef: React.RefObject<SVGSVGElement | null>;
   grid: RoundGrid;
@@ -501,9 +601,8 @@ function RoundCanvasSvg({
   panCursor: boolean;
   onPointerDown: (e: PointerEvent<SVGSVGElement>) => void;
   onPointerMove: (e: PointerEvent<SVGSVGElement>) => void;
-  onPointerUp: () => void;
-  onPointerCancel: () => void;
-  onWheel: (e: WheelEvent<SVGSVGElement>) => void;
+  onPointerUp: (e: PointerEvent<SVGSVGElement>) => void;
+  onPointerCancel: (e: PointerEvent<SVGSVGElement>) => void;
 }) {
   const size = 400;
   const cx = size / 2;
@@ -526,7 +625,6 @@ function RoundCanvasSvg({
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerCancel}
-      onWheel={onWheel}
     >
       <rect width={size} height={size} fill="var(--surface)" />
       {grid.plan.map((p, r) => {
