@@ -10,6 +10,7 @@ import { compilePattern } from '@/app/coreApi';
 import { readHeaders } from '@/store/text';
 import { provenance } from '@/core/mine/corpus';
 import type { CatPattern } from '@/core/mine/catalogue';
+import { latestPin, pinIsLive } from '@/app/frozen/after';
 import { ChartThumb, shortBook, useCatalogue } from './shared';
 import { useCopy } from '@/store/settings';
 import './vintage.css';
@@ -73,7 +74,8 @@ function Collection() {
 }
 
 function VintageCard({ it }: { it: Item }) {
-  const r = it.cat?.recon;
+  // the designer opens the newest pinned reconstruction (app/frozen/after.ts), so its numbers are shown
+  const r = latestPin(it.slug)?.recon;
   return (
     <Card flush className="vin-card">
       <Link to={`/vintage/${it.slug}`} className="vin-card__top">
@@ -117,6 +119,7 @@ function Detail({ slug }: { slug: string }) {
   }
   const h = readHeaders(rec.text);
   const c = it.cat;
+  const pin = latestPin(slug);
   const techName = (id: string) => copy(cat?.techniques.find((t) => t.id === id)?.name ?? id);
   return (
     <Page wide className="vin-page vin-detail">
@@ -167,11 +170,11 @@ function Detail({ slug }: { slug: string }) {
               ))}
             </Card>
           )}
-          {c?.recon && (
+          {pin && (
             <Card className="stack">
               <div className="dz-label">After this piece, in the designer</div>
-              <p className="small">Rebuilt from the designer's rounds: <strong>{c.recon.exact}</strong> of {c.recon.total} rounds exactly as written, <strong>{c.recon.technique}</strong> with the same technique{c.recon.added ? `; ${c.recon.added} round${c.recon.added > 1 ? 's' : ''} added by the designer` : ''}.</p>
-              {c.recon.notes.length > 0 && <ul className="vin-choices">{c.recon.notes.slice(0, 5).map((s, i) => <li key={i}>{s}</li>)}</ul>}
+              <p className="small">Rebuilt from the designer's rounds: <strong>{pin.recon.exact}</strong> of {pin.recon.total} rounds exactly as written, <strong>{pin.recon.technique}</strong> with the same technique{pin.recon.added ? `; ${pin.recon.added} round${pin.recon.added > 1 ? 's' : ''} added by the designer` : ''}.</p>
+              {c?.recon && pinIsLive(pin, c.recon) && c.recon.notes.length > 0 && <ul className="vin-choices">{c.recon.notes.slice(0, 5).map((s, i) => <li key={i}>{s}</li>)}</ul>}
               <div className="row">
                 <Link className={buttonClass('primary', 'sm')} to={`/designer?kind=doily&after=${slug}`}>Open the reconstruction</Link>
                 <Link className={buttonClass('default', 'sm')} to={`/designer?kind=doily&like=${slug}`}>More like this</Link>
