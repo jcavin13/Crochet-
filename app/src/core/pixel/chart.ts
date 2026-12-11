@@ -273,7 +273,6 @@ function detectRectRepeat(grid: RectGrid): [number, number] | undefined {
 }
 
 function buildLegendEntries(grid: PixelGrid, terms: 'US' | 'UK', C: PixelChartColors): { fill: string; label: string; relief?: PixelStitchKind }[] {
-  const stLabel = copyIn(grid.baseStitch, terms);
   if (grid.mode === 'color') {
     const used = new Set<string>();
     for (const row of grid.cells) {
@@ -282,12 +281,6 @@ function buildLegendEntries(grid: PixelGrid, terms: 'US' | 'UK', C: PixelChartCo
     const entries = grid.palette
       .filter((p) => used.has(p.key))
       .map((p) => ({ fill: p.hex, label: `${p.key}: ${p.name}` }));
-    if (entries.length) {
-      entries[0] = {
-        ...entries[0],
-        label: `${entries[0].label} (${grid.shape === 'rect' && grid.c2c ? 'tile' : stLabel})`,
-      };
-    }
     return entries;
   }
   if (grid.mode === 'filet') {
@@ -471,15 +464,20 @@ function renderRectChartSvg(grid: RectGrid, opts: GridChartOptions): string {
     } else {
       const rowStep = grid.height > 28 ? 2 : 1;
       const reliefRows = grid.mode === 'stitch' ? rectReliefRowMap(grid).visualToPatternRow : null;
+      const twoRowsPerSquare =
+        grid.mode === 'stitch' && (grid.reliefRowsPerCell ?? (grid.baseStitch === 'sc' ? 2 : 1)) === 2;
       for (let r = 0; r < grid.height; r += rowStep) {
         const rowNum = reliefRows ? reliefRows[r] : r + 1;
+        // Bobble charts: each square is two rows (the bobble row and the plain row back), so the
+        // label names both and the last square ends on the pattern's last row.
+        const label = twoRowsPerSquare ? `${rowNum}-${rowNum + 1}` : `${rowNum}`;
         const y = padT + (grid.height - 1 - r) * cellH + cellH * 0.68;
         if (rowNum % 2 === 1) {
           // Odd (RS) rows are worked right to left: the number marks the start, on the right edge
-          parts.push(`<text x="${fmt(padL + gridW + 6)}" y="${fmt(y)}" text-anchor="start">${rowNum}</text>`);
+          parts.push(`<text x="${fmt(padL + gridW + 6)}" y="${fmt(y)}" text-anchor="start">${label}</text>`);
         } else {
           // Even (WS) rows are worked left to right as seen on the chart: number on the left edge
-          parts.push(`<text x="${fmt(padL - 6)}" y="${fmt(y)}" text-anchor="end">${rowNum}</text>`);
+          parts.push(`<text x="${fmt(padL - 6)}" y="${fmt(y)}" text-anchor="end">${label}</text>`);
         }
       }
       const colStep = grid.width > 25 ? 5 : grid.width > 12 ? 2 : 1;

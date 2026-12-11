@@ -774,7 +774,7 @@ describe('C2, R5 & Q1: deterministic seeded generators, variety gate & 35 golden
     expect(actual).toEqual({
       'rect-tapestry': ['22e7623a', 'df6772c0', '41bbf812', '65fde048', '77866926'],
       'rect-c2c': ['9a84a3d8', '2fc8bc22', 'ebc5339b', 'e10e1442', 'f07eeacf'],
-      'rect-filet': ['67d7590d', 'c228b3ef', '759ecb67', '56b6bd83', '9eae19cc'],
+      'rect-filet': ['d958d5ef', 'a0f43531', 'dbbbd903', '6862d7f3', 'cfd8827e'],
       'rect-relief': ['f51163ef', '3c91de2f', '8fe29ba7', '4063be03', 'fbf0bd3c'],
       'round-tapestry': ['9d079f9e', '45fa416b', '0957a2c4', '6704c0af', '3ac792ab'],
       'round-filet': ['c90baf60', '21327a92', 'c1a8cc3c', '2e547b3f', '9bddbd78'],
@@ -990,5 +990,100 @@ describe('grid model, serialisation, symmetry folds, and resizing', () => {
     expect(folds).toEqual([2, 3, 6]);
     expect(folds.includes(8)).toBe(false);
     expect(resizeRoundGrid(rnd, 9, WORSTED).rings).toBe(9);
+  });
+});
+
+describe('round-3 fix 5: image import snaps anti-aliased edges to the picture colours', () => {
+  /** An N×N image drawn with 4×4 supersampled anti-aliasing (edge pixels are blends). */
+  function antiAliased(N: number, inside: (x: number, y: number) => boolean, fg: RGBTuple, bg: RGBTuple): Uint8ClampedArray {
+    const rgba = new Uint8ClampedArray(N * N * 4);
+    for (let y = 0; y < N; y++) {
+      for (let x = 0; x < N; x++) {
+        let hit = 0;
+        for (let sy = 0; sy < 4; sy++) for (let sx = 0; sx < 4; sx++) if (inside((x + (sx + 0.5) / 4) / N, (y + (sy + 0.5) / 4) / N)) hit++;
+        const t = hit / 16;
+        const o = (y * N + x) * 4;
+        for (let k = 0; k < 3; k++) rgba[o + k] = Math.round(fg[k] * t + bg[k] * (1 - t));
+        rgba[o + 3] = 255;
+      }
+    }
+    return rgba;
+  }
+  type RGBTuple = [number, number, number];
+  const heart = (x: number, y: number) => {
+    const u = (x - 0.5) * 2.4;
+    const v = (0.45 - y) * 2.4;
+    return (u * u + v * v - 1) ** 3 - u * u * v * v * v < 0;
+  };
+  const letterA = (x: number, y: number) => {
+    const left = Math.abs(x - (0.5 - (y - 0.15) * 0.45)) < 0.07;
+    const right = Math.abs(x - (0.5 + (y - 0.15) * 0.45)) < 0.07;
+    const bar = Math.abs(y - 0.62) < 0.05 && x > 0.3 && x < 0.7;
+    return y > 0.1 && y < 0.9 && (left || right || bar);
+  };
+  const usedKeys = (cells: { kind: string; key?: string }[][]) => new Set(cells.flat().map((c) => c.key));
+
+  it('a red heart on white stays two colours (no pink edge colour), with and without dot smoothing', () => {
+    const rgba = antiAliased(240, heart, [200, 30, 50], [255, 255, 255]);
+    for (const despeckle of [true, false]) {
+      const g = imageToRectGrid(rgba, 240, 240, { width: 24, height: 24, mode: 'color', params: WORSTED, maxColors: 4, despeckle });
+      expect(g.palette.length).toBe(2);
+      expect(usedKeys(g.cells).size).toBe(2);
+      const r = imageToRoundGrid(rgba, 240, 240, { rings: 8, mode: 'color', params: WORSTED, maxColors: 4, despeckle });
+      expect(r.palette.length).toBe(2);
+    }
+  });
+
+  it('a black letter on white has no grey cells', () => {
+    const rgba = antiAliased(200, letterA, [20, 20, 20], [250, 250, 250]);
+    const g = imageToRectGrid(rgba, 200, 200, { width: 20, height: 20, mode: 'color', params: WORSTED, maxColors: 4 });
+    expect(g.palette.length).toBe(2);
+    expect(usedKeys(g.cells).size).toBe(2);
+  });
+
+  it('a real third colour that covers part of the picture is kept', () => {
+    const rgba = antiAliased(200, (x) => x > 0.66, [30, 60, 200], [255, 255, 255]);
+    const inner = antiAliased(200, (x) => x > 0.33 && x <= 0.66, [230, 200, 40], [255, 255, 255]);
+    for (let i = 0; i < rgba.length; i += 4) if (inner[i] !== 255 || inner[i + 2] !== 255) for (let k = 0; k < 3; k++) rgba[i + k] = inner[i + k];
+    const g = imageToRectGrid(rgba, 200, 200, { width: 18, height: 18, mode: 'color', params: WORSTED, maxColors: 4 });
+    expect(usedKeys(g.cells).size).toBe(3);
+  });
+});
+
+describe('round-3 fix 5: counts and labels agree', () => {
+  it('filet foundation: every chain is used and the text says where the ch 3 sits (filled or open first mesh)', () => {
+    let openFirst = 0;
+    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+      for (const mw of [2, 3] as const) {
+        const g = generateRectPixel({ seed, technique: 'rect-filet', filetMeshWidth: mw, params: WORSTED });
+        const text = writePixelPattern(g, { params: WORSTED }).text;
+        const W = mw * g.width + 1;
+        expect(text).toContain(`Foundation: ch ${W}.`);
+        expect(text).toContain(`the other ${W - 1} ch: no ch is left over.`);
+        const first = g.cells[0][g.width - 1]; // Row 1 is RS, worked right to left
+        if (!(first.kind === 'filet' && first.filled)) openFirst++;
+        // The compiler warns when a foundation chain is left unworked; there must be none
+        const res = compilePattern(text);
+        expect(res.diagnostics.filter((d) => d.severity !== 'info').map((d) => d.message)).toEqual([]);
+        expect(verifyPixelGraph(res.pattern!.graph, g, WORSTED).wrongCells).toBe(0);
+      }
+    }
+    expect(openFirst).toBeGreaterThan(0);
+  });
+
+  it('bobble chart labels each square with its two rows, ending on the last pattern row', () => {
+    const g = buildPixelExample('rect-relief-sc-bobble-grid')! as RectGrid;
+    const text = writePixelPattern(g, { params: WORSTED }).text;
+    const lastRow = Math.max(...[...text.matchAll(/^Rows? (\d+)(?:-(\d+))?/gm)].map((m) => Number(m[2] ?? m[1])));
+    expect(lastRow).toBe(2 * g.height + 1);
+    expect(text).toContain(`Each chart square takes two rows: a bobble row, then a plain row back.`);
+    const svg = pixelChartToSvg(g, {});
+    expect(svg).toContain(`>${2 * g.height}-${2 * g.height + 1}</text>`);
+    expect(svg).toContain('>2-3</text>');
+  });
+
+  it('the colour key names only the colours (no stitch abbreviation tacked onto colour A)', () => {
+    const svg = pixelChartToSvg(buildPixelExample('rect-tapestry-diamond-coaster')!, {});
+    expect(svg).not.toMatch(/A: [^<]*\((sc|hdc|dc|tile)\)/);
   });
 });

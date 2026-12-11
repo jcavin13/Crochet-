@@ -730,7 +730,10 @@ export function writeRectFilet(grid: RectGrid, opts: WritePixelOptions): Written
   const dims = gridDimensionsMm(grid, opts.params);
   const headers = makeHeaders(grid, { ...opts, notes: [opts.notes, ROW_DIRECTION_NOTE].filter(Boolean).join(' ') }, new Set(), dims);
   const body = formatRowRanges(rows, 'Row');
-  const usText = [...headers, '', `Foundation: ch ${W}.`, ...body, 'Fasten off.'].join('\n');
+  // The compiler (and the yarn) put Row 1's ch 3 on the last foundation ch, so the row uses all W
+  // chains; say so, because "ch 3 ... dc in next ch" is easy to read as leaving one ch over.
+  const foundationNote = `# Row 1's ch 3 rises from the last foundation ch and counts as the first dc, so the rest of the row works into (or skips) the other ${W - 1} ch: no ch is left over.`;
+  const usText = [...headers, '', `Foundation: ch ${W}.`, foundationNote, ...body, 'Fasten off.'].join('\n');
   const text = maybeConvertToUK(usText, terms);
 
   return {
@@ -836,9 +839,13 @@ export function writeRectRelief(grid: RectGrid, opts: WritePixelOptions): Writte
 
   const dims = gridDimensionsMm(grid, opts.params);
   const specNote = specialStitchNote(grid);
+  const squaresNote =
+    rowsPerCell === 2
+      ? `Each chart square takes two rows: a bobble row, then a plain row back. Row 1 is a plain base row, so the ${H} squares up the chart are Rows 2-${2 * H + 1}.`
+      : '';
   const headers = makeHeaders(
     grid,
-    { ...opts, notes: [opts.notes, ROW_DIRECTION_NOTE, specNote].filter(Boolean).join(' ') },
+    { ...opts, notes: [opts.notes, ROW_DIRECTION_NOTE, specNote, squaresNote].filter(Boolean).join(' ') },
     new Set(),
     dims,
   );

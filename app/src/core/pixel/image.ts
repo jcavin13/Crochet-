@@ -161,6 +161,20 @@ export function extractPalette(samples: RGB[], maxColors: number, seed = 42): Pa
   }));
 }
 
+/**
+ * Palette for an imported image: k-means on the image's own pixels (not on cell averages, which
+ * invent in-between colours at every edge), then edge-blend colours pruned.
+ */
+export function extractImagePalette(
+  rgba: ArrayLike<number>,
+  imgW: number,
+  imgH: number,
+  maxColors: number,
+): PaletteColor[] {
+  const pixels = sampleImagePixels(rgba, imgW, imgH);
+  return pruneEdgeBlendColours(extractPalette(pixels, maxColors), pixels);
+}
+
 /** Otsu's method for automatic luminance thresholding in [0, 255]. */
 export function otsuThreshold(lums: number[]): number {
   const hist = new Int32Array(256);
@@ -214,8 +228,8 @@ function samplePixel(
   ];
 }
 
-/** Box-average RGBA over rectangle [x0, x1) × [y0, y1) in image coordinates. */
-function sampleBox(
+/** The 4×4 sub-samples of rectangle [x0, x1) × [y0, y1) in image coordinates. */
+function sampleBoxPoints(
   rgba: ArrayLike<number>,
   imgW: number,
   imgH: number,
@@ -224,24 +238,108 @@ function sampleBox(
   x1: number,
   y1: number,
   bgRgb: RGB = [255, 255, 255],
-): RGB {
+): RGB[] {
   const samples = 4;
-  let sr = 0;
-  let sg = 0;
-  let sb = 0;
-  let n = 0;
+  const out: RGB[] = [];
   for (let sy = 0; sy < samples; sy++) {
     const y = y0 + ((sy + 0.5) / samples) * (y1 - y0);
     for (let sx = 0; sx < samples; sx++) {
       const x = x0 + ((sx + 0.5) / samples) * (x1 - x0);
-      const rgb = x < 0 || x >= imgW || y < 0 || y >= imgH ? bgRgb : samplePixel(rgba, imgW, imgH, x, y, bgRgb);
-      sr += rgb[0];
-      sg += rgb[1];
-      sb += rgb[2];
-      n++;
+      out.push(x < 0 || x >= imgW || y < 0 || y >= imgH ? bgRgb : samplePixel(rgba, imgW, imgH, x, y, bgRgb));
     }
   }
-  return [sr / n, sg / n, sb / n];
+  return out;
+}
+
+function meanRgb(points: RGB[]): RGB {
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  for (const p of points) {
+    r += p[0];
+    g += p[1];
+    b += p[2];
+  }
+  const n = points.length || 1;
+  return [r / n, g / n, b / n];
+}
+
+/**
+ * Pick the palette colour for one cell by majority vote of its sub-samples, each snapped to its
+ * nearest palette colour (ties go to the colour nearest the cell's average). Unlike matching the
+ * cell's average colour, an edge cell that is half red and half white becomes red or white, never
+ * the pink in between, so anti-aliased edges add no stray colours.
+ */
+function votePaletteIndex(points: RGB[], palRgb: RGB[]): number {
+  const votes = new Int32Array(palRgb.length);
+  for (const p of points) votes[nearestPaletteIndex(p, palRgb)]++;
+  const fallback = nearestPaletteIndex(meanRgb(points), palRgb);
+  let best = fallback;
+  for (let i = 0; i < votes.length; i++) if (votes[i] > votes[best]) best = i;
+  return best;
+}
+
+/** Up to `max` pixels of the image on an even stride, composited over white (for palette extraction). */
+function sampleImagePixels(rgba: ArrayLike<number>, imgW: number, imgH: number, max = 16384): RGB[] {
+  const stride = Math.max(1, Math.sqrt((imgW * imgH) / max));
+  const out: RGB[] = [];
+  for (let y = stride / 2; y < imgH; y += stride) {
+    for (let x = stride / 2; x < imgW; x += stride) out.push(samplePixel(rgba, imgW, imgH, x, y));
+  }
+  return out;
+}
+
+function distToSegment(p: RGB, a: RGB, b: RGB): number {
+  const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+  const ap = [p[0] - a[0], p[1] - a[1], p[2] - a[2]];
+  const len2 = ab[0] * ab[0] + ab[1] * ab[1] + ab[2] * ab[2];
+  const t = len2 > 0 ? Math.max(0, Math.min(1, (ap[0] * ab[0] + ap[1] * ab[1] + ap[2] * ab[2]) / len2)) : 0;
+  const d = [ap[0] - t * ab[0], ap[1] - t * ab[1], ap[2] - t * ab[2]];
+  return Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+}
+
+/** Share of the image below which an extracted colour counts as noise. */
+const PALETTE_MIN_SHARE = 0.02;
+/** Share below which a colour lying between two others counts as an edge blend (anti-aliasing). */
+const PALETTE_BLEND_MAX_SHARE = 0.12;
+
+/**
+ * Drop extracted colours that only come from anti-aliased edges: colours covering almost none of the
+ * image, and small colours that sit on the line between two bigger ones (the pink between a red heart
+ * and its white ground, the grey round a black letter). Keeps at least two colours; re-keys A, B, ...
+ */
+export function pruneEdgeBlendColours(palette: PaletteColor[], pixels: RGB[]): PaletteColor[] {
+  let pal = palette.slice();
+  for (;;) {
+    if (pal.length <= 2 || !pixels.length) break;
+    const rgb = pal.map((c) => hexToRgb(c.hex));
+    const counts = new Int32Array(pal.length);
+    for (const p of pixels) counts[nearestPaletteIndex(p, rgb)]++;
+    const share = (i: number) => counts[i] / pixels.length;
+    let drop = -1;
+    let dropShare = Infinity;
+    for (let i = 0; i < pal.length; i++) {
+      let blend = share(i) < PALETTE_MIN_SHARE;
+      if (!blend && share(i) < PALETTE_BLEND_MAX_SHARE) {
+        for (let a = 0; a < pal.length && !blend; a++) {
+          for (let b = a + 1; b < pal.length && !blend; b++) {
+            if (a === i || b === i || share(a) <= share(i) || share(b) <= share(i)) continue;
+            const span = Math.sqrt(
+              (rgb[a][0] - rgb[b][0]) ** 2 + (rgb[a][1] - rgb[b][1]) ** 2 + (rgb[a][2] - rgb[b][2]) ** 2,
+            );
+            if (span > 0 && distToSegment(rgb[i], rgb[a], rgb[b]) < 0.12 * span) blend = true;
+          }
+        }
+      }
+      if (blend && share(i) < dropShare) {
+        drop = i;
+        dropShare = share(i);
+      }
+    }
+    if (drop < 0) break;
+    pal.splice(drop, 1);
+  }
+  return pal.map((c, i) => ({ ...c, key: KEYS[i], name: `Color ${KEYS[i]}` }));
 }
 
 /** Remove isolated 1-cell speckles on a rectangular grid by replacing them with the majority 4-neighbour. */
@@ -399,22 +497,22 @@ export function imageToRectGrid(
   }
 
   // Sample average RGB per grid cell (grid row 0 = bottom of image, row H-1 = top of image)
-  const sampled: RGB[][] = Array.from({ length: H }, (_, row) => {
+  const points: RGB[][][] = Array.from({ length: H }, (_, row) => {
     const imgRowFromTop = H - 1 - row;
     const y0 = srcY0 + (imgRowFromTop / H) * srcH;
     const y1 = srcY0 + ((imgRowFromTop + 1) / H) * srcH;
     return Array.from({ length: W }, (_, col) => {
       const x0 = srcX0 + (col / W) * srcW;
       const x1 = srcX0 + ((col + 1) / W) * srcW;
-      return sampleBox(rgba, imgW, imgH, x0, y0, x1, y1);
+      return sampleBoxPoints(rgba, imgW, imgH, x0, y0, x1, y1);
     });
   });
+  const sampled: RGB[][] = points.map((row) => row.map(meanRgb));
 
   if (opts.mode === 'color') {
-    const flat = sampled.flat();
     const palette = opts.palette?.length
       ? opts.palette.slice(0, opts.maxColors ?? opts.palette.length).map((c) => ({ ...c }))
-      : extractPalette(flat, opts.maxColors ?? 4);
+      : extractImagePalette(rgba, imgW, imgH, opts.maxColors ?? 4);
     const palRgb = palette.map((c) => hexToRgb(c.hex));
     const buf: RGB[][] = sampled.map((row) => row.map((rgb) => [rgb[0], rgb[1], rgb[2]]));
     const cells: CellValue[][] = Array.from({ length: H }, () => Array<CellValue>(W));
@@ -423,7 +521,7 @@ export function imageToRectGrid(
     for (let r = H - 1; r >= 0; r--) {
       for (let c = 0; c < W; c++) {
         const cur = buf[r][c];
-        const idx = nearestPaletteIndex(cur, palRgb);
+        const idx = dither ? nearestPaletteIndex(cur, palRgb) : votePaletteIndex(points[r][c], palRgb);
         cells[r][c] = { kind: 'color', key: palette[idx].key };
         if (dither) {
           const chosen = palRgb[idx];
@@ -543,7 +641,7 @@ export function imageToRoundGrid(
   const maxRmm = grid.plan[grid.plan.length - 1]?.radiusMm || 1;
 
   // Polar area supersampling (4x4 sub-grid inside each annular sector)
-  const sampled: RGB[][] = grid.plan.map((p) => {
+  const points: RGB[][][] = grid.plan.map((p) => {
     const r0 = (p.innerRadiusMm / maxRmm) * imgRadius;
     const r1 = (p.radiusMm / maxRmm) * imgRadius;
     const S = p.sectors;
@@ -551,10 +649,7 @@ export function imageToRoundGrid(
     return Array.from({ length: S }, (_, s) => {
       // Sector 0 starts at angle 0 (right/3 o'clock) going counter-clockwise (matching standard crochet charts)
       const t0 = s * dTheta;
-      let sr = 0;
-      let sg = 0;
-      let sb = 0;
-      let n = 0;
+      const pts: RGB[] = [];
       for (let ri = 0; ri < 4; ri++) {
         // Area-weighted radial sampling: sqrt interpolation
         const u = (ri + 0.5) / 4;
@@ -563,29 +658,25 @@ export function imageToRoundGrid(
           const ang = t0 + ((ti + 0.5) / 4) * dTheta;
           const x = cx + rad * Math.cos(ang);
           const y = cy - rad * Math.sin(ang); // image y goes downward
-          const rgb = samplePixel(rgba, imgW, imgH, x, y);
-          sr += rgb[0];
-          sg += rgb[1];
-          sb += rgb[2];
-          n++;
+          pts.push(samplePixel(rgba, imgW, imgH, x, y));
         }
       }
-      return [sr / n, sg / n, sb / n] as RGB;
+      return pts;
     });
   });
+  const sampled: RGB[][] = points.map((row) => row.map(meanRgb));
 
   if (opts.mode === 'color') {
-    const flat = sampled.flat();
     const palette = opts.palette?.length
       ? opts.palette.slice(0, opts.maxColors ?? opts.palette.length).map((c) => ({ ...c }))
-      : extractPalette(flat, opts.maxColors ?? 4);
+      : extractImagePalette(rgba, imgW, imgH, opts.maxColors ?? 4);
     const palRgb = palette.map((c) => hexToRgb(c.hex));
     const dither = opts.dither ?? false;
     const buf: RGB[][] = sampled.map((row) => row.map((rgb) => [rgb[0], rgb[1], rgb[2]]));
     const cells: CellValue[][] = grid.plan.map((p, r) =>
       Array.from({ length: p.sectors }, (_, s) => {
         const cur = buf[r][s];
-        const idx = nearestPaletteIndex(cur, palRgb);
+        const idx = dither ? nearestPaletteIndex(cur, palRgb) : votePaletteIndex(points[r][s], palRgb);
         if (dither && s + 1 < p.sectors) {
           const chosen = palRgb[idx];
           buf[r][s + 1][0] += (cur[0] - chosen[0]) * 0.5;

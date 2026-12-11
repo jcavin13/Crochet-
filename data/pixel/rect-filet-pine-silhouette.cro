@@ -7,6 +7,7 @@ license: CC0-1.0
 notes: Row 1 is the right side: read odd (RS) rows of the chart from right to left and even (WS) rows from left to right. Estimated size 7.5 cm x 6.4 cm (Crochet cotton no. 10, 1.5 mm steel hook; estimated gauge, not measured).
 
 Foundation: ch 49.
+# Row 1's ch 3 rises from the last foundation ch and counts as the first dc, so the rest of the row works into (or skips) the other 48 ch: no ch is left over.
 # Row 1 meshes (RS, right to left): 16 filled.
 Row 1: ch 3 (counts as dc), dc in next 48 ch. (49)
 # Row 2 meshes (WS, left to right): 7 open, 2 filled, 7 open.

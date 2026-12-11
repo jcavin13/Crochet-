@@ -936,15 +936,15 @@ export function checkPixelGrid(
         warnings.push({
           code: 'SEAM_CUTS_MOTIF',
           severity: 'warning',
-          message: `The join seam crosses the motif on ${seamMotifRings} round${seamMotifRings === 1 ? '' : 's'} — move it to position ${bestSpoke + 1} (${bestCross} crossing${bestCross === 1 ? '' : 's'}).`,
+          message: `The join seam runs through the picture on ${seamMotifRings} round${seamMotifRings === 1 ? '' : 's'} — move it to position ${bestSpoke + 1} (${bestCross} crossing${bestCross === 1 ? '' : 's'}).`,
         });
       } else {
         warnings.push({
           code: 'SEAM_CUTS_MOTIF',
           severity: 'info',
           message: allRingsFull
-            ? `Every round is a full ring of one colour, so the join seam crosses ${seamMotifRings} motif round${seamMotifRings === 1 ? '' : 's'}.`
-            : `The join seam crosses the motif on ${seamMotifRings} round${seamMotifRings === 1 ? '' : 's'} (every aligned join position crosses at least as many).`,
+            ? `Every round is a full ring of one colour, so the join seam runs through the colour on ${seamMotifRings} round${seamMotifRings === 1 ? '' : 's'}.`
+            : `The join seam runs through the picture on ${seamMotifRings} round${seamMotifRings === 1 ? '' : 's'} (every aligned join position crosses at least as many).`,
         });
       }
     }

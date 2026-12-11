@@ -835,7 +835,13 @@ export function PixelEditor({
                 onChange={(width) => commitGrid(updateGridOptions(state.grid, params, { width }), undefined, { groupKey: 'slider:width' })}
               />
               <Slider
-                label={state.grid.mode === 'filet' ? 'Rows tall' : state.grid.c2c ? 'Tiles tall' : 'Rows tall'}
+                label={
+                  state.grid.c2c
+                    ? 'Tiles tall'
+                    : tech === 'rect-relief' && ((state.grid as RectGrid).reliefRowsPerCell ?? (state.grid.baseStitch === 'sc' ? 2 : 1)) === 2
+                      ? 'Squares tall (2 rows each)'
+                      : 'Rows tall'
+                }
                 min={4}
                 max={state.grid.c2c ? 24 : 42}
                 value={state.grid.height}
@@ -853,15 +859,15 @@ export function PixelEditor({
               />
               {state.grid.mode === 'filet' && (
                 <Select
-                  label="Starting spaces"
+                  label="Spaces in the first round"
                   value={state.grid.plan[0]?.sectors ?? 6}
                   onChange={(e) =>
                     commitGrid(updateGridOptions(state.grid, params, { startSectors: Number(e.target.value) }))
                   }
                 >
-                  <option value={6}>6 spaces (3 or 6 repeats)</option>
-                  <option value={8}>8 spaces (4 or 8 repeats)</option>
-                  <option value={12}>12 spaces (6 or 12 repeats)</option>
+                  <option value={6}>6 spaces</option>
+                  <option value={8}>8 spaces</option>
+                  <option value={12}>12 spaces</option>
                 </Select>
               )}
             </div>
@@ -910,7 +916,7 @@ export function PixelEditor({
 
           {tech === 'rect-relief' && (
             <Select
-              label="Relief construction"
+              label="Texture"
               value={(state.grid as RectGrid).reliefRowsPerCell ?? 1}
               onChange={(e) => {
                 const rpc = Number(e.target.value) as 1 | 2;
@@ -922,8 +928,8 @@ export function PixelEditor({
                 );
               }}
             >
-              <option value={1}>{copy('1 row per square (dc with post & loop stitches)')}</option>
-              <option value={2}>{copy('2 rows per square (sc bobble + plain sc return)')}</option>
+              <option value={1}>{copy('Raised stitches: 1 row per square (dc)')}</option>
+              <option value={2}>{copy('Bobbles: 2 rows per square (a bobble row, then a plain row back)')}</option>
             </Select>
           )}
 
@@ -1218,10 +1224,12 @@ export function PixelEditor({
               <span className="px-metric__label">Lone single stitches</span>
               <span className="px-metric__val">{checks.metrics.isolatedCells}</span>
             </div>
-            {state.grid.shape === 'round' && (
+            {state.grid.shape === 'round' && checks.metrics.seamMotifRings > 0 && (
               <div className="px-metric">
-                <span className="px-metric__label">Join seam crosses motif</span>
-                <span className="px-metric__val">{checks.metrics.seamMotifRings} rounds</span>
+                <span className="px-metric__label">Join seam runs through the picture</span>
+                <span className="px-metric__val">
+                  {checks.metrics.seamMotifRings} round{checks.metrics.seamMotifRings === 1 ? '' : 's'}
+                </span>
               </div>
             )}
             <div className="px-metric">

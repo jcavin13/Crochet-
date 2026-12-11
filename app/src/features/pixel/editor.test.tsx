@@ -48,6 +48,12 @@ const FORBIDDEN_SCREEN_JARGON = [
   '(dc tile)',
   '(rim)',
   'near square',
+  // Round 3 fix 5 plain-words pass
+  'Relief construction',
+  'sc bobble + plain sc return',
+  'or 8 repeats)',
+  'crosses motif',
+  'motif',
 ];
 
 describe('PixelEditor component rendering (E1–E10)', () => {
@@ -73,6 +79,30 @@ describe('PixelEditor component rendering (E1–E10)', () => {
       for (const bad of FORBIDDEN_SCREEN_JARGON) {
         expect(html, `${technique} leaked "${bad}"`).not.toContain(bad);
       }
+    }
+  });
+
+  it('hides the join-seam line when the seam runs through no picture rounds (round-3 fix 5)', () => {
+    const base = initialPixelState();
+    for (const technique of ['round-tapestry', 'round-filet', 'round-relief'] as const) {
+      const painted = switchTechnique(base.grid, technique, WORSTED);
+      // One plain colour/texture everywhere: the seam runs through no picture
+      const blank = technique === 'round-filet' ? { kind: 'filet' as const, filled: false } : { ...painted.cells[0][0] };
+      const grid = { ...painted, cells: painted.cells.map((row) => row.map(() => ({ ...blank }))) } as typeof painted;
+      const html = renderToStaticMarkup(
+        <MemoryRouter>
+          <PixelEditor state={{ ...base, grid }} setState={() => {}} />
+        </MemoryRouter>,
+      );
+      expect(html, technique).not.toContain('Join seam runs through');
+      // ... while the painted default (seam through 4 picture rounds) still reports it
+      const paintedHtml = renderToStaticMarkup(
+        <MemoryRouter>
+          <PixelEditor state={{ ...base, grid: painted }} setState={() => {}} />
+        </MemoryRouter>,
+      );
+      expect(paintedHtml, technique).toContain('Join seam runs through the picture');
+      expect(html, technique).not.toContain(': 0 rounds');
     }
   });
 
@@ -145,7 +175,8 @@ describe('PixelEditor component rendering (E1–E10)', () => {
     );
     // 2-row bobble relief grid has 10 grid rows -> 21 written rows, bobble rows 2, 4, ..., 20
     expect(html).toContain('Row 20');
-    expect(html).toContain('>20</text>');
+    // Each chart square names its two rows (bobble row + plain row back), so the top square reads 20-21
+    expect(html).toContain('>20-21</text>');
 
     // C2C chart labels diagonals with written row numbers R1..R23
     const c2cEx = PIXEL_EXAMPLES.find((e) => e.id === 'rect-c2c-nested-square')!;

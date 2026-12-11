@@ -109,6 +109,8 @@ export {
   despeckleRect,
   despeckleRound,
   extractPalette,
+  extractImagePalette,
+  pruneEdgeBlendColours,
   hexToRgb,
   imageToRectGrid,
   imageToRoundGrid,

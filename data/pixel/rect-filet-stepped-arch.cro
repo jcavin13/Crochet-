@@ -7,6 +7,7 @@ license: CC0-1.0
 notes: Row 1 is the right side: read odd (RS) rows of the chart from right to left and even (WS) rows from left to right. Estimated size 9.7 cm x 8.2 cm (Fingering (CYC 1), 2.75 mm hook; estimated gauge, not measured).
 
 Foundation: ch 33.
+# Row 1's ch 3 rises from the last foundation ch and counts as the first dc, so the rest of the row works into (or skips) the other 32 ch: no ch is left over.
 # Row 1 meshes (RS, right to left): 16 filled.
 Row 1: ch 3 (counts as dc), dc in next 32 ch. (33)
 # Row 2 meshes (WS, left to right): 2 open, 12 filled, 2 open.
