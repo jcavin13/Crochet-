@@ -694,18 +694,22 @@ export function updateGridTitle<T extends PixelGrid>(grid: T, title: string): T 
 }
 
 /**
- * Clear an inherited example title once the user edits or converts the picture so a custom design
- * is never accidentally saved under an unrelated example's name (W5).
+ * Mark the design as the user's own once they edit or convert the picture. The title is kept: an
+ * edited example, a generated design or a named design keeps its name until the user renames it or
+ * starts a new design (`startNewDesign`, Surprise me, image import).
  */
-export function detachExampleTitle<T extends PixelGrid>(
+export function markEdited<T extends PixelGrid>(
   grid: T,
-  sourceKind: GridSourceKind,
+  _sourceKind: GridSourceKind,
 ): { grid: T; sourceKind: GridSourceKind } {
-  if (sourceKind !== 'example') return { grid, sourceKind: 'custom' };
-  if (!grid.title) return { grid, sourceKind: 'custom' };
-  const next = cloneGrid(grid);
+  return { grid, sourceKind: 'custom' };
+}
+
+/** Start a new, empty design of the same technique and size: cells cleared and the old title dropped. */
+export function startNewDesign(grid: PixelGrid): PixelGrid {
+  const next = clearGrid(grid);
   delete next.title;
-  return { grid: next, sourceKind: 'custom' };
+  return next;
 }
 
 /** Majority-vote over a small batch of sampled CellValues (preserves crisp edges during geometric resampling — Q4). */

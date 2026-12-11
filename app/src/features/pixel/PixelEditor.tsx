@@ -71,9 +71,9 @@ import {
   availableRoundFolds,
   brushValue,
   clampRoundSymOrder,
-  clearGrid,
   createHistory,
-  detachExampleTitle,
+  markEdited,
+  startNewDesign,
   floodFillRect,
   floodFillRound,
   paintRectStroke,
@@ -208,12 +208,11 @@ export function PixelEditor({
       if (nextGrid === s.grid && !extraPatch) return;
       let finalGrid = nextGrid;
       let nextSource = extraPatch?.sourceKind ?? s.sourceKind;
-      if (!opts?.keepExample && extraPatch?.sourceKind === undefined && s.sourceKind === 'example') {
-        const detached = detachExampleTitle(finalGrid, s.sourceKind);
-        finalGrid = detached.grid;
-        nextSource = detached.sourceKind;
-      } else if (!opts?.keepExample && extraPatch?.sourceKind === undefined && s.sourceKind === 'seed') {
-        nextSource = 'custom';
+      if (!opts?.keepExample && extraPatch?.sourceKind === undefined && s.sourceKind !== 'custom') {
+        // Edits keep the title; only the source changes (an edited example is the user's own design)
+        const edited = markEdited(finalGrid, s.sourceKind);
+        finalGrid = edited.grid;
+        nextSource = edited.sourceKind;
       }
       if (finalGrid !== s.grid) {
         if (opts?.groupKey) {
@@ -293,8 +292,8 @@ export function PixelEditor({
           ? paintRectStroke(s.grid, cells, val, s.rectSymmetry)
           : paintRoundStroke(s.grid, cells, val, s.roundSymmetry, clampRoundSymOrder(s.grid, s.roundSymOrder));
       if (painted !== s.grid) {
-        const detached = s.sourceKind === 'example' ? detachExampleTitle(painted, s.sourceKind) : { grid: painted, sourceKind: 'custom' as const };
-        setState({ ...s, grid: detached.grid, sourceKind: detached.sourceKind });
+        const edited = markEdited(painted, s.sourceKind);
+        setState({ ...s, grid: edited.grid, sourceKind: edited.sourceKind });
       }
     },
     [commitGrid, setState],
@@ -551,7 +550,12 @@ export function PixelEditor({
           <Button size="sm" icon="sparkle" title={seedWords(state.seed + 1)} onClick={handleSurprise}>
             Surprise me
           </Button>
-          <Button size="sm" variant="ghost" onClick={() => commitGrid(clearGrid(state.grid))}>
+          <Button
+            size="sm"
+            variant="ghost"
+            title="Start a new blank design"
+            onClick={() => commitGrid(startNewDesign(state.grid), { sourceKind: 'custom' })}
+          >
             Clear
           </Button>
         </div>

@@ -16,7 +16,8 @@ import {
   clampRoundSymOrder,
   clearGrid,
   createHistory,
-  detachExampleTitle,
+  markEdited,
+  startNewDesign,
   floodFillRect,
   floodFillRound,
   initialPixelState,
@@ -285,21 +286,33 @@ describe('pixel editor state & editing operations (E1–E6)', () => {
     expect(h.past).toEqual(['Sage', 'Rust', 'Rusty']);
   });
 
-  it('clears the loaded example title once edited or converted and preserves custom titles (catches W5)', () => {
+  it('keeps the title through edits and conversions; a new design drops it; Surprise me names its design (round-3 fix 6)', () => {
+    // Deliberate change from W5 (which cleared an example's title on the first edit): the title now
+    // stays until the user renames it or starts a new design.
     const init = initialPixelState();
     expect(init.sourceKind).toBe('example');
     expect(init.grid.title).toBe('Tapestry Diamond Coaster');
 
-    // Editing detaches the example title so it won't save a round mat as "Tapestry Diamond Coaster"
-    const detached = detachExampleTitle(init.grid, init.sourceKind);
-    expect(detached.grid.title).toBeUndefined();
-    expect(detached.sourceKind).toBe('custom');
+    const edited = markEdited(init.grid, init.sourceKind);
+    expect(edited.grid.title).toBe('Tapestry Diamond Coaster');
+    expect(edited.sourceKind).toBe('custom');
+    const converted = switchTechnique(edited.grid, 'round-tapestry', WORSTED);
+    expect(converted.title).toBe('Tapestry Diamond Coaster');
 
-    // Custom titles survive subsequent edits
-    const named = updateGridTitle(detached.grid, 'My round mat');
-    expect(named.title).toBe('My round mat');
-    expect(detachExampleTitle(named, 'custom').grid.title).toBe('My round mat');
+    const named = updateGridTitle(edited.grid, 'My round mat');
+    expect(markEdited(named, 'custom').grid.title).toBe('My round mat');
 
+    // Clear starts a new design: blank cells, no title
+    const fresh = startNewDesign(named);
+    expect(fresh.title).toBeUndefined();
+
+    // Surprise me gives a readable title, never an internal id
+    let st = init;
+    for (let i = 0; i < 12; i++) {
+      st = applySurprise(st, WORSTED);
+      expect(st.grid.title).toMatch(/^[A-Z][a-z]+( [a-z-]+)+$/);
+      expect(st.grid.title).not.toMatch(/[_:]|\d/);
+    }
     // Surprise me sets sourceKind to 'seed'
     const seeded = applySurprise(init, WORSTED);
     expect(seeded.sourceKind).toBe('seed');
