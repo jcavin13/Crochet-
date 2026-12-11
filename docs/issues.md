@@ -277,3 +277,8 @@ Full table: `docs/app_pass_2026-12-10.md` (44 findings; 8 fixed, 36 open). The o
 - New: an oval with extra side increases reads "ruffled" by the stitch-count rule but "Blocks flat" in the blocking sim (the sim rounds it toward an ellipse). The blocking verdict should say when the shape it reaches is not the intended outline. No change to the flatness rule or the sim before swatches.
 - G12 catalogue: plan in `docs/generators_v7_plan.md` (pin slug → spec first, then regenerate, new pieces as new preset ids). Needs the owner's OK to go above 241 presets.
 
+### Blocking speed sprint 2026-12-11
+- A1: blocked view faster in the app with identical results (browser, loaded 4-core machine, one run each: lace 13–36 % faster, moss blanket 9k −22 %, throw 255 → 174 s). Node single-thread gains only 0–10 %: the L-BFGS two-loop is at the floor that in-order sums allow. Hold threshold unchanged.
+- New: node and Chromium differ in the last bits of the blocked result for the same piece (e.g. Mee fan-wheel-8); already on main before this change; verdicts agree on 7 pieces checked; `blocking-hash` covers node only. Suspect `**` / `Math.hypot` differing between V8 versions. Not diagnosed.
+- P26 (plate-doily test time): still open; helpers don't apply in tests.
+

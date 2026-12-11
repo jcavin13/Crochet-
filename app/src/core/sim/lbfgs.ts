@@ -178,21 +178,34 @@ export class Lbfgs {
     // (2026-12-10) Each pass over d also forms the dot product the next step needs, summed in the same
     // order as dot() over the same values, and s'y, y'y are kept from when the pair was stored: the
     // same arithmetic as one loop per operation (bit for bit), with about half the passes over memory.
+    // (2026-12-11) When the newest pair was stored by the last accepted step, its s'(−g) was summed
+    // there (the same products in the same order), so the pass d = −g is folded into the next one,
+    // which reads −g[i] where it read d[i]: one pass over memory fewer, bit for bit the same.
     const k = this.S.length;
     const { S, Y, rho, alphaBuf: al } = this;
     let acc = 0;   // the next dot product
-    if (k > 0) {
+    let fresh = false;   // d not yet written: the next pass reads −g
+    if (k > 0 && this.sgNew) {
+      acc = this.sgNeg;
+      fresh = true;
+    } else if (k > 0) {
       const sn = S[k - 1];
       for (let i = 0; i < n; i++) { const v = -g[i]; d[i] = v; acc += sn[i] * v; }
     } else {
       for (let i = 0; i < n; i++) d[i] = -g[i];
     }
+    this.sgNew = false;
     for (let j = k - 1; j >= 1; j--) {
       const a = rho[j] * acc;
       al[j] = a;
       const y = Y[j], sn = S[j - 1];
       acc = 0;
-      for (let i = 0; i < n; i++) { const v = d[i] - a * y[i]; d[i] = v; acc += sn[i] * v; }
+      if (fresh) {
+        for (let i = 0; i < n; i++) { const v = -g[i] - a * y[i]; d[i] = v; acc += sn[i] * v; }
+        fresh = false;
+      } else {
+        for (let i = 0; i < n; i++) { const v = d[i] - a * y[i]; d[i] = v; acc += sn[i] * v; }
+      }
     }
     if (k > 0) {
       // the last pair, then the scaling by gamma = s'y / y'y, then y_0'd
@@ -201,7 +214,11 @@ export class Lbfgs {
       const y = Y[0], y0 = Y[0];
       const gamma = this.sy[k - 1] / this.yy[k - 1];
       acc = 0;
-      for (let i = 0; i < n; i++) { const v = (d[i] - a * y[i]) * gamma; d[i] = v; acc += y0[i] * v; }
+      if (fresh) {
+        for (let i = 0; i < n; i++) { const v = (-g[i] - a * y[i]) * gamma; d[i] = v; acc += y0[i] * v; }
+      } else {
+        for (let i = 0; i < n; i++) { const v = (d[i] - a * y[i]) * gamma; d[i] = v; acc += y0[i] * v; }
+      }
     }
     let dg = 0, dd = 0;
     for (let j = 0; j < k; j++) {
@@ -234,24 +251,33 @@ export class Lbfgs {
       return this.status;
     }
     // accept: s = xt - x, y = gt - g
+    // (2026-12-11) one pass: s, y, the copy of the new point, max|g|, s'y, y'y and s'(−g_new) (the next
+    // direction's first dot product), each sum in index order as dot() / maxAbs() form it
     const s = this.spare.pop() ?? new Float64Array(n), y = this.spare.pop() ?? new Float64Array(n);
-    for (let i = 0; i < n; i++) { s[i] = this.xt[i] - x[i]; y[i] = this.gt[i] - g[i]; }
+    const { xt, gt } = this;
+    let sy = 0, yy = 0, sgn = 0, gmax = 0;
+    for (let i = 0; i < n; i++) {
+      const xi = xt[i], gi = gt[i];
+      const si = xi - x[i], yi = gi - g[i];
+      s[i] = si; y[i] = yi;
+      x[i] = xi; g[i] = gi;
+      sy += si * yi; yy += yi * yi; sgn += si * -gi;
+      const v = Math.abs(gi); if (v > gmax) gmax = v;
+    }
     const sg0 = stp * dg;   // s'g_old
-    x.set(this.xt);
-    g.set(this.gt);
     const f1 = this.f;
     this.iter++;
-    if (maxAbs(g) <= this.gtol) this.status = 'converged';
+    if (gmax <= this.gtol) this.status = 'converged';
     else if (f0 - f1 <= this.ftol * Math.max(Math.abs(f0), Math.abs(f1), 1)) this.status = 'converged';
     else if (this.iter >= this.maxIter) this.status = 'maxiter';
     // L-BFGS-B skips the update when s'y <= eps * (-s'g_old)
-    const sy = dot(s, y);
     if (sy > 2.220446049250313e-16 * -sg0) {
       if (this.S.length === this.mMax) {
         this.spare.push(this.S.shift()!, this.Y.shift()!);
         this.rho.shift(); this.sy.shift(); this.yy.shift();
       }
-      this.S.push(s); this.Y.push(y); this.rho.push(1 / sy); this.sy.push(sy); this.yy.push(dot(y, y));
+      this.S.push(s); this.Y.push(y); this.rho.push(1 / sy); this.sy.push(sy); this.yy.push(yy);
+      this.sgNew = true; this.sgNeg = sgn;
     } else {
       this.spare.push(s, y);
     }
@@ -259,7 +285,11 @@ export class Lbfgs {
   }
 
   private refreshed = false;
+  /** (2026-12-11) the newest stored pair's s'(−g) for the current g, summed when the pair was stored */
+  private sgNew = false;
+  private sgNeg = 0;
   private resetMemory() {
+    this.sgNew = false;
     this.spare.push(...this.S, ...this.Y);
     this.S = []; this.Y = []; this.rho = []; this.sy = []; this.yy = []; this.refreshed = true;
   }

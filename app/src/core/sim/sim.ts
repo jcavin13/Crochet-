@@ -16,7 +16,7 @@ import { restOnTable } from './rest';
 import { projectReport, type ProjectReport } from './projectReport';
 import { projectPins } from './projectPins';
 import { GOLDEN, makeGrower } from './solve';
-import { NO_LAYOUT, setupFlatBlock, type FlatBlockJob, type FlatBlockResult, type RoundStrain, type FlatVerdict, type FlatReason, type Disagreement, type FlatConvergence, type NotJudged } from './blockflat';
+import { NO_LAYOUT, setupFlatBlock, type FlatSolvePool, type FlatBlockJob, type FlatBlockResult, type RoundStrain, type FlatVerdict, type FlatReason, type Disagreement, type FlatConvergence, type NotJudged } from './blockflat';
 import { referenceEmbedding, travelNodes, type PinMode } from './embedding';
 import { Lbfgs, springEnergy, type SpringSet } from './lbfgs';
 import { addTableEnergy } from './table';
@@ -60,6 +60,12 @@ export interface CreateSimOptions {
    * the old behaviour (blocked from the free relaxed state, physics.md §6; table grown flat).
    */
   fromReference?: boolean;
+  /**
+   * (2026-12-11) Helpers for the blocked solve from the reference (FlatBlockOptions.pool): called with
+   * the round when its blocked job starts; the pool is disposed when that job ends or is dropped.
+   * Speed only: the result is the same with or without.
+   */
+  flatPool?: (round: number) => (FlatSolvePool & { dispose(): void }) | null;
 }
 
 /** The blocking verdict of physics.md §7 for the viewer (BlockSummary.flat). */
@@ -218,7 +224,8 @@ export function createSim(input: Pattern | Graph, params: ParamSet, opts: Create
   let regionCache: RegionReport | null | undefined;
   const projectCache = new Map<number, ProjectReport | null>();
   let blockJob: { round: number; setup: BlockSetup } | null = null;
-  let flatJob: { round: number; job: FlatBlockJob } | null = null;
+  let flatJob: { round: number; job: FlatBlockJob; pool: (FlatSolvePool & { dispose(): void }) | null } | null = null;
+  const dropFlatJob = () => { flatJob?.pool?.dispose(); flatJob = null; };
   const flatCache = new Map<number, FlatBlockResult>();
   let tableJob: { round: number; job: TableJob } | null = null;
   const tableCache = new Map<number, { X: Float64Array; converged: boolean; metric: ShapeMetric }>();
@@ -262,8 +269,12 @@ export function createSim(input: Pattern | Graph, params: ParamSet, opts: Create
       const hit = flatCache.get(target);
       if (hit) { show(hit.positions); lastEnergy = 0; return res(true, 'ready'); }
       if (!flatJob || flatJob.round !== target) {
+        dropFlatJob();
         try {
-          flatJob = { round: target, job: setupFlatBlock(net, { uptoRound: target, mode: opts.pinMode ?? 'auto', config: cfg }) };
+          const pool = opts.flatPool?.(target) ?? null;
+          try {
+            flatJob = { round: target, job: setupFlatBlock(net, { uptoRound: target, mode: opts.pinMode ?? 'auto', config: cfg, pool: pool ?? undefined }), pool };
+          } catch (e) { pool?.dispose(); throw e; }
         } catch (e) {
           // the chart layout does not draw this piece: block it the legacy way (grown, then pinned)
           if (!(e instanceof Error && e.message === NO_LAYOUT)) throw e;
@@ -275,7 +286,7 @@ export function createSim(input: Pattern | Graph, params: ParamSet, opts: Create
       show(flatJob.job.positions());
       if (st === 'running') return { ...res(false, 'blocking'), progress: flatJob.job.progress() };
       flatCache.set(target, flatJob.job.result()!);
-      flatJob = null;
+      dropFlatJob();
       return res(true, 'ready');
     }
     // resting on a table from the reference embedding (viewer only)
@@ -395,7 +406,7 @@ export function createSim(input: Pattern | Graph, params: ParamSet, opts: Create
       }
       return out;
     },
-    dispose() { disposed = true; blockCache.clear(); blockJob = null; flatCache.clear(); flatJob = null; tableCache.clear(); tableJob = null; },
+    dispose() { disposed = true; blockCache.clear(); blockJob = null; flatCache.clear(); dropFlatJob(); tableCache.clear(); tableJob = null; },
   };
 }
 
