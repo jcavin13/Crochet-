@@ -247,15 +247,15 @@ Doily "surprise me" **version 8** and mandala **version 6**, both on **engine 8*
 
 | | 15 cm, seeds 1–200, before → after | 30 cm, seeds 1–100, before → after |
 |---|---|---|
-| Mirror kept (D*n* of asked) | 68/149 (46 %) → **123/149 (83 %)** | 35/74 (47 %) → **57/74 (77 %)** |
-| Size within 10 % | 183/200 (92 %) → 190/200 (95 %) | 99/100 → 100/100 |
-| Size within 5 % | 48 % → 50 % | 68 % → 75 % |
+| Mirror kept (D*n* of asked) | 68/149 (46 %) → **121/149 (81 %)** | 35/74 (47 %) → **57/74 (77 %)** |
+| Size within 10 % | 183/200 (92 %) → 193/200 (97 %) | 99/100 → 100/100 |
+| Size within 5 % | 48 % → 51 % | 68 % → 75 % |
 | Flat (v0.4.4) | 196/200 (98 %) → 200/200 (100 %) | 100/100 → 99/100 |
-| Time per design, median / p90 (node, loaded) | 1.80 / 4.63 s → 1.49 / 5.46 s (total 444 → 449 s) | 11.5 / 24.2 s → 7.3 / 20.2 s (total 1,376 → 1,033 s) |
+| Time per design, median / p90 (node, loaded) | 1.80 / 4.63 s → 1.49 / 5.46 s (total 444 → about 452 s) | 11.5 / 24.2 s → 7.3 / 20.2 s (total 1,376 → 1,033 s) |
 | Plans per design, median / p90 | 39 / 94 → 31 / 80 | 36 / 60 → 28 / 49 |
-| Aggregate hash | `bd12d403849dce8e` → `b17ef65c4b6c07e1` | — |
+| Aggregate hash | `bd12d403849dce8e` → `cded2c3296d35c1e` | — |
 
-**Where the mirror was lost (first round that loses it, 15 cm).** Before: rays 28, petal ring 12, wedges 10, covered 9, filler 8, star lattice 5, spike gather 3, exchange 3, net 2, fans 1. After: petal ring 16, star lattice 5, spike gather 2, exchange 2, fans 1.
+**Where the mirror was lost (first round that loses it, 15 cm).** Before: rays 28, petal ring 12, wedges 10, covered 9, filler 8, star lattice 5, spike gather 3, exchange 3, net 2, fans 1. After: petal ring 17, star lattice 6, spike gather 2, exchange 2, fans 1.
 
 **Cause.** After a round of `2 dc in each st` (or any round with an even count per sector whose axes fall between stitches) every mirror axis runs *between* two stitches. A one-stitch ray, a single anchor stitch, a wedge or a petal with an odd base cannot sit on such an axis, so the layer had no symmetric candidate and the plan fell back to a rotation-only one. Without a size the judge kept drawing until a mirror came up (71 %); with a size every draw also pays the size cut's plans, so the judge stopped at the first flat, fitting draw.
 
@@ -265,6 +265,10 @@ Doily "surprise me" **version 8** and mandala **version 6**, both on **engine 8*
 - `vintage/layers.ts` covered and net: loops anchored by `sc in next 2 sts` (a pair straddling the axis) when no single-stitch anchoring is symmetric (`pairAnchors`);
 - `vintage/layers.ts` star-point wedges and `vintage/batch8.ts` counterchange (exchange): wedges centred on every axis with a leading skip (`symWedges`);
 - `mandala/zones.ts` petal ring, parallel form: petals placed by `symBlocks` with a leading sc.
+
+**Size rescue (version 8's judge).** Engine 8 can move a draw's best cut across the 10 % line (worsted, 18 cm, seed 9: 16.3 → 19.8 cm, which failed `generate.test.ts`). While the best judged draw is flat but outside ±10 % of the size, the judge now keeps drawing up to `FIT_PLANS` = 150 plans (else 90, `RESCUE_PLANS`). A seed whose result fits, or is not flat, is unaffected by construction: at 15 cm 4 of 200 seeds changed (34, 69, 142, 158: three now within 10 %, one closer; two of them traded the mirror for the size), at 30 cm none. The table's 15 cm "after" column includes this. Time and plans: for the 196 unchanged seeds the work is identical (the second run's times were 1.26× the first throughout, from machine load), so the time row uses the first run's times with the four changed seeds scaled by 1.26; plans p50 / p90 31 / 80 likewise. The four seeds took 106–146 plans (before 93–100).
+
+**Determinism after a hand-off (bug found by `generate.test.ts`).** The sampler hands the result it judged to the page's next `generateDoily` of the same spec (issues G8), and that call made no plans; a second "surprise me" of the same seed in the same session then saw a smaller plan count when a later draw was judged, and could stop at a different draw (thread, seed 31: 6-fold, then 12-fold). Taking a handed-off result now counts the plans it cost, as a cached plan already did (`handOffResult(…, plans)` in `generate.ts`). Version 7 had the same flaw; it showed only when a seed's first draws did not settle the judge. The `plans` figure of `generator-stats.ts` now includes that credit (about +5 a design), so it was not used for the comparison above.
 
 **Left.** Petal rings whose petal is one stitch wide, on gap axes, cannot keep the mirror at layer level (16 of the 26 remaining losses). A fix would let the ring double its anchor (two-stitch petal base) or move the ring one round; that changes the petal's look and is left for a later engine.
 

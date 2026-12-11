@@ -31,7 +31,11 @@ edging generator 3, the oval generator.
 - **Engine 8** adds candidates, only where the round below keeps an axis: rays side by side (no skip),
   loops anchored by `sc in next 2 sts` (`covered`, `net`), star-point and counterchange wedges and
   parallel petals centred on every axis (`symWedges`, a leading skip). Engine 0–7 output is unchanged
-  (200-seed hashes at 15 cm equal). Doily version 8 = version 7's draws and judge on engine 8.
+  (200-seed hashes at 15 cm equal). Doily version 8 = version 7's draws on engine 8; its judge
+  keeps drawing while the best draw is flat but misses the size by more than 10 % (`FIT_PLANS` 150).
+- **Hand-off and determinism.** A result handed from the sampler to the page (`handOffResult`) now
+  counts the plans it cost when taken, so a second "surprise me" of a seed in one session gives the
+  same design as the first.
 - **Ovals (G12).** An end's increases are spread symmetrically about its middle (an odd count on an
   even end, which cannot be, costs a little), the side beads land alike from either end of the side,
   a skip past an end's middle is written `sk next st, dc in next st, ch 1`, picots are placed within

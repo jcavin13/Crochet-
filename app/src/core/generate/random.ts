@@ -139,15 +139,16 @@ function randomSpecV8(seed: number, c: RandomConstraints, opts: { raw?: boolean 
     return spec;
   };
   if (opts.raw) return draw();
-  const judged = new Map<DoilySpec, GenerateResult>();
+  const judged = new Map<DoilySpec, { r: GenerateResult; plans: number }>();
   const won = judgeDraws(draw, (spec) => {
+    const p0 = plansMade();
     const r = generateDoily(spec, params);
-    judged.set(spec, r);
+    judged.set(spec, { r, plans: plansMade() - p0 });
     return { bad: badOf(r), cm: r.stats.diameterMm / 10, text: r.text, spec };
-  }, { target, mirror, start, symmetry: (s) => s.symmetry, quick: (s) => realMissesOf(s, params, planDoily(s, params, { backtrack: false })).length });
+  }, { target, mirror, start, fitPlans: FIT_PLANS, symmetry: (s) => s.symmetry, quick: (s) => realMissesOf(s, params, planDoily(s, params, { backtrack: false })).length });
   // the page generates the design it is handed next: it gets the judge's result (issues G8)
-  const r = judged.get(won);
-  if (r) handOffResult(won, params, r);
+  const j = judged.get(won);
+  if (j) handOffResult(won, params, j.r, j.plans);
   return won;
 }
 
@@ -163,9 +164,10 @@ export function badOf(r: { rounds: { class: string; aim: string }[]; diagnostics
  * rounds as the real check reads it is set aside), each judged; the best by (unflat rounds, outside
  * ±10 % of the size, lost its mirror, distance to the size) is kept. Stops at a draw that is flat, fits
  * and keeps its mirror; at one that is flat and fits once the sample has cost SAMPLE_PLANS plans; or
- * when RESCUE_PLANS are spent. When no judged draw is flat, the set-aside ones are judged too.
+ * when RESCUE_PLANS are spent (`fitPlans`, when given: while the best draw is flat but misses the size,
+ * drawing goes on until that many). When no judged draw is flat, the set-aside ones are judged too.
  */
-export function judgeDraws<S>(draw: () => S, judge: (s: S) => Judged<S>, o: { target?: number; mirror: boolean; start: number; symmetry: (s: S) => number; quick?: (s: S) => number; draws?: number }): S {
+export function judgeDraws<S>(draw: () => S, judge: (s: S) => Judged<S>, o: { target?: number; mirror: boolean; start: number; symmetry: (s: S) => number; quick?: (s: S) => number; draws?: number; fitPlans?: number }): S {
   const key = (j: Judged<S>) => {
     const order = /^[CD](\d+)/.exec(j.text.match(/^symmetry: (.*)$/m)?.[1] ?? '')?.[1];
     const lower = order !== undefined && Number(order) % o.symmetry(j.spec) !== 0 ? 5 : 0;
@@ -183,7 +185,8 @@ export function judgeDraws<S>(draw: () => S, judge: (s: S) => Judged<S>, o: { ta
       const b = best as { k: number[] };
       // flat, fits and keeps its mirror: done; flat and fits: done once the sample has cost SAMPLE_PLANS
       if (b.k[0] === 0 && b.k[1] === 0 && (b.k[2] === 0 || spent() >= SAMPLE_PLANS)) break;
-      if (spent() >= RESCUE_PLANS) break;
+      // a flat draw outside ±10 % of the size: drawing goes on to FIT_PLANS (doily version 8), else to RESCUE_PLANS
+      if (spent() >= (o.fitPlans && b.k[0] === 0 && b.k[1] === 1 ? o.fitPlans : RESCUE_PLANS)) break;
     }
     const s = draw();
     // a draw whose quick plan misses more than HOPELESS rounds is set aside (the search mends one or two)
@@ -242,6 +245,12 @@ function sampleV7(rnd: () => number, c: RandomConstraints, params: ParamSet, tar
 
 /** Rounds a draw's quick plan may miss (as the real check reads them) before it is set aside. */
 export const HOPELESS = 2;
+/**
+ * Doily version 8: while the best draw is flat but lands outside ±10 % of the size asked, the sample
+ * may cost this many plans (else RESCUE_PLANS) — engine 8's mirror placements can move a draw's cut
+ * past 10 % (worsted, 18 cm, seed 9: 16.3 → 19.8 cm), and a later draw usually fits.
+ */
+export const FIT_PLANS = 150;
 /** The plans one sample may cost before a flat, fitting draw ends it even if it lost its mirror. */
 export const SAMPLE_PLANS = 30;
 /**
