@@ -129,7 +129,9 @@ export type {
 export {
   GENERATOR_MAX_CONTRAST,
   GENERATOR_MAX_UNIFORM_RING_SHARE,
+  GENERATOR_MAX_UNIFORM_RING_SHARE_SURPRISE,
   GENERATOR_MIN_CONTRAST,
+  PATTERN_LABELS,
   MAX_GENERATOR_ATTEMPTS,
   PIXEL_GENERATOR_VERSION,
   RECT_PATTERN_KINDS,
@@ -137,8 +139,12 @@ export {
   generatePixelDesign,
   generateRectPixel,
   generateRoundPixel,
+  generatedDesignTitle,
   gridMaskSimilarity,
+  gridPictureSimilarity,
   isPlainBullseye,
+  isSeparableFiller,
+  uniformRingShare,
   passesGeneratorQuality,
 } from './generate';
 

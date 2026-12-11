@@ -37,6 +37,10 @@ import {
   generateRectPixel,
   generateRoundPixel,
   gridMaskSimilarity,
+  gridPictureSimilarity,
+  isSeparableFiller,
+  uniformRingShare,
+  GENERATOR_MAX_UNIFORM_RING_SHARE_SURPRISE,
   imageToRectGrid,
   imageToRoundGrid,
   isPlainBullseye,
@@ -678,7 +682,7 @@ describe('C1: strong cell-by-cell reconstruction, real aspect compensation, real
 
 describe('C2, R5 & Q1: deterministic seeded generators, variety gate & 35 golden hashes', () => {
   it('enforces Q1 variety gate across 24 seeds per technique (0 bullseyes, <= 20% family & Jaccard-0.85 cluster cap) and compiles cleanly', () => {
-    expect(PIXEL_GENERATOR_VERSION).toBe(2);
+    expect(PIXEL_GENERATOR_VERSION).toBe(3);
     for (const tech of PIXEL_TECHNIQUES) {
       const grids: PixelGrid[] = [];
       const famCounts = new Map<string, number>();
@@ -733,7 +737,30 @@ describe('C2, R5 & Q1: deterministic seeded generators, variety gate & 35 golden
     }
   });
 
-  it('matches 35 golden generator hashes (5 seeds x 7 techniques) within PIXEL_GENERATOR_VERSION = 2 (R5 tripwire)', () => {
+  it('gives visibly different pictures across 40 seeds per technique: <= 20% near-duplicates and no plaid/checker/frame/bullseye filler (round-3 fix 1)', () => {
+    for (const tech of PIXEL_TECHNIQUES) {
+      const grids: PixelGrid[] = [];
+      for (let seed = 1; seed <= 40; seed++) grids.push(generatePixelDesign({ seed, technique: tech, params: WORSTED }));
+      // seed n and seed n + 10 (rect) / n + 8 (round) used to be the same picture
+      const period = tech.startsWith('rect-') ? RECT_PATTERN_KINDS.length : ROUND_PATTERN_KINDS.length;
+      for (let seed = 1; seed <= 10; seed++) {
+        expect(gridPictureSimilarity(grids[seed - 1], grids[seed - 1 + period]), `${tech} seed ${seed} vs ${seed + period}`).toBeLessThan(0.95);
+      }
+      let withTwin = 0;
+      for (let i = 0; i < grids.length; i++) {
+        if (grids.some((g, j) => j !== i && gridPictureSimilarity(grids[i], g) >= 0.95)) withTwin++;
+      }
+      expect(withTwin / grids.length, `${tech} near-duplicate share`).toBeLessThanOrEqual(0.2);
+      const filler = grids.filter((g) =>
+        g.shape === 'rect' ? isSeparableFiller(g) : uniformRingShare(g) >= GENERATOR_MAX_UNIFORM_RING_SHARE_SURPRISE,
+      ).length;
+      expect(filler / grids.length, `${tech} filler share`).toBeLessThanOrEqual(0.2);
+      // readable titles, never a raw id
+      for (const g of grids) expect(g.title ?? '', `${tech} title`).toMatch(/^[A-Z][a-z]+( [a-z-]+)+$/);
+    }
+  }, 120_000);
+
+  it('matches 35 golden generator hashes (5 seeds x 7 techniques) within PIXEL_GENERATOR_VERSION = 3 (R5 tripwire)', () => {
     const actual: Record<string, string[]> = {};
     for (const tech of PIXEL_TECHNIQUES) {
       actual[tech] = [];
@@ -744,13 +771,13 @@ describe('C2, R5 & Q1: deterministic seeded generators, variety gate & 35 golden
       }
     }
     expect(actual).toEqual({
-      'rect-tapestry': ['a2d247d9', 'd6a47f46', 'bc2040da', 'aeb66ec7', '38e0de0f'],
-      'rect-c2c': ['f2adb3a3', 'dbbac425', '231450a9', 'a793fda6', '0b40529f'],
-      'rect-filet': ['d371bc3d', '90dce5af', '0931568a', '8bfee2bd', 'b79eb5ae'],
-      'rect-relief': ['264839ac', '3f126cd1', 'ed800c7b', 'a54b8dd9', '3d97e578'],
-      'round-tapestry': ['0d23f265', '2b8e876d', '9f866d2c', '37c67b8c', '2e2c6e82'],
-      'round-filet': ['f992799c', '2e04044f', 'c2a0069a', '4159f72c', 'c430cfdc'],
-      'round-relief': ['78c2dca7', 'e70ac9e5', 'd0eb829f', 'ab1b8e4b', 'b109333d'],
+      'rect-tapestry': ['22e7623a', 'df6772c0', '41bbf812', '65fde048', '77866926'],
+      'rect-c2c': ['86613e09', '87fefbd4', '4dbbc0e4', 'bc9f734d', '324499de'],
+      'rect-filet': ['67d7590d', 'c228b3ef', '759ecb67', '56b6bd83', '9eae19cc'],
+      'rect-relief': ['f51163ef', '3c91de2f', '8fe29ba7', '4063be03', 'fbf0bd3c'],
+      'round-tapestry': ['f8108fb9', '33a27846', '8ec204a9', '424a2586', 'a3820388'],
+      'round-filet': ['c90baf60', '21327a92', 'c1a8cc3c', '2e547b3f', '9bddbd78'],
+      'round-relief': ['fd25a183', '3eab85a3', '4b72767b', '99c7f2ed', '93f4eb17'],
     });
   });
 });
