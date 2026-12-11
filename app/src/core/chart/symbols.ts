@@ -321,12 +321,19 @@ function stitchGlyph(n: ChartNode, o: SymbolOptions, K = 1): Glyph {
   const collapsed = gapped.every((p) => len(sub(p, gapped[0])) < 0.08);
 
   if ((base === 'sc' || base === 'rsc') && sp.legs === 1) {
-    const { C, a } = scCross(T, dir, L, K);
+    const up = n.incRow && !sp.spike;
+    const { C, a } = scCross(T, up ? axisOf(dir) : dir, L, K);
     // worked into the same place as its neighbour (inc): join the fan to the anchor; a spike: its
     // long leg down to the round it is worked into
     // (a spike's leg reaches into the symbol of the stitch it is worked into, below that stitch's top)
     // (a fan's stalk, when drawn, reaches down to the cross of an sc it stands on, like any stem)
-    if ((n.fan || sp.spike) && L - Math.min(L / 2, 0.42) - a > (sp.spike ? 0.05 : 0.4)) stroke += line(sp.spike ? add(mean, dir, -SPIKE_DIP) : A, add(C, dir, -a * 0.75));
+    // (an increase in a row, its crosses upright under their tops: every stitch of it with its stalk,
+    // from its stitch to the cross's outline — one stalk drawn, the others not, read as a darker stem)
+    if (up && n.fan) {
+      const u = norm(sub(C, A));
+      const end = add(C, u, -crossReach(a, u, o));
+      if (len(sub(end, A)) > 0.05) stroke += line(A, end);
+    } else if ((n.fan || sp.spike) && L - Math.min(L / 2, 0.42) - a > (sp.spike ? 0.05 : 0.4)) stroke += line(sp.spike ? add(mean, dir, -SPIKE_DIP) : A, add(C, dir, -a * 0.75));
     // The cross itself stays upright on the page (review R23): rotated with the round, a × at
     // 45° reads as a + (and vice versa), so the two conventions would look alike in one chart.
     const k = a * 0.7071;
@@ -456,6 +463,20 @@ function seamGlyph(n: ChartNode, o: SymbolOptions, K = 1): Glyph {
   return { stroke, fill: circle(T, r) };
 }
 
+/** The page axis nearest to a direction (an upright cross's way up). */
+function axisOf(d: Pt): Pt {
+  return Math.abs(d.x) > Math.abs(d.y) ? { x: Math.sign(d.x), y: 0 } : { x: 0, y: Math.sign(d.y) || -1 };
+}
+
+/**
+ * How far from its centre a line along u leaves an upright cross of half-size a: a ×'s ends make a
+ * square, half-side a/√2; a +'s a diamond, half-diagonal a.
+ */
+function crossReach(a: number, u: Pt, o: SymbolOptions): number {
+  const ax = Math.abs(u.x), ay = Math.abs(u.y);
+  return (o.sc ?? 'x') === 'plus' ? a / Math.max(1e-9, ax + ay) : (a * Math.SQRT1_2) / Math.max(1e-9, ax, ay);
+}
+
 /** An sc's cross: its centre and half-size, for a stitch topped at T whose stem (A → T) is L long along dir. */
 function scCross(T: Pt, dir: Pt, L: number, K: number): { C: Pt; a: number } {
   const C = add(T, dir, -Math.min(L / 2, 0.42));
@@ -478,15 +499,15 @@ export function scFeet(nodes: readonly ChartNode[], o: SymbolOptions = {}): (p: 
     const T: Pt = { x: n.x, y: n.y };
     const legs = n.legs.length ? n.legs : [add(T, { x: Math.cos(n.rot), y: Math.sin(n.rot) }, -1)];
     const mean = legs.reduce((a, p) => ({ x: a.x + p.x / legs.length, y: a.y + p.y / legs.length }), { x: 0, y: 0 });
-    const dir = norm(sub(T, mean));
-    const L = Math.max(0.2, len(sub(T, add(mean, dir, SYM.gap))));
+    const dir0 = norm(sub(T, mean));
+    const L = Math.max(0.2, len(sub(T, add(mean, dir0, SYM.gap))));
+    // (an upright cross, in a row that grows by increases: straight under its top)
+    const dir = n.incRow ? axisOf(dir0) : dir0;
     const { C, a } = scCross(T, dir, L, K);
     // (the cross stands upright on the page; the stem meets it where the stem's line leaves the
     // cross's outline: a ×'s ends make a square, half-side a/√2; a +'s a diamond, half-diagonal a.
     // A fixed a·√½ was right only for a × under an upright stem and a + under a diagonal one.)
-    const ax = Math.abs(dir.x), ay = Math.abs(dir.y);
-    const reach = (o.sc ?? 'x') === 'plus' ? a / Math.max(1e-9, ax + ay) : (a * Math.SQRT1_2) / Math.max(1e-9, ax, ay);
-    m.set(key(T), add(C, dir, reach));
+    m.set(key(T), add(C, dir, crossReach(a, dir, o)));
   }
   return (p) => (m.size ? m.get(key(p)) : undefined);
 }
