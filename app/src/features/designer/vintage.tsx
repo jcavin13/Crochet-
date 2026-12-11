@@ -13,6 +13,7 @@ import { builtinById } from '@/app/builtins';
 import { compilePattern } from '@/app/coreApi';
 import { ChartView } from '@/features/chart/ChartView';
 import type { Pattern } from '@/core/graph';
+import { afterPin, latestPin, pinIsLive, pinsOf, type AfterPin } from '@/app/frozen/after';
 import type { DesignerState, Layer } from './state';
 
 export function useCatalogue(): Catalogue | null {
@@ -24,35 +25,43 @@ export function useCatalogue(): Catalogue | null {
 export const AFTER = 'after:';
 const shortBook = (b?: string) => (!b ? '' : /beeton/i.test(b) ? 'Beeton' : /priscilla/i.test(b) ? 'Priscilla' : b.split(/[,(]/)[0].trim());
 
-/** The vintage pieces the designer can rebuild, oldest first. */
+/** The vintage pieces the designer can rebuild (those with a pinned reconstruction), oldest first. */
 export function afterPieces(cat: Catalogue | null): CatPattern[] {
-  return (cat?.patterns ?? []).filter((p) => p.vintage && p.recon).sort((a, b) => (a.year ?? 0) - (b.year ?? 0) || a.short.localeCompare(b.short));
+  return (cat?.patterns ?? []).filter((p) => p.vintage && pinsOf(p.slug).length).sort((a, b) => (a.year ?? 0) - (b.year ?? 0) || a.short.localeCompare(b.short));
 }
 
-export function VintagePresets({ cat, presetId, onPick }: { cat: Catalogue | null; presetId?: string; onPick: (p: CatPattern) => void }) {
+/** The "After …" presets: every pinned reconstruction of each piece (app/frozen/after.ts), newest last. */
+export function VintagePresets({ cat, presetId, onPick }: { cat: Catalogue | null; presetId?: string; onPick: (p: AfterPin) => void }) {
   const list = afterPieces(cat);
   if (!cat) return <p className="small muted">Loading the vintage pieces…</p>;
   return (
     <div className="dz-presets dz-presets--after">
       <div className="dz-label">After vintage pieces <span className="small muted">— reconstructions from the designer's layers, not the originals</span></div>
-      {list.map((p) => (
-        <button key={p.slug} type="button" className="dz-preset" aria-pressed={presetId === AFTER + p.slug} onClick={() => onPick(p)}>
-          <span className="dz-preset__name">After {p.short.split(':')[0]}</span>
-          <span className="dz-preset__meta">{shortBook(p.book)} {p.year} · {p.recon!.spec.symmetry}-fold · {p.recon!.exact} of {p.recon!.total} rounds exact, {p.recon!.technique} same technique</span>
-          <span className="dz-preset__blurb">{p.short.includes(':') ? p.short.split(':').slice(1).join(':').trim() : p.note}</span>
-        </button>
-      ))}
+      {list.flatMap((p) => {
+        const pins = pinsOf(p.slug);
+        return pins.map((pin, i) => (
+          <button key={pin.id} type="button" className="dz-preset" aria-pressed={presetId === pin.id} onClick={() => onPick(pin)}>
+            <span className="dz-preset__name">{pin.label}</span>
+            <span className="dz-preset__meta">{shortBook(p.book)} {p.year} · {pin.recon.spec.symmetry}-fold · {pin.recon.exact} of {pin.recon.total} rounds exact, {pin.recon.technique} same technique{i < pins.length - 1 ? ' · an earlier reconstruction' : ''}</span>
+            <span className="dz-preset__blurb">{p.short.includes(':') ? p.short.split(':').slice(1).join(':').trim() : p.note}</span>
+          </button>
+        ));
+      })}
     </div>
   );
 }
 
 /** Beside an "after …" design: the source's own chart, the round-by-round comparison, and what differs. */
-export function AfterSource({ cat, slug, made }: { cat: Catalogue | null; slug: string; made?: Pattern }) {
+export function AfterSource({ cat, id, made }: { cat: Catalogue | null; id: string; made?: Pattern }) {
+  const pin = afterPin(id);
+  const slug = pin?.slug ?? '';
   const p = cat?.patterns.find((x) => x.slug === slug);
   const rec = builtinById[`corpus:${slug}`];
   const pattern = useMemo(() => (rec ? compilePattern(rec.text).pattern : undefined), [rec]);
-  if (!p?.recon || !rec) return null;
-  const r = p.recon;
+  if (!pin || !p || !rec) return null;
+  const r = pin.recon;
+  // the round-by-round comparison is the catalogue's, so it is shown only for the reconstruction it describes
+  const live = pinIsLive(pin, p.recon) ? p.recon : undefined;
   return (
     <Card className="dz-card dz-after">
       <div className="dz-card__head">
@@ -72,15 +81,16 @@ export function AfterSource({ cat, slug, made }: { cat: Catalogue | null; slug: 
         </div>
         <div className="dz-after__cmp">
           <p className="small"><strong>{r.exact}</strong> of {r.total} rounds exactly as written, <strong>{r.technique}</strong> with the same technique{r.added ? `, ${r.added} added by the designer` : ''}. This is the designer's rebuild of the piece from its layers, not the original pattern.</p>
-          <ol className="dz-after__rounds">
-            {r.rounds.map((x) => (
+          {!live && <p className="small muted">An earlier reconstruction of this piece{latestPin(slug)?.id !== pin.id ? `; the newest is “${latestPin(slug)!.label}”` : ''}.</p>}
+          {live && <ol className="dz-after__rounds">
+            {live.rounds.map((x) => (
               <li key={x.label} data-match={x.match}>
                 <span>{x.label.replace('Rnd ', 'R')}</span>
                 {x.match === 'exact' ? '✓ as written' : x.match === 'technique' ? '≈ same technique, other numbers' : x.match === 'different' ? '✗ other technique' : '✗ not made'}
               </li>
             ))}
-          </ol>
-          {r.notes.length > 0 && <ul className="dz-after__notes small">{r.notes.slice(0, 4).map((n, i) => <li key={i}>{n}</li>)}</ul>}
+          </ol>}
+          {live && live.notes.length > 0 && <ul className="dz-after__notes small">{live.notes.slice(0, 4).map((n, i) => <li key={i}>{n}</li>)}</ul>}
           <p className="small muted">The flatness check may call some of these rounds ruffled although the original lies flat when blocked — see the flatness evidence in the technique report.</p>
         </div>
       </div>
@@ -131,8 +141,10 @@ export function useVintageEntry(cat: Catalogue | null, apply: (change: { state?:
     let p: RoundParams = {};
     try { p = JSON.parse(params.get('p') ?? '{}') as RoundParams; } catch { p = {}; }
     if (after) {
-      const piece = cat!.patterns.find((x) => x.slug === after);
-      if (piece?.recon) apply({ state: { mode: 'guided', symmetry: piece.recon.spec.symmetry, presetId: AFTER + after, title: piece.recon.spec.title ?? '', engine: piece.recon.spec.engine }, layers: piece.recon.spec.rounds as Layer[], message: `Rebuilt ${piece.short.split(':')[0]} from the designer's layers — a reconstruction, not the original.` });
+      // `?after=<slug>` opens the piece's newest pinned reconstruction, `?after=<slug>@2` that one
+      const pin = after.includes('@') ? afterPin(AFTER + after) : latestPin(after);
+      const piece = pin && cat!.patterns.find((x) => x.slug === pin.slug);
+      if (pin && piece) apply({ state: { mode: 'guided', symmetry: pin.recon.spec.symmetry, presetId: pin.id, title: pin.recon.spec.title ?? '', engine: pin.recon.spec.engine }, layers: pin.recon.spec.rounds as Layer[], message: `Rebuilt ${piece.short.split(':')[0]} from the designer's layers — a reconstruction, not the original.` });
     } else if (like) {
       apply({ state: { mode: 'random', random: { seed: Math.floor(Math.random() * 100000), roundsMin: 5, roundsMax: 12, maxCm: 0, anySymmetry: false, vintage: true, like, vintageVersion: VINTAGE_PRIORS_LATEST } }, message: 'More like this: the piece\'s layers with new numbers and symmetry. Tap Surprise me for another.' });
     } else if (vin) {

@@ -289,3 +289,7 @@ Full table: `docs/app_pass_2026-12-10.md` (44 findings; 8 fixed, 36 open). The o
 - Filet foundation: one chain is counted inside Row 1's "ch 3"; explained in a comment line, count unchanged.
 - Chart, flatness and 3D don't yet read notation 3.17's "worked over a ring" (hoop-mounted pieces).
 
+### Catalogue rebuild 2026-12-11
+- Five better rebuilds held back because they fail the flatness check: Corticelli wedge wheel (Rnd 12 ruffles), H&M pinwheel (Rnds 3–6), Orr star doily (Rnds 2–12): the check reads their sources the same way (v0.4.4 on vintage stars and wheels; no recalibration before swatches, decision 64). Mee wedge wheel (Rnds 3, 10 cup). Kerzman ridged square: rebuild ruffles in Rnds 3–4 although the source is flat; the reconstruction needs a look.
+- Minor: for the five held-back pieces the Vintage page shows the pin's numbers without per-round notes.
+

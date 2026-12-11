@@ -17,6 +17,8 @@ export interface FrozenEntry {
   /** first 16 hex digits of the SHA-256 of the text */
   sha256: string;
   chars: number;
+  /** the day it was frozen (absent: 2026-12-08, the first freeze); the date column of its data/MANIFEST.csv row */
+  date?: string;
 }
 
 export interface FrozenManifest { version: number; about: string; presets: FrozenEntry[] }

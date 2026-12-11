@@ -684,6 +684,17 @@
   },
   {
    "designer": "doily",
+   "id": "after:vintage-mee-doily-fan-wheel-8@2",
+   "label": "After Fifth Doily (reconstruction 2)",
+   "file": "doily/after-vintage-mee-doily-fan-wheel-8-2.cro",
+   "generator": "doily",
+   "key": "doily:c54c2fd39cdc1f87",
+   "sha256": "5c5da9110c8c64fd",
+   "chars": 2514,
+   "date": "2026-12-11"
+  },
+  {
+   "designer": "doily",
    "id": "after:vintage-mee-doily-fan-wheel-8",
    "label": "After Fifth Doily",
    "file": "doily/after-vintage-mee-doily-fan-wheel-8.cro",
@@ -771,6 +782,17 @@
    "key": "doily:b625fcb3a7647a2d",
    "sha256": "62b59e63bc777134",
    "chars": 1543
+  },
+  {
+   "designer": "doily",
+   "id": "after:vintage-priscilla-plate-doily-15@2",
+   "label": "After Plate Doily (reconstruction 2)",
+   "file": "doily/after-vintage-priscilla-plate-doily-15-2.cro",
+   "generator": "doily",
+   "key": "doily:3e666ee536d26d2b",
+   "sha256": "d40442ce440e1b35",
+   "chars": 3605,
+   "date": "2026-12-11"
   },
   {
    "designer": "doily",

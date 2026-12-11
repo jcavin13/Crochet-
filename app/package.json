@@ -12,6 +12,7 @@
     "test:watch": "vitest",
     "fixtures": "tsx scripts/fixtures.ts",
     "presets:freeze": "tsx scripts/presets-freeze.ts",
+    "after:pins": "tsx scripts/after-pins.ts",
     "check": "tsx scripts/check.ts",
     "screenshots": "node scripts/screenshots.mjs",
     "icons": "node scripts/icons.mjs",
