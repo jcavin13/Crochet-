@@ -103,10 +103,11 @@
     display: grid; grid-template-columns: repeat(5, 1fr);
     height: calc(var(--tabbar-h) + var(--safe-bottom));
     padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left);
-    background: color-mix(in srgb, var(--surface) 94%, transparent);
-    backdrop-filter: saturate(1.4) blur(10px);
-    -webkit-backdrop-filter: saturate(1.4) blur(10px);
+    /* opaque, like the top bar (app pass H2): at 94 % the page text showed faintly through the
+       tab labels on phones; a soft shadow keeps the bar reading as raised over the page */
+    background: var(--surface);
     border-top: 1px solid var(--border);
+    box-shadow: 0 -2px 10px color-mix(in srgb, var(--ink) 7%, transparent);
   }
   .shell-tabs__tab {
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
