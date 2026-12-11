@@ -71,6 +71,7 @@ export {
   computeSolidRoundRegistration,
   formatRowRanges,
   increaseTargets,
+  reliefIncreaseTargets,
   rectReliefRowMap,
   reliefWord,
   rotatedRing,

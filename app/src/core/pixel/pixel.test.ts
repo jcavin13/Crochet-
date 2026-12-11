@@ -42,6 +42,7 @@ import {
   uniformRingShare,
   GENERATOR_MAX_UNIFORM_RING_SHARE_SURPRISE,
   imageToRectGrid,
+  reliefIncreaseTargets,
   imageToRoundGrid,
   isPlainBullseye,
   minSolidStartSectors,
@@ -777,7 +778,7 @@ describe('C2, R5 & Q1: deterministic seeded generators, variety gate & 35 golden
       'rect-relief': ['f51163ef', '3c91de2f', '8fe29ba7', '4063be03', 'fbf0bd3c'],
       'round-tapestry': ['f8108fb9', '33a27846', '8ec204a9', '424a2586', 'a3820388'],
       'round-filet': ['c90baf60', '21327a92', 'c1a8cc3c', '2e547b3f', '9bddbd78'],
-      'round-relief': ['fd25a183', '3eab85a3', '4b72767b', '99c7f2ed', '93f4eb17'],
+      'round-relief': ['9f9bff1c', '9dd6ea33', '0e27ba34', '94763812', '4831668a'],
     });
   });
 });
@@ -888,6 +889,39 @@ describe('C5, Q2 & Q3: frozen example patterns on disk (data/pixel/)', () => {
     }
     expect(roundTotal).toBe(8);
     expect(roundCleanSeams).toBe(7);
+  });
+});
+
+describe('round-3 fix 3: round relief increases are worked as plain stitches, post stitches stay single', () => {
+  it('the ribbed wheel never doubles a post stitch or works one into the same stitch, and still matches cell by cell and lies flat', () => {
+    const g = buildPixelExample('round-relief-ribbed-wheel')!;
+    const text = writePixelPattern(g, { params: WORSTED }).text;
+    expect(text).not.toMatch(/\b\d+ (fp|bp)dc in (next|same) st/);
+    expect(text).not.toMatch(/(fp|bp)dc in same st/);
+    const pat = compileClean(text, 'ribbed-wheel');
+    expect(verifyPixelGraph(pat.graph, g, WORSTED).wrongCells).toBe(0);
+    const flat = analyzeFlatness(pat.graph, WORSTED, { rule: 'v0.4.4' });
+    expect(flat.rounds.every((r) => r.class === 'flat' && !r.slackOnly)).toBe(true);
+  });
+
+  it('places increases on plain pairs when the round has room, textured stitch first otherwise', () => {
+    // 10 -> 12 stitches: two increases; the new round is f f p p f f f f p p f f in stitch order
+    const kinds = ['fp', 'fp', 'plain', 'plain', 'fp', 'fp', 'fp', 'fp', 'plain', 'plain', 'fp', 'fp'] as const;
+    const incs = [...reliefIncreaseTargets([...kinds], 10, 12, 3)].sort((a, b) => a - b);
+    expect(incs).toHaveLength(2);
+    incs.forEach((t, q) => {
+      expect(kinds[t + q]).toBe('plain');
+      expect(kinds[t + q + 1]).toBe('plain');
+    });
+    // generated round relief: far fewer doubled post stitches than evenly spread increases would give
+    let doubled = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const gg = generatePixelDesign({ seed, technique: 'round-relief', params: WORSTED });
+      const t = writePixelPattern(gg, { params: WORSTED }).text;
+      doubled += (t.match(/\b\d+ (fp|bp)dc in next st/g) ?? []).length;
+      expect(verifyPixelGraph(compileClean(t, `relief#${seed}`).graph, gg, WORSTED).wrongCells, `relief#${seed}`).toBe(0);
+    }
+    expect(doubled).toBeLessThanOrEqual(12);
   });
 });
 

@@ -135,11 +135,11 @@
       },
       {
         "kind": "stitch",
-        "stitch": "fp"
+        "stitch": "plain"
       },
       {
         "kind": "stitch",
-        "stitch": "fp"
+        "stitch": "plain"
       },
       {
         "kind": "stitch",
@@ -151,11 +151,11 @@
       },
       {
         "kind": "stitch",
-        "stitch": "fp"
+        "stitch": "plain"
       },
       {
         "kind": "stitch",
-        "stitch": "fp"
+        "stitch": "plain"
       },
       {
         "kind": "stitch",
@@ -167,11 +167,11 @@
       },
       {
         "kind": "stitch",
-        "stitch": "fp"
+        "stitch": "plain"
       },
       {
         "kind": "stitch",
-        "stitch": "fp"
+        "stitch": "plain"
       },
       {
         "kind": "stitch",
@@ -183,11 +183,11 @@
       },
       {
         "kind": "stitch",
-        "stitch": "fp"
+        "stitch": "plain"
       },
       {
         "kind": "stitch",
-        "stitch": "fp"
+        "stitch": "plain"
       },
       {
         "kind": "stitch",
@@ -199,11 +199,11 @@
       },
       {
         "kind": "stitch",
-        "stitch": "fp"
+        "stitch": "plain"
       },
       {
         "kind": "stitch",
-        "stitch": "fp"
+        "stitch": "plain"
       },
       {
         "kind": "stitch",
@@ -215,11 +215,11 @@
       },
       {
         "kind": "stitch",
-        "stitch": "fp"
+        "stitch": "plain"
       },
       {
         "kind": "stitch",
-        "stitch": "fp"
+        "stitch": "plain"
       },
       {
         "kind": "stitch",
@@ -815,7 +815,7 @@
       },
       {
         "kind": "stitch",
-        "stitch": "bp"
+        "stitch": "plain"
       },
       {
         "kind": "stitch",
@@ -840,10 +840,6 @@
       {
         "kind": "stitch",
         "stitch": "fp"
-      },
-      {
-        "kind": "stitch",
-        "stitch": "bp"
       },
       {
         "kind": "stitch",
@@ -863,7 +859,11 @@
       },
       {
         "kind": "stitch",
-        "stitch": "bp"
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
       },
       {
         "kind": "stitch",
@@ -888,10 +888,6 @@
       {
         "kind": "stitch",
         "stitch": "fp"
-      },
-      {
-        "kind": "stitch",
-        "stitch": "bp"
       },
       {
         "kind": "stitch",
@@ -911,7 +907,11 @@
       },
       {
         "kind": "stitch",
-        "stitch": "bp"
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
       },
       {
         "kind": "stitch",
@@ -936,10 +936,6 @@
       {
         "kind": "stitch",
         "stitch": "fp"
-      },
-      {
-        "kind": "stitch",
-        "stitch": "bp"
       },
       {
         "kind": "stitch",
@@ -959,7 +955,11 @@
       },
       {
         "kind": "stitch",
-        "stitch": "bp"
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
       },
       {
         "kind": "stitch",
@@ -984,10 +984,6 @@
       {
         "kind": "stitch",
         "stitch": "fp"
-      },
-      {
-        "kind": "stitch",
-        "stitch": "bp"
       },
       {
         "kind": "stitch",
@@ -1007,7 +1003,11 @@
       },
       {
         "kind": "stitch",
-        "stitch": "bp"
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
       },
       {
         "kind": "stitch",
@@ -1032,10 +1032,6 @@
       {
         "kind": "stitch",
         "stitch": "fp"
-      },
-      {
-        "kind": "stitch",
-        "stitch": "bp"
       },
       {
         "kind": "stitch",
@@ -1055,7 +1051,11 @@
       },
       {
         "kind": "stitch",
-        "stitch": "bp"
+        "stitch": "plain"
+      },
+      {
+        "kind": "stitch",
+        "stitch": "plain"
       },
       {
         "kind": "stitch",
@@ -1091,7 +1091,7 @@
       },
       {
         "kind": "stitch",
-        "stitch": "bp"
+        "stitch": "plain"
       },
       {
         "kind": "stitch",

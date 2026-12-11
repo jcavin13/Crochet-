@@ -834,6 +834,70 @@ export function increaseTargets(prevN: number, nextN: number, ringNum: number): 
 }
 
 /**
+ * Round relief increases (round-3 fix 3): choose which stitches of the previous round take an
+ * increase so that no increase makes two textured stitches in one stitch ("2 bpdc in next st",
+ * "fpdc in same st"). The stitches of the new round are fixed by the picture (in order); only the
+ * grouping into "2 in next st" moves. Each increase stays near its evenly spread position and picks,
+ * in order of preference, a pair of plain stitches, then one textured stitch followed by a plain one
+ * worked into the top of the same stitch (so a post stitch stays single), and only if
+ * nothing else is in reach two textured stitches.
+ */
+export function reliefIncreaseTargets(kinds: readonly PixelStitchKind[], prevN: number, nextN: number, ringNum: number): Set<number> {
+  const base = [...increaseTargets(prevN, nextN, ringNum)].sort((a, b) => a - b);
+  const delta = base.length;
+  if (!delta) return new Set();
+  // plain + plain 0; textured then plain 1 ("fpdc in next st, dc in same st"); plain then textured 2; two textured 10
+  const cost = (a: PixelStitchKind, b: PixelStitchKind) =>
+    a === 'plain' ? (b === 'plain' ? 0 : 2) : b === 'plain' ? 1 : 10;
+  const spacing = prevN / delta;
+  const reach = Math.max(2, Math.ceil(spacing) - 1);
+  // Dynamic programme over the increases in order: each picks a step within `reach` of its evenly
+  // spread position, steps strictly increasing, minimising (pair cost x 100 + distance moved).
+  // The first increase may also move onto the join stitch (step 0: "ch 2, 2 dc in same st"): the
+  // join seam sits in plain stitches, so this keeps the seam wedge's increase plain too. Stitch order
+  // round the circle (and so the picture) is unchanged by where the increases fall.
+  const cands: number[][] = base.map((want, q) => {
+    if (want === 0) return [0];
+    const out: number[] = [];
+    // never newly onto the last stitch before the join: the seam would drift (the picture would shear)
+    const last = base.includes(prevN - 1) ? prevN - 1 : prevN - 2;
+    for (let t = Math.max(q === 0 ? 0 : 1, want - reach); t <= Math.min(last, want + reach); t++) out.push(t);
+    return out;
+  });
+  const score = (q: number, t: number) => {
+    const e = t + q; // emitted index of the first stitch of this increase
+    return cost(kinds[e] ?? 'plain', kinds[e + 1] ?? 'plain') * 100 + Math.abs(t - base[q]);
+  };
+  const best: number[][] = [];
+  const from: number[][] = [];
+  for (let q = 0; q < delta; q++) {
+    best.push(cands[q].map(() => Infinity));
+    from.push(cands[q].map(() => -1));
+    cands[q].forEach((t, i) => {
+      const own = score(q, t);
+      if (q === 0) {
+        best[q][i] = own;
+        return;
+      }
+      cands[q - 1].forEach((tp, j) => {
+        if (tp < t && best[q - 1][j] + own < best[q][i]) {
+          best[q][i] = best[q - 1][j] + own;
+          from[q][i] = j;
+        }
+      });
+    });
+  }
+  let i = best[delta - 1].indexOf(Math.min(...best[delta - 1]));
+  if (!Number.isFinite(best[delta - 1][i])) return new Set(base);
+  const chosen: number[] = new Array(delta);
+  for (let q = delta - 1; q >= 0; q--) {
+    chosen[q] = cands[q][i];
+    i = from[q][i];
+  }
+  return new Set(chosen);
+}
+
+/**
  * Rotate a ring's cells by an EXACT aligned common spoke so EVERY ring rotates by the identical
  * physical angle (zero inter-ring rounding shear, fixing A4).
  */
@@ -1434,7 +1498,7 @@ export function writeRoundRelief(grid: RoundGrid, opts: WritePixelOptions): Writ
       segs.push(fixedSeg('join', 'join'));
     } else {
       const prevN = grid.plan[r - 1].sectors;
-      const incs = increaseTargets(prevN, N, ringNum);
+      const incs = reliefIncreaseTargets(kinds, prevN, N, ringNum);
       segs.push(fixedSeg('tch', `ch ${skip}`));
 
       let idx = 0;

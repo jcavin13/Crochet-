@@ -200,7 +200,7 @@ export const PIXEL_EXAMPLES: readonly PixelExampleSpec[] = [
     technique: 'round-relief',
     matrixCell: 'Round surface texture',
     paramsId: 'worsted-4_5.0mm',
-    summary: 'Six-ring flat dc wheel with 6 bold front-post spokes and a back-post outer rim (plain Ring 1, join seam in plain background).',
+    summary: 'Six-ring flat dc wheel with 6 bold front-post spokes and a back-post rim band (plain Rounds 1-2, increases worked as plain dc, join seam in plain background).',
     build: FROZEN(roundReliefWheel),
   },
   {

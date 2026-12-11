@@ -603,14 +603,17 @@ function buildAllExamples(): BuiltExampleMeta[] {
     for (let r = 0; r < g.rings; r++) {
       const S = g.cells[r].length;
       for (let s = 0; s < S; s++) {
-        if (r === 0) {
+        if (r <= 1) {
+          // Rounds 1-2 plain: Round 2 is "2 dc in each st", so no increase ever doubles a post stitch
           g.cells[r][s] = { kind: 'stitch', stitch: 'plain' };
         } else {
-          // 6 bold, unmistakable fpdc wheel spokes centred in each 1/6 wedge (spoke 0 stays plain!)
+          // 6 bold, unmistakable fpdc wheel spokes centred in each 1/6 wedge (spoke 0 stays plain!).
+          // Plain stitches either side of each spoke and rim band leave room for the increases, which
+          // are worked as plain dc so every post stitch stays single (round-3 fix 3).
           const wedge = ((s + 0.5) / S * 6) % 1;
           const mirrorPos = Math.abs(wedge - 0.5) * 2;
           const isSpoke = mirrorPos < 0.36;
-          const isRimBand = r === 5 && mirrorPos < 0.80;
+          const isRimBand = r === 5 && mirrorPos < 0.62;
           const st = isSpoke ? 'fp' : isRimBand ? 'bp' : 'plain';
           g.cells[r][s] = { kind: 'stitch', stitch: st };
         }
@@ -623,7 +626,7 @@ function buildAllExamples(): BuiltExampleMeta[] {
       technique: 'round-relief',
       matrixCell: 'Round relief (post stitch)',
       paramsId: 'worsted-4_5.0mm',
-      summary: 'Six-ring flat dc wheel with 6 bold front-post spokes and a back-post outer rim (plain Ring 1, join seam in plain background).',
+      summary: 'Six-ring flat dc wheel with 6 bold front-post spokes and a back-post rim band (plain Rounds 1-2, increases worked as plain dc, join seam in plain background).',
       grid: g,
     });
   }
