@@ -2,7 +2,13 @@
 // cannot change a frozen preset (generators_v7_plan.md, G12). Tripwires: the pins are append-only,
 // every pin is a frozen preset under the key the page asks for, and "more like this" reads the pin
 // of the page's version.
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { compilePattern } from '@/core/notation';
+import { paramsFor } from '@/core/params';
+import { analyzeFlatness } from '@/core/flatness';
+import { chartVerdict, layoutChart } from '@/core/chart';
 import { AFTER_PINS, afterPin, latestPin, likeBase, pinsOf } from './after';
 import { doilyPresetCall, presetCatalog } from './catalog';
 import { frozenManifest } from './frozen';
@@ -15,7 +21,10 @@ import { afterPick } from '@/features/designer/state';
  */
 const APPENDS: [number, string][] = [
   [72, 'a89143a7130de8d1'], // 2026-12-11: the 72 after-presets frozen on 2026-12-08, from the catalogue of that day
+  [74, '449805914aea097b'], // 2026-12-11: the regenerated catalogue's better rebuilds that lie flat (Mee fan wheel, Priscilla plate doily), "more like this" version 4
 ];
+/** Pins from here on are new presets: each passes the checks after:pins applies (0 errors, flat, a faithful chart). */
+const FIRST_NEW = 72;
 
 describe('pinned after-presets', () => {
   it('are append-only: every recorded prefix of the pins is unchanged', () => {
@@ -62,5 +71,17 @@ describe('pinned after-presets', () => {
       expect(afterPin(ps[0].id)).toBe(ps[0]);
     }
     expect(likeBase('no-such-piece', 3)).toBeUndefined();
+  });
+
+  it('added after the first freeze: frozen text with 0 errors, flat by rule v0.4.4 on every round, a faithful chart', () => {
+    const DATA = fileURLToPath(new URL('../../../../data/presets/', import.meta.url));
+    const byId = new Map(frozenManifest.presets.map((e) => [e.id, e]));
+    for (const p of AFTER_PINS.slice(FIRST_NEW)) {
+      const c = compilePattern(readFileSync(DATA + byId.get(p.id)!.file, 'utf8'));
+      expect(c.diagnostics.filter((d) => d.severity === 'error'), p.id).toEqual([]);
+      const pr = paramsFor(c.pattern!);
+      expect(analyzeFlatness(c.pattern!.graph, pr, { rule: 'v0.4.4' }).rounds.filter((r) => r.class !== 'n/a' && r.class !== 'flat').map((r) => `${r.label} ${r.class}`), p.id).toEqual([]);
+      expect(chartVerdict(layoutChart(c.pattern!.graph, pr)).faithful, p.id).toBe(true);
+    }
   });
 });

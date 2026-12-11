@@ -5065,6 +5065,182 @@
     "total": 7,
     "added": 0
    }
+  },
+  {
+   "id": "after:vintage-mee-doily-fan-wheel-8@2",
+   "slug": "vintage-mee-doily-fan-wheel-8",
+   "label": "After Fifth Doily (reconstruction 2)",
+   "like": 4,
+   "recon": {
+    "spec": {
+     "symmetry": 8,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "spoked",
+        "st": "dc",
+        "ch": 4,
+        "per": 1,
+        "ring": "mr"
+       }
+      },
+      {
+       "motif": "widefan",
+       "params": {
+        "st": "dc",
+        "fan": 3,
+        "ch": 3,
+        "rounds": 4,
+        "close": 1
+       }
+      },
+      {
+       "motif": "mesh"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "dc",
+        "fill": 0.5
+       }
+      }
+     ],
+     "terms": "UK",
+     "title": "After Fifth Doily: eight widening fans that split into sixteen V-groups",
+     "notes": "A reconstruction, by the designer's layers, of Mee, Crochet Explained and Illustrated, Second Series, 1846, Fifth Doily (corpus: vintage-mee-doily-fan-wheel-8); not the original pattern."
+    },
+    "exact": 5,
+    "technique": 5,
+    "total": 10,
+    "added": 0
+   }
+  },
+  {
+   "id": "after:vintage-priscilla-plate-doily-15@2",
+   "slug": "vintage-priscilla-plate-doily-15",
+   "label": "After Plate Doily (reconstruction 2)",
+   "like": 4,
+   "recon": {
+    "spec": {
+     "symmetry": 15,
+     "rounds": [
+      {
+       "motif": "centre",
+       "params": {
+        "style": "solid",
+        "st": "dc",
+        "per": 1,
+        "ring": "chain",
+        "ringCh": 8
+       }
+      },
+      {
+       "motif": "spokes",
+       "params": {
+        "st": "dc",
+        "ch": 2,
+        "per": 1
+       }
+      },
+      {
+       "motif": "stackspokes",
+       "params": {
+        "st": "dc",
+        "ch": 3
+       }
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "sc",
+        "fill": 1
+       }
+      },
+      {
+       "motif": "mesh",
+       "params": {
+        "ch": 5,
+        "per": 1
+       }
+      },
+      {
+       "motif": "widen",
+       "params": {
+        "st": "dc",
+        "size": 5,
+        "ch": 3,
+        "per": 1,
+        "gap": "v",
+        "rounds": 3,
+        "close": 2
+       }
+      },
+      {
+       "motif": "wedges",
+       "params": {
+        "st": "dc",
+        "width": 9,
+        "ch": 3,
+        "rounds": 1
+       }
+      },
+      {
+       "motif": "wedges",
+       "params": {
+        "st": "dc",
+        "width": 7,
+        "ch": 5,
+        "rounds": 1
+       }
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid"
+      },
+      {
+       "motif": "solid",
+       "params": {
+        "st": "dc",
+        "fill": 1
+       }
+      },
+      {
+       "motif": "net",
+       "params": {
+        "ch": 12,
+        "rounds": 6,
+        "grow@1": 0,
+        "grow@2": 0,
+        "grow@3": 0,
+        "grow@4": 0,
+        "grow@5": 0
+       }
+      }
+     ],
+     "terms": "US",
+     "title": "After Plate Doily",
+     "notes": "A reconstruction, by the designer's layers, of Priscilla Centrepieces and Doilies, 1915, Plate Doily (corpus: vintage-priscilla-plate-doily-15); not the original pattern."
+    },
+    "exact": 9,
+    "technique": 16,
+    "total": 20,
+    "added": 1
+   }
   }
  ]
 }
