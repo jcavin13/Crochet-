@@ -278,4 +278,12 @@ describe('the additions in the rest of the app (3.17)', () => {
     const cord = (buildSteps(compilePattern('Rnd 1: mr, 6 sc in ring. (6)\nRnd 2: sc in next st, working over cord, 2 sc in next 2 sts, drop cord, sc in next 3 sts.\n').pattern!) as unknown as { steps: { text: string }[] }).steps.map((x) => x.text);
     expect(cord).toEqual(['magic ring, 6 sc in ring', 'sc in next st', 'working over cord, 2 sc in next 2 sts, drop cord', 'sc in next 3 sts']);
   });
+
+  it('the examples on the notation guide page compile cleanly', () => {
+    const tsx = readFileSync(resolve(__dirname, '../../features/about/NotationGuide.tsx'), 'utf8');
+    const section = tsx.slice(tsx.indexOf('<h2 id="lace">'), tsx.indexOf('<h2 id="checks">'));
+    const examples = [...section.matchAll(/<pre>\{`([\s\S]*?)`\}<\/pre>/g)].map((m) => m[1]);
+    expect(examples).toHaveLength(3);
+    for (const e of examples) ok(e);
+  });
 });
