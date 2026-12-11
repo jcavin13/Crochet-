@@ -222,18 +222,19 @@ describe('A2, A3, A6, A7: relief writers preserve cell 0, compile across W=1..8 
       gSwap.cells[r][3] = { kind: 'stitch', stitch: 'flo' };
     }
     const wSwap = writePixelPattern(gSwap, { params: WORSTED });
-    // Row 1 (RS): blo then flo; Row 2 (WS, worked right-to-left): cols 3,2 are logical flo -> written as blo, cols 1,0 are logical blo -> written as flo!
+    // Row 1 (RS, worked right to left): cols 3..0 = flo, flo, blo, blo; Row 2 (WS, worked left to right
+    // as seen from the RS): cols 0,1 are logical blo -> written as flo, cols 2,3 are logical flo -> written as blo!
     const pSwap = compileClean(wSwap.text, 'A6-swap');
     expect(verifyPixelGraph(pSwap.graph, gSwap, WORSTED).wrongCells).toBe(0);
     const row2Nodes = pSwap.graph.nodes.slice(pSwap.graph.rounds[2].first, pSwap.graph.rounds[2].last + 1).filter((n) => n.type === 'sc');
-    expect(row2Nodes.map((n) => n.loop)).toEqual(['blo', 'blo', 'flo', 'flo']);
+    expect(row2Nodes.map((n) => n.loop)).toEqual(['flo', 'flo', 'blo', 'blo']);
 
     // When rightSideAware is false, WS row does NOT swap
     const gNoSwap = { ...gSwap, rightSideAware: false };
     const pNoSwap = compileClean(writePixelPattern(gNoSwap, { params: WORSTED }).text, 'A6-noswap');
     expect(verifyPixelGraph(pNoSwap.graph, gNoSwap, WORSTED).wrongCells).toBe(0);
     const row2NoSwap = pNoSwap.graph.nodes.slice(pNoSwap.graph.rounds[2].first, pNoSwap.graph.rounds[2].last + 1).filter((n) => n.type === 'sc');
-    expect(row2NoSwap.map((n) => n.loop)).toEqual(['flo', 'flo', 'blo', 'blo']);
+    expect(row2NoSwap.map((n) => n.loop)).toEqual(['blo', 'blo', 'flo', 'flo']);
   });
 
   it('warns explicitly when post or loop stitches are painted on Ring 1 of round relief (catches A7 silent fallback)', () => {
@@ -547,14 +548,15 @@ describe('C2 & D1: deterministic seeded generators, quality gate & golden hashes
       actual[tech] = fnv1a(`${serializeGrid(g)}\n---\n${w.text}`);
     }
     // Pin exact deterministic hashes for seed 1 across all 7 techniques
+    // (re-pinned when RS rows became right-to-left and the direction notes were added; grids unchanged)
     expect(actual).toEqual({
-      'rect-tapestry': '38ae7fff',
-      'rect-c2c': '0851be7d',
-      'rect-filet': '0c1dc030',
-      'rect-relief': '1fd9a27d',
-      'round-tapestry': 'a5e37db8',
-      'round-filet': 'd84b6727',
-      'round-relief': '06a6ec9f',
+      'rect-tapestry': '891e05d8',
+      'rect-c2c': '736faa36',
+      'rect-filet': 'b1491d47',
+      'rect-relief': 'c2075021',
+      'round-tapestry': '8a8362af',
+      'round-filet': '9412cf2d',
+      'round-relief': 'b708cd95',
     });
   });
 });

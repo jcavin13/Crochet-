@@ -73,7 +73,11 @@ export interface RowGuideEntry {
   rowNumber: number;
   /** Display label, e.g. "Row 1", "Rnd 4". */
   label: string;
-  /** Working direction arrow & side hint, e.g. "→ (RS)", "← (WS)", "↗ (diag)", "↺ (CCW)", "↻ (CW)". */
+  /**
+   * Working direction arrow as seen from the right side (as on the chart) & side hint, e.g.
+   * "← (RS)" (right-handed RS rows run right to left), "→ (WS)", "↖ (RS)" / "↘ (WS)" (C2C),
+   * "↺ (RS)" (counter-clockwise rounds), "↻ (WS, turned)".
+   */
   direction: string;
   /** Concise run-length summary in working order, e.g. "3 Oatmeal, 4 Sage, 3 Oatmeal" or "2 open, 3 filled, 2 open". */
   runs: string;
@@ -317,8 +321,28 @@ function filetRunSummary(filledFlags: boolean[]): string {
   return parts.join(', ');
 }
 
+/** Working direction of flat rows (right-handed), stated in every flat pattern's notes. */
+const ROW_DIRECTION_NOTE =
+  'Row 1 is the right side: read odd (RS) rows of the chart from right to left and even (WS) rows from left to right.';
+/** Working direction of joined rounds (right-handed), stated in every round pattern's notes. */
+const ROUND_DIRECTION_NOTE = 'Rounds are worked counter-clockwise with the right side facing.';
+
 const COLOR_CHANGE_NOTE =
   'Change colour on the last yarn-over and pull-through of the stitch immediately before the new colour.';
+
+/**
+ * Grid column of the `i`-th stitch worked in a flat row. Right-handed crochet works every row
+ * right to left as the maker sees it, so right-side (RS) rows run from the grid's right edge to its
+ * left (`col = W-1 .. 0`) and wrong-side (WS) rows, seen from the RS, from left to right
+ * (`col = 0 .. W-1`). The finished fabric seen from the RS then matches the grid as drawn.
+ */
+export function rsColumn(isRS: boolean, i: number, W: number): number {
+  return isRS ? W - 1 - i : i;
+}
+
+/** Guide arrows for flat rows, as seen on the chart (the RS). */
+const RS_ARROW = '← (RS)';
+const WS_ARROW = '→ (WS)';
 
 /* ------------------------------------------------------------------ 1. Rect tapestry */
 
@@ -336,16 +360,17 @@ export function writeRectTapestry(grid: RectGrid, opts: WritePixelOptions): Writ
   }
 
   const skip = st === 'sc' ? 1 : st === 'hdc' ? 2 : 3;
-  const startColor = colorKeyOf(grid.cells[0][0], fallback);
+  // Row 1 is the right side (RS) and, worked right-handed, runs right to left: it starts at the
+  // grid's right edge. WS rows run left to right as seen from the RS (see docs/pixel/principles.md).
+  const startColor = colorKeyOf(grid.cells[0][W - 1], fallback);
   const rows: RowLine[] = [];
   let yarn = startColor;
 
   for (let r = 0; r < H; r++) {
     const rowNum = r + 1;
-    const forward = r % 2 === 0;
     const seq: string[] = [];
     for (let i = 0; i < W; i++) {
-      const col = forward ? i : W - 1 - i;
+      const col = rsColumn(r % 2 === 0, i, W);
       seq.push(colorKeyOf(grid.cells[r][col], fallback));
     }
 
@@ -414,7 +439,7 @@ export function writeRectTapestry(grid: RectGrid, opts: WritePixelOptions): Writ
       : handling === 'bobbins'
         ? `Intarsia colourwork (separate bobbins per colour area). ${COLOR_CHANGE_NOTE}`
         : `Stranded colourwork (unused yarn floated across the wrong side). ${COLOR_CHANGE_NOTE}`;
-  const noteText = opts.notes ? `${opts.notes} ${handlingNote}` : handlingNote;
+  const noteText = [opts.notes, ROW_DIRECTION_NOTE, handlingNote].filter(Boolean).join(' ');
   const headers = makeHeaders(grid, { ...opts, notes: noteText }, used, dims);
   const body = formatRowRanges(rows, 'Row');
   const usText = [...headers, '', `Foundation (${startColor}): ch ${foundChains}.`, ...body, 'Fasten off.'].join('\n');
@@ -462,7 +487,7 @@ export function writeRectC2C(grid: RectGrid, opts: WritePixelOptions): WrittenPi
   });
 
   const dims = gridDimensionsMm(grid, opts.params);
-  const c2cNote = `Corner-to-corner tiles worked diagonally from bottom-left to top-right. ${COLOR_CHANGE_NOTE}`;
+  const c2cNote = `Corner-to-corner tiles worked diagonally from bottom-left to top-right, seen from the right side (the side facing you on Row 1). Row 1 starts in the bottom-left corner; odd rows are worked up and to the left, even rows down and to the right. ${COLOR_CHANGE_NOTE}`;
   const headers = makeHeaders(grid, { ...opts, notes: opts.notes ? `${opts.notes} ${c2cNote}` : c2cNote }, used, dims);
   const body = formatRowRanges(rows, 'Row');
   const usText = [...headers, '', ...body, 'Fasten off.'].join('\n');
@@ -495,10 +520,10 @@ export function writeRectFilet(grid: RectGrid, opts: WritePixelOptions): Written
 
   for (let r = 0; r < H; r++) {
     const rowNum = r + 1;
-    const forward = r % 2 === 0;
-    const curRow = Array.from({ length: M }, (_, i) => filledOf(grid.cells[r][forward ? i : M - 1 - i]));
+    const isRS = r % 2 === 0;
+    const curRow = Array.from({ length: M }, (_, i) => filledOf(grid.cells[r][rsColumn(isRS, i, M)]));
     const prevRow =
-      r > 0 ? Array.from({ length: M }, (_, i) => filledOf(grid.cells[r - 1][forward ? i : M - 1 - i])) : null;
+      r > 0 ? Array.from({ length: M }, (_, i) => filledOf(grid.cells[r - 1][rsColumn(isRS, i, M)])) : null;
 
     const filledCount = curRow.filter(Boolean).length;
     const rowSts = M + 1 + filledCount * inner;
@@ -548,12 +573,12 @@ export function writeRectFilet(grid: RectGrid, opts: WritePixelOptions): Written
       n: rowNum,
       text: writeSegs(segs, compress),
       count: `(${rowSts})`,
-      comments: [`Row ${rowNum} meshes (${forward ? 'RS →' : 'WS ←'}): ${filetRunSummary(curRow)}.`],
+      comments: [`Row ${rowNum} meshes (${isRS ? 'RS, right to left' : 'WS, left to right'}): ${filetRunSummary(curRow)}.`],
     });
   }
 
   const dims = gridDimensionsMm(grid, opts.params);
-  const headers = makeHeaders(grid, opts, new Set(), dims);
+  const headers = makeHeaders(grid, { ...opts, notes: [opts.notes, ROW_DIRECTION_NOTE].filter(Boolean).join(' ') }, new Set(), dims);
   const body = formatRowRanges(rows, 'Row');
   const usText = [...headers, '', `Foundation: ch ${W}.`, ...body, 'Fasten off.'].join('\n');
   const text = maybeConvertToUK(usText, terms);
@@ -623,20 +648,19 @@ export function writeRectRelief(grid: RectGrid, opts: WritePixelOptions): Writte
   for (let r = 0; r < H; r++) {
     rowNum++;
     const isWS = rowNum % 2 === 0;
-    const forward = !isWS;
 
     const segs: Seg[] = [];
     if (rowNum === 1) {
-      const w0 = reliefWord(stitchKindOf(grid.cells[r][0]), base, false, rsAware);
+      const w0 = reliefWord(stitchKindOf(grid.cells[r][W - 1]), base, false, rsAware);
       segs.push(fixedSeg('r1:first', `${w0} in ${ORDINAL[skip + 1]} ch from hook`));
       for (let i = 1; i < W; i++) {
-        const w = reliefWord(stitchKindOf(grid.cells[r][i]), base, false, rsAware);
+        const w = reliefWord(stitchKindOf(grid.cells[r][rsColumn(true, i, W)]), base, false, rsAware);
         segs.push(stInNextSeg(w, `r1:${w}`, 'ch', 'ch'));
       }
     } else {
       segs.push(fixedSeg(`tch:${base}`, `ch ${skip}`));
       for (let i = 0; i < W; i++) {
-        const col = forward ? i : W - 1 - i;
+        const col = rsColumn(!isWS, i, W);
         const w = reliefWord(stitchKindOf(grid.cells[r][col]), base, isWS, rsAware);
         segs.push(stInNextSeg(w, `st:${w}`));
       }
@@ -652,7 +676,7 @@ export function writeRectRelief(grid: RectGrid, opts: WritePixelOptions): Writte
   }
 
   const dims = gridDimensionsMm(grid, opts.params);
-  const headers = makeHeaders(grid, opts, new Set(), dims);
+  const headers = makeHeaders(grid, { ...opts, notes: [opts.notes, ROW_DIRECTION_NOTE].filter(Boolean).join(' ') }, new Set(), dims);
   const body = formatRowRanges(rows, 'Row');
   const usText = [...headers, '', `Foundation: ch ${foundChains}.`, ...body, 'Fasten off.'].join('\n');
   const text = maybeConvertToUK(usText, terms);
@@ -905,12 +929,12 @@ export function writeRoundTapestry(grid: RoundGrid, opts: WritePixelOptions): Wr
   const dims = gridDimensionsMm(grid, opts.params);
   const remedyNote =
     remedy === 'turn'
-      ? `Joined turned rounds (alternating direction cancels stitch lean; rounds show alternate right and wrong sides of the stitch). ${COLOR_CHANGE_NOTE}`
+      ? `Joined turned rounds (alternating direction cancels stitch lean; rounds show alternate right and wrong sides of the stitch): odd rounds are worked counter-clockwise with the right side facing, even rounds clockwise as seen from the right side. ${COLOR_CHANGE_NOTE}`
       : remedy === 'blo'
-        ? `Worked in back loop only to reduce stitch lean (unverified assumption). ${COLOR_CHANGE_NOTE}`
+        ? `Worked in back loop only to reduce stitch lean (unverified assumption). ${ROUND_DIRECTION_NOTE} ${COLOR_CHANGE_NOTE}`
         : remedy === 'preshift'
-          ? `Unturned rounds pre-shifted against stitch lean (assumed ${leanRate.toFixed(2)} sts/round, unverified). ${COLOR_CHANGE_NOTE}`
-          : `Worked in unturned joined rounds. ${COLOR_CHANGE_NOTE}`;
+          ? `Unturned rounds pre-shifted against stitch lean (assumed ${leanRate.toFixed(2)} sts/round, unverified). ${ROUND_DIRECTION_NOTE} ${COLOR_CHANGE_NOTE}`
+          : `Worked in unturned joined rounds. ${ROUND_DIRECTION_NOTE} ${COLOR_CHANGE_NOTE}`;
   const headers = makeHeaders(grid, { ...opts, notes: opts.notes ? `${opts.notes} ${remedyNote}` : remedyNote }, used, dims);
   const body = formatRowRanges(lines, 'Rnd');
   const usText = [...headers, '', ...body, 'Fasten off.'].join('\n');
@@ -1135,7 +1159,7 @@ function emitRoundFiletUs(
     grid.hoopNote && !grid.finishingRound
       ? [`# Hoop mounting: work an optional final sc round over a ${fmtCm(dims.diameterMm ?? dims.widthMm)} metal hoop.`]
       : [];
-  const headers = makeHeaders(grid, opts, used, dims);
+  const headers = makeHeaders(grid, { ...opts, notes: [opts.notes, ROUND_DIRECTION_NOTE].filter(Boolean).join(' ') }, used, dims);
   const body = formatRowRanges(lines, 'Rnd');
   const usText = [...headers, ...hoopComment, '', ...body, 'Fasten off.'].join('\n');
   return { usText, rowCount: lines.length, estimatedStitches: totalSts };
@@ -1321,7 +1345,7 @@ export function writeRoundRelief(grid: RoundGrid, opts: WritePixelOptions): Writ
     ring1FallbackCount > 0
       ? `Note: ${ring1FallbackCount} post/loop stitch${ring1FallbackCount === 1 ? '' : 'es'} on Round 1 worked as plain ${base} because Round 1 works into a magic ring.`
       : '';
-  const notes = [opts.notes, fallbackNote].filter(Boolean).join(' ') || undefined;
+  const notes = [opts.notes, ROUND_DIRECTION_NOTE, fallbackNote].filter(Boolean).join(' ');
   const headers = makeHeaders(grid, { ...opts, notes }, new Set(), dims);
   const body = formatRowRanges(lines, 'Rnd');
   const usText = [...headers, '', ...body, 'Fasten off.'].join('\n');
@@ -1404,7 +1428,12 @@ export function buildRowByRowGuide(grid: PixelGrid, terms: 'US' | 'UK' = 'US'): 
         return {
           rowNumber: dr.r,
           label: `Row ${dr.r}`,
-          direction: dr.r % 2 === 1 ? '↗ (odd)' : '↙ (even)',
+          direction:
+            dr.r === 1
+              ? '↖ (RS) · start in the bottom-left corner'
+              : dr.r % 2 === 1
+                ? '↖ (RS)'
+                : '↘ (WS)',
           runs: summarizeRuns(labels),
           totalLabel: `${dr.cells.length} ${dr.cells.length === 1 ? 'tile' : 'tiles'}`,
         };
@@ -1414,16 +1443,16 @@ export function buildRowByRowGuide(grid: PixelGrid, terms: 'US' | 'UK' = 'US'): 
     if (grid.mode === 'color') {
       const out: RowGuideEntry[] = [];
       for (let r = 0; r < grid.height; r++) {
-        const forward = r % 2 === 0;
+        const isRS = r % 2 === 0;
         const labels: string[] = [];
         for (let i = 0; i < grid.width; i++) {
-          const col = forward ? i : grid.width - 1 - i;
+          const col = rsColumn(isRS, i, grid.width);
           labels.push(colorName(colorKeyOf(grid.cells[r][col], fallback)));
         }
         out.push({
           rowNumber: r + 1,
           label: `Row ${r + 1}`,
-          direction: forward ? '→ (RS)' : '← (WS)',
+          direction: isRS ? RS_ARROW : WS_ARROW,
           runs: summarizeRuns(labels),
           totalLabel: `${grid.width} sts`,
         });
@@ -1434,16 +1463,16 @@ export function buildRowByRowGuide(grid: PixelGrid, terms: 'US' | 'UK' = 'US'): 
     if (grid.mode === 'filet') {
       const out: RowGuideEntry[] = [];
       for (let r = 0; r < grid.height; r++) {
-        const forward = r % 2 === 0;
+        const isRS = r % 2 === 0;
         const flags: boolean[] = [];
         for (let i = 0; i < grid.width; i++) {
-          const col = forward ? i : grid.width - 1 - i;
+          const col = rsColumn(isRS, i, grid.width);
           flags.push(filledOf(grid.cells[r][col]));
         }
         out.push({
           rowNumber: r + 1,
           label: `Row ${r + 1}`,
-          direction: forward ? '→ (RS)' : '← (WS)',
+          direction: isRS ? RS_ARROW : WS_ARROW,
           runs: filetRunSummary(flags),
           totalLabel: `${grid.width} meshes`,
         });
@@ -1460,7 +1489,7 @@ export function buildRowByRowGuide(grid: PixelGrid, terms: 'US' | 'UK' = 'US'): 
       out.push({
         rowNumber: 1,
         label: 'Row 1',
-        direction: '→ (setup)',
+        direction: '← (RS, setup)',
         runs: `${grid.width} plain ${copyIn(grid.baseStitch, terms)}`,
         totalLabel: `${grid.width} sts`,
       });
@@ -1468,17 +1497,16 @@ export function buildRowByRowGuide(grid: PixelGrid, terms: 'US' | 'UK' = 'US'): 
     for (let r = 0; r < grid.height; r++) {
       const patRow = visualToPatternRow[r];
       const isWS = patRow % 2 === 0;
-      const forward = !isWS;
       const labels: string[] = [];
       for (let i = 0; i < grid.width; i++) {
-        const col = forward ? i : grid.width - 1 - i;
+        const col = rsColumn(!isWS, i, grid.width);
         const k = stitchKindOf(grid.cells[r][col]);
         labels.push(copyIn(reliefWord(k, grid.baseStitch, isWS, rsAware), terms));
       }
       out.push({
         rowNumber: patRow,
         label: `Row ${patRow}`,
-        direction: forward ? '→ (RS)' : '← (WS)',
+        direction: isWS ? WS_ARROW : RS_ARROW,
         runs: summarizeRuns(labels),
         totalLabel: `${grid.width} sts`,
       });
@@ -1487,7 +1515,7 @@ export function buildRowByRowGuide(grid: PixelGrid, terms: 'US' | 'UK' = 'US'): 
         out.push({
           rowNumber: retRow,
           label: `Row ${retRow}`,
-          direction: retRow % 2 === 0 ? '← (return)' : '→ (return)',
+          direction: retRow % 2 === 0 ? '→ (WS, return)' : '← (RS, return)',
           runs: `${grid.width} plain ${copyIn(grid.baseStitch, terms)}`,
           totalLabel: `${grid.width} sts`,
         });
@@ -1514,7 +1542,7 @@ export function buildRowByRowGuide(grid: PixelGrid, terms: 'US' | 'UK' = 'US'): 
       out.push({
         rowNumber: r + 1,
         label: `Rnd ${r + 1}`,
-        direction: isCW ? '↻ (WS)' : '↺ (RS)',
+        direction: isCW ? '↻ (WS, turned)' : '↺ (RS)',
         runs: summarizeRuns(seq),
         totalLabel: `${seq.length} sts`,
       });
@@ -1533,7 +1561,7 @@ export function buildRowByRowGuide(grid: PixelGrid, terms: 'US' | 'UK' = 'US'): 
       out.push({
         rowNumber: r + 1,
         label: `Rnd ${r + 1}`,
-        direction: '↺',
+        direction: '↺ (RS)',
         runs: `${colPrefix}${filetRunSummary(flags)}`,
         totalLabel: `${flags.length} spaces`,
       });
@@ -1542,7 +1570,7 @@ export function buildRowByRowGuide(grid: PixelGrid, terms: 'US' | 'UK' = 'US'): 
       out.push({
         rowNumber: grid.rings + 1,
         label: `Rnd ${grid.rings + 1}`,
-        direction: '↺ (rim)',
+        direction: '↺ (RS, rim)',
         runs: `Solid ${copyIn('sc', terms)} finishing rim`,
         totalLabel: 'rim',
       });
@@ -1566,7 +1594,7 @@ export function buildRowByRowGuide(grid: PixelGrid, terms: 'US' | 'UK' = 'US'): 
     out.push({
       rowNumber: r + 1,
       label: `Rnd ${r + 1}`,
-      direction: '↺',
+      direction: '↺ (RS)',
       runs: summarizeRuns(seq),
       totalLabel: `${seq.length} sts`,
     });

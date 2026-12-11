@@ -1057,7 +1057,13 @@ export function PixelEditor({
         <div className="px-details__body">
           <div className="px-actions-row">
             <span className="small muted">
-              Follow each line in working direction. Tap a row to cross it off as you crochet.
+              Follow each line in working direction. Arrows are as seen on the chart (the right side):{' '}
+              {state.grid.shape === 'round'
+                ? '↺ counter-clockwise, ↻ clockwise (turned rounds).'
+                : state.grid.mode === 'color' && state.grid.c2c
+                  ? 'Row 1 starts in the bottom-left corner.'
+                  : 'RS rows run ← from the right edge, WS rows →.'}{' '}
+              Tap a row to cross it off as you crochet.
             </span>
             {doneRows.size > 0 && (
               <Button size="sm" variant="ghost" onClick={() => setDoneRows(new Set())}>

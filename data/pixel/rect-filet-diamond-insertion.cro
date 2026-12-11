@@ -4,27 +4,27 @@ notation: 2
 params: thread-10_1.5mm
 source: Original geometric pixel crochet pattern
 license: CC0-1.0
-notes: Estimated size 7.5 cm x 4.6 cm (Crochet cotton no. 10, 1.5 mm steel hook; estimated gauge, not measured).
+notes: Row 1 is the right side: read odd (RS) rows of the chart from right to left and even (WS) rows from left to right. Estimated size 7.5 cm x 4.6 cm (Crochet cotton no. 10, 1.5 mm steel hook; estimated gauge, not measured).
 
 Foundation: ch 49.
-# Row 1 meshes (RS →): 16 filled.
+# Row 1 meshes (RS, right to left): 16 filled.
 Row 1: ch 3 (counts as dc), dc in next 48 ch. (49)
-# Row 2 meshes (WS ←): 16 open.
+# Row 2 meshes (WS, left to right): 16 open.
 Row 2: ch 3 (counts as dc), *ch 2, sk next 2 sts, dc in next st* x16. (17)
-# Row 3 meshes (RS →): 3 open, 2 filled, 6 open, 2 filled, 3 open.
+# Row 3 meshes (RS, right to left): 3 open, 2 filled, 6 open, 2 filled, 3 open.
 Row 3: ch 3 (counts as dc), *ch 2, dc in next st, ch 2, dc in next st, ch 2, dc in next st, 2 dc in next ch-2 sp, dc in next st, 2 dc in next ch-2 sp, dc in next st, ch 2, dc in next st, ch 2, dc in next st, ch 2, dc in next st* x2. (25)
-# Row 4 meshes (WS ←): 2 open, 4 filled, 4 open, 4 filled, 2 open.
+# Row 4 meshes (WS, left to right): 2 open, 4 filled, 4 open, 4 filled, 2 open.
 Row 4: ch 3 (counts as dc), *ch 2, dc in next st, ch 2, dc in next st, 2 dc in next ch-2 sp, dc in next 7 sts, 2 dc in next ch-2 sp, dc in next st, ch 2, dc in next st, ch 2, dc in next st* x2. (33)
-# Row 5 meshes (RS →): 1 open, 6 filled, 2 open, 6 filled, 1 open.
+# Row 5 meshes (RS, right to left): 1 open, 6 filled, 2 open, 6 filled, 1 open.
 Row 5: ch 3 (counts as dc), *ch 2, dc in next st, 2 dc in next ch-2 sp, dc in next 13 sts, 2 dc in next ch-2 sp, dc in next st, ch 2, dc in next st* x2. (41)
-# Row 6 meshes (WS ←): 1 open, 6 filled, 2 open, 6 filled, 1 open.
+# Row 6 meshes (WS, left to right): 1 open, 6 filled, 2 open, 6 filled, 1 open.
 Row 6: ch 3 (counts as dc), *ch 2, dc in next 19 sts, ch 2, dc in next st* x2. (41)
-# Row 7 meshes (RS →): 2 open, 4 filled, 4 open, 4 filled, 2 open.
+# Row 7 meshes (RS, right to left): 2 open, 4 filled, 4 open, 4 filled, 2 open.
 Row 7: ch 3 (counts as dc), *ch 2, dc in next st, ch 2, sk next 2 sts, dc in next 13 sts, ch 2, sk next 2 sts, dc in next st, ch 2, dc in next st* x2. (33)
-# Row 8 meshes (WS ←): 3 open, 2 filled, 6 open, 2 filled, 3 open.
+# Row 8 meshes (WS, left to right): 3 open, 2 filled, 6 open, 2 filled, 3 open.
 Row 8: ch 3 (counts as dc), *ch 2, dc in next st, ch 2, dc in next st, ch 2, sk next 2 sts, dc in next 7 sts, ch 2, sk next 2 sts, dc in next st, ch 2, dc in next st, ch 2, dc in next st* x2. (25)
-# Row 9 meshes (RS →): 16 open.
+# Row 9 meshes (RS, right to left): 16 open.
 Row 9: ch 3 (counts as dc), *ch 2, dc in next st, ch 2, dc in next st, ch 2, dc in next st, ch 2, sk next 2 sts, dc in next st, ch 2, sk next 2 sts, dc in next st, ch 2, dc in next st, ch 2, dc in next st, ch 2, dc in next st* x2. (17)
-# Row 10 meshes (WS ←): 16 filled.
+# Row 10 meshes (WS, left to right): 16 filled.
 Row 10: ch 3 (counts as dc), *2 dc in next ch-2 sp, dc in next st* x16. (49)
 Fasten off.

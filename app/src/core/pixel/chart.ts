@@ -230,6 +230,26 @@ function renderLegendSvg(
   return { svg: parts.join('\n'), height: rows * rowH + 8 };
 }
 
+/** Working-direction caption lines (seen from the right side, right-handed). */
+function directionCaption(grid: PixelGrid): string[] {
+  if (grid.shape === 'rect') {
+    if (grid.c2c) return ['Seen from the right side: Row 1 starts bottom-left.', 'Odd rows are worked ↖, even rows ↘.'];
+    return ['Row 1 (RS) starts at the right edge.', 'Odd (RS) rows ← right to left, even (WS) →.'];
+  }
+  if (grid.mode === 'color' && (grid.leanRemedy ?? 'turn') === 'turn') {
+    return ['Seen from the right side: odd rounds ↺ from the seam,', 'even rounds turned and worked ↻.'];
+  }
+  return ['Seen from the right side: rounds are worked ↺', '(counter-clockwise) from the seam.'];
+}
+
+function renderCaptionSvg(lines: string[], x0: number, y0: number): { svg: string; height: number } {
+  const lineH = 13;
+  const parts = ['<g class="px-direction" font-family="system-ui, -apple-system, sans-serif" font-size="10" fill="#4b5563">'];
+  lines.forEach((l, i) => parts.push(`<text x="${fmt(x0)}" y="${fmt(y0 + 10 + i * lineH)}">${esc(l)}</text>`));
+  parts.push('</g>');
+  return { svg: parts.join('\n'), height: lines.length * lineH + 4 };
+}
+
 function renderRectChartSvg(grid: RectGrid, opts: GridChartOptions): string {
   const showNums = opts.showNumbers ?? true;
   const showLegend = opts.showLegend ?? true;
@@ -248,13 +268,14 @@ function renderRectChartSvg(grid: RectGrid, opts: GridChartOptions): string {
 
   const gridW = grid.width * cellW;
   const gridH = grid.height * cellH;
+  const caption = renderCaptionSvg(directionCaption(grid), padL, padT + gridH + padB);
   const legendEntries = showLegend ? buildLegendEntries(grid, terms) : [];
   const legend = showLegend
-    ? renderLegendSvg(legendEntries, padL, padT + gridH + padB + 4, Math.max(240, gridW))
+    ? renderLegendSvg(legendEntries, padL, padT + gridH + padB + caption.height + 4, Math.max(240, gridW))
     : { svg: '', height: 0 };
 
-  const svgW = Math.max(260, padL + gridW + padR);
-  const svgH = padT + gridH + padB + legend.height + 6;
+  const svgW = Math.max(290, padL + gridW + padR);
+  const svgH = padT + gridH + padB + caption.height + legend.height + 6;
   const repeat = opts.repeatCols ?? detectRectRepeat(grid);
 
   const parts: string[] = [
@@ -328,8 +349,8 @@ function renderRectChartSvg(grid: RectGrid, opts: GridChartOptions): string {
           parts.push(`<text x="${fmt(padL + gridW + 6)}" y="${fmt(y)}" text-anchor="start">R${diagNum}</text>`);
         }
       }
-      // Also label column index 1 on left edge for bottom-left corner start
-      parts.push(`<text x="${fmt(padL - 6)}" y="${fmt(padT + (grid.height - 1) * cellH + cellH * 0.68)}" text-anchor="end">↗1</text>`);
+      // Row 1 starts in the bottom-left corner (seen from the right side, as c2c.ts lays tiles out)
+      parts.push(`<text x="${fmt(padL - 6)}" y="${fmt(padT + (grid.height - 1) * cellH + cellH * 0.68)}" text-anchor="end">start</text>`);
     } else {
       const rowStep = grid.height > 28 ? 2 : 1;
       const reliefRows = grid.mode === 'stitch' ? rectReliefRowMap(grid).visualToPatternRow : null;
@@ -337,11 +358,11 @@ function renderRectChartSvg(grid: RectGrid, opts: GridChartOptions): string {
         const rowNum = reliefRows ? reliefRows[r] : r + 1;
         const y = padT + (grid.height - 1 - r) * cellH + cellH * 0.68;
         if (rowNum % 2 === 1) {
-          // Odd pattern rows worked left-to-right (start marker on left)
-          parts.push(`<text x="${fmt(padL - 6)}" y="${fmt(y)}" text-anchor="end">${rowNum}</text>`);
-        } else {
-          // Even pattern rows worked right-to-left (start marker on right)
+          // Odd (RS) rows are worked right to left: the number marks the start, on the right edge
           parts.push(`<text x="${fmt(padL + gridW + 6)}" y="${fmt(y)}" text-anchor="start">${rowNum}</text>`);
+        } else {
+          // Even (WS) rows are worked left to right as seen on the chart: number on the left edge
+          parts.push(`<text x="${fmt(padL - 6)}" y="${fmt(y)}" text-anchor="end">${rowNum}</text>`);
         }
       }
       const colStep = grid.width > 25 ? 5 : grid.width > 12 ? 2 : 1;
@@ -356,6 +377,7 @@ function renderRectChartSvg(grid: RectGrid, opts: GridChartOptions): string {
     parts.push('</g>');
   }
 
+  parts.push(caption.svg);
   if (legend.svg) parts.push(legend.svg);
   parts.push('</svg>');
   return parts.join('\n');
@@ -373,13 +395,14 @@ function renderRoundChartSvg(grid: RoundGrid, opts: GridChartOptions): string {
   const cy = outerPx + pad;
   const chartSize = 2 * (outerPx + pad);
 
+  const caption = renderCaptionSvg(directionCaption(grid), 18, chartSize);
   const legendEntries = showLegend ? buildLegendEntries(grid, terms) : [];
   const legend = showLegend
-    ? renderLegendSvg(legendEntries, 18, chartSize + 4, chartSize - 36)
+    ? renderLegendSvg(legendEntries, 18, chartSize + caption.height + 4, chartSize - 36)
     : { svg: '', height: 0 };
 
   const svgW = chartSize;
-  const svgH = chartSize + legend.height + 6;
+  const svgH = chartSize + caption.height + legend.height + 6;
   const outerS = grid.plan[grid.plan.length - 1]?.sectors ?? 1;
   const seamSpoke = normalizeSeamSpoke(grid.plan, grid.seamSpoke);
   const seamAngle = (seamSpoke / outerS) * 2 * Math.PI;
@@ -479,6 +502,7 @@ function renderRoundChartSvg(grid: RoundGrid, opts: GridChartOptions): string {
     parts.push('</g>');
   }
 
+  parts.push(caption.svg);
   if (legend.svg) parts.push(legend.svg);
   parts.push('</svg>');
   return parts.join('\n');

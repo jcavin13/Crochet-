@@ -70,10 +70,11 @@ function verifyRectTapestry(graph: Graph, grid: RectGrid): ReconstructionResult 
   // Round 0 is Foundation; Rows 1..H are rounds 1..H
   for (let r = 0; r < grid.height; r++) {
     const nodes = roundStitchNodes(graph, r + 1);
-    const forward = r % 2 === 0;
+    // RS (odd) rows are worked right to left as seen from the RS, WS rows left to right
+    const rsRow = r % 2 === 0;
     for (let i = 0; i < grid.width; i++) {
       totalCells++;
-      const col = forward ? i : grid.width - 1 - i;
+      const col = rsRow ? grid.width - 1 - i : i;
       const cell = grid.cells[r][col];
       const exp = cell.kind === 'color' ? cell.key : 'A';
       const node = nodes[i];
@@ -128,11 +129,12 @@ function verifyRectFilet(graph: Graph, grid: RectGrid): ReconstructionResult {
 
   for (let r = 0; r < grid.height; r++) {
     const rnd = graph.rounds[r + 1]; // skip Foundation
-    const forward = r % 2 === 0;
+    // RS (odd) rows are worked right to left as seen from the RS, WS rows left to right
+    const rsRow = r % 2 === 0;
     if (!rnd) {
       for (let i = 0; i < grid.width; i++) {
         totalCells++;
-        const col = forward ? i : grid.width - 1 - i;
+        const col = rsRow ? grid.width - 1 - i : i;
         const fCell = grid.cells[r][col];
         const exp = fCell.kind === 'filet' && fCell.filled ? 'filled' : 'open';
         mismatches.push({ row: r + 1, col: col + 1, expected: exp, actual: 'MISSING_ROW' });
@@ -152,7 +154,7 @@ function verifyRectFilet(graph: Graph, grid: RectGrid): ReconstructionResult {
 
     for (let j = 0; j < grid.width; j++) {
       totalCells++;
-      const col = forward ? j : grid.width - 1 - j;
+      const col = rsRow ? grid.width - 1 - j : j;
       const fCell = grid.cells[r][col];
       const exp = fCell.kind === 'filet' && fCell.filled;
       let isOpen = false;
@@ -193,11 +195,11 @@ function verifyRectRelief(graph: Graph, grid: RectGrid): ReconstructionResult {
   for (let r = 0; r < grid.height; r++) {
     const patRow = visualToPatternRow[r];
     const isWS = patRow % 2 === 0;
-    const forward = !isWS;
     const nodes = roundStitchNodes(graph, patRow); // Round 0 = Foundation, so Row patRow is index patRow
     for (let i = 0; i < grid.width; i++) {
       totalCells++;
-      const col = forward ? i : grid.width - 1 - i;
+      // RS rows are worked right to left as seen from the RS, WS rows left to right
+      const col = isWS ? i : grid.width - 1 - i;
       const cell = grid.cells[r][col];
       const rawExp: PixelStitchKind = cell.kind === 'stitch' ? cell.stitch : 'plain';
       // On sc ground, 'short' also writes sc (identical to plain)

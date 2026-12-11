@@ -118,14 +118,21 @@ From `spec/sim_config.json → flatness` and `spec/flatness.md`:
 #### A. Tapestry crochet in rows (`sc`, optional `hdc`/`dc`)
 
 - **How it is worked.** Worked back and forth in turned rows (`Row 1`, `Row 2`, …). In the grid
-  coordinate system, row `0` is the **bottom** (Row 1, worked left-to-right, RS) and row `height-1`
-  is the **top**. Odd rows (1, 3, 5, …) read the grid left-to-right (`col = 0 .. W-1`); even rows
-  (2, 4, 6, …) read right-to-left (`col = W-1 .. 0`), matching how turned crochet rows physically
-  travel.
-- **Notation.** `Foundation (K0): ch (W+1).` (for `sc`, where `K0` is the colour of Row 1 cell 0),
+  coordinate system, row `0` is the **bottom** and row `height-1` is the **top**; column `0` is the
+  **left** edge as the grid is drawn, which is the fabric seen from its **right side (RS)**.
+  Row 1 is the RS. Right-handed crochet works every row right to left as the maker sees it, so odd
+  (RS) rows (1, 3, 5, …) read the grid **right to left** (`col = W-1 .. 0`), starting at the grid's
+  right edge, and even (WS) rows (2, 4, 6, …) read it **left to right** as seen from the RS
+  (`col = 0 .. W-1`). The finished fabric, RS up, then matches the grid as drawn (an asymmetric
+  picture or an imported image is not mirrored). The chart puts odd (RS) row numbers on the right
+  edge (where those rows start) and even (WS) row numbers on the left, and the row-by-row guide
+  marks RS rows `←` and WS rows `→` (arrows as seen on the chart). This applies to every flat
+  technique (tapestry, filet, relief).
+- **Notation.** `Foundation (K0): ch (W+1).` (for `sc`, where `K0` is the colour of the first
+  stitch of Row 1, the bottom-right cell),
   then `Row 1: sc in 2nd ch from hook, …` with `change to X` before each colour run, and `Row r:`
   starting with `ch 1, …` (with `(K)` on the label when the row begins in a new colour). For `dc`,
-  Row 2+ opens with `ch 3 (counts as dc)` on cell 0 (consuming the first stitch of the row below)
+  Row 2+ opens with `ch 3 (counts as dc)` on the row's first cell (consuming the first stitch of the row below)
   followed by the remaining $W - 1$ stitches.
 - **Where a colour change is made (tapestry & C2C):** Always switch yarn **on the final yarn-over
   and pull-through of the stitch immediately before** the new colour (so the top loops of the new
@@ -160,7 +167,15 @@ From `spec/sim_config.json → flatness` and `spec/flatness.md`:
 - **How it is worked.** Each grid cell $(i, j)$ (with $i \in [0, W-1]$ across, $j \in [0, H-1]$ up
   from bottom-left) is one C2C tile (`ch 3 (counts as dc, sp)` + `3 dc`), worked along diagonals
   $d = i + j$ in Row $r = d + 1$, alternating direction every diagonal (`c2cRows` in
-  `app/src/core/blanket/c2c.ts`).
+  `app/src/core/blanket/c2c.ts`, used unchanged).
+- **Start corner and right side.** The right side is the side facing you on Row 1 (odd rows).
+  Row 1's tile is worked right to left along its 6 chains, so its ch-3 sp (the 3 chains skipped at
+  the hook end) is its right edge, and Row 2's second tile, worked into that sp, lies to its right:
+  this is `c2c.ts`'s tile $(1, 0)$. So `c2c.ts`'s frame is the fabric seen from the RS with $i$ to
+  the right, and grid column $i$ / row $j$ map to tile $(i, j)$ directly: **Row 1 starts in the
+  bottom-left corner** (seen from the RS), the piece grows up and to the right, odd rows are worked
+  up and to the left (`↖`) and even rows down and to the right (`↘`). The pattern notes, the guide
+  (Row 1) and the chart (`start` mark at the bottom-left cell, caption) all say so.
 - **Reuse of `c2c.ts`.** `c2cBodyLines(W, H, tileColors, cell, true)` already accepts an arbitrary
   $W \times H$ colour matrix and emits compiling `.cro` lines with per-tile `change to K` without
   modifying `c2c.ts` at all.
@@ -197,8 +212,8 @@ From `spec/sim_config.json → flatness` and `spec/flatness.md`:
     - filled: `dc in next s ch`
     - open: `ch (s-1), sk next (s-1) ch, dc in next ch`
     Total chains consumed $= 1 + sM = W$ (zero unworked chains).
-  - **Row $r \ge 2$ (turned):** Row $r$ walks cells in working order (`0..M-1` on odd rows,
-    `M-1..0` on even rows). It opens with `ch 3 (counts as dc)` on the closing post of Row $r-1$,
+  - **Row $r \ge 2$ (turned):** Row $r$ walks cells in working order (`M-1..0` on odd (RS) rows,
+    right to left; `0..M-1` on even (WS) rows). It opens with `ch 3 (counts as dc)` on the closing post of Row $r-1$,
     then for each cell comparing `cur` against `below` (the cell directly beneath it):
     1. `open` over `open`: `ch (s-1), dc in next st` (silently passes over the `ch-(s-1) sp` below)
     2. `open` over `filled`: `ch (s-1), sk next (s-1) sts, dc in next st`
@@ -274,6 +289,13 @@ From `spec/sim_config.json → flatness` and `spec/flatness.md`:
     anchored with zero angular drift. Both unturned and turned rounds assign cells by tracking each
     emitted stitch's physical CCW angle around the circle, preventing off-by-one stitch errors when
     an increase straddles the join.
+- **Working direction in the round:** right-handed rounds are worked **counter-clockwise seen
+  from the right side** (Round 1 faces the RS). Sector angles on the grid and chart increase
+  counter-clockwise from the seam, and every unturned round emits its cells in that order, so the
+  fabric seen from the RS matches the grid. A turned round (`leanRemedy: 'turn'`, even rounds) is
+  worked with the WS facing, which is **clockwise seen from the RS**; the writer tracks each
+  stitch's angle (above), so turned rounds land on the same cells. The guide marks RS rounds `↺`
+  and turned rounds `↻ (WS, turned)`; the chart caption and the pattern notes say the same.
 - **Tapestry Lean in the Round & Remedies (Section 3, point 3):**
   - In unturned continuous rounds, each stitch's top sits slightly offset horizontally from its post
     base, causing vertical colour columns to slant diagonally **(unverified magnitude in real yarn;
