@@ -354,6 +354,8 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     return v;
   };
   const fanJ = new Map<number, number>(); // node id -> effective j
+  /** radial: rounds with a run of stitches seated along a chain loop (not fanned from its middle) */
+  const seatedRounds = new Set<number>();
   spaceSt.forEach((list, sid) => {
     let cluster: number[] = [];
     const flush = () => {
@@ -361,7 +363,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       // (clearly fewer stitches than a long loop has chains — "15 dc in next ch-17 sp", "6 sc in next
       // ch-8 sp" — cover the loop: each at its own place along it, not fanned from its middle)
       const nCh = graph.spaces[sid]?.chains.length ?? 0;
-      if (nCh >= 8 && cluster.length <= nCh - 2) { cluster = []; return; }
+      if (nCh >= 8 && cluster.length <= nCh - 2) { if (radial) seatedRounds.add(graph.nodes[cluster[0]].round); cluster = []; return; }
       // (a round covering the loops below, each of 5 chains or more: seated along the loop — but only
       // a run of one stitch type, "9 dc"; a graduated petal, "(sc, hdc, 3 dc, hdc, sc)", stays a fan:
       // owner decision (b), chart review 2026-12-08)
@@ -373,7 +375,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       const kind = (id: number) => { const n = graph.nodes[id]; return n.type === 'ch' && n.countsAs ? n.countsAs : n.type; };
       if (radial && nCh >= 5 && cluster.every((id) => kind(id) === kind(cluster[0]))) {
         const n0 = graph.nodes[cluster.find((id) => graph.nodes[id].type !== 'ch') ?? cluster[0]];
-        if (coversLoops(n0.round) || cluster.length * 2 * DIM.stHalf * Math.max(1, wRel(n0)) > Math.PI * hOf(n0)) { cluster = []; return; }
+        if (coversLoops(n0.round) || cluster.length * 2 * DIM.stHalf * Math.max(1, wRel(n0)) > Math.PI * hOf(n0)) { seatedRounds.add(n0.round); cluster = []; return; }
       }
       const mj = cluster.reduce((a, id) => a + (posInSpace[sid].get(id) ?? 1), 0) / cluster.length;
       for (const id of cluster) fanJ.set(id * 0x10000 + sid, mj);
@@ -569,13 +571,29 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     const rise = pr && pr.class !== 'n/a' ? Math.max(0, pr.r - pr.rho) : 0;
     return fl.rho - rise;
   };
-  // Radial: how far the round just laid out stands below its flatness radius because loops under it
-  // were drawn lying along the round below, not raised as the flatness model raises them (chart
-  // units). The model keeps that rise for every later round; the chart takes it off the round worked
-  // into the loops (`flatTarget`) and, from it, off the rounds after it too: taken off one round only,
-  // the next round was pushed back up to the model's radius, on stems four times its height
-  // (issue C-seated-height, mandala seed 6 round 9).
+  // Radial: how far the round just laid out stands below its flatness radius because it is seated
+  // along chain loops drawn lying on the round below, not raised as the flatness model raises them
+  // (chart units). The model keeps that rise for every later round; the chart takes it off the
+  // seated round (`flatTarget`) and, from it, off the rounds worked on it in turn, each into the
+  // round before: taken off one round only, the next round was pushed back up to the model's
+  // radius, on stems four times its height (issue C-seated-height, mandala seed 6 round 9).
   let flatLag = 0;
+  /** Every stitch of round k worked into round k − 1 only (its stitches or its spaces). */
+  const onRoundBefore = (k: number): boolean => {
+    const R = graph.rounds[k];
+    if (!R || R.first < 0 || k < 1) return false;
+    let any = false;
+    for (let id = R.first; id <= R.last; id++) {
+      const nd = graph.nodes[id];
+      if (nd.type === 'ch' || nd.type === 'picot') continue;
+      for (const a of nd.into) {
+        const r = 'node' in a ? graph.nodes[a.node]?.round : graph.spaces[a.space]?.round;
+        if (r !== k - 1) { if (nd.type === 'slst') continue; return false; }
+        if (nd.type !== 'slst') any = true;
+      }
+    }
+    return any;
+  };
 
   /** Outer outline of a pointed round: per angle, the furthest symbol, falling off sideways (a star hull). */
   const outlineOf = (ids: number[], rBase: number): number[] => {
@@ -1247,7 +1265,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     } else if (radial) {
       // a pointed round's arms stand off the circle: its flatness radius (which counts every chain of
       // the arms as circumference) does not apply
-      base = behind ? meanNat : Math.max(meanNat, prevTop + minGap, arms.length || afterPointed || podItems.length ? 0 : flatTarget(k) / unit - flatLag);
+      base = behind ? meanNat : Math.max(meanNat, prevTop + minGap, arms.length || afterPointed || podItems.length ? 0 : flatTarget(k) / unit - (flatLag > 0 && onRoundBefore(k) ? flatLag : 0));
       room = totalLin / (TAU * fill);
     } else {
       base = Math.max(meanNat, prevTop + minGap);
@@ -2999,13 +3017,15 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       ...(!armsOut.length && (groups.length || (outlined && armsSeen)) ? { pointed: true, outline: outlineOf(ids, rMean) } : {}),
       ...(behind ? { behind: true } : {}),
     });
-    // (carried on while the rounds follow the round on the loops; a round that is not a plain circle
-    // round, or has no flatness radius, ends it)
-    if (!behind) {
+    // (started by a round seated on loops the model raises; carried on while each round is worked
+    // into the one before; a round that is not a plain circle round, or has no flatness radius, ends it)
+    {
       const fl = flat?.rounds[k], pr = k > 0 ? flat?.rounds[k - 1] : undefined;
       const rise = pr && pr.class !== 'n/a' ? Math.max(0, pr.r - pr.rho) : 0;
-      flatLag = radial && !isPoly && !isRect && !OF && !arms.length && !afterPointed && !podItems.length && fl && fl.class !== 'n/a' && fl.shape !== 'border' && (rise > 0 || flatLag > 0)
-        ? Math.max(0, fl.rho / unit - rMean) : 0;
+      const plain = radial && !behind && !isPoly && !isRect && !OF && !arms.length && !afterPointed && !podItems.length && !!fl && fl.class !== 'n/a' && fl.shape !== 'border';
+      const starts = seatedRounds.has(k) && rise > 0;
+      const goesOn = flatLag > 0 && onRoundBefore(k);
+      flatLag = plain && (starts || goesOn) ? Math.max(0, fl!.rho / unit - rMean) : 0;
     }
     prevTop = rMean;
     // (the work was not turned for a reversed round: the round after it goes on the way the work faces)
