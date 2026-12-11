@@ -9,6 +9,7 @@ import { MOTIFS } from '@/core/generate/motifs';
 import { FAMILY_WORDS, type Family } from '@/core/mine/names';
 import type { CatTechnique } from '@/core/mine/catalogue';
 import { STATUS_WORDS, TechniqueGlyph, shortBook, useCatalogue } from './shared';
+import { useCopy } from '@/store/settings';
 import './vintage.css';
 
 const fmt = (r?: { lo: number; hi: number }) => (!r ? '' : r.lo === r.hi ? `${r.lo}` : `${r.lo}–${r.hi}`);
@@ -64,6 +65,8 @@ export default function TechniquesPage() {
 }
 
 function TechniqueCard({ t }: { t: CatTechnique }) {
+  // the catalogue's names and examples are written in US terms: the app's own words follow the setting (decision 80)
+  const copy = useCopy();
   const vin = t.occurrences.filter((o) => o.vintage);
   const books = new Map<string, { n: number; years: Set<number> }>();
   for (const o of vin) { const b = shortBook(o.book); const e = books.get(b) ?? { n: 0, years: new Set() }; e.n++; if (o.year) e.years.add(o.year); books.set(b, e); }
@@ -78,15 +81,15 @@ function TechniqueCard({ t }: { t: CatTechnique }) {
         <div className="vin-tech__head">
           <TechniqueGlyph t={t} />
           <div className="vin-tech__title">
-            <span className="vin-tech__name">{t.name}</span>
+            <span className="vin-tech__name">{copy(t.name)}</span>
             <span className="row">
               <Badge tone={cov.status === 'layer' ? 'accent' : cov.status === 'yes' ? 'info' : 'outline'}>{STATUS_WORDS[cov.status]}</Badge>
               <Badge tone="outline">{t.vintageCount ? `${t.vintageCount} vintage round${t.vintageCount > 1 ? 's' : ''}` : `${t.count} round${t.count > 1 ? 's' : ''}`}</Badge>
             </span>
           </div>
         </div>
-        <p className="vin-tech__desc">{t.description[0].toUpperCase() + t.description.slice(1)}</p>
-        <p className="vin-tech__ex"><code>{t.example.words}</code></p>
+        <p className="vin-tech__desc">{copy(t.description[0].toUpperCase() + t.description.slice(1))}</p>
+        <p className="vin-tech__ex"><code>{copy(t.example.words)}</code></p>
         {vin.length > 0 && (
           <p className="small vin-tech__from">
             From {[...books].map(([b, e]) => `${b} ${[...e.years].sort().join(', ')}${e.n > 1 ? ` (×${e.n})` : ''}`).join('; ')}:{' '}
@@ -98,7 +101,7 @@ function TechniqueCard({ t }: { t: CatTechnique }) {
           {fmt(t.ranges.chain) && <>chains {fmt(t.ranges.chain)} · </>}{fmt(t.ranges.group) && <>groups of {fmt(t.ranges.group)} · </>}{fmt(t.ranges.repeats)} repeats around
           {t.vintageCount > 0 && <> · flatness rule: {off ? <strong>{off} of {t.vintageCount} judged {t.flat.ruffle >= t.flat.cup ? 'ruffle' : 'cup'}</strong> : t.flat.loose ? `flat with loose loops (${t.flat.loose})` : 'flat'} ({pct(t.flat.eLo)} … {pct(t.flat.eHi)}){off ? ', yet these pieces lie flat when blocked' : ''}</>}
         </p>
-        {cov.status === 'partly' && cov.gap && <p className="small muted">Designer: {by.join(', ')} — but {cov.gap}.</p>}
+        {cov.status === 'partly' && cov.gap && <p className="small muted">Designer: {by.join(', ')} — but {copy(cov.gap)}.</p>}
         {(add || start) && (
           <div className="row vin-tech__actions">
             {by.length > 0 && <span className="small muted">as {by[0]}</span>}

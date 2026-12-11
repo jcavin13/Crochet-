@@ -56,7 +56,7 @@ function useSaveProject(check?: WireCheck) {
 /** The verified badge and the list of what is wrong (tappable to the motifs). */
 export function CheckBanner({ state, plan, onSlots }: { state: CheckState; plan: LayoutPlan; onSlots?: (slots: number[]) => void }) {
   const c = state.check;
-  if (!c) return <p className="small muted ml-check" role="status">{state.error ? `Could not check the joins: ${state.error}` : 'Checking the joins — compiling the project…'}<span className="ml-check__bar" aria-hidden="true" /></p>;
+  if (!c) return <p className="small muted ml-check" role="status">{state.error ? `Could not check the joins: ${state.error}` : 'Checking the joins…'}<span className="ml-check__bar" aria-hidden="true" /></p>;
   const b = checkBadge(c as never);
   const words = c.emit.fallbacks;
   const name = (s?: number) => (s === undefined ? '' : c.emit.names[s] ?? `slot ${s}`);

@@ -3,6 +3,7 @@
 // suggestions, automatic sizing, undo/redo, palette + colour planners + recolour, bigger /
 // smaller, seeded "surprise me" with variations, presets, colour-ring preview, chart in colour,
 // yarn per colour, symmetry, save / open.
+import { WrittenText } from '@/app/WrittenText';
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Badge, Button, Card, Icon, IconButton, Input, Page, PageHeader, SegmentedControl, ShapeBadge, Slider, SplitPane, Toggle, toast,
@@ -417,7 +418,7 @@ export default function MandalaDesigner({ state, setState, kindSwitch }: { state
           <Button size="sm" icon="copy" onClick={() => copyText(shown.text)}>Copy</Button>
         </div>
         <TermsNote text={shown.text} />
-        <pre className="dz-code" tabIndex={0} aria-label="The written pattern">{shown.text}</pre>
+        <WrittenText className="dz-code" ariaLabel="The written pattern" text={shown.text} />
       </Card>
     </div>
   );

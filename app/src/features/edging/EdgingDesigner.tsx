@@ -1,5 +1,6 @@
 // Edging & insertion designer: a strip worked lengthwise in rows — heading, body rows, a finishing
 // row — with the repeat solved so every row divides evenly and keeps the strip's length.
+import { WrittenText } from '@/app/WrittenText';
 import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Badge, Button, Card, Icon, IconButton, Input, Page, PageHeader, SegmentedControl, ShapeBadge, Slider, SplitPane } from '@/ui';
 import { paramsFile, type ParamSet } from '@/core/params';
@@ -403,7 +404,7 @@ export function EdgingDesigner({ state, setState }: { state: EdgingUiState; setS
           <Button size="sm" icon="copy" onClick={() => copyText(shown.text)}>Copy</Button>
         </div>
         <TermsNote text={shown.text} />
-        <pre className="dz-code" tabIndex={0} aria-label="Generated notation">{shown.text}</pre>
+        <WrittenText className="dz-code" ariaLabel="Generated notation" text={shown.text} />
         <div className="row eg-handoff">
           <Button variant="primary" icon="counter" onClick={() => open('counter')}>Crochet it with the counter</Button>
           <Button icon="edit" onClick={() => open('editor')}>Open in the editor</Button>

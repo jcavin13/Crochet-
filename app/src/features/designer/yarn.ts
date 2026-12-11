@@ -1,5 +1,6 @@
 // The designers' yarn figures: core/yarn's estimate for the user's yarn ("my yarns" choice or ball
 // band, calibration, units) — the same figure the YarnPanel, the counter and the library show.
+import { yarnStatusWords } from '@/features/yarn/words';
 import { useMemo } from 'react';
 import type { Pattern } from '@/core/graph';
 import type { ParamSet } from '@/core/params';
@@ -28,7 +29,7 @@ export function useDesignYarn(pattern: Pattern | undefined, params: ParamSet): D
     return {
       est, units,
       value: `≈ ${formatLength(est.net.meters, units)} · ${formatMass(est.net.grams ?? 0, units)}`,
-      hint: `${status} estimate${y.myYarn ? ` · ${y.myYarn.label}` : ''}`,
+      hint: `${yarnStatusWords(status)}${y.myYarn ? ` · ${y.myYarn.label}` : ''}`,
       perRound: est.perRound.map((r) => r.meters),
     };
   }, [pattern, params, y.spec, y.myYarn, units]);

@@ -2,6 +2,7 @@
 // style sliders, seed + "surprise me", a gallery of variations ("more like this"), the snowflake
 // check (body flat · valley web · arm clearance · blocked shape), symmetry, the blocking template,
 // notation, and save / open in Editor, Chart, 3D, Counter.
+import { WrittenText } from '@/app/WrittenText';
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
@@ -471,7 +472,7 @@ export default function SnowflakeDesigner({ state, setState, kindSwitch }: { sta
           <Button size="sm" icon="copy" onClick={() => copyText(shown.text)}>Copy</Button>
         </div>
         <TermsNote text={shown.text} />
-        <pre className="dz-code" tabIndex={0} aria-label="The written pattern">{shown.text}</pre>
+        <WrittenText className="dz-code" ariaLabel="The written pattern" text={shown.text} />
       </Card>
     </div>
   );
