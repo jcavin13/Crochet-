@@ -88,7 +88,7 @@ if (process.argv.includes('--random')) {
   });
 }
 /**
- * `--live` (alone): one line per seed for the live versions (doily v7, mandala v5, snowflake v2), at the
+ * `--live` (alone): one line per seed for the live versions (doily v8, mandala v6, snowflake v2), at the
  * generators' defaults and at the designer pages' own settings; `--seeds` sets how many (default 50).
  */
 if (process.argv.includes('--live')) {
@@ -96,21 +96,21 @@ if (process.argv.includes('--live')) {
   const W = paramSetById('worsted-4_5.0mm') ?? P;
   const T = paramSetById('thread-10_1.5mm') ?? P;
   const line = (name: string, s: number, spec: unknown, text: string) => console.log(`${name.padEnd(22)} ${String(s).padStart(3)}  ${h(JSON.stringify(spec))} ${h(text)}`);
-  const ui = { symmetry: PRESETS[0].spec.symmetry, rounds: [7, 10] as [number, number], lacy: 0.6, heights: ['sc', 'hdc', 'dc', 'tr'] as never, target: { shape: 'flat' as const }, terms: 'US' as const, params: T, version: 7 as const };
+  const ui = { symmetry: PRESETS[0].spec.symmetry, rounds: [7, 10] as [number, number], lacy: 0.6, heights: ['sc', 'hdc', 'dc', 'tr'] as never, target: { shape: 'flat' as const }, terms: 'US' as const, params: T, version: 8 as const };
   const first = MANDALA_PRESETS.find((p) => p.id === 'ripple-rings') ?? MANDALA_PRESETS[0];
   const FP = paramSetById(first.paramsId) ?? W;
-  const mui = { symmetry: first.spec.symmetry, sizeCm: first.sizeCm || 30, params: FP, target: { shape: 'flat' as const }, terms: 'US' as const, colorPlan: first.spec.colorPlan, version: 5 as const };
+  const mui = { symmetry: first.spec.symmetry, sizeCm: first.sizeCm || 30, params: FP, target: { shape: 'flat' as const }, terms: 'US' as const, colorPlan: first.spec.colorPlan, version: 6 as const };
   const sui = { bold: 0.4, spiky: 0.6, ornate: 0.5, sizeCm: [7, 9] as [number, number], points: SNOWFLAKE_PRESETS[1].spec.points, params: T, version: 2 as const };
   const which = (k: string) => !only || only === k;
   for (let s = 0; s < N; s++) {
     if (which('doily')) {
-      let spec = randomSpec(s, { params: P }); line('doily v7', s, spec, generateDoily(spec, P).text);
-      spec = randomSpec(s, ui); line('doily v7 ui', s, spec, generateDoily(spec, T).text);
-      spec = randomSpec(s, { ...ui, mirror: false }); line('doily v7 ui rot', s, spec, generateDoily(spec, T).text);
+      let spec = randomSpec(s, { params: P }); line('doily v8', s, spec, generateDoily(spec, P).text);
+      spec = randomSpec(s, ui); line('doily v8 ui', s, spec, generateDoily(spec, T).text);
+      spec = randomSpec(s, { ...ui, mirror: false }); line('doily v8 ui rot', s, spec, generateDoily(spec, T).text);
     }
     if (which('mandala')) {
-      let m = randomMandala(s, { params: W }); line('mandala v5', s, m, generateMandala(m, W).text);
-      m = randomMandala(s, mui); line('mandala v5 ui', s, m, generateMandala(m, FP).text);
+      let m = randomMandala(s, { params: W }); line('mandala v6', s, m, generateMandala(m, W).text);
+      m = randomMandala(s, mui); line('mandala v6 ui', s, m, generateMandala(m, FP).text);
     }
     if (which('snowflake')) {
       let f = randomSnowflake(s, { version: 2 }); line('snowflake v2', s, f, generateSnowflake(f, P).text);

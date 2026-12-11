@@ -10,10 +10,11 @@
  */
 import type { Entry, Height, Item, Op, ParamValue, RoundParams } from '../types';
 import {
-  P, allowedHeights, anchorAll, anchorOps, bandOps, grid, mirrored, num, range, spaceSlots, spread, st, stitchCount,
+  P, allowedHeights, anchorAll, anchorOps, bandOps, grid, mirrored, num, range, spaceSlots, spread, st, stAxes, stitchCount, symBlocks,
   type Candidate, type Motif, type MotifCtx,
 } from '../motifkit';
 import { sectorEntries } from '../emit';
+import { symWedges } from './batch8';
 
 const fmtCh = (v: ParamValue) => `ch ${v}`;
 const yesNo = (yes: string, no: string) => (v: ParamValue) => (num(v) ? yes : no);
@@ -37,6 +38,27 @@ function anchorsOf(ctx: MotifCtx, o: Parameters<typeof anchorOps>[1]): { ops: Op
   if ((ctx.engine ?? 0) >= 7 && mirrored(ctx.prev)) { const all = anchorAll(ctx.prev, o); if (all.length) return all; }
   const r = anchorOps(ctx.prev, o);
   return r ? [r] : [];
+}
+
+/**
+ * Engine 8: loops anchored by `sc in next 2 sts` centred on a mirror axis of the round below that
+ * falls between two stitches (after a doubling round every axis does, and a single anchor can sit
+ * only on an axis through a stitch): every symmetric arrangement of `m` such pairs on `a` stitches,
+ * when the single anchors have none (issues G10).
+ */
+function pairAnchors(ctx: MotifCtx, a: number, m: number, L: number, maxSkip: number): { ops: Op[]; cost: number }[] {
+  if ((ctx.engine ?? 0) < 8 || !mirrored(ctx.prev) || ctx.prev.kind !== 'solid' || 2 * m > a) return [];
+  if (anchorAll(ctx.prev, { m, group: () => [st(P('sc'))], chain: L, maxSkip }).length) return [];
+  return symBlocks(a, m, 2, stAxes(ctx.prev)).map((xs) => {
+    const ops: Op[] = [];
+    if (xs[0] > 0) ops.push({ k: 'skipSt', n: xs[0] });
+    xs.forEach((x, k) => {
+      ops.push({ k: 'each', s: P('sc'), count: 2 }, { k: 'ch', n: L });
+      const gap = (k + 1 < xs.length ? xs[k + 1] : a) - x - 2;
+      if (gap > 0) ops.push({ k: 'skipSt', n: gap });
+    });
+    return { ops, cost: 0.1 };
+  });
 }
 
 /* ================================================================== covered arches (Beeton) */
@@ -82,6 +104,7 @@ const covered: Motif = {
           const a = stitchCount(ctx.prev.entries);
           for (const per of vals(fixed, 'per', anchorRange(a, 20, Math.max(1, Math.floor(a / 2)))).map(Number)) {
             for (const r of anchorsOf(ctx, { m: per, group: () => [st(P('sc'))], chain: L, maxSkip: 20 })) out.push({ params: { ch: L, per }, ops: r.ops, cost: lcost + r.cost });
+            for (const r of pairAnchors(ctx, a, per, L, 20)) out.push({ params: { ch: L, per }, ops: r.ops, cost: lcost + r.cost });
           }
         } else {
           // on lace: an anchor in every loop, or only in the longest loops of each repeat
@@ -180,6 +203,7 @@ const net: Motif = {
           const a = stitchCount(ctx.prev.entries);
           for (const per of vals(fixed, 'per', anchorRange(a, 6)).map(Number)) {
             for (const r of anchorsOf(ctx, { m: per, group: () => [st(P('sc'))], chain: L, maxSkip: 6 })) out.push({ params: { ch: L, per }, ops: r.ops, cost: lcost + r.cost });
+            for (const r of pairAnchors(ctx, a, per, L, 6)) out.push({ params: { ch: L, per }, ops: r.ops, cost: lcost + r.cost });
           }
         } else {
           const p = loopsOf(ctx.prev.entries).length;
@@ -231,6 +255,11 @@ const wedges: Motif = {
           for (const L of vals(fixed, 'ch', range(3, 8)).map(Number)) {
             const ops: Op[] = [{ k: 'each', s: P(h), count: W }, { k: 'ch', n: L }, ...(g ? [{ k: 'skipSt' as const, n: g }] : [])];
             out.push({ params: { st: h, width: W, ch: L }, ops, cost: 0.03 * Math.abs(g - 3) + 0.02 * Math.abs(L - 5) });
+            // engine 8, mirror axes on the round below: the wedge also centred on every axis (issues G10)
+            for (const [x] of g > 0 ? symWedges(ctx, a, 1, W, [g, g]) : []) {
+              if (x === 0) continue;
+              out.push({ params: { st: h, width: W, ch: L }, ops: [{ k: 'skipSt', n: x }, { k: 'each', s: P(h), count: W }, { k: 'ch', n: L }, ...(g > x ? [{ k: 'skipSt' as const, n: g - x }] : [])], cost: 0.03 * Math.abs(g - 3) + 0.02 * Math.abs(L - 5) + 0.02 });
+            }
           }
         }
       }

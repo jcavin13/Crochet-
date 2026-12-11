@@ -15,31 +15,48 @@ import type { Iface } from './types';
 const THREAD = paramSetById('thread-10_1.5mm')!;
 const WORSTED = paramSetById('worsted-4_5.0mm')!;
 
-describe('doily random v7', () => {
+// doily random v7 became version 8 (issues G10, 2026-12-11): the same draws and judge on engine 8
+describe('doily random v8', () => {
   for (const seed of [1, 6]) {
-    it(`seed ${seed}: engine 7, flat by rule v0.4.4, declares the group its stitches have`, () => {
-      const spec = randomSpec(seed, { version: 7, params: THREAD, symmetry: 12, rounds: [7, 10] });
-      expect(spec.engine).toBe(7);
+    it(`seed ${seed}: engine 8, flat by rule v0.4.4, declares the group its stitches have`, () => {
+      const spec = randomSpec(seed, { version: 8, params: THREAD, symmetry: 12, rounds: [7, 10] });
+      expect(spec.engine).toBe(8);
       const r = generateDoily(spec, THREAD);
       const g = compilePattern(r.text).pattern!.graph;
       expect(analyzeFlatness(g, THREAD, { rule: 'v0.4.4' }).rounds.filter((x) => x.class !== 'flat' && x.class !== 'n/a')).toEqual([]);
       const declared = r.text.match(/^symmetry: (\S+)/m)![1];
       expect(analyzeSymmetry(g).group).toBe(declared);
-      expect(randomSpec(seed, { version: 7, params: THREAD, symmetry: 12, rounds: [7, 10] })).toEqual(spec);
+      expect(randomSpec(seed, { version: 8, params: THREAD, symmetry: 12, rounds: [7, 10] })).toEqual(spec);
     });
   }
   it('with a size asked, lands within 10 % of it', () => {
-    const spec = randomSpec(3, { version: 7, params: THREAD, symmetry: 12, sizeCm: 20 });
+    const spec = randomSpec(3, { version: 8, params: THREAD, symmetry: 12, sizeCm: 20 });
     const cm = generateDoily(spec, THREAD).stats.diameterMm / 10;
     expect(Math.abs(cm - 20) / 20).toBeLessThan(0.1);
   });
 });
 
-describe('mandala random v5', () => {
+describe('doily random v8 at a size keeps the mirror it asks for (issues G10)', () => {
+  // seed 16 at 15 cm (the page's thread, 12-fold): version 7 lost the mirror on its narrow rays
+  // straight off the hub ("2 dc in each st" leaves every axis between two stitches)
+  it('seed 16, 15 cm: mirror-symmetric, flat, within 10 %', () => {
+    const spec = randomSpec(16, { version: 8, params: THREAD, symmetry: 12, rounds: [7, 10], sizeCm: 15 });
+    expect(spec.mirror).toBe(true);
+    const r = generateDoily(spec, THREAD);
+    const g = compilePattern(r.text).pattern!.graph;
+    expect(analyzeSymmetry(g).group).toBe('D12');
+    expect(r.text).toMatch(/^symmetry: D12$/m);
+    expect(analyzeFlatness(g, THREAD, { rule: 'v0.4.4' }).rounds.filter((x) => x.class !== 'flat' && x.class !== 'n/a')).toEqual([]);
+    expect(Math.abs(r.stats.diameterMm / 10 - 15) / 15).toBeLessThan(0.1);
+  }, 300_000);
+});
+
+// mandala random v5 became version 6 (issues G10, 2026-12-11): the same draws and judge on engine 8
+describe('mandala random v6', () => {
   for (const seed of [2, 5]) {
     it(`seed ${seed}: within 10 % of 30 cm, flat by rule v0.4.4`, () => {
-      const spec = randomMandala(seed, { version: 5, params: WORSTED, sizeCm: 30, symmetry: 8 });
-      expect(spec.engine).toBe(7);
+      const spec = randomMandala(seed, { version: 6, params: WORSTED, sizeCm: 30, symmetry: 8 });
+      expect(spec.engine).toBe(8);
       const r = generateMandala(spec, WORSTED, planMandala(spec, WORSTED));
       expect(Math.abs(r.stats.diameterMm / 10 - 30) / 30).toBeLessThan(0.1);
       expect(r.rounds.filter((x) => x.class !== 'flat' && x.class !== 'n/a')).toEqual([]);
@@ -81,8 +98,53 @@ describe('edging generator 3: the crosswise frame heading', () => {
 });
 
 describe('ovals read with the foundation as a line', () => {
-  it('the beaded oval declares the half turn it has (C2)', () => {
-    const p = OVAL_PRESETS.find((x) => x.id === 'oval-beaded')!;
-    expect(generateOval({ oval: p.oval, title: p.title }, THREAD).text).toMatch(/^symmetry: C2$/m);
+  // issues G12 (2026-12-11): the increases, beads, skips and picots are placed symmetrically about
+  // both axes of the oval, so every preset is mirror-symmetric and says so (before: the beaded oval
+  // C2, the other two no header at all)
+  for (const p of OVAL_PRESETS) {
+    it(`${p.id} declares the two mirrors it has (D2)`, () => {
+      const r = generateOval({ oval: p.oval, title: p.title }, THREAD);
+      expect(r.text).toMatch(/^symmetry: D2$/m);
+      expect(analyzeSymmetry(r.pattern!.graph).group).toBe('D2');
+    });
+  }
+});
+
+describe('engine 8: layers on mirror axes between two stitches (issues G10)', () => {
+  const solid = (a: number, axes: number[]): Iface => ({ kind: 'solid', entries: Array.from({ length: a }, () => ({ kind: 'st' as const })), axes }) as Iface;
+  const ctx = (engine: 7 | 8, prev: Iface) => ({ prev, repeats: 12, index: 3, heights: ['sc', 'dc'] as const, lacy: 0.5, params: THREAD, engine, mirror: true }) as never;
+  // two stitches a repeat after `2 dc in each st`: centre 1, every axis between two stitches
+  const pair = solid(2, [1]);
+  const sig = (c: { ops: unknown[] }) => JSON.stringify(c.ops);
+  it('narrow rays: a ray of two stitches over the pair, none skipped', () => {
+    const want = JSON.stringify([{ k: 'each', s: { t: 'dc' }, count: 2 }, { k: 'ch', n: 3 }]);
+    expect(MOTIFS.rays.candidates(ctx(7, pair), { ch: 3, w: 2, st: 'dc' }).map(sig)).not.toContain(want);
+    expect(MOTIFS.rays.candidates(ctx(8, pair), { ch: 3, w: 2, st: 'dc' }).map(sig)).toContain(want);
+    // without axes nothing changes
+    const plain = { ...pair, axes: undefined } as Iface;
+    expect(MOTIFS.rays.candidates(ctx(8, plain), { ch: 3, w: 2, st: 'dc' }).map(sig)).toEqual(MOTIFS.rays.candidates(ctx(7, plain), { ch: 3, w: 2, st: 'dc' }).map(sig));
+  });
+  it('covered arches and the deep loop net: a loop anchored by `sc in next 2 sts` on the axis', () => {
+    const want = JSON.stringify([{ k: 'each', s: { t: 'sc' }, count: 2 }, { k: 'ch', n: 5 }]);
+    for (const id of ['covered', 'net'] as const) {
+      expect(MOTIFS[id].candidates(ctx(7, pair), { ch: 5, per: 1 }).map(sig), id).not.toContain(want);
+      expect(MOTIFS[id].candidates(ctx(8, pair), { ch: 5, per: 1 }).map(sig), id).toContain(want);
+    }
+  });
+  it('star-point and counterchange wedges, and parallel petals, centred on the axes (a leading skip)', () => {
+    // six stitches, axes between stitches 2|3 and 5|0: a wedge of 4 sits on 1–4
+    const six = solid(6, [5]);
+    const lead = (cs: { ops: { k: string }[] }[]) => cs.some((c) => c.ops[0].k === 'skipSt');
+    expect(lead(MOTIFS.wedges.candidates(ctx(7, six), { st: 'sc', width: 4, ch: 3 }))).toBe(false);
+    expect(lead(MOTIFS.wedges.candidates(ctx(8, six), { st: 'sc', width: 4, ch: 3 }))).toBe(true);
+    // eleven stitches, an axis through stitch 5: a wedge of 9 on 1–9
+    const eleven = solid(11, [10]);
+    expect(lead(MOTIFS.exchange.candidates(ctx(7, eleven), { st: 'sc', width: 9, per: 1, ch: 3 }))).toBe(false);
+    expect(lead(MOTIFS.exchange.candidates(ctx(8, eleven), { st: 'sc', width: 9, per: 1, ch: 3 }))).toBe(true);
+    // seven stitches, an axis between stitches 2|3: a petal's two bases on 2 and 3, sc either side
+    const seven = solid(7, [5]);
+    const sc = (cs: { ops: { k: string }[] }[]) => cs.some((c) => c.ops[0].k === 'each');
+    expect(sc(MOTIFS.petalring.candidates(ctx(7, seven), { form: 'parallel', alt: 'none', ch: 0, per: 1 }))).toBe(false);
+    expect(sc(MOTIFS.petalring.candidates(ctx(8, seven), { form: 'parallel', alt: 'none', ch: 0, per: 1 }))).toBe(true);
   });
 });

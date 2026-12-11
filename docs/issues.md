@@ -271,3 +271,9 @@ Full table: `docs/app_pass_2026-12-10.md` (44 findings; 8 fixed, 36 open). The o
 - C-inc-lean: open (option c, no change).
 - C-long-stems: petal-5 round 4 fixed; open for flower-4, star-petals-8, point-star-6 (arm outlines), cosy-rosette-8 round 4, Irish doily round 8, rosette-8 rounds 9/12.
 
+### Generator sprint 2026-12-11
+- G10: mirror kept at a set size 46 % → 81 % at 15 cm, 47 % → 77 % at 30 cm; size and flatness held or improved. Still open: petal rings with one-stitch petals on between-stitch axes (about 17 of 200 seeds), star lattice (6).
+- G12 ovals: done (all D2, 118 of 120 grid ovals).
+- New: an oval with extra side increases reads "ruffled" by the stitch-count rule but "Blocks flat" in the blocking sim (the sim rounds it toward an ellipse). The blocking verdict should say when the shape it reaches is not the intended outline. No change to the flatness rule or the sim before swatches.
+- G12 catalogue: plan in `docs/generators_v7_plan.md` (pin slug → spec first, then regenerate, new pieces as new preset ids). Needs the owner's OK to go above 241 presets.
+
