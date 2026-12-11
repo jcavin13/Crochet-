@@ -27,6 +27,8 @@ import './editor.css';
 import { TermsNote } from '@/app/TermsNote';
 import { stepsText } from '@/store/text';
 import { aboutParts } from '@/app/PatternAbout';
+import { foldHeader, headerHasProblems, joinHeader, shiftDiagnostics } from './headerFold';
+import { DetailsUnfolded, PatternDetails } from './PatternDetails';
 
 /** Patterns whose notation-1 note was hidden in this session (by record id). */
 const hiddenV1Notes = new Set<string>();
@@ -156,10 +158,30 @@ function EditorView({ cur, onNew, newDialog }: { cur: ReturnType<typeof useCurre
     });
   }, [sym, cur.pattern]);
 
+  // The header lines ("params:", "source:", "license:", …) folded into a "Pattern details" block
+  // above the text (app pass E5). Display only: edits are joined back onto the header unchanged.
+  const [unfolded, setUnfolded] = useState(false);
+  const fold = useMemo(() => foldHeader(cur.text), [cur.text]);
+  const folded = !unfolded && fold.offset > 0 && !headerHasProblems(cur.diagnostics, fold.offset);
+  const shown = folded ? fold.body : cur.text;
+  const shownDiags = useMemo(() => (folded ? shiftDiagnostics(cur.diagnostics, fold.offset) : cur.diagnostics), [folded, cur.diagnostics, fold.offset]);
+  const onEdit = useCallback((v: string) => {
+    if (!folded) return onChange(v);
+    // a body that now starts with header lines of its own (a whole pattern pasted): show everything
+    if (foldHeader(v).offset > 0) setUnfolded(true);
+    onChange(joinHeader(fold.header, v));
+  }, [folded, fold.header, onChange]);
+
   const jump = useCallback((d: Pick<Diagnostic, 'line' | 'col'> & Partial<Diagnostic>) => {
     setPane('notation');
-    requestAnimationFrame(() => editor.current?.jumpTo(d.line, d.col, d.endLine, d.endCol));
-  }, []);
+    if (folded && d.line <= fold.offset) {
+      setUnfolded(true);
+      requestAnimationFrame(() => requestAnimationFrame(() => editor.current?.jumpTo(d.line, d.col, d.endLine, d.endCol)));
+      return;
+    }
+    const off = folded ? fold.offset : 0;
+    requestAnimationFrame(() => editor.current?.jumpTo(d.line - off, d.col, d.endLine ? d.endLine - off : d.endLine, d.endCol));
+  }, [folded, fold.offset]);
 
   // US/UK: rewrite the notation in the other dialect (parse → print), keeping the compiled graph.
   const textTerms = useMemo<Terms>(() => (/^\s*terms\s*:\s*UK\b/im.test(headerBlock(cur.text)) ? 'UK' : 'US'), [cur.text]);
@@ -251,7 +273,9 @@ function EditorView({ cur, onNew, newDialog }: { cur: ReturnType<typeof useCurre
                 </div>
                 {showV1 && <NotationVersionNote onUpdate={updateV2} onDismiss={hideV1} />}
                 <div className="ed-scroll">
-                  <NotationEditor ref={editor} value={cur.text} onChange={onChange} diagnostics={cur.diagnostics} stale={cur.pending} onSave={save} />
+                  {folded && <PatternDetails header={fold.header} onEdit={() => setUnfolded(true)} />}
+                  {!folded && unfolded && fold.offset > 0 && !headerHasProblems(cur.diagnostics, fold.offset) && <DetailsUnfolded onFold={() => setUnfolded(false)} />}
+                  <NotationEditor ref={editor} value={shown} onChange={onEdit} diagnostics={shownDiags} stale={cur.pending} onSave={save} lineOffset={folded ? fold.offset : 0} />
                 </div>
               </Card>
             ),
