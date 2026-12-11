@@ -178,3 +178,80 @@ describe('a join made by working over another piece\'s chain (3.17)', () => {
     expect(validateGraph(g).filter((i) => i.code === 'G_TAG')[0].message).toMatch(/only true, and only on a space anchor/);
   });
 });
+
+describe('a round worked over a cord or a ring (3.17)', () => {
+  const R1 = 'Rnd 1: mr, 6 sc in ring. (6)\n';
+  const plain = `${R1}Rnd 2: 2 sc in each st around. (12)\nRnd 3: sc in each st around. (12)\n`;
+  /** the graph with the over marks taken out must be the plain one: no node added or moved */
+  const sameStitches = (text: string, base = plain) =>
+    expect(JSON.parse(JSON.stringify(stripSrc(compilePattern(text).pattern!).graph).replace(/,"over":"(cord|ring)"/g, ''))).toEqual(JSON.parse(graphOf(base)));
+
+  it('`Rnd 2 (over ring):` marks every stitch of that round, and only that round', () => {
+    const text = `${R1}Rnd 2 (over ring): 2 sc in each st around. (12)\nRnd 3: sc in each st around. (12)\n`;
+    const p = ok(text);
+    expect(nodesOf(p, 'Rnd 2').every((n) => n.over === 'ring')).toBe(true);
+    expect(nodesOf(p, 'Rnd 1').concat(nodesOf(p, 'Rnd 3')).some((n) => n.over)).toBe(false);
+    expect(describeNode(p.graph, nodesOf(p, 'Rnd 2')[0].id)).toBe('sc in sc (over ring)');
+    sameStitches(text);
+    roundTrips(text);
+    expect(print(parse(text).ast)).toContain('Rnd 2 (over ring): 2 sc in each st around. (12)');
+  });
+
+  it('a colour and a range label take it too; "padding cord" is a cord', () => {
+    const t1 = `colors: A White #ffffff; B Red #ff0000\n${R1}Rnd 2 (B) (over padding cord): 2 sc in each st around. (12)\nRnd 3: sc in each st around. (12)\n`;
+    const p1 = ok(t1);
+    expect(nodesOf(p1, 'Rnd 2').every((n) => n.over === 'cord')).toBe(true);
+    expect(nodesOf(p1, 'Rnd 2')[0].color).toBe('B');
+    roundTrips(t1);
+    expect(print(parse(t1).ast)).toContain('Rnd 2 (B) (over padding cord):');
+    const t2 = `${R1}Rnds 2-3 (over cord): 2 sc in each st around.\n`;
+    const p2 = ok(t2);
+    expect(nodesOf(p2, 'Rnd 2').concat(nodesOf(p2, 'Rnd 3')).every((n) => n.over === 'cord')).toBe(true);
+    roundTrips(t2);
+  });
+
+  it('`working over cord … drop cord` marks the stitches between, not chains or picots, across rounds', () => {
+    const text = `${R1}Rnd 2: sc in next st, working over cord, ch 2, sc in next st, picot, 2 sc in next st, drop cord, sc in next 3 sts.\n`;
+    const p = ok(text);
+    const r2 = nodesOf(p, 'Rnd 2');
+    expect(r2.map((n) => `${n.type}${n.over ? `:${n.over}` : ''}`)).toEqual(['sc', 'ch', 'ch', 'sc:cord', 'picot', 'sc:cord', 'sc:cord', 'sc', 'sc', 'sc']);
+    roundTrips(text);
+    const t2 = `${R1}Rnd 2: working over ring, 2 sc in each st around. (12)\nRnd 3: sc in each st around, drop ring. (12)\nRnd 4: sc in each st around. (12)\n`;
+    const p2 = ok(t2);
+    expect(nodesOf(p2, 'Rnd 2').concat(nodesOf(p2, 'Rnd 3')).every((n) => n.over === 'ring')).toBe(true);
+    expect(nodesOf(p2, 'Rnd 4').some((n) => n.over)).toBe(false);
+    sameStitches(t2, `${R1}Rnd 2: 2 sc in each st around. (12)\nRnd 3: sc in each st around. (12)\nRnd 4: sc in each st around. (12)\n`);
+    roundTrips(t2);
+    // inside a repeat; a drop mid-round ends a label's cord too
+    const t3 = `${R1}Rnd 2: *working over cord, 2 sc in next st, drop cord, ch 1* x6, join.\n`;
+    expect(nodesOf(ok(t3), 'Rnd 2').filter((n) => n.over).map((n) => n.type)).toEqual(Array(12).fill('sc'));
+    roundTrips(t3);
+    const t4 = `${R1}Rnd 2 (over cord): 2 sc in next 3 sts, drop cord, 2 sc in next 3 sts.\n`;
+    expect(nodesOf(compilePattern(t4).pattern!, 'Rnd 2').map((n) => !!n.over)).toEqual([...Array(6).fill(true), ...Array(6).fill(false)]);
+    // a new piece starts without a cord
+    const proj = 'notation: 2\npiece A:\nRnd 1: mr, ch 1, 6 sc in ring, working over cord, join. (6)\npiece B:\nRnd 1: mr, ch 1, 6 sc in ring, join. (6)\nmake A 1: A.\nmake B 1: B.\n';
+    const pp = compilePattern(proj).pattern!;
+    expect(nodesOf(pp, 'Rnd 1', 'B 1').some((n) => n.over)).toBe(false);
+    expect(nodesOf(pp, 'Rnd 1', 'A 1').filter((n) => n.over).map((n) => n.type)).toEqual(['slst']);
+  });
+
+  it('malformed forms are clear errors', () => {
+    expect(errs(`${R1}Rnd 2: 2 sc in each st around, drop cord. (12)`)[0].message).toMatch(/"drop cord" but nothing is being worked over/);
+    expect(errs(`${R1}Rnd 2 (over cord): working over cord, 2 sc in each st around. (12)`)[0].message).toMatch(/the label says the whole round is worked over cord/);
+    expect(errs(`${R1}Rnd 2: working over cord, 2 sc in next st, working over ring, 2 sc in each st around.`)[0].message).toMatch(/already worked over cord \(since Rnd 2\)/);
+    expect(errs(`${R1}Rnd 2: working over cord, 2 sc in next st, drop ring, 2 sc in each st around.`)[0].message).toMatch(/"drop ring" but the stitches are worked over cord — write "drop cord"/);
+    expect(errs(`${R1}Rnd 2: working over cord, 2 sc in each st around. (12)\nRnd 3 (over cord): sc in each st around. (12)`)[0].message).toMatch(/already worked over cord \(since "working over cord" in Rnd 2\)/);
+    // not a cord or a ring, or the note before the colour: as before, no label
+    for (const bad of ['Rnd 2 (over rope):', 'Rnd 2 (over ring) (B):', 'Rnd 2 cord):']) {
+      expect(errs(`${R1}${bad} 2 sc in each st around. (12)`).length, bad).toBeGreaterThan(0);
+    }
+  });
+
+  it('the validator accepts over only on stitches (G_TAG)', () => {
+    const p = ok(`${R1}Rnd 2: working over cord, ch 1, 2 sc in each st around. (12)\n`);
+    const g = structuredClone(p.graph);
+    const ch = nodesOf(p, 'Rnd 2').find((n) => n.type === 'ch')!;
+    g.nodes[ch.id].over = 'cord';
+    expect(validateGraph(g).filter((i) => i.code === 'G_TAG')[0].message).toMatch(/only on a stitch/);
+  });
+});

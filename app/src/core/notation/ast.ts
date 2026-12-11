@@ -305,6 +305,13 @@ export interface NoTurnItem { kind: 'noTurn'; form: 'do not' | "don't" | 'withou
 export interface OtherSideItem { kind: 'otherSide'; span: Span }
 export interface FastenItem { kind: 'fasten'; span: Span }
 /**
+ * A padding cord or a ring held along the round (notation.md 3.17): `working over cord` (`start`)
+ * — the stitches made from here on are worked over it as well as into their places — until
+ * `drop cord` (`drop`) or the end of the round. `what`: a cord (`cord`, `padding cord`) or a closed
+ * ring (`ring`: a bone or metal ring, a hoop); `word` as written.
+ */
+export interface CordItem { kind: 'cord'; action: 'start' | 'drop'; what: 'cord' | 'ring'; word: 'cord' | 'padding cord' | 'ring'; span: Span }
+/**
  * A colour change (notation.md 3.10): `change to B` (also `with B`, `join B`, `colour B` /
  * `color B`). The working colour is B from the next node made on. `key` is the palette key as the
  * `colors:` header spells it; `form` is how it was written (for printing).
@@ -350,6 +357,7 @@ export type Item =
   | NoTurnItem
   | OtherSideItem
   | FastenItem
+  | CordItem
   | ColorItem
   | LeaveItem
   | GroupItem
@@ -399,6 +407,11 @@ export interface RoundLabel {
   parity?: 'odd' | 'even';
   /** "Rnd 3 (B):" / "Rnd 3 in B:" — every round of the label starts in colour `key` (notation.md 3.10). */
   color?: { key: string; form: 'paren' | 'in'; span: Span };
+  /**
+   * "Rnd 5 (over cord):" / "Rnd 12 (over ring):" — every stitch of the round is worked over a padding
+   * cord or a ring as well (notation.md 3.17); `word` as written ("padding cord" is a cord).
+   */
+  over?: { what: 'cord' | 'ring'; word: 'cord' | 'padding cord' | 'ring'; span: Span };
   span: Span;
 }
 

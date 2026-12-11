@@ -102,6 +102,9 @@ export function parse(text: string): ParseResult {
         span: { line: lineNo, col: label.start + 1, endLine: lineNo, endCol: label.labelEnd + 1 },
       };
       if (label.parity) labelAst.parity = label.parity;
+      if (label.over) {
+        labelAst.over = { what: label.over.what, word: label.over.word, span: { line: lineNo, col: label.over.start + 1, endLine: lineNo, endCol: label.over.end + 1 } };
+      }
       if (label.color) {
         labelAst.color = {
           key: label.color.key, form: /\(\s*$/.test(line.slice(0, label.color.start)) ? 'paren' : 'in',
@@ -704,6 +707,8 @@ class RoundParser {
         // a drop-loop join (notation.md 3.15): `drop loop through top of last dc`
         case 'drop':
           if (this.isWord(n1, 'loop', 'lp')) return this.parseDrop();
+          // `drop cord` / `drop ring` (notation.md 3.17)
+          if (this.cordAt(1)) return this.parseCord('drop', 1);
           break;
         // short rows (notation.md 3.15): `leave rem sts unworked`, `leaving 5 sts unworked`
         case 'leave':
@@ -755,6 +760,8 @@ class RoundParser {
           }
           break;
         case 'working':
+          // `working over cord` / `working over ring` (notation.md 3.17)
+          if (this.isWord(n1, 'over') && this.cordAt(2)) return this.parseCord('start', 2);
           return this.parseOtherSide();
         case 'along':
           if (this.isWord(n1, 'side', 'point')) return this.parseAlong();
@@ -790,6 +797,27 @@ class RoundParser {
     if (!this.isWord(this.peek(), 'ch', 'chain', 'chs', 'chains')) this.fail('"chain" (the side of which chain)');
     this.i++;
     return { kind: 'otherSide', span: this.spanFrom(start) };
+  }
+
+  /**
+   * `cord`, `padding cord` or `ring` at offset k, ending the item (notation.md 3.17): the number of
+   * words, or 0.
+   */
+  private cordAt(k: number): number {
+    const t = this.peek(k);
+    const n = this.isWord(t, 'padding') && this.isWord(this.peek(k + 1), 'cord') ? 2 : this.isWord(t, 'cord', 'ring') ? 1 : 0;
+    if (!n) return 0;
+    const after = this.peek(k + n);
+    return !after || this.isSep(after) || this.isPunct(after, ')', ']', '*') || this.isRepFrom(k + n) ? n : 0;
+  }
+
+  /** `working over cord` / `drop ring` (notation.md 3.17); the word is at offset k. */
+  private parseCord(action: 'start' | 'drop', k: number): Item {
+    const start = this.i;
+    const n = this.cordAt(k);
+    const word = (n === 2 ? 'padding cord' : this.peek(k)!.low) as 'cord' | 'padding cord' | 'ring';
+    this.i += k + n;
+    return { kind: 'cord', action, what: word === 'ring' ? 'ring' : 'cord', word, span: this.spanFrom(start) };
   }
 
   /** `along side 2 of Motif 1` / `along point 3 of Circle 1` (spec/project.md 3). */

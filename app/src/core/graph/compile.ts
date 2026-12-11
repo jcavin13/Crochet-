@@ -27,7 +27,7 @@
  */
 import type {
   AlongItem, BaseType, ChainItem, CountAnn, Extent, GroupItem, Item, JoinItem, LeaveItem, PatternAst, Place, RepeatItem,
-  RoundAst, RoundRef, SkipItem, SkippedNote, Span, StitchItem, StitchSpec, Target, Unit,
+  CordItem, RoundAst, RoundRef, SkipItem, SkippedNote, Span, StitchItem, StitchSpec, Target, Unit,
 } from '../notation/ast';
 import { compileProject } from '../project/compile';
 import { KNOWN_HEADERS } from '../notation/parser';
@@ -221,6 +221,12 @@ interface RoundState {
   rings?: boolean;
   /** some ring entry was worked into (W_UNWORKED then counts the rings left) */
   workedRing?: boolean;
+  /**
+   * A padding cord or a ring held along this round only, from its label (`Rnd 5 (over cord):`,
+   * notation.md 3.17), unless `drop cord` puts it down; the stitches made meanwhile are marked `over`.
+   * (`working over cord` holds one across rounds: Compiler.cordHeld.)
+   */
+  cord?: { what: 'cord' | 'ring'; word: string };
   /** the round works into knot stitches: its target lists include them (notation.md 3.15) */
   knots?: boolean;
   /** some knot entry was worked into (W_UNWORKED then counts the knots left) */
@@ -451,9 +457,16 @@ class Compiler {
     c.probeJ = undefined;
   }
 
+  /**
+   * `working over cord` (notation.md 3.17): a padding cord or ring held from that item on, across
+   * rounds, until `drop cord` or the end of the piece. `since`: the round it was taken up in.
+   */
+  cordHeld?: { what: 'cord' | 'ring'; word: string; since: string };
+
   /** Start a new piece (projects): a new yarn, no round before it. */
   beginPiece(ctx: PieceContext): void {
     this.ctx = ctx;
+    this.cordHeld = undefined;
     this.pieceStart = this.rounds.length;
     this.defPos = 0;
     this.lastRing = undefined;
@@ -769,6 +782,12 @@ class Compiler {
       if (f && targets.length === 0) this.cur.foundation = f;
     }
     if (rings) this.cur.rings = true;
+    if (ast.label.over) {
+      const held = this.cordHeld;
+      if (held) {
+        this.diag('error', 'E_SYNTAX', `${label}: "(over ${ast.label.over.word})" — the stitches are already worked over ${held.word} (since "working over ${held.word}" in ${held.since}); write "drop ${held.word}" at the end of the round before, or leave the label note out (notation.md 3.17).`, ast.label.over.span, index);
+      } else this.cur.cord = { what: ast.label.over.what, word: ast.label.over.word };
+    }
     if (knots) this.cur.knots = true;
     if (sideRow) this.cur.sideRow = true;
     if (this.probe && this.ast.version !== 2 && prev && !perimeter) {
@@ -1274,6 +1293,9 @@ class Compiler {
       if (key !== this.color) { node.color = key; this.color = key; }
       this.pendingColor = undefined;
     }
+    // worked over a padding cord or a ring as well (notation.md 3.17): stitches, not chains or picots
+    const cord = c.cord ?? this.cordHeld;
+    if (cord && n.type !== 'ch' && n.type !== 'picot') node.over = cord.what;
     this.nodes.push(node);
     if (n.type === 'ch' && !knot) {
       if (!c.openRun) {
@@ -1422,6 +1444,7 @@ class Compiler {
         this.pendingColor = it.key;
         return;
       case 'leave': return this.compileLeave(it);
+      case 'cord': return this.compileCord(it);
       case 'group': return this.compileGroup(it, slot);
       case 'repeat': return this.compileRepeat(it, slot);
     }
@@ -2770,6 +2793,27 @@ class Compiler {
     if (spec.wraps !== undefined) n.wraps = spec.wraps;
     this.pushNode(n, it.span);
     this.pushNode({ type: 'slst', into: [{ node: base }] }, it.span);
+  }
+
+  /**
+   * `working over cord` / `drop cord` (notation.md 3.17): take up or put down the cord or ring held
+   * along the round. One at a time; what is dropped must be what is held.
+   */
+  compileCord(it: CordItem): void {
+    const c = this.cur;
+    const held = c.cord ?? this.cordHeld;
+    if (it.action === 'start') {
+      if (held) {
+        const since = c.cord ? `the label says the whole round is worked over ${held.word}` : `the stitches are already worked over ${held.word} (since ${this.cordHeld!.since})`;
+        throw new TargetError('E_SYNTAX', `"working over ${it.word}" — ${since}; write "drop ${held.word}" first, or leave this out (notation.md 3.17).`, it.span);
+      }
+      this.cordHeld = { what: it.what, word: it.word, since: c.label };
+      return;
+    }
+    if (!held) throw new TargetError('E_SYNTAX', `"drop ${it.word}" but nothing is being worked over — write "working over ${it.word}" before the stitches worked over it, or "${c.label} (over ${it.word}):" for the whole round (notation.md 3.17).`, it.span);
+    if (held.what !== it.what) throw new TargetError('E_SYNTAX', `"drop ${it.word}" but the stitches are worked over ${held.word} — write "drop ${held.word}" (notation.md 3.17).`, it.span);
+    if (c.cord) c.cord = undefined;
+    else this.cordHeld = undefined;
   }
 
   // ----- chains --------------------------------------------------------------------------------

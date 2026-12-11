@@ -112,6 +112,8 @@ class Printer {
     else if (L.range) label = `${L.kind === 'row' ? 'Rows' : 'Rnds'} ${L.from}-${L.to}${L.parity ? ` (${L.parity})` : ''}`;
     else label = `${L.kind === 'row' ? 'Row' : 'Rnd'} ${L.from}`;
     if (L.color) label += L.color.form === 'in' ? ` in ${L.color.key}` : ` (${L.color.key})`;
+    // "Rnd 5 (over cord):" (notation.md 3.17)
+    if (L.over) label += ` (over ${L.over.word})`;
     let s = `${label}: ${this.items(r.items)}.`;
     if (r.count) s += ` ${this.count(r.count)}`;
     // "Rnds 2-3: …" then "Fasten off." on its own line: after the range's last round only
@@ -174,6 +176,9 @@ class Printer {
         return 'working along the other side of the chain';
       case 'fasten':
         return 'fasten off';
+      case 'cord':
+        // a padding cord or a ring held along the round (notation.md 3.17)
+        return it.action === 'start' ? `working over ${it.word}` : `drop ${it.word}`;
       case 'color':
         return it.form === 'change' ? `change to ${it.key}` : `${it.form} ${it.key}`;
       case 'group': {
