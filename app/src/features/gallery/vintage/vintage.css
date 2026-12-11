@@ -85,3 +85,6 @@
 /* the provenance badges carry sentences ("reading: high for the counts (each closes…)"): let them wrap
    inside the side column instead of widening the page on a phone */
 .vin-prov-badges .ui-badge { white-space: normal; height: auto; min-height: 22px; padding-block: 2px; max-width: 100%; }
+
+/* touch: the filter chips reach 44 px (a11y pass 2026-12-11) */
+@media (pointer: coarse) { .vin-chip { min-height: var(--tap); } }

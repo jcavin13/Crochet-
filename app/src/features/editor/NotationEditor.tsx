@@ -16,7 +16,9 @@ export const NotationEditor = forwardRef<NotationEditorHandle, {
   stale?: boolean;
   label?: string;
   onSave?: () => void;
-}>(function NotationEditor({ value, onChange, diagnostics, stale, label = 'Pattern notation', onSave }, ref) {
+  /** Lines of the stored text above `value` (folded header): the gutter numbers count them. */
+  lineOffset?: number;
+}>(function NotationEditor({ value, onChange, diagnostics, stale, label = 'Pattern notation', onSave, lineOffset = 0 }, ref) {
   const ta = useRef<HTMLTextAreaElement>(null);
   const mirror = useRef<HTMLDivElement>(null);
 
@@ -40,7 +42,7 @@ export const NotationEditor = forwardRef<NotationEditorHandle, {
 
   return (
     <div className="ed-box" data-stale={stale || undefined}>
-      <Mirror ref={mirror} value={value} diagnostics={diagnostics} />
+      <Mirror ref={mirror} value={value} diagnostics={diagnostics} lineOffset={lineOffset} />
       <textarea
         ref={ta}
         className="ed-input"
@@ -58,7 +60,7 @@ export const NotationEditor = forwardRef<NotationEditorHandle, {
   );
 });
 
-const Mirror = memo(forwardRef<HTMLDivElement, { value: string; diagnostics: Diagnostic[] }>(function Mirror({ value, diagnostics }, ref) {
+const Mirror = memo(forwardRef<HTMLDivElement, { value: string; diagnostics: Diagnostic[]; lineOffset: number }>(function Mirror({ value, diagnostics, lineOffset }, ref) {
   const lines = useMemo(() => value.split('\n'), [value]);
   const { marks, eol } = useMemo(() => diagnosticMarks(lines, diagnostics), [lines, diagnostics]);
   let inHeader = true;
@@ -69,7 +71,7 @@ const Mirror = memo(forwardRef<HTMLDivElement, { value: string; diagnostics: Dia
         const segs = segments(line, tokenizeLine(line, inHeader), marks[i]);
         const worst = eol[i] ?? marks[i].reduce<string | undefined>((w, s) => (s === 'error' || w === 'error' ? 'error' : s === 'warning' || w === 'warning' ? 'warning' : s ?? w), undefined);
         return (
-          <div key={i} className="ed-line" data-n={i + 1} data-sev={worst}>
+          <div key={i} className="ed-line" data-n={i + 1 + lineOffset} data-sev={worst}>
             {segs.length === 0 && '​'}
             {segs.map((s, j) => (
               <span key={j} className={`t-${s.tok}`} data-sev={s.sev}>{s.text}</span>

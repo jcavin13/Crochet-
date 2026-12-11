@@ -2,7 +2,9 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { plainHook, plainLicence, plainSource, plainYarn, plainYarnHook } from '@/store/headerWords';
+import { plainHook, plainLicence, plainNote, plainSource, plainYarn, plainYarnHook } from '@/store/headerWords';
+import { headerDetails } from './patternDetails';
+import { yarnStatusWords } from '@/features/yarn/words';
 import { readHeaders } from '@/store/text';
 import { aboutParts, splitHeader } from './PatternAbout';
 import { groupText, groupWords, orderWords } from '@/features/symmetry/SymmetryPanel';
@@ -98,4 +100,39 @@ describe('flatness messages in plain words (display only)', () => {
     }
     expect(seen).toBeGreaterThan(0);
   }, 60_000);
+});
+
+describe('vintage notes in plain words (wording sweep 2026-12-11)', () => {
+  it('drops the maintainers\' markers and keeps the description', () => {
+    expect(plainNote('NEW FOR THE CORPUS: the corpus\'s FIRST OVAL.')).toBe('The collection\'s first oval.');
+    expect(plainNote('NEW FOR THE CORPUS: the corpus\'s first 9-fold wheel (dihedral order 9, D9): nine solid blocks.')).toBe('The collection\'s first 9-fold wheel: nine solid blocks.');
+    expect(plainNote('One medallion; the joining is not described and is not transcribed (J1).')).toBe('One medallion; the joining is not described and is not transcribed.');
+    expect(plainNote('sewn together (the sewing is not expressible: circles sewn at touch points, VINTAGE_NOTES J2); one circle is transcribed.')).toBe('Sewn together (the sewing is not expressible: circles sewn at touch points); one circle is transcribed.');
+    expect(plainNote('a shell (notation 3.13 `between 3rd and 4th sts`); blocked in batch 1 as V9.')).toBe('A shell.');
+    expect(plainNote('Terminology: d = US sc, t = US dc.')).toBe('Terminology: d = US sc, t = US dc.');
+  });
+  it('no vintage note on screen keeps a marker', () => {
+    const vintage = readdirSync(ROOT + 'data/corpus').filter((f) => f.startsWith('vintage-') && f.endsWith('.cro')).map((f) => readFileSync(`${ROOT}data/corpus/${f}`, 'utf8'));
+    expect(vintage.length).toBeGreaterThan(50);
+    for (const t of vintage) {
+      const first = (readHeaders(t).notes ?? '').split(/(?<=\.)\s/)[0];
+      const p = plainNote(first) ?? '';
+      expect(p, first).not.toMatch(/NEW FOR THE CORPUS|VINTAGE_NOTES|\bcorpus\b|dihedral|\bnotation \d|\(\s*\d+\.\d+\s*`|\b[JV]\d\b|batch/i);
+    }
+  });
+});
+
+describe('Pattern details and yarn words (wording sweep 2026-12-11)', () => {
+  it('no built-in\'s header details show an internal word', () => {
+    for (const t of ALL) {
+      const { header } = splitHeader(t);
+      const shown = headerDetails(header).map((r) => `${r.label}: ${r.value}`).join('\n');
+      expect(shown, readHeaders(t).title).not.toMatch(INTERNAL);
+      expect(shown).not.toMatch(/\bCYC\b|\bparams\b|Canonical fixture/);
+    }
+  });
+  it('a yarn estimate says "estimated, not measured", not "nominal estimate"', () => {
+    expect(yarnStatusWords('nominal')).toBe('estimated, not measured');
+    expect(yarnStatusWords('calibrated')).toBe('measured on your swatch');
+  });
 });

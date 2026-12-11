@@ -99,7 +99,7 @@
   border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface); color: var(--ink); font: inherit; font-size: var(--text-sm); font-weight: 600; cursor: pointer;
 }
 .mo-head__btn:hover { border-color: var(--accent); }
-.mo-head__btn--accent { background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff); }
+.mo-head__btn--accent { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .mo-head__btn--accent:hover { filter: brightness(1.06); }
 .mo-head__caret { color: var(--ink-3); font-size: 0.9em; }
 @media (max-width: 420px) { .mo-head__btn { padding: 0 var(--s-2); } .mo-head .dz-undo { margin-left: auto; } }
@@ -186,6 +186,6 @@
   .mo-page .ui-btn--sm, .mo-page .ui-seg__opt, .mo-page .dz-iconbtn { min-height: var(--tap); }
   .mo-page .dz-iconbtn { min-width: var(--tap); }
   .mo-page summary { min-height: var(--tap); }
-  .mo-dot { width: 40px; height: 40px; }
+  .mo-dot { width: var(--tap); height: var(--tap); }
 }
 @media (max-width: 480px) { .mo-yarnrow .mo-wide { display: none; } }

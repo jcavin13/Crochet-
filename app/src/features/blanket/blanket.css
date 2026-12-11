@@ -35,7 +35,7 @@
 .bk-toggle[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); font-weight: 600; }
 .bk-toggle:disabled, .bk-chip:disabled { opacity: 0.45; cursor: not-allowed; border-style: dashed; }
 .bk-toggle:disabled:hover, .bk-chip:disabled:hover { border-color: var(--border-strong); }
-@media (pointer: coarse) { .bk-toggle, .bk-chip { min-height: 40px; } }
+@media (pointer: coarse) { .bk-toggle, .bk-chip { min-height: var(--tap); } }
 
 /* shapes */
 .bk-styles { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: var(--s-2); }
@@ -198,10 +198,10 @@
 
 /* Phone pass: fingers, not cursors — every control in the studio at least 40–44 px tall. */
 @media (pointer: coarse) {
-  .bk-colchip { min-height: 40px; }
+  .bk-colchip { min-height: var(--tap); }
   .bk-swatch input[type="color"] { height: var(--tap); }
   .bk-page .ui-select, .bk-layer__opts .ui-select { min-height: var(--tap); }
-  .bk-page summary:not(.bk-step__head), .bk-page .bk-section > summary { padding-block: 11px; cursor: pointer; }
+  .bk-page summary:not(.bk-step__head), .bk-page .bk-section > summary { padding-block: 11px; min-height: var(--tap); box-sizing: border-box; cursor: pointer; }
 }
 
 /* B1: techniques given as written instructions only (not charted or checked) */

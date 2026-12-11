@@ -51,3 +51,31 @@ export function plainLicence(license?: string): string | undefined {
   if (/^CC0(-1\.0)?$/i.test(s)) return 'Free to use (CC0)';
   return s;
 }
+
+/**
+ * A pattern's note as a reader needs it (wording sweep, 2026-12-11): the maintainers' markers in the
+ * vintage notes — "NEW FOR THE CORPUS:", "VINTAGE_NOTES J2", "blocked in batch 1 as V9", notation
+ * section numbers such as "(3.13 `of Rnd N`)", "(dihedral order 9, D9)" — are not shown, "the
+ * corpus" reads "the collection", and shouted emphasis ("INTO THE GAP") is set in lower case.
+ * The stored header is unchanged.
+ */
+export function plainNote(note?: string): string | undefined {
+  if (!note) return undefined;
+  let s = note.trim()
+    .replace(/^NEW FOR THE CORPUS:\s*/i, '')
+    // "(…, VINTAGE_NOTES J2)" → "(…)", "(J1)" → "", "blocked: VINTAGE_NOTES J3, V8" → ""
+    .replace(/[,;:]?\s*(?:blocked:\s*)?VINTAGE_NOTES\s+[A-Z]\d+(?:\s*,\s*[A-Z]\d+)*/g, '')
+    .replace(/\s*\((?:[JV]\d+(?:,\s*[JV]\d+)*)\)/g, '')
+    .replace(/,?\s*blocked in batch(?:es)? [\d-]+(?: as [A-Z]\d+)?/gi, '')
+    .replace(/\s+of notation \d+\.\d+\s*/gi, ' ')
+    .replace(/,?\s*(?:as )?(?:per )?notation \d+\.\d+(?:\s*`[^`]*`)?/gi, '')
+    .replace(/\s*\(\s*\d+\.\d+\s*`[^`]*`\s*\)/g, '')
+    .replace(/,?\s*\d+\.\d+\s*\)/g, ')')
+    .replace(/\s*\(dihedral order \d+, D\d+\)/gi, '')
+    .replace(/\bthe corpus's\b/gi, "the collection's").replace(/\bthe (vintage )?corpus\b/gi, 'the $1collection')
+    .replace(/\b[A-Z]{3,}(?:[ -][A-Z]{2,})*\b/g, (w) => (/^(?:CC|BY|NC|SA|ND|USA|PDF|URL)$/.test(w) ? w : w.toLowerCase()))
+    .replace(/\(\s*[,;:]?\s*\)/g, '').replace(/\(\s*[,;]\s*/g, '(').replace(/\s*[,;]\s*\)/g, ')')
+    .replace(/[;,]\s*\./g, '.').replace(/\s+([,;.)])/g, '$1').replace(/\s{2,}/g, ' ').trim();
+  if (s) s = s[0].toUpperCase() + s.slice(1);
+  return s || undefined;
+}

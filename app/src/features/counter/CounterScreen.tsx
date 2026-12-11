@@ -1,4 +1,5 @@
 // The counter for one pattern: a pointer into the stitch graph, driven by one big tap zone.
+import { yarnStatusWords } from '@/features/yarn/words';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useCurrentPattern, patternHref, useStitchParams } from '@/app';
@@ -368,7 +369,7 @@ function Counter({ id, pattern, title }: { id: string; pattern: Pattern; title: 
               {left !== undefined && checkpoint === null && <> · {left < 60000 ? 'under a minute' : `~${fmtDuration(left)}`} left in round</>}
             </div>
             {!finished && (
-              <div className="ctr-yarn" title={`Likely ${formatRange(yarnLeft.net.metersLow, yarnLeft.net.metersHigh, yChoice.units)} (${yarnRes.status} estimate)`}>
+              <div className="ctr-yarn" title={`Likely ${formatRange(yarnLeft.net.metersLow, yarnLeft.net.metersHigh, yChoice.units)} (${yarnStatusWords(yarnRes.status === 'calibrated' ? 'calibrated' : 'nominal')})`}>
                 Yarn left to work: ≈ {formatLength(yarnLeft.net.meters, yChoice.units)} <span>({formatMass(yarnLeft.net.grams!, yChoice.units)})</span>
                 {yarnLeft.byColor && (
                   <span className="ctr-yarn__colours">

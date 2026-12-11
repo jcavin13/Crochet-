@@ -351,3 +351,6 @@
   color: var(--ink-3); font-size: var(--text-xs); line-height: 1.3; pointer-events: none;
 }
 .ch-page.is-print .ch-labelhint { display: none; }
+
+/* touch: the view bar's buttons reach 44 px (a11y pass 2026-12-11) */
+@media (pointer: coarse) { .ch-viewbar button { min-height: var(--tap); } }
