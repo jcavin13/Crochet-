@@ -1902,7 +1902,7 @@ Counts over the 74 vintage pieces. **The data is thin**: most transitions are se
 | clark-coaster-doily-11 | Clark's Crochet Book | 1915 | 11 | 7 | 7.1 cm | solid-centre → spokes → covered → spokes → covered → loops → loops |
 | clark-popcorn-belt | Clark's Crochet Book | 1915 | 1 | 10 | — | solid → solid → solid → solid → solid → solid → solid → solid → solid → solid |
 | coats-1920-medallion-9 | J. & P. Coats Edgings, Insertions, Medallions Crochet Book No. 5 | 1920 | 1 | 9 | 11.3 cm | solid-centre → spokes → shells → clusters → other → other → covered → loops → picot-loops |
-| corticelli-1919-oval-cover | Corticelli Lessons in Crochet, Book No. 5 | 1919 | 1 | 8 | 21.2 cm | solid → wedges → covered → wedges → covered → wedges → covered → wedges |
+| corticelli-1919-oval-cover | Corticelli Lessons in Crochet, Book No. 5 | 1919 | 2 | 8 | 21.2 cm | solid → wedges → covered → wedges → covered → wedges → covered → wedges |
 | corticelli-1919-wedge-wheel-8 | Corticelli Lessons in Crochet, Book No. 5 | 1919 | 1 | 12 | 15.1 cm | solid-centre → spokes → spokes → spokes → spokes → spokes → other → other → other → other → other → other |
 | dillmont-cluster-stitch | Dillmont, Encyclopedia of Needlework | 1890 | 1 | 5 | — | solid → solid → clusters → covered → solid |
 | dillmont-coloured-star-6 | Dillmont, Encyclopedia of Needlework | 1890 | 6 | 12 | 5.6 cm | solid-centre → colourwork → colourwork → colourwork → colourwork → colourwork → colourwork → colourwork → colourwork → colourwork → colourwork → colourwork |
@@ -1945,7 +1945,7 @@ Counts over the 74 vintage pieces. **The data is thin**: most transitions are se
 | white-mat-leaves-8 | Instructions for Crochet Work, 1888 | 1888 | 1 | 9 | 8.8 cm | solid-centre → spokes → points → other → points → other → other → shells → trefoil |
 | white-wheel-12 | Instructions for Crochet Work, 1888 | 1888 | 1 | 7 | 7.8 cm | solid-centre → shells → trefoil → picot-loops → covered → shells → trefoil |
 
-Symmetry orders: 1-fold ×25, 2-fold ×1, 3-fold ×3, 4-fold ×4, 5-fold ×5, 6-fold ×12, 7-fold ×2, 8-fold ×9, 9-fold ×1, 10-fold ×4, 11-fold ×3, 12-fold ×1, 16-fold ×1, 24-fold ×1, 25-fold ×1, 28-fold ×1. Rounds per piece: 2–43.
+Symmetry orders: 1-fold ×24, 2-fold ×2, 3-fold ×3, 4-fold ×4, 5-fold ×5, 6-fold ×12, 7-fold ×2, 8-fold ×9, 9-fold ×1, 10-fold ×4, 11-fold ×3, 12-fold ×1, 16-fold ×1, 24-fold ×1, 25-fold ×1, 28-fold ×1. Rounds per piece: 2–43.
 
 ### Designer layers (what the vintage sampler draws from)
 
@@ -1953,30 +1953,35 @@ From the 72 reconstructions: layer → next layer counts ($end closes the piece)
 
 | from | next (count) |
 |---|---|
-| centre | solid 28, mesh 11, spokes 8, shells 4, picot 3, vstitch 3, rose 2, wedges 2, net 2, covered 2, pointmesh 1, points 1, wedgestar 1 |
+| centre | solid 26, mesh 11, spokes 8, shells 4, picot 3, vstitch 3, rose 2, wedges 2, net 2, covered 2, pointmesh 1, points 1, widefan 1, meshstar 1, wedgestar 1 |
 | clusters | solid 2, mesh 1 |
 | covered | covered 5, $end 4, spokes 2, points 2, solid 2, gapshells 1, wedges 1, mesh 1 |
 | fans | $end 4 |
 | gapshells | $end 1 |
 | gathered | solid 1 |
 | leaves | mesh 1, solid 1 |
-| mesh | $end 14, solid 11, mesh 6, rose 3, shells 3, picotloops 2, fans 2, points 2, picot 2, covered 2, widen 1, clusters 1 |
+| mesh | $end 13, solid 9, mesh 6, rose 3, shells 3, picotloops 2, fans 2, points 2, picot 2, covered 2, widen 1, clusters 1 |
+| meshstar | $end 1 |
 | net | $end 2, shells 1, solid 1 |
 | pairmesh | solid 1 |
 | picot | $end 7, solid 2, covered 2, picotjoin 1, mesh 1, picot 1 |
 | picotjoin | solid 2 |
 | picotloops | $end 3, covered 1 |
+| pinwheel | $end 1 |
 | pointmesh | solid 1, $end 1 |
 | points | mesh 3, $end 3 |
 | rose | $end 3, mesh 2 |
 | shells | mesh 4, solid 4, spokes 2, clusters 1, shells 1, fans 1, $end 1 |
-| solid | solid 29, $end 21, mesh 17, spokes 11, picot 4, wedges 3, vstitch 3, covered 2, net 2, points 1, webarches 1, clusters 1, picotloops 1, gathered 1, pairmesh 1 |
-| spokes | solid 9, shells 4, spokes 3, leaves 2, trefoil 2, picot 1, pointmesh 1, mesh 1, fans 1, $end 1 |
+| solid | solid 27, $end 19, mesh 14, spokes 11, picot 4, wedges 3, vstitch 3, covered 2, net 2, points 1, webarches 1, clusters 1, pinwheel 1, picotloops 1, gathered 1, pairmesh 1 |
+| spokes | solid 7, shells 4, stackspokes 2, leaves 2, trefoil 2, picot 1, pointmesh 1, mesh 1, fans 1, $end 1, spokes 1 |
+| stackspokes | stackspokes 1, wedgefan 1, solid 1 |
 | trefoil | $end 4 |
 | vstitch | trefoil 2, solid 1, picot 1, shells 1, picotjoin 1 |
 | webarches | $end 1 |
+| wedgefan | $end 1 |
 | wedges | solid 4, $end 2, picotloops 1, wedges 1 |
 | wedgestar | mesh 1 |
+| widefan | mesh 1 |
 | widen | wedges 1 |
 
 ## Flatness evidence
@@ -2176,15 +2181,15 @@ Each vintage piece rebuilt from designer layers (`reconstruct.ts`) and compared 
 | clark-popcorn-belt | 13 | 0 | 7 | 10 | 0 | Worked in rows (open rows on a foundation chain, not rounds round a centre): the designer works every row as a closed round round a centre ring, so the first row becomes the centre and the rest are rounds. Row 1: dc in next st — started as a spoked ring (the designer's centres put one stitch, or a s |
 | coats-1920-medallion-9 | 9 | 3 | 4 | 9 | 1 | Rnd 4: tr5tog in next st, ch 5, sc in next ch of a ch-7 loop, ch 5 — a round of clusters. Rnd 5: sc in next ch of a ch-5 loop, ch 7 — no designer layer makes this round; a plain round stands in. Rnd 6: dc in next ch of a ch-7 loop, ch 7 — no designer layer makes this round; a plain round stands in. |
 | corticelli-1919-oval-cover | 6 | 0 | 5 | 8 | 3 | Rnd 1: dc in next st — started as a spoked ring (the designer's centres put one stitch, or a solid ring, between chains). Rnd 3: dc in next 3 sts, 6 dc in next ch-2 sp, dc in next 3 sts, 6 dc in next ch-2 sp, dc in next 91 sts, 6 dc in next ch-2 sp — a solid band over the loops (the designer's band  |
-| corticelli-1919-wedge-wheel-8 | 8 | 2 | 2 | 12 | 0 | Rnd 7: 4 dc in next st, ch 12 — no designer layer makes this round; a plain round stands in. Rnd 8: 2 dc in next st, 2 dc in next st, 2 dc in next st, 2 dc in next st, ch 10 — no designer layer makes this round; a plain round stands in. Rnd 9: dc in next 4 sts, 2 dc in next st, 2 dc in next st, ch 8 |
+| corticelli-1919-wedge-wheel-8 | 8 | 12 | 12 | 12 | 0 | — |
 | dillmont-cluster-stitch | 21 | 0 | 2 | 5 | 0 | Worked in rows (open rows on a foundation chain, not rounds round a centre): the designer works every row as a closed round round a centre ring, so the first row becomes the centre and the rest are rounds. Row 1: sc in next st — started as a spoked ring (the designer's centres put one stitch, or a s |
 | dillmont-coloured-star-6 | 6 | 1 | 12 | 12 | 0 | Rnd 2: worked in two colours; the doily designer has one colour (the Mandala mode has a colour per round). Rnd 3: worked in two colours; the doily designer has one colour (the Mandala mode has a colour per round). Rnd 4: worked in two colours; the doily designer has one colour (the Mandala mode has  |
 | dillmont-hexagon-6 | 6 | 1 | 7 | 7 | 0 | — |
-| hnm-1915-pinwheel-centrepiece-8 | 8 | 6 | 6 | 43 | 0 | Rnd 7: sc in next st, ch 4, sk 4, 2 sc in next st — no designer layer makes this round; a plain round stands in. Rnd 8: sc in next 3 sts, 2 sc in next ch-4 sp, ch 4 — no designer layer makes this round; a plain round stands in. Rnd 9: sc in next 5 sts, 2 sc in next ch-4 sp, ch 4 — no designer layer  |
+| hnm-1915-pinwheel-centrepiece-8 | 8 | 43 | 43 | 43 | 0 | — |
 | hnm-1916-rose-medallion-8 | 8 | 1 | 2 | 3 | 0 | Rnd 3: tr in next 4 sts, 2 tr in next st, ch 4, 2 tr in next st — no designer layer makes this round; a plain round stands in. |
 | irish-rosette-6 | 6 | 2 | 3 | 4 | 0 | Rnd 3: sc in next 3 sts, dc in next st, ch 2, dc in next st, sc in next 3 sts, ch 5 — no designer layer makes this round; a plain round stands in. |
 | kerzman-leaf-rosette-8 | 8 | 3 | 6 | 11 | 1 | Rnd 4: each leaf is anchored in two places (in the front, then the back loops of the round below); the designer anchors a leaf in one. Rnd 9: dc in next st, ch 1, dc in next ch of a ch-6 loop, ch 1, dc in next ch of a ch-6 loop, ch 1, dc in next ch of a ch-6 loop, ch 1, dc in next ch of a ch-6 loop, |
-| kerzman-ridged-square-4 | 4 | 0 | 7 | 12 | 0 | Rnd 1: 6 dtr in ring, ch 9 — started as a spoked ring (the designer's centres put one stitch, or a solid ring, between chains). Rnd 2: sc in next 6 sts, sc in next ch of a ch-9 loop, sc in next ch of a ch-9 loop, sc in next ch of a ch-9 loop, sc in next ch of a ch-9 loop, 3 sc in next ch of a ch-9 l |
+| kerzman-ridged-square-4 | 4 | 1 | 8 | 12 | 0 | Rnd 2: sc in next 6 sts, sc in next ch of a ch-9 loop, sc in next ch of a ch-9 loop, sc in next ch of a ch-9 loop, sc in next ch of a ch-9 loop, 3 sc in next ch of a ch-9 loop, sc in next ch of a ch-9 loop, sc in next ch of a ch-9 loop, sc in next ch of a ch-9 loop, sc in next ch of a ch-9 loop — a  |
 | kerzman-rosette-8 | 8 | 4 | 4 | 4 | 0 | — |
 | kerzman-scallop-edging | 3 | 0 | 5 | 10 | 0 | Worked in rows (open rows on a foundation chain, not rounds round a centre): the designer works every row as a closed round round a centre ring, so the first row becomes the centre and the rest are rounds. Row 1: dc in next st, ch 4 — started as a spoked ring (the designer's centres put one stitch,  |
 | kerzman-shell-stitch | 20 | 0 | 2 | 7 | 0 | Worked in rows (open rows on a foundation chain, not rounds round a centre): the designer works every row as a closed round round a centre ring, so the first row becomes the centre and the rest are rounds. Row 1: sc in next st — started as a spoked ring (the designer's centres put one stitch, or a s |
@@ -2194,16 +2199,16 @@ Each vintage piece rebuilt from designer layers (`reconstruct.ts`) and compared 
 | lambert-star-bottom-7 | 7 | 18 | 21 | 21 | 0 | Rnd 18: worked in two colours; the doily designer has one colour (the Mandala mode has a colour per round). Rnd 19: worked in two colours; the doily designer has one colour (the Mandala mode has a colour per round). Rnd 20: worked in two colours; the doily designer has one colour (the Mandala mode h |
 | mee-doily-block-wheel-9 | 9 | 5 | 5 | 12 | 0 | Rnd 6: dc in next 6 sts, ch 3, sc in next ch-3 sp, ch 3 — no designer layer makes this round; a plain round stands in. Rnd 7: dc in next 6 sts, ch 4, dc in next st, ch 4 — a plain chain-loop mesh. Rnd 8: dc in next 6 sts, ch 3, sc in next ch-4 sp, ch 4, sc in next ch-4 sp, ch 3 — no designer layer m |
 | mee-doily-column-wheel-10 | 10 | 5 | 5 | 12 | 0 | Rnd 6: dc in next st, dc in next ch of a ch-5 loop, dc in next ch of a ch-5 loop, dc in next ch of a ch-5 loop, dc in next ch of a ch-5 loop, dc in next ch of a ch-5 loop, ch 4, sc in next ch-5 sp, ch 4 — no designer layer makes this round; a plain round stands in. Rnd 7: sk 1, sc in next st, ch 5,  |
-| mee-doily-fan-wheel-8 | 8 | 1 | 1 | 10 | 0 | Rnd 2: 3 dc in next ch of a ch-4 loop, ch 3 — no designer layer makes this round; a plain round stands in. Rnd 3: dc in next 3 sts, dc in next ch of a ch-3 loop, ch 3, dc in next ch of a ch-3 loop — no designer layer makes this round; a plain round stands in. Rnd 4: dc in next 5 sts, dc in next ch o |
+| mee-doily-fan-wheel-8 | 8 | 5 | 5 | 10 | 0 | Rnd 6: 2 dc in next st, ch 7, sk 8, 2 dc in next st, ch 3 — no designer layer makes this round; a plain round stands in. Rnd 7: sc in next ch-3 sp, ch 6, 2 dc in next ch of a ch-7 loop, ch 3, 2 dc in next ch of a ch-7 loop, ch 6 — no designer layer makes this round; a plain round stands in. Rnd 8: 2 |
 | mee-doily-loop-wheel-10 | 10 | 6 | 8 | 12 | 0 | Rnd 3: sc in next 2 sts, sc in next ch of a ch-4 loop, sc in next ch of a ch-4 loop, sc in next ch of a ch-4 loop, sc in next ch of a ch-4 loop — a solid band over the loops (the designer's band also works into the stitches between). |
-| mee-doily-wedge-wheel-6 | 6 | 3 | 6 | 13 | 1 | Rnd 1: 3 dc in ring, ch 3 — started as a spoked ring (the designer's centres put one stitch, or a solid ring, between chains). Rnd 3: dc in next st, 2 dc in next st, ch 4, 2 dc in next st — no designer layer makes this round; a plain round stands in. Rnd 4: dc in next 3 sts, 2 dc in next st, ch 4, 2 |
-| orr-1915-star-doily-10 | 10 | 0 | 1 | 12 | 0 | Rnd 1: 3 sc in ring, ch 2 — started as a spoked ring (the designer's centres put one stitch, or a solid ring, between chains). Rnd 2: sc in next st, 2 sc in next st, ch 2, 2 sc in next st — no designer layer makes this round; a plain round stands in. Rnd 3: sc in next 3 sts, 2 sc in next st, ch 2, 2 |
+| mee-doily-wedge-wheel-6 | 6 | 4 | 7 | 13 | 1 | Rnd 3: dc in next st, 2 dc in next st, ch 4, 2 dc in next st — no designer layer makes this round; a plain round stands in. Rnd 4: dc in next 3 sts, 2 dc in next st, ch 4, 2 dc in next st — no designer layer makes this round; a plain round stands in. Rnd 5: dc in next 5 sts, 2 dc in next st, dc in n |
+| orr-1915-star-doily-10 | 10 | 12 | 12 | 12 | 0 | — |
 | priscilla-1912-layered-rose-6 | 6 | 13 | 13 | 13 | 0 | — |
 | priscilla-1914-fan-medallion-16 | 16 | 2 | 4 | 4 | 0 | Rnd 2: 4 sc in next ch-2 sp — a solid band over the loops (the designer's band also works into the stitches between). Rnd 4: (dc, 5 tr, dc) in next ch-3 sp — a solid band over the loops (the designer's band also works into the stitches between). |
 | priscilla-gap-shell-rosette-6 | 6 | 4 | 4 | 4 | 0 | — |
 | priscilla-irish-doily-16 | 16 | 7 | 13 | 13 | 0 | Rnd 1: 20 stitches into the ring do not divide into 16. Rnd 3: 4 dc in next ch-3 sp — a solid band over the loops (the designer's band also works into the stitches between). Rnd 5: 4 dc in next ch-3 sp — a solid band over the loops (the designer's band also works into the stitches between). |
 | priscilla-pair-wheel-6 | 6 | 5 | 5 | 5 | 0 | — |
-| priscilla-plate-doily-15 | 15 | 8 | 15 | 20 | 1 | Rnd 4: sc in next st, 3 sc in next ch-3 sp — a solid band over the loops (the designer's band also works into the stitches between). Rnd 11: sk 1, dc in next 5 sts, ch 4, dc in next ch-5 sp, ch 4 — no designer layer makes this round; a plain round stands in. Rnd 12: sk 1, dc in next 3 sts, ch 5, dc  |
+| priscilla-plate-doily-15 | 15 | 9 | 16 | 20 | 1 | Rnd 4: sc in next st, 3 sc in next ch-3 sp — a solid band over the loops (the designer's band also works into the stitches between). Rnd 11: sk 1, dc in next 5 sts, ch 4, dc in next ch-5 sp, ch 4 — no designer layer makes this round; a plain round stands in. Rnd 12: sk 1, dc in next 3 sts, ch 5, dc  |
 | priscilla-star-medallion-8 | 8 | 8 | 10 | 10 | 0 | Rnd 2: 8 sc in next ch-5 sp — a solid band over the loops (the designer's band also works into the stitches between). Rnd 5: 8 sc in next ch-6 sp — a solid band over the loops (the designer's band also works into the stitches between). |
 | priscilla-star-mesh-doily-5 | 5 | 23 | 28 | 32 | 0 | Rnd 29: dc in next 2 sts, dc in next ch of a ch-2 loop, dc in next ch of a ch-2 loop — a solid band over the loops (the designer's band also works into the stitches between). Rnd 30: sk 5, sc in next 9 sts, ch 5, sk 5, dc in next 3 sts, ch 5 — a plain chain-loop mesh. Rnd 31: sk 1, sc in next 7 sts, |
 | priscilla-tatting-ball | 10 | 5 | 6 | 7 | 0 | Rnd 6: sk 1, sc in next st — a solid band with the increases the solver chooses. Rnd 7: sk 1, sc in next st — a solid band with the increases the solver chooses. |
@@ -2218,4 +2223,4 @@ Each vintage piece rebuilt from designer layers (`reconstruct.ts`) and compared 
 | white-mat-leaves-8 | 8 | 6 | 7 | 9 | 0 | Rnd 8: dc in next ch of a ch-6 loop, ch 2 — no designer layer makes this round; a plain round stands in. |
 | white-wheel-12 | 12 | 5 | 6 | 7 | 0 | Rnd 5: dc in next st, dc in next ch of a ch-7 loop, dc in next ch of a ch-7 loop, dc in next ch of a ch-7 loop, dc in next ch of a ch-7 loop, dc in next ch of a ch-7 loop, dc in next ch of a ch-7 loop, dc in next ch of a ch-7 loop — a solid band over the loops (the designer's band also works into th |
 
-Overall: 299 of 627 source rounds reproduced exactly, 429 with the same technique.
+Overall: 365 of 627 source rounds reproduced exactly, 494 with the same technique.
