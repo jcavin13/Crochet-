@@ -44,7 +44,14 @@ export type StitchSpec =
    * drawn through all the wraps at once (`15-wrap roll st`, `roll st (15 wraps)`). `alias`: written
    * `bullion st`; `form`: how the wraps were written.
    */
-  | { kind: 'roll'; wraps?: number; alias?: 'bullion'; form?: 'prefix' | 'paren' };
+  | { kind: 'roll'; wraps?: number; alias?: 'bullion'; form?: 'prefix' | 'paren' }
+  /**
+   * Clones knot (notation.md 3.17): the chain just made drawn out long, the yarn wrapped `wraps`
+   * times round it and drawn through all the wraps, then caught down with a slip stitch in the
+   * chain at its base (`ch 4, clones knot (10 wraps)`). No target, no count; `ch N` must come
+   * right before it.
+   */
+  | { kind: 'clones'; wraps?: number };
 
 /** A unit in a place: what kind of target is meant. */
 export type Unit =
@@ -174,6 +181,12 @@ export interface Target {
    * of that round (default: the round just finished), walked in the order the chains were made.
    */
   other?: boolean;
+  /**
+   * `5 sc working over next ch-7 sp of Rnd 4 of Wheel 1` (notation.md 3.17): the stitches are worked
+   * over the chain of the space, enclosing it (a join made by working round another piece's chain);
+   * the anchors are marked `around: true`. `prep` is then `over`.
+   */
+  around?: true;
   span: Span;
 }
 
@@ -292,6 +305,13 @@ export interface NoTurnItem { kind: 'noTurn'; form: 'do not' | "don't" | 'withou
 export interface OtherSideItem { kind: 'otherSide'; span: Span }
 export interface FastenItem { kind: 'fasten'; span: Span }
 /**
+ * A padding cord or a ring held along the round (notation.md 3.17): `working over cord` (`start`)
+ * — the stitches made from here on are worked over it as well as into their places — until
+ * `drop cord` (`drop`) or the end of the round. `what`: a cord (`cord`, `padding cord`) or a closed
+ * ring (`ring`: a bone or metal ring, a hoop); `word` as written.
+ */
+export interface CordItem { kind: 'cord'; action: 'start' | 'drop'; what: 'cord' | 'ring'; word: 'cord' | 'padding cord' | 'ring'; span: Span }
+/**
  * A colour change (notation.md 3.10): `change to B` (also `with B`, `join B`, `colour B` /
  * `color B`). The working colour is B from the next node made on. `key` is the palette key as the
  * `colors:` header spells it; `form` is how it was written (for printing).
@@ -337,6 +357,7 @@ export type Item =
   | NoTurnItem
   | OtherSideItem
   | FastenItem
+  | CordItem
   | ColorItem
   | LeaveItem
   | GroupItem
@@ -386,6 +407,11 @@ export interface RoundLabel {
   parity?: 'odd' | 'even';
   /** "Rnd 3 (B):" / "Rnd 3 in B:" — every round of the label starts in colour `key` (notation.md 3.10). */
   color?: { key: string; form: 'paren' | 'in'; span: Span };
+  /**
+   * "Rnd 5 (over cord):" / "Rnd 12 (over ring):" — every stitch of the round is worked over a padding
+   * cord or a ring as well (notation.md 3.17); `word` as written ("padding cord" is a cord).
+   */
+  over?: { what: 'cord' | 'ring'; word: 'cord' | 'padding cord' | 'ring'; span: Span };
   span: Span;
 }
 

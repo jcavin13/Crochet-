@@ -39,7 +39,7 @@ function stitchUse(it: StitchItem, inPlace: boolean): Use | null {
   const s = it.spec;
   let per = 1;
   if (s.kind === 'tog') per = s.n;
-  else if (s.kind === 'picot' || s.kind === 'knot') per = 0; // a knot is made in the air (3.15)
+  else if (s.kind === 'picot' || s.kind === 'knot' || s.kind === 'clones') per = 0; // a knot is made in the air (3.15, 3.17)
   else if (s.kind === 'basic' && s.type === 'slst') per = 1;
   return { st: per * count * times, sp: 0 };
 }

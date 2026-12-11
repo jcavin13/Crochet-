@@ -141,7 +141,7 @@ interface Unit {
 
 const spanKey = (s: { line: number; col: number; endLine?: number; endCol?: number }) => `${s.line}:${s.col}-${s.endLine ?? s.line}:${s.endCol ?? s.col}`;
 
-const NO_NODES = new Set<Item['kind']>(['skip', 'turn', 'noTurn', 'ring', 'fasten', 'otherSide']);
+const NO_NODES = new Set<Item['kind']>(['skip', 'turn', 'noTurn', 'ring', 'fasten', 'otherSide', 'cord']);
 
 /** Step text of reverse sc (notation.md 3.14): which way to work. */
 export function reverseNote(terms: Terms): string {
@@ -164,7 +164,7 @@ function nodesPerOccurrence(it: Item): number | undefined {
     case 'join': case 'ringJoin': return 1;
     case 'stitch': {
       if (it.target?.place.kind === 'each') return undefined;
-      const per = it.spec.kind === 'inc' ? 2 : it.spec.kind === 'shell' ? it.spec.n : it.spec.kind === 'v' ? 3 : 1;
+      const per = it.spec.kind === 'inc' || it.spec.kind === 'clones' ? 2 : it.spec.kind === 'shell' ? it.spec.n : it.spec.kind === 'v' ? 3 : 1;
       return per * (it.count ?? 1) * (it.times ?? 1);
     }
     case 'group': {
@@ -220,7 +220,8 @@ function indexUnits(ast: PatternAst, terms: Terms): { units: Map<string, Unit>; 
       const txt = printItem(it, terms);
       const prev = made[i - 1];
       const next = made[i + 1];
-      if (prev && it.kind !== 'ring') prev.suffix.push(txt);
+      // a ring, or taking up a cord (notation.md 3.17), goes with the stitches after it
+      if (prev && it.kind !== 'ring' && !(it.kind === 'cord' && it.action === 'start')) prev.suffix.push(txt);
       else if (next) next.prefix.push(txt);
       else if (prev) prev.suffix.push(txt);
     });

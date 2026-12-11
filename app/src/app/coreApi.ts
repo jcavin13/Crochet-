@@ -25,13 +25,15 @@ export type Diagnostic = {
 };
 
 export type StitchType = 'ch' | 'slst' | 'sc' | 'hdc' | 'dc' | 'tr' | 'dtr' | 'trtr' | 'qtr' | 'rsc' | 'puff' | 'popcorn' | 'picot';
-export type Anchor = { node: number } | { space: number };
+export type Anchor = { node: number } | { space: number; around?: true };
 export type GraphNode = {
   id: number; type: StitchType; round: number; into: Anchor[];
-  loop?: 'flo' | 'blo' | 'fp' | 'bp'; role?: 'tch'; countsAs?: StitchType; tag?: 'cluster' | 'sewn' | 'drop' | 'knot' | 'roll';
+  loop?: 'flo' | 'blo' | 'fp' | 'bp'; role?: 'tch'; countsAs?: StitchType; tag?: 'cluster' | 'sewn' | 'drop' | 'knot' | 'roll' | 'clones';
   legs?: number; loops?: number; chains?: number;
-  /** knot stitch: loop length in mm; roll stitch: wraps (notation.md 3.15) */
+  /** knot stitch: loop length in mm; roll stitch, Clones knot: wraps (notation.md 3.15, 3.17) */
   length?: number; wraps?: number;
+  /** worked over a padding cord or a ring as well (notation.md 3.17) */
+  over?: 'cord' | 'ring';
   group?: { kind: 'inc' | 'shell' | 'v'; id: number };
   /** working colour from this node on (notation.md 3.10) */
   color?: string;

@@ -504,3 +504,24 @@ throughout)` / `(… throughout)`; `puff st`, `slip st`, `N-dc bobble`, `magic l
     goes back to the round below once that chain runs out mid-item (11-B).
     Validator: the short-row exemption only for row t + 3 (10d). Corpus check:
     docs/notation_open_questions_cost.md and its "Implemented" section.
+88. **Clones knot, `working over <space>`, cords and rings** (notation.md 3.17, 2026-12-11; tests in
+    `n317.test.ts`). Each form was an error before, so every text that compiled compiles to the
+    same graph and diagnostics: `app/scripts/notation-identity.ts` hashes 1,645 built-in texts
+    (442 .cro files of the corpus, spec and frozen presets; 723 pattern-like string literals of
+    app/src, tests included; each designer's "surprise me" for seeds 1-80) before and after.
+    Choices the spec text of 3.16 left open, and where the contract decided:
+    * `around` / `over` + a space already compiled as an ordinary stitch in the space, so the
+      `around: true` mark needs new wording: `working over <space place>`. The resolver copies the
+      anchors (`resolve` wraps `resolvePlace`), so `c.lastUsed` stays unmarked and a later `same sp`
+      is ordinary.
+    * `(N clones knots)` stays an unknown count unit (`I_COUNT_UNVERIFIED`): a known unit could turn
+      that info into `E_COUNT_MISMATCH` on a text that compiled before.
+    * The Clones knot includes its closing slip stitch (the printed instruction does: "catch down in
+      the chain at the base"); it ends the chain run as a knot stitch does (`pushNode`'s `knot`).
+    * `(N wraps)` after `clones knot` at the end of a round is the knot's, not a count
+      (`extractCountBody`); roll stitches keep the old reading there (a count), since texts with
+      it compile.
+    * `working over cord` is held across rounds (`Compiler.cordHeld`, reset by `beginPiece`); a
+      label `(over cord)` only for its round (`RoundCtx.cord`). `drop cord` ends whichever is held.
+      The label regex takes `(over …)` only after the colour; `(over` without a known word is not
+      a label, exactly as before.

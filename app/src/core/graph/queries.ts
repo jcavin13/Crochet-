@@ -94,6 +94,8 @@ export function stitchKey(n: Node, opts: QueryOptions = {}): string | undefined 
     if (n.role === 'tch') return undefined;
     // a knot stitch (notation.md 3.15)
     if (n.tag === 'knot') return 'knot st';
+    // a Clones knot (notation.md 3.17)
+    if (n.tag === 'clones') return 'clones knot';
     return 'ch';
   }
   if (n.tag === 'roll') return 'roll st';
@@ -182,7 +184,7 @@ function describeSpace(s: Space): string {
 function describeTargetNode(graph: Graph, self: Node, t: Node, terms: Terms): string {
   if (t.type === 'ch') {
     if (t.countsAs) return t.round === self.round ? 'top of beg ch' : 'top of tch';
-    return t.tag === 'knot' ? 'knot st' : 'ch';
+    return t.tag === 'knot' ? 'knot st' : t.tag === 'clones' ? 'clones knot' : 'ch';
   }
 
   if (t.round === self.round) {
@@ -236,6 +238,7 @@ export function describeNode(graph: Graph, id: number, opts: QueryOptions = {}):
         : `ch (${k} of ${sp.chains.length}, ch-${sp.chains.length} sp)${groupSuffix()}`;
     }
     if (n.tag === 'knot') return `knot st${n.length !== undefined ? ` (${n.length} mm)` : ''}`;
+    if (n.tag === 'clones') return `clones knot${n.wraps !== undefined ? ` (${n.wraps} wraps)` : ''}`;
     return `ch${groupSuffix()}`;
   }
   if (n.type === 'picot') return `picot (ch ${n.chains ?? 3})`;
@@ -271,8 +274,10 @@ export function describeNode(graph: Graph, id: number, opts: QueryOptions = {}):
     where = same ? ` in ${all[0]}` : ` over ${anchors.length} sts`;
   } else if (anchors.length === 1) {
     const a = anchors[0];
-    where = ` ${a.kind === 'node' && a.between ? 'between' : n.loop === 'fp' || n.loop === 'bp' ? 'around' : 'in'} ${describe(a)}`;
+    where = ` ${a.kind === 'node' && a.between ? 'between' : n.loop === 'fp' || n.loop === 'bp' ? 'around' : a.kind === 'space' && (n.into[0] as { around?: true } | undefined)?.around ? 'working over' : 'in'} ${describe(a)}`;
   }
+  // notation.md 3.17: worked over a padding cord or a ring as well
+  if (n.over) where += ` (over ${n.over})`;
   // notation.md 3.15: "roll st (3 wraps) in knot st", "sl st (drop loop) in ch"
   const extra = n.tag === 'roll' && n.wraps !== undefined ? ` (${n.wraps} wraps)` : n.tag === 'drop' ? ' (drop loop)' : '';
   let s = `${name}${extra}${loop}${where}${groupSuffix()}`;
@@ -283,6 +288,8 @@ export function describeNode(graph: Graph, id: number, opts: QueryOptions = {}):
     else if (t.type === 'ch') {
       const ring = graph.spaces.find((sp) => sp.kind === 'ring' && sp.chains[0] === t.id);
       if (ring) s = `${nameOf('slst', terms)} in first ch (join to form ring)`;
+      // the slip stitch that catches a Clones knot down at its base (notation.md 3.17)
+      else if (graph.nodes[id - 1]?.tag === 'clones') s = `${nameOf('slst', terms)} in ch (closing the Clones knot)`;
     }
   }
   return s;
