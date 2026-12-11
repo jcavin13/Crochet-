@@ -263,3 +263,11 @@ Full table: `docs/app_pass_2026-12-10.md` (44 findings; 8 fixed, 36 open). The o
 - `roll st (8 wraps)` at the very end of a round is read as a count note and loses its wraps; can't change without altering texts that compile today.
 - Test infra: heavy property tests (`project/regressions` "100 random motifs" and others) time out at 60 s under parallel load; they pass alone.
 
+### Chart sprint 2026-12-11
+- C-inc-touch: fixed (increase crosses upright, consistent stalks).
+- C-seated-height: fixed, narrowed; mandala 6 rounds 9–10 no longer float out. Still open: mandala 6 round 13 stems longer (median 2.66, was 2.10) and rosette-8 round 12 (2.50, was 2.38), because the round after a pulled-in run covers the gap.
+- C-square-corners: fixed; also tightens motif-designer pieces with a round centre squared off 3+ rounds before the edge. Outer corner-fan stems up to 3.8.
+- C-ripple-valley: not reproduced (seeds 11, 26, 27, 39); guard test kept.
+- C-inc-lean: open (option c, no change).
+- C-long-stems: petal-5 round 4 fixed; open for flower-4, star-petals-8, point-star-6 (arm outlines), cosy-rosette-8 round 4, Irish doily round 8, rosette-8 rounds 9/12.
+
