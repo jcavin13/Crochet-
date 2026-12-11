@@ -3,6 +3,7 @@
 // suggestions, automatic sizing, undo/redo, palette + colour planners + recolour, bigger /
 // smaller, seeded "surprise me" with variations, presets, colour-ring preview, chart in colour,
 // yarn per colour, symmetry, save / open.
+import { inkOn } from './ink';
 import { WrittenText } from '@/app/WrittenText';
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
@@ -15,7 +16,7 @@ import { yarnColorsOf } from '@/core/chart';
 import { formatLength, formatMass } from '@/core/yarn';
 import { MOTIFS, type GeneratedRound } from '@/core/generate';
 import {
-  MANDALA_ORDER, MANDALA_PRESETS, biggerMandala, engineSpec, isLight, planMandala, randomMandala, recolourPlan, roundColorsOf, smallerMandala,
+  MANDALA_ORDER, MANDALA_PRESETS, biggerMandala, engineSpec, planMandala, randomMandala, recolourPlan, roundColorsOf, smallerMandala,
   type MandalaColor, type MandalaColorPlan, type MandalaSpec,
 } from '@/core/generate/mandala';
 import { paramsFile } from '@/core/params';
@@ -47,7 +48,7 @@ import { TermsNote } from '@/app/TermsNote';
 type Design = Pick<MandalaState, 'symmetry' | 'rounds' | 'palette' | 'colorPlan' | 'paletteId'>;
 const designOf = (s: MandalaState): Design => ({ symmetry: s.symmetry, rounds: s.rounds, palette: s.palette, colorPlan: s.colorPlan, paletteId: s.paletteId });
 const cm = (mm: number) => `${(mm / 10).toFixed(1)} cm`;
-const INK = (hex: string) => (isLight(hex) ? '#1d1a16' : '#fffaf2');
+const INK = inkOn;
 
 export const MANDALA_INTRO = 'A mandala here is a doily worked dense: textured rounds (ridges, crunch, moss, popcorns, front-post ribs, one-round petals) with a colour per round, in DK or worsted cotton, 20–60 cm across. Every round is sized so that it should lie flat.';
 export const MANDALA_LIMITS = 'Not offered here yet: overlay and spike stitches and layered petals, which are worked down into earlier rounds. Patterns can be written with them (in the Editor); this designer does not make them yet.';

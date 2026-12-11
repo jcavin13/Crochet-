@@ -19,7 +19,7 @@
   /* ink */
   --ink: #2a241d;
   --ink-2: #554b3f;
-  --ink-3: #7a6e5f; /* 4.6:1 on --bg */
+  --ink-3: #706455; /* 5.0:1 on --bg, 4.5:1 on --bg-sunk and --indigo-soft (a11y pass 2026-12-11; was #7a6e5f, 4.3:1) */
 
   /* thread colours */
   --accent: #a3412a;          /* madder */
@@ -45,6 +45,9 @@
   --shape-cup: #0067a3;       /* blue */
   --shape-ruffle: #c25400;    /* vermillion */
   --shape-flat-soft: #d4ede4;
+  /* badge text on the soft fills: the Okabe–Ito hues darkened to 4.5:1 (a11y pass 2026-12-11) */
+  --shape-flat-text: #00704f;
+  --shape-ruffle-text: #a84800;
   --shape-cup-soft: #d6e6f3;
   --shape-ruffle-soft: #f7e0cf;
 
@@ -120,6 +123,8 @@
   --shape-cup: #56b4e9;
   --shape-ruffle: #f0a030;
   --shape-flat-soft: #183a30;
+  --shape-flat-text: #3fc49c;
+  --shape-ruffle-text: #f0a030;
   --shape-cup-soft: #173246;
   --shape-ruffle-soft: #43301a;
   --shadow-1: 0 1px 2px rgb(0 0 0 / 0.3);
@@ -157,6 +162,8 @@
     --shape-cup: #56b4e9;
     --shape-ruffle: #f0a030;
     --shape-flat-soft: #183a30;
+    --shape-flat-text: #3fc49c;
+    --shape-ruffle-text: #f0a030;
     --shape-cup-soft: #173246;
     --shape-ruffle-soft: #43301a;
     --shadow-1: 0 1px 2px rgb(0 0 0 / 0.3);
