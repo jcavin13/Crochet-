@@ -247,11 +247,13 @@ class Printer {
     const ch = w === undefined ? '' : `${w === 'each' ? 'each' : w === 'middle' ? 'middle' : ordinal(w)} ch of `;
     // "each st of Row 1 across": the extent after the round
     const p = t.place;
+    // `working over next ch-7 sp` (notation.md 3.17)
+    const prep = t.around ? 'working over' : t.prep;
     if (r && p.kind === 'each' && p.extent) {
-      return `${t.prep} ${t.loop ? `${t.loop} of ` : ''}${t.post ? 'post of ' : ''}${t.other ? 'other side of ' : ''}${ch}${this.place({ ...p, extent: undefined })}${of}${ref} ${extentText(p.extent)}`;
+      return `${prep} ${t.loop ? `${t.loop} of ` : ''}${t.post ? 'post of ' : ''}${t.other ? 'other side of ' : ''}${ch}${this.place({ ...p, extent: undefined })}${of}${ref} ${extentText(p.extent)}`;
     }
     const side = t.other ? 'other side of ' : '';
-    return `${t.prep} ${t.loop ? `${t.loop} of ` : ''}${t.post ? 'post of ' : ''}${side}${ch}${this.place(t.place)}${of}${ref}`;
+    return `${prep} ${t.loop ? `${t.loop} of ` : ''}${t.post ? 'post of ' : ''}${side}${ch}${this.place(t.place)}${of}${ref}`;
   }
 
   place(p: Place): string {

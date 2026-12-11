@@ -181,6 +181,12 @@ export interface Target {
    * of that round (default: the round just finished), walked in the order the chains were made.
    */
   other?: boolean;
+  /**
+   * `5 sc working over next ch-7 sp of Rnd 4 of Wheel 1` (notation.md 3.17): the stitches are worked
+   * over the chain of the space, enclosing it (a join made by working round another piece's chain);
+   * the anchors are marked `around: true`. `prep` is then `over`.
+   */
+  around?: true;
   span: Span;
 }
 

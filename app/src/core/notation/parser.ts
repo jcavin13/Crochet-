@@ -1452,7 +1452,9 @@ class RoundParser {
     let target: Target | undefined;
     const t = this.peek();
     const tStart = this.i;
-    if (this.isWord(t, ...PREPS)) {
+    if (this.startsWorkingOver()) {
+      target = this.parseWorkingOver();
+    } else if (this.isWord(t, ...PREPS)) {
       if (t!.low === 'around') {
         // "fpdc around next st" (prep) vs. "*...* around" (repeat extent): only a prep if a place follows
         const save = this.i;
@@ -1708,6 +1710,40 @@ class RoundParser {
     } else if (place.kind === 'nth' || (place.kind === 'last' && !this.lastHere(place))) {
       this.fail(`"of it" (or "of Motif 1") — "${place.kind === 'last' ? 'last' : ordinal(place.n)} ${'…'}" names a place along another piece's side`);
     }
+    target.span = this.spanFrom(start);
+    return target;
+  }
+
+  /**
+   * `working over <place>` right after a stitch or a group (notation.md 3.17): `5 sc working over next
+   * ch-7 sp of Rnd 4 of Wheel 1`. Only when a place follows (`sc, working over cord, …` is the item
+   * that starts a stretch worked over a cord).
+   */
+  private startsWorkingOver(): boolean {
+    if (!this.isWord(this.peek(), 'working') || !this.isWord(this.peek(1), 'over')) return false;
+    const save = this.i;
+    this.i += 2;
+    const ok = this.startsPlace();
+    this.i = save;
+    return ok;
+  }
+
+  /**
+   * The target `working over <space place>` (notation.md 3.17): the stitches enclose the chain of a
+   * chain space (or chain loop), so the place must name spaces — `next ch-7 sp`, `same sp`, `each
+   * ch-5 sp around`, `last ch-9 sp`, optionally `of Rnd N [of <piece>]` or `of it`.
+   */
+  private parseWorkingOver(): Target {
+    const start = this.i;
+    this.i++; // working (the cursor is now on "over", read as the preposition)
+    const target = this.parseTarget(false);
+    const p = target.place;
+    const spaceUnit = (p.kind === 'next' || p.kind === 'same' || p.kind === 'first' || p.kind === 'each' || p.kind === 'last' || p.kind === 'nth') && p.unit.kind === 'space';
+    if (!spaceUnit || target.chain !== undefined || target.other || target.loop || target.post || target.round?.kind === 'below') {
+      this.err('E_SYNTAX', `"working over" names the chain a stitch encloses — a chain space or loop, as in "5 sc working over next ch-7 sp" or "… of Rnd 4 of Wheel 1"; for a stitch, a single chain or a ring write "in" (notation.md 3.17).`, this.spanFrom(start));
+      throw new ParseError();
+    }
+    target.around = true;
     target.span = this.spanFrom(start);
     return target;
   }
@@ -2221,7 +2257,9 @@ class RoundParser {
       throw new ParseError();
     }
     const g: GroupItem = { kind: 'group', bracket: open.low as '(' | '[', items, span: this.spanFrom(start) };
-    if (this.isWord(this.peek(), ...PREPS)) {
+    if (this.startsWorkingOver()) {
+      g.target = this.parseWorkingOver();
+    } else if (this.isWord(this.peek(), ...PREPS)) {
       const tt = this.peek()!;
       let isPrep = true;
       if (tt.low === 'around') {

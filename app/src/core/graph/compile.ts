@@ -1871,6 +1871,20 @@ class Compiler {
 
   /** Resolve a place to one or more slots. `single` = all stitches go into one place. */
   resolve(t: Target, into: Anchor[] = []): { slots: Anchor[]; single: boolean } {
+    if (!t.around) return this.resolvePlace(t, into);
+    // `working over next ch-7 sp` (notation.md 3.17): the space anchors enclose the chain. The
+    // anchors are copied, never changed in place: `same sp` after it is an ordinary stitch in the space.
+    const mark = into.length;
+    const r = this.resolvePlace(t, into);
+    const mark1 = r.slots === into ? mark : 0;
+    for (let k = mark1; k < r.slots.length; k++) {
+      const a = r.slots[k];
+      if ('space' in a) r.slots[k] = { ...a, around: true };
+    }
+    return r;
+  }
+
+  resolvePlace(t: Target, into: Anchor[] = []): { slots: Anchor[]; single: boolean } {
     if (t.other) return this.resolveOtherSide(t, into);
     if (t.round) return this.resolveRound(t, t.round, into);
     if (t.chain !== undefined) return this.resolveChainOf(t, t.chain, into);

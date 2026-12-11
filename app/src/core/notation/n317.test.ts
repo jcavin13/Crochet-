@@ -112,3 +112,69 @@ describe('the Clones knot (3.17)', () => {
     expect(broken((ns) => { ns[k.id - 1].wraps = 3; })[0]).toMatch(/wraps is only for a roll stitch or a Clones knot/);
   });
 });
+
+describe('a join made by working over another piece\'s chain (3.17)', () => {
+  const WHEEL = 'piece Wheel:\nRnd 1: mr, ch 1, 6 sc in ring, join. (6)\nRnd 2: *sc in next st, ch 7* x6, join. (6 sc, 6 ch-7 sps)\nRnd 3: sl st in next ch-7 sp, fasten off.\n';
+  const proj = (bar: string) => `notation: 2\n${WHEEL}piece Bar:\nRnd 1: ${bar}\nmake Wheel 1: Wheel.\nmake Bar 1: Bar.\n`;
+  const LOOPS = 'Rnd 1: mr, *sc in ring, ch 7* x6, join.\n';
+  const ok1 = (text: string) => {
+    const r = compilePattern(text);
+    expect(r.diagnostics.filter((d) => d.severity === 'error'), text).toEqual([]);
+    expect(validateGraph(r.pattern!.graph).filter((i) => i.severity === 'error'), text).toEqual([]);
+    expect(validateSchema(stripSrc(r.pattern!)), JSON.stringify(validateSchema.errors)).toBe(true);
+    return r.pattern!;
+  };
+
+  it('`working over next ch-7 sp of Rnd 2 of Wheel 1` marks the space anchors around: true', () => {
+    const text = proj('ch 3, 5 sc working over next ch-7 sp of Rnd 2 of Wheel 1, ch 3.');
+    const p = ok1(text);
+    const bar = nodesOf(p, 'Rnd 1', 'Bar 1').filter((n) => n.type === 'sc');
+    expect(bar).toHaveLength(5);
+    const sp = bar[0].into[0] as { space: number; around?: true };
+    expect(bar.every((n) => JSON.stringify(n.into) === JSON.stringify([{ space: sp.space, around: true }]))).toBe(true);
+    // the space is Wheel 1's first ch-7 sp of Rnd 2
+    expect(p.graph.spaces[sp.space].chains).toHaveLength(7);
+    // the same text with "in" (or "around", "over", which compiled before) is the same graph without the mark
+    for (const prep of ['in', 'around', 'over']) {
+      const plain = JSON.parse(graphOf(proj(`ch 3, 5 sc ${prep} next ch-7 sp of Rnd 2 of Wheel 1, ch 3.`)));
+      const marked = JSON.parse(JSON.stringify(stripSrc(p).graph).replace(/,"around":true/g, ''));
+      expect(plain).toEqual(marked);
+    }
+    roundTrips(text);
+  });
+
+  it('works with any space place, in groups and repeats; `same sp` after it is not marked', () => {
+    const p = ok1(`${LOOPS}Rnd 2: *3 sc working over next ch-7 sp, 3 dc in same sp* x6, join.\n`);
+    const r2 = nodesOf(p, 'Rnd 2');
+    expect(r2.filter((n) => n.type === 'sc').every((n) => (n.into[0] as { around?: true }).around === true)).toBe(true);
+    expect(r2.filter((n) => n.type === 'dc').every((n) => !('around' in n.into[0]))).toBe(true);
+    expect(describeNode(p.graph, r2[0].id)).toBe('sc working over ch-7 sp');
+    const g = ok1(`${LOOPS}Rnd 2: *(sc, ch 2, sc) working over next ch-7 sp* x6, join.\n`);
+    expect(nodesOf(g, 'Rnd 2').filter((n) => n.type === 'sc').every((n) => (n.into[0] as { around?: true }).around)).toBe(true);
+    const e = ok1(`${LOOPS}Rnd 2: 5 sc working over each ch-7 sp around, join.\n`);
+    expect(nodesOf(e, 'Rnd 2').filter((n) => n.type === 'sc')).toHaveLength(30);
+    for (const t of [
+      `${LOOPS}Rnd 2: *3 sc working over next ch-7 sp, 3 dc in same sp* x6, join.\n`,
+      `${LOOPS}Rnd 2: *(sc, ch 2, sc) working over next ch-7 sp* x6, join.\n`,
+      `${LOOPS}Rnd 2: 5 sc working over each ch-7 sp around, join.\n`,
+    ]) roundTrips(t);
+  });
+
+  it('malformed forms are clear errors', () => {
+    const msg = /"working over" names the chain a stitch encloses — a chain space or loop/;
+    expect(errs(`${LOOPS}Rnd 2: sc working over next st, join.`)[0].message).toMatch(msg);
+    expect(errs(`${LOOPS}Rnd 2: sc working over ring, join.`)[0].message).toMatch(msg);
+    expect(errs(`${LOOPS}Rnd 2: sc working over 3rd ch of next ch-7 sp, join.`)[0].message).toMatch(msg);
+    expect(errs(`${LOOPS}Rnd 2: sc working over blo of next ch-7 sp, join.`)[0].message).toMatch(msg);
+    // a stitch name with no place: still an error, as before
+    expect(errs(`${LOOPS}Rnd 2: sc working over cord, join.`)[0].message).toMatch(/expected "," before the next item but found "working"/);
+  });
+
+  it('the validator accepts around only as true on a space anchor (G_TAG)', () => {
+    const p = ok1(`${LOOPS}Rnd 2: *5 sc working over next ch-7 sp* x6, join.\n`);
+    const g = structuredClone(p.graph);
+    const sc = nodesOf(p, 'Rnd 2')[0].id;
+    (g.nodes[sc].into as unknown[]) = [{ node: 0, around: true }];
+    expect(validateGraph(g).filter((i) => i.code === 'G_TAG')[0].message).toMatch(/only true, and only on a space anchor/);
+  });
+});
