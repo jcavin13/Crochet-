@@ -8,7 +8,7 @@
  * Reuses `c2cBodyLines` / `c2cCell` from `core/blanket/c2c.ts` (without modifying it) and
  * `writeSegs` / `colorsHeader` from `core/blanket/write.ts` & `colors.ts`.
  */
-import { c2cBodyLines, c2cCell, c2cRows } from '../blanket/c2c';
+import { C2C_TEXT, c2cBodyLines, c2cCell, c2cRows } from '../blanket/c2c';
 import { colorsHeader } from '../blanket/colors';
 import { mergeRuns, type RowLine, type Seg } from '../blanket/write';
 import { analyzeFlatness } from '../flatness';
@@ -193,8 +193,30 @@ function maybeConvertToUK(usText: string, terms: 'US' | 'UK'): string {
  * (including filet open/filled groups like `ch 2, sk next 2 sts, dc in next st`) using uniform
  * `*…* xN` syntax across all techniques. Nested stars are never emitted (`.cro` v2 rule).
  */
+/**
+ * Merge consecutive identical instructions however they were produced (round-3 fix 4): runs of one
+ * stitch from different code paths ("sc in next 2 sts, sc in next st" -> "sc in next 3 sts"), and
+ * repeated fixed steps into one place-by-place instruction ("2 dc in next st, 2 dc in next st" ->
+ * "2 dc in each of next 2 sts", "3 sc in next ch-4 sp" twice -> "3 sc in each of next 2 ch-4 sps").
+ */
+function canonicalSegs(segs: Seg[]): Seg[] {
+  return segs.map((sg) => {
+    if (!sg.fixed) return { ...sg, key: `run:${sg.phrase(1)}|${sg.phrase(2)}` };
+    const text = sg.phrase(1);
+    const m = /^(\d+ )?(.+?) in next (st|ch-\d+ sp)$/.exec(text);
+    if (!m || !m[1]) return sg;
+    const lead = `${m[1]}${m[2]}`;
+    const unit = m[3];
+    return {
+      key: `each:${lead}:${unit}`,
+      n: 1,
+      phrase: (n: number) => (n === 1 ? text : `${lead} in each of next ${n} ${unit}s`),
+    };
+  });
+}
+
 function writeSegs(segs: Seg[], allowRepeat = true): string {
-  let runs = mergeRuns(segs);
+  let runs = mergeRuns(canonicalSegs(segs));
   if (!allowRepeat) return runs.map((s) => s.phrase(s.n)).join(', ');
 
   const isStar = (s: Seg) => s.key.startsWith('star:');
@@ -554,6 +576,30 @@ export function writeRectTapestry(grid: RectGrid, opts: WritePixelOptions): Writ
 
 /* ------------------------------------------------------------------ 2. Rect C2C */
 
+/** One worked C2C tile, written as one bracket into the next tile's space (round-3 fix 4). */
+const C2C_TILE_ONE = '(sl st, ch 3 (counts as dc, sp), 3 dc) in next ch-3 sp';
+const C2C_TILE_MANY = (n: number) => `(sl st, ch 3 (counts as dc, sp), 3 dc) in each of next ${n} ch-3 sps`;
+
+/**
+ * Shorten a C2C body row: every worked tile becomes the one-bracket form above (a run of one colour
+ * becomes "... in each of next N ch-3 sps") and repeating colour sequences become "*...* xN", so a
+ * row of alternating colours no longer spells out "sl st in next ch-3 sp, ch 3 (counts as dc, sp),
+ * 3 dc in same sp" for every tile. Same stitches, same order.
+ */
+export function compactC2cRowText(text: string): string {
+  const NEW = '\u0001N';
+  let t = text.split(C2C_TEXT.newTile).join(NEW);
+  t = t.replace(new RegExp(`\\*${C2C_TEXT.tile.replace(/[()]/g, '\\$&')}\\* x(\\d+)`, 'g'), '\u0001T$1');
+  t = t.split(C2C_TEXT.tile).join('\u0001T1');
+  const segs: Seg[] = t.split(', ').map((part) => {
+    if (part === NEW) return fixedSeg('c2c:new', C2C_TEXT.newTile);
+    const tile = /^\u0001T(\d+)$/.exec(part);
+    if (tile) return { key: 'c2c:tile', n: Number(tile[1]), phrase: (n: number) => (n === 1 ? C2C_TILE_ONE : C2C_TILE_MANY(n)) };
+    return fixedSeg(`c2c:${part}`, part);
+  });
+  return writeSegs(segs, true);
+}
+
 export function writeRectC2C(grid: RectGrid, opts: WritePixelOptions): WrittenPixelPattern {
   const W = grid.width;
   const H = grid.height;
@@ -583,7 +629,7 @@ export function writeRectC2C(grid: RectGrid, opts: WritePixelOptions): WrittenPi
     const runText = dr ? summarizeRuns(dr.cells.map(([i, j]) => colorLabel(tileColors[i][j]))) : '';
     return {
       n: line.n,
-      text: line.text,
+      text: compactC2cRowText(line.text),
       count: line.count,
       ...(runText ? { comments: [`Row ${line.n} tiles: ${runText}.`] } : {}),
       ...(labelColor ? { color: labelColor } : {}),
@@ -591,7 +637,7 @@ export function writeRectC2C(grid: RectGrid, opts: WritePixelOptions): WrittenPi
   });
 
   const dims = gridDimensionsMm(grid, opts.params);
-  const c2cNote = `Corner-to-corner tiles worked diagonally from bottom-left to top-right, seen from the right side (the side facing you on Row 1). Row 1 starts in the bottom-left corner; odd rows are worked up and to the left, even rows down and to the right. Each tile is sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp. ${COLOR_CHANGE_NOTE}`;
+  const c2cNote = `Corner-to-corner tiles worked diagonally from bottom-left to top-right, seen from the right side (the side facing you on Row 1). Row 1 starts in the bottom-left corner; odd rows are worked up and to the left, even rows down and to the right. Each row starts a new tile (ch 6, dc in 4th ch from hook, dc in next 2 ch) or slips over the last one (sl st in next 3 sts); every other tile is one bracket worked into the next tile's ch-3 space: (sl st, ch 3 (counts as dc, sp), 3 dc) in next ch-3 sp. ${COLOR_CHANGE_NOTE}`;
   const headers = makeHeaders(grid, { ...opts, notes: opts.notes ? `${opts.notes} ${c2cNote}` : c2cNote }, used, dims);
   const body = formatRowRanges(rows, 'Row');
   const usText = [...headers, '', ...body, 'Fasten off.'].join('\n');
@@ -1297,30 +1343,52 @@ function emitRoundFiletUs(
     const c = lastPlan.openChains;
     const rimRadius = lastPlan.radiusMm + stitchParam(opts.params, 'sc').height;
     const idealRim = Math.round((TAU * rimRadius) / stitchParam(opts.params, 'sc').width) + rimExtraOffset;
-    const baseRim = S * (1 + f);
-    const deltaRim = idealRim - baseRim;
-    const extraSpokes = Math.max(0, Math.min(S, deltaRim));
-    const incSpokes = increaseTargets(S, S + extraSpokes, grid.rings + 1);
-    const spaceCount = Math.max(1, f + (deltaRim < 0 ? Math.ceil(deltaRim / Math.max(1, S)) : 0));
+    // The rim aims at the stitch count a flat sc round needs at this radius (round-3 fix 4: the old
+    // rim capped its extra stitches at one per spoke and came out ~10% short). One sc on every spoke,
+    // one sc in every stitch of a filled block, and the rest shared evenly between the open spaces
+    // (their counts differ by at most one, spread evenly round the circle).
+    const nFilledSectors = prevCells.slice(0, S).filter(Boolean).length;
+    const nOpen = S - nFilledSectors;
+    const fixedPart = S + nFilledSectors * f;
+    const spaceTotal = nOpen > 0 ? Math.max(nOpen, idealRim - fixedPart) : 0;
+    const perSpace = nOpen > 0 ? Math.floor(spaceTotal / nOpen) : 0;
+    // On a k-fold symmetric round the extra stitches repeat in every wedge (rounded to a multiple
+    // of k, a difference of under k/2 sts), so the round reads as one repeat
+    const k = grid.symmetryOrder && grid.symmetryOrder > 1 && S % grid.symmetryOrder === 0 ? grid.symmetryOrder : 1;
+    const wedge = S / k;
+    const periodic = k > 1 && prevCells.slice(0, S).every((v, j) => v === prevCells[j % wedge]);
+    let rem = nOpen > 0 ? spaceTotal - perSpace * nOpen : 0;
+    const extraSpaces = new Set<number>();
+    if (periodic && nOpen % k === 0) {
+      const openPerWedge = nOpen / k;
+      const perWedge = Math.min(openPerWedge, Math.round(rem / k));
+      rem = perWedge * k;
+      for (let w = 0; w < k; w++) {
+        for (let q = 0; q < perWedge; q++) extraSpaces.add(w * openPerWedge + Math.floor(((q + 0.5) * openPerWedge) / perWedge));
+      }
+    } else {
+      for (let q = 0; q < rem; q++) extraSpaces.add(Math.floor(((q + 0.5) * nOpen) / rem));
+    }
+    // with no open space at all, the filled blocks take the difference
+    const filledTarget = nOpen === 0 && nFilledSectors > 0 ? Math.max(nFilledSectors, idealRim - S) : nFilledSectors * f;
+    const perFilled = nFilledSectors > 0 ? Math.floor(filledTarget / nFilledSectors) : 0;
+    const extraFilled = nFilledSectors > 0 ? filledTarget - perFilled * nFilledSectors : 0;
+    const extraFilledAt = new Set<number>();
+    for (let q = 0; q < extraFilled; q++) extraFilledAt.add(Math.floor(((q + 0.5) * nFilledSectors) / extraFilled));
 
     const segs: Seg[] = [fixedSeg('tch', 'ch 1')];
     let rimSts = 0;
+    let openIdx = 0;
+    let filledIdx = 0;
     for (let j = 0; j < S; j++) {
-      const spokeCount = incSpokes.has(j) ? 2 : 1;
-      if (j === 0) {
-        segs.push(fixedSeg(`rim0:${spokeCount}`, spokeCount === 2 ? '2 sc in same st' : 'sc in same st'));
-      } else if (spokeCount === 2) {
-        segs.push(fixedSeg('riminc', '2 sc in next st'));
-      } else {
-        segs.push(stInNextSeg('sc', 'rim:sc'));
-      }
-      rimSts += spokeCount;
+      segs.push(j === 0 ? fixedSeg('rim0:1', 'sc in same st') : stInNextSeg('sc', 'rim:sc'));
+      rimSts += 1;
       if (prevCells[j]) {
-        const fillRim = deltaRim < 0 ? Math.max(1, Math.min(f, spaceCount)) : f;
+        const fillRim = perFilled + (extraFilledAt.has(filledIdx++) ? 1 : 0);
         distributeStitches(segs, 'sc', fillRim, f);
         rimSts += fillRim;
       } else {
-        const scInSp = Math.max(1, deltaRim > S ? f + Math.floor((deltaRim - S) / S) : spaceCount);
+        const scInSp = perSpace + (extraSpaces.has(openIdx++) ? 1 : 0);
         segs.push(fixedSeg(`rimsp:${scInSp}:${c}`, scInSp === 1 ? `sc in next ch-${c} sp` : `${scInSp} sc in next ch-${c} sp`));
         rimSts += scInSp;
       }
@@ -1422,6 +1490,29 @@ export function writeRoundFilet(grid: RoundGrid, opts: WritePixelOptions): Writt
       }
       if (!changed) break;
       built = emitRoundFiletUs(grid, plan, opts, rimExtraOffset);
+    }
+  }
+
+  // The finishing sc round: aim at the count the flatness check itself asks for, not just "within
+  // tolerance" (round-3 fix 4: a 106-st rim was 11 sts short yet reported as lying flat).
+  if (adapt && grid.finishingRound && grid.rings > 0) {
+    const wsc = stitchParam(opts.params, 'sc').width;
+    for (let pass = 0; pass < 3; pass++) {
+      const compiled = compilePattern(built.usText);
+      if (!compiled.pattern) break;
+      const rep = analyzeFlatness(compiled.pattern.graph, opts.params, { rule: 'v0.4.4' });
+      const rim = rep.rounds[grid.rings];
+      if (!rim) break;
+      const need = rim.fit?.need ?? TAU * rim.rho;
+      const step = Math.round((need - rim.c) / wsc);
+      if (Math.abs(step) < 2) break;
+      const trial = emitRoundFiletUs(grid, plan, opts, rimExtraOffset + step);
+      const trialCompiled = compilePattern(trial.usText);
+      if (!trialCompiled.pattern) break;
+      const trialRep = analyzeFlatness(trialCompiled.pattern.graph, opts.params, { rule: 'v0.4.4' });
+      if (!trialRep.rounds.every((r) => r.class === 'flat' && !r.slackOnly)) break;
+      rimExtraOffset += step;
+      built = trial;
     }
   }
 

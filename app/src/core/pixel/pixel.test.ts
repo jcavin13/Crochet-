@@ -13,7 +13,7 @@ import { PALETTES, paletteFrom } from '../blanket/colors';
 import { analyzeFlatness } from '../flatness';
 import { validateGraph } from '../graph';
 import { compilePattern } from '../notation';
-import { paramSetById, paramsFile } from '../params';
+import { paramSetById, paramsFile, stitchParam } from '../params';
 import {
   CARRIED_BAND_GAP_ROWS,
   DEFAULT_CHECK_THRESHOLDS,
@@ -773,12 +773,12 @@ describe('C2, R5 & Q1: deterministic seeded generators, variety gate & 35 golden
     }
     expect(actual).toEqual({
       'rect-tapestry': ['22e7623a', 'df6772c0', '41bbf812', '65fde048', '77866926'],
-      'rect-c2c': ['86613e09', '87fefbd4', '4dbbc0e4', 'bc9f734d', '324499de'],
+      'rect-c2c': ['9a84a3d8', '2fc8bc22', 'ebc5339b', 'e10e1442', 'f07eeacf'],
       'rect-filet': ['67d7590d', 'c228b3ef', '759ecb67', '56b6bd83', '9eae19cc'],
       'rect-relief': ['f51163ef', '3c91de2f', '8fe29ba7', '4063be03', 'fbf0bd3c'],
-      'round-tapestry': ['f8108fb9', '33a27846', '8ec204a9', '424a2586', 'a3820388'],
+      'round-tapestry': ['9d079f9e', '45fa416b', '0957a2c4', '6704c0af', '3ac792ab'],
       'round-filet': ['c90baf60', '21327a92', 'c1a8cc3c', '2e547b3f', '9bddbd78'],
-      'round-relief': ['9f9bff1c', '9dd6ea33', '0e27ba34', '94763812', '4831668a'],
+      'round-relief': ['31d599c5', '314c76f9', '804c3654', '69fdbc55', '4831668a'],
     });
   });
 });
@@ -922,6 +922,58 @@ describe('round-3 fix 3: round relief increases are worked as plain stitches, po
       expect(verifyPixelGraph(compileClean(t, `relief#${seed}`).graph, gg, WORSTED).wrongCells, `relief#${seed}`).toBe(0);
     }
     expect(doubled).toBeLessThanOrEqual(12);
+  });
+});
+
+describe('round-3 fix 4: short written lines, consecutive identical instructions merged, honest rim count', () => {
+  const rowLines = (t: string) => t.split('\n').filter((l) => /^(Row|Rnd)s? /.test(l));
+
+  it('C2C writes each tile as one bracket and runs of a colour as "in each of next N ch-3 sps"', () => {
+    for (const g of [buildPixelExample('rect-c2c-nested-square')!, generatePixelDesign({ seed: 4, technique: 'rect-c2c', params: WORSTED })]) {
+      const text = writePixelPattern(g, { params: WORSTED }).text;
+      expect(text).not.toContain('sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp');
+      expect(text).toContain('(sl st, ch 3 (counts as dc, sp), 3 dc) in ');
+      const pat = compileClean(text, 'c2c-compact');
+      expect(verifyPixelGraph(pat.graph, g, WORSTED).wrongCells).toBe(0);
+    }
+    // one bracket per run of one colour (not one spelled-out tile per tile)
+    const nested = writePixelPattern(buildPixelExample('rect-c2c-nested-square')!, { params: WORSTED }).text;
+    for (const line of rowLines(nested)) {
+      const brackets = (line.match(/\(sl st, ch 3/g) ?? []).length;
+      const changes = (line.match(/change to /g) ?? []).length;
+      expect(brackets, line.slice(0, 30)).toBeLessThanOrEqual(changes + 1);
+    }
+    const row2 = rowLines(nested).find((l) => l.startsWith('Row 2:') || l.startsWith('Row 2 ('))!;
+    expect(row2.length).toBeLessThan(155); // 160 with the spelled-out tile
+  });
+
+  it('never leaves two consecutive identical instructions unmerged, on any example or generated design', () => {
+    const texts = PIXEL_EXAMPLES.map((e) => writePixelPattern(e.build(), { params: paramSetById(e.paramsId)! }).text);
+    for (const tech of PIXEL_TECHNIQUES) {
+      for (let seed = 1; seed <= 4; seed++) texts.push(writePixelPattern(generatePixelDesign({ seed, technique: tech, params: WORSTED }), { params: WORSTED }).text);
+    }
+    for (const t of texts) {
+      for (const line of rowLines(t)) {
+        expect(line, line).not.toMatch(/(?:^|, )([a-z][a-z ]*?) in next (?:\d+ sts|st), \1 in next (?:\d+ sts|st)(?=,|\.| join)/);
+        expect(line, line).not.toMatch(/(?:^|, )(\d+ [a-z]+) in next st, \1 in next st(?=,|\.| join)/);
+      }
+    }
+  });
+
+  it('the block wheel rim is one short repeat and its count is what the flatness check asks for', () => {
+    const g = buildPixelExample('round-filet-compass-medallion')!;
+    const w = writePixelPattern(g, { params: THREAD });
+    const lines = rowLines(w.text);
+    for (const l of lines) expect(l.length, l.slice(0, 40)).toBeLessThan(450);
+    const rim = lines[lines.length - 1];
+    expect(rim).toMatch(/\*.*\* x\d/);
+    const pat = compileClean(w.text, 'block-wheel');
+    const flat = analyzeFlatness(pat.graph, THREAD, { rule: 'v0.4.4' });
+    const last = flat.rounds[flat.rounds.length - 1];
+    expect(last.class).toBe('flat');
+    const need = last.fit?.need ?? 2 * Math.PI * last.rho;
+    // within 2 sc of the flat count (it was 11 short, reported as lying flat)
+    expect(Math.abs(need - last.c) / stitchParam(THREAD, 'sc').width).toBeLessThan(2.5);
   });
 });
 

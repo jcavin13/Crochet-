@@ -5,52 +5,52 @@ params: dk-3_4.0mm
 colors: A Red #d64545; C Yellow #f2cf4a
 source: Original geometric pixel crochet pattern
 license: CC0-1.0
-notes: Corner-to-corner tiles worked diagonally from bottom-left to top-right, seen from the right side (the side facing you on Row 1). Row 1 starts in the bottom-left corner; odd rows are worked up and to the left, even rows down and to the right. Each tile is sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp. Change colour on the last yarn-over and pull-through of the stitch immediately before the new colour. Estimated size 14.7 cm x 14.7 cm (DK (CYC 3), 4.0 mm hook; estimated gauge, not measured).
+notes: Corner-to-corner tiles worked diagonally from bottom-left to top-right, seen from the right side (the side facing you on Row 1). Row 1 starts in the bottom-left corner; odd rows are worked up and to the left, even rows down and to the right. Each row starts a new tile (ch 6, dc in 4th ch from hook, dc in next 2 ch) or slips over the last one (sl st in next 3 sts); every other tile is one bracket worked into the next tile's ch-3 space: (sl st, ch 3 (counts as dc, sp), 3 dc) in next ch-3 sp. Change colour on the last yarn-over and pull-through of the stitch immediately before the new colour. Estimated size 14.7 cm x 14.7 cm (DK (CYC 3), 4.0 mm hook; estimated gauge, not measured).
 
 # Row 1 tiles: 1 Yellow (C).
 Row 1 (C): ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next 2 ch. (1 ch-3 sp)
 # Row 2 tiles: 1 Red (A), 1 Yellow (C).
-Row 2 (A): ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next 2 ch, change to C, sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp. (2 ch-3 sps)
+Row 2 (A): ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next 2 ch, change to C, (sl st, ch 3 (counts as dc, sp), 3 dc) in next ch-3 sp. (2 ch-3 sps)
 # Row 3 tiles: 2 Yellow (C), 1 Red (A).
-Row 3: ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next 2 ch, sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp, change to A, sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp. (3 ch-3 sps)
+Row 3: ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next 2 ch, (sl st, ch 3 (counts as dc, sp), 3 dc) in next ch-3 sp, change to A, (sl st, ch 3 (counts as dc, sp), 3 dc) in next ch-3 sp. (3 ch-3 sps)
 # Row 4 tiles: 2 Red (A), 2 Yellow (C).
-Row 4: ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next 2 ch, sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp, change to C, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2. (4 ch-3 sps)
+Row 4: ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next 2 ch, (sl st, ch 3 (counts as dc, sp), 3 dc) in next ch-3 sp, change to C, (sl st, ch 3 (counts as dc, sp), 3 dc) in each of next 2 ch-3 sps. (4 ch-3 sps)
 # Row 5 tiles: 3 Yellow (C), 2 Red (A).
-Row 5: ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next 2 ch, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2, change to A, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2. (5 ch-3 sps)
+Row 5: ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next 2 ch, (sl st, ch 3 (counts as dc, sp), 3 dc) in each of next 2 ch-3 sps, change to A, (sl st, ch 3 (counts as dc, sp), 3 dc) in each of next 2 ch-3 sps. (5 ch-3 sps)
 # Row 6 tiles: 3 Red (A), 3 Yellow (C).
-Row 6: ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next 2 ch, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2, change to C, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x3. (6 ch-3 sps)
+Row 6: ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next 2 ch, (sl st, ch 3 (counts as dc, sp), 3 dc) in each of next 2 ch-3 sps, change to C, (sl st, ch 3 (counts as dc, sp), 3 dc) in each of next 3 ch-3 sps. (6 ch-3 sps)
 # Row 7 tiles: 4 Yellow (C), 3 Red (A).
-Row 7: ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next 2 ch, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x3, change to A, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x3. (7 ch-3 sps)
+Row 7: ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next 2 ch, (sl st, ch 3 (counts as dc, sp), 3 dc) in each of next 3 ch-3 sps, change to A, (sl st, ch 3 (counts as dc, sp), 3 dc) in each of next 3 ch-3 sps. (7 ch-3 sps)
 # Row 8 tiles: 4 Red (A), 4 Yellow (C).
-Row 8: ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next 2 ch, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x3, change to C, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x4. (8 ch-3 sps)
+Row 8: ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next 2 ch, (sl st, ch 3 (counts as dc, sp), 3 dc) in each of next 3 ch-3 sps, change to C, (sl st, ch 3 (counts as dc, sp), 3 dc) in each of next 4 ch-3 sps. (8 ch-3 sps)
 # Row 9 tiles: 5 Yellow (C), 4 Red (A).
-Row 9: ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next 2 ch, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x4, change to A, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x4. (9 ch-3 sps)
+Row 9: ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next 2 ch, (sl st, ch 3 (counts as dc, sp), 3 dc) in each of next 4 ch-3 sps, change to A, (sl st, ch 3 (counts as dc, sp), 3 dc) in each of next 4 ch-3 sps. (9 ch-3 sps)
 # Row 10 tiles: 5 Red (A), 5 Yellow (C).
-Row 10: ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next 2 ch, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x4, change to C, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x5. (10 ch-3 sps)
+Row 10: ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next 2 ch, (sl st, ch 3 (counts as dc, sp), 3 dc) in each of next 4 ch-3 sps, change to C, (sl st, ch 3 (counts as dc, sp), 3 dc) in each of next 5 ch-3 sps. (10 ch-3 sps)
 # Row 11 tiles: 6 Yellow (C), 5 Red (A).
-Row 11: ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next 2 ch, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x5, change to A, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x5. (11 ch-3 sps)
+Row 11: ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next 2 ch, (sl st, ch 3 (counts as dc, sp), 3 dc) in each of next 5 ch-3 sps, change to A, (sl st, ch 3 (counts as dc, sp), 3 dc) in each of next 5 ch-3 sps. (11 ch-3 sps)
 # Row 12 tiles: 12 Yellow (C).
-Row 12 (C): ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next 2 ch, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x11. (12 ch-3 sps)
+Row 12 (C): ch 6, dc in 4th ch from hook (skipped ch count as dc, sp), dc in next 2 ch, (sl st, ch 3 (counts as dc, sp), 3 dc) in each of next 11 ch-3 sps. (12 ch-3 sps)
 # Row 13 tiles: 5 Red (A), 6 Yellow (C).
-Row 13: sl st in next 3 sts, change to A, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x5, change to C, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x6, sk next ch-3 sp. (11 ch-3 sps)
+Row 13: sl st in next 3 sts, change to A, (sl st, ch 3 (counts as dc, sp), 3 dc) in each of next 5 ch-3 sps, change to C, (sl st, ch 3 (counts as dc, sp), 3 dc) in each of next 6 ch-3 sps, sk next ch-3 sp. (11 ch-3 sps)
 # Row 14 tiles: 5 Yellow (C), 5 Red (A).
-Row 14: sl st in next 3 sts, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x5, change to A, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x5, sk next ch-3 sp. (10 ch-3 sps)
+Row 14: sl st in next 3 sts, (sl st, ch 3 (counts as dc, sp), 3 dc) in each of next 5 ch-3 sps, change to A, (sl st, ch 3 (counts as dc, sp), 3 dc) in each of next 5 ch-3 sps, sk next ch-3 sp. (10 ch-3 sps)
 # Row 15 tiles: 4 Red (A), 5 Yellow (C).
-Row 15: sl st in next 3 sts, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x4, change to C, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x5, sk next ch-3 sp. (9 ch-3 sps)
+Row 15: sl st in next 3 sts, (sl st, ch 3 (counts as dc, sp), 3 dc) in each of next 4 ch-3 sps, change to C, (sl st, ch 3 (counts as dc, sp), 3 dc) in each of next 5 ch-3 sps, sk next ch-3 sp. (9 ch-3 sps)
 # Row 16 tiles: 4 Yellow (C), 4 Red (A).
-Row 16: sl st in next 3 sts, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x4, change to A, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x4, sk next ch-3 sp. (8 ch-3 sps)
+Row 16: sl st in next 3 sts, (sl st, ch 3 (counts as dc, sp), 3 dc) in each of next 4 ch-3 sps, change to A, (sl st, ch 3 (counts as dc, sp), 3 dc) in each of next 4 ch-3 sps, sk next ch-3 sp. (8 ch-3 sps)
 # Row 17 tiles: 3 Red (A), 4 Yellow (C).
-Row 17: sl st in next 3 sts, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x3, change to C, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x4, sk next ch-3 sp. (7 ch-3 sps)
+Row 17: sl st in next 3 sts, (sl st, ch 3 (counts as dc, sp), 3 dc) in each of next 3 ch-3 sps, change to C, (sl st, ch 3 (counts as dc, sp), 3 dc) in each of next 4 ch-3 sps, sk next ch-3 sp. (7 ch-3 sps)
 # Row 18 tiles: 3 Yellow (C), 3 Red (A).
-Row 18: sl st in next 3 sts, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x3, change to A, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x3, sk next ch-3 sp. (6 ch-3 sps)
+Row 18: sl st in next 3 sts, (sl st, ch 3 (counts as dc, sp), 3 dc) in each of next 3 ch-3 sps, change to A, (sl st, ch 3 (counts as dc, sp), 3 dc) in each of next 3 ch-3 sps, sk next ch-3 sp. (6 ch-3 sps)
 # Row 19 tiles: 2 Red (A), 3 Yellow (C).
-Row 19: sl st in next 3 sts, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2, change to C, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x3, sk next ch-3 sp. (5 ch-3 sps)
+Row 19: sl st in next 3 sts, (sl st, ch 3 (counts as dc, sp), 3 dc) in each of next 2 ch-3 sps, change to C, (sl st, ch 3 (counts as dc, sp), 3 dc) in each of next 3 ch-3 sps, sk next ch-3 sp. (5 ch-3 sps)
 # Row 20 tiles: 2 Yellow (C), 2 Red (A).
-Row 20: sl st in next 3 sts, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2, change to A, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2, sk next ch-3 sp. (4 ch-3 sps)
+Row 20: sl st in next 3 sts, (sl st, ch 3 (counts as dc, sp), 3 dc) in each of next 2 ch-3 sps, change to A, (sl st, ch 3 (counts as dc, sp), 3 dc) in each of next 2 ch-3 sps, sk next ch-3 sp. (4 ch-3 sps)
 # Row 21 tiles: 1 Red (A), 2 Yellow (C).
-Row 21: sl st in next 3 sts, sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp, change to C, *sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp* x2, sk next ch-3 sp. (3 ch-3 sps)
+Row 21: sl st in next 3 sts, (sl st, ch 3 (counts as dc, sp), 3 dc) in next ch-3 sp, change to C, (sl st, ch 3 (counts as dc, sp), 3 dc) in each of next 2 ch-3 sps, sk next ch-3 sp. (3 ch-3 sps)
 # Row 22 tiles: 1 Yellow (C), 1 Red (A).
-Row 22: sl st in next 3 sts, sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp, change to A, sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp, sk next ch-3 sp. (2 ch-3 sps)
+Row 22: sl st in next 3 sts, (sl st, ch 3 (counts as dc, sp), 3 dc) in next ch-3 sp, change to A, (sl st, ch 3 (counts as dc, sp), 3 dc) in next ch-3 sp, sk next ch-3 sp. (2 ch-3 sps)
 # Row 23 tiles: 1 Yellow (C).
-Row 23: sl st in next 3 sts, change to C, sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp, sk next ch-3 sp. (1 ch-3 sp)
+Row 23: sl st in next 3 sts, change to C, (sl st, ch 3 (counts as dc, sp), 3 dc) in next ch-3 sp, sk next ch-3 sp. (1 ch-3 sp)
 Fasten off.
