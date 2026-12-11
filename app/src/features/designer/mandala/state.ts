@@ -44,11 +44,11 @@ export interface MandalaState {
    */
   engine?: Engine;
   /**
-   * "Surprise me" version: 5 (generators v7) is the only one. A save made with an earlier version
-   * opens on 5: a seed is the same design only within one version of the app (decision 65), and a
-   * saved pattern keeps its text.
+   * "Surprise me" version: 6 (issues G10: version 5's draws on engine 8) is the only one. A save made
+   * with an earlier version opens on 6: a seed is the same design only within one version of the app
+   * (decision 65), and a saved pattern keeps its text.
    */
-  surprise?: 5;
+  surprise?: 6;
   /**
    * The growth style ('vintage': the count held, one late ×3 – ×6 re-cut; 'double': one ×2 or ×1.5
    * step). Absent: the seed chooses.
@@ -74,7 +74,7 @@ export const initialMandala: MandalaState = {
   seed: 7,
   anySymmetry: false,
   presetId: first.id,
-  surprise: 5,
+  surprise: 6,
 };
 
 /** Orders "let the variation choose the symmetry" draws from (P16: odd orders as freely as even ones). */
@@ -110,9 +110,9 @@ export function migrateMandala(saved: unknown): MandalaState {
     anySymmetry: s.anySymmetry === true,
     presetId: typeof s.presetId === 'string' ? s.presetId : undefined,
     ...(typeof s.mirror === 'boolean' ? { mirror: s.mirror } : {}),
-    ...(s.engine === 2 || s.engine === 3 || s.engine === 4 || s.engine === 5 || s.engine === 6 || s.engine === 7 ? { engine: s.engine } : {}),
-    // every save opens on the one sampler left (generators v7): its seed draws today's design
-    surprise: 5,
+    ...(s.engine === 2 || s.engine === 3 || s.engine === 4 || s.engine === 5 || s.engine === 6 || s.engine === 7 || s.engine === 8 ? { engine: s.engine } : {}),
+    // every save opens on the one sampler left (version 6): its seed draws today's design
+    surprise: 6,
     ...(s.growth === 'double' || s.growth === 'vintage' ? { growth: s.growth } : {}),
   };
 }
@@ -137,7 +137,7 @@ export function layersSpec(state: MandalaState): MandalaSpec {
 export function surpriseConstraints(state: Pick<MandalaState, 'anySymmetry' | 'symmetry' | 'mirror' | 'growth'>) {
   return {
     symmetry: state.anySymmetry ? SURPRISE_ORDERS : state.symmetry,
-    version: 5 as const,
+    version: 6 as const,
     ...(state.mirror !== undefined ? { mirror: state.mirror } : {}),
     ...(state.growth ? { growth: state.growth } : {}),
   };

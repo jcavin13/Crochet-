@@ -278,7 +278,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
           <div className="dz-seed">
             <label className="dz-label" htmlFor="dz-seed">Variation</label>
             <Input id="dz-seed" inputMode="numeric" value={String(state.random.seed)} onChange={(e) => { const v = parseInt(e.target.value.replace(/\D/g, ''), 10); patchRandom({ seed: Number.isFinite(v) ? v : 0 }); }} />
-            <Button variant="primary" icon="sparkle" disabled={stale} aria-busy={stale} onClick={() => patchRandom({ seed: Math.floor(Math.random() * 1_000_000), version: 7 })}>{stale ? 'Designing…' : 'Another one'}</Button>
+            <Button variant="primary" icon="sparkle" disabled={stale} aria-busy={stale} onClick={() => patchRandom({ seed: Math.floor(Math.random() * 1_000_000), version: 8 })}>{stale ? 'Designing…' : 'Another one'}</Button>
           </div>
           <SeedNote seed={state.random.seed} />
           {!state.random.vintage && !state.random.like && (
@@ -516,7 +516,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
         tools={<>
           <QuickButton icon="grid" pressed={state.mode === 'presets'} onClick={() => { patch({ mode: state.mode === 'presets' ? 'guided' : 'presets' }); setPane('design'); }}>Presets</QuickButton>
           <QuickButton icon="sparkle" pressed={state.mode === 'random'} title="A new design: a random variation"
-            onClick={() => { patch({ mode: 'random', random: { ...state.random, seed: Math.floor(Math.random() * 1_000_000), version: 7 } }); setPane('design'); }}>Surprise me</QuickButton>
+            onClick={() => { patch({ mode: 'random', random: { ...state.random, seed: Math.floor(Math.random() * 1_000_000), version: 8 } }); setPane('design'); }}>Surprise me</QuickButton>
         </>}
         how={<>
           <p>Build a doily layer by layer from the centre out: pick a kind of round for each layer, or take one of the suggestions for what fits next. For every round the designer works out the chain lengths, stitch counts and increases so that it should lie flat, and shows the alternatives it considered.</p>

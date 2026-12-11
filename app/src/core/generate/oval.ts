@@ -38,7 +38,8 @@ export interface OvalSpec {
 }
 
 /** One element of a round: a stitch or a chain space, standing over a side or an end. */
-interface El { kind: 'st' | 'sp'; part: 'side' | 'end' }
+type OvalPart = 'side' | 'end';
+interface El { kind: 'st' | 'sp'; part: OvalPart }
 /** One action of a round over one element below. */
 interface Act { take: number; text: (where: string) => string; out: El[] }
 
@@ -46,11 +47,66 @@ const STITCHES_IN_DISC: Record<OvalStitch, number> = { sc: 6, hdc: 8, dc: 12 };
 const SKIP_FROM_HOOK: Record<OvalStitch, number> = { sc: 2, hdc: 3, dc: 4 };
 const ord = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`;
 
-/** The k (of m) positions that take an increase, spread evenly and symmetrically about the end's middle. */
+/**
+ * The k (of m) positions that take an increase, spread evenly and symmetrically about the end's
+ * middle: position j and m − 1 − j together, the middle one alone when k and m are odd (issues G12:
+ * the even spread `⌊(i + ½)·m / k⌋` put a pair of an end's increases one place off its middle, so
+ * every oval lost its mirror at its second increase round). An odd k on an even end has no symmetric
+ * spread; it keeps the even one.
+ */
 function spreadIncreases(m: number, k: number): boolean[] {
   const out = Array<boolean>(m).fill(false);
   if (k <= 0) return out;
+  if (k >= m) return out.fill(true);
+  if (k % 2 === 0 || m % 2 === 1) {
+    for (let i = 0; i < Math.floor(k / 2); i++) {
+      const j = Math.floor(((i + 0.5) * m) / k);
+      out[j] = true;
+      out[m - 1 - j] = true;
+    }
+    if (k % 2) out[(m - 1) / 2] = true;
+    if (out.filter(Boolean).length === k) return out;
+    out.fill(false);
+  }
   for (let i = 0; i < k; i++) out[Math.min(m - 1, Math.floor(((i + 0.5) * m) / k))] = true;
+  return out;
+}
+
+/**
+ * Where the picots of an edge go: after which actions, spread about every `every` stitches within
+ * each run of actions over one part (a side or an end) and symmetric about the run's middle, so the
+ * edge keeps the oval's two mirrors (issues G12: a running count from the round start broke even the
+ * half turn). `parts` and `sts` per action; the runs are read round the circle.
+ */
+function picotPlaces(parts: OvalPart[], sts: number[], every: number): Set<number> {
+  const n = parts.length;
+  const out = new Set<number>();
+  const start = parts.findIndex((p, i) => p !== parts[(i - 1 + n) % n]);
+  if (start < 0) return out;
+  for (let i = 0; i < n;) {
+    const s = (start + i) % n;
+    let r = 1;
+    while (i + r < n && parts[(start + i + r) % n] === parts[s]) r++;
+    const idx = Array.from({ length: r }, (_, j) => (s + j) % n);
+    const S = idx.reduce((a, j) => a + sts[j], 0);
+    // after action t of the run (t = 0 … r − 2: inside the run); t mirrors r − 2 − t
+    const cum: number[] = [];
+    idx.reduce((a, j, t) => (cum[t] = a + sts[j]), 0);
+    let q = Math.round(S / every);
+    if (q % 2 === 1 && r % 2 === 1) q--;
+    q = Math.min(q, r - 1);
+    const pick = new Set<number>();
+    for (let k = 0; k < Math.floor(q / 2); k++) {
+      const want = ((k + 0.5) * S) / q;
+      let t = 0;
+      for (let u = 0; u < r - 1; u++) if (Math.abs(cum[u] - want) < Math.abs(cum[t] - want)) t = u;
+      if (t >= r - 2 - t) break;
+      pick.add(t); pick.add(r - 2 - t);
+    }
+    if (q % 2 === 1) pick.add((r - 2) / 2);
+    for (const t of pick) out.add(idx[t]);
+    i += r;
+  }
   return out;
 }
 
@@ -88,15 +144,11 @@ function roundActs(r: OvalRound, below: El[], k: number): Act[] | null {
   const extra = r.kind === 'beading' ? below.map(() => 0) : extraPerElement(below, k);
   if (r.kind === 'solid' || r.kind === 'picot') {
     const s = r.kind === 'solid' ? r.st : 'sc';
-    let made = 0;
+    const picots = r.kind === 'picot' ? picotPlaces(below.map((e) => e.part), extra.map((x) => 1 + x), r.every) : new Set<number>();
     return below.map((e, i) => {
       const n = 1 + extra[i];
       const out: El[] = Array.from({ length: n }, () => ({ kind: 'st', part: e.part }));
-      let picot = false;
-      if (r.kind === 'picot') {
-        made += n;
-        if (made >= r.every) { picot = true; made = 0; }
-      }
+      const picot = picots.has(i);
       return { take: 1, out, text: (w) => `${n > 1 ? `${n} ${s}` : s} in ${w}${picot ? ', picot' : ''}` };
     });
   }
@@ -105,15 +157,37 @@ function roundActs(r: OvalRound, below: El[], k: number): Act[] | null {
   if (below.some((e) => e.kind !== 'st')) return null;
   const acts: Act[] = [];
   const runs = endRuns(below);
-  const kind = new Map<number, 'double' | 'skip'>();
+  const kind = new Map<number, 'double' | 'skip' | 'skipBefore'>();
   for (const [s, len] of runs) {
     const pos = spreadIncreases(len, Math.min(len, Math.abs(k)));
-    for (let i = 0; i < len; i++) if (pos[i]) kind.set((s + i) % below.length, k > 0 ? 'double' : 'skip');
+    for (let i = 0; i < len; i++) {
+      if (!pos[i]) continue;
+      // a skip past the end's middle is the mirror image of one before it: `sk next st, dc in next
+      // st, ch 1` (issues G12); never at the round's first stitch, which the round starts in
+      const at = (s + i - 1 + below.length) % below.length;
+      if (k < 0 && 2 * i > len - 1 && i > 0 && at !== 0 && !kind.has(at)) kind.set(at, 'skipBefore');
+      else kind.set((s + i) % below.length, k > 0 ? 'double' : 'skip');
+    }
   }
+  // the beads along a side: each `dc, ch 1` over two stitches (`sk 1`) or over one, the dc landing
+  // on stitches placed alike from either end of the side — the first and the last stitch included,
+  // the gaps between them a palindrome of 2s with as few 1s as can be (issues G12: pairs from the
+  // side's start left the dc half a stitch off the side's middle whenever the side was even)
+  const gapsOf = (n: number): number[] => {
+    const twos = (k: number) => Array<number>(k).fill(2);
+    if (n % 2 === 0) return twos(n / 2);
+    const p = (n - 1) / 2;
+    if (p % 2 === 0) return [...twos(p / 2), 1, ...twos(p / 2)];
+    const h = (n - 3) / 4, a = Math.floor(h / 2), b = h - a;
+    return [...twos(a), 1, ...twos(b), 1, ...twos(b), 1, ...twos(a)];
+  };
+  const sideTakes = (L: number): number[] => [...gapsOf(L - 1), 1];
+  let side: number[] = [];
   for (let i = 0; i < below.length;) {
     const e = below[i];
     if (e.part === 'side') {
-      const pair = i + 1 < below.length && below[i + 1].part === 'side';
+      if (!side.length) { let L = 0; while (i + L < below.length && below[i + L].part === 'side') L++; side = sideTakes(L); }
+      const pair = side.shift() === 2;
       acts.push({ take: pair ? 2 : 1, out: [{ kind: 'st', part: 'side' }, { kind: 'sp', part: 'side' }], text: (w) => `dc in ${w}, ch 1${pair ? ', sk next st' : ''}` });
       i += pair ? 2 : 1;
       continue;
@@ -121,6 +195,9 @@ function roundActs(r: OvalRound, below: El[], k: number): Act[] | null {
     const how = kind.get(i);
     if (how === 'skip' && i + 1 < below.length && below[i + 1].part === 'end') {
       acts.push({ take: 2, out: [{ kind: 'st', part: 'end' }, { kind: 'sp', part: 'end' }], text: (w) => `dc in ${w}, ch 1, sk next st` });
+      i += 2;
+    } else if (how === 'skipBefore' && i + 1 < below.length && below[i + 1].part === 'end') {
+      acts.push({ take: 2, out: [{ kind: 'st', part: 'end' }, { kind: 'sp', part: 'end' }], text: (w) => `sk ${w}, dc in next st, ch 1` });
       i += 2;
     } else if (how === 'double') {
       acts.push({ take: 1, out: [{ kind: 'st', part: 'end' }, { kind: 'sp', part: 'end' }, { kind: 'st', part: 'end' }, { kind: 'sp', part: 'end' }], text: (w) => `(dc, ch 1, dc, ch 1) in ${w}` });
@@ -130,6 +207,13 @@ function roundActs(r: OvalRound, below: El[], k: number): Act[] | null {
       i++;
     }
   }
+  // the chain space after an end's last bead stands where the side begins: labelled so, each part's
+  // run is centred on the oval's axis (the end's beads about its middle bead, the side's about its
+  // middle one), and the round above spreads its increases about the right place (issues G12)
+  acts.forEach((act, j) => {
+    const last = act.out[act.out.length - 1];
+    if (last.part === 'end' && last.kind === 'sp' && acts[(j + 1) % acts.length].out[0].part === 'side') act.out[act.out.length - 1] = { ...last, part: 'side' };
+  });
   return acts;
 }
 
@@ -255,7 +339,11 @@ export function generateOval(d: OvalDesign, params: ParamSet): GenerateResult {
       // flat as a plain round: not by its fans scalloping the edge, its stitches packed on a chain,
       // loose chain loops or blocking — each leaves the next round too much to take up
       const plain = (fr.slackOnly ? 0.5 : 0) + (fr.afterBlocking ? 0.3 : 0) + (fr.fit?.kind === 'scallop' ? 0.5 : 0) + (fr.fit?.packed ? 0.3 : 0);
-      const score = bad + (fr.class === 'flat' ? 0 : 10) + plain + Math.abs(fr.e);
+      // an odd number of increases on an end of even length cannot sit symmetrically about the end's
+      // middle (the oval loses its mirrors): preferred only when no symmetric count is as flat
+      // (a beading's skip, `dc, ch 1, sk next st`, is never its own mirror image)
+      const lopsided = ends.some((len) => (len % 2 === 0 || r.kind === 'beading' && k < 0) && Math.abs(k) % 2 === 1 && Math.abs(k) < len) ? 0.25 : 0;
+      const score = bad + (fr.class === 'flat' ? 0 : 10) + plain + Math.abs(fr.e) + lopsided;
       if (!best || score < best.score - 1e-9) best = { score, line: w.line, out: w.out };
       // more increases only make it fuller: stop once past flat with a flat round in hand
       if (best.score < 10 && fr.e > 0 && (fr.class !== 'flat' || plain > 0)) break;
