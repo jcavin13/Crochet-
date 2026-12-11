@@ -232,3 +232,65 @@ Not fixed, because the text was already valid:
 
 - `noJoin` is ignored outside the chain-loop and special-op paths. Its only producer (`gradpoints`) takes the special-op path, so no output is affected.
 - Post stitches in a group are written `(fpdc, ch 1, fpdc) in next st` rather than `around`. That text compiles to the same stitch graph, and none of the 1,928 designs contains it.
+
+## Follow-up G10 / G12 (2026-12-11)
+
+Doily "surprise me" **version 8** and mandala **version 6**, both on **engine 8** (`LATEST_ENGINE`). Version 8 keeps version 7's draws and judge; engine 8 only adds layer candidates. Engines 2–7 are unchanged: seeds 1–25 at 15 cm on engine 7 give the same hashes as before.
+
+### How the numbers were measured
+
+- `npx tsx app/scripts/generator-stats.ts --designer doily --size 15 --seeds 1-200` (and `--size 30 --seeds 1-50`, `51-100`; `--designer mandala --seeds 1-100`), page defaults.
+- **Before:** a copy of `origin/main` (7ff47ad) outside the repository. **After:** this branch. Before and after chunks were run one after the other, alternating, on the same shared machine (load average 10–22 on 4 cores), so times are inflated. Compare them with each other only; plans per design is the load-free measure.
+- "Mirror kept" = D*n* among the designs whose seed asked for a mirror. "Flat" = rule v0.4.4 on every round.
+
+### Doily at a set size
+
+| | 15 cm, seeds 1–200, before → after | 30 cm, seeds 1–100, before → after |
+|---|---|---|
+| Mirror kept (D*n* of asked) | 68/149 (46 %) → **123/149 (83 %)** | 35/74 (47 %) → **57/74 (77 %)** |
+| Size within 10 % | 183/200 (92 %) → 190/200 (95 %) | 99/100 → 100/100 |
+| Size within 5 % | 48 % → 50 % | 68 % → 75 % |
+| Flat (v0.4.4) | 196/200 (98 %) → 200/200 (100 %) | 100/100 → 99/100 |
+| Time per design, median / p90 (node, loaded) | 1.80 / 4.63 s → 1.49 / 5.46 s (total 444 → 449 s) | 11.5 / 24.2 s → 7.3 / 20.2 s (total 1,376 → 1,033 s) |
+| Plans per design, median / p90 | 39 / 94 → 31 / 80 | 36 / 60 → 28 / 49 |
+| Aggregate hash | `bd12d403849dce8e` → `b17ef65c4b6c07e1` | — |
+
+**Where the mirror was lost (first round that loses it, 15 cm).** Before: rays 28, petal ring 12, wedges 10, covered 9, filler 8, star lattice 5, spike gather 3, exchange 3, net 2, fans 1. After: petal ring 16, star lattice 5, spike gather 2, exchange 2, fans 1.
+
+**Cause.** After a round of `2 dc in each st` (or any round with an even count per sector whose axes fall between stitches) every mirror axis runs *between* two stitches. A one-stitch ray, a single anchor stitch, a wedge or a petal with an odd base cannot sit on such an axis, so the layer had no symmetric candidate and the plan fell back to a rotation-only one. Without a size the judge kept drawing until a mirror came up (71 %); with a size every draw also pays the size cut's plans, so the judge stopped at the first flat, fitting draw.
+
+**Change (engine 8).** Only where the round below keeps an axis:
+
+- `mandala/zones.ts` rays: rays side by side with no skip when that is the only symmetric spacing, and only symmetric spacings when the round is tight;
+- `vintage/layers.ts` covered and net: loops anchored by `sc in next 2 sts` (a pair straddling the axis) when no single-stitch anchoring is symmetric (`pairAnchors`);
+- `vintage/layers.ts` star-point wedges and `vintage/batch8.ts` counterchange (exchange): wedges centred on every axis with a leading skip (`symWedges`);
+- `mandala/zones.ts` petal ring, parallel form: petals placed by `symBlocks` with a leading sc.
+
+**Left.** Petal rings whose petal is one stitch wide, on gap axes, cannot keep the mirror at layer level (16 of the 26 remaining losses). A fix would let the ring double its anchor (two-stitch petal base) or move the ring one round; that changes the petal's look and is left for a later engine.
+
+**Contact sheets.** `docs/feedback/2026-12-11-gen-doily-v7-before.jpg` and `…-v8-after.jpg` (seeds 1–20, 15 cm). Rotation-only seeds are identical; mirror-asked seeds go from 8 of 14 D12 to 13 of 14.
+
+### Mandala (default size 30 cm, worsted, seeds 1–100)
+
+D*n* of asked 59/78 → 60/78; within 10 % 97 → 97; flat 100 → 100; median time 1.19 → 1.28 s (loaded); plans median 27 → 27. The mandala's losses were never in the layers engine 8 changes (none in rays, covered, net or wedges); 11 of its 18 are petal rings, as above. Version 6 exists so that one engine serves both designers.
+
+### Ovals (G12)
+
+**Symmetry.** Cause in the generator: the even spread put an end's increase pair one place off the end's middle; picot edges were counted from the round start; side beads were paired from the side's start; and a skip always came after its dc. So rounds were symmetric only under the half turn (C2) or not at all. Now increases are spread symmetrically about each end's middle, picots are placed symmetrically within each side and end, beads land alike from either end of a side, a skip past an end's middle is written `sk next st, dc in next st, ch 1`, and the header is read with the foundation chain as a line. Grid of 120 ovals (sc/hdc/dc × foundation 7, 10, 13, 16, 22 × 4 round lists × thread/worsted): D2 0 → 118, C2 44 → 0, other 76 → 2; not flat 0 → 0. All three oval presets now read and declare D2; their frozen text is unchanged (`data/presets`).
+
+**"Blocks flat" for an oval with extra side increases (report only; rules and sim unchanged).** Reproduced with a 3-round sc oval (foundation ch 19) whose Rnd 3 adds 3 extra sc on each straight side (50 → 56 sts): the count rule reads Rnd 3 as ruffled (e = 0.12, "the straight sides will wave … +19 %"), while `blockFlat` says "Blocks flat" with a needed stretch of 0.029 and then appends "The two disagree — a swatch would settle it". The plain oval (50 sts) gives flat / blocks flat. Likely cause: the count rule holds the oval's outline (straight sides, round ends) and compares each side with the side below; the spring network keeps only stitch lengths, so the extra side length can bow the sides outward and round the piece toward an ellipse, which costs about 3 % stretch. Both are right about different things: the piece can be pinned flat, but not as the same oval. A fix would have the blocked verdict say when the outline it finds is not the intended one (e.g. compare the blocked sides with a straight line), not change either rule.
+
+### Catalogue (`core/mine/catalogue.json`): plan, not done
+
+Regenerating the catalogue (`npm run mine:corpus`) changes the reconstruction specs of several vintage pieces. The "After vintage pieces" presets are keyed by `presetKey(afterPick(slug, recon))` (`app/src/app/frozen/catalog.ts`), so a changed `recon` gives a new key: the old frozen text would be orphaned and `presets:freeze -- --check` would report new, unfrozen presets. It is not clearly safe to do in this sprint, because:
+
+1. "More like this" and the guided rebuild on the vintage page read the live catalogue, so the same seed would give a different design (needs a vintage sampler version bump and pinned catalogue reads for older versions);
+2. new pieces (Corticelli No. 449, the plate doily, the pinwheel, Mee's fan wheel, Orr's star doily) would be new presets, so the count would rise above 241, which needs the owner's agreement;
+3. `mine.test.ts` and `priors.test.ts` hold floors over the corpus that would have to be re-checked, not just updated.
+
+Proposed steps:
+
+1. **Pin the after-preset specs.** Write today's `{slug → recon}` for every vintage piece with a frozen after-preset to `app/src/app/frozen/after-pins.json` (generated once from the current catalogue, then never rewritten for an existing slug). `catalog.ts` and `vintage.tsx` build `afterPick(slug, pins[slug] ?? live.recon)`. Keys of the 72 frozen after-presets then stay identical by construction; add a tripwire test that every pinned key is in the manifest.
+2. **Regenerate the catalogue.** Run `npm run mine:corpus`; check `presets:freeze -- --check` still says 241 match (it would, by step 1), and diff `mine.test` / `priors.test` floors, explaining every change.
+3. **Live reconstructions.** Pieces whose recon improved show the improved version as a new preset id (`after:<slug>@2` or similar), frozen as a new preset once the owner agrees to a count above 241; the old id keeps its frozen text. Key aliases in `frozen.ts` are not needed with pins and would hide a real key change, so they are not proposed.
+4. **Samplers.** `vintagePriors(version)` is already pinned. Bump the vintage "more like this" version, keeping the old version reading the pinned specs, so a saved seed still gives the same design.
