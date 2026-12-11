@@ -80,6 +80,11 @@ export interface ChartNode {
   r: number;
   /** Shares its anchor with another stitch of the round (increase, shell, V…): drawn fanning from the anchor. */
   fan?: boolean;
+  /**
+   * A single crochet of a row that grows by increases (rows charts): its cross drawn straight under
+   * its top, at the row's pitch, not down its lean; in an increase (`fan`), with a stalk to its stitch.
+   */
+  incRow?: boolean;
   /** For picots: the base point is (x, y); `rot` points outward. */
   role?: 'join' | 'ringjoin' | 'travel';
   /**

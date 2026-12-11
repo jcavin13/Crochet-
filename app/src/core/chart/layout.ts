@@ -143,6 +143,11 @@ const rowFrame: Frame = {
 const mod = (a: number, m: number) => ((a % m) + m) % m;
 /** The analyses the layout reads (flatness, corners) on notation they may not know yet: the chart is still drawn without them. */
 function safe<T>(f: () => T, fallback: T): T { try { return f(); } catch { return fallback; } }
+/** A stitch drawn as a single crochet's cross (an sc or reverse sc on one leg). */
+function isScCross(nd: Node): boolean {
+  const sp = symbolOf(nd);
+  return (sp.base === 'sc' || sp.base === 'rsc') && sp.legs === 1 && !sp.spike && !sp.tag && !sp.seam;
+}
 
 /** Anchor part as written (the notation may add parts this layout does not know yet: read as the top). */
 const partOf = (a: Anchor): string | undefined => ('node' in a ? (a.part as string | undefined) : undefined);
@@ -247,6 +252,8 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
   const spikeOf = new Uint8Array(N), behindOf = new Uint8Array(N);
   /** stitches of a fan in a row drawn closer than their width (their tops on an arc over the stitch) */
   const fanRow = new Uint8Array(N);
+  /** single crochets of a row that grows by increases: their crosses drawn straight under their tops (ChartNode `incRow`) */
+  const incRow = new Uint8Array(N);
   /** the last round with nodes before the one being laid out (−1 before the first) */
   let lastWorked = -1;
   /** radial: the furthest round so far that is not a layer behind (a band starts there after one) */
@@ -1668,6 +1675,10 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       // of an increase lean only a little, but no narrower than 0.85 of their width — the rest of the
       // growth widens the row; the increases' own stitches keep the row's pitch)
       if (grown > 0) over += grown;
+      // (its single crochets' crosses drawn straight under their tops, at the row's pitch: down
+      // their lean, towards their stitches, an increase's crosses and those beside it nearly touched,
+      // issue C-inc-touch)
+      if (grown > 0) for (const it of solveItems) for (const id of it.ids) if (it.kind === 'st' && isScCross(graph.nodes[id])) incRow[id] = 1;
       if (over > 0) {
         const stG = (i: number) => solveItems[i].kind !== 'ch' && solveItems[i + 1].kind !== 'ch' && !incGap.has(i);
         let pool = 0;
@@ -3077,6 +3088,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     };
     if (role[id]) out.role = role[id];
     if (fan[id]) out.fan = true;
+    if (incRow[id]) out.incRow = true;
     if (spikeOf[id]) out.spike = true;
     if (behindOf[id]) out.behind = true;
     if (armRole[id]) out.arm = armRole[id];

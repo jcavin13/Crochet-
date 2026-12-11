@@ -11,7 +11,7 @@
 import { describe, expect, it } from 'vitest';
 import { compilePattern } from '../notation';
 import { paramsFor } from '../params';
-import { layoutChart } from './index';
+import { glyph, layoutChart, scFeet } from './index';
 import type { ChartLayout } from './types';
 import type { Pattern } from '../graph';
 
@@ -136,5 +136,83 @@ describe('C6: an increase in a row fans out from its stitch', () => {
     const xs = (label: string) => { const R = round(L, label); return L.nodes.slice(R.first, R.last + 1).filter((n) => p.graph.nodes[n.id].type !== 'ch').map((n) => n.x); };
     expect(Math.min(...xs('Row 2'))).toBeGreaterThan(Math.min(...xs('Row 1')) - 0.35);
     expect(Math.max(...xs('Row 2'))).toBeLessThan(Math.max(...xs('Row 1')) + 0.35);
+  });
+});
+
+describe('C-inc-touch: the crosses of an increase in a row stand clear of each other', () => {
+  const SWATCH = [
+    'title: inc swatch',
+    'notation: 2',
+    'Row 1: ch 11, sc in 2nd ch from hook, sc in each ch across. (10)',
+    'Row 2: ch 1, sc in next 4 sts, 3 sc in next st, sc in next 5 sts. (12)',
+    'Row 3: ch 1, sc in next 5 sts, 2 sc in next st, sc in next 6 sts. (13)',
+    'Row 4: ch 1, 2 sc in next st, sc in next 11 sts, 2 sc in next st. (15)',
+    'Row 5: ch 1, sc in each st across. (15)',
+  ].join('\n');
+  /** Each line segment ("Mx yLx y") of a glyph's stroke. */
+  const segs = (d: string) => [...d.matchAll(/M(-?[\d.]+) (-?[\d.]+)L(-?[\d.]+) (-?[\d.]+)/g)].map((m) => m.slice(1, 5).map(Number));
+  /** An sc glyph's cross: the centre of its last stroke; and how many strokes besides the cross (its stalk). */
+  const cross = (n: ChartLayout['nodes'][number], feet: ReturnType<typeof scFeet>) => {
+    const s = segs(glyph(n, { feet }).stroke);
+    const [x0, y0, x1, y1] = s[s.length - 1];
+    return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, stalks: s.length - 2 };
+  };
+
+  it.each(['Row 2', 'Row 3', 'Row 4'])('%s: neighbouring crosses at least 0.5 apart, every stitch of an increase drawn alike', (label) => {
+    const { L, p } = lay(SWATCH);
+    const feet = scFeet(L.nodes);
+    const R = L.rounds.find((q) => q.label === label)!;
+    const sc = L.nodes.slice(R.first, R.last + 1).filter((n) => p.graph.nodes[n.id].type === 'sc');
+    const cs = sc.map((n) => cross(n, feet)).sort((a, b) => a.x - b.x);
+    // (they were 0.38–0.41 apart: the crosses of a leaning sc sit down its lean, towards its stitch)
+    for (let i = 1; i < cs.length; i++) expect(Math.hypot(cs[i].x - cs[i - 1].x, cs[i].y - cs[i - 1].y), `${label} crosses ${i - 1}, ${i}`).toBeGreaterThan(0.5);
+    // (an increase's stitches all with a stalk to their stitch, or none: one drawn darker read as a stem)
+    const by = new Map<number, number[]>();
+    for (const n of sc) {
+      const a = p.graph.nodes[n.id].into[0];
+      if (a && 'node' in a) by.set(a.node, [...(by.get(a.node) ?? []), cross(n, feet).stalks]);
+    }
+    const groups = [...by.values()].filter((g) => g.length > 1);
+    expect(groups.length).toBeGreaterThan(0);
+    for (const g of groups) expect(new Set(g).size, `${label} stalks ${g}`).toBe(1);
+  });
+});
+
+// (a guard, not a reproduction: issue C-ripple-valley, "dc columns cross near ripple valleys", could
+// not be reproduced — in this swatch no two stitches' strokes cross or come within 0.08, in the full
+// glyphs or the low-detail ones, and no stems cross in blanket seeds 11, 26, 27 and 39; it keeps so
+// with the increase changes)
+describe('C-ripple-valley: the stitches of a ripple stand clear of each other', () => {
+  const RIPPLE = [
+    'title: ripple', 'notation: 2',
+    'Foundation: ch 40.',
+    'Row 1: 2 dc in 4th ch from hook, *dc in next 4 chs, dc3tog over next 3 chs, dc in next 4 chs, 3 dc in next ch* x2, dc in next 4 chs, dc3tog over next 3 chs, dc in next 4 chs, 2 dc in next ch. (37)',
+    'Rows 2-4: ch 3 (counts as dc), dc in same st, *dc in next 4 sts, dc3tog over next 3 sts, dc in next 4 sts, 3 dc in next st* x2, dc in next 4 sts, dc3tog over next 3 sts, dc in next 4 sts, 2 dc in next st. (37)',
+  ].join('\n');
+  type P = { x: number; y: number };
+  const segs = (d: string) => [...d.matchAll(/M(-?[\d.]+) (-?[\d.]+)L(-?[\d.]+) (-?[\d.]+)/g)].map((m) => [{ x: +m[1], y: +m[2] }, { x: +m[3], y: +m[4] }] as [P, P]);
+  const dps = (p: P, a: P, b: P) => {
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+    return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
+  };
+  const o = (p: P, q: P, r: P) => (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
+  const dss = ([a, b]: [P, P], [c, d]: [P, P]) => (o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0 ? 0 : Math.min(dps(a, c, d), dps(b, c, d), dps(c, a, b), dps(d, a, b)));
+  const same = (p: P, q: P) => Math.hypot(p.x - q.x, p.y - q.y) < 0.12;
+
+  it('no two stitches\' strokes come within 0.06 of each other', () => {
+    const { L } = lay(RIPPLE);
+    const feet = scFeet(L.nodes);
+    const sts = L.nodes.filter((n) => n.kind === 'stitch').map((n) => ({ n, s: segs(glyph(n, { feet }).stroke) }));
+    let worst = Infinity;
+    for (let i = 0; i < sts.length; i++) for (let j = i + 1; j < sts.length; j++) {
+      if (Math.hypot(sts[i].n.x - sts[j].n.x, sts[i].n.y - sts[j].n.y) > 3) continue;
+      for (const s of sts[i].s) for (const t of sts[j].s) {
+        // (legs meeting where they are worked: not a crossing)
+        if (s.some((p) => t.some((q) => same(p, q)))) continue;
+        worst = Math.min(worst, dss(s, t));
+      }
+    }
+    expect(worst).toBeGreaterThan(0.06);
   });
 });
