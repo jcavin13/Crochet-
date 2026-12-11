@@ -903,8 +903,9 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
   // (2026-12-10) the plane only: z is 0 throughout and adds nothing (springEnergy2)
   const Y2 = new Float64Array(2 * N), G2 = new Float64Array(2 * N);
   let base = new Float64Array(2 * N);   // the fixed coordinates (pins) and start
+  // (2026-12-11) Y2 holds base (the pins, and 0 off the piece) from the start of each solve: only the
+  // free coordinates change between evaluations
   const load = (x: Float64Array) => {
-    Y2.set(base);
     for (let q = 0; q < nFree; q++) { const p = freeIdx[q]; Y2[2 * p] = x[2 * q]; Y2[2 * p + 1] = x[2 * q + 1]; }
   };
   // fan contact (physics.md §7.3): consecutive fan stitch tops keep their angular order
@@ -955,6 +956,7 @@ export function setupFlatBlock(net: Network, opts: FlatBlockOptions = {}): FlatB
       base[2 * p + 1] = c[1] + (src[2 * p + 1] - c[1]) * f;
     }
     nodes.forEach((i, k) => { base[2 * i] = at(k, s, 0); base[2 * i + 1] = at(k, s, 1); });
+    Y2.set(base);
     const x0 = new Float64Array(2 * free.length);
     free.forEach((p, q) => { x0[2 * q] = base[2 * p]; x0[2 * q + 1] = base[2 * p + 1]; });
     cur = { s, opt: new Lbfgs(fg, x0, { gtol: bc.gtol, maxIter: 20000, strict: true, maxLs: LINE_SEARCH_MAX }), t: clock(), then };
