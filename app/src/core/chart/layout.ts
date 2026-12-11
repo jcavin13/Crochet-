@@ -124,6 +124,12 @@ export const POLY_RC = 0.2;
  * the excess each round, so the piece turns from round to square as it is worked, not in one step.
  */
 const POLY_RC0 = 0.5;
+/**
+ * Corner arc radius (chart units) a circle-to-square piece settles at once it has turned square: its
+ * corners sharpen towards it, halving the excess each round. As a share of the inradius the arc grew
+ * with every round, to about 14 units at a blanket's edge (issue C-square-corners).
+ */
+const POLY_RC_ABS = 2;
 const radialFrame: Frame = {
   pos: (s, h) => [h * Math.cos(s), -h * Math.sin(s)],
   height: (x, y) => Math.hypot(x, y),
@@ -199,6 +205,8 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
   const lastK = graph.rounds.length - 1;
   const blendFrom = poly && poly.from >= 2 && poly.from < lastK ? poly.from : stadRect && stadRect.from < lastK ? stadRect.from : -1;
   const rcOf = (k: number) => (blendFrom >= 0 && k >= blendFrom ? POLY_RC + (POLY_RC0 - POLY_RC) * 0.5 ** (k - blendFrom) : POLY_RC);
+  /** circle to square: the corner arc radius of the last polygon round (chart units) */
+  let rcAbs = NaN;
   const cornerOfNode = new Map<number, number[]>(); // node id -> its corner group (border / polygon rounds)
   if (borderStart > 0) for (const groups of safe(() => borderCornerGroups(graph), new Map<number, number[][]>()).values()) for (const gr of groups) for (const id of gr) cornerOfNode.set(id, gr);
   if (poly) for (const groups of poly.groups.values()) for (const gr of groups) for (const id of gr) cornerOfNode.set(id, gr);
@@ -617,7 +625,12 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     const isRect = !!stadRect && isStad && k >= stadRect.from;
     /** the squaring round: the first polygon round on a round centre (its tops on the polygon, its bases on the circle) */
     const squaring = isPoly && k === blendFrom;
-    const rcK = rcOf(k);
+    let rcK = rcOf(k);
+    // (circle to square: after the squaring round the corner arc's radius itself sharpens, not its
+    // share of the round)
+    if (poly && blendFrom >= 0 && k > blendFrom && Number.isFinite(rcAbs) && prevTop > 0) {
+      rcK = Math.min(rcK, (POLY_RC_ABS + (rcAbs - POLY_RC_ABS) * 0.5) / prevTop);
+    }
     /** Rectangle core round the chain, `a` out from it on every side (ends included). */
     const rectCore = (a: number): FrameSpec => {
       const c = rect!.core, x0 = Math.min(c[0].x, c[1].x), x1 = Math.max(c[0].x, c[1].x);
@@ -1251,6 +1264,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     if (isPoly) {
       const a0 = rho * (1 - rcK);
       OF = offsetFrame({ kind: 'offset', core: regularCore(poly!.n, a0, polyPhase), a: a0 }, rho * rcK);
+      if (blendFrom >= 0 && k >= blendFrom) rcAbs = Math.max(POLY_RC_ABS, rho * rcK);
       F = OF;
     } else if (isRect) {
       OF = offsetFrame(rectCore(rho * (1 - rcK)), rho * rcK);
