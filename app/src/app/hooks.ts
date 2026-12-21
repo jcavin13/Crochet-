@@ -47,6 +47,8 @@ export function useCompiled(text: string, ms = 250, resetKey?: unknown) {
 export type CurrentPattern = {
   /** Resolved pattern id (from the route's :id, else the last opened, else the default built-in). */
   id: string | undefined;
+  /** The id the route itself resolves to: `id`, unless `resolve` replaced it. */
+  routeId: string | undefined;
   /** 'loading' while the user library hydrates, 'missing' for an unknown id. */
   status: 'ready' | 'loading' | 'missing';
   record: PatternRecord | BuiltinRecord | undefined;
@@ -82,8 +84,10 @@ export function safeDecode(s: string): string {
 /**
  * The pattern the current route is about. Works on any route with an optional `:id` param.
  * Compilation is debounced (250 ms) and cached across components.
+ * `resolve` may put another record in the place of the route's (the Editor: the copy just made of
+ * an example, before the route has followed).
  */
-export function useCurrentPattern(): CurrentPattern {
+export function useCurrentPattern(resolve?: (routeId: string | undefined) => string | undefined): CurrentPattern {
   const params = useParams();
   const navigate = useNavigate();
   const base = useFeatureBase();
@@ -95,7 +99,8 @@ export function useCurrentPattern(): CurrentPattern {
   // must not be decoded a second time: decodeURIComponent('a%b') throws).
   const param = params.id || undefined;
   const lastValid = lastId && (builtinById[lastId] || userRecords[lastId] || !hydrated) ? lastId : undefined;
-  const id = param ?? lastValid ?? defaultPatternId;
+  const routeId = param ?? lastValid ?? defaultPatternId;
+  const id = resolve ? resolve(routeId) : routeId;
   const record = id ? builtinById[id] ?? userRecords[id] : undefined;
   const status: CurrentPattern['status'] = record ? 'ready' : !hydrated ? 'loading' : 'missing';
 
@@ -118,7 +123,7 @@ export function useCurrentPattern(): CurrentPattern {
   }, [record, navigate, base]);
 
   return {
-    id, status, record, text, pattern,
+    id, routeId, status, record, text, pattern,
     // an imported graph-only record has placeholder text; its diagnostics would be noise
     diagnostics: record?.graph ? [] : compiled.diagnostics,
     pending: compiled.pending, readOnly, setText, duplicate, select,

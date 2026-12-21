@@ -10,7 +10,7 @@ import { exportPattern } from '@/app/patternActions';
 import { regenerateAction, regenerateWithLatest } from '@/app/frozen/regenerate';
 import { copyShareLink } from '@/app/patternActions';
 import { useLibrary } from '@/store/library';
-import { forkTitle } from '@/store/text';
+import { shownId, storeEdit, type Fork } from './fork';
 import { NotationEditor, type NotationEditorHandle } from './NotationEditor';
 import { migrateColorComments, parse, print } from '@/core/notation';
 import { compile, stripSrc, type Terms } from '@/core/graph';
@@ -36,7 +36,12 @@ const hiddenV1Notes = new Set<string>();
 export default function EditorPage() {
   const params = useParams();
   const navigate = useNavigate();
-  const cur = useCurrentPattern();
+  // set by the first key typed into an example, until the route has moved to the copy (fork.ts)
+  const [fork, setFork] = useState<Fork | null>(null);
+  const cur = useCurrentPattern((id) => shownId(id, fork));
+  useEffect(() => {
+    if (fork && cur.routeId !== fork.from) setFork(null);
+  }, [fork, cur.routeId]);
   const [newOpen, setNewOpen] = useState(false);
 
   // Show the resolved id in the URL so the page is linkable.
@@ -58,10 +63,10 @@ export default function EditorPage() {
       </Page>
     );
   }
-  return <EditorView cur={cur} onNew={() => setNewOpen(true)} newDialog={<NewPatternDialog open={newOpen} onClose={() => setNewOpen(false)} />} />;
+  return <EditorView cur={cur} onFork={setFork} onNew={() => setNewOpen(true)} newDialog={<NewPatternDialog open={newOpen} onClose={() => setNewOpen(false)} />} />;
 }
 
-function EditorView({ cur, onNew, newDialog }: { cur: ReturnType<typeof useCurrentPattern>; onNew: () => void; newDialog: React.ReactNode }) {
+function EditorView({ cur, onFork, onNew, newDialog }: { cur: ReturnType<typeof useCurrentPattern>; onFork: (f: Fork) => void; onNew: () => void; newDialog: React.ReactNode }) {
   const navigate = useNavigate();
   const editor = useRef<NotationEditorHandle>(null);
   const [pane, setPane] = useState('notation');
@@ -103,12 +108,13 @@ function EditorView({ cur, onNew, newDialog }: { cur: ReturnType<typeof useCurre
   const problems = counts.error + counts.warning + counts.info;
 
   const onChange = useCallback((text: string) => {
-    if (!cur.readOnly) return cur.setText(text);
-    // Typing into a built-in: fork it into My patterns and keep going there.
-    const copy = useLibrary.getState().create({ text, title: forkTitle(text, rec), origin: 'user' });
-    navigate(patternHref('editor', copy.id), { replace: true });
+    // Typing into a built-in: fork it into My patterns and keep going there, from this key on.
+    const fork = storeEdit(rec, text);
+    if (!fork) return;
+    onFork(fork);
+    navigate(patternHref('editor', fork.to), { replace: true });
     toast('Copied to My patterns — your edits are saved there.');
-  }, [cur, rec, navigate]);
+  }, [rec, onFork, navigate]);
 
   const applyFix = useCallback((text: string, label: string) => {
     setUndo((u) => [...u.slice(-19), { text: cur.text, label }]);
