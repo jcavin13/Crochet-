@@ -1,5 +1,7 @@
 # Session context for the lead agent (written 2026-12-11)
 
+Superseded for current state by `docs/handoff/RESUME.md` (2026-12-21); standing instructions below still apply.
+
 Read this first when picking the session up. It records the state of the work, the owner's
 standing instructions, and how batches are integrated. The owner is not named here on purpose.
 
