@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { PALETTES, paletteFrom } from '../blanket/colors';
 import { analyzeFlatness } from '../flatness';
-import { validateGraph } from '../graph';
+import { stripSrc, validateGraph } from '../graph';
 import { compilePattern } from '../notation';
 import { paramSetById, paramsFile, stitchParam } from '../params';
 import {
@@ -775,9 +775,10 @@ describe('C2, R5 & Q1: deterministic seeded generators, variety gate & 35 golden
         actual[tech].push(fnv1a(`${serializeGrid(g)}\n---\n${w.text}`));
       }
     }
+    // rect-c2c: new hashes 2026-12-21, the wording only (shorter rows; same grids, same stitches)
     expect(actual).toEqual({
       'rect-tapestry': ['22e7623a', 'df6772c0', '41bbf812', '65fde048', '77866926'],
-      'rect-c2c': ['9a84a3d8', '2fc8bc22', 'ebc5339b', 'e10e1442', 'f07eeacf'],
+      'rect-c2c': ['a9708802', 'b3735335', '6d0ce83d', '5df01fb2', '62403806'],
       'rect-filet': ['d958d5ef', 'a0f43531', 'dbbbd903', '6862d7f3', 'cfd8827e'],
       'rect-relief': ['f51163ef', '3c91de2f', '8fe29ba7', '4063be03', 'fbf0bd3c'],
       'round-tapestry': ['9d079f9e', '45fa416b', '0957a2c4', '6704c0af', '3ac792ab'],
@@ -940,9 +941,10 @@ describe('round-3 fix 3: round relief increases are worked as plain stitches, po
 });
 
 describe('round-3 fix 4: short written lines, consecutive identical instructions merged, honest rim count', () => {
-  const rowLines = (t: string) => t.split('\n').filter((l) => /^(Row|Rnd)s? /.test(l));
+  // whole rows: a C2C row wraps at each colour, its further lines indented
+  const rowLines = (t: string) => t.replace(/\n {2}(?=\S)/g, ' ').split('\n').filter((l) => /^(Row|Rnd)s? /.test(l));
 
-  it('C2C writes each tile as one bracket and runs of a colour as "in each of next N ch-3 sps"', () => {
+  it('C2C writes each tile as one bracket and runs of a colour as "in each of next N sps"', () => {
     for (const g of [buildPixelExample('rect-c2c-nested-square')!, generatePixelDesign({ seed: 4, technique: 'rect-c2c', params: WORSTED })]) {
       const text = writePixelPattern(g, { params: WORSTED }).text;
       expect(text).not.toContain('sl st in next ch-3 sp, ch 3 (counts as dc, sp), 3 dc in same sp');
@@ -958,8 +960,37 @@ describe('round-3 fix 4: short written lines, consecutive identical instructions
       expect(brackets, line.slice(0, 30)).toBeLessThanOrEqual(changes + 1);
     }
     const row2 = rowLines(nested).find((l) => l.startsWith('Row 2:') || l.startsWith('Row 2 ('))!;
-    expect(row2.length).toBeLessThan(155); // 160 with the spelled-out tile
+    expect(row2.length).toBeLessThan(150); // 160 with the spelled-out tile
   });
+
+  it('C2C rows are short lines, one per colour, that compile to the same stitches as the wording before', () => {
+    const designs = PIXEL_EXAMPLES.map((e) => ({ name: e.id, grid: e.build(), params: paramSetById(e.paramsId)! }))
+      .filter((d) => d.grid.shape === 'rect' && d.grid.c2c);
+    expect(designs.length).toBeGreaterThanOrEqual(2);
+    for (let seed = 1; seed <= 24; seed++) designs.push({ name: `seed ${seed}`, grid: generatePixelDesign({ seed, technique: 'rect-c2c', params: WORSTED }), params: WORSTED });
+    for (const { name, grid, params } of designs) {
+      const g = grid as RectGrid;
+      // the wording before 2026-12-21: every row on one line, "ch-3 sp" and "skipped" in full
+      const before = writePixelPattern(g, { params }).text
+        .replace(/,\n {2}/g, ', ')
+        .replace(/\(sk ch count as/g, '(skipped ch count as')
+        .replace(/(3 dc\) in next|, sk next) sp\b/g, '$1 ch-3 sp')
+        .replace(/(3 dc\) in each of next \d+) sps/g, '$1 ch-3 sps');
+      const want = JSON.stringify(stripSrc(compileClean(before, `${name} before`)).graph);
+      for (const terms of ['US', 'UK'] as const) {
+        const text = writePixelPattern(g, { params, terms }).text;
+        const pat = compileClean(text, `${name} ${terms}`);
+        expect(JSON.stringify(stripSrc(pat).graph) === want, `${name} ${terms}: same stitches`).toBe(true);
+        expect(verifyPixelGraph(pat.graph, g, params).wrongCells, `${name} ${terms}`).toBe(0);
+        const lines = text.slice(text.search(/^# Row 1 /m)).split('\n').filter((l) => !l.startsWith('#'));
+        expect(Math.max(...lines.map((l) => l.length)), `${name} ${terms}`).toBeLessThanOrEqual(120); // 611 before
+        for (const l of lines) expect((l.match(/change to /g) ?? []).length, l).toBeLessThanOrEqual(1);
+        expect(text.match(/^# Row \d+ tiles: /gm)).toHaveLength(g.width + g.height - 1);
+        // the notes define the tile, in the text's own terms
+        expect(text).toContain(terms === 'US' ? 'Special stitch — tile: (sl st, ch 3 (counts as dc, sp), 3 dc) in' : 'Special stitch — tile: (ss, ch 3 (counts as tr, sp), 3 tr) in');
+      }
+    }
+  }, 120_000);
 
   it('never leaves two consecutive identical instructions unmerged, on any example or generated design', () => {
     const texts = PIXEL_EXAMPLES.map((e) => writePixelPattern(e.build(), { params: paramSetById(e.paramsId)! }).text);

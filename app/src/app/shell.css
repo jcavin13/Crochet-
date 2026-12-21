@@ -4,6 +4,7 @@
 
 .shell-skip {
   position: absolute; left: var(--s-2); top: -60px; z-index: 200;
+  display: inline-flex; align-items: center; min-height: var(--tap);
   padding: var(--s-2) var(--s-3); border-radius: var(--radius);
   background: var(--accent); color: var(--accent-ink); font-weight: 700;
 }

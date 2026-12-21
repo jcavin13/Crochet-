@@ -214,6 +214,17 @@ h3 { font-size: var(--text-lg); }
 p { margin: 0 0 var(--s-3); text-wrap: pretty; }
 a { color: var(--accent); text-underline-offset: 2px; }
 a:hover { color: var(--accent-hover); }
+/* Links inside running text on a touch screen: a 44 px tap area that leaves the lines where they
+   are. A text link takes vertical padding (padding on an inline box does not move the lines); a
+   button that reads as a link (.tap-text) is a box of its own, so an invisible overlay carries it. */
+@media (pointer: coarse) {
+  p a:not([class]) { position: relative; padding-block: 14px; }
+  .tap-text { position: relative; }
+  .tap-text::after {
+    content: ''; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: calc(100% + 8px); min-width: var(--tap); height: 100%; min-height: var(--tap);
+  }
+}
 code, kbd, pre, .mono { font-family: var(--font-mono); font-size: 0.92em; }
 code { background: var(--bg-sunk); padding: 0.05em 0.35em; border-radius: 4px; }
 hr { border: 0; border-top: 1px solid var(--border); margin: var(--s-5) 0; }

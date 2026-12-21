@@ -14,7 +14,7 @@ import { latestPin, pinIsLive } from '@/app/frozen/after';
 import { ChartThumb, shortBook, useCatalogue } from './shared';
 import { useCopy } from '@/store/settings';
 import './vintage.css';
-import { plainLicence, plainNote } from '@/store/headerWords';
+import { plainLicence, plainNote, plainSourceText } from '@/store/headerWords';
 
 const ChartView = lazy(() => import('@/features/chart/ChartView').then((m) => ({ default: m.ChartView })));
 
@@ -141,7 +141,7 @@ function Detail({ slug }: { slug: string }) {
           </Card>
           <Section title="The original text">
             {src === undefined ? <p className="muted">Loading…</p> : src === null ? <p className="muted">No source text is bundled for this pattern.</p> : (
-              <pre className="vin-source" tabIndex={0} aria-label="Original text, verbatim">{src}</pre>
+              <pre className="vin-source" tabIndex={0} aria-label="Original text, verbatim">{plainSourceText(src)}</pre>
             )}
             {hasSource(slug) && <p className="small muted">Word for word from the book, checked against the page; the book's details first.</p>}
           </Section>

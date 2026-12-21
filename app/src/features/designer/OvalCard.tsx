@@ -33,7 +33,7 @@ export function OvalCard({ oval, onChange, onRound }: { oval: OvalSpec; onChange
         <Button size="sm" onClick={() => add({ kind: 'beading' })}>+ beading</Button>
         <Button size="sm" onClick={() => add({ kind: 'picot', every: 3 })}>+ picot edge</Button>
       </div>
-      <p className="small muted">Every round works one stitch over each stitch of the straight sides and puts its increases round the ends, as many as the flatness check calls flat. <button type="button" className="dz-link" onClick={onRound}>Back to a round design</button></p>
+      <p className="small muted">Every round works one stitch over each stitch of the straight sides and puts its increases round the ends, as many as the flatness check calls flat. <button type="button" className="dz-link tap-text" onClick={onRound}>Back to a round design</button></p>
     </Card>
   );
 }

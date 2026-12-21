@@ -321,7 +321,7 @@ export function lockLayer(rounds: Layer[], i: number, chosen: RoundSpec['params'
 export function unlockLayer(rounds: Layer[], i: number): Layer[] {
   return rounds.map((r, j) => (j === i ? { ...r, locked: false } : r));
 }
-/** "Re-solve all unlocked layers": every number of an unlocked layer goes back on auto. */
+/** "Work out the unlocked layers again": every number of an unlocked layer goes back on auto. */
 export function resolveUnlocked(rounds: Layer[]): Layer[] {
   return rounds.map((r) => {
     if (r.locked) return r;

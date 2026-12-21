@@ -63,7 +63,7 @@ export default function HomePage() {
         {!hydrated ? <p className="muted">Loading…</p> : mine.length === 0 ? (
           <Card className="gal-empty">
             <p className="muted" style={{ margin: 0 }}>
-              Nothing of your own yet. Start a <button type="button" className="gal-linkbtn" onClick={() => setNewOpen(true)}>new pattern</button>,
+              Nothing of your own yet. Start a <button type="button" className="gal-linkbtn tap-text" onClick={() => setNewOpen(true)}>new pattern</button>,
               {' '}<Link to="/design">design one</Link>, or open an example below and start typing to make your own copy.
             </p>
           </Card>

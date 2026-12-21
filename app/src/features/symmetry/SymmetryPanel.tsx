@@ -37,8 +37,7 @@ export function useSymmetry(pattern: Pattern | undefined): SymmetryReport | unde
 }
 
 /**
- * "12-fold, mirrored" (issue A5: no "D12 ·" on screen; the group's name is kept for the tooltip,
- * `groupTitle`, for a reader who knows it).
+ * "12-fold, mirrored" (issue A5: no "D12 ·" on screen; the tooltip, `groupTitle`, says what it means).
  */
 export function groupText(r: SymmetryReport): string {
   if (!r.applicable) return 'worked in rows';
@@ -54,8 +53,14 @@ export function groupWords(group: string): string {
   const m = /^([CD])(\d+)$/.exec(group.trim());
   return m ? orderWords(Number(m[2]), m[1] === 'D') : group;
 }
-/** Tooltip: the name a symmetry text would use ("symmetry group D12"). */
-export const groupTitle = (group: string) => `Symmetry group ${group} (${group.startsWith('D') ? 'rotations and mirrors' : 'rotations only'})`;
+/** Tooltip: what "8-fold" or "12-fold, mirrored" means for the piece. */
+export function groupTitle(group: string): string {
+  const m = /^([CD])(\d+)$/.exec(group.trim());
+  if (!m) return groupWords(group);
+  const n = Number(m[2]), mirror = m[1] === 'D';
+  if (n <= 1) return mirror ? 'One half mirrors the other' : 'No part of the piece repeats round the centre';
+  return `The same ${n} times round the centre${mirror ? ', and each repeat mirrors itself' : '; the repeats do not mirror themselves'}`;
+}
 
 /** A tiny rosette: n petals; mirror-symmetric petals for D_n, swirled ones for C_n. */
 export function SymmetryGlyph({ order, mirror, size = 28, className }: { order: number; mirror: boolean; size?: number; className?: string }) {

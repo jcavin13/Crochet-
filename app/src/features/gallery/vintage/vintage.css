@@ -87,4 +87,6 @@
 .vin-prov-badges .ui-badge { white-space: normal; height: auto; min-height: 22px; padding-block: 2px; max-width: 100%; }
 
 /* touch: the filter chips reach 44 px (a11y pass 2026-12-11) */
-@media (pointer: coarse) { .vin-chip { min-height: var(--tap); } }
+@media (pointer: coarse) { .vin-chip { min-height: var(--tap); } .vin-back { padding-block: 12px; margin-block: calc(var(--s-2) - 12px); } }
+/* a run of links on neighbouring lines: a taller tap area would cover the link on the next line */
+@media (pointer: coarse) { .vin-tech__from a:not([class]) { padding-block: 2px; } }
