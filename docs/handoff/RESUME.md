@@ -46,9 +46,14 @@ The owner is not named here on purpose.
 - Swatches (`docs/guides/gauge_measurement_sheet.md`, tasks 8, 9, 13a–b first). They gate: any
   flatness retuning (v0.4.4 stays), physics changes, the 5 held-back catalogue rebuilds, and
   removing the New label from round pixel pieces.
+- In flight 2026-12-21: two Opus agents (chart marks for notation 3.17; app leftovers and shorter C2C
+  text). The owner said to merge both when green.
 - D1 code licence (`docs/licence_options.md`); D9 GitHub link on the About page (keep removed
   without say-so).
-- Auditor's reply to the physics addendum; who the auditor is, if the owner wants it recorded.
+- Audit 3: the owner lost track of the earlier audit, so a new self-contained package went to them on
+  2026-12-21 to give to Gemini (brief: `docs/audit/AUDIT3_BRIEF.md`; runnable snapshot of `c6b1e9b` plus the
+  prior audits). It replaces waiting for a reply to the physics addendum. When the report comes back, re-run
+  its reproductions before believing any number (Gemini's yarn-engine figures did not hold up).
 - A look at the live site (cannot be loaded from the container).
 
 ## Biggest open items (details in `docs/issues.md`)
