@@ -258,7 +258,7 @@ function EditorView({ cur, onFork, onNew, newDialog }: { cur: ReturnType<typeof 
       {cur.readOnly && (
         <div className="ed-banner">
           <Icon name="info" />
-          <span>This is an example pattern. Start typing to make your own copy, or <button type="button" className="ed-linkbtn" onClick={() => { cur.duplicate(); toast('Copied to My patterns'); }}>duplicate it</button>.
+          <span>This is an example pattern. Start typing to make your own copy, or <button type="button" className="ed-linkbtn tap-text" onClick={() => { cur.duplicate(); toast('Copied to My patterns'); }}>duplicate it</button>.
             {aboutParts(cur.text).length > 0 && <><br /><span className="muted small" data-about>{aboutParts(cur.text).join(' · ')}</span></>}</span>
         </div>
       )}

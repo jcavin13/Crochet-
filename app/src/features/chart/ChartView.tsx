@@ -227,7 +227,7 @@ function FaithfulGate(props: ChartViewProps) {
     <>
       <p className="ch-anyway small" role="note">
         Drawing shown anyway: from {label} on, stitches are not in their real places.{' '}
-        <button type="button" className="ch-linkbtn" onClick={() => setAnyway(false)}>Hide the drawing</button>
+        <button type="button" className="ch-linkbtn tap-text" onClick={() => setAnyway(false)}>Hide the drawing</button>
       </p>
       {chart}
     </>

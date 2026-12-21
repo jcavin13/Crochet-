@@ -372,7 +372,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
               <span className="dz-preset__blurb">{copy(p.blurb)}</span>
             </button>
           ))}
-          <p className="small muted">Picking a preset loads it into <button type="button" className="dz-link" onClick={() => patch({ mode: 'guided' })}>Build</button>, where every round can be changed.</p>
+          <p className="small muted">Picking a preset loads it into <button type="button" className="dz-link tap-text" onClick={() => patch({ mode: 'guided' })}>Build</button>, where every round can be changed.</p>
           <VintagePresets
             cat={cat} presetId={state.presetId}
             onPick={(p) => pick(afterPick(p.id, p.recon))}

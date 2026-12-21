@@ -529,7 +529,7 @@ function PresetList({ state, params, onPick, toBuild }: { state: MandalaState; p
           </button>
         )];
       })}
-      <p className="small muted">Picking a preset loads it into <button type="button" className="dz-link" onClick={toBuild}>Build</button>, where every round and colour can be changed.</p>
+      <p className="small muted">Picking a preset loads it into <button type="button" className="dz-link tap-text" onClick={toBuild}>Build</button>, where every round and colour can be changed.</p>
     </div>
   );
 }
