@@ -34,6 +34,10 @@
 .ch-behind { opacity: 0.5; }
 .ch-sym path.d { stroke-dasharray: 0.14 0.09; }
 .ch-behind-loops { fill: none; stroke: var(--ink-3, #8a8275); stroke-opacity: 0.45; stroke-width: 0.03; stroke-dasharray: 0.1 0.1; stroke-linecap: round; }
+/* the cord (dashed) or ring (unbroken) that stitches are worked over: a line along their base, under them */
+.ch-over { fill: none; stroke: var(--ink-3, #706455); stroke-linejoin: round; }
+.ch-over--cord { stroke-width: calc(var(--ch-sw, 0.065) * 2.3); stroke-dasharray: 0.2 0.1; }
+.ch-over--ring { stroke-width: calc(var(--ch-sw, 0.065) * 1.55); }
 .ch-ring { fill: none; stroke: var(--ink); stroke-width: 0.065; stroke-linecap: round; }
 .ch-closed__note { fill: var(--ink); font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
 .ch-closed__ring { stroke: var(--ink-3, #777); stroke-width: 0.05; }
@@ -206,6 +210,9 @@
 .ch-legend svg { flex: none; width: 28px; height: 44px; }
 .ch-legend svg path { fill: none; stroke: var(--ink); stroke-width: 0.11; stroke-linecap: round; stroke-linejoin: round; }
 .ch-legend svg path.f { fill: var(--ink); stroke: none; }
+.ch-legend svg path.ch-over { stroke: var(--ink-3, #706455); stroke-linecap: butt; }
+.ch-legend svg path.ch-over--cord { stroke-width: 0.25; }
+.ch-legend svg path.ch-over--ring { stroke-width: 0.17; }
 .ch-legend b { font-weight: 600; }
 .ch-legend .muted { display: block; font-size: var(--text-xs); line-height: 1.2; }
 .ch-shapekey { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-3); margin-top: var(--s-3); font-size: var(--text-sm); }
@@ -233,6 +240,7 @@
 .ch-page.is-print .ch-labels text { fill: #000; stroke: #fff; }
 .ch-page.is-print .ch-ghost { opacity: 0.06; }
 .ch-page.is-print .ch-hull { stroke: #666; }
+.ch-page.is-print .ch-over { stroke: #666; }
 
 @media (max-width: 899px) {
   .ch-page .ch-layout { grid-template-columns: minmax(0, 1fr); }
@@ -248,6 +256,7 @@
   .ch-print-area .ch-view { aspect-ratio: auto; max-height: none; height: auto; background: #fff; }
   .ch-print-area .ch-svg { height: auto; max-height: 90vh; }
   .ch-print-area .ch-sym path { stroke: #000 !important; }
+  .ch-print-area .ch-over { stroke: #666 !important; }
   .ch-print-area .ch-sym path.f { fill: #000 !important; }
   .ch-print-area .ch-reset, .ch-print-area .ch-tip, .ch-print-area .ch-viewbar, .ch-print-area .ch-tierbar { display: none !important; }
   .ch-print-area .ch-ghost { display: none; }

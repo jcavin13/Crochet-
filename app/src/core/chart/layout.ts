@@ -60,6 +60,7 @@
  *    rounded corners (straight sides, corner groups fanned), height = distance from the centre to
  *    the side; the piece is turned so it sits on a side. Everything else stays a circle.
  */
+import { plainClones, seatClones } from './clones';
 import { analyzeFlatness, type RoundFlatness } from '../flatness';
 import { applyC2C, c2cSidePoint, c2cTiles, placeC2C, planC2C, type C2CPlaced } from './c2c';
 import { childrenOf, type Anchor, type Graph, type Node } from '../graph';
@@ -185,6 +186,10 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     const sp = safe(() => (c2cTiles(graph) ? null : splitInlineFoundation(graph)), null);
     if (sp) return mergeInlineFoundation(layoutChart(sp.graph, params, opts), graph);
   }
+  // Clones knots (notation.md 3.17): laid out as chains of their loop, then seated as balls (clones.ts);
+  // the flatness below is that of the graph as made
+  const asMade = graph;
+  graph = plainClones(graph);
   const N = graph.nodes.length;
   const mode = opts.mode ?? (graph.rounds.some((r) => r.kind === 'row') ? 'rows' : 'radial');
   const radial = mode === 'radial';
@@ -231,7 +236,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
   const knotLen = (n: Node) => Math.min(6, n.length ? n.length / unit : 2 * DIM.chainPitch);
   const wRel = (n: Node) => stitchParam(params, n.type).width / unit;
   // (a body in rows with a border: the border rounds are judged by the edge fit and the corner rule)
-  const flat = radial || borderStart > 0 ? safe(() => analyzeFlatness(graph, params), undefined) : undefined;
+  const flat = radial || borderStart > 0 ? safe(() => analyzeFlatness(asMade, params), undefined) : undefined;
   // Rotational order of the piece up to each round (core/symmetry): a closed round of an n-fold
   // piece is laid out exactly n-fold (its seam — turning chain, join — tucked in without
   // displacing its neighbours).
@@ -785,7 +790,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
         if (opts.startAngle === undefined) {
           const step = TAU / n;
           const d = mod(-Math.PI / 2 + Math.PI / n - polyPhase + step / 2, step) - step / 2;
-          if (Math.abs(d) > 1e-9) return layoutChart(graph, params, { ...opts, startAngle: start + d });
+          if (Math.abs(d) > 1e-9) return layoutChart(asMade, params, { ...opts, startAngle: start + d });
         }
       }
       const a0 = Math.max(0.05, prevTop * (1 - rcK));
@@ -3135,7 +3140,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
       cx = X[id] + Math.cos(ROT[id]) * rl; cy = Y[id] + Math.sin(ROT[id]) * rl;
     }
     const out: ChartNode = {
-      id, round: nd.round, kind: k, type: nd.type, symbol: spikeOf[id] ? spikeSymbol(symbolOf(nd), heldSt(nd)) : symbolOf(nd), x: X[id], y: Y[id], rot: ROT[id],
+      id, round: nd.round, kind: k, type: nd.type, symbol: spikeOf[id] ? spikeSymbol(symbolOf(nd), heldSt(nd)) : symbolOf(asMade.nodes[id]), x: X[id], y: Y[id], rot: ROT[id],
       legs: k === 'stitch' || (k === 'tch' && nd.countsAs) ? legs[id] : [], cx, cy, s: S[id], course: !!course[id], r: H[id],
     };
     if (role[id]) out.role = role[id];
@@ -3143,6 +3148,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     if (incRow[id]) out.incRow = true;
     if (spikeOf[id]) out.spike = true;
     if (behindOf[id]) out.behind = true;
+    if (nd.over) out.over = nd.over;
     if (armRole[id]) out.arm = armRole[id];
     if (gScale[id] !== 1) out.scale = gScale[id];
     // (a knot stitch: its loop drawn out to its length — "knot st (10 mm)" — or two chains' length)
@@ -3257,6 +3263,7 @@ export function layoutChart(graph: Graph, params: ParamSet, opts: LayoutOptions 
     const cp = safe(() => planClosing(graph), null);
     if (cp) applyClosing(out, graph, cp);
   }
+  seatClones(out.nodes, asMade);
   return out;
 }
 

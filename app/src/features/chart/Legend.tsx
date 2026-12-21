@@ -21,6 +21,7 @@ export const ChartLegend = memo(function ChartLegend({ layout, terms, symbolSet 
           return (
             <li key={e.key}>
               <svg viewBox={small} aria-hidden="true">
+                {g.cord && <path className={`ch-over ch-over--${g.cord.kind}`} d={g.cord.d} />}
                 {g.stroke && <path d={g.stroke} />}
                 {g.fill && <path className="f" d={g.fill} />}
               </svg>
