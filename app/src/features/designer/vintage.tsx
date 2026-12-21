@@ -110,7 +110,7 @@ export function VintageRandom({ cat, state, patch }: { cat: Catalogue | null; st
       {(r.vintage || r.like) && (
         <>
           {like ? (
-            <p className="small">More like <Link to={`/vintage/${like.slug}`}>{like.short.split(':')[0]}</Link> ({like.book}, {like.year}): its layers in order, numbers and symmetry varied. <button type="button" className="dz-link" onClick={() => patch({ like: undefined, vintage: true })}>Any vintage piece instead</button></p>
+            <p className="small">More like <Link to={`/vintage/${like.slug}`}>{like.short.split(':')[0]}</Link> ({like.book}, {like.year}): its layers in order, numbers and symmetry varied. <button type="button" className="dz-link tap-text" onClick={() => patch({ like: undefined, vintage: true })}>Any vintage piece instead</button></p>
           ) : books.length > 0 && (
             <div className="row" role="group" aria-label="Which books">
               <span className="small muted">Learn from</span>

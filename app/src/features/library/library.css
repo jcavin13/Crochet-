@@ -32,6 +32,7 @@
 .lib-filter { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; margin: var(--s-3) 0; }
 .lib-chip { min-height: var(--tap); padding: 0 var(--s-3); border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--ink-2); font: inherit; font-size: var(--text-sm); font-weight: 600; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
 .lib-chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink, #fff); }
+@media (pointer: coarse) { .lib-filter__link { padding-block: 8px 15px; margin-block: -8px -15px; } } /* not over the chips above */
 .lib-filter__link { margin-left: auto; font-size: var(--text-sm); font-weight: 600; display: inline-flex; align-items: center; gap: 2px; }
 .lib-rename__label { display: block; font-size: var(--text-sm); font-weight: 600; margin-bottom: var(--s-1); }
 .lib-rename__error { color: var(--error); }

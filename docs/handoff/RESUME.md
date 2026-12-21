@@ -1,0 +1,83 @@
+# Resume here (lead agent, written 2026-12-21)
+
+Read this first. It replaces the "State right now" part of
+`docs/handoff/session_context_2026-12-11.md`; that file still holds the standing instructions,
+the integration steps and the pixel history, all still valid unless changed below.
+The owner is not named here on purpose.
+
+## State
+
+- `main` is at `c6b1e9b` (pull request #35), deployed. No open pull requests, no agents running,
+  nothing unmerged. The development branch `claude/new-session-1jt15o` equals `main` plus this
+  file.
+- 243 presets (the original 241 unchanged; 2 new `after:…@2` reconstructions). Freeze check must
+  report 243.
+- Decisions run to row 96 in `docs/decisions.md`; open items are in `docs/issues.md`
+  (sections dated 2026-12-11 at the end list the newest).
+- Local worktrees under `.claude/worktrees/` (pixel-r3, pixel-fix, agent-*) are leftovers from
+  merged work; safe to ignore. Scratchpad contents may be gone after a container restart.
+
+## What landed on 2026-12-11 (all merged and deployed)
+
+| PR | Content | Decision |
+|---|---|---|
+| #29 | Polish: "Pattern details" block for header lines (display only), rows glyph, plain wording, contrast and 44 px targets | 88, 89 |
+| #30 | Notation 3.17: Clones knot, `working over <chain space>` joins (`around`), rounds over a cord or ring (`over`); 1,645 built-in texts byte-identical | 91 |
+| #31 | Charts: upright increase crosses, no float after seated loop rounds, sharper circle-to-square corners | 92 |
+| #32 | Generators: doily v8 / engine 8 (mirror kept at size 46 → 81 % at 15 cm), mandala v6, symmetric ovals (D2), same seed same design within a session | 93 |
+| #33 | Blocked view: 2 helper workers solve ahead, bit-identical results; browser 13–36 % faster on lace | 94 |
+| #34 | Pixel crochet designer (flat and round; colourwork, filet, relief), labelled New via `PIXEL_IS_NEW` in `app/src/app/newFeatures.ts`; round pieces carry a "prediction" note | 90, 95 |
+| #35 | Catalogue rebuild: after-presets built from append-only pins (`app/src/app/frozen/after-pins.json`, tripwire test), 2 new presets, vintage "more like this" v4 | 96 |
+
+## Audits
+
+- Audit 1 and audit 2 are filed at `docs/audit/2026-12-08-independent-audit.md` and
+  `docs/audit/2026-12-08-independent-audit-2.md`. On 2026-12-21 the owner re-uploaded both; they
+  are byte-identical to the filed copies (nothing new).
+- Responses: `docs/audit/2026-12-08-response-to-audit1.md`, `2026-12-09-physics-response-table.md`;
+  the physics addendum brief is `docs/audit/PHYSICS_ADDENDUM_BRIEF.md`.
+- Who the auditor is: not recorded anywhere; the briefs address an unnamed reviewer and the owner
+  never said (asked 2026-12-21). The auditor's reply to the physics addendum is still awaited.
+- Gemini is a separate outside agent (yarn-level blocking report and engine, pixel hand-offs);
+  nothing ties it to the audits.
+
+## Waiting on the owner
+
+- Swatches (`docs/guides/gauge_measurement_sheet.md`, tasks 8, 9, 13a–b first). They gate: any
+  flatness retuning (v0.4.4 stays), physics changes, the 5 held-back catalogue rebuilds, and
+  removing the New label from round pixel pieces.
+- In flight 2026-12-21: two Opus agents (chart marks for notation 3.17; app leftovers and shorter C2C
+  text). The owner said to merge both when green.
+- D1 code licence (`docs/licence_options.md`); D9 GitHub link on the About page (keep removed
+  without say-so).
+- Audit 3: the owner lost track of the earlier audit, so a new self-contained package went to them on
+  2026-12-21 to give to Gemini (brief: `docs/audit/AUDIT3_BRIEF.md`; runnable snapshot of `c6b1e9b` plus the
+  prior audits). It replaces waiting for a reply to the physics addendum. When the report comes back, re-run
+  its reproductions before believing any number (Gemini's yarn-engine figures did not hold up).
+- A look at the live site (cannot be loaded from the container).
+
+## Biggest open items (details in `docs/issues.md`)
+
+- Pixel: verify round pieces in yarn; round colourwork drift (~0.9 cell by round 7 if increases
+  spread evenly); round relief trade-off; long C2C lines; chart/flatness/3D don't read notation
+  3.17's `over: ring` yet (hoop-mounted pieces need it).
+- Notation 3.17 follow-ups: draw Clones knots, cords and `around` in charts; ring keeps its size
+  in flatness/sim.
+- Charts: mandala 6 round 13 and rosette-8 round 12 stems a little longer; C-inc-lean (option c);
+  long stems on flower-4, star-petals-8, point-star-6, cosy-rosette-8 r4, Irish doily r8.
+- Generators: G10 remaining losses (one-stitch petal rings ~17/200, star lattice 6); oval with
+  extra side increases: count rule says ruffle, blocking sim says flat (report only).
+- Catalogue: 5 better rebuilds held back by the flatness check (Corticelli, H&M, Orr match their
+  sources' own ruffles; Mee wedge wheel cups; Kerzman square rebuild ruffles while source is flat).
+- Blocked view: node vs Chromium differ in last bits (pre-existing, verdicts agree); P26–P27, A7.
+- App: CYC weight labels, "Symmetry group" tooltips, inline links under 44 px, fast typing lost
+  while a built-in is copied.
+- Test infra: heavy property tests time out at 60 s under parallel load (pass alone).
+
+## Working notes
+
+- GitHub: `gh api` REST only. PR create `-X POST repos/jcavin13/Crochet-/pulls`; checks via
+  `commits/<sha>/check-runs` (12 checks normally; the pixel PR had 18); merge `-X PUT …/merge`.
+- Load: keep to one heavy process at a time; the container restarts under load.
+- Model change: the owner is upgrading the lead model; commit trailers follow whatever attribution
+  reminder the new session gives.

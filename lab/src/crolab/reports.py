@@ -34,6 +34,15 @@ TITLES = {
 }
 
 
+def merge_streams(nb):
+    """Join consecutive prints that the kernel happened to send in several messages.
+
+    Where the output is split depends on timing, and each piece gets its own box in the HTML."""
+    from nbconvert.preprocessors import CoalesceStreamsPreprocessor
+
+    return CoalesceStreamsPreprocessor(enabled=True)(nb, {})[0]
+
+
 def render(src: Path, out_dir: Path, timeout: int = 900) -> tuple[bool, str, float]:
     import jupytext
     import nbformat
@@ -61,6 +70,7 @@ def render(src: Path, out_dir: Path, timeout: int = 900) -> tuple[bool, str, flo
         cell.metadata = {}
         for out in cell.get("outputs", []):
             out.get("metadata", {}).pop("execution", None)
+    nb = merge_streams(nb)
     body, _ = HTMLExporter(template_name="lab").from_notebook_node(nbformat.from_dict(nb))
     (out_dir / f"{src.stem}.html").write_text(body, encoding="utf-8")
     return ok, err, time.perf_counter() - t0

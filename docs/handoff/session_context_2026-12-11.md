@@ -1,5 +1,7 @@
 # Session context for the lead agent (written 2026-12-11)
 
+Superseded for current state by `docs/handoff/RESUME.md` (2026-12-21); standing instructions below still apply.
+
 Read this first when picking the session up. It records the state of the work, the owner's
 standing instructions, and how batches are integrated. The owner is not named here on purpose.
 
@@ -44,6 +46,7 @@ standing instructions, and how batches are integrated. The owner is not named he
 - 2026-12-11 sprint (owner asked for an ambitious multi-agent push while Gemini runs): five Opus agents in local worktrees, none touching `pixel/`: (1) chart rough spots C-inc-touch, C-ripple-valley, C-inc-lean, C-square-corners, C-seated-height, C-long-stems; (2) generators G10 mirror rate at size, oval symmetry, catalogue regeneration; (3) blocked-solve speed with bit-identical results; (4) app leftovers: E5 header block, rows glyph, mandala shuffle wording, stitch names, tab-bar opacity, wording and accessibility sweeps; (5) notation: Clones knot, `around` anchors, round worked over a ring. Each limited to one heavy process. Plan: review each, integrate one batch at a time, merge when CI is green under the standing authorization, report.
 - 2026-12-11: round 3 received; applied in worktree `.claude/worktrees/pixel-r3` (branch `pixel-round3-review`, commit 0433098) and pushed to backup branch `claude/pixel-expansion`. Owner: put it on a separate branch, then verify and merge; label it New until everything is verified (including yarn tests of round pieces). Two Opus reviewers (core, product) running.
 - 2026-12-11: pixel fixes (variety, titles, ribbed increases, text, New label flag `PIXEL_IS_NEW` in `app/src/app/newFeatures.ts`, core review items) done in worktree `.claude/worktrees/pixel-fix` (branch `pixel-round3-fixes`), pushed to `claude/pixel-expansion`, merged with current app; full suite running before PR. Sprint merged: #29 polish, #30 notation, #31 charts; #32 generators in CI; blocking speed still running.
+- 2026-12-11 evening: sprint fully merged (#29 polish, #30 notation 3.17, #31 charts, #32 generators, #33 blocked view speed); pixel designer merged and live with New label (#34, decision 95); catalogue rebuild merged (#35, decision 96, 243 presets). Nothing in flight.
 
 ## Waiting on the owner
 

@@ -277,7 +277,7 @@ export default function MandalaDesigner({ state, setState, kindSwitch }: { state
             <Button size="sm" onClick={() => resize(-1)}>Make it smaller</Button>
             <Button size="sm" icon="sparkle" onClick={recolour}>Recolour</Button>
             <Button size="sm" icon="auto" onClick={() => setLayers(resolveUnlocked(state.rounds) as MandalaLayer[])} disabled={!state.rounds.some((r) => !r.locked && Object.keys(r.params ?? {}).length > 0)}>
-              Re-solve unlocked
+              Work out the unlocked layers again
             </Button>
             <span className="small muted">{lockedCount ? `${lockedCount} locked` : 'Bigger / smaller add or take off a band and keep the edging.'}</span>
           </div>
@@ -529,7 +529,7 @@ function PresetList({ state, params, onPick, toBuild }: { state: MandalaState; p
           </button>
         )];
       })}
-      <p className="small muted">Picking a preset loads it into <button type="button" className="dz-link" onClick={toBuild}>Build</button>, where every round and colour can be changed.</p>
+      <p className="small muted">Picking a preset loads it into <button type="button" className="dz-link tap-text" onClick={toBuild}>Build</button>, where every round and colour can be changed.</p>
     </div>
   );
 }

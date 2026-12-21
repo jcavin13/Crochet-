@@ -2,12 +2,12 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { plainHook, plainLicence, plainNote, plainSource, plainYarn, plainYarnHook } from '@/store/headerWords';
+import { plainHook, plainLicence, plainNote, plainSource, plainSourceText, plainYarn, plainYarnHook } from '@/store/headerWords';
 import { headerDetails } from './patternDetails';
 import { yarnStatusWords } from '@/features/yarn/words';
 import { readHeaders } from '@/store/text';
 import { aboutParts, splitHeader } from './PatternAbout';
-import { groupText, groupWords, orderWords } from '@/features/symmetry/SymmetryPanel';
+import { groupText, groupTitle, groupWords, orderWords } from '@/features/symmetry/SymmetryPanel';
 import type { SymmetryReport } from '@/core/symmetry';
 import { analyzeFlatness, plainFlatness } from '@/core/flatness';
 import { compilePattern } from '@/core/notation';
@@ -67,6 +67,11 @@ describe('symmetry in words (no "C8 ·")', () => {
     expect(groupText(r)).toBe('8-fold');
     expect(groupText(r)).not.toMatch(/C8/);
   });
+  it('the tooltip says what it means, without the group\'s name', () => {
+    expect(groupTitle('C8')).toBe('The same 8 times round the centre; the repeats do not mirror themselves');
+    expect(groupTitle('D12')).toBe('The same 12 times round the centre, and each repeat mirrors itself');
+    for (const g of ['C1', 'D1', 'C8', 'D12']) expect(groupTitle(g)).not.toMatch(/group|\b[CD]\d/i);
+  });
 });
 
 describe('flatness messages in plain words (display only)', () => {
@@ -118,6 +123,27 @@ describe('vintage notes in plain words (wording sweep 2026-12-11)', () => {
       const first = (readHeaders(t).notes ?? '').split(/(?<=\.)\s/)[0];
       const p = plainNote(first) ?? '';
       expect(p, first).not.toMatch(/NEW FOR THE CORPUS|VINTAGE_NOTES|\bcorpus\b|dihedral|\bnotation \d|\(\s*\d+\.\d+\s*`|\b[JV]\d\b|batch/i);
+    }
+  });
+});
+
+describe('vintage source texts in plain words (display only)', () => {
+  const dir = ROOT + 'data/corpus/sources';
+  const texts = readdirSync(dir).filter((f) => f.endsWith('.txt')).map((f) => [f, readFileSync(`${dir}/${f}`, 'utf8')] as const);
+  it('does not say who supplied the scan', () => {
+    expect(plainSourceText('Internet Archive scan, identifier x (https://archive.org/details/x), supplied as a PDF by the repository owner (batch 9, 2026-12-08); the PDF is not redistributed here'))
+      .toBe('Internet Archive scan, identifier x (https://archive.org/details/x), read from a PDF copy; the PDF is not redistributed here');
+    expect(plainSourceText('read from the owner-supplied PDF; OCR corrected')).toBe('read from the PDF; OCR corrected');
+    expect(texts.filter(([, t]) => /repository\s+owner/.test(t)).length).toBeGreaterThan(50);
+    for (const [f, t] of texts) expect(plainSourceText(t), f).not.toMatch(/repository\s+owner|owner-supplied|owner's\s+(?:decision|file)/);
+  });
+  it('leaves every other word, and every line of the pattern itself, as it is', () => {
+    for (const [f, t] of texts) {
+      const a = t.split('\n'), b = plainSourceText(t).split('\n');
+      const body = t.slice(t.indexOf('\n---') + 1);
+      if (!/owner/.test(body)) expect(plainSourceText(t).endsWith(body), f).toBe(true);
+      const kept = a.filter((l) => !/owner/.test(l));
+      expect(kept.every((l) => b.includes(l)), f).toBe(true);
     }
   });
 });
