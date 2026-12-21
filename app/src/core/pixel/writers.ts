@@ -576,13 +576,21 @@ export function writeRectTapestry(grid: RectGrid, opts: WritePixelOptions): Writ
 
 /* ------------------------------------------------------------------ 2. Rect C2C */
 
-/** One worked C2C tile, written as one bracket into the next tile's space (round-3 fix 4). */
-const C2C_TILE_ONE = '(sl st, ch 3 (counts as dc, sp), 3 dc) in next ch-3 sp';
-const C2C_TILE_MANY = (n: number) => `(sl st, ch 3 (counts as dc, sp), 3 dc) in each of next ${n} ch-3 sps`;
+/**
+ * One worked C2C tile, written as one bracket into the next tile's space (round-3 fix 4). The only
+ * spaces of a C2C row are its tiles' ch-3 sps, so "next sp" says enough. The notation has no way to
+ * name a stitch of the pattern's own ("tile in next sp" is E_UNKNOWN_STITCH), so the bracket must be
+ * written out once per run of one colour.
+ */
+const C2C_TILE = '(sl st, ch 3 (counts as dc, sp), 3 dc)';
+const C2C_TILE_ONE = `${C2C_TILE} in next sp`;
+const C2C_TILE_MANY = (n: number) => `${C2C_TILE} in each of next ${n} sps`;
+const C2C_NEW_TILE = 'ch 6, dc in 4th ch from hook (sk ch count as dc, sp), dc in next 2 ch';
+const C2C_SKIP = 'sk next sp';
 
 /**
  * Shorten a C2C body row: every worked tile becomes the one-bracket form above (a run of one colour
- * becomes "... in each of next N ch-3 sps") and repeating colour sequences become "*...* xN", so a
+ * becomes "... in each of next N sps") and repeating colour sequences become "*...* xN", so a
  * row of alternating colours no longer spells out "sl st in next ch-3 sp, ch 3 (counts as dc, sp),
  * 3 dc in same sp" for every tile. Same stitches, same order.
  */
@@ -592,12 +600,31 @@ export function compactC2cRowText(text: string): string {
   t = t.replace(new RegExp(`\\*${C2C_TEXT.tile.replace(/[()]/g, '\\$&')}\\* x(\\d+)`, 'g'), '\u0001T$1');
   t = t.split(C2C_TEXT.tile).join('\u0001T1');
   const segs: Seg[] = t.split(', ').map((part) => {
-    if (part === NEW) return fixedSeg('c2c:new', C2C_TEXT.newTile);
+    if (part === NEW) return fixedSeg('c2c:new', C2C_NEW_TILE);
+    if (part === C2C_TEXT.skip) return fixedSeg('c2c:skip', C2C_SKIP);
     const tile = /^\u0001T(\d+)$/.exec(part);
     if (tile) return { key: 'c2c:tile', n: Number(tile[1]), phrase: (n: number) => (n === 1 ? C2C_TILE_ONE : C2C_TILE_MANY(n)) };
     return fixedSeg(`c2c:${part}`, part);
   });
   return writeSegs(segs, true);
+}
+
+/**
+ * Lay out the finished text of a C2C piece, in US or UK terms: each colour of a row on a line of its
+ * own (a round's text may wrap across lines, notation.md section 1). The UK printer writes every
+ * row on one line, "next 2 sp" and without comments: the plural and the "Row N tiles" lines of
+ * `usText` are put back.
+ */
+function layOutC2cRows(text: string, usText: string): string {
+  const tiles = new Map([...usText.matchAll(/^# Row (\d+) tiles: .*$/gm)].map((m) => [m[1], m[0]]));
+  const hasTiles = /^# Row \d+ tiles: /m.test(text);
+  return text.replace(/^Row (\d+)\b.*$/gm, (row, n: string) => {
+    const lines = row
+      .replace(/ in each of next (\d+) sp\b/g, ' in each of next $1 sps')
+      .replace(/, (\*?change to )/g, ',\n  $1')
+      .replace(/( in next 2 chs?), (\*?\()/, '$1,\n  $2');
+    return !hasTiles && tiles.has(n) ? `${tiles.get(n)}\n${lines}` : lines;
+  });
 }
 
 export function writeRectC2C(grid: RectGrid, opts: WritePixelOptions): WrittenPixelPattern {
@@ -637,11 +664,11 @@ export function writeRectC2C(grid: RectGrid, opts: WritePixelOptions): WrittenPi
   });
 
   const dims = gridDimensionsMm(grid, opts.params);
-  const c2cNote = `Corner-to-corner tiles worked diagonally from bottom-left to top-right, seen from the right side (the side facing you on Row 1). Row 1 starts in the bottom-left corner; odd rows are worked up and to the left, even rows down and to the right. Each row starts a new tile (ch 6, dc in 4th ch from hook, dc in next 2 ch) or slips over the last one (sl st in next 3 sts); every other tile is one bracket worked into the next tile's ch-3 space: (sl st, ch 3 (counts as dc, sp), 3 dc) in next ch-3 sp. ${COLOR_CHANGE_NOTE}`;
+  const c2cNote = `Corner-to-corner tiles worked diagonally from bottom-left to top-right, seen from the right side (the side facing you on Row 1). Row 1 starts in the bottom-left corner; odd rows are worked up and to the left, even rows down and to the right. Special stitch — tile: ${C2C_TILE} in the ch-3 sp of a tile of the row before; "in each of next 3 sps" makes 3 tiles. Special stitch — new tile, at the start of a row: ch 6, dc in 4th ch from hook, dc in next 2 ch. A row that gets no new tile starts with sl st in next 3 sts, over the last tile made. The line above each row counts its tiles by colour, and each new colour starts a new line. ${COLOR_CHANGE_NOTE}`;
   const headers = makeHeaders(grid, { ...opts, notes: opts.notes ? `${opts.notes} ${c2cNote}` : c2cNote }, used, dims);
   const body = formatRowRanges(rows, 'Row');
   const usText = [...headers, '', ...body, 'Fasten off.'].join('\n');
-  const text = maybeConvertToUK(usText, terms);
+  const text = layOutC2cRows(maybeConvertToUK(usText, terms), usText);
 
   return {
     text,

@@ -258,7 +258,7 @@ function ChartScreen({ id, pattern, title, fixedParams }: {
               <p className="ch-symkey small" aria-label="Symmetry overlay key">
                 <span className="ch-symkey__wedge" aria-hidden="true" /> one repeat (the unit worked {sym.order}×)
                 {sym.mirror && <><span className="ch-symkey__axis" aria-hidden="true" /> mirror axes</>}
-                {emphasis.length > 0 && <><span className="ch-symkey__emph" aria-hidden="true" /> breaks the repeat <button type="button" className="ch-linkbtn" onClick={() => setEmphasis([])}>clear</button></>}
+                {emphasis.length > 0 && <><span className="ch-symkey__emph" aria-hidden="true" /> breaks the repeat <button type="button" className="ch-linkbtn tap-text" onClick={() => setEmphasis([])}>clear</button></>}
               </p>
             )}
           </div>

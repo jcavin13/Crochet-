@@ -221,7 +221,7 @@ export function EdgingDesigner({ state, setState }: { state: EdgingUiState; setS
               <span className="dz-preset__blurb">{copy(p.blurb)}</span>
             </button>
           ))}
-          <p className="small muted">Picking a preset loads it into <button type="button" className="dz-link" onClick={() => setState({ ...state, mode: 'build' })}>Build</button>, where every row can be changed.</p>
+          <p className="small muted">Picking a preset loads it into <button type="button" className="dz-link tap-text" onClick={() => setState({ ...state, mode: 'build' })}>Build</button>, where every row can be changed.</p>
         </div>
       )}
 

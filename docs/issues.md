@@ -293,3 +293,8 @@ Full table: `docs/app_pass_2026-12-10.md` (44 findings; 8 fixed, 36 open). The o
 - Five better rebuilds held back because they fail the flatness check: Corticelli wedge wheel (Rnd 12 ruffles), H&M pinwheel (Rnds 3–6), Orr star doily (Rnds 2–12): the check reads their sources the same way (v0.4.4 on vintage stars and wheels; no recalibration before swatches, decision 64). Mee wedge wheel (Rnds 3, 10 cup). Kerzman ridged square: rebuild ruffles in Rnds 3–4 although the source is flat; the reconstruction needs a look.
 - Minor: for the five held-back pieces the Vintage page shows the pin's numbers without per-round notes.
 
+### App leftovers 2026-12-21
+- Fixed: keys typed quickly into a built-in example are all kept, in one copy; corner-to-corner rows wrap per colour (decision 97); plain wording for the symmetry tooltip, "unlocked layers" button and vintage source; 44 px tap areas for the named links and the skip link.
+- **Open, owner decision (decision 65): wrong anchor in a group repeated over spaces.** In `(sl st, ch 3 (counts as dc, sp), 3 dc) in each of next N sps` the counted ch 3 is anchored to the wrong chain space (66 of 1,065 nodes in `rect-c2c-nested-square`; stitch counts are right, no diagnostic). `... in next sp xN` compiles correctly. Fixing the compiler changes the graph of texts that compile today; found and reproduced 2026-12-21, present before that.
+- Open: links on neighbouring lines (Techniques, vintage pages) and the oval card's "remove" stay under 44 px, because larger areas would overlap; "Re-solve" wording remains in Motifs and the Editor menu; the notation cannot name a tile.
+

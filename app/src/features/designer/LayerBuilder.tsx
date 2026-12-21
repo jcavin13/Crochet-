@@ -211,7 +211,7 @@ function LayerDetail({
         <button
           type="button" className="dz-lock" aria-pressed={!!ly.locked}
           onClick={() => onChange(ly.locked ? unlockLayer(layers, i) : lockLayer(layers, i, main.params), ly.locked ? 'unlock' : 'lock')}
-          title="A locked layer keeps its numbers when you re-solve or change other layers"
+          title="A locked layer keeps its numbers when the other layers are worked out again or changed"
         >
           <LockIcon size={16} open={!ly.locked} /> {ly.locked ? 'Locked' : 'Lock numbers'}
         </button>
