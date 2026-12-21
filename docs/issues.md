@@ -298,3 +298,7 @@ Full table: `docs/app_pass_2026-12-10.md` (44 findings; 8 fixed, 36 open). The o
 - **Open, owner decision (decision 65): wrong anchor in a group repeated over spaces.** In `(sl st, ch 3 (counts as dc, sp), 3 dc) in each of next N sps` the counted ch 3 is anchored to the wrong chain space (66 of 1,065 nodes in `rect-c2c-nested-square`; stitch counts are right, no diagnostic). `... in next sp xN` compiles correctly. Fixing the compiler changes the graph of texts that compile today; found and reproduced 2026-12-21, present before that.
 - Open: links on neighbouring lines (Techniques, vintage pages) and the oval card's "remove" stay under 44 px, because larger areas would overlap; "Re-solve" wording remains in Motifs and the Editor menu; the notation cannot name a tile.
 
+### Chart marks 2026-12-21
+- Fixed: charts draw Clones knots and the cord or ring under stitches worked over it (decision 98).
+- Open: a cord dropped and picked up again with only chains between is drawn as one line, because the graph does not record the gap.
+- Open (older): in the SVG export of a narrow chart, flatness key labels overlap when "flat (loose loops)" is listed.
