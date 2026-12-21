@@ -232,7 +232,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
               <button key={o} type="button" className="dz-toggle" onClick={() => commit({ symmetry: o })} title={o < n ? `${o} bigger repeats` : `${o} smaller repeats`}>{o}</button>
             ))}
             <span className="small muted dz-orders__note">
-              Changing it re-solves every unlocked layer for the new count{lockedCount ? `; the ${lockedCount} locked layer${lockedCount > 1 ? 's keep their' : ' keeps its'} numbers per repeat, so stitch totals scale` : ''}.
+              Changing it works out every unlocked layer again for the new count{lockedCount ? `; the ${lockedCount} locked layer${lockedCount > 1 ? 's keep their' : ' keeps its'} numbers per repeat, so stitch totals scale` : ''}.
               To go from {n} to {2 * n} points part-way out, open a layer and use “double the repeats”.
             </span>
           </div>
@@ -261,7 +261,7 @@ export function DoilyDesigner({ state, setState, kindSwitch }: { state: Designer
           />
           <div className="dz-resolve">
             <Button size="sm" icon="auto" onClick={() => setLayers(resolveUnlocked(state.rounds))} disabled={!state.rounds.some((r) => !r.locked && (Object.keys(r.params ?? {}).length > 0))}>
-              Re-solve all unlocked layers
+              Work out the unlocked layers again
             </Button>
             <span className="small muted">{lockedCount ? `${lockedCount} locked` : 'Lock a layer to keep its numbers.'}</span>
           </div>

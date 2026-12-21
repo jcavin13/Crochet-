@@ -277,7 +277,7 @@ export default function MandalaDesigner({ state, setState, kindSwitch }: { state
             <Button size="sm" onClick={() => resize(-1)}>Make it smaller</Button>
             <Button size="sm" icon="sparkle" onClick={recolour}>Recolour</Button>
             <Button size="sm" icon="auto" onClick={() => setLayers(resolveUnlocked(state.rounds) as MandalaLayer[])} disabled={!state.rounds.some((r) => !r.locked && Object.keys(r.params ?? {}).length > 0)}>
-              Re-solve unlocked
+              Work out the unlocked layers again
             </Button>
             <span className="small muted">{lockedCount ? `${lockedCount} locked` : 'Bigger / smaller add or take off a band and keep the edging.'}</span>
           </div>

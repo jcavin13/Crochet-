@@ -53,6 +53,20 @@ export function plainLicence(license?: string): string | undefined {
 }
 
 /**
+ * A vintage piece's source text (data/corpus/sources) as a reader needs it: how the scan reached the
+ * maintainers — "supplied as a PDF by the repository owner (batch 9, 2026-12-08)", "read from the
+ * owner-supplied PDF", "under the owner's decision of 2026-12-08" — is not theirs to know. The book's
+ * details, credits, licences and the pattern's own words stay; the stored file is unchanged.
+ */
+export function plainSourceText(text: string): string {
+  return text
+    .replace(/supplied\s+as\s+a\s+PDF\s+by\s+the\s+repository\s+owner(?:\s+\(batch[^()]*\))?/g, 'read from a PDF copy')
+    .replace(/\bthe\s+owner-supplied\s+PDF/g, 'the PDF')
+    .replace(/,\s+under\s+the\s+owner's\s+decision\s+of\s+\d{4}-\d\d-\d\d/g, '')
+    .replace(/\bthe\s+owner's\s+file\s+label/g, 'the file\'s label');
+}
+
+/**
  * A pattern's note as a reader needs it (wording sweep, 2026-12-11): the maintainers' markers in the
  * vintage notes — "NEW FOR THE CORPUS:", "VINTAGE_NOTES J2", "blocked in batch 1 as V9", notation
  * section numbers such as "(3.13 `of Rnd N`)", "(dihedral order 9, D9)" — are not shown, "the
