@@ -28,6 +28,8 @@ export type { ChartColors, SvgOptions, YarnColors } from './svg';
 export { buildHitIndex, hitTest, roundAt } from './hit';
 export type { HitIndex } from './hit';
 export { symbolRoom } from './room';
+export { cordRuns, CORD_WIDTH, CORD_DASH } from './cords';
+export type { CordRun } from './cords';
 export { layoutProject, placePt, unplacePt, placeTransform, fanLayout, mirrorLayout, EDGE_PAD, SEAM_GAP } from './assembly';
 export {
   assemblyToSvg, assemblyViewBounds, assemblyPoses, pieceFocus, pieceAt, pieceOfChartNode, joinSpots, spotBounds, copiesNote, fitColor, seamKey, pieceBands, insidePolygon,

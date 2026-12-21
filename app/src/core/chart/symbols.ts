@@ -8,6 +8,7 @@
  */
 import type { Node, StitchType, Terms } from '../graph';
 import { nameOf, tchHeight } from '../notation/vocab';
+import type { CordRun } from './cords';
 import type { ChartLayout, ChartNode, Pt, SymbolSpec } from './types';
 
 export type SymbolSet = 'cyc' | 'jis';
@@ -30,7 +31,12 @@ export interface SymbolOptions {
    */
   feet?: (p: Pt) => Pt | undefined;
 }
-export interface Glyph { stroke: string; fill: string }
+export interface Glyph {
+  stroke: string;
+  fill: string;
+  /** Legend samples of stitches worked over a cord or ring: the line under them (cords.ts), drawn in its own style. */
+  cord?: CordRun;
+}
 
 const BASES = new Set<StitchType>(['sc', 'hdc', 'dc', 'tr', 'dtr', 'trtr', 'qtr']);
 
@@ -43,6 +49,7 @@ export function hatchesOf(type: StitchType): number {
 export function symbolOf(n: Node): SymbolSpec {
   // (notation.md 3.15: a knot stitch, a drop-loop join, a roll stitch — each its own glyph and legend entry)
   if (n.type === 'ch' && n.tag === 'knot') return { key: n.length ? `knot:${n.length}` : 'knot', base: 'ch', legs: 1, cluster: false, hatches: 0, tag: 'knot', ...(n.length ? { size: n.length } : {}) };
+  if (n.type === 'ch' && n.tag === 'clones') return { key: n.wraps ? `clones:${n.wraps}` : 'clones', base: 'ch', legs: 1, cluster: false, hatches: 0, tag: 'clones', ...(n.wraps ? { size: n.wraps } : {}) };
   if (n.type === 'ch') return { key: 'ch', base: 'ch', legs: 1, cluster: false, hatches: 0 };
   if (n.type === 'slst' && n.tag === 'drop') return { key: 'slst:drop', base: 'slst', legs: 1, cluster: false, hatches: 0, tag: 'drop' };
   if (n.type === 'slst') return { key: 'slst', base: 'slst', legs: 1, cluster: false, hatches: 0 };
@@ -116,6 +123,8 @@ export const SYM = {
   chRx: 0.25,
   chRy: 0.12,
   dot: 0.085,
+  /** a Clones knot's ball: far bigger than a sl st's dot */
+  ball: 0.3,
 } as const;
 
 /** How far a spike's leg reaches below the top of the stitch it is worked into (into its symbol). */
@@ -148,6 +157,8 @@ export function glyph(n: ChartNode, o: SymbolOptions = {}): Glyph {
   const T: Pt = { x: n.x, y: n.y };
   if (n.symbol.seam) return seamGlyph(n, o, K);
   if (n.symbol.tag === 'knot') return knotGlyph(n, K);
+  // a Clones knot (notation.md 3.17): a filled ball on its chain; its closing sl st is part of the ball
+  if (n.symbol.tag === 'clones') return { stroke: '', fill: n.kind === 'slst' ? '' : circle(T, SYM.ball * Math.min(K, 1.4)) };
   if (n.symbol.tag === 'drop' && n.kind === 'slst') return dropGlyph(n, K);
   if (n.symbol.tag === 'roll' && n.kind === 'stitch') return rollGlyph(n, K, o.feet);
   switch (n.kind) {
@@ -265,7 +276,7 @@ export function paddingRingGlyph(r: number, wraps = 10): Glyph {
  * sl sts as small dots — the rounds' structure reads; the symbols come back when zoomed in.
  */
 export function lodGlyph(n: ChartNode, o: SymbolOptions = {}): Glyph {
-  if (n.symbol.seam) return glyph(n, o);
+  if (n.symbol.seam || n.symbol.tag === 'clones') return glyph(n, o);
   const T: Pt = { x: n.x, y: n.y };
   const u = { x: Math.cos(n.rot), y: Math.sin(n.rot) };
   switch (n.kind) {
@@ -554,6 +565,8 @@ export function legendName(spec: SymbolSpec, terms: Terms): { abbr: string; name
   if (spec.seam === 'sewn') return { abbr: 'sewn seam', name: 'whip stitch / mattress stitch, sewn with a needle (one tick per stitch)' };
   if (spec.seam) return { abbr: `${nm(spec.seam === 'sc' ? 'sc' : 'slst')} seam`, name: `${spec.seam === 'sc' ? full.sc : 'slip stitch'} worked through both pieces (seam)` };
   if (spec.tag === 'knot') return { abbr: spec.size ? `knot st (${spec.size} mm)` : 'knot st', name: `knot stitch (Solomon's knot): a loop drawn out${spec.size ? ` ${spec.size} mm` : ''} and locked with a ${nm('sc')}` };
+  if (spec.over) return { abbr: `over ${spec.over}`, name: `stitches worked over a ${spec.over} (${spec.over === 'cord' ? 'dashed' : 'solid'} line at their base)` };
+  if (spec.tag === 'clones') return { abbr: 'Clones knot', name: `yarn wrapped${spec.size ? ` ${spec.size} times` : ''} round a long chain, closed with a ${nm('slst')}` };
   if (spec.tag === 'drop') return { abbr: 'drop loop', name: 'drop-loop join: the loop dropped and pulled through (joins, adds no height)' };
   if (spec.tag === 'roll') return { abbr: spec.size ? `${spec.size}-wrap roll st` : 'roll st', name: `roll (bullion) stitch: yarn wrapped${spec.size ? ` ${spec.size} times` : ''} round the hook, drawn through together` };
   switch (spec.base) {
@@ -590,8 +603,12 @@ const ORDER = ['mr', 'ch', 'slst', 'sc', 'rsc', 'hdc', 'dc', 'tr', 'dtr', 'trtr'
 /** Symbols used in a layout (rounds 0..upto), in a stable order, with US/UK names. */
 export function legendEntries(layout: ChartLayout, terms: Terms = 'US', upto?: number): LegendEntry[] {
   const m = new Map<string, LegendEntry>();
+  const over = new Map<'cord' | 'ring', number>();
   for (const n of layout.nodes) {
     if (upto !== undefined && n.round > upto) continue;
+    if (n.over) over.set(n.over, (over.get(n.over) ?? 0) + 1);
+    // (the sl st closing a Clones knot is not drawn: the knot's own entry names it)
+    if (n.symbol.tag === 'clones' && n.symbol.base === 'slst') continue;
     const e = m.get(n.symbol.key);
     if (e) e.count++;
     else m.set(n.symbol.key, { key: n.symbol.key, spec: n.symbol, ...legendName(n.symbol, terms), count: 1 });
@@ -603,7 +620,12 @@ export function legendEntries(layout: ChartLayout, terms: Terms = 'US', upto?: n
   if (layout.ring?.kind === 'magic') {
     out.push({ key: 'mr', spec: { key: 'mr', base: 'ch', legs: 1, cluster: false, hatches: 0 }, abbr: 'mr', name: 'magic ring (adjustable ring)', count: 1 });
   }
+  for (const [k, count] of over) {
+    const spec: SymbolSpec = { key: `over:${k}`, base: 'sc', legs: 1, cluster: false, hatches: 0, over: k };
+    out.push({ key: spec.key, spec, ...legendName(spec, terms), count });
+  }
   const rank = (e: LegendEntry) => {
+    if (e.spec.over) return 9900;
     const i = ORDER.indexOf(e.key === 'mr' || e.key === 'pr' ? 'mr' : e.spec.base);
     return (i < 0 ? 99 : i) * 100 + (e.spec.legs > 1 ? 10 : 0) + (e.spec.cluster ? 5 : 0) + (e.spec.loop ? 2 : 0) + (e.spec.spike ? 1 : 0);
   };
@@ -630,6 +652,12 @@ export function sampleGlyph(spec: SymbolSpec, o: SymbolOptions = {}, heightUnits
     id: 0, round: 0, kind: 'stitch', type: spec.base, symbol: spec, x: top.x, y: top.y, rot: -Math.PI / 2,
     legs: [], cx: 0, cy: 0, s: 0, course: true, r: 0,
   };
+  if (spec.over) {
+    // two stitches standing on the line
+    const { over, ...sc } = spec;
+    const at = (x: number) => glyph({ ...n, symbol: sc, x, y: -0.42, legs: [{ x, y: 0.5 }] }, o).stroke;
+    return { stroke: at(-0.26) + at(0.26), fill: '', cord: { kind: over, round: 0, behind: false, d: 'M-0.5 0.32H0.5' } };
+  }
   if (spec.tag === 'knot') return glyph({ ...n, kind: 'chain', x: 0, y: 0, rot: 0, len: 1.5 }, o);
   if (spec.base === 'ch') return glyph({ ...n, kind: 'chain', x: 0, y: 0, rot: 0 }, o);
   if (spec.base === 'slst') return glyph({ ...n, kind: 'slst', x: 0, y: 0, rot: 0 }, o);

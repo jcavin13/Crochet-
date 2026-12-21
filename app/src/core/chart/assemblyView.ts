@@ -11,6 +11,7 @@
 import type { Terms } from '../graph';
 import { bandPath, scaleTexts, svgId } from './svg';
 import { placeTransform } from './assembly';
+import { cordRuns, cordSvg } from './cords';
 import { glyph, legendEntries, magicRingGlyph, sampleGlyph, scFeet, type SymbolOptions } from './symbols';
 import { DEFAULT_COLORS, yarnHalos, YARN_FALLBACK, type ChartColors, type YarnColors } from './svg';
 import type { Bounds, ChartLayout, ChartPiece, Pt } from './types';
@@ -193,7 +194,7 @@ export function assemblyToSvg(layout: ChartLayout, o: AssemblySvgOptions = {}): 
   const inView = (p: Pt, pad = 1) => p.x >= b.minX - pad && p.x <= b.maxX + pad && p.y >= b.minY - pad && p.y <= b.maxY + pad;
   const entries = o.legend === false ? [] : legendEntries(layout, terms, upto).filter((e) => {
     if (!level) return true;
-    return layout.nodes.some((n) => level[n.id] === 2 && n.symbol.key === e.key && n.round <= upto);
+    return layout.nodes.some((n) => level[n.id] === 2 && (e.spec.over ? n.over === e.spec.over : n.symbol.key === e.key) && n.round <= upto);
   });
   const entryW = entries.reduce((m, e) => Math.max(m, 1.2 + (e.abbr.length + e.name.length + 1) * 0.22), 4);
   const cols = Math.max(1, Math.floor(chartW / entryW));
@@ -271,6 +272,9 @@ export function assemblyToSvg(layout: ChartLayout, o: AssemblySvgOptions = {}): 
     ties.push(`M${f(J.at.x)} ${f(J.at.y)}L${f(J.target.x)} ${f(J.target.y)}`);
   }
   if (ties.length) out.push(`<path data-ties="1" d="${ties.join('')}" stroke="${C.ink}" stroke-width="0.055" stroke-opacity="0.9" fill="none" stroke-linecap="round"/>`);
+  // the cord or ring stitches are worked over (notation.md 3.17): a line under them
+  const cords = cordSvg(cordRuns(layout, upto, (n) => !level || level[n.id] === 2), C.ink3);
+  if (cords) out.push(cords);
   for (const n of layout.nodes) {
     if (n.round > upto) continue;
     const lvl = level ? level[n.id] : 2;
@@ -308,7 +312,7 @@ export function assemblyToSvg(layout: ChartLayout, o: AssemblySvgOptions = {}): 
       const cy = y + Math.floor(i / cols) * 1.5 + 0.7;
       const g = sampleGlyph(e.spec, o.symbols);
       const s = 0.45;
-      out.push(`<g class="sym" transform="translate(${f(cx)} ${f(cy)}) scale(${s})">${g.stroke ? `<path d="${g.stroke}" style="stroke-width:${f(0.065 / s)}"/>` : ''}${g.fill ? `<path class="f" d="${g.fill}"/>` : ''}</g>`);
+      out.push(`<g class="sym" transform="translate(${f(cx)} ${f(cy)}) scale(${s})">${g.cord ? cordSvg([g.cord], C.ink3, s) : ''}${g.stroke ? `<path d="${g.stroke}" style="stroke-width:${f(0.065 / s)}"/>` : ''}${g.fill ? `<path class="f" d="${g.fill}"/>` : ''}</g>`);
       out.push(`<text class="lg" x="${f(cx + 0.7)}" y="${f(cy + 0.15)}"><tspan font-weight="600">${esc(e.abbr)}</tspan><tspan class="n" dx="0.25">${esc(e.name)}</tspan></text>`);
     });
     y += rowsN * 1.5 + 0.6;
