@@ -7,13 +7,12 @@ The owner is not named here on purpose.
 
 ## State
 
-- `main` is at `c6b1e9b` (pull request #35), deployed. No open pull requests, no agents running,
-  nothing unmerged. The development branch `claude/new-session-1jt15o` equals `main` plus this
-  file.
+- `main` holds everything up to pull request #36, and #37 (chart marks) once its checks pass; see
+  `git log origin/main`. No agents running, nothing else unmerged.
 - 243 presets (the original 241 unchanged; 2 new `after:…@2` reconstructions). Freeze check must
   report 243.
-- Decisions run to row 96 in `docs/decisions.md`; open items are in `docs/issues.md`
-  (sections dated 2026-12-11 at the end list the newest).
+- Decisions run to row 98 in `docs/decisions.md`; open items are in `docs/issues.md`
+  (the sections dated 2026-12-21 at the end are the newest).
 - Local worktrees under `.claude/worktrees/` (pixel-r3, pixel-fix, agent-*) are leftovers from
   merged work; safe to ignore. Scratchpad contents may be gone after a container restart.
 
@@ -28,6 +27,13 @@ The owner is not named here on purpose.
 | #33 | Blocked view: 2 helper workers solve ahead, bit-identical results; browser 13–36 % faster on lace | 94 |
 | #34 | Pixel crochet designer (flat and round; colourwork, filet, relief), labelled New via `PIXEL_IS_NEW` in `app/src/app/newFeatures.ts`; round pieces carry a "prediction" note | 90, 95 |
 | #35 | Catalogue rebuild: after-presets built from append-only pins (`app/src/app/frozen/after-pins.json`, tripwire test), 2 new presets, vintage "more like this" v4 | 96 |
+
+## What landed on 2026-12-21
+
+| PR | Content | Decision |
+|---|---|---|
+| #36 | App leftovers: no lost typing, shorter corner-to-corner lines, larger tap areas; lab reports join split kernel output (was a random CI failure); audit 3 brief | 97 |
+| #37 | Charts draw Clones knots and the cord or ring under stitches worked over it | 98 |
 
 ## Audits
 
@@ -46,8 +52,9 @@ The owner is not named here on purpose.
 - Swatches (`docs/guides/gauge_measurement_sheet.md`, tasks 8, 9, 13a–b first). They gate: any
   flatness retuning (v0.4.4 stays), physics changes, the 5 held-back catalogue rebuilds, and
   removing the New label from round pixel pieces.
-- In flight 2026-12-21: two Opus agents (chart marks for notation 3.17; app leftovers and shorter C2C
-  text). The owner said to merge both when green.
+- Compiler bug (asked 2026-12-21, no answer yet): the counted ch 3 in `(sl st, ch 3, 3 dc) in each of
+  next N sps` links to the wrong space. Fixing it needs an exception to decision 65. Check every
+  built-in text first; stop and ask if any of the 243 presets would change.
 - D1 code licence (`docs/licence_options.md`); D9 GitHub link on the About page (keep removed
   without say-so).
 - Audit 3: the owner lost track of the earlier audit, so a new self-contained package went to them on
