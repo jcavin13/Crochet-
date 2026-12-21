@@ -20,6 +20,7 @@ import {
 import type { SymmetryReport } from '@/core/symmetry';
 import { analyzeSymmetry } from '@/core/symmetry';
 import { pieceGraph } from '@/core/project';
+import { CordLines } from './CordLines';
 import { symmetryGeometry } from './ChartView';
 import './chart.css';
 import { plainFlatness } from '@/core/flatness';
@@ -470,6 +471,7 @@ export function ProjectChart(props: ProjectChartProps) {
             </g>
           )}
           {ties && <path className="pc-ties" d={ties} style={{ strokeWidth: lod ? lodTieW : Math.round(0.055 * strokeK * 1000) / 1000 }} />}
+          {!lod && <CordLines layout={layout} upto={upto} level={level} only={2} cut={cut} />}
           {!lod && glyphs && chunks.map((c) => {
             if (c.round > upto || (cull && !overlaps(c.box, cull))) return null;
             if (level) { let any = false; for (let i = c.from; i <= c.to && !any; i++) if (level[i]) any = true; if (!any) return null; }

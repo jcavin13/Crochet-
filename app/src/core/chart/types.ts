@@ -49,9 +49,12 @@ export interface SymbolSpec {
   /**
    * Stitches of notation.md 3.15: a drop-loop join (a sl st that adds no height: a short loop-through
    * mark), a knot stitch (a chain drawn out long: an elongated loop, `size` = its length in mm), a roll
-   * (bullion) stitch (an hdc of wraps: a coil round the stem, `size` = wraps).
+   * (bullion) stitch (an hdc of wraps: a coil round the stem, `size` = wraps). A Clones knot
+   * (notation.md 3.17): a filled ball (`size` = wraps); its closing slip stitch has the tag too and is not drawn.
    */
-  tag?: 'drop' | 'knot' | 'roll';
+  tag?: 'drop' | 'knot' | 'roll' | 'clones';
+  /** Legend entry only: the line under stitches worked over a cord or ring (cords.ts). */
+  over?: 'cord' | 'ring';
   /** Worked into a stitch a short row left (notation.md 3.15): drawn like a spike, named apart. Key `<key>:held`. */
   held?: boolean;
 }
@@ -106,6 +109,8 @@ export interface ChartNode {
   spike?: boolean;
   /** Part of a round worked behind the last one (into an earlier round only): drawn as a layer behind (lighter, dashed). */
   behind?: boolean;
+  /** Worked over a cord or a ring (notation.md 3.17): a line runs along the base of these stitches (cords.ts). */
+  over?: 'cord' | 'ring';
 }
 
 export interface ChartSpace {

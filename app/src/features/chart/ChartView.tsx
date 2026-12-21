@@ -15,6 +15,7 @@ import {
   bandPath, behindDashed, noteLines, NOTE_LH, roundBandPath, behindLoopPaths, boundsUpto, buildHitIndex, chartTiers, edgePath, glyph, hitTest, levelBounds, lodGlyph, hullPath, layoutChart, magicRingGlyph, scFeet, paddingRingGlyph, roundAt, symbolRoom, startMarkPath, symmetryWedge, tierLevels, wedgeNote,
   POINTED_NOTE, yarnHalos, c2cTileFills, chartVerdict, type AssemblyView, type ChartLayout, type ChartVerdict, type ScGlyph, type SeamFit, type SymbolSet, type WedgeView, type YarnColors,
 } from '@/core/chart';
+import { CordLines } from './CordLines';
 import { ProjectChart } from './ProjectChart';
 import { analyzeSymmetry, declaredSymmetry, type SymmetryReport } from '@/core/symmetry';
 import { useSettings } from '@/store/settings';
@@ -710,6 +711,7 @@ function ChartViewInner(props: ChartViewProps) {
           )}
           {ring && <path className="ch-ring" d={ring.stroke} />}
           {behindLoops && <path className="ch-behind-loops" d={behindLoops} />}
+          <CordLines layout={layout} upto={upto} level={level} only={tierLv ? 2 : 1} cut={cut} showBehind={showBehind} />
           {chunks.map((c) => {
             if (c.round > upto || (c.behind && !showBehind) || (tierRounds && !tierRounds.shown.has(c.round))) return null;
             const state = cut === undefined || c.to <= cut ? 'done' : c.from > cut ? 'todo' : 'split';

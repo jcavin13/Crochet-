@@ -27,6 +27,7 @@
  */
 import type { Anchor, Graph, Piece, PieceJoin } from '../graph';
 import { anchorId, entryAnchor, type Entry } from '../graph/targets';
+import { seatClones } from './clones';
 import { cornerGroups } from '../flatness/corners';
 import { heightOf, stitchParam, type ParamSet } from '../params';
 import { piecesOf, pieceView, isJoin, yarnPrev, pieceOfAnchor, type PieceView } from '../project/pieces';
@@ -701,6 +702,9 @@ export function layoutProject(graph: Graph, params: ParamSet, opts: LayoutOption
     nodes[id] = { id, round: g0.round, kind: g0.type === 'ch' ? 'chain' : g0.type === 'slst' ? 'slst' : 'stitch', type: g0.type, symbol: symbolOf(g0), x: c.x, y: c.y, rot: 0, legs: [], cx: c.x, cy: c.y, s: 0, course: false, r: 0 };
   }
   const outNodes = nodes as ChartNode[];
+  // (border and seam stitches are laid out here, not by the piece layout: their marks of notation.md 3.17)
+  for (const g0 of graph.nodes) if (g0.over) outNodes[g0.id].over = g0.over;
+  seatClones(outNodes, graph);
 
   // 8. rounds (global index, page coordinates)
   const rounds: ChartRound[] = graph.rounds.map((R, gi) => {

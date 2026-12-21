@@ -1385,8 +1385,9 @@ stitch, or `E_SYNTAX`), so no text that compiled before changes (decision 65; ch
 every built-in text before and after, `app/scripts/notation-identity.ts`). The graph gains only
 optional fields: the node tag `clones` (with `wraps`), the space-anchor flag `around`, and the node
 field `over`. A reader that ignores them sees a chain and a slip stitch, an ordinary stitch in a
-chain space, and ordinary stitches. The flatness check, the chart and the 3D view do not read them
-yet (*Not yet*, below).
+chain space, and ordinary stitches. The chart draws the Clones knot and the cord or ring
+(`app/src/core/chart/SYMBOLS.md`); the flatness check and the 3D view do not read them yet (*Not
+yet*, below).
 
 **The Clones knot: `ch 5, clones knot (10 wraps)`.** Irish crochet's filler knot: the last chain is
 drawn out long, the yarn wrapped round it N times and drawn through all the wraps, and the knot is
@@ -1479,8 +1480,7 @@ or `picot`.
   (sim owner);
 * the shape: a round worked over a cord is stiffer and can be drawn in, a round over a ring keeps
   the ring's size — the flatness check and the simulation ignore `over` for now (flatness / sim
-  owners); the chart could draw the cord as a line along the marked stitches and the Clones knot as
-  a ball (chart owner);
+  owners);
 * the Clones knot as a target (`sc in next clones knot`): not asked for by any pattern in hand.
 
 ## 4. Diagnostics

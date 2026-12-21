@@ -5,6 +5,7 @@
  */
 import type { Graph, Pattern, Terms } from '../graph';
 import { colorOf, hasColors } from '../graph/queries';
+import { cordRuns, cordSvg } from './cords';
 import { framePath } from './frames';
 import { NOTE_LH, noteLines } from './closing';
 import { boundsUpto } from './layout';
@@ -495,6 +496,9 @@ export function chartToSvg(full: ChartLayout, o: SvgOptions = {}): string {
   // repeats are left out, not ghosted; ghosted, every tier's neighbouring petals crossed the wedge, too busy to read on a phone)
   const layeredRepeat = !!W8 && W8.kind !== 'corner' && anyBehind && !tLevel && chartTiers(full).length > 0;
   const order = anyBehind ? [...(showBehind ? layout.nodes.filter((n) => n.behind) : []), ...layout.nodes.filter((n) => !n.behind)] : layout.nodes;
+  // the cord or ring stitches are worked over (notation.md 3.17): a line under them
+  const cords = cordSvg(cordRuns(layout, upto, (n) => (showBehind || !n.behind) && (!W8 || W8.inside[n.id] > 0) && (!tLevel || tLevel[n.id] > 1)), C.ink3);
+  if (cords) out.push(cords);
   for (const n of order) {
     if (n.round > upto) continue;
     if (tLevel && !tLevel[n.id]) continue;
@@ -534,7 +538,7 @@ export function chartToSvg(full: ChartLayout, o: SvgOptions = {}): string {
       const cy = y + Math.floor(i / cols) * 1.5 + 0.7;
       const g = sampleGlyph(e.spec, o.symbols);
       const s = 0.45;
-      out.push(`<g class="sym" transform="translate(${f(cx)} ${f(cy)}) scale(${s})">${g.stroke ? `<path d="${g.stroke}" style="stroke-width:${f(0.065 / s)}"/>` : ''}${g.fill ? `<path class="f" d="${g.fill}"/>` : ''}</g>`);
+      out.push(`<g class="sym" transform="translate(${f(cx)} ${f(cy)}) scale(${s})">${g.cord ? cordSvg([g.cord], C.ink3, s) : ''}${g.stroke ? `<path d="${g.stroke}" style="stroke-width:${f(0.065 / s)}"/>` : ''}${g.fill ? `<path class="f" d="${g.fill}"/>` : ''}</g>`);
       out.push(`<text class="lg" x="${f(cx + 0.7)}" y="${f(cy + 0.15)}"><tspan font-weight="600">${esc(e.abbr)}</tspan><tspan class="n" dx="0.25">${esc(e.name)}</tspan></text>`);
     });
     y += rowsN * 1.5 + 0.6;
