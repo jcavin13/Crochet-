@@ -336,28 +336,6 @@ export class StitchPen {
     return k === DRAW.popcorn || k === DRAW.puff || this.isBobble(i);
   }
 
-  /**
-   * One post of a bulge as two strands with their wraps, running up the outside of a dome.
-   * a: the way it faces (0 straight out, ± to the sides); at(t): its distance along c and n and its
-   * height there; dir: the side the dome stands out on.
-   */
-  private rib(i: number, a: number, dir: number, full: boolean, thick: number, half: number, wraps: number, at: (t: number) => readonly [number, number, number], steps: number) {
-    const r = this.r, co = Math.cos(a), sn = Math.sin(a);
-    // e: across the leg, o: off the dome
-    const put = (t: number, e: number, o: number, rs: number) => { const [c, n, u] = at(t); this.p(c + e * co + o * sn, u, dir * (n - e * sn + o * co), rs); };
-    if (!full) { for (let j = 0; j <= steps; j++) put(j / steps, 0, 0, Math.min(1.25, thick * 1.45)); this.out.end(i); return; }
-    // the two strands lean over each other as they go up
-    for (let j = 0; j <= steps; j++) { const t = j / steps; put(t, -half * (1 - 0.35 * t), 0.25 * r * t, thick); }
-    for (let j = steps; j >= 0; j--) { const t = j / steps; put(t, half * (1 - 0.35 * t), 0.25 * r * (1 - t), thick); }
-    this.out.end(i);
-    for (let w = 0; w < wraps; w++) {
-      const t = 0.36 + (0.34 * (w + 0.5)) / wraps + 0.05 * wobble(i, 40 + w + 7 * Math.round(a * 9)), d = 0.09;
-      put(t + d, -1.6 * half, -0.5 * r, thick); put(t + 0.6 * d, -1.3 * half, 0.9 * r, 1.12 * thick); put(t, 0, 1.5 * r, 1.12 * thick);
-      put(t - 0.6 * d, 1.15 * half, 0.9 * r, 1.12 * thick); put(t - d, 1.5 * half, -0.7 * r, thick);
-      this.out.end(i);
-    }
-  }
-
   /** Distance from the middle of a bulge to the next one on either side, a few stitches away at most; else Infinity. */
   private room(i: number): number {
     const { pos, model: m } = this.f, mid = (j: number, k: number) => { const a = m.legAt[m.legStart[j]], v = m.legStart[j] < m.legStart[j + 1] ? pos[3 * a + k] : NaN; return Number.isFinite(v) ? 0.65 * pos[3 * j + k] + 0.35 * v : pos[3 * j + k]; };
@@ -369,72 +347,63 @@ export class StitchPen {
     return best;
   }
 
-  /** The ball a bulge fills: half its width, half its height and how far it stands out, and its middle up the stitch. */
+  /** The dome a bulge fills: half its width, half its height, how far it stands out, and its middle up the stitch. */
   private ball(i: number, plump: number): { wide: number; tall: number; out: number; mid: number } {
     const m = this.f.model, r = this.r, H = this.H, h = m.height[i];
     // taller than the row it stands in, it swells over the edges of the rows above and below
-    const tall = Math.max(2 * r, Math.min(Math.max(0.5 * H + 0.7 * r, 0.45 * h), 0.5 * H + 1.6 * r));
-    // two side by side press each other narrow
-    const gap = this.room(i);
-    const wide = Math.max(1.5 * r, Math.min(0.92 * plump * tall, 0.62 * m.width[i] + 2.2 * r, 0.5 * gap - 0.55 * r));
-    return { wide, tall, out: Math.max(1.3 * wide, 0.5 * this.spare(i) + 1.15 * wide), mid: 0.5 * H };
+    const tall = Math.max(2 * r, Math.min(Math.max(0.5 * H + 0.3 * r, 0.45 * h), 0.5 * H + 1.3 * r));
+    // two side by side press each other narrow, and still leave a gap between them
+    const wide = Math.max(1.3 * r, Math.min(plump * tall, 0.62 * m.width[i] + 2.2 * r, 0.5 * this.room(i) - 0.8 * r));
+    return { wide, tall, out: Math.min(1.25 * wide, 0.85 * Math.sqrt(wide * tall) + 0.5 * r), mid: 0.5 * H };
   }
 
   /**
-   * A bobble: unfinished tall stitches in one place, drawn together by one loop. They fan out from
-   * a narrow foot, swell towards the viewer, lie unevenly over each other and close in a small neck.
+   * One smooth dome towards the viewer, highest in the middle, of strands that run from its foot to
+   * its neck. They lie side by side on the dome and never across it, so its crown faces the light.
+   * `ribs` legs of two strands each, a groove between leg and leg (`groove` 0: evenly spread).
    */
+  private dome(i: number, full: boolean, ribs: number, plump: number, groove: number) {
+    const r = this.r, dir = this.f.model.face[i], b = this.ball(i, plump), n = full ? 2 * ribs : Math.max(5, Math.min(7, ribs + 1)), steps = full ? 7 : 4;
+    const span = 2.7, step = span / n, thick = Math.min(1.25, Math.max(0.5, (0.62 * step * Math.max(b.wide, b.out)) / r));
+    for (let j = 0; j < n; j++) {
+      const leg = j >> 1, odd = full ? wobble(i, 11 + leg) : 0;
+      const a = (j + 0.5) * step - span / 2 + (full ? (j % 2 ? -1 : 1) * groove * step + 0.05 * odd : 0), sn = Math.sin(a), co = Math.cos(a), fat = 1 + 0.035 * odd;
+      for (let e = 0; e <= steps; e++) {
+        const t = (j % 2 ? steps - e : e) / steps, p = (t - 0.5) * 2.9, g = Math.max(0.2, Math.pow(Math.cos(p), 0.8)) * fat;
+        this.p(sn * b.wide * g, b.mid + b.tall * Math.sin(p), dir * (co * b.out * g + 0.7 * r), thick * (0.72 + 0.28 * g));
+      }
+      if (j % 2 || !full) this.out.end(i);
+    }
+    if (n % 2) this.out.end(i);
+    // the back, flat against the work: it closes the grooves and the gap beside the dome
+    for (const s of [-1, 0, 1]) { this.p(s * 0.5 * r, -1.6 * r, 0); this.p(s * Math.max(r, b.wide + 0.2 * r), 0.5 * this.H, -dir * 0.3 * r, 1.25); this.p(s * 0.5 * r, this.H - r, 0); this.out.end(i); }
+    return b;
+  }
+
+  /** A bobble: unfinished tall stitches in one place, drawn together at the top by one loop. */
   private bobble(i: number, full: boolean) {
-    const m = this.f.model, r = this.r, dir = m.face[i], c = Math.min(12, m.count[i]), { wide, tall, out, mid } = this.ball(i, 1);
-    const half = Math.max(0.4 * r, Math.min(0.75 * r, (0.86 * wide) / c)), thick = Math.min(1, Math.max(0.5, half / r + 0.1));
-    for (let j = 0; j < c; j++) {
-      // every other leg lies further out, over its neighbours' edges
-      const w = full ? wobble(i, 11 + j) : 0, v = full ? wobble(i, 23 + j) : 0;
-      const a = (c > 1 ? (j / (c - 1) - 0.5) * 2.5 : 0) + 0.12 * w, over = (j % 2 ? 0.75 : 0) * r, fat = 1 + 0.08 * v;
-      const sn = Math.sin(a), co = Math.cos(a), lean = 0.4 * r * v;
-      this.rib(i, a, dir, full, thick, half, 1, (t) => {
-        const p = (t - 0.5) * 3.3, g = Math.max(0.14, Math.cos(p)) * fat;
-        return [sn * wide * g + lean * Math.cos(p), co * (out * g + over * Math.cos(p)) + 0.4 * r, mid + tall * Math.sin(p)];
-      }, full ? 5 : 4);
-    }
-    this.behind(i, dir);
-    if (full) this.collar(i, dir, 1.5);
+    this.dome(i, full, Math.max(4, Math.min(6, this.f.model.count[i])), 1, 0.17);
+    if (full) this.collar(i, this.f.model.face[i], 1.4);
   }
 
-  /** The back of a bulge, flat against the work. */
-  private behind(i: number, dir: number, wide = 1, rs = 1) {
-    const r = this.r, H = this.H;
-    for (const s of [-1, 1]) { this.p(s * 0.5 * r, -1.6 * r, 0); this.p(s * wide * r, 0.5 * H, -dir * 0.5 * r, rs); this.p(s * 0.5 * r, H - r, 0); this.out.end(i); }
-  }
-
-  /**
-   * A popcorn: complete stitches in one place, the first and the last caught together. They stand
-   * in a cup that opens upwards, with the Vs of their own tops along its rim.
-   */
+  /** A popcorn: complete stitches in one place, folded shut; the tops of the stitches lie round its closed mouth. */
   private popcorn(i: number, full: boolean) {
-    const m = this.f.model, r = this.r, dir = m.face[i], c = Math.min(12, m.count[i]), { wide, tall, out, mid } = this.ball(i, 1.08);
-    const half = Math.max(0.5 * r, Math.min(0.8 * r, (1.2 * wide) / c)), thick = Math.min(1, Math.max(0.58, (1.2 * half) / r));
-    const span = 2.8, foot = -1.65, edge = 0.5;   // how far round the ball the posts reach: from under it to its shoulder
-    for (let j = 0; j < c; j++) {
-      const w = full ? wobble(i, 11 + j) : 0, a = (c > 1 ? (j / (c - 1) - 0.5) * span : 0) + 0.06 * w, sn = Math.sin(a), co = Math.cos(a);
-      this.rib(i, a, dir, full, thick, half, 1, (t) => {
-        const p = foot + (edge - foot) * t, g = Math.max(0.16, Math.cos(p));
-        return [sn * wide * g, co * out * g + 0.3 * r, mid + tall * Math.sin(p)];
-      }, full ? 4 : 3);
-    }
-    // the rim: one leaning loop on top of every stitch, each running into the next, as on any edge
-    const lip = Math.cos(edge), at = (a: number, q: number, up: number, rs: number) => this.p(Math.sin(a) * wide * lip * q, mid + tall * Math.sin(edge) + up * r, dir * (Math.cos(a) * out * lip * q + 0.3 * r), rs);
-    if (full) for (const s of [-1, 1]) {
-      for (let e = 0; e <= 3 * c; e++) {
-        const k = e % 3 === 0;   // where one loop goes down into the next
-        at((e / (3 * c) - 0.5) * (span + 0.6), 1 + s * (k ? 0.35 : 0.95) * (r / wide), (k ? 0 : 0.75) - (s > 0 ? 0.55 : 0), 0.9);
+    const m = this.f.model, r = this.r, dir = m.face[i], c = Math.max(4, Math.min(6, m.count[i])), b = this.dome(i, full, c, 1.05, 0.06);
+    if (!full) return;
+    // the mouth: the two loops of the stitch tops as a small ring on the upper slope of the dome
+    for (const q of [0.8, 1.2]) {
+      for (let e = 0; e <= 10; e++) {
+        const a = (e / 10) * 2 * Math.PI, p = 0.5 + 0.5 * q * Math.sin(a), w = 0.6 * q * Math.cos(a), g = Math.pow(Math.max(0.05, Math.cos(p)), 0.8);
+        this.p(Math.sin(w) * b.wide * g, b.mid + b.tall * Math.sin(p), dir * (Math.cos(w) * b.out * g + 1.45 * r), 0.6);
       }
       this.out.end(i);
-    } else { for (let e = 0; e <= 5; e++) at((e / 5 - 0.5) * span, 1, 0.5, 1.25); this.out.end(i); }
-    // the loop that pulls the first and the last stitch together, behind the cup
-    this.p(-0.8 * wide, mid + 0.6 * tall, dir * 0.3 * r); this.p(0, this.H - 0.4 * r, dir * 0.9 * r); this.p(0.8 * wide, mid + 0.6 * tall, dir * 0.3 * r);
-    this.out.end(i);
-    this.behind(i, dir, 1.15, 1.28);
+    }
+  }
+
+  /** A puff: long loops drawn up side by side and closed at the top; plump and smooth, no wraps. */
+  private puff(i: number, full: boolean) {
+    this.dome(i, full, Math.max(3, Math.min(5, this.f.model.count[i])), 0.8, 0);
+    if (full) this.collar(i, this.f.model.face[i], 1.3);
   }
 
   /** The loop that closes a cluster: once round its neck, under its top. */
@@ -442,21 +411,6 @@ export class StitchPen {
     const r = this.r, u = this.H - 0.9 * r, a = wide * r;
     for (let j = 0; j <= 6; j++) { const t = ((j - 0.5) / 5) * Math.PI; this.p(-a * Math.cos(t), u + 0.35 * r * Math.cos(t), dir * (0.4 * r + 1.35 * r * Math.sin(t)), 0.9); }
     this.out.end(i);
-  }
-
-  /** A puff: long loops drawn up side by side and closed at the top; plump and smooth, no wraps. */
-  private puff(i: number, full: boolean) {
-    const m = this.f.model, r = this.r, dir = m.face[i], s = 2 * Math.min(12, m.count[i]), { wide, tall, out, mid } = this.ball(i, 0.72), steps = full ? 6 : 3;
-    const thick = Math.min(1.25, Math.max(0.7, (2.5 * wide) / (s * r)));
-    for (let j = 0; j < s; j++) {
-      const a = ((j + 0.5) / s - 0.5) * 3 + (full ? 0.07 * wobble(i, 11 + j) : 0), sn = Math.sin(a), co = Math.cos(a), fat = full ? 1 + 0.06 * wobble(i, 31 + j) : 1;
-      for (let e = 0; e <= steps; e++) {
-        const t = (j % 2 ? steps - e : e) / steps, p = (t - 0.5) * 3.1, g = Math.max(0.24, Math.cos(p)) * fat;
-        this.p(sn * wide * g + 0.5 * r * (t - 0.5), mid + tall * Math.sin(p), dir * (co * out * g + 0.3 * r), thick * (0.8 + 0.22 * g));
-      }
-      if (j % 2) this.out.end(i);
-    }
-    if (full) this.collar(i, dir, 1.45);
   }
 
   /** A roll (bullion): turn upon turn of yarn round its own core. */

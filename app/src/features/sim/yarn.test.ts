@@ -273,6 +273,42 @@ describe('yarn relief', () => {
     expect(Math.max(...pts.map((p) => p[2]))).toBeGreaterThan(3 * m.r);
   });
 
+  it('every bulge is one dome: highest in the middle, its strands running foot to neck there, in both drawings', () => {
+    const { net, pos } = solved(make(row)), f = placeFrames(buildYarnModel(net), pos, ID), m = f.model;
+    for (const kind of [DRAW.cluster, DRAW.popcorn, DRAW.puff]) for (const full of [true, false]) {
+      const i = Array.from(m.kind).indexOf(kind), out = new Strands(); new StitchPen(f, out).draw(i, full);
+      const t = finishStrands(out), c = middle(pos, net, i), at = (q: number, a: Float32Array, from = 0) => [0, 1, 2].reduce((x, k) => x + (t.data[STRIDE * q + from + k] - (from ? 0 : c[k])) * a[3 * i + k], 0);
+      const pts = Array.from({ length: t.points }, (_, q) => ({ c: at(q, f.C), u: at(q, f.U), n: m.face[i] * at(q, f.N), tc: Math.abs(at(q, f.C, 8)) }));
+      const top = pts.reduce((a, b) => (b.n > a.n ? b : a)), raised = pts.filter((p) => p.n > 0.9 * m.r);
+      const wide = Math.max(...raised.map((p) => Math.abs(p.c))), tall = Math.max(...raised.map((p) => Math.abs(p.u)));
+      expect(top.n, `kind ${kind}`).toBeGreaterThan(3 * m.r);
+      expect(Math.abs(top.c)).toBeLessThan(0.45 * wide);
+      expect(Math.abs(top.u)).toBeLessThan(0.45 * tall);
+      // the higher towards the middle: nothing near the outline stands as high as the crown
+      expect(Math.max(...raised.filter((p) => Math.abs(p.c) > 0.85 * wide).map((p) => p.n))).toBeLessThan(0.75 * top.n);
+      if (kind !== DRAW.popcorn) for (const p of raised) if (p.n > 0.85 * top.n) expect(p.tc).toBeLessThan(0.5);
+    }
+  });
+
+  it('bulges side by side keep a gap between them', () => {
+    const { net, pos } = solved(make('Foundation: ch 12.\nRow 1: sc in 2nd ch from hook, sc in each ch across. (11)\nRow 2: ch 1, sc in next 3 sts, bobble in next 2 sts, sc in next st, popcorn in next 2 sts, sc in next 3 sts. (11)'));
+    const f = placeFrames(buildYarnModel(net), pos, ID), m = f.model, all = Array.from(m.kind).flatMap((k, i) => (k === DRAW.cluster || k === DRAW.popcorn ? [i] : []));
+    expect(all.length).toBe(4);
+    for (let k = 1; k < all.length; k++) {
+      const [i, j] = [all[k - 1], all[k]], a = middle(pos, net, i), b = middle(pos, net, j), d = [0, 1, 2].map((e) => b[e] - a[e]), L = Math.hypot(...d);
+      const reach = (n: number, from: number[], sign: number) => {
+        const out = new Strands(); new StitchPen(f, out).draw(n, true);
+        let most = 0;
+        for (let q = 0; q < out.count; q++) {
+          const v = [0, 1, 2].map((e) => out.pts[4 * q + e] - from[e]);
+          if (m.face[n] * [0, 1, 2].reduce((x, e) => x + v[e] * f.N[3 * n + e], 0) > 1.6 * m.r) most = Math.max(most, (sign * (v[0] * d[0] + v[1] * d[1] + v[2] * d[2])) / L);
+        }
+        return most;
+      };
+      expect(reach(i, a, 1) + reach(j, b, -1)).toBeLessThan(L);
+    }
+  });
+
   it('bulges all stand out on one side of a turned piece', () => {
     const { net } = solved(make('Foundation: ch 8.\nRow 1: sc in 2nd ch from hook, sc in each ch across. (7)\nRow 2: ch 1, sc in next 3 sts, bobble in next st, sc in next 3 sts. (7)\nRow 3: ch 1, sc in each st across. (7)\nRow 4: ch 1, sc in next 3 sts, bobble in next st, sc in next 3 sts. (7)\nRow 5: ch 1, sc in next 3 sts, bobble in next st, sc in next 3 sts. (7)'));
     const m = buildYarnModel(net), side = Array.from(m.kind).flatMap((k, i) => (k === DRAW.cluster ? [m.face[i] * (m.round[i] % 2 ? -1 : 1)] : []));
